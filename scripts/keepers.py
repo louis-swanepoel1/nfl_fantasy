@@ -1069,10 +1069,12 @@ def free_agent_pool(rosters: list[dict], sleeper_players: dict, season_pts: dict
 
 def free_agent_rows(cache: dict, rosters: list[dict], picks: list[dict], transactions: list[dict],
                     season_pts: dict, sleeper_players: dict, season: int, teams: int, params: dict,
-                    kept: dict | None, owned: dict | None) -> list[dict]:
+                    kept: dict | None, owned: dict | None, min_round: int = GAMBLE_MIN_ROUND) -> list[dict]:
     """Free agents' keeper rows for a team holding `owned` (player_row with roster None: the row
-    pickup reads). Worked out once a build per set of picks held, in `cache` (the shared one)."""
-    key = tuple(sorted((owned or {}).items())) if owned is not None else None
+    pickup reads), keeping at round `min_round` or later (the gamble list's 7th; the keeper
+    stashes take every round, min_round 1). Worked out once a build per set of picks held and
+    min_round, in `cache` (the shared one)."""
+    key = (min_round, tuple(sorted((owned or {}).items())) if owned is not None else None)
     store = cache.setdefault("fa_rows", {})
     if key not in store:
         if "fa_pool" not in cache:
@@ -1081,10 +1083,104 @@ def free_agent_rows(cache: dict, rosters: list[dict], picks: list[dict], transac
         for pid in cache["fa_pool"]:
             x = player_row(pid, None, sleeper_players.get(pid) or {}, picks, transactions, season_pts, season,
                            teams, params, kept, owned)
-            if x is not None and x.get("keep_round") is not None and x["keep_round"] >= GAMBLE_MIN_ROUND:
+            if x is not None and x.get("keep_round") is not None and x["keep_round"] >= min_round:
                 rows.append(x)
         store[key] = rows
     return store[key]
+
+
+# ---------------------------------------------------------------------------
+# Keeper stashes (owner, 7 Dec 2026: "It's not a lot of weeks left of waivers, and maybe it is worth
+# it to get someone on waivers that could be kept for 7th round in next year's draft"). Free agents
+# at every round (a 7th undrafted, a drafted one his own round less one), valued for MY keepers the
+# way a drop's keeper loss is (keeper_losses: next August I keep the best `keep` whose surplus is
+# above 0), net of the bench player he would replace. Ranked by his own option (option_value on
+# the margin: the chance and size of beating the pick he costs). He qualifies when he adds at
+# least STASH_MIN_ADD to my keepers net of that drop, and either
+#   "contender": he is one of my best `keep` with a surplus over 0 in POSSIBLE_P of the draws or
+#                more, i.e. he could beat my second keeper (or fill an empty spot); or
+#   "cheap":     he keeps at round FA_ROUND or later, a late pick that costs little.
+# Display, plus one suggestion at most (waivers.price_stashes); it changes no bid, drop or verdict.
+# ---------------------------------------------------------------------------
+STASH_MAX = 5              # rows on the page
+STASH_MIN_ADD = 0.5        # season points of keeper value he must add, net of the drop
+STASH_SUGGEST_ADD = 3.0    # ... and for a suggestion (with no cost to this season's playoff odds)
+
+
+def stash_odds(mine: list[dict], row: dict, keep: int = 2, drop_id: str | None = None,
+               draws: int = 2000, seed: int = 0) -> dict:
+    """What adding `row` (a free agent's keeper row) does to my keepers next August, as the option
+    keeper_losses prices: V_i ~ N(margin_i, sd_proj_i), the best `keep` above 0 are kept.
+      adds:  E[best keep, my rows less drop_id plus him] - E[best keep, my rows], common draws;
+      p_in:  the share of draws where he is one of those kept (with a surplus over 0)."""
+    import random
+
+    def cand_ok(x):
+        return (x.get("margin") is not None and x.get("sd_proj") is not None and x.get("pos") not in NO_KEEP
+                and (x.get("keepable") or x.get("needs_pick")))
+    if not cand_ok(row) or row.get("keep_round") is None:
+        return {"adds": 0.0, "p_in": 0.0}
+    base = sorted(((x["id"], x["margin"], x["sd_proj"]) for x in mine if cand_ok(x) and x["id"] != row["id"]),
+                  key=lambda c: c[0])
+    rng = random.Random(seed)
+    gain, inside = 0.0, 0
+    for _ in range(draws):
+        v = {i: max(m + s * rng.gauss(0.0, 1.0), 0.0) for i, m, s in base}
+        me = max(row["margin"] + row["sd_proj"] * rng.gauss(0.0, 1.0), 0.0)
+        before = sum(sorted(v.values(), reverse=True)[:keep])
+        after_vals = sorted([val for i, val in v.items() if i != drop_id] + [me], reverse=True)
+        gain += sum(after_vals[:keep]) - before
+        if me > 0 and (len(after_vals) <= keep or me > after_vals[keep]):
+            inside += 1
+    return {"adds": round(gain / draws, 1), "p_in": round(inside / draws, 3)}
+
+
+def second_keeper(mine: list[dict], owned: dict | None, keep: int = 2) -> dict | None:
+    """My last likely keeper (best_pair on the mean): the one a stash has to beat. None when I keep
+    fewer than `keep` (an empty spot)."""
+    best = best_pair(mine, owned, keep)
+    return best[keep - 1] if len(best) >= keep else None
+
+
+def stash_list(mine: list[dict], free_agents: list[dict], keep: int = 2, owned: dict | None = None,
+               drop_id: str | None = None, exclude=(), n: int | None = None) -> dict:
+    """{"rows": the qualifying stashes (at most n, STASH_MAX by default), "qualified": how many
+    qualify, "keepers": my likely keepers (names, rounds), "second": the one to beat (None: an empty
+    spot)}. A row qualifies when it is QB/RB/WR/TE (never K/DEF), has a keep round (never a
+    first-rounder), is keepable on a pick I hold, is not in `exclude` (players I just dropped), and
+    passes the contender or cheap test above. Ranked by option, then p_worth, then name."""
+    n = STASH_MAX if n is None else n
+    best = best_pair(mine, owned, keep)
+    sec = best[keep - 1] if len(best) >= keep else None
+    out = []
+    for x in free_agents or []:
+        rnd = x.get("keep_round")
+        if (x.get("pos") not in GAMBLE_POS or x.get("pos") in NO_KEEP or rnd is None or not x.get("keepable")
+                or x.get("option") is None or x["id"] in exclude or x["option"] < STASH_MIN_ADD):
+            continue      # adds can't beat his own option: skip the simulation below the bar
+        odds = stash_odds(mine, x, keep, drop_id)
+        if odds["adds"] < STASH_MIN_ADD:
+            continue
+        kind = "contender" if odds["p_in"] >= POSSIBLE_P else "cheap" if rnd >= FA_ROUND else None
+        if kind is None:
+            continue
+        out.append({"id": x["id"], "name": x["name"], "pos": x["pos"], "team": x.get("team"), "round": rnd,
+                    "option": x["option"], "p_worth": x.get("p_worth"), "margin": x.get("margin"),
+                    "proj_pts": x.get("proj_pts"), "pick_value": x.get("pick_value"), "ppg": x.get("ppg"),
+                    "games": x.get("games"), "why": x.get("cost_why"), "kind": kind, **odds,
+                    **({"basis": x["basis"]} if x.get("basis") else {})})
+    out.sort(key=lambda r: (-(r["option"] or 0.0), -(r["p_worth"] or 0.0), r["name"]))
+    return {"rows": out[:n], "qualified": len(out),
+            "keepers": [{"id": x["id"], "name": x["name"], "round": x.get("cost_round"), "value": x.get("value"),
+                         "p_worth": x.get("p_worth")} for x in best],
+            "second": sec and {"id": sec["id"], "name": sec["name"], "round": sec.get("cost_round"),
+                               "p_worth": sec.get("p_worth")}}
+
+
+def stash_line(rnd: int, p: float | None) -> str:
+    """"7th-round keeper: 12% worth it": a stash row's headline."""
+    pc = round(100 * (p or 0.0))
+    return f"{ordinal(rnd)}-round keeper: {'under 1' if pc < 1 else pc}% worth it"
 
 
 GAMBLE_NOTE = ("A long-shot list, not advice to keep: late-round keeps (a 7th or later), mostly unlikely to beat "

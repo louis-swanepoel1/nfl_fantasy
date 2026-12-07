@@ -1174,6 +1174,21 @@ class DropCost:
             self._loss[ck] = out
         return out
 
+    def weekly_loss(self, pid, add=None) -> dict[int, float]:
+        """{week: lineup points lost without him (net of `add`)} in the weeks after this one,
+        unweighted: loss() week by week, for pricing a drop in playoff odds (stakes.week_values)."""
+        aw = None
+        if add is not None:
+            aw = (add[0], {int(w): v for w, v in (add[1] or {}).items() if v is not None})
+        out = {}
+        for w in self.weeks:
+            if pid not in self.lineups[w] and (aw is None or not aw[1].get(w)):
+                continue
+            d = self.base[w] - self._best(w, pid, aw)[0]
+            if abs(d) >= 0.005:
+                out[w] = round(d, 2)
+        return out
+
     def key(self, d: dict, add=None, now: bool = False) -> tuple:
         """A drop's rank, cheapest first: lineup points lost (plus the keeper value he takes with
         him), then this week's starter after a bench player (dropped now he costs this week too),
@@ -1295,6 +1310,96 @@ def keeper_mark(k: dict | None) -> str | None:
     import keepers
     o = keepers.ordinal(k["round"])
     return f"keeps at {keepers.article(o)} {o} ({k['value']:+.1f})"
+
+
+# ---------------------------------------------------------------------------
+# Keeper stashes (owner, 7 Dec 2026; keepers.stash_list): free agents worth adding now to keep next
+# season, each with the drop it costs me and, once the league odds are in (price_stashes), what that
+# drop does to this season's playoff odds.
+# ---------------------------------------------------------------------------
+def last_waiver_run(ctx: Ctx, settings: dict, tm: dict) -> dict:
+    """The last waiver run of the season. Sleeper's settings have no waiver deadline (only
+    `trade_deadline`, `disable_adds` and `offseason_adds`), so claims run daily until the fantasy
+    season's last game (Week LAST_REG_WEEK): the last run is the latest run day, at the run hour
+    (Pacific), before that week's last kickoff. A keeper must be on the roster when the season
+    ends (no adds in the off-season unless `offseason_adds`), so this is the last day to stash one."""
+    kos = [g["kickoff"] for (t, w), g in ctx.cur.games.items() if w == LAST_REG_WEEK and g.get("kickoff")]
+    out = {"week": LAST_REG_WEEK, "trade_deadline": settings.get("trade_deadline"),
+           "disable_adds": bool(settings.get("disable_adds")), "offseason_adds": bool(settings.get("offseason_adds"))}
+    if not kos or out["disable_adds"]:
+        return out
+    last_ko = max(kos).astimezone(PT)
+    names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    days = {names.index(d) for d in (tm.get("run_days_pt") or []) if d in names}
+    if tm.get("daily") or not days:
+        days = set(range(7))
+    hour = int(settings.get("daily_waivers_hour") or 7)
+    for back in range(0, 8):
+        run = (last_ko - timedelta(days=back)).replace(hour=hour, minute=0, second=0, microsecond=0)
+        if run < last_ko and run.weekday() in days:
+            run_utc = run.astimezone(timezone.utc)
+            return {**out, "run_utc": iso(run_utc), "run_sast": sast(run_utc)}
+    return out
+
+
+def keeper_stash(ctx: Ctx, inp, kc: dict | None, drop_rows: list[dict], dcost, fa_weekly: dict,
+                 dropped: set, last_run: dict) -> dict | None:
+    """board.waivers.keeper_stash: keepers.stash_list over every free agent (keepers.free_agent_rows,
+    every round), each with the drop it costs (the cheapest drop candidate, DropCost's order; none
+    when my roster has an open spot) and that drop's weekly lineup loss net of the stash's own
+    weeks this season (`_loss_weeks`, priced in playoff odds by price_stashes)."""
+    import keepers
+    import model as MD
+    if not kc:
+        return None
+    cache = MD.shared(ctx, "keeper_rows", dict) if ctx is not None else {}
+    fa = keepers.free_agent_rows(cache, inp.rosters, kc["picks"], kc["transactions"], kc["season_points"],
+                                 inp.sleeper_players, kc["season"], kc["teams"], kc["params"], kc["kept"],
+                                 kc["owned"], min_round=1)
+    me = next((r for r in inp.rosters if r["roster_id"] == inp.roster_id), {})
+    active = len(set(me.get("players") or []) - set(me.get("reserve") or []) - set(me.get("taxi") or []))
+    open_spots = max(len(inp.league.get("roster_positions") or []) - len(
+        [s for s in inp.league.get("roster_positions") or [] if s in ("IR", "TAXI")]) - active, 0)
+    drop = None if open_spots else (drop_rows[0] if drop_rows else None)
+    blk = keepers.stash_list(kc["rows"], fa, kc["keep"], kc["owned"], drop and drop["player_id"], dropped)
+    for r in blk["rows"]:
+        r["line"] = keepers.stash_line(r["round"], r["p_worth"])
+        if drop is not None:
+            add = (r["pos"], fa_weekly.get(r["id"]) or {})
+            r["drop"] = {"id": drop["player_id"], "name": drop["name"], "pos": drop["pos"],
+                         "ros_cost": round(dcost.loss(drop["player_id"], add), 1),
+                         "keeper_loss": drop.get("keeper_loss") or 0.0}
+            r["_loss_weeks"] = dcost.weekly_loss(drop["player_id"], add)
+    return {**blk, "open_spots": open_spots, "no_drop": drop is None and not open_spots,
+            "last_run": last_run, "season": kc["season"] + 1, "keep": kc["keep"]}
+
+
+def price_stashes(board: dict) -> None:
+    """Each stash's drop in this season's odds (stakes.week_values: per point, each week): playoff
+    (and title) odds lost, and `suggest` on the top row when he clearly beats the drop on keeper
+    value (adds STASH_SUGGEST_ADD or more net of the drop, could beat my 2nd keeper) at no cost to
+    my playoff odds (under half a point) and the last waiver run is still ahead."""
+    import keepers
+    import stakes
+    ks = (board.get("waivers") or {}).get("keeper_stash")
+    if not ks:
+        return
+    wv = stakes.week_values(board) if board.get("league_odds") else {}
+    import weekkeys as WKK
+    for r in ks.get("rows") or []:
+        lw = r.pop("_loss_weeks", None)
+        if r.get("drop") is None or not wv:
+            continue
+        r["drop"]["playoff_cost"] = round(sum(v * (WKK.wk_get(wv, w) or {}).get("playoff", 0.0) for w, v in (lw or {}).items()), 4)
+        r["drop"]["title_cost"] = round(sum(v * (WKK.wk_get(wv, w) or {}).get("title", 0.0) for w, v in (lw or {}).items()), 4)
+    run = (ks.get("last_run") or {}).get("run_utc")
+    gen = board.get("generated_at")
+    top = (ks.get("rows") or [None])[0]
+    if (top and top["kind"] == "contender" and top["adds"] >= keepers.STASH_SUGGEST_ADD
+            and (ks.get("open_spots") or (top.get("drop") and top["drop"].get("playoff_cost") is not None
+                                          and top["drop"]["playoff_cost"] < 0.005))
+            and (not run or not gen or gen < run)):
+        top["suggest"] = True
 
 
 def mark_keepers(kc: dict | None, rows: list[dict], sps: dict) -> None:
@@ -2674,6 +2779,12 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # playoff weeks 1.5x, plus keeper value. A player on bye this week who starts after it is no
     # cheaper for the bye (owner, 4 Dec 2026: Warren). The page shows the same number a week.
     out["drop_candidates"] = drop_candidates_by_cost(drop_all, wk)
+    try:   # display (and one suggestion at most): never costs the plan
+        out["keeper_stash"] = keeper_stash(
+            ctx, inp, kc, out["drop_candidates"], dcost,
+            {t[0]: (t[3].get("weekly") or {}) for t in targets}, dropped, last_waiver_run(ctx, settings, tm))
+    except Exception as e:  # noqa: BLE001
+        inp.warnings.append(f"Keeper stashes unavailable ({type(e).__name__}: {e})")
     try:
         market = {pos: kdef_market(tx, pos, sps) for pos in ("DEF", "K")}
         out["kdef_market"] = market
