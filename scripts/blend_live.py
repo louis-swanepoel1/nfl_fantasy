@@ -56,11 +56,14 @@ POSITIONS = ("RB", "WR", "TE")
 KINDS = ("this", "next", "neutral")
 RECIPE = {"this": "this_week", "next": "later", "neutral": "later"}
 LEAN_KINDS = ("this", "next")            # the line lean: a real game's implied total (never the neutral game)
+QB_LEAN_KINDS = ("this",)                # the QB-change lean (blend_model.QB_LEAN_POS): this week's row, as scored
 RANK_MAX_AGE = {"RB": 3, "TE": None}     # owner, 6 Dec 2026: RB's rank member only on a fresh scrape; TE always
 KEEP = ("median", "mean", "recipe", "median_raw", "lean")   # all that leaves the scorer for the board (the lean
 # weight and the number before it go to the ledger, so a leaned number can be graded apart: review S2)
 SPLIT_COLS = ("om_lead", "om_g")         # the RB stack's split columns (blend_model._split), kept for a fast build
-ROW_KEEP = SPLIT_COLS + ("implied",)     # ... and the line lean's implied total (blend_model.LEAN_COL; a test pins it)
+# ... the line lean's implied total (blend_model.LEAN_COL; a test pins it) and the QB-change lean's fields
+# (blend_model.QB_LEAN_COLS), so a fast build re-leans from the private copy
+ROW_KEEP = SPLIT_COLS + ("implied", "qb_good_delta", "q_swap", "om_newqb")
 CACHE_STALE = timedelta(hours=30)
 MIN_AVAIL_GB = 3.5                       # the facts load needs about 3 GB
 MIN_AVAIL_FAST_GB = 2.0                  # the fast build's saved facts need about 1.3 GB
@@ -235,7 +238,7 @@ def finish(model, mem, cm, x, kind) -> dict | None:
     "median_raw" is the number before the lean (the output guard's: its band is the unleaned walk-forward's)."""
     import blend_model as BM
     implied = x.get(BM.LEAN_COL) if kind in LEAN_KINDS else None
-    o = model.from_members(mem, cm, x, RECIPE[kind], implied=implied)
+    o = model.from_members(mem, cm, x, RECIPE[kind], implied=implied, qb_row=x if kind in QB_LEAN_KINDS else None)
     top = o[RECIPE[kind]]
     med, mean = top["median"], top["mean"]
     if not _finite(med):
@@ -533,7 +536,7 @@ def missing_cols(model, cols) -> list:
     import blend_model as BM
     want = set(model.exp.get("columns") or [])
     der = BM.DERIVED_X.get(model.pos) or {}
-    want = (want - set(der)) | {c for n in want & set(der) for c in der[n]}     # a derived input: its two fields
+    want = (want - set(der)) | {c for n in want & set(der) for c in BM.derived_fields(model.pos, n)}  # its fields
     return sorted(want - set(cols) - set(BM.RANK_COLS[model.pos]) - {"ecr_wk_inv"})
 
 

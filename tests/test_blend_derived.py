@@ -14,7 +14,7 @@ sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "scripts" / "dev"), str(ROOT /
 import blend_live as BL  # noqa: E402
 import blend_model as BM  # noqa: E402
 
-TEST = {"t_x": ("a_flag", "lvl")}
+TEST = {"t_x": ("a_flag", "lvl", None), "t_w": ("wind", "lvl", 15.0)}
 
 
 def _exp(cols, pos="WR"):
@@ -27,7 +27,7 @@ class Registry(unittest.TestCase):
     def test_adopted_inputs_are_extra_inputs(self):
         """Every derived input is one of the position's extra inputs (the wf tag, export and matrix checks)."""
         for pos, d in BM.DERIVED_X.items():
-            for n, (a, b) in d.items():
+            for n, (a, b, _thr) in d.items():
                 self.assertIn(n, BM.INPUT_EXTRA[pos])
                 self.assertNotIn(n, (a, b))
 
@@ -36,15 +36,36 @@ class Registry(unittest.TestCase):
         and a new evaluation."""
         self.assertEqual(BM.DERIVED_X, EXPECTED)
 
+    def test_penalties_are_the_registered_ones(self):
+        try:
+            import train_blend as TB
+        except ImportError:
+            self.skipTest("numpy")
+        self.assertEqual(TB.L2_PENALTY, PENALTY)
+        for pos, d in TB.L2_PENALTY.items():
+            self.assertTrue(set(d) <= set(BM.DERIVED_X[pos]))
+
+    def test_no_derived_input_at_rb(self):
+        """RB's members are pooled with WR and TE in H5 on the columns all three matrices share: a derived input at
+        RB too would join that pool (the RB forms were level, reports/blendfix2_round.md)."""
+        self.assertNotIn("RB", BM.DERIVED_X)
+
     def test_not_stored_in_the_champion_group(self):
-        sys.path.insert(0, str(ROOT / "scripts" / "fsg"))
-        import champ as CH
+        sys.path.insert(0, str(ROOT / "tests"))
+        from test_fs_champ import CH
         for pos, d in BM.DERIVED_X.items():
             for n in d:
                 self.assertNotIn(n, CH.STORED.get(pos, []))
 
 
 class Value(unittest.TestCase):
+    def test_threshold_flag(self):
+        with mock.patch.dict(BM.DERIVED_X, {"WR": TEST}):
+            self.assertEqual(BM.derived_value({"wind": 15.0, "lvl": 4.0}, "WR", "t_w"), 4.0)
+            self.assertEqual(BM.derived_value({"wind": 14.9, "lvl": 4.0}, "WR", "t_w"), 0.0)
+            self.assertEqual(BM.derived_value({"wind": 30, "lvl": 2.5}, "WR", "t_w"), 2.5)
+            self.assertIsNone(BM.derived_value({"wind": None, "lvl": 2.5}, "WR", "t_w"))
+
     def test_product_and_missing(self):
         with mock.patch.dict(BM.DERIVED_X, {"WR": TEST}):
             self.assertEqual(BM.derived_value({"a_flag": 1, "lvl": 7.25}, "WR", "t_x"), 7.25)
@@ -69,17 +90,20 @@ class Value(unittest.TestCase):
             import data as D
         except ImportError:
             self.skipTest("numpy")
-        X = np.array([[1.0, 6.5, 2.0], [0.0, 3.25, np.nan], [np.nan, 4.0, 1.0], [1.0, 0.123456, 0.0]], np.float32)
+        X = np.array([[1.0, 6.5, 20.0], [0.0, 3.25, np.nan], [np.nan, 4.0, 15.0], [1.0, 0.123456, 14.99]],
+                     np.float32)
         with mock.patch.dict(BM.DERIVED_X, {"WR": TEST}):
-            X2, cols = D.add_derived(X, ["a_flag", "lvl", "z"], "WR")
-            self.assertEqual(cols, ["a_flag", "lvl", "z", "t_x"])
+            X2, cols = D.add_derived(X, ["a_flag", "lvl", "wind"], "WR")
+            self.assertEqual(cols, ["a_flag", "lvl", "wind", "t_x", "t_w"])
             self.assertEqual(X2.dtype, np.float32)
             for i in range(len(X)):
-                row = {"a_flag": None if np.isnan(X[i, 0]) else float(X[i, 0]), "lvl": float(X[i, 1])}
-                v = BM.derived_value(row, "WR", "t_x")
-                self.assertTrue((v is None and np.isnan(X2[i, 3])) or v == float(X2[i, 3]), i)
-            X3, cols3 = D.add_derived(X, ["a_flag", "lvl", "z"], "RB")        # no derived inputs at RB here
-            self.assertEqual(cols3, ["a_flag", "lvl", "z"])
+                row = {c: None if np.isnan(X[i, j]) else float(X[i, j]) for j, c in enumerate(["a_flag", "lvl", "wind"])}
+                for j, n in ((3, "t_x"), (4, "t_w")):
+                    v = BM.derived_value(row, "WR", n)
+                    self.assertTrue((v is None and np.isnan(X2[i, j])) or v == float(X2[i, j]), (i, n))
+        with mock.patch.dict(BM.DERIVED_X, {}, clear=True):
+            X3, cols3 = D.add_derived(X, ["a_flag", "lvl", "wind"], "RB")        # none registered: unchanged
+            self.assertEqual(cols3, ["a_flag", "lvl", "wind"])
 
     def test_scorer_reads_the_derived_input_from_its_fields(self):
         with mock.patch.dict(BM.DERIVED_X, {"WR": TEST}):
@@ -105,7 +129,53 @@ class Live(unittest.TestCase):
             self.assertEqual(BL.missing_cols(m, {"a_flag", "c", "t_x"}), ["lvl"])
 
 
-EXPECTED = {}
+def _te(pos="TE"):
+    spec = {"kind": "mean", "members": ["champ", "L2"], "series": "E6", "shift": 0.0}
+    return BM.Blend({"pos": pos, "members": {}, "recipes": {"this_week": spec, "later": spec}})
+
+
+class QBLean(unittest.TestCase):
+    """TE's QB-change lean: this week's row of a team whose expected QB changed takes the line lean's full weight."""
+
+    def test_registered(self):
+        self.assertEqual((BM.QB_LEAN_POS, BM.QB_LEAN_W, BM.QB_LEAN_DELTA), (("TE",), 0.5, 0.08))
+        self.assertEqual(BL.QB_LEAN_KINDS, ("this",))
+        for c in BM.QB_LEAN_COLS:
+            self.assertIn(c, BL.ROW_KEEP)       # a fast build re-leans from the private copy
+
+    def test_qb_change(self):
+        for r, want in (({"qb_good_delta": 0.08}, True), ({"qb_good_delta": -0.09}, True),
+                        ({"qb_good_delta": 0.079}, False), ({"q_swap": 1}, True), ({"q_swap": 0}, False),
+                        ({"om_newqb": 1.0}, True), ({}, False), (None, False),
+                        ({"qb_good_delta": None, "q_swap": None, "om_newqb": float("nan")}, False)):
+            self.assertEqual(BM.qb_change(r), want, r)
+
+    def test_weight(self):
+        q = {"q_swap": 1}
+        self.assertEqual(BM.lean_weight_for(22.0, "TE", q), 0.5)
+        self.assertEqual(BM.lean_weight_for(None, "TE", q), 0.5)
+        self.assertEqual(BM.lean_weight_for(22.0, "TE", {"q_swap": 0}), 0.0)
+        self.assertEqual(BM.lean_weight_for(22.0, "TE", None), 0.0)            # next week / neutral: line only
+        self.assertEqual(BM.lean_weight_for(22.0, "WR", q), 0.0)               # WR prices it in its members
+        self.assertEqual(BM.lean_weight_for(29.5, "TE", {}), BM.lean_weight(29.5, "TE"))
+
+    def test_recipe_and_finish(self):
+        m = _te()
+        mem = {"champ": 10.0, "L2": 6.0}
+        o = m.from_members(mem, 11.0, {}, implied=22.0, qb_row={"q_swap": 1})
+        self.assertEqual(o["lean"], 0.5)
+        self.assertAlmostEqual(o["median"], 9.0)                  # (10 + 6) / 2 = 8, half way to 10
+        self.assertAlmostEqual(o["median_raw"], 8.0)
+        x = {"implied": 22.0, "q_swap": 1.0}
+        self.assertEqual(BL.finish(m, mem, 11.0, x, "this")["lean"], 0.5)
+        self.assertEqual(BL.finish(m, mem, 11.0, x, "next")["lean"], 0.0)
+        self.assertEqual(BL.finish(_te("WR"), mem, 11.0, x, "this")["lean"], 0.0)
+
+
+EXPECTED = {"WR": {"qd_x": ("a_rep_qd", "om_xpts_cq", None), "qbd_x": ("qb_good_delta", "om_xpts_cq", None),
+                   "qsw_x": ("q_swap", "om_xpts_cq", None), "w15_x": ("wind", "om_xpts_cq", 15.0)},
+            "TE": {"qd_x": ("a_rep_qd", "om_xpts_q", None), "w15_x": ("wind", "om_xpts_q", 15.0)}}
+PENALTY = {"WR": {"qd_x": 0.01}, "TE": {"qd_x": 0.01, "w15_x": 0.01}}
 
 
 if __name__ == "__main__":

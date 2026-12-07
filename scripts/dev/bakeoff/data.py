@@ -62,17 +62,20 @@ def col_group(man, c):
 
 
 def add_derived(X, cols, pos):
-    """(X, cols) with the position's derived inputs appended (blend_model.DERIVED_X: the float32 product of the two
-    store columns, NaN when either is missing), the definition the scorer reads live."""
+    """(X, cols) with the position's derived inputs appended (blend_model.DERIVED_X: flag x level as a float32 product
+    of the two store columns, the flag thresholded where the spec says, NaN when either is missing), the definition
+    the scorer reads live (blend_model.derived_value)."""
     import blend_model as BM
     der = BM.DERIVED_X.get(pos) or {}
     cols = list(cols)
     new = []
-    for n, (a, b) in der.items():
+    for n, (a, b, thr) in der.items():
         if n in cols:
             continue
-        ia, ib = cols.index(a), cols.index(b)
-        new.append((X[:, ia].astype(np.float32) * X[:, ib].astype(np.float32)).astype(np.float32))
+        fa, fb = X[:, cols.index(a)].astype(np.float32), X[:, cols.index(b)].astype(np.float32)
+        if thr is not None:
+            fa = np.where(np.isnan(fa), np.nan, (fa >= np.float32(thr)).astype(np.float32)).astype(np.float32)
+        new.append((fa * fb).astype(np.float32))
         cols.append(n)
     if new:
         X = np.column_stack([X] + new).astype(np.float32)

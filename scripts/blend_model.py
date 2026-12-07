@@ -48,7 +48,17 @@ _QB_EXTRA = ("qb_good", "om_qvol", "om_newqb", "qbq_x_tsh", "qbq_x_xtgt")
 # definition: the training matrix appends them from its own store columns (dev/bakeoff/data.build, float32 product)
 # and the scorer computes them from the row's two fields (derived_value, the same float32 rounding), so a live row
 # never needs them stored. A derived input is an extra input: it is in INPUT_EXTRA and every check on those applies.
-DERIVED_X = {}
+# A spec is (flag field, level field, threshold or None). Level: the champion's expected points with the QB
+# adjustment (WR om_xpts_cq; TE om_xpts_q, TE's own). Adopted per position where a form passed the sound path.
+_LV = {"WR": "om_xpts_cq", "TE": "om_xpts_q"}
+_FORMS = {"qd_x": ("a_rep_qd", None),          # listed Questionable/Doubtful (and expected to play)
+          "qbd_x": ("qb_good_delta", None),    # the expected starter's quality minus the recent QBs'
+          "qsw_x": ("q_swap", None),           # the last game's passer ruled out (the expected QB swapped)
+          "w15_x": ("wind", 15.0)}             # wind 15+ mph
+# WR: all four (each passed alone and together). TE: the listing and the wind; its QB-change columns passed alone but
+# not with the others (QB-change starters z -1.2), so TE's QB change is the lean below (QB_LEAN_POS).
+_ADOPTED = {"WR": ("qd_x", "qbd_x", "qsw_x", "w15_x"), "TE": ("qd_x", "w15_x")}
+DERIVED_X = {p: {n: (_FORMS[n][0], _LV[p], _FORMS[n][1]) for n in names} for p, names in _ADOPTED.items()}
 INPUT_EXTRA = {p: _QB_EXTRA + tuple(DERIVED_X.get(p, {})) for p in ("WR", "TE")}
 for _p, _d in DERIVED_X.items():
     if _p not in INPUT_EXTRA:
@@ -102,14 +112,23 @@ def _f32(vals):
 
 
 def derived_value(row, pos, name):
-    """A derived input (DERIVED_X) of one row: the float32 product of its two fields, each first rounded to float32
-    as the matrix holds them (so equal to the matrix's numpy float32 product); None when either is missing."""
-    a, b = (_num(row.get(c)) for c in DERIVED_X[pos][name])
+    """A derived input (DERIVED_X) of one row: flag x level in float32, each field first rounded to float32 as the
+    matrix holds it (so equal to the matrix's numpy float32 product). A spec with a threshold turns the flag field
+    into 1 at or above it, else 0. None when either field is missing."""
+    fa, fb, thr = DERIVED_X[pos][name]
+    a, b = _num(row.get(fa)), _num(row.get(fb))
     if a is None or b is None:
         return None
     a, b = _f32([a, b])
+    if thr is not None:
+        a = 1.0 if a >= thr else 0.0
     v = _f32([a * b])[0]
     return v if math.isfinite(v) else None
+
+
+def derived_fields(pos, name):
+    """The two row fields a derived input is made from."""
+    return tuple(DERIVED_X[pos][name][:2])
 
 
 def derive(rows, pos):
@@ -472,6 +491,35 @@ def lean_weight(implied, pos=None):
     return LEAN_MAX * (0.0 if t <= 0.0 else 1.0 if t >= 1.0 else t)
 
 
+# The QB-change lean (blendfix2 round, reports/blendfix2_round.md): at TE, where no in-model form of the QB change
+# passed with the other adopted inputs, this week's row of a team whose expected QB changed takes the line lean's
+# full weight (QB_LEAN_W, toward the champion, whose QB layer prices the change). A QB change (the audit's rule):
+# the expected starter's quality index 0.08+ from the recent QBs' (qb_good_delta), the last game's passer ruled out
+# (q_swap), or a new starter for the team (om_newqb).
+QB_LEAN_POS = ("TE",)
+QB_LEAN_W = LEAN_MAX
+QB_LEAN_DELTA = 0.08
+QB_LEAN_COLS = ("qb_good_delta", "q_swap", "om_newqb")
+
+
+def qb_change(row):
+    """True when the row's team has a QB change (QB_LEAN_*); missing fields count as no change."""
+    if not row:
+        return False
+    d = _num(row.get("qb_good_delta"))
+    return ((d is not None and abs(d) >= QB_LEAN_DELTA) or _num(row.get("q_swap")) == 1.0
+            or _num(row.get("om_newqb")) == 1.0)
+
+
+def lean_weight_for(implied, pos, row=None):
+    """The served lean weight: the line lean, raised to QB_LEAN_W on a QB-change row at QB_LEAN_POS (row None: the
+    line lean only, as on next week's and neutral games)."""
+    w = lean_weight(implied, pos)
+    if row is not None and pos in QB_LEAN_POS and qb_change(row):
+        w = max(w, QB_LEAN_W)
+    return w
+
+
 def lean(median, mean, champ_median, champ_mean, w):
     """(median, mean) leaned toward the champion by weight w; a missing champion number leaves its side as it is.
     Floored at 0 (both sides already are, so this only guards rounding)."""
@@ -554,14 +602,15 @@ class Blend:
         v = apply_spec(spec, members, row)
         return spec, which, v
 
-    def from_members(self, mem, cm, row, recipe="this_week", ranked_rule=None, implied=None):
+    def from_members(self, mem, cm, row, recipe="this_week", ranked_rule=None, implied=None, qb_row=None):
         """The recipes from member numbers already in hand (member_numbers'; or a full build's, kept for a fast
         build with a fresh champion): {"members", "champ_mean", "lean", each recipe's {"recipe", "series",
         "unshifted", "median", "mean", "median_raw", "mean_raw"}, and the chosen recipe's at the top}. `row` is read
         only by the RB stack's splits. implied: the game's team implied total for the line lean (LEAN_*; None: no
-        lean, as on a neutral game); "median_raw"/"mean_raw" are the numbers before it."""
+        lean, as on a neutral game); "median_raw"/"mean_raw" are the numbers before it. qb_row: this week's row (its
+        QB_LEAN_COLS) for the QB-change lean (lean_weight_for); None: the line lean only."""
         gap = None if cm is None or mem.get("champ") is None else cm - mem["champ"]
-        w = lean_weight(implied, self.pos)
+        w = lean_weight_for(implied, self.pos, qb_row)
         out = {"members": mem, "champ_mean": cm, "lean": w}
         for name in RECIPES:
             spec, which, v = self._recipe(name, mem, row, ranked_rule)
@@ -581,7 +630,8 @@ class Blend:
         """lean True: the line lean on the row's own implied total (LEAN_COL), as the live build serves this week's
         and next week's game; False (the default, the walk-forward series' and parity's): no lean."""
         mem, cm = self.member_numbers(row, champ, state)
-        out = self.from_members(mem, cm, row, recipe, ranked_rule, implied=row.get(LEAN_COL) if lean else None)
+        out = self.from_members(mem, cm, row, recipe, ranked_rule, implied=row.get(LEAN_COL) if lean else None,
+                                qb_row=row if lean else None)
         if series:
             ser = {}
             for name in RECIPES:
@@ -792,5 +842,5 @@ def model_path(pos, root=None):
     return Path(root or MODELS) / f"blend_{pos}"
 
 
-__all__ = ["ExportMismatch", "load", "derive", "derived_value", "DERIVED_X", "build_check", "add_ranks", "Ranked", "Scored", "champion_version", "Blend", "model_path", "game_date", "rank_at",
+__all__ = ["ExportMismatch", "load", "derive", "derived_value", "derived_fields", "DERIVED_X", "build_check", "add_ranks", "Ranked", "Scored", "champion_version", "Blend", "model_path", "game_date", "rank_at",
            "rank_before", "RANK_COLS", "FORMAT", "save"]
