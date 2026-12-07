@@ -240,3 +240,89 @@ MAE against main's served number, % (z).
    Sleeper-only statuses for that team (Washington's IR), so a fast build or a re-score after kickoff would see a
    different row (Douglas 7.27 instead of 7.77). The published number is protected by the pregame ledger. A replay
    or wrap that re-scores from the saved state is not. Worth a guard or a note in `blend_live`.
+
+## Full check (7 Dec 2026): K3 adopted
+
+**Decision: K3 is adopted on the sound path** (WR's long-view columns at λ/100 in the Blend model's L2). Nothing
+passes the 2-SE path. **K6 was not checked:** it needs a new offset-form derived input (`effx`, a `DERIVED_X` kind
+with offset 1, a matrix rebuild, new derived-input tests), and its extra over K3 does not hold clearly in the quick
+check (+0.02% pooled, but disagreement rows −0.03% against K3's +0.03%, and its QB part failed alone).
+
+**Method.** Rows rebuilt from scratch: the WR walk-forward file rebuilt with `scripts/dev/blendfix/rebuild_wf.py` on
+blendfix2's matrix (`.cache/blend/fix2/mat2_WR`; all six columns present) with the K3 penalties, every week 2021 W2 →
+2026 W12 fitted by `train_blend.extend` as the weekly job does (L2 weekly, M1 at its refit weeks), into
+`.cache/blend/wrwhy/wf_k3/WR.json.gz` (23 minutes). A control rebuild of main's design the same way
+(`scripts/dev/wrwhy/rebuild_control.py`, `.cache/blend/wrwhy/wf_k0`). Both served as the live build serves them
+(blendfix2 `final_eval.served`) and scored against main's served number (the bt store's `wf/WR.json.gz` at 868ff03,
+re-served equal to `final_WR.npy`, checked) by `scripts/dev/wrwhy/full_check.py`: identical rows, paired, SE by
+team-game. Targeted rows: |served − own_model| ≥ 1.5. Starters: each week's top 24 by base or candidate.
+
+**Controls.** The control rebuild equals main on every row (max difference 0, control scores exactly 0). M1's series
+in the K3 rebuild equals the control's exactly (max difference 0): the whole change is L2's.
+
+| Against main's served number | Pooled | W/T | 2021 .. 2026 % | 2026 | Disagreement rows (3,050) | Disagreement starters | Top 12 | Top 24 | 2-SE | Sound |
+|---|---|---|---|---|---|---|---|---|---|---|
+| control (main's design rebuilt) | +0.00% (z 0.0) | 6/6 | 0 0 0 0 0 0 | +0.00% | +0.00% | +0.00% | +0.00% | +0.00% | — | — |
+| **K3 rebuilt, served** | **+0.03% (z 1.1)** | **6/6** | +0.03 +0.06 −0.00 −0.01 +0.01 +0.10 | **+0.10% (z 1.6)** | −0.01% (z −0.1) | −0.01% (z −0.1) | −0.02% (z −0.3) | +0.00% (z 0.1) | fail | **pass** |
+| K3 unleaned vs main unleaned | +0.04% (z 1.5) | 6/6 | +0.06 +0.08 +0.01 −0.01 +0.00 +0.11 | +0.11% (z 1.7) | +0.01% | −0.03% | −0.01% | +0.00% | fail | pass |
+
+The rebuilt gain is smaller than the block refits' (pooled +0.03% vs +0.04%, 2026 +0.10% vs +0.15%, disagreement
+rows −0.01% vs +0.03%), but every sound-path z is ≥ −1. Against own_model: main +2.42% (z 10.2), K3 +2.45% (z 10.4).
+Served move on history: mean +0.009, SD 0.142, largest 1.50; 91 of 13,068 rows move more than 0.5.
+
+Event subsets (`own_views` list), the research's own subsets and the player-season view (main's mean residual per
+player-season, 4+ rows; "second half" = the later half of each such season, how fast we catch up):
+
+| Subset | Rows | K3 vs main | Mean residual main → K3 |
+|---|---|---|---|
+| QB change | 1,286 | −0.09% (z −1.0) | +1.15 → +1.14 |
+| a key teammate out | 3,526 | +0.08% (z 1.7) | +1.76 → +1.75 |
+| returners | 1,734 | −0.00% (z −0.0) | +1.06 → +1.05 |
+| a new team | 30 | −0.24% (z −0.4) | −0.43 → −0.45 |
+| rookies | 1,801 | +0.08% (z 0.8) | +1.99 → +1.95 |
+| low-QB starters | 510 | +0.06% (z 0.5) | +0.97 → +0.94 |
+| starters with career PPR 2+ above this season | 426 | +0.15% (z 1.3) | +1.95 → +1.88 |
+| top 10% of player-seasons (under-projected) | 1,304 | +0.08% (z 1.3) | +5.43 → +5.42 |
+| ... their second half | 675 | +0.12% (z 1.8) | +6.12 → +6.13 |
+| bottom 10% (over-projected) | 1,147 | +0.08% (z 0.7) | −1.38 → −1.41 |
+| ... their second half | 596 | −0.15% (z −1.1) | −1.30 → −1.33 |
+
+Watch: QB-change rows (z −1.0) and the over-projected seasons' second half (z −1.1). Neither is an adoption bar.
+
+**Week 13 pair** (the WR export refitted as of 2026 W13 on the rebuilt file; `case.py`, pregame rows of 6 Dec 17:36
+UTC): main McConkey 7.69 / Douglas 7.77 (−0.08); **K3 McConkey 7.76 / Douglas 7.69 (+0.07)** (L2 8.43 → 8.58 and
+9.27 → 8.93; M1 unchanged). The quick check's pair is reproduced. The call flips, by 0.07 points.
+
+**What changed.**
+- `scripts/blend_model.py`: `L2_PENALTY` now lives here (one definition; `train_blend.L2_PENALTY` is the same
+  object), WR adds `WR_LONG_VIEW` at 0.01. The penalty is part of the input design: `input_tag(pos)` =
+  {"extra", "l2_penalty"}, written by `rebuild_wf.py` on the file and by `extend` on every week.
+  `wf_input_problem` refuses a file or week fitted with other multipliers; a tag without "l2_penalty" reads as
+  `L2_PENALTY_UNTAGGED` (the multipliers before this round, frozen), so TE's and RB's existing files still load and
+  main's old WR file is refused. `export_penalty_problem` compares an export's L2 `fit.params.penalty`.
+- `scripts/dev/train_weekly.py`: `check_export_penalty` in verify and `check_export` (the overlay), so an export
+  fitted before a penalty change is never committed or overlaid as current.
+- `data/models/blend_WR/`: L2.json and export.json refitted as of 2026 W13 with full guards (the six columns are in
+  the input guard); M1.json and champ.json byte-identical.
+- Tests (`tests/test_blend_derived.py`, `PenaltyDesign` and the registry): the registered penalties; the tag; an old
+  WR file, a week from older code or another penalty refused; TE/RB untagged files still load; an export with other
+  penalties refused; **the shipped exports were fitted with the current penalties** (breaking `L2_PENALTY` fails
+  it and the registry test); `fit_l2`'s vector applies λ/100 to the long-view columns. Fixtures in
+  `test_train_workflow.py` and `test_blend_extra_train.py` carry the new tag.
+
+**Checks.** `scripts/dev/rankdrift_check.py --season 2026 --week 13`: RB 108, WR 182, TE 104 rows, 0 differ, every
+position on its blend recipe (WR E4+s), kicked-off moved 0, no warnings. `python3 scripts/dev/gate.py --no-numpy`:
+2,412 tests OK (66 skipped). Preflight checks with the new code on the bt store: RB and TE files and exports
+accepted; its WR file and export refused (penalty); the rebuilt WR file and the new export accepted.
+
+**For `blend-train`** (not pushed): replace exactly
+- `wf/WR.json.gz` ← `.cache/blend/wrwhy/wf_k3/WR.json.gz` (sha256 c922caab…7f3cab; 96 weeks, every week tagged);
+- `models/blend_WR/L2.json` ← `data/models/blend_WR/L2.json` (sha256 e9fc6149…5ca7);
+- `models/blend_WR/export.json` ← `data/models/blend_WR/export.json` (sha256 5d775525…b241).
+M1.json, champ.json and every RB/TE file stay as they are.
+
+**CLAUDE.md wording (proposed, under the Blend model's WR line):** "WR's L2 fits the player's long view (last season's
+and career PPR a game, career efficiency, career and last season's target share, draft capital) at λ/100 (gap-wr,
+7 Dec 2026, `reports/research_mcconkey_douglas.md`: rebuilt +0.03% (z 1.1), 6/6, 2026 +0.10%; sound path). L2's
+penalties are part of the input design: the walk-forward tag and the export record them, and a file or export
+fitted with others is refused."
