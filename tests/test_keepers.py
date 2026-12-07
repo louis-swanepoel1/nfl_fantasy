@@ -199,6 +199,42 @@ class Values(unittest.TestCase):
         self.assertAlmostEqual(K.expected_par(0, 30), 30 / math.sqrt(2 * math.pi), places=6)
 
 
+class FewGames(unittest.TestCase):
+    """The carryover is fitted on 4+ games: under keepers.CARRY_MIN_GAMES the missing games count as
+    zero-point games, points a game = season points / max(games, 4) (reports/research_keeper_fewgames.md)."""
+
+    @staticmethod
+    def raw(ppg, games, age):
+        m = PARAMS["carryover"]["WR"]
+        return m["alpha"] + m["beta"] * ppg + m["gamma_age"] * (age - 27) + m["delta_games"] * games / 17
+
+    def test_two_games_projects_as_if_over_four(self):
+        self.assertEqual(K.CARRY_MIN_GAMES, 4)
+        mu, sd = K.project("WR", 20.0, 2, 26, PARAMS)
+        self.assertAlmostEqual(mu, self.raw(10.0, 2, 26))       # 40 points over 4 games
+        self.assertEqual(sd, 50.0)
+        self.assertAlmostEqual(K.project("WR", 18.0, 1, 26, PARAMS)[0], self.raw(4.5, 1, 26))
+        self.assertAlmostEqual(K.project("WR", 12.0, 3, 26, PARAMS)[0], self.raw(9.0, 3, 26))
+
+    def test_four_or_more_games_unchanged(self):
+        for g in (4, 5, 9, 17):
+            self.assertAlmostEqual(K.project("WR", 15.0, g, 26, PARAMS)[0], self.raw(15.0, g, 26))
+        self.assertEqual(K.carry_ppg(15.0, 4), 15.0)
+        self.assertEqual(K.carry_ppg(0.0, 0), 0.0)
+
+    def test_every_view_reads_it(self):
+        """player_value (the row every keeper view reads: League keepers, trades, waiver keeper marks,
+        stashes) projects the shrunk points a game but shows his real points a game."""
+        sp = {"team": "KC", "birth_date": "1999-01-01", "position": "WR", "full_name": "Hot Start"}
+        few = K.player_value("hs", "WR", sp, {"ppg": 20.0, "games": 2}, 7, 2026, 12, PARAMS)
+        four = K.player_value("hs", "WR", sp, {"ppg": 10.0, "games": 4}, 7, 2026, 12, PARAMS)
+        self.assertEqual(few["ppg"], 20.0)
+        self.assertLess(few["proj_pts"], four["proj_pts"])       # 40 points in 2 games < 40 points in 4
+        self.assertLess(few["proj_pts"], K.project("WR", 15.0, 17, 27.7, PARAMS)[0])
+        row = K.player_row("hs", None, sp, [], [], {"hs": {"ppg": 20.0, "games": 2}}, 2026, 12, PARAMS)
+        self.assertEqual(row["proj_pts"], few["proj_pts"])
+
+
 class Block(unittest.TestCase):
     def test_ranks_my_keepers(self):
         sp = {pid: {"position": "WR", "full_name": f"Player {pid}", "team": "KC", "birth_date": "2001-01-01"}
