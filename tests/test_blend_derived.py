@@ -258,6 +258,127 @@ class GuardsRB(unittest.TestCase):
         self.assertEqual([c for c, *_ in det["null_jumps"]], ["rqbdc_x"])
 
 
+def _ev_rows(pos, share, n=120, seed=0):
+    """One synthetic week of a position: a `share` of its rows carry every registered event (a threshold flag above
+    its threshold, any other flag 1), the rest none; levels vary by row. Fields only from blend_model.DERIVED_X."""
+    specs = BM.DERIVED_X[pos].values()
+    k = round(share * n)
+    rows = []
+    for i in range(n):
+        ev = (i * 7 + seed) % n < k
+        r = {"pid": f"p{i}", "sleeper_id": f"s{i}"}
+        for fa, fb, thr in specs:
+            r[fa] = (thr + 5.0 if ev else thr - 7.0) if thr is not None else (1.0 if ev else 0.0)
+            r[fb] = 2.0 + ((i * 13 + seed) % 17)
+        rows.append(r)
+    return BM.derive(rows, pos)
+
+
+def _q(v, q):
+    v = sorted(v)
+    return v[min(len(v) - 1, max(0, round(q * (len(v) - 1))))]
+
+
+def _profiles(pos, weeks):
+    """(input profile, column profile) of the derived inputs and their fields over synthetic weeks, as
+    train_blend.input_profile and column_profile build them (standard library)."""
+    der = BM.DERIVED_X[pos]
+    fields = {f for spec in der.values() for f in spec[:2]}
+    allr = [r for wk in weeks for r in wk]
+    inp, col = {}, {}
+    for c in fields | set(der):
+        v = [r[c] for r in allr if r.get(c) is not None]
+        means = [sum(r[c] for r in wk) / len(wk) for wk in weeks]
+        mu = sum(means) / len(means)
+        sdm = (sum((m - mu) ** 2 for m in means) / (len(means) - 1)) ** 0.5
+        inp[c] = [mu, sdm, _q(v, 0.005), _q(v, 0.995), 0.0]
+        if c in der:
+            mabs = sum(sum(abs(r[c]) for r in wk) / len(wk) for wk in weeks) / len(weeks)
+            sdw = sum((sum((r[c] - m) ** 2 for r in wk) / len(wk)) ** 0.5 for wk, m in zip(weeks, means)) / len(weeks)
+            col[c] = [mu, sdm, _q(v, 0.005), _q(v, 0.995), mabs, sdw, 0.0]
+    return inp, col
+
+
+class GuardsEventColumns(unittest.TestCase):
+    """Review S2 (blend RB round): a derived input is 0 on every row without its event, so its whole-week mean |x| and
+    spread follow the week's event count. Made influential, every registered one must pass a calm week (no event) and
+    an event-heavy week, judged on its event rows against the bound from its fields' ranges; a broken one (far
+    outside on its event rows, or missing) must still trip."""
+    TRAIN = (0.02, 0.05, 0.08, 0.03, 0.06, 0.10, 0.04, 0.05)        # the guard weeks' event shares
+
+    def _model(self, pos, c, train=TRAIN):
+        inp, col = _profiles(pos, [_ev_rows(pos, sh, seed=j) for j, sh in enumerate(train)])
+        return type("M", (), {"pos": pos, "exp": {"guards": {"inputs": {"cols": inp},
+                                                            "columns": {"cols": {c: col[c]}}}}})()
+
+    def _each(self):
+        for pos, der in BM.DERIVED_X.items():
+            for c in der:
+                yield pos, c
+
+    def test_registry_is_covered(self):
+        self.assertEqual({p for p, _ in self._each()}, {"RB", "WR", "TE"})
+
+    def test_calm_and_event_heavy_weeks_pass(self):
+        for pos, c in self._each():
+            m = self._model(pos, c)
+            for share in (0.0, 0.3):
+                with self.subTest(pos=pos, col=c, share=share):
+                    ok, det = BL.column_guard(m, _ev_rows(pos, share, seed=99), W)
+                    self.assertTrue(ok, det)
+            ok, det = BL.column_guard(m, _ev_rows(pos, 0.3, seed=99), W)
+            self.assertEqual(det["checked"], 1)                    # judged on its event rows, not skipped
+
+    def test_far_outside_on_event_rows_trips(self):
+        for pos, c in self._each():
+            m = self._model(pos, c)
+            rows = _ev_rows(pos, 0.3, seed=99)
+            for r in rows:
+                r[c] = r[c] * 10 if r[c] else r[c]
+            with self.subTest(pos=pos, col=c):
+                ok, det = BL.column_guard(m, rows, W)
+                self.assertFalse(ok)
+                self.assertIn("event rows", det["tripped"][0][1])
+
+    def test_missing_column_trips(self):
+        for pos, c in self._each():
+            rows = _ev_rows(pos, 0.05, seed=99)
+            for r in rows:
+                r[c] = None
+            with self.subTest(pos=pos, col=c):
+                self.assertFalse(BL.column_guard(self._model(pos, c), rows, W)[0])
+
+    def test_few_event_rows_not_judged(self):
+        pos, c = "RB", "rw15i_x"
+        rows = _ev_rows(pos, (BL.DERIVED_MIN_EVENTS - 1) / 120, seed=99)
+        for r in rows:
+            r[c] = r[c] * 10 if r[c] else r[c]
+        ok, det = BL.column_guard(self._model(pos, c), rows, W)
+        self.assertTrue(ok, det)
+        self.assertEqual(det.get("events_unjudged"), [c])
+
+    def test_dense_week_reads_the_whole_week_tests_too(self):
+        """A week where most values are non-zero is not event-shaped (the QB-quality change): its scale is judged."""
+        pos, c = "WR", "qbd_x"
+        m = self._model(pos, c, train=(0.55, 0.6, 0.7, 0.65, 0.75, 0.6, 0.5, 0.65))
+        rows = _ev_rows(pos, 0.6, seed=99)
+        self.assertTrue(BL.column_guard(m, rows, W)[0])
+        cut = [dict(r, **{c: r[c] * 0.05}) for r in rows]          # inside the bound, but the scale is wrong
+        ok, det = BL.column_guard(m, cut, W)
+        self.assertFalse(ok, det)
+        self.assertIn("mean |x|", det["tripped"][0][1])
+
+    def test_old_profile_without_field_ranges_uses_the_column_range(self):
+        pos, c = "WR", "qd_x"
+        m = self._model(pos, c)
+        m.exp["guards"]["inputs"] = {}
+        self.assertTrue(BL.column_guard(m, _ev_rows(pos, 0.3, seed=99), W)[0])
+        rows = _ev_rows(pos, 0.3, seed=99)
+        for r in rows:
+            r[c] = r[c] * 10 if r[c] else r[c]
+        self.assertFalse(BL.column_guard(m, rows, W)[0])
+
+
 class NeutralGame(unittest.TestCase):
     """Review S2: a neutral game (the later weeks) carries no event of this week's: its derived inputs are missing
     (the training fill, an average game); this week's and next week's rows keep theirs."""
