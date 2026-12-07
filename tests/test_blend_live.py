@@ -1347,3 +1347,15 @@ class DisplayStrip(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StaleSourceWarning(unittest.TestCase):
+    def test_facts_rows_warns_on_the_page_when_a_late_source_stopped_updating(self):
+        """The freshness check's lines (fs_build.stale_warnings) must reach the page's warnings: without this
+        call a source that stops updating only shifts its windows back and nothing says so."""
+        import inspect
+        src = inspect.getsource(BL.facts_rows)
+        i, j = src.index("fs_build.load("), src.index("live_rows(")
+        between = src[i:j]
+        self.assertIn("fs_build.stale_warnings(facts)", between)
+        self.assertIn("rep.warn(line)", between)

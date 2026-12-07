@@ -215,10 +215,11 @@ class TestHandValues(unittest.TestCase):
         self.assertAlmostEqual(self.kc["t_pace_plays_both_g_s"], 332 / 3, places=2)   # stored to 5 digits
 
     def test_proe_skips_a_game_without_its_record(self):
-        # Weeks 1-2: (50 - 30) / (25 + 30) = 0.3636..; Week 3 has no record: the last game alone is null
+        # Weeks 1-2: (50 - 30) / (25 + 30) = 0.3636..; Week 3, the newest game, has no record and the source none of
+        # a later game: not yet published (decision 1), so l1 is the last game it published, Week 2: -30 / 30
         self.assertAlmostEqual(self.kc["t_proe_s"], 20 / 55, places=4)
         self.assertEqual(self.kc["t_proe_n_s"], 55)
-        self.assertIsNone(self.kc["t_proe_l1"])
+        self.assertAlmostEqual(self.kc["t_proe_l1"], -1.0)
 
     def test_protection(self):
         # pressures 8 + 2 (Week 1) and 5 (Week 3; Week 2 unpublished) over dropbacks 32 + 20 = 52

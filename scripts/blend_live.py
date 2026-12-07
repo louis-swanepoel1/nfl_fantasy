@@ -340,6 +340,9 @@ def facts_rows(U, season, wk, statuses, now, next_week=True, keep=None, build_id
         raise Unavailable(f"only {gb:.1f} GB of memory free (the feature rows need {MIN_AVAIL_GB:g})", "memory")
     reg = L.registry()
     facts = fs_build.load([season], fetch=True)
+    if rep is not None:           # a late source that stopped updating: say so on the page
+        for line in fs_build.stale_warnings(facts):
+            rep.warn(line)
     res = L.live_rows(U, season, wk, statuses, facts=facts, reg=reg, now=now)
     if keep is not None:
         try:

@@ -308,7 +308,7 @@ class TestCache(unittest.TestCase):
                 f = fixture_facts(pbp=False)
                 P.add(f, [2024, 2025], cache_dir=c, log=logs.append)          # offline: logged, not fetched
                 self.assertEqual(calls, [])
-                self.assertTrue(any("stats to 3" in x for x in logs), logs)
+                self.assertTrue(any("played games without it" in x for x in logs), logs)
                 f = fixture_facts(pbp=False)
                 P.add(f, [2024, 2025], cache_dir=c, fetch=True)
                 self.assertEqual(calls, [2025])
@@ -321,7 +321,8 @@ class TestCache(unittest.TestCase):
                 P._download = real
 
     def test_refetch_waits_after_a_recent_fetch(self):
-        """A file fetched within REFRESH_AGE that is still behind is not fetched again (nflverse is behind)."""
+        """A file fetched within REFRESH_AGE that still lacks a played game is not fetched again (nflverse is
+        behind)."""
         with tempfile.TemporaryDirectory() as c:
             src = Path(c) / "play_by_play_2025.csv.gz"
             with open(FIX, "rb") as a, gzip.open(src, "wb") as b:
@@ -330,10 +331,73 @@ class TestCache(unittest.TestCase):
             real = P._download
             P._download = lambda *a, **k: calls.append(1) or True
             try:
-                d = P.season_facts(2025, cache_dir=c, fetch=True, need_week=9)
+                d = P.season_facts(2025, cache_dir=c, fetch=True, need_games={"2025_09_KC_DEN"})
             finally:
                 P._download = real
             self.assertEqual((calls, P.last_week(d)), ([], 3))
+
+    def test_refetched_when_the_stats_hold_a_game_of_its_last_week_it_lacks(self):
+        """Decision 7b at game level: the file holds Week 3 (its last week equals the stats' week), but the stats
+        hold another Week 3 game it lacks (Sunday's, after Thursday's): it is refetched. The old week-level test
+        never refetched here, so Sunday's games read as having no play-by-play until the next week."""
+        with tempfile.TemporaryDirectory() as c:
+            src = Path(c) / "play_by_play_2025.csv.gz"
+            with open(FIX, "rb") as a, gzip.open(src, "wb") as b:
+                b.write(a.read())
+            old = time.time() - 2 * P.REFRESH_AGE
+            os.utime(src, (old, old))
+            have = {r["game_id"] for r in P.pass_file(FIX, 2025)["team"]}
+            calls = []
+            real = P._download
+            P._download = lambda season, d, log=None: calls.append(season) or True
+            try:
+                P.season_facts(2025, cache_dir=c, fetch=True, need_games=have)        # caught up: no fetch
+                self.assertEqual(calls, [])
+                d = P.season_facts(2025, cache_dir=c, fetch=True, need_games=have | {"2025_03_BUF_NYJ"})
+            finally:
+                P._download = real
+            self.assertEqual(calls, [2025])
+            self.assertEqual(P.last_week(d), 3)
+            self.assertEqual(P.missing_games(d, have | {"2025_03_BUF_NYJ"}), {"2025_03_BUF_NYJ"})
+
+    def test_unchanged_download_keeps_the_file_key_and_waits(self):
+        """A refetch that brings the same bytes (nflverse hasn't published yet) keeps the old modified time, so the
+        role cache key, the pass and the store's stamps don't churn; the next attempt waits REFRESH_AGE from the
+        attempt, not from the file's (old) time."""
+        with tempfile.TemporaryDirectory() as c:
+            c = Path(c)
+            src = c / "play_by_play_2025.csv.gz"
+            with open(FIX, "rb") as a, gzip.open(src, "wb") as b:
+                b.write(a.read())
+            body = src.read_bytes()
+            t0 = time.time() - 3 * P.REFRESH_AGE
+            os.utime(src, (t0, t0))
+            calls = []
+
+            def same(season, d, log=None):
+                calls.append(season)
+                (Path(d) / f"play_by_play_{season}.csv.gz").write_bytes(body)
+                return True
+
+            def newer(season, d, log=None):
+                calls.append(season)
+                (Path(d) / f"play_by_play_{season}.csv.gz").write_bytes(body + b"\0")
+                return True
+            real = P._download
+            try:
+                P._download = same
+                now = time.time()
+                self.assertFalse(P.refresh(2025, {"g"}, c, now=now))
+                self.assertEqual(int(src.stat().st_mtime), int(t0))
+                self.assertTrue(P.refresh_mark(2025, c).exists())
+                self.assertFalse(P.refresh(2025, {"g"}, c, now=now + P.REFRESH_AGE / 2))   # too soon: no download
+                self.assertEqual(calls, [2025])
+                P._download = newer
+                self.assertTrue(P.refresh(2025, {"g"}, c, now=now + P.REFRESH_AGE + 1))
+                self.assertEqual(calls, [2025, 2025])
+                self.assertGreater(src.stat().st_mtime, t0 + 1)
+            finally:
+                P._download = real
 
 
 # ---------------------------------------------------------------------------------------------- features
@@ -422,21 +486,21 @@ class TestFeatures(unittest.TestCase):
         self.assertNotIn("p_tgt_ez_g_ps_n", r)   # the shared count (role.py decision 6)
         self.assertEqual(r["p_role_pbp_missing_l4"], 0)
 
-    def test_played_game_without_pbp_nulls_its_windows(self):
-        """Decision 2b: 2025 Week 3 was played (stats lines) but has no play-by-play yet. The windows holding it are
-        null and flagged; they do not slide back to older games."""
-        facts = fixture_facts(drop_pbp=("2025_03_KC_DEN",))
+    def test_a_hole_behind_a_published_game_nulls_its_windows(self):
+        """Decision 2b: 2025 Week 2 was played (stats lines) but has no play-by-play, while Week 3 has it (a game
+        missing from the file). The windows holding it are null and flagged; they do not slide back to older
+        games."""
+        facts = fixture_facts(drop_pbp=("2025_02_DEN_KC",))
         w4 = compute_rows(facts, self.reg, 2025, 4)
         r = w4[IDS["KC"]["WR"]]
-        for n in ("p_tgt_deep_sh_l4", "p_tgt_deep_sh_s",
-                  "p_tgt_deep_sh_h4", "p_trail_l1", "p_trail_l4", "p_trail_l4_n"):
+        for n in ("p_tgt_deep_sh_l4", "p_tgt_deep_sh_s", "p_tgt_deep_sh_h4", "p_trail_l4", "p_trail_l4_n"):
             self.assertIsNone(r[n], n)
+        self.assertIsNotNone(r["p_trail_l1"])                     # Week 3 has play-by-play
         close(self, r["p_tgt_deep_sh_ps"], 6 / 18, "last season is whole")
         self.assertEqual((r["p_role_pbp_missing_l4"], r["p_role_pbp_missing_s"]), (1, 1))
         rb = w4[IDS["KC"]["RB1"]]
         self.assertIsNone(rb["p_role_csh_l6"])
         self.assertEqual(rb["p_role_l6_n"], 6)
-        self.assertIsNone(w4[WR2]["p_tgt_ez_tsh_l4"])
         t = compute_rows(facts, self.reg, 2025, 4, "tw")["KC"]
         self.assertIsNone(t["t_neu_pass_rate_l4"])
         self.assertIsNone(t["t_neu_pass_rate_s"])
@@ -444,6 +508,29 @@ class TestFeatures(unittest.TestCase):
         self.assertEqual((t["t_pbp_missing_l4"], t["t_pbp_missing_s"]), (1, 1))
         self.assertEqual(self.t4["KC"]["t_pbp_missing_l4"], 0)
         self.assertEqual(self.w4[IDS["KC"]["WR"]]["p_role_pbp_missing_s"], 0)
+
+    def test_an_unpublished_last_game_is_not_one_of_its_games(self):
+        """Decision 2c: 2025 Week 3 was played (stats lines) but play-by-play hasn't published it, nor any later
+        game (live: the stats are out on game night, the play-by-play hours later). It is not one of play-by-play's
+        games: the Week 4 rows read the games it has published, so every role column, season windows included,
+        equals the Week 3 rows' (whose view ends at Week 2), and nothing is null or flagged."""
+        facts = fixture_facts(drop_pbp=("2025_03_KC_DEN",))
+        for table, key in (("pw", None), ("tw", None)):
+            got = compute_rows(facts, self.reg, 2025, 4, table)
+            ref = compute_rows(fixture_facts(), self.reg, 2025, 3, table)
+            self.assertEqual(set(got), set(ref))
+            for k in got:
+                for n, v in got[k].items():
+                    if n in ref[k]:
+                        self.assertEqual(v, ref[k][n], f"{table} {k} {n}")
+        r = compute_rows(facts, self.reg, 2025, 4)[IDS["KC"]["WR"]]
+        for n in ("p_tgt_deep_sh_l4", "p_tgt_deep_sh_s", "p_tgt_deep_sh_h4", "p_trail_l1", "p_trail_l4",
+                  "p_pbp_adot_s"):
+            self.assertIsNotNone(r[n], n)
+        self.assertEqual((r["p_role_pbp_missing_l4"], r["p_role_pbp_missing_s"]), (0, 0))
+        close(self, r["p_tgt_deep_sh_s"], (3 + 4) / (7 + 8), "2025 Weeks 1-2: deep 2+k over 6+k targets")
+        once = compute_rows(fixture_facts(), self.reg, 2025, 4)[IDS["KC"]["WR"]]
+        close(self, once["p_tgt_deep_sh_s"], (3 + 4 + 5) / (7 + 8 + 9), "published: Week 3 counts")
 
     def test_first_week_sees_only_last_season(self):
         w1 = compute_rows(self.facts, self.reg, 2025, 1)
