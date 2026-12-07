@@ -107,9 +107,10 @@ Rows, schedule and harnesses:
 | A + B (diagnostic) | TE | −0.03% (−0.84) | 4/6 | −0.03% (−1.46) | – | −0.02% | fails sound |
 
 MAE: RB 4.830 → 4.781 (A); WR 4.869 → 4.787 (A+B). A and B were registered first; A+B was registered after both were
-scored, so at WR it is chosen on the same rows (A alone already passes; A+B adds +0.39 points of % over A, B over A
-is the returns input, which the swap only half delivers because `om_shr`'s prior and shrinkage blur a returner's
-level). `om_ret` = return points a game (kick/punt return yards and return TDs, league weights), this season and last
+scored, so at WR it is chosen on the same rows: A alone already passes, and A+B's extra +0.39% of MAE over A should
+be read as a likely, not a proven, gain (the phase-2 full check confirms it). A plausible reason it helps: the swap
+mixes return points into `om_shr`, whose prior and shrinkage blur a returner's level; a separate returns input lets
+the fit weigh them on their own. `om_ret` = return points a game (kick/punt return yards and return TDs, league weights), this season and last
 at `PREV_W`, one game of 0 as prior.
 
 ### Blend model
