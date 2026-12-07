@@ -1358,8 +1358,8 @@ def keeper_stash(ctx: Ctx, inp, kc: dict | None, drop_rows: list[dict], dcost, f
                                  kc["owned"], min_round=1)
     me = next((r for r in inp.rosters if r["roster_id"] == inp.roster_id), {})
     active = len(set(me.get("players") or []) - set(me.get("reserve") or []) - set(me.get("taxi") or []))
-    open_spots = max(len(inp.league.get("roster_positions") or []) - len(
-        [s for s in inp.league.get("roster_positions") or [] if s in ("IR", "TAXI")]) - active, 0)
+    # Sleeper's roster_positions are the active spots (starters and BN); IR and taxi are separate settings.
+    open_spots = max(len(inp.league.get("roster_positions") or []) - active, 0)
     drop = None if open_spots else (drop_rows[0] if drop_rows else None)
     blk = keepers.stash_list(kc["rows"], fa, kc["keep"], kc["owned"], drop and drop["player_id"], dropped)
     for r in blk["rows"]:

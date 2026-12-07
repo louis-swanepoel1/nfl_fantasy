@@ -85,7 +85,7 @@ class Glue(unittest.TestCase):
 
     def test_an_open_roster_spot_needs_no_drop(self):
         inp = SimpleNamespace(**{**vars(self.inp), "league": {"roster_positions": self.inp.league["roster_positions"]
-                                                              + ["BN", "IR"]}})
+                                                              + ["BN"]}})
         out = self.stash(inp=inp)
         self.assertEqual(out["open_spots"], 1)
         self.assertNotIn("drop", out["rows"][0])
