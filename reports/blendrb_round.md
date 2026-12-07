@@ -69,9 +69,14 @@ By the registered rule (the sound-passing form with the largest pooled gain, as 
 **w_impf**, QB change **c_crf**. Combined form `combo_RB`: `rqdc_x`, `rqdt_x` (λ), `rw15i_x`, `rqbdc_x`, `rqbdt_x`,
 `rqswt_x` (λ/100) in L2 and L3.
 
-`combo_RB` failed the sound check on 2026 by a hair (−0.014%, z −1.01; pooled +0.000%). **Registered after that,
-before scoring:** `combo_RB2`, the same with the QB-change columns at the one penalty (c_cr, the other QB form that
-passed alone) instead of λ/100.
+`combo_RB` failed the sound check on 2026 by a hair (−0.014%, z −1.01; pooled +0.000%). **A second look, registered
+after combo_RB's 2026 result was known (before it was scored):** `combo_RB2`, the same with the QB-change columns at
+the one penalty (c_cr, the other QB form that passed alone) instead of λ/100. It is not a pre-registration: the
+registered rule did not say what to do if the combined form failed, and c_cr's better 2026 result alone (z −0.6
+against c_crf's −0.95) was already known, so it picked the form already seen to be better. It changes nothing in
+substance: combo_RB already met the registered "level" clause (every effect within ±0.02%, no meaningful z below
+−1.5) and was adoptable under the facts rule as it stood, and the per-gap choice of c_crf over c_cr rested on a
+pooled difference of 0.0005% (noise). Independent review, `reports/blendrb_review.md`.
 
 ## Decision
 
@@ -144,8 +149,9 @@ candidate); top 12; top 24; sound. Full precision for the selection in `.cache/b
   champion there loses.
 - The wind lean on starter-level rows (8) helps the wind starters (+0.59%) but loses on the other wind rows (−0.56%,
   z −1.4) and fails pooled (z −1.1).
-- combo_RB failed by 0.01 of a z on 2026; combo_RB2 (registered after that, before scoring) differs only in the QB
-  columns' penalty and passes everywhere. The rebuilt history reproduces it (−0.003% vs −0.000% from the blocks).
+- combo_RB failed the sound check by 0.01 of a z on 2026 but already met the level clause; combo_RB2 (a second look,
+  registered after combo_RB's 2026 result was known, before scoring) differs only in the QB columns' penalty and
+  passes everywhere. The rebuilt history reproduces it (−0.003% vs −0.000% from the blocks).
 
 ## The rebuilt history
 
@@ -165,8 +171,9 @@ refitted and kept.
   standard-library scorer against the rebuilt file: L2 vs numpy 5.7e-14, M1 vs LightGBM 0, L2 vs file 2.1e-13, E6
   6.2e-13, R3 8.1e-13. So for 2025–26 the tool's file equals what `extend` writes.
 - Known limit: in 2021–24, the old seasons' stacks E3/R3 keep A3/H3/L5 numbers without the derived inputs. They are
-  no 2025–26 family member and reach the current stack only through the shift constants (median of y − number over
-  thousands of rows).
+  no 2025–26 family member and reach the current stack through the shift constants (median of y − number over
+  thousands of rows) and through the R3m fill (champion and family mean) on 14 unranked 2022–24 rows inside the last
+  6,000 stack rows. Both are negligible.
 - 96 weeks in 16 minutes. Kept series identical (largest change 0); L2 moves by 0.048 on average (largest 0.80), L3
   0.030 (1.85), A4 0.049, H1 0.085.
 
@@ -223,6 +230,58 @@ Not pushed (as briefed). The store must take, together with this branch's code:
 - `python3 scripts/dev/gate.py --no-numpy`: 2,394 tests OK (62 skipped). With numpy (OFFLINE + TRAIN): 2,394 OK
   (4 skipped).
 - `python3 scripts/dev/docs_check.py`: missing lines and tokens: 0.
+
+## Review fixes (7 Dec 2026, `reports/blendrb_review.md`)
+
+- **S2, event columns in the per-column guard** (`scripts/blend_live.py`, `DERIVED_*`, `_event_bound`,
+  `_derived_check`, `column_guard`). A derived input (`blend_model.DERIVED_X`) is 0 on every row without its event,
+  so its whole-week mean, mean |x| and within-week SD follow the week's event count. Those tests are no longer read
+  for a derived input; it is judged on its event rows (finite, non-zero): with 5+ of them, at least 75% must sit
+  inside the hull of its flag's range × its level's range from the export's input profile (a threshold flag 0..1),
+  each end widened 2×; with no field range, the column's own profile range; with neither, or under 5 event rows, not
+  judged (`events_unjudged` in the detail). Its null share is read as before (`_null_base` unchanged, so an unread
+  report or forecast still never trips it); the late-snap rule is unchanged. A week where 40%+ of a derived input's
+  values are non-zero is not event-shaped (the QB-quality change: 48–78% of a week's rows; the listing, the swapped
+  QB and wind 15+: at most 31%, 2022–26), and there the whole-week tests are read as well. Driven by the registry:
+  no column name outside it. The export format is unchanged: no export file changed (RB, WR, TE byte-identical);
+  the rule reads the input profile every export already carries.
+- Replay (`scripts/dev/blendrb/review/colguard_replay.py`, the review's script extended to every position): each
+  derived input forced influential, every 2022–26 week from Week 3 against the profile of its 8 weeks before (74
+  weeks). "Before" is the rule at the review's commit (it reproduces the review's RB counts); x10 multiplies the
+  column on every row, all missing sets it to None.
+
+  | Column | Trips before | Trips after | Weeks judged | x10 caught | all missing caught |
+  |---|---|---|---|---|---|
+  | RB `rqdc_x` | 7 | **0** | 48 | 48 | 74 |
+  | RB `rqdt_x` | 8 | **0** | 47 | 45 | 74 |
+  | RB `rqbdc_x` | 0 | **0** | 74 | 74 | 74 |
+  | RB `rqbdt_x` | 0 | **0** | 74 | 74 | 74 |
+  | RB `rqswt_x` | 41 | **0** | 13 | 13 | 74 |
+  | RB `rw15i_x` | 49 | **0** | 30 | 30 | 74 |
+  | WR `qd_x` | 4 | **0** | 70 | 70 | 74 |
+  | WR `qbd_x` | 0 | **0** | 74 | 74 | 74 |
+  | WR `qsw_x` | 43 | **0** | 38 | 35 | 74 |
+  | WR `w15_x` | 50 | **0** | 30 | 30 | 74 |
+  | TE `qd_x` | 12 | **0** | 30 | 29 | 74 |
+  | TE `w15_x` | 52 | **0** | 29 | 25 | 74 |
+
+  A week is "judged" when it has 5+ event rows (or is dense); a week with fewer is not judged on range, only on its
+  null share. Judging on the column's own profile range instead of the fields' hull tripped 3 clean weeks (few
+  events in the 8 profile weeks), so the hull is used.
+- Tests (`tests/test_blend_derived.py`, `GuardsEventColumns`): every registered derived input made influential
+  passes a calm week (no event) and an event-heavy week (30%), and is judged; x10 on its event rows trips; all
+  missing trips; under 5 event rows is not judged; a dense week still reads the scale test; an old profile without
+  field ranges falls back to the column's range. Removing the rule fails 38 of their checks (subtests included).
+- `scripts/dev/rankdrift_check.py --season 2026 --week 13`: RB 108, WR 182, TE 104 rows, 0 differ, no warnings.
+- **N1** (`scripts/dev/blendrb/rebuild_rb.py`, `control_diffs`): `--control` reports "absent in old (n rows)" for a
+  series the old file never wrote for the week (2026 W12, H1) instead of crashing. Re-run at 2026 W12 on the old
+  matrix: A4, E3, E6, L2, L3, R3 differ by 0.0; H1 absent in old (87 rows).
+- **N3** (`tests/test_blendrb_rebuild.py`, new, in `OFFLINE_TESTS`; numpy, skips in the deploy gate and runs in the
+  numpy job): `rebuild_rb.main` on a tiny synthetic matrix with the fits stood in: every rebuilt week carries RB's
+  inputs tag, the refitted and kept lists, its rows and series; a re-run skips rebuilt weeks; `control_diffs` on an
+  absent series. Dropping the week's inputs tag fails it.
+- **N4**: combo_RB2 is described as a second look (above), and the R3m fill rows are in the known limit.
+- Not in this round: S1 (the store hand-off) and N2 (`registry_hash`), N5 (no change asked).
 
 ## Not done / open
 
