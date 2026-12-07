@@ -819,7 +819,7 @@ def waivers_plan(b: dict) -> list[dict]:
         bits = []
         if imp.get("class"):
             bits.append(BV.LABELS.get(imp["class"]) or imp["class"].capitalize())
-        if num(s.get("gain_week")) is not None:
+        if num(s.get("gain_week")) is not None and not later_only:
             bits.append(f"{s['gain_week']:+.1f} this week")
         if num(s.get("gain_ros")) is not None:
             bits.append(f"{s['gain_ros']:+.1f} a week {from_txt or 'rest of season'}")
@@ -837,13 +837,14 @@ def from_later_week(b: dict, s: dict) -> bool:
 
 
 def from_week_text(b: dict, s: dict) -> str:
-    """"from Week 14 (his Week 13 game is before the claim lands)" (or "he's on bye in Week 13"): where a
+    """"from Week 14 (the claim lands after his Week 13 game)" (or "he is on bye in Week 13"; "their" for a DEF): where a
     claim's rest-of-season gain starts and why, so this week's game is never read as part of it."""
     wk, fw = int(num(b.get("week"))), int(num(s.get("from_week")))
     add_id = (s.get("add") or {}).get("id")
     row = next((r for r in (b.get("waivers") or {}).get("targets") or [] if r.get("player_id") == add_id), {})
-    why = (f"he's on bye in Week {wk}" if num(row.get("bye")) == wk
-           else f"his Week {wk} game is before the claim lands")
+    team = (s.get("add") or {}).get("pos") == "DEF"          # a defense is "they"
+    why = (f"{'they are' if team else 'he is'} on bye in Week {wk}" if num(row.get("bye")) == wk
+           else f"the claim lands after {'their' if team else 'his'} Week {wk} game")
     return f"from Week {fw} ({why})"
 
 

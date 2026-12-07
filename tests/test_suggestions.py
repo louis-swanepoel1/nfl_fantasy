@@ -427,21 +427,23 @@ class WaiversAfterKickoff(unittest.TestCase):
         """Owner, 7 Dec 2026 (Shaheed for McConkey on the Monday of Week 13, his game that night): a claim
         that can't land before his game this week is valued from next week (waivers ros_from_week), so his
         kickoff ends nothing (no deadline, no after-kickoff rewording) and the words say from which week."""
-        out = SG.suggestions(self.b([self.claim_step(from_week=13)]))["waivers"]
+        out = SG.suggestions(self.b([self.claim_step(from_week=13, gain_week=0.0)]))["waivers"]
         c = out[0]
         self.assertEqual(c["text"], "Claim Gainwell for $1, drop Warren")
         self.assertIsNone(c["kickoff_utc"])
         self.assertNotIn("after_kickoff", c)
-        self.assertEqual(c["why"], "Starts soon, +1.0 a week from Week 13 (his Week 12 game is before the claim "
-                                   "lands), likely winning bid $3.")
+        self.assertEqual(c["why"], "Starts soon, +1.0 a week from Week 13 (the claim lands after "
+                                   "his Week 12 game), likely winning bid $3.")
         # On bye this week: the reason says so.
         b = self.b([self.claim_step(from_week=13)])
         b["waivers"]["targets"][0]["bye"] = 12
-        self.assertIn("from Week 13 (he's on bye in Week 12)", SG.suggestions(b)["waivers"][0]["why"])
+        self.assertIn("from Week 13 (he is on bye in Week 12)", SG.suggestions(b)["waivers"][0]["why"])
+        c = SG.suggestions(self.b([self.claim_step(from_week=13, add={"id": "CLE", "name": "Browns", "pos": "DEF"})]))
+        self.assertIn("(the claim lands after their Week 12 game)", c["waivers"][0]["why"])
         # Bench depth reads the same.
         c = SG.suggestions(self.b([self.claim_step(from_week=13, importance={"class": "bench"})]))["waivers"][0]
         self.assertIsNone(c["kickoff_utc"])
-        self.assertTrue(c["why"].endswith("over Warren from Week 13 (his Week 12 game is before the claim lands)."),
+        self.assertTrue(c["why"].endswith("over Warren from Week 13 (the claim lands after his Week 12 game)."),
                         c["why"])
         # A claim that lands before his game this week keeps its deadline and the after-kickoff words.
         c = SG.suggestions(self.b([self.claim_step(from_week=12)]))["waivers"][0]
