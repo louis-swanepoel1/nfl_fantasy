@@ -45,7 +45,9 @@ VARIANTS = {"LC_control": {}, "LA_swap": {"swap": True}, "LB_add": {"add": True}
             # matrix columns both members read) rebuilt on league points (base_exp LA_league via dump_om.py), the
             # change a production rebuild makes to them; LF adds the p_ swap; LF_ret adds om_ret beside (both members)
             "LO_om": {"om": True}, "LF_all": {"om": True, "swap": True},
-            "LF_ret": {"om": True, "swap": True, "om_ret": True}}
+            "LF_ret": {"om": True, "swap": True, "om_ret": True},
+            "K3_LF_all": {"k3": True, "om": True, "swap": True},
+            "K3_LF_ret": {"k3": True, "om": True, "swap": True, "om_ret": True}}
 K3_COLS = ("p_fantasy_points_ppr_ps", "p_fantasy_points_ppr_c", "p_ep_rec_eff_c", "p_ep_tgt_share_c",
            "p_ep_tgt_share_ps", "om_pick")
 
