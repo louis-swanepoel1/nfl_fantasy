@@ -930,7 +930,7 @@ function accNote(pos, A) {
   if (a.uses_sleeper) {
     const own = isNum(a.own_pct_better) ? -a.own_pct_better : null;
     return `${esc(pos)}: we use Sleeper's number${isNum(a.sleeper_mae) ? ` (${n2(a.sleeper_mae)} pts error)` : ""}${own != null
-      ? `; our own ${esc(pos)} model is ${Math.abs(own).toFixed(Math.abs(own) < 10 ? 1 : 0)}% ${own > 0 ? "less" : "more"} accurate so far` : ""}`;
+      ? `; our ${esc(pos)} model is ${Math.abs(own).toFixed(Math.abs(own) < 10 ? 1 : 0)}% ${own > 0 ? "less" : "more"} accurate so far` : ""}`;
   }
   let g = a.pct_better;
   if (!isNum(g) && isNum(a.ours_mae) && isNum(a.sleeper_mae) && a.sleeper_mae > 0) g = (1 - a.ours_mae / a.sleeper_mae) * 100;
@@ -1283,8 +1283,10 @@ function playerDetail(p) {
   const skill = ["RB", "WR", "TE"].includes(p.pos);
   const done = playedP(p);
   const inj = p.injury || {};
-  // Injury news is for games still to come.
-  const injTxt = inj.status && !done ? `${injuryWords(p)}${inj.practice ? " · practice: " + esc(inj.practice) : ""}` : "";
+  // Injury news is for games still to come. practice_note (model.PracticeLines): which day's practice line it is,
+  // and "not counted" for a mid-week line the chance doesn't read; shown with or without a listing.
+  const prac = inj.practice_note ? esc(inj.practice_note) : inj.status && inj.practice ? "practice: " + esc(inj.practice) : "";
+  const injTxt = done ? "" : [inj.status ? injuryWords(p) : "", prac].filter(Boolean).join(" · ");
   // One line for a player in doubt or listed: his chance and the listing ("72% to play · Questionable (Back)").
   // A game under way or over: what we projected (the big number is what he scored).
   // A starred row (inDoubt, with a number: projCell) leads with the asterisk in words (astWords).
@@ -1292,8 +1294,9 @@ function playerDetail(p) {
   const chance = starred ? `<span class="astx">${astWords(p.p_play, shownPts(p))}</span>`
     : !done && inDoubt(p) && isNum(p.p_play) ? `${Math.round(p.p_play * 100)}% to play` : "";
   const doubt = [chance, injTxt].filter(Boolean).join(" · ");
+  // An unlisted player not in doubt: his practice note alone, neutral (class prac, not doubt).
   const head = done ? (isNum(p.actual_pts) && isNum(p.exp_pts) ? `<div class="meta">Projected ${n1(p.exp_pts)} before kickoff</div>` : "")
-    : doubt ? `<div class="meta doubt">${doubt}</div>` : "";
+    : doubt ? `<div class="meta ${chance || inj.status ? "doubt" : "prac"}">${doubt}</div>` : "";
   // The game line appears once, in one tile: his team's implied points over the total. No chip repeats them (adjLine).
   const line = lineTile(p);
   const tiles = (skill ? [[pct(p.share_l4), "Target share L4"], [n1(p.exp_targets), "Exp targets"], line]
@@ -2165,7 +2168,7 @@ function renderAbout(b) {
         <ul>${accNotes.map(x => `<li>${x}</li>`).join("")}</ul>` : ""}
       ${W ? `<h3>Last week (wrap)</h3><table class="mini"><tr><th>Pos</th><th>Players</th><th>Board</th><th>Sleeper</th></tr>${W}</table>` : ""}</section>` : "";
   // The model card says what goes in, in words: never a factor's weight or points (owner, 5 Dec 2026).
-  const model = `<section class="card about" id="model"><h2>How players are ranked</h2><p>Every projection comes from our own model, fitted on every player-game since 2020 with this season counting most: his role and usage, his team's expected volume from the betting lines, his quarterback, the matchup, injuries around him and the weather. The weight each input gets is ours and isn't shown.</p></section>`;
+  const model = `<section class="card about" id="model"><h2>How players are ranked</h2><p>Every projection comes from our model, fitted on every player-game since 2020 with this season counting most: his role and usage, his team's expected volume from the betting lines, his quarterback, the matchup, injuries around him and the weather. The weight each input gets is ours and isn't shown. Our model has two parts: the <b>Base model</b>, one formula per position, ranks QBs, kickers and defences; the <b>Blend model</b>, several models combined with the Base model among them, ranks running backs, receivers and tight ends, and falls back to the Base model if a live input looks wrong.</p></section>`;
   const T = b.trades || {};
   if ((T.rules || []).length) note("Trades", "<ul>" + T.rules.map(r => `<li>${esc(r)}</li>`).join("") + "</ul>");
   if ((T.notes || []).length) note("Trades", (T.notes || []).map(esc).join(" "));
