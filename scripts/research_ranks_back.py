@@ -122,6 +122,36 @@ def build_rows():
     return rows, D
 
 
+def build_stale():
+    """The midweek state (dev/bakeoff/rankgate): each row's rank fields as a build before the week's Friday scrape
+    reads them, i.e. a scrape dated at least 3 days before the game (normally last week's). {key: fields}."""
+    import feats as Fe
+    import pickle
+    rows, _ = load_rows()
+    src = Fe.source(ledger_dir=ledger_dir())
+    out = {}
+    rb = []
+    for r in rows:
+        if r["pos"] not in SKILL or not r.get("_day"):
+            continue
+        f = Fe.row_features(src, str(r.get("pid")), r["pos"], r["season"], r["_day"], r.get("om_g") or 0.0, 3)
+        d = {k: f.get(k) for k in WK + ROS + PRE}
+        d["_k"] = (r["season"], r["week"], r.get("team"))
+        out[f"{r['season']}|{r['week']}|{r.get('pid')}"] = d
+        if r["pos"] == "RB":
+            rb.append(d)
+    Fe.backfield(rb, lambda d: d["_k"])
+    with (OUT / "stale.pkl").open("wb") as fh:
+        pickle.dump(out, fh, protocol=4)
+    return out
+
+
+def load_stale():
+    import pickle
+    with (OUT / "stale.pkl").open("rb") as fh:
+        return pickle.load(fh)
+
+
 def load_rows():
     import pickle
     import calibrate as C
@@ -131,7 +161,34 @@ def load_rows():
 
 
 # ------------------------------------------------------------------------------------------------ Base walks
-def base_walk(D, cols, extra=None, seasons=TARGETS):
+class StaleCols:
+    """own_model_eval.Cols reading the midweek-state rank fields (build_stale) in place of the final ones."""
+
+    def __init__(self, cols, rows, stale):
+        self.base, self.cache = cols, {}
+        self.rows = rows
+        self.st = [stale.get(f"{r['season']}|{r['week']}|{r.get('pid')}") or {} for r in rows]
+
+    def col(self, name):
+        if name not in ALL_RK:
+            return self.base.col(name)
+        if name not in self.cache:
+            import own_model as OM
+            self.cache[name] = np.array([OM.value({name: s.get(name)}, name) if s.get(name) is not None else np.nan
+                                         for s in self.st], float)
+        return self.cache[name]
+
+    def X(self, names, idx):
+        return np.column_stack([self.col(n)[idx] for n in names])
+
+    def present(self, names):
+        key = ("__present",) + tuple(names)
+        if key not in self.cache:
+            self.cache[key] = np.array([all(s.get(n) is not None for n in names) for s in self.st], bool)
+        return self.cache[key]
+
+
+def base_walk(D, cols, extra=None, seasons=TARGETS, pcols=None):
     """own_model's walk-forward numbers on every trainable RB/WR/TE row, weeks 2..last, refitted weekly (as
     dev/bakeoff/setup_champ.walk). extra {pos: rank names}: the model with them, fitted on and serving rows that
     have every one of them (NEEDS); other rows take the rank-free model."""
@@ -155,9 +212,10 @@ def base_walk(D, cols, extra=None, seasons=TARGETS):
                 if add:
                     have = cols.present(add)
                     m1 = E.fit_np(D, cols, train & have, pos, s, names + list(add), OM.RIDGE.get(pos, 1.0))
-                    t1 = test & have
+                    pc = pcols or cols
+                    t1 = test & pc.present(add)
                     if m1 is not None and t1.any():
-                        out[t1] = E.predict_np(D, cols, m1, t1, pos)
+                        out[t1] = E.predict_np(D, pc, m1, t1, pos)
     return out
 
 
@@ -172,6 +230,23 @@ def run_base():
         log(f"base {name}: {time.time() - t:.0f}s")
     keys = np.array([f"{r['season']}|{r['week']}|{r.get('pid')}" for r in rows])
     np.savez_compressed(OUT / "base.npz", keys=keys, **res)
+    return res
+
+
+def run_base_stale():
+    """The Base with ranks served in the midweek state: fitted on the final-state history (as the live fit is),
+    predicting with the rank a midweek build reads (build_stale)."""
+    import own_model_eval as E
+    rows, D = load_rows()
+    cols = E.Cols(D)
+    sc = StaleCols(cols, rows, load_stale())
+    res = {}
+    for name in ("A_wk", "A_all"):
+        t = time.time()
+        res[name + "_mid"] = base_walk(D, cols, BASE_VARIANTS[name], pcols=sc)
+        log(f"base {name}_mid: {time.time() - t:.0f}s")
+    keys = np.array([f"{r['season']}|{r['week']}|{r.get('pid')}" for r in rows])
+    np.savez_compressed(OUT / "base_mid.npz", keys=keys, **res)
     return res
 
 
@@ -263,6 +338,12 @@ class Frame:
         self.team = np.array([r.get("team") or "" for r in rr])
         self.clus = np.array([f"{r['season']}|{r['week']}|{r.get('team')}" for r in rr])
         self.col = lambda c: np.array([np.nan if r.get(c) is None else float(r[c]) for r in rr], float)
+        try:
+            st = load_stale()
+            sr = [st.get(k) or {} for k in keep]
+            self.scol = lambda c: np.array([np.nan if d.get(c) is None else float(d[c]) for d in sr], float)
+        except OSError:
+            self.scol = None
         self.ser = lambda n: np.array([np.nan if self.S.get(n, {}).get(k) is None else self.S[n][k] for k in keep], float)
         ix = np.array([bk.get(k, -1) for k in keep])
         self.base = {n: np.where(ix >= 0, v[np.maximum(ix, 0)], np.nan) for n, v in base.items() if n != "keys"}
@@ -312,39 +393,42 @@ def read_lb(season):
     return FS.read_table("lb", season, ["y_pts", "y_played"], root=BT)
 
 
-def rank_basis(F, cols=("wk",)):
+def rank_basis(F, cols=("wk",), stale=False):
     """R3m's basis (dev/bakeoff/ranks/harness.r3_basis): log weekly rank, hinges at the knots, not-on-the-page,
     RB's backfield share; ("wk", "ros", "pre") adds ROS log rank + flag and the faded preseason log rank + flag."""
     from harness import KNOTS
-    l = F.col("ecr_wk_l")
-    B = [l] + [np.maximum(l - k, 0.0) for k in KNOTS] + [F.col("ecr_wk_na")]
+    col = F.scol if stale else F.col
+    l = col("ecr_wk_l")
+    B = [l] + [np.maximum(l - k, 0.0) for k in KNOTS] + [col("ecr_wk_na")]
     if F.pos == "RB":
-        B.append(F.col("om_rb_esh"))
+        B.append(col("om_rb_esh"))
     if "ros" in cols:
-        B += [F.col("ecr_ros_l"), F.col("ecr_ros_na")]
+        B += [col("ecr_ros_l"), col("ecr_ros_na")]
     if "pre" in cols:
-        B += [F.col("ecr_pre_fade"), F.col("ecr_pre_na")]
+        B += [col("ecr_pre_fade"), col("ecr_pre_na")]
     return np.column_stack(B)
 
 
-def rank_member(F, X, train_ok=None, lam=3.0):
+def rank_member(F, X, train_ok=None, lam=3.0, Xp=None):
     """R3m refitted each week on earlier graded rows with a weekly scrape (LAD-ridge, ramp weights), as
     dev/bakeoff/audit/fix_rank.r3m. Rows without a weekly scrape: NaN."""
     import data as D
     import engines as EN
     has = ~np.isnan(X[:, 0])
     ok = has if train_ok is None else has & train_ok
+    Xp = X if Xp is None else Xp
+    hp = ~np.isnan(Xp[:, 0])
     out = np.full(F.n, np.nan)
     for s in TARGETS:
         for w in sorted(set(F.week[F.season == s].tolist())):
-            te = (F.season == s) & (F.week == w) & has
+            te = (F.season == s) & (F.week == w) & hp
             tr = ok & ((F.season < s) | ((F.season == s) & (F.week < w)))
             if not te.any() or tr.sum() < 200:
                 continue
             wt = EN.norm_w(D.ramp_weights(F.season[tr], F.week[tr], s))
             Pp = EN.Prep(X[tr], wt)
             m = EN.lad(Pp.Z, F.y[tr], wt, [lam], EN.ridge(Pp.Z, F.y[tr], wt, [4.0 * lam]))[0]
-            out[te] = np.maximum(EN.lin(m, Pp.apply(X[te])), 0.0)
+            out[te] = np.maximum(EN.lin(m, Pp.apply(Xp[te])), 0.0)
     return out
 
 
@@ -524,6 +608,27 @@ def run_blend():
             res["notes"]["WR_fresh_share"] = {int(s): float(fresh[F.season == s].mean()) for s in TARGETS}
             # leftover: slope of actual on log weekly rank given the served number
             res["notes"]["WR_leftover"] = leftover(F, ctrl)
+        # midweek state (registered robustness view, not a selection): the rank a build before Friday's scrape reads
+        if F.scol is not None:
+            try:
+                bm = dict(np.load(OUT / "base_mid.npz"))
+                ix = {k: i for i, k in enumerate(bm["keys"])}
+                jj = np.array([ix.get(k, -1) for k in F.keys])
+                for name in ("A_wk_mid", "A_all_mid"):
+                    b = np.where(jj >= 0, bm[name][np.maximum(jj, 0)], np.nan)
+                    tab[f"Base alone {name}"] = compare(F.y, champ0, b, F.season, F.clus)
+                    tab[f"served via Base {name}"] = compare(F.y, ctrl, served(F, np.where(np.isnan(b), champ0, b)),
+                                                             F.season, F.clus)
+            except OSError:
+                pass
+            r3s = rank_member(F, X, Xp=rank_basis(F, stale=True))
+            if pos == "WR":
+                vs, _ = wr_variants(F, r3s, champ0)
+                for n in ("a_full", "b_shrunk"):
+                    tab[f"B {n} (midweek)"] = compare(F.y, ctrl, vs[n], F.season, F.clus)
+            else:
+                sv = served(F, champ0, r3m=np.where(np.isnan(F.ser("R3m")), np.nan, r3s))
+                tab["R3m always-on (midweek reference)"] = compare(F.y, ctrl, sv, F.season, F.clus)
         res["tables"][pos] = tab
     (OUT / "blend.json").write_text(json.dumps(res, default=str))
     return res
@@ -656,8 +761,12 @@ def main(argv):
     cmd = argv[1] if len(argv) > 1 else "all"
     if cmd in ("rows", "all"):
         build_rows()
+    if cmd in ("stale", "all"):
+        build_stale()
     if cmd in ("base", "all"):
         run_base()
+    if cmd in ("base_mid", "all"):
+        run_base_stale()
     if cmd in ("blend", "all"):
         run_blend()
     if cmd in ("source", "all"):
