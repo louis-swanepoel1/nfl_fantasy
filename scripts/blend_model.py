@@ -56,7 +56,7 @@ _FORMS = {"qd_x": ("a_rep_qd", None),          # listed Questionable/Doubtful (a
           "qsw_x": ("q_swap", None),           # the last game's passer ruled out (the expected QB swapped)
           "w15_x": ("wind", 15.0)}             # wind 15+ mph
 # WR: all four (each passed alone and together). TE: the listing and the wind; its QB-change columns passed alone but
-# not with the others (QB-change starters z -1.2), so TE's QB change is the lean below (QB_LEAN_POS).
+# not with the others (QB-change starters z -1.2), so TE's QB change is the lean below (QB_LEAN_POS; WR has it too).
 _ADOPTED = {"WR": ("qd_x", "qbd_x", "qsw_x", "w15_x"), "TE": ("qd_x", "w15_x")}
 DERIVED_X = {p: {n: (_FORMS[n][0], _LV[p], _FORMS[n][1]) for n in names} for p, names in _ADOPTED.items()}
 # RB (blend RB round, reports/blendrb_round.md): its own forms, each with its own level, because a back's carries and
@@ -621,7 +621,10 @@ def lean_weight(implied, pos=None):
 # full weight (QB_LEAN_W, toward the champion, whose QB layer prices the change). A QB change (the audit's rule):
 # the expected starter's quality index 0.08+ from the recent QBs' (qb_good_delta), the last game's passer ruled out
 # (q_swap), or a new starter for the team (om_newqb).
-QB_LEAN_POS = ("TE",)
+# WR joined (wrqb round, reports/research_wr_qb_lean.md): its in-model forms (qbd_x, qsw_x) got weights of about zero
+# and its QB-change starters stayed about 2.7 points high; the same lean, w 0.5, on the PR 76 Blend: pooled +0.08%
+# (z 2.7), 6/6 seasons, 2026 +0.26% (z 2.7), QB-change rows +0.95% (z 2.5), their starters +1.35% (z 1.0): sound path.
+QB_LEAN_POS = ("TE", "WR")
 QB_LEAN_W = LEAN_MAX
 QB_LEAN_DELTA = 0.08
 QB_LEAN_COLS = ("qb_good_delta", "q_swap", "om_newqb")

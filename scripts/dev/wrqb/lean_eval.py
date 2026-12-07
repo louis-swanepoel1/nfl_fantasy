@@ -50,7 +50,7 @@ def serve(M, raw, champ, wr_on, w=0.5):
     from final_eval import served
     pos0, w0 = BM.QB_LEAN_POS, BM.QB_LEAN_W
     try:
-        BM.QB_LEAN_POS = tuple(pos0) + ((POS,) if wr_on and POS not in pos0 else ())
+        BM.QB_LEAN_POS = tuple(x for x in pos0 if x != POS) + ((POS,) if wr_on else ())   # main before: ("TE",)
         BM.QB_LEAN_W = w
         return served(POS, raw, champ, M, None)
     finally:
@@ -102,6 +102,12 @@ def main(mat=None, wf=None):
         print(C.row(name, r))
     out["results"] = {n: res_json(r) for n, r in res.items()}
     p = cands["wr_q50 (PRIMARY)"]
+    import blend_model as BM
+    from final_eval import served
+    if "WR" in BM.QB_LEAN_POS and BM.QB_LEAN_W == 0.5:      # the code as wired serves exactly the tested primary
+        code = served(POS, raw, champ, M, None)
+        assert np.array_equal(np.nan_to_num(code, nan=-9), np.nan_to_num(p, nan=-9)), "served code differs"
+        print("\nThe code's served number (blend_model as wired) equals the primary on every row.")
     moved = np.abs(p - base)[k]
     out["moved"] = {"rows_changed": int((moved > 0).sum()), "over_0.5": int((moved > 0.5).sum()),
                     "over_1": int((moved > 1).sum()), "max": float(moved.max())}
