@@ -125,3 +125,24 @@ only multiplies the blend's healthy value (`blend_live`).
   field moved by its rebuild delta, so no unrelated drift); not run.
 - Tests: `tests/test_matrix.py` `ReasonSplit` (rest vs injured DNP, pooled fallback, thin-cell shrinkage,
   rule 3 reads the reason, wiring, the live default). Mutations: 6 of 6 caught.
+
+## 5. Own chance only (7 Dec 2026)
+
+### Registered (written before any result)
+
+- **Form**: the split (K = 20) serves the player's **own** chance only: his `p_play` (value = chance ×
+  value if he plays, lineups, auto-subs and in-doubt, waivers, trades, league odds, the card). Every reader
+  that turns a listing into "out for roles" reads the pooled cell: rule 3's `out_now`
+  (`matrix.rows_out_now` → `PlayProbability.p_roles`) and own_model's availability-weighted shares, its
+  conditional shares, its mate-out flag and its QB starter choice (`own_model._p_roles` → the row's
+  `p_play_roles`, the pooled cell; rows without the field read `p_play`, which equalled it). `vacated`
+  reads report statuses only and is unchanged by construction.
+- **Pass (by construction, checked)**: matrix rows rebuilt from raw data 2020–26 on both sides (base: split
+  off; own: as served), same process conditions. Every field except `p_play`, `p_play_roles` and `qb_pfield`
+  (the QB's own `p_play`) identical on every row; own's `p_play_roles` equal to base's; the blend's
+  champion columns (`fsg.champ.LEGACY`) identical; own_model's walk (rolling origin 2021–26) exactly 0 at
+  every position. If anything else moves, the change is not adopted.
+- **Gain**: Brier and log loss of the served `p_play` against whether he played, QB/RB/WR/TE rows with a
+  known outcome, rolling origin 2021–26 (season Y's table fitted on 2020..Y−1), paired, SEs clustered by
+  team-game; per season and on the rows whose chance moved. Adopted on the sound path when the chance is
+  no worse pooled and on 2026 (z ≥ −1) and the points test is exactly 0.
