@@ -10,6 +10,7 @@ the three seeds. Variants (registered here before any was scored, 7 Dec 2026):
   LC_control  nothing changed (run on 2026 only: must equal blendfix2's base refit)
   LA_swap     p_fantasy_points_ppr_<w> (7 windows) replaced by league points a game (lpts_common.blend_league_cols)
   LB_add      p_ret_pts_<w> (7 windows: kick/punt return yards and return TDs on league scoring) added beside
+  K3_*        WR only, the same on main's current L2 penalties (gap-wr K3), L2 only
 Writes .cache/lpts/refit_<POS>_<variant>[_<seasons>].npz (L2, M1_s1..s3).
 """
 from __future__ import annotations
@@ -34,7 +35,14 @@ BASE = {"WR": ("combo_WR", ["qd_x", "qbd_x", "qsw_x", "w15_x"], {"qd_x": 0.01}),
         "TE": ("combo_TE2", ["qd_x", "w15_x"], {"qd_x": 0.01, "w15_x": 0.01}),
         "RB": ("base", [], {})}
 SEEDS = (1, 2, 3)
-VARIANTS = {"LC_control": {}, "LA_swap": {"swap": True}, "LB_add": {"add": True}}
+VARIANTS = {"LC_control": {}, "LA_swap": {"swap": True}, "LB_add": {"add": True},
+            # WR on main's current L2 penalties (gap-wr K3: the long-view columns, two of them PPR a game, at
+            # lambda/100; base L2 = .cache/blend/wrwhy/refit_WR_K3_talfree.npz). L2 only: M1 is unaffected by L2's
+            # penalties, so the M1 change of LA_swap / LB_add carries over. K3_control must equal that file.
+            "K3_control": {"k3": True}, "K3_LA_swap": {"k3": True, "swap": True},
+            "K3_LB_add": {"k3": True, "add": True}}
+K3_COLS = ("p_fantasy_points_ppr_ps", "p_fantasy_points_ppr_c", "p_ep_rec_eff_c", "p_ep_tgt_share_c",
+           "p_ep_tgt_share_ps", "om_pick")
 
 
 def matrices(M, pos, v):
@@ -77,6 +85,10 @@ def run(pos, variant, seasons=None, seeds=SEEDS):
     nb = X.shape[1]
     for j, c in enumerate(bcols):
         mult[nb + j] = bfree.get(c, 1.0)
+    if v.get("k3"):
+        for c in K3_COLS:
+            mult[M.ci[c]] = 0.01
+        seeds = ()
     X1 = X[:, TB.m1_columns(I)]
     if extra is not None:
         X1 = np.hstack([X1, extra])
