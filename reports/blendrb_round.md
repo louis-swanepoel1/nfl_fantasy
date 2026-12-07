@@ -62,3 +62,9 @@ outcomes:
   L2/A4. The λ/100 penalty is L2's only (L3's elastic net has one alpha).
 - The wired candidate is the one adopted; an L2-only form would need L3 to drop the columns (a code change of its
   own) and is reported only as the reference row.
+
+### Per-gap choices and the combined form (registered before the combined form was scored)
+
+By the registered rule (the sound-passing form with the largest pooled gain, as wired): listed **q_cr**, wind
+**w_impf**, QB change **c_crf**. Combined form `combo_RB`: `rqdc_x`, `rqdt_x` (λ), `rw15i_x`, `rqbdc_x`, `rqbdt_x`,
+`rqswt_x` (λ/100) in L2 and L3.

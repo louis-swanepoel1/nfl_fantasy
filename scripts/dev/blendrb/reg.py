@@ -47,3 +47,8 @@ RB_VARIANTS = {
 }
 LEANS = ("w_lean_st", "c_lean")
 R2.VARIANTS.update(RB_VARIANTS)
+
+# the combined form (registered after the per-gap choices, before scoring): listed q_cr (λ), wind w_impf (λ/100),
+# QB change c_crf (λ/100)
+R2.VARIANTS["combo_RB"] = {"l2": ["rqdc_x", "rqdt_x", "rw15i_x", "rqbdc_x", "rqbdt_x", "rqswt_x"],
+                           "free_cols": {"rw15i_x": 0.01, "rqbdc_x": 0.01, "rqbdt_x": 0.01, "rqswt_x": 0.01}}
