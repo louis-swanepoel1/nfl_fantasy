@@ -79,6 +79,14 @@ class Registry(unittest.TestCase):
         self.assertIsNone(BM.derived_value(dict(row, wind=None), "RB", "rw15i_x"))
         self.assertIsNone(BM.derived_value(dict(row, **{BM.NEUTRAL_GAME: True}), "RB", "rw15i_x"))
 
+    def test_rb_rebuild_tool(self):
+        """RB's history can't be rebuilt through extend (bake-off members with no exporter): the refusal names RB's
+        own tool; WR and TE keep the from-scratch tool."""
+        self.assertIn("blendrb/rebuild_rb.py", BM.rebuild_tool("RB"))
+        for p in ("WR", "TE"):
+            self.assertIn("blendfix/rebuild_wf.py", BM.rebuild_tool(p))
+        self.assertTrue((ROOT / "scripts" / "dev" / "blendrb" / "rebuild_rb.py").exists())
+
     def test_not_stored_in_the_champion_group(self):
         sys.path.insert(0, str(ROOT / "tests"))
         from test_fs_champ import CH

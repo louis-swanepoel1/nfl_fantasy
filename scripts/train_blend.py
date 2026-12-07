@@ -121,7 +121,7 @@ def check_inputs(I):
     why = BM.wf_input_problem(st, I.pos) if st is not None else None
     if why:
         raise WalkForwardGap(f"{I.pos}: the walk-forward file {I.wf_file()} was {why}: rebuild it from scratch "
-                             f"(scripts/dev/blendfix/rebuild_wf.py; reports/blendfix_round.md)")
+                             f"({BM.rebuild_tool(I.pos)})")
 
 
 class Inputs:

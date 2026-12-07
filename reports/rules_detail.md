@@ -741,3 +741,8 @@ Replaced by "Expert ranks: one use only" and "The blend" in CLAUDE.md. The old l
 The old line, in full:
 
 - **The blend: new RB, WR and TE models behind a switch** (owner, 5 Dec 2026; `reports/foundation_bakeoff.md`, `foundation_champion_check.md`, `foundation_wirein.md`). `data/blend_switch.json`, per position, all off; turning one on is the owner's call. QB, K and DEF keep their models (no challenger beat QB).
+
+### 7 Dec 2026 (RB event inputs in the blend; owner)
+The old line, in full:
+
+  - **Events scale with the player** (`reports/blendfix2_round.md`, `blendfix2_review.md`; `blend_model.DERIVED_X`): the median-regression member at WR and TE reads an event × the player's level: listed Questionable or Doubtful (WR, TE), the expected QB's quality change and a swapped QB (WR), wind 15+ mph (WR, TE). A TE whose team's QB changed this week takes the line lean's full weight, 0.5 (`QB_LEAN_POS`). This week's events never reach the neutral later-weeks game (`blend_model.NEUTRAL_GAME`). Sound path, within selection noise: WR +0.04%, TE +0.05%, every season; listed starters WR +1.5%, TE +1.2%. RB unchanged. RB's pooled member is pinned to its own column list (`train_blend.H5_COLS_SHA`): a change to the shared columns is refused, never fitted silently.

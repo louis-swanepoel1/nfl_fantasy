@@ -88,6 +88,17 @@ ROOT = Path(__file__).resolve().parent.parent
 MODELS = ROOT / "data" / "models"
 
 
+# How to rebuild a position's walk-forward file on new inputs: WR and TE from scratch through train_blend.extend; RB's
+# history is the bake-off's units with members no exporter fits (A3, H3, L5), so its own tool refits the members that
+# read every column (reports/blendrb_round.md).
+REBUILD_TOOL = {"RB": "scripts/dev/blendrb/rebuild_rb.py; reports/blendrb_round.md"}
+REBUILD_DEFAULT = "scripts/dev/blendfix/rebuild_wf.py; reports/blendfix_round.md"
+
+
+def rebuild_tool(pos):
+    return REBUILD_TOOL.get(pos, REBUILD_DEFAULT)
+
+
 def wf_input_problem(st, pos):
     """Why a keyed walk-forward file (train_blend's store) doesn't match the position's extra inputs, or None.
     The file carries {"inputs": {"extra": [...]}}, and so does every week entry `extend` wrote: a week added by

@@ -358,7 +358,7 @@ def check_wf_inputs(pos: str, wf_dir: Path | None = None) -> None:
     if why:
         f = Path(wf_dir or WF) / f"{pos}.json.gz"
         raise SystemExit(f"{f}: {why}: rebuild it from scratch "
-                         f"(scripts/dev/blendfix/rebuild_wf.py; reports/blendfix_round.md) and save it to the "
+                         f"({BM.rebuild_tool(pos)}) and save it to the "
                          f"training branch")
 
 
