@@ -4,6 +4,31 @@ Finished items: reports/backlog_archive.md.
 
 Work from the ranked plan below, top first. Tick an item off only when it's merged.
 
+## Execution plan (ranked; owner, 7 Dec 2026)
+Owner, 7 Dec: "Address the gaps. Add the parts not built to backlog, rank them the way we've discussed, and go. If you wait on me, start with the next part." Ranked by the 2 Dec rule below (simple page changes first, then built work needing a review, then chance of helping against development time; a dated need moves up: the playoffs are Weeks 15–17). The 2 Dec table below keeps its rows; its open ones are folded in here.
+
+| # | Item | Kind | Time | Chance it helps | State |
+|---|---|---|---|---|---|
+| 1 | Mid-week news on the card: say which day's practice line it shows ("DNP Thursday; final report Friday"), and stop showing a cleared mid-week line as if it counted (§3 "Catching news mid-week") | Page | S | Owner asked (Etienne) | Building |
+| 2 | Non-injury reasons in the final-report table: a no-status Friday DNP for rest or personal reasons plays 90%, injured 29% (Brier gain every season); full check, since it moves teammates' roles (§3 "Catching news mid-week") | Model | S–M | High (measured) | Building |
+| 3 | Points history on league scoring: return yards and the 40+/200-yard bonuses are missing from every points-history input (returns were 11% of RB/WR/TE points) (§6 M2) | Model | M | High | Queued |
+| 4 | A key teammate in doubt: the row's number becomes the chance-weighted mix of "if he sits" and "if he plays" (the display is built), and a hurt-pending teammate's mates stop being priced as if he were fully out (§3 "With and without a questionable teammate") | Model | M | Medium–high; dated (playoffs) | Queued |
+| 5 | Wind: fill the 2026 history hole (no wind for 84 of 128 outdoor games since Week 5; rows carry 8 mph), then a route that reaches lead backs for the RB wind gap (starters about 3.1 points high, z −3.3) (§3 blend items) | Data, then model | S + M | Medium (measured gap) | Queued |
+| 6 | WR on a QB change: starters still about 2.8 points high; test a WR QB lean on the sound path (§3 blend items) | Model | S | Medium (measured gap) | Queued |
+| 7 | Playoff weeks' opponents: a capped opponent factor for weeks +2 to +5, and defences on extreme runs (Dallas, Tennessee) (§3 "Later weeks ignore the schedule") | Model | M | Low–medium; dated (Weeks 15–17) | Queued |
+| 8 | Matchup odds: every team's doubtful starter replaced by its best bench player when he sits (2 Dec row 11) | Odds | M | Medium–high on calibration | Queued |
+| 9 | Free-agent QBs ranked and bid on in Waivers (§6 M4) | Waivers | M | Medium | Queued |
+| 10 | Floor or ceiling by the matchup: pick the lineup that maximises the chance to win, not the points (§3 "Floors in a start/sit call") | Decision | M | Medium | Queued |
+| 11 | A new QB and a back's targets (check-downs) (§3 "Floors in a start/sit call") | Model | S | Low–medium | Queued |
+| 12 | Guard: check each event flag fires at a plausible rate, so an event input can't go dead silently (§3, RB round review) | Safety | S | Protects | Queued |
+| 13 | Played hurt: a form other than dropping or half-weighting whole games (§3 blend items) | Model | M | Low | Queued |
+| 14 | Replace what the expert ranks carried, and own-built indicators (2 Dec rows 8 and 12; §3) | Model research | L | Medium | Queued |
+| 15 | Round B second wave and the waves left in §0 (2 Dec row 15) | Tech debt | L | No model gain | Queued |
+| 16 | Market trade chart to compare with (needs a source whose terms allow it) (§3) | Trades | M | Low | Queued |
+| 17 | Written news gets a weight (first fair test end of 2027); draft and rookie prospects (off-season, owner: not now) | Later | — | — | Waiting by design |
+
+QB, K and DEF are on our own model, not the blend; a blend for them is not on this list because the blend was built and measured for RB, WR and TE only. Say so if you want it added.
+
 ## Execution plan (ranked; owner, 2 Dec 2026)
 Owner: "The backlog execution plan should be ranked according to time dependency, like development time and model improvement likelihood. If UI changes are requested and can be implemented quite simply, they top the backlog. Remember this." Also: "We are still hitting the limit. Do one agent at a time. Stay as chief of staff agent. You keep the plan on track." (Both now in `CLAUDE.md`.)
 
