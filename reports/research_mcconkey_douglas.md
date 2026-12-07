@@ -243,8 +243,11 @@ MAE against main's served number, % (z).
 
 ## Full check (7 Dec 2026): K3 adopted
 
-**Decision: K3 is adopted on the sound path** (WR's long-view columns at λ/100 in the Blend model's L2). Nothing
-passes the 2-SE path. **K6 was not checked:** it needs a new offset-form derived input (`effx`, a `DERIVED_X` kind
+**Decision: K3 is adopted on the sound path** (WR's long-view columns at λ/100 in the Blend model's L2). **The
+result is level:** +0.03% (z 1.1): no measurable gain, not harmful. Nothing passes the 2-SE path; the change models
+something real (a player's long view) and every sound-path z is ≥ −1, so it is adopted on the sound path, not as an
+improvement. It is a regularisation setting picked from eight quick-check candidates and confirmed on the same
+history, and the quick check's +0.04% shrank to +0.03% when rebuilt. **K6 was not checked:** it needs a new offset-form derived input (`effx`, a `DERIVED_X` kind
 with offset 1, a matrix rebuild, new derived-input tests), and its extra over K3 does not hold clearly in the quick
 check (+0.02% pooled, but disagreement rows −0.03% against K3's +0.03%, and its QB part failed alone).
 
@@ -291,7 +294,8 @@ Watch: QB-change rows (z −1.0) and the over-projected seasons' second half (z 
 
 **Week 13 pair** (the WR export refitted as of 2026 W13 on the rebuilt file; `case.py`, pregame rows of 6 Dec 17:36
 UTC): main McConkey 7.69 / Douglas 7.77 (−0.08); **K3 McConkey 7.76 / Douglas 7.69 (+0.07)** (L2 8.43 → 8.58 and
-9.27 → 8.93; M1 unchanged). The quick check's pair is reproduced. The call flips, by 0.07 points.
+9.27 → 8.93; M1 unchanged). The quick check's pair is reproduced. The call flips by 0.07 points, which is within
+noise: it is not evidence for K3.
 
 **What changed.**
 - `scripts/blend_model.py`: `L2_PENALTY` now lives here (one definition; `train_blend.L2_PENALTY` is the same
@@ -320,9 +324,14 @@ accepted; its WR file and export refused (penalty); the rebuilt WR file and the 
 - `models/blend_WR/L2.json` ← `data/models/blend_WR/L2.json` (sha256 e9fc6149…5ca7);
 - `models/blend_WR/export.json` ← `data/models/blend_WR/export.json` (sha256 5d775525…b241).
 M1.json, champ.json and every RB/TE file stay as they are.
+- **Push order:** merge this branch to main first, then push the three WR files before Tuesday 13:17 UTC, or at the
+  latest before Wednesday's 13:17 retry. Never push them before the merge: main's code would extend the K3 file with
+  the old penalties silently (`reports/wr_longview_review.md` §1, case c). A late push stops RB and TE training too,
+  because `ready()` refuses the whole job when any position's file is refused (train_weekly.py, case b).
 
 **CLAUDE.md wording (proposed, under the Blend model's WR line):** "WR's L2 fits the player's long view (last season's
 and career PPR a game, career efficiency, career and last season's target share, draft capital) at λ/100 (gap-wr,
-7 Dec 2026, `reports/research_mcconkey_douglas.md`: rebuilt +0.03% (z 1.1), 6/6, 2026 +0.10%; sound path). L2's
-penalties are part of the input design: the walk-forward tag and the export record them, and a file or export
-fitted with others is refused."
+7 Dec 2026, `reports/research_mcconkey_douglas.md`: level, +0.03% (z 1.1), not harmful; adopted on the sound path).
+L2's penalties are part of the input design: the walk-forward tag and the export record them, and a file or export
+fitted with others is refused. On `blend-train`, merge first, then push the WR files before Tuesday's 13:17 UTC run
+(at the latest before Wednesday's retry); never before the merge."
