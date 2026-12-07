@@ -123,10 +123,27 @@ def l2_penalty_of(pos):
     return {c: float(v) for c, v in sorted((L2_PENALTY.get(pos) or {}).items())}
 
 
+# The champion's field version (own_model.FIELDS_VERSION) a walk-forward tag records: the matrix's legacy columns (the
+# champion's om_* inputs, which every member reads) and the champion's walk-forward numbers are made under it. A tag
+# without "fields" was written before it was recorded, under 13 (never edit: it describes files already written).
+FIELDS_UNTAGGED = 13
+
+
+def champion_fields():
+    import own_model as OM
+    return int(OM.FIELDS_VERSION)
+
+
 def input_tag(pos):
-    """The walk-forward tag of the position's current input design: the extra inputs and L2's penalty multipliers.
-    rebuild tools write it on the file, `extend` on every week it adds."""
-    return {"extra": list(INPUT_EXTRA.get(pos, ())), "l2_penalty": l2_penalty_of(pos)}
+    """The walk-forward tag of the position's current input design: the extra inputs, L2's penalty multipliers and
+    the champion's field version (own_model.FIELDS_VERSION). rebuild tools write it on the file, `extend` on every
+    week it adds."""
+    return {"extra": list(INPUT_EXTRA.get(pos, ())), "l2_penalty": l2_penalty_of(pos), "fields": champion_fields()}
+
+
+def _tag_fields(tag):
+    tag = tag or {}
+    return int(tag["fields"]) if tag.get("fields") is not None else FIELDS_UNTAGGED
 
 
 def _tag_penalty(tag, pos):
@@ -140,7 +157,8 @@ def wf_input_problem(st, pos):
     The file carries {"inputs": {"extra": [...], "l2_penalty": {...}}} (input_tag), and so does every week entry
     `extend` wrote: a week added by older code (no such field, or another design) is named, so a file holding two
     input designs is refused, never used. A tag without "l2_penalty" reads as L2_PENALTY_UNTAGGED, so a file fitted
-    before a penalty change is refused too."""
+    before a penalty change is refused too; a tag without "fields" reads as FIELDS_UNTAGGED, so a file fitted on
+    another champion (own_model.FIELDS_VERSION) is refused too."""
     want = list(INPUT_EXTRA.get(pos, ()))
     pen = l2_penalty_of(pos)
     tag = (st or {}).get("inputs") or {}
@@ -149,6 +167,10 @@ def wf_input_problem(st, pos):
         return f"fitted with extra inputs {have}, {pos} now reads {want}"
     if _tag_penalty(tag, pos) != pen:
         return f"fitted with L2 penalties {_tag_penalty(tag, pos)}, {pos} now fits {pen}"
+    fv = champion_fields()
+    if _tag_fields(tag) != fv:
+        return (f"fitted on the champion's fields version {_tag_fields(tag)} (its om_* columns and walk-forward "
+                f"numbers), own_model is now at {fv}")
     bad = sorted((k for k, e in ((st or {}).get("weeks") or {}).items()
                   if list(((e or {}).get("inputs") or {}).get("extra", ())) != want),
                  key=lambda k: tuple(int(x) for x in k.split("|")))
@@ -161,6 +183,12 @@ def wf_input_problem(st, pos):
     if bad:
         return (f"{len(bad)} week(s) were fitted with other L2 penalties than {pos}'s {pen} (older code extended "
                 f"it): {', '.join(bad[:6])}{' ...' if len(bad) > 6 else ''}")
+    bad = sorted((k for k, e in ((st or {}).get("weeks") or {}).items()
+                  if _tag_fields((e or {}).get("inputs")) != fv),
+                 key=lambda k: tuple(int(x) for x in k.split("|")))
+    if bad:
+        return (f"{len(bad)} week(s) were fitted on another champion fields version than {fv} (older code "
+                f"extended it): {', '.join(bad[:6])}{' ...' if len(bad) > 6 else ''}")
     return None
 
 

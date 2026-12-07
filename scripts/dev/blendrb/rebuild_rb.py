@@ -44,13 +44,15 @@ import blend_model as BM  # noqa: E402
 import train_blend as TB  # noqa: E402
 
 POS = "RB"
-REFIT = ("L2", "L3", "H1", "A4")          # the members that read every matrix column; A4 is L2 + credibility
+# The members that read the matrix's columns; A4 is L2 + credibility. M1 and H5 read the champion's om_* (legacy)
+# columns too: refitted when the champion's fields change (league points history, reports/league_points_build.md).
+REFIT = ("L2", "L3", "H1", "A4", "M1", "H5")
 TAG = "blendrb rebuild"
 
 
 def _fitted(I, s, w, cache):
     out = {}
-    for n in ("L2", "L3", "H1"):
+    for n in [x for x in REFIT if x != "A4"]:
         key = (n, s, TB.fw_of(w) if n in TB.BLOCK_MEMBERS else w)
         if key not in cache:
             cache[key] = TB.FITTERS[n](I, s, w)
@@ -99,7 +101,7 @@ def main(mat, new_wf, old_file, until=None):
     f = new_wf / f"{POS}.json.gz"
     if not f.exists():
         st = json.loads(gzip.decompress(Path(old_file).read_bytes()))
-        st["inputs"] = {"extra": list(BM.INPUT_EXTRA.get(POS, ()))}
+        st["inputs"] = BM.input_tag(POS)
         new_wf.mkdir(parents=True, exist_ok=True)
         f.write_bytes(TB._dump_store(st))
     I = TB.Inputs(POS, root=mat, wf_dir=new_wf)
@@ -121,7 +123,7 @@ def main(mat, new_wf, old_file, until=None):
         st["weeks"][tag] = {"source": f"{TAG} (reports/blendrb_round.md)", "rows": int(len(idx)),
                             "series": sorted(out), "refit": list(REFIT), "kept": kept,
                             "no_exporter": [n for n in fam if n not in TB.FITTERS],
-                            "inputs": {"extra": list(BM.INPUT_EXTRA.get(POS, ()))}}
+                            "inputs": BM.input_tag(POS)}
         TB._write_store(I, st)
         for k in [k for k in cache if (k[1], k[2]) < (s, TB.fw_of(w))]:
             cache.pop(k)

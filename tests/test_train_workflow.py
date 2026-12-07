@@ -562,7 +562,7 @@ def _wf(d, pos, weeks, seasons=(2021, 2022, 2023, 2024, 2025, 2026), inputs=None
     Path(d).mkdir(parents=True, exist_ok=True)
     params = {n: {str(s): "k" for s in seasons} for n in TW.CHOSEN}
     extra = list(BM.INPUT_EXTRA.get(pos, ())) if inputs is None else list(inputs)
-    tag = {"extra": extra, "l2_penalty": BM.l2_penalty_of(pos)}     # blend_model.input_tag's shape
+    tag = {"extra": extra, "l2_penalty": BM.l2_penalty_of(pos), "fields": BM.champion_fields()}   # input_tag's shape
     week = {"inputs": dict(tag)} if extra else {}         # each week's own tag, as extend writes it
     st = {"format": 1, "pos": pos, "series": {}, "weeks": {f"{s}|{w}": dict(week) for s, w in weeks},
           "params": params}

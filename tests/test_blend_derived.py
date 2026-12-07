@@ -561,7 +561,8 @@ class PenaltyDesign(unittest.TestCase):
     def test_the_tag_carries_the_penalty(self):
         for pos in ("WR", "TE", "RB"):
             tag = BM.input_tag(pos)
-            self.assertEqual(tag, {"extra": list(BM.INPUT_EXTRA[pos]), "l2_penalty": BM.l2_penalty_of(pos)})
+            self.assertEqual(tag, {"extra": list(BM.INPUT_EXTRA[pos]), "l2_penalty": BM.l2_penalty_of(pos),
+                                   "fields": BM.champion_fields()})
             self.assertIsNone(BM.wf_input_problem(self._st(pos, tag, {11: tag, 12: tag}), pos))
 
     def test_a_wr_file_fitted_before_the_long_view_penalty_is_refused(self):
@@ -578,8 +579,23 @@ class PenaltyDesign(unittest.TestCase):
     def test_te_and_rb_files_tagged_before_the_penalty_tag_still_load(self):
         """Their penalties did not change: an untagged file reads as L2_PENALTY_UNTAGGED, which equals theirs."""
         for pos in ("TE", "RB"):
-            old = {"extra": list(BM.INPUT_EXTRA[pos])}
+            old = {"extra": list(BM.INPUT_EXTRA[pos]), "fields": BM.champion_fields()}
             self.assertIsNone(BM.wf_input_problem(self._st(pos, old, {11: old, 12: BM.input_tag(pos)}), pos))
+
+    def test_a_file_fitted_on_another_champion_is_refused(self):
+        """The matrix's om_* columns and the champion's walk-forward numbers are made under own_model.FIELDS_VERSION
+        (league points history, reports/league_points_build.md): a file or week fitted under another is refused."""
+        self.assertEqual(BM.FIELDS_UNTAGGED, 13)
+        import own_model as OM
+        self.assertEqual(BM.champion_fields(), OM.FIELDS_VERSION)
+        for pos in ("WR", "TE", "RB"):
+            new = BM.input_tag(pos)
+            untagged = {k: v for k, v in new.items() if k != "fields"}     # written before the field was recorded
+            self.assertIn("fields version", BM.wf_input_problem(self._st(pos, untagged, {11: new}), pos) or "")
+            why = BM.wf_input_problem(self._st(pos, new, {11: new, 12: untagged}), pos)   # older code extended it
+            self.assertIn("2026|12", why or "")
+            with mock.patch.object(OM, "FIELDS_VERSION", OM.FIELDS_VERSION + 1):
+                self.assertIn("fields version", BM.wf_input_problem(self._st(pos, new, {11: new}), pos) or "")
 
     def test_an_export_fitted_with_other_penalties_is_refused(self):
         sys.path.insert(0, str(ROOT / "scripts" / "dev"))
