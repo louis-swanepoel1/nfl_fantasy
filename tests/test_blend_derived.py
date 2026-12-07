@@ -499,10 +499,11 @@ def _te(pos="TE"):
 
 
 class QBLean(unittest.TestCase):
-    """TE's QB-change lean: this week's row of a team whose expected QB changed takes the line lean's full weight."""
+    """The QB-change lean (TE, and WR from the wrqb round, reports/research_wr_qb_lean.md): this week's row of a team
+    whose expected QB changed takes the line lean's full weight. RB has none."""
 
     def test_registered(self):
-        self.assertEqual((BM.QB_LEAN_POS, BM.QB_LEAN_W, BM.QB_LEAN_DELTA), (("TE",), 0.5, 0.08))
+        self.assertEqual((BM.QB_LEAN_POS, BM.QB_LEAN_W, BM.QB_LEAN_DELTA), (("TE", "WR"), 0.5, 0.08))
         self.assertEqual(BL.QB_LEAN_KINDS, ("this",))
         for c in BM.QB_LEAN_COLS:
             self.assertIn(c, BL.ROW_KEEP)       # a fast build re-leans from the private copy
@@ -520,7 +521,12 @@ class QBLean(unittest.TestCase):
         self.assertEqual(BM.lean_weight_for(None, "TE", q), 0.5)
         self.assertEqual(BM.lean_weight_for(22.0, "TE", {"q_swap": 0}), 0.0)
         self.assertEqual(BM.lean_weight_for(22.0, "TE", None), 0.0)            # next week / neutral: line only
-        self.assertEqual(BM.lean_weight_for(22.0, "WR", q), 0.0)               # WR prices it in its members
+        self.assertEqual(BM.lean_weight_for(22.0, "WR", q), 0.5)               # WR: the wrqb round's lean
+        self.assertEqual(BM.lean_weight_for(22.0, "WR", {"qb_good_delta": -0.15}), 0.5)
+        self.assertEqual(BM.lean_weight_for(22.0, "WR", {"q_swap": 0}), 0.0)
+        self.assertEqual(BM.lean_weight_for(22.0, "WR", None), 0.0)            # next week: the line lean only
+        self.assertEqual(BM.lean_weight_for(29.5, "WR", q), 0.5)               # max(line lean, QB lean)
+        self.assertEqual(BM.lean_weight_for(22.0, "RB", q), 0.0)               # RB prices it in its members
         self.assertEqual(BM.lean_weight_for(29.5, "TE", {}), BM.lean_weight(29.5, "TE"))
 
     def test_recipe_and_finish(self):
@@ -533,7 +539,27 @@ class QBLean(unittest.TestCase):
         x = {"implied": 22.0, "q_swap": 1.0}
         self.assertEqual(BL.finish(m, mem, 11.0, x, "this")["lean"], 0.5)
         self.assertEqual(BL.finish(m, mem, 11.0, x, "next")["lean"], 0.0)
-        self.assertEqual(BL.finish(_te("WR"), mem, 11.0, x, "this")["lean"], 0.0)
+        wr = BL.finish(_te("WR"), mem, 11.0, x, "this")
+        self.assertEqual(wr["lean"], 0.5)
+        self.assertAlmostEqual(wr["median"], 9.0)                 # the same served form as TE
+        self.assertAlmostEqual(wr["median_raw"], 8.0)             # the output guard's basis is unleaned
+        self.assertEqual(BL.finish(_te("WR"), mem, 11.0, x, "next")["lean"], 0.0)
+        self.assertEqual(BL.finish(_te("WR"), mem, 11.0, {"implied": 22.0, "q_swap": 0.0}, "this")["lean"], 0.0)
+        self.assertEqual(BL.finish(_te("RB"), mem, 11.0, x, "this")["lean"], 0.0)
+
+    def test_wr_fast_equals_full(self):
+        """A fast build re-finishes from the private copy's kept fields (ROW_KEEP): a WR QB-change row leans the same
+        way on both paths."""
+        m = _te("WR")
+        row = {"implied": 22.0, "qb_good_delta": -0.12, "q_swap": 0, "om_newqb": 0.0, "om_lead": None, "om_g": 9}
+        x = {c: row.get(c) for c in BL.ROW_KEEP}
+        mem = {"champ": 12.0, "L2": 8.0}
+        full = m.from_members(mem, 12.5, row, "this_week", implied=row["implied"], qb_row=row)
+        fast = BL.finish(m, mem, 12.5, x, "this")
+        self.assertEqual(full["lean"], 0.5)
+        self.assertAlmostEqual(fast["median"], full["median"])
+        self.assertAlmostEqual(fast["mean"], full["mean"])
+        self.assertAlmostEqual(fast["median"], 11.0)               # (12 + 8) / 2 = 10, half way to 12
 
 
 EXPECTED = {"WR": {"qd_x": ("a_rep_qd", "om_xpts_cq", None), "qbd_x": ("qb_good_delta", "om_xpts_cq", None),
