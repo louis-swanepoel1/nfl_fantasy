@@ -167,7 +167,8 @@ class PointInTime(unittest.TestCase):
         h = self._hist()
         rows = [{"season": 2025, "week": 6, "pos": "RB", "team": "T0", "sleeper_id": "s1", "p_play": 1.0},
                 {"season": 2025, "week": 7, "pos": "RB", "team": "T0", "sleeper_id": "s1", "p_play": 1.0,
-                 **{n: 1.0 for n in OM.FEATURES["RB"] if n.startswith("om_")}, "om_shr": 99.0}]
+                 **{n: 1.0 for n in OM.FEATURES["RB"] if n.startswith("om_")}, "om_shr": 99.0,
+                 OM.FIELDS_VERSION_ROW: OM.FIELDS_VERSION}]
         n = OM.ensure_fields(rows, h, lambda r: {"s1": "g1"}.get(r["sleeper_id"]))
         self.assertEqual(n, 1)
         self.assertEqual(rows[0]["om_g"], 5.0)
@@ -176,7 +177,8 @@ class PointInTime(unittest.TestCase):
     def test_ensure_fields_refills_rows_without_a_newer_input(self):
         """If a form / conditional / QB-change field becomes an input, rows packed without it are refilled."""
         from unittest import mock
-        rows = [{"season": 2025, "week": 7, "pos": "RB", "team": "T0", "sleeper_id": "s1", "p_play": 1.0, "om_shr": 99.0}]
+        rows = [{"season": 2025, "week": 7, "pos": "RB", "team": "T0", "sleeper_id": "s1", "p_play": 1.0, "om_shr": 99.0,
+                 OM.FIELDS_VERSION_ROW: OM.FIELDS_VERSION}]
         with mock.patch.dict(OM.FEATURES, {"RB": OM.FEATURES["RB"] + ["om_ewp2"]}):
             n = OM.ensure_fields(rows, self._hist(), lambda r: {"s1": "g1"}.get(r["sleeper_id"]))
         self.assertEqual(n, 1)
