@@ -53,7 +53,7 @@ WEEKS = [(2024, 5), (2024, 6), (2025, 3)]
 def _numbers(I, s, w, cache):
     idx = np.where((I.M.season == s) & (I.M.week == w))[0]
     out = {n: {TB.wf_key(s, w, f"p{i}"): float(i) for i in idx} for n in RR.REFIT + ("E3",)}
-    return out, idx, ["M1", "H5", "R3m", "champ"]
+    return out, idx, ["R3m", "champ"]          # M1 and H5 are refitted (REFIT)
 
 
 @unittest.skipIf(RR is None, "numpy")
@@ -73,7 +73,7 @@ class Rebuild(unittest.TestCase):
 
     def test_every_week_is_tagged_with_rb_inputs(self):
         st = self._run()
-        want = {"extra": list(BM.INPUT_EXTRA["RB"])}
+        want = BM.input_tag("RB")          # the extra inputs, L2's penalties and the champion's fields version
         self.assertTrue(want["extra"])
         self.assertEqual(st["inputs"], want)
         self.assertEqual(sorted(st["weeks"]), sorted(f"{s}|{w}" for s, w in WEEKS))
@@ -82,7 +82,7 @@ class Rebuild(unittest.TestCase):
                 self.assertTrue(wk["source"].startswith(RR.TAG))
                 self.assertEqual(wk["inputs"], want)
                 self.assertEqual(wk["refit"], list(RR.REFIT))
-                self.assertEqual(wk["kept"], ["M1", "H5", "R3m", "champ"])
+                self.assertEqual(wk["kept"], ["R3m", "champ"])
                 self.assertEqual(wk["rows"], 3)
                 self.assertIn("E3", wk["series"])
         self.assertEqual(len(st["series"]["L2"]), 9)

@@ -370,15 +370,8 @@ def coach_lean(f_pbp: dict[int, dict], schedule: list[dict], season: int, week: 
     return out
 
 
-# Stadium coordinates for weather (outdoor and open-roof venues; domes skip weather).
-STADIUMS = {
-    "BUF00": (42.774, -78.787), "MIA00": (25.958, -80.239), "NWE00": (42.091, -71.264), "NYC01": (40.813, -74.074),
-    "BAL00": (39.278, -76.623), "CIN00": (39.095, -84.516), "CLE00": (41.506, -81.700), "PIT00": (40.447, -80.016),
-    "DEN00": (39.744, -105.020), "KAN00": (39.049, -94.484), "JAX00": (30.324, -81.637), "TEN00": (36.166, -86.771),
-    "CHI98": (41.862, -87.617), "GNB00": (44.501, -88.062), "PHI00": (39.901, -75.168), "WAS00": (38.908, -76.864),
-    "CAR00": (35.226, -80.853), "TAM00": (27.976, -82.503), "SFO01": (37.403, -121.970), "SEA00": (47.595, -122.332),
-    "LAX01": (33.953, -118.339),
-}
+# Stadium coordinates for weather (outdoor and open-roof venues; domes skip weather): scripts/game_wx.py.
+from game_wx import STADIUMS  # noqa: E402
 
 
 _FORECASTS: dict = {}
@@ -425,19 +418,43 @@ def parse_forecast(body, kickoff: datetime) -> dict:
             "wind_dir_deg": None if deg is None else round(deg) % 360}
 
 
-def game_weather(game: dict, live: bool) -> dict:
-    """Wind (mph) and temperature for outdoor games. History uses the
-    schedule's recorded conditions; upcoming games use the forecast."""
+def game_weather(game: dict, live: bool, now: datetime | None = None) -> dict:
+    """Wind (mph) and temperature for outdoor games (scripts/game_wx.py has the order and why).
+    History: the schedule's as-played values, else the Open-Meteo archive fill (observed, rescaled to the
+    schedule). Live: the schedule's, else the forecast; a game already kicked off reads the forecast logged
+    before its kickoff. With none of these the old default (8.0 mph, 55F) comes back flagged
+    `wind_missing: True` and source "default", so it is never taken for a measured value."""
+    import game_wx as WX
     if game.get("roof") in ("dome", "closed"):
-        return {"wind": 0.0, "temp_f": 70.0, "rain_mm": 0.0, "source": "dome"}
+        return {"wind": 0.0, "temp_f": 70.0, "rain_mm": 0.0, "source": "dome", "wind_missing": False}
     wind, temp = num(game.get("wind"), None), num(game.get("temp"), None)
     if wind is not None:
-        return {"wind": wind, "temp_f": temp if temp is not None else 55.0, "rain_mm": 0.0, "source": "schedule"}
-    if live:
-        fc = forecast_weather(game.get("stadium_id", ""), kickoff_utc(game))
-        if fc:
-            return {**fc, "source": "Open-Meteo forecast"}
-    return {"wind": 8.0, "temp_f": 55.0, "rain_mm": 0.0, "source": "default"}
+        return {"wind": wind, "temp_f": temp if temp is not None else 55.0, "rain_mm": 0.0, "source": "schedule",
+                "wind_missing": False}
+    if not live:
+        obs = WX.observed(game)
+        if obs:
+            return {**obs, "temp_f": obs["temp_f"] if obs["temp_f"] is not None else 55.0, "wind_missing": False}
+    else:
+        now = now or datetime.now(timezone.utc)
+        try:
+            ko = kickoff_utc(game)
+        except (KeyError, ValueError):
+            ko = None
+        if ko is not None and now >= ko:
+            pre = WX.pregame_forecast(game)
+            if pre:
+                return {**pre, "temp_f": pre["temp_f"] if pre.get("temp_f") is not None else 55.0,
+                        "rain_mm": pre.get("rain_mm") or 0.0, "source": "Open-Meteo forecast (before kickoff)",
+                        "wind_missing": False}
+        if ko is not None:
+            fc = forecast_weather(WX.venue(game), ko)
+            if fc:
+                WX.record_forecast(game, fc, now)     # logged only when fetched before kickoff
+                # No pre-kickoff log for a game under way (the old behaviour): served, but labelled as fetched late.
+                src = "Open-Meteo forecast (after kickoff)" if now >= ko else "Open-Meteo forecast"
+                return {**fc, "source": src, "wind_missing": False}
+    return {**WX.DEFAULT, "source": "default", "wind_missing": True}
 
 
 def sleeper_week_proj(f: Fetcher, season: int, week: int, live: bool = False) -> dict[str, dict]:

@@ -253,8 +253,39 @@ def helps_this_week(ctx: Ctx, team: str | None, wk: int, avail: dict, tm: dict, 
         return False
     if avail.get("status") == "free_agent":
         return True
-    runs = [datetime.fromisoformat(r.replace("Z", "+00:00")) for r in (tm.get("runs_utc") or [])]
-    return any(now < r < ko for r in runs)
+    return claim_before(ko, now, tm)
+
+
+def _utc(x) -> datetime | None:
+    """An ISO time (or a datetime) as a datetime; None for nothing."""
+    if not x:
+        return None
+    return datetime.fromisoformat(x.replace("Z", "+00:00")) if isinstance(x, str) else x
+
+
+def claim_before(ko: datetime, now: datetime, tm: dict) -> bool:
+    """Is there a waiver run between now and kickoff ko (tm: timing())? A claim there lands in time."""
+    return any(now < r < ko for r in (_utc(x) for x in tm.get("runs_utc") or []))
+
+
+def addable_before(ko, now, tm: dict | None) -> bool:
+    """Can a player on no roster now still be added before his kickoff ko (UTC; datetime or ISO)?
+    The rule helps_this_week applies, read without a Ctx (the odds' last-resort free-agent cover,
+    sim.attach_covers): a claim at a run between now and his kickoff, or, with daily waivers, a free
+    add on his game day once that day's run has gone through (daily_claim). Without daily waivers a
+    free agent is an instant add. False once his game has kicked off; True when the kickoff is unknown."""
+    ko, now = _utc(ko), _utc(now)
+    if ko is None:
+        return True
+    if now is not None and ko <= now:
+        return False
+    if now is None or not tm or not tm.get("daily"):
+        return True
+    if claim_before(ko, now, tm):
+        return True
+    runs = [r for r in (_utc(x) for x in [tm.get("last_run_utc")] + list(tm.get("runs_utc") or [])) if r]
+    day_run = max((r for r in runs if r < ko and ko - r < timedelta(hours=24)), default=None)
+    return bool(day_run and day_run <= now)
 
 
 # ---------------------------------------------------------------------------
@@ -1519,10 +1550,6 @@ STREAM_CHAIN = 3            # stream claims stacked on the same drop
 FA_EDGE = 0.5               # a free agent within this of the best claim this week is taken instead (certain, free)
 PIVOT_SHARE_CAP = 0.4       # a rest-of-season K/DEF bid never uses more than this share of FAAB left
 GAME_LENGTH = timedelta(hours=4)   # a game is over this long after kickoff (as the Wrap's "4+ hours old")
-
-
-def _utc(x: str | None) -> datetime | None:
-    return datetime.fromisoformat(x.replace("Z", "+00:00")) if x else None
 
 
 def switch_run(mine: dict, tm: dict | None) -> dict | None:

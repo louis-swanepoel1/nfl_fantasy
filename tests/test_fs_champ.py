@@ -48,7 +48,9 @@ def reference_rows():
         sched = [g for g in csv.DictReader(fh) if g["game_type"] == "REG"]
     with (FIX / f"snap_counts_{S}.csv").open(newline="") as fh:
         snaps = {S: [r for r in csv.DictReader(fh) if SRC.snap_label_kept(r.get("position"))]}
-    h = OM.History(seasons, sched, OM.load_draft(FIX / "db_playerids.csv"), snaps)
+    import fs_facts
+    h = OM.History(seasons, sched, OM.load_draft(FIX / "db_playerids.csv"), snaps,
+                   scoring=fs_facts.league_scoring(FIX))      # the fixture's league file (as the live league's)
     import news
     h.news = news.News.from_cache(FIX, [S])
     ids = {}
@@ -71,7 +73,7 @@ def build_store(facts, root, groups=("legacy",), universe_fn=None):
 
 class TestColumns(unittest.TestCase):
     def test_fields_version(self):
-        self.assertEqual(OM.FIELDS_VERSION, 13)
+        self.assertEqual(OM.FIELDS_VERSION, 14)   # 14: league points history (reports/league_points_build.md)
 
     def test_no_rank_or_sleeper_field(self):
         banned = set(OM.RANK_FIELDS) | set(OM.SLEEPER_FIELDS)

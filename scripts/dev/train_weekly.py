@@ -400,6 +400,21 @@ def ready(season: int, week: int, wf_dir: Path | None = None, e3: Path | None = 
     return todo
 
 
+def check_champ_fields(path: Path) -> None:
+    """The branch's champion walk-forward numbers (bakeoff/champ.json.gz) must be made under today's
+    own_model.FIELDS_VERSION (the matrices step refuses them otherwise: dev/bakeoff/data.champ_fields_ok). Raises
+    SystemExit naming the fix; a missing file is left to the matrices step (it names it)."""
+    import gzip
+    if not Path(path).exists():
+        return
+    import own_model as OM
+    got = json.loads(gzip.decompress(Path(path).read_bytes())).get("fields_version")
+    if got != OM.FIELDS_VERSION:
+        raise SystemExit(f"{path}: the champion's walk-forward numbers were made under own_model FIELDS_VERSION "
+                         f"{got}, now {OM.FIELDS_VERSION}: rebuild them (setup_champ.py) with the walk-forward files "
+                         f"and save them to the training branch (reports/league_points_build.md)")
+
+
 def fit_window(week: int) -> bool:
     """A graded week whose next week an export serves: 2..LAST_FIT_WEEK - 1."""
     return 2 <= int(week) < LAST_FIT_WEEK
@@ -429,6 +444,7 @@ def preflight(branch: Path, season=None, week=None, force=False, games=None) -> 
     if not (b / "wf").is_dir():
         raise SystemExit(f"{b}: the training branch has no walk-forward store (wf/): {SEED}")
     todo = ready(season, week, b / "wf", b / "bakeoff" / "E3" / "RB_2026_final.npz")
+    check_champ_fields(b / "bakeoff" / "champ.json.gz")
     if not force and up_to_date(season, week, b / "wf", [b / "models", MODELS]):
         return {**out, "todo": False, "why": f"up to date: exports as of {season} week {week + 1}, walk-forward "
                                              f"file through week {week}"}
@@ -530,6 +546,7 @@ def run(season=None, week=None, force=False, steps=STEPS, report=None) -> int:
         return 0
     if "extend" in steps or set(steps) == set(STEPS):
         ready(season, week)                  # a missing store or an unset season stops here, before any download
+        check_champ_fields(CACHE / "bakeoff" / "champ.json.gz")
     if not force and set(steps) == set(STEPS) and up_to_date(season, week):
         log(f"up to date: exports as of {season} week {week + 1}, walk-forward file through week {week}")
         return 0

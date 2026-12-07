@@ -50,11 +50,14 @@ SEASONS = list(range(P.FIRST_SEASON, P.CURRENT + 1))
 # ---------------------------------------------------------------------------
 # Rows: packed matrix rows + the om_* fields (own_model.add_fields)
 # ---------------------------------------------------------------------------
-def history_from_cache() -> OM.History:
-    keep = ("player_id", "position", "season", "week", "season_type", "team", "carries", "rushing_yards",
-            "rushing_tds", "targets", "receptions", "receiving_yards", "receiving_tds", "fantasy_points_ppr",
-            "passing_tds", "attempts", "completions", "sacks_suffered", "air_yards_share", "wopr",
-            "player_display_name", "fg_made_list", "fg_missed_list", "fg_blocked_list")
+LEAGUE = "league"
+
+
+def history_from_cache(scoring=LEAGUE) -> OM.History:
+    """The History of the cached nflverse files, scored on the league's settings as the live build's (the cached
+    league file, fs_facts.league_scoring: the labels' scoring). scoring: a scoring_settings dict, or None for the
+    history before league points (nflverse PPR, no om_ret; research controls)."""
+    keep = OM.HIST_COLS
     seasons = {}
     for s in SEASONS:
         with (CACHE / f"stats_player_week_{s}.csv").open(newline="") as fh:
@@ -69,7 +72,10 @@ def history_from_cache() -> OM.History:
             with p.open(newline="") as fh:
                 snaps[s] = [{k: r.get(k) for k in ("player", "team", "week", "game_type", "offense_pct")}
                             for r in csv.DictReader(fh) if sources.snap_label_kept(r.get("position"))]
-    h = OM.History(seasons, sched, OM.load_draft(CACHE / "db_playerids.csv"), snaps)
+    if scoring == LEAGUE:
+        import fs_facts
+        scoring = fs_facts.league_scoring(CACHE)
+    h = OM.History(seasons, sched, OM.load_draft(CACHE / "db_playerids.csv"), snaps, scoring=scoring)
     import news
     h.news = news.News.from_cache(CACHE, SEASONS)   # injury reports + weekly rosters (scripts/news.py)
     return h
