@@ -227,8 +227,8 @@ The blend's numbers are recomputed from the full build's member copy with each b
   - The flag: never pending, any team's game publishing the week, a later week no longer making a gap true, and `add_fields` not setting it.
   - The guards: marks ignored, no minimum, the rule applied to every column, the jump not listed, no marking on the fast path, on the full path or next week, and the input guard's skip not noted.
 - **Gate and checks:**
-  - `python3 scripts/dev/gate.py --no-numpy` passes: 2,388 tests OK.
-  - With numpy (`OFFLINE_TESTS` + `TRAIN_TESTS`): 2,388 OK, with the H5 pin (`TB.H5_COLS_SHA`) passing.
+  - `python3 scripts/dev/gate.py --no-numpy` passes: 2,389 tests OK.
+  - With numpy (`OFFLINE_TESTS` + `TRAIN_TESTS`): 2,389 OK, with the H5 pin (`TB.H5_COLS_SHA`) passing.
   - `train_weekly` preflight on a copy of the `bt` store: Week 12 up to date, Week 13 todo.
   - Verify checks on the copy (`check_export` against a Week 13 build, `check_export_inputs`, `check_wf_inputs`) pass, and `blend_live.load_models` accepts all three exports.
 
