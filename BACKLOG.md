@@ -500,6 +500,11 @@ The blend is merged behind `data/blend_switch.json`, all off. Before a switch go
 - [ ] Column guard: an input outside each position's influential list isn't checked one by one (largest effect 0.2 points); neutral (later-weeks) rows aren't checked separately.
 - [ ] TE full check after four graded weeks (top 12, QB change, midweek builds).
 
+### Owner, 7 Dec 2026: names for the two models
+Owner: "But the blended model is still ours. We need the rename them so we know which model we are talking about. I wasn't aware of the split". Option card: "Base and Blend", "Words only".
+- [x] CLAUDE.md glossary (Base model = `own_model.py`; Blend model = `blend_*.py`; our model = whichever serves a position) and the page's How players are ranked say so.
+- [ ] Waivers' "Second look" says "the full blend" / "blended" for `waivers.second_look`'s comparison: check which number that is and name it in the same words.
+
 ### Owner, 7 Dec 2026: McConkey over Douglas, after Week 13
 Owner: "For the backlog: I was so right about ranking ladd over douglas. Find out why. Most likely a better qb and ladd being a better wr than douglas overall"
 - Today: Week 13's published numbers (ledger, built 6 Dec 16:54 UTC, the blend, E4+s) had Caleb Douglas (MIA v DEN) 9.1 and Ladd McConkey (LAC v TB) 7.6, so the board started Douglas and benched McConkey. Our own model alone had McConkey 9.5 and Douglas 6.5; Sleeper had 12.4 and 8.6. PR 64's lines and starter-quality inputs (merged 7 Dec) levelled the pair afterwards (7.67 / 7.62; `reports/research_blend_lines.md`), mostly on usage (Douglas 27% target share vs 17%).

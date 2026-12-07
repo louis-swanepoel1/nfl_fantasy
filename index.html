@@ -930,7 +930,7 @@ function accNote(pos, A) {
   if (a.uses_sleeper) {
     const own = isNum(a.own_pct_better) ? -a.own_pct_better : null;
     return `${esc(pos)}: we use Sleeper's number${isNum(a.sleeper_mae) ? ` (${n2(a.sleeper_mae)} pts error)` : ""}${own != null
-      ? `; our own ${esc(pos)} model is ${Math.abs(own).toFixed(Math.abs(own) < 10 ? 1 : 0)}% ${own > 0 ? "less" : "more"} accurate so far` : ""}`;
+      ? `; our ${esc(pos)} model is ${Math.abs(own).toFixed(Math.abs(own) < 10 ? 1 : 0)}% ${own > 0 ? "less" : "more"} accurate so far` : ""}`;
   }
   let g = a.pct_better;
   if (!isNum(g) && isNum(a.ours_mae) && isNum(a.sleeper_mae) && a.sleeper_mae > 0) g = (1 - a.ours_mae / a.sleeper_mae) * 100;
@@ -2165,7 +2165,7 @@ function renderAbout(b) {
         <ul>${accNotes.map(x => `<li>${x}</li>`).join("")}</ul>` : ""}
       ${W ? `<h3>Last week (wrap)</h3><table class="mini"><tr><th>Pos</th><th>Players</th><th>Board</th><th>Sleeper</th></tr>${W}</table>` : ""}</section>` : "";
   // The model card says what goes in, in words: never a factor's weight or points (owner, 5 Dec 2026).
-  const model = `<section class="card about" id="model"><h2>How players are ranked</h2><p>Every projection comes from our own model, fitted on every player-game since 2020 with this season counting most: his role and usage, his team's expected volume from the betting lines, his quarterback, the matchup, injuries around him and the weather. The weight each input gets is ours and isn't shown.</p></section>`;
+  const model = `<section class="card about" id="model"><h2>How players are ranked</h2><p>Every projection comes from our model, fitted on every player-game since 2020 with this season counting most: his role and usage, his team's expected volume from the betting lines, his quarterback, the matchup, injuries around him and the weather. The weight each input gets is ours and isn't shown. Our model has two parts: the <b>Base model</b>, one formula per position, ranks QBs, kickers and defences; the <b>Blend model</b>, several models combined with the Base model among them, ranks running backs, receivers and tight ends, and falls back to the Base model if a live input looks wrong.</p></section>`;
   const T = b.trades || {};
   if ((T.rules || []).length) note("Trades", "<ul>" + T.rules.map(r => `<li>${esc(r)}</li>`).join("") + "</ul>");
   if ((T.notes || []).length) note("Trades", (T.notes || []).map(esc).join(" "));
