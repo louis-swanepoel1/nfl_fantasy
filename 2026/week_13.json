@@ -93,7 +93,7 @@
    }
   ]
  },
- "last_build": "2026-12-07T21:44:31Z",
+ "last_build": "2026-12-07T22:10:56Z",
  "players": {
   "11539": {
    "adjustments": [],
@@ -1226,7 +1226,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "TE",
-   "published_at": "2026-12-07T21:44:31Z",
+   "published_at": "2026-12-07T22:10:56Z",
    "range": null,
    "sleeper_pts": null,
    "slot": "BN",
@@ -2479,11 +2479,11 @@
      "points": 0.6
     },
     {
-     "detail": "wind 13 mph",
+     "detail": "wind 12 mph",
      "label": "Weather",
-     "pct": -2.2,
+     "pct": -2.0,
      "points": -0.3,
-     "wind_dir_deg": 193
+     "wind_dir_deg": 198
     }
    ],
    "exp_pts": 13.4,
@@ -2616,8 +2616,8 @@
      {
       "factor": "wind",
       "label": "Wind (mph)",
-      "points": -0.3,
-      "value": 13.2
+      "points": -0.27,
+      "value": 12.3
      },
      {
       "factor": "om_lead",
@@ -2826,8 +2826,8 @@
     ],
     "intercept": 6.52
    },
-   "mean_pts": 16.7,
-   "median_raw": 13.39,
+   "mean_pts": 16.8,
+   "median_raw": 13.4,
    "name": "George Pickens",
    "opp": "SEA",
    "own_fit": "median",
@@ -2835,13 +2835,13 @@
    "own_pts": 10.9,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-07T21:44:31Z",
+   "published_at": "2026-12-07T22:10:56Z",
    "range": {
     "p10": 5.2,
-    "p25": 9.4,
+    "p25": 9.5,
     "p50": 13.4,
-    "p75": 22.3,
-    "p90": 30.9
+    "p75": 22.4,
+    "p90": 31.0
    },
    "recipe": "E4+s",
    "sleeper_pts": 13.9,
@@ -3982,6 +3982,6 @@
   }
  },
  "season": 2026,
- "updates": 55,
+ "updates": 56,
  "week": 13
 }
