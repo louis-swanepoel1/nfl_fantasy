@@ -40,7 +40,12 @@ VARIANTS = {"LC_control": {}, "LA_swap": {"swap": True}, "LB_add": {"add": True}
             # lambda/100; base L2 = .cache/blend/wrwhy/refit_WR_K3_talfree.npz). L2 only: M1 is unaffected by L2's
             # penalties, so the M1 change of LA_swap / LB_add carries over. K3_control must equal that file.
             "K3_control": {"k3": True}, "K3_LA_swap": {"k3": True, "swap": True},
-            "K3_LB_add": {"k3": True, "add": True}}
+            "K3_LB_add": {"k3": True, "add": True},
+            # registered 7 Dec after LA/LB (RB) were scored, before these ran: the Base model's own fields (om_*,
+            # matrix columns both members read) rebuilt on league points (base_exp LA_league via dump_om.py), the
+            # change a production rebuild makes to them; LF adds the p_ swap; LF_ret adds om_ret beside (both members)
+            "LO_om": {"om": True}, "LF_all": {"om": True, "swap": True},
+            "LF_ret": {"om": True, "swap": True, "om_ret": True}}
 K3_COLS = ("p_fantasy_points_ppr_ps", "p_fantasy_points_ppr_c", "p_ep_rec_eff_c", "p_ep_tgt_share_c",
            "p_ep_tgt_share_ps", "om_pick")
 
@@ -54,9 +59,57 @@ def matrices(M, pos, v):
         X = M.X.copy()
         for w, col in L.blend_league_cols(M, sc).items():
             X[:, M.ci[f"p_fantasy_points_ppr_{w}"]] = col.astype(np.float32)
+    if v.get("om"):
+        X = X.copy() if X is M.X else X
+        for c, d in om_deltas(M).items():
+            j = M.ci[c]
+            X[:, j] = (X[:, j].astype(float) + d).astype(np.float32)
+    cols = []
     if v.get("add"):
-        extra = np.column_stack(list(L.blend_return_cols(M, sc).values())).astype(np.float32)
+        cols += list(L.blend_return_cols(M, sc).values())
+    if v.get("om_ret"):
+        cols.append(om_field(M, "league__om_ret"))
+    if cols:
+        extra = np.column_stack(cols).astype(np.float32)
     return X, extra
+
+
+_OM = {}
+
+
+def _om():
+    if not _OM:
+        z = np.load(SCRATCH / "om_league.npz", allow_pickle=False)
+        _OM["idx"] = {k: i for i, k in enumerate(z["keys"].tolist())}
+        _OM["z"] = {k: z[k] for k in z.files if k != "keys"}
+    return _OM
+
+
+def om_field(M, name):
+    o = _om()
+    col = o["z"][name]
+    out = np.full(M.n, np.nan)
+    for i in range(M.n):
+        j = o["idx"].get(f"{int(M.season[i])}|{int(M.week[i])}|{M.pid[i]}")
+        if j is not None:
+            out[i] = col[j]
+    return out
+
+
+def om_deltas(M):
+    """{matrix om_* column: league - PPR value of that field on the matched row (0 where unmatched or equal)}."""
+    o = _om()
+    out = {}
+    for name in o["z"]:
+        if not name.startswith("ppr__"):
+            continue
+        f = name[5:]
+        if f not in M.ci or f == "om_ret":
+            continue
+        d = np.nan_to_num(om_field(M, "league__" + f) - om_field(M, name))
+        if np.any(d != 0):
+            out[f] = d
+    return out
 
 
 def run(pos, variant, seasons=None, seeds=SEEDS):
