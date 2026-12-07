@@ -73,7 +73,8 @@ def covered_moments(starters: list[tuple], bench: list[tuple], params: dict,
     share of the draws where he sits that managers don't leave him in (1 - lineup_dnp_factor), his
     best sound bench player's points; else 0.
     starters: [(slot, pos, proj, chance of playing, locked)]; bench: sound candidates
-    [(pos, proj, chance of playing, locked)]. A locked starter gets no cover."""
+    [(pos, proj, chance of playing, locked)]. A locked starter gets no cover; a starter without a
+    distribution gets None."""
     share = max(0.0, 1.0 - params.get("lineup_dnp_factor", 1.0))
     pieces = [_pieces(pos, proj, pp, params) for _, pos, proj, pp, _ in starters]
     st = [{"key": i, "slot": s[0], "sit": 1.0 - pc[0], "locked": s[4]}
@@ -84,7 +85,7 @@ def covered_moments(starters: list[tuple], bench: list[tuple], params: dict,
     out = []
     for i, pc in enumerate(pieces):
         if pc is None:
-            out.append((0.0, 0.0))
+            out.append(None)          # no distribution: the caller's own numbers stand
             continue
         pp, e1, e2 = pc
         mean, m2 = pp * e1, pp * e2
@@ -145,7 +146,7 @@ def best_lineup(players: list[dict], slots: list[str], week: int, byes: dict, cu
              and (AV.sub_sound(c[0].get("status"), c[3]) if week == current else c[3] >= 1.0)]
     mom = covered_moments([(slots[j], cand[picks[j]][0]["pos"], cand[picks[j]][0]["proj"], cand[picks[j]][3],
                             cand[picks[j]][0]["team"] in lk) for j in order], bench, params, settings)
-    return [(cand[picks[j]][0], mv[0], mv[1]) for j, mv in zip(order, mom)]
+    return [cand[picks[j]][:3] if mv is None else (cand[picks[j]][0], mv[0], mv[1]) for j, mv in zip(order, mom)]
 
 
 def team_dist(players: list[dict], slots: list[str], week: int, byes: dict, current: int,
@@ -251,10 +252,11 @@ def live_dist(m: dict, by_id: dict, played: set, params: dict, sleeper_players: 
                  if b["id"] not in on and b.get("team") and b.get("proj") is not None
                  and AV.sub_sound(AV.more_serious(b.get("status"), (sps.get(b["id"]) or {}).get("injury_status")),
                                   b.get("p_play", 1.0))]
-        for mu, v in covered_moments([(slot_of[p["id"]], p["pos"], p["proj"], p.get("p_play", 1.0), False)
+        for mv in covered_moments([(slot_of[p["id"]], p["pos"], p["proj"], p.get("p_play", 1.0), False)
                                       for p in pending], bench, params, settings):
-            mean += mu
-            var += v
+            if mv is not None:
+                mean += mv[0]
+                var += mv[1]
     return mean, math.sqrt(max(var, 1.0))
 
 
