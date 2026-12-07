@@ -310,5 +310,87 @@ class FreeAgentLeagueOdds(unittest.TestCase):
         self.assertAlmostEqual(cov - 10.0, sim.FA_COVER_SHARE * f, delta=0.01)   # f, not g (his game is over)
 
 
+class CoverFilters(unittest.TestCase):
+    """Review (7 Dec 2026): rules each of which no test caught when broken on purpose."""
+
+    def fa_block(self, tm, now="2026-12-06T12:00:00Z"):
+        board = {"team": {"roster_id": 1}, "players": [
+            {"id": "m1", "pos": "WR", "team": "KC", "opp": "BUF", "exp_pts": 12.0, "healthy_pts": 12.0,
+             "p_play": 1.0, "injury": {"status": None}, "kickoff_utc": LATE}],
+            "lineup": [{"slot": "QB", "player_id": "m1"}]}
+        sp = {"o1": {"position": "QB", "team": "DAL", "injury_status": "Out"}, "o2": {"position": "WR", "team": "PHI"},
+              "f1": {"position": "QB", "team": "NYG"}, "f2": {"position": "QB", "team": "SF"}}
+        values = {"o1": {"healthy": 20.0, "p_play": 0.0, "status": "Out"}, "o2": {"healthy": 10.0, "p_play": 1.0},
+                  "f1": {"healthy": 12.0, "p_play": 1.0}, "f2": {"healthy": 18.0, "p_play": 1.0}}
+        matchups = [{"roster_id": 1, "matchup_id": 1, "starters": ["m1"], "players": ["m1"]},
+                    {"roster_id": 2, "matchup_id": 1, "starters": ["o1"], "players": ["o1", "o2"]}]
+        kos = {"KC": LATE, "DAL": LATE, "NYG": LATE, "SF": EARLY, "PHI": LATE}
+        return sim.matchup_block(board, matchups, values, sp, params=P, n=20000,
+                                 league={"roster_positions": ["QB", "BN"], "settings": {}},
+                                 kickoffs=kos, now=now, waiver_timing=tm)
+
+    def test_matchup_block_free_agent_must_be_addable_under_daily_waivers(self):
+        """f2 (18, SF, the early game) has no run before his kickoff and it isn't his game day yet:
+        a claim lands too late, so f1 (12, a run before his game) is the cover."""
+        tm = {"daily": True, "runs_utc": ["2026-12-06T20:00:00Z"], "last_run_utc": "2026-12-04T15:00:00Z"}
+        res = self.fa_block(tm)
+        self.assertAlmostEqual(res["their_mean"], sim.FA_COVER_SHARE * mean_of(row("f1", "QB", 12.0)), delta=0.3)
+
+    def test_top_free_agents_sound_only(self):
+        cands = [row("q", "RB", 20.0, status="Questionable"), row("low", "RB", 19.0, p_play=0.4),
+                 row("a", "RB", 9.0), row("b", "RB", 8.0), row("c", "RB", 7.0)]
+        got = [c["id"] for c in sim.top_free_agents(cands, P, per_pos=2)]
+        self.assertEqual(got, ["a", "b"])
+
+    def block(self, my_extra=None, o2_status=None):
+        board = MatchupBlock().board()
+        board["players"][1].update(my_extra or {})
+        sp = {"o1": {"position": "RB", "team": "DAL", "injury_status": "Doubtful"},
+              "o2": {"position": "RB", "team": "PHI", "injury_status": o2_status},
+              "o3": {"position": "RB", "team": "NYG", "injury_status": "Out"}}
+        values = {"o1": {"healthy": 15.0, "p_play": 0.1, "status": "Doubtful"}, "o2": {"healthy": 10.0, "p_play": 1.0},
+                  "o3": {"healthy": 20.0, "p_play": 0.0, "status": "Out"}}
+        matchups = [{"roster_id": 1, "matchup_id": 1, "starters": ["m1"], "players": ["m1", "m2"]},
+                    {"roster_id": 2, "matchup_id": 1, "starters": ["o1"], "players": ["o1", "o2", "o3"]}]
+        return sim.matchup_block(board, matchups, values, sp, params=P, n=20000,
+                                 league={"roster_positions": ["RB", "BN", "BN"], "settings": {"max_subs": 2}})
+
+    def test_opponent_bench_cover_must_be_sound_on_sleeper_too(self):
+        res = self.block(o2_status="Questionable")
+        pp = sim.play_prob(0.1, sim._marginal("RB", P).dnp(15.0))
+        e1 = sum(sim._marginal("RB", P).healthy(15.0)) / sim.NQ
+        self.assertAlmostEqual(res["their_mean"], pp * e1, delta=0.3)
+
+    def test_my_bench_cover_not_on_ir_and_sound(self):
+        for extra in ({"on_ir": True}, {"injury": {"status": "Questionable"}, "p_play": 0.7}):
+            res = self.block(my_extra=extra)
+            self.assertAlmostEqual(res["my_mean"], 0.0, delta=0.05, msg=str(extra))
+
+    def test_league_block_passes_the_unrostered_pool(self):
+        """league_block's free agents: valued players on no roster, to every team_dist and live_dist."""
+        from unittest import mock
+        league = {"settings": {"playoff_teams": 6, "playoff_week_start": 15, "league_average_match": 1},
+                  "roster_positions": ["QB", "BN"]}
+        rosters, values, sp = [], {}, {}
+        for t in range(1, 5):
+            values[f"q{t}"] = {"healthy": 15.0, "p_play": 1.0}
+            sp[f"q{t}"] = {"position": "QB", "team": "KC"}
+            rosters.append({"roster_id": t, "players": [f"q{t}"]})
+        values["fa"] = {"healthy": 11.0, "p_play": 1.0}
+        sp["fa"] = {"position": "QB", "team": "NYG"}
+        mw = {w: [{"roster_id": a, "matchup_id": 1, "points": 100.0} for a in (1, 2)]
+              + [{"roster_id": a, "matchup_id": 2, "points": 100.0} for a in (3, 4)] for w in range(1, 15)}
+        seen = []
+        real = LS.team_dist
+
+        def spy(*a, **k):
+            seen.append({p["id"] for p in k.get("free_agents") or ()})
+            return real(*a, **k)
+        with mock.patch.object(LS, "team_dist", spy):
+            self.assertIsNotNone(LS.league_block(league, mw, values, sp, {}, 12, 1, rosters, params=P, n=50))
+        self.assertTrue(seen)
+        self.assertTrue(all(s == {"fa"} for s in seen), seen[:2])
+
+
 if __name__ == "__main__":
     unittest.main()
