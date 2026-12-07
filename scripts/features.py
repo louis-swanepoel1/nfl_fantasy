@@ -451,7 +451,9 @@ def game_weather(game: dict, live: bool, now: datetime | None = None) -> dict:
             fc = forecast_weather(WX.venue(game), ko)
             if fc:
                 WX.record_forecast(game, fc, now)     # logged only when fetched before kickoff
-                return {**fc, "source": "Open-Meteo forecast", "wind_missing": False}
+                # No pre-kickoff log for a game under way (the old behaviour): served, but labelled as fetched late.
+                src = "Open-Meteo forecast (after kickoff)" if now >= ko else "Open-Meteo forecast"
+                return {**fc, "source": src, "wind_missing": False}
     return {**WX.DEFAULT, "source": "default", "wind_missing": True}
 
 

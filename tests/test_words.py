@@ -124,7 +124,8 @@ class WindDirection(unittest.TestCase):
             wx = features.game_weather(g, live=True)
         finally:
             features._FORECASTS.pop(("X", ko), None)
-        self.assertEqual((wx["wind"], wx["wind_dir_deg"], wx["source"]), (8.2, 225, "Open-Meteo forecast"))
+        self.assertEqual((wx["wind"], wx["wind_dir_deg"]), (8.2, 225))
+        self.assertTrue(wx["source"].startswith("Open-Meteo forecast"))     # "(after kickoff)" once it has passed
         self.assertIsNone(features.game_weather({**g, "wind": 9}, live=True).get("wind_dir_deg"))      # nflverse: speed only
         self.assertIsNone(features.game_weather({"roof": "dome"}, live=True).get("wind_dir_deg"))
 

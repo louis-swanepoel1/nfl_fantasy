@@ -121,15 +121,24 @@ class Archive(Isolated):
 class GameWeather(Isolated):
     def test_history_uses_the_fill_and_the_schedule_wins(self):
         WX._STORE["games"]["a"] = {"wind_raw": 18.4, "temp_f_raw": 50.0, "rain_mm": 0.6, "hour": "x"}
-        WX._STORE["calibration"] = {"wind": {"a": 1.0, "b": 1.0}, "temp": {"a": 0.0, "b": 1.0}}
+        WX._STORE["calibration"] = {"wind": {"a": 1.0, "b": 1.0, "n": 60}, "temp": {"a": 0.0, "b": 1.0, "n": 60}}
         wx = F.game_weather(game("a"), live=False)
         self.assertEqual((wx["wind"], wx["temp_f"], wx["source"], wx["wind_missing"]),
                          (19.4, 50.0, "Open-Meteo archive", False))
         wx = F.game_weather(game("a", wind="9", temp="61"), live=False)
         self.assertEqual((wx["wind"], wx["source"]), (9.0, "schedule"))
 
+    def test_an_uncalibrated_fill_is_never_served(self):
+        # Under MIN_CAL pairs the archive is not on the schedule's scale: the row keeps the flagged default.
+        WX._STORE["games"]["a"] = {"wind_raw": 18.4, "temp_f_raw": 50.0, "rain_mm": 0.6, "hour": "x"}
+        WX._STORE["calibration"] = {"wind": {"a": 0.0, "b": 1.0, "n": WX.MIN_CAL - 1}}
+        wx = F.game_weather(game("a"), live=False)
+        self.assertEqual((wx["wind"], wx["source"], wx["wind_missing"]), (8.0, "default", True))
+        self.assertEqual(WX.observed(game("a"), require_cal=False)["wind"], 18.4)   # status and check still see it
+
     def test_domes_and_closed_roofs_have_no_weather_and_are_not_missing(self):
         WX._STORE["games"]["d"] = {"wind_raw": 30.0, "temp_f_raw": 10.0}
+        WX._STORE["calibration"] = {"wind": {"a": 0.0, "b": 1.0, "n": 99}}
         for roof in ("dome", "closed"):
             wx = F.game_weather(game("d", roof=roof), live=False)
             self.assertEqual((wx["wind"], wx["source"], wx["wind_missing"]), (0.0, "dome", False))
@@ -146,6 +155,7 @@ class GameWeather(Isolated):
 
     def test_the_archive_is_never_read_live(self):
         WX._STORE["games"]["a"] = {"wind_raw": 18.4, "temp_f_raw": 50.0}
+        WX._STORE["calibration"] = {"wind": {"a": 0.0, "b": 1.0, "n": 99}}
         with mock.patch("features.forecast_weather", return_value=None):
             wx = F.game_weather(game("a"), live=True, now=NOW)
         self.assertEqual(wx["source"], "default")
@@ -176,6 +186,24 @@ class PointInTime(Isolated):
         self.assertIsNone(WX.pregame_forecast(g))
         WX._log()[WX.forecast_key(g)]["fetched"] = (ko - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.assertEqual(WX.pregame_forecast(g)["wind"], 21.0)
+
+    def test_a_late_fetch_without_a_log_is_labelled(self):
+        g = game("late", gameday="2026-12-13")
+        ko = F.kickoff_utc(g)
+        with mock.patch("features.forecast_weather", return_value=self.FC):
+            wx = F.game_weather(g, live=True, now=ko + timedelta(hours=1))
+        self.assertEqual(wx["source"], "Open-Meteo forecast (after kickoff)")
+        self.assertIsNone(WX.pregame_forecast(g))
+
+    def test_one_write_per_forecast_not_per_row(self):
+        g = game("k", gameday="2026-12-13")
+        ko = F.kickoff_utc(g)
+        WX.record_forecast(g, self.FC, now=ko - timedelta(hours=5))
+        with mock.patch.object(Path, "write_text") as w:
+            self.assertTrue(WX.record_forecast(g, dict(self.FC), now=ko - timedelta(hours=4)))
+        w.assert_not_called()
+        self.assertTrue(WX.record_forecast(g, {**self.FC, "wind": 9.0}, now=ko - timedelta(hours=3)))
+        self.assertEqual(WX.pregame_forecast(g)["wind"], 9.0)
 
     def test_the_latest_pre_kickoff_forecast_wins(self):
         g = game("k", gameday="2026-12-13")

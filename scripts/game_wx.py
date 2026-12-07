@@ -249,9 +249,19 @@ def store() -> dict:
     return _STORE
 
 
-def observed(game: dict, data: dict | None = None) -> dict | None:
-    """The archive's weather for a played game, on the schedule's scale; None when not filled. Never a default."""
+def calibrated(data: dict) -> bool:
+    """True once the wind calibration rests on MIN_CAL+ pairs: only then is the archive on the schedule's scale."""
+    return ((data.get("calibration") or {}).get("wind") or {}).get("n", 0) >= MIN_CAL
+
+
+def observed(game: dict, data: dict | None = None, require_cal: bool = True) -> dict | None:
+    """The archive's weather for a played game, on the schedule's scale; None when not filled. Never a default.
+    Served (require_cal) only once the calibration has MIN_CAL+ pairs: raw ERA5 10 m wind is not PFR's scale
+    (Baltimore, 23 pairs: +2.1 mph on average), so an identity-scaled fill stays out of the rows until the
+    backfill is committed (that commit is the adoption step: refit and full check, reports/wind_fill.md)."""
     data = data if data is not None else store()
+    if require_cal and not calibrated(data):
+        return None
     raw = (data.get("games") or {}).get(game.get("game_id") or "")
     if not raw or raw.get("wind_raw") is None:
         return None
@@ -290,8 +300,11 @@ def record_forecast(game: dict, fc: dict, now: datetime | None = None, path: Pat
     if now >= ko or not fc or fc.get("wind") is None:
         return False
     log = _log(path)
-    log[forecast_key(game)] = {**{k: fc.get(k) for k in ("wind", "temp_f", "rain_mm", "wind_dir_deg")},
-                               "fetched": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    vals = {k: fc.get(k) for k in ("wind", "temp_f", "rain_mm", "wind_dir_deg")}
+    prev = log.get(forecast_key(game)) or {}
+    if prev.get("kickoff") == ko.strftime("%Y-%m-%dT%H:%M:%SZ") and all(prev.get(k) == v for k, v in vals.items()):
+        return True     # the same forecast (game_weather runs once per player row): already logged before kickoff
+    log[forecast_key(game)] = {**vals, "fetched": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
                                "kickoff": ko.strftime("%Y-%m-%dT%H:%M:%SZ")}
     target = Path(path) if path is not None else FORECAST_LOG
     try:
@@ -336,7 +349,7 @@ def refresh(schedule: list[dict], season: int, fetch=None, max_requests: int = 6
     todo = [g for g in games if needs_fill(g, now or utc_now(), have)]
     if not todo:
         return {"requests": 0, "filled": 0, "error": None}
-    fetch = fetch or _fetch
+    fetch = fetch or _build_fetch
     tmp = {"games": dict(cache.get("games", {}))}
     res = fill(todo, fetch, tmp, now=now, max_requests=max_requests, calib_sample=False)
     if res["filled"]:
@@ -350,6 +363,15 @@ def _fetch(url: str) -> bytes:
     from sources import _get
     body, _ = _get(url, tries=2)
     return body
+
+
+def _build_fetch(url: str, timeout: float = 20.0) -> bytes:
+    """A build's archive call: one try and a short timeout (a 429 or a slow host stops the fill at once;
+    the next build tries again), so the fill never holds a build up by more than a few seconds a call."""
+    import urllib.request
+    from sources import UA
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as resp:
+        return resp.read()
 
 
 # ---------------------------------------------------------------------------
@@ -378,7 +400,7 @@ def coverage(games: list[dict], data: dict, seasons) -> dict:
             c["outdoor"] += 1
             if num(g.get("wind"), None) is not None:
                 c["schedule"] += 1
-            elif observed(g, data):
+            elif observed(g, data, require_cal=False):
                 c["archive"] += 1
             else:
                 c["missing"] += 1
@@ -427,7 +449,7 @@ def main(argv=None) -> None:
         g = by_id.get(gid)
         if not g or num(g.get("wind"), None) is not None:
             continue
-        print(gid, g.get("stadium"), raw["hour"], "archive raw", raw["wind_raw"], "->", observed(g, data))
+        print(gid, g.get("stadium"), raw["hour"], "archive raw", raw["wind_raw"], "->", observed(g, data, require_cal=False))
         shown += 1
         if shown >= a.n:
             break

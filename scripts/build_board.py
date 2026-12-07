@@ -189,10 +189,13 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
         inputs.matrix = matrix.Universe(f, season, league)
     except Exception as e:  # noqa: BLE001
         warnings.append(f"Decision matrix data unavailable ({type(e).__name__}); using the volume model alone")
-    if inputs.matrix is not None and not replay:
-        try:   # played outdoor games the schedule left without wind: Open-Meteo's archive (scripts/game_wx.py)
+    if inputs.matrix is not None and not replay and os.environ.get("FAST_BUILD") != "1":
+        try:   # played outdoor games the schedule left without wind: Open-Meteo's archive (scripts/game_wx.py);
+            # never on team-news builds (time before kickoff is short; the games are 6+ days old, nothing waits)
             import game_wx
-            game_wx.refresh(inputs.matrix.schedule, season)
+            res = game_wx.refresh(inputs.matrix.schedule, season)
+            if res.get("error"):
+                warnings.append(f"Game weather fill stopped ({res['error'][:80]}); the next build tries again")
         except Exception as e:  # noqa: BLE001  (the rows then carry the flagged default)
             warnings.append(f"Game weather fill unavailable ({type(e).__name__})")
     if inputs.matrix is not None and inputs.keeper_inputs:
