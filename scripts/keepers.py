@@ -465,12 +465,29 @@ def reacquire(rows: list[dict], owned: dict, owned_all: dict | None, me: int, se
 # ---------------------------------------------------------------------------
 # Projection and pick value
 # ---------------------------------------------------------------------------
+# The carryover is fitted on players with 4+ games (keepers_fit.pairs). Below that, points a game
+# count the missing games up to CARRY_MIN_GAMES as zero-point games: season points / max(games, 4).
+# Unshrunk, RB/WR/TE with 1-3 games by Week 13 were projected 104 points next season and scored 47
+# (2020-24, n 28). Rolling origin 2022-26 (QB/RB/WR/TE, cuts at Weeks 6, 9, 13 and the full season):
+# error in points above replacement -1.7% pooled (z 5.5), every season, 1-3-game rows -36% (z 6.3);
+# 4+ games unchanged (reports/research_keeper_fewgames.md). The prospect model is fitted on any games
+# and reads the raw points a game.
+CARRY_MIN_GAMES = 4
+
+
+def carry_ppg(ppg: float, games: int) -> float:
+    """Points a game the carryover reads: season points / max(games, CARRY_MIN_GAMES)."""
+    return ppg * games / CARRY_MIN_GAMES if 0 < games < CARRY_MIN_GAMES else ppg
+
+
 def project(pos: str, ppg: float, games: int, age: float | None, params: dict | None = None) -> tuple[float, float]:
-    """Next season's Weeks 1-14 points (mean, residual SD) from this season."""
+    """Next season's Weeks 1-14 points (mean, residual SD) from this season. ppg is his points a game
+    over his games; under CARRY_MIN_GAMES games it is shrunk by carry_ppg."""
     params = params if params is not None else load_params()
     m = (params.get("carryover") or {}).get(pos)
     if not m:
         return 0.0, 0.0
+    ppg = carry_ppg(ppg, games)
     a = 0.0 if pos in ("K", "DEF") or age is None else age - 27.0
     mean = m["alpha"] + m["beta"] * ppg + m["gamma_age"] * a + m["delta_games"] * min(games, 17) / 17
     return max(mean, 0.0), m["sd"]
@@ -1105,11 +1122,8 @@ def free_agent_rows(cache: dict, rosters: list[dict], picks: list[dict], transac
 STASH_MAX = 5              # rows on the page
 STASH_MIN_ADD = 0.5        # season points of keeper value he must add, net of the drop
 STASH_SUGGEST_ADD = 3.0    # ... and for a suggestion (with no cost to this season's playoff odds)
-# The carryover (project) is fitted on players with 4+ games (keepers_fit.pairs). Below that it
-# extrapolates: from Weeks 1-13, RB/WR/TE with 1-3 games were projected 104 points next season and
-# scored 47 (2020-24, n 28; reports/keeper_stash_review.md). A carryover row needs this many games
-# before it is suggested as a stash; the prospect model (a row with `basis`) is fitted on any games.
-CARRY_MIN_GAMES = 4
+# A carryover row (no `basis`) needs CARRY_MIN_GAMES games before it is suggested as a stash
+# (waivers.price_stashes); the prospect model (a row with `basis`) is fitted on any games.
 
 
 def stash_odds(mine: list[dict], row: dict, keep: int = 2, drop_id: str | None = None,
