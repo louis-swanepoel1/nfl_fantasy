@@ -758,5 +758,88 @@ class Gamble(unittest.TestCase):
         self.assertTrue(out["gamble_open"])
 
 
+class Stash(unittest.TestCase):
+    """Keeper stashes (owner, 7 Dec 2026: "get someone on waivers that could be kept for 7th round in
+    next year's draft"): free agents at the round they'd cost, valued for my keepers net of the drop."""
+
+    def row(self, pid, rnd, margin, sd=40.0, pos="WR", keepable=True, **kw):
+        p = K.p_worth(margin, sd)
+        return {"id": pid, "name": f"P {pid}", "pos": pos, "keep_round": rnd, "cost_round": rnd if keepable else None,
+                "keepable": keepable, "margin": margin, "sd_proj": sd, "value": margin,
+                "option": round(K.option_value(margin, sd), 1), "p_worth": round(p, 3), **kw}
+
+    def fa_rows(self, picks, pts, sps):
+        rosters = [{"roster_id": 11, "players": ["a"]}, {"roster_id": 4, "players": ["e"]}]
+        return K.free_agent_rows({}, rosters, picks, [], pts, sps, 2026, 12, PARAMS, None, None, min_round=1)
+
+    def test_undrafted_free_agent_costs_round_7_and_a_drafted_one_his_own_round(self):
+        picks = PICKS + [{"player_id": "fa4", "round": 4, "roster_id": 4, "is_keeper": False},
+                         {"player_id": "fa1", "round": 1, "roster_id": 4, "is_keeper": False}]
+        sps = {pid: {"position": "WR", "full_name": f"Player {pid}", "team": "KC", "birth_date": "2002-01-01"}
+               for pid in ("a", "e", "fa4", "fa1", "fau")}
+        sps["kk"] = {"position": "K", "full_name": "Kicker", "team": "KC"}
+        sps["dd"] = {"position": "DEF", "full_name": "Defense", "team": "KC"}
+        pts = {pid: {"ppg": 9.0, "games": 10} for pid in sps}
+        rows = {x["id"]: x for x in self.fa_rows(picks, pts, sps)}
+        self.assertEqual(rows["fau"]["keep_round"], K.FA_ROUND)        # undrafted: a 7th
+        self.assertEqual(rows["fa4"]["keep_round"], 3)                 # drafted in the 4th: his own round less one
+        self.assertNotIn("kk", rows)                                   # K and DEF never
+        self.assertNotIn("dd", rows)
+        self.assertNotIn("fa1", rows)                                  # a first-rounder has no keep round
+        self.assertNotIn("e", rows)                                    # rostered elsewhere: not a free agent
+        # The gamble list's own pool (7th or later) is unchanged and cached apart.
+        g = K.free_agent_rows({}, [{"roster_id": 11, "players": []}], picks, [], pts, sps, 2026, 12, PARAMS, None, None)
+        self.assertNotIn("fa4", {x["id"] for x in g})
+
+    def test_kdef_and_first_rounders_never_listed_even_with_a_row(self):
+        fa = [self.row("k", 7, 30.0, pos="K"), self.row("d", 7, 30.0, pos="DEF"), self.row("fr", None, 30.0),
+              self.row("ok", 7, 30.0)]
+        out = K.stash_list([], fa)
+        self.assertEqual([x["id"] for x in out["rows"]], ["ok"])
+
+    def test_blocked_or_just_dropped_not_listed(self):
+        fa = [self.row("np", 7, 30.0, keepable=False, needs_pick=7), self.row("gone", 7, 30.0), self.row("ok", 7, 20.0)]
+        self.assertEqual([x["id"] for x in K.stash_list([], fa, exclude={"gone"})["rows"]], ["ok"])
+
+    def test_contender_beats_my_second_keeper_cheap_is_late(self):
+        mine = [self.row("k1", 5, 40.0), self.row("k2", 6, 20.0)]
+        fa = [self.row("big", 3, 35.0), self.row("late", 9, -60.0), self.row("early_long", 3, -60.0)]
+        out = K.stash_list(mine, fa)
+        kinds = {x["id"]: x["kind"] for x in out["rows"]}
+        self.assertEqual(kinds.get("big"), "contender")          # in my best two a good share of the time
+        self.assertEqual(kinds.get("late"), "cheap")             # a 9th: a long shot that costs little
+        self.assertNotIn("early_long", kinds)                    # a 3rd-round long shot is neither
+        self.assertEqual(out["second"]["id"], "k2")
+        self.assertEqual([k["id"] for k in out["keepers"]], ["k1", "k2"])
+
+    def test_two_sure_keepers_leave_no_room(self):
+        mine = [self.row("k1", 5, 200.0, sd=10.0), self.row("k2", 6, 180.0, sd=10.0)]
+        out = K.stash_list(mine, [self.row("fa", 7, 5.0)])
+        self.assertEqual(out["rows"], [])
+        self.assertEqual(out["qualified"], 0)
+
+    def test_ranked_by_option_and_capped_at_five(self):
+        fa = [self.row(f"f{i}", 7 + i % 5, float(-40 + 8 * i)) for i in range(9)]
+        out = K.stash_list([], fa)
+        self.assertEqual(len(out["rows"]), K.STASH_MAX)
+        self.assertEqual(out["qualified"], 9)
+        opts = [x["option"] for x in out["rows"]]
+        self.assertEqual(opts, sorted(opts, reverse=True))
+        self.assertEqual(out["rows"][0]["id"], "f8")
+
+    def test_the_drop_counts_against_the_stash(self):
+        """Adds is net of the drop's own keeper chance: dropping a possible keeper for a stash adds less."""
+        mine = [self.row("k1", 5, 40.0), self.row("bench", 7, 10.0)]
+        fa = self.row("fa", 7, 10.0)
+        free = K.stash_odds(mine, fa, 2, None)["adds"]
+        net = K.stash_odds(mine, fa, 2, "bench")["adds"]
+        self.assertLess(net, free)
+        self.assertAlmostEqual(K.stash_odds(mine, fa, 2, "bench")["adds"], net)   # seeded: the same every build
+
+    def test_headline(self):
+        self.assertEqual(K.stash_line(7, 0.123), "7th-round keeper: 12% worth it")
+        self.assertEqual(K.stash_line(3, 0.004), "3rd-round keeper: under 1% worth it")
+
+
 if __name__ == "__main__":
     unittest.main()

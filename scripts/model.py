@@ -1858,6 +1858,15 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                               (getattr(inp, "signals", None) or {}).get("trending"), sast)
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Move stakes unavailable ({type(e).__name__}: {e})")
+    # Keeper stashes (waivers.keeper_stash): each drop priced in this season's odds, the week values above.
+    if (board.get("waivers") or {}).get("keeper_stash"):
+        try:
+            import waivers as WV
+            WV.price_stashes(board)
+        except Exception as e:  # noqa: BLE001
+            for r in board["waivers"]["keeper_stash"].get("rows") or []:
+                r.pop("_loss_weeks", None)
+            warnings.append(f"Keeper stash odds unavailable ({type(e).__name__}: {e})")
     # Keeper values for next season (scripts/keepers.py).
     if inp.keeper_inputs and inp.rosters:
         try:

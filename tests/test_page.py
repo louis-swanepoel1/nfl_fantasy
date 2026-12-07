@@ -436,6 +436,39 @@ class Page(unittest.TestCase):
         w["plan"] = {"steps": [{"order": 1, "kind": "claim", "add": {"name": "Free Lima"}}]}
         self.render(b, "sparse", {"count": {"#waivers .plan-step": 1}})
 
+    def test_waivers_keeper_stashes(self):
+        """Keeper stashes (owner, 7 Dec 2026): a fold after Players to gamble on, at most 5 rows, one line
+        each (name, team, "7th-round keeper: N% worth it", the drop), the why one tap away; with nobody
+        qualifying, one line."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        b["waivers"]["spikes"] = [{"player_id": "31", "name": "Jack Bech", "pos": "WR", "team": "LV", "codes": ["snap"],
+                                   "reasons": ["Snap share up"], "why": "Snap share up", "rate": 0.7, "ros": 8.4,
+                                   "this_week": 9.1, "availability": {"status": "waivers"}}]
+        rows = [{"id": f"9{i}", "name": f"Stash Player {i}", "pos": "WR", "team": "MIA", "round": 7, "kind": "cheap",
+                 "option": 6.0 - i, "p_worth": 0.12, "adds": 2.0, "p_in": 0.1, "proj_pts": 120.0, "ppg": 7.0, "games": 10,
+                 "why": "not drafted: round 7", "line": "7th-round keeper: 12% worth it",
+                 "drop": {"id": "3", "name": "Trey Charlie", "pos": "WR", "ros_cost": 1.2, "playoff_cost": 0.003}}
+                for i in range(6)]
+        rows[0].update(kind="contender", p_in=0.4, adds=6.5, name="Caleb Douglas")
+        b["waivers"]["keeper_stash"] = {"rows": rows, "qualified": 6, "season": 2027, "keep": 2, "open_spots": 0,
+                                        "keepers": [{"id": "1", "name": "Keeper One", "round": 5}],
+                                        "second": None, "last_run": {"week": 17, "run_utc": "2027-01-03T15:00:00Z"}}
+        self.render(b, "keeper-stash", {
+            "views": [["waivers", ["Players to gamble on", "Keeper stashes"]]],
+            "count": {"#waivers details#stash details.row": 5, "#waivers #spikes ~ #stash": 1},
+            "text": {'#waivers #stash details.row[data-pid="90"] > summary': ["Caleb Douglas", "MIA",
+                                                                               "7th-round keeper: 12% worth it",
+                                                                               "drop Trey Charlie"],
+                     '#waivers #stash details.row[data-pid="90"] .rowbody': ["Could beat your second keeper",
+                                                                              "an empty spot", "1.2 lineup pts"],
+                     "#waivers #stash": ["Keeper One (rd 5)", "Week 17"]},
+            "notext": {"#waivers #stash": ["Stash Player 5", "Sleeper"]}})
+        b["waivers"]["keeper_stash"]["rows"] = []
+        self.render(b, "keeper-stash-none", {
+            "views": [["waivers", ["Keeper stashes"]]],
+            "text": {"#waivers #stash": ["nobody qualifies", "No free agent could beat your keepers"]}})
+
     def test_keepers_view_with_a_gamble_list(self):
         """Keepers under More (owner, 4 Dec 2026): the verdict first, my candidates one line each, and with
         fewer possible keepers than spots the gamble-on list (keepers.gamble_list) with honest odds."""
