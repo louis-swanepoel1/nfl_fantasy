@@ -563,6 +563,19 @@ def finished(wrap: dict | None) -> dict | None:
     return wrap
 
 
+def attach(board: dict, inp, values: dict, kickoffs: dict, now: datetime, first_lock: datetime | None,
+           warnings: list) -> None:
+    """board["wrap"] for a week under way (inp.wrap_live_week is this week and its first game has
+    kicked off): {"week", "live", "prev"}. Otherwise, or if the block fails (a warning says so), the
+    finished week's wrap stands."""
+    if inp.wrap_live_week != board.get("week") or not first_lock or first_lock > now:
+        return
+    try:
+        board["wrap"] = compose(inp.wrap, from_board(board, inp, values, kickoffs, now), board["week"], board["season"])
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"This week's wrap unavailable ({type(e).__name__}: {e}); the Wrap shows the last finished week")
+
+
 # ---------------------------------------------------------------------------
 # The adapter from a built board
 # ---------------------------------------------------------------------------

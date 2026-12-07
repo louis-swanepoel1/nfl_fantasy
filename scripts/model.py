@@ -2019,15 +2019,10 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     # The Wrap during the week under way (scripts/wrap_live.py): from this week's first kickoff the
     # Wrap's week is this one, against the numbers published before each kickoff (ranges are set
     # above); the finished week's wrap stays as board["wrap"]["prev"].
-    if inp.wrap_live_week == wk and first_lock and first_lock <= now_:
-        try:
-            import wrap_live
-            live = wrap_live.from_board(
-                board, inp, {**(getattr(ctx, "matrix_values", {}) or {}), **(getattr(ctx, "pregame_values", {}) or {})},
-                {t: g["kickoff"] for (t, w), g in d.games.items() if w == wk and g.get("kickoff")}, now_)
-            board["wrap"] = wrap_live.compose(inp.wrap, live, wk, inp.season)
-        except Exception as e:  # noqa: BLE001  (the finished week's wrap stands)
-            warnings.append(f"This week's wrap unavailable ({type(e).__name__}: {e})")
+    import wrap_live
+    wrap_live.attach(board, inp, {**(getattr(ctx, "matrix_values", {}) or {}), **(getattr(ctx, "pregame_values", {}) or {})},
+                     {t: g["kickoff"] for (t, w), g in d.games.items() if w == wk and g.get("kickoff")},
+                     now_, first_lock, warnings)
     # Weigh each waiver move by what this week's matchup is worth (scripts/stakes.py): a point
     # now vs points later, in title and playoff odds, and wait for the run after the drop's
     # game when the target wouldn't start this week anyway.

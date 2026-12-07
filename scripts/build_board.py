@@ -63,6 +63,35 @@ def live_lines(f: Fetcher, season: int, week: int) -> dict:
     return {r["player_id"]: r.get("stats") or {} for r in rows if r.get("player_id")}
 
 
+def live_wrap_inputs(inputs: Inputs, f: Fetcher, schedule: list[dict], now: datetime) -> None:
+    """The live Wrap's inputs, for a week under way (wrap_week): Sleeper's stat lines and the matchup
+    odds the ledger froze before the first lock. Each fails softly into inputs.warnings."""
+    wk, season = inputs.week, inputs.season
+    live_wk, live_now = wrap_week([g for g in schedule if str(g.get("season")) == str(season)], now)
+    if not (live_now and live_wk == wk):
+        return
+    inputs.wrap_live_week = wk
+    t0 = time.monotonic()
+    try:
+        inputs.live_lines = live_lines(f, season, wk)
+        f.refreshed["Sleeper stat lines"] = {"fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    except Exception as e:  # noqa: BLE001  (points still come from the matchup; no stat lines)
+        inputs.warnings.append(f"This week's stat lines unavailable ({type(e).__name__}); the Wrap shows points only")
+    try:
+        import ledger
+        ld = os.environ.get("LEDGER_DIR")
+        rec = ledger.load(Path(ld), season, wk) if ld and Path(ld).is_dir() else None
+        dec = (rec or {}).get("decisions") or {}
+        first_ko = min(kickoff_utc(g) for g in schedule if str(g.get("season")) == str(season) and int(g["week"]) == wk)
+        pub = dec.get("published_at")
+        # Published before the first lock, or it isn't what we showed before kickoff.
+        inputs.pregame_matchup = dec.get("matchup") if pub and datetime.strptime(
+            pub, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) < first_ko else None
+    except Exception as e:  # noqa: BLE001
+        inputs.warnings.append(f"Pre-kickoff matchup odds unreadable ({type(e).__name__})")
+    print(f"live wrap inputs: {time.monotonic() - t0:.1f}s")
+
+
 def league_claims(f: Fetcher, league_id: str, current_season: int) -> tuple[list[dict], list[dict]]:
     """Winning waiver claims for this league and its previous seasons, plus
     this season's full transaction list. Past seasons are cached for 30 days."""
@@ -230,28 +259,8 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
         except Exception as e:  # noqa: BLE001  (the prospect model then reads 0, as for a player without games)
             warnings.append(f"Prospect usage unavailable ({type(e).__name__})")
     # The Wrap's week: from this week's first kickoff, this week (wrap_live.py, built with the board).
-    live_wk, live_now = wrap_week(schedule, now)
-    if not replay and live_now and live_wk == wk:
-        inputs.wrap_live_week = wk
-        t_lines = time.monotonic()
-        try:
-            inputs.live_lines = live_lines(f, season, wk)
-            f.refreshed["Sleeper stat lines"] = {"fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
-        except Exception as e:  # noqa: BLE001  (points still come from the matchup; no stat lines)
-            warnings.append(f"This week's stat lines unavailable ({type(e).__name__}); the Wrap shows points only")
-        try:
-            import ledger
-            rec = ledger.load(Path(os.environ["LEDGER_DIR"]), season, wk) if os.environ.get("LEDGER_DIR") \
-                and Path(os.environ["LEDGER_DIR"]).is_dir() else None
-            dec = (rec or {}).get("decisions") or {}
-            first_ko = min(kickoff_utc(g) for g in schedule if int(g["week"]) == wk)
-            pub = dec.get("published_at")
-            # Published before the first lock, or it isn't what we showed before kickoff.
-            inputs.pregame_matchup = dec.get("matchup") if pub and datetime.strptime(
-                pub, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) < first_ko else None
-        except Exception as e:  # noqa: BLE001
-            warnings.append(f"Pre-kickoff matchup odds unreadable ({type(e).__name__})")
-        print(f"live wrap inputs: {time.monotonic() - t_lines:.1f}s")
+    if not replay:
+        live_wrap_inputs(inputs, f, schedule, now)
     # Weekly wrap for the last finished week (cached a day; experiments take ~2 minutes).
     done = last_finished_week(schedule, now)
     if not replay and inputs.matrix is not None and done and done >= 2:
