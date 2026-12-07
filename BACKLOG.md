@@ -102,6 +102,9 @@ All done 27–28 Nov 2026; the owner's message and its tasks are in `reports/bac
 All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where the tokens go" (rules now in `CLAUDE.md`, Save tokens) are in `reports/backlog_archive.md` §2. Log new full checks in the report of each change.
 
 ## 3. Research queue (run weekly)
+- [ ] **Expert ranks back as inputs, wherever they help (owner, 7 Dec 2026: "Include it then. Everywhere it helps. Like they were wrong on wr's, we can adjust for a specific season and reduce their wieght slightly. I believe you would find success in comparing with 2026 and 26").** This reverses the 5 Dec removal (`reports/remove_expert_ranks.md`: without them RB −1.95%, WR −1.87%, TE −1.52%).
+  - Today: no FantasyPros rank reaches an input, value, keeper verdict, bid or trade tag.
+  - To do: restore them per position and use (own_model RB/WR/TE, the Blend's rank members, `om_rb_esh`, the keeper WR prospect's dynasty rank), each kept only where it helps on the usual paths. At WR, test a weight that can change by season (their 2025–26 fade, when the rank history's source changed) or a slightly reduced weight, judged on 2025 and 2026. Our own replacements (phase 2) continue and must add on top of the ranks.
 - [ ] **Next season's draft board in More (owner, 7 Dec 2026: "I want a projected ADP for next season as a more tab. Like if we were to draft right now. That should also be added as a projected adp as a smaller number.").**
   - Today: nothing ranks players for next season's draft. Keeper values (`keepers_fit.py`, carryover and the WR prospect model) and rest-of-season values exist; no ADP is modelled or shown.
   - Owner, 7 Dec, later: "Use the public and expert adp's for the majority. Maybe ours as a number when clicking the player?" So the board is ordered by public/expert ADP (display only; expert ranks stay out of the model's inputs, 5 Dec rule), with our next-season value one tap away.
