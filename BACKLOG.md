@@ -9,7 +9,7 @@ Owner, 7 Dec: "Address the gaps. Add the parts not built to backlog, rank them t
 
 | # | Item | Kind | Time | Chance it helps | State |
 |---|---|---|---|---|---|
-| 1 | Mid-week news on the card: say which day's practice line it shows ("DNP Thursday; final report Friday"), and stop showing a cleared mid-week line as if it counted (§3 "Catching news mid-week") | Page | S | Owner asked (Etienne) | Built and reviewed 7 Dec (PR pending) |
+| 1 | Mid-week news on the card: say which day's practice line it shows ("DNP Thursday; final report Friday"), and stop showing a cleared mid-week line as if it counted (§3 "Catching news mid-week") | Page | S | Owner asked (Etienne) | **Done** 7 Dec (PR 68) |
 | 2 | Non-injury reasons in the final-report table: a no-status Friday DNP for rest or personal reasons plays 90%, injured 29% (Brier gain every season); full check, since it moves teammates' roles (§3 "Catching news mid-week") | Model | S–M | High (measured) | Split built; served to all readers it failed RB/TE 2026 (z −1.26) through teammates' roles, so it is off; now building it for the player's own chance only |
 | 2a | Keeper stashes on Waivers: free agents worth keeping as a 7th-rounder next season (owner, 7 Dec; waivers close soon) | Waivers, page | S–M | Owner asked; dated | Building |
 | 2b | Healthy and hurt segments: a player's share and efficiency when healthy vs playing hurt (owner, 7 Dec; McConkey) | Model | M | Medium–high | Queued (after the WR review) |
@@ -129,8 +129,6 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
   - [ ] **Non-injury reasons in the final-report table** (`practice_primary_injury` "Not injury related"): a no-status Friday DNP plays 90% resting or personal vs 29% injured (pooled 70%). Rolling origin 2021–26: Brier 0.1228 → 0.1204, every season; log loss 5 of 6. It changes training `p_play` (teammates' roles), so it needs a full check.
   - [ ] **Record nflverse's in-week practice lines in the ledger** (first seen, day), then fit the mid-week chance by day and reason, and Sleeper's mid-week Questionable (not an official designation; today read as a final Q, 42% with a DNP). After about 6 recorded weeks.
   - [ ] **A rest / personal / not-injury phrase rule in `news_text`**, so the signals collect; test with the other news-text signals.
-  - [ ] **Say which day's practice line the card shows** ("DNP Thursday; final report Friday"): display, `model.py`.
-  - [ ] **The card still shows a cleared mid-week line** (`model._status` reads the raw nflverse practice text; review, 5 Dec): show it as "not read: mid-week, not injury related" or drop it while `practice_midweek` is set on the row. `model.py`.
   - [ ] **More Thu/Fri evening builds:** low value now (the 22:10 Friday build already follows the final report).
 - [ ] **Return timelines: follow-ups from the no-game-missed fit (1 Dec, `reports/returns.md`).** Measured while fitting the curve, not built:
   - [ ] A body-part level across positions in the no-game-missed ladder: Brier +0.7% (z 2.5, 5 of 6 seasons); concussions 74% → 77% said against 83% back. Points test not run.
