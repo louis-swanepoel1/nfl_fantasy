@@ -85,7 +85,9 @@ def main(argv=None):
                 if sid in out:
                     imp = (k.get("x") or {}).get(BM.LEAN_COL)
                     out[sid][f"{kind}_implied"] = imp
-                    out[sid][f"{kind}_w"] = BM.lean_weight(imp, k.get("pos")) if not a.no_lean else 0.0
+                    qrow = k.get("x") if kind in BL.QB_LEAN_KINDS else None     # the QB-change lean (blendfix2)
+                    out[sid][f"{kind}_w"] = BM.lean_weight_for(imp, k.get("pos"), qrow) if not a.no_lean else 0.0
+                    out[sid][f"{kind}_qb_change"] = BM.qb_change(k.get("x"))
     except Exception as e:  # noqa: BLE001
         print("no copy:", e)
     four = {}
@@ -102,8 +104,11 @@ def main(argv=None):
                     if not k or k["pos"] not in models:
                         continue
                     mem = dict(k["m"], champ=c[0])
-                    x0 = {kk: v for kk, v in k["x"].items() if kk != BM.LEAN_COL}
-                    for lean, x in (("raw", x0), ("lean", k["x"])):
+                    # the alt exports are served as before this round: the line lean only (no QB-change lean)
+                    drop = (BM.LEAN_COL,) + (tuple(BM.QB_LEAN_COLS) if tag == "alt" else ())
+                    x0 = {kk: v for kk, v in k["x"].items() if kk not in drop}
+                    x1 = {kk: v for kk, v in k["x"].items() if kk not in drop[1:]}
+                    for lean, x in (("raw", x0), ("lean", x1)):
                         f = BL.finish(models[k["pos"]], dict(mem), c[1], x, kind)
                         if f:
                             cell[f"{tag}_{lean}"] = round(f["median"], 3)
