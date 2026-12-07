@@ -160,6 +160,31 @@ class Gate(unittest.TestCase):
             ("FAIL", "tests.test_cards.Cap.test_cap", "AssertionError: 150 not less than or equal to 140")])
         self.assertEqual(G.failures("...\n" + "-" * 70 + "\nRan 3 tests in 0.1s\n\nOK\n"), [])
 
+    def test_a_stale_pyc_is_never_read(self):
+        """A same-length edit within the same second keeps the source's mtime and size, so Python's check
+        passes an old __pycache__ .pyc and the tests ran the old code (BACKLOG §3, 7 Dec 2026). The gate
+        compiles every module from its source."""
+        import py_compile
+        import subprocess
+        with tempfile.TemporaryDirectory() as d:
+            tree = Path(d)
+            (tree / "tests").mkdir()
+            (tree / "tests" / "__init__.py").write_text("")
+            src = tree / "lib.py"
+            src.write_text("X = 1\n")
+            st = src.stat()
+            py_compile.compile(str(src), cfile=str(tree / "__pycache__" / f"lib.{sys.implementation.cache_tag}.pyc"))
+            src.write_text("X = 2\n")
+            os.utime(src, ns=(st.st_atime_ns, st.st_mtime_ns))
+            (tree / "tests" / "test_lib.py").write_text(
+                "import unittest\nimport lib\nclass T(unittest.TestCase):\n"
+                "    def test_new_code(self):\n        self.assertEqual(lib.X, 2)\n")
+            stale = subprocess.run([sys.executable, "-c", "import lib; print(lib.X)"], cwd=d, capture_output=True,
+                                   text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+            self.assertEqual(stale.stdout.strip(), "1", "the setup must leave a .pyc that Python would read")
+            rc, report = G.run_tests(tree, ["tests.test_lib"], no_numpy=True)
+            self.assertEqual(rc, 0, report)
+
 
 class Mutate(unittest.TestCase):
     def setUp(self):
