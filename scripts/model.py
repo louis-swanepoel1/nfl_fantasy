@@ -107,6 +107,13 @@ class Inputs:
     # The prediction ledger's entries for this week ({Sleeper id: entry}, scripts/ledger.py): a
     # player whose game has kicked off shows the projection published before kickoff.
     published: dict = field(default_factory=dict)
+    # The live Wrap (scripts/wrap_live.py): the week it covers (set from its first kickoff, build_board.
+    # wrap_week), Sleeper's stat lines this week ({pid: stats}) and earlier weeks ({week: {pid: stats}}),
+    # and the matchup odds published before the first lock (the ledger's decisions; the owner's only).
+    wrap_live_week: int | None = None
+    live_lines: dict | None = None
+    prior_lines: dict = field(default_factory=dict)
+    pregame_matchup: dict | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -2009,6 +2016,18 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                 board["league_odds"] = _odds()
         except Exception as e:  # noqa: BLE001
             warnings.append(f"League odds unavailable ({type(e).__name__}: {e})")
+    # The Wrap during the week under way (scripts/wrap_live.py): from this week's first kickoff the
+    # Wrap's week is this one, against the numbers published before each kickoff (ranges are set
+    # above); the finished week's wrap stays as board["wrap"]["prev"].
+    if inp.wrap_live_week == wk and first_lock and first_lock <= now_:
+        try:
+            import wrap_live
+            live = wrap_live.from_board(
+                board, inp, {**(getattr(ctx, "matrix_values", {}) or {}), **(getattr(ctx, "pregame_values", {}) or {})},
+                {t: g["kickoff"] for (t, w), g in d.games.items() if w == wk and g.get("kickoff")}, now_)
+            board["wrap"] = wrap_live.compose(inp.wrap, live, wk, inp.season)
+        except Exception as e:  # noqa: BLE001  (the finished week's wrap stands)
+            warnings.append(f"This week's wrap unavailable ({type(e).__name__}: {e})")
     # Weigh each waiver move by what this week's matchup is worth (scripts/stakes.py): a point
     # now vs points later, in title and playoff odds, and wait for the run after the drop's
     # game when the target wouldn't start this week anyway.
