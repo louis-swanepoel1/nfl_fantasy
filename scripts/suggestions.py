@@ -794,7 +794,11 @@ def waivers_plan(b: dict) -> list[dict]:
             out.append(item(f"Skip {short(add)}: keep {short(drop)} this week",
                             st.get("text") or "", 2, "claim_skip", ids, kickoff_utc=None))
             continue
-        if now:
+        if now and later_only and not on_bye(b, s):
+            # A free agent valued from a later week who isn't on bye: his game has kicked off (helps_this_week),
+            # so he is a claim at the next run, never "Add now".
+            text = f"Claim {short(add)} at the next run, drop {short(drop)}" if drop else f"Claim {short(add)} at the next run"
+        elif now:
             text = f"Add {short(add)} now, drop {short(drop)}" if drop else f"Add {short(add)} now"
         else:
             text = (f"Claim {short(add)} for ${s.get('bid', 0):g}, drop {short(drop)}" if drop
@@ -836,15 +840,37 @@ def from_later_week(b: dict, s: dict) -> bool:
     return fw is not None and bw is not None and fw > bw
 
 
+def _add_row(b: dict, s: dict) -> dict:
+    """The waivers row of a plan step's add: an RB/WR/TE target, or a K/DEF stream or switch candidate."""
+    w = b.get("waivers") or {}
+    add_id = (s.get("add") or {}).get("id")
+    rows = list(w.get("targets") or [])
+    for key in ("defense", "kicker"):
+        k = w.get(key) or {}
+        rows += list(k.get("pivot") or []) + list(k.get("stream") or [])
+    return next((r for r in rows if r.get("player_id") == add_id), {})
+
+
+def on_bye(b: dict, s: dict) -> bool:
+    """The step's add is on bye in the board's week."""
+    bw = num(b.get("week"))
+    return bw is not None and num(_add_row(b, s).get("bye")) == bw
+
+
 def from_week_text(b: dict, s: dict) -> str:
-    """"from Week 14 (the claim lands after his Week 13 game)" (or "he is on bye in Week 13"; "their" for a DEF): where a
+    """"from Week 14 (the claim lands after his Week 13 game)" (or "he is on bye in Week 13"; "their" for a DEF;
+    for a K/DEF, "your DEF's Week 13 game has kicked off" once my slot is locked, waivers kdef_block): where a
     claim's rest-of-season gain starts and why, so this week's game is never read as part of it."""
     wk, fw = int(num(b.get("week"))), int(num(s.get("from_week")))
-    add_id = (s.get("add") or {}).get("id")
-    row = next((r for r in (b.get("waivers") or {}).get("targets") or [] if r.get("player_id") == add_id), {})
-    team = (s.get("add") or {}).get("pos") == "DEF"          # a defense is "they"
-    why = (f"{'they are' if team else 'he is'} on bye in Week {wk}" if num(row.get("bye")) == wk
-           else f"the claim lands after {'their' if team else 'his'} Week {wk} game")
+    pos = (s.get("add") or {}).get("pos")
+    team = pos == "DEF"          # a defense is "they"
+    slot_ko, built = (_ts(_slot_kickoff(b, pos)), _ts(b.get("generated_at"))) if pos in ("K", "DEF") else (None, None)
+    if on_bye(b, s):
+        why = f"{'they are' if team else 'he is'} on bye in Week {wk}"
+    elif slot_ko and built and slot_ko <= built:
+        why = f"your {pos}'s Week {wk} game has kicked off"
+    else:
+        why = f"the claim lands after {'their' if team else 'his'} Week {wk} game"
     return f"from Week {fw} ({why})"
 
 

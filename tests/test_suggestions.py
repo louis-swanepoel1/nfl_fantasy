@@ -452,6 +452,29 @@ class WaiversAfterKickoff(unittest.TestCase):
         self.assertNotIn("from Week", c["why"])
         self.assertIn("rest of season", c["why"])
 
+    def test_a_free_add_from_next_week_is_a_claim_at_the_next_run(self):
+        """Review, 7 Dec 2026: a free agent valued from next week (his game has kicked off) is never "Add
+        now", built before or after the kickoff; on bye, "Add now" stands."""
+        for built in (None, "2026-11-29T19:00:00Z"):
+            c = SG.suggestions(self.b([self.now_step(from_week=13)], built=built))["waivers"][0]
+            self.assertEqual(c["text"], "Claim Gainwell at the next run, drop Warren", built)
+            self.assertIsNone(c["kickoff_utc"])
+            self.assertNotIn("this week", c["why"])
+        b = self.b([self.now_step(from_week=13)])
+        b["waivers"]["targets"][0]["bye"] = 12
+        c = SG.suggestions(b)["waivers"][0]
+        self.assertEqual(c["text"], "Add Gainwell now, drop Warren")
+        self.assertIn("(he is on bye in Week 12)", c["why"])
+
+    def test_a_kdef_switch_from_next_week_gives_its_own_reason(self):
+        """Review, 7 Dec 2026: a DEF switch's bye is read from the DEF candidates, and a switch valued
+        from next week because my DEF's game has kicked off says so, not "the claim lands after"."""
+        step = self.claim_step(from_week=13, add={"id": "X1", "name": "Some Team", "pos": "DEF"})
+        b = self.b([step], kd={"mine": {"id": "d"}, "advice": [], "pivot": [{"player_id": "X1", "bye": 12}]})
+        self.assertIn("(they are on bye in Week 12)", SG.suggestions(b)["waivers"][0]["why"])
+        b = self.b([step], built="2026-11-29T19:00:00Z")      # my DEF kicked off at 18:00
+        self.assertIn("(your DEF's Week 12 game has kicked off)", SG.suggestions(b)["waivers"][0]["why"])
+
     def test_later_moves_keep_no_deadline(self):
         """A switch or a claim for a later run is valued on later weeks: his kickoff doesn't end it."""
         kd = {"mine": {"id": "d"}, "advice": [{"kind": "pivot", "player_id": "X1", "text": "Switch to Some Team"}],
