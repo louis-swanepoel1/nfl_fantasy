@@ -992,13 +992,17 @@ def accuracy_block(season: int, root: Path | None = None) -> dict | None:
 
 
 def _report_row(inp: Inputs, sp: dict, gsis: str | None) -> dict | None:
-    """His row on this week's nflverse injury report (by gsis id, else name and team), or None."""
+    """His row on this week's nflverse injury report (by gsis id, else name and team), or None. With more
+    than one row (a mid-week trade or release), the row for his current team, else the file's last."""
+    team = nflverse_team(sp.get("team"))
     rep = None
     for r in inp.injuries:
         if int(r["week"]) == inp.week and (r["gsis_id"] == gsis or (
                 norm_name(r["full_name"]) == norm_name(sp.get("full_name", ""))
-                and r["team"] == nflverse_team(sp.get("team")))):
-            rep = r
+                and r["team"] == team)):
+            # More than one row (he changed team this week): his current team's row wins.
+            if rep is None or r["team"] == team or rep["team"] != team:
+                rep = r
     return rep
 
 
@@ -1025,6 +1029,10 @@ def _status(inp: Inputs, sp: dict, gsis: str | None, rep: dict | None = None) ->
 # file early the next morning (about 07:00 UTC), so a refresh holds the report of the ET day that
 # ended PRACTICE_LINE_LAG before it. No refresh time (a replay, a test): no day is named.
 PRACTICE_LINE_LAG = timedelta(hours=16)
+# ET hours [from, to) in which teams post the day's report (West-coast teams until about 19:00-20:00 ET). A
+# refresh in them (a hand-started nflverse run) holds today's line for some teams and yesterday's for the
+# rest, so no day is named (review D1, reports/practice_note_review.md).
+REPORT_WINDOW_ET = (15, 21)
 INJURY_FILE_LABEL = "nflverse injury reports"     # Fetcher.refreshed's key for the file (build_board)
 _DAY = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 _PRACTICE_WORD = {"dnp": "DNP", "limited": "Limited", "full": "Full"}
@@ -1047,8 +1055,13 @@ def practice_line_day(updated_at: datetime | None, kickoff: datetime | None, fin
     if updated_at is None or kickoff is None:
         return None
     from sources import ET
+    et = updated_at.astimezone(ET)
+    if REPORT_WINDOW_ET[0] <= et.hour < REPORT_WINDOW_ET[1]:
+        return None        # refreshed while the day's reports are still coming in: lines from two days mix
     fin = final_report_day(kickoff)
-    day = (updated_at.astimezone(ET) - PRACTICE_LINE_LAG).date()
+    day = (et - PRACTICE_LINE_LAG).date()
+    if day.weekday() == 0 and kickoff.astimezone(ET).weekday() == 3:
+        return None        # a Thursday team's Monday line is usually an estimate, and the file doesn't say so
     if final:
         return fin if day >= fin else None
     return day if fin - timedelta(days=2) <= day < fin else None
@@ -1111,9 +1124,7 @@ class PracticeLines:
         ko = self.kickoffs.get(team)
         # The file holds the final report: a game status for his team, or a team playing the same date.
         final = not self.RT.report_pending(self.rep, team, self.week, None, ko, self.kickoffs)
-        cleared = bool(gsis) and gsis in self.cleared
-        if cleared:
-            final = False
+        cleared = bool(gsis) and gsis in self.cleared     # only while the report is pending: never final
         day = practice_line_day(self.updated, ko, final)
         return practice_note(practice, rep.get("practice_primary_injury") or rep.get("report_primary_injury"),
                              final, cleared, day, final_report_day(ko) if ko else None, self.today)
@@ -1671,14 +1682,13 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     # Which day's practice line the card shows, and whether the chance reads it (owner, 5 Dec 2026).
     try:
         plines = PracticeLines(inp, {t: g for (t, w), g in d.games.items() if w == wk}, wk)
+        for p in players:
+            rep_row, gsis_p = report_rows.get(p["id"], (None, None))
+            note = plines.note(rep_row, gsis_p, p["injury"]["status"])
+            if note:
+                p["injury"]["practice_note"] = note
     except Exception as e:  # noqa: BLE001 - a display line must not take the board down
-        plines = None
         warnings.append(f"Practice-line days unavailable ({type(e).__name__})")
-    for p in players:
-        rep_row, gsis_p = report_rows.get(p["id"], (None, None))
-        note = plines.note(rep_row, gsis_p, p["injury"]["status"]) if plines else None
-        if note:
-            p["injury"]["practice_note"] = note
     for p in players:
         st = p["injury"]["status"]
         if st:

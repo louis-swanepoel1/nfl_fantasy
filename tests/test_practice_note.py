@@ -118,6 +118,49 @@ class PracticeNoteTest(unittest.TestCase):
         self.assertIsNone(pl.note(None, None, None))
         self.assertEqual(pl.note(f, "F", "Questionable"), "Full Thursday; final report Friday")
 
+    # ---- review fixes (reports/practice_note_review.md, "Review fixes") ----------------------------
+    def test_refresh_during_report_window_names_no_day(self):
+        """D1: a hand-started refresh on Thursday 21:30 UTC (16:30 ET) holds Thursday's line for some teams and
+        Wednesday's for the rest: no day is named. The 07:00 UTC run the next morning names Thursday."""
+        r = row("E", "JAX", DNP, reason="Hamstring")
+        now = datetime(2026, 12, 3, 22, 0, tzinfo=timezone.utc)
+        self.assertIsNone(MD.practice_line_day(datetime(2026, 12, 3, 21, 30, tzinfo=timezone.utc), SUN, False))
+        self.assertEqual(lines([r], "2026-12-03T21:30:00Z", now).note(r, "E", None), "DNP; final report Friday")
+        self.assertEqual(MD.practice_line_day(datetime(2026, 12, 4, 7, 0, tzinfo=timezone.utc), SUN, False),
+                         date(2026, 12, 3))
+
+    def test_stale_refresh_on_final_file_names_no_day(self):
+        """D6: the `day >= fin` guard. A Thursday 07:00 UTC refresh stamp (Wednesday's line) on a file that
+        already holds game statuses for his team: "Final report: DNP", never "DNP Friday" before Friday."""
+        o = row("O", "JAX", DNP, status="Out", reason="Knee")
+        pl = lines([o], "2026-12-03T07:00:00Z", datetime(2026, 12, 3, 16, 10, tzinfo=timezone.utc))
+        self.assertEqual(pl.note(o, "O", "Out"), "Final report: DNP")
+        self.assertIsNone(MD.practice_line_day(datetime(2026, 12, 3, 7, 0, tzinfo=timezone.utc), SUN, True))
+
+    def test_thursday_team_monday_line_names_no_day(self):
+        """D4: nflverse's practice text doesn't mark an estimate (2020-26 values: Full / Limited / Did Not
+        Participate, blank), and a Thursday team's Monday line is usually one: Monday is not named. Its Tuesday
+        line is."""
+        r = row("D", "DAL", DNP, reason="Ankle")
+        mon_line = lines([r], "2026-12-08T07:00:00Z", datetime(2026, 12, 8, 16, 10, tzinfo=timezone.utc))
+        self.assertEqual(mon_line.note(r, "D", "Questionable"), "DNP; final report Wednesday")
+        tue_line = lines([r], "2026-12-09T07:00:00Z", datetime(2026, 12, 9, 16, 10, tzinfo=timezone.utc))
+        self.assertEqual(tue_line.note(r, "D", "Questionable"), "DNP Tuesday; final report Wednesday")
+        # A Sunday team's Monday stays outside its window anyway (its first day is Wednesday).
+        self.assertIsNone(MD.practice_line_day(datetime(2026, 12, 1, 7, 0, tzinfo=timezone.utc), SUN, False))
+
+
+class ReportRowTest(unittest.TestCase):
+    def test_current_team_row_wins(self):
+        """D3: two rows for one player (traded mid-week): his current team's row, wherever it sits in the file."""
+        old, new = row("G1", "TEN", DNP, reason="Knee"), row("G1", "JAX", LTD, reason="Knee")
+        sp = {"full_name": "G1", "team": "JAX"}
+        for order in ([new, old], [old, new]):
+            inp = SimpleNamespace(injuries=order, week=13)
+            self.assertIs(MD._report_row(inp, sp, "G1"), new)
+        # One row: it stands, whatever its team.
+        self.assertIs(MD._report_row(SimpleNamespace(injuries=[old], week=13), sp, "G1"), old)
+
 
 class BoardPracticeNoteTest(unittest.TestCase):
     """build_board writes the note on the card and in the injury flag, in place of the raw practice text."""
@@ -137,6 +180,17 @@ class BoardPracticeNoteTest(unittest.TestCase):
         flag = next(f["text"] for f in p["flags"] if f["code"] == "injury")
         self.assertIn("Questionable (Hamstring); DNP Thursday; final report Friday", flag)
         self.assertNotIn("practice: Did Not", flag)
+
+    def test_note_failure_is_soft(self):
+        """D5: a row whose note raises leaves a warning, and the board still builds."""
+        import fixtures
+        from unittest import mock
+        inp = fixtures.inputs()
+        with mock.patch.object(MD.PracticeLines, "note", side_effect=KeyError("team")):
+            b = MD.build_board(inp)
+        self.assertTrue(b["players"])
+        self.assertTrue(any("Practice-line days unavailable (KeyError)" in w for w in b.get("warnings") or []),
+                        b.get("warnings"))
 
 
 if __name__ == "__main__":
