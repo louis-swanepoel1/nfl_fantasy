@@ -67,10 +67,11 @@ GAME_HOURS = 3.5         # kickoff to final (= model.GAME_LENGTH)
 # The last-resort cover (phase 2, reports/odds_doubtful_cover.md): a starter who sits with no bench
 # cover is covered by the best free agent at his slot who can still be added before his game, in this
 # share of the draws where he sits. Measured on this league's Sleeper lineups and transactions
-# 2023-26 (research_odds_cover.py fa-share): a natural starter who sat with no eligible roster player
-# was replaced by a player added that week in 22 of 41 cases (54%), against 92% (1 - lineup_dnp_factor)
-# for a bench cover. Used when params carry no "fa_cover_share".
-FA_COVER_SHARE = 0.54
+# 2023-26 (research_odds_cover.py fa-share): last week's starter who then sat, with no roster player
+# eligible for his slot who played, was replaced by a player added after the week's first kickoff in
+# 16 of 50 cases (32%, SE 7%; left in 26). With an eligible roster player he was replaced in 152 of
+# 163 (93%), the bench's 1 - lineup_dnp_factor. Used when params carry no "fa_cover_share".
+FA_COVER_SHARE = 0.32
 FA_POOL_PER_POS = 4      # free agents per position considered as covers (the best by expected points)
 
 PAIR_LABELS = {
