@@ -32,8 +32,8 @@ class Registry(unittest.TestCase):
                 self.assertNotIn(n, (a, b))
 
     def test_adopted_forms(self):
-        """The forms adopted in the blendfix2 round (reports/blendfix2_round.md): changing one needs a new test
-        and a new evaluation."""
+        """The forms adopted in the blendfix2 round (reports/blendfix2_round.md) and, at RB, the blend RB round
+        (reports/blendrb_round.md): changing one needs a new test and a new evaluation."""
         self.assertEqual(BM.DERIVED_X, EXPECTED)
 
     def test_penalties_are_the_registered_ones(self):
@@ -45,10 +45,47 @@ class Registry(unittest.TestCase):
         for pos, d in TB.L2_PENALTY.items():
             self.assertTrue(set(d) <= set(BM.DERIVED_X[pos]))
 
-    def test_no_derived_input_at_rb(self):
-        """RB's members are pooled with WR and TE in H5 on the columns all three matrices share: a derived input at
-        RB too would join that pool (the RB forms were level, reports/blendfix2_round.md)."""
-        self.assertNotIn("RB", BM.DERIVED_X)
+    def test_rb_forms_are_rb_only(self):
+        """RB's derived inputs (blend RB round, reports/blendrb_round.md) carry their own levels: the listing and the
+        QB change by expected carries and expected targets separately, the swapped QB by targets, wind 15+ by the
+        implied total. Their names are RB-only, so H5 (the columns all three matrices share, minus WR's and TE's extra
+        inputs) never sees them and its pin is unchanged."""
+        rb = BM.DERIVED_X["RB"]
+        self.assertEqual({n: spec[1] for n, spec in rb.items()},
+                         {"rqdc_x": "om_xcar_cq", "rqdt_x": "om_xtgt_cq", "rqbdc_x": "om_xcar_cq",
+                          "rqbdt_x": "om_xtgt_cq", "rqswt_x": "om_xtgt_cq", "rw15i_x": "implied"})
+        self.assertFalse(set(rb) & (set(BM.INPUT_EXTRA["WR"]) | set(BM.INPUT_EXTRA["TE"])))
+        self.assertEqual(BM.INPUT_EXTRA["RB"], tuple(rb))          # only derived inputs at RB: nothing new stored
+        try:
+            import train_blend as TB
+        except ImportError:
+            self.skipTest("numpy")
+        base = ["a", "b", "c"]
+        common = TB.h5_columns({"RB": base + list(rb), "WR": base + list(BM.INPUT_EXTRA["WR"]),
+                                "TE": base + list(BM.INPUT_EXTRA["TE"])})
+        self.assertEqual(common, base)
+
+    def test_rb_row_values(self):
+        """An RB row: the listing scaled by carries and targets, wind 15+ by the implied total, the QB change by
+        carries and targets, the swapped QB by targets."""
+        row = {"a_rep_qd": 1.0, "om_xcar_cq": 12.0, "om_xtgt_cq": 3.0, "wind": 16.0, "implied": 24.5,
+               "qb_good_delta": -0.25, "q_swap": 1.0}
+        got = {n: BM.derived_value(row, "RB", n) for n in BM.DERIVED_X["RB"]}
+        self.assertEqual(got, {"rqdc_x": 12.0, "rqdt_x": 3.0, "rqbdc_x": -3.0, "rqbdt_x": -0.75, "rqswt_x": 3.0,
+                               "rw15i_x": 24.5})
+        calm = dict(row, wind=14.0, a_rep_qd=0.0, q_swap=0.0)
+        self.assertEqual(BM.derived_value(calm, "RB", "rw15i_x"), 0.0)
+        self.assertEqual(BM.derived_value(calm, "RB", "rqdc_x"), 0.0)
+        self.assertIsNone(BM.derived_value(dict(row, wind=None), "RB", "rw15i_x"))
+        self.assertIsNone(BM.derived_value(dict(row, **{BM.NEUTRAL_GAME: True}), "RB", "rw15i_x"))
+
+    def test_rb_rebuild_tool(self):
+        """RB's history can't be rebuilt through extend (bake-off members with no exporter): the refusal names RB's
+        own tool; WR and TE keep the from-scratch tool."""
+        self.assertIn("blendrb/rebuild_rb.py", BM.rebuild_tool("RB"))
+        for p in ("WR", "TE"):
+            self.assertIn("blendfix/rebuild_wf.py", BM.rebuild_tool(p))
+        self.assertTrue((ROOT / "scripts" / "dev" / "blendrb" / "rebuild_rb.py").exists())
 
     def test_not_stored_in_the_champion_group(self):
         sys.path.insert(0, str(ROOT / "tests"))
@@ -186,6 +223,180 @@ class GuardsUnreadReport(unittest.TestCase):
         self.assertEqual([c for c, *_ in det["null_jumps"]], ["qbd_x"])
 
 
+def _rb_rows(flag=None, wind=8.0, qbd=0.0, derive=True):
+    rows = [{"pid": f"p{i}", "sleeper_id": f"s{i}", "a_rep_qd": flag, "om_xcar_cq": 8.0 + i * 0.1,
+             "om_xtgt_cq": 2.0 + i * 0.01, "qb_good_delta": qbd, "q_swap": 0.0, "wind": wind, "implied": 22.0}
+            for i in range(N)]
+    return BM.derive(rows, "RB") if derive else rows
+
+
+class GuardsRB(unittest.TestCase):
+    """The same guard rule at RB (blend RB round): the listing's and the wind's forms are read only where the report
+    or the forecast is known; the QB change's are read on every row."""
+    PROF = {"rqdc_x": [0.3, 1.0, 0.0, 9.0, 0.0], "rw15i_x": [0.5, 1.0, 0.0, 25.0, 0.0],
+            "rqbdc_x": [0.0, 0.1, -2.0, 2.0, 0.0]}
+
+    def _m(self):
+        return type("M", (), {"pos": "RB", "exp": {"guards": {"inputs": {"cols": self.PROF}, "columns": {"cols": {}}}}})()
+
+    def test_unread_report_and_forecast_pass(self):
+        rows = _rb_rows(flag=None, wind=None)
+        self.assertTrue(all(r["rqdc_x"] is None and r["rw15i_x"] is None for r in rows))
+        ok, det = BL.input_guard(self._m(), rows, W)
+        self.assertTrue(ok, det)
+
+    def test_broken_rb_input_trips(self):
+        rows = _rb_rows(flag=0.0, derive=False)                 # the report read, never derived
+        ok, det = BL.input_guard(self._m(), rows, W)
+        self.assertFalse(ok)
+        self.assertIn("rqdc_x", [c for c, *_ in det["null_jumps"]])
+
+    def test_qb_change_read_on_every_row(self):
+        rows = _rb_rows(flag=0.0, qbd=None)
+        ok, det = BL.input_guard(self._m(), rows, W)
+        self.assertFalse(ok)
+        self.assertEqual([c for c, *_ in det["null_jumps"]], ["rqbdc_x"])
+
+
+def _ev_rows(pos, share, n=120, seed=0):
+    """One synthetic week of a position: a `share` of its rows carry every registered event (a threshold flag above
+    its threshold, any other flag 1), the rest none; levels vary by row. Fields only from blend_model.DERIVED_X."""
+    specs = BM.DERIVED_X[pos].values()
+    k = round(share * n)
+    rows = []
+    for i in range(n):
+        ev = (i * 7 + seed) % n < k
+        r = {"pid": f"p{i}", "sleeper_id": f"s{i}"}
+        for fa, fb, thr in specs:
+            r[fa] = (thr + 5.0 if ev else thr - 7.0) if thr is not None else (1.0 if ev else 0.0)
+            r[fb] = 2.0 + ((i * 13 + seed) % 17)
+        rows.append(r)
+    return BM.derive(rows, pos)
+
+
+def _q(v, q):
+    v = sorted(v)
+    return v[min(len(v) - 1, max(0, round(q * (len(v) - 1))))]
+
+
+def _profiles(pos, weeks):
+    """(input profile, column profile) of the derived inputs and their fields over synthetic weeks, as
+    train_blend.input_profile and column_profile build them (standard library)."""
+    der = BM.DERIVED_X[pos]
+    fields = {f for spec in der.values() for f in spec[:2]}
+    allr = [r for wk in weeks for r in wk]
+    inp, col = {}, {}
+    for c in fields | set(der):
+        v = [r[c] for r in allr if r.get(c) is not None]
+        means = [sum(r[c] for r in wk) / len(wk) for wk in weeks]
+        mu = sum(means) / len(means)
+        sdm = (sum((m - mu) ** 2 for m in means) / (len(means) - 1)) ** 0.5
+        inp[c] = [mu, sdm, _q(v, 0.005), _q(v, 0.995), 0.0]
+        if c in der:
+            mabs = sum(sum(abs(r[c]) for r in wk) / len(wk) for wk in weeks) / len(weeks)
+            sdw = sum((sum((r[c] - m) ** 2 for r in wk) / len(wk)) ** 0.5 for wk, m in zip(weeks, means)) / len(weeks)
+            col[c] = [mu, sdm, _q(v, 0.005), _q(v, 0.995), mabs, sdw, 0.0]
+    return inp, col
+
+
+class GuardsEventColumns(unittest.TestCase):
+    """Review S2 (blend RB round): a derived input is 0 on every row without its event, so its whole-week mean |x| and
+    spread follow the week's event count. Made influential, every registered one must pass a calm week (no event) and
+    an event-heavy week, judged on its event rows against the bound from its fields' ranges; a broken one (far
+    outside on its event rows, or missing) must still trip."""
+    TRAIN = (0.02, 0.05, 0.08, 0.03, 0.06, 0.10, 0.04, 0.05)        # the guard weeks' event shares
+
+    def _model(self, pos, c, train=TRAIN):
+        inp, col = _profiles(pos, [_ev_rows(pos, sh, seed=j) for j, sh in enumerate(train)])
+        return type("M", (), {"pos": pos, "exp": {"guards": {"inputs": {"cols": inp},
+                                                            "columns": {"cols": {c: col[c]}}}}})()
+
+    def _each(self):
+        for pos, der in BM.DERIVED_X.items():
+            for c in der:
+                yield pos, c
+
+    def test_registry_is_covered(self):
+        self.assertEqual({p for p, _ in self._each()}, {"RB", "WR", "TE"})
+
+    def test_calm_and_event_heavy_weeks_pass(self):
+        for pos, c in self._each():
+            if BM.DERIVED_X[pos][c][0] in BM.DERIVED_QUANTITY:
+                continue                                        # dense by design: its own test below
+            m = self._model(pos, c)
+            for share in (0.0, 0.3):
+                with self.subTest(pos=pos, col=c, share=share):
+                    ok, det = BL.column_guard(m, _ev_rows(pos, share, seed=99), W)
+                    self.assertTrue(ok, det)
+            ok, det = BL.column_guard(m, _ev_rows(pos, 0.3, seed=99), W)
+            self.assertEqual(det["checked"], 1)                    # judged on its event rows, not skipped
+
+    def test_far_outside_on_event_rows_trips(self):
+        for pos, c in self._each():
+            m = self._model(pos, c)
+            rows = _ev_rows(pos, 0.3, seed=99)
+            for r in rows:
+                r[c] = r[c] * 10 if r[c] else r[c]
+            with self.subTest(pos=pos, col=c):
+                ok, det = BL.column_guard(m, rows, W)
+                self.assertFalse(ok)
+                self.assertIn("event rows", det["tripped"][0][1])
+
+    def test_missing_column_trips(self):
+        for pos, c in self._each():
+            rows = _ev_rows(pos, 0.05, seed=99)
+            for r in rows:
+                r[c] = None
+            with self.subTest(pos=pos, col=c):
+                self.assertFalse(BL.column_guard(self._model(pos, c), rows, W)[0])
+
+    def test_few_event_rows_not_judged(self):
+        pos, c = "RB", "rw15i_x"
+        rows = _ev_rows(pos, (BL.DERIVED_MIN_EVENTS - 1) / 120, seed=99)
+        for r in rows:
+            r[c] = r[c] * 10 if r[c] else r[c]
+        ok, det = BL.column_guard(self._model(pos, c), rows, W)
+        self.assertTrue(ok, det)
+        self.assertEqual(det.get("events_unjudged"), [c])
+
+    def test_dense_week_reads_the_whole_week_tests_too(self):
+        """A week where most values are non-zero is not event-shaped (the QB-quality change): its scale is judged."""
+        pos, c = "WR", "qbd_x"
+        m = self._model(pos, c, train=(0.55, 0.6, 0.7, 0.65, 0.75, 0.6, 0.5, 0.65))
+        rows = _ev_rows(pos, 0.6, seed=99)
+        self.assertTrue(BL.column_guard(m, rows, W)[0])
+        cut = [dict(r, **{c: r[c] * 0.05}) for r in rows]          # inside the bound, but the scale is wrong
+        ok, det = BL.column_guard(m, cut, W)
+        self.assertFalse(ok, det)
+        self.assertIn("mean |x|", det["tripped"][0][1])
+
+    def test_a_quantity_column_collapsed_to_zero_trips(self):
+        """Review R1: the QB-quality change is non-zero on most rows; stuck at 0 it is broken, not a calm week."""
+        dense = (0.55, 0.6, 0.7, 0.65, 0.75, 0.6, 0.5, 0.65)
+        seen = 0
+        for pos, c in self._each():
+            if BM.DERIVED_X[pos][c][0] not in BM.DERIVED_QUANTITY:
+                continue
+            seen += 1
+            m = self._model(pos, c, train=dense)
+            with self.subTest(pos=pos, col=c):
+                self.assertTrue(BL.column_guard(m, _ev_rows(pos, 0.6, seed=99), W)[0])
+                ok, det = BL.column_guard(m, _ev_rows(pos, 0.0, seed=99), W)
+                self.assertFalse(ok, det)
+                self.assertIn("mean |x|", det["tripped"][0][1])
+        self.assertGreaterEqual(seen, 3)                            # RB carries and targets, WR
+
+    def test_old_profile_without_field_ranges_uses_the_column_range(self):
+        pos, c = "WR", "qd_x"
+        m = self._model(pos, c)
+        m.exp["guards"]["inputs"] = {}
+        self.assertTrue(BL.column_guard(m, _ev_rows(pos, 0.3, seed=99), W)[0])
+        rows = _ev_rows(pos, 0.3, seed=99)
+        for r in rows:
+            r[c] = r[c] * 10 if r[c] else r[c]
+        self.assertFalse(BL.column_guard(m, rows, W)[0])
+
+
 class NeutralGame(unittest.TestCase):
     """Review S2: a neutral game (the later weeks) carries no event of this week's: its derived inputs are missing
     (the training fill, an average game); this week's and next week's rows keep theirs."""
@@ -319,8 +530,11 @@ class QBLean(unittest.TestCase):
 
 EXPECTED = {"WR": {"qd_x": ("a_rep_qd", "om_xpts_cq", None), "qbd_x": ("qb_good_delta", "om_xpts_cq", None),
                    "qsw_x": ("q_swap", "om_xpts_cq", None), "w15_x": ("wind", "om_xpts_cq", 15.0)},
-            "TE": {"qd_x": ("a_rep_qd", "om_xpts_q", None), "w15_x": ("wind", "om_xpts_q", 15.0)}}
-PENALTY = {"WR": {"qd_x": 0.01}, "TE": {"qd_x": 0.01, "w15_x": 0.01}}
+            "TE": {"qd_x": ("a_rep_qd", "om_xpts_q", None), "w15_x": ("wind", "om_xpts_q", 15.0)},
+            "RB": {"rqdc_x": ("a_rep_qd", "om_xcar_cq", None), "rqdt_x": ("a_rep_qd", "om_xtgt_cq", None),
+                   "rqbdc_x": ("qb_good_delta", "om_xcar_cq", None), "rqbdt_x": ("qb_good_delta", "om_xtgt_cq", None),
+                   "rqswt_x": ("q_swap", "om_xtgt_cq", None), "rw15i_x": ("wind", "implied", 15.0)}}
+PENALTY = {"WR": {"qd_x": 0.01}, "TE": {"qd_x": 0.01, "w15_x": 0.01}, "RB": {"rw15i_x": 0.01}}
 
 
 if __name__ == "__main__":

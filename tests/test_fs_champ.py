@@ -271,7 +271,9 @@ class TestBlendExtra(unittest.TestCase):
             self.assertNotIn("qb_good", CH.NEEDS[pos])
         self.assertEqual(CH.POS_OF["qbq_x_tsh"], frozenset({"WR", "TE"}))
         self.assertIs(CH.BLEND_EXTRA, BM.INPUT_EXTRA)
-        self.assertNotIn("RB", BM.INPUT_EXTRA)               # RB's rows had them already, as champion inputs
+        # RB's rows had the QB inputs already, as champion inputs; RB's extra inputs are only its derived ones
+        # (blend RB round), computed, never stored
+        self.assertEqual(BM.INPUT_EXTRA["RB"], tuple(BM.DERIVED_X["RB"]))
         for p in ("QB", "K", "DEF"):
             have = {n for f in reg.by("legacy") if f.applies(p) for n in f.names}
             self.assertFalse(have & {"qbq_x_tsh", "qbq_x_xtgt"}, p)

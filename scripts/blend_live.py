@@ -107,6 +107,23 @@ COL_SPREAD_LO = 1.0 / 3.0  # the within-week SD under this times the profile's (
 COL_SPREAD_HI = 4.0        # ... or over this times it
 COL_SPREAD_MIN_CV = 0.05   # a column whose within-week SD is under this share of its mean |x| is near-constant: no spread test
 COL_NULL_JUMP = 0.3        # an influential column's null share up by more than this (input_guard's bar is 0.6, all columns)
+# A derived input (blend_model.DERIVED_X: an event's flag x the player's level) is 0 on every row without its event,
+# so its weekly mean, mean |x| and within-week SD follow the week's event count, not the column's health: replayed on
+# 2022-26 (74 weeks each against its 8 before), the whole-week tests would trip RB's event columns in 7-49 weeks if a
+# refit made them influential (reports/blendrb_review.md S2). Those tests are not read for a derived input. It is
+# judged on its event rows (finite, non-zero) instead: with DERIVED_MIN_EVENTS or more of them, at least COL_INSIDE
+# must sit inside the event bound, the hull of flag range x level range from the export's input profile (a threshold
+# flag: 0..1), each end widened DERIVED_WIDEN times (the column's own profile range when a field has no profile;
+# no range there: not judged). Its null share is read as for every column (_null_base). Nothing here reads the
+# event count, so a calm week and an event-heavy week are judged alike. A week where DERIVED_DENSE or more of its
+# values are non-zero is not event-shaped (the QB-quality change is non-zero on 48-78% of a week's rows; the listing,
+# the swapped QB and wind 15+ on at most 31%, 2022-26): there the whole-week tests are read as well, so a dense
+# column's scale is still judged (reports/blendrb_round.md, review fixes).
+# A derived input whose flag is a quantity (blend_model.DERIVED_QUANTITY) is dense by design and always reads the
+# whole-week tests, whatever this week holds: collapsed to all zeros it trips, as before the event rule.
+DERIVED_MIN_EVENTS = 5
+DERIVED_WIDEN = 2.0
+DERIVED_DENSE = 0.4
 RANK_KNOWN = "ecr_wk_na"   # set on every row with a usable scrape: a rank column's null share is read on those rows
 # Snap counts come out days after the stats. A row whose last played game has stats but no snap counts yet is marked
 # (SNAP_PENDING, own_model.SNAP_PENDING_ROW, from own_model.History.snap_pending; mark_snap_pending). own_model's
@@ -407,6 +424,41 @@ def _null_base(pos, c, rows) -> list:
     return [r for r in rows if _finite(r.get(spec[0]))]
 
 
+def _event_bound(model, spec, lo, hi):
+    """(low, high) a derived input's event rows must sit in (DERIVED_* above), or None when there is nothing to
+    judge them against."""
+    fa, fb, thr = spec
+    prof = ((((getattr(model, "exp", None) or {}).get("guards") or {}).get("inputs") or {}).get("cols")) or {}
+
+    def rng(c):
+        st = prof.get(c) or []
+        return (st[2], st[3]) if len(st) >= 4 and _finite(st[2]) and _finite(st[3]) else None
+    fr = (0.0, 1.0) if thr is not None else rng(fa)
+    lr = rng(fb)
+    if fr and lr:
+        p = [a * b for a in fr for b in lr]
+        lo, hi = min(p), max(p)
+    elif not (_finite(lo) and _finite(hi)):
+        return None
+    lo, hi = min(lo, 0.0) * DERIVED_WIDEN, max(hi, 0.0) * DERIVED_WIDEN
+    return (lo, hi) if hi > lo else None
+
+
+def _derived_check(model, spec, vals, lo, hi):
+    """(why or None, judged): a derived input's event-row test (DERIVED_* above); judged False when it has under
+    DERIVED_MIN_EVENTS event rows or no bound."""
+    ev = [v for v in vals if v != 0.0]
+    bound = _event_bound(model, spec, lo, hi)
+    if len(ev) < DERIVED_MIN_EVENTS or bound is None:
+        return None, False
+    blo, bhi = bound
+    tol = 1e-3 * max(1.0, abs(blo), abs(bhi))
+    inside = sum(blo - tol <= v <= bhi + tol for v in ev) / len(ev)
+    if inside < COL_INSIDE:
+        return f"{inside:.2f} of {len(ev)} event rows inside {blo:.4g}..{bhi:.4g}", True
+    return None, True
+
+
 def _pending_rows(c, rows):
     """(rows a column is read on, None) or (None, skip note) for the late-snap rule (SNAP_PENDING_COLS): the
     unmarked rows of a snap column when any row is marked; all the rows otherwise."""
@@ -502,14 +554,17 @@ def column_guard(model, rows, week, no_null=()) -> tuple[bool, dict]:
     The null share is read first: a rank column's among the rows with a usable scrape (RANK_KNOWN; none: not
     read); then a column with under GUARD_MIN_ROWS values is skipped. Weeks before GUARD_FROM_WEEK are not
     checked. An export without the profile passes; an older profile without the spread and null fields skips
-    those two tests. no_null: columns whose null share is not read (True: none is), for next week's rows."""
+    those two tests. A derived input (blend_model.DERIVED_X) is judged on its event rows, and on the whole week
+    only when it is dense that week (DERIVED_* above).
+    no_null: columns whose null share is not read (True: none is), for next week's rows."""
     import blend_model as BM
     cols = ((((getattr(model, "exp", None) or {}).get("guards") or {}).get("columns") or {}).get("cols")) or {}
     if not cols or int(week) < GUARD_FROM_WEEK or len(rows) < GUARD_MIN_ROWS:
         return True, {"checked": 0}
     rank = set(BM.RANK_COLS.get(getattr(model, "pos", None)) or ())
     known = [r for r in rows if _finite(r.get(RANK_KNOWN))] if rank else rows
-    trips, skipped, pend, checked = [], [], [], 0
+    trips, skipped, pend, few, checked = [], [], [], [], 0
+    derived = BM.DERIVED_X.get(getattr(model, "pos", None)) or {}
     all_rows = rows
     for c in sorted(cols):
         st = list(cols[c]) + [None] * (7 - len(cols[c]))
@@ -531,6 +586,20 @@ def column_guard(model, rows, week, no_null=()) -> tuple[bool, dict]:
             else:
                 skipped.append(c)
             continue
+        spec = derived.get(c)
+        if spec is not None:                    # an event column: judged on its event rows only (DERIVED_* above)
+            w2, judged = _derived_check(model, spec, vals, lo, hi)
+            if w2:
+                why.append(w2)
+            if (spec[0] not in BM.DERIVED_QUANTITY
+                    and sum(v != 0.0 for v in vals) < DERIVED_DENSE * len(vals)):
+                if judged:
+                    checked += 1
+                else:
+                    few.append(c)
+                if why:
+                    trips.append((c, "; ".join(why)))
+                continue
         checked += 1
         if lo is not None and hi is not None:
             tol = 1e-3 * max(1.0, abs(lo), abs(hi))
@@ -554,6 +623,8 @@ def column_guard(model, rows, week, no_null=()) -> tuple[bool, dict]:
     det = {"checked": checked, "tripped": trips[:6], "n_tripped": len(trips), "skipped": skipped[:6]}
     if pend:
         det["pending_skipped"] = pend
+    if few:
+        det["events_unjudged"] = few
     return not trips, det
 
 
