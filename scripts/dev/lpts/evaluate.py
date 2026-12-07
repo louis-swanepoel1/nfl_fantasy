@@ -71,9 +71,16 @@ def control_check(pos):
     return f"control (2026 blocks, {int(m.sum())} rows): max |L2 diff| {d2:.2e}, max |M1 seed-1 diff| {d1:.2e}"
 
 
-def main(pos, names):
+def main(pos, names, champ=None):
+    """champ: a Base variant (base_exp.py) whose change is also carried through the champion lean (lean_channel)."""
     import eval2
     I, M, S0, raw, sv = base(pos)
+    Sc = S0
+    if champ:
+        import lean_channel as LC
+        d, _, _ = LC.base_delta(pos, champ, M)
+        Sc = dict(S0, champ=np.asarray(S0["champ"], float) + d)
+        print(f"<!-- champion lean: + Base {champ} -->")
     k = C.base_mask(M, S0) & ~np.isnan(sv)
     wl2, wm1 = eval2.weights(I, pos)
     b2 = np.load(C.OUT / f"refit_{pos}_{BASE[pos][0]}.npz")["L2"]
@@ -93,8 +100,9 @@ def main(pos, names):
         v = np.load(f)
         dl2 = np.nan_to_num(v["L2"] - b2)
         dm1 = np.mean([np.nan_to_num(v[f"M1_s{sd}"] - bm[f"M1_s{sd}"]) for sd in SEEDS], axis=0)
-        series[f"{n} (L2 only)"] = serve(pos, np.maximum(raw + wl2 * dl2, 0.0), S0, M)
-        series[f"{n} (L2 + M1)"] = serve(pos, np.maximum(raw + wl2 * dl2 + wm1 * dm1, 0.0), S0, M)
+        tag = f" + champ {champ}" if champ else ""
+        series[f"{n} (L2 only){tag}"] = serve(pos, np.maximum(raw + wl2 * dl2, 0.0), Sc, M)
+        series[f"{n} (L2 + M1){tag}"] = serve(pos, np.maximum(raw + wl2 * dl2 + wm1 * dm1, 0.0), Sc, M)
     res = {}
     for n, cs in series.items():
         ra = C.evaluate(M, pos, sv, cs, k, ret)
@@ -126,9 +134,11 @@ def main(pos, names):
             cells.append(f"{np.median(M.y[m] - cs[m]):+.2f} (n {int(m.sum())})" if m.any() else "–")
         print(f"| {n} | " + " | ".join(cells) + " |")
     for n, cs in series.items():
-        np.save(SCRATCH / f"cand_{pos}_{n.split()[0]}_{'l2' if 'only' in n else 'both'}.npy", cs)
+        np.save(SCRATCH / f"cand_{pos}_{n.split()[0]}_{'l2' if 'only' in n else 'both'}{'_ch' if champ else ''}.npy", cs)
     return res
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2:] or ["LA_swap", "LB_add"])
+    ch = next((a.split("=", 1)[1] for a in sys.argv[2:] if a.startswith("--champ=")), None)
+    nm = [a for a in sys.argv[2:] if not a.startswith("--")]
+    main(sys.argv[1], nm or ["LA_swap", "LB_add"], ch)
