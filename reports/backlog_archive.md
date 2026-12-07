@@ -413,3 +413,6 @@ Plan row as it stood before PR 68 merged (7 Dec 2026):
 (7 Dec 2026, QB seed fix merged)
 - [x] (built: scripts/qb_avail.py Avail.game_starter, games_from_qbproj sorted; tests/test_qb_rush.py StarterTie; PR 73, 7 Dec) `qb_ps`, `qb_av` and some QB `qb_pfield` values change between runs from 2021 Week 6 on: on 2021 Week 6, seeds 2, 4–7 give 13–41 QB rows different from seeds 0, 1, 3, split or not. Probably a tie broken in set order in `qb_avail` or `qb_context`. Make it deterministic (sort before choosing), then re-check that QB-dependent numbers are stable across seeds; the earlier "qb_av/qb_ps moved on 51 rows" in `reports/research_noninjury_reasons.md` was this noise.
 - [x] (built: scripts/dev/gate.py PYTHONPYCACHEPREFIX; tests/test_dev_tools.py test_a_stale_pyc_is_never_read; PR 73, 7 Dec) The gate can fail on stale bytecode after a same-length edit (`features` `.pyc`): have `scripts/dev/gate.py` clear `__pycache__` or run with `PYTHONDONTWRITEBYTECODE=1`.
+
+(7 Dec 2026, row 3 status changed)
+| 3 | Points history on league scoring: return yards and the 40+/200-yard bonuses are missing from every points-history input (returns were 11% of RB/WR/TE points) (§6 M2) | Model | M | High | Building (7 Dec): returners under-projected (RB 40+ return yards a game +1.46 median miss; Shaheed ~1.7 a game low) |
