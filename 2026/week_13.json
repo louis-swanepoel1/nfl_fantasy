@@ -93,7 +93,7 @@
    }
   ]
  },
- "last_build": "2026-12-07T16:17:13Z",
+ "last_build": "2026-12-07T16:39:10Z",
  "players": {
   "11539": {
    "adjustments": [],
@@ -1226,7 +1226,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "TE",
-   "published_at": "2026-12-07T16:17:13Z",
+   "published_at": "2026-12-07T16:39:10Z",
    "range": null,
    "sleeper_pts": null,
    "slot": "BN",
@@ -2829,7 +2829,7 @@
    "own_pts": 10.2,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-07T16:17:13Z",
+   "published_at": "2026-12-07T16:39:10Z",
    "range": {
     "p10": 5.2,
     "p25": 9.6,
@@ -3976,6 +3976,6 @@
   }
  },
  "season": 2026,
- "updates": 51,
+ "updates": 52,
  "week": 13
 }
