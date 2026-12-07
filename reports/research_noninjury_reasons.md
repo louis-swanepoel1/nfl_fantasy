@@ -206,6 +206,13 @@ with our model's points exactly unchanged by construction and by check. `PlayPro
   read `p_play` (the range model's chance of sitting, `sim_fit`) were not refitted here; they read the new
   chance at their next refit.
 - **Open:** the QB tie-break that depends on the hash seed (`qb_avail`/`qb_context`), above.
+- **Mid-week, an injured DNP with no status** (not cleared by `matrix.midweek_lines`, which keeps an injured
+  line) now reads the split's injured cell, 0.32, not the pooled 0.70, though that cell is fitted on final
+  (Friday) lines. It is rare: Sleeper had listed 32 of 32 such players by Thursday in the week sampled
+  (`reports/research_midweek_practice.md`), and a Sleeper status replaces the line's reason with the pooled
+  cell (`merge_live_report` drops it). Teammates' roles read the pooled 0.70 either way.
+- **A status Sleeper raises** over the nflverse line (`matrix.merge_live_report`) drops that line's reason:
+  the reason is older than Sleeper's news, so his chance reads the pooled cell (review fix, 7 Dec).
 
 ### Code (own chance only)
 
@@ -218,3 +225,6 @@ with our model's points exactly unchanged by construction and by check. `PlayPro
   the roles field; the week_rows wiring); `tests/test_switch_inputs.py` stubs give `p_roles`. Mutations
   caught (5 of 5): own_model reading `p_play`; rule 3 reading the split; SPLIT off; `p_play_roles` reading
   the split; `p_play` reading the pooled cell.
+  Review fixes (`reports/noninjury_review.md`): `ReasonSplit.test_every_role_read_takes_the_roles_field`
+  (RB pair, two `qb_start` QBs, every row's `om_*`) catches each role read broken alone; the capped QB
+  branch, the offline readers and the stale-reason drop have their own tests.

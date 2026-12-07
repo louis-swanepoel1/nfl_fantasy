@@ -89,3 +89,28 @@ offline research readers left on `p_play`.
 - **Gate:** `python3 scripts/dev/gate.py --no-numpy` after clearing `__pycache__`: 2,412 tests OK (65
   skipped).
 - **No player-specific code** in the diff.
+
+## Review fixes (7 Dec 2026)
+
+1. **Role reads tested.** `tests/test_matrix.py` `ReasonSplit.test_every_role_read_takes_the_roles_field`: a
+   full team (WR pair, TE, RB pair, two `qb_start` QBs; WR1, RB1 and QB1 at own 0.3 / roles 0.6, QB2 0.45)
+   gives every row's `om_*` fields exactly as at the pooled 0.6; at 0.3 for roles too, QB2 starts and RB2
+   and WR2 lead (the field matters). `test_capped_qb_chance_caps_the_roles_field`: the capped QB branch
+   (now matrix.py:856) sets `p_play_roles` from `row["p_play_roles"]`.
+2. **Offline readers.** `own_model_study.rule3_deltas` reads `float(r.get("p_play_roles", r["p_play"])) < 0.5`;
+   `def_newqb_eval.expected_starters` reads `p_play_roles`, else `p_play` (its `or 1.0` kept: no output
+   moves, QB `p_play` is unchanged). Both need numpy and the network, so the test is a source check
+   (`test_offline_readers_of_roles_read_the_roles_field`). `.cache/own_model_rule3.json` was not regenerated.
+3. **Stale reason.** `matrix.merge_live_report(report, sleeper_players, id_map, reasons=None)` drops the
+   nflverse line's reason when Sleeper raises the status, so the pooled cell is read; `week_rows` passes
+   its `reasons`. Test: `test_a_status_raised_by_sleeper_drops_the_stale_reason`.
+4. **Mid-week injured DNP** noted in `reports/research_noninjury_reasons.md` §5 Decision (0.32 Friday-fitted
+   cell; 32 of 32 listed by Sleeper in the sampled week). `reports/research_midweek_practice.md` still says
+   that line reads 0.70 (left as written there).
+5. **Nits:** model.py:270, own_model.py:969 (and research_later_weeks.py:126) say `p_play_roles < 0.5`.
+
+Mutations (one at a time, back to `p_play`; `test_matrix`, `test_own_model`, `test_switch_inputs`,
+`test_hurt_this_week`): own_model 936–937, 944, 945, 946, 949, 955, 973, 1012; matrix 856; the merge keeping
+the stale reason; own_model_study and def_newqb_eval reading `p_play`: **12 of 12 caught**; control passes.
+
+Gate: `python3 scripts/dev/gate.py --no-numpy` after clearing `__pycache__`: 2,416 tests OK (65 skipped).
