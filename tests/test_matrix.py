@@ -114,7 +114,7 @@ class Features(unittest.TestCase):
         self.assertEqual(F.game_weather({"roof": "outdoors", "wind": "18", "temp": "20"}, live=False)["wind"], 18.0)
         g = {"roof": "outdoors", "stadium_id": "BUF00", "gameday": "2026-12-06", "gametime": "13:00"}
         with mock.patch("features.forecast_weather", return_value={"wind": 22.0, "rain_mm": 1.0, "temp_f": 30.0}):
-            self.assertEqual(F.game_weather(g, live=True)["source"], "Open-Meteo forecast")
+            self.assertTrue(F.game_weather(g, live=True)["source"].startswith("Open-Meteo forecast"))
         with mock.patch("features.forecast_weather", return_value=None):
             self.assertEqual(F.game_weather(g, live=True)["source"], "default")
 

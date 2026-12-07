@@ -105,18 +105,18 @@ env:
   OFFLINE_TESTS: >-
     tests.test_offline tests.test_practice_note tests.test_matrix tests.test_wrap tests.test_stats tests.test_kdef
     tests.test_script_adj tests.test_sim tests.test_ranges tests.test_qb_context tests.test_ledger tests.test_team_state
-    tests.test_league_sim tests.test_qb_proj tests.test_returns tests.test_keepers tests.test_calibrate
+    tests.test_league_sim tests.test_odds_cover tests.test_qb_proj tests.test_returns tests.test_keepers tests.test_calibrate
     tests.test_challengers tests.test_def_absences tests.test_qb_rush tests.test_protocol
     tests.test_qb_quality tests.test_online tests.test_trades tests.test_suggestions
     tests.test_def_components tests.test_trade_tools tests.test_stakes tests.test_own_model
     tests.test_team_news tests.test_future tests.test_def_rates tests.test_blitz tests.test_news tests.test_league_boards
-    tests.test_news_text tests.test_later_weeks tests.test_waiver_streams tests.test_lineup
+    tests.test_news_text tests.test_league_points tests.test_later_weeks tests.test_waiver_streams tests.test_lineup
     tests.test_status tests.test_switch_board tests.test_switch_inputs tests.test_switch_views
     tests.test_cards_absence tests.test_auto_sub tests.test_words tests.test_hurt_last_game tests.test_ci_gate
     tests.test_qb_changes tests.test_sub_slot_value tests.test_hurt_this_week tests.test_ruled_long_term tests.test_with_without tests.test_dev_tools tests.test_sched_view
     tests.test_delivery tests.test_drop_rank tests.test_keeper_stash
     tests.test_rules_volume tests.test_kdef_fetch tests.test_trade_rules tests.test_matrix_pit tests.test_waiver_rules
-    tests.test_public_board tests.test_display
+    tests.test_public_board tests.test_display tests.test_game_wx
     tests.test_blend_model tests.test_blend_live tests.test_blend_rankdrift tests.test_blend_lean tests.test_blend_extra_train tests.test_blend_derived tests.test_blendrb_rebuild tests.test_features_store tests.test_fs_champ tests.test_fs_unpublished
     tests.test_fs_facts tests.test_fs_live tests.test_train_workflow tests.test_rank_ledger
   # The feature store's slow suites (~57 s): training code, which the board reaches only through blend_live with

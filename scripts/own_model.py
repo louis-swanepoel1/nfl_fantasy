@@ -96,9 +96,12 @@ _NEWS_IN = ["nw_r_inj", "nw_r_inj_shr"]
 # The backfield (research Dec 2026, reports/research_rb_2026_12.md): last game's snap jump (0 for a
 # returner). The experts' share of the backfield (om_rb_esh) was removed with the ranks (5 Dec 2026).
 _RB_IN = ["om_b_snap_jump"]
+# Return points a game (league points history, reports/league_points_build.md): WR only, beside the league-scored
+# history (+1.68% with it, +1.29% without; RB gains nothing more, TE level).
+_WR_IN = ["om_ret"]
 FEATURES = {
     "RB": _SKILL_BASE + _HIST + _CTX_CQ + _QB_IN + ["om_qvol", "om_qcr"] + _TR_RB + _NEWS_IN + _RB_IN,
-    "WR": _SKILL_BASE + _HIST + _CTX_CQ + _TR_WR + _NEWS_IN,
+    "WR": _SKILL_BASE + _HIST + _CTX_CQ + _TR_WR + _NEWS_IN + _WR_IN,
     "TE": _SKILL_BASE + _HIST + _CTX_Q + _TR_TE,
     # QB: the matrix's own QB inputs. History made QBs worse (-0.6% to -0.8% pooled 2021-26):
     # qb_proj's components already carry it.
@@ -126,6 +129,7 @@ LABELS = {
     "om_k_ppa": "Expected points a field-goal try (distance mix x his accuracy)",
     "om_k_imp2": "Team implied points, squared",
     "om_b_snap_jump": "Snap share last game minus the 3 before",
+    "om_ret": "Kick and punt return points a game",
 }
 # Other people's rankings (FantasyPros weekly, rest-of-season, preseason, dynasty, and anything built
 # from them): never an input of any model (owner, 5 Dec 2026). Checked at import and in the tests.
@@ -258,17 +262,69 @@ def _p_roles(r: dict) -> float:
 # ---------------------------------------------------------------------------
 # History (nflverse weekly stats): point-in-time per (season, week, player)
 # ---------------------------------------------------------------------------
-def _game(r: dict) -> dict:
+# League scoring in the points history (reports/league_points_build.md; research reports/research_league_points.md):
+# a game's points are the league's own (model.total_points on the live scoring_settings, never hard-coded) where the
+# position's switch is on, else nflverse's standard PPR. RB +1.01% (z 6.3, 6/6 seasons) and WR, with om_ret, +1.68%
+# (z 9.1, 6/6) on the 2-SE path; TE level (2026 z -1.1): kept on PPR. QB, K and DEF don't read the history's points.
+LEAGUE_PTS = {"RB": True, "WR": True, "TE": False}
+# The weekly-stat columns model.total_points reads (a missing column counts 0).
+_PTS_COLS = ("receptions", "receiving_yards", "receiving_tds", "receiving_2pt_conversions", "rushing_yards",
+             "rushing_tds", "rushing_2pt_conversions", "kickoff_return_yards", "punt_return_yards",
+             "special_teams_tds", "passing_yards", "passing_tds", "passing_interceptions",
+             "passing_2pt_conversions", "fumbles_lost_total", "receiving_40", "rushing_40", "passing_40",
+             "sacks_suffered")
+
+# The weekly-stat columns an offline History keeps (own_model_eval.history_from_cache, fsg/champ.py): what _game,
+# KickIndex and the snap-name join read.
+HIST_COLS = tuple(dict.fromkeys((
+    "player_id", "position", "season", "week", "season_type", "team", "carries", "rushing_yards", "rushing_tds",
+    "targets", "receptions", "receiving_yards", "receiving_tds", "fantasy_points_ppr", "passing_tds", "attempts",
+    "completions", "sacks_suffered", "air_yards_share", "wopr", "player_display_name", "fg_made_list",
+    "fg_missed_list", "fg_blocked_list") + _PTS_COLS))
+
+
+def _scored(r: dict) -> dict:
+    """The row with every column total_points indexes (a missing one as 0)."""
+    if all(k in r for k in _PTS_COLS):
+        return r
+    d = dict(r)
+    for k in _PTS_COLS:
+        d.setdefault(k, 0)
+    return d
+
+
+def league_points(r: dict, scoring: dict, pos: str | None = None) -> float:
+    """One nflverse weekly row's points on the league's scoring_settings (model.total_points, the one function the
+    matrix, qb_context and returns_fit use)."""
+    import model
+    return model.total_points(_scored(r), scoring, pos or r.get("position"))
+
+
+def return_points(r: dict, scoring: dict) -> float:
+    """Kick and punt return yards and return TDs on the league's scoring (model.return_points)."""
+    import model
+    return model.return_points(_scored(r), scoring)
+
+
+def _game(r: dict, scoring: dict | None = None) -> dict:
+    """One game of the history. pts: the league's points (league_points) when `scoring` is given and the game's
+    position is switched on (LEAGUE_PTS), else nflverse's fantasy_points_ppr; ntd from the same pts. ret: return
+    points on the league's scoring (None without it)."""
     car, tgt = _num(r.get("carries")), _num(r.get("targets"))
     rush = 0.1 * _num(r.get("rushing_yards")) + 6 * _num(r.get("rushing_tds"))
     rec = _num(r.get("receptions")) + 0.1 * _num(r.get("receiving_yards")) + 6 * _num(r.get("receiving_tds"))
     tds = _num(r.get("rushing_tds")) + _num(r.get("receiving_tds"))
-    pts = _num(r.get("fantasy_points_ppr"))
-    return {"team": r.get("team"), "pos": r.get("position"), "pts": pts, "car": car, "tgt": tgt,
+    pos = r.get("position")
+    if scoring and LEAGUE_PTS.get(pos):
+        pts = league_points(r, scoring, pos)
+    else:
+        pts = _num(r.get("fantasy_points_ppr"))
+    return {"team": r.get("team"), "pos": pos, "pts": pts, "car": car, "tgt": tgt,
             "rush": rush, "rec": rec, "tds": tds, "ntd": pts - 6 * tds - 4 * _num(r.get("passing_tds")),
             "att": _num(r.get("attempts")), "cmp": _num(r.get("completions")),
             "sk": _num(r.get("sacks_suffered", r.get("sacks"))), "recs": _num(r.get("receptions")),
-            "ays": _num(r.get("air_yards_share")), "wopr": _num(r.get("wopr"))}
+            "ays": _num(r.get("air_yards_share")), "wopr": _num(r.get("wopr")),
+            "ret": return_points(r, scoring) if scoring else None}
 
 
 def _ew(vals: list[float], hl: float, wts: list[float] | None = None, prior: float = 0.0, k: float = 0.0) -> float | None:
@@ -290,8 +346,11 @@ class History:
     draft: {gsis: (draft_year, overall pick)} (DynastyProcess ID map; optional)."""
 
     def __init__(self, seasons: dict, schedule: list[dict] | None = None, draft: dict | None = None,
-                 snaps: dict | None = None):
+                 snaps: dict | None = None, scoring: dict | None = None):
         self.games = defaultdict(list)       # gsis -> [((season, week), game)] sorted
+        # The league's scoring_settings for the games' points (_game, LEAGUE_PTS) and om_ret: live from the league
+        # (history_for), offline from the cached league file (fs_facts.league_scoring). None: nflverse PPR, no om_ret.
+        self.scoring = dict(scoring) if scoring else None
         self.kicks = KickIndex(seasons)      # field-goal tries by distance (K inputs, add_k)
         self.k_scoring = None                # the league's scoring_settings (history_for); K_PTS without
         # (gsis, season, week) -> {"snap": offense share, ...} (snap counts by name, team and week;
@@ -306,7 +365,7 @@ class History:
                 if r.get("season_type", "REG") != "REG":
                     continue
                 w = int(r["week"])
-                g = _game(r)
+                g = _game(r, self.scoring)
                 self.games[r["player_id"]].append(((int(s), w), g))
                 if snaps and r.get("player_display_name"):
                     names[(norm_name(r["player_display_name"]), g["team"], int(s), w)] = r["player_id"]
@@ -613,6 +672,11 @@ class History:
             "om_pick": math.log(max(1, min(pick, 260))),
             "om_yrs": float(min(max(season - dy[0], 0), 12)) if dy and dy[0] else DEFAULTS["om_yrs"],
         }
+        # Return points a game (kick and punt return yards and return TDs on the league's scoring): this season and
+        # last at PREV_W, one game of 0 as prior; games strictly before the week. Needs the league's scoring.
+        if self.scoring is not None and pos in SKILL:
+            out["om_ret"] = ((sum(g["ret"] for g in cur) + PREV_W * sum(g["ret"] for g in prev))
+                             / (len(cur) + PREV_W * len(prev) + 1.0))
         # Form (the owner's "purple patch"): exponentially weighted points and usage over the
         # last 16 games (last season's at PREV_W), several half-lives; the last two against
         # his shrunk level; a streak count over the last three games. Earlier games only.
@@ -866,7 +930,9 @@ def history_for(U) -> History:
     if h is None:
         seasons = {s: U.raw[s]["player_weeks"] for s in U.raw}
         snaps = {s: U.raw[s].get("snaps") or [] for s in U.raw}
-        h = History(seasons, U.schedule, load_draft(U.f.cache_dir / "db_playerids.csv"), snaps)
+        # the league's live scoring_settings: the points history (LEAGUE_PTS) and om_ret
+        h = History(seasons, U.schedule, load_draft(U.f.cache_dir / "db_playerids.csv"), snaps,
+                    scoring=getattr(U, "scoring", None))
         try:   # dated injury and roster news (research 1 Dec 2026); without it the news inputs are 0
             import news
             h.news = news.News.from_fetcher(U.f, sorted(U.raw), U.current,
@@ -903,11 +969,15 @@ _DEFQB = ["def_nq", "def_nq_late", "def_nq_r1", "def_opp_starts"]   # DEF rows (
 _NEWS = ["nw_r_inj", "nw_r_inj_shr"]
 _K_IN = ["om_k_imp2", "om_k_ppa"]   # K rows (add_k)
 NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREND + _LEVEL + _DEFQB + _NEWS
-                   + _K_IN)
+                   + _K_IN + _WR_IN)
 # A row flag, not a field: his last played game's snap counts aren't out yet (History.snap_pending).
 # Not in NEW_FIELDS, FEATURES or any export column list; the blend's column guard reads it.
 SNAP_PENDING_ROW = "snap_pending"
-FIELDS_VERSION = 13  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026)
+FIELDS_VERSION = 14  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026);
+#                      14: points history on league scoring at RB/WR, om_ret (7 Dec 2026)
+# The FIELDS_VERSION a skill/QB row's om_* fields were made under (add_fields writes it): a row cached under another
+# version (e.g. matrix_rows_<season>_<week>.json written before a bump) is refilled by ensure_fields. Not a field.
+FIELDS_VERSION_ROW = "om_fv"
 
 
 def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
@@ -930,6 +1000,7 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
             r[SNAP_PENDING_ROW] = hist.snap_pending(g, r["season"], r["week"])
         r["_f"] = f
         r["_g"] = g
+        r[FIELDS_VERSION_ROW] = FIELDS_VERSION
         if r["pos"] in SKILL:
             by_team[r.get("team")].append(r)
         elif r.get("qb_start") == 1.0 and g:
@@ -1339,6 +1410,8 @@ def _missing(r: dict) -> bool:
         return False
     if "om_shr" not in r:
         return True
+    if r.get("pos") in SKILL and r.get(FIELDS_VERSION_ROW) != FIELDS_VERSION:
+        return True             # made under another FIELDS_VERSION (or before the stamp): e.g. a cached week's rows
     return any(n not in r for n in FEATURES.get(r["pos"], ()) if n in _FORM + _COND + _QBCH + _QBV + _TREND)
 
 

@@ -45,7 +45,7 @@ class ExtraInputs(unittest.TestCase):
         TB.check_inputs(inputs("WR", cols, {"inputs": BM.input_tag("WR")}))
         TB.check_inputs(inputs("WR", cols, None))                      # no file yet: the matrix is checked
         rb = list(BM.INPUT_EXTRA["RB"])                                # RB's derived inputs (blend RB round)
-        TB.check_inputs(inputs("RB", ["a"] + rb, {"inputs": {"extra": rb}}))
+        TB.check_inputs(inputs("RB", ["a"] + rb, {"inputs": {"extra": rb, "fields": BM.champion_fields()}}))
         with self.assertRaises(TB.WalkForwardGap):
             TB.check_inputs(inputs("RB", ["a"], {}))                   # RB's old file and matrix: rebuild
         with self.assertRaises(TB.WalkForwardGap):

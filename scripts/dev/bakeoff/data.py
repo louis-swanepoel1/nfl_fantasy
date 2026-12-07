@@ -87,6 +87,17 @@ def col_group_of(man, c, pos):
     return "derived" if c in (BM.DERIVED_X.get(pos) or {}) else col_group(man, c)
 
 
+def champ_fields_ok(ch: dict) -> None:
+    """The champion's walk-forward numbers (champ.json.gz) must be made under today's own_model.FIELDS_VERSION, as
+    the store's legacy columns are: else the matrix would pair the new om_* columns with an older champion's numbers
+    (league points history, reports/league_points_build.md). Rebuild them with setup_champ.py."""
+    import own_model as OM
+    if ch.get("fields_version") != OM.FIELDS_VERSION:
+        raise SystemExit(f"champ.json.gz was made under own_model FIELDS_VERSION {ch.get('fields_version')}, now "
+                         f"{OM.FIELDS_VERSION}: rebuild it (scripts/dev/bakeoff/setup_champ.py) and save it to the "
+                         f"training branch (reports/league_points_build.md)")
+
+
 def build(pos, out=None):
     """Writes mat_{pos}.npz to `out` (default OUT; a new week's matrix for the weekly blend job goes to its own
     folder, so the bake-off's files are never rewritten). The champion's walk-forward numbers are read from OUT."""
@@ -107,6 +118,8 @@ def build(pos, out=None):
 
     def arr(v, dt):
         return np.array([np.nan if x is None else x for x in v], dt)[idx]
+    import blend_model as BM
+    cols = [c for c in cols if c not in BM.CHAMPION_ONLY.get(pos, ())]   # the champion's own inputs (legacy block only)
     X = np.column_stack([arr(M["X"][c], np.float32) for c in cols])
     X, cols = add_derived(X, cols, pos)
     L = np.column_stack([arr(M["X"][c], np.float64) for c in legacy])
@@ -127,7 +140,9 @@ def build(pos, out=None):
         return out
     Y = joined(lab, ["y_pts", "y_played"] + PARTS)
     B = joined(bm, ["bm_champ", "bm_sleeper", "bm_matrix"])
-    ch = json.loads(gzip.decompress((OUT / "champ.json.gz").read_bytes()))["preds"]
+    ch = json.loads(gzip.decompress((OUT / "champ.json.gz").read_bytes()))
+    champ_fields_ok(ch)
+    ch = ch["preds"]
     c4 = np.array([(ch.get("|".join(map(str, k))) or [None, None])[1] or np.nan for k in keys], float)
     c1 = np.array([(ch.get("|".join(map(str, k))) or [None, None])[0] or np.nan for k in keys], float)
     zero = np.array([(ch.get("|".join(map(str, k))) or [1, 1])[0] == 0.0 for k in keys])

@@ -797,6 +797,8 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                 "opp_allowed": allowed.get((x["opp"], pos), 1.0) if pos in SKILL + ("QB",) else 1.0,
                 "rec_out": vac.get(team, (0, 0, []))[0],
                 "wind": wx["wind"], "wind_dir_deg": wx.get("wind_dir_deg"),   # the direction is display only
+                # Where the wind came from (features.game_weather): "default" is the 8.0 stand-in, not a value.
+                "wind_src": wx.get("source"),
                 "cold": 1.0 if wx["temp_f"] < 32 else 0.0, "dome": 1.0 if x["dome"] else 0.0,
                 "short_rest": 1.0 if rest is not None and rest < 6 else 0.0, "coach": lean.get(team, 0.0),
                 "kickoff": kickoff_utc(g).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -1333,7 +1335,7 @@ def training_rows(U: Universe, season: int, week: int) -> list[dict]:
 
 PACK_KEYS = ("season", "week", "sleeper_id", "pos", "team", "name", "actual", "played", "p_play", "p_play_roles", "status",
              "practice", "vol", "sleeper", "recent", "xfp", "rz", "gl", "implied", "opp_implied", "coach",
-             "depth1", "depth3p", "short_rest", "wind", "cold", "dome", "committee", "model", "depth_rank",
+             "depth1", "depth3p", "short_rest", "wind", "wind_src", "cold", "dome", "committee", "model", "depth_rank",
              "yac", "broken", "drops", "li", "spread", "total", "opp_allowed", "vacated", "rec_out",
              "snap4", "snap_x_imp", "opp_x_imp", "form_ratio", "form_x_opp", "tgt_slope", "snap_slope",
              "rz_slope", "cov_edge", "playoff_prob", "elim_late", "late_cold", "rookie_late", "qb_own", "qb_start",
