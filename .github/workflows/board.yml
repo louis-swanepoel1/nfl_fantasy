@@ -74,6 +74,8 @@ on:
     - cron: "8,23,38 23 * 9-11 1,4"
   push:
     branches: [main]
+    # A merge that changes only docs doesn't rebuild the page (owner, 7 Dec 2026).
+    paths-ignore: ["BACKLOG.md", "CLAUDE.md", "reports/**"]
   pull_request:
   workflow_dispatch:
     inputs:
