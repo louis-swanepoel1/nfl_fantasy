@@ -687,6 +687,10 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 
 ## Superseded CLAUDE.md wording
 
+(7 Dec 2026, repo made public)
+- Budget ~1,080 of 2,000 Actions minutes a month, + ~345 for other teams.
+- About 175 Actions minutes a month if every run is cold; total about 1,650 of 2,000.
+
 Replaced 7 Dec 2026 (owner: Base and Blend names):
 - **Everything uses our own model, always (owner's standing rule, 30 Nov 2026).** Every number on the page comes from `scripts/own_model.py`, or from the blend built on it where its switch is on (below); no Sleeper input; where ours trails, improve ours, never fall back. `scripts/matrix.py` and Sleeper's projection are benchmarks only. `data/own_switch.json`: every position on (`own_model.switch_verdict`). The gap to Sleeper is information we lack, not shrinkage. (d: Model › Everything uses our own model)
 Old lines kept word for word when a rule was reworded, newest last.
