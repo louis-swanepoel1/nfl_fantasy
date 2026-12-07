@@ -3,7 +3,8 @@ healthy bench player (sim.attach_covers / sim.cover_plan, league_sim.covered_mom
 
 In the draws where a starter sits, 1 - lineup_dnp_factor of managers start his cover (the rest
 leave him in: 0); no cover, 0. A kicked-off starter is locked. One bench player covers one starter.
-A cover whose game kicks off first needs an AutoSub (max_subs, sub_start_time_eligibility)."""
+A cover whose game kicks off first needs an AutoSub (max_subs, sub_start_time_eligibility).
+With no bench cover, the best free agent who fits and can be added before his game, at fa_share."""
 import sys
 import unittest
 from pathlib import Path
@@ -171,6 +172,142 @@ class LeagueOdds(unittest.TestCase):
         self.assertAlmostEqual(cov - 10.0, (1 - F) * sub, delta=0.01)   # c, not d (his game is over)
         e1 = sum(sim._marginal("RB", P).healthy(15.0)) / sim.NQ
         self.assertAlmostEqual(plain - 10.0, (1 - F) * e1, delta=0.01)   # before: his own points there
+
+
+class FreeAgentCover(unittest.TestCase):
+    """Phase 2: a starter with no bench cover is covered by the best free agent at his slot who can
+    still be added before his game, in sim.fa_share of the draws where he sits."""
+
+    def test_used_only_without_a_bench_cover(self):
+        fa = [row("f1", "QB", 14.0), row("f2", "QB", 10.0)]
+        mine = sim.attach_covers([row("s", "QB", 20.0, p_play=0.0, slot="QB")], [row("w", "WR", 12.0)], P, None, fa)
+        self.assertEqual(mine[0]["sub"]["id"], "f1")
+        self.assertTrue(mine[0]["sub_fa"])
+        self.assertAlmostEqual(mine[0]["sub_share"], sim.FA_COVER_SHARE)
+        self.assertAlmostEqual(my_mean(mine), sim.FA_COVER_SHARE * mean_of(fa[0]), delta=0.3)
+        # With a bench QB, the bench covers at 1 - f even though the free agent is better.
+        mine = sim.attach_covers([row("s", "QB", 20.0, p_play=0.0, slot="QB")], [row("b", "QB", 8.0)], P, None, fa)
+        self.assertEqual(mine[0]["sub"]["id"], "b")
+        self.assertNotIn("sub_fa", mine[0])
+        self.assertAlmostEqual(mine[0]["sub_share"], 1 - F)
+
+    def test_share_from_params(self):
+        fa = [row("f1", "K", 9.0)]
+        mine = sim.attach_covers([row("s", "K", 8.0, p_play=0.0, slot="K")], [], dict(P, fa_cover_share=0.5), None, fa)
+        self.assertAlmostEqual(mine[0]["sub_share"], 0.5)
+
+    def test_slot_fit(self):
+        mine = sim.attach_covers([row("s", "QB", 20.0, p_play=0.0, slot="QB")], [], P, None,
+                                 [row("f", "WR", 30.0), row("d", "DEF", 9.0)])
+        self.assertNotIn("sub", mine[0])
+        mine = sim.attach_covers([row("s", "TE", 10.0, p_play=0.0, slot="FLEX")], [], P, None,
+                                 [row("q", "QB", 25.0), row("r", "RB", 7.0)])
+        self.assertEqual(mine[0]["sub"]["id"], "r")                      # FLEX: an RB, never the QB
+
+    def test_timing(self):
+        """Not once his game has kicked off; from an earlier game only when the starter is ruled out now."""
+        kicked = row("f", "QB", 14.0, ko=EARLY, actual=3.0, left=0.5)
+        mine = sim.attach_covers([row("s", "QB", 20.0, p_play=0.0, slot="QB")], [], P, None, [kicked])
+        self.assertNotIn("sub", mine[0])
+        early = row("f", "QB", 14.0, ko=EARLY)
+        q = sim.attach_covers([row("s", "QB", 20.0, p_play=0.6, slot="QB", ko=LATE)], [], P, None, [dict(early)])
+        self.assertNotIn("sub", q[0])                                    # the news comes after his game
+        out = sim.attach_covers([row("s", "QB", 20.0, p_play=0.0, slot="QB", ko=LATE)], [], P, None, [dict(early)])
+        self.assertEqual(out[0]["sub"]["id"], "f")                       # ruled out now: add him today
+        late = sim.attach_covers([row("s", "QB", 20.0, p_play=0.6, slot="QB", ko=EARLY)], [], P, None,
+                                 [row("f", "QB", 14.0, ko=LATE)])
+        self.assertEqual(late[0]["sub"]["id"], "f")
+
+    def test_one_free_agent_per_starter_and_not_a_rostered_player(self):
+        mine = [row("a", "RB", 15.0, p_play=0.0, slot="RB"), row("b", "RB", 12.0, p_play=0.0, slot="FLEX")]
+        sim.attach_covers(mine, [], P, None, [row("f", "RB", 9.0), row("a", "RB", 15.0)])
+        self.assertEqual([p.get("sub", {}).get("id") for p in mine], ["f", None])
+
+    def test_addable_before_follows_the_waiver_rules(self):
+        import waivers
+        now = "2026-12-05T12:00:00Z"                 # Saturday
+        tm = {"daily": True, "runs_utc": ["2026-12-06T15:00:00Z", "2026-12-07T15:00:00Z"],
+              "last_run_utc": "2026-12-05T15:00:00Z"}
+        self.assertTrue(waivers.addable_before("2026-12-06T18:00:00Z", now, tm))    # Sunday's run first
+        self.assertFalse(waivers.addable_before("2026-12-05T11:00:00Z", now, tm))   # kicked off
+        # Saturday game after Saturday's run: a free add on his game day.
+        self.assertTrue(waivers.addable_before("2026-12-05T21:30:00Z", "2026-12-05T16:00:00Z", tm))
+        # No run before his kickoff and not yet his game day's run: a claim lands too late.
+        self.assertFalse(waivers.addable_before("2026-12-05T21:30:00Z", "2026-12-04T16:00:00Z",
+                                                {"daily": True, "runs_utc": [], "last_run_utc": "2026-12-04T15:00:00Z"}))
+        self.assertTrue(waivers.addable_before("2026-12-06T18:00:00Z", now, {"daily": False}))
+
+    def test_matchup_block_takes_the_pool_from_values(self):
+        """An opponent's Out QB with no bench QB: the best addable free agent QB covers him; one whose
+        game has kicked off, or who is on a roster, doesn't."""
+        board = {"team": {"roster_id": 1}, "players": [
+            {"id": "m1", "pos": "WR", "team": "KC", "opp": "BUF", "exp_pts": 12.0, "healthy_pts": 12.0,
+             "p_play": 1.0, "injury": {"status": None}, "kickoff_utc": LATE}],
+            "lineup": [{"slot": "QB", "player_id": "m1"}]}
+        sp = {"o1": {"position": "QB", "team": "DAL", "injury_status": "Out"}, "o2": {"position": "WR", "team": "PHI"},
+              "f1": {"position": "QB", "team": "NYG"}, "f2": {"position": "QB", "team": "SF"},
+              "r1": {"position": "QB", "team": "LAR"}}
+        values = {"o1": {"healthy": 20.0, "p_play": 0.0, "status": "Out"}, "o2": {"healthy": 10.0, "p_play": 1.0},
+                  "f1": {"healthy": 12.0, "p_play": 1.0}, "f2": {"healthy": 18.0, "p_play": 1.0},
+                  "r1": {"healthy": 25.0, "p_play": 1.0}}
+        matchups = [{"roster_id": 1, "matchup_id": 1, "starters": ["m1"], "players": ["m1", "r1"]},
+                    {"roster_id": 2, "matchup_id": 1, "starters": ["o1"], "players": ["o1", "o2"]}]
+        league = {"roster_positions": ["QB", "BN"], "settings": {}}
+        kos = {"KC": LATE, "DAL": LATE, "NYG": LATE, "SF": EARLY, "LAR": LATE, "PHI": LATE}
+        now = "2026-12-06T19:00:00Z"                  # SF's game is under way
+        res = sim.matchup_block(board, matchups, values, sp, params=P, n=20000, league=league,
+                                kickoffs=kos, now=now, waiver_timing={"daily": False})
+        f1 = mean_of(row("f1", "QB", 12.0))
+        self.assertAlmostEqual(res["their_mean"], sim.FA_COVER_SHARE * f1, delta=0.3)
+        # Before kickoff of SF's game, f2 (18) is the cover.
+        res = sim.matchup_block(board, matchups, values, sp, params=P, n=20000, league=league,
+                                kickoffs=kos, now="2026-12-06T12:00:00Z", waiver_timing={"daily": False})
+        self.assertAlmostEqual(res["their_mean"], sim.FA_COVER_SHARE * mean_of(row("f2", "QB", 18.0)), delta=0.3)
+
+
+class FreeAgentLeagueOdds(unittest.TestCase):
+    def test_best_lineup_free_agent_cover(self):
+        roster = [{"id": "a", "pos": "QB", "team": "KC", "proj": 20.0, "p_play": 0.6, "status": "Questionable"},
+                  {"id": "w", "pos": "WR", "team": "KC", "proj": 9.0, "p_play": 1.0}]
+        fas = [{"id": "f", "pos": "QB", "team": "NYG", "proj": 12.0, "p_play": 1.0},
+               {"id": "g", "pos": "QB", "team": "SF", "proj": 15.0, "p_play": 1.0}]
+        plain = LS.best_lineup(roster, ["QB"], 12, {}, 12, P)
+        lu = LS.best_lineup(roster, ["QB"], 12, {}, 12, P, free_agents=fas)
+        pp, _, _ = LS._pieces("QB", 20.0, 0.6, P)
+        g, _ = LS.player_moments("QB", 15.0, 1.0, P)
+        f, _ = LS.player_moments("QB", 12.0, 1.0, P)
+        self.assertAlmostEqual(lu[0][1], plain[0][1] + (1 - pp) * sim.FA_COVER_SHARE * g, places=6)
+        # g on bye in Week 13, or kicked off this week: f instead.
+        bye = LS.best_lineup(roster, ["QB"], 13, {"SF": {13}}, 12, P, free_agents=fas)
+        plain13 = LS.best_lineup(roster, ["QB"], 13, {"SF": {13}}, 12, P)
+        pp13, _, _ = LS._pieces("QB", 20.0, 1.0, P)                    # later weeks: he's expected back
+        self.assertAlmostEqual(bye[0][1] - plain13[0][1], (1 - pp13) * sim.FA_COVER_SHARE * f, places=6)
+        locked = LS.best_lineup(roster, ["QB"], 12, {}, 12, P, locked={"SF"}, free_agents=fas)
+        self.assertAlmostEqual(locked[0][1], plain[0][1] + (1 - pp) * sim.FA_COVER_SHARE * f, places=6)
+        # A bench QB covers instead of the free agent.
+        roster.append({"id": "b", "pos": "QB", "team": "DAL", "proj": 8.0, "p_play": 1.0})
+        withb = LS.best_lineup(roster, ["QB"], 12, {}, 12, P, free_agents=fas)
+        b, _ = LS.player_moments("QB", 8.0, 1.0, P)
+        self.assertAlmostEqual(withb[0][1], plain[0][1] + (1 - pp) * (1 - F) * b, places=6)
+
+    def test_out_later_weeks_uses_the_pool(self):
+        roster = [{"id": "a", "pos": "K", "team": "KC", "proj": 9.0, "p_play": 0.0, "status": "Out"}]
+        fas = [{"id": "f", "pos": "K", "team": "NYG", "proj": 8.0, "p_play": 1.0}]
+        lu = LS.best_lineup(roster, ["K"], 13, {}, 12, P, free_agents=fas)
+        plain = LS.best_lineup(roster, ["K"], 13, {}, 12, P)
+        pp, _, _ = LS._pieces("K", 9.0, 0.5, P)
+        f, _ = LS.player_moments("K", 8.0, 1.0, P)
+        self.assertAlmostEqual(lu[0][1] - plain[0][1], (1 - pp) * sim.FA_COVER_SHARE * f, places=6)
+
+    def test_live_dist_free_agent(self):
+        by_id = {"a": {"id": "a", "pos": "WR", "team": "CHI", "proj": 12.0, "p_play": 1.0},
+                 "b": {"id": "b", "pos": "QB", "team": "PHI", "proj": 15.0, "p_play": 0.0, "status": "Out"}}
+        fas = [{"id": "f", "pos": "QB", "team": "NYG", "proj": 11.0, "p_play": 1.0},
+               {"id": "g", "pos": "QB", "team": "CHI", "proj": 30.0, "p_play": 1.0}]
+        m = {"starters": ["a", "b"], "players_points": {"a": 10.0}}
+        cov, _ = LS.live_dist(m, by_id, {"CHI"}, P, slots=["WR", "QB"], free_agents=fas)
+        f, _ = LS.player_moments("QB", 11.0, 1.0, P)
+        self.assertAlmostEqual(cov - 10.0, sim.FA_COVER_SHARE * f, delta=0.01)   # f, not g (his game is over)
 
 
 if __name__ == "__main__":
