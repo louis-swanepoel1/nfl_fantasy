@@ -120,6 +120,7 @@ WR from `QB_LEAN_POS` fails four tests; extending the lean to next week fails tw
 ## Files
 
 - `scripts/blend_model.py` (`QB_LEAN_POS`, comments), `tests/test_blend_derived.py`.
+- Gate: `python3 scripts/dev/gate.py --no-numpy`: 2,557 tests OK (67 skipped), network blocked, numpy hidden.
 - `scripts/dev/wrqb/lean_eval.py` (research, numpy), `scripts/dev/wrqb/live_check.py` (live rows, standard library).
 
 ## CLAUDE.md line (for the chief of staff)
