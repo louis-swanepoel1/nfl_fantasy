@@ -103,20 +103,75 @@ def rebuild_tool(pos):
     return REBUILD_TOOL.get(pos, REBUILD_DEFAULT)
 
 
+# L2's per-column penalty multipliers (fitted by train_blend.fit_l2; recorded in L2's params and in every
+# walk-forward tag, input_tag). {pos: {column: multiplier}}; every other column keeps lambda. blendfix2 round
+# (reports/blendfix2_round.md): a derived input of a rare event at a fraction of the one penalty ("free": lambda/100).
+# gap-wr round (reports/research_mcconkey_douglas.md, "Full check"): WR's long-view columns (last season's and career
+# PPR a game, career efficiency, career and last season's target share, draft capital) at lambda/100 too, so L2 can
+# use the player's longer record (K3).
+WR_LONG_VIEW = ("p_fantasy_points_ppr_ps", "p_fantasy_points_ppr_c", "p_ep_rec_eff_c", "p_ep_tgt_share_c",
+                "p_ep_tgt_share_ps", "om_pick")
+L2_PENALTY = {"WR": dict({"qd_x": 0.01}, **{c: 0.01 for c in WR_LONG_VIEW}),
+              "TE": {"qd_x": 0.01, "w15_x": 0.01}, "RB": {"rw15i_x": 0.01}}
+# The penalties in force while a walk-forward tag recorded the extra inputs only (before the gap-wr round): a file or
+# week whose tag has no "l2_penalty" was fitted with these. Never edit: it describes files already written.
+L2_PENALTY_UNTAGGED = {"WR": {"qd_x": 0.01}, "TE": {"qd_x": 0.01, "w15_x": 0.01}, "RB": {"rw15i_x": 0.01}}
+
+
+def l2_penalty_of(pos):
+    """The position's L2 penalty multipliers, as recorded in tags and params: {column: float}, sorted."""
+    return {c: float(v) for c, v in sorted((L2_PENALTY.get(pos) or {}).items())}
+
+
+def input_tag(pos):
+    """The walk-forward tag of the position's current input design: the extra inputs and L2's penalty multipliers.
+    rebuild tools write it on the file, `extend` on every week it adds."""
+    return {"extra": list(INPUT_EXTRA.get(pos, ())), "l2_penalty": l2_penalty_of(pos)}
+
+
+def _tag_penalty(tag, pos):
+    tag = tag or {}
+    pen = tag["l2_penalty"] if "l2_penalty" in tag else (L2_PENALTY_UNTAGGED.get(pos) or {})
+    return {c: float(v) for c, v in sorted((pen or {}).items())}
+
+
 def wf_input_problem(st, pos):
-    """Why a keyed walk-forward file (train_blend's store) doesn't match the position's extra inputs, or None.
-    The file carries {"inputs": {"extra": [...]}}, and so does every week entry `extend` wrote: a week added by
-    older code (which writes no such field) is named, so a file holding two input designs is refused, never used."""
+    """Why a keyed walk-forward file (train_blend's store) doesn't match the position's input design, or None.
+    The file carries {"inputs": {"extra": [...], "l2_penalty": {...}}} (input_tag), and so does every week entry
+    `extend` wrote: a week added by older code (no such field, or another design) is named, so a file holding two
+    input designs is refused, never used. A tag without "l2_penalty" reads as L2_PENALTY_UNTAGGED, so a file fitted
+    before a penalty change is refused too."""
     want = list(INPUT_EXTRA.get(pos, ()))
-    have = list(((st or {}).get("inputs") or {}).get("extra", ()))
+    pen = l2_penalty_of(pos)
+    tag = (st or {}).get("inputs") or {}
+    have = list(tag.get("extra", ()))
     if have != want:
         return f"fitted with extra inputs {have}, {pos} now reads {want}"
+    if _tag_penalty(tag, pos) != pen:
+        return f"fitted with L2 penalties {_tag_penalty(tag, pos)}, {pos} now fits {pen}"
     bad = sorted((k for k, e in ((st or {}).get("weeks") or {}).items()
                   if list(((e or {}).get("inputs") or {}).get("extra", ())) != want),
                  key=lambda k: tuple(int(x) for x in k.split("|")))
     if bad:
         return (f"{len(bad)} week(s) were added without {pos}'s extra inputs {want} (older code extended it): "
                 f"{', '.join(bad[:6])}{' ...' if len(bad) > 6 else ''}")
+    bad = sorted((k for k, e in ((st or {}).get("weeks") or {}).items()
+                  if _tag_penalty((e or {}).get("inputs"), pos) != pen),
+                 key=lambda k: tuple(int(x) for x in k.split("|")))
+    if bad:
+        return (f"{len(bad)} week(s) were fitted with other L2 penalties than {pos}'s {pen} (older code extended "
+                f"it): {', '.join(bad[:6])}{' ...' if len(bad) > 6 else ''}")
+    return None
+
+
+def export_penalty_problem(pos, l2):
+    """Why an export's L2 member (L2.json) was fitted with other penalty multipliers than the position's, or None.
+    fit_l2 records them in fit.params.penalty (none recorded: no multipliers)."""
+    have = {c: float(v) for c, v in sorted(((((l2 or {}).get("fit") or {}).get("params") or {}).get("penalty")
+                                            or {}).items())}
+    want = l2_penalty_of(pos)
+    if have != want:
+        return f"its L2 was fitted with penalties {have}, {pos} now fits {want}"
     return None
 
 

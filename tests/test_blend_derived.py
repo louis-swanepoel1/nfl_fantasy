@@ -6,6 +6,7 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,13 +38,20 @@ class Registry(unittest.TestCase):
         self.assertEqual(BM.DERIVED_X, EXPECTED)
 
     def test_penalties_are_the_registered_ones(self):
+        """L2's light penalties: the derived inputs (blendfix2, blend RB) and, at WR, the long-view columns (gap-wr
+        round, K3: reports/research_mcconkey_douglas.md). Changing one needs a rebuilt walk-forward file, a refitted
+        export and a new evaluation."""
+        self.assertEqual(BM.L2_PENALTY, PENALTY)
+        self.assertEqual(BM.WR_LONG_VIEW, ("p_fantasy_points_ppr_ps", "p_fantasy_points_ppr_c", "p_ep_rec_eff_c",
+                                           "p_ep_tgt_share_c", "p_ep_tgt_share_ps", "om_pick"))
+        for pos, d in BM.L2_PENALTY.items():
+            allowed = set(BM.DERIVED_X[pos]) | (set(BM.WR_LONG_VIEW) if pos == "WR" else set())
+            self.assertTrue(set(d) <= allowed, pos)
         try:
             import train_blend as TB
         except ImportError:
             self.skipTest("numpy")
-        self.assertEqual(TB.L2_PENALTY, PENALTY)
-        for pos, d in TB.L2_PENALTY.items():
-            self.assertTrue(set(d) <= set(BM.DERIVED_X[pos]))
+        self.assertIs(TB.L2_PENALTY, BM.L2_PENALTY)          # one definition
 
     def test_rb_forms_are_rb_only(self):
         """RB's derived inputs (blend RB round, reports/blendrb_round.md) carry their own levels: the listing and the
@@ -534,7 +542,106 @@ EXPECTED = {"WR": {"qd_x": ("a_rep_qd", "om_xpts_cq", None), "qbd_x": ("qb_good_
             "RB": {"rqdc_x": ("a_rep_qd", "om_xcar_cq", None), "rqdt_x": ("a_rep_qd", "om_xtgt_cq", None),
                    "rqbdc_x": ("qb_good_delta", "om_xcar_cq", None), "rqbdt_x": ("qb_good_delta", "om_xtgt_cq", None),
                    "rqswt_x": ("q_swap", "om_xtgt_cq", None), "rw15i_x": ("wind", "implied", 15.0)}}
-PENALTY = {"WR": {"qd_x": 0.01}, "TE": {"qd_x": 0.01, "w15_x": 0.01}, "RB": {"rw15i_x": 0.01}}
+PENALTY = {"WR": {"qd_x": 0.01, "p_fantasy_points_ppr_ps": 0.01, "p_fantasy_points_ppr_c": 0.01,
+                  "p_ep_rec_eff_c": 0.01, "p_ep_tgt_share_c": 0.01, "p_ep_tgt_share_ps": 0.01, "om_pick": 0.01},
+           "TE": {"qd_x": 0.01, "w15_x": 0.01}, "RB": {"rw15i_x": 0.01}}
+
+
+class PenaltyDesign(unittest.TestCase):
+    """gap-wr round (reports/research_mcconkey_douglas.md, "Full check"): L2's penalty multipliers are part of the
+    input design. A walk-forward file or an export fitted with other multipliers is refused, never used silently."""
+
+    def _st(self, pos, file_tag, week_tags):
+        return {"inputs": file_tag, "weeks": {f"2026|{w}": {"inputs": t} for w, t in week_tags.items()}}
+
+    def test_untagged_files_read_as_the_penalties_before_the_tag(self):
+        self.assertEqual(BM.L2_PENALTY_UNTAGGED, {"WR": {"qd_x": 0.01}, "TE": {"qd_x": 0.01, "w15_x": 0.01},
+                                                  "RB": {"rw15i_x": 0.01}})
+
+    def test_the_tag_carries_the_penalty(self):
+        for pos in ("WR", "TE", "RB"):
+            tag = BM.input_tag(pos)
+            self.assertEqual(tag, {"extra": list(BM.INPUT_EXTRA[pos]), "l2_penalty": BM.l2_penalty_of(pos)})
+            self.assertIsNone(BM.wf_input_problem(self._st(pos, tag, {11: tag, 12: tag}), pos))
+
+    def test_a_wr_file_fitted_before_the_long_view_penalty_is_refused(self):
+        old = {"extra": list(BM.INPUT_EXTRA["WR"])}          # what blendfix2's rebuild and extend wrote
+        why = BM.wf_input_problem(self._st("WR", old, {11: old}), "WR")
+        self.assertIn("L2 penalties", why or "")
+        new = BM.input_tag("WR")
+        why = BM.wf_input_problem(self._st("WR", new, {11: new, 12: old}), "WR")      # older code extended it
+        self.assertIn("2026|12", why or "")
+        other = dict(new, l2_penalty={"qd_x": 0.01, "om_pick": 1.0})
+        self.assertIn("2026|12", BM.wf_input_problem(self._st("WR", new, {11: new, 12: other}), "WR") or "")
+        self.assertIn("L2 penalties", BM.wf_input_problem(self._st("WR", other, {11: new}), "WR") or "")
+
+    def test_te_and_rb_files_tagged_before_the_penalty_tag_still_load(self):
+        """Their penalties did not change: an untagged file reads as L2_PENALTY_UNTAGGED, which equals theirs."""
+        for pos in ("TE", "RB"):
+            old = {"extra": list(BM.INPUT_EXTRA[pos])}
+            self.assertIsNone(BM.wf_input_problem(self._st(pos, old, {11: old, 12: BM.input_tag(pos)}), pos))
+
+    def test_an_export_fitted_with_other_penalties_is_refused(self):
+        sys.path.insert(0, str(ROOT / "scripts" / "dev"))
+        import train_weekly as TW
+        ok = {"fit": {"params": {"lam": 3000, "penalty": BM.l2_penalty_of("WR")}}}
+        self.assertIsNone(BM.export_penalty_problem("WR", ok))
+        old = {"fit": {"params": {"lam": 3000, "penalty": {"qd_x": 0.01}}}}
+        self.assertIn("penalties", BM.export_penalty_problem("WR", old) or "")
+        self.assertIn("penalties", BM.export_penalty_problem("TE", {"fit": {"params": {"lam": 1}}}) or "")
+        import json
+        import tempfile
+        d = Path(tempfile.mkdtemp())
+        (d / "L2.json").write_text(json.dumps(old))
+        with self.assertRaises(SystemExit):
+            TW.check_export_penalty("WR", d)
+        (d / "L2.json").write_text(json.dumps(ok))
+        TW.check_export_penalty("WR", d)
+
+    def test_the_shipped_exports_were_fitted_with_the_current_penalties(self):
+        import json
+        for pos in ("WR", "TE", "RB"):
+            l2 = json.loads((BM.MODELS / f"blend_{pos}" / "L2.json").read_text())
+            self.assertIsNone(BM.export_penalty_problem(pos, l2), pos)
+
+    def test_fit_l2_applies_the_long_view_penalty(self):
+        try:
+            import numpy as np
+            import train_blend as TB
+        except ImportError:
+            self.skipTest("numpy")
+        cols = ["a", "p_fantasy_points_ppr_c", "om_pick", "qd_x", "b"]
+        M = type("M", (), {"pos": "WR", "cols": cols})()
+        P = type("P", (), {"keep": np.arange(len(cols))})()
+        self.assertEqual(list(TB.l2_penalty(M, P, 100.0, "WR")), [100.0, 1.0, 1.0, 1.0, 100.0])
+        self.assertEqual(TB.l2_penalty(M, P, 100.0, "QB"), 100.0)
+
+    def test_fit_l2_records_the_penalty_in_its_params(self):
+        """Review nit (train_blend.fit_l2): the export's L2 records the multipliers it was fitted with, which
+        export_penalty_problem reads; without them every new WR export would be refused."""
+        try:
+            import numpy as np
+            import train_blend as TB
+            import variants as VS
+        except ImportError:
+            self.skipTest("numpy")
+        cols = ["a", "qd_x", "om_pick"]
+        M = SimpleNamespace(pos="WR", cols=cols, n=4, before=lambda s, w: np.ones(4, bool))
+        P = SimpleNamespace(keep=np.ones(3, bool), fill=np.zeros(3), mu=np.zeros(3), sd=np.ones(3))
+        prep = SimpleNamespace(prep=lambda *a: (P, np.zeros((4, 3)), None, np.zeros(4), np.ones(4)))
+        for pos, has in (("WR", True), ("QB", False)):
+            I = SimpleNamespace(M=M, pos=pos)
+            with mock.patch.object(TB, "choose", lambda *a: '{"lam": 3.0}'), \
+                    mock.patch.dict(VS.VARIANTS, {"L2": prep}), \
+                    mock.patch.object(TB.E, "ridge", lambda *a: None), \
+                    mock.patch.object(TB.E, "lad", lambda *a, **k: [(0.5, np.zeros(3))]):
+                params = TB.fit_l2(I, 2026, 13)["fit"]["params"]
+            self.assertEqual(params["lam"], 3.0)
+            if has:
+                self.assertEqual(params["penalty"], BM.l2_penalty_of("WR"))
+                self.assertIsNone(BM.export_penalty_problem("WR", {"fit": {"params": params}}))
+            else:
+                self.assertNotIn("penalty", params)
 
 
 if __name__ == "__main__":
