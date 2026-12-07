@@ -885,13 +885,13 @@ def _score(rows, models, ecr, champs, now, kinds, rep, week, positions=POSITIONS
             ok, det = input_guard(m, this, week)
             if det.get("checked"):
                 rep.note(f"{p} input guard: {json.dumps(det, default=str)}")
-            _pending_note(p, " input", det, rep)
+            _pending_note(p, "input guard", det, rep)
             if ok:
                 ok, det = column_guard(m, ranked_rows(m, [r for r in this if r.get("sleeper_id")], "this", ecr, now),
                                        week)
                 if det.get("checked"):
                     rep.note(f"{p} column guard: {json.dumps(det, default=str)}")
-                _pending_note(p, "", det, rep)
+                _pending_note(p, "column guard", det, rep)
             if not ok:
                 rep.warn(fallback_line([p], "inputs"))
                 del models[p]
@@ -904,7 +904,7 @@ def _score(rows, models, ecr, champs, now, kinds, rep, week, positions=POSITIONS
                                    no_null=True if sdep is None else sdep)
             if det.get("checked"):
                 rep.note(f"{p} column guard (next week): {json.dumps(det, default=str)}")
-            _pending_note(p, " (next week)", det, rep)
+            _pending_note(p, "column guard (next week)", det, rep)
             if not ok:
                 rep.warn(fallback_line([p], "inputs"))
                 del models[p]
@@ -930,7 +930,7 @@ def _pending_note(p, label, det, rep):
     page line: those rows are served the missing value (no jump), the honest neutral one, and every other column
     is judged as usual."""
     for c, n, of in det.get("pending_skipped") or ():
-        rep.note(f"{p}{label} guard: {c} not judged this build: {n} of {of} rows wait for their last game's snap "
+        rep.note(f"{p} {label}: {c} not judged this build: {n} of {of} rows wait for their last game's snap "
                  f"counts (fewer than {SNAP_PENDING_MIN} others)")
 
 

@@ -1084,7 +1084,7 @@ class SnapPending(Base):
         self.assertTrue(ok, det)
         self.assertEqual([c for c, _, _ in det["pending_skipped"]], ["om_b_snap_jump"])
         rep = BL.Report()
-        BL._pending_note("RB", " (next week)", det, rep)
+        BL._pending_note("RB", "column guard (next week)", det, rep)
         self.assertEqual(len(rep.log), 1)
         self.assertIn("om_b_snap_jump not judged", rep.log[0])
         self.assertEqual(rep.page, [])
@@ -1177,12 +1177,25 @@ class SnapPending(Base):
                                   fast_fn=lambda: {"this": news["this"], "neutral": news["neutral"]})[3]
         self.assertEqual(warn, [BL.fallback_line(["RB"], "inputs")])
 
+    def test_the_input_guard_notes_its_skips_too(self):
+        rows = self.build_setup()
+        exp = BM._read(BM.model_path("RB", self.root))
+        exp["guards"]["inputs"] = {"cols": {"om_b_snap_jump": self.JUMP[:4] + [0.0]}}
+        BM.save(exp, BM.model_path("RB", self.root))
+        h = self.history(())
+        h.snap_tw = {k for k in h.snap_tw if k[2] < 4}           # week 4's snaps not out for anyone, nothing later
+        h.snap_last = (2026, 3)
+        out, _, nv, warn, summ = self.run_build(rows, SimpleNamespace(_own_history=h))
+        self.assertTrue(all(r[BL.SNAP_PENDING] for r in rows["this"]["RB"]))
+        self.assertTrue(any("RB input guard: om_b_snap_jump not judged" in x for x in summ["log"]), summ["log"])
+        self.assertTrue(any("RB column guard: om_b_snap_jump not judged" in x for x in summ["log"]), summ["log"])
+
     def test_the_build_skips_with_a_note_when_too_few_rows_carry_the_value(self):
         rows = self.build_setup(next_level=5.0)                                   # broken, but every RB row pending
         U = SimpleNamespace(_own_history=self.history({"AAA", "CCC"}))
         out, _, nv, warn, summ = self.run_build(rows, U)
         self.assertEqual(warn, [], summ["log"])
-        self.assertTrue(any("om_b_snap_jump not judged" in x and "(next week)" in x for x in summ["log"]),
+        self.assertTrue(any("RB column guard (next week): om_b_snap_jump not judged" in x for x in summ["log"]),
                         summ["log"])
 
 
