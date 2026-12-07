@@ -162,5 +162,30 @@ class Wiring(unittest.TestCase):
         self.assertEqual(fresh["om_shr"], 99.0)
 
 
+
+class TrainingGuards(unittest.TestCase):
+    """The Blend's stores made under another own_model.FIELDS_VERSION are refused before anything is fitted: the
+    walk-forward tag (blend_model.wf_input_problem, tested in test_blend_derived) and the champion's walk-forward
+    numbers on the training branch (train_weekly.check_champ_fields)."""
+
+    def test_champ_numbers_of_another_version_stop_the_job(self):
+        import gzip
+        import json
+        import tempfile
+        sys.path.insert(0, str(ROOT / "scripts" / "dev"))
+        import train_weekly as TW
+        d = Path(tempfile.mkdtemp())
+        TW.check_champ_fields(d / "missing.json.gz")                     # left to the matrices step
+        for fv, ok in ((OM.FIELDS_VERSION, True), (13, False), (None, False)):
+            f = d / f"champ_{fv}.json.gz"
+            f.write_bytes(gzip.compress(json.dumps({"fields_version": fv, "preds": {}}).encode()))
+            if ok:
+                TW.check_champ_fields(f)
+            else:
+                with self.assertRaises(SystemExit) as e:
+                    TW.check_champ_fields(f)
+                self.assertIn("setup_champ.py", str(e.exception))
+
+
 if __name__ == "__main__":
     unittest.main()
