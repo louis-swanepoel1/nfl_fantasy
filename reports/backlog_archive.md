@@ -391,3 +391,5 @@ Owner: "For Antonio Williams, he should be out of the lineup. How did we miss th
 
 Plan row as it stood before PR 68 merged (7 Dec 2026):
 | 1 | Mid-week news on the card: say which day's practice line it shows ("DNP Thursday; final report Friday"), and stop showing a cleared mid-week line as if it counted (§3 "Catching news mid-week") | Page | S | Owner asked (Etienne) | Built and reviewed 7 Dec (PR pending) |
+
+- [x] (built: scripts/blend_model.py L2_PENALTY, WR long-view columns; blend-train stores 31cb3c0; PR 69, 7 Dec) Full check of the long-view columns at a light penalty in the WR Blend (K3: pooled +0.04%, 6/6 seasons, 2026 +0.15% z 2.4 on the quick check; flips the pair by 0.07). Building.
