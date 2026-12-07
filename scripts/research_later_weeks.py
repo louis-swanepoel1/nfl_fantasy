@@ -123,7 +123,7 @@ class Source:
         for (team, wk), g in ctx.cur.games.items():
             if wk >= w0 + 2:   # books post a week ahead: later weeks use model.Data.lines' estimate
                 g["spread"] = g["total"] = None
-        # rule 3, conditional: teammates listed Out or Doubtful for w0 (matrix.week_rows uses p_play < 0.5)
+        # rule 3, conditional: teammates listed Out or Doubtful for w0 (matrix.week_rows: rows_out_now, p_play_roles < 0.5)
         ctx.cur.out_now = {x["gsis_id"] for x in r["injuries"]
                            if int(x["week"]) == w0 and x.get("report_status") in ("Out", "Doubtful")}
         return ctx

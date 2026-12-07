@@ -60,7 +60,7 @@ def is_new(hist, q: str, team: str, s: int, w: int, n: int = 6) -> bool:
 
 
 def expected_starters(rows: list[dict]) -> dict:
-    """{(season, week, team): (gsis, p_play)}: the QB row with qb_start = 1 (highest p_play)."""
+    """{(season, week, team): (gsis, p_play)}: the QB row with qb_start = 1 (highest p_play_roles)."""
     ids = E.sleeper_to_gsis()
     out = {}
     for r in rows:
@@ -70,7 +70,7 @@ def expected_starters(rows: list[dict]) -> dict:
         if not g:
             continue
         k = (r["season"], r["week"], r.get("team"))
-        pp = float(r.get("p_play") or 1.0)
+        pp = float(r.get("p_play_roles", r.get("p_play")) or 1.0)   # the starter choice reads the roles field
         if k not in out or pp > out[k][1]:
             out[k] = (g, pp)
     return out

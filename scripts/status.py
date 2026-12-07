@@ -41,6 +41,8 @@ Sleeper's status counts"; value = chance of playing x value if he plays):
 """
 from __future__ import annotations
 
+import re
+
 HEALTHY = "healthy"                  # no listing, or active
 QUESTIONABLE = "questionable"        # in doubt: ranked on his healthy value x chance of playing
 DOUBTFUL = "doubtful"                # expected out, not ruled out
@@ -305,6 +307,25 @@ def ir_slot_ok(status, league_settings: dict | None) -> bool:
 # ---------------------------------------------------------------------------
 # Practice
 # ---------------------------------------------------------------------------
+NON_INJURY = re.compile(r"not injury|\brest(?:ing)?\b|personal", re.I)
+
+
+def non_injury(reason: str | None) -> bool:
+    """A practice line's reason that is no injury: "Not injury related - resting player",
+    "- personal matter", "Rest", "Resting Veteran" (nflverse's practice_primary_injury). Illness
+    is not one: it is read like an injury."""
+    return bool(reason and isinstance(reason, str) and NON_INJURY.search(reason))
+
+
+def reason_class(reason: str | None) -> str | None:
+    """The reason behind a report line in one word, for the chance-of-playing table
+    (features.PlayProbability): "ni" (not an injury: rest, personal), "inj" (any other reason,
+    illness included) or None (no reason known: the pooled cell is read)."""
+    if not reason or not isinstance(reason, str) or not reason.strip():
+        return None
+    return "ni" if non_injury(reason) else "inj"
+
+
 def practice(text) -> str:
     """A practice status in four words: "dnp", "limited", "full" or "none" (not listed).
     Reads the nflverse report ("Did Not Participate In Practice") and short forms."""
