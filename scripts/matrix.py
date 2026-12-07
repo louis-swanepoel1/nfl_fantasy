@@ -956,7 +956,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
     except Exception:  # noqa: BLE001  (no history: own_model falls back to stand-ins)
         pass
     if live and sleeper_players:
-        # After own_model's inputs: only his own chance moves (teammates read rule 3's out_now).
+        # After own_model's inputs: his own chance (his teammates read the same chance, hurt_chances above).
         hurt_this_week(ctx, rows, sleeper_players, qb_field, U, hurt_ret)
     for r in rows:
         st = stats.get(r["sleeper_id"] or "", {})

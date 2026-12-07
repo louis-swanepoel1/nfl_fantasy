@@ -1374,7 +1374,7 @@ class WithWithout(Base):
         r = self.run_rows(True)
         self.assertAlmostEqual(r["if_plays"], 1.6)               # 0.1 + 1.5: the row's own number
         self.assertAlmostEqual(r["if_sits"], 5.5)                # 4.0 + 1.5 (a ratio gave 64)
-        self.assertEqual(r["row_assumes"], "plays")
+        self.assertNotIn("row_assumes", r)                     # the row is the mix: neither number
 
     def test_switch_off_unchanged(self):
         r = self.run_rows(False)
