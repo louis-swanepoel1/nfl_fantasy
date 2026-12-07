@@ -248,6 +248,13 @@ def _num(v, default=0.0) -> float:
     return default if math.isnan(x) else x
 
 
+def _p_roles(r: dict) -> float:
+    """A row's chance of playing as teammates' roles read it: p_play_roles (the pooled report cell,
+    features.PlayProbability.p_roles), else p_play (rows built before the field, where they are equal).
+    His own p_play may read the line's reason; roles never do (reports/research_noninjury_reasons.md)."""
+    return _num(r.get("p_play_roles", r.get("p_play")), 1.0)
+
+
 # ---------------------------------------------------------------------------
 # History (nflverse weekly stats): point-in-time per (season, week, player)
 # ---------------------------------------------------------------------------
@@ -906,7 +913,7 @@ FIELDS_VERSION = 13  # bump when a field's definition changes (offline caches ke
 def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
     """Adds the om_* history and availability-adjusted component fields to one
     (season, week)'s rows in place. Point-in-time: history uses only games before the
-    week; availability uses each teammate's pre-kickoff chance of playing (p_play).
+    week; availability uses each teammate's pre-kickoff chance of playing as roles read it (_p_roles).
     gsis_of(row) -> gsis (defaults to row["gsis"])."""
     gsis_of = gsis_of or (lambda r: r.get("gsis"))
     by_team = defaultdict(list)
@@ -926,26 +933,26 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
         if r["pos"] in SKILL:
             by_team[r.get("team")].append(r)
         elif r.get("qb_start") == 1.0 and g:
-            if r.get("team") not in starter or _num(r.get("p_play"), 1.0) > starter[r["team"]][1]:
-                starter[r.get("team")] = (g, _num(r.get("p_play"), 1.0))
+            if r.get("team") not in starter or _p_roles(r) > starter[r["team"]][1]:
+                starter[r.get("team")] = (g, _p_roles(r))
     qctx = {}
     for team, mates in by_team.items():
         s, w = mates[0]["season"], mates[0]["week"]
         tv = hist.team_recent(team, s, w)
         core = _core_roles(mates)
         rb = [m for m in mates if m["pos"] == "RB"]
-        car_den = sum(m["_f"]["_car"] * _num(m.get("p_play"), 1.0) for m in rb)
-        tgt_den = sum(m["_f"]["_tgt"] * _num(m.get("p_play"), 1.0) for m in mates)
-        best_c = max((m["_f"]["_car"] for m in rb if _num(m.get("p_play"), 1.0) >= AV.OUT_NOW_P), default=0.0)
+        car_den = sum(m["_f"]["_car"] * _p_roles(m) for m in rb)
+        tgt_den = sum(m["_f"]["_tgt"] * _p_roles(m) for m in mates)
+        best_c = max((m["_f"]["_car"] for m in rb if _p_roles(m) >= AV.OUT_NOW_P), default=0.0)
         best_t = defaultdict(float)
         for m in mates:
-            if _num(m.get("p_play"), 1.0) >= AV.OUT_NOW_P:
+            if _p_roles(m) >= AV.OUT_NOW_P:
                 best_t[m["pos"]] = max(best_t[m["pos"]], m["_f"]["_tgt"])
         for m in mates:
             f = m["_f"]
             # His share if he plays: his usage over the usage of those expected to play,
             # himself counted fully (the value is "if he plays").
-            pp = _num(m.get("p_play"), 1.0)
+            pp = _p_roles(m)
             cden = car_den - f["_car"] * pp + f["_car"]
             tden = tgt_den - f["_tgt"] * pp + f["_tgt"]
             csh = f["_car"] / cden if (m["pos"] == "RB" and cden > 0) else 0.0
@@ -959,11 +966,11 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
                      om_xpts_imp=xp * imp / 22.0, om_lead=1.0 if lead else 0.0,
                      # Only a stand-in for a row without the matrix's opp_x_imp (not an input).
                      om_opp_x_imp=(xc + xt) / max(tv["rb_car"] + tv["tgt"], 1.0) * imp)
-            # Conditional shares: when a core teammate is expected out (p_play < 0.5), his
+            # Conditional shares: when a core teammate is expected out (p_play_roles < 0.5), his
             # share in the games he played WITHOUT them, shrunk toward the pro-rata share
             # above by COND_K games (reports/own_model_study.json: a WR1 out moves +28% of
             # targets to the WR2 and +15% to the TE1, but slightly fewer to the RB1).
-            out_now = {o["_g"] for o in mates if o is not m and o["_g"] and _num(o.get("p_play"), 1.0) < AV.OUT_NOW_P
+            out_now = {o["_g"] for o in mates if o is not m and o["_g"] and _p_roles(o) < AV.OUT_NOW_P
                        and (o["_f"]["_tgt"] >= COND_CORE_TGT * tv["tgt"]
                             or (o["pos"] == "RB" and o["_f"]["_car"] >= COND_CORE_CAR * tv["rb_car"]))}
             cu = hist.cond_usage(m["_g"], team, s, w, out_now) if (out_now and m["_g"]) else {"n": 0}
@@ -1002,7 +1009,7 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
             # Event flags (evaluation subsets, never inputs): a WR1/WR2/TE1/RB1 teammate expected
             # out, and a new team (a trade or signing: under 3 of his last 16 games for this team,
             # some for another).
-            m["om_mate_out"] = 1.0 if any(o is not None and o is not m and _num(o.get("p_play"), 1.0) < AV.OUT_NOW_P
+            m["om_mate_out"] = 1.0 if any(o is not None and o is not m and _p_roles(o) < AV.OUT_NOW_P
                                           for o in core.values()) else 0.0
             m["om_newteam"] = _new_team(hist, m["_g"], team, s, w)
     for r in rows:

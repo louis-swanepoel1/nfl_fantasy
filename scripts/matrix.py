@@ -17,7 +17,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import re
 import os
 import statistics
 import sys
@@ -576,14 +575,17 @@ def hurt_this_week(ctx: Ctx, rows: list[dict], sleeper_players: dict, qb_field: 
     return n
 
 
-def merge_live_report(report: dict, sleeper_players: dict, id_map: dict) -> dict:
+def merge_live_report(report: dict, sleeper_players: dict, id_map: dict, reasons: dict | None = None) -> dict:
     """Live boards: {gsis: (report status, practice)} with Sleeper's current statuses merged in
     (in place). The nflverse report isn't out until Thursday/Friday, and game-day downgrades and
     inactives reach Sleeper first, so Sleeper's status counts for anyone the report doesn't list,
     or when it's more serious (Questionable on Friday, Out on Sunday). The practice status is kept.
     Stored in the report's terms (status.py): every status that rules him out this week (IR, PUP,
     NFI, suspended, COV, NA, DNR) is "Out", a string nobody has listed is "Questionable", and a
-    healthy word ("Active", "Probable", "Note") is no listing: it adds nothing."""
+    healthy word ("Active", "Probable", "Note") is no listing: it adds nothing.
+    reasons ({gsis: the nflverse line's reason}, in place): a status Sleeper raises drops that line's
+    reason, which is older than Sleeper's news, so his chance reads the pooled cell, not a reason cell
+    (reports/noninjury_review.md)."""
     for sid, sp in sleeper_players.items():
         g = id_map.get(sid)
         if not g:
@@ -592,17 +594,13 @@ def merge_live_report(report: dict, sleeper_players: dict, id_map: dict) -> dict
         new = AV.merge(old, sp.get("injury_status"))
         if AV.severity(new) > AV.severity(old):
             report[g] = (new, prac)
+            if reasons is not None:
+                reasons.pop(g, None)
     return report
 
 
-NON_INJURY = re.compile(r"not injury|\brest(?:ing)?\b|personal", re.I)
-
-
-def non_injury(reason: str | None) -> bool:
-    """A practice line's reason that is no injury: "Not injury related - resting player",
-    "- personal matter", "Rest", "Resting Veteran" (nflverse's practice_primary_injury). Illness
-    is not one: it is read like an injury."""
-    return bool(reason and NON_INJURY.search(reason))
+NON_INJURY = AV.NON_INJURY
+non_injury = AV.non_injury      # one reader of a report line's reason (status.py)
 
 
 def midweek_lines(report: dict, inj_rows: list, week: int, kickoffs: dict, now) -> set:
@@ -650,10 +648,11 @@ def rows_out_now(recent_players: dict, report: dict, pplay, absent) -> set:
     AV.OUT_NOW_P (Doubtful, Questionable after no practice). A player off the report who is
     missing games goes in with his chance of being back (`absent`: off_report_absences).
     recent_players: {gsis: his last stat row}; report: {gsis: (status, practice)};
-    pplay: features.PlayProbability."""
+    pplay: features.PlayProbability, read as teammates' roles read it (`p_roles`: the pooled cell, not
+    the reason split that prices his own chance; reports/research_noninjury_reasons.md, "Own chance only")."""
     def chance(g, last):
         st, pr = report.get(g, (None, None))
-        p = pplay.p(st, pr)
+        p = pplay.p_roles(st, pr)
         back = absent(g, last["team"]) if st is None and p >= AV.OUT_NOW_P else None
         return g, st, p if back is None else min(p, back)
     return AV.out_now(chance(g, last) for g, last in recent_players.items())
@@ -684,13 +683,14 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         if int(g["season"]) == s and int(g["week"]) == w:
             game_row[g["home_team"]] = (g, True)
             game_row[g["away_team"]] = (g, False)
-    report = {}
+    report, reasons = {}, {}
     for r in U.raw[s]["injuries"]:
         if int(r["week"]) == w:
             report[r["gsis_id"]] = (r["report_status"] or None, r["practice_status"] or None)
+            reasons[r["gsis_id"]] = F.reason_of(r)
     midweek = set()
     if live and sleeper_players:
-        merge_live_report(report, sleeper_players, U.id_map)
+        merge_live_report(report, sleeper_players, U.id_map, reasons)
         midweek = midweek_lines(report, U.raw[s]["injuries"], w,
                                 {t: kickoff_utc(g) for t, (g, _) in game_row.items()}, datetime.now(timezone.utc))
     if live and hasattr(U, "midweek_cleared"):
@@ -794,7 +794,11 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                                   U.pbp.get(s - 1, {}).get("rz")) or 0.0,
                "gl": _window_mean(U.pbp[s]["gl"], gsis, win, s, U.pbp.get(s - 1, {}).get("gl")) or 0.0,
                **_pfr_window(U, gsis, win, s),
-               "status": status, "practice": practice, "p_play": pplay.p(status, practice)}
+               "status": status, "practice": practice,
+               # His own chance reads the line's reason (rest vs injured); teammates' roles (own_model's
+               # shares, its QB starter) read p_play_roles, the pooled cell (PlayProbability.p_roles).
+               "p_play": pplay.p(status, practice, reasons.get(gsis) if practice else None),
+               "p_play_roles": pplay.p_roles(status, practice)}
         if gsis in midweek:
             row["practice_midweek"] = True       # a mid-week line, not read (midweek_lines)
         if status is None:
@@ -802,7 +806,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
             # not a healthy player (scripts/returns.py; point-in-time).
             back = absent(gsis, team)
             if back is not None:
-                row.update(status="IR (off report)", p_play=back)
+                row.update(status="IR (off report)", p_play=back, p_play_roles=back)
         if pos in SKILL:
             x = ctx.skill_week(prof, w)
             if not x:
@@ -849,6 +853,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                 capped = row["status"] == "IR (off report)" or (
                     live and status and status != _nflverse_status(U, s, w, gsis))
                 row["p_play"] = round(min(pf, row["p_play"]) if capped else pf, 3)
+                row["p_play_roles"] = round(min(pf, row["p_play_roles"]) if capped else pf, 3)
                 row["qb_pfield"] = row["p_play"]
         row = common(team, row)
         if pos in SKILL:
@@ -1278,7 +1283,7 @@ def training_rows(U: Universe, season: int, week: int) -> list[dict]:
     return rows
 
 
-PACK_KEYS = ("season", "week", "sleeper_id", "pos", "team", "name", "actual", "played", "p_play", "status",
+PACK_KEYS = ("season", "week", "sleeper_id", "pos", "team", "name", "actual", "played", "p_play", "p_play_roles", "status",
              "practice", "vol", "sleeper", "recent", "xfp", "rz", "gl", "implied", "opp_implied", "coach",
              "depth1", "depth3p", "short_rest", "wind", "cold", "dome", "committee", "model", "depth_rank",
              "yac", "broken", "drops", "li", "spread", "total", "opp_allowed", "vacated", "rec_out",

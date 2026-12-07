@@ -148,3 +148,5 @@ the reading was wrong.
 6. **More Thu/Fri evening builds.** The final report reaches Sleeper on Friday afternoon ET,
    and the 22:10 Friday build already follows it. An extra build would only narrow the window.
    Cost: Actions minutes; low value now that item 1 is done.
+
+Note (7 Dec 2026): since the reason split (`reports/research_noninjury_reasons.md` §5), an injured DNP with no status reads the split injury cell (0.32), not the pooled 0.70 quoted above.

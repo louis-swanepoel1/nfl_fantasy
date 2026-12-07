@@ -267,7 +267,7 @@ RB_INFLATED_JUMP = 0.10   # carry share at least this much over his usual (and 1
 # teammate is expected back this week. When he is out again (his gsis is in `out_now`,
 # or d.out_now set by the caller), that game is the current role and counts fully.
 # False keeps the old rule: every inflated-role game down-weighted. True needs the caller to set
-# d.out_now (matrix.week_rows: p_play < 0.5; build_board: out_now_from_statuses).
+# d.out_now (matrix.week_rows: rows_out_now, p_play_roles < 0.5; build_board: out_now_from_statuses).
 # On since 27 Nov 2026 for RB and WR, on the sound-and-not-harmful path (reports/own_model_exp2.json:
 # level pooled, not worse on the rows it changes); TE stays on the old rule (with the other
 # adopted TE changes it was worse, z -2.4).
