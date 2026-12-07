@@ -1,4 +1,8 @@
-# Fantasy Coach
+# NFL Fantasy Nerd
+
+## Our culture (owner, 7 Dec 2026; read it before any page, text or design choice)
+We are the friend who is an NFL fantasy nerd. People look back at the weeks just played, watch the current one, then ask what waivers improve them now, over the next two weeks and in the playoffs, and later start dreaming about next year. Our job is to make each of those choices easier with the few stats that had or have an effect, summarised and concise, never every stat we hold. Don't repeat a number already on screen unless it earns it; don't put everything everywhere. It should look good and flow the way a fantasy nerd thinks. When unsure, ask: does this stat change the decision? If not, leave it out.
+
 
 A phone-first helper for my Sleeper fantasy league. It reads league and NFL data, ranks my players, and flags the risks behind start/sit, waiver and trade calls. It never changes my lineup (Sleeper's API is read-only).
 
