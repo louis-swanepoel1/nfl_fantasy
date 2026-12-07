@@ -371,6 +371,19 @@ def check_export_inputs(pos: str, exp: dict) -> None:
                          f"refit it with the current code)")
 
 
+def check_export_penalty(pos: str, folder: Path) -> None:
+    """A new export's L2 must have been fitted with the position's L2 penalty multipliers (blend_model.L2_PENALTY,
+    recorded in L2.json's params): raises SystemExit otherwise, so an export fitted before a penalty change is never
+    committed as current. An export without an L2 member has nothing to check."""
+    import blend_model as BM
+    f = Path(folder) / "L2.json"
+    if not f.exists():
+        return
+    why = BM.export_penalty_problem(pos, json.loads(f.read_text()))
+    if why:
+        raise SystemExit(f"{pos}: the new export is refused: {why}: refit it with the current code")
+
+
 def ready(season: int, week: int, wf_dir: Path | None = None, e3: Path | None = None) -> dict:
     """Preflight: {pos: weeks to extend}. Raises SystemExit with the fix when a store is missing, fitted without
     the position's extra inputs, or the season isn't set up (frozen choices, RB family picks), before any download
@@ -482,6 +495,7 @@ def step(name: str, season: int, week: int, force: bool = False) -> dict:
             if got != (s, w + 1):
                 raise SystemExit(f"{p}: export as of {got}, not ({s}, {w + 1})")
             check_export_inputs(p, json.loads((MODELS / f"blend_{p}" / "export.json").read_text()))
+            check_export_penalty(p, MODELS / f"blend_{p}")
             check_wf_inputs(p)          # the store this run extended: one input design in every week
         rep = BL.Report()
         models, why = BL.load_models(list(POSITIONS), s, w + 1, rep)
@@ -611,6 +625,7 @@ def check_export(path: Path, pos: str, build=None) -> list[str]:
     BM.load(Path(path), build=None if build is None else (int(build[0]), int(build[1])), warnings=warn,
             expect={"pos": pos, "champion_version": "current"})
     check_export_inputs(pos, json.loads((Path(path) / "export.json").read_text()))
+    check_export_penalty(pos, Path(path))
     return warn
 
 

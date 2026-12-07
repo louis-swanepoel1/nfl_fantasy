@@ -385,10 +385,8 @@ def _calib(cal):
     return out
 
 
-# L2's per-column penalty multipliers (blendfix2 round, reports/blendfix2_round.md): a derived input of a rare event
-# whose registered form was fitted at a fraction of the one penalty ("free": lambda / 100). Every other column keeps
-# lambda. {pos: {column: multiplier}}.
-L2_PENALTY = {"WR": {"qd_x": 0.01}, "TE": {"qd_x": 0.01, "w15_x": 0.01}, "RB": {"rw15i_x": 0.01}}
+# L2's per-column penalty multipliers: one definition, blend_model.L2_PENALTY (the walk-forward tag records them).
+L2_PENALTY = BM.L2_PENALTY
 
 
 def l2_penalty(M, P, lam, pos=None):
@@ -410,7 +408,7 @@ def fit_l2(I, s, w):
     b, beta = E.lad(Z, y, wt, [pen], E.ridge(Z, y, wt, [4.0 * pen]))[0]
     params = {"lam": lam}
     if L2_PENALTY.get(I.pos):
-        params["penalty"] = {c: float(v) for c, v in sorted(L2_PENALTY[I.pos].items())}
+        params["penalty"] = BM.l2_penalty_of(I.pos)
     return {"kind": "linear", "b": float(b), "clip": E.CLIP, "cols": _prep_cols(M.cols, P, beta), "calib": None,
             "fit": {"rows": int(tr.sum()), "fit_week": w, "params": params}}
 
@@ -1389,7 +1387,7 @@ def extend(pos, s, w, root=None, wf_dir=None, I=None, force=False):
     st["weeks"][tag] = {"source": "extend", "export_sha256": sha, "rows": int(len(idx)),
                         "series": sorted(out)}
     if BM.INPUT_EXTRA.get(pos):                 # the week's own inputs tag (blend_model.wf_input_problem)
-        st["weeks"][tag]["inputs"] = {"extra": list(BM.INPUT_EXTRA[pos])}
+        st["weeks"][tag]["inputs"] = BM.input_tag(pos)
     _write_store(I, st)
     log(pos, s, w, "extended", len(idx), "rows", sorted(out))
     return st["weeks"][tag]
