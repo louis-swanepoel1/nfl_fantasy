@@ -163,3 +163,52 @@ Served move: mean −0.002, SD 0.018, largest 0.21. Leftover on wind-15+ starter
     merging and storing trains RB wrong silently.
 - **Docs:** CLAUDE.md's RB sentence matches the numbers (−0.003%, z −0.7; |effect| ≤ 0.07%; wind starters −3.1) and
   doesn't overstate them. The old line is archived in `rules_detail.md`.
+
+## Review of the review fixes (7 Dec 2026, commits 1321951..b2d1e50)
+
+**Verdict: ready after one small fix (R1).** Nothing here can move a served number by 0.5 points today.
+
+**What I re-ran**
+- Old vs new `column_guard`, every 2022–26 week from Week 3 (74 a position), with the profile of the 8 weeks before. It covered every column the RB, WR and TE exports guard today plus every derived input. Non-derived columns: **0 decisions differ**. The derived inputs differ only on the clean false trips the fix removes (RB `rqswt_x` 41, `rw15i_x` 49, `rqdt_x` 8, `rqdc_x` 7; WR 43/50/4; TE 12/52). Today's guarded derived inputs, RB `rqbdc_x` and `rqbdt_x`, are dense in all 74 weeks, so clean decisions there are identical. `colguard_replay.py` reproduces the round's table.
+- Matching is by the registry only (`BM.DERIVED_X[pos].get(c)`), never by prefix or suffix. `_null_base`, `_pending_rows` and the old-profile fallback are unchanged; their tests still bite.
+- Mutations of the rule, each failing `test_blend_derived`:
+  - rule removed: 38 of 39 fail;
+  - `DERIVED_WIDEN` 10: 13 fail;
+  - `DERIVED_MIN_EVENTS` 1000: 15 fail;
+  - `COL_INSIDE` 0: 13 fail;
+  - never dense: 1 fails (the dense test).
+- `gate.py --no-numpy`: 2404 tests OK (65 skipped).
+- `rankdrift_check --season 2026 --week 13`: RB, WR and TE all differ 0, with no warnings or fallback (everything served).
+- `tests.test_blendrb_rebuild`: 3 OK.
+- The saved state (`live_cache/blend_live_2026_13.json`) holds no store columns in `x`, so the guards can't be replayed on it. The history replay above stands in for it.
+
+**Broken derived columns: which are caught**
+
+Trips over 74 weeks, new rule / old rule. A flag stuck at 0 is upstream; for the QB-quality change that means `qb_good_delta` = 0.
+
+| Break | Sparse inputs (listing, swap, wind) | RB `rqbdc_x`/`rqbdt_x` (dense, guarded today) |
+|---|---|---|
+| sign flipped | caught when judged (flag 0..1 and level ≥ 0); better than old | not caught, old or new (symmetric bound and profile) |
+| level ×100 | caught in every judged week | 74 / 74 |
+| level ×3 | mostly missed (e.g. `rqswt_x` 0 / 62): the 2× hull admits it | 28–34 / 28–34 (same as old) |
+| flag stuck at 1 | 74 / 74 (dense, so the whole-week tests run) | 74 / 74 |
+| flag stuck at 0 | **0 / 74** (logged `events_unjudged`) | **0 / 74, old 74 / 74** |
+| NaN on event rows only | **0 / 74** (the null-share rise is under 0.3) | 74 / 74 |
+
+**R1 (fix): a dense derived input that collapses to all zeros now passes silently.** At `scripts/blend_live.py:591`, density is read from the live week (`sum(v != 0) < DERIVED_DENSE * len(vals)`). A broken all-zero `rqbdc_x` therefore counts as sparse. It then has 0 event rows, so it isn't judged (`events_unjudged`, log only), and the whole-week scale test that used to catch it (mean |x| 0) is skipped.
+
+Concrete case: `qb_good_delta` stuck at 0 for every row, a broken starter-quality join. The old guard tripped in 74 of 74 weeks; the new one trips in none. These are two of RB's 25 guarded columns today.
+
+Served effect is bounded:
+- L2's maximum |effect| at the clip is 0.51 + 0.28 points.
+- L2 is a third of the `later` mean (about 0.26 points).
+- It reaches `this_week` only through A4 (stack weight ≤ 0.26, about 0.2 points). L3's weight on it is 0.
+- Typical values (|x| ≤ 0.3) move a few hundredths.
+
+Fix: decide "dense" from the training profile, not the week. One way is to store each derived input's non-zero share in the column profile and read the whole-week tests when the profile is dense. Another is to trip a profile-dense derived input that has under `DERIVED_DENSE / 2` non-zero values while its fields are known. Add a test where WR `qbd_x` is all zeros on a dense profile.
+
+**N1 (note, no served effect today): silent loss of a sparse event is not caught.** A flag stuck at 0, NaN on event rows only, or level ×3 on the listing, swap or wind inputs is not caught, and the old guard did catch these. RB's coefficients on those inputs are tiny (|effect| ≤ 0.04 at the clip). WR's and TE's derived inputs are not column-guarded at all, old or new, because they aren't influential. Yet WR `qd_x` (L2 −0.09 a unit, up to 1.19 at the clip, half of WR's served mean) could move a Questionable WR's served number by about 0.6 if it dropped silently. TE `w15_x` could move it by about 0.33–0.44. That's an old gap, not this fix's: if those inputs gain weight, a flag-field check would cover it ("event share this week vs the profile's", trip at 0 when the profile's share is ≥ 5%).
+
+**`rebuild_rb --control` and `test_blendrb_rebuild`: sane.**
+- `control_diffs` reports a series absent for the week instead of `max()` of nothing.
+- The new test runs in the numpy job: a numpy skip fails that job, and the module is listed in `OFFLINE_TESTS`.
