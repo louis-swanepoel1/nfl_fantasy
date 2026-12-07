@@ -689,9 +689,10 @@ class Driver(unittest.TestCase):
             self.skipTest("numpy not installed (the deploy gate)")
         import blend_model as BM
         extra = list(BM.INPUT_EXTRA["WR"])
+        rb = list(BM.INPUT_EXTRA["RB"])                    # RB's derived inputs (blend RB round)
 
         def mat(nan_share, cols=None):
-            cols = cols or ["a"] + extra
+            cols = cols or ["a"] + extra + rb
             X = np.ones((10, len(cols)))
             X[: int(10 * nan_share), 1] = np.nan          # the first extra column
             return SimpleNamespace(X=X, ci={c: i for i, c in enumerate(cols)})
@@ -707,8 +708,11 @@ class Driver(unittest.TestCase):
             run(mat(0.6))
         self.assertIn("mostly empty", str(e.exception))
         with self.assertRaises(SystemExit) as e:
-            run(mat(0.0, ["a"] + extra[1:]))
+            run(mat(0.0, ["a"] + extra[1:] + rb))
         self.assertIn("lacks the input columns", str(e.exception))
+        with self.assertRaises(SystemExit) as e:
+            run(mat(0.0, ["a"] + extra))                       # RB's derived columns missing
+        self.assertIn("RB matrix lacks", str(e.exception))
 
     def test_every_train_blend_call_uses_the_job_matrix(self):
         calls = []
@@ -854,7 +858,9 @@ class Driver(unittest.TestCase):
         import blend_model as BM
         cols = list(BM.INPUT_EXTRA["WR"]) + ["a"]
         TW.check_export_inputs("WR", {"columns": cols})
-        TW.check_export_inputs("RB", {"columns": ["a"]})
+        TW.check_export_inputs("RB", {"columns": list(BM.INPUT_EXTRA["RB"]) + ["a"]})
+        with self.assertRaises(SystemExit):
+            TW.check_export_inputs("RB", {"columns": ["a"]})     # RB's derived inputs (blend RB round)
         with self.assertRaises(SystemExit) as e:
             TW.check_export_inputs("WR", {"columns": cols[1:]})
         self.assertIn(cols[0], str(e.exception))

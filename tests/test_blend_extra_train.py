@@ -35,14 +35,19 @@ class ExtraInputs(unittest.TestCase):
         for pos in ("WR", "TE"):
             keep = TB.m1_columns(inputs(pos, cols))
             self.assertEqual([cols[j] for j in keep], ["a", "b", "c", "d"])      # the old set, in matrix order
-        self.assertEqual(TB.m1_columns(inputs("RB", cols)), list(range(len(cols))))   # RB reads every column
+        self.assertEqual(TB.m1_columns(inputs("RB", cols)), list(range(len(cols))))   # RB: every store column
+        rb = cols + list(BM.INPUT_EXTRA["RB"])          # RB's derived inputs (blend RB round): not in M1 either
+        self.assertEqual(TB.m1_columns(inputs("RB", rb)), list(range(len(cols))))
 
     def test_matrix_and_walk_forward_file_must_carry_them(self):
         extra = list(BM.INPUT_EXTRA["WR"])
         cols = ["a"] + extra
         TB.check_inputs(inputs("WR", cols, {"inputs": {"extra": extra}}))
         TB.check_inputs(inputs("WR", cols, None))                      # no file yet: the matrix is checked
-        TB.check_inputs(inputs("RB", ["a"], {}))                       # nothing extra at RB
+        rb = list(BM.INPUT_EXTRA["RB"])                                # RB's derived inputs (blend RB round)
+        TB.check_inputs(inputs("RB", ["a"] + rb, {"inputs": {"extra": rb}}))
+        with self.assertRaises(TB.WalkForwardGap):
+            TB.check_inputs(inputs("RB", ["a"], {}))                   # RB's old file and matrix: rebuild
         with self.assertRaises(TB.WalkForwardGap):
             TB.check_inputs(inputs("WR", ["a"] + extra[1:], {"inputs": {"extra": extra}}))
         with self.assertRaises(TB.WalkForwardGap) as e:
@@ -63,7 +68,9 @@ class ExtraInputs(unittest.TestCase):
         with self.assertRaises(TB.WalkForwardGap) as e:
             TB.check_inputs(inputs("WR", cols, st))
         self.assertIn("2026|13", str(e.exception))
-        TB.check_inputs(inputs("RB", ["a"], {"weeks": {"2026|13": {"source": "extend"}}}))   # RB reads none
+        rb = {"extra": list(BM.INPUT_EXTRA["RB"])}
+        with self.assertRaises(TB.WalkForwardGap):          # RB reads its derived inputs too (blend RB round)
+            TB.check_inputs(inputs("RB", ["a"] + rb["extra"], {"inputs": rb, "weeks": {"2026|13": {"source": "extend"}}}))
 
     def test_extend_tags_each_week_with_its_inputs(self):
         import numpy as np

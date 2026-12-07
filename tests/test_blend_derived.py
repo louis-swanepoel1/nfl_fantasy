@@ -32,8 +32,8 @@ class Registry(unittest.TestCase):
                 self.assertNotIn(n, (a, b))
 
     def test_adopted_forms(self):
-        """The forms adopted in the blendfix2 round (reports/blendfix2_round.md): changing one needs a new test
-        and a new evaluation."""
+        """The forms adopted in the blendfix2 round (reports/blendfix2_round.md) and, at RB, the blend RB round
+        (reports/blendrb_round.md): changing one needs a new test and a new evaluation."""
         self.assertEqual(BM.DERIVED_X, EXPECTED)
 
     def test_penalties_are_the_registered_ones(self):
@@ -45,10 +45,39 @@ class Registry(unittest.TestCase):
         for pos, d in TB.L2_PENALTY.items():
             self.assertTrue(set(d) <= set(BM.DERIVED_X[pos]))
 
-    def test_no_derived_input_at_rb(self):
-        """RB's members are pooled with WR and TE in H5 on the columns all three matrices share: a derived input at
-        RB too would join that pool (the RB forms were level, reports/blendfix2_round.md)."""
-        self.assertNotIn("RB", BM.DERIVED_X)
+    def test_rb_forms_are_rb_only(self):
+        """RB's derived inputs (blend RB round, reports/blendrb_round.md) carry their own levels: the listing and the
+        QB change by expected carries and expected targets separately, the swapped QB by targets, wind 15+ by the
+        implied total. Their names are RB-only, so H5 (the columns all three matrices share, minus WR's and TE's extra
+        inputs) never sees them and its pin is unchanged."""
+        rb = BM.DERIVED_X["RB"]
+        self.assertEqual({n: spec[1] for n, spec in rb.items()},
+                         {"rqdc_x": "om_xcar_cq", "rqdt_x": "om_xtgt_cq", "rqbdc_x": "om_xcar_cq",
+                          "rqbdt_x": "om_xtgt_cq", "rqswt_x": "om_xtgt_cq", "rw15i_x": "implied"})
+        self.assertFalse(set(rb) & (set(BM.INPUT_EXTRA["WR"]) | set(BM.INPUT_EXTRA["TE"])))
+        self.assertEqual(BM.INPUT_EXTRA["RB"], tuple(rb))          # only derived inputs at RB: nothing new stored
+        try:
+            import train_blend as TB
+        except ImportError:
+            self.skipTest("numpy")
+        base = ["a", "b", "c"]
+        common = TB.h5_columns({"RB": base + list(rb), "WR": base + list(BM.INPUT_EXTRA["WR"]),
+                                "TE": base + list(BM.INPUT_EXTRA["TE"])})
+        self.assertEqual(common, base)
+
+    def test_rb_row_values(self):
+        """An RB row: the listing scaled by carries and targets, wind 15+ by the implied total, the QB change by
+        carries and targets, the swapped QB by targets."""
+        row = {"a_rep_qd": 1.0, "om_xcar_cq": 12.0, "om_xtgt_cq": 3.0, "wind": 16.0, "implied": 24.5,
+               "qb_good_delta": -0.25, "q_swap": 1.0}
+        got = {n: BM.derived_value(row, "RB", n) for n in BM.DERIVED_X["RB"]}
+        self.assertEqual(got, {"rqdc_x": 12.0, "rqdt_x": 3.0, "rqbdc_x": -3.0, "rqbdt_x": -0.75, "rqswt_x": 3.0,
+                               "rw15i_x": 24.5})
+        calm = dict(row, wind=14.0, a_rep_qd=0.0, q_swap=0.0)
+        self.assertEqual(BM.derived_value(calm, "RB", "rw15i_x"), 0.0)
+        self.assertEqual(BM.derived_value(calm, "RB", "rqdc_x"), 0.0)
+        self.assertIsNone(BM.derived_value(dict(row, wind=None), "RB", "rw15i_x"))
+        self.assertIsNone(BM.derived_value(dict(row, **{BM.NEUTRAL_GAME: True}), "RB", "rw15i_x"))
 
     def test_not_stored_in_the_champion_group(self):
         sys.path.insert(0, str(ROOT / "tests"))
@@ -186,6 +215,41 @@ class GuardsUnreadReport(unittest.TestCase):
         self.assertEqual([c for c, *_ in det["null_jumps"]], ["qbd_x"])
 
 
+def _rb_rows(flag=None, wind=8.0, qbd=0.0, derive=True):
+    rows = [{"pid": f"p{i}", "sleeper_id": f"s{i}", "a_rep_qd": flag, "om_xcar_cq": 8.0 + i * 0.1,
+             "om_xtgt_cq": 2.0 + i * 0.01, "qb_good_delta": qbd, "q_swap": 0.0, "wind": wind, "implied": 22.0}
+            for i in range(N)]
+    return BM.derive(rows, "RB") if derive else rows
+
+
+class GuardsRB(unittest.TestCase):
+    """The same guard rule at RB (blend RB round): the listing's and the wind's forms are read only where the report
+    or the forecast is known; the QB change's are read on every row."""
+    PROF = {"rqdc_x": [0.3, 1.0, 0.0, 9.0, 0.0], "rw15i_x": [0.5, 1.0, 0.0, 25.0, 0.0],
+            "rqbdc_x": [0.0, 0.1, -2.0, 2.0, 0.0]}
+
+    def _m(self):
+        return type("M", (), {"pos": "RB", "exp": {"guards": {"inputs": {"cols": self.PROF}, "columns": {"cols": {}}}}})()
+
+    def test_unread_report_and_forecast_pass(self):
+        rows = _rb_rows(flag=None, wind=None)
+        self.assertTrue(all(r["rqdc_x"] is None and r["rw15i_x"] is None for r in rows))
+        ok, det = BL.input_guard(self._m(), rows, W)
+        self.assertTrue(ok, det)
+
+    def test_broken_rb_input_trips(self):
+        rows = _rb_rows(flag=0.0, derive=False)                 # the report read, never derived
+        ok, det = BL.input_guard(self._m(), rows, W)
+        self.assertFalse(ok)
+        self.assertIn("rqdc_x", [c for c, *_ in det["null_jumps"]])
+
+    def test_qb_change_read_on_every_row(self):
+        rows = _rb_rows(flag=0.0, qbd=None)
+        ok, det = BL.input_guard(self._m(), rows, W)
+        self.assertFalse(ok)
+        self.assertEqual([c for c, *_ in det["null_jumps"]], ["rqbdc_x"])
+
+
 class NeutralGame(unittest.TestCase):
     """Review S2: a neutral game (the later weeks) carries no event of this week's: its derived inputs are missing
     (the training fill, an average game); this week's and next week's rows keep theirs."""
@@ -319,8 +383,11 @@ class QBLean(unittest.TestCase):
 
 EXPECTED = {"WR": {"qd_x": ("a_rep_qd", "om_xpts_cq", None), "qbd_x": ("qb_good_delta", "om_xpts_cq", None),
                    "qsw_x": ("q_swap", "om_xpts_cq", None), "w15_x": ("wind", "om_xpts_cq", 15.0)},
-            "TE": {"qd_x": ("a_rep_qd", "om_xpts_q", None), "w15_x": ("wind", "om_xpts_q", 15.0)}}
-PENALTY = {"WR": {"qd_x": 0.01}, "TE": {"qd_x": 0.01, "w15_x": 0.01}}
+            "TE": {"qd_x": ("a_rep_qd", "om_xpts_q", None), "w15_x": ("wind", "om_xpts_q", 15.0)},
+            "RB": {"rqdc_x": ("a_rep_qd", "om_xcar_cq", None), "rqdt_x": ("a_rep_qd", "om_xtgt_cq", None),
+                   "rqbdc_x": ("qb_good_delta", "om_xcar_cq", None), "rqbdt_x": ("qb_good_delta", "om_xtgt_cq", None),
+                   "rqswt_x": ("q_swap", "om_xtgt_cq", None), "rw15i_x": ("wind", "implied", 15.0)}}
+PENALTY = {"WR": {"qd_x": 0.01}, "TE": {"qd_x": 0.01, "w15_x": 0.01}, "RB": {"rw15i_x": 0.01}}
 
 
 if __name__ == "__main__":
