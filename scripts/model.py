@@ -1812,7 +1812,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                             and (inp.now or datetime.now(timezone.utc)) >= g["kickoff"] + GAME_LENGTH},
                 # Every team's kickoff, so a starter whose game is under way uses his points so far.
                 kickoffs={t: g["kickoff"] for (t, w), g in d.games.items() if w == wk and g.get("kickoff")},
-                now=inp.now or datetime.now(timezone.utc))
+                now=inp.now or datetime.now(timezone.utc),
+                # Slots and AutoSub settings: every team's starter who may sit is covered from its bench.
+                league=inp.league)
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Matchup odds unavailable ({type(e).__name__}: {e})")
     # Fantasy league playoff, bye and title odds (scripts/league_sim.py).
