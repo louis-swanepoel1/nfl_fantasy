@@ -257,6 +257,9 @@ def helps_this_week(ctx: Ctx, team: str | None, wk: int, avail: dict, tm: dict, 
 
 
 def _utc(x) -> datetime | None:
+    """An ISO time (or a datetime) as a datetime; None for nothing."""
+    if not x:
+        return None
     return datetime.fromisoformat(x.replace("Z", "+00:00")) if isinstance(x, str) else x
 
 
@@ -1547,10 +1550,6 @@ STREAM_CHAIN = 3            # stream claims stacked on the same drop
 FA_EDGE = 0.5               # a free agent within this of the best claim this week is taken instead (certain, free)
 PIVOT_SHARE_CAP = 0.4       # a rest-of-season K/DEF bid never uses more than this share of FAAB left
 GAME_LENGTH = timedelta(hours=4)   # a game is over this long after kickoff (as the Wrap's "4+ hours old")
-
-
-def _utc(x: str | None) -> datetime | None:
-    return datetime.fromisoformat(x.replace("Z", "+00:00")) if x else None
 
 
 def switch_run(mine: dict, tm: dict | None) -> dict | None:
