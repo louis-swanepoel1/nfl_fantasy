@@ -383,7 +383,7 @@ class Page(unittest.TestCase):
             "text": {"#week #compare": ["Your lineup", "Starters", "Bench", "Close call",
                                         "Game script · shootout", "Injuries around him · teammates out", "QB Goff"],
                      "#about #benchmark": ["WR this season: ours 5.22 pts error vs Sleeper 5.33 (2.1% better)",
-                                           "QB: we use Sleeper's number", "our own QB model is 4.1% less accurate so far"],
+                                           "QB: we use Sleeper's number", "our QB model is 4.1% less accurate so far"],
                      "#waivers #adds": ["Tampa Bay Buccaneers", "Drop"],
                      "#waivers #spikes": ["Players to gamble on", "Jack Bech", "Snap share 72% last game, up from 51%",
                                           "beat their level over the next 4 games 70% of the time"],
