@@ -275,14 +275,16 @@ NOISE_IF_BACK_ONLY = True
 NOISE_IF_BACK_ONLY_POS = ("RB", "WR")
 
 
-def out_now_from_statuses(inp, d: "Data", hurt=()) -> set:
+def out_now_from_statuses(inp, d: "Data", hurt: dict | None = None) -> set:
     """Rule 3's out_now for the board, by the one definition (status.out_now): gsis ids of players
     whose status this week rules them out or is Doubtful (Sleeper's statuses live; the nflverse
     report in a replay), plus, live, players no longer on the team they last played for this season
     (traded or released: gone for good; the `gone` argument).
-    hurt: gsis ids for whom hurt_pending holds (hurt_pending_gsis): Sleeper's Out is left over from
-    the game, not a ruling, so they are not out for their teammates' roles or the gamble list's
-    "key mate out" (reports/research_teammate_doubt.md, the leak)."""
+    hurt: {gsis: chance} for whom hurt_pending holds (hurt_pending_gsis): Sleeper's Out is left over from
+    the game, not a ruling, so they count by that chance (status.likely_out(None, p): out under
+    OUT_NOW_P), as matrix.rows_out_now reads them for the matrix rows (reports/research_teammate_doubt.md,
+    the leak; one reading per build, review 7 Dec 2026)."""
+    hurt = hurt or {}
     if getattr(inp, "injury_source", None) == "sleeper":
         entries, moved = [], set()
         idm = getattr(inp, "id_map", None) or getattr(d, "id_map", None) or {}
@@ -299,8 +301,7 @@ def out_now_from_statuses(inp, d: "Data", hurt=()) -> set:
             g = idm.get(sid) or sp.get("gsis_id")
             if not g:
                 continue
-            if g not in hurt:
-                entries.append((g, sp.get("injury_status"), None))
+            entries.append((g, None, hurt[g]) if g in hurt else (g, sp.get("injury_status"), None))
             if g in last and (nflverse_team(sp.get("team")) if sp.get("team") else None) != last[g][1]:
                 moved.add(g)
         return AV.out_now(entries, gone=moved)
@@ -1326,11 +1327,11 @@ def _shows_healthy(p: dict) -> bool:
     return player_in_doubt(p)
 
 
-def hurt_pending_gsis(ctx: Ctx, inp: Inputs) -> set:
-    """gsis ids of players hurt_pending holds for on this build's values (p_basis "hurt", chance above 0):
-    model.out_now_from_statuses skips them (their Out is left over from the game)."""
+def hurt_pending_gsis(ctx: Ctx, inp: Inputs) -> dict:
+    """{gsis: his chance} for players hurt_pending holds for on this build's values (p_basis "hurt", chance
+    above 0): model.out_now_from_statuses reads them by that chance (their Out is left over from the game)."""
     idm = getattr(getattr(inp, "matrix", None), "id_map", None) or getattr(inp, "id_map", None) or {}
-    return {idm[pid] for pid, v in (getattr(ctx, "matrix_values", None) or {}).items()
+    return {idm[pid]: v["p_play"] for pid, v in (getattr(ctx, "matrix_values", None) or {}).items()
             if isinstance(v, dict) and hurt_pending(v) and idm.get(pid)}
 
 

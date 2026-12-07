@@ -21,7 +21,7 @@ Adopted: the hurt-pending mix on the small-win path (+1.15% on the targeted rows
   - `matrix.hurt_returns` and `hurt_chances` compute the hurt family's chance before the rows are built, for RB/WR/TE. A forced mate is skipped.
   - `rows_out_now` and `vacated` read that chance with `status.likely_out(None, p)`, and the row's `p_play_roles` is the chance.
   - The hook (`hurt_this_week`) uses the same Returns object and the same chances.
-  - `model.out_now_from_statuses(inp, d, hurt)` skips hurt-pending players (`hurt_pending_gsis`). To allow that, `build_board` now runs the pregame and live matrix passes before setting `d.out_now`; nothing in between reads either.
+  - `model.out_now_from_statuses(inp, d, hurt)` reads hurt-pending players by their chance (`hurt_pending_gsis`: {gsis: p}; `status.likely_out(None, p)`, as `rows_out_now`; review 7 Dec 2026, first wired as a skip). To allow that, `build_board` now runs the pregame and live matrix passes before setting `d.out_now`; nothing in between reads either.
 - Page: the "shown as if he sits" wording and `row_assumes` are gone. The "If X sits · plays" line stays (`index.html`, `smoke.mjs`, `test_page`).
 
 ## Tests (`tests/test_with_without.py`)
@@ -29,7 +29,7 @@ Adopted: the hurt-pending mix on the small-win path (+1.15% on the targeted rows
 - Board: hurt-pending and Questionable mates; ruled out (p 0) and locked teams unchanged; mixed once on a shared Ctx; the card's line and the mix share one what-if run; the switch off.
 - `build_board` on the fixture league: the row, lineup, `sim.matchup_block` and `league_sim.league_block` all read 15.18, and next week reads the card's p_back.
 - Next week: mixing by p_back; the cache stores what-ifs, and a fast build gives the same values as a full build; a fast build with no copy warns.
-- Leak: `rows_out_now` and `vacated` by chance; `out_now_from_statuses` skips a hurt-pending player; a live `week_rows` gives `p_play_roles`, out_now and `rec_out` by the chance, and a forced "sits" ignores it.
+- Leak: `rows_out_now` and `vacated` by chance; `out_now_from_statuses` reads a hurt-pending player by his chance; a live `week_rows` gives `p_play_roles`, out_now and `rec_out` by the chance, and a forced "sits" ignores it.
 - Each rule broken on purpose fails a test:
   - `mix` returning today;
   - no this-week mix, or no next-week mix;

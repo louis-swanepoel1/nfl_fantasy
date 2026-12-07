@@ -2,7 +2,7 @@
 A player gets "if he sits / if he plays" numbers when a teammate with 20%+ of the targets or 40%+ of the carries
 is Questionable, Doubtful or hurt-pending, and (phase 2, 7 Dec 2026, reports/research_teammate_doubt.md) his
 row's number is their chance-weighted mix (with_without.mix, model.teammate_doubt_mix / next_doubt_mix), and
-the hurt-pending leak is fixed (matrix.hurt_chances; model.out_now_from_statuses skips hurt-pending players).
+the hurt-pending leak is fixed (matrix.hurt_chances; model.out_now_from_statuses reads hurt-pending players by chance).
     python -m unittest tests.test_with_without -v
 """
 import copy
@@ -377,14 +377,17 @@ class Leak(unittest.TestCase):
         self.assertEqual(matrix.vacated(d, report, 5, {"m": 0.6})["AAA"][2], [])
         self.assertEqual(matrix.vacated(d, report, 5, {"m": 0.3})["AAA"][2], ["m"])
 
-    def test_out_now_from_statuses_skips_hurt_pending(self):
+    def test_out_now_from_statuses_reads_hurt_pending_by_chance(self):
         sp = {"s1": {"team": "AAA", "injury_status": "Out"}, "s2": {"team": "AAA", "injury_status": "Out"}}
         inp = SimpleNamespace(injury_source="sleeper", sleeper_players=sp, id_map={"s1": "A", "s2": "B"}, week=5)
         d = SimpleNamespace(by_team_week={("AAA", 4): [{"player_id": "A"}, {"player_id": "B"}]})
         self.assertEqual(model.out_now_from_statuses(inp, d), {"A", "B"})
-        self.assertEqual(model.out_now_from_statuses(inp, d, {"A"}), {"B"})
+        # By his chance, as matrix.rows_out_now reads it (status.likely_out(None, p)): one rule per build (review).
+        self.assertEqual(model.out_now_from_statuses(inp, d, {"A": 0.6}), {"B"})
+        self.assertEqual(model.out_now_from_statuses(inp, d, {"A": 0.3}), {"A", "B"})
         ctx = SimpleNamespace(matrix_values={"s1": {"p_basis": "hurt", "p_play": 0.46}, "s2": {"p_play": 0.0}})
-        self.assertEqual(model.hurt_pending_gsis(ctx, inp), {"A"})
+        self.assertEqual(model.hurt_pending_gsis(ctx, inp), {"A": 0.46})
+        self.assertEqual(model.out_now_from_statuses(inp, d, model.hurt_pending_gsis(ctx, inp)), {"A", "B"})
 
     def test_week_rows_live_mates_read_his_chance(self):
         """A live pass with a hurt-pending receiver ("9", DDD, Sleeper's left-over Out): his row's p_play_roles is
