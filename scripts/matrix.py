@@ -575,14 +575,17 @@ def hurt_this_week(ctx: Ctx, rows: list[dict], sleeper_players: dict, qb_field: 
     return n
 
 
-def merge_live_report(report: dict, sleeper_players: dict, id_map: dict) -> dict:
+def merge_live_report(report: dict, sleeper_players: dict, id_map: dict, reasons: dict | None = None) -> dict:
     """Live boards: {gsis: (report status, practice)} with Sleeper's current statuses merged in
     (in place). The nflverse report isn't out until Thursday/Friday, and game-day downgrades and
     inactives reach Sleeper first, so Sleeper's status counts for anyone the report doesn't list,
     or when it's more serious (Questionable on Friday, Out on Sunday). The practice status is kept.
     Stored in the report's terms (status.py): every status that rules him out this week (IR, PUP,
     NFI, suspended, COV, NA, DNR) is "Out", a string nobody has listed is "Questionable", and a
-    healthy word ("Active", "Probable", "Note") is no listing: it adds nothing."""
+    healthy word ("Active", "Probable", "Note") is no listing: it adds nothing.
+    reasons ({gsis: the nflverse line's reason}, in place): a status Sleeper raises drops that line's
+    reason, which is older than Sleeper's news, so his chance reads the pooled cell, not a reason cell
+    (reports/noninjury_review.md)."""
     for sid, sp in sleeper_players.items():
         g = id_map.get(sid)
         if not g:
@@ -591,6 +594,8 @@ def merge_live_report(report: dict, sleeper_players: dict, id_map: dict) -> dict
         new = AV.merge(old, sp.get("injury_status"))
         if AV.severity(new) > AV.severity(old):
             report[g] = (new, prac)
+            if reasons is not None:
+                reasons.pop(g, None)
     return report
 
 
@@ -685,7 +690,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
             reasons[r["gsis_id"]] = F.reason_of(r)
     midweek = set()
     if live and sleeper_players:
-        merge_live_report(report, sleeper_players, U.id_map)
+        merge_live_report(report, sleeper_players, U.id_map, reasons)
         midweek = midweek_lines(report, U.raw[s]["injuries"], w,
                                 {t: kickoff_utc(g) for t, (g, _) in game_row.items()}, datetime.now(timezone.utc))
     if live and hasattr(U, "midweek_cleared"):

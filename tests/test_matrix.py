@@ -402,6 +402,95 @@ class ReasonSplit(unittest.TestCase):
         self.assertEqual({k: own[k] for k in keys}, {k: pooled[k] for k in keys})
         self.assertNotEqual(te(fx._rows(0.3))["om_cond_n"], pooled["om_cond_n"])   # the field matters
 
+    def _team_hist(self):
+        """A full team: WR1 10 targets, WR2 6, TE 4, RB1 15 carries, RB2 5, QB1 starting every game;
+        the WR1 and RB1 miss weeks 8-11 (conditional games). QB2 has never started."""
+        import own_model as OM
+        from test_own_model import _sched, _stat
+        pw = []
+        for w in range(1, 12):
+            pw += [_stat("wr2", "WR", w, 6), _stat("te", "TE", w, 4), _stat("rb2", "RB", w, 2, 5),
+                   _stat("qb1", "QB", w, att=35)]
+            if w < 8:
+                pw += [_stat("wr1", "WR", w, 10), _stat("rb1", "RB", w, 3, 15)]
+        return OM.History({2026: pw}, _sched())
+
+    @staticmethod
+    def _team_rows(p_split, roles=None):
+        """Week 12 rows; p_split is the own chance of WR1, RB1 and QB1 (QB2 0.45, the rest 1.0), and
+        roles, when given, their p_play_roles."""
+        rows = []
+        for g, pos in (("wr1", "WR"), ("wr2", "WR"), ("te", "TE"), ("rb1", "RB"), ("rb2", "RB"),
+                       ("qb1", "QB"), ("qb2", "QB")):
+            r = {"season": 2026, "week": 12, "pos": pos, "team": "T0", "gsis": g,
+                 "p_play": p_split if g in ("wr1", "rb1", "qb1") else (0.45 if g == "qb2" else 1.0)}
+            if pos == "QB":
+                r["qb_start"] = 1.0
+            if roles is not None and g in ("wr1", "rb1", "qb1"):
+                r["p_play_roles"] = roles
+            rows.append(r)
+        return rows
+
+    def test_every_role_read_takes_the_roles_field(self):
+        """Every row's om_* inputs (RB pair, WR pair, TE, two qb_start QBs) are those of the pooled
+        chance when the own chance reads the injured cell: the QB starter (QB1 0.6 vs QB2 0.45, not
+        0.3), the carry and target denominators, the lead back and lead receiver (OUT_NOW_P), his own
+        share's denominator, the conditional out set and the mate-out flag (reports/noninjury_review.md)."""
+        import own_model as OM
+
+        def run(rows):
+            return {r["gsis"]: {k: v for k, v in r.items() if k.startswith("om_")}
+                    for r in OM.add_fields(rows, self._team_hist())}
+        pooled = run(self._team_rows(0.6))
+        split = run(self._team_rows(0.3, roles=0.6))
+        self.assertEqual(set(pooled), {"wr1", "wr2", "te", "rb1", "rb2", "qb1", "qb2"})
+        for g in pooled:
+            self.assertTrue(pooled[g], g)
+            self.assertEqual(split[g], pooled[g], g)
+        # The field matters: at 0.3 for roles too, QB2 starts (a new QB), RB2 and WR2 lead.
+        low = run(self._team_rows(0.3))
+        self.assertEqual(pooled["wr2"]["om_newqb"], 0.0)
+        self.assertEqual(low["wr2"]["om_newqb"], 1.0)
+        self.assertEqual((pooled["rb2"]["om_lead"], low["rb2"]["om_lead"]), (0.0, 1.0))
+        self.assertEqual((pooled["wr2"]["om_lead"], low["wr2"]["om_lead"]), (0.0, 1.0))
+
+    def test_capped_qb_chance_caps_the_roles_field(self):
+        """matrix.week_rows' QB branch: qb_avail's chance, capped by the table's when Sleeper's status is
+        newer, sets p_play from the own chance and p_play_roles from the pooled one."""
+        import inspect
+        src = inspect.getsource(M.week_rows)
+        self.assertIn('row["p_play"] = round(min(pf, row["p_play"]) if capped else pf, 3)', src)
+        self.assertIn('row["p_play_roles"] = round(min(pf, row["p_play_roles"]) if capped else pf, 3)', src)
+
+    def test_offline_readers_of_roles_read_the_roles_field(self):
+        """Offline research readers of "out for roles" (rule 3's teammates, the expected QB starter) read
+        p_play_roles, falling back to p_play (training rows built before the field)."""
+        for f, line in (("own_model_study.py", 'float(r.get("p_play_roles", r["p_play"])) < 0.5'),
+                        ("def_newqb_eval.py", 'r.get("p_play_roles", r.get("p_play"))')):
+            src = (Path(M.__file__).parent / f).read_text()
+            self.assertIn(line, src, f)
+            self.assertNotIn('float(r["p_play"]) < 0.5', src, f)
+            self.assertNotIn('float(r.get("p_play") or 1.0)', src, f)
+
+    def test_a_status_raised_by_sleeper_drops_the_stale_reason(self):
+        """merge_live_report: when Sleeper's status is more serious than the nflverse line, that line's
+        reason is stale (Sleeper's news is newer) and the pooled cell is read; a status Sleeper doesn't
+        raise keeps the reason."""
+        report = {"g1": (None, self.DNP), "g2": ("Questionable", self.DNP), "g3": (None, self.DNP)}
+        reasons = {"g1": self.REST, "g2": "Hamstring", "g3": self.REST}
+        M.merge_live_report(report, {"s1": {"injury_status": "Questionable"}, "s2": {"injury_status": "Questionable"},
+                                     "s3": {"injury_status": None}}, {"s1": "g1", "s2": "g2", "s3": "g3"}, reasons)
+        self.assertEqual(report["g1"], ("Questionable", self.DNP))
+        self.assertNotIn("g1", reasons)                      # raised: the reason no longer picks a cell
+        self.assertEqual(reasons, {"g2": "Hamstring", "g3": self.REST})
+        pp = self.table()
+        self.assertEqual(pp.p("Questionable", self.DNP, reasons.get("g1")), pp.p("Questionable", self.DNP))
+        # week_rows passes its reasons to the merge.
+        import inspect
+        self.assertIn("merge_live_report(report, sleeper_players, U.id_map, reasons)", inspect.getsource(M.week_rows))
+        # Without reasons the merge works as before.
+        self.assertEqual(M.merge_live_report({}, {"s1": {"injury_status": "Out"}}, {"s1": "g1"}), {"g1": ("Out", None)})
+
     def test_week_rows_serves_own_and_roles_fields(self):
         import inspect
         src = inspect.getsource(M.week_rows)

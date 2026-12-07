@@ -966,7 +966,7 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
                      om_xpts_imp=xp * imp / 22.0, om_lead=1.0 if lead else 0.0,
                      # Only a stand-in for a row without the matrix's opp_x_imp (not an input).
                      om_opp_x_imp=(xc + xt) / max(tv["rb_car"] + tv["tgt"], 1.0) * imp)
-            # Conditional shares: when a core teammate is expected out (p_play < 0.5), his
+            # Conditional shares: when a core teammate is expected out (p_play_roles < 0.5), his
             # share in the games he played WITHOUT them, shrunk toward the pro-rata share
             # above by COND_K games (reports/own_model_study.json: a WR1 out moves +28% of
             # targets to the WR2 and +15% to the TE1, but slightly fewer to the RB1).
