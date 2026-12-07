@@ -42,7 +42,7 @@ class ExtraInputs(unittest.TestCase):
     def test_matrix_and_walk_forward_file_must_carry_them(self):
         extra = list(BM.INPUT_EXTRA["WR"])
         cols = ["a"] + extra
-        TB.check_inputs(inputs("WR", cols, {"inputs": {"extra": extra}}))
+        TB.check_inputs(inputs("WR", cols, {"inputs": BM.input_tag("WR")}))
         TB.check_inputs(inputs("WR", cols, None))                      # no file yet: the matrix is checked
         rb = list(BM.INPUT_EXTRA["RB"])                                # RB's derived inputs (blend RB round)
         TB.check_inputs(inputs("RB", ["a"] + rb, {"inputs": {"extra": rb}}))
@@ -61,7 +61,7 @@ class ExtraInputs(unittest.TestCase):
         the extra columns. Each week entry carries its own tag, so such a week is named and the file refused."""
         extra = list(BM.INPUT_EXTRA["WR"])
         cols = ["a"] + extra
-        tagged = {"extra": extra}
+        tagged = BM.input_tag("WR")
         st = {"inputs": tagged, "weeks": {"2026|11": {"inputs": tagged}, "2026|12": {"inputs": tagged}}}
         TB.check_inputs(inputs("WR", cols, st))
         st["weeks"]["2026|13"] = {"source": "extend", "rows": 9}          # what older code writes
@@ -75,7 +75,7 @@ class ExtraInputs(unittest.TestCase):
     def test_extend_tags_each_week_with_its_inputs(self):
         import numpy as np
         written = []
-        st = {"inputs": {"extra": list(BM.INPUT_EXTRA["WR"])}, "series": {}, "weeks": {}}
+        st = {"inputs": BM.input_tag("WR"), "series": {}, "weeks": {}}
         M = SimpleNamespace(test=lambda s, w: np.array([True]))
         I = SimpleNamespace(pos="WR", M=M, store=lambda: st, wf_file=lambda: Path("/x/WR.json.gz"))
         spec = {"kind": "plain", "series": "E4"}
@@ -87,7 +87,7 @@ class ExtraInputs(unittest.TestCase):
                 mock.patch.object(TB.BM, "apply_spec", lambda *a: 2.0), \
                 mock.patch.object(TB, "_write_store", lambda I, s: written.append(s)):
             TB.extend("WR", 2026, 13, I=I)
-        self.assertEqual(written[0]["weeks"]["2026|13"]["inputs"], {"extra": list(BM.INPUT_EXTRA["WR"])})
+        self.assertEqual(written[0]["weeks"]["2026|13"]["inputs"], BM.input_tag("WR"))
         self.assertIsNone(BM.wf_input_problem(written[0], "WR"))
 
     def test_column_guard_keeps_them_where_influential(self):

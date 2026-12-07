@@ -41,7 +41,7 @@ def main(pos, mat, new_wf, old_file, until=None):
     if not f.exists():
         old = json.loads(gzip.decompress(Path(old_file).read_bytes()))
         st = {"format": TB.WF_FORMAT, "pos": pos, "series": {}, "weeks": {}, "params": old["params"],
-              "inputs": {"extra": list(TB.BM.INPUT_EXTRA.get(pos, ()))}}
+              "inputs": TB.BM.input_tag(pos)}
         new_wf.mkdir(parents=True, exist_ok=True)
         f.write_bytes(TB._dump_store(st))
     TB.check_coverage = _coverage_no_matrix_rule
