@@ -97,3 +97,106 @@ Most of the swing comes from set starters who are **Out**. Before, they counted 
   - `team_dist` and `live_dist` covers.
 - Making `attach_covers` a no-op fails 8 tests; ignoring `sub_share` fails 4.
 - `tests/test_league_sim.py` now expects the cover in later weeks: an Out starter counts half, plus his cover in the other half.
+
+# Phase 2: the last-resort cover is a free agent (Dec 2026)
+Phase 1 left a starter with no bench cover at 0 in the draws where he sits. That hit QB, K and DEF hardest, because teams carry no backup there, and real managers add someone from waivers. Phase 2 makes the best free agent the cover of last resort.
+
+## The rule
+A starter with no eligible bench cover is covered by the best free agent who fits his slot (`lineup.can_start`) and can still be added before his game.
+- **Who counts as a free agent** (`sim.top_free_agents`): a player we value who is on no roster, sound (`status.sub_sound`), with his game still to come.
+- **Addable before his game** (`waivers.addable_before`): the rule `helps_this_week` applies.
+  - It is read from the board's waiver timing.
+  - With daily waivers, he can be claimed at a run before his kickoff, or added free on his game day after that day's run.
+- **Timing against the starter:** the free agent's game must kick off no earlier than the starter's, because the manager adds him on the news. If the starter is ruled out now, a free agent from any game still to come will do.
+- **One per starter:** each free agent covers at most one starter of a team.
+- **His share** is `sim.FA_COVER_SHARE` = 0.32 of the draws where the starter sits.
+
+Where it applies:
+- `sim.fa_cover_plan` and `attach_covers(..., free_agents)`;
+- `matchup_block`, for every team;
+- `league_sim.covered_moments`, `best_lineup`, `team_dist` and `live_dist`, with the pool built in `league_block`.
+
+Approximations:
+- The league odds treat a free agent as addable until his game kicks off, which matches this league's daily runs.
+- Later weeks use today's pool and values.
+- A free agent may cover starters on more than one team. That is deliberate: two teams rarely need him in the same draw.
+
+## Why the share is 0.32, not the bench's 0.92 (`research_odds_cover.py fa-share`)
+The sample is last week's starters who sat, were still on the roster, and whose NFL team played (2023–26, Sleeper lineups and transactions).
+
+| roster had an eligible player who played | n | replaced by an add after the first kickoff | replaced from the roster | left in (0 points) |
+|---|---|---|---|---|
+| yes | 163 | 15% | 79% | 7% |
+| no | 50 | **32% (SE 7%)** | 16% (also 0 points) | 52% |
+
+- When a bench player was available, 93% of these starters were replaced. That matches 1 − `lineup_dnp_factor`, so the method checks out.
+- With no bench cover, only about a third of managers make the waiver add.
+- Split by group: QB/K/DEF 36% (n 28), RB/WR/TE 27% (n 22).
+- A free agent replaced the starter in only 15% of the cases where a bench player was available. So the free agent stays a last resort: he covers only when there is no bench cover, not whenever he projects better.
+
+## Calibration (294 matchups, 2023–26 Weeks 2–14; 60 in 2026)
+This run changes two things from phase 1:
+- **Point-in-time rosters and pool.** A week's rosters are those at its first kickoff: Sleeper's final rosters with that week's later adds and drops undone. The pool is every player we value who is on none of them. The pre-news lineups are picked from those rosters too.
+- **Kickoffs** come from `games.csv`.
+
+Phase 1's own numbers move a little as a result. They appear below as "phase 1".
+
+Diffs are after − before (negative is better), with z in brackets.
+
+| pre-news lineups vs | head-to-head Brier | log loss | median Brier | 2026 head-to-head | 2026 median |
+|---|---|---|---|---|---|
+| today's matchup path | −0.0020 (−1.11) | −0.0047 (−1.17) | −0.0001 (−0.07) | −0.0025 (−0.57) | −0.0012 (−0.46) |
+| today's league-odds path | −0.0004 (−0.51) | −0.0012 (−0.64) | −0.0009 (−1.38) | +0.0011 (**+0.48**) | +0.0007 (+0.50) |
+| phase 1 | −0.0006 (−1.15) | −0.0015 (−1.25) | −0.0008 (−2.18) | −0.0026 (−1.82) | +0.0004 (+0.67) |
+
+| final lineups vs | head-to-head Brier | median Brier | 2026 head-to-head | 2026 median |
+|---|---|---|---|---|
+| today's matchup path | −0.0005 (−0.23) | +0.0006 (+0.46) | −0.0004 (−0.05) | −0.0009 (−0.30) |
+| phase 1 | −0.0006 (−1.00) | −0.0003 (−0.89) | −0.0025 (−1.64) | +0.0006 (+1.08) |
+
+**Team-mean bias** (projected − actual, points a team):
+
+| lineups | today's matchup path | today's league-odds path | phase 1 | phase 2 |
+|---|---|---|---|---|
+| pre-news | −4.2 | −7.7 | −6.9 | **−6.4** |
+| final | −4.5 | | −7.1 | **−6.6** |
+
+On average 6.6 starters per matchup get a free-agent cover.
+
+**Reading the results:**
+- **Not harmful anywhere.** Against both of today's paths, every z in the harmful direction is at most +0.5, pooled and 2026.
+- **Phase 1's flaw is gone.** Its 2026 head-to-head was z +1.93 against the league-odds path; it is now +0.48.
+- **Better than phase 1 pooled:** median Brier z −2.2, head-to-head z −1.2.
+- **The bias recovers only part of the way:** 0.5 points of phase 1's 2.7-point fall. It is still below today's matchup path (−4.2), because only 32% of managers make the add.
+- **The bench's share (0.92) would score better** (head-to-head z −1.7 against the matchup path, bias −5.3), but it contradicts the measured behaviour. It is also over +1 on 2026's median Brier (+1.02 against the league-odds path and +1.08 against phase 1). The fitted 0.32 is kept.
+- The rest of the bias is not from covers. Even today's matchup path is 4 points low, so it is a level question for the model's means, not this rule.
+
+## Live effect: Week 13 of 2026, before kickoff
+Same saved files as phase 1, 20,000 draws.
+
+| matchup | win % before → phase 1 → phase 2 | means (mine/theirs) |
+|---|---|---|
+| **Questionable at Best (11) v 8** | 51.3 → 63.5 → **57.9** | 117.2/116.0 → 114.9/102.8 → 115.3/108.2 |
+| 1 v 6 | 87.9 → 86.3 → 83.0 | 130.9/90.1 → 123.2/86.8 → 126.4/92.7 |
+| 4 v 7 | 47.3 → 47.0 → 47.1 | 111.1/114.9 → 110.2/114.3 → 110.7/114.6 |
+| 9 v 12 | 93.2 → 93.3 → 93.3 | 113.8/68.4 → 113.7/67.4 → 113.8/67.9 |
+
+- In 11 v 8, beat-the-median is 79.9 → 80.6 → 79.4 for us and 78.5 → 63.1 → 68.5 for them.
+- Burrow (Questionable, 61%, no bench QB) is now covered by the best addable free-agent QB, Bryce Young (18.8), in 32% of the draws where he sits.
+- 2 v 3 is left out: that side was rebuilt differently from phase 1's run.
+
+## Tests
+`tests/test_odds_cover.py` has two new classes, `FreeAgentCover` and `FreeAgentLeagueOdds`. They check:
+- a free agent is used only when there is no bench cover;
+- the share comes from params;
+- slot fit;
+- timing: never once his game has kicked off, and from an earlier game only when the starter is ruled out now;
+- one free agent per starter, never a rostered player;
+- `waivers.addable_before`;
+- `matchup_block`'s pool;
+- `best_lineup` (bye, locked team, the bench first) and `live_dist`.
+
+Breaking the rule on purpose fails tests:
+- the free agent disabled in `attach_covers`: 6 fail;
+- disabled in `covered_moments`: 3 fail;
+- letting the free agent override the bench: 1 fails.
