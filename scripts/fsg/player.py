@@ -226,18 +226,20 @@ DERIVED = {
     ("st", "_dropbacks"): _lin((1, "attempts"), (1, "sacks_suffered")),
 }
 BASE: dict = {}            # derived product field -> the published field it weights
-WTAG: dict = {}            # derived product field (tag, name) -> the source of its weight
 
 
 def _wavg(tag, pos, fields, weight, wtag=None):
-    """Rates for published per-game averages, pooled with their natural volume as the weight."""
+    """Rates for published per-game averages, pooled with their natural volume as the weight. The weight is the
+    average's own source's or S1's (decision 13 reads a product as its own source's: S1 is published with every
+    game); a weight from a third source would need F_DEPS to read it, so it is refused."""
     wtag = wtag or tag
+    if wtag not in (tag, "st"):
+        raise ValueError(f"{tag} {fields}: a weight from {wtag} (a third source) is not read by decision 13")
     out = []
     for f in fields.split():
         d = f"_{f}_x_{weight}"
         DERIVED[(tag, d)] = _prod(f, wtag, weight)
         BASE[d] = f
-        WTAG[(tag, d)] = wtag
         out.append((SRC[tag][1] + f, pos, (tag, d), (wtag, weight)))
     return out
 
@@ -345,7 +347,7 @@ N_COLS = {f"p_{name}_{w}": f"{KEY_NAMES[kj]}_{w}_n" for name, _p, _a, _b, kj, _k
 NF, NR, NK, NT = len(FIELDS), len(RATE_IX), len(KEYS), len(TAGS)
 _BY_TAG = {t: [(i, f) for i, (tg, f) in enumerate(FIELDS) if tg == t] for t in TAGS}
 # decision 13: the other sources each quantity reads (S1 is published with the game by definition)
-F_DEPS = [frozenset({tg, WTAG.get((tg, f), tg)} - {"st"}) for tg, f in FIELDS]
+F_DEPS = [frozenset({tg} - {"st"}) for tg, _f in FIELDS]     # a product's weight is its own source's or S1's
 R_DEPS = [F_DEPS[a] | F_DEPS[b] for _n, _p, a, b, _kj, _k in RATE_IX]
 K_DEPS = [frozenset({nt} - {"st"}) | F_DEPS[di] | (F_DEPS[ni] if ni is not None else frozenset())
           for nt, ni, di in KEY_IX]

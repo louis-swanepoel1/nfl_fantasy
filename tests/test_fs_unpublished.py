@@ -31,22 +31,22 @@ def compute(facts, rows, feats, table="pw"):
 LATE, EARLY = ("AAA", "BBB"), ("CCC", "DDD")      # the late game's sources trail; the early game's are out
 
 
-def unpub_facts(late_snaps_w3=False, late_w2_known=None, absent=()):
-    """2025 weeks 1-4, two games a week: CCC v DDD at 17:00 and AAA v BBB at 20:00 UTC (Sunday), six WRs a team.
-    Stats for weeks 1-3 everywhere; snap counts for weeks 1-2, and week 3 only for the early game unless
+def unpub_facts(late_snaps_w3=False, late_w2_known=None, absent=(), n=4, same_ko=False):
+    """2025 weeks 1-n (n = 4 by default), two games a week: CCC v DDD at 17:00 and AAA v BBB at 20:00 UTC (Sunday),
+    six WRs a team. Stats for weeks 1 to n-1 everywhere; snap counts for every one but week n-1's late game unless
     `late_snaps_w3` (the live state after Sunday's late games: nflverse has the stats, not yet the snaps).
     `late_w2_known`: the late game's week-2 snaps known that week instead of week 2 (a lagged file). `absent`:
-    (pid, week) pairs with no snap record in a game whose snaps are out."""
+    (pid, week) pairs with no snap record in a game whose snaps are out. `same_ko`: both games kick off at 20:00."""
     f = FS.Facts(stamps={2025: "unpub"})
     sched, st, sn = [], [], []
-    for w in range(1, 5):
+    for w in range(1, n + 1):
         day = dt.datetime(2025, 9, 7, tzinfo=dt.timezone.utc) + dt.timedelta(days=7 * (w - 1))
-        for (home, away), hour in ((EARLY, 17), (LATE, 20)):
+        for (home, away), hour in ((EARLY, 20 if same_ko else 17), (LATE, 20)):
             gid = f"2025_{w:02d}_{away}_{home}"
             ko = (day + dt.timedelta(hours=hour)).strftime("%Y-%m-%dT%H:%M:%SZ")
             sched.append({"known": (2025, w), "utc": ko, "season": 2025, "week": w, "game_id": gid, "home": home,
                           "away": away, "kickoff_utc": ko})
-            if w == 4:
+            if w == n:
                 continue
             for team in (home, away):
                 for i in range(6):
@@ -54,7 +54,7 @@ def unpub_facts(late_snaps_w3=False, late_w2_known=None, absent=()):
                     k = {"known": (2025, w), "pid": pid, "team": team, "game_id": gid, "season": 2025, "week": w,
                          "position": "WR"}
                     st.append(dict(k, targets=i + w, receptions=i, receiving_yards=10 * i, fantasy_points_ppr=i + w))
-                    if (pid, w) in absent or (w == 3 and (home, away) == LATE and not late_snaps_w3):
+                    if (pid, w) in absent or (w == n - 1 and (home, away) == LATE and not late_snaps_w3):
                         continue
                     kn = (2025, late_w2_known) if (w == 2 and (home, away) == LATE and late_w2_known) else (2025, w)
                     sn.append(dict(k, known=kn, offense_snaps=40 + 5 * w + i, offense_pct=round(0.1 * w + 0.05 * i, 2)))
@@ -225,3 +225,131 @@ class TestTeamWindows(unittest.TestCase):
         p = self.prot(self.facts(pfr_late_w3=True, hole_w2=True))
         self.assertAlmostEqual(p["t_prot_prs_rate_l1"], 4 / 32, places=4)
         self.assertAlmostEqual(p["t_prot_prs_rate_l4"], (2 + 4) / 64, places=4)   # week 2 left out, not shifted
+
+
+class TestRulesPinned(unittest.TestCase):
+    """One synthetic case per rule of decision 13 (fsg/player.py) and decision 1 (fsg/team.py) that the guard
+    round's review found no test would notice breaking (reports/nextweek_guard_review.md, S3)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.feats = registry().by("player", "pw")
+
+    def row(self, f, week, pid="00-AAA2"):
+        r = [x for x in unpub_rows(f, week) if x["pid"] == pid]
+        return compute(f, r, self.feats)[0]
+
+    def test_l4_finds_four_games_behind_an_unpublished_one(self):
+        """UNPUB_SPARE: weeks 1-5 played, week 5's snaps not out. l4 reads weeks 1-4 (four games), not the three
+        published games among the last four played."""
+        p = self.row(unpub_facts(n=6), 6)
+        self.assertEqual(p["p_snap_l4_n"], 4)
+        self.assertAlmostEqual(p["p_snap_offense_pct_l4"], (0.2 + 0.3 + 0.4 + 0.5) / 4, places=4)
+        self.assertEqual(p["p_games_l4_n"], 4)
+        self.assertEqual(p["p_targets_l1"], 2 + 5)                     # S1's last game is week 5
+
+    def test_half_life_windows_neither_decay_nor_add_an_unpublished_game(self):
+        """h2/h4 masking: the decayed snap count behind the per-snap rates reads week 2 at weight 1 and week 1 at d,
+        as if week 3 were no snap game, not one more decay step."""
+        p = self.row(unpub_facts(), 4)
+        for w, hl in (("h2", 2.0), ("h4", 4.0)):
+            d = 0.5 ** (1 / hl)
+            self.assertAlmostEqual(p[f"p_den_snap_offense_snaps_{w}_n"], 52 + d * 47, places=3)
+            self.assertAlmostEqual(p[f"p_targets_per_snap_{w}"], (4 + d * 3) / (52 + d * 47), places=4)
+
+    def test_a_rate_whose_numerator_source_is_unpublished(self):
+        """R_DEPS reads both sides: drops (PFR) over targets (S1). Week 5's PFR line isn't out: l1 and l4 read the
+        last games PFR has published, as the drops count does."""
+        f = unpub_facts(n=6)
+        pc = [dict(k, receiving_drop=1, receiving_broken_tackles=0, receiving_int=0)
+              for k in ({x: r[x] for x in ("known", "pid", "team", "game_id", "season", "week")}
+                        for r in f.rows("player_stats"))
+              if not (k["week"] == 5 and k["team"] in LATE)]
+        f.add("pfr_rec", "lag1", pc)
+        p = self.row(f, 6)
+        self.assertAlmostEqual(p["p_drop_rate_l1"], 1 / (2 + 4), places=4)                  # week 4
+        self.assertAlmostEqual(p["p_drop_rate_l4"], 4 / (3 + 4 + 5 + 6), places=4)          # weeks 1-4
+        self.assertEqual(p["p_pfr_rec_l4_n"], 4)
+        q = self.row(f, 6, "00-CCC2")                                                      # its week 5 is out
+        self.assertAlmostEqual(q["p_drop_rate_l1"], 1 / (2 + 5), places=4)
+
+    def test_a_game_sharing_the_last_batchs_kickoff_is_not_published(self):
+        """`published` asks for a record of a game kicking off *after* it: a game at the same kickoff as the
+        source's newest published one has not been caught up past (`>`, not `>=`), so it shifts rather than
+        reading as a hole."""
+        f = unpub_facts(same_ko=True)
+        v = FS.AsOf(f, 2025, 4)
+        self.assertTrue(v.published("snaps", "2025_03_DDD_CCC"))
+        self.assertFalse(v.published("snaps", "2025_03_BBB_AAA"))
+        self.assertAlmostEqual(self.row(f, 4)["p_snap_offense_pct_l1"], 0.3)
+
+    def test_opponent_windows_shift_too(self):
+        """fsg/team.py D_UNPUB: the target mix a defense allowed reads the opposing offence's play-by-play. Week 5's
+        late game isn't in it yet: l4 reads the defense's last four published games (weeks 1-4), not weeks 2-5
+        with week 5 left out."""
+        f = unpub_facts(n=6)
+        ts, pb = [], []
+        for g in f.rows("schedule"):
+            if g["week"] == 6:
+                continue
+            for team, opp in ((g["home"], g["away"]), (g["away"], g["home"])):
+                k = {"known": (2025, g["week"]), "team": team, "opp": opp, "game_id": g["game_id"], "season": 2025,
+                     "week": g["week"]}
+                ts.append(dict(k, attempts=30, sacks_suffered=2, carries=20))
+                if not (g["week"] == 5 and team in LATE):
+                    pb.append(dict(k, tgt=10, tgt_deep=g["week"], tgt_loc_n=10, tgt_left=5, tgt_ay=80, tgt_ay_n=10))
+        f.add("team_stats", "game", ts)
+        f.add("pbp_team", "game", pb)
+        feats = [x for x in registry().by("team_def", "tw") if "d_tmix_deep_sh_l4" in x.names]
+        g = [x for x in f.rows("schedule") if x["week"] == 6 and x["home"] == "AAA"][0]
+        row = {"season": 2025, "week": 6, "team": "AAA", "opp": "BBB", "game_id": g["game_id"],
+               "kickoff_utc": g["kickoff_utc"]}
+        p = compute(f, [row], feats, "tw")[0]
+        self.assertAlmostEqual(p["d_tmix_deep_sh_l4"], (1 + 2 + 3 + 4) / 40, places=4)
+        self.assertEqual(p["d_tmix_n_s"], 40)
+
+    def test_a_weight_from_a_third_source_is_refused(self):
+        """F_DEPS reads a product field as its own source's: its weight is its own source's or S1's (published with
+        every game). A weight from a third source would make decision 13 read the field wrong, so it is refused
+        (the review's breakage "F_DEPS without the weight's source" changed nothing: no field had one)."""
+        FS.discover()
+        P = sys.modules["fsg_player"]
+        n = len(P.DERIVED)
+        with self.assertRaises(ValueError):
+            P._wavg("nc", P.WT, "avg_cushion", "offense_snaps", "sn")
+        self.assertEqual(len(P.DERIVED), n)                                  # refused before anything is added
+
+
+class TestFreshness(unittest.TestCase):
+    """fs_build decision 5: a late source read through its last published games must not go quiet. Each source's
+    lag behind the stats' newest played games is measured; one missing a game played more than STALE_DAYS ago is
+    stale, logged and worded for the page."""
+
+    def test_lag_measured_against_the_stats(self):
+        import fs_build as B
+        f = unpub_facts()
+        late = dt.datetime(2025, 9, 21, 20, tzinfo=dt.timezone.utc)          # week 3's late game, snaps not out
+        fresh = B.freshness(f, now=late + dt.timedelta(days=2), sources=["snaps", "player_stats", "usage_ep"])
+        self.assertEqual(fresh["snaps"], {"last": (2025, 3), "behind": 1, "days": 2.0, "stale": False})
+        self.assertEqual(fresh["player_stats"]["behind"], 0)
+        self.assertEqual(fresh["usage_ep"]["last"], None)                     # nothing at all: every game behind
+        self.assertEqual(fresh["usage_ep"]["behind"], 6)
+        self.assertEqual(B.stale_warnings(fresh), ["Expected-points usage: no update for 16 days (nothing this "
+                                                   "season). The new model reads its older games, so its inputs "
+                                                   "from this source are out of date."])
+        old = B.freshness(f, now=late + dt.timedelta(days=B.STALE_DAYS + 1), sources=["snaps"])
+        self.assertTrue(old["snaps"]["stale"])
+        self.assertEqual(B.stale_warnings(old), ["Snap counts: no update for 9 days (newest: Week 3). The new model "
+                                                 "reads its older games, so its inputs from this source are out of "
+                                                 "date."])
+        self.assertTrue(any("STALE snaps" in x for x in B.fresh_lines(old)))
+        caught = B.freshness(unpub_facts(late_snaps_w3=True), now=late + dt.timedelta(days=30), sources=["snaps"])
+        self.assertEqual((caught["snaps"]["behind"], caught["snaps"]["stale"]), (0, False))
+
+    def test_one_line_per_source_name(self):
+        import fs_build as B
+        v = {"last": (2026, 11), "behind": 16, "days": 12.0, "stale": True}
+        lines = B.stale_warnings({"pfr_pass": v, "pfr_rush": dict(v, days=13.4), "pfr_rec": v,
+                                  "snaps": dict(v, stale=False)})
+        self.assertEqual(lines, ["PFR advanced stats: no update for 13 days (newest: Week 11). The new model reads "
+                                 "its older games, so its inputs from this source are out of date."])
