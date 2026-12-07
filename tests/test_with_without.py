@@ -406,5 +406,82 @@ class Leak(unittest.TestCase):
         self.assertEqual(forced[g8]["rec_out"], none[g8]["rec_out"])
 
 
+
+class BuildBoardMix(unittest.TestCase):
+    """build_board on the fixture league: a hurt-pending receiver ("9", DDD, chance 0.46) with a 30% target share;
+    his teammate "8" (on my roster) is 16.1 if he sits, 14.1 if he plays. The row, the lineup, matchup odds and
+    league odds read 15.18 (0.46 x 14.1 + 0.54 x 16.1); next week reads the mate's ros.p_back. matrix.live is the
+    only fake; everything between it and the board is the served code."""
+
+    def board(self, mix=True):
+        import sim
+        import league_sim
+        import spikes
+        inp = fixtures.inputs()
+        inp.matrix = SimpleNamespace(id_map=dict(fixtures.GSIS), f=None)
+        inp.matchups = [{"roster_id": 1, "matchup_id": 1}]
+        inp.matchups_by_week = {5: inp.matchups}
+        inp.rosters = inp.waiver["rosters"]
+        g9 = fixtures.GSIS["9"]
+
+        def live(U, s, w, spl, only=None, force=None):
+            out = {}
+            for pid in fixtures.PLAYERS:
+                if only is not None and pid not in only:
+                    continue
+                h = (14.1 if force and None in force.values() else 16.1) if pid == "8" else 12.0
+                out[pid] = {"healthy": h, "mean": h, "own": h, "value": h, "p_play": 1.0, "base": 10.0,
+                            "intercept": 9.0, "design": "x", "factors": []}
+                if pid == "9":
+                    out[pid].update(p_play=0.46, value=5.52, p_basis="hurt")
+            return out, {"rows": 1, "choice": {}, "importance": {}}
+        real = spikes.team_shares
+        seen = {}
+
+        def shares(d, team, week):
+            r = dict(real(d, team, week))
+            if team == "DDD":
+                r[g9] = (0.3, 0.0)
+            return r
+
+        def record(name):
+            def f(*a, **k):
+                seen[name] = a[2]
+                return {}
+            return f
+        ctx = model.Ctx(inp)
+        with mock.patch.object(matrix, "live", live), mock.patch.object(spikes, "team_shares", shares), \
+                mock.patch.object(WW, "MIX", mix), mock.patch.object(sim, "matchup_block", record("matchup")), \
+                mock.patch.object(league_sim, "league_block", record("odds")):
+            b = model.build_board(inp, ctx)
+        return b, ctx, seen
+
+    def test_row_lineup_and_odds_read_the_mix(self):
+        b, ctx, seen = self.board()
+        P = {p["id"]: p for p in b["players"]}
+        self.assertEqual(ctx.matrix_values["8"]["value"], 15.18)
+        self.assertEqual((P["8"]["exp_pts"], P["8"]["healthy_pts"], P["8"]["mean_pts"]), (15.2, 15.2, 15.2))
+        self.assertIn("8", [s["player_id"] for s in b["lineup"]])
+        self.assertEqual(seen["matchup"]["8"]["value"], 15.18)
+        self.assertEqual(seen["odds"]["8"]["value"], 15.18)
+        self.assertEqual(P["9"]["exp_pts"], 5.5)                        # the mate's own row is his own
+        self.assertEqual([(w["if_sits"], w["if_plays"]) for w in P["8"]["with_without"]], [(16.1, 14.1)])
+        pb = ctx.next_values["8"]["mate_mix"][0]["chance"]               # the card's p_back for Week 6
+        card = wk_p_back(P["9"], 6)
+        self.assertEqual(round(pb, 2), card)
+        self.assertEqual(ctx.next_values["8"]["healthy"], round(pb * 14.1 + (1 - pb) * 16.1, 2))
+
+    def test_switch_off_serves_the_sits_number(self):
+        b, ctx, seen = self.board(mix=False)
+        P = {p["id"]: p for p in b["players"]}
+        self.assertEqual(P["8"]["exp_pts"], 16.1)
+        self.assertEqual(seen["odds"]["8"]["value"], 16.1)
+
+
+def wk_p_back(p, w):
+    from weekkeys import wk_get
+    return wk_get((p.get("ros") or {}).get("p_back"), w)
+
+
 if __name__ == "__main__":
     unittest.main()
