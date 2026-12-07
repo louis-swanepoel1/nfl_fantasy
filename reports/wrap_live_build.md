@@ -1,0 +1,69 @@
+# The Wrap during the week under way: build side (7 Dec 2026)
+
+Phase 1 of the owner's Wrap redesign (`BACKLOG.md` §3, "The Wrap is about the week under way, and shows what hit"; structure B with A's per-stat pips and verdict colours). Build side only: `board.json` data. The page comes in a later job.
+
+## The switch
+- `build_board.wrap_week(schedule, now)` → `(week, under_way)`. From a week's first kickoff until 4 hours after its last game, the Wrap's week is that week (`under_way` True). Before the first kickoff it is `last_finished_week`, as before.
+- `build_board.live_wrap_inputs` sets `inputs.wrap_live_week` when the board's week is under way, and fetches what the block needs (below).
+- `model.build_board` calls `wrap_live.attach` after the matchup odds and ranges are set (so a locked player's published range is on his row). It sets:
+  - **before the first kickoff:** `board.wrap` = the finished week's wrap, unchanged;
+  - **from the first kickoff:** `board.wrap = {"season", "week": this week, "live": {...}, "prev": <the finished week's wrap>}`.
+- The finished week's wrap is still built by `wrap.build` every build as before (experiments, challengers, scorecard, the challenger log), so nothing stops when the page stops showing it. `wrap.prev` keeps it reachable.
+- Readers of the finished wrap use `wrap_live.finished(board["wrap"])` (either shape). `suggestions.py` does (`_finished_wrap`). **`index.html` still reads `b.wrap` directly** (`renderWrap`, and the accuracy table in How this works at `b.wrap.accuracy`). During a week under way the current page would show an empty wrap and no benchmark table, so the page job must land in the same PR or before this one is deployed.
+- Every other league member's board gets its own `live` block: `league_boards.team_inputs` copies the inputs. The ledger's per-player suggestions and the pre-kickoff matchup odds cover the owner's roster only. Other teams' lineup calls therefore name no change for a locked player, and `win_prob_before` is null.
+
+## Sources (point-in-time or nothing)
+- **Points:** Sleeper's live matchup `players_points`, which is league scoring. For a player who has no matchup entry, his stat line is scored on the league's `scoring_settings` (`actuals.score`: Sleeper stat keys × settings, the reader for Sleeper lines; `model.total_points` reads nflverse rows).
+- **Stat lines:** Sleeper weekly stats, `/stats/nfl/{season}/{week}`, refetched every build (`LIVE_LINES_AGE` 120 s; `build_board.live_lines`, standard library, cached in `.cache`). Earlier weeks come from `actuals.week_stats(final=True)`, now fetched once into `inputs.prior_lines` and shared with the keepers' season points. A fetch failure adds the warning "This week's stat lines unavailable … the Wrap shows points only", and the block still builds.
+- **Pre-kickoff numbers:** the board row of a locked player. That row is the prediction ledger's entry when it was published before kickoff (`model.use_published`: `exp_pts`, `healthy_pts`, `mean_pts`, `p_play`, `range`), else the pre-kickoff recompute (`matrix.live_pregame`). The source is recorded in `pre.source`.
+- **Our suggestion:** the ledger entry's `suggested` for a player whose game has kicked off. For a game to come, the board's current plan. A locked player with no ledger entry is unknown, and no call is claimed for him.
+- **Expected volume:** `matrix.live` now adds `vol = {snap: snap4, tgt: exp_targets, car: om_xcar, td: om_td}` to each values entry. For a locked team that is the `pregame_values` entry (statuses before kickoff). Rates come from his own earlier games this season (Sleeper lines): catch rate (5+ targets), yards per target and per carry. QB, K and DEF stats are judged against his per-game average.
+- **Pre-kickoff matchup odds:** the ledger's `decisions.matchup` when it was published before the week's first kickoff (owner's board only).
+
+## Rules
+- **State:** `final` from kickoff + 3h30 (`model.GAME_LENGTH`), `live` after kickoff, `to come` before, `bye` with no game. A game to come has `pts: null`.
+- **Verdict** (final games only): above p90 `over`, below p10 `under`, else `hit` (both ends inclusive). `band` is `middle` inside p25–p75 and `edge` elsewhere in the range (A's colours). A player who played and was in doubt is judged on the range if he plays (`range.plays`).
+- **Stats against expected** (`stats[]`; skill positions: snaps, targets, receptions, carries (a receiver only with some or 1+ expected), yards, TDs; QB: snaps, passes, pass yards, pass TDs, INTs, rush yards; K: tries, field goals, extra points; DEF: sacks, INTs, fumbles, points allowed). A stat has a `gap` (`up`/`down`) once the difference reaches the tolerance. The tolerances are `wrap.review`'s, extended: snaps 10 points; targets and receptions max(2, 30%); carries max(3, 30%); yards max(20, 30%); TDs 1; passes max(6, 20%); pass yards 40; rush yards 15. `impact` is the gap in fantasy points (league scoring and his own rates; snaps as a share of his expected share × his healthy number).
+- **The stat that drove it** (`driver`): of the stats with a gap, the one with the largest `impact`. When he missed his number by 3+ points, it is one that moved his points the same way, if any. It is null when every stat was about as expected.
+- **In-game injury:** he played, took under half his expected snap share (expected 30%+), and is listed now with any status but healthy. Then `hurt: true`, the driver is his snaps with `reason: "hurt"`, and the sentence ends "Not knowable before kickoff."
+- **Per-stat hit counts** (`metrics`): my starters whose game is final and who played. A stat with no gap is a hit. `range_hits` counts verdicts over final starters.
+- **Windows:** kickoffs on the same ET day within 45 minutes share a window (16:05 and 16:25 ET are one). `label` is SAST ("Sun 23:05"). `name` is Thursday night, Morning game, Early games, Late games, Sunday night, Monday night, Saturday, Friday or Christmas. Each window carries my starters' points, theirs, and the expectations. Expectations use the mean (mean if he plays × chance of playing; CLAUDE.md: sums use the mean). Mine come from the board rows (pre-kickoff); the opponent's come from `{**matrix_values, **pregame_values}`.
+- **Lineup calls:** each of my starters our suggestion had on the bench is paired, by slot eligibility (same position first), with a benched player we suggested to start. `gain` = his points − ours. `ours` = `yours − net`.
+- **Median:** rank by points now. The top half beats the median. `margin` is to the first team outside the top half (or, below it, to the last team inside it). `left` counts each team's starters whose game is not final.
+
+## Shape (`board.wrap` during a week under way)
+```
+wrap = {season, week, prev: <finished wrap, unchanged shape>, live: {
+  season, week, as_of,
+  matchup: {me, them, opponent, opponent_roster_id, me_exp, them_exp,
+            state: leading|trailing|level|won|lost|tied, my_left: [names], their_left: [names],
+            win_prob_before, win_prob_now, beat_median_now},
+  median: {rank, teams, above, points, cut_points, margin, my_left,
+           table: [{roster_id, name, points, left}]},
+  windows: [{key, label, name, kickoff_utc, state, me, them, me_exp, them_exp,
+             cum_me, cum_them, cum_me_exp, cum_them_exp, net, mine: [ids], theirs: [ids]}],
+  players: [{id, name, pos, team, started, slot, state, kickoff_utc, window, pts, played,
+             pre: {exp_pts, healthy_pts, mean_pts, p_play, range, suggested, source},
+             verdict: hit|under|over|null, band: middle|edge|null, hurt,
+             driver: {k, label, gap, reason: stat|hurt, why} | null,
+             stats: [{k, label, exp, act, fmt: pct|n0, gap: up|down|null, impact}]}],   # whole roster
+  opponent_players: [{id, name, pos, team, state, window, kickoff_utc, pts, exp}],   # their starters
+  metrics: [{k, label, hit, n, misses: [{id, name, gap}]}],
+  range_hits: {hit, n, middle, over, under},
+  swing: {id, name, side: mine|theirs, state, pts, exp, diff, reason} | null, swings: [top 5],
+  lineup: {yours, ours, net, followed, known, starters,
+           changes: [{slot, started, started_name, started_pts, instead_of, instead_of_name,
+                      instead_of_pts, gain, state}]}}}
+```
+
+## Example
+See "Live check" below (real Week 13, 7 Dec 2026).
+
+## Tests (`tests/test_wrap_live.py`, in the deploy gate's list)
+- Switch: before the first kickoff it is the last finished week; at and after the first kickoff it is this week; after the last game + 4 h the week is no longer under way. `compose` keeps `prev`. The suggestions read the finished wrap in both shapes. `attach` does nothing before the first kickoff. End to end, `build_board` on the fixtures nests the live week.
+- Verdict boundaries (p10 and p90 inclusive), `band`, and the `plays` range for a player who was in doubt.
+- Driver: the largest points gap (a snaps gap loses to 2 TDs), the same-direction rule on a 3+ miss, none when nothing is clear, and the in-game injury (needs a listing and an expected share of 30%+).
+- Per-stat counts: played final starters only (bench, to come excluded); `range_hits`.
+- Locked numbers: the ledger's suggestion over the board's current one; my expectation from the board row's pre-kickoff mean, never the values' later mean; the published range judges the verdict.
+- Soft failure: a stat-line fetch failure leaves a warning, and the block builds on points only; a broken block keeps the finished wrap and warns; nothing is fetched before kickoff.
+- Breaks that fail a test (mutation run): switch on the last kickoff, `>=` at the ceiling or `<=` at the floor, no direction rule, driver by raw gap, hurt without a listing, bench counted, the board's suggestion for a locked player, window expectation dropped, no try around the fetch, switch ignoring the clock.
