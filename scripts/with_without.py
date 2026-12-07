@@ -33,6 +33,8 @@ POSITIONS = ("QB", "RB", "WR", "TE")
 MIX = True             # the switch: the row's number is the mix (this week, and next week by ros.p_back)
 MIX_FIELDS = ("healthy", "mean", "own")   # moved by the mix; value = healthy x his own chance, after
 MIX_FACTOR = "mate_doubt"                 # the factor-table line that carries the mix's points (ledger)
+MIX_POS = ("RB", "WR", "TE")   # the rows the mix moves: the tested ones (research scored RB/WR/TE only; a QB keeps
+                               # today's number though his rec_out moves; review, 7 Dec 2026). His card line stays.
 
 
 def is_key(tgt: float, car: float) -> bool:

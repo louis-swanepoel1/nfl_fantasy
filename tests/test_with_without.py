@@ -280,6 +280,37 @@ class BoardMix(unittest.TestCase):
             ctx = self.mixed()
         self.assertEqual(ctx.matrix_values["11"]["value"], 16.1)
 
+    def test_qb_keeps_todays_number(self):
+        """The mix was tested on RB/WR/TE rows only (research: QB rows excluded), though a QB's rec_out moves when a
+        key receiver sits: his row keeps today's number (review, 7 Dec 2026), this week and next; the card line stays."""
+        import os
+        import tempfile
+        import waivers
+        ctx, inp, live, locked = mix_ctx()
+        inp.sleeper_players["14"] = {"position": "QB", "team": "AAA", "last_name": "Passer", "injury_status": None}
+        inp.matrix.id_map = {**IDS, "14": "g14"}
+        for d in (ctx.matrix_values, ctx._shared[("live", 5)][0]):
+            d["14"] = {"healthy": 18.0, "mean": 18.0, "own": 18.0, "value": 18.0, "p_play": 1.0}
+
+        def live_qb(U, s, w, sp_, only=None, force=None):
+            out, _ = live(U, s, w, sp_, only=only, force=force)
+            h = 17.0 if "Out" in force.values() else 19.0
+            out["14"] = {"healthy": h, "mean": h, "own": h, "value": h, "p_play": 1.0}
+            return out, {}
+        ctx.next_values = copy.deepcopy(ctx.matrix_values)
+        ctx._shared[("next", 5)] = (copy.deepcopy(ctx.matrix_values), [])
+        with tempfile.TemporaryDirectory() as d:
+            inp.matrix.f = SimpleNamespace(cache_dir=Path(d))
+            env = {k: v for k, v in os.environ.items() if k != "FAST_BUILD"}
+            with mock.patch.object(matrix, "live", live_qb), mock.patch.dict(os.environ, env, clear=True), \
+                    mock.patch.object(waivers, "ros_priced", lambda *a, **k: {"p_back": {6: 0.7}}):
+                model.teammate_doubt_mix(ctx, inp, 5, locked, [])
+                model.next_doubt_mix(ctx, inp, 5, model.datetime(2026, 12, 7, tzinfo=model.timezone.utc), object(), [])
+        self.assertEqual(ctx.matrix_values["14"]["healthy"], 18.0)
+        self.assertEqual(ctx.next_values["14"]["healthy"], 18.0)
+        self.assertEqual(ctx.matrix_values["11"]["value"], 15.18)        # the back still mixes
+        self.assertIn("14", ctx._shared[("with_without", 5)])          # the QB's card line keeps its what-ifs
+
 
 class NextWeekMix(unittest.TestCase):
     """model.next_doubt_mix: next week's values mix with the mate's ros.p_back; the fast build's cache keeps

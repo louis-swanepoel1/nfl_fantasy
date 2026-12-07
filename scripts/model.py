@@ -1346,6 +1346,12 @@ def _ww_on(ctx: Ctx, inp: Inputs, values) -> bool:
     return WW.MIX and inp.matrix is not None and inp.injury_source == "sleeper" and bool(values)
 
 
+def _mix_pos(inp: Inputs, pid: str) -> bool:
+    """A row the mix moves (with_without.MIX_POS: RB/WR/TE, the tested rows); a QB keeps today's number."""
+    import with_without as WW
+    return (inp.sleeper_players.get(pid) or {}).get("position") in WW.MIX_POS
+
+
 def with_without_raw(ctx: Ctx, inp: Inputs, wk: int, locked_teams: set) -> dict:
     """{Sleeper id: with_without entries} this week, once per build on the shared Ctx (with_without.compute:
     matrix.live with the teammate forced Out and forced in). The doubts read the served values (after the
@@ -1381,7 +1387,8 @@ def teammate_doubt_mix(ctx: Ctx, inp: Inputs, wk: int, locked_teams: set, warnin
         return (mv.get(e["teammate_id"]) or {}).get("p_play")
 
     ctx.matrix_values = shared(ctx, ("ww_mix", wk), lambda: {
-        pid: (WW.mix(v, raw[pid], chance, base.get(pid)) if pid in raw else v) for pid, v in mv.items()})
+        pid: (WW.mix(v, raw[pid], chance, base.get(pid)) if pid in raw and _mix_pos(inp, pid) else v)
+        for pid, v in mv.items()})
 
 
 NEXT_WW_FILE = "next_ww_{season}_{week:02d}.json"   # next week's what-ifs, kept beside next_values_*
@@ -1474,7 +1481,7 @@ def next_doubt_mix(ctx: Ctx, inp: Inputs, wk: int, now: datetime, ret, warnings:
     def run():
         chances = {m: p_back(m) for es in ent.values() for m in {e["teammate_id"] for e in es}}
         return {pid: (WW.mix(v, ent[pid], lambda e: chances.get(e["teammate_id"]), base.get(pid))
-                      if pid in ent else v) for pid, v in nv.items()}
+                      if pid in ent and _mix_pos(inp, pid) else v) for pid, v in nv.items()}
     ctx.next_values = shared(ctx, ("next_ww_mix", wk), run)
 
 
