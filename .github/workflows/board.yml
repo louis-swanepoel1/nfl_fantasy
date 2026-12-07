@@ -110,7 +110,7 @@ env:
     tests.test_qb_quality tests.test_online tests.test_trades tests.test_suggestions
     tests.test_def_components tests.test_trade_tools tests.test_stakes tests.test_own_model
     tests.test_team_news tests.test_future tests.test_def_rates tests.test_blitz tests.test_news tests.test_league_boards
-    tests.test_news_text tests.test_later_weeks tests.test_waiver_streams tests.test_lineup
+    tests.test_news_text tests.test_league_points tests.test_later_weeks tests.test_waiver_streams tests.test_lineup
     tests.test_status tests.test_switch_board tests.test_switch_inputs tests.test_switch_views
     tests.test_cards_absence tests.test_auto_sub tests.test_words tests.test_hurt_last_game tests.test_ci_gate
     tests.test_qb_changes tests.test_sub_slot_value tests.test_hurt_this_week tests.test_ruled_long_term tests.test_with_without tests.test_dev_tools tests.test_sched_view
