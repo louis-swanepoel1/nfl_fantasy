@@ -1,0 +1,47 @@
+# Blend RB round: listings, QB changes and wind at RB (Dec 2026)
+
+Owner, 7 Dec 2026: "Why no RB updates in RD2 for pr 66? Should be included". Base: PR 66's blend
+(`claude/blend-fix2`), where RB is PR 64's design unchanged. Branch `claude/blend-rb`. Rules: sound-and-not-harmful
+adoption (pooled, 2026, the gap's rows and the gap's starters all z ≥ −1), and the owner's facts rule (a real,
+measured effect is modelled even if a test scores level or slightly worse). No player-specific code.
+
+## Registered candidates (written before any of them was scored)
+
+The measured RB gaps on PR 66's served number (`reports/blendfix2_round.md`, "Remeasure"), leftover on each week's
+top 12 by the served number: wind 15+ −3.14 points (z −3.4, 65 starter rows); listed Questionable/Doubtful −1.30
+(z −1.0); QB change +1.04 (z 0.9). Round two's WR-style forms (event × `om_xpts_cq`) were level or failed 2026 by
+tiny amounts at RB.
+
+RB-specific forms: a back's carries and his receiving work react differently to wind (passing suffers, the run game
+takes the volume) and to a QB change (targets follow the QB; carries follow game script and team scoring), so each
+event is scaled by the carry level (`om_xcar_cq`, the champion's expected carries with the QB adjustment) and the
+receiving level (`om_xtgt_cq`, expected targets) separately. "Starters only" multiplies by 1[`om_xpts_cq` ≥ 10]:
+10 points is the RB24 boundary (the 10th percentile of each week's top 24 by the champion is 9.9; the top 12's 5th
+percentile is 11.1), fixed from the level's distribution before any outcome was read. "λ/100" is the light penalty
+WR/TE use (`train_blend.L2_PENALTY`). Every L2 form is in L2 only (no tree member, so no seeds); RB's other members
+move only through A4, which is L2 plus the credibility state, as round two scored them.
+
+| # | Name | Gap | Form | Penalty |
+|---|---|---|---|---|
+| 1 | q_cr | listed | listed × xcar, listed × xtgt in L2 | λ |
+| 2 | q_crf | listed | the same | λ/100 |
+| 3 | q_stf | listed | listed × xpts × 1[xpts ≥ 10] in L2 | λ/100 |
+| 4 | w_cr | wind | wind15 × xcar, wind15 × xtgt in L2 | λ |
+| 5 | w_crf | wind | the same | λ/100 |
+| 6 | w_impf | wind | wind15 × implied total in L2 | λ/100 |
+| 7 | w_stf | wind | wind15 × xpts × 1[xpts ≥ 10] in L2 | λ/100 |
+| 8 | w_lean_st | wind | lean 0.5 toward own_model on wind 15+ rows with xpts ≥ 10 (fallback form) | — |
+| 9 | c_cr | QB change | `qb_good_delta` × xcar, `qb_good_delta` × xtgt, `q_swap` × xtgt in L2 | λ |
+| 10 | c_crf | QB change | the same | λ/100 |
+| 11 | c_lean | QB change | lean 0.5 toward own_model on QB-change rows (TE's `QB_LEAN_POS` rule, fallback form) | — |
+| 12 | combo | all | each gap's chosen form at once (registered after the per-gap choice, before scoring) | |
+
+Selection, per gap: the sound-passing form with the largest pooled gain (in-model before a lean); if none passes
+but one is level (every effect within ±0.02%, no meaningful z below −1.5), the level, sound-in-spirit form is adopted
+under the owner's facts rule and reported as such; if every form is clearly harmful (a targeted z below −2 on a
+non-trivial effect), nothing is adopted. Scoring: round two's harness unchanged (`scripts/dev/blendfix2/refit2.py`
+block refits paired with the base, `eval2.py` carrying the change onto the served number through RB's stack
+weights, leaned as served; rolling origin 2021–26, paired SEs clustered by team-game, the control exactly 0).
+
+H5: the derived RB names are not in WR's or TE's matrices, so `train_blend.h5_columns` does not see them and the
+pin (`H5_COLS_SHA`) is unchanged.
