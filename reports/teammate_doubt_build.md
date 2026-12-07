@@ -40,5 +40,24 @@ Adopted: the hurt-pending mix on the small-win path (+1.15% on the targeted rows
   - next week using this week's chance;
   - the mix not being shared.
 
-## Live check and cost
-See below (added after the live run).
+## Live check (7 Dec 2026, live Sleeper data, the cached nflverse data)
+- **Week 13 board (Monday):** every key teammate's team had already played or was locked, so there were no doubts and no mix. That is correct: locked teams keep their pregame values.
+- **Week 14 board (`gather(week=14)`):** four key mates were in doubt: Golden (GB), Gordon II (MIA), London (ATL) and Judkins (CLE).
+  - All four were Questionable, at p_play 0.723.
+  - **None was hurt-pending today** (no `p_basis` "hurt"), so the hurt path was checked only by the synthetic tests and the fixture `build_board` test.
+  - 39 teammates moved. For example, Caleb Douglas (my roster, MIA): the card line reads sits 9.0 / plays 8.5 and the row reads 8.6 (0.72 × 8.5 + 0.28 × 9.0 = 8.64), so the row agrees with the card.
+  - Also checked: Watson (GB), St. Brown (DET), Sampson (CLE), Bijan Robinson (ATL).
+  - Next week, those mates have no p_back (Questionable is not an absence), so p = 1 and Week 15 reads "plays".
+  - With a Questionable mate, today's number was already close to "plays" (Watson: 14.12 against 14.10), as the research found.
+
+## Cost (measured on the Week 14 full build)
+- The whole-league live passes take 134 s (this week) and 191 s (next week). The forced passes with `only` (130 players) take **0.6–0.7 s each**: the models are already fitted.
+  - This week's pair (`WW.compute`): 2.5 s. It ran before too (for the card's line); it is now the row's number.
+  - Next week's pair: about 1.3 s, on full builds only.
+  - Each mix pass adds about 1.3 s.
+- A fast team-news build adds about 1.3 s net (the next-week mix on read). It needs no extra live pass, so it stays well inside its window.
+
+## Open
+- Next week mixes only the mates who are in doubt this week. A mate who first comes into doubt on a fast build has no next-week what-ifs until the next full build.
+- The QB version of the leak (research "Open") is untouched: `hurt_chances` feeds teammates' roles for RB/WR/TE only.
+- `CLAUDE.md` line (research step 7) is for the chief of staff.
