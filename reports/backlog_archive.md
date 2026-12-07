@@ -397,3 +397,6 @@ Plan row as it stood before PR 68 merged (7 Dec 2026):
 (7 Dec 2026, plan row 2 done)
 | 2 | Non-injury reasons in the final-report table: a no-status Friday DNP for rest or personal reasons plays 90%, injured 29% (Brier gain every season); full check, since it moves teammates' roles (§3 "Catching news mid-week") | Model | S–M | High (measured) | Split built; served to all readers it failed RB/TE 2026 (z −1.26) through teammates' roles, so it is off; now building it for the player's own chance only |
 - [x] (built: scripts/model.py PlayProbability SPLIT, p_roles; scripts/own_model.py _p_roles; matrix.merge_live_report reasons; PR 70, 7 Dec) **Non-injury reasons in the final-report table** (`practice_primary_injury` "Not injury related"): a no-status Friday DNP plays 90% resting or personal vs 29% injured (pooled 70%). Rolling origin 2021–26: Brier 0.1228 → 0.1204, every season; log loss 5 of 6. It changes training `p_play` (teammates' roles), so it needs a full check.
+
+(7 Dec 2026, Shaheed wording)
+- [x] (built: scripts/suggestions.py waivers_plan, from_later_week, from_week_text; tests/test_suggestions.py WaiversAfterKickoff; PR 71, 7 Dec) Fix built, in review: a claim valued from a later week drops the kickoff deadline and says "from Week N (the claim lands after his Week M game)".
