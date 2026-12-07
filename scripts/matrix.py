@@ -208,65 +208,6 @@ class Universe:
 # ---------------------------------------------------------------------------
 # Factor rows for one week
 # ---------------------------------------------------------------------------
-class SourceWeeks:
-    """The team games a late source (snap counts, expected-points usage, PFR advanced stats) has
-    published. They come out days after the stats, so a played game can have stats and none of
-    them yet. A game counts as published when the source holds a record of it, or of a later week
-    (it has caught up past it, so a game with no record is a true gap); a source with no records
-    at all counts every game as published."""
-
-    def __init__(self, keys=()):
-        self.tw, self.last = set(), None
-        for s, team, w in keys:
-            self.tw.add((int(s), team, int(w)))
-            if self.last is None or (int(s), int(w)) > self.last:
-                self.last = (int(s), int(w))
-
-    def published(self, s: int, team: str, w: int) -> bool:
-        return self.last is None or (s, team, w) in self.tw or (s, w) < self.last
-
-
-def source_weeks(U, source: str) -> SourceWeeks:
-    """SourceWeeks for "snaps", "xfp" or "pfr" over the Universe's seasons (cached on it). xfp and PFR
-    records are keyed by player and week: their team is his team in that week's stats."""
-    cache = U.__dict__.setdefault("_source_weeks", {})
-    if source not in cache:
-        raw = getattr(U, "raw", None)
-        raw = raw if isinstance(raw, dict) else {}      # a stand-in Universe without data: all published
-        if source == "snaps":
-            keys = [(s, r.get("team"), r["week"]) for s in raw for r in raw[s].get("snaps") or []
-                    if r.get("game_type", "REG") == "REG"]
-        else:
-            table = getattr(U, source, None)
-            table = table if isinstance(table, dict) else {}
-            keys = []
-            for s in raw:
-                team_of = {(r["player_id"], str(r["week"])): r["team"] for r in raw[s].get("player_weeks") or []}
-                for k in table.get(s) or {}:
-                    gsis, _, w = k.partition("|")
-                    if (gsis, w) in team_of:
-                        keys.append((s, team_of[(gsis, w)], w))
-        cache[source] = SourceWeeks(keys)
-    return cache[source]
-
-
-def source_window(U, source: str, prof: dict) -> list[dict]:
-    """The role window as a late source sees it: its games the source has published, topped up with
-    his next healthy games of the season that it has (most recent first), to the window's length.
-    On every finished week no game is unpublished, so this is the role window itself."""
-    win = prof["role"]["window"]
-    sw = source_weeks(U, source)
-    if sw.last is None:
-        return win
-    keep = [g for g in win if sw.published(g["season"], g.get("team"), g["week"])]
-    if len(keep) == len(win):
-        return win
-    seen = {(g["season"], g["week"]) for g in win}
-    more = [g for g in prof["role"].get("games") or [] if g.get("healthy") and (g["season"], g["week"]) not in seen
-            and sw.published(g["season"], g.get("team"), g["week"])]
-    return sorted(keep + more[:len(win) - len(keep)], key=lambda g: (g["season"], g["week"]), reverse=True)
-
-
 def _window_mean(table: dict, gsis: str, window: list[dict], season: int, prev: dict | None) -> float | None:
     vals = []
     for g in window:
@@ -447,8 +388,7 @@ def usage_form(U: Universe, prof: dict, gsis: str, s: int, scoring: dict) -> dic
     left out by model.role) and this season's healthy games."""
     from model import total_points
     win = prof["role"]["window"]
-    swin = source_window(U, "snaps", prof)    # snap counts: the games they have published
-    snaps = [g["snap"] for g in swin if g.get("snap") is not None]
+    snaps = [g["snap"] for g in win if g.get("snap") is not None]
     opp = sum(g["targets"] + g["carries"] for g in win)
     team = sum(g["team_tgt"] + g["team_car"] for g in win)
     chron = list(reversed(win))
@@ -463,7 +403,7 @@ def usage_form(U: Universe, prof: dict, gsis: str, s: int, scoring: dict) -> dic
     return {"snap4": sum(snaps) / len(snaps) if snaps else SNAP_DEFAULT,
             "opp_share": opp / team if team else 0.0, "form_ratio": ratio,
             "tgt_slope": _slope([g["share"] for g in chron]),
-            "snap_slope": _slope([g["snap"] for g in reversed(swin) if g.get("snap") is not None]),
+            "snap_slope": _slope([g["snap"] for g in chron if g.get("snap") is not None]),
             "rz_slope": _slope([float(rz_of(g)) for g in chron])}
 
 
@@ -849,11 +789,11 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                "pos": pos, "team": team,
                "sleeper": score(st_proj, U.scoring) if st_proj else None,
                "recent": prof["recent_pts"],
-               "xfp": _window_mean(U.xfp[s], gsis, source_window(U, "xfp", prof), s, prev_xfp),
+               "xfp": _window_mean(U.xfp[s], gsis, win, s, prev_xfp),
                "rz": _window_mean({f"{k}": v for k, v in U.pbp[s]["rz"].items()}, gsis, win, s,
                                   U.pbp.get(s - 1, {}).get("rz")) or 0.0,
                "gl": _window_mean(U.pbp[s]["gl"], gsis, win, s, U.pbp.get(s - 1, {}).get("gl")) or 0.0,
-               **_pfr_window(U, gsis, source_window(U, "pfr", prof), s),
+               **_pfr_window(U, gsis, win, s),
                "status": status, "practice": practice, "p_play": pplay.p(status, practice)}
         if gsis in midweek:
             row["practice_midweek"] = True       # a mid-week line, not read (midweek_lines)

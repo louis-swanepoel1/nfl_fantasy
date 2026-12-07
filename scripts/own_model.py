@@ -374,12 +374,25 @@ class History:
     def snap_published(self, team: str, season: int, week: int) -> bool:
         """True when the snap counts have published the team's (season, week) game: they hold a
         record of it, or of a later week (the source has caught up past it; a game with no record
-        then is a true gap). Without any snap counts, every game counts as published. Snap inputs
-        read only published games, so a played game whose snaps aren't out is not his last game
-        for them (rule 3's "missed games", per source)."""
+        then is a true gap). Without any snap counts, every game counts as published. Read by
+        snap_pending only: the snap inputs themselves skip a game without his snap record, as in
+        training (reports/snapjump_round.md, review fixes)."""
         if self.snap_last is None:
             return True
         return (team, season, week) in self.snap_tw or (season, week) < self.snap_last
+
+    def snap_pending(self, gsis: str | None, season: int, week: int) -> bool:
+        """True when his last played game before (season, week) has stats but its snap counts are
+        not out yet (snap_published). Point-in-time; never true on a finished week, where every
+        game is published. Such a row serves no snap jump (0, the missing value: training never
+        reads a jump from a game before his last one) and a snap step over two of its three
+        games; SNAP_PENDING_ROW marks it on the row so a check of those columns can leave it out.
+        Not a model input."""
+        past = self.before(gsis, season, week) if gsis else []
+        if not past:
+            return False
+        (s, w), gm = past[-1]
+        return not self.snap_published(gm.get("team"), s, w)
 
     def news_week(self, team: str | None, season: int, week: int) -> int:
         """The week a row's news is read as of: the team's first game after its last one with
@@ -741,23 +754,15 @@ def trend(hist, g, s, w, pos, team, shr) -> dict:
                 out["b_ays_step"] = statistics.mean(gm.get("ays", 0.0) for _, gm in l3) - pa
                 po = sum(wt * gm.get("wopr", 0.0) for wt, (k, gm) in zip(pw, base)) / sum(pw)
                 out["b_wopr_step"] = statistics.mean(gm.get("wopr", 0.0) for _, gm in l3) - po
+            sn_w = [(wt, ex.get((g, k[0], k[1]), {}).get("snap")) for wt, (k, gm) in zip(pw, base)]
+            sn_w = [(a, b) for a, b in sn_w if b is not None]
+            l3sn = [ex.get((g, k[0], k[1]), {}).get("snap") for k, _ in l3]
+            l3sn = [x for x in l3sn if x is not None]
+            if sn_w and l3sn:
+                out["b_snap_step"] = statistics.mean(l3sn) - sum(a * b for a, b in sn_w) / sum(a for a, _ in sn_w)
         out["b_l3_sh"] = sh3
         out["b_l3_ppr"] = statistics.mean(gm["pts"] for _, gm in l3)
         out["b_form"] = out["b_l3_ppr"] - shr
-    # Snap inputs read only games whose snap counts are published (History.snap_published): on
-    # every finished week that is all of them, so these windows are the ones above.
-    spast = [(k, gm) for k, gm in past if hist.snap_published(gm["team"], k[0], k[1])]
-    scur = [(k, gm) for k, gm in spast if k[0] == s and gm["team"] == team] or [(k, gm) for k, gm in spast if k[0] == s]
-    sprev = [(k, gm) for k, gm in spast if k[0] == s - 1]
-    if len(scur) >= 3 and (scur[:-3] or sprev):
-        l3, early = scur[-3:], scur[:-3]
-        pw = [1.0] * len(early) + [PREV_W] * len(sprev)
-        sn_w = [(wt, ex.get((g, k[0], k[1]), {}).get("snap")) for wt, (k, gm) in zip(pw, early + sprev)]
-        sn_w = [(a, b) for a, b in sn_w if b is not None]
-        l3sn = [ex.get((g, k[0], k[1]), {}).get("snap") for k, _ in l3]
-        l3sn = [x for x in l3sn if x is not None]
-        if sn_w and l3sn:
-            out["b_snap_step"] = statistics.mean(l3sn) - sum(a * b for a, b in sn_w) / sum(a for a, _ in sn_w)
     if len(past) >= 6:
         l4, bef = past[-4:], past[-20:-4]
         o4 = sum(gm["tgt"] + gm["car"] for _, gm in l4)
@@ -797,7 +802,7 @@ def trend(hist, g, s, w, pos, team, shr) -> dict:
         out["b_kalo_ad"] = kalman(opp, 5.0, 16.0, 16.0, 0.10, ss, adaptive=True)
     # last game's offensive snap share minus his mean over the (up to) 3 games before it, this
     # season and last (research Dec 2026, reports/research_rb_2026_12.md)
-    l4 = [k for k, _ in spast if k[0] >= s - 1][-4:]
+    l4 = [k for k, _ in past if k[0] >= s - 1][-4:]
     if l4:
         sn = [ex.get((g, k[0], k[1]), {}).get("snap") for k in l4]
         pri = [x for x in sn[:-1] if x is not None]
@@ -892,6 +897,9 @@ _NEWS = ["nw_r_inj", "nw_r_inj_shr"]
 _K_IN = ["om_k_imp2", "om_k_ppa"]   # K rows (add_k)
 NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREND + _LEVEL + _DEFQB + _NEWS
                    + _K_IN)
+# A row flag, not a field: his last played game's snap counts aren't out yet (History.snap_pending).
+# Not in NEW_FIELDS, FEATURES or any export column list; the blend's column guard reads it.
+SNAP_PENDING_ROW = "snap_pending"
 FIELDS_VERSION = 13  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026)
 
 
@@ -912,6 +920,7 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
         if r["pos"] in SKILL:
             r.update(trend_fields(trend(hist, g, r["season"], r["week"], r["pos"], r.get("team"),
                                         _num(r.get("om_shr"))), r, r["pos"]))
+            r[SNAP_PENDING_ROW] = hist.snap_pending(g, r["season"], r["week"])
         r["_f"] = f
         r["_g"] = g
         if r["pos"] in SKILL:

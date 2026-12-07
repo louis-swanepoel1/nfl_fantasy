@@ -8,7 +8,6 @@ import sys
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
-from types import SimpleNamespace
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -117,49 +116,6 @@ class Features(unittest.TestCase):
             self.assertEqual(F.game_weather(g, live=True)["source"], "Open-Meteo forecast")
         with mock.patch("features.forecast_weather", return_value=None):
             self.assertEqual(F.game_weather(g, live=True)["source"], "default")
-
-
-class LateSources(unittest.TestCase):
-    """Snap counts, expected-points usage and PFR advanced stats come out days after the stats. A played
-    game one of them hasn't published is not one of its games: its role-window inputs read the games it
-    has, topped up with his next healthy games (matrix.source_window). A true gap is unchanged."""
-
-    @staticmethod
-    def _game(w, snap, team="T0"):
-        return {"season": 2026, "week": w, "team": team, "snap": snap, "healthy": True, "row": None,
-                "targets": 5.0, "carries": 0.0, "team_tgt": 30.0, "team_car": 20.0, "share": 5 / 30}
-
-    def _setup(self, snap_weeks, other=()):
-        snaps = [{"player": "P", "team": "T0", "week": str(w), "game_type": "REG", "offense_pct": "0.5"}
-                 for w in snap_weeks] + [{"player": "Q", "team": t, "week": str(w), "game_type": "REG",
-                                          "offense_pct": "0.5"} for t, w in other]
-        pw = [{"player_id": "g1", "week": str(w), "team": "T0"} for w in range(9, 14)]
-        U = SimpleNamespace(raw={2026: {"snaps": snaps, "player_weeks": pw}}, pbp={},
-                            xfp={2026: {f"g1|{w}": float(w) for w in range(9, 13)}}, pfr={2026: {}})
-        sn = {9: 0.40, 10: 0.50, 11: 0.60, 12: 0.70, 13: None}
-        games = [self._game(w, sn[w]) for w in (13, 12, 11, 10, 9)]
-        prof = {"pos": "RB", "role": {"window": games[:4], "games": games}}
-        return U, prof
-
-    def test_snap_share_reads_the_published_games(self):
-        U, prof = self._setup(range(1, 13), other=[("T1", 13)])     # week 13: only another team's game is out
-        self.assertFalse(M.source_weeks(U, "snaps").published(2026, "T0", 13))
-        uf = M.usage_form(U, prof, "g1", 2026, {})
-        self.assertAlmostEqual(uf["snap4"], (0.4 + 0.5 + 0.6 + 0.7) / 4)   # weeks 9-12, not 10-12
-        self.assertAlmostEqual(uf["snap_slope"], 0.1)
-        win = M.source_window(U, "xfp", prof)                              # expected points: to week 12
-        self.assertEqual([g["week"] for g in win], [12, 11, 10, 9])
-        self.assertAlmostEqual(M._window_mean(U.xfp[2026], "g1", win, 2026, None), 10.5)
-
-    def test_a_true_gap_keeps_the_window(self):
-        U, prof = self._setup(range(1, 13), other=[("T1", 14)])     # the source is past week 13: a gap
-        self.assertIs(M.source_window(U, "snaps", prof), prof["role"]["window"])
-        self.assertAlmostEqual(M.usage_form(U, prof, "g1", 2026, {})["snap4"], (0.5 + 0.6 + 0.7) / 3)
-        U, prof = self._setup(range(1, 14))                          # all published: the role window itself
-        self.assertIs(M.source_window(U, "snaps", prof), prof["role"]["window"])
-        U, prof = self._setup(())                                     # no snap counts at all
-        self.assertIs(M.source_window(U, "snaps", prof), prof["role"]["window"])
-        self.assertTrue(M.SourceWeeks().published(2026, "T0", 13))
 
 
 class Scoring(unittest.TestCase):

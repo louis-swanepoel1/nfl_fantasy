@@ -122,13 +122,13 @@ class Base(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_apply(self, switch=None, rows=None, mv=None, pv=None, nv=None, fast=False, now=NOW, ranks=None,
-                  rows_fn=None, locked=(), fast_fn=None):
+                  rows_fn=None, locked=(), fast_fn=None, U=None):
         switch = {"RB": True, "WR": True, "TE": True} if switch is None else switch
         mv = values() if mv is None else mv
         nv = values(h=8.0) if nv is None else nv
         pv = {} if pv is None else pv
         rows = rows_for() if rows is None else rows
-        return BL.apply(None, S, W, now, set(locked), mv, pv, nv, live=True, fast=fast, cache_dir=self.cache,
+        return BL.apply(U, S, W, now, set(locked), mv, pv, nv, live=True, fast=fast, cache_dir=self.cache,
                         switch=switch, rows_fn=rows_fn or (lambda: rows), ecr_fn=lambda: ranks or ecr(),
                         positions=dict(POS_OF), fast_fn=fast_fn)
 
@@ -1031,6 +1031,159 @@ class Guards(Base):
                 self.assertLess(b["mean_diff"][0], b["centre"][0])
                 self.assertLess(b["centre"][0], b["mean_diff"][1])
                 self.assertLess(b["centre"][1], b["mad"][1])
+
+
+class SnapPending(Base):
+    """Snap counts come out days after the stats (reports/snapjump_round.md, review fixes). A row whose last played
+    game's snaps aren't out is marked (BL.SNAP_PENDING, from own_model.History.snap_pending); own_model's snap
+    columns (BL.SNAP_PENDING_COLS) can't carry a value there (the jump is 0), so the guards read them on the
+    unmarked rows only, and skip them with a log note when too few are left. A broken column among the unmarked
+    rows still trips."""
+
+    JUMP = [0.0, 1.0, -1.0, 1.0, 0.1]          # om_b_snap_jump: mean 0, range -1..1, mean |x| 0.1 (no spread/null)
+
+    def jump_model(self):
+        return type("M", (), {"pos": "RB", "exp": {"guards": {"columns": {"cols": {"om_b_snap_jump": self.JUMP}},
+                                                            "inputs": {"cols": {"om_b_snap_jump": self.JUMP[:4] + [0.0]}}}}})()
+
+    def jump_rows(self, n_pending, n_clean, level=0.1):
+        """n_pending marked rows at the missing value (0) and n_clean unmarked rows with jumps of mean |x| `level`."""
+        return ([{"om_b_snap_jump": 0.0, BL.SNAP_PENDING: True} for _ in range(n_pending)]
+                + [{"om_b_snap_jump": level * (1 if i % 2 else -1), BL.SNAP_PENDING: False} for i in range(n_clean)])
+
+    def test_the_constants(self):
+        import own_model as OM
+        self.assertEqual(BL.SNAP_PENDING, OM.SNAP_PENDING_ROW)
+        self.assertEqual(set(BL.SNAP_PENDING_COLS), {"om_b_snap_jump", "om_b_snap_step"})
+        self.assertGreaterEqual(BL.SNAP_PENDING_MIN, BL.GUARD_MIN_ROWS)
+        self.assertFalse(any(BL.SNAP_PENDING in v for v in OM.FEATURES.values()))
+
+    def test_most_rows_pending_does_not_trip(self):
+        rows = self.jump_rows(70, 30)
+        ok, det = BL.column_guard(self.jump_model(), rows, W)
+        self.assertTrue(ok, det)
+        self.assertEqual(det["checked"], 1)
+        # control: the same rows unmarked trip, as PR 66's CI build did (mean |x| 0.03 vs 0.1)
+        bare = [{"om_b_snap_jump": r["om_b_snap_jump"]} for r in rows]
+        ok, det = BL.column_guard(self.jump_model(), bare, W)
+        self.assertFalse(ok, det)
+        self.assertIn("mean |x|", det["tripped"][0][1])
+
+    def test_a_broken_column_among_unmarked_rows_trips(self):
+        for level in (0.01, 1.0):                         # /10 and x10 on the rows that carry the value
+            ok, det = BL.column_guard(self.jump_model(), self.jump_rows(70, 30, level), W)
+            self.assertFalse(ok, (level, det))
+            self.assertEqual(det["tripped"][0][0], "om_b_snap_jump")
+
+    def test_too_few_unmarked_rows_are_skipped_with_a_note(self):
+        rows = self.jump_rows(90, BL.SNAP_PENDING_MIN - 1, level=5.0)   # even a broken few are not judged
+        ok, det = BL.column_guard(self.jump_model(), rows, W)
+        self.assertTrue(ok, det)
+        self.assertEqual(det["pending_skipped"], [("om_b_snap_jump", 90, 90 + BL.SNAP_PENDING_MIN - 1)])
+        ok, det = BL.input_guard(self.jump_model(), rows, W)
+        self.assertTrue(ok, det)
+        self.assertEqual([c for c, _, _ in det["pending_skipped"]], ["om_b_snap_jump"])
+        rep = BL.Report()
+        BL._pending_note("RB", " (next week)", det, rep)
+        self.assertEqual(len(rep.log), 1)
+        self.assertIn("om_b_snap_jump not judged", rep.log[0])
+        self.assertEqual(rep.page, [])
+
+    def test_other_columns_read_every_row(self):
+        """The rule is only for the snap columns: another column's zeros on marked rows still count."""
+        m = type("M", (), {"pos": "RB", "exp": {"guards": {"columns": {"cols": {"c0": self.JUMP}}}}})()
+        rows = [{"c0": r["om_b_snap_jump"], BL.SNAP_PENDING: r[BL.SNAP_PENDING]} for r in self.jump_rows(70, 30)]
+        self.assertFalse(BL.column_guard(m, rows, W)[0])
+
+    # through the build: History marks the rows (mark_snap_pending) before the guards read them
+    @staticmethod
+    def history(pending_teams):
+        """own_model History on the fixture league, 2026 weeks 1-5 played, week 5's snap counts out for every team
+        but `pending_teams`."""
+        import own_model as OM
+        pw, sn = [], []
+        for wk in range(1, 6):
+            p, _, s_, _ = fixtures.season_data(2026, range(wk, wk + 1))
+            pw += p
+            sn += [r for r in s_ if not (wk == 5 and r["team"] in pending_teams)]
+        return OM.History({2026: pw}, fixtures.schedule(), snaps={2026: sn})
+
+    def build_setup(self, next_level=0.09):
+        """RB's profile on om_b_snap_jump; this week's rows (week 5, reading week 4: all out) carry real jumps; next
+        week's (week 6, reading week 5) carry 0 where CCC's snaps aren't out (Late Golf, Free Mike) and
+        `next_level` for Runner Echo (AAA)."""
+        rows = rows_for()
+        for r in rows["this"]["RB"]:
+            r["om_b_snap_jump"] = 0.09
+        for r in rows["next"]["RB"]:
+            r["om_b_snap_jump"] = next_level if r["team"] == "AAA" else 0.0
+        exp = BM._read(BM.model_path("RB", self.root))
+        exp["guards"] = {"columns": {"cols": {"om_b_snap_jump": self.JUMP}}}
+        BM.save(exp, BM.model_path("RB", self.root))
+        return rows
+
+    def run_build(self, rows, U):
+        with mock.patch.object(BL, "GUARD_MIN_ROWS", 1), mock.patch.object(BL, "SNAP_PENDING_MIN", 1):
+            return self.run_apply(rows=rows, U=U)
+
+    def test_the_build_marks_pending_rows_and_serves_the_blend(self):
+        rows = self.build_setup()
+        U = SimpleNamespace(_own_history=self.history({"CCC"}))
+        out, _, nv, warn, summ = self.run_build(rows, U)
+        self.assertEqual(warn, [], summ["log"])
+        self.assertEqual({r["sleeper_id"]: r[BL.SNAP_PENDING] for r in rows["next"]["RB"]},
+                         {"5": False, "7": True, "21": True})
+        self.assertFalse(any(r[BL.SNAP_PENDING] for r in rows["this"]["RB"]))     # week 4's snaps are all out
+        self.assertTrue(any("RB next-week rows: 2 of 3 wait" in x for x in summ["log"]), summ["log"])
+        self.assertNotEqual(nv["5"], values(h=8.0)["5"])                         # RB next week: blended
+        # control: without the marks (no History) the same rows trip next week's guard
+        rows = self.build_setup()
+        warn = self.run_build(rows, None)[3]
+        self.assertEqual(warn, [BL.fallback_line(["RB"], "inputs")])
+
+    def test_the_build_still_trips_on_a_broken_unmarked_column(self):
+        rows = self.build_setup(next_level=0.9)                                   # x10 on the row that carries it
+        U = SimpleNamespace(_own_history=self.history({"CCC"}))
+        out, _, nv, warn, summ = self.run_build(rows, U)
+        self.assertEqual(warn, [BL.fallback_line(["RB"], "inputs")])
+        self.assertEqual(nv["5"], values(h=8.0)["5"])
+
+    def test_a_fast_build_marks_this_weeks_rows(self):
+        """Tuesday to Friday: this week's rows (week 5) read week 4, whose snaps may not be out yet. A fast build
+        marks its rebuilt rows the same way before this week's guards read them."""
+        rows = self.build_setup()
+        for r in rows["next"]["RB"]:
+            r["om_b_snap_jump"] = 0.09
+        U = SimpleNamespace(_own_history=self.history(()))
+        self.assertEqual(self.run_build(rows, U)[3], [])                           # the morning's full build
+        news = copy.deepcopy(rows)
+        for r in news["this"]["RB"]:
+            r["om_b_snap_jump"] = 0.09 if r["team"] == "AAA" else 0.0
+        h4 = self.history(())
+        h4.snap_tw = {k for k in h4.snap_tw if not (k[0] == "CCC" and k[2] >= 4)}   # CCC's week-4 snaps not out ...
+        h4.snap_last = (2026, 4)                                                     # ... and nothing later yet
+        fast_fn = lambda: {"this": news["this"], "neutral": news["neutral"]}       # noqa: E731
+        with mock.patch.object(BL, "GUARD_MIN_ROWS", 1), mock.patch.object(BL, "SNAP_PENDING_MIN", 1):
+            out, _, _, warn, summ = self.run_apply(rows=rows, fast=True, now=NOW + timedelta(hours=5), fast_fn=fast_fn,
+                                                   U=SimpleNamespace(_own_history=h4))
+            self.assertEqual(warn, [], summ["log"])
+            self.assertTrue(summ["fast_rows"])
+            self.assertEqual({r["sleeper_id"]: r[BL.SNAP_PENDING] for r in news["this"]["RB"]},
+                             {"5": False, "7": True, "21": True})
+            news = copy.deepcopy(news)                                                 # control: unmarked, it trips
+            for r in news["this"]["RB"]:
+                del r[BL.SNAP_PENDING]
+            warn = self.run_apply(rows=rows, fast=True, now=NOW + timedelta(hours=5),
+                                  fast_fn=lambda: {"this": news["this"], "neutral": news["neutral"]})[3]
+        self.assertEqual(warn, [BL.fallback_line(["RB"], "inputs")])
+
+    def test_the_build_skips_with_a_note_when_too_few_rows_carry_the_value(self):
+        rows = self.build_setup(next_level=5.0)                                   # broken, but every RB row pending
+        U = SimpleNamespace(_own_history=self.history({"AAA", "CCC"}))
+        out, _, nv, warn, summ = self.run_build(rows, U)
+        self.assertEqual(warn, [], summ["log"])
+        self.assertTrue(any("om_b_snap_jump not judged" in x and "(next week)" in x for x in summ["log"]),
+                        summ["log"])
 
 
 class NoUsableExport(Base):
