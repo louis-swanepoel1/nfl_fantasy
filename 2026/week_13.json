@@ -93,7 +93,7 @@
    }
   ]
  },
- "last_build": "2026-12-07T12:26:27Z",
+ "last_build": "2026-12-07T12:52:21Z",
  "players": {
   "11539": {
    "adjustments": [],
@@ -1226,7 +1226,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "TE",
-   "published_at": "2026-12-07T12:26:27Z",
+   "published_at": "2026-12-07T12:52:21Z",
    "range": null,
    "sleeper_pts": null,
    "slot": "BN",
@@ -2475,15 +2475,15 @@
        "status": "IR"
       }
      ],
-     "pct": 3.9,
+     "pct": 3.8,
      "points": 0.5
     },
     {
-     "detail": "wind 12 mph",
+     "detail": "wind 11 mph",
      "label": "Weather",
-     "pct": -1.6,
+     "pct": -1.4,
      "points": -0.2,
-     "wind_dir_deg": 202
+     "wind_dir_deg": 193
     }
    ],
    "exp_pts": 13.8,
@@ -2626,16 +2626,16 @@
       "value": 7.5
      },
      {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": -0.23,
-      "value": 11.5
-     },
-     {
       "factor": "gl",
       "label": "Goal-line touches/game",
       "points": 0.22,
       "value": 1.0
+     },
+     {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": -0.2,
+      "value": 10.7
      },
      {
       "factor": "om_pick",
@@ -2821,15 +2821,15 @@
     "intercept": 6.5
    },
    "mean_pts": 17.1,
-   "median_raw": 13.78,
+   "median_raw": 13.79,
    "name": "George Pickens",
    "opp": "SEA",
    "own_fit": "median",
    "own_model": "blend",
-   "own_pts": 10.2,
+   "own_pts": 10.3,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-07T12:26:27Z",
+   "published_at": "2026-12-07T12:52:21Z",
    "range": {
     "p10": 5.3,
     "p25": 9.7,
@@ -3976,6 +3976,6 @@
   }
  },
  "season": 2026,
- "updates": 46,
+ "updates": 47,
  "week": 13
 }
