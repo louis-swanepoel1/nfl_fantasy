@@ -310,19 +310,19 @@ class ReasonSplit(unittest.TestCase):
 
     def setUp(self):
         self._split = F.PlayProbability.SPLIT
-        F.PlayProbability.SPLIT = True          # the split as tested (not adopted live: see the next test)
+        F.PlayProbability.SPLIT = True
 
     def tearDown(self):
         F.PlayProbability.SPLIT = self._split
 
-    def test_live_table_reads_the_pooled_cell_until_adopted(self):
-        """Full check 7 Dec 2026: RB and TE 2026 z -1.26 (sound path needs -1). Flip SPLIT only with a
-        passing full check (reports/research_noninjury_reasons.md)."""
-        self.assertFalse(self._split)
-        F.PlayProbability.SPLIT = self._split
+    def test_served_live_for_his_own_chance(self):
+        """Own chance only (7 Dec 2026, reports/research_noninjury_reasons.md): the live table reads the
+        reason for his own chance; teammates' roles read the pooled cell."""
+        self.assertTrue(self._split)
         pp = self.table()
-        self.assertAlmostEqual(pp.p(None, self.DNP, self.REST), 0.6)
-        self.assertAlmostEqual(pp.p(None, self.DNP, "Hamstring"), 0.6)
+        self.assertGreater(pp.p(None, self.DNP, self.REST), 0.85)
+        self.assertLess(pp.p(None, self.DNP, "Hamstring"), AV.OUT_NOW_P)
+        self.assertAlmostEqual(pp.p_roles(None, self.DNP), 0.6)
 
     def table(self, n_rest=200, n_inj=200):
         rows, played = [], set()
@@ -371,21 +371,47 @@ class ReasonSplit(unittest.TestCase):
         rest = pp.p(None, self.DNP, self.REST)
         self.assertLess(abs(rest - pooled), 0.2 * abs(0.75 - pooled) + 0.05)
 
-    def test_rule_3_reads_the_reason(self):
+    def test_rule_3_reads_the_pooled_cell(self):
+        """Teammates' roles never read the reason: an injured no-status DNP (own chance under the line)
+        is not "out" for rule 3 while the pooled cell is over it."""
         pp = self.table()
         recent = {"r0": {"team": "NO"}, "i0": {"team": "NO"}}
         report = {"r0": (None, self.DNP), "i0": (None, self.DNP)}
-        reasons = {"r0": self.REST, "i0": "Hamstring"}
-        self.assertEqual(M.rows_out_now(recent, report, pp, lambda g, t: None, reasons), {"i0"})
-        # Without reasons the pooled 0.6 counts neither as out.
+        self.assertLess(pp.p(None, self.DNP, "Hamstring"), AV.OUT_NOW_P)
         self.assertEqual(M.rows_out_now(recent, report, pp, lambda g, t: None), set())
+        # The pooled cell decides: under the line, both are out.
+        with mock.patch.object(pp, "p_roles", lambda st, pr: 0.3):
+            self.assertEqual(M.rows_out_now(recent, report, pp, lambda g, t: None), {"r0", "i0"})
 
-    def test_week_rows_passes_the_reason(self):
+    def test_own_model_reads_the_roles_field(self):
+        """own_model's shares, conditional shares and mate-out flag read p_play_roles: a row whose own
+        p_play reads the injured cell (0.3) and whose roles field is the pooled 0.6 gives exactly the
+        inputs of a row at the pooled 0.6."""
+        import own_model as OM
+        import test_own_model as TOM
+        fx = TOM.TeammateAbsence("test_conditional_share_uses_games_without_the_absent_teammate")
+
+        def te(rows):
+            return {r["gsis"]: r for r in OM.add_fields(rows, fx._hist())}["te"]
+        pooled = te(fx._rows(0.6))
+        split = fx._rows(0.3)
+        split[0]["p_play_roles"] = 0.6
+        own = te(split)
+        keys = [k for k in pooled if k.startswith("om_")]
+        self.assertTrue(keys)
+        self.assertEqual({k: own[k] for k in keys}, {k: pooled[k] for k in keys})
+        self.assertNotEqual(te(fx._rows(0.3))["om_cond_n"], pooled["om_cond_n"])   # the field matters
+
+    def test_week_rows_serves_own_and_roles_fields(self):
         import inspect
         src = inspect.getsource(M.week_rows)
         self.assertIn("reasons[r[\"gsis_id\"]] = F.reason_of(r)", src)
-        self.assertIn("rows_out_now(recent_players, report, pplay, absent, reasons)", src)
-        self.assertIn("pplay.p(status, practice, reasons.get(gsis)", src)
+        self.assertIn("rows_out_now(recent_players, report, pplay, absent)", src)
+        self.assertIn('"p_play": pplay.p(status, practice, reasons.get(gsis) if practice else None)', src)
+        self.assertIn('"p_play_roles": pplay.p_roles(status, practice)', src)
+        self.assertIn("p_play=back, p_play_roles=back", src)
+        self.assertIn("p_play_roles", M.PACK_KEYS)
+        self.assertIn("pplay.p_roles(st, pr)", inspect.getsource(M.rows_out_now))
 
 
 class MidweekPracticeLines(unittest.TestCase):

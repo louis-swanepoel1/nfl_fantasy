@@ -637,19 +637,17 @@ def midweek_lines(report: dict, inj_rows: list, week: int, kickoffs: dict, now) 
     return cleared
 
 
-def rows_out_now(recent_players: dict, report: dict, pplay, absent, reasons: dict | None = None) -> set:
+def rows_out_now(recent_players: dict, report: dict, pplay, absent) -> set:
     """Rule 3's "out this week" for the matrix rows: the gsis ids expected to miss this week.
     One definition (status.out_now): a status that rules him out, else a chance of playing under
     AV.OUT_NOW_P (Doubtful, Questionable after no practice). A player off the report who is
     missing games goes in with his chance of being back (`absent`: off_report_absences).
     recent_players: {gsis: his last stat row}; report: {gsis: (status, practice)};
-    pplay: features.PlayProbability; reasons: {gsis: the report line's reason} (features.reason_of),
-    read with the practice line (a rest day is not an injured DNP)."""
-    reasons = reasons or {}
-
+    pplay: features.PlayProbability, read as teammates' roles read it (`p_roles`: the pooled cell, not
+    the reason split that prices his own chance; reports/research_noninjury_reasons.md, "Own chance only")."""
     def chance(g, last):
         st, pr = report.get(g, (None, None))
-        p = pplay.p(st, pr, reasons.get(g) if pr else None)
+        p = pplay.p_roles(st, pr)
         back = absent(g, last["team"]) if st is None and p >= AV.OUT_NOW_P else None
         return g, st, p if back is None else min(p, back)
     return AV.out_now(chance(g, last) for g, last in recent_players.items())
@@ -760,7 +758,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
             recent_players[gsis] = last
     # Rule 3, conditional (model.NOISE_IF_BACK_ONLY): teammates expected out this week, set
     # before any role is computed.
-    d.out_now = rows_out_now(recent_players, report, pplay, absent, reasons)
+    d.out_now = rows_out_now(recent_players, report, pplay, absent)
     for gsis, last in recent_players.items():
         team, pos = last["team"], last["position"]
         moved_from = None
@@ -792,7 +790,10 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                "gl": _window_mean(U.pbp[s]["gl"], gsis, win, s, U.pbp.get(s - 1, {}).get("gl")) or 0.0,
                **_pfr_window(U, gsis, win, s),
                "status": status, "practice": practice,
-               "p_play": pplay.p(status, practice, reasons.get(gsis) if practice else None)}
+               # His own chance reads the line's reason (rest vs injured); teammates' roles (own_model's
+               # shares, its QB starter) read p_play_roles, the pooled cell (PlayProbability.p_roles).
+               "p_play": pplay.p(status, practice, reasons.get(gsis) if practice else None),
+               "p_play_roles": pplay.p_roles(status, practice)}
         if gsis in midweek:
             row["practice_midweek"] = True       # a mid-week line, not read (midweek_lines)
         if status is None:
@@ -800,7 +801,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
             # not a healthy player (scripts/returns.py; point-in-time).
             back = absent(gsis, team)
             if back is not None:
-                row.update(status="IR (off report)", p_play=back)
+                row.update(status="IR (off report)", p_play=back, p_play_roles=back)
         if pos in SKILL:
             x = ctx.skill_week(prof, w)
             if not x:
@@ -847,6 +848,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                 capped = row["status"] == "IR (off report)" or (
                     live and status and status != _nflverse_status(U, s, w, gsis))
                 row["p_play"] = round(min(pf, row["p_play"]) if capped else pf, 3)
+                row["p_play_roles"] = round(min(pf, row["p_play_roles"]) if capped else pf, 3)
                 row["qb_pfield"] = row["p_play"]
         row = common(team, row)
         if pos in SKILL:
@@ -1276,7 +1278,7 @@ def training_rows(U: Universe, season: int, week: int) -> list[dict]:
     return rows
 
 
-PACK_KEYS = ("season", "week", "sleeper_id", "pos", "team", "name", "actual", "played", "p_play", "status",
+PACK_KEYS = ("season", "week", "sleeper_id", "pos", "team", "name", "actual", "played", "p_play", "p_play_roles", "status",
              "practice", "vol", "sleeper", "recent", "xfp", "rz", "gl", "implied", "opp_implied", "coach",
              "depth1", "depth3p", "short_rest", "wind", "cold", "dome", "committee", "model", "depth_rank",
              "yac", "broken", "drops", "li", "spread", "total", "opp_allowed", "vacated", "rec_out",

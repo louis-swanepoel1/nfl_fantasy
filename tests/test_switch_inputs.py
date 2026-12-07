@@ -376,7 +376,7 @@ class RowsOutNow(unittest.TestCase):
 
     def test_a_ruling_out_status_counts_whatever_chance_comes_with_it(self):
         """Step 1 of status.out_now: the order the callers are switched in doesn't matter."""
-        stale = types.SimpleNamespace(p=lambda st, pr, reason=None: 0.6 if st else 1.0)   # a table that reads NA as a listing
+        stale = types.SimpleNamespace(p_roles=lambda st, pr: 0.6 if st else 1.0)   # a table that reads NA as a listing
         recent = {g: {"team": "AAA"} for g in ("na", "nfi", "q", "fit")}
         report = {"na": ("NA", None), "nfi": ("NFI", None), "q": ("Questionable", None)}
         self.assertEqual(M.rows_out_now(recent, report, stale, lambda g, t: None), {"na", "nfi"})
@@ -395,7 +395,7 @@ class RowsOutNow(unittest.TestCase):
 
     def test_the_line_is_the_tables(self):
         self.assertEqual(AV.OUT_NOW_P, 0.5)
-        pp = types.SimpleNamespace(p=lambda st, pr, reason=None: 0.6)
+        pp = types.SimpleNamespace(p_roles=lambda st, pr: 0.6)
         recent = {"a": {"team": "AAA"}}
         self.assertEqual(M.rows_out_now(recent, {"a": ("Questionable", None)}, pp, lambda g, t: None), set())
         with mock.patch.object(AV, "OUT_NOW_P", 0.7):

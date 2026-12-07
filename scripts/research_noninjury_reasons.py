@@ -178,7 +178,9 @@ def last_week(U, s):
 def build_rows(side: str, seasons=range(2020, P.CURRENT + 1)):
     import matrix as MX
     U = universe()
-    F.PlayProbability.SPLIT = side == "new"
+    # base: no split; new / own: the split on (since "Own chance only", teammates' roles read the
+    # pooled cell in the code itself, so "own" is today's served form)
+    F.PlayProbability.SPLIT = side != "base"
     out = SCRATCH / side
     out.mkdir(parents=True, exist_ok=True)
     for s in seasons:
@@ -237,7 +239,7 @@ def repack(seasons=range(2020, P.CURRENT)):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=("repro", "rows", "check", "repack"))
-    ap.add_argument("--side", default="both")
+    ap.add_argument("--side", default="both", help="base, new or own (own: rows with the code as served)")
     ap.add_argument("--seasons", default=None)
     a = ap.parse_args()
     if a.cmd == "repro":
