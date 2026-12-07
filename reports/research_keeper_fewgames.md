@@ -162,6 +162,38 @@ The stash suggestion's gate (`waivers.price_stashes`) is unchanged: a carryover 
 games to be *suggested*. With the bias fixed, the gate is now only a caution and could be lifted.
 That is left for the chief of staff to decide.
 
-## Live check (saved board)
+## Live check: the owner's board
 
-See the section below, added after the offline before/after builds.
+Both boards were built offline from the same snapshot (`scripts/dev/boards.py build --teams 11`,
+clock 2026-12-07 15:55 UTC, Week 13). "Before" is the base commit 546eccb and "after" is this
+branch. Only team 11 differs, in its keepers, waivers and trades sections. The named players are
+only a check: the rule has no player-specific code.
+
+**Keeper stashes (Waivers, top 5)**
+
+| # | Before | After |
+|---:|---|---|
+| 1 | Xavier Gipson WR: 2 games at 20.3 a game, projected 191, rd 7, 74% worth it, adds 37.7 | Drake Maye QB: 10 games, projected 201, rd 4, 28%, adds 14.5 (**suggested**) |
+| 2 | Drake Maye QB: rd 4, 28%, adds 14.5 (**suggested**) | Drew Lock QB: 4 games, projected 171, rd 7, 22% |
+| 3 | Drew Lock QB: rd 7, 22% | Tyler Shough QB: 11 games, projected 162, rd 7, 19% |
+| 4 | Tyler Shough QB: rd 7, 19% | Dylan Sampson RB: 6 games, projected 99, rd 7, 20% |
+| 5 | Jawhar Jordan RB: 1 game at 12.0, projected 103, rd 7, 21% | Woody Marks RB: 10 games, projected 89, rd 12, 17% |
+
+114 qualified before and 102 after. Gipson now projects 100 points. That is about a 15% chance to
+beat a 7th-round pick, with an option of 4.3, so he no longer qualifies. Jordan now projects 17
+points.
+
+The suggestion doesn't change: Maye was already suggested, because the stash gate kept Gipson out.
+
+**League keeper verdict:** unchanged, "Keep DeVonta Smith and Caleb Williams." Every row on my
+roster is identical, because each of my players has 4+ games or is on the prospect model
+(Stribling).
+
+**The gamble list (League)** loses Gipson ("about 74% to beat a 7th-round pick"), Jordan, Dameon
+Pierce (3 games) and Jaxson Dart (2 games). Lock now leads at 22%.
+
+**Trade chart:** two rows move.
+
+- Josh Jacobs has 3 games in Weeks 1–12. His keeper value goes 5.5 → 1.6 and his chart value
+  35.9 → 34.7.
+- Alec Pierce has 2 games. His keeper value goes 0.4 → 0.1.
