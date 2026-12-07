@@ -15,6 +15,7 @@ sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 
 import actuals  # noqa: E402
 import features as F  # noqa: E402
+import status as AV  # noqa: E402
 import fixtures  # noqa: E402
 import matrix as M  # noqa: E402
 import model  # noqa: E402
@@ -298,6 +299,77 @@ class PreKickoffStatuses(unittest.TestCase):
         self.assertEqual(sorted(out), ["4", "JAX"])
         self.assertIsNone(seen[0][0]["4"].get("injury_status"))
         self.assertEqual(seen[0][1], {"4", "JAX"})          # only the players whose game kicked off
+
+
+class ReasonSplit(unittest.TestCase):
+    """The chance table splits each status|practice cell by the line's reason (rest or personal vs an
+    injury), shrunk to the pooled cell; no known reason reads the pooled cell
+    (features.PlayProbability, reports/research_noninjury_reasons.md)."""
+    DNP = "Did Not Participate In Practice"
+    REST = "Not injury related - resting player"
+
+    def table(self, n_rest=200, n_inj=200):
+        rows, played = [], set()
+        for i in range(n_rest):                      # rest: 90% play
+            rows.append({"gsis_id": f"r{i}", "week": "3", "report_status": "", "practice_status": self.DNP,
+                         "practice_primary_injury": self.REST})
+            if i % 10:
+                played.add((f"r{i}", 3))
+        for i in range(n_inj):                       # injured: 30% play
+            rows.append({"gsis_id": f"i{i}", "week": "3", "report_status": "", "practice_status": self.DNP,
+                         "practice_primary_injury": "Hamstring"})
+            if i % 10 < 3:
+                played.add((f"i{i}", 3))
+        return F.PlayProbability({2025: (rows, played)}, 2026)
+
+    def test_a_rest_dnp_and_an_injured_dnp_get_different_chances(self):
+        pp = self.table()
+        rest, inj, pooled = pp.p(None, self.DNP, self.REST), pp.p(None, self.DNP, "Hamstring"), pp.p(None, self.DNP)
+        self.assertAlmostEqual(pooled, 0.6)
+        k = F.PlayProbability.SHRINK
+        self.assertAlmostEqual(rest, round((200 * 0.9 + k * 0.6) / (200 + k), 3))
+        self.assertAlmostEqual(inj, round((200 * 0.3 + k * 0.6) / (200 + k), 3))
+        self.assertGreater(rest, 0.85)
+        self.assertLess(inj, AV.OUT_NOW_P)
+        # Personal matters and illness: the same reader as the mid-week rule (status.non_injury).
+        self.assertEqual(pp.p(None, self.DNP, "Not injury related - personal matter"), rest)
+        self.assertEqual(pp.p(None, self.DNP, "Illness"), inj)
+
+    def test_no_reason_reads_the_pooled_cell(self):
+        pp = self.table()
+        for reason in (None, "", "NA"):
+            self.assertAlmostEqual(pp.p(None, self.DNP, reason if reason != "NA" else None), 0.6)
+        self.assertIsNone(AV.reason_class("  "))
+        self.assertEqual(F.reason_of({"practice_primary_injury": "", "report_primary_injury": "Knee"}), "Knee")
+        self.assertIsNone(F.reason_of({"practice_primary_injury": "NA"}))
+        # A reason class with no fitted cell (no rest DNPs in the data) reads the pooled cell.
+        pp = self.table(n_rest=0)
+        self.assertAlmostEqual(pp.p(None, self.DNP, self.REST), 0.3)
+        # Ruled out and not listed are not read from the table at all.
+        self.assertEqual(pp.p("Out", self.DNP, self.REST), 0.0)
+        self.assertEqual(pp.p(None, None, self.REST), 1.0)
+
+    def test_a_thin_cell_is_shrunk_to_the_pooled_one(self):
+        pp = self.table(n_rest=4)
+        pooled = pp.p(None, self.DNP)
+        rest = pp.p(None, self.DNP, self.REST)
+        self.assertLess(abs(rest - pooled), 0.2 * abs(0.75 - pooled) + 0.05)
+
+    def test_rule_3_reads_the_reason(self):
+        pp = self.table()
+        recent = {"r0": {"team": "NO"}, "i0": {"team": "NO"}}
+        report = {"r0": (None, self.DNP), "i0": (None, self.DNP)}
+        reasons = {"r0": self.REST, "i0": "Hamstring"}
+        self.assertEqual(M.rows_out_now(recent, report, pp, lambda g, t: None, reasons), {"i0"})
+        # Without reasons the pooled 0.6 counts neither as out.
+        self.assertEqual(M.rows_out_now(recent, report, pp, lambda g, t: None), set())
+
+    def test_week_rows_passes_the_reason(self):
+        import inspect
+        src = inspect.getsource(M.week_rows)
+        self.assertIn("reasons[r[\"gsis_id\"]] = F.reason_of(r)", src)
+        self.assertIn("rows_out_now(recent_players, report, pplay, absent, reasons)", src)
+        self.assertIn("pplay.p(status, practice, reasons.get(gsis)", src)
 
 
 class MidweekPracticeLines(unittest.TestCase):
