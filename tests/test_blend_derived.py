@@ -321,6 +321,8 @@ class GuardsEventColumns(unittest.TestCase):
 
     def test_calm_and_event_heavy_weeks_pass(self):
         for pos, c in self._each():
+            if BM.DERIVED_X[pos][c][0] in BM.DERIVED_QUANTITY:
+                continue                                        # dense by design: its own test below
             m = self._model(pos, c)
             for share in (0.0, 0.3):
                 with self.subTest(pos=pos, col=c, share=share):
@@ -367,6 +369,22 @@ class GuardsEventColumns(unittest.TestCase):
         ok, det = BL.column_guard(m, cut, W)
         self.assertFalse(ok, det)
         self.assertIn("mean |x|", det["tripped"][0][1])
+
+    def test_a_quantity_column_collapsed_to_zero_trips(self):
+        """Review R1: the QB-quality change is non-zero on most rows; stuck at 0 it is broken, not a calm week."""
+        dense = (0.55, 0.6, 0.7, 0.65, 0.75, 0.6, 0.5, 0.65)
+        seen = 0
+        for pos, c in self._each():
+            if BM.DERIVED_X[pos][c][0] not in BM.DERIVED_QUANTITY:
+                continue
+            seen += 1
+            m = self._model(pos, c, train=dense)
+            with self.subTest(pos=pos, col=c):
+                self.assertTrue(BL.column_guard(m, _ev_rows(pos, 0.6, seed=99), W)[0])
+                ok, det = BL.column_guard(m, _ev_rows(pos, 0.0, seed=99), W)
+                self.assertFalse(ok, det)
+                self.assertIn("mean |x|", det["tripped"][0][1])
+        self.assertGreaterEqual(seen, 3)                            # RB carries and targets, WR
 
     def test_old_profile_without_field_ranges_uses_the_column_range(self):
         pos, c = "WR", "qd_x"

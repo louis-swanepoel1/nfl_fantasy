@@ -73,6 +73,10 @@ DERIVED_X["RB"] = {"rqdc_x": ("a_rep_qd", "om_xcar_cq", None),
                    "rqbdt_x": ("qb_good_delta", "om_xtgt_cq", None),
                    "rqswt_x": ("q_swap", "om_xtgt_cq", None),
                    "rw15i_x": ("wind", "implied", 15.0)}
+# Flag fields that are a quantity on most rows, not an event (the QB-quality change is non-zero on 48-78% of a week's
+# rows): a derived input built on one is never event-shaped, so the live guard always reads its whole-week tests. An
+# all-zero week there is a broken column, not a calm week (reports/blendrb_review.md, review of the review fixes, R1).
+DERIVED_QUANTITY = frozenset({"qb_good_delta"})
 INPUT_EXTRA = {p: _QB_EXTRA + tuple(DERIVED_X.get(p, {})) for p in ("WR", "TE")}
 for _p, _d in DERIVED_X.items():
     if _p not in INPUT_EXTRA:

@@ -212,3 +212,6 @@ Fix: decide "dense" from the training profile, not the week. One way is to store
 **`rebuild_rb --control` and `test_blendrb_rebuild`: sane.**
 - `control_diffs` reports a series absent for the week instead of `max()` of nothing.
 - The new test runs in the numpy job: a numpy skip fails that job, and the module is listed in `OFFLINE_TESTS`.
+
+## Chief of staff: R1 fixed
+A derived input whose flag is a quantity (`blend_model.DERIVED_QUANTITY`: the QB-quality change) always reads the whole-week tests, so an all-zero week trips as it did before the event rule (`blend_live.column_guard`; `tests/test_blend_derived.py::GuardsEventColumns::test_a_quantity_column_collapsed_to_zero_trips`; emptying the set fails that test). N1 (a sparse event input losing its event silently, WR/TE derived inputs not among the guarded columns) is an older gap, logged in `BACKLOG.md` §3.

@@ -119,6 +119,8 @@ COL_NULL_JUMP = 0.3        # an influential column's null share up by more than 
 # values are non-zero is not event-shaped (the QB-quality change is non-zero on 48-78% of a week's rows; the listing,
 # the swapped QB and wind 15+ on at most 31%, 2022-26): there the whole-week tests are read as well, so a dense
 # column's scale is still judged (reports/blendrb_round.md, review fixes).
+# A derived input whose flag is a quantity (blend_model.DERIVED_QUANTITY) is dense by design and always reads the
+# whole-week tests, whatever this week holds: collapsed to all zeros it trips, as before the event rule.
 DERIVED_MIN_EVENTS = 5
 DERIVED_WIDEN = 2.0
 DERIVED_DENSE = 0.4
@@ -589,7 +591,8 @@ def column_guard(model, rows, week, no_null=()) -> tuple[bool, dict]:
             w2, judged = _derived_check(model, spec, vals, lo, hi)
             if w2:
                 why.append(w2)
-            if sum(v != 0.0 for v in vals) < DERIVED_DENSE * len(vals):
+            if (spec[0] not in BM.DERIVED_QUANTITY
+                    and sum(v != 0.0 for v in vals) < DERIVED_DENSE * len(vals)):
                 if judged:
                     checked += 1
                 else:
