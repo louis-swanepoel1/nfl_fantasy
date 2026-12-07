@@ -319,10 +319,15 @@ class RawChanceOfPlaying(unittest.TestCase):
         lu = LS.best_lineup(self.roster(), ["RB"], 12, {}, 12, self.P)
         self.assertEqual([p["id"] for p, _, _ in lu], ["rb2"])
         # Later weeks he counts half (return date unknown), not ~96% of his mean.
-        (p, mean, _), = LS.best_lineup(self.roster(), ["RB"], 13, {}, 12, self.P)
+        (p, mean, _), = LS.best_lineup(self.roster(), ["RB"], 13, {}, 12, self.P, cover=False)
         full, _ = LS.player_moments("RB", 20.0, 1.0, self.P)
         self.assertEqual(p["id"], "rb1")
         self.assertAlmostEqual(mean, full / 2, delta=0.3)
+        # With his cover (the default): rb2 plays in the draws where he sits and isn't left in.
+        (p, covered, _), = LS.best_lineup(self.roster(), ["RB"], 13, {}, 12, self.P)
+        sub, _ = LS.player_moments("RB", 8.0, 1.0, self.P)
+        f = self.P["lineup_dnp_factor"]
+        self.assertAlmostEqual(covered, full / 2 + 0.5 * (1 - f) * sub, delta=0.3)
         self.assertAlmostEqual(LS.player_moments("RB", 20.0, 0.0, self.P)[0], 0.0)
 
     def test_out_player_counts_half_later_with_committed_params(self):
@@ -332,7 +337,7 @@ class RawChanceOfPlaying(unittest.TestCase):
         healthy = [dict(self.roster()[0], p_play=1.0, status=None)]
         full, _ = LS.team_dist(healthy, slots, 13, {}, 12, self.P)
         self.assertAlmostEqual(now, LS.player_moments("RB", 8.0, 1.0, self.P)[0], places=6)
-        self.assertLess(later, 0.6 * full)
+        self.assertLess(later, 0.6 * full + 0.5 * LS.player_moments("RB", 8.0, 1.0, self.P)[0])
 
     def test_live_set_starters(self):
         """Before his kickoff a set starter who is out may still be benched (the factor);
