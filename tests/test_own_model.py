@@ -541,14 +541,15 @@ class QBVolume(unittest.TestCase):
 class Trend(unittest.TestCase):
     """Part B's in-season inputs (own_model.trend / trend_fields): a breakout in usage and snaps."""
 
-    def _hist(self, extra=(), snaps_extra=()):
+    def _hist(self, extra=(), snaps_extra=(), snap_through=10):
         pw, sn = [], []
         for w in range(1, 11):
             t = 4 if w <= 6 else 10            # the breakout: weeks 7-10
             pw += [dict(_stat("wr", "WR", w, t, ppr=1.5 * t), player_display_name="Wide Out"),
                    dict(_stat("wr2", "WR", w, 14 - t, ppr=1.5 * (14 - t)), player_display_name="Other Guy")]
-            sn += [{"player": "Wide Out", "team": "T0", "week": str(w), "game_type": "REG",
-                    "offense_pct": "0.5" if w <= 6 else "0.9"}]
+            if w <= snap_through:
+                sn += [{"player": "Wide Out", "team": "T0", "week": str(w), "game_type": "REG",
+                        "offense_pct": "0.5" if w <= 6 else "0.9"}]
         pw += list(extra)
         sn += list(snaps_extra)
         return OM.History({2026: pw}, _sched(), snaps={2026: sn})
@@ -561,6 +562,17 @@ class Trend(unittest.TestCase):
         self.assertGreater(f["b_kalo"], 7.0)                              # opportunities level moved up from 4 ...
         self.assertLess(f["b_kalo"], 10.0)                                # ... but not all the way
         self.assertGreaterEqual(f["b_kalo_ad"], f["b_kalo"])              # the change-point boost moves faster
+
+    def test_snap_step_skips_a_game_without_published_snaps(self):
+        """Week 11's row with week 10 played (stats) but its snaps not out: the snap step reads the last
+        three games with snaps (7-9) against the earlier ones, as week 10's row did."""
+        h = self._hist(snap_through=9)
+        self.assertAlmostEqual(OM.trend(h, "wr", 2026, 11, "WR", "T0", 6.0)["b_snap_step"],
+                               OM.trend(h, "wr", 2026, 10, "WR", "T0", 6.0)["b_snap_step"])
+        self.assertAlmostEqual(OM.trend(h, "wr", 2026, 11, "WR", "T0", 6.0)["b_snap_step"], 0.9 - 0.5)
+        # the usage step still reads week 10 (stats are published)
+        self.assertNotEqual(OM.trend(h, "wr", 2026, 11, "WR", "T0", 6.0)["b_step"],
+                            OM.trend(h, "wr", 2026, 10, "WR", "T0", 6.0)["b_step"])
 
     def test_trend_is_point_in_time(self):
         a = OM.trend(self._hist(), "wr", 2026, 8, "WR", "T0", 6.0)
@@ -929,6 +941,41 @@ class Backfield(unittest.TestCase):
         sn = [{"player": "Back Up", "team": "T0", "week": "6", "game_type": "REG", "offense_pct": "0.9"}]
         self.assertEqual(OM.trend(self._hist(later, sn), "rb2", 2026, 6, "RB", "T0", 4.0)["b_snap_jump"],
                          f["b_snap_jump"])
+
+    def test_unpublished_snaps_read_the_last_published_games(self):
+        """Snap counts come out days after the stats: a played game with stats and no snaps yet is not
+        his last game for the snap inputs, which read the last games with published snaps (rule 3's
+        "missed games", per source). Without this the jump read a null last game and fell to 0."""
+        played = [dict(_stat("rb2", "RB", 6, 1, car=4), player_display_name="Back Up")]   # no week-6 snaps
+        h = self._hist(played)
+        self.assertFalse(h.snap_published("T0", 2026, 6))
+        self.assertTrue(h.snap_published("T0", 2026, 5))
+        f = OM.trend(h, "rb2", 2026, 7, "RB", "T0", 4.0)
+        self.assertAlmostEqual(f["b_snap_jump"], 0.6 - 0.2)              # weeks 2-5, as before week 6
+        # the row field follows: not a returner (week 6 has stats), so the jump is served
+        r = {"season": 2026, "om_shr": 4.0, "om_rookie": 0.0, "om_back": 0.0}
+        self.assertAlmostEqual(OM.trend_fields(f, r, "RB")["om_b_snap_jump"], 0.4)
+        # the same team's snaps for week 6 published: week 6 is his last game again
+        sn6 = [{"player": "Back Up", "team": "T0", "week": "6", "game_type": "REG", "offense_pct": "0.5"}]
+        self.assertAlmostEqual(OM.trend(self._hist(played, sn6), "rb2", 2026, 7, "RB", "T0", 4.0)["b_snap_jump"],
+                               0.5 - statistics.mean([0.2, 0.2, 0.6]))
+        # another team's game the same week does not publish his
+        other = [{"player": "Someone", "team": "T1", "week": "6", "game_type": "REG", "offense_pct": "0.5"}]
+        self.assertFalse(self._hist(played, other).snap_published("T0", 2026, 6))
+
+    def test_a_true_snap_gap_behaves_as_before(self):
+        """A game the snap counts have caught up past (a later week is out) with no record for him is a
+        true gap: it stays his last game and has no snap share, so there is no jump (unchanged)."""
+        played = [dict(_stat("rb2", "RB", 6, 1, car=4), player_display_name="Back Up")]
+        later = [{"player": "Someone", "team": "T1", "week": "7", "game_type": "REG", "offense_pct": "0.5"}]
+        h = self._hist(played, later)
+        self.assertTrue(h.snap_published("T0", 2026, 6))
+        self.assertNotIn("b_snap_jump", OM.trend(h, "rb2", 2026, 7, "RB", "T0", 4.0))
+        # teammates' snaps out for week 6 but none for him (a name the join misses): also a gap
+        mate = [{"player": "Team Mate", "team": "T0", "week": "6", "game_type": "REG", "offense_pct": "0.7"}]
+        self.assertNotIn("b_snap_jump", OM.trend(self._hist(played, mate), "rb2", 2026, 7, "RB", "T0", 4.0))
+        # no snap counts at all: every game counts as published (no snap inputs, as before)
+        self.assertTrue(OM.History({2026: played}, _sched()).snap_published("T0", 2026, 6))
 
     def test_no_jump_for_a_returner(self):
         r = {"season": 2026, "om_shr": 4.0, "om_rookie": 0.0, "om_back": 0.0}
