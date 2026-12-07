@@ -308,6 +308,22 @@ class ReasonSplit(unittest.TestCase):
     DNP = "Did Not Participate In Practice"
     REST = "Not injury related - resting player"
 
+    def setUp(self):
+        self._split = F.PlayProbability.SPLIT
+        F.PlayProbability.SPLIT = True          # the split as tested (not adopted live: see the next test)
+
+    def tearDown(self):
+        F.PlayProbability.SPLIT = self._split
+
+    def test_live_table_reads_the_pooled_cell_until_adopted(self):
+        """Full check 7 Dec 2026: RB and TE 2026 z -1.26 (sound path needs -1). Flip SPLIT only with a
+        passing full check (reports/research_noninjury_reasons.md)."""
+        self.assertFalse(self._split)
+        F.PlayProbability.SPLIT = self._split
+        pp = self.table()
+        self.assertAlmostEqual(pp.p(None, self.DNP, self.REST), 0.6)
+        self.assertAlmostEqual(pp.p(None, self.DNP, "Hamstring"), 0.6)
+
     def table(self, n_rest=200, n_inj=200):
         rows, played = [], set()
         for i in range(n_rest):                      # rest: 90% play

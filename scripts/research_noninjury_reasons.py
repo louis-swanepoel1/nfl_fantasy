@@ -199,9 +199,44 @@ def load_side(side):
     return rows
 
 
+def repack(seasons=range(2020, P.CURRENT)):
+    """Carry the change into data/training (the live fit's past seasons) without importing unrelated
+    drift: for each packed row, every PACK_KEYS field the rebuild moved (base -> new) moves by the same
+    amount (a number: + new - base; p_play and anything else: the new value). Rows the rebuild doesn't
+    have are left as they are."""
+    import matrix as MX
+    base = {(r["season"], r["week"], r["pos"], r.get("sleeper_id"), r.get("name")): r for r in load_side("base")}
+    new = {(r["season"], r["week"], r["pos"], r.get("sleeper_id"), r.get("name")): r for r in load_side("new")}
+    for y in seasons:
+        path = MX.PACKED / f"rows_{y}.json.gz"
+        rows = json.loads(gzip.decompress(path.read_bytes()))
+        moved = defaultdict(int)
+        for r in rows:
+            k = (r["season"], r["week"], r["pos"], r.get("sleeper_id"), r.get("name"))
+            b, n = base.get(k), new.get(k)
+            if b is None or n is None:
+                continue
+            for f in MX.PACK_KEYS:
+                x, z = b.get(f), n.get(f)
+                if x == z or (isinstance(x, (int, float)) and isinstance(z, (int, float)) and abs(x - z) < 1e-9):
+                    continue
+                if f != "p_play" and isinstance(x, (int, float)) and isinstance(z, (int, float)) \
+                        and isinstance(r.get(f), (int, float)) and not isinstance(r.get(f), bool):
+                    v = r[f] + (z - x)
+                else:
+                    v = z
+                if v is None:
+                    r.pop(f, None)
+                else:
+                    r[f] = round(v, 3) if isinstance(v, float) else v
+                moved[f] += 1
+        path.write_bytes(gzip.compress(json.dumps(rows, separators=(",", ":")).encode(), 9))
+        print(f"repacked {y}: {len(rows)} rows; moved {dict(moved)}")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=("repro", "rows", "check"))
+    ap.add_argument("cmd", choices=("repro", "rows", "check", "repack"))
     ap.add_argument("--side", default="both")
     ap.add_argument("--seasons", default=None)
     a = ap.parse_args()
@@ -218,6 +253,8 @@ def main():
             seasons = range(int(x), int(y or x) + 1)
         for side in (("base", "new") if a.side == "both" else (a.side,)):
             build_rows(side, seasons)
+    elif a.cmd == "repack":
+        repack()
     else:
         import research_noninjury_check as CK
         CK.main()

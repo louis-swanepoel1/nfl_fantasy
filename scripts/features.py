@@ -137,9 +137,14 @@ class PlayProbability:
     personal: "ni") and injured ("inj"). A final-report no-status DNP plays about 90% of the time
     when resting or away, 29% when injured (pooled 70%; reports/research_noninjury_reasons.md). A
     reason cell is shrunk to its pooled cell with SHRINK pseudo-rows (raw counts), so a thin cell
-    reads close to the pooled one; a line with no known reason reads the pooled cell."""
+    reads close to the pooled one; a line with no known reason reads the pooled cell.
 
-    SPLIT = True        # research switch (research_noninjury_reasons.py base side); live is always True
+    NOT ADOPTED (full check, 7 Dec 2026): the chance itself is better calibrated (Brier and log loss
+    better in all six seasons 2021-26), but own_model's points move through teammates' roles and fail
+    the sound path at RB and TE on 2026 (z -1.26 each). SPLIT stays False, so live and training read
+    the pooled cell exactly as before; the reason cells are fitted and kept for the next test."""
+
+    SPLIT = False       # the reason split (research_noninjury_reasons.py); off until adopted
     SHRINK = 20.0       # pseudo-rows of the pooled cell in a reason cell
 
     def __init__(self, seasons: dict[int, tuple[list[dict], set]], current: int):
