@@ -70,6 +70,30 @@ def event_subsets(M):
     return out
 
 
+def player_seasons(M, sv, k):
+    """The player-season view: main's mean residual (actual - served) per player-season with 4+ rows; rows of the top
+    10% (under-projected) and bottom 10% (over-projected), and each one's later half (how fast we catch up)."""
+    keys = np.array([f"{s}-{p}" for s, p in zip(M.season, M.pid)])
+    res = M.y - sv
+    ids, mean = [], []
+    for key in np.unique(keys[k]):
+        m = k & (keys == key)
+        if m.sum() >= 4:
+            ids.append(key)
+            mean.append(float(np.mean(res[m])))
+    mean = np.array(mean)
+    hi, lo = np.percentile(mean, 90), np.percentile(mean, 10)
+    top = np.isin(keys, [i for i, v in zip(ids, mean) if v >= hi]) & k
+    bot = np.isin(keys, [i for i, v in zip(ids, mean) if v <= lo]) & k
+    late = np.zeros(M.n, bool)
+    for key in ids:
+        r = np.where(k & (keys == key))[0]
+        r = r[np.argsort(M.week[r])]
+        late[r[len(r) // 2:]] = True
+    return {"top 10% player-seasons": top, "their later half": top & late, "bottom 10%": bot,
+            "their later half ": bot & late}
+
+
 def main(pos, names):
     I, M, S0, raw, sv = base(pos)
     k = C.base_mask(M, S0) & ~np.isnan(sv)
@@ -116,6 +140,11 @@ def main(pos, names):
             continue
         cells = [C.fmt(C.cmp(M, sv, cs, k & m)) + f" (n {int((k & m).sum())})" for m in event_subsets(M).values()]
         print(f"| {n} | " + " | ".join(cells) + f" | {int((k & (np.abs(cs - sv) > 0.5)).sum())} |")
+    ps = player_seasons(M, sv, k)
+    print("\n| Form | " + " | ".join(ps) + " |\n|---|" + "---|" * len(ps))
+    for n, cs in series.items():
+        if n != "control":
+            print(f"| {n} | " + " | ".join(C.fmt(C.cmp(M, sv, cs, m)) + f" (n {int(m.sum())})" for m in ps.values()) + " |")
     for n, cs in series.items():
         np.save(SCRATCH / f"cand_{pos}_{n}.npy", cs)
     return res
