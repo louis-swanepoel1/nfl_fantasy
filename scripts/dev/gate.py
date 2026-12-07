@@ -78,23 +78,33 @@ def gate_list(yml_text: str) -> list[str]:
     return []
 
 
-def clean_env(first_on_path=None) -> dict:
-    """The environment without proxies or bytecode writes; `first_on_path` leads PYTHONPATH."""
+def clean_env(first_on_path=None, pycache=None) -> dict:
+    """The environment without proxies or bytecode writes; `first_on_path` leads PYTHONPATH. With `pycache` (an
+    empty folder), bytecode is looked up there only, so no `__pycache__` in the tree is ever read: a `.pyc` left by
+    an earlier run passes Python's mtime-and-size check after a same-length edit made within the same second, and the
+    tests would run the old code."""
     env = {k: v for k, v in os.environ.items() if k.lower() not in PROXY_VARS and k not in BUILD_VARS}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    if pycache:
+        env["PYTHONPYCACHEPREFIX"] = str(pycache)
+    else:
+        env.pop("PYTHONPYCACHEPREFIX", None)
     if first_on_path:
         env["PYTHONPATH"] = os.pathsep.join([str(first_on_path)] + [p for p in [env.get("PYTHONPATH")] if p])
     return env
 
 
 def run_tests(tree, modules, no_numpy=False, timeout=1800) -> tuple[int, str]:
-    """python -m unittest <modules> in `tree`, network blocked. Returns (exit code, unittest's report)."""
+    """python -m unittest <modules> in `tree`, network blocked, every module compiled from its source (never a
+    stale `.pyc`). Returns (exit code, unittest's report)."""
     with tempfile.TemporaryDirectory(prefix="gate_") as tmp:
         if no_numpy:
             Path(tmp, "numpy.py").write_text('raise ImportError("numpy hidden")\n')
+        pyc = Path(tmp, ".pyc")   # a dot name: never importable from the numpy-hiding PYTHONPATH entry
+        pyc.mkdir()
         try:
             p = subprocess.run([sys.executable, "-c", RUNNER, *modules], cwd=str(tree), capture_output=True,
-                               text=True, timeout=timeout, env=clean_env(tmp if no_numpy else None))
+                               text=True, timeout=timeout, env=clean_env(tmp if no_numpy else None, pyc))
         except subprocess.TimeoutExpired:
             return 124, f"timed out after {timeout}s"
     return p.returncode, p.stderr

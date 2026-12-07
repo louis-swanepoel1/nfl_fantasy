@@ -93,6 +93,14 @@ class Avail:
                 return t
         return None
 
+    def game_starter(self, s: int, w: int, team: str, qbs: dict) -> str:
+        """Who started a played team-game: most dropbacks, then most plays. A tie on both (2020 W5
+        SF, 2021 W5 SEA, 2024 W5 LV: the starter hurt or benched at half time) goes to the man who
+        dropped back first (qb_context.game_starter reads the play-by-play in order), then to the
+        lower gsis id: never to the order of a set, which follows the process's hash seed."""
+        first = self.ctx.game_starter(s, w, team)
+        return max(sorted(qbs), key=lambda g: (qbs[g][0], qbs[g][1], g == first))   # max keeps the first of equals
+
     # ---- learning from earlier team-weeks ---------------------------------------
     def cases(self) -> list[tuple]:
         """Every played team-week since FIRST: (s, w, key, e_started, e_on, e_full,
@@ -105,7 +113,7 @@ class Avail:
                 e, b = self.roles(team, s, w)
                 if e is None:
                     continue
-                starter = max(qbs, key=lambda g: (qbs[g][0], qbs[g][1]))
+                starter = self.game_starter(s, w, team, qbs)
                 tot_db = sum(v[0] for v in qbs.values()) or 1.0
                 e_on = e in qbs
                 e_full = e == starter and qbs[e][0] / tot_db >= 0.9
@@ -224,11 +232,11 @@ def games_from_qbproj(pbp: dict) -> dict:
     (plays = dropbacks + runs, kneel-downs included): who took the QB snaps."""
     games = {}
     for s, agg in pbp.items():
-        for key in set(agg["qb"]) | set(agg["run"]):
+        for key in sorted(set(agg["qb"]) | set(agg["run"])):   # sorted: dict order never follows the hash seed
             wk, team = key.split("|")
             qb, run = agg["qb"].get(key, {}), agg["run"].get(key, {})
             m = {}
-            for q in set(qb) | set(run):
+            for q in sorted(set(qb) | set(run)):
                 db = qb[q][0] if q in qb else 0.0
                 plays = db + (run[q][0] if q in run else 0.0)
                 if plays > 0:
