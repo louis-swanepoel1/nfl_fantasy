@@ -1,0 +1,122 @@
+"""League points history in the Blend model: L2 and M1 block refits (offline; numpy, LightGBM).
+reports/research_league_points.md.
+
+    .cache/venv/bin/python scripts/dev/lpts/refit.py POS VARIANT [VARIANT ...] [--seasons=2026] [--seeds=1]
+
+Base per position = main's Blend design as blendfix2 refitted it (refit2.py's schedule: fit at weeks 2, 6, 10, 14 on
+graded rows before the block, the season's frozen lambda / tree grid): WR L2 `combo_WR`, TE L2 `combo_TE2`, RB L2
+`base`; M1 `base` (seeds 1-3) at every position. A variant changes the matrix both members read; M1 is refitted at
+the three seeds. Variants (registered here before any was scored, 7 Dec 2026):
+  LC_control  nothing changed (run on 2026 only: must equal blendfix2's base refit)
+  LA_swap     p_fantasy_points_ppr_<w> (7 windows) replaced by league points a game (lpts_common.blend_league_cols)
+  LB_add      p_ret_pts_<w> (7 windows: kick/punt return yards and return TDs on league scoring) added beside
+Writes .cache/lpts/refit_<POS>_<variant>[_<seasons>].npz (L2, M1_s1..s3).
+"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "dev" / "blendfix2"))
+sys.path.insert(0, str(HERE))
+
+import common2 as C  # noqa: E402
+import lpts_common as L  # noqa: E402
+
+SCRATCH = ROOT / ".cache" / "lpts"
+BASE = {"WR": ("combo_WR", ["qd_x", "qbd_x", "qsw_x", "w15_x"], {"qd_x": 0.01}),
+        "TE": ("combo_TE2", ["qd_x", "w15_x"], {"qd_x": 0.01, "w15_x": 0.01}),
+        "RB": ("base", [], {})}
+SEEDS = (1, 2, 3)
+VARIANTS = {"LC_control": {}, "LA_swap": {"swap": True}, "LB_add": {"add": True}}
+
+
+def matrices(M, pos, v):
+    """(X for L2 without the base candidate columns, extra columns for both members or None)."""
+    sc = L.scoring()
+    X = M.X
+    extra = None
+    if v.get("swap"):
+        X = M.X.copy()
+        for w, col in L.blend_league_cols(M, sc).items():
+            X[:, M.ci[f"p_fantasy_points_ppr_{w}"]] = col.astype(np.float32)
+    if v.get("add"):
+        extra = np.column_stack(list(L.blend_return_cols(M, sc).values())).astype(np.float32)
+    return X, extra
+
+
+def run(pos, variant, seasons=None, seeds=SEEDS):
+    import lightgbm as lgb
+    import data as D
+    import engines as E
+    import run as R
+    import train_blend as TB
+    v = VARIANTS[variant]
+    SCRATCH.mkdir(parents=True, exist_ok=True)
+    tag = "" if not seasons else "_" + "_".join(map(str, seasons))
+    f = SCRATCH / f"refit_{pos}_{variant}{tag}.npz"
+    if f.exists():
+        print("exists", f)
+        return
+    I, M, S = C.load(pos)
+    X, extra = matrices(M, pos, v)
+    bname, bcols, bfree = BASE[pos]
+    parts = [X]
+    if bcols:
+        parts.append(C.cand_cols(M, pos, bcols))
+    if extra is not None:
+        parts.append(extra)
+    X2 = np.hstack(parts) if len(parts) > 1 else X
+    mult = np.ones(X2.shape[1])
+    nb = X.shape[1]
+    for j, c in enumerate(bcols):
+        mult[nb + j] = bfree.get(c, 1.0)
+    X1 = X[:, TB.m1_columns(I)]
+    if extra is not None:
+        X1 = np.hstack([X1, extra])
+    out = {"L2": np.full(M.n, np.nan)}
+    for sd in seeds:
+        out[f"M1_s{sd}"] = np.full(M.n, np.nan)
+    for s in (seasons or C.T):
+        lam = json.loads(TB.choose(I, "L2", s))["lam"]
+        g = json.loads(TB.choose(I, "M1", s))
+        for fw, tw in R.blocks(M, s, "4w"):
+            t0 = time.time()
+            tr = M.before(s, fw)
+            te = M.graded & (M.season == s) & np.isin(M.week, tw)
+            if not te.any():
+                continue
+            wt = E.norm_w(D.ramp_weights(M.season[tr], M.week[tr], s))
+            P = E.Prep(X2[tr], wt)
+            pen = lam * mult[P.keep]
+            pen = lam if np.all(pen == lam) else pen
+            l2 = E.lad(P.Z, M.y[tr], wt, [pen], E.ridge(P.Z, M.y[tr], wt, [4.0 * pen]))[0]
+            out["L2"][te] = np.maximum(E.lin(l2, P.apply(X2[te])), 0)
+            for sd in seeds:
+                prm = {"objective": "regression_l1", "learning_rate": 0.03, "num_leaves": g["leaves"],
+                       "min_data_in_leaf": g["min_leaf"], "feature_fraction": 0.5, "max_bin": 63, "verbose": -1,
+                       "num_threads": 1, "seed": sd}
+                b = lgb.train(prm, lgb.Dataset(X1[tr], label=M.y[tr], weight=wt), num_boost_round=g["trees"])
+                out[f"M1_s{sd}"][te] = np.maximum(b.predict(X1[te]), 0)
+            print(pos, variant, s, fw, f"{time.time() - t0:.0f}s", flush=True)
+    np.savez_compressed(f, **out)
+
+
+if __name__ == "__main__":
+    pos = sys.argv[1]
+    seas, seeds, names = None, SEEDS, []
+    for a in sys.argv[2:]:
+        if a.startswith("--seasons="):
+            seas = [int(x) for x in a.split("=", 1)[1].split(",")]
+        elif a.startswith("--seeds="):
+            seeds = tuple(int(x) for x in a.split("=", 1)[1].split(","))
+        else:
+            names.append(a)
+    for vv in names:
+        run(pos, vv, seas, seeds)
