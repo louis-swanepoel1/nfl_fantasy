@@ -123,6 +123,12 @@ def l2_penalty_of(pos):
     return {c: float(v) for c, v in sorted((L2_PENALTY.get(pos) or {}).items())}
 
 
+# Champion inputs that are not Blend member columns: the store keeps them (the champion member reads them, from the
+# matrix's legacy block) but the matrix's member columns leave them out (dev/bakeoff/data.build). om_ret (league
+# points history, reports/research_league_points.md section 5.8): level as an L2/M1 column (+0.12% against +0.11%)
+# and worse on returners who start, so the Blend gets it only through the champion.
+CHAMPION_ONLY = {"WR": ("om_ret",)}
+
 # The champion's field version (own_model.FIELDS_VERSION) a walk-forward tag records: the matrix's legacy columns (the
 # champion's om_* inputs, which every member reads) and the champion's walk-forward numbers are made under it. A tag
 # without "fields" was written before it was recorded, under 13 (never edit: it describes files already written).

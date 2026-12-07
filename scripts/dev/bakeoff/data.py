@@ -118,6 +118,8 @@ def build(pos, out=None):
 
     def arr(v, dt):
         return np.array([np.nan if x is None else x for x in v], dt)[idx]
+    import blend_model as BM
+    cols = [c for c in cols if c not in BM.CHAMPION_ONLY.get(pos, ())]   # the champion's own inputs (legacy block only)
     X = np.column_stack([arr(M["X"][c], np.float32) for c in cols])
     X, cols = add_derived(X, cols, pos)
     L = np.column_stack([arr(M["X"][c], np.float64) for c in legacy])
