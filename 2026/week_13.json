@@ -93,12 +93,12 @@
    }
   ]
  },
- "last_build": "2026-12-06T16:54:38Z",
+ "last_build": "2026-12-07T12:26:27Z",
  "players": {
   "11539": {
    "adjustments": [],
    "exp_pts": 8.3,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 8.6,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
@@ -187,7 +187,7 @@
     }
    ],
    "exp_pts": 16.2,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 16.7,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
@@ -335,7 +335,7 @@
     }
    ],
    "exp_pts": 17.1,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 17.6,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
@@ -473,7 +473,7 @@
     }
    ],
    "exp_pts": 11.6,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 11.6,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
@@ -856,7 +856,7 @@
     }
    ],
    "exp_pts": 7.6,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 7.6,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
@@ -1226,7 +1226,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "TE",
-   "published_at": "2026-12-06T16:54:38Z",
+   "published_at": "2026-12-07T12:26:27Z",
    "range": null,
    "sleeper_pts": null,
    "slot": "BN",
@@ -1258,7 +1258,7 @@
     }
    ],
    "exp_pts": 9.1,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 9.1,
    "kickoff_utc": "2026-12-06T21:05:00Z",
    "matrix": {
@@ -1616,7 +1616,7 @@
   "13417": {
    "adjustments": null,
    "exp_pts": 0.0,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": null,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": null,
@@ -1665,7 +1665,7 @@
     }
    ],
    "exp_pts": 8.5,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 13.4,
    "kickoff_utc": "2026-12-06T21:05:00Z",
    "matrix": {
@@ -2051,7 +2051,7 @@
     }
    ],
    "exp_pts": 8.5,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 9.2,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
@@ -2439,7 +2439,7 @@
   "8137": {
    "adjustments": [
     {
-     "detail": "shootout, total 51.5, underdog by 7",
+     "detail": "shootout, total 51.5, underdog by 6.5",
      "label": "Game script",
      "pct": 1.0,
      "points": 0.1
@@ -2475,21 +2475,22 @@
        "status": "IR"
       }
      ],
-     "pct": 3.8,
+     "pct": 3.9,
      "points": 0.5
     },
     {
-     "detail": "wind 10 mph",
+     "detail": "wind 12 mph",
      "label": "Weather",
-     "pct": -1.2,
+     "pct": -1.6,
      "points": -0.2,
-     "wind_dir_deg": 199
+     "wind_dir_deg": 202
     }
    ],
    "exp_pts": 13.8,
    "frozen": false,
    "healthy_pts": 13.8,
    "kickoff_utc": "2026-12-08T01:15:00Z",
+   "lean": 0.0,
    "matrix": {
     "factors": [
      {
@@ -2519,8 +2520,8 @@
      {
       "factor": "om_xpts_imp_cq",
       "label": "om_xpts_imp_cq",
-      "points": 2.81,
-      "value": 17.96
+      "points": 2.86,
+      "value": 18.16
      },
      {
       "factor": "om_b_kalo",
@@ -2561,8 +2562,8 @@
      {
       "factor": "snap_x_imp",
       "label": "Snap share x team implied points",
-      "points": 0.85,
-      "value": 18.3
+      "points": 0.89,
+      "value": 18.51
      },
      {
       "factor": "om_ntd",
@@ -2579,8 +2580,8 @@
      {
       "factor": "opp_x_imp",
       "label": "Opportunity share x team implied points",
-      "points": 0.66,
-      "value": 4.04
+      "points": 0.68,
+      "value": 4.08
      },
      {
       "factor": "snap4",
@@ -2609,8 +2610,8 @@
      {
       "factor": "spread",
       "label": "Spread (+ = favoured)",
-      "points": 0.32,
-      "value": -7.0
+      "points": 0.3,
+      "value": -6.5
      },
      {
       "factor": "om_lead",
@@ -2623,6 +2624,12 @@
       "label": "Game total vs 44",
       "points": -0.24,
       "value": 7.5
+     },
+     {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": -0.23,
+      "value": 11.5
      },
      {
       "factor": "gl",
@@ -2641,12 +2648,6 @@
       "label": "om_xpts_cq",
       "points": -0.19,
       "value": 17.76
-     },
-     {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": -0.18,
-      "value": 10.3
      },
      {
       "factor": "om_t_pass_rate",
@@ -2691,16 +2692,16 @@
       "value": 0.0
      },
      {
+      "factor": "li",
+      "label": "Team implied vs week average (log)",
+      "points": 0.07,
+      "value": 0.04
+     },
+     {
       "factor": "depth3p",
       "label": "Depth chart: 3rd or lower",
       "points": -0.06,
       "value": 0.0
-     },
-     {
-      "factor": "li",
-      "label": "Team implied vs week average (log)",
-      "points": 0.06,
-      "value": 0.02
      },
      {
       "factor": "om_b_rook_ramp",
@@ -2735,8 +2736,8 @@
      {
       "factor": "implied",
       "label": "Team implied points",
-      "points": 0.01,
-      "value": 22.25
+      "points": -0.01,
+      "value": 22.5
      },
      {
       "factor": "coach",
@@ -2819,7 +2820,8 @@
     ],
     "intercept": 6.5
    },
-   "mean_pts": 17.2,
+   "mean_pts": 17.1,
+   "median_raw": 13.78,
    "name": "George Pickens",
    "opp": "SEA",
    "own_fit": "median",
@@ -2827,13 +2829,13 @@
    "own_pts": 10.2,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-06T16:54:38Z",
+   "published_at": "2026-12-07T12:26:27Z",
    "range": {
     "p10": 5.3,
-    "p25": 9.8,
+    "p25": 9.7,
     "p50": 13.8,
-    "p75": 23.0,
-    "p90": 31.4
+    "p75": 22.9,
+    "p90": 31.3
    },
    "recipe": "E4+s",
    "sleeper_pts": 13.9,
@@ -2864,7 +2866,7 @@
     }
    ],
    "exp_pts": 7.8,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 8.5,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
@@ -3176,7 +3178,7 @@
     }
    ],
    "exp_pts": 12.3,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 12.3,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
@@ -3912,7 +3914,7 @@
   "TB": {
    "adjustments": [],
    "exp_pts": 8.8,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 8.8,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
@@ -3974,6 +3976,6 @@
   }
  },
  "season": 2026,
- "updates": 45,
+ "updates": 46,
  "week": 13
 }
