@@ -325,6 +325,7 @@ class Frame:
             for j, k in enumerate(zip(ids["season"], ids["week"], ids["pid"])):
                 lab[f"{k[0]}|{k[1]}|{k[2]}"] = (c["y_pts"][j], c["y_played"][j])
         byk = {f"{r['season']}|{r['week']}|{r.get('pid')}": r for r in rows if r["pos"] == pos}
+        base = base if base is not None else {"keys": np.array([], str)}
         bk = {k: i for i, k in enumerate(base["keys"])}
         keep = [k for k in keys if k in byk and lab.get(k, (None, 0))[1] == 1 and lab[k][0] is not None]
         self.miss_rows = len(keys) - len(keep)
@@ -657,7 +658,7 @@ def run_source2():
     import ecr_hist as H
     from datetime import date
     rows, _ = load_rows()
-    base = dict(np.load(OUT / "base.npz"))
+    base = None
     packed = H.load(H.TRAINING)
     out = {"cadence": {}, "age": {}, "signal": {}, "pages": {}, "stale": {}}
     for s in range(2020, 2027):
@@ -707,7 +708,7 @@ def run_tags(gap=6, ahead=4):
     (by the served number, within position that week). Is our number too low on those players over his next `ahead`
     games (actual - served, mean), and too high on sell-high ones?"""
     rows, _ = load_rows()
-    base = dict(np.load(OUT / "base.npz"))
+    base = None
     out = {}
     for pos in SKILL:
         F = Frame(pos, rows, base)
