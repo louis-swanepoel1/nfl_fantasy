@@ -505,16 +505,50 @@ def fit_h1(I, s, w):
 
 _POOL = {}
 
+# H5's shared column set is pinned (blendfix2 review S4, reports/blendfix2_review.md). H5 reads the columns all three
+# matrices share; WR's and TE's extra inputs (blend_model.INPUT_EXTRA, the derived ones included) are left out, so an
+# input added to WR/TE (PR 64's qb_good, om_qvol, om_newqb, also in RB's matrix) never enters RB's pooled member,
+# whose walk-forward history (RB's tag carries no inputs) was fitted without it. H5_COLS_SHA is the sha256 (first 16
+# hex) of that list, in order, as RB's stored history was fitted: a matrix whose shared set differs is refused
+# (WalkForwardGap), never silently fitted. To change it: rebuild RB's walk-forward file from scratch on the new set,
+# then update the pin.
+H5_COLS_SHA = "08d52cfe79d6bca5"             # 1,634 columns (1,628 after the zero-variance drop)
+
+
+def h5_columns(cols):
+    """H5's shared columns from {pos: the matrix's column list}: RB's order, the columns WR and TE also have, minus
+    WR's and TE's extra inputs."""
+    extra = set(BM.INPUT_EXTRA.get("WR", ())) | set(BM.INPUT_EXTRA.get("TE", ()))
+    wr, te = set(cols["WR"]), set(cols["TE"])
+    return [c for c in cols["RB"] if c in wr and c in te and c not in extra]
+
+
+def h5_cols_sha(common):
+    return hashlib.sha256("\n".join(common).encode()).hexdigest()[:16]
+
+
+def check_h5_columns(common, pin=None):
+    """Raises WalkForwardGap when H5's shared column set is not the pinned one (H5_COLS_SHA)."""
+    pin = H5_COLS_SHA if pin is None else pin
+    got = h5_cols_sha(common)
+    if got != pin:
+        raise WalkForwardGap(f"H5's shared column set changed ({len(common)} columns, sha {got}, pinned {pin}): RB's "
+                             f"pooled member would no longer match its walk-forward history. Rebuild RB's "
+                             f"walk-forward file on the new set, then update train_blend.H5_COLS_SHA "
+                             f"(reports/blendfix2_review.md S4)")
+
 
 def fit_h5(I, s, w):
     """H5: RB, WR and TE pooled (shared coefficients + a deviation per position), the position's coefficients, then
-    the median calibration. Reads all three matrices; the grid point is the one pool_run chose for the season."""
+    the median calibration. Reads all three matrices; the grid point is the one pool_run chose for the season.
+    The columns: h5_columns, checked against the pin (check_h5_columns)."""
     import variants as VS
     fw = fw_of(w)
     key = (s, fw)
     if key not in _POOL:
         Ms = {p: (I.M if p == I.pos else D.Mat(p, I.root)) for p in VS.POOL}
-        common = [c for c in Ms["RB"].cols if c in Ms["WR"].ci and c in Ms["TE"].ci]
+        common = h5_columns({p: Ms[p].cols for p in VS.POOL})
+        check_h5_columns(common)
         cols = {p: [Ms[p].ci[c] for c in common] for p in VS.POOL}
         g = json.loads(choose(I, "H5", s, Ms))
         tr = {p: Ms[p].before(s, fw) for p in VS.POOL}
