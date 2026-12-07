@@ -334,6 +334,7 @@ def my_picks(picks: list[dict], me, pool: list[str], names: dict | None = None) 
 # 4. Our next-season value for every listed player (the keeper fit, free agents included)
 # ---------------------------------------------------------------------------
 NO_NUMBER = "No {season} games: no number until he plays"
+NO_POS = "Not valued at his listed position"
 
 
 def our_values(ids: list[str], rostered_rows: dict, row_fn) -> dict:
@@ -347,9 +348,10 @@ def our_values(ids: list[str], rostered_rows: dict, row_fn) -> dict:
         if row is None:
             row = row_fn(pid)
         if row is None:
+            vals[pid] = {"none": NO_POS}
             continue
         if not row.get("games") and not row.get("basis"):
-            vals[pid] = {"none": True}
+            vals[pid] = {"none": NO_NUMBER}
             continue
         v = {"proj_pts": row["proj_pts"], "par": row["par"], "sd": row.get("sd_proj"), "pos": row["pos"]}
         if row.get("basis"):
@@ -417,7 +419,7 @@ def league_part(inp, kc: dict, adp: dict, experts: dict | None, brackets: dict, 
             x["xr"], x["xr_pos"] = e["rank"], e["pos_rank"]
         o = ours.get(pid)
         if o is not None:
-            x["ours"] = ({"none": NO_NUMBER.format(season=season)} if o.get("none") else o)
+            x["ours"] = {"none": o["none"].format(season=season)} if "none" in o else o
         if pid in kept:
             x["keeper"] = kept[pid]
         rows.append(x)
