@@ -349,6 +349,15 @@ class NextWeekMix(unittest.TestCase):
             self.assertEqual(fast.next_values["11"]["healthy"], 16.1)
             self.assertTrue(any("Week 6" in x for x in w))
 
+    def test_next_week_has_its_own_switch(self):
+        """MIX_NEXT off leaves next week unmixed while this week still mixes."""
+        import tempfile
+        import with_without as WW
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(WW, "MIX_NEXT", False):
+            ctx, _ = self.run_next(Path(d), fast=False)
+        self.assertEqual(ctx.next_values["11"]["healthy"], 16.1)
+        self.assertNotEqual(ctx.matrix_values["11"]["healthy"], 16.1)
+
     def test_no_p_back_reads_him_back(self):
         """A teammate the card prices no absence for (no p_back) plays next week, unless expected out."""
         import tempfile

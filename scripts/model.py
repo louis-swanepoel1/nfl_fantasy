@@ -1441,7 +1441,8 @@ def next_doubt_mix(ctx: Ctx, inp: Inputs, wk: int, now: datetime, ret, warnings:
     import waivers
     import with_without as WW
     from weekkeys import wk_get
-    if not _ww_on(ctx, inp, ctx.next_values) or ret is None:
+    import with_without as WW
+    if not WW.MIX_NEXT or not _ww_on(ctx, inp, ctx.next_values) or ret is None:
         return
     raw = ctx.__dict__.get("_shared", {}).get(("with_without", wk))
     if not raw:

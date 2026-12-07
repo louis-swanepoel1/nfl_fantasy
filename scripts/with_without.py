@@ -31,6 +31,7 @@ TGT_KEY = min(spikes.KEY_SHARE["WR"], spikes.KEY_SHARE["TE"])
 CAR_KEY = spikes.KEY_SHARE["RB"]
 POSITIONS = ("QB", "RB", "WR", "TE")
 MIX = True             # the switch: the row's number is the mix (this week, and next week by ros.p_back)
+MIX_NEXT = True        # next week's mix by ros.p_back: no rolling-origin test of its own yet (review, 7 Dec); its own switch
 MIX_FIELDS = ("healthy", "mean", "own")   # moved by the mix; value = healthy x his own chance, after
 MIX_FACTOR = "mate_doubt"                 # the factor-table line that carries the mix's points (ledger)
 MIX_POS = ("RB", "WR", "TE")   # the rows the mix moves: the tested ones (research scored RB/WR/TE only; a QB keeps
