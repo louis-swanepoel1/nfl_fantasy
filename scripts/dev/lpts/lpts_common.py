@@ -13,7 +13,7 @@ special-teams forced fumbles / recoveries.
 The Blend feature store's points columns are per-game means over windows of the same games (fsg/player.py decision
 1: every S1 field shares the game set), so a league version of `p_fantasy_points_ppr_<w>` is the PPR mean plus the
 scoring weights times the windowed means of the extra fields (`blend_league_cols`): exact for every linear term; the
-200-yard bonuses (non-linear) are left out of the window version (0.03% of WR/RB points, measured in the report).
+200-yard bonuses (non-linear) are left out of the window version (2021-26: 0.12% of WR, 0.32% of RB league points; measured in the report).
 """
 from __future__ import annotations
 
