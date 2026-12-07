@@ -509,6 +509,11 @@ Owner: "It's not a lot of weeks left of waivers, and maybe it is worth it to get
 - Today: a waiver target's keeper value is part of his bid (`waivers.keeper_context`, `keepers.project`), and undrafted players cost round 7 (CLAUDE.md, Keepers), but Waivers has no list of free agents worth stashing as a keeper.
 - [ ] Build: a "Keeper stashes" fold on Waivers: free agents whose chance to beat a 7th-round pick next season (the keeper model) is worth a bench spot, with the drop it costs this season and the weeks of waivers left.
 
+### Owner, 7 Dec 2026 (Monday): "Claim Shaheed, drop McConkey" looks wrong
+Owner (with a screenshot of Waivers: "Claim Shaheed for $1, drop McConkey", Shaheed WR SEA +1.0/wk, claim Wed 17:06): "Shaheed for mcckonkey is wild. I guess it's because they play dallas, but that's tonight so I really don't understand since I won't be able to get him for it and he's a WR3"
+- Today: the claim lands at Wednesday's run, so it should count Weeks 14–17 only (playoff weeks 1.5×), against McConkey's rest of season from the Blend model, which under-rates his share (17% used; 20% career; 33% in Week 13). Whether a possible keeper's keeper loss applies to a drop is unconfirmed.
+- [ ] Diagnosing (branch `claude/shaheed-why`): the weeks counted, both players' weekly values, why McConkey is the drop, and keeper loss on drops; general fixes only.
+
 ### Found 7 Dec 2026 (row 2 builder): QB starter odds depend on Python's hash seed
 - [ ] `qb_ps`, `qb_av` and some QB `qb_pfield` values change between runs from 2021 Week 6 on: on 2021 Week 6, seeds 2, 4–7 give 13–41 QB rows different from seeds 0, 1, 3, split or not. Probably a tie broken in set order in `qb_avail` or `qb_context`. Make it deterministic (sort before choosing), then re-check that QB-dependent numbers are stable across seeds; the earlier "qb_av/qb_ps moved on 51 rows" in `reports/research_noninjury_reasons.md` was this noise.
 - [ ] The gate can fail on stale bytecode after a same-length edit (`features` `.pyc`): have `scripts/dev/gate.py` clear `__pycache__` or run with `PYTHONDONTWRITEBYTECODE=1`.
