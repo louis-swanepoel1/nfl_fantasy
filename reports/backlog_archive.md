@@ -400,3 +400,8 @@ Plan row as it stood before PR 68 merged (7 Dec 2026):
 
 (7 Dec 2026, Shaheed wording)
 - [x] (built: scripts/suggestions.py waivers_plan, from_later_week, from_week_text; tests/test_suggestions.py WaiversAfterKickoff; PR 71, 7 Dec) Fix built, in review: a claim valued from a later week drops the kickoff deadline and says "from Week N (the claim lands after his Week M game)".
+
+(7 Dec 2026, healthy segments researched and dropped; rows 2b and 3 status changed)
+| 2b | Healthy and hurt segments: a player's share and efficiency when healthy vs playing hurt (owner, 7 Dec; McConkey) | Model | M | Medium–high | Queued (after the WR review) |
+| 3 | Points history on league scoring: return yards and the 40+/200-yard bonuses are missing from every points-history input (returns were 11% of RB/WR/TE points) (§6 M2) | Model | M | High | Queued |
+- [x] (built: research only, dropped; scripts/research_healthy.py, reports/research_healthy_segments.md, branch claude/healthy-segments, 7 Dec) Build: a player's healthy segment, point-in-time, 2020–26. Mark each game as played hurt (on that week's report or with a listed injury, a low snap share for him, left early) or healthy, and give the model his share and efficiency in each segment and which segment this week's game is likely in (listing, practice). Test rolling origin on the sound path, at WR first, then RB and TE.
