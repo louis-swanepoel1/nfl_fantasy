@@ -151,6 +151,7 @@ Rolling origin, 2021–26 (each week predicted from data before it); identical r
 - The deploy gate runs every offline suite listed in `board.yml`, with no network, plus the browser smoke test.
 - CI has no numpy: test with numpy hidden (a `numpy.py` that raises `ImportError` on `PYTHONPATH`).
 - Every new rule or data source gets an offline test. Deliberately breaking a rule must fail a test.
+- **Same answer every run** (7 Dec 2026, `reports/qb_seed_fix.md`): never let a tie fall to set or hash order; sort, then break ties on a stable key (the QB starter tie: first to drop back, then gsis id, `qb_avail.Avail.game_starter`). Locally, `scripts/dev/gate.py` never reads stale bytecode (`PYTHONPYCACHEPREFIX` to an empty folder).
 
 ## Working agreement
 - **Standard library only** at runtime. Offline fitting may use numpy, scikit-learn and LightGBM (private venv). The live model is whatever wins on accuracy, any type (owner, 5 Dec 2026: "Best accuracy wins"); trees or blends are exported as data and run on the standard library. The page never shows the model: no weights, per-factor points or factor table (owner, 5 Dec 2026: "remove the "why 13.5 pts" etc from all locations. It basically gives our entire weighting system away"); the private ledger keeps them for grading. Effect indicators are allowed (owner, 6 Dec 2026: "That type of indicators are fine. The whole model and weighting just shouldn't show on the ui"): see the Page rules.
