@@ -64,6 +64,14 @@ MAX_UNPROJECTED = 2      # more opponent starters than this without a projection
 RELEVANT = {"QB": 10.0, "RB": 5.0, "WR": 5.0, "TE": 5.0, "K": 0.0, "DEF": 0.0}
 TEAM_FIX = {"LAR": "LA", "JAC": "JAX", "WSH": "WAS", "OAK": "LV", "SD": "LAC", "STL": "LA"}
 GAME_HOURS = 3.5         # kickoff to final (= model.GAME_LENGTH)
+# The last-resort cover (phase 2, reports/odds_doubtful_cover.md): a starter who sits with no bench
+# cover is covered by the best free agent at his slot who can still be added before his game, in this
+# share of the draws where he sits. Measured on this league's Sleeper lineups and transactions
+# 2023-26 (research_odds_cover.py fa-share): a natural starter who sat with no eligible roster player
+# was replaced by a player added that week in 22 of 41 cases (54%), against 92% (1 - lineup_dnp_factor)
+# for a bench cover. Used when params carry no "fa_cover_share".
+FA_COVER_SHARE = 0.54
+FA_POOL_PER_POS = 4      # free agents per position considered as covers (the best by expected points)
 
 PAIR_LABELS = {
     "same:QB-WR": "QB and his WR", "same:QB-TE": "QB and his TE", "same:QB-RB": "QB and his RB",
@@ -520,6 +528,53 @@ def cover_plan(starters: list[dict], bench: list[dict], settings: dict | None = 
     return out
 
 
+def fa_cover_plan(starters: list[dict], free_agents: list[dict]) -> dict:
+    """{starter key: free agent key}: the last-resort cover for starters with no bench cover.
+    starters: {key, slot, sit, ko, out_now, locked}; free_agents: candidates the caller has
+    found addable before their own kickoff (waivers.addable_before) {key, pos, worth, ko}.
+    A free agent fits a slot as a bench player would (lineup.can_start). His game must kick off
+    no earlier than the starter's (the manager adds him on the news), unless the starter is
+    already ruled out (out_now), when any game still to come will do. One free agent covers one
+    starter of a team; pairs are taken best first on sit x worth, as cover_plan's."""
+    pairs = []
+    for s in starters:
+        if s.get("locked") or (s.get("sit") or 0) <= 0:
+            continue
+        ko_s = _when(s.get("ko"))
+        for f in free_agents:
+            if (f.get("worth") or 0) <= 0 or not LU.can_start(f.get("pos"), s["slot"]):
+                continue
+            ko_f = _when(f.get("ko"))
+            if s.get("out_now") or ko_s is None or ko_f is None or ko_f >= ko_s:
+                pairs.append((s["sit"] * f["worth"], s["key"], f["key"]))
+    pairs.sort(key=lambda x: (-x[0], str(x[1]), str(x[2])))
+    out, taken = {}, set()
+    for _, sk, fk in pairs:
+        if sk in out or fk in taken:
+            continue
+        out[sk] = fk
+        taken.add(fk)
+    return out
+
+
+def fa_share(params: dict | None) -> float:
+    """The share of a sitting starter's draws his free-agent cover plays (FA_COVER_SHARE)."""
+    return max(0.0, min(1.0, float(_params(params).get("fa_cover_share", FA_COVER_SHARE))))
+
+
+def top_free_agents(cands: list[dict], params: dict | None = None, per_pos: int = FA_POOL_PER_POS) -> list[dict]:
+    """The best per_pos sound free agents at each position (sim inputs) by expected points."""
+    params = _params(params)
+    by_pos = defaultdict(list)
+    for c in cands:
+        if c.get("pos") in ORDER and c.get("proj") is not None and AV.sub_sound(c.get("status"), c.get("p_play")):
+            by_pos[c["pos"]].append((_expected(c, params), str(c.get("id")), c))
+    out = []
+    for pos in sorted(by_pos):
+        out.extend(c for _, _, c in sorted(by_pos[pos], key=lambda x: (-x[0], x[1]))[:per_pos])
+    return out
+
+
 def _expected(p: dict, params: dict) -> float:
     """A sim input's expected points (his chance of playing included; a locked game as known)."""
     out = _outcomes(p, params)
@@ -527,13 +582,15 @@ def _expected(p: dict, params: dict) -> float:
 
 
 def attach_covers(lineup: list[dict], bench: list[dict], params: dict | None = None,
-                  settings: dict | None = None) -> list[dict]:
+                  settings: dict | None = None, free_agents: list[dict] | None = None) -> list[dict]:
     """Give each starter in `lineup` (sim inputs with "slot") who may sit his cover from `bench`
     (sound sim inputs: the caller's filter): p["sub"] and p["sub_share"] = 1 - lineup_dnp_factor.
     A starter that already has an auto-sub (rule 5, p["sub"]) keeps it at share 1 and counts
     against max_subs. Every starter still to play is marked "cover": simulate_matchup then takes
     his raw chance of playing, since the cover (or the zero without one) stands for the managers
-    who bench him. Returns lineup (changed in place)."""
+    who bench him. free_agents: sim inputs (with "ko") the caller found addable before their game
+    (waivers.addable_before): a starter left without a bench cover takes the best one who fits his
+    slot (fa_cover_plan), in fa_share of the draws where he sits (p["sub_fa"]). Returns lineup."""
     params = _params(params)
     share = max(0.0, 1.0 - params.get("lineup_dnp_factor", 1.0))
     taken = {p["sub"].get("id") for p in lineup if p.get("sub")}
@@ -556,6 +613,17 @@ def attach_covers(lineup: list[dict], bench: list[dict], params: dict | None = N
     for k, j in cover_plan(st, bn, settings, used).items():
         lineup[k]["sub"] = bench[j]
         lineup[k]["sub_share"] = share
+    if free_agents:
+        left = [{**s_, "out_now": lineup[s_["key"]].get("p_play") == 0}
+                for s_ in st if not lineup[s_["key"]].get("sub")]
+        mine = {p.get("id") for p in lineup} | {(p.get("sub") or {}).get("id") for p in lineup}
+        fa = [{"key": j, "pos": f.get("pos"), "worth": _expected(f, params), "ko": f.get("ko")}
+              for j, f in enumerate(free_agents) if f.get("id") not in mine and "actual" not in f]
+        fs = fa_share(params)
+        for k, j in fa_cover_plan(left, fa).items():
+            lineup[k]["sub"] = free_agents[j]
+            lineup[k]["sub_share"] = fs
+            lineup[k]["sub_fa"] = True
     return lineup
 
 
@@ -840,7 +908,8 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
                   team_opp: dict | None = None, names: dict | None = None, fallback: dict | None = None,
                   params: dict | None = None, n: int = 20000, seed: int = 7,
                   done_teams: set | None = None, kickoffs: dict | None = None, now=None,
-                  range_params: dict | None = None, league: dict | None = None) -> dict | None:
+                  range_params: dict | None = None, league: dict | None = None,
+                  waiver_timing: dict | None = None) -> dict | None:
     """Fill players[].range in `board` (published_range; range_params default data/range_params.json)
     and return the "matchup" block. The simulation itself reads only `params`.
 
@@ -854,7 +923,10 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
     without kickoffs, the board's own players' kickoffs (their games and opponents) are used.
     My side is the board's suggested lineup; every other team is as set in Sleeper.
     league: /league/{id} (roster_positions, settings): with it, every team's starter who may sit
-    is covered by his best bench player in the draws where he sits (attach_covers)."""
+    is covered by his best bench player in the draws where he sits (attach_covers); with no bench
+    cover, by the best free agent (a valued player on no roster) who fits his slot and can still be
+    added before his game (waivers.addable_before on waiver_timing, default the board's
+    waivers.timing), in fa_share of those draws."""
     params = _params(params)
     if not params.get("marginals"):
         return None
@@ -904,7 +976,7 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
             if b:
                 b["ko"] = p.get("kickoff_utc")
                 bench.append(b)
-        attach_covers(mine, bench, params, settings)
+        my_bench = bench
     # Share of each team's game still to play (1 = not started, 0 = final).
     if kickoffs is None:
         kickoffs = {}
@@ -916,6 +988,32 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
     left = {t: game_left(ko, now) for t, ko in kickoffs.items()}
     left.update({t: 0.0 for t in done_teams or ()})
     unprojected = []
+    free_agents = []
+    if slots:
+        # The last-resort cover: valued players on no roster whose game is still to come and who
+        # can be added before it (the waiver rules' timing, waivers.addable_before).
+        import waivers
+        tm = waiver_timing if waiver_timing is not None else (board.get("waivers") or {}).get("timing")
+        rostered = {pid for m in matchups for pid in (m.get("players") or []) if pid}
+        rostered |= {p["id"] for p in board.get("players", [])}
+        cands = []
+        for pid, v in (values or {}).items():
+            if pid in rostered or not v:
+                continue
+            sp = sleeper_players.get(pid, {})
+            pos = sp.get("position") or ("DEF" if str(pid).isalpha() else None)
+            team = nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))
+            proj = v.get("mean", v.get("healthy"))
+            if pos not in ORDER or not team or proj is None or (full_schedule and team not in team_opp):
+                continue
+            ko = kickoffs.get(team)
+            if left.get(team, 1.0) < 1.0 or not waivers.addable_before(ko, now, tm):
+                continue
+            cands.append({"id": pid, "pos": pos, "team": team, "opp": team_opp.get(team), "proj": proj,
+                          "p_play": v.get("p_play", 1.0), "ko": ko,
+                          "status": AV.more_serious(v.get("status"), sp.get("injury_status"))})
+        free_agents = top_free_agents(cands, params)
+        attach_covers(mine, my_bench, params, settings, free_agents)
 
     def row_for(m: dict, pid: str, bench: bool = False):
         """One of a team's players as a simulation input: the row, "bye", or None (unknown)."""
@@ -969,7 +1067,7 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
             on = set(starters)
             bench = [r for r in (row_for(m, pid, bench=True) for pid in m.get("players") or [] if pid not in on)
                      if isinstance(r, dict)]
-            attach_covers(out, bench, params, settings)
+            attach_covers(out, bench, params, settings, free_agents)
         return out, count
 
     me_m = next((m for m in matchups if m.get("roster_id") == my_rid), None)

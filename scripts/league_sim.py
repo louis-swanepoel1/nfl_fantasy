@@ -68,13 +68,15 @@ def _pieces(pos: str, proj: float, p_play: float, params: dict) -> tuple[float, 
 
 
 def covered_moments(starters: list[tuple], bench: list[tuple], params: dict,
-                    settings: dict | None = None) -> list[tuple[float, float]]:
+                    settings: dict | None = None, free_agents: list[tuple] | None = None) -> list[tuple[float, float]]:
     """Each starter slot's (mean, variance) with his cover (sim.cover_plan, the one rule): in the
     share of the draws where he sits that managers don't leave him in (1 - lineup_dnp_factor), his
     best sound bench player's points; else 0.
     starters: [(slot, pos, proj, chance of playing, locked)]; bench: sound candidates
     [(pos, proj, chance of playing, locked)]. A locked starter gets no cover; a starter without a
-    distribution gets None."""
+    distribution gets None. free_agents: the last resort, in the same form (sound, addable before
+    their game: the caller's filter): a starter with no bench cover takes the best one who fits his
+    slot (sim.fa_cover_plan), in sim.fa_share of the draws where he sits."""
     share = max(0.0, 1.0 - params.get("lineup_dnp_factor", 1.0))
     pieces = [_pieces(pos, proj, pp, params) for _, pos, proj, pp, _ in starters]
     st = [{"key": i, "slot": s[0], "sit": 1.0 - pc[0], "locked": s[4]}
@@ -82,6 +84,13 @@ def covered_moments(starters: list[tuple], bench: list[tuple], params: dict,
     bm = [player_moments(pos, proj, pp, params) for pos, proj, pp, _ in bench]
     bn = [{"key": j, "pos": b[0], "worth": bm[j][0], "locked": b[3]} for j, b in enumerate(bench)]
     plan = sim.cover_plan(st, bn, settings) if st and bn else {}
+    fplan, fm = {}, []
+    if free_agents and st:
+        fm = [player_moments(pos, proj, pp, params) for pos, proj, pp, _ in free_agents]
+        left = [{**x, "out_now": starters[x["key"]][3] == 0} for x in st if x["key"] not in plan]
+        fa = [{"key": j, "pos": f[0], "worth": fm[j][0]} for j, f in enumerate(free_agents) if not f[3]]
+        fplan = sim.fa_cover_plan(left, fa)
+    fshare = sim.fa_share(params)
     out = []
     for i, pc in enumerate(pieces):
         if pc is None:
@@ -89,9 +98,9 @@ def covered_moments(starters: list[tuple], bench: list[tuple], params: dict,
             continue
         pp, e1, e2 = pc
         mean, m2 = pp * e1, pp * e2
-        if i in plan:
-            mb, vb = bm[plan[i]]
-            w = (1.0 - pp) * share
+        if i in plan or i in fplan:
+            mb, vb = bm[plan[i]] if i in plan else fm[fplan[i]]
+            w = (1.0 - pp) * (share if i in plan else fshare)
             mean += w * mb
             m2 += w * (vb + mb * mb)
         out.append((mean, max(m2 - mean * mean, 0.0)))
@@ -120,14 +129,16 @@ def week_play_prob(p: dict, week: int, current: int) -> float:
 
 def best_lineup(players: list[dict], slots: list[str], week: int, byes: dict, current: int,
                 params: dict, settings: dict | None = None, locked: set | None = None,
-                cover: bool = True) -> list[tuple[dict, float, float]]:
+                cover: bool = True, free_agents: list[dict] | None = None) -> list[tuple[dict, float, float]]:
     """The highest-expected lineup this roster can field in `week`:
     [(player, mean, variance)] in seating order (the one lineup rule, lineup.pick: the most
     restrictive slot first). Only players worth more than 0 that week are candidates.
     With cover (the default), each starter's mean and variance include his cover in the draws
     where he sits (covered_moments): the best sound bench player who fits his slot. This week a
     sound sub has no listing and a 50%+ chance (status.sub_sound); in later weeks, nobody listed
-    out or doubtful now. locked: teams whose game this week has kicked off (this week only)."""
+    out or doubtful now. locked: teams whose game this week has kicked off (this week only).
+    free_agents: players on no roster (as `players`), the last-resort cover for a starter with no
+    bench cover: sound by the same rule as the bench, not on bye, and this week not kicked off."""
     cand = []
     for p in players:
         if p.get("team") is None or week in byes.get(p["team"], ()):
@@ -144,17 +155,26 @@ def best_lineup(players: list[dict], slots: list[str], week: int, byes: dict, cu
     on = {picks[j] for j in order}
     bench = [(c[0]["pos"], c[0]["proj"], c[3], c[0]["team"] in lk) for k, c in enumerate(cand) if k not in on
              and (AV.sub_sound(c[0].get("status"), c[3]) if week == current else c[3] >= 1.0)]
+    fas = []
+    for p in free_agents or ():
+        if p.get("team") is None or week in byes.get(p["team"], ()) or p["team"] in lk:
+            continue
+        wpp = week_play_prob(p, week, current)
+        if AV.sub_sound(p.get("status"), wpp) if week == current else wpp >= 1.0:
+            fas.append((p["pos"], p["proj"], wpp, False))
     mom = covered_moments([(slots[j], cand[picks[j]][0]["pos"], cand[picks[j]][0]["proj"], cand[picks[j]][3],
-                            cand[picks[j]][0]["team"] in lk) for j in order], bench, params, settings)
+                            cand[picks[j]][0]["team"] in lk) for j in order], bench, params, settings, fas)
     return [cand[picks[j]][:3] if mv is None else (cand[picks[j]][0], mv[0], mv[1]) for j, mv in zip(order, mom)]
 
 
 def team_dist(players: list[dict], slots: list[str], week: int, byes: dict, current: int,
               params: dict, team_opp: dict | None = None, settings: dict | None = None,
-              locked: set | None = None) -> tuple[float, float]:
+              locked: set | None = None, free_agents: list[dict] | None = None) -> tuple[float, float]:
     """(mean, sd) of a team's total in `week`, with same-game covariance and each starter's cover
-    (best_lineup). settings: the league's "settings" (AutoSubs); locked: teams kicked off this week."""
-    lu = best_lineup(players, slots, week, byes, current, params, settings=settings, locked=locked)
+    (best_lineup). settings: the league's "settings" (AutoSubs); locked: teams kicked off this week;
+    free_agents: the last-resort cover (best_lineup)."""
+    lu = best_lineup(players, slots, week, byes, current, params, settings=settings, locked=locked,
+                     free_agents=free_agents)
     corr = params.get("corr", {})
     mean = sum(m for _, m, _ in lu)
     var = sum(v for _, _, v in lu)
@@ -170,7 +190,7 @@ def team_dist(players: list[dict], slots: list[str], week: int, byes: dict, curr
 
 def live_dist(m: dict, by_id: dict, played: set, params: dict, sleeper_players: dict | None = None,
               started: set | dict | None = None, fallback: dict | None = None, slots: list | None = None,
-              settings: dict | None = None) -> tuple[float, float] | None:
+              settings: dict | None = None, free_agents: list[dict] | None = None) -> tuple[float, float] | None:
     """This week's (mean, sd) for a team from its Sleeper matchup once games have started: points
     already scored by starters whose NFL game is over (`played`) are fixed, the rest are projected.
     Owner, 30 Nov: the season odds had Week 12 a 46% coin flip while the live matchup was 99.9%.
@@ -186,7 +206,9 @@ def live_dist(m: dict, by_id: dict, played: set, params: dict, sleeper_players: 
     slots (the league's starting slots, as Sleeper's starters follow them) and settings: valued
     starters still to play are covered from the bench (covered_moments, the rule simulate_matchup
     follows through sim.attach_covers): their raw chance, and in the draws where they sit the
-    best sound bench player whose game hasn't kicked off (or 0) for 1 - lineup_dnp_factor of them."""
+    best sound bench player whose game hasn't kicked off (or 0) for 1 - lineup_dnp_factor of them;
+    with no bench cover, the best sound free agent (free_agents, as by_id's values) whose game
+    hasn't kicked off, for sim.fa_share of them."""
     raw = list(m.get("starters") or [])
     slot_of = {x: sl for x, sl in zip(raw, slots or []) if x and x != "0"} if slots and len(raw) == len(slots) else {}
     starters = [x for x in raw if x and x != "0"]
@@ -252,8 +274,12 @@ def live_dist(m: dict, by_id: dict, played: set, params: dict, sleeper_players: 
                  if b["id"] not in on and b.get("team") and b.get("proj") is not None
                  and AV.sub_sound(AV.more_serious(b.get("status"), (sps.get(b["id"]) or {}).get("injury_status")),
                                   b.get("p_play", 1.0))]
+        fas = [(f["pos"], f["proj"], f.get("p_play", 1.0), False) for f in free_agents or ()
+               if f.get("team") and f["team"] not in gone and f.get("proj") is not None
+               and AV.sub_sound(AV.more_serious(f.get("status"), (sps.get(f["id"]) or {}).get("injury_status")),
+                                f.get("p_play", 1.0))]
         for mv in covered_moments([(slot_of[p["id"]], p["pos"], p["proj"], p.get("p_play", 1.0), False)
-                                      for p in pending], bench, params, settings):
+                                      for p in pending], bench, params, settings, fas):
             if mv is not None:
                 mean += mv[0]
                 var += mv[1]
@@ -712,6 +738,19 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
     if not remaining:
         return None
     dists, live = {}, {}
+    # The last-resort cover: the best valued players on no roster (sim.top_free_agents), today's values.
+    rostered = {pid for r in rosters for pid in (r.get("players") or []) if pid}
+    fa_cands = []
+    for pid, v in (values or {}).items():
+        if pid in rostered or not v:
+            continue
+        sp = sleeper_players.get(pid, {})
+        pos = sp.get("position") or ("DEF" if str(pid).isalpha() else None)
+        team = sim.nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))
+        if team and pos and v.get("mean", v.get("healthy")) is not None:
+            fa_cands.append({"id": pid, "pos": pos, "team": team, "proj": v.get("mean", v["healthy"]),
+                             "p_play": v.get("p_play", 1.0), "status": v.get("status") or sp.get("injury_status")})
+    free_agents = sim.top_free_agents(fa_cands, params)
     for r in rosters:
         players = []
         for pid in (r.get("players") or []):
@@ -728,12 +767,14 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
         for w in [x["week"] for x in remaining] + list(range(start, start + 3)):
             dists.setdefault(w, {})[r["roster_id"]] = team_dist(players, slots, w, team_byes, week, params,
                                                               team_opp if w == week else None, settings=st,
-                                                              locked=set(started_teams or ()) | set(played_teams or ()))
+                                                              locked=set(started_teams or ()) | set(played_teams or ()),
+                                                              free_agents=free_agents)
         # This week, once games have kicked off: points scored count as scored.
         mine_m = next((m for m in matchups_by_week.get(week) or [] if m.get("roster_id") == r["roster_id"]), None)
         if mine_m and played_teams:
             ld = live_dist(mine_m, {p["id"]: p for p in players}, played_teams, params,
-                           sleeper_players=sleeper_players, started=started_teams, slots=slots, settings=st)
+                           sleeper_players=sleeper_players, started=started_teams, slots=slots, settings=st,
+                           free_agents=free_agents)
             if ld:
                 live.setdefault(week, {})[r["roster_id"]] = ld
     res = simulate(teams, remaining, results, dists, st, n=n, seed=seed, my=my_roster_id, live=live,
