@@ -790,7 +790,7 @@ try {
           // With / without a key teammate in doubt (owner, 3 Dec 2026, Rodriguez and Tuten): opened row only, one
           // line a teammate with the board's numbers, nothing on the closed row, none without the field.
           const wwWant = played(p) ? [] : (p.with_without || []).filter(w => num(w.if_sits) && num(w.if_plays))
-            .map(w => `If ${w.teammate} sits ${f1(w.if_sits)} · plays ${f1(w.if_plays)} (${w.teammate} ${Math.round(w.chance * 100)}% to play${w.row_assumes === "sits" ? "; shown as if he sits" : ""})`);
+            .map(w => `If ${w.teammate} sits ${f1(w.if_sits)} · plays ${f1(w.if_plays)} (${w.teammate} ${Math.round(w.chance * 100)}% to play)`);
           if (r.wwSum) fail.push(`${scheme}/week: ${r.name}'s closed row shows a with/without number`);
           if (JSON.stringify(r.ww) !== JSON.stringify(wwWant)) fail.push(`${scheme}/week: ${r.name}'s with/without lines ${JSON.stringify(r.ww)}, not ${JSON.stringify(wwWant)}`);
           if (r.ww.some(t => t.length > 140 || t.includes("*"))) fail.push(`${scheme}/week: ${r.name}'s with/without line is over 140 characters or carries an asterisk`);

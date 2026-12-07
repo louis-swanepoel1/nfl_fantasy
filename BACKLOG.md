@@ -102,6 +102,11 @@ All done 27–28 Nov 2026; the owner's message and its tasks are in `reports/bac
 All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where the tokens go" (rules now in `CLAUDE.md`, Save tokens) are in `reports/backlog_archive.md` §2. Log new full checks in the report of each change.
 
 ## 3. Research queue (run weekly)
+- [ ] **Left by the teammate-in-doubt mix (plan row 4; research, build and independent review, 7 Dec 2026, `reports/teammate_doubt_review.md`).**
+  - The evidence is on own_model, but RB/WR/TE are served by the Blend: the mix adds own_model's sits/plays gap to the Blend's number. Score it on the Blend at the 4-week check.
+  - Next week's mix by `ros.p_back` has no rolling-origin test; it has its own switch (`with_without.MIX_NEXT`). Test it, or turn it off if it loses.
+  - Questionable/Doubtful subsets on targeted rows: returners −1.8% (z −2.7), new team −2.6% (z −3.3). Recheck at the 4-week check.
+  - The leak fix also moves non-key teammates' rows (untested); a locked player with no ledger entry falls back to an unmixed re-run; the depth rank (`_unavailable_names`) still reads Sleeper's left-over Out; the QB version of the leak (`qb_context.apply_live`) is untouched.
 - [ ] **Left by the odds cover (plan row 8; builder and independent review, 7 Dec 2026, `reports/odds_doubtful_review.md`).**
   - Team means: the covers leave each team's mean about 6.5 points low (matchup path was −4.2 before; z −27.7 as a change), while win-odds Brier is level or better. The hero's projected margin reads from those means. Test team-total MAE, and whether the remaining −4 to −6 comes from the covers or from the projections themselves.
   - The 0.32 free-agent share counts teams with no bench cover at the first kickoff; live builds apply it days earlier, when managers who will add someone haven't yet. Fit the share by days before kickoff.
