@@ -45,3 +45,20 @@ weights, leaned as served; rolling origin 2021–26, paired SEs clustered by tea
 
 H5: the derived RB names are not in WR's or TE's matrices, so `train_blend.h5_columns` does not see them and the
 pin (`H5_COLS_SHA`) is unchanged.
+
+### Addendum, registered after the first L2 tables and before any L3 scoring
+
+The first L2 tables (listed and QB-change forms) moved the served number by almost nothing: L2 (and A4, which is L2
+plus the credibility state) carries 3.5% of RB's stack on average across 2021–26 (median 0; 0 on most lead-back
+splits), so an L2 move of −0.29 points becomes −0.016 served. Two facts follow, both from the code, not from
+outcomes:
+
+- **Wiring puts the derived columns in L3 too.** RB's stack also reads L3, the elastic net on every matrix column
+  (`variants.Enet`, no column list), and a derived input appended to RB's matrix (`data.add_derived`) enters it as
+  it enters L2. M1 drops the extra inputs (`train_blend.m1_columns`) and H5 never sees them (RB-only names). So the
+  candidate as it would ship is "the columns in L2 and L3", and each registered in-model form (1–7, 9–10) is also
+  scored that way: L3 block refits on the same schedule (fit weeks 2, 6, 10, 14; the season's grid point), paired
+  with a base L3 refit, the change carried onto the served number through L3's stack weight as L2's is through
+  L2/A4. The λ/100 penalty is L2's only (L3's elastic net has one alpha).
+- The wired candidate is the one adopted; an L2-only form would need L3 to drop the columns (a code change of its
+  own) and is reported only as the reference row.
