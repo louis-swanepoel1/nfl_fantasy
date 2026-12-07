@@ -68,3 +68,7 @@ outcomes:
 By the registered rule (the sound-passing form with the largest pooled gain, as wired): listed **q_cr**, wind
 **w_impf**, QB change **c_crf**. Combined form `combo_RB`: `rqdc_x`, `rqdt_x` (λ), `rw15i_x`, `rqbdc_x`, `rqbdt_x`,
 `rqswt_x` (λ/100) in L2 and L3.
+
+`combo_RB` failed the sound check on 2026 by a hair (−0.014%, z −1.01; pooled +0.000%). **Registered after that,
+before scoring:** `combo_RB2`, the same with the QB-change columns at the one penalty (c_cr, the other QB form that
+passed alone) instead of λ/100.

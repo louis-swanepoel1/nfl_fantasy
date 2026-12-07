@@ -52,3 +52,8 @@ R2.VARIANTS.update(RB_VARIANTS)
 # QB change c_crf (λ/100)
 R2.VARIANTS["combo_RB"] = {"l2": ["rqdc_x", "rqdt_x", "rw15i_x", "rqbdc_x", "rqbdt_x", "rqswt_x"],
                            "free_cols": {"rw15i_x": 0.01, "rqbdc_x": 0.01, "rqbdt_x": 0.01, "rqswt_x": 0.01}}
+
+# registered after combo_RB failed the sound check on 2026 (z -1.01, -0.014%), before scoring: the QB-change columns
+# at the one penalty (c_cr, the other sound QB form) instead of λ/100 (c_crf)
+R2.VARIANTS["combo_RB2"] = {"l2": ["rqdc_x", "rqdt_x", "rw15i_x", "rqbdc_x", "rqbdt_x", "rqswt_x"],
+                            "free_cols": {"rw15i_x": 0.01}}
