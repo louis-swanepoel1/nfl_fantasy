@@ -772,7 +772,12 @@ def waivers_plan(b: dict) -> list[dict]:
         now = s.get("kind") == "now"
         st = s.get("stakes") or {}
         one = week_only(s)
-        ko = deadline(b, ids[0], (s.get("add") or {}).get("pos"), one)
+        # A claim that can't land before his game this week (waivers.helps_this_week: ros_from_week is next
+        # week) is valued on later weeks alone, like a switch: his kickoff ends nothing, so no deadline, and
+        # the words say from which week (owner, 7 Dec 2026: "that's tonight so I won't be able to get him").
+        later_only = from_later_week(b, s) and not one
+        ko = None if later_only else deadline(b, ids[0], (s.get("add") or {}).get("pos"), one)
+        from_txt = from_week_text(b, s) if later_only else ""
         if st.get("when") == "after_drop_plays":
             # Weighted by this week's stakes (scripts/stakes.py): wait for the run after the drop's game.
             # A claim for a later run: his kickoff this week doesn't change it (no deadline).
@@ -797,7 +802,7 @@ def waivers_plan(b: dict) -> list[dict]:
         # Once his game has kicked off he can't play for me this week: a this-week-only move goes, and
         # a move valued on later weeks is a claim at the next run, said without this week's numbers.
         later = None
-        if not one:
+        if not one and not later_only:
             later_text = text if not now else (f"Claim {short(add)} at the next run, drop {short(drop)}" if drop
                                                else f"Claim {short(add)} at the next run")
             later_why = (f"His game has kicked off, so he helps from next week: {s['gain_ros']:+.1f} a week"
@@ -808,8 +813,8 @@ def waivers_plan(b: dict) -> list[dict]:
         if imp.get("class") == "bench" and num(s.get("gain_ros")) is not None:
             # The best step is bench depth: say so first, and why the bid is $1 (bid_value caps it).
             out.append(waiver_item(b, text, f"{BV.LABELS['bench']}: he wouldn't start" + ("" if now else ", so $1 at most")
-                                   + f". {s['gain_ros']:+.1f} a week over {short(drop)} rest of season", 1, "claim",
-                                   ids, ko, later))
+                                   + f". {s['gain_ros']:+.1f} a week over {short(drop)} {from_txt or 'rest of season'}",
+                                   1, "claim", ids, ko, later))
             continue
         bits = []
         if imp.get("class"):
@@ -817,11 +822,29 @@ def waivers_plan(b: dict) -> list[dict]:
         if num(s.get("gain_week")) is not None:
             bits.append(f"{s['gain_week']:+.1f} this week")
         if num(s.get("gain_ros")) is not None:
-            bits.append(f"{s['gain_ros']:+.1f} a week rest of season")
+            bits.append(f"{s['gain_ros']:+.1f} a week {from_txt or 'rest of season'}")
         if not now and num(s.get("likely")) is not None:
             bits.append(f"likely winning bid ${s['likely']:g}")
         out.append(waiver_item(b, text, ", ".join(bits) or (s.get("why") or ""), 1, "claim", ids, ko, later))
     return [x for x in out if x]
+
+
+def from_later_week(b: dict, s: dict) -> bool:
+    """A plan step valued from a later week than the board's (waivers: ros_from_week, set when the claim
+    can't land before his game this week, or he has no game this week)."""
+    fw, bw = num(s.get("from_week")), num(b.get("week"))
+    return fw is not None and bw is not None and fw > bw
+
+
+def from_week_text(b: dict, s: dict) -> str:
+    """"from Week 14 (his Week 13 game is before the claim lands)" (or "he's on bye in Week 13"): where a
+    claim's rest-of-season gain starts and why, so this week's game is never read as part of it."""
+    wk, fw = int(num(b.get("week"))), int(num(s.get("from_week")))
+    add_id = (s.get("add") or {}).get("id")
+    row = next((r for r in (b.get("waivers") or {}).get("targets") or [] if r.get("player_id") == add_id), {})
+    why = (f"he's on bye in Week {wk}" if num(row.get("bye")) == wk
+           else f"his Week {wk} game is before the claim lands")
+    return f"from Week {fw} ({why})"
 
 
 def waivers_timing(b: dict) -> list[dict]:

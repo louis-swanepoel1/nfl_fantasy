@@ -418,6 +418,38 @@ class WaiversAfterKickoff(unittest.TestCase):
         out = SG.suggestions(self.b([self.now_step(gain_ros=None)], kd=self.stream_kd(), built=late))["waivers"]
         self.assertFalse(any(x["kind"] in ("claim", "def_stream") for x in out), texts(out))
 
+    def claim_step(self, **kw):
+        return {"order": 1, "kind": "claim", "add": {"id": "fa", "name": "Kenny Gainwell", "pos": "RB"},
+                "drop": {"id": "bn2", "name": "Tyler Warren"}, "bid": 1, "likely": 3, "gain_week": None,
+                "gain_ros": 1.0, "fallback_of": None, "importance": {"class": "starter soon"}, **kw}
+
+    def test_a_claim_from_next_week_has_no_deadline_and_says_so(self):
+        """Owner, 7 Dec 2026 (Shaheed for McConkey on the Monday of Week 13, his game that night): a claim
+        that can't land before his game this week is valued from next week (waivers ros_from_week), so his
+        kickoff ends nothing (no deadline, no after-kickoff rewording) and the words say from which week."""
+        out = SG.suggestions(self.b([self.claim_step(from_week=13)]))["waivers"]
+        c = out[0]
+        self.assertEqual(c["text"], "Claim Gainwell for $1, drop Warren")
+        self.assertIsNone(c["kickoff_utc"])
+        self.assertNotIn("after_kickoff", c)
+        self.assertEqual(c["why"], "Starts soon, +1.0 a week from Week 13 (his Week 12 game is before the claim "
+                                   "lands), likely winning bid $3.")
+        # On bye this week: the reason says so.
+        b = self.b([self.claim_step(from_week=13)])
+        b["waivers"]["targets"][0]["bye"] = 12
+        self.assertIn("from Week 13 (he's on bye in Week 12)", SG.suggestions(b)["waivers"][0]["why"])
+        # Bench depth reads the same.
+        c = SG.suggestions(self.b([self.claim_step(from_week=13, importance={"class": "bench"})]))["waivers"][0]
+        self.assertIsNone(c["kickoff_utc"])
+        self.assertTrue(c["why"].endswith("over Warren from Week 13 (his Week 12 game is before the claim lands)."),
+                        c["why"])
+        # A claim that lands before his game this week keeps its deadline and the after-kickoff words.
+        c = SG.suggestions(self.b([self.claim_step(from_week=12)]))["waivers"][0]
+        self.assertEqual(c["kickoff_utc"], self.KO)
+        self.assertIn("after_kickoff", c)
+        self.assertNotIn("from Week", c["why"])
+        self.assertIn("rest of season", c["why"])
+
     def test_later_moves_keep_no_deadline(self):
         """A switch or a claim for a later run is valued on later weeks: his kickoff doesn't end it."""
         kd = {"mine": {"id": "d"}, "advice": [{"kind": "pivot", "player_id": "X1", "text": "Switch to Some Team"}],
