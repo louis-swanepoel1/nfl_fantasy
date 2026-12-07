@@ -59,6 +59,20 @@ _FORMS = {"qd_x": ("a_rep_qd", None),          # listed Questionable/Doubtful (a
 # not with the others (QB-change starters z -1.2), so TE's QB change is the lean below (QB_LEAN_POS).
 _ADOPTED = {"WR": ("qd_x", "qbd_x", "qsw_x", "w15_x"), "TE": ("qd_x", "w15_x")}
 DERIVED_X = {p: {n: (_FORMS[n][0], _LV[p], _FORMS[n][1]) for n in names} for p, names in _ADOPTED.items()}
+# RB (blend RB round, reports/blendrb_round.md): its own forms, each with its own level, because a back's carries and
+# his receiving work react differently to the same event: the listing and the QB change scaled by the champion's
+# expected carries (om_xcar_cq) and expected targets (om_xtgt_cq) separately, the swapped QB by the targets, and
+# wind 15+ by the team's implied total. Names are RB-only, so H5 (the columns all three matrices share) never sees
+# them and its pin is unchanged. They reach the served number through L2 (and A4, L2 plus the credibility state) and
+# L3 (the elastic net reads every column), which carry about 4% of RB's stack (almost none on lead backs): the
+# effect is level (every |effect| <= 0.02%, sound on every gap). Listed and QB change are adopted under the owner's
+# facts rule (modelled, not a measured gain); wind passes the sound path at a level effect. Light penalty: L2_PENALTY.
+DERIVED_X["RB"] = {"rqdc_x": ("a_rep_qd", "om_xcar_cq", None),
+                   "rqdt_x": ("a_rep_qd", "om_xtgt_cq", None),
+                   "rqbdc_x": ("qb_good_delta", "om_xcar_cq", None),
+                   "rqbdt_x": ("qb_good_delta", "om_xtgt_cq", None),
+                   "rqswt_x": ("q_swap", "om_xtgt_cq", None),
+                   "rw15i_x": ("wind", "implied", 15.0)}
 INPUT_EXTRA = {p: _QB_EXTRA + tuple(DERIVED_X.get(p, {})) for p in ("WR", "TE")}
 for _p, _d in DERIVED_X.items():
     if _p not in INPUT_EXTRA:

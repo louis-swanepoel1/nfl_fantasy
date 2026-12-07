@@ -388,7 +388,7 @@ def _calib(cal):
 # L2's per-column penalty multipliers (blendfix2 round, reports/blendfix2_round.md): a derived input of a rare event
 # whose registered form was fitted at a fraction of the one penalty ("free": lambda / 100). Every other column keeps
 # lambda. {pos: {column: multiplier}}.
-L2_PENALTY = {"WR": {"qd_x": 0.01}, "TE": {"qd_x": 0.01, "w15_x": 0.01}}
+L2_PENALTY = {"WR": {"qd_x": 0.01}, "TE": {"qd_x": 0.01, "w15_x": 0.01}, "RB": {"rw15i_x": 0.01}}
 
 
 def l2_penalty(M, P, lam, pos=None):
