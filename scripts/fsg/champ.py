@@ -13,8 +13,9 @@ How the champion's rows are made (the same path as the champion's offline evalua
               matrix.week_rows output) for finished seasons, `.cache/matrix_rows_{current}_{w}.json`
               (matrix.cached_rows) for weeks 2..LAST_WEEK of the current season (calibrate.load_rows)
     fields    the champion's own fields (own_model.NEW_FIELDS and om_opp_x_imp) are removed and rebuilt by
-              own_model.ensure_fields (FIELDS_VERSION 13) with a History from the cached nflverse files
-              (as own_model_eval.history_from_cache: 2020 on, injury and roster news, no league scoring)
+              own_model.ensure_fields (own_model.FIELDS_VERSION) with a History from the cached nflverse files
+              (as own_model_eval.history_from_cache: 2020 on, injury and roster news, the league's scoring from the
+              cached league file, fs_facts.league_scoring, as the live History reads it from the league)
     live      `week_rows_live(U, s, w)` is matrix.week_rows + the same rebuild, for the live job (job 9)
 
 The champion's rows enter the facts as the source `champ` (class pregame, one record per row, known in its own week,
@@ -115,11 +116,8 @@ LEAD = _dt.timedelta(minutes=90)
 W1_POS = ("QB", "RB", "WR", "TE")       # Week 1 rows from the roster (the kicker comes from the depth chart)
 ON_ROSTER = ("ACT", "INA", "RES", "EXE")  # on the team (53-man roster, game-day inactive, reserve lists, exempt)
 # own_model_eval.history_from_cache's columns (the champion's offline History)
-HIST_KEEP = ("player_id", "position", "season", "week", "season_type", "team", "carries", "rushing_yards",
-             "rushing_tds", "targets", "receptions", "receiving_yards", "receiving_tds", "fantasy_points_ppr",
-             "passing_tds", "attempts", "completions", "sacks_suffered", "air_yards_share", "wopr",
-             "player_display_name", "fg_made_list", "fg_missed_list", "fg_blocked_list")
-STRIP = frozenset(OM.NEW_FIELDS) | {"om_opp_x_imp"} | OM.RANK_FIELDS
+HIST_KEEP = OM.HIST_COLS
+STRIP = frozenset(OM.NEW_FIELDS) | {"om_opp_x_imp", OM.FIELDS_VERSION_ROW} | OM.RANK_FIELDS
 
 
 # ---------------------------------------------------------------------------------------------- columns
@@ -206,7 +204,7 @@ class Config:
 
 # ---------------------------------------------------------------------------------------------- the champion's rows
 class Champion:
-    """The champion's rows at FIELDS_VERSION 13, one season at a time (History and maps built once)."""
+    """The champion's rows at own_model.FIELDS_VERSION, one season at a time (History and maps built once)."""
 
     def __init__(self, cfg: Config | None = None):
         self.cfg = cfg or Config()
@@ -235,10 +233,16 @@ class Champion:
                     with p.open(newline="") as fh:
                         snaps[s] = [{k: r.get(k) for k in ("player", "team", "week", "game_type", "offense_pct")}
                                     for r in csv.DictReader(fh) if SRC.snap_label_kept(r.get("position"))]
-            h = OM.History(seasons, self.schedule(), OM.load_draft(cache / "db_playerids.csv"), snaps)
+            h = OM.History(seasons, self.schedule(), OM.load_draft(cache / "db_playerids.csv"), snaps,
+                           scoring=self.scoring())
             h.news = news.News.from_cache(cache, self.cfg.hist_seasons)
             self._hist = h
         return self._hist
+
+    def scoring(self) -> dict:
+        """The league's scoring_settings (the cached league file, fs_facts.league_scoring), as the live History's."""
+        import fs_facts
+        return fs_facts.league_scoring(self.cfg.cache)
 
     def name_ids(self, s: int, name, team) -> set:
         """gsis ids of the players called `name` on `team` in season s's stats (the cached file, the History's rows)."""
@@ -302,7 +306,7 @@ class Champion:
         return rows
 
     def rows(self, s: int) -> list:
-        """The champion's rows of season s at FIELDS_VERSION 13, with `pid`."""
+        """The champion's rows of season s at own_model.FIELDS_VERSION, with `pid`."""
         return self.keyed(self.rebuild(self.base_rows(s)))
 
     def keyed(self, rows: list, gsis_of=None) -> list:
@@ -506,11 +510,23 @@ def data_hash(cfg: Config) -> str:
     return h.hexdigest()
 
 
+def scoring_hash(cfg: Config) -> str:
+    """sha256 of the league's scoring the History reads (the cached league file's scoring_settings; "<missing>"
+    without one: nothing is fetched here, at import)."""
+    try:
+        league_id = json.loads((ROOT / "config.json").read_text())["league_id"]
+        sc = json.loads((cfg.cache / f"sleeper_league_{league_id}.json").read_text())["scoring_settings"]
+    except (OSError, ValueError, KeyError):
+        return "<missing>"
+    return hashlib.sha256(json.dumps(sc, sort_keys=True).encode()).hexdigest()
+
+
 def use_config(reg: "FS.Registry", cfg: Config | None = None) -> str:
     """Fold the champion's code and `cfg`'s row files into every legacy feature's src_hash in `reg` (idempotent: the
     feature's own hash is kept on its function). Done at import for the default Config; a build over other row files
     (tests, a fixture) calls it with that Config. Returns the folded suffix."""
-    fold = _code_hash() + data_hash(cfg or Config())
+    cfg = cfg or Config()
+    fold = _code_hash() + data_hash(cfg) + scoring_hash(cfg)
     for f in reg.by("legacy"):
         if not hasattr(f.fn, "_fs_base"):
             f.fn._fs_base = f.src_hash
