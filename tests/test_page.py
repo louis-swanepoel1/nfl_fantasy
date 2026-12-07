@@ -198,6 +198,19 @@ class Page(unittest.TestCase):
                                                   "#about": ["How players are ranked", "Accuracy against Sleeper"]},
                                          "notext": {"#wrap": ["Sleeper error"]}})
 
+    def test_practice_notes(self):
+        """Which day's practice line, and a mid-week line not counted (model.PracticeLines; owner, 5 Dec 2026):
+        the opened row shows the board's note, with or without a listing, never the raw practice text beside it."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        live = [p for p in b["players"] if p.get("exp_pts") is not None and not p.get("bye") and p["pos"] != "DEF"]
+        listed = next(p for p in live if p["injury"].get("status"))
+        clear = next(p for p in live if not p["injury"].get("status"))
+        listed["injury"].update(practice="Did Not Participate In Practice", practice_note="DNP Thursday; final report Friday")
+        clear["injury"].update(practice="Did Not Participate In Practice",
+                               practice_note="DNP Thursday, not injury related: not counted; final report Friday")
+        self.render(b, "practice notes")
+
     def test_matchup_board(self):
         """Win odds card and floor-ceiling bars (board.matchup, players[].range)."""
         b = build_board(fixtures.inputs())

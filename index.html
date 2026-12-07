@@ -1283,8 +1283,10 @@ function playerDetail(p) {
   const skill = ["RB", "WR", "TE"].includes(p.pos);
   const done = playedP(p);
   const inj = p.injury || {};
-  // Injury news is for games still to come.
-  const injTxt = inj.status && !done ? `${injuryWords(p)}${inj.practice ? " · practice: " + esc(inj.practice) : ""}` : "";
+  // Injury news is for games still to come. practice_note (model.PracticeLines): which day's practice line it is,
+  // and "not counted" for a mid-week line the chance doesn't read; shown with or without a listing.
+  const prac = inj.practice_note ? esc(inj.practice_note) : inj.status && inj.practice ? "practice: " + esc(inj.practice) : "";
+  const injTxt = done ? "" : [inj.status ? injuryWords(p) : "", prac].filter(Boolean).join(" · ");
   // One line for a player in doubt or listed: his chance and the listing ("72% to play · Questionable (Back)").
   // A game under way or over: what we projected (the big number is what he scored).
   // A starred row (inDoubt, with a number: projCell) leads with the asterisk in words (astWords).

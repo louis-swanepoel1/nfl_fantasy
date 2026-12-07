@@ -799,6 +799,11 @@ try {
           if (!d && r.ast) fail.push(`${scheme}/week: ${r.name}'s number has an asterisk but he isn't in doubt`);
           if (d && num(p.p_play) && !r.doubt.includes(`${Math.round(p.p_play * 100)}% to play`)) fail.push(`${scheme}/week: ${r.name}'s row, opened, lacks his chance line ("${r.doubt}")`);
           if (d && p.injury && p.injury.status && !r.doubt.includes(p.injury.status)) fail.push(`${scheme}/week: ${r.name}'s chance line lacks his listing (${p.injury.status})`);
+          // Which day's practice line, or a mid-week line not counted (model.PracticeLines; owner, 5 Dec 2026): the
+          // board's note in the opened row, with or without a listing, in place of the raw practice text.
+          const pn = !played(p) && p.injury && p.injury.practice_note;
+          if (pn && !r.doubt.includes(pn)) fail.push(`${scheme}/week: ${r.name}'s opened row lacks his practice note ("${pn}"; "${r.doubt}")`);
+          if (pn && r.doubt.includes("practice: ")) fail.push(`${scheme}/week: ${r.name}'s opened row shows the raw practice line beside its note`);
           // The asterisk in words in his opened row (owner, 4 Dec 2026: "We need an asterisk explainer in the dropdown
           // for each player"): "* 92% to play; 10.7 is his healthy number", his own chance and his starred number.
           const axWant = r.ast ? `* ${num(p.p_play) ? Math.round(p.p_play * 100) + "% to play" : "In doubt"}; ${f1(shown(p))} is his healthy number` : null;
