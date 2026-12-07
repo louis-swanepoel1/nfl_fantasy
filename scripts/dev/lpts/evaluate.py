@@ -57,6 +57,16 @@ def event_subsets(M):
     return out
 
 
+def control_check_k3():
+    f = SCRATCH / "refit_WR_K3_control_2026.npz"
+    if not f.exists():
+        return "K3 control not run"
+    x = np.load(f)["L2"]
+    kb = np.load(C.OUT.parent / "wrwhy" / "refit_WR_K3_talfree.npz")["L2"]
+    m = ~np.isnan(x)
+    return f"K3 control (2026 blocks, {int(m.sum())} rows): max |L2 diff| {float(np.max(np.abs(x[m] - kb[m]))):.2e}"
+
+
 def control_check(pos):
     """LC_control (2026 blocks, seed 1) against blendfix2's base refits: identical rows and fits."""
     f = SCRATCH / f"refit_{pos}_LC_control_2026.npz"
@@ -75,6 +85,14 @@ def main(pos, names, champ=None):
     """champ: a Base variant (base_exp.py) whose change is also carried through the champion lean (lean_channel)."""
     import eval2
     I, M, S0, raw, sv = base(pos)
+    k3 = any(n.startswith("K3_") for n in names)
+    if k3:
+        # WR on main's current L2 penalties: the base is main's served number moved by 0.5 x (K3 L2 - combo L2) on
+        # the same refits (wrwhy K3_talfree), and every K3 variant is measured against that
+        kb = np.load(C.OUT.parent / "wrwhy" / "refit_WR_K3_talfree.npz")["L2"]
+        b2c = np.load(C.OUT / f"refit_{pos}_{BASE[pos][0]}.npz")["L2"]
+        raw = np.maximum(raw + 0.5 * np.nan_to_num(kb - b2c), 0.0)
+        sv = serve(pos, raw, S0, M)
     Sc = S0
     if champ:
         import lean_channel as LC
@@ -84,11 +102,13 @@ def main(pos, names, champ=None):
     k = C.base_mask(M, S0) & ~np.isnan(sv)
     wl2, wm1 = eval2.weights(I, pos)
     b2 = np.load(C.OUT / f"refit_{pos}_{BASE[pos][0]}.npz")["L2"]
+    if k3:
+        b2 = kb
     bm = np.load(C.OUT / f"refit_{pos}_base.npz")
     ret = L.ret_yards_s(M) >= 20
     bonus = L.bonus_plays(M) >= 0.25
     print(f"### {pos}: league points history vs main's served number, rows {int(k.sum())}; returners "
-          f"{int((k & ret).sum())}, bonus-heavy {int((k & bonus).sum())}\n\n<!-- {control_check(pos)} -->\n")
+          f"{int((k & ret).sum())}, bonus-heavy {int((k & bonus).sum())}\n\n<!-- {control_check(pos)}; {control_check_k3() if k3 else ''} -->\n")
     print("| Form | Pooled | W/T | 2021 .. 2026 % | 2026 | Returners 20+ yd/g | Returner starters | Bonus-heavy | "
           "Bonus-heavy starters | Top 12 | Top 24 | 2-SE | Sound |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     series = {}
@@ -97,7 +117,13 @@ def main(pos, names, champ=None):
         if not f.exists():
             print(f"| {n} | not run yet |")
             continue
-        v = np.load(f)
+        v = dict(np.load(f))
+        if n.startswith("K3_"):   # L2 only: M1 is unaffected by L2's penalties, so it comes from the non-K3 run
+            m1f = SCRATCH / f"refit_{pos}_{n[3:]}.npz"
+            if m1f.exists():
+                v.update({kk: vv for kk, vv in np.load(m1f).items() if kk.startswith("M1_")})
+            else:
+                v.update({f"M1_s{sd}": bm[f"M1_s{sd}"] for sd in SEEDS})
         dl2 = np.nan_to_num(v["L2"] - b2)
         dm1 = np.mean([np.nan_to_num(v[f"M1_s{sd}"] - bm[f"M1_s{sd}"]) for sd in SEEDS], axis=0)
         tag = f" + champ {champ}" if champ else ""
