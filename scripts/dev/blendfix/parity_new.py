@@ -44,7 +44,8 @@ def main(pos, mat, wf, weeks):
         lam = json.loads(TB.choose(I, "L2", s))["lam"]
         tr = M.before(s, w)
         P, Z, _, y, wt = VS.VARIANTS["L2"].prep(M, tr, np.zeros(M.n, bool), s)
-        b, beta = E.lad(Z, y, wt, [lam], E.ridge(Z, y, wt, [4.0 * lam]))[0]
+        pen = TB.l2_penalty(M, P, lam, pos)      # per-column multipliers (blendfix2 round)
+        b, beta = E.lad(Z, y, wt, [pen], E.ridge(Z, y, wt, [4.0 * pen]))[0]
         l2 = np.maximum(E.lin((b, beta), P.apply(M.X[idx])), 0.0)
         # LightGBM M1, as fit_m1
         g = json.loads(TB.choose(I, "M1", s))

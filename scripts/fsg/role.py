@@ -8,7 +8,7 @@ played), `team_stats` (which games a team played) and `schedule` (head coaches).
              trailing-pass share in his last games (`p_trail_*`); the dropped RB inputs (`p_role_*`: carry and
              RB-target share, targets per opportunity, carry-share volatility, third-down and two-minute touch
              shares over research_rb's six-game window); `p_role_pbp_missing_l4` / `_s`: his played games (last 4,
-             this season) that have no play-by-play yet
+             this season) missing from the play-by-play (decision 2b; a game not yet published is not counted, 2c)
   role_team  (tw) the offence's neutral pass rate, trailing-pass share, inside-10 plays, end-zone targets, depth,
              RB target and carry shares, the top back's carry share (team and head coach: `t_rb1_share_*`);
              `t_pbp_missing_l4` / `_s`: the team's played games without play-by-play. `t_rb_car_sh` and
@@ -32,11 +32,19 @@ Decisions (the simplest reading where the design left a choice):
     weekly stats line (`player_stats`); a team's played games are its `team_stats` lines. A `pbp_player` record of
     a game without his stats line is not read (it still counts in his team's totals). A played game without
     targets or carries counts as zeros.
- 2b. A played game without play-by-play (the season's file not yet refreshed, or a game missing from it) keeps its
-    place: windows are never shifted past it. A window holding such a game is null (value and `_n`): l4 and s
-    (and ps) when any of their games lacks it, h4 when one of the last 4 does (older ones are left out of its
-    sums), `p_trail_*` and `p_role_*` when one of their games does. `p_role_pbp_missing_l4` / `_s` and
-    `t_pbp_missing_l4` / `_s` count those games (3.4: not yet published -> null, with a flag).
+ 2b. A played game without play-by-play keeps its place when play-by-play has published a later game (a game
+    missing from the file: a true hole): windows are never shifted past it. A window holding such a game is null
+    (value and `_n`): l4 and s (and ps) when any of their games lacks it, h4 when one of the last 4 does (older
+    ones are left out of its sums), `p_trail_*` and `p_role_*` when one of their games does.
+    `p_role_pbp_missing_l4` / `_s` and `t_pbp_missing_l4` / `_s` count those games (3.4: missing -> null, with a
+    flag).
+ 2c. A played game play-by-play hasn't published yet (`AsOf.published("pbp_team", game)`: no record of it and
+    none of a later game; live, nflverse publishes the play-by-play hours after the stats) is not one of its
+    games, as fsg/player.py decision 13 and fsg/team.py decision 1 read the other late sources: every window,
+    season windows included, reads the games it has published, as a history row (every source caught up) does,
+    instead of nulling. Such a game is not counted by the `*_pbp_missing_*` flags. Before this rule, next week's
+    rows built on Sunday night nulled `p_trail_l4` for 128 of 224 rows of teams that had played, and the season
+    windows (`p_pbp_adot_s`) for 139.
  3. Receiving metrics on RB, WR and TE rows; rushing metrics on QB and RB rows; `p_trail_*` on all four; `p_role_*`
     on RB rows only. A column is null on other positions (the store's rule 7).
  4. `p_role_*` keep research_rb's window: his last 6 games this season, or, with fewer than 4 this season, his last
@@ -172,8 +180,8 @@ def _rates(metrics, games, season, own_of, team_of):
 
 
 def played_games(view, pid):
-    """[(season, week, game_id, team, own pbp record or {}, team pbp record or None)], oldest first: decisions 2
-    and 2b (None: the game has no play-by-play for his team)."""
+    """[(season, week, game_id, team, own pbp record or {}, team pbp record or None)], oldest first: decisions 2,
+    2b (None: the game has no play-by-play for his team) and 2c (a game play-by-play hasn't published is left out)."""
     own = {r["game_id"]: r for r in view.records("pbp_player", "pid", pid)}
     played = {}
     for r in view.records("player_stats", "pid", pid):
@@ -184,6 +192,8 @@ def played_games(view, pid):
         if gid in own:
             t = own[gid]["team"]
         tr = [x for x in view.records("pbp_team", "game_id", gid) if x["team"] == t]
+        if not tr and not view.published("pbp_team", gid):
+            continue   # decision 2c
         out.append((s, w, gid, t, own.get(gid, {}), tr[0] if tr else None))
     out.sort(key=lambda g: (g[0], g[1]))
     return out
@@ -271,7 +281,7 @@ TEAM_M = [(n, num, den, "game" if den is None else "own") for n, num, den in TEA
 
 def team_games(view, team):
     """[(season, pbp_team record or None, the same)], oldest first: every game with a team_stats line (decisions 2,
-    2b), memo per as-of week."""
+    2b) that play-by-play has published (2c), memo per as-of week."""
     key = ("role_tgames", team, view.season, view.week)
     hit = view.memo.get(key)
     if hit is None:
@@ -281,7 +291,8 @@ def team_games(view, team):
             if r.get("game_id"):
                 seen.setdefault(r["game_id"], (r["season"], r["week"]))
         hit = view.memo[key] = [(s, pbp.get(gid), pbp.get(gid))
-                                for gid, (s, w) in sorted(seen.items(), key=lambda x: x[1])]
+                                for gid, (s, w) in sorted(seen.items(), key=lambda x: x[1])
+                                if gid in pbp or view.published("pbp_team", gid)]
     return hit
 
 

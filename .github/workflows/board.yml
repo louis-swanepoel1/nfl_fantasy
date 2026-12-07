@@ -117,7 +117,7 @@ env:
     tests.test_delivery tests.test_drop_rank
     tests.test_rules_volume tests.test_kdef_fetch tests.test_trade_rules tests.test_matrix_pit tests.test_waiver_rules
     tests.test_public_board tests.test_display
-    tests.test_blend_model tests.test_blend_live tests.test_blend_rankdrift tests.test_blend_lean tests.test_blend_extra_train tests.test_features_store tests.test_fs_champ
+    tests.test_blend_model tests.test_blend_live tests.test_blend_rankdrift tests.test_blend_lean tests.test_blend_extra_train tests.test_blend_derived tests.test_features_store tests.test_fs_champ tests.test_fs_unpublished
     tests.test_fs_facts tests.test_fs_live tests.test_train_workflow tests.test_rank_ledger
   # The feature store's slow suites (~57 s): training code, which the board reaches only through blend_live with
   # the blend switch on. Code changes arrive only by pull request or push, so they run there, in the numpy job,

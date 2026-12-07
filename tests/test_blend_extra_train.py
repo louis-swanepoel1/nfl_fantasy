@@ -100,5 +100,52 @@ class ExtraInputs(unittest.TestCase):
         self.assertIn("qb_good", g["cols"])
 
 
+def _mats(rb, wr, te):
+    return {p: SimpleNamespace(cols=list(c), ci={x: i for i, x in enumerate(c)}) for p, c in
+            (("RB", rb), ("WR", wr), ("TE", te))}
+
+
+@unittest.skipIf(TB is None, "numpy / training libraries not installed")
+class H5Pin(unittest.TestCase):
+    """H5 (RB's pooled member) reads the columns all three matrices share, minus WR's and TE's extra inputs, and the
+    set is pinned (blendfix2 review S4): an input added at WR/TE never enters RB's member, and any other change to
+    the shared set is refused, never silently fitted."""
+
+    def test_extra_inputs_of_wr_te_never_enter_h5(self):
+        base = ["a", "b", "c"]
+        extra = list(BM.INPUT_EXTRA["WR"]) + list(BM.INPUT_EXTRA["TE"])
+        self.assertTrue({"qb_good", "om_qvol", "om_newqb"} <= set(extra))
+        old = TB.h5_columns({"RB": base + ["qb_good", "om_qvol", "om_newqb"], "WR": base, "TE": base})
+        new = TB.h5_columns({"RB": base + ["qb_good", "om_qvol", "om_newqb"], "WR": base + extra, "TE": base + extra})
+        self.assertEqual(old, ["a", "b", "c"])
+        self.assertEqual(new, old)                          # same list, same order
+        with mock.patch.dict(BM.INPUT_EXTRA, {"WR": BM.INPUT_EXTRA["WR"] + ("zz",)}):
+            self.assertEqual(TB.h5_columns({"RB": base + ["zz"], "WR": base + ["zz"], "TE": base + ["zz"]}), base)
+
+    def test_rb_order_kept(self):
+        self.assertEqual(TB.h5_columns({"RB": ["c", "a", "b", "x"], "WR": ["a", "b", "c"], "TE": ["b", "c", "a"]}),
+                         ["c", "a", "b"])
+
+    def test_pin(self):
+        self.assertEqual(len(TB.H5_COLS_SHA), 16)
+        com = ["a", "b"]
+        TB.check_h5_columns(com, pin=TB.h5_cols_sha(com))
+        with self.assertRaises(TB.WalkForwardGap):
+            TB.check_h5_columns(com + ["new"], pin=TB.h5_cols_sha(com))
+        with self.assertRaises(TB.WalkForwardGap):
+            TB.check_h5_columns(["b", "a"], pin=TB.h5_cols_sha(com))     # order counts too
+
+    def test_fit_h5_refuses_a_changed_shared_set(self):
+        """fit_h5 checks the pin before it fits: a new column shared by all three matrices fails loudly."""
+        Ms = _mats(["a", "b", "new"], ["a", "b", "new"], ["a", "b", "new"])
+        I = SimpleNamespace(pos="RB", M=Ms["RB"], root=None)
+        TB._POOL.clear()
+        with mock.patch.object(TB.D, "Mat", side_effect=lambda p, root=None: Ms[p]), \
+                mock.patch.object(TB, "H5_COLS_SHA", TB.h5_cols_sha(["a", "b"])), \
+                mock.patch.object(TB, "choose", side_effect=AssertionError("fitted past the pin")):
+            with self.assertRaises(TB.WalkForwardGap):
+                TB.fit_h5(I, 2026, 13)
+
+
 if __name__ == "__main__":
     unittest.main()

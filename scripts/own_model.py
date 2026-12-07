@@ -322,10 +322,18 @@ class History:
         for v in self.games.values():
             v.sort(key=lambda x: x[0])
         self.keys = {g: [k for k, _ in v] for g, v in self.games.items()}
+        # Team games the snap counts have published (snap_published): snap counts come out days
+        # after the stats, so a played game can have stats and no snaps yet.
+        self.snap_tw: set = set()
+        self.snap_last = None                # the latest (season, week) with any snap count
         for s, rows in (snaps or {}).items():
             for r in rows:
                 if r.get("game_type", "REG") != "REG":
                     continue
+                key = (int(s), int(r["week"]))
+                self.snap_tw.add((r.get("team"), key[0], key[1]))
+                if self.snap_last is None or key > self.snap_last:
+                    self.snap_last = key
                 g = names.get((norm_name(r.get("player")), r.get("team"), int(s), int(r["week"])))
                 if g:
                     self.extra.setdefault((g, int(s), int(r["week"])), {})["snap"] = _num(r.get("offense_pct"))
@@ -362,6 +370,29 @@ class History:
         """True when the team's (season, week) game has stats: a scheduled game without them
         (unplayed, or not yet published) is no game at all for windows and missed games."""
         return bool(self.team_week.get((team, season, week), {}).get("played"))
+
+    def snap_published(self, team: str, season: int, week: int) -> bool:
+        """True when the snap counts have published the team's (season, week) game: they hold a
+        record of it, or of a later week (the source has caught up past it; a game with no record
+        then is a true gap). Without any snap counts, every game counts as published. Read by
+        snap_pending only: the snap inputs themselves skip a game without his snap record, as in
+        training (reports/snapjump_round.md, review fixes)."""
+        if self.snap_last is None:
+            return True
+        return (team, season, week) in self.snap_tw or (season, week) < self.snap_last
+
+    def snap_pending(self, gsis: str | None, season: int, week: int) -> bool:
+        """True when his last played game before (season, week) has stats but its snap counts are
+        not out yet (snap_published). Point-in-time; never true on a finished week, where every
+        game is published. Such a row serves no snap jump (0, the missing value: training never
+        reads a jump from a game before his last one) and a snap step over two of its three
+        games; SNAP_PENDING_ROW marks it on the row so a check of those columns can leave it out.
+        Not a model input."""
+        past = self.before(gsis, season, week) if gsis else []
+        if not past:
+            return False
+        (s, w), gm = past[-1]
+        return not self.snap_published(gm.get("team"), s, w)
 
     def news_week(self, team: str | None, season: int, week: int) -> int:
         """The week a row's news is read as of: the team's first game after its last one with
@@ -866,6 +897,9 @@ _NEWS = ["nw_r_inj", "nw_r_inj_shr"]
 _K_IN = ["om_k_imp2", "om_k_ppa"]   # K rows (add_k)
 NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREND + _LEVEL + _DEFQB + _NEWS
                    + _K_IN)
+# A row flag, not a field: his last played game's snap counts aren't out yet (History.snap_pending).
+# Not in NEW_FIELDS, FEATURES or any export column list; the blend's column guard reads it.
+SNAP_PENDING_ROW = "snap_pending"
 FIELDS_VERSION = 13  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026)
 
 
@@ -886,6 +920,7 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
         if r["pos"] in SKILL:
             r.update(trend_fields(trend(hist, g, r["season"], r["week"], r["pos"], r.get("team"),
                                         _num(r.get("om_shr"))), r, r["pos"]))
+            r[SNAP_PENDING_ROW] = hist.snap_pending(g, r["season"], r["week"])
         r["_f"] = f
         r["_g"] = g
         if r["pos"] in SKILL:

@@ -11,6 +11,8 @@ numbers before the lean). Writes every RB/WR/TE player's this-week and next-week
 recipe, the line lean's weight and implied total, and the blend step's summary (seconds, peak memory). Restore
 data/trade_values_history.json afterwards if the build rewrote it (git checkout). Standard library only.
 
+--next-null-off: next week's column guard skips the null shares (see the option's help); the rest of the guards run.
+
 --alt-models DIR: the same rows (one build: same statuses, lines and own_model numbers) are also scored with the
 exports in DIR, and every RB/WR/TE player's this-week and next-week median is written four ways from the same
 champion: "alt" and "main" exports, each without and with the lean ("four" in OUT.json; blend_live.finish, the
@@ -37,6 +39,9 @@ def main(argv=None):
     ap.add_argument("--no-lean", action="store_true")
     ap.add_argument("--fast", action="store_true")
     ap.add_argument("--alt-models", type=Path)
+    ap.add_argument("--next-null-off", action="store_true",
+                    help="next week's column guard skips every null share (a check run after Sunday's games, before "
+                         "their stats are published: last-game columns are null for players who have played)")
     a = ap.parse_args(argv)
     os.environ["FAST_BUILD"] = "1" if a.fast else "0"
     import blend_live as BL
@@ -50,6 +55,8 @@ def main(argv=None):
     real = BL.apply
     BL.apply = lambda *x, **k: real(*x, **dict(k, cache_dir=a.cache))
     BL.load_switch = lambda path=None: {p: True for p in BL.POSITIONS}
+    if a.next_null_off:
+        BL.status_dependent_cols = lambda: None
     cap = {}
     if a.alt_models:
         real_score = BL._score
@@ -85,7 +92,9 @@ def main(argv=None):
                 if sid in out:
                     imp = (k.get("x") or {}).get(BM.LEAN_COL)
                     out[sid][f"{kind}_implied"] = imp
-                    out[sid][f"{kind}_w"] = BM.lean_weight(imp, k.get("pos")) if not a.no_lean else 0.0
+                    qrow = k.get("x") if kind in BL.QB_LEAN_KINDS else None     # the QB-change lean (blendfix2)
+                    out[sid][f"{kind}_w"] = BM.lean_weight_for(imp, k.get("pos"), qrow) if not a.no_lean else 0.0
+                    out[sid][f"{kind}_qb_change"] = BM.qb_change(k.get("x"))
     except Exception as e:  # noqa: BLE001
         print("no copy:", e)
     four = {}
@@ -102,8 +111,11 @@ def main(argv=None):
                     if not k or k["pos"] not in models:
                         continue
                     mem = dict(k["m"], champ=c[0])
-                    x0 = {kk: v for kk, v in k["x"].items() if kk != BM.LEAN_COL}
-                    for lean, x in (("raw", x0), ("lean", k["x"])):
+                    # the alt exports are served as before this round: the line lean only (no QB-change lean)
+                    drop = (BM.LEAN_COL,) + (tuple(BM.QB_LEAN_COLS) if tag == "alt" else ())
+                    x0 = {kk: v for kk, v in k["x"].items() if kk not in drop}
+                    x1 = {kk: v for kk, v in k["x"].items() if kk not in drop[1:]}
+                    for lean, x in (("raw", x0), ("lean", x1)):
                         f = BL.finish(models[k["pos"]], dict(mem), c[1], x, kind)
                         if f:
                             cell[f"{tag}_{lean}"] = round(f["median"], 3)

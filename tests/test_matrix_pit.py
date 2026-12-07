@@ -122,11 +122,13 @@ def no_network(*a, **k):
     raise RuntimeError("offline test: no fetch")
 
 
-def rows_for(data, season=SEASON, week=W):
+def rows_for(data, season=SEASON, week=W, pfr=None):
     import qb_context
     import qb_quality
     import sources
     U = universe(*data)
+    if pfr is not None:
+        U.pfr = pfr
     with mock.patch.object(matrix.F, "sleeper_week_proj", lambda *a, **k: {}), \
             mock.patch.object(matrix, "week_stats", lambda *a, **k: {}), \
             mock.patch.object(qb_quality, "pbp_games", lambda *a, **k: {}), \
@@ -166,6 +168,94 @@ class PointInTime(unittest.TestCase):
     def test_this_weeks_report_is_read(self):
         r = self.base[("WR", fixtures.GSIS["2"])]
         self.assertEqual((r["status"], r["practice"]), ("Questionable", "Limited"))
+
+
+class LateSnaps(unittest.TestCase):
+    """Snap counts, expected points and PFR come out days after the stats (reports/snapjump_round.md, review fixes).
+    Through matrix.week_rows: a played game whose late-source records aren't out is skipped by every late-source
+    input, as training skips a game without his record (no top-up from an earlier game); the snap jump is 0 (the
+    missing value) and the row is marked own_model.SNAP_PENDING_ROW; a returner whose return game's snaps aren't out
+    gets no jump read from before his absence. Week 9 of 2025 with weeks 1-8 played; the live state publishes the
+    late sources through week 7 for team AAA and week 8 for the others."""
+
+    RB, WR = fixtures.GSIS["5"], fixtures.GSIS["3"]          # Runner Echo (AAA RB), Trey Charlie (AAA WR)
+    SNAP = {4: 0.30, 5: 0.50, 6: 0.60, 7: 0.90, 8: 0.40}      # the back's snap shares
+
+    @classmethod
+    def _data(cls, pending):
+        sched, raw, xfp, pbp = base_data()
+        r25 = raw[SEASON]
+        # the receiver left week 5 hurt (15% of snaps), missed weeks 6-7 and is back in week 8
+        r25["player_weeks"] = [r for r in r25["player_weeks"]
+                               if not (r["player_id"] == cls.WR and int(r["week"]) in (6, 7))]
+        sn = []
+        for r in r25["snaps"]:
+            wk = int(r["week"])
+            if wk >= W:                                      # live: nothing from week 9 on
+                continue
+            if r["player"] == "Trey Charlie" and wk in (6, 7):
+                continue
+            if r["player"] == "Trey Charlie" and wk == 5:
+                r = dict(r, offense_pct="0.15")
+            if r["player"] == "Runner Echo" and wk in cls.SNAP:
+                r = dict(r, offense_pct=str(cls.SNAP[wk]))
+            if pending and wk == 8 and r["team"] == "AAA":    # AAA's week-8 snap counts not out yet
+                continue
+            sn.append(r)
+        r25["snaps"] = sn
+        raw[CURRENT]["snaps"] = []
+        xfp[SEASON] = {k: v for k, v in xfp[SEASON].items() if int(k.split("|")[1]) < W}
+        xfp[SEASON].update({f"{cls.RB}|{wk}": float(wk) for wk in range(1, W)})
+        pfr = {s: {} for s in raw}
+        pfr[SEASON] = {f"{cls.RB}|{wk}": {"carries": 10.0, "rushing_yards_after_contact": 10.0 * wk,
+                                         "rushing_broken_tackles": float(wk), "receiving_drop": 0.0}
+                       for wk in range(1, W)}
+        if pending:                                         # ... nor its week-8 expected points and PFR lines
+            aaa = {fixtures.GSIS[pid] for pid, (_, _, t) in fixtures.PLAYERS.items() if t == "AAA"}
+            for table in (xfp[SEASON], pfr[SEASON]):
+                for k in [k for k in table if k.split("|")[0] in aaa and k.endswith("|8")]:
+                    del table[k]
+        return (sched, raw, xfp, pbp), pfr
+
+    @classmethod
+    def setUpClass(cls):
+        data, pfr = cls._data(pending=True)
+        cls.live = rows_for(data, pfr=pfr)
+        data, pfr = cls._data(pending=False)
+        cls.full = rows_for(data, pfr=pfr)
+
+    def test_late_inputs_skip_the_unpublished_game(self):
+        rb, full = self.live[("RB", self.RB)], self.full[("RB", self.RB)]
+        self.assertAlmostEqual(full["snap4"], (0.5 + 0.6 + 0.9 + 0.4) / 4)       # control: weeks 5-8
+        self.assertAlmostEqual(rb["snap4"], (0.5 + 0.6 + 0.9) / 3)               # weeks 5-7, not 4-7
+        self.assertAlmostEqual(rb["snap_slope"], 0.2)                            # slope of weeks 5-7
+        self.assertAlmostEqual(full["xfp"], 6.5)
+        self.assertAlmostEqual(rb["xfp"], 6.0)                                   # weeks 5-7, not 4-7 (5.5)
+        self.assertAlmostEqual(full["broken"], 6.5)
+        self.assertAlmostEqual(rb["broken"], 6.0)                                # PFR: weeks 5-7, not 4-7
+        self.assertAlmostEqual(rb["yac"], 6.0)
+
+    def test_a_pending_row_serves_no_jump_and_is_marked(self):
+        import own_model as OM
+        rb, full = self.live[("RB", self.RB)], self.full[("RB", self.RB)]
+        self.assertAlmostEqual(full["om_b_snap_jump"], 0.4 - (0.5 + 0.6 + 0.9) / 3)   # control: a real jump
+        self.assertIs(full[OM.SNAP_PENDING_ROW], False)
+        self.assertEqual(rb["om_b_snap_jump"], 0.0)
+        self.assertIs(rb[OM.SNAP_PENDING_ROW], True)
+        # another team's week-8 snaps are out: its rows are not marked
+        other = [r for (p, _), r in self.live.items() if p in ("RB", "WR", "TE") and r["team"] != "AAA"]
+        self.assertTrue(other)
+        self.assertFalse(any(r[OM.SNAP_PENDING_ROW] for r in other))
+        self.assertNotIn(OM.SNAP_PENDING_ROW, OM.NEW_FIELDS)
+        self.assertFalse(any(OM.SNAP_PENDING_ROW in v for v in OM.FEATURES.values()))
+
+    def test_a_returner_whose_return_game_is_unpublished_gets_no_old_jump(self):
+        import own_model as OM
+        wr, full = self.live[("WR", self.WR)], self.full[("WR", self.WR)]
+        self.assertEqual(wr["om_back"], 0.0)                 # week 8 has stats: he is back, not a returner
+        self.assertIs(wr[OM.SNAP_PENDING_ROW], True)
+        self.assertEqual(wr["om_b_snap_jump"], 0.0)          # never week 5 (his injury game) against weeks 2-4
+        self.assertNotEqual(full["om_b_snap_jump"], 0.0)     # control: with week 8's snaps, a jump from week 8
 
 
 if __name__ == "__main__":

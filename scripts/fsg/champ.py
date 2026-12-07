@@ -156,7 +156,10 @@ NEEDS = {p: _needs(p) for p in OM.POSITIONS}
 # The list per position is blend_model.INPUT_EXTRA (one place: the weekly job's checks read it too).
 BLEND_EXTRA = BM.INPUT_EXTRA
 DERIVED = {"qbq_x_tsh": ("qb_good", "om_tsh_c"), "qbq_x_xtgt": ("qb_good", "om_xtgt_cq")}   # a product of two fields
-STORED = {p: NEEDS[p] + [n for n in BLEND_EXTRA.get(p, ()) if n not in NEEDS[p]] for p in OM.POSITIONS}
+# A derived input of another group's field (blend_model.DERIVED_X: a report flag times the level) is not stored
+# here: the matrix and the scorer compute it from its two fields.
+STORED = {p: NEEDS[p] + [n for n in BLEND_EXTRA.get(p, ()) if n not in NEEDS[p] and n not in BM.DERIVED_X.get(p, {})]
+          for p in OM.POSITIONS}
 LEGACY = sorted({n for v in STORED.values() for n in v})
 POS_OF = {n: frozenset(p for p in OM.POSITIONS if n in STORED[p]) for n in LEGACY}
 

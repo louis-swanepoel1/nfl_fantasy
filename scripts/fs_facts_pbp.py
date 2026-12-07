@@ -10,7 +10,8 @@ One streaming pass a season over nflverse play-by-play (`.cache/pbp_raw/play_by_
     season_pass(header, rows, season=None) -> {"player": [...], "team": [...]}   the pass itself (rows = lists)
     season_facts(season, cache_dir=None, fetch=False, log=None) -> dict | None    the pass, cached per season
     add(facts, seasons, cache_dir=None, fetch=False, positions=None, log=None)    both sources into a Facts
-                                       (with `fetch`, the current season's file is refreshed when it lags the stats)
+                                       (with `fetch`, the current season's file is refreshed when the stats
+                                       hold a game it lacks: decision 7b)
     python scripts/fs_facts_pbp.py check 2025 [--no-cache]                       time, peak memory, counts
 
 Counts (absent = 0; zeros are left out of a record to keep it small):
@@ -50,10 +51,17 @@ Decisions (the simplest reading where the design left a choice):
     the cache root's play_by_play_{season}.csv.gz; when a season has more than one file, the newest wins. A missing
     season is fetched only with `fetch=True`, through `sources.Fetcher`; offline (the default) it is skipped and
     reported.
- 7b. Refresh: the current season (the latest in the facts' `player_stats`) is refetched (with `fetch=True`) when its
-    file's latest week is before the stats' latest played week, at most once every REFRESH_AGE seconds (nflverse
-    publishes play-by-play after the stats). Finished seasons are never refetched. A season still behind is
-    logged; fsg/role.py then nulls the windows holding the games it lacks (its decision 2b).
+ 7b. Refresh, at game level: the current season (the latest in the facts' `player_stats`) is refetched (with
+    `fetch=True`) when the stats hold a game of it that its file lacks (`missing_games`; nflverse publishes the
+    play-by-play after the stats, and within a week: a file holding Thursday's game used to count as caught up
+    until the next week's stats arrived, so Sunday's games read as having no play-by-play all week). At most one
+    attempt every REFRESH_AGE seconds (2 hours), timed by the cache root's `play_by_play_{season}.refresh.json`
+    (kept beside the file, so the Actions data cache carries both); a download whose bytes equal the old file's
+    keeps the old modified time, so its cache key, the role pass and the store's stamps don't churn while nflverse
+    simply hasn't published. Fast team-news builds load no facts and never fetch; full builds do. Finished seasons
+    are never refetched. A season still behind is logged; fsg/role.py then reads the games play-by-play has
+    published (a game it hasn't is not one of its games, `AsOf.published`) and nulls only true holes (its
+    decision 2b).
  8. Facts stamps: `add` appends each season's cache key to `facts.stamps[season]`, so store parts rebuild when a
     season's play-by-play changes.
  9. Laterals are ignored (the original receiver or rusher keeps the play).
@@ -81,7 +89,7 @@ NEU_LO, NEU_HI = 0.20, 0.80
 TWO_MIN = 120
 PBP_URL = NFLVERSE + "/pbp/play_by_play_{season}.csv.gz"
 FIRST = 2019
-REFRESH_AGE = 6 * 3600
+REFRESH_AGE = 2 * 3600     # decision 7b: the shortest gap between two refetch attempts
 
 COLS = ("season_type", "season", "week", "game_id", "posteam", "defteam", "play_type", "two_point_attempt", "down",
         "yardline_100", "half_seconds_remaining", "wp", "score_differential", "qb_dropback", "pass_attempt", "sack",
@@ -263,15 +271,53 @@ def last_week(d: dict) -> int:
     return max((r["week"] for r in d.get("team", ())), default=0)
 
 
-def refresh(season, need_week, cache_dir=None, log=None) -> bool:
-    """Decision 7b: refetch the season's file unless the cache root's copy is younger than REFRESH_AGE."""
+def missing_games(d: dict | None, games) -> set:
+    """Decision 7b: the games in `games` (game ids the stats hold) that a season's pass has no team record of."""
+    have = {r["game_id"] for r in (d or {}).get("team", ())}
+    return {g for g in games if g and g not in have}
+
+
+def _sha(p: Path) -> str:
+    h = hashlib.sha1()
+    with open(p, "rb") as fh:
+        for b in iter(lambda: fh.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def refresh_mark(season, cache_dir=None) -> Path:
+    return Path(cache_dir or CACHE) / f"play_by_play_{season}.refresh.json"
+
+
+def refresh(season, missing=(), cache_dir=None, log=None, now=None) -> bool:
+    """Decision 7b: refetch the season's file unless the last attempt (or the cache root's copy) is younger than
+    REFRESH_AGE. True when the file changed."""
     d = Path(cache_dir or CACHE)
     root = d / f"play_by_play_{season}.csv.gz"
-    if root.exists() and time.time() - root.stat().st_mtime < REFRESH_AGE:
+    mark = refresh_mark(season, d)
+    now = time.time() if now is None else now
+    last = root.stat().st_mtime if root.exists() else None
+    try:
+        last = max(x for x in (last, float(json.loads(mark.read_text())["attempted"])) if x is not None)
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    if last is not None and now - last < REFRESH_AGE:
         return False
+    old = (root.stat().st_mtime, _sha(root)) if root.exists() else None
     if log:
-        log(f"play-by-play {season}: refetching for Week {need_week}")
-    return _download(season, d, log)
+        log(f"play-by-play {season}: refetching ({len(missing)} played games without it)")
+    try:
+        mark.write_text(json.dumps({"attempted": now, "missing": len(missing)}))
+    except OSError:
+        pass
+    if not _download(season, d, log):
+        return False
+    if old and _sha(root) == old[1]:
+        os.utime(root, (old[0], old[0]))     # unchanged: keep its cache key (and the role pass) as they were
+        if log:
+            log(f"play-by-play {season}: unchanged (nflverse hasn't published those games yet)")
+        return False
+    return True
 
 
 def _src_key(p: Path) -> dict:
@@ -283,16 +329,19 @@ def cache_path(season, cache_dir=None) -> Path:
     return Path(cache_dir or CACHE) / "fs_role" / f"pbp_role_{season}.json.gz"
 
 
-def season_facts(season, cache_dir=None, fetch=False, log=None, use_cache=True, need_week=None) -> dict | None:
+def season_facts(season, cache_dir=None, fetch=False, log=None, use_cache=True, need_games=None) -> dict | None:
     """{"key": source key, "player": [...], "team": [...]} for one season, from the role cache when its key matches
-    the source file, else from one pass (then cached). None when the season's file is absent. `need_week` (the
-    current season's latest played week): with `fetch`, a file that stops before it is refreshed (decision 7b)."""
+    the source file, else from one pass (then cached). None when the season's file is absent. `need_games` (the
+    current season's game ids in the stats): with `fetch`, a file lacking one of them is refreshed (decision 7b)."""
     d = _season_facts(season, cache_dir, fetch, log, use_cache)
-    if need_week and (d is None or last_week(d) < need_week):
-        if fetch and d is not None and refresh(season, need_week, cache_dir, log):
+    if need_games and d is not None:
+        miss = missing_games(d, need_games)
+        if miss and fetch and refresh(season, miss, cache_dir, log):
             d = _season_facts(season, cache_dir, False, log, use_cache)
-        if log and d is not None and last_week(d) < need_week:
-            log(f"play-by-play {season}: Weeks to {last_week(d)}, stats to {need_week}; later games have none")
+            miss = missing_games(d, need_games)
+        if log and miss:
+            log(f"play-by-play {season}: {len(miss)} played games without it yet (to Week {last_week(d)}); "
+                "they are not its games until it publishes them")
     return d
 
 
@@ -346,6 +395,11 @@ def latest_played(facts) -> tuple | None:
     return max((r["known"] for r in facts.rows("player_stats")), default=None)
 
 
+def stats_games(facts, season) -> set:
+    """The game ids of `season` with a player_stats line (decision 7b's yardstick)."""
+    return {r["game_id"] for r in facts.rows("player_stats") if r.get("season") == season and r.get("game_id")}
+
+
 def rb_group(players: list, teams: list, positions: dict) -> list:
     """Team records with rb_car, rb_tgt and rb1_car (the top back's carries) from the player records."""
     agg = {}
@@ -382,7 +436,7 @@ def add(facts, seasons, cache_dir=None, fetch=False, positions=None, log=None, t
     pl, tm, absent = [], [], []
     for s in sorted({int(x) for x in seasons}):
         t0 = time.time()
-        d = season_facts(s, cache_dir, fetch, log, need_week=cur[1] if cur and cur[0] == s else None)
+        d = season_facts(s, cache_dir, fetch, log, need_games=stats_games(facts, s) if cur and cur[0] == s else None)
         if timings is not None:
             timings[s] = time.time() - t0
         if d is None:

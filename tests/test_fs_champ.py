@@ -262,6 +262,9 @@ class TestBlendExtra(unittest.TestCase):
         for pos in ("WR", "TE"):
             have = {n for f in reg.by("legacy") if f.applies(pos) for n in f.names}
             for n in BM.INPUT_EXTRA[pos]:
+                if n in BM.DERIVED_X.get(pos, {}):         # blendfix2: made by the matrix and the scorer, not stored
+                    self.assertNotIn(n, have)
+                    continue
                 self.assertIn(n, have)
                 self.assertIn(pos, CH.POS_OF[n])
                 self.assertNotIn(n, OM.FEATURES[pos])          # the champion's inputs are unchanged

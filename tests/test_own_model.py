@@ -930,6 +930,30 @@ class Backfield(unittest.TestCase):
         self.assertEqual(OM.trend(self._hist(later, sn), "rb2", 2026, 6, "RB", "T0", 4.0)["b_snap_jump"],
                          f["b_snap_jump"])
 
+    def test_a_last_game_without_published_snaps_is_pending(self):
+        """Snap counts come out days after the stats. A played game with stats and no snaps yet: no jump (the
+        missing value, as before the published-source attempt was withdrawn) and the row is snap_pending."""
+        played = [dict(_stat("rb2", "RB", 6, 1, car=4), player_display_name="Back Up")]   # no week-6 snaps
+        h = self._hist(played)
+        self.assertTrue(h.snap_pending("rb2", 2026, 7))
+        self.assertFalse(h.snap_pending("rb2", 2026, 6))         # week 6's row: his last game is week 5
+        self.assertFalse(h.snap_pending(None, 2026, 7))
+        self.assertFalse(h.snap_pending("nobody", 2026, 7))
+        self.assertNotIn("b_snap_jump", OM.trend(h, "rb2", 2026, 7, "RB", "T0", 4.0))   # never weeks 2-5's jump
+        # his team's week-6 snaps out: not pending, and week 6 is his jump
+        sn6 = [{"player": "Back Up", "team": "T0", "week": "6", "game_type": "REG", "offense_pct": "0.5"}]
+        h6 = self._hist(played, sn6)
+        self.assertFalse(h6.snap_pending("rb2", 2026, 7))
+        self.assertAlmostEqual(OM.trend(h6, "rb2", 2026, 7, "RB", "T0", 4.0)["b_snap_jump"], 0.5 - (0.2 + 0.2 + 0.6) / 3)
+        # another team's week-6 game out does not publish his
+        other = [{"player": "Someone", "team": "T1", "week": "6", "game_type": "REG", "offense_pct": "0.5"}]
+        self.assertTrue(self._hist(played, other).snap_pending("rb2", 2026, 7))
+        # the snap counts are past week 6 (a later week out): a true gap, not pending
+        later = [{"player": "Someone", "team": "T1", "week": "7", "game_type": "REG", "offense_pct": "0.5"}]
+        self.assertFalse(self._hist(played, later).snap_pending("rb2", 2026, 7))
+        # no snap counts at all: nothing is pending
+        self.assertFalse(OM.History({2026: played}, _sched()).snap_pending("rb2", 2026, 7))
+
     def test_no_jump_for_a_returner(self):
         r = {"season": 2026, "om_shr": 4.0, "om_rookie": 0.0, "om_back": 0.0}
         self.assertAlmostEqual(OM.trend_fields({"b_snap_jump": 0.4}, r, "RB")["om_b_snap_jump"], 0.4)

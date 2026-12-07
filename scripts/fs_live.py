@@ -532,6 +532,8 @@ def neutral(row, league=None, reg=None) -> dict:
     r.update(home=0.5, opp=None, game_id=None)
     for n in [n for n in r if n.startswith("x_")]:
         del r[n]
+    import blend_model as BM
+    r[BM.NEUTRAL_GAME] = True             # the blend's derived inputs take their fill: no event of this game's
     return formulas(r, reg)
 
 

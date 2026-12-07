@@ -63,7 +63,7 @@ def keep_cols(pos):
 
 
 def slim(rows, cols, pos):
-    ids = ("season", "week", "pid", "team", "opp", "game_id", "pos", "kickoff_utc")
+    ids = ("season", "week", "pid", "team", "opp", "game_id", "pos", "kickoff_utc", "neutral_game")   # + the neutral flag
     return [{**{k: r.get(k) for k in ids}, **{c: r.get(c) for c in cols}} for r in rows if r.get("pos") == pos]
 
 

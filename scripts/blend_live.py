@@ -56,11 +56,14 @@ POSITIONS = ("RB", "WR", "TE")
 KINDS = ("this", "next", "neutral")
 RECIPE = {"this": "this_week", "next": "later", "neutral": "later"}
 LEAN_KINDS = ("this", "next")            # the line lean: a real game's implied total (never the neutral game)
+QB_LEAN_KINDS = ("this",)                # the QB-change lean (blend_model.QB_LEAN_POS): this week's row, as scored
 RANK_MAX_AGE = {"RB": 3, "TE": None}     # owner, 6 Dec 2026: RB's rank member only on a fresh scrape; TE always
 KEEP = ("median", "mean", "recipe", "median_raw", "lean")   # all that leaves the scorer for the board (the lean
 # weight and the number before it go to the ledger, so a leaned number can be graded apart: review S2)
 SPLIT_COLS = ("om_lead", "om_g")         # the RB stack's split columns (blend_model._split), kept for a fast build
-ROW_KEEP = SPLIT_COLS + ("implied",)     # ... and the line lean's implied total (blend_model.LEAN_COL; a test pins it)
+# ... the line lean's implied total (blend_model.LEAN_COL; a test pins it) and the QB-change lean's fields
+# (blend_model.QB_LEAN_COLS), so a fast build re-leans from the private copy
+ROW_KEEP = SPLIT_COLS + ("implied", "qb_good_delta", "q_swap", "om_newqb")
 CACHE_STALE = timedelta(hours=30)
 MIN_AVAIL_GB = 3.5                       # the facts load needs about 3 GB
 MIN_AVAIL_FAST_GB = 2.0                  # the fast build's saved facts need about 1.3 GB
@@ -105,6 +108,15 @@ COL_SPREAD_HI = 4.0        # ... or over this times it
 COL_SPREAD_MIN_CV = 0.05   # a column whose within-week SD is under this share of its mean |x| is near-constant: no spread test
 COL_NULL_JUMP = 0.3        # an influential column's null share up by more than this (input_guard's bar is 0.6, all columns)
 RANK_KNOWN = "ecr_wk_na"   # set on every row with a usable scrape: a rank column's null share is read on those rows
+# Snap counts come out days after the stats. A row whose last played game has stats but no snap counts yet is marked
+# (SNAP_PENDING, own_model.SNAP_PENDING_ROW, from own_model.History.snap_pending; mark_snap_pending). own_model's
+# snap columns can't carry a value there: the jump is 0 (the missing value, as training serves a game without his
+# snaps) and the step averages two of its last three games. The guards read these columns on the unmarked rows only;
+# with fewer than SNAP_PENDING_MIN unmarked rows a column is not judged (a log note, never a trip). Every other column,
+# and these on a week with no marked row, read all the rows as before (snapjump round, review fixes).
+SNAP_PENDING = "snap_pending"
+SNAP_PENDING_COLS = ("om_b_snap_jump", "om_b_snap_step")
+SNAP_PENDING_MIN = GUARD_MIN_ROWS
 
 # Plain words for the page (no file, member or column names; the build log keeps the detail).
 REASON = {
@@ -235,7 +247,7 @@ def finish(model, mem, cm, x, kind) -> dict | None:
     "median_raw" is the number before the lean (the output guard's: its band is the unleaned walk-forward's)."""
     import blend_model as BM
     implied = x.get(BM.LEAN_COL) if kind in LEAN_KINDS else None
-    o = model.from_members(mem, cm, x, RECIPE[kind], implied=implied)
+    o = model.from_members(mem, cm, x, RECIPE[kind], implied=implied, qb_row=x if kind in QB_LEAN_KINDS else None)
     top = o[RECIPE[kind]]
     med, mean = top["median"], top["mean"]
     if not _finite(med):
@@ -337,6 +349,9 @@ def facts_rows(U, season, wk, statuses, now, next_week=True, keep=None, build_id
         raise Unavailable(f"only {gb:.1f} GB of memory free (the feature rows need {MIN_AVAIL_GB:g})", "memory")
     reg = L.registry()
     facts = fs_build.load([season], fetch=True)
+    if rep is not None:           # a late source that stopped updating: say so on the page
+        for line in fs_build.stale_warnings(facts):
+            rep.warn(line)
     res = L.live_rows(U, season, wk, statuses, facts=facts, reg=reg, now=now)
     if keep is not None:
         try:
@@ -379,6 +394,58 @@ def _live_different(c) -> bool:
     return c in LIVE_DIFFERENT or c.startswith(LIVE_DIFFERENT_PREFIX)
 
 
+def _null_base(pos, c, rows) -> list:
+    """The rows a column's null share is read on. A derived input (blend_model.DERIVED_X) whose event field is live-
+    different (the week's report, the forecast wind) is missing wherever that field is, by design (an unread
+    report): its null share is read only on the rows whose event field is known, so a missing report never trips
+    it, while a derived input missing where both of its fields are known (broken, or never derived) still does
+    (blendfix2 review S1). Every other column: all the rows."""
+    import blend_model as BM
+    spec = (BM.DERIVED_X.get(pos) or {}).get(c)
+    if spec is None or not _live_different(spec[0]):
+        return rows
+    return [r for r in rows if _finite(r.get(spec[0]))]
+
+
+def _pending_rows(c, rows):
+    """(rows a column is read on, None) or (None, skip note) for the late-snap rule (SNAP_PENDING_COLS): the
+    unmarked rows of a snap column when any row is marked; all the rows otherwise."""
+    if c not in SNAP_PENDING_COLS:
+        return rows, None
+    keep = [r for r in rows if not r.get(SNAP_PENDING)]
+    if len(keep) == len(rows):
+        return rows, None
+    if len(keep) < SNAP_PENDING_MIN:
+        return None, (c, len(rows) - len(keep), len(rows))
+    return keep, None
+
+
+def mark_snap_pending(rows_by_kind, U, rep=None) -> dict:
+    """Marks (SNAP_PENDING) the this-week and next-week rows whose last played game's snap counts aren't out yet,
+    from own_model's History on U (the one the champion's rows were built with). {kind: {pos: marked}}; nothing is
+    marked when U has no History (a stand-in Universe)."""
+    import own_model as OM
+    h = getattr(U, "_own_history", None)
+    if not isinstance(h, OM.History):
+        h = OM.history_for(U) if isinstance(getattr(U, "raw", None), dict) else None
+    out = {}
+    if h is None:
+        return out
+    for kind in ("this", "next"):
+        for p, rows in (rows_by_kind.get(kind) or {}).items():
+            n = 0
+            for r in rows or ():
+                r[SNAP_PENDING] = bool(h.snap_pending(r.get("pid"), r.get("season"), r.get("week")))
+                n += r[SNAP_PENDING]
+            if n:
+                out.setdefault(kind, {})[p] = n
+                if rep is not None:
+                    rep.note(f"{p} {kind}-week rows: {n} of {len(rows)} wait for their last game's snap counts "
+                             f"(snap jump 0, the missing value; the guards read {', '.join(SNAP_PENDING_COLS)} on "
+                             f"the other rows)")
+    return out
+
+
 def input_guard(model, rows, week) -> tuple[bool, dict]:
     """(ok, detail): this week's rows of one position against the export's input profile. Trips on a gross shift:
     GUARD_OUT_COLS or more columns with under GUARD_INSIDE of their live values inside the profile's 0.5-99.5%
@@ -388,15 +455,23 @@ def input_guard(model, rows, week) -> tuple[bool, dict]:
     cols = prof.get("cols") or {}
     if not cols or int(week) < GUARD_FROM_WEEK or len(rows) < GUARD_MIN_ROWS:
         return True, {"checked": 0}
-    out_cols, null_cols = [], []
-    n = len(rows)
+    out_cols, null_cols, pend = [], [], []
+    pos = getattr(model, "pos", None)
+    all_rows = rows
     for c, (mu, sd, lo, hi, null) in cols.items():
         if _live_different(c):
             continue
+        rows, skip = _pending_rows(c, all_rows)
+        if skip:
+            pend.append(skip)
+            continue
         vals = [r.get(c) for r in rows]
         vals = [float(v) for v in vals if _finite(v)]
-        if null is not None and (1.0 - len(vals) / n) - null > GUARD_NULL_JUMP:
-            null_cols.append((c, round(1.0 - len(vals) / n, 2), null))
+        base = _null_base(pos, c, rows)
+        if null is not None and len(base) >= GUARD_MIN_ROWS:
+            share = sum(not _finite(r.get(c)) for r in base) / len(base)
+            if share - null > GUARD_NULL_JUMP:
+                null_cols.append((c, round(share, 2), null))
         if lo is None or hi is None or len(vals) < GUARD_MIN_ROWS:
             continue
         tol = 1e-3 * max(1.0, abs(lo), abs(hi))     # the profile keeps 4 significant digits
@@ -404,7 +479,10 @@ def input_guard(model, rows, week) -> tuple[bool, dict]:
         if inside < GUARD_INSIDE:
             out_cols.append((c, round(inside, 2), round(sum(vals) / len(vals), 4), mu, sd))
     ok = len(out_cols) < GUARD_OUT_COLS and not null_cols
-    return ok, {"checked": len(cols), "out_of_range": len(out_cols), "examples": out_cols[:6], "null_jumps": null_cols[:6]}
+    det = {"checked": len(cols), "out_of_range": len(out_cols), "examples": out_cols[:6], "null_jumps": null_cols[:6]}
+    if pend:
+        det["pending_skipped"] = pend
+    return ok, det
 
 
 def status_dependent_cols() -> set | None:
@@ -431,12 +509,17 @@ def column_guard(model, rows, week, no_null=()) -> tuple[bool, dict]:
         return True, {"checked": 0}
     rank = set(BM.RANK_COLS.get(getattr(model, "pos", None)) or ())
     known = [r for r in rows if _finite(r.get(RANK_KNOWN))] if rank else rows
-    trips, skipped, checked = [], [], 0
+    trips, skipped, pend, checked = [], [], [], 0
+    all_rows = rows
     for c in sorted(cols):
         st = list(cols[c]) + [None] * (7 - len(cols[c]))
         mu, sd, lo, hi, mabs, sdw, null = st[:7]
         why = []
-        base = known if c in rank else rows
+        rows, skip = _pending_rows(c, all_rows)
+        if skip:
+            pend.append(skip)
+            continue
+        base = known if c in rank else _null_base(getattr(model, "pos", None), c, rows)
         if null is not None and len(base) >= GUARD_MIN_ROWS and no_null is not True and c not in no_null:
             live_null = sum(not _finite(r.get(c)) for r in base) / len(base)
             if live_null - null > COL_NULL_JUMP:
@@ -468,7 +551,10 @@ def column_guard(model, rows, week, no_null=()) -> tuple[bool, dict]:
                 why.append(f"within-week SD {sdl:.4g} vs {sdw}")
         if why:
             trips.append((c, "; ".join(why)))
-    return not trips, {"checked": checked, "tripped": trips[:6], "n_tripped": len(trips), "skipped": skipped[:6]}
+    det = {"checked": checked, "tripped": trips[:6], "n_tripped": len(trips), "skipped": skipped[:6]}
+    if pend:
+        det["pending_skipped"] = pend
+    return not trips, det
 
 
 def output_guard(model, pairs, recipe) -> tuple[bool, dict]:
@@ -531,7 +617,10 @@ def load_models(positions, season, wk, rep=None) -> tuple[dict, dict]:
 def missing_cols(model, cols) -> list:
     """The export's columns the live rows (column names `cols`) lack; the rank columns are added later."""
     import blend_model as BM
-    return sorted(set(model.exp.get("columns") or []) - set(cols) - set(BM.RANK_COLS[model.pos]) - {"ecr_wk_inv"})
+    want = set(model.exp.get("columns") or [])
+    der = BM.DERIVED_X.get(model.pos) or {}
+    want = (want - set(der)) | {c for n in want & set(der) for c in BM.derived_fields(model.pos, n)}  # its fields
+    return sorted(want - set(cols) - set(BM.RANK_COLS[model.pos]) - {"ecr_wk_inv"})
 
 
 # ---------------------------------------------------------------------------------------------- merge
@@ -788,16 +877,21 @@ def _score(rows, models, ecr, champs, now, kinds, rep, week, positions=POSITIONS
         m = models.get(p)
         if m is None:
             continue
+        for kind in kinds:      # the derived inputs (blend_model.DERIVED_X), before the guards read the rows
+            import blend_model as BM
+            BM.derive(rows.get(kind, {}).get(p) or [], p)
         if "this" in kinds:
             this = rows.get("this", {}).get(p) or []
             ok, det = input_guard(m, this, week)
             if det.get("checked"):
                 rep.note(f"{p} input guard: {json.dumps(det, default=str)}")
+            _pending_note(p, "input guard", det, rep)
             if ok:
                 ok, det = column_guard(m, ranked_rows(m, [r for r in this if r.get("sleeper_id")], "this", ecr, now),
                                        week)
                 if det.get("checked"):
                     rep.note(f"{p} column guard: {json.dumps(det, default=str)}")
+                _pending_note(p, "column guard", det, rep)
             if not ok:
                 rep.warn(fallback_line([p], "inputs"))
                 del models[p]
@@ -810,6 +904,7 @@ def _score(rows, models, ecr, champs, now, kinds, rep, week, positions=POSITIONS
                                    no_null=True if sdep is None else sdep)
             if det.get("checked"):
                 rep.note(f"{p} column guard (next week): {json.dumps(det, default=str)}")
+            _pending_note(p, "column guard (next week)", det, rep)
             if not ok:
                 rep.warn(fallback_line([p], "inputs"))
                 del models[p]
@@ -828,6 +923,15 @@ def _score(rows, models, ecr, champs, now, kinds, rep, week, positions=POSITIONS
                 else:
                     out[kind][sid] = {"m": dict(o["_m"]), "x": o["_x"], "pos": p}
     return out
+
+
+def _pending_note(p, label, det, rep):
+    """A log line per snap column a guard didn't judge (too few rows with their last game's snap counts out). No
+    page line: those rows are served the missing value (no jump), the honest neutral one, and every other column
+    is judged as usual."""
+    for c, n, of in det.get("pending_skipped") or ():
+        rep.note(f"{p} {label}: {c} not judged this build: {n} of {of} rows wait for their last game's snap "
+                 f"counts (fewer than {SNAP_PENDING_MIN} others)")
 
 
 def _scorer_lines(p, tech, rep):
@@ -857,6 +961,7 @@ def _full(U, season, wk, now, locked_teams, mv, pv, nv, sleeper_players, live, o
     rows = (rows_fn or (lambda: facts_rows(U, season, wk, statuses, now, next_week=bool(nv), keep=fpath,
                                            build_id=build_id, rep=rep)))()
     summary["rows_s"] = round(time.time() - t, 1)
+    _mark(rows, U, rep)
     for p in list(models):
         first = (rows.get("this", {}).get(p) or [])[:1]
         if not first:           # no rows for this position: its coverage rule says so later
@@ -880,6 +985,13 @@ def _full(U, season, wk, now, locked_teams, mv, pv, nv, sleeper_players, live, o
     return kept
 
 
+def _mark(rows, U, rep):
+    try:
+        mark_snap_pending(rows, U, rep)
+    except Exception as e:  # noqa: BLE001  (unmarked: the guards read every row, as before the rule)
+        rep.note(f"snap-pending marks not set: {type(e).__name__}: {e}")
+
+
 def _refresh_fast(U, season, wk, now, locked_teams, mv, pv, sleeper_players, on, kept, fpath, schedule, ecr_fn,
                   fast_fn, rep, summary):
     """A fast build: this week's rows rebuilt from the full build's saved state with today's statuses and scored
@@ -901,6 +1013,7 @@ def _refresh_fast(U, season, wk, now, locked_teams, mv, pv, sleeper_players, on,
             statuses = M.without_statuses(sleeper_players or {}, set(locked_teams or ()))
             rows = fast_rows(U, season, wk, statuses, now, st)
             del st
+        _mark(rows, U, rep)
         for p in list(models):
             first = (rows.get("this", {}).get(p) or [])[:1]
             miss = missing_cols(models[p], set(first[0])) if first else []
