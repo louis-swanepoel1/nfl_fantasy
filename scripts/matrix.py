@@ -17,7 +17,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import re
 import os
 import statistics
 import sys
@@ -595,14 +594,8 @@ def merge_live_report(report: dict, sleeper_players: dict, id_map: dict) -> dict
     return report
 
 
-NON_INJURY = re.compile(r"not injury|\brest(?:ing)?\b|personal", re.I)
-
-
-def non_injury(reason: str | None) -> bool:
-    """A practice line's reason that is no injury: "Not injury related - resting player",
-    "- personal matter", "Rest", "Resting Veteran" (nflverse's practice_primary_injury). Illness
-    is not one: it is read like an injury."""
-    return bool(reason and NON_INJURY.search(reason))
+NON_INJURY = AV.NON_INJURY
+non_injury = AV.non_injury      # one reader of a report line's reason (status.py)
 
 
 def midweek_lines(report: dict, inj_rows: list, week: int, kickoffs: dict, now) -> set:
@@ -644,16 +637,19 @@ def midweek_lines(report: dict, inj_rows: list, week: int, kickoffs: dict, now) 
     return cleared
 
 
-def rows_out_now(recent_players: dict, report: dict, pplay, absent) -> set:
+def rows_out_now(recent_players: dict, report: dict, pplay, absent, reasons: dict | None = None) -> set:
     """Rule 3's "out this week" for the matrix rows: the gsis ids expected to miss this week.
     One definition (status.out_now): a status that rules him out, else a chance of playing under
     AV.OUT_NOW_P (Doubtful, Questionable after no practice). A player off the report who is
     missing games goes in with his chance of being back (`absent`: off_report_absences).
     recent_players: {gsis: his last stat row}; report: {gsis: (status, practice)};
-    pplay: features.PlayProbability."""
+    pplay: features.PlayProbability; reasons: {gsis: the report line's reason} (features.reason_of),
+    read with the practice line (a rest day is not an injured DNP)."""
+    reasons = reasons or {}
+
     def chance(g, last):
         st, pr = report.get(g, (None, None))
-        p = pplay.p(st, pr)
+        p = pplay.p(st, pr, reasons.get(g) if pr else None)
         back = absent(g, last["team"]) if st is None and p >= AV.OUT_NOW_P else None
         return g, st, p if back is None else min(p, back)
     return AV.out_now(chance(g, last) for g, last in recent_players.items())
@@ -684,10 +680,11 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         if int(g["season"]) == s and int(g["week"]) == w:
             game_row[g["home_team"]] = (g, True)
             game_row[g["away_team"]] = (g, False)
-    report = {}
+    report, reasons = {}, {}
     for r in U.raw[s]["injuries"]:
         if int(r["week"]) == w:
             report[r["gsis_id"]] = (r["report_status"] or None, r["practice_status"] or None)
+            reasons[r["gsis_id"]] = F.reason_of(r)
     midweek = set()
     if live and sleeper_players:
         merge_live_report(report, sleeper_players, U.id_map)
@@ -763,7 +760,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
             recent_players[gsis] = last
     # Rule 3, conditional (model.NOISE_IF_BACK_ONLY): teammates expected out this week, set
     # before any role is computed.
-    d.out_now = rows_out_now(recent_players, report, pplay, absent)
+    d.out_now = rows_out_now(recent_players, report, pplay, absent, reasons)
     for gsis, last in recent_players.items():
         team, pos = last["team"], last["position"]
         moved_from = None
@@ -794,7 +791,8 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                                   U.pbp.get(s - 1, {}).get("rz")) or 0.0,
                "gl": _window_mean(U.pbp[s]["gl"], gsis, win, s, U.pbp.get(s - 1, {}).get("gl")) or 0.0,
                **_pfr_window(U, gsis, win, s),
-               "status": status, "practice": practice, "p_play": pplay.p(status, practice)}
+               "status": status, "practice": practice,
+               "p_play": pplay.p(status, practice, reasons.get(gsis) if practice else None)}
         if gsis in midweek:
             row["practice_midweek"] = True       # a mid-week line, not read (midweek_lines)
         if status is None:
