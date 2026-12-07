@@ -113,8 +113,9 @@ def main(mat, new_wf, old_file, until=None):
     for s, w in weeks:
         st = I.store()
         tag = f"{s}|{w}"
-        if (st["weeks"].get(tag) or {}).get("source", "").startswith(TAG):
-            continue
+        wk = st["weeks"].get(tag) or {}
+        if wk.get("source", "").startswith(TAG) and wk.get("inputs") == BM.input_tag(POS):
+            continue            # rebuilt by this tool on today's inputs (a week of an older design is refitted)
         t = time.time()
         out, idx, kept = week_numbers(I, s, w, cache)
         for name, vals in out.items():

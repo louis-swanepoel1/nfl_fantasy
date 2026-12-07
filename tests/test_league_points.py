@@ -168,6 +168,14 @@ class TrainingGuards(unittest.TestCase):
     walk-forward tag (blend_model.wf_input_problem, tested in test_blend_derived) and the champion's walk-forward
     numbers on the training branch (train_weekly.check_champ_fields)."""
 
+    def test_om_ret_is_a_champion_input_only(self):
+        """om_ret reaches the Blend through the champion (its legacy block), not as an L2/M1 column."""
+        import blend_model as BM
+        self.assertEqual(BM.CHAMPION_ONLY, {"WR": ("om_ret",)})
+        for pos, names in BM.CHAMPION_ONLY.items():
+            for n in names:
+                self.assertIn(n, OM.FEATURES[pos])         # so the store keeps it for the champion member
+
     def test_champ_numbers_of_another_version_stop_the_job(self):
         import gzip
         import json
