@@ -1877,18 +1877,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     # chance of playing and range stay as before kickoff (locked_teams, above).
     mine_m = next((m for m in (inp.matchups or []) if m.get("roster_id") == inp.roster_id), {}) or {}
     live_pts = mine_m.get("players_points") or {}
-    for p in players:
-        ko = p.get("_ko")
-        if ko and ko <= now_:
-            p["locked"] = True
-            p["game_state"] = GC.state(ko, now_)     # "live", then "final" GC.GAME_LENGTH after kickoff
-            # Pre-game matchup context (QB vs defense, the defense card: who is out, expected sacks
-            # and takeaways) describes a game that is now under way; a played row shows what he
-            # scored (week timing audit D10). Display only, read by nothing else: not published.
-            p.pop("qb_matchup", None)
-            p.pop("def_card", None)
-            if p["id"] in live_pts:
-                p["actual_pts"] = round(float(live_pts[p["id"]] or 0.0), 2)
+    lock_played(players, live_pts, now_)
     # ---- lineup ---------------------------------------------------------------
     by_id = {p["id"]: p for p in players}
     locked_ids = {p["id"] for p in players if p.get("locked")}
@@ -2981,6 +2970,22 @@ def _chance(p: dict) -> float:
         h, e = p.get("healthy_pts"), p.get("exp_pts")
         pp = (e or 0.0) / h if h else 1.0
     return max(0.0, min(1.0, float(pp)))
+
+
+def lock_played(players: list[dict], live_pts: dict, now: datetime) -> None:
+    """Every row whose game has kicked off (gameclock): locked, "live" then "final" GC.GAME_LENGTH
+    after kickoff, with Sleeper's points so far. Pre-game matchup context (QB vs defense, the defense
+    card: who is out, expected sacks and takeaways) describes a game now under way, so a played row
+    doesn't publish it; nothing else reads it (week timing audit D10)."""
+    for p in players:
+        ko = p.get("_ko")
+        if GC.kicked_off(ko, now):
+            p["locked"] = True
+            p["game_state"] = GC.state(ko, now)
+            p.pop("qb_matchup", None)
+            p.pop("def_card", None)
+            if p["id"] in live_pts:
+                p["actual_pts"] = round(float(live_pts[p["id"]] or 0.0), 2)
 
 
 def known_pts(b: dict, now=None, mean: bool = False) -> float:
