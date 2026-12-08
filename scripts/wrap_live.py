@@ -13,12 +13,14 @@ Pure functions, standard library only; `from_board` is the one adapter from a bu
 """
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import lineup as LU
 from actuals import score
 import status as AV
-from sources import ET, SAST, nflverse_team
+from sources import ET, SAST, kickoff_utc, nflverse_team
 
 GAME_LENGTH = timedelta(hours=3, minutes=30)   # model.GAME_LENGTH: kickoff to final
 WINDOW_SPAN = timedelta(minutes=45)            # kickoffs this close (same ET day) share a window
@@ -57,6 +59,15 @@ TOL = {
 HURT_SHARE = 0.5      # in-game injury: under half his expected snap share ...
 HURT_MIN_EXP = 0.3    # ... when he was expected to play 30%+ of snaps, and listed now
 NEAR_MISS = 3.0       # a points miss this big picks a driver that moved points the same way
+# What hit publishes a stat only when enough players have it, or when one miss drove the result
+# (culture rule, 8 Dec 2026: only the few stats that changed the result). A miss "drove" it when it is
+# that player's driver and its gap in fantasy points (`impact`) is this big.
+WHAT_HIT_MIN_N = 3
+DRIVE_IMPACT = 6.0
+# The roll: the week's review (wrap.py) counts as ready once this share of my starters has a player review
+# (the nflverse box score lags about a day, so a review built on Tuesday can be empty).
+REVIEW_MIN_SHARE = 0.5
+SETTLE = timedelta(hours=4)    # build_board's roll: the board moves to the next week 4 hours after the last kickoff
 
 
 # ---------------------------------------------------------------------------
@@ -381,7 +392,8 @@ def build(*, week: int, season: int, now: datetime, slots: list[str], mine: dict
         sugg[pid] = p.get("suggested_pre")
         raw = lines.get(pid)
         ln = line(raw)
-        played = took_part(raw, p.get("pos"))
+        # Without any stat lines (fetch failed) we can't say who played: unknown, not "didn't play".
+        played = took_part(raw, p.get("pos")) if lines else None
         pr = priors([line(x) for x in prior_lines.get(pid) or [] if took_part(x, p.get("pos"))])
         exp = expected(p.get("pos"), p.get("vol"), pr)
         pts = pts_mine.get(pid)
@@ -396,7 +408,8 @@ def build(*, week: int, season: int, now: datetime, slots: list[str], mine: dict
         status_now = (p.get("injury") or {}).get("status")
         hurt = st in ("live", "final") and hurt_in_game(ln, exp.get("snap"), played, status_now)
         drv = driver(cks, pts, healthy if played and healthy is not None else pre, hurt, ln, status_now) if cks or hurt else None
-        v = verdict(pts, judge) if st == "final" else None
+        # A starter who didn't play gets no verdict: he is "Didn't play", not in or out of range.
+        v = verdict(pts, judge) if st == "final" and played is not False else None
         rows.append({
             "id": pid, "name": p.get("name"), "pos": p.get("pos"), "team": p.get("team"),
             "started": pid in starters, "slot": slot_of.get(pid, "BN"),
@@ -404,7 +417,7 @@ def build(*, week: int, season: int, now: datetime, slots: list[str], mine: dict
             "pts": pts, "played": played if st in ("live", "final") else None,
             "pre": {"exp_pts": pre, "healthy_pts": healthy, "mean_pts": p.get("mean_pts"), "p_play": p.get("p_play"),
                     "range": rng, "suggested": sugg[pid], "source": p.get("pregame_source")},
-            "verdict": v, "band": band(pts, judge) if st == "final" else None,
+            "verdict": v, "band": band(pts, judge) if v else None,
             "hurt": hurt, "driver": drv, "stats": cks,
         })
     exp_mine = {p["id"]: _exp_of(p) for p in players}
@@ -454,19 +467,26 @@ def build(*, week: int, season: int, now: datetime, slots: list[str], mine: dict
         windows.append(w)
 
     # ---- per-stat hit counts over my played starters, final games ---------------------------
+    # A player hurt early in his game counts once, under the range check, not in every stat.
     metrics, order = {}, []
-    done = [r for r in rows if r["started"] and r["state"] == "final" and r["played"]]
+    done = [r for r in rows if r["started"] and r["state"] == "final" and r["played"] and not r["hurt"]]
     for r in done:
         for c in r["stats"]:
             if c["k"] not in metrics:
-                metrics[c["k"]] = {"k": c["k"], "label": c["label"], "hit": 0, "n": 0, "misses": []}
+                metrics[c["k"]] = {"k": c["k"], "label": c["label"], "hit": 0, "n": 0, "misses": [], "drove": False}
                 order.append(c["k"])
             m = metrics[c["k"]]
             m["n"] += 1
             if c["gap"] is None:
                 m["hit"] += 1
             else:
-                m["misses"].append({"id": r["id"], "name": r["name"], "gap": c["gap"]})
+                m["misses"].append({"id": r["id"], "name": r["name"], "gap": c["gap"], "impact": c["impact"]})
+                if (r["driver"] or {}).get("k") == c["k"] and abs(c["impact"]) >= DRIVE_IMPACT:
+                    m["drove"] = True
+    # Published: a stat with enough players, or one a single miss drove. The rest stay off the board.
+    shown = [metrics[k] for k in order if metrics[k]["n"] >= WHAT_HIT_MIN_N or metrics[k]["drove"]]
+    for m in shown:
+        m["miss_n"] = len(m["misses"])      # the full count of misses, so the page can say "and N more"
     judged = [r for r in rows if r["started"] and r["verdict"]]
     range_hits = {"hit": sum(r["verdict"] == "hit" for r in judged), "n": len(judged),
                   "middle": sum(r["band"] == "middle" for r in judged),
@@ -498,7 +518,7 @@ def build(*, week: int, season: int, now: datetime, slots: list[str], mine: dict
                            "exp": r["exp"], "diff": round(r["pts"] - r["exp"], 2), "reason": None})
     swings.sort(key=lambda s: -abs(s["diff"]))
     out = {
-        "season": season, "week": week, "as_of": _iso(now),
+        "season": season, "week": week, "as_of": _iso(now), "over": all_done,
         "matchup": {"me": my_total, "them": their_total, "opponent": (theirs or {}).get("name"),
                     "opponent_roster_id": (theirs or {}).get("roster_id"),
                     "me_exp": round(sum(exp_mine.get(p) or 0.0 for p in starters), 2),
@@ -511,7 +531,7 @@ def build(*, week: int, season: int, now: datetime, slots: list[str], mine: dict
         "windows": windows,
         "players": rows,
         "opponent_players": their_rows,
-        "metrics": [metrics[k] for k in order],
+        "metrics": shown,
         "range_hits": range_hits,
         "swing": swings[0] if swings else None,
         "swings": swings[:5],
@@ -563,17 +583,82 @@ def finished(wrap: dict | None) -> dict | None:
     return wrap
 
 
-def attach(board: dict, inp, values: dict, kickoffs: dict, now: datetime, first_lock: datetime | None,
-           warnings: list) -> None:
-    """board["wrap"] for a week under way (inp.wrap_live_week is this week and its first game has
-    kicked off): {"week", "live", "prev"}. Otherwise, or if the block fails (a warning says so), the
-    finished week's wrap stands."""
-    if inp.wrap_live_week != board.get("week") or not first_lock or first_lock > now:
-        return
+def frozen_week(schedule: list[dict], season, now: datetime) -> int | None:
+    """The week whose live block is frozen as the Wrap's lead: the latest week finished (its last game
+    + SETTLE) while no week is under way, i.e. until the next week's first kickoff. None before any
+    week has finished, or while a week is under way (build_board.wrap_week's second answer)."""
+    first, last = {}, {}
+    for g in schedule or []:
+        if str(g.get("season")) != str(season):
+            continue
+        w, ko = int(g["week"]), kickoff_utc(g)
+        first[w] = min(first.get(w, ko), ko)
+        last[w] = max(last.get(w, ko), ko)
+    if any(first[w] <= now and not last[w] + SETTLE < now for w in first):
+        return None
+    done = [w for w in last if last[w] + SETTLE < now]
+    return max(done) if done else None
+
+
+def review_ready(wrap: dict | None, week: int) -> bool:
+    """The finished review (wrap.build, from published stats) for `week` is usable: it is that week's,
+    has its result, and at least REVIEW_MIN_SHARE of my starters have a player review."""
+    if not wrap or wrap.get("week") != week or not (wrap.get("lineup") or {}).get("result"):
+        return False
+    ps = [p for p in wrap.get("players") or [] if p.get("started")]
+    return bool(ps) and sum(1 for p in ps if p.get("review")) >= REVIEW_MIN_SHARE * len(ps)
+
+
+def freeze_path(cache_dir, season, week: int, roster_id) -> Path | None:
+    return Path(cache_dir) / f"wrap_live_{season}_{int(week):02d}_{roster_id}.json" if cache_dir else None
+
+
+def _freeze_write(cache_dir, season, week, roster_id, live: dict, prev: dict | None) -> None:
+    """Keep the last live block (and the review behind it) for the roll. Display only: never raises."""
     try:
-        board["wrap"] = compose(inp.wrap, from_board(board, inp, values, kickoffs, now), board["week"], board["season"])
-    except Exception as e:  # noqa: BLE001
-        warnings.append(f"This week's wrap unavailable ({type(e).__name__}: {e}); the Wrap shows the last finished week")
+        path = freeze_path(cache_dir, season, week, roster_id)
+        if path:
+            path.write_text(json.dumps({"season": season, "week": week, "live": live, "prev": prev}))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _freeze_read(cache_dir, season, week, roster_id) -> dict | None:
+    try:
+        path = freeze_path(cache_dir, season, week, roster_id)
+        rec = json.loads(path.read_text()) if path and path.exists() else None
+    except Exception:  # noqa: BLE001
+        return None
+    return rec if rec and rec.get("week") == week and rec.get("live") else None
+
+
+def attach(board: dict, inp, values: dict, kickoffs: dict, now: datetime, first_lock: datetime | None,
+           warnings: list, cache_dir=None) -> None:
+    """board["wrap"] around a week under way.
+
+    - Before the week's first kickoff: the finished week's wrap, as built (old shape).
+    - Under way (inp.wrap_live_week is this week and its first game has kicked off): {"week", "live",
+      "prev": last week's wrap}; the block is also kept in the cache for the roll.
+    - After the week's last game + SETTLE, until the next week's first kickoff (the board is then on
+      the next week): the frozen block, marked frozen, with `prev` = that week's review when it is
+      ready (review_ready), else what `prev` was. With no frozen block the finished wrap stands.
+    - From the next week's first kickoff: as under way (that week's block; prev = the review just built).
+    If a block fails (a warning says so), the finished week's wrap stands."""
+    cache_dir = cache_dir or getattr(getattr(getattr(inp, "matrix", None), "f", None), "cache_dir", None)
+    rid = getattr(inp, "roster_id", None)
+    if inp.wrap_live_week == board.get("week") and first_lock and first_lock <= now:
+        try:
+            live = from_board(board, inp, values, kickoffs, now)
+            board["wrap"] = compose(inp.wrap, live, board["week"], board["season"])
+            _freeze_write(cache_dir, board["season"], board["week"], rid, live, inp.wrap)
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"This week's wrap unavailable ({type(e).__name__}: {e}); the Wrap shows the last finished week")
+        return
+    fw = frozen_week(getattr(inp, "schedule", None), board.get("season"), now)
+    rec = _freeze_read(cache_dir, board.get("season"), fw, rid) if fw else None
+    if rec:
+        review = inp.wrap if review_ready(inp.wrap, fw) else rec.get("prev")
+        board["wrap"] = compose(review, {**rec["live"], "frozen": True}, fw, board["season"])
 
 
 # ---------------------------------------------------------------------------
