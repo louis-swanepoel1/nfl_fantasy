@@ -8,7 +8,7 @@ Job J8 (with J9's tests folded in) of `reports/week_timing_audit.md`. Files: `in
 - **Choice: the build is the authority on games that kicked off before it.** A row it did not flag (`locked`/`game_state`) was still to come at build time; the clock decides for games after the build, and moves a flagged row from live to final. This is the old page rule (a kickoff after the build) kept as a rule, and it matters for tests: nearly every fixture board is stamped "now" with October kickoffs. Real builds never contradict it.
 
 ## 2. D2
-A played row's chip is `Final` by `finalP` (build says final, or kickoff + `game_length_h` has passed), else `Live`. A played row with no `actual_pts` shows `–`, never `exp_pts`; the Starters total is left out while any played starter has no score (it would have mixed a projection into a total of scores). Applies to every board, other teams' included, since it reads only the board and the clock. The Wrap's "Week N so far" uses the same `finalP`.
+A played row's chip is `Final` by `finalP` (build says final, or kickoff + `game_length_h` has passed), else `Live`. A played row with no `actual_pts` shows `–`, never `exp_pts`; an unscored played starter counts 0 in the Starters total (never his projection). Applies to every board, other teams' included, since it reads only the board and the clock. The Wrap's "Week N so far" uses the same `finalP`.
 
 ## 3. D4 suggestions
 `renderSuggestions` hides an item only when its `expires_utc` has passed; null never hides; the guess from `players` is gone. After expiry an item with `after_kickoff` shows those words, else it goes. A board from before the field falls back to `kickoff_utc`. An expiry at or before the build is the build's own and is not applied (same authority rule). The "keeper stash" (null expiry, drop kicked off) now stays.
@@ -47,7 +47,7 @@ None needed. Worth a look: `matchup_state` is only on the matchup suggestion, wh
 - `tests/test_week_timing_page.py`: the two boards at their moments, and 14 deliberate breaks of page rules (one per rule): each fails, for the stated reason (checked by message).
 - `tests/smoke.mjs`: `shownSugg` follows the new expiry rule.
 
-Gate: see the end of this file.
+Gate: `python3 scripts/dev/gate.py --no-numpy`: 93 modules, 2682 tests, OK (67 skipped). `tests.test_page` (browser, 69 tests) ran in full once: 5 failures, all old tests written for the retired rules (the players guess, a projection as a score, the old break strings); updated and re-run green individually. `tests.test_week_timing_page` green (2 flows + 14 breaks, each failing for its stated reason).
 
 ## Screenshots
 390×844, scale 2, dark, "after the last game" on the fixture: `/tmp/claude-0/-home-user-nfl-fantasy/49b152fd-9444-5709-ad69-3ddcc86b5199/scratchpad/timing_page/m5_after_last_game_week.png` and `..._waivers.png`.
