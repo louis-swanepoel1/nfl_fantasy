@@ -13,6 +13,7 @@ import { createRequire } from "module";
 import http from "http";
 import fs from "fs";
 import path from "path";
+import { timingFlow } from "./smoke_timing.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require("playwright");
@@ -73,19 +74,18 @@ const PL = Object.fromEntries((board.players || []).map(p => [String(p.id), p]))
 const played = p => !!p && (!!p.locked || p.game_state === "live" || p.game_state === "final"
   || (isFinite(BUILT) && !!p.kickoff_utc && Date.parse(p.kickoff_utc) > BUILT && Date.parse(p.kickoff_utc) <= Date.now()));
 const playedIds = (board.players || []).filter(played).map(p => String(p.id));
-// What the page draws of one suggestion (index.html renderSuggestions): a waiver item (one that carries
-// kickoff_utc) goes stale on its own deadline, not on its players' kickoffs, and then shows its
-// after_kickoff words or nothing (suggestions.waiver_item); any other item is gone once a player it names
-// has kicked off. Null: not drawn. Every count of a view's suggestions reads this, so the smoke expects
-// what the rule says in every state (before, during and after a slate).
+// What the page draws of one suggestion (index.html renderSuggestions): an item goes stale on its own
+// expires_utc (kickoff_utc on a board from before the field), never on the players it names; null never
+// expires; after it, the item's after_kickoff words, else nothing. An expiry before the build is the build's own.
+// Null: not drawn. Every count of a view's suggestions reads this, so the smoke expects what the rule says in
+// every state (before, during and after a slate).
 const shownSugg = x => {
   if (!x || !x.text) return null;
-  if ("kickoff_utc" in x) {
-    if (!played({ kickoff_utc: x.kickoff_utc })) return x;
-    const a = x.after_kickoff ? { ...x, ...x.after_kickoff } : null;
-    return a && a.text ? a : null;
-  }
-  return (x.players || []).some(id => played(PL[String(id)])) ? null : x;
+  const ex = "expires_utc" in x ? x.expires_utc : x.kickoff_utc;
+  const at = Date.parse(ex);
+  if (ex == null || !isFinite(at) || at > Date.now() || at <= BUILT) return x;
+  const a = x.after_kickoff ? { ...x, ...x.after_kickoff } : null;
+  return a && a.text ? a : null;
 };
 
 // Range bars shaded by likelihood (owner, 2 Dec 2026: "Colour on the bar indicating likelihood?"). Each bar
@@ -338,7 +338,9 @@ async function firstScreen(F) {
   }
 }
 try {
-  for (const scheme of expect.firstScreenOnly ? [] : ["light", "dark"]) {
+  // The week-timing flow (tests/smoke_timing.mjs): the page read at given moments with a fake clock, nothing else.
+  if (expect.timing) await timingFlow({ browser, devices, port, board, T: expect.timing, fail });
+  for (const scheme of expect.firstScreenOnly || expect.timing ? [] : ["light", "dark"]) {
     const ctx = await browser.newContext({ ...devices["iPhone 13"], colorScheme: scheme, timezoneId: "Africa/Johannesburg" });
     const page = await ctx.newPage();
     page.on("pageerror", e => fail.push(`${scheme}: JS error: ${e.message}`));
@@ -406,6 +408,10 @@ try {
     const keepersShown = await page.isVisible('#sheet [data-go="keepers"]');
     const hasKeepers = !!(board.keepers && (board.keepers.mine || []).length);
     if (keepersShown !== hasKeepers) fail.push(`${scheme}: Keepers ${keepersShown ? "in the menu without" : "missing from the menu despite"} keepers`);
+    // Draft board under More (owner, 7 Dec 2026), shown exactly when the board has board.draft players.
+    const draftShown = await page.isVisible('#sheet [data-go="draft"]');
+    const hasDraft = !!(board.draft && (board.draft.players || []).length);
+    if (draftShown !== hasDraft) fail.push(`${scheme}: Draft board ${draftShown ? "in the menu without" : "missing from the menu despite"} board.draft`);
     if (expect.noLeague && leagueShown) fail.push(`${scheme}: League in the menu without league odds`);
     // Theme switch: Dark then Auto.
     await page.click('#sheet [data-theme-pick="dark"]');
@@ -429,6 +435,7 @@ try {
     if (hasLeague) views.push(["league", []]);
     if (hasKeepers) views.push(["keepers", ["Your candidates"]]);
     if (hasTrades) views.push(["trades", []]);
+    if (hasDraft) views.push(["draft", ["Draft board"]]);
     for (const [v, hs] of expect.views || []) {
       const x = views.find(y => y[0] === v);
       if (x) x[1] = x[1].concat(hs); else views.push([v, hs]);
@@ -439,8 +446,17 @@ try {
       // A heading may lead with its week ("Week 11 player review").
       const bare = x => x.replace(/^Week \d+ /, "").toLowerCase();
       for (const h of mustHave) if (!visible.some(x => x.startsWith(h) || bare(x).startsWith(h.toLowerCase()))) fail.push(`${scheme}/${view}: missing "${h}"`);
-      const txt = await page.$eval(`#${view}`, e => e.textContent.replace(/\s+/g, " "));
+      // The draft board's one source line (#draft-src) is the page's labelled exception: it names Sleeper's ADP and
+      // the expert list ("dynasty" until a redraft list exists) with their dates. Only that element is left out of
+      // the Sleeper and weighting rules, and only on the draft view; the rest of the view is held to both, and the
+      // line itself to its own form (the draft block below). The ADP is named on no other view.
+      const txt = await page.$eval(`#${view}`, (e, src) => {
+        const c = e.cloneNode(true);
+        if (src) c.querySelectorAll("#draft-src").forEach(x => x.remove());
+        return c.textContent.replace(/\s+/g, " ");
+      }, view === "draft");
       if (!txt.trim()) fail.push(`${scheme}/${view}: blank view`);
+      if (view !== "draft" && /\bADP\b|average (?:draft )?pick/i.test(txt)) fail.push(`${scheme}/${view}: shows the ADP outside the draft board`);
       if (view !== "about" && SLEEPER.test(txt)) fail.push(`${scheme}/${view}: shows Sleeper's numbers ("${txt.match(SLEEPER)[0]}")`);
       if (WEIGHTS.test(txt)) fail.push(`${scheme}/${view}: shows our weighting ("${txt.match(WEIGHTS)[0]}")`);
       if (await page.$(`#${view} tr.whyrow, #${view} table.mini th + th + th`) && /<th>Factor<\/th>/.test(await page.$eval(`#${view}`, e => e.innerHTML)))
@@ -822,7 +838,23 @@ try {
           fail.push(`${scheme}/week: advice names ${n}, who has played: "${t.trim().slice(0, 80)}"`);
       }
       // The review is last week's: its heading must say which week (owner, 28 Nov).
-      if (view === "wrap" && board.wrap && !visible.some(x => x.startsWith(`Week ${board.wrap.week} player review`))) fail.push(`${scheme}/wrap: no "Week ${board.wrap.week} player review"`);
+      // During a week under way (board.wrap.live) the Wrap is that week: game by game, then what hit; last week's
+      // wrap (wrap.prev) is the fold at the bottom, with the same player review.
+      const finWrap = board.wrap && board.wrap.live ? board.wrap.prev : board.wrap;
+      if (view === "wrap" && finWrap && !visible.some(x => x.startsWith(`Week ${finWrap.week} player review`))) fail.push(`${scheme}/wrap: no "Week ${finWrap.week} player review"`);
+      if (view === "wrap" && board.wrap && board.wrap.live) {
+        const LV = board.wrap.live;
+        if ((LV.windows || []).length && !visible.includes("Game by game")) fail.push(`${scheme}/wrap: live week without "Game by game"`);
+        if (finWrap && !(await page.$("#wrap > details.fold"))) fail.push(`${scheme}/wrap: no "Week ${finWrap.week} wrap" fold for last week`);
+        if (await page.$("#wrap #wrap-sofar")) fail.push(`${scheme}/wrap: the old "so far" table shows beside the live week`);
+        // A player still to play is one quiet line: never a beat, never a number after his name (projections are This week's).
+        const parts = await page.$$eval("#wrap .wv-win .wv-beat, #wrap .wv-win .wv-quiet", els => els.map(e => ({ beat: e.classList.contains("wv-beat"), t: e.textContent.replace(/\s+/g, " ") })));
+        for (const p of (LV.players || []).filter(x => x.started && x.state === "to come")) {
+          const last = String(p.name).split(" ").slice(1).join(" ") || p.name;
+          for (const q of parts) if (q.t.includes(last) && (q.beat || new RegExp(`${last.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[\\d−-]`).test(q.t)))
+            fail.push(`${scheme}/wrap: ${p.name}, still to play, shows a number or a beat: "${q.t.slice(0, 80)}"`);
+        }
+      }
       if (view === "coming" && board.coming && !visible.some(x => x.startsWith("What you need"))) fail.push(`${scheme}/coming: no "What you need"`);
       // Future lineups (owner, 29 Nov): a tab per coming week; each shows that week's lineup.
       const fw = ((board.future || {}).weeks || []).filter(w => w && (w.lineup || []).length);
@@ -926,6 +958,126 @@ try {
       // League carries no keepers (they moved to the Keepers view, owner, 4 Dec 2026).
       if (view === "league" && (await page.$("#league .kteams, #league #keep-cands, #league #keep-hero")))
         fail.push(`${scheme}/League: still shows a keepers card`);
+      if (view === "draft") {
+        const D = board.draft, tag = `${scheme}/Draft board`;
+        const DP = Object.fromEntries(D.players.map(p => [String(p.id), p]));
+        if ((await page.evaluate(() => location.hash)) !== "#/draft") fail.push(`${tag}: the view isn't in the URL hash`);
+        // Hero first: one sentence naming who is likely there at my first open pick.
+        if ((await page.$eval("#draft", e => e.firstElementChild && e.firstElementChild.id)) !== "draft-hero") fail.push(`${tag}: the hero doesn't lead the view`);
+        const heroTxt = (await page.textContent("#draft-hero h2")).trim();
+        const open = (D.my_picks || []).find(k => (k.likely || []).length);
+        if (open) {
+          const want = `At ${open.label}, likely there: ${open.likely.map(id => (DP[String(id)] || {}).name).filter(Boolean).join(", ")}`;
+          if (heroTxt !== want) fail.push(`${tag}: the hero says "${heroTxt}", not "${want}"`);
+        }
+        if ((heroTxt.match(/[.!?](?:\s|$)/g) || []).filter((_, i) => i).length > 1) fail.push(`${tag}: the hero is more than one sentence`);
+        // The source line: the expert list first, then Sleeper's ADP, with dates, and what the order is based on.
+        const src = (await page.textContent("#draft-src")).replace(/\s+/g, " ").trim();
+        if (!/^(?:Expert rank: [^·]+ · )?Sleeper [^·]*ADP[^·]* · order from the (standings|playoff results|standings and playoff results)( after Week \d+)?\.$/.test(src))
+          fail.push(`${tag}: the source line reads "${src}"`);
+        if (D.adp && D.adp.updated && !/ADP, \d{1,2} [A-Z][a-z]{2}/.test(src)) fail.push(`${tag}: the source line has no ADP date ("${src}")`);
+        if (D.experts && D.experts.scrape_date && !/^Expert rank: .+, \d{1,2} [A-Z][a-z]{2} · Sleeper/.test(src)) fail.push(`${tag}: the source line has no expert-rank date ("${src}")`);
+        if (/\d+\.\d|pts|points|projection/i.test(src)) fail.push(`${tag}: the source line carries a number or a projection ("${src}")`);
+        const rows = () => page.$$eval("#draft-list details.row", els => els.map(e => ({ pid: e.dataset.pid, big: (e.querySelector(".dnum b") || { textContent: "" }).textContent.trim(),
+          small: (e.querySelector(".dnum small") || { textContent: "" }).textContent.replace(/\s+/g, " ").trim(),
+          kept: e.classList.contains("kept"), mine: e.classList.contains("minekeep"), txt: e.querySelector("summary").textContent.replace(/\s+/g, " "),
+          strike: getComputedStyle(e.querySelector(".n")).textDecorationLine })));
+        const bands = () => page.$$eval("#draft-list .grp", els => els.map(e => e.textContent.replace(/\s+/g, " ").trim()));
+        let R = await rows();
+        // Expert-rank order (ties by ADP), the unranked after the ranked in ADP order; the big number is the
+        // expert rank, the ADP small, and nothing else of Sleeper's.
+        const hasX = p => D.experts && typeof p.xr === "number";
+        const byExp = [...D.players].sort((a, c) => hasX(a) !== hasX(c) ? (hasX(a) ? -1 : 1) : hasX(a) && a.xr !== c.xr ? a.xr - c.xr : a.adp_rank - c.adp_rank);
+        const first = byExp.slice(0, 46);
+        if (R.length !== first.length) fail.push(`${tag}: ${R.length} rows before "Show all", expected ${first.length}`);
+        R.forEach((r, i) => {
+          const p = first[i] || {};
+          if (r.pid !== String(p.id)) { if (i === 0 || R[i - 1].pid === String((first[i - 1] || {}).id)) fail.push(`${tag}: row ${i + 1} is ${r.pid}, not ${p.id} (expert order)`); return; }
+          // Ranked: the expert rank is big and the ADP small. Unranked: no big number, only the small ADP.
+          // (no expert list at all: the ADP is the big number, as there is nothing else)
+          if (hasX(p) && r.big !== String(p.xr)) fail.push(`${tag}: ${p.name}'s main number is "${r.big}", not his expert rank ${p.xr}`);
+          if (!hasX(p) && D.experts && r.big) fail.push(`${tag}: ${p.name} has no expert rank but shows a main number "${r.big}"`);
+          if (!D.experts && r.big !== (+p.adp).toFixed(1)) fail.push(`${tag}: ${p.name}'s main number is "${r.big}", not his ADP`);
+          if (D.experts && r.small !== `ADP ${(+p.adp).toFixed(1)}`) fail.push(`${tag}: ${p.name}'s small number is "${r.small}", not "ADP ${(+p.adp).toFixed(1)}"`);
+          if (!D.experts && r.small) fail.push(`${tag}: ${p.name} shows "${r.small}" with no expert list`);
+          if (/[▲▼]/.test(r.txt)) fail.push(`${tag}: ${p.name}'s row carries a drafter-gap arrow`);
+          // Kept players are struck through; mine reads "Your keeper · rd N" and isn't.
+          if (p.keeper && !p.keeper.me && (!r.kept || !/line-through/.test(r.strike))) fail.push(`${tag}: ${p.name} is a likely keeper but isn't struck through`);
+          if (p.keeper && p.keeper.me && (!r.mine || !r.txt.includes(p.keeper.label) || /line-through/.test(r.strike))) fail.push(`${tag}: my keeper ${p.name} doesn't read "${p.keeper.label}"`);
+          if (!p.keeper && (r.kept || r.mine || /line-through/.test(r.strike))) fail.push(`${tag}: ${p.name} is marked kept without a keeper entry`);
+        });
+        // A band at each of my picks that falls among the rows shown, in order (placed by open players gone, in this list's order); a round without a pick says so.
+        // (a pick's band sits above the first open player still there, so it shows while one such row is on screen)
+        const openIn = first.filter(p => !p.keeper).length;
+        const mine = (D.my_picks || []).filter(k => typeof k.after === "number" && k.after <= openIn - 1).sort((x, y) => x.overall - y.overall);
+        let B = await bands();
+        const pickBands = B.filter(t => t.startsWith("Your pick "));
+        const wantBands = mine.map(k => `Your pick ${k.label}${k.keeper ? `keeper: ${(DP[String(k.keeper)] || {}).name}` : ""}`);
+        if (pickBands.join("|").replace(/ (?=keeper:)/g, "") !== wantBands.join("|")) fail.push(`${tag}: pick bands ${JSON.stringify(pickBands)}, expected ${JSON.stringify(wantBands)}`);
+        const lastRound = mine.length ? mine[mine.length - 1].round : 0;
+        for (const r of (D.no_pick_rounds || []).filter(r => r < lastRound))
+          if (!B.some(t => new RegExp(`^Round ${r}\\s*no pick$`).test(t))) fail.push(`${tag}: no "Round ${r} no pick" band`);
+        for (const t of B.filter(t => /no pick/.test(t))) if (t.split(/\s+/).length > 5) fail.push(`${tag}: a no-pick band runs long: "${t}"`);
+        // Tapping a row opens our number in place: one line (this season's scoring rank), no table and no tiles.
+        const tapId = String((first.find(p => p.ours && typeof p.ours.rank === "number") || first[0]).id), tapP = DP[tapId];
+        await page.click(`#draft-list details.row[data-pid="${tapId}"] > summary`);
+        const body = await page.$eval(`#draft-list details.row[data-pid="${tapId}"]`, e => ({ open: e.open, txt: e.querySelector(".rowbody").textContent.replace(/\s+/g, " ").trim(),
+          extra: e.querySelectorAll(".rowbody table, .rowbody .tile").length, lines: e.querySelector(".rowbody").children.length }));
+        if (!body.open) fail.push(`${tag}: tapping ${tapP.name} doesn't open his row`);
+        if (tapP.ours && typeof tapP.ours.rank === "number" && !body.txt.startsWith(`On this season's scoring: #${tapP.ours.rank} overall`)) fail.push(`${tag}: ${tapP.name}'s opened row says "${body.txt}", not "On this season's scoring: #${tapP.ours.rank} overall"`);
+        if (body.extra || body.lines > 1) fail.push(`${tag}: ${tapP.name}'s opened row holds more than one line`);
+        if (/spots (?:higher|lower)|where drafters take/.test(body.txt)) fail.push(`${tag}: ${tapP.name}'s opened row carries a verdict on the drafters`);
+        if (/\d+\.\d/.test(body.txt)) fail.push(`${tag}: ${tapP.name}'s opened row repeats a number ("${body.txt}")`);
+        const noNum = first.find(p => p.ours && p.ours.none);
+        if (noNum && !(await page.$eval(`#draft-list details.row[data-pid="${noNum.id}"] .rowbody`, e => e.textContent)).includes(noNum.ours.none))
+          fail.push(`${tag}: ${noNum.name}'s opened row doesn't say why he has no number`);
+        await page.click(`#draft-list details.row[data-pid="${tapId}"] > summary`);
+        // Controls: 44px or more, each of them.
+        const tinyD = async () => page.$$eval("#draft .dchip, #draft .dtog, #draft #draft-more, #draft details.row > summary", els => els
+          .filter(e => e.offsetParent !== null).map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim().slice(0, 24), r.width, r.height]; })
+          .filter(([, w, h]) => w < 44 || h < 44));
+        for (const [t, w, h] of await tinyD()) fail.push(`${tag}: control "${t}" is ${Math.round(w)}×${Math.round(h)}px, under 44px`);
+        // "Show likely keepers" off: no kept row; on again: back.
+        const anyKept = D.players.some(p => p.keeper);
+        if (anyKept !== !!(await page.$("#draft-kept"))) fail.push(`${tag}: the keepers switch ${anyKept ? "is missing" : "shows with no keepers"}`);
+        if (anyKept) {
+          await page.click("#draft-kept");
+          R = await rows();
+          if (R.some(r => DP[r.pid].keeper)) fail.push(`${tag}: a kept player still shows with "Show likely keepers" off`);
+          if ((await page.getAttribute("#draft-kept", "aria-checked")) !== "false") fail.push(`${tag}: the keepers switch doesn't say it is off`);
+          await page.click("#draft-kept");
+        }
+        // A position chip keeps only that position, still in expert order.
+        const chips = await page.$$eval("#draft .dchip", els => els.map(e => e.textContent.trim()));
+        if (chips[0] !== "All" || chips.length < 2) fail.push(`${tag}: position chips ${JSON.stringify(chips)}`);
+        const pos = chips.find(c => c !== "All" && D.players.some(p => p.pos === c));
+        if (pos) {
+          await page.click(`#draft .dchip[data-dpos="${pos}"]`);
+          R = await rows();
+          const wantP = byExp.filter(p => p.pos === pos).slice(0, 46).map(p => String(p.id));
+          if (R.map(r => r.pid).join() !== wantP.join()) fail.push(`${tag}: the ${pos} chip shows ${R.length} rows, expected the first ${wantP.length} ${pos} in expert order`);
+          B = (await bands()).filter(t => t.startsWith("Your pick "));
+          const stacked = await page.$$eval("#draft-list .grp + .grp", els => els.length);
+          if (stacked) fail.push(`${tag}: ${stacked} pick bands stack with nobody between them under the ${pos} chip`);
+          await page.click('#draft .dchip[data-dpos="All"]');
+        }
+        // "Show all N": every player, and still no sideways scroll or small control.
+        if (D.players.length > 46) {
+          const moreTxt = (await page.textContent("#draft-more")).trim();
+          if (moreTxt !== `Show all ${D.players.length} players`) fail.push(`${tag}: the more control reads "${moreTxt}"`);
+          await page.click("#draft-more");
+          R = await rows();
+          if (R.length !== D.players.length) fail.push(`${tag}: "Show all" shows ${R.length} of ${D.players.length} players`);
+          const overflowD = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          if (overflowD > 1) fail.push(`${tag}: page scrolls sideways by ${overflowD}px with every player shown`);
+          for (const [t, w, h] of await tinyD()) fail.push(`${tag}: control "${t}" is ${Math.round(w)}×${Math.round(h)}px, under 44px (all shown)`);
+          if (expect.shots) await page.screenshot({ path: path.join(expect.shots, `draft_all_${scheme}.png`), fullPage: true });
+          await page.click('#draft .dchip[data-dpos="All"]');   // back to the first rows
+        } else if (await page.$("#draft-more")) fail.push(`${tag}: "Show all" with ${D.players.length} players`);
+        // Nothing of Sleeper's projection on the tab: the board block carries none, and the page shows none.
+        if (/"pts_|"proj_pts_sleeper|sleeper_pts/.test(JSON.stringify(D))) fail.push(`${tag}: board.draft carries Sleeper's projected points`);
+        await page.evaluate(() => window.scrollTo(0, 0));
+      }
       if (view === "keepers") {
         if (!(await page.$("#keepers > #keep-hero"))) fail.push(`${scheme}/Keepers: no verdict hero`);
         else if ((await page.$eval("#keepers", e => [...e.children].findIndex(c => c.id === "keep-hero"))) > 1)

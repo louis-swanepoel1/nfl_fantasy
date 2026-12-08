@@ -78,7 +78,7 @@ class Formula(unittest.TestCase):
 
     def test_a_sub_under_way_counts_his_points_so_far_and_the_rest(self):
         ko = SUN
-        now = ko + timedelta(hours=1, minutes=45)    # half of a 3.5-hour game left
+        now = ko + timedelta(minutes=92, seconds=30)    # half of sim.PROGRESS_HOURS (3 h 05) left
         b = pl("b", "RB", 8.0, ko=ko, locked=True, game_state="live", actual_pts=6.0)
         self.assertAlmostEqual(model.known_pts(b, now), 6.0 + 0.5 * 8.0)
 

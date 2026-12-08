@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import gameclock  # noqa: E402
 import league_boards as LB  # noqa: E402
 from display import LEDGER_BOARD, page_board, public_board  # noqa: E402
 from model import Ctx, Inputs, build_board  # noqa: E402
@@ -23,20 +24,73 @@ from sources import FIRST_SEASON, ROOT, Fetcher, kickoff_utc  # noqa: E402
 
 
 def pick_week(schedule: list[dict], now: datetime) -> int:
-    """The earliest week that still has a game starting within the last 4 hours
-    or later. So the board flips to next week once Monday night is over."""
-    future = [int(g["week"]) for g in schedule if kickoff_utc(g) > now - timedelta(hours=4)]
-    return min(future) if future else max(int(g["week"]) for g in schedule)
+    """The week a build serves (gameclock.roll_week): flips to next week once Monday night is over."""
+    return gameclock.roll_week(schedule, now)
 
 
 def last_finished_week(schedule: list[dict], now: datetime) -> int | None:
-    """The latest week whose last game kicked off more than 4 hours ago."""
-    last = {}
+    """The latest week whose games are all final (gameclock.last_finished_week)."""
+    return gameclock.last_finished_week(schedule, now)
+
+
+def board_with_clock(inputs: Inputs, ctx: Ctx | None = None) -> dict:
+    """model.build_board, which writes `board.clock` (gameclock.board_clock: build time, week, each
+    team's kickoff, game length, last kickoff) before its suggestions run. Every team's board is
+    built through this."""
+    return build_board(inputs, ctx)
+
+
+def wrap_week(schedule: list[dict], now: datetime) -> tuple[int | None, bool]:
+    """The Wrap's week and whether it is under way (owner, 7 Dec 2026). From a week's first kickoff
+    the Wrap is about that week, until the board moves on (its last game + 4 hours, pick_week and
+    last_finished_week); before it, the last finished week, as before."""
+    first, last = {}, {}
     for g in schedule:
-        w = int(g["week"])
-        last[w] = max(last.get(w, kickoff_utc(g)), kickoff_utc(g))
-    done = [w for w, ko in last.items() if ko + timedelta(hours=4) < now]
-    return max(done) if done else None
+        w, ko = int(g["week"]), kickoff_utc(g)
+        first[w] = min(first.get(w, ko), ko)
+        last[w] = max(last.get(w, ko), ko)
+    started = [w for w, ko in first.items() if ko <= now and not last[w] + timedelta(hours=4) < now]
+    if started:
+        return max(started), True
+    return last_finished_week(schedule, now), False
+
+
+LIVE_LINES_AGE = 120   # seconds: Sleeper's stat lines for the week under way, refetched every build
+
+
+def live_lines(f: Fetcher, season: int, week: int) -> dict:
+    """Sleeper's weekly stat lines for the week under way ({pid: stats}); the nflverse box score lags a day."""
+    rows = f.sleeper_root_cached(f"/stats/nfl/{season}/{week}?season_type=regular", LIVE_LINES_AGE)
+    return {r["player_id"]: r.get("stats") or {} for r in rows if r.get("player_id")}
+
+
+def live_wrap_inputs(inputs: Inputs, f: Fetcher, schedule: list[dict], now: datetime) -> None:
+    """The live Wrap's inputs, for a week under way (wrap_week): Sleeper's stat lines and the matchup
+    odds the ledger froze before the first lock. Each fails softly into inputs.warnings."""
+    wk, season = inputs.week, inputs.season
+    live_wk, live_now = wrap_week([g for g in schedule if str(g.get("season")) == str(season)], now)
+    if not (live_now and live_wk == wk):
+        return
+    inputs.wrap_live_week = wk
+    t0 = time.monotonic()
+    try:
+        inputs.live_lines = live_lines(f, season, wk)
+        f.refreshed["Sleeper stat lines"] = {"fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    except Exception as e:  # noqa: BLE001  (points still come from the matchup; no stat lines)
+        inputs.warnings.append(f"This week's stat lines unavailable ({type(e).__name__}); the Wrap shows points only")
+    try:
+        import ledger
+        ld = os.environ.get("LEDGER_DIR")
+        rec = ledger.load(Path(ld), season, wk) if ld and Path(ld).is_dir() else None
+        dec = (rec or {}).get("decisions") or {}
+        first_ko = min(kickoff_utc(g) for g in schedule if str(g.get("season")) == str(season) and int(g["week"]) == wk)
+        pub = dec.get("published_at")
+        # Published before the first lock, or it isn't what we showed before kickoff.
+        inputs.pregame_matchup = dec.get("matchup") if pub and datetime.strptime(
+            pub, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) < first_ko else None
+    except Exception as e:  # noqa: BLE001
+        inputs.warnings.append(f"Pre-kickoff matchup odds unreadable ({type(e).__name__})")
+    print(f"live wrap inputs: {time.monotonic() - t0:.1f}s")
 
 
 def league_claims(f: Fetcher, league_id: str, current_season: int) -> tuple[list[dict], list[dict]]:
@@ -167,9 +221,9 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
             import actuals
             import keepers
             picks = f.sleeper_cached(f"/draft/{league['draft_id']}/picks", 7 * 86400) if league.get("draft_id") else []
+            inputs.prior_lines = {w: actuals.week_stats(f, season, w, final=True) for w in range(1, wk)}
             inputs.keeper_inputs = {"picks": picks, "season_points": keepers.season_points(
-                {w: actuals.week_stats(f, season, w, final=True) for w in range(1, wk)},
-                league["scoring_settings"], f.sleeper_players())}
+                inputs.prior_lines, league["scoring_settings"], f.sleeper_players())}
             # Prospect inputs for rookies and second-year players (keepers.prospect_project):
             # draft capital and this season's team scoring.
             keepers.set_prospect_inputs(keepers.draft_by_sleeper(f.cache_dir / "db_playerids.csv"),
@@ -205,6 +259,9 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
             keepers.set_prospect_usage(own_model.history_for(inputs.matrix), inputs.matrix.id_map, season)
         except Exception as e:  # noqa: BLE001  (the prospect model then reads 0, as for a player without games)
             warnings.append(f"Prospect usage unavailable ({type(e).__name__})")
+    # The Wrap's week: from this week's first kickoff, this week (wrap_live.py, built with the board).
+    if not replay:
+        live_wrap_inputs(inputs, f, schedule, now)
     # Weekly wrap for the last finished week (cached a day; experiments take ~2 minutes).
     done = last_finished_week(schedule, now)
     if not replay and inputs.matrix is not None and done and done >= 2:
@@ -263,7 +320,7 @@ def main() -> None:
     base_warnings = list(inputs.warnings)
     inputs.all_teams = others > 0
     ctx = Ctx(inputs)
-    board = build_board(inputs, ctx)
+    board = board_with_clock(inputs, ctx)
     out.parent.mkdir(parents=True, exist_ok=True)
     # Published: no weights or factor contributions (owner, 5 Dec 2026; display.public_board). The
     # ledger's copy beside it keeps them for grading and is never deployed (board.yml copies only
@@ -285,7 +342,8 @@ def main() -> None:
     status = {}
     try:
         LB.write_board(board, inputs.roster_id, boards_dir, LB.STORE)
-        status = LB.build_others(inputs, ctx, boards_dir, inputs.roster_id, base_warnings, others)
+        status = LB.build_others(inputs, ctx, boards_dir, inputs.roster_id, base_warnings, others,
+                                  build=board_with_clock)
     except Exception as e:  # noqa: BLE001
         print(f"other teams' boards skipped: {type(e).__name__}: {e}")
     try:

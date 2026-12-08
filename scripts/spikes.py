@@ -27,8 +27,11 @@ his next four games (reports/own_model.md, "Beats prior (next 4)"):
 from __future__ import annotations
 
 import math
+from datetime import datetime
 
+import gameclock as GC
 import status as AV
+from weekkeys import wk_items
 
 SNAP_STEP = 0.15            # snap share points (own_model breakout trigger)
 SHARE_STEP = {"WR": 0.07, "TE": 0.07, "RB": 0.12}   # target share (WR/TE) / carry share (RB)
@@ -52,6 +55,42 @@ KEY_PER_MATE = 3
 MAX_KEY_ROWS = 12
 
 
+THIS_WEEK_CODES = ("mate_out", "new_qb")   # triggers about this week's game (a teammate out for it, a new QB starting it)
+
+
+def _ko(v) -> datetime | None:
+    """A kickoff given as a UTC datetime or an ISO string ("...Z"); None for anything else."""
+    if isinstance(v, datetime):
+        return v
+    if isinstance(v, str) and v:
+        try:
+            return datetime.fromisoformat(v.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    return None
+
+
+def clock(c: dict, now: datetime | None) -> dict:
+    """What the clock says about this week's game for one candidate (week timing audit D7):
+      played   his game has kicked off (live or final); None when `now` isn't known; False on a bye
+      over     his game is final (gameclock.game_over); False when unknown
+    now is passed in, never read from the wall clock."""
+    ko = _ko(c.get("kickoff_utc"))
+    if now is None:
+        return {"played": None, "over": False}
+    return {"played": GC.kicked_off(ko, now), "over": GC.game_over(ko, now)}
+
+
+def _from_week(c: dict, played: bool | None) -> tuple[int | None, float | None]:
+    """(value_from_week, value_from): this week and this week's number while his game is still to
+    come (or unknown); after it kicks off, the first later week with a number in his weekly values."""
+    wk = c.get("week")
+    if not played:
+        return (wk, c.get("this_week")) if wk is not None else (None, c.get("this_week"))
+    nxt = next(((w, v) for w, v in wk_items(c.get("weekly") or {}) if wk is not None and w > wk and v is not None), None)
+    return (nxt[0], round(nxt[1], 1)) if nxt else (None, None)
+
+
 def _healthy(games: list[dict]) -> list[dict]:
     return [g for g in games or [] if g.get("played") and g.get("healthy", True)]
 
@@ -70,6 +109,7 @@ def triggers(c: dict) -> list[dict]:
     if pos not in ("RB", "WR", "TE"):
         return []
     out = []
+    over = bool(c.get("game_over"))       # set by rank() from the clock: this week's game is final
     hg = _healthy(c.get("games"))
     # Snap step-up: last healthy game vs the up-to-three healthy games before it.
     if len(hg) >= 2 and hg[0].get("snap") is not None:
@@ -86,13 +126,13 @@ def triggers(c: dict) -> list[dict]:
             out.append({"code": "usage", "rate": RATE["usage"][pos],
                         "text": f"{recent:.0%} of the {what} in his last two games, up from {earlier:.0%}"})
     mates = [m for m in c.get("mates_out") or [] if (m.get("share") or 0) >= MATE_SHARE[pos]]
-    if mates:
+    if mates and not over:
         m = max(mates, key=lambda x: x["share"])
         what = "carries" if pos == "RB" else "targets"
         more = f" (and {len(mates) - 1} more)" if len(mates) > 1 else ""
         out.append({"code": "mate_out", "rate": RATE["mate_out"][pos],
                     "text": f"{m['name']} ({m['share']:.0%} of the {what}) is {m.get('status') or 'out'}{more}"})
-    if c.get("new_qb") and pos in ("WR", "TE", "RB"):
+    if c.get("new_qb") and pos in ("WR", "TE", "RB") and not over:
         out.append({"code": "new_qb", "rate": RATE["new_qb"][pos], "text": f"New QB: {c['new_qb']} starts"})
     t = c.get("trending") or 0
     if t >= TREND_MIN:
@@ -119,12 +159,12 @@ def score(trig: list[dict], trending: int | None) -> float:
 def key_mates(c: dict) -> list[dict]:
     """His teammates out who held a key role (KEY_SHARE of the targets or carries)."""
     pos = c.get("pos")
-    if pos not in KEY_SHARE:
+    if pos not in KEY_SHARE or c.get("game_over"):
         return []
     return [m for m in c.get("mates_out") or [] if (m.get("share") or 0) >= KEY_SHARE[pos]]
 
 
-def rank(cands: list[dict], n: int = MAX_ROWS) -> list[dict]:
+def rank(cands: list[dict], n: int = MAX_ROWS, now: datetime | None = None) -> list[dict]:
     """Ranked "could spike" rows: only candidates with at least one trigger beyond
     trending alone (unless trending is all there is), best first.
 
@@ -132,9 +172,16 @@ def rank(cands: list[dict], n: int = MAX_ROWS) -> list[dict]:
     KEY_SHARE+ of the role listed out, the KEY_PER_MATE free agents at his position group
     with the best projection this week (which already carries his vacated targets or
     carries) are kept even when stacked signs rank others higher (Week 12 of 2026: a WR1 out,
-    and his free-agent teammates were cut by the six-row limit)."""
+    and his free-agent teammates were cut by the six-row limit).
+
+    now (UTC datetime, passed in): the clock for week timing audit D7. A candidate whose game this week
+    has kicked off carries no "This week" number: this_week is None, this_week_played True, and
+    value_from_week / value_from say which week and value count now. Once the game is final the triggers
+    about it (a teammate out, a new QB) no longer apply, and a row left with no trigger is dropped.
+    Without now every row has this_week_played None (unknown) and nothing changes."""
+    cands = [{**c, "game_over": clock(c, now)["over"]} for c in cands or []]
     rows = []
-    for c in cands or []:
+    for c in cands:
         trig = triggers(c)
         if not trig:
             continue
@@ -143,13 +190,17 @@ def rank(cands: list[dict], n: int = MAX_ROWS) -> list[dict]:
             continue   # a little market buzz alone isn't a reason
         s = score(trig, c.get("trending"))
         lead = core[0] if core else trig[0]
+        played = clock(c, now)["played"]
+        vfw, vf = _from_week(c, played)
         rows.append({
             "player_id": c.get("id"), "name": c.get("name"), "pos": c.get("pos"), "team": c.get("team"),
             "score": s, "reasons": [x["text"] for x in trig], "codes": [x["code"] for x in trig],
             "why": lead["text"],          # the row's "3 signs" counts them; opened, each is listed
             "history": (f"Players with this sign beat their level over the next 4 games {round(lead['rate'] * 100)}% of the time"
                         if lead.get("rate") else "No history to test market interest alone"),
-            "rate": lead.get("rate"), "ros": c.get("ros"), "this_week": c.get("this_week"), "trending": c.get("trending"),
+            "rate": lead.get("rate"), "ros": c.get("ros"), "this_week": None if played else c.get("this_week"),
+            "this_week_played": played, "value_from_week": vfw, "value_from": vf,
+            "kickoff_utc": c.get("kickoff_utc"), "trending": c.get("trending"),
             "is_target": bool(c.get("is_target")), "availability": c.get("availability"),
             "key_mate_out": None,
         })
@@ -157,7 +208,7 @@ def rank(cands: list[dict], n: int = MAX_ROWS) -> list[dict]:
     # Key teammate out: the beneficiaries, best projection this week first, per (team, teammate).
     by_id = {r["player_id"]: r for r in rows}
     groups: dict = {}
-    for c in cands or []:
+    for c in cands:
         for m in key_mates(c):
             grp = "RB" if c["pos"] == "RB" else "REC"
             groups.setdefault((c.get("team"), m["name"], grp), (m["share"], []))[1].append(c)
@@ -253,9 +304,16 @@ def mates_out(d, sleeper_players: dict, team: str, pos: str, week: int, me_pid: 
 
 
 def candidate(pid: str, name: str, prof: dict, ros: dict, this: dict | None, trending, mates: list[dict],
-              new_qb: str | None, is_target: bool, availability: dict | None) -> dict:
-    """One candidate from waivers.build's free-agent pool (prof = Ctx.profile)."""
-    return {"id": pid, "name": name, "pos": prof["pos"], "team": prof["team"],
+              new_qb: str | None, is_target: bool, availability: dict | None,
+              week: int | None = None, kickoff=None) -> dict:
+    """One candidate from waivers.build's free-agent pool (prof = Ctx.profile).
+    week, kickoff: the board week and his game's kickoff that week (UTC datetime or ISO string; None on
+    a bye). Without kickoff the claim week's kickoff in `availability` stands in (it is this week's
+    game until this week's games are all under way)."""
+    ko = kickoff if kickoff is not None else (availability or {}).get("kickoff_utc")
+    return {"week": week, "kickoff_utc": ko if isinstance(ko, str) or ko is None else ko.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "weekly": {w: round(v, 2) for w, v in wk_items((ros or {}).get("weekly") or {}) if v is not None},
+            "id": pid, "name": name, "pos": prof["pos"], "team": prof["team"],
             "games": [{k: g.get(k) for k in ("played", "healthy", "snap", "share", "carry_share")}
                       for g in (prof.get("role") or {}).get("games") or []],
             "mates_out": mates, "new_qb": new_qb, "trending": trending,
