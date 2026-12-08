@@ -860,6 +860,15 @@ class Page(unittest.TestCase):
         self.render(b, "wrap frozen, review pending", {"text": {"#wrap .wv-lede": ["Week 13: won"], "#wrap > details.fold": ["Week 10 wrap"]},
                                                       "notext": {"#wrap > details.fold": ["Week 13 review"]}})
 
+    def test_wrap_frozen_before_the_final_whistle(self):
+        """The kept block's last build ran while a game was on (live.over false: the Tuesday 04:10 build with Monday
+        night under way, the usual case): the week is over, the score is as of that build, and no result or live words."""
+        def cut(L):
+            L["frozen"], L["over"] = True, False
+        self.render(self.live_wrap_board(mutate=cut), "wrap frozen, cut short", {
+            "text": {"#wrap .wv-lede": ["Week 13 is over", "Scores as of", "before the last game ended"]},
+            "notext": {"#wrap .wv-lede": ["still live", "final", "As good as won", "Week 13: won", "now 99.9%"]}})
+
     def test_wrap_live_repeats_are_cut(self):
         """The stat appears once per player (one mark), no "As expected" list, no "Scores as of" when it equals Updated."""
         def same(L):

@@ -2285,17 +2285,20 @@ function wrapLive(L, prev, b) {
   const prob = M.win_prob_now, left = (M.my_left || []).length, theirLeft = (M.their_left || []).length;
   // The week's games are over and the block is kept (L.frozen) or finished: it reads as a result, not as live.
   const over = !!L.frozen || (!left && !theirLeft && (M.state === "won" || M.state === "lost" || M.state === "tied"));
-  const headline = over && (M.state === "won" || M.state === "lost" || M.state === "tied") ? `Week ${esc(L.week)}: ${M.state === "tied" ? "tied" : M.state}` :
+  // A kept block whose last build came before the final whistle (L.over false: the last build before the roll ran
+  // while Monday night was on) is the score as of then, not the result: it says so and calls nothing.
+  const cut = !!L.frozen && L.over === false;
+  const headline = cut ? `Week ${esc(L.week)} is over` : over && (M.state === "won" || M.state === "lost" || M.state === "tied") ? `Week ${esc(L.week)}: ${M.state === "tied" ? "tied" : M.state}` :
     M.state === "won" ? "You won this one." : M.state === "lost" ? "You lost this one." : M.state === "tied" ? "A tie." :
     M.state === "leading" ? (isNum(prob) && prob >= 0.99 ? "As good as won." : "Ahead, and still live.") :
     M.state === "trailing" ? (isNum(prob) && prob <= 0.01 ? "As good as lost." : "Behind, and still live.") : M.state === "level" ? "Dead level." : "Week " + esc(L.week) + " under way.";
   const odds = isNum(M.win_prob_before) ? (over ? `Before kickoff we gave you ${pct(M.win_prob_before)}.` : isNum(prob) ? `Before kickoff we gave you ${pct(M.win_prob_before)}; now ${pct(prob)}.` : "") : "";
   const medLine = med && isNum(med.margin) ? `Median: ${kOrd(med.rank)} of ${med.teams}, ${n1(Math.abs(med.margin))} ${med.above ? "clear of" : "short of"} the cut${med.my_left && !over ? `, ${med.my_left} to play` : ""}.` : "";
-  const hero = `<section class="wv-lede"><div class="eyebrow">Week ${esc(L.week)}${M.opponent ? " · vs " + esc(M.opponent) : ""}${over || !(left + theirLeft) ? " · final" : ""}</div>
+  const hero = `<section class="wv-lede"><div class="eyebrow">Week ${esc(L.week)}${M.opponent ? " · vs " + esc(M.opponent) : ""}${!cut && (over || !(left + theirLeft)) ? " · final" : ""}</div>
     <h2>${headline}</h2>
     <div class="sc">${n1(M.me)}${isNum(M.them) ? ` <small>– ${n1(M.them)}</small>` : ""}</div>
     ${odds ? `<div class="meta">${odds}</div>` : ""}${medLine ? `<div class="meta">${medLine}</div>` : ""}
-    ${over || (b && b.generated_at && short(L.as_of) === short(b.generated_at)) ? "" : `<div class="meta">Scores as of ${esc(short(L.as_of))}.</div>`}
+    ${cut ? `<div class="meta">Scores as of ${esc(short(L.as_of))}, before the last game ended.</div>` : over || (b && b.generated_at && short(L.as_of) === short(b.generated_at)) ? "" : `<div class="meta">Scores as of ${esc(short(L.as_of))}.</div>`}
     ${wins.length ? wvWorm(wins, M) : ""}</section>`;
   const game = wins.length ? `<div class="sec">Game by game</div><h2 class="sr">Game by game</h2><div class="wv-tl">${wins.map(w => wvWindow(w, mineBy[w.key] || [], theirsBy[w.key] || [])).join("")}</div>` : "";
   // What hit: the range check, then each stat, over my starters who played in finished games.
