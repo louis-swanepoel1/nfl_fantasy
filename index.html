@@ -298,6 +298,30 @@ table.kteams td.num, table.kteams th:last-child { width: 5.5em; text-align: righ
 .range .span { height: 10px; }
 .range .meta { display: flex; justify-content: space-between; gap: 6px; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; margin-top: 4px; }
 
+/* ---- Draft board (More; board.draft): rows in expert order, ADP small, my picks as bands ---- */
+.dchips { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--s3) 0 0; }
+.dchip { min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--ink); font: inherit; font-size: var(--fs-s); font-weight: 650; cursor: pointer; }
+.dchip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.dtog { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); width: 100%; min-height: 44px; padding: 0 2px; border: 0;
+  background: none; color: var(--muted); font: inherit; font-size: var(--fs-s); text-align: left; cursor: pointer; }
+.dtog i { flex: none; position: relative; width: 44px; height: 26px; border-radius: 13px; background: var(--muted); }
+.dtog i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 10px; background: var(--surface); }
+.dtog[aria-checked="true"] i { background: var(--accent); }
+.dtog[aria-checked="true"] i::after { left: 21px; }
+#draft .grp.mine { background: var(--accent-weak); color: var(--accent); }
+#draft .grp.mine .tn { color: var(--accent); font-weight: 600; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#draft .list > .grp + .grp { margin-top: 0; border-top: 0; }
+#draft details.row.rank > summary { grid-template-columns: minmax(0, 1fr) auto; }
+#draft details.row.kept > summary { opacity: .62; }
+#draft details.row.kept > summary .n { text-decoration: line-through; text-decoration-thickness: 1px; }
+#draft details.row.minekeep > summary { box-shadow: inset 3px 0 0 var(--accent); }
+.dnum { text-align: right; font-variant-numeric: tabular-nums; }
+.dnum b { display: block; font-size: var(--fs-pts); font-weight: 750; line-height: 1.15; letter-spacing: -.01em; }
+.dnum small { display: block; font-size: var(--fs-xs); font-weight: 650; color: var(--muted); white-space: nowrap; margin-top: 2px; }
+#draft .rowbody b { font-size: var(--fs-m); }
+#draft-more { width: 100%; justify-content: center; margin-top: var(--s2); }
+
 /* ---- Tables ---- */
 table.mini { width: 100%; border-collapse: collapse; font-size: var(--fs-s); }
 .mini th { font-size: var(--fs-xs); color: var(--muted); text-align: right; font-weight: 600; padding: 4px; }
@@ -535,6 +559,7 @@ table.chart td.lt .meta { font-size: var(--fs-xs); overflow-wrap: anywhere; line
   <div id="league" class="view" hidden></div>
   <div id="keepers" class="view" hidden></div>
   <div id="coming" class="view" hidden></div>
+  <div id="draft" class="view" hidden></div>
   <div id="about" class="view" hidden></div>
   <div id="teams" class="view" hidden></div>
 </main>
@@ -544,6 +569,7 @@ table.chart td.lt .meta { font-size: var(--fs-xs); overflow-wrap: anywhere; line
   <button type="button" class="mi" id="mi-switch" data-go="teams"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3l4 4-4 4M20 7H8M8 21l-4-4 4-4M4 17h12"/></svg></span><span style="min-width:0"><b>Switch team</b><span class="meta">Now: <span class="now" id="mi-team">–</span></span></span><span class="meta">›</span></button>
   <button type="button" class="mi" data-go="league"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM16 6h3v1a3 3 0 0 1-3 3M8 6H5v1a3 3 0 0 0 3 3M12 13v4M8 20h8"/></svg></span><span><b>League</b><span class="meta" id="mi-league">Playoff odds</span></span><span class="meta">›</span></button>
   <button type="button" class="mi" data-go="keepers"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg></span><span><b>Keepers</b><span class="meta" id="mi-keepers">Who to keep next season</span></span><span class="meta">›</span></button>
+  <button type="button" class="mi" data-go="draft" hidden><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></span><span><b>Draft board</b><span class="meta" id="mi-draft">Next season's draft</span></span><span class="meta">›</span></button>
   <button type="button" class="mi" data-go="coming"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span><span><b>Coming weeks</b><span class="meta" id="mi-coming">Future lineups, byes, needs and playoff opponents</span></span><span class="meta">›</span></button>
   <div class="sec" style="margin-top:var(--s3)">Theme</div>
   <div class="seg" role="group" aria-label="Theme" id="themeseg">
@@ -552,7 +578,7 @@ table.chart td.lt .meta { font-size: var(--fs-xs); overflow-wrap: anywhere; line
 </div>
 <script>
 const TZ = "Africa/Johannesburg";
-const VIEWS = ["week", "waivers", "trades", "wrap", "league", "keepers", "coming", "about", "teams"];
+const VIEWS = ["week", "waivers", "trades", "wrap", "league", "keepers", "coming", "draft", "about", "teams"];
 const PRIMARY = ["week", "waivers", "trades", "wrap"];
 const fmt = (iso, opts) => iso ? new Intl.DateTimeFormat("en-ZA", { timeZone: TZ, ...opts }).format(new Date(iso)) : "";
 const when = iso => fmt(iso, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -844,6 +870,7 @@ function render(b, meta = {}) {
   safely("Wrap", () => renderWrap(b.wrap, b));
   safely("League", () => renderLeague(b.league_odds));
   safely("Keepers", () => renderKeepers(b.keepers, !!b.trades));
+  safely("Draft board", () => renderDraft(b.draft));
   safely("Coming weeks", () => { futureState.P = Object.fromEntries((b.players || []).map(p => [p.id, p])); renderComing(b.coming, b.byes, b.future); });
   safely("Trades", () => renderTrades(b.trades, b));
   safely("Trade tools", () => renderTradeTools(b.trades, b));
@@ -1517,6 +1544,110 @@ function wireFuture(root, F) {
     tabs.querySelectorAll("[data-fw]").forEach(x => x.setAttribute("aria-selected", +x.dataset.fw === futureState.week));
     root.querySelector("#fw-body").innerHTML = futureBody((F.weeks || []).find(w => w.week === futureState.week));
   };
+}
+
+// ---- Draft board (board.draft, scripts/draft_board.py; under More) ----------
+// Next season's draft: rows in expert-rank order (the expert rank is the big number), the ADP small beside it,
+// players with no expert rank after the ranked ones in ADP order with no big number, likely keepers struck
+// through, and a band at each of my picks (placed by how many open players are gone, in the list's order; the
+// hero's "likely there" still follows ADP, as drafters do). Our own number is one tap away: this season's
+// scoring rank in one line. The ranks and the ADP are market numbers shown here only, with their source and
+// date on the one line under the list (#draft-src).
+const DRAFT_FIRST = 46;
+const draftState = { D: null, pos: "All", kept: true, all: false };
+const dDay = iso => fmt(iso, { day: "numeric", month: "short" });
+function renderDraft(D) {
+  const el = document.getElementById("draft"), item = document.querySelector('[data-go="draft"]');
+  if (!D || !Array.isArray(D.players) || !D.players.length) {
+    el.dataset.off = "1"; el.innerHTML = "";
+    if (item) item.hidden = true;
+    return;
+  }
+  el.dataset.off = "";
+  if (item) item.hidden = false;
+  Object.assign(draftState, { D, pos: "All", kept: true, all: false });
+  const byId = Object.fromEntries(D.players.map(p => [String(p.id), p]));
+  const picks = (D.my_picks || []).filter(Boolean), open = picks.find(k => (k.likely || []).length);
+  const names = open ? open.likely.map(id => (byId[String(id)] || {}).name).filter(Boolean) : [];
+  const say = names.length ? `At ${open.label}, likely there: ${names.join(", ")}`
+    : picks.length ? `Your first pick is ${picks[0].label}` : "You hold no picks in this draft yet";
+  document.getElementById("mi-draft").textContent = picks.length ? `${D.season ?? "Next season"} · your first pick ${picks[0].label}` : `${D.season ?? "Next season"}'s draft`;
+  const A = D.adp || {}, X = D.experts, O = D.order || {};
+  const basis = { standings: "the standings", brackets: "the playoff results", "standings and brackets": "the standings and playoff results" }[O.basis] || "the standings";
+  const src = [X ? `expert rank: ${esc(X.label || X.source || "FantasyPros")}${X.scrape_date ? ", " + esc(dDay(X.scrape_date)) : ""}` : "",
+    `${esc(A.source || "Sleeper")} ${esc(A.list || "ADP")}${A.updated ? ", " + esc(dDay(A.updated)) : ""}`,
+    `order from ${basis}${isNum(O.after_week) ? ` after Week ${esc(O.after_week)}` : ""}`].filter(Boolean).join(" · ");
+  const pos = ["All", ...Object.keys(POS_ORDER).filter(p => D.players.some(x => x.pos === p))];
+  const anyKept = D.players.some(p => p.keeper);
+  el.innerHTML = `<section class="card hero keep-hero" id="draft-hero"><div style="min-width:0"><div class="eyebrow">${esc(D.season ?? "Next")} draft, if it were today</div>
+      <h2 class="kv">${esc(say)}</h2>${names.length && anyKept ? `<div class="meta">By drafters' average pick, likely keepers taken out.</div>` : ""}</div></section>
+    <div class="dchips" role="group" aria-label="Position">${pos.map(p => `<button type="button" class="dchip" data-dpos="${esc(p)}" aria-pressed="${p === "All"}">${esc(p)}</button>`).join("")}</div>
+    ${anyKept ? `<button type="button" class="dtog" id="draft-kept" role="switch" aria-checked="true"><span>Show likely keepers</span><i aria-hidden="true"></i></button>` : ""}
+    <section class="card" id="draft-board"><div class="ch"><h2>Draft board</h2><span class="meta">${X ? "Expert rank · ADP" : "ADP"}</span></div>
+      <div class="list" id="draft-list"></div><p class="legend" id="draft-src">${src[0].toUpperCase() + src.slice(1)}.</p></section>`;
+  el.querySelectorAll("[data-dpos]").forEach(b => b.onclick = () => {
+    draftState.pos = b.dataset.dpos; draftState.all = false;
+    el.querySelectorAll("[data-dpos]").forEach(x => x.setAttribute("aria-pressed", x === b));
+    drawDraft();
+  });
+  const tg = document.getElementById("draft-kept");
+  if (tg) tg.onclick = () => { draftState.kept = !draftState.kept; tg.setAttribute("aria-checked", draftState.kept); drawDraft(); };
+  drawDraft();
+}
+// The opened row: where this season's scoring puts him, or why we have no number. Not a forecast of his draft slot.
+function draftOurs(p) {
+  const o = p.ours;
+  if (!o || !isNum(o.rank)) return `<div class="meta">${esc((o && o.none) || "No number from us for him yet.")}</div>`;
+  return `<div>On this season's scoring: <b>#${esc(o.rank)} overall</b>${o.pos_rank ? `, ${esc(o.pos_rank)}` : ""}</div>`;
+}
+function drawDraft() {
+  const { D, pos, kept, all } = draftState, list = document.getElementById("draft-list");
+  if (!D || !list) return;
+  const byId = Object.fromEntries(D.players.map(p => [String(p.id), p]));
+  // Expert order: ranked players by expert rank, then the unranked in ADP order (the board's own order).
+  const ranked = p => D.experts && isNum(p.xr);
+  const order = [...D.players].sort((a, c) => ranked(a) !== ranked(c) ? (ranked(a) ? -1 : 1)
+    : ranked(a) && a.xr !== c.xr ? a.xr - c.xr : (a.adp_rank ?? 1e9) - (c.adp_rank ?? 1e9));
+  // My picks in draft order, with a "no pick" entry before the next pick I do hold (or last).
+  const seq = (D.my_picks || []).filter(k => k && isNum(k.after)).sort((a, c) => a.overall - c.overall).map(k => ({ ...k }));
+  for (const r of [...(D.no_pick_rounds || [])].sort((a, c) => a - c)) {
+    const i = seq.findIndex(k => !k.none && k.round > r);
+    const gap = { none: true, round: r, after: i < 0 ? Infinity : seq[i].after };
+    if (i < 0) seq.push(gap); else seq.splice(i, 0, gap);
+  }
+  const band = k => k.none ? `<div class="grp"><span>Round ${esc(k.round)}</span><span class="tn">no pick</span></div>`
+    : `<div class="grp mine"><span>Your pick ${esc(k.label)}</span>${k.keeper ? `<span class="tn">keeper: ${esc((byId[String(k.keeper)] || {}).name || "")}</span>` : ""}</div>`;
+  const row = p => {
+    const k = p.keeper, ranked = D.experts && isNum(p.xr);
+    // The expert rank is the big number; with no expert list at all the ADP is, as before. ADP is small otherwise.
+    const big = ranked ? `<b>${esc(p.xr)}</b>` : D.experts ? "" : `<b>${n1(p.adp)}</b>`;
+    const adp = D.experts && isNum(p.adp) ? `<small>ADP ${n1(p.adp)}</small>` : "";
+    return `<details class="row rank${k ? (k.me ? " minekeep" : " kept") : ""}" data-pid="${esc(p.id)}"><summary>
+        <span class="who"><span class="nm"><span class="n">${esc(p.name)}</span>${posTag(p.pos)}${k && k.me ? chip(esc(k.label || "Your keeper"), "acc") : ""}</span>
+          <span class="meta">${esc(p.team || "FA")}${k && !k.me ? ` · likely kept · ${esc(k.team || "")}` : ""}</span></span>
+        <span class="dnum">${big}${adp}</span></summary>
+      <div class="rowbody">${draftOurs(p)}</div></details>`;
+  };
+  const shown = order.filter(p => (pos === "All" || p.pos === pos) && (kept || !p.keeper));
+  const cut = all ? shown.length : Math.min(shown.length, DRAFT_FIRST), last = new Set(shown.slice(0, cut).map(p => p.id));
+  let html = "", taken = 0, si = 0, n = 0;
+  for (const p of order) {
+    if (n >= cut) break;
+    if (last.has(p.id)) {
+      // Bands due before this player: every pick made once `taken` open players are gone. One position on
+      // screen: only the latest pick's band (the earlier ones would stack with nobody between them).
+      const due = [];
+      while (si < seq.length && seq[si].after <= taken && !p.keeper) due.push(seq[si++]);
+      html += (pos === "All" ? due : due.filter(k => !k.none).slice(-1)).map(band).join("") + row(p);
+      n++;
+    }
+    if (!p.keeper) taken++;
+  }
+  if (all && pos === "All") html += seq.slice(si).filter(k => k.none && k.after === Infinity).map(band).join("");
+  list.innerHTML = html + (shown.length > cut ? `<div style="padding:0 var(--s4)"><button type="button" class="btn" id="draft-more">Show all ${shown.length}${pos === "All" ? " players" : " " + esc(pos)}</button></div>` : "")
+    || `<p class="empty" style="padding:0 var(--s4)">Nobody here.</p>`;
+  const more = document.getElementById("draft-more");
+  if (more) more.onclick = () => { draftState.all = true; drawDraft(); };
 }
 
 // ---- Coming weeks (board.coming, scripts/coming.py) ----------------------
