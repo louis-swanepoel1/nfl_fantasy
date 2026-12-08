@@ -1882,6 +1882,11 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         if ko and ko <= now_:
             p["locked"] = True
             p["game_state"] = GC.state(ko, now_)     # "live", then "final" GC.GAME_LENGTH after kickoff
+            # Pre-game matchup context (QB vs defense, the defense card: who is out, expected sacks
+            # and takeaways) describes a game that is now under way; a played row shows what he
+            # scored (week timing audit D10). Display only, read by nothing else: not published.
+            p.pop("qb_matchup", None)
+            p.pop("def_card", None)
             if p["id"] in live_pts:
                 p["actual_pts"] = round(float(live_pts[p["id"]] or 0.0), 2)
     # ---- lineup ---------------------------------------------------------------
