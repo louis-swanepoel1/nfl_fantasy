@@ -63,7 +63,14 @@ SEASON_SHARE = [0.50, 0.20, 0.12, 0.08, 0.05, 0.03, 0.02]  # = model.SEASON_SHAR
 MAX_UNPROJECTED = 2      # more opponent starters than this without a projection: no win odds
 RELEVANT = {"QB": 10.0, "RB": 5.0, "WR": 5.0, "TE": 5.0, "K": 0.0, "DEF": 0.0}
 TEAM_FIX = {"LAR": "LA", "JAC": "JAX", "WSH": "WAS", "OAK": "LV", "SD": "LAC", "STL": "LA"}
-GAME_HOURS = 3.5         # kickoff to final (= model.GAME_LENGTH)
+# Progress of a game under way, not when it is final (that is gameclock.GAME_LENGTH, 4 h): the share
+# of a game left falls linearly from 1 at kickoff to 0 at the median game's length, 3 h 05 (nflverse
+# play-by-play 2024-25). On finished 2024-26 games (757 games, 13,423 player-games) this tracks the
+# share of a player's points still to come better than 3 h 30 did: point error -7.7% (z -41, clustered
+# by game), live-range quantile score -8.4% (z -58), pooled remaining points 0.98 of actual (3 h 30:
+# 1.11), and the live range's tails 5.6% under / 4.4% over (3 h 30: 8.4% / 2.0%).
+# reports/week_timing_audit.md, "J2 built"; scripts/dev/timing_audit/game_left_forms.py.
+PROGRESS_HOURS = 37 / 12   # 3 h 05
 # The last-resort cover (phase 2, reports/odds_doubtful_cover.md): a starter who sits with no bench
 # cover is covered by the best free agent at his slot who can still be added before his game, in this
 # share of the draws where he sits. Measured on this league's Sleeper lineups and transactions
@@ -101,12 +108,13 @@ def _when(x) -> datetime | None:
 
 
 def game_left(kickoff, now) -> float:
-    """Share of a game still to play, by the clock: 1 before kickoff, 0 once it's over.
+    """Share of a game still to play, by the clock: 1 before kickoff, 0 from PROGRESS_HOURS after it
+    (a progress fraction; whether the game is final is gameclock's call).
     kickoff and now: datetimes or ISO strings (UTC). Unknown: 1 (not started)."""
     ko, nw = _when(kickoff), _when(now)
     if ko is None or nw is None:
         return 1.0
-    return min(1.0, max(0.0, 1.0 - (nw - ko).total_seconds() / 3600.0 / GAME_HOURS))
+    return min(1.0, max(0.0, 1.0 - (nw - ko).total_seconds() / 3600.0 / PROGRESS_HOURS))
 
 
 def season_share(season: int, current: int) -> float:
@@ -1071,6 +1079,18 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
             attach_covers(out, bench, params, settings, free_agents)
         return out, count
 
+    def starter_teams(m: dict) -> list[dict]:
+        """A team's Sleeper starters with their NFL team (null when unknown), so the page and the
+        suggestions can time each one by board.clock.kickoffs (a team on bye is absent there)."""
+        rows = []
+        for pid in m.get("starters") or []:
+            if not pid or pid == "0":
+                continue
+            sp = sleeper_players.get(pid, {})
+            pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
+            rows.append({"id": pid, "pos": pos, "team": nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))})
+        return rows
+
     me_m = next((m for m in matchups if m.get("roster_id") == my_rid), None)
     if not mine or not me_m or not me_m.get("matchup_id"):
         return None
@@ -1090,4 +1110,6 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
     res = simulate_matchup(mine, theirs, league if use_league else None, n=n, seed=seed, params=params)
     return {**res, "opponent": (names or {}).get(opp_m["roster_id"], f"Roster {opp_m['roster_id']}"),
             "opponent_roster_id": opp_m["roster_id"], "my_lineup": "suggested",
+            # The opponent's starters' NFL teams: when his side has kicked off (week timing audit, J2).
+            "opponent_starters": starter_teams(opp_m),
             "unprojected": unprojected, "fitted": params.get("fitted")}

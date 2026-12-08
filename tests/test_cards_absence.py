@@ -308,9 +308,11 @@ class OneThisWeekPerTarget(unittest.TestCase):
             self.assertEqual(rows[pid]["this_week"], 6.5, pid)                  # not today's 1.0
             self.assertEqual(rows[pid]["this_week"], ctx.ros_live(pid)["weekly"][wk], pid)
         drops = {r["player_id"]: r for r in b["waivers"]["drop_candidates"]}
-        for pid, r in drops.items():          # my players read the same source
-            if by[pid]["team"] in ctx.locked_teams:
-                self.assertEqual(r["this_week"], 6.5, pid)
+        for pid, r in drops.items():          # my players whose game has kicked off show no this-week number
+            if by[pid]["team"] in ctx.locked_teams:   # (week timing audit D5): the first week that counts
+                self.assertIsNone(r["this_week"], pid)
+                self.assertTrue(r["this_week_played"], pid)
+                self.assertEqual(r["value_from_week"], wk + 1, pid)
 
 
 class ThisWeekHealthy(unittest.TestCase):

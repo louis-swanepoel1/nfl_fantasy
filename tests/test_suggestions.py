@@ -96,6 +96,132 @@ def texts(items):
     return [x["text"] for x in items]
 
 
+def utc(s):
+    from datetime import datetime
+    return datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def timed(now="2026-11-29T12:00:00Z") -> dict:
+    """board() with the week's clock: every game at 18:00 UTC except McConkey's 21:05; last kickoff 21:05."""
+    b = board()
+    b["generated_at"] = now
+    b["clock"] = {"built": now, "game_length_h": 4.0, "kickoffs": {"CHI": "2026-11-29T18:00:00Z", "OPP": "2026-11-29T21:05:00Z"},
+                  "last_kickoff": "2026-11-29T21:05:00Z"}
+    return b
+
+
+class Expiry(unittest.TestCase):
+    """Week timing audit D4: a suggestion says when it stops being true."""
+
+    def test_lineup_item_expires_at_the_earliest_kickoff_it_names(self):
+        b = timed()
+        P = {p["id"]: p for p in b["players"]}
+        P["te"]["slot"], P["bn2"]["slot"] = "BN", "TE"
+        ln = next(x for x in SG.suggestions(b)["week"] if x["kind"] == "lineup")
+        self.assertEqual(ln["expires_utc"], "2026-11-29T18:00:00Z")
+        cc = next(x for x in SG.suggestions(timed())["week"] if x["kind"] == "close_call")
+        self.assertEqual(cc["expires_utc"], "2026-11-29T18:00:00Z")      # Etienne 18:00 vs McConkey 21:05
+
+    def test_keeper_stash_never_expires_on_a_kickoff(self):
+        b = timed("2026-11-29T19:00:00Z")           # the drop (Douglas) has kicked off
+        P = {p["id"]: p for p in b["players"]}
+        b["waivers"]["keeper_stash"] = {"season": 2027, "rows": [{
+            "id": "new", "name": "Drake Maye", "suggest": True, "line": "4th-round keeper", "adds": 13.9,
+            "drop": {"id": "bn2", "name": "Tyler Warren", "ros_cost": 1.0}}]}
+        out = SG.suggestions(b)["waivers"]
+        st = next(x for x in out if x["kind"] == "keeper_stash")
+        self.assertIsNone(st["expires_utc"])
+        self.assertEqual(st["players"], ["new", "bn2"])       # the page still reads these until its job
+
+    def test_waiver_claim_expires_at_the_adds_kickoff_and_wait_items_at_the_run(self):
+        b = timed()
+        out = SG.suggestions(b)["waivers"]
+        run = next(x for x in out if x["kind"] == "timing")
+        self.assertEqual(run["expires_utc"], "2026-11-26T15:06:00Z")
+        b["waivers"]["plan"] = {"steps": [{"order": 1, "add": {"id": "fa", "name": "Free Agent", "pos": "WR",
+                                                                "kickoff_utc": "2026-11-29T21:05:00Z"},
+                                           "drop": {"id": "bn2", "name": "Tyler Warren"}, "gain_ros": 3.0,
+                                           "importance": "starter_now", "bid": 5}], "skipped": []}
+        out = SG.suggestions(b)["waivers"]
+        cl = next((x for x in out if x["kind"] == "claim"), None)
+        if cl:
+            self.assertEqual(cl["expires_utc"], cl["kickoff_utc"])
+
+    def test_trade_deadline_expires_at_its_deadline(self):
+        b = timed()
+        b["trades"]["accept_by_utc"] = "2026-12-01T01:00:00Z"
+        x = next(x for x in SG.suggestions(b)["trades"] if x["kind"] == "deadline")
+        self.assertEqual(x["expires_utc"], "2026-12-01T01:00:00Z")
+
+    def test_other_tabs_do_not_expire(self):
+        for tab, items in SG.suggestions(timed()).items():
+            for x in items:
+                if x["kind"] not in ("lineup", "late_swap", "close_call", "risk", "matchup", "timing", "deadline",
+                                     "claim") and not x.get("kickoff_utc"):
+                    self.assertIsNone(x["expires_utc"], (tab, x["kind"]))
+
+
+class MatchupState(unittest.TestCase):
+    """Week timing audit D3: the matchup line follows the matchup's state."""
+
+    def mu(self, now, wp=0.48, **kw):
+        b = timed(now)
+        b["matchup"]["win_prob"] = wp
+        for p in b["players"]:
+            if p["slot"] not in ("BN", "IR") and utc(p["kickoff_utc"]) <= utc(now) and kw.get("actual"):
+                p["actual_pts"] = p["exp_pts"]
+        return next(x for x in SG.suggestions(b, utc(now))["week"] if x["kind"] == "matchup")
+
+    def test_projected_before_the_first_kickoff(self):
+        x = self.mu("2026-11-29T12:00:00Z")
+        self.assertEqual(x["matchup_state"], "projected")
+        self.assertIn("projected", x["why"])
+
+    def test_expires_when_the_last_game_is_final(self):
+        x = self.mu("2026-11-29T12:00:00Z")
+        self.assertEqual(x["expires_utc"], "2026-11-30T01:05:00Z")
+
+    def test_live_after_a_starters_kickoff(self):
+        x = self.mu("2026-11-29T19:00:00Z", actual=True)
+        self.assertEqual(x["matchup_state"], "live")
+        self.assertTrue(x["text"].startswith("Live vs"))
+        self.assertNotIn("projected", x["why"])
+        self.assertNotRegex(x["text"], "Favoured|Underdog|Coin flip")
+
+    def test_live_from_the_opponents_first_kickoff(self):
+        # None of mine has played at 12:00, but the opponent's starter kicked off on Thursday.
+        b = timed("2026-11-29T12:00:00Z")
+        b["clock"]["kickoffs"]["THU"] = "2026-11-27T01:15:00Z"
+        self.assertEqual(SG.matchup_state(b, utc("2026-11-29T12:00:00Z")), "projected")
+        b["matchup"]["opponent_starters"] = [{"id": "x", "pos": "QB", "team": "THU"}]
+        self.assertEqual(SG.matchup_state(b, utc("2026-11-29T12:00:00Z")), "live")
+        self.assertEqual(SG.matchup_state(b, utc("2026-11-27T01:00:00Z")), "projected")
+
+    def test_decided_when_the_odds_are_past_98(self):
+        x = self.mu("2026-11-29T19:00:00Z", wp=0.995, actual=True)
+        self.assertEqual(x["matchup_state"], "decided")
+        self.assertIn("as good as won", x["text"])
+        self.assertNotRegex(x["text"] + x["why"], "Favoured|projected")
+        # but 99% before anything has played is still a projection
+        self.assertEqual(self.mu("2026-11-29T12:00:00Z", wp=0.995)["matchup_state"], "projected")
+        self.assertIn("as good as lost", self.mu("2026-11-29T19:00:00Z", wp=0.004)["text"])
+
+    def test_over_after_the_last_game(self):
+        x = self.mu("2026-11-30T01:05:00Z", wp=0.45, actual=True)
+        self.assertEqual(x["matchup_state"], "over")
+        self.assertEqual(x["text"], "Week 12 vs Joshank Redemption is over")
+        x = self.mu("2026-11-30T03:00:00Z", wp=0.999, actual=True)
+        self.assertEqual(x["text"], "Won Week 12 vs Joshank Redemption")
+        self.assertNotRegex(x["text"] + x["why"], "Favoured|Underdog|Coin flip|projected")
+        # one second before the last game is final it is still live
+        self.assertEqual(self.mu("2026-11-30T01:04:59Z", wp=0.45, actual=True)["matchup_state"], "live")
+
+    def test_now_comes_from_the_argument_not_the_wall_clock(self):
+        b = timed("2026-11-29T12:00:00Z")
+        x = next(x for x in SG.suggestions(b, utc("2026-11-30T05:00:00Z"))["week"] if x["kind"] == "matchup")
+        self.assertEqual(x["matchup_state"], "over")
+
+
 class Contract(unittest.TestCase):
     def test_shape_and_limits(self):
         out = SG.suggestions(board())
@@ -105,7 +231,9 @@ class Contract(unittest.TestCase):
             self.assertEqual([x["priority"] for x in items], sorted(x["priority"] for x in items), tab)
             for x in items:
                 self.assertLessEqual({"text", "why", "priority", "kind"}, set(x))
-                self.assertLessEqual(set(x), {"text", "why", "priority", "kind", "players"})
+                self.assertLessEqual(set(x), {"text", "why", "priority", "kind", "players", "expires_utc",
+                                     "matchup_state", "kickoff_utc", "after_kickoff"})
+                self.assertIn("expires_utc", x)
                 self.assertLessEqual(len(x["text"].split()), SG.MAX_WORDS, x["text"])
                 self.assertIn(x["priority"], (1, 2, 3))
                 self.assertTrue(x["why"].endswith((".", "!", "?")), x["why"])

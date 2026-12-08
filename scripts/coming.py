@@ -21,10 +21,21 @@ doubt" with his chance, not as a need. This week reads This week's lineup the sa
 listed Out or Doubtful with a chance of playing (p_play) above 0 is in doubt, not missing. Future
 lineups reads the same functions, so the two views agree week by week.
 
-    coming.coming_block(board) -> board["coming"]
+Where it starts (week timing audit D9, Dec 2026). The current week counts only while it can still
+change: once every one of my starters' games has kicked off (my lineup for it is locked), or the
+week is over (board.clock, else my players' kickoffs), "No spare at TE" would be advice nobody can
+use, so the block starts at the next week (`from_week`, `skipped`). While only some of my starters
+have played, the week stays, and says so (`partial`, `note`): a pickup can still cover a starter
+whose game is to come. `at` is the clock, passed in (default: board.clock.built, else generated_at); the wall
+clock is never read.
+
+    coming.coming_block(board, at=None) -> board["coming"]
 """
 from __future__ import annotations
 
+from datetime import datetime
+
+import gameclock as GC
 import lineup as LU
 import status as AV
 from sched_view import cell as sched_cell
@@ -139,12 +150,42 @@ def classify(p: dict, week: int, now: int, bye: bool) -> tuple[str | None, str |
     return (None, maybe) if maybe else (why, None)
 
 
-def coming_block(board: dict) -> dict | None:
+def _ts(v) -> datetime | None:
+    if isinstance(v, str) and v:
+        try:
+            return datetime.fromisoformat(v.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    return None
+
+
+def week_state(board: dict, now: datetime | None) -> dict:
+    """Where the board's week stands for my lineup, from the clock (D9):
+      locked   every starter who has a game has kicked off (None starters with a game: not locked)
+      over     the week's last game is final (board.clock.kickoffs, else my players' kickoffs)
+      played / starters   how many of my starters with a game have kicked off, of how many"""
+    if now is None:
+        return {"locked": False, "over": False, "played": 0, "starters": 0}
+    players = board.get("players") or []
+    kos = [_ts(p.get("kickoff_utc")) for p in players if p.get("slot") not in LU.BENCH_SLOTS and p.get("slot")]
+    kos = [k for k in kos if k]
+    played = sum(1 for k in kos if GC.kicked_off(k, now))
+    clock_ko = [k for k in (_ts(v) for v in ((board.get("clock") or {}).get("kickoffs") or {}).values()) if k]
+    week_kos = clock_ko or [k for k in (_ts(p.get("kickoff_utc")) for p in players) if k]
+    return {"locked": bool(kos) and played == len(kos), "over": GC.week_over(week_kos, now),
+            "played": played, "starters": len(kos)}
+
+
+def coming_block(board: dict, at: datetime | None = None) -> dict | None:
     by = board.get("byes") or {}
     weeks = by.get("weeks") or []
     if not weeks:
         return None
-    now = board.get("week") or weeks[0]
+    now = board.get("week") or weeks[0]          # the board's week (the clock is `at`)
+    if at is None:
+        at = _ts((board.get("clock") or {}).get("built")) or _ts(board.get("generated_at"))
+    st = week_state(board, at)
+    skip_now = st["locked"] or st["over"]
     players = {p["id"]: p for p in board.get("players") or [] if p.get("id")}
     slots = LU.starting_slots((board.get("league") or {}).get("roster_positions")) \
         or [l.get("slot") for l in board.get("lineup") or [] if l.get("slot")]
@@ -159,7 +200,12 @@ def coming_block(board: dict) -> dict | None:
     import future
     fctx = future.context(board)
     out_weeks = []
+    skipped = None
     for i, w in enumerate(weeks):
+        if w == now and skip_now:
+            skipped = {"week": w, "why": (f"Week {w} is over" if st["over"] else
+                                          f"Week {w}: every starter's game has kicked off, so the lineup is locked")}
+            continue
         avail, missing, doubt = {pos: [] for pos in BASE}, [], []
         # Who starts that week: This week's lineup now, else the lineup on that week's priced numbers.
         starts = now_ids if w <= now else {l["id"] for l in future.week_lineup(board, w, slots, fctx)[0] if l.get("id")}
@@ -213,8 +259,13 @@ def coming_block(board: dict) -> dict | None:
             text = say_cap(text + ".", "In doubt: " + ", ".join(
                 f"{n} ({m['pos']}, {_chance(m['why'])})" for n, m in zip(shorts([m["name"] for m in doubt]), doubt)),
                 stop=False)
-        out_weeks.append({"week": w, "playoff": w in PLAYOFF_WEEKS, "positions": positions,
-                          "missing": missing, "doubt": doubt, "short": bool(short), "text": text})
+        row = {"week": w, "playoff": w in PLAYOFF_WEEKS, "positions": positions,
+               "missing": missing, "doubt": doubt, "short": bool(short), "text": text}
+        if w == now and st["played"] and not skip_now:
+            row["partial"] = True
+            row["note"] = (f"{st['played']} of your {st['starters']} starters have played; "
+                           f"Week {w} still counts for the {st['starters'] - st['played']} to come")
+        out_weeks.append(row)
     def rank_of(r: dict, week) -> dict:
         sc = sched_cell(tab, r.get("team"), r.get("pos"), week) or {}
         return {k: sc[k] for k in ("home", "rank", "games") if k in sc}
@@ -226,5 +277,6 @@ def coming_block(board: dict) -> dict | None:
     playoffs.sort(key=lambda x: (not x["starter"], BASE.index(x["pos"]) if x["pos"] in BASE else 9))
     first = next((x for x in out_weeks if x["short"]), None)
     return {"weeks": out_weeks, "playoffs": playoffs, "slots": slots,
+            "from_week": out_weeks[0]["week"] if out_weeks else None, "skipped": skipped,
             "summary": (f"Week {first['week']}: {first['text']}" if first else
                         "Every lineup spot is covered through Week 17.")}

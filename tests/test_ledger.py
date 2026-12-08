@@ -196,6 +196,19 @@ class GradeLedger(unittest.TestCase):
         self.assertEqual((by["own_model (median)"]["n"], by["own_model (mean_shift)"]["n"],
                           by["own_model (mean_shift_fallback)"]["n"]), (2, 1, 1))
 
+    def test_a_game_is_graded_when_final_on_the_shared_clock(self):
+        """J7: pending until kickoff + gameclock.GAME_LENGTH (4 h), graded at that instant."""
+        import grade_ledger as G
+        import gameclock as GC
+        ko = at("2026-11-29T18:00:00Z")
+        rec = {"players": {"a": self.entry("A", "WR", 8.0, ko="2026-11-29T18:00:00Z")}}
+        stats = {"a": {"gp": 1, "rec": 4}}
+        for now, graded in ((ko - GC.GAME_LENGTH, False), (ko + GC.GAME_LENGTH - (GC.GAME_LENGTH / 480), False),
+                            (ko + GC.GAME_LENGTH, True)):
+            rows, pending = G.player_rows(2026, 12, rec, stats, self.SCORING, now)
+            self.assertEqual((len(rows), len(pending)), (1, 0) if graded else (0, 1), now)
+        self.assertEqual(GC.GAME_LENGTH.total_seconds(), 4 * 3600)
+
     def test_rows_score_actuals_pending_dnp_and_benchmark(self):
         import grade_ledger as G
         rec = {"players": {
