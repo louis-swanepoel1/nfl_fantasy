@@ -36,13 +36,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import gameclock as GC  # noqa: E402
 import lineup as LU  # noqa: E402
 import stats as ST  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
 MEDIAN_POS = ("QB", "RB", "WR", "TE")
-FINAL_AFTER = timedelta(hours=4)     # a game is graded once it kicked off this long ago
+# A game is graded once it is final: gameclock.game_over (kickoff + GAME_LENGTH, 4 h).
 
 # When each position's own_model switch (data/own_switch.json) reached main, UTC. A build
 # published after this time ran on our own model at that position. From 1 Dec 2026 the ledger
@@ -127,7 +128,7 @@ def player_rows(season: int, week: int, rec: dict, stats: dict, scoring: dict, n
             continue                       # on IR, published as 0 with no chance of playing
         base = {"season": season, "week": week, "id": pid, "name": e.get("name"), "pos": e["pos"],
                 "team": e.get("team"), "opp": e.get("opp"), "kickoff_utc": e.get("kickoff_utc")}
-        if ko is None or now < ko + FINAL_AFTER:
+        if ko is None or not GC.game_over(ko, now):
             pending.append({**base, "projection": e["exp_pts"], "why": "game not final"})
             continue
         if pub and ko and pub > ko:
