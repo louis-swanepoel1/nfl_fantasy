@@ -242,3 +242,46 @@ scripts/dev/timing_audit/run_moments.sh BOARDS_DIR OUT_DIR
 ```
 
 `BOARDS_DIR` holds `sat_0914.json`, `sun_2119.json` and `mon_2338.json`: the saved Week 13 builds. They are not committed; they are copies of scratch builds of the current code. Each moment writes `OUT_DIR/<moment>.json` (each view's text) and `<moment>.scan.txt` (the lines that name a played player, before the hand review).
+
+## J1 built (8 Dec 2026)
+
+**`scripts/gameclock.py`** (standard library; every function takes `now`, kickoffs are UTC datetimes):
+- `GAME_LENGTH = timedelta(hours=4)`; `UPCOMING, LIVE, FINAL`.
+- `state(kickoff, now)` → `"upcoming" | "live" | "final"`, `None` with no game. Live from kickoff (inclusive) to kickoff + 4 h (exclusive).
+- `kicked_off(kickoff, now)`, `game_over(kickoff, now)`: `False` with no game.
+- `week_games(schedule, season, week)`, `team_kickoffs(schedule, season, week)` → `{team: kickoff}`, bye teams absent.
+- `team_kicked_off(kickoffs, team, now)`: a bye team or no team is `False`.
+- `last_kickoff(kickoffs)`, `week_over(kickoffs, now)` (no games: `False`).
+- `roll_week(schedule, now)`: the earliest week with a game not final; after the season, its last week (one season's schedule).
+- `last_finished_week(schedule, now)`: the latest week whose games are all final.
+- `board_clock(schedule, season, week, now)` → `board.clock`.
+
+**`board.clock`** (every team's board, built through `build_board.board_with_clock`):
+```
+{"built": "2026-12-06T19:00:00Z", "week": 13, "game_length_h": 4.0,
+ "kickoffs": {"CIN": "2026-12-06T18:00:00Z", "CLE": "2026-12-06T18:00:00Z", ...},   # bye teams absent
+ "last_kickoff": "2026-12-08T01:15:00Z"}
+```
+`built` equals `generated_at` (the build's `now`; a replay's is an hour before the first kickoff). Team codes go through `public_board` like the rest of the board (LA → LAR).
+
+**`build_board.py`:** `pick_week` and `last_finished_week` are thin wrappers on `gameclock` (kept by name: `challengers.py` and `dev/train_weekly.py` import them). Same 4 h as before; the only difference is the exact instant kickoff + 4 h, now "final" in `last_finished_week` (was `<`). No other change: every other number and line on the board is as before.
+
+**Game length: 4 h.** Measured on nflverse play-by-play (time of the last play against the schedule's kickoff, 2024–25, 570 games with playoffs): median 3 h 05, 90th percentile 3 h 22, 99th 3 h 47, overtime median 3 h 29. At 3 h 30, 26 games (4.6%) were still being played; at 4 h, 2 (0.4%: a weather-delayed game and a long opener). 3 h 30 calls about one game in twenty "final" while it is on; 4 h almost never does, and matches the week roll, the Wrap and the ledger grader.
+
+**Call sites still on their own copies** (for the later jobs):
+
+| File | Today | Used for | Job |
+|---|---|---|---|
+| `scripts/model.py:2216` `GAME_LENGTH` | 3 h 30 | `game_state` live/final (1883), finals and live games (1976, 2001, 2004) | J2 |
+| `scripts/sim.py:66` `GAME_HOURS` | 3.5 | **the unplayed share of a live game** (109: 1 − elapsed / 3.5): a progress fraction, not a "final" test. At 4 h the share left after 3 h goes 0.14 → 0.25 against a median game of 3 h 05. J2 should decide it separately (e.g. keep a typical length for progress), not just swap the constant | J2 |
+| `scripts/waivers.py:1552` `GAME_LENGTH` | 4 h | first run after my K/DEF's game (1558–1569), `game_over_utc` (2686) | J3 |
+| `scripts/grade_ledger.py:45` `FINAL_AFTER` | 4 h | a game is graded once final | J7 |
+| `scripts/ci_gate.py:38` `RECENT` | 4 h | **lookback for recent workflow runs**, not a game length: leave it | J7 (no change) |
+| `scripts/backtest.py:75` | 4 h | `finished_weeks` | not assigned |
+| `scripts/matrix.py:1299` | 4 × 3600 s | last week to build in the `build` command | not assigned |
+| `scripts/dev/train_weekly.py:666` | 4 × 3600 s | the season of the next game (then `pick_week`) | not assigned |
+| `index.html` | none | the page has no game-over clock (D2) | J8 |
+
+`league_sim.py`, `suggestions.py`, `coming.py` and `wrap*.py` have no game-length constant.
+
+**Tests:** `tests/test_gameclock.py` (12 tests, in `OFFLINE_TESTS`): states at kickoff − 1 s, kickoff, 3 h 30, 4 h − 1 s and 4 h; no game; a bye team; the last game and `week_over`; the week roll at MNF + 4 h; `roll_week` against the old 4-hour rule every 17 minutes over a week; `build_board` wrappers; `board.clock` shape; `board.clock` on a fixture build through `public_board` (kickoffs equal the schedule's, bye teams absent). Breaks checked, then restored: `<` → `<=` at the end of live (4 failures), 3 h 30 (5), `<` → `<=` at kickoff (1), kicked off `>=` → `>` (2), roll on kicked off instead of final (2), a team dropped from the kickoffs (2), `board.clock` not written (1).
