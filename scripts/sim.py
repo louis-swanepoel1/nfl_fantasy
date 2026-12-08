@@ -1079,6 +1079,18 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
             attach_covers(out, bench, params, settings, free_agents)
         return out, count
 
+    def starter_teams(m: dict) -> list[dict]:
+        """A team's Sleeper starters with their NFL team (null when unknown), so the page and the
+        suggestions can time each one by board.clock.kickoffs (a team on bye is absent there)."""
+        rows = []
+        for pid in m.get("starters") or []:
+            if not pid or pid == "0":
+                continue
+            sp = sleeper_players.get(pid, {})
+            pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
+            rows.append({"id": pid, "pos": pos, "team": nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))})
+        return rows
+
     me_m = next((m for m in matchups if m.get("roster_id") == my_rid), None)
     if not mine or not me_m or not me_m.get("matchup_id"):
         return None
@@ -1098,4 +1110,6 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
     res = simulate_matchup(mine, theirs, league if use_league else None, n=n, seed=seed, params=params)
     return {**res, "opponent": (names or {}).get(opp_m["roster_id"], f"Roster {opp_m['roster_id']}"),
             "opponent_roster_id": opp_m["roster_id"], "my_lineup": "suggested",
+            # The opponent's starters' NFL teams: when his side has kicked off (week timing audit, J2).
+            "opponent_starters": starter_teams(opp_m),
             "unprojected": unprojected, "fitted": params.get("fitted")}
