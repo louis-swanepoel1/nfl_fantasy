@@ -2637,6 +2637,9 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             "this_week_p_play": None if (this or {}).get("p_play") is None else round(this["p_play"], 3),
             # Display only: in doubt this week by the shared rule (status.in_doubt), as the lineup's rows.
             "in_doubt": AV.in_doubt(sp.get("injury_status"), (this or {}).get("p_play")),
+            # His game this week has kicked off (gameclock): the page shows no This week number or
+            # in-doubt words for him (week timing, the Best adds twin of D5-D7).
+            "this_week_played": kicked_off(ctx, team, wk, now),
             "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
             "ros": round(tv, 2), "ros_from_week": first, "playoff_avg": ros["playoff_avg"], "bye": bye,
             "ros_before_returns": ros.get("before_returns"), "stash": stash,

@@ -1720,6 +1720,17 @@ class D5D6AfterHisGame(TimingFixture):
             self.assertEqual(m["value_from_week"], fixtures.WEEK + 1 if played else fixtures.WEEK, name)
             self.assertIsNotNone(m["value_from"], name)
 
+    def test_best_adds_rows(self):
+        """A target (Best adds) carries this_week_played by the clock, so the page drops his This week number and
+        in-doubt words after his game (a free agent's played game read as still to come)."""
+        for name, now in CLOCKS:
+            b, ctx, _ = self.build(now)
+            rows = b["waivers"]["targets"]
+            self.assertTrue(rows, name)
+            for x in rows:
+                self.assertEqual(x["this_week_played"], waivers.kicked_off(ctx, x["team"], fixtures.WEEK, now), (name, x["name"]))
+                self.assertEqual(x["this_week_played"], now >= datetime(2026, 10, 10, 0, 0, tzinfo=UTC), (name, x["name"]))
+
     def test_counting_from_unit(self):
         ko = datetime(2026, 10, 10, 0, 0, tzinfo=UTC)
         ctx = SimpleNamespace(cur=SimpleNamespace(games={("AAA", 5): {"kickoff": ko}}))

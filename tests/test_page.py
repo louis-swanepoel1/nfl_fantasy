@@ -876,6 +876,19 @@ class Page(unittest.TestCase):
         b["generated_at"] = b["wrap"]["live"]["as_of"]          # built (and scored) before the Monday window's kickoff
         self.render(b, "wrap live, read after a kickoff", {"text": {"#wrap .wv-lede": ["Scores as of"]}})
 
+    def test_best_adds_after_his_game(self):
+        """A free agent whose game this week kicked off before the build (waivers.targets[].this_week_played): no
+        This week number or in-doubt words; the build is the authority on games before it, so the flag, not the
+        page clock, says so. The unflagged row keeps its This week tile."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        t0, t1 = b["waivers"]["targets"][:2]
+        t0.update(this_week_played=True, in_doubt=True, this_week_p_play=0.6, injury="Questionable")
+        t1["this_week_played"] = False
+        self.render(b, "best adds, played", {
+            "text": {f'#adds details[data-pid="{t1["player_id"]}"]': ["This week"], f'#adds details[data-pid="{t0["player_id"]}"]': ["Kicked off"]},
+            "notext": {f'#adds details[data-pid="{t0["player_id"]}"]': ["This week", "to play"]}})
+
     def test_wrap_live_repeats_are_cut(self):
         """The stat appears once per player (one mark), no "As expected" list, no "Scores as of" when it equals Updated."""
         def same(L):
