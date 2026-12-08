@@ -93,7 +93,7 @@
    }
   ]
  },
- "last_build": "2026-12-08T01:29:45Z",
+ "last_build": "2026-12-08T05:00:02Z",
  "players": {
   "11539": {
    "adjustments": [],
@@ -1226,7 +1226,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "TE",
-   "published_at": "2026-12-08T01:29:45Z",
+   "published_at": "2026-12-08T05:00:02Z",
    "range": null,
    "sleeper_pts": null,
    "slot": "BN",
@@ -3982,6 +3982,6 @@
   }
  },
  "season": 2026,
- "updates": 61,
+ "updates": 62,
  "week": 13
 }
