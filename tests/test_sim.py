@@ -301,7 +301,12 @@ class Locked(unittest.TestCase):
 
     def test_game_left(self):
         self.assertEqual(sim.game_left("2026-11-30T18:00:00Z", "2026-11-30T17:00:00Z"), 1.0)
-        self.assertAlmostEqual(sim.game_left("2026-11-30T18:00:00Z", "2026-11-30T19:45:00Z"), 0.5)
+        # A progress fraction over the median game (3 h 05), not gameclock's 4 h "final".
+        self.assertAlmostEqual(sim.PROGRESS_HOURS, 37 / 12)
+        self.assertAlmostEqual(sim.game_left("2026-11-30T18:00:00Z", "2026-11-30T19:32:30Z"), 0.5)
+        self.assertGreater(sim.game_left("2026-11-30T18:00:00Z", "2026-11-30T21:04:00Z"), 0.0)
+        self.assertEqual(sim.game_left("2026-11-30T18:00:00Z", "2026-11-30T21:05:00Z"), 0.0)
+        self.assertEqual(sim.game_left("2026-11-30T18:00:00Z", "2026-11-30T21:30:00Z"), 0.0)
         self.assertEqual(sim.game_left("2026-11-30T18:00:00Z", "2026-11-30T23:00:00Z"), 0.0)
         self.assertEqual(sim.game_left(None, "2026-11-30T23:00:00Z"), 1.0)
 
@@ -328,7 +333,7 @@ class Locked(unittest.TestCase):
         self.assertAlmostEqual(half["my_mean"], 7.0 + 0.5 * d_mean, delta=0.4)   # DEF: not cumulative
 
     def test_matchup_block_games_under_way(self):
-        board = {"team": {"roster_id": 1}, "generated_at": "2026-11-30T19:45:00Z",
+        board = {"team": {"roster_id": 1}, "generated_at": "2026-11-30T19:32:30Z",
                  "players": [{"id": "0", "pos": "WR", "team": "KC", "opp": "BUF", "mean_pts": 12.0, "p_play": 1.0,
                               "kickoff_utc": "2026-11-30T18:00:00Z", "game_state": "live", "actual_pts": 6.0,
                               "injury": {"status": None}}],
