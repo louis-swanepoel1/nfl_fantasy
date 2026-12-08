@@ -173,8 +173,10 @@ class Block(unittest.TestCase):
         out = week()
         m = {x["k"]: x for x in out["metrics"]}
         # Ann (11 targets v 6: a miss) and Bob (5 v 6: hit); Dee is on the bench, Cid to come, Quin a QB.
+        # Two players only, so Targets is published because Ann's miss drove her week (7.5 points).
         self.assertEqual((m["tgt"]["hit"], m["tgt"]["n"]), (1, 2))
-        self.assertEqual(m["tgt"]["misses"], [{"id": "a", "name": "Ann", "gap": "up"}])
+        self.assertEqual(m["tgt"]["misses"], [{"id": "a", "name": "Ann", "gap": "up", "impact": 7.5}])
+        self.assertEqual(m["tgt"]["miss_n"], 1)
         self.assertEqual(out["range_hits"]["n"], 3)   # Ann, Bob, Quin: final starters with a range
         self.assertEqual(out["range_hits"]["over"], 1)
 
@@ -211,6 +213,66 @@ class Block(unittest.TestCase):
         self.assertEqual(a["verdict"], "over")               # 25 over the published 22 ceiling
         self.assertEqual(out["matchup"]["win_prob_before"], 0.39)
         self.assertEqual(out["matchup"]["win_prob_now"], 0.8)
+
+
+class WhatHit(unittest.TestCase):
+    """What hit publishes a stat only with WHAT_HIT_MIN_N players or when one miss drove the result."""
+
+    def three_receivers(self, tgts, tds=0):
+        ps = [row(i, i.upper(), "WR", "AAA", vol={"snap": 0.9, "tgt": 6.0, "td": 0.4}) for i in "abc"]
+        lines = {i: wr_line(t, t - 1, 20, td=tds) for i, t in zip("abc", tgts)}
+        prior = {i: PRIOR_WR for i in "abc"}
+        return week(players=ps, lines=lines, prior=prior)
+
+    def test_a_stat_with_three_players_is_published(self):
+        out = self.three_receivers([6, 6, 6])
+        self.assertIn("tgt", [m["k"] for m in out["metrics"]])
+        self.assertTrue(all(m["n"] >= WL.WHAT_HIT_MIN_N or m["drove"] for m in out["metrics"]))
+
+    def test_a_stat_with_fewer_players_and_no_driving_miss_is_left_out(self):
+        out = week(lines={"a": wr_line(6, 4, 50), "b": wr_line(5, 3, 30)})      # nobody missed anything
+        self.assertEqual(out["metrics"], [])
+
+    def test_one_miss_that_drove_the_result_is_published_alone(self):
+        out = week()    # Ann: 11 targets v 6, her driver, 7.5 points
+        self.assertEqual([m["k"] for m in out["metrics"] if m["n"] < WL.WHAT_HIT_MIN_N], ["tgt"])
+        self.assertGreaterEqual(WL.DRIVE_IMPACT, WL.NEAR_MISS)
+
+    def test_a_small_miss_in_a_short_list_is_not_published(self):
+        # 8 targets v 6 (a gap of 2 is under the 2-target tolerance's 30%, so use 9: gap, impact ~4.8 < DRIVE_IMPACT)
+        out = week(lines={"a": wr_line(9, 6, 50, td=0), "b": wr_line(5, 3, 30)})
+        self.assertNotIn("tgt", [m["k"] for m in out["metrics"]])
+
+    def test_every_miss_is_counted_for_the_and_n_more(self):
+        out = self.three_receivers([12, 12, 12])
+        m = next(x for x in out["metrics"] if x["k"] == "tgt")
+        self.assertEqual((m["miss_n"], len(m["misses"])), (3, 3))
+
+    def test_a_player_hurt_in_his_game_counts_once_under_the_range_check(self):
+        ps = [row("a", "Ann", "WR", "AAA", vol={"snap": 0.9, "tgt": 6.0, "td": 0.4}, injury={"status": "Out"}),
+              row("b", "Bob", "WR", "AAA", vol={"snap": 0.9, "tgt": 6.0, "td": 0.4}),
+              row("c", "Cy", "WR", "AAA", vol={"snap": 0.9, "tgt": 6.0, "td": 0.4}),
+              row("d", "Di", "WR", "AAA", vol={"snap": 0.9, "tgt": 6.0, "td": 0.4})]
+        lines = {"a": wr_line(0, 0, 0, snp=8, tm=64), "b": wr_line(6, 4, 50), "c": wr_line(6, 4, 50), "d": wr_line(6, 4, 50)}
+        out = week(players=ps, lines=lines, prior={i: PRIOR_WR for i in "abcd"})
+        a = next(p for p in out["players"] if p["id"] == "a")
+        self.assertTrue(a["hurt"])
+        for m in out["metrics"]:
+            self.assertNotIn("a", [x["id"] for x in m["misses"]])
+            self.assertEqual(m["n"], 3, "he is not in any stat's count")
+        self.assertIn("a", [p["id"] for p in out["players"] if p["verdict"]], "he is judged once, on the range")
+
+    def test_a_starter_who_didnt_play_has_no_verdict_and_is_not_counted_in_range(self):
+        out = week(lines={"a": wr_line(6, 4, 50), "q": {"gp": 1, "off_snp": 60, "tm_off_snp": 62, "pass_att": 33, "pass_yd": 250}})
+        b = next(p for p in out["players"] if p["id"] == "b")        # a starter, final, no line, points 9.0
+        self.assertIs(b["played"], False)
+        self.assertEqual((b["verdict"], b["band"]), (None, None))
+        self.assertEqual(out["range_hits"]["n"], 2, "Ann and Quin only")
+
+    def test_unknown_who_played_without_stat_lines_still_judges_on_range(self):
+        out = week(lines={})
+        self.assertTrue(all(p["played"] is None for p in out["players"] if p["state"] == "final"))
+        self.assertEqual(out["range_hits"]["n"], 3)
 
 
 def board_inp(published=None, live_lines=None):
@@ -309,6 +371,100 @@ class SourceFailure(unittest.TestCase):
         inp = SimpleNamespace(week=13, season=2026, warnings=[], wrap_live_week=None)
         BB.live_wrap_inputs(inp, F(), [sched_game(13, EARLY)], EARLY - timedelta(hours=1))
         self.assertIsNone(inp.wrap_live_week)
+
+
+class Roll(unittest.TestCase):
+    """What board.wrap holds at each clock: mid-week live, after the last game (review not ready, then ready),
+    after the next week's first kickoff."""
+    NEXT = datetime(2026, 12, 11, 1, 15, tzinfo=UTC)      # Thursday night, week 14
+    SCHED = [sched_game(12, datetime(2026, 12, 1, 1, 15, tzinfo=UTC)), sched_game(13, EARLY), sched_game(13, MNF),
+             sched_game(14, NEXT), sched_game(14, NEXT + timedelta(days=4))]
+    AFTER = MNF + timedelta(hours=4, minutes=1)           # the board has rolled to week 14
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def board(self, wk, wrap, **kw):
+        board, inp = board_inp(live_lines={"a": wr_line(6, 4, 50)})
+        board["week"] = wk
+        inp.wrap_live_week = kw.get("live_week")
+        inp.wrap = wrap
+        inp.schedule = self.SCHED
+        board["wrap"] = wrap
+        return board, inp
+
+    def attach(self, board, inp, now, first_lock):
+        WL.attach(board, inp, {}, {"AAA": EARLY, "BBB": EARLY}, now, first_lock, [], cache_dir=self.tmp.name)
+
+    REVIEW12 = {"week": 12, "lineup": {"result": "won"}, "players": []}
+    REVIEW13 = {"week": 13, "lineup": {"result": "lost"},
+                "players": [{"started": True, "review": [{"k": "x"}]}, {"started": True, "review": []}]}
+
+    def live_week(self):
+        board, inp = self.board(13, self.REVIEW12, live_week=13)
+        self.attach(board, inp, NOW, EARLY)
+        return board
+
+    def test_frozen_week_follows_the_roll(self):
+        f = lambda now: WL.frozen_week(self.SCHED, 2026, now)  # noqa: E731
+        self.assertIsNone(f(NOW), "under way: not frozen")
+        self.assertIsNone(f(MNF + timedelta(hours=3, minutes=59)), "still under way until the last game + 4 h")
+        self.assertEqual(f(self.AFTER), 13)
+        self.assertEqual(f(self.NEXT - timedelta(minutes=1)), 13, "kept until the next week's first kickoff")
+        self.assertIsNone(f(self.NEXT), "the next week is under way")
+
+    def test_mid_week_live_holds_live_and_last_weeks_review(self):
+        w = self.live_week()["wrap"]
+        self.assertEqual((w["week"], w["live"]["week"], w["prev"]["week"]), (13, 13, 12))
+        self.assertNotIn("frozen", w["live"])
+
+    def test_after_the_last_game_review_not_ready_the_frozen_block_leads(self):
+        self.live_week()
+        board, inp = self.board(14, {"week": 13, "lineup": {"result": "lost"}, "players": []})   # built, but no box score yet
+        self.attach(board, inp, self.AFTER, self.NEXT)
+        w = board["wrap"]
+        self.assertEqual((w["week"], w["live"]["week"], w["live"]["frozen"]), (13, 13, True))
+        self.assertEqual(w["prev"]["week"], 12, "last week's wrap stays until this week's review is ready")
+
+    def test_after_the_review_is_ready_it_replaces_last_weeks_wrap(self):
+        self.live_week()
+        board, inp = self.board(14, self.REVIEW13)
+        self.attach(board, inp, self.AFTER, self.NEXT)
+        w = board["wrap"]
+        self.assertEqual((w["live"]["frozen"], w["prev"]["week"]), (True, 13))
+        self.assertTrue(WL.review_ready(self.REVIEW13, 13))
+        self.assertFalse(WL.review_ready(self.REVIEW13, 14), "another week's review isn't this week's")
+        self.assertFalse(WL.review_ready({**self.REVIEW13, "lineup": {}}, 13))
+
+    def test_after_the_next_weeks_first_kickoff_it_is_that_week(self):
+        self.live_week()
+        board, inp = self.board(14, self.REVIEW13, live_week=14)
+        inp.matchups = [{**m} for m in inp.matchups]
+        WL.attach(board, inp, {}, {"AAA": self.NEXT, "BBB": self.NEXT}, self.NEXT + timedelta(hours=1), self.NEXT, [], cache_dir=self.tmp.name)
+        w = board["wrap"]
+        self.assertEqual((w["live"]["week"], w["prev"]["week"]), (14, 13))
+        self.assertNotIn("frozen", w["live"])
+
+    def test_no_frozen_block_the_finished_wrap_stands(self):
+        board, inp = self.board(14, self.REVIEW13)           # no live week was ever cached
+        self.attach(board, inp, self.AFTER, self.NEXT)
+        self.assertIs(board["wrap"], self.REVIEW13)
+
+    def test_the_frozen_block_is_read_not_rebuilt(self):
+        self.live_week()
+        board, inp = self.board(14, self.REVIEW13)
+        inp.matchups = "broken"                              # a rebuild would fail; the cached block is used
+        self.attach(board, inp, self.AFTER, self.NEXT)
+        self.assertTrue(board["wrap"]["live"]["frozen"])
+
+    def test_other_teams_freeze_apart(self):
+        self.live_week()
+        board, inp = self.board(14, self.REVIEW13)
+        inp.roster_id = 2
+        self.attach(board, inp, self.AFTER, self.NEXT)
+        self.assertIs(board["wrap"], self.REVIEW13, "team 2 has its own frozen block (none here)")
 
 
 class BoardEndToEnd(unittest.TestCase):
