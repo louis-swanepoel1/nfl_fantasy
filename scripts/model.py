@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote_plus
 
+import gameclock as GC
 import lineup as LU
 import status as AV
 from sources import iso, kickoff_utc, nflverse_team, norm_name, num, sast
@@ -1880,7 +1881,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         ko = p.get("_ko")
         if ko and ko <= now_:
             p["locked"] = True
-            p["game_state"] = "final" if now_ >= ko + GAME_LENGTH else "live"
+            p["game_state"] = GC.state(ko, now_)     # "live", then "final" GC.GAME_LENGTH after kickoff
             if p["id"] in live_pts:
                 p["actual_pts"] = round(float(live_pts[p["id"]] or 0.0), 2)
     # ---- lineup ---------------------------------------------------------------
@@ -1972,8 +1973,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                 board, inp.matchups, {**(getattr(ctx, "matrix_values", {}) or {}),
                                       **(getattr(ctx, "pregame_values", {}) or {})}, inp.sleeper_players,
                 team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk}, names=inp.team_names,
-                done_teams={t for (t, w), g in d.games.items() if w == wk and g.get("kickoff")
-                            and (inp.now or datetime.now(timezone.utc)) >= g["kickoff"] + GAME_LENGTH},
+                done_teams={t for (t, w), g in d.games.items() if w == wk
+                            and GC.game_over(g.get("kickoff"), inp.now or datetime.now(timezone.utc))},
                 # Every team's kickoff, so a starter whose game is under way uses his points so far.
                 kickoffs={t: g["kickoff"] for (t, w), g in d.games.items() if w == wk and g.get("kickoff")},
                 now=inp.now or datetime.now(timezone.utc),
@@ -1997,11 +1998,11 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                     team_byes={t: {w for w in range(1, 19) if (t, w) not in d.games} for t in teams},
                     week=wk, my_roster_id=inp.roster_id, rosters=inp.rosters, names=inp.team_names,
                     team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk},
-                    played_teams={t for (t, w), g in d.games.items() if w == wk and g.get("kickoff")
-                                  and now >= g["kickoff"] + GAME_LENGTH},
+                    played_teams={t for (t, w), g in d.games.items() if w == wk
+                                  and GC.game_over(g.get("kickoff"), now)},
                     # Games under way: points so far plus the share of the game left, by the clock.
                     started_teams={t: sim.game_left(g["kickoff"], now) for (t, w), g in d.games.items()
-                                   if w == wk and g.get("kickoff") and g["kickoff"] <= now < g["kickoff"] + GAME_LENGTH},
+                                   if w == wk and GC.state(g.get("kickoff"), now) == GC.LIVE},
                     all_views=inp.all_teams)
             if inp.all_teams:   # one simulation for every team's board, each with its own swing and path
                 board["league_odds"] = league_sim.league_view(shared(ctx, "league_odds", _odds), inp.roster_id)
@@ -2213,7 +2214,6 @@ def _unavailable_names(inp: Inputs, team: str) -> set[str]:
     return out
 
 
-GAME_LENGTH = timedelta(hours=3, minutes=30)   # kickoff to final, for "live" vs "final"
 KDEF_KEEP = 0.5   # a rostered K/DEF must project this much more to bench Sleeper's starter
 
 
