@@ -535,6 +535,53 @@ table.chart td.lt .meta { font-size: var(--fs-xs); overflow-wrap: anywhere; line
 .seg button { flex: 1 1 0; min-width: 0; min-height: 44px; border: 0; border-radius: 9px; background: none; color: var(--muted);
   font: inherit; font-size: var(--fs-s); font-weight: 600; cursor: pointer; padding: 0 4px; }
 .seg button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: var(--shadow); outline: 1px solid var(--line); }
+/* ---- Wrap during a week under way (board.wrap.live): running score, game by game, what hit ---- */
+.wv-hit { --t: var(--good); --tb: var(--good-bg); }
+.wv-over { --t: var(--accent); --tb: var(--accent-weak); }
+.wv-under { --t: var(--bad); --tb: var(--bad-bg); }
+.wv-wait { --t: var(--muted); --tb: var(--surface-2); }
+.wv-info { --t: var(--info); --tb: var(--info-bg); }
+.wv-lede { padding: var(--s2) 2px 0; }
+.wv-lede .eyebrow { font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.wv-lede h2 { font-size: var(--fs-pts); line-height: 1.25; margin: 2px 0 4px; }
+.wv-lede .sc { font-size: var(--fs-l); font-weight: 750; font-variant-numeric: tabular-nums; }
+.wv-lede .sc small { font-weight: 600; color: var(--muted); font-size: var(--fs-m); }
+.wv-lede .meta + .meta { margin-top: 2px; }
+.wv-worm { margin-top: var(--s2); }
+.wv-worm svg { width: 100%; height: auto; display: block; overflow: visible; }
+.wv-worm text { font-size: 12px; fill: var(--muted); }
+.wv-key { display: flex; flex-wrap: wrap; gap: var(--s3); font-size: var(--fs-xs); color: var(--muted); margin-top: var(--s1); }
+.wv-key span { display: inline-flex; align-items: center; gap: 6px; }
+.wv-key i { width: 16px; height: 0; border-top: 3px solid var(--accent); }
+.wv-key i.them { border-color: var(--muted); }
+.wv-key i.exp { border-top: 2px dashed var(--accent); }
+.wv-tl { position: relative; margin: 0; padding-left: 22px; }
+.wv-tl::before { content: ""; position: absolute; left: 7px; top: 8px; bottom: 8px; width: 2px; background: var(--line); }
+.wv-win { position: relative; }
+.wv-win::before { content: ""; position: absolute; left: -22px; top: 18px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 3px solid var(--t); }
+.wv-win > .card { margin: 0 0 var(--s3); }
+.wv-wh { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
+.wv-wh b { font-size: var(--fs-m); }
+.wv-duel { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s2); margin: var(--s2) 0; font-size: var(--fs-s); }
+.wv-duel .net { font-weight: 800; color: var(--t); }
+.wv-beat { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 2px var(--s2); align-items: start; padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.wv-beat .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--t); margin-top: 7px; }
+.wv-beat .who { font-size: var(--fs-s); font-weight: 700; }
+.wv-beat .who small { font-weight: 600; color: var(--muted); font-size: var(--fs-xs); }
+.wv-beat .p { font-size: var(--fs-m); font-weight: 800; color: var(--t); }
+.wv-beat .what { grid-column: 2 / -1; font-size: var(--fs-s); color: var(--ink); line-height: 1.4; }
+.wv-beat .chips { margin: 0 0 4px; }
+.wv-pill { display: inline-block; font-size: var(--fs-xs); font-weight: 700; line-height: 1.5; padding: 1px 7px; border-radius: 6px; background: var(--tb); color: var(--t); }
+.wv-quiet { font-size: var(--fs-s); color: var(--muted); padding-top: var(--s2); border-top: 1px solid var(--line); line-height: 1.4; }
+.wv-win details.plain > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: var(--fs-s); font-weight: 700; color: var(--accent); border-top: 1px solid var(--line); }
+.wv-mb { padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.wv-mb:first-of-type { border-top: 0; }
+.wv-mb .top { display: flex; justify-content: space-between; font-size: var(--fs-s); font-weight: 700; }
+.wv-mb .track { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin: 6px 0 4px; gap: 2px; }
+.wv-mb .track i { flex: 1; background: var(--good); }
+.wv-mb .track i.x { background: var(--bad); background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgba(255, 255, 255, .45) 3px 5px); }
+.wv-calls .item { font-size: var(--fs-s); }
+#wrap .wv-prev .card { box-shadow: none; }
 </style>
 </head>
 <body>
@@ -2053,10 +2100,160 @@ function weekSoFar(b) {
     <table class="mini"><tr><th>Player</th><th class="num">Proj</th><th class="num">Scored</th><th class="num">±</th></tr>${rows}</table></section>`;
 }
 
+// ---- Wrap during a week under way (board.wrap.live, scripts/wrap_live.py; owner, 7 Dec 2026) ------------------
+// "That whole page should only be about that week ... showcase the data of what happened and what metric hit."
+// The running score, then game by game in kickoff order, then what hit. Players still to play get one quiet
+// line: projections are This week's job. Marks never rely on colour: each verdict and stat carries its words.
+const WV_ARROW = { up: "▲", down: "▼" };
+const wvPill = p => {
+  if (p.state === "live") return ["wait", "Playing now"];
+  if (p.played === false) return ["under", "Didn't play"];
+  if (p.verdict === "over") return ["over", "Over our range"];
+  if (p.verdict === "under") return ["under", "Under our range"];
+  if (p.verdict === "hit") return ["hit", p.band === "middle" ? "On our number" : "In our range"];
+  return ["info", "No number from us"];
+};
+// A stat appears once per player: the mark names it (the stat that drove his week), the sentence carries the numbers.
+// Points allowed is the one stat where fewer is better, so its mark says so in words, not by arrow or colour alone.
+const wvStatName = s => s.k === "pts_allow" ? (s.gap === "down" ? "Fewer points allowed" : "More points allowed") : s.label;
+const wvNum = (v, fmt) => !isNum(v) ? "–" : fmt === "pct" ? Math.round(v * 100) + "%" : Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : (+v).toFixed(1);
+const wvMarks = p => {
+  const d = p.driver || {};
+  if (d.reason === "hurt") return [chip("Hurt in game", "bad")];
+  const s = (p.stats || []).find(x => x.k === d.k && x.gap);
+  return s ? [chip(`${WV_ARROW[s.gap]} ${esc(wvStatName(s))}`, (s.impact || 0) >= 0 ? "acc" : "down")] : [];
+};
+// The sentence beside the mark: the numbers only (the build's own sentence for a player hurt in the game).
+const wvWhy = p => {
+  const d = p.driver || {};
+  if (d.reason === "hurt") return d.why ? esc(d.why) : "";
+  const s = (p.stats || []).find(x => x.k === d.k);
+  return s ? `${wvNum(s.act, s.fmt)} against the ${wvNum(s.exp, s.fmt)} we expected.` : (d.why ? esc(d.why) : "");
+};
+// "Off: a, b, c, d and N more": the first four names, then how many more there are.
+const wvOff = (names, total) => names.length ? names.slice(0, 4).join(", ") + (total > 4 ? ` and ${total - 4} more` : "") : "";
+const wvSeen = p => (p.state === "final" || p.state === "live") && p.pts != null;
+const wvGap = p => p.pre && isNum(p.pre.exp_pts) ? Math.abs(p.pts - p.pre.exp_pts) : -1;
+const wvBeat = p => {
+  const [tone, label] = wvPill(p);
+  const why = wvWhy(p);
+  return `<div class="wv-beat wv-${tone}"><i class="dot"></i><span class="who">${esc(p.name)} <small>${esc(p.pos)}${p.started ? "" : " · bench"}</small></span>
+    <span class="p num">${n1(p.pts)}</span>
+    <span class="what"><span class="chips"><span class="wv-pill">${label}</span>${wvMarks(p).join("")}</span>${why}</span></div>`;
+};
+// The running score by kickoff window: you, them, and our number for you (dashed).
+function wvWorm(wins, M) {
+  const pts = [{ t: "", me: 0, them: 0, exp: 0 }];
+  wins.forEach(w => pts.push({ t: String(w.name || w.label || "").split(" ")[0], me: w.state === "to come" ? null : w.cum_me, them: w.state === "to come" ? null : w.cum_them, exp: w.cum_me_exp }));
+  const W = 360, H = 150, padL = 4, padR = 30, padT = 10, padB = 22;
+  const top = Math.max(20, ...pts.map(p => Math.max(p.me || 0, p.them || 0, p.exp || 0)));
+  const ymax = Math.ceil(top * 1.08 / 40) * 40, ticks = [0, 1, 2, 3].map(i => Math.round(ymax * i / 3));
+  const X = i => padL + (W - padL - padR) * i / Math.max(1, pts.length - 1), Y = v => padT + (H - padT - padB) * (1 - v / ymax);
+  const line = k => pts.map((p, i) => p[k] == null ? null : [X(i), Y(p[k])]).filter(Boolean).map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join(" ");
+  let lastI = 0; pts.forEach((p, i) => { if (p.me != null) lastI = i; });
+  const last = pts[lastI], tail = lastI < pts.length - 1 ? pts[pts.length - 1].exp - last.exp : 0;
+  const label = `Running score: you ${n1(M.me)}${isNum(M.them) ? `, them ${n1(M.them)}` : ""}`;
+  return `<div class="wv-worm"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
+    ${ticks.map(v => `<line x1="${padL}" x2="${W - padR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${W - padR + 4}" y="${Y(v) + 4}">${v}</text>`).join("")}
+    <path d="${line("exp")}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 4" opacity=".7"/>
+    <path d="${line("them")}" fill="none" stroke="var(--muted)" stroke-width="3" stroke-linejoin="round"/>
+    <path d="${line("me")}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="${X(lastI)}" cy="${Y(last.me)}" r="4" fill="var(--accent)"/>
+    ${tail > 0 ? `<line x1="${X(lastI)}" x2="${X(pts.length - 1)}" y1="${Y(last.me)}" y2="${Y(last.me + tail)}" stroke="var(--accent)" stroke-width="3" stroke-dasharray="1 5" stroke-linecap="round"/>` : ""}
+    ${pts.map((p, i) => i ? `<text x="${X(i)}" y="${H - 4}" text-anchor="${i === pts.length - 1 ? "end" : "middle"}">${esc(p.t)}</text>` : "").join("")}
+  </svg></div>
+  <div class="wv-key"><span><i></i>You</span><span><i class="them"></i>${esc(M.opponent || "Them")}</span><span><i class="exp"></i>Our number for you</span></div>`;
+}
+function wvWindow(w, mine, theirs) {
+  const state = w.state === "final" ? "final" : w.state === "to come" ? "to come" : "under way";
+  const toCome = w.state === "to come";
+  const started = mine.filter(p => p.started);
+  const beats = started.filter(p => wvSeen(p) && (p.state === "live" || p.played === false || p.driver || (p.verdict && p.verdict !== "hit") || !(p.pre && isNum(p.pre.exp_pts)))).sort((a, c) => wvGap(c) - wvGap(a));
+  const plain = started.filter(p => p.state === "final" && p.played !== false && p.pts != null && !beats.includes(p));
+  const bench = mine.filter(p => !p.started && wvSeen(p) && p.played !== false && (p.driver || p.verdict === "over" || p.verdict === "under")).sort((a, c) => wvGap(c) - wvGap(a));
+  const waiting = started.filter(p => p.state === "to come");
+  const dot = toCome ? "wait" : (w.me - w.me_exp >= 0 ? "hit" : "under");
+  const net = isNum(w.net) ? w.net : (w.me || 0) - (w.them || 0);
+  const duel = toCome ? "" : `<div class="wv-duel"><span>You <b class="num">${n1(w.me)}</b>${started.length ? ` <span class="meta">(we expected ${n1(w.me_exp)})</span>` : ""}</span>
+      <span class="net num">${net >= 0 ? "+" : "−"}${n1(Math.abs(net))}</span><span>Them <b class="num">${n1(w.them)}</b></span><span class="meta">${net >= 0 ? "for you" : "for them"}</span></div>`;
+  const first = beats.slice(0, 3), rest = beats.slice(3);
+  const more = rest.length || bench.length ? `<details class="plain"><summary><span>${rest.length ? `${rest.length} more starter${rest.length > 1 ? "s" : ""}` : ""}${rest.length && bench.length ? " and " : ""}${bench.length ? `${bench.length} on your bench` : ""}</span><span class="chev"></span></summary>${rest.map(wvBeat).join("")}${bench.map(wvBeat).join("")}</details>` : "";
+  const th = theirs.filter(p => wvSeen(p)).sort((a, c) => c.pts - a.pts);
+  return `<div class="wv-win wv-${dot}"><div class="card">
+    <div class="wv-wh"><b>${esc(w.name)}</b><span class="meta">${esc(w.label)} · ${state}</span></div>
+    ${duel}
+    ${started.length || !toCome ? "" : `<div class="meta">None of your starters.</div>`}
+    ${first.map(wvBeat).join("")}${more}
+    ${plain.length ? `<div class="wv-quiet">${plain.length} more starter${plain.length > 1 ? "s" : ""} in line with our number</div>` : ""}
+    ${waiting.length ? `<div class="wv-quiet"><b>Still to play:</b> ${waiting.map(p => esc(p.name)).join(", ")}</div>` : ""}
+    ${th.length ? `<div class="wv-quiet"><b>Theirs:</b> ${th.slice(0, 3).map(p => `${esc(p.name.split(" ").slice(1).join(" ") || p.name)} ${n1(p.pts)}`).join(", ")}${th.length > 3 ? ` and ${th.length - 3} more` : ""}</div>` : ""}
+  </div></div>`;
+}
+function wrapLive(L, prev, b) {
+  const M = L.matchup || {}, ps = L.players || [], wins = L.windows || [], med = L.median;
+  const key = p => p.window || p.kickoff_utc;
+  const mineBy = {}, theirsBy = {};
+  ps.forEach(p => (mineBy[key(p)] = mineBy[key(p)] || []).push(p));
+  (L.opponent_players || []).forEach(p => (theirsBy[key(p)] = theirsBy[key(p)] || []).push(p));
+  const prob = M.win_prob_now, left = (M.my_left || []).length, theirLeft = (M.their_left || []).length;
+  // The week's games are over and the block is kept (L.frozen) or finished: it reads as a result, not as live.
+  const over = !!L.frozen || (!left && !theirLeft && (M.state === "won" || M.state === "lost" || M.state === "tied"));
+  const headline = over && (M.state === "won" || M.state === "lost" || M.state === "tied") ? `Week ${esc(L.week)}: ${M.state === "tied" ? "tied" : M.state}` :
+    M.state === "won" ? "You won this one." : M.state === "lost" ? "You lost this one." : M.state === "tied" ? "A tie." :
+    M.state === "leading" ? (isNum(prob) && prob >= 0.99 ? "As good as won." : "Ahead, and still live.") :
+    M.state === "trailing" ? (isNum(prob) && prob <= 0.01 ? "As good as lost." : "Behind, and still live.") : M.state === "level" ? "Dead level." : "Week " + esc(L.week) + " under way.";
+  const odds = isNum(M.win_prob_before) ? (over ? `Before kickoff we gave you ${pct(M.win_prob_before)}.` : isNum(prob) ? `Before kickoff we gave you ${pct(M.win_prob_before)}; now ${pct(prob)}.` : "") : "";
+  const medLine = med && isNum(med.margin) ? `Median: ${kOrd(med.rank)} of ${med.teams}, ${n1(Math.abs(med.margin))} ${med.above ? "clear of" : "short of"} the cut${med.my_left && !over ? `, ${med.my_left} to play` : ""}.` : "";
+  const hero = `<section class="wv-lede"><div class="eyebrow">Week ${esc(L.week)}${M.opponent ? " · vs " + esc(M.opponent) : ""}${over || !(left + theirLeft) ? " · final" : ""}</div>
+    <h2>${headline}</h2>
+    <div class="sc">${n1(M.me)}${isNum(M.them) ? ` <small>– ${n1(M.them)}</small>` : ""}</div>
+    ${odds ? `<div class="meta">${odds}</div>` : ""}${medLine ? `<div class="meta">${medLine}</div>` : ""}
+    ${over || (b && b.generated_at && short(L.as_of) === short(b.generated_at)) ? "" : `<div class="meta">Scores as of ${esc(short(L.as_of))}.</div>`}
+    ${wins.length ? wvWorm(wins, M) : ""}</section>`;
+  const game = wins.length ? `<div class="sec">Game by game</div><h2 class="sr">Game by game</h2><div class="wv-tl">${wins.map(w => wvWindow(w, mineBy[w.key] || [], theirsBy[w.key] || [])).join("")}</div>` : "";
+  // What hit: the range check, then each stat, over my starters who played in finished games.
+  const rows = [];
+  const R = L.range_hits || {};
+  if (R.n) {
+    const off = ps.filter(p => p.started && p.played !== false && (p.verdict === "over" || p.verdict === "under")).map(p => `${esc(p.name)} ${p.verdict === "over" ? "over" : "under"}`);
+    rows.push({ label: "In our range", hit: R.hit, n: R.n, off: wvOff(off, off.length) });
+  }
+  // A stat's names are those not already marked on a beat above: the driver of a player's week carries its mark there.
+  const driverOf = {}; ps.forEach(p => { if (p.driver && p.driver.reason !== "hurt") driverOf[p.id] = p.driver.k; });
+  (L.metrics || []).filter(m => m.n).forEach(m => {
+    const rest = (m.misses || []).filter(x => driverOf[x.id] !== m.k);
+    const total = (m.misses || []).length ? (isNum(m.miss_n) ? m.miss_n : m.misses.length) - ((m.misses || []).length - rest.length) : 0;
+    rows.push({ label: m.label, hit: m.hit, n: m.n, off: wvOff(rest.map(x => `${esc(x.name)} ${m.k === "pts_allow" ? (x.gap === "down" ? "fewer" : "more") : (WV_ARROW[x.gap] || "")}`), Math.max(total, rest.length)) });
+  });
+  const hit = rows.length ? `<section class="card" id="wrap-hit"><div class="ch"><h2>What hit</h2><span class="meta">▲ above, ▼ below what we expected; fewer points allowed is good</span></div>${rows.map(r =>
+    `<div class="wv-mb"><div class="top"><span>${esc(r.label)}</span><span class="num">${r.hit} of ${r.n}</span></div>
+      <div class="track" aria-hidden="true">${Array.from({ length: r.n }, (_, i) => `<i class="${i < r.hit ? "" : "x"}"></i>`).join("")}</div>
+      ${r.off ? `<div class="meta">Off: ${r.off}</div>` : ""}</div>`).join("")}</section>` : "";
+  // Your calls: the starters I picked over what we suggested, what each was worth.
+  const LU = L.lineup || {}, ch = (LU.changes || []).filter(c => c.started_name);
+  const calls = LU.known && ch.length ? `<section class="card wv-calls" id="wrap-calls"><div class="ch"><h2>Your calls</h2><span class="meta">against the lineup we'd set</span></div>
+    ${isNum(LU.net) && LU.net !== 0 ? `<p>${LU.net > 0 ? `Your changes beat ours by ${n1(LU.net)}.` : `Ours would have beaten yours by ${n1(-LU.net)}.`}</p>` : ""}
+    ${ch.map(c => `<div class="item"><b>${esc(c.started_name)}</b> over ${esc(c.instead_of_name || "our pick")}${isNum(c.gain) ? ` <span class="chip ${c.gain >= 0 ? "up" : "down"}">${c.gain >= 0 ? "+" : "−"}${n1(Math.abs(c.gain))}</span>` : ` <span class="meta">still to play</span>`}</div>`).join("")}</section>` : "";
+  note("Wrap", "During a week under way the Wrap is about that week. Scores are Sleeper's league scoring; what we expected is the number the board showed before each game kicked off. A player is on our number inside the middle half of his range, in range between the 10th and 90th percentile, and over or under it beyond. About one in five lands outside; that is the range working, not the model failing. ▲/▼ mark a stat clearly above or below what we expected (snaps 10 points, targets and carries 30%, yards 30%, touchdowns 1).");
+  // The finished review of this very week rides along as "Week N review"; before it is ready, last week's wrap.
+  const sameWeek = prev && prev.week === L.week;
+  const prevFold = prev ? fold(sameWeek ? `Week ${esc(prev.week)} review` : `Week ${esc(prev.week)} wrap`, prev.lineup && prev.lineup.result && !sameWeek ? `You ${esc(prev.lineup.result)}` : sameWeek ? "from the published stats" : "last week", `<div class="wv-prev">${wrapBody(prev, b)}</div>`) : "";
+  return hero + game + hit + calls + prevFold;
+}
+
 function renderWrap(w, b) {
   const el = document.getElementById("wrap");
+  // From a week's first kickoff the Wrap is that week (board.wrap.live); last week's wrap stays one fold away.
+  if (w && w.live) { el.innerHTML = wrapLive(w.live, w.prev, b); return; }
   const soFar = weekSoFar(b);
   if (!w) { el.innerHTML = soFar + `<section class="card"><h2>Weekly wrap</h2><p class="empty">No wrap yet: it appears once a week's last game is over.</p></section>`; return; }
+  el.innerHTML = soFar + wrapBody(w, b);
+}
+
+// The finished week's wrap, whichever shape board.wrap has.
+const finishedWrap = b => { const w = b && b.wrap; return w && w.live ? (w.prev || null) : (w || null); };
+
+function wrapBody(w, b) {
   const L = w.lineup || {};
   const won = L.result === "won", lost = L.result === "lost";
   const opp = L.opponent || "your opponent";
@@ -2149,7 +2346,7 @@ function renderWrap(w, b) {
       <div class="meta">Up to ~${i.ceiling_pct}% better if half of it were fixed (a ceiling, not a measurement).</div></div>`).join("");
   note("Wrap", w.control ? "Model suggestions: accuracy change = how much less error (% of the current model's) the change would have had, re-run week by week on games it hadn't seen, on exactly the same players; recommended only when better by more than 2 standard errors (and 0.5%+) over the season so far and not worse over the last 4 weeks." : "");
   const errs = Object.entries(w.accuracy || {}).map(([pos, a]) => `<tr><td>${esc(pos)}</td><td class="num">${a.n}</td><td class="num">${n1(a.board_mae)}</td></tr>`).join("");
-  el.innerHTML = soFar + head + review + tiles
+  return head + review + tiles
     + `<div class="sec">Model check</div>`
     + (misses ? fold("Biggest misses league-wide", `${(w.biggest_misses || []).length} players`, misses) : "")
     + fold("Error this week", reasons ? "by cause" : "", `${errs ? `<table class="mini"><tr><th>Pos</th><th>Players</th><th>Error a player</th></tr>${errs}</table>` : ""}${reasons ? `<h3>Where the error came from</h3>${reasons}` : ""}`)
@@ -2330,7 +2527,7 @@ function renderAbout(b) {
   const accRows = A && A.positions ? Object.entries(A.positions).sort(([a], [c]) => (POS_ORDER[a] ?? 9) - (POS_ORDER[c] ?? 9)).map(([pos, a]) =>
     `<tr><td>${esc(pos)}${a.uses_sleeper ? ' <span class="meta">Sleeper as is</span>' : ""}</td><td class="num">${n2(a.ours_mae)}</td><td class="num">${n2(a.sleeper_mae)}</td><td class="num">${pctCell(isNum(a.own_model_pct) ? a.own_model_pct : a.own_pct_better)}</td><td class="num">${pctCell(a.own_model_pct_pooled)}</td><td class="num">${a.n ?? "–"}</td></tr>`).join("") : "";
   const accNotes = A && A.positions ? Object.keys(A.positions).map(p => accNote(p, A)).filter(Boolean) : [];
-  const W = b.wrap && b.wrap.accuracy ? Object.entries(b.wrap.accuracy).map(([pos, a]) => `<tr><td>${esc(pos)}</td><td class="num">${a.n}</td><td class="num">${n1(a.board_mae)}</td><td class="num">${n1(a.sleeper_mae)}</td></tr>`).join("") : "";
+  const fw = finishedWrap(b), W = fw && fw.accuracy ? Object.entries(fw.accuracy).map(([pos, a]) => `<tr><td>${esc(pos)}</td><td class="num">${a.n}</td><td class="num">${n1(a.board_mae)}</td><td class="num">${n1(a.sleeper_mae)}</td></tr>`).join("") : "";
   const bench = accRows || W ? `<section class="card about" id="benchmark"><h2>Accuracy against Sleeper</h2>
       <p>The only place Sleeper's projection shows: it's the benchmark to beat. Average points error a player (lower is better). Ours = the live design per position; own = our projection with no Sleeper input (+ = ours better).</p>
       ${accRows ? `<h3>${A.season ? esc(A.season) : ""}${A.weeks ? " Weeks " + esc(A.weeks) : ""}</h3><table class="mini"><tr><th>Pos</th><th>Ours</th><th>Sleeper</th><th>Own vs Slp</th><th>Own 21–26</th><th>n</th></tr>${accRows}</table>

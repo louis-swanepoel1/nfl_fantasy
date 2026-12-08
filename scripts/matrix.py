@@ -1469,6 +1469,9 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
             "practice": r.get("practice"), "depth_rank": r.get("depth_rank"), "wind": r.get("wind"),
             "wind_dir_deg": r.get("wind_dir_deg"),
             "committee": r.get("committee"), "coach": r.get("coach"),
+            # Expected volume, known before kickoff: the live Wrap's "got vs expected" (scripts/wrap_live.py).
+            "vol": {"snap": r.get("snap4"), "tgt": r.get("exp_targets"), "car": r.get("om_xcar"),
+                    "td": r.get("om_td")},
         }
         if r.get("p_basis"):
             out[r["sleeper_id"]]["p_basis"] = r["p_basis"]    # hurt_this_week: the chance's source

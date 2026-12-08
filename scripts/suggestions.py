@@ -1176,8 +1176,14 @@ def league_keepers(b: dict) -> list[dict]:
 # ---------------------------------------------------------------------------
 # Wrap
 # ---------------------------------------------------------------------------
+def _finished_wrap(b: dict) -> dict | None:
+    """The finished week's wrap: board["wrap"] itself, or its "prev" during a week under way."""
+    import wrap_live
+    return wrap_live.finished(b.get("wrap"))
+
+
 def wrap_result(b: dict) -> list[dict]:
-    w = b.get("wrap") or {}
+    w = _finished_wrap(b) or {}
     L = w.get("lineup") or {}
     bench = num(L.get("left_on_bench"))
     if bench is None or L.get("started_points") is None:
@@ -1207,7 +1213,7 @@ def wrap_result(b: dict) -> list[dict]:
 
 def wrap_lesson(b: dict) -> list[dict]:
     """The biggest miss among my starters with something to watch, by the size of the miss."""
-    w = b.get("wrap") or {}
+    w = _finished_wrap(b) or {}
     rows = [p for p in w.get("players") or [] if p.get("started") and (p.get("lesson") or {}).get("watch")
             and num((p.get("lesson") or {}).get("miss")) is not None]
     if not rows:
@@ -1225,7 +1231,7 @@ def wrap_lesson(b: dict) -> list[dict]:
 
 
 def wrap_challengers(b: dict) -> list[dict]:
-    c = (b.get("wrap") or {}).get("challengers") or {}
+    c = (_finished_wrap(b) or {}).get("challengers") or {}
     out = []
     for p in c.get("promotions") or []:
         # the promotion's own line (challengers.run, protocol.promotion_text): the path and the
@@ -1242,7 +1248,7 @@ def wrap_challengers(b: dict) -> list[dict]:
         out.append(item(f"On watch: {r.get('challenger')} at {r.get('pos')}",
                         f"{num(r.get('pooled_pct')) or 0:+.2f}% over 2021-26 (z {num(r.get('pooled_z')) or 0:.2f});"
                         f" promotion needs over 2 SE. Re-run at season end", 3, "watch"))
-    warn = ((b.get("wrap") or {}).get("scorecard") or {}).get("warnings") or []
+    warn = ((_finished_wrap(b) or {}).get("scorecard") or {}).get("warnings") or []
     if warn and not out:
         x = warn[0]
         out.append(item(f"Scorecard: {x.get('pos')} projections run off", x.get("message") or "", 3, "scorecard"))
