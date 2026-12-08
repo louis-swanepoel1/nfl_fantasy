@@ -90,3 +90,30 @@ I ran `gather` + `build_board` on live data with `FAST_BUILD=1` and the ledger b
 - Locked numbers: the ledger's suggestion over the board's current one; my expectation from the board row's pre-kickoff mean, never the values' later mean; the published range judges the verdict.
 - Soft failure: a stat-line fetch failure leaves a warning, and the block builds on points only; a broken block keeps the finished wrap and warns; nothing is fetched before kickoff.
 - Breaks that fail a test (mutation run): switch on the last kickoff, `>=` at the ceiling or `<=` at the floor, no direction rule, driver by raw gap, hurt without a listing, bench counted, the board's suggestion for a locked player, window expectation dropped, no try around the fetch, switch ignoring the clock.
+
+## Review follow-ups (8 Dec 2026)
+Applies the independent review's design points (`reports/wrap_live_review.md`). Culture rule: only the few stats that changed the result; never a number twice.
+
+**What `board.wrap` holds at each clock** (`wrap_live.attach`, `frozen_week`, `review_ready`)
+- Before the week's first kickoff: the finished week's wrap, old shape.
+- Mid-week, live: `{season, week: N, live, prev: week N-1's wrap}`. Each build also keeps the block in `.cache/wrap_live_{season}_{week}_{roster}.json` (one per team).
+- After the last game + 4 h (the board is on N+1, no week under way), review not ready: `{week: N, live: <cached block> + frozen: true, prev: what prev was (week N-1's wrap)}`. No block cached: the finished wrap stands, old shape.
+- After the review is ready (it is week N's, has its result, and at least `REVIEW_MIN_SHARE` 50% of my starters have a player review, since the box score lags a day): same, with `prev` = week N's review. Last week's wrap is gone.
+- From week N+1's first kickoff: `{week: N+1, live, prev: week N's review}`; the frozen block is no longer read.
+- The frozen block is read from the cache (cheap on the fast path), not rebuilt. It is the last live build before the roll; a build gap near the end could leave it with a game not final (`live.over` says whether everything was).
+
+**Build side** (`scripts/wrap_live.py`; `build_board.py` and `wrap_week` untouched: `frozen_week` is its own pure function)
+- Starter who didn't play: no verdict or band, not in `range_hits`. Without any stat lines (fetch failed) `played` is null (unknown), so the range check still runs and the page doesn't say "Didn't play".
+- What hit publishes a stat only with `WHAT_HIT_MIN_N` = 3 players, or when one miss drove it: his driver is that stat and its `impact` is `DRIVE_IMPACT` = 6 points or more. A player hurt in his game (`hurt`) is counted once, under the range check, not in any stat.
+- `metrics[].miss_n` is the full count of misses (misses are already complete); misses carry `impact`.
+
+**Page** (`index.html`, Wrap code only)
+- One mark per player: the driver's stat (the second chip is gone); the sentence carries only the numbers ("2 against the 0.3 we expected."). What hit's Off lists names only for players whose driver isn't that stat (chosen over dropping names, which would leave "0 of 2" unexplained). The range check keeps its names.
+- "Scores as of" dropped when it equals the header's Updated to the minute, and when the week is over. "As expected:" names replaced by a count: "N more starters in line with our number".
+- DEF points allowed: chip reads "Fewer/More points allowed"; the Off list says fewer/more; the legend adds "fewer points allowed is good".
+- "Off: a, b, c, d and N more".
+- Frozen block: "Week 13: won", the score once, "Before kickoff we gave you 39%." (no "now"), no "to play", eyebrow "final"; the fold reads "Week N review" when the review is that week's, else "Week M wrap".
+
+**Left alone, as asked:** the Suggestions strip above the Wrap still reads the finished wrap, so in a live week it still shows last week's lines (`suggestions.py`, another agent). `wrap_live.state` keeps its own 3h30 clock (the shared `gameclock.py` is on another branch); a new roll clock is not added: the roll uses the existing 4 h of `pick_week`/`wrap_week`.
+
+**Tests:** `tests/test_wrap_live.py` (43): Roll (each clock), WhatHit, didn't play; `tests/test_page.py`: frozen result, review pending, repeats cut, live. Breaks that failed a test, then restored: no verdict guard for DNP, min n 3 to 1, hurt counted in stats, driving-miss rule dropped, roll clock 4 h to 0, frozen branch off, review always used, review share 0, frozen flag missing, "and N more" dropped, Off total, Off driver filter, "Scores as of" always, review label, result headline, points-allowed wording.
