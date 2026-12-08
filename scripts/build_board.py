@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import gameclock  # noqa: E402
 import league_boards as LB  # noqa: E402
 from display import LEDGER_BOARD, page_board, public_board  # noqa: E402
 from model import Ctx, Inputs, build_board  # noqa: E402
@@ -23,20 +24,20 @@ from sources import FIRST_SEASON, ROOT, Fetcher, kickoff_utc  # noqa: E402
 
 
 def pick_week(schedule: list[dict], now: datetime) -> int:
-    """The earliest week that still has a game starting within the last 4 hours
-    or later. So the board flips to next week once Monday night is over."""
-    future = [int(g["week"]) for g in schedule if kickoff_utc(g) > now - timedelta(hours=4)]
-    return min(future) if future else max(int(g["week"]) for g in schedule)
+    """The week a build serves (gameclock.roll_week): flips to next week once Monday night is over."""
+    return gameclock.roll_week(schedule, now)
 
 
 def last_finished_week(schedule: list[dict], now: datetime) -> int | None:
-    """The latest week whose last game kicked off more than 4 hours ago."""
-    last = {}
-    for g in schedule:
-        w = int(g["week"])
-        last[w] = max(last.get(w, kickoff_utc(g)), kickoff_utc(g))
-    done = [w for w, ko in last.items() if ko + timedelta(hours=4) < now]
-    return max(done) if done else None
+    """The latest week whose games are all final (gameclock.last_finished_week)."""
+    return gameclock.last_finished_week(schedule, now)
+
+
+def with_clock(board: dict, inputs: Inputs) -> dict:
+    """The board with `board.clock` (gameclock.board_clock): build time, week, kickoffs, game length."""
+    board["clock"] = gameclock.board_clock(inputs.schedule, inputs.season, board.get("week", inputs.week),
+                                           inputs.now or datetime.now(timezone.utc))
+    return board
 
 
 def league_claims(f: Fetcher, league_id: str, current_season: int) -> tuple[list[dict], list[dict]]:
@@ -263,7 +264,7 @@ def main() -> None:
     base_warnings = list(inputs.warnings)
     inputs.all_teams = others > 0
     ctx = Ctx(inputs)
-    board = build_board(inputs, ctx)
+    board = with_clock(build_board(inputs, ctx), inputs)
     out.parent.mkdir(parents=True, exist_ok=True)
     # Published: no weights or factor contributions (owner, 5 Dec 2026; display.public_board). The
     # ledger's copy beside it keeps them for grading and is never deployed (board.yml copies only
@@ -285,7 +286,8 @@ def main() -> None:
     status = {}
     try:
         LB.write_board(board, inputs.roster_id, boards_dir, LB.STORE)
-        status = LB.build_others(inputs, ctx, boards_dir, inputs.roster_id, base_warnings, others)
+        status = LB.build_others(inputs, ctx, boards_dir, inputs.roster_id, base_warnings, others,
+                                  build=lambda i, c: with_clock(build_board(i, c), i))
     except Exception as e:  # noqa: BLE001
         print(f"other teams' boards skipped: {type(e).__name__}: {e}")
     try:
