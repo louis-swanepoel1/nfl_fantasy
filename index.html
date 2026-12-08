@@ -2109,18 +2109,30 @@ const wvPill = p => {
   if (p.verdict === "hit") return ["hit", p.band === "middle" ? "On our number" : "In our range"];
   return ["info", "No number from us"];
 };
-// A stat chip is a mark and a name; the sentence beside it carries the numbers.
+// A stat appears once per player: the mark names it (the stat that drove his week), the sentence carries the numbers.
+// Points allowed is the one stat where fewer is better, so its mark says so in words, not by arrow or colour alone.
+const wvStatName = s => s.k === "pts_allow" ? (s.gap === "down" ? "Fewer points allowed" : "More points allowed") : s.label;
+const wvNum = (v, fmt) => !isNum(v) ? "–" : fmt === "pct" ? Math.round(v * 100) + "%" : Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : (+v).toFixed(1);
 const wvMarks = p => {
   const d = p.driver || {};
   if (d.reason === "hurt") return [chip("Hurt in game", "bad")];
-  const gs = (p.stats || []).filter(s => s.gap).sort((a, c) => (c.k === d.k) - (a.k === d.k) || Math.abs(c.impact || 0) - Math.abs(a.impact || 0)).slice(0, 2);
-  return gs.map(s => chip(`${WV_ARROW[s.gap]} ${esc(s.label)}`, (s.impact || 0) >= 0 ? "acc" : "down"));
+  const s = (p.stats || []).find(x => x.k === d.k && x.gap);
+  return s ? [chip(`${WV_ARROW[s.gap]} ${esc(wvStatName(s))}`, (s.impact || 0) >= 0 ? "acc" : "down")] : [];
 };
+// The sentence beside the mark: the numbers only (the build's own sentence for a player hurt in the game).
+const wvWhy = p => {
+  const d = p.driver || {};
+  if (d.reason === "hurt") return d.why ? esc(d.why) : "";
+  const s = (p.stats || []).find(x => x.k === d.k);
+  return s ? `${wvNum(s.act, s.fmt)} against the ${wvNum(s.exp, s.fmt)} we expected.` : (d.why ? esc(d.why) : "");
+};
+// "Off: a, b, c, d and N more": the first four names, then how many more there are.
+const wvOff = (names, total) => names.length ? names.slice(0, 4).join(", ") + (total > 4 ? ` and ${total - 4} more` : "") : "";
 const wvSeen = p => (p.state === "final" || p.state === "live") && p.pts != null;
 const wvGap = p => p.pre && isNum(p.pre.exp_pts) ? Math.abs(p.pts - p.pre.exp_pts) : -1;
 const wvBeat = p => {
   const [tone, label] = wvPill(p);
-  const why = p.driver && p.driver.why ? esc(p.driver.why) : "";
+  const why = wvWhy(p);
   return `<div class="wv-beat wv-${tone}"><i class="dot"></i><span class="who">${esc(p.name)} <small>${esc(p.pos)}${p.started ? "" : " · bench"}</small></span>
     <span class="p num">${n1(p.pts)}</span>
     <span class="what"><span class="chips"><span class="wv-pill">${label}</span>${wvMarks(p).join("")}</span>${why}</span></div>`;
@@ -2168,7 +2180,7 @@ function wvWindow(w, mine, theirs) {
     ${duel}
     ${started.length || !toCome ? "" : `<div class="meta">None of your starters.</div>`}
     ${first.map(wvBeat).join("")}${more}
-    ${plain.length ? `<div class="wv-quiet"><b>As expected:</b> ${plain.map(p => `${esc(p.name.split(" ").slice(1).join(" ") || p.name)} ${n1(p.pts)}`).join(", ")}</div>` : ""}
+    ${plain.length ? `<div class="wv-quiet">${plain.length} more starter${plain.length > 1 ? "s" : ""} in line with our number</div>` : ""}
     ${waiting.length ? `<div class="wv-quiet"><b>Still to play:</b> ${waiting.map(p => esc(p.name)).join(", ")}</div>` : ""}
     ${th.length ? `<div class="wv-quiet"><b>Theirs:</b> ${th.slice(0, 3).map(p => `${esc(p.name.split(" ").slice(1).join(" ") || p.name)} ${n1(p.pts)}`).join(", ")}${th.length > 3 ? ` and ${th.length - 3} more` : ""}</div>` : ""}
   </div></div>`;
@@ -2180,28 +2192,36 @@ function wrapLive(L, prev, b) {
   ps.forEach(p => (mineBy[key(p)] = mineBy[key(p)] || []).push(p));
   (L.opponent_players || []).forEach(p => (theirsBy[key(p)] = theirsBy[key(p)] || []).push(p));
   const prob = M.win_prob_now, left = (M.my_left || []).length, theirLeft = (M.their_left || []).length;
-  const headline = M.state === "won" ? "You won this one." : M.state === "lost" ? "You lost this one." : M.state === "tied" ? "A tie." :
+  // The week's games are over and the block is kept (L.frozen) or finished: it reads as a result, not as live.
+  const over = !!L.frozen || (!left && !theirLeft && (M.state === "won" || M.state === "lost" || M.state === "tied"));
+  const headline = over && (M.state === "won" || M.state === "lost" || M.state === "tied") ? `Week ${esc(L.week)}: ${M.state === "tied" ? "tied" : M.state}` :
+    M.state === "won" ? "You won this one." : M.state === "lost" ? "You lost this one." : M.state === "tied" ? "A tie." :
     M.state === "leading" ? (isNum(prob) && prob >= 0.99 ? "As good as won." : "Ahead, and still live.") :
     M.state === "trailing" ? (isNum(prob) && prob <= 0.01 ? "As good as lost." : "Behind, and still live.") : M.state === "level" ? "Dead level." : "Week " + esc(L.week) + " under way.";
-  const odds = isNum(M.win_prob_before) && isNum(prob) ? `Before kickoff we gave you ${pct(M.win_prob_before)}; now ${pct(prob)}.` : "";
+  const odds = isNum(M.win_prob_before) ? (over ? `Before kickoff we gave you ${pct(M.win_prob_before)}.` : isNum(prob) ? `Before kickoff we gave you ${pct(M.win_prob_before)}; now ${pct(prob)}.` : "") : "";
   const medLine = med && isNum(med.margin) ? `Median: ${kOrd(med.rank)} of ${med.teams}, ${n1(Math.abs(med.margin))} ${med.above ? "clear of" : "short of"} the cut${med.my_left ? `, ${med.my_left} to play` : ""}.` : "";
-  const hero = `<section class="wv-lede"><div class="eyebrow">Week ${esc(L.week)}${M.opponent ? " · vs " + esc(M.opponent) : ""}${left + theirLeft ? "" : " · final"}</div>
+  const hero = `<section class="wv-lede"><div class="eyebrow">Week ${esc(L.week)}${M.opponent ? " · vs " + esc(M.opponent) : ""}${over || !(left + theirLeft) ? " · final" : ""}</div>
     <h2>${headline}</h2>
     <div class="sc">${n1(M.me)}${isNum(M.them) ? ` <small>– ${n1(M.them)}</small>` : ""}</div>
     ${odds ? `<div class="meta">${odds}</div>` : ""}${medLine ? `<div class="meta">${medLine}</div>` : ""}
-    <div class="meta">Scores as of ${esc(short(L.as_of))}.</div>
+    ${over || (b && b.generated_at && short(L.as_of) === short(b.generated_at)) ? "" : `<div class="meta">Scores as of ${esc(short(L.as_of))}.</div>`}
     ${wins.length ? wvWorm(wins, M) : ""}</section>`;
   const game = wins.length ? `<div class="sec">Game by game</div><h2 class="sr">Game by game</h2><div class="wv-tl">${wins.map(w => wvWindow(w, mineBy[w.key] || [], theirsBy[w.key] || [])).join("")}</div>` : "";
   // What hit: the range check, then each stat, over my starters who played in finished games.
   const rows = [];
   const R = L.range_hits || {};
   if (R.n) {
-    const off = ps.filter(p => p.started && (p.verdict === "over" || p.verdict === "under")).map(p => `${esc(p.name)} ${p.verdict === "over" ? "over" : "under"}`);
-    rows.push({ label: "In our range", hit: R.hit, n: R.n, off: off.join(", ") });
+    const off = ps.filter(p => p.started && p.played !== false && (p.verdict === "over" || p.verdict === "under")).map(p => `${esc(p.name)} ${p.verdict === "over" ? "over" : "under"}`);
+    rows.push({ label: "In our range", hit: R.hit, n: R.n, off: wvOff(off, off.length) });
   }
-  (L.metrics || []).filter(m => m.n).forEach(m => rows.push({ label: m.label, hit: m.hit, n: m.n,
-    off: (m.misses || []).slice(0, 4).map(x => `${esc(x.name)} ${WV_ARROW[x.gap] || ""}`).join(", ") }));
-  const hit = rows.length ? `<section class="card" id="wrap-hit"><div class="ch"><h2>What hit</h2><span class="meta">▲ above, ▼ below what we expected</span></div>${rows.map(r =>
+  // A stat's names are those not already marked on a beat above: the driver of a player's week carries its mark there.
+  const driverOf = {}; ps.forEach(p => { if (p.driver && p.driver.reason !== "hurt") driverOf[p.id] = p.driver.k; });
+  (L.metrics || []).filter(m => m.n).forEach(m => {
+    const rest = (m.misses || []).filter(x => driverOf[x.id] !== m.k);
+    const total = (m.misses || []).length ? (isNum(m.miss_n) ? m.miss_n : m.misses.length) - ((m.misses || []).length - rest.length) : 0;
+    rows.push({ label: m.label, hit: m.hit, n: m.n, off: wvOff(rest.map(x => `${esc(x.name)} ${m.k === "pts_allow" ? (x.gap === "down" ? "fewer" : "more") : (WV_ARROW[x.gap] || "")}`), Math.max(total, rest.length)) });
+  });
+  const hit = rows.length ? `<section class="card" id="wrap-hit"><div class="ch"><h2>What hit</h2><span class="meta">▲ above, ▼ below what we expected; fewer points allowed is good</span></div>${rows.map(r =>
     `<div class="wv-mb"><div class="top"><span>${esc(r.label)}</span><span class="num">${r.hit} of ${r.n}</span></div>
       <div class="track" aria-hidden="true">${Array.from({ length: r.n }, (_, i) => `<i class="${i < r.hit ? "" : "x"}"></i>`).join("")}</div>
       ${r.off ? `<div class="meta">Off: ${r.off}</div>` : ""}</div>`).join("")}</section>` : "";
@@ -2211,7 +2231,9 @@ function wrapLive(L, prev, b) {
     ${isNum(LU.net) && LU.net !== 0 ? `<p>${LU.net > 0 ? `Your changes beat ours by ${n1(LU.net)}.` : `Ours would have beaten yours by ${n1(-LU.net)}.`}</p>` : ""}
     ${ch.map(c => `<div class="item"><b>${esc(c.started_name)}</b> over ${esc(c.instead_of_name || "our pick")}${isNum(c.gain) ? ` <span class="chip ${c.gain >= 0 ? "up" : "down"}">${c.gain >= 0 ? "+" : "−"}${n1(Math.abs(c.gain))}</span>` : ` <span class="meta">still to play</span>`}</div>`).join("")}</section>` : "";
   note("Wrap", "During a week under way the Wrap is about that week. Scores are Sleeper's league scoring; what we expected is the number the board showed before each game kicked off. A player is on our number inside the middle half of his range, in range between the 10th and 90th percentile, and over or under it beyond. About one in five lands outside; that is the range working, not the model failing. ▲/▼ mark a stat clearly above or below what we expected (snaps 10 points, targets and carries 30%, yards 30%, touchdowns 1).");
-  const prevFold = prev ? fold(`Week ${esc(prev.week)} wrap`, prev.lineup && prev.lineup.result ? `You ${esc(prev.lineup.result)}` : "last week", `<div class="wv-prev">${wrapBody(prev, b)}</div>`) : "";
+  // The finished review of this very week rides along as "Week N review"; before it is ready, last week's wrap.
+  const sameWeek = prev && prev.week === L.week;
+  const prevFold = prev ? fold(sameWeek ? `Week ${esc(prev.week)} review` : `Week ${esc(prev.week)} wrap`, prev.lineup && prev.lineup.result && !sameWeek ? `You ${esc(prev.lineup.result)}` : sameWeek ? "from the published stats" : "last week", `<div class="wv-prev">${wrapBody(prev, b)}</div>`) : "";
   return hero + game + hit + calls + prevFold;
 }
 
