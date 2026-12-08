@@ -425,3 +425,4 @@ Plan row as it stood before PR 68 merged (7 Dec 2026):
 | 8 | Matchup odds: every team's doubtful starter replaced by its best bench player when he sits (2 Dec row 11) | Odds | M | Medium–high on calibration | Queued |
 - [x] (built: CLAUDE.md culture section, index.html title; daily bundle, 7 Dec) **Site name and culture (owner, 7 Dec 2026).** The site is now "NFL Fantasy Nerd"; the culture paragraph leads CLAUDE.md.
 | 6 | WR on a QB change: starters still about 2.8 points high; test a WR QB lean on the sound path (§3 blend items) | Model | S | Medium (measured gap) | Queued |
+| 6 | WR on a QB change: starters still about 2.8 points high; test a WR QB lean on the sound path (§3 blend items) | Model | S | Medium (measured gap) | Built and reviewed (approve); in the 8 Dec PR (`reports/research_wr_qb_lean.md`) |
