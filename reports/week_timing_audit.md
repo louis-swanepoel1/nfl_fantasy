@@ -285,3 +285,29 @@ scripts/dev/timing_audit/run_moments.sh BOARDS_DIR OUT_DIR
 `league_sim.py`, `suggestions.py`, `coming.py` and `wrap*.py` have no game-length constant.
 
 **Tests:** `tests/test_gameclock.py` (12 tests, in `OFFLINE_TESTS`): states at kickoff − 1 s, kickoff, 3 h 30, 4 h − 1 s and 4 h; no game; a bye team; the last game and `week_over`; the week roll at MNF + 4 h; `roll_week` against the old 4-hour rule every 17 minutes over a week; `build_board` wrappers; `board.clock` shape; `board.clock` on a fixture build through `public_board` (kickoffs equal the schedule's, bye teams absent). Breaks checked, then restored: `<` → `<=` at the end of live (4 failures), 3 h 30 (5), `<` → `<=` at kickoff (1), kicked off `>=` → `>` (2), roll on kicked off instead of final (2), a team dropped from the kickoffs (2), `board.clock` not written (1).
+
+## J5 built (8 Dec 2026)
+
+`scripts/suggestions.py` only (plus `tests/test_suggestions.py`). The clock is `gameclock` (`GC.week_over`, `GC.kicked_off`, `GC.last_kickoff`, `GC.GAME_LENGTH`). `suggestions(board, now=None)`: `now` defaults to `board.clock.built`, else `generated_at`; the wall clock is never read.
+
+**Keys added or changed** (nothing removed; `players` unchanged on every item):
+- `expires_utc` on **every** item, in every tab (null: no expiry this week). Set after the rules run (`suggestions.expiry`):
+  - `lineup`, `late_swap`, `close_call`, `risk`: the earliest kickoff among the players it names, e.g. `"2026-11-29T18:00:00Z"`.
+  - waiver items with a `kickoff_utc` (claim, K/DEF stream): that kickoff (copy of `kickoff_utc`).
+  - `timing` ("Next waiver run"): `waivers.timing.next_run_utc`. `deadline`: `trades.accept_by_utc`, else `deadline_utc`.
+  - `matchup`: the week's last kickoff + 4 h, from `board.clock.kickoffs` (null without a clock).
+  - everything else, including `keeper_stash`, "Claim X in Thursday's run", `*_pivot`, offers, keepers, wrap, league: null.
+- `matchup_state` on the matchup item only: `projected | live | decided | over`.
+- Matchup item content (kind `matchup`, week tab) now follows the state:
+  - `projected`: unchanged ("Favoured vs X: 61% to win", "… projected").
+  - `live`: "Live vs X: 62% to win", why "41.2 scored; 5 of your starters still to play; <path>".
+  - `decided` (a starter's game has kicked off and the odds are 98%+ or 2%-): "Vs X: as good as won", priority 3.
+  - `over` (`GC.week_over` on `board.clock.kickoffs`): "Week 12 vs X is over" or, at 98%+/2%-, "Won Week 12 vs X"; why "Your starters scored N; the final score is in Sleeper". No "Favoured/Underdog/projected" in live, decided or over.
+
+**D4 rule:** expiry follows what the item is about, never a player it names. The audit's stash item has `expires_utc: null` and the same `players` as before. **D3 rule:** state from the clock and odds as above.
+
+**Tests** (`tests/test_suggestions.py`, classes `Expiry`, `MatchupState`; the Contract key set widened): lineup expiry at the earliest kickoff; stash null with its drop kicked off; waiver run and trade deadline expiry; no other kind expires; matchup before the first kickoff (and 99.5% before anything played is still projected), after a starter's kickoff, decided both ways, one second before and at the last game's final, `now` argument overrides the board's. Mutations checked and restored (7): decided removed, over removed, started check removed, stash made to expire, other kinds given an expiry, earliest to latest kickoff, +4 h dropped: each fails at least one test.
+
+**For the model.py / build job:** `model.build_board` calls `suggestions.suggestions(board)` before `build_board.board_with_clock` adds `board.clock`. At build time the suggestions therefore see no clock: the matchup's `expires_utc` is null and `over` can't fire (it is only reachable for a board re-run with a clock, which is fine for the live site since the build rolls the week when the last game is final). Fix: add `board["clock"]` before the suggestions hook (or call `suggestions(board, now)` after the clock). `decided`/`live` work today from `generated_at`. The board has no opponent kickoffs, so `live` starts at my first starter's kickoff, not the opponent's; the opponent's side shows only through `over` and the odds.
+
+**For the page job (J8):** switch `fresh()` to `expires_utc` (hide when `expires_utc <= now`; null never hides), drop the `players` guess; show `matchup_state` words for the hero; the page's hero still needs its own state until then.
