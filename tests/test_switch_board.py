@@ -414,7 +414,7 @@ class RuledOutInTheSims(unittest.TestCase):
             self.assertEqual(sim.board_player({**live, "injury": {"status": st}}, now)["p_play"], 0.0, st)
 
     def matchup(self, status, kickoffs=None):
-        board = {"team": {"roster_id": 1}, "generated_at": "2026-11-30T15:45:00Z",
+        board = {"team": {"roster_id": 1}, "generated_at": "2026-11-30T15:32:30Z",   # half of sim.PROGRESS_HOURS (3 h 05) into PHI-DAL
                  "players": [{"id": "0", "pos": "WR", "team": "KC", "opp": "BUF", "mean_pts": 12.0, "p_play": 1.0,
                               "kickoff_utc": "2026-11-30T18:00:00Z", "injury": {"status": None}}],
                  "lineup": [{"slot": "WR", "player_id": "0"}]}

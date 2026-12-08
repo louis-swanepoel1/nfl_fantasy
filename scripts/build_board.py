@@ -34,12 +34,10 @@ def last_finished_week(schedule: list[dict], now: datetime) -> int | None:
 
 
 def board_with_clock(inputs: Inputs, ctx: Ctx | None = None) -> dict:
-    """model.build_board plus `board.clock` (gameclock.board_clock): build time, week, each team's
-    kickoff, game length, last kickoff. Every team's board is built through this."""
-    board = build_board(inputs, ctx)
-    board["clock"] = gameclock.board_clock(inputs.schedule, inputs.season, board.get("week", inputs.week),
-                                           inputs.now or datetime.now(timezone.utc))
-    return board
+    """model.build_board, which writes `board.clock` (gameclock.board_clock: build time, week, each
+    team's kickoff, game length, last kickoff) before its suggestions run. Every team's board is
+    built through this."""
+    return build_board(inputs, ctx)
 
 
 def league_claims(f: Fetcher, league_id: str, current_season: int) -> tuple[list[dict], list[dict]]:

@@ -188,6 +188,15 @@ class MatchupState(unittest.TestCase):
         self.assertNotIn("projected", x["why"])
         self.assertNotRegex(x["text"], "Favoured|Underdog|Coin flip")
 
+    def test_live_from_the_opponents_first_kickoff(self):
+        # None of mine has played at 12:00, but the opponent's starter kicked off on Thursday.
+        b = timed("2026-11-29T12:00:00Z")
+        b["clock"]["kickoffs"]["THU"] = "2026-11-27T01:15:00Z"
+        self.assertEqual(SG.matchup_state(b, utc("2026-11-29T12:00:00Z")), "projected")
+        b["matchup"]["opponent_starters"] = [{"id": "x", "pos": "QB", "team": "THU"}]
+        self.assertEqual(SG.matchup_state(b, utc("2026-11-29T12:00:00Z")), "live")
+        self.assertEqual(SG.matchup_state(b, utc("2026-11-27T01:00:00Z")), "projected")
+
     def test_decided_when_the_odds_are_past_98(self):
         x = self.mu("2026-11-29T19:00:00Z", wp=0.995, actual=True)
         self.assertEqual(x["matchup_state"], "decided")

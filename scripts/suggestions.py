@@ -624,6 +624,10 @@ def matchup_state(b: dict, now: datetime | None = None) -> str:
     mine = [P[l.get("player_id")] for l in b.get("lineup") or [] if l.get("player_id") in P]
     started = any(p.get("locked") or p.get("game_state") in ("live", "final")
                   or (now and GC.kicked_off(_ts(p.get("kickoff_utc")), now)) for p in mine)
+    # The opponent's side counts too: "live" starts at the first kickoff on either side.
+    kmap = (b.get("clock") or {}).get("kickoffs") or {}
+    started = started or any(now and GC.kicked_off(_ts(kmap.get(r.get("team"))), now)
+                             for r in m.get("opponent_starters") or [])
     if not started:
         return "projected"
     wp = num(m.get("win_prob"))
