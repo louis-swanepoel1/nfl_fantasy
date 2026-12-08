@@ -3,12 +3,14 @@ the weekly training job (scripts/train_blend.py), and turns feature rows into nu
 
     import blend_model as BM
     model = BM.load(BM.model_path("RB"), build=(season, week), expect={"registry_hash": ..., ...})
-    BM.add_ranks(rows, ecr, "RB", now=build_time, key=lambda r: r["sleeper_id"], warnings=w)   # RB/TE; see add_ranks
+    BM.add_ranks(rows, ecr, "RB", now=build_time, key=lambda r: r["sleeper_id"], warnings=w)   # see add_ranks
     out = model.score(rows)                               # {pid: {"median", "mean", "recipe", "members", ...}}
     nxt = model.score(next_rows, recipe="later")          # next week, a neutral game, rest of season
 
 Recipes (the owner's decisions of 6 Dec 2026; reports/foundation_wirein.md):
-  WR   this week and later: (L2 + M1) / 2 + shift.
+  WR   this week, a fresh weekly scrape (own_model.rank_fresh, 3 days): (1 - w) x (L2 + M1) / 2 + w x rank member
+       + shift, w the export's learned weight (train_blend.rank_weight; reports/wr_rank_member_build.md). A stale or
+       missing scrape, and later weeks: (L2 + M1) / 2 + its own shift, the number without the member.
   TE   this week: (champion + L2 + M1 + rank member) / 4 + shift; no usable weekly scrape: the rank-free recipe
        (champion + L2 + M1) / 3 + its own shift. Later weeks: the rank-free recipe.
   RB   this week: the context stacks over [champion, the season's members, rank member] + shift; no usable scrape:
@@ -86,8 +88,10 @@ for _p, _d in DERIVED_X.items():
 # game), as next week's unread listing does. This week's listing, wind or QB change is not Week 16's (blendfix2
 # review S2). The flat columns those events come from are kept on the neutral row (decision 8).
 NEUTRAL_GAME = "neutral_game"
-RANK_COLS = {"RB":["ecr_wk_l", "ecr_wk_na", "om_rb_esh"], "TE": ["ecr_wk_l", "ecr_wk_na"], "WR": []}
+RANK_COLS = {"RB":["ecr_wk_l", "ecr_wk_na", "om_rb_esh"], "TE": ["ecr_wk_l", "ecr_wk_na"],
+             "WR": ["ecr_wk_l", "ecr_wk_na"]}
 RECIPES = ("this_week", "later")
+SCRAPE_AGE = "ecr_wk_age"    # own_model.ECR_AGE (a test pins them equal): what a freshness rule reads (add_ranks)
 ROOT = Path(__file__).resolve().parent.parent
 MODELS = ROOT / "data" / "models"
 
@@ -584,6 +588,10 @@ def apply_spec(spec, members, row):
         return None
     if spec["kind"] == "mean":
         return sum(vals) / len(vals)
+    if spec["kind"] == "weighted":          # fixed weights, one a member (WR's rank member at its learned weight)
+        if len(spec["weights"]) != len(vals):
+            raise ExportMismatch("weighted recipe: one weight a member")
+        return sum(a * b for a, b in zip(spec["weights"], vals))
     if spec["kind"] == "stack":
         parts = []
         for rule, (wt, wf) in zip(spec["splits"], spec["weights"]):
@@ -876,7 +884,7 @@ class Ranked(list):
         self.warnings = warnings
 
 
-def add_ranks(rows, ecr, pos, now=None, key=None, max_age_days=None, warnings=None):
+def add_ranks(rows, ecr, pos, now=None, key=None, max_age_days=None, warnings=None, fresh=None):
     """Adds the rank member's inputs (ecr_wk_l, ecr_wk_na, ecr_wk_inv; RB om_rb_esh) to each row IN PLACE (pass
     copies if the rows are used elsewhere), from `ecr` (scripts/ecr_hist.ECR): the latest weekly scrape dated
     strictly before the game's date, within ecr_hist.MAX_AGE of it, that the build had at `now` (its time; for a
@@ -902,23 +910,27 @@ def add_ranks(rows, ecr, pos, now=None, key=None, max_age_days=None, warnings=No
     row's rank inputs are set to None (the rank-free recipe) and a warning is returned (Ranked.warnings, and
     appended to `warnings` if given). The training rows match 71-100% a week (RB median 87%).
     max_age_days: optional freshness gate (not part of the tested recipe; off by default): a scrape dated more
-    than this many days before the game counts as no usable scrape, so the row takes the rank-free recipe."""
+    than this many days before the game counts as no usable scrape, so the row takes the rank-free recipe.
+    fresh: the caller's freshness rule, {"pos", own_model.ECR_AGE: days from the scrape to the game's date} -> bool
+    (the live build passes own_model.rank_fresh, the one rule the Base uses too: RB and WR at most
+    own_model.RANK_FRESH_DAYS days, TE any); False counts as no usable scrape, exactly as max_age_days."""
     key = key or (lambda r: r.get("pid"))
     cov = {"rows": len(rows), "scrape": 0, "no_key": 0, "keyed": 0, "matched": 0, "fallback": False}
     for r in rows:
         for c in ("ecr_wk_l", "ecr_wk_na", "ecr_wk_inv", "om_rb_esh"):
             r[c] = None
         before = game_date(r) if ecr is not None else None
-        if before is None or pos not in ("RB", "TE"):
+        if before is None or not RANK_COLS.get(pos):
             continue
         at = rank_at(r, now)
         d = ecr.scrape("wk", pos, before, at=at)
         if d is None:
             continue
-        if max_age_days is not None:
-            gd = game_date(r)
-            if (datetime.fromisoformat(gd) - datetime.fromisoformat(d)).days > max_age_days:
-                continue
+        age = (datetime.fromisoformat(before) - datetime.fromisoformat(d)).days
+        if max_age_days is not None and age > max_age_days:
+            continue
+        if fresh is not None and not fresh({"pos": pos, SCRAPE_AGE: age}):
+            continue
         cov["scrape"] += 1
         k = key(r)
         if k is None or str(k) in ("", "None", "nan"):
