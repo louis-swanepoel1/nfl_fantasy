@@ -55,6 +55,8 @@ BASE_VARIANTS = {
     "A_wk": {"RB": WK + ["om_rb_esh"], "WR": WK, "TE": WK},
     "A_wk_ros": {"RB": WK + ROS + ["om_rb_esh"], "WR": WK + ROS, "TE": WK + ROS},
     "A_all": {"RB": WK + ROS + PRE + ["om_rb_esh"], "WR": WK + ROS + PRE, "TE": WK},
+    # after the first results (not in the registry): RB without the backfield share, to price om_rb_esh alone
+    "A_all_noesh": {"RB": WK + ROS + PRE},
 }
 STARTERS = {"RB": 12, "WR": 24, "TE": 12}
 SHIFT_MIN_ROWS = 300   # dev/bakeoff/champcheck.SHIFT_MIN_ROWS
@@ -356,6 +358,13 @@ class Frame:
         self.scrape = np.array([r.get("_scrape") or "" for r in rr])
         self.prev = np.array([r.get("_prev") or "" for r in rr])
         self.day = np.array([r.get("_day") or "" for r in rr])
+        from datetime import date as _d
+        self.age = np.array([(_d.fromisoformat(a) - _d.fromisoformat(b)).days if a and b else 99
+                             for a, b in zip(self.day, self.scrape)])
+        # the Base's walk-forward number: the stored champion (WR, TE: our control reproduces it to 1e-11), else our
+        # control walk (RB's store keeps the champion on 87 rows only)
+        st = self.ser("champ")
+        self.champ0 = np.where(np.isnan(st), self.base.get("control", np.full(self.n, np.nan)), st)
 
     def shift(self, p):
         """Walk-forward median shift (dev/bakeoff/champcheck.shift): + the median residual of every earlier graded
@@ -444,7 +453,7 @@ def stack_champ_weight(F, export):
     import own_model as OM
     spec = export["recipes"]["this_week"]["ranked"]
     ci = spec["members"].index("champ")
-    champ = F.ser("champ")
+    champ = F.champ0
     w = np.zeros(F.n)
     for rule, (wt, wf) in zip(spec["splits"], spec["weights"]):
         if rule == "lead":
@@ -480,14 +489,14 @@ def served(F, champ, r3m=None, base_shifted=True):
             elif rule == "early":
                 m = F.col("om_g") < 4
             else:
-                m = np.nan_to_num(F.ser("champ")) < 6.0
+                m = np.nan_to_num(F.champ0) < 6.0
             wr += np.where(m, wt[ri], wf[ri])
         wr /= len(spec["splits"])
         r3, e3 = F.ser("R3"), F.ser("E3")
         stored_r = F.ser("R3m")
         rm = stored_r if r3m is None else r3m
         ranked = ~np.isnan(stored_r) & ~np.isnan(r3)
-        dch = np.nan_to_num(champ - F.ser("champ"))
+        dch = np.nan_to_num(champ - F.champ0)
         drm = np.nan_to_num(rm - stored_r)
         raw = np.where(ranked, r3 + wc * dch + wr * drm, e3 + wc * dch)
     out = F.shift(raw)
@@ -495,11 +504,11 @@ def served(F, champ, r3m=None, base_shifted=True):
     return out
 
 
-def wr_variants(F, r3m, champ):
+def wr_variants(F, r3m, champ, gate=None):
     """Registry B: the WR rank member mixed into (L2 + M1)/2 at a weight, shifted and leaned as served."""
     import data as D
     blend = (F.ser("L2") + F.ser("M1")) / 2
-    has = ~np.isnan(r3m)
+    has = ~np.isnan(r3m) & (True if gate is None else gate)
 
     def mix(w):
         raw = np.where(has, (1 - w) * blend + w * np.nan_to_num(r3m), blend)
@@ -550,12 +559,15 @@ def run_blend():
     for pos in SKILL:
         F = Frame(pos, rows, base)
         log(pos, "graded rows", F.n, "dropped", F.miss_rows)
-        champ0 = F.ser("champ")
+        champ0 = F.champ0
         # control checks: our control Base walk reproduces the stored champion; the stored R3m (RB/TE) reproduced
         bc = F.base["control"]
-        k = ~np.isnan(bc) & ~np.isnan(champ0)
-        res["notes"][f"{pos}_champ_repro"] = {"max_abs": float(np.max(np.abs(bc[k] - champ0[k]))), "rows": int(k.sum()),
-                                              "mean_abs": float(np.mean(np.abs(bc[k] - champ0[k])))}
+        stc = F.ser("champ")
+        k = ~np.isnan(bc) & ~np.isnan(stc)
+        res["notes"][f"{pos}_champ_repro"] = {"max_abs": float(np.max(np.abs(bc[k] - stc[k]))), "rows": int(k.sum()),
+                                              "mean_abs": float(np.mean(np.abs(bc[k] - stc[k])))}
+        fresh3 = F.age <= 3
+        res["notes"][f"{pos}_fresh3_share"] = {int(s): float(fresh3[F.season == s].mean()) for s in TARGETS}
         X = rank_basis(F)
         r3 = rank_member(F, X)
         if pos in ("RB", "TE"):
@@ -568,6 +580,8 @@ def run_blend():
         # A: Base with ranks, alone (the fallback) and carried into the served recipe (champ member + lean)
         subs = F.subsets(ctrl)
         for name in BASE_VARIANTS:
+            if pos != "RB" and name == "A_all_noesh":
+                continue
             b = F.base[name]
             tab[f"Base alone {name}"] = compare(F.y, champ0, b, F.season, F.clus)
             sv = served(F, np.where(np.isnan(b), champ0, b))
@@ -575,6 +589,15 @@ def run_blend():
             for sn, m in subs.items():
                 tab[f"served via Base {name} | {sn}"] = compare(F.y, ctrl, sv, F.season, F.clus, m)
                 tab[f"Base alone {name} | {sn}"] = compare(F.y, champ0, b, F.season, F.clus, m)
+        # post-registration: the Base's rank model only where the weekly scrape is at most 3 days old (the RB member's
+        # live rule); elsewhere the rank-free Base. Its midweek state is today's number exactly.
+        for name in ("A_wk", "A_all") + (("A_all_noesh",) if pos == "RB" else ()):
+            b = np.where(fresh3 & ~np.isnan(F.base[name]), F.base[name], champ0)
+            tab[f"Base alone {name} gate3"] = compare(F.y, champ0, b, F.season, F.clus)
+            sv = served(F, b)
+            tab[f"served via Base {name} gate3"] = compare(F.y, ctrl, sv, F.season, F.clus)
+            for sn, m in subs.items():
+                tab[f"served via Base {name} gate3 | {sn}"] = compare(F.y, ctrl, sv, F.season, F.clus, m)
         # C: the rank member with ROS + preseason
         Xx = rank_basis(F, ("wk", "ros", "pre"))
         r3x = rank_member(F, Xx)
@@ -590,6 +613,7 @@ def run_blend():
             b = F.base["A_all"]
             sv2 = served(F, np.where(np.isnan(b), champ0, b), r3m=np.where(np.isnan(F.ser("R3m")), np.nan, r3x))
             tab["A_all + R3x"] = compare(F.y, ctrl, sv2, F.season, F.clus)
+            tab["R3x vs R3m refit here"] = compare(F.y, sv0, sv, F.season, F.clus)
         if pos == "WR":
             vs, wts = wr_variants(F, r3, champ0)
             for n, p in vs.items():
@@ -603,6 +627,15 @@ def run_blend():
                 k = F.season == s
                 res["notes"]["c_season_weights"][int(s)] = {"mean_w": float(np.nanmean(wts[k])),
                                                             "first": float(wts[k][0]), "last": float(wts[k][-1])}
+            vg, _ = wr_variants(F, r3, champ0, gate=fresh3)
+            for n in ("a_full", "b_shrunk", "c_season"):
+                tab[f"B {n} gate3"] = compare(F.y, ctrl, vg[n], F.season, F.clus)
+                for sn, m in subs.items():
+                    tab[f"B {n} gate3 | {sn}"] = compare(F.y, ctrl, vg[n], F.season, F.clus, m)
+            bg = np.where(fresh3 & ~np.isnan(F.base["A_all"]), F.base["A_all"], champ0)
+            vgA, _ = wr_variants(F, r3, bg, gate=fresh3)
+            tab["A_all gate3 + B c_season gate3"] = compare(F.y, ctrl, vgA["c_season"], F.season, F.clus)
+            tab["A_all gate3 + B b_shrunk gate3"] = compare(F.y, ctrl, vgA["b_shrunk"], F.season, F.clus)
             vx, _ = wr_variants(F, r3x, champ0)
             tab["C R3x a_full"] = compare(F.y, ctrl, vx["a_full"], F.season, F.clus)
             tab["C R3x b_shrunk"] = compare(F.y, ctrl, vx["b_shrunk"], F.season, F.clus)
@@ -663,7 +696,7 @@ def run_source2():
     import ecr_hist as H
     from datetime import date
     rows, _ = load_rows()
-    base = None
+    base = dict(np.load(OUT / "base.npz"))
     packed = H.load(H.TRAINING)
     out = {"cadence": {}, "age": {}, "signal": {}, "pages": {}, "stale": {}}
     for s in range(2020, 2027):
@@ -680,7 +713,7 @@ def run_source2():
         F = Frame(pos, rows, base)
         X = rank_basis(F)
         r3 = rank_member(F, X)
-        blend0 = served(F, F.ser("champ"))
+        blend0 = served(F, F.champ0)
         for s in TARGETS:
             k = F.season == s
             ages = np.array([(date.fromisoformat(d) - date.fromisoformat(sc)).days for d, sc in
@@ -713,11 +746,11 @@ def run_tags(gap=6, ahead=4):
     (by the served number, within position that week). Is our number too low on those players over his next `ahead`
     games (actual - served, mean), and too high on sell-high ones?"""
     rows, _ = load_rows()
-    base = None
+    base = dict(np.load(OUT / "base.npz"))
     out = {}
     for pos in SKILL:
         F = Frame(pos, rows, base)
-        p = served(F, F.ser("champ"))
+        p = served(F, F.champ0)
         ros_l = F.col("ecr_ros_l")
         ros_na = F.col("ecr_ros_na")
         ours = np.zeros(F.n)
