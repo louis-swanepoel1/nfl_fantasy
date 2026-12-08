@@ -108,6 +108,45 @@ def trades_block(my_roster: int = 1) -> dict:
     }
 
 
+def draft_block(n: int = 60) -> dict:
+    """A board.draft (scripts/draft_board.py, reports/draft_board_build.md): n players in ADP order, two other
+    teams' likely keepers and mine, my picks 1.05, 2.08 (my keeper) and 4.08 with no third-round pick, expert
+    ranks 12+ spots either side of the drafters, a player with no number and one we don't value."""
+    pos = ["RB", "WR", "WR", "RB", "QB", "TE", "WR", "RB", "K", "DEF"]
+    players = []
+    for i in range(n):
+        p = {"id": f"d{i}", "name": f"Draftee Number{i}", "pos": pos[i % 10], "team": "KC", "adp": round(1.3 + i * 1.07, 1),
+             "adp_rank": i + 1, "xr": i + 1 + (i % 3) - 1, "xr_pos": f"{pos[i % 10]}{i // 10 + 1}",
+             "ours": {"proj_pts": 250.0 - i, "par": 120.0 - i, "sd": 40.0, "rank": i + 1, "pos_rank": f"{pos[i % 10]}{i // 10 + 1}"}}
+        players.append(p)
+    players[2].update(xr=30)                                      # experts 27 spots lower than the drafters
+    players[25].update(xr=9)                                      # and 17 higher
+    players[3]["ours"].update(rank=40)                            # we have him 36 spots lower
+    players[5]["ours"] = {"none": "No 2026 games: no number until he plays"}
+    players[6].pop("ours"); players[6].pop("xr"); players[6].pop("xr_pos")
+    players[12]["name"] = "Christopher Longname-Hyphenated The Third Jr."
+    keep = lambda rid, team, rnd, pick, me=False: {  # noqa: E731
+        "roster_id": rid, "team": team, "round": rnd, "cost_round": rnd, "pick": pick, "me": me,
+        "label": f"Your keeper · rd {rnd}" if me else f"Likely keeper · {team} · rd {rnd}"}
+    long_team = "Gridiron Gurus of the Greater Johannesburg Metropolitan Area"
+    players[9]["keeper"] = keep(4, "Skattle Ranch", 5, "5.09")
+    players[30]["keeper"] = keep(3, long_team, 6, "6.03")
+    players[33]["keeper"] = keep(1, "Questionable at Best", 2, "2.08", me=True)
+    return {
+        "season": 2027,
+        "adp": {"source": "Sleeper", "list": "PPR ADP", "updated": "2026-12-07T08:51:00Z", "fetched_at": "2026-12-07T09:00:00Z", "n": n},
+        "experts": {"source": "FantasyPros via DynastyProcess", "list": "dynasty",
+                    "label": "FantasyPros dynasty overall (no redraft list yet)", "scrape_date": "2026-12-04", "matched": n - 1},
+        "order": {"basis": "standings", "after_week": 12, "my_slot": 5, "rounds": 14, "type": "snake", "illustrative": True,
+                  "note": "Projected from the standings after Week 12", "slots": []},
+        "my_picks": [{"overall": 5, "round": 1, "label": "1.05", "after": 4, "likely": ["d4", "d5", "d6"]},
+                     {"overall": 20, "round": 2, "label": "2.08", "after": 19, "keeper": "d33"},
+                     {"overall": 44, "round": 4, "label": "4.08", "after": 40, "likely": ["d43", "d44", "d45"]},
+                     {"overall": 53, "round": 5, "label": "5.05", "after": 48, "likely": ["d51", "d52", "d53"]}],
+        "no_pick_rounds": [3, 6],
+        "keepers": [], "players": players}
+
+
 class Page(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -662,6 +701,76 @@ class Page(unittest.TestCase):
             (Path(site) / "data" / "board.json").write_text(json.dumps(board))
             return subprocess.run(["node", str(ROOT / "tests" / "smoke.mjs"), site, label, json.dumps(expect or {})],
                                   cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+
+    # ---- Draft board (More; board.draft, owner, 7 Dec 2026) ----
+    def draft_board(self) -> dict:
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        b["draft"] = draft_block()
+        return b
+
+    def test_draft_board(self):
+        """Next season's draft under More: the hero names who is likely there at my first pick, position chips,
+        rows in ADP order with a band at each of my picks (a round without one says so), likely keepers struck
+        through and mine marked, and a tap opens our rank and one line. smoke.mjs checks every row against the
+        board, the chips, the keepers switch, "Show all", 44px controls and no sideways scroll."""
+        b = self.draft_board()
+        self.render(b, "draft", {
+            "views": [["draft", ["At 1.05, likely there: Draftee Number4, Draftee Number5, Draftee Number6", "Draft board"]]],
+            "text": {"#draft #draft-hero": ["2027 draft"],
+                     "#draft #draft-src": ["Sleeper PPR ADP, 07 Dec", "FantasyPros dynasty overall (no redraft list yet), 04 Dec",
+                                           "order from the standings after Week 12"],
+                     "#draft #draft-list .grp": ["Your pick 1.05", "Your pick 2.08", "keeper: Draftee Number33", "Round 3", "no pick",
+                                                 "Your pick 4.08"],
+                     "#draft details.row.minekeep": ["Your keeper · rd 2"],
+                     "#draft details.row.kept": ["likely kept · Skattle Ranch"],
+                     "#draft details.row[data-pid=d3] .rowbody": ["Our rank #40", "36 spots lower than drafters take him."],
+                     "#draft details.row[data-pid=d0] .rowbody": ["Our rank #1", "About where drafters take him."],
+                     "#draft details.row[data-pid=d5] .rowbody": ["No 2026 games: no number until he plays"],
+                     "#sheet [data-go=draft]": ["Draft board", "2027 · your first pick 1.05"]},
+            "count": {"#draft .dchip": 7, "#draft #draft-list .grp.mine": 3, "#draft details.row.kept": 2,
+                      "#draft details.row.minekeep": 1, "#draft .dnum small.warn": 1, "#draft .dnum small.good": 1},
+            "notext": {"#draft": ["Your pick 5.05", "Round 6", "pts", "Likely keeper ·"], "#about": ["ADP"], "#keepers": ["ADP"]}})
+
+    def test_draft_board_for_another_team_and_without_picks(self):
+        """Another member's board (?team=) draws its own draft block; a board with no likely keepers has no
+        switch, and one with no picks still has a hero."""
+        b = self.draft_board()
+        d = b["draft"]
+        for p in d["players"]:
+            p.pop("keeper", None)
+        d["my_picks"], d["no_pick_rounds"], d["experts"] = [], [], None
+        self.render(b, "draft-bare", {
+            "views": [["draft", ["You hold no picks in this draft yet"]]],
+            "text": {"#draft #draft-src": ["Sleeper PPR ADP, 07 Dec · order from the standings after Week 12."]},
+            "notext": {"#draft": ["Experts", "Show likely keepers", "Your pick"]}})
+
+    def test_draft_board_rules_are_load_bearing(self):
+        """Each rule broken on purpose fails the smoke test: an entry with no board.draft, a keeper not struck
+        through, the expert tone under 12 spots, a second number in the opened row, the ADP on another view,
+        and a Sleeper projection beside the ADP."""
+        b = self.draft_board()
+        bare = {k: v for k, v in b.items() if k != "draft"}
+        entry = '<button type="button" class="mi" data-go="draft" hidden>'
+        out = self.run_smoke(bare, "draft-entry", page=lambda h: h.replace(entry, entry.replace(" hidden", "")).replace(
+            """item = document.querySelector('[data-go="draft"]');""", "item = null;"))
+        self.assertIn("Draft board in the menu without board.draft", out.stderr)
+        for label, brk, said in (
+                ("draft-strike", lambda h: h.replace("#draft details.row.kept > summary .n { text-decoration: line-through;", "#draft details.row.kept > summary .n {"),
+                 "isn't struck through"),
+                ("draft-tone", lambda h: h.replace("DRAFT_FIRST = 46, DRAFT_GAP = 12;", "DRAFT_FIRST = 46, DRAFT_GAP = 1;"), "expert rank is toned"),
+                ("draft-cut", lambda h: h.replace("DRAFT_FIRST = 46, DRAFT_GAP = 12;", "DRAFT_FIRST = 20, DRAFT_GAP = 12;"), 'rows before "Show all"'),
+                ("draft-tiles", lambda h: h.replace('<div class="meta">${line}</div>`;', '<div class="meta">${line}</div><div class="meta">${n1(o.proj_pts)} pts</div>`;'),
+                 "opened row"),
+                ("draft-sleeper", lambda h: h.replace("<span>Show likely keepers</span>", "<span>Show likely keepers. Sleeper projects 250.1</span>"),
+                 "shows Sleeper's numbers"),
+                ("draft-small", lambda h: h.replace(".dchip { min-width: 44px; min-height: 44px;", ".dchip { min-width: 30px; min-height: 30px;"), "under 44px")):
+            out = self.run_smoke(b, label, page=brk)
+            self.assertNotEqual(out.returncode, 0, f"{label}: the break passed")
+            self.assertIn(said, out.stderr, label)
+        b["suggestions"] = {**(b.get("suggestions") or {}), "week": [{"priority": 3, "text": "His ADP is 5.4", "why": "x", "players": []}]}
+        out = self.run_smoke(b, "draft-adp-elsewhere")
+        self.assertIn("shows the ADP outside the draft board", out.stderr)
 
     # ---- Your lineup starts on the first screen: every board shape, and a small phone (360x640) ----
     SIZES = [[360, 640], [390, 664]]

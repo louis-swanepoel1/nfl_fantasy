@@ -2060,6 +2060,12 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                 cache=shared(ctx, "keeper_rows", dict))      # every team's rows and count: once a build
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Keeper values unavailable ({type(e).__name__}: {e})")
+    # Next season's draft board (More; scripts/draft_board.py). Never raises: a failure warns and skips the key.
+    import draft_board
+    d_ = draft_board.build(ctx, inp)
+    if d_:
+        board["draft"] = d_
+
     # Trades tab (scripts/trades.py): value chart, keepers, offers. Needs league odds and
     # waivers on the board already.
     if inp.trade_inputs is not None and inp.rosters:
