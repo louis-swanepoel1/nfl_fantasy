@@ -135,6 +135,38 @@ class Cols:
             self.cache[key] = np.array([all(r.get(n) is not None for n in names) for r in self.clean], bool)
         return self.cache[key]
 
+    def ranked(self, names) -> np.ndarray:
+        """Rows that run on the model with `names`' NEEDS inputs: every one present and the scrape fresh
+        (own_model.uses_ranks, the freshness gate at RB/WR)."""
+        key = ("__ranked",) + tuple(names)
+        if key not in self.cache:
+            self.cache[key] = np.array([OM.uses_ranks(r, names) for r in self.clean], bool)
+        return self.cache[key]
+
+
+def fit_gated(D, cols, train, pos, current, names, ridge=1.0, calib=True, opts=None):
+    """own_model.OwnModels' two models for `names`: (with the NEEDS inputs, fitted on rows that have every one;
+    without them, fitted on every row), both on the position's FIT_MODE. The first is None when `names` has no
+    NEEDS input or it can't be fitted."""
+    need = [n for n in names if n in OM.NEEDS]
+    m1 = fit_np(D, cols, train & cols.present(need), pos, current, names, ridge, calib, opts) if need else None
+    m0 = fit_np(D, cols, train, pos, current, [n for n in names if n not in OM.NEEDS], ridge, calib, opts)
+    return m1, m0
+
+
+def predict_gated(D, cols, pair, test, pos, names) -> np.ndarray:
+    """Predictions on `test` rows from fit_gated's pair: rows that pass own_model.uses_ranks take the model with
+    the NEEDS inputs, the others (and all rows when it is None) the model without them. NaN where neither fits."""
+    m1, m0 = pair
+    out = np.full(D.n, np.nan)
+    t1 = test & cols.ranked(names) if m1 is not None else np.zeros(D.n, bool)
+    if t1.any():
+        out[t1] = predict_np(D, cols, m1, t1, pos)
+    rest = test & ~t1
+    if m0 is not None and rest.any():
+        out[rest] = predict_np(D, cols, m0, rest, pos)
+    return out[test]
+
 
 def ramp_weights(D, idx, current):
     from model import ramp_share
@@ -261,10 +293,10 @@ def walk(D, cols, names_fn, seasons=TARGETS, ridge=None, calib=True, positions=P
                 names = names_fn(pos)
                 if not test.any() or not names:
                     continue
-                # own_model.OwnModels: one model per position (no NEEDS inputs since 5 Dec 2026)
-                m = fit_np(D, cols, train, pos, s, names, (ridge or OM.RIDGE).get(pos, 1.0), calib, opts)
-                if m is not None:
-                    out[test] = predict_np(D, cols, m, test, pos)
+                # own_model.OwnModels: the model with the NEEDS inputs (expert ranks) on rows that have them
+                # and a fresh scrape (uses_ranks), the model without them on the rest; both median fits
+                pair = fit_gated(D, cols, train, pos, s, names, (ridge or OM.RIDGE).get(pos, 1.0), calib, opts)
+                out[test] = predict_gated(D, cols, pair, test, pos, names)
     return out
 
 

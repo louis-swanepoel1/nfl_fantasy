@@ -73,7 +73,7 @@ def build_store(facts, root, groups=("legacy",), universe_fn=None):
 
 class TestColumns(unittest.TestCase):
     def test_fields_version(self):
-        self.assertEqual(OM.FIELDS_VERSION, 14)   # 14: league points history (reports/league_points_build.md)
+        self.assertEqual(OM.FIELDS_VERSION, 15)   # 15: expert ranks back, gated (reports/research_ranks_back.md)
 
     def test_no_rank_or_sleeper_field(self):
         banned = set(OM.RANK_FIELDS) | set(OM.SLEEPER_FIELDS)
@@ -89,9 +89,11 @@ class TestColumns(unittest.TestCase):
 
     def test_every_champion_input_is_a_column_for_its_position(self):
         reg = FS.fresh_registry(FSG)
-        for pos, names in OM.FEATURES.items():
+        for pos in OM.FEATURES:
+            names = OM.rank_free(pos)        # the store holds no rank (the audit bans them): the rank-free champion
             have = {n for f in reg.by("legacy") if f.applies(pos) for n in f.names}
             self.assertTrue(set(names) <= have, pos)
+            self.assertFalse(OM.RANK_FIELDS & have, pos)
             for alt in ("vol", "om_opp_x_imp", "qb_good_delta") if pos in OM.SKILL else ():
                 self.assertIn(alt, have)     # the fill chains and the QB layer read them
             self.assertFalse({"actual", "played", "sleeper"} & have)

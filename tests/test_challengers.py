@@ -339,9 +339,9 @@ class Registry(unittest.TestCase):
                 elif c["kind"] == "setting":
                     self.assertTrue(setting != bool(added or dropped), c["id"])   # one or the other
         self.assertIn("-injury_news", [c["id"] for c in reg["RB"]["challengers"]])
-        for pos, info in reg.items():          # no challenger adds back an expert rank (owner, 5 Dec 2026)
+        for pos, info in reg.items():          # no challenger adds an expert rank the champion lacks (gated use only)
             for c in info["challengers"]:
-                self.assertFalse(OM.RANK_FIELDS & set(c["names"]), (pos, c["id"]))
+                self.assertTrue(OM.RANK_FIELDS & set(c["names"]) <= set(OM.FEATURES.get(pos, [])), (pos, c["id"]))
         self.assertIn("+form", [c["id"] for c in reg["WR"]["challengers"]])
 
     def test_matrix_registry_is_benchmark_only(self):

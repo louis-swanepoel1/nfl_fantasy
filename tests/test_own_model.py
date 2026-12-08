@@ -54,7 +54,7 @@ def synth(seasons=(2024, 2025), weeks=range(2, 12), seed=5):
                      "qb_own": vol, "qb_start": 0.0 if i % 30 == 3 else 1.0, "p_play": 1.0,
                      "played": played, "actual": act,
                      "sleeper": (act if act is not None else 0.0) + rnd.gauss(0, 0.3)}
-                if pos in OM.SKILL:      # retired expert ranks, informative on purpose: never read (RANK_FIELDS)
+                if pos in OM.SKILL:      # expert ranks, informative on purpose, from a fresh scrape (RankGate)
                     rk = max(1, int(70 - 3.5 * vol + ernd.gauss(0, 8)))
                     lr = math.log(min(rk, 90))
                     for kind in ("wk", "ros"):
@@ -63,6 +63,7 @@ def synth(seasons=(2024, 2025), weeks=range(2, 12), seed=5):
                     r.update({"ecr_pre_l": lr, "ecr_pre_na": 0.0, "ecr_pre_fade": lr / (1 + w / 4)})
                     if pos == "RB":
                         r["om_rb_esh"] = math.exp(-lr)
+                    r[OM.ECR_AGE] = 2
                 rows.append(r)
     return rows
 
@@ -963,17 +964,40 @@ class Backfield(unittest.TestCase):
         self.assertEqual(OM.trend_fields({}, r, "RB")["om_b_snap_jump"], 0.0)
 
     def test_inputs_and_refill(self):
-        """The snap jump stays; the experts' share of the backfield left with the ranks (5 Dec 2026)."""
+        """The snap jump and the experts' share of the backfield are RB inputs (ranks back, 7 Dec 2026); rows
+        packed without the rank fields get them (None without a usable scrape) on the cheap refill."""
         self.assertIn("om_b_snap_jump", OM.FEATURES["RB"])
-        self.assertNotIn("om_rb_esh", OM.FEATURES["RB"])
-        self.assertNotIn("om_rb_esh", OM.NEW_FIELDS)
+        self.assertIn("om_rb_esh", OM.FEATURES["RB"])
+        self.assertIn("om_rb_esh", OM.NEEDS)
+        self.assertIn("om_rb_esh", OM.NEW_FIELDS)
         rows = [r for r in synth(seasons=(2025,), weeks=(3,)) if r["pos"] in OM.SKILL]
         for r in rows:
-            for k in OM.RANK_FIELDS:
+            for k in list(OM.RANK_FIELDS) + [OM.ECR_AGE]:
                 r.pop(k, None)
             r.update({k: 0.0 for k in OM._FORM + OM._COND + OM._QBCH + OM._QBV + OM._TREND + ["om_shr"]})
-        OM.ensure_fields(rows, OM.History({}, []))                  # nothing to refill: no rank field comes back
-        self.assertFalse(any("om_rb_esh" in r or "ecr_wk_l" in r for r in rows))
+            r[OM.FIELDS_VERSION_ROW] = OM.FIELDS_VERSION
+        OM.set_ecr_source(False)
+        try:
+            OM.ensure_fields(rows, OM.History({}, []))
+        finally:
+            OM.set_ecr_source(None)
+        self.assertTrue(all("ecr_wk_l" in r and r["ecr_wk_l"] is None and r[OM.ECR_AGE] is None for r in rows))
+        self.assertTrue(all(r["om_rb_esh"] is None for r in rows if r["pos"] == "RB"))
+
+    def test_backfield_share(self):
+        """om_rb_esh: his 1/weekly rank over his team's backs' (unranked backs count 0), per team and week."""
+        rows = [{"pos": "RB", "season": 2026, "week": 5, "team": "T0", "ecr_wk_l": 0.0, "ecr_wk_inv": 1.0,
+                 "ecr_wk_na": 0.0},
+                {"pos": "RB", "season": 2026, "week": 5, "team": "T0", "ecr_wk_l": math.log(3), "ecr_wk_inv": 1 / 3,
+                 "ecr_wk_na": 0.0},
+                {"pos": "RB", "season": 2026, "week": 5, "team": "T0", "ecr_wk_l": math.log(90), "ecr_wk_inv": 1 / 90,
+                 "ecr_wk_na": 1.0},
+                {"pos": "RB", "season": 2026, "week": 5, "team": "T1", "ecr_wk_l": None}]
+        OM.add_backfield(rows)
+        self.assertAlmostEqual(rows[0]["om_rb_esh"], 0.75)
+        self.assertAlmostEqual(rows[1]["om_rb_esh"], 0.25)
+        self.assertEqual(rows[2]["om_rb_esh"], 0.0)
+        self.assertIsNone(rows[3]["om_rb_esh"])
 
 
 class ExpertRanks(unittest.TestCase):
@@ -1038,10 +1062,171 @@ class ExpertRanks(unittest.TestCase):
         self.assertAlmostEqual(e.features("sa", "WR", 2026, "2026-12-06")["ecr_wk_l"], math.log(2))
 
 
+class RankGate(unittest.TestCase):
+    """Expert ranks back in the Base (owner, 7 Dec 2026; reports/research_ranks_back.md): RB/WR weekly + ROS +
+    preseason, TE weekly, om_rb_esh at RB, used only through NEEDS. At RB and WR a row runs on the rank model only
+    when its weekly scrape is at most RANK_FRESH_DAYS (3) days before his game's date (and strictly before it);
+    TE is ungated; a row with no usable scrape runs on the rank-free model. Both models are median fits."""
+
+    @staticmethod
+    def poisoned(rows, seed=5):
+        rnd = random.Random(seed)
+        out = copy.deepcopy(rows)
+        for r in out:
+            for k in OM.RANK_FIELDS:
+                if r.get(k) is not None:
+                    r[k] = rnd.uniform(-50, 50)
+        return out
+
+    def models(self):
+        rows = synth(seasons=(2024, 2025))
+        tr = [r for r in rows if r["season"] < 2025 or r["week"] < 8]
+        test = [r for r in rows if r["season"] == 2025 and r["week"] == 8 and r["played"]]
+        return OM.OwnModels(tr, 2025), tr, test
+
+    def test_inputs(self):
+        for pos in ("RB", "WR"):
+            self.assertTrue(set(OM._ECR) <= set(OM.FEATURES[pos]), pos)
+        self.assertTrue(set(OM._ECR_WK) <= set(OM.FEATURES["TE"]))
+        self.assertFalse((set(OM._ECR_ROS) | set(OM._ECR_PRE)) & set(OM.FEATURES["TE"]))
+        self.assertIn("om_rb_esh", OM.FEATURES["RB"])
+        for pos, names in OM.FEATURES.items():
+            self.assertTrue((OM.RANK_FIELDS & set(names)) <= OM.NEEDS, pos)     # a rank is only ever a NEEDS input
+            self.assertFalse(OM.RANK_FIELDS & set(OM.rank_free(pos)), pos)
+        self.assertFalse(OM.RANK_FIELDS & (set(OM.FEATURES["QB"]) | set(OM.FEATURES["K"]) | set(OM.FEATURES["DEF"])))
+        self.assertNotIn(OM.ECR_AGE, [n for v in OM.FEATURES.values() for n in v])   # the age gates, never an input
+        self.assertEqual(OM.RANK_FRESH_DAYS, 3)
+        self.assertEqual(set(OM.RANK_GATED_POS), {"RB", "WR"})
+        self.assertEqual(OM.FIELDS_VERSION, 15)
+
+    def test_both_models_are_median_fits(self):
+        om, _, test = self.models()
+        for pos in OM.SKILL:
+            r = next(x for x in test if x["pos"] == pos)
+            stale = dict(r, **{OM.ECR_AGE: 9})
+            self.assertEqual(om.model(pos)["fit"], "median", pos)
+            self.assertEqual(om.model(pos, without_needs=True)["fit"], "median", pos)
+            if pos != "TE":
+                self.assertIs(om.model_for(stale), om.model(pos, without_needs=True))
+
+    def test_fresh_ranks_move_the_number(self):
+        om, _, test = self.models()
+        for pos in OM.SKILL:
+            rows = [r for r in test if r["pos"] == pos]
+            for age in (1, 2, 3):
+                fresh = [dict(r, **{OM.ECR_AGE: age}) for r in rows]
+                for r in fresh:
+                    self.assertTrue(OM.rank_fresh(r) and OM.uses_ranks(r), (pos, age))
+                    self.assertIs(om.model_for(r), om.model(pos))
+                    self.assertTrue(set(OM.NEEDS & set(OM.FEATURES[pos])) <= set(om.model_for(r)["names"]))
+                moved = sum(abs(om.predict(r)[0] - om.predict(q)[0]) > 0.01
+                            for r, q in zip(fresh, self.poisoned(fresh)))
+                self.assertGreater(moved, len(rows) // 2, (pos, age))
+
+    def test_stale_ranks_are_ignored_at_rb_and_wr(self):
+        """A scrape 4+ days before the game (the midweek state: last week's): the rank-free model, identical to the
+        row with no ranks at all, whatever the ranks say."""
+        om, _, test = self.models()
+        for pos in ("RB", "WR"):
+            rows = [r for r in test if r["pos"] == pos]
+            for age in (4, 5, 7, 10, None):
+                stale = [dict(r, **{OM.ECR_AGE: age}) for r in rows]
+                for r, q in zip(stale, self.poisoned(stale)):
+                    self.assertFalse(OM.rank_fresh(r), (pos, age))
+                    bare = {k: v for k, v in r.items() if k not in OM.RANK_FIELDS}
+                    self.assertIs(om.model_for(r), om.model(pos, without_needs=True))
+                    self.assertEqual(om.predict(r), om.predict(q))
+                    self.assertEqual(om.predict(r), om.predict(bare))
+                    self.assertEqual(om.mean_value(r), om.mean_value(q))
+                    self.assertFalse([c for c in om.predict(q)[1] if c["factor"] in OM.RANK_FIELDS])
+
+    def test_te_is_ungated(self):
+        om, _, test = self.models()
+        rows = [r for r in test if r["pos"] == "TE"]
+        for age in (2, 4, 9, None):
+            for r in (dict(x, **{OM.ECR_AGE: age}) for x in rows):
+                self.assertTrue(OM.rank_fresh(r))
+                self.assertIs(om.model_for(r), om.model("TE"))
+        olds = [dict(x, **{OM.ECR_AGE: 9}) for x in rows]
+        self.assertTrue(any(abs(om.predict(r)[0] - om.predict(q)[0]) > 0.01 for r, q in zip(olds, self.poisoned(olds))))
+
+    def test_no_usable_scrape_runs_without_ranks(self):
+        om, _, test = self.models()
+        for pos in OM.SKILL:
+            for r in (x for x in test if x["pos"] == pos):
+                bare = {k: v for k, v in r.items() if k not in OM.RANK_FIELDS and k != OM.ECR_AGE}
+                nulls = dict(r, **dict.fromkeys(OM.RANK_FIELDS), **{OM.ECR_AGE: None})
+                self.assertIs(om.model_for(bare), om.model(pos, without_needs=True))
+                self.assertEqual(om.predict(bare), om.predict(nulls))
+
+    def test_stale_rows_still_train_the_rank_model(self):
+        """Training is not gated: every row with the ranks trains the rank model (research: base_walk)."""
+        _, tr, _ = self.models()
+        aged = [dict(r, **{OM.ECR_AGE: 8}) for r in tr]
+        a, b = OM.OwnModels(tr, 2025), OM.OwnModels(aged, 2025)
+        for pos in OM.SKILL:
+            self.assertEqual(a.model(pos)["beta"], b.model(pos)["beta"], pos)
+
+    def ecr(self):
+        import ecr_hist as EH
+        rows = [{"fp_page": "/nfl/rankings/ppr-wr.php", "id": "a", "ecr": "1.5", "scrape_date": "2026-11-20"},
+                {"fp_page": "/nfl/rankings/ppr-wr.php", "id": "b", "ecr": "3.0", "scrape_date": "2026-11-20"},
+                {"fp_page": "/nfl/rankings/ppr-wr.php", "id": "b", "ecr": "1.0", "scrape_date": "2026-11-27"},
+                {"fp_page": "/nfl/rankings/ppr-wr.php", "id": "a", "ecr": "2.0", "scrape_date": "2026-11-27"},
+                {"fp_page": "/nfl/rankings/ppr-te.php", "id": "c", "ecr": "1.0", "scrape_date": "2026-11-20"}]
+        return EH.ECR(EH.pack_rows(rows, {2026: "2026-09-10"}), {"a": "sa", "b": "sb", "c": "sc"})
+
+    def test_add_ecr_dates_the_scrape(self):
+        """The age is from the scrape add_ecr reads (the latest strictly before the game's date): a scrape on game
+        day is never used, and the gate opens only within 3 days."""
+        e = self.ecr()
+        want = {"2026-11-27": (7, False), "2026-11-28": (1, True), "2026-11-30": (3, True),
+                "2026-12-01": (4, False), "2026-11-23": (3, True), "2026-11-24": (4, False)}
+        for day, (age, fresh) in want.items():
+            r = {"pos": "WR", "season": 2026, "week": 12, "team": "T0", "sleeper_id": "sa", "gameday": day, "om_g": 8}
+            OM.add_ecr([r], None, e)
+            self.assertEqual(r[OM.ECR_AGE], age, day)
+            self.assertEqual(OM.rank_fresh(r), fresh, day)
+        r = {"pos": "WR", "season": 2026, "week": 12, "team": "T0", "sleeper_id": "sa", "gameday": "2026-11-27"}
+        OM.add_ecr([r], None, e)                       # game-day scrape (11-27) not read: 11-20's, a 1st of 2
+        self.assertAlmostEqual(r["ecr_wk_l"], math.log(1))
+        r = {"pos": "TE", "season": 2026, "week": 12, "team": "T0", "sleeper_id": "sc", "gameday": "2026-11-27"}
+        OM.add_ecr([r], None, e)
+        self.assertEqual((r[OM.ECR_AGE], OM.rank_fresh(r)), (7, True))     # TE: a week old still counts
+        r = {"pos": "WR", "season": 2026, "week": 12, "team": "T0", "sleeper_id": "sa", "gameday": "2026-11-15"}
+        OM.add_ecr([r], None, e)                       # before any scrape: no ranks, no age
+        self.assertIsNone(r["ecr_wk_l"])
+        self.assertIsNone(r[OM.ECR_AGE])
+        self.assertFalse(OM.uses_ranks(r))
+
+    @NEEDS_NUMPY
+    def test_walk_follows_the_gate(self):
+        """own_model_eval's walk (and the champion walk) serve each row as OwnModels does: fresh, stale and missing."""
+        import matrix as M
+        M.use_numpy()
+        rows = synth(seasons=(2023, 2024, 2025), seed=4)
+        rnd = random.Random(3)
+        for r in rows:
+            if r["pos"] in OM.SKILL:
+                r[OM.ECR_AGE] = rnd.choice([1, 3, 4, 8])
+                if rnd.random() < 0.15:
+                    r.update(dict.fromkeys(OM.RANK_FIELDS))
+        D = C.Data(rows)
+        cols = E.Cols(D)
+        s, w = 2025, 7
+        train = (D.season < s) | ((D.season == s) & (D.week < w))
+        om = OM.OwnModels([r for r, k in zip(rows, train) if k], s)
+        for pos in OM.SKILL:
+            pair = E.fit_gated(D, cols, train, pos, s, OM.FEATURES[pos], OM.RIDGE[pos])
+            test = D.trainable & (D.season == s) & (D.week == w) & (D.pos == pos)
+            got = E.predict_gated(D, cols, pair, test, pos, OM.FEATURES[pos])
+            want = [om.predict(rows[i])[0] for i in np.where(test)[0]]
+            np.testing.assert_allclose(got, want, rtol=1e-7, atol=1e-7, err_msg=pos)
+
+
 class NoExpertRanks(unittest.TestCase):
-    """Owner, 5 Dec 2026: "We need to remove expert rankings from our model." No FantasyPros rank (weekly,
-    rest of season, preseason, dynasty) nor anything built from one reaches a model's inputs, a
-    projection, a keeper value or the page. Breaking any of it must fail here."""
+    """Outside the Base (where RankGate rules), no FantasyPros rank reaches a keeper value or the page
+    (owner, 5 Dec 2026). Breaking any of it must fail here."""
 
     def poisoned(self, rows, seed=5):
         rnd = random.Random(seed)
@@ -1052,36 +1237,6 @@ class NoExpertRanks(unittest.TestCase):
             r.update({"dyn_l": rnd.uniform(-1e6, 1e6), "dyn_na": 1e9, "experts": {"weekly": "WR1"}})
         return out
 
-    def test_no_model_input_is_a_rank(self):
-        for pos, names in OM.FEATURES.items():
-            self.assertFalse(OM.RANK_FIELDS & set(names), pos)
-            self.assertFalse([n for n in names if n.startswith(("ecr_", "dyn_")) or "esh" in n], pos)
-        self.assertEqual(OM.NEEDS, frozenset())
-        self.assertFalse(OM.RANK_FIELDS & set(OM.NEW_FIELDS))
-        self.assertFalse(hasattr(OM, "add_ecr") or hasattr(OM, "ecr_source"))
-
-    def test_absurd_ranks_change_no_projection(self):
-        rows = synth(seasons=(2024, 2025))
-        tr = [r for r in rows if r["season"] < 2025 or r["week"] < 8]
-        test = [r for r in rows if r["season"] == 2025 and r["week"] == 8]
-        a, b = OM.OwnModels(tr, 2025), OM.OwnModels(self.poisoned(tr), 2025)
-        bad = self.poisoned(test)
-        for pos in OM.POSITIONS:
-            self.assertEqual(a.model(pos).get("beta"), b.model(pos).get("beta"), pos)
-        for r, q in zip(test, bad):
-            va, ca = a.predict(r)
-            vb, cb = b.predict(q)
-            self.assertEqual(va, vb)
-            self.assertEqual(a.mean_value(r), b.mean_value(q))
-            self.assertFalse([c for c in cb if c["factor"] in OM.RANK_FIELDS])
-
-    def test_a_row_without_ranks_runs_on_the_same_model(self):
-        rows = synth(seasons=(2024, 2025))
-        om = OM.OwnModels([r for r in rows if r["season"] < 2025 or r["week"] < 8], 2025)
-        r = next(x for x in rows if x["season"] == 2025 and x["week"] == 8 and x["pos"] == "WR")
-        bare = {k: v for k, v in r.items() if k not in OM.RANK_FIELDS}
-        self.assertIs(om.model_for(r), om.model_for(bare))
-        self.assertEqual(om.predict(r), om.predict(bare))
 
     def test_keeper_prospect_dynasty_rank_wr_only(self):
         """Restored 8 Dec 2026 (reports/research_ranks_back.md §7): the keeper prospect model reads the
@@ -1118,9 +1273,12 @@ class NoExpertRanks(unittest.TestCase):
         self.assertEqual(out["experts_date"], "2026-12-04")
 
     @NEEDS_NUMPY
-    def test_numpy_walk_ignores_ranks(self):
+    def test_numpy_walk_ignores_stale_ranks(self):
+        """RankGate in the numpy walk: RB/WR rows whose scrape is 4+ days old score the same whatever the ranks."""
         rows = synth(seasons=(2024, 2025))
-        bad = self.poisoned(rows)
+        for r in rows:
+            r[OM.ECR_AGE] = 5
+        bad = RankGate.poisoned(rows)
         pa = E.walk(C.Data(rows), E.Cols(C.Data(rows)), lambda p: OM.FEATURES[p], seasons=[2025], positions=("WR", "RB"))
         Db = C.Data(bad)
         pb = E.walk(Db, E.Cols(Db), lambda p: OM.FEATURES[p], seasons=[2025], positions=("WR", "RB"))

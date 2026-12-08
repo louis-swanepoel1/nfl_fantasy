@@ -8,310 +8,314 @@
  "variants": {
   "pe30_lt8": {
    "pooled": {
-    "gain": 0.006,
-    "se": 0.0029,
-    "z": 2.07,
-    "pct": 0.0013,
-    "mae_a": 4.7866,
-    "mae_b": 4.7806,
+    "gain": 0.0013,
+    "se": 0.0027,
+    "z": 0.48,
+    "pct": 0.0003,
+    "mae_a": 4.7116,
+    "mae_b": 4.7103,
     "n": 11238,
     "seasons": 6
    },
    "seasons": {
     "2021": {
      "n": 2071,
-     "gain": 0.0138,
-     "se": 0.0063,
-     "z": 2.19,
-     "pct": 0.0029,
-     "mae_a": 4.7966,
-     "mae_b": 4.7828
+     "gain": 0.0018,
+     "se": 0.0054,
+     "z": 0.33,
+     "pct": 0.0004,
+     "mae_a": 4.7503,
+     "mae_b": 4.7485
     },
     "2022": {
      "n": 1945,
-     "gain": 0.0098,
-     "se": 0.0091,
-     "z": 1.07,
-     "pct": 0.002,
-     "mae_a": 4.8177,
-     "mae_b": 4.808
+     "gain": 0.0085,
+     "se": 0.0081,
+     "z": 1.06,
+     "pct": 0.0018,
+     "mae_a": 4.7495,
+     "mae_b": 4.741
     },
     "2023": {
      "n": 1995,
-     "gain": 0.012,
-     "se": 0.0069,
-     "z": 1.74,
-     "pct": 0.0026,
-     "mae_a": 4.6811,
-     "mae_b": 4.669
+     "gain": 0.0107,
+     "se": 0.0067,
+     "z": 1.6,
+     "pct": 0.0023,
+     "mae_a": 4.582,
+     "mae_b": 4.5713
     },
     "2024": {
      "n": 1918,
-     "gain": 0.0096,
-     "se": 0.0069,
-     "z": 1.39,
-     "pct": 0.0019,
-     "mae_a": 4.9516,
-     "mae_b": 4.9421
+     "gain": 0.0017,
+     "se": 0.0065,
+     "z": 0.27,
+     "pct": 0.0004,
+     "mae_a": 4.8457,
+     "mae_b": 4.8439
     },
     "2025": {
      "n": 1971,
-     "gain": -0.004,
-     "se": 0.006,
-     "z": -0.67,
-     "pct": -0.0009,
-     "mae_a": 4.681,
-     "mae_b": 4.685
+     "gain": -0.0044,
+     "se": 0.0056,
+     "z": -0.79,
+     "pct": -0.001,
+     "mae_a": 4.5961,
+     "mae_b": 4.6005
     },
     "2026": {
      "n": 1338,
-     "gain": -0.0051,
-     "se": 0.0072,
-     "z": -0.7,
-     "pct": -0.0011,
-     "mae_a": 4.7919,
-     "mae_b": 4.797
+     "gain": -0.0104,
+     "se": 0.0074,
+     "z": -1.41,
+     "pct": -0.0022,
+     "mae_a": 4.7462,
+     "mae_b": 4.7565
     }
    },
    "verdict": {
     "adopt": false,
     "path": null,
     "two_se": [
-     "pooled gain under 0.5% of the error (0.13%)",
-     "worse on 2026 (-0.0051)"
+     "pooled gain not above 2 SE (z 0.48)",
+     "pooled gain under 0.5% of the error (0.03%)",
+     "worse on 2026 (-0.0104)"
     ],
     "small_win": [
-     "worse on 2026 (-0.0051)"
+     "pooled gain not above 2 SE (z 0.48)",
+     "worse on 2026 (-0.0104)"
     ],
     "watch": false,
-    "wins_or_ties": 6,
-    "expected_realised": 0.00019,
+    "wins_or_ties": 5,
+    "expected_realised": 4e-05,
     "realised_factor": 0.15
    },
    "events": {
     "qb_change": {
      "n": 1050,
-     "pct": 0.0042,
-     "z": 1.46
+     "pct": 0.001,
+     "z": 0.35
     },
     "teammate_out": {
      "n": 3268,
-     "pct": 0.0034,
-     "z": 2.9
+     "pct": 0.0025,
+     "z": 2.25
     },
     "returner": {
      "n": 1202,
-     "pct": 0.0057,
-     "z": 1.83
+     "pct": 0.0011,
+     "z": 0.36
     },
     "new_team": {
      "n": 638,
-     "pct": -0.0039,
-     "z": -1.17
+     "pct": -0.0061,
+     "z": -1.92
     }
    },
    "player_season": {
     "over": {
-     "late_gain": 0.117,
-     "late_se": 0.033,
-     "late_z": 3.51
+     "late_gain": 0.107,
+     "late_se": 0.032,
+     "late_z": 3.37
     },
     "under": {
-     "late_gain": 0.255,
-     "late_se": 0.044,
-     "late_z": 5.8
+     "late_gain": 0.229,
+     "late_se": 0.042,
+     "late_z": 5.42
     }
    },
    "bands": {
     "0-5": {
-     "n": 4628,
-     "pct": 0.0034,
-     "z": 2.05,
-     "mae_a": 3.1917,
-     "mae_b": 3.1808
+     "n": 4511,
+     "pct": 0.0031,
+     "z": 1.92,
+     "mae_a": 3.0711,
+     "mae_b": 3.0614
     },
     "5-8": {
-     "n": 2429,
-     "pct": 0.002,
-     "z": 1.11,
-     "mae_a": 4.9351,
-     "mae_b": 4.925
+     "n": 2323,
+     "pct": -0.0019,
+     "z": -1.02,
+     "mae_a": 4.7208,
+     "mae_b": 4.7299
     },
     "8+": {
-     "n": 4181,
+     "n": 4404,
      "pct": 0.0,
      "z": 0.0,
-     "mae_a": 6.4624,
-     "mae_b": 6.4624
+     "mae_a": 6.3806,
+     "mae_b": 6.3806
     },
     "8-15": {
-     "n": 3492,
+     "n": 3586,
      "pct": 0.0,
      "z": 0.0,
-     "mae_a": 6.1431,
-     "mae_b": 6.1431
+     "mae_a": 6.0447,
+     "mae_b": 6.0447
     }
    },
-   "rows_at_or_above_cut": 4181,
+   "rows_at_or_above_cut": 4404,
    "max_abs_diff_at_or_above_cut": 0.0,
-   "rows_moved": 6538,
+   "rows_moved": 6336,
    "bars": {
     "a_pooled": false,
     "b_identity": true,
-    "c_start_sit": true,
+    "c_start_sit": false,
     "all": false
    },
    "role": "primary"
   },
   "pe30_lt6": {
    "pooled": {
-    "gain": 0.0053,
-    "se": 0.0024,
-    "z": 2.22,
-    "pct": 0.0011,
-    "mae_a": 4.7866,
-    "mae_b": 4.7813,
+    "gain": 0.0036,
+    "se": 0.0023,
+    "z": 1.61,
+    "pct": 0.0008,
+    "mae_a": 4.7116,
+    "mae_b": 4.708,
     "n": 11238,
     "seasons": 6
    },
    "seasons": {
     "2021": {
      "n": 2071,
-     "gain": 0.0065,
-     "se": 0.0047,
-     "z": 1.38,
-     "pct": 0.0014,
-     "mae_a": 4.7966,
-     "mae_b": 4.7901
+     "gain": 0.0059,
+     "se": 0.0043,
+     "z": 1.36,
+     "pct": 0.0012,
+     "mae_a": 4.7503,
+     "mae_b": 4.7444
     },
     "2022": {
      "n": 1945,
-     "gain": 0.0147,
-     "se": 0.0071,
-     "z": 2.06,
-     "pct": 0.0031,
-     "mae_a": 4.8177,
-     "mae_b": 4.803
+     "gain": 0.012,
+     "se": 0.0068,
+     "z": 1.77,
+     "pct": 0.0025,
+     "mae_a": 4.7495,
+     "mae_b": 4.7375
     },
     "2023": {
      "n": 1995,
-     "gain": 0.0039,
-     "se": 0.0059,
-     "z": 0.67,
-     "pct": 0.0008,
-     "mae_a": 4.6811,
-     "mae_b": 4.6771
+     "gain": 0.0048,
+     "se": 0.0056,
+     "z": 0.85,
+     "pct": 0.001,
+     "mae_a": 4.582,
+     "mae_b": 4.5772
     },
     "2024": {
      "n": 1918,
-     "gain": 0.0145,
-     "se": 0.0057,
-     "z": 2.52,
-     "pct": 0.0029,
-     "mae_a": 4.9516,
-     "mae_b": 4.9371
+     "gain": 0.0061,
+     "se": 0.0052,
+     "z": 1.17,
+     "pct": 0.0013,
+     "mae_a": 4.8457,
+     "mae_b": 4.8396
     },
     "2025": {
      "n": 1971,
-     "gain": -0.0048,
-     "se": 0.0052,
-     "z": -0.93,
-     "pct": -0.001,
-     "mae_a": 4.681,
-     "mae_b": 4.6858
+     "gain": -0.003,
+     "se": 0.0047,
+     "z": -0.64,
+     "pct": -0.0007,
+     "mae_a": 4.5961,
+     "mae_b": 4.5991
     },
     "2026": {
      "n": 1338,
-     "gain": -0.0029,
-     "se": 0.0063,
-     "z": -0.47,
-     "pct": -0.0006,
-     "mae_a": 4.7919,
-     "mae_b": 4.7948
+     "gain": -0.0041,
+     "se": 0.0061,
+     "z": -0.67,
+     "pct": -0.0009,
+     "mae_a": 4.7462,
+     "mae_b": 4.7503
     }
    },
    "verdict": {
     "adopt": false,
     "path": null,
     "two_se": [
-     "pooled gain under 0.5% of the error (0.11%)",
-     "worse on 2026 (-0.0029)"
+     "pooled gain not above 2 SE (z 1.61)",
+     "pooled gain under 0.5% of the error (0.08%)",
+     "worse on 2026 (-0.0041)"
     ],
     "small_win": [
-     "worse on 2026 (-0.0029)"
+     "pooled gain not above 2 SE (z 1.61)",
+     "worse on 2026 (-0.0041)"
     ],
     "watch": false,
     "wins_or_ties": 6,
-    "expected_realised": 0.00016,
+    "expected_realised": 0.00012,
     "realised_factor": 0.15
    },
    "events": {
     "qb_change": {
      "n": 1050,
-     "pct": 0.003,
-     "z": 1.15
+     "pct": 0.0018,
+     "z": 0.72
     },
     "teammate_out": {
      "n": 3268,
-     "pct": 0.0021,
-     "z": 2.28
+     "pct": 0.0022,
+     "z": 2.44
     },
     "returner": {
      "n": 1202,
-     "pct": 0.0044,
-     "z": 1.58
+     "pct": 0.0014,
+     "z": 0.5
     },
     "new_team": {
      "n": 638,
-     "pct": -0.0026,
-     "z": -0.86
+     "pct": -0.0047,
+     "z": -1.57
     }
    },
    "player_season": {
     "over": {
-     "late_gain": 0.056,
-     "late_se": 0.023,
-     "late_z": 2.41
+     "late_gain": 0.046,
+     "late_se": 0.018,
+     "late_z": 2.56
     },
     "under": {
-     "late_gain": 0.2,
-     "late_se": 0.04,
-     "late_z": 5.01
+     "late_gain": 0.17,
+     "late_se": 0.037,
+     "late_z": 4.55
     }
    },
    "bands": {
     "0-5": {
-     "n": 4628,
-     "pct": 0.0034,
-     "z": 2.05,
-     "mae_a": 3.1917,
-     "mae_b": 3.1808
+     "n": 4511,
+     "pct": 0.0031,
+     "z": 1.92,
+     "mae_a": 3.0711,
+     "mae_b": 3.0614
     },
     "5-8": {
-     "n": 2429,
-     "pct": 0.0011,
-     "z": 1.17,
-     "mae_a": 4.9351,
-     "mae_b": 4.9295
+     "n": 2323,
+     "pct": 0.0002,
+     "z": 0.16,
+     "mae_a": 4.7208,
+     "mae_b": 4.72
     },
     "8+": {
-     "n": 4181,
+     "n": 4404,
      "pct": 0.0,
      "z": 0.0,
-     "mae_a": 6.4624,
-     "mae_b": 6.4624
+     "mae_a": 6.3806,
+     "mae_b": 6.3806
     },
     "8-15": {
-     "n": 3492,
+     "n": 3586,
      "pct": 0.0,
      "z": 0.0,
-     "mae_a": 6.1431,
-     "mae_b": 6.1431
+     "mae_a": 6.0447,
+     "mae_b": 6.0447
     }
    },
-   "rows_at_or_above_cut": 5755,
+   "rows_at_or_above_cut": 5861,
    "max_abs_diff_at_or_above_cut": 0.0,
-   "rows_moved": 5010,
+   "rows_moved": 4928,
    "bars": {
     "a_pooled": false,
     "b_identity": true,
@@ -322,155 +326,157 @@
   },
   "pe30": {
    "pooled": {
-    "gain": -0.0028,
-    "se": 0.0047,
-    "z": -0.59,
-    "pct": -0.0006,
-    "mae_a": 4.7866,
-    "mae_b": 4.7894,
+    "gain": -0.0094,
+    "se": 0.0046,
+    "z": -2.04,
+    "pct": -0.002,
+    "mae_a": 4.7116,
+    "mae_b": 4.721,
     "n": 11238,
     "seasons": 6
    },
    "seasons": {
     "2021": {
      "n": 2071,
-     "gain": 0.007,
-     "se": 0.0098,
-     "z": 0.72,
-     "pct": 0.0015,
-     "mae_a": 4.7966,
-     "mae_b": 4.7895
+     "gain": -0.0005,
+     "se": 0.0094,
+     "z": -0.05,
+     "pct": -0.0001,
+     "mae_a": 4.7503,
+     "mae_b": 4.7507
     },
     "2022": {
      "n": 1945,
-     "gain": -0.0121,
-     "se": 0.012,
-     "z": -1.01,
-     "pct": -0.0025,
-     "mae_a": 4.8177,
-     "mae_b": 4.8299
+     "gain": -0.0209,
+     "se": 0.0121,
+     "z": -1.73,
+     "pct": -0.0044,
+     "mae_a": 4.7495,
+     "mae_b": 4.7704
     },
     "2023": {
      "n": 1995,
-     "gain": 0.0011,
-     "se": 0.0123,
-     "z": 0.09,
-     "pct": 0.0002,
-     "mae_a": 4.6811,
-     "mae_b": 4.6799
+     "gain": 0.0037,
+     "se": 0.0116,
+     "z": 0.32,
+     "pct": 0.0008,
+     "mae_a": 4.582,
+     "mae_b": 4.5783
     },
     "2024": {
      "n": 1918,
-     "gain": 0.005,
-     "se": 0.0112,
-     "z": 0.44,
-     "pct": 0.001,
-     "mae_a": 4.9516,
-     "mae_b": 4.9467
+     "gain": -0.0068,
+     "se": 0.0111,
+     "z": -0.61,
+     "pct": -0.0014,
+     "mae_a": 4.8457,
+     "mae_b": 4.8525
     },
     "2025": {
      "n": 1971,
-     "gain": -0.0041,
-     "se": 0.011,
-     "z": -0.37,
-     "pct": -0.0009,
-     "mae_a": 4.681,
-     "mae_b": 4.6851
+     "gain": -0.0133,
+     "se": 0.0108,
+     "z": -1.24,
+     "pct": -0.0029,
+     "mae_a": 4.5961,
+     "mae_b": 4.6095
     },
     "2026": {
      "n": 1338,
-     "gain": -0.0135,
-     "se": 0.0126,
-     "z": -1.07,
-     "pct": -0.0028,
-     "mae_a": 4.7919,
-     "mae_b": 4.8054
+     "gain": -0.0186,
+     "se": 0.0125,
+     "z": -1.49,
+     "pct": -0.0039,
+     "mae_a": 4.7462,
+     "mae_b": 4.7648
     }
    },
    "verdict": {
     "adopt": false,
     "path": null,
     "two_se": [
-     "pooled gain not above 2 SE (z -0.59)",
-     "pooled gain under 0.5% of the error (-0.06%)",
-     "worse on 2026 (-0.0135)"
+     "pooled gain not above 2 SE (z -2.04)",
+     "pooled gain under 0.5% of the error (-0.2%)",
+     "wins or ties in 3 of 6 seasons (needs 4)",
+     "worse on 2026 (-0.0186)"
     ],
     "small_win": [
-     "pooled gain not above 2 SE (z -0.59)",
-     "worse on 2026 (-0.0135)"
+     "pooled gain not above 2 SE (z -2.04)",
+     "wins or ties in 3 of 6 seasons (needs 4)",
+     "worse on 2026 (-0.0186)"
     ],
     "watch": false,
-    "wins_or_ties": 4,
-    "expected_realised": -9e-05,
+    "wins_or_ties": 3,
+    "expected_realised": -0.0003,
     "realised_factor": 0.15
    },
    "events": {
     "qb_change": {
      "n": 1050,
-     "pct": 0.0061,
-     "z": 1.63
+     "pct": 0.0035,
+     "z": 0.9
     },
     "teammate_out": {
      "n": 3268,
-     "pct": 0.0026,
-     "z": 1.44
+     "pct": 0.0016,
+     "z": 0.87
     },
     "returner": {
      "n": 1202,
-     "pct": 0.0037,
-     "z": 1.01
+     "pct": -0.0003,
+     "z": -0.08
     },
     "new_team": {
      "n": 638,
-     "pct": -0.0067,
-     "z": -1.8
+     "pct": -0.0075,
+     "z": -2.07
     }
    },
    "player_season": {
     "over": {
-     "late_gain": 0.758,
-     "late_se": 0.07,
-     "late_z": 10.75
+     "late_gain": 0.661,
+     "late_se": 0.065,
+     "late_z": 10.16
     },
     "under": {
-     "late_gain": 0.285,
-     "late_se": 0.055,
-     "late_z": 5.17
+     "late_gain": 0.316,
+     "late_se": 0.064,
+     "late_z": 4.97
     }
    },
    "bands": {
     "0-5": {
-     "n": 4628,
-     "pct": 0.0034,
-     "z": 2.05,
-     "mae_a": 3.1917,
-     "mae_b": 3.1808
+     "n": 4511,
+     "pct": 0.0031,
+     "z": 1.92,
+     "mae_a": 3.0711,
+     "mae_b": 3.0614
     },
     "5-8": {
-     "n": 2429,
-     "pct": 0.002,
-     "z": 1.11,
-     "mae_a": 4.9351,
-     "mae_b": 4.925
+     "n": 2323,
+     "pct": -0.0019,
+     "z": -1.02,
+     "mae_a": 4.7208,
+     "mae_b": 4.7299
     },
     "8+": {
-     "n": 4181,
-     "pct": -0.0036,
-     "z": -2.38,
-     "mae_a": 6.4624,
-     "mae_b": 6.486
+     "n": 4404,
+     "pct": -0.0043,
+     "z": -2.95,
+     "mae_a": 6.3806,
+     "mae_b": 6.408
     },
     "8-15": {
-     "n": 3492,
-     "pct": -0.0047,
-     "z": -3.06,
-     "mae_a": 6.1431,
-     "mae_b": 6.1721
+     "n": 3586,
+     "pct": -0.0048,
+     "z": -3.08,
+     "mae_a": 6.0447,
+     "mae_b": 6.0737
     }
    },
    "rows_at_or_above_cut": 0,
    "max_abs_diff_at_or_above_cut": 0.0,
-   "rows_moved": 10632,
+   "rows_moved": 10644,
    "bars": {
     "a_pooled": false,
     "b_identity": true,
@@ -480,5 +486,5 @@
    "role": "reference: the unbanded pe30 already reported"
   }
  },
- "seconds": 65
+ "seconds": 76
 }

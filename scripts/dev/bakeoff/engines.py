@@ -131,7 +131,7 @@ def champ_fs_fit(M, V, tr, s):
     """own_model.fit (+ fit_median at RB/WR/TE) from the store's columns."""
     import own_model as OM
     pos = M.pos
-    names = OM.FEATURES[pos]
+    names = OM.rank_free(pos)     # the store holds no rank column (own_model.rank_free)
     X = np.column_stack([V[n][tr] for n in names])
     y = M.y[tr]
     from data import ramp_weights
