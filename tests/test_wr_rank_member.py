@@ -405,6 +405,10 @@ class Training(unittest.TestCase):
             self.assertEqual(TB.rank_weight(I, 2024, 9)["w"], cfg["max"])
             I = _inputs(season, week, y, e4, r3m, age)
             self.assertEqual(TB.rank_weight(I, 2023, 3)["w"], 0.0)       # under SHIFT_MIN graded rows: no member yet
+            junk = np.where(season >= 2025, 60.0 - y, e4 + 3.0 * (r3m - e4))   # a weak member, useless from 2025
+            wt = TB.rank_weight(_inputs(season, week, y, e4, junk, age), 2026, 9)
+            self.assertLess(wt["a"] + wt["b"], 0.0)
+            self.assertEqual(wt["w"], 0.0)                               # floored: never a negative weight
             I = _inputs(season, week, y, e4, y, np.full(len(y), 6.0))    # a perfect member nobody may serve
             self.assertEqual(TB.rank_weight(I, 2026, 9)["w"], 0.0)
             with mock.patch.dict(cfg, {"form": "fixed"}):                # the documented fallback (b)
@@ -414,11 +418,15 @@ class Training(unittest.TestCase):
 
     def test_recipes_ranked_at_the_weight_unranked_as_before(self):
         season, week, y, e4, r3m = self.data()
-        I = _inputs(season, week, y, e4, r3m, np.full(len(y), 2.0))
+        I = _inputs(season, week, y, e4, r3m, np.full(len(y), 2.0), r3=e4 + 1.0)
         with mock.patch.object(TB, "TARGETS", [2023, 2024, 2025, 2026]):
             rec = TB.recipes(I, 2026, 9)
             wt = TB.rank_weight(I, 2026, 9)
+            c4, cr = TB.shift_const(I, "E4", 2026, 9)[0], TB.shift_const(I, "R3", 2026, 9)[0]
         tw = rec["this_week"]
+        self.assertAlmostEqual(c4 - cr, 1.0, places=9)
+        self.assertEqual(tw["unranked"]["shift"], c4)            # each recipe its own series' shift
+        self.assertEqual(tw["ranked"]["shift"], cr)
         self.assertEqual(tw["unranked"], {"kind": "mean", "members": ["L2", "M1"], "shift": tw["unranked"]["shift"],
                                           "shift_rows": tw["unranked"]["shift_rows"], "series": "E4"})
         self.assertEqual(rec["later"], tw["unranked"])
