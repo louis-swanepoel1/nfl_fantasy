@@ -549,7 +549,7 @@ def dynasty_ranks(rows, fp2sl: dict) -> dict:
     """{"date": scrape date, "ranks": {pos: {Sleeper id: ordinal rank}}} from FantasyPros dynasty
     position pages (DynastyProcess's db_fpecr rows: fp_page, id, ecr, scrape_date)."""
     by = {}
-    dates = []
+    dates = {}
     for r in rows:
         page = (r.get("fp_page") or "").replace("/nfl/rankings/", "").replace(".php", "").strip("/")
         pos = DYN_PAGES.get(page)
@@ -561,12 +561,12 @@ def dynasty_ranks(rows, fp2sl: dict) -> dict:
             continue
         by.setdefault(pos, []).append((e, r.get("id")))
         if r.get("scrape_date"):
-            dates.append(r["scrape_date"])
+            dates[pos] = max(dates.get(pos, ""), r["scrape_date"])
     ranks = {}
     for pos, v in by.items():
         v.sort(key=lambda x: x[0])
         ranks[pos] = {fp2sl[fp]: i for i, (_e, fp) in enumerate(v, 1) if fp2sl.get(fp)}
-    return {"date": max(dates) if dates else None, "ranks": ranks}
+    return {"date": max(dates.values()) if dates else None, "dates": dates, "ranks": ranks}
 
 
 def load_dynasty(cache_dir: Path | None = None, today: date | None = None) -> dict | None:
@@ -582,11 +582,14 @@ def load_dynasty(cache_dir: Path | None = None, today: date | None = None) -> di
                  if r.get("fantasypros_id") not in (None, "", "NA") and r.get("sleeper_id") not in (None, "", "NA")}
     with live.open(newline="") as fh:
         d = dynasty_ranks(csv.DictReader(fh), fp2sl)
-    if not d["date"] or not d["ranks"]:
-        return None
     today = today or date.today()
-    if (today - date.fromisoformat(d["date"][:10])).days > DYN_MAX_AGE:
+    # each position page on its own: a page missing, undated or over DYN_MAX_AGE days old is unknown
+    # (the fill) for that position, never "not ranked" for all its players
+    d["ranks"] = {pos: r for pos, r in d["ranks"].items() if r and d["dates"].get(pos)
+                  and (today - date.fromisoformat(d["dates"][pos][:10])).days <= DYN_MAX_AGE}
+    if not d["ranks"]:
         return None
+    d["date"] = max(d["dates"][pos] for pos in d["ranks"])
     return d
 
 
@@ -882,7 +885,8 @@ def set_prospect_offseason(hist, id_map: dict, season: int, next_team: dict, dra
 def prospect_extra(pid: str, pos: str) -> dict:
     """The PROSPECT_EXTRA inputs the build knows for a player (dynasty rank, off-season context)."""
     d = _PROSPECT.get("dynasty")
-    out = dynasty_features((d["ranks"].get(pos) or {}).get(pid), pos) if d else dynasty_features(None, pos, False)
+    r = (d or {}).get("ranks", {}).get(pos)
+    out = dynasty_features(r.get(pid), pos) if r else dynasty_features(None, pos, False)   # no page: the fill
     out.update((_PROSPECT.get("offseason") or {}).get(pid) or {})
     return out
 

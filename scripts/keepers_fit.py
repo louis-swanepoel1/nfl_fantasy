@@ -637,8 +637,8 @@ def prospect_extra_inputs(hist, ids: dict):
             nt, dr = next_rosters(s + 1)
             cache[s] = (K.team_opportunities(hist, s), nt, dr)
         opps, nt, dr = cache[s]
-        d = dyn.get(s)
-        out = K.dynasty_features((d["ranks"].get(pos) or {}).get(pid), pos) if d else K.dynasty_features(None, pos, False)
+        r = (dyn.get(s) or {}).get("ranks", {}).get(pos)     # as keepers.prospect_extra: no page = unknown
+        out = K.dynasty_features(r.get(pid), pos) if r else K.dynasty_features(None, pos, False)
         g = ids.get(pid)
         gm = [x for k, x in (hist.games.get(g or "") or []) if k[0] == s]
         if nt and gm:

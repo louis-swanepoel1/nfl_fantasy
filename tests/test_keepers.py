@@ -456,6 +456,30 @@ class Block(unittest.TestCase):
             K._PROSPECT.pop("dynasty", None)
             K.set_prospect_inputs(None, None)
 
+    def test_dynasty_page_missing_or_stale_is_unknown(self):
+        """Review 8 Dec 2026: each position page is dated on its own. A live file without the WR page, or
+        with a stale WR page beside fresh RB/TE pages, leaves WR unknown (the fill), never every WR
+        "not ranked" (the cap, about -11 points against the fill)."""
+        import tempfile
+        from datetime import date
+        with tempfile.TemporaryDirectory() as td:
+            tdp = Path(td)
+            (tdp / "db_playerids.csv").write_text("fantasypros_id,sleeper_id\nf1,a\nf2,r\n")
+            (tdp / "db_fpecr_latest.csv").write_text(
+                "fp_page,id,ecr,scrape_date\n/nfl/rankings/dynasty-wr.php,f1,1.0,2026-09-01\n"
+                "/nfl/rankings/dynasty-rb.php,f2,1.0,2026-12-01\n")
+            d = K.load_dynasty(tdp, date(2026, 12, 8))
+            self.assertEqual(d["ranks"], {"RB": {"r": 1}})               # stale WR page dropped
+            self.assertEqual(d["date"], "2026-12-01")
+            self.assertEqual(K.load_dynasty(tdp, date(2026, 9, 20))["ranks"]["WR"], {"a": 1})
+        try:
+            K._PROSPECT["dynasty"] = {"date": "2026-12-01", "ranks": {"RB": {"r": 1}}}
+            self.assertEqual(K.prospect_extra("a", "WR"), {"dyn_l": None, "dyn_na": None})
+            K._PROSPECT["dynasty"] = {"date": "2026-12-01", "ranks": {"WR": {"b": 1}}}
+            self.assertEqual(K.prospect_extra("a", "WR")["dyn_na"], 1.0)  # page present, he isn't: not ranked
+        finally:
+            K._PROSPECT.pop("dynasty", None)
+
     def test_dynasty_inputs_wr_only(self):
         """The dynasty rank is a WR prospect input only; RB and TE are unchanged (research Dec 2026)."""
         self.assertEqual(K.PROSPECT_EXTRA, {"WR": ["dyn_l", "dyn_na", "vac", "comp", "moved"]})
