@@ -784,7 +784,7 @@ class Page(unittest.TestCase):
     LIVE_EXPECT = {
         "views": [["wrap", ["Game by game", "What hit", "Your calls"]]],
         "text": {"#wrap": ["Early games", "Late games", "Monday night", "Still to play: George Pickens", "As expected:", "Rome Odunze",
-                           "Over our range", "Under our range", "Didn't play", "Hurt in game", "No number from us", "Playing now",
+                           "▲ TDs", "▼ Snaps", "Over our range", "Under our range", "Didn't play", "Hurt in game", "No number from us", "Playing now",
                            "Before kickoff we gave you 39%", "6th of 12", "What hit", "In our range", "Travis Etienne Jr. over Chase Brown",
                            "Week 10 wrap"],
                  "#wrap > details.fold": ["Week 10 wrap", "Week 10 player review"]},
