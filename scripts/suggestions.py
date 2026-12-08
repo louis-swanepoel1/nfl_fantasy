@@ -13,6 +13,14 @@ item names its own deadline instead ("kickoff_utc": the add's kickoff, or for a 
 earlier of his and my slot's; null when it never goes stale) and what it says after it
 ("after_kickoff": {text, why}; none: it is hidden), since only the add's kickoff ends a
 this-week claim (waiver_item). Most important first.
+Every item also carries "expires_utc": when it stops being true (null: it does not expire this
+week). A this-week lineup item expires at the earliest kickoff among the players it names (the
+kickoff that locks it); a waiver claim or stream at its add's (or slot's) kickoff; the trade
+deadline item at its deadline; the next-waiver-run item at that run; the matchup item when the
+week's last game is final. Later-week items (a keeper stash, a claim for later weeks, a trade) are
+null: a named player's kickoff doesn't end them (week timing audit D4). The matchup item also
+carries "matchup_state": projected / live / decided / over (week_matchup). The clock is
+gameclock's; `now` is passed in (default the board's clock.built, else generated_at).
 A tab whose section is missing gets an empty list, and one failing rule never stops
 the others.
 
@@ -36,6 +44,7 @@ from zoneinfo import ZoneInfo
 
 import bid_value as BV    # LABELS: the importance words the waiver chip uses
 import delivery as DL
+import gameclock as GC
 import lineup as LU
 import status as AV
 from model import SAY_MAX as WHY_MAX      # one cap for a card, a flag, a suggestion's text and its why
@@ -159,7 +168,7 @@ def item(text: str, why: str, priority: int, kind: str, players=None, **extra) -
     if why and why[-1] not in ".!?":
         why += "."
     why = say_cap(why)
-    out = {"text": text, "why": why, "priority": int(min(3, max(1, priority))), "kind": kind}
+    out = {"text": text, "why": why, "priority": int(min(3, max(1, priority))), "kind": kind, "expires_utc": None}
     ids = [str(i) for i in (players or []) if i is not None]
     if ids:
         out["players"] = ids
@@ -172,6 +181,17 @@ def _ts(iso) -> datetime | None:
         return datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
     except (TypeError, ValueError):
         return None
+
+
+_NOW: datetime | None = None      # set by suggestions(board, now); never the wall clock
+
+
+def _now(b: dict | None) -> datetime | None:
+    """The clock for this run: the `now` passed to suggestions(), else the board's own build time."""
+    if _NOW is not None:
+        return _NOW
+    b = b or {}
+    return _ts((b.get("clock") or {}).get("built")) or _ts(b.get("generated_at"))
 
 
 def played(p: dict | None, b: dict | None = None) -> bool:
@@ -195,6 +215,30 @@ def top(items: list[dict]) -> list[dict]:
     return out[:MAX_ITEMS]
 
 
+def _iso(t: datetime | None) -> str | None:
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ") if t else None
+
+
+def expiry(x: dict, b: dict) -> str | None:
+    """When this suggestion stops being true, by what it is about (never by a player it merely names):
+    a this-week lineup item at the earliest kickoff among its players; a waiver claim or stream at its
+    own kickoff; the waiver run, the trade deadline; the matchup at the week's end; anything about later
+    weeks or next season never (week timing audit D4)."""
+    kind = x.get("kind")
+    if kind in ("lineup", "late_swap", "close_call", "risk"):
+        P = {p.get("id"): p for p in b.get("players") or []}
+        kos = [k for k in (_ts((P.get(i) or {}).get("kickoff_utc")) for i in x.get("players") or []) if k]
+        return _iso(min(kos)) if kos else None
+    if x.get("kickoff_utc"):
+        return x["kickoff_utc"]
+    if kind == "timing":
+        return (b.get("waivers") or {}).get("timing", {}).get("next_run_utc")
+    if kind == "deadline":
+        T = b.get("trades") or {}
+        return T.get("accept_by_utc") or T.get("deadline_utc")
+    return x.get("expires_utc")
+
+
 def _run(rules, board) -> list[dict]:
     out = []
     for r in rules:
@@ -203,6 +247,8 @@ def _run(rules, board) -> list[dict]:
         except Exception:  # noqa: BLE001 - one broken rule must not hide the others
             continue
         out += [g for g in (got if isinstance(got, list) else [got]) if g]
+    for x in out:
+        x["expires_utc"] = expiry(x, board)
     return top(out)
 
 
@@ -555,25 +601,77 @@ def _path(b: dict) -> str | None:
         return None
 
 
+def _week_over_at(b: dict) -> datetime | None:
+    """When the week's last game is final (gameclock), from board.clock; None without it."""
+    kos = [_ts(v) for v in ((b.get("clock") or {}).get("kickoffs") or {}).values()]
+    last = GC.last_kickoff([k for k in kos if k])
+    return last + GC.GAME_LENGTH if last else None
+
+
+def matchup_state(b: dict, now: datetime | None = None) -> str:
+    """projected / live / decided / over (week timing audit D3).
+    over: every game of the week is final (board.clock). decided: games are under way and the odds
+    are 98%+ either way (league_odds's line). live: one of my starters' games has kicked off.
+    projected: nothing has played. The board holds only my players' kickoffs, so the opponent's
+    games count through board.clock (over) and the odds (decided)."""
+    now = now or _now(b)
+    m = b.get("matchup") or {}
+    kos = [_ts(v) for v in ((b.get("clock") or {}).get("kickoffs") or {}).values()]
+    kos = [k for k in kos if k]
+    if now and kos and GC.week_over(kos, now):
+        return "over"
+    P = {p.get("id"): p for p in b.get("players") or []}
+    mine = [P[l.get("player_id")] for l in b.get("lineup") or [] if l.get("player_id") in P]
+    started = any(p.get("locked") or p.get("game_state") in ("live", "final")
+                  or (now and GC.kicked_off(_ts(p.get("kickoff_utc")), now)) for p in mine)
+    if not started:
+        return "projected"
+    wp = num(m.get("win_prob"))
+    return "decided" if wp is not None and (wp >= 0.98 or wp <= 0.02) else "live"
+
+
 def week_matchup(b: dict) -> list[dict]:
     m = b.get("matchup") or {}
     wp = num(m.get("win_prob"))
     if wp is None:
         return []
     opp = m.get("opponent") or "your opponent"
+    now = _now(b)
+    state = matchup_state(b, now)
+    expires = _iso(_week_over_at(b))
+    wk = b.get("week")
     sw = next((s for s in (b.get("league_odds") or {}).get("swing") or [] if s.get("week") == b.get("week")), None)
     stakes = _path(b)
     stakes = f"; {stakes}" if stakes else ""
     my, th = num(m.get("my_mean")), num(m.get("their_mean"))
     proj = f"{my:.1f} vs {th:.1f} projected" if my is not None and th is not None else "projected"
+    P = {p.get("id"): p for p in b.get("players") or []}
+    mine = [P[l.get("player_id")] for l in b.get("lineup") or [] if l.get("player_id") in P]
+    scored = sum(num(p.get("actual_pts")) or 0.0 for p in mine if p.get("actual_pts") is not None)
+    to_go = sum(1 for p in mine if not (p.get("locked") or p.get("game_state") in ("live", "final")
+                                        or (now and GC.kicked_off(_ts(p.get("kickoff_utc")), now))))
+    left = f"{to_go} of your starters still to play" if to_go else "none of your starters left to play"
+    won = wp >= 0.5
+    if state == "over":
+        text = (f"{'Won' if won else 'Lost'} Week {wk} vs {opp}" if wp >= 0.98 or wp <= 0.02
+                else f"Week {wk} vs {opp} is over")
+        return [item(text, f"Your starters scored {scored:.1f}; the final score is in Sleeper", 3, "matchup",
+                     expires_utc=expires, matchup_state=state)]
+    if state == "decided":
+        return [item(f"Vs {opp}: as good as {'won' if won else 'lost'}",
+                     f"{round(wp * 100)}% to win with {scored:.1f} scored; {left}{stakes}", 3, "matchup",
+                     expires_utc=expires, matchup_state=state)]
+    pr = 2 if sw and (sw.get("playoff_if_win") or 0) - (sw.get("playoff_if_lose") or 0) >= 0.3 else 3
+    if state == "live":
+        return [item(f"Live vs {opp}: {round(wp * 100)}% to win", f"{scored:.1f} scored; {left}{stakes}", pr,
+                     "matchup", expires_utc=expires, matchup_state=state)]
     if 0.4 <= wp <= 0.6:
         text = f"Coin flip vs {opp}: {round(wp * 100)}% to win"
     elif wp > 0.6:
         text = f"Favoured vs {opp}: {round(wp * 100)}% to win"
     else:
         text = f"Underdog vs {opp}: {round(wp * 100)}% to win"
-    pr = 2 if sw and (sw.get("playoff_if_win") or 0) - (sw.get("playoff_if_lose") or 0) >= 0.3 else 3
-    return [item(text, f"{proj}{stakes}", pr, "matchup")]
+    return [item(text, f"{proj}{stakes}", pr, "matchup", expires_utc=expires, matchup_state=state)]
 
 
 # ---------------------------------------------------------------------------
@@ -1260,15 +1358,17 @@ RULES = {
 }
 
 
-def suggestions(board: dict) -> dict:
-    """{tab: [up to 3 suggestions]} for every tab (empty when its section is missing)."""
-    global _ROSTER
+def suggestions(board: dict, now: datetime | None = None) -> dict:
+    """{tab: [up to 3 suggestions]} for every tab (empty when its section is missing).
+    `now`: the clock for matchup_state (default: the board's clock.built / generated_at)."""
+    global _ROSTER, _NOW
     board = board or {}
+    _NOW = now
     _ROSTER = short_names(p.get("name") for p in board.get("players") or [] if isinstance(p, dict))
     try:
         return {tab: _run(RULES[tab], board) for tab in TABS}
     finally:
-        _ROSTER = None
+        _ROSTER, _NOW = None, None
 
 
 if __name__ == "__main__":
