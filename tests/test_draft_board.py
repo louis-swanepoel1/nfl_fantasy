@@ -324,7 +324,7 @@ class FakeFetcher:
 
 
 def inputs(rosters, players):
-    inp = MD.Inputs(season=2026, week=13, league={"league_id": "L", "draft_id": "D",
+    inp = MD.Inputs(season=2026, week=13, league={"roster_positions": ["QB", "RB", "WR", "TE", "FLEX", "K", "DEF", "BN"], "league_id": "L", "draft_id": "D",
                                                   "settings": {"playoff_teams": 2, "league_average_match": 1}},
                     roster_name="Me", roster_id=1, roster_players=[], starters=[], reserve=[],
                     sleeper_players=players, player_weeks=[], team_weeks=[], snaps=[], injuries=[], schedule=[],
