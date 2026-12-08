@@ -314,9 +314,9 @@ def place_keepers(picks: list[dict], keepers_by_team: dict) -> list[dict]:
 
 def my_picks(picks: list[dict], me, pool: list[str], names: dict | None = None) -> list[dict]:
     """My picks as dividers on the board: [{"overall", "round", "label", "via"?, "keeper"?, "after",
-    "likely"}]. after: how many non-keeper players (in ADP order) go before it (the picks before it that
-    no keeper uses); likely: the next LIKELY_SHOWN of them by ADP. pool: non-keeper player ids in ADP
-    order. A keeper pick has no likely list."""
+    "likely"}]. after: how many non-keeper players go before it (the picks before it that no keeper
+    uses); likely: the next LIKELY_SHOWN of them. pool: non-keeper player ids in the board's order
+    (board_order: expert rank, then ADP). A keeper pick has no likely list."""
     names = names or {}
     out, used = [], 0
     for p in picks:
@@ -483,6 +483,14 @@ def league_part(inp, kc: dict, adp: dict, experts: dict | None, brackets: dict, 
             if experts else None}
 
 
+def board_order(x: dict):
+    """The order the page lists players in: expert rank, ties by ADP rank; a player the experts don't rank
+    follows, in ADP order. With no expert list this is ADP order. The "likely there" names at my picks use
+    the same order, so the headline and the list never disagree."""
+    xr = x.get("xr")
+    return (0, xr, x.get("adp_rank") or 0) if isinstance(xr, (int, float)) and xr > 0 else (1, x.get("adp_rank") or 0, 0)
+
+
 def team_view(part: dict, me, names: dict | None = None) -> dict:
     """One team's board["draft"] from the league part: its keepers labelled as its own and its picks."""
     names = names or {}
@@ -495,7 +503,7 @@ def team_view(part: dict, me, names: dict | None = None) -> dict:
             x["keeper"] = {**k, "me": mine,
                            "label": f"Your keeper · rd {k['round']}" if mine else f"Likely keeper · {k['team']} · rd {k['round']}"}
         rows.append(x)
-    pool = [x["id"] for x in rows if not x.get("keeper")]
+    pool = [x["id"] for x in sorted((x for x in rows if not x.get("keeper")), key=board_order)]
     mp = my_picks(part["picks"], me, pool, names)
     held = {p["round"] for p in mp}
     my_slot = next((s for s, t in part["slots"].items() if t == me), None)

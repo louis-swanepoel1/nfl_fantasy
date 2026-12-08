@@ -393,3 +393,25 @@ class Build(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LikelyFollowsTheBoardOrder(unittest.TestCase):
+    """The names "likely there" at my picks come from the order the page lists (expert rank, then ADP)."""
+
+    def test_order(self):
+        rows = [{"id": "a", "adp_rank": 1, "xr": 3}, {"id": "b", "adp_rank": 2}, {"id": "c", "adp_rank": 3, "xr": 1},
+                {"id": "d", "adp_rank": 4, "xr": 1}, {"id": "e", "adp_rank": 5, "xr": 0}]
+        self.assertEqual([x["id"] for x in sorted(rows, key=DB.board_order)], ["c", "d", "a", "b", "e"])
+
+    def test_no_expert_list_is_adp_order(self):
+        rows = [{"id": "b", "adp_rank": 2}, {"id": "a", "adp_rank": 1}]
+        self.assertEqual([x["id"] for x in sorted(rows, key=DB.board_order)], ["a", "b"])
+
+    def test_team_view_names_the_expert_order(self):
+        rows = [{"id": "a", "name": "A", "adp_rank": 1, "xr": 2}, {"id": "b", "name": "B", "adp_rank": 2, "xr": 1},
+                {"id": "c", "name": "C", "adp_rank": 3, "xr": 3}]
+        part = {"rows": rows, "picks": DB.pick_table({1: 1}, 1, [], 2027),
+                "slots": {1: 1}, "after_week": 13, "season": 2027, "adp_meta": {}, "experts_meta": {},
+                "basis": "standings", "rounds": 1, "type": "snake", "keepers": {}, "unplaced": []}
+        v = DB.team_view(part, 1, {1: "One"})
+        self.assertEqual(v["my_picks"][0]["likely"][0], "b")
