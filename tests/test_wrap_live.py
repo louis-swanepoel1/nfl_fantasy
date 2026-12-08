@@ -437,6 +437,8 @@ class Roll(unittest.TestCase):
         self.assertTrue(WL.review_ready(self.REVIEW13, 13))
         self.assertFalse(WL.review_ready(self.REVIEW13, 14), "another week's review isn't this week's")
         self.assertFalse(WL.review_ready({**self.REVIEW13, "lineup": {}}, 13))
+        empty = {**self.REVIEW13, "players": [{"started": True, "review": []}, {"started": True, "review": []}]}
+        self.assertFalse(WL.review_ready(empty, 13), "box score not in yet: the review is thin")
 
     def test_after_the_next_weeks_first_kickoff_it_is_that_week(self):
         self.live_week()
