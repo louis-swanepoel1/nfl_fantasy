@@ -77,6 +77,14 @@ SHIFT_MIN = 300
 TARGETS = D.TARGETS
 REFIT_4W = R.REFIT_4W
 SPLITS = ("lead", "early", "low")
+# The rank member at a learned weight (WR; reports/wr_rank_member_build.md, research_ranks_back.md section 4 form
+# (c)): this week's number on a row with a fresh weekly scrape is (1 - w) x (L2 + M1)/2 + w x R3m, with
+# w = clip(a + b x [season >= from_season], 0, max): (a, b) on a `step` grid, refitted each week on every earlier
+# graded row (rank_weight). The season term is the owner's (7 Dec 2026: "they were wrong on wr's, we can adjust for a
+# specific season and reduce their weight slightly"): the experts' WR ranks carry about half the weight from 2025.
+# form "fixed": the documented fallback (b), w = `fixed` in every season. A row whose scrape is stale or missing
+# (own_model.rank_fresh) takes the rank-free recipe and its own shift: exactly the number without the member.
+RANK_WEIGHT = {"WR": {"form": "season", "from_season": 2025, "max": 0.5, "step": 0.025, "fixed": 0.25}}
 
 
 def log(*a):
@@ -168,7 +176,8 @@ class Inputs:
                 if f.exists():
                     z = np.load(f)
                     if (np.array_equal(z["season"], self.M.season) and np.array_equal(z["week"], self.M.week)
-                            and np.array_equal(z["pid"], self.M.pid)):
+                            and np.array_equal(z["pid"], self.M.pid)
+                            and (self.pos not in RANK_WEIGHT or F.AGE in [str(c) for c in z["cols"]])):
                         self._ranks = z["R"], [str(c) for c in z["cols"]]
                         break
             else:
@@ -184,6 +193,20 @@ class Inputs:
         """Rows with a usable weekly scrape (R3m has a number exactly there)."""
         Rr, cols = self.ranks()
         return ~np.isnan(Rr[:, cols.index("ecr_wk_l")])
+
+    def rank_age(self):
+        """Days from the weekly scrape each row reads to its game's date (NaN without one): ranks/feats.AGE."""
+        import feats as F
+        Rr, cols = self.ranks()
+        return Rr[:, cols.index(F.AGE)]
+
+    def fresh(self):
+        """Rows whose rank member may be served: a usable weekly scrape that passes own_model's freshness gate
+        (own_model.rank_fresh, the one rule: RB and WR at most RANK_FRESH_DAYS days old, TE any)."""
+        import own_model as OM
+        age = self.rank_age()
+        return np.array([bool(h) and OM.rank_fresh({"pos": self.pos, OM.ECR_AGE: None if np.isnan(a) else float(a)})
+                         for h, a in zip(self.ranked(), age)], bool)
 
     def split(self, name):
         V, _ = self.legacy()
@@ -697,6 +720,45 @@ def shift_const(I, series, s, w):
     if k.sum() <= SHIFT_MIN:
         return 0.0, int(k.sum())
     return float(np.median((M.y - p)[k])), int(k.sum())
+
+
+def rank_weight(I, s, w):
+    """The rank member's weight for week w at a RANK_WEIGHT position: {"a", "b", "from_season", "w", "rows", "form"}.
+    (a, b) minimise the ramp-weighted absolute error of the mixed number, with the median shift it would have had,
+    over every earlier graded target-season row (a row without a fresh rank counts at its rank-free number): a on
+    its grid, then b given a, then a again given b; b stays 0 until a row of `from_season` on is graded. w is the
+    weight for the export's own season. Under SHIFT_MIN rows: 0 (the rank-free number)."""
+    cfg = RANK_WEIGHT[I.pos]
+    M = I.M
+    blend, rm = I.wf("E4"), I.wf("R3m")
+    out = {"a": 0.0, "b": 0.0, "from_season": int(cfg["from_season"]), "form": cfg["form"], "w": 0.0}
+    tr = M.graded & np.isin(M.season, TARGETS) & M.before(s, w) & ~np.isnan(blend)
+    out["rows"] = int(tr.sum())
+    if cfg["form"] == "fixed":
+        out["a"] = out["w"] = float(cfg["fixed"])
+        return out
+    if tr.sum() < SHIFT_MIN:
+        return out
+    has = (~np.isnan(rm) & I.fresh())[tr]
+    late = (M.season[tr] >= cfg["from_season"]) & has
+    rw = D.ramp_weights(M.season[tr], M.week[tr], s)
+    y, bb, rr = M.y[tr], blend[tr], np.nan_to_num(rm[tr])
+    top = float(cfg["max"])
+    grid = np.round(np.arange(0.0, top + 1e-9, cfg["step"]), 3)
+
+    def loss(wv):
+        p = np.where(has, (1 - wv) * bb + wv * rr, bb)
+        c = np.median(y - p)
+        return float((rw * np.abs(y - np.maximum(p + c, 0.0))).sum())
+    a = min(grid, key=lambda v: loss(np.full(len(y), v)))
+    b = 0.0
+    if late.any():
+        bgrid = np.round(np.arange(-top, top + 1e-9, cfg["step"]), 3)
+        b = min(bgrid, key=lambda v: loss(np.where(late, np.clip(a + v, 0, top), a)))
+        a = min(grid, key=lambda v: loss(np.where(late, np.clip(v + b, 0, top), v)))
+    out["a"], out["b"] = float(a), float(b)
+    out["w"] = float(np.clip(a + b, 0, top)) if s >= cfg["from_season"] else float(a)
+    return out
 
 
 def stack_weights(I, mem, s, w, r3=False):
