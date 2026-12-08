@@ -869,6 +869,13 @@ class Page(unittest.TestCase):
             "text": {"#wrap .wv-lede": ["Week 13 is over", "Scores as of", "before the last game ended"]},
             "notext": {"#wrap .wv-lede": ["still live", "final", "As good as won", "Week 13: won", "now 99.9%"]}})
 
+    def test_wrap_live_read_after_a_kickoff_it_had_to_come(self):
+        """A board built before Monday night's kickoff and read after it (other teams' boards are rebuilt at 04:10 only):
+        the block's scores are the build's, so "Scores as of" shows even when it equals Updated."""
+        b = self.live_wrap_board()
+        b["generated_at"] = b["wrap"]["live"]["as_of"]          # built (and scored) before the Monday window's kickoff
+        self.render(b, "wrap live, read after a kickoff", {"text": {"#wrap .wv-lede": ["Scores as of"]}})
+
     def test_wrap_live_repeats_are_cut(self):
         """The stat appears once per player (one mark), no "As expected" list, no "Scores as of" when it equals Updated."""
         def same(L):

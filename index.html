@@ -2288,6 +2288,9 @@ function wrapLive(L, prev, b) {
   // A kept block whose last build came before the final whistle (L.over false: the last build before the roll ran
   // while Monday night was on) is the score as of then, not the result: it says so and calls nothing.
   const cut = !!L.frozen && L.over === false;
+  // A board read after a game it had "to come" kicked off (another team's board built at 04:10, a skipped cron):
+  // its scores are the build's, so the hero says as of when, as the matchup hero does.
+  const behind = !over && wins.some(w => w.state === "to come" && kickedOff(Date.parse(w.kickoff_utc)) && Date.parse(w.kickoff_utc) > BUILT);
   const headline = cut ? `Week ${esc(L.week)} is over` : over && (M.state === "won" || M.state === "lost" || M.state === "tied") ? `Week ${esc(L.week)}: ${M.state === "tied" ? "tied" : M.state}` :
     M.state === "won" ? "You won this one." : M.state === "lost" ? "You lost this one." : M.state === "tied" ? "A tie." :
     M.state === "leading" ? (isNum(prob) && prob >= 0.99 ? "As good as won." : "Ahead, and still live.") :
@@ -2298,7 +2301,7 @@ function wrapLive(L, prev, b) {
     <h2>${headline}</h2>
     <div class="sc">${n1(M.me)}${isNum(M.them) ? ` <small>– ${n1(M.them)}</small>` : ""}</div>
     ${odds ? `<div class="meta">${odds}</div>` : ""}${medLine ? `<div class="meta">${medLine}</div>` : ""}
-    ${cut ? `<div class="meta">Scores as of ${esc(short(L.as_of))}, before the last game ended.</div>` : over || (b && b.generated_at && short(L.as_of) === short(b.generated_at)) ? "" : `<div class="meta">Scores as of ${esc(short(L.as_of))}.</div>`}
+    ${cut ? `<div class="meta">Scores as of ${esc(short(L.as_of))}, before the last game ended.</div>` : over || (!behind && b && b.generated_at && short(L.as_of) === short(b.generated_at)) ? "" : `<div class="meta">Scores as of ${esc(short(L.as_of))}.</div>`}
     ${wins.length ? wvWorm(wins, M) : ""}</section>`;
   const game = wins.length ? `<div class="sec">Game by game</div><h2 class="sr">Game by game</h2><div class="wv-tl">${wins.map(w => wvWindow(w, mineBy[w.key] || [], theirsBy[w.key] || [])).join("")}</div>` : "";
   // What hit: the range check, then each stat, over my starters who played in finished games.
