@@ -1,0 +1,244 @@
+# Week timing audit (8 Dec 2026)
+
+**Trigger (owner, 8 Dec 2026):** "You are mentioning burrow, but his game as my opponent has passed. The timing
+during the week deciding what gets shown needs a review over the entire site."
+
+**Scope:** an audit only. No behaviour was changed. The tools are in `scripts/dev/timing_audit/`:
+- `render_views.mjs` draws `index.html` with a board at a frozen page clock in Playwright Chromium (iPhone 13), opens every fold, and saves each view's text.
+- `scan.py` gives every name on the board a kickoff and lists the lines that speak of a played player in this-week terms. Names come from my roster, the opponent's starters, waiver rows, K/DEF rows and their DEF card's QB, and the trade engine's league list. A name's kickoff is his own, or else his NFL team's.
+- `fixture_after_last_game.py` builds moment 4 from a saved board.
+- `run_moments.sh` runs all of the above.
+
+The scanner's hits were reviewed by hand. Name collisions (Williams, Smith) and future-week lines are false positives and were dropped.
+
+## Summary
+
+| Severity | Count | Defects |
+|---|---|---|
+| Wrong advice | 2 | D4, D8 |
+| Stale wording or a misleading number | 7 | D1 (Burrow), D2, D3, D5, D6, D7, D9 |
+| Cosmetic or root cause | 2 | D10, D11 |
+
+There is also one integration note (N1, the in-flight Wrap live branch), which is not counted.
+
+Top five by harm:
+1. **D2:** a stale board shows "Live" with the projection as the score.
+2. **D1:** the Burrow case. A K/DEF "Rest of season" row shows this week's opponent and his QB after the game.
+3. **D4:** the keeper-stash suggestion disappears once the drop's game kicks off.
+4. **D3:** the matchup hero and the matchup suggestion keep forecast wording, and pre-game odds on a stale board.
+5. **D8:** "Held this week … wait a game to see" outlives the game it waits for.
+
+What is already right:
+- My own players on This week: rows, close calls, late swap, auto-subs, risks, the QB-change card and suggestions (`playedP`, `suggestions.played`).
+- Waiver adds and plan steps (`koGone`, `waiver_item` deadlines).
+- The K/DEF "Stream this week" table.
+- Trades (`lk`: a player who plays before a trade clears).
+- League odds once games are under way (`league_sim.live_dist`).
+
+## Moments replayed
+
+The boards come from builds of the current code (scratch copies), all from Week 13 of 2026. Week 13's first kickoff was TNF (LAR @ KC, 4 Dec 01:15 UTC). None of my matchup's players played in it.
+
+| # | Moment | Board (generated_at UTC) | How |
+|---|---|---|---|
+| 1 | Before my matchup's first kickoff (TNF teams played) | Sat 6 Dec 09:14 | saved build, page clock = build |
+| 1s | The same board read Sunday night (as other teams' boards are: rebuilt at 04:10 only) | Sat 09:14 | page clock Mon 7 Dec 02:00 |
+| 2 | Mid-slate: early games live, late games under way | Sun 6 Dec 21:19 | saved build |
+| 3 | The opponent's starters have all played (Burrow, CIN, final); mine still has Pickens (MNF) | Mon 7 Dec 23:38 | saved live build |
+| 4 | After the week's last game, before the roll (the 04:10 Tue build is still Week 13: `pick_week` rolls 4 h after MNF's kickoff) | fixture from the Mon board | `fixture_after_last_game.py`: played flags and a 0.0 stand-in score set, `generated_at` moved to Tue 04:50, suggestions re-run; other sections as built Monday |
+| 5 | After the roll | Mon board read Wed 9 Dec 12:00 | page clock only |
+
+For moment 5, a fresh Week 14 build couldn't be replayed offline: freezing the clock after the cache's time makes every cached file stale, and `boards.py` blocks the network. That moment is covered by code reading: everything week-keyed resets with `board.week`. A fresh Week 4/5 build was not attempted (no live build was used).
+
+## Inventory: view → line → code → clock → verdict at each moment
+
+Moment key: ✓ right · ✗ wrong · – not shown.
+
+| View | Line or field | Code | Clock it reads | 1 | 1s | 2 | 3 | 4 | 5 | Severity |
+|---|---|---|---|---|---|---|---|---|---|---|
+| This week | Matchup hero "This week vs X · 30% · 109.7–128.9 · Underdog" | `index.html matchupHero`; `board.matchup` (`sim.py` via `model`) | build only | ✓ | ✗ pre-game odds after the games | ✓ | ~ "Favoured" at 100% | ~ | ✗ | stale (D3) |
+| This week | Suggestion "Favoured vs X: 100% to win — 116.6 vs 63.7 projected" | `suggestions.week_matchup` | none | ✓ | ✗ | ~ | ✗ "projected" for a final score | ✗ | ✗ | stale (D3) |
+| This week | Lineup row: chip, big number, close call, injury chip | `index.html playedP`, `rowPts`, `projCell`; `model` sets `locked`/`game_state` (`GAME_LENGTH` 3h30) | build `locked`/`game_state`; page kickoff (played only, never final) | ✓ | ✗ "Live 17.5" = projection | ✓ | ✓ | ✓ | ✗ Pickens "Live 13.0" on Wed | stale (D2) |
+| This week | Played row's detail: QB matchup "Defenders out … 85% miss the next", DEF "Line starters out" | `index.html playerDetail` → `qbMatchup`, `defCard` (not gated by `done`) | none | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | cosmetic (D10) |
+| This week | Late swap and auto-sub card; QB-changes card | `suggestions.week_late_swap`; `index.html` lines 1222, 1245 | build `played` + page kickoff | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| This week | Week suggestions: start/sit, auto-sub, close call, "Check news" | `suggestions.week_lineup/close_calls/risks` (`played`, `_gone`); page `renderSuggestions` (players) | build + page | ✓ | ✓ hidden | ✓ | ✓ | ✓ | ✓ | – |
+| Waivers | Best adds row: "This week" tile, "Free now", decision | `index.html addsCard` (`koGone`, `addGone`) | page kickoff | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| Waivers | Your moves (plan steps, "Add now") | `index.html planCard`; `waivers.helps_this_week`; `suggestions.waiver_item` | build + page | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| Waivers | K/DEF "Stream this week" table | `index.html kd()` (filtered by `koGone`, row and slot) | page | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| Waivers | **K/DEF "Rest of season" rows: "vs CIN", "2.1 sacks · 0.6 INT vs Joe Burrow"** | `waivers.py` K/DEF section (`"opp"` = this week's game; `def_components.board_cards(…, wk, …)`) → `index.html kd()` `row(c,"ros")` and `comp(c)`, unfiltered | none | ✗ Chiefs "vs LAR · vs Stafford" (TNF) | ✗ | ✗ | ✗ Browns vs Burrow | ✗ | ✗ | stale (D1) |
+| Waivers | K/DEF "Yours: Buccaneers · Wk 8.8" | `index.html kd()` `k.mine.this_week` | none | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | stale (D6) |
+| Waivers | Drop candidates "Caleb Douglas · 0.1/wk from W14 · 9.1 this wk" | `waivers.py` drops (`this_week` = `exp_pts`); `index.html` drops fold | none | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | stale (D5) |
+| Waivers | Players to gamble on: "2.5 This week" tile (Noah Fant, TEN, final) | `spikes.py` `this_week`; `index.html spikeRow` (its Claimable tile uses `koGone`, its This week tile doesn't) | none | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | stale (D7) |
+| Waivers | **Held this week: "NO starts a new QB (S.Rattler) this week: wait a game to see"** | `waivers.py` `held` (new QB with 0 starts) | none | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ resets (if nflverse has published) | wrong advice (D8) |
+| Waivers | Suggestion "Stash Maye as a keeper; drop Douglas" | `suggestions.waivers_stash` (players, no `kickoff_utc`) → `index.html renderSuggestions fresh()` hides it when any named player has kicked off | page kickoff of the *drop* | ✓ | ✗ hidden | ✗ hidden from 21:05 | ✗ hidden | ✗ hidden | ✓ | wrong advice (D4) |
+| Waivers | "Next waiver run", claim timing | `suggestions.waivers_timing`; `waivers.timing` | build | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| Coming weeks | Week 13 column and "Week 13 · No spare at TE" | `coming.py` (from `now` = current week, no clock) | none | ✓ | ✗ | ~ | ✗ slot locked | ✗ | ✗ | stale (D9) |
+| Coming weeks | Future lineups (Week 14+), "update once Week 13's games are in" | `future.py`, `later_weeks.py` | week roll | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| League | Path, "1 win point in hand this week", per-week odds | `league_sim.win_path`, `live_dist` (`played_teams`); `suggestions.league_odds` ("as good as won" at ≥ 98%) | build | ✓ | ~ stale odds | ✓ | ✓ | ✓ | ✓ | – |
+| Trades | Analyser and offers: "plays before the trade could clear" | `trades.py` `locked` (kickoff ≤ clears), `trade_tools.engine` `lk`; `index.html` 2878 | build (forward-looking) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| Keepers | Verdicts | `keepers.py` | none needed | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| Wrap | "Week N so far" (my played starters) | `index.html weekSoFar` (`locked` + `actual_pts`) | build | ✓ | – | ✓ | ✓ | ✓ | ✓ | – |
+| Wrap | Last week's wrap | `wrap.py`; `build_board.last_finished_week` (4 h after the last kickoff) | build | ✓ | ✓ | ✓ | ✓ | ✓ (still Week 12 until 05:15) | ✓ | – |
+| Header | "Updated …", 8 h warning (owner only), 30 h for other teams | `index.html render` | page | ✓ | ✗ 18 h old other-team board, no notice | ✓ | ✓ | ✓ | ✓ warns | (part of D2) |
+
+Clocks in the code today:
+- **"Kicked off":** five separate implementations.
+  - `model` (`locked_teams`, `p.locked`)
+  - `suggestions.played` (`generated_at`)
+  - `waivers.kicked_off` and `helps_this_week`
+  - `trades` `locked` (kickoff ≤ trade clears)
+  - `index.html playedP` and `koGone` (page clock)
+- **"Final" (game over):**
+  - 3 h 30: `model.GAME_LENGTH`, `sim.GAME_HOURS`
+  - 4 h: `waivers.GAME_LENGTH`, `build_board.pick_week`, `last_finished_week`, `grade_ledger.FINAL_AFTER`, `ci_gate.RECENT`
+  - Never: the page moves "Live" to "Final" only through a rebuild.
+- **Week over and roll:** 4 h after the last kickoff (`build_board`).
+
+## Confirmed defects
+
+**D1 — the Burrow case: a K/DEF "Rest of season" row names this week's opponent and his QB after that game** (stale wording; the owner's report).
+- **Where it shows:** Waivers › Defense › Rest of season, on the Monday 23:38 board (moment 3). The text shown:
+  > Browns · vs CIN · waivers · 2.1 sacks · 0.6 INT vs Joe Burrow · 8.7 · 8.6 · $0
+- **Why it's wrong:**
+  - CLE–CIN kicked off Sunday 18:00 UTC and is final.
+  - The row's switch counts only from Week 14 (`ros_from_week` 14, `this_week` null, availability "his game this week has kicked off").
+  - So the words describe a played Week 13 game next to Week 14+ numbers.
+  - Joe Burrow is also my opponent's QB (O-Bijan Kenobi, `wrap.live.opponent_players[0]`, final 5.24). That is why he reads as "my opponent's player whose game has passed".
+- **Path:**
+  1. `waivers.py`, the K/DEF section, builds each candidate with `"opp"` from this week's game.
+  2. It attaches `def_components.board_cards(inp.matrix, inp.season, wk, …)` (the card is week `wk`'s, so `opp_qb` is the expected Week 13 starter, `def_components.py:811`) to `stream + pivot`.
+  3. In `index.html` `renderWaivers` → `kd()`, `row(c, "ros")` prints `"vs " + c.opp`, and `comp(c)` prints `" vs " + c.def_card.opp_qb.name`, for every `k.pivot` row with no kickoff check.
+  4. The "Stream this week" table above it is filtered by `koGone`; the "Rest of season" table isn't.
+- **Same class:**
+  - From Saturday, the TNF teams: "Chiefs vs LAR · 1.7 sacks · 0.7 INT vs Matthew Stafford" and "Rams vs KC · vs Patrick Mahomes".
+  - Kicker rest-of-season rows: "Dominic Zvada vs SF".
+
+**D2 — a stale board shows "Live" and the projection as the score** (stale wording, misleading number).
+- **Where it shows:** the Saturday 09:14 board read Sunday night (moment 1s).
+  - Every played starter shows "Live" and his pre-game projection as the big number: "QB Jayden Daniels @TEN Live 17.5", "Starters 94.3 pts".
+  - The Monday board read on Wednesday (moment 5) shows "WR George Pickens @SEA Live 13.0", days after MNF.
+- **Path:**
+  - In `index.html`, `playedP` treats a kickoff since the build as played, but there is no game-over clock: the chip is "Live" unless the build said "final".
+  - `rowPts`/`projCell` fall back to `exp_pts` when there is no `actual_pts`.
+- **Who sees it:**
+  - Every other team's board on every game day: they are rebuilt only at 04:10 (and Wednesday 16:10), and the 30-hour notice doesn't fire inside the same day.
+  - The owner's board when crons are skipped.
+
+**D3 — the matchup is shown as a forecast after it's decided or played** (stale wording).
+- **On fresh builds** (moments 3 and 4), the suggestion is "Favoured vs O-Bijan Kenobi: 100% to win — 116.6 vs 63.7 projected" (`suggestions.week_matchup`), and the hero says "Favoured".
+- **On a stale board** (moment 1s): "This week vs O-Bijan Kenobi · 30% · 109.7–128.9 · Underdog", with every early game final.
+- `league_odds` already says "as good as won" at ≥ 98%; the matchup line doesn't.
+- `matchupHero` reads no clock.
+
+**D4 — a keeper stash disappears once its drop has kicked off** (wrong advice: a valid move goes missing).
+- **Where it shows:** the Monday board.
+  - The build's waiver suggestions include "Stash Maye as a keeper; drop Douglas — 4th-round keeper: 28% worth it, adds 13.9 keeper pts for 2027".
+  - The page shows only the two claims.
+- **Path:**
+  - `suggestions.waivers_stash` sends `players` and no `kickoff_utc`.
+  - `renderSuggestions` `fresh()` drops any item without `kickoff_utc` in which any named player has played.
+  - Douglas kicked off Sunday 21:05, so the move is hidden from then until the roll, the window when Week 14 claims are made.
+- The `players` heuristic was written for This week items; it applies to every view.
+
+**D5 — a drop candidate shows "this wk" after his game** (stale wording).
+- **Where it shows:** moments 2–5, e.g. "Caleb Douglas WR · 0.1/wk from W14 · 9.1 this wk" (he scored 11.0).
+- **Path:** `waivers.py` drop list (`"this_week": p["exp_pts"]`) → `index.html` "Drop candidates" fold.
+
+**D6 — K/DEF "Yours: … · Wk 8.8" after my K/DEF has played** (stale wording).
+- **Where it shows:** moments 2–5, "Yours: Buccaneers · Wk 8.8 · ROS 8.3 · Playoffs 8.1" (scored 12.0).
+- **Path:** `index.html kd()` `k.mine.this_week`; `waivers.py` sets `mine.locked` but the page doesn't read it.
+
+**D7 — Players to gamble on: "This week" tile for a free agent whose game is over** (stale wording).
+- **Where it shows:** moment 3, Noah Fant (TEN, final): "2.5 This week".
+- **Path:** `spikes.py` `this_week`; `index.html spikeRow`.
+
+**D8 — "Held this week" outlives the game it waits for** (wrong advice).
+- **Where it shows:** moments 2–4. "Travis Etienne Jr. RB — NO starts a new QB (S.Rattler) this week: wait a game to see", after NO's game is final.
+- **Path:** `waivers.py` `held` (new QB, 0 starts, from `qb_context`) has no clock.
+- **Why it's wrong:** after the game, the hold has had its game. It still takes Etienne off the drop list (`held_ids`) through Monday and Tuesday, while Week 14 claims are being chosen.
+
+**D9 — Coming weeks counts the current week after its lineup is locked** (stale wording).
+- **Where it shows:** moment 3, "Week 13 · No spare at TE" and the W13 column of the have/need grid, with every TE slot game final.
+- **Path:** `coming.py` starts at the current week whatever the clock.
+
+**D10 — a played row's detail keeps pre-game context** (cosmetic).
+- **Where it shows:** moment 3, Daniels (final −0.6): "Defenders out: Cordale Flott CB … (85% of such players miss the next)". Buccaneers (final 12.0): "Line starters out: Logan Taylor · Out".
+- **Path:** `index.html playerDetail` gates the flags and injury text on `done`, but not `qbMatchup`/`defCard`.
+
+**D11 — several clocks** (root cause; cosmetic on its own).
+- "Final" is 3 h 30 in `model`/`sim` and 4 h in `waivers`, `build_board`, `grade_ledger` and `ci_gate`. The page never applies it.
+- "Kicked off" has five implementations (listed above).
+- The page has no kickoff for most names on the board: free agents outside the waiver rows, the opponent's starters, a DEF card's QB, and other teams' players.
+
+**N1 — integration note** (not counted).
+- The Monday board carries `wrap: {live, prev}` (branch `claude/wrap-live`; its page is in the `wraplive` worktree, commit 66aec54, not pushed).
+- Main's `index.html` reads `wrap.lineup` directly. With that build and main's page, the Wrap shows an empty "Week 13 wrap – · Final · – left on the bench" hero and loses Week 12's wrap.
+- The wrap-live page handles it, and its opponent lines are correct by window state. **Merge the two together.**
+
+## Proposed design (short)
+
+1. **One clock helper, `scripts/gameclock.py`** (standard library):
+   - `GAME_LENGTH` (one value; 4 h to match the roll and the grader)
+   - `state(kickoff, now)` → `"upcoming" | "live" | "final"`
+   - `kicked_off(kickoff, now)`
+   - `week_over(kickoffs, now)`
+   - `roll_week(schedule, now)` (today's `pick_week`)
+   - `last_finished_week`
+
+   Every module above imports it; no module keeps its own constant.
+2. **The board carries the clock.**
+   - `board.clock = {built, game_length_h, first_kickoff, last_kickoff, week_over_at, roll_at}`.
+   - `board.kickoffs = {TEAM: kickoff_utc}` for all 32 teams this week (null on bye).
+   - Every row that names a player for this week already has `team`, so the page can price any name: mine, the opponent's, a free agent's, a DEF card's QB.
+3. **The page mirrors the helper:** `gameState(kickoff)` uses `board.clock.game_length_h` and `Date.now()`. `playedP`, `koGone` and the "Live"/"Final" chip all use it. A kickoff since the build with no score shows "–" and "score at the next update", never the projection.
+4. **Rule per kind of line:**
+   - **My player:** after kickoff, his score only (today's rule). In Waivers, "Yours: Wk", the drop's "this wk" and holds end at his kickoff (a hold ends at his game's final).
+   - **Opponent's player:** named only in the matchup and Wrap live, with his score after kickoff; never in advice.
+   - **Free agent:** this-week words and numbers ("This week", "vs OPP", the DEF card's QB, stream, "Free now") only while his game is to come. Afterwards, rest of season from next week, with **next week's** opponent and card (or none).
+   - **Other teams' players** (trades, keepers, league): no this-week words; trades keep `lk`.
+   - **The matchup itself** (hero, suggestion, Coming's current week), by `board.clock`:
+     - before the first kickoff: projected;
+     - under way: "X–Y, N to play";
+     - all my matchup's players done or ≥ 98%: "as good as won/lost";
+     - after `week_over_at`: the result.
+
+     Coming weeks starts at next week once my lineup's games are all kicked off.
+5. **Suggestions expire explicitly.** Every item carries `expires_utc` (null: never), set by the build from the one helper. The page drops an item, or swaps in its `after_kickoff` text, by that field alone, never by guessing from `players`.
+6. **Smoke test** (one defect class per check):
+   - A timing fixture board in which my starter, my bench player, an opponent starter, a waiver target, a spike, a drop candidate and a K/DEF pivot with a DEF card have all kicked off. It is rendered with the page clock after them, and after `week_over_at`.
+   - The test fails if any of their names shares a line with advice words, using the regex in `scan.py`: start/sit, bench, watch, questionable, in doubt, check news, auto-sub, swap, stream, this week or this wk, "Wk n", "vs OPP" for this week, "sacks … vs", free now, add now.
+   - It also fails when:
+     - a row says "Live" past `game_length_h`;
+     - a played row shows a number without `actual_pts`;
+     - the matchup hero says "Favoured"/"Underdog" after `week_over_at`;
+     - a non-week suggestion disappears only because a named player kicked off.
+   - A Python twin runs `suggestions.suggestions` on the same fixture at each moment.
+
+## Fix as small jobs (no two share a file)
+
+| Job | Files | What | Page? |
+|---|---|---|---|
+| J1 clock | new `scripts/gameclock.py`, new `tests/test_gameclock.py`; `scripts/build_board.py` (`board.clock`, `board.kickoffs`, `pick_week` → helper) | the helper and the board fields; the board.yml gate list | no |
+| J2 model and sim | `scripts/model.py`, `scripts/sim.py`, `scripts/league_sim.py` | import `GAME_LENGTH`/`state` from J1; no behaviour change beyond the 3 h 30 → 4 h "final" | no |
+| J3 waivers | `scripts/waivers.py` | D1 build side (pivot rows: `opp`/`def_card` for the first week the switch counts; `this_week_opp` kept only while to come), D5/D6 (`this_week` null after kickoff), D8 (`held` ends at his game's final), `GAME_LENGTH` → helper | no |
+| J4 spikes and DEF cards | `scripts/spikes.py`, `scripts/def_components.py` | D7 (`this_week` null after kickoff); `board_cards` takes the week to describe | no |
+| J5 suggestions | `scripts/suggestions.py` | D3 (`week_matchup` by state), D4 (`expires_utc` on every item; `keeper_stash` never expires on kickoff), `played` → helper | no |
+| J6 coming | `scripts/coming.py` | D9 (start at next week once my lineup's games are all kicked off) | no |
+| J7 grader and gate | `scripts/grade_ledger.py`, `scripts/ci_gate.py` | constants → helper | no |
+| J8 page | `index.html` | `gameState`; D1 page side (no "vs OPP"/QB card on a kicked-off row), D2, D3 hero, D4 (`expires_utc`), D5/D6/D7 tiles, D10 detail gating. **Touches index.html: run after the in-flight page work (wrap-live, draft board) merges** | **yes** |
+| J9 tests | `tests/smoke.mjs`, `tests/test_page.py`, new `tests/test_week_timing.py`, fixture under `tests/` | the timing fixture and the checks above (port `scan.py`); deliberately breaking any rule must fail | page tests only |
+
+Order:
+1. J1 first.
+2. Then J2–J7 in parallel (separate files).
+3. Then J8.
+4. Then J9 (J9 may start from the fixture while J8 runs, but must not edit `index.html`).
+5. One independent reviewer per job.
+
+## Reproduce
+
+```
+scripts/dev/timing_audit/run_moments.sh BOARDS_DIR OUT_DIR
+```
+
+`BOARDS_DIR` holds `sat_0914.json`, `sun_2119.json` and `mon_2338.json`: the saved Week 13 builds. They are not committed; they are copies of scratch builds of the current code. Each moment writes `OUT_DIR/<moment>.json` (each view's text) and `<moment>.scan.txt` (the lines that name a played player, before the hand review).
