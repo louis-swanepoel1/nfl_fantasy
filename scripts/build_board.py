@@ -33,8 +33,10 @@ def last_finished_week(schedule: list[dict], now: datetime) -> int | None:
     return gameclock.last_finished_week(schedule, now)
 
 
-def with_clock(board: dict, inputs: Inputs) -> dict:
-    """The board with `board.clock` (gameclock.board_clock): build time, week, kickoffs, game length."""
+def board_with_clock(inputs: Inputs, ctx: Ctx | None = None) -> dict:
+    """model.build_board plus `board.clock` (gameclock.board_clock): build time, week, each team's
+    kickoff, game length, last kickoff. Every team's board is built through this."""
+    board = build_board(inputs, ctx)
     board["clock"] = gameclock.board_clock(inputs.schedule, inputs.season, board.get("week", inputs.week),
                                            inputs.now or datetime.now(timezone.utc))
     return board
@@ -264,7 +266,7 @@ def main() -> None:
     base_warnings = list(inputs.warnings)
     inputs.all_teams = others > 0
     ctx = Ctx(inputs)
-    board = with_clock(build_board(inputs, ctx), inputs)
+    board = board_with_clock(inputs, ctx)
     out.parent.mkdir(parents=True, exist_ok=True)
     # Published: no weights or factor contributions (owner, 5 Dec 2026; display.public_board). The
     # ledger's copy beside it keeps them for grading and is never deployed (board.yml copies only
@@ -287,7 +289,7 @@ def main() -> None:
     try:
         LB.write_board(board, inputs.roster_id, boards_dir, LB.STORE)
         status = LB.build_others(inputs, ctx, boards_dir, inputs.roster_id, base_warnings, others,
-                                  build=lambda i, c: with_clock(build_board(i, c), i))
+                                  build=board_with_clock)
     except Exception as e:  # noqa: BLE001
         print(f"other teams' boards skipped: {type(e).__name__}: {e}")
     try:
