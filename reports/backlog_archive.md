@@ -428,3 +428,5 @@ Plan row as it stood before PR 68 merged (7 Dec 2026):
 | 6 | WR on a QB change: starters still about 2.8 points high; test a WR QB lean on the sound path (§3 blend items) | Model | S | Medium (measured gap) | Built and reviewed (approve); in the 8 Dec PR (`reports/research_wr_qb_lean.md`) |
 
 | 5 | Wind: fill the 2026 history hole (no wind for 84 of 128 outdoor games since Week 5; rows carry 8 mph), then a route that reaches lead backs for the RB wind gap (starters about 3.1 points high, z −3.3) (§3 blend items) | Data, then model | S + M | Medium (measured gap) | Fill built (PR 75); backfill of past games waits on Open-Meteo's daily limit (8 Dec 08:30 SAST), then refit and full check |
+
+| 5 | Wind: fill the 2026 history hole (no wind for 84 of 128 outdoor games since Week 5; rows carry 8 mph), then a route that reaches lead backs for the RB wind gap (starters about 3.1 points high, z −3.3) (§3 blend items) | Data, then model | S + M | Medium (measured gap) | Fill **done** 8 Dec (`claude/wind-fill-1208`, `reports/wind_fill.md`: 2022–25 complete, 8 recent 2026 games left, re-run `fill`). Next: repack, refit the wind and cold inputs, full check |
