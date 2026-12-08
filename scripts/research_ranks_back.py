@@ -225,8 +225,13 @@ def run_base():
     cols = E.Cols(D)
     res = {}
     for name, extra in [("control", None)] + list(BASE_VARIANTS.items()):
+        f = OUT / f"base_{name}.npy"
+        if f.exists():
+            res[name] = np.load(f)
+            continue
         t = time.time()
         res[name] = base_walk(D, cols, extra)
+        np.save(f, res[name])          # one file a variant: a stopped run keeps what it finished
         log(f"base {name}: {time.time() - t:.0f}s")
     keys = np.array([f"{r['season']}|{r['week']}|{r.get('pid')}" for r in rows])
     np.savez_compressed(OUT / "base.npz", keys=keys, **res)
@@ -758,6 +763,34 @@ def run_tags(gap=6, ahead=4):
     return out
 
 
+def run_tables():
+    """Markdown tables from blend.json (printed; pasted into reports/research_ranks_back.md)."""
+    res = json.loads((OUT / "blend.json").read_text())
+    print("Notes:", json.dumps(res["notes"]))
+    for pos, tab in res["tables"].items():
+        print(f"\n### {pos}\n\n{HEAD}")
+        for name, c in tab.items():
+            if c is None:
+                continue
+            c["seasons"] = {int(k): v for k, v in c["seasons"].items()}
+            if " | " in name:
+                continue
+            print(f"| {name} " + fmt_c(c))
+        print(f"\n#### {pos} subsets (pooled %, z; 2026)\n")
+        subs = defaultdict(dict)
+        for name, c in tab.items():
+            if c is None or " | " not in name:
+                continue
+            v, sn = name.split(" | ")
+            s26 = c["seasons"].get(2026) or c["seasons"].get("2026")
+            subs[v][sn] = f"{100 * c['pct']:+.2f}% ({'n/a' if c['z'] is None else round(c['z'], 1)}; " + \
+                (f"{100 * s26[0]:+.1f}%)" if s26 else "n/a)")
+        cols = sorted({k for d in subs.values() for k in d})
+        print("| Variant | " + " | ".join(cols) + " |\n|---|" + "---|" * len(cols))
+        for v, d in subs.items():
+            print(f"| {v} | " + " | ".join(d.get(k, "") for k in cols) + " |")
+
+
 def main(argv):
     cmd = argv[1] if len(argv) > 1 else "all"
     if cmd in ("rows", "all"):
@@ -774,6 +807,8 @@ def main(argv):
         run_source2()
     if cmd in ("tags", "all"):
         run_tags()
+    if cmd in ("tables", "all"):
+        run_tables()
 
 
 if __name__ == "__main__":
