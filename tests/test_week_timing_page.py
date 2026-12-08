@@ -1,0 +1,115 @@
+"""The page is right for the time of week (week timing audit J8/J9): the timing fixture (tests/timing_fixture.py) read
+at six moments with a fake page clock (tests/smoke_timing.mjs holds each defect class), and each rule broken on
+purpose fails.   python -m unittest tests.test_week_timing_page
+
+Skips when Node or Playwright is missing, unless REQUIRE_BROWSER=1.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
+
+import timing_fixture as TF  # noqa: E402
+
+
+def _browser_ready() -> bool:
+    if not shutil.which("node"):
+        return False
+    return subprocess.run(["node", "-e", "require('playwright')"], cwd=ROOT, capture_output=True).returncode == 0
+
+
+def run_timing(board: dict, moments: list, page=None, shots: str | None = None, label: str = "timing"):
+    """The smoke test's own result. page: a function that breaks index.html on purpose."""
+    with tempfile.TemporaryDirectory() as site:
+        html = (ROOT / "index.html").read_text()
+        if page:
+            broken = page(html)
+            assert broken != html, "the deliberate break changed nothing"
+            html = broken
+        (Path(site) / "index.html").write_text(html)
+        (Path(site) / "data").mkdir()
+        (Path(site) / "data" / "board.json").write_text(json.dumps(board))
+        T = {"moments": moments, **({"shots": shots} if shots else {})}
+        return subprocess.run(["node", str(ROOT / "tests" / "smoke.mjs"), site, label, json.dumps({"timing": T})],
+                              cwd=ROOT, capture_output=True, text=True, timeout=300)
+
+
+class WeekTiming(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not _browser_ready():
+            if os.environ.get("REQUIRE_BROWSER") == "1":
+                raise RuntimeError("Node + Playwright are required for the page smoke test")
+            raise unittest.SkipTest("Node + Playwright not installed")
+        cls.pre = TF.board("pre")
+        cls.live = TF.board("live")
+        cls.after_build = [m for m in TF.MOMENTS if m["now"] >= cls.live["generated_at"]]
+
+    def ok(self, board, moments, **kw):
+        out = run_timing(board, moments, **kw)
+        self.assertEqual(out.returncode, 0, out.stderr or out.stdout)
+
+    def test_a_board_built_before_the_games_is_right_at_every_moment(self):
+        shots = os.environ.get("TIMING_SHOTS")
+        self.ok(self.pre, TF.MOMENTS, shots=shots)
+
+    def test_a_board_built_mid_slate_is_right_after_it(self):
+        self.ok(self.live, self.after_build)
+
+    # Each rule broken on purpose fails the timing flow. (page, board, the moments it shows in, a word of the failure.)
+    BREAKS = {
+        "live chip by the build's word only": ("pre", "stale",
+            lambda h: h.replace('chip(finalP(p) ? "Final" : "Live", "good")', 'chip(p.game_state === "final" ? "Final" : "Live", "good")'), "Live"),
+        "a projection stands in for a score": ("pre", "stale",
+            lambda h: h.replace('if (playedP(p)) return `<span class="v"><b>–</b></span>`;',
+                                'if (playedP(p)) return `<span class="v"><b>${n1(v)}</b></span>`;'), "dash"),
+        "a suggestion hidden for the players it names": ("pre", "stale",
+            lambda h: h.replace("  const fresh = x => {\n", "  const fresh = x => {\n    if ((x.players || []).some(id => playedP((b.players || []).find(p => String(p.id) === String(id))))) return null;\n"),
+            "never expires"),
+        "an expired suggestion still shown": ("pre", "stale",
+            lambda h: h.replace("at > nowMs() || at <= BUILT) return x;", "true) return x;"), "expired"),
+        "the hero forecasts a finished matchup": ("pre", "stale",
+            lambda h: h.replace('  if (nowS === "over") {', '  if (false) {'), "forecast"),
+        "last week's wrap line over a week under way": ("pre", "stale",
+            lambda h: h.replace('!(view === "wrap" && wrapLiveNow && WRAP_PAST.has(x.kind)) && ', ""), "under way"),
+        "a K/DEF row names a played game": ("pre", "stale",
+            lambda h: h.replace('const oppTxt = c => oppPlayed(c) ? "" : c.opp', 'const oppTxt = c => c.opp'), "a game already played"),
+        "a K/DEF row's QB from a played game": ("pre", "stale",
+            lambda h: h.replace("c.def_card.components && !oppPlayed(c) &&", "c.def_card.components &&"), "the QB of a game already played"),
+        "a K/DEF row for next week without its week": ("pre", "stale",
+            lambda h: h.replace('(oppLater(c) ? ` · Wk ${esc(oppWk(c))}` : "")', '""'), "doesn't say so"),
+        "'this wk' after the game on a drop": ("pre", "stale",
+            lambda h: h.replace("${hasPlayed(d, d.player_id) ?", "${false ?"), "this wk"),
+        "'Wk' number in Yours after his game": ("pre", "stale",
+            lambda h: h.replace("const mwk = !k.mine ? \"\" : mp ?", "const mwk = !k.mine ? \"\" : false ?"), "Yours"),
+        "a hold outlives its game": ("pre", "stale",
+            lambda h: h.replace("const heldNow = (w.held || []).filter(h => !(h.ends_utc && Date.parse(h.ends_utc) <= nowMs()));", "const heldNow = w.held || [];"), "still shows"),
+        "a gamble's This week tile after his game": ("pre", "stale",
+            lambda h: h.replace("const played = hasPlayed(x, x.player_id), fw =", "const played = false, fw ="), "tile"),
+        "a played row keeps pre-game context": ("live", "live",
+            lambda h: h.replace('${done ? "" : adjLine(p) + qbMatchup(p.qb_matchup) + defCard(p.def_card)}', "${adjLine(p)}${qbMatchup(p.qb_matchup)}${defCard(p.def_card)}"), "pre-game context"),
+    }
+
+    def test_each_rule_broken_on_purpose_fails(self):
+        # The "live" board's played rows carry pre-game context only when the page prints it; give them some.
+        live = json.loads(json.dumps(self.live))
+        for p in live["players"]:
+            if p.get("locked"):
+                p["qb_matchup"] = {"opp": "XXX", "opp_factor": {}, "def_out": [{"name": "Cordale Flott", "pos": "CB", "status": "Out"}]}
+        for name, (which, _, brk, word) in self.BREAKS.items():
+            with self.subTest(name):
+                board = live if which == "live" else self.pre
+                moments = self.after_build if which == "live" else TF.MOMENTS
+                out = run_timing(board, moments, page=brk)
+                self.assertNotEqual(out.returncode, 0, f"{name}: the break was not caught")
+
+
+if __name__ == "__main__":
+    unittest.main()

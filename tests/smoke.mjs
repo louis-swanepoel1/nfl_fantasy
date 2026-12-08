@@ -13,6 +13,7 @@ import { createRequire } from "module";
 import http from "http";
 import fs from "fs";
 import path from "path";
+import { timingFlow } from "./smoke_timing.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require("playwright");
@@ -73,19 +74,18 @@ const PL = Object.fromEntries((board.players || []).map(p => [String(p.id), p]))
 const played = p => !!p && (!!p.locked || p.game_state === "live" || p.game_state === "final"
   || (isFinite(BUILT) && !!p.kickoff_utc && Date.parse(p.kickoff_utc) > BUILT && Date.parse(p.kickoff_utc) <= Date.now()));
 const playedIds = (board.players || []).filter(played).map(p => String(p.id));
-// What the page draws of one suggestion (index.html renderSuggestions): a waiver item (one that carries
-// kickoff_utc) goes stale on its own deadline, not on its players' kickoffs, and then shows its
-// after_kickoff words or nothing (suggestions.waiver_item); any other item is gone once a player it names
-// has kicked off. Null: not drawn. Every count of a view's suggestions reads this, so the smoke expects
-// what the rule says in every state (before, during and after a slate).
+// What the page draws of one suggestion (index.html renderSuggestions): an item goes stale on its own
+// expires_utc (kickoff_utc on a board from before the field), never on the players it names; null never
+// expires; after it, the item's after_kickoff words, else nothing. An expiry before the build is the build's own.
+// Null: not drawn. Every count of a view's suggestions reads this, so the smoke expects what the rule says in
+// every state (before, during and after a slate).
 const shownSugg = x => {
   if (!x || !x.text) return null;
-  if ("kickoff_utc" in x) {
-    if (!played({ kickoff_utc: x.kickoff_utc })) return x;
-    const a = x.after_kickoff ? { ...x, ...x.after_kickoff } : null;
-    return a && a.text ? a : null;
-  }
-  return (x.players || []).some(id => played(PL[String(id)])) ? null : x;
+  const ex = "expires_utc" in x ? x.expires_utc : x.kickoff_utc;
+  const at = Date.parse(ex);
+  if (ex == null || !isFinite(at) || at > Date.now() || at <= BUILT) return x;
+  const a = x.after_kickoff ? { ...x, ...x.after_kickoff } : null;
+  return a && a.text ? a : null;
 };
 
 // Range bars shaded by likelihood (owner, 2 Dec 2026: "Colour on the bar indicating likelihood?"). Each bar
@@ -338,7 +338,9 @@ async function firstScreen(F) {
   }
 }
 try {
-  for (const scheme of expect.firstScreenOnly ? [] : ["light", "dark"]) {
+  // The week-timing flow (tests/smoke_timing.mjs): the page read at given moments with a fake clock, nothing else.
+  if (expect.timing) await timingFlow({ browser, devices, port, board, T: expect.timing, fail });
+  for (const scheme of expect.firstScreenOnly || expect.timing ? [] : ["light", "dark"]) {
     const ctx = await browser.newContext({ ...devices["iPhone 13"], colorScheme: scheme, timezoneId: "Africa/Johannesburg" });
     const page = await ctx.newPage();
     page.on("pageerror", e => fail.push(`${scheme}: JS error: ${e.message}`));

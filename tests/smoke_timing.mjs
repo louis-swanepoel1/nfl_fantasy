@@ -1,0 +1,164 @@
+// The week-timing check of the page smoke test (week timing audit J8/J9, reports/week_timing_audit.md).
+// The page is read at a given moment (Date.now injected before any page script runs) and every view is held to
+// one rule per defect class, worked out here from the board's own data and the clock, never from the page's code:
+//   D2  a player whose game has started shows no start/sit, injury, "this week" or close-call wording, no "Live" once
+//       his game is over by the clock, and never a projection as his score (his score, or a dash);
+//   D3  a matchup that is over by the clock has no forecast wording ("Favoured", "Underdog", a win chance, "projected")
+//       in the hero or its suggestion;
+//   D4  a suggestion with no expiry (expires_utc null) is never hidden, and one whose expiry has passed (with no
+//       words for after) is never shown, whatever players it names; the wrap strip of a week under way shows no
+//       line about the finished earlier week;
+//   D1/D6  a K/DEF row never names the opponent or the QB of a game that has been played, and "Yours" never says
+//       "Wk <this week's number>" after his game;
+//   D5/D7  a drop candidate or a gamble whose game has been played has no "this wk" / "This week" number;
+//   D8  a hold ends with the game it waits for.
+// Called from smoke.mjs with expect.timing = { moments: [{name, now, shots?: [views]}], shots: dir }.
+import path from "path";
+
+const GAME_H = 4;
+const ms = iso => Date.parse(iso);
+const re = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export async function timingFlow({ browser, devices, port, board, T, fail }) {
+  const clock = board.clock || { kickoffs: {} };
+  const lenMs = (clock.game_length_h || GAME_H) * 3600000;
+  const kos = clock.kickoffs || {};
+  const stateAt = (ko, t) => ko === undefined || ko === null || !isFinite(ko) ? null : t < ko ? "to come" : t < ko + lenMs ? "live" : "final";
+  const koOfRow = r => r && r.kickoff_utc ? ms(r.kickoff_utc) : r && r.team && kos[r.team] ? ms(kos[r.team]) : NaN;
+  const stateOf = (r, t) => stateAt(koOfRow(r), t);
+  const PL = Object.fromEntries((board.players || []).map(p => [String(p.id), p]));
+  const lastKo = Math.max(...Object.values(kos).map(ms));
+  const n1 = v => (+v).toFixed(1);
+
+  for (const mo of T.moments) {
+    const t = ms(mo.now);
+    const tag = `timing/${mo.name}`;
+    const ctx = await browser.newContext({ ...devices["iPhone 13"], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: "dark", timezoneId: "Africa/Johannesburg" });
+    await ctx.addInitScript(fixed => {
+      const R = Date;
+      class FD extends R { constructor(...a) { if (a.length === 0) super(fixed); else super(...a); } static now() { return fixed; } }
+      window.Date = FD;
+    }, t);
+    const page = await ctx.newPage();
+    page.on("pageerror", e => fail.push(`${tag}: JS error: ${e.message}`));
+    page.on("console", m => { if (m.type() === "error") fail.push(`${tag}: console error: ${m.text()}`); });
+    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.waitForFunction(() => !document.getElementById("subtitle").textContent.startsWith("Loading"));
+    const go = async v => {
+      if (await page.isVisible(`nav [data-view="${v}"]`)) await page.click(`nav [data-view="${v}"]`);
+      else { await page.click("#morebtn"); await page.click(`#sheet [data-go="${v}"]`); }
+      await page.waitForFunction(id => !document.getElementById(id).hidden, v);
+    };
+    const shots = (mo.shots || []);
+    const weekOver = isFinite(lastKo) && t >= lastKo + lenMs;
+
+    // ---- This week ----
+    await go("week");
+    if (shots.includes("week") && T.shots) await page.screenshot({ path: path.join(T.shots, `${mo.name}_week.png`) });
+    await page.evaluate(() => document.querySelectorAll("#week details").forEach(d => { d.open = true; }));
+    await page.evaluate(() => document.querySelectorAll("#week .sg-rest").forEach(r => { r.hidden = false; }));
+    const rows = await page.$$eval("#compare details.row", els => els.map(e => ({ pid: e.dataset.pid, kind: e.dataset.kind,
+      sum: e.querySelector("summary").textContent.replace(/\s+/g, " "), chips: [...e.querySelectorAll("summary .chip")].map(c => c.textContent.trim()), pts: (e.querySelector(".pts") || {}).textContent || "", body: (e.querySelector(".rowbody") || {}).textContent || "" })));
+    const ADVICE = /^(?:Start:|Sit:|Close call|Auto-sub|Q$|D$|Out$|IR$|Listed|Doubtful|Questionable|[+-]\d|Check|Late swap|Bye)|in doubt/;
+    for (const r of rows) {
+      const p = PL[String(r.pid)];
+      if (!p) continue;
+      const st = stateOf(p, t);
+      const played = st === "live" || st === "final" || p.locked || p.game_state === "live" || p.game_state === "final";
+      if (!played) continue;
+      const who = `${p.name} (${st || p.game_state})`;
+      for (const c of r.chips) if (ADVICE.test(c) && c !== "Live" && c !== "Final") fail.push(`${tag}: ${who}: advice or injury chip "${c}" on a played row`);
+      if (/in doubt|\* \d+% to play|Close call|starter to beat/.test(r.sum) || /in doubt|\d+% to play/.test(r.body)) fail.push(`${tag}: ${who}: injury or advice wording on a played row: "${r.sum.slice(0, 80)}"`);
+      const live = r.chips.includes("Live"), fin = r.chips.includes("Final");
+      if (/\b(?:this week|this wk)\b/i.test(r.body)) fail.push(`${tag}: ${who}: "this week" in a played row's detail`);
+      if (st === "final" && live) fail.push(`${tag}: ${who}: "Live" after his game is over`);
+      if (st === "live" && !live && p.game_state !== "final") fail.push(`${tag}: ${who}: his game is on but the row has no Live chip`);
+      if (st === "final" && !fin) fail.push(`${tag}: ${who}: his game is over but the row has no Final chip`);
+      const shown = r.pts.replace(/\s+/g, "");
+      if (p.actual_pts !== undefined && p.actual_pts !== null) {
+        if (!shown.includes(n1(p.actual_pts))) fail.push(`${tag}: ${who}: shows "${shown}", his score is ${n1(p.actual_pts)}`);
+      } else if (shown !== "–") fail.push(`${tag}: ${who}: no score yet but the number is "${shown}" (a dash, never the projection ${n1(p.exp_pts)})`);
+      if (p.qb_matchup || p.def_card ? /Defenders out|Line starters out/.test(r.body) : false) fail.push(`${tag}: ${who}: pre-game context in a played row's detail`);
+    }
+    // The matchup hero.
+    const heroTxt = await page.$eval("#matchup", e => e.textContent.replace(/\s+/g, " ")).catch(() => "");
+    if (board.matchup && !heroTxt) fail.push(`${tag}: the matchup hero is missing`);
+    const FORECAST = /Favoured|Underdog|\d+% to win|projected|to top the median/;
+    if (weekOver && FORECAST.test(heroTxt)) fail.push(`${tag}: forecast wording on a finished matchup: "${heroTxt.slice(0, 90)}"`);
+    if (weekOver && /\bWinning chance\b|\d+%/.test(heroTxt) && !/Won|Lost|over/i.test(heroTxt)) fail.push(`${tag}: a finished matchup's hero has no result`);
+    if (mo.hero) for (const s of mo.hero) if (!heroTxt.includes(s)) fail.push(`${tag}: the matchup hero lacks "${s}": "${heroTxt.slice(0, 120)}"`);
+    if (mo.noHero) for (const s of mo.noHero) if (heroTxt.includes(s)) fail.push(`${tag}: the matchup hero shows "${s}"`);
+
+    // ---- Suggestions, every view ----
+    const sugViews = { week: "week", waivers: "waivers", wrap: "wrap", coming: "coming" };
+    for (const [view, key] of Object.entries(sugViews)) {
+      await go(view);
+      const items = ((board.suggestions || {})[key] || (key === "coming" ? (board.suggestions || {}).byes : null) || []).filter(x => x && x.text);
+      const wrapLive = !!(board.wrap && board.wrap.live);
+      const showing = await page.$eval(`#${view}`, e => { const s = e.querySelector(".sugg"); return s ? s.textContent.replace(/\s+/g, " ") : ""; });
+      const alive = items.filter(x => !(view === "wrap" && wrapLive && ["wrap_bench", "wrap_lesson"].includes(x.kind)))
+        .map(x => {
+          const ex = "expires_utc" in x ? x.expires_utc : x.kickoff_utc;
+          if (ex === null || ex === undefined || ms(ex) > t || ms(ex) <= ms(board.generated_at)) return { ...x, _live: true };
+          return x.after_kickoff && x.after_kickoff.text ? { ...x, ...x.after_kickoff, _live: true } : { ...x, _live: false };
+        });
+      const first3 = alive.filter(x => x._live).slice(0, 3);
+      for (const x of first3) if (x.expires_utc == null && !showing.includes(x.text.slice(0, 40))) fail.push(`${tag}/${view}: a suggestion that never expires is hidden: "${x.text}"`);
+      for (const x of alive.filter(x => !x._live)) if (showing.includes(x.text.slice(0, 40))) fail.push(`${tag}/${view}: an expired suggestion still shows: "${x.text}"`);
+      if (view === "wrap" && wrapLive) for (const x of items.filter(x => ["wrap_bench", "wrap_lesson"].includes(x.kind))) if (showing.includes(x.text.slice(0, 40))) fail.push(`${tag}/wrap: last week's line over a week under way: "${x.text}"`);
+      if (view === "week" && weekOver && FORECAST.test(showing)) fail.push(`${tag}/week: forecast wording in a suggestion on a finished matchup: "${showing.slice(0, 100)}"`);
+      if (shots.includes(view) && T.shots) await page.screenshot({ path: path.join(T.shots, `${mo.name}_${view}.png`) });
+    }
+
+    // ---- Waivers ----
+    await go("waivers");
+    await page.evaluate(() => document.querySelectorAll("#waivers details").forEach(d => { d.open = true; }));
+    if (shots.includes("waivers-open") && T.shots) await page.screenshot({ path: path.join(T.shots, `${mo.name}_waivers_open.png`), fullPage: true });
+    const wv = await page.$eval("#waivers", e => e.textContent.replace(/\s+/g, " "));
+    const W = board.waivers || {};
+    for (const kd of ["kicker", "defense"]) {
+      const k = W[kd] || {};
+      for (const c of k.pivot || []) {
+        const sameWeek = c.opp_week === undefined || c.opp_week === board.week;
+        const played = sameWeek && (stateOf({ team: c.team, kickoff_utc: (c.availability || {}).kickoff_utc }, t) || "to come") !== "to come";
+        const rowTxt = await page.$$eval("#waivers .mini tr", (els, name) => els.filter(e => e.textContent.includes(name)).map(e => e.textContent.replace(/\s+/g, " ")), c.name);
+        for (const r of rowTxt) {
+          if (played && c.opp && new RegExp(`vs ${re(c.opp)}\\b`).test(r)) fail.push(`${tag}/waivers: ${c.name}'s row names ${c.opp}, a game already played: "${r.slice(0, 90)}"`);
+          if (played && c.def_card && c.def_card.opp_qb && c.def_card.opp_qb.name && r.includes(c.def_card.opp_qb.name)) fail.push(`${tag}/waivers: ${c.name}'s row names ${c.def_card.opp_qb.name}, the QB of a game already played`);
+          if (!played && !sameWeek && c.opp && !r.includes(`Wk ${c.opp_week}`)) fail.push(`${tag}/waivers: ${c.name}'s row is for Week ${c.opp_week} but doesn't say so: "${r.slice(0, 90)}"`);
+        }
+      }
+      const m = k.mine;
+      if (m) {
+        const koMine = m.game_utc ? ms(m.game_utc) : NaN;
+        const played = m.this_week_played === true || (stateAt(koMine, t) || "to come") !== "to come";
+        if (played && new RegExp(`Yours: ${re(m.name)}[^|]*· Wk \\d+\\.\\d`).test(wv)) fail.push(`${tag}/waivers: "Yours: ${m.name}" shows this week's number after his game`);
+      }
+    }
+    for (const d of W.drop_candidates || []) {
+      const p = PL[String(d.player_id)];
+      const played = d.this_week_played === true || (p && ["live", "final"].includes(stateOf(p, t)));
+      const txt = await page.$$eval("#waivers [data-drop]", (els, name) => els.filter(e => e.dataset.drop === name).map(e => e.textContent.replace(/\s+/g, " ")), d.name);
+      for (const r of txt) if (played && /this wk/.test(r)) fail.push(`${tag}/waivers: drop candidate ${d.name} shows "this wk" after his game: "${r.slice(0, 100)}"`);
+    }
+    for (const s of W.spikes || []) {
+      const played = s.this_week_played === true || (["live", "final"].includes(stateOf({ team: s.team, kickoff_utc: s.kickoff_utc }, t)));
+      const txt = await page.$$eval("#spikes details.row", (els, id) => els.filter(e => e.dataset.pid === String(id)).map(e => e.textContent.replace(/\s+/g, " ")), s.player_id);
+      for (const r of txt) if (played && /This week/.test(r)) fail.push(`${tag}/waivers: gamble ${s.name} has a "This week" tile after his game`);
+    }
+    for (const h of W.held || []) {
+      const over = h.ends_utc && ms(h.ends_utc) <= t;
+      const shown = wv.includes(h.why);
+      if (over && shown) fail.push(`${tag}/waivers: "${h.why.slice(0, 50)}" still shows after the game it waits for`);
+      if (!over && !shown) fail.push(`${tag}/waivers: a hold that hasn't ended is missing: "${h.why.slice(0, 50)}"`);
+    }
+
+    // ---- Coming weeks: the current week's row is gone or said to be partial once its starters have played ----
+    await go("coming");
+    if (mo.coming) {
+      const ct = await page.$eval("#coming", e => e.textContent.replace(/\s+/g, " "));
+      for (const s of mo.coming) if (!ct.includes(s)) fail.push(`${tag}/coming: lacks "${s}"`);
+    }
+    await ctx.close();
+  }
+}

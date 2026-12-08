@@ -905,7 +905,15 @@ function koOf(x) {
   if (typeof x === "string") return /^\d{4}-\d\d-\d\d/.test(x) ? Date.parse(x) : CLOCK.kick[x];
   return NaN;
 }
-const gameState = x => stateAt(koOf(x), nowMs());
+// The build is the authority on games that kicked off before it: a row it didn't flag (locked / game_state) was
+// still to come then. The clock takes over for games after the build, and for a flagged row to move live -> final.
+function gameState(x) {
+  const ko = koOf(x);
+  if (!isFinite(ko)) return null;
+  const flagged = !!x && typeof x === "object" && (!!x.locked || x.game_state === "live" || x.game_state === "final");
+  if (isFinite(BUILT) && ko <= BUILT && !flagged) return "to come";
+  return stateAt(ko, nowMs());
+}
 const kickedOff = x => { const s = gameState(x); return s === "live" || s === "final"; };
 // A player whose game has kicked off (live or final) gets no advice: no injury chip, close call, start/sit,
 // late swap or "check news". The build marks him `locked`; a game that kicked off after the build counts too.
@@ -1010,7 +1018,8 @@ function renderSuggestions(S, b) {
   // falls back to its kickoff_utc, where it has one.
   const fresh = x => {
     const ex = "expires_utc" in x ? x.expires_utc : x.kickoff_utc;
-    if (ex == null || !isFinite(Date.parse(ex)) || Date.parse(ex) > nowMs()) return x;
+    const at = Date.parse(ex);
+    if (ex == null || !isFinite(at) || at > nowMs() || at <= BUILT) return x;   // (an expiry before the build is the build's own)
     return x.after_kickoff ? { ...x, ...x.after_kickoff } : null;
   };
   // The Wrap's own strip: while a week is under way (wrap.live) a line about the finished earlier week
@@ -1201,21 +1210,27 @@ const noSleeper = s => !/\bSleeper(?:'s)? (?:projection|projects|\d)|\bSlp\b/i.t
 // game of the week is final, else "decided" / "live" once a game of my starters or of his has kicked off (decided
 // at 98% either way), else "projected". My starters' teams come from their rows, his from matchup.opponent_starters.
 const MS_RANK = { projected: 0, live: 1, decided: 1, over: 2 };
-function matchState(b, t) {
-  const m = b.matchup || {}, ks = Object.values(CLOCK.kick);
-  if (ks.length && stateAt(Math.max(...ks), t) === "final") return "over";
-  const P = Object.fromEntries((b.players || []).map(p => [p.id, p]));
+// The state when the board was built (the build's own word: its matchup suggestion's matchup_state, else its flags
+// on my starters and the odds), and the state now: a game that kicked off after the build moves it on (live at the
+// first kickoff on either side, over once the week's last game is final). A board built over stays over.
+function matchStates(b) {
+  const m = b.matchup || {}, P = Object.fromEntries((b.players || []).map(p => [p.id, p]));
+  const item = (((b.suggestions || {}).week) || []).find(x => x && x.kind === "matchup" && x.matchup_state);
   const mine = (b.lineup || []).map(l => P[l.player_id]).filter(Boolean);
-  const kicked = x => { const s = stateAt(koOf(x), t); return s === "live" || s === "final"; };
-  const started = mine.some(p => (t >= BUILT && (p.locked || p.game_state)) || kicked(p)) || (m.opponent_starters || []).some(r => kicked(r.team));
-  if (!started) return "projected";
-  return isNum(m.win_prob) && (m.win_prob >= 0.98 || m.win_prob <= 0.02) ? "decided" : "live";
+  const wp = +m.win_prob, extreme = isNum(m.win_prob) && (wp >= 0.98 || wp <= 0.02);
+  const built = item ? item.matchup_state : mine.some(p => p.locked || p.game_state) ? (extreme ? "decided" : "live") : "projected";
+  const t = nowMs(), after = ko => isFinite(ko) && isFinite(BUILT) && ko > BUILT && t >= ko;
+  const ks = Object.values(CLOCK.kick), last = ks.length ? Math.max(...ks) : NaN;
+  let now = built;
+  if (built !== "over" && isFinite(last) && last > BUILT && t >= last + CLOCK.lenMs) now = "over";
+  else if (built === "projected" && (mine.some(p => after(koOf(p))) || (m.opponent_starters || []).some(r => after(CLOCK.kick[r.team])))) now = "live";
+  return { built, now };
 }
 // The hero follows that state (week timing D3). Built before the games it describes and read after them, the
 // odds are "as of <build time>"; once the week is over it is a result, never "Favoured" or a projection.
 function matchupHero(m, team, week, b) {
   if (!m || m.win_prob == null) return "";
-  const nowS = b ? matchState(b, nowMs()) : "projected", builtS = b ? matchState(b, BUILT) : "projected";
+  const { built: builtS, now: nowS } = b ? matchStates(b) : { built: "projected", now: "projected" };
   const stale = MS_RANK[nowS] > MS_RANK[builtS];
   if (nowS === "over") {
     const wp = +m.win_prob, known = builtS === "over" && (wp >= 0.98 || wp <= 0.02), won = wp >= 0.5;
