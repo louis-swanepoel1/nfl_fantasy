@@ -1779,7 +1779,7 @@ function renderComing(C, by, F) {
     ${posList.map(pos => `<div class="rw"><span>${esc(pos)}</span>${W.map(w => cell(w, pos)).join("")}</div>`).join("")}</div>`;
   const list = W.map(w => `<div class="item"><div class="ch" style="margin:0"><b>Week ${esc(w.week)}${w.playoff ? " · playoffs" : ""}</b>
       <span class="chip ${w.short ? "bad" : (w.positions || []).some(x => x.state === "thin") ? "warn" : "good"}">${w.short ? "Need a player" : (w.positions || []).some(x => x.state === "thin") ? "No spare" : "Covered"}</span></div>
-      ${weekText(w.text)}</div>`).join("");
+      ${w.partial && w.note ? `<div class="meta">${esc(w.note)}</div>` : ""}${weekText(w.text)}</div>`).join("");
   const po = (C.playoffs || []).filter(r => r.starter || r.pos === "QB");
   const poWeeks = [15, 16, 17];
   const poTable = po.length ? `<table class="mini po"><tr><th>Starter</th>${poWeeks.map(w => `<th>W${w}</th>`).join("")}</tr>${po.map(r =>
@@ -1819,6 +1819,11 @@ function waiverKickoffs(w, b) {
 }
 const koGone = ko => !!ko && playedP({ kickoff_utc: ko });
 const addGone = id => koGone(KO[String(id)]);
+// A row's "this week" number, once his game is over or under way (week timing D5-D7): the build says so
+// (this_week_played, from its clock) or the viewer's clock does (a board read after his kickoff). The words are
+// then the first week that still counts, "Wk 14 9.1", never "this wk"; a board that didn't know says nothing.
+const hasPlayed = (x, id) => (x && x.this_week_played === true) || addGone(id) || koGone(((x || {}).availability || {}).kickoff_utc);
+const fromWk = x => isNum(x && x.value_from) && isNum(x.value_from_week) ? `Wk ${x.value_from_week} ${n1(x.value_from)}` : "";
 const weekOnly = s => !!s.this_week_only || !(isNum(s.gain_ros) && s.gain_ros > 0.05);
 // A plan step that only helps this week and can't any more: his game, or my K/DEF slot, has kicked off.
 const streamStale = (a, pos) => a.kind === "stream" && (addGone(a.player_id) || koGone(SLOT_KO[pos]));
@@ -1957,7 +1962,8 @@ const spikeRow = x => `
         <ul class="tt-why">${(x.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul>
         ${x.history ? `<div class="meta" style="margin-top:4px">${esc(x.history)}</div>` : ""}
         ${keepLine(x.keeper)}
-        <div class="tiles t3"><div class="tile"><b>${n1(x.this_week)}</b><span>This week</span></div><div class="tile"><b>${n1(x.ros)}</b><span>Rest of season/wk</span></div>
+        ${(() => { const played = hasPlayed(x, x.player_id), fw = played && isNum(x.value_from) && isNum(x.value_from_week); const first = played ? (fw ? `<div class="tile"><b>${n1(x.value_from)}</b><span>From Week ${esc(x.value_from_week)}</span></div>` : "") : `<div class="tile"><b>${n1(x.this_week)}</b><span>This week</span></div>`;
+          return `<div class="tiles ${first ? "t3" : "t2"}">${first}`; })()}<div class="tile"><b>${n1(x.ros)}</b><span>Rest of season/wk</span></div>
           <div class="tile"><b>${x.availability && x.availability.status === "free_agent" && !koGone(x.availability.kickoff_utc) ? "Free" : esc(runShort((x.availability || {}).clears_sast || (koGone((x.availability || {}).kickoff_utc) ? "next run" : "–")))}</b><span>Claimable</span></div></div></div></details>`;
 // Keeper stashes (waivers.keeper_stash, keepers.stash_list; owner, 7 Dec 2026): free agents worth adding
 // now to keep next season at the round they'd cost, each with the drop it takes. At most 5 rows.
@@ -2081,19 +2087,29 @@ function renderWaivers(w, b) {
       <div class="meta">${esc(d.note || "")}</div></div>`).join("")) : "";
 
   const dc = w.drop_candidates || [];
+  // A hold waits for his game and ends with it (ends_utc, waivers.held_rows): a board read after that shows none.
+  const heldNow = (w.held || []).filter(h => !(h.ends_utc && Date.parse(h.ends_utc) <= nowMs()));
   const drops = fold("Drop candidates", dc.length ? dc.slice(0, 2).map(d => esc(abbr(d.name))).join(", ") : "none", (dc.length ? dc.map(d =>
-    `<div class="item" data-drop="${esc(d.name)}"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${isNum(d.cost_wk) ? `${n1(d.cost_wk)}/wk from W${d.cost_from}` : `${n1(d.ros)}/wk`} · ${n1(d.this_week)} this wk${(d.byes || []).length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
+    `<div class="item" data-drop="${esc(d.name)}"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${isNum(d.cost_wk) ? `${n1(d.cost_wk)}/wk from W${d.cost_from}` : `${n1(d.ros)}/wk`}${hasPlayed(d, d.player_id) ? (fromWk(d) ? ` · ${fromWk(d)}` : "") : ` · ${n1(d.this_week)} this wk`}${(d.byes || []).length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
       ${d.reason ? `<div class="meta">${esc(d.reason)}</div>` : ""}${schedStrip(d.sched_sum)}</div>`).join("") : `<p class="empty">No drop candidates.</p>`)
-    + ((w.held || []).length ? `<h3>Held this week</h3>` + w.held.map(h => `<div class="item"><b>${esc(h.name)}</b> <span class="meta">${esc(h.pos)}</span><div class="meta">${esc(h.why)}</div></div>`).join("") : ""));
+    + (heldNow.length ? `<h3>Held this week</h3>` + heldNow.map(h => `<div class="item"><b>${esc(h.name)}</b> <span class="meta">${esc(h.pos)}</span><div class="meta">${esc(h.why)}</div></div>`).join("") : ""));
 
   const kd = (label, k, pos) => {
     if (!k) return "";
     // Marks, in the tables' own column words (Wk · ROS · Playoffs).
-    const mine = k.mine ? `<div class="meta">Yours: <b>${esc(k.mine.name)}</b> · Wk ${n1(k.mine.this_week)} · ROS ${n1(k.mine.ros)} · Playoffs ${n1(k.mine.playoff_avg)}${k.mine.bye ? " · <b>on bye</b>" : ""}</div>` : "";
+    const mp = k.mine && (k.mine.this_week_played === true || koGone(SLOT_KO[pos]) || koGone(k.mine.game_utc));
+    const mwk = !k.mine ? "" : mp ? fromWk(k.mine) : `Wk ${n1(k.mine.this_week)}`;
+    const mine = k.mine ? `<div class="meta">Yours: <b>${esc(k.mine.name)}</b>${mwk ? " · " + mwk : ""} · ROS ${n1(k.mine.ros)} · Playoffs ${n1(k.mine.playoff_avg)}${k.mine.bye ? " · <b>on bye</b>" : ""}</div>` : "";
     const live = (k.advice || []).filter(a => !streamStale(a, pos));
     const advice = live.filter(a => noSleeper(a.text)).map(a => `<div class="flag ${a.kind === "hold" ? "info" : "medium"}">${esc(a.text)}</div>`).join("");
-    const comp = c => c.def_card && c.def_card.components ? `<div class="meta">${n1(c.def_card.components.sacks)} sacks · ${n1(c.def_card.components.int)} INT${c.def_card.opp_qb && c.def_card.opp_qb.name ? " vs " + esc(c.def_card.opp_qb.name) : ""}</div>` : "";
-    const row = (c, key) => `<tr><td>${esc(c.name)}<div class="meta">${c.opp ? "vs " + esc(c.opp) : "bye"} · ${c.availability?.status === "free_agent" && !koGone(c.availability.kickoff_utc) ? "FA now" : "waivers"}</div>${comp(c)}</td>
+    // The matchup a row names is the week his numbers count from (opp_week): this week's only while his game is to
+    // come, next week's with its week said; a played game's opponent and the card's QB are not shown (D1).
+    const oppWk = c => isNum(c.opp_week) ? +c.opp_week : BOARD_WEEK;
+    const oppLater = c => isNum(oppWk(c)) && isNum(BOARD_WEEK) && oppWk(c) > BOARD_WEEK;
+    const oppPlayed = c => !oppLater(c) && (koGone((c.availability || {}).kickoff_utc) || kickedOff({ team: c.team }));
+    const oppTxt = c => oppPlayed(c) ? "" : c.opp ? "vs " + esc(c.opp) + (oppLater(c) ? ` · Wk ${esc(oppWk(c))}` : "") : "bye";
+    const comp = c => c.def_card && c.def_card.components && !oppPlayed(c) && (!isNum(c.def_card_week) || c.def_card_week === oppWk(c)) ? `<div class="meta">${n1(c.def_card.components.sacks)} sacks · ${n1(c.def_card.components.int)} INT${c.def_card.opp_qb && c.def_card.opp_qb.name ? " vs " + esc(c.def_card.opp_qb.name) : ""}</div>` : "";
+    const row = (c, key) => `<tr><td>${esc(c.name)}<div class="meta">${oppTxt(c) ? oppTxt(c) + " · " : ""}${c.availability?.status === "free_agent" && !koGone(c.availability.kickoff_utc) ? "FA now" : "waivers"}</div>${comp(c)}</td>
       <td class="num">${n1(c[key])}</td><td class="num">${key === "this_week" ? n1(c.ros) : n1(c.playoff_avg)}</td><td class="num">${c.bid ? money(c.bid.suggested) : "–"}</td></tr>`;
     const rec = k.stream_record ? `<div class="flag ${k.stream_record.weak ? "medium" : "info"}">${esc(k.stream_record.text)}</div>` : "";
     const act = live.find(a => a.kind !== "hold");
