@@ -2199,7 +2199,7 @@ function wrapLive(L, prev, b) {
     M.state === "leading" ? (isNum(prob) && prob >= 0.99 ? "As good as won." : "Ahead, and still live.") :
     M.state === "trailing" ? (isNum(prob) && prob <= 0.01 ? "As good as lost." : "Behind, and still live.") : M.state === "level" ? "Dead level." : "Week " + esc(L.week) + " under way.";
   const odds = isNum(M.win_prob_before) ? (over ? `Before kickoff we gave you ${pct(M.win_prob_before)}.` : isNum(prob) ? `Before kickoff we gave you ${pct(M.win_prob_before)}; now ${pct(prob)}.` : "") : "";
-  const medLine = med && isNum(med.margin) ? `Median: ${kOrd(med.rank)} of ${med.teams}, ${n1(Math.abs(med.margin))} ${med.above ? "clear of" : "short of"} the cut${med.my_left ? `, ${med.my_left} to play` : ""}.` : "";
+  const medLine = med && isNum(med.margin) ? `Median: ${kOrd(med.rank)} of ${med.teams}, ${n1(Math.abs(med.margin))} ${med.above ? "clear of" : "short of"} the cut${med.my_left && !over ? `, ${med.my_left} to play` : ""}.` : "";
   const hero = `<section class="wv-lede"><div class="eyebrow">Week ${esc(L.week)}${M.opponent ? " · vs " + esc(M.opponent) : ""}${over || !(left + theirLeft) ? " · final" : ""}</div>
     <h2>${headline}</h2>
     <div class="sc">${n1(M.me)}${isNum(M.them) ? ` <small>– ${n1(M.them)}</small>` : ""}</div>

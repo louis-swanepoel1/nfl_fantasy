@@ -831,6 +831,7 @@ class Page(unittest.TestCase):
         def over(L):
             L["frozen"] = True
             L["matchup"].update(state="won", my_left=[], their_left=[])
+            L["median"]["my_left"] = 0
             for w in L["windows"]:
                 w["state"] = "final"
             for p in L["players"]:
