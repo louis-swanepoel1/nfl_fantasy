@@ -11,7 +11,7 @@ from __future__ import annotations
 import contextlib
 import sys
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -1619,3 +1619,140 @@ class DepthClaimAndStreamOnOneDrop(unittest.TestCase):
         self.assertEqual(self.plan(2.9), [("Depth Back", "Spare End")])
         # depth +0.6 a week x 5.5 = 3.3 < +4.4: the stream keeps the drop
         self.assertEqual(self.plan(0.6), [("Washington", "Spare End")])
+
+
+# ---------------------------------------------------------------------------
+# Week timing audit, J3 (reports/week_timing_audit.md): D1, D5, D6, D8, each at three clocks.
+# ---------------------------------------------------------------------------
+BEFORE = datetime(2026, 10, 9, 12, 0, tzinfo=UTC)       # Friday noon: the game is at 20:00 ET = 00:00 UTC
+UNDER_WAY = datetime(2026, 10, 10, 1, 0, tzinfo=UTC)    # an hour after kickoff
+FINAL = datetime(2026, 10, 10, 5, 0, tzinfo=UTC)        # five hours after
+CLOCKS = (("before", BEFORE), ("under way", UNDER_WAY), ("final", FINAL))
+
+
+def _friday_night(inp, teams=("AAA", "BBB", "CCC", "DDD")):
+    for t in teams:
+        _move_game(inp, inp.week, t, "2026-10-09", "Friday", "20:00")
+
+
+class TimingFixture(unittest.TestCase):
+    def build(self, now, teams=("AAA", "BBB", "CCC", "DDD"), matrix=False):
+        inp = fixtures.inputs()
+        _friday_night(inp, teams)
+        inp.now = now
+        ctx = Ctx(inp)
+        # Next week's matchups differ from this week's (the fixture repeats the same pairs every week),
+        # so a row named from the wrong week is caught.
+        swap = {"AAA": "CCC", "BBB": "DDD", "CCC": "AAA", "DDD": "BBB"}
+        for t in teams:
+            g = ctx.cur.games.get((t, inp.week + 1))
+            if g:
+                ctx.cur.games[(t, inp.week + 1)] = {**g, "opp": swap[t], "home": not g["home"]}
+        cards = []
+        if matrix:
+            import def_components
+            inp.matrix = object()
+
+            def fake(U, season, week, teams_, sp=None):
+                cards.append((week, tuple(teams_)))
+                return {t: {"opp_qb": {"name": f"QB for week {week}"}} for t in teams_}
+            with mock.patch.object(def_components, "board_cards", fake):
+                return build_board(inp, ctx), ctx, cards
+        return build_board(inp, ctx), ctx, cards
+
+
+class D1RestOfSeasonRowMatchup(TimingFixture):
+    """A K/DEF row counted from next week names next week's opponent, and its DEF card is next
+    week's; a row that can still play this week keeps this week's."""
+
+    def test_matchup_follows_the_week_the_row_counts_from(self):
+        for name, now in CLOCKS:
+            b, ctx, cards = self.build(now, matrix=True)
+            wk = ctx.inp.week if hasattr(ctx, "inp") else fixtures.WEEK
+            rows = [c for k in ("kicker", "defense") for c in b["waivers"][k]["stream"] + b["waivers"][k]["pivot"]]
+            self.assertTrue(rows, name)
+            for c in rows:
+                g = ctx.cur.games.get((c["team"], c["ros_from_week"]))
+                self.assertEqual(c["opp_week"], c["ros_from_week"], (name, c["name"]))
+                self.assertEqual((c["opp"], c["home"]), (g["opp"], g["home"]) if g else (None, None), (name, c["name"]))
+            for c in b["waivers"]["defense"]["stream"] + b["waivers"]["defense"]["pivot"]:
+                if "def_card" in c:
+                    self.assertEqual(c["def_card_week"], c["opp_week"], (name, c["name"]))
+                    self.assertEqual(c["def_card"]["opp_qb"]["name"], f"QB for week {c['opp_week']}")
+            if name != "before":
+                self.assertTrue(rows)
+                moved = [c for c in rows if c["team"] in ("CCC", "DDD")]
+                self.assertTrue(moved)
+                for c in moved:                       # the game has kicked off: next week's matchup
+                    self.assertEqual((c["this_week"], c["opp_week"]), (None, fixtures.WEEK + 1), (name, c["name"]))
+                self.assertIn(fixtures.WEEK + 1, {w for w, _ in cards}, name)
+                self.assertEqual({w for w, _ in cards if w == fixtures.WEEK and any(t in ("CCC", "DDD") for t in _)}, set())
+            else:
+                self.assertTrue(any(c["opp_week"] == fixtures.WEEK for c in rows))
+
+
+class D5D6AfterHisGame(TimingFixture):
+    """Drop candidates and "Yours: K/DEF" show no this-week number once his game has kicked off;
+    the first week that still counts is named."""
+
+    def test_drop_candidates(self):
+        for name, now in CLOCKS:
+            b, ctx, _ = self.build(now)
+            wk = fixtures.WEEK
+            rows = b["waivers"]["drop_candidates"]
+            self.assertTrue(rows, name)
+            for d in rows:
+                self.assertEqual(d["this_week_played"], now >= datetime(2026, 10, 10, 0, 0, tzinfo=UTC), (name, d["name"]))
+                if d["this_week_played"]:
+                    self.assertIsNone(d["this_week"], (name, d["name"]))
+                    self.assertEqual(d["value_from_week"], wk + 1)
+                else:
+                    self.assertIsNotNone(d["this_week"], (name, d["name"]))
+                    self.assertEqual(d["value_from_week"], wk)
+                    self.assertEqual(d["value_from"], round(d["this_week"], 1))
+
+    def test_yours_k_or_def(self):
+        for name, now in CLOCKS:
+            b, ctx, _ = self.build(now)
+            m = b["waivers"]["defense"]["mine"]
+            played = now >= datetime(2026, 10, 10, 0, 0, tzinfo=UTC)
+            self.assertEqual(m["this_week_played"], played, name)
+            self.assertEqual(m["value_from_week"], fixtures.WEEK + 1 if played else fixtures.WEEK, name)
+            self.assertIsNotNone(m["value_from"], name)
+
+    def test_counting_from_unit(self):
+        ko = datetime(2026, 10, 10, 0, 0, tzinfo=UTC)
+        ctx = SimpleNamespace(cur=SimpleNamespace(games={("AAA", 5): {"kickoff": ko}}))
+        weekly = {"5": 9.0, "6": None, "7": 7.26}          # JSON round trip keys; week 6 a bye
+        for now, played, frm, v in ((ko - timedelta(seconds=1), False, 5, 9.0), (ko, True, 7, 7.3),
+                                    (ko + timedelta(hours=5), True, 7, 7.3)):
+            self.assertEqual(waivers.counting_from(ctx, "AAA", 5, now, weekly),
+                             {"this_week_played": played, "value_from_week": frm, "value_from": v})
+        self.assertEqual(waivers.counting_from(ctx, "AAA", 5, ko, {"5": 1.0})["value_from_week"], None)
+        self.assertFalse(waivers.counting_from(ctx, "ZZZ", 5, ko, weekly)["this_week_played"])   # bye
+
+
+class D8HoldEndsWithTheGame(unittest.TestCase):
+    ko = datetime(2026, 10, 10, 0, 0, tzinfo=UTC)
+    ctx = SimpleNamespace(cur=SimpleNamespace(games={("AAA", 5): {"kickoff": ko}}))
+    p = {"id": "1", "name": "Ace", "pos": "WR", "team": "AAA", "qb": {"new_qb": True, "starts": 0, "starter": "N. Qb"}}
+
+    def held(self, now, **qb):
+        p = {**self.p, "qb": {**self.p["qb"], **qb}}
+        return waivers.held_rows(self.ctx, [p], 5, now)
+
+    def test_three_clocks(self):
+        (h,) = self.held(self.ko - timedelta(hours=1))
+        self.assertIn("wait a game to see", h["why"])
+        self.assertEqual(h["ends_utc"], "2026-10-10T04:00:00Z")
+        self.assertEqual(len(self.held(self.ko + timedelta(hours=1))), 1)             # under way: still waiting
+        self.assertEqual(self.held(self.ko + timedelta(hours=4)), [])                 # final: judged like any other
+
+    def test_only_a_new_qb_with_no_start_is_held(self):
+        self.assertEqual(self.held(self.ko - timedelta(hours=1), new_qb=False), [])
+        self.assertEqual(self.held(self.ko - timedelta(hours=1), starts=2), [])
+
+    def test_a_bye_keeps_the_hold_with_no_end(self):
+        ctx = SimpleNamespace(cur=SimpleNamespace(games={}))
+        (h,) = waivers.held_rows(ctx, [self.p], 5, self.ko)
+        self.assertIsNone(h["ends_utc"])

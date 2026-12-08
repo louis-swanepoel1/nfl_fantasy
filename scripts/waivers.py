@@ -16,11 +16,13 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import bid_value
+import gameclock
 import lineup as LU
 import status as AV
 from model import (LAST_REG_WEEK, PLAYOFF_WEEKS, PLAYOFF_WEIGHT, SKILL, Ctx, back_by, pct, player_name, recent_team, role,
                    season_share)
 from sources import iso, nflverse_team, sast
+from weekkeys import wk_get, wk_items
 
 PT = ZoneInfo("America/Los_Angeles")
 MIN_GAIN = 0.5           # projected points a week a pickup must add
@@ -240,7 +242,52 @@ def _availability(ctx: Ctx, team: str | None, pid: str, tx: list[dict], tm: dict
 def kicked_off(ctx: Ctx, team: str | None, wk: int, now: datetime) -> bool:
     """Has this team's week-wk game kicked off?"""
     g = ctx.cur.games.get((team, wk)) if team else None
-    return bool(g and g.get("kickoff") and g["kickoff"] <= now)
+    return gameclock.kicked_off(g.get("kickoff") if g else None, now)
+
+
+def game_over(ctx: Ctx, team: str | None, wk: int, now: datetime) -> bool:
+    """Is this team's week-wk game final (gameclock.GAME_LENGTH after kickoff)? A bye: False."""
+    g = ctx.cur.games.get((team, wk)) if team else None
+    return gameclock.game_over(g.get("kickoff") if g else None, now)
+
+
+def counting_from(ctx: Ctx, team: str | None, wk: int, now: datetime, weekly: dict | None) -> dict:
+    """The first week that still counts for one of my players, for lines that would otherwise print
+    this week's number after his game has kicked off (week timing audit D5, D6).
+      this_week_played  his week-wk game has kicked off (live or final)
+      value_from_week   wk while it hasn't; else the first later week with a value (None if none)
+      value_from        that week's value in `weekly` (None when unknown)
+    Rows that haven't played: value_from_week == wk and value_from is his week-wk value."""
+    played = kicked_off(ctx, team, wk, now)
+    if not played:
+        frm = wk
+    else:
+        frm = next((w for w, v in wk_items(weekly or {}) if w > wk and v is not None), None)
+    v = wk_get(weekly or {}, frm) if frm is not None else None
+    return {"this_week_played": played, "value_from_week": frm,
+            "value_from": None if v is None else round(v, 1)}
+
+
+def held_rows(ctx: Ctx, my_skill: list[dict], wk: int, now: datetime) -> list[dict]:
+    """Hold, don't drop, a player whose team starts a new QB this week ("new" = his first start for
+    the team in the last six games; a QB with a start already is judged on his games). The hold is
+    about seeing that game, so it ends once it is final (week timing audit D8): after that he is
+    judged like any other. `ends_utc` is when it ends (kickoff + GAME_LENGTH; None on a bye)."""
+    out = []
+    for p in my_skill:
+        qb = p.get("qb") or {}
+        if not qb.get("new_qb") or qb.get("starts") or hold_ends(ctx, p.get("team"), wk, now):
+            continue
+        ko = (ctx.cur.games.get((p.get("team"), wk)) or {}).get("kickoff")
+        out.append({"player_id": p["id"], "name": p["name"], "pos": p["pos"],
+                    "why": f"{p['team']} starts a new QB ({qb.get('starter')}) this week: wait a game to see",
+                    "ends_utc": iso(ko + GAME_LENGTH) if ko else None})
+    return out
+
+
+def hold_ends(ctx: Ctx, team: str | None, wk: int, now: datetime) -> bool:
+    """A "held, don't drop" waits for his team's game this week; it ends once that game is final."""
+    return game_over(ctx, team, wk, now)
 
 
 def helps_this_week(ctx: Ctx, team: str | None, wk: int, avail: dict, tm: dict, now: datetime) -> bool:
@@ -1549,7 +1596,7 @@ def apply_importance(row: dict, imp: dict) -> None:
 STREAM_CHAIN = 3            # stream claims stacked on the same drop
 FA_EDGE = 0.5               # a free agent within this of the best claim this week is taken instead (certain, free)
 PIVOT_SHARE_CAP = 0.4       # a rest-of-season K/DEF bid never uses more than this share of FAAB left
-GAME_LENGTH = timedelta(hours=4)   # a game is over this long after kickoff (as the Wrap's "4+ hours old")
+GAME_LENGTH = gameclock.GAME_LENGTH   # a game is over this long after kickoff (the one clock, gameclock.py)
 
 
 def switch_run(mine: dict, tm: dict | None) -> dict | None:
@@ -2250,9 +2297,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # see what the change does to his role (Warren, Week 12 of 2026: Richardson in).
     # "New" = his first start for the team in the last six games; a QB with a start
     # already (Milton, PHI) is judged on the games he's played with him.
-    held = [{"player_id": p["id"], "name": p["name"], "pos": p["pos"],
-             "why": f"{p['team']} starts a new QB ({(p.get('qb') or {}).get('starter')}) this week: wait a game to see"}
-            for p in my_skill if (p.get("qb") or {}).get("new_qb") and not (p.get("qb") or {}).get("starts")]
+    held = held_rows(ctx, my_skill, wk, now)
     held_ids = {h["player_id"] for h in held}
     # The ONE place a drop's value is set: as_drop (absent with no return timeline of his own:
     # absent_ros, as targets, trades and bids), for my RB/WR/TE and the K/DEF a spare is measured against.
@@ -2281,8 +2326,16 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # This week's auto-subs (model.attach_slot_values): a sub is part of his starter's slot this week,
     # so a one-week stream never drops him (claim_plan); {sub id: his starter's name}.
     sub_for = {p["slot_value"]["sub_id"]: p["name"] for p in players if (p.get("slot_value") or {}).get("sub_id")}
+    def _drop_week(ctx, p, wk, now):
+        """This week's value and where it counts from. After his game has kicked off there is no
+        "this week" to show (audit D5): this_week is None, value_from_week/value_from name the first
+        week that still counts."""
+        cf = counting_from(ctx, p.get("team"), wk, now, (p.get("ros") or {}).get("weekly"))
+        return {"this_week": None if cf["this_week_played"] else p["exp_pts"], **cf}
+
     drop_all = [{"player_id": p["id"], "name": p["name"], "pos": p["pos"], "ros": p["ros"]["value"],
-                 "this_week": p["exp_pts"], "byes": p["ros"]["byes"], "starter": p["id"] in lineup_ids,
+                 **_drop_week(ctx, p, wk, now),
+                 "byes": p["ros"]["byes"], "starter": p["id"] in lineup_ids,
                  **({"auto_sub_for": sub_for[p["id"]]} if p["id"] in sub_for else {}),
                  "reason": "; ".join(f["text"] for f in p["flags"]
                                      if f["code"] in ("volume_risk", "inactive", "returns", "spare", "absent"))}
@@ -2470,7 +2523,9 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             if first > wk:
                 this = None
             has_weeks = first <= LAST_REG_WEEK  # no week left he could play for me: worth nothing either way
-            game = ctx.cur.games.get((team, wk)) or {}
+            # The matchup of the first week he counts from (audit D1): a row valued from next week
+            # names next week's opponent, not the played game.
+            game = ctx.cur.games.get((team, first)) or {}
             cands.append({"player_id": pid, "name": player_name(pid, sp), "team": team,
                           "this_week": this and round(this, 1), "ros": from_week(ros, first) if has_weeks else 0.0,
                           "ros_from_week": first,
@@ -2478,6 +2533,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                           "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
                           "playoff_avg": ros["playoff_avg"], "bye": ros["byes"][0] if ros["byes"] else None,
                           "opp": game.get("opp"), "home": game.get("home"),   # home: the page writes "@ TEN" away
+                          "opp_week": first,                                  # the week opp/home/def_card are for
                           "availability": avail, "_weekly": sim_weeks(ros), "_ros_weekly": ros.get("weekly") or {},
                           # replacement level for the simulation: if he plays (someone is always on waivers)
                           "_ros_if": from_week({**ros, "weekly": sim_weeks(ros), "value": ros.get("value_if_plays", ros["value"])}, first)
@@ -2682,6 +2738,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         out = {"mine": mine_p and {"id": mine_p["id"], "name": mine_p["name"], "this_week": my_this, "ros": my_ros,
                                    "playoff_avg": (mine_ros or {}).get("playoff_avg"),
                                    "bye": mine_p["bye"], "locked": locked,
+                                   **counting_from(ctx, mine_p.get("team"), wk, now, (mine_ros or {}).get("weekly")),
                                    "game_utc": iso(my_ko) if my_ko else None,
                                    "game_over_utc": iso(my_ko + GAME_LENGTH) if my_ko else None},
                "stream": stream, "pivot": pivot, "advice": []}
@@ -2725,11 +2782,17 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         if pos == "DEF" and getattr(inp, "matrix", None) is not None:
             try:  # display only (scripts/def_components.py)
                 import def_components
-                cards = def_components.board_cards(inp.matrix, inp.season, wk, [c["team"] for c in stream + pivot],
-                                                   inp.sleeper_players)
-                for c in stream + pivot:
-                    if cards.get(c["team"]):
-                        c["def_card"] = cards[c["team"]]
+                # Each row's card is for the week his numbers count from (opp_week), so a switch valued
+                # from next week never carries this week's opposing QB (audit D1).
+                rows_ = stream + pivot
+                for w_ in sorted({c["opp_week"] for c in rows_ if c["opp_week"] <= LAST_REG_WEEK}):
+                    cards = def_components.board_cards(inp.matrix, inp.season, w_,
+                                                       [c["team"] for c in rows_ if c["opp_week"] == w_],
+                                                       inp.sleeper_players)
+                    for c in rows_:
+                        if c["opp_week"] == w_ and cards.get(c["team"]):
+                            c["def_card"] = cards[c["team"]]
+                            c["def_card_week"] = w_
             except Exception as e:  # noqa: BLE001
                 inp.warnings.append(f"Defense components on waivers unavailable ({type(e).__name__})")
         for c in cands:
