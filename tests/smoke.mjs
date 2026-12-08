@@ -953,38 +953,42 @@ try {
           if (heroTxt !== want) fail.push(`${tag}: the hero says "${heroTxt}", not "${want}"`);
         }
         if ((heroTxt.match(/[.!?](?:\s|$)/g) || []).filter((_, i) => i).length > 1) fail.push(`${tag}: the hero is more than one sentence`);
-        // The source line: Sleeper's ADP and the expert list with dates, and what the order is based on.
+        // The source line: the expert list first, then Sleeper's ADP, with dates, and what the order is based on.
         const src = (await page.textContent("#draft-src")).replace(/\s+/g, " ").trim();
-        if (!/^Sleeper [^·]*ADP[^·]*( · expert rank: [^·]+)? · order from the (standings|playoff results|standings and playoff results)( after Week \d+)?\.$/.test(src))
+        if (!/^(?:Expert rank: [^·]+ · )?Sleeper [^·]*ADP[^·]* · order from the (standings|playoff results|standings and playoff results)( after Week \d+)?\.$/.test(src))
           fail.push(`${tag}: the source line reads "${src}"`);
         if (D.adp && D.adp.updated && !/ADP, \d{1,2} [A-Z][a-z]{2}/.test(src)) fail.push(`${tag}: the source line has no ADP date ("${src}")`);
-        if (D.experts && D.experts.scrape_date && !/expert rank: .+, \d{1,2} [A-Z][a-z]{2}/.test(src)) fail.push(`${tag}: the source line has no expert-rank date ("${src}")`);
+        if (D.experts && D.experts.scrape_date && !/^Expert rank: .+, \d{1,2} [A-Z][a-z]{2} · Sleeper/.test(src)) fail.push(`${tag}: the source line has no expert-rank date ("${src}")`);
         if (/\d+\.\d|pts|points|projection/i.test(src)) fail.push(`${tag}: the source line carries a number or a projection ("${src}")`);
-        const rows = () => page.$$eval("#draft-list details.row", els => els.map(e => ({ pid: e.dataset.pid, big: e.querySelector(".dnum b").textContent.trim(),
-          small: (e.querySelector(".dnum small") || { textContent: "" }).textContent.replace(/\s+/g, " ").trim(), tone: (e.querySelector(".dnum small") || { className: "" }).className,
+        const rows = () => page.$$eval("#draft-list details.row", els => els.map(e => ({ pid: e.dataset.pid, big: (e.querySelector(".dnum b") || { textContent: "" }).textContent.trim(),
+          small: (e.querySelector(".dnum small") || { textContent: "" }).textContent.replace(/\s+/g, " ").trim(),
           kept: e.classList.contains("kept"), mine: e.classList.contains("minekeep"), txt: e.querySelector("summary").textContent.replace(/\s+/g, " "),
           strike: getComputedStyle(e.querySelector(".n")).textDecorationLine })));
         const bands = () => page.$$eval("#draft-list .grp", els => els.map(e => e.textContent.replace(/\s+/g, " ").trim()));
         let R = await rows();
-        // ADP order, the first 46 or so; the big number is the board's ADP and nothing else of Sleeper's.
-        const first = D.players.slice(0, 46);
+        // Expert-rank order (ties by ADP), the unranked after the ranked in ADP order; the big number is the
+        // expert rank, the ADP small, and nothing else of Sleeper's.
+        const hasX = p => D.experts && typeof p.xr === "number";
+        const byExp = [...D.players].sort((a, c) => hasX(a) !== hasX(c) ? (hasX(a) ? -1 : 1) : hasX(a) && a.xr !== c.xr ? a.xr - c.xr : a.adp_rank - c.adp_rank);
+        const first = byExp.slice(0, 46);
         if (R.length !== first.length) fail.push(`${tag}: ${R.length} rows before "Show all", expected ${first.length}`);
         R.forEach((r, i) => {
           const p = first[i] || {};
-          if (r.pid !== String(p.id)) { if (i === 0 || R[i - 1].pid === String((first[i - 1] || {}).id)) fail.push(`${tag}: row ${i + 1} is ${r.pid}, not ${p.id} (ADP order)`); return; }
-          if (r.big !== (+p.adp).toFixed(1)) fail.push(`${tag}: ${p.name}'s main number is "${r.big}", not his ADP ${(+p.adp).toFixed(1)}`);
-          // The expert rank is small, and toned only 12+ spots from the drafters.
-          const gap = D.experts && typeof p.xr === "number" ? p.adp_rank - p.xr : null;   // no labelled source, no expert rank
-          const tone = gap === null ? "" : gap >= 12 ? "good" : gap <= -12 ? "warn" : "";
-          if (gap !== null && !r.small.includes(`Experts #${p.xr}`)) fail.push(`${tag}: ${p.name}'s row lacks "Experts #${p.xr}" ("${r.small}")`);
-          if (gap === null && r.small) fail.push(`${tag}: ${p.name} has no expert rank but shows "${r.small}"`);
-          if (r.tone.trim() !== tone) fail.push(`${tag}: ${p.name}'s expert rank is toned "${r.tone}", expected "${tone}" (ADP rank ${p.adp_rank}, experts ${p.xr})`);
+          if (r.pid !== String(p.id)) { if (i === 0 || R[i - 1].pid === String((first[i - 1] || {}).id)) fail.push(`${tag}: row ${i + 1} is ${r.pid}, not ${p.id} (expert order)`); return; }
+          // Ranked: the expert rank is big and the ADP small. Unranked: no big number, only the small ADP.
+          // (no expert list at all: the ADP is the big number, as there is nothing else)
+          if (hasX(p) && r.big !== String(p.xr)) fail.push(`${tag}: ${p.name}'s main number is "${r.big}", not his expert rank ${p.xr}`);
+          if (!hasX(p) && D.experts && r.big) fail.push(`${tag}: ${p.name} has no expert rank but shows a main number "${r.big}"`);
+          if (!D.experts && r.big !== (+p.adp).toFixed(1)) fail.push(`${tag}: ${p.name}'s main number is "${r.big}", not his ADP`);
+          if (D.experts && r.small !== `ADP ${(+p.adp).toFixed(1)}`) fail.push(`${tag}: ${p.name}'s small number is "${r.small}", not "ADP ${(+p.adp).toFixed(1)}"`);
+          if (!D.experts && r.small) fail.push(`${tag}: ${p.name} shows "${r.small}" with no expert list`);
+          if (/[▲▼]/.test(r.txt)) fail.push(`${tag}: ${p.name}'s row carries a drafter-gap arrow`);
           // Kept players are struck through; mine reads "Your keeper · rd N" and isn't.
           if (p.keeper && !p.keeper.me && (!r.kept || !/line-through/.test(r.strike))) fail.push(`${tag}: ${p.name} is a likely keeper but isn't struck through`);
           if (p.keeper && p.keeper.me && (!r.mine || !r.txt.includes(p.keeper.label) || /line-through/.test(r.strike))) fail.push(`${tag}: my keeper ${p.name} doesn't read "${p.keeper.label}"`);
           if (!p.keeper && (r.kept || r.mine || /line-through/.test(r.strike))) fail.push(`${tag}: ${p.name} is marked kept without a keeper entry`);
         });
-        // A band at each of my picks that falls among the rows shown, in order; a round without a pick says so.
+        // A band at each of my picks that falls among the rows shown, in order (placed by open players gone, in this list's order); a round without a pick says so.
         // (a pick's band sits above the first open player still there, so it shows while one such row is on screen)
         const openIn = first.filter(p => !p.keeper).length;
         const mine = (D.my_picks || []).filter(k => typeof k.after === "number" && k.after <= openIn - 1).sort((x, y) => x.overall - y.overall);
@@ -996,14 +1000,15 @@ try {
         for (const r of (D.no_pick_rounds || []).filter(r => r < lastRound))
           if (!B.some(t => new RegExp(`^Round ${r}\\s*no pick$`).test(t))) fail.push(`${tag}: no "Round ${r} no pick" band`);
         for (const t of B.filter(t => /no pick/.test(t))) if (t.split(/\s+/).length > 5) fail.push(`${tag}: a no-pick band runs long: "${t}"`);
-        // Tapping a row opens our number in place: our rank and one line, no table and no tiles.
+        // Tapping a row opens our number in place: one line (this season's scoring rank), no table and no tiles.
         const tapId = String((first.find(p => p.ours && typeof p.ours.rank === "number") || first[0]).id), tapP = DP[tapId];
         await page.click(`#draft-list details.row[data-pid="${tapId}"] > summary`);
         const body = await page.$eval(`#draft-list details.row[data-pid="${tapId}"]`, e => ({ open: e.open, txt: e.querySelector(".rowbody").textContent.replace(/\s+/g, " ").trim(),
           extra: e.querySelectorAll(".rowbody table, .rowbody .tile").length, lines: e.querySelector(".rowbody").children.length }));
         if (!body.open) fail.push(`${tag}: tapping ${tapP.name} doesn't open his row`);
-        if (tapP.ours && typeof tapP.ours.rank === "number" && !body.txt.startsWith(`Our rank #${tapP.ours.rank}`)) fail.push(`${tag}: ${tapP.name}'s opened row says "${body.txt}", not our rank #${tapP.ours.rank}`);
-        if (body.extra || body.lines > 2) fail.push(`${tag}: ${tapP.name}'s opened row holds more than our rank and one line`);
+        if (tapP.ours && typeof tapP.ours.rank === "number" && !body.txt.startsWith(`On this season's scoring: #${tapP.ours.rank} overall`)) fail.push(`${tag}: ${tapP.name}'s opened row says "${body.txt}", not "On this season's scoring: #${tapP.ours.rank} overall"`);
+        if (body.extra || body.lines > 1) fail.push(`${tag}: ${tapP.name}'s opened row holds more than one line`);
+        if (/spots (?:higher|lower)|where drafters take/.test(body.txt)) fail.push(`${tag}: ${tapP.name}'s opened row carries a verdict on the drafters`);
         if (/\d+\.\d/.test(body.txt)) fail.push(`${tag}: ${tapP.name}'s opened row repeats a number ("${body.txt}")`);
         const noNum = first.find(p => p.ours && p.ours.none);
         if (noNum && !(await page.$eval(`#draft-list details.row[data-pid="${noNum.id}"] .rowbody`, e => e.textContent)).includes(noNum.ours.none))
@@ -1024,15 +1029,15 @@ try {
           if ((await page.getAttribute("#draft-kept", "aria-checked")) !== "false") fail.push(`${tag}: the keepers switch doesn't say it is off`);
           await page.click("#draft-kept");
         }
-        // A position chip keeps only that position, still in ADP order.
+        // A position chip keeps only that position, still in expert order.
         const chips = await page.$$eval("#draft .dchip", els => els.map(e => e.textContent.trim()));
         if (chips[0] !== "All" || chips.length < 2) fail.push(`${tag}: position chips ${JSON.stringify(chips)}`);
         const pos = chips.find(c => c !== "All" && D.players.some(p => p.pos === c));
         if (pos) {
           await page.click(`#draft .dchip[data-dpos="${pos}"]`);
           R = await rows();
-          const wantP = D.players.filter(p => p.pos === pos).slice(0, 46).map(p => String(p.id));
-          if (R.map(r => r.pid).join() !== wantP.join()) fail.push(`${tag}: the ${pos} chip shows ${R.length} rows, expected the first ${wantP.length} ${pos} in ADP order`);
+          const wantP = byExp.filter(p => p.pos === pos).slice(0, 46).map(p => String(p.id));
+          if (R.map(r => r.pid).join() !== wantP.join()) fail.push(`${tag}: the ${pos} chip shows ${R.length} rows, expected the first ${wantP.length} ${pos} in expert order`);
           B = (await bands()).filter(t => t.startsWith("Your pick "));
           const stacked = await page.$$eval("#draft-list .grp + .grp", els => els.length);
           if (stacked) fail.push(`${tag}: ${stacked} pick bands stack with nobody between them under the ${pos} chip`);

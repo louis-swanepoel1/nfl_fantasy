@@ -297,7 +297,7 @@ table.kteams td.num, table.kteams th:last-child { width: 5.5em; text-align: righ
 .range .span { height: 10px; }
 .range .meta { display: flex; justify-content: space-between; gap: 6px; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; margin-top: 4px; }
 
-/* ---- Draft board (More; board.draft): rows in ADP order, my picks as bands ---- */
+/* ---- Draft board (More; board.draft): rows in expert order, ADP small, my picks as bands ---- */
 .dchips { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--s3) 0 0; }
 .dchip { min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface);
   color: var(--ink); font: inherit; font-size: var(--fs-s); font-weight: 650; cursor: pointer; }
@@ -311,15 +311,13 @@ table.kteams td.num, table.kteams th:last-child { width: 5.5em; text-align: righ
 #draft .grp.mine { background: var(--accent-weak); color: var(--accent); }
 #draft .grp.mine .tn { color: var(--accent); font-weight: 600; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #draft .list > .grp + .grp { margin-top: 0; border-top: 0; }
-#draft details.row.rank > summary { grid-template-columns: 34px minmax(0, 1fr) auto; }
-#draft .rk { width: auto; min-width: 26px; padding: 0 5px; font-variant-numeric: tabular-nums; }
+#draft details.row.rank > summary { grid-template-columns: minmax(0, 1fr) auto; }
 #draft details.row.kept > summary { opacity: .62; }
 #draft details.row.kept > summary .n { text-decoration: line-through; text-decoration-thickness: 1px; }
 #draft details.row.minekeep > summary { box-shadow: inset 3px 0 0 var(--accent); }
 .dnum { text-align: right; font-variant-numeric: tabular-nums; }
 .dnum b { display: block; font-size: var(--fs-pts); font-weight: 750; line-height: 1.15; letter-spacing: -.01em; }
 .dnum small { display: block; font-size: var(--fs-xs); font-weight: 650; color: var(--muted); white-space: nowrap; margin-top: 2px; }
-.dnum small.good { color: var(--good); } .dnum small.warn { color: var(--warn); }
 #draft .rowbody b { font-size: var(--fs-m); }
 #draft-more { width: 100%; justify-content: center; margin-top: var(--s2); }
 
@@ -1548,11 +1546,13 @@ function wireFuture(root, F) {
 }
 
 // ---- Draft board (board.draft, scripts/draft_board.py; under More) ----------
-// Next season's draft as drafters see it today: rows in ADP order (the public number, big), the expert rank small
-// and toned only when it sits DRAFT_GAP+ spots from the drafters, likely keepers struck through, and a band at
-// each of my picks. Our own number is one tap away: our rank and one line. The ADP and the expert rank are
-// market numbers shown here only, with their source and date on the one line under the list (#draft-src).
-const DRAFT_FIRST = 46, DRAFT_GAP = 12;
+// Next season's draft: rows in expert-rank order (the expert rank is the big number), the ADP small beside it,
+// players with no expert rank after the ranked ones in ADP order with no big number, likely keepers struck
+// through, and a band at each of my picks (placed by how many open players are gone, in the list's order; the
+// hero's "likely there" still follows ADP, as drafters do). Our own number is one tap away: this season's
+// scoring rank in one line. The ranks and the ADP are market numbers shown here only, with their source and
+// date on the one line under the list (#draft-src).
+const DRAFT_FIRST = 46;
 const draftState = { D: null, pos: "All", kept: true, all: false };
 const dDay = iso => fmt(iso, { day: "numeric", month: "short" });
 function renderDraft(D) {
@@ -1573,8 +1573,8 @@ function renderDraft(D) {
   document.getElementById("mi-draft").textContent = picks.length ? `${D.season ?? "Next season"} · your first pick ${picks[0].label}` : `${D.season ?? "Next season"}'s draft`;
   const A = D.adp || {}, X = D.experts, O = D.order || {};
   const basis = { standings: "the standings", brackets: "the playoff results", "standings and brackets": "the standings and playoff results" }[O.basis] || "the standings";
-  const src = [`${esc(A.source || "Sleeper")} ${esc(A.list || "ADP")}${A.updated ? ", " + esc(dDay(A.updated)) : ""}`,
-    X ? `expert rank: ${esc(X.label || X.source || "FantasyPros")}${X.scrape_date ? ", " + esc(dDay(X.scrape_date)) : ""} (▲▼ = ${DRAFT_GAP}+ spots from the drafters)` : "",
+  const src = [X ? `expert rank: ${esc(X.label || X.source || "FantasyPros")}${X.scrape_date ? ", " + esc(dDay(X.scrape_date)) : ""}` : "",
+    `${esc(A.source || "Sleeper")} ${esc(A.list || "ADP")}${A.updated ? ", " + esc(dDay(A.updated)) : ""}`,
     `order from ${basis}${isNum(O.after_week) ? ` after Week ${esc(O.after_week)}` : ""}`].filter(Boolean).join(" · ");
   const pos = ["All", ...Object.keys(POS_ORDER).filter(p => D.players.some(x => x.pos === p))];
   const anyKept = D.players.some(p => p.keeper);
@@ -1582,7 +1582,7 @@ function renderDraft(D) {
       <h2 class="kv">${esc(say)}</h2>${names.length && anyKept ? `<div class="meta">By drafters' average pick, likely keepers taken out.</div>` : ""}</div></section>
     <div class="dchips" role="group" aria-label="Position">${pos.map(p => `<button type="button" class="dchip" data-dpos="${esc(p)}" aria-pressed="${p === "All"}">${esc(p)}</button>`).join("")}</div>
     ${anyKept ? `<button type="button" class="dtog" id="draft-kept" role="switch" aria-checked="true"><span>Show likely keepers</span><i aria-hidden="true"></i></button>` : ""}
-    <section class="card" id="draft-board"><div class="ch"><h2>Draft board</h2><span class="meta">ADP${X ? " · expert rank" : ""}</span></div>
+    <section class="card" id="draft-board"><div class="ch"><h2>Draft board</h2><span class="meta">${X ? "Expert rank · ADP" : "ADP"}</span></div>
       <div class="list" id="draft-list"></div><p class="legend" id="draft-src">${src[0].toUpperCase() + src.slice(1)}.</p></section>`;
   el.querySelectorAll("[data-dpos]").forEach(b => b.onclick = () => {
     draftState.pos = b.dataset.dpos; draftState.all = false;
@@ -1593,18 +1593,20 @@ function renderDraft(D) {
   if (tg) tg.onclick = () => { draftState.kept = !draftState.kept; tg.setAttribute("aria-checked", draftState.kept); drawDraft(); };
   drawDraft();
 }
-// The opened row: our rank and one line (how far we sit from the drafters), or why we have no number.
+// The opened row: where this season's scoring puts him, or why we have no number. Not a forecast of his draft slot.
 function draftOurs(p) {
   const o = p.ours;
   if (!o || !isNum(o.rank)) return `<div class="meta">${esc((o && o.none) || "No number from us for him yet.")}</div>`;
-  const d = isNum(p.adp_rank) ? p.adp_rank - o.rank : 0;
-  const line = Math.abs(d) < DRAFT_GAP ? "About where drafters take him." : `${Math.abs(d)} spots ${d > 0 ? "higher" : "lower"} than drafters take him.`;
-  return `<div><b>Our rank #${esc(o.rank)}</b>${o.pos_rank ? ` <span class="meta">${esc(o.pos_rank)}</span>` : ""}</div><div class="meta">${line}</div>`;
+  return `<div>On this season's scoring: <b>#${esc(o.rank)} overall</b>${o.pos_rank ? `, ${esc(o.pos_rank)}` : ""}</div>`;
 }
 function drawDraft() {
   const { D, pos, kept, all } = draftState, list = document.getElementById("draft-list");
   if (!D || !list) return;
   const byId = Object.fromEntries(D.players.map(p => [String(p.id), p]));
+  // Expert order: ranked players by expert rank, then the unranked in ADP order (the board's own order).
+  const ranked = p => D.experts && isNum(p.xr);
+  const order = [...D.players].sort((a, c) => ranked(a) !== ranked(c) ? (ranked(a) ? -1 : 1)
+    : ranked(a) && a.xr !== c.xr ? a.xr - c.xr : (a.adp_rank ?? 1e9) - (c.adp_rank ?? 1e9));
   // My picks in draft order, with a "no pick" entry before the next pick I do hold (or last).
   const seq = (D.my_picks || []).filter(k => k && isNum(k.after)).sort((a, c) => a.overall - c.overall).map(k => ({ ...k }));
   for (const r of [...(D.no_pick_rounds || [])].sort((a, c) => a - c)) {
@@ -1615,19 +1617,20 @@ function drawDraft() {
   const band = k => k.none ? `<div class="grp"><span>Round ${esc(k.round)}</span><span class="tn">no pick</span></div>`
     : `<div class="grp mine"><span>Your pick ${esc(k.label)}</span>${k.keeper ? `<span class="tn">keeper: ${esc((byId[String(k.keeper)] || {}).name || "")}</span>` : ""}</div>`;
   const row = p => {
-    const k = p.keeper, gap = D.experts && isNum(p.xr) && isNum(p.adp_rank) ? p.adp_rank - p.xr : 0;
-    const tone = gap >= DRAFT_GAP ? "good" : gap <= -DRAFT_GAP ? "warn" : "";
-    const xr = D.experts && isNum(p.xr) ? `<small class="${tone}">${tone ? `<span aria-hidden="true">${gap > 0 ? "▲" : "▼"}</span> ` : ""}Experts #${esc(p.xr)}${tone ? `<span class="sr">, ${gap > 0 ? "higher" : "lower"} than drafters</span>` : ""}</small>` : "";
-    return `<details class="row rank${k ? (k.me ? " minekeep" : " kept") : ""}" data-pid="${esc(p.id)}"><summary><span class="rk">${esc(p.adp_rank ?? "")}</span>
+    const k = p.keeper, ranked = D.experts && isNum(p.xr);
+    // The expert rank is the big number; with no expert list at all the ADP is, as before. ADP is small otherwise.
+    const big = ranked ? `<b>${esc(p.xr)}</b>` : D.experts ? "" : `<b>${n1(p.adp)}</b>`;
+    const adp = D.experts && isNum(p.adp) ? `<small>ADP ${n1(p.adp)}</small>` : "";
+    return `<details class="row rank${k ? (k.me ? " minekeep" : " kept") : ""}" data-pid="${esc(p.id)}"><summary>
         <span class="who"><span class="nm"><span class="n">${esc(p.name)}</span>${posTag(p.pos)}${k && k.me ? chip(esc(k.label || "Your keeper"), "acc") : ""}</span>
           <span class="meta">${esc(p.team || "FA")}${k && !k.me ? ` · likely kept · ${esc(k.team || "")}` : ""}</span></span>
-        <span class="dnum"><b>${n1(p.adp)}</b>${xr}</span></summary>
+        <span class="dnum">${big}${adp}</span></summary>
       <div class="rowbody">${draftOurs(p)}</div></details>`;
   };
-  const shown = D.players.filter(p => (pos === "All" || p.pos === pos) && (kept || !p.keeper));
+  const shown = order.filter(p => (pos === "All" || p.pos === pos) && (kept || !p.keeper));
   const cut = all ? shown.length : Math.min(shown.length, DRAFT_FIRST), last = new Set(shown.slice(0, cut).map(p => p.id));
   let html = "", taken = 0, si = 0, n = 0;
-  for (const p of D.players) {
+  for (const p of order) {
     if (n >= cut) break;
     if (last.has(p.id)) {
       // Bands due before this player: every pick made once `taken` open players are gone. One position on
