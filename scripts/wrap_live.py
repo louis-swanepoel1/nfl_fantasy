@@ -19,10 +19,10 @@ from pathlib import Path
 
 import lineup as LU
 from actuals import score
+import gameclock as GC
 import status as AV
 from sources import ET, SAST, kickoff_utc, nflverse_team
 
-GAME_LENGTH = timedelta(hours=3, minutes=30)   # model.GAME_LENGTH: kickoff to final
 WINDOW_SPAN = timedelta(minutes=45)            # kickoffs this close (same ET day) share a window
 STATES = ("final", "live", "to come")
 
@@ -67,7 +67,7 @@ DRIVE_IMPACT = 6.0
 # The roll: the week's review (wrap.py) counts as ready once this share of my starters has a player review
 # (the nflverse box score lags about a day, so a review built on Tuesday can be empty).
 REVIEW_MIN_SHARE = 0.5
-SETTLE = timedelta(hours=4)    # build_board's roll: the board moves to the next week 4 hours after the last kickoff
+SETTLE = GC.GAME_LENGTH    # build_board's roll: the board moves to the next week one game length after the last kickoff
 
 
 # ---------------------------------------------------------------------------
@@ -265,11 +265,8 @@ def driver(cks: list[dict], pts: float | None, pre: float | None, hurt: bool = F
 # Windows and states
 # ---------------------------------------------------------------------------
 def state(ko: datetime | None, now: datetime) -> str | None:
-    if ko is None:
-        return None
-    if ko > now:
-        return "to come"
-    return "final" if now >= ko + GAME_LENGTH else "live"
+    st = GC.state(ko, now)      # the one game clock (week timing audit J8)
+    return "to come" if st == GC.UPCOMING else st
 
 
 def window_name(ko: datetime) -> str:
@@ -550,7 +547,7 @@ def median_block(my_rid, league: list[dict], kickoffs: dict, now: datetime, name
         return None
     teams = []
     for m in league:
-        left = sum(1 for t in m.get("starter_teams") or [] if t and kickoffs.get(t) and kickoffs[t] + GAME_LENGTH > now)
+        left = sum(1 for t in m.get("starter_teams") or [] if t and kickoffs.get(t) and kickoffs[t] + GC.GAME_LENGTH > now)
         teams.append({"roster_id": m["roster_id"], "name": (names or {}).get(m["roster_id"]),
                       "points": round(float(m.get("points") or 0.0), 2), "left": left})
     teams.sort(key=lambda t: -t["points"])

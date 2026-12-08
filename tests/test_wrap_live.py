@@ -150,6 +150,31 @@ def week(lines=None, players=None, pub_matchup=None, now=NOW, prior=None):
                     pregame_matchup=pub_matchup, live_matchup={"win_prob": 0.8})
 
 
+class OneClock(unittest.TestCase):
+    """The Wrap's states ride the one game clock (scripts/gameclock.py, 4 h), not a length of its own (week timing J8)."""
+    def test_state_follows_gameclock_at_every_boundary(self):
+        import gameclock as GC
+        f = WL.state
+        self.assertEqual(f(EARLY, EARLY - timedelta(seconds=1)), "to come")
+        self.assertEqual(f(EARLY, EARLY), "live")
+        self.assertEqual(f(EARLY, EARLY + timedelta(hours=3, minutes=30)), "live", "3 h 30 is no longer final")
+        self.assertEqual(f(EARLY, EARLY + GC.GAME_LENGTH - timedelta(seconds=1)), "live")
+        self.assertEqual(f(EARLY, EARLY + GC.GAME_LENGTH), "final")
+        self.assertIsNone(f(None, EARLY))
+
+    def test_no_length_of_its_own(self):
+        import gameclock as GC
+        self.assertFalse(hasattr(WL, "GAME_LENGTH"))
+        self.assertEqual(WL.SETTLE, GC.GAME_LENGTH)
+
+    def test_teams_left_in_the_median_follow_the_clock(self):
+        ko = {"AAA": EARLY}
+        league = [{"roster_id": 1, "points": 10.0, "starters": ["a"], "starter_teams": ["AAA"]}]
+        at = lambda d: WL.median_block(1, league, ko, EARLY + d)["table"][0]["left"]   # noqa: E731
+        self.assertEqual(at(timedelta(hours=3, minutes=45)), 1)
+        self.assertEqual(at(timedelta(hours=4)), 0)
+
+
 class Block(unittest.TestCase):
     def test_states_windows_and_running_score(self):
         out = week()
