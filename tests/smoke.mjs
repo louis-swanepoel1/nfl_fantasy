@@ -836,7 +836,23 @@ try {
           fail.push(`${scheme}/week: advice names ${n}, who has played: "${t.trim().slice(0, 80)}"`);
       }
       // The review is last week's: its heading must say which week (owner, 28 Nov).
-      if (view === "wrap" && board.wrap && !visible.some(x => x.startsWith(`Week ${board.wrap.week} player review`))) fail.push(`${scheme}/wrap: no "Week ${board.wrap.week} player review"`);
+      // During a week under way (board.wrap.live) the Wrap is that week: game by game, then what hit; last week's
+      // wrap (wrap.prev) is the fold at the bottom, with the same player review.
+      const finWrap = board.wrap && board.wrap.live ? board.wrap.prev : board.wrap;
+      if (view === "wrap" && finWrap && !visible.some(x => x.startsWith(`Week ${finWrap.week} player review`))) fail.push(`${scheme}/wrap: no "Week ${finWrap.week} player review"`);
+      if (view === "wrap" && board.wrap && board.wrap.live) {
+        const LV = board.wrap.live;
+        if ((LV.windows || []).length && !visible.includes("Game by game")) fail.push(`${scheme}/wrap: live week without "Game by game"`);
+        if (finWrap && !(await page.$("#wrap > details.fold"))) fail.push(`${scheme}/wrap: no "Week ${finWrap.week} wrap" fold for last week`);
+        if (await page.$("#wrap #wrap-sofar")) fail.push(`${scheme}/wrap: the old "so far" table shows beside the live week`);
+        // A player still to play is one quiet line: never a beat, never a number after his name (projections are This week's).
+        const parts = await page.$$eval("#wrap .wv-win .wv-beat, #wrap .wv-win .wv-quiet", els => els.map(e => ({ beat: e.classList.contains("wv-beat"), t: e.textContent.replace(/\s+/g, " ") })));
+        for (const p of (LV.players || []).filter(x => x.started && x.state === "to come")) {
+          const last = String(p.name).split(" ").slice(1).join(" ") || p.name;
+          for (const q of parts) if (q.t.includes(last) && (q.beat || new RegExp(`${last.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[\\d−-]`).test(q.t)))
+            fail.push(`${scheme}/wrap: ${p.name}, still to play, shows a number or a beat: "${q.t.slice(0, 80)}"`);
+        }
+      }
       if (view === "coming" && board.coming && !visible.some(x => x.startsWith("What you need"))) fail.push(`${scheme}/coming: no "What you need"`);
       // Future lineups (owner, 29 Nov): a tab per coming week; each shows that week's lineup.
       const fw = ((board.future || {}).weeks || []).filter(w => w && (w.lineup || []).length);

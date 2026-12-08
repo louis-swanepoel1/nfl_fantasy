@@ -147,6 +147,74 @@ def draft_block(n: int = 60) -> dict:
         "keepers": [], "players": players}
 
 
+def live_wrap_block(week: int = 13) -> dict:
+    """A board.wrap.live (scripts/wrap_live.py, reports/wrap_live_build.md) from the real Week 13: an early window
+    mostly done, a late window under way, Monday night to come; a hurt quarterback, a receiver who beat his ceiling,
+    a starter who didn't play, one with no number from us before kickoff, and a bench quarterback."""
+    rng = lambda m: {"p10": round(m * .3, 1), "p25": round(m * .6, 1), "p50": m, "p75": round(m * 1.5, 1), "p90": round(m * 2.0, 1)}  # noqa: E731
+    st = lambda k, label, exp, act, gap=None, imp=0.0, fmt="n0": {"k": k, "label": label, "exp": exp, "act": act, "fmt": fmt, "gap": gap, "impact": imp}  # noqa: E731
+
+    def pl(i, name, pos, team, started, win, state, pts, pre, verdict=None, band=None, played=True, driver=None, stats=(), hurt=False, sugg="start", slot=None):
+        return {"id": i, "name": name, "pos": pos, "team": team, "started": started, "slot": slot or (pos if started else "BN"),
+                "state": state, "kickoff_utc": win, "window": win, "pts": pts, "played": played if state != "to come" else None,
+                "pre": {"exp_pts": pre, "healthy_pts": pre, "mean_pts": pre, "p_play": 1.0, "range": rng(pre) if pre is not None else None,
+                        "suggested": sugg if pre is not None else None, "source": "ledger" if pre is not None else None},
+                "verdict": verdict, "band": band, "hurt": hurt, "driver": driver, "stats": list(stats)}
+
+    E, Lt, M = "2026-12-06T18:00:00Z", "2026-12-06T21:05:00Z", "2026-12-08T01:15:00Z"
+    drv = lambda k, label, gap, why, reason="stat": {"k": k, "label": label, "gap": gap, "reason": reason, "why": why}  # noqa: E731
+    players = [
+        pl("11620", "Rome Odunze", "WR", "CHI", True, E, "final", 33.9, 11.6, "over", None,
+           driver=drv("td", "2 TDs", "up", "2 TDs against the 0.3 we expected."),
+           stats=[st("snap", "Snaps", .912, .719, "down", -2.5, "pct"), st("tgt", "Targets", 6, 7, None, 1.7), st("td", "TDs", .3, 2, "up", 10.2)]),
+        pl("9001", "Jayden Daniels", "QB", "WAS", True, E, "final", -0.6, 17.1, "under", None, hurt=True,
+           driver=drv("snap", "9 snaps", "down", "Hurt on his 9th snap (ankle). Not knowable before kickoff.", "hurt"),
+           stats=[st("snap", "Snaps", .9, .17, "down", -12.0, "pct")]),
+        pl("9002", "Caleb Williams", "QB", "CHI", False, E, "final", 30.2, 16.2, "hit", "edge",
+           driver=drv("td", "3 passing TDs", "up", "Three passing touchdowns against the 1.5 he averages."), stats=[st("td", "TDs", 1.5, 3, "up", 6.0)], sugg="start"),
+        pl("9003", "Ladd McConkey", "WR", "LAC", True, E, "final", 17.2, 7.6, "hit", "edge",
+           driver=drv("tgt", "9 targets", "up", "9 targets against the 6 we expected."), stats=[st("tgt", "Targets", 6, 9, "up", 3.0)], sugg="bench"),
+        pl("9004", "Travis Etienne Jr.", "RB", "NO", True, E, "final", 13.4, 8.5, "hit", "middle",
+           driver=drv("car", "17 carries", "up", "17 carries against the 6 we expected.", "stat"), stats=[st("car", "Carries", 6, 17, "up", 5.5)], sugg="bench"),
+        pl("9005", "Tampa Bay Buccaneers", "DEF", "TB", True, E, "final", 12.0, 8.8, "hit", "middle"),
+        pl("9006", "Jake Bates", "K", "DET", True, E, "final", 7.0, 8.3, "hit", "middle"),
+        pl("9007", "Chig Okonkwo", "TE", "WAS", True, E, "final", 3.2, 7.8, "hit", "edge"),
+        pl("9008", "Rookie Nobody", "WR", "NYJ", True, E, "final", 0.0, 6.0, "under", None, played=False),
+        pl("9009", "Chase Brown", "RB", "CIN", False, E, "final", 10.3, 12.3, "hit", "middle", sugg="start",
+           driver=drv("car", "4 carries", "down", "4 carries against the 12 we expected."), stats=[st("car", "Carries", 12, 4, "down", -4.0)]),
+        pl("9010", "DeVonta Smith", "WR", "PHI", True, Lt, "live", 9.0, 13.4),
+        pl("9011", "Unknown Newcomer", "TE", "PHI", True, E, "final", 2.0, None, played=True),
+        pl("9012", "George Pickens", "WR", "DAL", True, M, "to come", None, 13.4),
+    ]
+    opp = [{"id": "o1", "name": "George Kittle", "pos": "TE", "team": "SF", "state": "final", "window": E, "kickoff_utc": E, "pts": 15.8, "exp": 9.0},
+           {"id": "o2", "name": "Tee Robinson", "pos": "RB", "team": "CIN", "state": "final", "window": E, "kickoff_utc": E, "pts": 15.2, "exp": 9.0},
+           {"id": "o3", "name": "Joe Burrow", "pos": "QB", "team": "CIN", "state": "final", "window": E, "kickoff_utc": E, "pts": 5.2, "exp": 18.0},
+           {"id": "o4", "name": "Dalton Swift", "pos": "RB", "team": "PHI", "state": "final", "window": E, "kickoff_utc": E, "pts": 3.5, "exp": 12.0},
+           {"id": "o5", "name": "Bass", "pos": "K", "team": "PHI", "state": "live", "window": Lt, "kickoff_utc": Lt, "pts": 7.0, "exp": 8.0}]
+    return {"season": 2026, "week": week, "as_of": "2026-12-07T23:14:00Z",
+            "matchup": {"me": 112.1, "them": 63.7, "opponent": "O-Bijan Kenobi", "opponent_roster_id": 4, "me_exp": 115.7, "them_exp": 125.5,
+                        "state": "leading", "my_left": ["Pickens"], "their_left": [], "win_prob_before": 0.39, "win_prob_now": 0.999, "beat_median_now": 0.7},
+            "median": {"rank": 6, "teams": 12, "above": True, "points": 112.1, "cut_points": 103.1, "margin": 9.0, "my_left": 1, "table": []},
+            "windows": [
+                {"key": E, "label": "Sun 20:00", "name": "Early games", "kickoff_utc": E, "state": "final", "me": 86.1, "them": 56.7, "me_exp": 69.7, "them_exp": 106.3,
+                 "cum_me": 86.1, "cum_them": 56.7, "cum_me_exp": 69.7, "cum_them_exp": 106.3, "net": 29.4, "mine": [p["id"] for p in players if p["window"] == E and p["started"]], "theirs": ["o1", "o2", "o3", "o4"]},
+                {"key": Lt, "label": "Sun 23:05", "name": "Late games", "kickoff_utc": Lt, "state": "live", "me": 11.0, "them": 7.0, "me_exp": 13.4, "them_exp": 8.0,
+                 "cum_me": 97.1, "cum_them": 63.7, "cum_me_exp": 83.1, "cum_them_exp": 114.3, "net": 4.0, "mine": ["9010"], "theirs": ["o5"]},
+                {"key": M, "label": "Tue 03:15", "name": "Monday night", "kickoff_utc": M, "state": "to come", "me": 0.0, "them": 0.0, "me_exp": 13.4, "them_exp": 0.0,
+                 "cum_me": 97.1, "cum_them": 63.7, "cum_me_exp": 96.5, "cum_them_exp": 114.3, "net": 0.0, "mine": ["9012"], "theirs": []}],
+            "players": players, "opponent_players": opp,
+            "metrics": [{"k": "snap", "label": "Snaps", "hit": 6, "n": 7, "misses": [{"id": "11620", "name": "Rome Odunze", "gap": "down"}]},
+                        {"k": "tgt", "label": "Targets", "hit": 4, "n": 7, "misses": [{"id": "9003", "name": "Ladd McConkey", "gap": "up"}]},
+                        {"k": "car", "label": "Carries", "hit": 0, "n": 2, "misses": [{"id": "9004", "name": "Travis Etienne Jr.", "gap": "up"}]}],
+            "range_hits": {"hit": 6, "n": 9, "middle": 3, "over": 1, "under": 2},
+            "swing": None, "swings": [],
+            "lineup": {"yours": 102.1, "ours": 92.8, "net": 9.3, "followed": 4, "known": True, "starters": 9,
+                       "changes": [{"slot": "FLEX", "started": "9004", "started_name": "Travis Etienne Jr.", "started_pts": 13.4, "instead_of": "9009",
+                                    "instead_of_name": "Chase Brown", "instead_of_pts": 10.3, "gain": 3.1, "state": "final"},
+                                   {"slot": "FLEX", "started": "9010", "started_name": "DeVonta Smith", "started_pts": 9.0, "instead_of": "9013",
+                                    "instead_of_name": "Some Bench", "instead_of_pts": None, "gain": None, "state": "live"}]}}
+
+
 class Page(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -701,6 +769,82 @@ class Page(unittest.TestCase):
             (Path(site) / "data" / "board.json").write_text(json.dumps(board))
             return subprocess.run(["node", str(ROOT / "tests" / "smoke.mjs"), site, label, json.dumps(expect or {})],
                                   cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+
+    # ---- Wrap during a week under way (board.wrap.live, owner, 7 Dec 2026) ----
+    def live_wrap_board(self, prev: bool = True, mutate=None) -> dict:
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        old = json.loads((ROOT / "tests" / "data" / "wrap_week10.json").read_text())
+        live = live_wrap_block(13)
+        if mutate:
+            mutate(live)
+        b["wrap"] = {"season": 2026, "week": 13, "live": live, "prev": old if prev else None}
+        return b
+
+    LIVE_EXPECT = {
+        "views": [["wrap", ["Game by game", "What hit", "Your calls"]]],
+        "text": {"#wrap": ["Early games", "Late games", "Monday night", "Still to play: George Pickens", "As expected:", "Rome Odunze",
+                           "Over our range", "Under our range", "Didn't play", "Hurt in game", "No number from us", "Playing now",
+                           "Before kickoff we gave you 39%", "6th of 12", "What hit", "In our range", "Travis Etienne Jr. over Chase Brown",
+                           "Week 10 wrap"],
+                 "#wrap > details.fold": ["Week 10 wrap", "Week 10 player review"]},
+        "notext": {"#wrap .wv-lede": ["Sleeper", "Slp", "slot"], "#wrap .wv-tl": ["Sleeper", "Slp", "slot", "Pickens 13"]},
+        "count": {"#wrap .wv-win": 3, "#wrap > details.fold": 1, "#wrap .wv-worm svg": 1, "#wrap .wv-mb": 4}}
+
+    def test_wrap_live(self):
+        """From the first kickoff the Wrap is that week: running score, game by game in kickoff order (beats for
+        players who played, one quiet line for those still to play, no projection), what hit, my calls; last week's
+        wrap is one fold. smoke.mjs: no JS error, 44px, no sideways scroll, no Sleeper numbers, the heading rules."""
+        self.render(self.live_wrap_board(), "wrap live", self.LIVE_EXPECT)
+
+    def test_wrap_live_without_last_week(self):
+        """A live week with no finished wrap behind it (the season's first weeks): no fold, nothing breaks."""
+        b = self.live_wrap_board(prev=False)
+        self.render(b, "wrap live, no prev", {"views": [["wrap", ["Game by game"]]], "notext": {"#wrap": ["Sleeper", "Week 10 wrap"]},
+                                              "count": {"#wrap .wv-win": 3, "#wrap > details.fold": 0}})
+
+    def test_wrap_live_sparse(self):
+        """Only Thursday's game is on: one window, nothing else; and a block with its optional parts missing."""
+        def thurs(L):
+            L["windows"] = L["windows"][:1]
+            L["players"] = [p for p in L["players"] if p["window"] == L["windows"][0]["key"]]
+            L.update(median=None, metrics=[], range_hits={"hit": 0, "n": 0, "middle": 0, "over": 0, "under": 0}, lineup={"known": False, "changes": []})
+            L["matchup"].update(win_prob_before=None, win_prob_now=None, my_left=[], their_left=[])
+        self.render(self.live_wrap_board(mutate=thurs), "wrap live, sparse", {"views": [["wrap", ["Game by game"]]], "notext": {"#wrap .wv-lede": ["Sleeper", "NaN", "undefined"], "#wrap .wv-tl": ["NaN", "undefined"]}})
+        self.render(self.live_wrap_board(mutate=lambda L: [L.pop(k) for k in ("windows", "players", "opponent_players", "metrics", "median", "lineup", "range_hits")]),
+                    "wrap live, bare", {"notext": {"#wrap": ["NaN", "undefined"]}})
+
+    def test_wrap_old_shape(self):
+        """No live block (a finished week): the Wrap draws as before, player review first, no live parts."""
+        b = self.live_wrap_board()
+        b["wrap"] = b["wrap"]["prev"]
+        self.render(b, "wrap old shape", {"views": [["wrap", ["Player review"]]],
+                                          "count": {"#wrap .wv-win": 0, "#wrap #review": 1}, "notext": {"#wrap": ["Game by game", "Still to play"]}})
+
+    def test_wrap_live_breaks(self):
+        """Each rule broken on purpose fails the smoke test: a JS error on either shape, a sideways scroll, and a
+        projection (or a beat) for a player who hasn't played."""
+        html = (ROOT / "index.html").read_text()
+        # a JS error in the live Wrap
+        out = self.run_smoke(self.live_wrap_board(), "wrap live (js error)", self.LIVE_EXPECT,
+                             page=lambda h: h.replace("const wvSeen = p =>", "const wvSeen = p => { null.boom; }; const wvSeen0 = p =>"))
+        self.assertNotEqual(out.returncode, 0, "a JS error in the live Wrap passed")
+        # ... and in the old shape
+        old = self.live_wrap_board()
+        old["wrap"] = old["wrap"]["prev"]
+        out = self.run_smoke(old, "wrap old (js error)", {"views": [["wrap", ["Player review"]]]},
+                             page=lambda h: h.replace("function wrapBody(w, b) {", "function wrapBody(w, b) { null.boom;"))
+        self.assertNotEqual(out.returncode, 0, "a JS error in the old Wrap passed")
+        # a sideways scroll
+        out = self.run_smoke(self.live_wrap_board(), "wrap live (scroll)", self.LIVE_EXPECT,
+                             page=lambda h: h.replace(".wv-worm svg {", ".wv-worm svg { min-width: 900px;"))
+        self.assertNotEqual(out.returncode, 0, "a sideways scroll in the live Wrap passed")
+        # a projection for a player still to play
+        out = self.run_smoke(self.live_wrap_board(), "wrap live (projection)", self.LIVE_EXPECT,
+                             page=lambda h: h.replace('${waiting.map(p => esc(p.name)).join(", ")}', '${waiting.map(p => esc(p.name) + " " + n1(p.pre.exp_pts)).join(", ")}'))
+        self.assertNotEqual(out.returncode, 0, "a projection for an unplayed player passed")
+        self.assertIn("still to play", out.stdout + out.stderr)
+        self.assertIn("Wrap", html)
 
     # ---- Draft board (More; board.draft, owner, 7 Dec 2026) ----
     def draft_board(self) -> dict:
