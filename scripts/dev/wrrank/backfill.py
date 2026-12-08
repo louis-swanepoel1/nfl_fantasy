@@ -9,7 +9,7 @@ two series, with the training job's own functions and the file's own L2 and M1 n
        train_blend.hist_rows (a row whose scrape fails own_model.rank_fresh carries no rank, so it has no R3m);
   R3   train_blend.recipes' ranked spec (the learned weight, train_blend.rank_weight, as of the week) on the row's
        L2, M1 and R3m; a row without a fresh rank takes the unranked spec: its E4 number.
-Nothing else in the file changes (a test pins that). Restartable: a week whose rows all have R3 is skipped; the file
+No other series, tag or parameter in the file changes. Restartable: a week whose rows all have R3 is skipped; the file
 is rewritten atomically after each week. After it, `train_blend.py fit/extend/current` run as usual.
 """
 from __future__ import annotations

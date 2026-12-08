@@ -1,0 +1,182 @@
+[
+ {
+  "id": "W1",
+  "what": "live rows: no freshness rule passed",
+  "file": "scripts/blend_live.py",
+  "old": "key=lambda r: r.get(\"sleeper_id\"), fresh=OM.rank_fresh,",
+  "new": "key=lambda r: r.get(\"sleeper_id\"),",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
+ },
+ {
+  "id": "W2",
+  "what": "add_ranks ignores the rule",
+  "file": "scripts/blend_model.py",
+  "old": "if fresh is not None and not fresh({\"pos\": pos, SCRAPE_AGE: age}):",
+  "new": "if False:",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
+ },
+ {
+  "id": "W3",
+  "what": "a second copy of the gate (fixed 3 days)",
+  "file": "scripts/blend_model.py",
+  "old": "if fresh is not None and not fresh({\"pos\": pos, SCRAPE_AGE: age}):",
+  "new": "if fresh is not None and age > 3:",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
+ },
+ {
+  "id": "W4",
+  "what": "4-day gate in own_model",
+  "file": "scripts/own_model.py",
+  "old": "RANK_FRESH_DAYS = 3 ",
+  "new": "RANK_FRESH_DAYS = 4 ",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
+ },
+ {
+  "id": "W5",
+  "what": "WR not gated in own_model",
+  "file": "scripts/own_model.py",
+  "old": "RANK_GATED_POS = frozenset({\"RB\", \"WR\"})",
+  "new": "RANK_GATED_POS = frozenset({\"RB\"})",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
+ },
+ {
+  "id": "W6",
+  "what": "weighted recipe ignores the weights",
+  "file": "scripts/blend_model.py",
+  "old": "return sum(a * b for a, b in zip(spec[\"weights\"], vals))\n",
+  "new": "return sum(vals) / len(vals)\n",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
+ },
+ {
+  "id": "W7",
+  "what": "ranks given to an export without the member",
+  "file": "scripts/blend_live.py",
+  "old": "if kind == \"this\" and rank_member(model):",
+  "new": "if kind == \"this\":",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
+ },
+ {
+  "id": "W8",
+  "what": "ranks read for next week / neutral",
+  "file": "scripts/blend_live.py",
+  "old": "if kind == \"this\" and rank_member(model):",
+  "new": "if rank_member(model):",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
+ },
+ {
+  "id": "W9",
+  "what": "training gate ignored (fresh = any scrape)",
+  "file": "scripts/train_blend.py",
+  "old": "return np.array([bool(h) and OM.rank_fresh({\"pos\": self.pos, OM.ECR_AGE: None if np.isnan(a) else float(a)})\n                         for h, a in zip(self.ranked(), age)], bool)",
+  "new": "return self.ranked()",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
+ },
+ {
+  "id": "W10",
+  "what": "history rows keep a stale rank",
+  "file": "scripts/train_blend.py",
+  "old": "if np.isnan(Rr[i, j]) or not use[i] else",
+  "new": "if np.isnan(Rr[i, j]) else",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
+ },
+ {
+  "id": "W11",
+  "what": "season term dropped (b = 0)",
+  "file": "scripts/train_blend.py",
+  "old": "    if late.any():\n        bgrid",
+  "new": "    if False:\n        bgrid",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
+ },
+ {
+  "id": "W12",
+  "what": "weight not capped",
+  "file": "scripts/train_blend.py",
+  "old": "out[\"w\"] = float(np.clip(a + b, 0, top)) if s >= cfg[\"from_season\"] else float(a)",
+  "new": "out[\"w\"] = float(a + b) if s >= cfg[\"from_season\"] else float(a)",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
+ },
+ {
+  "id": "W13",
+  "what": "unranked recipe takes the ranked shift",
+  "file": "scripts/train_blend.py",
+  "old": "return {\"this_week\": {\"ranked\": ranked, \"unranked\": r}, \"later\": r}",
+  "new": "return {\"this_week\": {\"ranked\": ranked, \"unranked\": dict(r, shift=cr)}, \"later\": r}",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
+ },
+ {
+  "id": "W14",
+  "what": "later weeks take the ranked recipe",
+  "file": "scripts/train_blend.py",
+  "old": "return {\"this_week\": {\"ranked\": ranked, \"unranked\": r}, \"later\": r}",
+  "new": "return {\"this_week\": {\"ranked\": ranked, \"unranked\": r}, \"later\": ranked}",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
+ },
+ {
+  "id": "W15",
+  "what": "extend: closed rows not the E4 number",
+  "file": "scripts/train_blend.py",
+  "old": "rec[\"this_week\"][\"unranked\"] if closed and name == \"R3\" else spec",
+  "new": "spec",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
+ },
+ {
+  "id": "W16",
+  "what": "coverage ignores the rank series",
+  "file": "scripts/train_blend.py",
+  "old": "return [(\"E4\", False), (\"R3m\", True), (\"R3\", False)]",
+  "new": "return [(\"E4\", False)]",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
+ },
+ {
+  "id": "W17",
+  "what": "preflight skips the rank series check",
+  "file": "scripts/dev/train_weekly.py",
+  "old": "        check_wf_ranks(p, wf_dir)\n",
+  "new": "",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
+ },
+ {
+  "id": "W18",
+  "what": "WR member dropped from the export",
+  "file": "scripts/train_blend.py",
+  "old": "return [\"champ\", \"L2\", \"M1\", \"R3m\"]\n    if pos == \"TE\":",
+  "new": "return [\"champ\", \"L2\", \"M1\"]\n    if pos == \"TE\":",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
+ }
+]

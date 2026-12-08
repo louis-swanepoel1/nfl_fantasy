@@ -940,7 +940,7 @@ def add_ranks(rows, ecr, pos, now=None, key=None, max_age_days=None, warnings=No
     key, when the share on the page is under COVERAGE_MIN (checked from COVERAGE_ROWS such rows; a call with
     COVERAGE_ANY or more and no match at all counts too), the keys are taken to be in the wrong space: every
     row's rank inputs are set to None (the rank-free recipe) and a warning is returned (Ranked.warnings, and
-    appended to `warnings` if given). The training rows match 71-100% a week (RB median 87%).
+    appended to `warnings` if given). The training rows match 71-100% a week (RB median 87%; WR 69% at the least, median 86%).
     max_age_days: optional freshness gate (not part of the tested recipe; off by default): a scrape dated more
     than this many days before the game counts as no usable scrape, so the row takes the rank-free recipe.
     fresh: the caller's freshness rule, {"pos", own_model.ECR_AGE: days from the scrape to the game's date} -> bool
