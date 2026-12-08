@@ -536,6 +536,53 @@ table.chart td.lt .meta { font-size: var(--fs-xs); overflow-wrap: anywhere; line
 .seg button { flex: 1 1 0; min-width: 0; min-height: 44px; border: 0; border-radius: 9px; background: none; color: var(--muted);
   font: inherit; font-size: var(--fs-s); font-weight: 600; cursor: pointer; padding: 0 4px; }
 .seg button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: var(--shadow); outline: 1px solid var(--line); }
+/* ---- Wrap during a week under way (board.wrap.live): running score, game by game, what hit ---- */
+.wv-hit { --t: var(--good); --tb: var(--good-bg); }
+.wv-over { --t: var(--accent); --tb: var(--accent-weak); }
+.wv-under { --t: var(--bad); --tb: var(--bad-bg); }
+.wv-wait { --t: var(--muted); --tb: var(--surface-2); }
+.wv-info { --t: var(--info); --tb: var(--info-bg); }
+.wv-lede { padding: var(--s2) 2px 0; }
+.wv-lede .eyebrow { font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.wv-lede h2 { font-size: var(--fs-pts); line-height: 1.25; margin: 2px 0 4px; }
+.wv-lede .sc { font-size: var(--fs-l); font-weight: 750; font-variant-numeric: tabular-nums; }
+.wv-lede .sc small { font-weight: 600; color: var(--muted); font-size: var(--fs-m); }
+.wv-lede .meta + .meta { margin-top: 2px; }
+.wv-worm { margin-top: var(--s2); }
+.wv-worm svg { width: 100%; height: auto; display: block; overflow: visible; }
+.wv-worm text { font-size: 12px; fill: var(--muted); }
+.wv-key { display: flex; flex-wrap: wrap; gap: var(--s3); font-size: var(--fs-xs); color: var(--muted); margin-top: var(--s1); }
+.wv-key span { display: inline-flex; align-items: center; gap: 6px; }
+.wv-key i { width: 16px; height: 0; border-top: 3px solid var(--accent); }
+.wv-key i.them { border-color: var(--muted); }
+.wv-key i.exp { border-top: 2px dashed var(--accent); }
+.wv-tl { position: relative; margin: 0; padding-left: 22px; }
+.wv-tl::before { content: ""; position: absolute; left: 7px; top: 8px; bottom: 8px; width: 2px; background: var(--line); }
+.wv-win { position: relative; }
+.wv-win::before { content: ""; position: absolute; left: -22px; top: 18px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 3px solid var(--t); }
+.wv-win > .card { margin: 0 0 var(--s3); }
+.wv-wh { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
+.wv-wh b { font-size: var(--fs-m); }
+.wv-duel { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s2); margin: var(--s2) 0; font-size: var(--fs-s); }
+.wv-duel .net { font-weight: 800; color: var(--t); }
+.wv-beat { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 2px var(--s2); align-items: start; padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.wv-beat .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--t); margin-top: 7px; }
+.wv-beat .who { font-size: var(--fs-s); font-weight: 700; }
+.wv-beat .who small { font-weight: 600; color: var(--muted); font-size: var(--fs-xs); }
+.wv-beat .p { font-size: var(--fs-m); font-weight: 800; color: var(--t); }
+.wv-beat .what { grid-column: 2 / -1; font-size: var(--fs-s); color: var(--ink); line-height: 1.4; }
+.wv-beat .chips { margin: 0 0 4px; }
+.wv-pill { display: inline-block; font-size: var(--fs-xs); font-weight: 700; line-height: 1.5; padding: 1px 7px; border-radius: 6px; background: var(--tb); color: var(--t); }
+.wv-quiet { font-size: var(--fs-s); color: var(--muted); padding-top: var(--s2); border-top: 1px solid var(--line); line-height: 1.4; }
+.wv-win details.plain > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: var(--fs-s); font-weight: 700; color: var(--accent); border-top: 1px solid var(--line); }
+.wv-mb { padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.wv-mb:first-of-type { border-top: 0; }
+.wv-mb .top { display: flex; justify-content: space-between; font-size: var(--fs-s); font-weight: 700; }
+.wv-mb .track { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin: 6px 0 4px; gap: 2px; }
+.wv-mb .track i { flex: 1; background: var(--good); }
+.wv-mb .track i.x { background: var(--bad); background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgba(255, 255, 255, .45) 3px 5px); }
+.wv-calls .item { font-size: var(--fs-s); }
+#wrap .wv-prev .card { box-shadow: none; }
 </style>
 </head>
 <body>
