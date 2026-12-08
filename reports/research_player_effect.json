@@ -3111,7 +3111,7 @@
  "seconds": 170,
  "pack": {
   "file": "data/training/player_effect.json.gz",
-  "bytes": 33367,
+  "bytes": 33357,
   "through": [
    2026,
    12
