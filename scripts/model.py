@@ -1941,7 +1941,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
 
     board = {
         "season": inp.season, "week": wk,
-        "generated_at": iso(inp.now or datetime.now(timezone.utc)),
+        "generated_at": iso(now_),                  # = board.clock.built
         "league": {"name": inp.league.get("name"), "roster_positions": inp.league["roster_positions"]},
         "team": {"name": inp.roster_name, "roster_id": inp.roster_id},
         "first_lock_utc": iso(first_lock), "first_lock_sast": sast(first_lock) if first_lock else None,
@@ -2082,6 +2082,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         board["future"] = future.future_block(board)
     except Exception as e:  # noqa: BLE001
         warnings.append(f"Future weeks unavailable ({type(e).__name__}: {e})")
+    # The game clock (gameclock.board_clock: build time, week, every team's kickoff, game length, last
+    # kickoff), the one place board.clock is written. Before the suggestions, which time each item by it.
+    board["clock"] = GC.board_clock(inp.schedule, inp.season, board.get("week", inp.week), now_)
     # Suggestions on each view (scripts/suggestions.py): at most three short calls per
     # view, each with its reason, read from the finished board.
     try:
