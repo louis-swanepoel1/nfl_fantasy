@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="light dark">
-<title>Fantasy Coach</title>
+<title>NFL Fantasy Nerd</title>
 <style>
 /* ---- Design tokens ------------------------------------------------------
    Colours meet WCAG 2.2 AA (4.5:1 for text) on --surface and --surface-2 in both themes.
@@ -516,7 +517,7 @@ table.chart td.lt .meta { font-size: var(--fs-xs); overflow-wrap: anywhere; line
 <main>
   <header class="appbar">
     <button type="button" class="iconbtn" id="backbtn" aria-label="Back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-    <div class="ttl"><div class="eyebrow" id="eyebrow">Fantasy Coach</div><h1 id="title">Loading…</h1><div id="subtitle">Loading board…</div></div>
+    <div class="ttl"><div class="eyebrow" id="eyebrow">NFL Fantasy Nerd</div><h1 id="title">Loading…</h1><div id="subtitle">Loading board…</div></div>
     <button type="button" class="iconbtn" id="infobtn" aria-label="How this works" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
   </header>
   <div id="alerts"></div>
@@ -744,7 +745,7 @@ function openTeams() {
 // ?pick: the first-visit list.
 function startPick() {
   MODE = "pick";
-  HEAD = { eyebrow: "Fantasy Coach", title: "Which team is yours?", sub: "Loading teams…" };
+  HEAD = { eyebrow: "NFL Fantasy Nerd", title: "Which team is yours?", sub: "Loading teams…" };
   setHead();
   onlyTeams();
   const el = document.getElementById("teams");
@@ -764,7 +765,7 @@ function startPick() {
 function showMissing(id, row, I, err) {
   MODE = "missing";
   const name = row ? row.team || `Team ${id}` : null;
-  HEAD = { eyebrow: I && I.week ? `Week ${I.week}` : "Fantasy Coach", title: name || "Team not found", sub: "No board to show" };
+  HEAD = { eyebrow: I && I.week ? `Week ${I.week}` : "NFL Fantasy Nerd", title: name || "Team not found", sub: "No board to show" };
   setHead();
   onlyTeams();
   const why = !row ? (I ? `There's no team ${esc(id)} in this league.` : `Couldn't load its board${err ? ` (${esc(err.message)})` : ""}.`)
@@ -777,7 +778,7 @@ function showMissing(id, row, I, err) {
 function loadOwner() {
   getJson("data/board.json").then(b => render(b)).catch(err => {
     document.getElementById("subtitle").textContent = "Couldn't load data/board.json: " + err;
-    document.getElementById("title").textContent = "Fantasy Coach";
+    document.getElementById("title").textContent = "NFL Fantasy Nerd";
   });
 }
 // Another team's board, with its teams.json row (stale, reason) fetched alongside.
@@ -820,7 +821,7 @@ function render(b, meta = {}) {
   SCHED = b.sched && typeof b.sched === "object" ? b.sched : null;
   if (SCHED) note("Coming weeks", `Opponent tags (@DAL 22nd): points allowed to his position, last ${esc(SCHED.window ?? 5)} games, ${schedKey()}. Projections after next week don't use them.`);
   // Header (owner-reviewed mockup, 30 Nov): "Week N" small above, the team's name as the title.
-  const team = (b.team && b.team.name) || "Fantasy Coach";
+  const team = (b.team && b.team.name) || "NFL Fantasy Nerd";
   CUR_ID = b.team && b.team.roster_id != null ? b.team.roster_id : null;
   RECS = recordsOf(b);
   document.getElementById("mi-team").textContent = team;

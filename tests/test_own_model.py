@@ -1083,17 +1083,16 @@ class NoExpertRanks(unittest.TestCase):
         self.assertIs(om.model_for(r), om.model_for(bare))
         self.assertEqual(om.predict(r), om.predict(bare))
 
-    def test_keeper_prospect_reads_no_dynasty_rank(self):
+    def test_keeper_prospect_dynasty_rank_wr_only(self):
+        """Restored 8 Dec 2026 (reports/research_ranks_back.md §7): the keeper prospect model reads the
+        dynasty rank at WR only; RB and TE never do (tests/test_keepers.py holds the rules)."""
         import keepers as K
         for pos in K.PROSPECT_POS:
-            self.assertFalse([k for k in K.prospect_feature_list(pos) if k.startswith("dyn")], pos)
+            has = [k for k in K.prospect_feature_list(pos) if k.startswith("dyn")]
+            self.assertEqual(has, ["dyn_l", "dyn_na"] if pos == "WR" else [], pos)
         for pos, m in (K.load_params().get("prospect") or {}).items():
-            if isinstance(m, dict) and "coef" in m:
+            if isinstance(m, dict) and "coef" in m and pos != "WR":
                 self.assertFalse([k for k in list(m["coef"]) + list(m.get("fill") or {}) if k.startswith("dyn")], pos)
-        f = K.prospect_features(9.0, 12, 10.0, 40, False, 1.0, {"osh_s": 0.1, "osh_l4": 0.12})
-        poisoned = dict(f, dyn_l=-1e6, dyn_na=1e6)
-        self.assertEqual(K.prospect_project("WR", f), K.prospect_project("WR", poisoned))
-        self.assertFalse(hasattr(K, "load_dynasty") or hasattr(K, "dynasty_features"))
 
     def test_live_signals_carry_no_display_ranks(self):
         """The FantasyPros file is still fetched, for the ledger's record only: `experts` (the page's

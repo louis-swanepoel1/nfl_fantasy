@@ -1,0 +1,51 @@
+{
+  "registered": "2026-12-07, before any variant was scored (owner, 7 Dec 2026: ranks back where they help; WR season weight)",
+  "protocol": "rolling origin 2021-26 (2026 to the last graded week in the stores), identical rows, paired d = |base miss| - |variant miss|, SE clustered by team-game, seasons pooled with equal weights; the control (base vs itself) must score exactly 0. Point-in-time: the latest scrape dated strictly before the game's date (ecr_hist.ECR.features), within MAX_AGE.",
+  "paths": {
+    "2se": "pooled z > 2, gain >= 0.5%, won or tied (z >= -1) in 4 of 6 seasons, 2026 not worse",
+    "sound": "pooled, 2026 and targeted-rows z all >= -1"
+  },
+  "A_base": {
+    "what": "own_model (Base) with the removed rank inputs, exactly as before 5 Dec (git d5d512b^): RB/WR weekly+ROS+preseason (11), TE weekly (4), RB om_rb_esh; a row without every rank input runs on the rank-free model (NEEDS).",
+    "variants": {
+      "A_wk": "weekly only (+ om_rb_esh at RB)",
+      "A_wk_ros": "weekly + ROS (+ esh)",
+      "A_all": "the pre-5-Dec set (RB/WR all three, TE weekly)"
+    },
+    "flows": "Base is the fallback for every RB/WR/TE number, a member of the RB stack (this week) and of RB/TE (champ + L2 + M1 (+ R3m)) / n, and the line lean's target at all three. Scored as the Base alone and carried into the served recipes."
+  },
+  "B_wr_member": {
+    "what": "WR rank member R3m (the RB/TE definition: LAD-ridge lambda 3 on log weekly rank, its hinges, not-on-the-page; refitted weekly on earlier rows with a scrape) mixed into the served WR blend (L2 + M1)/2; walk-forward median shift recomputed for every candidate and the control the same way; the line lean applied as served.",
+    "variants": {
+      "a_full": "w = 1/3 (an equal member, the RB/TE form)",
+      "b_shrunk": "w = 0.75 x 1/3 = 1/4",
+      "c_season": "w = clip(a + b x [season >= 2025], 0, 0.5), (a, b) on a 0.025 grid minimising ramp-weighted MAE of the shifted mix on all graded rows before the week (rolling origin: 2025's b learns only from 2025's earlier weeks, 2026's from 2025 and 2026's earlier weeks); b = 0 until a 2025 row is graded",
+      "d_fresh": "a_full, but a row whose weekly scrape is not dated after his team's last played game takes the rank-free number"
+    },
+    "primary": "none: all four are reported; the verdict follows the adoption rules with 2025 and 2026 called out",
+    "source_check": "scrape cadence and scrape-to-game age by season; the rank's raw signal by season (rank correlation of weekly rank with points; the rank member alone vs the blend); 2025-26 come from the git history of db_fpecr_latest.csv, 2020-24 from the archive"
+  },
+  "C_member_cols": {
+    "what": "the rank member with the other removed columns (ROS: log rank + not-on-page; preseason: log rank faded by games + not-on-page) on top of the weekly basis",
+    "variants": {
+      "R3x_RB": "RB R3m + ROS + pre, in the served stack's place of R3m",
+      "R3x_TE": "TE R3m + ROS + pre in (champ + L2 + M1 + R3x)/4",
+      "R3x_WR": "a_full with R3x in place of R3m"
+    }
+  },
+  "D_keeper": "WR prospect with the dynasty rank: re-fit as before 5 Dec (keepers_fit.py prospect, d5d512b^) where the code still runs; else the 5 Dec table",
+  "E_tags": "buy low / sell high: does FantasyPros' ROS rank 6+ places better (worse) than ours predict that our number is too low (high) over his next 4 games? residual of actual - our served number, by tag",
+  "subsets": [
+    "RB backups (om_lead < 0.5)",
+    "returners (om_ret_gap or nw_r_inj)",
+    "new team (om_newteam)",
+    "early season (weeks 2-4)",
+    "starters (each week's top 24 WR / 12 RB / 12 TE by the base)"
+  ],
+  "second_wave": {
+    "added": "2026-12-08, after the first results; reported as post-registration",
+    "gate3": "every rank use only where the weekly scrape is at most 3 days old at the game date (the RB member's live rule), else the rank-free number: Base A_wk/A_all gate3, WR B a/b/c gate3 (registered (d) failed; the midweek state of every ungated form loses)",
+    "A_all_noesh": "RB Base without om_rb_esh, to price the backfield share alone",
+    "fix": "RB served flows first ran with the store's champion (87 rows only); rerun with our control walk as the champion (WR/TE: the control equals the stored champion to 1e-11)"
+  }
+}
