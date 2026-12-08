@@ -2826,8 +2826,9 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             cands.append(spikes.candidate(pid, player_name(pid, sp), prof, ros, this,
                                           inp.signals.get("trending", {}).get(pid), mates,
                                           q.get("starter") if q.get("new_qb") else None, pid in tids,
-                                          availability(ctx, prof["team"], pid, tx, tm, now)))
-        spike_rows = spikes.rank(cands)
+                                          availability(ctx, prof["team"], pid, tx, tm, now),
+                                          week=wk, kickoff=(ctx.cur.games.get((prof["team"], wk)) or {}).get("kickoff")))
+        spike_rows = spikes.rank(cands, now=now)
     except Exception as e:  # noqa: BLE001  (display only)
         inp.warnings.append(f"Could-spike list unavailable ({type(e).__name__}: {e})")
 
