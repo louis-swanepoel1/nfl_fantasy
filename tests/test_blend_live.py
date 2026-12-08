@@ -27,6 +27,7 @@ import ecr_hist as H  # noqa: E402
 import fixtures  # noqa: E402
 import fs_live  # noqa: E402
 import model  # noqa: E402
+import own_model as OM  # noqa: E402
 from display import public_board  # noqa: E402
 from test_blend_model import TREES, linear, rb_export, te_export  # noqa: E402
 
@@ -170,7 +171,7 @@ class SwitchOn(Base):
         if kind == "this" and pos in ("RB", "TE"):
             rs = [row(s) for s in POS_OF if POS_OF[s] == pos]
             BM.add_ranks(rs, ranks or ecr(), pos, now=NOW, key=lambda x: x["sleeper_id"],
-                         max_age_days=BL.RANK_MAX_AGE[pos])
+                         fresh=OM.rank_fresh)
             r = next(x for x in rs if x["sleeper_id"] == sid)
         return m.score_row(r, BL.RECIPE[kind], champ=champ)
 

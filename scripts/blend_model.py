@@ -202,6 +202,38 @@ def wf_input_problem(st, pos):
     return None
 
 
+RANK_SERIES = ("R3m", "R3")   # the rank member's walk-forward series: its numbers, and the recipe that serves it
+
+
+def wf_rank_problem(st, pos):
+    """Why a keyed walk-forward file can't feed a position's rank member, or None: a week entry that lists its series
+    (every week `extend` wrote) without the ranked recipe's (RANK_SERIES[1]) was written before the position had a
+    rank member, so the member's weight and shift would be fitted on a file with holes. train_blend's coverage check
+    is the row-level rule; this one runs in the preflight (standard library)."""
+    if not RANK_COLS.get(pos):
+        return None
+    bad = sorted((k for k, e in ((st or {}).get("weeks") or {}).items()
+                  if (e or {}).get("series") is not None and RANK_SERIES[1] not in e["series"]),
+                 key=lambda k: tuple(int(x) for x in k.split("|")))
+    if bad:
+        return (f"{len(bad)} week(s) were written before {pos} had a rank member (no {RANK_SERIES[1]} series): "
+                f"{', '.join(bad[:6])}{' ...' if len(bad) > 6 else ''}")
+    return None
+
+
+def export_rank_problem(pos, exp):
+    """Why a new export of a position with a rank member (RANK_COLS) is refused, or None: it must carry a rank
+    member and this week's ranked and unranked recipes (an export fitted by older code would serve with the member
+    silently off)."""
+    if not RANK_COLS.get(pos):
+        return None
+    files = set(exp.get("member_files") or exp.get("members") or ())
+    tw = (exp.get("recipes") or {}).get("this_week") or {}
+    if RANK_SERIES[0] not in files or "ranked" not in tw or "unranked" not in tw:
+        return f"no rank member ({RANK_SERIES[0]}) or no ranked recipe for this week"
+    return None
+
+
 def export_penalty_problem(pos, l2):
     """Why an export's L2 member (L2.json) was fitted with other penalty multipliers than the position's, or None.
     fit_l2 records them in fit.params.penalty (none recorded: no multipliers)."""

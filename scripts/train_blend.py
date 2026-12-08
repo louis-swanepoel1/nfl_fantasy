@@ -1449,7 +1449,7 @@ def extend(pos, s, w, root=None, wf_dir=None, I=None, force=False):
         for n, v in mem.items():
             if v is not None:           # champ too: read only where the matrix's own champion column is empty
                 out.setdefault(n, {})[key] = float(v)
-        closed = pos in RANK_WEIGHT and mem.get("R3m") is None    # no fresh rank: R3 is the rank-free number there
+        closed = bool(fam) and pos in RANK_WEIGHT and mem.get("R3m") is None   # no fresh rank: R3 is the rank-free number
         if fam and mem.get("R3m") is None:      # the ranks test's fill: the mean of the champion and the family
             mem["R3m"] = sum(mem[n] for n in ["champ"] + fam) / (1 + len(fam))
         for name, spec in specs.items():
@@ -1461,7 +1461,7 @@ def extend(pos, s, w, root=None, wf_dir=None, I=None, force=False):
     sha = hashlib.sha256(dump(exp)).hexdigest()[:16]
     st["weeks"][tag] = {"source": "extend", "export_sha256": sha, "rows": int(len(idx)),
                         "series": sorted(out)}
-    if pos in RANK_WEIGHT:                      # the rank member's weight that week (for the record)
+    if fam and pos in RANK_WEIGHT:              # the rank member's weight that week (for the record)
         st["weeks"][tag]["rank_weight"] = rec["this_week"]["ranked"]["rank_weight"]
     if BM.INPUT_EXTRA.get(pos):                 # the week's own inputs tag (blend_model.wf_input_problem)
         st["weeks"][tag]["inputs"] = BM.input_tag(pos)
