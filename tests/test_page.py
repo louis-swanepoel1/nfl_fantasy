@@ -1821,7 +1821,7 @@ class Page(unittest.TestCase):
     DEC4_BREAKS = {
         "no asterisk explainer on This week": (("const starred = !done && inDoubt(p) && isNum(p.exp_pts);", "const starred = false;"),
                                                r"/week: .+'s row, opened, explains the asterisk as .null."),
-        "no asterisk explainer on a waiver row": (("${wkDoubt && !r.gone ? `<div class=\"meta astx\">", "${false ? `<div class=\"meta astx\">"),
+        "no asterisk explainer on a waiver row": (("${wkDoubt && !played ? `<div class=\"meta astx\">", "${false ? `<div class=\"meta astx\">"),
                                                   r"/waivers: .+'s starred row, opened, explains the asterisk as .null."),
         "no asterisk explainer in Future lineups": (('star ? `<div class="meta doubt"><span class="astx">', 'false ? `<div class="meta doubt"><span class="astx">'),
                                                     r"Future lineups Week \d+: .+'s row explains its asterisk as .null."),
