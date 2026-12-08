@@ -881,16 +881,41 @@ const localWhen = iso => {
   return `${parts.weekday} ${parts.day} ${parts.month} ${parts.hour}:${parts.minute}`;
 };
 
-// A player whose game has kicked off (live or final) gets no advice: no injury chip, close call,
-// start/sit, late swap or "check news". The build marks him `locked`; a game that kicked off after the
-// build (the page can be hours old) counts too.
+// ---- One clock (week timing audit, J8; scripts/gameclock.py is the build's twin) ----------------------------------
+// Everything on the page that asks "has his game started, is it over" asks gameState. The inputs are board.clock
+// (kickoffs by team, game_length_h, built) and the viewer's current time: Date.now() is read only in nowMs, so a
+// board read hours after its build (another team's board, a cron that was skipped) is timed by the viewer's clock.
+// A game is "to come" before its kickoff, "live" until game_length_h after it, "final" from then on; no game
+// (a bye, an unknown team): null.
 let BUILT = NaN;
-const playedP = p => !!p && (!!p.locked || p.game_state === "live" || p.game_state === "final"
-  || (isFinite(BUILT) && !!p.kickoff_utc && Date.parse(p.kickoff_utc) > BUILT && Date.parse(p.kickoff_utc) <= Date.now()));
+const CLOCK = { kick: {}, lenMs: 4 * 3600000 };
+const nowMs = () => Date.now();
+function setClock(b) {
+  BUILT = Date.parse(b.generated_at);
+  const c = b && typeof b.clock === "object" && b.clock ? b.clock : {};
+  CLOCK.lenMs = isNum(c.game_length_h) && +c.game_length_h > 0 ? +c.game_length_h * 3600000 : 4 * 3600000;
+  CLOCK.kick = {};
+  for (const [t, ko] of Object.entries(c.kickoffs || {})) { const ms = Date.parse(ko); if (isFinite(ms)) CLOCK.kick[t] = ms; }
+}
+// x: a kickoff (ISO string or ms), a team code (board.clock.kickoffs), or a row with kickoff_utc and/or team.
+const stateAt = (ko, t) => !isFinite(ko) ? null : t < ko ? "to come" : t < ko + CLOCK.lenMs ? "live" : "final";
+function koOf(x) {
+  if (x && typeof x === "object") return x.kickoff_utc ? Date.parse(x.kickoff_utc) : x.team ? CLOCK.kick[x.team] : NaN;
+  if (typeof x === "number") return x;
+  if (typeof x === "string") return /^\d{4}-\d\d-\d\d/.test(x) ? Date.parse(x) : CLOCK.kick[x];
+  return NaN;
+}
+const gameState = x => stateAt(koOf(x), nowMs());
+const kickedOff = x => { const s = gameState(x); return s === "live" || s === "final"; };
+// A player whose game has kicked off (live or final) gets no advice: no injury chip, close call, start/sit,
+// late swap or "check news". The build marks him `locked`; a game that kicked off after the build counts too.
+const playedP = p => !!p && (!!p.locked || p.game_state === "live" || p.game_state === "final" || kickedOff(p));
+// His game is over: the build said so, or the clock does (a game that ended after the build).
+const finalP = p => !!p && (p.game_state === "final" || gameState(p) === "final");
 
 // meta.other: another league member's board (meta.row = its teams.json row).
 function render(b, meta = {}) {
-  BUILT = Date.parse(b.generated_at);
+  setClock(b);
   SCHED = b.sched && typeof b.sched === "object" ? b.sched : null;
   if (SCHED) note("Coming weeks", `Opponent tags (@DAL 22nd): points allowed to his position, last ${esc(SCHED.window ?? 5)} games, ${schedKey()}. Projections after next week don't use them.`);
   // Header (owner-reviewed mockup, 30 Nov): "Week N" small above, the team's name as the title.
@@ -898,7 +923,7 @@ function render(b, meta = {}) {
   CUR_ID = b.team && b.team.roster_id != null ? b.team.roster_id : null;
   RECS = recordsOf(b);
   document.getElementById("mi-team").textContent = team;
-  const ageH = (Date.now() - new Date(b.generated_at).getTime()) / 3600000;
+  const ageH = (nowMs() - new Date(b.generated_at).getTime()) / 3600000;
   HEAD = { eyebrow: `Week ${b.week ?? "?"}`, title: team, sub: `Updated ${localWhen(b.generated_at) || "–"}`, stale: false };
   const alerts = (b.warnings || []).length ? [`<details class="flag medium"><summary>${(b.warnings || []).length} part${b.warnings.length > 1 ? "s" : ""} of this build had a problem (tap)</summary>${b.warnings.map(w => `<div>${esc(w)}</div>`).join("")}</details>`] : [];
   if (meta.other) {
@@ -979,19 +1004,23 @@ document.addEventListener("click", e => {
 });
 function renderSuggestions(S, b) {
   if (!S || typeof S !== "object") return;
-  // An item about a player whose game has kicked off since the build is stale: drop it.
-  const P = Object.fromEntries(((b && b.players) || []).map(p => [String(p.id), p]));
-  // A waiver item names its own deadline instead (kickoff_utc: the add's kickoff, or a stream's slot lock;
-  // null: never stale) and its words after it (after_kickoff; none: hidden), since a claim for later weeks
-  // outlives this week's game (suggestions.waiver_item, BACKLOG §6 P1).
+  // An item goes stale on its own expires_utc (the build sets it by what the item is about: suggestions.expiry),
+  // never because of the players it names; null never expires. After it, an item with after_kickoff words shows
+  // those (a claim for later weeks outlives this week's game), the rest are gone. A board from before the field
+  // falls back to its kickoff_utc, where it has one.
   const fresh = x => {
-    if ("kickoff_utc" in x) return !playedP({ kickoff_utc: x.kickoff_utc }) ? x : x.after_kickoff ? { ...x, ...x.after_kickoff } : null;
-    return Array.isArray(x.players) && x.players.some(id => playedP(P[String(id)])) ? null : x;
+    const ex = "expires_utc" in x ? x.expires_utc : x.kickoff_utc;
+    if (ex == null || !isFinite(Date.parse(ex)) || Date.parse(ex) > nowMs()) return x;
+    return x.after_kickoff ? { ...x, ...x.after_kickoff } : null;
   };
+  // The Wrap's own strip: while a week is under way (wrap.live) a line about the finished earlier week
+  // ("Week 12: 18.4 points left on your bench", its lesson) is last week's, not this one's.
+  const WRAP_PAST = new Set(["wrap_bench", "wrap_lesson"]);
+  const wrapLiveNow = !!(b && b.wrap && b.wrap.live);
   for (const [view, key] of Object.entries(SUGG_KEY)) {
     const el = document.getElementById(view);
     if (!el || el.dataset.off === "1" || !el.innerHTML.trim()) continue;
-    const html = suggCard((S[key] || (key === "coming" ? S.byes : null) || []).map(x => x && fresh(x)).filter(Boolean), view);
+    const html = suggCard((S[key] || (key === "coming" ? S.byes : null) || []).map(x => x && !(view === "wrap" && wrapLiveNow && WRAP_PAST.has(x.kind)) && fresh(x)).filter(Boolean), view);
     if (!html) continue;
     // Right under the view's hero (the matchup, the wrap result) when it has one, else first.
     const hero = el.querySelector(":scope > .hero");
@@ -1024,7 +1053,7 @@ const rowSlot = p => (p && !playedP(p) && p.slot_value && isNum(p.slot_value.pts
 const rowPts = (p, starter) => {
   if (!p) return 0;
   const sv = starter ? rowSlot(p) : null;
-  const v = playedP(p) && isNum(p.actual_pts) ? p.actual_pts : sv ? sv.pts : p.exp_pts;
+  const v = playedP(p) ? p.actual_pts : sv ? sv.pts : p.exp_pts;
   return isNum(v) ? +n1(v) : 0;
 };
 
@@ -1069,7 +1098,8 @@ function projCell(p, sv, subName) {
   // Game played or in progress: just what he scored (the projection is in his detail).
   if (playedP(p) && isNum(p.actual_pts)) return `<span class="v"><b class="done">${n1(p.actual_pts)}</b></span>`;
   const v = p.exp_pts;
-  if (playedP(p)) return `<span class="v">${isNum(v) ? `<b>${n1(v)}</b>` : "<b>–</b>"}</span>`;
+  // No score yet (a board read after his game started): a dash, never the projection standing in for a score.
+  if (playedP(p)) return `<span class="v"><b>–</b></span>`;
   if (inDoubt(p) && isNum(v)) return `<span class="v q"><b>${n1(shownPts(p))}</b>${AST}</span>`;
   if (sv && n1(sv.pts) !== n1(v)) return `<span class="v"><b>${n1(sv.pts)}</b><small>${n1(v)} alone</small></span>`;
   return `<span class="v">${isNum(v) ? `<b>${n1(v)}</b>` : '<b class="meta">kept</b>'}</span>`;
@@ -1167,8 +1197,34 @@ function flagChips(p) {
 const noSleeper = s => !/\bSleeper(?:'s)? (?:projection|projects|\d)|\bSlp\b/i.test(String(s || ""));
 
 // ---- This week -------------------------------------------------------
-function matchupHero(m, team, week) {
+// The matchup's state at time t, from the clock (suggestions.matchup_state is the build's twin): "over" when every
+// game of the week is final, else "decided" / "live" once a game of my starters or of his has kicked off (decided
+// at 98% either way), else "projected". My starters' teams come from their rows, his from matchup.opponent_starters.
+const MS_RANK = { projected: 0, live: 1, decided: 1, over: 2 };
+function matchState(b, t) {
+  const m = b.matchup || {}, ks = Object.values(CLOCK.kick);
+  if (ks.length && stateAt(Math.max(...ks), t) === "final") return "over";
+  const P = Object.fromEntries((b.players || []).map(p => [p.id, p]));
+  const mine = (b.lineup || []).map(l => P[l.player_id]).filter(Boolean);
+  const kicked = x => { const s = stateAt(koOf(x), t); return s === "live" || s === "final"; };
+  const started = mine.some(p => (t >= BUILT && (p.locked || p.game_state)) || kicked(p)) || (m.opponent_starters || []).some(r => kicked(r.team));
+  if (!started) return "projected";
+  return isNum(m.win_prob) && (m.win_prob >= 0.98 || m.win_prob <= 0.02) ? "decided" : "live";
+}
+// The hero follows that state (week timing D3). Built before the games it describes and read after them, the
+// odds are "as of <build time>"; once the week is over it is a result, never "Favoured" or a projection.
+function matchupHero(m, team, week, b) {
   if (!m || m.win_prob == null) return "";
+  const nowS = b ? matchState(b, nowMs()) : "projected", builtS = b ? matchState(b, BUILT) : "projected";
+  const stale = MS_RANK[nowS] > MS_RANK[builtS];
+  if (nowS === "over") {
+    const wp = +m.win_prob, known = builtS === "over" && (wp >= 0.98 || wp <= 0.02), won = wp >= 0.5;
+    return `<section class="card hero" id="matchup" aria-label="Matchup vs ${esc(m.opponent || "Opponent")}">
+      <div class="ring" role="img" aria-label="${known ? (won ? "won" : "lost") : "over"}"><svg viewBox="0 0 76 76" aria-hidden="true"><circle class="bg" cx="38" cy="38" r="30"/></svg><b>${known ? (won ? "W" : "L") : "–"}</b></div>
+      <div style="min-width:0"><div class="eyebrow">Week ${esc(week ?? "")} vs ${esc(m.opponent || "Opponent")}</div>
+        <h2 class="score">${known ? (won ? "Won" : "Lost") : "Week over"}</h2>
+        <div class="meta">The final score is in Sleeper</div></div></section>`;
+  }
   const max = Math.max(m.my_p90 || 0, m.their_p90 || 0) * 1.05 || 1;
   const x = v => Math.max(0, Math.min(100, (v / max) * 100));
   const me = (team && team.name) || "You", them = m.opponent || "Opponent";
@@ -1181,7 +1237,7 @@ function matchupHero(m, team, week) {
       <div class="ring" role="img" aria-label="${win}% to win"><svg viewBox="0 0 76 76" aria-hidden="true"><circle class="bg" cx="38" cy="38" r="30"/><circle class="fg winbar" cx="38" cy="38" r="30" stroke-dasharray="${(C * win / 100).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${win}%</b></div>
       <div style="min-width:0"><div class="eyebrow">This week vs ${esc(them)}</div>
         <h2 class="score">${n1(m.my_mean)} <small>– ${n1(m.their_mean)}</small></h2>
-        <div class="meta">${win >= 50 ? "Favoured" : "Underdog"}${m.beat_median_prob != null ? ` · ${pct(m.beat_median_prob)} to top the median` : ""}</div></div>
+        <div class="meta">${stale ? `As of ${esc(localWhen(b.generated_at))}` : nowS === "decided" ? (win >= 50 ? "As good as won" : "As good as lost") : nowS === "live" ? "Live" : win >= 50 ? "Favoured" : "Underdog"}${m.beat_median_prob != null ? ` · ${pct(m.beat_median_prob)} to top the median` : ""}</div></div>
       <div class="hbars">${bar(me, m.my_mean, m.my_p10, m.my_p90, "")}${bar(them, m.their_mean, m.their_p10, m.their_p90, "them")}</div></section>`;
 }
 
@@ -1238,7 +1294,7 @@ function renderWeek(b) {
     const t = target[p.id];
     const done = playedP(p);
     const chips = [statusChip(p), flagChips(p)];
-    if (done) chips.push(chip(p.game_state === "final" ? "Final" : "Live", "good"));
+    if (done) chips.push(chip(finalP(p) ? "Final" : "Live", "good"));
     if (kind === "start" && !cur.has(p.id) && !done) chips.push(chip("Start: on your Sleeper bench", "acc"));
     if (kind === "bench" && cur.has(p.id) && !done) chips.push(chip("Sit: in your Sleeper lineup", "acc"));
     const sv = kind === "start" ? rowSlot(p) : null, sub = sv ? P[sv.sub_id] : null;
@@ -1273,7 +1329,8 @@ function renderWeek(b) {
   // The total is the starters' expected points added up (rowPts): scored once his game has kicked off, the
   // slot's worth for a starter with an auto-sub, our projection × his chance for the rest. A starter in doubt
   // shows his healthy number on his row, so the total says with one mark that it counts him at his chance.
-  const sumStart = lineup.reduce((s, l) => s + rowPts(P[l.player_id], true), 0);
+  const sumStart = lineup.some(l => playedP(P[l.player_id]) && !isNum(P[l.player_id].actual_pts)) ? 0
+    : lineup.reduce((s, l) => s + rowPts(P[l.player_id], true), 0);
   const sumMark = lineup.some(l => inDoubt(P[l.player_id]) && isNum(P[l.player_id].exp_pts)) ? AST_SUM : "";
   note("Lineup", "Big number = our projection; once his game kicks off, what he scored (green), with no more advice or injury notes for him. <b>*</b> on a number = in doubt (a listing, or under 95% to play): it is his healthy number, what we expect in a game he plays, his bar is that game's range, and his chance is one tap away. <b>*</b> on the Starters total = it counts each player in doubt at his chance to play (his number × his chance, or his spot's worth with an auto-sub), so it is less than the rows added up; the lineup is chosen on those expected points. A starter in doubt with an auto-sub has a chip naming his sub, and his sub's bench row says who he covers. <b>Listed Out</b> = hurt in his last game and not ruled on yet for this one: he is in doubt, with the chance shown. With nobody in doubt the Starters total is the rows above it added up. Beside the name is his opponent (@ away, vs home). Opened: his team's implied points and the game's total (O/U), and the situation around him (game script, matchup, injuries around him, weather) as plain facts; what each input weighs isn't shown. The badge on the left is his lineup spot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked. Darker = more likely: the bar runs from a 1-in-10 bad week to a 1-in-10 big week, darkest at the median, and a side that fades slowly is a long tail; on bench rows the dashed line is the weakest starter he could replace (a starter with an auto-sub counts at his spot's worth). For a bench player in doubt the dashed line is the score he'd need in a game he plays for his expected points (his number × his chance) to match that starter, and his close-call chip says “exp”: the gap in expected points. <b>Close call</b> = a bench player within 10% of that starter, on expected points. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
   note("Lineup", "“If Tuten sits … · plays …” in an opened row: when a teammate with 20%+ of the targets or 40%+ of the carries is in doubt, our model's number for this player with that teammate out and with him playing; display only, the row's number and the lineup stay as they are.");
@@ -1336,7 +1393,7 @@ function renderWeek(b) {
     : C && C.summary ? `<section class="card"><div class="ch"><h2>Coming weeks</h2><a class="meta" href="#/coming" data-goto="coming">Open ›</a></div>
       <div class="flag ${(C.weeks || []).some(w => w.short) ? "medium" : "good"}" style="margin-top:0">${esc(C.summary)}</div></section>` : "";
 
-  document.getElementById("week").innerHTML = matchupHero(b.matchup, b.team, b.week) + compare + qbAlert + swapCard + ahead;
+  document.getElementById("week").innerHTML = matchupHero(b.matchup, b.team, b.week, b) + compare + qbAlert + swapCard + ahead;
 }
 
 // The game line as one tile (owner, 4 Dec 2026: "plus and minus for over/under is confusing"): his team's implied
@@ -1388,7 +1445,7 @@ function playerDetail(p) {
   return `${head}
     ${done ? "" : wwLines(p)}${tiles.length ? `<div class="tiles${tiles.length === 3 ? " t3" : tiles.length === 2 ? " t2" : ""}">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>` : ""}
     ${rangeBar(rangeOf(p), Math.max(1, +(rangeOf(p)?.p90) || 1) * 1.05)}
-    ${adjLine(p)}${qbMatchup(p.qb_matchup)}${defCard(p.def_card)}
+    ${done ? "" : adjLine(p) + qbMatchup(p.qb_matchup) + defCard(p.def_card)}
     ${flags.map(f => `<div class="flag ${esc(f.level)}">${esc(f.text)}</div>`).join("")}
     ${extra ? `<div class="meta" style="margin-top:6px">${extra}</div>` : ""}
     ${p.news_url ? `<div style="margin-top:6px"><a class="btn" href="${esc(p.news_url)}" target="_blank" rel="noopener">News for ${esc(p.name)} ↗</a></div>` : ""}`;
@@ -2089,11 +2146,11 @@ function weekSoFar(b) {
   const rows = ps.sort((x, y) => (started.has(y.id) - started.has(x.id)) || (y.actual_pts - x.actual_pts)).map(p => {
     const d = p.actual_pts - (+p.exp_pts || 0);
     // Only what isn't obvious: bench (starters are the default) and a game still under way.
-    const tags = [started.has(p.id) ? "" : chip("Bench"), p.game_state === "final" ? "" : chip("Live", "good")].join("");
+    const tags = [started.has(p.id) ? "" : chip("Bench"), finalP(p) ? "" : chip("Live", "good")].join("");
     return `<tr><td>${posTag(p.pos)} ${esc(p.name)}${tags ? " " + tags : ""}</td>
       <td class="num">${n1(p.exp_pts)}</td><td class="num"><b>${n1(p.actual_pts)}</b></td><td class="num">${d >= 0 ? "+" : ""}${n1(d)}</td></tr>`;
   }).join("");
-  const done = ps.filter(p => started.has(p.id) && p.game_state === "final");
+  const done = ps.filter(p => started.has(p.id) && finalP(p));
   const pts = done.reduce((t, p) => t + p.actual_pts, 0), proj = done.reduce((t, p) => t + (+p.exp_pts || 0), 0);
   return `<section class="card" id="wrap-sofar"><div class="ch"><h2>Week ${esc(b.week)} so far</h2>
       <span class="meta">${done.length} starter${done.length === 1 ? "" : "s"} done: ${n1(pts)} pts vs ${n1(proj)} projected</span></div>
