@@ -814,6 +814,14 @@ class Page(unittest.TestCase):
         self.render(self.live_wrap_board(mutate=lambda L: [L.pop(k) for k in ("windows", "players", "opponent_players", "metrics", "median", "lineup", "range_hits")]),
                     "wrap live, bare", {"notext": {"#wrap": ["NaN", "undefined"]}})
 
+    def test_wrap_live_trailing_without_odds(self):
+        """Trailing with no win chance on the board (null) is "Behind, and still live", never "As good as lost"
+        (null <= 0.01 is true in JavaScript)."""
+        def behind(L):
+            L["matchup"].update(state="trailing", win_prob_now=None, win_prob_before=None)
+        self.render(self.live_wrap_board(mutate=behind), "wrap live, trailing no odds",
+                    {"text": {"#wrap .wv-lede": ["Behind, and still live."]}, "notext": {"#wrap .wv-lede": ["As good as lost"]}})
+
     def test_wrap_old_shape(self):
         """No live block (a finished week): the Wrap draws as before, player review first, no live parts."""
         b = self.live_wrap_board()
