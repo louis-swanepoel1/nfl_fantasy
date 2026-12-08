@@ -502,7 +502,7 @@ def fit_prospect(rows: list[dict], target_before: int) -> dict:
             cnt[r["target"]] += 1
         w = np.array([K.season_share(r["target"], latest + 1) / cnt[r["target"]] for r in rs])
         feats = K.prospect_feature_list(pos)
-        # an extra input unknown for a row (no next-season roster) reads the weighted
+        # an extra input unknown for a row (no dynasty scrape, no next-season roster) reads the weighted
         # mean of the known ones, stored as `fill`: the live model reads the same when it lacks one
         fill = {}
         for k in K.PROSPECT_EXTRA.get(pos, []):
@@ -563,6 +563,56 @@ def evaluate_prospect(prows: list[dict], crows: list[dict], targets: list[int]) 
     return out
 
 
+DYN_PACKED = ROOT / "data" / "training" / "dyn_ranks.json.gz"
+
+
+def pack_dynasty(archive: Path, versions: Path | None = None, dest: Path = DYN_PACKED) -> dict:
+    """Season-end FantasyPros dynasty ranks within position (RB/WR/TE), Sleeper ids, for each season:
+    the latest scrape dated on or before the season's last regular-season game, at most
+    keepers.DYN_MAX_AGE days older. Sources: DynastyProcess's archive (db_fpecr.csv.gz, to Aug 2025) and
+    copies of its live file's committed versions (versions/<commit date>.csv; a version counts from
+    the later of its scrape date and its commit date).
+        python scripts/keepers_fit.py dynasty <db_fpecr.csv.gz> [<versions dir>]"""
+    import csv
+    import gzip
+    fp2sl = {}
+    with (CACHE / "db_playerids.csv").open(newline="") as fh:
+        for r in csv.DictReader(fh):
+            if r.get("fantasypros_id") not in (None, "", "NA") and r.get("sleeper_id") not in (None, "", "NA"):
+                fp2sl[r["fantasypros_id"]] = r["sleeper_id"]
+    by_date = defaultdict(list)
+    with gzip.open(archive, "rt", newline="") as fh:
+        for r in csv.DictReader(fh):
+            if r.get("fp_page", "").replace("/nfl/rankings/", "").replace(".php", "").strip("/") in K.DYN_PAGES:
+                by_date[r["scrape_date"]].append(r)
+    for f in (sorted(versions.glob("*.csv")) if versions else []):
+        with f.open(newline="") as fh:
+            rows = [r for r in csv.DictReader(fh)
+                    if r.get("fp_page", "").replace("/nfl/rankings/", "").replace(".php", "").strip("/") in K.DYN_PAGES]
+        if rows:
+            d = max(max(r["scrape_date"] for r in rows), f.stem)
+            by_date[d] = rows
+    last = {}
+    with (CACHE / "games.csv").open(newline="") as fh:
+        for r in csv.DictReader(fh):
+            if r.get("game_type") == "REG" and r.get("home_score") not in (None, "", "NA"):
+                last[int(r["season"])] = max(last.get(int(r["season"]), ""), r["gameday"])
+    out = {}
+    dates = sorted(by_date)
+    for s, end in sorted(last.items()):
+        ok = [d for d in dates if d <= end and (date.fromisoformat(end) - date.fromisoformat(d)).days <= K.DYN_MAX_AGE]
+        if ok:
+            d = K.dynasty_ranks(by_date[ok[-1]], fp2sl)
+            out[str(s)] = {"date": ok[-1], "end": end, "ranks": d["ranks"]}
+    dest.write_bytes(gzip.compress(json.dumps(out, separators=(",", ":")).encode()))
+    return out
+
+
+def dynasty_history(path: Path = DYN_PACKED) -> dict:
+    import gzip
+    return {int(k): v for k, v in json.loads(gzip.decompress(path.read_bytes())).items()} if path.exists() else {}
+
+
 def next_rosters(season: int) -> tuple[dict, dict]:
     """({gsis: team} on next season's Week-1 rosters (any status but cut or retired), the rookie
     competition by (team, pos)) from nflverse weekly rosters; empty when not cached."""
@@ -577,8 +627,9 @@ def next_rosters(season: int) -> tuple[dict, dict]:
 
 
 def prospect_extra_inputs(hist, ids: dict):
-    """extra(pid, s, pos) for prospect_rows: the off-season context from next season's Week-1 rosters
-    (keepers.offseason_inputs). No dynasty rank: expert ranks left the model (owner, 5 Dec 2026)."""
+    """extra(pid, s, pos) for prospect_rows: season-end dynasty rank (dynasty_history) and the
+    off-season context from next season's Week-1 rosters (keepers.offseason_inputs)."""
+    dyn = dynasty_history()
     cache = {}
 
     def extra(pid, s, pos):
@@ -586,7 +637,8 @@ def prospect_extra_inputs(hist, ids: dict):
             nt, dr = next_rosters(s + 1)
             cache[s] = (K.team_opportunities(hist, s), nt, dr)
         opps, nt, dr = cache[s]
-        out = {}
+        d = dyn.get(s)
+        out = K.dynasty_features((d["ranks"].get(pos) or {}).get(pid), pos) if d else K.dynasty_features(None, pos, False)
         g = ids.get(pid)
         gm = [x for k, x in (hist.games.get(g or "") or []) if k[0] == s]
         if nt and gm:
@@ -642,8 +694,8 @@ def prospect_main():
          f"points in s+1 ({len(prows)} rows, 2020–2025 → 2021–2026). Features: "
          + ", ".join(K.PROSPECT_LABEL[k] for k in K.PROSPECT_FEATURES)
          + "".join(f"; {pos} adds " + ", ".join(K.PROSPECT_LABEL[k] for k in ex) for pos, ex in K.PROSPECT_EXTRA.items())
-         + " (the off-season context from next season's Week-1 rosters; no expert or dynasty rank, "
-           "owner 5 Dec 2026)"
+         + " (dynasty rank: the latest FantasyPros scrape on or before the season's last game, "
+           "data/training/dyn_ranks.json.gz; the off-season context from next season's Week-1 rosters)"
          + ". Ridge on standardised features, data-policy weights on the target season.\n",
          "## Held out (each target season predicted from earlier ones)\n",
          "Keeper value is expected points above replacement, E[max(X − replacement, 0)], so the model is adopted on "
@@ -681,5 +733,8 @@ def prospect_main():
 if __name__ == "__main__":
     if sys.argv[1:] == ["prospect"]:
         prospect_main()
+    elif sys.argv[1:2] == ["dynasty"]:
+        o = pack_dynasty(Path(sys.argv[2]), Path(sys.argv[3]) if len(sys.argv) > 3 else None)
+        print({s: (v["date"], {p: len(r) for p, r in v["ranks"].items()}) for s, v in o.items()})
     else:
         main()
