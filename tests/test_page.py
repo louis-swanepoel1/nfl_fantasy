@@ -826,6 +826,43 @@ class Page(unittest.TestCase):
         self.render(self.live_wrap_board(mutate=behind), "wrap live, trailing no odds",
                     {"text": {"#wrap .wv-lede": ["Behind, and still live."]}, "notext": {"#wrap .wv-lede": ["As good as lost"]}})
 
+    def frozen_wrap_board(self, review: bool = True) -> dict:
+        """The week's games are over: the last live block, kept (frozen), with the finished review of the same week."""
+        def over(L):
+            L["frozen"] = True
+            L["matchup"].update(state="won", my_left=[], their_left=[])
+            for w in L["windows"]:
+                w["state"] = "final"
+            for p in L["players"]:
+                if p["state"] != "final":
+                    p.update(state="final", pts=11.0, played=True, verdict="hit", band="middle")
+        b = self.live_wrap_board(mutate=over)
+        if review:
+            b["wrap"]["prev"] = {**b["wrap"]["prev"], "week": 13}
+        return b
+
+    def test_wrap_frozen_reads_as_a_result(self):
+        """After the week's games: "Week 13: won", the score once, no live words, the review as "Week 13 review"."""
+        self.render(self.frozen_wrap_board(), "wrap frozen", {
+            "views": [["wrap", ["Game by game", "What hit"]]],
+            "text": {"#wrap .wv-lede": ["Week 13: won", "Before kickoff we gave you 39%."], "#wrap > details.fold": ["Week 13 review"]},
+            "notext": {"#wrap .wv-lede": ["Scores as of", "now 99.9%", "Sleeper"], "#wrap .wv-tl": ["Playing now", "under way", "Sleeper"]},
+            "count": {"#wrap > details.fold": 1}})
+
+    def test_wrap_frozen_before_the_review_is_ready(self):
+        """Last week's wrap still rides along, labelled as last week's, until this week's review exists."""
+        b = self.frozen_wrap_board(review=False)
+        self.render(b, "wrap frozen, review pending", {"text": {"#wrap .wv-lede": ["Week 13: won"], "#wrap > details.fold": ["Week 10 wrap"]},
+                                                      "notext": {"#wrap > details.fold": ["Week 13 review"]}})
+
+    def test_wrap_live_repeats_are_cut(self):
+        """The stat appears once per player (one mark), no "As expected" list, no "Scores as of" when it equals Updated."""
+        def same(L):
+            L["as_of"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.render(self.live_wrap_board(mutate=same), "wrap live, no repeats", {
+            "notext": {"#wrap .wv-lede": ["Scores as of"], "#wrap .wv-tl": ["As expected:"]},
+            "count": {"#wrap .wv-beat.wv-over .chips .chip": 1, "#wrap .wv-beat.wv-over .chips .wv-pill": 1}})
+
     def test_wrap_old_shape(self):
         """No live block (a finished week): the Wrap draws as before, player review first, no live parts."""
         b = self.live_wrap_board()
