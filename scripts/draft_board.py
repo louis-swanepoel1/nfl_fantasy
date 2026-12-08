@@ -31,8 +31,12 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
+import lineup as LU
+from keepers import CARRY_MIN_GAMES
+
 ROOT = Path(__file__).resolve().parent.parent
 SLEEPER_ROOT = "https://api.sleeper.app"
+LAST_POS = ("K", "DEF")                 # drafters take them last, whatever their points over replacement
 ADP_POS = ("QB", "RB", "WR", "TE", "K", "DEF")
 # Kept from Sleeper's payload: the ADP fields alone (every projected stat and points field is dropped).
 ADP_FIELDS = ("adp_ppr", "adp_half_ppr", "adp_std", "adp_2qb", "adp_dynasty_ppr", "adp_rookie")
@@ -335,13 +339,48 @@ def my_picks(picks: list[dict], me, pool: list[str], names: dict | None = None) 
 # ---------------------------------------------------------------------------
 NO_NUMBER = "No {season} games: no number until he plays"
 NO_POS = "Not valued at his listed position"
+FEW_GAMES = "Only {games} game{s} this season: no number from us yet"
+# A row with fewer games than this gets no rank. It is keepers.CARRY_MIN_GAMES: the carryover is fitted
+# on players with 4+ games, and below that the keeper model only shrinks points a game toward zero
+# (reports/research_keeper_fewgames.md: 1-3 games error 6.5 even after the shrink; 4-6 games error 14.3
+# against 17.5 at 7+, so 4+ is as good as any). A prospect-model row (`basis`) is fitted on any games
+# and keeps its number.
+MIN_GAMES = CARRY_MIN_GAMES
 
 
-def our_values(ids: list[str], rostered_rows: dict, row_fn) -> dict:
-    """{player id: {"rank", "pos_rank", "proj_pts", "par", "sd", "basis"?, "keep_round"?} or {"none": why}}.
+def replacement_levels(slots: list[str], teams: int, pool: dict) -> dict:
+    """{pos: projected points of the best player left once every team has set its lineup}.
+    pool: {id: (pos, proj_pts)}. Every team's starting slots (the league's, FLEX shared by value
+    through lineup.pick) are filled from the pool; the replacement at a position is the best player
+    nobody starts. A position with no one left, or no slot at all, reads 0 or the pool's best."""
+    ids = sorted(pool, key=lambda i: (-pool[i][1], i))
+    pos = [pool[i][0] for i in ids]
+    pts = [pool[i][1] for i in ids]
+    taken = {i for i in LU.pick(list(slots) * teams, pos, pts) if i >= 0}
+    out: dict = {}
+    for k, (ps, v) in enumerate(zip(pos, pts)):
+        if k not in taken and ps not in out:
+            out[ps] = v
+    for ps in set(pos):
+        if ps not in out:
+            out[ps] = 0.0
+        if not any(ps in LU.eligible(sl) for sl in slots):
+            out[ps] = max(pts)          # nobody starts this position: no value over the best player
+    return out
+
+
+def our_values(ids: list[str], rostered_rows: dict, row_fn, slots: list[str], teams: int) -> dict:
+    """{player id: {"rank", "pos_rank", "proj_pts", "vor", "par", "sd", "games", "basis"?, "keep_round"?} or {"none": why}}.
     rostered_rows: {player id: keepers row on his roster}; row_fn(pid) -> keepers.player_row for a free
-    agent (roster None) or None. A player with no games this season and no prospect basis has no number.
-    rank: by points over replacement (par) among the listed players; pos_rank by projected points."""
+    agent (roster None) or None. A player with no games this season and no prospect basis has no number,
+    and one with under MIN_GAMES games none either (no rank, a reason).
+    rank: a draft order, by vor = projected points - the replacement level at his position for THIS
+    league's lineup (replacement_levels: slots = roster_positions' starting slots, teams); K and DEF
+    after everyone else. par is the keeper fit's own number (floored, a keeper quantity) and no longer
+    orders anything here. pos_rank by projected points."""
+    slots = LU.starting_slots(slots)
+    if not slots:
+        raise ValueError("no roster_positions: no replacement level")
     vals = {}
     for pid in ids:
         row = rostered_rows.get(pid)
@@ -350,16 +389,25 @@ def our_values(ids: list[str], rostered_rows: dict, row_fn) -> dict:
         if row is None:
             vals[pid] = {"none": NO_POS}
             continue
-        if not row.get("games") and not row.get("basis"):
+        games = int(row.get("games") or 0)
+        if not games and not row.get("basis"):
             vals[pid] = {"none": NO_NUMBER}
             continue
-        v = {"proj_pts": row["proj_pts"], "par": row["par"], "sd": row.get("sd_proj"), "pos": row["pos"]}
+        if games < MIN_GAMES and not row.get("basis"):
+            vals[pid] = {"none": FEW_GAMES.replace("{games}", str(games)).replace("{s}", "" if games == 1 else "s")}
+            continue
+        v = {"proj_pts": row["proj_pts"], "par": row["par"], "sd": row.get("sd_proj"), "pos": row["pos"],
+             "games": games}
         if row.get("basis"):
             v["basis"] = row["basis"]
         if pid in rostered_rows and row.get("keep_round"):
             v["keep_round"] = row["keep_round"]
         vals[pid] = v
-    ranked = sorted((p for p, v in vals.items() if "par" in v), key=lambda p: (-vals[p]["par"], -vals[p]["proj_pts"], p))
+    valued = [p for p, v in vals.items() if "par" in v]
+    repl = replacement_levels(slots, teams, {p: (vals[p]["pos"], vals[p]["proj_pts"]) for p in valued})
+    for p in valued:
+        vals[p]["vor"] = round(vals[p]["proj_pts"] - repl.get(vals[p]["pos"], 0.0), 1)
+    ranked = sorted(valued, key=lambda p: (vals[p]["pos"] in LAST_POS, -vals[p]["vor"], -vals[p]["proj_pts"], p))
     for i, p in enumerate(ranked, 1):
         vals[p]["rank"] = i
     by_pos: dict = {}
@@ -408,7 +456,7 @@ def league_part(inp, kc: dict, adp: dict, experts: dict | None, brackets: dict, 
                                                   "team": adp["players"][pid]["team"]}
             return K.player_row(pid, None, sp, kc["picks"], kc["transactions"], kc["season_points"], season,
                                 kc["teams"], kc["params"], kc["kept"], None)
-    ours = our_values([pid for pid, _ in plist], rostered_rows, row_fn)
+    ours = our_values([pid for pid, _ in plist], rostered_rows, row_fn, inp.league.get("roster_positions"), teams)
     rows = []
     for i, (pid, p) in enumerate(plist, 1):
         sp = inp.sleeper_players.get(pid) or {}

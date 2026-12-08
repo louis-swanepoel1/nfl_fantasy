@@ -205,6 +205,82 @@ class Keepers(unittest.TestCase):
         self.assertNotIn("likely", mp[1])
 
 
+SLOTS = ["QB", "RB", "WR", "TE", "FLEX", "K", "DEF", "BN", "BN", "IR"]
+
+
+def _row(pos, pts, games=12, **kw):
+    return {"pos": pos, "proj_pts": pts, "par": max(pts - 100, 0.0), "sd_proj": 50.0, "games": games, **kw}
+
+
+def _board(rows, slots, teams):
+    ids = list(rows)
+    return DB.our_values(ids, rows, lambda pid: None, slots, teams)
+
+
+class DraftRank(unittest.TestCase):
+    def pool(self):
+        r = {}
+        for i, pts in enumerate([300, 280, 200, 190, 150, 120]):   # RB1-6
+            r[f"rb{i}"] = _row("RB", pts)
+        for i, pts in enumerate([260, 250, 240, 230, 100, 90]):     # WR1-6
+            r[f"wr{i}"] = _row("WR", pts)
+        for i, pts in enumerate([200, 190]):
+            r[f"qb{i}"] = _row("QB", pts)
+        for i, pts in enumerate([110, 100]):
+            r[f"te{i}"] = _row("TE", pts)
+        r["k0"] = _row("K", 140)
+        r["d0"] = _row("DEF", 130)
+        return r
+
+    def test_replacement_follows_the_lineup(self):
+        pool = {k: (v["pos"], v["proj_pts"]) for k, v in self.pool().items()}
+        one = DB.replacement_levels(["QB", "RB", "WR", "TE", "FLEX"], 2, pool)
+        two = DB.replacement_levels(["QB", "RB", "RB", "WR", "TE", "FLEX"], 2, pool)
+        self.assertEqual(one["QB"], 0.0)                 # 2 teams x 1 QB: both QBs start, none left
+        self.assertGreater(one["RB"], 0)
+        # a second RB slot starts two more backs: replacement drops
+        self.assertLess(two["RB"], one["RB"])
+        # no slot at all for a position: nobody starts it, the best he is worth is the best player
+        self.assertEqual(DB.replacement_levels(["RB"], 2, {"a": ("RB", 10.0), "b": ("WR", 99.0)})["WR"], 99.0)
+
+    def test_ranks_change_with_the_lineup(self):
+        a = _board(self.pool(), ["QB", "RB", "WR", "TE", "FLEX"], 2)
+        b = _board(self.pool(), ["QB", "RB", "RB", "RB", "WR", "TE"], 2)
+        self.assertNotEqual([a[k]["rank"] for k in sorted(a)], [b[k]["rank"] for k in sorted(b)])
+        # more RB slots lower the RB replacement, so RB3 (200) is worth more against it
+        self.assertGreater(b["rb2"]["vor"], a["rb2"]["vor"])
+
+    def test_vor_orders_not_par(self):
+        v = _board(self.pool(), ["QB", "RB", "WR", "TE", "FLEX"], 2)
+        # par floors at 0 for several of these; vor still orders them by points over replacement
+        order = sorted(v, key=lambda k: v[k]["rank"])
+        self.assertEqual([k for k in order if k not in ("k0", "d0")],
+                         sorted((k for k in v if k not in ("k0", "d0")), key=lambda k: -v[k]["vor"]))
+        self.assertEqual(v["rb0"]["rank"], 1 + sum(v[k]["vor"] > v["rb0"]["vor"] for k in v if k not in ("k0", "d0")))
+
+    def test_kicker_and_defense_last(self):
+        v = _board(self.pool(), ["QB", "RB", "WR", "TE", "FLEX", "K", "DEF"], 1)
+        n = len(v)
+        self.assertEqual({v["k0"]["rank"], v["d0"]["rank"]}, {n - 1, n})
+        self.assertEqual(v["k0"]["pos_rank"], "K1")
+
+    def test_few_games_get_a_reason_not_a_rank(self):
+        rows = self.pool()
+        rows["hurt"] = _row("RB", 90.0, games=3)
+        rows["one"] = _row("WR", 90.0, games=1)
+        rows["edge"] = _row("WR", 120.0, games=DB.MIN_GAMES)
+        rows["pros"] = _row("WR", 120.0, games=2, basis="Prospect model (rookie)")
+        v = _board(rows, ["QB", "RB", "WR", "TE", "FLEX"], 2)
+        self.assertEqual(v["hurt"], {"none": "Only 3 games this season: no number from us yet"})
+        self.assertEqual(v["one"], {"none": "Only 1 game this season: no number from us yet"})
+        self.assertIn("rank", v["edge"])
+        self.assertIn("rank", v["pros"])                # the prospect model is fitted on any games
+        self.assertEqual(DB.MIN_GAMES, K.CARRY_MIN_GAMES)
+        # a row with no rank does not set the replacement level
+        no = {k: x for k, x in rows.items() if k not in ("hurt", "one")}
+        self.assertEqual(_board(no, ["QB", "RB", "WR", "TE", "FLEX"], 2)["rb0"]["vor"], v["rb0"]["vor"])
+
+
 class Values(unittest.TestCase):
     def test_free_agent_value_from_the_keeper_fit(self):
         sp = {"fa": {"position": "WR", "team": "SEA", "birth_date": "2000-01-01"},
@@ -215,7 +291,7 @@ class Values(unittest.TestCase):
             return K.player_row(pid, None, sp[pid], [], [], pts, 2026, 12, PARAMS)
         rostered = {"r1": {"id": "r1", "pos": "WR", "games": 10, "proj_pts": 100.0, "par": 0.0, "sd_proj": 50.0,
                            "keep_round": 7}}
-        v = DB.our_values(["fa", "zero", "r1"], rostered, row_fn)
+        v = DB.our_values(["fa", "zero", "r1"], rostered, row_fn, SLOTS, 2)
         want = K.project("WR", 18.0, 12, K.age_next(sp["fa"], 2027), PARAMS)[0]
         self.assertAlmostEqual(v["fa"]["proj_pts"], round(want, 1))
         self.assertEqual(v["fa"]["rank"], 1)
@@ -223,7 +299,7 @@ class Values(unittest.TestCase):
         self.assertNotIn("keep_round", v["fa"])                  # a free agent's keeper cost isn't his
         self.assertEqual(v["r1"]["keep_round"], 7)
         self.assertEqual(v["zero"], {"none": DB.NO_NUMBER})      # no games: no number
-        v2 = DB.our_values(["x"], {}, lambda pid: None)
+        v2 = DB.our_values(["x"], {}, lambda pid: None, SLOTS, 2)
         self.assertEqual(v2["x"], {"none": DB.NO_POS})
 
 
