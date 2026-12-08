@@ -123,3 +123,20 @@ BACKLOG plan row 5 (data part), §3 "Wind data hole". Code: `scripts/game_wx.py`
 - a default is never a value (`wind_missing`, `wind_src` in `PACK_KEYS`), and the archive is never read live;
 - point-in-time: a pre-kickoff forecast is logged and served after kickoff instead of a fresh fetch; one fetched
   after kickoff is not logged, and a record dated at or after kickoff is never served; the latest pre-kickoff wins.
+
+## Backfill run, 8 Dec 2026 (after Open-Meteo's daily limit reset)
+
+`python scripts/game_wx.py fill`, re-run until it filled nothing more (the archive dropped the connection several times; each run keeps what it filled).
+
+| Season | Outdoor games | Missing before | From the archive now | Missing after |
+|---|---|---|---|---|
+| 2022 | 177 | 77 | 81 | 0 |
+| 2023 | 180 | 30 | 30 | 0 |
+| 2024 | 178 | 5 | 5 | 0 |
+| 2025 | 180 | 4 | 4 | 0 |
+| 2026 | 122 | 58 | 71 | 8 |
+
+- The 8 still missing in 2026 are the most recent games; the archive lags a few days. The next `fill` picks them up.
+- Calibration of the archive against the schedule's wind, now on 291 games (was 23): wind = 1.15 + 0.78 × archive, error 2.26 mph (2.40 raw); temperature error 2.0 °F.
+- `check --n 5` on 2022 Week 1: archive winds 3.8 to 7.3 mph, plausible for September.
+- Not done here: the repack and the refit of the wind and cold inputs on real 2026 wind, with a full check (BACKLOG plan row 5).
