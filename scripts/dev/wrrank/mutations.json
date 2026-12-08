@@ -178,5 +178,15 @@
   "tests": [
    "tests.test_wr_rank_member"
   ]
+ },
+ {
+  "id": "W19",
+  "what": "Rank history loaded only when RB or TE is on",
+  "file": "scripts/blend_live.py",
+  "old": "    return [p for p in on if p in models and rank_member(models[p])]",
+  "new": "    return [p for p in on if p in models and p in (\"RB\", \"TE\")]",
+  "tests": [
+   "tests.test_wr_rank_member"
+  ]
  }
 ]

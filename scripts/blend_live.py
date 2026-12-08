@@ -923,7 +923,16 @@ def _champs(mv, pv, nv) -> dict:
     return champs
 
 
-def _ecr(ecr_fn, schedule, rep):
+def _ranked_pos(models, on) -> list:
+    """The positions on whose loaded export has a rank member (rank_member): the ones a build reads ranks for. WR
+    counts once its export carries the member, whether or not RB and TE are on."""
+    return [p for p in on if p in models and rank_member(models[p])]
+
+
+def _ecr(ecr_fn, schedule, rep, ranked=("RB", "TE")):
+    """The expert-rank history, for the positions that read it (`ranked`; none: None, nothing is loaded)."""
+    if not ranked:
+        return None
     try:
         if ecr_fn is not None:
             return ecr_fn()
@@ -932,8 +941,8 @@ def _ecr(ecr_fn, schedule, rep):
         return ecr_hist.provider(CACHE, schedule=schedule)
     except Exception as e:  # noqa: BLE001  (then every row takes the rank-free recipe)
         rep.note(f"expert-rank history unavailable: {type(e).__name__}: {e}")
-        rep.warn("RB and TE numbers this week use the new model without the experts' weekly rankings: the "
-                 "rankings couldn't be read.")
+        rep.warn(f"{_names(ranked)} numbers this week use the new model without the experts' weekly rankings: the "
+                 f"rankings couldn't be read.")
         return None
 
 
@@ -1053,7 +1062,7 @@ def _full(U, season, wk, now, locked_teams, mv, pv, nv, sleeper_players, live, o
             rep.note(f"{p} not loaded (file_mismatch): {len(miss)} export columns are not in the rows' column list: "
                      f"{miss[:5]}")
             del models[p]
-    ecr = _ecr(ecr_fn, schedule, rep) if any(p in models and p in ("RB", "TE") for p in on) else None
+    ecr = _ecr(ecr_fn, schedule, rep, _ranked_pos(models, on))
     t = time.time()
     scored = _score(rows, models, ecr, _champs(mv, pv, nv), rank_time(now, ecr, live), KINDS, rep, wk)
     for p in on:
@@ -1100,7 +1109,7 @@ def _refresh_fast(U, season, wk, now, locked_teams, mv, pv, sleeper_players, on,
             miss = missing_cols(models[p], set(first[0])) if first else []
             if miss:
                 raise Unavailable(f"{p}: rebuilt rows lack {len(miss)} export columns, e.g. {miss[:5]}", "no_rows")
-        ecr = _ecr(ecr_fn, schedule, rep) if any(p in models and p in ("RB", "TE") for p in on) else None
+        ecr = _ecr(ecr_fn, schedule, rep, _ranked_pos(models, on))
         scored = _score(rows, models, ecr, _champs(mv, pv, {}), rank_time(now, ecr, True), ("this", "neutral"), rep,
                         wk)
         for kind in ("this", "neutral"):

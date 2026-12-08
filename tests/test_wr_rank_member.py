@@ -282,6 +282,48 @@ class Board(Base):
         c_mv = self.run_apply(ranks=ecr_wr(2))[0]                    # and with no member, fresh ranks change nothing
         self.assertEqual(self.wr(c_mv), self.wr(b_mv))
 
+    def test_wr_alone_on_still_reads_its_ranks(self):
+        """The rank history is loaded for every position whose export has the member, not only when RB or TE is on
+        (review, 8 Dec 2026: with RB and TE off or refused, WR's member was silently off)."""
+        only = {"RB": False, "WR": True, "TE": False}
+        out = self.run_apply(switch=only, ranks=ecr_wr(2))[0]
+        self.assertEqual({e["recipe"] for e in self.wr(out).values()}, {"R3+s"})
+        both = self.run_apply(ranks=ecr_wr(2))[0]
+        self.assertEqual(self.wr(out), self.wr(both))
+
+    def test_no_position_with_a_member_loads_no_ranks(self):
+        write_exports(self.root, which=("WR",))                      # today's export, no member
+
+        def boom():
+            raise AssertionError("ranks loaded for an export without the member")
+        out = BL.apply(None, S, W, NOW, set(), values(), {}, values(h=8.0), live=True, cache_dir=self.cache,
+                       switch={"RB": False, "WR": True, "TE": False}, rows_fn=rows_for, ecr_fn=boom,
+                       positions=dict(POS_OF))
+        self.assertEqual({e["recipe"] for e in self.wr(out[0]).values()}, {"E4+s"})
+        self.assertEqual(out[3], [])
+
+    def test_unreadable_ranks_name_the_positions_that_read_them(self):
+        def broken():
+            raise OSError("no file")
+        out = BL.apply(None, S, W, NOW, set(), values(), {}, values(h=8.0), live=True, cache_dir=self.cache,
+                       switch={"RB": False, "WR": True, "TE": False}, rows_fn=rows_for, ecr_fn=broken,
+                       positions=dict(POS_OF))
+        self.assertEqual({e["recipe"] for e in self.wr(out[0]).values()}, {"E4+s"})
+        self.assertTrue(any(w.startswith("WR numbers this week use the new model without the experts'")
+                            for w in out[3]), out[3])
+
+    def test_a_fast_build_serves_the_full_builds_wr_number(self):
+        """Fast and full builds agree: the same gate and weight, fresh scrape or stale."""
+        for days, recipe in ((2, "R3+s"), (6, "E4+s")):
+            full = self.run_apply(ranks=ecr_wr(days))[0]             # the full build writes the copy
+            rows = rows_for()
+            fast, _, _, warn, summ = self.run_apply(fast=True, now=NOW + timedelta(hours=5), ranks=ecr_wr(days),
+                                                    fast_fn=lambda: {"this": rows["this"], "neutral": rows["neutral"]})
+            self.assertEqual(warn, [])
+            self.assertTrue(summ["fast_rows"])
+            self.assertEqual({e["recipe"] for e in self.wr(fast).values()}, {recipe})
+            self.assertEqual(self.wr(fast), self.wr(full))
+
 
 def _wf(d, pos, series):
     st = {"format": 1, "pos": pos, "series": {}, "weeks": {f"2026|{w}": ({"series": list(series)} if series is not None else {})
