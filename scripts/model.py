@@ -2555,9 +2555,10 @@ def injury_words(p: dict) -> str:
 
 
 def _doubt_word(b: dict) -> str:
-    """Beside the number of a sub in doubt himself: his listing, or his chance when the listing is
-    left over from the game he was hurt in (hurt_pending: "Out" would read as ruled out)."""
-    return to_play(b["p_play"]) if hurt_pending(b) else str(b["injury"]["status"])
+    """Beside the name of a sub in doubt himself: his listing, or "in doubt" when the listing is left
+    over from the game he was hurt in (hurt_pending: "Out" would read as ruled out). Never a number:
+    an auto-sub line carries none but its deadline (owner, 5 Dec 2026; tests/smoke.mjs)."""
+    return "in doubt" if hurt_pending(b) else str(b["injury"]["status"])
 
 
 HEALTHY = "healthy"   # the one word for a player's number if he plays, wherever a text needs that number
