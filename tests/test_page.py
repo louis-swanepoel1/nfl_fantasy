@@ -1212,7 +1212,8 @@ class Page(unittest.TestCase):
         html = (ROOT / "index.html").read_text()
         self.assertEqual(html.count(old), 1)
         out = self.run_smoke(self.played_board(), "effects after kickoff (broken)", {"noLeague": True},
-                             page=lambda h: h.replace(old, "const chips = ((p.adjustments || []))"))
+                             page=lambda h: h.replace(old, "const chips = ((p.adjustments || []))").replace(
+                                 '${done ? "" : adjLine(p) + qbMatchup', '${false ? "" : adjLine(p) + qbMatchup'))
         self.assertNotEqual(out.returncode, 0)
         self.assertRegex(out.stderr + out.stdout, r"still shows effect chips")
 
@@ -1509,15 +1510,15 @@ class Page(unittest.TestCase):
                      "#late-swap": ["Auto-subs", "is locked in as"]},
             "notext": {f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["Auto-sub for"],
                        f'#compare details.row[data-pid="{q["id"]}"] .slotline': ["(8.0)"]}})
-        # He has kicked off since the build: his row is his own number, and so is what the total counts.
+        # He has kicked off since the build with no score yet: a dash, and the total counts him 0 (week timing D2: never the projection).
         b, q, sub = self.slot_board("TE", "TE")
         b["generated_at"] = iso(now - timedelta(hours=2))
         q["kickoff_utc"] = iso(now - timedelta(hours=1))
         b["late_swap"][0]["kickoff_utc"] = q["kickoff_utc"]
         P = {p["id"]: p for p in b["players"]}
-        total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"])
+        total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != q["id"])
         self.render(b, "rows add up (starter kicked off)", {
-            "text": {"#grp-start": [f"{total:.1f} pts"], f'#compare details.row[data-pid="{q["id"]}"] > summary': ["5.1"]},
+            "text": {"#grp-start": [f"{total:.1f} pts"], f'#compare details.row[data-pid="{q["id"]}"] > summary': ["–"]},
             "count": {"#compare .slotline": 0},
             "notext": {"#compare": ["alone", "Auto-sub"]}})
         # A game under way: the row is what he has scored so far, and that is what the total counts.
@@ -1525,7 +1526,7 @@ class Page(unittest.TestCase):
         b["generated_at"] = iso(now)
         P = {p["id"]: p for p in b["players"]}
         live = P[next(l["player_id"] for l in b["lineup"] if l["slot"] == "RB")]
-        live.update(locked=True, game_state="live", actual_pts=4.26)
+        live.update(locked=True, game_state="live", actual_pts=4.26, kickoff_utc=iso(now - timedelta(hours=1)))   # under way by the clock too
         total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != live["id"]) + 4.3
         self.render(b, "rows add up (live game)", {
             "text": {"#grp-start": [f"{total:.1f} pts"], f'#compare details.row[data-pid="{live["id"]}"] > summary': ["4.3", "Live"]}})
@@ -1870,7 +1871,7 @@ class Page(unittest.TestCase):
         last = lambda p: p["name"].split()[-1]  # noqa: E731
         b["suggestions"] = {"week": [
             {"text": f"Check news on {last(since)} before his lock", "why": "30% to play.", "priority": 2, "kind": "risk",
-             "players": [since["id"]]},
+             "players": [since["id"]], "expires_utc": since["kickoff_utc"]},
             {"text": "Coin flip vs Rivals: 50% to win", "why": "Even.", "priority": 3, "kind": "matchup"}]}
         # QB changes: a team whose game kicked off since the build drops out of the alert (29 Nov: Warren,
         # McConkey and Stribling still listed under QB changes after their games had started).
@@ -1937,7 +1938,7 @@ class Page(unittest.TestCase):
         b = self.waivers_kicked_board()
         for name, old, new in (
                 ("kickoff check", "const koGone = ko => !!ko && playedP({ kickoff_utc: ko });", "const koGone = ko => false;"),
-                ("suggestion deadline", 'if ("kickoff_utc" in x) return', 'if (false) return')):
+                ("suggestion deadline", "at > nowMs() || at <= BUILT) return x;", "true) return x;")):
             out = self.run_smoke(b, f"waivers after kickoff, broken {name}", self.WAIVERS_KICKED,
                                  page=lambda h, o=old, n=new: h.replace(o, n))
             self.assertNotEqual(out.returncode, 0, f"breaking the {name} went unnoticed")
@@ -2010,7 +2011,7 @@ class Page(unittest.TestCase):
         players' kickoffs (the drop) is dropped, and the smoke's expected list says it should show."""
         b = self.drop_kicked_board()
         out = self.run_smoke(b, "waiver claim judged by its drop, broken", {},
-                             page=lambda h: h.replace('if ("kickoff_utc" in x) return', 'if (false) return'))
+                             page=lambda h: h.replace("at > nowMs() || at <= BUILT) return x;", "true) return x;"))
         self.assertNotEqual(out.returncode, 0, "a waiver claim hidden on its drop's kickoff went unnoticed")
         self.assertIn("Suggestions shows", out.stderr + out.stdout)
 
