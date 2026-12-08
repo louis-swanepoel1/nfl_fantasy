@@ -1618,7 +1618,7 @@ class Page(unittest.TestCase):
                                                       r"closed bar has its median at 0\.0, not 7\.4 \(his range if he plays\)"),
         "the opened bar left on the whole week": (("${rangeBar(rangeOf(p), Math.max(1, +(rangeOf(p)?.p90) || 1) * 1.05)}", "${rangeBar(p.range, Math.max(1, +(p.range?.p90) || 1) * 1.05)}"),
                                                   r"opened bar has its median at 0\.0, not 7\.4"),
-        "a total of healthy numbers": (("s + rowPts(P[l.player_id], true), 0);\n  const sumMark", "s + (+shownPts(P[l.player_id]) || 0), 0);\n  const sumMark"),
+        "a total of healthy numbers": (("s + rowPts(P[l.player_id], true), 0);", "s + (+shownPts(P[l.player_id]) || 0), 0);"),
                                        r"starters' expected points add to [\d.]+ but the Starters total says"),
         "a total without its mark": (("pts${sumMark}</span>", "pts</span>"), r"lacks the mark that it counts a starter in doubt at his chance"),
         "the mark on every total": (("&& isNum(P[l.player_id].exp_pts)) ? AST_SUM : \"\";", "&& isNum(P[l.player_id].exp_pts)) || true ? AST_SUM : \"\";"), None),
