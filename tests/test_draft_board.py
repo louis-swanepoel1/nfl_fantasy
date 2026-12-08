@@ -234,28 +234,30 @@ class DraftRank(unittest.TestCase):
 
     def test_replacement_follows_the_lineup(self):
         pool = {k: (v["pos"], v["proj_pts"]) for k, v in self.pool().items()}
-        one = DB.replacement_levels(["QB", "RB", "WR", "TE", "FLEX"], 2, pool)
-        two = DB.replacement_levels(["QB", "RB", "RB", "WR", "TE", "FLEX"], 2, pool)
-        self.assertEqual(one["QB"], 0.0)                 # 2 teams x 1 QB: both QBs start, none left
-        self.assertGreater(one["RB"], 0)
-        # a second RB slot starts two more backs: replacement drops
+        one = DB.replacement_levels(["QB", "RB", "WR", "TE", "FLEX"], 1, pool)
+        two = DB.replacement_levels(["QB", "RB", "RB", "RB", "WR", "TE", "FLEX"], 1, pool)
+        self.assertEqual(one["QB"], 190)                 # 1 team x 1 QB: QB2 is the first left
+        self.assertEqual(one["RB"], 200)                 # RB1 starts, FLEX takes RB2 (280 > WR2 250)
+        # a second RB slot starts one more back: replacement drops
         self.assertLess(two["RB"], one["RB"])
         # no slot at all for a position: nobody starts it, the best he is worth is the best player
         self.assertEqual(DB.replacement_levels(["RB"], 2, {"a": ("RB", 10.0), "b": ("WR", 99.0)})["WR"], 99.0)
 
     def test_ranks_change_with_the_lineup(self):
-        a = _board(self.pool(), ["QB", "RB", "WR", "TE", "FLEX"], 2)
-        b = _board(self.pool(), ["QB", "RB", "RB", "RB", "WR", "TE"], 2)
-        self.assertNotEqual([a[k]["rank"] for k in sorted(a)], [b[k]["rank"] for k in sorted(b)])
+        a = _board(self.pool(), ["QB", "RB", "WR", "TE", "FLEX"], 1)
+        b = _board(self.pool(), ["QB", "RB", "RB", "RB", "WR", "TE"], 1)
+        self.assertGreater(a["rb2"]["rank"], a["te0"]["rank"])
+        self.assertLess(b["rb2"]["rank"], b["te0"]["rank"])         # b: both 10, rb2 has more points
         # more RB slots lower the RB replacement, so RB3 (200) is worth more against it
         self.assertGreater(b["rb2"]["vor"], a["rb2"]["vor"])
 
     def test_vor_orders_not_par(self):
-        v = _board(self.pool(), ["QB", "RB", "WR", "TE", "FLEX"], 2)
+        v = _board(self.pool(), ["QB", "RB", "WR", "TE", "FLEX"], 1)
         # par floors at 0 for several of these; vor still orders them by points over replacement
         order = sorted(v, key=lambda k: v[k]["rank"])
         self.assertEqual([k for k in order if k not in ("k0", "d0")],
-                         sorted((k for k in v if k not in ("k0", "d0")), key=lambda k: -v[k]["vor"]))
+                         sorted((k for k in v if k not in ("k0", "d0")),
+                                key=lambda k: (-v[k]["vor"], -v[k]["proj_pts"], k)))
         self.assertEqual(v["rb0"]["rank"], 1 + sum(v[k]["vor"] > v["rb0"]["vor"] for k in v if k not in ("k0", "d0")))
 
     def test_kicker_and_defense_last(self):
