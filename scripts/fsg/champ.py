@@ -125,7 +125,7 @@ QB_NEVER = frozenset({"vol"})   # fill-chain fields the matrix never makes on a 
 
 
 def _needs(pos: str) -> list:
-    out, todo = [], list(OM.FEATURES.get(pos, ()))
+    out, todo = [], list(OM.rank_free(pos))   # never the expert ranks (NEEDS): the store bans them
     if pos in OM.QB_LAYER_POS:
         todo.append("qb_good_delta")
     if pos == "QB":

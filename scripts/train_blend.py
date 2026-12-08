@@ -153,7 +153,7 @@ class Inputs:
     def legacy(self):
         if self._legacy is None:
             import own_model as OM
-            self._legacy = E.legacy_values(self.M, sorted(set(self.M.legacy) | set(OM.FEATURES[self.pos]) | {"qb_own"}))
+            self._legacy = E.legacy_values(self.M, sorted(set(self.M.legacy) | set(OM.rank_free(self.pos)) | {"qb_own"}))
         return self._legacy
 
     def ranks(self):
@@ -639,7 +639,7 @@ def fit_champ(I, s, w):
     V, _ = I.legacy()
     pos = M.pos
     tr = M.before(s, w)
-    names = OM.FEATURES[pos]
+    names = OM.rank_free(pos)     # the store holds no rank column: the rank-free model (own_model.rank_free)
     X = np.column_stack([V[n][tr] for n in names])
     y = M.y[tr]
     wt = D.ramp_weights(M.season[tr], M.week[tr], s)
