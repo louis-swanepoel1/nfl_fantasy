@@ -942,7 +942,9 @@ def col_values(I, c):
     if c in BM.RANK_COLS[I.pos]:
         Rr, rcols = I.ranks()
         if c in rcols:
-            return np.where(I.served_rank(), Rr[:, rcols.index(c)].astype(float), np.nan)
+            v = Rr[:, rcols.index(c)].astype(float)
+            # a gate-closed row carries no rank, as the live rows (blend_model.add_ranks) and hist_rows
+            return np.where(I.fresh(), v, np.nan) if I.pos in RANK_WEIGHT else v
     j = M.ci.get(c)
     return None if j is None else M.X[:, j].astype(float)
 
