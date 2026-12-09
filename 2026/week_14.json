@@ -4,14 +4,16 @@
   "kdef_advice": {
    "defense": [
     {
-     "kind": "hold",
-     "streamed": "CHI",
-     "text": "No stream of Bears at DEF: only +1.4 this week over Browns, the switch claimed above it"
+     "drop": "Caleb Douglas",
+     "gain_week": 4.8,
+     "kind": "stream",
+     "player_id": "CHI",
+     "text": "Stream Bears: 11.3 vs 6.5 for Chiefs (the switch above); drop Caleb Douglas"
     },
     {
      "kind": "pivot",
-     "player_id": "CLE",
-     "text": "Switch to Browns: 9.5 vs 8.7 a week rest of season"
+     "player_id": "KC",
+     "text": "Switch to Chiefs: 9.8 vs 8.8 a week rest of season"
     }
    ],
    "kicker": [
@@ -67,11 +69,11 @@
    }
   ],
   "matchup": {
-   "beat_median_prob": 0.3695,
-   "my_mean": 102.1,
+   "beat_median_prob": 0.3285,
+   "my_mean": 103.5,
    "opponent": "We will we will Brock you",
-   "their_mean": 119.4,
-   "win_prob": 0.3155
+   "their_mean": 120.8,
+   "win_prob": 0.3157
   },
   "model": {
    "choice": {
@@ -83,55 +85,67 @@
     "WR": "all"
    }
   },
-  "published_at": "2026-12-08T15:28:54Z",
+  "published_at": "2026-12-09T01:52:22Z",
   "waiver_targets": [
-   {
-    "bid": 1,
-    "drop": "Caleb Douglas",
-    "gain": 1.2,
-    "likely": 3,
-    "name": "Rashid Shaheed",
-    "player_id": "8676",
-    "pos": "WR",
-    "ros": 9.81,
-    "sleeper_pts": 6.6,
-    "this_week": 9.4
-   },
    {
     "bid": 0,
     "drop": "Caleb Douglas",
-    "gain": 0.9,
+    "gain": 0.6,
     "likely": 6,
     "name": "Woody Marks",
     "player_id": "12474",
     "pos": "RB",
-    "ros": 9.52,
-    "sleeper_pts": 8.5,
+    "ros": 9.55,
+    "sleeper_pts": 8.3,
     "this_week": 9.1
    },
    {
     "bid": 0,
     "drop": "Caleb Douglas",
-    "gain": 0.9,
+    "gain": 0.7,
+    "likely": 3,
+    "name": "Rashid Shaheed",
+    "player_id": "8676",
+    "pos": "WR",
+    "ros": 9.64,
+    "sleeper_pts": 6.2,
+    "this_week": 9.1
+   },
+   {
+    "bid": 0,
+    "drop": "Chig Okonkwo",
+    "gain": 1.1,
+    "likely": 9,
+    "name": "Justice Hill",
+    "player_id": "5995",
+    "pos": "RB",
+    "ros": 9.22,
+    "sleeper_pts": 5.9,
+    "this_week": 8.3
+   },
+   {
+    "bid": 0,
+    "drop": "Chig Okonkwo",
+    "gain": 1.0,
     "likely": 2,
     "name": "Keenan Allen",
     "player_id": "1479",
     "pos": "WR",
-    "ros": 9.53,
-    "sleeper_pts": 6.3,
+    "ros": 9.12,
+    "sleeper_pts": 8.1,
     "this_week": 6.0
    },
    {
     "bid": 0,
-    "drop": "Caleb Douglas",
-    "gain": 0.6,
+    "drop": "Chig Okonkwo",
+    "gain": 1.0,
     "likely": 2,
     "name": "Pat Bryant",
     "player_id": "12492",
     "pos": "WR",
-    "ros": 9.13,
-    "sleeper_pts": 10.5,
-    "this_week": 7.8
+    "ros": 9.15,
+    "sleeper_pts": 10.4,
+    "this_week": 7.9
    },
    {
     "bid": 0,
@@ -141,9 +155,21 @@
     "name": "Xavier Hutchinson",
     "player_id": "10218",
     "pos": "WR",
-    "ros": 8.96,
-    "sleeper_pts": 5.7,
-    "this_week": 7.4
+    "ros": 8.99,
+    "sleeper_pts": 7.1,
+    "this_week": 7.7
+   },
+   {
+    "bid": 0,
+    "drop": "Chig Okonkwo",
+    "gain": 0.7,
+    "likely": 2,
+    "name": "Adonai Mitchell",
+    "player_id": "11625",
+    "pos": "WR",
+    "ros": 8.82,
+    "sleeper_pts": 8.3,
+    "this_week": 8.0
    },
    {
     "bid": 0,
@@ -153,21 +179,21 @@
     "name": "Devaughn Vele",
     "player_id": "11834",
     "pos": "WR",
-    "ros": 8.73,
-    "sleeper_pts": 8.5,
-    "this_week": 7.3
+    "ros": 8.84,
+    "sleeper_pts": 8.3,
+    "this_week": 7.4
    },
    {
     "bid": 0,
     "drop": "Chig Okonkwo",
-    "gain": 0.6,
-    "likely": 9,
-    "name": "Justice Hill",
-    "player_id": "5995",
+    "gain": 0.7,
+    "likely": 4,
+    "name": "Emanuel Wilson",
+    "player_id": "11435",
     "pos": "RB",
-    "ros": 8.67,
-    "sleeper_pts": 7.6,
-    "this_week": 8.1
+    "ros": 8.76,
+    "sleeper_pts": 6.3,
+    "this_week": 9.3
    },
    {
     "bid": 0,
@@ -180,22 +206,10 @@
     "ros": 8.43,
     "sleeper_pts": null,
     "this_week": null
-   },
-   {
-    "bid": 0,
-    "drop": "Chig Okonkwo",
-    "gain": 0.5,
-    "likely": 4,
-    "name": "Emanuel Wilson",
-    "player_id": "11435",
-    "pos": "RB",
-    "ros": 8.61,
-    "sleeper_pts": 3.9,
-    "this_week": 9.1
    }
   ]
  },
- "last_build": "2026-12-08T15:28:54Z",
+ "last_build": "2026-12-09T01:52:22Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -215,14 +229,14 @@
      {
       "factor": "implied",
       "label": "Team implied points",
-      "points": 4.83,
-      "value": 31.5
+      "points": 4.57,
+      "value": 31.0
      },
      {
       "factor": "om_k_imp2",
       "label": "Team implied points, squared",
-      "points": -4.41,
-      "value": 992.25
+      "points": -4.12,
+      "value": 961.0
      },
      {
       "factor": "wind",
@@ -234,7 +248,7 @@
       "factor": "model",
       "label": "Our K/DEF model",
       "points": 0.13,
-      "value": 9.57
+      "value": 9.5
      },
      {
       "factor": "dome",
@@ -265,7 +279,7 @@
    "own_pts": 9.0,
    "p_play": 0.964,
    "pos": "K",
-   "published_at": "2026-12-08T15:28:54Z",
+   "published_at": "2026-12-09T01:52:22Z",
    "range": {
     "p10": 1.4,
     "p25": 4.9,
@@ -277,14 +291,14 @@
    "slot": "K",
    "suggested": "start",
    "team": "DET",
-   "vol_pts": 9.6
+   "vol_pts": 9.5
   },
   "11560": {
    "adjustments": [
     {
      "detail": "likely blowout, total 43.5, favoured by 16.5",
      "label": "Game script",
-     "pct": 10.7,
+     "pct": 10.6,
      "points": 1.9
     },
     {
@@ -296,14 +310,14 @@
     {
      "detail": "wind 17 mph",
      "label": "Weather",
-     "pct": -5.7,
+     "pct": -5.4,
      "points": -1.2,
-     "wind_dir_deg": 96
+     "wind_dir_deg": 106
     }
    ],
    "exp_pts": 12.5,
    "frozen": false,
-   "healthy_pts": 20.2,
+   "healthy_pts": 20.3,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "matrix": {
     "factors": [
@@ -322,8 +336,8 @@
      {
       "factor": "wind",
       "label": "Wind (mph)",
-      "points": -1.22,
-      "value": 17.3
+      "points": -1.16,
+      "value": 16.7
      },
      {
       "factor": "implied",
@@ -394,31 +408,31 @@
     ],
     "intercept": 15.66
    },
-   "mean_pts": 20.4,
+   "mean_pts": 20.5,
    "name": "Caleb Williams",
    "opp": "MIA",
    "own_fit": "mean_shift",
    "own_model": true,
-   "own_pts": 20.2,
+   "own_pts": 20.3,
    "p_play": 0.618,
    "pos": "QB",
-   "published_at": "2026-12-08T15:28:54Z",
+   "published_at": "2026-12-09T01:52:22Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
     "p50": 11.5,
     "p75": 24.0,
-    "p90": 32.6,
+    "p90": 32.7,
     "p_zero": 0.382,
     "plays": {
-     "p10": 7.2,
-     "p25": 13.4,
-     "p50": 20.2,
-     "p75": 28.3,
-     "p90": 35.6
+     "p10": 7.3,
+     "p25": 13.5,
+     "p50": 20.3,
+     "p75": 28.4,
+     "p90": 35.7
     }
    },
-   "sleeper_pts": 22.9,
+   "sleeper_pts": 21.9,
    "slot": "BN",
    "suggested": "start",
    "team": "CHI",
@@ -454,9 +468,9 @@
     {
      "detail": "wind 9 mph",
      "label": "Weather",
-     "pct": -2.3,
+     "pct": -2.5,
      "points": -0.4,
-     "wind_dir_deg": 199
+     "wind_dir_deg": 191
     }
    ],
    "exp_pts": 6.0,
@@ -486,8 +500,8 @@
      {
       "factor": "wind",
       "label": "Wind (mph)",
-      "points": -0.36,
-      "value": 9.0
+      "points": -0.39,
+      "value": 9.3
      },
      {
       "factor": "implied",
@@ -499,7 +513,7 @@
       "factor": "li",
       "label": "Team implied vs week average (log)",
       "points": -0.16,
-      "value": -0.05
+      "value": -0.04
      },
      {
       "factor": "opp_allowed",
@@ -552,7 +566,7 @@
     ],
     "intercept": 15.66
    },
-   "mean_pts": 15.8,
+   "mean_pts": 15.7,
    "name": "Jayden Daniels",
    "opp": "HOU",
    "own_fit": "mean_shift",
@@ -560,23 +574,23 @@
    "own_pts": 15.1,
    "p_play": 0.3956,
    "pos": "QB",
-   "published_at": "2026-12-08T15:28:54Z",
+   "published_at": "2026-12-09T01:52:22Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
     "p50": 0.0,
-    "p75": 11.8,
-    "p90": 21.9,
+    "p75": 11.6,
+    "p90": 21.8,
     "p_zero": 0.604,
     "plays": {
-     "p10": 3.5,
-     "p25": 7.9,
+     "p10": 3.4,
+     "p25": 7.8,
      "p50": 15.1,
-     "p75": 22.0,
-     "p90": 29.5
+     "p75": 21.9,
+     "p90": 29.3
     }
    },
-   "sleeper_pts": 17.9,
+   "sleeper_pts": 17.2,
    "slot": "QB",
    "suggested": "bench",
    "team": "WAS",
@@ -587,7 +601,7 @@
     {
      "detail": "likely blowout, total 43.5, favoured by 16.5",
      "label": "Game script",
-     "pct": -1.2,
+     "pct": -1.1,
      "points": -0.1
     },
     {
@@ -600,20 +614,20 @@
        "status": "Out"
       }
      ],
-     "pct": 3.6,
+     "pct": 3.4,
      "points": 0.4
     },
     {
      "detail": "wind 17 mph",
      "label": "Weather",
-     "pct": -3.9,
+     "pct": -3.6,
      "points": -0.5,
-     "wind_dir_deg": 96
+     "wind_dir_deg": 106
     }
    ],
-   "exp_pts": 11.9,
+   "exp_pts": 12.4,
    "frozen": false,
-   "healthy_pts": 11.9,
+   "healthy_pts": 12.4,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "lean": 0.2778,
    "matrix": {
@@ -709,16 +723,16 @@
       "value": 16.5
      },
      {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": -0.49,
-      "value": 17.3
-     },
-     {
       "factor": "om_ppg_prev",
       "label": "Points a game last season",
       "points": -0.48,
       "value": 12.17
+     },
+     {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": -0.47,
+      "value": 16.7
      },
      {
       "factor": "implied",
@@ -951,8 +965,8 @@
     ],
     "intercept": 6.52
    },
-   "mean_pts": 12.5,
-   "median_raw": 11.9,
+   "mean_pts": 13.0,
+   "median_raw": 12.62,
    "name": "Rome Odunze",
    "opp": "MIA",
    "own_fit": "median",
@@ -960,16 +974,16 @@
    "own_pts": 11.9,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-08T15:28:54Z",
+   "published_at": "2026-12-09T01:52:22Z",
    "range": {
-    "p10": 3.3,
-    "p25": 6.5,
-    "p50": 11.9,
-    "p75": 16.9,
-    "p90": 22.7
+    "p10": 3.6,
+    "p25": 6.8,
+    "p50": 12.4,
+    "p75": 17.5,
+    "p90": 23.3
    },
    "recipe": "E4+s",
-   "sleeper_pts": 14.6,
+   "sleeper_pts": 14.2,
    "slot": "WR",
    "suggested": "start",
    "team": "CHI",
@@ -987,19 +1001,19 @@
        "status": "Out"
       }
      ],
-     "pct": 4.8,
+     "pct": 4.6,
      "points": 0.4
     },
     {
      "detail": "wind 0 mph",
      "label": "Weather",
-     "pct": 2.7,
+     "pct": 2.6,
      "points": 0.2
     }
    ],
-   "exp_pts": 9.2,
+   "exp_pts": 9.6,
    "frozen": false,
-   "healthy_pts": 9.2,
+   "healthy_pts": 9.6,
    "kickoff_utc": "2026-12-13T21:05:00Z",
    "lean": 0.0,
    "matrix": {
@@ -1073,14 +1087,14 @@
      {
       "factor": "om_xpts_imp_cq",
       "label": "om_xpts_imp_cq",
-      "points": 0.35,
-      "value": 8.42
+      "points": 0.38,
+      "value": 8.53
      },
      {
       "factor": "opp_x_imp",
       "label": "Opportunity share x team implied points",
-      "points": 0.32,
-      "value": 2.66
+      "points": 0.33,
+      "value": 2.69
      },
      {
       "factor": "vacated",
@@ -1113,22 +1127,16 @@
       "value": 0.0
      },
      {
+      "factor": "snap_x_imp",
+      "label": "Snap share x team implied points",
+      "points": 0.23,
+      "value": 16.35
+     },
+     {
       "factor": "xfp",
       "label": "Expected fantasy points (usage)",
       "points": -0.21,
       "value": 11.95
-     },
-     {
-      "factor": "snap_x_imp",
-      "label": "Snap share x team implied points",
-      "points": 0.21,
-      "value": 16.15
-     },
-     {
-      "factor": "implied",
-      "label": "Team implied points",
-      "points": 0.14,
-      "value": 20.0
      },
      {
       "factor": "om_g",
@@ -1143,16 +1151,16 @@
       "value": 6.75
      },
      {
+      "factor": "implied",
+      "label": "Team implied points",
+      "points": 0.12,
+      "value": 20.25
+     },
+     {
       "factor": "gl",
       "label": "Goal-line touches/game",
       "points": -0.11,
       "value": 0.0
-     },
-     {
-      "factor": "spread",
-      "label": "Spread (+ = favoured)",
-      "points": 0.11,
-      "value": -3.5
      },
      {
       "factor": "om_t_pass_rate",
@@ -1161,10 +1169,10 @@
       "value": 0.0
      },
      {
-      "factor": "li",
-      "label": "Team implied vs week average (log)",
-      "points": -0.09,
-      "value": -0.09
+      "factor": "spread",
+      "label": "Spread (+ = favoured)",
+      "points": 0.09,
+      "value": -3.0
      },
      {
       "factor": "om_rookie",
@@ -1219,6 +1227,12 @@
       "label": "Rush yards after contact/carry",
       "points": -0.07,
       "value": 0.0
+     },
+     {
+      "factor": "li",
+      "label": "Team implied vs week average (log)",
+      "points": -0.07,
+      "value": -0.08
      },
      {
       "factor": "broken",
@@ -1337,8 +1351,8 @@
     ],
     "intercept": 6.52
    },
-   "mean_pts": 11.0,
-   "median_raw": 9.16,
+   "mean_pts": 11.4,
+   "median_raw": 9.59,
    "name": "Ladd McConkey",
    "opp": "LV",
    "own_fit": "median",
@@ -1346,16 +1360,16 @@
    "own_pts": 10.7,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-08T15:28:54Z",
+   "published_at": "2026-12-09T01:52:22Z",
    "range": {
-    "p10": 2.7,
-    "p25": 5.4,
-    "p50": 9.2,
-    "p75": 15.0,
-    "p90": 20.7
+    "p10": 2.8,
+    "p25": 5.7,
+    "p50": 9.6,
+    "p75": 15.5,
+    "p90": 21.2
    },
    "recipe": "E4+s",
-   "sleeper_pts": 12.7,
+   "sleeper_pts": 13.8,
    "slot": "FLEX",
    "suggested": "start",
    "team": "LAC",
@@ -1364,15 +1378,15 @@
   "12518": {
    "adjustments": [
     {
-     "detail": "total 41.5, underdog by 3",
+     "detail": "total 41.5, underdog by 2.5",
      "label": "Game script",
-     "pct": 1.5,
+     "pct": 1.4,
      "points": 0.1
     }
    ],
-   "exp_pts": 6.1,
+   "exp_pts": 5.7,
    "frozen": false,
-   "healthy_pts": 6.1,
+   "healthy_pts": 5.7,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "lean": 0.0,
    "matrix": {
@@ -1416,8 +1430,8 @@
      {
       "factor": "opp_x_imp",
       "label": "Opportunity share x team implied points",
-      "points": 0.55,
-      "value": 2.26
+      "points": 0.56,
+      "value": 2.29
      },
      {
       "factor": "om_lead",
@@ -1428,14 +1442,14 @@
      {
       "factor": "snap_x_imp",
       "label": "Snap share x team implied points",
-      "points": 0.36,
-      "value": 15.93
+      "points": 0.38,
+      "value": 16.14
      },
      {
       "factor": "om_xpts_imp_q",
       "label": "om_xpts_imp_q",
-      "points": 0.33,
-      "value": 7.47
+      "points": 0.34,
+      "value": 7.57
      },
      {
       "factor": "xfp",
@@ -1488,8 +1502,8 @@
      {
       "factor": "li",
       "label": "Team implied vs week average (log)",
-      "points": 0.1,
-      "value": -0.13
+      "points": 0.09,
+      "value": -0.12
      },
      {
       "factor": "depth1",
@@ -1502,6 +1516,12 @@
       "label": "Draft capital (log pick)",
       "points": 0.05,
       "value": 2.64
+     },
+     {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": -0.03,
+      "value": 9.1
      },
      {
       "factor": "om_td",
@@ -1555,13 +1575,7 @@
       "factor": "implied",
       "label": "Team implied points",
       "points": -0.01,
-      "value": 19.25
-     },
-     {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": -0.01,
-      "value": 7.5
+      "value": 19.5
      },
      {
       "factor": "cold",
@@ -1573,7 +1587,7 @@
       "factor": "spread",
       "label": "Spread (+ = favoured)",
       "points": -0.01,
-      "value": -3.0
+      "value": -2.5
      },
      {
       "factor": "opp_allowed",
@@ -1668,8 +1682,8 @@
     ],
     "intercept": 3.42
    },
-   "mean_pts": 9.6,
-   "median_raw": 6.14,
+   "mean_pts": 9.2,
+   "median_raw": 5.72,
    "name": "Tyler Warren",
    "opp": "PHI",
    "own_fit": "median",
@@ -1677,16 +1691,16 @@
    "own_pts": 4.5,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-08T15:28:54Z",
+   "published_at": "2026-12-09T01:52:22Z",
    "range": {
-    "p10": 1.7,
-    "p25": 3.9,
-    "p50": 6.1,
-    "p75": 12.9,
-    "p90": 18.8
+    "p10": 1.6,
+    "p25": 3.8,
+    "p50": 5.7,
+    "p75": 12.7,
+    "p90": 18.5
    },
    "recipe": "R3+s",
-   "sleeper_pts": 11.3,
+   "sleeper_pts": 10.9,
    "slot": "BN",
    "suggested": "bench",
    "team": "IND",
@@ -1710,20 +1724,20 @@
        "status": "IR"
       }
      ],
-     "pct": 3.7,
+     "pct": 3.6,
      "points": 0.3
     },
     {
      "detail": "wind 17 mph",
      "label": "Weather",
-     "pct": -5.3,
+     "pct": -4.9,
      "points": -0.5,
-     "wind_dir_deg": 96
+     "wind_dir_deg": 106
     }
    ],
-   "exp_pts": 8.6,
+   "exp_pts": 9.0,
    "frozen": false,
-   "healthy_pts": 8.6,
+   "healthy_pts": 9.0,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "lean": 0.3056,
    "matrix": {
@@ -1791,8 +1805,8 @@
      {
       "factor": "wind",
       "label": "Wind (mph)",
-      "points": -0.49,
-      "value": 17.3
+      "points": -0.47,
+      "value": 16.7
      },
      {
       "factor": "om_xpts_imp_cq",
@@ -2061,14 +2075,14 @@
      {
       "factor": "mate_doubt",
       "label": "Key teammate in doubt (chance-weighted)",
-      "points": 0.17,
+      "points": 0.18,
       "value": 0.72
      }
     ],
     "intercept": 6.52
    },
-   "mean_pts": 9.4,
-   "median_raw": 8.43,
+   "mean_pts": 9.8,
+   "median_raw": 8.95,
    "name": "Caleb Douglas",
    "opp": "CHI",
    "own_fit": "median",
@@ -2076,16 +2090,16 @@
    "own_pts": 8.7,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-08T15:28:54Z",
+   "published_at": "2026-12-09T01:52:22Z",
    "range": {
-    "p10": 1.5,
-    "p25": 4.2,
-    "p50": 8.6,
-    "p75": 12.9,
-    "p90": 18.7
+    "p10": 1.8,
+    "p25": 4.5,
+    "p50": 9.0,
+    "p75": 13.4,
+    "p90": 19.2
    },
    "recipe": "E4+s",
-   "sleeper_pts": 10.2,
+   "sleeper_pts": 9.9,
    "slot": "BN",
    "suggested": "bench",
    "team": "MIA",
@@ -2106,7 +2120,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-12-08T15:28:54Z",
+   "published_at": "2026-12-09T01:52:22Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -2132,13 +2146,20 @@
        "status": "Out"
       }
      ],
-     "pct": 4.4,
+     "pct": 4.1,
      "points": 0.6
+    },
+    {
+     "detail": "wind 9 mph",
+     "label": "Weather",
+     "pct": -0.9,
+     "points": -0.1,
+     "wind_dir_deg": 200
     }
    ],
-   "exp_pts": 13.7,
+   "exp_pts": 14.8,
    "frozen": false,
-   "healthy_pts": 13.7,
+   "healthy_pts": 14.8,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "lean": 0.0,
    "matrix": {
@@ -2182,14 +2203,14 @@
      {
       "factor": "om_xpts_imp_cq",
       "label": "om_xpts_imp_cq",
-      "points": 1.36,
-      "value": 12.31
+      "points": 1.33,
+      "value": 12.17
      },
      {
       "factor": "opp_x_imp",
       "label": "Opportunity share x team implied points",
-      "points": 1.27,
-      "value": 5.29
+      "points": 1.25,
+      "value": 5.23
      },
      {
       "factor": "om_ntd",
@@ -2264,16 +2285,16 @@
       "value": 0.0
      },
      {
-      "factor": "snap_x_imp",
-      "label": "Snap share x team implied points",
-      "points": 0.29,
-      "value": 17.08
-     },
-     {
       "factor": "om_td",
       "label": "Touchdowns a game (last 8)",
       "points": -0.28,
       "value": 0.55
+     },
+     {
+      "factor": "snap_x_imp",
+      "label": "Snap share x team implied points",
+      "points": 0.27,
+      "value": 16.89
      },
      {
       "factor": "om_ppg",
@@ -2288,16 +2309,16 @@
       "value": 0.27
      },
      {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": -0.15,
+      "value": 9.1
+     },
+     {
       "factor": "gl",
       "label": "Goal-line touches/game",
       "points": -0.11,
       "value": 0.0
-     },
-     {
-      "factor": "spread",
-      "label": "Spread (+ = favoured)",
-      "points": -0.09,
-      "value": 3.0
      },
      {
       "factor": "om_rookie",
@@ -2306,10 +2327,10 @@
       "value": 0.0
      },
      {
-      "factor": "wind",
-      "label": "Wind (mph)",
+      "factor": "spread",
+      "label": "Spread (+ = favoured)",
       "points": -0.08,
-      "value": 7.5
+      "value": 2.5
      },
      {
       "factor": "total",
@@ -2384,12 +2405,6 @@
       "value": 0.0
      },
      {
-      "factor": "li",
-      "label": "Team implied vs week average (log)",
-      "points": 0.03,
-      "value": 0.01
-     },
-     {
       "factor": "om_t_pass_rate_x",
       "label": "om_t_pass_rate_x",
       "points": 0.03,
@@ -2399,6 +2414,18 @@
       "factor": "nw_r_inj_shr",
       "label": "Back from injury x his level",
       "points": 0.03,
+      "value": 0.0
+     },
+     {
+      "factor": "implied",
+      "label": "Team implied points",
+      "points": 0.02,
+      "value": 22.0
+     },
+     {
+      "factor": "li",
+      "label": "Team implied vs week average (log)",
+      "points": 0.02,
       "value": 0.0
      },
      {
@@ -2418,12 +2445,6 @@
       "label": "Back from an injury absence (report or reserve list)",
       "points": -0.02,
       "value": 0.0
-     },
-     {
-      "factor": "implied",
-      "label": "Team implied points",
-      "points": 0.01,
-      "value": 22.25
      },
      {
       "factor": "coach",
@@ -2476,25 +2497,25 @@
     ],
     "intercept": 6.52
    },
-   "mean_pts": 14.1,
-   "median_raw": 13.65,
+   "mean_pts": 15.1,
+   "median_raw": 14.76,
    "name": "DeVonta Smith",
    "opp": "IND",
    "own_fit": "median",
    "own_model": "blend",
-   "own_pts": 14.9,
+   "own_pts": 14.8,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-08T15:28:54Z",
+   "published_at": "2026-12-09T01:52:22Z",
    "range": {
-    "p10": 4.0,
-    "p25": 7.6,
-    "p50": 13.7,
-    "p75": 18.9,
-    "p90": 25.2
+    "p10": 4.5,
+    "p25": 8.2,
+    "p50": 14.8,
+    "p75": 20.2,
+    "p90": 27.4
    },
    "recipe": "E4+s",
-   "sleeper_pts": 15.5,
+   "sleeper_pts": 15.4,
    "slot": "FLEX",
    "suggested": "start",
    "team": "PHI",
@@ -2862,8 +2883,8 @@
      {
       "factor": "wind",
       "label": "Wind (mph)",
-      "points": -0.0,
-      "value": 5.0
+      "points": 0.0,
+      "value": 6.4
      },
      {
       "factor": "om_rookie",
@@ -2887,7 +2908,7 @@
     "intercept": 7.51
    },
    "mean_pts": 11.5,
-   "median_raw": 10.29,
+   "median_raw": 10.28,
    "name": "Travis Etienne Jr.",
    "opp": "CAR",
    "own_fit": "median",
@@ -2895,7 +2916,7 @@
    "own_pts": 10.4,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-08T15:28:54Z",
+   "published_at": "2026-12-09T01:52:22Z",
    "range": {
     "p10": 3.1,
     "p25": 6.2,
@@ -2904,7 +2925,7 @@
     "p90": 21.3
    },
    "recipe": "E3+s",
-   "sleeper_pts": 9.8,
+   "sleeper_pts": 10.3,
    "slot": "RB",
    "suggested": "start",
    "team": "NO",
@@ -2925,7 +2946,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-12-08T15:28:54Z",
+   "published_at": "2026-12-09T01:52:22Z",
    "range": null,
    "sleeper_pts": null,
    "slot": "WR",
@@ -2945,13 +2966,13 @@
        "status": "Out"
       }
      ],
-     "pct": 2.7,
+     "pct": 2.6,
      "points": 0.2
     }
    ],
-   "exp_pts": 8.0,
+   "exp_pts": 8.2,
    "frozen": false,
-   "healthy_pts": 8.0,
+   "healthy_pts": 8.2,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "lean": 0.0,
    "matrix": {
@@ -3080,13 +3101,13 @@
       "factor": "wind",
       "label": "Wind (mph)",
       "points": -0.03,
-      "value": 9.0
+      "value": 9.3
      },
      {
       "factor": "li",
       "label": "Team implied vs week average (log)",
       "points": 0.03,
-      "value": -0.05
+      "value": -0.04
      },
      {
       "factor": "recent",
@@ -3247,8 +3268,8 @@
     ],
     "intercept": 3.42
    },
-   "mean_pts": 8.9,
-   "median_raw": 8.04,
+   "mean_pts": 9.1,
+   "median_raw": 8.19,
    "name": "Chig Okonkwo",
    "opp": "HOU",
    "own_fit": "median",
@@ -3256,16 +3277,16 @@
    "own_pts": 9.8,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-08T15:28:54Z",
+   "published_at": "2026-12-09T01:52:22Z",
    "range": {
     "p10": 1.6,
-    "p25": 3.6,
-    "p50": 8.0,
-    "p75": 12.5,
-    "p90": 18.2
+    "p25": 3.7,
+    "p50": 8.2,
+    "p75": 12.6,
+    "p90": 18.4
    },
    "recipe": "R3+s",
-   "sleeper_pts": 9.7,
+   "sleeper_pts": 9.6,
    "slot": "TE",
    "suggested": "start",
    "team": "WAS",
@@ -3274,15 +3295,9 @@
   "9224": {
    "adjustments": [
     {
-     "detail": "total 47.5, underdog by 3",
-     "label": "Game script",
-     "pct": -0.6,
-     "points": -0.1
-    },
-    {
      "detail": "opponent allows 0.91x average to the position",
      "label": "Matchup",
-     "pct": -0.8,
+     "pct": -0.9,
      "points": -0.1
     },
     {
@@ -3299,9 +3314,9 @@
      "points": 0.2
     }
    ],
-   "exp_pts": 11.9,
+   "exp_pts": 11.5,
    "frozen": false,
-   "healthy_pts": 11.9,
+   "healthy_pts": 11.5,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "lean": 0.0,
    "matrix": {
@@ -3315,8 +3330,8 @@
      {
       "factor": "om_xpts_imp_cq",
       "label": "om_xpts_imp_cq",
-      "points": 4.68,
-      "value": 13.61
+      "points": 4.82,
+      "value": 13.76
      },
      {
       "factor": "om_b_kal",
@@ -3339,8 +3354,8 @@
      {
       "factor": "snap_x_imp",
       "label": "Snap share x team implied points",
-      "points": -1.13,
-      "value": 14.18
+      "points": -1.17,
+      "value": 14.34
      },
      {
       "factor": "om_ntd",
@@ -3517,12 +3532,6 @@
       "value": 11.34
      },
      {
-      "factor": "spread",
-      "label": "Spread (+ = favoured)",
-      "points": -0.03,
-      "value": -3.0
-     },
-     {
       "factor": "total",
       "label": "Game total vs 44",
       "points": -0.03,
@@ -3544,13 +3553,19 @@
       "factor": "vol",
       "label": "Volume model (targets/carries x team plays)",
       "points": -0.02,
-      "value": 11.24
+      "value": 11.25
+     },
+     {
+      "factor": "spread",
+      "label": "Spread (+ = favoured)",
+      "points": -0.02,
+      "value": -2.5
      },
      {
       "factor": "opp_x_imp",
       "label": "Opportunity share x team implied points",
       "points": -0.02,
-      "value": 5.39
+      "value": 5.45
      },
      {
       "factor": "qb_good",
@@ -3592,7 +3607,7 @@
       "factor": "li",
       "label": "Team implied vs week average (log)",
       "points": -0.01,
-      "value": 0.01
+      "value": 0.02
      },
      {
       "factor": "om_miss",
@@ -3609,14 +3624,14 @@
      {
       "factor": "implied",
       "label": "Team implied points",
-      "points": -0.0,
-      "value": 22.25
+      "points": 0.0,
+      "value": 22.5
      },
      {
       "factor": "wind",
       "label": "Wind (mph)",
-      "points": -0.0,
-      "value": 4.6
+      "points": 0.0,
+      "value": 8.8
      },
      {
       "factor": "vacated",
@@ -3663,38 +3678,38 @@
     ],
     "intercept": 7.51
    },
-   "mean_pts": 13.2,
-   "median_raw": 11.94,
+   "mean_pts": 12.7,
+   "median_raw": 11.46,
    "name": "Chase Brown",
    "opp": "KC",
    "own_fit": "median",
    "own_model": "blend",
-   "own_pts": 11.4,
+   "own_pts": 11.5,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-08T15:28:54Z",
+   "published_at": "2026-12-09T01:52:22Z",
    "range": {
-    "p10": 3.5,
-    "p25": 7.0,
-    "p50": 11.9,
-    "p75": 17.7,
-    "p90": 24.3
+    "p10": 3.3,
+    "p25": 6.8,
+    "p50": 11.5,
+    "p75": 17.1,
+    "p90": 23.4
    },
    "recipe": "E3+s",
-   "sleeper_pts": 10.7,
+   "sleeper_pts": 10.3,
    "slot": "BN",
    "suggested": "start",
    "team": "CIN",
-   "vol_pts": 11.2
+   "vol_pts": 11.3
   },
   "TB": {
    "adjustments": [
     {
-     "detail": "wind 8 mph",
+     "detail": "wind 9 mph",
      "label": "Weather",
-     "pct": 1.2,
+     "pct": 1.6,
      "points": 0.1,
-     "wind_dir_deg": 190
+     "wind_dir_deg": 187
     }
    ],
    "exp_pts": 6.2,
@@ -3706,8 +3721,8 @@
      {
       "factor": "calib",
       "label": "Median calibration",
-      "points": -1.13,
-      "value": -1.13
+      "points": -1.12,
+      "value": -1.12
      },
      {
       "factor": "opp_implied",
@@ -3718,8 +3733,8 @@
      {
       "factor": "wind",
       "label": "Wind (mph)",
-      "points": 0.07,
-      "value": 7.7
+      "points": 0.1,
+      "value": 8.8
      },
      {
       "factor": "model",
@@ -3744,7 +3759,7 @@
    "own_pts": 6.2,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-08T15:28:54Z",
+   "published_at": "2026-12-09T01:52:22Z",
    "range": {
     "p10": 0.2,
     "p25": 2.9,
@@ -3760,6 +3775,6 @@
   }
  },
  "season": 2026,
- "updates": 2,
+ "updates": 3,
  "week": 14
 }
