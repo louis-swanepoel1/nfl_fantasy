@@ -131,10 +131,12 @@ class Cells(unittest.TestCase):
 
     def test_the_summary_is_the_next_four_weeks_and_the_playoff_weeks_in_order(self):
         s = SV.summary(TAB, "AAA", "WR")
-        self.assertEqual([c["week"] for c in s["next"]], [6, 7, 8, 9])
+        self.assertEqual([c["week"] for c in s["next"]], [5, 6, 7, 8])           # this week leads (owner, 8 Dec 2026)
+        s = SV.summary(TAB, "AAA", "WR", started=True)
+        self.assertEqual([c["week"] for c in s["next"]], [6, 7, 8, 9])           # his game has kicked off
         self.assertEqual([c.get("opp") for c in s["playoffs"]], ["BBB", "BBB", "CCC"])
         late = SV.summary({**TAB, "week": 15}, "AAA", "WR")
-        self.assertEqual([c["week"] for c in late["next"]], [16, 17])           # never past the fantasy season
+        self.assertEqual([c["week"] for c in late["next"]], [15, 16, 17])       # never past the fantasy season
 
     def test_the_json_board_reads_the_same(self):
         tab = json.loads(json.dumps(TAB))                                       # week keys are strings now
@@ -172,6 +174,16 @@ def small_board():
 
 
 class Annotate(unittest.TestCase):
+    def test_a_team_that_has_kicked_off_starts_at_next_week(self):
+        b = small_board()
+        b["clock"] = {"built": "2026-10-11T20:00:00Z", "kickoffs": {"AAA": "2026-10-11T17:00:00Z"}}
+        SV.annotate(b)
+        self.assertEqual(b["waivers"]["targets"][0]["sched_sum"], SV.summary(TAB, "AAA", "WR", started=True))
+        b = small_board()
+        b["clock"] = {"built": "2026-10-11T16:00:00Z", "kickoffs": {"AAA": "2026-10-11T17:00:00Z"}}
+        SV.annotate(b)
+        self.assertEqual(b["waivers"]["targets"][0]["sched_sum"]["next"][0]["week"], TAB["week"])
+
     def test_it_only_adds_keys(self):
         b = small_board()
         before = copy.deepcopy(b)

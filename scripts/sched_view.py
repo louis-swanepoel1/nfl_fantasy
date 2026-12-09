@@ -25,8 +25,8 @@ round trip, weekkeys):
     coming.weeks[].missing[].sched           that week's cell                    (coming.coming_block)
     coming.playoffs[].opps[]                 + home, rank, games beside week and opp
     players[].ros_sched                      a cell for every week his ros.weekly lists   (annotate)
-    <row>.sched_sum                          for a row with no per-week list: {"next": the next four
-                                             weeks' cells, "playoffs": Weeks 15-17's cells}, in week
+    <row>.sched_sum                          for a row with no per-week list: {"next": four weeks'
+                                             cells, this week first until his game kicks off, "playoffs": Weeks 15-17's cells}, in week
                                              order. A card without ros weeks, every waiver row (targets
                                              and their drop, drop candidates, second look, gambles,
                                              K/DEF mine/pivot/stream) and the plan's add and drop (annotate)
@@ -40,7 +40,7 @@ from weekkeys import wk_get, wk_items
 # least), the highest rank (32 with every team ranked) the SOFTEST. Every view reads this one.
 TOUGHEST = 1
 MIN_GAMES = 3            # games behind a rank; fewer and the opponent is shown without one
-NEXT_WEEKS = 4           # the summary's "next" weeks, after the current one
+NEXT_WEEKS = 4           # the summary's "next" weeks: this week first, until his team has kicked off
 POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
 
 
@@ -93,16 +93,24 @@ def cell(tab: dict | None, team: str | None, pos: str | None, week) -> dict | No
     return {"week": w, "opp": g[0], "home": bool(g[1]), "rank": r.get("rank"), "games": r.get("games", 0)}
 
 
+def _ts(x):
+    from datetime import datetime
+    return datetime.fromisoformat(str(x).replace("Z", "+00:00"))
+
+
 def cells(tab: dict | None, team, pos, weeks) -> list[dict]:
     return [c for c in (cell(tab, team, pos, w) for w in weeks) if c]
 
 
-def summary(tab: dict | None, team, pos) -> dict | None:
-    """For a row with no per-week list: the next four weeks and Weeks 15-17, in week order."""
+def summary(tab: dict | None, team, pos, started: bool = False) -> dict | None:
+    """For a row with no per-week list: four weeks and Weeks 15-17, in week order. The four start at
+    this week (owner, 8 Dec 2026: "Why is week 14 not the first week showing in waivers? It should
+    be"), or at the next one once his team's game has kicked off (started)."""
     from coming import PLAYOFF_WEEKS
     if not tab or not team or team not in (tab.get("games") or {}):
         return None
-    nxt = range(tab["week"] + 1, min(tab["week"] + NEXT_WEEKS, tab["last_week"]) + 1)
+    first = tab["week"] + (1 if started else 0)
+    nxt = range(first, min(first + NEXT_WEEKS - 1, tab["last_week"]) + 1)
     return {"next": cells(tab, team, pos, nxt), "playoffs": cells(tab, team, pos, PLAYOFF_WEEKS)}
 
 
@@ -142,6 +150,13 @@ def annotate(board: dict) -> None:
         t, q = who.get(r.get("player_id") or r.get("id")) or (None, None)
         return r.get("team") or t, r.get("pos") or pos or q
 
+    clock = board.get("clock") or {}
+    kmap, built = clock.get("kickoffs") or {}, clock.get("built")
+
+    def started(team) -> bool:                       # his game this week has kicked off (ISO UTC strings)
+        ko = kmap.get(team)
+        return bool(ko and built and _ts(built) >= _ts(ko))
+
     def put(r: dict, key: str, val) -> None:
         if val:
             r[key] = val
@@ -153,6 +168,7 @@ def annotate(board: dict) -> None:
         if sc:
             p["ros_sched"] = sc                      # beside ros, never in it (ros is Ctx.ros_live's)
         else:
-            put(p, "sched_sum", summary(tab, p.get("team"), p.get("pos")))
+            put(p, "sched_sum", summary(tab, p.get("team"), p.get("pos"), started(p.get("team"))))
     for r, pos in _waiver_rows(board.get("waivers") or {}):
-        put(r, "sched_sum", summary(tab, *tp(r, pos)))
+        t, q = tp(r, pos)
+        put(r, "sched_sum", summary(tab, t, q, started(t)))
