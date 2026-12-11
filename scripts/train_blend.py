@@ -1070,8 +1070,47 @@ def influential(I, s, w, exp, top=INFLUENCE_TOP, floor=INFLUENCE_MIN):
             "cols": column_profile(I, keep, cols)}
 
 
+EVENT_FIELDS = ["share", "min_week_share", "weeks"]
+
+
+def event_profile(I, keep):
+    """{col: [share of event rows, lowest weekly share, weeks]} for the position's event inputs
+    (blend_model.event_inputs) over the weeks `keep`: an event row is a finite, non-zero value, read on the rows where
+    the flag's base field (blend_model.EVENT_BASE) is 1, if any. What blend_live.event_guard compares a live week's
+    share with. A column the matrix lacks, or with no finite value, is left out."""
+    M = I.M
+    out = {}
+    for c in BM.event_inputs(I.pos):
+        x = col_values(I, c)
+        if x is None:
+            continue
+        base = np.ones(len(x), bool)
+        bf = BM.EVENT_BASE.get(BM.DERIVED_X[I.pos][c][0])
+        if bf is not None:
+            b = col_values(I, bf)
+            if b is not None:
+                base = b == 1
+        ok = base & ~np.isnan(x)
+        weekly = []
+        tot_n, tot_e = 0, 0
+        for a, b in keep:
+            k = ok & (M.season == a) & (M.week == b)
+            n = int(k.sum())
+            if n:
+                e = int((x[k] != 0).sum())
+                weekly.append(e / n)
+                tot_n += n
+                tot_e += e
+        if not tot_n:
+            continue
+        out[c] = [_r(tot_e / tot_n, 4), _r(min(weekly), 4), len(weekly)]
+    return out
+
+
 def guards(I, s, w, cols, exp=None):
     out = {"inputs": input_profile(I, s, w, cols), "output": output_band(I, s, w)}
+    out["inputs"]["events"] = event_profile(I, guard_weeks(I.M, s, w))
+    out["inputs"]["event_fields"] = EVENT_FIELDS
     if exp is not None:
         out["columns"] = influential(I, s, w, exp)
     return out

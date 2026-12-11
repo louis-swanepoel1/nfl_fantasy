@@ -628,6 +628,69 @@ def column_guard(model, rows, week, no_null=()) -> tuple[bool, dict]:
     return not trips, det
 
 
+# The event rate (reports/event_rate_guard.md; blendrb review N1): an event input (blend_model.event_inputs: a derived
+# input whose flag is an event, every position, influential or not) that silently loses its event (the flag stuck at
+# 0, or missing on the event rows only) passes the other guards: its event rows are gone, so nothing is judged. Here
+# a this-week position trips when an event input has no event row (finite, non-zero) among EVENT_MIN_ROWS or more
+# rows with a finite value (on its base rows, blend_model.EVENT_BASE: the listing on a final report), while the
+# export's profile (train_blend.event_profile, the 8 guard weeks) says it is common: a share of EVENT_SHARE_MIN or
+# more, at least one event in every guard week (a clustered event such as wind 15+ has calm weeks: not judged), and
+# EVENT_MIN_EXPECTED or more events expected this week at that share. An export without the event profile (older)
+# or without a column's entry passes, with a log note: a missing profile field never trips.
+EVENT_SHARE_MIN = 0.05
+EVENT_MIN_EXPECTED = 5.0
+EVENT_MIN_ROWS = GUARD_MIN_ROWS
+
+
+def event_guard(model, rows, week) -> tuple[bool, dict]:
+    """(ok, detail): this week's rows of one position (derived inputs added, blend_model.derive) against the
+    export's event profile (EVENT_* above). Weeks before GUARD_FROM_WEEK are not checked. detail: "checked" (columns
+    judged), "tripped" [(col, why)], "unjudged" [(col, why)] in column order, "note" when the export has no event
+    profile."""
+    import blend_model as BM
+    pos = getattr(model, "pos", None)
+    names = BM.event_inputs(pos)
+    if not names or int(week) < GUARD_FROM_WEEK:
+        return True, {"checked": 0}
+    prof = (((getattr(model, "exp", None) or {}).get("guards") or {}).get("inputs") or {})
+    ev = prof.get("events")
+    if not isinstance(ev, dict):
+        return True, {"checked": 0, "note": "the export has no event profile (older export): event rates not judged"}
+    trips, unjudged, checked = [], [], 0
+    for c in names:
+        st = ev.get(c)
+        if not isinstance(st, (list, tuple)) or not st or not _finite(st[0]):
+            unjudged.append((c, "no profile entry"))
+            continue
+        share = float(st[0])
+        low = st[1] if len(st) > 1 else None
+        bf = BM.EVENT_BASE.get(BM.DERIVED_X[pos][c][0])
+        base = [r for r in rows if bf is None or r.get(bf) == 1]
+        vals = [float(r[c]) for r in base if _finite(r.get(c))]
+        if len(vals) < EVENT_MIN_ROWS:
+            unjudged.append((c, f"{len(vals)} rows with a value"))
+            continue
+        if share < EVENT_SHARE_MIN:
+            unjudged.append((c, f"profile share {share:.3f} under {EVENT_SHARE_MIN:g}"))
+            continue
+        if not _finite(low):
+            unjudged.append((c, "no weekly share in the profile"))
+            continue
+        if low <= 0:
+            unjudged.append((c, "a guard week had no event"))
+            continue
+        if share * len(vals) < EVENT_MIN_EXPECTED:
+            unjudged.append((c, f"{share * len(vals):.1f} events expected"))
+            continue
+        checked += 1
+        n_ev = sum(v != 0.0 for v in vals)
+        if n_ev == 0:
+            trips.append((c, f"0 event rows of {len(vals)} vs profile share {share:.3f} "
+                             f"(lowest week {float(low):.3f})"))
+    det = {"checked": checked, "tripped": trips, "unjudged": unjudged}
+    return not trips, det
+
+
 def output_guard(model, pairs, recipe) -> tuple[bool, dict]:
     """(ok, detail): pairs [(blend median, own_model median)] of one position-week; the mean of blend - own and the
     mean absolute difference must sit inside the export's walk-forward band for the recipe (train_blend.output_band:
@@ -963,6 +1026,10 @@ def _score(rows, models, ecr, champs, now, kinds, rep, week, positions=POSITIONS
                 if det.get("checked"):
                     rep.note(f"{p} column guard: {json.dumps(det, default=str)}")
                 _pending_note(p, "column guard", det, rep)
+            if ok:
+                ok, det = event_guard(m, this, week)
+                if det.get("checked") or det.get("note") or det.get("tripped"):
+                    rep.note(f"{p} event guard: {json.dumps(det, default=str)}")
             if not ok:
                 rep.warn(fallback_line([p], "inputs"))
                 del models[p]
