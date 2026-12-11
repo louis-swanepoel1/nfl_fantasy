@@ -1812,7 +1812,7 @@ function renderComing(C, by, F) {
 // ---- Waivers -------------------------------------------------------------
 // Every importance class the build writes has a label here (the smoke test fails on one without: the chip showed the raw word).
 // The words are bid_value.LABELS (the why's lead says the same; test_switch_board pins it).
-const IMP_LABEL = { "starter now": ["Starts now", "acc"], "starter soon": ["Starts soon", "acc"], "auto-sub": ["Auto-sub", ""], future: ["Future", ""], bench: ["Bench", "warn"] };
+const IMP_LABEL = { "starter now": ["Starts now", "acc"], "starter soon": ["Starts soon", "acc"], future: ["Future", ""], bench: ["Bench", "warn"] };
 const runShort = s => String(s || "").replace(/^(\w{3}) \d{1,2} \w{3} /, "$1 ");
 // After kickoff on the Waivers view (BACKLOG §6 P1; the same rule as This week's playedP): a player whose
 // game has kicked off since the build can't be added for this week, so no "free now" / "Add now" for him,

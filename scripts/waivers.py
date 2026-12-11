@@ -1531,6 +1531,26 @@ def market_of(bid: dict) -> dict:
     return {"likely": bid.get("likely") or 0, "p25": lo, "p75": hi, "p90": bid.get("p90", hi)}
 
 
+def doubt_plays(players: list[dict], lineup_ids, played=()) -> list[dict]:
+    """My roster as waivers value this week (owner, 11 Dec 2026: "A player like Devonta smith was
+    limited twice this week, but it's to manage his workload and he wil play... Our model should be
+    able to judge whether or not a player will play"): a starter of mine in doubt (status.in_doubt,
+    model.player_in_doubt) and still to play counts as playing, at his healthy number, so no pickup
+    gains this week by covering him (no row, bid, plan step or pre-screen admission). A certain
+    absence (chance 0, ruled out) or a bye is still a hole. The page names those starters in one
+    line instead (questionable_line). Copies only; later weeks are untouched (his card's weeks)."""
+    import model
+    out = []
+    for p in players:
+        h = p.get("healthy_pts") or 0.0
+        if p["id"] in lineup_ids and p["id"] not in played and not p.get("bye") and h > 0 \
+                and model.player_in_doubt(p):
+            p = {**p, "exp_pts": max(h, p.get("exp_pts") or 0.0), "p_play": 1.0, "p_basis": None, "in_doubt": False,
+                 "injury": {**(p.get("injury") or {}), "status": None}, "slot_value": None}
+        out.append(p)
+    return out
+
+
 class WeekMoves:
     """Rule 8, this week (owner, 1 Dec 2026: "When a player is projected higher than a starter of
     mine, he should be a waiver target, right? Otherwise, if he would replace the auto-sub, still a
@@ -1538,10 +1558,11 @@ class WeekMoves:
     more after the move, and the lineup's worth is the board's own: the planner (model.week_planner:
     the lineup choice, rule 5's auto-subs and each slot's worth, model.lineup_worth) is run on the
     roster as it is, without the drop, and with the pickup in the drop's place. So he counts when he
-    beats a starter's slot (a starter with an auto-sub is worth his slot, not his own number), when
-    he is a better auto-sub than the one I have, and when the drop is today's sub the cover passes
-    to whoever the planner picks next. One method: the Auto-subs card and this row cannot disagree.
-    plan: model.week_planner(...); players: the board's roster (read, never changed)."""
+    beats a starter's number or fills a hole (a bye, a certain absence). A starter of mine in doubt
+    is no waiver need (owner, 11 Dec 2026: "This is too wide... rather have a one liner at the end of
+    waivers"): `players` here is doubt_plays' roster (my starters in doubt counted as playing), and a
+    pickup who would only sit on my bench, a better auto-sub included, gains nothing this week.
+    plan: model.week_planner(...); players: the roster (read, never changed)."""
 
     def __init__(self, plan, players: list[dict]):
         self.plan, self.players = plan, players
@@ -1560,7 +1581,7 @@ class WeekMoves:
     def move(self, cand: dict, drop_id: str | None) -> dict:
         """bid_value.lineup_impact's this-week record for adding `cand` (model.planner_player) and
         dropping `drop_id`: gain (over today's roster), own_gain (over the roster without the drop,
-        so "he helps" doesn't hinge on the drop), starts, replaces, fills_hole, "cover" when he
+        so "he helps" doesn't hinge on the drop), starts, replaces, fills_hole, and
         would sit behind a starter in doubt: {"for", "than", "pts", "than_pts"} (short names), and
         "sub" when he would start in doubt with an auto-sub of his own: {"name", "slot"}."""
         key = (cand["id"], round(cand.get("exp_pts") or 0.0, 3), drop_id)
@@ -1569,7 +1590,9 @@ class WeekMoves:
         before, mid = self.kept(None), self.kept(drop_id)
         roster = [p for p in self.players if p["id"] not in (drop_id, cand["id"])] + [cand]
         after = self.plan(roster, (cand["id"],))
-        if after["worth"] < mid["worth"]:
+        if after["worth"] < mid["worth"] or cand["id"] not in [pid for _, pid in after["lineup"]]:
+            # Only a start counts (rule 8: an add counts only if he plays for me): a pickup on my
+            # bench, as anyone's auto-sub, adds nothing this week (owner, 11 Dec 2026).
             # A pickup I don't use costs nothing this week: the lineup without him is still there.
             # (Rule 5's manual plan may give up to a point to hold a late backup, which lineup_worth
             # doesn't count, so one more bench player can make the planner's own total dip.)
@@ -1579,7 +1602,6 @@ class WeekMoves:
         starts = cand["id"] in now and own >= bid_value.MIN_START_GAIN
         import suggestions
         nm = suggestions.short_names([p["name"] for p in self.players] + [cand["name"]])
-        name = lambda pid: nm(self.by_id[pid]["name"])  # noqa: E731
         hole = [sl for (sl, a), b in zip(before["lineup"], now) if a is None and b is not None]
         out = {"gain": net, "own_gain": own, "starts": starts,
                "replaces": ([self.by_id[x]["name"] for x in was if x and x not in now]
@@ -1588,17 +1610,10 @@ class WeekMoves:
         behind = self.by_id.get(after["subs"].get(cand["id"])) if starts else None
         if behind:   # in doubt himself: he starts with an auto-sub of his own, and the slot is worth more than his number
             out["sub"] = {"name": nm(behind["name"]), "id": behind["id"], "slot": round(after["slots"][cand["id"]], 1)}
-        q = next((q for q, b in after["subs"].items() if b == cand["id"]), None)
-        if q in self.by_id and cand["id"] not in now and own >= bid_value.MIN_START_GAIN and net >= COVER_MIN_GAIN:
-            old = self.by_id.get(before["subs"].get(q))
-            out["cover"] = {"for": name(q), "for_id": q, "pts": round(cand.get("exp_pts") or 0.0, 1),
-                            "than": old and name(old["id"]), "than_id": old and old["id"],
-                            "than_pts": old and round(old.get("exp_pts") or 0.0, 1)}
         self._moves[key] = out
         return out
 
 
-COVER_MIN_GAIN = 0.05    # this week's points a better auto-sub must add to be named as one (a rounded +0.1)
 
 
 def clean_importance(imp: dict) -> dict:
@@ -2121,7 +2136,7 @@ def later_runs(out: dict, steps: list[dict], skill_rows: list[dict], n: int = 3)
         for c in (out.get(key) or {}).get("stream", []) + (out.get(key) or {}).get("pivot", []):
             avail.setdefault(c["player_id"], c.get("availability") or {})
     in_plan = {x["add"]["id"] for x in steps}
-    order = {"starter now": 0, "auto-sub": 0.5, "starter soon": 1, "future": 2, "bench": 3}
+    order = {"starter now": 0, "starter soon": 1, "future": 2, "bench": 3}
     pool = sorted([r for r in skill_rows if r["player_id"] not in in_plan
                    and (r.get("importance") or {}).get("class") != "bench"],
                   key=lambda r: (order.get((r.get("importance") or {}).get("class"), 4), -r["gain"]))
@@ -2358,6 +2373,10 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     def qb_spare(p: dict) -> bool:
         return p["pos"] != "QB" or sum(1 for q in my_qbs if q["id"] != p["id"]) >= qb_only
     lineup_ids = board_lineup(players, starters)
+    # This week as waivers value it: my starters in doubt count as playing (doubt_plays; owner, 11 Dec
+    # 2026), so the only this-week needs are byes and certain absences. Later weeks read the cards.
+    played_ids = {p["id"] for p in players if p.get("locked") or kicked_off(ctx, p.get("team"), wk, now)}
+    wplayers = doubt_plays(players, lineup_ids, played_ids)
     # What each drop costs the best lineup in the weeks after this one (DropCost, the one method):
     # drops are ranked on it everywhere (the candidates, each target's drop, the second look), and a
     # player who starts in any week left is never a stream's bench drop (owner, 4 Dec 2026: Warren,
@@ -2451,7 +2470,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # ---- importance: would he start for me, and what is that worth -------------
     byes_by_team = team_byes(ctx, wk)
     names_by_id = {p["id"]: p["name"] for p in players}
-    my_lineup = [lineup_entry(p, wk, byes_by_team) for p in players]
+    my_lineup = [lineup_entry(p, wk, byes_by_team) for p in wplayers]
     # Free-agent QBs that can become importance jobs (review of M4, B1 and S3; job_ok below).
     # B1: a QB the board's lineup starts whom our model can't value (no rest of season, no matrix
     # value: model._keep_qbs keeps Sleeper's starter) is not an empty QB spot, though the simulation
@@ -2466,17 +2485,13 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                       and (p.get("in_doubt") or AV.in_doubt((p.get("injury") or {}).get("status"), p.get("p_play")))
                       for p in players)
 
-    # A starter of mine in doubt this week (status.in_doubt), by position: a pickup who can fill his
-    # slot may be this week's auto-sub (the planner decides; job_ok only lets him be asked).
-    doubt_pos = {p["pos"] for p in players if p["id"] in lineup_ids
-                 and (p.get("in_doubt") or AV.in_doubt((p.get("injury") or {}).get("status"), p.get("p_play")))}
 
     def job_ok(pos, this_week, add, first) -> bool:
         """A cheap pre-screen before a free agent takes a place among the importance jobs (and the
         QUICK_ROWS/IMPORTANCE_ROWS cut, the rows shown, plan_top), any position. It never drops a row
         plays_for_me would list: his points come only from a week he'd be in my best lineup, so he
-        passes when (this week, from the planner) a starter of mine he could cover is in doubt (an
-        auto-sub), DropCost's this-week lineup gains with him in it (a QB also when within
+        passes when (this week) DropCost's this-week lineup gains with him in it (a starter of mine in
+        doubt counts as playing, doubt_plays: covering him is no waiver need) (a QB also when within
         QB_SCREEN_SLACK of the QB I'd start), or when (a later week) DropCost's lineup gains anything
         with him in it, before any drop (start_week_gain's lineup, which a drop can only lower).
         B1: no QB while an unvalued QB starts for me. With a QB slot shared with other positions
@@ -2487,8 +2502,6 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             if any(s_ != "QB" for s_ in qb_slots):
                 return True
         if first <= wk:
-            if any(pos in LU.eligible(s_) and q in LU.eligible(s_) for s_ in slots for q in doubt_pos):
-                return True
             if this_week is not None and dcost._best(wk, None, (pos, {wk: this_week}))[0] - dcost.base[wk] > 0:
                 return True
             if pos == "QB" and this_week is not None:
@@ -2498,14 +2511,11 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                 if this_week >= bar - max(QB_SCREEN_SLACK, QB_SCREEN_SHARE * bar):
                     return True
         return any(v > 0 for v in start_week_gain(dcost, None, add, first).values())
-    # This week's auto-subs (model.attach_slot_values): a starter with one counts at his slot's
-    # worth, so "starts for you this week over X" never contradicts the Auto-subs card.
-    covers = {p["id"]: {"sub": p["slot_value"]["sub_id"], "pts": p["slot_value"]["pts"]}
-              for p in players if (p.get("slot_value") or {}).get("sub_id")}
     # This week is valued by the board's own planner on the roster after the move (WeekMoves, rule 8),
-    # so a better auto-sub is a target too. Without it (no auto-subs here) the covers above stand in.
+    # on doubt_plays' roster: a pickup counts this week only when he starts (a bye, a certain
+    # absence, a starter beaten), never as a starter's auto-sub (owner, 11 Dec 2026).
     plan_ = getattr(inp, "week_plan", None)
-    moves = WeekMoves(plan_, players) if plan_ is not None else None
+    moves = WeekMoves(plan_, wplayers) if plan_ is not None else None
     p_po = my_playoff_prob(ctx, inp)
     # The one set of week weights (bid_value.week_weights: Weeks 15-17 at 1.5x my playoff chance):
     # a row's points, its dollars a point and its "/wk" all read them (review B1, one method).
@@ -2556,7 +2566,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                 playoff_prob=p_po, weeks=weeks, future_pts=fut, future_signal=sig, future_note=keeper_mark(kf),
                 hot=trend >= bid_value.HOT_ADDS,
                 contested=((pos_market.get(pos) or {}).get("contested") or {}).get("p75"), names=names_by_id,
-                replacement=repl or repl_levels, sims=sims, covers=covers or None, this_week=planned,
+                replacement=repl or repl_levels, sims=sims, this_week=planned,
                 start_gain=start_gain)
         except Exception as e:  # noqa: BLE001  (a row without importance keeps its market bid)
             imp_errors.append(f"{type(e).__name__}: {e}")
@@ -2580,7 +2590,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             return _kdef_pools[pos]
         # With two rostered (a spare, spare_kdef), "mine" is the one I'd keep: the better
         # rest of season; this week compares with the better of them this week.
-        mine_all = [p for p in players if p["pos"] == pos and not p.get("on_ir")]
+        # wplayers: my K/DEF in doubt counts as playing this week (doubt_plays), so no stream covers him.
+        mine_all = [p for p in wplayers if p["pos"] == pos and not p.get("on_ir")]
         mine_p = max(mine_all, key=lambda p: ((p.get("ros") or {}).get("value") or 0.0), default=None)
 
         def model_ros(pid: str, sp: dict, team: str | None) -> dict | None:
@@ -2662,7 +2673,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         floors[pos] = weekly_floors([c["_ros_weekly"] for c in kdef_pool(pos)[4]], fweeks)
     # This week counts for a pickup who plays this week (DropCost now=True): lineup_entry's week
     # (our mean x his chance of playing, 0 on a bye or ruled out), never a player already kicked off.
-    this_vals = {p["id"]: lineup_entry(p, wk, {})["weekly"].get(wk) for p in players}
+    this_vals = {p["id"]: lineup_entry(p, wk, {})["weekly"].get(wk) for p in wplayers}
     locked_ids = {p["id"] for p in players if kicked_off(ctx, p.get("team"), wk, now)}
     dcost = DropCost(slots, priced, wk, floors, this_vals, locked_ids,
                      {p["id"]: keeper_loss(kc, p["id"]) for p in drops + qb_drops})

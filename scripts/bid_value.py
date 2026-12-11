@@ -72,10 +72,10 @@ SOON_GAIN = 1.0             # ... with at least this many lineup points that wee
 FUTURE_CAP = 0.25           # the keeper component never uses more than this share of FAAB left
 FUTURE_DISCOUNT = 0.5       # next season's points, this season's money: counted at half
 HOT_ADDS = 100_000          # Sleeper trending adds that make a bidding war likely
-CLASSES = ("starter now", "auto-sub", "starter soon", "future", "bench")
+CLASSES = ("starter now", "starter soon", "future", "bench")   # no "auto-sub": covering a starter in doubt is no waiver need (owner, 11 Dec 2026)
 # One label per class (sweep, 3 Dec 2026): the waiver chip (index.html IMP_LABEL) and the lead of the
 # why (impact()) and suggestions read the same words; test_switch_board pins the page to this table.
-LABELS = {"starter now": "Starts now", "auto-sub": "Auto-sub", "starter soon": "Starts soon",
+LABELS = {"starter now": "Starts now", "starter soon": "Starts soon",
           "future": "Future", "bench": "Bench"}
 
 
@@ -269,7 +269,7 @@ def lineup_impact(roster: list[dict], cand: dict, drop_id: str | None, slots: li
                         "gain": round(planned["gain"], 2), "own_gain": round(planned["own_gain"], 2),
                         "proj": round(pts[cand["id"]], 1), "replaces": list(planned.get("replaces") or []),
                         "fills_hole": bool(planned.get("fills_hole")),
-                        **{k: planned[k] for k in ("cover", "sub") if planned.get(k)}})
+                        **{k: planned[k] for k in ("sub",) if planned.get(k)}})
             continue
         net, own, a0, a1 = fills(pts, extra, covers if k == 0 else None)
         starts = cand["id"] in a1.values() and own >= MIN_START_GAIN
@@ -312,9 +312,8 @@ def lineup_impact(roster: list[dict], cand: dict, drop_id: str | None, slots: li
 # Class, value and bid
 # ---------------------------------------------------------------------------
 def classify(weeks: list[dict], current: int, future_signal: bool = False) -> str:
-    """starter now: in my lineup this week. auto-sub: not in it, but behind a starter in doubt, where
-    he makes that slot worth more this week than the sub I have (rule 8; the week's "cover", set only
-    by the board's planner). starter soon: in it in a later week at
+    """starter now: in my lineup this week (never as a starter's auto-sub: owner, 11 Dec 2026, a starter
+    in doubt is no waiver need). starter soon: in it in a later week at
     today's projections, or likely to be (half the time) with a real gain (a point
     that week). future: a measured future sign, which is a rising projection or keeper value above
     $0 (future_sign); being a rookie is not one. bench: none of these; the depth he'd add when
@@ -322,8 +321,6 @@ def classify(weeks: list[dict], current: int, future_signal: bool = False) -> st
     now = next((x for x in weeks if x["week"] == current), None)
     if now and now["starts"]:
         return "starter now"
-    if now and now.get("cover"):
-        return "auto-sub"
     later = [x for x in weeks if x["week"] > current]
     if any(x["starts"] or (x["p_start"] >= SOON_P and x["gain"] >= SOON_GAIN) for x in later):
         return "starter soon"
@@ -345,7 +342,7 @@ def suggest_bid(value: float, market: dict, faab_left: float, cls: str, need: bo
       - worth under $1 to me: skip;
       - worth less than the likely winning bid: $0-1, not worth chasing;
       - fills an empty lineup slot (need): enough to win a bidding war (90th percentile);
-      - starts now, or is this week's better auto-sub: above the 75th percentile of comparable wins (a hot name: and above
+      - starts now: above the 75th percentile of comparable wins (a hot name: and above
         this season's contested winners at the position);
       - starts later or a future piece: a touch over the likely winner (he can come back
         next run), all capped at value."""
@@ -359,9 +356,8 @@ def suggest_bid(value: float, market: dict, faab_left: float, cls: str, need: bo
         return 1, "below market", f"worth ${v:.0f} · market ${likely:.0f} · bid $1"
     if need:
         target, how = max(p90, p75, likely) + 1, "to win: fills an empty spot"
-    elif cls in ("starter now", "auto-sub"):
-        target, how = max(p75, likely) + 1, ("over 75% of similar wins" + (" and contested claims" if hot and contested else "")
-                                             + ("" if cls == "starter now" else ": helps this week as your auto-sub"))
+    elif cls == "starter now":
+        target, how = max(p75, likely) + 1, ("over 75% of similar wins" + (" and contested claims" if hot and contested else ""))
         if hot and contested:
             target = max(target, contested + 1)
     else:
@@ -374,25 +370,11 @@ def suggest_bid(value: float, market: dict, faab_left: float, cls: str, need: bo
         + (f" · winning may take ${target:.0f}" if capped else ""))
 
 
-def cover_words(this: dict | None) -> str | None:
-    """"Better auto-sub for Smith than Etienne: 9.4 v 8.0, +0.5 this week": the one line for a pickup
-    who would not start this week but would sit behind a starter in doubt and make that slot worth
-    more (rule 8). this: his this-week record with "cover" {"for", "than", "pts", "than_pts"}
-    (waivers.week_move; the names are already short). None when he starts or covers nobody."""
-    c = (this or {}).get("cover")
-    if not c or this["starts"]:
-        return None
-    gain = f"{this['gain']:+.1f} this week"
-    if c.get("than"):
-        return f"Better auto-sub for {c['for']} than {c['than']}: {c['pts']:.1f} v {c['than_pts']:.1f}, {gain}"
-    return f"Auto-sub for {c['for']}: {c['pts']:.1f} behind him, {gain}"
-
-
 def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[str], current: int,
                faab_left: float, market: dict, playoff_prob: float | None = None, weeks: list[int] | None = None,
                future_pts: float = 0.0, future_signal: bool = False, hot: bool = False,
                future_note: str | None = None, contested: float | None = None, names: dict | None = None, sims: int = N_SIMS,
-               replacement: dict | None = None, covers: dict | None = None, this_week=None,
+               replacement: dict | None = None, this_week=None,
                start_gain: dict | None = None) -> dict:
     """The waiver row's "importance" block: class, weeks he'd start, points over the
     lineup player he'd replace, value to me in $, the market's likely winner, the
@@ -400,15 +382,14 @@ def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[
     keepers (keepers.pickup's gain; 0 if none), in dollars at this season's dollars a lineup point,
     halved (FUTURE_DISCOUNT) and capped at FUTURE_CAP of my FAAB; future_note: that fact in words;
     future_signal: a rising projection (waivers.rising);
-    replacement: {pos: points} still on waivers in later weeks; covers: this week's
-    auto-subs, {starter id: {"sub": id, "pts": his slot's worth}} (covered_lineup); this_week: the
+    replacement: {pos: points} still on waivers in later weeks; this_week: the
     board's planner on the roster after the move (lineup_impact), which then decides this week.
-    Rule 8: he is a target when he raises this week's lineup, by starting or by being a better
-    auto-sub than the one I have ("cover"); the reason's first sentence says which, with the numbers.
+    Rule 8: he is a target when he raises this week's lineup by starting (never as a better auto-sub
+    for a starter in doubt: owner, 11 Dec 2026, waivers.doubt_plays).
     start_gain (lineup_impact): the later weeks' gains as given (waivers.start_week_gain: the weeks he
     would be in my best lineup). Every row's points, start_gain or not, are weighted as its dollars a
     point are (week_weights: Weeks 15-17 at 1.5x my playoff chance; review B1, one method)."""
-    imp = lineup_impact(roster, cand, drop_id, slots, current, weeks, sims, names, replacement, covers, this_week,
+    imp = lineup_impact(roster, cand, drop_id, slots, current, weeks, sims, names, replacement, None, this_week,
                         start_gain)
     wts = week_weights(current, playoff_prob)
     dpp = dollars_per_point(faab_left, wts)
@@ -421,12 +402,11 @@ def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[
     need_weeks = [x["week"] for x in wk if x["fills_hole"] and x["week"] <= current + 1]
     sug, verdict, why = suggest_bid(value, market, faab_left, cls, need=bool(need_weeks), hot=hot, contested=contested)
     this = next((x for x in wk if x["week"] == current), None)
-    cover = cover_words(this) if cls == "auto-sub" else None
     if cls == "bench" and sug > 1:
         sug, verdict = 1, "bench"
         why = f"worth ${max(0.0, min(value, faab_left)):.0f} · market ${market.get('likely') or 0:.0f} · bid $1"
     start_weeks = [x["week"] for x in wk if x["starts"]]
-    lead = cover if cls == "auto-sub" else LABELS[cls]
+    lead = LABELS[cls]
     detail = []
     if this and this["starts"]:
         detail.append(f"{this['gain']:+.1f} over {', '.join(this['replaces']) or 'your lineup'}")
@@ -452,7 +432,6 @@ def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[
         "pts_over_lineup": round(pts, 1),
         "pts_over_lineup_week": this and this["gain"],
         "replaces_now": this["replaces"] if this else [],
-        **({"cover": {**this["cover"], "text": cover}} if cover else {}),
         "need": bool(need_weeks), "need_weeks": need_weeks,
         "value_dollars": round(value, 1), "future_dollars": round(fut, 1),
         "dollars_per_point": round(dpp, 2),
