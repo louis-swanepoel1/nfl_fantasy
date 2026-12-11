@@ -271,3 +271,90 @@ additions, which pass on their own (`tests.test_waivers_qb`: 25 tests OK). Page 
    receivers.
 5. CLAUDE.md rule 8 and `rules_detail.md` need the D1/D2 wording (chief of staff): "a QB target counts only
    the weeks he starts or covers"; "my QBs are drop candidates for any add".
+
+## Owner's rule, 11 Dec: an add counts only if he plays
+
+Owner, 11 Dec 2026: "Only one qb can play... why pick up another qb? One player that will start or could
+break out and become a starter should be prioritised. Random adds make no sense. Moves only improve the team
+if a player plays I.e. covers a bye week, a definitely injured player, becomes fantasy relevant as a possible
+new rb1 or wr1." Built general, every position; no player is named in code.
+
+### What changed
+- **R1, one start-week gain, every position.** `waivers.qb_start_gain` is now `start_week_gain`: DropCost's
+  best lineup on the priced weekly values (a bye is a None week, a certain absence a 0 week: ruled out,
+  reserve list, the absence rule at chance 0), each spot floored at the 4th-best free agent, net of the
+  drop, the weeks after this one. Every row passes it to `bid_value.importance(start_gain=…)`, so later
+  weeks are never simulated: no injury depth, no drift. This week stays the planner's (a start or a better
+  auto-sub, rule 5). **Listing gate** `plays_for_me` (was `qb_raises_lineup`): `pts_over_lineup` ≥ `MIN_GAIN`,
+  any position; rows, plan steps and the cut all read it. A row's `gain` ("/wk") is `pts_over_lineup` per
+  weighted week from his first week, every position. The ROS bar against the drop (rule 8's "rest of
+  season over the drop", ≥ 0.5) still chooses which drops a row may take.
+- **The bench-depth $1 step is gone** (`depth_target`, `is_depth` and `build_plan`'s depth branch removed).
+  Nothing replaces it as a separate step: a row in the plan now always plays for me, so `plan_top`'s row
+  (any class, worth most in $, then start-week points) is the skill step and takes its drop before the K/DEF
+  moves, as a starter's step always did. Bids still come from `bid_value.importance` (the class "bench" can
+  still show for a row whose start weeks each add under `MIN_START_GAIN` but sum to 0.5+; its bid is then
+  capped at $1 by the existing rule).
+- **R2, one weighting.** `bid_value.py`'s flat 1.5× for `start_gain` rows is deleted: every row's points use
+  `week_weights` (Weeks 15–17 at 1.5 × my playoff chance), as its $ a point; the row's "/wk" divides by the
+  same weights (`waivers.weighted`, `span`).
+- **R3, QB drop legality.** A QB of mine is a drop for a non-QB add (RB/WR/TE targets, the drop list, the
+  K/DEF moves, the second look: `drops_any`, `drop_all`) only when the valued, non-IR QBs left still fill
+  the QB-only slots (`qb_spare`). A QB add may still drop any of them.
+- **R4, the listing rule in the cut.** `kept` (all positions) ranks first in the QUICK/IMPORTANCE cut, in
+  `order` and `plan_top`; ranking is `value_dollars`, then `pts_over_lineup` (one quantity), never the
+  mixed `gain` column.
+- **R5.** A QB of mine is a "starter" in the drop rows (so never a K/DEF stream's bench drop) when
+  DropCost's this-week lineup has him, or my lineup QB is in doubt and he is my best other QB this week.
+- **R6.** Rows carry `gain_week` (this week's planner gain), `gain_ros` (later weeks a weighted week) and
+  `this_week_only`; the plan step copies them, so `stakes.prune_plan` treats a this-week-only move (an
+  auto-sub) as rule 8 requires.
+- **R7, possible new starters lead Players to gamble on.** In `spikes.rank`, a free agent whose role opens
+  (`key_mate_out`: the lead back with 40%+ of the carries, a receiver with 20%+ of the targets, out or gone)
+  now ranks ahead of every other reason, ordered by the mate-out sign's hit rate × the role's share; his
+  `why` and history lead with that reason. Before, such rows only had a reserved place after the first six
+  (the order did not already do this). Others keep their order.
+- **Pre-screen** `job_ok` (was `qb_job_ok`, QB only) runs for every position: this week, a starter of mine
+  he could cover is in doubt, or DropCost's this-week lineup gains with him (QB: also the old slack
+  window); later weeks, `start_week_gain` before any drop is above 0. B1's `qb_blind` stays.
+
+### Listed rows on the fixtures, before → after (`tests/test_waivers_qb.board`)
+| Case | Rows before | Rows after | What moved |
+|---|---|---|---|
+| healthy (my QB 20, FA QB 18) | 2 (WR 20 starter, RB 21 "starter soon" by simulation) | 1 (WR 20) | RB 21 gone; WR 20's gain 9.4 → 4.9/wk (his lineup gain, not ROS over the drop), $44.8 → $39.4 |
+| my QB out | 7 | 5 | WR 23 (bench, $0.1) and RB 21 gone; WR 20's drop my out QB → WR 3 |
+| my QB on bye Wk 16 | 5 | 4 | RB 21 gone; QB rows 9.1 → 4.6 $ (1.5 × p, not 1.5) |
+| spare QB 6, WR 3 a keeper | 3 | 1 | RB 21 and WR 23 (bench) gone |
+| 12 more RB/WR free agents | 10 | 8 | the bench WRs 404/410 gone; RB rows 4.3 → 0.1/wk (they start only in the Week 14 bye) |
+| my QB 80% (auto-subs on) | 6 | 5 | RB 21 gone; the QB auto-sub rows stay (this week only) |
+Plan steps: the same add and drop in every case.
+
+**Every RB/WR/TE output that moves:** each row's `gain` (start-week, weighted), `importance` (weeks no
+longer simulated: `pts_over_lineup`, `p_start` 0/1, class, `value_dollars`, `suggested`, why), rank and
+Best adds order; which rows are listed (bench/depth rows gone); the plan's skill step (no depth step; a row
+of any class that plays takes its drop before K/DEF); `gain_week`/`gain_ros`/`this_week_only` on rows and
+the step (so prune_plan may now prune an RB/WR/TE this-week-only step); `best_unclaimed`/skipped text (fewer
+rows); the cut's `quick` flags; drops for non-QB adds never an only QB; the K/DEF moves never drop a backup
+QB who covers this week. Unchanged: the second look (still simulated on `drops_any[0]`), keeper stash,
+`board.waivers.bid_value`.
+
+### Tests
+New `tests/test_waivers_plays.py`: healthy roster → no depth rows at any position, no QB row; a bye (Week 16)
+→ a cover row worth that week × the weights; a certain absence (0 weeks) → a cover in those weeks only; a
+Questionable QB → an auto-sub row, this week only (R6, `stakes.future_value` false); R2 weights on a WR row;
+R3 weak only QB with every receiver protected; R5 backup QB a starter while mine is in doubt; R7 ordering
+(a 55% back, then a 25% receiver, ahead of a stacked snap + usage + trending row; a 16% receiver is no
+opening). Updated tests (old depth behaviour or old weights):
+- `test_waivers_qb`: `test_rule` → `plays_for_me`; `CountStartWeeks` weights from the board (1.5 × p, the
+  bye test asserts 1.5 × p, D1c rewritten); plan step `gain_ros`/`gain_week` = the row's (R6);
+  `test_a_qb_drops_worth_is_his_lineup_cost` now uses WR 20 against a 15-point spare QB (WR 23 no longer
+  plays, so is no row); the two cut tests use QUICK_ROWS 4 / IMPORTANCE_ROWS 2 (fewer rows reach the cut).
+  `board()` gained `values`/`statuses`.
+- `test_waiver_streams`: `ImportanceIsBounded` tests the cut's mechanism with the listing rule off and a
+  token start gain (its pool is bench depth by design); `test_the_plans_claim…` gives "21" later start weeks;
+  `test_k_and_def_moves_have_first_call_on_a_thin_bench` → `test_a_row_that_plays_is_the_step_and_keeps_its_drop`;
+  `DepthClaimAndStreamOnOneDrop` expects the row to keep its drop at +0.6; the return-curve test checks the
+  ROS bar, not `gain = ros − drop`.
+- `test_drop_rank.SkippedBidIsNoClaim`: `depth_target` → `plan_target`.
+- `test_offline.test_game_over_counts_from_next_week`: the CCC back is no longer a row; the from-week rule
+  is still checked through `helps_this_week`.

@@ -235,13 +235,15 @@ def rank(cands: list[dict], n: int = MAX_ROWS, now: datetime | None = None) -> l
         if mt is not None:
             r["why"], r["rate"] = mt["text"], mt["rate"]
             r["history"] = f"Players with this sign beat their level over the next 4 games {round(mt['rate'] * 100)}% of the time"
-    rows.sort(key=lambda r: (r["key_mate_out"] is None,
-                             -((r["rate"] or 0.0) * r["key_mate_out"]["share"]) if r["key_mate_out"] else -r["score"],
-                             -(r["ros"] or 0.0)))
+    # The same rows as before (the best n by score, plus the openings up to MAX_KEY_ROWS more), in the
+    # new order.
     out = rows[:n]
     for r in keep:
         if r not in out and len(out) < n + MAX_KEY_ROWS:
             out.append(r)
+    out.sort(key=lambda r: (r["key_mate_out"] is None,
+                            -((r["rate"] or 0.0) * r["key_mate_out"]["share"]) if r["key_mate_out"] else -r["score"],
+                            -(r["ros"] or 0.0)))
     return out
 
 
