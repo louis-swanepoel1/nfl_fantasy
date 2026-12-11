@@ -1184,6 +1184,11 @@ def keeper_context(inp, players: list[dict], teams: int, ctx=None) -> dict | Non
     return {**kc, "mine": mine, "fa": {}}
 
 
+def stakes_mod():
+    import stakes
+    return stakes
+
+
 def keepers_mod():
     import keepers
     return keepers
@@ -2965,7 +2970,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             r["gain"] = round(r["importance"]["pts_over_lineup"] / span(f_), 2) if span(f_) else 0.0
             r["gain_week"] = round(ws[wk], 1) if wk in ws else None
             r["gain_ros"] = round(weighted(later) / span(max(f_, wk + 1)), 2) if span(max(f_, wk + 1)) else 0.0
-            r["this_week_only"] = not any(g > 0 for g in later.values())
+            r["this_week_only"] = not stakes_mod().future_value(r, wk)   # stakes' one test (review N4)
     # A row (any position) is a target only when the weeks he'd play for me add MIN_GAIN+ lineup
     # points (plays_for_me): a player who'd only sit as injury depth is not listed.
     rows = [r for r in rows if plays_for_me(r)]

@@ -535,3 +535,37 @@ Mutations (spec `plays/mut.json`, 31): J1 removed (the code is gone; its return 
 | Q2f | line not last in Waivers | test_page questionable line |
 | Q2g | bench player named | kicked-off starter (bench "3") |
 R1a-R7b, J2, D1, D1b, S1, D2d: all still caught (R6 now by the ruled-out this-week-only row).
+
+## Review fixes 2 (11 Dec)
+Owner's rules (11 Dec): an add counts only if he plays for me; a Questionable starter is no waiver need,
+only the one line at the end of Waivers.
+- **B1 (blocking): the line's add beats my own bench.** `questionable_line` names a free agent only when
+  his this-week number beats `d["cover"]`, my best sound bench player who fits that starter's spot
+  (`status.sub_sound` with `model.hurt_pending`, the board's own rule-5 sub `slot_value.sub_id` among
+  them, on `model.known_pts`; not on bye, IR, or kicked off). Otherwise the line keeps the chance only.
+  `board(my_qb=20, fa_qb=14, doubt=0.35, max_subs=2, my_backup=15)` → "Questionable: Kilo 35% to play.";
+  with `my_backup=10` → "Kilo 35% to play: Papa is the best add before his game."
+- **S1: DropCost's week weights are the rows'.** `DropCost(..., weights=)` takes the build's one
+  `bid_value.week_weights(wk, p_po)` table (Weeks 15–17 at 1.5 × my playoff chance); `drop_worth` and
+  `drop_candidates_by_cost(..., weights=)` (cost_wk) read the same table. A library call without it gets
+  `week_weights(wk, 1.0)` (the old flat 1.5×). Test: A 3 a week in Weeks 15–17 vs B 4 in Week 14 at p=0.2
+  → A (2.7 < 4); at p=1 → B.
+- **S2: a later week is our model's call.** In DropCost's lineup (so `start_week_gain`, `best_drop`, the
+  pre-screen and the drop list), a later week the absence rule chance-scaled (`ros.p_back`, 0 < p < 1)
+  counts at his if-plays number (weekly / p_back) at `PLAYS_P` (= `status.SUB_SOUND_P`, 50%) or more,
+  and as a hole under it. p_back 0, the reserve list and long absences stay holes. `PLAYS_P` is also the
+  line's "best add" bar (one constant). Note: the fixture's scenario A sets the week to 12 without a
+  `p_back`, so it is still read as 12 (no chance to judge on); the test gives it `p_back` 0.6 (no QB row)
+  and 0.4 (a QB row for that week only).
+- **S3:** the line leaves out starters in `status.slight_doubt` (unlisted, just under 95%).
+- **S4:** `my_qb_doubt` = `model.player_in_doubt` on a starting QB still to play (not kicked off, not on
+  bye), doubt_plays' own test. Test: my QB 35% kicked off → my backup QB is no longer marked a starter.
+- **N1:** each chance reads `model.to_play` ("Kelce 88% to play"); the heading is "Questionable:" only
+  when every starter it names is listed Questionable, else "In doubt:". Full stops in names are dropped
+  in this line ("St Brown", "DJ Moore"), so any full stop counted ends a sentence: ≤ 2 sentences.
+- **N4:** a row's `this_week_only` is `not stakes.future_value(row, wk)`, whose thresholds are named
+  (`stakes.LATER_MIN` 0.5 later points, `LATER_ROS_MIN` 0.05 a weighted week): one test for both.
+
+Tests: `test_waivers_plays` (`QuestionableLineReview2` 6, `MyQbDoubt`, `LaterWeekChance`, `ThisWeekOnly`;
+the five-starter and past-kickoff expectations now read "to play" per player and pass a status),
+`test_drop_rank.ReviewFixes2` (S1, S2). Mutations R2-B1, S1, S2, S2b, S3, S4, N1, N4 in the scratch spec.

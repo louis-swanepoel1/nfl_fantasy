@@ -408,6 +408,18 @@ class LaterWeekChance(unittest.TestCase):
         self.assertEqual({x["week"] for x in out[0.4][0]["importance"]["weeks"] if x["gain"] > 0.05}, {WK + 1})
 
 
+class ThisWeekOnly(unittest.TestCase):
+    def test_n4_rows_and_stakes_agree(self):
+        """this_week_only is stakes.future_value's one test (LATER_MIN): a row with 0.3 later points is
+        this week only for both; every row on a board agrees."""
+        step = {"importance": {"weeks": [{"week": WK, "gain": 5.0}, {"week": WK + 1, "gain": 0.3}]}, "gain_ros": 0.0}
+        self.assertFalse(stakes.future_value(step, WK))
+        w = board(my_qb=20.0, fa_qb=24.0, statuses=HEALTHY)
+        self.assertTrue(w["targets"])
+        for r in w["targets"]:
+            self.assertEqual(r["this_week_only"], not stakes.future_value(r, WK), r["player_id"])
+
+
 class FullSimsOnlyForListedRows(unittest.TestCase):
     def test_unlisted_rows_take_no_full_simulation_when_few_are_listed(self):
         """R4b: fewer than TARGET_ROWS rows list, and the cut binds (QUICK_ROWS 4, IMPORTANCE_ROWS 2).
