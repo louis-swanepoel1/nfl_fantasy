@@ -445,3 +445,69 @@ Gate (`scripts/dev/gate.py --no-numpy`): 2717 tests OK; `tests.test_waivers_play
 is added to `board.yml`'s offline suites (17 tests OK through the gate). Page suite
 (`tests.test_page`): 73 tests OK (2 skipped). Mutations (full spec): **18 of 18 caught** (R4b by
 FullSimsOnlyForListedRows, R7b by NewStartersLead, J1 by FullSimsOnlyForListedRows first, TheDoubtScreen too).
+
+## Questionable one-liner (owner, 11 Dec)
+Owner: "No. This is too wide. A player like Devonta smith was limited twice this week, but it's to manage his
+workload and he wil play. You can have 5 of them in a week. We can rather have a one liner at the end of
+waivers specifically speaking to questionable players. Our model should be able to judge whether or not a
+player will play too."
+
+### Q1: a starter of mine in doubt is no waiver need
+One mechanism, `waivers.doubt_plays(players, lineup_ids, played)`: a copy of my roster where each starter in
+doubt (`model.player_in_doubt`, i.e. `status.in_doubt`) still to play, not on bye, counts as playing at his
+healthy number (chance 1, no listing, no slot worth). Ruled out (chance 0) and byes stay holes; later weeks
+are untouched (the cards' priced weeks and the absence rule). Every place the in-doubt cover reached waivers:
+- **Planner gain (WeekMoves):** built on `wplayers` (doubt_plays), and `WeekMoves.move` counts a pickup this
+  week only when he is in the planner's lineup: a pickup on my bench (anyone's auto-sub) gains nothing. The
+  `"cover"` record ("Better auto-sub for X than Y") is gone, with `COVER_MIN_GAIN`.
+- **bid_value's this-week roster** (`my_lineup`): from `wplayers`, so the no-planner fallback agrees.
+- **`covers`** (the `slot_value` auto-subs passed to `bid_value.importance`): removed; `importance` has no
+  `covers` argument (`lineup_impact`/`covered_lineup` keep theirs as library functions, unused by waivers).
+- **"auto-sub" importance class:** removed from `bid_value.CLASSES`, `LABELS`, `classify`, `suggest_bid`
+  (the "helps this week as your auto-sub" bid), `cover_words` (deleted), the waiver order and the page's
+  `IMP_LABEL` (an "auto-sub" class now fails the smoke test as unlabelled).
+- **Pre-screen (J1, `job_ok`):** the doubt screen (`doubt_pos`) is gone; a free agent is asked only when
+  DropCost's lineup gains with him in it, this week (on `wplayers`) or later.
+- **DropCost's this week** (`this_vals`): from `wplayers`, so `start_week_gain`, `best_drop`, plan steps and
+  bids no longer gain from beating a starter's chance-scaled number.
+- **K/DEF streams:** `kdef_pool`'s `mine_all` reads `wplayers`, so my K/DEF in doubt counts at his healthy
+  number this week and no stream covers him.
+- **Second look and suggestions:** both read the rows' importance above (no own cover path), so nothing more.
+- **Kept (rule 5, my own bench):** `auto_sub_for` on drop rows (my bench auto-sub is no stream drop) and R5
+  (my backup QB is a starter while my QB is in doubt): these protect rule 5's own-bench auto-subs, not a
+  waiver gain.
+
+### Q2: the line
+`waivers.questionable_line(doubts, free_agents, now, tm)` → `board.waivers.questionable_line`, rendered last in
+the Waivers view (`#questionable`). My starters in doubt still to play (board lineup, not locked/kicked off,
+not on bye), our chance (`model._chance`, the slot worth's), most at risk first, ties on the short name
+(`suggestions.short_names`). For the most at risk under 50% (`status.SUB_SOUND_P`), the best free agent who
+fits his spot (`lineup.eligible` of his slot), has a game, and is addable before both games
+(`addable_before`), on our model's number this week (RB/WR/TE/QB rows and K/DEF candidates).
+`model._say`: ≤ 2 sentences, ≤ 140 characters; the numbers go first (the list's %, then "35% to play" →
+"in doubt"), then names ("+N more"). None with nobody in doubt. Plain string, so `display.public_board`
+passes it as is; every member's board gets it (built in `waivers.build`).
+Examples (fixtures): "Questionable: Foxtrot 90%, Delta 91%, Golf 92%, Bravo 94%, Echo 97% to play." (five
+limited starters, no rows from them: the targets equal the healthy board's); "Kilo 35% to play: Papa is the
+best add before his game." (my QB 35%, no QB row or step); 13 long names → ≤ 140 characters. Note: the
+owner's example ("Smith 94%, Kelce 88%") reads least at risk first; the brief's rule (most at risk first) is
+what is built.
+
+### Tests changed, with reasons
+- `test_sub_slot_value.WaiverCover`: `…better_auto_sub_is_a_target…` → `test_a_better_auto_sub_is_no_target` (gain 0,
+  class bench, $0); `…does_not_start_over_a_slot…`, `…dropping_the_sub…`, `…qb_in_doubt…`, `…te_slot…`,
+  `…locked_starter…`: same shapes, cover asserts become "no gain, no cover" (the starts/holes parts kept);
+  `test_names_are_short_and_told_apart` (cover words, gone) → `test_doubt_plays_counts_my_starters_in_doubt_as_playing`;
+  `test_the_row_words_follow` uses a starting pickup; `test_classes`: a cover is "bench", no "auto-sub" class.
+- `test_sub_slot_value.OnTheBoard.test_waivers_get_the_covers` → `test_waivers_get_no_covers`.
+- `test_waivers_plays`: `plays()` no longer accepts a cover; `CoverRows.…questionable_starter…auto_sub_row…` →
+  `test_a_ruled_out_starter_gives_a_cover_row_for_this_week_only` (R6 kept: gain_week > 0, gain_ros 0; no line);
+  `TheDoubtScreen` (J1) → `test_a_starter_in_doubt_screens_nothing_in` (no QB job asked);
+  `FullSimsOnlyForListedRows`: unlisted rows now reach the cut as WRs/backs a hair over my weakest starter
+  (under MIN_GAIN net of the drop) instead of covers for a Questionable WR; R4b's intent unchanged.
+  New `QuestionableLine` (5 tests: five limited starters, 35% starter, kicked-off starter, add past kickoff,
+  the cap).
+- `test_waivers_qb.AutoSubQB` → `test_a_free_agent_qb_is_no_auto_sub_row`; `QBRaisesLineup` drops the
+  "auto-sub" class line.
+- `test_page`: `test_every_importance_class_has_a_label` uses "starter soon" (and "auto-sub" must now fail);
+  new `test_the_questionable_line_sits_last_in_waivers`.

@@ -223,8 +223,9 @@ class NewStartersLead(unittest.TestCase):
         self.assertIn(f"{round(mt['rate'] * 100)}%", r["history"])
 
 
-def with_chances(chances):
-    """waivers.build with my starters' chances set ({pid: chance}, listed Questionable), inside board()."""
+def with_chances(chances, locked=()):
+    """waivers.build with my starters' chances set ({pid: chance}, listed Questionable), inside board();
+    locked: ids whose game has kicked off (the board's build flag)."""
     real = waivers.build
 
     def build(ctx, km, dm, players, starters, inp):
@@ -233,6 +234,8 @@ def with_chances(chances):
                 h = p.get("healthy_pts") or p.get("exp_pts") or 10.0
                 p.update(p_play=chances[p["id"]], exp_pts=chances[p["id"]] * h, healthy_pts=h, in_doubt=True)
                 p["injury"] = {**(p.get("injury") or {}), "status": "Questionable"}
+            if p["id"] in locked:
+                p["locked"] = True
         return real(ctx, km, dm, players, starters, inp)
     return mock.patch.object(waivers, "build", build)
 
@@ -273,6 +276,12 @@ class QuestionableLine(unittest.TestCase):
         self.assertEqual(w["questionable_line"], "Kilo 35% to play: Papa is the best add before his game.")
         self.assertEqual([r["player_id"] for r in w["targets"] if r["pos"] == "QB"], [])
         self.assertNotIn("QB", [(s.get("add") or {}).get("pos") for s in w["plan"]["steps"]])
+
+    def test_a_kicked_off_starter_is_left_out(self):
+        """A starter whose game has kicked off (locked) is not named: the board's clock rule."""
+        with with_chances({"2": 0.94, "6": 0.9}, locked={"2"}):
+            w = board(statuses=HEALTHY, skill=POOL_RB, values=BASE, max_subs=2)
+        self.assertEqual(w["questionable_line"], "Questionable: Foxtrot 90% to play.")
 
     def test_a_free_agent_past_kickoff_is_no_add(self):
         """The add must still be addable before the game (addable_before): a free agent whose game
