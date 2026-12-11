@@ -505,9 +505,33 @@ what is built.
   `TheDoubtScreen` (J1) → `test_a_starter_in_doubt_screens_nothing_in` (no QB job asked);
   `FullSimsOnlyForListedRows`: unlisted rows now reach the cut as WRs/backs a hair over my weakest starter
   (under MIN_GAIN net of the drop) instead of covers for a Questionable WR; R4b's intent unchanged.
-  New `QuestionableLine` (5 tests: five limited starters, 35% starter, kicked-off starter, add past kickoff,
-  the cap).
+  New `QuestionableLine` (7 tests: five limited starters, 35% starter, kicked-off starter (and a bench player
+  in doubt) left out, my kicker 45% gets no stream, no auto-subs (max_subs 0) and no QB job asked, an add
+  past kickoff, the cap).
 - `test_waivers_qb.AutoSubQB` → `test_a_free_agent_qb_is_no_auto_sub_row`; `QBRaisesLineup` drops the
   "auto-sub" class line.
 - `test_page`: `test_every_importance_class_has_a_label` uses "starter soon" (and "auto-sub" must now fail);
   new `test_the_questionable_line_sits_last_in_waivers`.
+
+### Results
+Gate (`scripts/dev/gate.py --no-numpy`): 2738 tests OK (`tests.test_waivers_plays` in the CI list, run).
+Page suite (`tests.test_page`, NODE_PATH=/opt/node22/lib/node_modules): 74 tests OK (2 skipped).
+Mutations (spec `plays/mut.json`, 31): J1 removed (the code is gone; its return is Q1f). **31 of 31 caught.**
+
+| ID | Mutation | Caught by |
+|---|---|---|
+| Q1a | WeekMoves on the raw roster | QuestionableLine five limited starters |
+| Q1b | bid_value's this-week roster raw | QuestionableLine without auto-subs |
+| Q1c | DropCost's this week raw | QuestionableLine without auto-subs |
+| Q1d | a bench pickup (auto-sub) gains this week | WaiverCover.test_a_better_auto_sub_is_no_target |
+| Q1e | doubt_plays a no-op | QuestionableLine five limited starters |
+| Q1f | the doubt screen back in job_ok | TheDoubtScreen |
+| Q1g | K/DEF streams read my K at his chance | QuestionableLine kicker |
+| Q2a | least at risk first | five limited starters |
+| Q2b | an add for anyone in doubt (no 50% bar) | kicked-off starter |
+| Q2c | add not addable before the game | add past kickoff |
+| Q2d | kicked-off starters named | kicked-off starter |
+| Q2e | no 140 cap | the cap |
+| Q2f | line not last in Waivers | test_page questionable line |
+| Q2g | bench player named | kicked-off starter (bench "3") |
+R1a-R7b, J2, D1, D1b, S1, D2d: all still caught (R6 now by the ruled-out this-week-only row).

@@ -279,9 +279,29 @@ class QuestionableLine(unittest.TestCase):
 
     def test_a_kicked_off_starter_is_left_out(self):
         """A starter whose game has kicked off (locked) is not named: the board's clock rule."""
-        with with_chances({"2": 0.94, "6": 0.9}, locked={"2"}):
+        with with_chances({"2": 0.94, "6": 0.9, "3": 0.5}, locked={"2"}):
             w = board(statuses=HEALTHY, skill=POOL_RB, values=BASE, max_subs=2)
-        self.assertEqual(w["questionable_line"], "Questionable: Foxtrot 90% to play.")
+        self.assertEqual(w["questionable_line"], "Questionable: Foxtrot 90% to play.")   # bench "3" (50%) too: not a starter
+
+    def test_my_kicker_in_doubt_gets_no_stream(self):
+        """K/DEF: my kicker 45% to play counts at his healthy 14 this week (doubt_plays), so the free-agent
+        kicker (12.6) is no stream and no plan step; the line names him instead."""
+        with with_chances({"10": 0.45}):
+            w = board(statuses=HEALTHY, skill=POOL_RB, values={**BASE, "10": flat(14.0, WK)}, max_subs=2)
+        self.assertEqual(w["kicker"]["mine"]["this_week"], 14.0)
+        self.assertNotIn("K", [(s.get("add") or {}).get("pos") for s in w["plan"]["steps"]])
+        self.assertEqual(w["questionable_line"], "Juliet 45% to play: November is the best add before his game.")
+
+    def test_without_auto_subs_my_qb_in_doubt_is_no_need_either(self):
+        """No planner (max_subs 0): bid_value's own this-week roster and DropCost's this week read my QB
+        (35%) at his healthy 20, so the free-agent QB (14) is no row; with the QB slack off he is not
+        even asked (DropCost's this-week lineup gains nothing with him)."""
+        w = board(my_qb=20.0, fa_qb=14.0, doubt=0.35, max_subs=0, statuses=HEALTHY)
+        self.assertEqual([r["player_id"] for r in w["targets"] if r["pos"] == "QB"], [])
+        jobs = []
+        with mock.patch.multiple(waivers, QB_SCREEN_SLACK=0.0, QB_SCREEN_SHARE=0.0):
+            board(my_qb=20.0, fa_qb=14.0, doubt=0.35, max_subs=2, spy=jobs, statuses=HEALTHY)
+        self.assertEqual([pid for pid, pos in jobs if pos == "QB"], [])
 
     def test_a_free_agent_past_kickoff_is_no_add(self):
         """The add must still be addable before the game (addable_before): a free agent whose game
