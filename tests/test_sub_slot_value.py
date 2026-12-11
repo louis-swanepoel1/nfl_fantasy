@@ -1148,7 +1148,11 @@ class WaiverCover(unittest.TestCase):
         self.assertEqual(row["importance"]["why"], "Better auto-sub for Smith than Etienne: 9.4 v 8.0, +0.5 this week.")
         target = {"gain": 1.0, "importance": {**imp, "value_dollars": 3.0, "pts_over_lineup": 0.6}}
         self.assertTrue(waivers.plan_target(target))             # he can be the plan's claim
-        self.assertFalse(waivers.plan_target({**target, "importance": {**target["importance"], "class": "bench"}}))
+        # Owner, 11 Dec 2026: an add counts only if he plays. The class no longer gates the step (no
+        # bench-depth step): a row that plays for me is a step whatever its class; one whose start
+        # weeks add under MIN_GAIN is none.
+        self.assertTrue(waivers.plan_target({**target, "importance": {**target["importance"], "class": "bench"}}))
+        self.assertFalse(waivers.plan_target({**target, "importance": {**target["importance"], "pts_over_lineup": 0.4}}))
 
     def test_a_listed_pickup_and_a_backup_plan_need_nothing_more(self):
         """The manual plan (starters beyond the auto-sub allowance) reads the game's day and a

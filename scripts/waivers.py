@@ -2699,15 +2699,18 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         avail = availability(ctx, prof["team"], pid, tx, tm, now)
         first = wk if helps_this_week(ctx, prof["team"], wk, avail, tm, now) else wk + 1
         tv = from_week(ros, first)
-        # His drop: of my players he beats by MIN_GAIN a week from his first week (the row's own bar,
-        # so the same free agents are rows), the one the best lineup misses least with him in it
-        # (DropCost.best_drop): a player who starts in weeks to come goes only when the pickup
-        # takes his place.
+        # His drop: of my players he may drop (drops for a QB add, drops_any otherwise: R3's QB
+        # legality; never a possible keeper or an IR player, never a recent drop, as `drops` holds),
+        # the one the best lineup misses least with him in it (DropCost.best_drop, rule 8: "A drop
+        # costs what my best lineup loses without him"). No rest-of-season bar against the drop
+        # (owner, 11 Dec 2026: "Moves only improve the team if a player plays"): which drop and what
+        # the row is worth are DropCost's and the start-week gain's alone, so a bye cover may take a
+        # bench player who never plays whatever their rest of season.
         # A pickup who plays this week (first == wk) costs his drop this week too (DropCost now).
         add_w = {**(ros.get("weekly") or {}), **({wk: (this or {}).get("exp_pts") or 0.0} if first == wk else {})}
-        drop = dcost.best_drop([p for p in (drops if prof["pos"] == "QB" else drops_any)
-                                if tv - drop_worth(p, first, prof["pos"]) >= MIN_GAIN],
-                               (prof["pos"], add_w), now=first == wk)
+        drop = dcost.best_drop(drops if prof["pos"] == "QB" else drops_any, (prof["pos"], add_w), now=first == wk)
+        # Display only from here: the rest of season over the drop names a second look (usage model
+        # over the blend) and a return that cost him his place; it never gates a row.
         ros_gain = tv - drop_worth(drop, first, prof["pos"]) if drop else 0.0
         sg = None
         gain = ros_gain
@@ -2737,7 +2740,9 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                                                usage - d0_w, my_left, avg_left_now, lefts),
                            "note": ("Back from injury. " if back else "")      # no Sleeper number (page rule)
                                    + f"Usage model {usage:.1f}/wk · blended {ros['value']:.1f}/wk."})
-            second_jobs.append((second[-1], pid, sp, prof, ros, this))
+            use_w = {**(usage_ros[pid].get("weekly") or {}),
+                     **({wk: (this or {}).get("exp_pts") or 0.0} if first == wk else {})}
+            second_jobs.append((second[-1], pid, sp, prof, ros, this, first, use_w))
         if drop is None or ros_gain < MIN_GAIN:
             # Would he have been a target if nobody came back? Say why he isn't.
             # (returns.py's curve only: the status curve's discount is not a return to name)
@@ -2748,6 +2753,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                 demoted.append({"player_id": pid, "name": player_name(pid, sp), "pos": prof["pos"],
                                 "team": prof["team"], "ros": ros["value"], "ros_before_returns": before,
                                 "drop": d0["name"], "note": rnote})
+        if drop is None:
             continue
         team = prof["team"]
         bye = ros["byes"][0] if ros["byes"] else None
@@ -2875,26 +2881,35 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # points (plays_for_me): a player who'd only sit as injury depth is not listed.
     rows = [r for r in rows if plays_for_me(r)]
     rows.sort(key=rank)
-    # Second look: only the rows the page shows get the two importance blocks (they were worked
-    # out for every row, then all but SECOND_LOOK thrown away).
-    second = sorted(second, key=lambda r: -r["usage_gain"])[:SECOND_LOOK]
+    listed = {r["player_id"] for r in rows}
+    demoted = [d for d in demoted if d["player_id"] not in listed]   # a listed row was not demoted
+    # Second look: the same listing gate as every row (owner, 11 Dec 2026: an add counts only if he
+    # plays for me). On our usage model's weeks (the reason he's here), his start weeks over
+    # drops_any[0] (start_week_gain, this week the planner's) must add MIN_GAIN+ (plays_for_me);
+    # no simulated injury depth. Only the rows that pass, best SECOND_LOOK, are shown.
+    passed = []
+    for sl, pid, sp, prof, ros, this, first, use_w in (second_jobs if SECOND_LOOK > 0 else []):
+        d_id = drops_any[0]["id"]
+        sg_u = start_week_gain(dcost, d_id, (prof["pos"], use_w), first)
+        iu = importance_for(pid, prof["pos"], use_w.get(wk) if first <= wk else None, sim_weeks(usage_ros[pid]),
+                            d_id, sp, market_of(sl["bid"]),
+                            weeks=None if first <= wk else list(range(first, LAST_REG_WEEK + 1)), start_gain=sg_u)
+        if not plays_for_me({"importance": iu}):
+            continue
+        sl["importance_usage"] = {k: iu[k] for k in ("class", "start_weeks", "pts_over_lineup",
+                                                     "value_dollars", "suggested", "verdict")}
+        passed.append((sl, pid, sp, prof, ros, this, first))
+    second = sorted([x[0] for x in passed], key=lambda r: -r["usage_gain"])[:SECOND_LOOK]
     shown = {id(sl) for sl in second}
-    for sl, pid, sp, prof, ros, this in second_jobs:
+    for sl, pid, sp, prof, ros, this, first in passed:
         if id(sl) not in shown:
             continue
+        add_w = {**(ros.get("weekly") or {}), **({wk: (this or {}).get("exp_pts") or 0.0} if first == wk else {})}
         imp = importance_for(pid, prof["pos"], this and this["exp_pts"], sim_weeks(ros), drops_any[0]["id"], sp,
-                             market_of(sl["bid"]))
+                             market_of(sl["bid"]),
+                             start_gain=start_week_gain(dcost, drops_any[0]["id"], (prof["pos"], add_w), first))
         if imp:
             apply_importance(sl, imp)
-            # The same on our usage model's numbers (the reason he's here). The row's bid comes from
-            # the block above; this one is a summary nothing on the page reads, so the short
-            # simulation does (quick: True).
-            use_w = sim_weeks(usage_ros.get(pid) or ctx.skill_ros(prof, wk, 1.0))
-            iu = importance_for(pid, prof["pos"], use_w.get(wk), use_w, drops_any[0]["id"], sp, market_of(sl["bid"]),
-                                sims=QUICK_SIMS)
-            if iu:
-                sl["importance_usage"] = {k: iu[k] for k in ("class", "start_weeks", "pts_over_lineup",
-                                                             "value_dollars", "suggested", "verdict")} | {"quick": True}
 
     # ---- K and DEF: weekly stream and rest-of-season pivot ---------------------
     def kdef_block(pos: str) -> dict:

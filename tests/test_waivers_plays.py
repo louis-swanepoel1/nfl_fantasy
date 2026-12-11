@@ -125,6 +125,35 @@ class OnlyQBIsNoDrop(unittest.TestCase):
                                  if (s.get("add") or {}).get("pos") != "QB"])
 
 
+class DropsByDropCostAlone(unittest.TestCase):
+    """Which drop a row may take, and its worth, are DropCost's and the start-week gain's alone
+    (rule 8, "A drop costs what my best lineup loses without him"; owner, 11 Dec 2026): no
+    rest-of-season bar against the drop."""
+
+    def test_a_bye_cover_under_a_bench_players_ros_takes_that_drop(self):
+        """My FLEX back "7" on bye in Week 16; my bench WR "9" (6 a week, ROS over the pickup's) is on
+        bye in Weeks 14 and 16 too, so he never plays; "3" and "8" are possible keepers. The free-agent
+        back "21" (5 a week) covers Week 16, and his drop is "9", whose ROS is higher than his own."""
+        w = board(statuses=HEALTHY, skill=POOL_RB, keepers={"8", "3"},
+                  values={**BASE, "7": {**flat(10.4, WK), 16: None}, "9": {**flat(6.0, WK), 14: None, 16: None},
+                          "21": {**flat(5.0, WK), 14: None}})
+        r = row(w, "21")
+        self.assertIsNotNone(r)
+        self.assertEqual(r["drop"]["player_id"], "9")
+        self.assertLess(r["ros"], r["drop"]["ros"])                 # the old ROS bar would have refused him
+        self.assertEqual(set(gains(r)), {16})                       # worth his start week only
+        plays(self, r)
+
+    def test_ignoring_a_qb_drops_cost_is_caught(self):
+        """My QB on bye in Week 16, my backup QB "25" (8 a week) covers it: dropping him costs that
+        week over the waiver QB. The receiver "20" drops the bench WR "9" (who plays only in the AAA
+        bye), never the QB whose week DropCost counts (review D2d)."""
+        w = board(my_backup=8.0, my_weeks={16: None}, statuses=HEALTHY, values=BASE, skill=POOL_RB, keepers={"3"})
+        r = row(w, "20")
+        self.assertIsNotNone(r)
+        self.assertEqual(r["drop"]["player_id"], "9")
+
+
 class BackupQBCovers(unittest.TestCase):
     def test_my_backup_qb_is_a_starter_while_my_qb_is_in_doubt(self):
         """R5: my QB Questionable: my backup QB is this week's cover, so no K/DEF stream drops him."""

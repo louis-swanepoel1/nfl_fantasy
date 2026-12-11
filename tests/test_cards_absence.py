@@ -296,7 +296,10 @@ class OneThisWeekPerTarget(unittest.TestCase):
                 return v(2.0 if w == wk else 21.0)
             # Free agents ("20"+) a little better later: my drop is priced by a return curve, which the
             # delivery factor never touches, so a level free agent no longer clears him (Dec 2026).
-            later = 13.0 if pid.isdigit() and int(pid) >= 20 else 11.0
+            # The other free agents weak (3): DropCost floors each spot at the 4th-best free agent, so
+            # with every free agent at 13 none could beat the floor, and a row lists only when he'd
+            # play for me (owner, 11 Dec 2026).
+            later = 13.0 if pid == "20" else 3.0 if pid.isdigit() and int(pid) >= 20 else 11.0
             return v(1.0 if w == wk else later, neutral=3.0) if pos in ("RB", "WR", "TE") else None
         pre = {pid: v(6.5, neutral=5.0) for pid in fixtures.PLAYERS}
         helper = TO.OneRestOfSeasonPath("test_locked_team_keeps_the_pre_kickoff_value_this_week")
