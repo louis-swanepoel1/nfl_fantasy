@@ -13,6 +13,7 @@ through Ctx.ros_live and the cards. The fixture's schedule puts every team on by
 import os
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 sys.path.insert(0, os.path.dirname(__file__))
@@ -203,6 +204,63 @@ class NewStartersLead(unittest.TestCase):
         cs = [cand("1", "WR", games=hot, trending=50000, ros=9.0),
               cand("2", "WR", mates=[{"name": "Wr Four", "share": 0.16, "status": "Out"}])]
         self.assertEqual([r["player_id"] for r in spikes.rank(cs)], ["1", "2"])
+
+    def test_an_opening_leads_its_row_over_a_stronger_sign(self):
+        """R7b: a back whose snap step-up (a 70% sign, stronger than the opening's 66%) led his row,
+        and whose 55% lead back is out, leads with the opening: its words, hit rate and history line."""
+        hot = [{"played": True, "healthy": True, "snap": s, "share": 0.05, "carry_share": None}
+               for s in (0.9, 0.5, 0.5, 0.5, 0.5)]
+        c = cand("3", "RB", games=hot, mates=[{"name": "Lead Back", "share": 0.55, "status": "IR"}])
+        mt = next(x for x in spikes.triggers(c) if x["code"] == "mate_out")
+        self.assertNotEqual(spikes.triggers(c)[0]["code"], "mate_out", "another sign must lead before the rule")
+        r = spikes.rank([c])[0]
+        self.assertEqual(r["why"], mt["text"])
+        self.assertIn("Lead Back", r["why"])
+        self.assertEqual(r["rate"], mt["rate"])
+        self.assertIn(f"{round(mt['rate'] * 100)}%", r["history"])
+
+
+class TheDoubtScreen(unittest.TestCase):
+    def test_a_starter_in_doubt_screens_his_covers_in(self):
+        """J1: my QB 80% to play (priced 16) with auto-subs on; the waiver QBs (14 and under) beat
+        neither my lineup this week nor any later week, so only the doubt screen (a starter in doubt
+        whose spot they fit) lets them be asked. With the QB-only slack off, they are still this
+        week's auto-sub rows."""
+        with mock.patch.multiple(waivers, QB_SCREEN_SLACK=0.0, QB_SCREEN_SHARE=0.0):
+            w = board(my_qb=20.0, fa_qb=14.0, doubt=0.8, max_subs=2)
+        subs = [r for r in w["targets"] if r["importance"]["class"] == "auto-sub"]
+        self.assertTrue(subs, [(t["player_id"], t["importance"]["class"]) for t in w["targets"]])
+        for r in subs:
+            self.assertEqual(r["pos"], "QB")
+            self.assertGreater(r["gain_week"], 0)
+            self.assertEqual(r["gain_ros"], 0.0)
+
+
+class FullSimsOnlyForListedRows(unittest.TestCase):
+    def test_unlisted_rows_take_no_full_simulation_when_few_are_listed(self):
+        """R4b: fewer than TARGET_ROWS rows list, and the cut binds (QUICK_ROWS 4, IMPORTANCE_ROWS 2).
+        My WR "6" is listed Questionable but counted at full chance (15 a week), so every RB/WR/TE free
+        agent who fits his spot passes the screen, yet none is a better auto-sub or starts any week:
+        they are quick rows that won't be listed. After the cut's best IMPORTANCE_ROWS, a full
+        simulation goes only to a row that is listed (or the plan's claim), never to one that isn't."""
+        calls, real = [], waivers.bid_value.importance
+
+        def spy(roster, cand, *a, **kw):
+            calls.append((cand["id"], cand["pos"], kw.get("sims", waivers.bid_value.N_SIMS)))
+            return real(roster, cand, *a, **kw)
+        skill = {str(410 + i): (f"More W{i}", "WR", "DDD", fixtures.USAGE["20"]) for i in range(6)}
+        vals = {**BASE, "6": flat(15.0, WK), **{q: flat(1.0 + 0.1 * i, WK) for i, q in enumerate(skill)}}
+        with mock.patch.object(waivers.bid_value, "importance", spy), \
+                mock.patch.multiple(waivers, QUICK_ROWS=4, IMPORTANCE_ROWS=2, SECOND_LOOK=0):
+            w = board(skill={**POOL_RB, **skill}, values=vals, max_subs=2)
+        listed = {r["player_id"] for r in w["targets"]}
+        asked = {pid for pid, pos, _ in calls if pos in waivers.SKILL}
+        self.assertLess(len(listed), waivers.TARGET_ROWS)
+        self.assertGreater(len(asked), 4, "the cut must bind")
+        self.assertTrue(asked - listed, "unlisted rows must reach the cut")
+        full = [pid for pid, pos, n in calls if pos in waivers.SKILL and n == waivers.bid_value.N_SIMS]
+        self.assertEqual(len(full[:2]), 2, full)
+        self.assertLessEqual(set(full[2:]), listed, full)
 
 
 if __name__ == "__main__":

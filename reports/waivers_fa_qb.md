@@ -420,3 +420,27 @@ test_waiver_streams): see the table below.
 fixture board: `test_best_adds_after_his_game`, `test_waivers_after_kickoff`,
 `test_waivers_after_kickoff_rule_is_load_bearing`, `test_a_waiver_row_shows_its_keeper_mark`), not yet fixed.
 Gate (`scripts/dev/gate.py --no-numpy`): 2717 tests OK.
+
+### Page fix round (11 Dec)
+**Page suite, each cause confirmed.** The fixture board (`build_board(fixtures.inputs())`) now lists one waiver
+row ("20"); "21" was a row only as injury depth. `test_best_adds_after_his_game` (unpacks two rows),
+`test_waivers_after_kickoff` and `…_rule_is_load_bearing` (`targets[1]`, the "21" still-to-play row) and
+`test_a_waiver_row_shows_its_keeper_mark` (needs 2 rows) all failed on that. **Fixture fix, no expectation
+changed:** `fixtures.rb21_starts_once()` (moved from `test_waiver_streams`, which now calls it) gives "21" a
+real start week (my RB "5" on bye two weeks out; three 2-point waiver backs as DropCost's floor), and those
+three tests' boards are built inside it, so each checks its page rule on the same two rows ("20", "21") as
+before. `tests/smoke.mjs` is unchanged.
+
+**The three missed mutations now have tests** (`tests/test_waivers_plays.py`):
+- R7b: `NewStartersLead.test_an_opening_leads_its_row_over_a_stronger_sign`: a back whose snap step-up (70%)
+  led his row and whose 55% lead back is out leads with the opening's words, rate and history line.
+- J1: `TheDoubtScreen.test_a_starter_in_doubt_screens_his_covers_in`: my QB 80% to play, the QB-only screen
+  slack off; the waiver QBs beat no lineup week, so only the doubt screen admits them; they stay auto-sub rows.
+- R4b: `FullSimsOnlyForListedRows.test_unlisted_rows_take_no_full_simulation_when_few_are_listed`: one row
+  lists, the cut binds (QUICK_ROWS 4, IMPORTANCE_ROWS 2) and unlisted quick rows reach it (a listed starter
+  counted at full chance screens every cover in); after the cut's best two, a full simulation goes only to a
+  listed row. R4b is observable only as cost (extra full simulations), not on the board; the test counts them.
+No change to `scripts/waivers.py` or `scripts/spikes.py`.
+Gate (`scripts/dev/gate.py --no-numpy`): 2717 tests OK; `tests.test_waivers_plays` was in no CI suite list, so it
+is added to `board.yml`'s offline suites (17 tests OK through the gate). The 4 page tests pass on their own;
+**left at this checkpoint:** the full page suite and the full mutation spec re-run.

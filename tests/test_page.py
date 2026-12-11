@@ -639,8 +639,10 @@ class Page(unittest.TestCase):
 
     def test_a_waiver_row_shows_its_keeper_mark(self):
         """Owner, 2 Dec 2026: the row says the round he keeps at and his points over that pick; the
-        closed row carries the chip only when that is above 0."""
-        b = build_board(fixtures.inputs())
+        closed row carries the chip only when that is above 0. Two rows: "21" gets a real start week
+        (fixtures.rb21_starts_once; owner, 11 Dec 2026: a row lists only when he'd play for me)."""
+        with fixtures.rb21_starts_once():
+            b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         tg = b["waivers"]["targets"]
         self.assertGreaterEqual(len(tg), 2)
@@ -891,8 +893,10 @@ class Page(unittest.TestCase):
     def test_best_adds_after_his_game(self):
         """A free agent whose game this week kicked off before the build (waivers.targets[].this_week_played): no
         This week number or in-doubt words; the build is the authority on games before it, so the flag, not the
-        page clock, says so. The unflagged row keeps its This week tile."""
-        b = build_board(fixtures.inputs())
+        page clock, says so. The unflagged row keeps its This week tile. The second row is "21", given a
+        real start week (fixtures.rb21_starts_once; a row lists only when he'd play for me)."""
+        with fixtures.rb21_starts_once():
+            b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         t0, t1 = b["waivers"]["targets"][:2]
         t0.update(this_week_played=True, in_doubt=True, this_week_p_play=0.6, injury="Questionable")
@@ -1929,11 +1933,13 @@ class Page(unittest.TestCase):
 
     def waivers_kicked_board(self) -> dict:
         """BACKLOG §6 P1: a free agent (Gainwell, the plan's "Add now") and a DEF stream (Delta Dragons) whose
-        games kicked off an hour ago, after a build two hours ago; another free agent still to play."""
+        games kicked off an hour ago, after a build two hours ago; another free agent still to play ("21",
+        given a real start week by fixtures.rb21_starts_once: a row lists only when he'd play for me)."""
         import suggestions as SG
         now = datetime.now(timezone.utc)
         iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
-        b = build_board(fixtures.inputs())
+        with fixtures.rb21_starts_once():
+            b = build_board(fixtures.inputs())
         b["generated_at"] = iso(now - timedelta(hours=2))
         gone, later = iso(now - timedelta(hours=1)), iso(now + timedelta(hours=3))
         w = b["waivers"]
