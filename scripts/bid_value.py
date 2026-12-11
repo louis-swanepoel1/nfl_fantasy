@@ -219,7 +219,8 @@ def covered_lineup(players: list[dict], slots: list[str], pts: dict[str, float],
 
 def lineup_impact(roster: list[dict], cand: dict, drop_id: str | None, slots: list[str], current: int,
                   weeks: list[int] | None = None, sims: int = N_SIMS, names: dict | None = None,
-                  replacement: dict | None = None, covers: dict | None = None, this_week=None) -> dict:
+                  replacement: dict | None = None, covers: dict | None = None, this_week=None,
+                  start_gain: dict | None = None) -> dict:
     """What adding `cand` (and dropping `drop_id`) does to my lineup, week by week.
 
     roster, cand: [{"id", "pos", "weekly": {week: expected points, None on a bye}}];
@@ -233,7 +234,11 @@ def lineup_impact(roster: list[dict], cand: dict, drop_id: str | None, slots: li
     this_week: the board's own planner on the roster after the move (waivers.week_move):
     this_week(cand, drop_id) -> {"gain", "own_gain", "starts", "replaces", "fills_hole", "cover", "sub"}
     or None. When it answers, this week is its answer (the lineup, the auto-subs and each slot's
-    worth as the lineup card sets them) and `covers` is not used; later weeks never use either."""
+    worth as the lineup card sets them) and `covers` is not used; later weeks never use either.
+    start_gain: {week: lineup points the move adds that week} for the weeks after this one, worked
+    out by the caller on the priced weekly values (waivers.qb_start_gain, a free-agent QB: owner,
+    11 Dec 2026, "Count start weeks"). Given, a later week is that number, never simulated (no
+    injury depth or drift): he starts that week when it is MIN_START_GAIN or more."""
     names = names or {}
     weeks = [w for w in (weeks or range(current, LAST_WEEK + 1)) if w >= current]
     base = [p for p in roster if p["id"] != cand["id"]]
@@ -268,9 +273,12 @@ def lineup_impact(roster: list[dict], cand: dict, drop_id: str | None, slots: li
             continue
         net, own, a0, a1 = fills(pts, extra, covers if k == 0 else None)
         starts = cand["id"] in a1.values() and own >= MIN_START_GAIN
+        if k > 0 and start_gain is not None:
+            net = own = float(start_gain.get(w) or 0.0)
+            starts = own >= MIN_START_GAIN
         out_ids = [pid for pid in a0.values() if pid and pid not in a1.values()]
         empty = [slots[i] for i, pid in a0.items() if pid is None and a1.get(i) is not None]
-        if k == 0 or sims <= 0:
+        if k == 0 or sims <= 0 or start_gain is not None:
             gain, p_start = net, 1.0 if starts else 0.0
         else:
             g_sum, n_start = 0.0, 0
@@ -384,7 +392,8 @@ def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[
                faab_left: float, market: dict, playoff_prob: float | None = None, weeks: list[int] | None = None,
                future_pts: float = 0.0, future_signal: bool = False, hot: bool = False,
                future_note: str | None = None, contested: float | None = None, names: dict | None = None, sims: int = N_SIMS,
-               replacement: dict | None = None, covers: dict | None = None, this_week=None) -> dict:
+               replacement: dict | None = None, covers: dict | None = None, this_week=None,
+               start_gain: dict | None = None) -> dict:
     """The waiver row's "importance" block: class, weeks he'd start, points over the
     lineup player he'd replace, value to me in $, the market's likely winner, the
     suggested bid and why. future_pts: next-season keeper points he adds to my best
@@ -395,12 +404,16 @@ def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[
     auto-subs, {starter id: {"sub": id, "pts": his slot's worth}} (covered_lineup); this_week: the
     board's planner on the roster after the move (lineup_impact), which then decides this week.
     Rule 8: he is a target when he raises this week's lineup, by starting or by being a better
-    auto-sub than the one I have ("cover"); the reason's first sentence says which, with the numbers."""
-    imp = lineup_impact(roster, cand, drop_id, slots, current, weeks, sims, names, replacement, covers, this_week)
+    auto-sub than the one I have ("cover"); the reason's first sentence says which, with the numbers.
+    start_gain (lineup_impact): the later weeks' gains as given, and the points counted at rule 8's
+    weights (Weeks 15-17 at 1.5x, as waivers.DropCost counts them), not at the playoff chance."""
+    imp = lineup_impact(roster, cand, drop_id, slots, current, weeks, sims, names, replacement, covers, this_week,
+                        start_gain)
     wts = week_weights(current, playoff_prob)
     dpp = dollars_per_point(faab_left, wts)
     wk = imp["weeks"]
-    pts = sum(wts.get(x["week"], 0.0) * x["gain"] for x in wk)
+    pw = wts if start_gain is None else week_weights(current, 1.0)   # 1.5x in Weeks 15-17
+    pts = sum(pw.get(x["week"], 0.0) * x["gain"] for x in wk)
     now_value = max(pts, 0.0) * dpp
     fut = min(FUTURE_CAP * faab_left, max(future_pts, 0.0) * dpp * FUTURE_DISCOUNT)
     value = min(now_value + fut, faab_left)

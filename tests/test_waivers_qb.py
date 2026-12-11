@@ -1,7 +1,7 @@
 """Free-agent QBs on Waivers (BACKLOG M4; rule 8: "A target is any free agent who raises my lineup's
 expected points", no position limit). A free-agent QB is valued as every QB card (Ctx.ros_live ->
 model.qb_ros, then the absence rule), paired with the drop the best lineup misses least
-(waivers.DropCost, my QBs included for a QB add), bid on by the same rule (bid_value via
+(waivers.DropCost, my QBs a drop for any add: owner, 11 Dec), bid on by the same rule (bid_value via
 importance) and this week read by the planner (model.week_planner). A QB who doesn't raise my
 lineup's expected points is not a target, and an unvalued QB is never one (model._keep_qbs).
 
@@ -34,7 +34,7 @@ POOL_QBS = {"26": 9.0, "27": 8.0, "28": 7.0}   # the rest of the waiver QBs: the
 
 def board(my_qb=20.0, fa_qb=18.0, my_out=False, fa_valued=True, my_backup=None, full=False,
           my_unvalued=False, no_qb=False, pool=None, spy=None, doubt=None, max_subs=None, skill=None,
-          my_later=None):
+          my_later=None, my_weeks=None, keepers=(), future=None):
     """The fixture board's waivers with a free-agent QB. my_qb: my QB's points a week (0 this week
     and later weeks while my_out: ruled out, no return in sight); fa_qb: the free agent's.
     my_backup: points a week of a second QB of mine on the bench ("25"), or None.
@@ -42,13 +42,17 @@ def board(my_qb=20.0, fa_qb=18.0, my_out=False, fa_valued=True, my_backup=None, 
     matrix value). no_qb: no QB on my roster. pool: {pid: points a week} for the waiver QBs (default
     POOL_QBS). spy: a list given every importance job's (pid, pos). doubt: my QB's chance to play.
     max_subs: Sleeper's AutoSubs allowance. skill: {pid: (name, pos, team, usage)} more RB/WR/TE
-    free agents (fixtures.USAGE rows). my_later: my QB's points a week after this one (else my_qb)."""
+    free agents (fixtures.USAGE rows). my_later: my QB's points a week after this one (else my_qb).
+    my_weeks: {week: points, None on a bye} over my QB's weeks. keepers: ids that are possible
+    keepers (keepers.is_possible_keeper). future: {pid: keeper points} a free agent adds to my
+    keepers (waivers.keeper_facts' gain)."""
     real_ros, real_build, real_imp = model.Ctx.ros_live, waivers.build, waivers.bid_value.importance
     wk = fixtures.WEEK
     pool = POOL_QBS if pool is None else pool
     mine = flat(0.0 if my_out else my_qb, wk)
     if my_later is not None:
         mine = {w: (v if w == wk else my_later) for w, v in mine.items()}
+    mine.update(my_weeks or {})
     weeks = {FA_QB: flat(fa_qb, wk), MY_QB: mine, **{q: flat(v, wk) for q, v in pool.items()}}
     if my_backup is not None:
         weeks["25"] = flat(my_backup, wk)
@@ -103,7 +107,13 @@ def board(my_qb=20.0, fa_qb=18.0, my_out=False, fa_valued=True, my_backup=None, 
         roster.append("25")
     skill = skill or {}
     more.update({q: v[:3] for q, v in skill.items()})
-    with mock.patch.dict(fixtures.PLAYERS, more), \
+    real_pk, real_kf = waivers.keepers_mod().is_possible_keeper, waivers.keeper_facts
+    keepers, future = set(keepers), future or {}
+    with mock.patch.object(waivers.keepers_mod(), "is_possible_keeper",
+                           lambda kc, pid: pid in keepers or real_pk(kc, pid)), \
+            mock.patch.object(waivers, "keeper_facts",
+                              lambda kc, pid, sp: {"gain": future[pid]} if pid in future else real_kf(kc, pid, sp)), \
+            mock.patch.dict(fixtures.PLAYERS, more), \
             mock.patch.dict(fixtures.USAGE, {q: v[3] for q, v in skill.items()}), \
             mock.patch.dict(fixtures.GSIS, {q: f"00-00{int(q):05d}" for q in more}), \
             mock.patch.object(fixtures, "MY_ROSTER", roster), \
@@ -156,7 +166,8 @@ class FreeAgentQB(unittest.TestCase):
 
     def test_the_rb_wr_te_rows_are_unchanged_by_the_qb(self):
         """The same RB/WR/TE rows, drops, gains and bids as a board built without QB targets at all
-        (the code before M4: TARGET_POS = RB/WR/TE)."""
+        (the code before M4: TARGET_POS = RB/WR/TE). With D2 my QBs are drops for any add, but my
+        only QB starts every week, so no RB/WR/TE add drops him and the drop list does not show him."""
         with mock.patch.object(waivers, "TARGET_POS", waivers.SKILL):
             base = board()
         strip = lambda w: [(t["player_id"], t["drop"]["player_id"], t["gain"], t["bid"]["suggested"],   # noqa: E731
@@ -298,14 +309,157 @@ class AutoSubQB(unittest.TestCase):
 
 class QBRaisesLineup(unittest.TestCase):
     def test_rule(self):
+        """Owner, 11 Dec 2026 ("Count start weeks"): the start weeks' points decide, whatever the class."""
         self.assertFalse(waivers.qb_raises_lineup({"importance": None}))
         imp = lambda cls, pts: {"importance": {"class": cls, "pts_over_lineup": pts}}  # noqa: E731
         self.assertFalse(waivers.qb_raises_lineup(imp("starter now", waivers.MIN_GAIN - 0.01)))
         self.assertTrue(waivers.qb_raises_lineup(imp("starter now", waivers.MIN_GAIN)))
         self.assertTrue(waivers.qb_raises_lineup(imp("auto-sub", 1.0)))
         self.assertTrue(waivers.qb_raises_lineup(imp("starter soon", 1.0)))
-        self.assertFalse(waivers.qb_raises_lineup(imp("bench", 9.0)))     # injury depth only
-        self.assertFalse(waivers.qb_raises_lineup(imp("future", 9.0)))    # keeper value only
+        self.assertTrue(waivers.qb_raises_lineup(imp("bench", 0.6)))      # no class cliff
+        self.assertFalse(waivers.qb_raises_lineup(imp("future", 0.0)))    # keeper value only
+
+
+def gains(r):
+    """{week: gain} of a row's importance, the weeks with any."""
+    return {x["week"]: x["gain"] for x in r["importance"]["weeks"] if x["gain"]}
+
+
+def per_week(r, first=fixtures.WEEK):
+    return sum(1.5 if w in (15, 16, 17) else 1.0 for w in range(first, LAST_REG_WEEK + 1))
+
+
+class CountStartWeeks(unittest.TestCase):
+    """D1 (owner, 11 Dec 2026, "Count start weeks"): a free-agent QB is judged only on the weeks he
+    would start or cover for my QB (this week from the planner), on the priced weekly values
+    (DropCost's lineup, QB spot floored at the 4th-best waiver QB), Weeks 15-17 at 1.5x. The row's
+    gain, its bid's value and the plan read that one number."""
+
+    def check_one_number(self, r, faab=None):
+        imp = r["importance"]
+        self.assertAlmostEqual(imp["pts_over_lineup"], round(sum((1.5 if w in (15, 16, 17) else 1.0) * g
+                                                                 for w, g in gains(r).items()), 1), delta=0.06)
+        self.assertAlmostEqual(r["gain"], imp["pts_over_lineup"] / per_week(r), delta=0.01)
+        faab = 1e9 if faab is None else faab
+        # the bid's value: those points in $ (+ keeper $), capped at my FAAB (bid_value.importance)
+        want = imp["pts_over_lineup"] * imp["dollars_per_point"] + imp["future_dollars"]
+        self.assertTrue(abs(imp["value_dollars"] - want) <= 0.1 or (want > faab and imp["value_dollars"] == faab),
+                        (imp["value_dollars"], want, faab))
+        self.assertLessEqual(imp["suggested"], max(imp["value_dollars"], 0))
+
+    def test_a_one_week_dip_adds_only_that_weeks_gain(self):
+        """My QB 20 a week but 10 in Week 9: the free agent at 18 adds his Week 9 edge and nothing else."""
+        r = row(board(my_weeks={9: 10.0}))
+        self.assertIsNotNone(r)
+        self.assertEqual(list(gains(r)), [9])
+        self.assertTrue(0 < gains(r)[9] <= 8.0, gains(r))
+        self.assertAlmostEqual(r["importance"]["pts_over_lineup"], gains(r)[9], delta=0.06)
+        self.check_one_number(r)
+        # under 0.5 a week on average, but a plan step: the start week's points decide (gain_ok)
+        self.assertLess(r["gain"], waivers.MIN_GAIN)
+        self.assertTrue(waivers.plan_target(r))
+
+    def test_my_qb_on_bye_in_week_16_gives_that_week_times_1_5(self):
+        r = row(board(my_weeks={16: None}))
+        self.assertIsNotNone(r)
+        self.assertEqual(list(gains(r)), [16])
+        # 18 (delivered) over the waiver QB floor (7, delivered) that week
+        self.assertTrue(8.0 < gains(r)[16] < 11.0, gains(r))
+        self.assertAlmostEqual(r["importance"]["pts_over_lineup"], 1.5 * gains(r)[16], delta=0.06)
+        self.check_one_number(r)
+
+    def test_the_drops_cost_is_netted(self):
+        """The same bye, with WR "3" (the free drop) a possible keeper: the QB's drop now costs lineup
+        points, and his start-week gain is net of them."""
+        free, costly = row(board(my_weeks={16: None})), row(board(my_weeks={16: None}, keepers={"3"}))
+        self.assertNotEqual(costly["drop"]["player_id"], free["drop"]["player_id"])
+        self.assertLess(costly["importance"]["pts_over_lineup"], free["importance"]["pts_over_lineup"] - 1.0)
+        self.check_one_number(costly)
+
+    def test_a_healthy_better_qb_of_mine_gives_no_row(self):
+        w = board()
+        self.assertEqual([t["player_id"] for t in w["targets"] if t["pos"] == "QB"], [])
+
+    def test_the_plan_step_reads_the_same_gain(self):
+        """My QB out: the QB step's bid and the row's are one, from the start-week gain."""
+        w = board(my_out=True)
+        r, step = row(w), w["plan"]["steps"][0]
+        self.assertEqual(step["add"]["id"], FA_QB)
+        self.check_one_number(r, w["faab_left"])
+        self.assertEqual(step["gain_ros"], r["gain"])
+        self.assertEqual(step["importance"]["pts_over_lineup"], r["importance"]["pts_over_lineup"])
+        self.assertEqual(step["importance"]["suggested"], r["importance"]["suggested"])
+
+
+class QBDropsForAnyAdd(unittest.TestCase):
+    """D2 (owner, 11 Dec 2026, "Yes, any add"): my QBs are drop candidates for any add, priced by
+    DropCost (QB spot floored at the 4th-best waiver QB). WR "3" is made a possible keeper so the
+    spare QB is the only free drop."""
+
+    def test_a_spare_qb_is_the_cheapest_drop_for_a_wr_add(self):
+        w = board(my_backup=6.0, keepers={"3"})
+        r = row(w, "20")
+        self.assertEqual(r["drop"]["player_id"], "25")
+        self.assertEqual(w["plan"]["steps"][0]["drop"]["id"], "25")
+        d = next(d for d in w["drop_candidates"] if d["player_id"] == "25")
+        # a bench drop (a stream may take him when its gain is over this cost)
+        self.assertEqual((d["lineup_cost"], d["start_weeks"], d["starter"]), (0.0, [], False))
+
+    def test_a_qb_drops_worth_is_his_lineup_cost(self):
+        """A backup QB (12) who covers my QB's Week 16 bye is worth his cover over the waiver QB (a
+        weighted week), not his rest of season: a weak receiver add that drops him gains his rest of
+        season less that small cost."""
+        r = row(board(my_backup=12.0, my_weeks={16: None}, keepers={"3"}), "23")
+        self.assertIsNotNone(r)
+        self.assertEqual(r["drop"]["player_id"], "25")
+        self.assertTrue(0.1 < r["ros"] - r["gain"] < 1.5, (r["ros"], r["gain"]))
+
+    def test_my_only_starting_qb_is_not_dropped_for_a_wr_add(self):
+        w = board(keepers={"3"})
+        r = row(w, "20")
+        self.assertIsNotNone(r)
+        self.assertNotEqual(r["drop"]["player_id"], MY_QB)
+        self.assertNotIn(MY_QB, [d["player_id"] for d in w["drop_candidates"]])
+
+    def test_my_starting_qb_goes_when_the_add_replaces_him(self):
+        """A free-agent QB at 25 over my 20: the QB add's cheapest drop is my QB (DropCost: the
+        pickup takes his weeks), not a receiver."""
+        r = row(board(fa_qb=25.0, keepers={"3"}))
+        self.assertEqual(r["drop"]["player_id"], MY_QB)
+
+    def test_a_possible_keeper_qb_is_never_dropped(self):
+        w = board(my_backup=6.0, keepers={"3", "25"})
+        self.assertNotIn("25", [t["drop"]["player_id"] for t in w["targets"]])
+        self.assertNotIn("25", [d["player_id"] for d in w["drop_candidates"]])
+        self.assertNotIn("25", [str((s.get("drop") or {}).get("id")) for s in w["plan"]["steps"]])
+
+
+class QBFilterInTheCut(unittest.TestCase):
+    """Review S3c/S3d: three simulated QBs who fail the rule (no start-week points) but carry keeper
+    value worth more than most RB/WR/TE rows. The QB filter in the cut's ranking and before
+    order/plan_top keeps them from taking a full simulation an RB/WR/TE row needs."""
+
+    def test_valuable_failing_qbs_take_no_place(self):
+        close = {"350": 19.5, "351": 19.0, "352": 18.5}
+        pool = {**POOL_QBS, **close}
+        use = [fixtures.USAGE["20"], fixtures.USAGE["21"]]
+        skill = {str(400 + i): (f"More W{i}", ("WR", "RB")[i % 2], "BCD"[i % 3] * 3,
+                                [u and (max(u[0] - i // 4, 0), u[1], u[2], 0) for u in use[i % 2]])
+                 for i in range(12)}
+        fut = {q: 400.0 for q in close}
+        # keeper $ uncapped (FUTURE_CAP 1): the failing QBs are worth more than any RB/WR/TE row
+        with mock.patch.multiple(waivers, QUICK_ROWS=5, IMPORTANCE_ROWS=4), \
+                mock.patch.object(waivers.bid_value, "FUTURE_CAP", 1.0):
+            w = board(fa_qb=15.0, pool=pool, skill=skill, future=fut)
+            with mock.patch.object(waivers, "TARGET_POS", waivers.SKILL):
+                base = board(fa_qb=15.0, pool=pool, skill=skill)
+        strip = lambda w: [(t["player_id"], t["drop"]["player_id"], t["gain"], t["bid"]["suggested"],   # noqa: E731
+                            t["importance"]["value_dollars"], bool(t["importance"].get("quick")))
+                           for t in w["targets"] if t["pos"] != "QB"]
+        self.assertTrue(any(x[-1] for x in strip(base)), "the cut must bind")
+        self.assertEqual(strip(w), strip(base))
+        self.assertEqual(w["plan"]["steps"], base["plan"]["steps"])
+        self.assertEqual([t for t in w["targets"] if t["pos"] == "QB"], [])
 
 
 if __name__ == "__main__":

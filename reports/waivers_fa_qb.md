@@ -12,7 +12,7 @@ only; QBs were never ranked, paired or bid on.
   RB/WR/TE rows read theirs. None (no target) for a QB our model can't value (no rest of season:
   `model._keep_qbs`' "an unvalued QB never outranks a valued one"), with no team, ruled out or off
   the active list. No usage model at QB (usage = rest of season), no QB stash.
-- **Drops** — `DropCost.best_drop` with the pickup in place, as for RB/WR/TE. **My QBs (`qb_drops`)
+- (Superseded 11 Dec: see "Owner decisions, 11 Dec".) **Drops** — `DropCost.best_drop` with the pickup in place, as for RB/WR/TE. **My QBs (`qb_drops`)
   are drop candidates for a QB add only** (not on IR, never a possible keeper). An RB/WR/TE add, a
   K/DEF stream and the drop list still read `drops` as before.
 - **QB waiver floor**: DropCost's floors now include QB (the 4th-best free-agent QB a week,
@@ -26,7 +26,7 @@ only; QBs were never ranked, paired or bid on.
   `bid_value.importance` (`pickup_player` → `model.week_planner` for this week), `bids.suggest`
   (the QB market from past QB claims; role value 0 as for K/DEF), `pos_market["QB"]`,
   `keeper_facts`/`mark_keepers` (already allowed QB), `plan_top`/`build_plan`, `stakes`.
-- **A QB row stays only when he raises my lineup** (`waivers.qb_raises_lineup`): importance class
+- (Superseded 11 Dec: see "Owner decisions, 11 Dec".) **A QB row stays only when he raises my lineup** (`waivers.qb_raises_lineup`): importance class
   "starter now", "auto-sub" or "starter soon", and `pts_over_lineup` ≥ `MIN_GAIN`. A QB who'd only sit
   behind mine as injury depth ("bench") or whose only worth is keeper value ("future") is not listed.
   This filter is needed. Without it, a free-agent QB of 18 behind my healthy 20 was a listed "bench"
@@ -149,3 +149,125 @@ free-agent QB would start for me (my QB on bye, ruled out, or worse than the fre
 - **Mutations** (`scripts/dev/mutate.py`): B1 caught; no pre-screen caught; pre-screen this week only
   caught. Not caught: dropping the filter from the cut's ranking or from order/plan_top. The fixture's
   simulated-but-bench QBs are worth too little to displace a row, so the pre-screen is the tested guard.
+
+## Owner decisions, 11 Dec
+
+### D1 "Count start weeks" (free-agent QBs)
+
+The question: when should a free-agent QB show up if he'd mostly sit behind my healthy, better QB?
+The answer: count only the weeks he would start or cover for my QB.
+
+- **The one number.** `waivers.qb_start_gain` gives `{week: lineup points the move adds}` for each week after this
+  one from his first week. It reads DropCost's best lineup on the priced weekly values (the cards' and the
+  pickup's `Ctx.ros_live` → absence rule → delivery weeks), with the QB spot floored at the 4th-best
+  free-agent QB, net of the row's drop (`-DropCost.weekly_loss(drop, add)`). A week where he sits behind my QB
+  and the drop isn't missed counts 0. This week comes from the planner (`model.week_planner` via
+  `bid_value.lineup_impact`'s `this_week`), so a start or a better auto-sub this week is included.
+- **`bid_value.importance(start_gain=…)`.** Given that dict, `lineup_impact` reads those gains
+  for the later weeks. They are not simulated: no injury-depth or drift noise. The QB "starts" a week when its gain is ≥ `MIN_START_GAIN`.
+  `pts_over_lineup` weights Weeks 15–17 at 1.5× (rule 8, as DropCost), not at 1.5 × playoff chance.
+  The $ value (`value_dollars` = points × $/point + keeper $, capped at FAAB), the class, the bid and the "why" all
+  follow from it.
+- **Row, bid and plan read the same number.** A QB row's `gain` (shown "/wk") is `pts_over_lineup` per
+  weighted week from his first week. `plan_top`/`plan_target`/`depth_target` gate a QB row with `gain_ok` →
+  `qb_raises_lineup`, so a one-week start worth 5 points is a step, even though it averages under 0.5 a week.
+- **`qb_raises_lineup`** is now just `pts_over_lineup ≥ MIN_GAIN`. There is no class gate and no cliff. A QB whose only worth
+  is keeper value is still not listed.
+- **`qb_blind` (B1)** is unchanged and still checked first in `qb_job_ok`.
+- **`qb_job_ok` (S3)** never drops a QB the rule would list. A QB passes when this week a QB of mine is in doubt, or his
+  this-week points are within max(2.0, 15%) of my starter's (the planner decides this week). He also passes when DropCost's
+  lineup gains anything with him in a later week before any drop (`qb_start_gain(dcost, None, …)`). A drop
+  can only lower that gain, so every listed QB passes.
+- Results on the fixture: a one-week dip (my 20 → 10 in Week 9, free agent at 18) gives a row with gain in Week 9 only,
+  5.4 points. My QB on bye in Week 16 gives 9.3 in Week 16 (18 over the 7-point waiver QB, delivered) → 14.0 points (× 1.5).
+  My healthy 20 against an 18 gives no row. In the bye case the 9- and 8-point waiver QBs are listed as well (+2.5 and +1.3:
+  each beats the floor that week). They rank below the 18 and are not the plan's step.
+
+### D2 "Yes, any add" (my QB as a drop)
+
+- `qb_drops` (not on IR, has a rest of season, never a possible keeper) are now part of `drops`. Every place
+  that reads `drops` sees them: each target's drop, the drop list, the plan, the second look and streams.
+- **Pricing.** `DropCost` is unchanged. A spare QB costs his weeks over the QB floor, usually 0. My only valued
+  starter costs all his weeks over the floor, so `best_drop` takes him only when the add takes his place at
+  QB (test: a 25-point free-agent QB over my 20 drops my QB; a WR add never does).
+- **The ROS bar against a QB drop.** Rule 8's "rest of season over the drop" bar (`tv − drop ≥ 0.5`, and the row's
+  `gain`) compares RB/WR/TE by rest of season. For a QB of mine against a non-QB add, `drop_worth` uses DropCost's
+  lineup cost a weighted week (+ keeper), the drop list's `cost_wk`, not his own rest of season: a spare QB's
+  points are points I never start. A QB against a QB add is still compared on rest of season.
+- **Simulation.** A row with a QB add or a QB drop gets the waiver-QB replacement level (`repl_qb`), as DropCost
+  floors the QB spot. Without it, dropping a spare QB read as losing every simulated injury week to an
+  empty QB spot.
+- **Streams (K/DEF), applied on purpose.** A stream drops a bench player whose cost is below its gain and who is worth no
+  more than the best free agent at his position (`stream_drops`, `stream_caps`). Free-agent QBs are in
+  `fa_pool`, so `caps["QB"]` exists. A spare QB with no start weeks, not a starter and not this week's auto-sub
+  (`bench_drop`), whose `lineup_cost` + keeper loss is below the stream's gain, can now be a stream's drop. I
+  added no extra QB rule: it is the CLAUDE.md rule as written. My starting QB is never a stream drop (he has start weeks).
+- Tests: on a two-QB roster the spare QB (6 a week) is the WR add's drop and the plan's drop, and the drop list shows him (cost
+  0, no start weeks, a bench drop). My only starter is not dropped for a WR add and is not in the drop list. A possible
+  keeper QB is never a drop (rows, list, plan).
+
+**Every RB/WR/TE output D2 can now change**
+1. **Each RB/WR/TE target's drop** (`best_drop` may pick a spare QB). That moves the row's `gain` (ROS over the QB's
+   lineup worth a week), its importance (simulated with the QB drop and `repl_qb`), `value_dollars`, bid,
+   rank, Best adds order and the plan step's drop. On the fixture with a spare QB: WR "20" drops the QB, gain 9.4 → 13.3/wk.
+2. **New RB/WR/TE rows.** A free agent who beats no RB/WR/TE drop by 0.5 a week but beats a spare QB worth ~0
+   becomes a row (usually bench class, $0–1, ranked last). There are more rows, so the `QUICK_ROWS`/`IMPORTANCE_ROWS`
+   cut binds more often (the same flood a 0-value Out drop already causes). The `quick` flags can change.
+3. **Drop candidates list**: may show a QB (a bench spare: no start weeks).
+4. **Plan**: the RB/WR/TE step's drop; the bench-depth step and its drop; a K/DEF stream's drop may be a spare QB
+   (and `stream_off` reasons change when he is the only bench drop).
+5. **Second look** (usage model): `drops[0]` can be a QB. Then `usage_gain` and its bid read his
+   lineup worth a week, and the drop named is the QB.
+6. **Demoted rows** ("would have been a target if nobody came back") compare with `drop_worth`.
+7. **Keeper stash** reads the drop list, so its drop may be a spare QB.
+8. **Stakes** (claim now or wait) of a step whose drop is a QB price that QB's weekly loss.
+9. **`best_unclaimed`** in the plan (reads row gains).
+Unchanged: `bid_value` (the page's value block keeps `repl_levels` without QB), the RB/WR/TE rows of a
+one-QB roster whose only QB starts (test `test_the_rb_wr_te_rows_are_unchanged_by_the_qb` still passes).
+
+### S3c/S3d test gap closed
+
+`QBFilterInTheCut`: three waiver QBs close enough to be simulated (18.5–19.5 against my 20) but with no start
+weeks, given keeper value (`keeper_facts` gain 400, so $ up to the 25% FAAB cap), which outranks most RB/WR/TE
+rows. With 14 RB/WR/TE free agents and the cut binding, the RB/WR/TE rows, their `quick` flags and the plan must
+match a build without QB targets.
+
+### Mutations (11 Dec)
+`scripts/dev/mutate.py`, `tests.test_waivers_qb`: **14 of 14 caught** in the end. The first run caught 9 of 14. D1d was
+a poor mutation and D1g, D2c, D2d and S3c had no test. Tests were added (`test_the_drops_cost_is_netted`, the plan check in the dip
+test, `test_a_qb_drops_worth_is_his_lineup_cost`, the uncapped keeper $ in `QBFilterInTheCut`) and the six re-ran: 6 of 6.
+
+| id | broken rule | caught by |
+|---|---|---|
+| D1a | class gate put back | `QBRaisesLineup.test_rule` |
+| D1b | start gains not passed (simulated again) | healthy, better QB of mine: no row |
+| D1c | start gains at the playoff chance, not 1.5× | bye in Week 16: × 1.5 |
+| D1d | start gain gross of the drop | `test_the_drops_cost_is_netted` |
+| D1e | QB row gain left as ROS over the drop | one-week dip |
+| D1f | pre-screen ignores later weeks | later-week starter screened in |
+| D1g | plan gate on gain a week for QB rows | one-week dip (`plan_target`) |
+| D2a | QBs not drops for RB/WR/TE adds | spare QB is the WR add's drop |
+| D2b | possible keeper QB offered | possible keeper QB never dropped |
+| D2c | QB drop's worth = his rest of season | `test_a_qb_drops_worth_is_his_lineup_cost` |
+| D2d | QB drop's worth 0 (cost ignored) | same |
+| S3c | QB filter off in the cut's ranking | `QBFilterInTheCut` |
+| S3d | QB filter off before order/plan_top | `QBFilterInTheCut` |
+| B1 | unvalued starter read as an empty spot | `UnvaluedStarter` |
+
+Gate (`scripts/dev/gate.py --no-numpy`): 94 modules, 2,714 tests, OK (68 skipped). It ran before the last test-only
+additions, which pass on their own (`tests.test_waivers_qb`: 25 tests OK). Page suite (`NODE_PATH=/opt/node22/lib/node_modules`):
+73 tests, OK (2 skipped).
+
+### Open questions (11 Dec)
+1. **Playoff weight in $.** A QB row's points use rule 8's flat 1.5× for Weeks 15–17. RB/WR/TE importance still weights
+   them at 1.5 × my playoff chance (`bid_value.week_weights`). $ a point is the same for both. Should RB/WR/TE
+   move to the flat 1.5× too?
+2. **Waiver QBs that only beat the floor in one week** are listed (e.g. the 9-point QB on my Week 16 bye, +2.5).
+   That is the rule as decided, but several such rows can show for one bye. Collapse them to the best one?
+3. **ROS tie-break.** `DropCost.key` breaks a cost tie on rest of season, so between a free spare QB and a free
+   bench WR, the lower-ROS player (usually the WR) goes first. The spare QB is the drop only when he is strictly cheaper.
+4. **Flood of bench rows** (output 2 above): with a ~0-worth spare QB, nearly every free agent with 0.5+ ROS a
+   week becomes a row. They rank last and the cut bounds the cost, but the page's last Best adds rows may be $0 bench
+   receivers.
+5. CLAUDE.md rule 8 and `rules_detail.md` need the D1/D2 wording (chief of staff): "a QB target counts only
+   the weeks he starts or covers"; "my QBs are drop candidates for any add".
