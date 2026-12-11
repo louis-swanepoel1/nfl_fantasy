@@ -223,9 +223,10 @@ class NewStartersLead(unittest.TestCase):
         self.assertIn(f"{round(mt['rate'] * 100)}%", r["history"])
 
 
-def with_chances(chances, locked=()):
-    """waivers.build with my starters' chances set ({pid: chance}, listed Questionable), inside board();
-    locked: ids whose game has kicked off (the board's build flag)."""
+def with_chances(chances, locked=(), statuses=None):
+    """waivers.build with my starters' chances set ({pid: chance}, listed Questionable unless
+    statuses ({pid: status or None}) says otherwise), inside board(); locked: ids whose game has
+    kicked off (the board's build flag)."""
     real = waivers.build
 
     def build(ctx, km, dm, players, starters, inp):
@@ -233,7 +234,7 @@ def with_chances(chances, locked=()):
             if p["id"] in chances:
                 h = p.get("healthy_pts") or p.get("exp_pts") or 10.0
                 p.update(p_play=chances[p["id"]], exp_pts=chances[p["id"]] * h, healthy_pts=h, in_doubt=True)
-                p["injury"] = {**(p.get("injury") or {}), "status": "Questionable"}
+                p["injury"] = {**(p.get("injury") or {}), "status": (statuses or {}).get(p["id"], "Questionable")}
             if p["id"] in locked:
                 p["locked"] = True
         return real(ctx, km, dm, players, starters, inp)
@@ -267,7 +268,7 @@ class QuestionableLine(unittest.TestCase):
         for r in w["targets"]:
             plays(self, r)
         line = w["questionable_line"]
-        self.assertEqual(line, "Questionable: Foxtrot 90%, Delta 91%, Golf 92%, Bravo 94%, Echo 97% to play.")
+        self.assertEqual(line, "Questionable: Foxtrot 90% to play, Delta 91% to play, Golf 92% to play, Bravo 94% to play, Echo 97% to play.")
         self.assertLessEqual(len(line), 140)
         self.assertIsNone(healthy.get("questionable_line"))          # nobody in doubt: no line
 
@@ -307,7 +308,8 @@ class QuestionableLine(unittest.TestCase):
         """The add must still be addable before the game (addable_before): a free agent whose game
         has kicked off is not named; the line keeps the chance."""
         from datetime import datetime, timezone
-        doubts = [{"name": "Jalen Hurts", "p_play": 0.35, "fits": ("QB",), "kickoff": "2026-10-11T17:00:00Z"}]
+        doubts = [{"name": "Jalen Hurts", "p_play": 0.35, "fits": ("QB",), "kickoff": "2026-10-11T17:00:00Z",
+                   "status": "Questionable"}]
         fas = [{"name": "Gardner Minshew", "pos": "QB", "exp_pts": 12.0, "kickoff": "2026-10-11T20:00:00Z"}]
         before = datetime(2026, 10, 11, 12, tzinfo=timezone.utc)
         self.assertEqual(waivers.questionable_line(doubts, fas, before, None), "Hurts 35% to play: Minshew is the best add before his game.")
@@ -324,6 +326,52 @@ class QuestionableLine(unittest.TestCase):
         self.assertLessEqual(line.count(". "), 1, line)
         self.assertTrue(line.startswith("Hurts"), line)
         self.assertIsNone(waivers.questionable_line([], fas))
+
+
+class QuestionableLineReview2(unittest.TestCase):
+    """Review fixes 2 (11 Dec 2026): B1 the add beats my own bench cover, S3 no slight-doubt starter,
+    N1 one wording (model.to_play), the heading, and a full stop in a name."""
+
+    def test_b1_my_backup_better_than_the_free_agent_names_no_add(self):
+        w = board(my_qb=20.0, fa_qb=14.0, doubt=0.35, max_subs=2, my_backup=15.0, statuses=HEALTHY)
+        self.assertEqual(w["questionable_line"], "Questionable: Kilo 35% to play.")
+
+    def test_b1_a_free_agent_better_than_my_backup_is_named(self):
+        w = board(my_qb=20.0, fa_qb=14.0, doubt=0.35, max_subs=2, my_backup=10.0, statuses=HEALTHY)
+        self.assertEqual(w["questionable_line"], "Kilo 35% to play: Papa is the best add before his game.")
+
+    def test_b1_unit_cover(self):
+        doubts = [{"name": "Jalen Hurts", "p_play": 0.35, "fits": ("QB",), "kickoff": None,
+                   "status": "Questionable", "cover": 12.5}]
+        fas = [{"name": "Gardner Minshew", "pos": "QB", "exp_pts": 12.0, "kickoff": "2030-01-01T00:00:00Z"}]
+        self.assertEqual(waivers.questionable_line(doubts, fas), "Questionable: Hurts 35% to play.")
+        doubts[0]["cover"] = 11.5
+        self.assertEqual(waivers.questionable_line(doubts, fas), "Hurts 35% to play: Minshew is the best add before his game.")
+
+    def test_s3_a_slight_doubt_starter_is_not_named(self):
+        """Foxtrot ("6") Questionable 90%; Delta ("4") unlisted at 93% (status.slight_doubt): only Foxtrot."""
+        with with_chances({"6": 0.9, "4": 0.93}, statuses={"4": None}):
+            w = board(statuses=HEALTHY, skill=POOL_RB, values=BASE, max_subs=2)
+        self.assertEqual(w["questionable_line"], "Questionable: Foxtrot 90% to play.")
+
+    def test_n1_heading_and_wording(self):
+        import model
+        doubts = [{"name": "Travis Kelce", "p_play": 0.88, "fits": ("TE",), "kickoff": None, "status": "Questionable"},
+                  {"name": "DeVonta Smith", "p_play": 0.6, "fits": ("WR",), "kickoff": None, "status": "Doubtful"}]
+        line = waivers.questionable_line(doubts, [])
+        self.assertEqual(line, f"In doubt: Smith {model.to_play(0.6)}, Kelce {model.to_play(0.88)}.")
+        doubts[1]["status"] = "Questionable"
+        self.assertTrue(waivers.questionable_line(doubts, []).startswith("Questionable: "))
+
+    def test_n1_a_full_stop_in_a_name_adds_no_sentence(self):
+        import re
+        doubts = [{"name": "Amon-Ra St. Brown", "p_play": 0.3, "fits": ("WR",), "kickoff": None, "status": "Questionable"},
+                  {"name": "Odell Beckham Jr.", "p_play": 0.8, "fits": ("WR",), "kickoff": None, "status": "Questionable"}]
+        fas = [{"name": "D.J. Moore", "pos": "WR", "exp_pts": 12.0, "kickoff": "2030-01-01T00:00:00Z"}]
+        line = waivers.questionable_line(doubts, fas)
+        self.assertIn("Moore is the best add", line)
+        self.assertLessEqual(len(re.findall(r"[.!?](?=\s|$)", line)), 2, line)       # any full stop counts
+        self.assertLessEqual(len(line), 140)
 
 
 class FullSimsOnlyForListedRows(unittest.TestCase):

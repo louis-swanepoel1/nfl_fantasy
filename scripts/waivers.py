@@ -1551,47 +1551,56 @@ def doubt_plays(players: list[dict], lineup_ids, played=()) -> list[dict]:
     return out
 
 
+PLAYS_P = AV.SUB_SOUND_P   # our model says he plays at this chance or more (the line's "best add" bar, DropCost's later weeks)
+
+
 def questionable_line(doubts: list[dict], free_agents: list[dict], now=None, tm: dict | None = None) -> str | None:
     """The one line at the end of Waivers on my starters in doubt (owner, 11 Dec 2026: "rather have a
     one liner at the end of waivers specifically speaking to questionable players. Our model should be
     able to judge whether or not a player will play"). A starter in doubt is no waiver need
-    (doubt_plays); this line names them with our chance, most at risk first (ties on the short name):
-    "Questionable: Kelce 88%, Smith 94% to play." For one under status.SUB_SOUND_P (50%) it names the
-    best free agent who fits his spot and can still be added before his game (addable_before), on our
-    model's number this week: "Hurts 35% to play: Minshew is the best add before his game."
-    doubts: [{"name", "p_play", "fits": positions for his spot, "kickoff"}] still to play;
-    free_agents: [{"name", "pos", "exp_pts", "kickoff"}]. <= 2 sentences and SAY_MAX characters
-    (model._say): numbers give way first, then names ("+N more"). None when nobody is in doubt."""
+    (doubt_plays); this line names them with our chance (model.to_play), most at risk first (ties on
+    the short name): "Questionable: Kelce 88% to play, Smith 94% to play." The heading is
+    "Questionable:" only when every starter it names is listed Questionable, else "In doubt:". For one
+    under PLAYS_P (50%) it names the best free agent who fits his spot and can still be added before
+    his game (addable_before), on our model's number this week, only when he beats my best sound bench
+    cover for that starter (d["cover"]: rule 5's sub, status.sub_sound; review B1, 11 Dec): "Hurts 35%
+    to play: Minshew is the best add before his game." Otherwise only the chance.
+    doubts: [{"name", "p_play", "status", "fits": positions for his spot, "kickoff", "cover": points}]
+    still to play; free_agents: [{"name", "pos", "exp_pts", "kickoff"}]. <= 2 sentences and SAY_MAX
+    characters (model._say): numbers give way first, then names ("+N more"). A full stop in a name
+    ("St. Brown") is dropped, so it never ends a sentence. None when nobody is in doubt."""
     import model
     import suggestions
     if not doubts:
         return None
-    nm = suggestions.short_names([d["name"] for d in doubts] + [f["name"] for f in free_agents])
+    nm0 = suggestions.short_names([d["name"] for d in doubts] + [f["name"] for f in free_agents])
+
+    def nm(n):
+        return " ".join(nm0(n).replace(".", " ").split())
     rows = sorted(doubts, key=lambda d: (d["p_play"] if d.get("p_play") is not None else 1.0, nm(d["name"]), d["name"]))
     add = None
     for d in rows:
-        if d.get("p_play") is None or d["p_play"] >= AV.SUB_SOUND_P:
+        if d.get("p_play") is None or d["p_play"] >= PLAYS_P:
             break
         fits = [f for f in free_agents if f["pos"] in d["fits"] and f.get("kickoff") is not None
-                and (f.get("exp_pts") or 0.0) > 0
+                and (f.get("exp_pts") or 0.0) > (d.get("cover") or 0.0)
                 and addable_before(f["kickoff"], now, tm) and addable_before(d.get("kickoff"), now, tm)]
         best = max(fits, key=lambda f: (f["exp_pts"], nm(f["name"])), default=None) if fits else None
         if best is not None:
             add = (d, best)
             break
 
-    def chance(d, num=True):
-        return model.pct(d["p_play"]) if num and d.get("p_play") is not None else None
-
     def listing(ds, num=True, keep=None):
         ds = ds if keep is None else ds[:keep]
         more = 0 if keep is None else len(rows) - len(ds) - (1 if add else 0)
-        bits = [" ".join(x for x in (nm(d["name"]), chance(d, num)) if x) for d in ds]
+        bits = [nm(d["name"]) + (f" {model.to_play(d['p_play'])}" if num and d.get("p_play") is not None else "")
+                for d in ds]
         if more > 0:
             bits.append(f"+{more} more")
         if not bits:
             return None
-        return "Questionable: " + ", ".join(bits) + (" to play" if num else "")
+        head = "Questionable" if ds and all(AV.norm(d.get("status")) == "Questionable" for d in ds) else "In doubt"
+        return f"{head}: " + ", ".join(bits)
     rest = [d for d in rows if not (add and d is add[0])]
     lead = f"{nm(add[0]['name'])} {model.to_play(add[0]['p_play'])}: {nm(add[1]['name'])} is the best add before his game" \
         if add else None
@@ -3114,10 +3123,21 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         inp.warnings.append(f"Bid importance unavailable for {len(imp_errors)} players ({imp_errors[0]})")
     try:   # display only: my starters in doubt, one line at the end of Waivers (owner, 11 Dec 2026)
         import model as _model
+        def cover(p: dict) -> float:
+            """My best sound bench player who fits his spot this week (rule 5's sub: status.sub_sound,
+            the planner's could_sub; the board's own sub, slot_value.sub_id, among them): his number."""
+            fits = LU.eligible(p["slot"]) if p.get("slot") in slots else (p["pos"],)
+            sid = (p.get("slot_value") or {}).get("sub_id")
+            bench = [b for b in players if b["id"] not in lineup_ids and b["id"] not in played_ids
+                     and not b.get("bye") and not b.get("on_ir") and b["pos"] in fits and (b["id"] == sid or
+                     AV.sub_sound((b.get("injury") or {}).get("status"), b.get("p_play"), _model.hurt_pending(b)))]
+            return max((_model.known_pts(b, now) for b in bench), default=0.0)
         doubts = [{"name": p["name"], "p_play": _model._chance(p), "kickoff": p.get("kickoff_utc"),
+                   "status": (p.get("injury") or {}).get("status"), "cover": cover(p),
                    "fits": LU.eligible(p["slot"]) if p.get("slot") in slots else (p["pos"],)}
                   for p in players if p["id"] in lineup_ids and p["id"] not in played_ids and not p.get("bye")
-                  and _model.player_in_doubt(p)]
+                  and _model.player_in_doubt(p)
+                  and not AV.slight_doubt((p.get("injury") or {}).get("status"), p.get("p_play"), _model.hurt_pending(p))]
         fas = [{"name": player_name(t[0], t[1]), "pos": t[2]["pos"], "exp_pts": (t[4] or {}).get("exp_pts"),
                 "kickoff": (ctx.cur.games.get((t[2]["team"], wk)) or {}).get("kickoff")}
                for t in targets if not t[6] and t[0] not in dropped]
