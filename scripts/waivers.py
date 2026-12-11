@@ -1200,6 +1200,13 @@ def keeper_loss(kc: dict | None, pid: str) -> float:
     return keepers_mod().keeper_loss(kc, pid)
 
 
+def later_if_plays(v: float, pb: float) -> float:
+    """A later week the absence rule priced at v = his number x pb (the chance he is back by then), as
+    DropCost's lineup reads it (owner, 11 Dec 2026: "Our model should be able to judge whether or not
+    a player will play"; review S2): his if-plays number at PLAYS_P or more, else a hole (0)."""
+    return v / pb if pb >= PLAYS_P else 0.0
+
+
 class DropCost:
     """The one method for what dropping one of my players costs (owner, 4 Dec 2026: "Drop Warren is
     still a suggestion in waivers. This is wrong ... He is the TE to play for me rest of season"):
@@ -1256,7 +1263,7 @@ class DropCost:
             for w in self.weeks:
                 pb = WKK.wk_get(back, w)
                 if vals.get(w) is not None and pb is not None and 0 < pb < 1:
-                    vals[w] = vals[w] / pb if pb >= PLAYS_P else 0.0
+                    vals[w] = later_if_plays(vals[w], pb)
             if this_week is not None:
                 vals[wk] = this_week.get(p["id"])
             self.val[p["id"]] = {w: float(v) for w, v in vals.items() if v is not None and v > 0}

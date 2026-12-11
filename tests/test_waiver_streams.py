@@ -875,7 +875,12 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
         _report_rules(inp, "9")
         ctx = Ctx(inp)
         raw = ctx.ros_live("9")["weekly"]                                     # before any absence rule
-        b = build_board(inp, ctx)
+        # Our model's call (review S2, 11 Dec 2026): from the week his p_back reaches 50% he is my
+        # starter in DropCost's lineup, so he is no bench drop and not listed ...
+        self.assertNotIn("9", [r["player_id"] for r in build_board(inp, Ctx(inp))["waivers"]["drop_candidates"]])
+        # ... this test is about the drop row's pricing on his curve, so it reads the chance-scaled weeks.
+        with mock.patch.object(waivers, "later_if_plays", lambda v, pb: v):
+            b = build_board(inp, ctx)
         card = next(p for p in b["players"] if p["id"] == "9")
         self.assertEqual(card["injury"]["status"], "Out")
         back = card["ros"]["p_back"]
@@ -919,6 +924,8 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
             _report_rules(inp, "9")
             ctx = Ctx(inp)
             with contextlib.ExitStack() as stack:
+                # the drop row's pricing on the chance-scaled weeks (S2 would make him a starter, unlisted)
+                stack.enter_context(mock.patch.object(waivers, "later_if_plays", lambda v, pb: v))
                 for module, name in ((waivers, "waivers"), (returns, "returns")):
                     for attr, fn in patches.get(name, {}).items():
                         stack.enter_context(mock.patch.object(module, attr, fn))

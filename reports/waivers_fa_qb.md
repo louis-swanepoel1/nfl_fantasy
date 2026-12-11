@@ -556,7 +556,7 @@ only the one line at the end of Waivers.
   and as a hole under it. p_back 0, the reserve list and long absences stay holes. `PLAYS_P` is also the
   line's "best add" bar (one constant). Note: the fixture's scenario A sets the week to 12 without a
   `p_back`, so it is still read as 12 (no chance to judge on); the test gives it `p_back` 0.6 (no QB row)
-  and 0.4 (a QB row for that week only).
+  and 0.4 (a QB row for that week only). The S2 step is `waivers.later_if_plays`; two `test_waiver_streams` tests on an Out player's drop pricing patch it to the chance-scaled week (with S2 he starts once his p_back reaches 50%, so he is no listed drop; asserted there).
 - **S3:** the line leaves out starters in `status.slight_doubt` (unlisted, just under 95%).
 - **S4:** `my_qb_doubt` = `model.player_in_doubt` on a starting QB still to play (not kicked off, not on
   bye), doubt_plays' own test. Test: my QB 35% kicked off → my backup QB is no longer marked a starter.
