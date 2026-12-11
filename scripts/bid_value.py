@@ -232,7 +232,7 @@ def lineup_impact(roster: list[dict], cand: dict, drop_id: str | None, slots: li
     a hole can be filled off waivers, so depth is worth only what it adds over that;
     this week's holes are real (the claims are this run).
     this_week: the board's own planner on the roster after the move (waivers.week_move):
-    this_week(cand, drop_id) -> {"gain", "own_gain", "starts", "replaces", "fills_hole", "cover", "sub"}
+    this_week(cand, drop_id) -> {"gain", "own_gain", "starts", "replaces", "fills_hole", "sub"}
     or None. When it answers, this week is its answer (the lineup, the auto-subs and each slot's
     worth as the lineup card sets them) and `covers` is not used; later weeks never use either.
     start_gain: {week: lineup points the move adds that week} for the weeks after this one, worked

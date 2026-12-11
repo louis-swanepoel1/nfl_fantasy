@@ -1551,6 +1551,60 @@ def doubt_plays(players: list[dict], lineup_ids, played=()) -> list[dict]:
     return out
 
 
+def questionable_line(doubts: list[dict], free_agents: list[dict], now=None, tm: dict | None = None) -> str | None:
+    """The one line at the end of Waivers on my starters in doubt (owner, 11 Dec 2026: "rather have a
+    one liner at the end of waivers specifically speaking to questionable players. Our model should be
+    able to judge whether or not a player will play"). A starter in doubt is no waiver need
+    (doubt_plays); this line names them with our chance, most at risk first (ties on the short name):
+    "Questionable: Kelce 88%, Smith 94% to play." For one under status.SUB_SOUND_P (50%) it names the
+    best free agent who fits his spot and can still be added before his game (addable_before), on our
+    model's number this week: "Hurts 35% to play: Minshew is the best add before his game."
+    doubts: [{"name", "p_play", "fits": positions for his spot, "kickoff"}] still to play;
+    free_agents: [{"name", "pos", "exp_pts", "kickoff"}]. <= 2 sentences and SAY_MAX characters
+    (model._say): numbers give way first, then names ("+N more"). None when nobody is in doubt."""
+    import model
+    import suggestions
+    if not doubts:
+        return None
+    nm = suggestions.short_names([d["name"] for d in doubts] + [f["name"] for f in free_agents])
+    rows = sorted(doubts, key=lambda d: (d["p_play"] if d.get("p_play") is not None else 1.0, nm(d["name"]), d["name"]))
+    add = None
+    for d in rows:
+        if d.get("p_play") is None or d["p_play"] >= AV.SUB_SOUND_P:
+            break
+        fits = [f for f in free_agents if f["pos"] in d["fits"] and f.get("kickoff") is not None
+                and (f.get("exp_pts") or 0.0) > 0
+                and addable_before(f["kickoff"], now, tm) and addable_before(d.get("kickoff"), now, tm)]
+        best = max(fits, key=lambda f: (f["exp_pts"], nm(f["name"])), default=None) if fits else None
+        if best is not None:
+            add = (d, best)
+            break
+
+    def chance(d, num=True):
+        return model.pct(d["p_play"]) if num and d.get("p_play") is not None else None
+
+    def listing(ds, num=True, keep=None):
+        ds = ds if keep is None else ds[:keep]
+        more = 0 if keep is None else len(rows) - len(ds) - (1 if add else 0)
+        bits = [" ".join(x for x in (nm(d["name"]), chance(d, num)) if x) for d in ds]
+        if more > 0:
+            bits.append(f"+{more} more")
+        if not bits:
+            return None
+        return "Questionable: " + ", ".join(bits) + (" to play" if num else "")
+    rest = [d for d in rows if not (add and d is add[0])]
+    lead = f"{nm(add[0]['name'])} {model.to_play(add[0]['p_play'])}: {nm(add[1]['name'])} is the best add before his game" \
+        if add else None
+    short_lead = f"{nm(add[0]['name'])} in doubt: {nm(add[1]['name'])} is the best add before his game" if add else None
+    leads = []
+    for num, keep in [(True, None), (False, None)] + [(False, k) for k in range(len(rest) - 1, -1, -1)]:
+        for ld in [lead, short_lead] if add else [None]:
+            text = ". ".join(x for x in (ld, listing(rest, num, keep)) if x)
+            if text:
+                leads.append(text)
+    return model._say(leads) if leads else None
+
+
 class WeekMoves:
     """Rule 8, this week (owner, 1 Dec 2026: "When a player is projected higher than a starter of
     mine, he should be a waiver target, right? Otherwise, if he would replace the auto-sub, still a
@@ -3058,6 +3112,22 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     }
     if imp_errors:
         inp.warnings.append(f"Bid importance unavailable for {len(imp_errors)} players ({imp_errors[0]})")
+    try:   # display only: my starters in doubt, one line at the end of Waivers (owner, 11 Dec 2026)
+        import model as _model
+        doubts = [{"name": p["name"], "p_play": p.get("p_play"), "kickoff": p.get("kickoff_utc"),
+                   "fits": LU.eligible(p["slot"]) if p.get("slot") in slots else (p["pos"],)}
+                  for p in players if p["id"] in lineup_ids and p["id"] not in played_ids and not p.get("bye")
+                  and _model.player_in_doubt(p)]
+        fas = [{"name": player_name(t[0], t[1]), "pos": t[2]["pos"], "exp_pts": (t[4] or {}).get("exp_pts"),
+                "kickoff": (ctx.cur.games.get((t[2]["team"], wk)) or {}).get("kickoff")}
+               for t in targets if not t[6] and t[0] not in dropped]
+        for pos in ("K", "DEF"):
+            fas += [{"name": c["name"], "pos": pos, "exp_pts": c["this_week"],
+                     "kickoff": (ctx.cur.games.get((c["team"], wk)) or {}).get("kickoff")}
+                    for c in kdef_pool(pos)[4] if c["this_week"] is not None]
+        out["questionable_line"] = questionable_line(doubts, fas, now, tm)
+    except Exception as e:  # noqa: BLE001
+        inp.warnings.append(f"Questionable line unavailable ({type(e).__name__}: {e})")
     # Each drop's keeper facts and DropCost's numbers (start_weeks, lineup_cost: a stream's cost too).
     ros_by_id = {p["id"]: p["ros"] for p in drops}
     for d in drop_all:
