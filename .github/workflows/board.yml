@@ -116,7 +116,7 @@ env:
     tests.test_status tests.test_switch_board tests.test_switch_inputs tests.test_switch_views
     tests.test_cards_absence tests.test_auto_sub tests.test_words tests.test_hurt_last_game tests.test_ci_gate
     tests.test_qb_changes tests.test_sub_slot_value tests.test_hurt_this_week tests.test_ruled_long_term tests.test_with_without tests.test_dev_tools tests.test_sched_view
-    tests.test_delivery tests.test_drop_rank tests.test_keeper_stash tests.test_gameclock tests.test_week_timing_j467 tests.test_timing_model tests.test_draft_board
+    tests.test_delivery tests.test_drop_rank tests.test_waivers_qb tests.test_waivers_plays tests.test_keeper_stash tests.test_gameclock tests.test_week_timing_j467 tests.test_timing_model tests.test_draft_board
     tests.test_rules_volume tests.test_kdef_fetch tests.test_trade_rules tests.test_matrix_pit tests.test_waiver_rules
     tests.test_public_board tests.test_display tests.test_game_wx
     tests.test_blend_model tests.test_blend_live tests.test_blend_rankdrift tests.test_blend_lean tests.test_blend_extra_train tests.test_blend_derived tests.test_blend_event_rate tests.test_blendrb_rebuild tests.test_features_store tests.test_fs_champ tests.test_fs_unpublished

@@ -270,7 +270,12 @@ class KeyTeammateOut(unittest.TestCase):
         ccc = [self.cand(f"c{i}", "CCC", [{"name": "Tight One", "share": 0.22, "status": "out"}], this=5.0 - i) for i in range(3)]
         rows = spikes.rank(stacked + aaa + bbb + ccc)
         ids = [r["player_id"] for r in rows]
-        self.assertEqual(ids[:spikes.MAX_ROWS], [f"s{i}" for i in range(spikes.MAX_ROWS)])
+        # Owner's rule (11 Dec 2026, R7): possible new starters lead, by the sign's hit rate x the
+        # role's share (the 55% back, then the 28.5% receiver, then the 22% one), each group best
+        # projection first; the stacked rows keep their own order after them.
+        opens = ["b1", "b2", "a3", "a1", "a2", "c0", "c1", "c2"]
+        self.assertEqual(ids[:len(opens)], opens)
+        self.assertEqual(ids[len(opens):], [f"s{i}" for i in range(spikes.MAX_ROWS)])
         for want in ("a3", "a1", "b1", "b2", "c0"):
             self.assertIn(want, ids, want)
         self.assertNotIn("a4", ids)                                   # beyond the best per teammate

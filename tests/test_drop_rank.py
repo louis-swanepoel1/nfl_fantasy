@@ -277,6 +277,38 @@ class BuildReadsDropCost(unittest.TestCase):
         self.assertNotIn(name, runs)
 
 
+class ReviewFixes2(unittest.TestCase):
+    """Review fixes 2 (11 Dec 2026): S1 DropCost weighs weeks as the rows and bids do
+    (bid_value.week_weights); S2 a chance-scaled later week counts in full at 50%+, else a hole."""
+
+    def test_s1_the_cheaper_drop_flips_with_my_playoff_chance(self):
+        a = card("a", "RB", {15: 3.0, 16: 3.0, 17: 3.0})
+        b = card("b", "RB", {14: 4.0})
+        low = waivers.bid_value.week_weights(WK, 0.2)
+        dc = waivers.DropCost(["FLEX"], [a, b], WK, weights=low)
+        self.assertAlmostEqual(dc.loss("a"), 2.7)
+        self.assertEqual(dc.best_drop([a, b])["id"], "a")
+        flat_ = waivers.DropCost(["FLEX"], [a, b], WK)              # a playoff chance of 1: 1.5x
+        self.assertEqual(flat_.best_drop([a, b])["id"], "b")
+        rows = [{"player_id": "a", "lineup_cost": dc.loss("a")}, {"player_id": "b", "lineup_cost": dc.loss("b")}]
+        out = waivers.drop_candidates_by_cost(rows, WK, weights=low)
+        self.assertEqual(out[0]["player_id"], "a")
+        self.assertAlmostEqual(out[0]["cost_wk"], round(2.7 / sum(low[w] for w in LATER), 2))
+
+    def test_s2_a_chance_scaled_week_counts_in_full_or_as_a_hole(self):
+        def qb(pb):
+            c = card("q", "QB", {14: 20.0 * pb, 15: 20.0})
+            c["ros"]["p_back"] = {14: pb, 15: 1.0}
+            return c
+        for pb, want in ((0.6, 20.0), (0.5, 20.0), (0.4, None), (0.0, None)):
+            dc = waivers.DropCost(["QB"], [qb(pb)], WK)
+            self.assertEqual(dc.val["q"].get(14), want, pb)
+        dc = waivers.DropCost(["QB"], [qb(0.6)], WK)
+        self.assertEqual(waivers.start_week_gain(dc, None, ("QB", {14: 14.0, 15: 14.0}), WK + 1), {})
+        dc = waivers.DropCost(["QB"], [qb(0.4)], WK)
+        self.assertEqual(waivers.start_week_gain(dc, None, ("QB", {14: 14.0, 15: 14.0}), WK + 1), {14: 14.0})
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -290,15 +322,16 @@ class SkippedBidIsNoClaim(unittest.TestCase):
 
     def test_depth_and_plan_targets_follow_the_bid_verdict(self):
         import waivers as W
-        self.assertFalse(W.depth_target(self.row("bench")))
+        # 11 Dec 2026: no depth_target; a row that plays is a plan target whatever his class
+        self.assertFalse(W.plan_target(self.row("bench")))
         self.assertFalse(W.plan_target(self.row("starter_soon")))
         ok = self.row("bench"); ok["importance"]["verdict"] = "claim"
-        self.assertTrue(W.depth_target(ok))
+        self.assertTrue(W.plan_target(ok))
 
     def test_a_free_add_needs_no_dollar_value(self):
         """Game day, after the run, he's a free add: worth taking on points alone (owner, 4 Dec)."""
         import waivers as W
-        for cls, fn in (("bench", W.depth_target), ("starter_soon", W.plan_target)):
+        for cls, fn in (("bench", W.plan_target), ("starter_soon", W.plan_target)):
             r = self.row(cls); r["importance"]["value_dollars"] = 0.4
             self.assertFalse(fn(r))
             r["availability"] = {"status": "free_agent"}

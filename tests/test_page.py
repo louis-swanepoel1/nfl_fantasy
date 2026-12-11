@@ -230,6 +230,18 @@ class Page(unittest.TestCase):
                 raise RuntimeError("Node + Playwright are required for the page smoke test")
             raise unittest.SkipTest("Node + Playwright not installed")
 
+    def test_a_free_agent_qb_renders_in_best_adds_and_your_moves(self):
+        """BACKLOG M4: a free-agent QB as the top Best adds row and the plan's step (my QB ruled out
+        for good). The smoke rules hold (44px, 140 characters, no "slot", schedule tags) and the row
+        shows no receiver-only tile."""
+        import test_waivers_qb as TQ
+        b = TQ.board(my_out=True, full=True)
+        self.assertEqual(b["waivers"]["targets"][0]["pos"], "QB")
+        self.assertEqual(b["waivers"]["plan"]["steps"][0]["add"]["pos"], "QB")
+        # smoke.mjs: no QB Best adds row carries a "Target share L4" tile, and at least one QB row was checked.
+        self.assertIsNone(b["waivers"]["targets"][0]["share_l4"])
+        self.render(b, "fa-qb", {"qbRows": 1})
+
     @staticmethod
     def as_built(board: dict, stamp: bool = True) -> dict:
         """The build's last word on each player (model.stamp_in_doubt: players[].in_doubt from
@@ -627,8 +639,10 @@ class Page(unittest.TestCase):
 
     def test_a_waiver_row_shows_its_keeper_mark(self):
         """Owner, 2 Dec 2026: the row says the round he keeps at and his points over that pick; the
-        closed row carries the chip only when that is above 0."""
-        b = build_board(fixtures.inputs())
+        closed row carries the chip only when that is above 0. Two rows: "21" gets a real start week
+        (fixtures.rb21_starts_once; owner, 11 Dec 2026: a row lists only when he'd play for me)."""
+        with fixtures.rb21_starts_once():
+            b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         tg = b["waivers"]["targets"]
         self.assertGreaterEqual(len(tg), 2)
@@ -879,8 +893,10 @@ class Page(unittest.TestCase):
     def test_best_adds_after_his_game(self):
         """A free agent whose game this week kicked off before the build (waivers.targets[].this_week_played): no
         This week number or in-doubt words; the build is the authority on games before it, so the flag, not the
-        page clock, says so. The unflagged row keeps its This week tile."""
-        b = build_board(fixtures.inputs())
+        page clock, says so. The unflagged row keeps its This week tile. The second row is "21", given a
+        real start week (fixtures.rb21_starts_once; a row lists only when he'd play for me)."""
+        with fixtures.rb21_starts_once():
+            b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         t0, t1 = b["waivers"]["targets"][:2]
         t0.update(this_week_played=True, in_doubt=True, this_week_p_play=0.6, injury="Questionable")
@@ -1088,17 +1104,40 @@ class Page(unittest.TestCase):
             self.assertEqual(out.returncode, 0, out.stderr or out.stdout)
 
     def test_every_importance_class_has_a_label(self):
-        """Waivers: the class "auto-sub" reads "Auto-sub" on its chip; a class the page has no label
-        for fails the smoke test (the chip would show the build's raw word)."""
+        """Waivers: the class "starter soon" reads "Starts soon" on its chip (was "auto-sub", a class gone
+        since the owner's 11 Dec 2026 rule: a starter in doubt is no waiver need); a class the page has no
+        label for fails the smoke test (the chip would show the build's raw word), "auto-sub" included."""
         b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         imp = b["waivers"]["targets"][0]["importance"]
+        imp["class"], imp["why"] = "starter soon", "Starts soon · W14"
+        for st in b["waivers"]["plan"]["steps"]:
+            if (st.get("importance") or {}).get("why", "").startswith("Starts now"):
+                st["importance"] = {**st["importance"], "class": "starter soon", "why": "Starts soon · W14"}
+        self.render(b, "importance label", {"noLeague": True, "text": {"#waivers .chips": ["Starts soon"]}, "notext": {"#waivers .chips": ["starter soon"]}})
         imp["class"] = "auto-sub"
-        self.render(b, "importance label", {"noLeague": True, "text": {"#waivers .chips": ["Auto-sub"]}, "notext": {"#waivers .chips": ["auto-sub"]}})
+        self.assertNotEqual(self.run_smoke(b, "importance label (auto-sub gone)", {"noLeague": True}).returncode, 0)
         imp["class"] = "mystery"
         out = self.run_smoke(b, "importance label (missing)", {"noLeague": True})
         self.assertNotEqual(out.returncode, 0)
         self.assertIn('importance class "mystery" has no label', out.stderr + out.stdout)
+
+    def test_the_questionable_line_sits_last_in_waivers(self):
+        """Owner, 11 Dec 2026: one line at the end of Waivers names my starters in doubt
+        (waivers.questionable_line). The fixture's Questionable WR "6" gives it; it is the view's last
+        element, within 140 characters, and survives display.public_board."""
+        import display
+        b = build_board(fixtures.inputs())
+        line = b["waivers"].get("questionable_line")
+        self.assertTrue(line and line.startswith("Questionable: Foxtrot"), line)
+        self.assertLessEqual(len(line), 140)
+        pub = display.public_board(b)
+        self.assertEqual(pub["waivers"]["questionable_line"], line)
+        pub["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.render(pub, "questionable line", {"noLeague": True, "count": {"#waivers > #questionable:last-child": 1},
+                                                "text": {"#waivers > #questionable:last-child": [line]}})
+        b["waivers"].pop("questionable_line")
+        self.render(b, "no questionable line", {"noLeague": True, "notext": {"#waivers": ["Questionable:"]}})
 
     # ---- Schedule tags (board.sched): a later week's opponent and its rank against his position ----
     # Owner, 1 Dec 2026: "upcoming schedule makes me think Okonkwo can be dropped next week instead of
@@ -1917,11 +1956,13 @@ class Page(unittest.TestCase):
 
     def waivers_kicked_board(self) -> dict:
         """BACKLOG §6 P1: a free agent (Gainwell, the plan's "Add now") and a DEF stream (Delta Dragons) whose
-        games kicked off an hour ago, after a build two hours ago; another free agent still to play."""
+        games kicked off an hour ago, after a build two hours ago; another free agent still to play ("21",
+        given a real start week by fixtures.rb21_starts_once: a row lists only when he'd play for me)."""
         import suggestions as SG
         now = datetime.now(timezone.utc)
         iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
-        b = build_board(fixtures.inputs())
+        with fixtures.rb21_starts_once():
+            b = build_board(fixtures.inputs())
         b["generated_at"] = iso(now - timedelta(hours=2))
         gone, later = iso(now - timedelta(hours=1)), iso(now + timedelta(hours=3))
         w = b["waivers"]
