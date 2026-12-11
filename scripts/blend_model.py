@@ -77,6 +77,21 @@ DERIVED_X["RB"] = {"rqdc_x": ("a_rep_qd", "om_xcar_cq", None),
 # rows): a derived input built on one is never event-shaped, so the live guard always reads its whole-week tests. An
 # all-zero week there is a broken column, not a calm week (reports/blendrb_review.md, review of the review fixes, R1).
 DERIVED_QUANTITY = frozenset({"qb_good_delta"})
+# The event rate (blend_live.event_guard; reports/event_rate_guard.md): a derived input whose flag is an event (not
+# in DERIVED_QUANTITY) has its share of event rows (value non-zero among the finite ones) recorded in the export's
+# input profile (train_blend.event_profile) and compared live. A flag field listed here is an event only on rows
+# where the named field is 1: the listing counts on a team's final report (training rows always read it; a live
+# mid-week row doesn't yet), so both shares are read on those rows only. The swapped QB is report-derived too
+# (fsg/cross.py: the final report rules the last passer out), so it reads 0 on a live mid-week row: same base.
+EVENT_BASE = {"a_rep_qd": "a_report_final", "q_swap": "a_report_final"}
+# A flag listed here is set for a whole team at once (the swapped QB: 2-4 teams a week), so a week's evidence is its
+# number of distinct teams (the named row field), not its rows: event_guard's expected count reads share x teams.
+EVENT_TEAM = {"q_swap": "team"}
+
+
+def event_inputs(pos) -> list:
+    """The position's derived inputs whose flag is an event (DERIVED_X less DERIVED_QUANTITY), sorted."""
+    return sorted(n for n, (fa, _fb, _t) in (DERIVED_X.get(pos) or {}).items() if fa not in DERIVED_QUANTITY)
 INPUT_EXTRA = {p: _QB_EXTRA + tuple(DERIVED_X.get(p, {})) for p in ("WR", "TE")}
 for _p, _d in DERIVED_X.items():
     if _p not in INPUT_EXTRA:
