@@ -32,21 +32,31 @@ def flat(v, wk, first=None):
 POOL_QBS = {"26": 9.0, "27": 8.0, "28": 7.0}   # the rest of the waiver QBs: the 4th best is 7
 
 
-def board(my_qb=20.0, fa_qb=18.0, my_out=False, fa_valued=True, my_backup=None, full=False):
+def board(my_qb=20.0, fa_qb=18.0, my_out=False, fa_valued=True, my_backup=None, full=False,
+          my_unvalued=False, no_qb=False, pool=None, spy=None, doubt=None, max_subs=None, skill=None,
+          my_later=None):
     """The fixture board's waivers with a free-agent QB. my_qb: my QB's points a week (0 this week
     and later weeks while my_out: ruled out, no return in sight); fa_qb: the free agent's.
-    my_backup: points a week of a second QB of mine on the bench ("25"), or None."""
-    real_ros, real_build = model.Ctx.ros_live, waivers.build
+    my_backup: points a week of a second QB of mine on the bench ("25"), or None.
+    my_unvalued: my QB (still Sleeper's starter) has no value from our model (no rest of season, no
+    matrix value). no_qb: no QB on my roster. pool: {pid: points a week} for the waiver QBs (default
+    POOL_QBS). spy: a list given every importance job's (pid, pos). doubt: my QB's chance to play.
+    max_subs: Sleeper's AutoSubs allowance. skill: {pid: (name, pos, team, usage)} more RB/WR/TE
+    free agents (fixtures.USAGE rows). my_later: my QB's points a week after this one (else my_qb)."""
+    real_ros, real_build, real_imp = model.Ctx.ros_live, waivers.build, waivers.bid_value.importance
     wk = fixtures.WEEK
+    pool = POOL_QBS if pool is None else pool
     mine = flat(0.0 if my_out else my_qb, wk)
-    weeks = {FA_QB: flat(fa_qb, wk), MY_QB: mine, **{q: flat(v, wk) for q, v in POOL_QBS.items()}}
+    if my_later is not None:
+        mine = {w: (v if w == wk else my_later) for w, v in mine.items()}
+    weeks = {FA_QB: flat(fa_qb, wk), MY_QB: mine, **{q: flat(v, wk) for q, v in pool.items()}}
     if my_backup is not None:
         weeks["25"] = flat(my_backup, wk)
 
     def ros_live(self, pid, sp=None, wk_=None):
         w0 = self.inp.week if wk_ is None else wk_
         if pid in weeks:
-            if pid == FA_QB and not fa_valued:
+            if (pid == FA_QB and not fa_valued) or (pid == MY_QB and my_unvalued):
                 return None
             wkly = {w: v for w, v in weeks[pid].items() if w >= w0}
             return {**self.ros(wkly), "weekly": wkly, "byes": []}
@@ -56,11 +66,14 @@ def board(my_qb=20.0, fa_qb=18.0, my_out=False, fa_valued=True, my_backup=None, 
         mv = dict(getattr(ctx, "matrix_values", None) or {})
         if fa_valued:
             mv[FA_QB] = {"value": fa_qb, "mean": fa_qb, "healthy": fa_qb, "base": fa_qb, "p_play": 1.0}
-        for q, v in POOL_QBS.items():
+        for q, v in pool.items():
             mv[q] = {"value": v, "mean": v, "healthy": v, "base": v, "p_play": 1.0}
         ctx.matrix_values = mv
         for p in players:
             if p["pos"] != "QB" or p["id"] not in weeks:
+                continue
+            if p["id"] == MY_QB and my_unvalued:
+                p.update(ros=None, matrix=None, exp_pts=None, mean_pts=None, healthy_pts=None)
                 continue
             v = weeks[p["id"]][wk]
             p.update(exp_pts=v, mean_pts=v if not my_out or p["id"] != MY_QB else my_qb,
@@ -70,20 +83,38 @@ def board(my_qb=20.0, fa_qb=18.0, my_out=False, fa_valued=True, my_backup=None, 
             p["ros"] = {**ctx.ros(wkly), "weekly": wkly, "byes": [], "absence_rule": {"source": "test"}}
             if my_out and p["id"] == MY_QB:
                 p["injury"] = {**(p.get("injury") or {}), "status": "IR"}
+            if doubt is not None and p["id"] == MY_QB:
+                p.update(p_play=doubt, exp_pts=doubt * my_qb, in_doubt=True)
+                p["injury"] = {**(p.get("injury") or {}), "status": "Questionable"}
+                p["ros"]["weekly"][wk] = doubt * my_qb
         return real_build(ctx, km, dm, players, starters, inp)
+
+    def importance(roster, cand, *a, **kw):
+        if spy is not None:
+            spy.append((cand["id"], cand["pos"]))
+        return real_imp(roster, cand, *a, **kw)
 
     more = {FA_QB: ("Free Papa", "QB", "BBB"), "26": ("Pool Romeo", "QB", "CCC"),
             "27": ("Pool Sierra", "QB", "DDD"), "28": ("Pool Tango", "QB", "DDD")}
-    roster = list(fixtures.MY_ROSTER)
+    more.update({q: (f"Pool Q{q}", "QB", "ABCD"[int(q) % 4] * 3) for q in pool if q not in more})
+    roster = [p for p in fixtures.MY_ROSTER if not (no_qb and p == MY_QB)]
     if my_backup is not None:
         more["25"] = ("Backup Quebec", "QB", "CCC")
         roster.append("25")
+    skill = skill or {}
+    more.update({q: v[:3] for q, v in skill.items()})
     with mock.patch.dict(fixtures.PLAYERS, more), \
+            mock.patch.dict(fixtures.USAGE, {q: v[3] for q, v in skill.items()}), \
             mock.patch.dict(fixtures.GSIS, {q: f"00-00{int(q):05d}" for q in more}), \
             mock.patch.object(fixtures, "MY_ROSTER", roster), \
             mock.patch.object(model.Ctx, "ros_live", ros_live), \
-            mock.patch.object(waivers, "build", build):
+            mock.patch.object(waivers, "build", build), \
+            mock.patch.object(waivers.bid_value, "importance", importance):
         inp = fixtures.inputs()
+        if max_subs is not None:
+            inp.league["settings"] = {**inp.league.get("settings", {}), "max_subs": max_subs}
+        if doubt is not None:
+            inp.sleeper_players[MY_QB].update(injury_status="Questionable")
         if my_out:
             inp.sleeper_players[MY_QB].update(injury_status="IR", injury_body_part="Knee")
         b = model.build_board(inp)
@@ -192,6 +223,77 @@ class QBFloor(unittest.TestCase):
         # The cards' delivered basis (delivery.py) puts later weeks a little under the 7.0 a week.
         fl = [dc.floors[w][j] for w in dc.weeks]
         self.assertTrue(fl and all(0.8 * 7.0 < f <= 7.0 for f in fl), fl)
+
+
+class UnvaluedStarter(unittest.TestCase):
+    """Review B1: my starting QB has no value from our model (Sleeper's starter, kept by
+    model._keep_qbs) is not an empty QB spot. No free-agent QB is a target then (a valued free agent
+    is never measured against 0); a roster with no QB at all is a real empty spot."""
+
+    def test_an_unvalued_starter_is_not_an_empty_spot(self):
+        b = board(my_unvalued=True, full=True)
+        # The board's lineup still starts him (model._keep_qbs: Sleeper's starter).
+        self.assertIn(MY_QB, waivers.board_lineup(b["players"], set(fixtures.inputs().starters)))
+        w = b["waivers"]
+        self.assertEqual([t["player_id"] for t in w["targets"] if t["pos"] == "QB"], [])
+        self.assertNotIn("QB", [(s.get("add") or {}).get("pos") for s in w["plan"]["steps"]])
+
+    def test_no_qb_on_my_roster_keeps_the_qb_targets(self):
+        w = board(no_qb=True)
+        qbs = [t for t in w["targets"] if t["pos"] == "QB"]
+        self.assertTrue(qbs, [t["player_id"] for t in w["targets"]])
+        self.assertEqual(qbs[0]["importance"]["class"], "starter now")
+        self.assertGreaterEqual(qbs[0]["importance"]["pts_over_lineup"], waivers.MIN_GAIN)
+
+
+class QBJobsBeforeTheCut(unittest.TestCase):
+    """Review S3: a free-agent QB who can't start or cover in any week never becomes an importance
+    job, so ~25 of them take no place in the cut (QUICK_ROWS/IMPORTANCE_ROWS), the rows shown or
+    plan_top: the RB/WR/TE rows and their full-simulation flags are those of a build without QBs."""
+
+    def test_many_waiver_qbs_leave_the_rb_wr_te_rows_alone(self):
+        # 22 waiver QBs who can't start or cover (under 17 a week against my 20) and three close enough
+        # to be simulated (18.5-19.5), whom qb_raises_lineup then drops ("bench").
+        close = {"350": 19.5, "351": 19.0, "352": 18.5}
+        pool = {**POOL_QBS, **{str(300 + i): round(16.0 - 0.3 * i, 1) for i in range(22)}, **close}
+        use = [fixtures.USAGE["20"], fixtures.USAGE["21"]]
+        skill = {str(400 + i): (f"More W{i}", ("WR", "RB")[i % 2], "BCD"[i % 3] * 3,
+                                [u and (max(u[0] - i // 4, 0), u[1], u[2], 0) for u in use[i % 2]])
+                 for i in range(12)}
+        cut = dict(QUICK_ROWS=8, IMPORTANCE_ROWS=4)
+        seen = []
+        with mock.patch.multiple(waivers, **cut):
+            w = board(fa_qb=15.0, pool=pool, spy=seen, skill=skill)
+            with mock.patch.object(waivers, "TARGET_POS", waivers.SKILL):
+                base = board(fa_qb=15.0, pool=pool, skill=skill)
+        strip = lambda w: [(t["player_id"], t["drop"]["player_id"], t["gain"], t["bid"]["suggested"],   # noqa: E731
+                            t["importance"]["value_dollars"], bool(t["importance"].get("quick")))
+                           for t in w["targets"] if t["pos"] != "QB"]
+        self.assertEqual(len(strip(base)), waivers.TARGET_ROWS, strip(base))   # 14 RB/WR/TE free agents, 10 shown
+        self.assertTrue(any(x[-1] for x in strip(base)), "the cut must bind")
+        self.assertEqual(strip(w), strip(base))
+        self.assertEqual(w["plan"]["steps"], base["plan"]["steps"])
+        self.assertEqual({pid for pid, pos in seen if pos == "QB"}, set(close))
+        self.assertEqual([t for t in w["targets"] if t["pos"] == "QB"], [])
+
+    def test_a_qb_who_starts_only_in_later_weeks_is_screened_in(self):
+        """My QB 20 this week, 10 a week after: a free agent at 15 doesn't start now but does later
+        ("starter soon"); the screen reads every week from his first."""
+        r = row(board(fa_qb=15.0, my_later=10.0))
+        self.assertIsNotNone(r)
+        self.assertEqual(r["importance"]["class"], "starter soon")
+
+
+class AutoSubQB(unittest.TestCase):
+    def test_a_free_agent_qb_as_a_better_auto_sub(self):
+        """Auto-subs on (max_subs 2), my QB 80% to play: a free agent at 14 is an auto-sub row with
+        a positive gain this week."""
+        w = board(my_qb=20.0, fa_qb=14.0, doubt=0.8, max_subs=2)
+        r = row(w)
+        self.assertIsNotNone(r, [t["player_id"] for t in w["targets"]])
+        self.assertEqual(r["importance"]["class"], "auto-sub")
+        now = next(x for x in r["importance"]["weeks"] if x["week"] == fixtures.WEEK)
+        self.assertGreater(now["gain"], 0)
 
 
 class QBRaisesLineup(unittest.TestCase):

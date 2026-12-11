@@ -238,7 +238,9 @@ class Page(unittest.TestCase):
         b = TQ.board(my_out=True, full=True)
         self.assertEqual(b["waivers"]["targets"][0]["pos"], "QB")
         self.assertEqual(b["waivers"]["plan"]["steps"][0]["add"]["pos"], "QB")
-        self.render(b, "fa-qb")
+        # smoke.mjs: no QB Best adds row carries a "Target share L4" tile, and at least one QB row was checked.
+        self.assertIsNone(b["waivers"]["targets"][0]["share_l4"])
+        self.render(b, "fa-qb", {"qbRows": 1})
 
     @staticmethod
     def as_built(board: dict, stamp: bool = True) -> dict:

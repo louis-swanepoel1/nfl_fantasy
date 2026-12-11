@@ -120,3 +120,32 @@ free-agent QB would start for me (my QB on bye, ruled out, or worse than the fre
    priced by ROS difference. They are true alternatives but cost the lineup more than the chosen drop.
 5. **Docs**: CLAUDE.md rule 8 ("The plan's RB/WR/TE step") and `rules_detail.md` Rules › Waivers
    should say QB/RB/WR/TE, plus the QB-only filter and drops (chief of staff).
+
+## Review fixes (11 Dec 2026)
+
+- **B1, an unvalued starting QB is not an empty spot.** While a QB the board's lineup starts has no
+  value from our model (no rest of season, no matrix value: Sleeper's starter, kept by
+  `model._keep_qbs`), no free-agent QB is a target (`waivers.build`: `qb_blind`, checked first in
+  `qb_job_ok`). Before, the simulation read him as 0, and every valued free-agent QB showed "Starts now · +9.0
+  over empty QB" with a need-tier bid. A roster with no QB at all is a real empty spot and keeps its
+  QB targets. Tests: `UnvaluedStarter` (both cases).
+- **S3, QBs filtered before the cut.** `qb_job_ok` is a cheap pre-screen before a free-agent QB becomes
+  a row or an importance job. It uses the weekly comparison `bid_value.classify` relies on: this week a QB of mine in
+  doubt (an auto-sub); in any week from his first, his if-plays points within
+  max(`QB_SCREEN_SLACK` 2.0, `QB_SCREEN_SHARE` 15%) of the QB I'd start (n-th best of mine for n QB
+  slots; 0 on a bye, an absence or no QB). Off with a QB slot that takes other positions (superflex).
+  A QB who passes is still judged by `qb_raises_lineup`, which is unchanged. That filter now also runs in the cut's ranking
+  (failing QBs go last) and before `order[:TARGET_ROWS]`/`plan_top` in the full-simulation loop.
+  On the fixture, free-agent QBs at 12 to 22 against my 20 give the same listed rows with the screen on and off.
+  Tests: `QBJobsBeforeTheCut`: 25 waiver QBs and 14 RB/WR/TE free agents with the cut
+  binding (QUICK_ROWS 8, IMPORTANCE_ROWS 4). The RB/WR/TE rows, their `quick` flags and the plan
+  match a build without QB targets. Only the 3 close QBs are simulated. A QB who starts only in later
+  weeks passes the screen ("starter soon").
+- **N-page.** `smoke.mjs` now fails when a QB Best adds row shows a "Target share L4" tile, and with
+  `expect.qbRows` it fails if fewer QB rows were checked. `test_page` passes `{"qbRows": 1}`. It caught the
+  tile when it was put back in `index.html`.
+- **N-autosub.** `AutoSubQB`: AutoSubs on (max_subs 2), my QB 80% to play, a free agent at 14 is
+  an "auto-sub" row with a positive gain this week.
+- **Mutations** (`scripts/dev/mutate.py`): B1 caught; no pre-screen caught; pre-screen this week only
+  caught. Not caught: dropping the filter from the cut's ranking or from order/plan_top. The fixture's
+  simulated-but-bench QBs are worth too little to displace a row, so the pre-screen is the tested guard.

@@ -1911,6 +1911,8 @@ def worth_adding(r: dict, imp: dict) -> bool:
 
 
 QB_TARGET_CLASSES = ("starter now", "auto-sub", "starter soon")
+QB_SCREEN_SLACK = 2.0     # qb_job_ok: a free-agent QB this close to my QB a week (points) is simulated
+QB_SCREEN_SHARE = 0.15    # ...or this share of my QB's points, whichever is wider
 
 
 def qb_raises_lineup(r: dict) -> bool:
@@ -2459,6 +2461,41 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     byes_by_team = team_byes(ctx, wk)
     names_by_id = {p["id"]: p["name"] for p in players}
     my_lineup = [lineup_entry(p, wk, byes_by_team) for p in players]
+    # Free-agent QBs that can become importance jobs (review of M4, B1 and S3; qb_job_ok below).
+    # B1: a QB the board's lineup starts whom our model can't value (no rest of season, no matrix
+    # value: model._keep_qbs keeps Sleeper's starter) is not an empty QB spot, though the simulation
+    # would read him as 0. While one starts, no free-agent QB is a target: a valued free agent is
+    # never measured against 0 (as _keep_qbs: an unvalued starter keeps his place). A roster with
+    # no QB at all is a real empty spot and keeps its targets.
+    qb_blind = any(p["pos"] == "QB" and p["id"] in lineup_ids and not (p.get("ros") or {}).get("value")
+                   and not p.get("matrix") for p in players)
+    qb_slots = [s for s in slots if "QB" in LU.eligible(s)]
+    my_qb_weeks = [e["weekly"] for p, e in zip(players, my_lineup) if p["pos"] == "QB" and not p.get("on_ir")]
+    my_qb_doubt = any(p["pos"] == "QB" and p["id"] in lineup_ids
+                      and (p.get("in_doubt") or AV.in_doubt((p.get("injury") or {}).get("status"), p.get("p_play")))
+                      for p in players)
+
+    def qb_job_ok(this_week, weekly, first) -> bool:
+        """S3: a cheap pre-screen before a free-agent QB takes a place among the importance jobs
+        (and the QUICK_ROWS/IMPORTANCE_ROWS cut, the rows shown, plan_top): only a QB who could start
+        or cover in some week is simulated. The weekly comparison qb_raises_lineup's classes rest on
+        (bid_value.classify): this week a QB of mine in doubt (an auto-sub), or in any week from his
+        first his points (if he plays, as the simulation reads them) within QB_SCREEN_SLACK of the
+        QB I'd start (the n-th best of mine for n QB slots; 0 on a bye, an absence or no QB). With a
+        slot a QB shares with other positions (superflex) the screen is off."""
+        if qb_blind:
+            return False
+        if any(s != "QB" for s in qb_slots) or (my_qb_doubt and first <= wk):
+            return True
+        n = len(qb_slots)
+        weekly = {int(w): v for w, v in (weekly or {}).items()}
+        for w in range(max(first, wk), LAST_REG_WEEK + 1):
+            his = this_week if w == wk else weekly.get(w)
+            mine = sorted(((x.get(w) or 0.0) for x in my_qb_weeks), reverse=True)
+            bar = mine[n - 1] if 0 < n <= len(mine) else 0.0
+            if his is not None and his >= bar - max(QB_SCREEN_SLACK, QB_SCREEN_SHARE * bar):
+                return True
+        return False
     # This week's auto-subs (model.attach_slot_values): a starter with one counts at his slot's
     # worth, so "starts for you this week over X" never contradicts the Auto-subs card.
     covers = {p["id"]: {"sub": p["slot_value"]["sub_id"], "pts": p["slot_value"]["pts"]}
@@ -2685,6 +2722,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             fixed = [b for b in drop["ros"]["byes"] if len(clash_weeks.get(b, [])) >= 2]
             if fixed:
                 notes.append(f"Dropping {drop['name']} clears the Week {fixed[0]} bye clash")
+        if prof["pos"] == "QB" and not qb_job_ok(this and this["exp_pts"], sim_weeks(ros), first):
+            continue     # no QB row: he can't start or cover for me in any week (qb_job_ok)
         po = [(w_, ctx.cur.games.get((team, w_))) for w_ in PLAYOFF_WEEKS]
         value_now = volume_value(ctx, ctx.cur, sp, prof["pos"], wk) if prof["pos"] in SKILL else 0.0
         rows.append({
@@ -2734,13 +2773,20 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # worst on 12 synthetic leagues of 90 rows. At today's projections: 24th on those leagues
     # (a bench player is worth 0 until someone is hurt, which is what the ranking is about).
     imps, args, best = {}, {r["player_id"]: a for r, a in jobs}, list(jobs)
+
+    def qb_kept(r: dict) -> bool:
+        """S3: the QB filter (qb_raises_lineup) on the row's latest block, applied before the cut and
+        before the rows shown and plan_top are chosen, so a QB who won't be listed takes no place."""
+        return r["pos"] != "QB" or qb_raises_lineup({"importance": imps.get(r["player_id"])})
+
     for keep, sims in ((QUICK_ROWS, 0), (IMPORTANCE_ROWS, QUICK_SIMS)):
         if len(best) <= keep:
             continue
         for r, a in best:
             q = importance_for(**a, sims=sims)
             imps[r["player_id"]] = q and {**q, "quick": True}
-        best = sorted(best, key=lambda j: (-((imps[j[0]["player_id"]] or {}).get("value_dollars") or 0.0),
+        best = sorted(best, key=lambda j: (not qb_kept(j[0]),
+                                           -((imps[j[0]["player_id"]] or {}).get("value_dollars") or 0.0),
                                            -j[0]["gain"]))[:keep]
     for r, a in best:
         imps[r["player_id"]] = importance_for(**a)
@@ -2755,7 +2801,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # passes), gets it and the order is taken again, for at most IMPORTANCE_ROWS more rows.
     spare = IMPORTANCE_ROWS
     while spare > 0:
-        order = sorted(rows, key=rank)
+        order = sorted((r for r in rows if qb_kept(r)), key=rank)
         top = plan_top(order, lambda r: imps.get(r["player_id"]))
         used = [r for r in order[:TARGET_ROWS] + ([top] if top and top not in order[:TARGET_ROWS] else [])
                 if (imps.get(r["player_id"]) or {}).get("quick")]

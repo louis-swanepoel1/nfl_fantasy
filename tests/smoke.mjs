@@ -30,6 +30,7 @@ const [root, label = "board", expectJson = "{}"] = process.argv.slice(2);
 //     the suggestions fold to the first and "N more" only where they must; folded: what they must do; see firstScreen),
 //   "firstScreenOnly": true (run only that)}
 const expect = JSON.parse(expectJson);
+const qbRowsSeen = new Set();   // QB Best adds rows checked for the receiver-only tile (expect.qbRows)
 
 const types = { ".html": "text/html", ".json": "application/json" };
 const srv = http.createServer((req, res) => {
@@ -512,6 +513,15 @@ try {
             const ax = d ? `* ${ch}${typeof t.this_week_healthy === "number" ? `; ${t.this_week_healthy.toFixed(1)} is his healthy number` : ""}` : null;
             if (r.v.includes("*") && r.astx !== ax) fail.push(`${scheme}/waivers: ${r.name}'s starred row, opened, explains the asterisk as "${r.astx}", not "${ax}"`);
             if (!r.v.includes("*") && r.astx) fail.push(`${scheme}/waivers: ${r.name}'s row explains an asterisk it doesn't carry`);
+          }
+          // A QB row has no receiver-only tile (BACKLOG M4): no "Target share L4" (it would read "–").
+          const shares = await page.$$eval("#adds details.row", els => els.map(e => ({ pid: e.dataset.pid,
+            name: (e.querySelector(".n") || {}).textContent,
+            share: [...e.querySelectorAll(".rowbody .tile")].some(x => /Target share L4$/.test(x.textContent.trim())) })));
+          for (const r of shares) {
+            const t = TG[r.pid];
+            if (t && t.pos === "QB" && r.share) fail.push(`${scheme}/waivers: QB ${r.name}'s row shows a "Target share L4" tile`);
+            if (t && t.pos === "QB") qbRowsSeen.add(r.pid);
           }
         }
         if (!board.waivers) { if (!txt.includes("No waiver data")) fail.push(`${scheme}/waivers: no empty message`); }
@@ -1303,6 +1313,7 @@ try {
   await browser.close();
   srv.close();
 }
+if (expect.qbRows && qbRowsSeen.size < expect.qbRows) fail.push(`waivers: ${qbRowsSeen.size} QB Best adds rows checked for the "Target share L4" tile, expected ${expect.qbRows}`);
 if (fail.length) {
   console.error(`smoke [${label}] FAILED:\n  ` + fail.join("\n  "));
   process.exit(1);
