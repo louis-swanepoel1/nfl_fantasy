@@ -54,7 +54,8 @@ class Registry(unittest.TestCase):
                 self.assertNotIn(BM.DERIVED_X[pos][c][0], BM.DERIVED_QUANTITY)
 
     def test_thresholds(self):
-        self.assertEqual(BL.EVENT_SHARE_MIN, 0.05)
+        self.assertEqual(BL.EVENT_SHARE_MIN, 0.02)
+        self.assertEqual(BL.EVENT_MIN_EXPECTED, 8.0)
         self.assertEqual(BL.EVENT_MIN_ROWS, BL.GUARD_MIN_ROWS)
 
 
@@ -63,7 +64,9 @@ class EventGuard(unittest.TestCase):
         for pos in ("WR", "TE", "RB"):
             ok, det = BL.event_guard(_model(pos), _rows(pos), WEEK)
             self.assertTrue(ok, (pos, det))
-            self.assertEqual(det["checked"], len(BM.event_inputs(pos)), (pos, det))
+            # the swapped QB (a team flag) expects 0.1 x 5 swapped of 30 teams = 3 events: unjudged
+            per_row = [c for c in BM.event_inputs(pos) if BM.DERIVED_X[pos][c][0] not in BM.EVENT_TEAM]
+            self.assertEqual(det["checked"], len(per_row), (pos, det))
 
     def test_a_flag_stuck_at_zero_trips(self):
         """WR's listing stuck at 0 (a broken report join): the position trips, naming the column."""
@@ -72,8 +75,8 @@ class EventGuard(unittest.TestCase):
         self.assertEqual([c for c, _ in det["tripped"]], ["qd_x"])
 
     def test_every_position_and_event_is_covered(self):
-        for pos, flag, kw in (("TE", "w15_x", {"windy_every": 0}), ("RB", "rqswt_x", {"swap_every": 0}),
-                              ("WR", "qsw_x", {"swap_every": 0}), ("RB", "rw15i_x", {"windy_every": 0})):
+        for pos, flag, kw in (("TE", "w15_x", {"windy_every": 0}), ("RB", "rqdc_x", {"listed_every": 0}),
+                              ("RB", "rqdt_x", {"listed_every": 0}), ("RB", "rw15i_x", {"windy_every": 0})):
             ok, det = BL.event_guard(_model(pos), _rows(pos, **kw), WEEK)
             self.assertFalse(ok, (pos, flag))
             self.assertIn(flag, [c for c, _ in det["tripped"]])
@@ -91,8 +94,9 @@ class EventGuard(unittest.TestCase):
 
     def test_a_rare_profile_never_trips(self):
         """A profile share under EVENT_SHARE_MIN: a week without the event is plausible, never a trip."""
-        ev = {c: [0.049, 0.01, 8] for c in BM.event_inputs("WR")}
-        ok, det = BL.event_guard(_model("WR", ev), _rows("WR", listed_every=0, windy_every=0, swap_every=0), WEEK)
+        ev = {c: [0.019, 0.01, 8] for c in BM.event_inputs("WR")}
+        ok, det = BL.event_guard(_model("WR", ev), _rows("WR", n=1000, listed_every=0, windy_every=0, swap_every=0),
+                                 WEEK)
         self.assertTrue(ok, det)
         self.assertEqual(det["checked"], 0)
 
@@ -131,11 +135,72 @@ class EventGuard(unittest.TestCase):
         self.assertEqual(det["checked"], 0)
 
     def test_same_answer_every_run(self):
-        rows = _rows("RB", windy_every=0, swap_every=0)
+        rows = _rows("RB", listed_every=0, windy_every=0, swap_every=0)
         a = BL.event_guard(_model("RB"), rows, WEEK)
         b = BL.event_guard(_model("RB"), list(reversed(rows)), WEEK)
         self.assertEqual(a, b)
-        self.assertEqual([c for c, _ in a[1]["tripped"]], ["rqswt_x", "rw15i_x"])
+        self.assertEqual([c for c, _ in a[1]["tripped"]], ["rqdc_x", "rqdt_x", "rw15i_x"])
+
+    def test_one_event_row_is_enough(self):
+        """1 event row of 120 at a 10% profile share: the event is there, no trip."""
+        rows = _rows("WR", listed_every=0)
+        rows[7]["a_rep_qd"] = 1
+        BM.derive(rows, "WR")
+        ok, det = BL.event_guard(_model("WR"), rows, WEEK)
+        self.assertTrue(ok, det)
+        self.assertEqual(det["tripped"], [])
+
+    def test_a_flag_missing_on_every_row_is_unjudged(self):
+        """The flag None on every row: no value to read (column_guard's null share covers it), unjudged."""
+        rows = _rows("WR")
+        for r in rows:
+            r["a_rep_qd"] = None
+        BM.derive(rows, "WR")
+        ok, det = BL.event_guard(_model("WR"), rows, WEEK)
+        self.assertTrue(ok, det)
+        self.assertIn(("qd_x", "0 rows with a value"), det["unjudged"])
+
+    def test_a_realistic_listing_share(self):
+        """The listing at its real share (about 4.5% of rows): stuck at 0 trips once 8 events are expected (180
+        final-report rows); at 150 rows only 6.75 are expected, so it is unjudged."""
+        ev = {c: [0.045, 0.02, 8] for c in BM.event_inputs("WR")}
+        ok, det = BL.event_guard(_model("WR", ev), _rows("WR", n=180, listed_every=0), WEEK)
+        self.assertFalse(ok, det)
+        self.assertEqual([c for c, _ in det["tripped"]], ["qd_x"])
+        ok, det = BL.event_guard(_model("WR", ev), _rows("WR", n=150, listed_every=0), WEEK)
+        self.assertTrue(ok, det)
+        self.assertIn("qd_x", [c for c, _ in det["unjudged"]])
+
+
+class SwappedQB(unittest.TestCase):
+    def test_swap_is_read_on_final_reports(self):
+        """q_swap is report-derived (fsg/cross.py): mid-week it reads 0 live, so it isn't judged there."""
+        self.assertEqual(BM.EVENT_BASE["q_swap"], "a_report_final")
+        ev = {c: [0.5, 0.3, 8] for c in BM.event_inputs("WR")}
+        ok, det = BL.event_guard(_model("WR", ev), _rows("WR", swap_every=0, final=0), WEEK)
+        self.assertTrue(ok, det)
+        self.assertIn(("qsw_x", "0 rows with a value"), det["unjudged"])
+
+    def test_swap_counts_teams_not_rows(self):
+        """A team flag: share x distinct teams. 0.3 x 30 teams = 9 is judged and trips; 0.3 x 20 teams = 6 is not,
+        though 0.3 x 120 rows would be 36."""
+        self.assertEqual(BM.EVENT_TEAM, {"q_swap": "team"})
+        ev = {c: [0.3, 0.2, 8] for c in BM.event_inputs("RB")}
+        ok, det = BL.event_guard(_model("RB", ev), _rows("RB", swap_every=0), WEEK)
+        self.assertFalse(ok, det)
+        self.assertEqual([c for c, _ in det["tripped"]], ["rqswt_x"])
+        rows = _rows("RB", swap_every=0)
+        for i, r in enumerate(rows):
+            r["team"] = f"T{i % 20:02d}"
+        ok, det = BL.event_guard(_model("RB", ev), rows, WEEK)
+        self.assertTrue(ok, det)
+        self.assertIn(("rqswt_x", "6.0 events expected (20 teams)"), det["unjudged"])
+        # no team field on the rows: no team counted, unjudged
+        for r in rows:
+            r.pop("team")
+        ok, det = BL.event_guard(_model("RB", ev), rows, WEEK)
+        self.assertTrue(ok, det)
+        self.assertIn(("rqswt_x", "0.0 events expected (0 teams)"), det["unjudged"])
 
 
 class Fallback(unittest.TestCase):
@@ -194,6 +259,16 @@ class ExportProfile(unittest.TestCase):
         self.assertEqual(out["qd_x"], [round(3 / 18, 4), 0.1, 2])
         self.assertEqual(out["qsw_x"], [0.0, 0.0, 2])
         self.assertNotIn("w15_x", out)
+        # no base field in the matrix: the listing and the swap get no entry (live reads none of their rows)
+        del cols["a_report_final"]
+        cols["w15_x"] = np.array([1.0] + [0.0] * 19)
+        TB.col_values = lambda I, c: cols.get(c)
+        try:
+            out = TB.event_profile(I, [(2026, 5), (2026, 6)])
+        finally:
+            TB.col_values = orig
+        self.assertEqual(sorted(out), ["w15_x"])
+        self.assertEqual(out["w15_x"], [0.05, 0.0, 2])
 
 
 if __name__ == "__main__":

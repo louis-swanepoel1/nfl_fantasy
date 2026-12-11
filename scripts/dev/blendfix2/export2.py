@@ -21,7 +21,7 @@ def main(pos, s, w, out=None):
     exp, tm = TB.fit(pos, s, w, I=I)
     p = TB.write(exp, BM.model_path(pos, out or TB.MODELS))
     cols = set(exp["columns"])
-    g = json.dumps(exp.get("guards", {}))
+    g = json.dumps(((exp.get("guards") or {}).get("inputs") or {}).get("cols", {}))  # not `events`: column names only
     print(json.dumps({"pos": pos, "path": str(p), "fit_s": tm,
                       "extra_in_export": [c for c in BM.INPUT_EXTRA.get(pos, ()) if c in cols],
                       "extra_missing": [c for c in BM.INPUT_EXTRA.get(pos, ()) if c not in cols],

@@ -1077,7 +1077,8 @@ def event_profile(I, keep):
     """{col: [share of event rows, lowest weekly share, weeks]} for the position's event inputs
     (blend_model.event_inputs) over the weeks `keep`: an event row is a finite, non-zero value, read on the rows where
     the flag's base field (blend_model.EVENT_BASE) is 1, if any. What blend_live.event_guard compares a live week's
-    share with. A column the matrix lacks, or with no finite value, is left out."""
+    share with. A column the matrix lacks, or with no finite value, is left out; so is one whose base field the
+    matrix lacks (logged): live reads no row then, so no entry ("no profile entry") is what agrees with it."""
     M = I.M
     out = {}
     for c in BM.event_inputs(I.pos):
@@ -1088,8 +1089,10 @@ def event_profile(I, keep):
         bf = BM.EVENT_BASE.get(BM.DERIVED_X[I.pos][c][0])
         if bf is not None:
             b = col_values(I, bf)
-            if b is not None:
-                base = b == 1
+            if b is None:
+                log(f"event_profile {I.pos} {c}: the matrix has no {bf} (its base): left out")
+                continue
+            base = b == 1
         ok = base & ~np.isnan(x)
         weekly = []
         tot_n, tot_e = 0, 0

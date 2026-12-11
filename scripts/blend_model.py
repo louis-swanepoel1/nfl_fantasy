@@ -81,8 +81,12 @@ DERIVED_QUANTITY = frozenset({"qb_good_delta"})
 # in DERIVED_QUANTITY) has its share of event rows (value non-zero among the finite ones) recorded in the export's
 # input profile (train_blend.event_profile) and compared live. A flag field listed here is an event only on rows
 # where the named field is 1: the listing counts on a team's final report (training rows always read it; a live
-# mid-week row doesn't yet), so both shares are read on those rows only.
-EVENT_BASE = {"a_rep_qd": "a_report_final"}
+# mid-week row doesn't yet), so both shares are read on those rows only. The swapped QB is report-derived too
+# (fsg/cross.py: the final report rules the last passer out), so it reads 0 on a live mid-week row: same base.
+EVENT_BASE = {"a_rep_qd": "a_report_final", "q_swap": "a_report_final"}
+# A flag listed here is set for a whole team at once (the swapped QB: 2-4 teams a week), so a week's evidence is its
+# number of distinct teams (the named row field), not its rows: event_guard's expected count reads share x teams.
+EVENT_TEAM = {"q_swap": "team"}
 
 
 def event_inputs(pos) -> list:

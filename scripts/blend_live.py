@@ -632,13 +632,18 @@ def column_guard(model, rows, week, no_null=()) -> tuple[bool, dict]:
 # input whose flag is an event, every position, influential or not) that silently loses its event (the flag stuck at
 # 0, or missing on the event rows only) passes the other guards: its event rows are gone, so nothing is judged. Here
 # a this-week position trips when an event input has no event row (finite, non-zero) among EVENT_MIN_ROWS or more
-# rows with a finite value (on its base rows, blend_model.EVENT_BASE: the listing on a final report), while the
+# rows with a finite value (on its base rows, blend_model.EVENT_BASE: the listing and the swapped QB on a final
+# report), while the
 # export's profile (train_blend.event_profile, the 8 guard weeks) says it is common: a share of EVENT_SHARE_MIN or
 # more, at least one event in every guard week (a clustered event such as wind 15+ has calm weeks: not judged), and
 # EVENT_MIN_EXPECTED or more events expected this week at that share. An export without the event profile (older)
 # or without a column's entry passes, with a log note: a missing profile field never trips.
-EVENT_SHARE_MIN = 0.05
-EVENT_MIN_EXPECTED = 5.0
+# The share floor is low (the listing is about 4-5% of WR rows, 4% of TE, the swapped QB about 2.5%): the expected
+# count does the work. At 8 expected a healthy week shows 0 events with odds e^-8 (about 0.03%), and a trip drops the
+# whole position. A flag set for a whole team at once (blend_model.EVENT_TEAM: the swapped QB) expects share x its
+# distinct teams, not share x rows: 2-4 swapped teams a week are 2-4 pieces of evidence however many rows they hold.
+EVENT_SHARE_MIN = 0.02
+EVENT_MIN_EXPECTED = 8.0
 EVENT_MIN_ROWS = GUARD_MIN_ROWS
 
 
@@ -666,7 +671,8 @@ def event_guard(model, rows, week) -> tuple[bool, dict]:
         low = st[1] if len(st) > 1 else None
         bf = BM.EVENT_BASE.get(BM.DERIVED_X[pos][c][0])
         base = [r for r in rows if bf is None or r.get(bf) == 1]
-        vals = [float(r[c]) for r in base if _finite(r.get(c))]
+        fin = [r for r in base if _finite(r.get(c))]
+        vals = [float(r[c]) for r in fin]
         if len(vals) < EVENT_MIN_ROWS:
             unjudged.append((c, f"{len(vals)} rows with a value"))
             continue
@@ -679,8 +685,11 @@ def event_guard(model, rows, week) -> tuple[bool, dict]:
         if low <= 0:
             unjudged.append((c, "a guard week had no event"))
             continue
-        if share * len(vals) < EVENT_MIN_EXPECTED:
-            unjudged.append((c, f"{share * len(vals):.1f} events expected"))
+        tf = BM.EVENT_TEAM.get(BM.DERIVED_X[pos][c][0])
+        units = len(vals) if tf is None else len({r.get(tf) for r in fin if r.get(tf) is not None})
+        if share * units < EVENT_MIN_EXPECTED:
+            unjudged.append((c, f"{share * units:.1f} events expected"
+                                + ("" if tf is None else f" ({units} teams)")))
             continue
         checked += 1
         n_ev = sum(v != 0.0 for v in vals)
