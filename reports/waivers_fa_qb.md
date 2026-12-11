@@ -442,5 +442,6 @@ before. `tests/smoke.mjs` is unchanged.
   listed row. R4b is observable only as cost (extra full simulations), not on the board; the test counts them.
 No change to `scripts/waivers.py` or `scripts/spikes.py`.
 Gate (`scripts/dev/gate.py --no-numpy`): 2717 tests OK; `tests.test_waivers_plays` was in no CI suite list, so it
-is added to `board.yml`'s offline suites (17 tests OK through the gate). The 4 page tests pass on their own;
-**left at this checkpoint:** the full page suite and the full mutation spec re-run.
+is added to `board.yml`'s offline suites (17 tests OK through the gate). Page suite
+(`tests.test_page`): 73 tests OK (2 skipped). Mutations (full spec): **18 of 18 caught** (R4b by
+FullSimsOnlyForListedRows, R7b by NewStartersLead, J1 by FullSimsOnlyForListedRows first, TheDoubtScreen too).
