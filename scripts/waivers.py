@@ -1083,6 +1083,36 @@ def pickup_player(ctx: Ctx, inp, pid: str, pos: str, this_week: float | None, sp
                                 mean_pts=m.get("mean"), p_basis=m.get("p_basis"))
 
 
+TARGET_POS = SKILL + ("QB",)   # ranked waiver targets (rule 8 has no position limit); K/DEF: kdef_block
+
+
+def qb_target(ctx: Ctx, inp, pid: str, sp: dict, ret, wk: int) -> tuple | None:
+    """A free-agent QB as a waiver target (BACKLOG M4), in the shape build's targets loop keeps:
+    (pid, sp, prof, ros, this, rnote, stash, m, usage). Valued as every QB card is: the priced rest
+    of season (ros_priced: Ctx.ros_live -> model.qb_ros, then the absence rule), this week our
+    model's value (Ctx.live_values, else matrix_values), as the RB/WR/TE targets read theirs.
+    None for a QB our model can't value (no rest of season: model._keep_qbs, an unvalued QB never
+    outranks a valued one), one with no team, or one ruled out or off the active list (no QB stash:
+    a hurt QB's return is priced on my roster's cards only). No usage model at QB: usage = ros."""
+    team = nflverse_team(sp.get("team")) if sp.get("team") else None
+    if not team or AV.is_out_now(sp.get("injury_status")) or sp.get("status") != "Active":
+        return None
+    ros = ros_priced(ctx, inp, pid, sp, ret)
+    if not ros or not ros.get("weekly") or not ros.get("value"):
+        return None
+    import weekkeys as WKK
+    m = (getattr(ctx, "matrix_values", None) or {}).get(pid)
+    t = ((ctx.live_values(pid, team)[0] if getattr(ctx, "live_values", None) else None) or m) if m else None
+    if t:
+        this = {"exp_pts": t["value"], "healthy": this_week_healthy(t), "p_play": t.get("p_play")}
+    else:
+        v = WKK.wk_get(ros["weekly"], wk)
+        this = None if v is None else {"exp_pts": v, "healthy": None, "p_play": None}
+    rnote = (ros.get("absence_rule") or {}).get("note")
+    prof = {"pos": "QB", "team": team, "role": None}
+    return pid, sp, prof, ros, this, rnote, False, m, ros["value"]
+
+
 def usage_priced(ctx: Ctx, inp, ret, pid: str, sp: dict, prof: dict, wk: int) -> dict | None:
     """Our usage model's rest of season (Ctx.skill_ros, k = 1) as a card reads: priced_ros with his
     injury, so the second look compares it with a drop on one basis (both delivered, or his curve)."""
@@ -1848,7 +1878,7 @@ def board_lineup(players: list[dict], starters) -> set:
 
 
 def plan_target(r: dict) -> bool:
-    """A RB/WR/TE target worth a step in the plan: he'd add lineup points (by his
+    """A QB/RB/WR/TE target worth a step in the plan: he'd add lineup points (by his
     importance) or, without one, the old rest-of-season rule."""
     if r.get("stash") or r["gain"] < MIN_GAIN:
         return False
@@ -1880,8 +1910,21 @@ def worth_adding(r: dict, imp: dict) -> bool:
     return is_free_add(r) or (imp["value_dollars"] >= 1 and imp.get("verdict") != "skip")
 
 
+QB_TARGET_CLASSES = ("starter now", "auto-sub", "starter soon")
+
+
+def qb_raises_lineup(r: dict) -> bool:
+    """A QB row stays a target only when he raises my lineup's expected points (rule 8): he starts
+    for me this week (the planner), is a better auto-sub than mine, or starts in a later week (a bye
+    or an absence of my QB: bid_value.classify's "starter soon"), and adds MIN_GAIN+ lineup points
+    (pts_over_lineup). A QB who would only sit behind mine as injury depth ("bench"), or whose only
+    worth is keeper value ("future"), is not a target. Without importance, no QB row."""
+    imp = r.get("importance")
+    return bool(imp) and imp.get("class") in QB_TARGET_CLASSES and (imp.get("pts_over_lineup") or 0.0) >= MIN_GAIN
+
+
 def plan_top(rows: list[dict], imp_of=None) -> dict | None:
-    """The plan's RB/WR/TE step: the row worth most to my lineup (importance value in $, then
+    """The plan's QB/RB/WR/TE step: the row worth most to my lineup (importance value in $, then
     rest-of-season gain), whatever its class. A bench-depth row can be it, at $1 (depth_target), so
     the plan never claims a row worth less while refusing one worth more for "sitting on the bench"."""
     imp_of = imp_of or (lambda r: r.get("importance"))
@@ -1898,7 +1941,7 @@ def is_depth(step_or_row: dict) -> bool:
 
 
 def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dict) -> dict:
-    """Every suggested move in one list: the RB/WR/TE row worth most to my lineup (plan_top, own
+    """Every suggested move in one list: the QB/RB/WR/TE row worth most to my lineup (plan_top, own
     drop), then the DEF and K moves. A bench-depth row comes after them instead: K and DEF moves
     have first call on the drops, and he is claimed only if his drop is still there.
     Bids never add up to more than the FAAB left."""
@@ -2316,6 +2359,11 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # (the better rest of season), week by week, so it can go for a player.
     priced = [as_drop(ctx, p, wk) for p in players]
     drops += spare_kdef(ctx, priced, wk)
+    # My QBs: drop candidates for a free-agent QB add only (the pickup takes the QB spot, so the
+    # roster still fills it), priced by the same DropCost below; never a possible keeper. They are
+    # not offered for an RB/WR/TE add, a stream or the drop list (those read `drops` as before).
+    qb_drops = [as_drop(ctx, p, wk) for p in players if p["pos"] == "QB" and not p.get("on_ir") and p.get("ros")
+                and not keepers_mod().is_possible_keeper(kc, p["id"])]
     lineup_ids = board_lineup(players, starters)
     # What each drop costs the best lineup in the weeks after this one (DropCost, the one method):
     # drops are ranked on it everywhere (the candidates, each target's drop, the second look), and a
@@ -2342,13 +2390,21 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                 for p in drops]
     drop_rows = drop_all[:3]          # drop_candidates_by_cost sets the list shown, below
 
-    # ---- RB/WR/TE targets ----------------------------------------------------
+    # ---- QB/RB/WR/TE targets -------------------------------------------------
+    # A free-agent QB is a target too (rule 8: "any free agent who raises my lineup's expected
+    # points"; BACKLOG M4): valued as every QB card (qb_target), ranked, paired and bid on by the
+    # same machinery below. My QBs are drop candidates for a QB add only (qb_drops, below).
     targets = []
     usage_ros = {}      # {pid: our usage model's rest of season, priced as his card}
     recent_cut = wk - 3
     for pid, sp in sps.items():
         pos = sp.get("position")
-        if pos not in SKILL or pid in owned or not sp.get("team"):
+        if pos not in TARGET_POS or pid in owned or not sp.get("team"):
+            continue
+        if pos == "QB":
+            t_ = qb_target(ctx, inp, pid, sp, ret, wk)
+            if t_:
+                targets.append(t_)
             continue
         ruled_out = AV.is_out_now(sp.get("injury_status"))
         injured = ruled_out or sp.get("status") != "Active"
@@ -2412,16 +2468,20 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     plan_ = getattr(inp, "week_plan", None)
     moves = WeekMoves(plan_, players) if plan_ is not None else None
     p_po = my_playoff_prob(ctx, inp)
-    pos_market = {pos: kdef_market(tx, pos, sps) for pos in SKILL + ("K", "DEF")}
+    pos_market = {pos: kdef_market(tx, pos, sps) for pos in TARGET_POS + ("K", "DEF")}
     imp_errors = []
     # Replacement level: what's still on waivers in a later week (the REPL_RANK-th best
     # free agent's rest of season at the position). Depth is worth only what it adds over him.
     repl_levels = {}
-    for pos in SKILL:
+    for pos in TARGET_POS:
         # if he plays, as every week the simulation is fed (sim_weeks); someone is always on waivers
         vals = sorted((t[3].get("value_if_plays", t[3]["value"]) for t in targets if t[2]["pos"] == pos and not t[6]), reverse=True)
         if vals:
             repl_levels[pos] = vals[min(REPL_RANK, len(vals)) - 1]
+    # The QB level goes only to a QB row's simulation (as K/DEF rows get theirs: repl_pos), so the
+    # RB/WR/TE rows' importance and board.waivers.bid_value read exactly what they did before.
+    repl_qb = dict(repl_levels)
+    repl_levels.pop("QB", None)
 
     def importance_for(pid, pos, this_week, weekly, drop_id, sp, market, weeks=None, repl=None, sims=None):
         """sims: simulated lineups a later week (bid_value.N_SIMS when left out). A claim that only
@@ -2547,7 +2607,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # on DropCost from here on, and drop_all (the plan's list) in the same order.
     fweeks = range(wk, LAST_REG_WEEK + 1)
     floors = {pos: weekly_floors([t[3].get("weekly") or {} for t in targets if t[2]["pos"] == pos and not t[6]], fweeks)
-              for pos in SKILL}
+              for pos in TARGET_POS}
     for pos in ("K", "DEF"):
         floors[pos] = weekly_floors([c["_ros_weekly"] for c in kdef_pool(pos)[4]], fweeks)
     # This week counts for a pickup who plays this week (DropCost now=True): lineup_entry's week
@@ -2555,7 +2615,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     this_vals = {p["id"]: lineup_entry(p, wk, {})["weekly"].get(wk) for p in players}
     locked_ids = {p["id"] for p in players if kicked_off(ctx, p.get("team"), wk, now)}
     dcost = DropCost(slots, priced, wk, floors, this_vals, locked_ids,
-                     {p["id"]: keeper_loss(kc, p["id"]) for p in drops})
+                     {p["id"]: keeper_loss(kc, p["id"]) for p in drops + qb_drops})
     drops.sort(key=lambda p: dcost.key({**p, "starter": p["id"] in lineup_ids}))
     rank_ = {p["id"]: i for i, p in enumerate(drops)}
     drop_all.sort(key=lambda d: rank_[d["player_id"]])
@@ -2573,10 +2633,11 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         # takes his place.
         # A pickup who plays this week (first == wk) costs his drop this week too (DropCost now).
         add_w = {**(ros.get("weekly") or {}), **({wk: (this or {}).get("exp_pts") or 0.0} if first == wk else {})}
-        drop = dcost.best_drop([p for p in drops if tv - from_week(p["ros"], first) >= MIN_GAIN],
+        pool_ = drops + qb_drops if prof["pos"] == "QB" else drops
+        drop = dcost.best_drop([p for p in pool_ if tv - from_week(p["ros"], first) >= MIN_GAIN],
                                (prof["pos"], add_w), now=first == wk)
         gain = tv - from_week(drop["ros"], first) if drop else 0.0
-        if (drop is None or gain < MIN_GAIN) and drops and not stash \
+        if (drop is None or gain < MIN_GAIN) and drops and not stash and prof["pos"] in SKILL \
                 and usage - drops[0]["ros"]["value"] >= MIN_GAIN:
             # Our usage model rates him over the drop; the blended model doesn't.
             # Shown with both numbers so the call is visible (e.g. a back who just
@@ -2625,11 +2686,11 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             if fixed:
                 notes.append(f"Dropping {drop['name']} clears the Week {fixed[0]} bye clash")
         po = [(w_, ctx.cur.games.get((team, w_))) for w_ in PLAYOFF_WEEKS]
-        value_now = volume_value(ctx, ctx.cur, sp, prof["pos"], wk)
+        value_now = volume_value(ctx, ctx.cur, sp, prof["pos"], wk) if prof["pos"] in SKILL else 0.0
         rows.append({
             "player_id": pid, "name": player_name(pid, sp), "pos": prof["pos"], "team": team,
             "injury": sp.get("injury_status"),
-            "share_l4": round(prof["role"]["share_l4"], 3),
+            "share_l4": round(prof["role"]["share_l4"], 3) if prof["role"] else None,
             "this_week": this and round(this["exp_pts"], 1),
             "this_week_healthy": (this or {}).get("healthy"),
             # His chance to play this week (the matrix's p_play, the one this_week uses): the page's
@@ -2656,7 +2717,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         jobs.append((rows[-1], dict(
             pid=pid, pos=prof["pos"], this_week=this and this["exp_pts"], weekly=sim_weeks(ros), drop_id=drop["id"],
             sp=sp, market=market_of(rows[-1]["bid"]),
-            weeks=None if first <= wk else list(range(first, LAST_REG_WEEK + 1)))))
+            weeks=None if first <= wk else list(range(first, LAST_REG_WEEK + 1)),
+            **({"repl": repl_qb} if prof["pos"] == "QB" else {}))))
     # Importance simulates my lineup 300 times for every week left: about 0.09 s a row. How many
     # rows there are follows my cheapest drop (an Out player on his return curve, a reserve-list
     # player on the bench at 0: nearly every free agent beats him), so the cost is bounded here (code review
@@ -2705,6 +2767,9 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     for r in rows:
         if imps.get(r["player_id"]):
             apply_importance(r, imps[r["player_id"]])
+    # A QB is a target only when he raises my lineup's expected points (rule 8): a QB who'd sit
+    # behind mine every week is not listed, however far his rest of season is over his drop's.
+    rows = [r for r in rows if r["pos"] != "QB" or qb_raises_lineup(r)]
     rows.sort(key=rank)
     # Second look: only the rows the page shows get the two importance blocks (they were worked
     # out for every row, then all but SECOND_LOOK thrown away).

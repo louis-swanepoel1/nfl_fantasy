@@ -852,18 +852,18 @@ def waivers_plan(b: dict) -> list[dict]:
         return [item("No moves needed this week" if won else "No pickup can save this week", why, 2, "waivers_none")]
     if not steps:
         # Only the positions that hold are named, and "nothing worth claiming" is never said beside
-        # a K/DEF stream or switch the page advises (waivers_kdef): then it is about RB/WR/TE alone.
+        # a K/DEF stream or switch the page advises (waivers_kdef): then it is about QB/RB/WR/TE alone.
         best = plan.get("best_unclaimed") or {}
         hold = [(lab, short(a["text"].split(":")[0].replace("Keep ", "")))
                 for k, lab in (("kicker", "K"), ("defense", "DEF")) for a in ((w.get(k) or {}).get("advice") or [])
                 if a.get("kind") == "hold" and a.get("text")]
         why = (f"Best is {short(best.get('name'))}, {best['gain']:+.1f} a week over {short(best.get('drop'))}, but "
                f"{best.get('short_of') or 'not worth a claim'}" if num(best.get("gain")) is not None else
-               "No free agent beats your weakest RB/WR/TE by 0.5+ points a week")
+               "No free agent adds 0.5+ points a week to your lineup")
         if hold:
             why += (f". {' and '.join(lab for lab, _ in hold)} hold{'s' if len(hold) == 1 else ''}: "
                     f"{', '.join(n for _, n in hold)}")
-        title = "No RB, WR or TE worth claiming" if waivers_kdef(b) else "Nothing worth claiming this week"
+        title = "No QB, RB, WR or TE worth claiming" if waivers_kdef(b) else "Nothing worth claiming this week"
         return [item(title, why, 3, "waivers_none")]
     out = []
     for s in steps[:2]:
@@ -943,7 +943,7 @@ def from_later_week(b: dict, s: dict) -> bool:
 
 
 def _add_row(b: dict, s: dict) -> dict:
-    """The waivers row of a plan step's add: an RB/WR/TE target, or a K/DEF stream or switch candidate."""
+    """The waivers row of a plan step's add: a QB/RB/WR/TE target, or a K/DEF stream or switch candidate."""
     w = b.get("waivers") or {}
     add_id = (s.get("add") or {}).get("id")
     rows = list(w.get("targets") or [])
