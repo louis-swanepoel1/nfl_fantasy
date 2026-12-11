@@ -95,7 +95,7 @@ through the smoke rules (44px, ≤ 140 characters, no "slot", schedule tags, no 
 | Q7 | no QB floor in DropCost | DropCost gets the QB floor |
 
 Gate (`scripts/dev/gate.py --no-numpy`): 94 modules, 2,700 tests, OK (68 skipped). Page suite with
-Node + Playwright (`NODE_PATH=/opt/node22/lib/node_modules`): see the final report.
+Node + Playwright (`NODE_PATH=/opt/node22/lib/node_modules`): 73 tests, OK (2 skipped: dev-only checks).
 
 ## Before/after board text
 
