@@ -418,6 +418,11 @@ class ThisWeekOnly(unittest.TestCase):
         self.assertTrue(w["targets"])
         for r in w["targets"]:
             self.assertEqual(r["this_week_only"], not stakes.future_value(r, WK), r["player_id"])
+        # the rows read stakes' constants: raised out of reach, every row is this week only
+        with mock.patch.multiple(stakes, LATER_MIN=1e9, LATER_ROS_MIN=1e9):
+            w = board(my_qb=20.0, fa_qb=24.0, statuses=HEALTHY)
+        self.assertTrue(w["targets"])
+        self.assertTrue(all(r["this_week_only"] for r in w["targets"]))
 
 
 class FullSimsOnlyForListedRows(unittest.TestCase):

@@ -568,4 +568,4 @@ only the one line at the end of Waivers.
 
 Tests: `test_waivers_plays` (`QuestionableLineReview2` 6, `MyQbDoubt`, `LaterWeekChance`, `ThisWeekOnly`;
 the five-starter and past-kickoff expectations now read "to play" per player and pass a status),
-`test_drop_rank.ReviewFixes2` (S1, S2). Mutations R2-B1, S1, S2, S2b, S3, S4, N1, N4 in the scratch spec.
+`test_drop_rank.ReviewFixes2` (S1, S2). Gate (`--no-numpy`): 2752 tests OK. Page suite: 74 OK (2 skipped). Mutations R2-B1, S1, S2, S2b, S3, S4, N1, N4: 8 of 8 caught (N4 after its test raised stakes' constants out of reach).
