@@ -389,6 +389,25 @@ class MyQbDoubt(unittest.TestCase):
         self.assertEqual(backup(post), [False])
 
 
+class LaterWeekChance(unittest.TestCase):
+    def test_s2_my_qb_next_week_counts_unless_our_model_says_he_misses(self):
+        """The reviewer's scenario A: my QB (20) 35% this week, next week priced at chance x 20 (p_back).
+        At 60% our model says he plays: next week is his 20, so no free-agent QB (14) lists. At 40% he
+        doesn't: next week is a hole and the free-agent QB lists for it."""
+        real = waivers.as_drop
+        out = {}
+        for pb in (0.6, 0.4):
+            def as_drop(ctx, p, wk, pb=pb):
+                c = real(ctx, p, wk)
+                return {**c, "ros": {**c["ros"], "p_back": {WK + 1: pb}}} if c["id"] == MY_QB else c
+            with mock.patch.object(waivers, "as_drop", as_drop):
+                w = board(my_qb=20.0, fa_qb=14.0, doubt=0.35, max_subs=2, my_weeks={WK + 1: 20.0 * pb}, statuses=HEALTHY)
+            out[pb] = [r for r in w["targets"] if r["pos"] == "QB"]
+        self.assertEqual(out[0.6], [])
+        self.assertTrue(out[0.4])
+        self.assertEqual({x["week"] for x in out[0.4][0]["importance"]["weeks"] if x["gain"] > 0.05}, {WK + 1})
+
+
 class FullSimsOnlyForListedRows(unittest.TestCase):
     def test_unlisted_rows_take_no_full_simulation_when_few_are_listed(self):
         """R4b: fewer than TARGET_ROWS rows list, and the cut binds (QUICK_ROWS 4, IMPORTANCE_ROWS 2).

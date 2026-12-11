@@ -1002,6 +1002,7 @@ QUICK_ROWS = 60          # rows that get that short simulation: three times IMPO
 SECOND_LOOK = 12         # second-look rows the page shows
 KEEPERS = 2              # keepers a team keeps each season
 REPL_RANK = 4            # the 4th-best free agent at a position: still there next week
+PLAYS_P = AV.SUB_SOUND_P  # our model says he plays at this chance or more: the line's "best add" bar, DropCost's later weeks
 
 
 def team_byes(ctx: Ctx, wk: int) -> dict[str, set[int]]:
@@ -1198,7 +1199,8 @@ class DropCost:
     """The one method for what dropping one of my players costs (owner, 4 Dec 2026: "Drop Warren is
     still a suggestion in waivers. This is wrong ... He is the TE to play for me rest of season"):
     the points the best lineup I'd set (lineup.py on the league's slots) loses in each week without
-    him, Weeks 15-17 at 1.5x (rule 8).
+    him, each week weighted as the rows and bids are (bid_value.week_weights: Weeks 15-17 at 1.5x my
+    playoff chance; `weights`, built once a build; review S1, 11 Dec 2026) (rule 8).
     Each week's values are the cards' priced weeks (Ctx.ros_live, then the absence rule: as_drop),
     for my whole roster; a missing week (bye, None) is 0.
     - Weeks: those after this one always. This week counts only when the move lands before this
@@ -1219,14 +1221,18 @@ class DropCost:
       drop's rank (key) and every place a drop is chosen (best_drop) read it."""
 
     def __init__(self, slots, cards: list[dict], wk: int, floors: dict | None = None,
-                 this_week: dict | None = None, locked=(), keeper: dict | None = None):
+                 this_week: dict | None = None, locked=(), keeper: dict | None = None,
+                 weights: dict | None = None):
         import weekkeys as WKK
         self.slots = list(slots)
         self.keeper = dict(keeper or {})      # {id: keeper_loss}: a drop row's own keeper_loss wins
         self.wk = wk
         self.weeks = [w for w in range(wk + 1, LAST_REG_WEEK + 1)]
         self.all_weeks = ([wk] if this_week is not None else []) + self.weeks
-        self.wt = {w: PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0 for w in self.all_weeks}
+        # weights: bid_value.week_weights(wk, my playoff chance), the rows' table; none given (a library
+        # call) is that table at a playoff chance of 1 (Weeks 15-17 at 1.5x).
+        wts = weights if weights is not None else bid_value.week_weights(wk, 1.0)
+        self.wt = {w: float(wts.get(w, 0.0)) for w in self.all_weeks}
         self.locked = set(locked)
         self.floors = {}
         for w in self.all_weeks:
@@ -1238,6 +1244,14 @@ class DropCost:
         for p in cards:
             wkly = (p.get("ros") or {}).get("weekly") or {}
             vals = {w: WKK.wk_get(wkly, w) for w in self.weeks}
+            # A later week the absence rule chance-scaled (ros.p_back, 0 < p < 1): our model judges
+            # whether he plays (owner, 11 Dec 2026; review S2). At PLAYS_P or more he counts at his
+            # if-plays number, under it the week is a hole. A certain absence (p 0) stays a hole.
+            back = (p.get("ros") or {}).get("p_back") or {}
+            for w in self.weeks:
+                pb = WKK.wk_get(back, w)
+                if vals.get(w) is not None and pb is not None and 0 < pb < 1:
+                    vals[w] = vals[w] / pb if pb >= PLAYS_P else 0.0
             if this_week is not None:
                 vals[wk] = this_week.get(p["id"])
             self.val[p["id"]] = {w: float(v) for w, v in vals.items() if v is not None and v > 0}
@@ -1371,16 +1385,18 @@ def starters_note(starting: list[dict], cap: int = 80) -> str:
     return out if len(out) <= cap else ": " + parts[0][:cap - 2]
 
 
-def drop_candidates_by_cost(drop_all: list[dict], wk: int, n: int = 3) -> list[dict]:
+def drop_candidates_by_cost(drop_all: list[dict], wk: int, n: int = 3, weights: dict | None = None) -> list[dict]:
     """The first n drop candidates, cheapest first on lineup_cost (DropCost: the points the best
-    lineup loses without him in the weeks after this one, Weeks 15-17 at 1.5x, plus keeper value);
+    lineup loses without him in the weeks after this one, on DropCost's week weights (`weights`,
+    bid_value.week_weights: Weeks 15-17 at 1.5x my playoff chance), plus keeper value);
     ties: this week's bench before this week's starter, then rest of season, then name. Each row
     gets cost_wk, that cost a weighted week, and cost_from, the first week it counts, so the order
     and the number shown agree. A row without lineup_cost (never in practice) sorts last.
     A player who starts in a week after this one (start_weeks) is not a bench drop and is not listed
     (owner, 4 Dec 2026: Warren); a pickup can still take his place as a target's drop, which that row
     shows. drop_all's own order is left as it is (the plan reads it)."""
-    weeks = sum(PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0 for w in range(wk + 1, LAST_REG_WEEK + 1))
+    wts = weights if weights is not None else bid_value.week_weights(wk, 1.0)
+    weeks = sum(wts.get(w, 0.0) for w in range(wk + 1, LAST_REG_WEEK + 1))
     for d in drop_all:
         c = d.get("lineup_cost")
         d["cost_wk"] = round(c / weeks, 2) if c is not None and weeks > 0 else None
@@ -1549,9 +1565,6 @@ def doubt_plays(players: list[dict], lineup_ids, played=()) -> list[dict]:
                  "injury": {**(p.get("injury") or {}), "status": None}, "slot_value": None}
         out.append(p)
     return out
-
-
-PLAYS_P = AV.SUB_SOUND_P   # our model says he plays at this chance or more (the line's "best add" bar, DropCost's later weeks)
 
 
 def questionable_line(doubts: list[dict], free_agents: list[dict], now=None, tm: dict | None = None) -> str | None:
@@ -2741,7 +2754,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     this_vals = {p["id"]: lineup_entry(p, wk, {})["weekly"].get(wk) for p in wplayers}
     locked_ids = {p["id"] for p in players if kicked_off(ctx, p.get("team"), wk, now)}
     dcost = DropCost(slots, priced, wk, floors, this_vals, locked_ids,
-                     {p["id"]: keeper_loss(kc, p["id"]) for p in drops + qb_drops})
+                     {p["id"]: keeper_loss(kc, p["id"]) for p in drops + qb_drops}, wts)
     drops.sort(key=lambda p: dcost.key({**p, "starter": p["id"] in lineup_ids}))
     rank_ = {p["id"]: i for i, p in enumerate(drops)}
     drops_any = [p for p in drops if qb_spare(p)]      # a non-QB add's drops (R3), DropCost's order
@@ -2764,7 +2777,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         if p["pos"] != "QB" or pos == "QB":
             return from_week(p["ros"], first)
         now_ = first <= wk
-        n = sum(PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0 for w in range(wk if now_ else wk + 1, LAST_REG_WEEK + 1))
+        n = sum(wts.get(w, 0.0) for w in range(wk if now_ else wk + 1, LAST_REG_WEEK + 1))
         return (dcost.loss(p["id"], None, now_) + dcost.kl(p)) / n if n else 0.0
 
     rows, demoted = [], []
@@ -3164,7 +3177,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # without him in the weeks after this one (DropCost; this week is the claim-now-or-wait call's),
     # playoff weeks 1.5x, plus keeper value. A player on bye this week who starts after it is no
     # cheaper for the bye (owner, 4 Dec 2026: Warren). The page shows the same number a week.
-    out["drop_candidates"] = drop_candidates_by_cost(drop_all, wk)
+    out["drop_candidates"] = drop_candidates_by_cost(drop_all, wk, weights=wts)
     try:   # display (and one suggestion at most): never costs the plan
         out["keeper_stash"] = keeper_stash(
             ctx, inp, kc, out["drop_candidates"], dcost,
