@@ -1878,31 +1878,20 @@ def board_lineup(players: list[dict], starters) -> set:
 
 
 def gain_ok(r: dict) -> bool:
-    """The row's own bar: an RB/WR/TE row gains MIN_GAIN+ a week over his drop; a QB row adds
-    MIN_GAIN+ lineup points in the weeks he starts or covers (qb_raises_lineup), so a one-week
-    start that pays is never refused for its small average a week."""
-    return qb_raises_lineup(r) if r.get("pos") == "QB" else r["gain"] >= MIN_GAIN
+    """The row's own bar, every position: the weeks he'd be in my best lineup add MIN_GAIN+ lineup
+    points (plays_for_me), so a one-week start that pays is never refused for its small average."""
+    return plays_for_me(r)
 
 
 def plan_target(r: dict) -> bool:
-    """A QB/RB/WR/TE target worth a step in the plan: he'd add lineup points (by his
-    importance) or, without one, the old rest-of-season rule."""
+    """A QB/RB/WR/TE target worth a step in the plan: he plays for me (plays_for_me: a bye, a
+    certain absence, a starter beaten, this week's auto-sub) and the bid rule makes it a claim.
+    There is no bench-depth step (owner, 11 Dec 2026: "Random adds make no sense")."""
     if r.get("stash") or not gain_ok(r):
         return False
-    imp = r.get("importance")
-    if imp is None:
-        return r["gain"] >= 1.0
     # the bid rule decides a claim: a rounded $1 (0.95-0.99) that suggest_bid skips is no claim.
     # A free add (game day, after the run) costs no FAAB, so only the points count (owner, 4 Dec).
-    return imp["class"] != "bench" and worth_adding(r, imp)
-
-
-def depth_target(r: dict) -> bool:
-    """A bench-class row that is still worth a $1 claim: depth worth $1+ to my lineup."""
-    imp = r.get("importance")
-    if r.get("stash") or not gain_ok(r) or imp is None:
-        return False
-    return imp["class"] == "bench" and worth_adding(r, imp)
+    return worth_adding(r, r["importance"])
 
 
 def is_free_add(r: dict) -> bool:
@@ -1917,53 +1906,50 @@ def worth_adding(r: dict, imp: dict) -> bool:
     return is_free_add(r) or (imp["value_dollars"] >= 1 and imp.get("verdict") != "skip")
 
 
-QB_SCREEN_SLACK = 2.0     # qb_job_ok: a free-agent QB this close to my QB this week (points) is simulated
+QB_SCREEN_SLACK = 2.0     # job_ok: a free-agent QB this close to my QB this week (points) is simulated
 QB_SCREEN_SHARE = 0.15    # ...or this share of my QB's points, whichever is wider
 
 
-def qb_raises_lineup(r: dict) -> bool:
-    """A QB row stays a target only when the weeks he starts or covers for me add MIN_GAIN+ lineup
-    points (owner, 11 Dec 2026, "Count start weeks"): pts_over_lineup, which for a QB row is this
-    week's planner gain (a start or a better auto-sub) plus each later week's start gain
-    (qb_start_gain: DropCost's lineup on the priced weeks, net of the drop), Weeks 15-17 at 1.5x.
-    The weeks he'd sit behind my QB add nothing, so there is no class gate and no cliff: a one-week
-    dip of my QB adds that week's gain only. Without importance, no QB row."""
+def plays_for_me(r: dict) -> bool:
+    """A row (any position) stays a target only when the weeks he'd be in my best lineup add MIN_GAIN+
+    lineup points (owner, 11 Dec 2026: "Moves only improve the team if a player plays"):
+    pts_over_lineup, which is this week's planner gain (a start or a better auto-sub) plus each later
+    week's start_week_gain (a bye, a certain absence, a starter beaten on the priced weekly values),
+    net of the drop, weighted as bid_value weights every row. Simulated injury cover counts nothing,
+    so there is no class gate and no cliff. Without importance, no row."""
     imp = r.get("importance")
     return bool(imp) and (imp.get("pts_over_lineup") or 0.0) >= MIN_GAIN
 
 
-def qb_start_gain(dc: "DropCost", drop_id: str | None, add: tuple, first: int) -> dict[int, float]:
-    """{week: lineup points a QB pickup adds that week, net of his drop}, the weeks after this one
-    from `first` (owner, 11 Dec 2026, "Count start weeks"): DropCost's best lineup on the priced
-    weekly values (Ctx.ros_live, then the absence rule and delivery: the cards' and pickups' weeks),
-    the QB spot floored at the 4th-best free-agent QB; unweighted (bid_value.importance weights
-    Weeks 15-17 at 1.5x). A week he sits behind my QB and the drop isn't missed is left out (0).
-    This week is the planner's (bid_value.lineup_impact's this_week: a start or a better auto-sub)."""
+def start_week_gain(dc: "DropCost", drop_id: str | None, add: tuple, first: int) -> dict[int, float]:
+    """{week: lineup points a pickup adds that week, net of his drop}, the weeks after this one from
+    `first`, any position (owner, 11 Dec 2026, "An add counts only if he plays for me"): DropCost's
+    best lineup on the priced weekly values (Ctx.ros_live, then the absence rule and delivery: the
+    cards' and pickups' weeks; a bye or a certain absence is a 0 week there), each spot floored at the
+    4th-best free agent; unweighted (bid_value.importance weights them). A week he'd sit and the drop
+    isn't missed is left out (0): no simulated injury depth. This week is the planner's
+    (bid_value.lineup_impact's this_week: a start or a better auto-sub)."""
     return {w: round(-v, 2) for w, v in dc.weekly_loss(drop_id, add).items() if w >= first}
 
 
 def plan_top(rows: list[dict], imp_of=None) -> dict | None:
-    """The plan's QB/RB/WR/TE step: the row worth most to my lineup (importance value in $, then
-    rest-of-season gain), whatever its class. A bench-depth row can be it, at $1 (depth_target), so
-    the plan never claims a row worth less while refusing one worth more for "sitting on the bench"."""
+    """The plan's QB/RB/WR/TE step: the row worth most to my lineup (importance value in $, then its
+    start-week points), of those plan_target passes (he plays for me and the bid rule claims him)."""
     imp_of = imp_of or (lambda r: r.get("importance"))
     ok = []
     for r in rows:
         q = {**r, "importance": imp_of(r)}
-        if plan_target(q) or depth_target(q):
-            ok.append((((q["importance"] or {}).get("value_dollars") or 0.0, r["gain"]), r))
+        if plan_target(q):
+            i = q["importance"]
+            ok.append(((i.get("value_dollars") or 0.0, i.get("pts_over_lineup") or 0.0), r))
     return max(ok, key=lambda x: x[0])[1] if ok else None
-
-
-def is_depth(step_or_row: dict) -> bool:
-    return ((step_or_row or {}).get("importance") or {}).get("class") == "bench"
 
 
 def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dict) -> dict:
     """Every suggested move in one list: the QB/RB/WR/TE row worth most to my lineup (plan_top, own
-    drop), then the DEF and K moves. A bench-depth row comes after them instead: K and DEF moves
-    have first call on the drops, and he is claimed only if his drop is still there.
-    Bids never add up to more than the FAAB left."""
+    drop), then the DEF and K moves. Bids never add up to more than the FAAB left. There is no
+    bench-depth step (owner, 11 Dec 2026: an add counts only if he plays for me): a row that only
+    adds injury cover is no row, so the K/DEF moves have every drop the skill step leaves."""
     my_left = out["faab_left"]
     steps, used = [], set()
     top = plan_top(skill_rows)
@@ -1976,15 +1962,17 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
                       "add": {"id": top["player_id"], "name": top["name"], "pos": top["pos"], "team": top["team"]},
                       "drop": {"id": top["drop"]["player_id"], "name": top["drop"]["name"], "pos": None},
                       "bid": b, "likely": top["bid"]["likely"], "contested": None,
-                      "this_week": top["this_week"], "ros": top["ros"], "gain_week": None, "gain_ros": top["gain"],
-                      "from_week": top.get("ros_from_week"), "this_week_only": False,
+                      # R6: this week's planner gain apart from the later weeks' (a weighted week),
+                      # so stakes.prune_plan reads a this-week-only move as one (rule 8).
+                      "this_week": top["this_week"], "ros": top["ros"], "gain_week": top.get("gain_week"),
+                      "gain_ros": top.get("gain_ros", top["gain"]),
+                      "from_week": top.get("ros_from_week"), "this_week_only": bool(top.get("this_week_only")),
                       # The step already shows the gain a week and the drop: the why is the importance's marks.
                       "fallback_of": None, "why": (top.get("importance") or {}).get("why")
                                                   or f"{top['gain']:+.1f}/wk over {top['drop']['name']}",
                       "importance": top.get("importance"), "if": None}
 
-    depth = bool(top) and is_depth(top)
-    if top and not depth:
+    if top:
         steps.append(skill_step())
         used.add(top["drop"]["player_id"])
     skipped = []
@@ -2041,38 +2029,11 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
                 res["outcomes"] = def_outcomes(kd, p["steps"])
         return res
 
-    if not depth:
-        kd_ = kdef_moves(used, {top["player_id"]} if top else set(), sum(s_["bid"] or 0 for s_ in steps))
-    else:
-        # A bench-depth claim never costs a K or DEF move its drop: it keeps its own drop when every
-        # K/DEF move is still made beside it from another drop, and he is worth MIN_GAIN more a week
-        # than the best player those moves then drop (else the bench ends up worse for the claim).
-        # A K/DEF stream that would take the depth claim's drop also costs that claim: its gain a week over
-        # the drop, over the weeks after this one (Weeks 15-17 at 1.5x, DropCost's units), so the stream
-        # takes another drop or none unless it gains more (rule 8: the drop's roster spot has a better use).
-        wk0 = out.get("_week")      # build sets it; a caller without it adds nothing
-        depth_cost = 0.0 if wk0 is None else top["gain"] * sum(
-            PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0
-            for w in range(max(wk0 + 1, top.get("ros_from_week") or wk0 + 1), LAST_REG_WEEK + 1))
-        alone = kdef_moves(set(), set(), 0, {top["drop"]["player_id"]: depth_cost})
-        beside = kdef_moves({top["drop"]["player_id"]}, {top["player_id"]}, 0)
-        adds = lambda r: [x["add"]["id"] for x in r["steps"]]  # noqa: E731
-        ros_of = {d["player_id"]: d["ros"] for d in drops}
-        worth = ros_of.get(top["drop"]["player_id"], top["drop"].get("ros") or 0.0) + top["gain"]
-        lost = [ros_of.get(x["drop"]["id"], 0.0) for x in beside["steps"]
-                if x["drop"]["id"] not in {y["drop"]["id"] for y in alone["steps"]}]
-        kd_ = beside if adds(beside) == adds(alone) and all(worth - v >= MIN_GAIN for v in lost) else alone
+    kd_ = kdef_moves(used, {top["player_id"]} if top else set(), sum(s_["bid"] or 0 for s_ in steps))
     steps.extend(kd_["steps"])
     used = kd_["used"]
     alternatives, outcomes, refused = kd_["alternatives"], kd_["outcomes"], kd_["refused"]
     skipped += kd_["skipped"]
-    if depth:                      # after the K and DEF moves: they are worth more this week
-        if kd_ is beside:
-            steps.append(skill_step())
-        else:
-            taker = next((x["add"]["name"] for x in steps if x["drop"]["id"] == top["drop"]["player_id"]), "another move")
-            skipped.append(f"{top['name']} (bench depth, {top['gain']:+.1f} a week over {top['drop']['name']}) not claimed: "
-                           f"{top['drop']['name']} is the drop for {taker}")
     # Each add's kickoff this week (availability.kickoff_utc), so the page can drop a this-week move
     # once his game has started (index.html planCard; suggestions.waiver_item).
     ko_of = {str(r.get("player_id")): (r.get("availability") or {}).get("kickoff_utc")
@@ -2387,6 +2348,15 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     qb_drops = [as_drop(ctx, p, wk) for p in players if p["pos"] == "QB" and not p.get("on_ir") and p.get("ros")
                 and not keepers_mod().is_possible_keeper(kc, p["id"])]
     drops += qb_drops
+    # R3 (review B2): a QB of mine is a drop for a non-QB add only when the valued, non-IR QBs left
+    # still fill the QB-only slots (can_drop's check for the QB spot): DropCost prices the move, but
+    # a weak only QB is never dropped for a receiver, however my other drops are protected. A QB add
+    # may still take any of them (he fills the spot himself).
+    qb_only = sum(1 for s_ in LU.starting_slots(inp.league["roster_positions"]) if set(LU.eligible(s_)) == {"QB"})
+    my_qbs = [p for p in players if p["pos"] == "QB" and not p.get("on_ir") and (p.get("ros") or {}).get("value")]
+
+    def qb_spare(p: dict) -> bool:
+        return p["pos"] != "QB" or sum(1 for q in my_qbs if q["id"] != p["id"]) >= qb_only
     lineup_ids = board_lineup(players, starters)
     # What each drop costs the best lineup in the weeks after this one (DropCost, the one method):
     # drops are ranked on it everywhere (the candidates, each target's drop, the second look), and a
@@ -2410,7 +2380,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                  **({"auto_sub_for": sub_for[p["id"]]} if p["id"] in sub_for else {}),
                  "reason": "; ".join(f["text"] for f in p["flags"]
                                      if f["code"] in ("volume_risk", "inactive", "returns", "spare", "absent"))}
-                for p in drops]
+                for p in drops if qb_spare(p)]     # drop_all: the list and the K/DEF moves (non-QB adds)
     drop_rows = drop_all[:3]          # drop_candidates_by_cost sets the list shown, below
 
     # ---- QB/RB/WR/TE targets -------------------------------------------------
@@ -2482,7 +2452,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     byes_by_team = team_byes(ctx, wk)
     names_by_id = {p["id"]: p["name"] for p in players}
     my_lineup = [lineup_entry(p, wk, byes_by_team) for p in players]
-    # Free-agent QBs that can become importance jobs (review of M4, B1 and S3; qb_job_ok below).
+    # Free-agent QBs that can become importance jobs (review of M4, B1 and S3; job_ok below).
     # B1: a QB the board's lineup starts whom our model can't value (no rest of season, no matrix
     # value: model._keep_qbs keeps Sleeper's starter) is not an empty QB spot, though the simulation
     # would read him as 0. While one starts, no free-agent QB is a target: a valued free agent is
@@ -2496,26 +2466,38 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                       and (p.get("in_doubt") or AV.in_doubt((p.get("injury") or {}).get("status"), p.get("p_play")))
                       for p in players)
 
-    def qb_job_ok(this_week, add, first) -> bool:
-        """S3: a cheap pre-screen before a free-agent QB takes a place among the importance jobs
-        (and the QUICK_ROWS/IMPORTANCE_ROWS cut, the rows shown, plan_top). It never drops a QB
-        qb_raises_lineup would list: his points come only from a week he starts or covers, so he
-        passes when (this week, from the planner) a QB of mine is in doubt (an auto-sub) or his
-        points are within QB_SCREEN_SLACK of the QB I'd start (the n-th best of mine for n QB slots;
-        0 on a bye, an absence or no QB), or when (a later week) DropCost's lineup gains anything
-        with him in it, before any drop (qb_start_gain's lineup, which a drop can only lower).
-        With a slot a QB shares with other positions (superflex) the screen is off."""
-        if qb_blind:
-            return False
-        if any(s != "QB" for s in qb_slots) or (my_qb_doubt and first <= wk):
-            return True
-        if first <= wk and this_week is not None:
-            n = len(qb_slots)
-            mine = sorted(((x.get(wk) or 0.0) for x in my_qb_weeks), reverse=True)
-            bar = mine[n - 1] if 0 < n <= len(mine) else 0.0
-            if this_week >= bar - max(QB_SCREEN_SLACK, QB_SCREEN_SHARE * bar):
+    # A starter of mine in doubt this week (status.in_doubt), by position: a pickup who can fill his
+    # slot may be this week's auto-sub (the planner decides; job_ok only lets him be asked).
+    doubt_pos = {p["pos"] for p in players if p["id"] in lineup_ids
+                 and (p.get("in_doubt") or AV.in_doubt((p.get("injury") or {}).get("status"), p.get("p_play")))}
+
+    def job_ok(pos, this_week, add, first) -> bool:
+        """A cheap pre-screen before a free agent takes a place among the importance jobs (and the
+        QUICK_ROWS/IMPORTANCE_ROWS cut, the rows shown, plan_top), any position. It never drops a row
+        plays_for_me would list: his points come only from a week he'd be in my best lineup, so he
+        passes when (this week, from the planner) a starter of mine he could cover is in doubt (an
+        auto-sub), DropCost's this-week lineup gains with him in it (a QB also when within
+        QB_SCREEN_SLACK of the QB I'd start), or when (a later week) DropCost's lineup gains anything
+        with him in it, before any drop (start_week_gain's lineup, which a drop can only lower).
+        B1: no QB while an unvalued QB starts for me. With a QB slot shared with other positions
+        (superflex) a QB is always screened in."""
+        if pos == "QB":
+            if qb_blind:
+                return False
+            if any(s_ != "QB" for s_ in qb_slots):
                 return True
-        return any(v > 0 for v in qb_start_gain(dcost, None, add, first).values())
+        if first <= wk:
+            if any(pos in LU.eligible(s_) and q in LU.eligible(s_) for s_ in slots for q in doubt_pos):
+                return True
+            if this_week is not None and dcost._best(wk, None, (pos, {wk: this_week}))[0] - dcost.base[wk] > 0:
+                return True
+            if pos == "QB" and this_week is not None:
+                n = len(qb_slots)
+                mine = sorted(((x.get(wk) or 0.0) for x in my_qb_weeks), reverse=True)
+                bar = mine[n - 1] if 0 < n <= len(mine) else 0.0
+                if this_week >= bar - max(QB_SCREEN_SLACK, QB_SCREEN_SHARE * bar):
+                    return True
+        return any(v > 0 for v in start_week_gain(dcost, None, add, first).values())
     # This week's auto-subs (model.attach_slot_values): a starter with one counts at his slot's
     # worth, so "starts for you this week over X" never contradicts the Auto-subs card.
     covers = {p["id"]: {"sub": p["slot_value"]["sub_id"], "pts": p["slot_value"]["pts"]}
@@ -2525,6 +2507,15 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     plan_ = getattr(inp, "week_plan", None)
     moves = WeekMoves(plan_, players) if plan_ is not None else None
     p_po = my_playoff_prob(ctx, inp)
+    # The one set of week weights (bid_value.week_weights: Weeks 15-17 at 1.5x my playoff chance):
+    # a row's points, its dollars a point and its "/wk" all read them (review B1, one method).
+    wts = bid_value.week_weights(wk, p_po)
+
+    def weighted(g: dict) -> float:
+        return sum(wts.get(int(w), 0.0) * v for w, v in g.items())
+
+    def span(first: int, last: int = LAST_REG_WEEK) -> float:
+        return sum(v for w, v in wts.items() if first <= w <= last)
     pos_market = {pos: kdef_market(tx, pos, sps) for pos in TARGET_POS + ("K", "DEF")}
     imp_errors = []
     # Replacement level: what's still on waivers in a later week (the REPL_RANK-th best
@@ -2677,7 +2668,17 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                      {p["id"]: keeper_loss(kc, p["id"]) for p in drops + qb_drops})
     drops.sort(key=lambda p: dcost.key({**p, "starter": p["id"] in lineup_ids}))
     rank_ = {p["id"]: i for i, p in enumerate(drops)}
+    drops_any = [p for p in drops if qb_spare(p)]      # a non-QB add's drops (R3), DropCost's order
     drop_all.sort(key=lambda d: rank_[d["player_id"]])
+    # R5 (review S2): a QB of mine starts this week when DropCost's this-week lineup has him, or my
+    # starting QB is in doubt and he is the cover (the best of my other QBs this week): a one-week
+    # K/DEF stream never drops him (bench_drop reads "starter").
+    cover_qb = max((p for p in players if p["pos"] == "QB" and p["id"] not in lineup_ids and not p.get("on_ir")),
+                   key=lambda p: this_vals.get(p["id"]) or 0.0, default=None) if my_qb_doubt else None
+    for d in drop_all:
+        if d["pos"] == "QB" and (d["player_id"] in dcost.lineups.get(wk, set())
+                                 or (cover_qb is not None and d["player_id"] == cover_qb["id"])):
+            d["starter"] = True
 
     def drop_worth(p: dict, first: int, pos: str) -> float:
         """A drop's worth a week, from `first`, against a pickup at `pos`: his rest of season, as
@@ -2704,18 +2705,20 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         # takes his place.
         # A pickup who plays this week (first == wk) costs his drop this week too (DropCost now).
         add_w = {**(ros.get("weekly") or {}), **({wk: (this or {}).get("exp_pts") or 0.0} if first == wk else {})}
-        drop = dcost.best_drop([p for p in drops if tv - drop_worth(p, first, prof["pos"]) >= MIN_GAIN],
+        drop = dcost.best_drop([p for p in (drops if prof["pos"] == "QB" else drops_any)
+                                if tv - drop_worth(p, first, prof["pos"]) >= MIN_GAIN],
                                (prof["pos"], add_w), now=first == wk)
-        gain = tv - drop_worth(drop, first, prof["pos"]) if drop else 0.0
-        qb_gain = None
-        if prof["pos"] == "QB" and drop is not None:
-            # A QB row's gain is his start weeks' (owner, 11 Dec 2026): the later weeks here, this
-            # week the planner's (importance); the row's gain a week is set from importance below.
-            qb_gain = qb_start_gain(dcost, drop["id"], (prof["pos"], add_w), first)
-            n_ = sum(PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0 for w in range(first, LAST_REG_WEEK + 1))
-            gain = sum((PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0) * v for w, v in qb_gain.items()) / n_
-        d0_w = drop_worth(drops[0], wk, prof["pos"]) if drops else 0.0
-        if (drop is None or gain < MIN_GAIN) and drops and not stash and prof["pos"] in SKILL \
+        ros_gain = tv - drop_worth(drop, first, prof["pos"]) if drop else 0.0
+        sg = None
+        gain = ros_gain
+        if drop is not None:
+            # Every row's gain is his start weeks' (owner, 11 Dec 2026: "An add counts only if he
+            # plays for me"): the later weeks here (start_week_gain), this week the planner's
+            # (importance); the row's gain a week is set from importance below.
+            sg = start_week_gain(dcost, drop["id"], (prof["pos"], add_w), first)
+            gain = weighted(sg) / span(first) if span(first) else 0.0
+        d0_w = drop_worth(drops_any[0], wk, prof["pos"]) if drops_any else 0.0
+        if (drop is None or ros_gain < MIN_GAIN) and drops_any and not stash and prof["pos"] in SKILL \
                 and usage - d0_w >= MIN_GAIN:
             # Our usage model rates him over the drop; the blended model doesn't.
             # Shown with both numbers so the call is visible (e.g. a back who just
@@ -2727,7 +2730,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                            "this_week": this and round(this["exp_pts"], 1),
                            "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
                            "carry_share": round(prof["role"]["carry_share"], 2), "share_l4": round(prof["role"]["share_l4"], 3),
-                           "drop": drops[0]["name"], "usage_gain": round(usage - d0_w, 1),
+                           "drop": drops_any[0]["name"], "usage_gain": round(usage - d0_w, 1),
                            "returned": bool(back), "trending_adds": inp.signals.get("trending", {}).get(pid),
                            "availability": availability(ctx, prof["team"], pid, tx, tm, now),
                            "bid": bids.suggest(prof["pos"], volume_value(ctx, ctx.cur, sp, prof["pos"], wk),
@@ -2735,7 +2738,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                            "note": ("Back from injury. " if back else "")      # no Sleeper number (page rule)
                                    + f"Usage model {usage:.1f}/wk · blended {ros['value']:.1f}/wk."})
             second_jobs.append((second[-1], pid, sp, prof, ros, this))
-        if drop is None or (gain < MIN_GAIN and qb_gain is None):
+        if drop is None or ros_gain < MIN_GAIN:
             # Would he have been a target if nobody came back? Say why he isn't.
             # (returns.py's curve only: the status curve's discount is not a return to name)
             before = ros.get("before_delivered", ros.get("before_returns")) \
@@ -2763,8 +2766,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             fixed = [b for b in drop["ros"]["byes"] if len(clash_weeks.get(b, [])) >= 2]
             if fixed:
                 notes.append(f"Dropping {drop['name']} clears the Week {fixed[0]} bye clash")
-        if prof["pos"] == "QB" and not qb_job_ok(this and this["exp_pts"], (prof["pos"], add_w), first):
-            continue     # no QB row: he can't start or cover for me in any week (qb_job_ok)
+        if not job_ok(prof["pos"], this and this["exp_pts"], (prof["pos"], add_w), first):
+            continue     # no row: he can't start or cover for me in any week (job_ok)
         po = [(w_, ctx.cur.games.get((team, w_))) for w_ in PLAYOFF_WEEKS]
         value_now = volume_value(ctx, ctx.cur, sp, prof["pos"], wk) if prof["pos"] in SKILL else 0.0
         rows.append({
@@ -2801,7 +2804,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             # A QB add or a QB drop is simulated with the waiver QB on hand (repl_qb), as DropCost
             # floors the QB spot: a spare QB dropped for a receiver costs only his cover over him.
             **({"repl": repl_qb} if "QB" in (prof["pos"], drop["pos"]) else {}),
-            **({"start_gain": qb_gain} if prof["pos"] == "QB" else {}))))
+            start_gain=sg)))
     # Importance simulates my lineup 300 times for every week left: about 0.09 s a row. How many
     # rows there are follows my cheapest drop (an Out player on his return curve, a reserve-list
     # player on the bench at 0: nearly every free agent beats him), so the cost is bounded here (code review
@@ -2818,10 +2821,17 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # (a bench player is worth 0 until someone is hurt, which is what the ranking is about).
     imps, args, best = {}, {r["player_id"]: a for r, a in jobs}, list(jobs)
 
-    def qb_kept(r: dict) -> bool:
-        """S3: the QB filter (qb_raises_lineup) on the row's latest block, applied before the cut and
-        before the rows shown and plan_top are chosen, so a QB who won't be listed takes no place."""
-        return r["pos"] != "QB" or qb_raises_lineup({"importance": imps.get(r["player_id"])})
+    def kept(r: dict) -> bool:
+        """R4 (review B3, S1): the listing rule (plays_for_me, every position) on the row's latest
+        block, applied in the cut and before the rows shown and plan_top are chosen, so a row that
+        won't be listed (start-week points under MIN_GAIN, whatever its drop) takes no place."""
+        return plays_for_me({"importance": imps.get(r["player_id"])})
+
+    def rank(r: dict) -> tuple:
+        """Rows that play for me first, then most valuable to my lineup ($), then the start-week
+        points the $ come from: one quantity, never a mixed "gain" column."""
+        i = imps.get(r["player_id"]) or {}
+        return not kept(r), -(i.get("value_dollars") or 0.0), -(i.get("pts_over_lineup") or 0.0)
 
     for keep, sims in ((QUICK_ROWS, 0), (IMPORTANCE_ROWS, QUICK_SIMS)):
         if len(best) <= keep:
@@ -2829,23 +2839,16 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         for r, a in best:
             q = importance_for(**a, sims=sims)
             imps[r["player_id"]] = q and {**q, "quick": True}
-        best = sorted(best, key=lambda j: (not qb_kept(j[0]),
-                                           -((imps[j[0]["player_id"]] or {}).get("value_dollars") or 0.0),
-                                           -j[0]["gain"]))[:keep]
+        best = sorted(best, key=lambda j: rank(j[0]))[:keep]
     for r, a in best:
         imps[r["player_id"]] = importance_for(**a)
-
-    def rank(r: dict) -> tuple:
-        """Most valuable to my lineup first (bench players sink however good their rest of season
-        looks), then rest-of-season gain over the drop."""
-        return -((imps.get(r["player_id"]) or {}).get("value_dollars") or 0.0), -r["gain"]
 
     # What the page acts on always has the full simulation: a quick row that ranks among the
     # TARGET_ROWS shown, or that would be the plan's claim (build_plan: the first row plan_target
     # passes), gets it and the order is taken again, for at most IMPORTANCE_ROWS more rows.
     spare = IMPORTANCE_ROWS
     while spare > 0:
-        order = sorted((r for r in rows if qb_kept(r)), key=rank)
+        order = sorted((r for r in rows if kept(r)), key=rank)
         top = plan_top(order, lambda r: imps.get(r["player_id"]))
         used = [r for r in order[:TARGET_ROWS] + ([top] if top and top not in order[:TARGET_ROWS] else [])
                 if (imps.get(r["player_id"]) or {}).get("quick")]
@@ -2857,15 +2860,20 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     for r in rows:
         if imps.get(r["player_id"]):
             apply_importance(r, imps[r["player_id"]])
-            if r["pos"] == "QB":
-                # The row reads the same start-week gain as its bid and the plan: pts_over_lineup (this
-                # week's planner gain + the later start weeks, 15-17 at 1.5x) a weighted week.
-                f_ = args[r["player_id"]]["weeks"][0] if args[r["player_id"]].get("weeks") else wk
-                n_ = sum(PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0 for w in range(f_, LAST_REG_WEEK + 1))
-                r["gain"] = round(r["importance"]["pts_over_lineup"] / n_, 2) if n_ else 0.0
-    # A QB is a target only when the weeks he starts or covers add MIN_GAIN+ lineup points
-    # (qb_raises_lineup): a QB who'd sit behind mine every week is not listed.
-    rows = [r for r in rows if r["pos"] != "QB" or qb_raises_lineup(r)]
+            # Every row reads the same start-week gain as its bid and the plan: pts_over_lineup (this
+            # week's planner gain + the later start weeks, at wts) over the weighted weeks from his
+            # first (R2: the same weights). R6: gain_week is this week's planner gain, gain_ros the
+            # later weeks' a weighted week, so a this-week-only move reads as one (stakes.prune_plan).
+            f_ = args[r["player_id"]]["weeks"][0] if args[r["player_id"]].get("weeks") else wk
+            ws = {x["week"]: x["gain"] for x in r["importance"]["weeks"]}
+            later = {w: g for w, g in ws.items() if w > wk}
+            r["gain"] = round(r["importance"]["pts_over_lineup"] / span(f_), 2) if span(f_) else 0.0
+            r["gain_week"] = round(ws[wk], 1) if wk in ws else None
+            r["gain_ros"] = round(weighted(later) / span(max(f_, wk + 1)), 2) if span(max(f_, wk + 1)) else 0.0
+            r["this_week_only"] = not any(g > 0 for g in later.values())
+    # A row (any position) is a target only when the weeks he'd play for me add MIN_GAIN+ lineup
+    # points (plays_for_me): a player who'd only sit as injury depth is not listed.
+    rows = [r for r in rows if plays_for_me(r)]
     rows.sort(key=rank)
     # Second look: only the rows the page shows get the two importance blocks (they were worked
     # out for every row, then all but SECOND_LOOK thrown away).
@@ -2874,7 +2882,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     for sl, pid, sp, prof, ros, this in second_jobs:
         if id(sl) not in shown:
             continue
-        imp = importance_for(pid, prof["pos"], this and this["exp_pts"], sim_weeks(ros), drops[0]["id"], sp,
+        imp = importance_for(pid, prof["pos"], this and this["exp_pts"], sim_weeks(ros), drops_any[0]["id"], sp,
                              market_of(sl["bid"]))
         if imp:
             apply_importance(sl, imp)
@@ -2882,7 +2890,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             # the block above; this one is a summary nothing on the page reads, so the short
             # simulation does (quick: True).
             use_w = sim_weeks(usage_ros.get(pid) or ctx.skill_ros(prof, wk, 1.0))
-            iu = importance_for(pid, prof["pos"], use_w.get(wk), use_w, drops[0]["id"], sp, market_of(sl["bid"]),
+            iu = importance_for(pid, prof["pos"], use_w.get(wk), use_w, drops_any[0]["id"], sp, market_of(sl["bid"]),
                                 sims=QUICK_SIMS)
             if iu:
                 sl["importance_usage"] = {k: iu[k] for k in ("class", "start_weeks", "pts_over_lineup",

@@ -221,9 +221,23 @@ def rank(cands: list[dict], n: int = MAX_ROWS, now: datetime | None = None) -> l
             if r is None:
                 continue
             m = next(x for x in key_mates(c) if x["name"] == mate)
-            r["key_mate_out"] = {"name": mate, "share": m["share"], "status": m.get("status")}
+            if r.get("key_mate_out") is None or m["share"] > r["key_mate_out"]["share"]:
+                r["key_mate_out"] = {"name": mate, "share": m["share"], "status": m.get("status")}
             if r not in keep:
                 keep.append(r)
+    # Possible new starters lead (owner, 11 Dec 2026: "One player that will start or could break out
+    # and become a starter should be prioritised"): a free agent whose role opens (a key teammate out
+    # or gone) ranks ahead of every other reason, by the sign's hit rate x the role's size; his row
+    # leads with that reason. The rest keep their order (score, then rest of season).
+    for r in keep:
+        mt = next((x for x in triggers({**next(c for c in cands if c.get("id") == r["player_id"])})
+                   if x["code"] == "mate_out"), None)
+        if mt is not None:
+            r["why"], r["rate"] = mt["text"], mt["rate"]
+            r["history"] = f"Players with this sign beat their level over the next 4 games {round(mt['rate'] * 100)}% of the time"
+    rows.sort(key=lambda r: (r["key_mate_out"] is None,
+                             -((r["rate"] or 0.0) * r["key_mate_out"]["share"]) if r["key_mate_out"] else -r["score"],
+                             -(r["ros"] or 0.0)))
     out = rows[:n]
     for r in keep:
         if r not in out and len(out) < n + MAX_KEY_ROWS:

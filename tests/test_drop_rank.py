@@ -290,15 +290,16 @@ class SkippedBidIsNoClaim(unittest.TestCase):
 
     def test_depth_and_plan_targets_follow_the_bid_verdict(self):
         import waivers as W
-        self.assertFalse(W.depth_target(self.row("bench")))
+        # 11 Dec 2026: no depth_target; a row that plays is a plan target whatever his class
+        self.assertFalse(W.plan_target(self.row("bench")))
         self.assertFalse(W.plan_target(self.row("starter_soon")))
         ok = self.row("bench"); ok["importance"]["verdict"] = "claim"
-        self.assertTrue(W.depth_target(ok))
+        self.assertTrue(W.plan_target(ok))
 
     def test_a_free_add_needs_no_dollar_value(self):
         """Game day, after the run, he's a free add: worth taking on points alone (owner, 4 Dec)."""
         import waivers as W
-        for cls, fn in (("bench", W.depth_target), ("starter_soon", W.plan_target)):
+        for cls, fn in (("bench", W.plan_target), ("starter_soon", W.plan_target)):
             r = self.row(cls); r["importance"]["value_dollars"] = 0.4
             self.assertFalse(fn(r))
             r["availability"] = {"status": "free_agent"}

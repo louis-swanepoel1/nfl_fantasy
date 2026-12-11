@@ -281,27 +281,24 @@ class PlanTopRow(unittest.TestCase):
         p = self.plan([self.row("b", "Depth Back", "RB", "bench", 8.0, 2.9, pol=0.4)])
         self.assertEqual((p["steps"], p["best_unclaimed"]["short_of"]), ([], "he'd add only 0.4 lineup points"))
 
-    def test_k_and_def_moves_have_first_call_on_a_thin_bench(self):
-        """One droppable player: the stream takes him, and the bench-depth claim says why it is not made.
-        A claim that would start keeps the first call it always had."""
+    def test_a_row_that_plays_is_the_step_and_keeps_its_drop(self):
+        """11 Dec 2026 ("an add counts only if he plays for me"): there is no bench-depth step after the
+        K/DEF moves. A row in the plan plays for me (waivers.plays_for_me), so he is the skill step and
+        takes his drop first, whatever his class; the stream takes another drop or none. (Before: a
+        "bench" row was a $1 depth claim made after the K/DEF moves, which had first call on the drop.)"""
         depth = self.row("b", "Depth Back", "RB", "bench", 2.1, 2.9)
         p = self.plan([depth], stream=True)
-        self.assertEqual([(s["add"]["name"], s["drop"]["name"]) for s in p["steps"] if s["fallback_of"] is None],
-                         [("Washington", "Spare End")])
-        self.assertTrue(any("Depth Back (bench depth" in x and "Spare End is the drop for Washington" in x for x in p["skipped"]))
-        # a second droppable player: the stream moves to him, and the depth claim keeps its drop, after the stream
+        self.assertEqual([(s["add"]["name"], s["drop"]["name"]) for s in p["steps"] if s["fallback_of"] is None][0],
+                         ("Depth Back", "Spare End"))
+        self.assertNotIn(("Washington", "Spare End"),
+                         [(s["add"]["name"], s["drop"]["name"]) for s in p["steps"] if s["fallback_of"] is None])
         two = [{"player_id": "12", "name": "Spare End", "pos": "TE", "ros": 6.0, "starter": False},
                {"player_id": "13", "name": "Spare Back", "pos": "RB", "ros": 7.0, "starter": False}]
         p = self.plan([depth], drops=two, stream=True)
         self.assertEqual([(s["add"]["name"], s["drop"]["name"]) for s in p["steps"] if s["fallback_of"] is None],
-                         [("Washington", "Spare Back"), ("Depth Back", "Spare End")])
+                         [("Depth Back", "Spare End"), ("Washington", "Spare Back")])
         self.assertEqual([s["order"] for s in p["steps"]], list(range(1, len(p["steps"]) + 1)))
         self.assertLessEqual(p["spend"], p["faab_left"])
-        # unless that second player is about as good as the pickup: then the bench would end up worse
-        two[1]["ros"] = 8.6                                     # the pickup is 6.0 + 2.9 = 8.9
-        p = self.plan([depth], drops=two, stream=True)
-        self.assertEqual([(s["add"]["name"], s["drop"]["name"]) for s in p["steps"] if s["fallback_of"] is None],
-                         [("Washington", "Spare End")])
         p = self.plan([self.row("t", "Starting End", "TE", "starter now", 6.0, 1.5, bid=5)], stream=True)
         self.assertEqual([s["add"]["name"] for s in p["steps"]], ["Starting End"])
 
@@ -902,7 +899,8 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
         self.assertTrue(b["waivers"]["targets"])
         for t in b["waivers"]["targets"]:
             self.assertEqual(t["drop"]["ros"], round(rows[t["drop"]["player_id"]]["ros"], 2))
-            self.assertAlmostEqual(t["gain"], t["ros"] - t["drop"]["ros"], delta=0.06)
+            # the ROS bar against the drop's one number (rule 8); the row's gain is his start weeks' (11 Dec)
+            self.assertGreaterEqual(t["ros"] - t["drop"]["ros"], waivers.MIN_GAIN - 0.01)
         # A healthy player of mine is untouched.
         ace = next(p for p in b["players"] if p["id"] == "1")
         self.assertNotIn("p_back", ace["ros"])
@@ -1236,7 +1234,18 @@ class ImportanceIsBounded(unittest.TestCase):
             return real_plan(out, drops, skill_rows, market)
 
         more = cls.POOL if pool else {}
-        with mock.patch.dict(fixtures.PLAYERS, more), mock.patch.dict(fixtures.GSIS, {q: f"00-00{int(q):05d}" for q in more}), \
+        # The cut's mechanism is tested on the pool as it was before 11 Dec 2026 ("an add counts only
+        # if he plays for me", tests/test_waivers_plays.py): every row is kept and screened in, each
+        # later week worth a token 0.01 lineup points over what he'd add, so the bench rows that load
+        # the cut stay rows here.
+        real_sg = waivers.start_week_gain
+
+        def token(dc, drop_id, add, first):
+            return {**{w: 0.01 for w in range(max(first, fixtures.WEEK + 1), waivers.LAST_REG_WEEK + 1)},
+                    **{w: v for w, v in real_sg(dc, drop_id, add, first).items() if v}}
+        with mock.patch.object(waivers, "plays_for_me", lambda r: bool(r.get("importance"))), \
+                mock.patch.object(waivers, "start_week_gain", token), \
+                mock.patch.dict(fixtures.PLAYERS, more), mock.patch.dict(fixtures.GSIS, {q: f"00-00{int(q):05d}" for q in more}), \
                 mock.patch.dict(fixtures.USAGE, cls.USAGE if pool else {}), \
                 mock.patch.object(bid_value, "importance", spy), mock.patch.object(waivers, "build_plan", plan), \
                 mock.patch.object(waivers, "returns_context", lambda *_: None), \
@@ -1375,8 +1384,9 @@ class ImportanceIsBounded(unittest.TestCase):
             out = real(roster, cand, *a, **kw)
             if cand["id"] == "20" and kw.get("sims") == bid_value.N_SIMS:
                 return {**out, "class": "bench", "value_dollars": 3.0, "pts_over_lineup": 0.0, "suggested": 0}
-            if cand["id"] == "21" and kw.get("sims") == waivers.QUICK_SIMS:
-                return {**out, "class": "starter soon", "value_dollars": 2.0, "pts_over_lineup": 2.0}
+            if cand["id"] == "21":      # 11 Dec 2026: his later start weeks, on either pass (no depth rows)
+                return {**out, "class": "starter soon", "value_dollars": 2.0, "pts_over_lineup": 2.0,
+                        "weeks": [{**x, "gain": 0.2 if x["week"] > fixtures.WEEK else x["gain"]} for x in out["weeks"]]}
             return out
 
         w, calls, rows = self.build(cap=1, shown=1, importance=lima_sits)     # "21" is not the row shown
@@ -1615,10 +1625,10 @@ class DepthClaimAndStreamOnOneDrop(unittest.TestCase):
         return [(s["add"]["name"], s["drop"]["name"]) for s in p["steps"] if s["fallback_of"] is None]
 
     def test_the_bigger_season_gain_keeps_the_drop(self):
-        # depth +2.9 a week x (1 + 1.5 x 3) = 16.0 over the season > the stream's +4.4 this week
+        # 11 Dec 2026: no depth step. A row in the plan plays for me and is the skill step, which keeps
+        # its drop whatever its gain a week; the stream finds none left (before: +0.6 a week lost it).
         self.assertEqual(self.plan(2.9), [("Depth Back", "Spare End")])
-        # depth +0.6 a week x 5.5 = 3.3 < +4.4: the stream keeps the drop
-        self.assertEqual(self.plan(0.6), [("Washington", "Spare End")])
+        self.assertEqual(self.plan(0.6), [("Depth Back", "Spare End")])
 
 
 # ---------------------------------------------------------------------------

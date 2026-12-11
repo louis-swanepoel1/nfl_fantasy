@@ -34,7 +34,7 @@ POOL_QBS = {"26": 9.0, "27": 8.0, "28": 7.0}   # the rest of the waiver QBs: the
 
 def board(my_qb=20.0, fa_qb=18.0, my_out=False, fa_valued=True, my_backup=None, full=False,
           my_unvalued=False, no_qb=False, pool=None, spy=None, doubt=None, max_subs=None, skill=None,
-          my_later=None, my_weeks=None, keepers=(), future=None):
+          my_later=None, my_weeks=None, keepers=(), future=None, values=None, statuses=None):
     """The fixture board's waivers with a free-agent QB. my_qb: my QB's points a week (0 this week
     and later weeks while my_out: ruled out, no return in sight); fa_qb: the free agent's.
     my_backup: points a week of a second QB of mine on the bench ("25"), or None.
@@ -45,7 +45,9 @@ def board(my_qb=20.0, fa_qb=18.0, my_out=False, fa_valued=True, my_backup=None, 
     free agents (fixtures.USAGE rows). my_later: my QB's points a week after this one (else my_qb).
     my_weeks: {week: points, None on a bye} over my QB's weeks. keepers: ids that are possible
     keepers (keepers.is_possible_keeper). future: {pid: keeper points} a free agent adds to my
-    keepers (waivers.keeper_facts' gain)."""
+    keepers (waivers.keeper_facts' gain). values: {pid: {week: points, None on a bye}} for any other
+    player, mine or a free agent (his card and Ctx.ros_live; a free agent's this week too).
+    statuses: {pid: Sleeper injury status} set before the build (None clears one)."""
     real_ros, real_build, real_imp = model.Ctx.ros_live, waivers.build, waivers.bid_value.importance
     wk = fixtures.WEEK
     pool = POOL_QBS if pool is None else pool
@@ -56,6 +58,7 @@ def board(my_qb=20.0, fa_qb=18.0, my_out=False, fa_valued=True, my_backup=None, 
     weeks = {FA_QB: flat(fa_qb, wk), MY_QB: mine, **{q: flat(v, wk) for q, v in pool.items()}}
     if my_backup is not None:
         weeks["25"] = flat(my_backup, wk)
+    weeks.update({q: dict(v) for q, v in (values or {}).items()})
 
     def ros_live(self, pid, sp=None, wk_=None):
         w0 = self.inp.week if wk_ is None else wk_
@@ -72,14 +75,18 @@ def board(my_qb=20.0, fa_qb=18.0, my_out=False, fa_valued=True, my_backup=None, 
             mv[FA_QB] = {"value": fa_qb, "mean": fa_qb, "healthy": fa_qb, "base": fa_qb, "p_play": 1.0}
         for q, v in pool.items():
             mv[q] = {"value": v, "mean": v, "healthy": v, "base": v, "p_play": 1.0}
+        for q, v in (values or {}).items():
+            if q not in fixtures.MY_ROSTER:
+                x = v.get(wk) or 0.0
+                mv[q] = {"value": x, "mean": x, "healthy": x, "base": x, "p_play": 1.0}
         ctx.matrix_values = mv
         for p in players:
-            if p["pos"] != "QB" or p["id"] not in weeks:
+            if p["id"] not in weeks or (p["pos"] != "QB" and p["id"] not in (values or {})):
                 continue
             if p["id"] == MY_QB and my_unvalued:
                 p.update(ros=None, matrix=None, exp_pts=None, mean_pts=None, healthy_pts=None)
                 continue
-            v = weeks[p["id"]][wk]
+            v = weeks[p["id"]][wk] or 0.0
             p.update(exp_pts=v, mean_pts=v if not my_out or p["id"] != MY_QB else my_qb,
                      healthy_pts=my_qb if p["id"] == MY_QB else v, p_play=0.0 if (my_out and p["id"] == MY_QB) else 1.0,
                      matrix={"value": v})
@@ -127,6 +134,8 @@ def board(my_qb=20.0, fa_qb=18.0, my_out=False, fa_valued=True, my_backup=None, 
             inp.sleeper_players[MY_QB].update(injury_status="Questionable")
         if my_out:
             inp.sleeper_players[MY_QB].update(injury_status="IR", injury_body_part="Knee")
+        for q, st in (statuses or {}).items():
+            inp.sleeper_players[q].update(injury_status=st)
         b = model.build_board(inp)
     assert not [x for x in inp.warnings if "Bid importance unavailable" in x], inp.warnings
     return b if full else b["waivers"]
@@ -271,7 +280,7 @@ class QBJobsBeforeTheCut(unittest.TestCase):
         skill = {str(400 + i): (f"More W{i}", ("WR", "RB")[i % 2], "BCD"[i % 3] * 3,
                                 [u and (max(u[0] - i // 4, 0), u[1], u[2], 0) for u in use[i % 2]])
                  for i in range(12)}
-        cut = dict(QUICK_ROWS=8, IMPORTANCE_ROWS=4)
+        cut = dict(QUICK_ROWS=4, IMPORTANCE_ROWS=2)
         seen = []
         with mock.patch.multiple(waivers, **cut):
             w = board(fa_qb=15.0, pool=pool, spy=seen, skill=skill)
@@ -280,7 +289,8 @@ class QBJobsBeforeTheCut(unittest.TestCase):
         strip = lambda w: [(t["player_id"], t["drop"]["player_id"], t["gain"], t["bid"]["suggested"],   # noqa: E731
                             t["importance"]["value_dollars"], bool(t["importance"].get("quick")))
                            for t in w["targets"] if t["pos"] != "QB"]
-        self.assertEqual(len(strip(base)), waivers.TARGET_ROWS, strip(base))   # 14 RB/WR/TE free agents, 10 shown
+        # 14 RB/WR/TE free agents; those who'd play for me are listed (11 Dec: no depth rows)
+        self.assertGreater(len(strip(base)), 4, strip(base))
         self.assertTrue(any(x[-1] for x in strip(base)), "the cut must bind")
         self.assertEqual(strip(w), strip(base))
         self.assertEqual(w["plan"]["steps"], base["plan"]["steps"])
@@ -309,15 +319,16 @@ class AutoSubQB(unittest.TestCase):
 
 class QBRaisesLineup(unittest.TestCase):
     def test_rule(self):
-        """Owner, 11 Dec 2026 ("Count start weeks"): the start weeks' points decide, whatever the class."""
-        self.assertFalse(waivers.qb_raises_lineup({"importance": None}))
+        """Owner, 11 Dec 2026 ("Count start weeks"; "An add counts only if he plays for me"): the start
+        weeks' points decide, whatever the class, every position (waivers.plays_for_me)."""
+        self.assertFalse(waivers.plays_for_me({"importance": None}))
         imp = lambda cls, pts: {"importance": {"class": cls, "pts_over_lineup": pts}}  # noqa: E731
-        self.assertFalse(waivers.qb_raises_lineup(imp("starter now", waivers.MIN_GAIN - 0.01)))
-        self.assertTrue(waivers.qb_raises_lineup(imp("starter now", waivers.MIN_GAIN)))
-        self.assertTrue(waivers.qb_raises_lineup(imp("auto-sub", 1.0)))
-        self.assertTrue(waivers.qb_raises_lineup(imp("starter soon", 1.0)))
-        self.assertTrue(waivers.qb_raises_lineup(imp("bench", 0.6)))      # no class cliff
-        self.assertFalse(waivers.qb_raises_lineup(imp("future", 0.0)))    # keeper value only
+        self.assertFalse(waivers.plays_for_me(imp("starter now", waivers.MIN_GAIN - 0.01)))
+        self.assertTrue(waivers.plays_for_me(imp("starter now", waivers.MIN_GAIN)))
+        self.assertTrue(waivers.plays_for_me(imp("auto-sub", 1.0)))
+        self.assertTrue(waivers.plays_for_me(imp("starter soon", 1.0)))
+        self.assertTrue(waivers.plays_for_me(imp("bench", 0.6)))      # no class cliff
+        self.assertFalse(waivers.plays_for_me(imp("future", 0.0)))    # keeper value only
 
 
 def gains(r):
@@ -325,21 +336,27 @@ def gains(r):
     return {x["week"]: x["gain"] for x in r["importance"]["weeks"] if x["gain"]}
 
 
-def per_week(r, first=fixtures.WEEK):
-    return sum(1.5 if w in (15, 16, 17) else 1.0 for w in range(first, LAST_REG_WEEK + 1))
+def weights(w):
+    """The board's one set of week weights (bid_value.week_weights: Weeks 15-17 at 1.5 x my playoff
+    chance), as board.waivers.bid_value shows them."""
+    return {int(k): v for k, v in w["bid_value"]["weights"].items()}
+
+
+def per_week(w, first=fixtures.WEEK):
+    return sum(v for k, v in weights(w).items() if first <= k <= LAST_REG_WEEK)
 
 
 class CountStartWeeks(unittest.TestCase):
     """D1 (owner, 11 Dec 2026, "Count start weeks"): a free-agent QB is judged only on the weeks he
     would start or cover for my QB (this week from the planner), on the priced weekly values
-    (DropCost's lineup, QB spot floored at the 4th-best waiver QB), Weeks 15-17 at 1.5x. The row's
-    gain, its bid's value and the plan read that one number."""
+    (DropCost's lineup, QB spot floored at the 4th-best waiver QB), Weeks 15-17 at 1.5 x my playoff
+    chance (review B1: the weights every row and its $ a point use). The row's gain, its bid's value
+    and the plan read that one number."""
 
-    def check_one_number(self, r, faab=None):
-        imp = r["importance"]
-        self.assertAlmostEqual(imp["pts_over_lineup"], round(sum((1.5 if w in (15, 16, 17) else 1.0) * g
-                                                                 for w, g in gains(r).items()), 1), delta=0.06)
-        self.assertAlmostEqual(r["gain"], imp["pts_over_lineup"] / per_week(r), delta=0.01)
+    def check_one_number(self, r, w, faab=None):
+        imp, wt = r["importance"], weights(w)
+        self.assertAlmostEqual(imp["pts_over_lineup"], round(sum(wt[k] * g for k, g in gains(r).items()), 1), delta=0.06)
+        self.assertAlmostEqual(r["gain"], imp["pts_over_lineup"] / per_week(w), delta=0.01)
         faab = 1e9 if faab is None else faab
         # the bid's value: those points in $ (+ keeper $), capped at my FAAB (bid_value.importance)
         want = imp["pts_over_lineup"] * imp["dollars_per_point"] + imp["future_dollars"]
@@ -349,32 +366,40 @@ class CountStartWeeks(unittest.TestCase):
 
     def test_a_one_week_dip_adds_only_that_weeks_gain(self):
         """My QB 20 a week but 10 in Week 9: the free agent at 18 adds his Week 9 edge and nothing else."""
-        r = row(board(my_weeks={9: 10.0}))
+        w = board(my_weeks={9: 10.0})
+        r = row(w)
         self.assertIsNotNone(r)
         self.assertEqual(list(gains(r)), [9])
         self.assertTrue(0 < gains(r)[9] <= 8.0, gains(r))
         self.assertAlmostEqual(r["importance"]["pts_over_lineup"], gains(r)[9], delta=0.06)
-        self.check_one_number(r)
+        self.check_one_number(r, w)
         # under 0.5 a week on average, but a plan step: the start week's points decide (gain_ok)
         self.assertLess(r["gain"], waivers.MIN_GAIN)
         self.assertTrue(waivers.plan_target(r))
 
     def test_my_qb_on_bye_in_week_16_gives_that_week_times_1_5(self):
-        r = row(board(my_weeks={16: None}))
+        w = board(my_weeks={16: None})
+        r = row(w)
         self.assertIsNotNone(r)
         self.assertEqual(list(gains(r)), [16])
         # 18 (delivered) over the waiver QB floor (7, delivered) that week
         self.assertTrue(8.0 < gains(r)[16] < 11.0, gains(r))
-        self.assertAlmostEqual(r["importance"]["pts_over_lineup"], 1.5 * gains(r)[16], delta=0.06)
-        self.check_one_number(r)
+        # 1.5 x my playoff chance (bid_value.week_weights), never a flat 1.5 (review B1)
+        p = w["bid_value"]["playoff_prob"]
+        p = 0.5 if p is None else p
+        self.assertLess(p, 1.0)
+        self.assertAlmostEqual(weights(w)[16], 1.5 * p)
+        self.assertAlmostEqual(r["importance"]["pts_over_lineup"], 1.5 * p * gains(r)[16], delta=0.06)
+        self.check_one_number(r, w)
 
     def test_the_drops_cost_is_netted(self):
         """The same bye, with WR "3" (the free drop) a possible keeper: the QB's drop now costs lineup
         points, and his start-week gain is net of them."""
-        free, costly = row(board(my_weeks={16: None})), row(board(my_weeks={16: None}, keepers={"3"}))
+        wc = board(my_weeks={16: None}, keepers={"3"})
+        free, costly = row(board(my_weeks={16: None})), row(wc)
         self.assertNotEqual(costly["drop"]["player_id"], free["drop"]["player_id"])
         self.assertLess(costly["importance"]["pts_over_lineup"], free["importance"]["pts_over_lineup"] - 1.0)
-        self.check_one_number(costly)
+        self.check_one_number(costly, wc)
 
     def test_a_healthy_better_qb_of_mine_gives_no_row(self):
         w = board()
@@ -385,8 +410,10 @@ class CountStartWeeks(unittest.TestCase):
         w = board(my_out=True)
         r, step = row(w), w["plan"]["steps"][0]
         self.assertEqual(step["add"]["id"], FA_QB)
-        self.check_one_number(r, w["faab_left"])
-        self.assertEqual(step["gain_ros"], r["gain"])
+        self.check_one_number(r, w, w["faab_left"])
+        # R6: the step's gain_ros is the later weeks' gain (a weighted week), this week's apart
+        self.assertEqual(step["gain_ros"], r["gain_ros"])
+        self.assertEqual(step["gain_week"], r["gain_week"])
         self.assertEqual(step["importance"]["pts_over_lineup"], r["importance"]["pts_over_lineup"])
         self.assertEqual(step["importance"]["suggested"], r["importance"]["suggested"])
 
@@ -406,13 +433,14 @@ class QBDropsForAnyAdd(unittest.TestCase):
         self.assertEqual((d["lineup_cost"], d["start_weeks"], d["starter"]), (0.0, [], False))
 
     def test_a_qb_drops_worth_is_his_lineup_cost(self):
-        """A backup QB (12) who covers my QB's Week 16 bye is worth his cover over the waiver QB (a
-        weighted week), not his rest of season: a weak receiver add that drops him gains his rest of
-        season less that small cost."""
-        r = row(board(my_backup=12.0, my_weeks={16: None}, keepers={"3"}), "23")
+        """A backup QB (15) behind my 20 is worth his lineup cost (0: he never starts), not his rest of
+        season: a receiver who starts for me (ROS 13.4, under the QB's 15) still has him as his drop
+        (the ROS bar reads drop_worth; WR "2" a keeper too, so no bench WR ties him). Since 11 Dec ("an add counts only if he plays") the weak
+        receiver "23" of the first version of this test is no row at all."""
+        r = row(board(my_backup=15.0, keepers={"2", "3"}), "20")
         self.assertIsNotNone(r)
+        self.assertLess(r["ros"], 15.0)
         self.assertEqual(r["drop"]["player_id"], "25")
-        self.assertTrue(0.1 < r["ros"] - r["gain"] < 1.5, (r["ros"], r["gain"]))
 
     def test_my_only_starting_qb_is_not_dropped_for_a_wr_add(self):
         w = board(keepers={"3"})
@@ -448,7 +476,7 @@ class QBFilterInTheCut(unittest.TestCase):
                  for i in range(12)}
         fut = {q: 400.0 for q in close}
         # keeper $ uncapped (FUTURE_CAP 1): the failing QBs are worth more than any RB/WR/TE row
-        with mock.patch.multiple(waivers, QUICK_ROWS=5, IMPORTANCE_ROWS=4), \
+        with mock.patch.multiple(waivers, QUICK_ROWS=4, IMPORTANCE_ROWS=2), \
                 mock.patch.object(waivers.bid_value, "FUTURE_CAP", 1.0):
             w = board(fa_qb=15.0, pool=pool, skill=skill, future=fut)
             with mock.patch.object(waivers, "TARGET_POS", waivers.SKILL):

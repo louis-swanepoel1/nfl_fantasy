@@ -236,8 +236,8 @@ def lineup_impact(roster: list[dict], cand: dict, drop_id: str | None, slots: li
     or None. When it answers, this week is its answer (the lineup, the auto-subs and each slot's
     worth as the lineup card sets them) and `covers` is not used; later weeks never use either.
     start_gain: {week: lineup points the move adds that week} for the weeks after this one, worked
-    out by the caller on the priced weekly values (waivers.qb_start_gain, a free-agent QB: owner,
-    11 Dec 2026, "Count start weeks"). Given, a later week is that number, never simulated (no
+    out by the caller on the priced weekly values (waivers.start_week_gain, any position: owner,
+    11 Dec 2026, "An add counts only if he plays for me"). Given, a later week is that number, never simulated (no
     injury depth or drift): he starts that week when it is MIN_START_GAIN or more."""
     names = names or {}
     weeks = [w for w in (weeks or range(current, LAST_WEEK + 1)) if w >= current]
@@ -405,15 +405,15 @@ def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[
     board's planner on the roster after the move (lineup_impact), which then decides this week.
     Rule 8: he is a target when he raises this week's lineup, by starting or by being a better
     auto-sub than the one I have ("cover"); the reason's first sentence says which, with the numbers.
-    start_gain (lineup_impact): the later weeks' gains as given, and the points counted at rule 8's
-    weights (Weeks 15-17 at 1.5x, as waivers.DropCost counts them), not at the playoff chance."""
+    start_gain (lineup_impact): the later weeks' gains as given (waivers.start_week_gain: the weeks he
+    would be in my best lineup). Every row's points, start_gain or not, are weighted as its dollars a
+    point are (week_weights: Weeks 15-17 at 1.5x my playoff chance; review B1, one method)."""
     imp = lineup_impact(roster, cand, drop_id, slots, current, weeks, sims, names, replacement, covers, this_week,
                         start_gain)
     wts = week_weights(current, playoff_prob)
     dpp = dollars_per_point(faab_left, wts)
     wk = imp["weeks"]
-    pw = wts if start_gain is None else week_weights(current, 1.0)   # 1.5x in Weeks 15-17
-    pts = sum(pw.get(x["week"], 0.0) * x["gain"] for x in wk)
+    pts = sum(wts.get(x["week"], 0.0) * x["gain"] for x in wk)
     now_value = max(pts, 0.0) * dpp
     fut = min(FUTURE_CAP * faab_left, max(future_pts, 0.0) * dpp * FUTURE_DISCOUNT)
     value = min(now_value + fut, faab_left)

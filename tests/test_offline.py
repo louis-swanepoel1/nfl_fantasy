@@ -661,7 +661,10 @@ class LikeForLike(unittest.TestCase):
         self.assertEqual(lima["ros_from_week"], wk + 1)
         self.assertNotIn(wk, lima["importance"]["start_weeks"])
         self.assertTrue(any("compared from Week" in n for n in lima["notes"]))
-        self.assertEqual(rows["CCC"]["ros_from_week"], wk)            # free add before Monday's kickoff
+        # The CCC back ("21") is no row since 11 Dec 2026 (he'd only be injury depth: an add counts only
+        # if he plays for me); that he still counts from this week is helps_this_week's, checked below.
+        if "CCC" in rows:
+            self.assertEqual(rows["CCC"]["ros_from_week"], wk)        # free add before Monday's kickoff
         ctx = Ctx(fixtures.inputs())
         tm = {"runs_utc": ["2026-10-14T14:06:00Z"]}
         self.assertFalse(waivers.helps_this_week(ctx, "BBB", wk, {"status": "free_agent"}, tm, late))
