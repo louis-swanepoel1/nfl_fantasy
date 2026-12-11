@@ -819,6 +819,22 @@ class Page(unittest.TestCase):
         wrap is one fold. smoke.mjs: no JS error, 44px, no sideways scroll, no Sleeper numbers, the heading rules."""
         self.render(self.live_wrap_board(), "wrap live", self.LIVE_EXPECT)
 
+    def test_wrap_live_drops_last_weeks_suggestions(self):
+        """While a week is under way (wrap.live) the Wrap's lines about the finished earlier week (wrap_bench,
+        wrap_lesson) are last week's: the page drops them and shows the rest (index.html renderSuggestions,
+        WRAP_PAST). smoke.mjs counts what the page should show by the same rule (viewSugg), so a board with
+        three Wrap suggestions, two of them last week's, shows one with no "more" control. The live board of
+        11 Dec 2026 failed here: the smoke expected all three ("Suggestions shows 1 items, expected 3")."""
+        b = self.live_wrap_board()
+        b["suggestions"]["wrap"] = [
+            {"text": "Week 12: 18.4 points left on your bench", "why": "Scored 100.1 to 88.0.", "priority": 2, "kind": "wrap_bench", "expires_utc": None},
+            {"text": "Lesson: start the RB with the carries", "why": "Volume beat matchup again.", "priority": 2, "kind": "wrap_lesson", "expires_utc": None},
+            {"text": "A challenger beat our WR number", "why": "By 0.3 points a game over 4 weeks.", "priority": 3, "kind": "wrap_challenger", "expires_utc": None}]
+        self.render(b, "wrap live, last week's suggestions", {"views": [["wrap", ["Game by game"]]],
+                                                              "text": {"#wrap": ["A challenger beat our WR number"]},
+                                                              "notext": {"#wrap": ["18.4 points left on your bench", "Lesson: start the RB"]},
+                                                              "count": {"#wrap > #sugg-wrap details.sg": 1}})
+
     def test_wrap_live_without_last_week(self):
         """A live week with no finished wrap behind it (the season's first weeks): no fold, nothing breaks."""
         b = self.live_wrap_board(prev=False)

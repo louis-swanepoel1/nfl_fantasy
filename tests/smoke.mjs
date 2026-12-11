@@ -88,6 +88,13 @@ const shownSugg = x => {
   const a = x.after_kickoff ? { ...x, ...x.after_kickoff } : null;
   return a && a.text ? a : null;
 };
+// A view's suggestions as the page draws them (index.html renderSuggestions), before the cap of 3: while a week
+// is under way (wrap.live, a build flag) the Wrap drops its lines about the finished earlier week (WRAP_PAST),
+// then each item reads shownSugg. Every count of a view's suggestions reads this.
+const WRAP_PAST = new Set(["wrap_bench", "wrap_lesson"]);
+const viewSugg = (view, items) => (items || [])
+  .filter(x => !(view === "wrap" && board.wrap && board.wrap.live && x && WRAP_PAST.has(x.kind)))
+  .map(shownSugg).filter(Boolean);
 
 // Range bars shaded by likelihood (owner, 2 Dec 2026: "Colour on the bar indicating likelihood?"). Each bar
 // (.span > i, with its median tick b) is masked by a linear-gradient: strongest at the median's position
@@ -1204,8 +1211,8 @@ try {
       }
       // Suggestions (board.suggestions): at most 3, 44px rows, none when empty.
       const key = view;
-      const sgTexts = ((board.suggestions || {})[key] || (key === "coming" ? (board.suggestions || {}).byes : null) || [])
-        .map(shownSugg).filter(Boolean).slice(0, 3).map(x => x.text);
+      const sgTexts = viewSugg(view, (board.suggestions || {})[key] || (key === "coming" ? (board.suggestions || {}).byes : null))
+        .slice(0, 3).map(x => x.text);
       const sg = sgTexts.length;
       const cardSel = `#${view} > #sugg-${view}`;
       const card = await page.$$eval(cardSel, els => els.map(e => ({ n: e.querySelectorAll("details.sg").length,
