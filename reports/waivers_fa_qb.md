@@ -287,8 +287,8 @@ new rb1 or wr1." Built general, every position; no player is named in code.
   weeks are never simulated: no injury depth, no drift. This week stays the planner's (a start or a better
   auto-sub, rule 5). **Listing gate** `plays_for_me` (was `qb_raises_lineup`): `pts_over_lineup` ≥ `MIN_GAIN`,
   any position; rows, plan steps and the cut all read it. A row's `gain` ("/wk") is `pts_over_lineup` per
-  weighted week from his first week, every position. The ROS bar against the drop (rule 8's "rest of
-  season over the drop", ≥ 0.5) still chooses which drops a row may take.
+  weighted week from his first week, every position. The ROS bar against the drop is gone (fix round,
+  below): which drops a row may take, and its worth, are DropCost's and the start-week gain's alone.
 - **The bench-depth $1 step is gone** (`depth_target`, `is_depth` and `build_plan`'s depth branch removed).
   Nothing replaces it as a separate step: a row in the plan now always plays for me, so `plan_top`'s row
   (any class, worth most in $, then start-week points) is the skill step and takes its drop before the K/DEF
@@ -358,3 +358,65 @@ opening). Updated tests (old depth behaviour or old weights):
 - `test_drop_rank.SkippedBidIsNoClaim`: `depth_target` → `plan_target`.
 - `test_offline.test_game_over_counts_from_next_week`: the CCC back is no longer a row; the from-week rule
   is still checked through `helps_this_week`.
+
+### Fix round (11 Dec): gate green, the builder's open questions closed
+**Gate failures, each cause confirmed.**
+- `test_team_news…test_every_key_teammate_out_surfaces_its_beneficiaries`: R7 moved role openings ahead of
+  the stacked rows. **Expectation changed (owner's rule):** the openings lead, by hit rate × share (the 55%
+  back's b1, b2; the 28.5% receiver's a3, a1, a2; the 22% receiver's c0, c1, c2), then s0–s5 in their old order.
+- `test_waiver_streams…test_a_ruled_out_free_agent_is_on_the_curve…` and `test_waiver_rules.InDoubtFlag`:
+  the healthy free agent "21" beside "20" was a row only as injury depth, so no row (StopIteration). Fixture
+  fix, rule unchanged: `TargetsUseTheDropsRule.rb21_starts_once()` gives him a real start week (my RB "5" on
+  bye two weeks out, three 2-point waiver backs under him as DropCost's floor), as `test_waivers_plays` does.
+- `test_cards_absence…locked_team_keeps_the_pre_kickoff_value`: every free agent was 13 later, so the 4th-best
+  free agent floor equalled "20" and he never beat it. Fixture fix: the other free agents 3 later; the
+  pre-kickoff this-week rule is checked as before.
+- `test_sub_slot_value.WaiverCover.test_the_row_words_follow`: **expectation changed (owner's rule):** a
+  "bench"-class row that plays for me is now a plan step (no class gate, no depth step); added: one under
+  `MIN_GAIN` start-week points is none.
+
+**Q1, the ROS bar goes (chief of staff).** `best_drop` now takes every legal drop (`drops` for a QB add,
+`drops_any` otherwise: `can_drop`/`qb_spare`, possible keepers, IR and `recent_drops` stay as `drops` holds
+them); no `tv − drop_worth ≥ MIN_GAIN` filter and no row gate on `ros_gain`. `ros_gain` is display only (it
+names the second look and a return that cost a row; `returns_demoted` now drops a player who is listed).
+Test: `test_waivers_plays.DropsByDropCostAlone.test_a_bye_cover_under_a_bench_players_ros_takes_that_drop`
+("21" at 5 covers the Week 16 bye and drops "9", 6 a week, who never plays).
+**Expectations changed by Q1:** `ImportanceIsBounded` (listing rule off by design) now has 12 rows, not 11, and
+the fixture's "23" is a row there ("20", "21", "23"): "23" was under the ROS bar; its second-look test counts
+"21"'s target row too (3 importance calls; 1 with `SECOND_LOOK` 0).
+**Q2, the second look passes the listing gate.** Each candidate's usage-model weeks get a start-week gain over
+`drops_any[0]` and `plays_for_me` must hold before the `SECOND_LOOK` cut; the row's own importance gets its
+start-week gain too (no simulated depth). `importance_usage` is that gate's block (no longer `quick`).
+Test: `ImportanceIsBounded.test_a_second_look_must_play_for_me` (no start week → not shown; a 5-point week → shown).
+**Q3, a QB drop's DropCost cost.** `DropsByDropCostAlone.test_ignoring_a_qb_drops_cost_is_caught`: my QB on
+bye in Week 16, the backup QB (8) covers it; WR "20" drops bench WR "9", never the QB.
+
+**Mutations** (`scripts/dev/mutate.py`, suites test_waivers_plays, test_waivers_qb, test_team_news,
+test_waiver_streams): see the table below.
+
+
+| ID | Mutation | Result |
+|---|---|---|
+| R1a | no start gains for non-QB rows | caught (test_waivers_plays CoverRows bye) |
+| R1b | listing gate QB only | caught (DropsUseTheNoTimelineRule) |
+| R1c | bench class makes no plan step | caught (PlanTopRow) |
+| R2 | flat 1.5× for start-gain rows | caught (CoverRows bye) |
+| R2b | /wk on flat weights | caught (OneWeighting) |
+| R3 | only QB a drop for a non-QB add | caught (OnlyQBIsNoDrop) |
+| R4 | cut ranks unlisted rows with the rest | caught (QBFilterInTheCut) |
+| R4b | order/plan_top see unlisted rows | **MISSED** (near-equivalent: `rank` already puts unlisted rows last; only extra full sims when fewer than TARGET_ROWS rows list) |
+| R5 | backup QB not a starter while mine is in doubt | caught |
+| R6 | gain_ros includes this week | caught |
+| R7 | openings don't lead (old text fixed to `out.sort(`) | caught (NewStartersLead) |
+| R7b | openings keep their old lead reason | **MISSED** |
+| J1 | doubtful starter no longer screens covers in | **MISSED** |
+| J2 | screen ignores later weeks | caught |
+| D1 | ROS bar against the drop back (Q1) | caught (DropsByDropCostAlone) |
+| D1b | rows gated on ROS over the drop (Q1) | caught (DropsByDropCostAlone) |
+| S1 | second look skips the listing gate (Q2) | caught (test_a_second_look_must_play_for_me) |
+| D2d | a QB drop's DropCost cost ignored (Q3) | caught (test_the_drop_for_a_qb_add_is_my_out_qb) |
+
+15 of 18 caught. **Left:** tests for R4b, R7b, J1; `tests.test_page` fails 4 (fewer waiver rows on the
+fixture board: `test_best_adds_after_his_game`, `test_waivers_after_kickoff`,
+`test_waivers_after_kickoff_rule_is_load_bearing`, `test_a_waiver_row_shows_its_keeper_mark`), not yet fixed.
+Gate (`scripts/dev/gate.py --no-numpy`): 2717 tests OK.
