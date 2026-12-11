@@ -4,8 +4,9 @@ player, becomes fantasy relevant as a possible new rb1 or wr1").
 
 Every waiver row, any position, is valued only on the weeks he would be in my best lineup: covering a
 bye or a certain absence, beating a starter on the priced weekly values (waivers.start_week_gain,
-DropCost's lineup net of the drop), or this week's auto-sub (the planner). Simulated injury depth counts
-nothing: no "bench" rows and no $1 depth step. Weeks are weighted by the one method
+DropCost's lineup net of the drop). A starter of mine in doubt is no waiver need (owner, 11 Dec 2026):
+no row comes from covering him; one line at the end of Waivers names him (questionable_line). Simulated
+injury depth counts nothing: no "bench" rows and no $1 depth step. Weeks are weighted by the one method
 (bid_value.week_weights: Weeks 15-17 at 1.5 x my playoff chance).
 
 The board is the fixture's (tests/test_waivers_qb.board), with my players' and free agents' weeks set
@@ -37,10 +38,10 @@ BASE.update({q: flat(2.0, WK) for q in POOL_RB})
 
 
 def plays(test, r):
-    """Every week a row gains in, he is in my lineup that week (or this week's auto-sub)."""
+    """Every week a row gains in, he is in my lineup that week (never as an auto-sub: owner, 11 Dec)."""
     for x in r["importance"]["weeks"]:
         if x["gain"] > 0.05:
-            test.assertTrue(x["starts"] or x.get("cover"), (r["player_id"], x))
+            test.assertTrue(x["starts"] and not x.get("cover"), (r["player_id"], x))
 
 
 class NoDepthRows(unittest.TestCase):
@@ -87,19 +88,21 @@ class CoverRows(unittest.TestCase):
         self.assertEqual(sorted(gains(r)), [10, 11])
         plays(self, r)
 
-    def test_a_questionable_starter_gives_an_auto_sub_row_for_this_week_only(self):
-        """My QB 80% to play with auto-subs on: the free-agent QB is this week's auto-sub. R6: his gain
-        is this week's (gain_week), none later (gain_ros 0), so stakes.prune_plan reads him as a
-        this-week-only move."""
-        w = board(my_qb=20.0, fa_qb=14.0, doubt=0.8, max_subs=2)
-        r = row(w)
-        self.assertIsNotNone(r)
-        self.assertEqual(r["importance"]["class"], "auto-sub")
+    def test_a_ruled_out_starter_gives_a_cover_row_for_this_week_only(self):
+        """Was: test_a_questionable_starter_gives_an_auto_sub_row_for_this_week_only (owner, 11 Dec 2026:
+        a starter in doubt is no waiver need). A certain absence still is: my FLEX back "7" ruled out
+        this week only, so "21" starts this week. R6: his gain is this week's (gain_week), none later
+        (gain_ros 0), so stakes.prune_plan reads him as a this-week-only move. Nobody is in doubt: no line."""
+        w = board(statuses={**HEALTHY, "7": "Out"}, skill=POOL_RB, values={**BASE, "7": {**flat(10.4, WK), WK: 0.0}})
+        r = row(w, "21")
+        self.assertIsNotNone(r, [t["player_id"] for t in w["targets"]])
         self.assertGreater(r["gain_week"], 0)
         self.assertEqual(r["gain_ros"], 0.0)
         self.assertTrue(r["this_week_only"])
         step = {"importance": r["importance"], "gain_ros": r["gain_ros"], "gain_week": r["gain_week"]}
         self.assertFalse(stakes.future_value(step, WK))
+        plays(self, r)
+        self.assertIsNone(w.get("questionable_line"))
 
 
 class OneWeighting(unittest.TestCase):
@@ -220,39 +223,100 @@ class NewStartersLead(unittest.TestCase):
         self.assertIn(f"{round(mt['rate'] * 100)}%", r["history"])
 
 
+def with_chances(chances):
+    """waivers.build with my starters' chances set ({pid: chance}, listed Questionable), inside board()."""
+    real = waivers.build
+
+    def build(ctx, km, dm, players, starters, inp):
+        for p in players:
+            if p["id"] in chances:
+                h = p.get("healthy_pts") or p.get("exp_pts") or 10.0
+                p.update(p_play=chances[p["id"]], exp_pts=chances[p["id"]] * h, healthy_pts=h, in_doubt=True)
+                p["injury"] = {**(p.get("injury") or {}), "status": "Questionable"}
+        return real(ctx, km, dm, players, starters, inp)
+    return mock.patch.object(waivers, "build", build)
+
+
 class TheDoubtScreen(unittest.TestCase):
-    def test_a_starter_in_doubt_screens_his_covers_in(self):
-        """J1: my QB 80% to play (priced 16) with auto-subs on; the waiver QBs (14 and under) beat
-        neither my lineup this week nor any later week, so only the doubt screen (a starter in doubt
-        whose spot they fit) lets them be asked. With the QB-only slack off, they are still this
-        week's auto-sub rows."""
+    def test_a_starter_in_doubt_screens_nothing_in(self):
+        """Was J1 (test_a_starter_in_doubt_screens_his_covers_in): owner, 11 Dec 2026, a starter in doubt
+        is no waiver need. My QB 80% to play with auto-subs on and the QB-only slack off: the waiver QBs
+        (14 and under, my QB 20 healthy) beat no lineup week, so none is even asked, and none is a row."""
+        jobs = []
         with mock.patch.multiple(waivers, QB_SCREEN_SLACK=0.0, QB_SCREEN_SHARE=0.0):
-            w = board(my_qb=20.0, fa_qb=14.0, doubt=0.8, max_subs=2)
-        subs = [r for r in w["targets"] if r["importance"]["class"] == "auto-sub"]
-        self.assertTrue(subs, [(t["player_id"], t["importance"]["class"]) for t in w["targets"]])
-        for r in subs:
-            self.assertEqual(r["pos"], "QB")
-            self.assertGreater(r["gain_week"], 0)
-            self.assertEqual(r["gain_ros"], 0.0)
+            w = board(my_qb=20.0, fa_qb=14.0, doubt=0.8, max_subs=2, spy=jobs, statuses=HEALTHY)
+        self.assertEqual([pid for pid, pos in jobs if pos == "QB"], [])
+        self.assertEqual([r["player_id"] for r in w["targets"] if r["pos"] == "QB"], [])
+
+
+class QuestionableLine(unittest.TestCase):
+    """Owner, 11 Dec 2026: "A player like Devonta smith was limited twice this week, but it's to manage
+    his workload and he wil play... rather have a one liner at the end of waivers specifically speaking
+    to questionable players" (waivers.doubt_plays, waivers.questionable_line)."""
+
+    def test_five_limited_starters_give_no_rows_and_one_line(self):
+        chances = {"2": 0.94, "4": 0.91, "5": 0.97, "6": 0.9, "7": 0.92}
+        healthy = board(statuses=HEALTHY, skill=POOL_RB, values=BASE)
+        with with_chances(chances):
+            w = board(statuses=HEALTHY, skill=POOL_RB, values=BASE, max_subs=2)
+        self.assertEqual([(r["player_id"], r["gain_week"]) for r in w["targets"]],
+                         [(r["player_id"], r["gain_week"]) for r in healthy["targets"]])
+        for r in w["targets"]:
+            plays(self, r)
+        line = w["questionable_line"]
+        self.assertEqual(line, "Questionable: Foxtrot 90%, Delta 91%, Golf 92%, Bravo 94%, Echo 97% to play.")
+        self.assertLessEqual(len(line), 140)
+        self.assertIsNone(healthy.get("questionable_line"))          # nobody in doubt: no line
+
+    def test_a_starter_at_35_percent_names_the_best_add_and_gives_no_row(self):
+        w = board(my_qb=20.0, fa_qb=14.0, doubt=0.35, max_subs=2, statuses=HEALTHY)
+        self.assertEqual(w["questionable_line"], "Kilo 35% to play: Papa is the best add before his game.")
+        self.assertEqual([r["player_id"] for r in w["targets"] if r["pos"] == "QB"], [])
+        self.assertNotIn("QB", [(s.get("add") or {}).get("pos") for s in w["plan"]["steps"]])
+
+    def test_a_free_agent_past_kickoff_is_no_add(self):
+        """The add must still be addable before the game (addable_before): a free agent whose game
+        has kicked off is not named; the line keeps the chance."""
+        from datetime import datetime, timezone
+        doubts = [{"name": "Jalen Hurts", "p_play": 0.35, "fits": ("QB",), "kickoff": "2026-10-11T17:00:00Z"}]
+        fas = [{"name": "Gardner Minshew", "pos": "QB", "exp_pts": 12.0, "kickoff": "2026-10-11T20:00:00Z"}]
+        before = datetime(2026, 10, 11, 12, tzinfo=timezone.utc)
+        self.assertEqual(waivers.questionable_line(doubts, fas, before, None), "Hurts 35% to play: Minshew is the best add before his game.")
+        after = datetime(2026, 10, 11, 18, tzinfo=timezone.utc)
+        fas[0]["kickoff"] = "2026-10-11T17:30:00Z"
+        self.assertEqual(waivers.questionable_line(doubts, fas, after, None), "Questionable: Hurts 35% to play.")
+
+    def test_the_cap_holds_with_many_names(self):
+        doubts = [{"name": f"Christopher Longsurname{i}", "p_play": 0.6 + i / 40, "fits": ("WR",), "kickoff": None}
+                  for i in range(12)] + [{"name": "Jalen Hurts", "p_play": 0.3, "fits": ("QB",), "kickoff": None}]
+        fas = [{"name": "Bartholomew Featherstonehaugh", "pos": "QB", "exp_pts": 12.0, "kickoff": "2030-01-01T00:00:00Z"}]
+        line = waivers.questionable_line(doubts, fas)
+        self.assertLessEqual(len(line), 140, line)
+        self.assertLessEqual(line.count(". "), 1, line)
+        self.assertTrue(line.startswith("Hurts"), line)
+        self.assertIsNone(waivers.questionable_line([], fas))
 
 
 class FullSimsOnlyForListedRows(unittest.TestCase):
     def test_unlisted_rows_take_no_full_simulation_when_few_are_listed(self):
         """R4b: fewer than TARGET_ROWS rows list, and the cut binds (QUICK_ROWS 4, IMPORTANCE_ROWS 2).
-        My WR "6" is listed Questionable but counted at full chance (15 a week), so every RB/WR/TE free
-        agent who fits his spot passes the screen, yet none is a better auto-sub or starts any week:
-        they are quick rows that won't be listed. After the cut's best IMPORTANCE_ROWS, a full
+        My other starters at 15, so my last FLEX "2" (10 a week) is the weakest; three extra WRs and three
+        extra backs a hair over him (10.05-10.15; three a position keeps DropCost's 4th-best floor under
+        him) pass the screen (DropCost's lineup gains with him in it) yet add under MIN_GAIN net of the
+        drop: quick rows that won't be listed. (Was: my Questionable WR "6" screened them in as covers; owner, 11 Dec 2026, no more.) After the cut's best IMPORTANCE_ROWS, a full
         simulation goes only to a row that is listed (or the plan's claim), never to one that isn't."""
         calls, real = [], waivers.bid_value.importance
 
         def spy(roster, cand, *a, **kw):
             calls.append((cand["id"], cand["pos"], kw.get("sims", waivers.bid_value.N_SIMS)))
             return real(roster, cand, *a, **kw)
-        skill = {str(410 + i): (f"More W{i}", "WR", "DDD", fixtures.USAGE["20"]) for i in range(6)}
-        vals = {**BASE, "6": flat(15.0, WK), **{q: flat(1.0 + 0.1 * i, WK) for i, q in enumerate(skill)}}
+        skill = {str(410 + i): (f"More W{i}", "WR" if i < 3 else "RB", "DDD", fixtures.USAGE["20" if i < 3 else "21"])
+                 for i in range(6)}
+        vals = {**BASE, **{x: flat(15.0, WK) for x in ("1", "4", "5", "6", "7")},
+                **{q: flat(10.05 + 0.05 * (i % 3), WK) for i, q in enumerate(skill)}}
         with mock.patch.object(waivers.bid_value, "importance", spy), \
                 mock.patch.multiple(waivers, QUICK_ROWS=4, IMPORTANCE_ROWS=2, SECOND_LOOK=0):
-            w = board(skill={**POOL_RB, **skill}, values=vals, max_subs=2)
+            w = board(skill={**POOL_RB, **skill}, values=vals, max_subs=2, statuses=HEALTHY)
         listed = {r["player_id"] for r in w["targets"]}
         asked = {pid for pid, pos, _ in calls if pos in waivers.SKILL}
         self.assertLess(len(listed), waivers.TARGET_ROWS)

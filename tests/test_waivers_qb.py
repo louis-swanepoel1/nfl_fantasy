@@ -306,15 +306,13 @@ class QBJobsBeforeTheCut(unittest.TestCase):
 
 
 class AutoSubQB(unittest.TestCase):
-    def test_a_free_agent_qb_as_a_better_auto_sub(self):
-        """Auto-subs on (max_subs 2), my QB 80% to play: a free agent at 14 is an auto-sub row with
-        a positive gain this week."""
+    def test_a_free_agent_qb_is_no_auto_sub_row(self):
+        """Was: test_a_free_agent_qb_as_a_better_auto_sub. Owner, 11 Dec 2026: a starter in doubt is no
+        waiver need. Auto-subs on, my QB 80% to play: the free agent at 14 is no row and no bid; the
+        one line at the end of Waivers names my QB instead."""
         w = board(my_qb=20.0, fa_qb=14.0, doubt=0.8, max_subs=2)
-        r = row(w)
-        self.assertIsNotNone(r, [t["player_id"] for t in w["targets"]])
-        self.assertEqual(r["importance"]["class"], "auto-sub")
-        now = next(x for x in r["importance"]["weeks"] if x["week"] == fixtures.WEEK)
-        self.assertGreater(now["gain"], 0)
+        self.assertIsNone(row(w), [t["player_id"] for t in w["targets"]])
+        self.assertIn("Kilo 80%", w["questionable_line"])
 
 
 class QBRaisesLineup(unittest.TestCase):
@@ -325,7 +323,6 @@ class QBRaisesLineup(unittest.TestCase):
         imp = lambda cls, pts: {"importance": {"class": cls, "pts_over_lineup": pts}}  # noqa: E731
         self.assertFalse(waivers.plays_for_me(imp("starter now", waivers.MIN_GAIN - 0.01)))
         self.assertTrue(waivers.plays_for_me(imp("starter now", waivers.MIN_GAIN)))
-        self.assertTrue(waivers.plays_for_me(imp("auto-sub", 1.0)))
         self.assertTrue(waivers.plays_for_me(imp("starter soon", 1.0)))
         self.assertTrue(waivers.plays_for_me(imp("bench", 0.6)))      # no class cliff
         self.assertFalse(waivers.plays_for_me(imp("future", 0.0)))    # keeper value only

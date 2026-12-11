@@ -878,14 +878,13 @@ class OnTheBoard(unittest.TestCase):
         cls.on, cls.on_calls = build({"max_subs": 2})
         cls.off, cls.off_calls = build({})
 
-    def test_waivers_get_the_covers(self):
+    def test_waivers_get_no_covers(self):
+        """Owner, 11 Dec 2026: a starter in doubt is no waiver need. The board still gives "6" his
+        auto-sub (rule 5), but the waiver importance never reads it (was: test_waivers_get_the_covers)."""
         P = {p["id"]: p for p in self.on["players"]}
-        sv = P["6"]["slot_value"]
+        self.assertTrue(P["6"]["slot_value"]["sub_id"])
         self.assertTrue(self.on_calls)
-        for c in self.on_calls:
-            self.assertEqual(c, {"6": {"sub": sv["sub_id"], "pts": sv["pts"]}})
-        self.assertTrue(self.off_calls)
-        self.assertTrue(all(c is None for c in self.off_calls))
+        self.assertTrue(all(c is None for c in self.on_calls + self.off_calls))
 
     def test_the_sub_is_marked_as_no_stream_drop(self):
         """waivers.build marks the auto-sub in its drop list (what build_plan reads)."""
@@ -1025,27 +1024,23 @@ class WaiverCover(unittest.TestCase):
     """The owner's shape (Smith 65% in a FLEX with Etienne 8.0 behind him: slot 11.4) and shapes
     unlike it: a QB, a TE slot with a thin bench, a kicker, a locked starter."""
 
-    def test_a_better_auto_sub_is_a_target_and_says_so(self):
+    def test_a_better_auto_sub_is_no_target(self):
+        """Owner, 11 Dec 2026 (was: test_a_better_auto_sub_is_a_target_and_says_so): a pickup who would
+        only sit behind Smith (65%) as a better auto-sub gains nothing this week: no class, bid or words."""
         players, starters = owner_today()
         imp = imp_of(players, starters, fa("Allgeier", "RB", 9.4), "bTE", market={"likely": 2, "p25": 1, "p75": 2, "p90": 3})
-        gain = 0.35 * (9.4 - 8.0)
-        self.assertAlmostEqual(imp["pts_over_lineup_week"], round(gain, 2))
-        self.assertEqual(imp["cover"]["for"], "Smith")
-        self.assertEqual(imp["cover"]["than"], "Etienne")
-        self.assertTrue(imp["why"].startswith("Better auto-sub for Smith than Etienne: 9.4 v 8.0, +0.5 this week"))
-        self.assertEqual(imp["start_weeks"], [])                 # he sits behind Smith, he doesn't start
-        self.assertEqual(imp["replaces_now"], [])
-        # A target, not a $1 bench flyer: his class is his own and the bid is a this-week bid.
-        self.assertEqual(imp["class"], "auto-sub")
-        self.assertEqual(imp["suggested"], 3)                    # above 75% of similar winning bids ($2), not $1
-        self.assertIn("helps this week as your auto-sub", imp["why"])
-        self.assertLessEqual(len(imp["cover"]["text"]), model.SAY_MAX)
+        self.assertEqual(imp["pts_over_lineup_week"], 0.0)
+        self.assertNotIn("cover", imp)
+        self.assertEqual(imp["start_weeks"], [])
+        self.assertEqual(imp["class"], "bench")
+        self.assertEqual(imp["suggested"], 0)
+        self.assertNotIn("auto-sub", imp["why"])
 
     def test_he_does_not_start_over_a_slot_worth_more(self):
         players, starters = owner_today()
         mv = moves_for(players, starters).move(fa("Allgeier", "RB", 9.3), "bTE")
         self.assertFalse(mv["starts"])                           # 9.3 beats Smith's 8.6, not his slot's 11.4
-        self.assertEqual(mv["cover"]["for"], "Smith")
+        self.assertEqual((mv["gain"], "cover" in mv), (0.0, False))   # and sitting behind him counts nothing
 
     def test_beating_a_starter_counts_the_whole_lineup(self):
         players, starters = owner_today()
@@ -1064,21 +1059,20 @@ class WaiverCover(unittest.TestCase):
         self.assertAlmostEqual(weak["own_gain"], 0.0, places=6)
         self.assertNotIn("cover", weak)
         mid = m.move(fa("Mid", "RB", 5.0), "Etienne")            # he takes the cover himself, at a loss
-        self.assertAlmostEqual(mid["gain"], 0.35 * (5.0 - 8.0), places=6)
-        self.assertAlmostEqual(mid["own_gain"], 0.35 * (5.0 - 3.0), places=6)
+        self.assertAlmostEqual(mid["gain"], 0.35 * (3.0 - 8.0), places=6)
+        self.assertAlmostEqual(mid["own_gain"], 0.0, places=6)    # owner, 11 Dec: sitting behind Smith is no gain
         self.assertNotIn("cover", mid)                           # worse than Etienne: never "better auto-sub"
         good = m.move(fa("Good", "RB", 9.4), "Etienne")
-        self.assertEqual((good["cover"]["for"], good["cover"]["than"]), ("Smith", "Etienne"))
-        self.assertAlmostEqual(good["gain"], 0.35 * (9.4 - 8.0), places=6)
+        self.assertNotIn("cover", good)
+        self.assertAlmostEqual(good["gain"], 0.35 * (3.0 - 8.0), places=6)   # only what the drop costs
 
     def test_a_qb_in_doubt_with_nobody_behind_him(self):
+        """Owner, 11 Dec 2026: no cover row for my QB at 60% even with nobody behind him."""
         DOUBT_QB = {"p_play": 0.6, "exp_pts": 12.0, "injury": {"status": "Questionable"}, "matrix": {"value": 12.0}}
         players, starters = owner_today(qb=dict(DOUBT_QB))
         imp = imp_of(players, starters, fa("QB2", "QB", 15.0), "bTE")
-        self.assertEqual(imp["cover"]["for"], "qb")
-        self.assertIsNone(imp["cover"]["than"])
-        self.assertTrue(imp["why"].startswith("Auto-sub for qb: 15.0 behind him, +6.0 this week"), imp["why"])
-        # A back can't sit behind a QB: nothing this week.
+        self.assertNotIn("cover", imp)
+        self.assertEqual(imp["pts_over_lineup_week"], 0.0)
         rb = moves_for(*owner_today(qb=dict(DOUBT_QB))).move(fa("RB9", "RB", 7.0), "bTE")
         self.assertEqual((rb["gain"], rb["starts"], "cover" in rb), (0.0, False, False))
 
@@ -1088,10 +1082,9 @@ class WaiverCover(unittest.TestCase):
               pl("k", "K", 8), pl("def", "DEF", 9)]
         starters = [p["id"] for p in ps]
         m = moves_for(ps, starters)
-        te = m.move(fa("TE2", "TE", 6.0), None)
-        self.assertEqual((te["cover"]["for"], te["cover"]["than"]), ("te", None))
-        self.assertAlmostEqual(te["gain"], 0.5 * 6.0, places=6)
-        wr = m.move(fa("WR9", "WR", 8.0), None)                   # fits no slot the tight end sits in
+        te = m.move(fa("TE2", "TE", 6.0), None)                   # behind my TE in doubt: no gain (owner, 11 Dec)
+        self.assertEqual((te["gain"], "cover" in te), (0.0, False))
+        wr = m.move(fa("WR9", "WR", 8.0), None)
         self.assertEqual((wr["gain"], "cover" in wr), (0.0, False))
         # No tight end at all: he starts, and the row names the empty slot he fills.
         none = moves_for([p for p in ps if p["id"] != "te"], starters).move(fa("TE2", "TE", 6.0), None)
@@ -1109,7 +1102,7 @@ class WaiverCover(unittest.TestCase):
         players, starters = owner_today(McConkey={"locked": True, "game_state": "final", "actual_pts": 4.0})
         mv = moves_for(players, starters, fixed={5: "McConkey"}).move(fa("Star", "WR", 10.2), "bTE")
         self.assertFalse(mv["starts"])                           # 10.2 would beat only McConkey, who has played
-        self.assertEqual(mv["cover"]["for"], "Smith")            # but he is a better sub than Etienne
+        self.assertEqual((mv["gain"], "cover" in mv), (0.0, False))   # a better sub than Etienne counts nothing
         # Nobody in doubt: one plain lineup, and the lock alone keeps McConkey in it.
         sure = {"p_play": 1.0, "exp_pts": 13.3, "injury": {"status": None}}
         players, starters = owner_today(Smith=sure, McConkey={"locked": True, "game_state": "final", "actual_pts": 4.0})
@@ -1131,21 +1124,31 @@ class WaiverCover(unittest.TestCase):
         self.assertIsNone(model.week_planner(SLOTS, starters, THU, OFF))
         self.assertIsNone(model.week_planner(SLOTS, starters, THU, None))
 
-    def test_names_are_short_and_told_apart(self):
-        players, starters = owner_today(Smith={"name": "Tyrell Washington-Hernandez"},
-                                        Etienne={"name": "Malik Washington-Hernandez"})
-        imp = imp_of(players, starters, fa("x", "RB", 9.4, name="Bartholomew Featherstonehaugh"), "bTE")
-        text = imp["cover"]["text"]
-        self.assertIn("for Tyrell Washington-Hernandez than Malik Washington-Hernandez", text)
-        self.assertLessEqual(len(text), model.SAY_MAX)
-        self.assertEqual(text.count(". "), 0)                    # one line: the decision, then the numbers
+    def test_doubt_plays_counts_my_starters_in_doubt_as_playing(self):
+        """waivers.doubt_plays (was: test_names_are_short_and_told_apart, on the cover words now gone):
+        Smith (65%) counts at his healthy number for waivers; a ruled-out or played starter and the
+        bench are untouched, and the roster itself is never changed."""
+        players, starters = owner_today()
+        out_ = {"id": "Out", "name": "Out", "pos": "WR", "exp_pts": 0.0, "healthy_pts": 9.0, "p_play": 0.0,
+                "injury": {"status": "Out"}}
+        before = copy.deepcopy(players)
+        got = {p["id"]: p for p in waivers.doubt_plays(players + [out_], set(starters) | {"Out"})}
+        self.assertEqual(players, before)
+        smith = next(p for p in players if p["id"] == "Smith")
+        self.assertEqual((got["Smith"]["exp_pts"], got["Smith"]["p_play"], got["Smith"]["injury"]["status"]),
+                         (smith["healthy_pts"], 1.0, None))
+        self.assertEqual(got["Out"]["exp_pts"], 0.0)              # certain absence: still a hole
+        self.assertEqual(waivers.doubt_plays(players, set(starters), {"Smith"}), players)   # played: as he is
+        self.assertEqual(waivers.doubt_plays(players, set()), players)                     # bench: as he is
+        mv = moves_for(waivers.doubt_plays(players, set(starters)), starters).move(fa("Allgeier", "RB", 9.4), "bTE")
+        self.assertEqual((mv["starts"], mv["gain"], "cover" in mv), (False, 0.0, False))
 
     def test_the_row_words_follow(self):
         players, starters = owner_today()
-        imp = imp_of(players, starters, fa("Allgeier", "RB", 9.4), "bTE")
+        imp = imp_of(players, starters, fa("Star", "WR", 12.0), "bTE")   # owner, 11 Dec: a start, not a cover
         row = {"availability": {"status": "free_agent"}}
         waivers.apply_importance(row, imp)
-        self.assertEqual(row["importance"]["why"], "Better auto-sub for Smith than Etienne: 9.4 v 8.0, +0.5 this week.")
+        self.assertTrue(row["importance"]["why"].startswith("Starts now"), row["importance"]["why"])
         target = {"gain": 1.0, "importance": {**imp, "value_dollars": 3.0, "pts_over_lineup": 0.6}}
         self.assertTrue(waivers.plan_target(target))             # he can be the plan's claim
         # Owner, 11 Dec 2026: an add counts only if he plays. The class no longer gates the step (no
@@ -1178,7 +1181,8 @@ class WaiverCover(unittest.TestCase):
 
     def test_classes(self):
         wk = lambda **kw: {"week": 13, "starts": False, "p_start": 0.0, "gain": 0.5, **kw}  # noqa: E731
-        self.assertEqual(BV.classify([wk(cover={"for": "x"})], 13), "auto-sub")
+        self.assertEqual(BV.classify([wk(cover={"for": "x"})], 13), "bench")   # no "auto-sub" class (owner, 11 Dec)
+        self.assertNotIn("auto-sub", BV.CLASSES)
         self.assertEqual(BV.classify([wk(starts=True, cover={"for": "x"})], 13), "starter now")
         self.assertEqual(BV.classify([wk()], 13), "bench")
 
