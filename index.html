@@ -1942,7 +1942,7 @@ function addsCard(w) {
     const wkDoubt = x.in_doubt !== undefined ? x.in_doubt === true
       : inDoubt({ injury: x.injury ? { status: x.injury } : null, p_play: x.this_week_p_play, kickoff_utc: x.kickoff_utc });
     const played = r.gone || x.this_week_played === true;     // the build's clock or the viewer's
-    const tiles = [played ? ["–", "Kicked off"] : [n1(wkDoubt && isNum(x.this_week_healthy) ? x.this_week_healthy : x.this_week) + (wkDoubt ? AST : ""), "This week"], [n1(x.ros), "Rest of season/wk"]].concat(r.kdef ? [] : [[n1(x.playoff_avg), "Playoff avg"], [pct(x.share_l4), "Target share L4"]]);
+    const tiles = [played ? ["–", "Kicked off"] : [n1(wkDoubt && isNum(x.this_week_healthy) ? x.this_week_healthy : x.this_week) + (wkDoubt ? AST : ""), "This week"], [n1(x.ros), "Rest of season/wk"]].concat(r.kdef ? [] : [[n1(x.playoff_avg), "Playoff avg"]].concat(x.pos === "QB" ? [] : [[pct(x.share_l4), "Target share L4"]]));
     return `<details class="row rank" data-pid="${esc(r.id)}"><summary><span class="rk">${i + 1}</span>
         <span class="who"><span class="nm"><span class="n">${esc(r.name)}</span>${x.injury ? chip(esc(x.injury), "warn") : ""}${x.replacement ? chip("Injury fill-in", "warn") : ""}${keepChip(x.keeper)}</span>
           <span class="meta">${esc(r.pos)} ${esc(r.team || "")} · <b style="color:var(--good)">${plus(r.gain)}${r.unit}</b> · ${esc(r.run)}</span></span>

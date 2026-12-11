@@ -230,6 +230,16 @@ class Page(unittest.TestCase):
                 raise RuntimeError("Node + Playwright are required for the page smoke test")
             raise unittest.SkipTest("Node + Playwright not installed")
 
+    def test_a_free_agent_qb_renders_in_best_adds_and_your_moves(self):
+        """BACKLOG M4: a free-agent QB as the top Best adds row and the plan's step (my QB ruled out
+        for good). The smoke rules hold (44px, 140 characters, no "slot", schedule tags) and the row
+        shows no receiver-only tile."""
+        import test_waivers_qb as TQ
+        b = TQ.board(my_out=True, full=True)
+        self.assertEqual(b["waivers"]["targets"][0]["pos"], "QB")
+        self.assertEqual(b["waivers"]["plan"]["steps"][0]["add"]["pos"], "QB")
+        self.render(b, "fa-qb")
+
     @staticmethod
     def as_built(board: dict, stamp: bool = True) -> dict:
         """The build's last word on each player (model.stamp_in_doubt: players[].in_doubt from

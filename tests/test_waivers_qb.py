@@ -32,7 +32,7 @@ def flat(v, wk, first=None):
 POOL_QBS = {"26": 9.0, "27": 8.0, "28": 7.0}   # the rest of the waiver QBs: the 4th best is 7
 
 
-def board(my_qb=20.0, fa_qb=18.0, my_out=False, fa_valued=True, my_backup=None):
+def board(my_qb=20.0, fa_qb=18.0, my_out=False, fa_valued=True, my_backup=None, full=False):
     """The fixture board's waivers with a free-agent QB. my_qb: my QB's points a week (0 this week
     and later weeks while my_out: ruled out, no return in sight); fa_qb: the free agent's.
     my_backup: points a week of a second QB of mine on the bench ("25"), or None."""
@@ -88,7 +88,7 @@ def board(my_qb=20.0, fa_qb=18.0, my_out=False, fa_valued=True, my_backup=None):
             inp.sleeper_players[MY_QB].update(injury_status="IR", injury_body_part="Knee")
         b = model.build_board(inp)
     assert not [x for x in inp.warnings if "Bid importance unavailable" in x], inp.warnings
-    return b["waivers"]
+    return b if full else b["waivers"]
 
 
 def row(w, pid=FA_QB):
