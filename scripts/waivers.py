@@ -2544,9 +2544,11 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                    and not p.get("matrix") for p in players)
     qb_slots = [s for s in slots if "QB" in LU.eligible(s)]
     my_qb_weeks = [e["weekly"] for p, e in zip(players, my_lineup) if p["pos"] == "QB" and not p.get("on_ir")]
-    my_qb_doubt = any(p["pos"] == "QB" and p["id"] in lineup_ids
-                      and (p.get("in_doubt") or AV.in_doubt((p.get("injury") or {}).get("status"), p.get("p_play")))
-                      for p in players)
+    # My starting QB in doubt and still to play (doubt_plays' own test: model.player_in_doubt, not
+    # kicked off, not on bye; review S4, 11 Dec 2026): his bench cover is a starter (R5 below).
+    import model as _md
+    my_qb_doubt = any(p["pos"] == "QB" and p["id"] in lineup_ids and p["id"] not in played_ids
+                      and not p.get("bye") and _md.player_in_doubt(p) for p in players)
 
 
     def job_ok(pos, this_week, add, first) -> bool:

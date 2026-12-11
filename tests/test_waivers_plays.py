@@ -374,6 +374,21 @@ class QuestionableLineReview2(unittest.TestCase):
         self.assertLessEqual(len(line), 140)
 
 
+class MyQbDoubt(unittest.TestCase):
+    def test_s4_a_kicked_off_qb_in_doubt_makes_no_backup_a_starter(self):
+        """my_qb_doubt reads doubt_plays' test (model.player_in_doubt, still to play, not on bye): my QB
+        at 35% to play whose game has kicked off is past doubt, so my backup QB ("25", 5 a week: under the
+        banked QB in DropCost's lineup) is no starter (R5); before kickoff he is the cover."""
+        def backup(w):
+            return [d.get("starter") for d in w["drop_candidates"] if d["player_id"] == "25"]
+        with with_chances({MY_QB: 0.35}):
+            pre = board(my_qb=20.0, fa_qb=14.0, max_subs=2, my_backup=5.0, statuses=HEALTHY)
+        with with_chances({MY_QB: 0.35}, locked={MY_QB}):
+            post = board(my_qb=20.0, fa_qb=14.0, max_subs=2, my_backup=5.0, statuses=HEALTHY)
+        self.assertEqual(backup(pre), [True])
+        self.assertEqual(backup(post), [False])
+
+
 class FullSimsOnlyForListedRows(unittest.TestCase):
     def test_unlisted_rows_take_no_full_simulation_when_few_are_listed(self):
         """R4b: fewer than TARGET_ROWS rows list, and the cut binds (QUICK_ROWS 4, IMPORTANCE_ROWS 2).
