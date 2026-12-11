@@ -1104,17 +1104,40 @@ class Page(unittest.TestCase):
             self.assertEqual(out.returncode, 0, out.stderr or out.stdout)
 
     def test_every_importance_class_has_a_label(self):
-        """Waivers: the class "auto-sub" reads "Auto-sub" on its chip; a class the page has no label
-        for fails the smoke test (the chip would show the build's raw word)."""
+        """Waivers: the class "starter soon" reads "Starts soon" on its chip (was "auto-sub", a class gone
+        since the owner's 11 Dec 2026 rule: a starter in doubt is no waiver need); a class the page has no
+        label for fails the smoke test (the chip would show the build's raw word), "auto-sub" included."""
         b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         imp = b["waivers"]["targets"][0]["importance"]
+        imp["class"], imp["why"] = "starter soon", "Starts soon · W14"
+        for st in b["waivers"]["plan"]["steps"]:
+            if (st.get("importance") or {}).get("why", "").startswith("Starts now"):
+                st["importance"] = {**st["importance"], "class": "starter soon", "why": "Starts soon · W14"}
+        self.render(b, "importance label", {"noLeague": True, "text": {"#waivers .chips": ["Starts soon"]}, "notext": {"#waivers .chips": ["starter soon"]}})
         imp["class"] = "auto-sub"
-        self.render(b, "importance label", {"noLeague": True, "text": {"#waivers .chips": ["Auto-sub"]}, "notext": {"#waivers .chips": ["auto-sub"]}})
+        self.assertNotEqual(self.run_smoke(b, "importance label (auto-sub gone)", {"noLeague": True}).returncode, 0)
         imp["class"] = "mystery"
         out = self.run_smoke(b, "importance label (missing)", {"noLeague": True})
         self.assertNotEqual(out.returncode, 0)
         self.assertIn('importance class "mystery" has no label', out.stderr + out.stdout)
+
+    def test_the_questionable_line_sits_last_in_waivers(self):
+        """Owner, 11 Dec 2026: one line at the end of Waivers names my starters in doubt
+        (waivers.questionable_line). The fixture's Questionable WR "6" gives it; it is the view's last
+        element, within 140 characters, and survives display.public_board."""
+        import display
+        b = build_board(fixtures.inputs())
+        line = b["waivers"].get("questionable_line")
+        self.assertTrue(line and line.startswith("Questionable: Foxtrot"), line)
+        self.assertLessEqual(len(line), 140)
+        pub = display.public_board(b)
+        self.assertEqual(pub["waivers"]["questionable_line"], line)
+        pub["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.render(pub, "questionable line", {"noLeague": True, "count": {"#waivers > #questionable:last-child": 1},
+                                                "text": {"#waivers > #questionable:last-child": [line]}})
+        b["waivers"].pop("questionable_line")
+        self.render(b, "no questionable line", {"noLeague": True, "notext": {"#waivers": ["Questionable:"]}})
 
     # ---- Schedule tags (board.sched): a later week's opponent and its rank against his position ----
     # Owner, 1 Dec 2026: "upcoming schedule makes me think Okonkwo can be dropped next week instead of

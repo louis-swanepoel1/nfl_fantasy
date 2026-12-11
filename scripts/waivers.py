@@ -3114,7 +3114,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         inp.warnings.append(f"Bid importance unavailable for {len(imp_errors)} players ({imp_errors[0]})")
     try:   # display only: my starters in doubt, one line at the end of Waivers (owner, 11 Dec 2026)
         import model as _model
-        doubts = [{"name": p["name"], "p_play": p.get("p_play"), "kickoff": p.get("kickoff_utc"),
+        doubts = [{"name": p["name"], "p_play": _model._chance(p), "kickoff": p.get("kickoff_utc"),
                    "fits": LU.eligible(p["slot"]) if p.get("slot") in slots else (p["pos"],)}
                   for p in players if p["id"] in lineup_ids and p["id"] not in played_ids and not p.get("bye")
                   and _model.player_in_doubt(p)]
