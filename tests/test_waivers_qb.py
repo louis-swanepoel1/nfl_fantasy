@@ -394,6 +394,17 @@ class QBMarginBar(unittest.TestCase):
         self.assertAlmostEqual(r["gain"], r["importance"]["pts_over_lineup"] / per_week(w), delta=0.01)
         self.assertIsNone(row(board(my_qb=17.0, fa_qb=18.0, my_weeks={10: 15.5})))
 
+    def test_my_qb_ruled_out_this_week_only_gives_a_this_week_row(self):
+        """My QB (20) ruled out this week only, the free agent 18: a hole this week alone, so job_ok asks
+        him on this week's hole (no later week qualifies) and the row's gain is this week's."""
+        seen = []
+        w = board(my_qb=20.0, fa_qb=18.0, my_weeks={fixtures.WEEK: 0.0}, statuses={MY_QB: "Out"}, spy=seen)
+        self.assertIn(FA_QB, [pid for pid, _ in seen])
+        r = row(w)
+        self.assertIsNotNone(r, [t["player_id"] for t in w["targets"]])
+        self.assertEqual(list(gains(r)), [fixtures.WEEK])
+        self.assertGreaterEqual(r["gain"], waivers.MIN_GAIN)
+
     def test_my_qbs_bye_gives_a_cover_row(self):
         """1.0 better every week, my QB on bye in Week 16: a cover row on Week 16 alone (0.57 a week)."""
         w = board(my_qb=17.0, fa_qb=18.0, my_weeks={16: None})
