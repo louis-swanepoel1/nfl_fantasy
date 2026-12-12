@@ -2009,19 +2009,46 @@ def worth_adding(r: dict, imp: dict) -> bool:
     return is_free_add(r) or (imp["value_dollars"] >= 1 and imp.get("verdict") != "skip")
 
 
-QB_SCREEN_SLACK = 2.0     # job_ok: a free-agent QB this close to my QB this week (points) is simulated
-QB_SCREEN_SHARE = 0.15    # ...or this share of my QB's points, whichever is wider
+QB_BEAT_MARGIN = 2.0      # a free-agent QB's week counts only when he beats my starting QB by this (owner, 12 Dec 2026)
+
+
+def qb_margin_weeks(dc: "DropCost", add: tuple, first: int) -> set[int] | None:
+    """The weeks from `first` a free-agent QB may count in (owner, 12 Dec 2026, "Bigger bar for QB": a
+    QB must beat my starter by a clear margin or cover a bye or a certain absence). My starting QB is
+    the QB of mine in DropCost's best lineup most weeks (then most points, then id). A week counts when
+    he (a) fills a hole: my starter has no value that week on DropCost's priced basis (a bye; a certain
+    absence: chance 0, reserve list, long absence; a later week under PLAYS_P: later_if_plays), or
+    (b) the pickup's weekly number beats my starter's by QB_BEAT_MARGIN or more on that same basis.
+    None (no margin rule) when a QB spot is shared with other positions (superflex). add: (pos, {week:
+    points}), DropCost's weeks (this week too when DropCost holds it)."""
+    if any(s_ != "QB" for s_ in dc.slots if "QB" in LU.eligible(s_)):
+        return None
+    weeks = [w for w in dc.all_weeks if w >= first]
+    aw = {int(w): v for w, v in (add[1] or {}).items() if v is not None}
+    mine = sorted(i for i, p in dc.pos.items() if p == "QB")
+    if not mine:
+        return set(weeks)
+    starter = max(mine, key=lambda i: (sum(i in dc.lineups[w] for w in dc.all_weeks),
+                                       sum(dc.val.get(i, {}).values()), i))
+    sv = dc.val.get(starter, {})
+    return {w for w in weeks if not sv.get(w) or (aw.get(w) or 0.0) - sv[w] >= QB_BEAT_MARGIN}
 
 
 def plays_for_me(r: dict) -> bool:
     """A row (any position) stays a target only when the weeks he'd be in my best lineup add MIN_GAIN+
-    lineup points (owner, 11 Dec 2026: "Moves only improve the team if a player plays"):
-    pts_over_lineup, which is this week's planner gain (a start or a better auto-sub) plus each later
-    week's start_week_gain (a bye, a certain absence, a starter beaten on the priced weekly values),
-    net of the drop, weighted as bid_value weights every row. Simulated injury cover counts nothing,
-    so there is no class gate and no cliff. Without importance, no row."""
+    lineup points a weighted week (owner, 11 Dec 2026: "Moves only improve the team if a player
+    plays"; 12 Dec 2026: the bar is the row's own "/wk"): gain_wk, the importance block's
+    pts_over_lineup (this week's planner gain plus each later week's start_week_gain: a bye, a
+    certain absence, a starter beaten on the priced weekly values, net of the drop, weighted as
+    bid_value weights every row) over the weighted weeks from his first, the very number the row
+    shows as "gain". A QB's weeks are only those qb_margin_weeks allows. Simulated injury cover counts
+    nothing, so there is no class gate and no cliff. Without importance, no row. A block without
+    gain_wk (a library call) reads its pts_over_lineup."""
     imp = r.get("importance")
-    return bool(imp) and (imp.get("pts_over_lineup") or 0.0) >= MIN_GAIN
+    if not imp:
+        return False
+    g = imp.get("gain_wk")
+    return (g if g is not None else (imp.get("pts_over_lineup") or 0.0)) >= MIN_GAIN
 
 
 def start_week_gain(dc: "DropCost", drop_id: str | None, add: tuple, first: int) -> dict[int, float]:
@@ -2031,8 +2058,14 @@ def start_week_gain(dc: "DropCost", drop_id: str | None, add: tuple, first: int)
     cards' and pickups' weeks; a bye or a certain absence is a 0 week there), each spot floored at the
     4th-best free agent; unweighted (bid_value.importance weights them). A week he'd sit and the drop
     isn't missed is left out (0): no simulated injury depth. This week is the planner's
-    (bid_value.lineup_impact's this_week: a start or a better auto-sub)."""
-    return {w: round(-v, 2) for w, v in dc.weekly_loss(drop_id, add).items() if w >= first}
+    (bid_value.lineup_impact's this_week: a start or a better auto-sub).
+    A QB pickup (owner, 12 Dec 2026) gains only in the weeks qb_margin_weeks allows (a hole of my
+    starting QB's, or beating him by QB_BEAT_MARGIN+); any other week counts 0 (a loss stays)."""
+    out = {w: round(-v, 2) for w, v in dc.weekly_loss(drop_id, add).items() if w >= first}
+    ok = qb_margin_weeks(dc, add, first) if add[0] == "QB" else None
+    if ok is not None:
+        out = {w: (v if w in ok else min(v, 0.0)) for w, v in out.items()}
+    return out
 
 
 def plan_top(rows: list[dict], imp_of=None) -> dict | None:
@@ -2568,7 +2601,6 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     qb_blind = any(p["pos"] == "QB" and p["id"] in lineup_ids and not (p.get("ros") or {}).get("value")
                    and not p.get("matrix") for p in players)
     qb_slots = [s for s in slots if "QB" in LU.eligible(s)]
-    my_qb_weeks = [e["weekly"] for p, e in zip(players, my_lineup) if p["pos"] == "QB" and not p.get("on_ir")]
     # My starting QB in doubt and still to play (doubt_plays' own test: model.player_in_doubt, not
     # kicked off, not on bye; review S4, 11 Dec 2026): his bench cover is a starter (R5 below).
     import model as _md
@@ -2582,24 +2614,26 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         plays_for_me would list: his points come only from a week he'd be in my best lineup, so he
         passes when (this week) DropCost's this-week lineup gains with him in it (a starter of mine in
         doubt counts as playing, doubt_plays: covering him is no waiver need) (a QB also when within
-        QB_SCREEN_SLACK of the QB I'd start), or when (a later week) DropCost's lineup gains anything
-        with him in it, before any drop (start_week_gain's lineup, which a drop can only lower).
-        B1: no QB while an unvalued QB starts for me. With a QB slot shared with other positions
-        (superflex) a QB is always screened in."""
+        doubt counts as playing, doubt_plays: covering him is no waiver need), or when (a later week)
+        DropCost's lineup gains anything with him in it, before any drop (start_week_gain's lineup,
+        which a drop can only lower). A QB (owner, 12 Dec 2026) only in the weeks qb_margin_weeks
+        allows: none, no job; this week allowed (a hole, or my starter beaten by QB_BEAT_MARGIN+), a
+        job; a later week, as start_week_gain counts it (those weeks only). So it never drops a QB the
+        listing rule would list. B1: no QB while an unvalued QB starts for me. With a QB slot shared
+        with other positions (superflex) a QB is always screened in."""
         if pos == "QB":
             if qb_blind:
                 return False
             if any(s_ != "QB" for s_ in qb_slots):
                 return True
-        if first <= wk:
+            ok = qb_margin_weeks(dcost, add, first)
+            if not ok:
+                return False
+            if first <= wk and wk in ok and this_week is not None:
+                return True
+        elif first <= wk:
             if this_week is not None and dcost._best(wk, None, (pos, {wk: this_week}))[0] - dcost.base[wk] > 0:
                 return True
-            if pos == "QB" and this_week is not None:
-                n = len(qb_slots)
-                mine = sorted(((x.get(wk) or 0.0) for x in my_qb_weeks), reverse=True)
-                bar = mine[n - 1] if 0 < n <= len(mine) else 0.0
-                if this_week >= bar - max(QB_SCREEN_SLACK, QB_SCREEN_SHARE * bar):
-                    return True
         return any(v > 0 for v in start_week_gain(dcost, None, add, first).values())
     # This week is valued by the board's own planner on the roster after the move (WeekMoves, rule 8),
     # on doubt_plays' roster: a pickup counts this week only when he starts (a bye, a certain
@@ -2638,26 +2672,38 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         the same block without drawing 300 weeks for every player first."""
         if sims is None:
             sims = 0 if weeks is not None and all(w <= wk for w in weeks) else bid_value.N_SIMS
+        hold = False
+        if pos == "QB" and this_week is not None and (weeks is None or wk in weeks):
+            # Owner, 12 Dec 2026: a QB's this week counts only when it is a hole of my starter's or he
+            # beats him by QB_BEAT_MARGIN+ (qb_margin_weeks); else he counts 0 this week (no planner).
+            ok = qb_margin_weeks(dcost, (pos, {wk: this_week}), wk)
+            if ok is not None and wk not in ok:
+                this_week, hold = None, True
+        f_ = weeks[0] if weeks else wk
         try:
             kf = keeper_facts(kc, pid, sp) if pos in SKILL + ("QB",) else None
             fut = (kf or {}).get("gain") or 0.0
             sig = future_signal(sp, weekly, wk)
             trend = inp.signals.get("trending", {}).get(pid) or 0
             planned = None
-            if moves is not None and (weeks is None or wk in weeks):
+            if moves is not None and not hold and (weeks is None or wk in weeks):
                 def planned(cand, drop):
                     try:
                         return moves.move(pickup_player(ctx, inp, pid, pos, this_week, sp, wk), drop)
                     except Exception as e:  # noqa: BLE001  (the covers stand in for this row)
                         imp_errors.append(f"planner: {type(e).__name__}: {e}")
                         return None
-            return bid_value.importance(
+            q = bid_value.importance(
                 my_lineup, cand_entry(pid, pos, this_week, weekly, wk), drop_id, slots, wk, my_left, market,
                 playoff_prob=p_po, weeks=weeks, future_pts=fut, future_signal=sig, future_note=keeper_mark(kf),
                 hot=trend >= bid_value.HOT_ADDS,
                 contested=((pos_market.get(pos) or {}).get("contested") or {}).get("p75"), names=names_by_id,
                 replacement=repl or repl_levels, sims=sims, this_week=planned,
                 start_gain=start_gain)
+            # The row's "/wk" (owner, 12 Dec 2026: the listing bar): its points over the weighted weeks
+            # from his first, the one week_weights scale; plays_for_me and the row's gain read it.
+            q["gain_wk"] = q["pts_over_lineup"] / span(f_) if span(f_) else 0.0
+            return q
         except Exception as e:  # noqa: BLE001  (a row without importance keeps its market bid)
             imp_errors.append(f"{type(e).__name__}: {e}")
             return None
@@ -2974,7 +3020,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             f_ = args[r["player_id"]]["weeks"][0] if args[r["player_id"]].get("weeks") else wk
             ws = {x["week"]: x["gain"] for x in r["importance"]["weeks"]}
             later = {w: g for w, g in ws.items() if w > wk}
-            r["gain"] = round(r["importance"]["pts_over_lineup"] / span(f_), 2) if span(f_) else 0.0
+            r["gain"] = round(r["importance"]["gain_wk"], 2)
             r["gain_week"] = round(ws[wk], 1) if wk in ws else None
             r["gain_ros"] = round(weighted(later) / span(max(f_, wk + 1)), 2) if span(max(f_, wk + 1)) else 0.0
             r["this_week_only"] = not stakes_mod().future_value(r, wk)   # stakes' one test (review N4)

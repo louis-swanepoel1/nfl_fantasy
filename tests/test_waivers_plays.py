@@ -70,15 +70,41 @@ class NoDepthRows(unittest.TestCase):
 
 class CoverRows(unittest.TestCase):
     def test_a_bye_week_gives_a_cover_row_worth_that_week_times_the_weights(self):
-        """My FLEX back "7" on bye in Week 16: the free-agent back starts that week only."""
-        w = board(statuses=HEALTHY, skill=POOL_RB, values={**BASE, "7": {**flat(10.4, WK), 16: None}})
+        """My FLEX back "7" on bye in Week 16: the free-agent back starts that week only. Owner, 12 Dec
+        2026: the bar is the row's own "/wk", so the cover must be worth MIN_GAIN a weighted week (Week
+        5 to 17 here: 10 + 3 x 0.75 = 12.25 weighted weeks). Was "21" at 9 in Week 16 (4.6 points over
+        the bench, 0.29 a week): no row now; here he is 16 that week (about 10.8 points, 0.66 a week)."""
+        top = {**BASE, "7": {**flat(10.4, WK), 16: None}}
+        self.assertIsNone(row(board(statuses=HEALTHY, skill=POOL_RB, values=top), "21"))
+        w = board(statuses=HEALTHY, skill=POOL_RB, values={**top, "21": {**BASE["21"], 16: 16.0}})
         r = row(w, "21")
         self.assertIsNotNone(r, [t["player_id"] for t in w["targets"]])
         g = gains(r)
         self.assertEqual(list(g), [16], g)
-        self.assertGreater(g[16], 3.0)
+        self.assertGreater(g[16], 8.0)
         self.assertAlmostEqual(r["importance"]["pts_over_lineup"], weights(w)[16] * g[16], delta=0.06)
+        span = sum(weights(w).values())
+        self.assertAlmostEqual(r["gain"], weights(w)[16] * g[16] / span, delta=0.01)
+        self.assertGreaterEqual(r["gain"], waivers.MIN_GAIN)
         plays(self, r)
+
+    def test_the_per_week_bar_every_position(self):
+        """Owner, 12 Dec 2026: an RB/WR/TE is listed only when his row's own "/wk" (12.25 weighted weeks
+        here) is MIN_GAIN or more. "21" at 11.4 in Week 16 (my "7" on bye) covers 6.7 points, 0.41 a
+        week: no row, no plan step. At 14.3 he covers 9.1 points, 0.56 a week: listed."""
+        top = {**BASE, "7": {**flat(10.4, WK), 16: None}}
+        w = board(statuses=HEALTHY, skill=POOL_RB, values={**top, "21": {**BASE["21"], 16: 11.4}})
+        self.assertIsNone(row(w, "21"))
+        self.assertNotIn("21", [str((s.get("add") or {}).get("id")) for s in w["plan"]["steps"]])
+        with mock.patch.object(waivers, "MIN_GAIN", 0.05):      # the row's own number, bar lowered
+            low = row(board(statuses=HEALTHY, skill=POOL_RB, values={**top, "21": {**BASE["21"], 16: 11.4}}), "21")
+        self.assertTrue(0.35 < low["gain"] < waivers.MIN_GAIN, low["gain"])
+        w = board(statuses=HEALTHY, skill=POOL_RB, values={**top, "21": {**BASE["21"], 16: 14.3}})
+        r = row(w, "21")
+        self.assertIsNotNone(r)
+        self.assertTrue(8.5 < gains(r)[16] < 9.5, gains(r))
+        self.assertAlmostEqual(r["gain"], weights(w)[16] * gains(r)[16] / sum(weights(w).values()), delta=0.01)
+        self.assertGreaterEqual(r["gain"], waivers.MIN_GAIN)
 
     def test_a_certain_absence_gives_a_cover(self):
         """My FLEX back ruled out (chance 0 on the priced weeks) in Weeks 10 and 11: those weeks only."""
@@ -93,7 +119,10 @@ class CoverRows(unittest.TestCase):
         a starter in doubt is no waiver need). A certain absence still is: my FLEX back "7" ruled out
         this week only, so "21" starts this week. R6: his gain is this week's (gain_week), none later
         (gain_ros 0), so stakes.prune_plan reads him as a this-week-only move. Nobody is in doubt: no line."""
-        w = board(statuses={**HEALTHY, "7": "Out"}, skill=POOL_RB, values={**BASE, "7": {**flat(10.4, WK), WK: 0.0}})
+        # 12 Dec 2026: "21" at 9 covered 6.0 points (0.49 a weighted week, under the bar); at 12 this
+        # week he covers 9 (0.73 a week). Later weeks he still sits behind my lineup.
+        w = board(statuses={**HEALTHY, "7": "Out"}, skill=POOL_RB,
+                  values={**BASE, "7": {**flat(10.4, WK), WK: 0.0}, "21": {**BASE["21"], WK: 12.0}})
         r = row(w, "21")
         self.assertIsNotNone(r, [t["player_id"] for t in w["targets"]])
         self.assertGreater(r["gain_week"], 0)
@@ -137,10 +166,11 @@ class DropsByDropCostAlone(unittest.TestCase):
     def test_a_bye_cover_under_a_bench_players_ros_takes_that_drop(self):
         """My FLEX back "7" on bye in Week 16; my bench WR "9" (6 a week, ROS over the pickup's) is on
         bye in Weeks 14 and 16 too, so he never plays; "3" and "8" are possible keepers. The free-agent
-        back "21" (5 a week) covers Week 16, and his drop is "9", whose ROS is higher than his own."""
+        back "21" (4 a week, 16 in Week 16: a cover clearing the 12 Dec per-week bar; was 5 a week, 0.1 a
+        week) covers Week 16, and his drop is "9", whose ROS is higher than his own."""
         w = board(statuses=HEALTHY, skill=POOL_RB, keepers={"8", "3"},
                   values={**BASE, "7": {**flat(10.4, WK), 16: None}, "9": {**flat(6.0, WK), 14: None, 16: None},
-                          "21": {**flat(5.0, WK), 14: None}})
+                          "21": {**flat(4.0, WK), 14: None, 16: 16.0}})
         r = row(w, "21")
         self.assertIsNotNone(r)
         self.assertEqual(r["drop"]["player_id"], "9")
@@ -247,8 +277,8 @@ class TheDoubtScreen(unittest.TestCase):
         is no waiver need. My QB 80% to play with auto-subs on and the QB-only slack off: the waiver QBs
         (14 and under, my QB 20 healthy) beat no lineup week, so none is even asked, and none is a row."""
         jobs = []
-        with mock.patch.multiple(waivers, QB_SCREEN_SLACK=0.0, QB_SCREEN_SHARE=0.0):
-            w = board(my_qb=20.0, fa_qb=14.0, doubt=0.8, max_subs=2, spy=jobs, statuses=HEALTHY)
+        # (12 Dec 2026: the QB-only slack is gone; job_ok asks a QB only in qb_margin_weeks' weeks)
+        w = board(my_qb=20.0, fa_qb=14.0, doubt=0.8, max_subs=2, spy=jobs, statuses=HEALTHY)
         self.assertEqual([pid for pid, pos in jobs if pos == "QB"], [])
         self.assertEqual([r["player_id"] for r in w["targets"] if r["pos"] == "QB"], [])
 
@@ -300,8 +330,7 @@ class QuestionableLine(unittest.TestCase):
         w = board(my_qb=20.0, fa_qb=14.0, doubt=0.35, max_subs=0, statuses=HEALTHY)
         self.assertEqual([r["player_id"] for r in w["targets"] if r["pos"] == "QB"], [])
         jobs = []
-        with mock.patch.multiple(waivers, QB_SCREEN_SLACK=0.0, QB_SCREEN_SHARE=0.0):
-            board(my_qb=20.0, fa_qb=14.0, doubt=0.35, max_subs=2, spy=jobs, statuses=HEALTHY)
+        board(my_qb=20.0, fa_qb=14.0, doubt=0.35, max_subs=2, spy=jobs, statuses=HEALTHY)
         self.assertEqual([pid for pid, pos in jobs if pos == "QB"], [])
 
     def test_a_free_agent_past_kickoff_is_no_add(self):

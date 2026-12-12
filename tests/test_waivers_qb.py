@@ -294,7 +294,10 @@ class QBJobsBeforeTheCut(unittest.TestCase):
         self.assertTrue(any(x[-1] for x in strip(base)), "the cut must bind")
         self.assertEqual(strip(w), strip(base))
         self.assertEqual(w["plan"]["steps"], base["plan"]["steps"])
-        self.assertEqual({pid for pid, pos in seen if pos == "QB"}, set(close))
+        # Owner, 12 Dec 2026 (QB margin bar): the three close QBs (18.5-19.5 against my healthy 20) fill
+        # no hole and beat him by under QB_BEAT_MARGIN in every week, so job_ok asks none of them (was:
+        # the three were simulated, then dropped).
+        self.assertEqual({pid for pid, pos in seen if pos == "QB"}, set())
         self.assertEqual([t for t in w["targets"] if t["pos"] == "QB"], [])
 
     def test_a_qb_who_starts_only_in_later_weeks_is_screened_in(self):
@@ -326,6 +329,78 @@ class QBRaisesLineup(unittest.TestCase):
         self.assertTrue(waivers.plays_for_me(imp("starter soon", 1.0)))
         self.assertTrue(waivers.plays_for_me(imp("bench", 0.6)))      # no class cliff
         self.assertFalse(waivers.plays_for_me(imp("future", 0.0)))    # keeper value only
+
+    def test_the_bar_is_the_rows_own_per_week_gain(self):
+        """Owner, 12 Dec 2026: the listing bar is the row's "/wk" (gain_wk, the number the row shows as
+        gain), not the total: 6 points over 12 weighted weeks (0.5) lists, 5 (0.41) doesn't."""
+        imp = lambda pts, g: {"importance": {"class": "starter soon", "pts_over_lineup": pts, "gain_wk": g}}  # noqa: E731
+        self.assertFalse(waivers.plays_for_me(imp(5.0, 0.41)))
+        self.assertTrue(waivers.plays_for_me(imp(6.0, waivers.MIN_GAIN)))
+        self.assertFalse(waivers.plays_for_me(imp(6.0, waivers.MIN_GAIN - 0.01)))
+
+
+class QBMarginBar(unittest.TestCase):
+    """Owner, 12 Dec 2026, "Bigger bar for QB": a free-agent QB counts only in a week he fills a hole
+    (my starting QB's bye or certain absence, or under PLAYS_P by our model) or beats my starting QB by
+    QB_BEAT_MARGIN (2.0) or more, on DropCost's priced weekly numbers; any other week counts 0. He must
+    also clear the per-week bar (MIN_GAIN a weighted week, the row's own "gain")."""
+
+    def dc(self, mine, back=None):
+        cards = [{"id": "q", "pos": "QB", "ros": {"weekly": mine, "p_back": back or {}}},
+                 {"id": "r", "pos": "RB", "ros": {"weekly": {w: 10.0 for w in range(14, 18)}}}]
+        return waivers.DropCost(["QB", "RB"], cards, 13)
+
+    def test_unit_only_the_margin_week_counts(self):
+        """My QB 17 a week, 15.5 in Week 15; the free agent 18 a week: only Week 15 (2.5 over him)
+        counts, at its full 2.5; the 1.0 weeks count 0. Without the bar every week would count."""
+        dc, add = self.dc({14: 17.0, 15: 15.5, 16: 17.0, 17: 17.0}), ("QB", {w: 18.0 for w in range(14, 18)})
+        self.assertEqual(waivers.qb_margin_weeks(dc, add, 14), {15})
+        self.assertEqual({w: v for w, v in waivers.start_week_gain(dc, None, add, 14).items() if v}, {15: 2.5})
+        with mock.patch.object(waivers, "QB_BEAT_MARGIN", 0.0):
+            self.assertEqual(waivers.start_week_gain(dc, None, add, 14), {14: 1.0, 15: 2.5, 16: 1.0, 17: 1.0})
+        # an RB pickup is never held to the QB bar
+        self.assertEqual(waivers.start_week_gain(dc, None, ("RB", {w: 11.0 for w in range(14, 18)}), 14),
+                         {w: 1.0 for w in range(14, 18)})
+
+    def test_unit_holes_count(self):
+        """My QB's bye (Week 16), a certain absence (0 in Week 17) and a week our model has him under
+        PLAYS_P (Week 15, 30% back): holes, so those weeks count whatever the margin."""
+        dc = self.dc({14: 17.0, 15: 5.1, 16: None, 17: 0.0}, back={15: 0.3})
+        add = ("QB", {w: 18.0 for w in range(14, 18)})
+        self.assertEqual(waivers.qb_margin_weeks(dc, add, 14), {15, 16, 17})
+        self.assertEqual(sorted(w for w, v in waivers.start_week_gain(dc, None, add, 14).items() if v), [15, 16, 17])
+
+    def test_unit_superflex_has_no_qb_bar(self):
+        cards = [{"id": "q", "pos": "QB", "ros": {"weekly": {w: 17.0 for w in range(14, 18)}}}]
+        dc = waivers.DropCost(["QB", "SUPER_FLEX"], cards, 13)
+        self.assertIsNone(waivers.qb_margin_weeks(dc, ("QB", {14: 18.0}), 14))
+
+    def test_one_point_better_every_week_is_no_row_and_no_job(self):
+        seen = []
+        w = board(my_qb=17.0, fa_qb=18.0, spy=seen)
+        self.assertIsNone(row(w))
+        self.assertNotIn(FA_QB, [pid for pid, _ in seen])       # job_ok skips a QB who can't qualify
+        self.assertNotIn("QB", [(s.get("add") or {}).get("pos") for s in w["plan"]["steps"]])
+
+    def test_a_big_margin_week_counts_alone(self):
+        """1.0 better every week, my QB 8 in Week 10: only Week 10 counts (0.59 a weighted week here).
+        A single 2.5-point week (unit test above) clears the margin but not the per-week bar on this
+        board (about 0.18 a week over 12.25 weighted weeks), so it is no row."""
+        w = board(my_qb=17.0, fa_qb=18.0, my_weeks={10: 8.0})
+        r = row(w)
+        self.assertIsNotNone(r)
+        self.assertEqual(list(gains(r)), [10])
+        self.assertGreaterEqual(r["gain"], waivers.MIN_GAIN)
+        self.assertAlmostEqual(r["gain"], r["importance"]["pts_over_lineup"] / per_week(w), delta=0.01)
+        self.assertIsNone(row(board(my_qb=17.0, fa_qb=18.0, my_weeks={10: 15.5})))
+
+    def test_my_qbs_bye_gives_a_cover_row(self):
+        """1.0 better every week, my QB on bye in Week 16: a cover row on Week 16 alone (0.57 a week)."""
+        w = board(my_qb=17.0, fa_qb=18.0, my_weeks={16: None})
+        r = row(w)
+        self.assertIsNotNone(r)
+        self.assertEqual(list(gains(r)), [16])
+        self.assertGreaterEqual(r["gain"], waivers.MIN_GAIN)
 
 
 def gains(r):
@@ -362,17 +437,20 @@ class CountStartWeeks(unittest.TestCase):
         self.assertLessEqual(imp["suggested"], max(imp["value_dollars"], 0))
 
     def test_a_one_week_dip_adds_only_that_weeks_gain(self):
-        """My QB 20 a week but 10 in Week 9: the free agent at 18 adds his Week 9 edge and nothing else."""
-        w = board(my_weeks={9: 10.0})
+        """My QB 20 a week but 6 in Week 9: the free agent at 18 adds his Week 9 edge and nothing else.
+        Was a dip to 10 (5.4 points, 0.44 a weighted week): under the owner's 12 Dec bar (the row's own
+        "/wk" >= MIN_GAIN) that is no row, so the dip is deeper here."""
+        w = board(my_weeks={9: 6.0})
         r = row(w)
         self.assertIsNotNone(r)
         self.assertEqual(list(gains(r)), [9])
-        self.assertTrue(0 < gains(r)[9] <= 8.0, gains(r))
+        self.assertTrue(0 < gains(r)[9] <= 12.0, gains(r))
         self.assertAlmostEqual(r["importance"]["pts_over_lineup"], gains(r)[9], delta=0.06)
         self.check_one_number(r, w)
-        # under 0.5 a week on average, but a plan step: the start week's points decide (gain_ok)
-        self.assertLess(r["gain"], waivers.MIN_GAIN)
+        self.assertGreaterEqual(r["gain"], waivers.MIN_GAIN)
         self.assertTrue(waivers.plan_target(r))
+        # the 10-point dip: 0.44 a weighted week, no row (owner, 12 Dec 2026)
+        self.assertIsNone(row(board(my_weeks={9: 10.0})))
 
     def test_my_qb_on_bye_in_week_16_gives_that_week_times_1_5(self):
         w = board(my_weeks={16: None})
@@ -392,8 +470,12 @@ class CountStartWeeks(unittest.TestCase):
     def test_the_drops_cost_is_netted(self):
         """The same bye, with WR "3" (the free drop) a possible keeper: the QB's drop now costs lineup
         points, and his start-week gain is net of them."""
-        wc = board(my_weeks={16: None}, keepers={"3"})
-        free, costly = row(board(my_weeks={16: None})), row(wc)
+        # The netted row is worth 0.9 points (0.07 a weighted week): under the 12 Dec per-week bar it is
+        # no row, so the netting is read with the bar lowered (MIN_GAIN is the bar plays_for_me reads).
+        self.assertIsNone(row(board(my_weeks={16: None}, keepers={"3"})))
+        with mock.patch.object(waivers, "MIN_GAIN", 0.05):
+            wc = board(my_weeks={16: None}, keepers={"3"})
+            free, costly = row(board(my_weeks={16: None})), row(wc)
         self.assertNotEqual(costly["drop"]["player_id"], free["drop"]["player_id"])
         self.assertLess(costly["importance"]["pts_over_lineup"], free["importance"]["pts_over_lineup"] - 1.0)
         self.check_one_number(costly, wc)
