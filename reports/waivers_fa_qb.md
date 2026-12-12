@@ -569,3 +569,98 @@ only the one line at the end of Waivers.
 Tests: `test_waivers_plays` (`QuestionableLineReview2` 6, `MyQbDoubt`, `LaterWeekChance`, `ThisWeekOnly`;
 the five-starter and past-kickoff expectations now read "to play" per player and pass a status),
 `test_drop_rank.ReviewFixes2` (S1, S2). Gate (`--no-numpy`): 2752 tests OK. Page suite: 74 OK (2 skipped). Mutations R2-B1, S1, S2, S2b, S3, S4, N1, N4: 8 of 8 caught (N4 after its test raised stakes' constants out of reach).
+
+## QB margin bar (owner, 12 Dec)
+
+The question: "What should the bar for listing an add be?" The owner's answer (12 Dec 2026): "Bigger bar
+for QB". RB, WR and TE keep 0.5 a week. A QB must beat my starter by a clear margin (e.g. 2+ points in a
+week), or cover a bye or a certain absence. What prompted it: PR #84's live test
+(`tests/test_waivers.py` `test_bids_never_exceed_my_faab`, every target's `gain` ≥ `MIN_GAIN`) failed
+on the real league. A free-agent QB was listed at +0.41 a week because our model had him barely
+outscoring my starter in a few weeks. The gate was 0.5 start-week points *in total*; the row shows a
+*per weighted week* gain.
+
+### What changed (`scripts/waivers.py`)
+- **One per-week bar, every row.** `importance_for` stores `gain_wk`: the block's `pts_over_lineup`
+  divided by the weighted weeks from his first week (`span`, the one `bid_value.week_weights` table).
+  The row's `gain` is `round(gain_wk, 2)`, and `plays_for_me` lists a row only at `gain_wk` ≥
+  `MIN_GAIN`. That one gate runs in the importance cut (`kept`/`rank`), the full-sim top-up, the row
+  filter, `plan_top`/`plan_target` (through `gain_ok`) and the second look (`importance_usage` carries
+  `gain_wk`). So the row, its bid and the plan read the same number. A block without `gain_wk` (a
+  library call) still reads `pts_over_lineup`.
+- **QB: `qb_margin_weeks(dc, add, first)`, `QB_BEAT_MARGIN = 2.0`.** My starting QB is the QB of mine
+  in DropCost's best lineup in the most weeks (ties: more points, then id). A week counts when he has
+  no value there on DropCost's priced basis, or when the pickup's weekly number beats his by 2.0 or more
+  on that same basis. "No value" covers a bye, a certain absence (chance 0, the reserve list, a long
+  absence) and a later week our model puts under `PLAYS_P` (`later_if_plays`). With no QB of mine, every
+  week counts. With a QB spot shared with other positions (superflex), the rule is off (None).
+  - Later weeks: `start_week_gain` keeps a QB pickup's gain only in those weeks. Any other week counts
+    `min(v, 0)`, so a drop's cost still shows.
+  - This week: `importance_for` gives a QB whose this week doesn't qualify no this-week number and no
+    planner, so he counts 0 there (less any loss from the drop).
+  - He must also clear the per-week bar above.
+- **`job_ok` agrees.** For a QB (not blind, not superflex), it asks for a job only when
+  `qb_margin_weeks` returns some week. A qualifying this week is always screened in. A later week is
+  screened in when `start_week_gain` (already QB-filtered) gains there. So it never drops a QB the rule
+  would list, and it skips QBs that can't qualify. `QB_SCREEN_SLACK`/`QB_SCREEN_SHARE` and
+  `my_qb_weeks` are gone.
+
+### Numbers on the fixture (Week 5: 10 regular weeks + 3 × 0.75 = 12.25 weighted weeks)
+| case | gain | listed |
+|---|---|---|
+| QB 1.0 better than my healthy QB every week | 0 | no (and not even a job) |
+| QB 2.5 better in one week (DropCost unit) | that week only: 2.5 points, ~0.18/wk | counts, but under the bar |
+| QB 1.0 better + my QB 8 in Week 10 | Week 10 only, 7.25 pts → 0.59/wk | yes |
+| My QB's Week 16 bye, FA 1.0 better otherwise | Week 16 only, 9.32 × 0.75 → 0.57/wk | yes |
+| My QB ruled out this week only | this week only | yes |
+| RB bye cover, 6.66 pts in Week 16 | 0.41/wk | no |
+| RB bye cover, 9.11 pts in Week 16 | 0.56/wk | yes |
+
+### Existing expectations changed, with reasons
+These bye or absence covers no longer clear the per-week bar:
+- `test_waivers_plays.CoverRows.test_a_bye_week...`: "21" at 9 in Week 16 covered 4.62 points, 0.29/wk.
+  The test now asserts that case gives no row. Raised to 16, he covers ~10.8 points (0.66/wk) and is
+  listed.
+- `test_a_ruled_out_starter...`: a 6.0-point cover this week was 0.49/wk. "21" is now 12 this week (9
+  points, 0.73/wk).
+- `DropsByDropCostAlone.test_a_bye_cover_under...`: 5 a week gave ~0.1/wk. Now 4 a week and 16 in
+  Week 16, and his ROS is still under the drop's.
+- `fixtures.rb21_starts_once`: "21" was at 0.47/wk. "7" is now on bye too at wk+2, which gives 0.96/wk.
+  Used by `test_waiver_streams`, `test_waiver_rules` and `test_page`.
+- `test_waiver_streams...test_a_second_look_must_play_for_me`: 5 points in one week was 0.41/wk, now no
+  row (asserted). 7 points lists.
+- The certain-absence cover (Weeks 10 and 11, 0.75/wk) is unchanged.
+
+The QB rule changed these:
+- `test_waivers_qb.CountStartWeeks.test_a_one_week_dip...`: a dip to 10 was 0.44/wk; it was a plan step
+  under the 11 Dec total, but now gives no row (asserted). The dip is now to 6.
+- `test_the_drops_cost_is_netted`: the netted row is 0.9 points (0.07/wk), now no row (asserted). The
+  netting itself is read with `MIN_GAIN` patched to 0.05.
+- `QBJobsBeforeTheCut.test_many_waiver_qbs...`: the three close QBs (18.5–19.5 vs my 20) are no longer
+  simulated at all (they were simulated, then dropped).
+- `TheDoubtScreen` and `test_without_auto_subs...`: the `QB_SCREEN_*` patches were removed, because the
+  constants are gone and the screen is structural now.
+
+### Tests and results
+- New tests:
+  - `test_waivers_qb.QBMarginBar` (7): the 2.5-week unit, holes (bye, chance 0, under `PLAYS_P`),
+    superflex off, 1.0 better → no row and no job, the big-margin week alone, the this-week-only hole,
+    the bye cover.
+  - `QBRaisesLineup.test_the_bar_is_the_rows_own_per_week_gain`.
+  - `test_waivers_plays.CoverRows.test_the_per_week_bar_every_position` (0.41 → no row, 9.1-point cover
+    → 0.56/wk listed).
+- Gate (`--no-numpy`): 2782 tests OK. Page suite: OK (2 skipped).
+- Mutations: 10 of 10 caught:
+  - P1: total bar instead of per-week.
+  - P2: wrong span.
+  - P3: row gain is not the gate's number.
+  - Q1: margin 0.
+  - Q2: holes don't count.
+  - Q3: `start_week_gain` unfiltered.
+  - Q4: this week unfiltered.
+  - Q5: `job_ok` lets every QB in.
+  - Q6: `job_ok` drops a this-week-only hole. This was first missed; the this-week-only test was added
+    for it.
+  - Q7: QB bar on every position.
+- The live test is not run here (no network). It holds by construction: a listed row's `gain` is
+  `round(gain_wk, 2)` and the gate is `gain_wk` ≥ 0.5.
