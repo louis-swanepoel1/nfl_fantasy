@@ -1812,7 +1812,7 @@ function renderComing(C, by, F) {
 // ---- Waivers -------------------------------------------------------------
 // Every importance class the build writes has a label here (the smoke test fails on one without: the chip showed the raw word).
 // The words are bid_value.LABELS (the why's lead says the same; test_switch_board pins it).
-const IMP_LABEL = { "starter now": ["Starts now", "acc"], "starter soon": ["Starts soon", "acc"], "auto-sub": ["Auto-sub", ""], future: ["Future", ""], bench: ["Bench", "warn"] };
+const IMP_LABEL = { "starter now": ["Starts now", "acc"], "starter soon": ["Starts soon", "acc"], future: ["Future", ""], bench: ["Bench", "warn"] };
 const runShort = s => String(s || "").replace(/^(\w{3}) \d{1,2} \w{3} /, "$1 ");
 // After kickoff on the Waivers view (BACKLOG §6 P1; the same rule as This week's playedP): a player whose
 // game has kicked off since the build can't be added for this week, so no "free now" / "Add now" for him,
@@ -1942,7 +1942,7 @@ function addsCard(w) {
     const wkDoubt = x.in_doubt !== undefined ? x.in_doubt === true
       : inDoubt({ injury: x.injury ? { status: x.injury } : null, p_play: x.this_week_p_play, kickoff_utc: x.kickoff_utc });
     const played = r.gone || x.this_week_played === true;     // the build's clock or the viewer's
-    const tiles = [played ? ["–", "Kicked off"] : [n1(wkDoubt && isNum(x.this_week_healthy) ? x.this_week_healthy : x.this_week) + (wkDoubt ? AST : ""), "This week"], [n1(x.ros), "Rest of season/wk"]].concat(r.kdef ? [] : [[n1(x.playoff_avg), "Playoff avg"], [pct(x.share_l4), "Target share L4"]]);
+    const tiles = [played ? ["–", "Kicked off"] : [n1(wkDoubt && isNum(x.this_week_healthy) ? x.this_week_healthy : x.this_week) + (wkDoubt ? AST : ""), "This week"], [n1(x.ros), "Rest of season/wk"]].concat(r.kdef ? [] : [[n1(x.playoff_avg), "Playoff avg"]].concat(x.pos === "QB" ? [] : [[pct(x.share_l4), "Target share L4"]]));
     return `<details class="row rank" data-pid="${esc(r.id)}"><summary><span class="rk">${i + 1}</span>
         <span class="who"><span class="nm"><span class="n">${esc(r.name)}</span>${x.injury ? chip(esc(x.injury), "warn") : ""}${x.replacement ? chip("Injury fill-in", "warn") : ""}${keepChip(x.keeper)}</span>
           <span class="meta">${esc(r.pos)} ${esc(r.team || "")} · <b style="color:var(--good)">${plus(r.gain)}${r.unit}</b> · ${esc(r.run)}</span></span>
@@ -2157,7 +2157,10 @@ function renderWaivers(w, b) {
       <div class="meta">Usage model <b>${n1(x.usage_ros)}</b>/wk · blended ${n1(x.blended_ros)}/wk${isNum(x.carry_share) && x.carry_share > 0.05 ? ` · ${Math.round(x.carry_share * 100)}% of carries` : ""}</div>
       <div class="meta">On usage: ${x.usage_gain > 0 ? "+" : ""}${n1(x.usage_gain)}/wk over ${esc(x.drop)}${x.bid ? ` · bid ${money(x.bid.suggested)}` : ""}</div>${keepLine(x.keeper)}</div>`).join("")) : "";
   note("Waivers", "Second look: players our usage model (his role over his last four healthy games × team volume) rates above your weakest bench player while the full blend doesn't. In testing, the blend under-projects players back from an absence by about 1.3 points.");
-  el.innerHTML = addsCard(w) + moves + spikesCard(w) + stashCard(w) + second + demoted + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + drops + league + sched;
+  // My starters in doubt, one line at the end of Waivers (waivers.questionable_line; owner, 11 Dec 2026):
+  // a starter in doubt is no waiver need, so this line, not a row, speaks to him.
+  const ql = w.questionable_line ? `<p class="meta" id="questionable">${esc(w.questionable_line)}</p>` : "";
+  el.innerHTML = addsCard(w) + moves + spikesCard(w) + stashCard(w) + second + demoted + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + drops + league + sched + ql;
 }
 
 // ---- Wrap --------------------------------------------------------------

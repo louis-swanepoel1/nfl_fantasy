@@ -86,10 +86,13 @@ class InDoubtFlag(unittest.TestCase):
     week's chance), the page's and the smoke test's one source; display only."""
 
     def test_every_target_follows_the_shared_rule(self):
-        inp = fixtures.inputs()
-        inp.sleeper_players = copy.deepcopy(inp.sleeper_players)
-        inp.sleeper_players["20"]["injury_status"] = "Questionable"
-        w = model.build_board(inp)["waivers"]
+        # A healthy row beside him needs a week he'd play for me (owner, 11 Dec 2026): "21" covers a bye.
+        from test_waiver_streams import TargetsUseTheDropsRule
+        with TargetsUseTheDropsRule.rb21_starts_once():
+            inp = fixtures.inputs()
+            inp.sleeper_players = copy.deepcopy(inp.sleeper_players)
+            inp.sleeper_players["20"]["injury_status"] = "Questionable"
+            w = model.build_board(inp)["waivers"]
         self.assertTrue(w["targets"])
         for t in w["targets"]:
             self.assertIs(t["in_doubt"], AV.in_doubt(t.get("injury"), t.get("this_week_p_play")), t["name"])

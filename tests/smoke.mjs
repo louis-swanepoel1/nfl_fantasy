@@ -30,6 +30,7 @@ const [root, label = "board", expectJson = "{}"] = process.argv.slice(2);
 //     the suggestions fold to the first and "N more" only where they must; folded: what they must do; see firstScreen),
 //   "firstScreenOnly": true (run only that)}
 const expect = JSON.parse(expectJson);
+const qbRowsSeen = new Set();   // QB Best adds rows checked for the receiver-only tile (expect.qbRows)
 
 const types = { ".html": "text/html", ".json": "application/json" };
 const srv = http.createServer((req, res) => {
@@ -87,6 +88,13 @@ const shownSugg = x => {
   const a = x.after_kickoff ? { ...x, ...x.after_kickoff } : null;
   return a && a.text ? a : null;
 };
+// A view's suggestions as the page draws them (index.html renderSuggestions), before the cap of 3: while a week
+// is under way (wrap.live, a build flag) the Wrap drops its lines about the finished earlier week (WRAP_PAST),
+// then each item reads shownSugg. Every count of a view's suggestions reads this.
+const WRAP_PAST = new Set(["wrap_bench", "wrap_lesson"]);
+const viewSugg = (view, items) => (items || [])
+  .filter(x => !(view === "wrap" && board.wrap && board.wrap.live && x && WRAP_PAST.has(x.kind)))
+  .map(shownSugg).filter(Boolean);
 
 // Range bars shaded by likelihood (owner, 2 Dec 2026: "Colour on the bar indicating likelihood?"). Each bar
 // (.span > i, with its median tick b) is masked by a linear-gradient: strongest at the median's position
@@ -512,6 +520,15 @@ try {
             const ax = d ? `* ${ch}${typeof t.this_week_healthy === "number" ? `; ${t.this_week_healthy.toFixed(1)} is his healthy number` : ""}` : null;
             if (r.v.includes("*") && r.astx !== ax) fail.push(`${scheme}/waivers: ${r.name}'s starred row, opened, explains the asterisk as "${r.astx}", not "${ax}"`);
             if (!r.v.includes("*") && r.astx) fail.push(`${scheme}/waivers: ${r.name}'s row explains an asterisk it doesn't carry`);
+          }
+          // A QB row has no receiver-only tile (BACKLOG M4): no "Target share L4" (it would read "–").
+          const shares = await page.$$eval("#adds details.row", els => els.map(e => ({ pid: e.dataset.pid,
+            name: (e.querySelector(".n") || {}).textContent,
+            share: [...e.querySelectorAll(".rowbody .tile")].some(x => /Target share L4$/.test(x.textContent.trim())) })));
+          for (const r of shares) {
+            const t = TG[r.pid];
+            if (t && t.pos === "QB" && r.share) fail.push(`${scheme}/waivers: QB ${r.name}'s row shows a "Target share L4" tile`);
+            if (t && t.pos === "QB") qbRowsSeen.add(r.pid);
           }
         }
         if (!board.waivers) { if (!txt.includes("No waiver data")) fail.push(`${scheme}/waivers: no empty message`); }
@@ -1194,8 +1211,8 @@ try {
       }
       // Suggestions (board.suggestions): at most 3, 44px rows, none when empty.
       const key = view;
-      const sgTexts = ((board.suggestions || {})[key] || (key === "coming" ? (board.suggestions || {}).byes : null) || [])
-        .map(shownSugg).filter(Boolean).slice(0, 3).map(x => x.text);
+      const sgTexts = viewSugg(view, (board.suggestions || {})[key] || (key === "coming" ? (board.suggestions || {}).byes : null))
+        .slice(0, 3).map(x => x.text);
       const sg = sgTexts.length;
       const cardSel = `#${view} > #sugg-${view}`;
       const card = await page.$$eval(cardSel, els => els.map(e => ({ n: e.querySelectorAll("details.sg").length,
@@ -1303,6 +1320,7 @@ try {
   await browser.close();
   srv.close();
 }
+if (expect.qbRows && qbRowsSeen.size < expect.qbRows) fail.push(`waivers: ${qbRowsSeen.size} QB Best adds rows checked for the "Target share L4" tile, expected ${expect.qbRows}`);
 if (fail.length) {
   console.error(`smoke [${label}] FAILED:\n  ` + fail.join("\n  "));
   process.exit(1);

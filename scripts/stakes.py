@@ -313,10 +313,15 @@ def decided(board: dict) -> str | None:
     return "won" if m["win_prob"] >= 0.5 else "lost"
 
 
+LATER_MIN = 0.5      # later-week lineup points (unweighted) a move needs to be more than "this week only"
+LATER_ROS_MIN = 0.05  # or its rest of season a weighted week (gain_ros)
+
+
 def future_value(step: dict, week: int | None) -> bool:
-    """Does the move add anything after this week (rest of season, or a later week's start)?"""
+    """Does the move add anything after this week (rest of season, or a later week's start)? The one
+    test for "this week only": waivers' rows set this_week_only = not future_value (review N4)."""
     later = sum(g for w, g in weekly_gains(step, week).items() if w != week and g > 0)
-    return later >= 0.5 or (step.get("gain_ros") or 0.0) > 0.05
+    return later >= LATER_MIN or (step.get("gain_ros") or 0.0) > LATER_ROS_MIN
 
 
 def prune_plan(board: dict) -> None:

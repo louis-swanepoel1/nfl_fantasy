@@ -18,7 +18,7 @@ def main(s, w, out=None):
     exp, tm = TB.fit("RB", s, w, I=I)
     p = TB.write(exp, BM.model_path("RB", out or TB.MODELS))
     cols = set(exp["columns"])
-    g = json.dumps(exp.get("guards", {}))
+    g = json.dumps(((exp.get("guards") or {}).get("inputs") or {}).get("cols", {}))  # not `events`: column names only
     l2 = {c[0] if isinstance(c, list) else c: c for c in exp["members"]["L2"]["cols"]}
     l3 = {c[0] if isinstance(c, list) else c: c for c in exp["members"]["L3"]["cols"]}
     print(json.dumps({"path": str(p), "fit_s": tm, "penalty": exp["members"]["L2"]["fit"]["params"].get("penalty"),

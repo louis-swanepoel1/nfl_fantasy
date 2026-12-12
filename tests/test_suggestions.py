@@ -465,7 +465,7 @@ class Waivers(unittest.TestCase):
             out = SG.suggestions(b)["waivers"]
             self.assertIn(f"{lab.lower()}_{kind}", [x["kind"] for x in out])
             none = next(x for x in out if x["kind"] == "waivers_none")
-            self.assertEqual(none["text"], "No RB, WR or TE worth claiming")
+            self.assertEqual(none["text"], "No QB, RB, WR or TE worth claiming")
             self.assertTrue(none["why"].endswith(other + "."), none["why"])
             self.assertFalse(any("Nothing worth claiming" in t for t in texts(out)))
             self.assertNotIn("K and DEF hold", none["why"])

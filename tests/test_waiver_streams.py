@@ -281,27 +281,24 @@ class PlanTopRow(unittest.TestCase):
         p = self.plan([self.row("b", "Depth Back", "RB", "bench", 8.0, 2.9, pol=0.4)])
         self.assertEqual((p["steps"], p["best_unclaimed"]["short_of"]), ([], "he'd add only 0.4 lineup points"))
 
-    def test_k_and_def_moves_have_first_call_on_a_thin_bench(self):
-        """One droppable player: the stream takes him, and the bench-depth claim says why it is not made.
-        A claim that would start keeps the first call it always had."""
+    def test_a_row_that_plays_is_the_step_and_keeps_its_drop(self):
+        """11 Dec 2026 ("an add counts only if he plays for me"): there is no bench-depth step after the
+        K/DEF moves. A row in the plan plays for me (waivers.plays_for_me), so he is the skill step and
+        takes his drop first, whatever his class; the stream takes another drop or none. (Before: a
+        "bench" row was a $1 depth claim made after the K/DEF moves, which had first call on the drop.)"""
         depth = self.row("b", "Depth Back", "RB", "bench", 2.1, 2.9)
         p = self.plan([depth], stream=True)
-        self.assertEqual([(s["add"]["name"], s["drop"]["name"]) for s in p["steps"] if s["fallback_of"] is None],
-                         [("Washington", "Spare End")])
-        self.assertTrue(any("Depth Back (bench depth" in x and "Spare End is the drop for Washington" in x for x in p["skipped"]))
-        # a second droppable player: the stream moves to him, and the depth claim keeps its drop, after the stream
+        self.assertEqual([(s["add"]["name"], s["drop"]["name"]) for s in p["steps"] if s["fallback_of"] is None][0],
+                         ("Depth Back", "Spare End"))
+        self.assertNotIn(("Washington", "Spare End"),
+                         [(s["add"]["name"], s["drop"]["name"]) for s in p["steps"] if s["fallback_of"] is None])
         two = [{"player_id": "12", "name": "Spare End", "pos": "TE", "ros": 6.0, "starter": False},
                {"player_id": "13", "name": "Spare Back", "pos": "RB", "ros": 7.0, "starter": False}]
         p = self.plan([depth], drops=two, stream=True)
         self.assertEqual([(s["add"]["name"], s["drop"]["name"]) for s in p["steps"] if s["fallback_of"] is None],
-                         [("Washington", "Spare Back"), ("Depth Back", "Spare End")])
+                         [("Depth Back", "Spare End"), ("Washington", "Spare Back")])
         self.assertEqual([s["order"] for s in p["steps"]], list(range(1, len(p["steps"]) + 1)))
         self.assertLessEqual(p["spend"], p["faab_left"])
-        # unless that second player is about as good as the pickup: then the bench would end up worse
-        two[1]["ros"] = 8.6                                     # the pickup is 6.0 + 2.9 = 8.9
-        p = self.plan([depth], drops=two, stream=True)
-        self.assertEqual([(s["add"]["name"], s["drop"]["name"]) for s in p["steps"] if s["fallback_of"] is None],
-                         [("Washington", "Spare End")])
         p = self.plan([self.row("t", "Starting End", "TE", "starter now", 6.0, 1.5, bid=5)], stream=True)
         self.assertEqual([s["add"]["name"] for s in p["steps"]], ["Starting End"])
 
@@ -878,7 +875,12 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
         _report_rules(inp, "9")
         ctx = Ctx(inp)
         raw = ctx.ros_live("9")["weekly"]                                     # before any absence rule
-        b = build_board(inp, ctx)
+        # Our model's call (review S2, 11 Dec 2026): from the week his p_back reaches 50% he is my
+        # starter in DropCost's lineup, so he is no bench drop and not listed ...
+        self.assertNotIn("9", [r["player_id"] for r in build_board(inp, Ctx(inp))["waivers"]["drop_candidates"]])
+        # ... this test is about the drop row's pricing on his curve, so it reads the chance-scaled weeks.
+        with mock.patch.object(waivers, "later_if_plays", lambda v, pb: v):
+            b = build_board(inp, ctx)
         card = next(p for p in b["players"] if p["id"] == "9")
         self.assertEqual(card["injury"]["status"], "Out")
         back = card["ros"]["p_back"]
@@ -902,7 +904,8 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
         self.assertTrue(b["waivers"]["targets"])
         for t in b["waivers"]["targets"]:
             self.assertEqual(t["drop"]["ros"], round(rows[t["drop"]["player_id"]]["ros"], 2))
-            self.assertAlmostEqual(t["gain"], t["ros"] - t["drop"]["ros"], delta=0.06)
+            # the ROS bar against the drop's one number (rule 8); the row's gain is his start weeks' (11 Dec)
+            self.assertGreaterEqual(t["ros"] - t["drop"]["ros"], waivers.MIN_GAIN - 0.01)
         # A healthy player of mine is untouched.
         ace = next(p for p in b["players"] if p["id"] == "1")
         self.assertNotIn("p_back", ace["ros"])
@@ -921,6 +924,8 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
             _report_rules(inp, "9")
             ctx = Ctx(inp)
             with contextlib.ExitStack() as stack:
+                # the drop row's pricing on the chance-scaled weeks (S2 would make him a starter, unlisted)
+                stack.enter_context(mock.patch.object(waivers, "later_if_plays", lambda v, pb: v))
                 for module, name in ((waivers, "waivers"), (returns, "returns")):
                     for attr, fn in patches.get(name, {}).items():
                         stack.enter_context(mock.patch.object(module, attr, fn))
@@ -999,10 +1004,16 @@ class TargetsUseTheDropsRule(unittest.TestCase):
         row = next((t for t in w["targets"] + w["returns_demoted"] if t["player_id"] == "20"), None)
         return inp, ctx, b, row
 
+    @classmethod
+    def rb21_starts_once(cls):
+        """A real start week for the healthy free-agent back "21" (fixtures.rb21_starts_once)."""
+        return fixtures.rb21_starts_once(cls.WK)
+
     def test_a_ruled_out_free_agent_is_on_the_curve_my_out_player_is_on(self):
         """Same position, status and body part as my "9" (WR, Out, knee, no game missed): the same
         chance of being back by each game, applied once to his own weeks."""
-        inp, ctx, b, row = self.board("Out")
+        with self.rb21_starts_once():
+            inp, ctx, b, row = self.board("Out")
         ret = waivers.returns_context(ctx, inp)
         shares = {}
         for pid in ("9", "20"):
@@ -1218,9 +1229,11 @@ class ImportanceIsBounded(unittest.TestCase):
              for pid, (_, pos, _) in POOL.items()}
 
     @classmethod
-    def build(cls, cap=None, shown=None, importance=None, second_look=None, inp=None, pool=False, short=None):
+    def build(cls, cap=None, shown=None, importance=None, second_look=None, inp=None, pool=False, short=None,
+              listing=False, sg=None):
         """The fixture board's waivers: (waivers block, every bid_value.importance call, every row
-        build_plan was given)."""
+        build_plan was given). listing: the real listing gate (plays_for_me); sg: start_week_gain's
+        stand-in (default the token below)."""
         import bid_value
         calls, rows, real, real_plan = [], [], bid_value.importance, waivers.build_plan
 
@@ -1236,7 +1249,19 @@ class ImportanceIsBounded(unittest.TestCase):
             return real_plan(out, drops, skill_rows, market)
 
         more = cls.POOL if pool else {}
-        with mock.patch.dict(fixtures.PLAYERS, more), mock.patch.dict(fixtures.GSIS, {q: f"00-00{int(q):05d}" for q in more}), \
+        # The cut's mechanism is tested on the pool as it was before 11 Dec 2026 ("an add counts only
+        # if he plays for me", tests/test_waivers_plays.py): every row is kept and screened in, each
+        # later week worth a token 0.01 lineup points over what he'd add, so the bench rows that load
+        # the cut stay rows here.
+        real_sg = waivers.start_week_gain
+
+        def token(dc, drop_id, add, first):
+            return {**{w: 0.01 for w in range(max(first, fixtures.WEEK + 1), waivers.LAST_REG_WEEK + 1)},
+                    **{w: v for w, v in real_sg(dc, drop_id, add, first).items() if v}}
+        gate = waivers.plays_for_me if listing else (lambda r: bool(r.get("importance")))
+        with mock.patch.object(waivers, "plays_for_me", gate), \
+                mock.patch.object(waivers, "start_week_gain", sg or token), \
+                mock.patch.dict(fixtures.PLAYERS, more), mock.patch.dict(fixtures.GSIS, {q: f"00-00{int(q):05d}" for q in more}), \
                 mock.patch.dict(fixtures.USAGE, cls.USAGE if pool else {}), \
                 mock.patch.object(bid_value, "importance", spy), mock.patch.object(waivers, "build_plan", plan), \
                 mock.patch.object(waivers, "returns_context", lambda *_: None), \
@@ -1265,19 +1290,19 @@ class ImportanceIsBounded(unittest.TestCase):
         self.assertGreater(waivers.QUICK_ROWS, waivers.IMPORTANCE_ROWS)
         self.assertLess(waivers.QUICK_SIMS, bid_value.N_SIMS)
         w, calls, rows = self.build()
-        self.assertEqual([t["player_id"] for t in w["targets"]], ["20", "21"])
+        self.assertEqual([t["player_id"] for t in w["targets"]], ["20", "21", "23"])   # 11 Dec 2026: no ROS bar against the drop ("23" was under it)
         self.assertEqual(w["targets"], rows)
         for t in w["targets"]:
             self.assertNotIn("quick", t["importance"])
-        self.assertEqual(self.runs(calls, bid_value.N_SIMS), ["20", "21"])   # once each...
+        self.assertEqual(self.runs(calls, bid_value.N_SIMS), ["20", "21", "23"])   # once each...
         self.assertEqual(self.runs(calls, waivers.QUICK_SIMS), [])           # ...and no ranking pass
 
     def test_over_the_cap_what_the_page_shows_does_not_change(self):
-        """Eleven rows, four simulated in full up front, three shown: the rows shown, their
-        importance blocks and the plan are those of the build that simulates all eleven."""
+        """Twelve rows, four simulated in full up front, three shown: the rows shown, their
+        importance blocks and the plan are those of the build that simulates all twelve."""
         import bid_value
         full, all_calls, all_rows = self.build(pool=True)
-        self.assertEqual(len(all_rows), 11)
+        self.assertEqual(len(all_rows), 12)
         self.assertEqual(sorted(self.runs(all_calls, bid_value.N_SIMS)), sorted(r["player_id"] for r in all_rows))
         w, calls, rows = self.build(pool=True, cap=4, shown=3)
         self.assertEqual(w["targets"], full["targets"][:3])
@@ -1291,7 +1316,7 @@ class ImportanceIsBounded(unittest.TestCase):
         self.assertLess(len(sims), 8)
         # A row left on the short simulation says so, and carries the same block for the page.
         quick = [r for r in rows if r["importance"].get("quick")]
-        self.assertEqual(len(quick), 11 - len(sims))
+        self.assertEqual(len(quick), 12 - len(sims))
         self.assertEqual({r["player_id"] for r in quick}, {r["player_id"] for r in rows} - set(sims))
         by = {r["player_id"]: r for r in all_rows}
         for r in quick:
@@ -1305,18 +1330,18 @@ class ImportanceIsBounded(unittest.TestCase):
             self.assertNotIn("quick", r["importance"])
 
     def test_a_very_long_list_is_cut_at_todays_projections_first(self):
-        """Eleven rows, six on the short simulation, three on the full one, two shown."""
+        """Twelve rows, six on the short simulation, three on the full one, two shown."""
         import bid_value
         full, _, all_rows = self.build(pool=True)
         w, calls, rows = self.build(pool=True, short=6, cap=3, shown=2)
-        self.assertEqual(len(self.runs(calls, 0)), 11)                        # everyone, almost free
+        self.assertEqual(len(self.runs(calls, 0)), 12)                        # everyone, almost free
         short, sims = self.runs(calls, waivers.QUICK_SIMS), self.runs(calls, bid_value.N_SIMS)
         self.assertEqual(len(short), 6)
         self.assertLessEqual(set(sims[:3]), set(short))                       # the full one: the short one's best
         self.assertLessEqual(len(sims), 3 + 3)
         self.assertEqual(w["targets"], full["targets"][:2])
         self.assertEqual(w["plan"]["steps"], full["plan"]["steps"])
-        self.assertEqual(len(rows), 11)                                       # every row still has its block
+        self.assertEqual(len(rows), 12)                                       # every row still has its block
         self.assertTrue(all(r["importance"].get("quick") for r in rows if r["player_id"] not in sims))
         self.assertTrue(all("quick" not in r["importance"] for r in rows if r["player_id"] in sims))
         # Everyone who would start as things stand is kept by the first cut, whatever his gain.
@@ -1361,9 +1386,9 @@ class ImportanceIsBounded(unittest.TestCase):
             return {**out, "class": "bench", "value_dollars": 0.0}
 
         w, calls, rows = self.build(pool=True, cap=2, shown=2, importance=never_settles)
-        self.assertEqual(len(rows), 11)
+        self.assertEqual(len(rows), 12)
         self.assertEqual(len(self.runs(calls, bid_value.N_SIMS)), 2 + 2)      # the cap, and as many again
-        self.assertEqual(len(self.runs(calls, waivers.QUICK_SIMS)), 11)
+        self.assertEqual(len(self.runs(calls, waivers.QUICK_SIMS)), 12)
 
     def test_the_plans_claim_always_has_the_full_simulation(self):
         import bid_value
@@ -1375,8 +1400,9 @@ class ImportanceIsBounded(unittest.TestCase):
             out = real(roster, cand, *a, **kw)
             if cand["id"] == "20" and kw.get("sims") == bid_value.N_SIMS:
                 return {**out, "class": "bench", "value_dollars": 3.0, "pts_over_lineup": 0.0, "suggested": 0}
-            if cand["id"] == "21" and kw.get("sims") == waivers.QUICK_SIMS:
-                return {**out, "class": "starter soon", "value_dollars": 2.0, "pts_over_lineup": 2.0}
+            if cand["id"] == "21":      # 11 Dec 2026: his later start weeks, on either pass (no depth rows)
+                return {**out, "class": "starter soon", "value_dollars": 2.0, "pts_over_lineup": 2.0,
+                        "weeks": [{**x, "gain": 0.2 if x["week"] > fixtures.WEEK else x["gain"]} for x in out["weeks"]]}
             return out
 
         w, calls, rows = self.build(cap=1, shown=1, importance=lima_sits)     # "21" is not the row shown
@@ -1419,15 +1445,36 @@ class ImportanceIsBounded(unittest.TestCase):
             row = w["second_look"][0]
             self.assertNotIn("quick", row["importance"])                      # the bid shown: the full simulation
             self.assertEqual(row["bid"]["suggested"], row["importance"]["suggested"])
-            self.assertIs(row["importance_usage"]["quick"], True)             # the summary nobody reads: the short one
+            # 11 Dec 2026: the usage block is his listing gate (plays_for_me on the usage weeks' start
+            # weeks), computed before the cut, on start-week gains: no quick simulation any more.
+            self.assertNotIn("quick", row["importance_usage"])
             # No Sleeper number in the board JSON outside How this works, even unrendered (sweep, 3 Dec 2026).
             self.assertNotIn("Sleeper", row["note"])
             self.assertRegex(row["note"], r"^(Back from injury\. )?Usage model \d+\.\d/wk · blended \d+\.\d/wk\.$")
-            self.assertEqual([c["sims"] for c in calls if c["id"] == "21"], [bid_value.N_SIMS, waivers.QUICK_SIMS])
+            # His target row (no ROS bar against the drop since 11 Dec 2026, so the blend's 2.0 is a row
+            # here, where every row is kept), then the second look's gate and its row.
+            self.assertEqual([c["sims"] for c in calls if c["id"] == "21"], [bid_value.N_SIMS] * 3)
             inp, live = self.second_look_inputs()
             w, calls, _ = self.build(inp=inp, second_look=0)                  # none shown: none computed
             self.assertEqual(w["second_look"], [])
-            self.assertEqual([c for c in calls if c["id"] == "21"], [])
+            self.assertEqual(len([c for c in calls if c["id"] == "21"]), 1)    # his target row only
+
+    def test_a_second_look_must_play_for_me(self):
+        """Owner, 11 Dec 2026 ("Moves only improve the team if a player plays"): a second-look row
+        passes the same listing gate as every row (plays_for_me on his usage weeks' start-week gain
+        over the drop), so a back with no start week is not shown; one start week of 7 points is (owner,
+        12 Dec 2026: the bar is MIN_GAIN a weighted week; was 5 points, 0.41 a week over the fixture's
+        12.25 weighted weeks, now under the bar)."""
+        wk = fixtures.WEEK
+        for weeks, want in (({}, []), ({wk + 1: 5.0}, []), ({wk + 1: 7.0}, ["21"])):
+            inp, live = self.second_look_inputs()
+            with mock.patch("matrix.live", side_effect=live), mock.patch("matrix.live_pregame", return_value={}):
+                w, _, _ = self.build(inp=inp, listing=True,
+                                     sg=lambda dc, d, add, first, g=weeks: dict(g) if add[0] == "RB" else {})
+            self.assertEqual([r["player_id"] for r in w["second_look"]], want, weeks)
+            for r in w["second_look"]:
+                self.assertGreaterEqual(r["importance_usage"]["pts_over_lineup"], waivers.MIN_GAIN)
+                self.assertGreaterEqual(r["importance_usage"]["gain_wk"], waivers.MIN_GAIN)
 
 
 class KeeperOnAWaiverRow(unittest.TestCase):
@@ -1615,10 +1662,10 @@ class DepthClaimAndStreamOnOneDrop(unittest.TestCase):
         return [(s["add"]["name"], s["drop"]["name"]) for s in p["steps"] if s["fallback_of"] is None]
 
     def test_the_bigger_season_gain_keeps_the_drop(self):
-        # depth +2.9 a week x (1 + 1.5 x 3) = 16.0 over the season > the stream's +4.4 this week
+        # 11 Dec 2026: no depth step. A row in the plan plays for me and is the skill step, which keeps
+        # its drop whatever its gain a week; the stream finds none left (before: +0.6 a week lost it).
         self.assertEqual(self.plan(2.9), [("Depth Back", "Spare End")])
-        # depth +0.6 a week x 5.5 = 3.3 < +4.4: the stream keeps the drop
-        self.assertEqual(self.plan(0.6), [("Washington", "Spare End")])
+        self.assertEqual(self.plan(0.6), [("Depth Back", "Spare End")])
 
 
 # ---------------------------------------------------------------------------
