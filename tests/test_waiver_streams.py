@@ -1462,9 +1462,11 @@ class ImportanceIsBounded(unittest.TestCase):
     def test_a_second_look_must_play_for_me(self):
         """Owner, 11 Dec 2026 ("Moves only improve the team if a player plays"): a second-look row
         passes the same listing gate as every row (plays_for_me on his usage weeks' start-week gain
-        over the drop), so a back with no start week is not shown; one start week of 5 points is."""
+        over the drop), so a back with no start week is not shown; one start week of 7 points is (owner,
+        12 Dec 2026: the bar is MIN_GAIN a weighted week; was 5 points, 0.41 a week over the fixture's
+        12.25 weighted weeks, now under the bar)."""
         wk = fixtures.WEEK
-        for weeks, want in (({}, []), ({wk + 1: 5.0}, ["21"])):
+        for weeks, want in (({}, []), ({wk + 1: 5.0}, []), ({wk + 1: 7.0}, ["21"])):
             inp, live = self.second_look_inputs()
             with mock.patch("matrix.live", side_effect=live), mock.patch("matrix.live_pregame", return_value={}):
                 w, _, _ = self.build(inp=inp, listing=True,
@@ -1472,6 +1474,7 @@ class ImportanceIsBounded(unittest.TestCase):
             self.assertEqual([r["player_id"] for r in w["second_look"]], want, weeks)
             for r in w["second_look"]:
                 self.assertGreaterEqual(r["importance_usage"]["pts_over_lineup"], waivers.MIN_GAIN)
+                self.assertGreaterEqual(r["importance_usage"]["gain_wk"], waivers.MIN_GAIN)
 
 
 class KeeperOnAWaiverRow(unittest.TestCase):

@@ -3043,7 +3043,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                             weeks=None if first <= wk else list(range(first, LAST_REG_WEEK + 1)), start_gain=sg_u)
         if not plays_for_me({"importance": iu}):
             continue
-        sl["importance_usage"] = {k: iu[k] for k in ("class", "start_weeks", "pts_over_lineup",
+        sl["importance_usage"] = {k: iu[k] for k in ("class", "start_weeks", "pts_over_lineup", "gain_wk",
                                                      "value_dollars", "suggested", "verdict")}
         passed.append((sl, pid, sp, prof, ros, this, first))
     second = sorted([x[0] for x in passed], key=lambda r: -r["usage_gain"])[:SECOND_LOOK]

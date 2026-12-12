@@ -282,8 +282,9 @@ def if_plays_ros(ros):
 
 def rb21_starts_once(wk: int = WEEK):
     """A real start week for the healthy free-agent back "21" (owner, 11 Dec 2026: a waiver row lists
-    only when he'd play for me; simulated injury depth counts nothing): my RB "5" on bye two weeks out,
-    and three weak waiver backs (2 a week) so DropCost's floor (the 4th-best free agent) is under him.
+    only when he'd play for me; simulated injury depth counts nothing): my RBs "5" and "7" on bye two
+    weeks out (12 Dec 2026: "5" alone gave "21" 0.47 a weighted week, under the per-week bar; with
+    "7" too he starts that week and Week 14, 0.96 a week), and three weak waiver backs (2 a week) so DropCost's floor (the 4th-best free agent) is under him.
     Nothing about "20" changes. A context manager: build the board inside it."""
     import contextlib
     from unittest import mock
@@ -297,7 +298,7 @@ def rb21_starts_once(wk: int = WEEK):
             wkly = {w: 2.0 for w in range(self.inp.week if wk_ is None else wk_, 18)}
             return {**self.ros(wkly), "weekly": wkly, "byes": []}
         r = real(self, pid, sp, wk_)
-        if pid == "5" and r:
+        if pid in ("5", "7") and r:
             wkly = {**r["weekly"], wk + 2: None}
             r = {**r, **self.ros(wkly), "weekly": wkly}
         return r
