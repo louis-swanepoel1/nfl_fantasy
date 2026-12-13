@@ -17,7 +17,10 @@ Sleeper's weekly stat lines, scripts/actuals.py):
   * the published number just before and just after each switch for the same player, from the
     ledger's git history (--git-ref): the level shift the switch itself introduced;
   * decisions: the lineup the owner started, the board's calls at each lock, the best possible;
-    late swaps; waiver targets' points; K/DEF hold/stream advice against the free agents.
+    late swaps; waiver targets' points; K/DEF hold/stream advice against the free agents;
+  * every player the ledger holds (from Week 15 of 2026: all rosters and the free agents the boards show,
+    the ledger's "league"), by roster group (owner, other teams, free agents), and every game's frozen win
+    and median-game chance against the result (reports/ledger_wide.md). The owner tables keep their meaning.
 
     python scripts/grade_ledger.py --git-ref origin/ledger          # reads the branch, writes reports/
     python scripts/grade_ledger.py --ledger ../ledger               # a checked-out ledger
@@ -763,7 +766,7 @@ def main() -> None:
     evidence = [f"The ledger covers week(s) {', '.join(map(str, sorted(weeks))) or 'none'} of {a.season}"
                 + (f": it started recording in Week {first}, so earlier weeks have no published record." if first and first > 1
                    else "."),
-                f"It holds only the rostered players on the board: {len(all_rows)} graded player-weeks "
+                f"The sections up to Findings hold only the owner's board: {len(all_rows)} graded player-weeks "
                 f"({n_own} published by our own model" + (f", {n_blend} by the blend" if n_blend else "") + f"), "
                 f"{len(all_pending)} not graded.",
                 "With one week the warnings' bar (2+ SE over 3+ graded weeks) cannot be reached; no SE exists below "

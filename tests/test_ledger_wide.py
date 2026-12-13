@@ -172,6 +172,34 @@ class Freeze(unittest.TestCase):
         self.assertEqual(rec["players"]["o1"]["first"]["published_at"], NOW)
         self.assertEqual(rec["players"]["o1"]["published_at"], later)
 
+    def test_other_boards_start_sit_calls_carry_until_rebuilt(self):
+        w = collect()
+        w.add_board({"team": {"roster_id": 2}, "players": [{"id": "r1", "suggested": "start", "slot": "WR"},
+                                                           {"id": "t1", "suggested": "start", "slot": "QB"}]})
+        self.assertEqual(w.rows["r1"]["suggested"], "start")
+        self.assertNotIn("suggested", w.rows["t1"])        # roster 3's player: not roster 2's call
+        with tempfile.TemporaryDirectory() as d:
+            ledger.update(owner_board(), Path(d), now=at(NOW), wide=w.doc())
+            later = "2026-12-17T16:10:00Z"                    # a build without the other boards
+            rec = ledger.update(owner_board(later), Path(d), now=at(later), wide=collect(now=later).doc())
+        e = rec["league"]["r1"]
+        self.assertEqual((e["suggested"], e["suggested_at"], e["published_at"]), ("start", NOW, later))
+
+    def test_owner_entry_gets_the_pregame_sleeper_line(self):
+        mv = values()
+        mv["o2"] = value(11.0, sleeper=None)
+        store = {"o2": {"stats": {"pts_ppr": 8.0, "rec": 6}, "as_of": "2026-12-15T10:00:00Z"}}
+        with tempfile.TemporaryDirectory() as d:
+            rec = ledger.update(owner_board(), Path(d), now=at(NOW), wide=collect(mv=mv, store=store).doc())
+        self.assertEqual(rec["players"]["o2"]["sleeper_pts"], 6.0)
+        self.assertEqual(rec["players"]["o2"]["sleeper_src"], "pregame_cache")
+
+    def test_role_inputs_recorded(self):
+        mv = values()
+        mv["r2"].update(status="Questionable", practice="Limited", depth_rank=2)
+        e = collect(mv=mv).rows["r2"]
+        self.assertEqual((e["status"], e["practice"], e["depth_rank"]), ("Questionable", "Limited", 2))
+
     def test_bye_and_unvalued_players_get_no_row(self):
         w = collect()
         self.assertNotIn("byeguy", w.rows)     # BUF has no game

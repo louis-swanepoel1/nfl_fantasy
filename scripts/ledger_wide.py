@@ -8,8 +8,8 @@ The build writes data/ledger_wide.json beside the owner's ledger_board.json (nev
   exp_pts (value x chance of playing), healthy_pts (value if he plays), own_pts (our median), mean_pts (the
   mean, for sums), p_play, range (p10/p25/p50/p75/p90), sleeper_pts (Sleeper's line as served before his
   kickoff), own_model / own_fit / recipe (which model published it), the factor table through
-  own_model.rank_safe (no rank input's value), the situational adjustments, and roster (a roster id, or
-  "fa").
+  own_model.rank_safe (no rank input's value; factor keys and points, no display labels), the situational
+  adjustments, and roster (a roster id, or "fa").
 
 Point-in-time or nothing: a player whose game has kicked off gets no row from this build (the ledger keeps
 his last pre-kickoff entry). The values are the ones the owner's board just used (ctx.matrix_values after
@@ -34,6 +34,8 @@ FA = "fa"
 RANGE_KEYS = ("p10", "p25", "p50", "p75", "p90")
 # The free agents a board shows: waivers lists that carry a player id
 FA_LISTS = ("targets", "second_look", "spikes", "returns_demoted")
+# Role and status inputs the matrix row carries (matrix.live): status, final practice, depth-chart rank, committee
+ROLE_KEYS = ("status", "practice", "depth_rank", "committee")
 
 
 def _ts(s):
@@ -98,6 +100,14 @@ def sleeper_store_line(store: dict | None, pid: str, kickoff, scoring: dict | No
     return round(sum(v * scoring[k] for k, v in st.items() if k in scoring and isinstance(v, (int, float))), 1)
 
 
+def table(factors):
+    """The factor table as the ledger keeps it for a wide row: own_model.rank_safe (no rank input's value),
+    without the display labels (the factor key names each row; a third of the file's size)."""
+    safe = OM.rank_safe(factors)
+    return None if safe is None else [{k: v for k, v in c.items() if k != "label"} if isinstance(c, dict) else c
+                                      for c in safe]
+
+
 def value_entry(m: dict, *, name, pos, team, opp, kickoff_utc, roster, range_fn=None, adjust_fn=None,
                 switch: dict | None = None, sleeper_fallback: float | None = None) -> dict | None:
     """One ledger row from a player's matrix value (ctx.matrix_values[pid]), as model.build_board turns it into
@@ -111,7 +121,7 @@ def value_entry(m: dict, *, name, pos, team, opp, kickoff_utc, roster, range_fn=
          "exp_pts": exp, "healthy_pts": healthy, "mean_pts": mean, "p_play": m.get("p_play"),
          "own_pts": None if m.get("own") is None else round(m["own"], 1),
          "sleeper_pts": None if m.get("sleeper") is None else round(m["sleeper"], 1),
-         "matrix": {"intercept": m.get("intercept"), "factors": OM.rank_safe(m.get("factors"))},
+         "matrix": {"intercept": m.get("intercept"), "factors": table(m.get("factors"))},
          "own_fit": m.get("fit")}
     if e["sleeper_pts"] is None and sleeper_fallback is not None:
         e["sleeper_pts"], e["sleeper_src"] = sleeper_fallback, "pregame_cache"
@@ -122,6 +132,9 @@ def value_entry(m: dict, *, name, pos, team, opp, kickoff_utc, roster, range_fn=
             e["lean"], e["median_raw"] = m["lean"], m.get("median_raw")
     if m.get("p_basis"):
         e["p_basis"] = m["p_basis"]
+    for k in ROLE_KEYS:                       # role and status inputs as the row saw them (before kickoff)
+        if m.get(k) is not None:
+            e[k] = m[k]
     if range_fn is not None:
         try:
             r = range_fn(pos, mean, m.get("p_play", 1.0), exp, healthy)
@@ -177,7 +190,14 @@ class Collector:
         return self._by_name
 
     def add_board(self, board: dict) -> None:
-        """The free agents one team's board shows (any team's), with their rows."""
+        """The free agents one team's board shows (any team's), with their rows, and that team's start/sit call
+        and slot for each of its players (graded league-wide: season review item 8)."""
+        rid = (board.get("team") or {}).get("roster_id")
+        for p in board.get("players") or []:
+            pid = str(p.get("id"))
+            self._row(pid)
+            if pid in self.rows and p.get("suggested") is not None and self.roster.get(pid) == rid:
+                self.rows[pid].update(suggested=p["suggested"], slot=p.get("slot"))
         for pid, where in shown_free_agents(board, self.by_name()).items():
             if pid in self.roster:
                 continue

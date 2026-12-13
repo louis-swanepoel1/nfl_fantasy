@@ -142,6 +142,12 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dic
     owner_ids = {p["id"] for p in board.get("players", [])}
     if wide and wide.get("season") == rec["season"] and wide.get("week") == rec["week"]:
         update_league(rec, wide, owner_ids, now)
+        # Sleeper's pre-kickoff line for every owner entry too: the wide row's (served, else the pregame cache's)
+        for pid in owner_ids:
+            e, row = rec["players"].get(pid), (wide.get("rows") or {}).get(pid)
+            if e and row and not e.get("frozen") and e.get("sleeper_pts") is None and row.get("sleeper_pts") is not None \
+                    and e.get("published_at") == wide.get("generated_at"):
+                e["sleeper_pts"], e["sleeper_src"] = row["sleeper_pts"], row.get("sleeper_src", "served")
     _freeze_league(rec, now)
     first_lock = _ts(board.get("first_lock_utc"))
     locked = bool(first_lock and first_lock <= now)
@@ -196,6 +202,12 @@ def update_league(rec: dict, wide: dict, owner_ids: set, now: datetime) -> None:
         entry = dict(row, published_at=pub, frozen=False)
         if pid in shown:
             entry["shown"] = shown[pid]
+        if "suggested" in entry:
+            entry["suggested_at"] = pub
+        elif prev and prev.get("suggested") is not None and prev.get("roster") == entry.get("roster"):
+            # his team's board wasn't rebuilt this time (other teams: 04:10 and Wednesday): its last call stands
+            entry.update(suggested=prev["suggested"], slot=prev.get("slot"),
+                         suggested_at=prev.get("suggested_at") or prev.get("published_at"))
         _keep_first(entry, prev)
         book[pid] = entry
 
