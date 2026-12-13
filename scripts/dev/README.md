@@ -38,3 +38,13 @@ SPEC is a JSON or Python-literal list of `{"id", "what", "file", "old", "new", "
 must occur exactly once in `file`; `tests` are the modules that should catch it. Each is applied to
 a scratch copy of the tree, tested and restored. Prints `id: caught|MISSED | what | first failing
 test`, then "N of M caught"; a test that already fails unmutated is not a catch. Exit 1 on a miss.
+
+## Rank freshness gate: `wrgate/`
+```
+RANKGATE_OUT=DIR python3 scripts/dev/wrgate/base.py walk          # own_model's two fits on every RB/WR row
+RANKGATE_OUT=DIR python3 scripts/dev/wrgate/score_base.py         # gates, rolling rule, weight by scrape age
+RANKGATE_OUT=DIR python3 scripts/dev/wrgate/score_blend.py --store STORES --walk WALK.npz   # the served WR number
+```
+Research only (`reports/research_rank_gate.md`); numpy. Any gate of `own_model.RANK_FRESH_DAYS` is a selection
+between the two fits, so one walk scores them all. STORES holds `mat/`, `wf/` and `ranks/` (a private copy; read
+only); WALK.npz is `wrrank/measure.py walk`'s. Tests: `tests/test_wrgate.py`.
