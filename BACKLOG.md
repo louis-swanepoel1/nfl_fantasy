@@ -103,6 +103,15 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Return men: label and WR lean (owner, 13 Dec 2026)
+- **Owner:** "If a player is suggested for a waiver, it should be stated concisely that it's for/with return yards. Users generally don't want that type of player so it should be stated." Then switched on the WR return lean after its full check.
+- **Done (branch `claude/return-bundle`):** the "Return yards" label on suggested adds (`scripts/ret_note.py`, review approved with fixes), and the WR this-week return lean on (`reports/return_lean_full_check.md`).
+- [ ] **Training job:** the rank member is what under-rates return men (the lean beats shuffled weights only where it is served). Teach the WR training job about returns (`om_ret` as a member input), then retire the lean if it adds nothing on top.
+- [ ] **Flat WR lean toward the Base model:** +0.56% (z 5.3) at weight 0.5, every season, on every WR row; bigger than the return lean. A research item about the WR mix (Fable).
+- [ ] **Next week's WR row:** the lean holds +0.20% (z 3.7, 6/6); a candidate to wire for next week only.
+- [ ] **RB:** the fitted return add +0.19% (z 2.9) but new-team rows −2.08%; for the training job.
+- [ ] **Nits from the label review:** the `ret` class has no CSS; the threshold study script isn't committed; a return specialist with 0 offensive snaps may be missed.
+
 ### An add counts only if he plays for me (owner, 11 Dec 2026)
 - Owner, on free-agent QBs (plan row 9): "Only one qb can play. For the team questionable at best, it's likely Caleb Williams rest of season so why pick up another qb? One player that will start or could break out and become a starter should be prioritised. Random adds make no sense. Moves only improve the team if a player plays I.e. covers a bye week, a definitely injured player, becomes fantasy relevant as a possible new rb1(Jonah Coleman) or wr1 (pat bryant?)". Earlier the same day: bench QBs judged on start weeks ("Count start weeks"), and my QBs droppable for any add ("Yes, any add").
 - What we did: Waivers listed RB/WR/TE "bench" rows valued on simulated injury cover (a $1 depth bid), and the first QB build listed weak QBs that beat the floor in one simulated week.
