@@ -26,7 +26,7 @@ def fact(pid, name, sleeper, **kw):
 class Explain(unittest.TestCase):
     def test_listed_reads_on_your_list(self):
         r = F.rows([fact("1", "A", 12.0)], {"1"})
-        self.assertEqual(r, [{"name": "A", "pos": "RB", "team": "DAL", "ours_listed": True, "reason": None}])
+        self.assertEqual(r, [{"pid": "1", "name": "A", "pos": "RB", "team": "DAL", "ours_listed": True, "reason": None}])
 
     def test_each_reason_fires_in_its_case(self):
         cases = {

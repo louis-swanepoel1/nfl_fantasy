@@ -64,7 +64,7 @@ def rows(facts: list[dict], listed: set[str], top: int = TOP) -> list[dict]:
     out = []
     for f in pool[:top]:
         on = f["pid"] in listed
-        out.append({"name": f["name"], "pos": f["pos"], "team": f.get("team"), "ours_listed": on,
+        out.append({"pid": f["pid"], "name": f["name"], "pos": f["pos"], "team": f.get("team"), "ours_listed": on,
                     "reason": None if on else explain(f)})
     return out
 

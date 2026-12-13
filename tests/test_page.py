@@ -655,6 +655,63 @@ class Page(unittest.TestCase):
                      "#adds details.row .rowbody": ["Keeps rd 10 · +4.2 pts over that pick", "Keeps rd 7 · ", "3.1 pts over that pick next season"]},
             "notext": {"#adds details.row > summary": ["Keeps rd 7"]}})
 
+    def test_a_flagged_waiver_row_says_return_yards(self):
+        """Owner, 13 Dec 2026: a suggested player whose points lean on returns says so (ret_note, scripts/ret_note.py):
+        a chip beside the name on the closed row and one sentence when it opens. An unflagged row shows neither, and a
+        board with no flag shows nothing at all."""
+        b = self.ret_board()
+        tg = b["waivers"]["targets"]
+        flagged, other = str(tg[0]["player_id"]), str(tg[1]["player_id"])
+        sel = lambda pid: f'#adds details.row[data-pid="{pid}"]'  # noqa: E731
+        self.render(b, "return note", {
+            "count": {f"{sel(flagged)} > summary .chip.ret": 1},
+            "text": {f"{sel(flagged)} > summary .nm": ["Return yards"],
+                     f"{sel(flagged)} .rowbody": ["came from kick and punt returns"]},
+            "notext": {sel(other): ["Return yards", "kick and punt returns"]}})
+        self.no_ret_notes(b["waivers"])
+        for x in tg:
+            x.pop("ret_note", None)
+        self.render(b, "no return note", {"notext": {"#waivers": ["Return yards", "kick and punt returns"]}})
+
+    def test_the_return_note_is_load_bearing(self):
+        """A page that stops drawing the chip, or draws it on every row, fails the smoke test."""
+        b = self.ret_board()
+        flagged = str(b["waivers"]["targets"][0]["player_id"])
+        other = str(b["waivers"]["targets"][1]["player_id"])
+        sel = lambda pid: f'#adds details.row[data-pid="{pid}"]'  # noqa: E731
+        expect = {"count": {f"{sel(flagged)} > summary .chip.ret": 1}, "notext": {sel(other): ["Return yards"]}}
+        out = self.run_smoke(b, "return note (no chip)", expect, page=lambda h: h.replace(
+            'const retChip = x => x && x.ret_note ?', 'const retChip = x => false && x.ret_note ?', 1))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertRegex(out.stderr + out.stdout, r"chip\.ret")
+        out = self.run_smoke(b, "return note (every row)", expect, page=lambda h: h.replace(
+            'const retChip = x => x && x.ret_note ?', 'const retChip = x => x ?', 1))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertRegex(out.stderr + out.stdout, r"shows .Return yards")
+
+    def ret_board(self) -> dict:
+        with fixtures.rb21_starts_once():
+            b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        tg = b["waivers"]["targets"]
+        self.assertGreaterEqual(len(tg), 2)
+        self.no_ret_notes(b["waivers"])
+        for i, x in enumerate(tg):
+            x["ret_share"], x["ret_note"] = (0.4, True) if i == 0 else (0.0, False)
+        return b
+
+    @staticmethod
+    def no_ret_notes(node) -> None:
+        """Every ret_note in the waivers block off (the fixture's own stat lines may flag a real returner)."""
+        if isinstance(node, dict):
+            if "ret_note" in node:
+                node["ret_note"] = False
+            for v in node.values():
+                Page.no_ret_notes(v)
+        elif isinstance(node, list):
+            for v in node:
+                Page.no_ret_notes(v)
+
     def test_trades_board(self):
         """The Trades tab without the trade tools: the chart search leads ("Find a trade player"), up to 3
         suggested trades, a watch list (config trade_targets; top 3 offers each), the chart and past trades."""
@@ -2026,6 +2083,8 @@ class Page(unittest.TestCase):
         t1["availability"] = {**t1["availability"], "status": "free_agent", "kickoff_utc": later}
         step = next(s for s in w["plan"]["steps"] if s["add"]["id"] == t0["player_id"])
         step["add"].update(name="Kenny Gainwell", kickoff_utc=gone)
+        for x in (t0, step["add"]):   # this test is about kickoffs: the fixture player's return note would change the words
+            x.pop("ret_note", None)
         self.assertEqual(step["kind"], "now")
         bench = next(p for p in b["players"] if p["slot"] == "BN")
         dragons = {"player_id": "DDD", "name": "Delta Dragons", "team": "DDD", "opp": "BBB", "this_week": 12.0, "ros": 8.0,
