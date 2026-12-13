@@ -96,7 +96,11 @@ _ECR_PRE = ["ecr_pre_l", "ecr_pre_na", "ecr_pre_fade"]
 _ECR = _ECR_WK + _ECR_ROS + _ECR_PRE
 ECR_AGE = "ecr_wk_age"          # days from the weekly scrape to his game's date (a row field, never an input)
 RANK_FRESH_DAYS = 3             # the freshness gate: a weekly scrape at most this many days before the game
-RANK_GATED_POS = frozenset({"RB", "WR"})   # positions whose rank model needs a fresh scrape (TE: any usable one)
+RANK_GATED_POS = frozenset({"RB", "WR", "QB", "K", "DEF"})   # rank model needs a fresh scrape (TE: any usable one)
+# QB, K and DEF read the same ranks (weekly, rest of season, preseason) through the same reader and gate: added on the
+# owner's word without an adoption test (13 Dec 2026: "Include ranks in qb, k, and def"; reports/ranks_qb_k_def.md;
+# on 29 Nov they gained nothing there, reports/research_2026_11_29.md).
+ECR_POS = SKILL + ("QB", "K", "DEF")     # positions whose rows carry the expert-rank fields (add_ecr)
 # Dated news (research 1 Dec 2026, reports/research_2026_12_01.md; scripts/news.py, add_news): a returner
 # whose absence was an injury (nflverse injury reports and weekly rosters say so) and that x his level.
 # Adopted at RB and WR on the sound path (RB +0.08%, WR +0.15% z 2.8; returners +2.5% / +1.6%); TE level.
@@ -115,10 +119,10 @@ FEATURES = {
     # QB: the matrix's own QB inputs. History made QBs worse (-0.6% to -0.8% pooled 2021-26):
     # qb_proj's components already carry it.
     "QB": ["recent", "xfp", "implied", "coach", "wind", "short_rest", "li", "spread", "total", "opp_allowed",
-           "rec_out", "qb_own", "qb_start"],
+           "rec_out", "qb_own", "qb_start"] + _ECR,
     # K: + expected points a field-goal try and implied squared (research Dec 2026, sound path; add_k)
-    "K": ["model", "implied", "dome", "wind", "cold", "om_k_imp2", "om_k_ppa"],   # om_k_*: _K_IN
-    "DEF": ["model", "opp_implied", "wind", "def_nq_late"],
+    "K": ["model", "implied", "dome", "wind", "cold", "om_k_imp2", "om_k_ppa"] + _ECR,   # om_k_*: _K_IN
+    "DEF": ["model", "opp_implied", "wind", "def_nq_late"] + _ECR,
 }
 LABELS = {
     "om_ppg": "Points a game this season", "om_g": "Games this season", "om_ppg_prev": "Points a game last season",
@@ -1173,24 +1177,34 @@ def set_ecr_source(src) -> None:
     _ECR_SRC = src
 
 
-def add_ecr(rows: list[dict], hist: "History | None" = None, src=None) -> int:
-    """ECR fields on RB/WR/TE rows (None when no usable scrape) and ECR_AGE, the days from the weekly scrape
-    read (the latest dated strictly before his game's date) to that date (None without one): the freshness
-    gate (rank_fresh) reads it. Returns the rows given ranks."""
+def add_ecr(rows: list[dict], hist: "History | None" = None, src=None, positions=ECR_POS) -> int:
+    """ECR fields on the rows of `positions` (default ECR_POS: RB/WR/TE, QB, K, DEF; None when no usable scrape)
+    and ECR_AGE, the days from the weekly scrape read (the latest dated strictly before his game's date) to that
+    date (None without one): the freshness gate (rank_fresh) reads it. Returns the rows given ranks."""
     src = src if src is not None else ecr_source()
     n = 0
     for r in rows:
-        if r.get("pos") not in SKILL:
+        if r.get("pos") not in positions:
             continue
         day = (hist.gameday.get((r.get("team"), r["season"], r["week"])) if hist is not None else None) \
             or r.get("gameday")
-        f = src.features(r.get("sleeper_id"), r["pos"], r["season"], day, _num(r.get("om_g"))) \
+        f = src.features(_ecr_key(r), r["pos"], r["season"], day, _num(r.get("om_g"))) \
             if (src and day) else dict.fromkeys(_ECR)
         r.update({k: f.get(k) for k in _ECR})
         r[ECR_AGE] = _scrape_age(src, r["pos"], day) if f.get("ecr_wk_l") is not None else None
         n += f.get("ecr_wk_l") is not None
     add_backfield(rows)
     return n
+
+
+def _ecr_key(r: dict) -> str | None:
+    """The row's key in the rank lookups (Sleeper id; a defense by nflverse team code, as ecr_hist.ECR keys DEF:
+    Sleeper's LAR is LA)."""
+    sid = r.get("sleeper_id")
+    if r.get("pos") == "DEF":
+        import ecr_hist
+        return ecr_hist.SLEEPER_DEF.get(sid, sid) if sid else r.get("team")
+    return sid
 
 
 def _scrape_age(src, pos: str, day: str) -> int | None:
@@ -1498,6 +1512,9 @@ def ensure_fields(rows: list[dict], hist: History, gsis_of=None) -> int:
                 add_backfield(rs)          # cheap: rows packed before the backfield share existed
             if any(r.get("pos") in SKILL and "nw_r_inj" not in r for r in rs):
                 add_news(rs, hist, gsis_of)   # cheap: rows packed before the news inputs existed
+            if any(r.get("pos") in ECR_POS and r.get("pos") not in SKILL and ("ecr_wk_l" not in r or ECR_AGE not in r)
+                   for r in rs):
+                add_ecr(rs, hist, positions=("QB", "K", "DEF"))   # rows packed before QB/K/DEF read the ranks
             if any(r.get("pos") == "K" and "om_k_ppa" not in r for r in rs):
                 add_k(rs, hist, gsis_of)      # cheap: rows packed before the kicker inputs existed
     return n
@@ -1744,9 +1761,9 @@ def uses_median(pos: str, names: list[str]) -> bool:
 
 
 def rank_fresh(r: dict) -> bool:
-    """Whether the row's weekly expert rank is fresh enough for the rank model: at RB and WR the scrape must be
+    """Whether the row's weekly expert rank is fresh enough for the rank model: at RANK_GATED_POS the scrape must be
     at most RANK_FRESH_DAYS days before his game's date (ECR_AGE; strictly before it, as add_ecr reads it); other
-    positions need only a usable scrape. A row without an age at RB/WR is not fresh."""
+    positions (TE) need only a usable scrape. A row without an age at a gated position is not fresh."""
     if r.get("pos") not in RANK_GATED_POS:
         return True
     a = r.get(ECR_AGE)
