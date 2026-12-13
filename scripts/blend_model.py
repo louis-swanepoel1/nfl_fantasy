@@ -694,12 +694,37 @@ def qb_change(row):
             or _num(row.get("om_newqb")) == 1.0)
 
 
+# The return lean (research, Dec 2026; reports/research_return_points.md): SWITCHED OFF (RET_LEAN_POS empty) until the
+# chief of staff adopts it. The Blend under-projects kick and punt returners (WR with 40+ return yards a game: 62%
+# score over the served median; the Base model, which has om_ret, 50%), so this week's row leans toward the champion
+# as his return history grows: w = RET_LEAN_W x clip(om_ret / RET_LEAN_FULL, 0, 1), om_ret = the champion's return
+# points a game (own_model, earlier games only), full weight from RET_LEAN_FULL = 40 return yards a game on this
+# league's scoring at the time of the research (1 point per 15 yards). The weight is the line lean's maximum, not
+# fitted. WR, rolling origin 2021-26: +0.27% (z 5.1), 6/6 seasons, returners +2.3% (z 5.1): sound path.
+RET_LEAN_POS = ()            # ("WR",) turns it on; RB's lean is level (its Base model is short on returners too)
+RET_LEAN_COL = "om_ret"
+RET_LEAN_FULL = 40.0 / 15.0
+RET_LEAN_W = LEAN_MAX
+
+
+def ret_lean_weight(row, pos):
+    """The champion's weight from the row's return history (0 off the switch, or without a finite om_ret)."""
+    if not row or pos not in RET_LEAN_POS:
+        return 0.0
+    v = _num(row.get(RET_LEAN_COL))
+    if v is None or v <= 0.0:
+        return 0.0
+    return RET_LEAN_W * min(v / RET_LEAN_FULL, 1.0)
+
+
 def lean_weight_for(implied, pos, row=None):
-    """The served lean weight: the line lean, raised to QB_LEAN_W on a QB-change row at QB_LEAN_POS (row None: the
-    line lean only, as on next week's and neutral games)."""
+    """The served lean weight: the line lean, raised to QB_LEAN_W on a QB-change row at QB_LEAN_POS and to the
+    return lean's weight at RET_LEAN_POS (row None: the line lean only, as on next week's and neutral games)."""
     w = lean_weight(implied, pos)
     if row is not None and pos in QB_LEAN_POS and qb_change(row):
         w = max(w, QB_LEAN_W)
+    if row is not None and RET_LEAN_POS:
+        w = max(w, ret_lean_weight(row, pos))
     return w
 
 
