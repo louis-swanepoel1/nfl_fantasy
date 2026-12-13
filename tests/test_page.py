@@ -2083,6 +2083,8 @@ class Page(unittest.TestCase):
         t1["availability"] = {**t1["availability"], "status": "free_agent", "kickoff_utc": later}
         step = next(s for s in w["plan"]["steps"] if s["add"]["id"] == t0["player_id"])
         step["add"].update(name="Kenny Gainwell", kickoff_utc=gone)
+        for x in (t0, step["add"]):   # this test is about kickoffs: the fixture player's return note would change the words
+            x.pop("ret_note", None)
         self.assertEqual(step["kind"], "now")
         bench = next(p for p in b["players"] if p["slot"] == "BN")
         dragons = {"player_id": "DDD", "name": "Delta Dragons", "team": "DDD", "opp": "BBB", "this_week": 12.0, "ros": 8.0,
