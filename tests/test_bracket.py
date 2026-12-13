@@ -404,6 +404,26 @@ class NoLineupAdviceWithoutAGame(unittest.TestCase):
             b["bracket"] = {"now": {"week": 15, "state": state, "bracket": "losers", "stakes": "last"}}
             self.assertNotIn("no_game", [x["kind"] for x in suggestions.suggestions(b)["week"]], state)
 
+class NoLiveMedianInThePlayoffs(unittest.TestCase):
+    """wrap_live.from_board: the live Wrap's "Median: 5th of 12" line follows sim.median_week."""
+
+    def live(self, week):
+        from datetime import datetime, timezone
+        from types import SimpleNamespace
+        import wrap_live as WL
+        mus = [{"roster_id": r, "matchup_id": (r + 1) // 2, "points": 10.0 * r, "starters": [], "players": []}
+               for r in range(1, 7)]
+        inp = SimpleNamespace(sleeper_players={}, matchups=mus, roster_id=1, published={}, live_lines={},
+                              prior_lines={}, team_names={}, starters=[], primary=True, pregame_matchup=None,
+                              league={"roster_positions": ["QB"], "scoring_settings": {},
+                                      "settings": {"league_average_match": 1, "playoff_week_start": 15}})
+        board = {"week": week, "season": 2026, "players": [], "matchup": None}
+        return WL.from_board(board, inp, {}, {}, datetime(2026, 12, 20, tzinfo=timezone.utc))
+
+    def test_median_only_in_regular_weeks(self):
+        self.assertIsNotNone(self.live(14)["median"])
+        self.assertIsNone(self.live(15)["median"])
+
 
 if __name__ == "__main__":
     unittest.main()
