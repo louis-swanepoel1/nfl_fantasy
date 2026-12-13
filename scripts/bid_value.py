@@ -82,10 +82,15 @@ LABELS = {"starter now": "Starts now", "starter soon": "Starts soon",
 # ---------------------------------------------------------------------------
 # Weights and money
 # ---------------------------------------------------------------------------
-def week_weights(current: int, playoff_prob: float | None = None, last: int = LAST_WEEK,
+def week_weights(current: int, playoff_prob: float | dict | None = None, last: int = LAST_WEEK,
                  playoff_weeks=PLAYOFF_WEEKS) -> dict[int, float]:
     """Regular weeks count 1; playoff weeks 1.5x times my chance of being in them
-    (no odds: one half, six of twelve teams make it)."""
+    (no odds: one half, six of twelve teams make it). In the playoffs playoff_prob is
+    {week: share} from the brackets (stakes.bracket_week_shares: a title or last-place game's goal
+    weight, 0 for a bye, a place game or a season over); a week it leaves out counts 0."""
+    if isinstance(playoff_prob, dict):
+        sh = {int(w): max(0.0, min(1.0, float(v or 0.0))) for w, v in playoff_prob.items()}
+        return {w: (PLAYOFF_WEIGHT * sh.get(w, 0.0) if w in playoff_weeks else 1.0) for w in range(current, last + 1)}
     p = 0.5 if playoff_prob is None else max(0.0, min(1.0, playoff_prob))
     return {w: (PLAYOFF_WEIGHT * p if w in playoff_weeks else 1.0) for w in range(current, last + 1)}
 
@@ -397,6 +402,10 @@ def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[
     pts = sum(wts.get(x["week"], 0.0) * x["gain"] for x in wk)
     now_value = max(pts, 0.0) * dpp
     fut = min(FUTURE_CAP * faab_left, max(future_pts, 0.0) * dpp * FUTURE_DISCOUNT)
+    if dpp == 0 and future_pts > 0 and faab_left > 0:
+        # No week left that decides a goal (eliminated): FAAB buys nothing this season, so his keeper
+        # value takes the most the keeper component may use.
+        fut = FUTURE_CAP * faab_left
     value = min(now_value + fut, faab_left)
     cls = classify(wk, current, future_sign(future_signal, fut))
     need_weeks = [x["week"] for x in wk if x["fills_hole"] and x["week"] <= current + 1]

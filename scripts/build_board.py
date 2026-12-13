@@ -234,6 +234,11 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
             inputs.matchups_by_week = {w: (inputs.matchups if w == wk else
                                            f.sleeper_cached(f"/league/{league_id}/matchups/{w}", 3600))
                                        for w in range(1, last_reg + 1)}
+            # Playoff weeks so far (bracket odds: this week's points scored, and an earlier week's
+            # points while Sleeper hasn't processed its bracket games yet).
+            for w in range(last_reg + 1, wk + 1):
+                inputs.matchups_by_week[w] = inputs.matchups if w == wk else \
+                    f.sleeper_cached(f"/league/{league_id}/matchups/{w}", 3600)
             inputs.rosters = rosters
             # Keepers: this season's draft and every finished week's points (cached).
             import actuals

@@ -1202,6 +1202,8 @@ def league_odds(b: dict) -> list[dict]:
     me = next((t for t in L.get("teams") or [] if t.get("me")), None)
     if not me:
         return []
+    if L.get("bracket"):
+        return bracket_odds_item(b, L, me)
     path = _path(b)
     if path:
         P = L.get("path") or {}
@@ -1254,6 +1256,30 @@ def league_odds(b: dict) -> list[dict]:
         return [item(text, why, 1 if d >= 0.3 else 2, "swing")]
     return [item(f"Playoff odds {pct(me.get('playoff_prob'))}, title {pct(me.get('title_prob'))}",
                  f"You're #{me.get('rank_now', '?')} with {me.get('wins', 0):.1f} projected wins", 2, "odds")]
+
+
+def bracket_odds_item(b: dict, L: dict, me: dict) -> list[dict]:
+    """The playoff weeks (league_sim's bracket block): title odds in the winners bracket, last-place
+    odds in the toilet bowl, and what this week's game does to them (playoff_swing)."""
+    sw = next((s for s in L.get("playoff_swing") or [] if s.get("week") == b.get("week")), None)
+    title, last = me.get("title_prob") or 0.0, me.get("last_prob") or 0.0
+    if me.get("bracket") == "winners":
+        text = f"Title odds {pct(title)}"
+        key, a, z = "title", "title_if_win", "title_if_lose"
+    elif me.get("bracket") == "losers" and last > 0:
+        text = f"Last place {pct(last)}"
+        key, a, z = "last place", "last_if_win", "last_if_lose"
+    else:
+        return [item("Your season's goals are settled", "Neither the title nor last place is in play for you: "
+                     "waiver moves now are for next season's keepers only", 3, "odds")]
+    if sw and sw.get("p_play") and sw.get(a) is not None and sw.get(z) is not None and sw[a] != sw[z]:
+        why = (f"Week {b.get('week')}: {key} {pct(sw[a])} with a win, {pct(sw[z])} with a loss"
+               f" ({pct(sw.get('win_prob'))} to win)")
+    elif sw and not sw.get("p_play"):
+        why = f"No game for you in Week {b.get('week')}: {key} odds hold at {pct(title if key == 'title' else last)}"
+    else:
+        why = f"{'In the playoffs' if key == 'title' else 'In the toilet bowl'}, as the brackets stand"
+    return [item(text, why + ".", 1, "bracket")]
 
 
 def league_keepers(b: dict) -> list[dict]:

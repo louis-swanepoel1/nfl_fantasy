@@ -194,6 +194,16 @@ def build_others(inp: Inputs, ctx: Ctx, out_dir: Path, owner_id: int, base_warni
     return status
 
 
+def record_of(roster: dict) -> dict:
+    """The picker's record from Sleeper's roster settings (wins, losses, ties: regular season,
+    median games included), so it holds in the playoff weeks too; {} without them."""
+    st = roster.get("settings") or {}
+    if st.get("wins") is None or st.get("losses") is None:
+        return {}
+    w, l, t = int(st.get("wins") or 0), int(st.get("losses") or 0), int(st.get("ties") or 0)
+    return {"wins": w, "losses": l, "ties": t, "record": f"{w}–{l}" + (f"–{t}" if t else "")}
+
+
 def teams_index(inp: Inputs, owner_id: int, status: dict[int, dict], out_dir: Path,
                 store: Path | None = STORE, now: datetime | None = None) -> dict:
     """data/teams.json: the picker's list. A team without a fresh board keeps its last good one
@@ -203,7 +213,7 @@ def teams_index(inp: Inputs, owner_id: int, status: dict[int, dict], out_dir: Pa
     for r in sorted(rosters_of(inp), key=lambda r: r["roster_id"]):
         rid = r["roster_id"]
         st = status.get(rid) or {}
-        row = {"roster_id": rid, "team": team_name(r, users), "owner": owner_name(r, users)}
+        row = {"roster_id": rid, "team": team_name(r, users), "owner": owner_name(r, users), **record_of(r)}
         if rid == owner_id or st.get("built"):
             row.update(board=True, stale=False)
         else:

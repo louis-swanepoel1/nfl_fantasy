@@ -95,7 +95,7 @@ class Inputs:
     wrap: dict | None = None                       # weekly wrap of the last finished week (wrap.py)
     matchups: list | None = None                   # Sleeper /matchups/{week}: every roster's starters
     team_names: dict = field(default_factory=dict) # roster_id -> team name
-    matchups_by_week: dict = field(default_factory=dict)  # week -> Sleeper matchups (regular season)
+    matchups_by_week: dict = field(default_factory=dict)  # week -> Sleeper matchups (regular season, then playoff weeks so far)
     rosters: list | None = None                    # Sleeper /rosters (records, points for)
     keeper_inputs: dict | None = None              # draft picks + season points for keepers.py
     trade_inputs: dict | None = None               # league history for trades.py (drafts, trades, traded picks)
@@ -2028,7 +2028,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                     # Games under way: points so far plus the share of the game left, by the clock.
                     started_teams={t: sim.game_left(g["kickoff"], now) for (t, w), g in d.games.items()
                                    if w == wk and GC.state(g.get("kickoff"), now) == GC.LIVE},
-                    all_views=inp.all_teams)
+                    all_views=inp.all_teams,
+                    # Playoff weeks: the brackets played out (bracket_odds.py).
+                    brackets=inp.brackets)
             if inp.all_teams:   # one simulation for every team's board, each with its own swing and path
                 board["league_odds"] = league_sim.league_view(shared(ctx, "league_odds", _odds), inp.roster_id)
             else:

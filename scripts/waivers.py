@@ -1149,9 +1149,12 @@ def future_signal(sp: dict, weekly: dict, wk: int) -> bool:
     return rising(weekly, wk)
 
 
-def my_playoff_prob(ctx: Ctx, inp) -> float | None:
+def my_playoff_prob(ctx: Ctx, inp) -> float | dict | None:
     """My chance of making the playoffs (scripts/league_sim.py), or None without
-    the league's matchups (bid_value then counts playoff weeks at one half)."""
+    the league's matchups (bid_value then counts playoff weeks at one half).
+    In the playoff weeks, {week: share} instead (stakes.bracket_week_shares on the bracket block's
+    week_goal): the goal weight of the title or last-place game I may play that week, 0 for a bye,
+    a place game or a season over, so an eliminated team bids only its keeper dollars."""
     # The simulation is league-wide (every team's odds): run once per Ctx, read per roster.
     odds = ctx.__dict__.get("_playoff_odds")
     if odds is None:
@@ -1163,8 +1166,15 @@ def my_playoff_prob(ctx: Ctx, inp) -> float | None:
                 blk = league_sim.league_block(
                     inp.league, inp.matchups_by_week, getattr(ctx, "matrix_values", {}) or {}, inp.sleeper_players,
                     team_byes={t: {w for w in range(1, 19) if (t, w) not in ctx.cur.games} for t in teams},
-                    week=inp.week, my_roster_id=inp.roster_id, rosters=inp.rosters, n=2000)
-                odds = {t["roster_id"]: t["playoff_prob"] for t in (blk or {}).get("teams", [])}
+                    week=inp.week, my_roster_id=inp.roster_id, rosters=inp.rosters, n=2000,
+                    brackets=getattr(inp, "brackets", None))
+                if (blk or {}).get("bracket"):
+                    import stakes
+                    g = stakes.config_goals()
+                    odds = {t["roster_id"]: stakes.bracket_week_shares(t.get("week_goal"), g)
+                            for t in blk.get("teams", [])}
+                else:
+                    odds = {t["roster_id"]: t["playoff_prob"] for t in (blk or {}).get("teams", [])}
             except Exception as e:  # noqa: BLE001
                 inp.warnings.append(f"Bid values without playoff odds ({type(e).__name__})")
         ctx.__dict__["_playoff_odds"] = odds
@@ -1528,6 +1538,15 @@ def price_stashes(board: dict) -> None:
             continue
         r["drop"]["playoff_cost"] = round(sum(v * (WKK.wk_get(wv, w) or {}).get("playoff", 0.0) for w, v in (lw or {}).items()), 4)
         r["drop"]["title_cost"] = round(sum(v * (WKK.wk_get(wv, w) or {}).get("title", 0.0) for w, v in (lw or {}).items()), 4)
+        # Playoff weeks (the bracket block): the toilet bowl's stake, odds of not finishing last lost.
+        r["drop"]["last_cost"] = round(sum(v * (WKK.wk_get(wv, w) or {}).get("last", 0.0) for w, v in (lw or {}).items()), 4)
+    # The gate's cost: playoff odds in the regular season; in the playoff weeks (playoff odds are
+    # settled) the title and last-place odds the drop loses.
+    bracket_mode = bool((board.get("league_odds") or {}).get("bracket"))
+
+    def cheap(d: dict) -> bool:
+        keys = ("title_cost", "last_cost") if bracket_mode else ("playoff_cost",)
+        return all(d.get(k) is not None and d[k] < 0.005 for k in keys)
     run = (ks.get("last_run") or {}).get("run_utc")
     gen = board.get("generated_at")
     if run and gen and gen >= run:
@@ -1537,8 +1556,7 @@ def price_stashes(board: dict) -> None:
     for r in ks.get("rows") or []:
         if (r.get("kind") == "contender" and (r.get("adds") or 0.0) >= keepers.STASH_SUGGEST_ADD
                 and (r.get("basis") or (r.get("games") or 0) >= keepers.CARRY_MIN_GAMES)
-                and (ks.get("open_spots") or (r.get("drop") and r["drop"].get("playoff_cost") is not None
-                                              and r["drop"]["playoff_cost"] < 0.005))):
+                and (ks.get("open_spots") or (r.get("drop") and cheap(r["drop"])))):
             r["suggest"] = True
             break
 
@@ -1955,16 +1973,21 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
             **({"stream_off": stream_off} if stream_off else {})}
 
 
-def value_block(my_left: float, wk: int, p_po: float | None, repl: dict | None = None) -> dict:
-    """How the board turns lineup points into dollars this week (bid_value.py)."""
+def value_block(my_left: float, wk: int, p_po: float | dict | None, repl: dict | None = None) -> dict:
+    """How the board turns lineup points into dollars this week (bid_value.py). p_po: my playoff
+    chance, or in the playoff weeks each week's share (my_playoff_prob)."""
     wts = bid_value.week_weights(wk, p_po)
-    return {"playoff_prob": p_po, "weights": wts, "replacement": repl, "week": wk,
+    shares = p_po if isinstance(p_po, dict) else None
+    return {"playoff_prob": None if shares is not None else p_po, **({"week_shares": shares} if shares is not None else {}),
+            "weights": wts, "replacement": repl, "week": wk,
             "dollars_per_starter_week": round(bid_value.dollars_per_week(my_left, wts), 1),
             "dollars_per_point": round(bid_value.dollars_per_point(my_left, wts), 2),
             "pts_per_start": bid_value.PTS_PER_START,
             "note": (f"${my_left:.0f} left over {sum(wts.values()):.1f} weighted weeks (playoff weeks 1.5x times your "
-                     f"{'playoff chance ' + str(round(100 * p_po)) + '%' if p_po is not None else 'assumed 50% playoff chance'}"
-                     f"): a starter-week is worth ${bid_value.dollars_per_week(my_left, wts):.0f}, and a waiver starter adds "
+                     + ("chance of a title or last-place game that week, weighted by your goals; a bye or a "
+                        "place game counts 0" if isinstance(p_po, dict) else
+                        f"{'playoff chance ' + str(round(100 * p_po)) + '%' if p_po is not None else 'assumed 50% playoff chance'}")
+                     + f"): a starter-week is worth ${bid_value.dollars_per_week(my_left, wts):.0f}, and a waiver starter adds "
                      f"about {bid_value.PTS_PER_START:.0f} lineup points a start here, so a lineup point is worth "
                      f"${bid_value.dollars_per_point(my_left, wts):.2f}. Bench players are worth only the lineup points "
                      f"they'd add, whatever similar players cost.")}

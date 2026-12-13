@@ -100,6 +100,31 @@ def goals(board: dict) -> dict:
     return g
 
 
+def config_goals() -> dict:
+    """The owner's goals from config.json ("goals"), over GOALS: what board["goals"] holds."""
+    import json
+    from pathlib import Path
+    try:
+        cfg = json.loads((Path(__file__).resolve().parent.parent / "config.json").read_text())
+    except (OSError, ValueError):
+        cfg = {}
+    return goals({"goals": cfg.get("goals") or {}})
+
+
+def bracket_week_shares(week_goal: dict | None, g: dict | None = None) -> dict:
+    """Playoff weeks' share of a full week for bids and drop costs (bid_value.week_weights), from the
+    brackets (league_sim bracket block, a team's week_goal: the chance it plays a title game and a
+    last-place game that week): title × P(title game) + avoid_last × P(last-place game), over the
+    largest goal weight. A bye, a place game and a season over count 0 (they decide no goal)."""
+    g = g or dict(GOALS)
+    top = max(g.values()) or 1.0
+    out = {}
+    for w, x in (week_goal or {}).items():
+        share = (g.get("title", 0.0) * (x.get("title") or 0.0) + g.get("avoid_last", 0.0) * (x.get("last") or 0.0)) / top
+        out[int(w)] = round(min(max(share, 0.0), 1.0), 4)
+    return out
+
+
 def week_values(board: dict) -> dict:
     """{week: per projected point: "win" (Δ win chance), "median" (Δ chance of beating the league
     median, 0 without a median game), "title", "playoff", "last" (Δ chance of

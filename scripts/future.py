@@ -193,8 +193,9 @@ def _matchup(board: dict, w: int) -> dict | None:
                 "last_if_win": s.get("last_if_win"), "last_if_lose": s.get("last_if_lose"), "playoff": False}
     s = next((x for x in lo.get("playoff_swing") or [] if x.get("week") == w), None)
     if s:
-        return {"opponent": None, "win_prob": s.get("win_prob"), "p_play": s.get("p_play"),
-                "title_if_win": s.get("title_if_win"), "title_if_lose": s.get("title_if_lose"), "playoff": True}
+        return {"opponent": s.get("opponent_name"), "win_prob": s.get("win_prob"), "p_play": s.get("p_play"),
+                "title_if_win": s.get("title_if_win"), "title_if_lose": s.get("title_if_lose"),
+                "last_if_win": s.get("last_if_win"), "last_if_lose": s.get("last_if_lose"), "playoff": True}
     return None
 
 
