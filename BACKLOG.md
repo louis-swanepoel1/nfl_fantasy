@@ -103,12 +103,6 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
-### Season-changer pickups: big FAAB on an undrafted player (owner, 13 Dec 2026)
-- **Owner:** "Every season, sometimes multiple times a season, a player not drafted becomes the guy to get. Massive faab is normally dumped on him. You'll be able to see this in the league history. My questions: would our model be able to identify that player in future seasons? Whether or not he was successful is not the point (injuries could have occurred etc.). But these players are season changers and our app should pick them up. Players that come to mind this season all though they weren't maybe as good is ollie gordon as jacory croskey merrit. This app should have suggested I go aggressively for them."
-- **Today:** Waivers ranks by rest-of-season points over the drop and bids by worth to my lineup; gamble signals exist (snap jump, key teammate out or in doubt, new QB, trending), with no "go big" call.
-- [ ] Research running (Fable, branch `claude/faab-breakouts`, `reports/research_faab_breakouts.md`): season changers from league history, whether we'd have caught them point in time, a trigger tested on all player-weeks, and a bid rule from this league's bids.
-- [ ] Shared helpers, wave 2 leftovers (review nits): week-key copies in `bid_value`, `delivery`, `trade_tools`, `blitz`, `bracket`; `waivers.rising` and `price_stashes` read int-keyed dicts directly; the guard test is a line regex (an AST check would be tighter). Owner's call open: should an unknown Sleeper status ever override a report's Out in a return state (kept no).
-
 ### An add counts only if he plays for me (owner, 11 Dec 2026)
 - Owner, on free-agent QBs (plan row 9): "Only one qb can play. For the team questionable at best, it's likely Caleb Williams rest of season so why pick up another qb? One player that will start or could break out and become a starter should be prioritised. Random adds make no sense. Moves only improve the team if a player plays I.e. covers a bye week, a definitely injured player, becomes fantasy relevant as a possible new rb1(Jonah Coleman) or wr1 (pat bryant?)". Earlier the same day: bench QBs judged on start weeks ("Count start weeks"), and my QBs droppable for any add ("Yes, any add").
 - What we did: Waivers listed RB/WR/TE "bench" rows valued on simulated injury cover (a $1 depth bid), and the first QB build listed weak QBs that beat the floor in one simulated week.
@@ -228,6 +222,12 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
     - Page: the latest dated news tag per player (proposal in the report, §6).
 - [ ] Rookie and young-player prospect value for the draft (off-season, owner 30 Nov: not now). Keepers are done above.
 - [ ] Draft functionality (off-season). **Owner, 30 Nov: "Wait with the draft. That is off season work. Not now."** Don't start until the season ends.
+
+### Season-changer pickups: big FAAB on an undrafted player (owner, 13 Dec 2026)
+- **Owner:** "Every season, sometimes multiple times a season, a player not drafted becomes the guy to get. Massive faab is normally dumped on him. You'll be able to see this in the league history. My questions: would our model be able to identify that player in future seasons? Whether or not he was successful is not the point (injuries could have occurred etc.). But these players are season changers and our app should pick them up. Players that come to mind this season all though they weren't maybe as good is ollie gordon as jacory croskey merrit. This app should have suggested I go aggressively for them."
+- **Today:** Waivers ranks by rest-of-season points over the drop and bids by worth to my lineup; gamble signals exist (snap jump, key teammate out or in doubt, new QB, trending), with no "go big" call.
+- [ ] Research running (Fable, branch `claude/faab-breakouts`, `reports/research_faab_breakouts.md`): season changers from league history, whether we'd have caught them point in time, a trigger tested on all player-weeks, and a bid rule from this league's bids.
+- [ ] Shared helpers, wave 2 leftovers (review nits): week-key copies in `bid_value`, `delivery`, `trade_tools`, `blitz`, `bracket`; `waivers.rising` and `price_stashes` read int-keyed dicts directly; the guard test is a line regex (an AST check would be tighter). Owner's call open: should an unknown Sleeper status ever override a report's Out in a return state (kept no).
 
 ### The expected starter when the depth charts disagree behind an injured QB1 (builder and reviewer, 2 Dec 2026)
 - **Seen on:** Arizona, Week 13. Beck is Out. We expect Kedon Slovis, the next man on the nflverse depth chart. Sleeper's chart has Josh Johnson second: he started the last game and is healthy; Slovis is fourth there.
