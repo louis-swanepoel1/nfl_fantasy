@@ -313,6 +313,21 @@ def decided(board: dict) -> str | None:
     return "won" if m["win_prob"] >= 0.5 else "lost"
 
 
+def no_stakes(board: dict) -> str | None:
+    """Why this week's result can't move any of my goals, from the brackets (board.bracket.now,
+    scripts/bracket.py), or None: no game this week (a bye, a season over), or a place game (3rd or
+    5th place: neither the title nor last place)."""
+    import bracket
+    tw = (board.get("bracket") or {}).get("now") or {}
+    why = bracket.no_game_reason(tw)
+    if why:
+        return why[0].lower() + why[1:]
+    if tw.get("state") == "game" and tw.get("stakes") == "place":
+        return (f"your Week {tw.get('week')} game is for {tw.get('place')}th place in "
+                f"{bracket.BRACKET_WORDS.get(tw.get('bracket'), 'the playoffs')}: it decides none of your goals")
+    return None
+
+
 LATER_MIN = 0.5      # later-week lineup points (unweighted) a move needs to be more than "this week only"
 LATER_ROS_MIN = 0.05  # or its rest of season a weighted week (gain_ros)
 
@@ -334,6 +349,7 @@ def prune_plan(board: dict) -> None:
         return
     week = board.get("week")
     m = board.get("matchup") or {}
+    ns = no_stakes(board)        # playoff weeks: no game, or a place game (bracket.py)
     keep, gone = [], []
     for s in steps:
         if s.get("fallback_of") is not None:
@@ -342,13 +358,13 @@ def prune_plan(board: dict) -> None:
         pts = s.get("gain_week")
         if pts is None:
             pts = weekly_gains(s, week).get(week, 0.0)
-        if future_value(s, week) or abs(week_help(board, pts or 0.0)) >= MIN_HELP:
+        if future_value(s, week) or (not ns and abs(week_help(board, pts or 0.0)) >= MIN_HELP):
             keep.append(s)
         else:
-            s["not_needed"] = (f"{(pts or 0):+.1f} pts, this week only: "
+            s["not_needed"] = (f"{(pts or 0):+.1f} pts, this week only: " + (ns if ns else
                                f"{round(100 * (m.get('win_prob') or 0))}% to win either way"
                                + (f", {round(100 * m['beat_median_prob'])}% to top the median"
-                                  if m.get("beat_median_prob") is not None else ""))
+                                  if m.get("beat_median_prob") is not None else "")))
             gone.append(s)
     changed = True
     while changed:              # fallbacks (and fallbacks of fallbacks) go with their move
@@ -384,15 +400,18 @@ def prune_plan(board: dict) -> None:
         plan["spend"] = sum(s.get("bid") or 0 for s in keep if s.get("fallback_of") is None)
         if plan.get("faab_left") is not None:
             plan["left_after"] = plan["faab_left"] - plan["spend"]
-    d = decided(board)
+    d = "no_stakes" if ns else decided(board)
     if d:
         plan["decided"] = d
+        if ns:
+            plan["decided_why"] = ns
         # This week's K/DEF streams can't change the result either.
         for key in ("kicker", "defense"):
             for a in ((board.get("waivers") or {}).get(key) or {}).get("advice") or []:
                 if a.get("kind") == "stream":
                     a.update(kind="hold", streamed=a.get("player_id"),
-                             text="No stream needed: this week is decided. " + (a.get("text") or ""))
+                             text=(f"No stream needed: {ns}. " if ns else "No stream needed: this week is decided. ")
+                             + (a.get("text") or ""))
 
 
 def weigh_plan(board: dict, players: list[dict], now: datetime, trending: dict | None = None, sast=None) -> None:

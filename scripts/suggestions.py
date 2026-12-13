@@ -844,6 +844,10 @@ def waivers_plan(b: dict) -> list[dict]:
     steps = sorted((s for s in plan.get("steps") or [] if s.get("fallback_of") is None),
                    key=lambda s: s.get("order") or 0)
     m = b.get("matchup") or {}
+    if plan.get("decided") == "no_stakes" and not steps:
+        why = (plan.get("decided_why") or "this week decides none of your goals")
+        return [item("No moves needed this week", why[0].upper() + why[1:]
+                     + "; no pickup adds enough for the weeks you still play", 2, "waivers_none")]
     if plan.get("decided") and not steps:
         won = plan["decided"] == "won"
         why = (f"{round(100 * (m.get('win_prob') or 0))}% to win"

@@ -259,6 +259,49 @@ class NoTabsForWeeksWithoutAGame(unittest.TestCase):
         self.assertEqual(c["no_game"][0]["week"], 17)
 
 
+class NoStakesWeek(unittest.TestCase):
+    """stakes.prune_plan in a playoff week with no game (a bye, a season over) or a place game: a move
+    that only helps this week is left out with that reason, never "0% to win either way"."""
+
+    def plan_board(self, now, win=0.5):
+        import test_stakes as TS
+        b = TS.Decided().plan_board(win)
+        b["bracket"] = {"now": now}
+        return b
+
+    def test_bye_week(self):
+        import stakes
+        import suggestions
+        b = self.plan_board({"week": 15, "state": "bye", "bracket": "losers"})
+        b["matchup"] = None
+        stakes.prune_plan(b)
+        P = b["waivers"]["plan"]
+        self.assertEqual(P["decided"], "no_stakes")
+        self.assertEqual([s["add"]["name"] for s in P["steps"]], ["Brenton Strange"])   # later weeks stay
+        self.assertIn("bye in the toilet bowl", P["not_needed"][0]["not_needed"])
+        self.assertNotIn("to win either way", P["not_needed"][0]["not_needed"])
+        self.assertEqual(b["waivers"]["defense"]["advice"][0]["kind"], "hold")
+        P["steps"] = []
+        it = suggestions.waivers_plan(b)[0]
+        self.assertEqual(it["text"], "No moves needed this week")
+        self.assertTrue(it["why"].startswith("Bye in the toilet bowl"))
+
+    def test_place_game_decides_no_goal(self):
+        import stakes
+        b = self.plan_board({"week": 16, "state": "game", "stakes": "place", "place": 5, "bracket": "winners"})
+        stakes.prune_plan(b)
+        self.assertEqual(b["waivers"]["plan"]["decided"], "no_stakes")
+        self.assertIn("5th place", b["waivers"]["plan"]["not_needed"][0]["not_needed"])
+
+    def test_title_and_toilet_games_keep_the_stream(self):
+        import stakes
+        for kind, st in (("winners", "title"), ("losers", "last")):
+            b = self.plan_board({"week": 15, "state": "game", "stakes": st, "bracket": kind})
+            stakes.prune_plan(b)
+            self.assertNotIn("decided", b["waivers"]["plan"], kind)
+            self.assertEqual(len(b["waivers"]["plan"]["steps"]), 3, kind)
+
+
 
 if __name__ == "__main__":
     unittest.main()
