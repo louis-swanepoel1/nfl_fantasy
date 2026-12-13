@@ -62,7 +62,7 @@ class TestDoubtRows(unittest.TestCase):
         rows = board(players(lead="Questionable"))
         self.assertEqual(set(rows), {"B", "C"})
         r = rows["B"]
-        self.assertEqual(r["why"], "Lead Back (60% of the carries) is Questionable: his backups could start")
+        self.assertEqual(r["why"], "Lead Back (60% of the carries) is Questionable, so his backups could start")
         self.assertEqual(r["key_mate_doubt"]["name"], "Lead Back")
         self.assertEqual(r["key_mate_doubt"]["kind"], "questionable")
         self.assertIsNone(r["key_mate_out"])

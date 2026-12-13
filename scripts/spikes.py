@@ -199,7 +199,7 @@ def key_doubts(c: dict) -> list[dict]:
 
 def doubt_text(m: dict, pos: str) -> str:
     what = "carries" if pos == "RB" else "targets"
-    return f"{m['name']} ({m['share']:.0%} of the {what}) is {m.get('status') or 'in doubt'}: his backups could start"
+    return f"{m['name']} ({m['share']:.0%} of the {what}) is {m.get('status') or 'in doubt'}, so his backups could start"
 
 
 def doubt_history(kind: str | None) -> str:

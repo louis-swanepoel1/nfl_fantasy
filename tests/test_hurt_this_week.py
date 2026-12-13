@@ -875,8 +875,8 @@ class TestTeammateWords(unittest.TestCase):
     def test_pending_says_listed_not_ruled_on_yet(self):
         w = self.words({"p1", "p2"})
         # Hurt pending is the key-teammate-in-doubt sign (its own measured rate), not the teammate-out one.
-        self.assertEqual(w["Alpha Tightend"], "Alpha Tightend (27% of the targets) is listed Out, not ruled on yet: his backups could start")
-        self.assertEqual(w["Bravo Wideout"], "Bravo Wideout (23% of the targets) is listed Doubtful, not ruled on yet: his backups could start")
+        self.assertEqual(w["Alpha Tightend"], "Alpha Tightend (27% of the targets) is listed Out, not ruled on yet, so his backups could start")
+        self.assertEqual(w["Bravo Wideout"], "Bravo Wideout (23% of the targets) is listed Doubtful, not ruled on yet, so his backups could start")
 
     def test_ruled_out_keeps_its_words(self):
         w = self.words(frozenset())
