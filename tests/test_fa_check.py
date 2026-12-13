@@ -35,6 +35,8 @@ class Explain(unittest.TestCase):
             "lower": (dict(ours=9.0), F.REASONS["lower"]),
             "starter questionable": (dict(starter_q="Smith"), "Smith is only Questionable"),
             "unvalued": (dict(ours=None), F.REASONS["unvalued"]),
+            "not in our pool": (dict(in_pool=False, ros=None, ours=5.0), F.REASONS["unranked"]),
+            "not in our pool, no number": (dict(in_pool=False, ros=None, ours=None), F.REASONS["unvalued"]),
             "else": ({}, F.REASONS["other"]),
         }
         for what, (kw, want) in cases.items():
@@ -130,6 +132,8 @@ class Gather(unittest.TestCase):
         f = self.facts()["1"]
         self.assertEqual((f["ros"], f["drop_ros"], f["starter_q"], f["cant_play"]), (7.0, 8.0, "Bo Starter", None))
         self.assertEqual(F.explain(f), F.REASONS["no_gain"])
+        self.assertTrue(f["in_pool"])
+        self.assertFalse(self.facts()["2"]["in_pool"])   # waivers never ranked him
 
     def test_bye(self):
         self.assertEqual(self.facts(games=())["1"]["cant_play"], "on bye in Week 14")

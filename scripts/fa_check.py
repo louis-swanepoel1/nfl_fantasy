@@ -10,6 +10,8 @@ benchmark: board.waivers.fa_check = [{name, pos, team, ours_listed, reason}], no
 
 Reasons, first that applies:
   cant_play  can't play for me this week (bye, game kicked off, no claim lands before it)
+  unranked   not in our free-agent pool at all (waivers.build skips him: too few recent healthy games,
+             not active); "no projection of ours" when we have no number for him either
   no_gain    not a gain over the player I'd drop (our rest-of-season value)
   lower      we have him lower this week than Sleeper does
   starter_q  his position's starter on his team is only Questionable (the backup case)
@@ -25,6 +27,7 @@ REASONS = {
     "no_gain": "no gain over the player I'd drop",
     "lower": "we have him lower",
     "unvalued": "no projection of ours",
+    "unranked": "too few recent games for us to rank him",
     "other": "adds too little to your lineup",
 }
 
@@ -32,9 +35,11 @@ REASONS = {
 def explain(f: dict) -> str | None:
     """The one plain reason a free agent isn't on our list, from his facts (None: no reason found).
     f: cant_play (str or None), ros / drop_ros (ours, rest of season; None unknown), ours / sleeper (this
-    week), starter_q (a name or None)."""
+    week), starter_q (a name or None), in_pool (False: not in waivers' free-agent pool; None unknown)."""
     if f.get("cant_play"):
         return f["cant_play"]
+    if f.get("in_pool") is False:     # waivers.build never ranked him: nothing below applies
+        return REASONS["unvalued"] if f.get("ours") is None else REASONS["unranked"]
     ros, drop = f.get("ros"), f.get("drop_ros")
     if ros is not None and drop is not None and ros <= drop:
         return REASONS["no_gain"]
@@ -133,7 +138,8 @@ def gather(ctx, inp, players: list[dict], wv: dict, now) -> list[dict]:
                 break
         facts.append({"pid": pid, "name": W.player_name(pid, sp), "pos": pos, "team": team,
                       "sleeper": m["sleeper"], "ours": ours, "cant_play": cant, "starter_q": starter_q,
-                      "ros": (pool.get(pid) or {}).get("ros"), "drop_ros": mine.get(pos)})
+                      "ros": (pool.get(pid) or {}).get("ros"), "drop_ros": mine.get(pos),
+                      "in_pool": (pid in pool) if pool else None})
     return facts
 
 
