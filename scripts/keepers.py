@@ -1305,6 +1305,25 @@ def verdict(best: list[dict], rows: list[dict], keep: int = 2, blocked: list[dic
     return f"Keep {names}{tail}."
 
 
+UNCHECKED = {"consecutive": "the two-seasons-in-a-row limit", "picks": "traded-away picks"}
+
+
+def checked_rules(season: int, kept: dict | None, owned_all: dict | None) -> dict:
+    """Which league-history rules a build could check: the two-in-a-row limit needs who was kept this
+    season AND the season before (the previous league's draft); traded picks need next season's
+    picks held. A build whose league history failed to load checks neither."""
+    k = kept or {}
+    return {"consecutive": season in k and season - 1 in k, "picks": owned_all is not None}
+
+
+def unchecked_note(checked: dict) -> str:
+    """" Not checked: ..." for the verdict when a rule couldn't be checked: the verdict may then name
+    a player the league can't let you keep (kept two seasons in a row, or his round's pick traded)."""
+    miss = [UNCHECKED[k] for k in ("consecutive", "picks") if not checked.get(k)]
+    return ("" if not miss else
+            f" Not checked this build: {' or '.join(miss)} (league history didn't load); check before you keep.")
+
+
 def keepers_block(season: int, rosters: list[dict], picks: list[dict], transactions: list[dict],
                   season_pts: dict, sleeper_players: dict, my_roster_id: int, names: dict | None = None,
                   dynasty: dict | None = None, params: dict | None = None, teams: int | None = None,
@@ -1371,10 +1390,12 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
     fa = free_agent_rows(cache, rosters, picks, transactions, season_pts, sleeper_players, season, teams,
                          params, kept, my_owned)
     gamble = gamble_list(mine, fa, keep)
+    checked = checked_rules(season, kept, owned_all)
     return {**({"gamble": gamble, "gamble_open": gamble_open(mine, keep),
                 "gamble_note": GAMBLE_NOTE.format(keep=keep)} if gamble else {}),
             "season": season + 1, "possible": [x["id"] for x in mine if x.get("possible")],
-            "possible_p": POSSIBLE_P, "verdict": verdict(my_best, mine, keep, blocked), "reacquire": re_,
+            "possible_p": POSSIBLE_P, "verdict": verdict(my_best, mine, keep, blocked) + unchecked_note(checked),
+            "reacquire": re_,
             "surplus": league_surplus(league, keep), "pick_market": market, "rule": RULE_TEXT, "rules": RULES, "keep": keep, "mine": mine,
             "best": [x["id"] for x in my_best], "league": league, "fitted": params.get("fitted"),
-            "checked": {"consecutive": kept is not None and len(kept) > 1, "picks": owned_all is not None}}
+            "checked": checked}

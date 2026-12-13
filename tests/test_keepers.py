@@ -674,6 +674,27 @@ class Count(unittest.TestCase):
         self.assertEqual(K.verdict([{"name": "Smith"}], [], 2, [{"round": 6, "keep": ["w"], "players": [{"id": "w", "name": "Caleb"}]}]),
                          "No team can spare a 6th for Caleb: keep Smith only; no one else beats his pick.")
 
+    def test_verdict_says_when_league_history_was_not_checked(self):
+        """Audit, Dec 2026: with the league history missing (trades.gather_inputs failed, so no
+        previous draft and no traded picks), the block fell back to this season's keepers alone and
+        no pick check, and the verdict could name a player kept two seasons in a row, or one whose
+        round's pick is gone, with nothing on the page saying so (the page ignores `checked`)."""
+        full = self.league()
+        self.assertTrue(full["checked"]["consecutive"] and full["checked"]["picks"])
+        self.assertNotIn("Not checked", full["verdict"])
+        sp = {"a": {"position": "WR", "full_name": "Player a", "team": "KC", "birth_date": "2001-01-01"}}
+        args = ([{"roster_id": 11, "players": ["a"]}], [{"player_id": "a", "round": 6, "roster_id": 11}], [],
+                {"a": {"ppg": 18.0, "games": 10}}, sp, 11)
+        bare = K.keepers_block(2026, *args, params=PARAMS)
+        self.assertEqual(bare["checked"], {"consecutive": False, "picks": False})
+        self.assertIn("Not checked this build: the two-seasons-in-a-row limit or traded-away picks", bare["verdict"])
+        self.assertTrue(bare["verdict"].startswith("Keep Player a"))
+        # The season before must be there: a gap in the drafts read (2024, 2026) can't check 2025 + 2026.
+        gap = K.keepers_block(2026, *args, params=PARAMS, kept={2024: set(), 2026: set()},
+                              traded_picks=[], rounds=13)
+        self.assertEqual(gap["checked"], {"consecutive": False, "picks": True})
+        self.assertIn("Not checked this build: the two-seasons-in-a-row limit (", gap["verdict"])
+
     def test_rows_and_count_built_once_a_build(self):
         cache = {}
         a = self.league()
