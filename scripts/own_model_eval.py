@@ -97,7 +97,18 @@ def augmented_rows(log=print) -> list[dict]:
     if path.exists():
         got = json.loads(gzip.decompress(path.read_bytes()))
         if got.get("sig") == sig:
-            return got["rows"]
+            rows = got["rows"]
+            late = ("QB", "K", "DEF")      # ranks there since 13 Dec 2026 (reports/ranks_qb_k_def.md), same version
+            if any(r.get("pos") in late and "ecr_wk_l" not in r for r in rows):
+                hist = history_from_cache()
+                by_sw = defaultdict(list)
+                for r in rows:
+                    by_sw[(r["season"], r["week"])].append(r)
+                for rs in by_sw.values():
+                    OM.add_ecr(rs, hist, positions=late)
+                log("QB/K/DEF expert ranks added to the cached rows")
+                path.write_bytes(gzip.compress(json.dumps({"sig": sig, "rows": rows}).encode(), 6))
+            return rows
     t = time.time()
     hist = history_from_cache()
     ids = sleeper_to_gsis()
