@@ -879,6 +879,11 @@ class TestWaiversWiring(unittest.TestCase):
     def board(self, params):
         usage = {"6": fixtures.USAGE["6"][:3] + [None],
                  "20": fixtures.USAGE["20"][:3] + [(14, 0, .9, 55)]}
+        # waivers.status_curves is an lru_cache over returns.load_params: clear it around the patch,
+        # or these synthetic parameters (or None) leak into later suites' curves (test_cards_absence).
+        import waivers
+        waivers.status_curves.cache_clear()
+        self.addCleanup(waivers.status_curves.cache_clear)
         with mock.patch.dict(fixtures.USAGE, usage), mock.patch("returns.load_params", return_value=params):
             inp = fixtures.inputs()
             inp.injuries.append({"season": "2026", "week": "4", "team": "BBB", "gsis_id": fixtures.GSIS["6"],
