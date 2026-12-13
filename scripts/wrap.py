@@ -20,6 +20,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
+import bracket as BR
 import lineup as LU
 import matrix as M
 import own_model as OM
@@ -515,7 +516,7 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
     def roster_part(roster_id):
         nonlocal league_users, league_rosters
         mine = next(m for m in mus if m["roster_id"] == roster_id)
-        opp = next((m for m in mus if m.get("matchup_id") == mine.get("matchup_id") and m["roster_id"] != roster_id), None)
+        opp = BR.opponent(mus, roster_id)     # a bye (null matchup_id) has no opponent
         pts = mine.get("players_points") or {}
         slots = LU.starting_slots(U.league["roster_positions"])
         pos = {p: (sleeper_players.get(p, {}).get("position") or ("DEF" if p.isalpha() else None)) for p in mine["players"]}

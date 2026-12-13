@@ -100,6 +100,31 @@ def goals(board: dict) -> dict:
     return g
 
 
+def config_goals() -> dict:
+    """The owner's goals from config.json ("goals"), over GOALS: what board["goals"] holds."""
+    import json
+    from pathlib import Path
+    try:
+        cfg = json.loads((Path(__file__).resolve().parent.parent / "config.json").read_text())
+    except (OSError, ValueError):
+        cfg = {}
+    return goals({"goals": cfg.get("goals") or {}})
+
+
+def bracket_week_shares(week_goal: dict | None, g: dict | None = None) -> dict:
+    """Playoff weeks' share of a full week for bids and drop costs (bid_value.week_weights), from the
+    brackets (league_sim bracket block, a team's week_goal: the chance it plays a title game and a
+    last-place game that week): title × P(title game) + avoid_last × P(last-place game), over the
+    largest goal weight. A bye, a place game and a season over count 0 (they decide no goal)."""
+    g = g or dict(GOALS)
+    top = max(g.values()) or 1.0
+    out = {}
+    for w, x in (week_goal or {}).items():
+        share = (g.get("title", 0.0) * (x.get("title") or 0.0) + g.get("avoid_last", 0.0) * (x.get("last") or 0.0)) / top
+        out[int(w)] = round(min(max(share, 0.0), 1.0), 4)
+    return out
+
+
 def week_values(board: dict) -> dict:
     """{week: per projected point: "win" (Δ win chance), "median" (Δ chance of beating the league
     median, 0 without a median game), "title", "playoff", "last" (Δ chance of
@@ -313,14 +338,47 @@ def decided(board: dict) -> str | None:
     return "won" if m["win_prob"] >= 0.5 else "lost"
 
 
+def no_stakes(board: dict) -> str | None:
+    """Why this week's result can't move any of my goals, from the brackets (board.bracket.now,
+    scripts/bracket.py), or None: no game this week (a bye, a season over), or a place game (3rd or
+    5th place: neither the title nor last place)."""
+    import bracket
+    tw = (board.get("bracket") or {}).get("now") or {}
+    why = bracket.no_game_reason(tw)
+    if why:
+        return why[0].lower() + why[1:]
+    if tw.get("state") == "game" and tw.get("stakes") == "place":
+        p = tw.get("place")
+        what = (f"the {p}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(p, 'th') }-place game" if tw.get("bracket") == "winners"
+                and isinstance(p, int) else "a place game in the toilet bowl" if tw.get("bracket") == "losers"
+                else "a place game")     # toilet-bowl place games count from the bottom (draft_board.final_places)
+        return f"your Week {tw.get('week')} game is {what}: it decides none of your goals"
+    return None
+
+
 LATER_MIN = 0.5      # later-week lineup points (unweighted) a move needs to be more than "this week only"
 LATER_ROS_MIN = 0.05  # or its rest of season a weighted week (gain_ros)
 
 
-def future_value(step: dict, week: int | None) -> bool:
+def dead_weeks(board: dict) -> set:
+    """Playoff weeks that decide none of my goals, so a gain then is worth nothing: from the bracket
+    odds (my week_goal: no title or last-place game possible: a bye, a place game, a season over),
+    else from the brackets alone (board.bracket.weeks: a bye or out). Empty in the regular season."""
+    lo = board.get("league_odds") or {}
+    me = next((t for t in lo.get("teams") or [] if t.get("me")), None) if lo.get("bracket") else None
+    if me is not None:
+        return {w for w, v in bracket_week_shares(me.get("week_goal"), goals(board)).items() if v <= 0}
+    import bracket
+    weeks = (board.get("bracket") or {}).get("weeks") or {}
+    return {int(w) for w in weeks if not bracket.plays(weeks, w)}
+
+
+def future_value(step: dict, week: int | None, dead: set | None = None) -> bool:
     """Does the move add anything after this week (rest of season, or a later week's start)? The one
-    test for "this week only": waivers' rows set this_week_only = not future_value (review N4)."""
-    later = sum(g for w, g in weekly_gains(step, week).items() if w != week and g > 0)
+    test for "this week only": waivers' rows set this_week_only = not future_value (review N4).
+    dead: later weeks that decide nothing (dead_weeks): their gains don't count. gain_ros is already
+    weighted by the same goal weights (bid_value.week_weights), so it is 0 when every later week is dead."""
+    later = sum(g for w, g in weekly_gains(step, week).items() if w != week and g > 0 and w not in (dead or ()))
     return later >= LATER_MIN or (step.get("gain_ros") or 0.0) > LATER_ROS_MIN
 
 
@@ -334,6 +392,8 @@ def prune_plan(board: dict) -> None:
         return
     week = board.get("week")
     m = board.get("matchup") or {}
+    ns = no_stakes(board)        # playoff weeks: no game, or a place game (bracket.py)
+    dead = dead_weeks(board)     # later weeks with no goal game: their gains don't keep a move
     keep, gone = [], []
     for s in steps:
         if s.get("fallback_of") is not None:
@@ -342,13 +402,13 @@ def prune_plan(board: dict) -> None:
         pts = s.get("gain_week")
         if pts is None:
             pts = weekly_gains(s, week).get(week, 0.0)
-        if future_value(s, week) or abs(week_help(board, pts or 0.0)) >= MIN_HELP:
+        if future_value(s, week, dead) or (not ns and abs(week_help(board, pts or 0.0)) >= MIN_HELP):
             keep.append(s)
         else:
-            s["not_needed"] = (f"{(pts or 0):+.1f} pts, this week only: "
+            s["not_needed"] = (f"{(pts or 0):+.1f} pts, this week only: " + (ns if ns else
                                f"{round(100 * (m.get('win_prob') or 0))}% to win either way"
                                + (f", {round(100 * m['beat_median_prob'])}% to top the median"
-                                  if m.get("beat_median_prob") is not None else ""))
+                                  if m.get("beat_median_prob") is not None else "")))
             gone.append(s)
     changed = True
     while changed:              # fallbacks (and fallbacks of fallbacks) go with their move
@@ -384,15 +444,18 @@ def prune_plan(board: dict) -> None:
         plan["spend"] = sum(s.get("bid") or 0 for s in keep if s.get("fallback_of") is None)
         if plan.get("faab_left") is not None:
             plan["left_after"] = plan["faab_left"] - plan["spend"]
-    d = decided(board)
+    d = "no_stakes" if ns else decided(board)
     if d:
         plan["decided"] = d
+        if ns:
+            plan["decided_why"] = ns
         # This week's K/DEF streams can't change the result either.
         for key in ("kicker", "defense"):
             for a in ((board.get("waivers") or {}).get(key) or {}).get("advice") or []:
                 if a.get("kind") == "stream":
                     a.update(kind="hold", streamed=a.get("player_id"),
-                             text="No stream needed: this week is decided. " + (a.get("text") or ""))
+                             text=(f"No stream needed: {ns}. " if ns else "No stream needed: this week is decided. ")
+                             + (a.get("text") or ""))
 
 
 def weigh_plan(board: dict, players: list[dict], now: datetime, trending: dict | None = None, sast=None) -> None:

@@ -1057,17 +1057,23 @@ def hurt_pending_ids(ctx) -> frozenset:
 
 
 _PENDING = ("hurt pending",)   # mates_out's cache key for hurt_pending_ids (never a team)
+_REPORT = ("report",)          # mates_out's cache key for this week's nflverse report statuses by gsis
 
 
 def mates_out(ctx, inp, team, pos, wk, pid, cache: dict) -> list[dict]:
-    """Players to gamble on: his teammates listed out (spikes.mates_out), in this board's words. A
-    teammate whose card gives him a chance (hurt_pending_ids) is "listed Out, not ruled on yet",
-    never "is out": no two places on a board disagree about a player (review, 2 Dec 2026)."""
+    """Players to gamble on: his teammates listed out or in doubt (spikes.mates_out), in this board's
+    words. A teammate whose card gives him a chance (hurt_pending_ids) is "listed Out, not ruled on yet",
+    never "is out": no two places on a board disagree about a player (review, 2 Dec 2026). Statuses are
+    the more serious of this week's nflverse report and Sleeper's live status (one rule)."""
     import spikes
     if _PENDING not in cache:
         cache[_PENDING] = hurt_pending_ids(ctx)
+    if _REPORT not in cache:
+        cache[_REPORT] = {k: r.get("report_status") for k, r in _report_index(ctx, inp).items()
+                          if isinstance(k, str) and r.get("report_status")} if getattr(inp, "injuries", None) else {}
     return spikes.mates_out(ctx.cur, inp.sleeper_players, team, pos, wk, pid, nflverse_team, cache,
-                            pending=cache[_PENDING], live=getattr(inp, "injury_source", None) == "sleeper")
+                            pending=cache[_PENDING], live=getattr(inp, "injury_source", None) == "sleeper",
+                            report=cache[_REPORT])
 
 
 def pickup_player(ctx: Ctx, inp, pid: str, pos: str, this_week: float | None, sp: dict, wk: int) -> dict:
@@ -1149,9 +1155,12 @@ def future_signal(sp: dict, weekly: dict, wk: int) -> bool:
     return rising(weekly, wk)
 
 
-def my_playoff_prob(ctx: Ctx, inp) -> float | None:
+def my_playoff_prob(ctx: Ctx, inp) -> float | dict | None:
     """My chance of making the playoffs (scripts/league_sim.py), or None without
-    the league's matchups (bid_value then counts playoff weeks at one half)."""
+    the league's matchups (bid_value then counts playoff weeks at one half).
+    In the playoff weeks, {week: share} instead (stakes.bracket_week_shares on the bracket block's
+    week_goal): the goal weight of the title or last-place game I may play that week, 0 for a bye,
+    a place game or a season over, so an eliminated team bids only its keeper dollars."""
     # The simulation is league-wide (every team's odds): run once per Ctx, read per roster.
     odds = ctx.__dict__.get("_playoff_odds")
     if odds is None:
@@ -1163,8 +1172,15 @@ def my_playoff_prob(ctx: Ctx, inp) -> float | None:
                 blk = league_sim.league_block(
                     inp.league, inp.matchups_by_week, getattr(ctx, "matrix_values", {}) or {}, inp.sleeper_players,
                     team_byes={t: {w for w in range(1, 19) if (t, w) not in ctx.cur.games} for t in teams},
-                    week=inp.week, my_roster_id=inp.roster_id, rosters=inp.rosters, n=2000)
-                odds = {t["roster_id"]: t["playoff_prob"] for t in (blk or {}).get("teams", [])}
+                    week=inp.week, my_roster_id=inp.roster_id, rosters=inp.rosters, n=2000,
+                    brackets=getattr(inp, "brackets", None))
+                if (blk or {}).get("bracket"):
+                    import stakes
+                    g = stakes.config_goals()
+                    odds = {t["roster_id"]: stakes.bracket_week_shares(t.get("week_goal"), g)
+                            for t in blk.get("teams", [])}
+                else:
+                    odds = {t["roster_id"]: t["playoff_prob"] for t in (blk or {}).get("teams", [])}
             except Exception as e:  # noqa: BLE001
                 inp.warnings.append(f"Bid values without playoff odds ({type(e).__name__})")
         ctx.__dict__["_playoff_odds"] = odds
@@ -1528,6 +1544,15 @@ def price_stashes(board: dict) -> None:
             continue
         r["drop"]["playoff_cost"] = round(sum(v * (WKK.wk_get(wv, w) or {}).get("playoff", 0.0) for w, v in (lw or {}).items()), 4)
         r["drop"]["title_cost"] = round(sum(v * (WKK.wk_get(wv, w) or {}).get("title", 0.0) for w, v in (lw or {}).items()), 4)
+        # Playoff weeks (the bracket block): the toilet bowl's stake, odds of not finishing last lost.
+        r["drop"]["last_cost"] = round(sum(v * (WKK.wk_get(wv, w) or {}).get("last", 0.0) for w, v in (lw or {}).items()), 4)
+    # The gate's cost: playoff odds in the regular season; in the playoff weeks (playoff odds are
+    # settled) the title and last-place odds the drop loses.
+    bracket_mode = bool((board.get("league_odds") or {}).get("bracket"))
+
+    def cheap(d: dict) -> bool:
+        keys = ("title_cost", "last_cost") if bracket_mode else ("playoff_cost",)
+        return all(d.get(k) is not None and d[k] < 0.005 for k in keys)
     run = (ks.get("last_run") or {}).get("run_utc")
     gen = board.get("generated_at")
     if run and gen and gen >= run:
@@ -1537,8 +1562,7 @@ def price_stashes(board: dict) -> None:
     for r in ks.get("rows") or []:
         if (r.get("kind") == "contender" and (r.get("adds") or 0.0) >= keepers.STASH_SUGGEST_ADD
                 and (r.get("basis") or (r.get("games") or 0) >= keepers.CARRY_MIN_GAMES)
-                and (ks.get("open_spots") or (r.get("drop") and r["drop"].get("playoff_cost") is not None
-                                              and r["drop"]["playoff_cost"] < 0.005))):
+                and (ks.get("open_spots") or (r.get("drop") and cheap(r["drop"])))):
             r["suggest"] = True
             break
 
@@ -1579,6 +1603,34 @@ def doubt_plays(players: list[dict], lineup_ids, played=()) -> list[dict]:
     return out
 
 
+def _doubt_order(doubts: list[dict], nm) -> list[dict]:
+    return sorted(doubts, key=lambda d: (d["p_play"] if d.get("p_play") is not None else 1.0, nm(d["name"]), d["name"]))
+
+
+def questionable_add(doubts: list[dict], free_agents: list[dict], now=None, tm: dict | None = None,
+                     nm=None) -> tuple[dict, dict] | None:
+    """(starter, free agent) the questionable line names as "the best add before his game", or None:
+    the most at-risk starter under PLAYS_P with a free agent who fits his spot, can be added before both
+    games and beats my best sound cover (questionable_line's rule; fa_check counts that free agent as on
+    my list, by his "id")."""
+    if nm is None:
+        import suggestions
+        nm0 = suggestions.short_names([d["name"] for d in doubts] + [f["name"] for f in free_agents])
+
+        def nm(n):
+            return " ".join(nm0(n).replace(".", " ").split())
+    for d in _doubt_order(doubts, nm):
+        if d.get("p_play") is None or d["p_play"] >= PLAYS_P:
+            break
+        fits = [f for f in free_agents if f["pos"] in d["fits"] and f.get("kickoff") is not None
+                and (f.get("exp_pts") or 0.0) > (d.get("cover") or 0.0)
+                and addable_before(f["kickoff"], now, tm) and addable_before(d.get("kickoff"), now, tm)]
+        best = max(fits, key=lambda f: (f["exp_pts"], nm(f["name"])), default=None) if fits else None
+        if best is not None:
+            return d, best
+    return None
+
+
 def questionable_line(doubts: list[dict], free_agents: list[dict], now=None, tm: dict | None = None) -> str | None:
     """The one line at the end of Waivers on my starters in doubt (owner, 11 Dec 2026: "rather have a
     one liner at the end of waivers specifically speaking to questionable players. Our model should be
@@ -1602,18 +1654,8 @@ def questionable_line(doubts: list[dict], free_agents: list[dict], now=None, tm:
 
     def nm(n):
         return " ".join(nm0(n).replace(".", " ").split())
-    rows = sorted(doubts, key=lambda d: (d["p_play"] if d.get("p_play") is not None else 1.0, nm(d["name"]), d["name"]))
-    add = None
-    for d in rows:
-        if d.get("p_play") is None or d["p_play"] >= PLAYS_P:
-            break
-        fits = [f for f in free_agents if f["pos"] in d["fits"] and f.get("kickoff") is not None
-                and (f.get("exp_pts") or 0.0) > (d.get("cover") or 0.0)
-                and addable_before(f["kickoff"], now, tm) and addable_before(d.get("kickoff"), now, tm)]
-        best = max(fits, key=lambda f: (f["exp_pts"], nm(f["name"])), default=None) if fits else None
-        if best is not None:
-            add = (d, best)
-            break
+    rows = _doubt_order(doubts, nm)
+    add = questionable_add(doubts, free_agents, now, tm, nm)
 
     def listing(ds, num=True, keep=None):
         ds = ds if keep is None else ds[:keep]
@@ -1955,16 +1997,21 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
             **({"stream_off": stream_off} if stream_off else {})}
 
 
-def value_block(my_left: float, wk: int, p_po: float | None, repl: dict | None = None) -> dict:
-    """How the board turns lineup points into dollars this week (bid_value.py)."""
+def value_block(my_left: float, wk: int, p_po: float | dict | None, repl: dict | None = None) -> dict:
+    """How the board turns lineup points into dollars this week (bid_value.py). p_po: my playoff
+    chance, or in the playoff weeks each week's share (my_playoff_prob)."""
     wts = bid_value.week_weights(wk, p_po)
-    return {"playoff_prob": p_po, "weights": wts, "replacement": repl, "week": wk,
+    shares = p_po if isinstance(p_po, dict) else None
+    return {"playoff_prob": None if shares is not None else p_po, **({"week_shares": shares} if shares is not None else {}),
+            "weights": wts, "replacement": repl, "week": wk,
             "dollars_per_starter_week": round(bid_value.dollars_per_week(my_left, wts), 1),
             "dollars_per_point": round(bid_value.dollars_per_point(my_left, wts), 2),
             "pts_per_start": bid_value.PTS_PER_START,
             "note": (f"${my_left:.0f} left over {sum(wts.values()):.1f} weighted weeks (playoff weeks 1.5x times your "
-                     f"{'playoff chance ' + str(round(100 * p_po)) + '%' if p_po is not None else 'assumed 50% playoff chance'}"
-                     f"): a starter-week is worth ${bid_value.dollars_per_week(my_left, wts):.0f}, and a waiver starter adds "
+                     + ("chance of a title or last-place game that week, weighted by your goals; a bye or a "
+                        "place game counts 0" if isinstance(p_po, dict) else
+                        f"{'playoff chance ' + str(round(100 * p_po)) + '%' if p_po is not None else 'assumed 50% playoff chance'}")
+                     + f"): a starter-week is worth ${bid_value.dollars_per_week(my_left, wts):.0f}, and a waiver starter adds "
                      f"about {bid_value.PTS_PER_START:.0f} lineup points a start here, so a lineup point is worth "
                      f"${bid_value.dollars_per_point(my_left, wts):.2f}. Bench players are worth only the lineup points "
                      f"they'd add, whatever similar players cost.")}
@@ -2644,6 +2691,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # The one set of week weights (bid_value.week_weights: Weeks 15-17 at 1.5x my playoff chance):
     # a row's points, its dollars a point and its "/wk" all read them (review B1, one method).
     wts = bid_value.week_weights(wk, p_po)
+    # Playoff weeks that decide no goal (weight 0 from the brackets): a gain then keeps no move.
+    dead_wks = {w for w, v in wts.items() if v <= 0} if isinstance(p_po, dict) else set()
 
     def weighted(g: dict) -> float:
         return sum(wts.get(int(w), 0.0) * v for w, v in g.items())
@@ -3023,7 +3072,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             r["gain"] = round(r["importance"]["gain_wk"], 2)
             r["gain_week"] = round(ws[wk], 1) if wk in ws else None
             r["gain_ros"] = round(weighted(later) / span(max(f_, wk + 1)), 2) if span(max(f_, wk + 1)) else 0.0
-            r["this_week_only"] = not stakes_mod().future_value(r, wk)   # stakes' one test (review N4)
+            r["this_week_only"] = not stakes_mod().future_value(r, wk, dead_wks)   # stakes' one test (review N4)
     # A row (any position) is a target only when the weeks he'd play for me add MIN_GAIN+ lineup
     # points (plays_for_me): a player who'd only sit as injury depth is not listed.
     rows = [r for r in rows if plays_for_me(r)]
@@ -3212,14 +3261,17 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                   for p in players if p["id"] in lineup_ids and p["id"] not in played_ids and not p.get("bye")
                   and _model.player_in_doubt(p)
                   and not AV.slight_doubt((p.get("injury") or {}).get("status"), p.get("p_play"), _model.hurt_pending(p))]
-        fas = [{"name": player_name(t[0], t[1]), "pos": t[2]["pos"], "exp_pts": (t[4] or {}).get("exp_pts"),
+        fas = [{"id": t[0], "name": player_name(t[0], t[1]), "pos": t[2]["pos"], "exp_pts": (t[4] or {}).get("exp_pts"),
                 "kickoff": (ctx.cur.games.get((t[2]["team"], wk)) or {}).get("kickoff")}
                for t in targets if not t[6] and t[0] not in dropped]
         for pos in ("K", "DEF"):
-            fas += [{"name": c["name"], "pos": pos, "exp_pts": c["this_week"],
+            fas += [{"id": c.get("id") or c.get("player_id"), "name": c["name"], "pos": pos, "exp_pts": c["this_week"],
                      "kickoff": (ctx.cur.games.get((c["team"], wk)) or {}).get("kickoff")}
                     for c in kdef_pool(pos)[4] if c["this_week"] is not None]
         out["questionable_line"] = questionable_line(doubts, fas, now, tm)
+        qa = questionable_add(doubts, fas, now, tm) if out["questionable_line"] else None
+        # The free agent that line names (fa_check counts him as on my list; review finding, 13 Dec 2026).
+        out["questionable_add"] = {"id": qa[1].get("id"), "name": qa[1]["name"]} if qa and qa[1].get("id") else None
     except Exception as e:  # noqa: BLE001
         inp.warnings.append(f"Questionable line unavailable ({type(e).__name__}: {e})")
     # Each drop's keeper facts and DropCost's numbers (start_weeks, lineup_cost: a stream's cost too).

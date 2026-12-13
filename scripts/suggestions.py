@@ -844,6 +844,10 @@ def waivers_plan(b: dict) -> list[dict]:
     steps = sorted((s for s in plan.get("steps") or [] if s.get("fallback_of") is None),
                    key=lambda s: s.get("order") or 0)
     m = b.get("matchup") or {}
+    if plan.get("decided") == "no_stakes" and not steps:
+        why = (plan.get("decided_why") or "this week decides none of your goals")
+        return [item("No moves needed this week", why[0].upper() + why[1:]
+                     + "; no pickup adds enough for the weeks you still play", 2, "waivers_none")]
     if plan.get("decided") and not steps:
         won = plan["decided"] == "won"
         why = (f"{round(100 * (m.get('win_prob') or 0))}% to win"
@@ -1198,11 +1202,17 @@ def league_odds(b: dict) -> list[dict]:
     me = next((t for t in L.get("teams") or [] if t.get("me")), None)
     if not me:
         return []
+    if L.get("bracket"):
+        return bracket_odds_item(b, L, me)
     path = _path(b)
     if path:
         P = L.get("path") or {}
         k, most, bk = P.get("likely"), P.get("most"), P.get("banked") or 0
-        text = (f"Playoffs: aim for {k - bk} of your {most - bk} win points left" if k is not None
+        import league_sim
+        settled = league_sim.path_state(P)
+        text = ("Playoffs clinched" if settled == "in" else
+                f"Out of the playoffs: last place {pct(me.get('last_prob'))}" if settled == "out" else
+                f"Playoffs: aim for {k - bk} of your {most - bk} win points left" if k is not None
                 else f"Playoffs are a long shot: {pct(me.get('playoff_prob'))}")
         why = (path[0].upper() + path[1:] + f". Now {pct(me.get('playoff_prob'))} to make it (#{me.get('rank_now', '?')})"
                + (f"; last place {pct(me.get('last_prob'))}" if (me.get("last_prob") or 0) >= 0.03 else "") + ".")
@@ -1246,6 +1256,30 @@ def league_odds(b: dict) -> list[dict]:
         return [item(text, why, 1 if d >= 0.3 else 2, "swing")]
     return [item(f"Playoff odds {pct(me.get('playoff_prob'))}, title {pct(me.get('title_prob'))}",
                  f"You're #{me.get('rank_now', '?')} with {me.get('wins', 0):.1f} projected wins", 2, "odds")]
+
+
+def bracket_odds_item(b: dict, L: dict, me: dict) -> list[dict]:
+    """The playoff weeks (league_sim's bracket block): title odds in the winners bracket, last-place
+    odds in the toilet bowl, and what this week's game does to them (playoff_swing)."""
+    sw = next((s for s in L.get("playoff_swing") or [] if s.get("week") == b.get("week")), None)
+    title, last = me.get("title_prob") or 0.0, me.get("last_prob") or 0.0
+    if me.get("bracket") == "winners" and title > 0:
+        text = f"Title odds {pct(title)}"
+        key, a, z = "title", "title_if_win", "title_if_lose"
+    elif me.get("bracket") == "losers" and last > 0:
+        text = f"Last place {pct(last)}"
+        key, a, z = "last place", "last_if_win", "last_if_lose"
+    else:
+        return [item("Your season's goals are settled", "Neither the title nor last place is in play for you: "
+                     "waiver moves now are for next season's keepers only", 3, "odds")]
+    if sw and sw.get("p_play") and sw.get(a) is not None and sw.get(z) is not None and sw[a] != sw[z]:
+        why = (f"Week {b.get('week')}: {key} {pct(sw[a])} with a win, {pct(sw[z])} with a loss"
+               f" ({pct(sw.get('win_prob'))} to win)")
+    elif sw and not sw.get("p_play"):
+        why = f"No game for you in Week {b.get('week')}: {key} odds hold at {pct(title if key == 'title' else last)}"
+    else:
+        why = f"{'In the playoffs' if key == 'title' else 'In the toilet bowl'}, as the brackets stand"
+    return [item(text, why + ".", 1, "bracket")]
 
 
 def league_keepers(b: dict) -> list[dict]:
@@ -1376,7 +1410,14 @@ def suggestions(board: dict, now: datetime | None = None) -> dict:
     _NOW = now
     _ROSTER = short_names(p.get("name") for p in board.get("players") or [] if isinstance(p, dict))
     try:
-        return {tab: _run(RULES[tab], board) for tab in TABS}
+        out = {tab: _run(RULES[tab], board) for tab in TABS}
+        # A playoff week with no game (a bye, a season over: bracket.py): no start/sit, auto-sub or
+        # late swap for a lineup that scores nothing; say so instead.
+        import bracket
+        why = bracket.no_game_reason((board.get("bracket") or {}).get("now"))
+        if why:
+            out["week"] = [item("No game this week", why + "; your lineup doesn't count this week", 1, "no_game")]
+        return out
     finally:
         _ROSTER, _NOW = None, None
 

@@ -17,7 +17,10 @@ Sleeper's weekly stat lines, scripts/actuals.py):
   * the published number just before and just after each switch for the same player, from the
     ledger's git history (--git-ref): the level shift the switch itself introduced;
   * decisions: the lineup the owner started, the board's calls at each lock, the best possible;
-    late swaps; waiver targets' points; K/DEF hold/stream advice against the free agents.
+    late swaps; waiver targets' points; K/DEF hold/stream advice against the free agents;
+  * every player the ledger holds (from Week 15 of 2026: all rosters and the free agents the boards show,
+    the ledger's "league"), by roster group (owner, other teams, free agents), and every game's frozen win
+    and median-game chance against the result (reports/ledger_wide.md). The owner tables keep their meaning.
 
     python scripts/grade_ledger.py --git-ref origin/ledger          # reads the branch, writes reports/
     python scripts/grade_ledger.py --ledger ../ledger               # a checked-out ledger
@@ -36,6 +39,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import bracket as BR  # noqa: E402
 import gameclock as GC  # noqa: E402
 import lineup as LU  # noqa: E402
 import stats as ST  # noqa: E402
@@ -113,48 +117,187 @@ def sleeper_projection(proj_stats: dict | None, scoring: dict) -> float | None:
     return _score(proj_stats, scoring)
 
 
+def last_build_before(rec: dict, ko: datetime | None) -> str | None:
+    """The time of the week's last build before this kickoff (the ledger's "builds"; for an older record
+    without them, its last build when that was before the kickoff), or None when unknown."""
+    if ko is None:
+        return None
+    builds = [b for b in (rec.get("builds") or []) if ts(b) and ts(b) < ko]
+    if builds:
+        return max(builds, key=ts)
+    if rec.get("builds"):
+        return None
+    lb = ts(rec.get("last_build"))
+    return rec["last_build"] if lb and lb < ko else None
+
+
+def left_before_kickoff(rec: dict, e: dict) -> bool:
+    """Had he left the board before his game? Frozen (seen on the board after kickoff): no. Otherwise he
+    stayed if his entry is from the last build before his kickoff (a Monday-night game with no build between
+    Sunday's last and its kickoff never freezes, but he never left); he left if a later pre-kickoff build no
+    longer had him. Unknown (an old record whose last build came after the kickoff): not frozen = left."""
+    if e.get("frozen"):
+        return False
+    lb = last_build_before(rec, ts(e.get("kickoff_utc")))
+    if lb is None:
+        return True                        # unknown: as before, not frozen = left
+    pub = ts(e.get("published_at"))
+    return not (pub and pub >= ts(lb))
+
+
+def entry_row(season: int, week: int, pid: str, e: dict, stats: dict, scoring: dict, now: datetime,
+              sleeper_file: dict | None = None) -> tuple[str, dict] | None:
+    """("row", graded row) or ("pending", row) for one ledger entry; None when it isn't gradable (no
+    projection, IR at 0)."""
+    if e.get("exp_pts") is None or e.get("pos") not in POSITIONS:
+        return None
+    ko = ts(e.get("kickoff_utc"))
+    pub = ts(e.get("published_at"))
+    if e.get("slot") == "IR" and not e.get("p_play"):
+        return None                        # on IR, published as 0 with no chance of playing
+    base = {"season": season, "week": week, "id": pid, "name": e.get("name"), "pos": e["pos"],
+            "team": e.get("team"), "opp": e.get("opp"), "kickoff_utc": e.get("kickoff_utc")}
+    if ko is None or not GC.game_over(ko, now):
+        return "pending", {**base, "projection": e["exp_pts"], "why": "game not final"}
+    if pub and ko and pub > ko:
+        return "pending", {**base, "projection": e["exp_pts"], "why": "published after kickoff"}
+    st = stats.get(pid)
+    played = _played(st, e["pos"])
+    actual = _score(st, scoring) if (st and played) else 0.0
+    rng = e.get("range") or {}
+    if e.get("sleeper_pts") is not None:
+        slp, slp_src = e["sleeper_pts"], "ledger"
+    else:
+        slp = sleeper_projection((sleeper_file or {}).get(pid), scoring)
+        slp_src = None if slp is None else "file_after_kickoff"
+    return "row", {**base, "projection": e["exp_pts"], "actual": actual, "played": played,
+                   "p_play": e.get("p_play"), "p10": rng.get("p10"), "p90": rng.get("p90"),
+                   "healthy_pts": e.get("healthy_pts"), "sleeper": slp, "sleeper_src": slp_src,
+                   "own_pts": e.get("own_pts"), "mean_pts": e.get("mean_pts"),
+                   "own_model": on_own_model(e), "own_fit": e.get("own_fit"), "published_at": e.get("published_at"),
+                   "blend": e.get("own_model") == "blend", "recipe": e.get("recipe"),
+                   "lean": e.get("lean"), "median_raw": e.get("median_raw"),
+                   "slot": e.get("slot"), "suggested": e.get("suggested"), "frozen": bool(e.get("frozen")),
+                   "cluster": ST.game_cluster(season, week, e.get("team"), e.get("opp"))}
+
+
 def player_rows(season: int, week: int, rec: dict, stats: dict, scoring: dict, now: datetime,
                 sleeper_file: dict | None = None) -> tuple[list[dict], list[dict]]:
-    """(graded rows, pending rows) for one ledger week. stats: {Sleeper id: stat line} (Sleeper's
-    weekly file); sleeper_file: {Sleeper id: projected stat line} (Sleeper's projection file,
-    fallback benchmark when the ledger has no sleeper_pts)."""
+    """(graded rows, pending rows) for one ledger week: the owner's board players ("players"). stats:
+    {Sleeper id: stat line} (Sleeper's weekly file); sleeper_file: {Sleeper id: projected stat line}
+    (Sleeper's projection file, fallback benchmark when the ledger has no sleeper_pts)."""
     rows, pending = [], []
     for pid, e in sorted((rec.get("players") or {}).items()):
-        if e.get("exp_pts") is None or e.get("pos") not in POSITIONS:
+        got = entry_row(season, week, pid, e, stats, scoring, now, sleeper_file)
+        if got is None:
             continue
-        ko = ts(e.get("kickoff_utc"))
-        pub = ts(e.get("published_at"))
-        if e.get("slot") == "IR" and not e.get("p_play"):
-            continue                       # on IR, published as 0 with no chance of playing
-        base = {"season": season, "week": week, "id": pid, "name": e.get("name"), "pos": e["pos"],
-                "team": e.get("team"), "opp": e.get("opp"), "kickoff_utc": e.get("kickoff_utc")}
-        if ko is None or not GC.game_over(ko, now):
-            pending.append({**base, "projection": e["exp_pts"], "why": "game not final"})
+        kind, row = got
+        if kind == "pending":
+            pending.append(row)
             continue
-        if pub and ko and pub > ko:
-            pending.append({**base, "projection": e["exp_pts"], "why": "published after kickoff"})
-            continue
-        st = stats.get(pid)
-        played = _played(st, e["pos"])
-        actual = _score(st, scoring) if (st and played) else 0.0
-        rng = e.get("range") or {}
-        if e.get("sleeper_pts") is not None:
-            slp, slp_src = e["sleeper_pts"], "ledger"
-        else:
-            slp = sleeper_projection((sleeper_file or {}).get(pid), scoring)
-            slp_src = None if slp is None else "file_after_kickoff"
-        rows.append({**base, "projection": e["exp_pts"], "actual": actual, "played": played,
-                     "p_play": e.get("p_play"), "p10": rng.get("p10"), "p90": rng.get("p90"),
-                     "healthy_pts": e.get("healthy_pts"), "sleeper": slp, "sleeper_src": slp_src,
-                     "own_pts": e.get("own_pts"), "mean_pts": e.get("mean_pts"),
-                     "own_model": on_own_model(e), "own_fit": e.get("own_fit"), "published_at": e.get("published_at"),
-                     "blend": e.get("own_model") == "blend", "recipe": e.get("recipe"),
-                     "lean": e.get("lean"), "median_raw": e.get("median_raw"),
-                     "slot": e.get("slot"), "suggested": e.get("suggested"), "frozen": bool(e.get("frozen")),
-                     # Not frozen after kickoff: he had left the board (dropped) before his game.
-                     "left_roster": not e.get("frozen"),
-                     "cluster": ST.game_cluster(season, week, e.get("team"), e.get("opp"))})
+        # He had left the board (dropped) before his game (left_before_kickoff: not just unfrozen).
+        row["left_roster"] = left_before_kickoff(rec, e)
+        rows.append(row)
     return rows, pending
+
+
+ROSTER_GROUPS = ("owner", "other", "fa")
+
+
+def wide_entries(rec: dict) -> dict[str, tuple[str, dict]]:
+    """{player id: (roster group, entry)} over the owner's board ("players") and the wide rows ("league"): the
+    later version published before his kickoff where both exist. Group: "owner" (on the owner's board or his
+    roster), "other" (another team's roster), "fa" (a free agent a board showed)."""
+    owner = rec.get("owner_roster_id")
+    out = {}
+
+    def pre(e):
+        pub, ko = ts(e.get("published_at")), ts(e.get("kickoff_utc"))
+        return bool(pub and ko and pub < ko)
+
+    for src in ("league", "players"):
+        for pid, e in (rec.get(src) or {}).items():
+            have = out.get(pid)
+            if have and pre(have[1]) and (not pre(e) or (e.get("published_at") or "") < (have[1].get("published_at") or "")):
+                continue
+            r = e.get("roster")
+            grp = "owner" if (src == "players" and r is None) or (owner is not None and r == owner) \
+                else "fa" if r == "fa" else "other"
+            out[pid] = (grp, e)
+    return out
+
+
+def wide_rows(season: int, week: int, rec: dict, stats: dict, scoring: dict, now: datetime,
+              sleeper_file: dict | None = None) -> tuple[list[dict], list[dict]]:
+    """(graded rows, pending rows) over every player the ledger holds this week, each with "group"."""
+    rows, pending = [], []
+    for pid, (grp, e) in sorted(wide_entries(rec).items()):
+        got = entry_row(season, week, pid, e, stats, scoring, now, sleeper_file)
+        if got is None:
+            continue
+        kind, row = got
+        row["group"] = grp
+        (pending if kind == "pending" else rows).append(row)
+    return rows, pending
+
+
+def grade_wide(rows: list[dict]) -> dict:
+    """Accuracy by roster group, and by position within all the rows."""
+    groups = {g: summarize([r for r in rows if r.get("group") == g]) for g in ROSTER_GROUPS
+              if any(r.get("group") == g for r in rows)}
+    return {"all": summarize(rows), "groups": groups,
+            "positions": {p: summarize([r for r in rows if r["pos"] == p]) for p in POSITIONS
+                          if any(r["pos"] == p for r in rows)},
+            "median_positions": summarize([r for r in rows if r["pos"] in MEDIAN_POS])}
+
+
+def matchup_rows(week: int, rec: dict, matchups: list[dict], grade_median: bool = True) -> list[dict]:
+    """The frozen pre-lock win and median-game chances (the ledger's "matchups", last version before the
+    first lock) against the week's results (Sleeper /matchups: points). A game whose teams have no points
+    yet is left out."""
+    snap = ((rec.get("matchups") or {}).get("last") or {})
+    pts = {m.get("roster_id"): m.get("points") for m in matchups or [] if m.get("roster_id") is not None}
+    scored = [v for v in pts.values() if v]
+    med = None
+    if grade_median and len(scored) >= 4:
+        col = sorted(pts.get(r) or 0.0 for r in pts)
+        k = len(col)
+        med = (col[(k - 1) // 2] + col[k // 2]) / 2
+    out = []
+    for g in snap.get("league_games") or []:
+        a, b = g.get("a"), g.get("b")
+        if not pts.get(a) or not pts.get(b):
+            continue
+        row = {"week": week, "a": a, "b": b, "p_win": g.get("a_win_prob"),
+               "won": 1.0 if pts[a] > pts[b] else 0.5 if pts[a] == pts[b] else 0.0,
+               "a_points": pts[a], "b_points": pts[b]}
+        if med is not None:
+            row["median"] = [(g.get("a_beat_median_prob"), 1.0 if pts[a] > med else 0.0),
+                             (g.get("b_beat_median_prob"), 1.0 if pts[b] > med else 0.0)]
+        out.append(row)
+    return out
+
+
+def matchup_calibration(rows: list[dict]) -> dict:
+    """Brier score of the frozen win chances (and median-game chances) against a coin flip (0.25)."""
+    win = [(r["p_win"], r["won"]) for r in rows if r.get("p_win") is not None]
+    med = [x for r in rows for x in r.get("median") or [] if x[0] is not None]
+
+    def brier(pairs):
+        return round(sum((p - y) ** 2 for p, y in pairs) / len(pairs), 4) if pairs else None
+
+    def bins(pairs):
+        out = []
+        for lo, hi in ((0, .3), (.3, .45), (.45, .55), (.55, .7), (.7, 1.01)):
+            sub = [(p, y) for p, y in pairs if lo <= p < hi]
+            if sub:
+                out.append({"bin": f"{lo:.2f}–{min(hi, 1):.2f}", "n": len(sub),
+                            "mean_p": round(sum(p for p, _ in sub) / len(sub), 3),
+                            "share": round(sum(y for _, y in sub) / len(sub), 3)})
+        return out
+
+    return {"games": len(win), "brier_win": brier(win), "win_bins": bins(win),
+            "median_n": len(med), "brier_median": brier(med), "median_bins": bins(med), "coin_flip": 0.25}
 
 
 def summarize(rows: list[dict]) -> dict:
@@ -522,7 +665,35 @@ def markdown(res: dict) -> str:
                      + (" (my side has games pending)" if m.get("partial") else "") + ".")
         L.append("")
     L += ["## Findings", ""] + [f"- {x}" for x in res["findings"]] + [""]
+    L += wide_markdown(res)
     return "\n".join(L)
+
+
+def wide_markdown(res: dict) -> list[str]:
+    """Every player the ledger holds, by roster, and the frozen matchup odds' calibration (the sections above
+    stay the owner's board only)."""
+    wd, mc = res.get("wide") or {}, (res.get("matchups") or {}).get("calibration") or {}
+    L = []
+    if wd.get("n"):
+        g = wd["grade"]
+        L += ["## Every player the boards showed", "",
+              f"All {wd['n']} graded player-weeks the ledger holds (weeks {', '.join(map(str, wd['weeks']))}): the "
+              "owner's board, every other roster, and the free agents any board showed. The tables above are the "
+              f"owner's board only. {wd['pending']} not graded.", ""]
+        L += table({{"owner": "Owner's roster", "other": "Other rosters", "fa": "Free agents shown"}[k]: v
+                    for k, v in g["groups"].items()} | {"All": g["all"], "QB/RB/WR/TE": g["median_positions"]},
+                   "Roster") + [""]
+        L += table(g["positions"], "Position") + [""]
+    if mc.get("games"):
+        L += ["## Matchup odds, calibrated", "",
+              f"Every game's win chance frozen before the week's first lock: {mc['games']} games, Brier "
+              f"{_f(mc['brier_win'], 3)} (a coin flip scores 0.250)."
+              + (f" Median game: {mc['median_n']} team-weeks, Brier {_f(mc['brier_median'], 3)}."
+                 if mc.get("median_n") else ""), "",
+              "| Win chance | games | mean chance | share won |", "|---|---|---|---|"]
+        L += [f"| {b['bin']} | {b['n']} | {_pct(b['mean_p'])} | {_pct(b['share'])} |" for b in mc["win_bins"]]
+        L.append("")
+    return L
 
 
 # ---------------------------------------------------------------------------
@@ -547,19 +718,24 @@ def main() -> None:
     weeks = load_weeks(a.season, Path(a.ledger) if a.ledger else None, a.git_ref)
     rosters = f.sleeper(f"/league/{cfg['league_id']}/rosters")
     all_rows, all_pending, decisions, jumps = [], [], {}, []
+    wide_all, wide_pend, game_rows = [], [], []
+    po_start = (league.get("settings") or {}).get("playoff_week_start") or 99
     for w, rec in sorted(weeks.items()):
         st = week_stats(f, a.season, w, final=False)
         proj = week_projections(f, a.season, w)
         rows, pending = player_rows(a.season, w, rec, st, scoring, now, proj)
         all_rows += rows
         all_pending += pending
+        wr, wp = wide_rows(a.season, w, rec, st, scoring, now, proj)
+        wide_all += wr
+        wide_pend += wp
         if a.git_ref:
             jumps += [dict(j, week=w) for j in switch_jumps(history(a.season, w, a.git_ref))]
         actual = {r["id"]: r["actual"] for r in rows}
         matchups = f.sleeper(f"/league/{cfg['league_id']}/matchups/{w}") or []
+        game_rows += matchup_rows(w, rec, matchups, grade_median=w < po_start)
         mine = next((m for m in matchups if m.get("roster_id") == cfg["roster_id"]), None)
-        theirs = next((m for m in matchups if mine and m.get("matchup_id") == mine.get("matchup_id")
-                       and m.get("roster_id") != cfg["roster_id"]), None)
+        theirs = BR.opponent(matchups, cfg["roster_id"])     # a bye (null matchup_id) has no opponent
         pend_ids = {p["id"] for p in pending}
         dec = rec.get("decisions") or {}
         tx = []
@@ -590,7 +766,7 @@ def main() -> None:
     evidence = [f"The ledger covers week(s) {', '.join(map(str, sorted(weeks))) or 'none'} of {a.season}"
                 + (f": it started recording in Week {first}, so earlier weeks have no published record." if first and first > 1
                    else "."),
-                f"It holds only the rostered players on the board: {len(all_rows)} graded player-weeks "
+                f"The sections up to Findings hold only the owner's board: {len(all_rows)} graded player-weeks "
                 f"({n_own} published by our own model" + (f", {n_blend} by the blend" if n_blend else "") + f"), "
                 f"{len(all_pending)} not graded.",
                 "With one week the warnings' bar (2+ SE over 3+ graded weeks) cannot be reached; no SE exists below "
@@ -603,7 +779,11 @@ def main() -> None:
     res = {"season": a.season, "built_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
            "ledger_source": a.ledger or f"git {a.git_ref}", "grade": g, "rows": all_rows, "pending": all_pending,
            "jumps": jumps, "decisions": decisions, "evidence": evidence, "sleeper_note": sleeper_note,
-           "findings": findings(g, jumps, decisions)}
+           "findings": findings(g, jumps, decisions),
+           # Every player the ledger holds (owner's board, other rosters, shown free agents) and every game's odds.
+           "wide": {"grade": grade_wide(wide_all), "n": len(wide_all), "pending": len(wide_pend),
+                    "weeks": sorted({r["week"] for r in wide_all})},
+           "matchups": {"rows": game_rows, "calibration": matchup_calibration(game_rows)}}
     out = Path(a.out.format(season=a.season))
     out.with_suffix(".json").write_text(json.dumps(res, indent=1, default=str))
     out.with_suffix(".md").write_text(markdown(res))

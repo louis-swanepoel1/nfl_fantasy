@@ -16,6 +16,16 @@ his next four games (reports/own_model.md, "Beats prior (next 4)"):
 - Teammate out: a teammate with 15%+ of the targets (receivers) or 30%+ of the
   carries (backs) over the last four team games is listed Out, Doubtful, IR, PUP
   or suspended this week (new role after a change: RB 66%, WR 65%, TE 72%).
+- Key teammate in doubt (owner, 8 Dec 2026, the "Vaki case": "Gibbs went down with an injury and the
+  rb2 of lions will definitely have so much work"): a key teammate (KEY_SHARE: 20%+ of the targets or
+  40%+ of the carries) listed Questionable (an unknown listing counts as questionable, status.py), or hurt
+  in the game just played with no ruling yet (model.hurt_pending), whose game is still to come. His
+  group's best free agents surface beside the teammate-out ones. Our model's number is untouched (the
+  with/without mix already prices him, scripts/with_without.py). Its own measured rate, never the Out
+  sign's (reports/q_backup.md, scripts/research_q_backup.py, 2021-26 point in time): the starter missed
+  20% (Questionable) / 44% (hurt) of the time; his best free-agent backup was a usable start 17% / 14%
+  of the time (25% / 21% when the starter sat), level with a free agent with no sign (18%). Doubtful is
+  expected out (status.expected_out) and stays on the teammate-out sign: never both.
 - New QB: his team starts a quarterback with no start for them in the last six
   games (a mild signal: the role mostly survives a QB change, reports/qb_change.md).
 - Trending: 1,000+ Sleeper adds in the last 24 hours (the market noticed; no
@@ -44,7 +54,19 @@ RATE = {
     "mate_out": {"RB": 0.66, "WR": 0.65, "TE": 0.72},
     "new_qb": {"RB": 0.50, "WR": 0.52, "TE": 0.50},
 }
+# Key teammate in doubt (reports/q_backup.md): the share of events in which his best free-agent backup
+# was a usable start (that week's RB24 / WR36 / TE12 score or better), and how often the starter missed.
+# A different measure from RATE's "beat his level": the history line says which.
+DOUBT_RATE = {
+    "questionable": {"usable": 0.17, "missed": 0.20, "usable_if_missed": 0.25, "n": 381},
+    "hurt": {"usable": 0.14, "missed": 0.44, "usable_if_missed": 0.21, "n": 110},
+}
+DOUBT_BASE = 0.18            # a free agent's best backup with no sign at all, the same measure
+# The page's label for a row's rate: "hit N%" (beat his level) for every sign but the in-doubt one, whose
+# rate is a usable start (index.html spikeRow reads the row's rate_label).
+RATE_LABEL = "usable start"
 MAX_ROWS = 6
+UNSCORED = ("mate_doubt",)   # signs left out of score(): not a "beat his level" rate
 # A key teammate out (his share of the targets / carries over the last four team games)
 # always surfaces up to KEY_PER_MATE free agents who gain, beyond MAX_ROWS (at most
 # MAX_KEY_ROWS more, the biggest roles out first). A WR1 out moves +28% targets to the WR2 and +15% to the TE1
@@ -55,7 +77,7 @@ KEY_PER_MATE = 3
 MAX_KEY_ROWS = 12
 
 
-THIS_WEEK_CODES = ("mate_out", "new_qb")   # triggers about this week's game (a teammate out for it, a new QB starting it)
+THIS_WEEK_CODES = ("mate_out", "mate_doubt", "new_qb")   # triggers about this week's game (a teammate out for it, a new QB starting it)
 
 
 def _ko(v) -> datetime | None:
@@ -125,13 +147,18 @@ def triggers(c: dict) -> list[dict]:
             what = "carries" if pos == "RB" else "targets"
             out.append({"code": "usage", "rate": RATE["usage"][pos],
                         "text": f"{recent:.0%} of the {what} in his last two games, up from {earlier:.0%}"})
-    mates = [m for m in c.get("mates_out") or [] if (m.get("share") or 0) >= MATE_SHARE[pos]]
+    mates = [m for m in c.get("mates_out") or [] if not m.get("doubt") and (m.get("share") or 0) >= MATE_SHARE[pos]]
     if mates and not over:
         m = max(mates, key=lambda x: x["share"])
         what = "carries" if pos == "RB" else "targets"
         more = f" (and {len(mates) - 1} more)" if len(mates) > 1 else ""
         out.append({"code": "mate_out", "rate": RATE["mate_out"][pos],
                     "text": f"{m['name']} ({m['share']:.0%} of the {what}) is {m.get('status') or 'out'}{more}"})
+    dm = key_doubts(c)
+    if dm:
+        m = max(dm, key=lambda x: x["share"])
+        out.append({"code": "mate_doubt", "rate": DOUBT_RATE[m.get("doubt") or "questionable"]["usable"],
+                    "text": doubt_text(m, pos), "kind": m.get("doubt")})
     if c.get("new_qb") and pos in ("WR", "TE", "RB") and not over:
         out.append({"code": "new_qb", "rate": RATE["new_qb"][pos], "text": f"New QB: {c['new_qb']} starts"})
     t = c.get("trending") or 0
@@ -145,11 +172,13 @@ def score(trig: list[dict], trending: int | None) -> float:
     """Ranking score: the chance at least one fired trigger leads to a step-up, treating
     them as independent (a ranking device, not a calibrated probability), plus a small
     tie-breaker for market interest."""
+    # The in-doubt sign's rate is a different measure (a usable start, level with no sign at all:
+    # reports/q_backup.md), so it adds nothing to the step-up chance; its rows surface by their own rule.
+    rated = [x for x in trig if x["rate"] and x.get("code") not in UNSCORED]
     miss = 1.0
-    for x in trig:
-        if x["rate"]:
-            miss *= 1.0 - x["rate"]
-    s = 1.0 - miss if any(x["rate"] for x in trig) else 0.0
+    for x in rated:
+        miss *= 1.0 - x["rate"]
+    s = 1.0 - miss if rated else 0.0
     t = trending or 0
     if t >= TREND_MIN:
         s += 0.05 * min(2.0, math.log10(t / TREND_MIN) + 1)
@@ -161,7 +190,34 @@ def key_mates(c: dict) -> list[dict]:
     pos = c.get("pos")
     if pos not in KEY_SHARE or c.get("game_over"):
         return []
-    return [m for m in c.get("mates_out") or [] if (m.get("share") or 0) >= KEY_SHARE[pos]]
+    return [m for m in c.get("mates_out") or [] if not m.get("doubt") and (m.get("share") or 0) >= KEY_SHARE[pos]]
+
+
+def key_doubts(c: dict) -> list[dict]:
+    """His key teammates in doubt (mates_out's doubt rows: Questionable or an unknown listing, or hurt
+    in the game just played and not ruled on yet), while their game is still to come. Once it kicks off
+    (game_started, from the clock) the sign stops; one cleared or ruled out is no longer a doubt row."""
+    pos = c.get("pos")
+    if pos not in KEY_SHARE or c.get("game_over") or c.get("game_started"):
+        return []
+    return [m for m in c.get("mates_out") or [] if m.get("doubt") and (m.get("share") or 0) >= KEY_SHARE[pos]]
+
+
+def doubt_text(m: dict, pos: str) -> str:
+    what = "carries" if pos == "RB" else "targets"
+    return f"{m['name']} ({m['share']:.0%} of the {what}) is {m.get('status') or 'in doubt'}, so his backups could start"
+
+
+def doubt_history(kind: str | None) -> str:
+    """The doubt sign's own measured record (reports/q_backup.md), never the Out sign's."""
+    r = DOUBT_RATE[kind or "questionable"]
+    who = "Key starters listed Questionable" if (kind or "questionable") == "questionable" \
+        else "Key starters hurt in their last game, not yet ruled on,"
+    # The usable-start rate itself is on the row's signs line (rate, labelled RATE_LABEL): not repeated here.
+    # DOUBT_BASE is at or above every DOUBT_RATE usable rate, hence "no more often".
+    return (f"{who} missed {round(r['missed'] * 100)}% of the time. Their best free-agent backup was a usable "
+            f"start no more often than a free agent with no sign; {round(r['usable_if_missed'] * 100)}% of the "
+            f"time when the starter sat")
 
 
 def rank(cands: list[dict], n: int = MAX_ROWS, now: datetime | None = None) -> list[dict]:
@@ -179,7 +235,8 @@ def rank(cands: list[dict], n: int = MAX_ROWS, now: datetime | None = None) -> l
     value_from_week / value_from say which week and value count now. Once the game is final the triggers
     about it (a teammate out, a new QB) no longer apply, and a row left with no trigger is dropped.
     Without now every row has this_week_played None (unknown) and nothing changes."""
-    cands = [{**c, "game_over": clock(c, now)["over"]} for c in cands or []]
+    cands = [{**c, "game_over": clock(c, now)["over"], "game_started": clock(c, now)["played"] is True}
+             for c in cands or []]
     rows = []
     for c in cands:
         trig = triggers(c)
@@ -196,13 +253,15 @@ def rank(cands: list[dict], n: int = MAX_ROWS, now: datetime | None = None) -> l
             "player_id": c.get("id"), "name": c.get("name"), "pos": c.get("pos"), "team": c.get("team"),
             "score": s, "reasons": [x["text"] for x in trig], "codes": [x["code"] for x in trig],
             "why": lead["text"],          # the row's "3 signs" counts them; opened, each is listed
-            "history": (f"Players with this sign beat their level over the next 4 games {round(lead['rate'] * 100)}% of the time"
+            "history": (doubt_history(lead.get("kind")) if lead["code"] == "mate_doubt"
+                        else f"Players with this sign beat their level over the next 4 games {round(lead['rate'] * 100)}% of the time"
                         if lead.get("rate") else "No history to test market interest alone"),
-            "rate": lead.get("rate"), "ros": c.get("ros"), "this_week": None if played else c.get("this_week"),
+            "rate": lead.get("rate"), "rate_label": RATE_LABEL if lead["code"] == "mate_doubt" else None,
+            "ros": c.get("ros"), "this_week": None if played else c.get("this_week"),
             "this_week_played": played, "value_from_week": vfw, "value_from": vf,
             "kickoff_utc": c.get("kickoff_utc"), "trending": c.get("trending"),
             "is_target": bool(c.get("is_target")), "availability": c.get("availability"),
-            "key_mate_out": None,
+            "key_mate_out": None, "key_mate_doubt": None,
         })
     rows.sort(key=lambda r: (-r["score"], -(r["ros"] or 0.0)))
     # Key teammate out: the beneficiaries, best projection this week first, per (team, teammate).
@@ -225,25 +284,54 @@ def rank(cands: list[dict], n: int = MAX_ROWS, now: datetime | None = None) -> l
                 r["key_mate_out"] = {"name": mate, "share": m["share"], "status": m.get("status")}
             if r not in keep:
                 keep.append(r)
+    # Key teammate in doubt: the same surfacing, per (team, teammate), for rows no key teammate out
+    # already surfaced through him (one listing per teammate: a Doubtful one is out, never both).
+    dgroups: dict = {}
+    for c in cands:
+        for m in key_doubts(c):
+            grp = "RB" if c["pos"] == "RB" else "REC"
+            dgroups.setdefault((c.get("team"), m["name"], grp), (m["share"], []))[1].append(c)
+    for (team, mate, _), (_, cs) in sorted(dgroups.items(), key=lambda kv: (-kv[1][0], kv[0][0] or "", kv[0][1])):
+        cs.sort(key=lambda c: -((c.get("this_week") or 0.0) + 1e-3 * (c.get("ros") or 0.0)))
+        for c in cs[:KEY_PER_MATE]:
+            r = by_id.get(c.get("id"))
+            if r is None:
+                continue
+            m = next(x for x in key_doubts(c) if x["name"] == mate)
+            if r.get("key_mate_doubt") is None or m["share"] > r["key_mate_doubt"]["share"]:
+                r["key_mate_doubt"] = {"name": mate, "share": m["share"], "status": m.get("status"),
+                                       "kind": m.get("doubt")}
+            if r not in keep:
+                keep.append(r)
     # Possible new starters lead (owner, 11 Dec 2026: "One player that will start or could break out
     # and become a starter should be prioritised"): a free agent whose role opens (a key teammate out
     # or gone) ranks ahead of every other reason, by the sign's hit rate x the role's size; his row
     # leads with that reason. The rest keep their order (score, then rest of season).
     for r in keep:
-        mt = next((x for x in triggers({**next(c for c in cands if c.get("id") == r["player_id"])})
-                   if x["code"] == "mate_out"), None)
+        tr = triggers({**next(c for c in cands if c.get("id") == r["player_id"])})
+        mt = next((x for x in tr if x["code"] == "mate_out"), None)
+        md = next((x for x in tr if x["code"] == "mate_doubt"), None)
         if mt is not None:
-            r["why"], r["rate"] = mt["text"], mt["rate"]
+            r["why"], r["rate"], r["rate_label"] = mt["text"], mt["rate"], None
             r["history"] = f"Players with this sign beat their level over the next 4 games {round(mt['rate'] * 100)}% of the time"
+        elif md is not None and r.get("key_mate_doubt"):
+            r["why"], r["rate"], r["rate_label"] = md["text"], md["rate"], RATE_LABEL
+            r["history"] = doubt_history(r["key_mate_doubt"].get("kind"))
+    # A row whose only reason is a key teammate in doubt is listed only when it is one of his group's
+    # best KEY_PER_MATE (key_mate_doubt): never a fourth backup, never one the surfacing passed over.
+    rows = [r for r in rows if r.get("key_mate_doubt") or set(r["codes"]) - {"trending"} != {"mate_doubt"}]
     # The same rows as before (the best n by score, plus the openings up to MAX_KEY_ROWS more), in the
     # new order.
     out = rows[:n]
     for r in keep:
         if r not in out and len(out) < n + MAX_KEY_ROWS:
             out.append(r)
-    out.sort(key=lambda r: (r["key_mate_out"] is None,
-                            -((r["rate"] or 0.0) * r["key_mate_out"]["share"]) if r["key_mate_out"] else -r["score"],
-                            -(r["ros"] or 0.0)))
+    # Order: a key teammate out (his role opens), then a key teammate in doubt (it may open), then the
+    # rest; within the first two by the sign's rate x the role's size.
+    def opening(r):
+        k = r["key_mate_out"] or r["key_mate_doubt"]
+        return -((r["rate"] or 0.0) * k["share"]) if k else -r["score"]
+    out.sort(key=lambda r: (0 if r["key_mate_out"] else 1 if r["key_mate_doubt"] else 2, opening(r), -(r["ros"] or 0.0)))
     return out
 
 
@@ -278,13 +366,28 @@ def _gone_words(now: str) -> str:
 PENDING_WORDS = "listed {status}, not ruled on yet"   # after "is": hurt in his last game, the report not out
 
 
+def _status_now(sp: dict, g, report: dict | None, live: bool):
+    """His status this week by the one rule (CLAUDE.md: the more serious of the nflverse report and
+    Sleeper's status counts, matrix.merge_live_report): live, the more serious of the two; a replay with
+    the week's report, the report alone (Sleeper's player file is today's); else Sleeper's."""
+    rep = (report or {}).get(g) if g else None
+    if live or not report:
+        return AV.more_serious(rep, sp.get("injury_status")) if rep else sp.get("injury_status")
+    return rep
+
+
 def mates_out(d, sleeper_players: dict, team: str, pos: str, week: int, me_pid: str, nfl_team,
-              cache: dict, pending=frozenset(), live: bool = False) -> list[dict]:
+              cache: dict, pending=frozenset(), live: bool = False, report: dict | None = None) -> list[dict]:
     """Teammates in his position group (receivers for WR/TE, backs for RB) listed out this
     week, with their share over the last four team games.
     pending: Sleeper ids of players hurt in the game just played whose report hasn't ruled (their
     cards give a chance of playing, model.hurt_pending). The words say "listed Out, not ruled on
-    yet", never "is out" beside a card that gives him a chance.
+    yet", never "is out" beside a card that gives him a chance, and the row is a doubt row
+    (doubt "hurt"): the key-teammate-in-doubt sign, not the teammate-out one.
+    A teammate listed Questionable (or a listing nobody has named, which counts as questionable:
+    status.category) is a doubt row too (doubt "questionable"; owner, 8 Dec 2026, the Vaki case).
+    Doubtful and anything that rules him out are out rows (status.expected_out): one row per teammate.
+    report: {gsis: status} from this week's nflverse report; the status is _status_now's.
     A teammate traded or released this season is gone for good and counts as out (rule 3): one who
     shared this team's last four games, is no longer on it, and is in the board's rule-3 set
     (d.out_now, set by model.build_board from model.out_now_from_statuses). Live builds only
@@ -295,28 +398,47 @@ def mates_out(d, sleeper_players: dict, team: str, pos: str, week: int, me_pid: 
         rows = []
         for pid, sp in sleeper_players.items():
             now = nfl_team(sp.get("team")) if sp.get("team") else None
+            g = d.gsis_for(sp)
+            st = _status_now(sp, g, report, live)
             if now == team:
-                if not AV.expected_out(sp.get("injury_status")):
+                if AV.category(st) == AV.HEALTHY:
                     continue
                 gone = None
             elif not live:
                 continue
             else:
                 gone = now or ""          # "" = on no team (released)
-            g = d.gsis_for(sp)
             if not g or g not in shares or (gone is not None and g not in gone_set):
                 continue
             rows.append({"pid": pid, "name": sp.get("full_name") or pid, "pos": sp.get("position"),
-                         "status": sp.get("injury_status"), "gone": gone,
+                         "status": st, "gone": gone,
                          "tgt": shares[g][0], "car": shares[g][1]})
         cache[team] = rows
     group = ("RB",) if pos == "RB" else ("WR", "TE")
     key = "car" if pos == "RB" else "tgt"
-    return [{"name": m["name"],
-             "status": (_gone_words(m["gone"]) if m.get("gone") is not None
-                        else PENDING_WORDS.format(status=m["status"]) if m["pid"] in pending
-                        else _is_words(m["status"])),
-             "share": round(m[key], 3)} for m in cache[team] if m["pos"] in group and m["pid"] != me_pid]
+    out = []
+    for m in cache[team]:
+        if m["pos"] not in group or m["pid"] == me_pid:
+            continue
+        if m.get("gone") is not None:
+            words, doubt = _gone_words(m["gone"]), None
+        elif m["pid"] in pending:
+            words, doubt = PENDING_WORDS.format(status=m["status"]), "hurt"
+        elif AV.expected_out(m["status"]):
+            words, doubt = _is_words(m["status"]), None
+        else:      # questionable, or a listing nobody has named
+            words, doubt = _doubt_words(m["status"]), "questionable"
+        row = {"name": m["name"], "status": words, "share": round(m[key], 3)}
+        if doubt:
+            row["doubt"] = doubt
+        out.append(row)
+    return out
+
+
+def _doubt_words(st) -> str:
+    """After "is": Questionable, or an unknown listing as written (it counts as questionable)."""
+    s = AV.norm(st) or "in doubt"
+    return "Questionable" if s == "Questionable" else f"listed {s} (in doubt)"
 
 
 def candidate(pid: str, name: str, prof: dict, ros: dict, this: dict | None, trending, mates: list[dict],

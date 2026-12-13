@@ -744,7 +744,7 @@ document.getElementById("backbtn").onclick = () => showView(LASTVIEW || "week", 
 // default load.
 const Q = new URLSearchParams(location.search);
 let MODE = "board";      // "board", "pick" (first visit) or "missing" (no board for the chosen team)
-let LASTVIEW = "week", HEAD = null, CUR_ID = null, RECS = {}, IDXP = null;
+let LASTVIEW = "week", HEAD = null, CUR_ID = null, RECS = {}, IDXP = null, IN_BRACKET = false;
 const getChoice = () => { try { return localStorage.getItem("team"); } catch (e) { return null; } };
 const setChoice = id => { try { if (id == null) localStorage.removeItem("team"); else localStorage.setItem("team", String(id)); } catch (e) {} };
 const getJson = url => fetch(url, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
@@ -930,6 +930,7 @@ function render(b, meta = {}) {
   const team = (b.team && b.team.name) || "NFL Fantasy Nerd";
   CUR_ID = b.team && b.team.roster_id != null ? b.team.roster_id : null;
   RECS = recordsOf(b);
+  IN_BRACKET = inBracket(b);      // the playoff weeks: odds are for the title and last place, not the playoffs
   document.getElementById("mi-team").textContent = team;
   const ageH = (nowMs() - new Date(b.generated_at).getTime()) / 3600000;
   HEAD = { eyebrow: `Week ${b.week ?? "?"}`, title: team, sub: `Updated ${localWhen(b.generated_at) || "–"}`, stale: false };
@@ -1026,10 +1027,15 @@ function renderSuggestions(S, b) {
   // ("Week 12: 18.4 points left on your bench", its lesson) is last week's, not this one's.
   const WRAP_PAST = new Set(["wrap_bench", "wrap_lesson"]);
   const wrapLiveNow = !!(b && b.wrap && b.wrap.live);
+  // A line the view's own card already says is not said twice on one screen (the playoff weeks): the League card's
+  // title or last-place odds and this week's win/lose line (suggestions.bracket_odds_item, kinds bracket and odds),
+  // and This week's no-game card (the build's "No game this week", kind no_game).
+  const SAID = { league: ["#bracket-odds", new Set(["bracket", "odds"])], week: ["#no-game", new Set(["no_game"])] };
   for (const [view, key] of Object.entries(SUGG_KEY)) {
     const el = document.getElementById(view);
     if (!el || el.dataset.off === "1" || !el.innerHTML.trim()) continue;
-    const html = suggCard((S[key] || (key === "coming" ? S.byes : null) || []).map(x => x && !(view === "wrap" && wrapLiveNow && WRAP_PAST.has(x.kind)) && fresh(x)).filter(Boolean), view);
+    const said = SAID[view] && el.querySelector(SAID[view][0]) ? SAID[view][1] : null;
+    const html = suggCard((S[key] || (key === "coming" ? S.byes : null) || []).map(x => x && !(view === "wrap" && wrapLiveNow && WRAP_PAST.has(x.kind)) && !(said && said.has(x.kind)) && fresh(x)).filter(Boolean), view);
     if (!html) continue;
     // Right under the view's hero (the matchup, the wrap result) when it has one, else first.
     const hero = el.querySelector(":scope > .hero");
@@ -1229,6 +1235,44 @@ function matchStates(b) {
 }
 // The hero follows that state (week timing D3). Built before the games it describes and read after them, the
 // odds are "as of <build time>"; once the week is over it is a result, never "Favoured" or a projection.
+// ---- Playoff weeks (board.bracket, scripts/bracket.py; board.league_odds.bracket) -------------------------
+// From Week 15 a week is a bracket game, a bye, a game Sleeper hasn't set yet, or nothing (the season is over).
+// bracket.now is this week's entry, bracket.weeks every week left: {state: game|bye|tbd|out, bracket: winners|losers,
+// stakes: title|last|place, place: 1|3|5|null, round, opponent}. Outside the playoffs there is no board.bracket.
+const bracketNow = b => (b && b.bracket && b.bracket.now) || null;
+const noGameWeek = b => { const n = bracketNow(b); return !!n && (n.state === "bye" || n.state === "out"); };
+const inBracket = b => !!(b && b.league_odds && b.league_odds.bracket);
+const ordN = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+// What the game is and what it decides: {t: "Toilet bowl, round 1", d: "the loser moves toward last place"}, or null.
+function bracketLabel(n) {
+  if (!n || n.state !== "game") return null;
+  const r = isNum(n.round) ? `, round ${n.round}` : "";
+  if (n.bracket === "losers") {
+    if (n.stakes === "place") return { t: "Toilet bowl place game", d: "it decides none of your goals" };
+    return n.place === 1 ? { t: "Toilet bowl final", d: "the loser finishes last" }
+      : { t: `Toilet bowl${r}`, d: "the loser moves toward last place" };
+  }
+  if (n.stakes === "place") return { t: isNum(n.place) ? `${ordN(n.place)}-place game` : "Place game", d: "it decides none of your goals" };
+  return n.place === 1 ? { t: "Title game", d: "win it and you're champion" } : { t: `Playoffs${r}`, d: "win to stay in the title race" };
+}
+const bracketLine = n => { const L = bracketLabel(n); return L ? `<div class="meta" id="bracket-label"><b>${esc(L.t)}</b> · ${esc(L.d)}</div>` : ""; };
+// The card for a week with no game: a bye, the season over, or an opponent not set yet (with what comes next).
+function noGameCard(b) {
+  const n = bracketNow(b);
+  if (!n) return "";
+  const wk = isNum(n.week) ? +n.week : b.week;
+  const nxt = Object.values((b.bracket && b.bracket.weeks) || {}).filter(x => x && x.week > wk && (x.state === "game" || x.state === "tbd")).sort((a, c) => a.week - c.week)[0];
+  const nxtLabel = nxt && bracketLabel(nxt);
+  const next = nxt ? `Next game: Week ${nxt.week}${nxtLabel ? `, ${nxtLabel.t.toLowerCase()}` : nxt.state === "tbd" ? ", its opponent is set once this week's games are scored" : ""}.` : "";
+  const where = n.bracket === "losers" ? "the toilet bowl" : "the playoffs";
+  let head, text;
+  if (n.state === "bye") { head = "Bye this week"; text = `You have a bye in ${where}: your lineup doesn't count in Week ${wk}. ${next}`; }
+  else if (n.state === "out") { head = "Your season is over"; text = `No game for you in Week ${wk}, and none after it. Moves from here are for next season's keepers.`; }
+  else { head = "Opponent not set yet"; text = `Week ${wk}'s game isn't set in Sleeper yet: it follows Week ${wk - 1}'s results, so check back once they are scored.${n.bracket ? ` You're in ${where}.` : ""}`; }
+  return `<section class="card hero keep-hero" id="no-game" data-state="${esc(n.state)}" aria-label="${esc(head)}"><div style="min-width:0"><div class="eyebrow">Week ${esc(wk)}</div>
+      <h2 class="score">${esc(head)}</h2><div class="meta">${esc(text.trim())}</div></div></section>`;
+}
+
 function matchupHero(m, team, week, b) {
   if (!m || m.win_prob == null) return "";
   const { built: builtS, now: nowS } = b ? matchStates(b) : { built: "projected", now: "projected" };
@@ -1239,7 +1283,7 @@ function matchupHero(m, team, week, b) {
       <div class="ring" role="img" aria-label="${known ? (won ? "won" : "lost") : "over"}"><svg viewBox="0 0 76 76" aria-hidden="true"><circle class="bg" cx="38" cy="38" r="30"/></svg><b>${known ? (won ? "W" : "L") : "–"}</b></div>
       <div style="min-width:0"><div class="eyebrow">Week ${esc(week ?? "")} vs ${esc(m.opponent || "Opponent")}</div>
         <h2 class="score">${known ? (won ? "Won" : "Lost") : "Week over"}</h2>
-        <div class="meta">The final score is in Sleeper</div></div></section>`;
+        ${bracketLine(bracketNow(b))}<div class="meta">The final score is in Sleeper</div></div></section>`;
   }
   const max = Math.max(m.my_p90 || 0, m.their_p90 || 0) * 1.05 || 1;
   const x = v => Math.max(0, Math.min(100, (v / max) * 100));
@@ -1253,7 +1297,7 @@ function matchupHero(m, team, week, b) {
       <div class="ring" role="img" aria-label="${win}% to win"><svg viewBox="0 0 76 76" aria-hidden="true"><circle class="bg" cx="38" cy="38" r="30"/><circle class="fg winbar" cx="38" cy="38" r="30" stroke-dasharray="${(C * win / 100).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${win}%</b></div>
       <div style="min-width:0"><div class="eyebrow">This week vs ${esc(them)}</div>
         <h2 class="score">${n1(m.my_mean)} <small>– ${n1(m.their_mean)}</small></h2>
-        <div class="meta">${stale ? `As of ${esc(localWhen(b.generated_at))}` : nowS === "decided" ? (win >= 50 ? "As good as won" : "As good as lost") : nowS === "live" ? "Live" : win >= 50 ? "Favoured" : "Underdog"}${m.beat_median_prob != null ? ` · ${pct(m.beat_median_prob)} to top the median` : ""}</div></div>
+        ${bracketLine(bracketNow(b))}<div class="meta">${stale ? `As of ${esc(localWhen(b.generated_at))}` : nowS === "decided" ? (win >= 50 ? "As good as won" : "As good as lost") : nowS === "live" ? "Live" : win >= 50 ? "Favoured" : "Underdog"}${m.beat_median_prob != null ? ` · ${pct(m.beat_median_prob)} to top the median` : ""}</div></div>
       <div class="hbars">${bar(me, m.my_mean, m.my_p10, m.my_p90, "")}${bar(them, m.their_mean, m.their_p10, m.their_p90, "them")}</div></section>`;
 }
 
@@ -1408,7 +1452,12 @@ function renderWeek(b) {
     : C && C.summary ? `<section class="card"><div class="ch"><h2>Coming weeks</h2><a class="meta" href="#/coming" data-goto="coming">Open ›</a></div>
       <div class="flag ${(C.weeks || []).some(w => w.short) ? "medium" : "good"}" style="margin-top:0">${esc(C.summary)}</div></section>` : "";
 
-  document.getElementById("week").innerHTML = matchupHero(b.matchup, b.team, b.week, b) + compare + qbAlert + swapCard + ahead;
+  // A week with no game (a bye, the season over: board.bracket.now) has no lineup to set: the card says why and what's next.
+  // A game not set yet keeps the lineup, under a card that says so.
+  const tbd = (bracketNow(b) || {}).state === "tbd" && !(b.matchup && b.matchup.win_prob != null) ? noGameCard(b) : "";
+  // The season over: the card says no game is left, so no Coming weeks line says it again.
+  document.getElementById("week").innerHTML = noGameWeek(b) ? noGameCard(b) + (bracketNow(b).state === "out" ? "" : ahead)
+    : tbd + matchupHero(b.matchup, b.team, b.week, b) + compare + qbAlert + swapCard + ahead;
 }
 
 // The game line as one tile (owner, 4 Dec 2026: "plus and minus for over/under is confusing"): his team's implied
@@ -1595,7 +1644,9 @@ function teamState(t, team) {
 // Owner, 29 Nov: while this week's games are still on, look at the coming weeks' lineups and advice.
 const futureState = { week: null, P: {} };   // P: board.players by id, for a row's card
 function futureCard(F) {
-  const W = ((F && F.weeks) || []).filter(w => w && isNum(w.week));
+  // A week the team doesn't play (a bye, the season over: F.no_game) is a tab too, with its reason and no lineup.
+  const NG = ((F && F.no_game) || []).filter(w => w && isNum(w.week)).map(w => ({ week: w.week, playoff: true, noGame: true, why: w.why }));
+  const W = ((F && F.weeks) || []).filter(w => w && isNum(w.week)).concat(NG).sort((a, c) => a.week - c.week);
   if (!W.length) return "";
   if (!W.some(w => w.week === futureState.week)) futureState.week = W[0].week;
   note("Coming weeks", "Future lineups: each player's rest-of-season weekly value with that week's opponent and game, priced for an absence (the chance he is back by that week); 0 on a bye or a long absence. Each week shows Starters, Bench and IR as Your lineup does. A player in doubt shows his healthy number with an asterisk; opened, his row gives his chance and that number.");
@@ -1607,6 +1658,8 @@ function futureCard(F) {
 }
 function futureBody(w) {
   if (!w) return "";
+  if (w.noGame) return `<div class="ch" style="margin:var(--s3) 0"><b>Week ${esc(w.week)} · playoffs</b><span class="meta">no game</span></div>
+    <div class="flag info fw-nogame" style="margin-top:0">${esc(w.why || "No game this week")}.</div>`;
   const m = w.matchup || {};
   const head = w.playoff ? `Week ${esc(w.week)} · playoffs${isNum(m.p_play) ? ` (you play ${pct(m.p_play)})` : ""}`
     : `Week ${esc(w.week)}${m.opponent ? " vs " + esc(m.opponent) : ""}`;
@@ -1661,7 +1714,8 @@ function wireFuture(root, F) {
     if (!t) return;
     futureState.week = +t.dataset.fw;
     tabs.querySelectorAll("[data-fw]").forEach(x => x.setAttribute("aria-selected", +x.dataset.fw === futureState.week));
-    root.querySelector("#fw-body").innerHTML = futureBody((F.weeks || []).find(w => w.week === futureState.week));
+    root.querySelector("#fw-body").innerHTML = futureBody(((F.weeks || []).find(w => w.week === futureState.week))
+      || (F.no_game || []).filter(w => w.week === futureState.week).map(w => ({ week: w.week, noGame: true, why: w.why }))[0]);
   };
 }
 
@@ -1778,12 +1832,19 @@ function weekText(t) {
 function renderComing(C, by, F) {
   const el = document.getElementById("coming");
   const fut = futureCard(F);
+  if (C && Array.isArray(C.weeks) && !C.weeks.length && (C.no_game || []).length) {
+    // Every week left is a week with no game (the season is over): the weeks and their reasons, nothing to cover.
+    el.innerHTML = fut + `<section class="card"><div class="ch"><h2>Week by week</h2></div>${C.no_game.map(x => `<div class="item" data-nogame="${esc(x.week)}"><div class="ch" style="margin:0"><b>Week ${esc(x.week)} · playoffs</b><span class="chip">No game</span></div><div class="meta">${esc(x.why || "No game this week")}</div></div>`).join("")}</section>`;
+    wireFuture(el, F);
+    return;
+  }
   if (!C || !Array.isArray(C.weeks) || !C.weeks.length) {
     el.innerHTML = fut + `<section class="card"><h2>Coming weeks</h2><p class="empty">No schedule data in this build.</p></section>`;
     wireFuture(el, F);
     return;
   }
   const W = C.weeks, n = W.length;
+  const NG = (C.no_game || []).filter(x => x && isNum(x.week)).sort((a, c) => a.week - c.week);
   const posList = [...new Set(W.flatMap(w => (w.positions || []).map(x => x.pos)))];
   const cell = (w, pos) => {
     const x = (w.positions || []).find(y => y.pos === pos);
@@ -1798,13 +1859,13 @@ function renderComing(C, by, F) {
   const po = (C.playoffs || []).filter(r => r.starter || r.pos === "QB");
   const poWeeks = [15, 16, 17];
   const poTable = po.length ? `<table class="mini po"><tr><th>Starter</th>${poWeeks.map(w => `<th>W${w}</th>`).join("")}</tr>${po.map(r =>
-      `<tr><td>${esc(abbr(r.name))} <span class="meta">${esc(r.pos)}</span></td>${poWeeks.map(w => { const o = (r.opps || []).find(x => x.week === w); return o && !o.opp ? `<td class="opp bye">BYE</td>` : `<td class="opp">${o ? schedTag(o) || esc(o.opp) : "–"}</td>`; }).join("")}</tr>`).join("")}</table>` : `<p class="empty">No playoff schedule yet.</p>`;
+      `<tr><td>${esc(abbr(r.name))} <span class="meta">${esc(r.pos)}</span></td>${poWeeks.map(w => { const o = (r.opps || []).find(x => x.week === w); return NG.some(x => x.week === w) ? `<td class="opp bye">–</td>` : o && !o.opp ? `<td class="opp bye">BYE</td>` : `<td class="opp">${o ? schedTag(o) || esc(o.opp) : "–"}</td>`; }).join("")}</tr>`).join("")}</table>` : `<p class="empty">No playoff schedule yet.</p>`;
   note("Coming weeks", "For each week to Week 17: how many rostered players can play each lineup position (not on bye, not on IR, not ruled out) against the spots it needs, flex included. A player with a chance of playing counts, priced at that chance; a starter under even odds is named “in doubt” with his chance. Red = a spot you can't fill; amber = covered with no spare. Weeks 15–17 are the fantasy playoffs.");
   if (C.summary) document.getElementById("mi-coming").textContent = C.summary;
   el.innerHTML = fut + `<section class="card"><div class="ch"><h2>What you need</h2><span class="meta">have / need</span></div>
       <div class="flag ${W.some(w => w.short) ? "medium" : "good"}" style="margin:0 0 10px">${esc(C.summary || "")}</div>${grid}
       <p class="legend">Green covered · amber no spare · red short · blue underline = playoff week</p></section>
-    <section class="card"><div class="ch"><h2>Week by week</h2></div>${list}</section>
+    <section class="card"><div class="ch"><h2>Week by week</h2></div>${list}${NG.map(x => `<div class="item" data-nogame="${esc(x.week)}"><div class="ch" style="margin:0"><b>Week ${esc(x.week)} · playoffs</b><span class="chip">No game</span></div><div class="meta">${esc(x.why || "No game this week")}</div></div>`).join("")}</section>
     <section class="card"><div class="ch"><h2>Playoff opponents</h2><span class="meta">Weeks 15–17</span></div>${poTable}
       ${SCHED && po.length ? `<p class="legend">Rank against his position · ${schedKey()}</p>` : ""}</section>`;
   wireFuture(el, F);
@@ -1974,7 +2035,7 @@ const spikeRow = x => `
         <span class="meta">${esc(x.team || "")}</span></span>
       <span class="pts"><span class="chev"></span></span></summary>
       <div class="rowbody">${x.why ? `<div class="meta spwhy">${esc(x.why)}</div>` : ""}
-        <div class="meta spsigns">${(x.codes || []).length} sign${(x.codes || []).length === 1 ? "" : "s"} · ${isNum(x.rate) ? `hit ${Math.round(x.rate * 100)}%` : "market buzz"}</div>
+        <div class="meta spsigns">${(x.codes || []).length} sign${(x.codes || []).length === 1 ? "" : "s"} · ${isNum(x.rate) ? `${esc(x.rate_label || "hit")} ${Math.round(x.rate * 100)}%` : "market buzz"}</div>
         <ul class="tt-why">${(x.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul>
         ${x.history ? `<div class="meta" style="margin-top:4px">${esc(x.history)}</div>` : ""}
         ${keepLine(x.keeper)}
@@ -2002,7 +2063,12 @@ function stashCard(w) {
     const d = x.drop || {};
     const kindTxt = x.kind === "contender" ? `Could beat your second keeper${sec ? ` ${sec}` : " (an empty spot)"}: one of your best two ${pct(x.p_in)} of the time.`
       : "A cheap option: a late pick, a long shot that costs little.";
-    const po = isNum(d.playoff_cost) ? (Math.abs(d.playoff_cost) < 0.005 ? "no change to your playoff odds" : `playoff odds ${d.playoff_cost > 0 ? "−" : "+"}${(Math.abs(d.playoff_cost) * 100).toFixed(1)}%`) : "";
+    // The playoff weeks: seeding is fixed, so the drop's cost is in title and last-place odds (build: title_cost, last_cost).
+    const pc = v => (Math.abs(v) * 100).toFixed(1) + "%";
+    const bo = IN_BRACKET ? [isNum(d.title_cost) && Math.abs(d.title_cost) >= 0.0005 ? `title odds ${d.title_cost > 0 ? "−" : "+"}${pc(d.title_cost)}` : "",
+      isNum(d.last_cost) && Math.abs(d.last_cost) >= 0.0005 ? `last-place odds ${d.last_cost > 0 ? "+" : "−"}${pc(d.last_cost)}` : ""].filter(Boolean) : null;
+    const po = IN_BRACKET ? (isNum(d.title_cost) || isNum(d.last_cost) ? (bo.length ? bo.join(", ") : "no change to your title or last-place odds") : "")
+      : isNum(d.playoff_cost) ? (Math.abs(d.playoff_cost) < 0.005 ? "no change to your playoff odds" : `playoff odds ${d.playoff_cost > 0 ? "−" : "+"}${(Math.abs(d.playoff_cost) * 100).toFixed(1)}%`) : "";
     return `<details class="row noslot" data-pid="${esc(x.id)}"><summary>
       <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}</span>
         <span class="meta">${esc(x.team || "FA")} · ${esc(x.line || "")} · ${dropTxt(x)}</span></span>
@@ -2021,8 +2087,8 @@ function stashCard(w) {
 function spikesCard(w) {
   const S = (w.spikes || []).filter(Boolean);
   if (!S.length) return fold("Players to gamble on", "nobody this week", `<p class="empty">No free agent with a fresh role change, teammate absence, new QB or market buzz this week.</p>`, false, ' id="spikes"');
-  note("Players to gamble on", "Free agents whose role just changed, from the breakout study (reports/own_model.md): a snap-share jump of 15+ points (the one sign our model doesn't already follow), a usage step-up over the last two games, a teammate with a core role listed out, a new starting QB, and 1,000+ Sleeper adds in a day. Each shows how often players with that sign beat their level over the next four games. Display only: it ranks, it doesn't change projections.");
-  return `<section class="card" id="spikes"><div class="ch"><h2>Players to gamble on</h2><span class="meta">role just changed</span></div><div class="list">${S.slice(0, 6).map(spikeRow).join("")}</div>${S.length > 6 ? `<details class="plain"><summary>${S.length - 6} more with a teammate out or a new QB</summary><div class="list">${S.slice(6).map(spikeRow).join("")}</div></details>` : ""}</section>`;
+  note("Players to gamble on", "Free agents whose role just changed, from the breakout study (reports/own_model.md): a snap-share jump of 15+ points (the one sign our model doesn't already follow), a usage step-up over the last two games, a teammate with a core role listed out, a key teammate in doubt (Questionable, or hurt in his last game and not ruled on yet: his best free agents in that group are listed until his game kicks off), a new starting QB, and 1,000+ Sleeper adds in a day. Each shows how often players with that sign beat their level over the next four games; the in-doubt sign shows its own record instead (how often the starter missed and how often his best free-agent backup was a usable start). Display only: it ranks, it doesn't change projections.");
+  return `<section class="card" id="spikes"><div class="ch"><h2>Players to gamble on</h2><span class="meta">role just changed</span></div><div class="list">${S.slice(0, 6).map(spikeRow).join("")}</div>${S.length > 6 ? `<details class="plain"><summary>${S.length - 6} more with a teammate out or in doubt, or a new QB</summary><div class="list">${S.slice(6).map(spikeRow).join("")}</div></details>` : ""}</section>`;
 }
 
 // This week decided (stakes.prune_plan): moves that only help this week are left out.
@@ -2030,9 +2096,10 @@ function decidedLine(P, w) {
   if (!P.decided && !(P.not_needed || []).length) return "";
   const nn = (P.not_needed || []).filter(s => s.fallback_of == null);
   const head = P.decided === "won" ? "No moves needed this week: you've as good as won"
-    : P.decided === "lost" ? "No moves can save this week" : "Some moves left out";
+    : P.decided === "lost" ? "No moves can save this week" : P.decided === "no_stakes" ? "No moves needed this week" : "Some moves left out";
+  const why = P.decided === "no_stakes" && P.decided_why ? ` ${P.decided_why[0].toUpperCase() + P.decided_why.slice(1)}.` : "";
   const fut = (P.steps || []).length ? " Moves below are for later weeks." : "";
-  return `<div class="flag info"><b>${head}.</b>${nn.length ? ` Skipped: ${nn.map(s => esc((s.add || {}).name || "?")).join(", ")} (${esc(nn[0].not_needed || "")}).` : ""}${fut}</div>`;
+  return `<div class="flag info" id="decided"><b>${head}.</b>${why}${nn.length ? ` Skipped: ${nn.map(s => esc((s.add || {}).name || "?")).join(", ")} (${esc(nn[0].not_needed || "")}).` : ""}${fut}</div>`;
 }
 
 // The claim plan (board.waivers.plan): ordered steps, what each costs and gains, and what you end up with.
@@ -2349,6 +2416,11 @@ function wrapLive(L, prev, b) {
 function renderWrap(w, b) {
   const el = document.getElementById("wrap");
   // From a week's first kickoff the Wrap is that week (board.wrap.live); last week's wrap stays one fold away.
+  // This week has no game: say so, and keep last week's wrap one fold away.
+  if (w && w.live && noGameWeek(b) && w.live.week === b.week) {
+    el.innerHTML = noGameCard(b).replace('id="no-game"', 'id="wrap-head"') + (w.prev ? fold(`Week ${esc(w.prev.week)} wrap`, w.prev.lineup && w.prev.lineup.result ? `You ${esc(w.prev.lineup.result)}` : "last week", wrapBody(w.prev, b)) : "");
+    return;
+  }
   if (w && w.live) { el.innerHTML = wrapLive(w.live, w.prev, b); return; }
   const soFar = weekSoFar(b);
   if (!w) { el.innerHTML = soFar + `<section class="card"><h2>Weekly wrap</h2><p class="empty">No wrap yet: it appears once a week's last game is over.</p></section>`; return; }
@@ -2358,8 +2430,13 @@ function renderWrap(w, b) {
 // The finished week's wrap, whichever shape board.wrap has.
 const finishedWrap = b => { const w = b && b.wrap; return w && w.live ? (w.prev || null) : (w || null); };
 
+// A playoff week with no game (a bye, the season over) has no result: no opponent, no result, nothing scored against anyone.
+const wrapBye = (w, b) => { const L = (w && w.lineup) || {}; const ps = (b && b.league_odds && b.league_odds.playoff_week_start) || 15;
+  return !!w && w.week >= ps && !L.result && !L.opponent && L.opponent_points == null && (!!b.bracket || inBracket(b)); };
 function wrapBody(w, b) {
   const L = w.lineup || {};
+  if (wrapBye(w, b)) return `<section class="card hero keep-hero" id="wrap-head"><div style="min-width:0"><div class="eyebrow">Week ${esc(w.week)} wrap</div>
+      <h2 class="score">Bye week</h2><div class="meta">You had no game in Week ${esc(w.week)}, so there is no result to review.</div></div></section>`;
   const won = L.result === "won", lost = L.result === "lost";
   const opp = L.opponent || "your opponent";
   const mx = Math.max(1, L.started_points || 0, L.opponent_points || 0, L.best_points || 0) * 1.05;
@@ -2477,7 +2554,9 @@ function renderLeague(L) {
   el.dataset.off = "";
   document.querySelector('[data-go="league"]').hidden = false;
   const me = L && (L.teams || []).find(x => x.me);
-  if (me) document.getElementById("mi-league").textContent = `#${me.rank_now} · playoffs ${Math.round((me.playoff_prob || 0) * 100)}%`;
+  if (me) document.getElementById("mi-league").textContent = L.bracket
+    ? (me.bracket === "winners" ? `title ${Math.round((me.title_prob || 0) * 100)}%` : me.bracket === "losers" ? `last place ${Math.round((me.last_prob || 0) * 100)}%` : "Season settled")
+    : `#${me.rank_now} · playoffs ${Math.round((me.playoff_prob || 0) * 100)}%`;
   el.innerHTML = odds;
 }
 
@@ -2591,7 +2670,57 @@ function renderKeepers(K, hasTrades = false) {
     + fold("All your players", `${K.mine.length}`, `<table class="mini league keep"><tr><th>Player</th><th>Pts/g</th><th>Proj</th><th>Value</th></tr>${rows}</table>`, false, ' id="keep-all"');
 }
 
+// The playoff weeks (league_odds.bracket: the brackets played out, scripts/bracket_odds.py): seeding is fixed, so no
+// Playoffs or Bye odds. Title odds for the teams in the winners bracket, last-place odds for the toilet bowl, and
+// what this week's game does to mine (playoff_swing: the exact counterfactual, a win against a loss).
+const oddsWords = x => x == null ? "" : x < 0.005 ? "none" : x >= 0.995 ? "certain" : x <= 0.5 ? `about 1 in ${Math.max(2, Math.round(1 / x))}` : `about ${Math.round(x * 10)} in 10`;
+function bracketWeekLine(me, sw) {
+  if (!me || !sw) return "";
+  if (!sw.p_play) return `No game for you in Week ${esc(sw.week)}.`;
+  const key = me.bracket === "winners" ? "title" : me.bracket === "losers" ? "last" : null;
+  if (!key) return "";
+  const w = sw[`${key}_if_win`], l = sw[`${key}_if_lose`];
+  if (w == null || l == null) return "";
+  if (key === "last") {
+    const win = w < 0.005 ? "Win and you can't finish last" : `Win and last place is ${oddsWords(w)}`;
+    const lose = l < 0.005 ? "lose and you still can't" : l >= 0.995 ? "lose and you finish last" : `lose and last place is ${oddsWords(l)}`;
+    return `${win}; ${lose}.`;
+  }
+  const win = w < 0.005 ? "Win and the title is still out of reach" : `Win and the title is ${oddsWords(w)}`;
+  const lose = l < 0.005 ? "lose and your title chance is gone" : `lose and it is ${oddsWords(l)}`;
+  return `${win}; ${lose}.`;
+}
+function bracketOdds(L) {
+  const p0 = x => x == null ? "–" : x >= 0.995 && x < 1 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%";
+  const w1 = x => x == null ? "?" : x % 1 ? x.toFixed(1) : String(x);
+  const me = L.teams.find(x => x.me);
+  const wk = (L.playoff_swing || []).find(x => x.week === L.week) || (L.playoff_swing || [])[0];
+  const row = (x, key) => `<tr class="${x.me ? "me" : ""}"><td class="lt"><span class="rkn">${esc(x.rank_now)}</span> ${esc(x.team)}
+      <div class="meta">${w1(x.wins_now)}–${w1(x.losses_now)} · ${Math.round(x.points_for_now ?? 0)} pts</div></td><td class="num">${p0(x[key])}</td></tr>`;
+  const grp = (kind, key, head, label) => {
+    const xs = L.teams.filter(x => x.bracket === kind).sort((a, c) => (c[key] || 0) - (a[key] || 0));
+    return xs.length ? `<h3>${label}</h3><table class="mini league" data-bracket="${kind}"><tr><th>Team</th><th>${head}</th></tr>${xs.map(x => row(x, key)).join("")}</table>` : "";
+  };
+  const out = L.teams.filter(x => !x.bracket);
+  const sentence = bracketWeekLine(me, wk);
+  const tiles = !me || !me.bracket ? "" : `<div class="tiles" style="grid-template-columns:minmax(0,1fr)"><div class="tile"><b>${me.bracket === "winners" ? p0(me.title_prob) : p0(me.last_prob)}</b><span>${me.bracket === "winners" ? "Chance to win the title" : "Chance to finish last"}</span></div></div>`;
+  const settled = me && !me.bracket ? `<div class="flag info" style="margin-top:0">Your season's goals are settled: neither the title nor last place is in play.</div>` : "";
+  // This week's game is already the card's line (in words); the fold holds the weeks after it.
+  const swing = (L.playoff_swing || []).filter(x => x.p_play && !(sentence && wk && x.week === wk.week)).map(x => {
+    const key = me && me.bracket === "losers" ? "last" : "title", what = key === "last" ? "last place" : "the title";
+    return `<div class="item"><div class="ch" style="margin:0"><b>Week ${esc(x.week)}${x.opponent_name ? " vs " + esc(x.opponent_name) : ""}</b><span class="meta" style="white-space:nowrap">${p0(x.win_prob)} to win</span></div>
+      <div class="meta">${p0(x.p_play)} you play · ${what} ${p0(x[key + "_if_win"])} with a win, ${p0(x[key + "_if_lose"])} with a loss</div></div>`;
+  }).join("");
+  note("League odds", `The playoff weeks (${esc(L.playoff_week_start)}–${esc(L.last_week ?? 17)}): seeding is fixed, so there are no playoff or bye odds. From ${(L.n || 0).toLocaleString()} simulated runs of both brackets: games already played stand, the rest are drawn from each team's best lineup. In the toilet bowl the lower score moves on, and the loser of the final finishes last. Title odds are for the playoff bracket, last-place odds for the toilet bowl.`);
+  return `<section class="card" id="bracket-odds"><div class="ch"><h2>${me && me.bracket === "losers" ? "Last place" : me && me.bracket === "winners" ? "Title odds" : "League"}</h2>${me ? `<span class="meta">${me.bracket === "winners" ? "in the playoffs" : me.bracket === "losers" ? "in the toilet bowl" : "out of both"}</span>` : ""}</div>
+      ${tiles}${settled}${sentence ? `<div class="flag good" style="margin-top:0" id="week-line">${esc(sentence)}</div>` : ""}
+      <details class="plain"${me ? "" : " open"}><summary>Both brackets and every team's odds</summary>
+      ${grp("winners", "title_prob", "Title", "Playoffs")}${grp("losers", "last_prob", "Last place", "Toilet bowl")}
+      ${out.length ? `<h3>Out of both</h3><table class="mini league" data-bracket="out"><tr><th>Team</th><th></th></tr>${out.map(x => `<tr class="${x.me ? "me" : ""}"><td class="lt"><span class="rkn">${esc(x.rank_now)}</span> ${esc(x.team)}</td><td class="num"></td></tr>`).join("")}</table>` : ""}</details></section>
+    ${swing ? fold("Each week on its own", "if you win or lose it, the rest open", swing) : ""}`;
+}
 function leagueOdds(L) {
+  if (L.bracket) return bracketOdds(L);
   const p0 = x => x == null ? "–" : x >= 0.995 && x < 1 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%";
   const w1 = x => x == null ? "?" : x % 1 ? x.toFixed(1) : String(x);
   const me = L.teams.find(x => x.me);
@@ -2686,7 +2815,7 @@ function pickHuntBody(H) {
     const short = o ? (o.give || []).map(x => x.name).join(" + ") : "";
     return `<details class="row noslot"><summary>
         <span class="who"><span class="nm"><span class="n">${esc(t.name)}</span>${t.n > 1 ? chip(`holds ${t.n}`, "acc") : ""}</span>
-          <span class="meta">${t.mark ? `<b class="ph-mark ${t.needs_for ? "neg" : "pos-g"}">${esc(t.mark[0].toUpperCase() + t.mark.slice(1))}</b> · ` : ""}${t.record ? esc(t.record) + " · " : ""}${pct(t.playoff_prob)} playoffs${o ? ` · cheapest: ${esc(short)}` : ""}</span></span>
+          <span class="meta">${t.mark ? `<b class="ph-mark ${t.needs_for ? "neg" : "pos-g"}">${esc(t.mark[0].toUpperCase() + t.mark.slice(1))}</b> · ` : ""}${[t.record ? esc(t.record) : "", IN_BRACKET ? (isNum(t.title_prob) && t.title_prob >= 0.005 ? `${pct(t.title_prob)} title` : "") : `${pct(t.playoff_prob)} playoffs`, o ? `cheapest: ${esc(short)}` : ""].filter(Boolean).join(" · ")}</span></span>
         <span class="pts"><span class="v"><b class="${o ? gcls(o.my_gain) : ""}">${o ? plus(o.my_gain) : "–"}</b><small>${o ? "you · them " + plus(o.their_gain) : r.open ? "no fair offer" : "closed"}</small></span><span class="chev"></span></span></summary>
       <div class="rowbody">${(t.options || []).map(x => `<h3>${esc(PH_KIND[x.kind] || "Offer")}</h3>${offerCard(x, false, true)}`).join("") || `<p class="empty">${r.open ? "Nothing you have makes a fair offer for it." : "Ask after the season, when trading reopens."}</p>`}</div></details>`;
   }).join("");

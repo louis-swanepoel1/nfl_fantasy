@@ -95,7 +95,7 @@ class Inputs:
     wrap: dict | None = None                       # weekly wrap of the last finished week (wrap.py)
     matchups: list | None = None                   # Sleeper /matchups/{week}: every roster's starters
     team_names: dict = field(default_factory=dict) # roster_id -> team name
-    matchups_by_week: dict = field(default_factory=dict)  # week -> Sleeper matchups (regular season)
+    matchups_by_week: dict = field(default_factory=dict)  # week -> Sleeper matchups (regular season, then playoff weeks so far)
     rosters: list | None = None                    # Sleeper /rosters (records, points for)
     keeper_inputs: dict | None = None              # draft picks + season points for keepers.py
     trade_inputs: dict | None = None               # league history for trades.py (drafts, trades, traded picks)
@@ -116,6 +116,9 @@ class Inputs:
     live_lines: dict | None = None
     prior_lines: dict = field(default_factory=dict)
     pregame_matchup: dict | None = None
+    # Playoff weeks: Sleeper's winners and losers brackets ({"winners": [...], "losers": [...]},
+    # scripts/bracket.py), fetched by build_board.playoff_matchups; empty before the playoffs.
+    brackets: dict = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -1977,6 +1980,14 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         "wrap": inp.wrap,
         "warnings": warnings,
     }
+    # Playoff weeks: what each week left is for this team (scripts/bracket.py: game, bye, game not
+    # set yet, or out; title, last place or a place game). Future lineups, Coming weeks and the
+    # waiver plan read it; the page can name the bracket and the stakes from it.
+    if inp.brackets:
+        import bracket
+        bw = bracket.season_weeks(inp.brackets, inp.roster_id, wk, (inp.league or {}).get("settings"))
+        if bw:
+            board["bracket"] = {"weeks": bw, "now": bw.get(wk)}
     # Ranges (10th-90th) for every player and the matchup win odds from simulated
     # weeks (scripts/sim.py). Needs this week's Sleeper matchups.
     if inp.matchups:
@@ -2017,11 +2028,16 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                     # Games under way: points so far plus the share of the game left, by the clock.
                     started_teams={t: sim.game_left(g["kickoff"], now) for (t, w), g in d.games.items()
                                    if w == wk and GC.state(g.get("kickoff"), now) == GC.LIVE},
-                    all_views=inp.all_teams)
+                    all_views=inp.all_teams,
+                    # Playoff weeks: the brackets played out (bracket_odds.py).
+                    brackets=inp.brackets)
             if inp.all_teams:   # one simulation for every team's board, each with its own swing and path
                 board["league_odds"] = league_sim.league_view(shared(ctx, "league_odds", _odds), inp.roster_id)
             else:
                 board["league_odds"] = _odds()
+            import bracket as _BR
+            if board.get("league_odds") is None and inp.brackets and _BR.round_of(wk, (inp.league or {}).get("settings")) == 1:
+                warnings.append(f"League odds wait for Sleeper to score Week {wk - 1} and set the brackets")
         except Exception as e:  # noqa: BLE001
             warnings.append(f"League odds unavailable ({type(e).__name__}: {e})")
     # The Wrap during the week under way (scripts/wrap_live.py): from this week's first kickoff the

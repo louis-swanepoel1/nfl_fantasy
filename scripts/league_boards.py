@@ -148,9 +148,10 @@ def last_good(rid: int, out_dir: Path, store: Path | None) -> str | None:
 
 def build_others(inp: Inputs, ctx: Ctx, out_dir: Path, owner_id: int, base_warnings: list,
                  seconds: float, store: Path | None = STORE, build=build_board, clock=time.monotonic,
-                 per_team: float = PER_TEAM_MAX, log=print) -> dict[int, dict]:
+                 per_team: float = PER_TEAM_MAX, log=print, on_board=None) -> dict[int, dict]:
     """Every other team's board, best effort within `seconds` (the owner's is already written).
-    Returns {roster_id: status} for teams.json. Never raises."""
+    Returns {roster_id: status} for teams.json. Never raises. on_board(rid, board): called with each
+    full board once it is written (the wide ledger's free agents); its failure is logged, never the team's."""
     t0 = clock()
     status: dict[int, dict] = {}
     try:
@@ -185,6 +186,11 @@ def build_others(inp: Inputs, ctx: Ctx, out_dir: Path, owner_id: int, base_warni
             old = None
             write_board(board, rid, out_dir, store)
             status[rid] = {"built": True, "seconds": round(clock() - t1, 1)}
+            if on_board is not None:
+                try:
+                    on_board(rid, board)
+                except Exception as e:  # noqa: BLE001 - the ledger's part never fails a board
+                    log(f"ledger rows for roster {rid} skipped ({type(e).__name__}: {e})")
         except (Exception, _Timeout) as e:  # noqa: BLE001 - another team's board never fails the build
             status[rid] = {"built": False, "reason": f"{'timed out' if isinstance(e, _Timeout) else 'failed'}: "
                                                      f"{type(e).__name__}"}
@@ -192,6 +198,16 @@ def build_others(inp: Inputs, ctx: Ctx, out_dir: Path, owner_id: int, base_warni
         finally:
             _clear(old)
     return status
+
+
+def record_of(roster: dict) -> dict:
+    """The picker's record from Sleeper's roster settings (wins, losses, ties: regular season,
+    median games included), so it holds in the playoff weeks too; {} without them."""
+    st = roster.get("settings") or {}
+    if st.get("wins") is None or st.get("losses") is None:
+        return {}
+    w, l, t = int(st.get("wins") or 0), int(st.get("losses") or 0), int(st.get("ties") or 0)
+    return {"wins": w, "losses": l, "ties": t, "record": f"{w}–{l}" + (f"–{t}" if t else "")}
 
 
 def teams_index(inp: Inputs, owner_id: int, status: dict[int, dict], out_dir: Path,
@@ -203,7 +219,7 @@ def teams_index(inp: Inputs, owner_id: int, status: dict[int, dict], out_dir: Pa
     for r in sorted(rosters_of(inp), key=lambda r: r["roster_id"]):
         rid = r["roster_id"]
         st = status.get(rid) or {}
-        row = {"roster_id": rid, "team": team_name(r, users), "owner": owner_name(r, users)}
+        row = {"roster_id": rid, "team": team_name(r, users), "owner": owner_name(r, users), **record_of(r)}
         if rid == owner_id or st.get("built"):
             row.update(board=True, stale=False)
         else:

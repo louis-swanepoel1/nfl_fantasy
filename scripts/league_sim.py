@@ -664,10 +664,33 @@ def win_path(my_wins: list[float], now: float, made: list[int], last: list[int],
     return {"most": most, "rows": rows, "likely": likely, "safe": safe, "banked": banked}
 
 
+SETTLED = 0.995     # playoff odds at every remaining total this sure: the race is settled for me
+
+
+def path_state(path: dict | None) -> str | None:
+    """"in" when every total I can still reach makes the playoffs (99.5%+), "out" when none does
+    (0.5% or less), else None (the race is open)."""
+    rows = (path or {}).get("rows") or []
+    if not rows:
+        return None
+    if all(r["playoffs"] >= SETTLED for r in rows):
+        return "in"
+    if all(r["playoffs"] <= 1 - SETTLED for r in rows):
+        return "out"
+    return None
+
+
 def path_text(path: dict | None, median: bool = True) -> str | None:
-    """One line: how many of my remaining win points make the playoffs likely."""
+    """One line: how many of my remaining win points make the playoffs likely. A settled race says
+    so instead ("0 of the 2 left gets you in about 100%" and "even all of them ... 0%" read as a
+    race still on)."""
     if not path or not path.get("rows"):
         return None
+    settled = path_state(path)
+    if settled == "in":
+        return "You're in the playoffs whatever happens in the weeks left"
+    if settled == "out":
+        return "Out of the playoff race: the toilet bowl decides last place"
     rows = {r["points"]: r for r in path["rows"]}
     banked = path.get("banked") or 0
     most = (path.get("most") or 0) - banked          # still to play for
@@ -712,7 +735,7 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
                  week: int, my_roster_id, rosters: list[dict], names: dict | None = None,
                  team_opp: dict | None = None, params: dict | None = None, n: int = 10000,
                  seed: int = 7, played_teams: set | None = None, all_views: bool = False,
-                 started_teams: set | dict | None = None) -> dict | None:
+                 started_teams: set | dict | None = None, brackets: dict | None = None) -> dict | None:
     """board["league_odds"]: standings now, projected wins and playoff/bye/title
     odds per team, and my team's swing for each remaining week.
 
@@ -724,18 +747,30 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
     played_teams: teams whose game this week is over; started_teams: whose game has kicked off,
     as a set or {team: share of the game left} (sim.game_left), for live_dist.
     all_views: also every other team's swing and path (block["views"], read by league_view): the
-    same simulation, so every team's board comes from one run."""
+    same simulation, so every team's board comes from one run.
+    brackets: Sleeper's {"winners": [...], "losers": [...]}. From playoff_week_start the block is
+    the brackets played out (bracket_block: title and last-place odds, each week's playoff_swing);
+    without them, None. matchups_by_week may then also hold the playoff weeks so far (this week's
+    points for live_dist, an earlier week's for a game Sleeper hasn't processed yet)."""
     params = params if params is not None else sim.load_params()
     if not params.get("marginals"):
         return None
     st = league.get("settings") or {}
     start = int(st.get("playoff_week_start") or 15)
-    if week >= start:
-        return None
+    playoff = week >= start
+    if playoff:
+        import bracket as BR
+        rounds = [g.get("r") for g in (brackets or {}).get("winners") or [] if isinstance(g, dict) and g.get("r")]
+        if BR.round_of(week, st) is None or not rounds or week > start + max(rounds) - 1:
+            return None
+        # Round 1 is a projection until the last regular week is scored (bracket.first_round_final):
+        # no odds from it. There are no regular weeks left to simulate either, so no block until then.
+        if BR.round_of(week, st) == 1 and not BR.first_round_final(matchups_by_week.get(week), brackets, st):
+            return None
     slots = LU.starting_slots(league.get("roster_positions"))
     teams = [r["roster_id"] for r in rosters]
     results, remaining = schedule_from_matchups(matchups_by_week, week, start - 1)
-    if not remaining:
+    if not remaining and not playoff:
         return None
     dists, live = {}, {}
     # The last-resort cover: the best valued players on no roster (sim.top_free_agents), today's values.
@@ -764,7 +799,8 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
             team = sim.nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))
             players.append({"id": pid, "pos": pos, "team": team, "proj": v.get("mean", v["healthy"]),
                             "p_play": v.get("p_play", 1.0), "status": v.get("status") or sp.get("injury_status")})
-        for w in [x["week"] for x in remaining] + list(range(start, start + 3)):
+        for w in ([x["week"] for x in remaining] + list(range(start, start + 3)) if not playoff
+                  else range(week, start + max(rounds))):
             dists.setdefault(w, {})[r["roster_id"]] = team_dist(players, slots, w, team_byes, week, params,
                                                               team_opp if w == week else None, settings=st,
                                                               locked=set(started_teams or ()) | set(played_teams or ()),
@@ -777,6 +813,9 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
                            free_agents=free_agents)
             if ld:
                 live.setdefault(week, {})[r["roster_id"]] = ld
+    if playoff:
+        return bracket_block(league, brackets, results, matchups_by_week, dists, live, week, my_roster_id,
+                             rosters, names, n, seed, all_views)
     res = simulate(teams, remaining, results, dists, st, n=n, seed=seed, my=my_roster_id, live=live,
                    views=teams if all_views else None)
     names = names or {}
@@ -796,6 +835,53 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
             "playoff_teams": int(st.get("playoff_teams") or 6), "playoff_week_start": start,
             "median_game": bool(st.get("league_average_match")), "backtest": backtest_summary(),
             **({"views": res["views"]} if all_views else {})}
+
+
+def bracket_block(league: dict, brackets: dict, results: list[dict], matchups_by_week: dict, dists: dict,
+                  live: dict, week: int, my_roster_id, rosters: list[dict], names: dict | None, n: int, seed: int,
+                  all_views: bool) -> dict | None:
+    """league_block in a playoff week: the rest of both brackets played out (scripts/bracket_odds.py).
+    The same keys as the regular season's block, so the page, stakes and bids read it unchanged:
+    teams (standings as they are, title and last-place odds, playoff and bye odds 1 or 0), swing []
+    (no regular weeks left), playoff_swing (my weeks: p_play, win_prob, title and last-place odds
+    with a win and a loss), path None; plus "bracket": True and each team's week_goal (the chance
+    it plays a title or a last-place game each week: bids weigh those weeks, bid_value.week_weights)."""
+    import bracket_odds as BO
+    st = league.get("settings") or {}
+    start = int(st.get("playoff_week_start") or 15)
+    teams = [r["roster_id"] for r in rosters]
+    median = bool(st.get("league_average_match"))
+    dists = blend_form(teams, results, dists, BLEND)
+    pts = {w: {m["roster_id"]: float(m.get("points") or 0.0) for m in matchups_by_week.get(w) or []}
+           for w in range(start, week)}
+    res = BO.simulate(brackets, BO.seed_order(rosters, st), dists, st, week, n=n, seed=seed, tau=TAU,
+                      live=live.get(week), points=pts, my=my_roster_id, views=teams if all_views else None)
+    if res is None:
+        return None
+    w0, pf0 = standings(results, teams, median)
+    games0 = {t: sum((1 if any(t in p for p in wk["pairs"]) else 0) + (1 if median and wk["points"] else 0)
+                     for wk in results) for t in teams}
+    names = names or {}
+    rows = []
+    for t in teams:
+        x = res["teams"].get(t) or {"title_prob": 0.0, "last_prob": 0.0, "playoff_prob": 0.0, "bye_prob": 0.0,
+                                    "bracket": None, "week_goal": {}}
+        rows.append({"roster_id": t, "team": names.get(t, f"Roster {t}"), "me": t == my_roster_id,
+                     "wins": w0[t], "points_for": round(pf0[t], 1), **x,
+                     "wins_now": w0[t], "losses_now": games0[t] - w0[t], "points_for_now": round(pf0[t], 2)})
+    rows.sort(key=lambda x: (-x["wins_now"], -x["points_for_now"]))
+    for i, x in enumerate(rows):
+        x["rank_now"] = i + 1
+    for sws in res["views"].values():
+        for sw in sws:
+            sw["opponent_name"] = names.get(sw["opponent"], f"Roster {sw['opponent']}") if sw.get("opponent") else None
+    views = {t: {"swing": [], "playoff_swing": v, "path": None} for t, v in res["views"].items()}
+    return {"week": week, "teams": rows, "swing": [], "playoff_swing": res["views"].get(my_roster_id, []),
+            "path": None, "bracket": True, "toilet_bowl": res["toilet_bowl"],
+            "n": n, "seed": seed, "tau": res["tau"], "blend": BLEND,
+            "playoff_teams": int(st.get("playoff_teams") or 6), "playoff_week_start": start,
+            "last_week": res["last_week"], "median_game": median, "backtest": backtest_summary(),
+            **({"views": views} if all_views else {})}
 
 
 def league_view(block: dict | None, roster_id) -> dict | None:
