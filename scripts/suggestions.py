@@ -1206,7 +1206,11 @@ def league_odds(b: dict) -> list[dict]:
     if path:
         P = L.get("path") or {}
         k, most, bk = P.get("likely"), P.get("most"), P.get("banked") or 0
-        text = (f"Playoffs: aim for {k - bk} of your {most - bk} win points left" if k is not None
+        import league_sim
+        settled = league_sim.path_state(P)
+        text = ("Playoffs clinched" if settled == "in" else
+                f"Out of the playoffs: last place {pct(me.get('last_prob'))}" if settled == "out" else
+                f"Playoffs: aim for {k - bk} of your {most - bk} win points left" if k is not None
                 else f"Playoffs are a long shot: {pct(me.get('playoff_prob'))}")
         why = (path[0].upper() + path[1:] + f". Now {pct(me.get('playoff_prob'))} to make it (#{me.get('rank_now', '?')})"
                + (f"; last place {pct(me.get('last_prob'))}" if (me.get("last_prob") or 0) >= 0.03 else "") + ".")

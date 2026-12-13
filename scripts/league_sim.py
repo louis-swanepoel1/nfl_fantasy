@@ -664,10 +664,33 @@ def win_path(my_wins: list[float], now: float, made: list[int], last: list[int],
     return {"most": most, "rows": rows, "likely": likely, "safe": safe, "banked": banked}
 
 
+SETTLED = 0.995     # playoff odds at every remaining total this sure: the race is settled for me
+
+
+def path_state(path: dict | None) -> str | None:
+    """"in" when every total I can still reach makes the playoffs (99.5%+), "out" when none does
+    (0.5% or less), else None (the race is open)."""
+    rows = (path or {}).get("rows") or []
+    if not rows:
+        return None
+    if all(r["playoffs"] >= SETTLED for r in rows):
+        return "in"
+    if all(r["playoffs"] <= 1 - SETTLED for r in rows):
+        return "out"
+    return None
+
+
 def path_text(path: dict | None, median: bool = True) -> str | None:
-    """One line: how many of my remaining win points make the playoffs likely."""
+    """One line: how many of my remaining win points make the playoffs likely. A settled race says
+    so instead ("0 of the 2 left gets you in about 100%" and "even all of them ... 0%" read as a
+    race still on)."""
     if not path or not path.get("rows"):
         return None
+    settled = path_state(path)
+    if settled == "in":
+        return "You're in the playoffs whatever happens in the weeks left"
+    if settled == "out":
+        return "Out of the playoff race: the toilet bowl decides last place"
     rows = {r["points"]: r for r in path["rows"]}
     banked = path.get("banked") or 0
     most = (path.get("most") or 0) - banked          # still to play for

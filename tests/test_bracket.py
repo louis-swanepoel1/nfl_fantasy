@@ -302,6 +302,32 @@ class NoStakesWeek(unittest.TestCase):
             self.assertEqual(len(b["waivers"]["plan"]["steps"]), 3, kind)
 
 
+class SettledRace(unittest.TestCase):
+    """league_sim.path_text in the last regular week: a team already in (or out of) the playoffs is
+    told so, not "0 of the 2 win points left gets you in about 100%" or "a long shot: 0%"."""
+
+    def path(self, odds):
+        return {"most": 2, "banked": 0, "likely": next((k for k, o in enumerate(odds) if o >= 0.75), None),
+                "safe": None, "rows": [{"points": k, "p": 1 / len(odds), "playoffs": o, "last": 0.0}
+                                       for k, o in enumerate(odds)]}
+
+    def test_clinched_and_eliminated(self):
+        import league_sim as LS
+        self.assertEqual(LS.path_state(self.path([1.0, 1.0, 1.0])), "in")
+        self.assertIn("whatever happens", LS.path_text(self.path([1.0, 1.0, 1.0])))
+        self.assertEqual(LS.path_state(self.path([0.0, 0.0, 0.0])), "out")
+        self.assertIn("toilet bowl", LS.path_text(self.path([0.0, 0.0, 0.0])))
+        self.assertIsNone(LS.path_state(self.path([0.0, 0.4, 0.9])))
+        self.assertIn("of the 2 win points", LS.path_text(self.path([0.0, 0.4, 0.9])))
+
+    def test_league_suggestion(self):
+        import suggestions
+        for odds, want in (([0.0, 0.0, 0.0], "Out of the playoffs: last place 31%"), ([1.0, 1.0, 1.0], "Playoffs clinched")):
+            b = {"league_odds": {"median_game": True, "path": self.path(odds),
+                                 "teams": [{"me": True, "playoff_prob": odds[0], "last_prob": 0.31, "rank_now": 8}]}}
+            self.assertEqual(suggestions.league_odds(b)[0]["text"], want)
+
+
 
 if __name__ == "__main__":
     unittest.main()
