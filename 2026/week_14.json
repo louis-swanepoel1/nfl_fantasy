@@ -101,7 +101,7 @@
    }
   ]
  },
- "last_build": "2026-12-13T09:41:29Z",
+ "last_build": "2026-12-13T11:22:42Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -171,7 +171,7 @@
    "own_pts": 9.0,
    "p_play": 0.964,
    "pos": "K",
-   "published_at": "2026-12-13T09:41:29Z",
+   "published_at": "2026-12-13T11:22:42Z",
    "range": {
     "p10": 1.4,
     "p25": 4.9,
@@ -202,14 +202,14 @@
     {
      "detail": "wind 16 mph",
      "label": "Weather",
-     "pct": -5.4,
+     "pct": -5.5,
      "points": -1.1,
-     "wind_dir_deg": 111
+     "wind_dir_deg": 107
     }
    ],
    "exp_pts": 18.1,
    "frozen": false,
-   "healthy_pts": 19.0,
+   "healthy_pts": 18.9,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "matrix": {
     "factors": [
@@ -228,8 +228,8 @@
      {
       "factor": "wind",
       "label": "Wind (mph)",
-      "points": -1.08,
-      "value": 15.7
+      "points": -1.11,
+      "value": 16.0
      },
      {
       "factor": "implied",
@@ -264,8 +264,8 @@
      {
       "factor": "calib",
       "label": "Median calibration",
-      "points": -0.28,
-      "value": -0.28
+      "points": -0.29,
+      "value": -0.29
      },
      {
       "factor": "opp_allowed",
@@ -305,10 +305,10 @@
    "opp": "MIA",
    "own_fit": "mean_shift",
    "own_model": true,
-   "own_pts": 19.0,
+   "own_pts": 18.9,
    "p_play": 0.954,
    "pos": "QB",
-   "published_at": "2026-12-13T09:41:29Z",
+   "published_at": "2026-12-13T11:22:42Z",
    "range": {
     "p10": 4.4,
     "p25": 11.0,
@@ -316,7 +316,7 @@
     "p75": 26.8,
     "p90": 33.7
    },
-   "sleeper_pts": 18.6,
+   "sleeper_pts": 19.5,
    "slot": "QB",
    "suggested": "start",
    "team": "CHI",
@@ -352,9 +352,9 @@
     {
      "detail": "wind 10 mph",
      "label": "Weather",
-     "pct": -3.4,
+     "pct": -3.2,
      "points": -0.5,
-     "wind_dir_deg": 196
+     "wind_dir_deg": 200
     }
    ],
    "exp_pts": 14.5,
@@ -366,8 +366,8 @@
      {
       "factor": "calib",
       "label": "Median calibration",
-      "points": -0.68,
-      "value": -0.68
+      "points": -0.67,
+      "value": -0.67
      },
      {
       "factor": "qb_own",
@@ -384,8 +384,8 @@
      {
       "factor": "wind",
       "label": "Wind (mph)",
-      "points": -0.53,
-      "value": 10.5
+      "points": -0.5,
+      "value": 10.2
      },
      {
       "factor": "implied",
@@ -450,7 +450,7 @@
     ],
     "intercept": 15.66
    },
-   "mean_pts": 15.8,
+   "mean_pts": 15.9,
    "name": "Jayden Daniels",
    "opp": "HOU",
    "own_fit": "mean_shift",
@@ -458,13 +458,13 @@
    "own_pts": 15.2,
    "p_play": 0.956,
    "pos": "QB",
-   "published_at": "2026-12-13T09:41:29Z",
+   "published_at": "2026-12-13T11:22:42Z",
    "range": {
     "p10": 0.9,
-    "p25": 6.7,
+    "p25": 6.9,
     "p50": 14.5,
-    "p75": 21.6,
-    "p90": 29.3
+    "p75": 21.7,
+    "p90": 29.4
    },
    "sleeper_pts": 17.7,
    "slot": "BN",
@@ -498,7 +498,7 @@
      "label": "Weather",
      "pct": -2.7,
      "points": -0.3,
-     "wind_dir_deg": 111
+     "wind_dir_deg": 107
     }
    ],
    "exp_pts": 12.4,
@@ -605,16 +605,16 @@
       "value": 0.84
      },
      {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": -0.35,
+      "value": 16.0
+     },
+     {
       "factor": "snap_x_imp",
       "label": "Snap share x team implied points",
       "points": 0.35,
       "value": 24.29
-     },
-     {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": -0.34,
-      "value": 15.7
      },
      {
       "factor": "depth1",
@@ -922,7 +922,7 @@
    "own_pts": 11.6,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-13T09:41:29Z",
+   "published_at": "2026-12-13T11:22:42Z",
    "range": {
     "p10": 3.6,
     "p25": 6.8,
@@ -931,7 +931,7 @@
     "p90": 23.3
    },
    "recipe": "E4+s",
-   "sleeper_pts": 12.2,
+   "sleeper_pts": 13.7,
    "slot": "WR",
    "suggested": "start",
    "team": "CHI",
@@ -1374,7 +1374,7 @@
    "own_pts": 12.3,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-13T09:41:29Z",
+   "published_at": "2026-12-13T11:22:42Z",
    "range": {
     "p10": 2.6,
     "p25": 5.4,
@@ -1402,7 +1402,7 @@
      "label": "Weather",
      "pct": -1.7,
      "points": -0.1,
-     "wind_dir_deg": 182
+     "wind_dir_deg": 181
     }
    ],
    "exp_pts": 7.7,
@@ -1820,7 +1820,7 @@
    "own_pts": 7.6,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-13T09:41:29Z",
+   "published_at": "2026-12-13T11:22:42Z",
    "range": {
     "p10": 1.6,
     "p25": 4.4,
@@ -1992,7 +1992,7 @@
       "factor": "wind",
       "label": "Wind (mph)",
       "points": -0.02,
-      "value": 8.3
+      "value": 9.0
      },
      {
       "factor": "om_ppg_prev",
@@ -2136,7 +2136,7 @@
     "intercept": 3.42
    },
    "mean_pts": 11.6,
-   "median_raw": 9.56,
+   "median_raw": 9.55,
    "name": "Tyler Warren",
    "opp": "PHI",
    "own_fit": "median",
@@ -2144,7 +2144,7 @@
    "own_pts": 10.7,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-13T09:41:29Z",
+   "published_at": "2026-12-13T11:22:42Z",
    "range": {
     "p10": 2.7,
     "p25": 5.9,
@@ -2188,9 +2188,9 @@
     {
      "detail": "wind 16 mph",
      "label": "Weather",
-     "pct": -3.6,
+     "pct": -3.7,
      "points": -0.3,
-     "wind_dir_deg": 111
+     "wind_dir_deg": 107
     }
    ],
    "exp_pts": 9.2,
@@ -2281,8 +2281,8 @@
      {
       "factor": "wind",
       "label": "Wind (mph)",
-      "points": -0.34,
-      "value": 15.7
+      "points": -0.35,
+      "value": 16.0
      },
      {
       "factor": "depth1",
@@ -2614,7 +2614,7 @@
    "own_pts": 9.1,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-13T09:41:29Z",
+   "published_at": "2026-12-13T11:22:42Z",
    "range": {
     "p10": 1.8,
     "p25": 4.5,
@@ -2623,7 +2623,7 @@
     "p90": 19.2
    },
    "recipe": "E4+s",
-   "sleeper_pts": 8.5,
+   "sleeper_pts": 9.3,
    "slot": "BN",
    "suggested": "bench",
    "team": "MIA",
@@ -2644,7 +2644,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-12-13T09:41:29Z",
+   "published_at": "2026-12-13T11:22:42Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -2674,11 +2674,11 @@
      "points": 0.6
     },
     {
-     "detail": "wind 8 mph",
+     "detail": "wind 9 mph",
      "label": "Weather",
-     "pct": -0.7,
+     "pct": -0.8,
      "points": -0.1,
-     "wind_dir_deg": 197
+     "wind_dir_deg": 198
     }
    ],
    "exp_pts": 13.3,
@@ -2869,6 +2869,12 @@
       "value": 0.55
      },
      {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": -0.12,
+      "value": 9.0
+     },
+     {
       "factor": "snap_x_imp",
       "label": "Snap share x team implied points",
       "points": 0.12,
@@ -2879,12 +2885,6 @@
       "label": "Last 4 healthy games",
       "points": -0.1,
       "value": 24.6
-     },
-     {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": -0.1,
-      "value": 8.3
      },
      {
       "factor": "gl",
@@ -3096,7 +3096,7 @@
    "own_pts": 14.3,
    "p_play": 0.916,
    "pos": "WR",
-   "published_at": "2026-12-13T09:41:29Z",
+   "published_at": "2026-12-13T11:22:42Z",
    "range": {
     "p10": 0.9,
     "p25": 6.9,
@@ -3139,7 +3139,7 @@
        "status": "IR"
       }
      ],
-     "pct": 6.4,
+     "pct": 6.5,
      "points": 0.6
     }
    ],
@@ -3556,7 +3556,7 @@
       "factor": "wind",
       "label": "Wind (mph)",
       "points": 0.0,
-      "value": 3.6
+      "value": 5.4
      },
      {
       "factor": "om_rookie",
@@ -3580,7 +3580,7 @@
     "intercept": 7.49
    },
    "mean_pts": 11.9,
-   "median_raw": 10.39,
+   "median_raw": 10.38,
    "name": "Travis Etienne Jr.",
    "opp": "CAR",
    "own_fit": "median",
@@ -3588,7 +3588,7 @@
    "own_pts": 10.2,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-13T09:41:29Z",
+   "published_at": "2026-12-13T11:22:42Z",
    "range": {
     "p10": 3.2,
     "p25": 6.4,
@@ -3618,7 +3618,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-12-13T09:41:29Z",
+   "published_at": "2026-12-13T11:22:42Z",
    "range": null,
    "sleeper_pts": null,
    "slot": "BN",
@@ -4368,7 +4368,7 @@
       "factor": "wind",
       "label": "Wind (mph)",
       "points": 0.0,
-      "value": 4.7
+      "value": 5.1
      },
      {
       "factor": "spread",
@@ -4409,8 +4409,8 @@
     ],
     "intercept": 7.49
    },
-   "mean_pts": 13.2,
-   "median_raw": 11.84,
+   "mean_pts": 13.1,
+   "median_raw": 11.83,
    "name": "Chase Brown",
    "opp": "KC",
    "own_fit": "median",
@@ -4418,13 +4418,13 @@
    "own_pts": 12.2,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-13T09:41:29Z",
+   "published_at": "2026-12-13T11:22:42Z",
    "range": {
-    "p10": 3.5,
+    "p10": 3.4,
     "p25": 7.0,
     "p50": 11.8,
-    "p75": 17.7,
-    "p90": 24.3
+    "p75": 17.6,
+    "p90": 24.1
    },
    "recipe": "R3+s",
    "sleeper_pts": 10.3,
@@ -4438,9 +4438,9 @@
     {
      "detail": "wind 9 mph",
      "label": "Weather",
-     "pct": 1.8,
+     "pct": 2.0,
      "points": 0.1,
-     "wind_dir_deg": 193
+     "wind_dir_deg": 194
     }
    ],
    "exp_pts": 6.2,
@@ -4452,8 +4452,8 @@
      {
       "factor": "calib",
       "label": "Median calibration",
-      "points": -1.11,
-      "value": -1.11
+      "points": -1.1,
+      "value": -1.1
      },
      {
       "factor": "opp_implied",
@@ -4464,8 +4464,8 @@
      {
       "factor": "wind",
       "label": "Wind (mph)",
-      "points": 0.11,
-      "value": 8.9
+      "points": 0.12,
+      "value": 9.4
      },
      {
       "factor": "model",
@@ -4490,7 +4490,7 @@
    "own_pts": 6.2,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-13T09:41:29Z",
+   "published_at": "2026-12-13T11:22:42Z",
    "range": {
     "p10": 0.2,
     "p25": 2.9,
@@ -4506,6 +4506,6 @@
   }
  },
  "season": 2026,
- "updates": 15,
+ "updates": 16,
  "week": 14
 }
