@@ -382,6 +382,23 @@ class EveryBoardGetsItsBracket(unittest.TestCase):
         self.assertEqual(theirs["bracket"]["now"]["opponent"], 1)
         self.assertNotIn("bracket", build_board(fixtures.league_inputs()))   # no brackets: no block
 
+class NoLineupAdviceWithoutAGame(unittest.TestCase):
+    """suggestions: a playoff week with no game (bye, season over) gives no start/sit or late swap."""
+
+    def test_bye_and_out_replace_the_week_advice(self):
+        import suggestions
+        import test_future as TF
+        b = TF.doubt_board(TF.hurt())
+        self.assertNotEqual([x["kind"] for x in suggestions.suggestions(b)["week"]], ["no_game"])
+        for state, words in (("bye", "Bye in the toilet bowl"), ("out", "your season is over")):
+            b["bracket"] = {"now": {"week": 15, "state": state, "bracket": "losers"}}
+            wk = suggestions.suggestions(b)["week"]
+            self.assertEqual([x["kind"] for x in wk], ["no_game"], state)
+            self.assertIn(words, wk[0]["why"])
+        for state in ("game", "tbd"):
+            b["bracket"] = {"now": {"week": 15, "state": state, "bracket": "losers", "stakes": "last"}}
+            self.assertNotIn("no_game", [x["kind"] for x in suggestions.suggestions(b)["week"]], state)
+
 
 if __name__ == "__main__":
     unittest.main()
