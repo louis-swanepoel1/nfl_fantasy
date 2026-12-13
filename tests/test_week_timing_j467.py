@@ -157,6 +157,25 @@ class ComingStart(unittest.TestCase):
         clock["kickoffs"]["BBB"] = "2026-12-08T03:00:00Z"            # the last game is only 3 h in
         self.assertEqual(self.weeks(cboard("2026-12-08T06:00:00Z", clock=clock, qb_ko=None, te_ko=None))[1][0], 13)
 
+    def test_an_open_spot_keeps_the_week_while_a_game_is_to_come(self):
+        """Review M2: every starter with a game has kicked off, but a third spot is empty (or its
+        starter is on bye) and a game of the week is still to come: not locked."""
+        clock = {"built": "2026-12-08T01:20:00Z",
+                 "kickoffs": {"AAA": "2026-12-06T18:00:00Z", "BBB": "2026-12-08T01:15:00Z", "CCC": "2026-12-09T01:15:00Z"}}
+        b = cboard("2026-12-08T01:20:00Z", clock=clock)
+        b["lineup"].append({"slot": "WR", "player_id": None})          # an empty starting spot
+        c, ws = self.weeks(b)
+        self.assertEqual((ws[0], c["skipped"]), (13, None))
+        self.assertEqual(c["weeks"][0]["note"],
+                         "Every starter with a game has played; a player from a later game can still fill an empty spot")
+        b["players"].append(pl("wr2", "WR", "WR", None))                # a starter on bye in it: same
+        b["lineup"][-1]["player_id"] = "wr2"
+        self.assertEqual(self.weeks(b)[1][0], 13)
+        clock["kickoffs"]["CCC"] = "2026-12-08T01:15:00Z"               # no game left to come: locked
+        c, ws = self.weeks(b)
+        self.assertEqual(ws[0], 14)
+        self.assertIn("lineup is locked", c["skipped"]["why"])
+
     def test_a_week_with_no_clock_is_unchanged(self):
         b = cboard(None)
         self.assertEqual(self.weeks(b)[1][0], 13)
