@@ -662,9 +662,9 @@ def week_matchup(b: dict) -> list[dict]:
         return [item(text, f"Your starters scored {scored:.1f}; the final score is in Sleeper", 3, "matchup",
                      expires_utc=expires, matchup_state=state)]
     if state == "decided":
-        return [item(f"Vs {opp}: as good as {'won' if won else 'lost'}",
-                     f"{round(wp * 100)}% to win with {scored:.1f} scored; {left}{stakes}", 3, "matchup",
-                     expires_utc=expires, matchup_state=state)]
+        # The hero right above says "As good as won/lost" with the odds (board.matchup.matchup_state):
+        # a suggestion saying it again is a repeat (review L5, culture).
+        return []
     pr = 2 if sw and (sw.get("playoff_if_win") or 0) - (sw.get("playoff_if_lose") or 0) >= 0.3 else 3
     if state == "live":
         return [item(f"Live vs {opp}: {round(wp * 100)}% to win", f"{scored:.1f} scored; {left}{stakes}", pr,

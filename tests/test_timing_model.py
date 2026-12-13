@@ -169,15 +169,17 @@ class ClockBeforeSuggestions(unittest.TestCase):
         self.assertEqual(item["expires_utc"], "2026-10-13T04:15:00Z")       # the last game's final
         # One second before the last game is final: not over yet.
         b, _ = build(MON + H4 - S)
-        item = next(s for s in b["suggestions"]["week"] if s.get("kind") == "matchup")
-        self.assertNotEqual(item["matchup_state"], "over")
+        self.assertNotEqual(b["matchup"]["matchup_state"], "over")
 
     def test_matchup_carries_its_state(self):
         """Review L1: board.matchup.matchup_state is published, the matchup suggestion's own word."""
+        import suggestions
         for now in (SUN - S, SUN + timedelta(hours=1), MON + H4):
             b, _ = build(now)
-            item = next(s for s in b["suggestions"]["week"] if s.get("kind") == "matchup")
-            self.assertEqual(b["matchup"]["matchup_state"], item["matchup_state"], now)
+            self.assertEqual(b["matchup"]["matchup_state"], suggestions.matchup_state(b), now)
+            item = next((s for s in b["suggestions"]["week"] if s.get("kind") == "matchup"), None)
+            if item:          # none when decided: the hero says it (review L5)
+                self.assertEqual(b["matchup"]["matchup_state"], item["matchup_state"], now)
         self.assertEqual(b["matchup"]["matchup_state"], "over")
 
     def test_suggestions_see_the_clock(self):

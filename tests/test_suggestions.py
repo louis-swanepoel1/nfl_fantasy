@@ -198,13 +198,15 @@ class MatchupState(unittest.TestCase):
         self.assertEqual(SG.matchup_state(b, utc("2026-11-27T01:00:00Z")), "projected")
 
     def test_decided_when_the_odds_are_past_98(self):
-        x = self.mu("2026-11-29T19:00:00Z", wp=0.995, actual=True)
-        self.assertEqual(x["matchup_state"], "decided")
-        self.assertIn("as good as won", x["text"])
-        self.assertNotRegex(x["text"] + x["why"], "Favoured|projected")
-        # but 99% before anything has played is still a projection
+        """Decided at 98%+ either way once games are under way. The hero says "As good as won/lost", so no
+        matchup suggestion repeats it under the hero (review L5); the state stays on the board."""
+        for wp in (0.995, 0.004):
+            b = timed("2026-11-29T19:00:00Z")
+            b["matchup"]["win_prob"] = wp
+            self.assertEqual(SG.matchup_state(b, utc("2026-11-29T19:00:00Z")), "decided")
+            self.assertFalse([x for x in SG.suggestions(b, utc("2026-11-29T19:00:00Z"))["week"] if x["kind"] == "matchup"])
+        # but 99% before anything has played is still a projection, and says so
         self.assertEqual(self.mu("2026-11-29T12:00:00Z", wp=0.995)["matchup_state"], "projected")
-        self.assertIn("as good as lost", self.mu("2026-11-29T19:00:00Z", wp=0.004)["text"])
 
     def test_over_after_the_last_game(self):
         x = self.mu("2026-11-30T01:05:00Z", wp=0.45, actual=True)
