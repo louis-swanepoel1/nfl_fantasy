@@ -208,6 +208,21 @@ class NoMedianInThePlayoffs(unittest.TestCase):
         self.assertNotIn("beat_median_prob", self.block(14, median=0))
 
 
+class ByePairing(unittest.TestCase):
+    """A bye week's null matchup_id is no pairing: the Wrap and the ledger grader take the opponent
+    from bracket.opponent, never by matching ids (None == None paired two bye teams)."""
+
+    def test_call_sites_use_the_one_rule(self):
+        import re
+        for name in ("wrap.py", "grade_ledger.py"):
+            src = (ROOT / "scripts" / name).read_text()
+            self.assertIn("BR.opponent(", src, name)
+            self.assertIsNone(re.search(r'get\("matchup_id"\) == mine\.get\("matchup_id"\)', src), name)
+
+    def test_two_bye_teams_are_not_opponents(self):
+        self.assertIsNone(BR.opponent(rows([1, 2]), 1))
+
+
 
 if __name__ == "__main__":
     unittest.main()

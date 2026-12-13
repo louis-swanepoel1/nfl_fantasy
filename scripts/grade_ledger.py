@@ -36,6 +36,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import bracket as BR  # noqa: E402
 import gameclock as GC  # noqa: E402
 import lineup as LU  # noqa: E402
 import stats as ST  # noqa: E402
@@ -558,8 +559,7 @@ def main() -> None:
         actual = {r["id"]: r["actual"] for r in rows}
         matchups = f.sleeper(f"/league/{cfg['league_id']}/matchups/{w}") or []
         mine = next((m for m in matchups if m.get("roster_id") == cfg["roster_id"]), None)
-        theirs = next((m for m in matchups if mine and m.get("matchup_id") == mine.get("matchup_id")
-                       and m.get("roster_id") != cfg["roster_id"]), None)
+        theirs = BR.opponent(matchups, cfg["roster_id"])     # a bye (null matchup_id) has no opponent
         pend_ids = {p["id"] for p in pending}
         dec = rec.get("decisions") or {}
         tx = []
