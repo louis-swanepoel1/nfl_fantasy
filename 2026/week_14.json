@@ -101,7 +101,7 @@
    }
   ]
  },
- "last_build": "2026-12-13T16:51:46Z",
+ "last_build": "2026-12-13T19:01:32Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -113,7 +113,7 @@
     }
    ],
    "exp_pts": 8.7,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 9.0,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "matrix": {
@@ -226,7 +226,7 @@
     }
    ],
    "exp_pts": 17.9,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 18.8,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "matrix": {
@@ -376,7 +376,7 @@
     }
    ],
    "exp_pts": 14.4,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 15.1,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "matrix": {
@@ -525,7 +525,7 @@
     }
    ],
    "exp_pts": 12.0,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 12.0,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "lean": 0.1667,
@@ -1369,7 +1369,7 @@
    "own_pts": 12.3,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-13T16:51:46Z",
+   "published_at": "2026-12-13T19:01:32Z",
    "range": {
     "p10": 3.0,
     "p25": 5.9,
@@ -1378,7 +1378,7 @@
     "p90": 21.6
    },
    "recipe": "R3+s",
-   "sleeper_pts": 13.9,
+   "sleeper_pts": 13.8,
    "slot": "FLEX",
    "suggested": "start",
    "team": "LAC",
@@ -1401,7 +1401,7 @@
     }
    ],
    "exp_pts": 7.7,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 7.7,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "lean": 0.0,
@@ -1829,7 +1829,7 @@
     }
    ],
    "exp_pts": 9.5,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 9.5,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "lean": 0.0,
@@ -2181,7 +2181,7 @@
     }
    ],
    "exp_pts": 8.9,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 8.9,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "lean": 0.4167,
@@ -2614,7 +2614,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-12-13T16:51:46Z",
+   "published_at": "2026-12-13T19:01:32Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -2652,7 +2652,7 @@
     }
    ],
    "exp_pts": 13.2,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 14.4,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "lean": 0.0,
@@ -3108,7 +3108,7 @@
     }
    ],
    "exp_pts": 10.3,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 10.3,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "lean": 0.0,
@@ -3570,7 +3570,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-12-13T16:51:46Z",
+   "published_at": "2026-12-13T19:01:32Z",
    "range": null,
    "sleeper_pts": null,
    "slot": "BN",
@@ -3926,7 +3926,7 @@
     }
    ],
    "exp_pts": 11.9,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 11.9,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "lean": 0.0,
@@ -4384,7 +4384,7 @@
     }
    ],
    "exp_pts": 6.3,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 6.3,
    "kickoff_utc": "2026-12-13T18:00:00Z",
    "matrix": {
@@ -4446,6 +4446,6 @@
   }
  },
  "season": 2026,
- "updates": 19,
+ "updates": 20,
  "week": 14
 }
