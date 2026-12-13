@@ -40,6 +40,11 @@ FAST_BUDGET = 0.0       # team-news builds (FAST_BUILD=1) must finish before kic
 PER_TEAM_MAX = 180.0    # one team's board may not take longer than this
 OTHER_TRADE_BUDGET = 8.0   # seconds of trade search per other team (the owner's keeps trade_tools' default)
 STORE = CACHE / "boards"   # last good board per roster (the Actions cache keeps .cache between runs)
+_STORE = object()          # default store: STORE read at call time, so a test that patches STORE never writes the real one
+
+
+def _store(store):
+    return STORE if store is _STORE else store
 
 
 def budget(fast: bool | None = None) -> float:
@@ -147,12 +152,13 @@ def last_good(rid: int, out_dir: Path, store: Path | None) -> str | None:
 
 
 def build_others(inp: Inputs, ctx: Ctx, out_dir: Path, owner_id: int, base_warnings: list,
-                 seconds: float, store: Path | None = STORE, build=build_board, clock=time.monotonic,
+                 seconds: float, store: Path | None = _STORE, build=build_board, clock=time.monotonic,
                  per_team: float = PER_TEAM_MAX, log=print, on_board=None) -> dict[int, dict]:
     """Every other team's board, best effort within `seconds` (the owner's is already written).
     Returns {roster_id: status} for teams.json. Never raises. on_board(rid, board): called with each
     full board once it is written (the wide ledger's free agents); its failure is logged, never the team's."""
     t0 = clock()
+    store = _store(store)
     status: dict[int, dict] = {}
     try:
         users = {u["user_id"]: u for u in (inp.users or (inp.waiver or {}).get("users") or [])}
@@ -211,9 +217,10 @@ def record_of(roster: dict) -> dict:
 
 
 def teams_index(inp: Inputs, owner_id: int, status: dict[int, dict], out_dir: Path,
-                store: Path | None = STORE, now: datetime | None = None) -> dict:
+                store: Path | None = _STORE, now: datetime | None = None) -> dict:
     """data/teams.json: the picker's list. A team without a fresh board keeps its last good one
     ("stale": true, with when it was built); one with none at all has "board": false."""
+    store = _store(store)
     users = {u["user_id"]: u for u in (inp.users or (inp.waiver or {}).get("users") or [])}
     teams = []
     for r in sorted(rosters_of(inp), key=lambda r: r["roster_id"]):
