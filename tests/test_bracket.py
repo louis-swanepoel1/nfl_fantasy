@@ -291,7 +291,12 @@ class NoStakesWeek(unittest.TestCase):
         b = self.plan_board({"week": 16, "state": "game", "stakes": "place", "place": 5, "bracket": "winners"})
         stakes.prune_plan(b)
         self.assertEqual(b["waivers"]["plan"]["decided"], "no_stakes")
-        self.assertIn("5th place", b["waivers"]["plan"]["not_needed"][0]["not_needed"])
+        self.assertIn("the 5th-place game", b["waivers"]["plan"]["not_needed"][0]["not_needed"])
+        for now, words in (({"place": 3, "bracket": "winners"}, "the 3rd-place game"),
+                           ({"place": 3, "bracket": "losers"}, "a place game in the toilet bowl")):
+            b = self.plan_board({"week": 17, "state": "game", "stakes": "place", **now})
+            stakes.prune_plan(b)
+            self.assertIn(words, b["waivers"]["plan"]["decided_why"])
 
     def test_title_and_toilet_games_keep_the_stream(self):
         import stakes

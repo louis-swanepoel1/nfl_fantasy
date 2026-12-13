@@ -323,8 +323,11 @@ def no_stakes(board: dict) -> str | None:
     if why:
         return why[0].lower() + why[1:]
     if tw.get("state") == "game" and tw.get("stakes") == "place":
-        return (f"your Week {tw.get('week')} game is for {tw.get('place')}th place in "
-                f"{bracket.BRACKET_WORDS.get(tw.get('bracket'), 'the playoffs')}: it decides none of your goals")
+        p = tw.get("place")
+        what = (f"the {p}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(p, 'th') }-place game" if tw.get("bracket") == "winners"
+                and isinstance(p, int) else "a place game in the toilet bowl" if tw.get("bracket") == "losers"
+                else "a place game")     # toilet-bowl place games count from the bottom (draft_board.final_places)
+        return f"your Week {tw.get('week')} game is {what}: it decides none of your goals"
     return None
 
 
