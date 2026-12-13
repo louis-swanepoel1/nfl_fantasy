@@ -688,6 +688,19 @@ Model tests (Fable where a subtle statistical mistake could be adopted, else Opu
 - **WR rank member:** adopted (CLAUDE.md, The blend, WR). The rebuilt WR stores (`blend-train-wrrank`, as of 2026 W14) go to `blend-train` only after the code is on main, on the owner's approval. Full check after 4 graded weeks with the drop rule; research line: a 2-day gate at WR.
 - **Ranks follow-ups:** done (`reports/ranks_followups.md`, `ranks_followups_review.md`). Left: ledger entries frozen 7–13 Dec keep rank values (grading reads points); the wrap's `rank_safe` call has no test.
 
+### Owner, 13 Dec 2026 (evening): keep building through the playoffs
+- **His words:** "I don't want to pause development. The chance we get into the playoffs is minuscule. Let's put in work on the site so it gets better. Heading into playoff weeks (championship or toilet bowl) gives us this perspective once a season. We can dial in now so it's better for next season. You can also give suggestions on what you think we should work on". Earlier: "I see it. All 5 look good. Nice work" (FLEX check live); "I don't want anyone to be able to alter the site we use" (repo settings steps given; branch rules are his to set).
+- **Done this round (one PR):** playoff audit and review (bracket opponents, no median game, byes in the Wrap, no-game weeks, place games, settled path text, round 1 only once final); bracket-aware odds and review; the key-teammate-in-doubt gamble and review; the wide ledger and review; the playoff page.
+- **Season review** (`reports/season_review_2026.md`, branch `claude/season-review`, not merged; re-run `scripts/dev/season_review/review.py` after Week 17): 29 graded rows, nothing at 2 SE. Its 2027 list: (1) wide ledger (done); (2) WR vs Sleeper on the wider ledger; (3) the chance-of-playing discount for Questionable players who played their last game (test, and grade value-if-he-plays); (4) receivers when the starting QB returns; (5) rank age on Thursday and Monday builds; (6) grading fixes (Monday no-build, done; Sleeper pregame line for every row, done); then the RB-backup gap, coin-flip close-call wording, build cadence, upside tails, all-matchup win-probability grading.
+- **Open from the reviews:**
+  - [ ] Regular-season odds ignore divisions (Week 14 byes 8 and 3 vs Sleeper's 8 and 7): reuse `bracket_odds.seed_order`; changes regular-season numbers, so its own job.
+  - [ ] An eliminated team bids a flat quarter of its FAAB on any keeper value; scale with keeper value? (owner's call).
+  - [ ] Hard-coded playoff weeks and length (`PLAYOFF_WEEKS`, `season_weeks(last=17)`); read from Sleeper's settings.
+  - [ ] Playoff and consolation games aren't in the ledger's `matchups` (no league sim in playoff weeks); record them without changing the owner's draws.
+  - [ ] Wide ledger: `league_games` costs about 0.15 s per board (run on the owner's board only); skip `p_play == 0` rows in the wide accuracy groups; a free agent's `shown` keeps only the latest list.
+  - [ ] Doubt sign: the hurt-pending rate is from every injury, live only for concussions; whether a Questionable starter's backup should lead with that reason when he has a stronger sign (owner's call).
+  - [ ] The dead "League odds wait for Sleeper to score Week 14" warning in `bracket_odds` (the existing round-1 note covers it).
+
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
 
