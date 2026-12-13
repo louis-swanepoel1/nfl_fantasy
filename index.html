@@ -1974,7 +1974,7 @@ const spikeRow = x => `
         <span class="meta">${esc(x.team || "")}</span></span>
       <span class="pts"><span class="chev"></span></span></summary>
       <div class="rowbody">${x.why ? `<div class="meta spwhy">${esc(x.why)}</div>` : ""}
-        <div class="meta spsigns">${(x.codes || []).length} sign${(x.codes || []).length === 1 ? "" : "s"} · ${isNum(x.rate) ? `hit ${Math.round(x.rate * 100)}%` : "market buzz"}</div>
+        <div class="meta spsigns">${(x.codes || []).length} sign${(x.codes || []).length === 1 ? "" : "s"} · ${isNum(x.rate) ? `${esc(x.rate_label || "hit")} ${Math.round(x.rate * 100)}%` : "market buzz"}</div>
         <ul class="tt-why">${(x.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul>
         ${x.history ? `<div class="meta" style="margin-top:4px">${esc(x.history)}</div>` : ""}
         ${keepLine(x.keeper)}
@@ -2021,8 +2021,8 @@ function stashCard(w) {
 function spikesCard(w) {
   const S = (w.spikes || []).filter(Boolean);
   if (!S.length) return fold("Players to gamble on", "nobody this week", `<p class="empty">No free agent with a fresh role change, teammate absence, new QB or market buzz this week.</p>`, false, ' id="spikes"');
-  note("Players to gamble on", "Free agents whose role just changed, from the breakout study (reports/own_model.md): a snap-share jump of 15+ points (the one sign our model doesn't already follow), a usage step-up over the last two games, a teammate with a core role listed out, a new starting QB, and 1,000+ Sleeper adds in a day. Each shows how often players with that sign beat their level over the next four games. Display only: it ranks, it doesn't change projections.");
-  return `<section class="card" id="spikes"><div class="ch"><h2>Players to gamble on</h2><span class="meta">role just changed</span></div><div class="list">${S.slice(0, 6).map(spikeRow).join("")}</div>${S.length > 6 ? `<details class="plain"><summary>${S.length - 6} more with a teammate out or a new QB</summary><div class="list">${S.slice(6).map(spikeRow).join("")}</div></details>` : ""}</section>`;
+  note("Players to gamble on", "Free agents whose role just changed, from the breakout study (reports/own_model.md): a snap-share jump of 15+ points (the one sign our model doesn't already follow), a usage step-up over the last two games, a teammate with a core role listed out, a key teammate in doubt (Questionable, or hurt in his last game and not ruled on yet: his best free agents in that group are listed until his game kicks off), a new starting QB, and 1,000+ Sleeper adds in a day. Each shows how often players with that sign beat their level over the next four games; the in-doubt sign shows its own record instead (how often the starter missed and how often his best free-agent backup was a usable start). Display only: it ranks, it doesn't change projections.");
+  return `<section class="card" id="spikes"><div class="ch"><h2>Players to gamble on</h2><span class="meta">role just changed</span></div><div class="list">${S.slice(0, 6).map(spikeRow).join("")}</div>${S.length > 6 ? `<details class="plain"><summary>${S.length - 6} more with a teammate out or in doubt, or a new QB</summary><div class="list">${S.slice(6).map(spikeRow).join("")}</div></details>` : ""}</section>`;
 }
 
 // This week decided (stakes.prune_plan): moves that only help this week are left out.

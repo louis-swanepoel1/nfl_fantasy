@@ -1,0 +1,312 @@
+{
+ "questionable": {
+  "best_usable": {
+   "k": 65,
+   "n": 381,
+   "p": 0.171,
+   "se": 0.019
+  },
+  "any_usable": {
+   "k": 119,
+   "n": 381,
+   "p": 0.312,
+   "se": 0.024
+  },
+  "starter_missed": {
+   "k": 76,
+   "n": 381,
+   "p": 0.199,
+   "se": 0.02
+  },
+  "best_usable_if_missed": {
+   "k": 19,
+   "n": 76,
+   "p": 0.25,
+   "se": 0.05
+  },
+  "best_usable_if_played": {
+   "k": 46,
+   "n": 305,
+   "p": 0.151,
+   "se": 0.02
+  }
+ },
+ "questionable_RB": {
+  "best_usable": {
+   "k": 18,
+   "n": 135,
+   "p": 0.133,
+   "se": 0.029
+  },
+  "any_usable": {
+   "k": 31,
+   "n": 135,
+   "p": 0.23,
+   "se": 0.036
+  },
+  "starter_missed": {
+   "k": 33,
+   "n": 135,
+   "p": 0.244,
+   "se": 0.037
+  },
+  "best_usable_if_missed": {
+   "k": 10,
+   "n": 33,
+   "p": 0.303,
+   "se": 0.08
+  },
+  "best_usable_if_played": {
+   "k": 8,
+   "n": 102,
+   "p": 0.078,
+   "se": 0.027
+  }
+ },
+ "questionable_REC": {
+  "best_usable": {
+   "k": 47,
+   "n": 246,
+   "p": 0.191,
+   "se": 0.025
+  },
+  "any_usable": {
+   "k": 88,
+   "n": 246,
+   "p": 0.358,
+   "se": 0.031
+  },
+  "starter_missed": {
+   "k": 43,
+   "n": 246,
+   "p": 0.175,
+   "se": 0.024
+  },
+  "best_usable_if_missed": {
+   "k": 9,
+   "n": 43,
+   "p": 0.209,
+   "se": 0.062
+  },
+  "best_usable_if_played": {
+   "k": 38,
+   "n": 203,
+   "p": 0.187,
+   "se": 0.027
+  }
+ },
+ "hurt": {
+  "best_usable": {
+   "k": 15,
+   "n": 110,
+   "p": 0.136,
+   "se": 0.033
+  },
+  "any_usable": {
+   "k": 32,
+   "n": 110,
+   "p": 0.291,
+   "se": 0.043
+  },
+  "starter_missed": {
+   "k": 48,
+   "n": 110,
+   "p": 0.436,
+   "se": 0.047
+  },
+  "best_usable_if_missed": {
+   "k": 10,
+   "n": 48,
+   "p": 0.208,
+   "se": 0.059
+  },
+  "best_usable_if_played": {
+   "k": 5,
+   "n": 62,
+   "p": 0.081,
+   "se": 0.035
+  }
+ },
+ "hurt_RB": {
+  "best_usable": {
+   "k": 11,
+   "n": 60,
+   "p": 0.183,
+   "se": 0.05
+  },
+  "any_usable": {
+   "k": 15,
+   "n": 60,
+   "p": 0.25,
+   "se": 0.056
+  },
+  "starter_missed": {
+   "k": 25,
+   "n": 60,
+   "p": 0.417,
+   "se": 0.064
+  },
+  "best_usable_if_missed": {
+   "k": 7,
+   "n": 25,
+   "p": 0.28,
+   "se": 0.09
+  },
+  "best_usable_if_played": {
+   "k": 4,
+   "n": 35,
+   "p": 0.114,
+   "se": 0.054
+  }
+ },
+ "hurt_REC": {
+  "best_usable": {
+   "k": 4,
+   "n": 50,
+   "p": 0.08,
+   "se": 0.038
+  },
+  "any_usable": {
+   "k": 17,
+   "n": 50,
+   "p": 0.34,
+   "se": 0.067
+  },
+  "starter_missed": {
+   "k": 23,
+   "n": 50,
+   "p": 0.46,
+   "se": 0.07
+  },
+  "best_usable_if_missed": {
+   "k": 3,
+   "n": 23,
+   "p": 0.13,
+   "se": 0.07
+  },
+  "best_usable_if_played": {
+   "k": 1,
+   "n": 27,
+   "p": 0.037,
+   "se": 0.036
+  }
+ },
+ "base": {
+  "best_usable": {
+   "k": 541,
+   "n": 2923,
+   "p": 0.185,
+   "se": 0.007
+  },
+  "any_usable": {
+   "k": 863,
+   "n": 2923,
+   "p": 0.295,
+   "se": 0.008
+  }
+ },
+ "base_RB": {
+  "best_usable": {
+   "k": 299,
+   "n": 1866,
+   "p": 0.16,
+   "se": 0.008
+  },
+  "any_usable": {
+   "k": 418,
+   "n": 1866,
+   "p": 0.224,
+   "se": 0.01
+  }
+ },
+ "base_REC": {
+  "best_usable": {
+   "k": 242,
+   "n": 1057,
+   "p": 0.229,
+   "se": 0.013
+  },
+  "any_usable": {
+   "k": 445,
+   "n": 1057,
+   "p": 0.421,
+   "se": 0.015
+  }
+ },
+ "by_season": {
+  "hurt_2021": {
+   "n": 20,
+   "missed": 10,
+   "best": 4
+  },
+  "hurt_2022": {
+   "n": 17,
+   "missed": 10,
+   "best": 3
+  },
+  "hurt_2023": {
+   "n": 21,
+   "missed": 12,
+   "best": 4
+  },
+  "hurt_2024": {
+   "n": 21,
+   "missed": 10,
+   "best": 2
+  },
+  "hurt_2025": {
+   "n": 20,
+   "missed": 4,
+   "best": 2
+  },
+  "hurt_2026": {
+   "n": 11,
+   "missed": 2,
+   "best": 0
+  },
+  "questionable_2021": {
+   "n": 80,
+   "missed": 18,
+   "best": 18
+  },
+  "questionable_2022": {
+   "n": 67,
+   "missed": 10,
+   "best": 7
+  },
+  "questionable_2023": {
+   "n": 81,
+   "missed": 15,
+   "best": 14
+  },
+  "questionable_2024": {
+   "n": 65,
+   "missed": 14,
+   "best": 12
+  },
+  "questionable_2025": {
+   "n": 57,
+   "missed": 8,
+   "best": 12
+  },
+  "questionable_2026": {
+   "n": 31,
+   "missed": 11,
+   "best": 2
+  }
+ },
+ "method": {
+  "fa_rank": {
+   "RB": 40,
+   "WR": 55,
+   "TE": 16
+  },
+  "usable": {
+   "RB": 24,
+   "WR": 36,
+   "TE": 12
+  },
+  "backups": 3,
+  "files": 107
+ }
+}

@@ -168,7 +168,11 @@ class SpikesStatuses(unittest.TestCase):
         self.assertEqual(self.words("DNR"), ["away from the team"])   # was not counted
 
     def test_questionable_is_not_out(self):
-        self.assertEqual(self.words("Questionable"), [])
+        # A doubt row (the key-teammate-in-doubt sign, reports/q_backup.md), never an out row.
+        sps = {"p1": {"full_name": "Mate", "team": "LV", "position": "WR", "injury_status": "Questionable", "gsis": "g1"}}
+        rec = spikes.mates_out(self.D, sps, "LV", "WR", 12, "me", lambda t: t, {})
+        self.assertEqual([(m["status"], m.get("doubt")) for m in rec], [("Questionable", "questionable")])
+        self.assertEqual(spikes.key_mates({"pos": "WR", "mates_out": rec}), [])
         self.assertEqual(self.words(None), [])
 
 

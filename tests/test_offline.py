@@ -1115,7 +1115,10 @@ class Spikes(unittest.TestCase):
         rec = spikes.mates_out(D, sps, "LV", "WR", 12, "me", lambda t: t, cache)
         self.assertEqual({m["name"] for m in rec}, {"Brock Bowers", "Depth Guy"})
         self.assertAlmostEqual(next(m for m in rec if m["name"] == "Brock Bowers")["share"], 8 / 30, places=2)
-        self.assertEqual(spikes.mates_out(D, sps, "LV", "RB", 12, "me", lambda t: t, cache), [])   # questionable isn't out
+        # Questionable isn't out: a doubt row (the key-teammate-in-doubt sign, never the teammate-out one).
+        backs = spikes.mates_out(D, sps, "LV", "RB", 12, "me", lambda t: t, cache)
+        self.assertEqual([(m["name"], m.get("doubt")) for m in backs], [("Lead Back", "questionable")])
+        self.assertEqual(spikes.key_mates({"pos": "RB", "mates_out": backs}), [])
 
     def test_traded_wr1_is_a_key_teammate_out(self):
         """Audit P5, rule 3: a teammate traded or released this season is gone for good and counts as
