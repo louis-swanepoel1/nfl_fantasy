@@ -30,10 +30,14 @@ def on(*pos):
 
 
 class Off(unittest.TestCase):
-    def test_the_switch_is_off(self):
-        self.assertEqual(BM.RET_LEAN_POS, ())
+    def test_the_switch_is_on_at_wr_only(self):
+        self.assertEqual(BM.RET_LEAN_POS, ("WR",))
 
     def test_off_changes_nothing(self):
+        with on():
+            self._off_changes_nothing()
+
+    def _off_changes_nothing(self):
         big = {"om_ret": 9.0}
         for pos in ("WR", "RB", "TE"):
             self.assertEqual(BM.ret_lean_weight(big, pos), 0.0)

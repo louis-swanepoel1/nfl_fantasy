@@ -694,14 +694,14 @@ def qb_change(row):
             or _num(row.get("om_newqb")) == 1.0)
 
 
-# The return lean (research, Dec 2026; reports/research_return_points.md): SWITCHED OFF (RET_LEAN_POS empty) until the
-# chief of staff adopts it. The Blend under-projects kick and punt returners (WR with 40+ return yards a game: 62%
+# The return lean (research, Dec 2026; reports/research_return_points.md): ON at WR (owner, 13 Dec 2026,
+# after the full check, reports/return_lean_full_check.md: +0.28% z 5.6, 6/6 seasons; sound path). This week only. The Blend under-projects kick and punt returners (WR with 40+ return yards a game: 62%
 # score over the served median; the Base model, which has om_ret, 50%), so this week's row leans toward the champion
 # as his return history grows: w = RET_LEAN_W x clip(om_ret / RET_LEAN_FULL, 0, 1), om_ret = the champion's return
 # points a game (own_model, earlier games only), full weight from RET_LEAN_FULL = 40 return yards a game on this
 # league's scoring at the time of the research (1 point per 15 yards). The weight is the line lean's maximum, not
 # fitted. WR, rolling origin 2021-26: +0.27% (z 5.1), 6/6 seasons, returners +2.3% (z 5.1): sound path.
-RET_LEAN_POS = ()            # ("WR",) turns it on; RB's lean is level (its Base model is short on returners too)
+RET_LEAN_POS = ("WR",)       # () turns it off; RB's lean is level (its Base model is short on returners too)
 RET_LEAN_COL = "om_ret"
 RET_LEAN_FULL = 40.0 / 15.0
 RET_LEAN_W = LEAN_MAX
