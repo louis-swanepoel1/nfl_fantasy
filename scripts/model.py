@@ -116,6 +116,9 @@ class Inputs:
     live_lines: dict | None = None
     prior_lines: dict = field(default_factory=dict)
     pregame_matchup: dict | None = None
+    # Playoff weeks: Sleeper's winners and losers brackets ({"winners": [...], "losers": [...]},
+    # scripts/bracket.py), fetched by build_board.playoff_matchups; empty before the playoffs.
+    brackets: dict = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -1977,6 +1980,14 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         "wrap": inp.wrap,
         "warnings": warnings,
     }
+    # Playoff weeks: what each week left is for this team (scripts/bracket.py: game, bye, game not
+    # set yet, or out; title, last place or a place game). Future lineups, Coming weeks and the
+    # waiver plan read it; the page can name the bracket and the stakes from it.
+    if inp.brackets:
+        import bracket
+        bw = bracket.season_weeks(inp.brackets, inp.roster_id, wk, (inp.league or {}).get("settings"))
+        if bw:
+            board["bracket"] = {"weeks": bw, "now": bw.get(wk)}
     # Ranges (10th-90th) for every player and the matchup win odds from simulated
     # weeks (scripts/sim.py). Needs this week's Sleeper matchups.
     if inp.matchups:

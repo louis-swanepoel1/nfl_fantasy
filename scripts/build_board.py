@@ -126,6 +126,23 @@ def optional(fn, *args, warnings: list | None = None, label: str = ""):
         return []
 
 
+def playoff_matchups(inputs: Inputs, f, league_id: str) -> None:
+    """Playoff weeks: Sleeper's brackets (fresh each build: two small files), and this week's
+    matchup_ids from them (bracket.apply), so a bye shows no opponent and a placeholder pair from
+    the regular schedule is never the opponent. A failure warns and keeps Sleeper's matchups."""
+    import bracket
+    st = (inputs.league or {}).get("settings") or {}
+    if bracket.round_of(inputs.week, st) is None:
+        return
+    try:
+        inputs.brackets = {k: f.sleeper(f"/league/{league_id}/{k}_bracket") or [] for k in bracket.KINDS}
+        inputs.matchups, note = bracket.apply(inputs.matchups, inputs.brackets, inputs.week, st)
+        if note:
+            inputs.warnings.append(note)
+    except Exception as e:  # noqa: BLE001
+        inputs.warnings.append(f"Playoff brackets unavailable ({type(e).__name__}); opponents as Sleeper's matchups have them")
+
+
 def gather(week: int | None = None, replay: int | None = None, config_path: Path | None = None,
            fetcher: Fetcher | None = None) -> Inputs:
     cfg = json.loads((config_path or ROOT / "config.json").read_text())
@@ -210,6 +227,7 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
         inputs.signals = features.live_signals(f, players=inputs.sleeper_players, season=season, week=wk)
         try:
             inputs.matchups = f.sleeper(f"/league/{league_id}/matchups/{wk}")
+            playoff_matchups(inputs, f, league_id)
             # Every regular-season week's pairings, for the league playoff odds
             # (finished weeks change rarely: cached for an hour).
             last_reg = int(league.get("settings", {}).get("playoff_week_start") or 15) - 1

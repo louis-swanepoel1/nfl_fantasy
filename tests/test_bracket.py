@@ -1,0 +1,180 @@
+"""Offline tests for Sleeper's playoff brackets (scripts/bracket.py), on Sleeper's real bracket shapes.
+
+LIVE_2026: this league's brackets as Sleeper served them during Week 14 of 2026 (seeds set from the
+standings so far; nothing played). Its Week 15 /matchups still held the regular schedule's pairs
+(11 v 7), while the toilet bowl had 11 v 10.
+DONE_2025: last season's league, every game played: the winners bracket as Sleeper served it and the
+losers bracket rebuilt from Weeks 15-17's matchups (the lower score goes on in the toilet bowl). Sleeper's
+own matchups then gave null matchup_ids to 4, 12, 6, 7 in Week 15 and to 1, 2, 5, 10 in Week 17.
+"""
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
+
+import bracket as BR  # noqa: E402
+
+ST = {"playoff_week_start": 15, "playoff_teams": 6, "playoff_round_type": 0}
+
+LIVE_2026 = {
+    "winners": [{"m": 1, "r": 1, "l": None, "w": None, "t1": 3, "t2": 5},
+                {"m": 2, "r": 1, "l": None, "w": None, "t1": 2, "t2": 9},
+                {"m": 3, "r": 2, "l": None, "w": None, "t1": 8, "t2": None},
+                {"m": 4, "r": 2, "l": None, "w": None, "t1": 7, "t2": None},
+                {"p": 5, "m": 5, "r": 2, "l": None, "w": None, "t1": None, "t2": None},
+                {"p": 1, "m": 6, "r": 3, "l": None, "w": None, "t1": None, "t2": None,
+                 "t2_from": {"w": 4}, "t1_from": {"w": 3}},
+                {"p": 3, "m": 7, "r": 3, "l": None, "w": None, "t1": None, "t2": None,
+                 "t2_from": {"l": 4}, "t1_from": {"l": 3}}],
+    "losers": [{"m": 1, "r": 1, "l": None, "w": None, "t1": 10, "t2": 11},
+               {"m": 2, "r": 1, "l": None, "w": None, "t1": 1, "t2": 6},
+               {"m": 3, "r": 2, "l": None, "w": None, "t1": 4, "t2": None},
+               {"m": 4, "r": 2, "l": None, "w": None, "t1": 12, "t2": None},
+               {"p": 5, "m": 5, "r": 2, "l": None, "w": None, "t1": None, "t2": None},
+               {"p": 1, "m": 6, "r": 3, "l": None, "w": None, "t1": None, "t2": None,
+                "t2_from": {"w": 4}, "t1_from": {"w": 3}},
+               {"p": 3, "m": 7, "r": 3, "l": None, "w": None, "t1": None, "t2": None,
+                "t2_from": {"l": 4}, "t1_from": {"l": 3}}],
+}
+# Sleeper's Week 15 matchups during Week 14: the regular schedule's placeholder pairs.
+PLACEHOLDER_15 = [{"roster_id": r, "matchup_id": m, "points": 0.0, "starters": [], "players": []}
+                  for r, m in [(1, 4), (2, 6), (3, 2), (4, 3), (5, 4), (6, 2), (7, 5), (8, 1), (9, 1),
+                               (10, 6), (11, 5), (12, 3)]]
+
+DONE_2025 = {
+    "winners": [{"m": 1, "r": 1, "l": 10, "w": 3, "t1": 10, "t2": 3},
+                {"m": 2, "r": 1, "l": 2, "w": 9, "t1": 2, "t2": 9},
+                {"m": 3, "r": 2, "l": 3, "w": 4, "t1": 4, "t2": 3},
+                {"m": 4, "r": 2, "l": 9, "w": 12, "t1": 12, "t2": 9},
+                {"p": 5, "m": 5, "r": 2, "l": 10, "w": 2, "t1": 10, "t2": 2},
+                {"p": 1, "m": 6, "r": 3, "l": 4, "w": 12, "t1": 4, "t2": 12, "t2_from": {"w": 4}, "t1_from": {"w": 3}},
+                {"p": 3, "m": 7, "r": 3, "l": 9, "w": 3, "t1": 3, "t2": 9, "t2_from": {"l": 4}, "t1_from": {"l": 3}}],
+    "losers": [{"m": 1, "r": 1, "t1": 1, "t2": 11, "w": 11, "l": 1},
+               {"m": 2, "r": 1, "t1": 5, "t2": 8, "w": 8, "l": 5},
+               {"m": 3, "r": 2, "t1": 6, "t2": 8, "w": 8, "l": 6},
+               {"m": 4, "r": 2, "t1": 7, "t2": 11, "w": 7, "l": 11},
+               {"p": 5, "m": 5, "r": 2, "t1": 1, "t2": 5, "w": 5, "l": 1},
+               {"p": 1, "m": 6, "r": 3, "t1": 8, "t2": 7, "t1_from": {"w": 3}, "t2_from": {"w": 4}, "w": 8, "l": 7},
+               {"p": 3, "m": 7, "r": 3, "t1": 6, "t2": 11, "t1_from": {"l": 3}, "t2_from": {"l": 4}, "w": 6, "l": 11}],
+}
+
+
+def rows(ids):
+    return [{"roster_id": r, "matchup_id": None, "points": 0.0} for r in ids]
+
+
+class TeamWeek(unittest.TestCase):
+    def test_regular_season_is_not_a_bracket_week(self):
+        self.assertIsNone(BR.team_week(LIVE_2026, 11, 14, ST))
+        self.assertIsNone(BR.team_week({}, 11, 15, ST))
+        self.assertIsNone(BR.round_of(15, {**ST, "playoff_round_type": 1}))   # two-week rounds: not read
+
+    def test_toilet_bowl_first_round(self):
+        tw = BR.team_week(LIVE_2026, 11, 15, ST)
+        self.assertEqual((tw["bracket"], tw["state"], tw["opponent"], tw["stakes"]), ("losers", "game", 10, "last"))
+        self.assertEqual(BR.team_week(LIVE_2026, 3, 15, ST)["stakes"], "title")
+
+    def test_byes_in_both_brackets(self):
+        for rid, kind in ((8, "winners"), (7, "winners"), (4, "losers"), (12, "losers")):
+            tw = BR.team_week(LIVE_2026, rid, 15, ST)
+            self.assertEqual((tw["state"], tw["bracket"], tw["opponent"]), ("bye", kind, None))
+            nxt = BR.team_week(LIVE_2026, rid, 16, ST)   # named in round 2, opponent not set yet
+            self.assertEqual((nxt["state"], nxt["stakes"]), ("tbd", "title" if kind == "winners" else "last"))
+
+    def test_unplayed_later_rounds_are_tbd_not_out(self):
+        for rid in (11, 3, 8, 12):
+            self.assertEqual(BR.team_week(LIVE_2026, rid, 17, ST)["state"], "tbd")
+
+    def test_finished_season_shapes(self):
+        # Week 17 of 2025: the two 5th-place games' teams (1, 5 and 2, 10) had no game.
+        out17 = {r for r in range(1, 13) if BR.team_week(DONE_2025, r, 17, ST)["state"] == "out"}
+        self.assertEqual(out17, {1, 2, 5, 10})
+        bye15 = {r for r in range(1, 13) if BR.team_week(DONE_2025, r, 15, ST)["state"] == "bye"}
+        self.assertEqual(bye15, {4, 12, 6, 7})
+        # The 5th-place game decides no goal; the toilet-bowl final decides last place.
+        self.assertEqual(BR.team_week(DONE_2025, 1, 16, ST)["stakes"], "place")
+        tw = BR.team_week(DONE_2025, 8, 17, ST)
+        self.assertEqual((tw["opponent"], tw["stakes"], tw["place"]), (7, "last", 1))
+
+    def test_decided_round_sends_winners_on_and_losers_to_place_games(self):
+        # Round 1 played, round 2 not filled yet: the loser can only reach the 5th-place game.
+        b = {"winners": [dict(g) for g in LIVE_2026["winners"]], "losers": []}
+        b["winners"][0].update(w=3, l=5)
+        b["winners"][1].update(w=9, l=2)
+        self.assertEqual(BR.team_week(b, 5, 16, ST)["stakes"], "place")
+        self.assertEqual(BR.team_week(b, 3, 16, ST)["stakes"], "title")
+        self.assertEqual(BR.team_week(b, 5, 17, ST)["state"], "out")
+        self.assertEqual(BR.team_week(b, 3, 17, ST)["state"], "tbd")
+
+    def test_plays(self):
+        weeks = BR.season_weeks(DONE_2025, 1, 15, ST)
+        self.assertEqual(sorted(weeks), [15, 16, 17])
+        self.assertTrue(BR.plays(weeks, 16))
+        self.assertFalse(BR.plays(weeks, 17))
+        self.assertTrue(BR.plays({}, 17))       # no brackets: nothing is hidden
+
+
+class Apply(unittest.TestCase):
+    def test_placeholder_pairs_replaced_by_the_bracket(self):
+        out, note = BR.apply(PLACEHOLDER_15, LIVE_2026, 15, ST)
+        self.assertEqual(BR.opponent(out, 11)["roster_id"], 10)        # not the placeholder's 7
+        self.assertEqual(BR.opponent(out, 3)["roster_id"], 5)
+        self.assertIsNone(BR.opponent(out, 8))                         # a bye: no fake opponent
+        self.assertIsNone(note)
+        self.assertEqual(BR.opponent(PLACEHOLDER_15, 11)["roster_id"], 7)   # what Sleeper's ids alone gave
+
+    def test_game_not_set_has_no_opponent_and_a_note(self):
+        out, note = BR.apply(PLACEHOLDER_15, LIVE_2026, 16, ST)
+        self.assertTrue(all(m["matchup_id"] is None for m in out))
+        self.assertIn("isn't set", note)
+
+    def test_regular_week_unchanged(self):
+        out, note = BR.apply(PLACEHOLDER_15, LIVE_2026, 14, ST)
+        self.assertIs(out, PLACEHOLDER_15)
+        self.assertIsNone(note)
+
+    def test_null_ids_are_not_a_pairing(self):
+        mus = rows([4, 12, 6, 7]) + [{"roster_id": 3, "matchup_id": 1}, {"roster_id": 10, "matchup_id": 1}]
+        self.assertIsNone(BR.opponent(mus, 4))
+        self.assertEqual(BR.opponent(mus, 3)["roster_id"], 10)
+
+
+class Gather(unittest.TestCase):
+    """build_board.playoff_matchups: a playoff week's matchups come from the brackets."""
+    class F:
+        def __init__(self, fail=False):
+            self.fail = fail
+
+        def sleeper(self, path):
+            if self.fail:
+                raise OSError("down")
+            return LIVE_2026["winners" if "winners" in path else "losers"]
+
+    def inputs(self, week):
+        from types import SimpleNamespace
+        return SimpleNamespace(league={"settings": ST}, week=week, matchups=[dict(m) for m in PLACEHOLDER_15],
+                               warnings=[], brackets={})
+
+    def test_playoff_week_reads_the_brackets(self):
+        import build_board
+        inp = self.inputs(15)
+        build_board.playoff_matchups(inp, self.F(), "L")
+        self.assertEqual(BR.opponent(inp.matchups, 11)["roster_id"], 10)
+        self.assertIsNone(BR.opponent(inp.matchups, 12))
+        self.assertEqual(set(inp.brackets), {"winners", "losers"})
+
+    def test_regular_week_and_failures_keep_sleepers_matchups(self):
+        import build_board
+        inp = self.inputs(14)
+        build_board.playoff_matchups(inp, self.F(), "L")
+        self.assertEqual((BR.opponent(inp.matchups, 11)["roster_id"], inp.brackets), (7, {}))
+        inp = self.inputs(15)
+        build_board.playoff_matchups(inp, self.F(fail=True), "L")
+        self.assertEqual(BR.opponent(inp.matchups, 11)["roster_id"], 7)
+        self.assertIn("brackets unavailable", inp.warnings[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
