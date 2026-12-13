@@ -121,12 +121,19 @@ export async function timingFlow({ browser, devices, port, board, T, fail }) {
       for (const c of k.pivot || []) {
         const sameWeek = c.opp_week === undefined || c.opp_week === board.week;
         const played = sameWeek && (stateOf({ team: c.team, kickoff_utc: (c.availability || {}).kickoff_utc }, t) || "to come") !== "to come";
-        const rowTxt = await page.$$eval("#waivers .mini tr", (els, name) => els.filter(e => e.textContent.includes(name)).map(e => e.textContent.replace(/\s+/g, " ")), c.name);
-        for (const r of rowTxt) {
+        // Each row with its table's heading (the week every row counts from can sit there once, review L5).
+        const rowTxt = await page.$$eval("#waivers .mini tr", (els, name) => els.filter(e => e.textContent.includes(name)).map(e => {
+          const h = e.closest("table").previousElementSibling;
+          return [e.textContent.replace(/\s+/g, " "), h && h.tagName === "H3" ? h.textContent : ""];
+        }), c.name);
+        const piv = k.pivot || [];
+        const shared = piv.length && piv.every(x => x.opp_week !== undefined && x.opp_week > board.week && x.opp_week === piv[0].opp_week);
+        for (const [r, head] of rowTxt) {
+          if (shared && c.opp && r.includes(`Wk ${c.opp_week}`)) fail.push(`${tag}/waivers: ${c.name}'s row repeats "Wk ${c.opp_week}" that every row shares: "${r.slice(0, 90)}"`);
           if (played && c.opp && new RegExp(`vs ${re(c.opp)}\\b`).test(r)) fail.push(`${tag}/waivers: ${c.name}'s row names ${c.opp}, a game already played: "${r.slice(0, 90)}"`);
           if (played && c.def_card && c.def_card.opp_qb && c.def_card.opp_qb.name && r.includes(c.def_card.opp_qb.name)) fail.push(`${tag}/waivers: ${c.name}'s row names ${c.def_card.opp_qb.name}, the QB of a game already played`);
           if (!sameWeek && !c.opp && !r.includes(`bye Wk ${c.opp_week}`)) fail.push(`${tag}/waivers: ${c.name}'s Week ${c.opp_week} bye doesn't say its week: "${r.slice(0, 90)}"`);
-          if (!played && !sameWeek && c.opp && !r.includes(`Wk ${c.opp_week}`)) fail.push(`${tag}/waivers: ${c.name}'s row is for Week ${c.opp_week} but doesn't say so: "${r.slice(0, 90)}"`);
+          if (!played && !sameWeek && c.opp && !r.includes(`Wk ${c.opp_week}`) && !head.includes(`from Wk ${c.opp_week}`)) fail.push(`${tag}/waivers: ${c.name}'s row is for Week ${c.opp_week} but doesn't say so: "${r.slice(0, 90)}"`);
         }
       }
       const m = k.mine;
