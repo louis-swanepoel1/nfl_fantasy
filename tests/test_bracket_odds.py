@@ -307,6 +307,42 @@ class LeagueBlock(unittest.TestCase):
         self.assertEqual(mine["playoff_swing"][0]["opponent_name"], "Roster 10")
 
 
+class NotFinal(unittest.TestCase):
+    def test_no_odds_from_a_projected_round_1(self):
+        league, mw, values, sp, rosters = fixture()
+        mw[15] = [{"roster_id": t, "matchup_id": None, "points": 0.0} for t in TEAMS]
+        lg = {**league, "settings": {**SETTINGS, "last_scored_leg": 13}}     # Week 14 not scored yet
+        self.assertIsNone(LS.league_block(lg, mw, values, sp, {}, 15, 11, rosters, params=PARAMS, n=50,
+                                          brackets=LIVE_2026))
+        lg["settings"]["last_scored_leg"] = 14
+        self.assertIsNotNone(LS.league_block(lg, mw, values, sp, {}, 15, 11, rosters, params=PARAMS, n=50,
+                                             brackets=LIVE_2026))
+
+
+class DeadWeeks(unittest.TestCase):
+    def test_gains_in_weeks_that_decide_nothing_keep_no_move(self):
+        # 5 lost round 1: Week 16 is a place game, Week 17 no game. A gain then is no future value.
+        r = run(after_round1(w1=(3, 5)), week=16)
+        b = board(r, 5, week=16)
+        self.assertEqual(stakes.dead_weeks(b), {16, 17})
+        step = {"gain_week": 0.5, "importance": {"weeks": [{"week": 16, "gain": 0.5}, {"week": 17, "gain": 4.0}]}}
+        self.assertTrue(stakes.future_value(step, 16))
+        self.assertFalse(stakes.future_value(step, 16, stakes.dead_weeks(b)))
+        b["waivers"] = {"plan": {"steps": [{"order": 1, "add": {"id": "x", "name": "X", "pos": "WR"},
+                                            "drop": {"id": "y", "name": "Y"}, **step}]}}
+        b["bracket"] = {"now": {"week": 16, "state": "game", "stakes": "place", "place": 5, "bracket": "winners"}}
+        stakes.prune_plan(b)
+        self.assertEqual(b["waivers"]["plan"]["steps"], [])
+        # A title team's Week 17 still counts.
+        r2 = run(after_round1(w1=(3, 5)), week=16)
+        self.assertEqual(stakes.dead_weeks(board(r2, 3, week=16)), set())
+
+    def test_no_odds_falls_back_to_the_bracket_weeks(self):
+        b = {"bracket": {"weeks": {"16": {"state": "game"}, "17": {"state": "out"}}}}
+        self.assertEqual(stakes.dead_weeks(b), {17})
+        self.assertEqual(stakes.dead_weeks({}), set())
+
+
 class StakesRead(unittest.TestCase):
     def test_weigh_plan_runs_in_a_playoff_week(self):
         r = run(LIVE_2026)

@@ -2035,6 +2035,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                 board["league_odds"] = league_sim.league_view(shared(ctx, "league_odds", _odds), inp.roster_id)
             else:
                 board["league_odds"] = _odds()
+            import bracket as _BR
+            if board.get("league_odds") is None and inp.brackets and _BR.round_of(wk, (inp.league or {}).get("settings")) == 1:
+                warnings.append(f"League odds wait for Sleeper to score Week {wk - 1} and set the brackets")
         except Exception as e:  # noqa: BLE001
             warnings.append(f"League odds unavailable ({type(e).__name__}: {e})")
     # The Wrap during the week under way (scripts/wrap_live.py): from this week's first kickoff the

@@ -2667,6 +2667,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # The one set of week weights (bid_value.week_weights: Weeks 15-17 at 1.5x my playoff chance):
     # a row's points, its dollars a point and its "/wk" all read them (review B1, one method).
     wts = bid_value.week_weights(wk, p_po)
+    # Playoff weeks that decide no goal (weight 0 from the brackets): a gain then keeps no move.
+    dead_wks = {w for w, v in wts.items() if v <= 0} if isinstance(p_po, dict) else set()
 
     def weighted(g: dict) -> float:
         return sum(wts.get(int(w), 0.0) * v for w, v in g.items())
@@ -3046,7 +3048,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             r["gain"] = round(r["importance"]["gain_wk"], 2)
             r["gain_week"] = round(ws[wk], 1) if wk in ws else None
             r["gain_ros"] = round(weighted(later) / span(max(f_, wk + 1)), 2) if span(max(f_, wk + 1)) else 0.0
-            r["this_week_only"] = not stakes_mod().future_value(r, wk)   # stakes' one test (review N4)
+            r["this_week_only"] = not stakes_mod().future_value(r, wk, dead_wks)   # stakes' one test (review N4)
     # A row (any position) is a target only when the weeks he'd play for me add MIN_GAIN+ lineup
     # points (plays_for_me): a player who'd only sit as injury depth is not listed.
     rows = [r for r in rows if plays_for_me(r)]

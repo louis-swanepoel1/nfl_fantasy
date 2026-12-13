@@ -360,10 +360,25 @@ LATER_MIN = 0.5      # later-week lineup points (unweighted) a move needs to be 
 LATER_ROS_MIN = 0.05  # or its rest of season a weighted week (gain_ros)
 
 
-def future_value(step: dict, week: int | None) -> bool:
+def dead_weeks(board: dict) -> set:
+    """Playoff weeks that decide none of my goals, so a gain then is worth nothing: from the bracket
+    odds (my week_goal: no title or last-place game possible: a bye, a place game, a season over),
+    else from the brackets alone (board.bracket.weeks: a bye or out). Empty in the regular season."""
+    lo = board.get("league_odds") or {}
+    me = next((t for t in lo.get("teams") or [] if t.get("me")), None) if lo.get("bracket") else None
+    if me is not None:
+        return {w for w, v in bracket_week_shares(me.get("week_goal"), goals(board)).items() if v <= 0}
+    import bracket
+    weeks = (board.get("bracket") or {}).get("weeks") or {}
+    return {int(w) for w in weeks if not bracket.plays(weeks, w)}
+
+
+def future_value(step: dict, week: int | None, dead: set | None = None) -> bool:
     """Does the move add anything after this week (rest of season, or a later week's start)? The one
-    test for "this week only": waivers' rows set this_week_only = not future_value (review N4)."""
-    later = sum(g for w, g in weekly_gains(step, week).items() if w != week and g > 0)
+    test for "this week only": waivers' rows set this_week_only = not future_value (review N4).
+    dead: later weeks that decide nothing (dead_weeks): their gains don't count. gain_ros is already
+    weighted by the same goal weights (bid_value.week_weights), so it is 0 when every later week is dead."""
+    later = sum(g for w, g in weekly_gains(step, week).items() if w != week and g > 0 and w not in (dead or ()))
     return later >= LATER_MIN or (step.get("gain_ros") or 0.0) > LATER_ROS_MIN
 
 
@@ -378,6 +393,7 @@ def prune_plan(board: dict) -> None:
     week = board.get("week")
     m = board.get("matchup") or {}
     ns = no_stakes(board)        # playoff weeks: no game, or a place game (bracket.py)
+    dead = dead_weeks(board)     # later weeks with no goal game: their gains don't keep a move
     keep, gone = [], []
     for s in steps:
         if s.get("fallback_of") is not None:
@@ -386,7 +402,7 @@ def prune_plan(board: dict) -> None:
         pts = s.get("gain_week")
         if pts is None:
             pts = weekly_gains(s, week).get(week, 0.0)
-        if future_value(s, week) or (not ns and abs(week_help(board, pts or 0.0)) >= MIN_HELP):
+        if future_value(s, week, dead) or (not ns and abs(week_help(board, pts or 0.0)) >= MIN_HELP):
             keep.append(s)
         else:
             s["not_needed"] = (f"{(pts or 0):+.1f} pts, this week only: " + (ns if ns else

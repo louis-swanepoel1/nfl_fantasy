@@ -763,6 +763,10 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
         rounds = [g.get("r") for g in (brackets or {}).get("winners") or [] if isinstance(g, dict) and g.get("r")]
         if BR.round_of(week, st) is None or not rounds or week > start + max(rounds) - 1:
             return None
+        # Round 1 is a projection until the last regular week is scored (bracket.first_round_final):
+        # no odds from it. There are no regular weeks left to simulate either, so no block until then.
+        if BR.round_of(week, st) == 1 and not BR.first_round_final(matchups_by_week.get(week), brackets, st):
+            return None
     slots = LU.starting_slots(league.get("roster_positions"))
     teams = [r["roster_id"] for r in rosters]
     results, remaining = schedule_from_matchups(matchups_by_week, week, start - 1)
