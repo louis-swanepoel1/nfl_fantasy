@@ -719,6 +719,32 @@ class Count(unittest.TestCase):
         self.assertEqual(K.verdict([{"id": "s", "name": "Smith"}], [], 2, None, []),
                          "Keep Smith only; no one else beats his pick.")
 
+    def test_rollover_warning_once_sleeper_renews_the_league(self):
+        """Audit, Dec 2026: config.json names the 2026 league; once Sleeper renews it, off-season pick
+        trades, roster moves and keepers happen in the 2027 league, which the build can't see (Sleeper
+        links leagues only backwards). The build finds the renewal and the page says the board is behind."""
+        class F:
+            def __init__(self, leagues):
+                self.leagues, self.paths = leagues, []
+
+            def sleeper_cached(self, path, max_age):
+                self.paths.append(path)
+                return self.leagues
+        done = {"league_id": "L26", "season": "2026", "status": "complete"}
+        f = F([{"league_id": "other", "previous_league_id": "X"}, {"league_id": "L27", "previous_league_id": "L26"}])
+        nxt = K.successor_league(f, done, "u1")
+        self.assertEqual(nxt["league_id"], "L27")
+        self.assertEqual(f.paths, ["/user/u1/leagues/nfl/2027"])
+        w = K.rollover_warning(done, nxt)
+        self.assertIn("Sleeper has opened the 2027 league", w)
+        self.assertIn("keeper verdicts", w)
+        self.assertIsNone(K.successor_league(F([{"league_id": "x", "previous_league_id": "other"}]), done, "u1"))
+        live = F([{"league_id": "L27", "previous_league_id": "L26"}])
+        self.assertIsNone(K.successor_league(live, {**done, "status": "in_season"}, "u1"))   # not finished: no call
+        self.assertEqual(live.paths, [])
+        self.assertIsNone(K.successor_league(live, done, None))
+        self.assertIsNone(K.rollover_warning(done, None))
+
     def test_rows_and_count_built_once_a_build(self):
         cache = {}
         a = self.league()

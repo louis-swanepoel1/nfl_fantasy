@@ -937,6 +937,35 @@ def team_offense(games_csv: Path, season: int) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Season rollover (audit, Dec 2026; reports/keeper_audit.md). Sleeper links a renewed league only
+# backwards (previous_league_id), so a build on config.json's league can't see the next season's
+# league, where off-season pick trades, roster moves and keepers happen. Until the build reads it,
+# the page says so.
+# ---------------------------------------------------------------------------
+def successor_league(f, league: dict, user_id: str | None, max_age: float = 86400) -> dict | None:
+    """The next season's Sleeper league renewed from `league` (its previous_league_id is this
+    league's id), from the user's leagues for season + 1 (/user/{id}/leagues/nfl/{season}, cached
+    a day), or None: not renewed yet, the season not complete, or no user. f: sources.Fetcher."""
+    if not user_id or league.get("status") != "complete":
+        return None
+    nxt = int(league["season"]) + 1
+    for lg in f.sleeper_cached(f"/user/{user_id}/leagues/nfl/{nxt}", max_age) or []:
+        if str(lg.get("previous_league_id")) == str(league.get("league_id")):
+            return lg
+    return None
+
+
+def rollover_warning(league: dict, nxt: dict | None) -> str | None:
+    """The page's warning while the build reads a finished league whose renewal exists."""
+    if not nxt:
+        return None
+    s = int(league["season"])
+    return (f"Sleeper has opened the {s + 1} league. This board still reads the {s} league, so pick trades, "
+            f"roster moves and keepers made in the {s + 1} league aren't counted yet: keeper verdicts, "
+            f"Get a pick and the Draft board may be out of date. Check Sleeper before you trade or keep.")
+
+
+# ---------------------------------------------------------------------------
 # The board block
 # ---------------------------------------------------------------------------
 def player_value(pid: str, pos: str, sp: dict, pts: dict | None, cost: int | None, season: int, teams: int,
