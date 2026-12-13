@@ -54,7 +54,7 @@ def synth(seasons=(2024, 2025), weeks=range(2, 12), seed=5):
                      "qb_own": vol, "qb_start": 0.0 if i % 30 == 3 else 1.0, "p_play": 1.0,
                      "played": played, "actual": act,
                      "sleeper": (act if act is not None else 0.0) + rnd.gauss(0, 0.3)}
-                if pos in OM.SKILL:      # expert ranks, informative on purpose, from a fresh scrape (RankGate)
+                if pos in OM.ECR_POS:    # expert ranks, informative on purpose, from a fresh scrape (RankGate)
                     rk = max(1, int(70 - 3.5 * vol + ernd.gauss(0, 8)))
                     lr = math.log(min(rk, 90))
                     for kind in ("wk", "ros"):
@@ -1093,10 +1093,11 @@ class RankGate(unittest.TestCase):
         for pos, names in OM.FEATURES.items():
             self.assertTrue((OM.RANK_FIELDS & set(names)) <= OM.NEEDS, pos)     # a rank is only ever a NEEDS input
             self.assertFalse(OM.RANK_FIELDS & set(OM.rank_free(pos)), pos)
-        self.assertFalse(OM.RANK_FIELDS & (set(OM.FEATURES["QB"]) | set(OM.FEATURES["K"]) | set(OM.FEATURES["DEF"])))
+        for pos in ("QB", "K", "DEF"):     # owner, 13 Dec 2026: all three, added without a test (ranks_qb_k_def.md)
+            self.assertTrue(set(OM._ECR) <= set(OM.FEATURES[pos]), pos)
         self.assertNotIn(OM.ECR_AGE, [n for v in OM.FEATURES.values() for n in v])   # the age gates, never an input
         self.assertEqual(OM.RANK_FRESH_DAYS, 3)
-        self.assertEqual(set(OM.RANK_GATED_POS), {"RB", "WR"})
+        self.assertEqual(set(OM.RANK_GATED_POS), {"RB", "WR", "QB", "K", "DEF"})
         self.assertEqual(OM.FIELDS_VERSION, 15)
 
     def test_both_models_are_median_fits(self):
