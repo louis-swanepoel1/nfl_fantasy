@@ -1,6 +1,6 @@
 """Backups of a key player in doubt: how often the starter then missed, and how often his backup was a
 usable start (the "Vaki case", owner 8 Dec 2026; reports/q_backup.md). Research only: nothing here is
-read by the board except the measured rates, which spikes.RATE["mate_doubt"] copies by hand.
+read by the board except the measured rates, which spikes.DOUBT_RATE and DOUBT_BASE copy by hand.
 
 Reads the point-in-time rows research_teammate_doubt.py already built (.cache/research_teammate_doubt/
 rows_SSSS_WW.json.gz: matrix.week_rows on every week from raw data, and each week's key teammates in doubt
