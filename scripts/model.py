@@ -1929,7 +1929,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             kos = {t: iso(g["kickoff"]) for (t, w_), g in d.games.items() if w_ == wk and g.get("kickoff")}
             qb_changes = QC.rows(qc, players, opponents={t: g["opp"] for (t, w_), g in d.games.items() if w_ == wk},
                                  sleeper_qb1=QC.sleeper_qb1(inp.sleeper_players, nflverse_team) if inp.injury_source == "sleeper" else None,
-                                 live_changes=live_ch, kickoffs=kos, now_iso=iso(inp.now or datetime.now(timezone.utc)))
+                                 live_changes=live_ch, kickoffs=kos, now_iso=iso(now_))
         except Exception as e:  # noqa: BLE001
             warnings.append(f"QB-change alert unavailable ({type(e).__name__}: {e})")
     if wv:
@@ -1975,10 +1975,10 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                                       **(getattr(ctx, "pregame_values", {}) or {})}, inp.sleeper_players,
                 team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk}, names=inp.team_names,
                 done_teams={t for (t, w), g in d.games.items() if w == wk
-                            and GC.game_over(g.get("kickoff"), inp.now or datetime.now(timezone.utc))},
+                            and GC.game_over(g.get("kickoff"), now_)},
                 # Every team's kickoff, so a starter whose game is under way uses his points so far.
                 kickoffs={t: g["kickoff"] for (t, w), g in d.games.items() if w == wk and g.get("kickoff")},
-                now=inp.now or datetime.now(timezone.utc),
+                now=now_,
                 # Slots and AutoSub settings: every team's starter who may sit is covered from its bench.
                 league=inp.league)
         except Exception as e:  # noqa: BLE001
@@ -1991,7 +1991,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             teams = {t for (t, w) in d.games}
 
             def _odds():
-                now = inp.now or datetime.now(timezone.utc)
+                now = now_
                 return league_sim.league_block(
                     # Current values (later weeks need today's statuses); games under way use their
                     # points so far and the clock (started_teams), finished games their score.
@@ -2029,7 +2029,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                                                                 .read_text()).get("goals") or {})}
             except (OSError, ValueError):
                 board["goals"] = dict(stakes.GOALS)
-            stakes.weigh_plan(board, players, inp.now or datetime.now(timezone.utc),
+            stakes.weigh_plan(board, players, now_,
                               (getattr(inp, "signals", None) or {}).get("trending"), sast)
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Move stakes unavailable ({type(e).__name__}: {e})")

@@ -138,6 +138,25 @@ class LiveShare(unittest.TestCase):
         self.assertAlmostEqual(seen["started"]["AAA"], 1 - 12 / 37)
 
 
+class OneClockPerBuild(unittest.TestCase):
+    """Review L3: a build with no fixed clock reads the wall clock once and uses that instant throughout."""
+
+    def test_wall_clock_read_once(self):
+        calls = []
+
+        class DT(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                calls.append(1)
+                return SUN - S + timedelta(seconds=len(calls))      # each read a second later
+
+        inp = fixtures.inputs()
+        inp.now = None
+        with mock.patch.object(model, "datetime", DT):
+            model.build_board(inp)
+        self.assertEqual(len(calls), 1)
+
+
 class ClockBeforeSuggestions(unittest.TestCase):
     """board.clock is on the board when the suggestions run (one place writes it)."""
 
