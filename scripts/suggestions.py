@@ -1410,7 +1410,14 @@ def suggestions(board: dict, now: datetime | None = None) -> dict:
     _NOW = now
     _ROSTER = short_names(p.get("name") for p in board.get("players") or [] if isinstance(p, dict))
     try:
-        return {tab: _run(RULES[tab], board) for tab in TABS}
+        out = {tab: _run(RULES[tab], board) for tab in TABS}
+        # A playoff week with no game (a bye, a season over: bracket.py): no start/sit, auto-sub or
+        # late swap for a lineup that scores nothing; say so instead.
+        import bracket
+        why = bracket.no_game_reason((board.get("bracket") or {}).get("now"))
+        if why:
+            out["week"] = [item("No game this week", why + "; your lineup doesn't count this week", 1, "no_game")]
+        return out
     finally:
         _ROSTER, _NOW = None, None
 

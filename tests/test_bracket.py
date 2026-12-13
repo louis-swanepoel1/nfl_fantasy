@@ -291,7 +291,12 @@ class NoStakesWeek(unittest.TestCase):
         b = self.plan_board({"week": 16, "state": "game", "stakes": "place", "place": 5, "bracket": "winners"})
         stakes.prune_plan(b)
         self.assertEqual(b["waivers"]["plan"]["decided"], "no_stakes")
-        self.assertIn("5th place", b["waivers"]["plan"]["not_needed"][0]["not_needed"])
+        self.assertIn("the 5th-place game", b["waivers"]["plan"]["not_needed"][0]["not_needed"])
+        for now, words in (({"place": 3, "bracket": "winners"}, "the 3rd-place game"),
+                           ({"place": 3, "bracket": "losers"}, "a place game in the toilet bowl")):
+            b = self.plan_board({"week": 17, "state": "game", "stakes": "place", **now})
+            stakes.prune_plan(b)
+            self.assertIn(words, b["waivers"]["plan"]["decided_why"])
 
     def test_title_and_toilet_games_keep_the_stream(self):
         import stakes
@@ -327,6 +332,97 @@ class SettledRace(unittest.TestCase):
                                  "teams": [{"me": True, "playoff_prob": odds[0], "last_prob": 0.31, "rank_now": 8}]}}
             self.assertEqual(suggestions.league_odds(b)[0]["text"], want)
 
+
+class ProjectedFirstRound(unittest.TestCase):
+    """Until Sleeper scores the last regular week (settings.last_scored_leg), round 1 of its brackets is a
+    projection from the standings so far: no game, bye or stakes is read from it, and nobody is paired
+    (review, 13 Dec 2026: the board rolls to Week 15 when Monday night ends, before Sleeper scores Week 14)."""
+    PROJ = {**ST, "last_scored_leg": 13}
+
+    def test_projection_pairs_nobody_and_warns(self):
+        out, note = BR.apply(PLACEHOLDER_15, LIVE_2026, 15, self.PROJ)
+        self.assertTrue(all(m["matchup_id"] is None for m in out))
+        self.assertIn("aren't final", note)
+        self.assertFalse(BR.first_round_final(PLACEHOLDER_15, LIVE_2026, self.PROJ))
+
+    def test_scored_week_or_sleepers_own_matchups_make_it_final(self):
+        out, note = BR.apply(PLACEHOLDER_15, LIVE_2026, 15, {**ST, "last_scored_leg": 14})
+        self.assertEqual((BR.opponent(out, 11)["roster_id"], note), (10, None))
+        # Sleeper has set the week's matchups from the brackets (byes null) before last_scored_leg moved.
+        set_by_sleeper, _ = BR.apply(PLACEHOLDER_15, LIVE_2026, 15, ST)
+        self.assertTrue(BR.first_round_final(set_by_sleeper, LIVE_2026, self.PROJ))
+        out, note = BR.apply(set_by_sleeper, LIVE_2026, 15, self.PROJ)
+        self.assertEqual((BR.opponent(out, 11)["roster_id"], note), (10, None))
+        self.assertTrue(BR.first_round_final(PLACEHOLDER_15, LIVE_2026, ST))    # no last_scored_leg: final
+
+    def test_gather_drops_a_projected_bracket(self):
+        import build_board
+        from types import SimpleNamespace
+        inp = SimpleNamespace(league={"settings": self.PROJ}, week=15, matchups=[dict(m) for m in PLACEHOLDER_15],
+                              warnings=[], brackets={})
+        build_board.playoff_matchups(inp, Gather.F(), "L")
+        self.assertEqual(inp.brackets, {})
+        self.assertIsNone(BR.opponent(inp.matchups, 11))
+        self.assertIn("aren't final", inp.warnings[0])
+
+
+class EveryBoardGetsItsBracket(unittest.TestCase):
+    """model.build_board writes board.bracket from the inputs' brackets for the board's own team, and
+    league_boards.team_inputs carries them to every member's board."""
+
+    def test_owner_and_rival(self):
+        import fixtures
+        import league_boards as LB
+        from model import Ctx, build_board
+        inp = fixtures.league_inputs()
+        wk = inp.week
+        inp.league["settings"].update(playoff_week_start=wk, playoff_round_type=0)
+        inp.brackets = {"winners": [{"m": 1, "r": 1, "t1": 1, "t2": 2, "w": None, "l": None}], "losers": []}
+        ctx = Ctx(inp)
+        mine = build_board(inp, ctx)
+        self.assertEqual((mine["bracket"]["now"]["state"], mine["bracket"]["now"]["opponent"]), ("game", 2))
+        r2 = next(r for r in inp.rosters if r["roster_id"] == 2)
+        users = {u["user_id"]: u for u in inp.users}
+        theirs = build_board(LB.team_inputs(inp, r2, users, [], None), ctx)
+        self.assertEqual(theirs["bracket"]["now"]["opponent"], 1)
+        self.assertNotIn("bracket", build_board(fixtures.league_inputs()))   # no brackets: no block
+
+class NoLineupAdviceWithoutAGame(unittest.TestCase):
+    """suggestions: a playoff week with no game (bye, season over) gives no start/sit or late swap."""
+
+    def test_bye_and_out_replace_the_week_advice(self):
+        import suggestions
+        import test_future as TF
+        b = TF.doubt_board(TF.hurt())
+        self.assertNotEqual([x["kind"] for x in suggestions.suggestions(b)["week"]], ["no_game"])
+        for state, words in (("bye", "Bye in the toilet bowl"), ("out", "your season is over")):
+            b["bracket"] = {"now": {"week": 15, "state": state, "bracket": "losers"}}
+            wk = suggestions.suggestions(b)["week"]
+            self.assertEqual([x["kind"] for x in wk], ["no_game"], state)
+            self.assertIn(words, wk[0]["why"])
+        for state in ("game", "tbd"):
+            b["bracket"] = {"now": {"week": 15, "state": state, "bracket": "losers", "stakes": "last"}}
+            self.assertNotIn("no_game", [x["kind"] for x in suggestions.suggestions(b)["week"]], state)
+
+class NoLiveMedianInThePlayoffs(unittest.TestCase):
+    """wrap_live.from_board: the live Wrap's "Median: 5th of 12" line follows sim.median_week."""
+
+    def live(self, week):
+        from datetime import datetime, timezone
+        from types import SimpleNamespace
+        import wrap_live as WL
+        mus = [{"roster_id": r, "matchup_id": (r + 1) // 2, "points": 10.0 * r, "starters": [], "players": []}
+               for r in range(1, 7)]
+        inp = SimpleNamespace(sleeper_players={}, matchups=mus, roster_id=1, published={}, live_lines={},
+                              prior_lines={}, team_names={}, starters=[], primary=True, pregame_matchup=None,
+                              league={"roster_positions": ["QB"], "scoring_settings": {},
+                                      "settings": {"league_average_match": 1, "playoff_week_start": 15}})
+        board = {"week": week, "season": 2026, "players": [], "matchup": None}
+        return WL.from_board(board, inp, {}, {}, datetime(2026, 12, 20, tzinfo=timezone.utc))
+
+    def test_median_only_in_regular_weeks(self):
+        self.assertIsNotNone(self.live(14)["median"])
+        self.assertIsNone(self.live(15)["median"])
 
 
 if __name__ == "__main__":

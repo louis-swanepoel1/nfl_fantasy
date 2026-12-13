@@ -715,9 +715,11 @@ def from_board(board: dict, inp, values: dict, kickoffs: dict, now: datetime) ->
         return {"roster_id": m.get("roster_id"), "name": names.get(m.get("roster_id")),
                 "starters": list(m.get("starters") or []), "players": list(m.get("players") or []),
                 "points": m.get("players_points") or {}}
+    import sim       # the one rule for "is there a median game this week" (none in playoff weeks)
     league = [{"roster_id": m.get("roster_id"), "points": m.get("points"),
                "starter_teams": [nflverse_team(sp.get(pid, {}).get("team") or (pid if pid.isalpha() else None))
-                                 for pid in m.get("starters") or [] if pid and pid != "0"]} for m in mus]
+                                 for pid in m.get("starters") or [] if pid and pid != "0"]} for m in mus] \
+        if sim.median_week((inp.league or {}).get("settings"), board.get("week")) else []
     return build(week=board["week"], season=board["season"], now=now,
                  slots=LU.starting_slots(inp.league["roster_positions"]), mine=side(me_m) or
                  {"roster_id": inp.roster_id, "starters": list(inp.starters or []), "points": {}},
