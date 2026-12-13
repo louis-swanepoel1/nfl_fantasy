@@ -1227,7 +1227,7 @@ class Page(unittest.TestCase):
 
     def test_the_free_agent_check_shows_in_how_this_works_only(self):
         self.render(self.fa_board(), "free-agent check",
-                    {"text": {"#about #fa-check": ["Free agents Sleeper projects highest this week", "Ann Back", "on your list",
+                    {"text": {"#about #fa-check": ["Free agents Sleeper projects highest at FLEX this week", "Ann Back", "on your list",
                                                     "Bo Wide", "we have him lower", "Cy End", "his game has kicked off"]},
                      "notext": {"#waivers": ["Free agents Sleeper projects highest"], "#week": ["Free agents Sleeper projects"]}})
 
@@ -1240,8 +1240,8 @@ class Page(unittest.TestCase):
         b = self.fa_board()
         for what, page, words in (
                 ("on another view", lambda h: h.replace('<div id="coming" class="view" hidden></div>',
-                 '<div id="coming" class="view" hidden><details id="fa-check"><summary>Free agents Sleeper projects highest this week</summary></details></div>', 1)
-                 .replace('el.innerHTML = `<section class="card about"><h2>How this works', 'document.getElementById("coming").insertAdjacentHTML("beforeend", "<p>Free agents Sleeper projects highest this week</p>"); el.innerHTML = `<section class="card about"><h2>How this works', 1),
+                 '<div id="coming" class="view" hidden><details id="fa-check"><summary>Free agents Sleeper projects highest at FLEX this week</summary></details></div>', 1)
+                 .replace('el.innerHTML = `<section class="card about"><h2>How this works', 'document.getElementById("coming").insertAdjacentHTML("beforeend", "<p>Free agents Sleeper projects highest at FLEX this week</p>"); el.innerHTML = `<section class="card about"><h2>How this works', 1),
                  r"shows the free-agent check outside How this works"),
                 ("missing from How this works", lambda h: h.replace("+ model + bench + faCheck + notes", "+ model + bench + notes"),
                  r"the free-agent check has 0 of 3 rows"),

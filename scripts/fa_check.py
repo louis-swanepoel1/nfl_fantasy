@@ -4,7 +4,8 @@ those players are normally a good waiver ... see if we also suggest them or not 
 
 Sleeper's projection never feeds our numbers (CLAUDE.md): this only reads the one it already served for
 the coming week (ctx.matrix_values[pid]["sleeper"], no new network call) to ask whether our page lists the
-five highest free agents and, when it doesn't, why. Display only, in How this works beside the accuracy
+five highest FLEX-eligible free agents (owner, 13 Dec: QB, K and DEF are picked up on general waivers
+already) and, when it doesn't, why. Display only, in How this works beside the accuracy
 benchmark: board.waivers.fa_check = [{name, pos, team, ours_listed, reason}], no Sleeper number on a row.
 
 Reasons, first that applies:
@@ -18,7 +19,6 @@ Standard library only."""
 from __future__ import annotations
 
 TOP = 5
-POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
 LOWER_BY = 1.0            # points Sleeper must be above ours for "we have him lower"
 
 REASONS = {
@@ -60,16 +60,22 @@ def rows(facts: list[dict], listed: set[str], top: int = TOP) -> list[dict]:
     return out
 
 
+def flex_positions(roster_positions) -> tuple[str, ...]:
+    """The positions the league's FLEX slots take (scripts/lineup.py slot rules, read from roster_positions):
+    the union over its flex slots, SUPER_FLEX and IDP slots left out. Empty when the league has no FLEX."""
+    import lineup as LU
+    out = []
+    for sl in LU.starting_slots(roster_positions or []):
+        if sl in LU.FLEX_SLOTS and sl not in ("SUPER_FLEX", "IDP_FLEX"):
+            out += [p for p in LU.eligible(sl) if p not in out]
+    return tuple(out)
+
+
 def listed_ids(wv: dict) -> set[str]:
-    """Everyone the Waivers page suggests: targets (QBs included), second look, could-spike rows, the K/DEF
-    streams and pivots."""
+    """Everyone the Waivers page suggests at those positions: targets, second look, could-spike rows."""
     ids = set()
     for key in ("targets", "second_look", "spikes"):
         ids |= {str(r.get("player_id")) for r in (wv.get(key) or [])}
-    for key in ("kicker", "defense"):
-        blk = wv.get(key) or {}
-        for lst in ("stream", "pivot"):
-            ids |= {str(c.get("player_id")) for c in blk.get(lst) or []}
     return ids
 
 
@@ -78,6 +84,7 @@ def gather(ctx, inp, players: list[dict], wv: dict, now) -> list[dict]:
     import waivers as W
     from sources import nflverse_team
     sps, wk = inp.sleeper_players, inp.week
+    positions = flex_positions(inp.league.get("roster_positions"))
     owned = set()
     for r in inp.waiver["rosters"]:
         for k in ("players", "reserve", "taxi"):
@@ -94,9 +101,9 @@ def gather(ctx, inp, players: list[dict], wv: dict, now) -> list[dict]:
     for pid, m in mv.items():
         sp = sps.get(pid) or {}
         pos = sp.get("position")
-        if pid in owned or pos not in POSITIONS or not sp.get("team") or m.get("sleeper") is None:
+        if pid in owned or pos not in positions or not sp.get("team") or m.get("sleeper") is None:
             continue
-        team = nflverse_team(pid if pos == "DEF" else sp.get("team"))
+        team = nflverse_team(sp.get("team"))
         cant = None
         if not ctx.cur.games.get((team, wk)):
             cant = f"on bye in Week {wk}"
@@ -107,7 +114,7 @@ def gather(ctx, inp, players: list[dict], wv: dict, now) -> list[dict]:
         ours = m.get("value")
         starter_q = None
         for oid, o in sps.items():
-            if oid != pid and o.get("position") == pos and o.get("team") == sp.get("team") and pos != "DEF" \
+            if oid != pid and o.get("position") == pos and o.get("team") == sp.get("team") \
                     and str(o.get("injury_status") or "").lower() == "questionable" \
                     and ((mv.get(oid) or {}).get("value") or 0) > (ours or 0):
                 starter_q = W.player_name(oid, o)

@@ -1,6 +1,6 @@
 # Free-agent check: the free agents Sleeper projects highest
 
-Owner, 13 Dec 2026: "When looking at players who are available and sorting by projected for the week, those
+Owner, 13 Dec 2026 (scope: top 5 at FLEX only): "When looking at players who are available and sorting by projected for the week, those
 players are normally a good waiver (Sampson this week. Woody Marks also jumped as soon as Montgomery went to
 IR). Maybe we can use that to trigger something for our waiver page and see if we also suggest them or not
 and why."
@@ -8,19 +8,20 @@ and why."
 ## What it is
 A benchmark check, not an input. Sleeper's projection never feeds our numbers. The check reads the projection
 the build already holds (`ctx.matrix_values[pid]["sleeper"]`, no new network call), takes the five unrostered
-players with the highest one for the coming week, and says for each whether our Waivers page lists him.
+FLEX-eligible players (positions read from the league's `roster_positions` through `lineup.py`'s slot rules;
+QB, K and DEF are left out, owner 13 Dec: general waivers already pick them up) with the highest one for the coming week, and says for each whether our Waivers page lists him.
 
 ## Where
 - `scripts/fa_check.py`: `build` -> `board.waivers.fa_check = [{name, pos, team, ours_listed, reason}]`.
   Called in `model.build_board` right after `waivers.build`, in its own try/except (a failure adds
   "Free-agent check unavailable" to the page's warnings). Empty without Sleeper projections or a waivers block.
-- "On our list" means he is in `targets` (QBs included), `second_look`, `spikes`, or a K/DEF `stream`/`pivot`.
+- "On our list" means he is in `targets`, `second_look` or `spikes`.
 - Reason, the first that applies: can't play for me this week (bye, kicked off, no claim lands before his game:
   `waivers.helps_this_week`); no gain over the player I'd drop (our rest-of-season value against my weakest
   non-IR player at his position); we have him lower (Sleeper at least 1 point above our number); his
   position's starter on his team is only Questionable (the backup case); no projection of ours; else "adds too
   little to your lineup".
-- Page: a folded "Free agents Sleeper projects highest this week" list in How this works, after the accuracy
+- Page: a folded "Free agents Sleeper projects highest at FLEX this week" list in How this works, after the accuracy
   benchmark. Name, position, team, then "on your list" or the reason. No Sleeper number on a row.
 
 ## Tests

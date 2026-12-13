@@ -65,8 +65,15 @@ class Explain(unittest.TestCase):
 
     def test_listed_ids_read_every_list(self):
         wv = {"targets": [{"player_id": "1"}], "second_look": [{"player_id": "2"}], "spikes": [{"player_id": "3"}],
-              "kicker": {"stream": [{"player_id": "4"}], "pivot": []}, "defense": {"stream": [], "pivot": [{"player_id": "5"}]}}
-        self.assertEqual(F.listed_ids(wv), {"1", "2", "3", "4", "5"})
+              "kicker": {"stream": [{"player_id": "4"}]}}
+        self.assertEqual(F.listed_ids(wv), {"1", "2", "3"})
+
+    def test_flex_positions_come_from_the_league(self):
+        rp = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF", "BN", "BN"]
+        self.assertEqual(set(F.flex_positions(rp)), {"RB", "WR", "TE"})
+        self.assertEqual(set(F.flex_positions(["QB", "RB", "WR", "REC_FLEX", "BN"])), {"WR", "TE"})
+        self.assertEqual(set(F.flex_positions(["QB", "SUPER_FLEX", "RB", "BN"])), set())
+        self.assertEqual(F.flex_positions(["QB", "RB", "BN"]), ())
 
     def test_a_broken_rule_fails(self):
         with mock.patch.object(F, "LOWER_BY", 99.0):
@@ -82,7 +89,9 @@ def stubs(games=("DAL",), owned=("9",)):
     ctx = SimpleNamespace(matrix_values={"1": {"sleeper": 12.0, "value": 9.0}, "2": {"sleeper": 15.0, "value": 14.0},
                                          "9": {"sleeper": 20.0, "value": 20.0}},
                           cur=SimpleNamespace(games={(t, 14): {"kickoff": NOW} for t in games}))
-    inp = SimpleNamespace(week=14, sleeper_players=sps, waiver={"rosters": [{"players": list(owned)}], "transactions": []})
+    sps["3"] = {"position": "QB", "team": "DAL", "full_name": "Quin Back"}
+    ctx.matrix_values["3"] = {"sleeper": 30.0, "value": 30.0}
+    inp = SimpleNamespace(week=14, sleeper_players=sps, league={"roster_positions": ["QB", "RB", "WR", "TE", "FLEX", "K", "DEF", "BN"]}, waiver={"rosters": [{"players": list(owned)}], "transactions": []})
     return ctx, inp
 
 
@@ -97,6 +106,9 @@ class Gather(unittest.TestCase):
 
     def test_rostered_players_are_not_free_agents(self):
         self.assertNotIn("9", self.facts())
+
+    def test_qb_k_def_are_not_in_the_check(self):
+        self.assertNotIn("3", self.facts())
 
     def test_facts(self):
         f = self.facts()["1"]
