@@ -68,6 +68,11 @@ class Explain(unittest.TestCase):
               "kicker": {"stream": [{"player_id": "4"}]}}
         self.assertEqual(F.listed_ids(wv), {"1", "2", "3"})
 
+    def test_the_plans_claim_and_shown_keeper_stashes_count_as_listed(self):
+        wv = {"plan": {"steps": [{"kind": "claim", "add": {"id": "5"}}, {"kind": "hold"}]},
+              "keeper_stash": {"rows": [{"id": str(i)} for i in range(10, 17)]}}
+        self.assertEqual(F.listed_ids(wv), {"5", "10", "11", "12", "13", "14"})
+
     def test_flex_positions_come_from_the_league(self):
         rp = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF", "BN", "BN"]
         self.assertEqual(set(F.flex_positions(rp)), {"RB", "WR", "TE"})

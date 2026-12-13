@@ -71,11 +71,21 @@ def flex_positions(roster_positions) -> tuple[str, ...]:
     return tuple(out)
 
 
+STASH_SHOWN = 5           # keeper stashes the page shows (index.html stashCard)
+
+
 def listed_ids(wv: dict) -> set[str]:
-    """Everyone the Waivers page suggests at those positions: targets, second look, could-spike rows."""
+    """Everyone the Waivers page suggests: best adds, second look, players to gamble on, the plan's
+    claims (its pick can rank below the shown adds) and the keeper stashes the page shows."""
     ids = set()
     for key in ("targets", "second_look", "spikes"):
         ids |= {str(r.get("player_id")) for r in (wv.get(key) or [])}
+    for st in (wv.get("plan") or {}).get("steps") or []:
+        if (st.get("add") or {}).get("id"):
+            ids.add(str(st["add"]["id"]))
+    for r in [x for x in ((wv.get("keeper_stash") or {}).get("rows") or []) if x][:STASH_SHOWN]:
+        ids.add(str(r.get("id")))
+    ids.discard("None")
     return ids
 
 
