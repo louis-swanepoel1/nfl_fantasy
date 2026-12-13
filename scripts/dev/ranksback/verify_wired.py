@@ -3,6 +3,7 @@ models median) against the research numbers of reports/research_ranks_back.md, s
 
     LEDGER_DIR=.cache/ranksback/ledger python3 scripts/dev/ranksback/verify_wired.py walk     # -> .cache/ranksback/wired.npz
     python3 scripts/dev/ranksback/verify_wired.py score                                        # -> .cache/ranksback/wired.json + tables
+    python3 scripts/dev/ranksback/verify_wired.py score --rb-export PATH                       # served RB at another export's stack weights
     python3 scripts/dev/ranksback/verify_wired.py rbstack OLD_WF_DIR NEW_WF_DIR               # served RB after the stack refit
 
 walk   own_model_eval.augmented_rows (FIELDS_VERSION 15: own_model.add_ecr, the live reader) walked as the champion
@@ -146,6 +147,8 @@ def rbstack(old_dir, new_dir):
 
 
 if __name__ == "__main__":
+    import research_ranks_back as _RB
+    sys.argv = _RB.rb_export_arg(sys.argv)          # sets research_ranks_back.RB_EXPORT, which score's RB reads
     cmd = sys.argv[1] if len(sys.argv) > 1 else "score"
     if cmd == "walk":
         walk()

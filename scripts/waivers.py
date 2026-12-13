@@ -3174,6 +3174,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         "timing": tm,
         "spikes": spike_rows,
         "_fa_pool": fa_pool,
+        "_fa_gain": {str(r["player_id"]): r.get("gain") for r in rows if r.get("gain") is not None},  # fa_check reads, model pops
         "claim_rates": claim_rates(tx, sps, tm, wk - 1),
         "faab_left": my_left, "budget": budget, "avg_faab_left": round(avg_left_now, 1),
         "league": league,

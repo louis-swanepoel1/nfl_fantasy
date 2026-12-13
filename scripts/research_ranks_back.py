@@ -10,6 +10,7 @@ measures only; nothing here is wired. Variants were registered before scoring: s
     python3 scripts/research_ranks_back.py source    # 2025-26 fade: scrape cadence, age and raw signal by season
     python3 scripts/research_ranks_back.py tags      # buy-low / sell-high against the served number
     python3 scripts/research_ranks_back.py all
+    ... [--rb-export PATH]                           # the RB stack's export `served` reads (default: checked out)
 
 Inputs: the Base rows (own_model_eval.augmented_rows, FIELDS_VERSION 14, league points), the blend's walk-forward
 series and labels from the `blend-train` branch (wf/<pos>.json.gz, fstore/lb_<s>.jsonl.gz; set BLEND_TRAIN to a
@@ -38,6 +39,10 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / "dev" / "bakeoff"))
+# The RB stack's export that `served` reads its weights from: the checked-out file unless a run names another
+# (`--rb-export PATH`, or the `export_path` argument). After a refit the checked-out file is the refit export, so
+# "today's weights" needs the pre-refit one, e.g. `git show 012623d:data/models/blend_RB/export.json`.
+RB_EXPORT = ROOT / "data" / "models" / "blend_RB" / "export.json"
 sys.path.insert(0, str(HERE / "dev" / "bakeoff" / "ranks"))
 
 OUT = ROOT / ".cache" / "ranksback"
@@ -467,9 +472,10 @@ def stack_champ_weight(F, export):
 
 
 # ------------------------------------------------------------------------------------------------ blend runs
-def served(F, champ, r3m=None, base_shifted=True):
+def served(F, champ, r3m=None, base_shifted=True, export_path=None):
     """The served this-week number per position from the walk-forward members, with `champ` as the Base member
-    and `r3m` as the rank member (None: the stored one). Shift recomputed walk-forward; line lean on `champ`."""
+    and `r3m` as the rank member (None: the stored one). Shift recomputed walk-forward; line lean on `champ`.
+    export_path: the RB stack's export (None: RB_EXPORT, the checked-out file unless --rb-export names another)."""
     pos = F.pos
     L2, M1 = F.ser("L2"), F.ser("M1")
     if pos == "WR":
@@ -478,7 +484,7 @@ def served(F, champ, r3m=None, base_shifted=True):
         rm = F.ser("R3m") if r3m is None else r3m
         raw = np.where(np.isnan(rm), (champ + L2 + M1) / 3, (champ + L2 + M1 + np.nan_to_num(rm)) / 4)
     else:
-        export = json.loads((ROOT / "data" / "models" / "blend_RB" / "export.json").read_text())
+        export = json.loads(Path(export_path or RB_EXPORT).read_text())
         wc = stack_champ_weight(F, export)
         spec = export["recipes"]["this_week"]["ranked"]
         wr = np.zeros(F.n)
@@ -824,7 +830,19 @@ def run_tables():
             print(f"| {v} | " + " | ".join(d.get(k, "") for k in cols) + " |")
 
 
+def rb_export_arg(argv):
+    """argv without `--rb-export PATH`, setting RB_EXPORT when it is given."""
+    global RB_EXPORT
+    argv = list(argv)
+    if "--rb-export" in argv:
+        i = argv.index("--rb-export")
+        RB_EXPORT = Path(argv[i + 1])
+        del argv[i:i + 2]
+    return argv
+
+
 def main(argv):
+    argv = rb_export_arg(argv)
     cmd = argv[1] if len(argv) > 1 else "all"
     if cmd in ("rows", "all"):
         build_rows()

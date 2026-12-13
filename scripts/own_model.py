@@ -155,6 +155,20 @@ NEEDS = frozenset(_ECR + ["om_rb_esh"])
 # only through NEEDS, so a row without a fresh scrape never reads one. Checked at import and in the tests.
 RANK_FIELDS = frozenset(_ECR + ["om_rb_esh"])
 assert all((RANK_FIELDS & set(v)) <= NEEDS for v in FEATURES.values()), "a rank input outside NEEDS"
+# How a rank input reads in a factor table that leaves the model (the board, the ledger, the wrap): its
+# points stay so the table still sums to the number, its value and the rank in its label never (owner's
+# rule: expert ranks are model inputs, shown nowhere on the page and never as a number outside the Draft board).
+RANK_LABEL = "Expert view"
+
+
+def rank_safe(factors):
+    """A copy of a factor table ([{"factor", "label", "value", "points"}, ...]) with every rank input's
+    value dropped and its label plain (RANK_LABEL); every other row, and every row's points, unchanged.
+    None stays None."""
+    if factors is None:
+        return None
+    return [{k: v for k, v in c.items() if k != "value"} | {"label": RANK_LABEL}
+            if isinstance(c, dict) and c.get("factor") in RANK_FIELDS else c for c in factors]
 
 
 def rank_free(pos: str) -> list[str]:
@@ -1968,16 +1982,30 @@ class OwnModels:
         self.current = current
         self.fitted: dict[str, dict] = {}
         self.cache_dir, self.fast = cache_dir, fast
-        self._fit_notes: dict[str, tuple] = {}     # pos -> why its median fit fell back (warnings)
+        # (pos, ranked) -> why that median fit fell back (warnings). Keyed by fit, not position: a
+        # position with NEEDS inputs has two median fits (with the expert ranks and rank-free), and one
+        # fit's note must not overwrite the other's.
+        self._fit_notes: dict[tuple, tuple] = {}
         self.weeks = len({r["week"] for r in self.rows if r.get("season") == current})
 
     @property
     def warnings(self) -> list[str]:
         """One line per reason, naming every position it covers in POSITIONS order: a fast build
         with no cached fit read "WR ..., TE ..., RB ..." as three near-identical lines."""
+        notes = self._fit_notes
         by: dict[tuple, list[str]] = {}
-        for pos in sorted(self._fit_notes, key=lambda p: (POSITIONS.index(p) if p in POSITIONS else 99, p)):
-            by.setdefault(self._fit_notes[pos], []).append(pos)
+        for pos, ranked in sorted(notes, key=lambda k: (POSITIONS.index(k[0]) if k[0] in POSITIONS else 99,
+                                                        k[0], not k[1])):
+            note, other = notes[(pos, ranked)], (pos, not ranked)
+            if other in notes and notes[other] == note:
+                if ranked:
+                    continue                    # both fits say the same: name the position once
+                who = pos
+            elif other in notes or self._made(pos, not ranked):
+                who = f"{pos} ({'with ranks' if ranked else 'rank-free'})"
+            else:
+                who = pos                       # the position's only fit on this build
+            by.setdefault(note, []).append(who)
         out = []
         for (kind, detail), ps in by.items():
             who = ps[0] if len(ps) == 1 else ", ".join(ps[:-1]) + " and " + ps[-1]
@@ -1995,11 +2023,17 @@ class OwnModels:
             names = [n for n in FEATURES.get(pos, []) if not (without_needs and n in NEEDS)]
             m = fit(self.rows, pos, self.current, names) if pos in FEATURES else {}
             if m and uses_median(pos, names):
-                m = self._median(m, pos)
+                m = self._median(m, pos, ranked=any(n in NEEDS for n in names))
             self.fitted[key] = m
         return self.fitted[key]
 
-    def _median(self, m: dict, pos: str) -> dict:
+    def _made(self, pos: str, ranked: bool) -> bool:
+        """Whether this build made pos's median-capable fit with (ranked) or without the NEEDS inputs."""
+        if ranked:
+            return (pos, False) in self.fitted and any(n in NEEDS for n in FEATURES.get(pos, []))
+        return (pos, True) in self.fitted
+
+    def _median(self, m: dict, pos: str, ranked: bool = False) -> dict:
         """m with the median fit's coefficients (FIT_MODE "median"). One fit per training set: a
         build with a cache reuses the fit whose fingerprint (median_key) matches. A fast build
         makes no fit: it takes the cached fit of the same season and weeks even when the data were
@@ -2033,12 +2067,12 @@ class OwnModels:
         if ent and (ent.get("key") == key or self.fast):
             return median_model(m, ent["beta"])
         if earlier:
-            self._fit_notes[pos] = ("earlier", earlier.get("weeks"))
+            self._fit_notes[(pos, ranked)] = ("earlier", earlier.get("weeks"))
             return dict(median_model(m, earlier["beta"]), fit_label=FIT_EARLIER)
         beta = None if self.fast else fit_median(self.rows, pos, self.current, m)
         if beta is None:
             why = "no cached median fit on a fast build" if self.fast else "the median fit could not be solved"
-            self._fit_notes[pos] = ("fallback", why)
+            self._fit_notes[(pos, ranked)] = ("fallback", why)
             return dict(m, fit_label=FIT_FALLBACK)
         if path is not None:
             try:

@@ -1746,15 +1746,57 @@ class FitMode(unittest.TestCase):
         one.model("TE")
         self.assertTrue(one.warnings[0].startswith("TE uses the mean fit"))
         # the earlier-fit case: one line per number of weeks, each reason once
-        f._fit_notes.update(DEF=("earlier", 11), WR=("earlier", 11), K=("earlier", 10))
+        rk = lambda p: (p, any(n in OM.NEEDS for n in OM.FEATURES.get(p, [])))    # the fit model(p) makes
+        f._fit_notes.update({rk("DEF"): ("earlier", 11), rk("WR"): ("earlier", 11), rk("K"): ("earlier", 10)})
         w = f.warnings
         self.assertEqual(len(w), 3)
         self.assertIn("RB and TE use the mean fit + median shift", w[0])
         self.assertTrue(w[1].startswith("WR and DEF use the median fit of 11 weeks (this build has"))
         self.assertTrue(w[2].startswith("K uses the median fit of 10 weeks"))
-        f._fit_notes.update({p: ("fallback", "the median fit could not be solved") for p in OM.POSITIONS})
+        f._fit_notes.update({rk(p): ("fallback", "the median fit could not be solved") for p in OM.POSITIONS})
         self.assertEqual(len(f.warnings), 1)
         self.assertLessEqual(max(len(x) for x in f.warnings), 140)
+
+    def test_rank_safe_drops_every_rank_value(self):
+        """Owner's rule: expert ranks are model inputs, never a number outside the Draft board. A factor
+        table leaving the model keeps each rank input's points (it still sums) but not its value or
+        the rank in its label; every other row is untouched."""
+        rows = [{"factor": f, "label": OM.LABELS.get(f, f), "value": 0.25, "points": 0.5}
+                for f in sorted(OM.RANK_FIELDS)]
+        other = {"factor": "implied", "label": "Team implied points", "value": 24.5, "points": 1.2}
+        got = OM.rank_safe(rows + [other])
+        self.assertEqual(got[-1], other)
+        for c in got[:-1]:
+            self.assertNotIn("value", c, c)
+            self.assertEqual(c["label"], OM.RANK_LABEL)
+            self.assertNotIn("rank", c["label"].lower())
+        self.assertAlmostEqual(sum(c["points"] for c in got), sum(c["points"] for c in rows + [other]))
+        self.assertIn("value", rows[0])                     # a copy: the in-process table keeps it
+        self.assertIsNone(OM.rank_safe(None))
+
+    def test_fit_notes_keyed_by_fit(self):
+        """Two median fits per position with NEEDS inputs (ranked and rank-free): one fit's note
+        never overwrites the other's, and a position whose two fits agree is named once."""
+        self.mode(RB="median", WR="median", TE="median")
+        pos = next(p for p in ("RB", "WR", "TE") if any(n in OM.NEEDS for n in OM.FEATURES[p]))
+        f = OM.OwnModels(self.train, 2025, fast=True)
+        f.model(pos), f.model(pos, without_needs=True)
+        self.assertEqual(set(f._fit_notes), {(pos, True), (pos, False)})
+        self.assertEqual(f.warnings, [f"{pos} uses the mean fit + median shift on this build "
+                                      "(no cached median fit on a fast build)."])
+        # different notes: both kept, each fit named
+        f._fit_notes[(pos, False)] = ("earlier", 7)
+        self.assertEqual(f._fit_notes[(pos, True)][0], "fallback")
+        w = f.warnings
+        self.assertEqual(len(w), 2, w)
+        self.assertTrue(w[0].startswith(f"{pos} (with ranks) uses the mean fit"), w)
+        self.assertTrue(w[1].startswith(f"{pos} (rank-free) uses the median fit of 7 weeks"), w)
+        # a position with no NEEDS input has one note key whatever the caller asked
+        plain = next(p for p in OM.POSITIONS if OM.FEATURES.get(p) and not any(n in OM.NEEDS for n in OM.FEATURES[p]))
+        self.mode(**{plain: "median"})
+        g = OM.OwnModels(self.train, 2025, fast=True)
+        g.model(plain), g.model(plain, without_needs=True)
+        self.assertTrue(set(g._fit_notes) <= {(plain, False)}, g._fit_notes)
 
     def test_one_model_per_position(self):
         """Since the ranks left (5 Dec 2026) a median position has one model, the median fit, on every row."""
@@ -1943,6 +1985,33 @@ class PlayerEffect(unittest.TestCase):
             if on or pos == "WR":                          # WR: the cell under test, ready to switch
                 self.assertTrue(res.usable(pos), f"{pos}: run scripts/research_player_effect.py pack")
                 self.assertGreater(len(res.resid[pos]), 50)
+
+
+@NEEDS_NUMPY
+class RanksBackExportPath(unittest.TestCase):
+    """research_ranks_back.served reads the RB stack's export from the path it is given (review of 8 Dec
+    2026: the checked-out file is the refit export, so "today's weights" needs the pre-refit one). The
+    default is unchanged: the checked-out data/models/blend_RB/export.json."""
+
+    def test_served_reads_the_given_export(self):
+        import research_ranks_back as RB
+        default = Path(RB.ROOT) / "data" / "models" / "blend_RB" / "export.json"
+        self.assertEqual(RB.RB_EXPORT, default)
+        F = type("F", (), {"pos": "RB", "n": 3, "ser": lambda self, k: np.zeros(3)})()
+        with tempfile.TemporaryDirectory() as d:
+            gone = Path(d) / "pre_refit_export.json"
+            with self.assertRaises(FileNotFoundError) as cm:
+                RB.served(F, np.zeros(3), export_path=gone)
+            self.assertIn("pre_refit_export.json", str(cm.exception))
+            # --rb-export sets the default the verify script's score reads, and leaves the command
+            saved = RB.RB_EXPORT
+            try:
+                self.assertEqual(RB.rb_export_arg(["x", "score", "--rb-export", str(gone)]), ["x", "score"])
+                self.assertEqual(RB.RB_EXPORT, gone)
+                with self.assertRaises(FileNotFoundError):
+                    RB.served(F, np.zeros(3))
+            finally:
+                RB.RB_EXPORT = saved
 
 
 if __name__ == "__main__":

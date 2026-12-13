@@ -465,6 +465,17 @@ try {
       }, view === "draft");
       if (!txt.trim()) fail.push(`${scheme}/${view}: blank view`);
       if (view !== "draft" && /\bADP\b|average (?:draft )?pick/i.test(txt)) fail.push(`${scheme}/${view}: shows the ADP outside the draft board`);
+      // The free-agent check is the benchmark's neighbour: it exists once, inside How this works, and nowhere else.
+      if (view !== "about" && (await page.$(`#${view} #fa-check`) || /Free agents Sleeper projects highest/.test(txt))) fail.push(`${scheme}/${view}: shows the free-agent check outside How this works`);
+      if (view === "about") {
+        const faN = (board.waivers && board.waivers.fa_check || []).length;
+        const inAbout = await page.$$eval("#about #fa-check li", e => e.length);
+        const all = await page.$$eval("#fa-check", e => e.length);
+        if (faN && (inAbout !== faN || all !== 1)) fail.push(`${scheme}/about: the free-agent check has ${inAbout} of ${faN} rows in How this works (${all} on the page)`);
+        if (!faN && all) fail.push(`${scheme}/about: a free-agent check with no rows`);
+        for (const li of await page.$$eval("#fa-check li", e => e.map(x => x.textContent.replace(/\s+/g, " ").trim())))
+          if (li.length > 140 || /\d+(?:\.\d)? ?(?:pts|points)/i.test(li)) fail.push(`${scheme}/about: free-agent check row too long or carries a number: "${li}"`);
+      }
       if (view !== "about" && SLEEPER.test(txt)) fail.push(`${scheme}/${view}: shows Sleeper's numbers ("${txt.match(SLEEPER)[0]}")`);
       if (WEIGHTS.test(txt)) fail.push(`${scheme}/${view}: shows our weighting ("${txt.match(WEIGHTS)[0]}")`);
       if (await page.$(`#${view} tr.whyrow, #${view} table.mini th + th + th`) && /<th>Factor<\/th>/.test(await page.$eval(`#${view}`, e => e.innerHTML)))

@@ -58,6 +58,11 @@ How these compare with the research:
 - **The RB served number after the stack refit is +0.48%.** It comes from the rebuilt walk-forward file, whose E3/R3
   stack is refitted weekly on the ranked Base, against the FIELDS_VERSION 14 file on the same rows. It is double the
   +0.24% at today's weights, and wins in all six seasons; 2026 is +0.76% (z 2.4).
+- **To reproduce both RB served rows** (added 13 Dec 2026, `reports/ranks_followups.md`): the "today's stack
+  weights" row (+0.24%) needs main's pre-refit export, not the checked-out refit one (d00aa69), which gives +0.14%:
+  `git show 012623d:data/models/blend_RB/export.json > .cache/ranksback/rb_export_pre.json`, then
+  `python3 scripts/dev/ranksback/verify_wired.py score --rb-export .cache/ranksback/rb_export_pre.json`. The refit
+  row (+0.48%) is `verify_wired.py rbstack OLD_WF_DIR NEW_WF_DIR` (FIELDS_VERSION 14 and rebuilt walk-forward files).
 - **The rebuilt matrix carries the gated walk.** Its champion column equals the gated walk to 4e-12 at RB.
 - **The champion walk-forward MAE (setup_champ), weeks 2+ 2020–26:** RB 4.4885, WR 4.4616, TE 2.9632.
 

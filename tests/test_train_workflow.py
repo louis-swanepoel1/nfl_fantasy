@@ -610,9 +610,13 @@ def _real_export(models, pos, season, week, tag="x"):
     champ = {"kind": "champion", "names": ["c"], "mu": [0.0], "sd": [1.0], "beta": [2.0, 1.0],
              "beta_mean": [3.0, 1.0], "calib": None, "qb_layer": False}
     mean = {"kind": "mean", "members": ["champ", "L2"], "shift": 0.0, "series": "E6"}
+    rank = {"kind": "rank", "b": 5.0, "clip": 6.0, "knots": [], "esh": False,      # every position has a rank member
+            "cols": [["ecr_wk_l", 0.0, 0.0, 1.0, -1.0], ["ecr_wk_na", 0.0, 0.0, 1.0, -1.0]]}
+    ranked = {"kind": "mean", "members": ["champ", "L2", "R3m"], "shift": 0.0, "series": "R3"}
     exp = {"format": BM.FORMAT, "pos": pos, "season": season, "week": week, "columns": cols, "registry_hash": "r",
            "store_manifest": "m", "champion_version": BM.champion_version(pos),
-           "members": {"champ": champ, "L2": lin}, "recipes": {"this_week": mean, "later": mean}}
+           "members": {"champ": champ, "L2": lin, "R3m": rank},
+           "recipes": {"this_week": {"ranked": ranked, "unranked": mean}, "later": mean}}
     d = Path(models) / f"blend_{pos}"
     if d.exists():
         import shutil
@@ -626,7 +630,7 @@ def _old_penalty(models, pos, penalty):
     import blend_model as BM
     d = Path(models) / f"blend_{pos}"
     e = json.loads((d / "export.json").read_text())
-    members = {n: json.loads((d / f"{n}.json").read_text()) for n in ("champ", "L2")}
+    members = {n: json.loads((d / f"{n}.json").read_text()) for n in ("champ", "L2", "R3m")}
     members["L2"]["fit"]["params"]["penalty"] = penalty
     BM.save({**e, "members": members}, d)
 
@@ -997,7 +1001,7 @@ class Driver(unittest.TestCase):
         e = json.loads((branch / "blend_WR" / "export.json").read_text())
         e["columns"] = [c for c in e["columns"] if c not in BM.INPUT_EXTRA["WR"]]
         BM.save({**e, "members": {n: json.loads((branch / "blend_WR" / f"{n}.json").read_text())
-                                  for n in ("champ", "L2")}}, branch / "blend_WR")
+                                  for n in ("champ", "L2", "R3m")}}, branch / "blend_WR")
         with self.assertRaises(SystemExit):
             TW.check_export(branch / "blend_WR", "WR", (2026, 14))
         out = TW.overlay(branch, main, build=(2026, 14))

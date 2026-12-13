@@ -36,7 +36,8 @@ source text. Each step process pins it to {S: W} in memory (`pin_last_week`: the
 constant had been edited by hand), and checks that the champion's Config sees it. No file is edited.
 
 Preflight (`preflight`, standard library, before the libraries and caches): the graded week, the season window
-(graded weeks 2..16: the league's last week is 17), the data branch's walk-forward store and the season's frozen
+(graded weeks 2..16: the league's last week is 17), the data branch's walk-forward store (its input design, and
+the rank member's series at every position with one: RB, TE and, from Dec 2026, WR) and the season's frozen
 choices and RB family picks. A missing store or an unset season fails at once with the fix; nothing to fit or up to
 date exits 0 with todo=false, and the workflow skips every later step. `run` repeats the store and season checks
 before its first step.
@@ -362,6 +363,30 @@ def check_wf_inputs(pos: str, wf_dir: Path | None = None) -> None:
                          f"training branch")
 
 
+def check_wf_ranks(pos: str, wf_dir: Path | None = None) -> None:
+    """A position with a rank member needs its series in every week of the walk-forward file
+    (blend_model.wf_rank_problem). Raises SystemExit naming the fix: WR's file from before its member (Dec 2026) gets
+    the two series from scripts/dev/wrrank/backfill.py, no member refitted."""
+    import blend_model as BM
+    st = _wf_state(pos, wf_dir)
+    if st is None:
+        return
+    why = BM.wf_rank_problem(st, pos)
+    if why:
+        f = Path(wf_dir or WF) / f"{pos}.json.gz"
+        raise SystemExit(f"{f}: {why}: add them with `python scripts/dev/wrrank/backfill.py {pos} --root "
+                         f".cache/blend/mat` (reports/wr_rank_member_build.md) and save the file to the training "
+                         f"branch")
+
+
+def check_export_ranks(pos: str, exp: dict) -> None:
+    """A new export of a position with a rank member must carry it (verify step): raises SystemExit otherwise."""
+    import blend_model as BM
+    why = BM.export_rank_problem(pos, exp)
+    if why:
+        raise SystemExit(f"{pos}: the new export is refused: {why}: refit it with the current code")
+
+
 def check_export_inputs(pos: str, exp: dict) -> None:
     """A new export must read the position's extra input columns (verify step): raises SystemExit otherwise."""
     import blend_model as BM
@@ -391,6 +416,7 @@ def ready(season: int, week: int, wf_dir: Path | None = None, e3: Path | None = 
     todo = {p: todo_weeks(p, season, week, wf_dir) for p in POSITIONS}
     for p in POSITIONS:
         check_wf_inputs(p, wf_dir)
+        check_wf_ranks(p, wf_dir)
     e3 = Path(e3 or CACHE / "bakeoff" / "E3" / "RB_2026_final.npz")
     if not e3.exists():
         raise SystemExit(f"{e3}: no RB family picks: {SEED}")
@@ -511,8 +537,10 @@ def step(name: str, season: int, week: int, force: bool = False) -> dict:
             if got != (s, w + 1):
                 raise SystemExit(f"{p}: export as of {got}, not ({s}, {w + 1})")
             check_export_inputs(p, json.loads((MODELS / f"blend_{p}" / "export.json").read_text()))
+            check_export_ranks(p, json.loads((MODELS / f"blend_{p}" / "export.json").read_text()))
             check_export_penalty(p, MODELS / f"blend_{p}")
             check_wf_inputs(p)          # the store this run extended: one input design in every week
+            check_wf_ranks(p)           # ... and the rank member's series in every week
         rep = BL.Report()
         models, why = BL.load_models(list(POSITIONS), s, w + 1, rep)
         if why:

@@ -18,6 +18,7 @@ from urllib.parse import quote_plus
 
 import gameclock as GC
 import lineup as LU
+import own_model as OM
 import status as AV
 from sources import iso, kickoff_utc, nflverse_team, norm_name, num, sast
 
@@ -1169,6 +1170,9 @@ def use_published(p: dict, entry: dict | None) -> bool:
     if ranked and not p.get("matrix"):
         # Still ranked on the matrix's number (model._score), with no factors to show.
         p["matrix"] = {"factors": None, "intercept": None}
+    elif isinstance(p.get("matrix"), dict) and p["matrix"].get("factors"):
+        # an entry frozen before rank_safe (7-13 Dec 2026) may hold a rank input's value: never back on the board
+        p["matrix"] = dict(p["matrix"], factors=OM.rank_safe(p["matrix"]["factors"]))
     if "sleeper_pts" not in e:
         # Not recorded (before 1 Dec 2026): Sleeper's file as served now isn't point-in-time (it
         # strips a player ruled out after the game), so no Sleeper number rather than a wrong one.
@@ -1710,7 +1714,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             p["p_basis"] = m["p_basis"]      # where the chance comes from ("hurt": hurt_pending)
         # Rule 4: before inactives, rank on value x chance of playing.
         p["exp_pts"] = round(m["value"], 1)
-        p["matrix"] = {"factors": m["factors"], "intercept": m["intercept"], "base": m["base"]}
+        # the factor table without any rank input's value or rank label (own_model.rank_safe); the
+        # adjustments below read the full table in process
+        p["matrix"] = {"factors": OM.rank_safe(m["factors"]), "intercept": m["intercept"], "base": m["base"]}
         if m.get("fit"):
             p["matrix"]["fit"] = m["fit"]    # how our number was fitted (own_model.fit_label), for the ledger
         if m.get("recipe"):
@@ -1916,6 +1922,12 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             warnings.append(f"Waivers view unavailable: {type(e).__name__}: {e}")
     elif inp.waiver:
         warnings.append("Waivers view unavailable: kicker/defense models failed")
+    if wv:   # benchmark check against the free agents Sleeper projects highest (scripts/fa_check.py)
+        try:
+            import fa_check
+            wv["fa_check"] = fa_check.build(ctx, inp, players, wv, now_)
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Free-agent check unavailable: {type(e).__name__}: {e}")
 
     # QB changes (scripts/qb_changes.py): a team whose expected starter this week isn't its last
     # game's starter, when one of my players is on it or my DEF plays against it. Nothing else.
@@ -1934,6 +1946,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             warnings.append(f"QB-change alert unavailable ({type(e).__name__}: {e})")
     if wv:
         wv.pop("_fa_pool", None)
+        wv.pop("_fa_gain", None)
     for p in players:
         p.pop("_ko", None)
     for sw in swaps:

@@ -1,9 +1,9 @@
 """blend_live.py: the blend's healthy value in the live build (Phase 5 job 2; reports/foundation_wirein.md).
 
 One function gives an RB's, WR's or TE's value if he plays, for each kind of week the board values:
-    this     this week's game        recipe "this_week" (WR E4+s; TE R3+s, the weekly-rank member always;
-                                     RB R3+s when the latest weekly scrape is at most 3 days before the game's
-                                     date, else E3+s)
+    this     this week's game        recipe "this_week" (TE R3+s, the weekly-rank member always; RB and WR R3+s
+                                     when the latest weekly scrape is at most 3 days before the game's date
+                                     (own_model.rank_fresh), else RB E3+s, WR E4+s: the number without the member)
     next     next week's game        recipe "later" (WR E4+s; TE and RB E6+s)
     neutral  a neutral game          recipe "later" (the other half of the weeks after next)
 `apply` puts those numbers into the values every consumer already reads (model.Ctx.matrix_values,
@@ -57,7 +57,9 @@ KINDS = ("this", "next", "neutral")
 RECIPE = {"this": "this_week", "next": "later", "neutral": "later"}
 LEAN_KINDS = ("this", "next")            # the line lean: a real game's implied total (never the neutral game)
 QB_LEAN_KINDS = ("this",)                # the QB-change lean (blend_model.QB_LEAN_POS): this week's row, as scored
-RANK_MAX_AGE = {"RB": 3, "TE": None}     # owner, 6 Dec 2026: RB's rank member only on a fresh scrape; TE always
+# The rank member's freshness gate is own_model's one rule (rank_fresh: RB and WR only on a weekly scrape at most
+# own_model.RANK_FRESH_DAYS days before the game's date; TE always), the same the Base's own rank model follows
+# (owner, 6 Dec 2026 for RB; WR with its member, reports/wr_rank_member_build.md). No second copy here.
 KEEP = ("median", "mean", "recipe", "median_raw", "lean")   # all that leaves the scorer for the board (the lean
 # weight and the number before it go to the ledger, so a leaned number can be graded apart: review S2)
 SPLIT_COLS = ("om_lead", "om_g")         # the RB stack's split columns (blend_model._split), kept for a fast build
@@ -246,15 +248,23 @@ def healthy(model, rows, kind, champ=None, ecr=None, now=None, warnings=None) ->
 
 
 def ranked_rows(model, rows, kind, ecr=None, now=None, warnings=None) -> list:
-    """Copies of the rows with this week's expert-rank columns added (RB and TE, kind "this"), as the scorer reads
-    them: what `healthy` scores and what the per-column guard checks."""
+    """Copies of the rows with this week's expert-rank columns added (kind "this", an export with a rank member),
+    as the scorer reads them: what `healthy` scores and what the per-column guard checks. A row whose scrape fails
+    own_model.rank_fresh gets none, so it takes the rank-free recipe."""
     import blend_model as BM
+    import own_model as OM
     rows = [dict(r) for r in rows]
     pos = model.pos
-    if kind == "this" and BM.RANK_COLS.get(pos):
-        BM.add_ranks(rows, ecr, pos, now=now, key=lambda r: r.get("sleeper_id"),
-                     max_age_days=RANK_MAX_AGE.get(pos), warnings=warnings)
+    if kind == "this" and rank_member(model):
+        BM.add_ranks(rows, ecr, pos, now=now, key=lambda r: r.get("sleeper_id"), fresh=OM.rank_fresh,
+                     warnings=warnings)
     return rows
+
+
+def rank_member(model) -> bool:
+    """Whether the export has a rank member (an export fitted before its position got one has none: its rows are
+    never given ranks, and it serves its one recipe as before)."""
+    return any(m.get("kind") == "rank" for m in (getattr(model, "members", None) or {}).values())
 
 
 def finish(model, mem, cm, x, kind) -> dict | None:
@@ -985,7 +995,16 @@ def _champs(mv, pv, nv) -> dict:
     return champs
 
 
-def _ecr(ecr_fn, schedule, rep):
+def _ranked_pos(models, on) -> list:
+    """The positions on whose loaded export has a rank member (rank_member): the ones a build reads ranks for. WR
+    counts once its export carries the member, whether or not RB and TE are on."""
+    return [p for p in on if p in models and rank_member(models[p])]
+
+
+def _ecr(ecr_fn, schedule, rep, ranked=("RB", "TE")):
+    """The expert-rank history, for the positions that read it (`ranked`; none: None, nothing is loaded)."""
+    if not ranked:
+        return None
     try:
         if ecr_fn is not None:
             return ecr_fn()
@@ -994,8 +1013,8 @@ def _ecr(ecr_fn, schedule, rep):
         return ecr_hist.provider(CACHE, schedule=schedule)
     except Exception as e:  # noqa: BLE001  (then every row takes the rank-free recipe)
         rep.note(f"expert-rank history unavailable: {type(e).__name__}: {e}")
-        rep.warn("RB and TE numbers this week use the new model without the experts' weekly rankings: the "
-                 "rankings couldn't be read.")
+        rep.warn(f"{_names(ranked)} numbers this week use the new model without the experts' weekly rankings: the "
+                 f"rankings couldn't be read.")
         return None
 
 
@@ -1119,7 +1138,7 @@ def _full(U, season, wk, now, locked_teams, mv, pv, nv, sleeper_players, live, o
             rep.note(f"{p} not loaded (file_mismatch): {len(miss)} export columns are not in the rows' column list: "
                      f"{miss[:5]}")
             del models[p]
-    ecr = _ecr(ecr_fn, schedule, rep) if any(p in models and p in ("RB", "TE") for p in on) else None
+    ecr = _ecr(ecr_fn, schedule, rep, _ranked_pos(models, on))
     t = time.time()
     scored = _score(rows, models, ecr, _champs(mv, pv, nv), rank_time(now, ecr, live), KINDS, rep, wk)
     for p in on:
@@ -1166,7 +1185,7 @@ def _refresh_fast(U, season, wk, now, locked_teams, mv, pv, sleeper_players, on,
             miss = missing_cols(models[p], set(first[0])) if first else []
             if miss:
                 raise Unavailable(f"{p}: rebuilt rows lack {len(miss)} export columns, e.g. {miss[:5]}", "no_rows")
-        ecr = _ecr(ecr_fn, schedule, rep) if any(p in models and p in ("RB", "TE") for p in on) else None
+        ecr = _ecr(ecr_fn, schedule, rep, _ranked_pos(models, on))
         scored = _score(rows, models, ecr, _champs(mv, pv, {}), rank_time(now, ecr, True), ("this", "neutral"), rep,
                         wk)
         for kind in ("this", "neutral"):

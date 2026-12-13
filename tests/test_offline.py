@@ -1277,6 +1277,20 @@ class PreKickoffProjection(unittest.TestCase):
         self.assertEqual((p["2"]["exp_pts"], p["2"]["p_play"]), (0.0, 0.0))   # out before kickoff: still 0
         self.assertNotIn("pregame", p["7"])                                    # Monday's game: not started
 
+    def test_published_factor_table_comes_back_rank_safe(self):
+        """A ledger entry frozen before own_model.rank_safe (it may hold a rank input's value) comes
+        back onto the board with the value and rank label gone, its points kept."""
+        import own_model as OM
+        e = dict(self._entry(10.0, 10.0, 1.0), matrix={"intercept": 4.0, "factors": [
+            {"factor": "ecr_wk_inv", "label": "Expert rank this week (1/rank)", "value": 0.0714, "points": 0.9},
+            {"factor": "implied", "label": "Team implied points", "value": 24.5, "points": 1.1}]})
+        q = {"id": "4", "flags": [], "matrix": {"factors": [], "intercept": 0.0}}
+        self.assertTrue(model.use_published(q, e))
+        f = q["matrix"]["factors"]
+        self.assertEqual(f[0], {"factor": "ecr_wk_inv", "label": OM.RANK_LABEL, "points": 0.9})
+        self.assertEqual(f[1]["value"], 24.5)
+        self.assertEqual(e["matrix"]["factors"][0]["value"], 0.0714)      # the ledger's entry is not edited
+
     def test_entry_first_recorded_after_kickoff_is_not_used(self):
         p = {"id": "4", "exp_pts": 0.0, "p_play": 0.0, "flags": []}
         self.assertFalse(model.use_published(p, self._entry(0.0, 9.0, 0.0, published="2026-10-11T18:10:00Z")))

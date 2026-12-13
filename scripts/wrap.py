@@ -22,6 +22,7 @@ from pathlib import Path
 
 import lineup as LU
 import matrix as M
+import own_model as OM
 import stats as ST
 import status as AV
 from actuals import played, score, week_stats
@@ -554,7 +555,7 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
                             "if_active": round(healthy, 1) if healthy is not None else None,
                             "p_play": p_play, "source": source,
                             "actual": round(a, 1), "lesson": les, "review": rv,
-                            "top_factors": [c for c in contrib[:3]]})
+                            "top_factors": OM.rank_safe(contrib[:3])})
         started = [p for p in (mine["starters"] or []) if p and p != "0"]
         bench = [p for p in mine["players"] if p not in started]
         board_lu = [p for p in best_lineup(slots, mine["players"], proj, pos) if p]

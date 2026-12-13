@@ -2638,6 +2638,10 @@ function renderAbout(b) {
       ${accRows ? `<h3>${A.season ? esc(A.season) : ""}${A.weeks ? " Weeks " + esc(A.weeks) : ""}</h3><table class="mini"><tr><th>Pos</th><th>Ours</th><th>Sleeper</th><th>Own vs Slp</th><th>Own 21–26</th><th>n</th></tr>${accRows}</table>
         <ul>${accNotes.map(x => `<li>${x}</li>`).join("")}</ul>` : ""}
       ${W ? `<h3>Last week (wrap)</h3><table class="mini"><tr><th>Pos</th><th>Players</th><th>Board</th><th>Sleeper</th></tr>${W}</table>` : ""}</section>` : "";
+  // Benchmark check (scripts/fa_check.py): the free agents Sleeper projects highest, and whether our list has them.
+  // Names and reasons only, no Sleeper number; How this works only.
+  const fa = (b.waivers && b.waivers.fa_check) || [];
+  const faCheck = fa.length ? `<details class="card fold about" id="fa-check"><summary><h2>Free agents Sleeper projects highest at FLEX this week</h2><span class="fsum"></span></summary><div class="fbody"><ul>${fa.map(r => `<li><b>${esc(r.name)}</b> ${esc(r.pos)}${r.team ? " " + esc(r.team) : ""}: ${r.ours_listed ? "on your list" : esc(r.reason || "not listed")}</li>`).join("")}</ul></div></details>` : "";
   // The model card says what goes in, in words: never a factor's weight or points (owner, 5 Dec 2026).
   const model = `<section class="card about" id="model"><h2>How players are ranked</h2><p>Every projection comes from our model, fitted on every player-game since 2020 with this season counting most: his role and usage, his team's expected volume from the betting lines, his quarterback, the matchup, injuries around him and the weather. The weight each input gets is ours and isn't shown. Our model has two parts: the <b>Base model</b>, one formula per position, ranks QBs, kickers and defences; the <b>Blend model</b>, several models combined with the Base model among them, ranks running backs, receivers and tight ends, and falls back to the Base model if a live input looks wrong.</p></section>`;
   const T = b.trades || {};
@@ -2649,7 +2653,7 @@ function renderAbout(b) {
   const notes = topics.map(t => `<details class="card fold about"><summary><h2>${esc(t)}</h2><span class="fsum"></span></summary><div class="fbody">${[...new Set(NOTES[t])].map(h => `<p>${h}</p>`).join("")}</div></details>`).join("");
   const src = Object.entries(b.sources || {}).map(([k, v]) => `<li>${esc(k)}: fetched ${when(v.fetched_at)}${v.source_updated_at ? `, published ${when(v.source_updated_at)}` : ""}</li>`).join("");
   el.innerHTML = `<section class="card about"><h2>How this works</h2><p>Every number on the page is our projection, built from free data and fitted on what has actually scored. Each view leads with the decision; details open in place. News is outside the app: check it before each lock.</p><p>Later weeks count 92% next week falling to 85% five weeks out, because players miss games (2021–26). A defence counts in full. A player already priced for an absence keeps his return curve.</p><p>Under a player, game script, matchup, injuries around him, weather and a QB change each show their effect on this week's number in percent: green helps by 3% or more, red costs 3% or more, orange is smaller either way. Injuries around him names the teammates out.</p></section>`
-    + model + bench + notes
+    + model + bench + faCheck + notes
     + `<section class="card about" id="sources"><h2>Data last refreshed</h2>${src ? `<ul class="sources">${src}</ul>` : `<p class="empty">No source times in this build.</p>`}<p class="legend">Built ${when(b.generated_at) || "–"} SAST.</p></section>`;
 }
 
