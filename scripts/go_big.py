@@ -231,22 +231,25 @@ def rate_text(pos: str) -> str:
             f"{round(100 * r['held'])}% of the time; {round(100 * r['season'])}% became season-long starters.")
 
 
-def bid_text(pr: dict | None, faab_left: float, starts: bool, free: bool) -> tuple[str, int | None, int | None]:
-    """(words, bid, chase). Each number once."""
+def bid_text(pr: dict | None, faab_left: float, bid: int | None, starts: bool, free: bool) -> tuple[str, int | None]:
+    """(words, chase) for the band. bid: his Best adds bid after the Go big rule (bid_value.go_big_bid), or
+    None when he doesn't start for me now or isn't worth a bid to my goals. Each number appears once."""
     if free:
-        return "Free to add now", None, None
+        return "Free to add now", None
     if pr is None:
-        return "Too few claims like this here to price him", None, None
-    b, c = capped(pr, faab_left)
-    if not starts:
-        return (f"Goes for about ${pr['bid']}; he wouldn't start for you now", None, None)
-    if b <= 0:
-        return "No FAAB left to bid", 0, None
-    allin = b < pr["bid"]
-    txt = f"Bid ${b}" + (" (all your FAAB)" if allin else "")
-    if c > b:
-        txt += f"; ${c} if others chase"
-    return txt, b, (c if c > b else None)
+        return "Too few claims like this here to price him", None
+    if bid is None:
+        why = "he wouldn't start for you now" if not starts else "not worth a bid to your season now"
+        return f"Goes for about ${pr['bid']}; {why}", None
+    cap = int(math.floor(max(0.0, faab_left or 0.0)))
+    if bid <= 0:
+        return "No FAAB left to bid", None
+    chase = min(max(pr["chase"], pr["bid"]), cap)
+    txt = f"Bid ${bid}" + (" (all your FAAB)" if bid >= cap and bid < pr["bid"] else "")
+    if chase > bid:
+        txt += f"; ${chase} if others chase"
+        return txt, chase
+    return txt, None
 
 
 def basis_text(pr: dict | None, pos: str) -> str | None:
@@ -263,12 +266,14 @@ def basis_text(pr: dict | None, pos: str) -> str | None:
 # ---------------------------------------------------------------------------
 def find(free_agents: list[dict], week_values: list[tuple], counts: dict[str, float],
          earlier: dict[tuple, int], season: int, prices: dict[str, dict | None], faab_left: float,
-         targets: dict[str, dict] | None = None) -> list[dict]:
-    """This week's Go big rows, best rank first.
+         targets: dict[str, dict] | None = None, bid_of=None) -> list[dict]:
+    """This week's Go big rows, RBs first.
     free_agents: [{"player_id", "name", "pos", "team", "games", "mates", "spikes", "availability"}] (RB/WR/TE
     free agents; anything else is ignored); week_values: [(pid, pos, value)] for every player this week (the
-    cut is among all players, rostered or not); earlier: first_weeks of this season's earlier weeks (and any
-    other); prices: {group: price()}; targets: {pid: his Best adds row} (starts-for-me and the drop)."""
+    cut is among all players, rostered or not); earlier: first_weeks of this season's earlier weeks; prices:
+    {group: price()}; targets: {pid: his Best adds row} (whether he starts for me now, and the drop);
+    bid_of(pid, price to win) -> his Best adds bid after the Go big rule, or None (waivers.go_big_rows: it
+    applies bid_value.go_big_bid to his row). Without bid_of, a starter-now row bids the capped price."""
     rk = ranks(week_values, counts)
     out = []
     for fa in free_agents:
@@ -276,11 +281,13 @@ def find(free_agents: list[dict], week_values: list[tuple], counts: dict[str, fl
         if pos not in POSITIONS or pid not in rk or (season, pid) in earlier:
             continue
         row = (targets or {}).get(pid) or {}
-        imp = row.get("importance") or {}
-        starts = imp.get("class") == "starter now"
+        starts = (row.get("importance") or {}).get("class") == "starter now"
         free = ((fa.get("availability") or row.get("availability") or {}).get("status") == "free_agent")
         pr = prices.get(GROUP[pos])
-        words, bid, chase = bid_text(pr, faab_left, starts, free)
+        bid = None
+        if pr is not None and starts and not free:
+            bid = bid_of(pid, pr["bid"]) if bid_of is not None else capped(pr, faab_left)[0]
+        words, chase = bid_text(pr, faab_left, bid, starts, free)
         out.append({
             "player_id": pid, "name": fa.get("name"), "pos": pos, "team": fa.get("team"), "rank": rk[pid],
             "why": reason(pos, rk[pid], fa.get("games"), fa.get("mates"), fa.get("spikes")),

@@ -375,6 +375,28 @@ def suggest_bid(value: float, market: dict, faab_left: float, cls: str, need: bo
         + (f" · winning may take ${target:.0f}" if capped else ""))
 
 
+GO_BIG_HOW = "go big: this league's price to win"
+
+
+def go_big_bid(imp: dict | None, price_bid: int | None, faab_left: float) -> dict | None:
+    """The importance block with its bid raised to the price to win (scripts/go_big.py; owner, 13 Dec 2026:
+    "a price to win, and bids allowed to reach that price"), or None when nothing changes. Only a Go big
+    player who starts for me now ("starter now") and is worth $1+ to my goals (value_dollars: the week
+    weights already carry a playoff or eliminated state, so a team with nothing left to play for keeps its
+    $0) is raised; never above my FAAB, never lowered. Every other bid stays as suggest_bid set it."""
+    if not imp or price_bid is None or imp.get("class") != "starter now":
+        return None
+    if imp.get("verdict") in ("free agent", "skip") or (imp.get("value_dollars") or 0) < 1:
+        return None
+    target = int(min(price_bid, math.floor(max(0.0, faab_left))))
+    if target <= (imp.get("suggested") or 0):
+        return None
+    import re
+    why = re.sub(r"bid \$\d+( \([^)]*\))?( · winning may take \$\d+)?", f"bid ${target} ({GO_BIG_HOW})",
+                 imp.get("why") or "", count=1)
+    return {**imp, "suggested": target, "verdict": "go big", "why": why, "go_big": True}
+
+
 def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[str], current: int,
                faab_left: float, market: dict, playoff_prob: float | None = None, weeks: list[int] | None = None,
                future_pts: float = 0.0, future_signal: bool = False, hot: bool = False,
