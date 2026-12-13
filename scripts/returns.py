@@ -101,6 +101,18 @@ RULED_OUT = ("Out", "Doubtful")
 # Status-table categories that are an injury listing (absence evidence).
 INJURY_CATEGORIES = (AV.QUESTIONABLE, AV.DOUBTFUL, AV.OUT, AV.LONG_TERM)
 
+
+def listing(status) -> str | None:
+    """A status as an absence state reads it, from the one status table: "Out", "Doubtful" or
+    "Questionable" (the injury report's terms: "OUT", "out" and a game-day inactive "INA" are
+    Out), "IR" for a reserve list or not with the team, None for no listing.
+    A string the table doesn't know is None here, not questionable as elsewhere: it is no injury
+    evidence (absence: "Personal" is a non-injury absence), so it never sets or moves a state
+    (reports/helpers_wave2.md: the shared rule would move a return curve, so this site keeps it)."""
+    if not AV.known(status) or AV.is_healthy(status):
+        return None
+    return "IR" if AV.is_long_term(status) else AV.report_status(status)
+
 # Hurt in the game just played (Dec 2026, reports/returns.md, "Hurt in the game just played"). A
 # live board between a player's game and the coming week's final injury report: he played his
 # team's latest game and Sleeper now calls him Out or Doubtful (an injury, not a reserve list). That
@@ -281,14 +293,12 @@ def absence(games: list[dict], rep: Reports, gsis: str | None, name: str, team: 
     while served < m and rep.get(gsis, name, team, missed[served]["week"], before) is None:
         served += 1
     latest = rep.get(gsis, name, team, missed[0]["week"], before)
-    status = "IR" if latest is None else (latest[0] or "None")
-    if status not in ("Out", "Doubtful", "Questionable", "IR"):
-        status = "None"
+    status = "IR" if latest is None else (listing(latest[0]) or "None")
     confirmed = AV.is_long_term(live_status)
     if confirmed:
         status = "IR"
-    elif live_status in ("Out", "Doubtful", "Questionable") and status != "IR":
-        status = live_status
+    elif listing(live_status) and status != "IR":
+        status = listing(live_status)
     body = next((lst[1] for _, lst in listings if lst and is_injury(lst[1])), None) or (
         live_body if live_status else None)
     return {"missed": m, "status": status, "ir_served": served if status == "IR" else 0, "ir_confirmed": confirmed,
@@ -330,30 +340,30 @@ def ruled_out_state(last: dict, rep: Reports, gsis: str | None, name: str, team:
     live_status, live_body = AV.norm((live or {}).get("status")), (live or {}).get("body")
     if live_body and not is_injury(live_body):
         live_status = None  # e.g. Sleeper "Out (Coach's Decision)": not an injury
-    listed = now[0] if now else None
+    listed = listing(now[0]) if now else None
     # Ruled long-term by the words (status.ruled_long_term: a surgery, a reserve list, the season,
     # weeks): a ruling, never a status left over from the game, so never HURT. A reserve list or
     # the season is priced as a reserve-list player (IR, 0 served, confirmed); a surgery or weeks
     # keeps his status's curve (Out|0 by position and body part).
     lt = AV.ruled_long_term(*((live_status, live_body, (live or {}).get("notes")) if live_status else ()),
                             *((now[0], now[1]) if now else ()))
-    confirmed = AV.is_long_term(live_status) or (lt == AV.LONG_TERM and (live_status in RULED_OUT or listed in RULED_OUT))
+    confirmed = AV.is_long_term(live_status) or (lt == AV.LONG_TERM and (listing(live_status) in RULED_OUT or listed in RULED_OUT))
     prev = rep.get(gsis, name, team, last["week"], before)   # hurt in a game he had been listed for
     body = (now[1] if now else None) or (live_body if live_status else None) or (
         prev[1] if prev and is_injury(prev[1]) else None)
     if confirmed:
         status = "IR"
-    elif pending and not listed and not lt and live_status in RULED_OUT and (served or HurtServed()).flags(pos, body_group(body)):
+    elif pending and not (now and now[0]) and not lt and listing(live_status) in RULED_OUT and (served or HurtServed()).flags(pos, body_group(body)):
         status = HURT
     else:
-        status = next((s for s in ("Out", "Doubtful", "Questionable") if s in (listed, live_status)), None)
+        status = next((s for s in ("Out", "Doubtful", "Questionable") if s in (listed, listing(live_status))), None)
         if status not in ruled_out:
             return None
     out = {"missed": 0, "status": status, "ir_served": 0, "ir_confirmed": confirmed,
            "body": body_group(body), "body_text": body, "pos": pos, "team": team,
            "last_played": last["week"], "spell_start": before, "missed_weeks": []}
     if status == HURT:
-        out["live_status"] = live_status     # today's reading: the curve his unserved weeks keep
+        out["live_status"] = listing(live_status)     # today's reading: the curve his unserved weeks keep
         out["hurt_served"] = (served or HurtServed()).flags(pos, out["body"])
     return out
 

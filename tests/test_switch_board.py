@@ -867,8 +867,9 @@ class SecondWaveAsksTheTable(unittest.TestCase):
     def test_status_class_is_the_tables_long_term(self):
         import waivers as WV
         for s in list(AV.STATUS) + ["sus", "OUT", None, "Something new"]:
-            n = AV.norm(s)                       # any letter case: "OUT" reads as Out
-            want = "IR" if AV.is_long_term(s) else (n if n in ("Out", "Doubtful") else None)
+            # Any letter case: "OUT" reads as Out; and by the table's category, so a game-day
+            # inactive (INA) is Out too (reports/helpers_wave2.md).
+            want = "IR" if AV.is_long_term(s) else {AV.OUT: "Out", AV.DOUBTFUL: "Doubtful"}.get(AV.category(s))
             self.assertEqual(WV.status_class(s), want, s)
 
     def test_trade_lineup_points_is_the_old_fill(self):
