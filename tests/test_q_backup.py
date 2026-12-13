@@ -84,7 +84,8 @@ class TestDoubtRows(unittest.TestCase):
         self.assertNotIn(f"{round(r['rate'] * 100)}%", r["history"])
         out = board(players(lead="Out"))["B"]
         self.assertIsNone(out["rate_label"])
-        html = open(os.path.join(os.path.dirname(__file__), "..", "index.html"), encoding="utf-8").read()
+        with open(os.path.join(os.path.dirname(__file__), "..", "index.html"), encoding="utf-8") as f:
+            html = f.read()
         self.assertIn('esc(x.rate_label || "hit")', html)
 
     def test_no_fourth_backup(self):
