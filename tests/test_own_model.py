@@ -1987,10 +1987,6 @@ class PlayerEffect(unittest.TestCase):
                 self.assertGreater(len(res.resid[pos]), 50)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 @NEEDS_NUMPY
 class RanksBackExportPath(unittest.TestCase):
     """research_ranks_back.served reads the RB stack's export from the path it is given (review of 8 Dec
@@ -2016,3 +2012,7 @@ class RanksBackExportPath(unittest.TestCase):
                     RB.served(F, np.zeros(3))
             finally:
                 RB.RB_EXPORT = saved
+
+
+if __name__ == "__main__":
+    unittest.main()
