@@ -772,3 +772,5 @@ The old line, in full:
 - **Wrap:** result hero, then **Week N player review** (`wrap.review`, N = the reviewed week: expected vs actual by stat group with the reason for the miss), lineup calls, scenarios, model-check folds.
 
   - **WR:** the average of a median regression and boosted trees, with a walk-forward median shift, for every WR number; no ranks (+2.37% vs own_model, z 9.5).
+
+- **Keepers** (from 2027): two a team, at most two seasons in a row (follows him across teams). Cost: the round before the one he was drafted or kept in (survives drops and pickups); undrafted round 7; first-rounders can't be kept; without his round's pick he can't be kept unless I trade it back. Never K or DEF. "Keep nobody" is valid. (d: League › Keepers)

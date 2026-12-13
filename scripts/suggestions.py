@@ -873,6 +873,9 @@ def waivers_plan(b: dict) -> list[dict]:
     for s in steps[:2]:
         add = (s.get("add") or {}).get("name")
         drop = (s.get("drop") or {}).get("name")
+        # A player whose recent points lean on kick and punt returns says so in the line (ret_note.py;
+        # owner, 13 Dec 2026: "it should be stated concisely that it's for/with return yards").
+        an = short(add) + (" (return yards)" if (s.get("add") or {}).get("ret_note") else "")
         ids = [(s.get("add") or {}).get("id"), (s.get("drop") or {}).get("id")]
         imp = s.get("importance") or {}
         now = s.get("kind") == "now"
@@ -889,7 +892,7 @@ def waivers_plan(b: dict) -> list[dict]:
             # A claim for a later run: his kickoff this week doesn't change it (no deadline).
             run = (st.get("run_sast") or "next week's").split(" ")
             day = " ".join(run[:3]) if len(run) >= 3 else st.get("run_sast")
-            out.append(item(f"Claim {short(add)} in {day}'s run, drop {short(drop)} then",
+            out.append(item(f"Claim {an} in {day}'s run, drop {short(drop)} then",
                             f"Dropping {short(drop)} now costs {abs(st['pts_now']):.1f} pts this week "
                             f"({100 * st['win_now']:+.1f}% to win); {short(add)} wouldn't start until later. "
                             f"About {round(100 * (st.get('p_taken') or 0))}% he's claimed first, under the "
@@ -903,18 +906,18 @@ def waivers_plan(b: dict) -> list[dict]:
         if now and later_only and not on_bye(b, s):
             # A free agent valued from a later week who isn't on bye: his game has kicked off (helps_this_week),
             # so he is a claim at the next run, never "Add now".
-            text = f"Claim {short(add)} at the next run, drop {short(drop)}" if drop else f"Claim {short(add)} at the next run"
+            text = f"Claim {an} at the next run, drop {short(drop)}" if drop else f"Claim {an} at the next run"
         elif now:
-            text = f"Add {short(add)} now, drop {short(drop)}" if drop else f"Add {short(add)} now"
+            text = f"Add {an} now, drop {short(drop)}" if drop else f"Add {an} now"
         else:
-            text = (f"Claim {short(add)} for ${s.get('bid', 0):g}, drop {short(drop)}" if drop
-                    else f"Claim {short(add)} for ${s.get('bid', 0):g}")
+            text = (f"Claim {an} for ${s.get('bid', 0):g}, drop {short(drop)}" if drop
+                    else f"Claim {an} for ${s.get('bid', 0):g}")
         # Once his game has kicked off he can't play for me this week: a this-week-only move goes, and
         # a move valued on later weeks is a claim at the next run, said without this week's numbers.
         later = None
         if not one and not later_only:
-            later_text = text if not now else (f"Claim {short(add)} at the next run, drop {short(drop)}" if drop
-                                               else f"Claim {short(add)} at the next run")
+            later_text = text if not now else (f"Claim {an} at the next run, drop {short(drop)}" if drop
+                                               else f"Claim {an} at the next run")
             later_why = (f"His game has kicked off, so he helps from next week: {s['gain_ros']:+.1f} a week"
                          f"{f' over {short(drop)}' if drop else ''} rest of season")
             if not now and num(s.get("likely")) is not None:

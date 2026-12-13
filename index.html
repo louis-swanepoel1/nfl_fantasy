@@ -1947,6 +1947,10 @@ function keepMark(k) {
   if (!k.keepable) return "";
   return `Keeps rd ${k.round}${isNum(k.value) ? ` · ${plus(k.value)}` : ""}`;
 }
+// Return yards (scripts/ret_note.py, owner 13 Dec 2026): a suggested player whose recent points lean on kick and punt
+// returns says so, in a chip beside his name and one sentence when his row opens. Display only; no number.
+const retChip = x => x && x.ret_note ? chip("Return yards", "warn ret") : "";
+const retLine = x => x && x.ret_note ? `<div class="meta retx">A good part of his recent points came from kick and punt returns.</div>` : "";
 const keepChip = k => k && k.keepable && k.value > 0 ? chip(esc(keepMark(k)), "good") : "";
 // A keeper's prospect basis without an old board's expert dynasty rank ("dynasty WR47").
 const keepBasis = t => String(t || "").replace(/,?\s*dynasty [A-Z]{1,3}\d+/gi, "");
@@ -2006,7 +2010,7 @@ function addsCard(w) {
     const played = r.gone || x.this_week_played === true;     // the build's clock or the viewer's
     const tiles = [played ? ["–", "Kicked off"] : [n1(wkDoubt && isNum(x.this_week_healthy) ? x.this_week_healthy : x.this_week) + (wkDoubt ? AST : ""), "This week"], [n1(x.ros), "Rest of season/wk"]].concat(r.kdef ? [] : [[n1(x.playoff_avg), "Playoff avg"]].concat(x.pos === "QB" ? [] : [[pct(x.share_l4), "Target share L4"]]));
     return `<details class="row rank" data-pid="${esc(r.id)}"><summary><span class="rk">${i + 1}</span>
-        <span class="who"><span class="nm"><span class="n">${esc(r.name)}</span>${x.injury ? chip(esc(x.injury), "warn") : ""}${x.replacement ? chip("Injury fill-in", "warn") : ""}${keepChip(x.keeper)}</span>
+        <span class="who"><span class="nm"><span class="n">${esc(r.name)}</span>${x.injury ? chip(esc(x.injury), "warn") : ""}${x.replacement ? chip("Injury fill-in", "warn") : ""}${retChip(x)}${keepChip(x.keeper)}</span>
           <span class="meta">${esc(r.pos)} ${esc(r.team || "")} · <b style="color:var(--good)">${plus(r.gain)}${r.unit}</b> · ${esc(r.run)}</span></span>
         <span class="addbox"><b>${r.run === "free now" && !(r.bid > 0) ? "Free" : money(r.bid ?? 0)}</b><small>${esc(d.label)}</small></span></summary>
       <div class="rowbody">
@@ -2019,6 +2023,7 @@ function addsCard(w) {
         ${impLine(x.importance, x.bid, !!(x.importance && d.why && d.why === x.importance.why), r.gone)}
         ${keepLine(x.keeper)}
         ${x.bye || (x.playoff_opps || []).length ? `<div class="meta">Bye ${x.bye ? "W" + esc(x.bye) : "taken"}${strip ? "" : ` · playoffs ${(x.playoff_opps || []).map(o => `W${esc(o.week)} ${esc(o.opp ?? "BYE")}`).join(", ")}`}</div>` : ""}
+        ${retLine(x)}
         ${(x.notes || []).map(n => `<div class="flag info">${esc(n)}</div>`).join("")}
         ${x.replacement ? `<div class="flag medium">Injury replacement: a teammate at his position is out. This league has paid far more than usual for these (e.g. $46, $52); the bid guide can't see that coming.</div>` : ""}
         ${x.news_url ? `<a class="btn" href="${esc(x.news_url)}" target="_blank" rel="noopener">News for ${esc(r.name)} ↗</a>` : ""}</div></details>`;
@@ -2031,13 +2036,14 @@ function addsCard(w) {
 
 const spikeRow = x => `
     <details class="row noslot" data-pid="${esc(x.player_id)}"><summary>
-      <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${x.is_target ? chip("Top add", "acc") : ""}${keepChip(x.keeper)}</span>
+      <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${x.is_target ? chip("Top add", "acc") : ""}${retChip(x)}${keepChip(x.keeper)}</span>
         <span class="meta">${esc(x.team || "")}</span></span>
       <span class="pts"><span class="chev"></span></span></summary>
       <div class="rowbody">${x.why ? `<div class="meta spwhy">${esc(x.why)}</div>` : ""}
         <div class="meta spsigns">${(x.codes || []).length} sign${(x.codes || []).length === 1 ? "" : "s"} · ${isNum(x.rate) ? `${esc(x.rate_label || "hit")} ${Math.round(x.rate * 100)}%` : "market buzz"}</div>
         <ul class="tt-why">${(x.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul>
         ${x.history ? `<div class="meta" style="margin-top:4px">${esc(x.history)}</div>` : ""}
+        ${retLine(x)}
         ${keepLine(x.keeper)}
         ${(() => { const played = hasPlayed(x, x.player_id), fw = played && isNum(x.value_from) && isNum(x.value_from_week); const first = played ? (fw ? `<div class="tile"><b>${n1(x.value_from)}</b><span>From Week ${esc(x.value_from_week)}</span></div>` : "") : `<div class="tile"><b>${n1(x.this_week)}</b><span>This week</span></div>`;
           return `<div class="tiles ${first ? "t3" : "t2"}">${first}`; })()}<div class="tile"><b>${n1(x.ros)}</b><span>Rest of season/wk</span></div>
@@ -2070,12 +2076,13 @@ function stashCard(w) {
     const po = IN_BRACKET ? (isNum(d.title_cost) || isNum(d.last_cost) ? (bo.length ? bo.join(", ") : "no change to your title or last-place odds") : "")
       : isNum(d.playoff_cost) ? (Math.abs(d.playoff_cost) < 0.005 ? "no change to your playoff odds" : `playoff odds ${d.playoff_cost > 0 ? "−" : "+"}${(Math.abs(d.playoff_cost) * 100).toFixed(1)}%`) : "";
     return `<details class="row noslot" data-pid="${esc(x.id)}"><summary>
-      <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}</span>
+      <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${retChip(x)}</span>
         <span class="meta">${esc(x.team || "FA")} · ${esc(x.line || "")} · ${dropTxt(x)}</span></span>
       <span class="pts"><span class="chev"></span></span></summary>
       <div class="rowbody">
         <div class="tiles t3"><div class="tile"><b>${pct(x.p_worth)}</b><span>Beats the pick</span></div><div class="tile"><b>${n1(x.adds)}</b><span>Adds to keepers</span></div><div class="tile"><b>${isNum(x.proj_pts) ? Math.round(x.proj_pts) : "–"}</b><span>Proj Wk 1–14</span></div></div>
         <div class="meta">${kindTxt}</div>
+        ${retLine(x)}
         <div class="meta">${esc(x.why || "")} · ${n1(x.ppg)} pts a game in ${esc(x.games ?? 0)} games${isNum(x.games) && x.games < 4 ? " (few games: a shaky projection)" : ""}</div>
         ${x.basis ? `<div class="meta">${esc(keepBasis(x.basis))}</div>` : ""}
         ${x.drop ? `<div class="meta">Drop ${esc(d.name)}: ${n1(d.ros_cost)} lineup pts this season${po ? `, ${po}` : ""}.</div>` : `<div class="meta">${KS.open_spots ? "You have an open roster spot: no drop needed." : "No bench player can go without hurting your lineup."}</div>`}</div></details>`;
@@ -2116,7 +2123,7 @@ function planCard(P, w) {
     const now = free && !gone;
     const gains = [isNum(s.gain_week) && !gone ? `${plus(s.gain_week)} this week` : "", isNum(s.gain_ros) ? `${plus(s.gain_ros)}/wk rest of season` : ""].filter(Boolean).join(" · ");
     return `<li class="plan-step${s.fallback_of != null ? " fallback" : ""}"><span class="ord">${esc(s.order ?? "")}</span>
-      <div style="min-width:0"><div class="act">${now ? "Add" : "Claim"} ${esc(add.name || "?")}${now ? " now" : ""} <span class="meta">${esc(add.pos || "")} ${esc(add.team || "")}</span></div>
+      <div style="min-width:0"><div class="act">${now ? "Add" : "Claim"} ${esc(add.name || "?")}${now ? " now" : ""} <span class="meta">${esc(add.pos || "")} ${esc(add.team || "")}</span>${retChip(add)}</div>
         <div class="meta">${s.drop ? `drop <span class="drop">${esc(s.drop.name)}</span> ${esc(s.drop.pos || "")}` : "no drop needed"}</div>
         ${gains ? `<div class="meta tn">${gains}</div>` : ""}
         <div class="chips">${s.fallback_of != null ? chip(`Fallback for #${esc(s.fallback_of)}`, "acc") : ""}${s.if ? chip(esc(s.if), "warn") : ""}</div>
@@ -2146,7 +2153,7 @@ function movesFallback(w) {
   const t = (w.targets || [])[0];
   const adv = [["Defense", w.defense], ["Kicker", w.kicker]].filter(([, k]) => k).flatMap(([lab, k]) => (k.advice || []).filter(a => a.kind !== "hold" && !streamStale(a, lab === "Kicker" ? "K" : "DEF")).map(a => ({ ...a, lab })));
   const items = [];
-  if (t) items.push(`<div class="item"><b>Add ${esc(t.name)}</b> <span class="meta">${esc(t.pos)} ${esc(t.team)}</span>, drop <span class="drop">${esc(t.drop?.name || "?")}</span>
+  if (t) items.push(`<div class="item"><b>Add ${esc(t.name)}</b> <span class="meta">${esc(t.pos)} ${esc(t.team)}</span>${retChip(t)}, drop <span class="drop">${esc(t.drop?.name || "?")}</span>
       <div class="meta tn">${plus(t.gain)}/wk rest of season${t.bid ? ` · bid ${money(t.bid.suggested)} (likely ${money(t.bid.likely)})` : ""}${t.availability?.status === "free_agent" && !koGone(t.availability.kickoff_utc) ? " · free agent now" : ""}</div></div>`);
   for (const a of adv) items.push(`<div class="item"><span class="badge">${a.lab === "Kicker" ? "K" : "DEF"}</span> ${esc(a.text)}</div>`);
   const t0 = w.timing || {};
@@ -2228,13 +2235,13 @@ function renderWaivers(w, b) {
   // Second look: our usage model rates him over the drop, the blended model doesn't (waivers.second_look).
   const sl = w.second_look || [];
   const second = sl.length ? fold("Second look", `${sl.length} the models disagree on`, sl.map(x =>
-    `<div class="item"><b>${esc(x.name)}</b> <span class="meta">${esc(x.pos)} ${esc(x.team)}</span>${x.returned ? ' <span class="chip">back from injury</span>' : ""}
+    `<div class="item"><b>${esc(x.name)}</b> <span class="meta">${esc(x.pos)} ${esc(x.team)}</span>${x.returned ? ' <span class="chip">back from injury</span>' : ""}${retChip(x)}
       <div class="meta">Usage model <b>${n1(x.usage_ros)}</b>/wk · blended ${n1(x.blended_ros)}/wk${isNum(x.carry_share) && x.carry_share > 0.05 ? ` · ${Math.round(x.carry_share * 100)}% of carries` : ""}</div>
       <div class="meta">On usage: ${x.usage_gain > 0 ? "+" : ""}${n1(x.usage_gain)}/wk over ${esc(x.drop)}${x.bid ? ` · bid ${money(x.bid.suggested)}` : ""}</div>${keepLine(x.keeper)}</div>`).join("")) : "";
   note("Waivers", "Second look: players our usage model (his role over his last four healthy games × team volume) rates above your weakest bench player while the full blend doesn't. In testing, the blend under-projects players back from an absence by about 1.3 points.");
   // My starters in doubt, one line at the end of Waivers (waivers.questionable_line; owner, 11 Dec 2026):
   // a starter in doubt is no waiver need, so this line, not a row, speaks to him.
-  const ql = w.questionable_line ? `<p class="meta" id="questionable">${esc(w.questionable_line)}</p>` : "";
+  const ql = w.questionable_line ? `<p class="meta" id="questionable">${esc(w.questionable_line)}${w.questionable_add && w.questionable_add.ret_note ? ` ${esc(w.questionable_add.name || "That add")}'s recent points lean on return yards.` : ""}</p>` : "";
   el.innerHTML = addsCard(w) + moves + spikesCard(w) + stashCard(w) + second + demoted + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + drops + league + sched + ql;
 }
 
@@ -2770,7 +2777,7 @@ function renderAbout(b) {
   // Benchmark check (scripts/fa_check.py): the free agents Sleeper projects highest, and whether our list has them.
   // Names and reasons only, no Sleeper number; How this works only.
   const fa = (b.waivers && b.waivers.fa_check) || [];
-  const faCheck = fa.length ? `<details class="card fold about" id="fa-check"><summary><h2>Free agents Sleeper projects highest at FLEX this week</h2><span class="fsum"></span></summary><div class="fbody"><ul>${fa.map(r => `<li><b>${esc(r.name)}</b> ${esc(r.pos)}${r.team ? " " + esc(r.team) : ""}: ${r.ours_listed ? "on your list" : esc(r.reason || "not listed")}</li>`).join("")}</ul></div></details>` : "";
+  const faCheck = fa.length ? `<details class="card fold about" id="fa-check"><summary><h2>Free agents Sleeper projects highest at FLEX this week</h2><span class="fsum"></span></summary><div class="fbody"><ul>${fa.map(r => `<li><b>${esc(r.name)}</b> ${esc(r.pos)}${r.team ? " " + esc(r.team) : ""}${retChip(r)}: ${r.ours_listed ? "on your list" : esc(r.reason || "not listed")}</li>`).join("")}</ul></div></details>` : "";
   // The model card says what goes in, in words: never a factor's weight or points (owner, 5 Dec 2026).
   const model = `<section class="card about" id="model"><h2>How players are ranked</h2><p>Every projection comes from our model, fitted on every player-game since 2020 with this season counting most: his role and usage, his team's expected volume from the betting lines, his quarterback, the matchup, injuries around him and the weather. The weight each input gets is ours and isn't shown. Our model has two parts: the <b>Base model</b>, one formula per position, ranks QBs, kickers and defences; the <b>Blend model</b>, several models combined with the Base model among them, ranks running backs, receivers and tight ends, and falls back to the Base model if a live input looks wrong.</p></section>`;
   const T = b.trades || {};
