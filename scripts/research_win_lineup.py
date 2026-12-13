@@ -39,7 +39,7 @@ import win_lineup as WL  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 WEEKS = {2023: range(2, 15), 2024: range(2, 15), 2025: range(2, 15), 2026: range(2, 14)}
-N_CHOOSE, N_EVAL = 2000, 6000
+N_CHOOSE, N_EVAL = 5000, 10000
 SEED_A, SEED_B = 11, 29
 THRESHOLDS = (0.0, 0.005, 0.01, 0.02, 0.03)
 PRIMARY = 0.01
@@ -133,7 +133,7 @@ def run(season: int, weeks=None) -> list[dict]:
             for s in ("A", "B"):
                 bar = WL.median_bar([set_tot[s][r] for r in others]) if median_game else None
                 res[s] = (set_tot[s][opp_m["roster_id"]], bar)
-            pick = WL.choose(slots, pool, value, draws["A"], *res["A"])
+            pick = WL.choose(slots, pool, value, draws["A"], *res["A"], min_gain=0.0)
             base_ids = [i for i in pick["base_ids"] if i]
             win_ids = [i for i in pick["ids"] if i]
             # Simulated win points on the independent seed.
