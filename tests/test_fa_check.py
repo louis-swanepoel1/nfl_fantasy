@@ -53,6 +53,13 @@ class Explain(unittest.TestCase):
         f["ours"] = 12.0
         self.assertEqual(F.explain(f), "S is only Questionable")
 
+    def test_waivers_own_gain_wins_over_the_position_floor(self):
+        # the page pairs him with its own drop (any position); its gain decides, not my weakest at his position
+        f = fact("1", "A", 12.0, ros=1.0, ours=12.0, gain=2.5)
+        self.assertNotEqual(F.explain(f), F.REASONS["no_gain"])
+        f = fact("1", "A", 12.0, ros=20.0, ours=12.0, gain=-0.4)
+        self.assertEqual(F.explain(f), F.REASONS["no_gain"])
+
     def test_top_five_by_sleeper_and_no_number_in_a_row(self):
         facts = [fact(str(i), f"P{i}", float(i)) for i in range(1, 9)]
         r = F.rows(facts, set())

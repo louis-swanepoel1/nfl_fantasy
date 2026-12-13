@@ -1940,6 +1940,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             warnings.append(f"QB-change alert unavailable ({type(e).__name__}: {e})")
     if wv:
         wv.pop("_fa_pool", None)
+        wv.pop("_fa_gain", None)
     for p in players:
         p.pop("_ko", None)
     for sw in swaps:

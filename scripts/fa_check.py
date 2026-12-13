@@ -41,7 +41,11 @@ def explain(f: dict) -> str | None:
     if f.get("in_pool") is False:     # waivers.build never ranked him: nothing below applies
         return REASONS["unvalued"] if f.get("ours") is None else REASONS["unranked"]
     ros, drop = f.get("ros"), f.get("drop_ros")
-    if ros is not None and drop is not None and ros <= drop:
+    if f.get("gain") is not None:          # the Waivers page's own pairing with its drop
+        no_gain = f["gain"] <= 0
+    else:                                   # not ranked there: same-position floor
+        no_gain = ros is not None and drop is not None and ros <= drop
+    if no_gain:
         return REASONS["no_gain"]
     ours, slp = f.get("ours"), f.get("sleeper")
     if ours is not None and slp is not None and slp - ours >= LOWER_BY:
@@ -109,6 +113,7 @@ def gather(ctx, inp, players: list[dict], wv: dict, now) -> list[dict]:
     tx, tm = inp.waiver["transactions"], wv.get("timing") or {}
     owned |= W.recent_drops(tx, inp.roster_id, wk, now)   # not available to me: no flip-flopping (rule 8)
     pool = {str(r["player_id"]): r for r in wv.get("_fa_pool") or []}
+    gains = wv.get("_fa_gain") or {}
     mv = getattr(ctx, "matrix_values", None) or {}
     mine = {}
     for p in players:
@@ -139,6 +144,7 @@ def gather(ctx, inp, players: list[dict], wv: dict, now) -> list[dict]:
         facts.append({"pid": pid, "name": W.player_name(pid, sp), "pos": pos, "team": team,
                       "sleeper": m["sleeper"], "ours": ours, "cant_play": cant, "starter_q": starter_q,
                       "ros": (pool.get(pid) or {}).get("ros"), "drop_ros": mine.get(pos),
+                      "gain": gains.get(pid),
                       "in_pool": (pid in pool) if pool else None})
     return facts
 
