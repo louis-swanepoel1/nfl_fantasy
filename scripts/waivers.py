@@ -527,10 +527,10 @@ def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int, thi
         # ros is our own model's weeks (Ctx.skill_ros_live), the return curve the volume model's: apply
         # the return's effect on each week (adjusted / unadjusted volume weeks) to our weeks.
         weekly = {}
-        for w, v in ros["weekly"].items():
-            x = ret.ctx.skill_week(prof, int(w))
+        for w, v in wk_items(ros["weekly"]):
+            x = ret.ctx.skill_week(prof, w)
             base = x["exp_pts"] * k if x else None
-            a = adj["weekly"].get(int(w), adj["weekly"].get(w))
+            a = wk_get(adj["weekly"], w)
             weekly[w] = None if v is None or a is None else round(v * a / base, 1) if base else a
         out.update({**ret.ctx.ros(weekly), "weekly": weekly, "later": ros["later"]})
     if adj.get("own"):
@@ -593,11 +593,11 @@ def status_class(status: str | None, body: str | None = None) -> str | None:
     curve was measured on injuries only, so his later weeks count in full. A reserve list or a
     suspension counts 0 whatever the reason."""
     import returns
-    status = AV.norm(status)          # "OUT", "out" -> "Out"
     if AV.is_long_term(status):
         return "IR"
-    if status not in ("Out", "Doubtful"):
+    if AV.category(status) not in (AV.OUT, AV.DOUBTFUL):
         return None
+    status = AV.report_status(status)     # "OUT", "out", "INA" -> "Out"
     return None if body and not returns.is_injury(body) else status
 
 
@@ -679,7 +679,7 @@ def absent_ros(ctx: Ctx, ros: dict, status: str | None, wk: int, this_week: floa
     by each week (p_back, as returns.py's curve does) and his weeks before the rule."""
     if not ros.get("weekly") or ros.get("p_back"):
         return None
-    raw = {int(w): v for w, v in ros["weekly"].items()}
+    raw = dict(wk_items(ros["weekly"]))
     curve = curve if status_class(status, body) in ("Out", "Doubtful") else None
     weekly = absent_weeks(raw, status, wk, body=body, from_next=from_next, curve=curve)
     if weekly is None:
@@ -724,7 +724,7 @@ def unhooked_week(ros: dict, status: str | None, wk: int) -> float | None:
     chance, never saw him). Today's reading of that game: his week x the chance by status alone
     (absent_share game 0: about 0 for Out or Doubtful), as the lineup and bids count him. None on
     a bye (no game this week)."""
-    v = {int(w): x for w, x in (ros.get("weekly") or {}).items()}.get(wk)
+    v = wk_get(ros.get("weekly"), wk)
     return None if v is None else round(v * absent_share(status, 0), 2)
 
 
@@ -912,7 +912,7 @@ def absence_ros(ctx: Ctx, ret, pid: str, sp: dict, ros: dict | None, wk: int, st
                 rule["hurt"] = hurt
     if rule is None:
         return ros
-    weekly = {int(w): v for w, v in out["weekly"].items()}
+    weekly = dict(wk_items(out["weekly"]))
     if this_week is not None and weekly.get(wk) is not None:
         weekly[wk] = round(this_week, 2)
     out = {**out, **Ctx.ros(ctx, weekly), "weekly": weekly, "before_returns": ros.get("value"), "absence_rule": rule}
@@ -920,7 +920,7 @@ def absence_ros(ctx: Ctx, ret, pid: str, sp: dict, ros: dict | None, wk: int, st
     import delivery as DL
     out["before_delivered"] = (DL.deliver(ros, pos, wk, lambda w: Ctx.ros(ctx, w)) or ros).get("value")
     if out.get("p_back"):
-        out["p_back"] = {int(w): v for w, v in out["p_back"].items()}
+        out["p_back"] = dict(wk_items(out["p_back"]))
     return out
 
 
@@ -1028,7 +1028,7 @@ def lineup_entry(p: dict, wk: int, byes: dict) -> dict:
     ros = p.get("ros") or {}
     # "If he plays" weeks (sim_weeks): the simulation draws the missed games itself (bid_value._hazard
     # is 1 - the delivery factor), so delivered weeks would count them twice. Absence-priced: as priced.
-    rw = {int(w): v for w, v in sim_weeks(ros).items()}
+    rw = dict(wk_items(sim_weeks(ros)))
     tb = byes.get(p.get("team"), set())
     flat = next((v for v in (p.get("mean_pts"), p.get("healthy_pts"), p.get("exp_pts"), ros.get("value")) if v), 0.0)
 
@@ -1107,13 +1107,12 @@ def qb_target(ctx: Ctx, inp, pid: str, sp: dict, ret, wk: int) -> tuple | None:
     ros = ros_priced(ctx, inp, pid, sp, ret)
     if not ros or not ros.get("weekly") or not ros.get("value"):
         return None
-    import weekkeys as WKK
     m = (getattr(ctx, "matrix_values", None) or {}).get(pid)
     t = ((ctx.live_values(pid, team)[0] if getattr(ctx, "live_values", None) else None) or m) if m else None
     if t:
         this = {"exp_pts": t["value"], "healthy": this_week_healthy(t), "p_play": t.get("p_play")}
     else:
-        v = WKK.wk_get(ros["weekly"], wk)
+        v = wk_get(ros["weekly"], wk)
         this = None if v is None else {"exp_pts": v, "healthy": None, "p_play": None}
     rnote = (ros.get("absence_rule") or {}).get("note")
     prof = {"pos": "QB", "team": team, "role": None}
@@ -1137,7 +1136,7 @@ def sim_weeks(ros: dict | None) -> dict:
 def cand_entry(pid: str, pos: str, this_week: float | None, weekly: dict, wk: int) -> dict:
     out = {}
     for w in range(wk, LAST_REG_WEEK + 1):
-        v = weekly.get(w, weekly.get(str(w)))
+        v = wk_get(weekly, w)
         out[w] = (this_week or 0.0) if (w == wk and v is not None) else v
     return {"id": pid, "pos": pos, "weekly": out}
 
@@ -1251,7 +1250,6 @@ class DropCost:
     def __init__(self, slots, cards: list[dict], wk: int, floors: dict | None = None,
                  this_week: dict | None = None, locked=(), keeper: dict | None = None,
                  weights: dict | None = None):
-        import weekkeys as WKK
         self.slots = list(slots)
         self.keeper = dict(keeper or {})      # {id: keeper_loss}: a drop row's own keeper_loss wins
         self.wk = wk
@@ -1264,20 +1262,20 @@ class DropCost:
         self.locked = set(locked)
         self.floors = {}
         for w in self.all_weeks:
-            f = {pos: (WKK.wk_get(v, w) if isinstance(v, dict) else v) for pos, v in (floors or {}).items()}
+            f = {pos: (wk_get(v, w) if isinstance(v, dict) else v) for pos, v in (floors or {}).items()}
             f = {pos: v for pos, v in f.items() if v}
             self.floors[w] = LU.slot_floors(self.slots, f) if f else None
         self.pos = {p["id"]: p["pos"] for p in cards}
         self.val = {}
         for p in cards:
             wkly = (p.get("ros") or {}).get("weekly") or {}
-            vals = {w: WKK.wk_get(wkly, w) for w in self.weeks}
+            vals = {w: wk_get(wkly, w) for w in self.weeks}
             # A later week the absence rule chance-scaled (ros.p_back, 0 < p < 1): our model judges
             # whether he plays (owner, 11 Dec 2026; review S2). At PLAYS_P or more he counts at his
             # if-plays number, under it the week is a hole. A certain absence (p 0) stays a hole.
             back = (p.get("ros") or {}).get("p_back") or {}
             for w in self.weeks:
-                pb = WKK.wk_get(back, w)
+                pb = wk_get(back, w)
                 if vals.get(w) is not None and pb is not None and 0 < pb < 1:
                     vals[w] = later_if_plays(vals[w], pb)
             if this_week is not None:
@@ -1312,7 +1310,7 @@ class DropCost:
             return self._loss[ck]
         aw = None
         if add is not None:
-            aw = (add[0], {int(w): v for w, v in (add[1] or {}).items() if v is not None})
+            aw = (add[0], {w: v for w, v in wk_items(add[1]) if v is not None})
         out = 0.0
         for w in (self.all_weeks if now else self.weeks):
             gone = None if (w == self.wk and pid in self.locked) else pid
@@ -1329,7 +1327,7 @@ class DropCost:
         unweighted: loss() week by week, for pricing a drop in playoff odds (stakes.week_values)."""
         aw = None
         if add is not None:
-            aw = (add[0], {int(w): v for w, v in (add[1] or {}).items() if v is not None})
+            aw = (add[0], {w: v for w, v in wk_items(add[1]) if v is not None})
         out = {}
         for w in self.weeks:
             if pid not in self.lineups[w] and (aw is None or not aw[1].get(w)):
@@ -1370,10 +1368,9 @@ class DropCost:
 def weekly_floors(weeklies: list[dict], weeks) -> dict[int, float]:
     """{week: the REPL_RANK-th best value that week} over free agents' weekly values (fewer than
     REPL_RANK playing that week: the last one): DropCost's floor at one position."""
-    import weekkeys as WKK
     out = {}
     for w in weeks:
-        vals = sorted((v for x in weeklies if (v := WKK.wk_get(x, w)) is not None), reverse=True)
+        vals = sorted((v for x in weeklies if (v := wk_get(x, w)) is not None), reverse=True)
         if vals:
             out[w] = vals[min(REPL_RANK, len(vals)) - 1]
     return out
@@ -1537,15 +1534,14 @@ def price_stashes(board: dict) -> None:
     if not ks:
         return
     wv = stakes.week_values(board) if board.get("league_odds") else {}
-    import weekkeys as WKK
     for r in ks.get("rows") or []:
         lw = r.pop("_loss_weeks", None)
         if r.get("drop") is None or not wv:
             continue
-        r["drop"]["playoff_cost"] = round(sum(v * (WKK.wk_get(wv, w) or {}).get("playoff", 0.0) for w, v in (lw or {}).items()), 4)
-        r["drop"]["title_cost"] = round(sum(v * (WKK.wk_get(wv, w) or {}).get("title", 0.0) for w, v in (lw or {}).items()), 4)
+        r["drop"]["playoff_cost"] = round(sum(v * (wk_get(wv, w) or {}).get("playoff", 0.0) for w, v in (lw or {}).items()), 4)
+        r["drop"]["title_cost"] = round(sum(v * (wk_get(wv, w) or {}).get("title", 0.0) for w, v in (lw or {}).items()), 4)
         # Playoff weeks (the bracket block): the toilet bowl's stake, odds of not finishing last lost.
-        r["drop"]["last_cost"] = round(sum(v * (WKK.wk_get(wv, w) or {}).get("last", 0.0) for w, v in (lw or {}).items()), 4)
+        r["drop"]["last_cost"] = round(sum(v * (wk_get(wv, w) or {}).get("last", 0.0) for w, v in (lw or {}).items()), 4)
     # The gate's cost: playoff odds in the regular season; in the playoff weeks (playoff odds are
     # settled) the title and last-place odds the drop loses.
     bracket_mode = bool((board.get("league_odds") or {}).get("bracket"))
@@ -1666,7 +1662,7 @@ def questionable_line(doubts: list[dict], free_agents: list[dict], now=None, tm:
             bits.append(f"+{more} more")
         if not bits:
             return None
-        head = "Questionable" if ds and all(AV.norm(d.get("status")) == "Questionable" for d in ds) else "In doubt"
+        head = "Questionable" if ds and all(AV.is_questionable(d.get("status")) for d in ds) else "In doubt"
         return f"{head}: " + ", ".join(bits)
     rest = [d for d in rows if not (add and d is add[0])]
     lead = f"{nm(add[0]['name'])} {model.to_play(add[0]['p_play'])}: {nm(add[1]['name'])} is the best add before his game" \
@@ -2071,7 +2067,7 @@ def qb_margin_weeks(dc: "DropCost", add: tuple, first: int) -> set[int] | None:
     if any(s_ != "QB" for s_ in dc.slots if "QB" in LU.eligible(s_)):
         return None
     weeks = [w for w in dc.all_weeks if w >= first]
-    aw = {int(w): v for w, v in (add[1] or {}).items() if v is not None}
+    aw = {w: v for w, v in wk_items(add[1]) if v is not None}
     mine = sorted(i for i, p in dc.pos.items() if p == "QB")
     if not mine:
         return set(weeks)
@@ -2368,7 +2364,7 @@ def kdef_ros_live(ctx: Ctx, pid: str, weekly: dict, wk: int) -> dict:
     from matrix import scale
     m = (getattr(ctx, "matrix_values", None) or {}).get(pid)
     nv = (getattr(ctx, "next_values", None) or {}).get(pid)
-    weekly = {int(w): v for w, v in weekly.items()}
+    weekly = dict(wk_items(weekly))
     ref = m if weekly.get(wk) is not None else nv   # no game this week: the matrix has no row for him
     if ref:
         k = scale(ref["base"], ref.get("mean", ref["healthy"]))
@@ -2408,11 +2404,10 @@ def spare_kdef(ctx: Ctx, players: list[dict], wk: int) -> list[dict]:
             continue
         mine.sort(key=lambda p: -p["ros"]["value"])
         kept = mine[0]
-        kw = {int(w): v for w, v in kept["ros"]["weekly"].items()}
+        kw = dict(wk_items(kept["ros"]["weekly"]))
         for sp_ in mine[1:]:
             weekly = {}
-            for w, v in sp_["ros"]["weekly"].items():
-                w = int(w)
+            for w, v in wk_items(sp_["ros"]["weekly"]):
                 if v is None:
                     weekly[w] = None
                     continue
@@ -2695,7 +2690,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     dead_wks = {w for w, v in wts.items() if v <= 0} if isinstance(p_po, dict) else set()
 
     def weighted(g: dict) -> float:
-        return sum(wts.get(int(w), 0.0) * v for w, v in g.items())
+        return sum(wts.get(w, 0.0) * v for w, v in wk_items(g))
 
     def span(first: int, last: int = LAST_REG_WEEK) -> float:
         return sum(v for w, v in wts.items() if first <= w <= last)
@@ -2762,7 +2757,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         wkly = r.get("weekly_over_kept") or r.get("weekly")
         if first <= wk or not wkly:
             return r["value"]
-        later = {int(w): v for w, v in wkly.items() if int(w) >= first}
+        later = {w: v for w, v in wk_items(wkly) if w >= first}
         return ctx.ros(later)["value"] if later else r["value"]
 
     _kdef_pools = {}
