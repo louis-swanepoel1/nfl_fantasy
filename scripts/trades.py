@@ -53,6 +53,7 @@ import gameclock as GC
 import keepers as KP
 import lineup as LU
 import status as AV
+from weekkeys import wk_get, wk_items
 
 ROOT = Path(__file__).resolve().parent.parent
 REPORT_PATH = ROOT / "reports" / "trades.json"
@@ -156,7 +157,7 @@ class League:
         self.P = u["players"]
         for x in self.P.values():   # JSON round trips turn int keys into strings
             if isinstance(x.get("weekly"), dict) and any(isinstance(w, str) for w in x["weekly"]):
-                x["weekly"] = {int(w): v for w, v in x["weekly"].items()}
+                x["weekly"] = dict(wk_items(x["weekly"]))
         self.R = {int(k): v for k, v in u["rosters"].items()}
         for r in self.R.values():
             r["picks"] = {int(k): v for k, v in (r.get("picks") or {}).items()}
@@ -622,7 +623,7 @@ def ros_weekly(ctx, inp, pid: str, sp: dict, ret=None, delivered: set | None = N
         return {}
     pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
     this, _, _ = ctx.live_values(pid, MD.nflverse_team(sp.get("team") or (pid if pos == "DEF" else None)))
-    weekly = {int(w): v for w, v in ros["weekly"].items()}
+    weekly = dict(wk_items(ros["weekly"]))
     if this and weekly.get(wk) is not None:
         weekly[wk] = _mean(this) * this.get("p_play", 1.0)
     if delivered is not None and "delivery" in ros:
@@ -969,7 +970,7 @@ def score_history(hist: dict, week_points: dict, season: int) -> list[dict]:
         pred, act = [], []
         for pid, vals in snap["values"].items():
             pw = vals[3] if len(vals) > 3 else None
-            got = [v for w, v in (week_points.get(pid) or {}).items() if int(w) >= wk]
+            got = [v for w, v in wk_items(week_points.get(pid)) if w >= wk]
             if pw is None or not got:
                 continue
             pred.append(pw)
@@ -1000,7 +1001,7 @@ def team_context(ctx, inp, pid: str, L: League) -> dict:
                       "implied": round(total / 2 + spread / 2, 1) if spread is not None and total is not None else None,
                       "lines": "estimated" if proxy else "book",
                       "matchup": round(ctx.matchups.factor(g["opp"], pos), 2) if pos in ("RB", "WR", "TE") else None,
-                      "proj": x["weekly"].get(w)})
+                      "proj": wk_get(x["weekly"], w)})
     out = {"team": team, "schedule": sched}
     ts = (getattr(ctx, "team_state", None) or {}).get(team)
     if ts:
