@@ -1263,7 +1263,7 @@ def bracket_odds_item(b: dict, L: dict, me: dict) -> list[dict]:
     odds in the toilet bowl, and what this week's game does to them (playoff_swing)."""
     sw = next((s for s in L.get("playoff_swing") or [] if s.get("week") == b.get("week")), None)
     title, last = me.get("title_prob") or 0.0, me.get("last_prob") or 0.0
-    if me.get("bracket") == "winners":
+    if me.get("bracket") == "winners" and title > 0:
         text = f"Title odds {pct(title)}"
         key, a, z = "title", "title_if_win", "title_if_lose"
     elif me.get("bracket") == "losers" and last > 0:

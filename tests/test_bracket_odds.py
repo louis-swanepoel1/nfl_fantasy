@@ -367,5 +367,27 @@ def board(res, team, week=15):
                             "playoff_swing": res["views"][team], "playoff_week_start": 15, "median_game": True}}
 
 
+class LeagueSuggestion(unittest.TestCase):
+    """suggestions.bracket_odds_item: a winners-bracket team out of the title race (a round-1 loser in the
+    5th-place game) has nothing at stake, like a toilet-bowl team that escaped: never "Title odds 0%"."""
+
+    def item_for(self, team, week):
+        import suggestions
+        r = run(after_round1(), week=week)
+        b = board(r, team, week)
+        return suggestions.league_odds(b)[0]
+
+    def test_title_race_over_is_settled(self):
+        it = self.item_for(5, 16)                 # lost round 1: the 5th-place game, title 0
+        self.assertIn("settled", it["text"])
+        self.assertNotIn("Title odds", it["text"])
+
+    def test_title_race_still_open(self):
+        self.assertTrue(self.item_for(3, 16)["text"].startswith("Title odds"))
+
+    def test_toilet_escapee_is_settled(self):
+        self.assertIn("settled", self.item_for(10, 16)["text"])
+
+
 if __name__ == "__main__":
     unittest.main()
