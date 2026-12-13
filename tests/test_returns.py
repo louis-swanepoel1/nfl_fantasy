@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 import fixtures  # noqa: E402
 import returns as R  # noqa: E402
+import status as AV  # noqa: E402
 from model import Ctx, Data, build_board, player_games  # noqa: E402
 
 TEAM = "TTT"
@@ -901,6 +902,47 @@ class TestWaiversWiring(unittest.TestCase):
         lima0 = next(t for t in plain["waivers"]["targets"] if t["name"] == "Free Lima")
         self.assertIsNone(lima0["ros_before_returns"])
         self.assertAlmostEqual(lima0["ros"], lima["ros_before_returns"], places=1)
+
+
+class TestStatusTable(unittest.TestCase):
+    """Absence states read statuses through the one status table (returns.listing; second wave,
+    reports/helpers_wave2.md), with one documented exception: a string the table doesn't know is
+    no injury evidence here, so it never sets or moves a state (the shared rule, questionable,
+    would move a return curve)."""
+
+    def setUp(self):
+        self.d = _season(USAGE, INJ)
+
+    def state(self, before, injuries, live=None):
+        games = player_games(self.d, "A", "A", TEAM, before)
+        return R.absence(games, R.Reports(injuries), "A", "A", TEAM, before, "RB", live)
+
+    def test_listing(self):
+        want = {AV.OUT: "Out", AV.DOUBTFUL: "Doubtful", AV.QUESTIONABLE: "Questionable",
+                AV.LONG_TERM: "IR", AV.NOT_WITH_TEAM: "IR", AV.HEALTHY: None}
+        for s, cat in AV.STATUS.items():
+            for form in (s, s.lower(), f"{s} (Knee)"):
+                self.assertEqual(R.listing(form), want[cat], form)
+        for s in ("Day-To-Day", "Personal", "", None):
+            self.assertIsNone(R.listing(s), s)
+
+    def test_a_game_day_inactive_reads_as_out(self):
+        """The table files INA (nflverse's game-day inactive) as out this week: the same state as Out."""
+        for before, inj in ((7, INJ), (6, [])):        # a game missed; no game missed yet
+            want = self.state(before, inj, {"status": "Out", "body": "Ankle"})
+            self.assertIsNotNone(want)
+            self.assertEqual(self.state(before, inj, {"status": "INA", "body": "Ankle"}), want, before)
+
+    def test_report_status_in_any_letter_case(self):
+        want = self.state(7, INJ)
+        self.assertEqual(want["status"], "Out")
+        self.assertEqual(self.state(7, [_inj("A", 6, "OUT")]), want)
+
+    def test_an_unknown_live_string_never_moves_a_state(self):
+        for before, inj in ((7, INJ), (6, INJ[:0] + [_inj("A", 6, "Doubtful")])):
+            want = self.state(before, inj)
+            self.assertIsNotNone(want)
+            self.assertEqual(self.state(before, inj, {"status": "Day-To-Day", "body": "Ankle"}), want, before)
 
 
 if __name__ == "__main__":

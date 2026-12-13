@@ -143,5 +143,109 @@ class OneBidSentence(unittest.TestCase):
         src = (_P(__file__).resolve().parents[1] / "scripts" / "waivers.py").read_text()
         self.assertEqual(_re.findall(r"Worth \$\{[^}]*\}[^\"]{0,12} to you", src), [])
 
+# ---------------------------------------------------------------------------
+# One method per quantity, second wave (reports/helpers_wave2.md): waivers reads week-keyed dicts
+# through weekkeys, statuses through the status table and slots from the league's roster_positions.
+# ---------------------------------------------------------------------------
+def _str_keys(d):
+    return {str(k): v for k, v in d.items()}
+
+
+class WaveTwoWeekKeys(unittest.TestCase):
+    """The same answer on the in-memory board (int weeks) and its JSON round trip (str weeks)."""
+    WEEKLY = {12: 10.0, 13: None, 14: 8.0, 15: 12.0, 16: 9.0, 17: 11.0}
+
+    def test_cand_entry(self):
+        self.assertEqual(waivers.cand_entry("p", "WR", 7.0, _str_keys(self.WEEKLY), 12),
+                         waivers.cand_entry("p", "WR", 7.0, self.WEEKLY, 12))
+        self.assertEqual(waivers.cand_entry("p", "WR", 7.0, _str_keys(self.WEEKLY), 12)["weekly"][15], 12.0)
+
+    def test_unhooked_week(self):
+        for wk in (12, 13, 14):
+            self.assertEqual(waivers.unhooked_week({"weekly": _str_keys(self.WEEKLY)}, None, wk),
+                             waivers.unhooked_week({"weekly": self.WEEKLY}, None, wk), wk)
+        self.assertEqual(waivers.unhooked_week({"weekly": _str_keys(self.WEEKLY)}, None, 14), 8.0)
+
+    def test_drop_cost_reads_a_pickup_with_str_weeks(self):
+        cards = [{"id": "a", "pos": "WR", "ros": {"weekly": {w: 9.0 for w in range(12, 18)}}},
+                 {"id": "b", "pos": "WR", "ros": {"weekly": _str_keys({w: 7.0 for w in range(12, 18)})}}]
+        dc = waivers.DropCost(["WR", "WR"], cards, 12)
+        add = {w: 8.0 for w in range(13, 18)}
+        want = dc.loss("b", ("WR", add))
+        self.assertLess(want, 0)                                    # the pickup beats b every week
+        self.assertEqual(dc.loss("b", ("WR", _str_keys(add))), want)
+        self.assertEqual(dc.weekly_loss("b", ("WR", _str_keys(add))), dc.weekly_loss("b", ("WR", add)))
+
+    def test_no_week_key_copies_left(self):
+        """No `{int(w): ...}`, `str(w)` or private weekkeys import in waivers.py, trades.py or
+        returns.py: read week-keyed dicts with weekkeys.wk_get / wk_items."""
+        import re
+        for name in ("waivers.py", "trades.py", "returns.py"):
+            text = (ROOT / "scripts" / name).read_text()
+            hits = [ln.strip() for ln in text.splitlines()
+                    if re.search(r"\bint\(w\)|\bstr\((w|wk|week)\)|import weekkeys as", ln)]
+            self.assertEqual(hits, [], name)
+
+
+class WaveTwoStatuses(unittest.TestCase):
+    def test_no_status_list_or_slot_table_of_their_own(self):
+        """waivers.py, trades.py and returns.py keep no copy of the old status lists or slot tables,
+        and import the shared modules by the one convention (inventory 5.0)."""
+        import re
+        legacy = re.compile(r"SOFT_OUT|UNAVAILABLE|OUT_STATUSES|LONG_OUT|SEASON_OUT|LIVE_IR|SLEEPER_OUT|WEEK_OUT|"
+                            r"SLOT_ELIGIBLE|\bELIG\b|FLEX_SLOTS|DEFAULT_SLOTS|LINEUP_MIN")
+        for name in ("waivers.py", "trades.py", "returns.py"):
+            text = (ROOT / "scripts" / name).read_text()
+            self.assertEqual([ln.strip() for ln in text.splitlines() if legacy.search(ln)], [], name)
+            self.assertIn("import status as AV\n", text, name)
+            self.assertIsNone(re.search(r"^\s*(import (status|lineup)\s*$|from (status|lineup) import)", text, re.M), name)
+        self.assertFalse(hasattr(model, "UNAVAILABLE") or hasattr(model, "SLOT_ELIGIBLE"))
+
+    def test_status_class_follows_the_table(self):
+        """waivers.status_class asks the status table: every string in it, in any letter case and
+        with a reason in brackets, gets its category's curve. A string nobody listed counts as
+        questionable: not ruled out, so no curve."""
+        want = {AV.OUT: "Out", AV.DOUBTFUL: "Doubtful", AV.LONG_TERM: "IR", AV.NOT_WITH_TEAM: "IR",
+                AV.QUESTIONABLE: None, AV.HEALTHY: None}
+        for s, cat in AV.STATUS.items():
+            for form in (s, s.upper(), f"{s} (Ankle)"):
+                self.assertEqual(waivers.status_class(form), want[cat], form)
+        self.assertIsNone(waivers.status_class("Day-To-Day"))
+        self.assertIsNone(waivers.status_class(None))
+        self.assertIsNone(waivers.status_class("Out", "Coach's Decision"))      # not an injury
+        self.assertEqual(waivers.status_class("Sus", "Personal"), "IR")         # a suspension counts whatever
+
+    def test_questionable_heading_reads_the_table(self):
+        """"Questionable:" when every starter named is questionable by the table (a listing nobody
+        named included, CLAUDE.md's one status rule), else "In doubt:"."""
+        def line(*sts):
+            ds = [{"name": f"Player{i}", "p_play": 0.8, "status": st, "fits": ["WR"], "kickoff": None, "cover": 0.0}
+                  for i, st in enumerate(sts)]
+            return waivers.questionable_line(ds, [])
+        self.assertTrue(line("Questionable", "QUESTIONABLE").startswith("Questionable:"))
+        self.assertTrue(line("Questionable", "Day-To-Day").startswith("Questionable:"))
+        self.assertTrue(line("Questionable", None).startswith("In doubt:"))
+        self.assertTrue(line("Doubtful").startswith("In doubt:"))
+
+
+class WaveTwoSlots(unittest.TestCase):
+    """DropCost fills the slots it is given (the league's roster_positions, read live), never a
+    shape of its own."""
+
+    def test_two_te_slots(self):
+        cards = [{"id": t, "pos": "TE", "ros": {"weekly": {w: v for w in range(12, 18)}}}
+                 for t, v in (("t1", 9.0), ("t2", 6.0))]
+        one = waivers.DropCost(["TE", "FLEX"], cards, 12)
+        two = waivers.DropCost(["TE", "TE"], cards, 12)
+        self.assertEqual(one.starts("t2"), two.starts("t2"))
+        self.assertEqual(waivers.DropCost(["TE", "WR"], cards, 12).starts("t2"), [])
+
+    def test_superflex_starts_a_second_qb(self):
+        cards = [{"id": q, "pos": "QB", "ros": {"weekly": {w: v for w in range(12, 18)}}}
+                 for q, v in (("q1", 20.0), ("q2", 15.0))]
+        self.assertEqual(waivers.DropCost(["QB", "SUPER_FLEX"], cards, 12).starts("q2"), list(range(13, 18)))
+        self.assertEqual(waivers.DropCost(["QB", "FLEX"], cards, 12).starts("q2"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

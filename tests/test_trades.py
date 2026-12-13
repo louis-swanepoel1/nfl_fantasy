@@ -794,5 +794,38 @@ class KeeperCount(unittest.TestCase):
         self.assertEqual(build()["keeper_market"]["sellers"], [])              # nobody has three
 
 
+class WaveTwo(unittest.TestCase):
+    """One method per quantity, second wave (reports/helpers_wave2.md)."""
+
+    def test_json_round_trip_gives_the_same_league(self):
+        """Week keys read through weekkeys: the universe read back from JSON (str weeks, rosters,
+        rounds) values every roster and player as the in-memory one does."""
+        a, b = T.League(universe()), T.League(json.loads(json.dumps(universe())))
+        for rid in a.R:
+            ros = frozenset(a.R[rid]["players"])
+            self.assertAlmostEqual(a.lineup_value(rid, ros), b.lineup_value(rid, ros), places=9)
+        for pid in a.P:
+            self.assertAlmostEqual(a.ros_value(pid), b.ros_value(pid), places=9)
+            self.assertEqual(b.P[pid]["weekly"], a.P[pid]["weekly"])
+
+    def test_score_history_reads_str_weeks(self):
+        hist = {"weeks": {"2026-12": {"values": {f"p{i}": [0, 0, 0, 10.0 + i] for i in range(12)}}}}
+        wp = {f"p{i}": {11: 3.0, 12: 9.0 + i, 13: 11.0 + i} for i in range(12)}
+        want = T.score_history(hist, wp, 2026)
+        self.assertEqual(len(want), 1)
+        self.assertEqual(T.score_history(hist, {p: {str(w): v for w, v in d.items()} for p, d in wp.items()}, 2026), want)
+
+    def test_lineup_points_follow_the_leagues_slots(self):
+        """trades.lineup_points fills the slots the league lists (read live: lineup.starting_slots),
+        so a SUPER_FLEX starts a second QB and two TE slots start two TEs."""
+        repl = {"QB": 10.0, "RB": 7.0, "WR": 7.0, "TE": 5.0}
+        qbs = [("QB", 20.0), ("QB", 15.0)]
+        self.assertEqual(T.lineup_points(qbs, ["QB", "SUPER_FLEX"], repl), 35.0)
+        self.assertEqual(T.lineup_points(qbs, ["QB", "FLEX"], repl), 27.0)
+        tes = [("TE", 9.0), ("TE", 6.0)]
+        self.assertEqual(T.lineup_points(tes, ["TE", "TE"], repl), 15.0)
+        self.assertEqual(T.lineup_points(tes, ["TE", "WR"], repl), 16.0)
+
+
 if __name__ == "__main__":
     unittest.main()
