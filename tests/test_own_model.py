@@ -1746,15 +1746,40 @@ class FitMode(unittest.TestCase):
         one.model("TE")
         self.assertTrue(one.warnings[0].startswith("TE uses the mean fit"))
         # the earlier-fit case: one line per number of weeks, each reason once
-        f._fit_notes.update(DEF=("earlier", 11), WR=("earlier", 11), K=("earlier", 10))
+        rk = lambda p: (p, any(n in OM.NEEDS for n in OM.FEATURES.get(p, [])))    # the fit model(p) makes
+        f._fit_notes.update({rk("DEF"): ("earlier", 11), rk("WR"): ("earlier", 11), rk("K"): ("earlier", 10)})
         w = f.warnings
         self.assertEqual(len(w), 3)
         self.assertIn("RB and TE use the mean fit + median shift", w[0])
         self.assertTrue(w[1].startswith("WR and DEF use the median fit of 11 weeks (this build has"))
         self.assertTrue(w[2].startswith("K uses the median fit of 10 weeks"))
-        f._fit_notes.update({p: ("fallback", "the median fit could not be solved") for p in OM.POSITIONS})
+        f._fit_notes.update({rk(p): ("fallback", "the median fit could not be solved") for p in OM.POSITIONS})
         self.assertEqual(len(f.warnings), 1)
         self.assertLessEqual(max(len(x) for x in f.warnings), 140)
+
+    def test_fit_notes_keyed_by_fit(self):
+        """Two median fits per position with NEEDS inputs (ranked and rank-free): one fit's note
+        never overwrites the other's, and a position whose two fits agree is named once."""
+        self.mode(RB="median", WR="median", TE="median")
+        pos = next(p for p in ("RB", "WR", "TE") if any(n in OM.NEEDS for n in OM.FEATURES[p]))
+        f = OM.OwnModels(self.train, 2025, fast=True)
+        f.model(pos), f.model(pos, without_needs=True)
+        self.assertEqual(set(f._fit_notes), {(pos, True), (pos, False)})
+        self.assertEqual(f.warnings, [f"{pos} uses the mean fit + median shift on this build "
+                                      "(no cached median fit on a fast build)."])
+        # different notes: both kept, each fit named
+        f._fit_notes[(pos, False)] = ("earlier", 7)
+        self.assertEqual(f._fit_notes[(pos, True)][0], "fallback")
+        w = f.warnings
+        self.assertEqual(len(w), 2, w)
+        self.assertTrue(w[0].startswith(f"{pos} (with ranks) uses the mean fit"), w)
+        self.assertTrue(w[1].startswith(f"{pos} (rank-free) uses the median fit of 7 weeks"), w)
+        # a position with no NEEDS input has one note key whatever the caller asked
+        plain = next(p for p in OM.POSITIONS if OM.FEATURES.get(p) and not any(n in OM.NEEDS for n in OM.FEATURES[p]))
+        self.mode(**{plain: "median"})
+        g = OM.OwnModels(self.train, 2025, fast=True)
+        g.model(plain), g.model(plain, without_needs=True)
+        self.assertTrue(set(g._fit_notes) <= {(plain, False)}, g._fit_notes)
 
     def test_one_model_per_position(self):
         """Since the ranks left (5 Dec 2026) a median position has one model, the median fit, on every row."""
