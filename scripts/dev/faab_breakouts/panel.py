@@ -8,7 +8,8 @@ Before week w (features), only games strictly before (season, w):
   own        our own model's value if he plays, rolling origin (own_walk.py); val = own x p_play
   trig       scripts/spikes.triggers on his games this season (snap step-up, usage step-up, a core
              teammate out, new QB); mates out = group teammates with spikes.MATE_SHARE of the last four
-             team games whose row this week is expected out (status.expected_out) or who have no row
+             team games whose row this week is expected out (status.expected_out), who have no row, or
+             who are on a reserve list on that week's nflverse roster (mate_long)
   lg_*       his last game: points, snap share, target share, share of RB carries, opportunities
   pre_*      the mean of the (up to 3) games before it, this season
   lg_role    his last game was a starter's workload (as n4_role below); pre_role_n of the 3 before it
@@ -26,7 +27,7 @@ After (outcomes), his team's games from week w on:
   ros_start, ros_games, ros_par   startable games / team games / points over the cut, w..17
 """
 from __future__ import annotations
-import gzip, json, math, sys
+import csv, gzip, json, math, sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -69,6 +70,16 @@ def main():
         v.sort(reverse=True)
         cut[k] = v[USABLE[k[2]] - 1] if len(v) >= USABLE[k[2]] else 0.0
     game_at = {g: dict(gs) for g, gs in hist.games.items()}
+    # nflverse weekly rosters: on a reserve list that week (IR, PUP, NFI, suspended). A placement is public
+    # when it is made, before the game, like the week's injury report; game-day inactives (INA) are not read.
+    reserve = set()
+    for s_ in range(2021, 2027):
+        fp = ROOT / ".cache" / f"roster_weekly_{s_}.csv"
+        if fp.exists():
+            with fp.open(newline="") as fh:
+                for r_ in csv.DictReader(fh):
+                    if r_.get("game_type", "REG") == "REG" and r_.get("status") not in ("ACT", "INA", "DEV", "CUT", "", None):
+                        reserve.add((s_, int(r_["week"]), r_.get("gsis_id")))
     by_sw = defaultdict(list)
     by_key = {}
     for r in rows:
@@ -125,10 +136,11 @@ def main():
                 mr = by_key.get((s, w, pg))
                 if mr is not None and mr["team"] != team:
                     continue        # moved team: not this group's absence in our rows
-                gone = mr is None or AV.expected_out(mr.get("status")) or (mr.get("p_play") or 0) < 0.5
+                res = (s, w, pg) in reserve
+                gone = mr is None or res or AV.expected_out(mr.get("status")) or (mr.get("p_play") or 0) < 0.5
                 if gone:
-                    mates.append({"name": (mr or {}).get("name") or pg, "share": round(a[key], 3),
-                                  "status": (mr or {}).get("status") or "no row"})
+                    mates.append({"name": (mr or {}).get("name") or pg, "share": round(a[key], 3), "long": res,
+                                  "status": "reserve list" if res else ((mr or {}).get("status") or "no row")})
             c = {"pos": pos, "games": games, "mates_out": mates, "new_qb": "x" if (r.get("om_newqb") or 0) > 0 else None}
             trig = [t["code"] for t in SP.triggers(c)]
             lg = games[0] if games else None
@@ -163,6 +175,7 @@ def main():
                 "mate_share": max((m["share"] for m in mates), default=0.0),
                 "kickoff": r.get("kickoff"),
                 "mate": max(mates, key=lambda m: m["share"])["name"] if mates else None,
+                "mate_long": bool(mates) and max(mates, key=lambda m: m["share"])["long"],
                 "n_games": len(games),
                 "lg_week": lg and lg["week"], "lg_pts": lg and round(lg["pts"], 1), "lg_snap": lg and lg["snap"],
                 "lg_tsh": lg and round(lg["share"], 3), "lg_csh": lg and round(lg["carry_share"], 3), "lg_opp": lg and lg["opp"],

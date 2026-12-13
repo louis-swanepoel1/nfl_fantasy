@@ -1,2 +1,4 @@
 out/*.gz
 out/claims.json
+out/recon.json
+out/real_fa.json

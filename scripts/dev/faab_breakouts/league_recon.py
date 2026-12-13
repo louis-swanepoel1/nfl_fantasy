@@ -144,12 +144,14 @@ def main():
             rec.update({k: r[k] for k in ("own", "val", "sleeper", "recent", "trig", "mate", "mate_share", "lg_pts", "lg_snap", "lg_csh",
                                           "lg_tsh", "lg_opp", "lg_cut", "pre_snap", "pre_csh", "pre_tsh", "pre_pts", "n_games", "rank_ros", "rank_wk", "prev_ros", "rank_pre",
                                           "fa", "rookie", "pick", "yrs", "depth_rank", "esh", "status", "p_play", "n4_start", "n4_role", "n4_par", "ros_start", "ros_role",
-                                          "ros_games", "ros_par", "team")})
+                                          "ros_games", "ros_par", "team", "lg_role", "pre_role_n", "pre_n")})
+            rec.update({k: r.get(k) for k in ("fa_rank", "tm_rank", "tm_fa_rank")})
             rec.update(pos_rank=rank, pos_rank_sleeper=rank_sl, pos_rank_own=rank_own, all_rank=rank_all, pool=len(pool), repl=round(repl[c["pos"]], 2))
         out.append(rec)
     (OUT / "recon.json").write_text(json.dumps(out))
     print(len(out), "RB/WR/TE winning claims;", sum(1 for x in out if "own" in x), "with a panel row")
     # --- the free-agent proxy against the real rosters, Tuesday before each week's first run
+    real_fa_rows = []
     tab = defaultdict(lambda: [0, 0, 0, 0])   # season -> [proxy fa & real fa, proxy fa & rostered, proxy rostered & real fa, both rostered]
     for (s, w), rs in sorted(by_sw.items()):
         if s not in ros:
@@ -158,10 +160,13 @@ def main():
         owned = ros[s].at(first - 2 * 86400 * 1000)
         for x in rs:
             real_fa = x["sid"] not in owned
+            if real_fa:
+                real_fa_rows.append([s, w, x["sid"]])
             tab[s][(0 if real_fa else 1) if x["fa"] else (2 if real_fa else 3)] += 1
     print("free-agent proxy vs real rosters (rows): season, proxy FA & real FA, proxy FA & rostered, proxy rostered & real FA, both rostered")
     for s, v in sorted(tab.items()):
         print(s, v, "proxy-FA precision", round(v[0] / (v[0] + v[1]), 3), "real-FA recall", round(v[0] / (v[0] + v[2]), 3))
+    (OUT / "real_fa.json").write_text(json.dumps(real_fa_rows))
     (OUT / "fa_proxy.json").write_text(json.dumps({str(k): v for k, v in tab.items()}))
 
 
