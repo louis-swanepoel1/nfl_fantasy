@@ -1947,7 +1947,7 @@ function keepMark(k) {
   if (!k.keepable) return "";
   return `Keeps rd ${k.round}${isNum(k.value) ? ` · ${plus(k.value)}` : ""}`;
 }
-// Return yards (scripts/ret_note.py, owner 14 Dec 2026): a suggested player whose recent points lean on kick and punt
+// Return yards (scripts/ret_note.py, owner 13 Dec 2026): a suggested player whose recent points lean on kick and punt
 // returns says so, in a chip beside his name and one sentence when his row opens. Display only; no number.
 const retChip = x => x && x.ret_note ? chip("Return yards", "warn ret") : "";
 const retLine = x => x && x.ret_note ? `<div class="meta retx">A good part of his recent points came from kick and punt returns.</div>` : "";
@@ -2153,7 +2153,7 @@ function movesFallback(w) {
   const t = (w.targets || [])[0];
   const adv = [["Defense", w.defense], ["Kicker", w.kicker]].filter(([, k]) => k).flatMap(([lab, k]) => (k.advice || []).filter(a => a.kind !== "hold" && !streamStale(a, lab === "Kicker" ? "K" : "DEF")).map(a => ({ ...a, lab })));
   const items = [];
-  if (t) items.push(`<div class="item"><b>Add ${esc(t.name)}</b> <span class="meta">${esc(t.pos)} ${esc(t.team)}</span>, drop <span class="drop">${esc(t.drop?.name || "?")}</span>
+  if (t) items.push(`<div class="item"><b>Add ${esc(t.name)}</b> <span class="meta">${esc(t.pos)} ${esc(t.team)}</span>${retChip(t)}, drop <span class="drop">${esc(t.drop?.name || "?")}</span>
       <div class="meta tn">${plus(t.gain)}/wk rest of season${t.bid ? ` · bid ${money(t.bid.suggested)} (likely ${money(t.bid.likely)})` : ""}${t.availability?.status === "free_agent" && !koGone(t.availability.kickoff_utc) ? " · free agent now" : ""}</div></div>`);
   for (const a of adv) items.push(`<div class="item"><span class="badge">${a.lab === "Kicker" ? "K" : "DEF"}</span> ${esc(a.text)}</div>`);
   const t0 = w.timing || {};
@@ -2241,7 +2241,7 @@ function renderWaivers(w, b) {
   note("Waivers", "Second look: players our usage model (his role over his last four healthy games × team volume) rates above your weakest bench player while the full blend doesn't. In testing, the blend under-projects players back from an absence by about 1.3 points.");
   // My starters in doubt, one line at the end of Waivers (waivers.questionable_line; owner, 11 Dec 2026):
   // a starter in doubt is no waiver need, so this line, not a row, speaks to him.
-  const ql = w.questionable_line ? `<p class="meta" id="questionable">${esc(w.questionable_line)}${w.questionable_add && w.questionable_add.ret_note ? " Part of his value is return yards." : ""}</p>` : "";
+  const ql = w.questionable_line ? `<p class="meta" id="questionable">${esc(w.questionable_line)}${w.questionable_add && w.questionable_add.ret_note ? ` ${esc(w.questionable_add.name || "That add")}'s recent points lean on return yards.` : ""}</p>` : "";
   el.innerHTML = addsCard(w) + moves + spikesCard(w) + stashCard(w) + second + demoted + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + drops + league + sched + ql;
 }
 

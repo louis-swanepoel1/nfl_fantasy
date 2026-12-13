@@ -1,4 +1,4 @@
-"""Return-yard note (scripts/ret_note.py, owner 14 Dec 2026): the share of a suggested player's recent points that
+"""Return-yard note (scripts/ret_note.py, owner 13 Dec 2026): the share of a suggested player's recent points that
 came from kick and punt returns, on the league's own scoring. Offline, synthetic. Display only."""
 from __future__ import annotations
 
@@ -103,6 +103,20 @@ class Annotate(unittest.TestCase):
         R.annotate(SimpleNamespace(s=LEAGUE, profile=boom), SimpleNamespace(sleeper_players={"1": {"position": "WR"}}), wv)
         self.assertNotIn("ret_note", wv["targets"][0])
         self.assertIsNone(R.annotate(None, None, None) or None)
+
+
+class Suggestion(unittest.TestCase):
+    def test_the_claim_line_names_return_yards(self):
+        """The suggestion under the Waivers hero is the first place an add is suggested: it says so too."""
+        import suggestions
+
+        def board(rn):
+            return {"week": 14, "generated_at": "2026-12-13T10:00:00Z", "waivers": {"plan": {"steps": [
+                {"order": 1, "add": {"id": "1", "name": "Ret Man", "pos": "WR", "ret_note": rn},
+                 "drop": {"id": "2", "name": "Joe Bench", "pos": "WR"}, "kind": "claim", "bid": 3,
+                 "gain_ros": 1.2, "likely": 2}]}}}
+        self.assertEqual(suggestions.waivers_plan(board(True))[0]["text"], "Claim Man (return yards) for $3, drop Bench")
+        self.assertEqual(suggestions.waivers_plan(board(False))[0]["text"], "Claim Man for $3, drop Bench")
 
 
 if __name__ == "__main__":

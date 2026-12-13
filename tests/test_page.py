@@ -656,7 +656,7 @@ class Page(unittest.TestCase):
             "notext": {"#adds details.row > summary": ["Keeps rd 7"]}})
 
     def test_a_flagged_waiver_row_says_return_yards(self):
-        """Owner, 14 Dec 2026: a suggested player whose points lean on returns says so (ret_note, scripts/ret_note.py):
+        """Owner, 13 Dec 2026: a suggested player whose points lean on returns says so (ret_note, scripts/ret_note.py):
         a chip beside the name on the closed row and one sentence when it opens. An unflagged row shows neither, and a
         board with no flag shows nothing at all."""
         b = self.ret_board()

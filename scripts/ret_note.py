@@ -1,4 +1,4 @@
-"""Return-yard note on suggested waiver players (owner, 14 Dec 2026: "If a player is suggested for a waiver,
+"""Return-yard note on suggested waiver players (owner, 13 Dec 2026: "If a player is suggested for a waiver,
 it should be stated concisely that it's for/with return yards. Users generally don't want that type of
 player so it should be stated.").
 

@@ -1,4 +1,4 @@
-# Return-yard note on suggested waiver players (14 Dec 2026)
+# Return-yard note on suggested waiver players (13 Dec 2026)
 
 Owner: "If a player is suggested for a waiver, it should be stated concisely that it's for/with return yards. Users generally don't want that type of player so it should be stated."
 
@@ -17,7 +17,7 @@ RB/WR/TE four-game windows 2021-26 on this league's scoring, windows averaging 5
 - Requiring returns in 2+ games removes only 31 windows (all one-game return touchdowns, median 1.9 a game); two games or more is a role, one is a fluke.
 
 ## Page
-`index.html`: a small orange chip "Return yards" beside the name (Best adds, Your moves, Players to gamble on, Keeper stashes, Second look, the free-agent check in How this works) and, when a row opens, one sentence: "A good part of his recent points came from kick and punt returns." The Questionable-starter line adds "Part of his value is return yards." No percentage on screen. Chip size and touch targets are the existing ones.
+`index.html`: a small orange chip "Return yards" beside the name (Best adds, Your moves, Players to gamble on, Keeper stashes, Second look, the free-agent check in How this works) and, when a row opens, one sentence: "A good part of his recent points came from kick and punt returns." The Questionable-starter line adds "<name>'s recent points lean on return yards." The claim suggestion under the Waivers hero names him with "(return yards)", e.g. "Claim Smith (return yards) for $3, drop Bench" (`suggestions.waivers_plan`; review, 13 Dec). No percentage on screen. Chip size and touch targets are the existing ones.
 
 ## Tests
 - `tests/test_ret_note.py` (offline): returner, non-returner, small share, league without return scoring, lone return TD, few games and no lines, zero total, every surface marked, a failure leaves the row alone.
