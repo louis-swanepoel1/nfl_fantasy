@@ -222,7 +222,7 @@ def _freeze_league(rec: dict, now: datetime) -> None:
 
 def update_matchups(rec: dict, board: dict, locked: bool) -> None:
     """Every game's pre-kickoff win chance and median-game chance (board.matchup.league_games: all the week's
-    matchups, playoff and consolation games included, from one simulation): the first published version and
+    regular-season matchups, from one simulation; none in playoff weeks, sim.playoff_week): the first published version and
     the last before the week's first lock. Frozen once that lock passes."""
     m = rec.get("matchups")
     if locked:

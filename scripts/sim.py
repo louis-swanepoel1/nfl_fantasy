@@ -889,6 +889,14 @@ def simulate_matchup(mine: list[dict], theirs: list[dict], league: list[list[dic
     return out
 
 
+def playoff_week(settings: dict | None, week) -> bool:
+    """A playoff week (playoff_week_start on, from the league's settings); False when either is unknown."""
+    try:
+        return week is not None and int(week) >= int((settings or {}).get("playoff_week_start") or 99)
+    except (TypeError, ValueError):
+        return False
+
+
 def league_games(totals: list[list[float]], index: dict, pairs: list, n: int) -> list[dict]:
     """Every game's win chance (the first team's) and each side's chance of beating the league median, from
     one simulation's totals (teams' draws in the same weeks). index: {team id: row of totals}."""
@@ -1145,10 +1153,12 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
             ids.append(m.get("roster_id"))
             total += k
     use_league = len(league) >= 4 and len(lost) <= 0.1 * max(total, 1)
-    # Every game this week (regular season, playoff and consolation brackets: Sleeper's matchup_id), from the
+    # Every regular-season game this week (Sleeper's matchup_id pairs), from the
     # same draws: the prediction ledger freezes them for calibration grading (my side: the suggested lineup).
+    # Playoff weeks: none. Sleeper's own playoff matchup_ids hold regular-schedule placeholders until it
+    # processes the bracket, so its pairs aren't the games played (review of the wide ledger, Dec 2026).
     games = {}
-    for m in matchups:
+    for m in matchups if not playoff_week(settings, board.get("week")) else []:
         if m.get("matchup_id") is not None and m.get("roster_id") is not None:
             games.setdefault(m["matchup_id"], []).append(m["roster_id"])
     pairs = [tuple(sorted(v)) for _, v in sorted(games.items(), key=lambda kv: str(kv[0])) if len(v) == 2]

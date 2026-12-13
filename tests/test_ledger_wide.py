@@ -256,6 +256,31 @@ class Matchups(unittest.TestCase):
         self.assertEqual(sorted(games), [(1, 2), (3, 4)])
         self.assertEqual(games[(1, 2)]["a_win_prob"], res["win_prob"])
 
+    def test_no_league_games_from_sleepers_playoff_placeholders(self):
+        """Playoff weeks: Sleeper's matchup_ids are regular-schedule placeholders until it processes the
+        bracket, so no game is recorded from them; the week before still lists every game."""
+        import sim
+        from tests.test_sim import PARAMS
+        P = dict(PARAMS, corr={})
+        sp = {f"x{i}": {"position": "WR", "team": t} for i, t in enumerate(["CHI", "NYJ", "MIA"])}
+        vals = {pid: {"healthy": 10.0 + i, "p_play": 1.0} for i, pid in enumerate(sp)}
+        mu = [{"roster_id": 1, "matchup_id": 1, "starters": ["m1"], "players": ["m1"]},
+              {"roster_id": 2, "matchup_id": 1, "starters": ["x0"], "players": ["x0"]},
+              {"roster_id": 3, "matchup_id": 2, "starters": ["x1"], "players": ["x1"]},
+              {"roster_id": 4, "matchup_id": 2, "starters": ["x2"], "players": ["x2"]}]
+        league = {"settings": {"playoff_week_start": 15}}
+
+        def block(week):
+            board = {"week": week, "team": {"roster_id": 1}, "lineup": [{"slot": "WR", "player_id": "m1"}],
+                     "players": [{"id": "m1", "pos": "WR", "team": "DET", "opp": "CHI", "exp_pts": 14.0,
+                                  "healthy_pts": 14.0, "p_play": 1.0, "injury": {"status": None},
+                                  "kickoff_utc": SUN}]}
+            return sim.matchup_block(board, mu, vals, sp, params=P, n=2000, league=league)
+        self.assertEqual(len(block(14)["league_games"]), 2)
+        res = block(15)
+        self.assertNotIn("league_games", res)
+        self.assertIsNotNone(res["win_prob"])      # the owner's own odds are still given
+
     def test_matchup_odds_frozen_at_first_lock(self):
         mb = lambda p: {"win_prob": p, "league_games": [{"a": 1, "b": 2, "a_win_prob": p}]}  # noqa: E731
         with tempfile.TemporaryDirectory() as d:
