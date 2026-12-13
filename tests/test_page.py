@@ -2428,6 +2428,7 @@ class Page(unittest.TestCase):
         broken("season over, Coming line repeats the card", "out", lambda h: h.replace('bracketNow(b).state === "out" ? "" : ahead', "ahead", 1), "said twice")
         broken("fold repeats this week's line", "toilet", lambda h: h.replace("!(sentence && wk && x.week === wk.week)", "true", 1),
                "appear again under the card's week line")
+        broken("bye wrap", "after_bye", lambda h: h.replace("if (wrapBye(w, b)) return", "if (false) return", 1), "doesn't say \"Bye week\"")
         broken("no_stakes line", "bye", lambda h: h.replace('P.decided === "no_stakes" ? "No moves needed this week" : ', "", 1), "the no-stakes line reads")
 
     def test_live_board_if_built(self):

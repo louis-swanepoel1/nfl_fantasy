@@ -956,8 +956,12 @@ try {
       // During a week under way (board.wrap.live) the Wrap is that week: game by game, then what hit; last week's
       // wrap (wrap.prev) is the fold at the bottom, with the same player review.
       const finWrap = board.wrap && board.wrap.live ? board.wrap.prev : board.wrap;
-      if (view === "wrap" && finWrap && !(finWrap.lineup && !finWrap.lineup.result && !finWrap.lineup.opponent && board.bracket && finWrap.week >= 15)   /* a bye week: Bye week, no review */
-        && !visible.some(x => x.startsWith(`Week ${finWrap.week} player review`))) fail.push(`${scheme}/wrap: no "Week ${finWrap.week} player review"`);
+      // A playoff bye week (no result, no opponent, nothing scored against: index.html wrapBye) has "Bye week" in
+      // place of the review; every other finished week keeps its review.
+      const wrapBye = !!finWrap && !!finWrap.lineup && !finWrap.lineup.result && !finWrap.lineup.opponent && finWrap.lineup.opponent_points == null
+        && !!(board.bracket || (board.league_odds && board.league_odds.bracket)) && finWrap.week >= ((board.league_odds && board.league_odds.playoff_week_start) || 15);
+      if (view === "wrap" && finWrap && !wrapBye && !visible.some(x => x.startsWith(`Week ${finWrap.week} player review`))) fail.push(`${scheme}/wrap: no "Week ${finWrap.week} player review"`);
+      if (view === "wrap" && wrapBye && !board.wrap.live && !visible.includes("Bye week")) fail.push(`${scheme}/wrap: a bye week's wrap doesn't say "Bye week"`);
       if (view === "wrap" && board.wrap && board.wrap.live) {
         const LV = board.wrap.live;
         if ((LV.windows || []).length && !visible.includes("Game by game")) fail.push(`${scheme}/wrap: live week without "Game by game"`);
@@ -971,7 +975,9 @@ try {
             fail.push(`${scheme}/wrap: ${p.name}, still to play, shows a number or a beat: "${q.t.slice(0, 80)}"`);
         }
       }
-      if (view === "coming" && board.coming && (board.coming.weeks || []).length && !visible.some(x => x.startsWith("What you need"))) fail.push(`${scheme}/coming: no "What you need"`);
+      // "What you need" is left out only when every week left is a week with no game (the season over).
+      if (view === "coming" && board.coming && ((board.coming.weeks || []).length || !(board.coming.no_game || []).length)
+        && !visible.some(x => x.startsWith("What you need"))) fail.push(`${scheme}/coming: no "What you need"`);
       // Future lineups (owner, 29 Nov): a tab per coming week; each shows that week's lineup.
       const fw = ((board.future || {}).weeks || []).filter(w => w && (w.lineup || []).length);
       if (view === "coming" && fw.length) {
