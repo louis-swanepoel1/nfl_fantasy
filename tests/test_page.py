@@ -1215,6 +1215,43 @@ class Page(unittest.TestCase):
                 self.assertNotEqual(out.returncode, 0, what)
                 self.assertRegex(out.stderr + out.stdout, words)
 
+    # ---- The free-agent check (scripts/fa_check.py, owner 13 Dec 2026): How this works only ----
+    def fa_board(self) -> dict:
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        b["waivers"]["fa_check"] = [
+            {"name": "Ann Back", "pos": "RB", "team": "DAL", "ours_listed": True, "reason": None},
+            {"name": "Bo Wide", "pos": "WR", "team": "KC", "ours_listed": False, "reason": "we have him lower"},
+            {"name": "Cy End", "pos": "TE", "team": "SEA", "ours_listed": False, "reason": "his game has kicked off"}]
+        return b
+
+    def test_the_free_agent_check_shows_in_how_this_works_only(self):
+        self.render(self.fa_board(), "free-agent check",
+                    {"text": {"#about #fa-check": ["Free agents Sleeper projects highest this week", "Ann Back", "on your list",
+                                                    "Bo Wide", "we have him lower", "Cy End", "his game has kicked off"]},
+                     "notext": {"#waivers": ["Free agents Sleeper projects highest"], "#week": ["Free agents Sleeper projects"]}})
+
+    def test_a_board_without_the_check_draws_no_list(self):
+        b = self.fa_board()
+        b["waivers"]["fa_check"] = []
+        self.render(b, "free-agent check empty", {"notext": {"#about": ["Free agents Sleeper projects highest"]}})
+
+    def test_the_free_agent_check_outside_how_this_works_fails_the_smoke_test(self):
+        b = self.fa_board()
+        for what, page, words in (
+                ("on another view", lambda h: h.replace('<div id="coming" class="view" hidden></div>',
+                 '<div id="coming" class="view" hidden><details id="fa-check"><summary>Free agents Sleeper projects highest this week</summary></details></div>', 1)
+                 .replace('el.innerHTML = `<section class="card about"><h2>How this works', 'document.getElementById("coming").insertAdjacentHTML("beforeend", "<p>Free agents Sleeper projects highest this week</p>"); el.innerHTML = `<section class="card about"><h2>How this works', 1),
+                 r"shows the free-agent check outside How this works"),
+                ("missing from How this works", lambda h: h.replace("+ model + bench + faCheck + notes", "+ model + bench + notes"),
+                 r"the free-agent check has 0 of 3 rows"),
+                ("a number on a row", lambda h: h.replace('esc(r.reason || "not listed")', 'esc(r.reason || "not listed") + " 12.4 pts"'),
+                 r"row too long or carries a number")):
+            with self.subTest(what):
+                out = self.run_smoke(b, f"free-agent check ({what})", {}, page=page)
+                self.assertNotEqual(out.returncode, 0, what)
+                self.assertRegex(out.stderr + out.stdout, words)
+
     # ---- Concise rows (owner, 2 Dec 2026): one fact, one place, in the fewest marks ----
 
     def concise_board(self) -> dict:

@@ -1,0 +1,123 @@
+"""The free-agent check (scripts/fa_check.py, owner 13 Dec 2026): the free agents Sleeper projects highest this
+week, each "on your list" or with one plain reason. Offline, synthetic. Display only, in How this works."""
+from __future__ import annotations
+
+import sys
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
+
+import fa_check as F  # noqa: E402
+import waivers  # noqa: E402
+
+NOW = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
+
+
+def fact(pid, name, sleeper, **kw):
+    return {"pid": pid, "name": name, "pos": "RB", "team": "DAL", "sleeper": sleeper, "ours": sleeper,
+            "cant_play": None, "starter_q": None, "ros": 10.0, "drop_ros": 8.0, **kw}
+
+
+class Explain(unittest.TestCase):
+    def test_listed_reads_on_your_list(self):
+        r = F.rows([fact("1", "A", 12.0)], {"1"})
+        self.assertEqual(r, [{"name": "A", "pos": "RB", "team": "DAL", "ours_listed": True, "reason": None}])
+
+    def test_each_reason_fires_in_its_case(self):
+        cases = {
+            "can't play": (dict(cant_play="his game has kicked off"), "his game has kicked off"),
+            "no gain": (dict(ros=7.0), F.REASONS["no_gain"]),
+            "lower": (dict(ours=9.0), F.REASONS["lower"]),
+            "starter questionable": (dict(starter_q="Smith"), "Smith is only Questionable"),
+            "unvalued": (dict(ours=None), F.REASONS["unvalued"]),
+            "else": ({}, F.REASONS["other"]),
+        }
+        for what, (kw, want) in cases.items():
+            with self.subTest(what):
+                self.assertEqual(F.rows([fact("1", "A", 12.0, **kw)], set())[0]["reason"], want)
+
+    def test_reasons_go_in_order(self):
+        f = fact("1", "A", 12.0, cant_play="on bye in Week 14", ros=1.0, ours=2.0, starter_q="S")
+        self.assertEqual(F.explain(f), "on bye in Week 14")
+        f["cant_play"] = None
+        self.assertEqual(F.explain(f), F.REASONS["no_gain"])
+        f["ros"] = 20.0
+        self.assertEqual(F.explain(f), F.REASONS["lower"])
+        f["ours"] = 12.0
+        self.assertEqual(F.explain(f), "S is only Questionable")
+
+    def test_top_five_by_sleeper_and_no_number_in_a_row(self):
+        facts = [fact(str(i), f"P{i}", float(i)) for i in range(1, 9)]
+        r = F.rows(facts, set())
+        self.assertEqual([x["name"] for x in r], ["P8", "P7", "P6", "P5", "P4"])
+        self.assertFalse(any("sleeper" in x or any(ch.isdigit() for ch in (x["reason"] or "")) for x in r))
+
+    def test_missing_sleeper_data_gives_an_empty_list(self):
+        self.assertEqual(F.rows([], set()), [])
+        self.assertEqual(F.rows([fact("1", "A", None)], set()), [])
+        self.assertEqual(F.build(SimpleNamespace(), SimpleNamespace(waiver=None), [], {}, NOW), [])
+        self.assertEqual(F.build(SimpleNamespace(), SimpleNamespace(waiver=None), [], {"targets": []}, NOW), [])
+
+    def test_listed_ids_read_every_list(self):
+        wv = {"targets": [{"player_id": "1"}], "second_look": [{"player_id": "2"}], "spikes": [{"player_id": "3"}],
+              "kicker": {"stream": [{"player_id": "4"}], "pivot": []}, "defense": {"stream": [], "pivot": [{"player_id": "5"}]}}
+        self.assertEqual(F.listed_ids(wv), {"1", "2", "3", "4", "5"})
+
+    def test_a_broken_rule_fails(self):
+        with mock.patch.object(F, "LOWER_BY", 99.0):
+            self.assertNotEqual(F.explain(fact("1", "A", 12.0, ours=9.0)), F.REASONS["lower"])
+        with mock.patch.object(F, "listed_ids", return_value=set()):
+            self.assertFalse(F.rows([fact("1", "A", 12.0)], F.listed_ids({}))[0]["ours_listed"])
+
+
+def stubs(games=("DAL",), owned=("9",)):
+    sps = {"1": {"position": "RB", "team": "DAL", "full_name": "Ann Back"},
+           "2": {"position": "RB", "team": "DAL", "full_name": "Bo Starter", "injury_status": "Questionable"},
+           "9": {"position": "RB", "team": "KC", "full_name": "Owned Guy"}}
+    ctx = SimpleNamespace(matrix_values={"1": {"sleeper": 12.0, "value": 9.0}, "2": {"sleeper": 15.0, "value": 14.0},
+                                         "9": {"sleeper": 20.0, "value": 20.0}},
+                          cur=SimpleNamespace(games={(t, 14): {"kickoff": NOW} for t in games}))
+    inp = SimpleNamespace(week=14, sleeper_players=sps, waiver={"rosters": [{"players": list(owned)}], "transactions": []})
+    return ctx, inp
+
+
+class Gather(unittest.TestCase):
+    def facts(self, **kw):
+        ctx, inp = stubs(**kw)
+        wv = {"timing": {}, "_fa_pool": [{"player_id": "1", "ros": 7.0}]}
+        with mock.patch.object(waivers, "kicked_off", return_value=False), \
+                mock.patch.object(waivers, "availability", return_value={}), \
+                mock.patch.object(waivers, "helps_this_week", return_value=True):
+            return {f["pid"]: f for f in F.gather(ctx, inp, [{"pos": "RB", "on_ir": False, "ros": {"value": 8.0}}], wv, NOW)}
+
+    def test_rostered_players_are_not_free_agents(self):
+        self.assertNotIn("9", self.facts())
+
+    def test_facts(self):
+        f = self.facts()["1"]
+        self.assertEqual((f["ros"], f["drop_ros"], f["starter_q"], f["cant_play"]), (7.0, 8.0, "Bo Starter", None))
+        self.assertEqual(F.explain(f), F.REASONS["no_gain"])
+
+    def test_bye(self):
+        self.assertEqual(self.facts(games=())["1"]["cant_play"], "on bye in Week 14")
+
+    def test_kicked_off_and_late_claim(self):
+        ctx, inp = stubs()
+        wv = {"timing": {}}
+        with mock.patch.object(waivers, "kicked_off", return_value=True):
+            f = {x["pid"]: x for x in F.gather(ctx, inp, [], wv, NOW)}
+        self.assertEqual(f["1"]["cant_play"], "his game has kicked off")
+        with mock.patch.object(waivers, "kicked_off", return_value=False), \
+                mock.patch.object(waivers, "availability", return_value={}), \
+                mock.patch.object(waivers, "helps_this_week", return_value=False):
+            f = {x["pid"]: x for x in F.gather(ctx, inp, [], wv, NOW)}
+        self.assertEqual(f["1"]["cant_play"], "a claim can't land before his game")
+
+
+if __name__ == "__main__":
+    unittest.main()

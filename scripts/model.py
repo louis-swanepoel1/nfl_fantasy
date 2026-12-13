@@ -1916,6 +1916,12 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             warnings.append(f"Waivers view unavailable: {type(e).__name__}: {e}")
     elif inp.waiver:
         warnings.append("Waivers view unavailable: kicker/defense models failed")
+    if wv:   # benchmark check against the free agents Sleeper projects highest (scripts/fa_check.py)
+        try:
+            import fa_check
+            wv["fa_check"] = fa_check.build(ctx, inp, players, wv, now_)
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Free-agent check unavailable: {type(e).__name__}: {e}")
 
     # QB changes (scripts/qb_changes.py): a team whose expected starter this week isn't its last
     # game's starter, when one of my players is on it or my DEF plays against it. Nothing else.
