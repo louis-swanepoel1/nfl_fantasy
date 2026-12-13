@@ -869,13 +869,14 @@ class TestTeammateWords(unittest.TestCase):
         import spikes
         mates = spikes.mates_out(self.D, self.SPS, "LV", "WR", 12, "me", lambda t: t, {}, pending=pending)
         cand = {"id": "me", "name": "Me", "pos": "WR", "team": "LV", "games": [], "new_qb": None, "trending": None}
-        return {m["name"]: next(t["text"] for t in spikes.triggers({**cand, "mates_out": [m]}) if t["code"] == "mate_out")
+        return {m["name"]: next(t["text"] for t in spikes.triggers({**cand, "mates_out": [m]}) if t["code"] in ("mate_out", "mate_doubt"))
                 for m in mates}
 
     def test_pending_says_listed_not_ruled_on_yet(self):
         w = self.words({"p1", "p2"})
-        self.assertEqual(w["Alpha Tightend"], "Alpha Tightend (27% of the targets) is listed Out, not ruled on yet")
-        self.assertEqual(w["Bravo Wideout"], "Bravo Wideout (23% of the targets) is listed Doubtful, not ruled on yet")
+        # Hurt pending is the key-teammate-in-doubt sign (its own measured rate), not the teammate-out one.
+        self.assertEqual(w["Alpha Tightend"], "Alpha Tightend (27% of the targets) is listed Out, not ruled on yet: his backups could start")
+        self.assertEqual(w["Bravo Wideout"], "Bravo Wideout (23% of the targets) is listed Doubtful, not ruled on yet: his backups could start")
 
     def test_ruled_out_keeps_its_words(self):
         w = self.words(frozenset())

@@ -1057,17 +1057,23 @@ def hurt_pending_ids(ctx) -> frozenset:
 
 
 _PENDING = ("hurt pending",)   # mates_out's cache key for hurt_pending_ids (never a team)
+_REPORT = ("report",)          # mates_out's cache key for this week's nflverse report statuses by gsis
 
 
 def mates_out(ctx, inp, team, pos, wk, pid, cache: dict) -> list[dict]:
-    """Players to gamble on: his teammates listed out (spikes.mates_out), in this board's words. A
-    teammate whose card gives him a chance (hurt_pending_ids) is "listed Out, not ruled on yet",
-    never "is out": no two places on a board disagree about a player (review, 2 Dec 2026)."""
+    """Players to gamble on: his teammates listed out or in doubt (spikes.mates_out), in this board's
+    words. A teammate whose card gives him a chance (hurt_pending_ids) is "listed Out, not ruled on yet",
+    never "is out": no two places on a board disagree about a player (review, 2 Dec 2026). Statuses are
+    the more serious of this week's nflverse report and Sleeper's live status (one rule)."""
     import spikes
     if _PENDING not in cache:
         cache[_PENDING] = hurt_pending_ids(ctx)
+    if _REPORT not in cache:
+        cache[_REPORT] = {k: r.get("report_status") for k, r in _report_index(ctx, inp).items()
+                          if isinstance(k, str) and r.get("report_status")} if getattr(inp, "injuries", None) else {}
     return spikes.mates_out(ctx.cur, inp.sleeper_players, team, pos, wk, pid, nflverse_team, cache,
-                            pending=cache[_PENDING], live=getattr(inp, "injury_source", None) == "sleeper")
+                            pending=cache[_PENDING], live=getattr(inp, "injury_source", None) == "sleeper",
+                            report=cache[_REPORT])
 
 
 def pickup_player(ctx: Ctx, inp, pid: str, pos: str, this_week: float | None, sp: dict, wk: int) -> dict:
@@ -1579,6 +1585,34 @@ def doubt_plays(players: list[dict], lineup_ids, played=()) -> list[dict]:
     return out
 
 
+def _doubt_order(doubts: list[dict], nm) -> list[dict]:
+    return sorted(doubts, key=lambda d: (d["p_play"] if d.get("p_play") is not None else 1.0, nm(d["name"]), d["name"]))
+
+
+def questionable_add(doubts: list[dict], free_agents: list[dict], now=None, tm: dict | None = None,
+                     nm=None) -> tuple[dict, dict] | None:
+    """(starter, free agent) the questionable line names as "the best add before his game", or None:
+    the most at-risk starter under PLAYS_P with a free agent who fits his spot, can be added before both
+    games and beats my best sound cover (questionable_line's rule; fa_check counts that free agent as on
+    my list, by his "id")."""
+    if nm is None:
+        import suggestions
+        nm0 = suggestions.short_names([d["name"] for d in doubts] + [f["name"] for f in free_agents])
+
+        def nm(n):
+            return " ".join(nm0(n).replace(".", " ").split())
+    for d in _doubt_order(doubts, nm):
+        if d.get("p_play") is None or d["p_play"] >= PLAYS_P:
+            break
+        fits = [f for f in free_agents if f["pos"] in d["fits"] and f.get("kickoff") is not None
+                and (f.get("exp_pts") or 0.0) > (d.get("cover") or 0.0)
+                and addable_before(f["kickoff"], now, tm) and addable_before(d.get("kickoff"), now, tm)]
+        best = max(fits, key=lambda f: (f["exp_pts"], nm(f["name"])), default=None) if fits else None
+        if best is not None:
+            return d, best
+    return None
+
+
 def questionable_line(doubts: list[dict], free_agents: list[dict], now=None, tm: dict | None = None) -> str | None:
     """The one line at the end of Waivers on my starters in doubt (owner, 11 Dec 2026: "rather have a
     one liner at the end of waivers specifically speaking to questionable players. Our model should be
@@ -1602,18 +1636,8 @@ def questionable_line(doubts: list[dict], free_agents: list[dict], now=None, tm:
 
     def nm(n):
         return " ".join(nm0(n).replace(".", " ").split())
-    rows = sorted(doubts, key=lambda d: (d["p_play"] if d.get("p_play") is not None else 1.0, nm(d["name"]), d["name"]))
-    add = None
-    for d in rows:
-        if d.get("p_play") is None or d["p_play"] >= PLAYS_P:
-            break
-        fits = [f for f in free_agents if f["pos"] in d["fits"] and f.get("kickoff") is not None
-                and (f.get("exp_pts") or 0.0) > (d.get("cover") or 0.0)
-                and addable_before(f["kickoff"], now, tm) and addable_before(d.get("kickoff"), now, tm)]
-        best = max(fits, key=lambda f: (f["exp_pts"], nm(f["name"])), default=None) if fits else None
-        if best is not None:
-            add = (d, best)
-            break
+    rows = _doubt_order(doubts, nm)
+    add = questionable_add(doubts, free_agents, now, tm, nm)
 
     def listing(ds, num=True, keep=None):
         ds = ds if keep is None else ds[:keep]
@@ -3212,14 +3236,17 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                   for p in players if p["id"] in lineup_ids and p["id"] not in played_ids and not p.get("bye")
                   and _model.player_in_doubt(p)
                   and not AV.slight_doubt((p.get("injury") or {}).get("status"), p.get("p_play"), _model.hurt_pending(p))]
-        fas = [{"name": player_name(t[0], t[1]), "pos": t[2]["pos"], "exp_pts": (t[4] or {}).get("exp_pts"),
+        fas = [{"id": t[0], "name": player_name(t[0], t[1]), "pos": t[2]["pos"], "exp_pts": (t[4] or {}).get("exp_pts"),
                 "kickoff": (ctx.cur.games.get((t[2]["team"], wk)) or {}).get("kickoff")}
                for t in targets if not t[6] and t[0] not in dropped]
         for pos in ("K", "DEF"):
-            fas += [{"name": c["name"], "pos": pos, "exp_pts": c["this_week"],
+            fas += [{"id": c.get("id") or c.get("player_id"), "name": c["name"], "pos": pos, "exp_pts": c["this_week"],
                      "kickoff": (ctx.cur.games.get((c["team"], wk)) or {}).get("kickoff")}
                     for c in kdef_pool(pos)[4] if c["this_week"] is not None]
         out["questionable_line"] = questionable_line(doubts, fas, now, tm)
+        qa = questionable_add(doubts, fas, now, tm) if out["questionable_line"] else None
+        # The free agent that line names (fa_check counts him as on my list; review finding, 13 Dec 2026).
+        out["questionable_add"] = {"id": qa[1].get("id"), "name": qa[1]["name"]} if qa and qa[1].get("id") else None
     except Exception as e:  # noqa: BLE001
         inp.warnings.append(f"Questionable line unavailable ({type(e).__name__}: {e})")
     # Each drop's keeper facts and DropCost's numbers (start_weeks, lineup_cost: a stream's cost too).

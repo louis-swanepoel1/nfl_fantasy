@@ -84,8 +84,10 @@ STASH_SHOWN = 5           # keeper stashes the page shows (index.html stashCard)
 
 
 def listed_ids(wv: dict) -> set[str]:
-    """Everyone the Waivers page suggests: best adds, second look, players to gamble on, the plan's
-    claims (its pick can rank below the shown adds) and the keeper stashes the page shows."""
+    """Everyone the Waivers page suggests: best adds, second look, players to gamble on (a key
+    teammate's backups among them, out or in doubt), the plan's claims (its pick can rank below the
+    shown adds), the keeper stashes the page shows and the free agent the Questionable-starter line names
+    (waivers.questionable_add)."""
     ids = set()
     for key in ("targets", "second_look", "spikes"):
         ids |= {str(r.get("player_id")) for r in (wv.get(key) or [])}
@@ -94,6 +96,9 @@ def listed_ids(wv: dict) -> set[str]:
             ids.add(str(st["add"]["id"]))
     for r in [x for x in ((wv.get("keeper_stash") or {}).get("rows") or []) if x][:STASH_SHOWN]:
         ids.add(str(r.get("id")))
+    qa = wv.get("questionable_add") or {}
+    if qa.get("id"):
+        ids.add(str(qa["id"]))
     ids.discard("None")
     return ids
 
