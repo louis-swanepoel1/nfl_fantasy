@@ -701,6 +701,19 @@ Model tests (Fable where a subtle statistical mistake could be adopted, else Opu
   - [ ] Doubt sign: the hurt-pending rate is from every injury, live only for concussions; whether a Questionable starter's backup should lead with that reason when he has a stronger sign (owner's call).
   - [ ] The dead "League odds wait for Sleeper to score Week 14" warning in `bracket_odds` (the existing round-1 note covers it).
 
+### Owner, 14 Dec 2026: return men; keepers audit
+- **His words:** "If a player is suggested for a waiver, it should be stated concisely that it's for/with return yards. Users generally don't want that type of player so it should be stated." Also "I believe every positions must be handled on it's own with it's own \"model\"" (it is: per-position fits, inputs, Blend exports and adoption).
+- **Return points research** (`reports/research_return_points.md`, branch `claude/return-points`): return points are less persistent than scrimmage points, but the Blend under-projects return men (WR 62% over our median); counting return history lighter loses at WR and RB. The WR return lean (wired off, `blend_model.RET_LEAN_POS`) is in its full check; RB's gain belongs in the training job (not built).
+- **Return-yards label** on suggested waiver players: being built.
+- **WR rank gate:** 2 days tested and dropped; 3 days stays (`reports/research_rank_gate.md`, branch `claude/rank-gate`).
+- **Keepers audit** (`reports/keeper_audit.md`, review): cost rounds and 2027 picks right for all 12 teams. The two-in-a-row limit counts 2025+2026 (league history: every 2024+2025 keeper went back in 2026), barring 7 players for 2027 including Brown, McConkey and Daniels; confirm with the commissioner. Keepers already ran 2024–26, so "Keepers: two a team, from 2027" in CLAUDE.md needs the owner's wording.
+  - [ ] D1 season rollover (off-season mode reading the renewed league; config switch only once nflverse has 2027 data).
+  - [ ] D2 Get a pick reopens in the off-season, on next-season terms, no FAAB.
+  - [ ] D6 refit `keepers_fit` through 2026 (drop its hard-coded 2026/week 11).
+  - [ ] D5 off-season prospect inputs (`set_prospect_offseason` never called; dynasty-rank scrape timing after 10 Jan).
+  - [ ] Low: keeper inputs inside the matchups try in `build_board.gather`; picks 7–8 order and the 5th-place game (ask the commissioner); round middle after the order is known; `max_keepers` read live; `trades.my_keepers` naming; the renewal warning's length; the rare "no one else beats his pick" line with a tradeable round.
+  - Keeper deadline: ask the owner (sets the D1/D2 timing).
+
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
 
