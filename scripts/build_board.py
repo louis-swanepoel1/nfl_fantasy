@@ -261,6 +261,13 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
                 inputs.team_names[r["roster_id"]] = (u.get("metadata") or {}).get("team_name") or u.get("display_name")
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Sleeper matchups unavailable ({type(e).__name__})")
+        try:   # a finished league that Sleeper has renewed: the next season's moves aren't read yet
+            import keepers
+            w_ = keepers.rollover_warning(league, keepers.successor_league(f, league, roster.get("owner_id")))
+            if w_:
+                warnings.append(w_)
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Next season's Sleeper league not checked ({type(e).__name__})")
         try:  # Trades tab: every season's drafts, trades, rosters and traded picks (cached)
             import trades
             inputs.trade_inputs = trades.gather_inputs(f, league_id, season)

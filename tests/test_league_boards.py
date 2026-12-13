@@ -182,6 +182,28 @@ class OwnerFirst(unittest.TestCase):
             idx = json.loads((Path(d) / "teams.json").read_text())
         self.assertEqual([(t["roster_id"], t["stale"]) for t in idx["teams"]], [(1, False), (2, True)])
 
+    def test_a_test_build_never_writes_the_real_board_store(self):
+        """Review, 13 Dec 2026: build_others and teams_index bound STORE (.cache/boards) as a default
+        argument at import, so a test that patched LB.STORE still wrote its synthetic other-team board
+        into the real store, where a build that doesn't rebuild that team would publish it as the team's
+        last good board. The default store is read at call time."""
+        import build_board as BB
+        real = LB.STORE
+
+        def snap():
+            return sorted((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in real.glob("*.json")) \
+                if real.is_dir() else None
+        before = snap()
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "board.json"
+            with mock.patch.object(BB, "gather", lambda **kw: fixtures.league_inputs()), \
+                    mock.patch.object(LB, "STORE", Path(d) / "store"), \
+                    mock.patch.object(sys, "argv", ["build_board.py", "--out", str(out), "--others-budget", "60"]), \
+                    mock.patch("builtins.print"):
+                BB.main()
+            self.assertTrue((Path(d) / "store" / "2.json").exists())     # the other team's board went to the patched store
+        self.assertEqual(snap(), before)
+
 
 class SharedPieces(unittest.TestCase):
     def test_one_simulation_gives_every_team_its_own_swing(self):

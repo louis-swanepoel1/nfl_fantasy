@@ -674,6 +674,82 @@ class Count(unittest.TestCase):
         self.assertEqual(K.verdict([{"name": "Smith"}], [], 2, [{"round": 6, "keep": ["w"], "players": [{"id": "w", "name": "Caleb"}]}]),
                          "No team can spare a 6th for Caleb: keep Smith only; no one else beats his pick.")
 
+    def test_verdict_says_when_league_history_was_not_checked(self):
+        """Audit, Dec 2026: with the league history missing (trades.gather_inputs failed, so no
+        previous draft and no traded picks), the block fell back to this season's keepers alone and
+        no pick check, and the verdict could name a player kept two seasons in a row, or one whose
+        round's pick is gone, with nothing on the page saying so (the page ignores `checked`)."""
+        full = self.league()
+        self.assertTrue(full["checked"]["consecutive"] and full["checked"]["picks"])
+        self.assertNotIn("Not checked", full["verdict"])
+        sp = {"a": {"position": "WR", "full_name": "Player a", "team": "KC", "birth_date": "2001-01-01"}}
+        args = ([{"roster_id": 11, "players": ["a"]}], [{"player_id": "a", "round": 6, "roster_id": 11}], [],
+                {"a": {"ppg": 18.0, "games": 10}}, sp, 11)
+        bare = K.keepers_block(2026, *args, params=PARAMS)
+        self.assertEqual(bare["checked"], {"consecutive": False, "picks": False})
+        self.assertIn("Not checked this build: the two-seasons-in-a-row limit or traded-away picks", bare["verdict"])
+        self.assertTrue(bare["verdict"].startswith("Keep Player a"))
+        # The season before must be there: a gap in the drafts read (2024, 2026) can't check 2025 + 2026.
+        gap = K.keepers_block(2026, *args, params=PARAMS, kept={2024: set(), 2026: set()},
+                              traded_picks=[], rounds=13)
+        self.assertEqual(gap["checked"], {"consecutive": False, "picks": True})
+        self.assertIn("Not checked this build: the two-seasons-in-a-row limit (", gap["verdict"])
+
+    def test_verdict_names_the_keeper_a_pick_trade_back_would_allow(self):
+        """Audit, Dec 2026: the hero said "Keep nobody: no one beats his pick" (or "Keep Smith only; no
+        one else beats his pick") right above "Trade for a 2027 6th, worth it" for a keeper whose pick
+        was traded away. With a worth-it, available trade back, the line says whom to keep with it."""
+        sp = {pid: {"position": "WR", "full_name": f"Player {pid}", "team": "KC", "birth_date": "2001-01-01"}
+              for pid in "abcdef"}
+        pts = {"a": {"ppg": 18.0, "games": 10}, "b": {"ppg": 9.0, "games": 10}, "c": {"ppg": 22.0, "games": 10},
+               "d": {"ppg": 14.0, "games": 10}, "e": {"ppg": 5.0, "games": 3}}
+        rosters = [{"roster_id": 11, "players": list("abcdef")}, {"roster_id": 4, "players": []}]
+        out = K.keepers_block(2026, rosters, PICKS, TX, pts, sp, 11, params=PARAMS, kept={2025: {"b"}, 2026: {"b"}},
+                              traded_picks=[{"round": 5, "season": "2027", "roster_id": 11, "owner_id": 4}], rounds=13)
+        q = out["reacquire"][0]
+        self.assertTrue(q["worth"] and q["available"])
+        self.assertEqual(out["best"], [])
+        self.assertEqual(out["verdict"], "Keep nobody on the picks you hold; with a 2027 5th traded back, keep Player a.")
+        self.assertNotIn("no one beats", out["verdict"])
+        back = [{"round": 6, "season": 2027, "keep": ["w"], "best_with": ["s", "w"],
+                 "players": [{"id": "w", "name": "Caleb"}]}]
+        self.assertEqual(K.verdict([{"id": "s", "name": "Smith"}], [{"id": "s", "name": "Smith"}], 2, None, back),
+                         "Keep Smith only; with a 2027 6th traded back, keep Smith and Caleb.")
+        # Two picks in the round (two keepers there): the line says two, as the trade text does.
+        two = [{**back[0], "picks_needed": 2, "best_with": ["w", "v"],
+                "players": [{"id": "w", "name": "Caleb"}, {"id": "v", "name": "Vic"}]}]
+        self.assertEqual(K.verdict([], [], 2, None, two),
+                         "Keep nobody on the picks you hold; with two 2027 6ths traded back, keep Caleb and Vic.")
+        # Nothing worth trading back: the line is unchanged.
+        self.assertEqual(K.verdict([{"id": "s", "name": "Smith"}], [], 2, None, []),
+                         "Keep Smith only; no one else beats his pick.")
+
+    def test_rollover_warning_once_sleeper_renews_the_league(self):
+        """Audit, Dec 2026: config.json names the 2026 league; once Sleeper renews it, off-season pick
+        trades, roster moves and keepers happen in the 2027 league, which the build can't see (Sleeper
+        links leagues only backwards). The build finds the renewal and the page says the board is behind."""
+        class F:
+            def __init__(self, leagues):
+                self.leagues, self.paths = leagues, []
+
+            def sleeper_cached(self, path, max_age):
+                self.paths.append(path)
+                return self.leagues
+        done = {"league_id": "L26", "season": "2026", "status": "complete"}
+        f = F([{"league_id": "other", "previous_league_id": "X"}, {"league_id": "L27", "previous_league_id": "L26"}])
+        nxt = K.successor_league(f, done, "u1")
+        self.assertEqual(nxt["league_id"], "L27")
+        self.assertEqual(f.paths, ["/user/u1/leagues/nfl/2027"])
+        w = K.rollover_warning(done, nxt)
+        self.assertIn("Sleeper has opened the 2027 league", w)
+        self.assertIn("keeper verdicts", w)
+        self.assertIsNone(K.successor_league(F([{"league_id": "x", "previous_league_id": "other"}]), done, "u1"))
+        live = F([{"league_id": "L27", "previous_league_id": "L26"}])
+        self.assertIsNone(K.successor_league(live, {**done, "status": "in_season"}, "u1"))   # not finished: no call
+        self.assertEqual(live.paths, [])
+        self.assertIsNone(K.successor_league(live, done, None))
+        self.assertIsNone(K.rollover_warning(done, None))
+
     def test_rows_and_count_built_once_a_build(self):
         cache = {}
         a = self.league()

@@ -937,6 +937,35 @@ def team_offense(games_csv: Path, season: int) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Season rollover (audit, Dec 2026; reports/keeper_audit.md). Sleeper links a renewed league only
+# backwards (previous_league_id), so a build on config.json's league can't see the next season's
+# league, where off-season pick trades, roster moves and keepers happen. Until the build reads it,
+# the page says so.
+# ---------------------------------------------------------------------------
+def successor_league(f, league: dict, user_id: str | None, max_age: float = 86400) -> dict | None:
+    """The next season's Sleeper league renewed from `league` (its previous_league_id is this
+    league's id), from the user's leagues for season + 1 (/user/{id}/leagues/nfl/{season}, cached
+    a day), or None: not renewed yet, the season not complete, or no user. f: sources.Fetcher."""
+    if not user_id or league.get("status") != "complete":
+        return None
+    nxt = int(league["season"]) + 1
+    for lg in f.sleeper_cached(f"/user/{user_id}/leagues/nfl/{nxt}", max_age) or []:
+        if str(lg.get("previous_league_id")) == str(league.get("league_id")):
+            return lg
+    return None
+
+
+def rollover_warning(league: dict, nxt: dict | None) -> str | None:
+    """The page's warning while the build reads a finished league whose renewal exists."""
+    if not nxt:
+        return None
+    s = int(league["season"])
+    return (f"Sleeper has opened the {s + 1} league. This board still reads the {s} league, so pick trades, "
+            f"roster moves and keepers made in the {s + 1} league aren't counted yet: keeper verdicts, "
+            f"Get a pick and the Draft board may be out of date. Check Sleeper before you trade or keep.")
+
+
+# ---------------------------------------------------------------------------
 # The board block
 # ---------------------------------------------------------------------------
 def player_value(pid: str, pos: str, sp: dict, pts: dict | None, cost: int | None, season: int, teams: int,
@@ -1286,9 +1315,24 @@ GAMBLE_NOTE = ("A long-shot list, not advice to keep: late-round keeps (a 7th or
                "a shaky projection.")
 
 
-def verdict(best: list[dict], rows: list[dict], keep: int = 2, blocked: list[dict] | None = None) -> str:
+def verdict(best: list[dict], rows: list[dict], keep: int = 2, blocked: list[dict] | None = None,
+            back: list[dict] | None = None) -> str:
     """One line: whom to keep, or "keep nobody" when no one beats the pick he costs.
-    blocked: reacquire rounds that would pay but no team can spare (said first, plainly)."""
+    blocked: reacquire rounds that would pay but no team can spare (said first, plainly).
+    back: reacquire rounds worth trading for that a team can spare (best gain first): the line then
+    says whom to keep with that pick traded back, so it never says "no one else beats his pick" (or
+    "keep nobody") beside a "worth it" trade for a keeper's pick."""
+    if back and not blocked:
+        q = back[0]
+        o = ordinal(q["round"])
+        nm = {x["id"]: x["name"] for x in rows}
+        nm.update({p["id"]: p["name"] for p in q["players"]})
+        with_ = " and ".join(nm.get(i, i) for i in q.get("best_with") or q["keep"])
+        now = ("Keep nobody on the picks you hold" if not best else
+               "Keep " + " and ".join(x["name"] for x in best) + ("" if len(best) == keep else " only"))
+        picks = (f"two {q['season']} {o}s" if q.get("picks_needed") == 2 else
+                 f"{article(o)} {q['season']} {o}")    # the reacquire text's "Trade for two ..."
+        return f"{now}; with {picks} traded back, keep {with_}."
     if blocked:
         q = blocked[0]
         o = ordinal(q["round"])
@@ -1303,6 +1347,25 @@ def verdict(best: list[dict], rows: list[dict], keep: int = 2, blocked: list[dic
     names = " and ".join(x["name"] for x in best)
     tail = "" if len(best) == keep else " only; no one else beats his pick"
     return f"Keep {names}{tail}."
+
+
+UNCHECKED = {"consecutive": "the two-seasons-in-a-row limit", "picks": "traded-away picks"}
+
+
+def checked_rules(season: int, kept: dict | None, owned_all: dict | None) -> dict:
+    """Which league-history rules a build could check: the two-in-a-row limit needs who was kept this
+    season AND the season before (the previous league's draft); traded picks need next season's
+    picks held. A build whose league history failed to load checks neither."""
+    k = kept or {}
+    return {"consecutive": season in k and season - 1 in k, "picks": owned_all is not None}
+
+
+def unchecked_note(checked: dict) -> str:
+    """" Not checked: ..." for the verdict when a rule couldn't be checked: the verdict may then name
+    a player the league can't let you keep (kept two seasons in a row, or his round's pick traded)."""
+    miss = [UNCHECKED[k] for k in ("consecutive", "picks") if not checked.get(k)]
+    return ("" if not miss else
+            f" Not checked this build: {' or '.join(miss)} (league history didn't load); check before you keep.")
 
 
 def keepers_block(season: int, rosters: list[dict], picks: list[dict], transactions: list[dict],
@@ -1364,6 +1427,7 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
                               f"keeping him on it is {pv['keeper_value']:+.1f} over the pick"
                               f"{' — worth it' if x['reacquire']['worth'] else ''})")
     blocked = [q for q in re_ if q["worth"] and not q["available"]]
+    back = [q for q in re_ if q["worth"] and q["available"]]
     losses = keeper_losses(mine, keep)
     for x in mine:
         if x["id"] in losses:
@@ -1371,10 +1435,12 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
     fa = free_agent_rows(cache, rosters, picks, transactions, season_pts, sleeper_players, season, teams,
                          params, kept, my_owned)
     gamble = gamble_list(mine, fa, keep)
+    checked = checked_rules(season, kept, owned_all)
     return {**({"gamble": gamble, "gamble_open": gamble_open(mine, keep),
                 "gamble_note": GAMBLE_NOTE.format(keep=keep)} if gamble else {}),
             "season": season + 1, "possible": [x["id"] for x in mine if x.get("possible")],
-            "possible_p": POSSIBLE_P, "verdict": verdict(my_best, mine, keep, blocked), "reacquire": re_,
+            "possible_p": POSSIBLE_P, "verdict": verdict(my_best, mine, keep, blocked, back) + unchecked_note(checked),
+            "reacquire": re_,
             "surplus": league_surplus(league, keep), "pick_market": market, "rule": RULE_TEXT, "rules": RULES, "keep": keep, "mine": mine,
             "best": [x["id"] for x in my_best], "league": league, "fitted": params.get("fitted"),
-            "checked": {"consecutive": kept is not None and len(kept) > 1, "picks": owned_all is not None}}
+            "checked": checked}
