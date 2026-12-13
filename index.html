@@ -1826,6 +1826,12 @@ function weekText(t) {
 function renderComing(C, by, F) {
   const el = document.getElementById("coming");
   const fut = futureCard(F);
+  if (C && Array.isArray(C.weeks) && !C.weeks.length && (C.no_game || []).length) {
+    // Every week left is a week with no game (the season is over): the weeks and their reasons, nothing to cover.
+    el.innerHTML = fut + `<section class="card"><div class="ch"><h2>Week by week</h2></div>${C.no_game.map(x => `<div class="item" data-nogame="${esc(x.week)}"><div class="ch" style="margin:0"><b>Week ${esc(x.week)} · playoffs</b><span class="chip">No game</span></div><div class="meta">${esc(x.why || "No game this week")}</div></div>`).join("")}</section>`;
+    wireFuture(el, F);
+    return;
+  }
   if (!C || !Array.isArray(C.weeks) || !C.weeks.length) {
     el.innerHTML = fut + `<section class="card"><h2>Coming weeks</h2><p class="empty">No schedule data in this build.</p></section>`;
     wireFuture(el, F);

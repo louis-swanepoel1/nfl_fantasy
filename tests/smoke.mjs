@@ -18,6 +18,10 @@ import { timingFlow } from "./smoke_timing.mjs";
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require("playwright");
 const [root, label = "board", expectJson = "{}"] = process.argv.slice(2);
+// Playoff weeks (Weeks 15-17; board.bracket, board.league_odds.bracket): a week with no game (a bye, the season over)
+// draws a card that says so and no lineup or lineup advice; a game says which bracket it is in and what it decides;
+// League stays in the menu with title or last-place odds and no Playoffs/Bye column or path; Future lineups and
+// Coming weeks list the no-game weeks with their reason; the menu line reads "title N%" or "last place N%".
 // Optional extras: {"week": [more headings on This week], "count": {"css selector": minimum matches},
 //   "views": [["league", [headings]]], "noLeague": true (League stays out of the menu),
 //   "text": {"css selector": ["substring", ...]}, "notext": {"css selector": ["substring", ...]},
@@ -43,6 +47,10 @@ const srv = http.createServer((req, res) => {
   });
 });
 
+const NOW = (board.bracket && board.bracket.now) || null;
+const NOGAME = !!NOW && (NOW.state === "bye" || NOW.state === "out");
+const INBRACKET = !!(board.league_odds && board.league_odds.bracket);
+const MY_ODDS = INBRACKET ? (board.league_odds.teams || []).find(t => t.me) : null;
 const SLEEPER = /\bSlp\b|Sleeper(?:'s)? projects|Sleeper(?:'s)? (?:projection )?\d/;
 // Our weighting is never shown, on any view, folded text included (owner, 5 Dec 2026: "remove the "why 13.5 pts"
 // etc from all locations. It basically gives our entire weighting system away"): no "Why N pts" control or factor
@@ -439,7 +447,7 @@ try {
     // Rule 5's card: "Auto-subs" while an auto-sub entry (Sleeper's AutoSubs) is still to play, else "Late swap".
     const autoSubs = (board.late_swap || []).filter(s => s.kind === "auto_sub" && s.sub && !played(PL[String(s.player_id)] || { kickoff_utc: s.kickoff_utc })
       && (s.locked_in || !played(PL[String(s.sub.player_id)] || { kickoff_utc: s.sub.kickoff_utc })));
-    const views = [["week", ["Your lineup", autoSubs.length ? "Auto-subs" : "Late swap", ...(expect.week || [])]], ["waivers", []], ["wrap", []], ["coming", []], ["about", ["How this works"]]];
+    const views = [["week", NOGAME ? [NOW.state === "bye" ? "Bye this week" : "Your season is over", ...(expect.week || [])] : ["Your lineup", autoSubs.length ? "Auto-subs" : "Late swap", ...(expect.week || [])]], ["waivers", []], ["wrap", []], ["coming", []], ["about", ["How this works"]]];
     if (hasLeague) views.push(["league", []]);
     if (hasKeepers) views.push(["keepers", ["Your candidates"]]);
     if (hasTrades) views.push(["trades", []]);
@@ -464,6 +472,66 @@ try {
         return c.textContent.replace(/\s+/g, " ");
       }, view === "draft");
       if (!txt.trim()) fail.push(`${scheme}/${view}: blank view`);
+      // ---- Playoff weeks ----
+      if (view === "week" && NOGAME) {
+        // No game: the card says why, and nothing is left to set (no lineup, auto-sub, late swap or start/sit chip).
+        if (!(await page.$("#week #no-game"))) fail.push(`${scheme}/week: no card for a week with no game`);
+        if (await page.$("#week #compare, #week #late-swap, #week #qb-changes, #week details.row")) fail.push(`${scheme}/week: lineup or lineup advice shown on a week with no game`);
+        if (/Start:|Sit:|Close call|Auto-sub|Late swap/.test(txt)) fail.push(`${scheme}/week: lineup advice words on a week with no game`);
+        if (NOW.state === "bye" && !/Bye this week/.test(txt)) fail.push(`${scheme}/week: a bye isn't called a bye`);
+        if (NOW.state === "out" && !/season is over/i.test(txt)) fail.push(`${scheme}/week: an eliminated team isn't told its season is over`);
+        if (NOW.state === "bye") {
+          const nx = Object.values(board.bracket.weeks || {}).filter(x => x && x.week > NOW.week && (x.state === "game" || x.state === "tbd"));
+          if (nx.length && !/Next game: Week \d+/.test(txt)) fail.push(`${scheme}/week: a bye card doesn't say what comes next`);
+        }
+      }
+      if (view === "week" && NOW && NOW.state === "game" && board.matchup && board.matchup.win_prob != null) {
+        const lab = await page.$eval("#week #bracket-label", e => e.textContent.replace(/\s+/g, " ")).catch(() => null);
+        const want = NOW.bracket === "losers" ? (NOW.stakes === "place" ? /Toilet bowl place game/ : NOW.place === 1 ? /Toilet bowl final/ : /Toilet bowl, round \d/)
+          : NOW.stakes === "place" ? /-place game/ : NOW.place === 1 ? /Title game/ : /Playoffs, round \d/;
+        if (lab === null) fail.push(`${scheme}/week: a bracket game with no label saying which bracket and what it decides`);
+        else if (!want.test(lab)) fail.push(`${scheme}/week: the bracket label reads "${lab}", expected ${want}`);
+        if (NOW.bracket === "losers" && NOW.stakes !== "place" && !/loser/.test(lab || "")) fail.push(`${scheme}/week: a toilet-bowl label doesn't say the loser moves on`);
+      }
+      if (view === "week" && NOW && NOW.state === "tbd" && !(await page.$("#week #no-game"))) fail.push(`${scheme}/week: a game that isn't set yet has no card saying so`);
+      if (view === "league" && INBRACKET) {
+        if (!(await page.$("#league #bracket-odds"))) fail.push(`${scheme}/league: no bracket odds card in the playoff weeks`);
+        const heads = await page.$$eval("#league table.league th", els => els.map(e => e.textContent.trim()));
+        if (heads.some(h => h === "Playoffs" || h === "Bye" || h === "Wins")) fail.push(`${scheme}/league: Playoffs/Bye/Wins columns shown once seeding is fixed (${heads.join(", ")})`);
+        if (await page.$("#league #path")) fail.push(`${scheme}/league: "Your path to the playoffs" shown once seeding is fixed`);
+        if (MY_ODDS && MY_ODDS.bracket === "winners" && !/Title/.test(txt)) fail.push(`${scheme}/league: a playoff team's title odds aren't shown`);
+        if (MY_ODDS && MY_ODDS.bracket === "losers" && !/Last place/.test(txt)) fail.push(`${scheme}/league: a toilet-bowl team's last-place odds aren't shown`);
+        if (MY_ODDS && MY_ODDS.bracket) {
+          const sw = (board.league_odds.playoff_swing || []).find(x => x.week === board.league_odds.week);
+          if (sw && sw.p_play && !(await page.$("#league #week-line"))) fail.push(`${scheme}/league: this week's win/lose line from playoff_swing is missing`);
+        }
+        for (const t of board.league_odds.teams || []) if (t.bracket && !txt.includes(String(t.team).slice(0, 12))) { fail.push(`${scheme}/league: the bracket list is missing ${t.team}`); break; }
+      }
+      if (INBRACKET && MY_ODDS && view === "week") {
+        await page.click("#morebtn");
+        const ml = await page.$eval("#mi-league", e => e.textContent.trim());
+        await page.click("#scrim", { position: { x: 20, y: 20 } });
+        const wantMenu = MY_ODDS.bracket === "winners" ? /^title \d+%$/ : MY_ODDS.bracket === "losers" ? /^last place \d+%$/ : /^Season settled$/;
+        if (!wantMenu.test(ml)) fail.push(`${scheme}: the League menu line reads "${ml}" in the playoff weeks, expected ${wantMenu}`);
+      }
+      if (view === "coming") {
+        for (const ng of (board.future && board.future.no_game) || []) {
+          await page.click(`#future [data-fw="${ng.week}"]`).catch(() => fail.push(`${scheme}/coming: no Future lineups tab for no-game Week ${ng.week}`));
+          const body = await page.$eval("#fw-body", e => ({ t: e.textContent.replace(/\s+/g, " "), list: !!e.querySelector(".fw-list, details.row") })).catch(() => null);
+          if (!body || !body.t.includes(ng.why)) fail.push(`${scheme}/coming: Future lineups' Week ${ng.week} tab doesn't give its reason ("${ng.why}")`);
+          if (body && body.list) fail.push(`${scheme}/coming: Future lineups shows a lineup for Week ${ng.week}, a week with no game`);
+        }
+        for (const ng of (board.coming && board.coming.no_game) || []) {
+          const t = await page.$eval(`#coming [data-nogame="${ng.week}"]`, e => e.textContent.replace(/\s+/g, " ")).catch(() => null);
+          if (t === null || !t.includes(ng.why)) fail.push(`${scheme}/coming: Coming weeks doesn't list Week ${ng.week} as no game with its reason ("${ng.why}")`);
+        }
+      }
+      if (view === "waivers" && board.waivers && board.waivers.plan && board.waivers.plan.decided === "no_stakes") {
+        const t = await page.$eval("#waivers #decided", e => e.textContent.replace(/\s+/g, " ")).catch(() => null);
+        const why = board.waivers.plan.decided_why || "";
+        if (t === null) fail.push(`${scheme}/waivers: a no-stakes week has no line saying so`);
+        else if (!/No moves needed this week/.test(t) || (why && !t.toLowerCase().includes(why.slice(0, 20).toLowerCase()))) fail.push(`${scheme}/waivers: the no-stakes line reads "${t}", not "No moves needed this week" and its reason`);
+      }
       if (view !== "draft" && /\bADP\b|average (?:draft )?pick/i.test(txt)) fail.push(`${scheme}/${view}: shows the ADP outside the draft board`);
       // The free-agent check is the benchmark's neighbour: it exists once, inside How this works, and nowhere else.
       if (view !== "about" && (await page.$(`#${view} #fa-check`) || /Free agents Sleeper projects highest/.test(txt))) fail.push(`${scheme}/${view}: shows the free-agent check outside How this works`);

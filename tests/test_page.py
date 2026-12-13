@@ -2221,6 +2221,202 @@ class Page(unittest.TestCase):
                      "#subtitle": ["3 days ago"]},
             "notext": {"#alerts": ["update may have failed"]}}, files)
 
+    # ---- Playoff weeks 15-17 (board.bracket, league_odds.bracket; reports/playoff_page.md) ----
+    # Synthetic boards in the shapes the build writes (scripts/bracket.py, bracket_odds.py): the fixture board
+    # moved to Week 15 with a bracket state for roster 11.
+    PO_WINNERS, PO_LOSERS = (8, 7, 3, 5, 2, 9), (10, 11, 1, 6, 4, 12)
+
+    def playoff_board(self, kind: str) -> dict:
+        """kind: winners (round 1 game), toilet (round 1 game), bye (toilet-bowl bye, later weeks to come),
+        out (season over, Week 17), place (a 5th-place game), title (the final), tbd (opponent not set)."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        week = 17 if kind in ("out", "title") else 16 if kind in ("place", "tbd", "after_bye") else 15
+        b["week"] = week
+        me = 11
+        names = {i: f"A Rather Long Team Name {i}" for i in range(1, 13)}
+        names[me] = "Questionable at Best"
+        win = kind in ("winners", "place", "title")
+        st = {"winners": ("game", "winners", 1, "title", None), "toilet": ("game", "losers", 1, "last", None),
+              "bye": ("bye", "losers", 1, None, None), "out": ("out", None, 3, None, None),
+              "place": ("game", "winners", 2, "place", 5), "title": ("game", "winners", 3, "title", 1),
+              "tbd": ("tbd", "losers", 2, "last", None), "after_bye": ("game", "losers", 2, "last", None)}[kind]
+        opp = 5 if win else 10
+
+        def entry(w, state, bracket, rnd, stakes, place):
+            return {"week": w, "round": rnd, "bracket": bracket, "state": state,
+                    "opponent": opp if state == "game" else None, "stakes": stakes, "place": place, "game": 1}
+        now = entry(week, *st)
+        weeks = {week: now}
+        if kind == "bye":
+            weeks[16] = entry(16, "game", "losers", 2, "last", None)
+            weeks[17] = entry(17, "tbd", "losers", 3, "last", None)
+        elif kind == "winners":
+            weeks[16] = entry(16, "tbd", "winners", 2, None, None)
+            weeks[17] = entry(17, "tbd", "winners", 3, None, None)
+        elif kind == "toilet":
+            weeks[16] = entry(16, "tbd", "losers", 2, "last", None)
+            weeks[17] = entry(17, "tbd", "losers", 3, "last", None)
+        elif kind == "place":
+            weeks[17] = entry(17, "out", None, 3, None, None)
+        elif kind == "after_bye":
+            weeks[17] = entry(17, "tbd", "losers", 3, "last", None)
+        elif kind == "tbd":
+            weeks[17] = entry(17, "tbd", "losers", 3, "last", None)
+        b["bracket"] = {"weeks": weeks, "now": now}
+        # Matchup: none on a bye or when the season is over; none while the opponent is not set.
+        if st[0] == "game":
+            b["matchup"] = {"opponent": names[opp], "win_prob": 0.48, "my_mean": 118.4, "their_mean": 119.9, "my_p10": 92.1,
+                            "my_p90": 146.0, "their_p10": 84.3, "their_p90": 137.2, "n": 20000, "playoff": True}
+        else:
+            b["matchup"] = None
+        # League odds: the brackets played out (league_sim.bracket_block).
+        teams = []
+        for i in range(1, 13):
+            br = "winners" if i in self.PO_WINNERS else "losers" if i in self.PO_LOSERS else None
+            if kind in ("out", "place") and i == me:
+                br = None
+            teams.append({"roster_id": i, "team": names[i], "me": i == me, "rank_now": i, "wins_now": 14 - i // 2, "losses_now": i // 2,
+                          "points_for_now": 1400 - 10 * i, "wins": 14.0 - i // 2, "points_for": 1400.0 - 10 * i, "bracket": br,
+                          "playoff_prob": 1.0 if br == "winners" else 0.0, "bye_prob": 1.0 if i in (8, 7) else 0.0,
+                          "title_prob": round(0.22 / (1 + self.PO_WINNERS.index(i)), 4) if br == "winners" else 0.0,
+                          "last_prob": round(0.31 / (1 + self.PO_LOSERS.index(i)), 4) if br == "losers" else 0.0, "week_goal": {}})
+        if kind in ("winners", "place", "title"):
+            for t in teams:
+                if t["me"] and kind == "winners":
+                    t["bracket"], t["title_prob"], t["playoff_prob"] = "winners", 0.1384, 1.0
+        mine = next(t for t in teams if t["me"])
+        if kind in ("toilet", "bye", "tbd", "after_bye"):
+            mine.update(bracket="losers", last_prob=0.1384, title_prob=0.0)
+        sw = []
+        if kind == "toilet":
+            sw = [{"week": 15, "round": 1, "p_play": 1.0, "win_prob": 0.48, "p_title_game": 0.0, "p_last_game": 0.5, "title_if_win": 0.0,
+                   "title_if_lose": 0.0, "last_if_win": 0.0, "last_if_lose": 0.1667, "opponent": 10, "opponent_name": names[10]},
+                  {"week": 16, "round": 2, "p_play": 0.8, "win_prob": 0.5, "p_title_game": 0.0, "p_last_game": 0.5, "title_if_win": 0.0,
+                   "title_if_lose": 0.0, "last_if_win": 0.05, "last_if_lose": 0.2, "opponent": None, "opponent_name": None}]
+        elif kind == "winners":
+            sw = [{"week": 15, "round": 1, "p_play": 1.0, "win_prob": 0.46, "p_title_game": 0.0, "p_last_game": 0.0, "title_if_win": 0.27,
+                   "title_if_lose": 0.0, "last_if_win": 0.0, "last_if_lose": 0.0, "opponent": 5, "opponent_name": names[5]}]
+        elif kind == "bye":
+            sw = [{"week": 15, "round": 1, "p_play": 0.0, "win_prob": 0.5, "p_title_game": 0.0, "p_last_game": 0.0, "title_if_win": 0.0,
+                   "title_if_lose": 0.0, "last_if_win": 0.1, "last_if_lose": 0.1, "opponent": None, "opponent_name": None}]
+        b["league_odds"] = {"week": week, "teams": teams, "swing": [], "playoff_swing": sw, "path": None, "bracket": True,
+                            "toilet_bowl": [], "n": 10000, "seed": 7, "tau": 12, "playoff_teams": 6, "playoff_week_start": 15,
+                            "last_week": 17, "median_game": True}
+        # Weeks the team does not play (build: future.no_game, coming.no_game).
+        why = {"bye": "Bye in the toilet bowl", "out": "No game: your season is over"}
+        fw = (b.get("future") or {}).get("weeks") or []
+        coming = dict(b.get("coming") or {})
+        cw = [w for w in coming.get("weeks", [])]
+        if kind == "place":      # Week 16 is a place game, Week 17 no game at all
+            b["future"] = {"from_week": week, "weeks": [{**fw[0], "week": 17}][:0], "no_game": [{"week": 17, "why": "No game: your season is over"}], "path": None, "note": "x"}
+            coming["weeks"] = [{**cw[0], "week": 16}]
+            coming["no_game"] = [{"week": 17, "why": "No game: your season is over"}]
+        elif kind == "out":
+            b["future"] = None
+            coming["weeks"] = []
+            coming["no_game"] = [{"week": 17, "why": "No game: your season is over"}]
+        elif kind == "bye":
+            b["future"] = {"from_week": week, "weeks": [{**fw[0], "week": 16}], "path": None, "note": "x"}
+            coming["weeks"] = [{**cw[0], "week": 15}, {**cw[0], "week": 16}]
+        else:
+            b["future"] = {"from_week": week, "weeks": [{**fw[0], "week": week + 1}] if week < 17 else [], "path": None, "note": "x"}
+            coming["weeks"] = [{**cw[0], "week": week}]
+        coming["summary"] = {"out": "No game for you from here"}.get(kind, "Week %d: nothing short" % week)
+        b["coming"] = coming
+        why = {"bye": "Bye in the toilet bowl", "out": "No game: your season is over"}
+        # Suggestions the build writes for the state (suggestions.py): one line on a week with no game.
+        if st[0] in ("bye", "out"):
+            b["suggestions"]["week"] = [{"text": "No game this week", "why": why[kind] + "; your lineup doesn't count this week",
+                                         "priority": 1, "kind": "no_game"}]
+            b["late_swap"] = []
+        else:
+            b["suggestions"]["week"] = []
+        # Waivers: the plan's no_stakes decision (stakes.no_stakes) on a bye, the season over or a place game.
+        plan = (b.get("waivers") or {}).get("plan")
+        if plan and kind in ("bye", "out", "place"):
+            plan["decided"], plan["steps"] = "no_stakes", []
+            plan["decided_why"] = {"bye": why["bye"][0].lower() + why["bye"][1:], "out": "no game: your season is over",
+                                   "place": "your Week 16 game is the 5th-place game: it decides none of your goals"}[kind]
+            plan["not_needed"] = []
+        # Wrap: a bye week has no result.
+        if kind == "after_bye":
+            b["wrap"] = {"week": 15, "lineup": {"started_points": 101.2, "opponent": None, "opponent_points": None, "result": None,
+                                                "left_on_bench": 4.1, "best_points": 110.0, "board_points": 100.0, "board_projected": 99.0,
+                                                "started_projected": 98.0}, "players": [], "scenarios": []}
+        return b
+
+    def test_playoff_boards_render(self):
+        """A winners-bracket team, a toilet-bowl team, a bye, a place game, the final, an opponent not set and an
+        eliminated team: no JS error, the League view stays, the card or label for the state, no lineup advice on a
+        week with no game, and every existing page rule (44px, no sideways scroll, no Sleeper numbers)."""
+        cases = {
+            "winners": {"text": {"#week #bracket-label": ["Playoffs, round 1", "win to stay in the title race"],
+                                 "#league #bracket-odds": ["Title odds", "Chance to win the title"],
+                                 "#league #week-line": ["Win and the title"]},
+                        "views": [["league", ["Title odds"]]], "notext": {"#league": ["Your path to the playoffs", "Bye"]}},
+            "toilet": {"text": {"#week #bracket-label": ["Toilet bowl, round 1", "the loser moves toward last place"],
+                                "#league #week-line": ["Win and you can't finish last", "lose and last place is about 1 in 6"],
+                                "#league #bracket-odds": ["Last place", "Toilet bowl"]},
+                       "views": [["league", ["Last place"]]], "notext": {"#league": ["Your path to the playoffs"]}},
+            "bye": {"text": {"#week #no-game": ["Bye this week", "Next game: Week 16, toilet bowl, round 2"]},
+                    "count": {"#week #no-game": 1, "#week #compare": 0, "#week #late-swap": 0}},
+            "after_bye": {"text": {"#week #bracket-label": ["Toilet bowl, round 2"], "#wrap #wrap-head": ["Bye week", "no result to review"]},
+                          "views": [["wrap", ["Bye week"]]]},
+            "place": {"text": {"#week #bracket-label": ["5th-place game", "it decides none of your goals"],
+                               "#coming [data-nogame='17']": ["No game: your season is over"]}},
+            "title": {"text": {"#week #bracket-label": ["Title game", "champion"]}},
+            "tbd": {"text": {"#week #no-game": ["Opponent not set yet", "Week 15"]}, "count": {"#week #compare": 1}},
+            "out": {"text": {"#week #no-game": ["Your season is over", "next season's keepers"],
+                             "#coming [data-nogame='17']": ["No game: your season is over"]},
+                    "count": {"#week #compare": 0}},
+        }
+        for kind, expect in cases.items():
+            with self.subTest(kind):
+                b = self.playoff_board(kind)
+                self.render(b, f"playoffs: {kind}", expect)
+
+    def test_playoff_future_lineups_list_no_game_weeks(self):
+        b = self.playoff_board("place")
+        self.assertTrue(b["future"].get("no_game"))
+        self.render(b, "playoffs: future no_game", {"text": {"#coming": ["W17", "No game: your season is over"]}})
+
+    def test_playoff_waivers_say_why_no_moves(self):
+        for kind in ("bye", "out", "place"):
+            with self.subTest(kind):
+                b = self.playoff_board(kind)
+                self.assertEqual(b["waivers"]["plan"]["decided"], "no_stakes")
+                self.render(b, f"playoffs waivers: {kind}", {"text": {"#waivers #decided": ["No moves needed this week"]}})
+
+    def test_playoff_picker_records_come_from_teams_json(self):
+        """With no league odds at all (Week 15 before Sleeper scores round 1), the picker still has records."""
+        owner, files = self.league_site()
+        owner.pop("league_odds", None)
+        for rel, o in files.items():
+            if rel.startswith("boards/"):
+                o.pop("league_odds", None)
+        for row in files["teams.json"]["teams"]:
+            row["record"] = f"{14 - row['roster_id'] // 2}–{row['roster_id'] // 2}"
+        self.render(owner, "playoffs: picker records", {"multi": self.multi_expect(owner, files)}, files)
+
+    def test_playoff_rules_are_load_bearing(self):
+        """Each playoff rule fails the smoke test when broken on purpose."""
+        def broken(label, kind, page, why):
+            out = self.run_smoke(self.playoff_board(kind), f"break: {label}", {}, page=page)
+            self.assertNotEqual(out.returncode, 0, f"{label}: the smoke test passed with the rule broken")
+            self.assertIn(why, out.stdout + out.stderr, label)
+        broken("league hidden", "toilet", lambda h: h.replace("function renderLeague(L) {", "function renderLeague(L) {\n  if (L && L.bracket) L = null;", 1),
+               "League missing from the menu")
+        broken("no bye card", "bye", lambda h: h.replace("function noGameCard(b) {", "function noGameCard(b) {\n  return \"\";", 1), "no card for a week with no game")
+        broken("lineup on a bye", "bye", lambda h: h.replace("noGameWeek(b) ? noGameCard(b) + ahead", "false ? noGameCard(b) + ahead", 1),
+               "lineup or lineup advice shown on a week with no game")
+        broken("no label", "toilet", lambda h: h.replace("const bracketLine = n =>", "const bracketLine = n => \"\" || ", 1), "no label saying which bracket")
+        broken("playoff columns", "toilet", lambda h: h.replace("if (L.bracket) return bracketOdds(L);", "", 1), "columns shown once seeding is fixed")
+        broken("menu line", "toilet", lambda h: h.replace('`last place ${Math.round((me.last_prob || 0) * 100)}%`', '"playoffs 0%"', 1), "the League menu line reads")
+        broken("future no_game", "place", lambda h: h.replace("const NG = ((F && F.no_game)", "const NG = ((null && F.no_game)", 1), "no-game Week 17")
+        broken("coming no_game", "out", lambda h: h.replace("data-nogame=", "data-nogam=", 2), "doesn't list Week 17 as no game")
+        broken("no_stakes line", "bye", lambda h: h.replace('P.decided === "no_stakes" ? "No moves needed this week" : ', "", 1), "the no-stakes line reads")
+
     def test_live_board_if_built(self):
         live = ROOT / "data" / "board.json"
         if not live.exists():
