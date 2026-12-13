@@ -770,3 +770,5 @@ The old line, in full:
 - **Point-in-time or nothing.** Undatable features aren't fitted; expert ranks only as the blend's RB/TE member, dated by scrape; trending adds display only, recorded in the ledger.
 
 - **Wrap:** result hero, then **Week N player review** (`wrap.review`, N = the reviewed week: expected vs actual by stat group with the reason for the miss), lineup calls, scenarios, model-check folds.
+
+  - **WR:** the average of a median regression and boosted trees, with a walk-forward median shift, for every WR number; no ranks (+2.37% vs own_model, z 9.5).
