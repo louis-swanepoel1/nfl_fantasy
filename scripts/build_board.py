@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import gameclock  # noqa: E402
 import league_boards as LB  # noqa: E402
+import ledger_wide as LW  # noqa: E402
 from display import LEDGER_BOARD, page_board, public_board  # noqa: E402
 from model import Ctx, Inputs, build_board  # noqa: E402
 from sources import FIRST_SEASON, ROOT, Fetcher, kickoff_utc  # noqa: E402
@@ -300,6 +301,27 @@ def write_signals(path: Path, board: dict, signals: dict | None) -> None:
                                 **{k: s.get(k) for k in keep}}, separators=(",", ":")))
 
 
+def wide_rows(ctx, inputs, board: dict, out_dir: Path):
+    """The wide ledger's collector (ledger_wide.Collector), written to data/ledger_wide.json; None if it
+    fails (the build carries on: the ledger then records the owner's board alone)."""
+    path = out_dir / LW.LEDGER_WIDE
+    try:
+        t = time.monotonic()
+        w = LW.Collector(ctx, inputs, board, prior_ids=LW.prior_ids(os.environ.get("LEDGER_DIR"), inputs.season,
+                                                                    inputs.week),
+                         store=LW.pregame_store(inputs.season, inputs.week))
+        w.write(path)
+        print(f"wide ledger rows: {len(w.rows)} players ({time.monotonic() - t:.1f}s)")
+        return w
+    except Exception as e:  # noqa: BLE001
+        print(f"wide ledger rows skipped: {type(e).__name__}: {e}")
+        try:
+            path.unlink()      # never a stale week's rows
+        except OSError:
+            pass
+        return None
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--week", type=int)
@@ -337,15 +359,25 @@ def main() -> None:
     if args.replay:
         return
     write_signals(out.parent / "signals.json", board, getattr(inputs, "signals", None))   # for the ledger
+    # The wide ledger's rows (scripts/ledger_wide.py): every rostered player and the owner's board's free
+    # agents, from the values the owner's board just used; written now, so the ledger has them even if the
+    # other teams' boards fail, and again below with the free agents their boards show.
+    wide = wide_rows(ctx, inputs, board, out.parent)
     boards_dir = out.parent / "boards"
     # 2. Every other league member's board: best effort, never fails the build.
     status = {}
     try:
         LB.write_board(board, inputs.roster_id, boards_dir, LB.STORE)
         status = LB.build_others(inputs, ctx, boards_dir, inputs.roster_id, base_warnings, others,
-                                  build=board_with_clock)
+                                  build=board_with_clock,
+                                  on_board=(lambda rid, b: wide.add_board(b)) if wide is not None else None)
     except Exception as e:  # noqa: BLE001
         print(f"other teams' boards skipped: {type(e).__name__}: {e}")
+    if wide is not None and status:
+        try:
+            wide.write(out.parent / LW.LEDGER_WIDE)
+        except Exception as e:  # noqa: BLE001
+            print(f"wide ledger rows not rewritten: {type(e).__name__}: {e}")
     try:
         idx = LB.teams_index(inputs, inputs.roster_id, status, boards_dir)
         (out.parent / "teams.json").write_text(json.dumps(idx, indent=1))

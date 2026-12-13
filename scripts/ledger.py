@@ -12,6 +12,13 @@ without adding commits to main.
 
     python scripts/ledger.py update data/ledger_board.json ledger   (the full board; board.json is published without weights)
 
+League-wide rows (Dec 2026, reports/ledger_wide.md): "players" stays the owner's board (its meaning is
+unchanged); "league" holds every other rostered player on all the league's boards and the free agents any
+board shows (data/ledger_wide.json, scripts/ledger_wide.py), each with roster ("fa" for a free agent). Every
+entry keeps its first pre-kickoff version ("first") beside the last. "matchups" freezes every game's win
+chance and median-game chance (first published, last before the first lock); "builds" lists each build's
+time, so the grader knows whether a build ran between a player's last entry and his kickoff.
+
 Live signals (research 29 Nov 2026): each build also records the live-only inputs that have no
 dated history yet, so later seasons can test them point-in-time: FantasyPros expert ranks (weekly
 and rest of season, every ranked player, with the scrape date and when we first saw that scrape)
@@ -59,12 +66,40 @@ def path_for(ledger_dir: Path, season: int, week: int) -> Path:
     return Path(ledger_dir) / str(season) / f"week_{week:02d}.json"
 
 
-def update(board: dict, ledger_dir: Path, now: datetime | None = None) -> dict:
-    """Merge the board into the week's ledger; returns the ledger record."""
+# The first pre-kickoff version kept beside the last (each entry's "first"): the numbers, not the tables.
+FIRST_KEYS = ("published_at", "exp_pts", "healthy_pts", "mean_pts", "own_pts", "p_play", "sleeper_pts", "range",
+              "roster", "own_model")
+MATCHUP_KEYS = ("win_prob", "my_mean", "their_mean", "beat_median_prob", "their_beat_median_prob", "opponent",
+                "opponent_roster_id", "my_lineup", "league_games")
+MAX_BUILDS = 200     # build times kept a week (the grader's "last build before his kickoff")
+
+
+def first_of(entry: dict) -> dict:
+    return {k: entry.get(k) for k in FIRST_KEYS if entry.get(k) is not None}
+
+
+def _keep_first(entry: dict, prev: dict | None) -> None:
+    """entry["first"]: the first version published before his kickoff (a new entry is its own first)."""
+    if prev is None:
+        entry["first"] = first_of(entry)
+    elif prev.get("first"):
+        entry["first"] = prev["first"]
+
+
+def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dict | None = None) -> dict:
+    """Merge the board into the week's ledger; returns the ledger record. wide: the build's
+    data/ledger_wide.json (ledger_wide.Collector.doc) for every other rostered player and the free agents
+    the boards show, recorded under "league" (the owner's board players stay in "players")."""
     now = now or datetime.now(timezone.utc)
     path = path_for(ledger_dir, board["season"], board["week"])
     rec = json.loads(path.read_text()) if path.exists() else {
         "season": board["season"], "week": board["week"], "players": {}, "decisions": None, "updates": 0}
+    owner_rid = (board.get("team") or {}).get("roster_id")
+    if owner_rid is not None:
+        rec["owner_roster_id"] = owner_rid
+    if board.get("generated_at"):
+        rec["builds"] = (rec.get("builds") or []) + [board["generated_at"]]
+        rec["builds"] = sorted(set(rec["builds"]))[-MAX_BUILDS:]
     # Which model published each position's number (data/own_switch.json as this build saw it).
     switch = ((board.get("model") or {}).get("matrix") or {}).get("own_switch") or {}
     for p in board.get("players", []):
@@ -93,13 +128,21 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None) -> dict:
                 entry["lean"] = p["matrix"]["lean"]
                 entry["median_raw"] = p["matrix"].get("median_raw")
         entry["published_at"] = board.get("generated_at")
+        if owner_rid is not None:
+            entry["roster"] = owner_rid
         # Frozen once his game has started: later builds can't rewrite history.
         entry["frozen"] = bool(ko and ko <= now)
         if prev and entry["frozen"]:
             # The game started since the last build: keep what we published before kickoff.
             prev["frozen"] = True
             continue
+        if not entry["frozen"]:
+            _keep_first(entry, prev)
         rec["players"][p["id"]] = entry
+    owner_ids = {p["id"] for p in board.get("players", [])}
+    if wide and wide.get("season") == rec["season"] and wide.get("week") == rec["week"]:
+        update_league(rec, wide, owner_ids, now)
+    _freeze_league(rec, now)
     first_lock = _ts(board.get("first_lock_utc"))
     locked = bool(first_lock and first_lock <= now)
     if rec.get("decisions") and locked and not rec["decisions"].get("frozen"):
@@ -124,6 +167,7 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None) -> dict:
             "model": (board.get("model") or {}).get("matrix", {}) and
                      {"choice": ((board.get("model") or {}).get("matrix") or {}).get("choice")},
         }
+    update_matchups(rec, board, locked)
     rec["updates"] = rec.get("updates", 0) + 1
     rec["last_build"] = board.get("generated_at")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -131,7 +175,59 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None) -> dict:
     return rec
 
 
+def update_league(rec: dict, wide: dict, owner_ids: set, now: datetime) -> None:
+    """Record the wide rows (every other rostered player, the free agents the boards show) under "league".
+    Point-in-time or nothing: a row whose game has kicked off, or that was made after it, is never written;
+    the entry already held stays (its last pre-kickoff version), marked frozen."""
+    book = rec.setdefault("league", {})
+    pub = wide.get("generated_at")
+    shown = wide.get("shown") or {}
+    for pid, row in (wide.get("rows") or {}).items():
+        if pid in owner_ids:
+            continue                     # on the owner's board: recorded in "players"
+        ko, made = _ts(row.get("kickoff_utc")), _ts(pub)
+        prev = book.get(pid)
+        if ko is None or ko <= now or (made and made >= ko):
+            if prev:
+                prev["frozen"] = True
+            continue
+        if prev and prev.get("frozen"):
+            continue
+        entry = dict(row, published_at=pub, frozen=False)
+        if pid in shown:
+            entry["shown"] = shown[pid]
+        _keep_first(entry, prev)
+        book[pid] = entry
+
+
+def _freeze_league(rec: dict, now: datetime) -> None:
+    """Every wide entry whose game has kicked off is frozen (no later build writes it again)."""
+    for e in (rec.get("league") or {}).values():
+        ko = _ts(e.get("kickoff_utc"))
+        if ko and ko <= now:
+            e["frozen"] = True
+
+
+def update_matchups(rec: dict, board: dict, locked: bool) -> None:
+    """Every game's pre-kickoff win chance and median-game chance (board.matchup.league_games: all the week's
+    matchups, playoff and consolation games included, from one simulation): the first published version and
+    the last before the week's first lock. Frozen once that lock passes."""
+    m = rec.get("matchups")
+    if locked:
+        if m:
+            m["frozen"] = True       # first seen after the lock: nothing recorded (point-in-time or nothing)
+        return
+    if (m or {}).get("frozen"):
+        return
+    mb = board.get("matchup") or {}
+    if not mb.get("league_games") and mb.get("win_prob") is None:
+        return
+    snap = {"published_at": board.get("generated_at"), **{k: mb[k] for k in MATCHUP_KEYS if k in mb}}
+    rec["matchups"] = {"first": (m or {}).get("first") or snap, "last": snap, "frozen": False}
+
+
 SIGNALS_FILE = "signals.json"
+WIDE_FILE = "ledger_wide.json"     # ledger_wide.LEDGER_WIDE (the build writes it beside the board)
 # Sleeper player fields recorded on change (research 1 Dec 2026)
 NEWS_FIELDS = ("injury_status", "injury_body_part", "injury_notes", "injury_start_date", "practice_participation",
                "practice_description", "depth_chart_position", "depth_chart_order", "news_updated", "team")
@@ -260,11 +356,16 @@ def pregame(entry: dict | None) -> dict | None:
 
 
 def pregame_entries(ledger_dir, season: int, week: int) -> dict[str, dict]:
-    """{player id: entry published before his kickoff} for one week, or {} without a ledger."""
+    """{player id: entry published before his kickoff} for one week, or {} without a ledger. The owner's
+    board's entries and the wide ones ("league"); where both exist, the later pre-kickoff one."""
     if not ledger_dir or not Path(ledger_dir).is_dir():
         return {}
     rec = load(Path(ledger_dir), season, week) or {}
-    return {pid: e for pid, e in (rec.get("players") or {}).items() if pregame(e)}
+    out = {pid: e for pid, e in (rec.get("league") or {}).items() if pregame(e)}
+    for pid, e in (rec.get("players") or {}).items():
+        if pregame(e) and (pid not in out or (e.get("published_at") or "") >= (out[pid].get("published_at") or "")):
+            out[pid] = e
+    return out
 
 
 def published(ledger_dir: Path, season: int, week: int) -> dict[str, float]:
@@ -277,7 +378,14 @@ def main() -> None:
     if len(sys.argv) != 4 or sys.argv[1] != "update":
         raise SystemExit("usage: python scripts/ledger.py update <board.json> <ledger_dir>")
     board = json.loads(Path(sys.argv[2]).read_text())
-    rec = update(board, Path(sys.argv[3]))
+    wide = None
+    wide_path = Path(sys.argv[2]).parent / WIDE_FILE
+    if wide_path.exists():
+        try:
+            wide = json.loads(wide_path.read_text())
+        except (OSError, ValueError) as e:
+            print(f"wide ledger rows unreadable ({type(e).__name__}): owner's board only")
+    rec = update(board, Path(sys.argv[3]), wide=wide)
     sig_path = Path(sys.argv[2]).parent / SIGNALS_FILE
     if sig_path.exists():
         sig = json.loads(sig_path.read_text())
@@ -287,8 +395,11 @@ def main() -> None:
                   f"news for {len(srec.get('news') or {})} players, "
                   f"written news for {len(srec.get('news_text') or {})}")
     frozen = sum(1 for e in rec["players"].values() if e.get("frozen"))
-    print(f"ledger {rec['season']} week {rec['week']}: {len(rec['players'])} players, {frozen} frozen, "
-          f"update #{rec['updates']}")
+    lg = rec.get("league") or {}
+    size = path_for(Path(sys.argv[3]), rec["season"], rec["week"]).stat().st_size
+    print(f"ledger {rec['season']} week {rec['week']}: {len(rec['players'])} players, {frozen} frozen; "
+          f"{len(lg)} more league-wide ({sum(1 for e in lg.values() if e.get('frozen'))} frozen); "
+          f"{size / 1e6:.2f} MB; update #{rec['updates']}")
 
 
 if __name__ == "__main__":
