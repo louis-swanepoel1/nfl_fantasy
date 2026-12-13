@@ -42,6 +42,12 @@ Every build, from the claim history the board already fetches (`build_board.leag
 The research measured the same class at RB $20 / $37 / $50 and WR/TE $7 / $14 / $25 (median / 75th / 90th);
 the live numbers move with the league's claims and our model's ranks.
 
+**Live check (fast build, Week 14 of 2026, 13 Dec):** RB $16 / **$35** / **$50** from 39 claims; WR/TE $8 /
+**$20** / **$26** from 51, both on the first-week basis. 147 RB/WR/TE had already qualified earlier this
+season. One free agent ranked inside the cut this week (Shaheed, WR33), but he first qualified in Week 2, so
+nobody is flagged: no band on any of the 12 boards, no warning, and every bid as before. Late in the season
+that is expected; the research's trigger fires mostly in Weeks 2–9.
+
 ## Bids
 
 `bid_value.go_big_bid`: a Go big player who **starts for me now** (bid_value's "starter now" class) and is
