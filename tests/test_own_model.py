@@ -1989,3 +1989,30 @@ class PlayerEffect(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@NEEDS_NUMPY
+class RanksBackExportPath(unittest.TestCase):
+    """research_ranks_back.served reads the RB stack's export from the path it is given (review of 8 Dec
+    2026: the checked-out file is the refit export, so "today's weights" needs the pre-refit one). The
+    default is unchanged: the checked-out data/models/blend_RB/export.json."""
+
+    def test_served_reads_the_given_export(self):
+        import research_ranks_back as RB
+        default = Path(RB.ROOT) / "data" / "models" / "blend_RB" / "export.json"
+        self.assertEqual(RB.RB_EXPORT, default)
+        F = type("F", (), {"pos": "RB", "n": 3, "ser": lambda self, k: np.zeros(3)})()
+        with tempfile.TemporaryDirectory() as d:
+            gone = Path(d) / "pre_refit_export.json"
+            with self.assertRaises(FileNotFoundError) as cm:
+                RB.served(F, np.zeros(3), export_path=gone)
+            self.assertIn("pre_refit_export.json", str(cm.exception))
+            # --rb-export sets the default the verify script's score reads, and leaves the command
+            saved = RB.RB_EXPORT
+            try:
+                self.assertEqual(RB.rb_export_arg(["x", "score", "--rb-export", str(gone)]), ["x", "score"])
+                self.assertEqual(RB.RB_EXPORT, gone)
+                with self.assertRaises(FileNotFoundError):
+                    RB.served(F, np.zeros(3))
+            finally:
+                RB.RB_EXPORT = saved
