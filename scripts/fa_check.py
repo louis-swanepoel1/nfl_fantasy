@@ -97,6 +97,7 @@ def listed_ids(wv: dict) -> set[str]:
 def gather(ctx, inp, players: list[dict], wv: dict, now) -> list[dict]:
     """Facts for every free agent Sleeper has a projection for this week (no network): unrostered, and
     not a player I dropped this week (waivers.recent_drops: never an add for me, as on the Waivers page)."""
+    import status as AV
     import waivers as W
     from sources import nflverse_team
     sps, wk = inp.sleeper_players, inp.week
@@ -114,6 +115,10 @@ def gather(ctx, inp, players: list[dict], wv: dict, now) -> list[dict]:
         v = (p.get("ros") or {}).get("value")
         if v is not None and not p.get("on_ir"):
             mine[p["pos"]] = min(mine.get(p["pos"], v), v)
+    doubts = {}    # (Sleeper team, position): players listed Questionable (status.py), read once
+    for oid, o in sps.items():
+        if o.get("position") in positions and AV.is_questionable(o.get("injury_status")):
+            doubts.setdefault((o.get("team"), o.get("position")), []).append((oid, o))
     facts = []
     for pid, m in mv.items():
         sp = sps.get(pid) or {}
@@ -129,13 +134,8 @@ def gather(ctx, inp, players: list[dict], wv: dict, now) -> list[dict]:
         elif not W.helps_this_week(ctx, team, wk, W.availability(ctx, team, pid, tx, tm, now), tm, now):
             cant = "a claim can't land before his game"
         ours = m.get("value")
-        starter_q = None
-        for oid, o in sps.items():
-            if oid != pid and o.get("position") == pos and o.get("team") == sp.get("team") \
-                    and str(o.get("injury_status") or "").lower() == "questionable" \
-                    and ((mv.get(oid) or {}).get("value") or 0) > (ours or 0):
-                starter_q = W.player_name(oid, o)
-                break
+        starter_q = next((W.player_name(oid, o) for oid, o in doubts.get((sp.get("team"), pos), ())
+                          if oid != pid and ((mv.get(oid) or {}).get("value") or 0) > (ours or 0)), None)
         facts.append({"pid": pid, "name": W.player_name(pid, sp), "pos": pos, "team": team,
                       "sleeper": m["sleeper"], "ours": ours, "cant_play": cant, "starter_q": starter_q,
                       "ros": (pool.get(pid) or {}).get("ros"), "drop_ros": mine.get(pos),

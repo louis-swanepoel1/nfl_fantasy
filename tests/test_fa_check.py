@@ -135,6 +135,16 @@ class Gather(unittest.TestCase):
         self.assertTrue(f["in_pool"])
         self.assertFalse(self.facts()["2"]["in_pool"])   # waivers never ranked him
 
+    def test_starter_status_reads_the_shared_table(self):
+        ctx, inp = stubs()
+        for st, want in (("Q", "Bo Starter"), ("questionable", "Bo Starter"), ("Out", None), (None, None)):
+            inp.sleeper_players["2"]["injury_status"] = st
+            with self.subTest(st), mock.patch.object(waivers, "kicked_off", return_value=False), \
+                    mock.patch.object(waivers, "availability", return_value={}), \
+                    mock.patch.object(waivers, "helps_this_week", return_value=True):
+                got = {f["pid"]: f for f in F.gather(ctx, inp, [], {"timing": {}}, NOW)}
+                self.assertEqual(got["1"]["starter_q"], want)
+
     def test_bye(self):
         self.assertEqual(self.facts(games=())["1"]["cant_play"], "on bye in Week 14")
 
