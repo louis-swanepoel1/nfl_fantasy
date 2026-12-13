@@ -35,11 +35,14 @@ WK = ["ecr_wk_l", "ecr_wk_l2", "ecr_wk_inv", "ecr_wk_na", "rk_wk_none"]
 ROS = ["ecr_ros_l", "ecr_ros_l2", "ecr_ros_inv", "ecr_ros_na", "rk_ros_none"]
 PRE = ["ecr_pre_l", "ecr_pre_na", "ecr_pre_fade", "rk_pre_none"]
 ESH = ["om_rb_esh"]
+# Days from the weekly scrape the row reads to its game's date (own_model.ECR_AGE's quantity): the freshness gate's
+# input (own_model.rank_fresh), never a model column (not in GROUPS).
+AGE = "rk_wk_age"
 GROUPS = {"wk": WK, "ros": ROS, "pre": PRE, "esh": ESH}
 
 
 def columns(pos):
-    return WK + ROS + PRE + (ESH if pos == "RB" else [])
+    return WK + ROS + PRE + (ESH if pos == "RB" else []) + [AGE]
 
 
 def before_date(gameday: str, min_age: int = 1) -> str:
@@ -54,6 +57,10 @@ def row_features(src, key, pos, season, gameday, games=0.0, min_age=1) -> dict:
     if src is not None and gameday:
         f = src.features(key, pos, int(season), before_date(gameday, min_age), float(games or 0.0))
         out.update({k: f.get(k) for k in out if not k.startswith("rk_")})
+    out[AGE] = None
+    if out["ecr_wk_l"] is not None:
+        d = src.scrape("wk", pos, before_date(gameday, min_age))
+        out[AGE] = float((date.fromisoformat(gameday) - date.fromisoformat(d)).days) if d else None
     out["rk_wk_none"] = 1.0 if out["ecr_wk_l"] is None else 0.0
     out["rk_ros_none"] = 1.0 if out["ecr_ros_l"] is None else 0.0
     out["rk_pre_none"] = 1.0 if out["ecr_pre_l"] is None else 0.0

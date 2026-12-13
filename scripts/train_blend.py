@@ -1,7 +1,9 @@
 """The blend's weekly training job (offline: numpy, scipy, scikit-learn, LightGBM from .cache/venv; never imported
 by the build). The owner's decisions of 6 Dec 2026 (reports/foundation_wirein.md):
 
-  WR  E4+s: (L2 + M1) / 2, then the walk-forward median shift.
+  WR  E4+s: (L2 + M1) / 2, then the walk-forward median shift. This week, a row with a fresh weekly scrape
+      (own_model.rank_fresh): R3, (1 - w) x (L2 + M1) / 2 + w x R3m at the learned weight (RANK_WEIGHT,
+      rank_weight), then R3's own shift (owner, 7 Dec 2026; reports/wr_rank_member_build.md).
   TE  E6 + the weekly-rank member (R3): (champion + L2 + M1 + R3m) / 4, then the shift; a row with no usable
       weekly scrape takes the rank-free recipe E6+s (its own shift).
   RB  this week: E3 + the rank-only member (R3): three context stacks (lead back, early season, low number), each
@@ -77,6 +79,15 @@ SHIFT_MIN = 300
 TARGETS = D.TARGETS
 REFIT_4W = R.REFIT_4W
 SPLITS = ("lead", "early", "low")
+# The rank member at a learned weight (WR; reports/wr_rank_member_build.md, research_ranks_back.md section 4 form
+# (c)): this week's number on a row with a fresh weekly scrape is (1 - w) x (L2 + M1)/2 + w x R3m, with
+# w = clip(a + b x [season >= from_season], 0, max): (a, b) on a `step` grid, refitted each week on every earlier
+# graded row (rank_weight). The season term is the owner's (7 Dec 2026: "they were wrong on wr's, we can adjust for a
+# specific season and reduce their weight slightly"): the experts' WR ranks carry about half the weight from 2025.
+# form "fixed": the documented fallback (b), w = `fixed` in every season. A row whose scrape is stale or missing
+# (own_model.rank_fresh) takes the rank-free recipe and its own shift: exactly the number without the member.
+RANK_WEIGHT = {"WR": {"form": "season", "from_season": 2025, "max": 0.5, "step": 0.025, "fixed": 0.25}}
+RANK_BACKFILL = "scripts/dev/wrrank/backfill.py"     # adds R3m and R3 to a walk-forward file that lacks them
 
 
 def log(*a):
@@ -168,7 +179,8 @@ class Inputs:
                 if f.exists():
                     z = np.load(f)
                     if (np.array_equal(z["season"], self.M.season) and np.array_equal(z["week"], self.M.week)
-                            and np.array_equal(z["pid"], self.M.pid)):
+                            and np.array_equal(z["pid"], self.M.pid)
+                            and (self.pos not in RANK_WEIGHT or F.AGE in [str(c) for c in z["cols"]])):
                         self._ranks = z["R"], [str(c) for c in z["cols"]]
                         break
             else:
@@ -184,6 +196,26 @@ class Inputs:
         """Rows with a usable weekly scrape (R3m has a number exactly there)."""
         Rr, cols = self.ranks()
         return ~np.isnan(Rr[:, cols.index("ecr_wk_l")])
+
+    def rank_age(self):
+        """Days from the weekly scrape each row reads to its game's date (NaN without one): ranks/feats.AGE."""
+        import feats as F
+        Rr, cols = self.ranks()
+        return Rr[:, cols.index(F.AGE)]
+
+    def fresh(self):
+        """Rows whose rank member may be served: a usable weekly scrape that passes own_model's freshness gate
+        (own_model.rank_fresh, the one rule: RB and WR at most RANK_FRESH_DAYS days old, TE any)."""
+        import own_model as OM
+        age = self.rank_age()
+        return np.array([bool(h) and OM.rank_fresh({"pos": self.pos, OM.ECR_AGE: None if np.isnan(a) else float(a)})
+                         for h, a in zip(self.ranked(), age)], bool)
+
+    def served_rank(self):
+        """Rows whose rank member a recipe may serve, as the walk-forward series were made: fresh() where the
+        position's member is gated in training (RANK_WEIGHT), else every row with a usable scrape (RB's gate is the
+        live build's only; TE has none)."""
+        return self.fresh() if self.pos in RANK_WEIGHT else self.ranked()
 
     def split(self, name):
         V, _ = self.legacy()
@@ -266,7 +298,7 @@ def picks(pos, season):
 def series_names(pos, season):
     """The walk-forward series a position's recipes are built from."""
     if pos == "WR":
-        return {"this_week": "E4", "later": "E4"}
+        return {"ranked": "R3", "unranked": "E4", "later": "E4"}
     if pos == "TE":
         return {"ranked": "R3", "unranked": "E6", "later": "E6"}
     return {"ranked": "R3", "unranked": "E3", "later": "E6"}
@@ -275,7 +307,7 @@ def series_names(pos, season):
 def wf_needs(pos, s):
     """The walk-forward series fit(pos, s, w) reads, each with whether only ranked rows need it."""
     if pos == "WR":
-        return [("E4", False)]
+        return [("E4", False), ("R3m", True), ("R3", False)]
     if pos == "TE":
         return [("E6", False), ("R3", False)]
     fam = picks(pos, s)
@@ -296,7 +328,7 @@ def coverage(I, s, w):
     for name, ranked_only in wf_needs(I.pos, s):
         k = base & np.isnan(I.wf(name))
         if ranked_only:
-            k &= I.ranked()
+            k &= I.served_rank()
         _gap(M, gaps, name, k)
     if I.pos == "RB":           # R3m's fill (rows with no rank): the champion and the row's own season's picks
         nor = base & np.isnan(I.wf("R3m"))
@@ -331,6 +363,9 @@ def check_coverage(I, s, w):
     if weeks:
         lines.append("run, in order: " + "; ".join(f"train_blend.py extend {I.pos} {a} {b}" for a, b in weeks[:6])
                      + (" ..." if len(weeks) > 6 else ""))
+    if I.pos in RANK_WEIGHT and set(gaps) <= {"R3m", "R3"}:
+        lines.append(f"a file written before {I.pos} had a rank member: add the two series to it with "
+                     f"{RANK_BACKFILL} (no member is refitted)")
     raise WalkForwardGap(f"{I.pos} as of {s} week {w}: walk-forward inputs incomplete (pass --root .cache/blend/mat "
                          f"if the matrix there is newer): " + " | ".join(lines))
 
@@ -676,7 +711,7 @@ FITTERS = {"L2": fit_l2, "M1": fit_m1, "L3": fit_l3, "H1": fit_h1, "H5": fit_h5,
 
 def members_of(pos, season):
     if pos == "WR":
-        return ["champ", "L2", "M1"]
+        return ["champ", "L2", "M1", "R3m"]
     if pos == "TE":
         return ["champ", "L2", "M1", "R3m"]
     fam = picks(pos, season)
@@ -697,6 +732,45 @@ def shift_const(I, series, s, w):
     if k.sum() <= SHIFT_MIN:
         return 0.0, int(k.sum())
     return float(np.median((M.y - p)[k])), int(k.sum())
+
+
+def rank_weight(I, s, w):
+    """The rank member's weight for week w at a RANK_WEIGHT position: {"a", "b", "from_season", "w", "rows", "form"}.
+    (a, b) minimise the ramp-weighted absolute error of the mixed number, with the median shift it would have had,
+    over every earlier graded target-season row (a row without a fresh rank counts at its rank-free number): a on
+    its grid, then b given a, then a again given b; b stays 0 until a row of `from_season` on is graded. w is the
+    weight for the export's own season. Under SHIFT_MIN rows: 0 (the rank-free number)."""
+    cfg = RANK_WEIGHT[I.pos]
+    M = I.M
+    blend, rm = I.wf("E4"), I.wf("R3m")
+    out = {"a": 0.0, "b": 0.0, "from_season": int(cfg["from_season"]), "form": cfg["form"], "w": 0.0}
+    tr = M.graded & np.isin(M.season, TARGETS) & M.before(s, w) & ~np.isnan(blend)
+    out["rows"] = int(tr.sum())
+    if cfg["form"] == "fixed":
+        out["a"] = out["w"] = float(cfg["fixed"])
+        return out
+    if tr.sum() < SHIFT_MIN:
+        return out
+    has = (~np.isnan(rm) & I.fresh())[tr]
+    late = (M.season[tr] >= cfg["from_season"]) & has
+    rw = D.ramp_weights(M.season[tr], M.week[tr], s)
+    y, bb, rr = M.y[tr], blend[tr], np.nan_to_num(rm[tr])
+    top = float(cfg["max"])
+    grid = np.round(np.arange(0.0, top + 1e-9, cfg["step"]), 3)
+
+    def loss(wv):
+        p = np.where(has, (1 - wv) * bb + wv * rr, bb)
+        c = np.median(y - p)
+        return float((rw * np.abs(y - np.maximum(p + c, 0.0))).sum())
+    a = min(grid, key=lambda v: loss(np.full(len(y), v)))
+    b = 0.0
+    if late.any():
+        bgrid = np.round(np.arange(-top, top + 1e-9, cfg["step"]), 3)
+        b = min(bgrid, key=lambda v: loss(np.where(late, np.clip(a + v, 0, top), a)))
+        a = min(grid, key=lambda v: loss(np.where(late, np.clip(v + b, 0, top), v)))
+    out["a"], out["b"] = float(a), float(b)
+    out["w"] = float(np.clip(a + b, 0, top)) if s >= cfg["from_season"] else float(a)
+    return out
 
 
 def stack_weights(I, mem, s, w, r3=False):
@@ -729,7 +803,12 @@ def recipes(I, s, w):
     if pos == "WR":
         c, n = shift_const(I, "E4", s, w)
         r = {"kind": "mean", "members": ["L2", "M1"], "shift": c, "shift_rows": n, "series": "E4"}
-        return {"this_week": r, "later": r}
+        wt = rank_weight(I, s, w)
+        cr, nr = shift_const(I, "R3", s, w)
+        v = wt["w"]
+        ranked = {"kind": "weighted", "members": ["L2", "M1", "R3m"], "weights": [(1.0 - v) / 2, (1.0 - v) / 2, v],
+                  "rank_weight": wt, "shift": cr, "shift_rows": nr, "series": "R3"}
+        return {"this_week": {"ranked": ranked, "unranked": r}, "later": r}
     c6, n6 = shift_const(I, "E6", s, w)
     e6 = {"kind": "mean", "members": ["champ", "L2", "M1"], "shift": c6, "shift_rows": n6, "series": "E6"}
     cr, nr = shift_const(I, "R3", s, w)
@@ -863,7 +942,9 @@ def col_values(I, c):
     if c in BM.RANK_COLS[I.pos]:
         Rr, rcols = I.ranks()
         if c in rcols:
-            return Rr[:, rcols.index(c)].astype(float)
+            v = Rr[:, rcols.index(c)].astype(float)
+            # a gate-closed row carries no rank, as the live rows (blend_model.add_ranks) and hist_rows
+            return np.where(I.fresh(), v, np.nan) if I.pos in RANK_WEIGHT else v
     j = M.ci.get(c)
     return None if j is None else M.X[:, j].astype(float)
 
@@ -1218,11 +1299,12 @@ def hist_rows(I, idx):
     Rr, rcols = I.ranks() if want else (None, [])
     rj = [rcols.index(c) for c in want]
     li = {c: j for j, c in enumerate(M.legacy)}
+    use = I.served_rank() if want else None      # a gate-closed row carries no rank, as blend_model.add_ranks leaves it
     out = []
     for i in idx:
         d = {c: (None if np.isnan(v) else float(v)) for c, v in zip(M.cols, M.X[i])}
         d.update({c: (None if np.isnan(M.L[i, j]) else float(M.L[i, j])) for c, j in li.items()})
-        d.update({c: (None if np.isnan(Rr[i, j]) else float(Rr[i, j])) for c, j in zip(want, rj)})
+        d.update({c: (None if np.isnan(Rr[i, j]) or not use[i] else float(Rr[i, j])) for c, j in zip(want, rj)})
         d.update(pid=str(M.pid[i]), pos=I.pos, season=int(M.season[i]), week=int(M.week[i]), team=str(M.team[i]))
         out.append(d)
     return out
@@ -1239,23 +1321,17 @@ def stored_numbers(I):
     for n in ("L3", "H1", "H5", "A4"):
         if pos == "RB":
             out[n] = I.wf(n)
-    if pos in ("RB", "TE"):
-        out["R3m"] = I.wf("R3m")
-    ser = {"WR": ["E4"], "TE": ["E6", "R3"], "RB": ["E3", "R3", "E6"]}[pos]
+    out["R3m"] = I.wf("R3m")
+    ser = {"WR": ["E4", "R3"], "TE": ["E6", "R3"], "RB": ["E3", "R3", "E6"]}[pos]
     for n in ser:
         p = I.wf(n)
         out[n] = p
         out[n + "+s"] = C.shift(M, p)
-    if pos == "WR":
-        out["ship"] = out["E4+s"]
-        out["ship_unshifted"] = out["E4"]
-    else:
-        rk = I.ranks()
-        has = ~np.isnan(rk[0][:, rk[1].index("ecr_wk_l")])
-        alt = "E6" if pos == "TE" else "E3"
-        out["ship"] = np.where(has, out["R3+s"], out[alt + "+s"])
-        out["ship_unshifted"] = np.where(has, out["R3"], out[alt])
-        out["later"] = out["E6+s"]
+    has = I.served_rank()
+    alt, later = {"WR": ("E4", "E4"), "TE": ("E6", "E6"), "RB": ("E3", "E6")}[pos]
+    out["ship"] = np.where(has, out["R3+s"], out[alt + "+s"])
+    out["ship_unshifted"] = np.where(has, out["R3"], out[alt])
+    out["later"] = out[later + "+s"]
     return out
 
 
@@ -1417,10 +1493,11 @@ def extend(pos, s, w, root=None, wf_dir=None, I=None, force=False):
         for n, v in mem.items():
             if v is not None:           # champ too: read only where the matrix's own champion column is empty
                 out.setdefault(n, {})[key] = float(v)
+        closed = bool(fam) and pos in RANK_WEIGHT and mem.get("R3m") is None   # no fresh rank: R3 is the rank-free number
         if fam and mem.get("R3m") is None:      # the ranks test's fill: the mean of the champion and the family
             mem["R3m"] = sum(mem[n] for n in ["champ"] + fam) / (1 + len(fam))
         for name, spec in specs.items():
-            v = BM.apply_spec(spec, mem, row)
+            v = BM.apply_spec(rec["this_week"]["unranked"] if closed and name == "R3" else spec, mem, row)
             if v is not None:
                 out.setdefault(name, {})[key] = float(v)
     for name, vals in out.items():
@@ -1428,6 +1505,8 @@ def extend(pos, s, w, root=None, wf_dir=None, I=None, force=False):
     sha = hashlib.sha256(dump(exp)).hexdigest()[:16]
     st["weeks"][tag] = {"source": "extend", "export_sha256": sha, "rows": int(len(idx)),
                         "series": sorted(out)}
+    if fam and pos in RANK_WEIGHT:              # the rank member's weight that week (for the record)
+        st["weeks"][tag]["rank_weight"] = rec["this_week"]["ranked"]["rank_weight"]
     if BM.INPUT_EXTRA.get(pos):                 # the week's own inputs tag (blend_model.wf_input_problem)
         st["weeks"][tag]["inputs"] = BM.input_tag(pos)
     _write_store(I, st)
