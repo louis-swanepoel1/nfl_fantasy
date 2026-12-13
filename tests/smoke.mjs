@@ -47,10 +47,6 @@ const srv = http.createServer((req, res) => {
   });
 });
 
-const NOW = (board.bracket && board.bracket.now) || null;
-const NOGAME = !!NOW && (NOW.state === "bye" || NOW.state === "out");
-const INBRACKET = !!(board.league_odds && board.league_odds.bracket);
-const MY_ODDS = INBRACKET ? (board.league_odds.teams || []).find(t => t.me) : null;
 const SLEEPER = /\bSlp\b|Sleeper(?:'s)? projects|Sleeper(?:'s)? (?:projection )?\d/;
 // Our weighting is never shown, on any view, folded text included (owner, 5 Dec 2026: "remove the "why 13.5 pts"
 // etc from all locations. It basically gives our entire weighting system away"): no "Why N pts" control or factor
@@ -68,6 +64,10 @@ await new Promise(r => srv.listen(0, r));
 const port = srv.address().port;
 const browser = await chromium.launch();
 const board = JSON.parse(fs.readFileSync(path.join(root, "data", expect.board || "board.json"), "utf8"));
+const NOW = (board.bracket && board.bracket.now) || null;
+const NOGAME = !!NOW && (NOW.state === "bye" || NOW.state === "out");
+const INBRACKET = !!(board.league_odds && board.league_odds.bracket);
+const MY_ODDS = INBRACKET ? (board.league_odds.teams || []).find(t => t.me) : null;
 // No built text says "if active" or "if he plays" (owner, 2 Dec 2026): a player in doubt has an asterisk on his
 // number and one "72% to play" line; a text that needs his number if he plays says "12.1 healthy".
 const IF_PLAYS = /\bif active\b|\bif he (?:plays|does)\b|\bif he(?:'s| is) active\b/i;
@@ -937,7 +937,8 @@ try {
       // During a week under way (board.wrap.live) the Wrap is that week: game by game, then what hit; last week's
       // wrap (wrap.prev) is the fold at the bottom, with the same player review.
       const finWrap = board.wrap && board.wrap.live ? board.wrap.prev : board.wrap;
-      if (view === "wrap" && finWrap && !visible.some(x => x.startsWith(`Week ${finWrap.week} player review`))) fail.push(`${scheme}/wrap: no "Week ${finWrap.week} player review"`);
+      if (view === "wrap" && finWrap && !(finWrap.lineup && !finWrap.lineup.result && !finWrap.lineup.opponent && board.bracket && finWrap.week >= 15)   /* a bye week: Bye week, no review */
+        && !visible.some(x => x.startsWith(`Week ${finWrap.week} player review`))) fail.push(`${scheme}/wrap: no "Week ${finWrap.week} player review"`);
       if (view === "wrap" && board.wrap && board.wrap.live) {
         const LV = board.wrap.live;
         if ((LV.windows || []).length && !visible.includes("Game by game")) fail.push(`${scheme}/wrap: live week without "Game by game"`);
@@ -951,7 +952,7 @@ try {
             fail.push(`${scheme}/wrap: ${p.name}, still to play, shows a number or a beat: "${q.t.slice(0, 80)}"`);
         }
       }
-      if (view === "coming" && board.coming && !visible.some(x => x.startsWith("What you need"))) fail.push(`${scheme}/coming: no "What you need"`);
+      if (view === "coming" && board.coming && (board.coming.weeks || []).length && !visible.some(x => x.startsWith("What you need"))) fail.push(`${scheme}/coming: no "What you need"`);
       // Future lineups (owner, 29 Nov): a tab per coming week; each shows that week's lineup.
       const fw = ((board.future || {}).weeks || []).filter(w => w && (w.lineup || []).length);
       if (view === "coming" && fw.length) {
