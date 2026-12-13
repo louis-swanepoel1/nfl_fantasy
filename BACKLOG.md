@@ -103,6 +103,10 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Keeper deadline (owner, 13 Dec 2026)
+- **Owner:** "Keeper deadline is normally about a month before we draft. I will only be able to give you the keeper deadline and draft day in the off season."
+- [ ] Ask for the keeper deadline and draft day when the league is renewed for 2027; build the season rollover and Get a pick reopening before then (January), so they're ready a month ahead of the draft.
+
 ### Return men: label and WR lean (owner, 13 Dec 2026)
 - **Owner:** "If a player is suggested for a waiver, it should be stated concisely that it's for/with return yards. Users generally don't want that type of player so it should be stated." Then switched on the WR return lean after its full check.
 - **Done (branch `claude/return-bundle`):** the "Return yards" label on suggested adds (`scripts/ret_note.py`, review approved with fixes), and the WR this-week return lean on (`reports/return_lean_full_check.md`).
