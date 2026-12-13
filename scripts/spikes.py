@@ -62,6 +62,9 @@ DOUBT_RATE = {
     "hurt": {"usable": 0.14, "missed": 0.44, "usable_if_missed": 0.21, "n": 110},
 }
 DOUBT_BASE = 0.18            # a free agent's best backup with no sign at all, the same measure
+# The page's label for a row's rate: "hit N%" (beat his level) for every sign but the in-doubt one, whose
+# rate is a usable start (index.html spikeRow reads the row's rate_label).
+RATE_LABEL = "usable start"
 MAX_ROWS = 6
 UNSCORED = ("mate_doubt",)   # signs left out of score(): not a "beat his level" rate
 # A key teammate out (his share of the targets / carries over the last four team games)
@@ -210,9 +213,11 @@ def doubt_history(kind: str | None) -> str:
     r = DOUBT_RATE[kind or "questionable"]
     who = "Key starters listed Questionable" if (kind or "questionable") == "questionable" \
         else "Key starters hurt in their last game, not yet ruled on,"
-    return (f"{who} missed {round(r['missed'] * 100)}% of the time; their best free-agent backup was a usable "
-            f"start {round(r['usable'] * 100)}% of the time ({round(r['usable_if_missed'] * 100)}% when the "
-            f"starter sat; {round(DOUBT_BASE * 100)}% with no sign)")
+    # The usable-start rate itself is on the row's signs line (rate, labelled RATE_LABEL): not repeated here.
+    # DOUBT_BASE is at or above every DOUBT_RATE usable rate, hence "no more often".
+    return (f"{who} missed {round(r['missed'] * 100)}% of the time. Their best free-agent backup was a usable "
+            f"start no more often than a free agent with no sign; {round(r['usable_if_missed'] * 100)}% of the "
+            f"time when the starter sat")
 
 
 def rank(cands: list[dict], n: int = MAX_ROWS, now: datetime | None = None) -> list[dict]:
@@ -251,7 +256,8 @@ def rank(cands: list[dict], n: int = MAX_ROWS, now: datetime | None = None) -> l
             "history": (doubt_history(lead.get("kind")) if lead["code"] == "mate_doubt"
                         else f"Players with this sign beat their level over the next 4 games {round(lead['rate'] * 100)}% of the time"
                         if lead.get("rate") else "No history to test market interest alone"),
-            "rate": lead.get("rate"), "ros": c.get("ros"), "this_week": None if played else c.get("this_week"),
+            "rate": lead.get("rate"), "rate_label": RATE_LABEL if lead["code"] == "mate_doubt" else None,
+            "ros": c.get("ros"), "this_week": None if played else c.get("this_week"),
             "this_week_played": played, "value_from_week": vfw, "value_from": vf,
             "kickoff_utc": c.get("kickoff_utc"), "trending": c.get("trending"),
             "is_target": bool(c.get("is_target")), "availability": c.get("availability"),
@@ -306,10 +312,10 @@ def rank(cands: list[dict], n: int = MAX_ROWS, now: datetime | None = None) -> l
         mt = next((x for x in tr if x["code"] == "mate_out"), None)
         md = next((x for x in tr if x["code"] == "mate_doubt"), None)
         if mt is not None:
-            r["why"], r["rate"] = mt["text"], mt["rate"]
+            r["why"], r["rate"], r["rate_label"] = mt["text"], mt["rate"], None
             r["history"] = f"Players with this sign beat their level over the next 4 games {round(mt['rate'] * 100)}% of the time"
         elif md is not None and r.get("key_mate_doubt"):
-            r["why"], r["rate"] = md["text"], md["rate"]
+            r["why"], r["rate"], r["rate_label"] = md["text"], md["rate"], RATE_LABEL
             r["history"] = doubt_history(r["key_mate_doubt"].get("kind"))
     # A row whose only reason is a key teammate in doubt is listed only when it is one of his group's
     # best KEY_PER_MATE (key_mate_doubt): never a fourth backup, never one the surfacing passed over.

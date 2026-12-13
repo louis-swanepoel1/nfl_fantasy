@@ -1974,7 +1974,7 @@ const spikeRow = x => `
         <span class="meta">${esc(x.team || "")}</span></span>
       <span class="pts"><span class="chev"></span></span></summary>
       <div class="rowbody">${x.why ? `<div class="meta spwhy">${esc(x.why)}</div>` : ""}
-        <div class="meta spsigns">${(x.codes || []).length} sign${(x.codes || []).length === 1 ? "" : "s"} · ${isNum(x.rate) ? `hit ${Math.round(x.rate * 100)}%` : "market buzz"}</div>
+        <div class="meta spsigns">${(x.codes || []).length} sign${(x.codes || []).length === 1 ? "" : "s"} · ${isNum(x.rate) ? `${esc(x.rate_label || "hit")} ${Math.round(x.rate * 100)}%` : "market buzz"}</div>
         <ul class="tt-why">${(x.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul>
         ${x.history ? `<div class="meta" style="margin-top:4px">${esc(x.history)}</div>` : ""}
         ${keepLine(x.keeper)}

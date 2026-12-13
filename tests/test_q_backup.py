@@ -74,8 +74,18 @@ class TestDoubtRows(unittest.TestCase):
         self.assertEqual(r["rate"], spikes.DOUBT_RATE["questionable"]["usable"])
         self.assertNotEqual(r["rate"], spikes.RATE["mate_out"]["RB"])
         self.assertIn("listed Questionable missed 20%", r["history"])
-        self.assertIn("usable start 17%", r["history"])
         self.assertNotIn("beat their level", r["history"])
+
+    def test_rate_is_labelled_usable_start_and_not_repeated(self):
+        """The signs line reads "usable start N%" for this sign (never "hit", the beat-his-level label), and
+        the history line doesn't show that number again (review, 13 Dec 2026)."""
+        r = board(players(lead="Questionable"))["B"]
+        self.assertEqual(r["rate_label"], spikes.RATE_LABEL)
+        self.assertNotIn(f"{round(r['rate'] * 100)}%", r["history"])
+        out = board(players(lead="Out"))["B"]
+        self.assertIsNone(out["rate_label"])
+        html = open(os.path.join(os.path.dirname(__file__), "..", "index.html"), encoding="utf-8").read()
+        self.assertIn('esc(x.rate_label || "hit")', html)
 
     def test_no_fourth_backup(self):
         """Up to KEY_PER_MATE backups per teammate in doubt: a fourth with no other sign is not listed."""
