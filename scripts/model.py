@@ -1931,6 +1931,12 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             wv["fa_check"] = fa_check.build(ctx, inp, players, wv, now_)
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Free-agent check unavailable: {type(e).__name__}: {e}")
+    if wv:   # return-yard note on every suggested player (display only; scripts/ret_note.py)
+        try:
+            import ret_note
+            ret_note.annotate(ctx, inp, wv)
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Return-yard note unavailable: {type(e).__name__}: {e}")
 
     # QB changes (scripts/qb_changes.py): a team whose expected starter this week isn't its last
     # game's starter, when one of my players is on it or my DEF plays against it. Nothing else.
