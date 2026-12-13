@@ -65,7 +65,8 @@ KEEP = ("median", "mean", "recipe", "median_raw", "lean")   # all that leaves th
 SPLIT_COLS = ("om_lead", "om_g")         # the RB stack's split columns (blend_model._split), kept for a fast build
 # ... the line lean's implied total (blend_model.LEAN_COL; a test pins it) and the QB-change lean's fields
 # (blend_model.QB_LEAN_COLS), so a fast build re-leans from the private copy
-ROW_KEEP = SPLIT_COLS + ("implied", "qb_good_delta", "q_swap", "om_newqb")
+# ... and the return lean's om_ret (blend_model.RET_LEAN_COL; read only while RET_LEAN_POS is on)
+ROW_KEEP = SPLIT_COLS + ("implied", "qb_good_delta", "q_swap", "om_newqb", "om_ret")
 CACHE_STALE = timedelta(hours=30)
 MIN_AVAIL_GB = 3.5                       # the facts load needs about 3 GB
 MIN_AVAIL_FAST_GB = 2.0                  # the fast build's saved facts need about 1.3 GB
