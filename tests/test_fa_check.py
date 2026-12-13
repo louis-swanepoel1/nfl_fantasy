@@ -91,7 +91,7 @@ def stubs(games=("DAL",), owned=("9",)):
                           cur=SimpleNamespace(games={(t, 14): {"kickoff": NOW} for t in games}))
     sps["3"] = {"position": "QB", "team": "DAL", "full_name": "Quin Back"}
     ctx.matrix_values["3"] = {"sleeper": 30.0, "value": 30.0}
-    inp = SimpleNamespace(week=14, sleeper_players=sps, league={"roster_positions": ["QB", "RB", "WR", "TE", "FLEX", "K", "DEF", "BN"]}, waiver={"rosters": [{"players": list(owned)}], "transactions": []})
+    inp = SimpleNamespace(week=14, roster_id=11, sleeper_players=sps, league={"roster_positions": ["QB", "RB", "WR", "TE", "FLEX", "K", "DEF", "BN"]}, waiver={"rosters": [{"players": list(owned)}], "transactions": []})
     return ctx, inp
 
 
@@ -106,6 +106,17 @@ class Gather(unittest.TestCase):
 
     def test_rostered_players_are_not_free_agents(self):
         self.assertNotIn("9", self.facts())
+
+    def test_a_player_i_just_dropped_is_not_available(self):
+        ctx, inp = stubs()
+        inp.waiver["transactions"] = [{"status": "complete", "type": "free_agent", "leg": 14,
+                                       "status_updated": NOW.timestamp() * 1000 - 3600e3, "drops": {"1": 11}}]
+        with mock.patch.object(waivers, "kicked_off", return_value=False), \
+                mock.patch.object(waivers, "availability", return_value={}), \
+                mock.patch.object(waivers, "helps_this_week", return_value=True):
+            got = {f["pid"] for f in F.gather(ctx, inp, [], {"timing": {}}, NOW)}
+        self.assertNotIn("1", got)
+        self.assertIn("2", got)
 
     def test_qb_k_def_are_not_in_the_check(self):
         self.assertNotIn("3", self.facts())

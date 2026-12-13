@@ -80,7 +80,8 @@ def listed_ids(wv: dict) -> set[str]:
 
 
 def gather(ctx, inp, players: list[dict], wv: dict, now) -> list[dict]:
-    """Facts for every unrostered player Sleeper has a projection for this week (no network)."""
+    """Facts for every free agent Sleeper has a projection for this week (no network): unrostered, and
+    not a player I dropped this week (waivers.recent_drops: never an add for me, as on the Waivers page)."""
     import waivers as W
     from sources import nflverse_team
     sps, wk = inp.sleeper_players, inp.week
@@ -90,6 +91,7 @@ def gather(ctx, inp, players: list[dict], wv: dict, now) -> list[dict]:
         for k in ("players", "reserve", "taxi"):
             owned.update(r.get(k) or [])
     tx, tm = inp.waiver["transactions"], wv.get("timing") or {}
+    owned |= W.recent_drops(tx, inp.roster_id, wk, now)   # not available to me: no flip-flopping (rule 8)
     pool = {str(r["player_id"]): r for r in wv.get("_fa_pool") or []}
     mv = getattr(ctx, "matrix_values", None) or {}
     mine = {}
