@@ -1027,10 +1027,15 @@ function renderSuggestions(S, b) {
   // ("Week 12: 18.4 points left on your bench", its lesson) is last week's, not this one's.
   const WRAP_PAST = new Set(["wrap_bench", "wrap_lesson"]);
   const wrapLiveNow = !!(b && b.wrap && b.wrap.live);
+  // A line the view's own card already says is not said twice on one screen (the playoff weeks): the League card's
+  // title or last-place odds and this week's win/lose line (suggestions.bracket_odds_item, kinds bracket and odds),
+  // and This week's no-game card (the build's "No game this week", kind no_game).
+  const SAID = { league: ["#bracket-odds", new Set(["bracket", "odds"])], week: ["#no-game", new Set(["no_game"])] };
   for (const [view, key] of Object.entries(SUGG_KEY)) {
     const el = document.getElementById(view);
     if (!el || el.dataset.off === "1" || !el.innerHTML.trim()) continue;
-    const html = suggCard((S[key] || (key === "coming" ? S.byes : null) || []).map(x => x && !(view === "wrap" && wrapLiveNow && WRAP_PAST.has(x.kind)) && fresh(x)).filter(Boolean), view);
+    const said = SAID[view] && el.querySelector(SAID[view][0]) ? SAID[view][1] : null;
+    const html = suggCard((S[key] || (key === "coming" ? S.byes : null) || []).map(x => x && !(view === "wrap" && wrapLiveNow && WRAP_PAST.has(x.kind)) && !(said && said.has(x.kind)) && fresh(x)).filter(Boolean), view);
     if (!html) continue;
     // Right under the view's hero (the matchup, the wrap result) when it has one, else first.
     const hero = el.querySelector(":scope > .hero");
@@ -1450,7 +1455,8 @@ function renderWeek(b) {
   // A week with no game (a bye, the season over: board.bracket.now) has no lineup to set: the card says why and what's next.
   // A game not set yet keeps the lineup, under a card that says so.
   const tbd = (bracketNow(b) || {}).state === "tbd" && !(b.matchup && b.matchup.win_prob != null) ? noGameCard(b) : "";
-  document.getElementById("week").innerHTML = noGameWeek(b) ? noGameCard(b) + ahead
+  // The season over: the card says no game is left, so no Coming weeks line says it again.
+  document.getElementById("week").innerHTML = noGameWeek(b) ? noGameCard(b) + (bracketNow(b).state === "out" ? "" : ahead)
     : tbd + matchupHero(b.matchup, b.team, b.week, b) + compare + qbAlert + swapCard + ahead;
 }
 
@@ -2699,7 +2705,8 @@ function bracketOdds(L) {
   const sentence = bracketWeekLine(me, wk);
   const tiles = !me || !me.bracket ? "" : `<div class="tiles" style="grid-template-columns:minmax(0,1fr)"><div class="tile"><b>${me.bracket === "winners" ? p0(me.title_prob) : p0(me.last_prob)}</b><span>${me.bracket === "winners" ? "Chance to win the title" : "Chance to finish last"}</span></div></div>`;
   const settled = me && !me.bracket ? `<div class="flag info" style="margin-top:0">Your season's goals are settled: neither the title nor last place is in play.</div>` : "";
-  const swing = (L.playoff_swing || []).filter(x => x.p_play).map(x => {
+  // This week's game is already the card's line (in words); the fold holds the weeks after it.
+  const swing = (L.playoff_swing || []).filter(x => x.p_play && !(sentence && wk && x.week === wk.week)).map(x => {
     const key = me && me.bracket === "losers" ? "last" : "title", what = key === "last" ? "last place" : "the title";
     return `<div class="item"><div class="ch" style="margin:0"><b>Week ${esc(x.week)}${x.opponent_name ? " vs " + esc(x.opponent_name) : ""}</b><span class="meta" style="white-space:nowrap">${p0(x.win_prob)} to win</span></div>
       <div class="meta">${p0(x.p_play)} you play · ${what} ${p0(x[key + "_if_win"])} with a win, ${p0(x[key + "_if_lose"])} with a loss</div></div>`;

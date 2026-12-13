@@ -2335,6 +2335,9 @@ class Page(unittest.TestCase):
             b["late_swap"] = []
         else:
             b["suggestions"]["week"] = []
+        # League: the build's line for the playoff weeks (suggestions.bracket_odds_item), which the card also says.
+        import suggestions as SG
+        b["suggestions"]["league"] = SG.league_odds(b)
         # Waivers: the plan's no_stakes decision (stakes.no_stakes) on a bye, the season over or a place game.
         plan = (b.get("waivers") or {}).get("plan")
         if plan and kind in ("bye", "out", "place"):
@@ -2412,13 +2415,19 @@ class Page(unittest.TestCase):
         broken("league hidden", "toilet", lambda h: h.replace("function renderLeague(L) {", "function renderLeague(L) {\n  if (L && L.bracket) L = null;", 1),
                None)      # the smoke test cannot even open the hidden view: it times out on the click
         broken("no bye card", "bye", lambda h: h.replace("function noGameCard(b) {", "function noGameCard(b) {\n  return \"\";", 1), "no card for a week with no game")
-        broken("lineup on a bye", "bye", lambda h: h.replace("noGameWeek(b) ? noGameCard(b) + ahead", "false ? noGameCard(b) + ahead", 1),
+        broken("lineup on a bye", "bye", lambda h: h.replace("noGameWeek(b) ? noGameCard(b) + (", "false ? noGameCard(b) + (", 1),
                "lineup or lineup advice shown on a week with no game")
         broken("no label", "toilet", lambda h: h.replace("const L = bracketLabel(n); return L ?", "const L = null; return L ?", 1), "no label saying which bracket")
         broken("playoff columns", "toilet", lambda h: h.replace("if (L.bracket) return bracketOdds(L);", "", 1), "columns shown once seeding is fixed")
         broken("menu line", "toilet", lambda h: h.replace('`last place ${Math.round((me.last_prob || 0) * 100)}%`', '"playoffs 0%"', 1), "the League menu line reads")
         broken("future no_game", "place", lambda h: h.replace("const NG = ((F && F.no_game)", "const NG = ((null && F.no_game)", 1), "no-game Week 17")
         broken("coming no_game", "out", lambda h: h.replace("data-nogame=", "data-nogam=", 2), "doesn't list Week 17 as no game")
+        broken("league suggestion repeats the card", "toilet", lambda h: h.replace('league: ["#bracket-odds"', 'league: ["#nothing"', 1),
+               "a suggestion repeats the card's odds")
+        broken("no-game suggestion repeats the card", "bye", lambda h: h.replace('week: ["#no-game"', 'week: ["#nothing"', 1), "said twice")
+        broken("season over, Coming line repeats the card", "out", lambda h: h.replace('bracketNow(b).state === "out" ? "" : ahead', "ahead", 1), "said twice")
+        broken("fold repeats this week's line", "toilet", lambda h: h.replace("!(sentence && wk && x.week === wk.week)", "true", 1),
+               "appear again under the card's week line")
         broken("no_stakes line", "bye", lambda h: h.replace('P.decided === "no_stakes" ? "No moves needed this week" : ', "", 1), "the no-stakes line reads")
 
     def test_live_board_if_built(self):

@@ -100,8 +100,11 @@ const shownSugg = x => {
 // is under way (wrap.live, a build flag) the Wrap drops its lines about the finished earlier week (WRAP_PAST),
 // then each item reads shownSugg. Every count of a view's suggestions reads this.
 const WRAP_PAST = new Set(["wrap_bench", "wrap_lesson"]);
+// A line the view's own card says is left out there (index.html SAID): the League bracket card's odds, the no-game card.
+const SAID_BY_CARD = view => view === "league" && INBRACKET ? new Set(["bracket", "odds"]) : view === "week" && NOGAME ? new Set(["no_game"]) : null;
 const viewSugg = (view, items) => (items || [])
   .filter(x => !(view === "wrap" && board.wrap && board.wrap.live && x && WRAP_PAST.has(x.kind)))
+  .filter(x => !(x && SAID_BY_CARD(view) && SAID_BY_CARD(view).has(x.kind)))
   .map(shownSugg).filter(Boolean);
 
 // Range bars shaded by likelihood (owner, 2 Dec 2026: "Colour on the bar indicating likelihood?"). Each bar
@@ -506,6 +509,22 @@ try {
           if (sw && sw.p_play && !(await page.$("#league #week-line"))) fail.push(`${scheme}/league: this week's win/lose line from playoff_swing is missing`);
         }
         for (const t of board.league_odds.teams || []) if (t.bracket && !txt.includes(String(t.team).slice(0, 12))) { fail.push(`${scheme}/league: the bracket list is missing ${t.team}`); break; }
+        // Never the same fact twice on one screen: the card's odds tile, its week line and its "settled" note are not
+        // said again by a suggestion or by the "Each week on its own" fold.
+        const tile = await page.$eval("#league #bracket-odds .tile b", e => e.textContent.trim()).catch(() => null);
+        const sg = await page.$eval("#league #sugg-league", e => e.textContent.replace(/\s+/g, " ")).catch(() => "");
+        if (tile && new RegExp(`(^|[^\\d.])${tile.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(sg)) fail.push(`${scheme}/league: a suggestion repeats the card's odds (${tile})`);
+        for (const re of [/goals are settled/gi, /neither the title nor last place/gi]) if ((txt.match(re) || []).length > 1) fail.push(`${scheme}/league: "${re.source}" said twice`);
+        const sw0 = (board.league_odds.playoff_swing || []).find(x => x.week === board.league_odds.week);
+        if (sw0 && sw0.p_play && (await page.$("#league #week-line"))) {
+          const k = MY_ODDS && MY_ODDS.bracket === "losers" ? "last" : "title", r = x => `${Math.round((x || 0) * 100)}%`;
+          if (txt.includes(`${r(sw0[k + "_if_win"])} with a win, ${r(sw0[k + "_if_lose"])} with a loss`))
+            fail.push(`${scheme}/league: this week's win/lose odds appear again under the card's week line`);
+        }
+      }
+      if (view === "week" && NOW) {
+        // A week with no game: its card is the one place that says so (no suggestion or Coming weeks line repeating it).
+        for (const re of [/lineup doesn't count/gi, /season is over/gi, /no games? (?:left|for you)\b/gi]) if ((txt.match(re) || []).length > 1) fail.push(`${scheme}/week: "${re.source}" said twice`);
       }
       if (INBRACKET && MY_ODDS && view === "week") {
         await page.click("#morebtn");
