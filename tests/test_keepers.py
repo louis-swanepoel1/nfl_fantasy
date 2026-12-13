@@ -695,6 +695,30 @@ class Count(unittest.TestCase):
         self.assertEqual(gap["checked"], {"consecutive": False, "picks": True})
         self.assertIn("Not checked this build: the two-seasons-in-a-row limit (", gap["verdict"])
 
+    def test_verdict_names_the_keeper_a_pick_trade_back_would_allow(self):
+        """Audit, Dec 2026: the hero said "Keep nobody: no one beats his pick" (or "Keep Smith only; no
+        one else beats his pick") right above "Trade for a 2027 6th, worth it" for a keeper whose pick
+        was traded away. With a worth-it, available trade back, the line says whom to keep with it."""
+        sp = {pid: {"position": "WR", "full_name": f"Player {pid}", "team": "KC", "birth_date": "2001-01-01"}
+              for pid in "abcdef"}
+        pts = {"a": {"ppg": 18.0, "games": 10}, "b": {"ppg": 9.0, "games": 10}, "c": {"ppg": 22.0, "games": 10},
+               "d": {"ppg": 14.0, "games": 10}, "e": {"ppg": 5.0, "games": 3}}
+        rosters = [{"roster_id": 11, "players": list("abcdef")}, {"roster_id": 4, "players": []}]
+        out = K.keepers_block(2026, rosters, PICKS, TX, pts, sp, 11, params=PARAMS, kept={2025: {"b"}, 2026: {"b"}},
+                              traded_picks=[{"round": 5, "season": "2027", "roster_id": 11, "owner_id": 4}], rounds=13)
+        q = out["reacquire"][0]
+        self.assertTrue(q["worth"] and q["available"])
+        self.assertEqual(out["best"], [])
+        self.assertEqual(out["verdict"], "Keep nobody on the picks you hold; with a 2027 5th traded back, keep Player a.")
+        self.assertNotIn("no one beats", out["verdict"])
+        back = [{"round": 6, "season": 2027, "keep": ["w"], "best_with": ["s", "w"],
+                 "players": [{"id": "w", "name": "Caleb"}]}]
+        self.assertEqual(K.verdict([{"id": "s", "name": "Smith"}], [{"id": "s", "name": "Smith"}], 2, None, back),
+                         "Keep Smith only; with a 2027 6th traded back, keep Smith and Caleb.")
+        # Nothing worth trading back: the line is unchanged.
+        self.assertEqual(K.verdict([{"id": "s", "name": "Smith"}], [], 2, None, []),
+                         "Keep Smith only; no one else beats his pick.")
+
     def test_rows_and_count_built_once_a_build(self):
         cache = {}
         a = self.league()

@@ -1286,9 +1286,22 @@ GAMBLE_NOTE = ("A long-shot list, not advice to keep: late-round keeps (a 7th or
                "a shaky projection.")
 
 
-def verdict(best: list[dict], rows: list[dict], keep: int = 2, blocked: list[dict] | None = None) -> str:
+def verdict(best: list[dict], rows: list[dict], keep: int = 2, blocked: list[dict] | None = None,
+            back: list[dict] | None = None) -> str:
     """One line: whom to keep, or "keep nobody" when no one beats the pick he costs.
-    blocked: reacquire rounds that would pay but no team can spare (said first, plainly)."""
+    blocked: reacquire rounds that would pay but no team can spare (said first, plainly).
+    back: reacquire rounds worth trading for that a team can spare (best gain first): the line then
+    says whom to keep with that pick traded back, so it never says "no one else beats his pick" (or
+    "keep nobody") beside a "worth it" trade for a keeper's pick."""
+    if back and not blocked:
+        q = back[0]
+        o = ordinal(q["round"])
+        nm = {x["id"]: x["name"] for x in rows}
+        nm.update({p["id"]: p["name"] for p in q["players"]})
+        with_ = " and ".join(nm.get(i, i) for i in q.get("best_with") or q["keep"])
+        now = ("Keep nobody on the picks you hold" if not best else
+               "Keep " + " and ".join(x["name"] for x in best) + ("" if len(best) == keep else " only"))
+        return f"{now}; with {article(o)} {q['season']} {o} traded back, keep {with_}."
     if blocked:
         q = blocked[0]
         o = ordinal(q["round"])
@@ -1383,6 +1396,7 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
                               f"keeping him on it is {pv['keeper_value']:+.1f} over the pick"
                               f"{' — worth it' if x['reacquire']['worth'] else ''})")
     blocked = [q for q in re_ if q["worth"] and not q["available"]]
+    back = [q for q in re_ if q["worth"] and q["available"]]
     losses = keeper_losses(mine, keep)
     for x in mine:
         if x["id"] in losses:
@@ -1394,7 +1408,7 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
     return {**({"gamble": gamble, "gamble_open": gamble_open(mine, keep),
                 "gamble_note": GAMBLE_NOTE.format(keep=keep)} if gamble else {}),
             "season": season + 1, "possible": [x["id"] for x in mine if x.get("possible")],
-            "possible_p": POSSIBLE_P, "verdict": verdict(my_best, mine, keep, blocked) + unchecked_note(checked),
+            "possible_p": POSSIBLE_P, "verdict": verdict(my_best, mine, keep, blocked, back) + unchecked_note(checked),
             "reacquire": re_,
             "surplus": league_surplus(league, keep), "pick_market": market, "rule": RULE_TEXT, "rules": RULES, "keep": keep, "mine": mine,
             "best": [x["id"] for x in my_best], "league": league, "fitted": params.get("fitted"),
