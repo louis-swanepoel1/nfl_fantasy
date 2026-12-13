@@ -1330,7 +1330,9 @@ def verdict(best: list[dict], rows: list[dict], keep: int = 2, blocked: list[dic
         with_ = " and ".join(nm.get(i, i) for i in q.get("best_with") or q["keep"])
         now = ("Keep nobody on the picks you hold" if not best else
                "Keep " + " and ".join(x["name"] for x in best) + ("" if len(best) == keep else " only"))
-        return f"{now}; with {article(o)} {q['season']} {o} traded back, keep {with_}."
+        picks = (f"two {q['season']} {o}s" if q.get("picks_needed") == 2 else
+                 f"{article(o)} {q['season']} {o}")    # the reacquire text's "Trade for two ..."
+        return f"{now}; with {picks} traded back, keep {with_}."
     if blocked:
         q = blocked[0]
         o = ordinal(q["round"])

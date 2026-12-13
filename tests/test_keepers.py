@@ -715,6 +715,11 @@ class Count(unittest.TestCase):
                  "players": [{"id": "w", "name": "Caleb"}]}]
         self.assertEqual(K.verdict([{"id": "s", "name": "Smith"}], [{"id": "s", "name": "Smith"}], 2, None, back),
                          "Keep Smith only; with a 2027 6th traded back, keep Smith and Caleb.")
+        # Two picks in the round (two keepers there): the line says two, as the trade text does.
+        two = [{**back[0], "picks_needed": 2, "best_with": ["w", "v"],
+                "players": [{"id": "w", "name": "Caleb"}, {"id": "v", "name": "Vic"}]}]
+        self.assertEqual(K.verdict([], [], 2, None, two),
+                         "Keep nobody on the picks you hold; with two 2027 6ths traded back, keep Caleb and Vic.")
         # Nothing worth trading back: the line is unchanged.
         self.assertEqual(K.verdict([{"id": "s", "name": "Smith"}], [], 2, None, []),
                          "Keep Smith only; no one else beats his pick.")
