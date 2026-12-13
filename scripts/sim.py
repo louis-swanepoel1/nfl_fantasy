@@ -760,7 +760,8 @@ def _sim_input(p: dict, params: dict, dnp_factor: float) -> dict | None:
 
 
 def simulate_matchup(mine: list[dict], theirs: list[dict], league: list[list[dict]] | None = None,
-                     n: int = 20000, seed: int = 7, params: dict | None = None) -> dict:
+                     n: int = 20000, seed: int = 7, params: dict | None = None,
+                     league_ids: list | None = None, pairs: list | None = None) -> dict:
     """Win odds for my lineup against theirs from n simulated weeks.
 
     Each player: {pos, team, opp, proj (points if he plays), p_play}, optional
@@ -769,14 +770,24 @@ def simulate_matchup(mine: list[dict], theirs: list[dict], league: list[list[dic
     chance of beating the league median.
 
     A starter whose game has kicked off is locked: "actual" is his points so far and
-    "left" the share of his game still to play (0, or no "left", once it's final)."""
+    "left" the share of his game still to play (0, or no "left", once it's final).
+
+    league_ids (parallel to `league`) and pairs ([(id, id), ...]): also every listed game's win chance and
+    each team's chance of beating the median, from the same draws (out["league_games"], for the prediction
+    ledger's calibration grading); the numbers above are unchanged by them."""
     params = _params(params)
     corr = params.get("corr", {})
     dnp_factor = params.get("lineup_dnp_factor", 1.0)
     teams = [mine, theirs]
+    where = []      # league entry -> its index in teams
     for lu in league or []:
-        if lu is mine or lu is theirs or lu == mine or lu == theirs:
+        if lu is mine or lu == mine:
+            where.append(0)
             continue
+        if lu is theirs or lu == theirs:
+            where.append(1)
+            continue
+        where.append(len(teams))
         teams.append(lu)
     # One variable per distinct player.
     var, var_teams = [], []
@@ -873,6 +884,39 @@ def simulate_matchup(mine: list[dict], theirs: list[dict], league: list[list[dic
         out["beat_median_prob"] = round(beat / n, 4)
         out["their_beat_median_prob"] = round(beat2 / n, 4)
         out["league_teams"] = k
+        if league_ids and pairs and len(league_ids) == len(where):
+            out["league_games"] = league_games(totals, dict(zip(league_ids, where)), pairs, n)
+    return out
+
+
+def playoff_week(settings: dict | None, week) -> bool:
+    """A playoff week (playoff_week_start on, from the league's settings); False when either is unknown."""
+    try:
+        return week is not None and int(week) >= int((settings or {}).get("playoff_week_start") or 99)
+    except (TypeError, ValueError):
+        return False
+
+
+def league_games(totals: list[list[float]], index: dict, pairs: list, n: int) -> list[dict]:
+    """Every game's win chance (the first team's) and each side's chance of beating the league median, from
+    one simulation's totals (teams' draws in the same weeks). index: {team id: row of totals}."""
+    k = len(totals)
+    beats = [0] * k
+    for s in range(n):
+        col = sorted(totals[t][s] for t in range(k))
+        med = (col[(k - 1) // 2] + col[k // 2]) / 2
+        for t in range(k):
+            beats[t] += totals[t][s] > med
+    out = []
+    for a, b in pairs:
+        if a not in index or b not in index:
+            continue
+        ta, tb = totals[index[a]], totals[index[b]]
+        wins = sum(1.0 if x > y else 0.5 if x == y else 0.0 for x, y in zip(ta, tb))
+        out.append({"a": a, "b": b, "a_win_prob": round(wins / n, 4),
+                    "a_mean": round(sum(ta) / n, 1), "b_mean": round(sum(tb) / n, 1),
+                    "a_beat_median_prob": round(beats[index[a]] / n, 4),
+                    "b_beat_median_prob": round(beats[index[b]] / n, 4)})
     return out
 
 
@@ -1111,13 +1155,25 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
     if count and len(unprojected) > MAX_UNPROJECTED:
         return None  # too little known about their lineup to quote odds
     league, lost, total = [mine, theirs], [], 0
+    ids = [my_rid, opp_m["roster_id"]]
     for m in matchups:
         if m.get("roster_id") not in (my_rid, opp_m["roster_id"]):
             lu, k = lineup(m, lost)
             league.append(lu)
+            ids.append(m.get("roster_id"))
             total += k
     use_league = len(league) >= 4 and len(lost) <= 0.1 * max(total, 1) and median_week(settings, board.get("week"))
-    res = simulate_matchup(mine, theirs, league if use_league else None, n=n, seed=seed, params=params)
+    # Every regular-season game this week (Sleeper's matchup_id pairs), from the
+    # same draws: the prediction ledger freezes them for calibration grading (my side: the suggested lineup).
+    # Playoff weeks: none. Sleeper's own playoff matchup_ids hold regular-schedule placeholders until it
+    # processes the bracket, so its pairs aren't the games played (review of the wide ledger, Dec 2026).
+    games = {}
+    for m in matchups if not playoff_week(settings, board.get("week")) else []:
+        if m.get("matchup_id") is not None and m.get("roster_id") is not None:
+            games.setdefault(m["matchup_id"], []).append(m["roster_id"])
+    pairs = [tuple(sorted(v)) for _, v in sorted(games.items(), key=lambda kv: str(kv[0])) if len(v) == 2]
+    res = simulate_matchup(mine, theirs, league if use_league else None, n=n, seed=seed, params=params,
+                           league_ids=ids if use_league else None, pairs=pairs)
     return {**res, "opponent": (names or {}).get(opp_m["roster_id"], f"Roster {opp_m['roster_id']}"),
             "opponent_roster_id": opp_m["roster_id"], "my_lineup": "suggested",
             # The opponent's starters' NFL teams: when his side has kicked off (week timing audit, J2).
