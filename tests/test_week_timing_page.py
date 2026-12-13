@@ -97,6 +97,18 @@ class WeekTiming(unittest.TestCase):
             lambda h: h.replace('${done ? "" : adjLine(p) + qbMatchup(p.qb_matchup) + defCard(p.def_card)}', "${adjLine(p)}${qbMatchup(p.qb_matchup)}${defCard(p.def_card)}"), "pre-game context"),
     }
 
+    def test_the_hero_reads_the_published_matchup_state(self):
+        """Review L1: built after the opponent's early game kicked off (none of mine), with the matchup suggestion
+        cut by the 3-item cap, the hero follows board.matchup.matchup_state ("live"), not a guess from my rows."""
+        b = json.loads(json.dumps(self.pre))
+        b["generated_at"] = b["clock"]["built"] = "2026-10-11T14:00:00Z"
+        b["matchup"]["matchup_state"] = "live"
+        b["suggestions"]["week"] = [x for x in b["suggestions"].get("week") or [] if x.get("kind") != "matchup"]
+        moment = [{"name": "l1_opponent_played", "now": "2026-10-11T14:00:00Z", "hero": ["Live"], "noHero": ["Favoured", "Underdog"]}]
+        self.ok(b, moment)
+        out = run_timing(b, moment, page=lambda h: h.replace("const built = m.matchup_state || ", "const built = "))
+        self.assertNotEqual(out.returncode, 0, "the hero guessed and the test didn't notice")
+
     def test_each_rule_broken_on_purpose_fails(self):
         # The "live" board's played rows carry pre-game context only when the page prints it; give them some.
         live = json.loads(json.dumps(self.live))

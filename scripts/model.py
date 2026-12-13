@@ -2104,6 +2104,10 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     try:
         import suggestions
         board["suggestions"] = suggestions.suggestions(board)
+        # The matchup's state on the board itself (review L1), from the function the matchup
+        # suggestion uses, so the page hero needn't guess when the 3-item cap drops that suggestion.
+        if isinstance(board.get("matchup"), dict):
+            board["matchup"]["matchup_state"] = suggestions.matchup_state(board)
     except Exception as e:  # noqa: BLE001
         warnings.append(f"Suggestions unavailable ({type(e).__name__}: {e})")
     # The schedule on the cards and the waiver rows (sched_view.annotate): added last, and it only

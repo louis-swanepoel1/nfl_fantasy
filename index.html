@@ -1210,7 +1210,8 @@ const noSleeper = s => !/\bSleeper(?:'s)? (?:projection|projects|\d)|\bSlp\b/i.t
 // game of the week is final, else "decided" / "live" once a game of my starters or of his has kicked off (decided
 // at 98% either way), else "projected". My starters' teams come from their rows, his from matchup.opponent_starters.
 const MS_RANK = { projected: 0, live: 1, decided: 1, over: 2 };
-// The state when the board was built (the build's own word: its matchup suggestion's matchup_state, else its flags
+// The state when the board was built (the build's own word: matchup.matchup_state, review L1; older boards: its
+// matchup suggestion's matchup_state, else its flags
 // on my starters and the odds), and the state now: a game that kicked off after the build moves it on (live at the
 // first kickoff on either side, over once the week's last game is final). A board built over stays over.
 function matchStates(b) {
@@ -1218,7 +1219,7 @@ function matchStates(b) {
   const item = (((b.suggestions || {}).week) || []).find(x => x && x.kind === "matchup" && x.matchup_state);
   const mine = (b.lineup || []).map(l => P[l.player_id]).filter(Boolean);
   const wp = +m.win_prob, extreme = isNum(m.win_prob) && (wp >= 0.98 || wp <= 0.02);
-  const built = item ? item.matchup_state : mine.some(p => p.locked || p.game_state) ? (extreme ? "decided" : "live") : "projected";
+  const built = m.matchup_state || (item ? item.matchup_state : null) || (mine.some(p => p.locked || p.game_state) ? (extreme ? "decided" : "live") : "projected");
   const t = nowMs(), after = ko => isFinite(ko) && isFinite(BUILT) && ko > BUILT && t >= ko;
   const ks = Object.values(CLOCK.kick), last = ks.length ? Math.max(...ks) : NaN;
   let now = built;

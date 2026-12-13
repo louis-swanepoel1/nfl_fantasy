@@ -153,6 +153,14 @@ class ClockBeforeSuggestions(unittest.TestCase):
         item = next(s for s in b["suggestions"]["week"] if s.get("kind") == "matchup")
         self.assertNotEqual(item["matchup_state"], "over")
 
+    def test_matchup_carries_its_state(self):
+        """Review L1: board.matchup.matchup_state is published, the matchup suggestion's own word."""
+        for now in (SUN - S, SUN + timedelta(hours=1), MON + H4):
+            b, _ = build(now)
+            item = next(s for s in b["suggestions"]["week"] if s.get("kind") == "matchup")
+            self.assertEqual(b["matchup"]["matchup_state"], item["matchup_state"], now)
+        self.assertEqual(b["matchup"]["matchup_state"], "over")
+
     def test_suggestions_see_the_clock(self):
         import suggestions
         got = {}
