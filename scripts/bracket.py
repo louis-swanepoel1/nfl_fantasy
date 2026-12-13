@@ -27,6 +27,7 @@ schedule's placeholder pairs (2026 Week 14: Week 15 showed 11 v 7 while the brac
 
     bracket.team_week(brackets, roster_id, week, settings) -> {"state", "opponent", "stakes", ...}
     bracket.apply(matchups, brackets, week, settings) -> (matchups with bracket matchup_ids, note)
+    bracket.first_round_final(matchups, brackets, settings) -> False while round 1 is still a projection
     bracket.opponent(matchups, roster_id) -> the other team's matchup row, or None (a bye: null id)
 """
 from __future__ import annotations
@@ -153,6 +154,26 @@ def no_game_reason(tw: dict | None) -> str | None:
     return "No game: your season is over"
 
 
+def first_round_final(matchups: list | None, brackets: dict | None, settings: dict | None) -> bool:
+    """Is round 1 as the brackets show it final? Sleeper fills round 1 from the standings so far all
+    season, so until the last regular week is scored the brackets are a projection (2026 Week 14: a
+    loss could still move a team out of a bye). Final once Sleeper says that week is scored
+    (settings.last_scored_leg), or once its own matchups for the week agree with round 1 (each game's
+    teams share an id, each bye team has none): it sets both when it processes the week. Without
+    last_scored_leg, final."""
+    st = settings or {}
+    ls = st.get("last_scored_leg")
+    if ls is None or int(ls) >= start_week(st) - 1:
+        return True
+    ids = {m.get("roster_id"): m.get("matchup_id") for m in matchups or []}
+    games = [g for k in KINDS for g in (brackets or {}).get(k) or [] if g.get("r") == 1 and len(_teams(g)) == 2]
+    first = {t for g in games for t in _teams(g)}
+    byes = {t for k in KINDS for g in (brackets or {}).get(k) or [] if (g.get("r") or 0) > 1
+            for t in _teams(g)} - first
+    return bool(games) and all(ids.get(g["t1"]) is not None and ids.get(g["t1"]) == ids.get(g["t2"]) for g in games) \
+        and all(ids.get(t) is None for t in byes)
+
+
 def apply(matchups: list | None, brackets: dict | None, week: int, settings: dict | None) -> tuple[list | None, str | None]:
     """A playoff week's Sleeper matchups with matchup_id from the brackets: a set game's two teams
     share an id, every other team (bye, out, game not set yet) gets null, so nobody is shown a
@@ -160,6 +181,10 @@ def apply(matchups: list | None, brackets: dict | None, week: int, settings: dic
     The note says when some team's game isn't set yet."""
     if not matchups or round_of(week, settings) is None or not brackets or not any(brackets.get(k) for k in KINDS):
         return matchups, None
+    if round_of(week, settings) == 1 and not first_round_final(matchups, brackets, settings):
+        return ([{**m, "matchup_id": None} for m in matchups],
+                f"Week {week}'s playoff games aren't final in Sleeper yet (Week {week - 1} still to be scored); "
+                "no opponent is shown until they are")
     ids, pending = {}, []
     for m in matchups:
         rid = m.get("roster_id")

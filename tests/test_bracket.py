@@ -328,6 +328,38 @@ class SettledRace(unittest.TestCase):
             self.assertEqual(suggestions.league_odds(b)[0]["text"], want)
 
 
+class ProjectedFirstRound(unittest.TestCase):
+    """Until Sleeper scores the last regular week (settings.last_scored_leg), round 1 of its brackets is a
+    projection from the standings so far: no game, bye or stakes is read from it, and nobody is paired
+    (review, 13 Dec 2026: the board rolls to Week 15 when Monday night ends, before Sleeper scores Week 14)."""
+    PROJ = {**ST, "last_scored_leg": 13}
+
+    def test_projection_pairs_nobody_and_warns(self):
+        out, note = BR.apply(PLACEHOLDER_15, LIVE_2026, 15, self.PROJ)
+        self.assertTrue(all(m["matchup_id"] is None for m in out))
+        self.assertIn("aren't final", note)
+        self.assertFalse(BR.first_round_final(PLACEHOLDER_15, LIVE_2026, self.PROJ))
+
+    def test_scored_week_or_sleepers_own_matchups_make_it_final(self):
+        out, note = BR.apply(PLACEHOLDER_15, LIVE_2026, 15, {**ST, "last_scored_leg": 14})
+        self.assertEqual((BR.opponent(out, 11)["roster_id"], note), (10, None))
+        # Sleeper has set the week's matchups from the brackets (byes null) before last_scored_leg moved.
+        set_by_sleeper, _ = BR.apply(PLACEHOLDER_15, LIVE_2026, 15, ST)
+        self.assertTrue(BR.first_round_final(set_by_sleeper, LIVE_2026, self.PROJ))
+        out, note = BR.apply(set_by_sleeper, LIVE_2026, 15, self.PROJ)
+        self.assertEqual((BR.opponent(out, 11)["roster_id"], note), (10, None))
+        self.assertTrue(BR.first_round_final(PLACEHOLDER_15, LIVE_2026, ST))    # no last_scored_leg: final
+
+    def test_gather_drops_a_projected_bracket(self):
+        import build_board
+        from types import SimpleNamespace
+        inp = SimpleNamespace(league={"settings": self.PROJ}, week=15, matchups=[dict(m) for m in PLACEHOLDER_15],
+                              warnings=[], brackets={})
+        build_board.playoff_matchups(inp, Gather.F(), "L")
+        self.assertEqual(inp.brackets, {})
+        self.assertIsNone(BR.opponent(inp.matchups, 11))
+        self.assertIn("aren't final", inp.warnings[0])
+
 
 if __name__ == "__main__":
     unittest.main()

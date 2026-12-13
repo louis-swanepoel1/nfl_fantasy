@@ -136,7 +136,11 @@ def playoff_matchups(inputs: Inputs, f, league_id: str) -> None:
         return
     try:
         inputs.brackets = {k: f.sleeper(f"/league/{league_id}/{k}_bracket") or [] for k in bracket.KINDS}
+        final = bracket.round_of(inputs.week, st) != 1 or \
+            bracket.first_round_final(inputs.matchups, inputs.brackets, st)
         inputs.matchups, note = bracket.apply(inputs.matchups, inputs.brackets, inputs.week, st)
+        if not final:
+            inputs.brackets = {}     # a projection: no bye, game or stakes read from it
         if note:
             inputs.warnings.append(note)
     except Exception as e:  # noqa: BLE001
