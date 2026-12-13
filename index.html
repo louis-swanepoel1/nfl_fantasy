@@ -2103,10 +2103,11 @@ function renderWaivers(w, b) {
       <div class="meta">${esc(d.note || "")}</div></div>`).join("")) : "";
 
   const dc = w.drop_candidates || [];
+  // One week label a row (review L5): after his game, "0.1/wk from W14" already says the week; no "Wk 14 8.6" too.
   // A hold waits for his game and ends with it (ends_utc, waivers.held_rows): a board read after that shows none.
   const heldNow = (w.held || []).filter(h => !(h.ends_utc && Date.parse(h.ends_utc) <= nowMs()));
   const drops = fold("Drop candidates", dc.length ? dc.slice(0, 2).map(d => esc(abbr(d.name))).join(", ") : "none", (dc.length ? dc.map(d =>
-    `<div class="item" data-drop="${esc(d.name)}"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${isNum(d.cost_wk) ? `${n1(d.cost_wk)}/wk from W${d.cost_from}` : `${n1(d.ros)}/wk`}${hasPlayed(d, d.player_id) ? (fromWk(d) ? ` · ${fromWk(d)}` : "") : ` · ${n1(d.this_week)} this wk`}${(d.byes || []).length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
+    `<div class="item" data-drop="${esc(d.name)}"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${isNum(d.cost_wk) ? `${n1(d.cost_wk)}/wk from W${d.cost_from}` : `${n1(d.ros)}/wk`}${hasPlayed(d, d.player_id) ? (fromWk(d) && !isNum(d.cost_wk) ? ` · ${fromWk(d)}` : "") : ` · ${n1(d.this_week)} this wk`}${(d.byes || []).length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
       ${d.reason ? `<div class="meta">${esc(d.reason)}</div>` : ""}${schedStrip(d.sched_sum)}</div>`).join("") : `<p class="empty">No drop candidates.</p>`)
     + (heldNow.length ? `<h3>Held this week</h3>` + heldNow.map(h => `<div class="item"><b>${esc(h.name)}</b> <span class="meta">${esc(h.pos)}</span><div class="meta">${esc(h.why)}</div></div>`).join("") : ""));
 

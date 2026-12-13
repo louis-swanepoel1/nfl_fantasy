@@ -148,6 +148,8 @@ export async function timingFlow({ browser, devices, port, board, T, fail }) {
       const played = d.this_week_played === true || (p && ["live", "final"].includes(stateOf(p, t)));
       const txt = await page.$$eval("#waivers [data-drop]", (els, name) => els.filter(e => e.dataset.drop === name).map(e => e.textContent.replace(/\s+/g, " ")), d.name);
       for (const r of txt) if (played && /this wk/.test(r)) fail.push(`${tag}/waivers: drop candidate ${d.name} shows "this wk" after his game: "${r.slice(0, 100)}"`);
+      // One week label on a drop row (review L5): "0.1/wk from W14", not "· Wk 14 8.6" after it as well (byes aside).
+      for (const r of txt) if ((r.replace(/bye W[\d, W]+/g, "").match(/\bW(?:k )?\d+\b/g) || []).length > 1) fail.push(`${tag}/waivers: drop candidate ${d.name} shows two week labels: "${r.slice(0, 100)}"`);
     }
     for (const s of W.spikes || []) {
       const played = s.this_week_played === true || (["live", "final"].includes(stateOf({ team: s.team, kickoff_utc: s.kickoff_utc }, t)));

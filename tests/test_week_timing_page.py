@@ -99,6 +99,8 @@ class WeekTiming(unittest.TestCase):
             lambda h: h.replace("oppLater(c) && oppWk(c) !== shared ?", "oppLater(c) ?"), "repeats"),
         "the shared week is said nowhere": ("live", "live",
             lambda h: h.replace("<h3>Rest of season${pivWk ? ` · from Wk ${esc(pivWk)}` : \"\"}</h3>", "<h3>Rest of season</h3>"), "doesn't say so"),
+        "a drop row with two week labels": ("live", "live",
+            lambda h: h.replace("(fromWk(d) && !isNum(d.cost_wk) ?", "(fromWk(d) ?"), "two week labels"),
         "a played row keeps pre-game context": ("live", "live",
             lambda h: h.replace('${done ? "" : adjLine(p) + qbMatchup(p.qb_matchup) + defCard(p.def_card)}', "${adjLine(p)}${qbMatchup(p.qb_matchup)}${defCard(p.def_card)}"), "pre-game context"),
     }
