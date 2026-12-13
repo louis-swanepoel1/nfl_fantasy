@@ -77,6 +77,20 @@ class TestDoubtRows(unittest.TestCase):
         self.assertIn("usable start 17%", r["history"])
         self.assertNotIn("beat their level", r["history"])
 
+    def test_no_fourth_backup(self):
+        """Up to KEY_PER_MATE backups per teammate in doubt: a fourth with no other sign is not listed."""
+        m = [{"name": "Lead Back", "share": 0.6, "status": "Questionable", "doubt": "questionable"}]
+        rows = spikes.rank([cand(f"b{i}", "RB", m, 10.0 - i) for i in range(6)], now=NOW)
+        self.assertEqual([r["player_id"] for r in rows], ["b0", "b1", "b2"])
+        self.assertTrue(all(r["key_mate_doubt"] for r in rows))
+
+    def test_doubt_sign_adds_nothing_to_the_score(self):
+        """Its rate is a usable start (level with no sign), not a beat-his-level chance: score() skips it."""
+        snap = {"code": "snap", "rate": 0.55}
+        dbt = {"code": "mate_doubt", "rate": spikes.DOUBT_RATE["questionable"]["usable"]}
+        self.assertEqual(spikes.score([snap, dbt], None), spikes.score([snap], None))
+        self.assertEqual(spikes.score([dbt], None), 0.0)
+
     def test_projection_is_ours_untouched(self):
         rows = board(players(lead="Questionable"))
         self.assertEqual((rows["B"]["this_week"], rows["C"]["this_week"]), (7.5, 5.0))

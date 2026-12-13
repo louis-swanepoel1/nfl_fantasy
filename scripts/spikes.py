@@ -63,6 +63,7 @@ DOUBT_RATE = {
 }
 DOUBT_BASE = 0.18            # a free agent's best backup with no sign at all, the same measure
 MAX_ROWS = 6
+UNSCORED = ("mate_doubt",)   # signs left out of score(): not a "beat his level" rate
 # A key teammate out (his share of the targets / carries over the last four team games)
 # always surfaces up to KEY_PER_MATE free agents who gain, beyond MAX_ROWS (at most
 # MAX_KEY_ROWS more, the biggest roles out first). A WR1 out moves +28% targets to the WR2 and +15% to the TE1
@@ -168,11 +169,13 @@ def score(trig: list[dict], trending: int | None) -> float:
     """Ranking score: the chance at least one fired trigger leads to a step-up, treating
     them as independent (a ranking device, not a calibrated probability), plus a small
     tie-breaker for market interest."""
+    # The in-doubt sign's rate is a different measure (a usable start, level with no sign at all:
+    # reports/q_backup.md), so it adds nothing to the step-up chance; its rows surface by their own rule.
+    rated = [x for x in trig if x["rate"] and x.get("code") not in UNSCORED]
     miss = 1.0
-    for x in trig:
-        if x["rate"]:
-            miss *= 1.0 - x["rate"]
-    s = 1.0 - miss if any(x["rate"] for x in trig) else 0.0
+    for x in rated:
+        miss *= 1.0 - x["rate"]
+    s = 1.0 - miss if rated else 0.0
     t = trending or 0
     if t >= TREND_MIN:
         s += 0.05 * min(2.0, math.log10(t / TREND_MIN) + 1)
@@ -308,6 +311,9 @@ def rank(cands: list[dict], n: int = MAX_ROWS, now: datetime | None = None) -> l
         elif md is not None and r.get("key_mate_doubt"):
             r["why"], r["rate"] = md["text"], md["rate"]
             r["history"] = doubt_history(r["key_mate_doubt"].get("kind"))
+    # A row whose only reason is a key teammate in doubt is listed only when it is one of his group's
+    # best KEY_PER_MATE (key_mate_doubt): never a fourth backup, never one the surfacing passed over.
+    rows = [r for r in rows if r.get("key_mate_doubt") or set(r["codes"]) - {"trending"} != {"mate_doubt"}]
     # The same rows as before (the best n by score, plus the openings up to MAX_KEY_ROWS more), in the
     # new order.
     out = rows[:n]
