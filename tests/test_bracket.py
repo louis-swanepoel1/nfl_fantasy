@@ -361,5 +361,27 @@ class ProjectedFirstRound(unittest.TestCase):
         self.assertIn("aren't final", inp.warnings[0])
 
 
+class EveryBoardGetsItsBracket(unittest.TestCase):
+    """model.build_board writes board.bracket from the inputs' brackets for the board's own team, and
+    league_boards.team_inputs carries them to every member's board."""
+
+    def test_owner_and_rival(self):
+        import fixtures
+        import league_boards as LB
+        from model import Ctx, build_board
+        inp = fixtures.league_inputs()
+        wk = inp.week
+        inp.league["settings"].update(playoff_week_start=wk, playoff_round_type=0)
+        inp.brackets = {"winners": [{"m": 1, "r": 1, "t1": 1, "t2": 2, "w": None, "l": None}], "losers": []}
+        ctx = Ctx(inp)
+        mine = build_board(inp, ctx)
+        self.assertEqual((mine["bracket"]["now"]["state"], mine["bracket"]["now"]["opponent"]), ("game", 2))
+        r2 = next(r for r in inp.rosters if r["roster_id"] == 2)
+        users = {u["user_id"]: u for u in inp.users}
+        theirs = build_board(LB.team_inputs(inp, r2, users, [], None), ctx)
+        self.assertEqual(theirs["bracket"]["now"]["opponent"], 1)
+        self.assertNotIn("bracket", build_board(fixtures.league_inputs()))   # no brackets: no block
+
+
 if __name__ == "__main__":
     unittest.main()
