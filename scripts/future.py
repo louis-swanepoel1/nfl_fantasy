@@ -26,6 +26,7 @@ week's games are in the stats.
 """
 from __future__ import annotations
 
+import bracket as BR
 import delivery as DL
 import lineup as LU
 import status as AV
@@ -286,8 +287,12 @@ def future_block(board: dict) -> dict | None:
     targets = (board.get("waivers") or {}).get("targets") or []
     ctx = context(board)
     last = max([LAST_WEEK] + [k for p in players for k, _ in wk_items((p.get("ros") or {}).get("weekly"))])
-    weeks = []
+    weeks, no_game = [], []
+    bw = (board.get("bracket") or {}).get("weeks")
     for w in range(now + 1, last + 1):
+        if not BR.plays(bw, w):        # a playoff bye or a season over (bracket.py): no lineup to set
+            no_game.append({"week": w, "why": BR.no_game_reason(wk_get(bw, w))})
+            continue
         lineup, bench = week_lineup(board, w, slots, ctx)
         mu = _matchup(board, w)
         bn, ir = split_ir(board, bench)
@@ -303,6 +308,6 @@ def future_block(board: dict) -> dict | None:
         path = league_sim.path_text(L.get("path"), L.get("median_game", True))
     except Exception:  # noqa: BLE001
         path = None
-    return {"from_week": now, "weeks": weeks, "path": path,
+    return {"from_week": now, "weeks": weeks, "path": path, **({"no_game": no_game} if no_game else {}),
             # The card's one line; how the numbers are made is in How this works (index.html).
             "note": f"These update once Week {now}'s games are in."}

@@ -141,6 +141,18 @@ def plays(weeks: dict | None, week: int) -> bool:
     return not tw or tw.get("state") not in ("bye", "out")
 
 
+BRACKET_WORDS = {"winners": "the playoffs", "losers": "the toilet bowl"}
+
+
+def no_game_reason(tw: dict | None) -> str | None:
+    """Why the team has no game that week, in words ("Bye in the toilet bowl"), or None if it plays."""
+    if not tw or tw.get("state") not in ("bye", "out"):
+        return None
+    if tw["state"] == "bye":
+        return f"Bye in {BRACKET_WORDS.get(tw.get('bracket'), 'the playoffs')}"
+    return "No game: your season is over"
+
+
 def apply(matchups: list | None, brackets: dict | None, week: int, settings: dict | None) -> tuple[list | None, str | None]:
     """A playoff week's Sleeper matchups with matchup_id from the brackets: a set game's two teams
     share an id, every other team (bye, out, game not set yet) gets null, so nobody is shown a

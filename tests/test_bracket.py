@@ -223,6 +223,42 @@ class ByePairing(unittest.TestCase):
         self.assertIsNone(BR.opponent(rows([1, 2]), 1))
 
 
+class NoTabsForWeeksWithoutAGame(unittest.TestCase):
+    """Future lineups and Coming weeks show only the weeks the team still plays (board.bracket): no
+    Week 17 lineup for a team out of both brackets, none for a playoff bye."""
+
+    @staticmethod
+    def bracket(states):
+        return {"weeks": {str(w): {"week": w, "state": s, "bracket": "losers"} for w, s in states.items()}}
+
+    def test_future_skips_a_bye_and_the_weeks_after_elimination(self):
+        import future
+        import test_future as TF
+        b = TF.board()
+        b["bracket"] = self.bracket({15: "bye", 16: "game", 17: "out"})
+        f = future.future_block(b)
+        self.assertEqual([w["week"] for w in f["weeks"]], [13, 14, 16])
+        self.assertEqual([(x["week"], x["why"]) for x in f["no_game"]],
+                         [(15, "Bye in the toilet bowl"), (17, "No game: your season is over")])
+        self.assertEqual([w["week"] for w in future.future_block(TF.board())["weeks"]], [13, 14, 15, 16, 17])
+
+    def test_tbd_weeks_stay(self):
+        import future
+        import test_future as TF
+        b = TF.board()
+        b["bracket"] = self.bracket({16: "tbd", 17: "tbd"})
+        self.assertEqual([w["week"] for w in future.future_block(b)["weeks"]][-2:], [16, 17])
+
+    def test_coming_weeks_skip_them_too(self):
+        import coming
+        import test_future as TF
+        b = TF.doubt_board(TF.hurt())
+        b["bracket"] = self.bracket({16: "game", 17: "out"})
+        c = coming.coming_block(b)
+        self.assertNotIn(17, [w["week"] for w in c["weeks"]])
+        self.assertEqual(c["no_game"][0]["week"], 17)
+
+
 
 if __name__ == "__main__":
     unittest.main()

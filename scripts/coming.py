@@ -36,6 +36,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+import bracket as BR
 import gameclock as GC
 import lineup as LU
 import status as AV
@@ -210,7 +211,12 @@ def coming_block(board: dict, at: datetime | None = None) -> dict | None:
     fctx = future.context(board)
     out_weeks = []
     skipped = None
+    no_game = []
+    bw = (board.get("bracket") or {}).get("weeks")
     for i, w in enumerate(weeks):
+        if not BR.plays(bw, w):        # a playoff bye or a season over (bracket.py): nothing to cover
+            no_game.append({"week": w, "why": BR.no_game_reason(wk_get(bw, w))})
+            continue
         if w == now and skip_now:
             skipped = {"week": w, "why": (f"Week {w} is over" if st["over"] else
                                           f"Week {w}: every starter's game has kicked off, so the lineup is locked")}
@@ -287,11 +293,13 @@ def coming_block(board: dict, at: datetime | None = None) -> dict | None:
 
     playoffs = [{"name": r["name"], "pos": r["pos"], "starter": bool(r.get("starter")),
                  "opps": [{"week": c["week"], "opp": None if c.get("bye") else c.get("opp"), **rank_of(r, c["week"])}
-                          for c in r.get("cells") or [] if c.get("week") in PLAYOFF_WEEKS]}
+                          for c in r.get("cells") or [] if c.get("week") in PLAYOFF_WEEKS and BR.plays(bw, c["week"])]}
                 for r in rows]
     playoffs.sort(key=lambda x: (not x["starter"], BASE.index(x["pos"]) if x["pos"] in BASE else 9))
     first = next((x for x in out_weeks if x["short"]), None)
     return {"weeks": out_weeks, "playoffs": playoffs, "slots": slots,
             "from_week": out_weeks[0]["week"] if out_weeks else None, "skipped": skipped,
+            **({"no_game": no_game} if no_game else {}),
             "summary": (f"Week {first['week']}: {first['text']}" if first else
-                        "Every lineup spot is covered through Week 17.")}
+                        f"Every lineup spot is covered through Week {out_weeks[-1]['week']}." if out_weeks else
+                        "No games left this season.")}
