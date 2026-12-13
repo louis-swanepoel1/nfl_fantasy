@@ -378,6 +378,21 @@ details[open] + .more-adds { display: block; }
 .addbox { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
 .addbox b { font-size: var(--fs-l); line-height: 1.15; }
 .addbox small { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
+/* Go big (waivers.go_big): a short band at the top of Best adds, above the ranked list. Its own rows (not
+   details.row), so the Best adds checks never read it as an add. */
+.gobig { margin: 0 0 var(--s3); border: 1px solid var(--line); border-left: 4px solid var(--good); border-radius: var(--r-sm);
+  background: var(--good-bg); overflow: hidden; }
+.gobig h3 { margin: 0; padding: var(--s2) var(--s3) 0; color: var(--good); }
+details.gbrow + details.gbrow { border-top: 1px solid var(--line); }
+details.gbrow > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--s2); align-items: center;
+  min-height: 44px; padding: var(--s2) var(--s3); cursor: pointer; list-style: none; }
+details.gbrow > summary::-webkit-details-marker { display: none; }
+details.gbrow .n { font-weight: 700; overflow-wrap: anywhere; }
+details.gbrow .gbid { display: block; font-size: var(--fs-s); line-height: 1.4; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+details.gbrow .gbwhy { display: block; font-size: var(--fs-s); line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+details.gbrow .gbody { padding: 0 var(--s3) var(--s3); }
+details.gbrow .gbody p { margin: var(--s1) 0 0; font-size: var(--fs-s); line-height: 1.4; }
+.gobig details.plain { padding: 0 var(--s3); }
 /* Opened, the decision is the pill in the body: the small copy under the bid steps aside (one fact, one place). */
 details.row.rank[open] > summary .addbox small { visibility: hidden; }
 .decide { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 4px; }
@@ -1963,6 +1978,25 @@ function spark(vals) {
   return `<span class="spark" aria-hidden="true">${xs.map((v, i) => `<i class="${i === xs.length - 1 ? "hi" : ""}" style="height:${Math.max(2, Math.round(18 * v / m))}px"></i>`).join("")}</span>`;
 }
 
+// Go big (waivers.go_big, scripts/go_big.py; owner, 13 Dec 2026): a free agent our model would start in this league,
+// the first time he qualifies this season, with this league's price to win. Only when there is a row; at the top of
+// Best adds. One line why and the bid; tap for the measured rate and the risk. Each number once.
+const GO_BIG_SHOWN = 3;
+function goBigBand(w) {
+  const G = (w.go_big || []).filter(x => x && x.name);
+  if (!G.length) return "";
+  note("Go big", "Go big: a free agent our model would start in this league this week (his number ranks inside the starters at his position, counted from the league's lineup slots and teams), the first week he does it this season. Across 2021–26 these players held a starter's workload in 3 of their next 4 games about 58% of the time, against 8% for free agents in general; about 4 in 10 lost the role within a month. The bid is this league's price to win: the 75th percentile of what past claims like this went for here (the 90th if several teams will chase), worked out again on every build from the league's claim history and capped at your FAAB. Your bid only rises to it when he would start for you now; FAAB is worth nothing after the season.");
+  const free = x => x.free && !koGone(x.kickoff_utc);
+  const bidWords = x => x.free && !free(x) ? "Claim at the next run" : (x.bid_text || "");
+  const row = x => `<details class="gbrow" data-pid="${esc(x.player_id)}"><summary>
+      <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span> ${posTag(x.pos)}</span>
+        <span class="gbwhy">${esc(x.why || "")}</span><span class="gbid">${esc(bidWords(x))}</span></span>
+      <span class="pts"><span class="chev"></span></span></summary>
+      <div class="gbody"><p>${esc(x.rate || "")}</p><p>${esc(x.risk || "")}</p>${x.basis ? `<p class="meta">${esc(x.basis)}</p>` : ""}${x.drop && isNum(x.bid) ? `<p class="meta">Pair it with dropping ${esc(x.drop)}.</p>` : ""}</div></details>`;
+  const top = G.slice(0, GO_BIG_SHOWN), rest = G.slice(GO_BIG_SHOWN);
+  return `<div class="gobig" id="gobig"><h3>Go big</h3>${top.map(row).join("")}${rest.length ? `<details class="plain"><summary>${rest.length} more</summary>${rest.map(row).join("")}</details>` : ""}</div>`;
+}
+
 // Best adds: one line each (name, what he adds, bid, run); tapping one shows the drop(s) and the decision.
 function addsCard(w) {
   const steps = ((w.plan && w.plan.steps) || []).filter(Boolean);
@@ -1993,6 +2027,9 @@ function addsCard(w) {
   const live = rows.filter(r => r.d.cls !== "skip"), skip = rows.filter(r => r.d.cls === "skip");
   const ordered = (live.length ? live : rows.slice(0, 3)).concat(live.length ? skip : rows.slice(3));
   const nTop = live.length ? Math.min(live.length, 6) : Math.min(3, rows.length);
+  // A Go big row's bid is in the band above (one number, once): its Best adds box says "Go big" instead.
+  const goBig = new Set((w.go_big || []).filter(g => g && isNum(g.bid)).map(g => String(g.player_id)));
+  const goBigHere = x => !!x.go_big && goBig.has(String(x.player_id));
   const rowHtml = (r, i) => {
     const x = r.x, d = r.d;
     const drops = [];
@@ -2012,7 +2049,7 @@ function addsCard(w) {
     return `<details class="row rank" data-pid="${esc(r.id)}"><summary><span class="rk">${i + 1}</span>
         <span class="who"><span class="nm"><span class="n">${esc(r.name)}</span>${x.injury ? chip(esc(x.injury), "warn") : ""}${x.replacement ? chip("Injury fill-in", "warn") : ""}${retChip(x)}${keepChip(x.keeper)}</span>
           <span class="meta">${esc(r.pos)} ${esc(r.team || "")} · <b style="color:var(--good)">${plus(r.gain)}${r.unit}</b> · ${esc(r.run)}</span></span>
-        <span class="addbox"><b>${r.run === "free now" && !(r.bid > 0) ? "Free" : money(r.bid ?? 0)}</b><small>${esc(d.label)}</small></span></summary>
+        <span class="addbox"><b>${goBigHere(x) ? "Go big" : r.run === "free now" && !(r.bid > 0) ? "Free" : money(r.bid ?? 0)}</b><small>${esc(d.label)}</small></span></summary>
       <div class="rowbody">
         <div class="decide"><span class="verdict ${d.cls}">${esc(d.label)}</span>${r.step ? chip(`In your moves #${esc(r.step.order)}`, "acc") : ""}</div>
         ${strip ? `<p class="legend">Opponents · rank vs his position, ${schedKey()}</p>${strip}` : ""}
@@ -2031,7 +2068,7 @@ function addsCard(w) {
   const top = ordered.slice(0, nTop), rest = ordered.slice(nTop);
   const body = top.map(rowHtml).join("") + (rest.length ? `<details class="plain" style="padding:0 var(--s4)"><summary>${rest.length} more${live.length ? " (not worth a claim now)" : ""}</summary></details><div class="more-adds">${rest.map((r, i) => rowHtml(r, i + nTop)).join("")}</div>` : "");
   return `<section class="card" id="adds"><div class="ch"><h2>Best adds</h2><span class="meta">FAAB ${money(w.faab_left)}${w.budget ? ` of ${money(w.budget)}` : ""}</span></div>
-    ${rows.length ? `<div class="list">${body}</div>` : `<p class="empty">No free agent beats your roster by enough this week.</p>`}</section>`;
+    ${goBigBand(w)}${rows.length ? `<div class="list">${body}</div>` : `<p class="empty">No free agent beats your roster by enough this week.</p>`}</section>`;
 }
 
 const spikeRow = x => `
@@ -2784,7 +2821,7 @@ function renderAbout(b) {
   if ((T.rules || []).length) note("Trades", "<ul>" + T.rules.map(r => `<li>${esc(r)}</li>`).join("") + "</ul>");
   if ((T.notes || []).length) note("Trades", (T.notes || []).map(esc).join(" "));
   if (T.engine) note("Trades", `Suggested trades are fair: both sides' gains (rest of season plus keeper value, in points over replacement) within the "even" band, so a close one may lean to you. Each would plausibly be accepted: the other team loses no more than ${esc(T.engine.tol_min)} points or ${Math.round((T.engine.tol_pct || 0) * 100)}% of what it gives, by its own needs and playoff odds.`);
-  const order = ["Lineup", "Matchup odds", "QB vs defense", "Defense", "Kickers", "Waivers", "Players to gamble on", "Keeper stashes", "Coming weeks", "Wrap", "League odds", "Keepers", "Trades"];
+  const order = ["Lineup", "Matchup odds", "QB vs defense", "Defense", "Kickers", "Waivers", "Go big", "Players to gamble on", "Keeper stashes", "Coming weeks", "Wrap", "League odds", "Keepers", "Trades"];
   const topics = Object.keys(NOTES).sort((a, c) => (order.indexOf(a) + 99) % 99 - (order.indexOf(c) + 99) % 99);
   const notes = topics.map(t => `<details class="card fold about"><summary><h2>${esc(t)}</h2><span class="fsum"></span></summary><div class="fbody">${[...new Set(NOTES[t])].map(h => `<p>${h}</p>`).join("")}</div></details>`).join("");
   const src = Object.entries(b.sources || {}).map(([k, v]) => `<li>${esc(k)}: fetched ${when(v.fetched_at)}${v.source_updated_at ? `, published ${when(v.source_updated_at)}` : ""}</li>`).join("");

@@ -294,6 +294,7 @@ def find(free_agents: list[dict], week_values: list[tuple], counts: dict[str, fl
             "rate": rate_text(pos), "risk": LOSE_ROLE, "starts_for_me": starts, "free": free,
             "price": pr, "bid": bid, "chase": chase, "bid_text": words, "basis": basis_text(pr, pos),
             "drop": (row.get("drop") or {}).get("name"),
+            "kickoff_utc": (fa.get("availability") or row.get("availability") or {}).get("kickoff_utc"),
         })
     # RBs first (the class the league fights over), then how far inside his position's cut he ranks
     out.sort(key=lambda r: (r["pos"] != "RB", r["rank"] / max(1.0, counts.get(r["pos"], 1.0))))
