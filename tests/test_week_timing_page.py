@@ -93,6 +93,8 @@ class WeekTiming(unittest.TestCase):
             lambda h: h.replace("const heldNow = (w.held || []).filter(h => !(h.ends_utc && Date.parse(h.ends_utc) <= nowMs()));", "const heldNow = w.held || [];"), "still shows"),
         "a gamble's This week tile after his game": ("pre", "stale",
             lambda h: h.replace("const played = hasPlayed(x, x.player_id), fw =", "const played = false, fw ="), "tile"),
+        "a later bye without its week": ("pre", "stale",
+            lambda h: h.replace(': "bye" + (oppLater(c) ?', ': "bye" + (false ?'), "bye"),
         "a played row keeps pre-game context": ("live", "live",
             lambda h: h.replace('${done ? "" : adjLine(p) + qbMatchup(p.qb_matchup) + defCard(p.def_card)}', "${adjLine(p)}${qbMatchup(p.qb_matchup)}${defCard(p.def_card)}"), "pre-game context"),
     }

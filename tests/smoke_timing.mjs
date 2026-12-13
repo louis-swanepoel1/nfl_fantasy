@@ -125,6 +125,7 @@ export async function timingFlow({ browser, devices, port, board, T, fail }) {
         for (const r of rowTxt) {
           if (played && c.opp && new RegExp(`vs ${re(c.opp)}\\b`).test(r)) fail.push(`${tag}/waivers: ${c.name}'s row names ${c.opp}, a game already played: "${r.slice(0, 90)}"`);
           if (played && c.def_card && c.def_card.opp_qb && c.def_card.opp_qb.name && r.includes(c.def_card.opp_qb.name)) fail.push(`${tag}/waivers: ${c.name}'s row names ${c.def_card.opp_qb.name}, the QB of a game already played`);
+          if (!sameWeek && !c.opp && !r.includes(`bye Wk ${c.opp_week}`)) fail.push(`${tag}/waivers: ${c.name}'s Week ${c.opp_week} bye doesn't say its week: "${r.slice(0, 90)}"`);
           if (!played && !sameWeek && c.opp && !r.includes(`Wk ${c.opp_week}`)) fail.push(`${tag}/waivers: ${c.name}'s row is for Week ${c.opp_week} but doesn't say so: "${r.slice(0, 90)}"`);
         }
       }
