@@ -210,3 +210,67 @@ or right after, the merge.
 - Research line: a 2-day gate at WR, tested rolling origin, not chosen on the 2026 cell.
 - Existing before this branch: a refit export's `registry_hash` differs from the committed exports' because the
   code hash is folded in. Not caused by this change.
+
+## 8. 13 Dec integration
+
+The owner adopted the member on 13 Dec 2026. Branch `claude/wr-rank-member-1213`: `origin/main` (49b87a2) with
+`claude/wr-rank-member` merged in. Not pushed.
+
+**Conflict.** One, in `.github/workflows/board.yml`'s train-test list: kept main's newer suites
+(`test_blend_event_rate`, plus `test_waivers_qb` and `test_waivers_plays` above it) and added
+`test_wr_rank_member`. `blend_live.py`, `blend_model.py` and `train_blend.py` merged on their own. Main's side of
+them is the event-rate guard (`event_guard`, `event_inputs`, `event_profile`), which does not touch the rank member.
+
+**Tests** (numpy hidden, network blocked, as CI runs them):
+
+- `python3 scripts/dev/gate.py --no-numpy`: 98 modules, 2,831 tests OK (76 skipped).
+- In the pinned training venv: `test_wr_rank_member`, `test_blend_live`, `test_train_workflow`, `test_blend_model`,
+  `test_blend_rankdrift`, `test_blend_event_rate`: 281 tests OK (1 skipped).
+- `python3 scripts/dev/mutate.py scripts/dev/wrrank/mutations.json`: 19 of 19 caught.
+- The merge broke nothing, so no fix was needed.
+
+**Stores rebuilt on the current training branch** (`origin/blend-train` 3cd1397, graded through 2026 W13, exports
+as of W14). This replaces the stale W13 pair in `.cache/wrrank/`. Built in a private tree, `.cache/wrrank2/tree`
+(a detached worktree of this branch, with a copy of the data cache). The ledger's signals files were archived
+read-only to `.cache/wrrank2/ledger`, as the training job does.
+
+1. `train_weekly.py restore-store <blend-train copy>`, then `_step refresh 2026 13`, `_step store 2026 13`,
+   `_step labels 2026 13` and `_step matrices 2026 13`. No local store had graded W13, so the chain was rebuilt.
+2. `LEDGER_DIR=<ledger copy> python3 scripts/dev/wrrank/backfill.py WR --root .cache/blend/mat`: 97 of 97 weeks.
+   - Only R3m and R3 were added, plus each week's tag (its series and rank weight). The other series are identical.
+   - Every R3m and R3 value the W13 prebuilt file also holds is identical: 11,326 and 13,068 values, max diff 0.0.
+   - 2026 W13 is new: 126 rows, 118 with a fresh rank, weight 0.15.
+3. `LEDGER_DIR=... <training venv> scripts/train_blend.py current 2026 14 WR --root .cache/blend/mat`.
+   - Ranked recipe weights are 0.425, 0.425, 0.15 (a 0.25, b −0.10) with shift −0.289.
+   - The unranked and later recipes are unchanged: E4, shift −0.139, on the same 13,194 rows.
+4. `train_weekly.py _step verify 2026 13`: RB, WR and TE all load.
+   - `preflight` on the new branch: OK.
+   - `preflight` on the old branch: refuses WR and names the backfill.
+
+**Local commit `7a8133d` on branch `blend-train-wrrank`** (parent 3cd1397). It changes only `wf/WR.json.gz` and
+`models/blend_WR/` (adds `R3m.json`). Not pushed: that needs the owner's approval.
+
+**The members moved a little (read before pushing).** The training branch's W14 export was fitted on 9 Dec data;
+this rebuild refreshed on 13 Dec. The store manifest hash differs because nflverse republished files. So the
+refit L2, M1 and champ differ slightly from the CI run's: L2's intercept is 6.497 → 6.500, its coefficients move by
+up to 0.06, and some M1 tree splits differ. On the live check, WR rows still on today's recipe moved by 0.19 points
+on average (max 0.60), next week's WR by 0.17 (max 0.57). Part of that is live data moving between the two builds:
+other positions moved by 0.02 on average (max 0.9). The next Tuesday training run refits every member on fresh data
+anyway. The alternative, keeping CI's L2 and M1 files beside a new R3m, would need a hand-edited export, so it was
+not done.
+
+**Live path** (`scripts/dev/blend_check.py --switch on`, a full live build for 2026 W15, in the private tree):
+
+| WR export | This week (mv) | Kicked-off rows (pv) | Next week (nv) | Fallback or warnings |
+|---|---|---|---|---|
+| Rebuilt (member) | R3+s 187, E4+s 12 | E4+s 11, R3+s 1 | E4+s 213 | none (weather fetch only) |
+| Training branch as is (no member) | E4+s 199 | E4+s 12 | E4+s 213 | none (weather fetch only) |
+
+- Rows with a fresh scrape get the member; the rest, and every next-week row, get today's recipe.
+- With the old export the page serves today's WR number everywhere and nothing breaks.
+- On the member rows, numbers moved by 0.35 points on average (max 2.87) against the old export.
+- Both builds: 428 rows checked, 0 bad.
+
+**Open.** The push of `blend-train-wrrank` to `blend-train` needs the owner's go-ahead, with or right after the code
+merge. Until the stores are published, the Tuesday job stops at preflight (finding 2 of the review). The CLAUDE.md
+lines in section 7 are still to do.
