@@ -72,6 +72,7 @@ def board(kind: str = "pre") -> dict:
         d["player_id"] = d.get("player_id") or "3"
         if live and P.get(str(d["player_id"]), {}).get("team") in ("AAA", "BBB"):
             d["this_week"], d["this_week_played"], d["value_from_week"], d["value_from"] = None, True, b["week"] + 1, round(d["ros"], 1)
+            d["cost_wk"], d["cost_from"] = d.get("cost_wk") or 0.1, b["week"] + 1      # review L5: one week label
     played_fa = {"this_week": None, "this_week_played": True, "value_from_week": b["week"] + 1, "value_from": 6.1} if live else \
         {"this_week": 2.5, "this_week_played": False, "value_from_week": b["week"], "value_from": 2.5}
     W["spikes"] = [{"player_id": "30", "name": "Gamble Golf", "team": "AAA", "pos": "WR", "why": "A teammate is out.", "codes": ["mate_out"],
@@ -98,7 +99,10 @@ def board(kind: str = "pre") -> dict:
             this.update(opp="CCC", opp_week=b["week"] + 1, ros_from_week=b["week"] + 1)
             if card:
                 this["def_card"], this["def_card_week"] = nxt["def_card"], b["week"] + 1
-        k["pivot"] = [this, nxt]
+        bye = {**nxt, "player_id": f"{kd[0]}3", "name": f"Bye {kd.title()}", "opp": None, "home": None}
+        bye.pop("def_card", None)
+        bye.pop("def_card_week", None)
+        k["pivot"] = [this, nxt, bye]                          # review L4: a row whose first counted week is his bye
         if k.get("mine") and live:
             k["mine"].update(this_week_played=True, value_from_week=b["week"] + 1)
     # The suggestions, built by the build's own rules on this board, plus one of each kind of expiry the rules cover.

@@ -26,7 +26,8 @@ change: once every one of my starters' games has kicked off (my lineup for it is
 week is over (board.clock, else my players' kickoffs), "No spare at TE" would be advice nobody can
 use, so the block starts at the next week (`from_week`, `skipped`). While only some of my starters
 have played, the week stays, and says so (`partial`, `note`): a pickup can still cover a starter
-whose game is to come. `at` is the clock, passed in (default: board.clock.built, else generated_at); the wall
+whose game is to come, or an empty starting spot or one on bye while a game of the week is still
+to come (review M2). `at` is the clock, passed in (default: board.clock.built, else generated_at); the wall
 clock is never read.
 
     coming.coming_block(board, at=None) -> board["coming"]
@@ -163,7 +164,8 @@ def week_state(board: dict, now: datetime | None) -> dict:
     """Where the board's week stands for my lineup, from the clock (D9):
       locked   every starter who has a game has kicked off (None starters with a game: not locked)
       over     the week's last game is final (board.clock.kickoffs, else my players' kickoffs)
-      played / starters   how many of my starters with a game have kicked off, of how many"""
+      played / starters   how many of my starters with a game have kicked off, of how many
+      open     starting spots empty or on bye that a game still to come could fill (0 when none is to come)"""
     if now is None:
         return {"locked": False, "over": False, "played": 0, "starters": 0}
     players = board.get("players") or []
@@ -172,8 +174,15 @@ def week_state(board: dict, now: datetime | None) -> dict:
     played = sum(1 for k in kos if GC.kicked_off(k, now))
     clock_ko = [k for k in (_ts(v) for v in ((board.get("clock") or {}).get("kickoffs") or {}).values()) if k]
     week_kos = clock_ko or [k for k in (_ts(p.get("kickoff_utc")) for p in players) if k]
-    return {"locked": bool(kos) and played == len(kos), "over": GC.week_over(week_kos, now),
-            "played": played, "starters": len(kos)}
+    # An empty starting spot, or a starter on bye, can still take a player from a game still to come
+    # (review M2): the lineup isn't locked while one is open and a game of the week hasn't kicked off.
+    slots = LU.starting_slots((board.get("league") or {}).get("roster_positions")) \
+        or [l.get("slot") for l in board.get("lineup") or [] if l.get("slot")]
+    open_spots = max(0, len(slots) - len(kos))
+    to_come = any(not GC.kicked_off(k, now) for k in week_kos)
+    fillable = open_spots if to_come else 0
+    return {"locked": bool(kos) and played == len(kos) and not fillable, "over": GC.week_over(week_kos, now),
+            "played": played, "starters": len(kos), "open": fillable}
 
 
 def coming_block(board: dict, at: datetime | None = None) -> dict | None:
@@ -263,8 +272,14 @@ def coming_block(board: dict, at: datetime | None = None) -> dict | None:
                "missing": missing, "doubt": doubt, "short": bool(short), "text": text}
         if w == now and st["played"] and not skip_now:
             row["partial"] = True
-            row["note"] = (f"{st['played']} of your {st['starters']} starters have played; "
-                           f"Week {w} still counts for the {st['starters'] - st['played']} to come")
+            left = st["starters"] - st["played"]
+            if left:
+                row["note"] = (f"{st['played']} of your {st['starters']} starters have played; "
+                               f"Week {w} still counts for the {left} to come")
+            else:
+                n = st["open"]
+                row["note"] = (f"Every starter with a game has played; a player from a later game can "
+                               f"still fill {'an empty spot' if n == 1 else f'{n} empty spots'}")
         out_weeks.append(row)
     def rank_of(r: dict, week) -> dict:
         sc = sched_cell(tab, r.get("team"), r.get("pos"), week) or {}

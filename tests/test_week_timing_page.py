@@ -80,11 +80,11 @@ class WeekTiming(unittest.TestCase):
         "last week's wrap line over a week under way": ("pre", "stale",
             lambda h: h.replace('!(view === "wrap" && wrapLiveNow && WRAP_PAST.has(x.kind)) && ', ""), "under way"),
         "a K/DEF row names a played game": ("pre", "stale",
-            lambda h: h.replace('const oppTxt = c => oppPlayed(c) ? "" : c.opp', 'const oppTxt = c => c.opp'), "a game already played"),
+            lambda h: h.replace('const oppTxt = (c, shared) => oppPlayed(c) ? "" : c.opp', 'const oppTxt = (c, shared) => c.opp'), "a game already played"),
         "a K/DEF row's QB from a played game": ("pre", "stale",
             lambda h: h.replace("c.def_card.components && !oppPlayed(c) &&", "c.def_card.components &&"), "the QB of a game already played"),
         "a K/DEF row for next week without its week": ("pre", "stale",
-            lambda h: h.replace('(oppLater(c) ? ` · Wk ${esc(oppWk(c))}` : "")', '""'), "doesn't say so"),
+            lambda h: h.replace('(oppLater(c) && oppWk(c) !== shared ? ` · Wk ${esc(oppWk(c))}` : "")', '""'), "doesn't say so"),
         "'this wk' after the game on a drop": ("pre", "stale",
             lambda h: h.replace("${hasPlayed(d, d.player_id) ?", "${false ?"), "this wk"),
         "'Wk' number in Yours after his game": ("pre", "stale",
@@ -93,9 +93,29 @@ class WeekTiming(unittest.TestCase):
             lambda h: h.replace("const heldNow = (w.held || []).filter(h => !(h.ends_utc && Date.parse(h.ends_utc) <= nowMs()));", "const heldNow = w.held || [];"), "still shows"),
         "a gamble's This week tile after his game": ("pre", "stale",
             lambda h: h.replace("const played = hasPlayed(x, x.player_id), fw =", "const played = false, fw ="), "tile"),
+        "a later bye without its week": ("pre", "stale",
+            lambda h: h.replace(': "bye" + (oppLater(c) ?', ': "bye" + (false ?'), "bye"),
+        "every K/DEF row repeats the week they share": ("live", "live",
+            lambda h: h.replace("oppLater(c) && oppWk(c) !== shared ?", "oppLater(c) ?"), "repeats"),
+        "the shared week is said nowhere": ("live", "live",
+            lambda h: h.replace("<h3>Rest of season${pivWk ? ` · from Wk ${esc(pivWk)}` : \"\"}</h3>", "<h3>Rest of season</h3>"), "doesn't say so"),
+        "a drop row with two week labels": ("live", "live",
+            lambda h: h.replace("(fromWk(d) && !isNum(d.cost_wk) ?", "(fromWk(d) ?"), "two week labels"),
         "a played row keeps pre-game context": ("live", "live",
             lambda h: h.replace('${done ? "" : adjLine(p) + qbMatchup(p.qb_matchup) + defCard(p.def_card)}', "${adjLine(p)}${qbMatchup(p.qb_matchup)}${defCard(p.def_card)}"), "pre-game context"),
     }
+
+    def test_the_hero_reads_the_published_matchup_state(self):
+        """Review L1: built after the opponent's early game kicked off (none of mine), with the matchup suggestion
+        cut by the 3-item cap, the hero follows board.matchup.matchup_state ("live"), not a guess from my rows."""
+        b = json.loads(json.dumps(self.pre))
+        b["generated_at"] = b["clock"]["built"] = "2026-10-11T14:00:00Z"
+        b["matchup"]["matchup_state"] = "live"
+        b["suggestions"]["week"] = [x for x in b["suggestions"].get("week") or [] if x.get("kind") != "matchup"]
+        moment = [{"name": "l1_opponent_played", "now": "2026-10-11T14:00:00Z", "hero": ["Live"], "noHero": ["Favoured", "Underdog"]}]
+        self.ok(b, moment)
+        out = run_timing(b, moment, page=lambda h: h.replace("const built = m.matchup_state || ", "const built = "))
+        self.assertNotEqual(out.returncode, 0, "the hero guessed and the test didn't notice")
 
     def test_each_rule_broken_on_purpose_fails(self):
         # The "live" board's played rows carry pre-game context only when the page prints it; give them some.

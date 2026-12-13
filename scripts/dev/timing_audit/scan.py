@@ -14,11 +14,15 @@ import json
 import re
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import gameclock as GC  # noqa: E402
 
 ADVICE = re.compile(r"\b(start|sit|bench (?!\d)|watch|questionable|doubtful|in doubt|check news|auto-?sub|late swap|swap|"
                     r"stream|this week|this wk|kicks off|close call|to play|free now|add now|FA now|Wk \d|"
                     r"sacks .* vs |vs [A-Z]{2,3}\b|@[A-Z]{2,3}\b|his game|before his|lock|threat|helps)", re.I)
-GAME_HOURS = 3.5
+GAME_HOURS = GC.GAME_LENGTH.total_seconds() / 3600    # the one clock's "final" (scripts/gameclock.py)
 
 
 def ts(s):

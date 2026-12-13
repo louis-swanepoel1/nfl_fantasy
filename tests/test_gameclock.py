@@ -151,5 +151,36 @@ class BoardClock(unittest.TestCase):
         self.assertEqual(set(bye["kickoffs"]), {"CCC", "DDD"})
 
 
+class Survivors(unittest.TestCase):
+    """Review "One clock: survivors": the Wrap's week, the frozen Wrap, the trade deadline and the audit scanner
+    all end a game at gameclock.GAME_LENGTH, the instant the week rolls (roll_week)."""
+    SCHED = [game(13, "AAA", "BBB", "2026-12-06", "13:00"), game(13, "CCC", "DDD", "2026-12-07", "20:15"),
+             game(14, "AAA", "CCC", "2026-12-13", "13:00")]
+    LAST = datetime(2026, 12, 8, 1, 15, tzinfo=UTC)
+
+    def test_wrap_week_and_frozen_week_roll_with_the_board(self):
+        import build_board as BB
+        import wrap_live as WL
+        end = self.LAST + GC.GAME_LENGTH
+        self.assertEqual(GC.roll_week(self.SCHED, end), 14)
+        self.assertEqual(BB.wrap_week(self.SCHED, end - S), (13, True))
+        self.assertEqual(BB.wrap_week(self.SCHED, end), (13, False))          # the instant the week rolls
+        self.assertIsNone(WL.frozen_week(self.SCHED, 2026, end - S))
+        self.assertEqual(WL.frozen_week(self.SCHED, 2026, end), 13)
+        with mock.patch.object(GC, "GAME_LENGTH", timedelta(hours=3)):        # they follow the one constant
+            self.assertEqual(BB.wrap_week(self.SCHED, self.LAST + timedelta(hours=3)), (13, False))
+            self.assertEqual(WL.frozen_week(self.SCHED, 2026, self.LAST + timedelta(hours=3)), 13)
+
+    def test_trade_deadline_and_scanner_use_the_game_length(self):
+        import trades
+        sys.path.insert(0, str(ROOT / "scripts" / "dev" / "timing_audit"))
+        import scan
+        hours = GC.GAME_LENGTH.total_seconds() / 3600
+        self.assertEqual((trades.LATE_HOURS, scan.GAME_HOURS), (hours, hours))
+        ctx = type("C", (), {})()
+        ctx.cur = type("D", (), {"games": {("AAA", 13): {"kickoff": KO}, ("CCC", 13): {"kickoff": self.LAST}}})()
+        self.assertEqual(datetime.fromisoformat(trades._deadline(ctx, 13)), self.LAST + GC.GAME_LENGTH)
+
+
 if __name__ == "__main__":
     unittest.main()

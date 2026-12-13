@@ -1210,7 +1210,8 @@ const noSleeper = s => !/\bSleeper(?:'s)? (?:projection|projects|\d)|\bSlp\b/i.t
 // game of the week is final, else "decided" / "live" once a game of my starters or of his has kicked off (decided
 // at 98% either way), else "projected". My starters' teams come from their rows, his from matchup.opponent_starters.
 const MS_RANK = { projected: 0, live: 1, decided: 1, over: 2 };
-// The state when the board was built (the build's own word: its matchup suggestion's matchup_state, else its flags
+// The state when the board was built (the build's own word: matchup.matchup_state, review L1; older boards: its
+// matchup suggestion's matchup_state, else its flags
 // on my starters and the odds), and the state now: a game that kicked off after the build moves it on (live at the
 // first kickoff on either side, over once the week's last game is final). A board built over stays over.
 function matchStates(b) {
@@ -1218,7 +1219,7 @@ function matchStates(b) {
   const item = (((b.suggestions || {}).week) || []).find(x => x && x.kind === "matchup" && x.matchup_state);
   const mine = (b.lineup || []).map(l => P[l.player_id]).filter(Boolean);
   const wp = +m.win_prob, extreme = isNum(m.win_prob) && (wp >= 0.98 || wp <= 0.02);
-  const built = item ? item.matchup_state : mine.some(p => p.locked || p.game_state) ? (extreme ? "decided" : "live") : "projected";
+  const built = m.matchup_state || (item ? item.matchup_state : null) || (mine.some(p => p.locked || p.game_state) ? (extreme ? "decided" : "live") : "projected");
   const t = nowMs(), after = ko => isFinite(ko) && isFinite(BUILT) && ko > BUILT && t >= ko;
   const ks = Object.values(CLOCK.kick), last = ks.length ? Math.max(...ks) : NaN;
   let now = built;
@@ -2102,10 +2103,11 @@ function renderWaivers(w, b) {
       <div class="meta">${esc(d.note || "")}</div></div>`).join("")) : "";
 
   const dc = w.drop_candidates || [];
+  // One week label a row (review L5): after his game, "0.1/wk from W14" already says the week; no "Wk 14 8.6" too.
   // A hold waits for his game and ends with it (ends_utc, waivers.held_rows): a board read after that shows none.
   const heldNow = (w.held || []).filter(h => !(h.ends_utc && Date.parse(h.ends_utc) <= nowMs()));
   const drops = fold("Drop candidates", dc.length ? dc.slice(0, 2).map(d => esc(abbr(d.name))).join(", ") : "none", (dc.length ? dc.map(d =>
-    `<div class="item" data-drop="${esc(d.name)}"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${isNum(d.cost_wk) ? `${n1(d.cost_wk)}/wk from W${d.cost_from}` : `${n1(d.ros)}/wk`}${hasPlayed(d, d.player_id) ? (fromWk(d) ? ` · ${fromWk(d)}` : "") : ` · ${n1(d.this_week)} this wk`}${(d.byes || []).length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
+    `<div class="item" data-drop="${esc(d.name)}"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${isNum(d.cost_wk) ? `${n1(d.cost_wk)}/wk from W${d.cost_from}` : `${n1(d.ros)}/wk`}${hasPlayed(d, d.player_id) ? (fromWk(d) && !isNum(d.cost_wk) ? ` · ${fromWk(d)}` : "") : ` · ${n1(d.this_week)} this wk`}${(d.byes || []).length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
       ${d.reason ? `<div class="meta">${esc(d.reason)}</div>` : ""}${schedStrip(d.sched_sum)}</div>`).join("") : `<p class="empty">No drop candidates.</p>`)
     + (heldNow.length ? `<h3>Held this week</h3>` + heldNow.map(h => `<div class="item"><b>${esc(h.name)}</b> <span class="meta">${esc(h.pos)}</span><div class="meta">${esc(h.why)}</div></div>`).join("") : ""));
 
@@ -2122,9 +2124,15 @@ function renderWaivers(w, b) {
     const oppWk = c => isNum(c.opp_week) ? +c.opp_week : BOARD_WEEK;
     const oppLater = c => isNum(oppWk(c)) && isNum(BOARD_WEEK) && oppWk(c) > BOARD_WEEK;
     const oppPlayed = c => !oppLater(c) && (koGone((c.availability || {}).kickoff_utc) || kickedOff({ team: c.team }));
-    const oppTxt = c => oppPlayed(c) ? "" : c.opp ? "vs " + esc(c.opp) + (oppLater(c) ? ` · Wk ${esc(oppWk(c))}` : "") : "bye";
+    // A bye says its week when it is a later one (review L4: "bye Wk 15", not a bare "bye"). A matchup's week is said
+    // once, in the table's heading, when every row counts from the same later week (`shared`; review L5, a repeat on
+    // every row); a row from another week keeps its own.
+    const oppTxt = (c, shared) => oppPlayed(c) ? "" : c.opp ? "vs " + esc(c.opp) + (oppLater(c) && oppWk(c) !== shared ? ` · Wk ${esc(oppWk(c))}` : "")
+      : "bye" + (oppLater(c) ? ` Wk ${esc(oppWk(c))}` : "");
+    const piv = k.pivot || [];
+    const pivWk = piv.length && piv.every(c => oppLater(c) && oppWk(c) === oppWk(piv[0])) ? oppWk(piv[0]) : null;
     const comp = c => c.def_card && c.def_card.components && !oppPlayed(c) && (!isNum(c.def_card_week) || c.def_card_week === oppWk(c)) ? `<div class="meta">${n1(c.def_card.components.sacks)} sacks · ${n1(c.def_card.components.int)} INT${c.def_card.opp_qb && c.def_card.opp_qb.name ? " vs " + esc(c.def_card.opp_qb.name) : ""}</div>` : "";
-    const row = (c, key) => `<tr><td>${esc(c.name)}<div class="meta">${oppTxt(c) ? oppTxt(c) + " · " : ""}${c.availability?.status === "free_agent" && !koGone(c.availability.kickoff_utc) ? "FA now" : "waivers"}</div>${comp(c)}</td>
+    const row = (c, key, shared) => `<tr><td>${esc(c.name)}<div class="meta">${oppTxt(c, shared) ? oppTxt(c, shared) + " · " : ""}${c.availability?.status === "free_agent" && !koGone(c.availability.kickoff_utc) ? "FA now" : "waivers"}</div>${comp(c)}</td>
       <td class="num">${n1(c[key])}</td><td class="num">${key === "this_week" ? n1(c.ros) : n1(c.playoff_avg)}</td><td class="num">${c.bid ? money(c.bid.suggested) : "–"}</td></tr>`;
     const rec = k.stream_record ? `<div class="flag ${k.stream_record.weak ? "medium" : "info"}">${esc(k.stream_record.text)}</div>` : "";
     const act = live.find(a => a.kind !== "hold");
@@ -2133,7 +2141,7 @@ function renderWaivers(w, b) {
       : "Defenses: opponent implied points and the defense's recent sacks and takeaways, scored with this league's points-allowed tiers. Rest of season counts playoff weeks 1.5×.");
     return fold(label, sum, `${mine}${advice}${rec}
       <h3>Stream this week</h3><table class="mini"><tr><th></th><th>Wk</th><th>ROS</th><th>Bid</th></tr>${(k.stream || []).filter(c => !koGone((c.availability || {}).kickoff_utc) && !koGone(SLOT_KO[pos])).map(c => row(c, "this_week")).join("")}</table>
-      <h3>Rest of season</h3><table class="mini"><tr><th></th><th>ROS</th><th>Playoffs</th><th>Bid</th></tr>${(k.pivot || []).map(c => row(c, "ros")).join("")}</table>`);
+      <h3>Rest of season${pivWk ? ` · from Wk ${esc(pivWk)}` : ""}</h3><table class="mini"><tr><th></th><th>ROS</th><th>Playoffs</th><th>Bid</th></tr>${piv.map(c => row(c, "ros", pivWk)).join("")}</table>`);
   };
 
   const league = fold("League FAAB", `you ${money(w.faab_left)} · avg ${money(w.avg_faab_left)}`, `

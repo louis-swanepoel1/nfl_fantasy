@@ -591,9 +591,9 @@ def frozen_week(schedule: list[dict], season, now: datetime) -> int | None:
         w, ko = int(g["week"]), kickoff_utc(g)
         first[w] = min(first.get(w, ko), ko)
         last[w] = max(last.get(w, ko), ko)
-    if any(first[w] <= now and not last[w] + SETTLE < now for w in first):
+    if any(GC.kicked_off(first[w], now) and not GC.game_over(last[w], now) for w in first):
         return None
-    done = [w for w in last if last[w] + SETTLE < now]
+    done = [w for w in last if GC.game_over(last[w], now)]
     return max(done) if done else None
 
 

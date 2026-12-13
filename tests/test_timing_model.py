@@ -138,6 +138,25 @@ class LiveShare(unittest.TestCase):
         self.assertAlmostEqual(seen["started"]["AAA"], 1 - 12 / 37)
 
 
+class OneClockPerBuild(unittest.TestCase):
+    """Review L3: a build with no fixed clock reads the wall clock once and uses that instant throughout."""
+
+    def test_wall_clock_read_once(self):
+        calls = []
+
+        class DT(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                calls.append(1)
+                return SUN - S + timedelta(seconds=len(calls))      # each read a second later
+
+        inp = fixtures.inputs()
+        inp.now = None
+        with mock.patch.object(model, "datetime", DT):
+            model.build_board(inp)
+        self.assertEqual(len(calls), 1)
+
+
 class ClockBeforeSuggestions(unittest.TestCase):
     """board.clock is on the board when the suggestions run (one place writes it)."""
 
@@ -150,8 +169,18 @@ class ClockBeforeSuggestions(unittest.TestCase):
         self.assertEqual(item["expires_utc"], "2026-10-13T04:15:00Z")       # the last game's final
         # One second before the last game is final: not over yet.
         b, _ = build(MON + H4 - S)
-        item = next(s for s in b["suggestions"]["week"] if s.get("kind") == "matchup")
-        self.assertNotEqual(item["matchup_state"], "over")
+        self.assertNotEqual(b["matchup"]["matchup_state"], "over")
+
+    def test_matchup_carries_its_state(self):
+        """Review L1: board.matchup.matchup_state is published, the matchup suggestion's own word."""
+        import suggestions
+        for now in (SUN - S, SUN + timedelta(hours=1), MON + H4):
+            b, _ = build(now)
+            self.assertEqual(b["matchup"]["matchup_state"], suggestions.matchup_state(b), now)
+            item = next((s for s in b["suggestions"]["week"] if s.get("kind") == "matchup"), None)
+            if item:          # none when decided: the hero says it (review L5)
+                self.assertEqual(b["matchup"]["matchup_state"], item["matchup_state"], now)
+        self.assertEqual(b["matchup"]["matchup_state"], "over")
 
     def test_suggestions_see_the_clock(self):
         import suggestions
