@@ -1170,6 +1170,9 @@ def use_published(p: dict, entry: dict | None) -> bool:
     if ranked and not p.get("matrix"):
         # Still ranked on the matrix's number (model._score), with no factors to show.
         p["matrix"] = {"factors": None, "intercept": None}
+    elif isinstance(p.get("matrix"), dict) and p["matrix"].get("factors"):
+        # an entry frozen before rank_safe (7-13 Dec 2026) may hold a rank input's value: never back on the board
+        p["matrix"] = dict(p["matrix"], factors=OM.rank_safe(p["matrix"]["factors"]))
     if "sleeper_pts" not in e:
         # Not recorded (before 1 Dec 2026): Sleeper's file as served now isn't point-in-time (it
         # strips a player ruled out after the game), so no Sleeper number rather than a wrong one.
