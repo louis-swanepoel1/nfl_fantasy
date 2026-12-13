@@ -38,6 +38,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import own_model as OM
+
 PLAYER_KEYS = ("name", "pos", "team", "opp", "kickoff_utc", "exp_pts", "healthy_pts", "p_play", "vol_pts",
                "range", "suggested", "slot", "adjustments",
                # Benchmarks published beside ours (scorecard, 1 Dec 2026: Sleeper's projection file is
@@ -76,6 +78,8 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None) -> dict:
         entry["own_fit"] = (p.get("matrix") or {}).get("fit")
         if entry["matrix"]:
             entry["matrix"] = {k: entry["matrix"].get(k) for k in MATRIX_KEYS}
+            # no rank input's value or rank label in the frozen table (own_model.rank_safe), points kept
+            entry["matrix"]["factors"] = OM.rank_safe(entry["matrix"].get("factors"))
         entry["own_model"] = switch.get(p.get("pos")) if switch else None
         # The model blend (blend_live): "blend" and the recipe that made the number ("E4+s", "R3+s" ...).
         # Only the recipe's name: no member number or rank is kept here.

@@ -1757,6 +1757,23 @@ class FitMode(unittest.TestCase):
         self.assertEqual(len(f.warnings), 1)
         self.assertLessEqual(max(len(x) for x in f.warnings), 140)
 
+    def test_rank_safe_drops_every_rank_value(self):
+        """Owner's rule: expert ranks are model inputs, never a number outside the Draft board. A factor
+        table leaving the model keeps each rank input's points (it still sums) but not its value or
+        the rank in its label; every other row is untouched."""
+        rows = [{"factor": f, "label": OM.LABELS.get(f, f), "value": 0.25, "points": 0.5}
+                for f in sorted(OM.RANK_FIELDS)]
+        other = {"factor": "implied", "label": "Team implied points", "value": 24.5, "points": 1.2}
+        got = OM.rank_safe(rows + [other])
+        self.assertEqual(got[-1], other)
+        for c in got[:-1]:
+            self.assertNotIn("value", c, c)
+            self.assertEqual(c["label"], OM.RANK_LABEL)
+            self.assertNotIn("rank", c["label"].lower())
+        self.assertAlmostEqual(sum(c["points"] for c in got), sum(c["points"] for c in rows + [other]))
+        self.assertIn("value", rows[0])                     # a copy: the in-process table keeps it
+        self.assertIsNone(OM.rank_safe(None))
+
     def test_fit_notes_keyed_by_fit(self):
         """Two median fits per position with NEEDS inputs (ranked and rank-free): one fit's note
         never overwrites the other's, and a position whose two fits agree is named once."""

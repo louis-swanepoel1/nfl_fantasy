@@ -25,6 +25,24 @@ def at(s):
 
 
 class Ledger(unittest.TestCase):
+    def test_frozen_factor_table_has_no_rank_value(self):
+        """The ledger's frozen "Why" table keeps each rank input's points, never its value or rank label."""
+        import own_model as OM
+        b = board(10.0, 12.0)
+        b["players"][1]["matrix"] = {"intercept": 5.0, "factors": [
+            {"factor": "ecr_wk_inv", "label": "Expert rank this week (1/rank)", "value": 0.0833, "points": 1.4},
+            {"factor": "om_rb_esh", "label": "Experts' share of the backfield", "value": 0.61, "points": 0.3},
+            {"factor": "implied", "label": "Team implied points", "value": 24.5, "points": 0.8}]}
+        with tempfile.TemporaryDirectory() as d:
+            rec = ledger.update(b, Path(d), now=at("2026-11-26T10:00:00Z"))
+            text = (Path(d) / "2026" / "week_12.json").read_text()
+        f = rec["players"]["b"]["matrix"]["factors"]
+        self.assertEqual([c.get("value") for c in f], [None, None, 24.5])
+        self.assertEqual([c["points"] for c in f], [1.4, 0.3, 0.8])
+        self.assertEqual({c["label"] for c in f[:2]}, {OM.RANK_LABEL})
+        for bad in ("0.0833", "0.61", "Expert rank"):
+            self.assertNotIn(bad, text)
+
     def test_updates_until_kickoff_then_freezes(self):
         with tempfile.TemporaryDirectory() as d:
             ledger.update(board(10.0, 12.0), Path(d), now=at("2026-11-26T10:00:00Z"))

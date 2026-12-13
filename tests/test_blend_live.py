@@ -653,6 +653,43 @@ class Board(Base):
         self.assertNotIn("recipe", pub)                                     # p["matrix"] never published
         self.assertFalse(any("blend" in w.lower() for w in on.get("warnings", [])), on.get("warnings"))
 
+    def test_no_rank_value_reaches_the_board(self):
+        """A rank input's value (e.g. 1/rank) and rank label never reach the board's factor tables, the
+        published copy or the ledger; its points stay, so each table still sums to the number."""
+        rank = {"factor": "ecr_wk_inv", "label": "Expert rank this week (1/rank)", "value": 0.0714, "points": 0.9}
+        esh = {"factor": "om_rb_esh", "label": "Experts' share of the backfield", "value": 0.3717, "points": 0.2}
+
+        def live(*a, **k):
+            vals, meta = fake_live(*a, **k)
+            for v in vals.values():
+                v["factors"] = v["factors"] + [dict(rank), dict(esh)]
+            return vals, meta
+        inp = fixtures.inputs()
+        inp.matrix = type("U", (), {"f": type("F", (), {"cache_dir": self.cache})(), "id_map": {}})()
+        with mock.patch("matrix.live", side_effect=live), \
+                mock.patch.object(BL, "load_switch", lambda path=None: dict(RB=False, WR=False, TE=False)), \
+                mock.patch.object(model, "with_without_rows", lambda *a, **k: None), \
+                mock.patch.dict("os.environ", {"FAST_BUILD": "0"}):
+            b = model.build_board(inp)
+        tables = [p["matrix"]["factors"] for p in b["players"] if (p.get("matrix") or {}).get("factors")]
+        self.assertTrue(tables)
+        import own_model as OM
+        for t in tables:
+            for c in t:
+                if c["factor"] in OM.RANK_FIELDS:
+                    self.assertNotIn("value", c)
+                    self.assertEqual(c["label"], OM.RANK_LABEL)
+            self.assertIn(0.9, [c["points"] for c in t])
+        for text in (json.dumps(b), json.dumps(public_board(b))):
+            for bad in ("0.0714", "0.3717", "Expert rank", "1/rank"):
+                self.assertNotIn(bad, text)
+        import ledger
+        with tempfile.TemporaryDirectory() as d:
+            ledger.update(b, Path(d), now=NOW)
+            text = "".join(f.read_text() for f in Path(d).rglob("*.json"))
+        for bad in ("0.0714", "0.3717", "Expert rank"):
+            self.assertNotIn(bad, text)
+
     def test_ledger_records_blend_and_recipe_only(self):
         import ledger
         on = self.board(True)

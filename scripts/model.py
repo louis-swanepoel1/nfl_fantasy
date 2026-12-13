@@ -18,6 +18,7 @@ from urllib.parse import quote_plus
 
 import gameclock as GC
 import lineup as LU
+import own_model as OM
 import status as AV
 from sources import iso, kickoff_utc, nflverse_team, norm_name, num, sast
 
@@ -1710,7 +1711,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             p["p_basis"] = m["p_basis"]      # where the chance comes from ("hurt": hurt_pending)
         # Rule 4: before inactives, rank on value x chance of playing.
         p["exp_pts"] = round(m["value"], 1)
-        p["matrix"] = {"factors": m["factors"], "intercept": m["intercept"], "base": m["base"]}
+        # the factor table without any rank input's value or rank label (own_model.rank_safe); the
+        # adjustments below read the full table in process
+        p["matrix"] = {"factors": OM.rank_safe(m["factors"]), "intercept": m["intercept"], "base": m["base"]}
         if m.get("fit"):
             p["matrix"]["fit"] = m["fit"]    # how our number was fitted (own_model.fit_label), for the ledger
         if m.get("recipe"):

@@ -155,6 +155,20 @@ NEEDS = frozenset(_ECR + ["om_rb_esh"])
 # only through NEEDS, so a row without a fresh scrape never reads one. Checked at import and in the tests.
 RANK_FIELDS = frozenset(_ECR + ["om_rb_esh"])
 assert all((RANK_FIELDS & set(v)) <= NEEDS for v in FEATURES.values()), "a rank input outside NEEDS"
+# How a rank input reads in a factor table that leaves the model (the board, the ledger, the wrap): its
+# points stay so the table still sums to the number, its value and the rank in its label never (owner's
+# rule: expert ranks are model inputs, shown nowhere on the page and never as a number outside the Draft board).
+RANK_LABEL = "Expert view"
+
+
+def rank_safe(factors):
+    """A copy of a factor table ([{"factor", "label", "value", "points"}, ...]) with every rank input's
+    value dropped and its label plain (RANK_LABEL); every other row, and every row's points, unchanged.
+    None stays None."""
+    if factors is None:
+        return None
+    return [{k: v for k, v in c.items() if k != "value"} | {"label": RANK_LABEL}
+            if isinstance(c, dict) and c.get("factor") in RANK_FIELDS else c for c in factors]
 
 
 def rank_free(pos: str) -> list[str]:
