@@ -634,6 +634,36 @@ try {
           if (!visible[0] || !visible[0].startsWith("Best adds")) fail.push(`${scheme}/waivers: leads with "${visible[0]}", not "Best adds"`);
           if (!visible.some(x => x.startsWith("Your moves"))) fail.push(`${scheme}/waivers: no "Your moves"`);
           if (!visible.some(x => x.startsWith("Players to gamble on"))) fail.push(`${scheme}/waivers: no "Players to gamble on"`);
+          // Go big (waivers.go_big, scripts/go_big.py): the band shows exactly when the board has rows, inside Best adds
+          // above its ranked list; each dollar figure is said once in a row, opened included; and a player whose bid the
+          // band says shows "Go big" in his Best adds box, never the bid a second time.
+          {
+            const GB = (board.waivers.go_big || []).filter(x => x && x.name);
+            const band = await page.$("#adds #gobig");
+            if (GB.length && !band) fail.push(`${scheme}/waivers: ${GB.length} Go big row(s) but no Go big band`);
+            if (!GB.length && band) fail.push(`${scheme}/waivers: a Go big band with no Go big rows`);
+            if (band) {
+              const seen = await page.$$eval("#gobig details.gbrow", els => els.map(e => {
+                const was = e.open; e.open = true;
+                const t = e.textContent.replace(/\s+/g, " "); e.open = was;
+                return { pid: e.dataset.pid, t };
+              }));
+              if (seen.length !== GB.length) fail.push(`${scheme}/waivers: the Go big band has ${seen.length} rows for ${GB.length}`);
+              for (const r of seen) {
+                const d = r.t.match(/\$\d+/g) || [];
+                if (new Set(d).size !== d.length) fail.push(`${scheme}/waivers: a Go big row repeats a figure (${r.t.trim().slice(0, 90)})`);
+              }
+              const order = await page.evaluate(() => {
+                const g = document.querySelector("#gobig"), a = document.querySelector("#adds details.row");
+                return !a || !!(g.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING);
+              });
+              if (!order) fail.push(`${scheme}/waivers: the Go big band sits below the Best adds list`);
+              for (const g of GB.filter(g => typeof g.bid === "number")) {
+                const box = await page.$$eval(`#adds details.row[data-pid="${g.player_id}"] .addbox b`, els => els.map(e => e.textContent.trim()));
+                if (box.some(b => b !== "Go big")) fail.push(`${scheme}/waivers: ${g.name}'s Best adds box says "${box.join(" ")}" beside the band's bid`);
+              }
+            }
+          }
           // After kickoff (BACKLOG §6 P1): a free agent whose game has kicked off since the build is no
           // "free now" / "Free" / "Add now" anywhere on his row, a this-week-only move about him (a K/DEF
           // stream) is gone, and a waiver suggestion past its deadline shows its after-kickoff words or nothing.

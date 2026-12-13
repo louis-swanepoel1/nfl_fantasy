@@ -252,13 +252,18 @@ def bid_text(pr: dict | None, faab_left: float, bid: int | None, starts: bool, f
     return txt, None
 
 
-def basis_text(pr: dict | None, pos: str) -> str | None:
+def basis_text(pr: dict | None, pos: str, shown: str = "") -> str | None:
+    """Where the price comes from, in words; the median only when the band doesn't already say that figure
+    (shown: the band's bid words), so no dollar figure appears twice."""
     if not pr:
         return None
     g = GROUP[pos]
     what = "the week they first ranked as starters" if pr["basis"] == "first" else "a week our model rated them starters"
-    return (f"Price from {pr['n']} {GROUP_WORDS[g].lower()} claimed here in {what}: "
-            f"half went for ${pr['median']} or less.")
+    txt = f"Price from {pr['n']} {GROUP_WORDS[g].lower()} claimed here in {what}"
+    import re
+    if f"${pr['median']}" not in re.findall(r"\$\d+", shown):
+        txt += f": half went for ${pr['median']} or less"
+    return txt + "."
 
 
 # ---------------------------------------------------------------------------
@@ -292,7 +297,7 @@ def find(free_agents: list[dict], week_values: list[tuple], counts: dict[str, fl
             "player_id": pid, "name": fa.get("name"), "pos": pos, "team": fa.get("team"), "rank": rk[pid],
             "why": reason(pos, rk[pid], fa.get("games"), fa.get("mates"), fa.get("spikes")),
             "rate": rate_text(pos), "risk": LOSE_ROLE, "starts_for_me": starts, "free": free,
-            "price": pr, "bid": bid, "chase": chase, "bid_text": words, "basis": basis_text(pr, pos),
+            "price": pr, "bid": bid, "chase": chase, "bid_text": words, "basis": basis_text(pr, pos, words),
             "drop": (row.get("drop") or {}).get("name"),
             "kickoff_utc": (fa.get("availability") or row.get("availability") or {}).get("kickoff_utc"),
         })
