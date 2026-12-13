@@ -913,6 +913,16 @@ def board_player(p: dict, now=None) -> dict | None:
     return out
 
 
+def median_week(settings: dict | None, week) -> bool:
+    """Does this week have a median game? Sleeper's league_average_match is a regular-season game:
+    playoff weeks (playoff_week_start on) are bracket games only, so no "to top the median" there.
+    Settings without the key (a library call) keep the median."""
+    st = settings or {}
+    if "league_average_match" in st and not st["league_average_match"]:
+        return False
+    return week is None or int(week) < int(st.get("playoff_week_start") or 15)
+
+
 def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_players: dict,
                   team_opp: dict | None = None, names: dict | None = None, fallback: dict | None = None,
                   params: dict | None = None, n: int = 20000, seed: int = 7,
@@ -1106,7 +1116,7 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
             lu, k = lineup(m, lost)
             league.append(lu)
             total += k
-    use_league = len(league) >= 4 and len(lost) <= 0.1 * max(total, 1)
+    use_league = len(league) >= 4 and len(lost) <= 0.1 * max(total, 1) and median_week(settings, board.get("week"))
     res = simulate_matchup(mine, theirs, league if use_league else None, n=n, seed=seed, params=params)
     return {**res, "opponent": (names or {}).get(opp_m["roster_id"], f"Roster {opp_m['roster_id']}"),
             "opponent_roster_id": opp_m["roster_id"], "my_lineup": "suggested",

@@ -175,6 +175,39 @@ class Gather(unittest.TestCase):
         self.assertEqual(BR.opponent(inp.matchups, 11)["roster_id"], 7)
         self.assertIn("brackets unavailable", inp.warnings[0])
 
+class NoMedianInThePlayoffs(unittest.TestCase):
+    """sim.matchup_block: Sleeper's median game (league_average_match) is a regular-season game, so a
+    playoff week shows no "to top the median" chance and stakes.week_help adds none."""
+
+    def block(self, week, median=1):
+        import sim
+        from test_sim import PARAMS
+        teams = ["KC", "SF", "DAL", "PHI", "NYG", "BUF", "MIA", "DET"]
+        board = {"week": week, "team": {"roster_id": 1},
+                 "players": [{"id": "m1", "pos": "RB", "team": "KC", "opp": "BUF", "exp_pts": 12.0,
+                              "healthy_pts": 12.0, "p_play": 1.0, "injury": {"status": None},
+                              "kickoff_utc": "2026-12-20T18:00:00Z"}],
+                 "lineup": [{"slot": "RB", "player_id": "m1"}], "generated_at": "2026-12-16T00:00:00Z"}
+        sp = {f"o{i}": {"position": "RB", "team": teams[i]} for i in range(1, 8)}
+        values = {f"o{i}": {"healthy": 10.0 + i, "p_play": 1.0} for i in range(1, 8)}
+        mus = [{"roster_id": 1, "matchup_id": 1, "starters": ["m1"], "players": ["m1"]}] + \
+              [{"roster_id": i + 1, "matchup_id": (i + 2) // 2, "starters": [f"o{i}"], "players": [f"o{i}"]}
+               for i in range(1, 8)]
+        league = {"roster_positions": ["RB"], "settings": {"league_average_match": median, "playoff_week_start": 15}}
+        return sim.matchup_block(board, mus, values, sp, params=dict(PARAMS, corr={}), n=2000, league=league)
+
+    def test_regular_week_has_the_median(self):
+        self.assertIn("beat_median_prob", self.block(14))
+
+    def test_playoff_week_has_none(self):
+        res = self.block(15)
+        self.assertIsNotNone(res["win_prob"])
+        self.assertNotIn("beat_median_prob", res)
+
+    def test_league_without_a_median_game_has_none(self):
+        self.assertNotIn("beat_median_prob", self.block(14, median=0))
+
+
 
 if __name__ == "__main__":
     unittest.main()
