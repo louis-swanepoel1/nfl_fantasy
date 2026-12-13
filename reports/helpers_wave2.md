@@ -139,9 +139,11 @@ All are in suites the deploy gate runs (`OFFLINE_TESTS`). Each was checked again
 
 **One test updated**: `tests/test_switch_board.py` `test_status_class_is_the_tables_long_term` encoded the old literal tuple (INA → no curve). It now reads the table's category (INA → Out), which is the shared rule.
 
-## 6. Pre-existing, not caused here
+## 6. Pre-existing test-order dependence (fixed in review)
 
-`python -m unittest tests.test_returns tests.test_cards_absence` (in that order) fails
-`test_cards_absence.EveryCardIsPricedOnce.test_no_return_state_gets_the_status_curve_once`: 3.96 against 4.0, with a delta of 0.011. It fails the
-same way on `a34fdd9`, which I checked with the returns change set aside. `test_cards_absence` passes on its own. It is a test-order dependence
-(shared state between the suites), so it is reported here and not fixed. The gate's own order doesn't trip it (the full gate run passed this test).
+`python -m unittest tests.test_returns tests.test_cards_absence` (in that order) failed
+`test_cards_absence.EveryCardIsPricedOnce.test_no_return_state_gets_the_status_curve_once` (3.96 against 4.0), on `a34fdd9` too. The shared
+state was `waivers.status_curves`, an `lru_cache` over `returns.load_params()`: `test_returns.TestWaiversWiring.board` patches
+`returns.load_params` with synthetic parameters (or None), and the first `absent_share` call under the patch cached those curves for every
+later suite. Review fix (test only): `TestWaiversWiring.board` clears the cache before the patch and on cleanup. The pair now passes in
+that order.
