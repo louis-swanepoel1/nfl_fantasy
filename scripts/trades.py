@@ -49,6 +49,7 @@ import statistics
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import gameclock as GC
 import keepers as KP
 import lineup as LU
 import status as AV
@@ -75,7 +76,7 @@ BOOST = 10.0           # points a week added to one team to measure its title se
 SIM_N = 3000
 FAAB_STEP = 5
 MAX_SIDE = 3
-LATE_HOURS = 3.5       # a game is over about this long after kickoff
+LATE_HOURS = GC.GAME_LENGTH.total_seconds() / 3600   # a game is over this long after kickoff (gameclock)
 DEFAULT_TARGETS: tuple = ()   # no fixed target: config.json "trade_targets" (optional) adds a watch list
 
 

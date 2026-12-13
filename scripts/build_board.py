@@ -42,14 +42,14 @@ def board_with_clock(inputs: Inputs, ctx: Ctx | None = None) -> dict:
 
 def wrap_week(schedule: list[dict], now: datetime) -> tuple[int | None, bool]:
     """The Wrap's week and whether it is under way (owner, 7 Dec 2026). From a week's first kickoff
-    the Wrap is about that week, until the board moves on (its last game + 4 hours, pick_week and
-    last_finished_week); before it, the last finished week, as before."""
+    the Wrap is about that week, until the board moves on (its last game is final by gameclock, the
+    instant pick_week and last_finished_week move); before it, the last finished week, as before."""
     first, last = {}, {}
     for g in schedule:
         w, ko = int(g["week"]), kickoff_utc(g)
         first[w] = min(first.get(w, ko), ko)
         last[w] = max(last.get(w, ko), ko)
-    started = [w for w, ko in first.items() if ko <= now and not last[w] + timedelta(hours=4) < now]
+    started = [w for w, ko in first.items() if gameclock.kicked_off(ko, now) and not gameclock.game_over(last[w], now)]
     if started:
         return max(started), True
     return last_finished_week(schedule, now), False
