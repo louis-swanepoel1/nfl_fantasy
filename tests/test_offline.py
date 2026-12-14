@@ -348,6 +348,53 @@ class Rules(unittest.TestCase):
         season = sum(x * g["share"] for x, g in zip(w, games)) / sum(w)
         self.assertAlmostEqual(blended, 0.25 * recent + 0.75 * season, places=6)
 
+    def test_rule1_season_share_switch_is_off(self):
+        """The research switch (reports/research_recency_weight.md) ships at today's rule: WR and TE only, from
+        the first healthy game; a back's shares and every carry share stay on the recent window."""
+        self.assertEqual(model.SEASON_SHARE_POS, ("WR", "TE"))
+        self.assertEqual(model.SEASON_SHARE_MIN_GAMES, 1)
+        self.assertEqual(model.season_share_weight("WR", 1), model.SEASON_SHARE_BLEND)
+        self.assertEqual(model.season_share_weight("TE", 9), model.SEASON_SHARE_BLEND)
+        self.assertEqual(model.season_share_weight("RB", 9), 0.0)
+        self.assertEqual(model.season_share_weight("WR", 0), 0.0)     # no game this season: nothing to blend
+        self.assertEqual(model.season_share_weight(None, 9), 0.0)
+        ctx = Ctx(fixtures.inputs())
+        sp = ctx.inp.sleeper_players["8"]                              # one 2026 game: blended today
+        r = ctx.profile("8", sp)["role"]
+        self.assertEqual(sum(1 for g in r["games"] if g["healthy"] and g["season"] == 2026), 1)
+        with mock.patch.object(model, "SEASON_SHARE_BLEND", 0.0):
+            recent = Ctx(fixtures.inputs()).profile("8", sp)["role"]["share"]
+        season = next(g["share"] for g in r["games"] if g["healthy"] and g["season"] == 2026)
+        self.assertNotAlmostEqual(recent, season, places=3)
+        self.assertAlmostEqual(r["share"], 0.25 * recent + 0.75 * season, places=6)
+        back = ctx.profile("5", ctx.inp.sleeper_players["5"])["role"]  # an RB: the window alone
+        w = back["weights"]
+        self.assertAlmostEqual(back["share"], sum(k * g["share"] for k, g in zip(w, back["window"])) / sum(w), places=9)
+
+    def test_rule1_season_share_switch_on(self):
+        """Both settings moved (from 4 healthy season games; RB added to show the position set works): under 4
+        games the window alone; from 4 the blend, for a back's target share as well; carry shares never blend."""
+        on = {"SEASON_SHARE_POS": ("RB", "WR", "TE"), "SEASON_SHARE_MIN_GAMES": 4}
+        with mock.patch.multiple(model, **on):
+            self.assertEqual(model.season_share_weight("WR", 3), 0.0)
+            self.assertEqual(model.season_share_weight("WR", 4), model.SEASON_SHARE_BLEND)
+            self.assertEqual(model.season_share_weight("RB", 4), model.SEASON_SHARE_BLEND)
+            ctx = Ctx(fixtures.inputs())
+            thin = ctx.profile("8", ctx.inp.sleeper_players["8"])["role"]      # one 2026 game: the window alone
+            w = thin["weights"]
+            self.assertAlmostEqual(thin["share"], sum(k * g["share"] for k, g in zip(w, thin["window"])) / sum(w), places=9)
+            full = ctx.profile("1", ctx.inp.sleeper_players["1"])["role"]      # four 2026 games: as today
+            back = ctx.profile("5", ctx.inp.sleeper_players["5"])["role"]
+        base = Ctx(fixtures.inputs())
+        self.assertAlmostEqual(full["share"], base.profile("1", base.inp.sleeper_players["1"])["role"]["share"], places=9)
+        b0 = base.profile("5", base.inp.sleeper_players["5"])["role"]
+        games = [g for g in b0["games"] if g["healthy"] and g["season"] == 2026]
+        self.assertGreaterEqual(len(games), 4)
+        nw = [model.NOISE_WEIGHT if g["noise"] else 1.0 for g in games]
+        season = sum(x * g["share"] for x, g in zip(nw, games)) / sum(nw)
+        self.assertAlmostEqual(back["share"], 0.25 * b0["share"] + 0.75 * season, places=9)
+        self.assertAlmostEqual(back["carry_share"], b0["carry_share"], places=9)
+
     def test_rule3_big_pass_game_down_weighted(self):
         """A 45+ pass game stays in the window at NOISE_WEIGHT of a normal game's weight."""
         p = self.p["1"]

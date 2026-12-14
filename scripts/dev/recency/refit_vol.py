@@ -51,6 +51,9 @@ VARIANTS = {
     "rb_tgt_half": ({"RB": ("blend", 0.5)}, "rb", "rb tgt blend 0.5"),
     "rb_hl8": ({"RB": ("hl_tc", 8)}, "rb", "rb tgt+car hl 8"),
 }
+# Noise yardstick, not a variant: the same matrix, nothing changed, M1 on tree seed 2 against seed 1. What it
+# moves is what one seed alone can move; a variant inside it has not been shown to differ from no change.
+SEED_CHECK = "seed2"
 
 
 def om_rows():
@@ -65,7 +68,7 @@ def om_rows():
     return rows, key
 
 
-def fit_blocks(I, M, X, tag):
+def fit_blocks(I, M, X, tag, seed=1):
     import lightgbm as lgb
     import data as D
     import engines as E
@@ -89,7 +92,7 @@ def fit_blocks(I, M, X, tag):
             out["L2"][te] = np.maximum(E.lin(l2, P.apply(X[te])), 0)
             prm = {"objective": "regression_l1", "learning_rate": 0.03, "num_leaves": g["leaves"],
                    "min_data_in_leaf": g["min_leaf"], "feature_fraction": 0.5, "max_bin": 63, "verbose": -1,
-                   "num_threads": 1, "seed": 1}
+                   "num_threads": 1, "seed": seed}
             b = lgb.train(prm, lgb.Dataset(X[tr][:, keep], label=M.y[tr], weight=wt), num_boost_round=g["trees"])
             out["M1"][te] = np.maximum(b.predict(X[te][:, keep]), 0)
             print(I.pos, tag, s, fw, f"{time.time() - t0:.0f}s", flush=True)
@@ -123,14 +126,15 @@ def main():
         return CK.shift(M, raw)
     b0 = recipe(base, champ0)
     for nm in names:
-        spec, fam, cname = VARIANTS[nm]
+        seed = 2 if nm == SEED_CHECK else 1
+        spec, fam, cname = ({pos: None}, None, None) if nm == SEED_CHECK else VARIANTS[nm]
         if pos not in spec:
             continue
         X = M.X.copy()
         dv = np.zeros(M.n)
         for r in range(M.n):
             i = idx[r]
-            if i >= 0 and i in roles:
+            if spec[pos] is not None and i >= 0 and i in roles:
                 e = roles[i]
                 dv[r] = RC.dvol(e, pos, *RC.shares(e, pos, spec[pos]))
         X[:, j] = (M.X[:, j].astype(float) + dv).astype(np.float32)
@@ -138,12 +142,15 @@ def main():
         if vf.exists():
             var = dict(np.load(vf))
         else:
-            var = fit_blocks(I, M, X, nm)
+            var = fit_blocks(I, M, X, nm, seed)
             np.savez_compressed(vf, **var)
         # the champion member under the variant: own_model's walk-forward change, added to the Blend's own series
-        z = np.load(RC.WORK / f"champ_{fam}_preds.npz")
-        d = z[cname] - z["base"]
-        dch = np.array([d[i] if i >= 0 and not np.isnan(d[i]) else 0.0 for i in idx])
+        if fam is None:
+            dch = np.zeros(M.n)
+        else:
+            z = np.load(RC.WORK / f"champ_{fam}_preds.npz")
+            d = z[cname] - z["base"]
+            dch = np.array([d[i] if i >= 0 and not np.isnan(d[i]) else 0.0 for i in idx])
         champ1 = np.maximum(champ0 + dch, 0.0)
         b1 = recipe(var, champ1)
         big = np.abs(dv) > np.quantile(np.abs(dv[k & (dv != 0)]), 0.8) if (k & (dv != 0)).any() else big
