@@ -792,3 +792,6 @@ The old line, in full:
 6. **Byes and playoffs.** Coming weeks shows needs by week (byes, IR, Out) and Weeks 15–17 opponents; check both before any bid.
 - **Navigation:** bottom bar This week, Waivers, Start/Sit, Wrap. More: Switch team ("Now: <team>"), Trades (when `board.trades` exists; `#trades` still opens it; owner, 14 Dec), League, Coming weeks, theme. How this works only behind ⓘ (owner, 4 Dec). The view sits in the URL hash.
 - **Coming weeks (More)** (`board.coming`, `scripts/coming.py`): replaces Byes; per week to 17, have vs need by position (byes, IR, Out/Doubtful, flex included); Weeks 15–17 opponents.
+
+- **CI** (`.github/workflows/board.yml`): offline tests → build → browser smoke test → deploy from `main`. Live-data tests warn only. A failing section is left out and named at the top of the page. A merge that changes only `BACKLOG.md`, `CLAUDE.md` or `reports/` doesn't build (`paths-ignore`; owner, 7 Dec).
+  - A section that fails softly appends to `inp.warnings`, shown at the top of the page.

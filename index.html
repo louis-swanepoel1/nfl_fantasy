@@ -1024,7 +1024,7 @@ function render(b, meta = {}) {
   document.getElementById("mi-team").textContent = team;
   const ageH = (nowMs() - new Date(b.generated_at).getTime()) / 3600000;
   HEAD = { eyebrow: `Week ${b.week ?? "?"}`, title: team, sub: `Updated ${localWhen(b.generated_at) || "–"}`, stale: false };
-  const alerts = (b.warnings || []).length ? [`<details class="flag medium"><summary>${(b.warnings || []).length} part${b.warnings.length > 1 ? "s" : ""} of this build had a problem (tap)</summary>${b.warnings.map(w => `<div>${esc(w)}</div>`).join("")}</details>`] : [];
+  const alerts = [];   // build warnings live in How this works only (owner, 14 Dec 2026)
   if (meta.other) {
     // Other teams' boards are rebuilt once a day: old only past OTHER_STALE_H hours.
     if (!(ageH <= OTHER_STALE_H)) {
@@ -2950,6 +2950,7 @@ function renderAbout(b) {
   const src = Object.entries(b.sources || {}).map(([k, v]) => `<li>${esc(k)}: fetched ${when(v.fetched_at)}${v.source_updated_at ? `, published ${when(v.source_updated_at)}` : ""}</li>`).join("");
   el.innerHTML = `<section class="card about"><h2>How this works</h2><p>Every number on the page is our projection, built from free data and fitted on what has actually scored. Each view leads with the decision; details open in place. News is outside the app: check it before each lock.</p><p>Later weeks count 92% next week falling to 85% five weeks out, because players miss games (2021–26). A defence counts in full. A player already priced for an absence keeps his return curve.</p><p>Under a player, game script, matchup, injuries around him, weather and a QB change each show their effect on this week's number in percent: green helps by 3% or more, red costs 3% or more, orange is smaller either way. Injuries around him names the teammates out.</p></section>`
     + model + bench + faCheck + notes
+    + ((b.warnings || []).length ? `<section class="card about" id="build-warnings"><h2>Parts of this build with a problem</h2><ul class="sources">${b.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul></section>` : "")
     + `<section class="card about" id="sources"><h2>Data last refreshed</h2>${src ? `<ul class="sources">${src}</ul>` : `<p class="empty">No source times in this build.</p>`}<p class="legend">Built ${when(b.generated_at) || "–"} SAST.</p></section>`;
 }
 

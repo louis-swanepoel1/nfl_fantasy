@@ -367,6 +367,15 @@ class Page(unittest.TestCase):
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.render(b, "full", {"noLeague": True, "views": [["coming", ["What you need", "Week by week", "Playoff opponents"]]]})
 
+    def test_build_warnings_only_in_how_this_works(self):
+        """Owner, 14 Dec 2026: build warnings sit in How this works only, never as a banner on every view."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        b["warnings"] = ["Next Gen Stats: no update for 8 days (newest: Week 13)."]
+        self.render(b, "warnings in how", {"exact": {"#build-warnings li": 1},
+                                           "text": {"#build-warnings": ["Next Gen Stats: no update for 8 days"]},
+                                           "notext": {"#alerts": ["Next Gen Stats", "of this build had a problem"]}})
+
     def test_matrix_board(self):
         """A board built with the decision matrix: factor tables, chance of
         playing and the "How players are ranked" card."""

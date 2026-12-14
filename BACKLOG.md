@@ -766,6 +766,10 @@ Model tests (Fable where a subtle statistical mistake could be adopted, else Opu
 - [ ] Review nits: a QB with no rest-of-season weeks adds median × chance to a week's total instead of a mean; the page still writes `#/coming` in the URL; K/DEF use the median next week and the mean later; `card_weeks` runs `ros_live` twice per player (build time); a fast build with no neutral median holds next week flat without saying so.
 - [ ] Play-caller list: the Blend keeps its own copy, never refreshed in CI; a failed daily fetch doesn't fall back to yesterday's copy; the alert's history line can read as a boost (PR 96 review).
 
+### Build warnings only in How this works (owner, 14 Dec 2026)
+- **Owner** (the "2 parts of this build had a problem" banner on every view, listing Next Gen Stats and ESPN QBR as 8 days stale): "I want it only in the "i" icon."
+- Built 14 Dec (`claude/warnings-in-how`): the banner is gone; How this works lists them under "Parts of this build with a problem". The stale-board and page-draw warnings stay at the top.
+
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
 
