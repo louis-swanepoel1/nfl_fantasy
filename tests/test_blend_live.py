@@ -582,6 +582,23 @@ class Whitelist(Base):
         for k in ("members", "ecr_wk_l", "series", "_m"):
             self.assertNotIn(k, out)
 
+    def test_neutral_median_never_own_models_beside_the_blends_mean(self):
+        """Future weeks' later weeks on the median (week_value): the blend's neutral game replaces own_model's
+        neutral mean and median together. A saved copy with no neutral median leaves none (later weeks then hold
+        next week's median), never own_model's median beside the blend's mean; an entry without the field
+        (an older matrix.live) gains none."""
+        e = dict(entry(10.0), neutral=9.0, neutral_med=8.0)
+        b = {"median": 11.0, "mean": 12.0, "recipe": "E4+s"}
+        out = BL.merged(e, b, {"mean": 10.5, "median": 9.5, "pos": "WR"})
+        self.assertEqual((out["neutral"], out["neutral_med"]), (10.5, 9.5))
+        out = BL.merged(e, b, {"mean": 10.5, "pos": "WR"})            # a copy saved before the median was kept
+        self.assertEqual(out["neutral"], 10.5)
+        self.assertIsNone(out["neutral_med"])
+        out = BL.merged(dict(entry(10.0), neutral=9.0), b, {"mean": 10.5, "median": 9.5, "pos": "WR"})
+        self.assertNotIn("neutral_med", out)
+        out = BL.merged(e, b, None)                                      # no blend neutral: own_model's pair stands
+        self.assertEqual((out["neutral"], out["neutral_med"]), (9.0, 8.0))
+
     def test_blended_values_carry_nothing_but_the_whitelist(self):
         out_mv, out_pv, out_nv, *_ = self.run_apply(pv={"1": entry(4.0)})
         for vals, src in ((out_mv, values()), (out_nv, values(h=8.0))):
