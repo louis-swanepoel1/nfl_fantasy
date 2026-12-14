@@ -46,6 +46,9 @@ def fake_live(U, season, week, sleeper_players=None, only=None, force=None):
     return vals, {"rows": 0, "own_switch": {p: True for p in ("QB", "RB", "WR", "TE", "K", "DEF")}}
 
 
+FORECAST = None         # features._forecast's answer in build(): no network, no forecast unless a test sets one
+
+
 def build(inp=None):
     import blend_live as BL
     inp = inp or fixtures.league_inputs()
@@ -54,6 +57,7 @@ def build(inp=None):
     with mock.patch("matrix.live", side_effect=fake_live), \
             mock.patch.object(BL, "load_switch", lambda path=None: {"RB": False, "WR": False, "TE": False}), \
             mock.patch.object(model, "with_without_rows", lambda *a, **k: None), \
+            mock.patch("features._forecast", return_value=FORECAST), \
             mock.patch.dict("os.environ", {"FAST_BUILD": "0"}):
         return model.build_board(inp)
 
@@ -372,3 +376,76 @@ class SoftFailure(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GameAndPlayerContext(unittest.TestCase):
+    """Owner, 14 Dec 2026: the halves show the game's script, total, team points and weather, and the player's
+    usage, not the kickoff time. One value per team in g[team]; the usage is the lineup rows' own."""
+
+    @classmethod
+    def setUpClass(cls):
+        global FORECAST
+        FORECAST = {"wind": 14.2, "rain_mm": 2.5, "temp_f": 41.0, "wind_dir_deg": 90}
+        try:
+            cls.board = build()
+        finally:
+            FORECAST = None
+            import features
+            features._FORECASTS.clear()                                # the run's forecast cache
+
+    def test_team_lookup_matches_the_lineup_rows(self):
+        sec = self.board["start_sit"]
+        checked = 0
+        for p in self.board["players"]:
+            if p.get("bye") or p["spread"] is None:
+                continue
+            g = sec["g"][p["team"]]
+            self.assertEqual(g["spr"], round(p["spread"], 1), p["name"])
+            self.assertEqual(g["tot"], round(p["total"], 1), p["name"])
+            self.assertEqual(g["imp"], p["implied"], p["name"])
+            checked += 1
+        self.assertGreaterEqual(checked, 8)
+        self.assertEqual(self.board["start_sit"]["g"]["AAA"]["spr"], -self.board["start_sit"]["g"]["BBB"]["spr"])
+
+    def test_usage_matches_the_lineup_rows_and_free_agents_get_it(self):
+        rows = by_id(self.board["start_sit"])
+        seen = 0
+        for p in self.board["players"]:
+            r = rows[p["id"]]
+            if p["pos"] in ("RB", "WR", "TE") and p["weighted_share"] is not None and not p.get("bye"):
+                self.assertEqual(r["sh"], p["weighted_share"], p["name"])
+                self.assertEqual(r["s4"], p["share_l4"], p["name"])
+                seen += 1
+        self.assertGreaterEqual(seen, 3)
+        fa = rows["20"]                                                # a free agent in the fixture
+        self.assertEqual(fa["o"], SS.FA)
+        self.assertTrue({"sh", "s4"} & set(fa) or {"sn", "l3"} & set(fa), fa)
+
+    def test_recent_points_are_the_last_three_games_actual(self):
+        import model as M
+        inp = fixtures.league_inputs()
+        ctx = M.Ctx(inp)
+        sp = inp.sleeper_players["1"]
+        prof = ctx.profile("1", sp)
+        played = [x for x in prof["role"]["games"] if x["played"] and x.get("row")][:3]
+        want = round(sum(M.total_points(x["row"], ctx.s, sp["position"]) for x in played) / len(played), 1)
+        u = SS._usage(ctx, "1", sp, sp["position"], inp.season)
+        self.assertEqual(u["l3"], want)
+
+    def test_weather_dome_forecast_and_absent(self):
+        g = self.board["start_sit"]["g"]
+        self.assertEqual(g["AAA"]["wx"], {"rf": "dome"})               # AAA's home game is in a dome
+        self.assertEqual(g["BBB"]["wx"], {"rf": "dome"})
+        self.assertEqual(g["CCC"]["wx"], {"w": 14, "f": 41, "r": 2.5})  # the outdoor game: the forecast
+        quiet = build()["start_sit"]["g"]                              # no forecast: nothing, never a guess
+        self.assertNotIn("wx", quiet["CCC"])
+        self.assertEqual(quiet["AAA"]["wx"], {"rf": "dome"})
+
+    def test_no_lines_no_keys(self):
+        sec = section()                                                # the unit stub has no lines and no schedule
+        self.assertEqual(sec["g"]["AAA"], {"op": "BBB", "ko": "2026-10-11T17:00:00Z"})
+        self.assertNotIn("sh", by_id(sec)["w"])
+
+    def test_size(self):
+        n = len(json.dumps(self.board["start_sit"], separators=(",", ":")))
+        self.assertLess(n, 400_000)

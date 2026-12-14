@@ -232,16 +232,19 @@ def start_sit_block(week: int) -> dict:
     return {
         "week": week, "slots": ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF"],
         "ps": {"QB": ["QB"], "RB": ["RB", "FLEX"], "WR": ["WR", "FLEX"], "TE": ["TE", "FLEX"], "K": ["K"], "DEF": ["DEF"]},
-        "g": {"AAA": {"op": "BBB", "ko": "2099-10-11T17:00:00Z"}, "BBB": {"op": "@AAA", "ko": "2099-10-11T17:00:00Z"},
-              "CCC": {"op": "DDD", "ko": "2020-10-11T17:00:00Z"}, "DDD": {"op": "@CCC", "ko": "2020-10-11T17:00:00Z"}},
+        "g": {"AAA": {"op": "BBB", "ko": "2099-10-11T17:00:00Z", "spr": 6.5, "tot": 48.5, "imp": 27.5, "wx": {"f": 54, "w": 12, "r": 1.2}},
+              "BBB": {"op": "@AAA", "ko": "2099-10-11T17:00:00Z", "spr": -6.5, "tot": 48.5, "imp": 21.0, "wx": {"f": 54, "w": 12, "r": 1.2}},
+              "CCC": {"op": "DDD", "ko": "2020-10-11T17:00:00Z", "spr": 3.0, "tot": 41.5, "imp": 22.3, "wx": {"rf": "dome"}},
+              "DDD": {"op": "@CCC", "ko": "2020-10-11T17:00:00Z", "spr": -3.0, "tot": 41.5, "imp": 19.3, "wx": {"rf": "dome"}}},
         "rows": [
-            R("1", "Amon-Ra St. Brown", "WR", "AAA", 14.2, h=14.2, pp=1, r=[6.1, 13.8, 24.0]),
-            R("2", "José Ramírez", "WR", "BBB", 11.4, d=1, pp=0.7, st="Questionable", bp="Hamstring", r=[0, 9, 20]),
+            R("1", "Amon-Ra St. Brown", "WR", "AAA", 14.2, h=14.2, pp=1, r=[6.1, 13.8, 24.0], sh=0.27, s4=0.31, sn=0.88, l3=17.7),
+            R("2", "José Ramírez", "WR", "BBB", 11.4, d=1, pp=0.7, st="Questionable", bp="Hamstring", r=[0, 9, 20], sh=0.19, s4=0.22, sn=0.74),
             R("3", "Tie Guy", "RB", "AAA", 11.4, r=[4, 10, 19]),
             R("4", "Out Man", "TE", "AAA", 0, why="ruled out", x=1),
             R("5", "No Proj", "TE", "BBB", None, why="no projection", x=1),
             R("6", "Bye Man", "RB", "ZZZ", None, why="on bye", x=1),
-            R("7", "Pat Quarterback", "QB", "AAA", 18.0, r=[8, 17, 29]),
+            R("7", "Pat Quarterback", "QB", "AAA", 18.0, r=[8, 17, 29], sn=1.0, l3=21.4, at=33.7, ca=4.0),
+            R("14", "Rush Rob", "RB", "AAA", 9.9, r=[3, 9, 18], sh=0.08, s4=0.1, cs=0.61, sn=0.7, l3=13.6),
             R("8", "Locked Lou", "WR", "CCC", 9.0, lk=1, gs="final", pts=12.3, r=[3, 8, 16]),
             R("9", "Locked Max", "RB", "DDD", 7.0, lk=1, gs="final", pts=20.5, r=[2, 6, 14]),
             R("10", "Low Wide", "WR", "BBB", 8.5, r=[2, 8, 15]),
@@ -255,7 +258,9 @@ def start_sit_block(week: int) -> dict:
 
 
 SS_PAIRS = [
-    {"a": "1", "b": "2", "win": "a", "shot": "two", "aText": ["14.2"], "bText": ["70% to play", "Questionable (Hamstring)"], "notNotes": ["Too close"]},
+    {"a": "1", "b": "2", "win": "a", "shot": "two", "aText": ["14.2", "Favoured by 6.5", "O/U 48.5 · team 27.5", "54°F, wind 12 mph", "Rain 1.2 mm", "Targets 27%, last 4 31%", "Snaps 88%", "Last 3 games 17.7 pts"],
+     "bText": ["70% to play", "Questionable (Hamstring)", "Underdog by 6.5", "team 21.0", "Targets 19%"], "bNotText": ["Last 3 games", "2099", "Oct", "SAST"], "aNotText": ["2099", "Oct", "SAST"], "notNotes": ["Too close"]},
+    {"a": "14", "b": "7", "win": "b", "aText": ["Carries 61%", "Targets 8%"], "bText": ["33.7 passes, 4.0 runs a game", "Last 3 games 21.4 pts"], "notes": ["They can't fill the same lineup spot in this league"]},
     {"a": "2", "b": "1", "win": "b", "notNotes": ["Too close"]},
     {"a": "3", "b": "2", "win": None, "notes": ["Too close to call"]},
     {"a": "4", "b": "3", "win": "b", "notes": ["Out Man is ruled out"]},
@@ -267,7 +272,7 @@ SS_PAIRS = [
     {"a": "12", "b": "1", "win": "b", "notes": ["Doubt Dan is Doubtful"]},
     {"a": "12", "b": "4", "win": "a", "notes": ["Out Man is ruled out"]},
     {"a": "13", "b": "1", "win": None, "notes": ["Cut Carl isn't on a team"], "aNotText": ["Bye week"]},
-    {"a": "8", "b": "9", "win": "a", "notes": ["Both games have started"], "aText": ["12.3 so far", "Final"], "bText": ["20.5 so far"]},
+    {"a": "8", "b": "9", "win": "a", "notes": ["Both games have started"], "aText": ["12.3 so far", "Final", "Dome", "Favoured by 3.0"], "bText": ["20.5 so far", "Underdog by 3.0"], "aNotText": ["2020", "SAST"]},
 ]
 SS_EXPECT = {"startSit": {"pairs": SS_PAIRS}}
 
@@ -1053,6 +1058,11 @@ class Page(unittest.TestCase):
         self.ss_breaks("no team reads bye", lambda h: h.replace(': !r.t ? "" : "Bye week";', ': "Bye week";'))
         self.ss_breaks("trades gone from More", lambda h: h.replace('btn.hidden = false; el.dataset.off = "";', 'btn.hidden = true; el.dataset.off = "";'))
         self.ss_breaks("trades back in the bar", lambda h: h.replace('<button type="button" data-view="startsit">', '<button type="button" data-view="trades"><span>Trades</span></button><button type="button" data-view="startsit">'))
+        kick = self.ss_breaks("kickoff shown again", lambda h: h.replace('const game = g ? "" : !r.t ? "" : "Bye week";', 'const game = g && g.ko ? esc(localWhen(g.ko)) : g ? "" : !r.t ? "" : "Bye week";'))
+        self.assertIn("kickoff", kick.stderr)
+        nctx = self.ss_breaks("context missing", lambda h: h.replace('${ctx ? `<div class="ss-ctx">${ctx}</div>` : ""}', ''))
+        self.assertIn("context", nctx.stderr)
+        self.ss_breaks("lines not aligned", lambda h: h.replace('`<div aria-hidden="true">&nbsp;</div>`).join("")', '"").join("")'))
         self.ss_breaks("green on colour only", lambda h: h.replace('<span class="ss-tag">Start</span>', '<span class="ss-tag"></span>'))
 
     # ---- Wrap during a week under way (board.wrap.live, owner, 7 Dec 2026) ----
