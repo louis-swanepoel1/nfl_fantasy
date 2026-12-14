@@ -1,8 +1,12 @@
-"""Start/sit: every player our model values this week, in one compact list (board.start_sit).
+"""Start/sit: any player who could be compared this week, in one compact list (board.start_sit).
 
-The page's Start/sit tab lets the viewer pick any two players and lights the one to start. Nothing
-pairwise is worked out here: each row carries the number the lineup already ranks him on, and the
-page compares two rows.
+The page's Start/sit tab lets the viewer pick any two players and lights the one to start (owner, 14
+Dec 2026: "Absolutely any player can be selected"; no preselected pair). Rows: every rostered player
+and every QB/RB/WR/TE/K/DEF on an NFL team in Sleeper's player file who isn't marked inactive; one
+our model has no number for reads v null with a reason ("no projection", "on bye", "ruled out").
+Nothing pairwise is worked out here: each row carries the number the lineup already ranks him on,
+and the page compares two rows. The week and clock are This week's (board["week"], build_board's
+now and gameclock.kicked_off, as model.lock_played).
 
 The number ("v") is the one Your lineup picks starters on (model._score / slot_value without a sub):
 his row's exp_pts, our own model's value = chance of playing x value if he plays (the median at
@@ -35,7 +39,6 @@ from sources import iso, nflverse_team
 
 POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
 FA = "fa"              # the owner key of a free agent (as ledger_wide.FA)
-FA_MIN = 1.0           # a free agent is listed from this many points if he plays (healthy value) this week
 
 
 def _r1(x):
@@ -98,8 +101,23 @@ def _three(r: dict | None) -> list | None:
     return [r.get("p10"), r.get("p50"), r.get("p90")]
 
 
-def rows(ctx, inp, now: datetime | None = None, range_fn=None) -> dict:
-    """The section: {"week", "slots", "teams", "rows"}. See reports/start_sit_build.md for the keys.
+def _candidates(inp, owner: dict, values: dict) -> list[str]:
+    """Every player who could be compared this week (owner, 14 Dec 2026: "Absolutely any player can be
+    selected"): every rostered player, every player our model values, and every QB/RB/WR/TE/K/DEF on
+    an NFL team in Sleeper's player file who isn't marked inactive. Rostered first, then by id."""
+    seen = dict.fromkeys(str(p) for p in owner)
+    for pid in values:
+        seen.setdefault(str(pid))
+    for pid, sp in (inp.sleeper_players or {}).items():
+        pos = sp.get("position") or ("DEF" if str(pid).isalpha() else None)
+        if pos in POSITIONS and (sp.get("team") or pos == "DEF") and sp.get("active", True) is not False:
+            seen.setdefault(str(pid))
+    return list(seen)
+
+
+def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_fn=None) -> dict:
+    """The section: {"week", "slots", "ps", "teams", "rows"}. See reports/start_sit_build.md for the keys.
+    week: the board's week (This week's: board["week"]); now: the board's clock (build_board's now_).
     range_fn(pos, mean, p_play, shown, healthy) -> range dict (default sim.published_range)."""
     import model
     if range_fn is None:
@@ -108,7 +126,7 @@ def rows(ctx, inp, now: datetime | None = None, range_fn=None) -> dict:
         range_fn = lambda pos, mean, pp, shown, healthy: sim.published_range(   # noqa: E731
             pos, mean, pp, range_params=rp, shown=shown, healthy=healthy)
     now = now or inp.now or datetime.now(timezone.utc)
-    wk = inp.week
+    wk = inp.week if week is None else week
     slots = LU.starting_slots((inp.league or {}).get("roster_positions"))
     games = {t: g for (t, w), g in ctx.cur.games.items() if w == wk}
     values = getattr(ctx, "matrix_values", None) or {}
@@ -122,20 +140,14 @@ def rows(ctx, inp, now: datetime | None = None, range_fn=None) -> dict:
         for pid, x in (m.get("players_points") or {}).items():
             sleeper_pts[str(pid)] = x
     lines = getattr(inp, "live_lines", None) or {}
-    slot_cache: dict = {}
-
-    def slots_of(pos):
-        if pos not in slot_cache:
-            seen = []
-            for s in slots:
-                if LU.can_start(pos, s) and s not in seen:
-                    seen.append(s)
-            slot_cache[pos] = seen
-        return slot_cache[pos]
+    # The slots each position can fill, from the league's roster_positions (lineup.can_start): one
+    # map for the section, since a row's slots follow from his position alone.
+    ps = {}
+    for pos in POSITIONS:
+        ps[pos] = list(dict.fromkeys(s for s in slots if LU.can_start(pos, s)))
 
     out = []
-    for pid in list(owner) + [p for p in values if p not in owner]:
-        pid = str(pid)
+    for pid in _candidates(inp, owner, values):
         sp = sps.get(pid) or {}
         pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
         if pos not in POSITIONS:
@@ -143,18 +155,28 @@ def rows(ctx, inp, now: datetime | None = None, range_fn=None) -> dict:
         team = nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))
         g = games.get(team)
         ko = g.get("kickoff") if g else None
-        locked = GC.kicked_off(ko, now)
+        locked = GC.kicked_off(ko, now)                   # the same clock rule as This week (model.lock_played)
         rid = owner.get(pid, FA)
         row = {"id": pid, "n": model.player_name(pid, sp), "p": pos, "t": team, "o": rid}
         if g:
             row["op"], row["ko"] = g.get("opp"), iso(ko) if ko else None
+        st, body = (None, None) if locked else _listing(inp, pid, sp, team, report)
+        if st and not AV.is_healthy(st):
+            row["st"] = AV.norm(st)
+            if body:
+                row["bp"] = body
+        if locked:
+            row["lk"], row["gs"] = 1, GC.state(ko, now)
+            pts = sleeper_pts.get(pid)
+            if pts is None and pid in lines and scoring:
+                import actuals
+                pts = actuals.score(lines[pid], scoring)
+            row["pts"] = None if pts is None else round(float(pts), 2)
         e = _pregame(inp, pid) if locked else None
         m = None if e else ((pregame.get(pid) if locked else None) or values.get(pid))
         if g is None or (e is None and (not m or m.get("value") is None or m.get("healthy") is None)):
-            if rid == FA:
-                continue                                  # a free agent without a value this week: left out
-            row.update(v=None, x=1, why="bye" if g is None else "no value")
-            row["sl"] = slots_of(pos)
+            why = "on bye" if g is None else "ruled out" if AV.is_out_now(st) else "no projection"
+            row.update(v=None, x=1, why=why)
             out.append(row)
             continue
         if e:
@@ -163,12 +185,10 @@ def rows(ctx, inp, now: datetime | None = None, range_fn=None) -> dict:
         else:   # as model.build_board turns a matrix value into its row
             v, h, pp = round(m["value"], 1), round(m["healthy"], 1), m.get("p_play")
             mean, basis, rng = round(m.get("mean", m["healthy"]), 1), m.get("p_basis"), None
-        if rid == FA and (h or 0) < FA_MIN:
-            continue
-        st, body = (None, None) if locked else _listing(inp, pid, sp, team, report)
         hurt = basis == "hurt" and (pp or 0) > 0          # model.hurt_pending
         if not locked and AV.is_out_now(st) and not hurt:
             v, pp, rng = 0.0, 0.0, None                   # ruled out: the lineup never starts him
+            row["why"] = "ruled out"
         if rng is None:
             try:
                 rng = range_fn(pos, mean if mean is not None else h, pp if pp is not None else 1.0, v, h)
@@ -181,28 +201,16 @@ def rows(ctx, inp, now: datetime | None = None, range_fn=None) -> dict:
         plays = _three((rng or {}).get("plays"))
         if plays:
             row["rp"] = plays
-        if st and not AV.is_healthy(st):
-            row["st"] = AV.norm(st)
-            if body:
-                row["bp"] = body
         pseudo = {"bye": False, "on_ir": pid in reserve, "injury": {"status": st},
                   "p_basis": basis, "p_play": pp}
         if not locked and not model._available(pseudo):
             row["x"] = 1                                  # the lineup won't start him this week
         if not locked and AV.in_doubt(st, pp, hurt):
             row["d"] = 1                                  # in doubt: the page's asterisk
-        if locked:
-            row["lk"], row["gs"] = 1, GC.state(ko, now)
-            pts = sleeper_pts.get(pid)
-            if pts is None and pid in lines and scoring:
-                import actuals
-                pts = actuals.score(lines[pid], scoring)
-            row["pts"] = None if pts is None else round(float(pts), 2)
-        row["sl"] = slots_of(pos)
         out.append(row)
     order = {p: i for i, p in enumerate(POSITIONS)}
     out.sort(key=lambda r: (order[r["p"]], r["v"] is None, -(r["v"] or 0.0), r["n"]))
-    return {"week": wk, "slots": slots,
+    return {"week": wk, "slots": slots, "ps": ps,
             "teams": {str(k): v for k, v in (inp.team_names or {}).items()},
             "rows": out}
 
@@ -212,7 +220,8 @@ def attach(board: dict, ctx, inp, now=None) -> None:
     league member's board. A failure appends to inp.warnings and leaves the section out."""
     import model
     try:
-        sec = model.shared(ctx, ("start_sit", inp.week), lambda: rows(ctx, inp, now))
+        wk = board.get("week", inp.week)                  # This week's week, never a rule of its own
+        sec = model.shared(ctx, ("start_sit", wk), lambda: rows(ctx, inp, now, week=wk))
         board["start_sit"] = dict(sec)
     except Exception as e:  # noqa: BLE001  (one section must not take the board down)
         inp.warnings.append(f"Start/sit unavailable ({type(e).__name__}: {e})")

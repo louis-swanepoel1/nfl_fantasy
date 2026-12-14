@@ -1,0 +1,362 @@
+"""Start/sit (scripts/start_sit.py, board.start_sit): every player our model values this week with the
+number the lineup ranks him on. Offline, standard library only (run with numpy hidden too).
+    python -m unittest tests.test_start_sit -v
+"""
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
+
+import fixtures  # noqa: E402
+import model  # noqa: E402
+import sim  # noqa: E402
+import start_sit as SS  # noqa: E402
+
+SLEEPER = 77.7          # a Sleeper projection planted in every value: it must never reach the section
+WK = 5
+KO = datetime(2026, 10, 11, 17, 0, tzinfo=timezone.utc)
+SLOTS = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF", "BN", "BN", "IR"]
+
+
+def entry(h, p_play=1.0, **kw):
+    """A value as matrix.live writes one."""
+    e = {"healthy": h, "p_play": p_play, "value": round(h * p_play, 2), "mean": h + 0.6, "own": h,
+         "sleeper": SLEEPER, "base": h, "factors": [{"factor": "x", "label": "X", "value": 1.0, "points": 1.0}],
+         "intercept": h - 1.0, "fit": "median", "status": None}
+    e.update(kw)
+    return e
+
+
+def fake_live(U, season, week, sleeper_players=None, only=None, force=None):
+    vals = {}
+    for i, (pid, (_, pos, _)) in enumerate(fixtures.PLAYERS.items()):
+        vals[pid] = entry(6.0 + i, 0.75 if pid == "6" else 1.0)
+    for t in fixtures.TEAMS:
+        vals[t] = entry(7.5)
+    vals["9"] = entry(11.0, 0.0)                     # the fixture's Out player
+    return vals, {"rows": 0, "own_switch": {p: True for p in ("QB", "RB", "WR", "TE", "K", "DEF")}}
+
+
+def build(inp=None):
+    import blend_live as BL
+    inp = inp or fixtures.league_inputs()
+    d = tempfile.mkdtemp()
+    inp.matrix = type("U", (), {"f": type("F", (), {"cache_dir": Path(d)})(), "id_map": {}})()
+    with mock.patch("matrix.live", side_effect=fake_live), \
+            mock.patch.object(BL, "load_switch", lambda path=None: {"RB": False, "WR": False, "TE": False}), \
+            mock.patch.object(model, "with_without_rows", lambda *a, **k: None), \
+            mock.patch.dict("os.environ", {"FAST_BUILD": "0"}):
+        return model.build_board(inp)
+
+
+# ---- a small hand-made league for the unit tests --------------------------------------------------
+class Ctx:
+    def __init__(self, values, pregame=None, games=None):
+        self.matrix_values = values
+        self.pregame_values = pregame or {}
+        self.cur = SimpleNamespace(games=games or {
+            ("AAA", WK): {"opp": "BBB", "kickoff": KO}, ("BBB", WK): {"opp": "AAA", "kickoff": KO},
+            ("CCC", WK): {"opp": "DDD", "kickoff": KO + timedelta(hours=3)},
+            ("DDD", WK): {"opp": "CCC", "kickoff": KO + timedelta(hours=3)}})
+
+
+def players():
+    sp = {"q": ("QB", "AAA"), "w": ("WR", "AAA"), "r": ("RB", "CCC"), "t": ("TE", "BBB"), "k": ("K", "DDD"),
+          "fa": ("WR", "CCC"), "tiny": ("WR", "DDD"), "out": ("RB", "BBB"), "hurt": ("TE", "CCC"),
+          "byeguy": ("WR", "EEE")}
+    out = {pid: {"full_name": f"Player {pid}", "position": pos, "team": t, "status": "Active", "injury_status": None}
+           for pid, (pos, t) in sp.items()}
+    out["DDD"] = {"position": "DEF", "team": "DDD", "first_name": "Ddd", "last_name": "Defense"}
+    out["out"]["injury_status"] = "Out"
+    out["hurt"]["injury_status"] = "Out"
+    return out
+
+
+def inputs(now=None, slots=SLOTS, **kw):
+    base = dict(
+        week=WK, league={"roster_positions": slots, "scoring_settings": {"rec": 1.0, "rec_yd": 0.1}},
+        rosters=[{"roster_id": 1, "players": ["q", "w", "r", "out", "byeguy"], "reserve": []},
+                 {"roster_id": 2, "players": ["t", "k", "DDD", "hurt"], "reserve": []}],
+        waiver=None, roster_players=["q", "w", "r", "out", "byeguy"], roster_id=1, reserve=[], injuries=[],
+        id_map={}, injury_source="sleeper", sleeper_players=players(), published={}, matchups=[],
+        live_lines={}, team_names={1: "Mine", 2: "Rivals"}, now=now or KO - timedelta(days=1), warnings=[])
+    base.update(kw)
+    return SimpleNamespace(**base)
+
+
+def values():
+    return {"q": entry(18.0), "w": entry(12.0), "r": entry(9.0, 0.8), "t": entry(7.0), "k": entry(8.0),
+            "DDD": entry(6.5), "fa": entry(5.0), "tiny": entry(0.4), "out": entry(10.0, 0.6),
+            "hurt": entry(8.0, 0.4, p_basis="hurt")}
+
+
+def section(ctx=None, inp=None, now=None):
+    ctx = ctx or Ctx(values())
+    inp = inp or inputs(now)
+    return SS.rows(ctx, inp, now or inp.now)
+
+
+def by_id(sec):
+    return {r["id"]: r for r in sec["rows"]}
+
+
+# ---- the board, end to end ------------------------------------------------------------------------
+class OnTheBoard(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.board = build()
+
+    def test_section_present_with_every_valued_player(self):
+        sec = self.board.get("start_sit")
+        self.assertIsNotNone(sec, self.board.get("warnings"))
+        ids = {r["id"] for r in sec["rows"]}
+        self.assertTrue(set(fixtures.MY_ROSTER) <= ids)
+        self.assertTrue(set(fixtures.RIVAL_ROSTER) & set(fake_live(None, 0, 0)[0]) <= ids)
+        self.assertEqual(sec["slots"], ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF"])
+
+    def test_number_is_the_lineups(self):
+        """v is the row's exp_pts, the number the lineup ranks starters on (model._score), for every
+        player on my board our model values; the chance and the range are the row's too."""
+        rows = by_id(self.board["start_sit"])
+        checked = 0
+        for p in self.board["players"]:
+            if not p.get("matrix") or p.get("bye"):
+                continue
+            r = rows[p["id"]]
+            self.assertEqual(r["v"], p["exp_pts"], p["name"])
+            self.assertEqual(r["h"], p["healthy_pts"], p["name"])
+            self.assertAlmostEqual(r["pp"], p["p_play"], places=3)
+            want = sim.published_range(p["pos"], p["mean_pts"], p["p_play"], shown=p["exp_pts"],
+                                       healthy=p["healthy_pts"])
+            if p.get("range"):
+                want = p["range"]
+            if want and want.get("p10") is not None:
+                self.assertEqual(r["r"], [want["p10"], want["p50"], want["p90"]], p["name"])
+            checked += 1
+        self.assertGreaterEqual(checked, 8)
+        # and the lineup started the higher number wherever two of mine compete for one slot
+        start = {x["player_id"] for x in self.board["lineup"] if x["player_id"]}
+        mine = [rows[pid] for pid in fixtures.MY_ROSTER if rows[pid].get("v") is not None and not rows[pid].get("x")]
+        for a in mine:
+            for b in mine:
+                if a["id"] in start and b["id"] not in start and a["p"] == b["p"] and a["p"] in ("QB", "K", "DEF"):
+                    self.assertGreaterEqual(a["v"], b["v"])
+
+    def test_owner_and_free_agent_marked(self):
+        rows = by_id(self.board["start_sit"])
+        self.assertEqual(rows["1"]["o"], 1)
+        self.assertEqual(rows["21"]["o"], 2)
+        self.assertEqual(rows["20"]["o"], SS.FA)                       # a free agent in the fixture
+        self.assertEqual(self.board["start_sit"]["teams"], {"1": "Questionable at Best", "2": "Rivals"})
+
+    def test_ruled_out_player(self):
+        r = by_id(self.board["start_sit"])["9"]
+        self.assertEqual((r["v"], r["pp"], r["st"], r.get("x")), (0.0, 0.0, "Out", 1))
+
+    def test_no_sleeper_value(self):
+        text = json.dumps(self.board["start_sit"])
+        self.assertNotIn(str(SLEEPER), text)
+        self.assertNotIn("sleeper", text.lower())
+
+    def test_every_member_gets_the_same_section(self):
+        import league_boards as LB
+        inp = fixtures.league_inputs()
+        ctx = model.Ctx(inp)
+        import blend_live as BL
+        inp.matrix = type("U", (), {"f": type("F", (), {"cache_dir": Path(tempfile.mkdtemp())})(), "id_map": {}})()
+        calls = {"n": 0}
+        real = SS.rows
+
+        def counting(*a, **k):
+            calls["n"] += 1
+            return real(*a, **k)
+        with mock.patch("matrix.live", side_effect=fake_live), \
+                mock.patch.object(BL, "load_switch", lambda path=None: {"RB": False, "WR": False, "TE": False}), \
+                mock.patch.object(model, "with_without_rows", lambda *a, **k: None), \
+                mock.patch.object(SS, "rows", counting), \
+                mock.patch.dict("os.environ", {"FAST_BUILD": "0"}):
+            owner = model.build_board(inp, ctx)
+            rival = next(r for r in inp.rosters if r["roster_id"] == 2)
+            other = model.build_board(LB.team_inputs(inp, rival, {u["user_id"]: u for u in inp.users}, [], None), ctx)
+        self.assertEqual(calls["n"], 1)
+        self.assertEqual(json.dumps(owner["start_sit"], sort_keys=True), json.dumps(other["start_sit"], sort_keys=True))
+
+    def test_published_copy_keeps_it(self):
+        from display import public_board
+        pub = public_board(self.board)
+        self.assertEqual(len(pub["start_sit"]["rows"]), len(self.board["start_sit"]["rows"]))
+
+
+# ---- the rows ------------------------------------------------------------------------------------
+class Rows(unittest.TestCase):
+    def test_any_player_can_be_picked(self):
+        """Owner, 14 Dec 2026: any active player on an NFL team, valued or not, rostered or not."""
+        inp = inputs()
+        inp.sleeper_players["nobody"] = {"full_name": "No Value", "position": "TE", "team": "AAA", "active": True}
+        inp.sleeper_players["retired"] = {"full_name": "Gone", "position": "WR", "team": None, "active": False}
+        inp.sleeper_players["cut"] = {"full_name": "Inactive", "position": "WR", "team": "AAA", "active": False}
+        inp.sleeper_players["ol"] = {"full_name": "Lineman", "position": "OT", "team": "AAA", "active": True}
+        rows = by_id(section(inp=inp))
+        self.assertIn("fa", rows)
+        self.assertEqual(rows["tiny"]["v"], 0.4)                      # a small number is still a number
+        self.assertEqual(rows["fa"]["o"], SS.FA)
+        r = rows["nobody"]
+        self.assertEqual((r["v"], r["why"], r["o"], r["x"]), (None, "no projection", SS.FA, 1))
+        self.assertEqual((r["op"], r["ko"]), ("BBB", "2026-10-11T17:00:00Z"))
+        for pid in ("retired", "cut", "ol"):
+            self.assertNotIn(pid, rows)
+
+    def test_no_preselected_pair(self):
+        self.assertEqual(set(section()), {"week", "slots", "ps", "teams", "rows"})
+
+    def test_rostered_on_bye_listed_without_a_number(self):
+        r = by_id(section())["byeguy"]
+        self.assertEqual((r["v"], r["x"], r["why"]), (None, 1, "on bye"))
+
+    def test_ruled_out_reads_zero(self):
+        """Out (not hurt in the game just played): chance 0 and number 0, whatever the value says, and
+        the lineup won't start him."""
+        r = by_id(section())["out"]
+        self.assertEqual((r["v"], r["pp"], r["st"], r["x"], r["why"]), (0.0, 0.0, "Out", 1, "ruled out"))
+
+    def test_hurt_in_last_game_keeps_his_chance(self):
+        r = by_id(section())["hurt"]
+        self.assertEqual((r["v"], r["pp"]), (3.2, 0.4))
+        self.assertNotIn("x", r)                                      # model._available: he may start
+        self.assertEqual(r["d"], 1)
+
+    def test_number_and_range(self):
+        r = by_id(section())["r"]
+        self.assertEqual((r["v"], r["h"], r["pp"]), (7.2, 9.0, 0.8))
+        want = sim.published_range("RB", 9.6, 0.8, range_params=sim.load_range_params(), shown=7.2, healthy=9.0)
+        if want:
+            self.assertEqual(r["r"], [want["p10"], want["p50"], want["p90"]])
+            if want.get("plays"):
+                self.assertEqual(r["rp"], [want["plays"][k] for k in ("p10", "p50", "p90")])
+
+    def test_sorted_by_position_then_number(self):
+        rows = section()["rows"]
+        order = [SS.POSITIONS.index(r["p"]) for r in rows]
+        self.assertEqual(order, sorted(order))
+        wr = [r["v"] for r in rows if r["p"] == "WR" and r["v"] is not None]
+        self.assertEqual(wr, sorted(wr, reverse=True))
+
+    def test_no_sleeper_value(self):
+        text = json.dumps(section())
+        self.assertNotIn(str(SLEEPER), text)
+
+
+class KickedOff(unittest.TestCase):
+    """CLAUDE.md "Games under way or over": a player whose game has kicked off keeps the number known
+    before kickoff, and shows his points."""
+    NOW = KO + timedelta(hours=1)          # AAA v BBB under way, CCC v DDD to come
+
+    def test_keeps_pregame_number_and_shows_points(self):
+        ctx = Ctx({**values(), "w": entry(0.0, 0.0)}, pregame={"w": entry(12.0)})   # hurt in the game now
+        inp = inputs(self.NOW, matchups=[{"roster_id": 1, "players_points": {"w": 4.5, "q": 9.0}}])
+        rows = by_id(SS.rows(ctx, inp, self.NOW))
+        w = rows["w"]
+        self.assertEqual((w["v"], w["pp"], w["lk"], w["gs"], w["pts"]), (12.0, 1.0, 1, "live", 4.5))
+        self.assertNotIn("st", w)                                     # no injury chip after kickoff
+        self.assertNotIn("lk", rows["r"])                             # his game is still to come
+
+    def test_the_ledger_entry_comes_first(self):
+        pub = {"w": {"exp_pts": 11.1, "healthy_pts": 11.1, "p_play": 1.0, "mean_pts": 11.5,
+                     "range": {"p10": 3.0, "p50": 11.1, "p90": 22.0},
+                     "published_at": "2026-10-11T12:00:00Z", "kickoff_utc": "2026-10-11T17:00:00Z"}}
+        ctx = Ctx(values(), pregame={"w": entry(12.0)})
+        w = by_id(SS.rows(ctx, inputs(self.NOW, published=pub), self.NOW))["w"]
+        self.assertEqual((w["v"], w["r"]), (11.1, [3.0, 11.1, 22.0]))
+
+    def test_entry_published_after_kickoff_is_not_used(self):
+        pub = {"w": {"exp_pts": 1.0, "healthy_pts": 1.0, "p_play": 1.0,
+                     "published_at": "2026-10-11T17:30:00Z", "kickoff_utc": "2026-10-11T17:00:00Z"}}
+        ctx = Ctx(values(), pregame={"w": entry(12.0)})
+        self.assertEqual(by_id(SS.rows(ctx, inputs(self.NOW, published=pub), self.NOW))["w"]["v"], 12.0)
+
+    def test_free_agent_points_from_the_stat_lines(self):
+        now = KO + timedelta(hours=5)                                 # CCC v DDD under way: "fa" plays for CCC
+        inp = inputs(now, live_lines={"fa": {"rec": 3, "rec_yd": 41}})
+        fa = by_id(SS.rows(Ctx(values()), inp, now))["fa"]
+        self.assertEqual((fa["lk"], fa["pts"], fa["v"]), (1, 7.1, 5.0))
+
+
+class Slots(unittest.TestCase):
+    def test_slots_from_roster_positions(self):
+        ps = section()["ps"]
+        self.assertEqual(ps["QB"], ["QB"])
+        self.assertEqual(ps["WR"], ["WR", "FLEX"])
+        self.assertEqual(ps["K"], ["K"])
+        self.assertFalse(set(ps["QB"]) & set(ps["WR"]))                # a QB and a WR can't share a slot
+
+    def test_superflex_lets_a_qb_share_with_a_wr(self):
+        import lineup as LU
+        sf = ["QB", "RB", "WR", "TE", "FLEX", "SUPER_FLEX", "K", "DEF", "BN"]
+        sec = section(inp=inputs(slots=sf))
+        ps = sec["ps"]
+        self.assertEqual(ps["QB"], ["QB", "SUPER_FLEX"])
+        self.assertEqual(set(ps["QB"]) & set(ps["WR"]), {"SUPER_FLEX"})
+        self.assertEqual(sec["slots"], sf[:-1])
+        for a in SS.POSITIONS:                                         # the same answer as lineup.share_slot
+            for b in SS.POSITIONS:
+                self.assertEqual(bool(set(ps[a]) & set(ps[b])), LU.share_slot(a, b, sf[:-1]), (a, b))
+
+
+class WeekTiming(unittest.TestCase):
+    """The section follows This week: the board's week and its clock (gameclock), never a rule of its own."""
+
+    def test_after_the_weeks_last_game(self):
+        inp = fixtures.league_inputs()
+        from sources import kickoff_utc
+        last = max(kickoff_utc(g) for g in inp.schedule
+                   if str(g.get("season")) == str(inp.season) and int(g["week"]) == inp.week)
+        inp.now = last + timedelta(hours=6)                           # every Week 5 game final; Week 6 next
+        with mock.patch("matrix.live_pregame", side_effect=lambda *a, **k: fake_live(None, 0, 0)[0]):
+            b = build(inp)
+        sec = b["start_sit"]
+        self.assertEqual(sec["week"], b["week"])
+        rows = by_id(sec)
+        for p in b["players"]:
+            if p.get("bye"):
+                continue
+            self.assertEqual(bool(rows[p["id"]].get("lk")), bool(p.get("locked")), p["name"])
+            self.assertEqual(rows[p["id"]].get("gs"), p.get("game_state"), p["name"])
+        self.assertTrue(any(r.get("lk") for r in sec["rows"]))
+
+    def test_section_week_is_the_boards(self):
+        """attach reads board["week"], so a board whose week differs from inp.week still agrees."""
+        inp, board = inputs(), {"week": WK + 1}
+        ctx = Ctx(values(), games={("AAA", WK + 1): {"opp": "BBB", "kickoff": KO + timedelta(days=7)}})
+        SS.attach(board, ctx, inp)
+        self.assertEqual(board["start_sit"]["week"], WK + 1)
+        self.assertEqual(by_id(board["start_sit"])["q"]["op"], "BBB")
+        self.assertEqual(by_id(board["start_sit"])["r"]["why"], "on bye")   # CCC has no Week 6 game here
+
+
+class SoftFailure(unittest.TestCase):
+    def test_a_failure_warns_and_leaves_the_section_out(self):
+        inp, board = inputs(), {}
+        with mock.patch.object(SS, "rows", side_effect=RuntimeError("boom")):
+            SS.attach(board, Ctx(values()), inp)
+        self.assertNotIn("start_sit", board)
+        self.assertTrue(any(w.startswith("Start/sit unavailable") for w in inp.warnings), inp.warnings)
+
+    def test_board_survives_a_failure(self):
+        with mock.patch.object(SS, "rows", side_effect=RuntimeError("boom")):
+            b = build()
+        self.assertNotIn("start_sit", b)
+        self.assertTrue(any("Start/sit unavailable" in w for w in b["warnings"]))
+        self.assertIn("lineup", b)
+
+
+if __name__ == "__main__":
+    unittest.main()
