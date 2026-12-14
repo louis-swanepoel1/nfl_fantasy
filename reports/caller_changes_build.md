@@ -107,3 +107,19 @@ annotated, reading a later week's stats, ignoring snaps for absences, keeping ev
 - Decide whether non-`mine` rows fold (the QB-change alert shows only rows that touch the board).
 - The Blend's own copy of the list is never refreshed in CI (`Files` reads an existing file; the source cache
   restores the newest entry). Not changed here (it would move Blend inputs); worth a note for the Blend's owner.
+
+## The page (14 Dec 2026)
+
+`index.html` draws `board.caller_changes` as a "New play caller" card on This week, after the QB changes card
+(`#caller-changes`). One tap-open line per team: "LAC: new play caller, Mike McDaniel -> Shane Day · 1 game under him"; opened: the top 4
+receivers' target share before and since, the teammate-out line, my players, free agents, the history line and
+"Display only: our numbers don't change. Play-caller list as of <SAST time>". A team shows only when one of this
+board's players or a listed free agent is on it; the rest fold under "N other teams". The card drops a team once
+its game has kicked off (the clock by team, or any of its players on the board flagged live or final). The row
+note is a "New play caller" chip on lineup rows (the sentence in the opened row) and on Players to gamble on rows;
+a played row has neither. Nothing changes a number. No data-side key was changed.
+
+Tests: `tests.test_page.Page.test_caller_changes_alert_and_notes` (alert for the touching team, fold for the
+other, note on the row and on a gamble row, hidden after kickoff; breaks: no alert, unrelated team unfolded, no
+note). `tests/smoke.mjs` rules: unrelated team outside the fold, a line that isn't old -> new, "slot", missing
+"our numbers don't change"; new `exact` expectation.
