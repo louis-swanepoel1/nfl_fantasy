@@ -24,6 +24,7 @@ const [root, label = "board", expectJson = "{}"] = process.argv.slice(2);
 // Coming weeks list the no-game weeks with their reason; the menu line reads "title N%" or "last place N%".
 // Optional extras: {"week": [more headings on This week], "count": {"css selector": minimum matches},
 //   "views": [["league", [headings]]], "noLeague": true (League stays out of the menu),
+//   "exact": {"css selector": exact number of matches},
 //   "text": {"css selector": ["substring", ...]}, "notext": {"css selector": ["substring", ...]},
 //   "shots": "dir" (save a full-page phone screenshot of each view, light and dark),
 //   "url": "?team=4" (open the page with this query; default the plain page),
@@ -1588,6 +1589,20 @@ try {
         const [hx, rx] = await page.$eval("#qb-changes", e => [e.querySelector(".ch h2"), e.querySelector(".item")].map(x => Math.round(x.getBoundingClientRect().left)));
         if (Math.abs(hx - rx) > 1) fail.push(`${scheme}/week: QB-changes rows start ${rx}px from the left, the card's header at ${hx}px`);
       }
+      // New play caller (board.caller_changes): a team outside the board folds; each line is two different men and
+      // never says "slot"; the opened card says our numbers don't change.
+      if (view === "week" && await page.$("#caller-changes")) {
+        const loose = await page.$$eval("#caller-changes .cc-rows > .cc-item", els => els.map(e => e.textContent.replace(/\s+/g, " ")));
+        for (const t of loose) if (!/Your players:|Free agents:/.test(t)) fail.push(`${scheme}/week: New play caller lists a team that doesn't touch the board outside its fold: "${t.slice(0, 60)}"`);
+        const lines = await page.$$eval("#caller-changes .cc-item > summary", els => els.map(e => e.textContent.replace(/\s+/g, " ").trim()));
+        for (const t of lines) {
+          const m = t.match(/→\s*(.+?)\s*·/), o = t.match(/new [a-z ]+, (.+?)\s*→/);
+          if (!m || !o || o[1].toLowerCase() === m[1].toLowerCase()) fail.push(`${scheme}/week: a New play caller line isn't "old → new": "${t}"`);
+        }
+        const all = await page.$eval("#caller-changes", e => e.textContent);
+        if (/\bslots?\b/i.test(all)) fail.push(`${scheme}/week: New play caller says "slot"`);
+        if (!/our numbers don't change/.test(all)) fail.push(`${scheme}/week: New play caller doesn't say our numbers don't change`);
+      }
       if (view === "week") {
         const bars = await page.$$eval("#week .span", els => els.map(e => {
           const i = e.querySelector("i"), b = e.querySelector("b");
@@ -1627,6 +1642,10 @@ try {
     for (const [sel, min] of Object.entries(expect.count || {})) {
       const got = await page.$$eval(sel, els => els.length);
       if (got < min) fail.push(`${scheme}: ${got} × "${sel}", expected at least ${min}`);
+    }
+    for (const [sel, n] of Object.entries(expect.exact || {})) {
+      const got = await page.$$eval(sel, els => els.length);
+      if (got !== n) fail.push(`${scheme}: ${got} × "${sel}", expected exactly ${n}`);
     }
     for (const [sel, subs] of Object.entries(expect.text || {})) {
       const txt = await page.$$eval(sel, els => els.map(e => e.textContent.replace(/\s+/g, " ")).join(" | "));
