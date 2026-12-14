@@ -241,6 +241,12 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 - **Today:** a QB change moves receivers (`qb_context`); a coach change does not. `team_state.coach_change` flags it, and the only test was a level shift (WR vs Sleeper +0.67, z 2.0, noise; `reports/team_state.md`). The play-caller list (S15, `all_playcallers.csv`) is planned but unused.
 - [ ] Research (Fable, running from 14 Dec, `claude/coach-change`): after a head-coach or play-caller change, do shares and volume reset? Test weighting post-change games more, volatility in the first 1–4 games, and our bias by role; point-in-time, each position on its own. Fallback if events are too few: a display-only "New play caller: shares may shift" note. Report: `reports/research_coach_change.md`.
 
+### Start/Sit offered finished games; timing must be perfect site-wide (owner, 14 Dec 2026)
+- **Owner** (Monday of Week 14, screenshot of the chooser listing "Jared Goff DET vs TEN" and "Patrick Mahomes KC vs CIN", both played Sunday): "This is wrong. These matchups have passed already. Come now. This should never happen. We've spoken about timing. It must be perfect site-wide. Make a note of it"
+- **Cause:** Start/Sit uses This week's week, which stays Week 14 until Monday night is over, so a player whose game is final was offered against the opponent he'd already played.
+- [ ] Fix (Opus, running from 14 Dec, `claude/start-sit-next-game`): each player's next game still to play. Final → his next week's game and our next-week number (`next_values`), labelled "Week 15 vs …"; under way → live; to come → this week. Two players in different weeks get one plain line saying so. Plus a site-wide audit for any other final or live game shown as still to come. Report: `reports/start_sit_next_game.md`.
+- **Standing rule:** no view ever shows a game that has kicked off as a matchup still to come.
+
 ### Start/Sit: player context instead of kickoff (owner, 14 Dec 2026)
 - **Owner:** "On the start set tool, I don't want the date and time they are playing. We can show more data based on the players. Specifically, I want game script, I want weather, I want over/under total points and likely team points, things like that. More player relevant stats, not game relevant stats."
 - **Today (first build, in review):** each half shows team, opponent, kickoff, our number, range and chance of playing.
