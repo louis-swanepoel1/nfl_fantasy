@@ -2131,6 +2131,10 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         board["future"] = future.future_block(board)
     except Exception as e:  # noqa: BLE001
         warnings.append(f"Future weeks unavailable ({type(e).__name__}: {e})")
+    # Start/sit (scripts/start_sit.py): every player our model values this week, with the number the
+    # lineup ranks him on, so the page can compare any two. League-wide, made once on the shared Ctx.
+    import start_sit
+    start_sit.attach(board, ctx, inp, now_)
     # The game clock (gameclock.board_clock: build time, week, every team's kickoff, game length, last
     # kickoff), the one place board.clock is written. Before the suggestions, which time each item by it.
     board["clock"] = GC.board_clock(inp.schedule, inp.season, board.get("week", inp.week), now_)
