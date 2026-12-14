@@ -258,7 +258,7 @@ def start_sit_block(week: int) -> dict:
 
 
 SS_PAIRS = [
-    {"a": "1", "b": "2", "win": "a", "shot": "two", "aText": ["14.2", "Favoured by 6.5", "O/U 48.5 · team 27.5", "54°F, wind 12 mph", "Rain 1.2 mm", "Targets 27%, last 4 31%", "Snaps 88%", "Last 3 games 17.7 pts"],
+    {"a": "1", "b": "2", "win": "a", "shot": "two", "aText": ["14.2", "Favoured by 6.5", "O/U 48.5 · team 27.5", "54°F, wind 12 mph", "Rain 1.2 mm", "Targets 27%, last 4 31%", "Snaps 88% (last 3)", "Last 3 games 17.7 pts"],
      "bText": ["70% to play", "Questionable (Hamstring)", "Underdog by 6.5", "team 21.0", "Targets 19%"], "bNotText": ["Last 3 games", "2099", "Oct", "SAST"], "aNotText": ["2099", "Oct", "SAST"], "notNotes": ["Too close"]},
     {"a": "14", "b": "7", "win": "b", "aText": ["Carries 61%", "Targets 8%"], "bText": ["33.7 passes, 4.0 runs a game", "Last 3 games 21.4 pts"], "notes": ["They can't fill the same lineup spot in this league"]},
     {"a": "2", "b": "1", "win": "b", "notNotes": ["Too close"]},

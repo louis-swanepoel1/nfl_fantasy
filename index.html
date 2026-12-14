@@ -2964,7 +2964,7 @@ function ssCtx(r) {
   else if (w && isNum(w.w)) { o.wx = isNum(w.f) ? `${Math.round(w.f)}°F, wind ${Math.round(w.w)} mph` : `Wind ${Math.round(w.w)} mph`; if (isNum(w.r)) o.rain = `${isNum(w.f) && w.f <= 32 ? "Snow" : "Rain"} ${n1(w.r)} mm`; }
   if (isNum(r.sh)) o.tgt = `Targets ${ssPct(r.sh)}${isNum(r.s4) ? `, last 4 ${ssPct(r.s4)}` : ""}`;
   if (isNum(r.cs)) o.car = `Carries ${ssPct(r.cs)}`;
-  if (isNum(r.sn)) o.snap = `Snaps ${ssPct(r.sn)}`;
+  if (isNum(r.sn)) o.snap = `Snaps ${ssPct(r.sn)} (last 3)`;
   if (isNum(r.l3)) o.l3 = `Last 3 games ${n1(r.l3)} pts`;
   if (isNum(r.at)) o.qb = `${n1(r.at)} passes, ${n1(r.ca)} runs a game`;
   return o;

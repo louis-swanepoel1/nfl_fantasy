@@ -466,6 +466,17 @@ class GameAndPlayerContext(unittest.TestCase):
         sg["temp"] = "38"
         self.assertEqual(SS._team_context(ctx, None, 5, "CCC", {}, {"CCC": sg}, None)["wx"], {"w": 11, "f": 38})
 
+    def test_no_data_line_stand_in_is_not_shown(self):
+        class Cur:
+            def __init__(self, v): self.v = v
+            def lines(self, team, wk):
+                return self.v
+        mk = lambda v: type("C", (), {"cur": Cur(v)})()
+        self.assertNotIn("spr", SS._team_context(mk((0.0, 44.0, True)), None, 5, "CCC", {}, {}, None))
+        out = SS._team_context(mk((-2.5, 41.0, True)), None, 5, "CCC", {}, {}, None)
+        self.assertEqual((out["spr"], out["px"]), (-2.5, 1))           # a real estimate still shows
+        self.assertEqual(SS._team_context(mk((0.0, 44.0, False)), None, 5, "CCC", {}, {}, None)["tot"], 44.0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -124,7 +124,8 @@ def _team_context(ctx, inp, wk: int, team: str, g: dict, sched: dict, now) -> di
     out = {}
     try:
         spread, total, proxy = ctx.cur.lines(team, wk)
-        if spread is not None and total is not None:
+        stand_in = proxy and (spread, total) == (0.0, 44.0)   # d.lines' no-data stand-in: show nothing, never a guess
+        if spread is not None and total is not None and not stand_in:
             out.update(spr=_r1(spread), tot=_r1(total), imp=round(total / 2 + spread / 2, 1))
             if proxy:
                 out["px"] = 1
