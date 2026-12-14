@@ -135,21 +135,44 @@ def cc_cols(rows, hist, ids, R, kind="opc", K=2.0, placebo=False):
     return out
 
 
+class _Alias:
+    """A team or player table read through the reset's keys: (x, season - 1, 100 + week) is (x, season, week).
+    Iteration is the table's own, so nothing that walks it (QB starts) sees a game twice."""
+
+    def __init__(self, d):
+        self.d = d
+
+    @staticmethod
+    def _k(k):
+        return (k[0], k[1] + 1, k[2] - 100) if isinstance(k, tuple) and len(k) == 3 and k[2] >= 100 else k
+
+    def get(self, k, default=None):
+        return self.d.get(self._k(k), default)
+
+    def __getitem__(self, k):
+        return self.d[self._k(k)]
+
+    def __contains__(self, k):
+        return self._k(k) in self.d
+
+    def __iter__(self):
+        return iter(self.d)
+
+    def __len__(self):
+        return len(self.d)
+
+    def __getattr__(self, k):
+        return getattr(self.d, k)
+
+
 class ResetHistory:
     """A view of an own_model.History in which, on a change row, a player's pre-change games of this season with his
-    current team read as last season's: key (season - 1, 100 + week). The team tables get the same aliases."""
+    current team read as last season's: key (season - 1, 100 + week). The team tables answer those keys too."""
 
     def __init__(self, hist, R, kind="opc"):
         self.__dict__["h"], self.__dict__["R"], self.__dict__["kind"] = hist, R, kind
-        self.__dict__["memo"] = {}
-        for tab in (hist.team_week, hist.team_players, hist.team_qbs):
-            for (t, s, w) in list(tab):
-                if w < 100:
-                    tab[(t, s - 1, 100 + w)] = tab[(t, s, w)]
-        for (g, s, w) in list(hist.extra):
-            if w < 100:
-                hist.extra[(g, s - 1, 100 + w)] = hist.extra[(g, s, w)]
-        self.__dict__["changed"] = 0
+        for name in ("team_week", "team_players", "team_qbs", "extra"):
+            self.__dict__[name] = _Alias(getattr(hist, name))
 
     def __getattr__(self, k):
         return getattr(self.h, k)
@@ -226,12 +249,44 @@ def bias(D, pred, mask, pos):
             "mae": float(np.abs(res).mean())}
 
 
+def only_reset(Rn):
+    """The reset against own_model as is, with the rebuilt-fields control (must be exactly 0) beside it."""
+    D, R = Rn.D, CC.Regimes()
+    c0 = cc_cols(Rn.rows, E.history_from_cache(), E.sleeper_to_gsis(), R, "opc", 2.0)
+    on = c0["cc_on"] == 1
+    res = json.loads(OUT.read_text())
+    ctl = X.refields(Rn)
+    pc, _ = Rn.run("rebuilt control", override=ctl, positions=("RB", "WR", "TE"))
+    res["variants"]["rebuilt control"] = {"all": tab(D, Rn.base, pc, ("RB", "WR", "TE"))}
+    for kind in ("opc", "any"):
+        ov = reset_fields(Rn, R, kind)
+        chg = np.zeros(D.n, bool)
+        for n, v in ov.items():
+            chg |= ~np.isclose(np.nan_to_num(v, nan=-99.0), np.nan_to_num(ctl[n], nan=-99.0))
+        onk = on if kind == "opc" else cc_cols(Rn.rows, E.history_from_cache(), E.sleeper_to_gsis(), R, kind, 2.0)["cc_on"] == 1
+        print(kind, "reset: rows whose fields moved", int(chg.sum()), "change rows", int(onk.sum()), "moved off change rows", int((chg & ~onk).sum()))
+        name = "reset" if kind == "opc" else "reset_any"
+        pred, _ = Rn.run(name, override=ov, positions=("RB", "WR", "TE"))
+        np.save(CC.WORK / f"base_{name}.npy", pred)
+        res["variants"][name] = {"all": tab(D, pc, pred, ("RB", "WR", "TE")),
+                                 "change rows": tab(D, pc, pred, ("RB", "WR", "TE"), mask=onk),
+                                 "rows moved": tab(D, pc, pred, ("RB", "WR", "TE"), mask=chg)}
+        for view, t in res["variants"][name].items():
+            print(f"{name:10s} {view:14s} " + " | ".join(
+                f"{p} n {d['n']} {100 * (d['pct'] or 0):+.2f}% z {d['z']} w/t {d['wins_or_ties']}"
+                f" 26 {100 * (d['seasons'].get(2026, (0,))[0] or 0):+.2f}% (z {d['seasons'].get(2026, (0, None))[1]})" for p, d in t.items()))
+    OUT.write_text(json.dumps(res, indent=1, default=float))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--skip-reset", action="store_true")
+    ap.add_argument("--only-reset", action="store_true")
     a = ap.parse_args()
     Rn = X.Runner()
     D = Rn.D
+    if a.only_reset:
+        return only_reset(Rn)
     hist = E.history_from_cache()
     ids = E.sleeper_to_gsis()
     R = CC.Regimes()
@@ -262,8 +317,8 @@ def main():
     for p in POS:
         res["bias"][p] = {g: bias(D, base, m, p) for g, m in groups.items()}
         res["bias"][p + " starters"] = {g: bias(D, base, m & starters, p) for g, m in groups.items()}
-    res["bias"]["WR pre-change top WR"] = {g: bias(D, base, m & (c0["cc_top"] == 1), "WR") for g, m in groups.items() if "change on" in g and "HC" not in g}
-    res["bias"]["WR others"] = {g: bias(D, base, m & (c0["cc_top"] == 0), "WR") for g, m in groups.items() if "change on" in g and "HC" not in g}
+    res["bias"]["WR pre-change top WR"] = {g: bias(D, base, m & (c0["cc_top"] == 1), "WR") for g, m in groups.items() if g.startswith("change on")}
+    res["bias"]["WR others"] = {g: bias(D, base, m & (c0["cc_top"] == 0), "WR") for g, m in groups.items() if g.startswith("change on")}
     for k, t in res["bias"].items():
         print("bias", k)
         for g, d in t.items():
@@ -284,7 +339,7 @@ def main():
         out = {"all": tab(D, Rn.base, pred, positions), "change rows": tab(D, Rn.base, pred, positions, mask=mask_on),
                "change rows, starters": tab(D, Rn.base, pred, positions, mask=mask_on & starters)}
         res["variants"][name] = out
-        np.save(CC.WORK / f"base_{name.replace(' ', '_')}.npy", pred)
+        np.save(CC.WORK / ("base_" + "".join(ch if ch.isalnum() else "_" for ch in name) + ".npy"), pred)
         OUT.write_text(json.dumps(res, indent=1, default=float))
         return pred
 
