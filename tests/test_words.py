@@ -25,7 +25,7 @@ import suggestions  # noqa: E402
 BANNED = re.compile(r"\bif active\b|\bif he (?:plays|does|played)\b|\bif he(?:'s| is) active\b|\bif they play\b", re.I)
 # Every module whose strings reach the board.
 WRITERS = ("model", "suggestions", "future", "coming", "waivers", "returns", "wrap", "bid_value", "stakes",
-           "spikes", "trades", "trade_tools", "matrix", "status", "delivery", "qb_changes", "keepers", "league_sim")
+           "spikes", "trades", "trade_tools", "matrix", "status", "delivery", "qb_changes", "caller_changes", "keepers", "league_sim")
 
 
 def emitted(path: Path) -> list[tuple[int, str]]:
