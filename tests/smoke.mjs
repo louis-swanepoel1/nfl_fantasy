@@ -468,6 +468,8 @@ async function startSitFlow(page, scheme, hasTrades) {
     if (!pr.notes && !pr.notNotes && vt.trim()) fail.push(`${tag}/${lbl}: a note under a plain pick: "${vt.trim()}"`);
     for (const n of pr.aText || []) if (!ha.t.includes(n)) fail.push(`${tag}/${lbl}: the first half lacks "${n}" (${ha.t})`);
     for (const n of pr.bText || []) if (!hb.t.includes(n)) fail.push(`${tag}/${lbl}: the second half lacks "${n}" (${hb.t})`);
+    for (const n of pr.aNotText || []) if (ha.t.includes(n)) fail.push(`${tag}/${lbl}: the first half says "${n}" (${ha.t})`);
+    for (const n of pr.bNotText || []) if (hb.t.includes(n)) fail.push(`${tag}/${lbl}: the second half says "${n}" (${hb.t})`);
     // Each number once: a half's own number shows one time.
     for (const [R, H] of [[A, ha], [B, hb]]) if (typeof R.v === "number" && !R.lk && !R.why) {
       const k = (H.t.match(new RegExp(`(?<![\\d.])${R.v.toFixed(1).replace(".", "\\.")}(?![\\d.])`, "g")) || []).length;
@@ -477,6 +479,11 @@ async function startSitFlow(page, scheme, hasTrades) {
     await sideways(lbl);
     const all = await page.textContent("#startsit");
     if (SLEEPER.test(all)) fail.push(`${tag}/${lbl}: shows Sleeper's numbers`);
+    // The view's own rules with two players chosen (the per-view checks run before anyone is picked): no "slot"
+    // (owner, 3 Dec), and every line of words at most 2 sentences and 140 characters (CLAUDE.md, words are capped).
+    if (/\bslots?\b/i.test(all)) fail.push(`${tag}/${lbl}: says "slot"`);
+    for (const t of await page.$$eval("#startsit .ss-verdict div, #startsit > p", e => e.map(x => x.textContent.replace(/\s+/g, " ").trim())))
+      if (t.length > 140 || (t.match(/[.!?](\s|$)/g) || []).length > 2) fail.push(`${tag}/${lbl}: a line over the cap: "${t}"`);
     if (WEIGHTS.test(all)) fail.push(`${tag}/${lbl}: shows our weighting`);
     if (board.team && board.team.name && all.includes(board.team.name)) fail.push(`${tag}/${lbl}: names the team "${board.team.name}"`);
     if (X.shots && pr.shot) await page.screenshot({ path: path.join(X.shots, `startsit_${pr.shot}_${scheme}.png`) });

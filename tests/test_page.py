@@ -246,6 +246,10 @@ def start_sit_block(week: int) -> dict:
             R("9", "Locked Max", "RB", "DDD", 7.0, lk=1, gs="final", pts=20.5, r=[2, 6, 14]),
             R("10", "Low Wide", "WR", "BBB", 8.5, r=[2, 8, 15]),
             R("11", "Another Out", "WR", "AAA", 0, why="ruled out", x=1),
+            # Doubtful: a number, but the lineup won't start him (x); he loses to anyone it would start
+            R("12", "Doubt Dan", "WR", "BBB", 15.5, h=31.0, pp=0.5, d=1, x=1, st="Doubtful", bp="Ankle", r=[0, 10, 30]),
+            # released: no NFL team, so no game; not a bye
+            R("13", "Cut Carl", "RB", None, None, why="no team", x=1),
         ],
     }
 
@@ -258,8 +262,11 @@ SS_PAIRS = [
     {"a": "5", "b": "1", "win": None, "notes": ["No projection for No Proj this week"]},
     {"a": "6", "b": "1", "win": None, "notes": ["Bye Man is on bye"]},
     {"a": "4", "b": "11", "win": None, "notes": ["Out Man is ruled out", "Another Out is ruled out"]},
-    {"a": "7", "b": "1", "win": "a", "notes": ["They can't fill the same slot in this league"]},
+    {"a": "7", "b": "1", "win": "a", "notes": ["They can't fill the same lineup spot in this league"]},
     {"a": "10", "b": "1", "win": "b", "notNotes": ["They can't fill"]},
+    {"a": "12", "b": "1", "win": "b", "notes": ["Doubt Dan is Doubtful"]},
+    {"a": "12", "b": "4", "win": "a", "notes": ["Out Man is ruled out"]},
+    {"a": "13", "b": "1", "win": None, "notes": ["Cut Carl isn't on a team"], "aNotText": ["Bye week"]},
     {"a": "8", "b": "9", "win": "a", "notes": ["Both games have started"], "aText": ["12.3 so far", "Final"], "bText": ["20.5 so far"]},
 ]
 SS_EXPECT = {"startSit": {"pairs": SS_PAIRS}}
@@ -1032,14 +1039,18 @@ class Page(unittest.TestCase):
 
     def test_start_sit_deliberate_breaks(self):
         """Each rule fails the smoke test when broken: a preselected player, the lower number lit, equal numbers lit,
-        a ruled-out player not losing, the slot line gone, Trades missing from More, Trades back in the bar."""
+        a ruled-out player not losing, the slot line gone, the word "slot", a Doubtful player lit to start, a player with no
+        team read as on bye, Trades missing from More, Trades back in the bar."""
         pre = self.ss_breaks("preselect", lambda h: h.replace("  ssDraw();\n}\ndocument.getElementById(\"startsit\")", "  SS.a = SS.rows[0]; ssDraw();\n}\ndocument.getElementById(\"startsit\")"))
         self.assertIn("preselected", pre.stderr)
         low = self.ss_breaks("lower lit", lambda h: h.replace('win = a.v > b.v ? "a" : "b"', 'win = a.v < b.v ? "a" : "b"'))
         self.assertIn("lit green", low.stderr + "Start")
         self.ss_breaks("equal lit", lambda h: h.replace('if (n1(a.v) === n1(b.v)) notes.push("Too close to call");', 'if (false) notes.push("Too close to call");'))
-        self.ss_breaks("ruled out wins", lambda h: h.replace('else if (ka === "out" && kb === "ok") { win = "b"; notes.push(ssWhy(a)); }', 'else if (ka === "out" && kb === "ok") { win = "a"; notes.push(ssWhy(a)); }'))
-        self.ss_breaks("no slot line", lambda h: h.replace('notes.push("They can\'t fill the same slot in this league")', 'void 0'))
+        self.ss_breaks("ruled out wins", lambda h: h.replace('win = ra > rb ? "a" : "b"; notes.push(ssWhy(l));', 'win = ra > rb ? "b" : "a"; notes.push(ssWhy(l));'))
+        self.ss_breaks("no slot line", lambda h: h.replace('notes.push("They can\'t fill the same lineup spot in this league")', 'void 0'))
+        self.ss_breaks("the word slot", lambda h: h.replace("They can't fill the same lineup spot in this league", "They can't fill the same slot in this league"))
+        self.ss_breaks("doubtful starts", lambda h: h.replace('const ra = ssRank(ka), rb = ssRank(kb);', 'const ra = ssRank(ka === "doubt" ? "ok" : ka), rb = ssRank(kb === "doubt" ? "ok" : kb);'))
+        self.ss_breaks("no team reads bye", lambda h: h.replace(': !r.t ? "" : "Bye week";', ': "Bye week";'))
         self.ss_breaks("trades gone from More", lambda h: h.replace('btn.hidden = false; el.dataset.off = "";', 'btn.hidden = true; el.dataset.off = "";'))
         self.ss_breaks("trades back in the bar", lambda h: h.replace('<button type="button" data-view="startsit">', '<button type="button" data-view="trades"><span>Trades</span></button><button type="button" data-view="startsit">'))
         self.ss_breaks("green on colour only", lambda h: h.replace('<span class="ss-tag">Start</span>', '<span class="ss-tag"></span>'))

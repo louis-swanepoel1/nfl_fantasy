@@ -11,9 +11,11 @@ Owner: "I want the trade tab to sit under 'more'. What I want as a main tab is a
 ## Verdict (`ssVerdict`)
 - Both have numbers: higher `v` is green with a "Start" label (border, fill and text, not colour alone), the other "Sit". Equal at one decimal: "Too close to call", neither green.
 - Ruled out loses: the other (with a number) is green and the line says "X is ruled out". Otherwise a bye, no projection or two ruled-out players: no green, a plain line for each.
-- No shared slot (`ps[a.p]` and `ps[b.p]` don't meet): green still goes by number, plus "They can't fill the same slot in this league".
+- Won't be started (review, 14 Dec): a row with a number and `x` (the lineup's `model._available` says no: Doubtful, in an IR spot) loses to a row without it, whatever the numbers ("X is Doubtful"); two such rows compare on number. As Your lineup, which never starts a Doubtful player.
+- What a row is reads its fields first (`ssKind`): no number and no team → "isn't on a team"; no number and no game in `g` → bye; `x` with `pp` 0 → ruled out; `why` only to tell ruled out from no projection when `v` is null.
+- No shared slot (`ps[a.p]` and `ps[b.p]` don't meet): green still goes by number, plus "They can't fill the same lineup spot in this league" (no "slot" in page text, owner 3 Dec).
 - Both kicked off: compared on `v` (the pre-kickoff number), points beside each, "Both games have started".
 - Timing: the section's week must equal the header's, else "Start/Sit isn't available on this board yet" (also when the section is missing). A game's state reads the page's clock (`gameState`), as This week does.
 
 ## Tests
-`tests/test_page.py` (`test_start_sit_*`) driving `tests/smoke.mjs` `startSitFlow`; deliberate breaks (preselect, lower lit, equal lit, ruled-out wins, slot line gone, Trades gone from More, Trades back in the bar, colour-only green) must fail.
+`tests/test_page.py` (`test_start_sit_*`) driving `tests/smoke.mjs` `startSitFlow`; deliberate breaks (preselect, lower lit, equal lit, ruled-out wins, slot line gone, the word "slot", Doubtful lit, no team read as bye, Trades gone from More, Trades back in the bar, colour-only green) must fail.

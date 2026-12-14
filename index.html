@@ -2914,20 +2914,37 @@ const ssGame = r => (SS.S.g || {})[r.t] || null;
 const ssOpp = r => { const g = ssGame(r); return g && g.op ? (String(g.op).startsWith("@") ? g.op : "vs " + g.op) : ""; };
 const ssState = r => { const g = ssGame(r); return gameState({ kickoff_utc: g && g.ko, locked: !!r.lk, game_state: r.gs }) || (r.lk ? (r.gs || "live") : null); };
 const ssPlayed = r => !!r.lk || ssState(r) === "live" || ssState(r) === "final";
-// What a row is: "out" (ruled out), "bye", "none" (no projection or no team) or "ok" (a number).
-const ssKind = r => r.why === "ruled out" ? "out" : r.why === "on bye" ? "bye" : !isNum(r.v) || r.why ? "none" : "ok";
-const ssWhy = r => ({ out: `${r.n} is ruled out`, bye: `${r.n} is on bye`, none: r.why === "no team" ? `${r.n} isn't on a team` : `No projection for ${r.n} this week` })[ssKind(r)] || "";
+// What a row is, read from its fields (scripts/start_sit.py), `why` only where no field says it:
+// "ok" (a number the lineup would start on), "doubt" (a number, but the lineup won't start him: x, e.g. Doubtful or
+// in an IR spot), "out" (ruled out: the build zeroes v and pp, or no number and why "ruled out"), "bye" (his team has
+// no game in the section's g), "none" (no NFL team, or no projection). A kicked-off row is compared on its number.
+function ssKind(r) {
+  if (!isNum(r.v)) return !r.t ? "none" : !ssGame(r) ? "bye" : r.why === "ruled out" ? "out" : "none";
+  if (r.lk) return "ok";
+  if (r.why === "ruled out" || (r.x && +r.pp === 0)) return "out";
+  return r.x ? "doubt" : "ok";
+}
+const ssWhy = r => ({ out: `${r.n} is ruled out`, bye: `${r.n} is on bye`, doubt: r.st ? `${r.n} is ${r.st}` : `${r.n} isn't in line to start this week`,
+  none: !r.t ? `${r.n} isn't on a team` : `No projection for ${r.n} this week` })[ssKind(r)] || "";
+// A number beats no green: one the lineup would start (2) beats one it won't (1), which beats ruled out (0).
+const ssRank = k => ({ ok: 2, doubt: 1, out: 0 })[k];
 // The verdict: who is lit green (a|b|null), and the plain lines under the halves.
 function ssVerdict(a, b, S) {
   const ka = ssKind(a), kb = ssKind(b), notes = [];
+  const ra = ssRank(ka), rb = ssRank(kb);
   let win = null;
-  if (ka === "ok" && kb === "ok") {
+  if (ra === undefined || rb === undefined || (ra === 0 && rb === 0)) { for (const r of [a, b]) if (ssKind(r) !== "ok") notes.push(ssWhy(r)); }
+  else if (ra !== rb) {   // the one the lineup would start wins; a ruled-out player loses to any number
+    const [w, l] = ra > rb ? [a, b] : [b, a];
+    win = ra > rb ? "a" : "b"; notes.push(ssWhy(l));
+    if (ssKind(w) === "doubt") notes.push(ssWhy(w));
+  }
+  else {
+    if (ka === "doubt") notes.push(ssWhy(a), ssWhy(b));
     if (n1(a.v) === n1(b.v)) notes.push("Too close to call");
     else win = a.v > b.v ? "a" : "b";
-  } else if (ka === "out" && kb === "ok") { win = "b"; notes.push(ssWhy(a)); }
-  else if (kb === "out" && ka === "ok") { win = "a"; notes.push(ssWhy(b)); }
-  else for (const r of [a, b]) if (ssKind(r) !== "ok") notes.push(ssWhy(r));
-  if (!(S.ps[a.p] || []).some(s => (S.ps[b.p] || []).includes(s))) notes.push("They can't fill the same slot in this league");
+  }
+  if (!(S.ps[a.p] || []).some(s => (S.ps[b.p] || []).includes(s))) notes.push("They can't fill the same lineup spot in this league");
   if (ssPlayed(a) && ssPlayed(b)) notes.push("Both games have started");
   return { win, notes };
 }
@@ -2937,12 +2954,13 @@ function ssHalf(side, r, win, max) {
     <button type="button" class="ss-pick" data-pick="${side}" aria-label="Choose player ${num}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tap to Choose</button></div>`;
   const g = ssGame(r), st = ssState(r), played = ssPlayed(r), k = ssKind(r);
   const tag = win === null ? "" : win ? `<span class="ss-tag">Start</span>` : `<span class="ss-tag">Sit</span>`;
-  const game = g && g.ko ? esc(localWhen(g.ko)) : g ? "" : "Bye week";
+  const game = g && g.ko ? esc(localWhen(g.ko)) : g ? "" : !r.t ? "" : "Bye week";
   const inj = r.st ? ` · ${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}` : "";
-  const chance = k === "ok" && r.d && isNum(r.pp) ? `<div class="meta">${pct(r.pp)} to play${inj}</div>` : k === "ok" && r.st ? `<div class="meta">${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}</div>` : "";
+  const chance = (k === "ok" || k === "doubt") && r.d && isNum(r.pp) ? `<div class="meta">${pct(r.pp)} to play${inj}</div>` : k === "ok" && r.st ? `<div class="meta">${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}</div>` : "";
   const scored = played ? `<div class="meta">${isNum(r.pts) ? `${n1(r.pts)} so far · ` : ""}${st === "final" ? "Final" : "Game on"}</div>` : "";
-  const big = k === "ok" ? `<div class="ss-pts">${n1(r.v)}</div>` : `<div class="meta">${esc(ssWhy(r))}</div>`;
-  const bar = k === "ok" ? spanMini(r.r, max) : "";
+  const hasNum = k === "ok" || k === "doubt";
+  const big = hasNum ? `<div class="ss-pts">${n1(r.v)}</div>` : `<div class="meta">${esc(ssWhy(r))}</div>`;
+  const bar = hasNum ? spanMini(r.r, max) : "";
   return `<div class="ss-half filled${win ? " win" : ""}" data-side="${side}" data-id="${esc(r.id)}"${win === null ? "" : ` data-verdict="${win ? "start" : "sit"}"`}>
     <div class="ss-lbl">Player ${num}</div>${tag}<div class="ss-name">${esc(r.n)}</div>${posTag(r.p)}
     <div class="meta">${esc(r.t || "–")}${ssOpp(r) ? " " + esc(ssOpp(r)) : ""}</div><div class="meta">${game}</div>
@@ -2959,7 +2977,7 @@ function ssDraw() {
   el.innerHTML = `<h2 class="sr">Start or sit, Week ${esc(S.week)}</h2>
     <div class="ss-grid">${half("a", A)}${half("b", B)}</div>
     ${v && v.notes.length ? `<div class="ss-verdict" role="status">${v.notes.map(t => `<div>${esc(t)}</div>`).join("")}</div>` : `<div class="ss-verdict" role="status" hidden></div>`}
-    <p class="meta" style="margin-top:var(--s3)">Week ${esc(S.week)}. Pick any two players: the one with the higher number is lit green. The number is our own: his chance of playing times his healthy points.</p>`;
+    <p class="meta" style="margin-top:var(--s3)">Week ${esc(S.week)}: the higher number is lit green. It's his chance to play times his healthy points.</p>`;
 }
 function ssOpen(side, opener) {
   SS.side = side; SS.opener = opener || null;
@@ -2968,8 +2986,9 @@ function ssOpen(side, opener) {
   document.getElementById("ssp").hidden = false; document.body.style.overflow = "hidden";
   ssResults(); q.focus();
 }
-function ssClose() {
+function ssClose(back) {
   document.getElementById("ssp").hidden = true; document.body.style.overflow = "";
+  if (back && SS.opener && document.contains(SS.opener)) SS.opener.focus();   // focus returns to the half that opened it
 }
 const SS_CAP = 50;
 function ssResults() {
@@ -3010,14 +3029,14 @@ document.getElementById("startsit").addEventListener("click", e => {
   if (pk && SS.S) ssOpen(pk.dataset.pick, pk);
 });
 document.getElementById("ssp").addEventListener("click", e => {
-  if (e.target.closest("#ssp-x")) { ssClose(); return; }
+  if (e.target.closest("#ssp-x")) { ssClose(true); return; }
   const c = e.target.closest("[data-pos]");
   if (c) { SS.pos = c.dataset.pos; ssResults(); return; }
   const r = e.target.closest(".ssp-r");
   if (r && SS.by[r.dataset.id]) { SS[SS.side] = SS.by[r.dataset.id]; ssDraw(); ssClose(); const nb = document.querySelector(`#startsit [data-pick="${SS.side}"]`); if (nb) nb.focus(); }
 });
 document.getElementById("ssp-q").addEventListener("input", ssResults);
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !document.getElementById("ssp").hidden) ssClose(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !document.getElementById("ssp").hidden) ssClose(true); });
 
 // ---- Trades (board.trades) ---------------------------------------------
 // Values are points over replacement: rest of this season plus next season's keeper value.
