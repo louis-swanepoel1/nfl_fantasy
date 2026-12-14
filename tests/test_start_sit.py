@@ -66,9 +66,10 @@ def build(inp=None):
 
 # ---- a small hand-made league for the unit tests --------------------------------------------------
 class Ctx:
-    def __init__(self, values, pregame=None, games=None):
+    def __init__(self, values, pregame=None, games=None, nxt=None):
         self.matrix_values = values
         self.pregame_values = pregame or {}
+        self.next_values = nxt or {}
         self.cur = SimpleNamespace(games=games or {
             ("AAA", WK): {"opp": "BBB", "kickoff": KO}, ("BBB", WK): {"opp": "AAA", "kickoff": KO},
             ("CCC", WK): {"opp": "DDD", "kickoff": KO + timedelta(hours=3)},
@@ -224,7 +225,7 @@ class Rows(unittest.TestCase):
             self.assertNotIn(pid, rows)
 
     def test_no_preselected_pair(self):
-        self.assertEqual(set(section()), {"week", "slots", "ps", "g", "rows"})
+        self.assertEqual(set(section()), {"week", "slots", "ps", "g", "wn", "gn", "nvx", "rows"})
 
     def test_rostered_on_bye_listed_without_a_number(self):
         r = by_id(section())["byeguy"]
@@ -343,12 +344,21 @@ class WeekTiming(unittest.TestCase):
         sec = b["start_sit"]
         self.assertEqual(sec["week"], b["week"])
         rows = by_id(sec)
+        nv = fake_live(None, 0, 0)[0]
+        seen = 0
         for p in b["players"]:
             if p.get("bye"):
                 continue
-            self.assertEqual(bool(rows[p["id"]].get("lk")), bool(p.get("locked")), p["name"])
-            self.assertEqual(rows[p["id"]].get("gs"), p.get("game_state"), p["name"])
-        self.assertTrue(any(r.get("lk") for r in sec["rows"]))
+            # Every game this week is over: none is offered as the matchup; each player's next game is (owner, 14 Dec).
+            self.assertEqual(p.get("game_state"), "final", p["name"])
+            r = rows[p["id"]]
+            self.assertNotIn("lk", r, p["name"])
+            self.assertEqual(r["wk"], b["week"] + 1, p["name"])
+            if r.get("v") is not None and p["id"] in nv:
+                self.assertEqual(r["h"], round(nv[p["id"]]["healthy"], 1), p["name"])   # next week's number
+                seen += 1
+        self.assertGreaterEqual(seen, 5)
+        self.assertFalse(any(r.get("lk") for r in sec["rows"]))
 
     def test_section_week_is_the_boards(self):
         """attach reads board["week"], so a board whose week differs from inp.week still agrees."""
@@ -358,6 +368,118 @@ class WeekTiming(unittest.TestCase):
         self.assertEqual(board["start_sit"]["week"], WK + 1)
         self.assertEqual(board["start_sit"]["g"], {"AAA": {"op": "BBB", "ko": "2026-10-18T17:00:00Z"}})
         self.assertEqual(by_id(board["start_sit"])["r"]["why"], "on bye")   # CCC has no Week 6 game here
+
+
+NOW_MON = KO + timedelta(hours=4, minutes=30)   # AAA v BBB final, CCC v DDD under way, GGG v HHH on Monday
+
+
+def next_games():
+    nxt = KO + timedelta(days=7)
+    g = {("AAA", WK): {"opp": "BBB", "kickoff": KO}, ("BBB", WK): {"opp": "@AAA", "kickoff": KO},
+         ("CCC", WK): {"opp": "DDD", "kickoff": KO + timedelta(hours=3)},
+         ("DDD", WK): {"opp": "@CCC", "kickoff": KO + timedelta(hours=3)},
+         ("GGG", WK): {"opp": "HHH", "kickoff": KO + timedelta(hours=27)},
+         ("HHH", WK): {"opp": "@GGG", "kickoff": KO + timedelta(hours=27)},
+         ("AAA", WK + 1): {"opp": "EEE", "kickoff": nxt}, ("EEE", WK + 1): {"opp": "@AAA", "kickoff": nxt},
+         ("BBB", WK + 1): {"opp": "@CCC", "kickoff": nxt}, ("CCC", WK + 1): {"opp": "BBB", "kickoff": nxt},
+         ("GGG", WK + 1): {"opp": "DDD", "kickoff": nxt}, ("DDD", WK + 1): {"opp": "@GGG", "kickoff": nxt}}
+    return g                                      # HHH: no Week 6 game
+
+
+def next_values():
+    # "t" (BBB, final) is missing: no projection yet, never this week's stale number
+    return {"q": entry(20.0), "w": entry(13.0), "r": entry(9.5), "out": entry(10.0, 0.2), "byeguy": entry(9.0),
+            "mon": entry(7.0), "DDD": entry(5.5), "k": entry(8.5), "hurt": entry(8.0)}
+
+
+def next_section(now=NOW_MON, nxt=None, pback=None, **kw):
+    sps = players()
+    sps["mon"] = {"full_name": "Player mon", "position": "WR", "team": "GGG", "status": "Active", "injury_status": None}
+    inp = inputs(now, sleeper_players=sps, matchups=[{"roster_id": 1, "players_points": {"q": 21.4, "w": 3.2}}], **kw)
+    ctx = Ctx({**values(), "mon": entry(6.0)}, games=next_games(), nxt=next_values() if nxt is None else nxt)
+    return SS.rows(ctx, inp, now, pback=pback or (lambda pid, sp: None))
+
+
+class NextGame(unittest.TestCase):
+    """Owner, 14 Dec 2026 ("These matchups have passed already ... This should never happen"): each row is the
+    player's next game still to play. Final this week: next week's game and our model's next-week number
+    (ctx.next_values); under way: live; to come: this week."""
+
+    def test_final_game_moves_to_next_week(self):
+        sec = next_section()
+        rows = by_id(sec)
+        q = rows["q"]
+        self.assertEqual(q.get("wk"), WK + 1)
+        self.assertEqual((q["v"], q["h"], q["pp"]), (20.0, 20.0, 1.0))        # next_values, not this week's 18.0
+        self.assertEqual(q["wp"], 21.4)                                       # this week's points, small, never the matchup
+        self.assertNotIn("lk", q)
+        self.assertNotIn("gs", q)
+        self.assertNotIn("pts", q)
+        self.assertEqual(sec["wn"], WK + 1)
+        self.assertEqual(sec["gn"]["AAA"]["op"], "EEE")
+        self.assertNotIn("AAA", sec["g"])                                     # the final game is not a matchup at all
+
+    def test_under_way_stays_live(self):
+        r = by_id(next_section())["r"]
+        self.assertEqual((r["lk"], r["gs"], r["v"]), (1, "live", 7.2))
+        self.assertNotIn("wk", r)
+        self.assertEqual(r["nx"]["v"], 9.5)                                   # for the page's clock, once it ends
+
+    def test_to_come_stays_this_week(self):
+        sec = next_section()
+        m = by_id(sec)["mon"]
+        self.assertNotIn("wk", m)
+        self.assertEqual(m["v"], 6.0)
+        self.assertEqual(m["nx"]["v"], 7.0)
+        self.assertEqual(sec["g"]["GGG"]["op"], "HHH")
+
+    def test_missing_next_value_has_no_number(self):
+        t = by_id(next_section())["t"]
+        self.assertEqual((t["wk"], t["v"], t["why"]), (WK + 1, None, "no projection yet"))
+        self.assertNotIn("h", t)
+
+    def test_no_next_values_in_the_build(self):
+        sec = next_section(nxt={})
+        q = by_id(sec)["q"]
+        self.assertEqual((q["wk"], q["v"]), (WK + 1, None))
+        self.assertIn("aren't in this build", q["why"])
+        self.assertIn("aren't in this build", sec["nvx"])
+
+    def test_absence_rule_prices_next_week(self):
+        """Out now (final game played): his next-week chance is the absence rule's (ros.p_back), else the model's."""
+        rows = by_id(next_section(pback=lambda pid, sp: 0.3 if pid == "out" else None))
+        o = rows["out"]
+        self.assertEqual((o["wk"], o["pp"], o["v"], o["st"], o["x"]), (WK + 1, 0.3, 3.0, "Out", 1))
+        o2 = by_id(next_section())["out"]                                     # no curve: the model's p_play
+        self.assertEqual((o2["pp"], o2["v"]), (0.2, 2.0))
+
+    def test_bye_once_the_week_is_under_way(self):
+        b = by_id(next_section())["byeguy"]
+        self.assertEqual((b["wk"], b["v"]), (WK + 1, 9.0))
+        before = by_id(next_section(now=KO - timedelta(hours=1)))["byeguy"]  # nothing has kicked off: on bye
+        self.assertEqual((before.get("wk"), before["why"]), (None, "on bye"))
+
+    def test_before_kickoff_nothing_moves(self):
+        rows = next_section(now=KO - timedelta(hours=1))["rows"]
+        self.assertFalse([r["id"] for r in rows if r.get("wk")])
+
+    def test_rolled_board_does_not_double_count(self):
+        """Every game final: the board rolls to next week (gameclock.roll_week); then the rows are that week's,
+        once each, with nothing moved again."""
+        inp, board = inputs(KO + timedelta(days=2)), {"week": WK + 1}
+        ctx = Ctx(next_values(), games=next_games(), nxt={})
+        SS.attach(board, ctx, inp, KO + timedelta(days=2))
+        sec = board["start_sit"]
+        ids = [r["id"] for r in sec["rows"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertFalse([r["id"] for r in sec["rows"] if r.get("wk")])
+        self.assertEqual(by_id(sec)["q"]["v"], 20.0)
+
+    def test_deliberate_break_fails(self):
+        """Reverting to this week for a final game (the owner's bug) fails the check above."""
+        with mock.patch.object(SS.GC, "game_over", lambda ko, now: False):
+            with self.assertRaises(AssertionError):
+                self.test_final_game_moves_to_next_week()
 
 
 class SoftFailure(unittest.TestCase):
