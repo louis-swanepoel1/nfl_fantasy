@@ -12,10 +12,11 @@ later_weeks, Future lineups, waivers and trades follow with no second path:
     healthy  the blend's median (shifted)                  value  healthy x the row's chance of playing
     mean     unshifted blend + own_model's mean - median, floored at 0 (sums, rest of season)
     neutral  the blend's mean on a neutral game            recipe the series that made the number ("E4+s")
+    neutral_med  the blend's median on that game (Future lineups' later weeks on This week's basis)
 Everything else in an entry (chance of playing, its basis, status, own_model's factor table and own number,
 the volume model's base) is own_model's as before, so the chance of playing, absence pricing, return curves,
-ranges and the QB layers apply on top exactly as today. Only `healthy`, `mean`, `value`, `neutral` and
-`recipe` change (KEEP is the whitelist): no member, series, rank column or backfield share leaves this module.
+ranges and the QB layers apply on top exactly as today. Only `healthy`, `mean`, `value`, `neutral`,
+`neutral_med` and `recipe` change (KEEP is the whitelist): no member, series, rank column or backfield share leaves this module.
 
 Switch: data/blend_switch.json, per position (RB, WR, TE); all off = nothing loaded, the values untouched.
 QB, K and DEF never pass through here.
@@ -799,6 +800,11 @@ def merged(e: dict, b: dict | None, neutral: dict | None = None) -> dict:
             out["median_raw"] = round(float(b["median_raw"]) if _finite(b.get("median_raw")) else med, 2)
     if neutral and out.get("neutral") is not None:
         out["neutral"] = round(max(float(neutral["mean"]), 0.0), 2)
+        # Its median beside it (week_value.card_weeks); a copy saved without one leaves none, never own_model's
+        # median beside the blend's mean (later weeks on the median then hold next week's, later_weeks.later_value).
+        if "neutral_med" in out:                # matrix.live's entries carry it (None without a neutral game)
+            med = neutral.get("median")
+            out["neutral_med"] = round(max(float(med), 0.0), 2) if _finite(med) else None
     return out
 
 
@@ -1086,7 +1092,7 @@ def _score(rows, models, ecr, champs, now, kinds, rep, week, positions=POSITIONS
             for pid, o in res.items():
                 sid = sid_of[pid]
                 if kind == "neutral":
-                    out["neutral"][sid] = {"mean": o["mean"], "pos": p}
+                    out["neutral"][sid] = {"mean": o["mean"], "median": o["median"], "pos": p}
                 else:
                     out[kind][sid] = {"m": dict(o["_m"]), "x": o["_x"], "pos": p}
     return out

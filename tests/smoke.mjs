@@ -627,8 +627,21 @@ try {
     await page.click('#sheet [data-theme-pick="auto"]');
     if (await page.getAttribute("html", "data-theme")) fail.push(`${scheme}: Auto doesn't follow the phone`);
     if (await page.$('#sheet [data-go="about"]')) fail.push(`${scheme}: More still lists How this works (the ⓘ button opens it)`);
+    // Owner, 14 Dec 2026: "I want coming weeks name changed to future weeks". The menu item reads "Future weeks", no
+    // text on the page says "Coming weeks", and both #/future-weeks and the old #/coming open the view.
+    const fwLabel = await page.$eval('#sheet [data-go="coming"] b', e => e.textContent.trim()).catch(() => null);
+    if (fwLabel !== "Future weeks") fail.push(`${scheme}: the More item for the weeks ahead reads "${fwLabel}", not "Future weeks"`);
     await page.click("#scrim", { position: { x: 20, y: 20 } });
     if (await page.isVisible("#sheet")) fail.push(`${scheme}: tapping outside doesn't close the menu`);
+    const oldName = await page.evaluate(() => { const c = document.body.cloneNode(true); c.querySelectorAll("script, style").forEach(e => e.remove()); return /Coming weeks/i.test(c.textContent); });
+    if (oldName) fail.push(`${scheme}: the page still says "Coming weeks" (renamed Future weeks)`);
+    for (const h of ["#/future-weeks", "#/coming"]) {
+      await page.evaluate(x => { location.hash = x; }, h);
+      const ok = await page.waitForFunction(() => !document.getElementById("coming").hidden, null, { timeout: 3000 }).then(() => true).catch(() => false);
+      if (!ok) fail.push(`${scheme}: ${h} doesn't open Future weeks`);
+      await page.evaluate(() => { location.hash = "#/week"; });
+      await page.waitForFunction(() => !document.getElementById("week").hidden, null, { timeout: 3000 }).catch(() => {});
+    }
 
     const go = async v => {
       if (await page.isVisible(`nav [data-view="${v}"]`)) await page.click(`nav [data-view="${v}"]`);

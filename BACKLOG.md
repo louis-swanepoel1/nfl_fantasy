@@ -244,12 +244,11 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 ### How much weight recent form gets (owner, 14 Dec 2026)
 - **Owner:** "I want a heavier lean into recent form. What exactly that percentage should be investigated. Maybe a fable job, or do we have history on jobs that ran? I don't think we've made a decision based on data about the percentage split. I think the 25-75 was sucked from the thumb."
 - **History:** `SEASON_SHARE_BLEND = 0.75` (WR/TE) was grid-tested once (`reports/protocol.md`: 0 / 0.5 / 1 level under the live designs then; all-recent WR −0.19%, z −2.1); half-lives 2–8 and EW usage were tested in `reports/own_model.md` §4 (best +0.06%, z 1.4; recent form replacing the season level worse). All before the Blend, ranks and the return lean.
-- [ ] Research (Fable, running from 14 Dec, `claude/recency-weight`): where each season-vs-recent weight reaches today's served numbers; the best fixed weight and half-life per position; an adaptive weight that leans recent only when usage changed. Report: `reports/research_recency_weight.md`.
+- **Result (14 Dec, Fable, `claude/recency-weight`, pushed, no PR):** no heavier lean at any position. WR/TE 25/75 is the best fixed target-share split (50/50 −0.3% to −0.6%, all recent −2.5% to −5.5% on next-game share); on points every weight and half-life is within ±0.05%, and with the Blend refitted all recent is WR −0.04% (2026 z −1.6). RB carry window about right; more season on target share loses on points (2026 z −2.1). QB faster form −0.56% to +0.05%. The Blend's learned recent share matches outcomes. Adaptive leans (gap, teammate out, QB change, returner) add nothing. Switch wired off (`model.SEASON_SHARE_MIN_GAMES`): WR/TE window alone in games 1–3, targets +1.0%/+0.8%, points level; needs a Blend rebuild, not recommended.
 
 ### Start/Sit offered finished games; timing must be perfect site-wide (owner, 14 Dec 2026)
 - **Owner** (Monday of Week 14, screenshot of the chooser listing "Jared Goff DET vs TEN" and "Patrick Mahomes KC vs CIN", both played Sunday): "This is wrong. These matchups have passed already. Come now. This should never happen. We've spoken about timing. It must be perfect site-wide. Make a note of it"
 - **Cause:** Start/Sit uses This week's week, which stays Week 14 until Monday night is over, so a player whose game is final was offered against the opponent he'd already played.
-- [ ] Fix (Opus, running from 14 Dec, `claude/start-sit-next-game`): each player's next game still to play. Final → his next week's game and our next-week number (`next_values`), labelled "Week 15 vs …"; under way → live; to come → this week. Two players in different weeks get one plain line saying so. Plus a site-wide audit for any other final or live game shown as still to come. Report: `reports/start_sit_next_game.md`.
 - **Standing rule:** no view ever shows a game that has kicked off as a matchup still to come.
 
 ### Start/Sit: player context instead of kickoff (owner, 14 Dec 2026)
@@ -760,6 +759,12 @@ Model tests (Fable where a subtle statistical mistake could be adopted, else Opu
   - [ ] D5 off-season prospect inputs (`set_prospect_offseason` never called; dynasty-rank scrape timing after 10 Jan).
   - [ ] Low: keeper inputs inside the matchups try in `build_board.gather`; picks 7–8 order and the 5th-place game (ask the commissioner); round middle after the order is known; `max_keepers` read live; `trades.my_keepers` naming; the renewal warning's length; the rare "no one else beats his pick" line with a tradeable round.
   - Keeper deadline: ask the owner (sets the D1/D2 timing).
+
+### Future weeks on This week's basis; Coming weeks renamed (owner, 14 Dec 2026)
+- **Owner** (choosing the basis for Start/Sit's next-week number): "This week’s basis. Sounds like we should update future weeks. I want coming weeks name changed to future weeks".
+- **Built (Opus, reviewed, `claude/future-weeks`):** `scripts/week_value.py`, one shown value per player-week (our median × chance that week); Start/Sit and Future lineups read it. Sums keep the mean. "Coming weeks" is "Future weeks"; `#/coming` still opens it.
+- [ ] Review nits: a QB with no rest-of-season weeks adds median × chance to a week's total instead of a mean; the page still writes `#/coming` in the URL; K/DEF use the median next week and the mean later; `card_weeks` runs `ros_live` twice per player (build time); a fast build with no neutral median holds next week flat without saying so.
+- [ ] Play-caller list: the Blend keeps its own copy, never refreshed in CI; a failed daily fetch doesn't fall back to yesterday's copy; the alert's history line can read as a boost (PR 96 review).
 
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).

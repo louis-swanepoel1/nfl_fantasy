@@ -457,7 +457,12 @@ class FutureAndComingReadTheCard(unittest.TestCase):
         w13 = next(x for x in b["future"]["weeks"] if x["week"] == 13)
         me = next(q for q in w13["lineup"] + w13["bench"] if q["id"] == "11")
         self.assertIsNone(me["out"])
-        self.assertAlmostEqual(me["proj"], round(ros["weekly"][13], 1), delta=0.051)   # chance x value, once
+        self.assertAlmostEqual(me["mean"], round(ros["weekly"][13], 1), delta=0.051)   # chance x value, once (sums)
+        # Shown and picked on This week's basis (week_value, owner 14 Dec 2026): his median as the starter x the chance
+        sh = by["11"]["weeks_shown"][13]
+        self.assertEqual(me["proj"], sh["v"])
+        self.assertEqual((sh["pp"], sh["v"]), (p13, round(sh["h"] * p13, 1)))
+        self.assertGreater(sh["h"], 3.0)                    # the starter's level, never his backup row's
         why = f"Hurt in Week 12 (knee): {round(100 * p13)}% to play Week 13"
         self.assertEqual(me["doubt"], why)
         qb = next(l for l in w13["lineup"] if l["slot"] == "QB")

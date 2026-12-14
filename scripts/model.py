@@ -786,7 +786,7 @@ class Ctx:
         pre = get("pregame_values").get(pid) if locked else None
         return pre or now, now or pre, get("next_values").get(pid)
 
-    def skill_ros_live(self, prof: dict, pid: str, start: int) -> dict:
+    def skill_ros_live(self, prof: dict, pid: str, start: int, basis: str = "mean") -> dict:
         """An RB/WR/TE's rest of season as the board publishes it, the same for a rostered player, a
         free agent and a trade target, so a waiver target and the drop he'd replace (or two sides of a
         trade) are compared like for like (owner, 1 Dec 2026: Sampson for Etienne came from a free
@@ -802,12 +802,17 @@ class Ctx:
           later weeks (next week + our model on a neutral game) / 2, held flat; byes stay empty
                       (scripts/later_weeks.py, reports/research_later_weeks.md: +0.91% vs the volume
                       model's weeks x k, z 6.3, all six seasons 2021-26)
-        Without any value from our model (no matrix) the volume model's weeks stand, as before."""
+        Without any value from our model (no matrix) the volume model's weeks stand, as before.
+        basis "median" (week_value.card_weeks: the per-week number This week's basis shows, owner 14 Dec
+        2026): the same weeks on our median (healthy, and the neutral game's median "neutral_med"; the
+        later-weeks rule was tested on the median, reports/research_later_weeks.md). Sums keep "mean"."""
         import later_weeks as LW
         from matrix import scale
         this, m, nv = self.live_values(pid, prof.get("team"))
         mean = lambda x: x.get("mean", x["healthy"])  # noqa: E731
         k = scale(m["base"], mean(m)) if m else 1.0
+        if basis == "median":
+            mean = lambda x: x["healthy"]  # noqa: E731
         ros = self.skill_ros(prof, start, k)
         if not m and not nv:
             return ros
@@ -815,7 +820,7 @@ class Ctx:
         if this and weekly.get(start) is not None:
             weekly[start] = round(mean(this), 1)
         next_v = mean(nv) if nv else None
-        neutral, level = (m.get("neutral"), mean(m)) if m else (None, None)
+        neutral, level = (m.get("neutral_med" if basis == "median" else "neutral"), mean(m)) if m else (None, None)
         if weekly.get(start + 1) is not None:
             v1 = next_v if next_v is not None else LW.later_value(None, neutral, level)
             weekly[start + 1] = round(v1, 1)
@@ -825,7 +830,7 @@ class Ctx:
                    k=round(k, 3))
         return out
 
-    def ros_live(self, pid: str, sp: dict | None = None, wk: int | None = None) -> dict | None:
+    def ros_live(self, pid: str, sp: dict | None = None, wk: int | None = None, basis: str = "mean") -> dict | None:
         """ANY player's rest of season as the board publishes it: one method per position, the same
         for my roster, another team's, a free agent and a trade target (code review 30 Nov 2026,
         Phase 2: one method per quantity).
@@ -836,25 +841,28 @@ class Ctx:
         wk: the first week (this board's week when left out).
         Returns {"value", "playoff_avg", "byes", "weekly": {week: points, None on a bye or without a
         value}, ...}, or None when we have nothing for him (no team, no profile, a QB our model has
-        no row for this week or next)."""
+        no row for this week or next).
+        basis: "mean" (the default: sums, values, bids, trades) or "median" (week_value.card_weeks: each
+        week's number as This week shows one; K/DEF only their next week, our matrix's healthy)."""
         sp = self.inp.sleeper_players.get(pid, {}) if sp is None else sp
         wk = self.inp.week if wk is None else wk
         pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
         team = nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))
         if pos in SKILL:
             prof = self.profile(pid, sp)
-            return self.skill_ros_live(prof, pid, wk) if prof else None
+            return self.skill_ros_live(prof, pid, wk, basis) if prof else None
         if pos == "QB":
             if self.inp.matrix is None or not team:
                 return None
             this, m, nv = self.live_values(pid, team)
-            return qb_ros(self, self.inp.matrix, self.inp.season, wk, {"id": pid, "team": team}, m, nv, this=this)
+            return qb_ros(self, self.inp.matrix, self.inp.season, wk, {"id": pid, "team": team}, m, nv, this=this,
+                          basis=basis)
         if pos in ("K", "DEF") and team:
             import kdef
             import waivers
             km, dm = shared(self, "kdef", lambda: (kdef.KickerModel(self), kdef.DefenseModel(self)))
             base = km.ros(pid, sp, team, wk) if pos == "K" else dm.ros(team, wk)
-            return waivers.kdef_ros_live(self, pid, base["weekly"], wk)
+            return waivers.kdef_ros_live(self, pid, base["weekly"], wk, basis)
         return None
 
 
@@ -910,7 +918,7 @@ def _qb_backup_row(v: dict | None) -> bool:
 
 
 def qb_ros(ctx: "Ctx", U, season: int, wk: int, p: dict, m: dict | None, nxt: dict | None = None,
-           this: dict | None = None) -> dict | None:
+           this: dict | None = None, basis: str = "mean") -> dict | None:
     """players[].ros for ANY QB (mine, another team's, a free agent: Ctx.ros_live); p needs "id" and
     "team". m: our model's value for him now, nxt: on next week's game, this: the value this week's
     entry shows (pre-kickoff once his game has kicked off; m when left out).
@@ -929,13 +937,15 @@ def qb_ros(ctx: "Ctx", U, season: int, wk: int, p: dict, m: dict | None, nxt: di
     likely he is to be back is not priced here: waivers.priced_ros prices it once for every view,
     his card included (the measured return by status when Out or Doubtful, 0 on a reserve list:
     waivers.absent_share). A backup who is out stays a backup.
-    None when there is neither a level nor an anchor."""
+    None when there is neither a level nor an anchor.
+    basis "median": the same weeks on our median (healthy), as the rule was tested (research_qbros.py: the
+    level is own_model's projection, graded on MAE); the per-week number week_value.card_weeks shows."""
     import qb_proj as QP
     gsis = U.id_map.get(p["id"])
     team = nflverse_team(p.get("team")) if p.get("team") else None
     if not gsis or not team:
         return None
-    mean = lambda x: x.get("mean", x["healthy"])  # noqa: E731
+    mean = (lambda x: x["healthy"]) if basis == "median" else (lambda x: x.get("mean", x["healthy"]))  # noqa: E731
     byes = {w for w in range(wk, LAST_REG_WEEK + 1) if (team, w) not in ctx.cur.games}
     anchor = (wk + 1, mean(nxt)) if nxt and wk + 1 <= LAST_REG_WEEK and (wk + 1) not in byes else None
     if not m and not anchor:
@@ -1683,6 +1693,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         warnings.append(f"Return timelines unavailable ({type(e).__name__}: {e})")
     next_doubt_mix(ctx, inp, wk, now_, ret, warnings)   # next week's rows, by the mate's ros.p_back
     absence_flags = {}
+    import start_sit as SS
+    import week_value as WV
+    report_idx = SS.report_index(inp)
     for p in players:
         m_now = ctx.matrix_values.get(p["id"])
         # This week's numbers: before kickoff for a game under way or over; later weeks use what we know now.
@@ -1708,6 +1721,18 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             flag = waivers.card_flag(p["ros"])
             if flag:
                 absence_flags[p["id"]] = flag     # after the injury flag (rule 4, below)
+        # Each later week on This week's basis (owner, 14 Dec 2026): median x chance, the number Start/Sit shows
+        # for the same player and week (week_value.card_weeks). Future lineups shows and picks on it; sums
+        # (ros.weekly, each week's total) keep the mean. Before the bye `continue`, as ros.
+        if p.get("team"):
+            try:
+                sp_ = inp.sleeper_players.get(p["id"], {})
+                st_ = SS.listing(inp, p["id"], sp_, nflverse_team(sp_.get("team") or p["team"]), report_idx)[0]
+                shown = WV.card_weeks(ctx, p["id"], sp_, wk, p.get("ros"), st_)
+                if shown:
+                    p["weeks_shown"] = shown
+            except Exception as e:  # noqa: BLE001  (Future lineups then reads the card's own weeks)
+                warnings.append(f"Later weeks' numbers unavailable for {p['name']} ({type(e).__name__})")
         if not m or p["bye"]:
             continue
         p["vol_pts"] = p["exp_pts"]
@@ -2150,7 +2175,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         import coming
         board["coming"] = coming.coming_block(board)
     except Exception as e:  # noqa: BLE001
-        warnings.append(f"Coming weeks unavailable ({type(e).__name__}: {e})")
+        warnings.append(f"Future weeks unavailable ({type(e).__name__}: {e})")
     cap_flags(board.get("players"))      # the cap is a rule for every flag, whoever wrote its words
     stamp_in_doubt(board.get("players"))  # the page and the suggestions read the flag; the planner asks the same rule
     # Future weeks (scripts/future.py): the lineup I'd set each coming week and what to do about it.

@@ -2352,7 +2352,7 @@ def def_outcomes(kd: dict, steps: list[dict]) -> list[dict]:
     return out
 
 
-def kdef_ros_live(ctx: Ctx, pid: str, weekly: dict, wk: int) -> dict:
+def kdef_ros_live(ctx: Ctx, pid: str, weekly: dict, wk: int, basis: str = "mean") -> dict:
     """A K/DEF's rest of season as the board publishes it, the same for mine and a free agent
     (the K/DEF twin of Ctx.skill_ros_live), so a switch or a spare is judged like for like:
       every week   our K/DEF model's weeks (kdef.py, from wk) x k, the matrix's view of him over
@@ -2360,7 +2360,9 @@ def kdef_ros_live(ctx: Ctx, pid: str, weekly: dict, wk: int) -> dict:
                    next week's row (ctx.next_values), so his later weeks don't lose k for the bye
                    week and jump (he was scaled a week earlier and is again a week later)
       next week    our matrix on that week's game (ctx.next_values), when it has him
-    Byes stay empty. The same steps model.build_board applies to my rostered K/DEF."""
+    Byes stay empty. The same steps model.build_board applies to my rostered K/DEF.
+    basis "median": next week is the matrix's healthy number (what Start/Sit shows); the weeks after are
+    the K/DEF model's as they are (week_value.card_weeks)."""
     from matrix import scale
     m = (getattr(ctx, "matrix_values", None) or {}).get(pid)
     nv = (getattr(ctx, "next_values", None) or {}).get(pid)
@@ -2371,7 +2373,7 @@ def kdef_ros_live(ctx: Ctx, pid: str, weekly: dict, wk: int) -> dict:
         weekly = {w: (None if v is None else round(v * k, 1)) for w, v in weekly.items()}
     direct = bool(nv) and weekly.get(wk + 1) is not None
     if direct:
-        weekly[wk + 1] = round(nv.get("mean", nv["healthy"]), 1)
+        weekly[wk + 1] = round(nv["healthy"] if basis == "median" else nv.get("mean", nv["healthy"]), 1)
     return {**ctx.ros(weekly), "weekly": weekly, "next_direct": direct}
 
 

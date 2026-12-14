@@ -1167,6 +1167,16 @@ class Page(unittest.TestCase):
         self.ss_breaks("lines not aligned", lambda h: h.replace('`<div aria-hidden="true">&nbsp;</div>`).join("")', '"").join("")'))
         self.ss_breaks("green on colour only", lambda h: h.replace('<span class="ss-tag">Start</span>', '<span class="ss-tag"></span>'))
 
+    def test_future_weeks_name_breaks(self):
+        """Owner, 14 Dec 2026 ("I want coming weeks name changed to future weeks"): the old name shown anywhere, or
+        #/future-weeks not opening the view, fails the smoke test."""
+        old = self.ss_breaks("old name in More", lambda h: h.replace("<b>Future weeks</b>", "<b>Coming weeks</b>", 1))
+        self.assertIn("Future weeks", old.stderr)
+        note = self.ss_breaks("old name in a note", lambda h: h.replace('note("Future weeks", "For each week', 'note("Coming weeks", "For each week', 1))
+        self.assertIn("Coming weeks", note.stderr)
+        alias = self.ss_breaks("no #/future-weeks", lambda h: h.replace('const HASH_ALIAS = { "future-weeks": "coming" };', "const HASH_ALIAS = {};", 1))
+        self.assertIn("#/future-weeks", alias.stderr)
+
     def test_start_sit_next_game_breaks(self):
         """Owner, 14 Dec 2026 ("These matchups have passed already ... This should never happen"): each break fails the
         smoke test: a game that ended after the build kept as the matchup (the page's clock ignored), a later week's

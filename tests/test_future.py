@@ -253,7 +253,11 @@ class WeekKeys(unittest.TestCase):
                 ros = P[q["id"]].get("ros") or {}
                 v = F.DL.if_plays(ros).get(wk["week"])        # if he plays: never the delivered week
                 if q["out"] is None:
-                    self.assertEqual(q["proj"], round(v, 1), (q["name"], wk["week"]))
+                    # the week's total sums the card's week (the mean); the row shows and is picked on the
+                    # shown week (week_value: median x chance, This week's basis), where the card has one
+                    self.assertEqual(q["mean"], round(v, 1), (q["name"], wk["week"]))
+                    s = (P[q["id"]].get("weeks_shown") or {}).get(wk["week"])
+                    self.assertEqual(q["proj"], s["v"] if s else round(v, 1), (q["name"], wk["week"]))
                     checked += 1
                 elif q["out"] == "no projection":
                     self.assertIsNone(v, (q["name"], wk["week"]))        # truly none

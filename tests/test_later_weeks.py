@@ -178,6 +178,19 @@ class NextWeekWithoutOurModel(unittest.TestCase):
         self.assertEqual(r["weekly"][13], 12.5)                     # later weeks: what we know now
         self.assertEqual(c.skill_ros_live({"team": "DEN"}, "p", 12)["weekly"][12], 13.0)   # his game hasn't started
 
+    def test_median_basis(self):
+        """basis "median" (week_value.card_weeks, owner 14 Dec 2026: This week's basis): the same weeks on our
+        median, healthy and the neutral game's median; k stays the mean's. Without a neutral median, next week's
+        holds (later_value with no neutral)."""
+        c = self.ctx({"p": {"healthy": 11.0, "mean": 11.5}})
+        c.matrix_values["p"]["neutral_med"] = 11.4
+        r = c.skill_ros_live({}, "p", 12, basis="median")
+        self.assertEqual(r["weekly"], {12: 12.0, 13: 11.0, 14: 11.2, 15: None, 16: 11.2, 17: 11.2})
+        self.assertEqual(r["k"], 1.3)
+        del c.matrix_values["p"]["neutral_med"]
+        self.assertEqual(c.skill_ros_live({}, "p", 12, basis="median")["weekly"][14], 11.0)
+        self.assertEqual(c.skill_ros_live({}, "p", 12)["weekly"][14], 11.8)           # the mean's weeks unchanged
+
 
 if __name__ == "__main__":
     unittest.main()

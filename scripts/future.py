@@ -5,7 +5,10 @@ the future weeks lineup and the data suggestions. That will obviously update whe
 week's data is pulled into our calcs, but add a future view."
 
 For every week after the current one, to the end of the fantasy season:
-- each rostered player's projection that week: his rest-of-season weekly value (board players[].ros.weekly:
+- each rostered player's projection that week on This week's basis (owner, 14 Dec 2026): the median if he
+  plays x his chance that week (players[].weeks_shown, week_value.card_weeks), the number Start/Sit shows for
+  the same player and week; the lineup is picked on it. Each week's total sums the mean (the card's weeks
+  below, CLAUDE.md "Median, not mean"). Without a shown week, his rest-of-season weekly value (board players[].ros.weekly:
   the volume, K and DEF models, and for QBs model.qb_ros: his level now x how the QB component model rates
   that week's opponent and game), else the trade model's weekly value (trades.engine), 0 on a bye or a long
   absence (IR, PUP, suspended). A week his card prices for a chance of being back (ros.p_back, already in
@@ -73,7 +76,32 @@ def _num(x) -> float | None:
 
 
 def week_projection(p: dict, w: int, engine: dict, bye: bool = False) -> tuple[float, str | None]:
-    """(points, why he's out or None) for player p in week w.
+    """(points, why he's out or None) for player p in week w, on This week's basis (owner, 14 Dec 2026):
+    his card's shown week (players[].weeks_shown, week_value.card_weeks: the median if he plays x his chance that week,
+    the number Start/Sit shows for the same player and week), else the card's own week (week_mean).
+    The reasons (IR, a reserve list, a bye, coming.week_absence) are week_mean's."""
+    v, why = week_mean(p, w, engine, bye)
+    if _no_game(p, w, bye):
+        return v, why                                       # IR, a reserve list, a bye: no game for him
+    s = wk_get(p.get("weeks_shown"), w)
+    if isinstance(s, dict) and _num(s.get("v")) is not None:
+        return float(s["v"]), (None if why == "no projection" else why)
+    return v, why
+
+
+def _no_game(p: dict, w: int, bye: bool) -> str | None:
+    """Why he has no game for me in week w whatever his number: a reserve list, my IR slot, a bye."""
+    st = (p.get("injury") or {}).get("status")
+    if AV.is_long_term(st) or p.get("slot") == "IR" or p.get("on_ir"):
+        return AV.reason(st) if AV.is_long_term(st) else "IR"
+    if wk_in((p.get("ros") or {}).get("byes"), w) or bye:
+        return "bye"
+    return None
+
+
+def week_mean(p: dict, w: int, engine: dict, bye: bool = False) -> tuple[float, str | None]:
+    """(points, why he's out or None) for player p in week w on the card's own weeks: the mean, for sums
+    (each future week's total, CLAUDE.md "Median, not mean").
 
     Source order: his rest-of-season week (ros.weekly), then the trade model's week (engine); "no
     projection" only when neither has one. Weeks are read through weekkeys, so the in-memory board
@@ -85,11 +113,9 @@ def week_projection(p: dict, w: int, engine: dict, bye: bool = False) -> tuple[f
     bye: the board's bye grid says his team doesn't play (a card with no weeks of its own, read from
     the trades engine, never starts on his bye: Coming weeks counts him out that week)."""
     ros = p.get("ros") or {}
-    st = (p.get("injury") or {}).get("status")
-    if AV.is_long_term(st) or p.get("slot") == "IR" or p.get("on_ir"):
-        return 0.0, AV.reason(st) if AV.is_long_term(st) else "IR"
-    if wk_in(ros.get("byes"), w) or bye:
-        return 0.0, "bye"
+    no = _no_game(p, w, bye)
+    if no:
+        return 0.0, no
     # A later week's lineup is chosen on "if he plays" numbers (delivery.if_plays): the delivery factor
     # (ros.delivery) is for totals, gains and bids. An absence-priced card has only its priced weeks.
     weekly = DL.if_plays(ros)
@@ -115,10 +141,13 @@ def split_reason(why: str | None) -> tuple[str | None, str | None]:
 
 
 def healthy_number(p: dict, w: int, pts: float) -> float | None:
-    """A player in doubt's number for week w if he plays: his priced week (chance x value) over the
-    chance he is back by it (ros.p_back). Display only (owner, 3 Dec 2026: "Show healthy number with
-    asterisk"): the row shows it, the lineup and the week's total stay on the priced number. None when
-    the card has no chance for that week, so the row keeps the priced number."""
+    """A player in doubt's number for week w if he plays: his shown week's (weeks_shown h, the median if he
+    plays: week_value), else his priced week (chance x value) over the chance he is back by it (ros.p_back).
+    Display only (owner, 3 Dec 2026: "Show healthy number with asterisk"): the row shows it, the lineup stays
+    on the priced number. None when the card has no chance for that week, so the row keeps the priced number."""
+    s = wk_get(p.get("weeks_shown"), w)
+    if isinstance(s, dict) and _num(s.get("h")) is not None and _num(s.get("pp")) is not None and s["pp"] > 0:
+        return round(float(s["h"]), 1)
     pb = _num(wk_get((p.get("ros") or {}).get("p_back"), w))
     if pb is None or not 0 < pb <= 1 or not pts:
         return None
@@ -146,10 +175,15 @@ def week_lineup(board: dict, w: int, slots: list[str], ctx: dict | None = None) 
     for p in board.get("players") or []:
         if not p.get("id"):
             continue
-        pts, why = week_projection(p, w, ctx["engine"], (p["id"], w) in ctx["on_bye"])
+        bye = (p["id"], w) in ctx["on_bye"]
+        pts, why = week_projection(p, w, ctx["engine"], bye)
         out, doubt = split_reason(why)
+        # proj: the shown number (This week's basis), what the lineup is picked on; mean: the card's week,
+        # what the week's total sums (CLAUDE.md "Median, not mean").
+        mv, mwhy = week_mean(p, w, ctx["engine"], bye)
         pool.append({"id": p["id"], "name": p.get("name"), "pos": p.get("pos"), "team": p.get("team"),
-                     "proj": round(pts, 1), "out": out, "opp": ctx["opp"].get((p["id"], w))})
+                     "proj": round(pts, 1), "mean": round(pts if mwhy == "no projection" else mv, 1),
+                     "out": out, "opp": ctx["opp"].get((p["id"], w))})
         if doubt:
             pool[-1]["doubt"] = doubt
             h = healthy_number(p, w, pts)
@@ -157,7 +191,21 @@ def week_lineup(board: dict, w: int, slots: list[str], ctx: dict | None = None) 
                 pool[-1]["healthy"] = h           # display only: the lineup is still chosen on proj
                 # The chance behind it (ros.p_back for that week), for the row's asterisk in words
                 # (owner, 4 Dec 2026: "We need an asterisk explainer in the dropdown for each player").
-                pool[-1]["chance"] = round(_num(wk_get(p["ros"]["p_back"], w)), 2)
+                s = wk_get(p.get("weeks_shown"), w)
+                c = s.get("pp") if isinstance(s, dict) and s.get("pp") else wk_get(p["ros"]["p_back"], w)
+                pool[-1]["chance"] = round(_num(c), 2)
+        elif not out:
+            # Priced by our model's chance of playing (a Questionable player next week, week_value.chance) with
+            # no absence reason: the row says so, as one in doubt does, so a number under his healthy one
+            # never shows without its chance (owner, 3 Dec 2026: "Show healthy number with asterisk").
+            s = wk_get(p.get("weeks_shown"), w)
+            pp = _num(s.get("pp")) if isinstance(s, dict) else None
+            st = (p.get("injury") or {}).get("status")
+            listed = bool(st) and not AV.is_healthy(st)
+            if pp is not None and 0 < pp < 1 and _num(s.get("h")) is not None and (listed or pp < 0.5):
+                from model import to_play
+                pool[-1].update(doubt=f"{st if listed else 'In doubt'}: {to_play(pp, w)}",
+                                healthy=round(float(s["h"]), 1), chance=round(pp, 2))
         sc = sched_cell(board.get("sched"), p.get("team"), p.get("pos"), w)   # display only
         if sc:
             pool[-1]["sched"] = sc
@@ -298,7 +346,8 @@ def future_block(board: dict) -> dict | None:
         mu = _matchup(board, w)
         bn, ir = split_ir(board, bench)
         weeks.append({"week": w, "playoff": bool(mu and mu.get("playoff")) or w >= 15,
-                      "total": round(sum(l["proj"] for l in lineup), 1), "lineup": lineup, "bench": bn, "ir": ir,
+                      # the week's total sums the mean (CLAUDE.md "Median, not mean"); the rows show proj
+                      "total": round(sum(l.get("mean", l["proj"]) for l in lineup), 1), "lineup": lineup, "bench": bn, "ir": ir,
                       "matchup": mu,
                       "suggestions": suggestions(w, lineup, bench, now_ids, mu, targets)})
     if not weeks:

@@ -49,6 +49,7 @@ from datetime import datetime, timezone
 import gameclock as GC
 import lineup as LU
 import status as AV
+import week_value as WV
 from sources import iso, nflverse_team
 from weekkeys import wk_get
 
@@ -102,6 +103,11 @@ def _listing(inp, pid: str, sp: dict, team, report: dict) -> tuple:
     st = AV.more_serious(AV.more_serious(sp.get("injury_status") or None, rep),
                          sp.get("status") if AV.SEVERITY[AV.category(sp.get("status"))] >= 3 else None)
     return st, sp.get("injury_body_part") or None
+
+
+# Public names for the card's weeks (model.build_board -> week_value.card_weeks): the same listing Start/Sit reads.
+report_index = _report_index
+listing = _listing
 
 
 def _pregame(inp, pid: str) -> dict | None:
@@ -228,7 +234,7 @@ def _pback_reader(ctx, inp, wn: int):
 
 
 def _next_fields(pid: str, sp: dict, pos: str, team, wn: int, has_game: bool, nvals: dict, st,
-                 reserve: set, range_fn, pback) -> dict:
+                 reserve: set, range_fn, pback, next_h=None) -> dict:
     """The row's fields for his game in week wn (next week): v, h, pp, r, rp, x, d, why, st. The
     number is our model's for that game (ctx.next_values), healthy x the chance for that week: the
     absence rule's chance he is back (pback) where it priced him, else the model's p_play."""
@@ -245,7 +251,6 @@ def _next_fields(pid: str, sp: dict, pos: str, team, wn: int, has_game: bool, nv
     m = nvals.get(pid)
     if not m or m.get("healthy") is None:
         return {"v": None, "x": 1, "why": "no projection yet"}
-    h = round(float(m["healthy"]), 1)
     mean = round(float(m.get("mean", m["healthy"])), 1)
     pb = None
     if st and not AV.is_healthy(st):
@@ -253,16 +258,10 @@ def _next_fields(pid: str, sp: dict, pos: str, team, wn: int, has_game: bool, nv
             pb = pback(pid, sp)
         except Exception:  # noqa: BLE001  (the model's chance stands)
             pb = None
-    pp = pb if pb is not None else m.get("p_play", 1.0)
-    pp = 1.0 if pp is None else float(pp)
-    if AV.is_long_term(st):
-        pp = 0.0                                          # reserve list, not with the team: every coming week 0
-    out = {}
-    if pp <= coming.SURE_OUT:
-        v, pp = 0.0, 0.0
-        out["why"] = "ruled out"
-    else:
-        v = round(h * pp, 1)
+    # The one per-week number (week_value: Future lineups reads the same): median x chance, 0 when ruled out.
+    healthy = next_h(pid, sp, m, st) if next_h else m["healthy"]     # week_value.next_healthy: the card's too
+    v, h, pp, ruled_out = WV.number(healthy, WV.chance(pb, m.get("p_play", 1.0), st))
+    out = {"why": "ruled out"} if ruled_out else {}
     out.update(v=v, h=h, pp=round(pp, 3))
     if v or pp:
         try:
@@ -305,6 +304,7 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
     nvals = getattr(ctx, "next_values", None) or {}
     if pback is None:
         pback = _pback_reader(ctx, inp, wn)
+    next_h = lambda pid, sp, m, st: WV.next_healthy(ctx, pid, sp, wk, m, st)  # noqa: E731
     under_way = any(GC.kicked_off(g.get("kickoff"), now) for g in games.values())
     values = getattr(ctx, "matrix_values", None) or {}
     pregame = getattr(ctx, "pregame_values", None) or {}
@@ -348,8 +348,11 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
                                 **_team_context(ctx, inp, wn, team, gn, sched_n, now)}
         # His game this week is over (or he's on bye and the week is under way): the matchup is next week's.
         moved = GC.game_over(ko, now) if g else (under_way and bool(team))
-        st, body = (None, None) if locked and not moved else _listing(inp, pid, sp, team, report)
-        nxt = _next_fields(pid, sp, pos, team, wn, gn is not None, nvals, st, reserve, range_fn, pback)
+        lst = _listing(inp, pid, sp, team, report)
+        st, body = (None, None) if locked and not moved else lst
+        # Next week reads his listing even while this week's game is under way (as his card's weeks do:
+        # week_value.card_weeks), so the absence rule prices it the same way in both views.
+        nxt = _next_fields(pid, sp, pos, team, wn, gn is not None, nvals, lst[0], reserve, range_fn, pback, next_h)
         if moved:
             try:
                 u = _usage(ctx, pid, sp, pos, inp.season)

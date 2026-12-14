@@ -1424,13 +1424,16 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
         switched = bool(switch.get(r["pos"])) and om_v is not None
         # Our own model on a neutral game (no lines, an average opponent), mean scale: the other half
         # of an RB/WR/TE's weeks after next (scripts/later_weeks.py, reports/research_later_weeks.md).
-        neutral = None
+        # Its median (nv_, the number own_model shows) is kept beside it as "neutral_med": the later weeks of
+        # Future lineups on This week's basis (week_value.card_weeks; owner, 14 Dec 2026).
+        neutral = neutral_med = None
         if own_models is not None and om_v is not None and r["pos"] in later_weeks.POSITIONS:
             try:
                 nv_, nc_ = own_models.predict(later_weeks.neutral_row(r))
                 neutral = None if nv_ is None else own_models.mean_for(later_weeks.neutral_row(r), nv_, nc_)
+                neutral_med = nv_
             except Exception:  # noqa: BLE001  (later weeks then hold next week's value)
-                neutral = None
+                neutral = neutral_med = None
         if switched:
             # Scored rolling-origin without the TE script layer, so it doesn't apply. The QB-downgrade
             # layer (TE's side too) is inside own_model.predict for RB/WR/TE (own_model.QB_LAYER_POS).
@@ -1463,6 +1466,7 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
             "mean": round(mean_v, 2),   # before the median offset: for sums
             "own": None if own is None else round(own, 2),
             "neutral": None if neutral is None else round(neutral, 2),
+            "neutral_med": None if neutral is None or neutral_med is None else round(max(neutral_med, 0.0), 2),
             "sleeper": None if r.get("sleeper") is None else round(r["sleeper"], 2),
             "base": base_value(r), "factors": sorted(contrib, key=lambda c: -abs(c["points"])),
             "intercept": intercept, "design": design_note(design), "status": r.get("status"),
