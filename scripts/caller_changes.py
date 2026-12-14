@@ -80,6 +80,20 @@ def fetch(f) -> dict:
     return {"rows": rows, "fetched_at": info.get("fetched_at"), "source_updated_at": info.get("source_updated_at")}
 
 
+def gather(f, season: int, signals: dict | None, warnings: list) -> dict | None:
+    """build_board.gather's step: the list (fetch) and its dated copy in this build's signals (record). A failure
+    appends one line to `warnings` and returns None: no alert, and the build carries on."""
+    try:
+        lst = fetch(f)
+        rec = record(lst, season)
+        if rec and signals is not None:
+            signals["callers"] = rec
+        return lst
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"Play-caller list unavailable ({type(e).__name__}); no New play caller alert")
+        return None
+
+
 def season_list(rows, season: int) -> dict:
     """{team: {week: {"opc", "hc", "dpc"}}} of a season's regular-season rows (weeks 1-18), names as listed."""
     out: dict = defaultdict(dict)
@@ -143,7 +157,8 @@ def team_state(calls: dict, sched: dict, week: int, kind: str = "opc") -> dict |
 def shares(player_weeks, team: str, season: int, pre: list, post: list, snaps=None) -> dict:
     """The team's receivers' target shares before -> after (RB/WR/TE targets of the team's), from nflverse weekly
     rows of the played weeks given. {"rows": [{gsis, name, pos, before, before_last4, after, games_after}],
-    "teammate_out": [{gsis, name, pos, before, missed: [weeks]}]}. Empty rows before a game is played."""
+    "teammate_out": [{gsis, name, pos, before, missed: [weeks]}]}. Before a game is played under the new one,
+    `after` is None (the page shows shares once one is)."""
     pre_s, post_s = set(pre), set(post)
     last4 = set(sorted(pre)[-4:])
     tg = {"pre": defaultdict(float), "post": defaultdict(float), "l4": defaultdict(float)}
@@ -180,15 +195,14 @@ def shares(player_weeks, team: str, season: int, pre: list, post: list, snaps=No
             except ValueError:
                 pass
     out, mates = [], []
-    if post and tot["post"]:
-        for g, (name, pos) in who.items():
-            b, a = sh("pre", g), sh("post", g)
-            if not (b or a):
-                continue
-            out.append({"gsis": g, "name": name, "pos": pos, "before": b, "before_last4": sh("l4", g), "after": a,
-                        "games_after": len(seen[g] & post_s)})
-        out.sort(key=lambda x: -max(x["before"] or 0, x["after"] or 0))
-        out = out[:MAX_SHARE_ROWS]
+    for g, (name, pos) in who.items():
+        b, a = sh("pre", g), sh("post", g)
+        if not (b or a):
+            continue
+        out.append({"gsis": g, "name": name, "pos": pos, "before": b, "before_last4": sh("l4", g), "after": a,
+                    "games_after": len(seen[g] & post_s)})
+    out.sort(key=lambda x: -max(x["before"] or 0, x["after"] or 0))
+    out = out[:MAX_SHARE_ROWS]    # the team's main receivers (the free agents come from them too)
     if post:
         for g, (name, pos) in who.items():
             b = sh("pre", g)
@@ -236,7 +250,7 @@ def league_rows(lst: dict | None, schedule, player_weeks, season: int, week: int
         for x in sh["rows"] + sh["teammate_out"]:
             x["player_id"] = (sleeper_ids or {}).get(x["gsis"])
         fa = []
-        for x in sh["rows"]:
+        for x in sh["rows"]:       # every main receiver, before or after (an announced change has no "after" yet)
             sid = x["player_id"]
             sp = (sleeper_players or {}).get(sid) if sid else None
             if sid and sp and sid not in rostered and nfl_team(sp.get("team")) == team:
@@ -251,7 +265,7 @@ def league_rows(lst: dict | None, schedule, player_weeks, season: int, week: int
         out.append({
             "team": team, "role": role, "old": lead["old"], "new": lead["new"], "games": lead["games"],
             "first_week": lead["first_week"], "coming_week": lead["coming_week"], "changes": changes,
-            "shares": sh["rows"], "teammate_out": sh["teammate_out"], "teammate_out_text": mates,
+            "shares": sh["rows"] if lead["games"] else [], "teammate_out": sh["teammate_out"], "teammate_out_text": mates,
             "free_agents": fa, "fetched_at": lst.get("fetched_at"), "source_updated_at": lst.get("source_updated_at"),
             "history": HISTORY, "text": text, "note": note_for(role, lead["new"], lead["games"]),
         })
