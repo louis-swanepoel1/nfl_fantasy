@@ -7,6 +7,7 @@ Offline: the Fetcher reads the cache only (the clock inside sources is frozen at
 any network call raises). Per row (index into own_model_eval.augmented_rows):
   T, C      the team's projected targets and carries (ctx.tm.project); mf the matchup factor; ppt, ppc his points a
             target and a carry; share, cshare the served shares (model.role); exp the volume model's points
+  rpos      the position model.role read (nflverse's, from his games): the WR/TE season blend follows it
   win       the role window as served: [share, carry_share, weight] most recent first (4 healthy games, 4-3-2-1,
             noisy games x NOISE_WEIGHT, last season's fill x 0.5)
   sea       this season's healthy games, most recent first: [share, carry_share, noise weight, week]
@@ -139,6 +140,7 @@ def main():
         sea = [g for g in r["games"] if g["healthy"] and g["season"] == s]
         out[i] = {"T": round(proj.get("tgt") or 0.0, 4), "C": round(proj.get("car") or 0.0, 4),
                   "mf": round(x.get("matchup", 1.0), 5), "ppt": round(prof["ppt"], 5), "ppc": round(prof["ppc"], 5),
+                  "rpos": next((g["row"].get("position") for g in r["games"] if g.get("row")), None),
                   "share": round(r["share"], 6), "cshare": round(r["carry_share"], 6), "exp": round(x["exp_pts"], 4),
                   "win": [[round(g["share"], 5), round(g["carry_share"], 5), round(k, 4), g["season"] == s]
                           for g, k in zip(r["window"], r["weights"])],

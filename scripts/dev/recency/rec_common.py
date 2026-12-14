@@ -71,7 +71,7 @@ def lastn(e, n, k):
 def served(e, pos):
     """The served (target share, carry share), recomputed: must equal the dump's to rounding."""
     R, Rc, S, Sc, n = parts(e)
-    b = LIVE_BLEND[pos]
+    b = LIVE_BLEND.get(e.get("rpos"), 0.0)       # model.role blends by nflverse's position, not the row's
     return ((1 - b) * R + b * S if (n and b > 0) else R), Rc
 
 

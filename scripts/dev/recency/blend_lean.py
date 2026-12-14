@@ -169,6 +169,28 @@ def main():
                 "top24": {x: r["top24"].get(x) for x in ("n", "pct", "z")},
                 "subsets": {x: {y: d.get(y) for y in ("n", "pct", "z")} for x, d in sub.items()},
                 "two_se": r["two_se"], "sound": r["sound"], "b_last": None if b is None else np.round(b, 4).tolist()}
+        # the split in plain terms (ex post, descriptive): number = a + c x [season + k x (recent - season)], fitted
+        # once for the actual points and once for the served number on the same rows (4+ season games). k is the
+        # share of the weight on the recent window: the served k against the k the actual points ask for.
+        print("recent share k (season + k x (recent - season)): actual points vs the served number, 4+ season games")
+        ng = np.nan_to_num(C2.col(M, "p_games_s_n"))
+        for stn in ("pts", "xfp"):
+            sv = C2.col(M, STATS[stn] + "_s")
+            for w in ("l1", "h2", "l4"):
+                rv = C2.col(M, f"{STATS[stn]}_{w}")
+                for sn, mm in (("4+ games", ng >= 4), ("4-7", (ng >= 4) & (ng <= 7)), ("8+", ng >= 8)):
+                    kk = k & mm & ~np.isnan(sv) & ~np.isnan(rv)
+                    X = np.column_stack([np.ones(kk.sum()), sv[kk], rv[kk] - sv[kk]])
+                    out = {}
+                    for tag, tgt in (("actual", M.y), ("served", base)):
+                        b, se = C2.ols_cl(X, tgt[kk], M.cluster[kk])
+                        out[tag] = (float(b[2] / b[1]), float(b[1]), float(b[2]), float(se[2]))
+                    d, sed = C2.ols_cl(X, (M.y - base)[kk], M.cluster[kk])
+                    res[pos].setdefault("split", {})[f"{stn}_{w}|{sn}"] = {
+                        "n": int(kk.sum()), "k_actual": out["actual"][0], "k_served": out["served"][0],
+                        "resid_slope": float(d[2]), "resid_se": float(sed[2])}
+                    print(f"  {stn}_{w:2s} {sn:8s} n {int(kk.sum()):5d}  k actual {out['actual'][0]:+.2f}  k served "
+                          f"{out['served'][0]:+.2f}  leftover slope on (recent - season) {d[2]:+.3f} +- {sed[2]:.3f}")
         # ex post: the error curve on a fixed grid, all rows and by state (a diagnostic, never a verdict)
         print("ex post curve, % of MAE gained by served + lam x gap (xfp_h2 | pts_h2 | usage_h2):")
         for gn in (PRIMARY, "pts_h2", f"{USAGE[pos]}_h2", "xfp_l1", "xfp_l4"):
