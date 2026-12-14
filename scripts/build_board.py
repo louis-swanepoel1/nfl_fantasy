@@ -238,6 +238,16 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
             warnings.append(f"Prediction ledger unreadable ({type(e).__name__})")
         import features
         inputs.signals = features.live_signals(f, players=inputs.sleeper_players, season=season, week=wk)
+        # The play-caller list (scripts/caller_changes.py): the New play caller alert and its dated copy in the
+        # ledger's signals. Fetched at most once a day into its own cache folder; a failure only warns.
+        try:
+            import caller_changes as CCH
+            inputs.callers = CCH.fetch(f)
+            rec = CCH.record(inputs.callers, season)
+            if rec:
+                inputs.signals["callers"] = rec
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Play-caller list unavailable ({type(e).__name__}); no New play caller alert")
         try:
             inputs.matchups = f.sleeper(f"/league/{league_id}/matchups/{wk}")
             playoff_matchups(inputs, f, league_id)
@@ -332,13 +342,13 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
 
 
 def write_signals(path: Path, board: dict, signals: dict | None) -> None:
-    """data/signals.json: this build's live ECR, trending adds and Sleeper news state (not committed;
-    the ledger step reads it)."""
+    """data/signals.json: this build's live ECR, trending adds, Sleeper news state and the play-caller list's
+    dated copy (caller_changes.record) (not committed; the ledger step reads it)."""
     s = signals or {}
-    if not (s.get("ecr") or s.get("trending") or s.get("news") or s.get("news_text")):
+    if not (s.get("ecr") or s.get("trending") or s.get("news") or s.get("news_text") or s.get("callers")):
         return
     keep = ("experts_date", "experts_fetched_at", "ecr", "trending", "trending_fetched_at", "news", "news_fetched_at",
-            "news_text")
+            "news_text", "callers")
     path.write_text(json.dumps({"season": board.get("season"), "week": board.get("week"),
                                 **{k: s.get(k) for k in keep}}, separators=(",", ":")))
 

@@ -92,6 +92,7 @@ class Inputs:
     id_map: dict = field(default_factory=dict)     # Sleeper id -> gsis id
     matrix: object | None = None                   # matrix.Universe: enables the decision matrix
     signals: dict = field(default_factory=dict)    # live-only: Sleeper trending adds, news; ranks for the ledger only
+    callers: dict | None = None                    # the play-caller list (caller_changes.fetch): the display-only alert
     wrap: dict | None = None                       # weekly wrap of the last finished week (wrap.py)
     matchups: list | None = None                   # Sleeper /matchups/{week}: every roster's starters
     team_names: dict = field(default_factory=dict) # roster_id -> team name
@@ -1953,6 +1954,32 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                                  live_changes=live_ch, kickoffs=kos, now_iso=iso(now_))
         except Exception as e:  # noqa: BLE001
             warnings.append(f"QB-change alert unavailable ({type(e).__name__}: {e})")
+    # New play caller (scripts/caller_changes.py; display only, reports/research_coach_change.md): a team whose
+    # offensive play caller or head coach for its coming game isn't its first game's, 5 or fewer games in. The
+    # league-wide part runs once per build (shared); each board adds its own players and the card note.
+    caller_changes = []
+    if inp.callers:
+        try:
+            import caller_changes as CCH
+            import suggestions as SG
+
+            def _league_callers():
+                gs = {}
+                for sid, g in (inp.id_map or {}).items():
+                    gs.setdefault(g, sid)
+                for sid, sp in (inp.sleeper_players or {}).items():
+                    if sp.get("gsis_id"):
+                        gs.setdefault(sp["gsis_id"].strip(), sid)
+                rostered = {pid for r in (inp.rosters or (inp.waiver or {}).get("rosters") or [])
+                            for pid in (r.get("players") or [])}
+                return CCH.league_rows(inp.callers, inp.schedule, inp.player_weeks, inp.season, wk, snaps=inp.snaps,
+                                       sleeper_ids=gs, sleeper_players=inp.sleeper_players, rostered=rostered,
+                                       nfl_team=nflverse_team)
+            caller_changes = CCH.rows(shared(ctx, ("caller_changes", wk), _league_callers), players)
+            built = {"generated_at": iso(now_)}
+            CCH.annotate(players, (wv or {}).get("spikes"), caller_changes, played=lambda p: SG.played(p, built))
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"New play caller alert unavailable ({type(e).__name__}: {e})")
     if wv:
         wv.pop("_fa_pool", None)
         wv.pop("_fa_gain", None)
@@ -1983,6 +2010,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         "byes": byes,
         "waivers": wv,
         "qb_changes": qb_changes,
+        "caller_changes": caller_changes,
         "wrap": inp.wrap,
         "warnings": warnings,
     }
