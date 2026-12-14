@@ -41,7 +41,10 @@ import common2 as C2  # noqa: E402
 
 MAT, WF = ROOT / ".cache" / "blend" / "mat", ROOT / ".cache" / "blend" / "wf"
 # variant -> (spec by position, champ_grid family, champ_grid variant name or None when the champion is unchanged)
+G = ("gate", 0.75, 4)
 VARIANTS = {
+    # the candidate (model.SEASON_SHARE_POS + RB, SEASON_SHARE_MIN_GAMES 4); registered before it was fitted
+    "gate": ({"WR": G, "TE": G, "RB": G}, "gate", "gate 0.75 from 4, targets, RB+WR+TE"),
     "recent_only": ({"WR": ("blend", 0.0), "TE": ("blend", 0.0)}, "blend", "wrte blend 0"),
     "half": ({"WR": ("blend", 0.5), "TE": ("blend", 0.5)}, "blend", "wrte blend 0.5"),
     "season_only": ({"WR": ("blend", 1.0), "TE": ("blend", 1.0)}, "blend", "wrte blend 1"),

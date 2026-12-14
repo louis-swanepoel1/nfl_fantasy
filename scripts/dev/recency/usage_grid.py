@@ -13,6 +13,9 @@ Grids (registered before scoring, 14 Dec 2026):
   blend b     (1-b) recent + b season; b in 0, 0.25, 0.4, 0.5, 0.6, 0.75, 1   (served: WR/TE targets 0.75, RB 0)
   hl h        this season's games, weight 0.5^(games back / h); h in 1, 2, 3, 4, 6, 8   (4+ season games)
   last n      the last n season games, equal weights; n in 1, 2, 3, 6
+  gate b from m   the recent window alone until m healthy season games, then (1-b) recent + b season; m in 3, 4, 5
+              and b in 0.5, 0.75, 0.9, 1. Registered after the first tables (the adaptive "k by games" result),
+              before these were scored: PRIMARY "gate 0.75 from 4" (today's WR/TE weight, gated; new at RB).
   adaptive    season + k x (recent - season), k fitted walk-forward (least squares on earlier rows) by state:
               one k; k by games played (1-3, 4-7, 8+); k by gap size (|recent - season| top fifth of earlier rows
               or not); k by games x gap; and k by event (teammate out, QB change, returner)
@@ -33,6 +36,7 @@ import own_model_eval as OE  # noqa: E402
 import own_views as OV  # noqa: E402
 
 T = list(range(2021, 2027))
+GATES = [(b, m) for m in (3, 4, 5) for b in (0.5, 0.75, 0.9, 1.0)]
 MIN_FIT = 500
 
 
@@ -101,6 +105,9 @@ def build():
         for m in (1, 2, 3, 6):
             t, c = RC.shares(e, r["pos"], ("last_tc", m))
             out[f"last {m}|t"].append(t), out[f"last {m}|c"].append(c)
+        for b, m in GATES:
+            t, c = RC.shares(e, r["pos"], ("gate_tc", b, m))
+            out[f"gate {b:g} from {m}|t"].append(t), out[f"gate {b:g} from {m}|c"].append(c)
     return {k: np.array(v) for k, v in out.items()}
 
 
@@ -150,7 +157,8 @@ def main():
             label = f"{pos} {'target' if kind == 't' else 'carry'} share"
             eb = np.abs(base - y)
             cands = {}
-            for nm in [f"blend {b:g}" for b in RC.BLENDS] + [f"hl {h}" for h in RC.HLS] + [f"last {k}" for k in (1, 2, 3, 6)]:
+            for nm in [f"blend {b:g}" for b in RC.BLENDS] + [f"hl {h}" for h in RC.HLS] + [f"last {k}" for k in (1, 2, 3, 6)] + [
+                    f"gate {b:g} from {m}" for b, m in GATES]:
                 cands[nm] = A[f"{nm}|{kind}"]
 
             def gcell(tr):

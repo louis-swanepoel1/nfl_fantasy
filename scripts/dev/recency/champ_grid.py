@@ -19,9 +19,12 @@ Families (registered before scoring, 14 Dec 2026; the primary of each is named, 
            season's games; 4+: as served) PRIMARY; RB targets hl 8 from 4 games; and the data-driven lean: an extra
            input vol_gap = points under the recent window minus points under the season share, alone and split by
            early / big gap / teammate out / QB change, so the ridge fits the weight each week.
+  gate     the usage grid's candidate (registered after it, before this family was walked): the target share is
+           the recent window alone until 4 healthy season games, then 0.25 window + 0.75 season, at RB, WR and TE
+           (today: WR/TE blend from the first game, RB never). PRIMARY "gate 0.75 from 4, targets, RB+WR+TE".
   qb       QB (served by own_model itself): EW points at half-lives 1-4 added, or in place of the last-4 mean
-           (`recent`); the last two games; the season level. PRIMARY "qb: recent -> ewp2". qb_proj's own windows
-           (season weights 1 / 0.5 / 0.25, no in-season decay) are read in qb_hl.py.
+           (`recent`); the last two games; the season level. PRIMARY "qb: recent -> ewp2". qb_proj's own in-season
+           decay was tested before (reports/qb_passing.md: half-lives 8 and 16, 0.00% and -0.08%).
   form     own_model's own form inputs (own_model_exp fam_form, fam_form2): EW points, targets and carries at
            half-lives 1-4 added; the season level replaced by them; EW usage in the availability shares.
 """
@@ -165,6 +168,15 @@ def fam_form(L):
         L.run(f"form: EW usage in shares hl {h}", override=X.refields(R, usage_hl=h))
 
 
+def fam_gate(L):
+    L.run("control (no change)")
+    L.run("gate 0.75 from 4, targets, RB+WR+TE", lambda p: ("gate", 0.75, 4))
+    L.run("gate 0.75 from 4, WR+TE only", only(("WR", "TE"), ("gate", 0.75, 4)), positions=("WR", "TE"))
+    L.run("gate 0.75 from 3, targets, RB+WR+TE", lambda p: ("gate", 0.75, 3))
+    L.run("gate 0.5 from 4, targets, RB+WR+TE", lambda p: ("gate", 0.5, 4))
+    L.run("gate 0.9 from 4, targets, RB+WR+TE", lambda p: ("gate", 0.9, 4))
+
+
 def fam_qb(L):
     q = ("QB",)
     for h in OM.FORM_HL:
@@ -178,7 +190,7 @@ def fam_qb(L):
     L.run("qb: drop recent", names_fn=lambda p: [n for n in OM.FEATURES[p] if n != "recent"], positions=q)
 
 
-FAMS = {"qb": fam_qb, "blend": fam_blend, "rb": fam_rb, "hl": fam_hl, "adapt": fam_adapt, "form": fam_form}
+FAMS = {"gate": fam_gate, "qb": fam_qb, "blend": fam_blend, "rb": fam_rb, "hl": fam_hl, "adapt": fam_adapt, "form": fam_form}
 
 
 def main():

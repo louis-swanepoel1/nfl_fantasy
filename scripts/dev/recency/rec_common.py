@@ -81,6 +81,7 @@ def shares(e, pos, spec):
       ("blend_tc", b)         targets and carries both
       ("hl", h) / ("hl_tc", h)   EW half-life h over the season's games (MIN_SEASON games, else served)
       ("last", n) / ("last_tc", n)  the last n season games
+      ("gate", b, m) / ("gate_tc", b, m)   the window alone until m healthy season games, then (1-b) recent + b season
       ("mix", b, kind, x)     (1-b) x [recent defined by kind/x: "hl" or "last"] + b x season, targets
       ("mix_tc", b, kind, x)  ... targets and carries
     """
@@ -95,6 +96,12 @@ def shares(e, pos, spec):
             ts = (1 - b) * R + b * S
             if tc:
                 cs = (1 - b) * Rc + b * Sc
+        return ts, cs
+    if kind == "gate":                  # the season weight only from spec[2] healthy season games; before: the window
+        b, m = spec[1], spec[2]
+        ts = (1 - b) * R + b * S if n >= m else R
+        if tc:
+            cs = (1 - b) * Rc + b * Sc if n >= m else Rc
         return ts, cs
     if n < MIN_SEASON:
         return ts, cs
