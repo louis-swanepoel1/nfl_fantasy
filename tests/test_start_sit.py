@@ -482,6 +482,76 @@ class NextGame(unittest.TestCase):
                 self.test_final_game_moves_to_next_week()
 
 
+class SameBasisAsFuture(unittest.TestCase):
+    """Owner, 14 Dec 2026 ("This week's basis. Sounds like we should update future weeks"): Start/Sit's next-week
+    number and Future lineups' for the same player and week are the same number, median x chance (week_value),
+    a Questionable and an Out player included. Sums (each week's total) keep the mean."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.board = build()
+
+    def check(self, b):
+        ss = b["start_sit"]
+        wn = ss["wn"]
+        rows = {r["id"]: r for r in ss["rows"]}
+        fw = next(w for w in b["future"]["weeks"] if w["week"] == wn)
+        seen = {}
+        for q in fw["lineup"] + fw["bench"] + fw["ir"]:
+            if not q["id"] or q["out"]:
+                continue
+            r = rows[q["id"]]
+            n = r if r.get("wk") == wn else r.get("nx") or {}
+            self.assertIsNotNone(n.get("v"), q["name"])
+            self.assertEqual(q["proj"], n["v"], q["name"])
+            if q.get("healthy") is not None:
+                self.assertEqual(q["healthy"], n["h"], q["name"])
+            seen[q["id"]] = n
+        return seen, fw
+
+    def test_same_next_week_number(self):
+        seen, _ = self.check(self.board)
+        self.assertGreaterEqual(len(seen), 8)
+        self.assertEqual(seen["6"]["pp"], 0.75)                    # Questionable: the model's chance next week
+        self.assertLess(seen["9"]["pp"], 0.5)                      # Out: the absence rule's chance he is back
+        self.assertEqual(seen["9"]["v"], round(seen["9"]["h"] * seen["9"]["pp"], 1))
+
+    def test_total_sums_the_mean(self):
+        _, fw = self.check(self.board)
+        self.assertEqual(fw["total"], round(sum(l.get("mean", l["proj"]) for l in fw["lineup"]), 1))
+        self.assertNotEqual(fw["total"], round(sum(l["proj"] for l in fw["lineup"]), 1))   # the fixture's mean is h + 0.6
+        P = {p["id"]: p for p in self.board["players"]}
+        import delivery as DL
+        for l in fw["lineup"]:
+            w = (DL.if_plays(P[l["id"]].get("ros") or {}) or {}).get(fw["week"]) if l["id"] else None
+            if w is not None:
+                self.assertEqual(l["mean"], round(w, 1), l["name"])        # the card's mean week, unchanged
+
+    def test_deliberate_break_fails(self):
+        """Future lineups back on the card's mean weeks (no shared per-week number) fails the check."""
+        import week_value as WV
+        with mock.patch.object(WV, "card_weeks", lambda *a, **k: {}):
+            b = build()
+        with self.assertRaises(AssertionError):
+            self.check(b)
+
+
+class WeekValue(unittest.TestCase):
+    """week_value: the one per-week number (median x chance) and its chance rule."""
+
+    def test_chance(self):
+        import week_value as WV
+        self.assertEqual(WV.chance(0.3, 0.9, "Out"), 0.3)            # listed and priced: the absence rule's
+        self.assertEqual(WV.chance(0.3, 0.9, None), 0.9)             # not listed: the model's
+        self.assertEqual(WV.chance(None, None, "Questionable"), 1.0)
+        self.assertEqual(WV.chance(0.8, 0.9, "IR"), 0.0)             # a reserve list: 0 every coming week
+
+    def test_number(self):
+        import week_value as WV
+        self.assertEqual(WV.number(11.04, 0.46), (5.1, 11.0, 0.46, False))
+        self.assertEqual(WV.number(11.0, 0.001), (0.0, 11.0, 0.0, True))
+
+
 class SoftFailure(unittest.TestCase):
     def test_a_failure_warns_and_leaves_the_section_out(self):
         inp, board = inputs(), {}
