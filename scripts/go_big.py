@@ -259,7 +259,7 @@ def basis_text(pr: dict | None, pos: str, shown: str = "") -> str | None:
         return None
     g = GROUP[pos]
     what = "the week they first ranked as starters" if pr["basis"] == "first" else "a week our model rated them starters"
-    txt = f"Price from {pr['n']} {GROUP_WORDS[g].lower()} claimed here in {what}"
+    txt = f"Price from {pr['n']} {'RBs' if g == 'RB' else 'receivers'} claimed here in {what}"
     import re
     if f"${pr['median']}" not in re.findall(r"\$\d+", shown):
         txt += f": half went for ${pr['median']} or less"

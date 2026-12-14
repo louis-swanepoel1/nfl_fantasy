@@ -706,7 +706,7 @@ class Page(unittest.TestCase):
              "their next 4 games 60% of the time; 23% became season-long starters.", "risk": "About 4 in 10 lose the role within a month.",
              "starts_for_me": True, "free": False, "price": {"median": 20, "bid": 37, "chase": 50, "n": 40, "basis": "first"},
              "bid": 37, "chase": 50, "bid_text": "Bid $37; $50 if others chase",
-             "basis": "Price from 40 rbs claimed here in the week they first ranked as starters: half went for $20 or less.",
+             "basis": "Price from 40 RBs claimed here in the week they first ranked as starters: half went for $20 or less.",
              "drop": (t.get("drop") or {}).get("name"), "kickoff_utc": None},
             {"player_id": "gb-other", "name": "Second Receiver", "pos": "WR", "team": "MIA", "rank": 30,
              "why": "Our numbers have him WR30 this week", "rate": "Receivers like this held a starter's workload in 3 of "

@@ -2477,25 +2477,31 @@ def go_big_rows(ctx: Ctx, inp, cands: list[dict], rows: list[dict], my_left: flo
             "mates": c.get("mates_out"), "availability": c.get("availability"),
             "spikes": [t["text"] for t in spikes.triggers(c) if t["code"] in ("snap", "usage")]} for c in cands]
     by_id = {str(r["player_id"]): r for r in rows}
+    pending = {}   # pid -> the raised importance block (None: his bid stands); applied once find has returned
 
     def bid_of(pid: str, price_bid: int) -> int | None:
         """His Best adds bid after the Go big rule: raised to the price (bid_value.go_big_bid) when he starts
         for me now and is worth $1+ to my goals; a bid already at or over it stands; else None."""
-        r = by_id[pid]
-        imp = r.get("importance") or {}
+        imp = by_id[pid].get("importance") or {}
         new = bid_value.go_big_bid(imp, price_bid, my_left)
+        if new:
+            pending[pid] = new
+            return new["suggested"]
+        if imp.get("verdict") in ("free agent", "skip") or (imp.get("value_dollars") or 0) < 1:
+            return None
+        pending[pid] = None
+        return int(imp.get("suggested") or 0)
+    out = go_big.find(fas, vals, counts, earlier, inp.season, prices, my_left, by_id, bid_of)
+    # Only now are the rows changed, so a failure inside find leaves every bid as it was (the warning's promise).
+    # r["go_big"]: the band carries this row's bid, so Best adds shows "Go big" in its place (one number once)
+    for pid, new in pending.items():
+        r = by_id[pid]
         if new:
             r["importance"] = new
             if r.get("bid") is not None:
                 r["bid"]["suggested"] = new["suggested"]
-            r["go_big"] = True
-            return new["suggested"]
-        if imp.get("verdict") in ("free agent", "skip") or (imp.get("value_dollars") or 0) < 1:
-            return None
         r["go_big"] = True
-        return int(imp.get("suggested") or 0)
-    # r["go_big"]: the band carries this row's bid, so Best adds shows "Go big" in its place (one number once)
-    return go_big.find(fas, vals, counts, earlier, inp.season, prices, my_left, by_id, bid_of)
+    return out
 
 
 def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dict:

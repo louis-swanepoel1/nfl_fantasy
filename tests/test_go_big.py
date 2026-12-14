@@ -159,6 +159,7 @@ class Price(unittest.TestCase):
         same = {**pr, "median": 37}
         self.assertNotIn("half went", G.basis_text(same, "RB", "Bid $37; $50 if others chase"))
         self.assertIn("half went for $20", G.basis_text(pr, "RB", "Bid $37; $50 if others chase"))
+        self.assertIn("RBs claimed here", G.basis_text(pr, "RB", ""))                     # not "rbs"
 
     def test_find_without_bid_of_caps_a_starter_now_row(self):
         counts = G.starter_counts(LEAGUE, 12)
