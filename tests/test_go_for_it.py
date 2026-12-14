@@ -95,6 +95,9 @@ class Trigger(unittest.TestCase):
         self.assertEqual(G.reason("RB", 9, games2, [], ["Snap share 80% last game, up from 25%"]),
                          "Snap share 80% last game, up from 25%")
         self.assertEqual(G.reason("WR", 30, [], []), "Our numbers have him WR30 this week")
+        # his game this week has kicked off: the rank names its week, never "this week" (owner, 14 Dec 2026)
+        self.assertEqual(G.reason("WR", 30, [], [], None, 14, True), "Our numbers had him WR30 for Week 14")
+        self.assertEqual(G.reason("WR", 30, [], [], None, 14, False), "Our numbers have him WR30 this week")
 
 
 def claim(season, leg, pid, bid, processed=None):
@@ -193,7 +196,7 @@ class Bids(unittest.TestCase):
 class Wiring(unittest.TestCase):
     """waivers.go_for_it_rows on a stub board: the band's rows, and only the Go for it starter-now row's bid moves."""
 
-    def run_rows(self, history_prices=PRICES, faab=200.0):
+    def run_rows(self, history_prices=PRICES, faab=200.0, kickoff=None):
         import waivers
         vals = pool("RB", 30) + pool("WR", 40)
         mv = {pid: {"value": v} for pid, _, v in vals}
@@ -202,7 +205,8 @@ class Wiring(unittest.TestCase):
         inp = SimpleNamespace(league={"roster_positions": LEAGUE}, waiver={"history": []}, sleeper_players=sps,
                               season=2026, week=14, warnings=[])
         cands = [{"id": p, "name": f"Player {p}", "pos": pos, "team": "MIA", "games": [], "mates_out": [],
-                  "availability": {"status": "waivers"}} for p, pos in (("RB5", "RB"), ("RB8", "RB"), ("WR40", "WR"))]
+                  "availability": {"status": "waivers"}, "week": 14, "kickoff_utc": kickoff}
+                 for p, pos in (("RB5", "RB"), ("RB8", "RB"), ("WR40", "WR"))]
         rows = [{"player_id": "RB5", "importance": imp(), "bid": {"suggested": 7}, "drop": {"name": "D1"}},
                 {"player_id": "RB8", "importance": imp("starter soon", 4), "bid": {"suggested": 4}},
                 {"player_id": "WR40", "importance": imp(), "bid": {"suggested": 7}},
@@ -225,6 +229,25 @@ class Wiring(unittest.TestCase):
         out, rows = self.run_rows({"RB": None, "WR/TE": None})
         self.assertIsNone(out[0]["bid"])
         self.assertEqual(rows["RB5"]["bid"]["suggested"], 7)
+
+    def test_the_rank_names_the_week_once_his_game_kicked_off(self):
+        """Owner, 14 Dec 2026: a game under way or over is never "this week". Before kickoff the rank says this week
+        and carries the words for after it (why_after, week_ko: the page's clock); after it, the week by name.
+        Break: a played game still reads "this week"."""
+        from datetime import datetime, timedelta, timezone
+        z = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        now = datetime.now(timezone.utc)
+        out, _ = self.run_rows(kickoff=z(now + timedelta(hours=3)))
+        self.assertEqual(out[0]["why"], "Our numbers have him RB5 this week")
+        self.assertEqual(out[0]["why_after"], "Our numbers had him RB5 for Week 14")
+        self.assertEqual(out[0]["week_ko"], z(now + timedelta(hours=3)))
+        for ago in (1, 30):                                   # under way, and final
+            out, _ = self.run_rows(kickoff=z(now - timedelta(hours=ago)))
+            self.assertEqual(out[0]["why"], "Our numbers had him RB5 for Week 14", ago)
+            self.assertNotIn("why_after", out[0])
+        out, _ = self.run_rows()                              # no kickoff known: as before, nothing for the page
+        self.assertEqual(out[0]["why"], "Our numbers have him RB5 this week")
+        self.assertNotIn("why_after", out[0])
 
     def test_each_team_its_own_faab(self):
         out, rows = self.run_rows(faab=12.0)

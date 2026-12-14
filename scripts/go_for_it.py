@@ -453,9 +453,11 @@ def all_in_text(rec: dict | None, faab_left: float, bid: int | None = None, show
 # Words
 # ---------------------------------------------------------------------------
 def reason(pos: str, rank: int, games: list[dict] | None, mates: list[dict] | None,
-           spike_texts: list[str] | None = None) -> str:
+           spike_texts: list[str] | None = None, week: int | None = None, kicked: bool = False) -> str:
     """Why he's flagged, in words: a key teammate out, his first starter's workload, a snap or usage
-    step-up (spikes.triggers' words), else our model's rank."""
+    step-up (spikes.triggers' words), else our model's rank. The rank is this week's number: once his
+    game this week has kicked off (kicked) it names the week ("for Week 14"), never "this week" for a
+    game that is under way or over (owner, 14 Dec 2026: no view shows a played game as to come)."""
     key = [m for m in mates or [] if not m.get("doubt") and (m.get("share") or 0) >= KEY_SHARE.get(pos, 1)]
     if key:
         m = max(key, key=lambda x: x.get("share") or 0)
@@ -468,6 +470,8 @@ def reason(pos: str, rank: int, games: list[dict] | None, mates: list[dict] | No
         return "First starter's workload of his season"
     if spike_texts:
         return spike_texts[0]
+    if kicked and week is not None:
+        return f"Our numbers had him {pos}{rank} for Week {week}"
     return f"Our numbers have him {pos}{rank} this week"
 
 
@@ -560,9 +564,12 @@ def find(free_agents: list[dict], week_values: list[tuple], counts: dict[str, fl
         heir = heir_text(heir_max) if heir_mate(pos, fa.get("mates")) else None
         basis = basis_text(pr, pos, " ".join(x for x in (words, heir) if x), rookie)
         shown = " ".join(x for x in (words, heir, basis) if x)
+        why = reason(pos, rk[pid], fa.get("games"), fa.get("mates"), fa.get("spikes"), fa.get("week"), fa.get("played"))
+        # The words once his game kicks off, for a page read after the build (index.html goForItBand, the page's clock)
+        after = reason(pos, rk[pid], fa.get("games"), fa.get("mates"), fa.get("spikes"), fa.get("week"), True)
         out.append({
             "player_id": pid, "name": fa.get("name"), "pos": pos, "team": fa.get("team"), "rank": rk[pid],
-            "why": reason(pos, rk[pid], fa.get("games"), fa.get("mates"), fa.get("spikes")),
+            "why": why, **({"why_after": after, "week_ko": fa.get("week_ko")} if after != why and fa.get("week_ko") else {}),
             "rate": rate_text(pos), "risk": LOSE_ROLE, "starts_for_me": starts, "free": free,
             "price": pr, "bid": bid, "chase": chase, "bid_text": words, "basis": basis,
             "rookie": rookie, "mark": ROOKIE_MARK if rookie else None, "upside": ROOKIE_TEXT if rookie else None,

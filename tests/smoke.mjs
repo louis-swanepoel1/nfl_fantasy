@@ -364,6 +364,17 @@ async function firstScreen(F) {
 // exactly one half green with "Start" (the other "Sit"), or none: equal, no number, ruled out loses, no shared slot.
 // expect.startSit = {"pairs": [{"a": id, "b": id, "win": "a"|"b"|null, "notes": [...], "aText": [...], "bText": [...]}]}
 const isNum0 = x => typeof x === "number" && isFinite(x);
+// Each row is the player's next game still to play (owner, 14 Dec 2026: "These matchups have passed already ... This
+// should never happen"). A row whose game this week is over (the build moved it: wk; or it ended after the build: a
+// kickoff after generated_at and 4 hours gone, or a kicked-off row 4 hours on) must never show that game as the matchup.
+const SS_GAME_MS = 4 * 3600e3;
+function ssOver(S, R) {
+  if (R.wk != null) return R.wk !== S.week;
+  const g = (S.g || {})[R.t], ko = g && Date.parse(g.ko), built = Date.parse(board.generated_at);
+  return !!g && isFinite(ko) && ko + SS_GAME_MS <= Date.now() && (!!R.lk || !(ko <= built));
+}
+const ssMatch = op => !op ? "" : String(op).startsWith("@") ? String(op) : "vs " + op;
+const ssEffV = (S, R) => R.wk == null && ssOver(S, R) ? (R.nx ? R.nx.v : null) : R.v;
 async function startSitFlow(page, scheme, hasTrades) {
   const tag = `${scheme}/startsit`, S = board.start_sit, X = expect.startSit || {};
   const sideways = async where => {
@@ -437,6 +448,17 @@ async function startSitFlow(page, scheme, hasTrades) {
     const pos = await page.$$eval("#ssp .ssp-r .pos", e => e.map(b => b.textContent));
     if (!pos.length || pos.some(x => x !== wr.p)) fail.push(`${tag}/chooser: the ${wr.p} chip shows ${[...new Set(pos)].join(",")}`);
   }
+  // The chooser never offers a game that is over as the matchup; a later week's game says its week.
+  for (const R of rows.filter(r => ssOver(S, r)).slice(0, 12)) {
+    await page.fill("#ssp-q", R.n);
+    await page.click('#ssp-c [data-pos="All"]');
+    const m = await page.$eval(`#ssp .ssp-r[data-id="${String(R.id).replace(/"/g, "")}"] .meta`, e => e.textContent).catch(() => null);
+    if (m == null) { fail.push(`${tag}/chooser: ${R.n} isn't offered`); continue; }
+    const old = ssMatch(((S.g || {})[R.t] || {}).op), nxt = ssMatch(((S.gn || {})[R.t] || {}).op);
+    if (old && old !== nxt && m.includes(old)) fail.push(`${tag}/chooser: ${R.n} is offered against ${old}, a game that is over ("${m.trim()}")`);
+    if ((S.gn || {})[R.t] && !m.includes(`Week ${S.wn}`)) fail.push(`${tag}/chooser: ${R.n}'s next game doesn't say Week ${S.wn} ("${m.trim()}")`);
+  }
+  await page.fill("#ssp-q", "");
   await page.keyboard.press("Escape");
   if (await page.isVisible("#ssp")) fail.push(`${tag}: Escape doesn't close the chooser`);
   await empty("after closing");
@@ -475,18 +497,26 @@ async function startSitFlow(page, scheme, hasTrades) {
     // No kickoff date or time in a half (owner, 14 Dec 2026): the game's context is the script, total, weather and usage.
     for (const [R, H] of [[A, ha], [B, hb]]) {
       if (/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b|\b\d{1,2}:\d{2}\b|SAST|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/.test(H.t)) fail.push(`${tag}/${lbl}: ${R.n}'s half shows a kickoff date or time (${H.t})`);
-      const g = (S.g || {})[R.t] || {};
-      if (R.v != null && isNum0(g.spr) && !(await page.$(`#startsit .ss-half[data-id="${String(R.id)}"] .ss-ctx`))) fail.push(`${tag}/${lbl}: ${R.n}'s half has no context block`);
+      const g = ((ssOver(S, R) ? S.gn : S.g) || {})[R.t] || {};
+      if (ssEffV(S, R) != null && isNum0(g.spr) && !(await page.$(`#startsit .ss-half[data-id="${String(R.id)}"] .ss-ctx`))) fail.push(`${tag}/${lbl}: ${R.n}'s half has no context block`);
     }
     const nl = await page.$$eval("#startsit .ss-half.filled", e => e.map(h => h.querySelectorAll(".ss-ctx > div").length));
     if (nl.length === 2 && nl[0] && nl[1] && nl[0] !== nl[1]) fail.push(`${tag}/${lbl}: the halves' context lines don't line up (${nl.join(" v ")})`);
     const ys = await page.$$eval("#startsit .ss-half.filled .ss-ctx", e => e.map(c => Math.round(c.getBoundingClientRect().top)));
     if (ys.length === 2 && Math.abs(ys[0] - ys[1]) > 1) fail.push(`${tag}/${lbl}: the context blocks start at different heights (${ys.join(" v ")})`);
-    // Each number once: a half's own number shows one time.
-    for (const [R, H] of [[A, ha], [B, hb]]) if (typeof R.v === "number" && !R.lk && !R.why) {
-      const k = (H.t.match(new RegExp(`(?<![\\d.])${R.v.toFixed(1).replace(".", "\\.")}(?![\\d.])`, "g")) || []).length;
-      if (k !== 1) fail.push(`${tag}/${lbl}: ${R.n}'s number ${R.v.toFixed(1)} shows ${k} times`);
+    // Each number once: a half's own number shows one time (his next game's, when this week's is over).
+    for (const [R, H] of [[A, ha], [B, hb]]) { const v = ssEffV(S, R); if (typeof v === "number" && !R.lk && !R.why) {
+      const k = (H.t.match(new RegExp(`(?<![\\d.])${v.toFixed(1).replace(".", "\\.")}(?![\\d.])`, "g")) || []).length;
+      if (k !== 1) fail.push(`${tag}/${lbl}: ${R.n}'s number ${v.toFixed(1)} shows ${k} times`);
+    } }
+    // A game that is over is never the matchup in a half; his next game says its week; two weeks say so in one line.
+    for (const [R, H] of [[A, ha], [B, hb]]) if (ssOver(S, R)) {
+      const old = ssMatch(((S.g || {})[R.t] || {}).op), nxt = ssMatch(((S.gn || {})[R.t] || {}).op);
+      if (old && old !== nxt && H.t.includes(old)) fail.push(`${tag}/${lbl}: ${R.n}'s half shows ${old}, a game that is over`);
+      if ((S.gn || {})[R.t] && !H.t.includes(`Week ${S.wn}`)) fail.push(`${tag}/${lbl}: ${R.n}'s half doesn't say Week ${S.wn}`);
+      if (/Final|Game on/.test(H.t)) fail.push(`${tag}/${lbl}: ${R.n}'s half shows this week's game state`);
     }
+    if (ssOver(S, A) !== ssOver(S, B) && [A, B].every(R => ssEffV(S, R) != null) && !vt.includes("Different weeks")) fail.push(`${tag}/${lbl}: two weeks compared with no "Different weeks" line`);
     await small(lbl, "#startsit button");
     await sideways(lbl);
     const all = await page.textContent("#startsit");
@@ -657,6 +687,15 @@ try {
         if (NOW.bracket === "losers" && NOW.stakes !== "place" && !/loser/.test(lab || "")) fail.push(`${scheme}/week: a toilet-bowl label doesn't say the loser moves on`);
       }
       if (view === "week" && NOW && NOW.state === "tbd" && !(await page.$("#week #no-game"))) fail.push(`${scheme}/week: a game that isn't set yet has no card saying so`);
+      // "Each week on its own" follows the page's one clock (owner, 14 Dec 2026): this week's row is gone once the week is
+      // over, and says it is under way while it is (its odds are as of the last update, never "to come").
+      if (view === "league" && board.league_odds && isNum0(board.week)) {
+        const st = await page.evaluate(b => matchStates(b).now, board);
+        const rows = await page.$$eval("#league details.fold .item", els => els.map(e => e.textContent.replace(/\s+/g, " ").trim()));
+        const mine = rows.filter(t => t.startsWith(`Week ${board.week} `));
+        if (st === "over" && mine.length) fail.push(`${scheme}/league: Each week on its own shows Week ${board.week}, which is over ("${mine[0].slice(0, 60)}")`);
+        if ((st === "live" || st === "decided") && mine.some(t => !t.includes("Under way"))) fail.push(`${scheme}/league: Week ${board.week} is under way but its row doesn't say so ("${mine[0].slice(0, 60)}")`);
+      }
       if (view === "league" && INBRACKET) {
         if (!(await page.$("#league #bracket-odds"))) fail.push(`${scheme}/league: no bracket odds card in the playoff weeks`);
         const heads = await page.$$eval("#league table.league th", els => els.map(e => e.textContent.trim()));
@@ -666,7 +705,9 @@ try {
         if (MY_ODDS && MY_ODDS.bracket === "losers" && !/Last place/.test(txt)) fail.push(`${scheme}/league: a toilet-bowl team's last-place odds aren't shown`);
         if (MY_ODDS && MY_ODDS.bracket) {
           const sw = (board.league_odds.playoff_swing || []).find(x => x.week === board.league_odds.week);
-          if (sw && sw.p_play && !(await page.$("#league #week-line"))) fail.push(`${scheme}/league: this week's win/lose line from playoff_swing is missing`);
+          const over = await page.evaluate(b => matchStates(b).now === "over", board);   // a game that is over has no win/lose line
+          if (sw && sw.p_play && !over && !(await page.$("#league #week-line"))) fail.push(`${scheme}/league: this week's win/lose line from playoff_swing is missing`);
+          if (over && (await page.$("#league #week-line"))) fail.push(`${scheme}/league: a win/lose line for Week ${board.week}, which is over`);
         }
         for (const t of board.league_odds.teams || []) if (t.bracket && !txt.includes(String(t.team).slice(0, 12))) { fail.push(`${scheme}/league: the bracket list is missing ${t.team}`); break; }
         // Never the same fact twice on one screen: the card's odds tile, its week line and its "settled" note are not

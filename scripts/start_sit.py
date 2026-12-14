@@ -25,6 +25,20 @@ Sleeper's projection never enters a row (m["sleeper"] is not read).
 The floor and ceiling are the lineup rows' range: sim.published_range on the same inputs
 (sim.matchup_block), or the range the ledger published before kickoff.
 
+Each player's next game still to play (owner, 14 Dec 2026: "These matchups have passed already ... This
+should never happen"): a game this week that is over is never offered as the matchup.
+- to come: this week's game and number (above);
+- under way: this week's, live (the number known before kickoff, points so far);
+- final, or on bye once the week is under way: his NEXT week's game. wk = next week, the opponent and
+  lines from gn[team] (the same readers, ctx.cur.lines(team, wk + 1)), and the number our own model
+  has for that game (ctx.next_values: the one Future lineups and Coming weeks start from, never worked
+  out a second way): healthy (the median) x his chance for that week, the absence rule's
+  (waivers.ros_priced -> ros.p_back, as coming.week_absence reads it) where it priced him, else the
+  model's p_play. wp = his points this week. Missing from next_values: no number, why "no projection
+  yet"; no next_values in the build at all (a fast build with no full build's copy): why says so.
+Every row still to come or under way also carries nx, the same next-week fields, so the page moves a
+game its own clock sees end after the build to the next week too (index.html ssEff).
+
 League-wide: computed once per build on the shared Ctx (model.shared) and attached to every
 league member's board. Standard library only.
 """
@@ -36,6 +50,7 @@ import gameclock as GC
 import lineup as LU
 import status as AV
 from sources import iso, nflverse_team
+from weekkeys import wk_get
 
 POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
 FA = "fa"              # the owner key of a free agent (as ledger_wide.FA)
@@ -192,10 +207,89 @@ def _usage(ctx, pid: str, sp: dict, pos: str, season: int):
     return u or None
 
 
-def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_fn=None) -> dict:
-    """The section: {"week", "slots", "ps", "g", "rows"}. See reports/start_sit_build.md for the keys.
+def _pback_reader(ctx, inp, wn: int):
+    """pid, sp -> the chance he is back by week wn from the absence rule (waivers.ros_priced's
+    ros.p_back, the card's, Future lineups' and Coming weeks' one reading), or None where the rule
+    didn't price him. Return timelines are made once per build (waivers.shared_returns)."""
+    import waivers
+    box = {}
+
+    def read(pid, sp):
+        if "ret" not in box:
+            try:
+                box["ret"] = waivers.shared_returns(ctx, inp)
+            except Exception:  # noqa: BLE001  (the curve by status still applies without it)
+                box["ret"] = None
+        ros = waivers.ros_priced(ctx, inp, pid, sp, box["ret"])
+        pb = (ros or {}).get("p_back")
+        x = wk_get(pb, wn) if pb else None
+        return None if x is None else float(x)
+    return read
+
+
+def _next_fields(pid: str, sp: dict, pos: str, team, wn: int, has_game: bool, nvals: dict, st,
+                 reserve: set, range_fn, pback) -> dict:
+    """The row's fields for his game in week wn (next week): v, h, pp, r, rp, x, d, why, st. The
+    number is our model's for that game (ctx.next_values), healthy x the chance for that week: the
+    absence rule's chance he is back (pback) where it priced him, else the model's p_play."""
+    import coming
+    import model
+    if wn > model.LAST_REG_WEEK:
+        return {"v": None, "x": 1, "why": "season over"}
+    if not team:
+        return {"v": None, "x": 1, "why": "no team"}
+    if not has_game:
+        return {"v": None, "x": 1, "why": "on bye"}
+    if not nvals:
+        return {"v": None, "x": 1, "why": f"Week {wn} projections aren't in this build"}
+    m = nvals.get(pid)
+    if not m or m.get("healthy") is None:
+        return {"v": None, "x": 1, "why": "no projection yet"}
+    h = round(float(m["healthy"]), 1)
+    mean = round(float(m.get("mean", m["healthy"])), 1)
+    pb = None
+    if st and not AV.is_healthy(st):
+        try:
+            pb = pback(pid, sp)
+        except Exception:  # noqa: BLE001  (the model's chance stands)
+            pb = None
+    pp = pb if pb is not None else m.get("p_play", 1.0)
+    pp = 1.0 if pp is None else float(pp)
+    if AV.is_long_term(st):
+        pp = 0.0                                          # reserve list, not with the team: every coming week 0
+    out = {}
+    if pp <= coming.SURE_OUT:
+        v, pp = 0.0, 0.0
+        out["why"] = "ruled out"
+    else:
+        v = round(h * pp, 1)
+    out.update(v=v, h=h, pp=round(pp, 3))
+    if v or pp:
+        try:
+            rng = range_fn(pos, mean, pp, v, h)
+        except Exception:  # noqa: BLE001
+            rng = None
+        r3 = _three(rng)
+        if r3:
+            out["r"] = r3
+        plays = _three((rng or {}).get("plays"))
+        if plays:
+            out["rp"] = plays
+    if pp < coming.P_BACK_AVAILABLE or pid in reserve:
+        out["x"] = 1                                      # the week's lineup wouldn't start him (coming.week_absence)
+    if AV.in_doubt(None, pp):
+        out["d"] = 1
+    if st and (AV.expected_out(st) or AV.is_long_term(st)):
+        out["st"] = AV.norm(st)                           # the reason for his chance; a leftover Questionable isn't one
+    return out
+
+
+def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_fn=None, pback=None) -> dict:
+    """The section: {"week", "slots", "ps", "g", "wn", "gn", "rows"}. See reports/start_sit_build.md and
+    reports/start_sit_next_game.md for the keys.
     week: the board's week (This week's: board["week"]); now: the board's clock (build_board's now_).
-    range_fn(pos, mean, p_play, shown, healthy) -> range dict (default sim.published_range)."""
+    range_fn(pos, mean, p_play, shown, healthy) -> range dict (default sim.published_range).
+    pback(pid, sp) -> the absence rule's chance he is back by next week, or None (default: waivers.ros_priced)."""
     import model
     if range_fn is None:
         import sim
@@ -206,6 +300,12 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
     wk = inp.week if week is None else week
     slots = LU.starting_slots((inp.league or {}).get("roster_positions"))
     games = {t: g for (t, w), g in ctx.cur.games.items() if w == wk}
+    wn = wk + 1
+    games_n = {t: g for (t, w), g in ctx.cur.games.items() if w == wn} if wn <= model.LAST_REG_WEEK else {}
+    nvals = getattr(ctx, "next_values", None) or {}
+    if pback is None:
+        pback = _pback_reader(ctx, inp, wn)
+    under_way = any(GC.kicked_off(g.get("kickoff"), now) for g in games.values())
     values = getattr(ctx, "matrix_values", None) or {}
     pregame = getattr(ctx, "pregame_values", None) or {}
     owner, reserve = _rostered(inp)
@@ -223,11 +323,13 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
     for pos in POSITIONS:
         ps[pos] = list(dict.fromkeys(s for s in slots if LU.can_start(pos, s)))
 
-    sched = {}
+    sched, sched_n = {}, {}
     for sg in getattr(inp, "schedule", None) or []:
-        if str(sg.get("season")) == str(getattr(inp, "season", "")) and str(sg.get("week")) == str(wk):
-            sched[sg.get("home_team")] = sched[sg.get("away_team")] = sg
-    out, games_out = [], {}
+        if str(sg.get("season")) == str(getattr(inp, "season", "")):
+            for w_, d_ in ((wk, sched), (wn, sched_n)):
+                if str(sg.get("week")) == str(w_):
+                    d_[sg.get("home_team")] = d_[sg.get("away_team")] = sg
+    out, games_out, games_next = [], {}, {}
     for pid in _candidates(inp, owner, values):
         sp = sps.get(pid) or {}
         pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
@@ -239,10 +341,43 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
         locked = GC.kicked_off(ko, now)                   # the same clock rule as This week (model.lock_played)
         rid = owner.get(pid, FA)
         row = {"id": pid, "n": model.player_name(pid, sp), "p": pos, "t": team, "o": rid}
+        gn = games_n.get(team)
+        if gn and team not in games_next:  # next week's game once per team (the section's "gn"), the same readers
+            kn = gn.get("kickoff")
+            games_next[team] = {"op": gn.get("opp"), "ko": iso(kn) if kn else None,
+                                **_team_context(ctx, inp, wn, team, gn, sched_n, now)}
+        # His game this week is over (or he's on bye and the week is under way): the matchup is next week's.
+        moved = GC.game_over(ko, now) if g else (under_way and bool(team))
+        st, body = (None, None) if locked and not moved else _listing(inp, pid, sp, team, report)
+        nxt = _next_fields(pid, sp, pos, team, wn, gn is not None, nvals, st, reserve, range_fn, pback)
+        if moved:
+            try:
+                u = _usage(ctx, pid, sp, pos, inp.season)
+            except Exception:  # noqa: BLE001
+                u = None
+            if u:
+                row.update(u)
+            if g:
+                pts = sleeper_pts.get(pid)
+                if pts is None and lines and scoring:
+                    import actuals
+                    pts = actuals.score(lines.get(pid) or {}, scoring)
+                if pts is not None:
+                    row["wp"] = round(float(pts), 2)      # his points this week: shown small, never as the matchup
+            row.update(nxt, wk=wn)
+            if body and "st" in row:
+                row["bp"] = body
+            out.append(row)
+            continue
         if g and team not in games_out:   # opponent and kickoff once per team (the section's "g")
             games_out[team] = {"op": g.get("opp"), "ko": iso(ko) if ko else None,
                                **_team_context(ctx, inp, wk, team, g, sched, now)}
-        st, body = (None, None) if locked else _listing(inp, pid, sp, team, report)
+        if body and "st" in nxt:
+            nxt["bp"] = body
+        if nxt.get("v") is not None:
+            # For the page's clock: this game may end after the build. Without a number the page says
+            # why from gn and nvx (on bye, no projection yet, not in this build), so nothing is kept.
+            row["nx"] = nxt
         try:
             u = _usage(ctx, pid, sp, pos, inp.season) if g else None
         except Exception:  # noqa: BLE001  (no usage rather than no row)
@@ -303,7 +438,10 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
     out.sort(key=lambda r: (order[r["p"]], r["v"] is None, -(r["v"] or 0.0), r["n"]))
     # No team names: another member's board never names the owner's team (CLAUDE.md, every member's
     # board); the page names a roster id from data/teams.json or the board it has.
-    return {"week": wk, "slots": slots, "ps": ps, "g": games_out, "rows": out}
+    sec = {"week": wk, "slots": slots, "ps": ps, "g": games_out, "wn": wn, "gn": games_next, "rows": out}
+    if not nvals and wn <= model.LAST_REG_WEEK:
+        sec["nvx"] = f"Week {wn} projections aren't in this build"   # a fast build with no full build's copy
+    return sec
 
 
 def attach(board: dict, ctx, inp, now=None) -> None:
