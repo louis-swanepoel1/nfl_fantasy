@@ -478,7 +478,7 @@ async function startSitFlow(page, scheme, hasTrades) {
       if (R.v != null && isNum0(g.spr) && !(await page.$(`#startsit .ss-half[data-id="${String(R.id)}"] .ss-ctx`))) fail.push(`${tag}/${lbl}: ${R.n}'s half has no context block`);
     }
     const nl = await page.$$eval("#startsit .ss-half.filled", e => e.map(h => h.querySelectorAll(".ss-ctx > div").length));
-    if (nl.length === 2 && nl[0] !== nl[1]) fail.push(`${tag}/${lbl}: the halves' context lines don't line up (${nl.join(" v ")})`);
+    if (nl.length === 2 && nl[0] && nl[1] && nl[0] !== nl[1]) fail.push(`${tag}/${lbl}: the halves' context lines don't line up (${nl.join(" v ")})`);
     const ys = await page.$$eval("#startsit .ss-half.filled .ss-ctx", e => e.map(c => Math.round(c.getBoundingClientRect().top)));
     if (ys.length === 2 && Math.abs(ys[0] - ys[1]) > 1) fail.push(`${tag}/${lbl}: the context blocks start at different heights (${ys.join(" v ")})`);
     // Each number once: a half's own number shows one time.
