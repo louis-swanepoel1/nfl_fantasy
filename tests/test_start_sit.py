@@ -51,6 +51,8 @@ FORECAST = None         # features._forecast's answer in build(): no network, no
 
 def build(inp=None):
     import blend_live as BL
+    import features
+    features._FORECASTS.clear()                      # the process-wide forecast cache: another suite's build may have filled it
     inp = inp or fixtures.league_inputs()
     d = tempfile.mkdtemp()
     inp.matrix = type("U", (), {"f": type("F", (), {"cache_dir": Path(d)})(), "id_map": {}})()
