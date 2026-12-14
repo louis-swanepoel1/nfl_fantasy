@@ -2959,7 +2959,7 @@ function ssDraw() {
   el.innerHTML = `<h2 class="sr">Start or sit, Week ${esc(S.week)}</h2>
     <div class="ss-grid">${half("a", A)}${half("b", B)}</div>
     ${v && v.notes.length ? `<div class="ss-verdict" role="status">${v.notes.map(t => `<div>${esc(t)}</div>`).join("")}</div>` : `<div class="ss-verdict" role="status" hidden></div>`}
-    <p class="meta" style="margin-top:var(--s3)">Week ${esc(S.week)}. Pick any two players: the one with the higher number is lit green. The number is our own: chance of playing times points if he plays.</p>`;
+    <p class="meta" style="margin-top:var(--s3)">Week ${esc(S.week)}. Pick any two players: the one with the higher number is lit green. The number is our own: his chance of playing times his healthy points.</p>`;
 }
 function ssOpen(side, opener) {
   SS.side = side; SS.opener = opener || null;

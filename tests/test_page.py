@@ -222,6 +222,49 @@ def live_wrap_block(week: int = 13) -> dict:
                                     "instead_of_name": "Some Bench", "instead_of_pts": None, "gain": None, "state": "live"}]}}
 
 
+def start_sit_block(week: int) -> dict:
+    """A Start/Sit section (scripts/start_sit.py schema) for the page tests: valued, tied, ruled-out, bye and
+    no-projection rows, a QB (no shared slot with a WR), a pair of kicked-off games, and an accented name."""
+    def R(i, n, p, t, v, **k):
+        d = {"id": i, "n": n, "p": p, "t": t, "o": "fa", "v": v}
+        d.update(k)
+        return d
+    return {
+        "week": week, "slots": ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF"],
+        "ps": {"QB": ["QB"], "RB": ["RB", "FLEX"], "WR": ["WR", "FLEX"], "TE": ["TE", "FLEX"], "K": ["K"], "DEF": ["DEF"]},
+        "g": {"AAA": {"op": "BBB", "ko": "2099-10-11T17:00:00Z"}, "BBB": {"op": "@AAA", "ko": "2099-10-11T17:00:00Z"},
+              "CCC": {"op": "DDD", "ko": "2020-10-11T17:00:00Z"}, "DDD": {"op": "@CCC", "ko": "2020-10-11T17:00:00Z"}},
+        "rows": [
+            R("1", "Amon-Ra St. Brown", "WR", "AAA", 14.2, h=14.2, pp=1, r=[6.1, 13.8, 24.0]),
+            R("2", "José Ramírez", "WR", "BBB", 11.4, d=1, pp=0.7, st="Questionable", bp="Hamstring", r=[0, 9, 20]),
+            R("3", "Tie Guy", "RB", "AAA", 11.4, r=[4, 10, 19]),
+            R("4", "Out Man", "TE", "AAA", 0, why="ruled out", x=1),
+            R("5", "No Proj", "TE", "BBB", None, why="no projection", x=1),
+            R("6", "Bye Man", "RB", "ZZZ", None, why="on bye", x=1),
+            R("7", "Pat Quarterback", "QB", "AAA", 18.0, r=[8, 17, 29]),
+            R("8", "Locked Lou", "WR", "CCC", 9.0, lk=1, gs="final", pts=12.3, r=[3, 8, 16]),
+            R("9", "Locked Max", "RB", "DDD", 7.0, lk=1, gs="final", pts=20.5, r=[2, 6, 14]),
+            R("10", "Low Wide", "WR", "BBB", 8.5, r=[2, 8, 15]),
+            R("11", "Another Out", "WR", "AAA", 0, why="ruled out", x=1),
+        ],
+    }
+
+
+SS_PAIRS = [
+    {"a": "1", "b": "2", "win": "a", "shot": "two", "aText": ["14.2"], "bText": ["70% to play", "Questionable (Hamstring)"], "notNotes": ["Too close"]},
+    {"a": "2", "b": "1", "win": "b", "notNotes": ["Too close"]},
+    {"a": "3", "b": "2", "win": None, "notes": ["Too close to call"]},
+    {"a": "4", "b": "3", "win": "b", "notes": ["Out Man is ruled out"]},
+    {"a": "5", "b": "1", "win": None, "notes": ["No projection for No Proj this week"]},
+    {"a": "6", "b": "1", "win": None, "notes": ["Bye Man is on bye"]},
+    {"a": "4", "b": "11", "win": None, "notes": ["Out Man is ruled out", "Another Out is ruled out"]},
+    {"a": "7", "b": "1", "win": "a", "notes": ["They can't fill the same slot in this league"]},
+    {"a": "10", "b": "1", "win": "b", "notNotes": ["They can't fill"]},
+    {"a": "8", "b": "9", "win": "a", "notes": ["Both games have started"], "aText": ["12.3 so far", "Final"], "bText": ["20.5 so far"]},
+]
+SS_EXPECT = {"startSit": {"pairs": SS_PAIRS}}
+
+
 class Page(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -942,6 +985,64 @@ class Page(unittest.TestCase):
             (Path(site) / "data" / "board.json").write_text(json.dumps(board))
             return subprocess.run(["node", str(ROOT / "tests" / "smoke.mjs"), site, label, json.dumps(expect or {})],
                                   cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+
+    # ---- Start/Sit tab (owner, 14 Dec 2026) and Trades in More ----
+    def ss_board(self, trades: bool = True, section: bool = True) -> dict:
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if trades:
+            b["trades"] = trades_block()
+        if section:
+            b["start_sit"] = start_sit_block(b["week"])
+        else:
+            b.pop("start_sit", None)
+        return b
+
+    def test_start_sit_flow(self):
+        """smoke.mjs startSitFlow: the bar is This week, Waivers, Start/Sit, Wrap, More; Trades is in More and #trades
+        still opens it; both halves open empty (and after a reload); the chooser finds accents, teams and positions,
+        shows at most 50 and keeps 44px targets; two players light exactly one half green with Start (the other Sit),
+        none when equal, none with a missing number, a ruled-out player loses, a no-shared-slot line, 'Both games have
+        started'; no Sleeper numbers, no team name, no sideways scroll, no JS error."""
+        self.render(self.ss_board(), "start/sit", SS_EXPECT)
+
+    def test_start_sit_without_trades(self):
+        self.render(self.ss_board(trades=False), "start/sit, no trades", SS_EXPECT)
+
+    def test_start_sit_missing_section(self):
+        """No section on the board: a plain message, no halves, no JS error (the smoke fails on one)."""
+        self.render(self.ss_board(section=False), "start/sit missing")
+
+    def test_start_sit_wrong_week_is_unavailable(self):
+        """The section's week must be the week the header shows; another week reads as not available."""
+        b = self.ss_board()
+        b["start_sit"]["week"] = b["week"] + 1
+        self.render(b, "start/sit wrong week")
+
+    def test_start_sit_many_rows(self):
+        """900 rows: the chooser still shows 50 (smoke checks the cap) and the page draws."""
+        b = self.ss_board()
+        b["start_sit"]["rows"] += [{"id": f"x{i}", "n": f"Filler {i}", "p": "WR", "t": "AAA", "o": "fa", "v": 1.0 + i / 1000, "r": [0, 1, 3]} for i in range(900)]
+        self.render(b, "start/sit 900 rows", SS_EXPECT)
+
+    def ss_breaks(self, name, page, expect=None):
+        out = self.run_smoke(self.ss_board(), name, expect or SS_EXPECT, page=page)
+        self.assertNotEqual(out.returncode, 0, f"{name}: the smoke test passed a deliberately broken page")
+        return out
+
+    def test_start_sit_deliberate_breaks(self):
+        """Each rule fails the smoke test when broken: a preselected player, the lower number lit, equal numbers lit,
+        a ruled-out player not losing, the slot line gone, Trades missing from More, Trades back in the bar."""
+        pre = self.ss_breaks("preselect", lambda h: h.replace("  ssDraw();\n}\ndocument.getElementById(\"startsit\")", "  SS.a = SS.rows[0]; ssDraw();\n}\ndocument.getElementById(\"startsit\")"))
+        self.assertIn("preselected", pre.stderr)
+        low = self.ss_breaks("lower lit", lambda h: h.replace('win = a.v > b.v ? "a" : "b"', 'win = a.v < b.v ? "a" : "b"'))
+        self.assertIn("lit green", low.stderr + "Start")
+        self.ss_breaks("equal lit", lambda h: h.replace('if (n1(a.v) === n1(b.v)) notes.push("Too close to call");', 'if (false) notes.push("Too close to call");'))
+        self.ss_breaks("ruled out wins", lambda h: h.replace('else if (ka === "out" && kb === "ok") { win = "b"; notes.push(ssWhy(a)); }', 'else if (ka === "out" && kb === "ok") { win = "a"; notes.push(ssWhy(a)); }'))
+        self.ss_breaks("no slot line", lambda h: h.replace('notes.push("They can\'t fill the same slot in this league")', 'void 0'))
+        self.ss_breaks("trades gone from More", lambda h: h.replace('btn.hidden = false; el.dataset.off = "";', 'btn.hidden = true; el.dataset.off = "";'))
+        self.ss_breaks("trades back in the bar", lambda h: h.replace('<button type="button" data-view="startsit">', '<button type="button" data-view="trades"><span>Trades</span></button><button type="button" data-view="startsit">'))
+        self.ss_breaks("green on colour only", lambda h: h.replace('<span class="ss-tag">Start</span>', '<span class="ss-tag"></span>'))
 
     # ---- Wrap during a week under way (board.wrap.live, owner, 7 Dec 2026) ----
     def live_wrap_board(self, prev: bool = True, mutate=None) -> dict:
