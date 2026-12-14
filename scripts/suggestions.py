@@ -870,8 +870,8 @@ def waivers_plan(b: dict) -> list[dict]:
         title = "No QB, RB, WR or TE worth claiming" if waivers_kdef(b) else "Nothing worth claiming this week"
         return [item(title, why, 3, "waivers_none")]
     out = []
-    # Go big rows whose band carries a bid (waivers.go_big_rows): their claim leads with "Go big".
-    go_big = {str(g.get("player_id")): g for g in w.get("go_big") or [] if g.get("bid")}
+    # Go for it rows whose band carries a bid (waivers.go_for_it_rows): their claim leads with "Go for it".
+    go_for_it = {str(g.get("player_id")): g for g in w.get("go_for_it") or [] if g.get("bid")}
     for s in steps[:2]:
         add = (s.get("add") or {}).get("name")
         drop = (s.get("drop") or {}).get("name")
@@ -911,10 +911,10 @@ def waivers_plan(b: dict) -> list[dict]:
             text = f"Claim {an} at the next run, drop {short(drop)}" if drop else f"Claim {an} at the next run"
         elif now:
             text = f"Add {an} now, drop {short(drop)}" if drop else f"Add {an} now"
-        elif str(ids[0]) in go_big and (s.get("bid") or 0) > 0:
-            # Go big (scripts/go_big.py): the claim leads with it, the bid being this league's price to win.
-            text = (f"Go big on {an}: bid ${s.get('bid', 0):g}, drop {short(drop)}" if drop
-                    else f"Go big on {an}: bid ${s.get('bid', 0):g}")
+        elif str(ids[0]) in go_for_it and (s.get("bid") or 0) > 0:
+            # Go for it (scripts/go_for_it.py): the claim leads with it, the bid being this league's price to win.
+            text = (f"Go for it on {an}: bid ${s.get('bid', 0):g}, drop {short(drop)}" if drop
+                    else f"Go for it on {an}: bid ${s.get('bid', 0):g}")
         else:
             text = (f"Claim {an} for ${s.get('bid', 0):g}, drop {short(drop)}" if drop
                     else f"Claim {an} for ${s.get('bid', 0):g}")
@@ -942,7 +942,7 @@ def waivers_plan(b: dict) -> list[dict]:
             bits.append(f"{s['gain_week']:+.1f} this week")
         if num(s.get("gain_ros")) is not None:
             bits.append(f"{s['gain_ros']:+.1f} a week {from_txt or 'rest of season'}")
-        gb = go_big.get(str(ids[0])) if text.startswith("Go big") else None
+        gb = go_for_it.get(str(ids[0])) if text.startswith("Go for it") else None
         if gb:
             # His reason and the measured rate; the market's "likely" bid would be a second price beside it.
             bits = [gb.get("why") or ""] + [x for x in bits if not x.startswith("likely")]

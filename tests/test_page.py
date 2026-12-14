@@ -689,18 +689,18 @@ class Page(unittest.TestCase):
         self.assertNotEqual(out.returncode, 0)
         self.assertRegex(out.stderr + out.stdout, r"shows .Return yards")
 
-    # ---- Go big (waivers.go_big, scripts/go_big.py; owner, 13 Dec 2026) ----
-    def go_big_board(self) -> dict:
-        """The fixture board with two Go big rows: the top Best adds row (his bid in the band, "Go big" in his box)
+    # ---- Go for it (waivers.go_for_it, scripts/go_for_it.py; owner, 13 Dec 2026) ----
+    def go_for_it_board(self) -> dict:
+        """The fixture board with two Go for it rows: the top Best adds row (his bid in the band, "Go for it" in his box)
         and a free agent who wouldn't start for me (the price only)."""
         with fixtures.rb21_starts_once():
             b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         W = b["waivers"]
-        self.assertEqual(W.get("go_big"), [], "the fixture board has no model rows: no Go big rows of its own")
+        self.assertEqual(W.get("go_for_it"), [], "the fixture board has no model rows: no Go for it rows of its own")
         t = W["targets"][0]
-        t["go_big"] = True
-        W["go_big"] = [
+        t["go_for_it"] = True
+        W["go_for_it"] = [
             {"player_id": t["player_id"], "name": t["name"], "pos": t["pos"], "team": t["team"], "rank": 14,
              "why": "First starter's workload of his season", "rate": "RBs like this held a starter's workload in 3 of "
              "their next 4 games 60% of the time; 23% became season-long starters.", "risk": "About 4 in 10 lose the role within a month.",
@@ -717,37 +717,37 @@ class Page(unittest.TestCase):
              "drop": None, "kickoff_utc": None}]
         return b
 
-    def test_go_big_band(self):
+    def test_go_for_it_band(self):
         """The band shows its rows at the top of Best adds (smoke.mjs: only when there are rows, above the list, each
         figure once, the band's bid not said again in the Best adds box), with the rate and the risk one tap away;
         a board without rows shows no band."""
-        b = self.go_big_board()
+        b = self.go_for_it_board()
         top = str(b["waivers"]["targets"][0]["player_id"])
-        self.render(b, "go big", {
-            "count": {"#adds #gobig details.gbrow": 2},
-            "text": {"#gobig details.gbrow > summary": ["Bid $37; $50 if others chase", "First starter's workload",
+        self.render(b, "go for it", {
+            "count": {"#adds #goforit details.gbrow": 2},
+            "text": {"#goforit details.gbrow > summary": ["Bid $37; $50 if others chase", "First starter's workload",
                                                         "Goes for about $14"],
-                     "#gobig .gbody": ["60% of the time", "About 4 in 10 lose the role within a month"],
-                     f'#adds details.row[data-pid="{top}"] .addbox': ["Go big"]}})
-        b["waivers"]["go_big"] = []
-        b["waivers"]["targets"][0].pop("go_big")
-        self.render(b, "no go big", {"notext": {"#waivers": ["Go big on", "if others chase"]}})
+                     "#goforit .gbody": ["60% of the time", "About 4 in 10 lose the role within a month"],
+                     f'#adds details.row[data-pid="{top}"] .addbox': ["Go for it"]}})
+        b["waivers"]["go_for_it"] = []
+        b["waivers"]["targets"][0].pop("go_for_it")
+        self.render(b, "no go for it", {"notext": {"#waivers": ["Go for it on", "if others chase"]}})
 
-    def test_the_go_big_rules_are_load_bearing(self):
+    def test_the_go_for_it_rules_are_load_bearing(self):
         """A band that says a figure twice, or a Best adds box that repeats the band's bid, fails the smoke test."""
-        b = self.go_big_board()
-        out = self.run_smoke(b, "go big (figure twice)", page=lambda h: h.replace(
+        b = self.go_for_it_board()
+        out = self.run_smoke(b, "go for it (figure twice)", page=lambda h: h.replace(
             '<span class="gbid">${esc(bidWords(x))}</span>', '<span class="gbid">${esc(bidWords(x))} ${esc(bidWords(x))}</span>', 1))
         self.assertNotEqual(out.returncode, 0)
         self.assertRegex(out.stderr + out.stdout, r"repeats a figure")
-        out = self.run_smoke(b, "go big (bid twice)", page=lambda h: h.replace(
-            '<b>${goBigHere(x) ? "Go big" :', '<b>${false ? "Go big" :', 1))
+        out = self.run_smoke(b, "go for it (bid twice)", page=lambda h: h.replace(
+            '<b>${goForItHere(x) ? "Go for it" :', '<b>${false ? "Go for it" :', 1))
         self.assertNotEqual(out.returncode, 0)
         self.assertRegex(out.stderr + out.stdout, r"Best adds box says")
-        out = self.run_smoke(b, "go big (no band)", page=lambda h: h.replace(
+        out = self.run_smoke(b, "go for it (no band)", page=lambda h: h.replace(
             "if (!G.length) return \"\";", "return \"\";", 1))
         self.assertNotEqual(out.returncode, 0)
-        self.assertRegex(out.stderr + out.stdout, r"no Go big band")
+        self.assertRegex(out.stderr + out.stdout, r"no Go for it band")
 
     def ret_board(self) -> dict:
         with fixtures.rb21_starts_once():
