@@ -27,6 +27,8 @@ that price. This report is the build; the evidence stays in the research report 
 - **Measured rate** (`go_for_it.RATE`, league-wide 2021–26, first firing): RBs held a starter's workload in 3 of
   their next 4 games 60% of the time, 23% season-long starters; WR/TE 58% and 20%; about 4 in 10 lose the
   role within a month.
+  **Corrected 14 Dec 2026** (`reports/research_go_big_tier.md`, "Side finding": the earlier free-agent proxy counted
+  rostered stars as free agents in Weeks 2–3): RBs 58% and 17%; WR/TE 57% and 18%; all flags 57% and 18%.
 
 ## How the price is computed
 
@@ -88,3 +90,53 @@ bid, so his claim step bids it and stays paired with its drop. Every other bid i
 ## Review notes (13–14 Dec 2026)
 - Stricter than the research: "first time" is his first starter week this season whether rostered or not, for the trigger and the price. A player who ranked as a starter while rostered and is dropped later is never flagged.
 - Nits left: the band's bid caps at full FAAB, not FAAB less the plan's claim; past weeks are valued as predict × chance of playing, this week as the matrix value; players on bye are left out of each week's cut.
+
+## Go big research built: rookie mark, heir line, All in (14 Dec 2026)
+Owner, 14 Dec 2026: "The go big is where you put in a lot of faab. Like really a lot… Last year there was a player
+who went for over 100 fab in our league. That's go big." The research (`reports/research_go_big_tier.md`) found no
+dated signal that picks the rare season-long star (best z 2.7 with 50 tests) and no support for a $100+ bid. The
+owner chose: the rookie upside mark, the heir line, and a manual "all in" button.
+
+- **Rates corrected** in `go_for_it.RATE` (above), so the row's rate line says 58%/17% (RB) and 57%/18% (WR/TE).
+- **Rookie upside mark** (`go_for_it.is_rookie`, `waivers._rookie`): his first NFL season by Sleeper's `rookie_year`
+  (player metadata), else the DynastyProcess draft year (own_model's `om_rookie`, the research's rookie). His row
+  carries "Higher ceiling" on its line, sorts first in the band, and its price to win is the 90th percentile of the
+  class claims (`price()["chase"]`, recomputed each build like the 75th; `go_for_it.price_bid`). The bid still rises
+  only through `bid_value.go_for_it_bid` (starts for me now, worth $1+, capped at FAAB); otherwise the row shows the
+  price line only ("Goes for about $X"). No "if others chase" figure above the 90th. Tap: "1 in 3 like him scored like
+  a top starter for the rest of the season; 2 in 3 did not." (7 of 21 rookie flags, z 2.7; display, not 2-SE.)
+- **Reserve-list heir line** (`go_for_it.heir_mate`, `heir_bids`, `waivers.go_for_it_market`): an RB whose key
+  teammate (40%+ of the backs' carries, the one the reason names) is on a reserve list or away from the team
+  (`spikes.mates_out` now marks such rows `reserve`; doubt and traded/released rows never count). Tap: "The league
+  has paid up to $X for backs like this; 1 in 25 became a top-12 back." X is the top winning bid on this league's
+  past RB claims made while a teammate with 40%+ of that season's earlier backs' carries was RES on nflverse's weekly
+  roster that week (claim week by kickoff, as the price). The 1 in 25 is the research's league-wide count (a cited
+  constant, `HEIR_RATE`). No such claim in history, or no weekly rosters: no line.
+- **All in** (`go_for_it.all_in_record`, `all_in_text`): a 44px "All in?" button in each opened row. It opens the
+  record and the FAAB left, e.g. "Since 2023, five claims over $63 in this league; one became a season-long
+  starter." / "You have $9." / "How much is your call." It never sets or suggests an amount.
+  - Counted from the claim history: winning claims on RB/WR/TE not picked in that season's league draft
+    (`build_board.league_claims` now marks `drafted` from `/draft/{id}/picks`, cached), with a bid over a quarter of
+    the league's `waiver_budget` (the figure the panel says), before this build's week.
+  - Graded with the research's season-long starter (`go_for_it.season_starter`): from the claim week to Week 17
+    (games published so far), his points ranked startable at his position (the league's cut) in at least
+    max(3, half) of his team's games. Without game history the research's numbers stand (`ALL_IN_RESEARCH`).
+  - Each dollar figure once on the row: a FAAB left equal to the bid reads "That bid is all the FAAB you have
+    left"; a threshold already on the row reads "a quarter of the budget". Counts up to ten are words.
+- **Every league member's board:** the history (heir bids, record) is computed once per build on the shared Ctx
+  (`model.shared`); each team's row adds its own FAAB. A failure appends "Go for it claim record unavailable" to
+  the warnings and keeps the band without the heir line and All in.
+
+**On this league's real claim history (14 Dec 2026, Week 15 cut):** heir claims' top bid **$201** (26 claims in the
+class); all-in record **five claims over $63 since 2023, one season-long starter** (Nacua 2023; Guerendo, Benson,
+Marks, Shaheed not), which matches the research. Counting drafted players too would add Golden 2026 ($76, a
+season-long starter), which is why drafted claims are left out.
+
+**Tests:** `tests/test_go_for_it.py` (Rates, Rookie, Heir, AllIn, MatesReserve: rookie detection, sort first, the
+90th only for a rookie who starts now, capped at FAAB, others unchanged; heir line only on an RB with a long-term
+absent key teammate, X from history, point in time; record from history, drafted and under-threshold claims left
+out, research fallback; words never name an amount; each figure once; each team's FAAB; soft failure; league-wide
+once). Deliberate breaks checked by hand: dropping the rookie sort, the reserve check, the 90th or the drafted filter
+each fail a test. `tests/smoke.mjs` + `tests/test_page.py`: the mark shows on rookie rows only, rookies sit first,
+All in opens the record, is 44px, names no amount, and no dollar figure repeats; six deliberate breaks fail.
+
