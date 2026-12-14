@@ -2892,13 +2892,13 @@ class Page(unittest.TestCase):
             self.assertNotEqual(out.returncode, 0, f"{label}: the smoke test passed with the rule broken")
             if why:
                 self.assertIn(why, out.stdout + out.stderr, label)
-        broken("league hidden", "toilet", lambda h: h.replace("function renderLeague(L) {", "function renderLeague(L) {\n  if (L && L.bracket) L = null;", 1),
+        broken("league hidden", "toilet", lambda h: h.replace("function renderLeague(L, b) {", "function renderLeague(L, b) {\n  if (L && L.bracket) L = null;", 1),
                None)      # the smoke test cannot even open the hidden view: it times out on the click
         broken("no bye card", "bye", lambda h: h.replace("function noGameCard(b) {", "function noGameCard(b) {\n  return \"\";", 1), "no card for a week with no game")
         broken("lineup on a bye", "bye", lambda h: h.replace("noGameWeek(b) ? noGameCard(b) + (", "false ? noGameCard(b) + (", 1),
                "lineup or lineup advice shown on a week with no game")
         broken("no label", "toilet", lambda h: h.replace("const L = bracketLabel(n); return L ?", "const L = null; return L ?", 1), "no label saying which bracket")
-        broken("playoff columns", "toilet", lambda h: h.replace("if (L.bracket) return bracketOdds(L);", "", 1), "columns shown once seeding is fixed")
+        broken("playoff columns", "toilet", lambda h: h.replace("if (L.bracket) return bracketOdds(L, b);", "", 1), "columns shown once seeding is fixed")
         broken("menu line", "toilet", lambda h: h.replace('`last place ${Math.round((me.last_prob || 0) * 100)}%`', '"playoffs 0%"', 1), "the League menu line reads")
         broken("future no_game", "place", lambda h: h.replace("const NG = ((F && F.no_game)", "const NG = ((null && F.no_game)", 1), "no-game Week 17")
         broken("coming no_game", "out", lambda h: h.replace("data-nogame=", "data-nogam=", 2), "doesn't list Week 17 as no game")
