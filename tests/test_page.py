@@ -224,7 +224,14 @@ def live_wrap_block(week: int = 13) -> dict:
 
 def start_sit_block(week: int) -> dict:
     """A Start/Sit section (scripts/start_sit.py schema) for the page tests: valued, tied, ruled-out, bye and
-    no-projection rows, a QB (no shared slot with a WR), a pair of kicked-off games, and an accented name."""
+    no-projection rows, a QB (no shared slot with a WR), a pair of games under way, and an accented name.
+    Each row is the player's next game still to play (owner, 14 Dec 2026): Moved Fred's game this week was over when
+    the build ran (wk = next week, gn); Clock Carl's ended after the build (the page's clock moves him, from nx); Next
+    None's ended too, with no next-week number. The board's generated_at is 6 hours ago (ss_board)."""
+    now = datetime.now(timezone.utc)
+    z = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+    live_ko, over_ko = z(now - timedelta(hours=1)), z(now - timedelta(hours=5))
+
     def R(i, n, p, t, v, **k):
         d = {"id": i, "n": n, "p": p, "t": t, "o": "fa", "v": v}
         d.update(k)
@@ -234,8 +241,14 @@ def start_sit_block(week: int) -> dict:
         "ps": {"QB": ["QB"], "RB": ["RB", "FLEX"], "WR": ["WR", "FLEX"], "TE": ["TE", "FLEX"], "K": ["K"], "DEF": ["DEF"]},
         "g": {"AAA": {"op": "BBB", "ko": "2099-10-11T17:00:00Z", "spr": 6.5, "tot": 48.5, "imp": 27.5, "wx": {"f": 54, "w": 12, "r": 1.2}},
               "BBB": {"op": "@AAA", "ko": "2099-10-11T17:00:00Z", "spr": -6.5, "tot": 48.5, "imp": 21.0, "wx": {"f": 54, "w": 12, "r": 1.2}},
-              "CCC": {"op": "DDD", "ko": "2020-10-11T17:00:00Z", "spr": 3.0, "tot": 41.5, "imp": 22.3, "wx": {"rf": "dome"}},
-              "DDD": {"op": "@CCC", "ko": "2020-10-11T17:00:00Z", "spr": -3.0, "tot": 41.5, "imp": 19.3, "wx": {"w": 9, "r": 0.4}}},
+              "CCC": {"op": "DDD", "ko": live_ko, "spr": 3.0, "tot": 41.5, "imp": 22.3, "wx": {"rf": "dome"}},
+              "DDD": {"op": "@CCC", "ko": live_ko, "spr": -3.0, "tot": 41.5, "imp": 19.3, "wx": {"w": 9, "r": 0.4}},
+              "FFF": {"op": "GGG", "ko": over_ko, "spr": 1.0, "tot": 40.0, "imp": 20.5},
+              "GGG": {"op": "@FFF", "ko": over_ko, "spr": -1.0, "tot": 40.0, "imp": 19.5}},
+        "wn": week + 1,
+        "gn": {"EEE": {"op": "DAL", "ko": "2099-10-18T17:00:00Z", "spr": -2.5, "tot": 45.0, "imp": 21.3, "px": 1},
+               "FFF": {"op": "@HHH", "ko": "2099-10-18T17:00:00Z", "spr": 4.0, "tot": 47.0, "imp": 25.5},
+               "GGG": {"op": "III", "ko": "2099-10-18T17:00:00Z"}},
         "rows": [
             R("1", "Amon-Ra St. Brown", "WR", "AAA", 14.2, h=14.2, pp=1, r=[6.1, 13.8, 24.0], sh=0.27, s4=0.31, sn=0.88, l3=17.7),
             R("2", "José Ramírez", "WR", "BBB", 11.4, d=1, pp=0.7, st="Questionable", bp="Hamstring", r=[0, 9, 20], sh=0.19, s4=0.22, sn=0.74),
@@ -245,8 +258,13 @@ def start_sit_block(week: int) -> dict:
             R("6", "Bye Man", "RB", "ZZZ", None, why="on bye", x=1),
             R("7", "Pat Quarterback", "QB", "AAA", 18.0, r=[8, 17, 29], sn=1.0, l3=21.4, at=33.7, ca=4.0),
             R("14", "Rush Rob", "RB", "AAA", 9.9, r=[3, 9, 18], sh=0.08, s4=0.1, cs=0.61, sn=0.7, l3=13.6),
-            R("8", "Locked Lou", "WR", "CCC", 9.0, lk=1, gs="final", pts=12.3, r=[3, 8, 16]),
-            R("9", "Locked Max", "RB", "DDD", 7.0, lk=1, gs="final", pts=20.5, r=[2, 6, 14]),
+            R("8", "Locked Lou", "WR", "CCC", 9.0, lk=1, gs="live", pts=12.3, r=[3, 8, 16], nx={"v": 9.5, "h": 9.5, "pp": 1, "r": [3, 9, 17]}),
+            R("9", "Locked Max", "RB", "DDD", 7.0, lk=1, gs="live", pts=20.5, r=[2, 6, 14]),
+            # this week's game over when the build ran: next week's game and number (scripts/start_sit.py)
+            R("15", "Moved Fred", "WR", "EEE", 13.0, h=13.0, pp=1, wk=week + 1, wp=21.4, r=[4, 12, 23], sh=0.22),
+            # this week's game ended after the build: the page's clock moves him to next week (nx)
+            R("16", "Clock Carl", "WR", "FFF", 10.0, h=10.0, pp=1, r=[3, 10, 18], nx={"v": 8.0, "h": 8.0, "pp": 1, "r": [2, 8, 15]}),
+            R("17", "Next None", "WR", "GGG", 6.0, h=6.0, pp=1, r=[1, 6, 12]),
             R("10", "Low Wide", "WR", "BBB", 8.5, r=[2, 8, 15]),
             R("11", "Another Out", "WR", "AAA", 0, why="ruled out", x=1),
             # Doubtful: a number, but the lineup won't start him (x); he loses to anyone it would start
@@ -255,6 +273,24 @@ def start_sit_block(week: int) -> dict:
             R("13", "Cut Carl", "RB", None, None, why="no team", x=1),
         ],
     }
+
+
+def ss_pairs(week: int) -> list:
+    """SS_PAIRS plus the next-game pairs, whose labels name the weeks."""
+    nw = week + 1
+    return SS_PAIRS + [
+        {"a": "15", "b": "1", "win": "b", "aText": [f"Week {nw} vs DAL", f"Week {week}: 21.4 pts", "13.0"], "aNotText": ["Final", "so far"],
+         "notes": [f"Different weeks: Amon-Ra St. Brown plays Week {week} (", f"Moved Fred's next game is Week {nw}."]},
+        {"a": "16", "b": "1", "win": "b", "aText": [f"Week {nw} @HHH", "8.0"], "aNotText": ["vs GGG", "10.0", "Final"],
+         "notes": [f"Clock Carl's next game is Week {nw}."]},
+        {"a": "15", "b": "16", "win": "a", "notNotes": ["Different weeks"]},
+        {"a": "17", "b": "1", "win": None, "aText": [f"Week {nw}"], "aNotText": ["@FFF", "6.0"], "notes": [f"No projection yet for Next None in Week {nw}"]},
+        {"a": "8", "b": "15", "win": "b", "notes": [f"Different weeks: Locked Lou is playing Week {week} now, Moved Fred's next game is Week {nw}."]},
+    ]
+
+
+def ss_expect(week: int) -> dict:
+    return {"startSit": {"pairs": ss_pairs(week)}}
 
 
 SS_PAIRS = [
@@ -272,7 +308,7 @@ SS_PAIRS = [
     {"a": "12", "b": "1", "win": "b", "notes": ["Doubt Dan is Doubtful"]},
     {"a": "12", "b": "4", "win": "a", "notes": ["Out Man is ruled out"]},
     {"a": "13", "b": "1", "win": None, "notes": ["Cut Carl isn't on a team"], "aNotText": ["Bye week"]},
-    {"a": "8", "b": "9", "win": "a", "notes": ["Both games have started"], "aText": ["12.3 so far", "Final", "Dome", "Favoured by 3.0"], "bText": ["20.5 so far", "Underdog by 3.0", "Wind 9 mph", "Rain 0.4 mm"], "aNotText": ["2020", "SAST"], "bNotText": ["°F", "NaN", "Snow"]},
+    {"a": "8", "b": "9", "win": "a", "notes": ["Both games have started"], "aText": ["12.3 so far", "Game on", "Dome", "Favoured by 3.0"], "bText": ["20.5 so far", "Underdog by 3.0", "Wind 9 mph", "Rain 0.4 mm"], "aNotText": ["2020", "SAST"], "bNotText": ["°F", "NaN", "Snow"]},
 ]
 SS_EXPECT = {"startSit": {"pairs": SS_PAIRS}}
 
@@ -1001,7 +1037,8 @@ class Page(unittest.TestCase):
     # ---- Start/Sit tab (owner, 14 Dec 2026) and Trades in More ----
     def ss_board(self, trades: bool = True, section: bool = True) -> dict:
         b = build_board(fixtures.inputs())
-        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        # 6 hours ago: Clock Carl's game (kicked off 5 hours ago) ended after the build (start_sit_block)
+        b["generated_at"] = (datetime.now(timezone.utc) - timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")
         if trades:
             b["trades"] = trades_block()
         if section:
@@ -1016,10 +1053,12 @@ class Page(unittest.TestCase):
         shows at most 50 and keeps 44px targets; two players light exactly one half green with Start (the other Sit),
         none when equal, none with a missing number, a ruled-out player loses, a no-shared-slot line, 'Both games have
         started'; no Sleeper numbers, no team name, no sideways scroll, no JS error."""
-        self.render(self.ss_board(), "start/sit", SS_EXPECT)
+        b = self.ss_board()
+        self.render(b, "start/sit", ss_expect(b["week"]))
 
     def test_start_sit_without_trades(self):
-        self.render(self.ss_board(trades=False), "start/sit, no trades", SS_EXPECT)
+        b = self.ss_board(trades=False)
+        self.render(b, "start/sit, no trades", ss_expect(b["week"]))
 
     def test_start_sit_missing_section(self):
         """No section on the board: a plain message, no halves, no JS error (the smoke fails on one)."""
@@ -1035,10 +1074,11 @@ class Page(unittest.TestCase):
         """900 rows: the chooser still shows 50 (smoke checks the cap) and the page draws."""
         b = self.ss_board()
         b["start_sit"]["rows"] += [{"id": f"x{i}", "n": f"Filler {i}", "p": "WR", "t": "AAA", "o": "fa", "v": 1.0 + i / 1000, "r": [0, 1, 3]} for i in range(900)]
-        self.render(b, "start/sit 900 rows", SS_EXPECT)
+        self.render(b, "start/sit 900 rows", ss_expect(b["week"]))
 
     def ss_breaks(self, name, page, expect=None):
-        out = self.run_smoke(self.ss_board(), name, expect or SS_EXPECT, page=page)
+        b = self.ss_board()
+        out = self.run_smoke(b, name, expect or ss_expect(b["week"]), page=page)
         self.assertNotEqual(out.returncode, 0, f"{name}: the smoke test passed a deliberately broken page")
         return out
 
@@ -1065,6 +1105,18 @@ class Page(unittest.TestCase):
         self.ss_breaks("blocks not aligned", lambda h: h.replace('  ssAlign();\n', '  void 0;\n'))
         self.ss_breaks("lines not aligned", lambda h: h.replace('`<div aria-hidden="true">&nbsp;</div>`).join("")', '"").join("")'))
         self.ss_breaks("green on colour only", lambda h: h.replace('<span class="ss-tag">Start</span>', '<span class="ss-tag"></span>'))
+
+    def test_start_sit_next_game_breaks(self):
+        """Owner, 14 Dec 2026 ("These matchups have passed already ... This should never happen"): each break fails the
+        smoke test: a game that ended after the build kept as the matchup (the page's clock ignored), a later week's
+        game without its week, the build's next-week game read from this week's games, no "Different weeks" line."""
+        clk = self.ss_breaks("page clock ignored", lambda h: h.replace('  if (!(g ? ssState(r) === "final" : SS.under)) return r;', '  return r;'))
+        self.assertIn("a game that is over", clk.stderr)
+        lab = self.ss_breaks("no week label", lambda h: h.replace('return o && ssNext(r) ? `Week ${r.wk} ${o}` : o;', 'return o;'))
+        self.assertIn("doesn't say Week", lab.stderr)
+        self.ss_breaks("this week's games only", lambda h: h.replace("(ssNext(r) ? SS.S.gn : SS.S.g || {})?.[r.t]", "(SS.S.g || {})[r.t]"))
+        dw = self.ss_breaks("no different-weeks line", lambda h: h.replace('if (wa !== wb && ssKind(a) !== "none"', 'if (false && ssKind(a) !== "none"'))
+        self.assertIn("Different weeks", dw.stderr)
 
     # ---- Wrap during a week under way (board.wrap.live, owner, 7 Dec 2026) ----
     def live_wrap_board(self, prev: bool = True, mutate=None) -> dict:

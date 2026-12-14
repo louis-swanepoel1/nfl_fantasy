@@ -2947,28 +2947,53 @@ function renderAbout(b) {
 // starts on (our own model: chance of playing x value if he plays); a game that has kicked off compares on the
 // number known before kickoff, with the points so far beside it. The week is the board's week, and a game's state
 // reads the page's one clock (gameState), so it moves with This week.
-const SS = { a: null, b: null, side: "a", pos: "All", opener: null, rows: [], by: {}, S: null };
+// Each row is the player's NEXT GAME STILL TO PLAY (owner, 14 Dec 2026: "These matchups have passed already ... This
+// should never happen"): a game this week that is over is never the matchup. The build moves a game that was over
+// when it ran (the row's wk is S.wn, its game in S.gn); a game this page's clock sees end after the build moves here
+// (ssEff, from the row's nx: our model's next-week number). Under way stays live; to come stays this week.
+const SS = { a: null, b: null, side: "a", pos: "All", opener: null, rows: [], by: {}, S: null, under: false };
 const ssNorm = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[.'’`]/g, "").replace(/[-_,]/g, " ").replace(/\s+/g, " ").trim();
 const SS_POS = ["All", "QB", "RB", "WR", "TE", "K", "DEF"];
 const SS_PH = `<svg class="ss-ph" viewBox="0 0 100 100" role="img" aria-label="No player chosen"><defs><clipPath id="ssc"><circle cx="50" cy="50" r="50"/></clipPath></defs>
   <circle cx="50" cy="50" r="50" fill="var(--ph-bg)"/><g clip-path="url(#ssc)"><path d="M6 100 Q12 74 36 70 L64 70 Q88 74 94 100Z" fill="var(--ph-shirt)"/>
   <path d="M36 70 L50 88 L64 70 L62 56 L38 56Z" fill="var(--ph-fig)"/><rect x="36" y="22" width="28" height="40" rx="13" fill="var(--ph-fig)"/></g></svg>`;
-const ssGame = r => (SS.S.g || {})[r.t] || null;
-const ssOpp = r => { const g = ssGame(r); return g && g.op ? (String(g.op).startsWith("@") ? g.op : "vs " + g.op) : ""; };
+const ssNext = r => r.wk != null && r.wk !== SS.S.week;     // a row whose matchup is a later week's game
+const ssGame = r => (ssNext(r) ? SS.S.gn : SS.S.g || {})?.[r.t] || null;
+const ssOpp = r => { const g = ssGame(r); const o = g && g.op ? (String(g.op).startsWith("@") ? g.op : "vs " + g.op) : ""; return o && ssNext(r) ? `Week ${r.wk} ${o}` : o; };
 const ssState = r => { const g = ssGame(r); return gameState({ kickoff_utc: g && g.ko, locked: !!r.lk, game_state: r.gs }) || (r.lk ? (r.gs || "live") : null); };
+// Has any of this week's games kicked off (the build's lk/wk, or this page's clock for one that kicked off since)?
+// A player on bye then has his next week's game too.
+const ssUnderWay = S => (S.rows || []).some(r => r && (r.lk || r.wk != null)) || Object.values(S.g || {}).some(g => kickedOff({ kickoff_utc: g && g.ko }));
+const SS_USE = ["sh", "s4", "cs", "sn", "l3", "at", "ca"];
+// The row as it stands now: his game this week is over by this page's clock (or he's on bye and the week is under
+// way) -> his next week's game, from nx; without nx no number, and why from gn and nvx. Never the final game.
+function ssEff(r) {
+  if (!r || r.wk != null || !r.t) return r;
+  const S = SS.S, g = (S.g || {})[r.t];
+  if (!(g ? ssState(r) === "final" : SS.under)) return r;
+  const o = { id: r.id, n: r.n, p: r.p, t: r.t, o: r.o, wk: S.wn, _n: r._n, _t: r._t, _p: r._p };
+  for (const k of SS_USE) if (r[k] != null) o[k] = r[k];
+  if (g && isNum(r.pts)) { o.wp = r.pts; o.wpl = 1; }        // points at the last update, this week's game
+  if (r.nx) Object.assign(o, r.nx);
+  else Object.assign(o, { v: null, x: 1, why: !Object.keys(S.gn || {}).length ? "season over" : !(S.gn || {})[r.t] ? "on bye" : S.nvx || "no projection yet" });
+  return o;
+}
 const ssPlayed = r => !!r.lk || ssState(r) === "live" || ssState(r) === "final";
 // What a row is, read from its fields (scripts/start_sit.py), `why` only where no field says it:
 // "ok" (a number the lineup would start on), "doubt" (a number, but the lineup won't start him: x, e.g. Doubtful or
 // in an IR spot), "out" (ruled out: the build zeroes v and pp, or no number and why "ruled out"), "bye" (his team has
 // no game in the section's g), "none" (no NFL team, or no projection). A kicked-off row is compared on its number.
 function ssKind(r) {
-  if (!isNum(r.v)) return !r.t ? "none" : !ssGame(r) ? "bye" : r.why === "ruled out" ? "out" : "none";
+  if (!isNum(r.v)) return !r.t || r.why === "season over" ? "none" : !ssGame(r) ? "bye" : r.why === "ruled out" ? "out" : "none";
   if (r.lk) return "ok";
   if (r.why === "ruled out" || (r.x && +r.pp === 0)) return "out";
   return r.x ? "doubt" : "ok";
 }
-const ssWhy = r => ({ out: `${r.n} is ruled out`, bye: `${r.n} is on bye`, doubt: r.st ? `${r.n} is ${r.st}` : `${r.n} isn't in line to start this week`,
-  none: !r.t ? `${r.n} isn't on a team` : `No projection for ${r.n} this week` })[ssKind(r)] || "";
+const ssIn = r => ssNext(r) ? ` for Week ${r.wk}` : "";
+const ssWhy = r => ({ out: `${r.n} is ruled out${ssIn(r)}`, bye: `${r.n} is on bye${ssNext(r) ? " in Week " + r.wk : ""}`,
+  doubt: r.st ? `${r.n} is ${r.st}${ssNext(r) ? ` (Week ${r.wk})` : ""}` : `${r.n} isn't in line to start ${ssNext(r) ? "in Week " + r.wk : "this week"}`,
+  none: !r.t ? `${r.n} isn't on a team` : r.why === "season over" ? `${r.n}'s season is over`
+    : ssNext(r) ? `No projection yet for ${r.n} in Week ${r.wk}${r.why && r.why !== "no projection yet" ? ` (${r.why})` : ""}` : `No projection for ${r.n} this week` })[ssKind(r)] || "";
 // A number beats no green: one the lineup would start (2) beats one it won't (1), which beats ruled out (0).
 const ssRank = k => ({ ok: 2, doubt: 1, out: 0 })[k];
 // The verdict: who is lit green (a|b|null), and the plain lines under the halves.
@@ -2989,6 +3014,14 @@ function ssVerdict(a, b, S) {
   }
   if (!(S.ps[a.p] || []).some(s => (S.ps[b.p] || []).includes(s))) notes.push("They can't fill the same lineup spot in this league");
   if (ssPlayed(a) && ssPlayed(b)) notes.push("Both games have started");
+  // Different weeks (owner, 14 Dec 2026): the numbers still compare, and one plain line says so.
+  const wa = ssNext(a) ? a.wk : S.week, wb = ssNext(b) ? b.wk : S.week;
+  if (wa !== wb && ssKind(a) !== "none" && ssKind(b) !== "none") {
+    const [x, y] = wa < wb ? [a, b] : [b, a], g = ssGame(x);
+    const day = g && g.ko ? fmt(g.ko, { weekday: "long" }) : "";
+    const xs = ssPlayed(x) ? `${x.n} is playing Week ${S.week} now` : `${x.n} plays Week ${S.week}${day ? ` (${day})` : ""}`;
+    notes.push(`Different weeks: ${xs}, ${y.n}'s next game is Week ${y.wk}.`);
+  }
   return { win, notes };
 }
 // The context lines under a half (owner, 14 Dec 2026: no kickoff time; game script, weather, total, team points and
@@ -3016,7 +3049,9 @@ function ssHalf(side, r, win, max, keys) {
     <button type="button" class="ss-pick" data-pick="${side}" aria-label="Choose player ${num}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tap to Choose</button></div>`;
   const g = ssGame(r), st = ssState(r), played = ssPlayed(r), k = ssKind(r);
   const tag = win === null ? "" : win ? `<span class="ss-tag">Start</span>` : `<span class="ss-tag">Sit</span>`;
-  const game = g ? "" : !r.t ? "" : "Bye week";
+  const game = g ? "" : !r.t || r.why === "season over" ? "" : ssNext(r) ? `Bye in Week ${r.wk}` : "Bye week";
+  // His points in this week's game, small; never the matchup (that is his next game).
+  const wp = isNum(r.wp) ? `<div class="meta ss-wp">Week ${esc(SS.S.week)}: ${n1(r.wp)} pts${r.wpl ? " at the last update" : ""}</div>` : "";
   const inj = r.st ? ` · ${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}` : "";
   const chance = (k === "ok" || k === "doubt") && r.d && isNum(r.pp) ? `<div class="meta">${pct(r.pp)} to play${inj}</div>` : k === "ok" && r.st ? `<div class="meta">${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}</div>` : "";
   const scored = played ? `<div class="meta">${isNum(r.pts) ? `${n1(r.pts)} so far · ` : ""}${st === "final" ? "Final" : "Game on"}</div>` : "";
@@ -3027,7 +3062,7 @@ function ssHalf(side, r, win, max, keys) {
   return `<div class="ss-half filled${win ? " win" : ""}" data-side="${side}" data-id="${esc(r.id)}"${win === null ? "" : ` data-verdict="${win ? "start" : "sit"}"`}>
     <div class="ss-lbl">Player ${num}</div>${tag}<div class="ss-name">${esc(r.n)}</div>${posTag(r.p)}
     <div class="meta">${esc(r.t || "–")}${ssOpp(r) ? " " + esc(ssOpp(r)) : ""}</div>${game ? `<div class="meta">${game}</div>` : ""}
-    <div class="ss-top">${big}${bar}${chance}${scored}</div>${ctx ? `<div class="ss-ctx">${ctx}</div>` : ""}
+    <div class="ss-top">${big}${bar}${chance}${scored}${wp}</div>${ctx ? `<div class="ss-ctx">${ctx}</div>` : ""}
     <button type="button" class="ss-pick ss-chg" data-pick="${side}" aria-label="Change player ${num}">Change</button></div>`;
 }
 // Both halves' number blocks take the taller one's height, so the context lines start on the same row.
@@ -3039,7 +3074,8 @@ function ssAlign() {
 }
 window.addEventListener("resize", () => { if (SS.S) ssAlign(); });
 function ssDraw() {
-  const el = document.getElementById("startsit"), S = SS.S, a = SS.a, b = SS.b;
+  SS.under = ssUnderWay(SS.S);
+  const el = document.getElementById("startsit"), S = SS.S, a = ssEff(SS.a), b = ssEff(SS.b);
   let v = null, max = 1;
   const rng = r => r && r.r && r.r.length >= 3 ? { p10: r.r[0], p50: r.r[1], p90: r.r[2] } : null;
   const A = a && { ...a, r: rng(a) }, B = b && { ...b, r: rng(b) };
@@ -3049,7 +3085,7 @@ function ssDraw() {
   el.innerHTML = `<h2 class="sr">Start or sit, Week ${esc(S.week)}</h2>
     <div class="ss-grid">${half("a", A)}${half("b", B)}</div>
     ${v && v.notes.length ? `<div class="ss-verdict" role="status">${v.notes.map(t => `<div>${esc(t)}</div>`).join("")}</div>` : `<div class="ss-verdict" role="status" hidden></div>`}
-    <p class="meta" style="margin-top:var(--s3)">Week ${esc(S.week)}: the higher number is lit green. It's his chance to play times his healthy points.${[a, b].some(r => r && (ssGame(r) || {}).px) ? " Spread and total are our estimate until the lines are posted." : ""}</p>`;
+    <p class="meta" style="margin-top:var(--s3)">${[a, b].some(r => r && ssNext(r)) ? "Each player's next game still to play" : `Week ${esc(S.week)}`}: the higher number is lit green. It's his chance to play times his healthy points.</p>${[a, b].some(r => r && (ssGame(r) || {}).px) ? `<p class="meta">Spread and total are our estimate until the lines are posted.</p>` : ""}`;
   ssAlign();
 }
 function ssOpen(side, opener) {
@@ -3067,10 +3103,12 @@ const SS_CAP = 50;
 function ssResults() {
   const q = ssNorm(document.getElementById("ssp-q").value), toks = q ? q.split(" ") : [];
   const other = SS[SS.side === "a" ? "b" : "a"];
+  SS.under = ssUnderWay(SS.S);
   document.getElementById("ssp-c").innerHTML = SS_POS.map(p => `<button type="button" data-pos="${p}" aria-pressed="${SS.pos === p}">${p}</button>`).join("");
   const hit = [];
-  for (const r of SS.rows) {
-    if (SS.pos !== "All" && r.p !== SS.pos) continue;
+  for (const r0 of SS.rows) {
+    if (SS.pos !== "All" && r0.p !== SS.pos) continue;
+    const r = ssEff(r0);
     if (other && other.id === r.id) continue;
     let rank = 2;
     if (toks.length) {
@@ -3082,7 +3120,7 @@ function ssResults() {
   }
   hit.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
   const shown = hit.slice(0, SS_CAP).map(h => h[3]);
-  document.getElementById("ssp-l").innerHTML = shown.length ? shown.map(r => `<button type="button" class="ssp-r" data-id="${esc(r.id)}"><span style="min-width:0"><b>${esc(r.n)}</b><span class="meta">${esc(r.t || "–")}${ssOpp(r) ? " " + esc(ssOpp(r)) : ssGame(r) ? "" : " · bye"}${isNum(r.v) ? "" : " · " + esc(r.why || "no projection")}</span></span>${posTag(r.p)}</button>`).join("")
+  document.getElementById("ssp-l").innerHTML = shown.length ? shown.map(r => `<button type="button" class="ssp-r" data-id="${esc(r.id)}"><span style="min-width:0"><b>${esc(r.n)}</b><span class="meta">${esc(r.t || "–")}${ssOpp(r) ? " " + esc(ssOpp(r)) : ssGame(r) || r.why === "season over" ? "" : ssNext(r) ? ` · bye in Week ${esc(r.wk)}` : " · bye"}${isNum(r.v) ? "" : " · " + esc(r.why || "no projection")}</span></span>${posTag(r.p)}</button>`).join("")
       + (hit.length > SS_CAP ? `<p class="meta ssp-n">Showing ${SS_CAP} of ${hit.length}. Type more of the name to narrow it.</p>` : "")
     : `<p class="empty ssp-n">No player matches. Try the last name, or All positions.</p>`;
 }
