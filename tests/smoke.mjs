@@ -454,8 +454,8 @@ async function startSitFlow(page, scheme, hasTrades) {
     await page.click('#ssp-c [data-pos="All"]');
     const m = await page.$eval(`#ssp .ssp-r[data-id="${String(R.id).replace(/"/g, "")}"] .meta`, e => e.textContent).catch(() => null);
     if (m == null) { fail.push(`${tag}/chooser: ${R.n} isn't offered`); continue; }
-    const old = ssMatch(((S.g || {})[R.t] || {}).op);
-    if (old && m.includes(old)) fail.push(`${tag}/chooser: ${R.n} is offered against ${old}, a game that is over ("${m.trim()}")`);
+    const old = ssMatch(((S.g || {})[R.t] || {}).op), nxt = ssMatch(((S.gn || {})[R.t] || {}).op);
+    if (old && old !== nxt && m.includes(old)) fail.push(`${tag}/chooser: ${R.n} is offered against ${old}, a game that is over ("${m.trim()}")`);
     if ((S.gn || {})[R.t] && !m.includes(`Week ${S.wn}`)) fail.push(`${tag}/chooser: ${R.n}'s next game doesn't say Week ${S.wn} ("${m.trim()}")`);
   }
   await page.fill("#ssp-q", "");
@@ -511,8 +511,8 @@ async function startSitFlow(page, scheme, hasTrades) {
     } }
     // A game that is over is never the matchup in a half; his next game says its week; two weeks say so in one line.
     for (const [R, H] of [[A, ha], [B, hb]]) if (ssOver(S, R)) {
-      const old = ssMatch(((S.g || {})[R.t] || {}).op);
-      if (old && H.t.includes(old)) fail.push(`${tag}/${lbl}: ${R.n}'s half shows ${old}, a game that is over`);
+      const old = ssMatch(((S.g || {})[R.t] || {}).op), nxt = ssMatch(((S.gn || {})[R.t] || {}).op);
+      if (old && old !== nxt && H.t.includes(old)) fail.push(`${tag}/${lbl}: ${R.n}'s half shows ${old}, a game that is over`);
       if ((S.gn || {})[R.t] && !H.t.includes(`Week ${S.wn}`)) fail.push(`${tag}/${lbl}: ${R.n}'s half doesn't say Week ${S.wn}`);
       if (/Final|Game on/.test(H.t)) fail.push(`${tag}/${lbl}: ${R.n}'s half shows this week's game state`);
     }
