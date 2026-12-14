@@ -82,3 +82,7 @@ bid, so his claim step bids it and stays paired with its drop. Every other bid i
   Best adds list, says each dollar figure once (opened included), and a player whose bid it carries shows
   "Go big" in his Best adds box. `tests/test_page.py`: the band with two rows, a board without, and three
   deliberate breaks that must fail (a figure twice, the bid twice, no band).
+
+## Review notes (13–14 Dec 2026)
+- Stricter than the research: "first time" is his first starter week this season whether rostered or not, for the trigger and the price. A player who ranked as a starter while rostered and is dropped later is never flagged.
+- Nits left: the band's bid caps at full FAAB, not FAAB less the plan's claim; past weeks are valued as predict × chance of playing, this week as the matrix value; players on bye are left out of each week's cut.
