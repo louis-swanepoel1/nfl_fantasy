@@ -2458,6 +2458,69 @@ def go_for_it_history(ctx: Ctx, inp, claims: list[dict], counts: dict) -> tuple[
     return shared(ctx, ("go_for_it", inp.season, inp.week, json.dumps(counts, sort_keys=True)), work)
 
 
+def go_for_it_market(ctx: Ctx, inp, claims: list[dict], counts: dict) -> dict:
+    """The Go big research's facts from this league's claim history (scripts/go_for_it.py; owner, 14 Dec 2026),
+    league-wide, once per build on the shared Ctx: {"heir_max": the top winning bid on past reserve-list heir
+    claims (None without dated rosters or any such claim), "all_in": go_for_it.all_in_record}. Game history and
+    nflverse's weekly rosters come from own_model.history_for (the build's matrix Universe)."""
+    import go_for_it
+    from model import shared
+
+    def work():
+        U = getattr(inp, "matrix", None)
+        hist = None
+        if U is not None:
+            import own_model
+            hist = own_model.history_for(U)
+        sps = inp.sleeper_players
+
+        def pos_of(pid):
+            return (sps.get(pid) or {}).get("position")
+
+        def gsis_of(pid):
+            return ctx.cur.gsis_for({**(sps.get(pid) or {}), "player_id": pid})
+        budget = float(((inp.league or {}).get("settings") or {}).get("waiver_budget") or 0)
+        if hist is None:
+            return {"heir_max": None, "all_in": go_for_it.all_in_record(claims, pos_of, gsis_of, None, counts, budget)}
+        G = go_for_it._Games(hist)
+        # The claim's week by kickoff (go_for_it.claim_week): his team's games that season, from the game history.
+        games = {d.season: d.games for d in ctx.seasons}
+        kos = {}
+        for c in claims:
+            pid, sn = str(c.get("player_id")), int(c.get("season") or 0)
+            g = gsis_of(pid)
+            team = G.team(g, sn, int(c.get("leg") or 0)) if g else None
+            if team and (sn, pid) not in kos:
+                kos[(sn, pid)] = {w: gm["kickoff"] for (t, w), gm in (games.get(sn) or {}).items()
+                                  if t == team and gm.get("kickoff") is not None}
+        news = getattr(hist, "news", None)
+        heir_max = None
+        if news is not None and getattr(news, "ros", None):
+            import news as NW
+
+            def reserve(sn, w, g):
+                return ((news.ros.get((sn, w, g)) or ("",))[0] or "") in NW.RESERVE
+            bids = go_for_it.heir_bids(claims, pos_of, gsis_of, G, reserve, kos, inp.season, inp.week)
+            heir_max = max(bids) if bids else None
+        return {"heir_max": heir_max,
+                "all_in": go_for_it.all_in_record(claims, pos_of, gsis_of, G, counts, budget, kos, inp.season, inp.week)}
+    return shared(ctx, ("go_for_it_market", inp.season, inp.week, json.dumps(counts, sort_keys=True)), work)
+
+
+def _rookie(ctx: Ctx, inp, pid: str) -> bool:
+    """go_for_it.is_rookie on the build's player data: Sleeper's rookie year, else the ID map's draft year."""
+    import go_for_it
+    sp = inp.sleeper_players.get(pid) or {}
+    dy = None
+    U = getattr(inp, "matrix", None)
+    if U is not None and hasattr(U, "draft_year"):
+        try:
+            dy = U.draft_year(ctx.cur.gsis_for({**sp, "player_id": pid}))
+        except Exception:  # noqa: BLE001  (no ID map: Sleeper's rookie year alone)
+            dy = None
+    return go_for_it.is_rookie(sp, inp.season, dy)
+
+
 def go_for_it_rows(ctx: Ctx, inp, cands: list[dict], rows: list[dict], my_left: float, n_teams: int) -> list[dict]:
     """This week's Go for it rows (go_for_it.find) for this team, and the bid rule applied to its Best adds rows
     (bid_value.go_for_it_bid: raised only when he starts for me now). cands: spikes.candidate dicts for my
@@ -2474,8 +2537,14 @@ def go_for_it_rows(ctx: Ctx, inp, cands: list[dict], rows: list[dict], my_left: 
             t = ctx.live_values(pid, nflverse_team(sp.get("team")) if sp.get("team") else None)[0] or m
             vals.append((pid, sp["position"], t.get("value")))
     fas = [{"player_id": c["id"], "name": c["name"], "pos": c["pos"], "team": c["team"], "games": c.get("games"),
-            "mates": c.get("mates_out"), "availability": c.get("availability"),
+            "mates": c.get("mates_out"), "availability": c.get("availability"), "rookie": _rookie(ctx, inp, str(c["id"])),
             "spikes": [t["text"] for t in spikes.triggers(c) if t["code"] in ("snap", "usage")]} for c in cands]
+    # The Go big research's facts (heir line, all-in record); a failure keeps the band without them.
+    market = {}
+    try:
+        market = go_for_it_market(ctx, inp, (inp.waiver or {}).get("history") or [], counts)
+    except Exception as e:  # noqa: BLE001
+        inp.warnings.append(f"Go for it claim record unavailable ({type(e).__name__}: {e})")
     by_id = {str(r["player_id"]): r for r in rows}
     pending = {}   # pid -> the raised importance block (None: his bid stands); applied once find has returned
 
@@ -2491,7 +2560,8 @@ def go_for_it_rows(ctx: Ctx, inp, cands: list[dict], rows: list[dict], my_left: 
             return None
         pending[pid] = None
         return int(imp.get("suggested") or 0)
-    out = go_for_it.find(fas, vals, counts, earlier, inp.season, prices, my_left, by_id, bid_of)
+    out = go_for_it.find(fas, vals, counts, earlier, inp.season, prices, my_left, by_id, bid_of,
+                         heir_max=market.get("heir_max"), all_in=market.get("all_in"))
     # Only now are the rows changed, so a failure inside find leaves every bid as it was (the warning's promise).
     # r["go_for_it"]: the band carries this row's bid, so Best adds shows "Go for it" in its place (one number once)
     for pid, new in pending.items():

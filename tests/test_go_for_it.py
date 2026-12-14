@@ -247,5 +247,259 @@ class Suggestion(unittest.TestCase):
         self.assertTrue(S.waivers_plan(b)[0]["text"].startswith("Claim"))
 
 
+# ---------------------------------------------------------------------------
+# Go big research (owner, 14 Dec 2026; reports/research_go_big_tier.md): corrected rates, the rookie mark, the
+# reserve-list heir line, the all-in record
+# ---------------------------------------------------------------------------
+class Rates(unittest.TestCase):
+    def test_corrected_rates(self):
+        self.assertEqual(G.RATE, {"RB": {"held": 0.58, "season": 0.17}, "WR/TE": {"held": 0.57, "season": 0.18}})
+        self.assertIn("58% of the time; 17% became season-long starters", G.rate_text("RB"))
+        self.assertIn("57% of the time; 18% became season-long starters", G.rate_text("TE"))
+
+
+class Rookie(unittest.TestCase):
+    def setUp(self):
+        self.counts = G.starter_counts(LEAGUE, 12)
+        self.vals = pool("RB", 40) + pool("WR", 50) + pool("TE", 20)
+
+    def test_rookie_detection(self):
+        self.assertTrue(G.is_rookie({"metadata": {"rookie_year": "2026"}}, 2026))
+        self.assertFalse(G.is_rookie({"metadata": {"rookie_year": "2025"}}, 2026, draft_year=2026))   # Sleeper's year first
+        self.assertTrue(G.is_rookie({}, 2026, draft_year=2026))           # no rookie year: the draft year
+        self.assertFalse(G.is_rookie({}, 2026, draft_year=2024))
+        self.assertFalse(G.is_rookie(None, 2026))
+        self.assertFalse(G.is_rookie({"metadata": {"rookie_year": ""}}, 2026))
+        # an undrafted second-year the ID map dates to this year's draft, with no Sleeper rookie year: not a rookie
+        self.assertFalse(G.is_rookie({"years_exp": 1}, 2026, draft_year=2026))
+        self.assertTrue(G.is_rookie({"years_exp": 0}, 2026, draft_year=2026))
+
+    def test_rookie_sorts_first_with_the_mark(self):
+        rows = G.find([fa("RB2", "RB"), fa("WR30", "WR", rookie=True), fa("TE3", "TE")], self.vals, self.counts, {},
+                      2026, PRICES, 200)
+        self.assertEqual([r["player_id"] for r in rows], ["WR30", "RB2", "TE3"])
+        self.assertEqual((rows[0]["mark"], rows[0]["rookie"]), ("Higher ceiling", True))
+        self.assertEqual(rows[0]["upside"], "1 in 3 like him scored like a top starter for the rest of the season; "
+                                            "2 in 3 did not.")
+        self.assertIsNone(rows[1]["mark"])
+        self.assertIsNone(rows[1]["upside"])
+
+    def bid(self, rookie, starts=True, faab=200.0, free=False):
+        row = {"importance": {"class": "starter now" if starts else "bench"}}
+        f = fa("WR3", "WR", rookie=rookie, availability={"status": "free_agent" if free else "waivers"})
+        return G.find([f], self.vals, self.counts, {}, 2026, PRICES, faab, {"WR3": row})[0]
+
+    def test_ninetieth_percentile_only_for_a_rookie_who_starts_now(self):
+        r = self.bid(True)
+        self.assertEqual((r["bid"], r["bid_text"], r["chase"]), (25, "Bid $25", None))    # the 90th, no chase above it
+        self.assertIn("9 in 10", r["basis"])
+        o = self.bid(False)
+        self.assertEqual((o["bid"], o["bid_text"]), (14, "Bid $14; $25 if others chase"))  # others: the 75th, unchanged
+        self.assertNotIn("9 in 10", o["basis"])
+        n = self.bid(True, starts=False)
+        self.assertIsNone(n["bid"])                                                        # the price line only
+        self.assertEqual(n["bid_text"], "Goes for about $25; he wouldn't start for you now")
+        self.assertEqual(self.bid(True, free=True)["bid_text"], "Free to add now")
+
+    def test_rookie_bid_capped_at_faab_and_goes_through_the_bid_rule(self):
+        self.assertEqual(self.bid(True, faab=19.6)["bid"], 19)
+        seen = []
+        row = {"importance": {"class": "starter now"}}
+        G.find([fa("WR3", "WR", rookie=True)], self.vals, self.counts, {}, 2026, PRICES, 200, {"WR3": row},
+               lambda pid, target: seen.append(target) or target)
+        self.assertEqual(seen, [25])                       # bid_value.go_for_it_bid is asked for the 90th
+        seen.clear()
+        G.find([fa("WR3", "WR")], self.vals, self.counts, {}, 2026, PRICES, 200, {"WR3": row},
+               lambda pid, target: seen.append(target) or target)
+        self.assertEqual(seen, [14])
+
+
+class Hist:
+    """A tiny own_model.History: games {gsis: [((s, w), game)]}, team_week, team_players, team_games."""
+
+    def __init__(self, games: dict, team_games: dict):
+        self.games = {g: sorted(v, key=lambda x: x[0]) for g, v in games.items()}
+        self.team_week, self.team_players = {}, {}
+        for g, v in self.games.items():
+            for (s, w), gm in v:
+                tw = self.team_week.setdefault((gm["team"], s, w), {"played": 1.0, "rb_car": 0.0})
+                if gm["pos"] == "RB":
+                    tw["rb_car"] += gm.get("car", 0)
+                self.team_players.setdefault((gm["team"], s, w), set()).add(g)
+        self.team_games = team_games
+
+
+def gm(team, pos, pts=10.0, car=0):
+    return {"team": team, "pos": pos, "pts": pts, "car": car}
+
+
+class Heir(unittest.TestCase):
+    def mates(self, reserve=True, share=0.6, doubt=None):
+        m = {"name": "Lead Back", "status": "on IR", "share": share}
+        if reserve:
+            m["reserve"] = True
+        if doubt:
+            m["doubt"] = doubt
+        return [m]
+
+    def test_heir_line_only_on_an_rb_with_a_long_term_absent_key_teammate(self):
+        self.assertIsNotNone(G.heir_mate("RB", self.mates()))
+        self.assertIsNone(G.heir_mate("WR", self.mates()))                    # receivers: never
+        self.assertIsNone(G.heir_mate("RB", self.mates(reserve=False)))       # out this week only
+        self.assertIsNone(G.heir_mate("RB", self.mates(share=0.3)))           # not the lead back
+        self.assertIsNone(G.heir_mate("RB", self.mates(doubt="questionable")))
+        counts = G.starter_counts(LEAGUE, 12)
+        vals = pool("RB", 40) + pool("WR", 50)
+        rows = G.find([fa("RB2", "RB", mates=self.mates()), fa("RB3", "RB", mates=self.mates(reserve=False)),
+                       fa("WR3", "WR", mates=self.mates())], vals, counts, {}, 2026, PRICES, 200, heir_max=201)
+        by = {r["player_id"]: r for r in rows}
+        self.assertEqual(by["RB2"]["heir"], "The league has paid up to $201 for backs like this; 1 in 25 became a top-12 back.")
+        self.assertIsNone(by["RB3"]["heir"])
+        self.assertIsNone(by["WR3"]["heir"])
+        none = G.find([fa("RB2", "RB", mates=self.mates())], vals, counts, {}, 2026, PRICES, 200, heir_max=None)
+        self.assertIsNone(none[0]["heir"])                                    # no such claim in history: no line
+
+    def test_x_is_the_top_winning_bid_on_past_heir_claims(self):
+        # SF 2024: L leads the backs (weeks 1-3) and is on a reserve list in Week 4; H is claimed for Week 4.
+        games = {"L": [((2024, w), gm("SF", "RB", car=18)) for w in (1, 2, 3)],
+                 "H": [((2024, w), gm("SF", "RB", car=3)) for w in (1, 2, 3, 4)],
+                 "K": [((2024, w), gm("KC", "RB", car=15)) for w in (1, 2, 3, 4)],
+                 "K2": [((2024, w), gm("KC", "RB", car=2)) for w in (1, 2, 3, 4)]}
+        hist = Hist(games, {("SF", 2024): [1, 2, 3, 4], ("KC", 2024): [1, 2, 3, 4]})
+        reserve = lambda s, w, g: (s, w, g) == (2024, 4, "L")   # noqa: E731
+        claims = [claim(2024, 4, "sH", 201), claim(2024, 4, "sK2", 300), claim(2024, 2, "sH", 400),
+                  claim(2024, 4, "sL", 500)]
+        pos_of = lambda p: "RB"        # noqa: E731
+        gsis_of = lambda p: p[1:]      # noqa: E731
+        bids = G.heir_bids(claims, pos_of, gsis_of, hist, reserve)
+        # H in Week 4 only: K2's lead is healthy, H in Week 2 had no one on a reserve list, L is the lead himself
+        self.assertEqual(bids, [201.0])
+        self.assertEqual(G.heir_bids(claims, lambda p: "WR", gsis_of, hist, reserve), [])
+        self.assertEqual(G.heir_bids(claims, pos_of, gsis_of, hist, reserve, current=2024, week=4), [])  # not history yet
+
+
+class AllIn(unittest.TestCase):
+    def setUp(self):
+        self.counts = {"RB": 2, "WR": 2, "TE": 1}
+        # Week by week, 2023: two RBs score more than S's 12 only in week 1; B never plays after his claim
+        games = {"S": [((2023, w), gm("LA", "WR", pts=30)) for w in range(2, 8)],
+                 "B": [((2023, 1), gm("AZ", "RB", pts=5))],
+                 "O1": [((2023, w), gm("NO", "WR", pts=20)) for w in range(1, 8)],
+                 "O2": [((2023, w), gm("NO", "WR", pts=1)) for w in range(1, 8)],
+                 "O3": [((2023, w), gm("NO", "WR", pts=0.5)) for w in range(1, 8)]}
+        self.hist = Hist(games, {("LA", 2023): list(range(1, 8)), ("AZ", 2023): list(range(1, 8)),
+                                 ("NO", 2023): list(range(1, 8))})
+        self.claims = [claim(2023, 2, "sS", 250), claim(2023, 3, "sB", 150), claim(2024, 5, "sX", 63),
+                       claim(2023, 4, "sD", 99), claim(2025, 3, "sQ", 120)]
+        self.claims[3]["drafted"] = True                    # picked in the league draft: not the frenzy
+
+    def rec(self, **kw):
+        pos = {"sS": "WR", "sB": "RB", "sX": "RB", "sD": "RB", "sQ": "QB"}
+        return G.all_in_record(self.claims, pos.get, lambda p: p[1:], self.hist, self.counts, 250, **kw)
+
+    def test_record_from_the_claim_history(self):
+        r = self.rec()
+        # over a quarter of $250: S and B (X is $63, not over; D was drafted; Q is a QB); S a season-long starter
+        self.assertEqual((r["n"], r["m"], r["since"], r["over"], r["source"]), (2, 1, 2023, 63, "claims"))
+        self.assertEqual(self.rec(current=2023, week=3)["n"], 1)                # B's claim is this week: not yet
+        fallback = G.all_in_record(self.claims, lambda p: "RB", lambda p: p, None, self.counts, 250)
+        self.assertEqual((fallback["n"], fallback["m"], fallback["source"]), (5, 1, "research"))
+
+    def test_a_claim_this_season_is_graded_only_once_its_games_settle_it(self):
+        # 2026, Weeks 1-10 published, team games to Week 17: P claimed in Week 9 (2 starts so far, need 5 of 9)
+        def hist(pts_after):
+            games = {"P": [((2026, w), gm("LA", "WR", pts=pts_after)) for w in (9, 10)],
+                     "O1": [((2026, w), gm("NO", "WR", pts=20)) for w in range(1, 11)],
+                     "O2": [((2026, w), gm("NO", "WR", pts=1)) for w in range(1, 11)]}
+            return Hist(games, {("LA", 2026): list(range(1, 18)), ("NO", 2026): list(range(1, 18))})
+        claims = [claim(2026, 9, "sP", 100)]
+        rec = lambda h, **kw: G.all_in_record(claims, lambda p: "WR", lambda p: p[1:], h, self.counts, 250, **kw)  # noqa: E731
+        r = rec(hist(30), current=2026, week=11)
+        self.assertEqual((r["n"], r["m"], r["pending"]), (0, 0, 1))          # 2 of 5 needed, 7 games left: open
+        self.assertEqual(G.all_in_text(r, 50)["record"],
+                         "Since 2026, one claim over $63 in this league, this season and too early to call.")
+        # no starts in Weeks 9-10 and a long window: still open, never a miss on games not yet played
+        self.assertEqual(rec(hist(0), current=2026, week=11)["pending"], 1)
+        # a claim with too few games left to reach the bar is a decided miss
+        G2 = G._Games(hist(0))
+        self.assertIs(G.season_outcome(G2, "P", "WR", 2026, 16, self.counts), False)
+        t = G.all_in_text({"n": 5, "m": 1, "since": 2023, "over": 63, "pending": 2}, 9)
+        self.assertTrue(t["record"].endswith("one became a season-long starter. Two more this season are too early to call."))
+
+    def test_panel_words_never_suggest_an_amount(self):
+        t = G.all_in_text({"n": 5, "m": 1, "since": 2023, "over": 63}, 9.7)
+        self.assertEqual(t["record"], "Since 2023, five claims over $63 in this league; one became a season-long starter.")
+        self.assertEqual(t["faab"], "You have $9.")
+        self.assertEqual(t["call"], "How much is your call.")
+        import re
+        for words in (t["record"], t["faab"], t["call"]):
+            self.assertNotRegex(str(words), r"(?i)\bbid\b|suggest")
+        self.assertIn("two became season-long starters", G.all_in_text({"n": 12, "m": 2, "since": 2023, "over": 63}, 9)["record"])
+        self.assertIn("12 claims", G.all_in_text({"n": 12, "m": 0, "since": 2023, "over": 63}, 9)["record"])
+        self.assertIn("none became", G.all_in_text({"n": 3, "m": 0, "since": 2023, "over": 63}, 9)["record"])
+        self.assertIn("no claim in this league has gone over $63", G.all_in_text({"n": 0, "m": 0, "since": 2023, "over": 63}, 9)["record"])
+
+    def test_each_dollar_figure_once_on_the_row(self):
+        t = G.all_in_text({"n": 5, "m": 1, "since": 2023, "over": 63}, 9, bid=9, shown="Bid $9")
+        self.assertEqual(t["faab"], "That bid is all the FAAB you have left.")
+        t = G.all_in_text({"n": 5, "m": 1, "since": 2023, "over": 63}, 63, shown="Goes for about $63")
+        self.assertNotIn("$63", t["record"] + t["faab"])
+        rows = G.find([fa("RB2", "RB", mates=[{"name": "L", "share": 0.6, "reserve": True}])],
+                      pool("RB", 30), G.starter_counts(LEAGUE, 12), {}, 2026, PRICES, 201,
+                      {"RB2": {"importance": {"class": "bench"}}}, heir_max=201,
+                      all_in={"n": 5, "m": 1, "since": 2023, "over": 63})
+        r = rows[0]
+        import re
+        shown = re.findall(r"\$\d+", " ".join([r["bid_text"], r["heir"], r["basis"]] + [v for v in r["all_in"].values() if isinstance(v, str)]))
+        self.assertEqual(len(shown), len(set(shown)), shown)        # $201 heir and $201 FAAB: said once
+
+    def test_wiring_each_team_its_own_faab_and_a_failure_is_soft(self):
+        import waivers
+        vals = pool("RB", 30)
+        mv = {pid: {"value": v} for pid, _, v in vals}
+        sps = {pid: {"position": pos, "team": "MIA"} for pid, pos, _ in vals}
+        ctx = SimpleNamespace(matrix_values=mv, live_values=lambda pid, team: (mv.get(pid), mv.get(pid), None))
+        cands = [{"id": "RB5", "name": "Player RB5", "pos": "RB", "team": "MIA", "games": [], "mates_out": [],
+                  "availability": {"status": "waivers"}}]
+        market = {"heir_max": None, "all_in": {"n": 5, "m": 1, "since": 2023, "over": 63}}
+        for faab, want in ((200.0, "You have $200."), (12.0, "You have $12.")):
+            inp = SimpleNamespace(league={"roster_positions": LEAGUE}, waiver={"history": []}, sleeper_players=sps,
+                                  season=2026, week=14, warnings=[])
+            rows = [{"player_id": "RB5", "importance": {"class": "bench"}, "bid": {"suggested": 1}}]
+            with mock.patch.object(waivers, "go_for_it_history", return_value=({}, PRICES)), \
+                    mock.patch.object(waivers, "go_for_it_market", return_value=market):
+                out = waivers.go_for_it_rows(ctx, inp, cands, rows, faab, 12)
+            self.assertEqual(out[0]["all_in"]["faab"], want)
+        inp.warnings = []
+        with mock.patch.object(waivers, "go_for_it_history", return_value=({}, PRICES)), \
+                mock.patch.object(waivers, "go_for_it_market", side_effect=RuntimeError("boom")):
+            out = waivers.go_for_it_rows(ctx, inp, cands, rows, 50.0, 12)
+        self.assertEqual(len(out), 1)
+        self.assertIsNone(out[0]["all_in"])
+        self.assertTrue(any("claim record unavailable" in w for w in inp.warnings), inp.warnings)
+
+    def test_market_is_league_wide_once(self):
+        import waivers
+        calls = []
+        ctx = SimpleNamespace()
+        inp = SimpleNamespace(league={"settings": {"waiver_budget": 250}}, sleeper_players={}, season=2026, week=14)
+        with mock.patch.object(G, "all_in_record", side_effect=lambda *a, **k: calls.append(1) or {"n": 0}):
+            waivers.go_for_it_market(ctx, inp, [], {"RB": 24})
+            waivers.go_for_it_market(ctx, inp, [], {"RB": 24})
+        self.assertEqual(len(calls), 1)
+
+
+class MatesReserve(unittest.TestCase):
+    def test_spikes_marks_a_reserve_list_teammate(self):
+        import spikes
+        d = SimpleNamespace(gsis_for=lambda sp: sp.get("g"), out_now=())
+        sps = {"a": {"full_name": "Lead", "position": "RB", "team": "SF", "injury_status": "IR", "g": "ga"},
+               "b": {"full_name": "Other", "position": "RB", "team": "SF", "injury_status": "Out", "g": "gb"}}
+        with mock.patch.object(spikes, "team_shares", return_value={"ga": (0.1, 0.6), "gb": (0.1, 0.3)}):
+            got = {m["name"]: m for m in spikes.mates_out(d, sps, "SF", "RB", 10, "me", lambda t: t, {})}
+        self.assertTrue(got["Lead"].get("reserve"))
+        self.assertNotIn("reserve", got["Other"])
+
+
 if __name__ == "__main__":
     unittest.main()

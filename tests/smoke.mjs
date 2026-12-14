@@ -653,6 +653,43 @@ try {
                 const d = r.t.match(/\$\d+/g) || [];
                 if (new Set(d).size !== d.length) fail.push(`${scheme}/waivers: a Go for it row repeats a figure (${r.t.trim().slice(0, 90)})`);
               }
+              // Go big research (owner, 14 Dec 2026): a rookie row carries the Higher ceiling mark on its line and sits
+              // above every other row; each row's All in opens the record (a 44px target) and never names an amount.
+              const marks = await page.$$eval("#goforit details.gbrow", els => els.map(e => ({
+                pid: e.dataset.pid, mark: !!e.querySelector(":scope > summary .gbmark")
+                  && /Higher ceiling/.test(e.querySelector(":scope > summary .gbmark").textContent) })));
+              const rook = new Set(GB.filter(x => x.rookie).map(x => String(x.player_id)));
+              for (const m of marks) {
+                if (rook.has(m.pid) && !m.mark) fail.push(`${scheme}/waivers: rookie Go for it row ${m.pid} has no Higher ceiling mark`);
+                if (!rook.has(m.pid) && m.mark) fail.push(`${scheme}/waivers: Go for it row ${m.pid} is marked Higher ceiling but is no rookie`);
+              }
+              const firstOther = marks.findIndex(m => !rook.has(m.pid)), lastRook = marks.map(m => rook.has(m.pid)).lastIndexOf(true);
+              if (firstOther >= 0 && lastRook > firstOther) fail.push(`${scheme}/waivers: a rookie Go for it row sits below another row`);
+              for (const g of GB.filter(g => g.all_in && g.all_in.record)) {
+                const sel = `#goforit details.gbrow[data-pid="${g.player_id}"]`;
+                const got = await page.evaluate(sel => {
+                  const row = document.querySelector(sel);
+                  if (!row) return null;
+                  const ai = row.querySelector("details.allin");
+                  if (!ai) return { none: true };
+                  const opened = [];
+                  for (let d = row.parentElement && row.parentElement.closest("details"); d; d = d.parentElement && d.parentElement.closest("details"))
+                    if (!d.open) { d.open = true; opened.push(d); }
+                  row.open = true;
+                  const s = ai.querySelector(":scope > summary");
+                  s.click();
+                  const r = s.getBoundingClientRect(), body = ai.querySelector(".allbody");
+                  const out = { open: ai.open, h: r.height, w: r.width, text: body ? body.textContent.replace(/\s+/g, " ") : "",
+                                shown: !!body && body.getBoundingClientRect().height > 0 };
+                  s.click(); row.open = false;
+                  for (const d of opened) d.open = false;
+                  return out;
+                }, sel);
+                if (!got || got.none) { fail.push(`${scheme}/waivers: ${g.name}'s Go for it row has no All in button`); continue; }
+                if (!got.open || !got.shown || !got.text.includes(g.all_in.record)) fail.push(`${scheme}/waivers: ${g.name}'s All in doesn't open the record`);
+                if (got.h < 44 || got.w < 44) fail.push(`${scheme}/waivers: ${g.name}'s All in button is ${Math.round(got.w)}x${Math.round(got.h)}px`);
+                if (/\bbid\s+\$\d+|\$\d+\s+(?:to win|bid)/i.test(got.text)) fail.push(`${scheme}/waivers: ${g.name}'s All in names an amount to bid (${got.text.slice(0, 90)})`);
+              }
               const order = await page.evaluate(() => {
                 const g = document.querySelector("#goforit"), a = document.querySelector("#adds details.row");
                 return !a || !!(g.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING);

@@ -102,6 +102,13 @@ def league_claims(f: Fetcher, league_id: str, current_season: int) -> tuple[list
     while lid and lid != "0":
         info = f.sleeper_cached(f"/league/{lid}", 30 * 86400) if lid != league_id else f.sleeper(f"/league/{lid}")
         season = int(info["season"])
+        drafted = set()   # players picked in that season's league draft (go_for_it.all_in_record counts the rest)
+        try:
+            if info.get("draft_id"):
+                drafted = {str(p.get("player_id")) for p in
+                           f.sleeper_cached(f"/draft/{info['draft_id']}/picks", 7 * 86400) or []}
+        except Exception:  # noqa: BLE001  (no draft list: every claim counts as undrafted)
+            drafted = set()
         for w in range(1, 19):
             path = f"/league/{lid}/transactions/{w}"
             tx = f.sleeper(path) if season == current_season else f.sleeper_cached(path, 30 * 86400)
@@ -112,7 +119,8 @@ def league_claims(f: Fetcher, league_id: str, current_season: int) -> tuple[list
                     for pid, rid in t["adds"].items():
                         claims.append({"season": season, "leg": t.get("leg") or w, "player_id": pid,
                                        "roster_id": rid, "bid": (t.get("settings") or {}).get("waiver_bid", 0) or 0,
-                                       "processed": t.get("status_updated") or 0})
+                                       "processed": t.get("status_updated") or 0,
+                                       "drafted": str(pid) in drafted})
         lid = info.get("previous_league_id")
     return claims, current_tx
 
