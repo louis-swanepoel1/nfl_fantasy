@@ -6,7 +6,8 @@
   "2026-12-13T23:21:38Z",
   "2026-12-13T23:59:03Z",
   "2026-12-14T09:28:11Z",
-  "2026-12-14T10:25:21Z"
+  "2026-12-14T10:25:21Z",
+  "2026-12-14T11:49:50Z"
  ],
  "decisions": {
   "frozen": true,
@@ -110,7 +111,7 @@
    }
   ]
  },
- "last_build": "2026-12-14T10:25:21Z",
+ "last_build": "2026-12-14T11:49:50Z",
  "league": {
   "10213": {
    "adjustments": [
@@ -500,7 +501,7 @@
     {
      "detail": "total 37.5, favoured by 6",
      "label": "Game script",
-     "pct": 1.8,
+     "pct": 1.7,
      "points": 0.1
     },
     {
@@ -513,7 +514,7 @@
        "status": "Out"
       }
      ],
-     "pct": 3.4,
+     "pct": 3.3,
      "points": 0.2
     }
    ],
@@ -771,11 +772,6 @@
       "value": 0.0
      },
      {
-      "factor": "wind",
-      "points": -0.01,
-      "value": 12.1
-     },
-     {
       "factor": "cold",
       "points": -0.01,
       "value": 0.0
@@ -844,6 +840,11 @@
       "value": 21.75
      },
      {
+      "factor": "wind",
+      "points": -0.0,
+      "value": 5.7
+     },
+     {
       "factor": "broken",
       "points": -0.0,
       "value": 0.75
@@ -890,29 +891,29 @@
     ],
     "intercept": 7.49
    },
-   "mean_pts": 6.7,
-   "median_raw": 5.21,
+   "mean_pts": 6.9,
+   "median_raw": 5.25,
    "name": "Chris Rodriguez Jr.",
    "opp": "PIT",
    "own_fit": "median",
    "own_model": "blend",
-   "own_pts": 5.1,
+   "own_pts": 5.2,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-14T10:25:21Z",
+   "published_at": "2026-12-14T11:49:50Z",
    "range": {
-    "p10": 0.9,
-    "p25": 2.6,
+    "p10": 1.0,
+    "p25": 2.8,
     "p50": 5.2,
-    "p75": 10.1,
-    "p90": 14.9
+    "p75": 10.3,
+    "p90": 15.0
    },
    "recipe": "R3+s",
    "roster": 4,
    "sleeper_pts": 6.1,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-14T10:25:21Z",
+   "suggested_at": "2026-12-14T11:49:50Z",
    "team": "JAX"
   },
   "10236": {
@@ -3069,16 +3070,8 @@
    "team": "LAC"
   },
   "11786": {
-   "adjustments": [
-    {
-     "detail": "wind 12 mph",
-     "label": "Weather",
-     "pct": -2.8,
-     "points": -0.2,
-     "wind_dir_deg": 299
-    }
-   ],
-   "exp_pts": 8.4,
+   "adjustments": [],
+   "exp_pts": 8.7,
    "first": {
     "exp_pts": 8.9,
     "healthy_pts": 9.2,
@@ -3098,7 +3091,7 @@
     "sleeper_pts": 8.8
    },
    "frozen": false,
-   "healthy_pts": 8.7,
+   "healthy_pts": 9.0,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "matrix": {
     "factors": [
@@ -3118,11 +3111,6 @@
       "value": 21.75
      },
      {
-      "factor": "wind",
-      "points": -0.29,
-      "value": 12.1
-     },
-     {
       "factor": "model",
       "points": 0.08,
       "value": 9.04
@@ -3136,31 +3124,36 @@
       "factor": "dome",
       "points": -0.03,
       "value": 0.0
+     },
+     {
+      "factor": "wind",
+      "points": -0.01,
+      "value": 5.7
      }
     ],
     "intercept": 8.04
    },
-   "mean_pts": 8.7,
+   "mean_pts": 9.0,
    "name": "Cam Little",
    "opp": "PIT",
    "own_fit": "mean_shift",
    "own_model": true,
-   "own_pts": 8.7,
+   "own_pts": 9.0,
    "p_play": 0.964,
    "pos": "K",
-   "published_at": "2026-12-14T10:25:21Z",
+   "published_at": "2026-12-14T11:49:50Z",
    "range": {
-    "p10": 1.6,
-    "p25": 4.8,
-    "p50": 8.4,
-    "p75": 11.6,
-    "p90": 15.3
+    "p10": 1.4,
+    "p25": 4.9,
+    "p50": 8.7,
+    "p75": 11.8,
+    "p90": 15.5
    },
    "roster": 1,
    "sleeper_pts": 8.8,
    "slot": "K",
    "suggested": "start",
-   "suggested_at": "2026-12-14T10:25:21Z",
+   "suggested_at": "2026-12-14T11:49:50Z",
    "team": "JAX"
   },
   "12481": {
@@ -3595,7 +3588,7 @@
     {
      "detail": "total 37.5, favoured by 6",
      "label": "Game script",
-     "pct": 1.0,
+     "pct": 0.9,
      "points": 0.1
     },
     {
@@ -3614,7 +3607,7 @@
    ],
    "committee": 1.0,
    "depth_rank": 1,
-   "exp_pts": 6.0,
+   "exp_pts": 6.1,
    "first": {
     "exp_pts": 6.1,
     "healthy_pts": 9.7,
@@ -3881,11 +3874,6 @@
       "value": 0.0
      },
      {
-      "factor": "wind",
-      "points": -0.01,
-      "value": 12.1
-     },
-     {
       "factor": "cold",
       "points": -0.01,
       "value": 0.0
@@ -3932,6 +3920,11 @@
       "factor": "implied",
       "points": 0.0,
       "value": 21.75
+     },
+     {
+      "factor": "wind",
+      "points": -0.0,
+      "value": 5.7
      },
      {
       "factor": "li",
@@ -3985,8 +3978,8 @@
     ],
     "intercept": 7.49
    },
-   "mean_pts": 11.0,
-   "median_raw": 9.55,
+   "mean_pts": 11.2,
+   "median_raw": 9.59,
    "name": "Bhayshul Tuten",
    "opp": "PIT",
    "own_fit": "median",
@@ -3995,13 +3988,13 @@
    "p_play": 0.633,
    "pos": "RB",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-14T10:25:21Z",
+   "published_at": "2026-12-14T11:49:50Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
-    "p50": 5.4,
-    "p75": 11.7,
-    "p90": 17.5
+    "p50": 5.5,
+    "p75": 11.9,
+    "p90": 17.8
    },
    "recipe": "R3+s",
    "roster": 1,
@@ -4009,7 +4002,7 @@
    "slot": "BN",
    "status": "Questionable",
    "suggested": "bench",
-   "suggested_at": "2026-12-14T10:25:21Z",
+   "suggested_at": "2026-12-14T11:49:50Z",
    "team": "JAX"
   },
   "12501": {
@@ -6594,18 +6587,11 @@
      "label": "Game script",
      "pct": 1.6,
      "points": 0.1
-    },
-    {
-     "detail": "wind 12 mph",
-     "label": "Weather",
-     "pct": -3.2,
-     "points": -0.2,
-     "wind_dir_deg": 299
     }
    ],
    "committee": 0.0,
    "depth_rank": 2,
-   "exp_pts": 6.9,
+   "exp_pts": 7.0,
    "first": {
     "exp_pts": 7.0,
     "healthy_pts": 7.0,
@@ -6625,7 +6611,7 @@
     "sleeper_pts": 7.6
    },
    "frozen": false,
-   "healthy_pts": 6.9,
+   "healthy_pts": 7.0,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "lean": 0.1806,
    "matrix": {
@@ -6660,11 +6646,6 @@
       "factor": "om_rookie",
       "points": 0.25,
       "value": 1.0
-     },
-     {
-      "factor": "wind",
-      "points": -0.23,
-      "value": 12.1
      },
      {
       "factor": "om_b_kalo",
@@ -6886,6 +6867,11 @@
       "value": 0.0
      },
      {
+      "factor": "wind",
+      "points": -0.01,
+      "value": 5.7
+     },
+     {
       "factor": "drops",
       "points": -0.01,
       "value": 0.0
@@ -6952,29 +6938,29 @@
     ],
     "intercept": 6.49
    },
-   "mean_pts": 8.1,
-   "median_raw": 7.13,
+   "mean_pts": 8.3,
+   "median_raw": 7.16,
    "name": "Germie Bernard",
    "opp": "JAX",
    "own_fit": "median",
    "own_model": "blend",
-   "own_pts": 5.9,
+   "own_pts": 6.1,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-14T10:25:21Z",
+   "published_at": "2026-12-14T11:49:50Z",
    "range": {
-    "p10": 0.4,
-    "p25": 3.2,
-    "p50": 6.9,
-    "p75": 11.1,
-    "p90": 16.9
+    "p10": 0.6,
+    "p25": 3.4,
+    "p50": 7.0,
+    "p75": 11.4,
+    "p90": 17.2
    },
    "recipe": "R3+s",
    "roster": 4,
    "sleeper_pts": 7.6,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-14T10:25:21Z",
+   "suggested_at": "2026-12-14T11:49:50Z",
    "team": "PIT"
   },
   "13285": {
@@ -7391,15 +7377,8 @@
        "status": "Out"
       }
      ],
-     "pct": 4.5,
+     "pct": 4.4,
      "points": 0.1
-    },
-    {
-     "detail": "wind 12 mph",
-     "label": "Weather",
-     "pct": -2.7,
-     "points": -0.1,
-     "wind_dir_deg": 299
     }
    ],
    "committee": 0.0,
@@ -7495,11 +7474,6 @@
       "factor": "om_td",
       "points": -0.05,
       "value": 0.25
-     },
-     {
-      "factor": "wind",
-      "points": -0.04,
-      "value": 12.1
      },
      {
       "factor": "vacated",
@@ -7622,6 +7596,11 @@
       "value": 0.0
      },
      {
+      "factor": "wind",
+      "points": -0.0,
+      "value": 5.7
+     },
+     {
       "factor": "committee",
       "points": 0.0,
       "value": 0.0
@@ -7668,8 +7647,8 @@
     ],
     "intercept": 3.42
    },
-   "mean_pts": 3.8,
-   "median_raw": 1.82,
+   "mean_pts": 3.9,
+   "median_raw": 1.83,
    "name": "Nate Boerkircher",
    "opp": "PIT",
    "own_fit": "median",
@@ -7677,20 +7656,20 @@
    "own_pts": 1.6,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-14T10:25:21Z",
+   "published_at": "2026-12-14T11:49:50Z",
    "range": {
     "p10": 0.0,
-    "p25": 0.6,
+    "p25": 0.7,
     "p50": 1.8,
-    "p75": 5.5,
-    "p90": 9.6
+    "p75": 5.7,
+    "p90": 9.8
    },
    "recipe": "R3+s",
    "roster": "fa",
    "shown": [
     "spikes"
    ],
-   "sleeper_pts": 3.0,
+   "sleeper_pts": 3.1,
    "team": "JAX"
   },
   "13394": {
@@ -7711,20 +7690,13 @@
        "status": "Out"
       }
      ],
-     "pct": 6.0,
+     "pct": 5.9,
      "points": 0.5
-    },
-    {
-     "detail": "wind 12 mph",
-     "label": "Weather",
-     "pct": -2.8,
-     "points": -0.2,
-     "wind_dir_deg": 299
     }
    ],
    "committee": 0.0,
    "depth_rank": 3,
-   "exp_pts": 8.0,
+   "exp_pts": 8.1,
    "first": {
     "exp_pts": 7.3,
     "healthy_pts": 7.3,
@@ -7744,7 +7716,7 @@
     "sleeper_pts": 9.7
    },
    "frozen": false,
-   "healthy_pts": 8.0,
+   "healthy_pts": 8.1,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "lean": 0.4558,
    "matrix": {
@@ -7793,11 +7765,6 @@
       "factor": "om_rookie",
       "points": 0.25,
       "value": 1.0
-     },
-     {
-      "factor": "wind",
-      "points": -0.23,
-      "value": 12.1
      },
      {
       "factor": "om_xpts_cq",
@@ -8000,6 +7967,11 @@
       "value": 8.4
      },
      {
+      "factor": "wind",
+      "points": -0.01,
+      "value": 5.7
+     },
+     {
       "factor": "snap4",
       "points": -0.01,
       "value": 0.58
@@ -8071,29 +8043,29 @@
     ],
     "intercept": 6.49
    },
-   "mean_pts": 9.0,
-   "median_raw": 7.25,
+   "mean_pts": 9.2,
+   "median_raw": 7.28,
    "name": "Josh Cameron",
    "opp": "PIT",
    "own_fit": "median",
    "own_model": "blend",
-   "own_pts": 8.9,
+   "own_pts": 9.1,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-14T10:25:21Z",
+   "published_at": "2026-12-14T11:49:50Z",
    "range": {
-    "p10": 1.1,
-    "p25": 3.9,
-    "p50": 8.0,
-    "p75": 12.3,
-    "p90": 18.2
+    "p10": 1.3,
+    "p25": 4.0,
+    "p50": 8.1,
+    "p75": 12.6,
+    "p90": 18.4
    },
    "recipe": "R3+s",
    "roster": 7,
    "sleeper_pts": 9.7,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-14T10:25:21Z",
+   "suggested_at": "2026-12-14T11:49:50Z",
    "team": "JAX"
   },
   "13414": {
@@ -8592,16 +8564,8 @@
    "team": "LA"
   },
   "1945": {
-   "adjustments": [
-    {
-     "detail": "wind 12 mph",
-     "label": "Weather",
-     "pct": -3.3,
-     "points": -0.2,
-     "wind_dir_deg": 299
-    }
-   ],
-   "exp_pts": 7.0,
+   "adjustments": [],
+   "exp_pts": 7.2,
    "first": {
     "exp_pts": 7.4,
     "healthy_pts": 7.7,
@@ -8621,7 +8585,7 @@
     "sleeper_pts": 6.7
    },
    "frozen": false,
-   "healthy_pts": 7.2,
+   "healthy_pts": 7.5,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "matrix": {
     "factors": [
@@ -8641,11 +8605,6 @@
       "value": 3.18
      },
      {
-      "factor": "wind",
-      "points": -0.29,
-      "value": 12.1
-     },
-     {
       "factor": "cold",
       "points": 0.04,
       "value": 0.0
@@ -8659,25 +8618,30 @@
       "factor": "model",
       "points": 0.01,
       "value": 8.23
+     },
+     {
+      "factor": "wind",
+      "points": -0.01,
+      "value": 5.7
      }
     ],
     "intercept": 8.04
    },
-   "mean_pts": 7.2,
+   "mean_pts": 7.5,
    "name": "Chris Boswell",
    "opp": "JAX",
    "own_fit": "mean_shift",
    "own_model": true,
-   "own_pts": 7.2,
+   "own_pts": 7.5,
    "p_play": 0.964,
    "pos": "K",
-   "published_at": "2026-12-14T10:25:21Z",
+   "published_at": "2026-12-14T11:49:50Z",
    "range": {
-    "p10": 0.2,
-    "p25": 3.3,
-    "p50": 7.0,
-    "p75": 10.0,
-    "p90": 13.8
+    "p10": 0.4,
+    "p25": 3.7,
+    "p50": 7.2,
+    "p75": 10.4,
+    "p90": 14.1
    },
    "roster": "fa",
    "shown": [
@@ -9473,7 +9437,7 @@
        "status": "Out"
       }
      ],
-     "pct": 5.2,
+     "pct": 5.1,
      "points": 0.4
     }
    ],
@@ -9751,11 +9715,6 @@
       "value": 0.0
      },
      {
-      "factor": "wind",
-      "points": -0.01,
-      "value": 12.1
-     },
-     {
       "factor": "cold",
       "points": -0.01,
       "value": 0.0
@@ -9824,6 +9783,11 @@
       "value": 21.75
      },
      {
+      "factor": "wind",
+      "points": -0.0,
+      "value": 5.7
+     },
+     {
       "factor": "li",
       "points": 0.0,
       "value": -0.01
@@ -9850,8 +9814,8 @@
     ],
     "intercept": 7.49
    },
-   "mean_pts": 9.0,
-   "median_raw": 8.15,
+   "mean_pts": 9.2,
+   "median_raw": 8.18,
    "name": "Ameer Abdullah",
    "opp": "PIT",
    "own_fit": "median",
@@ -9859,13 +9823,13 @@
    "own_pts": 8.9,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-14T10:25:21Z",
+   "published_at": "2026-12-14T11:49:50Z",
    "range": {
-    "p10": 2.1,
-    "p25": 4.4,
+    "p10": 2.2,
+    "p25": 4.6,
     "p50": 8.2,
-    "p75": 12.8,
-    "p90": 17.6
+    "p75": 13.0,
+    "p90": 17.9
    },
    "recipe": "R3+s",
    "roster": "fa",
@@ -11888,13 +11852,6 @@
      "label": "Game script",
      "pct": 1.2,
      "points": 0.1
-    },
-    {
-     "detail": "wind 12 mph",
-     "label": "Weather",
-     "pct": -2.4,
-     "points": -0.2,
-     "wind_dir_deg": 299
     }
    ],
    "committee": 0.0,
@@ -11982,11 +11939,6 @@
       "factor": "depth1",
       "points": 0.33,
       "value": 1.0
-     },
-     {
-      "factor": "wind",
-      "points": -0.23,
-      "value": 12.1
      },
      {
       "factor": "om_t_form_hot_x",
@@ -12190,6 +12142,11 @@
       "value": 0.0
      },
      {
+      "factor": "wind",
+      "points": -0.01,
+      "value": 5.7
+     },
+     {
       "factor": "drops",
       "points": -0.01,
       "value": 0.0
@@ -12246,29 +12203,29 @@
     ],
     "intercept": 6.49
    },
-   "mean_pts": 9.8,
-   "median_raw": 9.2,
+   "mean_pts": 10.0,
+   "median_raw": 9.22,
    "name": "DK Metcalf",
    "opp": "JAX",
    "own_fit": "median",
    "own_model": "blend",
-   "own_pts": 9.1,
+   "own_pts": 9.3,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-14T10:25:21Z",
+   "published_at": "2026-12-14T11:49:50Z",
    "range": {
-    "p10": 1.8,
-    "p25": 4.5,
+    "p10": 2.0,
+    "p25": 4.7,
     "p50": 9.2,
-    "p75": 13.4,
-    "p90": 19.2
+    "p75": 13.7,
+    "p90": 19.4
    },
    "recipe": "R3+s",
    "roster": 7,
    "sleeper_pts": 9.0,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-14T10:25:21Z",
+   "suggested_at": "2026-12-14T11:49:50Z",
    "team": "PIT"
   },
   "5850": {
@@ -13090,20 +13047,13 @@
        "status": "Out"
       }
      ],
-     "pct": 6.9,
+     "pct": 6.8,
      "points": 0.7
-    },
-    {
-     "detail": "wind 12 mph",
-     "label": "Weather",
-     "pct": -2.0,
-     "points": -0.2,
-     "wind_dir_deg": 299
     }
    ],
    "committee": 0.0,
    "depth_rank": 2,
-   "exp_pts": 10.1,
+   "exp_pts": 10.2,
    "first": {
     "exp_pts": 10.2,
     "healthy_pts": 11.2,
@@ -13236,11 +13186,6 @@
       "factor": "om_ppg_prev",
       "points": -0.24,
       "value": 11.11
-     },
-     {
-      "factor": "wind",
-      "points": -0.23,
-      "value": 12.1
      },
      {
       "factor": "depth1",
@@ -13384,6 +13329,11 @@
       "value": 0.0
      },
      {
+      "factor": "wind",
+      "points": -0.01,
+      "value": 5.7
+     },
+     {
       "factor": "drops",
       "points": -0.01,
       "value": 0.0
@@ -13450,30 +13400,30 @@
     ],
     "intercept": 6.49
    },
-   "mean_pts": 12.8,
-   "median_raw": 11.07,
+   "mean_pts": 13.0,
+   "median_raw": 11.11,
    "name": "Jakobi Meyers",
    "opp": "PIT",
    "own_fit": "median",
    "own_model": "blend",
-   "own_pts": 11.2,
+   "own_pts": 11.4,
    "p_play": 0.916,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-14T10:25:21Z",
+   "published_at": "2026-12-14T11:49:50Z",
    "range": {
     "p10": 0.0,
-    "p25": 5.5,
-    "p50": 10.1,
-    "p75": 16.6,
-    "p90": 22.8
+    "p25": 5.6,
+    "p50": 10.2,
+    "p75": 16.9,
+    "p90": 23.0
    },
    "recipe": "R3+s",
    "roster": 9,
    "sleeper_pts": 10.1,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-14T10:25:21Z",
+   "suggested_at": "2026-12-14T11:49:50Z",
    "team": "JAX"
   },
   "6083": {
@@ -13805,7 +13755,7 @@
     {
      "detail": "total 37.5, favoured by 6",
      "label": "Game script",
-     "pct": -2.8,
+     "pct": -2.7,
      "points": -0.4
     },
     {
@@ -13824,18 +13774,11 @@
        "status": "Out"
       }
      ],
-     "pct": -1.3,
+     "pct": -1.2,
      "points": -0.2
-    },
-    {
-     "detail": "wind 12 mph",
-     "label": "Weather",
-     "pct": -4.4,
-     "points": -0.7,
-     "wind_dir_deg": 299
     }
    ],
-   "exp_pts": 14.9,
+   "exp_pts": 15.7,
    "first": {
     "exp_pts": 16.4,
     "healthy_pts": 17.1,
@@ -13855,7 +13798,7 @@
     "sleeper_pts": 18.4
    },
    "frozen": false,
-   "healthy_pts": 15.6,
+   "healthy_pts": 16.4,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "matrix": {
     "factors": [
@@ -13863,11 +13806,6 @@
       "factor": "qb_own",
       "points": 1.32,
       "value": 17.48
-     },
-     {
-      "factor": "wind",
-      "points": -0.72,
-      "value": 12.1
      },
      {
       "factor": "total",
@@ -13881,8 +13819,8 @@
      },
      {
       "factor": "calib",
-      "points": -0.62,
-      "value": -0.62
+      "points": -0.51,
+      "value": -0.51
      },
      {
       "factor": "coach",
@@ -13925,6 +13863,11 @@
       "value": 17.1
      },
      {
+      "factor": "wind",
+      "points": -0.02,
+      "value": 5.7
+     },
+     {
       "factor": "li",
       "points": 0.01,
       "value": -0.01
@@ -13932,27 +13875,27 @@
     ],
     "intercept": 15.66
    },
-   "mean_pts": 16.2,
+   "mean_pts": 16.9,
    "name": "Trevor Lawrence",
    "opp": "PIT",
    "own_fit": "mean_shift",
    "own_model": true,
-   "own_pts": 15.6,
+   "own_pts": 16.4,
    "p_play": 0.954,
    "pos": "QB",
-   "published_at": "2026-12-14T10:25:21Z",
+   "published_at": "2026-12-14T11:49:50Z",
    "range": {
-    "p10": 0.9,
-    "p25": 7.3,
-    "p50": 14.9,
-    "p75": 22.0,
-    "p90": 29.7
+    "p10": 1.5,
+    "p25": 8.3,
+    "p50": 15.7,
+    "p75": 23.0,
+    "p90": 30.6
    },
    "roster": 10,
    "sleeper_pts": 18.3,
    "slot": "QB",
    "suggested": "start",
-   "suggested_at": "2026-12-14T10:25:21Z",
+   "suggested_at": "2026-12-14T11:49:50Z",
    "team": "JAX"
   },
   "8131": {
@@ -16022,7 +15965,7 @@
    ],
    "committee": 0.0,
    "depth_rank": 1,
-   "exp_pts": 11.1,
+   "exp_pts": 11.2,
    "first": {
     "exp_pts": 11.1,
     "healthy_pts": 11.1,
@@ -16042,7 +15985,7 @@
     "sleeper_pts": 11.2
    },
    "frozen": false,
-   "healthy_pts": 11.1,
+   "healthy_pts": 11.2,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "lean": 0.1806,
    "matrix": {
@@ -16299,11 +16242,6 @@
       "value": 0.0
      },
      {
-      "factor": "wind",
-      "points": -0.01,
-      "value": 12.1
-     },
-     {
       "factor": "cold",
       "points": -0.01,
       "value": 0.0
@@ -16362,6 +16300,11 @@
       "value": 0.0
      },
      {
+      "factor": "wind",
+      "points": -0.0,
+      "value": 5.7
+     },
+     {
       "factor": "om_rookie",
       "points": 0.0,
       "value": 0.0
@@ -16393,8 +16336,8 @@
     ],
     "intercept": 7.49
    },
-   "mean_pts": 12.5,
-   "median_raw": 11.18,
+   "mean_pts": 12.7,
+   "median_raw": 11.23,
    "name": "Jaylen Warren",
    "opp": "JAX",
    "own_fit": "median",
@@ -16402,20 +16345,20 @@
    "own_pts": 10.8,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-14T10:25:21Z",
+   "published_at": "2026-12-14T11:49:50Z",
    "range": {
     "p10": 3.3,
-    "p25": 6.7,
-    "p50": 11.1,
-    "p75": 16.9,
-    "p90": 23.1
+    "p25": 6.8,
+    "p50": 11.2,
+    "p75": 17.1,
+    "p90": 23.4
    },
    "recipe": "R3+s",
    "roster": 2,
    "sleeper_pts": 11.4,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-14T10:25:21Z",
+   "suggested_at": "2026-12-14T11:49:50Z",
    "team": "PIT"
   },
   "8259": {
@@ -16925,13 +16868,6 @@
      ],
      "pct": 3.5,
      "points": 0.3
-    },
-    {
-     "detail": "wind 12 mph",
-     "label": "Weather",
-     "pct": -0.7,
-     "points": -0.1,
-     "wind_dir_deg": 299
     }
    ],
    "committee": 0.0,
@@ -17064,11 +17000,6 @@
       "value": 1.0
      },
      {
-      "factor": "wind",
-      "points": -0.04,
-      "value": 12.1
-     },
-     {
       "factor": "om_td",
       "points": 0.03,
       "value": 0.15
@@ -17159,6 +17090,11 @@
       "value": 0.0
      },
      {
+      "factor": "wind",
+      "points": -0.0,
+      "value": 5.7
+     },
+     {
       "factor": "committee",
       "points": 0.0,
       "value": 0.0
@@ -17201,7 +17137,7 @@
     "intercept": 3.42
    },
    "mean_pts": 8.4,
-   "median_raw": 7.61,
+   "median_raw": 7.62,
    "name": "Brenton Strange",
    "opp": "PIT",
    "own_fit": "median",
@@ -17210,7 +17146,7 @@
    "p_play": 0.916,
    "pos": "TE",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-14T10:25:21Z",
+   "published_at": "2026-12-14T11:49:50Z",
    "range": {
     "p10": 0.0,
     "p25": 2.5,
@@ -17223,7 +17159,7 @@
    "sleeper_pts": 10.0,
    "slot": "TE",
    "suggested": "start",
-   "suggested_at": "2026-12-14T10:25:21Z",
+   "suggested_at": "2026-12-14T11:49:50Z",
    "team": "JAX"
   },
   "9482": {
@@ -17830,13 +17766,6 @@
      "label": "Game script",
      "pct": -0.6,
      "points": -0.1
-    },
-    {
-     "detail": "wind 12 mph",
-     "label": "Weather",
-     "pct": -2.0,
-     "points": -0.2,
-     "wind_dir_deg": 299
     }
    ],
    "committee": 0.0,
@@ -17861,7 +17790,7 @@
     "sleeper_pts": 0
    },
    "frozen": false,
-   "healthy_pts": 11.2,
+   "healthy_pts": 11.3,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "lean": 0.2283,
    "matrix": {
@@ -17997,11 +17926,6 @@
       "value": 15.01
      },
      {
-      "factor": "wind",
-      "points": -0.23,
-      "value": 12.1
-     },
-     {
       "factor": "om_td",
       "points": -0.2,
       "value": 0.55
@@ -18132,6 +18056,11 @@
       "value": 0.0
      },
      {
+      "factor": "wind",
+      "points": -0.01,
+      "value": 5.7
+     },
+     {
       "factor": "om_ppg",
       "points": 0.01,
       "value": 16.24
@@ -18188,17 +18117,17 @@
     ],
     "intercept": 6.49
    },
-   "mean_pts": 12.9,
-   "median_raw": 11.35,
+   "mean_pts": 13.1,
+   "median_raw": 11.4,
    "name": "Parker Washington",
    "opp": "PIT",
    "own_fit": "median",
    "own_model": "blend",
-   "own_pts": 10.8,
+   "own_pts": 11.0,
    "p_play": 0.0,
    "pos": "WR",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-14T10:25:21Z",
+   "published_at": "2026-12-14T11:49:50Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -18212,7 +18141,7 @@
    "slot": "BN",
    "status": "Out",
    "suggested": "bench",
-   "suggested_at": "2026-12-14T10:25:21Z",
+   "suggested_at": "2026-12-14T11:49:50Z",
    "team": "JAX"
   },
   "9488": {
@@ -19989,16 +19918,8 @@
    "team": "GB"
   },
   "JAX": {
-   "adjustments": [
-    {
-     "detail": "wind 12 mph",
-     "label": "Weather",
-     "pct": 2.2,
-     "points": 0.2,
-     "wind_dir_deg": 299
-    }
-   ],
-   "exp_pts": 10.0,
+   "adjustments": [],
+   "exp_pts": 9.8,
    "first": {
     "exp_pts": 9.7,
     "healthy_pts": 9.7,
@@ -20018,7 +19939,7 @@
     "sleeper_pts": 9.7
    },
    "frozen": false,
-   "healthy_pts": 10.0,
+   "healthy_pts": 9.8,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "matrix": {
     "factors": [
@@ -20038,39 +19959,39 @@
       "value": 10.73
      },
      {
-      "factor": "wind",
-      "points": 0.21,
-      "value": 12.1
-     },
-     {
       "factor": "def_nq_late",
       "points": -0.02,
       "value": 0.0
+     },
+     {
+      "factor": "wind",
+      "points": 0.01,
+      "value": 5.7
      }
     ],
     "intercept": 7.58
    },
-   "mean_pts": 11.3,
+   "mean_pts": 11.2,
    "name": "Jaguars",
    "opp": "PIT",
    "own_fit": "mean_shift",
    "own_model": true,
-   "own_pts": 10.0,
+   "own_pts": 9.8,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-14T10:25:21Z",
+   "published_at": "2026-12-14T11:49:50Z",
    "range": {
     "p10": 2.2,
-    "p25": 5.5,
-    "p50": 10.0,
-    "p75": 16.2,
-    "p90": 21.5
+    "p25": 5.4,
+    "p50": 9.8,
+    "p75": 16.0,
+    "p90": 21.3
    },
    "roster": 9,
    "sleeper_pts": 9.7,
    "slot": "DEF",
    "suggested": "start",
-   "suggested_at": "2026-12-14T10:25:21Z",
+   "suggested_at": "2026-12-14T11:49:50Z",
    "team": "JAX"
   },
   "LAC": {
@@ -20399,16 +20320,8 @@
    "team": "NYG"
   },
   "PIT": {
-   "adjustments": [
-    {
-     "detail": "wind 12 mph",
-     "label": "Weather",
-     "pct": 3.0,
-     "points": 0.2,
-     "wind_dir_deg": 299
-    }
-   ],
-   "exp_pts": 7.1,
+   "adjustments": [],
+   "exp_pts": 6.9,
    "first": {
     "exp_pts": 6.6,
     "healthy_pts": 6.6,
@@ -20428,24 +20341,19 @@
     "sleeper_pts": 5.7
    },
    "frozen": false,
-   "healthy_pts": 7.1,
+   "healthy_pts": 6.9,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "matrix": {
     "factors": [
      {
       "factor": "calib",
-      "points": -0.95,
-      "value": -0.95
+      "points": -0.96,
+      "value": -0.96
      },
      {
       "factor": "opp_implied",
       "points": 0.29,
       "value": 21.75
-     },
-     {
-      "factor": "wind",
-      "points": 0.21,
-      "value": 12.1
      },
      {
       "factor": "model",
@@ -20456,31 +20364,36 @@
       "factor": "def_nq_late",
       "points": -0.02,
       "value": 0.0
+     },
+     {
+      "factor": "wind",
+      "points": 0.01,
+      "value": 5.7
      }
     ],
     "intercept": 7.58
    },
-   "mean_pts": 8.1,
+   "mean_pts": 7.9,
    "name": "Steelers",
    "opp": "JAX",
    "own_fit": "mean_shift",
    "own_model": true,
-   "own_pts": 7.1,
+   "own_pts": 6.9,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-14T10:25:21Z",
+   "published_at": "2026-12-14T11:49:50Z",
    "range": {
-    "p10": 0.7,
-    "p25": 3.4,
-    "p50": 7.1,
-    "p75": 11.4,
-    "p90": 16.3
+    "p10": 0.5,
+    "p25": 3.3,
+    "p50": 6.9,
+    "p75": 11.1,
+    "p90": 16.1
    },
    "roster": 3,
    "sleeper_pts": 5.7,
    "slot": "DEF",
    "suggested": "start",
-   "suggested_at": "2026-12-14T10:25:21Z",
+   "suggested_at": "2026-12-14T11:49:50Z",
    "team": "PIT"
   },
   "SEA": {
@@ -24122,7 +24035,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-12-14T10:25:21Z",
+   "published_at": "2026-12-14T11:49:50Z",
    "range": null,
    "roster": 11,
    "sleeper_pts": null,
@@ -24999,6 +24912,6 @@
   }
  },
  "season": 2026,
- "updates": 27,
+ "updates": 28,
  "week": 14
 }
