@@ -1,0 +1,10094 @@
+{
+ "proxy_fix": {
+  "flags_old_proxy": 214,
+  "flags_fixed": 208
+ },
+ "target": {
+  "ALL": {
+   "flags": 191,
+   "per_season": 31.8,
+   "gobig": 27,
+   "gobig_per_season": 4.5,
+   "rate": 0.141,
+   "lead": 0.403,
+   "changer": 0.178,
+   "held": 0.571,
+   "start2": 0.466,
+   "ros_par_gobig": 45.6,
+   "ros_par_rest": 12.6,
+   "ros_par_gobig_median": 42.1,
+   "ros_par_rest_median": 10.8,
+   "by_season": {
+    "2021": [
+     42,
+     5
+    ],
+    "2022": [
+     33,
+     3
+    ],
+    "2023": [
+     21,
+     3
+    ],
+    "2024": [
+     33,
+     3
+    ],
+    "2025": [
+     33,
+     10
+    ],
+    "2026": [
+     29,
+     3
+    ]
+   }
+  },
+  "RB": {
+   "flags": 59,
+   "per_season": 9.8,
+   "gobig": 4,
+   "gobig_per_season": 0.7,
+   "rate": 0.068,
+   "lead": 0.339,
+   "changer": 0.169,
+   "held": 0.576,
+   "start2": 0.576,
+   "ros_par_gobig": 46.0,
+   "ros_par_rest": 15.4,
+   "ros_par_gobig_median": 56.6,
+   "ros_par_rest_median": 12.4,
+   "by_season": {
+    "2021": [
+     14,
+     1
+    ],
+    "2022": [
+     9,
+     1
+    ],
+    "2023": [
+     6,
+     1
+    ],
+    "2024": [
+     11,
+     0
+    ],
+    "2025": [
+     8,
+     1
+    ],
+    "2026": [
+     11,
+     0
+    ]
+   }
+  },
+  "WR": {
+   "flags": 71,
+   "per_season": 11.8,
+   "gobig": 13,
+   "gobig_per_season": 2.2,
+   "rate": 0.183,
+   "lead": 0.338,
+   "changer": 0.197,
+   "held": 0.465,
+   "start2": 0.479,
+   "ros_par_gobig": 45.5,
+   "ros_par_rest": 11.1,
+   "ros_par_gobig_median": 48.5,
+   "ros_par_rest_median": 10.8,
+   "by_season": {
+    "2021": [
+     18,
+     3
+    ],
+    "2022": [
+     14,
+     1
+    ],
+    "2023": [
+     7,
+     1
+    ],
+    "2024": [
+     11,
+     1
+    ],
+    "2025": [
+     11,
+     5
+    ],
+    "2026": [
+     10,
+     2
+    ]
+   }
+  },
+  "TE": {
+   "flags": 61,
+   "per_season": 10.2,
+   "gobig": 10,
+   "gobig_per_season": 1.7,
+   "rate": 0.164,
+   "lead": 0.541,
+   "changer": 0.164,
+   "held": 0.689,
+   "start2": 0.344,
+   "ros_par_gobig": 45.6,
+   "ros_par_rest": 11.3,
+   "ros_par_gobig_median": 42.1,
+   "ros_par_rest_median": 8.2,
+   "by_season": {
+    "2021": [
+     10,
+     1
+    ],
+    "2022": [
+     10,
+     1
+    ],
+    "2023": [
+     8,
+     1
+    ],
+    "2024": [
+     11,
+     2
+    ],
+    "2025": [
+     14,
+     4
+    ],
+    "2026": [
+     8,
+     1
+    ]
+   }
+  }
+ },
+ "gobig_names": [
+  {
+   "s": 2021,
+   "w": 5,
+   "name": "Deonte Harty",
+   "pos": "WR",
+   "team": "NO",
+   "own": 10.532,
+   "lr": 34,
+   "ros_rank": 21,
+   "ros_ppg": 14.49,
+   "played": 8,
+   "left": 12,
+   "ros_par": 33.4,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 88.0,
+   "rank_wk": 70.0,
+   "pick": 260,
+   "yrs": 2.0,
+   "lg_snap": 0.49,
+   "lg_pts": 13.5
+  },
+  {
+   "s": 2021,
+   "w": 7,
+   "name": "Zach Ertz",
+   "pos": "TE",
+   "team": "PHI",
+   "own": 8.148,
+   "lr": 10,
+   "ros_rank": 5,
+   "ros_ppg": 11.64,
+   "played": 10,
+   "left": 10,
+   "ros_par": 31.5,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 14.0,
+   "rank_wk": 12.0,
+   "pick": 35,
+   "yrs": 8.0,
+   "lg_snap": 0.88,
+   "lg_pts": 12.9
+  },
+  {
+   "s": 2021,
+   "w": 13,
+   "name": "Russell Gage",
+   "pos": "WR",
+   "team": "ATL",
+   "own": 9.416,
+   "lr": 34,
+   "ros_rank": 22,
+   "ros_ppg": 13.88,
+   "played": 5,
+   "left": 5,
+   "ros_par": 25.0,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 62.0,
+   "rank_wk": 39.0,
+   "pick": 194,
+   "yrs": 3.0,
+   "lg_snap": 0.77,
+   "lg_pts": 18.2
+  },
+  {
+   "s": 2021,
+   "w": 14,
+   "name": "Sony Michel",
+   "pos": "RB",
+   "team": "LA",
+   "own": 12.267,
+   "lr": 15,
+   "ros_rank": 10,
+   "ros_ppg": 15.2,
+   "played": 4,
+   "left": 4,
+   "ros_par": 15.4,
+   "mate": "Darrell Henderson",
+   "mate_long": true,
+   "rank_ros": 33.0,
+   "rank_wk": 26.0,
+   "pick": 31,
+   "yrs": 3.0,
+   "lg_snap": 0.97,
+   "lg_pts": 21.9
+  },
+  {
+   "s": 2021,
+   "w": 14,
+   "name": "Amon-Ra St. Brown",
+   "pos": "WR",
+   "team": "DET",
+   "own": 10.634,
+   "lr": 25,
+   "ros_rank": 4,
+   "ros_ppg": 25.05,
+   "played": 4,
+   "left": 4,
+   "ros_par": 51.2,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 57.0,
+   "rank_wk": 42.0,
+   "pick": 112,
+   "yrs": 0.0,
+   "lg_snap": 0.96,
+   "lg_pts": 24.8
+  },
+  {
+   "s": 2022,
+   "w": 3,
+   "name": "Evan Engram",
+   "pos": "TE",
+   "team": "JAX",
+   "own": 7.553,
+   "lr": 12,
+   "ros_rank": 8,
+   "ros_ppg": 10.84,
+   "played": 14,
+   "left": 14,
+   "ros_par": 57.1,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 21.0,
+   "rank_wk": 14.0,
+   "pick": 23,
+   "yrs": 5.0,
+   "lg_snap": 0.69,
+   "lg_pts": 11.6
+  },
+  {
+   "s": 2022,
+   "w": 6,
+   "name": "Kenneth Walker III",
+   "pos": "RB",
+   "team": "SEA",
+   "own": 13.875,
+   "lr": 14,
+   "ros_rank": 8,
+   "ros_ppg": 16.31,
+   "played": 10,
+   "left": 11,
+   "ros_par": 56.6,
+   "mate": "Rashaad Penny",
+   "mate_long": true,
+   "rank_ros": 25.0,
+   "rank_wk": 15.0,
+   "pick": 41,
+   "yrs": 0.0,
+   "lg_snap": 0.58,
+   "lg_pts": 15.8
+  },
+  {
+   "s": 2022,
+   "w": 9,
+   "name": "Zay Jones",
+   "pos": "WR",
+   "team": "JAX",
+   "own": 8.974,
+   "lr": 36,
+   "ros_rank": 17,
+   "ros_ppg": 15.0,
+   "played": 8,
+   "left": 8,
+   "ros_par": 52.2,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 59.0,
+   "rank_wk": 35.0,
+   "pick": 37,
+   "yrs": 5.0,
+   "lg_snap": 0.99,
+   "lg_pts": 6.5
+  },
+  {
+   "s": 2023,
+   "w": 2,
+   "name": "Sam LaPorta",
+   "pos": "TE",
+   "team": "DET",
+   "own": 8.094,
+   "lr": 8,
+   "ros_rank": 3,
+   "ros_ppg": 14.43,
+   "played": 15,
+   "left": 15,
+   "ros_par": 82.0,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 13.0,
+   "rank_wk": 11.0,
+   "pick": 34,
+   "yrs": 0.0,
+   "lg_snap": 0.83,
+   "lg_pts": 8.9
+  },
+  {
+   "s": 2023,
+   "w": 7,
+   "name": "Rashee Rice",
+   "pos": "WR",
+   "team": "KC",
+   "own": 8.929,
+   "lr": 35,
+   "ros_rank": 16,
+   "ros_ppg": 15.63,
+   "played": 10,
+   "left": 10,
+   "ros_par": 52.7,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 51.0,
+   "rank_wk": 40.0,
+   "pick": 55,
+   "yrs": 0.0,
+   "lg_snap": 0.49,
+   "lg_pts": 11.2
+  },
+  {
+   "s": 2023,
+   "w": 14,
+   "name": "Ezekiel Elliott",
+   "pos": "RB",
+   "team": "NE",
+   "own": 10.664,
+   "lr": 22,
+   "ros_rank": 9,
+   "ros_ppg": 17.27,
+   "played": 4,
+   "left": 4,
+   "ros_par": 23.9,
+   "mate": "Rhamondre Stevenson",
+   "mate_long": false,
+   "rank_ros": 46.0,
+   "rank_wk": 34.0,
+   "pick": 4,
+   "yrs": 7.0,
+   "lg_snap": 0.69,
+   "lg_pts": 13.2
+  },
+  {
+   "s": 2024,
+   "w": 6,
+   "name": "Cade Otton",
+   "pos": "TE",
+   "team": "TB",
+   "own": 8.275,
+   "lr": 11,
+   "ros_rank": 8,
+   "ros_ppg": 12.36,
+   "played": 9,
+   "left": 11,
+   "ros_par": 32.1,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 19.0,
+   "rank_wk": 17.0,
+   "pick": 106,
+   "yrs": 2.0,
+   "lg_snap": 1.0,
+   "lg_pts": 7.4
+  },
+  {
+   "s": 2024,
+   "w": 10,
+   "name": "Jonnu Smith",
+   "pos": "TE",
+   "team": "MIA",
+   "own": 7.65,
+   "lr": 12,
+   "ros_rank": 2,
+   "ros_ppg": 17.2,
+   "played": 8,
+   "left": 8,
+   "ros_par": 53.4,
+   "mate": "Tyreek Hill",
+   "mate_long": false,
+   "rank_ros": 22.0,
+   "rank_wk": 15.0,
+   "pick": 100,
+   "yrs": 7.0,
+   "lg_snap": 0.69,
+   "lg_pts": 9.6
+  },
+  {
+   "s": 2024,
+   "w": 14,
+   "name": "Adam Thielen",
+   "pos": "WR",
+   "team": "CAR",
+   "own": 8.834,
+   "lr": 35,
+   "ros_rank": 17,
+   "ros_ppg": 18.4,
+   "played": 4,
+   "left": 4,
+   "ros_par": 26.6,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 50.0,
+   "rank_wk": 38.0,
+   "pick": 260,
+   "yrs": 10.0,
+   "lg_snap": 0.73,
+   "lg_pts": 23.9
+  },
+  {
+   "s": 2025,
+   "w": 2,
+   "name": "Kyle Pitts",
+   "pos": "TE",
+   "team": "ATL",
+   "own": 7.995,
+   "lr": 11,
+   "ros_rank": 5,
+   "ros_ppg": 12.41,
+   "played": 15,
+   "left": 15,
+   "ros_par": 59.8,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 14.0,
+   "rank_wk": 11.0,
+   "pick": 4,
+   "yrs": 4.0,
+   "lg_snap": 0.78,
+   "lg_pts": 12.9
+  },
+  {
+   "s": 2025,
+   "w": 3,
+   "name": "Harold Fannin Jr.",
+   "pos": "TE",
+   "team": "CLE",
+   "own": 7.776,
+   "lr": 10,
+   "ros_rank": 8,
+   "ros_ppg": 11.64,
+   "played": 14,
+   "left": 14,
+   "ros_par": 33.6,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 14.0,
+   "rank_wk": 13.0,
+   "pick": 67,
+   "yrs": 0.0,
+   "lg_snap": 0.63,
+   "lg_pts": 9.8
+  },
+  {
+   "s": 2025,
+   "w": 4,
+   "name": "KaVontae Turpin",
+   "pos": "WR",
+   "team": "DAL",
+   "own": 11.858,
+   "lr": 21,
+   "ros_rank": 19,
+   "ros_ppg": 13.63,
+   "played": 11,
+   "left": 13,
+   "ros_par": 37.4,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 77.0,
+   "rank_wk": 61.0,
+   "pick": 260,
+   "yrs": 3.0,
+   "lg_snap": 0.66,
+   "lg_pts": 13.9
+  },
+  {
+   "s": 2025,
+   "w": 4,
+   "name": "Wan'Dale Robinson",
+   "pos": "WR",
+   "team": "NYG",
+   "own": 10.176,
+   "lr": 33,
+   "ros_rank": 22,
+   "ros_ppg": 13.51,
+   "played": 13,
+   "left": 13,
+   "ros_par": 56.5,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 50.0,
+   "rank_wk": 37.0,
+   "pick": 43,
+   "yrs": 3.0,
+   "lg_snap": 0.77,
+   "lg_pts": 3.6
+  },
+  {
+   "s": 2025,
+   "w": 4,
+   "name": "Chimere Dike",
+   "pos": "WR",
+   "team": "TEN",
+   "own": 10.636,
+   "lr": 31,
+   "ros_rank": 9,
+   "ros_ppg": 16.5,
+   "played": 13,
+   "left": 13,
+   "ros_par": 85.1,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 119.0,
+   "rank_wk": 100.0,
+   "pick": 103,
+   "yrs": 0.0,
+   "lg_snap": 0.41,
+   "lg_pts": 14.3
+  },
+  {
+   "s": 2025,
+   "w": 5,
+   "name": "Dallas Goedert",
+   "pos": "TE",
+   "team": "PHI",
+   "own": 8.263,
+   "lr": 11,
+   "ros_rank": 7,
+   "ros_ppg": 11.97,
+   "played": 12,
+   "left": 12,
+   "ros_par": 42.1,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 18.0,
+   "rank_wk": 12.0,
+   "pick": 49,
+   "yrs": 7.0,
+   "lg_snap": 0.75,
+   "lg_pts": 19.7
+  },
+  {
+   "s": 2025,
+   "w": 5,
+   "name": "Rico Dowdle",
+   "pos": "RB",
+   "team": "CAR",
+   "own": 10.792,
+   "lr": 19,
+   "ros_rank": 9,
+   "ros_ppg": 17.71,
+   "played": 12,
+   "left": 12,
+   "ros_par": 88.0,
+   "mate": "Chuba Hubbard",
+   "mate_long": false,
+   "rank_ros": 49.0,
+   "rank_wk": 37.0,
+   "pick": 260,
+   "yrs": 5.0,
+   "lg_snap": 0.39,
+   "lg_pts": 10.7
+  },
+  {
+   "s": 2025,
+   "w": 9,
+   "name": "Colston Loveland",
+   "pos": "TE",
+   "team": "CHI",
+   "own": 9.319,
+   "lr": 11,
+   "ros_rank": 5,
+   "ros_ppg": 13.04,
+   "played": 9,
+   "left": 9,
+   "ros_par": 34.6,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 19.0,
+   "rank_wk": 13.0,
+   "pick": 10,
+   "yrs": 0.0,
+   "lg_snap": 0.81,
+   "lg_pts": 6.8
+  },
+  {
+   "s": 2025,
+   "w": 10,
+   "name": "Parker Washington",
+   "pos": "WR",
+   "team": "JAX",
+   "own": 11.988,
+   "lr": 21,
+   "ros_rank": 15,
+   "ros_ppg": 15.57,
+   "played": 7,
+   "left": 8,
+   "ros_par": 48.5,
+   "mate": "Brian Thomas Jr.",
+   "mate_long": false,
+   "rank_ros": 69.0,
+   "rank_wk": 35.0,
+   "pick": 185,
+   "yrs": 2.0,
+   "lg_snap": 0.88,
+   "lg_pts": 17.3
+  },
+  {
+   "s": 2025,
+   "w": 12,
+   "name": "Michael Wilson",
+   "pos": "WR",
+   "team": "ARI",
+   "own": 11.281,
+   "lr": 24,
+   "ros_rank": 6,
+   "ros_ppg": 19.18,
+   "played": 6,
+   "left": 6,
+   "ros_par": 53.8,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 54.0,
+   "rank_wk": 22.0,
+   "pick": 94,
+   "yrs": 2.0,
+   "lg_snap": 0.82,
+   "lg_pts": 33.5
+  },
+  {
+   "s": 2026,
+   "w": 2,
+   "name": "Jaylin Noel",
+   "pos": "WR",
+   "team": "HOU",
+   "own": 10.243,
+   "lr": 32,
+   "ros_rank": 22,
+   "ros_ppg": 14.5,
+   "played": 6,
+   "left": 12,
+   "ros_par": 28.9,
+   "mate": "Nico Collins",
+   "mate_long": false,
+   "rank_ros": 70.0,
+   "rank_wk": 79.0,
+   "pick": 79,
+   "yrs": 1.0,
+   "lg_snap": 0.3,
+   "lg_pts": 12.0
+  },
+  {
+   "s": 2026,
+   "w": 4,
+   "name": "T.J. Hockenson",
+   "pos": "TE",
+   "team": "MIN",
+   "own": 8.115,
+   "lr": 12,
+   "ros_rank": 5,
+   "ros_ppg": 12.62,
+   "played": 9,
+   "left": 10,
+   "ros_par": 30.1,
+   "mate": "Justin Jefferson",
+   "mate_long": false,
+   "rank_ros": 23.0,
+   "rank_wk": 19.0,
+   "pick": 8,
+   "yrs": 7.0,
+   "lg_snap": 0.85,
+   "lg_pts": 3.1
+  },
+  {
+   "s": 2026,
+   "w": 5,
+   "name": "Chimere Dike",
+   "pos": "WR",
+   "team": "TEN",
+   "own": 9.314,
+   "lr": 36,
+   "ros_rank": 14,
+   "ros_ppg": 16.46,
+   "played": 7,
+   "left": 9,
+   "ros_par": 40.5,
+   "mate": null,
+   "mate_long": false,
+   "rank_ros": 110.0,
+   "rank_wk": 115.0,
+   "pick": 103,
+   "yrs": 1.0,
+   "lg_snap": 0.12,
+   "lg_pts": 11.9
+  }
+ ],
+ "signals": {
+  "ALL": {
+   "n": 191,
+   "base": 0.141,
+   "tests": 50,
+   "rules": {
+    "RB": {
+     "n": 59,
+     "per_season": 9.8,
+     "hits": 4,
+     "rate": 0.068,
+     "ros_par_rest": 17.2,
+     "z_points": 0.1,
+     "big40": 0.119,
+     "big40_rest": 0.098,
+     "z_big40": 0.4,
+     "z_changer": -0.2,
+     "false_alarms": 0.932,
+     "rest_rate": 0.174,
+     "recall": 0.15,
+     "z": -2.0,
+     "seasons": {
+      "2021": [
+       14,
+       0.07,
+       0.12
+      ],
+      "2022": [
+       9,
+       0.11,
+       0.09
+      ],
+      "2023": [
+       6,
+       0.17,
+       0.14
+      ],
+      "2024": [
+       11,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       8,
+       0.12,
+       0.3
+      ],
+      "2026": [
+       11,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 17.5,
+     "lead": 0.339,
+     "changer": 0.169
+    },
+    "WR": {
+     "n": 71,
+     "per_season": 11.8,
+     "hits": 13,
+     "rate": 0.183,
+     "ros_par_rest": 17.2,
+     "z_points": 0.1,
+     "big40": 0.113,
+     "big40_rest": 0.1,
+     "z_big40": 0.3,
+     "z_changer": 0.5,
+     "false_alarms": 0.817,
+     "rest_rate": 0.117,
+     "recall": 0.48,
+     "z": 1.3,
+     "seasons": {
+      "2021": [
+       18,
+       0.17,
+       0.12
+      ],
+      "2022": [
+       14,
+       0.07,
+       0.09
+      ],
+      "2023": [
+       7,
+       0.14,
+       0.14
+      ],
+      "2024": [
+       11,
+       0.09,
+       0.09
+      ],
+      "2025": [
+       11,
+       0.45,
+       0.3
+      ],
+      "2026": [
+       10,
+       0.2,
+       0.1
+      ]
+     },
+     "win_or_tie": 5,
+     "of": 6,
+     "ros_par": 17.4,
+     "lead": 0.338,
+     "changer": 0.197
+    },
+    "TE": {
+     "n": 61,
+     "per_season": 10.2,
+     "hits": 10,
+     "rate": 0.164,
+     "ros_par_rest": 17.5,
+     "z_points": -0.2,
+     "big40": 0.082,
+     "big40_rest": 0.115,
+     "z_big40": -0.7,
+     "z_changer": -0.3,
+     "false_alarms": 0.836,
+     "rest_rate": 0.131,
+     "recall": 0.37,
+     "z": 0.6,
+     "seasons": {
+      "2021": [
+       10,
+       0.1,
+       0.12
+      ],
+      "2022": [
+       10,
+       0.1,
+       0.09
+      ],
+      "2023": [
+       8,
+       0.12,
+       0.14
+      ],
+      "2024": [
+       11,
+       0.18,
+       0.09
+      ],
+      "2025": [
+       14,
+       0.29,
+       0.3
+      ],
+      "2026": [
+       8,
+       0.12,
+       0.1
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 16.9,
+     "lead": 0.541,
+     "changer": 0.164
+    },
+    "high in the cut (RB top 12 / WR top 24 / TE top 8 this week)": {
+     "n": 34,
+     "per_season": 5.7,
+     "hits": 4,
+     "rate": 0.118,
+     "ros_par_rest": 17.2,
+     "z_points": 0.2,
+     "big40": 0.118,
+     "big40_rest": 0.102,
+     "z_big40": 0.3,
+     "z_changer": 1.0,
+     "false_alarms": 0.882,
+     "rest_rate": 0.146,
+     "recall": 0.15,
+     "z": -0.4,
+     "seasons": {
+      "2021": [
+       9,
+       0.0,
+       0.12
+      ],
+      "2022": [
+       4,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       3,
+       0.33,
+       0.14
+      ],
+      "2024": [
+       1,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       9,
+       0.33,
+       0.3
+      ],
+      "2026": [
+       8,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 17.8,
+     "lead": 0.353,
+     "changer": 0.235
+    },
+    "starter out: a key teammate is out": {
+     "n": 54,
+     "per_season": 9.0,
+     "hits": 8,
+     "rate": 0.148,
+     "ros_par_rest": 16.9,
+     "z_points": 0.5,
+     "big40": 0.111,
+     "big40_rest": 0.102,
+     "z_big40": 0.2,
+     "z_changer": 0.6,
+     "false_alarms": 0.852,
+     "rest_rate": 0.139,
+     "recall": 0.3,
+     "z": 0.2,
+     "seasons": {
+      "2021": [
+       12,
+       0.08,
+       0.12
+      ],
+      "2022": [
+       6,
+       0.17,
+       0.09
+      ],
+      "2023": [
+       7,
+       0.14,
+       0.14
+      ],
+      "2024": [
+       9,
+       0.11,
+       0.09
+      ],
+      "2025": [
+       9,
+       0.22,
+       0.3
+      ],
+      "2026": [
+       11,
+       0.18,
+       0.1
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 18.4,
+     "lead": 0.352,
+     "changer": 0.204
+    },
+    "starter out, on a reserve list": {
+     "n": 16,
+     "per_season": 2.7,
+     "hits": 2,
+     "rate": 0.125,
+     "ros_par_rest": 17.0,
+     "z_points": 0.8,
+     "big40": 0.188,
+     "big40_rest": 0.097,
+     "z_big40": 1.1,
+     "z_changer": 1.5,
+     "false_alarms": 0.875,
+     "rest_rate": 0.143,
+     "recall": 0.07,
+     "z": -0.2,
+     "seasons": {
+      "2021": [
+       6,
+       0.17,
+       0.12
+      ],
+      "2022": [
+       3,
+       0.33,
+       0.09
+      ],
+      "2023": [
+       2,
+       0.0,
+       0.14
+      ],
+      "2024": [
+       1,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       3,
+       0.0,
+       0.3
+      ],
+      "2026": [
+       1,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 20.7,
+     "lead": 0.5,
+     "changer": 0.312
+    },
+    "starter out, not on a reserve list (short)": {
+     "n": 38,
+     "per_season": 6.3,
+     "hits": 6,
+     "rate": 0.158,
+     "ros_par_rest": 17.3,
+     "z_points": 0.0,
+     "big40": 0.079,
+     "big40_rest": 0.111,
+     "z_big40": -0.6,
+     "z_changer": -0.4,
+     "false_alarms": 0.842,
+     "rest_rate": 0.137,
+     "recall": 0.22,
+     "z": 0.3,
+     "seasons": {
+      "2021": [
+       6,
+       0.0,
+       0.12
+      ],
+      "2022": [
+       3,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       5,
+       0.2,
+       0.14
+      ],
+      "2024": [
+       8,
+       0.12,
+       0.09
+      ],
+      "2025": [
+       6,
+       0.33,
+       0.3
+      ],
+      "2026": [
+       10,
+       0.2,
+       0.1
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 17.4,
+     "lead": 0.289,
+     "changer": 0.158
+    },
+    "starter out and newly out (0-1 games missed so far)": {
+     "n": 53,
+     "per_season": 8.8,
+     "hits": 8,
+     "rate": 0.151,
+     "ros_par_rest": 16.7,
+     "z_points": 0.7,
+     "big40": 0.113,
+     "big40_rest": 0.101,
+     "z_big40": 0.2,
+     "z_changer": 0.7,
+     "false_alarms": 0.849,
+     "rest_rate": 0.138,
+     "recall": 0.3,
+     "z": 0.2,
+     "seasons": {
+      "2021": [
+       12,
+       0.08,
+       0.12
+      ],
+      "2022": [
+       6,
+       0.17,
+       0.09
+      ],
+      "2023": [
+       7,
+       0.14,
+       0.14
+      ],
+      "2024": [
+       8,
+       0.12,
+       0.09
+      ],
+      "2025": [
+       9,
+       0.22,
+       0.3
+      ],
+      "2026": [
+       11,
+       0.18,
+       0.1
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 18.7,
+     "lead": 0.358,
+     "changer": 0.208
+    },
+    "starter out who was a real starter (12+ points a game)": {
+     "n": 34,
+     "per_season": 5.7,
+     "hits": 5,
+     "rate": 0.147,
+     "ros_par_rest": 17.6,
+     "z_points": -0.6,
+     "big40": 0.029,
+     "big40_rest": 0.121,
+     "z_big40": -1.6,
+     "z_changer": -0.5,
+     "false_alarms": 0.853,
+     "rest_rate": 0.14,
+     "recall": 0.19,
+     "z": 0.1,
+     "seasons": {
+      "2021": [
+       10,
+       0.1,
+       0.12
+      ],
+      "2022": [
+       2,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       3,
+       0.33,
+       0.14
+      ],
+      "2024": [
+       6,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       7,
+       0.14,
+       0.3
+      ],
+      "2026": [
+       6,
+       0.33,
+       0.1
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 15.8,
+     "lead": 0.324,
+     "changer": 0.147
+    },
+    "big vacated share (RB 55%+ of carries / 30%+ of targets out)": {
+     "n": 40,
+     "per_season": 6.7,
+     "hits": 5,
+     "rate": 0.125,
+     "ros_par_rest": 17.1,
+     "z_points": 0.2,
+     "big40": 0.1,
+     "big40_rest": 0.106,
+     "z_big40": -0.1,
+     "z_changer": -0.1,
+     "false_alarms": 0.875,
+     "rest_rate": 0.146,
+     "recall": 0.19,
+     "z": -0.3,
+     "seasons": {
+      "2021": [
+       11,
+       0.0,
+       0.12
+      ],
+      "2022": [
+       3,
+       0.33,
+       0.09
+      ],
+      "2023": [
+       3,
+       0.33,
+       0.14
+      ],
+      "2024": [
+       7,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       7,
+       0.29,
+       0.3
+      ],
+      "2026": [
+       9,
+       0.11,
+       0.1
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 17.8,
+     "lead": 0.325,
+     "changer": 0.175
+    },
+    "no teammate out (he took the job)": {
+     "n": 93,
+     "per_season": 15.5,
+     "hits": 14,
+     "rate": 0.151,
+     "ros_par_rest": 16.4,
+     "z_points": 0.8,
+     "big40": 0.118,
+     "big40_rest": 0.092,
+     "z_big40": 0.6,
+     "z_changer": -0.6,
+     "false_alarms": 0.849,
+     "rest_rate": 0.133,
+     "recall": 0.52,
+     "z": 0.4,
+     "seasons": {
+      "2021": [
+       23,
+       0.13,
+       0.12
+      ],
+      "2022": [
+       18,
+       0.11,
+       0.09
+      ],
+      "2023": [
+       11,
+       0.18,
+       0.14
+      ],
+      "2024": [
+       17,
+       0.06,
+       0.09
+      ],
+      "2025": [
+       14,
+       0.36,
+       0.3
+      ],
+      "2026": [
+       10,
+       0.1,
+       0.1
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 18.3,
+     "lead": 0.452,
+     "changer": 0.161
+    },
+    "single heir: our top back / receiver on his team": {
+     "n": 77,
+     "per_season": 12.8,
+     "hits": 7,
+     "rate": 0.091,
+     "ros_par_rest": 16.7,
+     "z_points": 0.5,
+     "big40": 0.13,
+     "big40_rest": 0.088,
+     "z_big40": 0.9,
+     "z_changer": -0.7,
+     "false_alarms": 0.909,
+     "rest_rate": 0.175,
+     "recall": 0.26,
+     "z": -1.6,
+     "seasons": {
+      "2021": [
+       19,
+       0.11,
+       0.12
+      ],
+      "2022": [
+       12,
+       0.08,
+       0.09
+      ],
+      "2023": [
+       7,
+       0.14,
+       0.14
+      ],
+      "2024": [
+       14,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       12,
+       0.25,
+       0.3
+      ],
+      "2026": [
+       13,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 6,
+     "ros_par": 18.1,
+     "lead": 0.325,
+     "changer": 0.156
+    },
+    "depth chart: listed first": {
+     "n": 102,
+     "per_season": 17.0,
+     "hits": 12,
+     "rate": 0.118,
+     "ros_par_rest": 19.2,
+     "z_points": -1.4,
+     "big40": 0.078,
+     "big40_rest": 0.135,
+     "z_big40": -1.3,
+     "z_changer": -1.2,
+     "false_alarms": 0.882,
+     "rest_rate": 0.169,
+     "recall": 0.44,
+     "z": -1.0,
+     "seasons": {
+      "2021": [
+       25,
+       0.16,
+       0.12
+      ],
+      "2022": [
+       20,
+       0.1,
+       0.09
+      ],
+      "2023": [
+       14,
+       0.07,
+       0.14
+      ],
+      "2024": [
+       17,
+       0.12,
+       0.09
+      ],
+      "2025": [
+       14,
+       0.14,
+       0.3
+      ],
+      "2026": [
+       12,
+       0.08,
+       0.1
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 15.6,
+     "lead": 0.52,
+     "changer": 0.147
+    },
+    "lead share last game (RB 60%+ carries / 25%+ targets)": {
+     "n": 59,
+     "per_season": 9.8,
+     "hits": 9,
+     "rate": 0.153,
+     "ros_par_rest": 17.4,
+     "z_points": -0.1,
+     "big40": 0.102,
+     "big40_rest": 0.106,
+     "z_big40": -0.1,
+     "z_changer": 0.2,
+     "false_alarms": 0.847,
+     "rest_rate": 0.136,
+     "recall": 0.33,
+     "z": 0.3,
+     "seasons": {
+      "2021": [
+       14,
+       0.36,
+       0.12
+      ],
+      "2022": [
+       9,
+       0.11,
+       0.09
+      ],
+      "2023": [
+       7,
+       0.14,
+       0.14
+      ],
+      "2024": [
+       12,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       11,
+       0.18,
+       0.3
+      ],
+      "2026": [
+       6,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 17.0,
+     "lead": 0.458,
+     "changer": 0.186
+    },
+    "full-time snaps last game (RB 65%+ / WR,TE 85%+)": {
+     "n": 54,
+     "per_season": 9.0,
+     "hits": 8,
+     "rate": 0.148,
+     "ros_par_rest": 17.6,
+     "z_points": -0.4,
+     "big40": 0.074,
+     "big40_rest": 0.117,
+     "z_big40": -0.9,
+     "z_changer": 0.6,
+     "false_alarms": 0.852,
+     "rest_rate": 0.139,
+     "recall": 0.3,
+     "z": 0.2,
+     "seasons": {
+      "2021": [
+       11,
+       0.27,
+       0.12
+      ],
+      "2022": [
+       12,
+       0.08,
+       0.09
+      ],
+      "2023": [
+       7,
+       0.14,
+       0.14
+      ],
+      "2024": [
+       10,
+       0.1,
+       0.09
+      ],
+      "2025": [
+       8,
+       0.12,
+       0.3
+      ],
+      "2026": [
+       6,
+       0.17,
+       0.1
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 16.6,
+     "lead": 0.537,
+     "changer": 0.204
+    },
+    "experts' backfield share 50%+ (RB)": {
+     "n": 34,
+     "per_season": 5.7,
+     "hits": 2,
+     "rate": 0.059,
+     "ros_par_rest": 17.3,
+     "z_points": -0.0,
+     "big40": 0.147,
+     "big40_rest": 0.096,
+     "z_big40": 0.9,
+     "z_changer": -0.5,
+     "false_alarms": 0.941,
+     "rest_rate": 0.159,
+     "recall": 0.07,
+     "z": -1.5,
+     "seasons": {
+      "2021": [
+       9,
+       0.11,
+       0.12
+      ],
+      "2022": [
+       4,
+       0.25,
+       0.09
+      ],
+      "2023": [
+       3,
+       0.0,
+       0.14
+      ],
+      "2024": [
+       6,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       5,
+       0.0,
+       0.3
+      ],
+      "2026": [
+       7,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 6,
+     "ros_par": 17.2,
+     "lead": 0.353,
+     "changer": 0.147
+    },
+    "rookie": {
+     "n": 21,
+     "per_season": 3.5,
+     "hits": 7,
+     "rate": 0.333,
+     "ros_par_rest": 16.2,
+     "z_points": 1.8,
+     "big40": 0.238,
+     "big40_rest": 0.088,
+     "z_big40": 2.1,
+     "z_changer": 2.0,
+     "false_alarms": 0.667,
+     "rest_rate": 0.118,
+     "recall": 0.26,
+     "z": 2.7,
+     "seasons": {
+      "2021": [
+       3,
+       0.33,
+       0.12
+      ],
+      "2022": [
+       5,
+       0.2,
+       0.09
+      ],
+      "2023": [
+       2,
+       1.0,
+       0.14
+      ],
+      "2024": [
+       3,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       8,
+       0.38,
+       0.3
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 5,
+     "ros_par": 26.4,
+     "lead": 0.667,
+     "changer": 0.333
+    },
+    "first or second year": {
+     "n": 48,
+     "per_season": 8.0,
+     "hits": 9,
+     "rate": 0.188,
+     "ros_par_rest": 16.2,
+     "z_points": 1.3,
+     "big40": 0.146,
+     "big40_rest": 0.091,
+     "z_big40": 1.1,
+     "z_changer": 1.1,
+     "false_alarms": 0.812,
+     "rest_rate": 0.126,
+     "recall": 0.33,
+     "z": 1.1,
+     "seasons": {
+      "2021": [
+       10,
+       0.1,
+       0.12
+      ],
+      "2022": [
+       6,
+       0.17,
+       0.09
+      ],
+      "2023": [
+       5,
+       0.4,
+       0.14
+      ],
+      "2024": [
+       9,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       12,
+       0.25,
+       0.3
+      ],
+      "2026": [
+       6,
+       0.33,
+       0.1
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 20.5,
+     "lead": 0.562,
+     "changer": 0.229
+    },
+    "drafted in the top 100": {
+     "n": 80,
+     "per_season": 13.3,
+     "hits": 17,
+     "rate": 0.212,
+     "ros_par_rest": 15.5,
+     "z_points": 1.6,
+     "big40": 0.15,
+     "big40_rest": 0.072,
+     "z_big40": 1.7,
+     "z_changer": 1.1,
+     "false_alarms": 0.787,
+     "rest_rate": 0.09,
+     "recall": 0.63,
+     "z": 2.4,
+     "seasons": {
+      "2021": [
+       17,
+       0.12,
+       0.12
+      ],
+      "2022": [
+       14,
+       0.21,
+       0.09
+      ],
+      "2023": [
+       13,
+       0.23,
+       0.14
+      ],
+      "2024": [
+       15,
+       0.07,
+       0.09
+      ],
+      "2025": [
+       14,
+       0.43,
+       0.3
+      ],
+      "2026": [
+       7,
+       0.29,
+       0.1
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 19.7,
+     "lead": 0.487,
+     "changer": 0.212
+    },
+    "rookie or second year, top 100 pick": {
+     "n": 17,
+     "per_season": 2.8,
+     "hits": 6,
+     "rate": 0.353,
+     "ros_par_rest": 16.5,
+     "z_points": 1.5,
+     "big40": 0.176,
+     "big40_rest": 0.098,
+     "z_big40": 1.0,
+     "z_changer": 0.6,
+     "false_alarms": 0.647,
+     "rest_rate": 0.121,
+     "recall": 0.22,
+     "z": 2.6,
+     "seasons": {
+      "2021": [
+       2,
+       0.0,
+       0.12
+      ],
+      "2022": [
+       4,
+       0.25,
+       0.09
+      ],
+      "2023": [
+       2,
+       1.0,
+       0.14
+      ],
+      "2024": [
+       4,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       4,
+       0.5,
+       0.3
+      ],
+      "2026": [
+       1,
+       1.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 24.8,
+     "lead": 0.765,
+     "changer": 0.235
+    },
+    "undrafted or pick 200+": {
+     "n": 44,
+     "per_season": 7.3,
+     "hits": 4,
+     "rate": 0.091,
+     "ros_par_rest": 17.9,
+     "z_points": -0.8,
+     "big40": 0.068,
+     "big40_rest": 0.116,
+     "z_big40": -0.9,
+     "z_changer": 0.5,
+     "false_alarms": 0.909,
+     "rest_rate": 0.156,
+     "recall": 0.15,
+     "z": -1.1,
+     "seasons": {
+      "2021": [
+       9,
+       0.11,
+       0.12
+      ],
+      "2022": [
+       9,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       2,
+       0.0,
+       0.14
+      ],
+      "2024": [
+       7,
+       0.14,
+       0.09
+      ],
+      "2025": [
+       8,
+       0.25,
+       0.3
+      ],
+      "2026": [
+       9,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 6,
+     "ros_par": 15.3,
+     "lead": 0.205,
+     "changer": 0.205
+    },
+    "age 24 or under": {
+     "n": 55,
+     "per_season": 9.2,
+     "hits": 11,
+     "rate": 0.2,
+     "ros_par_rest": 16.6,
+     "z_points": 0.8,
+     "big40": 0.145,
+     "big40_rest": 0.088,
+     "z_big40": 1.2,
+     "z_changer": 0.5,
+     "false_alarms": 0.8,
+     "rest_rate": 0.118,
+     "recall": 0.41,
+     "z": 1.5,
+     "seasons": {
+      "2021": [
+       10,
+       0.2,
+       0.12
+      ],
+      "2022": [
+       9,
+       0.11,
+       0.09
+      ],
+      "2023": [
+       6,
+       0.33,
+       0.14
+      ],
+      "2024": [
+       11,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       13,
+       0.38,
+       0.3
+      ],
+      "2026": [
+       6,
+       0.17,
+       0.1
+      ]
+     },
+     "win_or_tie": 5,
+     "of": 6,
+     "ros_par": 19.0,
+     "lead": 0.509,
+     "changer": 0.2
+    },
+    "age 27+": {
+     "n": 79,
+     "per_season": 13.2,
+     "hits": 10,
+     "rate": 0.127,
+     "ros_par_rest": 18.0,
+     "z_points": -0.7,
+     "big40": 0.076,
+     "big40_rest": 0.125,
+     "z_big40": -1.1,
+     "z_changer": 0.4,
+     "false_alarms": 0.873,
+     "rest_rate": 0.152,
+     "recall": 0.37,
+     "z": -0.5,
+     "seasons": {
+      "2021": [
+       18,
+       0.06,
+       0.12
+      ],
+      "2022": [
+       19,
+       0.11,
+       0.09
+      ],
+      "2023": [
+       9,
+       0.11,
+       0.14
+      ],
+      "2024": [
+       11,
+       0.18,
+       0.09
+      ],
+      "2025": [
+       10,
+       0.3,
+       0.3
+      ],
+      "2026": [
+       12,
+       0.08,
+       0.1
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 16.2,
+     "lead": 0.354,
+     "changer": 0.19
+    },
+    "good offence: implied 24+": {
+     "n": 84,
+     "per_season": 14.0,
+     "hits": 7,
+     "rate": 0.083,
+     "ros_par_rest": 19.1,
+     "z_points": -1.7,
+     "big40": 0.06,
+     "big40_rest": 0.14,
+     "z_big40": -1.8,
+     "z_changer": -1.1,
+     "false_alarms": 0.917,
+     "rest_rate": 0.187,
+     "recall": 0.26,
+     "z": -2.0,
+     "seasons": {
+      "2021": [
+       20,
+       0.05,
+       0.12
+      ],
+      "2022": [
+       17,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       5,
+       0.4,
+       0.14
+      ],
+      "2024": [
+       12,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       13,
+       0.15,
+       0.3
+      ],
+      "2026": [
+       17,
+       0.12,
+       0.1
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 15.0,
+     "lead": 0.345,
+     "changer": 0.143
+    },
+    "poor offence: implied under 20": {
+     "n": 38,
+     "per_season": 6.3,
+     "hits": 9,
+     "rate": 0.237,
+     "ros_par_rest": 16.6,
+     "z_points": 0.9,
+     "big40": 0.184,
+     "big40_rest": 0.085,
+     "z_big40": 1.8,
+     "z_changer": 0.6,
+     "false_alarms": 0.763,
+     "rest_rate": 0.118,
+     "recall": 0.33,
+     "z": 1.9,
+     "seasons": {
+      "2021": [
+       5,
+       0.2,
+       0.12
+      ],
+      "2022": [
+       6,
+       0.17,
+       0.09
+      ],
+      "2023": [
+       4,
+       0.25,
+       0.14
+      ],
+      "2024": [
+       9,
+       0.11,
+       0.09
+      ],
+      "2025": [
+       8,
+       0.5,
+       0.3
+      ],
+      "2026": [
+       6,
+       0.17,
+       0.1
+      ]
+     },
+     "win_or_tie": 6,
+     "of": 6,
+     "ros_par": 20.0,
+     "lead": 0.5,
+     "changer": 0.211
+    },
+    "pass-first team (PROE above 0, season to date)": {
+     "n": 90,
+     "per_season": 15.0,
+     "hits": 12,
+     "rate": 0.133,
+     "ros_par_rest": 17.1,
+     "z_points": 0.1,
+     "big40": 0.089,
+     "big40_rest": 0.119,
+     "z_big40": -0.7,
+     "z_changer": 0.4,
+     "false_alarms": 0.867,
+     "rest_rate": 0.149,
+     "recall": 0.44,
+     "z": -0.3,
+     "seasons": {
+      "2021": [
+       21,
+       0.1,
+       0.12
+      ],
+      "2022": [
+       16,
+       0.06,
+       0.09
+      ],
+      "2023": [
+       9,
+       0.11,
+       0.14
+      ],
+      "2024": [
+       15,
+       0.13,
+       0.09
+      ],
+      "2025": [
+       20,
+       0.3,
+       0.3
+      ],
+      "2026": [
+       9,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 6,
+     "ros_par": 17.5,
+     "lead": 0.444,
+     "changer": 0.189
+    },
+    "Weeks 2-5": {
+     "n": 73,
+     "per_season": 12.2,
+     "hits": 13,
+     "rate": 0.178,
+     "ros_par_rest": 14.5,
+     "z_points": 2.6,
+     "big40": 0.164,
+     "big40_rest": 0.068,
+     "z_big40": 2.1,
+     "z_changer": -0.4,
+     "false_alarms": 0.822,
+     "rest_rate": 0.119,
+     "recall": 0.48,
+     "z": 1.1,
+     "seasons": {
+      "2021": [
+       10,
+       0.1,
+       0.12
+      ],
+      "2022": [
+       11,
+       0.09,
+       0.09
+      ],
+      "2023": [
+       10,
+       0.1,
+       0.14
+      ],
+      "2024": [
+       14,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       13,
+       0.54,
+       0.3
+      ],
+      "2026": [
+       15,
+       0.2,
+       0.1
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 21.8,
+     "lead": 0.37,
+     "changer": 0.164
+    },
+    "Weeks 2-9": {
+     "n": 139,
+     "per_season": 23.2,
+     "hits": 19,
+     "rate": 0.137,
+     "ros_par_rest": 11.7,
+     "z_points": 3.0,
+     "big40": 0.115,
+     "big40_rest": 0.077,
+     "z_big40": 0.8,
+     "z_changer": 0.1,
+     "false_alarms": 0.863,
+     "rest_rate": 0.154,
+     "recall": 0.7,
+     "z": -0.3,
+     "seasons": {
+      "2021": [
+       24,
+       0.08,
+       0.12
+      ],
+      "2022": [
+       25,
+       0.12,
+       0.09
+      ],
+      "2023": [
+       15,
+       0.13,
+       0.14
+      ],
+      "2024": [
+       23,
+       0.04,
+       0.09
+      ],
+      "2025": [
+       28,
+       0.29,
+       0.3
+      ],
+      "2026": [
+       24,
+       0.12,
+       0.1
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 19.4,
+     "lead": 0.417,
+     "changer": 0.18
+    },
+    "Weeks 10+": {
+     "n": 52,
+     "per_season": 8.7,
+     "hits": 8,
+     "rate": 0.154,
+     "ros_par_rest": 19.4,
+     "z_points": -3.0,
+     "big40": 0.077,
+     "big40_rest": 0.115,
+     "z_big40": -0.8,
+     "z_changer": -0.1,
+     "false_alarms": 0.846,
+     "rest_rate": 0.137,
+     "recall": 0.3,
+     "z": 0.3,
+     "seasons": {
+      "2021": [
+       18,
+       0.17,
+       0.12
+      ],
+      "2022": [
+       8,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       6,
+       0.17,
+       0.14
+      ],
+      "2024": [
+       10,
+       0.2,
+       0.09
+      ],
+      "2025": [
+       5,
+       0.4,
+       0.3
+      ],
+      "2026": [
+       5,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 11.7,
+     "lead": 0.365,
+     "changer": 0.173
+    },
+    "heavy last game (RB 18+ carries and targets / 9+ targets)": {
+     "n": 56,
+     "per_season": 9.3,
+     "hits": 6,
+     "rate": 0.107,
+     "ros_par_rest": 17.7,
+     "z_points": -0.6,
+     "big40": 0.089,
+     "big40_rest": 0.111,
+     "z_big40": -0.4,
+     "z_changer": 0.8,
+     "false_alarms": 0.893,
+     "rest_rate": 0.156,
+     "recall": 0.22,
+     "z": -0.9,
+     "seasons": {
+      "2021": [
+       10,
+       0.2,
+       0.12
+      ],
+      "2022": [
+       8,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       8,
+       0.12,
+       0.14
+      ],
+      "2024": [
+       16,
+       0.06,
+       0.09
+      ],
+      "2025": [
+       10,
+       0.2,
+       0.3
+      ],
+      "2026": [
+       4,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 6,
+     "ros_par": 16.2,
+     "lead": 0.5,
+     "changer": 0.214
+    },
+    "expected points last game 15+": {
+     "n": 39,
+     "per_season": 6.5,
+     "hits": 5,
+     "rate": 0.128,
+     "ros_par_rest": 17.6,
+     "z_points": -0.6,
+     "big40": 0.051,
+     "big40_rest": 0.118,
+     "z_big40": -1.2,
+     "z_changer": 0.0,
+     "false_alarms": 0.872,
+     "rest_rate": 0.145,
+     "recall": 0.19,
+     "z": -0.3,
+     "seasons": {
+      "2021": [
+       11,
+       0.18,
+       0.12
+      ],
+      "2022": [
+       6,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       5,
+       0.2,
+       0.14
+      ],
+      "2024": [
+       9,
+       0.11,
+       0.09
+      ],
+      "2025": [
+       6,
+       0.17,
+       0.3
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 16.0,
+     "lead": 0.513,
+     "changer": 0.179
+    },
+    "red-zone touches last game 3+": {
+     "n": 31,
+     "per_season": 5.2,
+     "hits": 2,
+     "rate": 0.065,
+     "ros_par_rest": 17.9,
+     "z_points": -1.0,
+     "big40": 0.065,
+     "big40_rest": 0.113,
+     "z_big40": -0.8,
+     "z_changer": -1.3,
+     "false_alarms": 0.935,
+     "rest_rate": 0.156,
+     "recall": 0.07,
+     "z": -1.3,
+     "seasons": {
+      "2021": [
+       10,
+       0.1,
+       0.12
+      ],
+      "2022": [
+       3,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       3,
+       0.0,
+       0.14
+      ],
+      "2024": [
+       6,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       4,
+       0.25,
+       0.3
+      ],
+      "2026": [
+       5,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 0,
+     "of": 6,
+     "ros_par": 14.3,
+     "lead": 0.29,
+     "changer": 0.097
+    },
+    "big game: 10+ over the startable cut": {
+     "n": 28,
+     "per_season": 4.7,
+     "hits": 4,
+     "rate": 0.143,
+     "ros_par_rest": 17.1,
+     "z_points": 0.3,
+     "big40": 0.143,
+     "big40_rest": 0.098,
+     "z_big40": 0.7,
+     "z_changer": 1.6,
+     "false_alarms": 0.857,
+     "rest_rate": 0.141,
+     "recall": 0.15,
+     "z": 0.0,
+     "seasons": {
+      "2021": [
+       5,
+       0.4,
+       0.12
+      ],
+      "2022": [
+       3,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       4,
+       0.0,
+       0.14
+      ],
+      "2024": [
+       7,
+       0.14,
+       0.09
+      ],
+      "2025": [
+       5,
+       0.2,
+       0.3
+      ],
+      "2026": [
+       4,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 18.2,
+     "lead": 0.536,
+     "changer": 0.286
+    },
+    "20+ points last game": {
+     "n": 37,
+     "per_season": 6.2,
+     "hits": 4,
+     "rate": 0.108,
+     "ros_par_rest": 17.5,
+     "z_points": -0.4,
+     "big40": 0.135,
+     "big40_rest": 0.097,
+     "z_big40": 0.7,
+     "z_changer": 0.7,
+     "false_alarms": 0.892,
+     "rest_rate": 0.149,
+     "recall": 0.15,
+     "z": -0.6,
+     "seasons": {
+      "2021": [
+       6,
+       0.33,
+       0.12
+      ],
+      "2022": [
+       6,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       5,
+       0.0,
+       0.14
+      ],
+      "2024": [
+       9,
+       0.11,
+       0.09
+      ],
+      "2025": [
+       5,
+       0.2,
+       0.3
+      ],
+      "2026": [
+       6,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 16.3,
+     "lead": 0.432,
+     "changer": 0.216
+    },
+    "first starter's workload of his season last game": {
+     "n": 48,
+     "per_season": 8.0,
+     "hits": 6,
+     "rate": 0.125,
+     "ros_par_rest": 16.1,
+     "z_points": 1.6,
+     "big40": 0.125,
+     "big40_rest": 0.098,
+     "z_big40": 0.5,
+     "z_changer": -1.5,
+     "false_alarms": 0.875,
+     "rest_rate": 0.147,
+     "recall": 0.22,
+     "z": -0.4,
+     "seasons": {
+      "2021": [
+       8,
+       0.25,
+       0.12
+      ],
+      "2022": [
+       9,
+       0.11,
+       0.09
+      ],
+      "2023": [
+       6,
+       0.17,
+       0.14
+      ],
+      "2024": [
+       10,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       8,
+       0.25,
+       0.3
+      ],
+      "2026": [
+       7,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 20.9,
+     "lead": 0.312,
+     "changer": 0.104
+    },
+    "had a starter's workload before last game too": {
+     "n": 119,
+     "per_season": 19.8,
+     "hits": 16,
+     "rate": 0.134,
+     "ros_par_rest": 21.0,
+     "z_points": -2.2,
+     "big40": 0.092,
+     "big40_rest": 0.125,
+     "z_big40": -0.7,
+     "z_changer": 1.1,
+     "false_alarms": 0.866,
+     "rest_rate": 0.153,
+     "recall": 0.59,
+     "z": -0.4,
+     "seasons": {
+      "2021": [
+       30,
+       0.1,
+       0.12
+      ],
+      "2022": [
+       18,
+       0.11,
+       0.09
+      ],
+      "2023": [
+       15,
+       0.13,
+       0.14
+      ],
+      "2024": [
+       20,
+       0.15,
+       0.09
+      ],
+      "2025": [
+       20,
+       0.25,
+       0.3
+      ],
+      "2026": [
+       16,
+       0.06,
+       0.1
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 15.0,
+     "lead": 0.479,
+     "changer": 0.202
+    },
+    "one game played": {
+     "n": 27,
+     "per_season": 4.5,
+     "hits": 3,
+     "rate": 0.111,
+     "ros_par_rest": 16.5,
+     "z_points": 1.4,
+     "big40": 0.148,
+     "big40_rest": 0.098,
+     "z_big40": 0.8,
+     "z_changer": -2.1,
+     "false_alarms": 0.889,
+     "rest_rate": 0.146,
+     "recall": 0.11,
+     "z": -0.5,
+     "seasons": {
+      "2021": [
+       3,
+       0.0,
+       0.12
+      ],
+      "2022": [
+       7,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       4,
+       0.25,
+       0.14
+      ],
+      "2024": [
+       5,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       1,
+       1.0,
+       0.3
+      ],
+      "2026": [
+       7,
+       0.14,
+       0.1
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 22.3,
+     "lead": 0.259,
+     "changer": 0.037
+    },
+    "experts rank him a starter this week (row's scrape)": {
+     "n": 69,
+     "per_season": 11.5,
+     "hits": 8,
+     "rate": 0.116,
+     "ros_par_rest": 17.1,
+     "z_points": 0.2,
+     "big40": 0.145,
+     "big40_rest": 0.082,
+     "z_big40": 1.4,
+     "z_changer": -0.1,
+     "false_alarms": 0.884,
+     "rest_rate": 0.156,
+     "recall": 0.3,
+     "z": -0.8,
+     "seasons": {
+      "2021": [
+       10,
+       0.1,
+       0.12
+      ],
+      "2022": [
+       9,
+       0.22,
+       0.09
+      ],
+      "2023": [
+       8,
+       0.12,
+       0.14
+      ],
+      "2024": [
+       14,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       17,
+       0.24,
+       0.3
+      ],
+      "2026": [
+       11,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 6,
+     "ros_par": 17.7,
+     "lead": 0.478,
+     "changer": 0.174
+    },
+    "our value 3+ over the starter cut": {
+     "n": 16,
+     "per_season": 2.7,
+     "hits": 0,
+     "rate": 0.0,
+     "ros_par_rest": 17.6,
+     "z_points": -1.3,
+     "big40": 0.0,
+     "big40_rest": 0.114,
+     "z_big40": -1.4,
+     "z_changer": -1.3,
+     "false_alarms": 1.0,
+     "rest_rate": 0.154,
+     "recall": 0.0,
+     "z": -1.7,
+     "seasons": {
+      "2021": [
+       7,
+       0.0,
+       0.12
+      ],
+      "2022": [
+       4,
+       0.0,
+       0.09
+      ],
+      "2026": [
+       5,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 0,
+     "of": 3,
+     "ros_par": 13.4,
+     "lead": 0.188,
+     "changer": 0.062
+    },
+    "a gamble sign on the page (snap, usage, teammate out)": {
+     "n": 119,
+     "per_season": 19.8,
+     "hits": 16,
+     "rate": 0.134,
+     "ros_par_rest": 18.3,
+     "z_points": -0.6,
+     "big40": 0.076,
+     "big40_rest": 0.153,
+     "z_big40": -1.7,
+     "z_changer": 0.7,
+     "false_alarms": 0.866,
+     "rest_rate": 0.153,
+     "recall": 0.59,
+     "z": -0.4,
+     "seasons": {
+      "2021": [
+       30,
+       0.17,
+       0.12
+      ],
+      "2022": [
+       17,
+       0.06,
+       0.09
+      ],
+      "2023": [
+       12,
+       0.08,
+       0.14
+      ],
+      "2024": [
+       19,
+       0.05,
+       0.09
+      ],
+      "2025": [
+       22,
+       0.27,
+       0.3
+      ],
+      "2026": [
+       19,
+       0.11,
+       0.1
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 16.7,
+     "lead": 0.378,
+     "changer": 0.193
+    },
+    "high in the cut + single heir": {
+     "n": 16,
+     "per_season": 2.7,
+     "hits": 1,
+     "rate": 0.062,
+     "ros_par_rest": 17.4,
+     "z_points": -0.3,
+     "big40": 0.125,
+     "big40_rest": 0.103,
+     "z_big40": 0.3,
+     "z_changer": -0.6,
+     "false_alarms": 0.938,
+     "rest_rate": 0.149,
+     "recall": 0.04,
+     "z": -0.9,
+     "seasons": {
+      "2021": [
+       6,
+       0.0,
+       0.12
+      ],
+      "2022": [
+       2,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       2,
+       0.5,
+       0.3
+      ],
+      "2026": [
+       5,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 5,
+     "ros_par": 16.3,
+     "lead": 0.062,
+     "changer": 0.125
+    },
+    "high in the cut + experts a starter this week": {
+     "n": 19,
+     "per_season": 3.2,
+     "hits": 3,
+     "rate": 0.158,
+     "ros_par_rest": 17.0,
+     "z_points": 0.5,
+     "big40": 0.211,
+     "big40_rest": 0.093,
+     "z_big40": 1.6,
+     "z_changer": 1.0,
+     "false_alarms": 0.842,
+     "rest_rate": 0.14,
+     "recall": 0.11,
+     "z": 0.2,
+     "seasons": {
+      "2021": [
+       5,
+       0.0,
+       0.12
+      ],
+      "2022": [
+       1,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       3,
+       0.33,
+       0.14
+      ],
+      "2024": [
+       1,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       6,
+       0.33,
+       0.3
+      ],
+      "2026": [
+       3,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 19.8,
+     "lead": 0.368,
+     "changer": 0.263
+    },
+    "high in the cut + full-time snaps": {
+     "n": 12,
+     "per_season": 2.0,
+     "hits": 1,
+     "rate": 0.083,
+     "ros_par_rest": 16.9,
+     "z_points": 1.2,
+     "big40": 0.167,
+     "big40_rest": 0.101,
+     "z_big40": 0.7,
+     "z_changer": 0.7,
+     "false_alarms": 0.917,
+     "rest_rate": 0.145,
+     "recall": 0.04,
+     "z": -0.6,
+     "seasons": {
+      "2021": [
+       3,
+       0.0,
+       0.12
+      ],
+      "2022": [
+       2,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.14
+      ],
+      "2024": [
+       1,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       3,
+       0.33,
+       0.3
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 6,
+     "ros_par": 22.4,
+     "lead": 0.333,
+     "changer": 0.25
+    },
+    "high in the cut + Weeks 2-9": {
+     "n": 26,
+     "per_season": 4.3,
+     "hits": 2,
+     "rate": 0.077,
+     "ros_par_rest": 17.3,
+     "z_points": 0.0,
+     "big40": 0.077,
+     "big40_rest": 0.109,
+     "z_big40": -0.5,
+     "z_changer": 0.8,
+     "false_alarms": 0.923,
+     "rest_rate": 0.152,
+     "recall": 0.07,
+     "z": -1.0,
+     "seasons": {
+      "2021": [
+       6,
+       0.0,
+       0.12
+      ],
+      "2022": [
+       2,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       3,
+       0.33,
+       0.14
+      ],
+      "2024": [
+       1,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       7,
+       0.14,
+       0.3
+      ],
+      "2026": [
+       7,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 6,
+     "ros_par": 17.4,
+     "lead": 0.385,
+     "changer": 0.231
+    },
+    "high in the cut + top 100 pick": {
+     "n": 14,
+     "per_season": 2.3,
+     "hits": 2,
+     "rate": 0.143,
+     "ros_par_rest": 17.2,
+     "z_points": 0.2,
+     "big40": 0.214,
+     "big40_rest": 0.096,
+     "z_big40": 1.4,
+     "z_changer": -0.4,
+     "false_alarms": 0.857,
+     "rest_rate": 0.141,
+     "recall": 0.07,
+     "z": 0.0,
+     "seasons": {
+      "2021": [
+       3,
+       0.0,
+       0.12
+      ],
+      "2022": [
+       1,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       3,
+       0.33,
+       0.14
+      ],
+      "2024": [
+       1,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       3,
+       0.33,
+       0.3
+      ],
+      "2026": [
+       3,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 18.9,
+     "lead": 0.5,
+     "changer": 0.143
+    },
+    "RB + starter out on a reserve list + single heir": {
+     "n": 12,
+     "per_season": 2.0,
+     "hits": 1,
+     "rate": 0.083,
+     "ros_par_rest": 16.9,
+     "z_points": 1.2,
+     "big40": 0.25,
+     "big40_rest": 0.095,
+     "z_big40": 1.7,
+     "z_changer": 0.7,
+     "false_alarms": 0.917,
+     "rest_rate": 0.145,
+     "recall": 0.04,
+     "z": -0.6,
+     "seasons": {
+      "2021": [
+       4,
+       0.0,
+       0.12
+      ],
+      "2022": [
+       3,
+       0.33,
+       0.09
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.14
+      ],
+      "2024": [
+       1,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       2,
+       0.0,
+       0.3
+      ],
+      "2026": [
+       1,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 6,
+     "ros_par": 23.5,
+     "lead": 0.5,
+     "changer": 0.25
+    },
+    "RB + starter out + lead share last game": {
+     "n": 8,
+     "per_season": 1.3,
+     "hits": 2,
+     "rate": 0.25,
+     "ros_par_rest": 17.3,
+     "z_points": 0.2,
+     "big40": 0.0,
+     "big40_rest": 0.109,
+     "z_big40": -1.0,
+     "z_changer": -0.4,
+     "false_alarms": 0.75,
+     "rest_rate": 0.137,
+     "recall": 0.07,
+     "z": 0.9,
+     "seasons": {
+      "2021": [
+       3,
+       0.33,
+       0.12
+      ],
+      "2022": [
+       1,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       1,
+       1.0,
+       0.14
+      ],
+      "2025": [
+       2,
+       0.0,
+       0.3
+      ],
+      "2026": [
+       1,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 5,
+     "ros_par": 18.0,
+     "lead": 0.5,
+     "changer": 0.125
+    },
+    "RB + high in the cut": {
+     "n": 9,
+     "per_season": 1.5,
+     "hits": 0,
+     "rate": 0.0,
+     "ros_par_rest": 17.4,
+     "z_points": -0.6,
+     "big40": 0.111,
+     "big40_rest": 0.104,
+     "z_big40": 0.1,
+     "z_changer": -1.4,
+     "false_alarms": 1.0,
+     "rest_rate": 0.148,
+     "recall": 0.0,
+     "z": -1.2,
+     "seasons": {
+      "2021": [
+       4,
+       0.0,
+       0.12
+      ],
+      "2022": [
+       2,
+       0.0,
+       0.09
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.14
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 0,
+     "of": 4,
+     "ros_par": 14.4,
+     "lead": 0.0,
+     "changer": 0.0
+    },
+    "no teammate out + full-time snaps (took the job)": {
+     "n": 29,
+     "per_season": 4.8,
+     "hits": 3,
+     "rate": 0.103,
+     "ros_par_rest": 17.2,
+     "z_points": 0.1,
+     "big40": 0.069,
+     "big40_rest": 0.111,
+     "z_big40": -0.7,
+     "z_changer": 0.4,
+     "false_alarms": 0.897,
+     "rest_rate": 0.148,
+     "recall": 0.11,
+     "z": -0.6,
+     "seasons": {
+      "2021": [
+       6,
+       0.17,
+       0.12
+      ],
+      "2022": [
+       7,
+       0.14,
+       0.09
+      ],
+      "2023": [
+       4,
+       0.0,
+       0.14
+      ],
+      "2024": [
+       6,
+       0.17,
+       0.09
+      ],
+      "2025": [
+       3,
+       0.0,
+       0.3
+      ],
+      "2026": [
+       3,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 17.6,
+     "lead": 0.621,
+     "changer": 0.207
+    },
+    "no teammate out + top 100 pick": {
+     "n": 44,
+     "per_season": 7.3,
+     "hits": 9,
+     "rate": 0.205,
+     "ros_par_rest": 16.0,
+     "z_points": 1.6,
+     "big40": 0.182,
+     "big40_rest": 0.082,
+     "z_big40": 1.9,
+     "z_changer": 0.5,
+     "false_alarms": 0.795,
+     "rest_rate": 0.122,
+     "recall": 0.33,
+     "z": 1.4,
+     "seasons": {
+      "2021": [
+       11,
+       0.09,
+       0.12
+      ],
+      "2022": [
+       8,
+       0.25,
+       0.09
+      ],
+      "2023": [
+       8,
+       0.25,
+       0.14
+      ],
+      "2024": [
+       6,
+       0.0,
+       0.09
+      ],
+      "2025": [
+       8,
+       0.5,
+       0.3
+      ],
+      "2026": [
+       3,
+       0.0,
+       0.1
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 21.4,
+     "lead": 0.5,
+     "changer": 0.205
+    }
+   }
+  },
+  "RB": {
+   "n": 59,
+   "base": 0.068,
+   "tests": 38,
+   "rules": {
+    "high in the cut (RB top 12 / WR top 24 / TE top 8 this week)": {
+     "n": 9,
+     "per_season": 1.5,
+     "hits": 0,
+     "rate": 0.0,
+     "ros_par_rest": 18.0,
+     "z_points": -0.7,
+     "big40": 0.111,
+     "big40_rest": 0.12,
+     "z_big40": -0.1,
+     "z_changer": -1.5,
+     "false_alarms": 1.0,
+     "rest_rate": 0.08,
+     "recall": 0.0,
+     "z": -0.9,
+     "seasons": {
+      "2021": [
+       4,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       2,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.17
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 4,
+     "ros_par": 14.4,
+     "lead": 0.0,
+     "changer": 0.0
+    },
+    "starter out: a key teammate is out": {
+     "n": 35,
+     "per_season": 5.8,
+     "hits": 4,
+     "rate": 0.114,
+     "ros_par_rest": 15.9,
+     "z_points": 0.6,
+     "big40": 0.114,
+     "big40_rest": 0.125,
+     "z_big40": -0.1,
+     "z_changer": 0.0,
+     "false_alarms": 0.886,
+     "rest_rate": 0.0,
+     "recall": 1.0,
+     "z": 1.7,
+     "seasons": {
+      "2021": [
+       10,
+       0.1,
+       0.07
+      ],
+      "2022": [
+       5,
+       0.2,
+       0.11
+      ],
+      "2023": [
+       4,
+       0.25,
+       0.17
+      ],
+      "2024": [
+       5,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       5,
+       0.2,
+       0.12
+      ],
+      "2026": [
+       6,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 6,
+     "of": 6,
+     "ros_par": 18.5,
+     "lead": 0.371,
+     "changer": 0.171
+    },
+    "starter out, on a reserve list": {
+     "n": 13,
+     "per_season": 2.2,
+     "hits": 2,
+     "rate": 0.154,
+     "ros_par_rest": 15.9,
+     "z_points": 1.2,
+     "big40": 0.231,
+     "big40_rest": 0.087,
+     "z_big40": 1.4,
+     "z_changer": 1.5,
+     "false_alarms": 0.846,
+     "rest_rate": 0.043,
+     "recall": 0.5,
+     "z": 1.4,
+     "seasons": {
+      "2021": [
+       5,
+       0.2,
+       0.07
+      ],
+      "2022": [
+       3,
+       0.33,
+       0.11
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.17
+      ],
+      "2024": [
+       1,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       2,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       1,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 22.9,
+     "lead": 0.538,
+     "changer": 0.308
+    },
+    "starter out, not on a reserve list (short)": {
+     "n": 22,
+     "per_season": 3.7,
+     "hits": 2,
+     "rate": 0.091,
+     "ros_par_rest": 18.4,
+     "z_points": -0.5,
+     "big40": 0.045,
+     "big40_rest": 0.162,
+     "z_big40": -1.3,
+     "z_changer": -1.2,
+     "false_alarms": 0.909,
+     "rest_rate": 0.054,
+     "recall": 0.5,
+     "z": 0.5,
+     "seasons": {
+      "2021": [
+       5,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       2,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       3,
+       0.33,
+       0.17
+      ],
+      "2024": [
+       4,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       3,
+       0.33,
+       0.12
+      ],
+      "2026": [
+       5,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 16.0,
+     "lead": 0.273,
+     "changer": 0.091
+    },
+    "starter out and newly out (0-1 games missed so far)": {
+     "n": 35,
+     "per_season": 5.8,
+     "hits": 4,
+     "rate": 0.114,
+     "ros_par_rest": 15.9,
+     "z_points": 0.6,
+     "big40": 0.114,
+     "big40_rest": 0.125,
+     "z_big40": -0.1,
+     "z_changer": 0.0,
+     "false_alarms": 0.886,
+     "rest_rate": 0.0,
+     "recall": 1.0,
+     "z": 1.7,
+     "seasons": {
+      "2021": [
+       10,
+       0.1,
+       0.07
+      ],
+      "2022": [
+       5,
+       0.2,
+       0.11
+      ],
+      "2023": [
+       4,
+       0.25,
+       0.17
+      ],
+      "2024": [
+       5,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       5,
+       0.2,
+       0.12
+      ],
+      "2026": [
+       6,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 6,
+     "of": 6,
+     "ros_par": 18.5,
+     "lead": 0.371,
+     "changer": 0.171
+    },
+    "starter out who was a real starter (12+ points a game)": {
+     "n": 22,
+     "per_season": 3.7,
+     "hits": 3,
+     "rate": 0.136,
+     "ros_par_rest": 18.8,
+     "z_points": -0.7,
+     "big40": 0.045,
+     "big40_rest": 0.162,
+     "z_big40": -1.3,
+     "z_changer": -1.2,
+     "false_alarms": 0.864,
+     "rest_rate": 0.027,
+     "recall": 0.75,
+     "z": 1.6,
+     "seasons": {
+      "2021": [
+       9,
+       0.11,
+       0.07
+      ],
+      "2022": [
+       1,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       2,
+       0.5,
+       0.17
+      ],
+      "2024": [
+       4,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       4,
+       0.25,
+       0.12
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 5,
+     "of": 6,
+     "ros_par": 15.2,
+     "lead": 0.364,
+     "changer": 0.091
+    },
+    "big vacated share (RB 55%+ of carries / 30%+ of targets out)": {
+     "n": 30,
+     "per_season": 5.0,
+     "hits": 3,
+     "rate": 0.1,
+     "ros_par_rest": 17.4,
+     "z_points": 0.0,
+     "big40": 0.1,
+     "big40_rest": 0.138,
+     "z_big40": -0.5,
+     "z_changer": -0.8,
+     "false_alarms": 0.9,
+     "rest_rate": 0.034,
+     "recall": 0.75,
+     "z": 1.0,
+     "seasons": {
+      "2021": [
+       9,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       3,
+       0.33,
+       0.11
+      ],
+      "2023": [
+       3,
+       0.33,
+       0.17
+      ],
+      "2024": [
+       5,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       4,
+       0.25,
+       0.12
+      ],
+      "2026": [
+       6,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 5,
+     "of": 6,
+     "ros_par": 17.5,
+     "lead": 0.333,
+     "changer": 0.133
+    },
+    "no teammate out (he took the job)": {
+     "n": 16,
+     "per_season": 2.7,
+     "hits": 0,
+     "rate": 0.0,
+     "ros_par_rest": 17.2,
+     "z_points": 0.2,
+     "big40": 0.188,
+     "big40_rest": 0.093,
+     "z_big40": 1.0,
+     "z_changer": 0.2,
+     "false_alarms": 1.0,
+     "rest_rate": 0.093,
+     "recall": 0.0,
+     "z": -1.3,
+     "seasons": {
+      "2021": [
+       4,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       3,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.17
+      ],
+      "2024": [
+       5,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       2,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       1,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 18.1,
+     "lead": 0.312,
+     "changer": 0.188
+    },
+    "depth chart: listed first": {
+     "n": 15,
+     "per_season": 2.5,
+     "hits": 1,
+     "rate": 0.067,
+     "ros_par_rest": 15.8,
+     "z_points": 1.2,
+     "big40": 0.2,
+     "big40_rest": 0.091,
+     "z_big40": 1.1,
+     "z_changer": -0.4,
+     "false_alarms": 0.933,
+     "rest_rate": 0.068,
+     "recall": 0.25,
+     "z": -0.0,
+     "seasons": {
+      "2021": [
+       2,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       2,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       2,
+       0.5,
+       0.17
+      ],
+      "2024": [
+       2,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       3,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       4,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 22.3,
+     "lead": 0.467,
+     "changer": 0.133
+    },
+    "lead share last game (RB 60%+ carries / 25%+ targets)": {
+     "n": 21,
+     "per_season": 3.5,
+     "hits": 2,
+     "rate": 0.095,
+     "ros_par_rest": 17.0,
+     "z_points": 0.3,
+     "big40": 0.095,
+     "big40_rest": 0.132,
+     "z_big40": -0.4,
+     "z_changer": 0.3,
+     "false_alarms": 0.905,
+     "rest_rate": 0.053,
+     "recall": 0.5,
+     "z": 0.6,
+     "seasons": {
+      "2021": [
+       4,
+       0.25,
+       0.07
+      ],
+      "2022": [
+       2,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       3,
+       0.33,
+       0.17
+      ],
+      "2024": [
+       5,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       3,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       4,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 18.3,
+     "lead": 0.333,
+     "changer": 0.19
+    },
+    "full-time snaps last game (RB 65%+ / WR,TE 85%+)": {
+     "n": 11,
+     "per_season": 1.8,
+     "hits": 2,
+     "rate": 0.182,
+     "ros_par_rest": 16.8,
+     "z_points": 0.7,
+     "big40": 0.091,
+     "big40_rest": 0.125,
+     "z_big40": -0.3,
+     "z_changer": 0.1,
+     "false_alarms": 0.818,
+     "rest_rate": 0.042,
+     "recall": 0.5,
+     "z": 1.7,
+     "seasons": {
+      "2021": [
+       2,
+       0.5,
+       0.07
+      ],
+      "2022": [
+       1,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       3,
+       0.33,
+       0.17
+      ],
+      "2024": [
+       2,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       2,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       1,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 20.3,
+     "lead": 0.364,
+     "changer": 0.182
+    },
+    "experts' backfield share 50%+ (RB)": {
+     "n": 34,
+     "per_season": 5.7,
+     "hits": 2,
+     "rate": 0.059,
+     "ros_par_rest": 17.9,
+     "z_points": -0.1,
+     "big40": 0.147,
+     "big40_rest": 0.08,
+     "z_big40": 0.8,
+     "z_changer": -0.5,
+     "false_alarms": 0.941,
+     "rest_rate": 0.08,
+     "recall": 0.5,
+     "z": -0.3,
+     "seasons": {
+      "2021": [
+       9,
+       0.11,
+       0.07
+      ],
+      "2022": [
+       4,
+       0.25,
+       0.11
+      ],
+      "2023": [
+       3,
+       0.0,
+       0.17
+      ],
+      "2024": [
+       6,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       5,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       7,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 17.2,
+     "lead": 0.353,
+     "changer": 0.147
+    },
+    "rookie": {
+     "n": 10,
+     "per_season": 1.7,
+     "hits": 1,
+     "rate": 0.1,
+     "ros_par_rest": 17.3,
+     "z_points": 0.2,
+     "big40": 0.1,
+     "big40_rest": 0.122,
+     "z_big40": -0.2,
+     "z_changer": 1.2,
+     "false_alarms": 0.9,
+     "rest_rate": 0.061,
+     "recall": 0.25,
+     "z": 0.4,
+     "seasons": {
+      "2021": [
+       2,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       3,
+       0.33,
+       0.11
+      ],
+      "2024": [
+       3,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       2,
+       0.0,
+       0.12
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 4,
+     "ros_par": 18.4,
+     "lead": 0.6,
+     "changer": 0.3
+    },
+    "first or second year": {
+     "n": 17,
+     "per_season": 2.8,
+     "hits": 1,
+     "rate": 0.059,
+     "ros_par_rest": 17.1,
+     "z_points": 0.3,
+     "big40": 0.118,
+     "big40_rest": 0.119,
+     "z_big40": -0.0,
+     "z_changer": 0.9,
+     "false_alarms": 0.941,
+     "rest_rate": 0.071,
+     "recall": 0.25,
+     "z": -0.2,
+     "seasons": {
+      "2021": [
+       3,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       3,
+       0.33,
+       0.11
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.17
+      ],
+      "2024": [
+       4,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       4,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 18.4,
+     "lead": 0.529,
+     "changer": 0.235
+    },
+    "drafted in the top 100": {
+     "n": 20,
+     "per_season": 3.3,
+     "hits": 3,
+     "rate": 0.15,
+     "ros_par_rest": 16.6,
+     "z_points": 0.5,
+     "big40": 0.15,
+     "big40_rest": 0.103,
+     "z_big40": 0.5,
+     "z_changer": 0.4,
+     "false_alarms": 0.85,
+     "rest_rate": 0.026,
+     "recall": 0.75,
+     "z": 1.8,
+     "seasons": {
+      "2021": [
+       4,
+       0.25,
+       0.07
+      ],
+      "2022": [
+       4,
+       0.25,
+       0.11
+      ],
+      "2023": [
+       4,
+       0.25,
+       0.17
+      ],
+      "2024": [
+       5,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       1,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 5,
+     "of": 6,
+     "ros_par": 19.2,
+     "lead": 0.4,
+     "changer": 0.2
+    },
+    "undrafted or pick 200+": {
+     "n": 17,
+     "per_season": 2.8,
+     "hits": 1,
+     "rate": 0.059,
+     "ros_par_rest": 17.1,
+     "z_points": 0.2,
+     "big40": 0.176,
+     "big40_rest": 0.095,
+     "z_big40": 0.9,
+     "z_changer": 0.9,
+     "false_alarms": 0.941,
+     "rest_rate": 0.071,
+     "recall": 0.25,
+     "z": -0.2,
+     "seasons": {
+      "2021": [
+       4,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       4,
+       0.0,
+       0.11
+      ],
+      "2024": [
+       2,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       4,
+       0.25,
+       0.12
+      ],
+      "2026": [
+       3,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 5,
+     "ros_par": 18.4,
+     "lead": 0.294,
+     "changer": 0.235
+    },
+    "age 24 or under": {
+     "n": 19,
+     "per_season": 3.2,
+     "hits": 1,
+     "rate": 0.053,
+     "ros_par_rest": 18.2,
+     "z_points": -0.5,
+     "big40": 0.105,
+     "big40_rest": 0.125,
+     "z_big40": -0.2,
+     "z_changer": -0.2,
+     "false_alarms": 0.947,
+     "rest_rate": 0.075,
+     "recall": 0.25,
+     "z": -0.3,
+     "seasons": {
+      "2021": [
+       3,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       4,
+       0.25,
+       0.11
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.17
+      ],
+      "2024": [
+       4,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       3,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       4,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 15.9,
+     "lead": 0.368,
+     "changer": 0.158
+    },
+    "age 27+": {
+     "n": 17,
+     "per_season": 2.8,
+     "hits": 2,
+     "rate": 0.118,
+     "ros_par_rest": 16.9,
+     "z_points": 0.3,
+     "big40": 0.118,
+     "big40_rest": 0.119,
+     "z_big40": -0.0,
+     "z_changer": 0.1,
+     "false_alarms": 0.882,
+     "rest_rate": 0.048,
+     "recall": 0.5,
+     "z": 1.0,
+     "seasons": {
+      "2021": [
+       5,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       4,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       1,
+       1.0,
+       0.17
+      ],
+      "2024": [
+       1,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       2,
+       0.5,
+       0.12
+      ],
+      "2026": [
+       4,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 18.8,
+     "lead": 0.294,
+     "changer": 0.176
+    },
+    "good offence: implied 24+": {
+     "n": 26,
+     "per_season": 4.3,
+     "hits": 1,
+     "rate": 0.038,
+     "ros_par_rest": 20.5,
+     "z_points": -1.5,
+     "big40": 0.077,
+     "big40_rest": 0.152,
+     "z_big40": -0.9,
+     "z_changer": -0.3,
+     "false_alarms": 0.962,
+     "rest_rate": 0.091,
+     "recall": 0.25,
+     "z": -0.8,
+     "seasons": {
+      "2021": [
+       7,
+       0.14,
+       0.07
+      ],
+      "2022": [
+       6,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.17
+      ],
+      "2024": [
+       1,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       5,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       6,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 13.7,
+     "lead": 0.269,
+     "changer": 0.154
+    },
+    "poor offence: implied under 20": {
+     "n": 12,
+     "per_season": 2.0,
+     "hits": 1,
+     "rate": 0.083,
+     "ros_par_rest": 17.3,
+     "z_points": 0.2,
+     "big40": 0.083,
+     "big40_rest": 0.128,
+     "z_big40": -0.4,
+     "z_changer": -0.9,
+     "false_alarms": 0.917,
+     "rest_rate": 0.064,
+     "recall": 0.25,
+     "z": 0.2,
+     "seasons": {
+      "2022": [
+       1,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       2,
+       0.5,
+       0.17
+      ],
+      "2024": [
+       5,
+       0.0,
+       0.0
+      ],
+      "2026": [
+       4,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 4,
+     "ros_par": 18.2,
+     "lead": 0.25,
+     "changer": 0.083
+    },
+    "pass-first team (PROE above 0, season to date)": {
+     "n": 29,
+     "per_season": 4.8,
+     "hits": 3,
+     "rate": 0.103,
+     "ros_par_rest": 15.4,
+     "z_points": 0.9,
+     "big40": 0.138,
+     "big40_rest": 0.1,
+     "z_big40": 0.5,
+     "z_changer": 1.4,
+     "false_alarms": 0.897,
+     "rest_rate": 0.033,
+     "recall": 0.75,
+     "z": 1.1,
+     "seasons": {
+      "2021": [
+       7,
+       0.14,
+       0.07
+      ],
+      "2022": [
+       7,
+       0.14,
+       0.11
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.17
+      ],
+      "2024": [
+       5,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       6,
+       0.17,
+       0.12
+      ],
+      "2026": [
+       3,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 5,
+     "of": 6,
+     "ros_par": 19.6,
+     "lead": 0.448,
+     "changer": 0.241
+    },
+    "Weeks 2-5": {
+     "n": 18,
+     "per_season": 3.0,
+     "hits": 1,
+     "rate": 0.056,
+     "ros_par_rest": 15.2,
+     "z_points": 1.2,
+     "big40": 0.278,
+     "big40_rest": 0.049,
+     "z_big40": 2.5,
+     "z_changer": -0.0,
+     "false_alarms": 0.944,
+     "rest_rate": 0.073,
+     "recall": 0.25,
+     "z": -0.2,
+     "seasons": {
+      "2021": [
+       3,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       2,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       3,
+       0.0,
+       0.17
+      ],
+      "2024": [
+       4,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       2,
+       0.5,
+       0.12
+      ],
+      "2026": [
+       4,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 22.7,
+     "lead": 0.333,
+     "changer": 0.167
+    },
+    "Weeks 2-9": {
+     "n": 40,
+     "per_season": 6.7,
+     "hits": 2,
+     "rate": 0.05,
+     "ros_par_rest": 7.8,
+     "z_points": 4.0,
+     "big40": 0.175,
+     "big40_rest": 0.0,
+     "z_big40": 1.9,
+     "z_changer": 1.6,
+     "false_alarms": 0.95,
+     "rest_rate": 0.105,
+     "recall": 0.5,
+     "z": -0.8,
+     "seasons": {
+      "2021": [
+       6,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       7,
+       0.14,
+       0.11
+      ],
+      "2023": [
+       4,
+       0.0,
+       0.17
+      ],
+      "2024": [
+       8,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       7,
+       0.14,
+       0.12
+      ],
+      "2026": [
+       8,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 22.1,
+     "lead": 0.425,
+     "changer": 0.225
+    },
+    "Weeks 10+": {
+     "n": 19,
+     "per_season": 3.2,
+     "hits": 2,
+     "rate": 0.105,
+     "ros_par_rest": 22.1,
+     "z_points": -4.0,
+     "big40": 0.0,
+     "big40_rest": 0.175,
+     "z_big40": -1.9,
+     "z_changer": -1.6,
+     "false_alarms": 0.895,
+     "rest_rate": 0.05,
+     "recall": 0.5,
+     "z": 0.8,
+     "seasons": {
+      "2021": [
+       8,
+       0.12,
+       0.07
+      ],
+      "2022": [
+       2,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       2,
+       0.5,
+       0.17
+      ],
+      "2024": [
+       3,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       1,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       3,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 7.8,
+     "lead": 0.158,
+     "changer": 0.053
+    },
+    "heavy last game (RB 18+ carries and targets / 9+ targets)": {
+     "n": 17,
+     "per_season": 2.8,
+     "hits": 2,
+     "rate": 0.118,
+     "ros_par_rest": 17.1,
+     "z_points": 0.3,
+     "big40": 0.118,
+     "big40_rest": 0.119,
+     "z_big40": -0.0,
+     "z_changer": 0.9,
+     "false_alarms": 0.882,
+     "rest_rate": 0.048,
+     "recall": 0.5,
+     "z": 1.0,
+     "seasons": {
+      "2021": [
+       4,
+       0.25,
+       0.07
+      ],
+      "2022": [
+       1,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       3,
+       0.33,
+       0.17
+      ],
+      "2024": [
+       4,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       3,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 18.5,
+     "lead": 0.412,
+     "changer": 0.235
+    },
+    "expected points last game 15+": {
+     "n": 14,
+     "per_season": 2.3,
+     "hits": 2,
+     "rate": 0.143,
+     "ros_par_rest": 18.1,
+     "z_points": -0.7,
+     "big40": 0.0,
+     "big40_rest": 0.156,
+     "z_big40": -1.6,
+     "z_changer": 0.5,
+     "false_alarms": 0.857,
+     "rest_rate": 0.044,
+     "recall": 0.5,
+     "z": 1.3,
+     "seasons": {
+      "2021": [
+       4,
+       0.25,
+       0.07
+      ],
+      "2022": [
+       1,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       1,
+       1.0,
+       0.17
+      ],
+      "2024": [
+       4,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       2,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 15.4,
+     "lead": 0.429,
+     "changer": 0.214
+    },
+    "red-zone touches last game 3+": {
+     "n": 22,
+     "per_season": 3.7,
+     "hits": 1,
+     "rate": 0.045,
+     "ros_par_rest": 19.5,
+     "z_points": -1.3,
+     "big40": 0.045,
+     "big40_rest": 0.162,
+     "z_big40": -1.3,
+     "z_changer": -1.2,
+     "false_alarms": 0.955,
+     "rest_rate": 0.081,
+     "recall": 0.25,
+     "z": -0.5,
+     "seasons": {
+      "2021": [
+       7,
+       0.14,
+       0.07
+      ],
+      "2022": [
+       3,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.17
+      ],
+      "2024": [
+       4,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       3,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       4,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 14.1,
+     "lead": 0.227,
+     "changer": 0.091
+    },
+    "big game: 10+ over the startable cut": {
+     "n": 13,
+     "per_season": 2.2,
+     "hits": 1,
+     "rate": 0.077,
+     "ros_par_rest": 16.9,
+     "z_points": 0.5,
+     "big40": 0.154,
+     "big40_rest": 0.109,
+     "z_big40": 0.4,
+     "z_changer": 0.7,
+     "false_alarms": 0.923,
+     "rest_rate": 0.065,
+     "recall": 0.25,
+     "z": 0.1,
+     "seasons": {
+      "2021": [
+       3,
+       0.33,
+       0.07
+      ],
+      "2022": [
+       2,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.17
+      ],
+      "2024": [
+       3,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       2,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 19.4,
+     "lead": 0.462,
+     "changer": 0.231
+    },
+    "20+ points last game": {
+     "n": 16,
+     "per_season": 2.7,
+     "hits": 1,
+     "rate": 0.062,
+     "ros_par_rest": 16.5,
+     "z_points": 0.8,
+     "big40": 0.188,
+     "big40_rest": 0.093,
+     "z_big40": 1.0,
+     "z_changer": 0.2,
+     "false_alarms": 0.938,
+     "rest_rate": 0.07,
+     "recall": 0.25,
+     "z": -0.1,
+     "seasons": {
+      "2021": [
+       4,
+       0.25,
+       0.07
+      ],
+      "2022": [
+       1,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       2,
+       0.0,
+       0.17
+      ],
+      "2024": [
+       4,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       2,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       3,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 20.2,
+     "lead": 0.375,
+     "changer": 0.188
+    },
+    "first starter's workload of his season last game": {
+     "n": 20,
+     "per_season": 3.3,
+     "hits": 2,
+     "rate": 0.1,
+     "ros_par_rest": 14.7,
+     "z_points": 1.7,
+     "big40": 0.2,
+     "big40_rest": 0.077,
+     "z_big40": 1.4,
+     "z_changer": -0.3,
+     "false_alarms": 0.9,
+     "rest_rate": 0.051,
+     "recall": 0.5,
+     "z": 0.7,
+     "seasons": {
+      "2021": [
+       4,
+       0.25,
+       0.07
+      ],
+      "2022": [
+       5,
+       0.2,
+       0.11
+      ],
+      "2023": [
+       2,
+       0.0,
+       0.17
+      ],
+      "2024": [
+       3,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       3,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       3,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 22.9,
+     "lead": 0.45,
+     "changer": 0.15
+    },
+    "had a starter's workload before last game too": {
+     "n": 28,
+     "per_season": 4.7,
+     "hits": 1,
+     "rate": 0.036,
+     "ros_par_rest": 20.0,
+     "z_points": -1.2,
+     "big40": 0.071,
+     "big40_rest": 0.161,
+     "z_big40": -1.1,
+     "z_changer": 0.2,
+     "false_alarms": 0.964,
+     "rest_rate": 0.097,
+     "recall": 0.25,
+     "z": -0.9,
+     "seasons": {
+      "2021": [
+       7,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       3,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       4,
+       0.25,
+       0.17
+      ],
+      "2024": [
+       5,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       3,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       6,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 14.7,
+     "lead": 0.25,
+     "changer": 0.179
+    },
+    "one game played": {
+     "n": 8,
+     "per_season": 1.3,
+     "hits": 0,
+     "rate": 0.0,
+     "ros_par_rest": 17.3,
+     "z_points": 0.2,
+     "big40": 0.25,
+     "big40_rest": 0.098,
+     "z_big40": 1.2,
+     "z_changer": -1.4,
+     "false_alarms": 1.0,
+     "rest_rate": 0.078,
+     "recall": 0.0,
+     "z": -0.8,
+     "seasons": {
+      "2021": [
+       1,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       1,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.17
+      ],
+      "2024": [
+       2,
+       0.0,
+       0.0
+      ],
+      "2026": [
+       3,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 5,
+     "ros_par": 18.7,
+     "lead": 0.125,
+     "changer": 0.0
+    },
+    "experts rank him a starter this week (row's scrape)": {
+     "n": 26,
+     "per_season": 4.3,
+     "hits": 1,
+     "rate": 0.038,
+     "ros_par_rest": 16.9,
+     "z_points": 0.3,
+     "big40": 0.154,
+     "big40_rest": 0.091,
+     "z_big40": 0.7,
+     "z_changer": -1.0,
+     "false_alarms": 0.962,
+     "rest_rate": 0.091,
+     "recall": 0.25,
+     "z": -0.8,
+     "seasons": {
+      "2021": [
+       6,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       2,
+       0.5,
+       0.11
+      ],
+      "2023": [
+       2,
+       0.0,
+       0.17
+      ],
+      "2024": [
+       4,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       6,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       6,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 18.2,
+     "lead": 0.385,
+     "changer": 0.115
+    },
+    "our value 3+ over the starter cut": {
+     "n": 13,
+     "per_season": 2.2,
+     "hits": 0,
+     "rate": 0.0,
+     "ros_par_rest": 19.3,
+     "z_points": -2.0,
+     "big40": 0.0,
+     "big40_rest": 0.152,
+     "z_big40": -1.5,
+     "z_changer": -1.8,
+     "false_alarms": 1.0,
+     "rest_rate": 0.087,
+     "recall": 0.0,
+     "z": -1.1,
+     "seasons": {
+      "2021": [
+       7,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       3,
+       0.0,
+       0.11
+      ],
+      "2026": [
+       3,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 3,
+     "ros_par": 11.0,
+     "lead": 0.154,
+     "changer": 0.0
+    },
+    "high in the cut + single heir": {
+     "n": 9,
+     "per_season": 1.5,
+     "hits": 0,
+     "rate": 0.0,
+     "ros_par_rest": 18.0,
+     "z_points": -0.7,
+     "big40": 0.111,
+     "big40_rest": 0.12,
+     "z_big40": -0.1,
+     "z_changer": -1.5,
+     "false_alarms": 1.0,
+     "rest_rate": 0.08,
+     "recall": 0.0,
+     "z": -0.9,
+     "seasons": {
+      "2021": [
+       4,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       2,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.17
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 4,
+     "ros_par": 14.4,
+     "lead": 0.0,
+     "changer": 0.0
+    },
+    "RB + starter out on a reserve list + single heir": {
+     "n": 12,
+     "per_season": 2.0,
+     "hits": 1,
+     "rate": 0.083,
+     "ros_par_rest": 15.9,
+     "z_points": 1.3,
+     "big40": 0.25,
+     "big40_rest": 0.085,
+     "z_big40": 1.6,
+     "z_changer": 0.8,
+     "false_alarms": 0.917,
+     "rest_rate": 0.064,
+     "recall": 0.25,
+     "z": 0.2,
+     "seasons": {
+      "2021": [
+       4,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       3,
+       0.33,
+       0.11
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.17
+      ],
+      "2024": [
+       1,
+       0.0,
+       0.0
+      ],
+      "2025": [
+       2,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       1,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 23.5,
+     "lead": 0.5,
+     "changer": 0.25
+    },
+    "RB + starter out + lead share last game": {
+     "n": 8,
+     "per_season": 1.3,
+     "hits": 2,
+     "rate": 0.25,
+     "ros_par_rest": 17.4,
+     "z_points": 0.1,
+     "big40": 0.0,
+     "big40_rest": 0.137,
+     "z_big40": -1.1,
+     "z_changer": -0.4,
+     "false_alarms": 0.75,
+     "rest_rate": 0.039,
+     "recall": 0.5,
+     "z": 2.2,
+     "seasons": {
+      "2021": [
+       3,
+       0.33,
+       0.07
+      ],
+      "2022": [
+       1,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       1,
+       1.0,
+       0.17
+      ],
+      "2025": [
+       2,
+       0.0,
+       0.12
+      ],
+      "2026": [
+       1,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 5,
+     "ros_par": 18.0,
+     "lead": 0.5,
+     "changer": 0.125
+    },
+    "RB + high in the cut": {
+     "n": 9,
+     "per_season": 1.5,
+     "hits": 0,
+     "rate": 0.0,
+     "ros_par_rest": 18.0,
+     "z_points": -0.7,
+     "big40": 0.111,
+     "big40_rest": 0.12,
+     "z_big40": -0.1,
+     "z_changer": -1.5,
+     "false_alarms": 1.0,
+     "rest_rate": 0.08,
+     "recall": 0.0,
+     "z": -0.9,
+     "seasons": {
+      "2021": [
+       4,
+       0.0,
+       0.07
+      ],
+      "2022": [
+       2,
+       0.0,
+       0.11
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.17
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.0
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 4,
+     "ros_par": 14.4,
+     "lead": 0.0,
+     "changer": 0.0
+    }
+   }
+  },
+  "WR/TE": {
+   "n": 132,
+   "base": 0.174,
+   "tests": 40,
+   "rules": {
+    "high in the cut (RB top 12 / WR top 24 / TE top 8 this week)": {
+     "n": 25,
+     "per_season": 4.2,
+     "hits": 4,
+     "rate": 0.16,
+     "ros_par_rest": 16.8,
+     "z_points": 0.5,
+     "big40": 0.12,
+     "big40_rest": 0.093,
+     "z_big40": 0.4,
+     "z_changer": 2.0,
+     "false_alarms": 0.84,
+     "rest_rate": 0.178,
+     "recall": 0.17,
+     "z": -0.2,
+     "seasons": {
+      "2021": [
+       5,
+       0.0,
+       0.14
+      ],
+      "2022": [
+       2,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       2,
+       0.5,
+       0.13
+      ],
+      "2024": [
+       1,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       9,
+       0.33,
+       0.36
+      ],
+      "2026": [
+       6,
+       0.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 6,
+     "ros_par": 19.0,
+     "lead": 0.48,
+     "changer": 0.32
+    },
+    "starter out: a key teammate is out": {
+     "n": 19,
+     "per_season": 3.2,
+     "hits": 4,
+     "rate": 0.211,
+     "ros_par_rest": 17.1,
+     "z_points": 0.3,
+     "big40": 0.105,
+     "big40_rest": 0.097,
+     "z_big40": 0.1,
+     "z_changer": 1.0,
+     "false_alarms": 0.789,
+     "rest_rate": 0.168,
+     "recall": 0.17,
+     "z": 0.5,
+     "seasons": {
+      "2021": [
+       2,
+       0.0,
+       0.14
+      ],
+      "2022": [
+       1,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       3,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       4,
+       0.25,
+       0.14
+      ],
+      "2025": [
+       4,
+       0.25,
+       0.36
+      ],
+      "2026": [
+       5,
+       0.4,
+       0.17
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 18.1,
+     "lead": 0.316,
+     "changer": 0.263
+    },
+    "starter out, not on a reserve list (short)": {
+     "n": 16,
+     "per_season": 2.7,
+     "hits": 4,
+     "rate": 0.25,
+     "ros_par_rest": 16.9,
+     "z_points": 0.6,
+     "big40": 0.125,
+     "big40_rest": 0.095,
+     "z_big40": 0.4,
+     "z_changer": 0.8,
+     "false_alarms": 0.75,
+     "rest_rate": 0.164,
+     "recall": 0.17,
+     "z": 0.9,
+     "seasons": {
+      "2021": [
+       1,
+       0.0,
+       0.14
+      ],
+      "2022": [
+       1,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       2,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       4,
+       0.25,
+       0.14
+      ],
+      "2025": [
+       3,
+       0.33,
+       0.36
+      ],
+      "2026": [
+       5,
+       0.4,
+       0.17
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 19.4,
+     "lead": 0.312,
+     "changer": 0.25
+    },
+    "starter out and newly out (0-1 games missed so far)": {
+     "n": 18,
+     "per_season": 3.0,
+     "hits": 4,
+     "rate": 0.222,
+     "ros_par_rest": 16.9,
+     "z_points": 0.5,
+     "big40": 0.111,
+     "big40_rest": 0.096,
+     "z_big40": 0.2,
+     "z_changer": 1.1,
+     "false_alarms": 0.778,
+     "rest_rate": 0.167,
+     "recall": 0.17,
+     "z": 0.6,
+     "seasons": {
+      "2021": [
+       2,
+       0.0,
+       0.14
+      ],
+      "2022": [
+       1,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       3,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       3,
+       0.33,
+       0.14
+      ],
+      "2025": [
+       4,
+       0.25,
+       0.36
+      ],
+      "2026": [
+       5,
+       0.4,
+       0.17
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 19.0,
+     "lead": 0.333,
+     "changer": 0.278
+    },
+    "starter out who was a real starter (12+ points a game)": {
+     "n": 12,
+     "per_season": 2.0,
+     "hits": 2,
+     "rate": 0.167,
+     "ros_par_rest": 17.2,
+     "z_points": -0.1,
+     "big40": 0.0,
+     "big40_rest": 0.108,
+     "z_big40": -1.2,
+     "z_changer": 0.6,
+     "false_alarms": 0.833,
+     "rest_rate": 0.175,
+     "recall": 0.09,
+     "z": -0.1,
+     "seasons": {
+      "2021": [
+       1,
+       0.0,
+       0.14
+      ],
+      "2022": [
+       1,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       2,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       3,
+       0.0,
+       0.36
+      ],
+      "2026": [
+       4,
+       0.5,
+       0.17
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 6,
+     "ros_par": 16.9,
+     "lead": 0.25,
+     "changer": 0.25
+    },
+    "big vacated share (RB 55%+ of carries / 30%+ of targets out)": {
+     "n": 10,
+     "per_season": 1.7,
+     "hits": 2,
+     "rate": 0.2,
+     "ros_par_rest": 17.1,
+     "z_points": 0.3,
+     "big40": 0.1,
+     "big40_rest": 0.098,
+     "z_big40": 0.0,
+     "z_changer": 1.0,
+     "false_alarms": 0.8,
+     "rest_rate": 0.172,
+     "recall": 0.09,
+     "z": 0.2,
+     "seasons": {
+      "2021": [
+       2,
+       0.0,
+       0.14
+      ],
+      "2024": [
+       2,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       3,
+       0.33,
+       0.36
+      ],
+      "2026": [
+       3,
+       0.33,
+       0.17
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 4,
+     "ros_par": 18.7,
+     "lead": 0.3,
+     "changer": 0.3
+    },
+    "no teammate out (he took the job)": {
+     "n": 77,
+     "per_season": 12.8,
+     "hits": 14,
+     "rate": 0.182,
+     "ros_par_rest": 15.7,
+     "z_points": 0.9,
+     "big40": 0.104,
+     "big40_rest": 0.091,
+     "z_big40": 0.2,
+     "z_changer": -0.9,
+     "false_alarms": 0.818,
+     "rest_rate": 0.164,
+     "recall": 0.61,
+     "z": 0.3,
+     "seasons": {
+      "2021": [
+       19,
+       0.16,
+       0.14
+      ],
+      "2022": [
+       15,
+       0.13,
+       0.08
+      ],
+      "2023": [
+       10,
+       0.2,
+       0.13
+      ],
+      "2024": [
+       12,
+       0.08,
+       0.14
+      ],
+      "2025": [
+       12,
+       0.42,
+       0.36
+      ],
+      "2026": [
+       9,
+       0.11,
+       0.17
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 18.3,
+     "lead": 0.481,
+     "changer": 0.156
+    },
+    "single heir: our top back / receiver on his team": {
+     "n": 23,
+     "per_season": 3.8,
+     "hits": 4,
+     "rate": 0.174,
+     "ros_par_rest": 16.9,
+     "z_points": 0.3,
+     "big40": 0.13,
+     "big40_rest": 0.092,
+     "z_big40": 0.6,
+     "z_changer": -0.1,
+     "false_alarms": 0.826,
+     "rest_rate": 0.174,
+     "recall": 0.17,
+     "z": -0.0,
+     "seasons": {
+      "2021": [
+       7,
+       0.29,
+       0.14
+      ],
+      "2022": [
+       3,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       1,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       5,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       4,
+       0.5,
+       0.36
+      ],
+      "2026": [
+       3,
+       0.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 18.5,
+     "lead": 0.304,
+     "changer": 0.174
+    },
+    "depth chart: listed first": {
+     "n": 87,
+     "per_season": 14.5,
+     "hits": 11,
+     "rate": 0.126,
+     "ros_par_rest": 22.5,
+     "z_points": -2.3,
+     "big40": 0.057,
+     "big40_rest": 0.178,
+     "z_big40": -2.2,
+     "z_changer": -1.3,
+     "false_alarms": 0.874,
+     "rest_rate": 0.267,
+     "recall": 0.48,
+     "z": -2.0,
+     "seasons": {
+      "2021": [
+       23,
+       0.17,
+       0.14
+      ],
+      "2022": [
+       18,
+       0.11,
+       0.08
+      ],
+      "2023": [
+       12,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       15,
+       0.13,
+       0.14
+      ],
+      "2025": [
+       11,
+       0.18,
+       0.36
+      ],
+      "2026": [
+       8,
+       0.12,
+       0.17
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 14.5,
+     "lead": 0.529,
+     "changer": 0.149
+    },
+    "lead share last game (RB 60%+ carries / 25%+ targets)": {
+     "n": 38,
+     "per_season": 6.3,
+     "hits": 7,
+     "rate": 0.184,
+     "ros_par_rest": 17.5,
+     "z_points": -0.4,
+     "big40": 0.105,
+     "big40_rest": 0.096,
+     "z_big40": 0.2,
+     "z_changer": 0.0,
+     "false_alarms": 0.816,
+     "rest_rate": 0.17,
+     "recall": 0.3,
+     "z": 0.2,
+     "seasons": {
+      "2021": [
+       10,
+       0.4,
+       0.14
+      ],
+      "2022": [
+       7,
+       0.14,
+       0.08
+      ],
+      "2023": [
+       4,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       7,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       8,
+       0.25,
+       0.36
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 16.3,
+     "lead": 0.526,
+     "changer": 0.184
+    },
+    "full-time snaps last game (RB 65%+ / WR,TE 85%+)": {
+     "n": 43,
+     "per_season": 7.2,
+     "hits": 6,
+     "rate": 0.14,
+     "ros_par_rest": 18.0,
+     "z_points": -0.8,
+     "big40": 0.07,
+     "big40_rest": 0.112,
+     "z_big40": -0.8,
+     "z_changer": 0.6,
+     "false_alarms": 0.86,
+     "rest_rate": 0.191,
+     "recall": 0.26,
+     "z": -0.7,
+     "seasons": {
+      "2021": [
+       9,
+       0.22,
+       0.14
+      ],
+      "2022": [
+       11,
+       0.09,
+       0.08
+      ],
+      "2023": [
+       4,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       8,
+       0.12,
+       0.14
+      ],
+      "2025": [
+       6,
+       0.17,
+       0.36
+      ],
+      "2026": [
+       5,
+       0.2,
+       0.17
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 15.6,
+     "lead": 0.581,
+     "changer": 0.209
+    },
+    "rookie": {
+     "n": 11,
+     "per_season": 1.8,
+     "hits": 6,
+     "rate": 0.545,
+     "ros_par_rest": 15.7,
+     "z_points": 1.9,
+     "big40": 0.364,
+     "big40_rest": 0.074,
+     "z_big40": 3.1,
+     "z_changer": 1.6,
+     "false_alarms": 0.455,
+     "rest_rate": 0.14,
+     "recall": 0.26,
+     "z": 3.4,
+     "seasons": {
+      "2021": [
+       1,
+       1.0,
+       0.14
+      ],
+      "2022": [
+       2,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       2,
+       1.0,
+       0.13
+      ],
+      "2025": [
+       6,
+       0.5,
+       0.36
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 4,
+     "ros_par": 33.8,
+     "lead": 0.727,
+     "changer": 0.364
+    },
+    "first or second year": {
+     "n": 31,
+     "per_season": 5.2,
+     "hits": 8,
+     "rate": 0.258,
+     "ros_par_rest": 15.9,
+     "z_points": 1.3,
+     "big40": 0.161,
+     "big40_rest": 0.079,
+     "z_big40": 1.3,
+     "z_changer": 0.7,
+     "false_alarms": 0.742,
+     "rest_rate": 0.149,
+     "recall": 0.35,
+     "z": 1.4,
+     "seasons": {
+      "2021": [
+       7,
+       0.14,
+       0.14
+      ],
+      "2022": [
+       3,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       4,
+       0.5,
+       0.13
+      ],
+      "2024": [
+       5,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       8,
+       0.38,
+       0.36
+      ],
+      "2026": [
+       4,
+       0.5,
+       0.17
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 21.6,
+     "lead": 0.581,
+     "changer": 0.226
+    },
+    "drafted in the top 100": {
+     "n": 60,
+     "per_season": 10.0,
+     "hits": 14,
+     "rate": 0.233,
+     "ros_par_rest": 15.0,
+     "z_points": 1.6,
+     "big40": 0.15,
+     "big40_rest": 0.056,
+     "z_big40": 1.8,
+     "z_changer": 0.9,
+     "false_alarms": 0.767,
+     "rest_rate": 0.125,
+     "recall": 0.61,
+     "z": 1.6,
+     "seasons": {
+      "2021": [
+       13,
+       0.08,
+       0.14
+      ],
+      "2022": [
+       10,
+       0.2,
+       0.08
+      ],
+      "2023": [
+       9,
+       0.22,
+       0.13
+      ],
+      "2024": [
+       10,
+       0.1,
+       0.14
+      ],
+      "2025": [
+       13,
+       0.46,
+       0.36
+      ],
+      "2026": [
+       5,
+       0.4,
+       0.17
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 19.9,
+     "lead": 0.517,
+     "changer": 0.217
+    },
+    "rookie or second year, top 100 pick": {
+     "n": 14,
+     "per_season": 2.3,
+     "hits": 5,
+     "rate": 0.357,
+     "ros_par_rest": 16.3,
+     "z_points": 1.4,
+     "big40": 0.143,
+     "big40_rest": 0.093,
+     "z_big40": 0.6,
+     "z_changer": 0.3,
+     "false_alarms": 0.643,
+     "rest_rate": 0.153,
+     "recall": 0.22,
+     "z": 1.9,
+     "seasons": {
+      "2021": [
+       2,
+       0.0,
+       0.14
+      ],
+      "2022": [
+       2,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       2,
+       1.0,
+       0.13
+      ],
+      "2024": [
+       3,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       4,
+       0.5,
+       0.36
+      ],
+      "2026": [
+       1,
+       1.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 24.7,
+     "lead": 0.857,
+     "changer": 0.214
+    },
+    "undrafted or pick 200+": {
+     "n": 27,
+     "per_season": 4.5,
+     "hits": 3,
+     "rate": 0.111,
+     "ros_par_rest": 18.2,
+     "z_points": -1.7,
+     "big40": 0.0,
+     "big40_rest": 0.124,
+     "z_big40": -1.9,
+     "z_changer": 0.1,
+     "false_alarms": 0.889,
+     "rest_rate": 0.19,
+     "recall": 0.13,
+     "z": -1.0,
+     "seasons": {
+      "2021": [
+       5,
+       0.2,
+       0.14
+      ],
+      "2022": [
+       5,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       2,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       5,
+       0.2,
+       0.14
+      ],
+      "2025": [
+       4,
+       0.25,
+       0.36
+      ],
+      "2026": [
+       6,
+       0.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 13.4,
+     "lead": 0.148,
+     "changer": 0.185
+    },
+    "age 24 or under": {
+     "n": 36,
+     "per_season": 6.0,
+     "hits": 10,
+     "rate": 0.278,
+     "ros_par_rest": 15.9,
+     "z_points": 1.2,
+     "big40": 0.167,
+     "big40_rest": 0.073,
+     "z_big40": 1.6,
+     "z_changer": 0.7,
+     "false_alarms": 0.722,
+     "rest_rate": 0.135,
+     "recall": 0.43,
+     "z": 1.9,
+     "seasons": {
+      "2021": [
+       7,
+       0.29,
+       0.14
+      ],
+      "2022": [
+       5,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       5,
+       0.4,
+       0.13
+      ],
+      "2024": [
+       7,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       10,
+       0.5,
+       0.36
+      ],
+      "2026": [
+       2,
+       0.5,
+       0.17
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 20.6,
+     "lead": 0.583,
+     "changer": 0.222
+    },
+    "age 27+": {
+     "n": 62,
+     "per_season": 10.3,
+     "hits": 8,
+     "rate": 0.129,
+     "ros_par_rest": 18.7,
+     "z_points": -1.1,
+     "big40": 0.065,
+     "big40_rest": 0.129,
+     "z_big40": -1.2,
+     "z_changer": 0.3,
+     "false_alarms": 0.871,
+     "rest_rate": 0.214,
+     "recall": 0.35,
+     "z": -1.3,
+     "seasons": {
+      "2021": [
+       13,
+       0.08,
+       0.14
+      ],
+      "2022": [
+       15,
+       0.13,
+       0.08
+      ],
+      "2023": [
+       8,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       10,
+       0.2,
+       0.14
+      ],
+      "2025": [
+       8,
+       0.25,
+       0.36
+      ],
+      "2026": [
+       8,
+       0.12,
+       0.17
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 15.5,
+     "lead": 0.371,
+     "changer": 0.194
+    },
+    "good offence: implied 24+": {
+     "n": 58,
+     "per_season": 9.7,
+     "hits": 6,
+     "rate": 0.103,
+     "ros_par_rest": 18.4,
+     "z_points": -0.9,
+     "big40": 0.052,
+     "big40_rest": 0.135,
+     "z_big40": -1.6,
+     "z_changer": -1.2,
+     "false_alarms": 0.897,
+     "rest_rate": 0.23,
+     "recall": 0.26,
+     "z": -1.9,
+     "seasons": {
+      "2021": [
+       13,
+       0.0,
+       0.14
+      ],
+      "2022": [
+       11,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       4,
+       0.5,
+       0.13
+      ],
+      "2024": [
+       11,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       8,
+       0.25,
+       0.36
+      ],
+      "2026": [
+       11,
+       0.18,
+       0.17
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 15.6,
+     "lead": 0.379,
+     "changer": 0.138
+    },
+    "poor offence: implied under 20": {
+     "n": 26,
+     "per_season": 4.3,
+     "hits": 8,
+     "rate": 0.308,
+     "ros_par_rest": 16.3,
+     "z_points": 1.0,
+     "big40": 0.231,
+     "big40_rest": 0.066,
+     "z_big40": 2.5,
+     "z_changer": 1.3,
+     "false_alarms": 0.692,
+     "rest_rate": 0.142,
+     "recall": 0.35,
+     "z": 2.0,
+     "seasons": {
+      "2021": [
+       5,
+       0.2,
+       0.14
+      ],
+      "2022": [
+       5,
+       0.2,
+       0.08
+      ],
+      "2023": [
+       2,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       4,
+       0.25,
+       0.14
+      ],
+      "2025": [
+       8,
+       0.5,
+       0.36
+      ],
+      "2026": [
+       2,
+       0.5,
+       0.17
+      ]
+     },
+     "win_or_tie": 5,
+     "of": 6,
+     "ros_par": 20.8,
+     "lead": 0.615,
+     "changer": 0.269
+    },
+    "pass-first team (PROE above 0, season to date)": {
+     "n": 61,
+     "per_season": 10.2,
+     "hits": 9,
+     "rate": 0.148,
+     "ros_par_rest": 17.8,
+     "z_points": -0.5,
+     "big40": 0.066,
+     "big40_rest": 0.127,
+     "z_big40": -1.2,
+     "z_changer": -0.5,
+     "false_alarms": 0.852,
+     "rest_rate": 0.197,
+     "recall": 0.39,
+     "z": -0.7,
+     "seasons": {
+      "2021": [
+       14,
+       0.07,
+       0.14
+      ],
+      "2022": [
+       9,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       8,
+       0.12,
+       0.13
+      ],
+      "2024": [
+       10,
+       0.2,
+       0.14
+      ],
+      "2025": [
+       14,
+       0.36,
+       0.36
+      ],
+      "2026": [
+       6,
+       0.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 6,
+     "ros_par": 16.5,
+     "lead": 0.443,
+     "changer": 0.164
+    },
+    "Weeks 2-5": {
+     "n": 55,
+     "per_season": 9.2,
+     "hits": 12,
+     "rate": 0.218,
+     "ros_par_rest": 14.1,
+     "z_points": 2.4,
+     "big40": 0.127,
+     "big40_rest": 0.078,
+     "z_big40": 0.9,
+     "z_changer": -0.5,
+     "false_alarms": 0.782,
+     "rest_rate": 0.143,
+     "recall": 0.52,
+     "z": 1.1,
+     "seasons": {
+      "2021": [
+       7,
+       0.14,
+       0.14
+      ],
+      "2022": [
+       9,
+       0.11,
+       0.08
+      ],
+      "2023": [
+       7,
+       0.14,
+       0.13
+      ],
+      "2024": [
+       10,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       11,
+       0.55,
+       0.36
+      ],
+      "2026": [
+       11,
+       0.27,
+       0.17
+      ]
+     },
+     "win_or_tie": 5,
+     "of": 6,
+     "ros_par": 21.5,
+     "lead": 0.382,
+     "changer": 0.164
+    },
+    "Weeks 2-9": {
+     "n": 99,
+     "per_season": 16.5,
+     "hits": 17,
+     "rate": 0.172,
+     "ros_par_rest": 14.0,
+     "z_points": 1.3,
+     "big40": 0.091,
+     "big40_rest": 0.121,
+     "z_big40": -0.5,
+     "z_changer": -1.0,
+     "false_alarms": 0.828,
+     "rest_rate": 0.182,
+     "recall": 0.74,
+     "z": -0.1,
+     "seasons": {
+      "2021": [
+       18,
+       0.11,
+       0.14
+      ],
+      "2022": [
+       18,
+       0.11,
+       0.08
+      ],
+      "2023": [
+       11,
+       0.18,
+       0.13
+      ],
+      "2024": [
+       15,
+       0.07,
+       0.14
+      ],
+      "2025": [
+       21,
+       0.33,
+       0.36
+      ],
+      "2026": [
+       16,
+       0.19,
+       0.17
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 18.3,
+     "lead": 0.414,
+     "changer": 0.162
+    },
+    "Weeks 10+": {
+     "n": 33,
+     "per_season": 5.5,
+     "hits": 6,
+     "rate": 0.182,
+     "ros_par_rest": 18.3,
+     "z_points": -1.3,
+     "big40": 0.121,
+     "big40_rest": 0.091,
+     "z_big40": 0.5,
+     "z_changer": 1.0,
+     "false_alarms": 0.818,
+     "rest_rate": 0.172,
+     "recall": 0.26,
+     "z": 0.1,
+     "seasons": {
+      "2021": [
+       10,
+       0.2,
+       0.14
+      ],
+      "2022": [
+       6,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       4,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       7,
+       0.29,
+       0.14
+      ],
+      "2025": [
+       4,
+       0.5,
+       0.36
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 14.0,
+     "lead": 0.485,
+     "changer": 0.242
+    },
+    "heavy last game (RB 18+ carries and targets / 9+ targets)": {
+     "n": 39,
+     "per_season": 6.5,
+     "hits": 4,
+     "rate": 0.103,
+     "ros_par_rest": 18.0,
+     "z_points": -0.9,
+     "big40": 0.077,
+     "big40_rest": 0.108,
+     "z_big40": -0.5,
+     "z_changer": 0.4,
+     "false_alarms": 0.897,
+     "rest_rate": 0.204,
+     "recall": 0.17,
+     "z": -1.4,
+     "seasons": {
+      "2021": [
+       6,
+       0.17,
+       0.14
+      ],
+      "2022": [
+       7,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       5,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       12,
+       0.08,
+       0.14
+      ],
+      "2025": [
+       7,
+       0.29,
+       0.36
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 6,
+     "ros_par": 15.3,
+     "lead": 0.538,
+     "changer": 0.205
+    },
+    "expected points last game 15+": {
+     "n": 25,
+     "per_season": 4.2,
+     "hits": 3,
+     "rate": 0.12,
+     "ros_par_rest": 17.4,
+     "z_points": -0.3,
+     "big40": 0.08,
+     "big40_rest": 0.103,
+     "z_big40": -0.3,
+     "z_changer": -0.3,
+     "false_alarms": 0.88,
+     "rest_rate": 0.187,
+     "recall": 0.13,
+     "z": -0.8,
+     "seasons": {
+      "2021": [
+       7,
+       0.14,
+       0.14
+      ],
+      "2022": [
+       5,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       4,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       5,
+       0.2,
+       0.14
+      ],
+      "2025": [
+       4,
+       0.25,
+       0.36
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 5,
+     "ros_par": 16.4,
+     "lead": 0.56,
+     "changer": 0.16
+    },
+    "red-zone touches last game 3+": {
+     "n": 9,
+     "per_season": 1.5,
+     "hits": 1,
+     "rate": 0.111,
+     "ros_par_rest": 17.4,
+     "z_points": -0.3,
+     "big40": 0.111,
+     "big40_rest": 0.098,
+     "z_big40": 0.1,
+     "z_changer": -0.6,
+     "false_alarms": 0.889,
+     "rest_rate": 0.179,
+     "recall": 0.04,
+     "z": -0.5,
+     "seasons": {
+      "2021": [
+       3,
+       0.0,
+       0.14
+      ],
+      "2023": [
+       2,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       2,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       1,
+       1.0,
+       0.36
+      ],
+      "2026": [
+       1,
+       0.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 5,
+     "ros_par": 14.9,
+     "lead": 0.444,
+     "changer": 0.111
+    },
+    "big game: 10+ over the startable cut": {
+     "n": 15,
+     "per_season": 2.5,
+     "hits": 3,
+     "rate": 0.2,
+     "ros_par_rest": 17.2,
+     "z_points": -0.0,
+     "big40": 0.133,
+     "big40_rest": 0.094,
+     "z_big40": 0.5,
+     "z_changer": 1.6,
+     "false_alarms": 0.8,
+     "rest_rate": 0.171,
+     "recall": 0.13,
+     "z": 0.3,
+     "seasons": {
+      "2021": [
+       2,
+       0.5,
+       0.14
+      ],
+      "2022": [
+       1,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       3,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       4,
+       0.25,
+       0.14
+      ],
+      "2025": [
+       3,
+       0.33,
+       0.36
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 17.2,
+     "lead": 0.6,
+     "changer": 0.333
+    },
+    "20+ points last game": {
+     "n": 21,
+     "per_season": 3.5,
+     "hits": 3,
+     "rate": 0.143,
+     "ros_par_rest": 17.9,
+     "z_points": -1.2,
+     "big40": 0.095,
+     "big40_rest": 0.099,
+     "z_big40": -0.1,
+     "z_changer": 0.7,
+     "false_alarms": 0.857,
+     "rest_rate": 0.18,
+     "recall": 0.13,
+     "z": -0.4,
+     "seasons": {
+      "2021": [
+       2,
+       0.5,
+       0.14
+      ],
+      "2022": [
+       5,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       3,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       5,
+       0.2,
+       0.14
+      ],
+      "2025": [
+       3,
+       0.33,
+       0.36
+      ],
+      "2026": [
+       3,
+       0.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 13.3,
+     "lead": 0.476,
+     "changer": 0.238
+    },
+    "first starter's workload of his season last game": {
+     "n": 28,
+     "per_season": 4.7,
+     "hits": 4,
+     "rate": 0.143,
+     "ros_par_rest": 16.6,
+     "z_points": 0.7,
+     "big40": 0.071,
+     "big40_rest": 0.106,
+     "z_big40": -0.5,
+     "z_changer": -1.7,
+     "false_alarms": 0.857,
+     "rest_rate": 0.183,
+     "recall": 0.17,
+     "z": -0.5,
+     "seasons": {
+      "2021": [
+       4,
+       0.25,
+       0.14
+      ],
+      "2022": [
+       4,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       4,
+       0.25,
+       0.13
+      ],
+      "2024": [
+       7,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       5,
+       0.4,
+       0.36
+      ],
+      "2026": [
+       4,
+       0.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 19.5,
+     "lead": 0.214,
+     "changer": 0.071
+    },
+    "had a starter's workload before last game too": {
+     "n": 91,
+     "per_season": 15.2,
+     "hits": 15,
+     "rate": 0.165,
+     "ros_par_rest": 21.7,
+     "z_points": -1.9,
+     "big40": 0.099,
+     "big40_rest": 0.098,
+     "z_big40": 0.0,
+     "z_changer": 1.2,
+     "false_alarms": 0.835,
+     "rest_rate": 0.195,
+     "recall": 0.65,
+     "z": -0.4,
+     "seasons": {
+      "2021": [
+       23,
+       0.13,
+       0.14
+      ],
+      "2022": [
+       15,
+       0.13,
+       0.08
+      ],
+      "2023": [
+       11,
+       0.09,
+       0.13
+      ],
+      "2024": [
+       15,
+       0.2,
+       0.14
+      ],
+      "2025": [
+       17,
+       0.29,
+       0.36
+      ],
+      "2026": [
+       10,
+       0.1,
+       0.17
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 15.2,
+     "lead": 0.549,
+     "changer": 0.209
+    },
+    "one game played": {
+     "n": 19,
+     "per_season": 3.2,
+     "hits": 3,
+     "rate": 0.158,
+     "ros_par_rest": 16.1,
+     "z_points": 1.5,
+     "big40": 0.105,
+     "big40_rest": 0.097,
+     "z_big40": 0.1,
+     "z_changer": -1.6,
+     "false_alarms": 0.842,
+     "rest_rate": 0.177,
+     "recall": 0.13,
+     "z": -0.2,
+     "seasons": {
+      "2021": [
+       2,
+       0.0,
+       0.14
+      ],
+      "2022": [
+       6,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       3,
+       0.33,
+       0.13
+      ],
+      "2024": [
+       3,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       1,
+       1.0,
+       0.36
+      ],
+      "2026": [
+       4,
+       0.25,
+       0.17
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 23.8,
+     "lead": 0.316,
+     "changer": 0.053
+    },
+    "experts rank him a starter this week (row's scrape)": {
+     "n": 43,
+     "per_season": 7.2,
+     "hits": 7,
+     "rate": 0.163,
+     "ros_par_rest": 17.1,
+     "z_points": 0.1,
+     "big40": 0.14,
+     "big40_rest": 0.079,
+     "z_big40": 1.1,
+     "z_changer": 0.6,
+     "false_alarms": 0.837,
+     "rest_rate": 0.18,
+     "recall": 0.3,
+     "z": -0.2,
+     "seasons": {
+      "2021": [
+       4,
+       0.25,
+       0.14
+      ],
+      "2022": [
+       7,
+       0.14,
+       0.08
+      ],
+      "2023": [
+       6,
+       0.17,
+       0.13
+      ],
+      "2024": [
+       10,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       11,
+       0.36,
+       0.36
+      ],
+      "2026": [
+       5,
+       0.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 4,
+     "of": 6,
+     "ros_par": 17.4,
+     "lead": 0.535,
+     "changer": 0.209
+    },
+    "a gamble sign on the page (snap, usage, teammate out)": {
+     "n": 67,
+     "per_season": 11.2,
+     "hits": 12,
+     "rate": 0.179,
+     "ros_par_rest": 17.6,
+     "z_points": -0.3,
+     "big40": 0.075,
+     "big40_rest": 0.123,
+     "z_big40": -0.9,
+     "z_changer": 0.8,
+     "false_alarms": 0.821,
+     "rest_rate": 0.169,
+     "recall": 0.52,
+     "z": 0.1,
+     "seasons": {
+      "2021": [
+       17,
+       0.24,
+       0.14
+      ],
+      "2022": [
+       9,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       7,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       10,
+       0.1,
+       0.14
+      ],
+      "2025": [
+       14,
+       0.36,
+       0.36
+      ],
+      "2026": [
+       10,
+       0.2,
+       0.17
+      ]
+     },
+     "win_or_tie": 2,
+     "of": 6,
+     "ros_par": 16.8,
+     "lead": 0.403,
+     "changer": 0.209
+    },
+    "high in the cut + experts a starter this week": {
+     "n": 12,
+     "per_season": 2.0,
+     "hits": 3,
+     "rate": 0.25,
+     "ros_par_rest": 16.7,
+     "z_points": 0.8,
+     "big40": 0.25,
+     "big40_rest": 0.083,
+     "z_big40": 1.8,
+     "z_changer": 2.2,
+     "false_alarms": 0.75,
+     "rest_rate": 0.167,
+     "recall": 0.13,
+     "z": 0.7,
+     "seasons": {
+      "2021": [
+       1,
+       0.0,
+       0.14
+      ],
+      "2023": [
+       2,
+       0.5,
+       0.13
+      ],
+      "2024": [
+       1,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       6,
+       0.33,
+       0.36
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 5,
+     "ros_par": 22.5,
+     "lead": 0.583,
+     "changer": 0.417
+    },
+    "high in the cut + full-time snaps": {
+     "n": 9,
+     "per_season": 1.5,
+     "hits": 1,
+     "rate": 0.111,
+     "ros_par_rest": 16.9,
+     "z_points": 0.9,
+     "big40": 0.111,
+     "big40_rest": 0.098,
+     "z_big40": 0.1,
+     "z_changer": 1.2,
+     "false_alarms": 0.889,
+     "rest_rate": 0.179,
+     "recall": 0.04,
+     "z": -0.5,
+     "seasons": {
+      "2021": [
+       2,
+       0.0,
+       0.14
+      ],
+      "2022": [
+       1,
+       0.0,
+       0.08
+      ],
+      "2024": [
+       1,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       3,
+       0.33,
+       0.36
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 0,
+     "of": 5,
+     "ros_par": 21.1,
+     "lead": 0.444,
+     "changer": 0.333
+    },
+    "high in the cut + Weeks 2-9": {
+     "n": 21,
+     "per_season": 3.5,
+     "hits": 2,
+     "rate": 0.095,
+     "ros_par_rest": 17.2,
+     "z_points": -0.0,
+     "big40": 0.048,
+     "big40_rest": 0.108,
+     "z_big40": -0.9,
+     "z_changer": 1.3,
+     "false_alarms": 0.905,
+     "rest_rate": 0.189,
+     "recall": 0.09,
+     "z": -1.0,
+     "seasons": {
+      "2021": [
+       4,
+       0.0,
+       0.14
+      ],
+      "2022": [
+       1,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       2,
+       0.5,
+       0.13
+      ],
+      "2024": [
+       1,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       7,
+       0.14,
+       0.36
+      ],
+      "2026": [
+       6,
+       0.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 6,
+     "ros_par": 17.1,
+     "lead": 0.476,
+     "changer": 0.286
+    },
+    "high in the cut + top 100 pick": {
+     "n": 12,
+     "per_season": 2.0,
+     "hits": 2,
+     "rate": 0.167,
+     "ros_par_rest": 17.2,
+     "z_points": -0.0,
+     "big40": 0.167,
+     "big40_rest": 0.092,
+     "z_big40": 0.8,
+     "z_changer": -0.1,
+     "false_alarms": 0.833,
+     "rest_rate": 0.175,
+     "recall": 0.09,
+     "z": -0.1,
+     "seasons": {
+      "2021": [
+       3,
+       0.0,
+       0.14
+      ],
+      "2022": [
+       1,
+       0.0,
+       0.08
+      ],
+      "2023": [
+       2,
+       0.5,
+       0.13
+      ],
+      "2024": [
+       1,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       3,
+       0.33,
+       0.36
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 1,
+     "of": 6,
+     "ros_par": 16.9,
+     "lead": 0.583,
+     "changer": 0.167
+    },
+    "no teammate out + full-time snaps (took the job)": {
+     "n": 25,
+     "per_season": 4.2,
+     "hits": 3,
+     "rate": 0.12,
+     "ros_par_rest": 17.5,
+     "z_points": -0.5,
+     "big40": 0.04,
+     "big40_rest": 0.112,
+     "z_big40": -1.1,
+     "z_changer": 0.3,
+     "false_alarms": 0.88,
+     "rest_rate": 0.187,
+     "recall": 0.13,
+     "z": -0.8,
+     "seasons": {
+      "2021": [
+       6,
+       0.17,
+       0.14
+      ],
+      "2022": [
+       7,
+       0.14,
+       0.08
+      ],
+      "2023": [
+       3,
+       0.0,
+       0.13
+      ],
+      "2024": [
+       4,
+       0.25,
+       0.14
+      ],
+      "2025": [
+       2,
+       0.0,
+       0.36
+      ],
+      "2026": [
+       3,
+       0.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 15.8,
+     "lead": 0.68,
+     "changer": 0.2
+    },
+    "no teammate out + top 100 pick": {
+     "n": 38,
+     "per_season": 6.3,
+     "hits": 9,
+     "rate": 0.237,
+     "ros_par_rest": 15.5,
+     "z_points": 1.7,
+     "big40": 0.158,
+     "big40_rest": 0.074,
+     "z_big40": 1.5,
+     "z_changer": 1.0,
+     "false_alarms": 0.763,
+     "rest_rate": 0.149,
+     "recall": 0.39,
+     "z": 1.2,
+     "seasons": {
+      "2021": [
+       10,
+       0.1,
+       0.14
+      ],
+      "2022": [
+       7,
+       0.29,
+       0.08
+      ],
+      "2023": [
+       7,
+       0.29,
+       0.13
+      ],
+      "2024": [
+       4,
+       0.0,
+       0.14
+      ],
+      "2025": [
+       8,
+       0.5,
+       0.36
+      ],
+      "2026": [
+       2,
+       0.0,
+       0.17
+      ]
+     },
+     "win_or_tie": 3,
+     "of": 6,
+     "ros_par": 21.5,
+     "lead": 0.553,
+     "changer": 0.237
+    }
+   }
+  }
+ },
+ "hindsight_absence": {
+  "starter_out_flags": 54,
+  "starter_missed_3_of_next_4": 29,
+  "gobig_long": 0.103,
+  "gobig_short": 0.2,
+  "z": -1.0,
+  "reserve_list_missed_3_of_4": 0.88,
+  "not_reserve_missed_3_of_4": 0.39,
+  "ros_par_long": 20.4,
+  "ros_par_short": 16.0
+ },
+ "model": {
+  "n": 116,
+  "seasons": "2023-26 predicted from earlier seasons",
+  "base": 0.164,
+  "auc": 0.623,
+  "top": {
+   "top 10%": [
+    11,
+    0.273
+   ],
+   "top 20%": [
+    23,
+    0.217
+   ],
+   "top 33%": [
+    38,
+    0.263
+   ]
+  }
+ },
+ "heir_class": {
+  "n": 36,
+  "testable": 25,
+  "per_season": 4.2,
+  "also_a_flag_that_week": 11,
+  "flagged_earlier": 2,
+  "gobig": [
+   1,
+   25
+  ],
+  "big40": 3,
+  "lead": 0.28,
+  "changer": 0.12,
+  "held": 0.52,
+  "ros_par_mean": 15.6,
+  "ros_par_median": 8.5,
+  "rb_flags": {
+   "n": 59,
+   "gobig": 4,
+   "big40": 7,
+   "ros_par_mean": 17.5
+  },
+  "z_gobig_vs_rb_flags": -0.5,
+  "mate_missed_3_of_4": 1.0,
+  "names_gobig": [
+   "2022 W6 Kenneth Walker III"
+  ],
+  "by_season": {
+   "2021": [
+    6,
+    0
+   ],
+   "2022": [
+    5,
+    1
+   ],
+   "2023": [
+    7,
+    0
+   ],
+   "2024": [
+    2,
+    0
+   ],
+   "2025": [
+    2,
+    0
+   ],
+   "2026": [
+    3,
+    0
+   ]
+  }
+ },
+ "league_seasons": 3.88,
+ "league_big_claims": [
+  {
+   "season": 2023,
+   "week": 2,
+   "name": "Puka Nacua",
+   "pos": "WR",
+   "bid": 250,
+   "teams": 1,
+   "second": 0,
+   "flag_week": null,
+   "flag_at_claim": false,
+   "our_rank": 64,
+   "own": 8.134,
+   "gobig": true,
+   "testable": true,
+   "ros_rank": 11,
+   "ros_ppg": 17.7,
+   "played": 15,
+   "left": 15,
+   "ros_par": 115.8,
+   "signs": [
+    "single heir: our top back / receiver on his team",
+    "experts rank him a starter this week (row's scrape)"
+   ],
+   "rank_ros": 50.0,
+   "rank_wk": 36.0
+  },
+  {
+   "season": 2024,
+   "week": 14,
+   "name": "Isaac Guerendo",
+   "pos": "RB",
+   "bid": 201,
+   "teams": 4,
+   "second": 48,
+   "flag_week": 14,
+   "flag_at_claim": true,
+   "our_rank": 16,
+   "own": 11.351,
+   "gobig": false,
+   "testable": true,
+   "ros_rank": 13,
+   "ros_ppg": 17.73,
+   "played": 3,
+   "left": 4,
+   "ros_par": 20.5,
+   "signs": [
+    "starter out: a key teammate is out",
+    "starter out, on a reserve list",
+    "single heir: our top back / receiver on his team",
+    "experts rank him a starter this week (row's scrape)"
+   ],
+   "rank_ros": 25.0,
+   "rank_wk": 16.0
+  },
+  {
+   "season": 2025,
+   "week": 4,
+   "name": "Trey Benson",
+   "pos": "RB",
+   "bid": 150,
+   "teams": 5,
+   "second": 150,
+   "flag_week": null,
+   "flag_at_claim": false,
+   "our_rank": 30,
+   "own": 8.937,
+   "gobig": false,
+   "testable": true,
+   "ros_rank": null,
+   "ros_ppg": 10.4,
+   "played": 1,
+   "left": 13,
+   "ros_par": 0.0,
+   "signs": [
+    "starter out: a key teammate is out",
+    "starter out, on a reserve list",
+    "single heir: our top back / receiver on his team",
+    "drafted in the top 100"
+   ],
+   "rank_ros": 37.0,
+   "rank_wk": 39.0
+  },
+  {
+   "season": 2023,
+   "week": 16,
+   "name": "Rashid Shaheed",
+   "pos": "WR",
+   "bid": 100,
+   "teams": 2,
+   "second": 25,
+   "flag_week": 2,
+   "flag_at_claim": false,
+   "our_rank": 30,
+   "own": 9.904,
+   "gobig": false,
+   "testable": false,
+   "ros_rank": null,
+   "ros_ppg": 13.67,
+   "played": 2,
+   "left": 2,
+   "ros_par": 7.3,
+   "signs": [
+    "single heir: our top back / receiver on his team"
+   ],
+   "rank_ros": 53.0,
+   "rank_wk": 82.0
+  },
+  {
+   "season": 2025,
+   "week": 5,
+   "name": "Woody Marks",
+   "pos": "RB",
+   "bid": 87,
+   "teams": 3,
+   "second": 77,
+   "flag_week": 5,
+   "flag_at_claim": true,
+   "our_rank": 23,
+   "own": 10.465,
+   "gobig": false,
+   "testable": true,
+   "ros_rank": 36,
+   "ros_ppg": 9.13,
+   "played": 11,
+   "left": 12,
+   "ros_par": 16.1,
+   "signs": [
+    "single heir: our top back / receiver on his team",
+    "experts rank him a starter this week (row's scrape)"
+   ],
+   "rank_ros": 32.0,
+   "rank_wk": 20.0
+  },
+  {
+   "season": 2026,
+   "week": 4,
+   "name": "Kenyon Sadiq",
+   "pos": "TE",
+   "bid": 57,
+   "teams": 2,
+   "second": 25,
+   "flag_week": null,
+   "flag_at_claim": false,
+   "our_rank": 23,
+   "own": 9.02,
+   "gobig": false,
+   "testable": true,
+   "ros_rank": 53,
+   "ros_ppg": 3.08,
+   "played": 10,
+   "left": 10,
+   "ros_par": 0.0,
+   "signs": [
+    "drafted in the top 100"
+   ],
+   "rank_ros": 20.0,
+   "rank_wk": 13.0
+  },
+  {
+   "season": 2024,
+   "week": 16,
+   "name": "Brenton Strange",
+   "pos": "TE",
+   "bid": 52,
+   "teams": 1,
+   "second": 0,
+   "flag_week": null,
+   "flag_at_claim": false,
+   "our_rank": 16,
+   "own": 7.63,
+   "gobig": false,
+   "testable": false,
+   "ros_rank": null,
+   "ros_ppg": 1.1,
+   "played": 2,
+   "left": 2,
+   "ros_par": 0.0,
+   "signs": [
+    "experts rank him a starter this week (row's scrape)",
+    "drafted in the top 100"
+   ],
+   "rank_ros": 14.0,
+   "rank_wk": 9.0
+  },
+  {
+   "season": 2026,
+   "week": 8,
+   "name": "Jonah Coleman",
+   "pos": "RB",
+   "bid": 52,
+   "teams": 6,
+   "second": 20,
+   "flag_week": null,
+   "flag_at_claim": false,
+   "our_rank": 26,
+   "own": 8.925,
+   "gobig": true,
+   "testable": true,
+   "ros_rank": 6,
+   "ros_ppg": 19.58,
+   "played": 6,
+   "left": 6,
+   "ros_par": 49.9,
+   "signs": [
+    "single heir: our top back / receiver on his team"
+   ],
+   "rank_ros": 32.0,
+   "rank_wk": 29.0
+  },
+  {
+   "season": 2024,
+   "week": 2,
+   "name": "Isaiah Likely",
+   "pos": "TE",
+   "bid": 51,
+   "teams": 3,
+   "second": 26,
+   "flag_week": 18,
+   "flag_at_claim": false,
+   "our_rank": 13,
+   "own": 6.676,
+   "gobig": false,
+   "testable": true,
+   "ros_rank": 27,
+   "ros_ppg": 6.98,
+   "played": 13,
+   "left": 15,
+   "ros_par": 7.7,
+   "signs": [
+    "experts rank him a rest-of-season starter (row's scrape)",
+    "experts rank him a starter this week (row's scrape)"
+   ],
+   "rank_ros": 12.0,
+   "rank_wk": 10.0
+  },
+  {
+   "season": 2026,
+   "week": 5,
+   "name": "Emanuel Wilson",
+   "pos": "RB",
+   "bid": 51,
+   "teams": 7,
+   "second": 27,
+   "flag_week": 5,
+   "flag_at_claim": true,
+   "our_rank": 21,
+   "own": 10.052,
+   "gobig": false,
+   "testable": true,
+   "ros_rank": null,
+   "ros_ppg": 12.03,
+   "played": 4,
+   "left": 9,
+   "ros_par": 5.2,
+   "signs": [
+    "single heir: our top back / receiver on his team",
+    "experts rank him a starter this week (row's scrape)"
+   ],
+   "rank_ros": 49.0,
+   "rank_wk": 19.0
+  },
+  {
+   "season": 2023,
+   "week": 3,
+   "name": "Nico Collins",
+   "pos": "WR",
+   "bid": 50,
+   "teams": 4,
+   "second": 25,
+   "flag_week": 2,
+   "flag_at_claim": false,
+   "our_rank": 24,
+   "own": 11.874,
+   "gobig": true,
+   "testable": true,
+   "ros_rank": 17,
+   "ros_ppg": 15.69,
+   "played": 12,
+   "left": 14,
+   "ros_par": 78.9,
+   "signs": [
+    "high in the cut (RB top 12 / WR top 24 / TE top 8 this week)",
+    "single heir: our top back / receiver on his team",
+    "experts rank him a rest-of-season starter (row's scrape)",
+    "experts rank him a starter this week (row's scrape)",
+    "drafted in the top 100"
+   ],
+   "rank_ros": 31.0,
+   "rank_wk": 25.0
+  }
+ ],
+ "league_rules": {
+  "(every Go for it flag)": {
+   "n": 161,
+   "per_season": 41.5,
+   "claimed": 0.57,
+   "median": 9,
+   "p75": 21,
+   "p90": 37,
+   "max": 201,
+   "teams3": 0.14,
+   "wins": {
+    "25": 0.87,
+    "38": 0.94,
+    "50": 0.96,
+    "75": 0.98,
+    "100": 0.99,
+    "150": 0.99
+   },
+   "gobig": 0.19,
+   "gobig_n": [
+    28,
+    151
+   ],
+   "ros_par_mean": 20.1,
+   "ros_par_median": 12.7,
+   "dollars_per_point": {
+    "25": 1.25,
+    "38": 1.89,
+    "50": 2.49,
+    "100": 4.99,
+    "150": 7.48
+   }
+  },
+  "RB": {
+   "n": 58,
+   "per_season": 15.0,
+   "claimed": 0.66,
+   "median": 16,
+   "p75": 35,
+   "p90": 50,
+   "max": 201,
+   "teams3": 0.22,
+   "wins": {
+    "25": 0.76,
+    "38": 0.88,
+    "50": 0.93,
+    "75": 0.97,
+    "100": 0.98,
+    "150": 0.98
+   },
+   "gobig": 0.15,
+   "gobig_n": [
+    8,
+    54
+   ],
+   "ros_par_mean": 22.7,
+   "ros_par_median": 14.5,
+   "dollars_per_point": {
+    "25": 1.1,
+    "38": 1.68,
+    "50": 2.2,
+    "100": 4.41,
+    "150": 6.61
+   }
+  },
+  "WR": {
+   "n": 61,
+   "per_season": 15.7,
+   "claimed": 0.56,
+   "median": 9,
+   "p75": 18,
+   "p90": 27,
+   "max": 76,
+   "teams3": 0.11,
+   "wins": {
+    "25": 0.9,
+    "38": 0.97,
+    "50": 0.97,
+    "75": 0.98,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.22,
+   "gobig_n": [
+    13,
+    60
+   ],
+   "ros_par_mean": 20.8,
+   "ros_par_median": 12.6,
+   "dollars_per_point": {
+    "25": 1.2,
+    "38": 1.83,
+    "50": 2.4,
+    "100": 4.81,
+    "150": 7.21
+   }
+  },
+  "TE": {
+   "n": 42,
+   "per_season": 10.8,
+   "claimed": 0.45,
+   "median": 7,
+   "p75": 15,
+   "p90": 20,
+   "max": 25,
+   "teams3": 0.05,
+   "wins": {
+    "25": 0.98,
+    "38": 1.0,
+    "50": 1.0,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.19,
+   "gobig_n": [
+    7,
+    37
+   ],
+   "ros_par_mean": 15.3,
+   "ros_par_median": 13.8,
+   "dollars_per_point": {
+    "25": 1.63,
+    "38": 2.48,
+    "50": 3.26,
+    "100": 6.52,
+    "150": 9.78
+   }
+  },
+  "high in the cut (RB top 12 / WR top 24 / TE top 8 this week)": {
+   "n": 21,
+   "per_season": 5.4,
+   "claimed": 0.71,
+   "median": 6,
+   "p75": 14,
+   "p90": 20,
+   "max": 20,
+   "teams3": 0.14,
+   "wins": {
+    "25": 1.0,
+    "38": 1.0,
+    "50": 1.0,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.19,
+   "gobig_n": [
+    4,
+    21
+   ],
+   "ros_par_mean": 23.5,
+   "ros_par_median": 14.9,
+   "dollars_per_point": {
+    "25": 1.07,
+    "38": 1.62,
+    "50": 2.13,
+    "100": 4.26,
+    "150": 6.4
+   }
+  },
+  "starter out: a key teammate is out": {
+   "n": 46,
+   "per_season": 11.9,
+   "claimed": 0.57,
+   "median": 9,
+   "p75": 25,
+   "p90": 42,
+   "max": 201,
+   "teams3": 0.11,
+   "wins": {
+    "25": 0.85,
+    "38": 0.93,
+    "50": 0.96,
+    "75": 0.98,
+    "100": 0.98,
+    "150": 0.98
+   },
+   "gobig": 0.17,
+   "gobig_n": [
+    7,
+    41
+   ],
+   "ros_par_mean": 17.6,
+   "ros_par_median": 12.6,
+   "dollars_per_point": {
+    "25": 1.42,
+    "38": 2.16,
+    "50": 2.84,
+    "100": 5.67,
+    "150": 8.51
+   }
+  },
+  "starter out, on a reserve list": {
+   "n": 7,
+   "per_season": 1.8,
+   "claimed": 0.86,
+   "median": 35,
+   "p75": 50,
+   "p90": 201,
+   "max": 201,
+   "teams3": 0.29,
+   "wins": {
+    "25": 0.57,
+    "38": 0.71,
+    "50": 0.71,
+    "75": 0.86,
+    "100": 0.86,
+    "150": 0.86
+   },
+   "gobig": 0.0,
+   "gobig_n": [
+    0,
+    6
+   ],
+   "ros_par_mean": 22.3,
+   "ros_par_median": 24.6,
+   "dollars_per_point": {
+    "25": 1.12,
+    "38": 1.71,
+    "50": 2.25,
+    "100": 4.49,
+    "150": 6.74
+   }
+  },
+  "starter out, not on a reserve list (short)": {
+   "n": 39,
+   "per_season": 10.1,
+   "claimed": 0.51,
+   "median": 5,
+   "p75": 21,
+   "p90": 32,
+   "max": 42,
+   "teams3": 0.08,
+   "wins": {
+    "25": 0.9,
+    "38": 0.97,
+    "50": 1.0,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.2,
+   "gobig_n": [
+    7,
+    35
+   ],
+   "ros_par_mean": 16.8,
+   "ros_par_median": 9.8,
+   "dollars_per_point": {
+    "25": 1.49,
+    "38": 2.26,
+    "50": 2.98,
+    "100": 5.96,
+    "150": 8.93
+   }
+  },
+  "starter out and newly out (0-1 games missed so far)": {
+   "n": 45,
+   "per_season": 11.6,
+   "claimed": 0.58,
+   "median": 9,
+   "p75": 25,
+   "p90": 42,
+   "max": 201,
+   "teams3": 0.11,
+   "wins": {
+    "25": 0.84,
+    "38": 0.93,
+    "50": 0.96,
+    "75": 0.98,
+    "100": 0.98,
+    "150": 0.98
+   },
+   "gobig": 0.17,
+   "gobig_n": [
+    7,
+    40
+   ],
+   "ros_par_mean": 18.0,
+   "ros_par_median": 12.6,
+   "dollars_per_point": {
+    "25": 1.39,
+    "38": 2.11,
+    "50": 2.78,
+    "100": 5.56,
+    "150": 8.34
+   }
+  },
+  "starter out who was a real starter (12+ points a game)": {
+   "n": 30,
+   "per_season": 7.7,
+   "claimed": 0.53,
+   "median": 9,
+   "p75": 35,
+   "p90": 50,
+   "max": 201,
+   "teams3": 0.1,
+   "wins": {
+    "25": 0.83,
+    "38": 0.9,
+    "50": 0.93,
+    "75": 0.97,
+    "100": 0.97,
+    "150": 0.97
+   },
+   "gobig": 0.19,
+   "gobig_n": [
+    5,
+    26
+   ],
+   "ros_par_mean": 15.7,
+   "ros_par_median": 9.8,
+   "dollars_per_point": {
+    "25": 1.59,
+    "38": 2.42,
+    "50": 3.18,
+    "100": 6.36,
+    "150": 9.54
+   }
+  },
+  "big vacated share (RB 55%+ of carries / 30%+ of targets out)": {
+   "n": 32,
+   "per_season": 8.3,
+   "claimed": 0.5,
+   "median": 16,
+   "p75": 35,
+   "p90": 50,
+   "max": 201,
+   "teams3": 0.12,
+   "wins": {
+    "25": 0.81,
+    "38": 0.91,
+    "50": 0.94,
+    "75": 0.97,
+    "100": 0.97,
+    "150": 0.97
+   },
+   "gobig": 0.11,
+   "gobig_n": [
+    3,
+    28
+   ],
+   "ros_par_mean": 16.2,
+   "ros_par_median": 12.3,
+   "dollars_per_point": {
+    "25": 1.55,
+    "38": 2.35,
+    "50": 3.09,
+    "100": 6.19,
+    "150": 9.28
+   }
+  },
+  "no teammate out (he took the job)": {
+   "n": 82,
+   "per_season": 21.2,
+   "claimed": 0.56,
+   "median": 7,
+   "p75": 16,
+   "p90": 37,
+   "max": 87,
+   "teams3": 0.13,
+   "wins": {
+    "25": 0.89,
+    "38": 0.95,
+    "50": 0.96,
+    "75": 0.98,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.22,
+   "gobig_n": [
+    17,
+    79
+   ],
+   "ros_par_mean": 24.0,
+   "ros_par_median": 15.8,
+   "dollars_per_point": {
+    "25": 1.04,
+    "38": 1.58,
+    "50": 2.08,
+    "100": 4.17,
+    "150": 6.25
+   }
+  },
+  "single heir: our top back / receiver on his team": {
+   "n": 69,
+   "per_season": 17.8,
+   "claimed": 0.61,
+   "median": 16,
+   "p75": 26,
+   "p90": 46,
+   "max": 201,
+   "teams3": 0.19,
+   "wins": {
+    "25": 0.81,
+    "38": 0.9,
+    "50": 0.94,
+    "75": 0.97,
+    "100": 0.99,
+    "150": 0.99
+   },
+   "gobig": 0.18,
+   "gobig_n": [
+    11,
+    62
+   ],
+   "ros_par_mean": 24.1,
+   "ros_par_median": 15.4,
+   "dollars_per_point": {
+    "25": 1.04,
+    "38": 1.57,
+    "50": 2.07,
+    "100": 4.14,
+    "150": 6.21
+   }
+  },
+  "depth chart: listed first": {
+   "n": 80,
+   "per_season": 20.6,
+   "claimed": 0.59,
+   "median": 10,
+   "p75": 20,
+   "p90": 38,
+   "max": 51,
+   "teams3": 0.16,
+   "wins": {
+    "25": 0.89,
+    "38": 0.94,
+    "50": 0.96,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.15,
+   "gobig_n": [
+    11,
+    74
+   ],
+   "ros_par_mean": 19.0,
+   "ros_par_median": 14.2,
+   "dollars_per_point": {
+    "25": 1.31,
+    "38": 2.0,
+    "50": 2.63,
+    "100": 5.25,
+    "150": 7.88
+   }
+  },
+  "lead share last game (RB 60%+ carries / 25%+ targets)": {
+   "n": 49,
+   "per_season": 12.6,
+   "claimed": 0.69,
+   "median": 10,
+   "p75": 23,
+   "p90": 37,
+   "max": 76,
+   "teams3": 0.18,
+   "wins": {
+    "25": 0.84,
+    "38": 0.94,
+    "50": 0.94,
+    "75": 0.98,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.15,
+   "gobig_n": [
+    7,
+    46
+   ],
+   "ros_par_mean": 22.6,
+   "ros_par_median": 14.5,
+   "dollars_per_point": {
+    "25": 1.11,
+    "38": 1.68,
+    "50": 2.22,
+    "100": 4.43,
+    "150": 6.65
+   }
+  },
+  "full-time snaps last game (RB 65%+ / WR,TE 85%+)": {
+   "n": 45,
+   "per_season": 11.6,
+   "claimed": 0.67,
+   "median": 10,
+   "p75": 20,
+   "p90": 29,
+   "max": 35,
+   "teams3": 0.11,
+   "wins": {
+    "25": 0.89,
+    "38": 1.0,
+    "50": 1.0,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.14,
+   "gobig_n": [
+    6,
+    42
+   ],
+   "ros_par_mean": 21.8,
+   "ros_par_median": 15.4,
+   "dollars_per_point": {
+    "25": 1.15,
+    "38": 1.74,
+    "50": 2.29,
+    "100": 4.59,
+    "150": 6.88
+   }
+  },
+  "experts' backfield share 50%+ (RB)": {
+   "n": 27,
+   "per_season": 7.0,
+   "claimed": 0.78,
+   "median": 23,
+   "p75": 38,
+   "p90": 50,
+   "max": 201,
+   "teams3": 0.3,
+   "wins": {
+    "25": 0.63,
+    "38": 0.78,
+    "50": 0.89,
+    "75": 0.96,
+    "100": 0.96,
+    "150": 0.96
+   },
+   "gobig": 0.08,
+   "gobig_n": [
+    2,
+    25
+   ],
+   "ros_par_mean": 22.9,
+   "ros_par_median": 14.7,
+   "dollars_per_point": {
+    "25": 1.09,
+    "38": 1.66,
+    "50": 2.19,
+    "100": 4.37,
+    "150": 6.56
+   }
+  },
+  "rookie": {
+   "n": 22,
+   "per_season": 5.7,
+   "claimed": 0.59,
+   "median": 20,
+   "p75": 36,
+   "p90": 87,
+   "max": 201,
+   "teams3": 0.14,
+   "wins": {
+    "25": 0.77,
+    "38": 0.86,
+    "50": 0.86,
+    "75": 0.91,
+    "100": 0.95,
+    "150": 0.95
+   },
+   "gobig": 0.36,
+   "gobig_n": [
+    8,
+    22
+   ],
+   "ros_par_mean": 27.8,
+   "ros_par_median": 20.5,
+   "dollars_per_point": {
+    "25": 0.9,
+    "38": 1.37,
+    "50": 1.8,
+    "100": 3.6,
+    "150": 5.4
+   }
+  },
+  "first or second year": {
+   "n": 48,
+   "per_season": 12.4,
+   "claimed": 0.58,
+   "median": 16,
+   "p75": 36,
+   "p90": 76,
+   "max": 201,
+   "teams3": 0.19,
+   "wins": {
+    "25": 0.77,
+    "38": 0.9,
+    "50": 0.9,
+    "75": 0.94,
+    "100": 0.98,
+    "150": 0.98
+   },
+   "gobig": 0.32,
+   "gobig_n": [
+    14,
+    44
+   ],
+   "ros_par_mean": 25.6,
+   "ros_par_median": 14.9,
+   "dollars_per_point": {
+    "25": 0.98,
+    "38": 1.48,
+    "50": 1.95,
+    "100": 3.9,
+    "150": 5.85
+   }
+  },
+  "drafted in the top 100": {
+   "n": 70,
+   "per_season": 18.1,
+   "claimed": 0.61,
+   "median": 6,
+   "p75": 20,
+   "p90": 38,
+   "max": 76,
+   "teams3": 0.13,
+   "wins": {
+    "25": 0.86,
+    "38": 0.93,
+    "50": 0.97,
+    "75": 0.99,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.22,
+   "gobig_n": [
+    15,
+    68
+   ],
+   "ros_par_mean": 20.3,
+   "ros_par_median": 11.6,
+   "dollars_per_point": {
+    "25": 1.23,
+    "38": 1.87,
+    "50": 2.46,
+    "100": 4.93,
+    "150": 7.39
+   }
+  },
+  "rookie or second year, top 100 pick": {
+   "n": 22,
+   "per_season": 5.7,
+   "claimed": 0.55,
+   "median": 20,
+   "p75": 37,
+   "p90": 50,
+   "max": 76,
+   "teams3": 0.18,
+   "wins": {
+    "25": 0.77,
+    "38": 0.91,
+    "50": 0.91,
+    "75": 0.95,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.4,
+   "gobig_n": [
+    8,
+    20
+   ],
+   "ros_par_mean": 23.2,
+   "ros_par_median": 13.9,
+   "dollars_per_point": {
+    "25": 1.08,
+    "38": 1.64,
+    "50": 2.15,
+    "100": 4.3,
+    "150": 6.46
+   }
+  },
+  "undrafted or pick 200+": {
+   "n": 34,
+   "per_season": 8.8,
+   "claimed": 0.44,
+   "median": 10,
+   "p75": 18,
+   "p90": 26,
+   "max": 51,
+   "teams3": 0.09,
+   "wins": {
+    "25": 0.94,
+    "38": 0.97,
+    "50": 0.97,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.15,
+   "gobig_n": [
+    5,
+    34
+   ],
+   "ros_par_mean": 19.9,
+   "ros_par_median": 15.4,
+   "dollars_per_point": {
+    "25": 1.26,
+    "38": 1.91,
+    "50": 2.52,
+    "100": 5.03,
+    "150": 7.55
+   }
+  },
+  "age 24 or under": {
+   "n": 54,
+   "per_season": 13.9,
+   "claimed": 0.61,
+   "median": 14,
+   "p75": 27,
+   "p90": 37,
+   "max": 201,
+   "teams3": 0.17,
+   "wins": {
+    "25": 0.81,
+    "38": 0.94,
+    "50": 0.94,
+    "75": 0.96,
+    "100": 0.98,
+    "150": 0.98
+   },
+   "gobig": 0.31,
+   "gobig_n": [
+    15,
+    49
+   ],
+   "ros_par_mean": 23.0,
+   "ros_par_median": 10.8,
+   "dollars_per_point": {
+    "25": 1.09,
+    "38": 1.66,
+    "50": 2.18,
+    "100": 4.36,
+    "150": 6.53
+   }
+  },
+  "age 27+": {
+   "n": 54,
+   "per_season": 13.9,
+   "claimed": 0.52,
+   "median": 8,
+   "p75": 16,
+   "p90": 25,
+   "max": 51,
+   "teams3": 0.09,
+   "wins": {
+    "25": 0.94,
+    "38": 0.98,
+    "50": 0.98,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.15,
+   "gobig_n": [
+    8,
+    53
+   ],
+   "ros_par_mean": 20.2,
+   "ros_par_median": 15.4,
+   "dollars_per_point": {
+    "25": 1.24,
+    "38": 1.88,
+    "50": 2.48,
+    "100": 4.96,
+    "150": 7.44
+   }
+  },
+  "good offence: implied 24+": {
+   "n": 59,
+   "per_season": 15.2,
+   "claimed": 0.56,
+   "median": 10,
+   "p75": 25,
+   "p90": 46,
+   "max": 76,
+   "teams3": 0.15,
+   "wins": {
+    "25": 0.83,
+    "38": 0.93,
+    "50": 0.95,
+    "75": 0.98,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.14,
+   "gobig_n": [
+    8,
+    56
+   ],
+   "ros_par_mean": 17.8,
+   "ros_par_median": 10.8,
+   "dollars_per_point": {
+    "25": 1.4,
+    "38": 2.13,
+    "50": 2.8,
+    "100": 5.61,
+    "150": 8.41
+   }
+  },
+  "poor offence: implied under 20": {
+   "n": 41,
+   "per_season": 10.6,
+   "claimed": 0.54,
+   "median": 9,
+   "p75": 16,
+   "p90": 21,
+   "max": 29,
+   "teams3": 0.05,
+   "wins": {
+    "25": 0.95,
+    "38": 1.0,
+    "50": 1.0,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.29,
+   "gobig_n": [
+    10,
+    35
+   ],
+   "ros_par_mean": 18.6,
+   "ros_par_median": 9.8,
+   "dollars_per_point": {
+    "25": 1.35,
+    "38": 2.05,
+    "50": 2.69,
+    "100": 5.39,
+    "150": 8.08
+   }
+  },
+  "pass-first team (PROE above 0, season to date)": {
+   "n": 70,
+   "per_season": 18.1,
+   "claimed": 0.6,
+   "median": 10,
+   "p75": 23,
+   "p90": 35,
+   "max": 50,
+   "teams3": 0.13,
+   "wins": {
+    "25": 0.86,
+    "38": 0.99,
+    "50": 0.99,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.24,
+   "gobig_n": [
+    16,
+    68
+   ],
+   "ros_par_mean": 23.1,
+   "ros_par_median": 14.5,
+   "dollars_per_point": {
+    "25": 1.08,
+    "38": 1.65,
+    "50": 2.17,
+    "100": 4.33,
+    "150": 6.5
+   }
+  },
+  "Weeks 2-5": {
+   "n": 71,
+   "per_season": 18.3,
+   "claimed": 0.56,
+   "median": 9,
+   "p75": 16,
+   "p90": 42,
+   "max": 87,
+   "teams3": 0.15,
+   "wins": {
+    "25": 0.9,
+    "38": 0.93,
+    "50": 0.96,
+    "75": 0.97,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.24,
+   "gobig_n": [
+    17,
+    71
+   ],
+   "ros_par_mean": 27.8,
+   "ros_par_median": 16.7,
+   "dollars_per_point": {
+    "25": 0.9,
+    "38": 1.37,
+    "50": 1.8,
+    "100": 3.6,
+    "150": 5.39
+   }
+  },
+  "Weeks 2-9": {
+   "n": 115,
+   "per_season": 29.7,
+   "claimed": 0.61,
+   "median": 10,
+   "p75": 21,
+   "p90": 42,
+   "max": 87,
+   "teams3": 0.17,
+   "wins": {
+    "25": 0.85,
+    "38": 0.93,
+    "50": 0.96,
+    "75": 0.98,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.19,
+   "gobig_n": [
+    22,
+    115
+   ],
+   "ros_par_mean": 23.7,
+   "ros_par_median": 15.8,
+   "dollars_per_point": {
+    "25": 1.06,
+    "38": 1.6,
+    "50": 2.11,
+    "100": 4.22,
+    "150": 6.33
+   }
+  },
+  "Weeks 10+": {
+   "n": 46,
+   "per_season": 11.9,
+   "claimed": 0.46,
+   "median": 2,
+   "p75": 18,
+   "p90": 26,
+   "max": 201,
+   "teams3": 0.07,
+   "wins": {
+    "25": 0.91,
+    "38": 0.98,
+    "50": 0.98,
+    "75": 0.98,
+    "100": 0.98,
+    "150": 0.98
+   },
+   "gobig": 0.17,
+   "gobig_n": [
+    6,
+    36
+   ],
+   "ros_par_mean": 11.0,
+   "ros_par_median": 7.2,
+   "dollars_per_point": {
+    "25": 2.28,
+    "38": 3.47,
+    "50": 4.56,
+    "100": 9.12,
+    "150": 13.69
+   }
+  },
+  "heavy last game (RB 18+ carries and targets / 9+ targets)": {
+   "n": 53,
+   "per_season": 13.7,
+   "claimed": 0.77,
+   "median": 10,
+   "p75": 18,
+   "p90": 35,
+   "max": 87,
+   "teams3": 0.17,
+   "wins": {
+    "25": 0.87,
+    "38": 0.94,
+    "50": 0.94,
+    "75": 0.96,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.24,
+   "gobig_n": [
+    12,
+    50
+   ],
+   "ros_par_mean": 23.6,
+   "ros_par_median": 15.6,
+   "dollars_per_point": {
+    "25": 1.06,
+    "38": 1.61,
+    "50": 2.12,
+    "100": 4.24,
+    "150": 6.37
+   }
+  },
+  "expected points last game 15+": {
+   "n": 34,
+   "per_season": 8.8,
+   "claimed": 0.79,
+   "median": 10,
+   "p75": 26,
+   "p90": 51,
+   "max": 87,
+   "teams3": 0.18,
+   "wins": {
+    "25": 0.79,
+    "38": 0.91,
+    "50": 0.91,
+    "75": 0.94,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.26,
+   "gobig_n": [
+    9,
+    34
+   ],
+   "ros_par_mean": 27.7,
+   "ros_par_median": 16.4,
+   "dollars_per_point": {
+    "25": 0.9,
+    "38": 1.37,
+    "50": 1.8,
+    "100": 3.61,
+    "150": 5.41
+   }
+  },
+  "red-zone touches last game 3+": {
+   "n": 33,
+   "per_season": 8.5,
+   "claimed": 0.73,
+   "median": 8,
+   "p75": 32,
+   "p90": 37,
+   "max": 76,
+   "teams3": 0.21,
+   "wins": {
+    "25": 0.79,
+    "38": 0.94,
+    "50": 0.94,
+    "75": 0.97,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.27,
+   "gobig_n": [
+    9,
+    33
+   ],
+   "ros_par_mean": 30.4,
+   "ros_par_median": 14.5,
+   "dollars_per_point": {
+    "25": 0.82,
+    "38": 1.25,
+    "50": 1.65,
+    "100": 3.29,
+    "150": 4.94
+   }
+  },
+  "big game: 10+ over the startable cut": {
+   "n": 30,
+   "per_season": 7.7,
+   "claimed": 0.73,
+   "median": 20,
+   "p75": 35,
+   "p90": 38,
+   "max": 87,
+   "teams3": 0.23,
+   "wins": {
+    "25": 0.7,
+    "38": 0.9,
+    "50": 0.93,
+    "75": 0.97,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.13,
+   "gobig_n": [
+    4,
+    30
+   ],
+   "ros_par_mean": 23.0,
+   "ros_par_median": 15.4,
+   "dollars_per_point": {
+    "25": 1.09,
+    "38": 1.65,
+    "50": 2.17,
+    "100": 4.34,
+    "150": 6.52
+   }
+  },
+  "20+ points last game": {
+   "n": 36,
+   "per_season": 9.3,
+   "claimed": 0.75,
+   "median": 15,
+   "p75": 29,
+   "p90": 38,
+   "max": 87,
+   "teams3": 0.22,
+   "wins": {
+    "25": 0.75,
+    "38": 0.92,
+    "50": 0.94,
+    "75": 0.97,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.14,
+   "gobig_n": [
+    5,
+    36
+   ],
+   "ros_par_mean": 23.4,
+   "ros_par_median": 16.1,
+   "dollars_per_point": {
+    "25": 1.07,
+    "38": 1.63,
+    "50": 2.14,
+    "100": 4.28,
+    "150": 6.42
+   }
+  },
+  "first starter's workload of his season last game": {
+   "n": 42,
+   "per_season": 10.8,
+   "claimed": 0.57,
+   "median": 8,
+   "p75": 37,
+   "p90": 50,
+   "max": 87,
+   "teams3": 0.17,
+   "wins": {
+    "25": 0.81,
+    "38": 0.88,
+    "50": 0.9,
+    "75": 0.95,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.21,
+   "gobig_n": [
+    9,
+    42
+   ],
+   "ros_par_mean": 27.3,
+   "ros_par_median": 20.8,
+   "dollars_per_point": {
+    "25": 0.92,
+    "38": 1.39,
+    "50": 1.83,
+    "100": 3.67,
+    "150": 5.5
+   }
+  },
+  "had a starter's workload before last game too": {
+   "n": 98,
+   "per_season": 25.3,
+   "claimed": 0.61,
+   "median": 10,
+   "p75": 20,
+   "p90": 29,
+   "max": 51,
+   "teams3": 0.13,
+   "wins": {
+    "25": 0.89,
+    "38": 0.97,
+    "50": 0.99,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.15,
+   "gobig_n": [
+    14,
+    91
+   ],
+   "ros_par_mean": 17.0,
+   "ros_par_median": 10.8,
+   "dollars_per_point": {
+    "25": 1.47,
+    "38": 2.23,
+    "50": 2.94,
+    "100": 5.87,
+    "150": 8.81
+   }
+  },
+  "one game played": {
+   "n": 26,
+   "per_season": 6.7,
+   "claimed": 0.5,
+   "median": 3,
+   "p75": 8,
+   "p90": 38,
+   "max": 76,
+   "teams3": 0.08,
+   "wins": {
+    "25": 0.92,
+    "38": 0.92,
+    "50": 0.96,
+    "75": 0.96,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.23,
+   "gobig_n": [
+    6,
+    26
+   ],
+   "ros_par_mean": 30.8,
+   "ros_par_median": 21.8,
+   "dollars_per_point": {
+    "25": 0.81,
+    "38": 1.23,
+    "50": 1.62,
+    "100": 3.25,
+    "150": 4.87
+   }
+  },
+  "experts rank him a rest-of-season starter (row's scrape)": {
+   "n": 8,
+   "per_season": 2.1,
+   "claimed": 0.75,
+   "median": 16,
+   "p75": 35,
+   "p90": 50,
+   "max": 50,
+   "teams3": 0.38,
+   "wins": {
+    "25": 0.75,
+    "38": 0.88,
+    "50": 0.88,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.5,
+   "gobig_n": [
+    4,
+    8
+   ],
+   "ros_par_mean": 32.8,
+   "ros_par_median": 21.8,
+   "dollars_per_point": {
+    "25": 0.76,
+    "38": 1.16,
+    "50": 1.52,
+    "100": 3.05,
+    "150": 4.57
+   }
+  },
+  "experts rank him a starter this week (row's scrape)": {
+   "n": 61,
+   "per_season": 15.7,
+   "claimed": 0.8,
+   "median": 11,
+   "p75": 26,
+   "p90": 50,
+   "max": 201,
+   "teams3": 0.25,
+   "wins": {
+    "25": 0.77,
+    "38": 0.87,
+    "50": 0.92,
+    "75": 0.95,
+    "100": 0.98,
+    "150": 0.98
+   },
+   "gobig": 0.17,
+   "gobig_n": [
+    10,
+    60
+   ],
+   "ros_par_mean": 21.7,
+   "ros_par_median": 15.3,
+   "dollars_per_point": {
+    "25": 1.15,
+    "38": 1.75,
+    "50": 2.3,
+    "100": 4.6,
+    "150": 6.9
+   }
+  },
+  "our value 3+ over the starter cut": {
+   "n": 6,
+   "per_season": 1.5,
+   "claimed": 0.83,
+   "median": 1,
+   "p75": 5,
+   "p90": 32,
+   "max": 32,
+   "teams3": 0.17,
+   "wins": {
+    "25": 0.83,
+    "38": 1.0,
+    "50": 1.0,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.17,
+   "gobig_n": [
+    1,
+    6
+   ],
+   "ros_par_mean": 25.6,
+   "ros_par_median": 21.4,
+   "dollars_per_point": {
+    "25": 0.98,
+    "38": 1.49,
+    "50": 1.96,
+    "100": 3.91,
+    "150": 5.87
+   }
+  },
+  "a gamble sign on the page (snap, usage, teammate out)": {
+   "n": 96,
+   "per_season": 24.8,
+   "claimed": 0.61,
+   "median": 9,
+   "p75": 23,
+   "p90": 42,
+   "max": 201,
+   "teams3": 0.15,
+   "wins": {
+    "25": 0.85,
+    "38": 0.94,
+    "50": 0.95,
+    "75": 0.98,
+    "100": 0.99,
+    "150": 0.99
+   },
+   "gobig": 0.17,
+   "gobig_n": [
+    15,
+    89
+   ],
+   "ros_par_mean": 18.7,
+   "ros_par_median": 12.6,
+   "dollars_per_point": {
+    "25": 1.34,
+    "38": 2.03,
+    "50": 2.67,
+    "100": 5.34,
+    "150": 8.02
+   }
+  },
+  "high in the cut + single heir": {
+   "n": 8,
+   "per_season": 2.1,
+   "claimed": 0.75,
+   "median": 1,
+   "p75": 5,
+   "p90": 20,
+   "max": 20,
+   "teams3": 0.12,
+   "wins": {
+    "25": 1.0,
+    "38": 1.0,
+    "50": 1.0,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.12,
+   "gobig_n": [
+    1,
+    8
+   ],
+   "ros_par_mean": 28.8,
+   "ros_par_median": 25.6,
+   "dollars_per_point": {
+    "25": 0.87,
+    "38": 1.32,
+    "50": 1.73,
+    "100": 3.47,
+    "150": 5.2
+   }
+  },
+  "high in the cut + experts a starter this week": {
+   "n": 12,
+   "per_season": 3.1,
+   "claimed": 0.83,
+   "median": 11,
+   "p75": 16,
+   "p90": 20,
+   "max": 20,
+   "teams3": 0.17,
+   "wins": {
+    "25": 1.0,
+    "38": 1.0,
+    "50": 1.0,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.25,
+   "gobig_n": [
+    3,
+    12
+   ],
+   "ros_par_mean": 28.3,
+   "ros_par_median": 16.9,
+   "dollars_per_point": {
+    "25": 0.88,
+    "38": 1.34,
+    "50": 1.77,
+    "100": 3.54,
+    "150": 5.3
+   }
+  },
+  "high in the cut + full-time snaps": {
+   "n": 8,
+   "per_season": 2.1,
+   "claimed": 0.88,
+   "median": 11,
+   "p75": 16,
+   "p90": 20,
+   "max": 20,
+   "teams3": 0.25,
+   "wins": {
+    "25": 1.0,
+    "38": 1.0,
+    "50": 1.0,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.0,
+   "gobig_n": [
+    0,
+    8
+   ],
+   "ros_par_mean": 17.6,
+   "ros_par_median": 14.9,
+   "dollars_per_point": {
+    "25": 1.42,
+    "38": 2.15,
+    "50": 2.83,
+    "100": 5.67,
+    "150": 8.5
+   }
+  },
+  "high in the cut + Weeks 2-9": {
+   "n": 19,
+   "per_season": 4.9,
+   "claimed": 0.68,
+   "median": 8,
+   "p75": 14,
+   "p90": 20,
+   "max": 20,
+   "teams3": 0.11,
+   "wins": {
+    "25": 1.0,
+    "38": 1.0,
+    "50": 1.0,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.21,
+   "gobig_n": [
+    4,
+    19
+   ],
+   "ros_par_mean": 25.1,
+   "ros_par_median": 16.9,
+   "dollars_per_point": {
+    "25": 1.0,
+    "38": 1.51,
+    "50": 1.99,
+    "100": 3.98,
+    "150": 5.97
+   }
+  },
+  "high in the cut + top 100 pick": {
+   "n": 9,
+   "per_season": 2.3,
+   "claimed": 0.78,
+   "median": 6,
+   "p75": 20,
+   "p90": 20,
+   "max": 20,
+   "teams3": 0.0,
+   "wins": {
+    "25": 1.0,
+    "38": 1.0,
+    "50": 1.0,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.11,
+   "gobig_n": [
+    1,
+    9
+   ],
+   "ros_par_mean": 17.6,
+   "ros_par_median": 4.6,
+   "dollars_per_point": {
+    "25": 1.42,
+    "38": 2.16,
+    "50": 2.84,
+    "100": 5.67,
+    "150": 8.51
+   }
+  },
+  "RB + starter out on a reserve list + single heir": {
+   "n": 5,
+   "per_season": 1.3,
+   "claimed": 1.0,
+   "median": 35,
+   "p75": 50,
+   "p90": 201,
+   "max": 201,
+   "teams3": 0.4,
+   "wins": {
+    "25": 0.4,
+    "38": 0.6,
+    "50": 0.6,
+    "75": 0.8,
+    "100": 0.8,
+    "150": 0.8
+   },
+   "gobig": 0.0,
+   "gobig_n": [
+    0,
+    4
+   ],
+   "ros_par_mean": 24.5,
+   "ros_par_median": 24.6,
+   "dollars_per_point": {
+    "25": 1.02,
+    "38": 1.55,
+    "50": 2.04,
+    "100": 4.08,
+    "150": 6.13
+   }
+  },
+  "RB + starter out + lead share last game": {
+   "n": 7,
+   "per_season": 1.8,
+   "claimed": 0.86,
+   "median": 23,
+   "p75": 35,
+   "p90": 50,
+   "max": 50,
+   "teams3": 0.14,
+   "wins": {
+    "25": 0.71,
+    "38": 0.86,
+    "50": 0.86,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.2,
+   "gobig_n": [
+    1,
+    5
+   ],
+   "ros_par_mean": 13.2,
+   "ros_par_median": 7.2,
+   "dollars_per_point": {
+    "25": 1.89,
+    "38": 2.87,
+    "50": 3.78,
+    "100": 7.56,
+    "150": 11.34
+   }
+  },
+  "RB + high in the cut": {
+   "n": 4,
+   "per_season": 1.0,
+   "claimed": 1.0,
+   "median": 1,
+   "p75": 5,
+   "p90": 5,
+   "max": 5,
+   "teams3": 0.25,
+   "wins": {
+    "25": 1.0,
+    "38": 1.0,
+    "50": 1.0,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.25,
+   "gobig_n": [
+    1,
+    4
+   ],
+   "ros_par_mean": 37.3,
+   "ros_par_median": 50.5,
+   "dollars_per_point": {
+    "25": 0.67,
+    "38": 1.02,
+    "50": 1.34,
+    "100": 2.68,
+    "150": 4.02
+   }
+  },
+  "no teammate out + full-time snaps (took the job)": {
+   "n": 27,
+   "per_season": 7.0,
+   "claimed": 0.67,
+   "median": 10,
+   "p75": 16,
+   "p90": 29,
+   "max": 35,
+   "teams3": 0.19,
+   "wins": {
+    "25": 0.89,
+    "38": 1.0,
+    "50": 1.0,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.15,
+   "gobig_n": [
+    4,
+    27
+   ],
+   "ros_par_mean": 29.3,
+   "ros_par_median": 16.7,
+   "dollars_per_point": {
+    "25": 0.85,
+    "38": 1.3,
+    "50": 1.71,
+    "100": 3.41,
+    "150": 5.12
+   }
+  },
+  "no teammate out + top 100 pick": {
+   "n": 37,
+   "per_season": 9.5,
+   "claimed": 0.68,
+   "median": 6,
+   "p75": 20,
+   "p90": 38,
+   "max": 76,
+   "teams3": 0.16,
+   "wins": {
+    "25": 0.84,
+    "38": 0.92,
+    "50": 0.95,
+    "75": 0.97,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.25,
+   "gobig_n": [
+    9,
+    36
+   ],
+   "ros_par_mean": 24.6,
+   "ros_par_median": 16.7,
+   "dollars_per_point": {
+    "25": 1.02,
+    "38": 1.55,
+    "50": 2.03,
+    "100": 4.07,
+    "150": 6.1
+   }
+  },
+  "top 100 pick, year 1-2 + full-time snaps": {
+   "n": 4,
+   "per_season": 1.0,
+   "claimed": 0.75,
+   "median": 0,
+   "p75": 20,
+   "p90": 20,
+   "max": 20,
+   "teams3": 0.0,
+   "wins": {
+    "25": 1.0,
+    "38": 1.0,
+    "50": 1.0,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.0,
+   "gobig_n": [
+    0,
+    4
+   ],
+   "ros_par_mean": 4.2,
+   "ros_par_median": 4.8,
+   "dollars_per_point": {
+    "25": 5.95,
+    "38": 9.05,
+    "50": 11.9,
+    "100": 23.81,
+    "150": 35.71
+   }
+  },
+  "experts a starter this week + rest-of-season starter": {
+   "n": 7,
+   "per_season": 1.8,
+   "claimed": 0.86,
+   "median": 16,
+   "p75": 35,
+   "p90": 50,
+   "max": 50,
+   "teams3": 0.43,
+   "wins": {
+    "25": 0.71,
+    "38": 0.86,
+    "50": 0.86,
+    "75": 1.0,
+    "100": 1.0,
+    "150": 1.0
+   },
+   "gobig": 0.57,
+   "gobig_n": [
+    4,
+    7
+   ],
+   "ros_par_mean": 34.4,
+   "ros_par_median": 20.0,
+   "dollars_per_point": {
+    "25": 0.73,
+    "38": 1.11,
+    "50": 1.45,
+    "100": 2.91,
+    "150": 4.36
+   }
+  }
+ },
+ "league_heir_class": {
+  "n": 22,
+  "per_season": 5.7,
+  "claimed": 0.5,
+  "median": 25,
+  "p75": 50,
+  "p90": 150,
+  "max": 201,
+  "wins": {
+   "25": 0.73,
+   "38": 0.82,
+   "50": 0.86,
+   "75": 0.91,
+   "100": 0.91,
+   "150": 0.91
+  },
+  "gobig": [
+   0,
+   15
+  ],
+  "ros_par_mean": 11.6,
+  "ros_par_median": 7.5,
+  "rows": [
+   [
+    2023,
+    3,
+    "Tony Jones",
+    null,
+    0,
+    false,
+    0.0,
+    "Jamaal Williams"
+   ],
+   [
+    2023,
+    3,
+    "Jerome Ford",
+    15,
+    1,
+    false,
+    44.6,
+    "Nick Chubb"
+   ],
+   [
+    2023,
+    4,
+    "Kendre Miller",
+    null,
+    0,
+    false,
+    1.8,
+    "Jamaal Williams"
+   ],
+   [
+    2023,
+    6,
+    "D'Onta Foreman",
+    null,
+    0,
+    false,
+    28.2,
+    "Khalil Herbert"
+   ],
+   [
+    2023,
+    6,
+    "Emari Demercado",
+    17,
+    1,
+    false,
+    6.4,
+    "James Conner"
+   ],
+   [
+    2023,
+    7,
+    "Ronnie Rivers",
+    null,
+    0,
+    false,
+    0.0,
+    "Kyren Williams"
+   ],
+   [
+    2023,
+    8,
+    "Royce Freeman",
+    null,
+    0,
+    false,
+    2.4,
+    "Kyren Williams"
+   ],
+   [
+    2024,
+    13,
+    "Gus Edwards",
+    15,
+    1,
+    false,
+    8.5,
+    "J.K. Dobbins"
+   ],
+   [
+    2024,
+    14,
+    "Isaac Guerendo",
+    201,
+    4,
+    false,
+    20.5,
+    "Christian McCaffrey"
+   ],
+   [
+    2024,
+    16,
+    "Ameer Abdullah",
+    null,
+    0,
+    false,
+    16.9,
+    "Sincere McCormick"
+   ],
+   [
+    2024,
+    16,
+    "Jerome Ford",
+    45,
+    2,
+    false,
+    16.6,
+    "Nick Chubb"
+   ],
+   [
+    2024,
+    18,
+    "Nick Chubb",
+    null,
+    0,
+    false,
+    0,
+    "Jerome Ford"
+   ],
+   [
+    2025,
+    4,
+    "Trey Benson",
+    150,
+    5,
+    false,
+    0.0,
+    "James Conner"
+   ],
+   [
+    2025,
+    7,
+    "Kimani Vidal",
+    35,
+    2,
+    false,
+    32.7,
+    "Omarion Hampton"
+   ],
+   [
+    2025,
+    9,
+    "Tyrone Tracy Jr.",
+    50,
+    7,
+    false,
+    24.6,
+    "Cam Skattebo"
+   ],
+   [
+    2025,
+    16,
+    "Michael Carter",
+    23,
+    1,
+    false,
+    0.0,
+    "Bam Knight"
+   ],
+   [
+    2025,
+    16,
+    "Audric Estim\u00e9",
+    null,
+    0,
+    false,
+    7.5,
+    "Devin Neal"
+   ],
+   [
+    2025,
+    17,
+    "Dylan Sampson",
+    null,
+    0,
+    false,
+    0.0,
+    "Quinshon Judkins"
+   ],
+   [
+    2025,
+    18,
+    "Jaydon Blue",
+    null,
+    0,
+    false,
+    0,
+    "Javonte Williams"
+   ],
+   [
+    2026,
+    4,
+    "Alvin Kamara",
+    24,
+    1,
+    false,
+    18.5,
+    "Travis Etienne"
+   ],
+   [
+    2026,
+    4,
+    "Ollie Gordon II",
+    25,
+    2,
+    false,
+    18.7,
+    "De'Von Achane"
+   ],
+   [
+    2026,
+    6,
+    "Rachaad White",
+    null,
+    0,
+    false,
+    7.3,
+    "Jacory Croskey-Merritt"
+   ]
+  ]
+ },
+ "league_replication": {
+  "rookie": {
+   "n": 22,
+   "per_season": 5.5,
+   "hits": 8,
+   "rate": 0.364,
+   "ros_par_rest": 20.3,
+   "z_points": 1.2,
+   "big40": 0.273,
+   "big40_rest": 0.124,
+   "z_big40": 1.8,
+   "z_changer": 1.0,
+   "false_alarms": 0.636,
+   "rest_rate": 0.155,
+   "recall": 0.29,
+   "z": 2.3,
+   "seasons": {
+    "2023": [
+     8,
+     0.5,
+     0.28
+    ],
+    "2024": [
+     5,
+     0.2,
+     0.17
+    ],
+    "2025": [
+     8,
+     0.38,
+     0.18
+    ],
+    "2026": [
+     1,
+     0.0,
+     0.12
+    ]
+   },
+   "win_or_tie": 3,
+   "of": 4,
+   "ros_par": 27.8,
+   "lead": 0.455,
+   "changer": 0.318
+  },
+  "first or second year": {
+   "n": 44,
+   "per_season": 11.0,
+   "hits": 14,
+   "rate": 0.318,
+   "ros_par_rest": 18.7,
+   "z_points": 1.9,
+   "big40": 0.25,
+   "big40_rest": 0.103,
+   "z_big40": 2.3,
+   "z_changer": 1.5,
+   "false_alarms": 0.682,
+   "rest_rate": 0.131,
+   "recall": 0.5,
+   "z": 2.7,
+   "seasons": {
+    "2023": [
+     15,
+     0.4,
+     0.28
+    ],
+    "2024": [
+     11,
+     0.18,
+     0.17
+    ],
+    "2025": [
+     11,
+     0.27,
+     0.18
+    ],
+    "2026": [
+     7,
+     0.43,
+     0.12
+    ]
+   },
+   "win_or_tie": 4,
+   "of": 4,
+   "ros_par": 27.9,
+   "lead": 0.5,
+   "changer": 0.318
+  },
+  "rookie or second year, top 100 pick": {
+   "n": 20,
+   "per_season": 5.0,
+   "hits": 8,
+   "rate": 0.4,
+   "ros_par_rest": 20.7,
+   "z_points": 0.8,
+   "big40": 0.25,
+   "big40_rest": 0.13,
+   "z_big40": 1.4,
+   "z_changer": 0.7,
+   "false_alarms": 0.6,
+   "rest_rate": 0.153,
+   "recall": 0.29,
+   "z": 2.7,
+   "seasons": {
+    "2023": [
+     8,
+     0.5,
+     0.28
+    ],
+    "2024": [
+     4,
+     0.0,
+     0.17
+    ],
+    "2025": [
+     5,
+     0.4,
+     0.18
+    ],
+    "2026": [
+     3,
+     0.67,
+     0.12
+    ]
+   },
+   "win_or_tie": 3,
+   "of": 4,
+   "ros_par": 25.6,
+   "lead": 0.45,
+   "changer": 0.3
+  },
+  "drafted in the top 100": {
+   "n": 68,
+   "per_season": 17.0,
+   "hits": 15,
+   "rate": 0.221,
+   "ros_par_rest": 21.7,
+   "z_points": -0.2,
+   "big40": 0.162,
+   "big40_rest": 0.133,
+   "z_big40": 0.5,
+   "z_changer": -0.1,
+   "false_alarms": 0.779,
+   "rest_rate": 0.157,
+   "recall": 0.54,
+   "z": 1.0,
+   "seasons": {
+    "2023": [
+     23,
+     0.3,
+     0.28
+    ],
+    "2024": [
+     22,
+     0.14,
+     0.17
+    ],
+    "2025": [
+     13,
+     0.15,
+     0.18
+    ],
+    "2026": [
+     10,
+     0.3,
+     0.12
+    ]
+   },
+   "win_or_tie": 2,
+   "of": 4,
+   "ros_par": 20.9,
+   "lead": 0.412,
+   "changer": 0.235
+  },
+  "age 24 or under": {
+   "n": 49,
+   "per_season": 12.2,
+   "hits": 15,
+   "rate": 0.306,
+   "ros_par_rest": 19.5,
+   "z_points": 1.2,
+   "big40": 0.224,
+   "big40_rest": 0.108,
+   "z_big40": 1.9,
+   "z_changer": 0.5,
+   "false_alarms": 0.694,
+   "rest_rate": 0.127,
+   "recall": 0.54,
+   "z": 2.6,
+   "seasons": {
+    "2023": [
+     17,
+     0.47,
+     0.28
+    ],
+    "2024": [
+     14,
+     0.14,
+     0.17
+    ],
+    "2025": [
+     10,
+     0.3,
+     0.18
+    ],
+    "2026": [
+     8,
+     0.25,
+     0.12
+    ]
+   },
+   "win_or_tie": 3,
+   "of": 4,
+   "ros_par": 25.2,
+   "lead": 0.51,
+   "changer": 0.265
+  },
+  "starter out, on a reserve list": {
+   "n": 6,
+   "per_season": 1.5,
+   "hits": 0,
+   "rate": 0.0,
+   "ros_par_rest": 21.2,
+   "z_points": 0.9,
+   "big40": 0.167,
+   "big40_rest": 0.145,
+   "z_big40": 0.1,
+   "z_changer": 0.6,
+   "false_alarms": 1.0,
+   "rest_rate": 0.193,
+   "recall": 0.0,
+   "z": -1.2,
+   "seasons": {
+    "2023": [
+     2,
+     0.0,
+     0.28
+    ],
+    "2024": [
+     1,
+     0.0,
+     0.17
+    ],
+    "2025": [
+     3,
+     0.0,
+     0.18
+    ]
+   },
+   "win_or_tie": 0,
+   "of": 3,
+   "ros_par": 26.0,
+   "lead": 0.667,
+   "changer": 0.333
+  },
+  "experts rank him a rest-of-season starter (row's scrape)": {
+   "n": 8,
+   "per_season": 2.0,
+   "hits": 4,
+   "rate": 0.5,
+   "ros_par_rest": 20.7,
+   "z_points": 1.0,
+   "big40": 0.25,
+   "big40_rest": 0.14,
+   "z_big40": 0.9,
+   "z_changer": 1.8,
+   "false_alarms": 0.5,
+   "rest_rate": 0.168,
+   "recall": 0.14,
+   "z": 2.4,
+   "seasons": {
+    "2023": [
+     5,
+     0.6,
+     0.28
+    ],
+    "2025": [
+     3,
+     0.33,
+     0.18
+    ]
+   },
+   "win_or_tie": 2,
+   "of": 2,
+   "ros_par": 32.8,
+   "lead": 1.0,
+   "changer": 0.5
+  }
+ },
+ "faab": {
+  "team_seasons_2023_25": 36,
+  "unspent_median": 25.0,
+  "unspent_p25": 8.0,
+  "unspent_p75": 55.0,
+  "unspent_50_plus": 0.31,
+  "unspent_100_plus": 0.14,
+  "dollars_per_point_all_paid": 1.03
+ },
+ "worth": {
+  "dollars_per_point_ordinary_claims": 0.75,
+  "gobig_ros_par_mean": 45.6,
+  "rest_ros_par_mean": 12.6,
+  "flag_ros_par_mean": 17.3,
+  "gobig_worth_at_ordinary_rate": 34,
+  "flag_worth_at_ordinary_rate": 13,
+  "by_pos": {
+   "RB": {
+    "gobig": 46.0,
+    "flag": 17.5,
+    "p_gobig": 0.068
+   },
+   "WR": {
+    "gobig": 45.5,
+    "flag": 17.4,
+    "p_gobig": 0.183
+   },
+   "TE": {
+    "gobig": 45.6,
+    "flag": 16.9,
+    "p_gobig": 0.164
+   }
+  }
+ },
+ "late_flags": {
+  "n": 17,
+  "start_half": 0.35
+ }
+}
