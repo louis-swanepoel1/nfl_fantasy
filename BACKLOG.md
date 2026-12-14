@@ -241,6 +241,11 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 - **Today:** a QB change moves receivers (`qb_context`); a coach change does not. `team_state.coach_change` flags it, and the only test was a level shift (WR vs Sleeper +0.67, z 2.0, noise; `reports/team_state.md`). The play-caller list (S15, `all_playcallers.csv`) is planned but unused.
 - [ ] Research (Fable, running from 14 Dec, `claude/coach-change`): after a head-coach or play-caller change, do shares and volume reset? Test weighting post-change games more, volatility in the first 1–4 games, and our bias by role; point-in-time, each position on its own. Fallback if events are too few: a display-only "New play caller: shares may shift" note. Report: `reports/research_coach_change.md`.
 
+### Start/Sit: player context instead of kickoff (owner, 14 Dec 2026)
+- **Owner:** "On the start set tool, I don't want the date and time they are playing. We can show more data based on the players. Specifically, I want game script, I want weather, I want over/under total points and likely team points, things like that. More player relevant stats, not game relevant stats."
+- **Today (first build, in review):** each half shows team, opponent, kickoff, our number, range and chance of playing.
+- [ ] After the review: drop the kickoff from each half; add what drives his number: spread (script), over/under, his team's implied points, weather (temperature, wind, rain/snow or dome), and his usage (target/carry share, snap share, recent points). All from the board's own inputs, no Sleeper values.
+
 ### Start/Sit tab; Trades under More (owner, 14 Dec 2026)
 - **Owner:** "I want the trade tab to sit under 'more'. What I want as a main tab, is a start-sit tab where any two players can be selected and one is lit green to show you should start him."
 - **Today:** the bottom bar is This week, Waivers, Trades and Wrap; close calls only compare my bench with my starters.
