@@ -16,7 +16,8 @@
 :root {
   --bg: #eef1f5; --surface: #ffffff; --surface-2: #f5f7fa; --ink: #0f172a; --muted: #4f5b6b; --line: #e1e6ed;
   --accent: #1d4ed8; --accent-2: #0f766e; --accent-weak: #e6edfd; --bar: #93b4f5; --on-accent: #ffffff;
-  --good: #146c34; --good-bg: #e3f4e8; --warn: #855700; --warn-bg: #fff1cc;
+  --good: #146c34; --good-bg: #e3f4e8; --on-good: #ffffff;
+  --ph-bg: #d5dbe4; --ph-fig: #5b6678; --ph-shirt: #f5f7fa; --warn: #855700; --warn-bg: #fff1cc;
   --bad: #b42318; --bad-bg: #fdeceb; --info: #475467; --info-bg: #edf0f4;
   --hero-1: #1e3a8a; --hero-2: #0f766e; --hero-ink: #ffffff; --hero-muted: #dbe5ff;
   --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 1px rgba(16, 24, 40, .03);
@@ -29,7 +30,8 @@
   :root:not([data-theme="light"]) {
     --bg: #0a0c10; --surface: #14171d; --surface-2: #1b1f27; --ink: #e8ebf0; --muted: #a6aebb; --line: #2a2f39;
     --accent: #8ab0ff; --accent-2: #5eead4; --accent-weak: #1b2643; --bar: #3e60aa; --on-accent: #0a0c10;
-    --good: #63d58e; --good-bg: #11291a; --warn: #f2b84b; --warn-bg: #33270e;
+    --good: #63d58e; --good-bg: #11291a; --on-good: #08150d;
+    --ph-bg: #7a7d82; --ph-fig: #1e1f21; --ph-shirt: #c9cbcf; --warn: #f2b84b; --warn-bg: #33270e;
     --bad: #ff8b80; --bad-bg: #3a1b1b; --info: #b5bdc8; --info-bg: #222733;
     --hero-1: #1a2b5c; --hero-2: #0d4a45; --hero-ink: #f2f5fa; --hero-muted: #bfcbe6;
     --shadow: none;
@@ -38,7 +40,8 @@
 :root[data-theme="dark"] {
   --bg: #0a0c10; --surface: #14171d; --surface-2: #1b1f27; --ink: #e8ebf0; --muted: #a6aebb; --line: #2a2f39;
   --accent: #8ab0ff; --accent-2: #5eead4; --accent-weak: #1b2643; --bar: #3e60aa; --on-accent: #0a0c10;
-  --good: #63d58e; --good-bg: #11291a; --warn: #f2b84b; --warn-bg: #33270e;
+  --good: #63d58e; --good-bg: #11291a; --on-good: #08150d;
+  --ph-bg: #7a7d82; --ph-fig: #1e1f21; --ph-shirt: #c9cbcf; --warn: #f2b84b; --warn-bg: #33270e;
   --bad: #ff8b80; --bad-bg: #3a1b1b; --info: #b5bdc8; --info-bg: #222733;
   --hero-1: #1a2b5c; --hero-2: #0d4a45; --hero-ink: #f2f5fa; --hero-muted: #bfcbe6;
   --shadow: none;
@@ -96,6 +99,50 @@ nav button .dot { position: absolute; top: 9px; left: calc(50% + 8px); width: 8p
   nav button[aria-current="page"] { background: var(--accent-weak); }
   nav button[aria-current="page"]::before { display: none; }
 }
+
+/* ---- Start/Sit (owner, 14 Dec 2026): two halves, nothing preselected, the higher number lit green ---- */
+.ss-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin: 0 calc(-1 * var(--s4)); min-height: min(68vh, 520px); }
+.ss-half { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s2);
+  padding: var(--s4) var(--s2); text-align: center; min-width: 0; }
+.ss-half + .ss-half { border-left: 1px solid var(--line); }
+.ss-half.filled { justify-content: flex-start; padding-top: var(--s5); }
+.ss-half.win { background: var(--good-bg); box-shadow: inset 0 0 0 3px var(--good); }
+.ss-ph { width: min(96px, 62%); height: auto; aspect-ratio: 1; display: block; }
+.ss-lbl { font-size: var(--fs-m); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); }
+.ss-half.filled .ss-lbl { font-size: var(--fs-xs); color: var(--muted); }
+.ss-pick { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; max-width: 100%; padding: 0 var(--s4); border-radius: 22px;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; font-size: var(--fs-s); font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ss-pick svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; flex: none; }
+.ss-pick:focus-visible, .ssp button:focus-visible, .ssp input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ss-name { font-size: var(--fs-m); font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; }
+.ss-tag { display: inline-block; font-size: var(--fs-xs); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; border-radius: 6px; padding: 2px 10px;
+  background: var(--info-bg); color: var(--info); }
+.ss-half.win .ss-tag { background: var(--good); color: var(--on-good); }
+.ss-pts { font-size: var(--fs-pts); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.ss-half .meta { overflow-wrap: anywhere; }
+.ss-half .lrange { width: 100%; max-width: 160px; }
+.ss-half.win .span { background: color-mix(in srgb, var(--good) 22%, var(--surface)); }
+.ss-half.win .span i { background: var(--good); }
+.ss-chg { min-height: 44px; margin-top: auto; }
+.ss-verdict { margin: var(--s3) 0 0; padding: var(--s3) var(--s4); border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--line); font-size: var(--fs-s); line-height: 1.4; }
+.ss-verdict div + div { margin-top: var(--s1); }
+.ss-verdict b { font-weight: 750; }
+.ssp { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--bg); max-width: 720px; margin: 0 auto; }
+.ssp[hidden] { display: none; }
+.ssp .ssp-h { display: flex; align-items: center; gap: var(--s2); padding: calc(env(safe-area-inset-top) + 8px) var(--s4) 8px; }
+.ssp .ssp-h h2 { flex: 1 1 auto; }
+.ssp input[type=search] { width: 100%; min-height: 44px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-m); padding: 0 var(--s3); }
+.ssp .ssp-s { padding: 0 var(--s4); }
+.ssp .ssp-c { display: flex; flex-wrap: wrap; gap: var(--s2); padding: var(--s2) var(--s4); }
+.ssp .ssp-c button { min-height: 44px; min-width: 44px; padding: 0 var(--s3); border-radius: 22px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-s); font-weight: 650; cursor: pointer; }
+.ssp .ssp-c button[aria-pressed="true"] { background: var(--accent-weak); color: var(--accent); border-color: var(--accent); }
+.ssp .ssp-l { flex: 1 1 auto; overflow-y: auto; padding: 0 var(--s4) calc(env(safe-area-inset-bottom) + var(--s4)); -webkit-overflow-scrolling: touch; }
+.ssp .ssp-r { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s2); width: 100%; min-height: 56px; padding: 6px 4px; border: 0; border-top: 1px solid var(--line);
+  background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ssp .ssp-r:first-child { border-top: 0; }
+.ssp .ssp-r b { font-weight: 700; overflow-wrap: anywhere; }
+.ssp .ssp-r .meta { display: block; }
+.ssp .ssp-n { padding: var(--s3) 0; }
 
 /* ---- The More sheet ---- */
 .scrim { position: fixed; inset: 0; z-index: 20; background: rgba(5, 8, 15, .45); }
@@ -620,12 +667,13 @@ table.chart td.lt .meta { font-size: var(--fs-xs); overflow-wrap: anywhere; line
   <nav aria-label="Sections">
     <button type="button" data-view="week" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>This week</span></button>
     <button type="button" data-view="waivers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Waivers</span></button>
-    <button type="button" data-view="trades" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l3 3-3 3M20 6H9a5 5 0 0 0-5 5M7 21l-3-3 3-3M4 18h11a5 5 0 0 0 5-5"/></svg><span>Trades</span></button>
+    <button type="button" data-view="startsit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M17 4v16M3 8l4-4 4 4M13 16l4 4 4-4"/></svg><span>Start/Sit</span></button>
     <button type="button" data-view="wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-7"/></svg><span>Wrap</span></button>
     <button type="button" id="morebtn" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span></button>
   </nav>
   <div id="week" class="view"></div>
   <div id="waivers" class="view" hidden></div>
+  <div id="startsit" class="view" hidden></div>
   <div id="trades" class="view" hidden></div>
   <div id="wrap" class="view" hidden></div>
   <div id="league" class="view" hidden></div>
@@ -636,9 +684,16 @@ table.chart td.lt .meta { font-size: var(--fs-xs); overflow-wrap: anywhere; line
   <div id="teams" class="view" hidden></div>
 </main>
 <div class="scrim" id="scrim" hidden></div>
+<div class="ssp" id="ssp" role="dialog" aria-modal="true" aria-label="Choose a player" hidden>
+  <div class="ssp-h"><h2 id="ssp-t">Choose a player</h2><button type="button" class="iconbtn" id="ssp-x" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="ssp-s"><input type="search" id="ssp-q" placeholder="Search by name, team or position" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search players"></div>
+  <div class="ssp-c" id="ssp-c" role="group" aria-label="Position"></div>
+  <div class="ssp-l" id="ssp-l" aria-live="polite"></div>
+</div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="More" hidden>
   <div class="grab" aria-hidden="true"></div>
   <button type="button" class="mi" id="mi-switch" data-go="teams"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3l4 4-4 4M20 7H8M8 21l-4-4 4-4M4 17h12"/></svg></span><span style="min-width:0"><b>Switch team</b><span class="meta">Now: <span class="now" id="mi-team">–</span></span></span><span class="meta">›</span></button>
+  <button type="button" class="mi" data-go="trades" hidden><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l3 3-3 3M20 6H9a5 5 0 0 0-5 5M7 21l-3-3 3-3M4 18h11a5 5 0 0 0 5-5"/></svg></span><span><b>Trades</b><span class="meta" id="mi-trades">Find a trade, get a pick</span></span><span class="meta">›</span></button>
   <button type="button" class="mi" data-go="league"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM16 6h3v1a3 3 0 0 1-3 3M8 6H5v1a3 3 0 0 0 3 3M12 13v4M8 20h8"/></svg></span><span><b>League</b><span class="meta" id="mi-league">Playoff odds</span></span><span class="meta">›</span></button>
   <button type="button" class="mi" data-go="keepers"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg></span><span><b>Keepers</b><span class="meta" id="mi-keepers">Who to keep next season</span></span><span class="meta">›</span></button>
   <button type="button" class="mi" data-go="draft" hidden><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></span><span><b>Draft board</b><span class="meta" id="mi-draft">Next season's draft</span></span><span class="meta">›</span></button>
@@ -650,8 +705,8 @@ table.chart td.lt .meta { font-size: var(--fs-xs); overflow-wrap: anywhere; line
 </div>
 <script>
 const TZ = "Africa/Johannesburg";
-const VIEWS = ["week", "waivers", "trades", "wrap", "league", "keepers", "coming", "draft", "about", "teams"];
-const PRIMARY = ["week", "waivers", "trades", "wrap"];
+const VIEWS = ["week", "waivers", "startsit", "trades", "wrap", "league", "keepers", "coming", "draft", "about", "teams"];
+const PRIMARY = ["week", "waivers", "startsit", "wrap"];
 const fmt = (iso, opts) => iso ? new Intl.DateTimeFormat("en-ZA", { timeZone: TZ, ...opts }).format(new Date(iso)) : "";
 const when = iso => fmt(iso, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 const short = iso => fmt(iso, { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -978,6 +1033,7 @@ function render(b, meta = {}) {
   safely("Keepers", () => renderKeepers(b.keepers, !!b.trades));
   safely("Draft board", () => renderDraft(b.draft));
   safely("Coming weeks", () => { futureState.P = Object.fromEntries((b.players || []).map(p => [p.id, p])); renderComing(b.coming, b.byes, b.future); });
+  safely("Start/Sit", () => renderStartSit(b));
   safely("Trades", () => renderTrades(b.trades, b));
   safely("Trade tools", () => renderTradeTools(b.trades, b));
   safely("Suggestions", () => renderSuggestions(b.suggestions, b));
@@ -2842,6 +2898,127 @@ function renderAbout(b) {
     + `<section class="card about" id="sources"><h2>Data last refreshed</h2>${src ? `<ul class="sources">${src}</ul>` : `<p class="empty">No source times in this build.</p>`}<p class="legend">Built ${when(b.generated_at) || "–"} SAST.</p></section>`;
 }
 
+// ---- Start/Sit (board.start_sit, scripts/start_sit.py; owner, 14 Dec 2026) -----------------------------------
+// "Any two players can be selected and one is lit green to show you should start him." Nothing is preselected and
+// nothing is remembered: both halves start empty on every load. The number is the row's `v`, the one Your lineup
+// starts on (our own model: chance of playing x value if he plays); a game that has kicked off compares on the
+// number known before kickoff, with the points so far beside it. The week is the board's week, and a game's state
+// reads the page's one clock (gameState), so it moves with This week.
+const SS = { a: null, b: null, side: "a", pos: "All", opener: null, rows: [], by: {}, S: null };
+const ssNorm = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[.'’`]/g, "").replace(/[-_,]/g, " ").replace(/\s+/g, " ").trim();
+const SS_POS = ["All", "QB", "RB", "WR", "TE", "K", "DEF"];
+const SS_PH = `<svg class="ss-ph" viewBox="0 0 100 100" role="img" aria-label="No player chosen"><defs><clipPath id="ssc"><circle cx="50" cy="50" r="50"/></clipPath></defs>
+  <circle cx="50" cy="50" r="50" fill="var(--ph-bg)"/><g clip-path="url(#ssc)"><path d="M6 100 Q12 74 36 70 L64 70 Q88 74 94 100Z" fill="var(--ph-shirt)"/>
+  <path d="M36 70 L50 88 L64 70 L62 56 L38 56Z" fill="var(--ph-fig)"/><rect x="36" y="22" width="28" height="40" rx="13" fill="var(--ph-fig)"/></g></svg>`;
+const ssGame = r => (SS.S.g || {})[r.t] || null;
+const ssOpp = r => { const g = ssGame(r); return g && g.op ? (String(g.op).startsWith("@") ? g.op : "vs " + g.op) : ""; };
+const ssState = r => { const g = ssGame(r); return gameState({ kickoff_utc: g && g.ko, locked: !!r.lk, game_state: r.gs }) || (r.lk ? (r.gs || "live") : null); };
+const ssPlayed = r => !!r.lk || ssState(r) === "live" || ssState(r) === "final";
+// What a row is: "out" (ruled out), "bye", "none" (no projection or no team) or "ok" (a number).
+const ssKind = r => r.why === "ruled out" ? "out" : r.why === "on bye" ? "bye" : !isNum(r.v) || r.why ? "none" : "ok";
+const ssWhy = r => ({ out: `${r.n} is ruled out`, bye: `${r.n} is on bye`, none: r.why === "no team" ? `${r.n} isn't on a team` : `No projection for ${r.n} this week` })[ssKind(r)] || "";
+// The verdict: who is lit green (a|b|null), and the plain lines under the halves.
+function ssVerdict(a, b, S) {
+  const ka = ssKind(a), kb = ssKind(b), notes = [];
+  let win = null;
+  if (ka === "ok" && kb === "ok") {
+    if (n1(a.v) === n1(b.v)) notes.push("Too close to call");
+    else win = a.v > b.v ? "a" : "b";
+  } else if (ka === "out" && kb === "ok") { win = "b"; notes.push(ssWhy(a)); }
+  else if (kb === "out" && ka === "ok") { win = "a"; notes.push(ssWhy(b)); }
+  else for (const r of [a, b]) if (ssKind(r) !== "ok") notes.push(ssWhy(r));
+  if (!(S.ps[a.p] || []).some(s => (S.ps[b.p] || []).includes(s))) notes.push("They can't fill the same slot in this league");
+  if (ssPlayed(a) && ssPlayed(b)) notes.push("Both games have started");
+  return { win, notes };
+}
+function ssHalf(side, r, win, max) {
+  const num = side === "a" ? 1 : 2;
+  if (!r) return `<div class="ss-half" data-side="${side}" data-empty="1">${SS_PH}<div class="ss-lbl">Player ${num}</div>
+    <button type="button" class="ss-pick" data-pick="${side}" aria-label="Choose player ${num}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tap to Choose</button></div>`;
+  const g = ssGame(r), st = ssState(r), played = ssPlayed(r), k = ssKind(r);
+  const tag = win === null ? "" : win ? `<span class="ss-tag">Start</span>` : `<span class="ss-tag">Sit</span>`;
+  const game = g && g.ko ? esc(localWhen(g.ko)) : g ? "" : "Bye week";
+  const inj = r.st ? ` · ${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}` : "";
+  const chance = k === "ok" && r.d && isNum(r.pp) ? `<div class="meta">${pct(r.pp)} to play${inj}</div>` : k === "ok" && r.st ? `<div class="meta">${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}</div>` : "";
+  const scored = played ? `<div class="meta">${isNum(r.pts) ? `${n1(r.pts)} so far · ` : ""}${st === "final" ? "Final" : "Game on"}</div>` : "";
+  const big = k === "ok" ? `<div class="ss-pts">${n1(r.v)}</div>` : `<div class="meta">${esc(ssWhy(r))}</div>`;
+  const bar = k === "ok" ? spanMini(r.r, max) : "";
+  return `<div class="ss-half filled${win ? " win" : ""}" data-side="${side}" data-id="${esc(r.id)}"${win === null ? "" : ` data-verdict="${win ? "start" : "sit"}"`}>
+    <div class="ss-lbl">Player ${num}</div>${tag}<div class="ss-name">${esc(r.n)}</div>${posTag(r.p)}
+    <div class="meta">${esc(r.t || "–")}${ssOpp(r) ? " " + esc(ssOpp(r)) : ""}</div><div class="meta">${game}</div>
+    ${big}${bar}${chance}${scored}
+    <button type="button" class="ss-pick ss-chg" data-pick="${side}" aria-label="Change player ${num}">Change</button></div>`;
+}
+function ssDraw() {
+  const el = document.getElementById("startsit"), S = SS.S, a = SS.a, b = SS.b;
+  let v = null, max = 1;
+  const rng = r => r && r.r && r.r.length >= 3 ? { p10: r.r[0], p50: r.r[1], p90: r.r[2] } : null;
+  const A = a && { ...a, r: rng(a) }, B = b && { ...b, r: rng(b) };
+  if (a && b) { v = ssVerdict(a, b, S); max = Math.max(1, ...[A, B].map(r => r.r ? r.r.p90 : 0)); }
+  const half = (side, r) => ssHalf(side, r, v && r ? (v.win === null ? null : v.win === side) : null, max);
+  el.innerHTML = `<h2 class="sr">Start or sit, Week ${esc(S.week)}</h2>
+    <div class="ss-grid">${half("a", A)}${half("b", B)}</div>
+    ${v && v.notes.length ? `<div class="ss-verdict" role="status">${v.notes.map(t => `<div>${esc(t)}</div>`).join("")}</div>` : `<div class="ss-verdict" role="status" hidden></div>`}
+    <p class="meta" style="margin-top:var(--s3)">Week ${esc(S.week)}. Pick any two players: the one with the higher number is lit green. The number is our own: chance of playing times points if he plays.</p>`;
+}
+function ssOpen(side, opener) {
+  SS.side = side; SS.opener = opener || null;
+  document.getElementById("ssp-t").textContent = `Choose player ${side === "a" ? 1 : 2}`;
+  const q = document.getElementById("ssp-q"); q.value = ""; SS.pos = "All";
+  document.getElementById("ssp").hidden = false; document.body.style.overflow = "hidden";
+  ssResults(); q.focus();
+}
+function ssClose() {
+  document.getElementById("ssp").hidden = true; document.body.style.overflow = "";
+}
+const SS_CAP = 50;
+function ssResults() {
+  const q = ssNorm(document.getElementById("ssp-q").value), toks = q ? q.split(" ") : [];
+  const other = SS[SS.side === "a" ? "b" : "a"];
+  document.getElementById("ssp-c").innerHTML = SS_POS.map(p => `<button type="button" data-pos="${p}" aria-pressed="${SS.pos === p}">${p}</button>`).join("");
+  const hit = [];
+  for (const r of SS.rows) {
+    if (SS.pos !== "All" && r.p !== SS.pos) continue;
+    if (other && other.id === r.id) continue;
+    let rank = 2;
+    if (toks.length) {
+      const name = r._n;
+      if (!toks.every(t => name.includes(t) || r._t === t || r._p === t)) continue;
+      rank = name.startsWith(toks[0]) ? 0 : name.includes(" " + toks[0]) ? 1 : 2;
+    }
+    hit.push([rank, isNum(r.v) ? 0 : 1, -(+r.v || 0), r]);
+  }
+  hit.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
+  const shown = hit.slice(0, SS_CAP).map(h => h[3]);
+  document.getElementById("ssp-l").innerHTML = shown.length ? shown.map(r => `<button type="button" class="ssp-r" data-id="${esc(r.id)}"><span style="min-width:0"><b>${esc(r.n)}</b><span class="meta">${esc(r.t || "–")}${ssOpp(r) ? " " + esc(ssOpp(r)) : ssGame(r) ? "" : " · bye"}${isNum(r.v) ? "" : " · " + esc(r.why || "no projection")}</span></span>${posTag(r.p)}</button>`).join("")
+      + (hit.length > SS_CAP ? `<p class="meta ssp-n">Showing ${SS_CAP} of ${hit.length}. Type more of the name to narrow it.</p>` : "")
+    : `<p class="empty ssp-n">No player matches. Try the last name, or All positions.</p>`;
+}
+function renderStartSit(b) {
+  const el = document.getElementById("startsit"), S = b && b.start_sit;
+  SS.a = SS.b = null; SS.S = null;
+  if (!S || !Array.isArray(S.rows) || !S.rows.length || S.week !== b.week || !S.ps) {
+    el.innerHTML = `<section class="card"><h2>Start/Sit</h2><p class="empty">Start/Sit isn't available on this board yet.</p></section>`;
+    return;
+  }
+  SS.S = S; SS.by = {};
+  SS.rows = S.rows.filter(r => r && r.id != null && r.n).map(r => { r._n = ssNorm(r.n); r._t = String(r.t || "").toLowerCase(); r._p = String(r.p || "").toLowerCase(); SS.by[r.id] = r; return r; });
+  ssDraw();
+}
+document.getElementById("startsit").addEventListener("click", e => {
+  const pk = e.target.closest("[data-pick]");
+  if (pk && SS.S) ssOpen(pk.dataset.pick, pk);
+});
+document.getElementById("ssp").addEventListener("click", e => {
+  if (e.target.closest("#ssp-x")) { ssClose(); return; }
+  const c = e.target.closest("[data-pos]");
+  if (c) { SS.pos = c.dataset.pos; ssResults(); return; }
+  const r = e.target.closest(".ssp-r");
+  if (r && SS.by[r.dataset.id]) { SS[SS.side] = SS.by[r.dataset.id]; ssDraw(); ssClose(); const nb = document.querySelector(`#startsit [data-pick="${SS.side}"]`); if (nb) nb.focus(); }
+});
+document.getElementById("ssp-q").addEventListener("input", ssResults);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !document.getElementById("ssp").hidden) ssClose(); });
+
 // ---- Trades (board.trades) ---------------------------------------------
 // Values are points over replacement: rest of this season plus next season's keeper value.
 const UNIT = "points over replacement";
@@ -2884,7 +3061,7 @@ const favChip = f => f === "you" ? chip("Leans to you", "good") : f === "them" ?
 const gcls = x => !isNum(x) ? "" : x > 0.05 ? "pos-g" : x < -0.05 ? "neg" : "";
 
 function renderTrades(T, b) {
-  const btn = document.querySelector('nav [data-view="trades"]');
+  const btn = document.querySelector('#sheet [data-go="trades"]');   // Trades sits in More (owner, 14 Dec 2026)
   const el = document.getElementById("trades");
   if (!T || typeof T !== "object") {
     btn.hidden = true; el.dataset.off = "1"; el.innerHTML = "";
