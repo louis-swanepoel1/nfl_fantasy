@@ -49,7 +49,7 @@ Optional keys are left out when they don't apply.
 | `x` | 1: the lineup wouldn't start him this week (`model._available`), or he has no number |
 | `lk` | 1: his game has kicked off |
 | `gs` | `"live"` or `"final"` (`gameclock.state`) |
-| `pts` | points so far once he has kicked off. Rostered players: Sleeper's matchup `players_points`. Free agents: Sleeper's stat line scored with the league's `scoring_settings` (`actuals.score`), when the live-wrap stat lines were fetched; else null |
+| `pts` | points so far once he has kicked off. Rostered players: Sleeper's matchup `players_points`. Free agents: Sleeper's stat line scored with the league's `scoring_settings` (`actuals.score`), when the live-wrap stat lines were fetched (no line for him reads 0); else null |
 
 ## Which players get a row
 Every rostered player, every player our model values, and every QB/RB/WR/TE/K/DEF on an NFL team in Sleeper's player file who isn't marked inactive (`active` is not false).

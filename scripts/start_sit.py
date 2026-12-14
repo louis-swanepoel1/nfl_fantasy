@@ -168,9 +168,10 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
         if locked:
             row["lk"], row["gs"] = 1, GC.state(ko, now)
             pts = sleeper_pts.get(pid)
-            if pts is None and pid in lines and scoring:
+            if pts is None and lines and scoring:
+                # Sleeper's lines for the week were fetched: no line for him is no stats, 0 so far
                 import actuals
-                pts = actuals.score(lines[pid], scoring)
+                pts = actuals.score(lines.get(pid) or {}, scoring)
             row["pts"] = None if pts is None else round(float(pts), 2)
         e = _pregame(inp, pid) if locked else None
         m = None if e else ((pregame.get(pid) if locked else None) or values.get(pid))

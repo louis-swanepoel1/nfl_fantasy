@@ -296,6 +296,10 @@ class KickedOff(unittest.TestCase):
         inp = inputs(now, live_lines={"fa": {"rec": 3, "rec_yd": 41}})
         fa = by_id(SS.rows(Ctx(values()), inp, now))["fa"]
         self.assertEqual((fa["lk"], fa["pts"], fa["v"]), (1, 7.1, 5.0))
+        # lines fetched, none for him (no stats yet, or he didn't play): 0, not unknown
+        self.assertEqual(by_id(SS.rows(Ctx(values()), inp, now))["tiny"]["pts"], 0.0)
+        # no lines fetched at all: unknown
+        self.assertIsNone(by_id(SS.rows(Ctx(values()), inputs(now), now))["fa"]["pts"])
 
 
 class Slots(unittest.TestCase):
