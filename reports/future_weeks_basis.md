@@ -35,6 +35,11 @@ Who reads it:
 ### Where the medians come from
 - **Next week:** `ctx.next_values[pid].healthy`, the number Start/Sit reads. It is the same number exactly,
   including for a QB with no rest-of-season card.
+  - One exception, applied the same way in both views (`week_value.next_healthy`): a starting QB who is ruled out
+    now. His next-week row is a backup's (about 1 point; `model._qb_backup_row`), so his median if he plays is his
+    starter level instead, `qb_ros`'s healthy anchor (`model.qb_out_starter`), on the median.
+  - Before this change, Start/Sit showed the backup row × his chance (0.5 for the test QB in
+    `test_cards_absence`), while Future showed 6.9.
 - **RB/WR/TE weeks after next:** `Ctx.ros_live(basis="median")` → `skill_ros_live` runs the same rule on the
   median: (next week's median + the neutral game's median) / 2. That rule was tested on the median
   (`reports/research_later_weeks.md`: "The level is the median (MAE)"), so this is not a new conversion.

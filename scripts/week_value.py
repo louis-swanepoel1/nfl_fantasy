@@ -57,6 +57,28 @@ def number(healthy: float, pp: float) -> tuple[float, float, float, bool]:
     return round(h * pp, 1), h, pp, False
 
 
+def next_healthy(ctx, pid: str, sp: dict, wk: int, nv: dict, status) -> float:
+    """Next week's median if he plays: ctx.next_values' healthy, except a starting QB ruled out now, whose next-week
+    row is a backup's (the matrix carries his status into that run: model._qb_backup_row). His median if he plays
+    is then his level as the starter, qb_ros's healthy anchor (model.qb_out_starter), on the median basis. One rule
+    for Start/Sit and his card's weeks."""
+    h = float(nv["healthy"])
+    pos = sp.get("position") or ("DEF" if str(pid).isalpha() else None)
+    if pos != "QB" or not status or not AV.expected_out(status):
+        return h
+    try:
+        import model
+        if not model._qb_backup_row(nv):
+            return h
+        med = ctx.ros_live(pid, sp, wk, basis="median") or {}
+        if not med.get("healthy_anchor"):
+            return h
+        x = _num(wk_get(med.get("weekly"), wk + 1))
+        return h if x is None else x
+    except Exception:  # noqa: BLE001  (the row's own number stands)
+        return h
+
+
 def card_weeks(ctx, pid: str, sp: dict, wk: int, ros: dict | None, status) -> dict:
     """{week: {"v": shown, "h": if he plays, "pp": chance}} for weeks wk+1 .. on This week's basis (module doc).
     ros: his card's priced rest of season (waivers.ros_priced: its p_back and absence rule); status: his listing
@@ -93,7 +115,7 @@ def card_weeks(ctx, pid: str, sp: dict, wk: int, ros: dict | None, status) -> di
             continue
         p_play, f = 1.0, fill.get(w, 1.0)
         if w == wk + 1 and nv and nv.get("healthy") is not None:
-            h, p_play, f = nv["healthy"], nv.get("p_play", 1.0), 1.0   # Start/Sit's next week, exactly
+            h, p_play, f = next_healthy(ctx, pid, sp, wk, nv, status), nv.get("p_play", 1.0), 1.0   # Start/Sit's, exactly
         if h is None:
             continue
         h = float(h) * f

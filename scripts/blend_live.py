@@ -802,8 +802,9 @@ def merged(e: dict, b: dict | None, neutral: dict | None = None) -> dict:
         out["neutral"] = round(max(float(neutral["mean"]), 0.0), 2)
         # Its median beside it (week_value.card_weeks); a copy saved without one leaves none, never own_model's
         # median beside the blend's mean (later weeks on the median then hold next week's, later_weeks.later_value).
-        med = neutral.get("median")
-        out["neutral_med"] = round(max(float(med), 0.0), 2) if _finite(med) else None
+        if "neutral_med" in out:                # matrix.live's entries carry it (None without a neutral game)
+            med = neutral.get("median")
+            out["neutral_med"] = round(max(float(med), 0.0), 2) if _finite(med) else None
     return out
 
 
