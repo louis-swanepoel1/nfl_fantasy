@@ -393,6 +393,16 @@ details.gbrow .gbwhy { display: block; font-size: var(--fs-s); line-height: 1.4;
 details.gbrow .gbody { padding: 0 var(--s3) var(--s3); }
 details.gbrow .gbody p { margin: var(--s1) 0 0; font-size: var(--fs-s); line-height: 1.4; }
 .goforit details.plain { padding: 0 var(--s3); }
+/* Go big research (owner, 14 Dec 2026): the rookie "Higher ceiling" mark, and the manual "All in" record. It never
+   sets or suggests an amount: the record and the FAAB left, the call is the owner's. */
+details.gbrow .gbmark { margin-left: 4px; vertical-align: middle; }
+details.allin { margin-top: var(--s2); }
+details.allin > summary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px;
+  padding: 0 var(--s3); border: 1px solid var(--good); border-radius: var(--r-sm); color: var(--good); font-weight: 700;
+  font-size: var(--fs-s); cursor: pointer; list-style: none; background: var(--surface); }
+details.allin > summary::-webkit-details-marker { display: none; }
+details.allin[open] > summary { background: var(--good); color: var(--surface); }
+details.allin .allbody p { margin: var(--s1) 0 0; }
 /* Opened, the decision is the pill in the body: the small copy under the bid steps aside (one fact, one place). */
 details.row.rank[open] > summary .addbox small { visibility: hidden; }
 .decide { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 4px; }
@@ -1985,14 +1995,16 @@ const GO_FOR_IT_SHOWN = 3;
 function goForItBand(w) {
   const G = (w.go_for_it || []).filter(x => x && x.name);
   if (!G.length) return "";
-  note("Go for it", "Go for it: a free agent our model would start in this league this week (his number ranks inside the starters at his position, counted from this league's lineup and number of teams), the first week he does it this season. Across 2021–26 these players held a starter's workload in 3 of their next 4 games about 58% of the time, against 8% for free agents in general; about 4 in 10 lost the role within a month. The bid is this league's price to win: the 75th percentile of what past claims like this went for here (the 90th if several teams will chase), worked out again on every build from the league's claim history and capped at your FAAB. Your bid only rises to it when he would start for you now; FAAB is worth nothing after the season.");
+  note("Go for it", "Go for it: a free agent our model would start in this league this week (his number ranks inside the starters at his position, counted from this league's lineup and number of teams), the first week he does it this season. Across 2021–26 these players held a starter's workload in 3 of their next 4 games about 57% of the time, against 8% for free agents in general; about 4 in 10 lost the role within a month, and about 1 in 6 became a season-long starter. The bid is this league's price to win: the 75th percentile of what past claims like this went for here (the 90th if several teams will chase), worked out again on every build from the league's claim history and capped at your FAAB. Your bid only rises to it when he would start for you now; FAAB is worth nothing after the season. A rookie gets the Higher ceiling mark and sits first: rookies flagged like this scored like a top starter for the rest of the season about a third of the time, against about one in eight for the others, so his bid is the 90th percentile. That is suggestive, not proven. A back taking over from a starter on a reserve list shows the most this league has paid for one like him; those backs have rarely kept scoring. All in shows what this league's biggest claims have returned and the FAAB you have left; it never suggests an amount: how much is your call.");
   const free = x => x.free && !koGone(x.kickoff_utc);
   const bidWords = x => x.free && !free(x) ? "Claim at the next run" : (x.bid_text || "");
-  const row = x => `<details class="gbrow" data-pid="${esc(x.player_id)}"><summary>
-      <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span> ${posTag(x.pos)}</span>
+  // All in (owner, 14 Dec 2026): the record and the FAAB left, never an amount.
+  const allIn = a => a && a.record ? `<details class="allin"><summary>All in?</summary><div class="allbody"><p>${esc(a.record)}</p><p>${esc(a.faab || "")}</p><p class="meta">${esc(a.call || "")}</p></div></details>` : "";
+  const row = x => `<details class="gbrow${x.rookie ? " rookie" : ""}" data-pid="${esc(x.player_id)}"><summary>
+      <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span> ${posTag(x.pos)}${x.mark ? chip(esc(x.mark), "good gbmark") : ""}</span>
         <span class="gbwhy">${esc(x.why || "")}</span><span class="gbid">${esc(bidWords(x))}</span></span>
       <span class="pts"><span class="chev"></span></span></summary>
-      <div class="gbody"><p>${esc(x.rate || "")}</p><p>${esc(x.risk || "")}</p>${x.basis ? `<p class="meta">${esc(x.basis)}</p>` : ""}${x.drop && isNum(x.bid) ? `<p class="meta">Pair it with dropping ${esc(x.drop)}.</p>` : ""}</div></details>`;
+      <div class="gbody">${x.upside ? `<p class="upside"><b>${esc(x.mark || "")}:</b> ${esc(x.upside)}</p>` : ""}<p>${esc(x.rate || "")}</p><p>${esc(x.risk || "")}</p>${x.heir ? `<p class="heir">${esc(x.heir)}</p>` : ""}${x.basis ? `<p class="meta">${esc(x.basis)}</p>` : ""}${x.drop && isNum(x.bid) ? `<p class="meta">Pair it with dropping ${esc(x.drop)}.</p>` : ""}${allIn(x.all_in)}</div></details>`;
   const top = G.slice(0, GO_FOR_IT_SHOWN), rest = G.slice(GO_FOR_IT_SHOWN);
   return `<div class="goforit" id="goforit"><h3>Go for it</h3>${top.map(row).join("")}${rest.length ? `<details class="plain"><summary>${rest.length} more</summary>${rest.map(row).join("")}</details>` : ""}</div>`;
 }

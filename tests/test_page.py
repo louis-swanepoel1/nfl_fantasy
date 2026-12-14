@@ -700,20 +700,37 @@ class Page(unittest.TestCase):
         self.assertEqual(W.get("go_for_it"), [], "the fixture board has no model rows: no Go for it rows of its own")
         t = W["targets"][0]
         t["go_for_it"] = True
+        record = "Since 2023, five claims over $63 in this league; one became a season-long starter."
         W["go_for_it"] = [
+            {"player_id": "gb-rookie", "name": "Rookie Receiver", "pos": "WR", "team": "MIA", "rank": 20,
+             "why": "First starter's workload of his season", "rate": "Receivers like this held a starter's workload in 3 of "
+             "their next 4 games 57% of the time; 18% became season-long starters.", "risk": "About 4 in 10 lose the role within a month.",
+             "starts_for_me": False, "free": False, "price": {"median": 9, "bid": 21, "chase": 27, "n": 70, "basis": "first"},
+             "bid": None, "chase": None, "bid_text": "Goes for about $27; he wouldn't start for you now",
+             "basis": "Price from 70 receivers claimed here in the week they first ranked as starters: half went for $9 or "
+             "less; a rookie's price is what 9 in 10 of them went for or less.",
+             "rookie": True, "mark": "Higher ceiling",
+             "upside": "1 in 3 like him scored like a top starter for the rest of the season; 2 in 3 did not.", "heir": None,
+             "all_in": {"record": record, "faab": "You have $180.", "call": "How much is your call."},
+             "drop": None, "kickoff_utc": None},
             {"player_id": t["player_id"], "name": t["name"], "pos": t["pos"], "team": t["team"], "rank": 14,
-             "why": "First starter's workload of his season", "rate": "RBs like this held a starter's workload in 3 of "
-             "their next 4 games 60% of the time; 23% became season-long starters.", "risk": "About 4 in 10 lose the role within a month.",
+             "why": "Starter's role with Lead Back out", "rate": "RBs like this held a starter's workload in 3 of "
+             "their next 4 games 58% of the time; 17% became season-long starters.", "risk": "About 4 in 10 lose the role within a month.",
              "starts_for_me": True, "free": False, "price": {"median": 20, "bid": 37, "chase": 50, "n": 40, "basis": "first"},
              "bid": 37, "chase": 50, "bid_text": "Bid $37; $50 if others chase",
              "basis": "Price from 40 RBs claimed here in the week they first ranked as starters: half went for $20 or less.",
+             "rookie": False, "mark": None, "upside": None,
+             "heir": "The league has paid up to $201 for backs like this; 1 in 25 became a top-12 back.",
+             "all_in": {"record": record, "faab": "You have $180.", "call": "How much is your call."},
              "drop": (t.get("drop") or {}).get("name"), "kickoff_utc": None},
             {"player_id": "gb-other", "name": "Second Receiver", "pos": "WR", "team": "MIA", "rank": 30,
              "why": "Our numbers have him WR30 this week", "rate": "Receivers like this held a starter's workload in 3 of "
-             "their next 4 games 58% of the time; 20% became season-long starters.", "risk": "About 4 in 10 lose the role within a month.",
+             "their next 4 games 57% of the time; 18% became season-long starters.", "risk": "About 4 in 10 lose the role within a month.",
              "starts_for_me": False, "free": False, "price": {"median": 7, "bid": 14, "chase": 25, "n": 70, "basis": "first"},
              "bid": None, "chase": None, "bid_text": "Goes for about $14; he wouldn't start for you now",
              "basis": "Price from 70 receivers claimed here in the week they first ranked as starters: half went for $7 or less.",
+             "rookie": False, "mark": None, "upside": None, "heir": None,
+             "all_in": {"record": record, "faab": "You have $180.", "call": "How much is your call."},
              "drop": None, "kickoff_utc": None}]
         return b
 
@@ -724,10 +741,12 @@ class Page(unittest.TestCase):
         b = self.go_for_it_board()
         top = str(b["waivers"]["targets"][0]["player_id"])
         self.render(b, "go for it", {
-            "count": {"#adds #goforit details.gbrow": 2},
+            "count": {"#adds #goforit details.gbrow": 3, "#goforit details.gbrow .gbmark": 1, "#goforit details.allin": 3},
             "text": {"#goforit details.gbrow > summary": ["Bid $37; $50 if others chase", "First starter's workload",
-                                                        "Goes for about $14"],
-                     "#goforit .gbody": ["60% of the time", "About 4 in 10 lose the role within a month"],
+                                                        "Goes for about $14", "Higher ceiling", "Goes for about $27"],
+                     "#goforit .gbody": ["58% of the time", "About 4 in 10 lose the role within a month",
+                                         "1 in 3 like him scored like a top starter", "up to $201 for backs like this",
+                                         "five claims over $63", "You have $180", "How much is your call"],
                      f'#adds details.row[data-pid="{top}"] .addbox': ["Go for it"]}})
         b["waivers"]["go_for_it"] = []
         b["waivers"]["targets"][0].pop("go_for_it")
@@ -748,6 +767,22 @@ class Page(unittest.TestCase):
             "if (!G.length) return \"\";", "return \"\";", 1))
         self.assertNotEqual(out.returncode, 0)
         self.assertRegex(out.stderr + out.stdout, r"no Go for it band")
+        # Go big research (owner, 14 Dec 2026): the rookie mark, rookies first, the All in record (opens, 44px, no amount)
+        for label, page, want in (
+                ("no mark", lambda h: h.replace('${x.mark ? chip(esc(x.mark), "good gbmark") : ""}', "", 1), r"no Higher ceiling mark"),
+                ("rookie last", lambda h: h.replace("const G = (w.go_for_it || []).filter(x => x && x.name);",
+                                                    "const G = (w.go_for_it || []).filter(x => x && x.name).reverse();", 1),
+                 r"rookie Go for it row sits below"),
+                ("no all in", lambda h: h.replace('const allIn = a => a && a.record ?', 'const allIn = a => false ?', 1), r"no All in button"),
+                ("all in names a bid", lambda h: h.replace('<p class="meta">${esc(a.call || "")}</p>', '<p>Bid $99 to win.</p>', 1),
+                 r"All in names an amount"),
+                ("all in small", lambda h: h.replace("details.allin > summary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px;",
+                                                     "details.allin > summary { display: inline-flex; align-items: center; justify-content: center; min-height: 20px; height: 20px;", 1),
+                 r"All in button is"),
+                ("record twice", lambda h: h.replace('<p>${esc(a.record)}</p>', '<p>${esc(a.record)} ${esc(a.record)}</p>', 1), r"repeats a figure")):
+            out = self.run_smoke(b, f"go for it ({label})", page=page)
+            self.assertNotEqual(out.returncode, 0, label)
+            self.assertRegex(out.stderr + out.stdout, want, label)
 
     def ret_board(self) -> dict:
         with fixtures.rb21_starts_once():
