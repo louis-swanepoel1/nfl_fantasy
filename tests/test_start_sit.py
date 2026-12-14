@@ -139,7 +139,9 @@ class OnTheBoard(unittest.TestCase):
                                        healthy=p["healthy_pts"])
             if p.get("range"):
                 want = p["range"]
-            if want and want.get("p10") is not None:
+            if not p["exp_pts"] and not p["p_play"]:
+                self.assertNotIn("r", r)                              # ruled out: no range to draw
+            elif want and want.get("p10") is not None:
                 self.assertEqual(r["r"], [want["p10"], want["p50"], want["p90"]], p["name"])
             checked += 1
         self.assertGreaterEqual(checked, 8)
@@ -211,12 +213,12 @@ class Rows(unittest.TestCase):
         self.assertEqual(rows["fa"]["o"], SS.FA)
         r = rows["nobody"]
         self.assertEqual((r["v"], r["why"], r["o"], r["x"]), (None, "no projection", SS.FA, 1))
-        self.assertEqual((r["op"], r["ko"]), ("BBB", "2026-10-11T17:00:00Z"))
+        self.assertEqual(section(inp=inp)["g"]["AAA"], {"op": "BBB", "ko": "2026-10-11T17:00:00Z"})
         for pid in ("retired", "cut", "ol"):
             self.assertNotIn(pid, rows)
 
     def test_no_preselected_pair(self):
-        self.assertEqual(set(section()), {"week", "slots", "ps", "teams", "rows"})
+        self.assertEqual(set(section()), {"week", "slots", "ps", "g", "teams", "rows"})
 
     def test_rostered_on_bye_listed_without_a_number(self):
         r = by_id(section())["byeguy"]
@@ -338,7 +340,7 @@ class WeekTiming(unittest.TestCase):
         ctx = Ctx(values(), games={("AAA", WK + 1): {"opp": "BBB", "kickoff": KO + timedelta(days=7)}})
         SS.attach(board, ctx, inp)
         self.assertEqual(board["start_sit"]["week"], WK + 1)
-        self.assertEqual(by_id(board["start_sit"])["q"]["op"], "BBB")
+        self.assertEqual(board["start_sit"]["g"], {"AAA": {"op": "BBB", "ko": "2026-10-18T17:00:00Z"}})
         self.assertEqual(by_id(board["start_sit"])["r"]["why"], "on bye")   # CCC has no Week 6 game here
 
 

@@ -116,7 +116,7 @@ def _candidates(inp, owner: dict, values: dict) -> list[str]:
 
 
 def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_fn=None) -> dict:
-    """The section: {"week", "slots", "ps", "teams", "rows"}. See reports/start_sit_build.md for the keys.
+    """The section: {"week", "slots", "ps", "g", "teams", "rows"}. See reports/start_sit_build.md for the keys.
     week: the board's week (This week's: board["week"]); now: the board's clock (build_board's now_).
     range_fn(pos, mean, p_play, shown, healthy) -> range dict (default sim.published_range)."""
     import model
@@ -146,7 +146,7 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
     for pos in POSITIONS:
         ps[pos] = list(dict.fromkeys(s for s in slots if LU.can_start(pos, s)))
 
-    out = []
+    out, games_out = [], {}
     for pid in _candidates(inp, owner, values):
         sp = sps.get(pid) or {}
         pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
@@ -158,8 +158,8 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
         locked = GC.kicked_off(ko, now)                   # the same clock rule as This week (model.lock_played)
         rid = owner.get(pid, FA)
         row = {"id": pid, "n": model.player_name(pid, sp), "p": pos, "t": team, "o": rid}
-        if g:
-            row["op"], row["ko"] = g.get("opp"), iso(ko) if ko else None
+        if g and team not in games_out:   # opponent and kickoff once per team (the section's "g")
+            games_out[team] = {"op": g.get("opp"), "ko": iso(ko) if ko else None}
         st, body = (None, None) if locked else _listing(inp, pid, sp, team, report)
         if st and not AV.is_healthy(st):
             row["st"] = AV.norm(st)
@@ -195,7 +195,7 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
             except Exception:  # noqa: BLE001  (no range rather than no row)
                 rng = None
         row.update(v=v, h=h, pp=None if pp is None else round(float(pp), 3))
-        r3 = _three(rng)
+        r3 = _three(rng) if (v or pp) else None           # ruled out: no range to draw
         if r3:
             row["r"] = r3
         plays = _three((rng or {}).get("plays"))
@@ -210,7 +210,7 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
         out.append(row)
     order = {p: i for i, p in enumerate(POSITIONS)}
     out.sort(key=lambda r: (order[r["p"]], r["v"] is None, -(r["v"] or 0.0), r["n"]))
-    return {"week": wk, "slots": slots, "ps": ps,
+    return {"week": wk, "slots": slots, "ps": ps, "g": games_out,
             "teams": {str(k): v for k, v in (inp.team_names or {}).items()},
             "rows": out}
 
