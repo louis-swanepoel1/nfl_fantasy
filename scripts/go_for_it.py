@@ -358,7 +358,7 @@ def all_in_record(claims: list[dict], pos_of, gsis_of, hist, counts: dict, budge
     season's league draft: the claim's "drafted", build_board.league_claims) over ALL_IN_SHARE of the FAAB budget
     before this week (n), how many became season-long starters (m, season_starter), since the first season
     of the claim history. Without game history (hist None) the research's count stands (ALL_IN_RESEARCH)."""
-    over = float(budget or 0) * ALL_IN_SHARE
+    over = int(math.ceil(float(budget or 0) * ALL_IN_SHARE))   # the figure the panel says: a claim over it counts
     if hist is None or not over:
         return dict(ALL_IN_RESEARCH)
     G = hist if isinstance(hist, _Games) else _Games(hist)
@@ -374,7 +374,7 @@ def all_in_record(claims: list[dict], pos_of, gsis_of, hist, counts: dict, budge
             continue
         n += 1
         m += season_starter(G, gsis_of(pid), pos, sw[0], sw[1], counts)
-    return {"n": n, "m": m, "since": min(seasons) if seasons else current, "over": int(math.ceil(over)),
+    return {"n": n, "m": m, "since": min(seasons) if seasons else current, "over": over,
             "source": "claims"}
 
 
