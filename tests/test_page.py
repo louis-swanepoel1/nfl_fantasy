@@ -876,6 +876,24 @@ class Page(unittest.TestCase):
             self.assertNotEqual(out.returncode, 0, label)
             self.assertRegex(out.stderr + out.stdout, want, label)
 
+    def test_go_for_it_rank_names_the_week_after_kickoff(self):
+        """Owner, 14 Dec 2026 ("These matchups have passed already ... It must be perfect site-wide"): a Go for it row
+        whose reason is this week's rank says "this week" only while his game is to come. His game kicked off after the
+        build: the page's clock shows the build's why_after ("had him WR30 for Week N"). Break: the page ignores it."""
+        b = self.go_for_it_board()
+        now = datetime.now(timezone.utc)
+        b["generated_at"] = (now - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        g = next(x for x in b["waivers"]["go_for_it"] if x["player_id"] == "gb-other")
+        g.update(why_after=f"Our numbers had him WR30 for Week {b['week']}",
+                 week_ko=(now - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        expect = {"text": {"#goforit": [f"had him WR30 for Week {b['week']}"]}, "notext": {"#goforit": ["WR30 this week"]}}
+        self.render(b, "go for it after kickoff", expect)
+        out = self.run_smoke(b, "go for it (page clock ignored)", expect, page=lambda h: h.replace(
+            "const goWhy = x => x.why_after && playedP({ kickoff_utc: x.week_ko }) ? x.why_after : (x.why || \"\");",
+            "const goWhy = x => x.why || \"\";", 1))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("WR30 this week", out.stderr + out.stdout)
+
     def ret_board(self) -> dict:
         with fixtures.rb21_starts_once():
             b = build_board(fixtures.inputs())

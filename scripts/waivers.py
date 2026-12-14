@@ -2536,9 +2536,19 @@ def go_for_it_rows(ctx: Ctx, inp, cands: list[dict], rows: list[dict], my_left: 
         if sp.get("position") in go_for_it.POSITIONS:
             t = ctx.live_values(pid, nflverse_team(sp.get("team")) if sp.get("team") else None)[0] or m
             vals.append((pid, sp["position"], t.get("value")))
+    now = getattr(inp, "now", None) or datetime.now(timezone.utc)
+
+    def played(ko) -> bool:
+        """His game this week (the candidate's week and kickoff) has kicked off: the rank's words name the week."""
+        try:
+            return gameclock.kicked_off(datetime.fromisoformat(ko.replace("Z", "+00:00")) if isinstance(ko, str) else ko, now)
+        except (TypeError, ValueError):
+            return False
     fas = [{"player_id": c["id"], "name": c["name"], "pos": c["pos"], "team": c["team"], "games": c.get("games"),
             "mates": c.get("mates_out"), "availability": c.get("availability"), "rookie": _rookie(ctx, inp, str(c["id"])),
-            "spikes": [t["text"] for t in spikes.triggers(c) if t["code"] in ("snap", "usage")]} for c in cands]
+            "spikes": [t["text"] for t in spikes.triggers(c) if t["code"] in ("snap", "usage")],
+            "week": c.get("week") or inp.week, "week_ko": c.get("kickoff_utc"), "played": played(c.get("kickoff_utc"))}
+           for c in cands]
     # The Go big research's facts (heir line, all-in record); a failure keeps the band without them.
     market = {}
     try:
