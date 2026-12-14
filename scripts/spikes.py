@@ -431,6 +431,8 @@ def mates_out(d, sleeper_players: dict, team: str, pos: str, week: int, me_pid: 
         row = {"name": m["name"], "status": words, "share": round(m[key], 3)}
         if doubt:
             row["doubt"] = doubt
+        elif m.get("gone") is None and AV.is_long_term(m["status"]):
+            row["reserve"] = True     # on a reserve list or away: Go for it's heir line (go_for_it.heir_mate)
         out.append(row)
     return out
 
