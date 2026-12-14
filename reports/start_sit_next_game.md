@@ -70,3 +70,44 @@ final or under way. Most were fixed in the week-clock round (`reports/week_timin
   line; the number shown once is the next-week one. Fixture rows: a build-moved row, a row whose game ended after the
   build (page clock), one with no next-week number. `test_start_sit_next_game_breaks`: the page clock ignored, the week
   label dropped, next week's game read from this week's games, the different-weeks line dropped: each fails.
+
+## Review and part 2 (independent review, 14 Dec 2026)
+Reviewed 1cfad29, ba6c300, 02ffbaf, 8a3faad after merging main (PR 96).
+
+**Verdict on the Start/Sit rule: sound.** Each state switches as the table above says. Build: `moved` is
+`game_over` for a game, "any game kicked off" for a bye; a moved row never carries `lk`/`gs`, so the page never shows
+"Final"/"Game on" for it. Page: `ssEff` moves a row only by `gameState` (the one clock; the build-authority rule keeps a
+game that kicked off before the build on the build's word), a bye once `ssUnderWay`. Fast builds without the cache
+say why (`nvx`), free agents are candidates like anyone, Week 17 says "season over", and a rolled board has nothing
+moved (its week is to come). No Sleeper numbers, no "slot", 44px and 390px hold (smoke).
+
+Findings:
+- **Bug, fixed (cedaf2f):** "Different weeks" named a bye as a next game ("Bye Man is on bye in Week 15" and
+  "Bye Man's next game is Week 15"). The line now needs a game that week on both sides.
+- **Not the same number as Future lineups (flag for the owner, not changed).** Both start from `ctx.next_values`,
+  but Future lineups / Coming weeks show the rest-of-season week (`Ctx.skill_ros_live`: `mean`, "if he plays", the
+  absence rule's chance only for an absence), while Start/Sit shows `healthy` (the median) × the chance (the model's
+  `p_play` when the absence rule didn't price him), like This week's half it is compared with. In the 14 Dec cache the
+  gap is up to ~2 points a player (e.g. healthy 21.2, mean 23.4). The report's "the one Future lineups and Coming
+  weeks start from" is true of the source, not of the number shown. Matching them means choosing median vs mean for a
+  later week on one page, a display/projection decision this review doesn't make.
+- Minor, left: a row under way carries `nx` built without his listing (`st` is None while locked), so a player hurt
+  in a game that ends after the build reads the model's next-week chance, not the absence rule's, until the next build.
+
+### Part 2: the timing items
+
+| Item | State | File | Test |
+|---|---|---|---|
+| Start/Sit "Different weeks" naming a bye's next game | **fixed** (cedaf2f) | `index.html` ssVerdict | `test_page` pair Bye Man v Amon-Ra (`notNotes`), break in `test_start_sit_next_game_breaks` |
+| Go for it "Our numbers have him WR20 this week" for a game under way or over | **fixed** (824edfc): "Our numbers had him WR20 for Week 14"; before kickoff the row carries `why_after`/`week_ko` and the page's clock switches it | `scripts/go_for_it.py` reason/find, `scripts/waivers.py` go_for_it_rows, `index.html` goWhy | `test_go_for_it` `test_reason_words`, `Wiring.test_the_rank_names_the_week_once_his_game_kicked_off` (break: kickoff ignored fails); `test_page` `test_go_for_it_rank_names_the_week_after_kickoff` (break: page clock ignored) |
+| League "Each week on its own" not redrawn by the page clock | **fixed** (c0472c0): this week's row dropped once the week is over (and the bracket's win/lose line), "Under way: odds at the last update" while live | `index.html` oddsWeekState, leagueOdds, bracketOdds; `tests/smoke.mjs` | `test_page` `test_each_week_on_its_own_follows_the_clock` (over, under way, to come; break: clock ignored fails both) |
+| Coming weeks M2 (`coming.py` week dropped with an open starting spot) | already fixed (a23c650, `week_state` `open`) | `scripts/coming.py` | existing |
+| L1 matchup hero fallback | already fixed (9f903ff, `board.matchup.matchup_state`) | `scripts/model.py`, `index.html` matchStates | existing |
+| L4 K/DEF bare "bye" | already fixed (9808540, "bye Wk 15") | `index.html` oppTxt | existing |
+
+Sweep (page: kickoff, opponent, "this week", "vs "; builders: week selection). Player cards, This week's rows,
+Best adds, spikes, K/DEF, QB changes, play-caller alerts, the matchup hero and Future lineups are guarded by
+`playedP`/`koGone`/`matchStates` or the build's flags. Two wording notes, not timing defects of this kind:
+- `suggestions.py` "claim later" (`after_drop_plays`): "Dropping X now costs N pts this week" stays on a page read
+  after the drop's kickoff. The move itself (claim in the later run) is still right; low.
+- Future lineups' out row says "counts 0 this week" meaning the tab's week; low.
