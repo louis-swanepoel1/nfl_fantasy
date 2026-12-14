@@ -1732,6 +1732,7 @@ class Page(unittest.TestCase):
         for p in b["players"]:
             p["kickoff_utc"] = iso(now + timedelta(hours=30))
             p.pop("game_state", None)
+        b["clock"] = {**b["clock"], "built": iso(now), "kickoffs": {t: iso(now + timedelta(hours=30)) for t in b["clock"]["kickoffs"]}}
         note = "New play caller (Shane Day, 1 game): roles can shift. Our number still counts the earlier games."
         hist = "After 26 changes since 2020: teams scored about 4 more points in the first game."
         row = lambda team, mine, fa: {  # noqa: E731
@@ -1743,21 +1744,25 @@ class Page(unittest.TestCase):
             "shares": [{"name": "Quentin Johnston", "pos": "WR", "before": 0.124, "before_last4": 0.1, "after": 0.32, "games_after": 1},
                        {"name": "Ladd McConkey", "pos": "WR", "before": 0.146, "before_last4": 0.1, "after": 0.28, "games_after": 1}]}
         mine_ids = [p for p in b["players"] if p["team"] == "AAA" and p["pos"] == "WR"]
-        b["caller_changes"] = [row("AAA", [{"player_id": mine_ids[0]["id"], "name": mine_ids[0]["name"], "pos": "WR"}], []),
-                               row("ZZZ", [], [])]
+        two = {**row("ZZZ", [], []), "role": "play caller and head coach",
+               "changes": [{"role": "play caller", "old": "Mike McDaniel", "new": "Shane Day", "games": 1, "first_week": 14},
+                           {"role": "head coach", "old": "Brian Daboll", "new": "Mike Kafka", "games": 1, "first_week": 14}]}
+        b["caller_changes"] = [row("AAA", [{"player_id": mine_ids[0]["id"], "name": mine_ids[0]["name"], "pos": "WR"}], []), two]
         for p in b["players"]:
             if p["team"] == "AAA" and p["pos"] in ("QB", "RB", "WR", "TE"):
                 p["caller_note"] = note
         b["waivers"]["spikes"] = [{"player_id": "31", "name": "Jack Bech", "pos": "WR", "team": "AAA", "why": "Snap share up.",
                                    "codes": ["snap_jump"], "rate": 0.4, "reasons": ["Snap share 72% last game"], "ros": 8.0,
-                                   "this_week": 7.0, "caller_note": note, "availability": {"status": "free_agent"}}]
+                                   "this_week": 7.0, "caller_note": note, "kickoff_utc": iso(now + timedelta(hours=30)),
+                                   "availability": {"status": "free_agent"}}]
         exp = {"noLeague": True,
                "exact": {"#week #caller-changes > .cc-rows > .cc-item": 1, "#week #caller-changes .cc-rest > .cc-item": 1},
                "text": {"#week #caller-changes": ["AAA: new play caller, Mike McDaniel → Shane Day", "1 game under him",
                                                   "Quentin Johnston", "12%", "32%", "Tre Harris (16% of targets before) missed Week 14",
                                                   "Your players:", "After 26 changes since 2020", "Play-caller list as of",
-                                                  "our numbers don't change", "1 other team"],
-                        "#week #compare": ["New play caller", "roles can shift"]},
+                                                  "our numbers don't change", "1 other team",
+                                                  "head coach Brian Daboll → Mike Kafka"],
+                        "#week #compare": ["New play caller", "roles can shift"], "#spikes": ["New play caller", "roles can shift"]},
                "notext": {"#week #caller-changes": ["Sleeper"]}}
         self.render(b, "caller alert", exp)
         # Kicked off: the team's alert and its rows' notes go (the lineup rows drop to "played").
@@ -1768,8 +1773,25 @@ class Page(unittest.TestCase):
                 p["game_state"] = "live"
         kicked["suggestions"] = {"week": []}
         kicked["late_swap"] = []
-        self.render(kicked, "caller kicked off", {"noLeague": True, "exact": {"#week #caller-changes > .cc-rows > .cc-item": 0},
-                                                  "notext": {"#week #compare": ["roles can shift"]}})
+        # A free-agent-only team (CCC, no board player on its row's lineup flags) whose game kicked off before the
+        # build: the clock alone drops it, and the gamble row's note goes with it.
+        kicked["caller_changes"].append(row("CCC", [], [{"player_id": "31", "name": "Jack Bech", "pos": "WR"}]))
+        kicked["clock"]["kickoffs"]["CCC"] = iso(now - timedelta(hours=1))
+        for p in kicked["players"]:
+            if p["team"] == "CCC":
+                p["kickoff_utc"] = iso(now + timedelta(hours=30))   # a stale row time: the team's clock still rules
+                p.pop("caller_note", None)
+        kicked["waivers"]["spikes"][0]["kickoff_utc"] = iso(now - timedelta(hours=1))
+        kexp = {"noLeague": True, "exact": {"#week #caller-changes > .cc-rows > .cc-item": 0},
+                "notext": {"#week #compare": ["roles can shift"], "#spikes": ["roles can shift", "New play caller"]}}
+        self.render(kicked, "caller kicked off", kexp)
+        # Breaks: the clock ignored for an unflagged team (the old rule), the gamble note kept after kickoff.
+        out = self.run_smoke(kicked, "caller clock ignored", kexp, page=lambda h: h.replace(
+            "|| ccKicked(c.kickoff_utc, c.team) ", ""))
+        self.assertNotEqual(out.returncode, 0)
+        out = self.run_smoke(kicked, "caller gamble note kept", kexp, page=lambda h: h.replace(
+            "${spikeCaller(x) ? chip(", "${x.caller_note ? chip("))
+        self.assertNotEqual(out.returncode, 0)
         # Deliberate breaks.
         gone = json.loads(json.dumps(b))
         gone["caller_changes"] = []

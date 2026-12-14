@@ -1512,7 +1512,10 @@ function renderWeek(b) {
   // display only, no number moves. Same rule as the QB alert: a team shows when one of this board's players or a
   // listed free agent is on it; the rest fold into one line. Once the team's game has kicked off (the clock, or a
   // player of its on this board flagged live/final) the alert goes.
-  const ccDone = c => c.played || playedP({ kickoff_utc: c.kickoff_utc, team: c.team }) || players.some(x => x.team === c.team && playedP(x));
+  // The team's kickoff on the clock counts even when it was before the build: these rows carry no lock flag, so
+  // gameState's "the build said it was still to come" rule would keep a free-agent-only team's alert all game.
+  const ccKicked = (ko, team) => { const s = stateAt(ko ? Date.parse(ko) : CLOCK.kick[team], nowMs()); return s === "live" || s === "final"; };
+  const ccDone = c => c.played || ccKicked(c.kickoff_utc, c.team) || players.some(x => x.team === c.team && playedP(x));
   const ccAll = (b.caller_changes || []).filter(c => c && c.team && c.text && !ccDone(c));
   const ccTouch = c => (c.mine || []).length || (c.free_agents || []).length;
   const ccShow = ccAll.filter(ccTouch), ccRest = ccAll.filter(c => !ccTouch(c));
@@ -1520,12 +1523,17 @@ function renderWeek(b) {
   const ccItem = c => {
     const sh = (c.shares || []).slice(0, 4);
     const tbl = sh.length ? `<table class="mini"><tr><th>Target share</th><th class="num">Before</th><th class="num">Since</th></tr>${sh.map(r =>
-      `<tr><td>${esc(r.name)}</td><td class="num">${ccPct(r.before)}</td><td class="num">${ccPct(r.after)}</td></tr>`).join("")}</table>` : `<div class="meta">No game under him yet, so no shares to compare.</div>`;
+      `<tr><td>${esc(r.name)}</td><td class="num">${ccPct(r.before)}</td><td class="num">${ccPct(r.after)}</td></tr>`).join("")}</table>`
+      : `<div class="meta">${c.games ? "No target shares to compare yet." : "No game under him yet, so no shares to compare."}</div>`;
     const who = (c.mine || []).length ? `<div class="meta">Your players: ${c.mine.map(m => esc(m.name)).join(", ")}</div>` : "";
     const fa = (c.free_agents || []).length ? `<div class="meta">Free agents: ${c.free_agents.map(m => esc(m.name)).join(", ")}</div>` : "";
     const out = (c.teammate_out_text || []).map(t => `<div class="meta">${esc(t)}</div>`).join("");
     const g = c.games ? `${c.games} game${c.games > 1 ? "s" : ""} under him` : "first game this week";
-    return `<details class="item cc-item"><summary><b>${esc(c.team)}</b>: new ${esc(c.role)}, ${esc(c.old)} → <b>${esc(c.new)}</b><span class="meta"> · ${g}</span></summary>
+    // Two different men (a new play caller and a new head coach): each role names its own change.
+    const ch = (c.changes || []).filter(x => x && x.old && x.new);
+    const what = ch.length > 1 && c.role !== "head coach and play caller"
+      ? ch.map(x => `${esc(x.role)} ${esc(x.old)} → <b>${esc(x.new)}</b>`).join("; ") : `${esc(c.old)} → <b>${esc(c.new)}</b>`;
+    return `<details class="item cc-item"><summary><b>${esc(c.team)}</b>: new ${esc(c.role)}, ${what}<span class="meta"> · ${g}</span></summary>
       <div class="cc-body">${tbl}${out}${who}${fa}<div class="meta">${esc(c.history || "")}</div>
       <div class="meta">Display only: our numbers don't change.${c.fetched_at ? ` Play-caller list as of ${when(c.fetched_at)} SAST.` : ""}</div></div></details>`;
   };
@@ -2172,12 +2180,14 @@ function addsCard(w) {
     ${goForItBand(w)}${rows.length ? `<div class="list">${body}</div>` : `<p class="empty">No free agent beats your roster by enough this week.</p>`}</section>`;
 }
 
+// The New play caller note on a gamble row goes once his team's game has kicked off (by the clock, as the alert).
+const spikeCaller = x => { if (!x.caller_note) return false; const s = stateAt(x.kickoff_utc ? Date.parse(x.kickoff_utc) : CLOCK.kick[x.team], nowMs()); return s !== "live" && s !== "final"; };
 const spikeRow = x => `
     <details class="row noslot" data-pid="${esc(x.player_id)}"><summary>
-      <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${x.is_target ? chip("Top add", "acc") : ""}${retChip(x)}${keepChip(x.keeper)}${x.caller_note ? chip("New play caller", "acc") : ""}</span>
+      <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${x.is_target ? chip("Top add", "acc") : ""}${retChip(x)}${keepChip(x.keeper)}${spikeCaller(x) ? chip("New play caller", "acc") : ""}</span>
         <span class="meta">${esc(x.team || "")}</span></span>
       <span class="pts"><span class="chev"></span></span></summary>
-      <div class="rowbody">${x.why ? `<div class="meta spwhy">${esc(x.why)}</div>` : ""}${x.caller_note ? `<div class="meta cn">${esc(x.caller_note)}</div>` : ""}
+      <div class="rowbody">${x.why ? `<div class="meta spwhy">${esc(x.why)}</div>` : ""}${spikeCaller(x) ? `<div class="meta cn">${esc(x.caller_note)}</div>` : ""}
         <div class="meta spsigns">${(x.codes || []).length} sign${(x.codes || []).length === 1 ? "" : "s"} · ${isNum(x.rate) ? `${esc(x.rate_label || "hit")} ${Math.round(x.rate * 100)}%` : "market buzz"}</div>
         <ul class="tt-why">${(x.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul>
         ${x.history ? `<div class="meta" style="margin-top:4px">${esc(x.history)}</div>` : ""}
