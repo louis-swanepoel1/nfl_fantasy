@@ -270,6 +270,9 @@ class Rookie(unittest.TestCase):
         self.assertFalse(G.is_rookie({}, 2026, draft_year=2024))
         self.assertFalse(G.is_rookie(None, 2026))
         self.assertFalse(G.is_rookie({"metadata": {"rookie_year": ""}}, 2026))
+        # an undrafted second-year the ID map dates to this year's draft, with no Sleeper rookie year: not a rookie
+        self.assertFalse(G.is_rookie({"years_exp": 1}, 2026, draft_year=2026))
+        self.assertTrue(G.is_rookie({"years_exp": 0}, 2026, draft_year=2026))
 
     def test_rookie_sorts_first_with_the_mark(self):
         rows = G.find([fa("RB2", "RB"), fa("WR30", "WR", rookie=True), fa("TE3", "TE")], self.vals, self.counts, {},
@@ -401,6 +404,27 @@ class AllIn(unittest.TestCase):
         self.assertEqual(self.rec(current=2023, week=3)["n"], 1)                # B's claim is this week: not yet
         fallback = G.all_in_record(self.claims, lambda p: "RB", lambda p: p, None, self.counts, 250)
         self.assertEqual((fallback["n"], fallback["m"], fallback["source"]), (5, 1, "research"))
+
+    def test_a_claim_this_season_is_graded_only_once_its_games_settle_it(self):
+        # 2026, Weeks 1-10 published, team games to Week 17: P claimed in Week 9 (2 starts so far, need 5 of 9)
+        def hist(pts_after):
+            games = {"P": [((2026, w), gm("LA", "WR", pts=pts_after)) for w in (9, 10)],
+                     "O1": [((2026, w), gm("NO", "WR", pts=20)) for w in range(1, 11)],
+                     "O2": [((2026, w), gm("NO", "WR", pts=1)) for w in range(1, 11)]}
+            return Hist(games, {("LA", 2026): list(range(1, 18)), ("NO", 2026): list(range(1, 18))})
+        claims = [claim(2026, 9, "sP", 100)]
+        rec = lambda h, **kw: G.all_in_record(claims, lambda p: "WR", lambda p: p[1:], h, self.counts, 250, **kw)  # noqa: E731
+        r = rec(hist(30), current=2026, week=11)
+        self.assertEqual((r["n"], r["m"], r["pending"]), (0, 0, 1))          # 2 of 5 needed, 7 games left: open
+        self.assertEqual(G.all_in_text(r, 50)["record"],
+                         "Since 2026, one claim over $63 in this league, this season and too early to call.")
+        # no starts in Weeks 9-10 and a long window: still open, never a miss on games not yet played
+        self.assertEqual(rec(hist(0), current=2026, week=11)["pending"], 1)
+        # a claim with too few games left to reach the bar is a decided miss
+        G2 = G._Games(hist(0))
+        self.assertIs(G.season_outcome(G2, "P", "WR", 2026, 16, self.counts), False)
+        t = G.all_in_text({"n": 5, "m": 1, "since": 2023, "over": 63, "pending": 2}, 9)
+        self.assertTrue(t["record"].endswith("one became a season-long starter. Two more this season are too early to call."))
 
     def test_panel_words_never_suggest_an_amount(self):
         t = G.all_in_text({"n": 5, "m": 1, "since": 2023, "over": 63}, 9.7)

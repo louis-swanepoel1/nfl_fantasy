@@ -140,3 +140,21 @@ once). Deliberate breaks checked by hand: dropping the rookie sort, the reserve 
 each fail a test. `tests/smoke.mjs` + `tests/test_page.py`: the mark shows on rookie rows only, rookies sit first,
 All in opens the record, is 44px, names no amount, and no dollar figure repeats; six deliberate breaks fail.
 
+
+### Review (14 Dec 2026)
+- **Fixed: a claim this season was graded on games not yet played.** `season_starter` cut the window at the latest
+  published week, so a Week 13 claim graded in Week 15 needed 3 starts from 1 game (a sure "miss") and a Week 8 claim
+  needed half of the games so far, not of the window to Week 17 (an early "hit"). Now `go_for_it.season_outcome`
+  counts the whole window as scheduled: a hit once he has started enough of it, a miss once the games left can't
+  get him there (or the window is over; a window under 3 games stays a miss, as the research counted Shaheed 2023),
+  otherwise too early to call. Such claims are left out of the record's count and the panel adds "One more this
+  season is too early to call." On this league's history the record is unchanged (five over $63, one starter).
+- **Fixed: false rookies from the ID map.** Without a Sleeper `rookie_year`, the DynastyProcess draft year alone
+  decided, and it dates some undrafted second-years to this year's draft (Foster, Tyus in today's file, saved only by
+  their Sleeper rookie year). Sleeper's `years_exp` 1+ now rules him out.
+- Checked: non-rookie bids unchanged (`price_bid` is the 75th, the same `bid_of` call); `spikes.rank` output
+  identical with and without the `reserve` mark on 30 synthetic candidates; keepers appear in Sleeper's draft picks
+  (`is_keeper`), so they count as drafted.
+- Nits left: a draft-picks list fetched before the draft is cached empty for 7 days (claims that week count as
+  undrafted); the heir test reads nflverse's roster for the claim's week, which can postdate the waiver run by a few
+  days (history only).

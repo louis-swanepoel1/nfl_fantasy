@@ -241,6 +241,11 @@ def is_rookie(sp: dict | None, season: int, draft_year: int | None = None) -> bo
             return int(ry) == int(season)
     except (TypeError, ValueError):
         pass
+    try:   # the ID map gives some undrafted second-years next year's draft year: Sleeper's years_exp 1+ is no rookie
+        if int((sp or {}).get("years_exp") or 0) > 0:
+            return False
+    except (TypeError, ValueError):
+        pass
     try:
         return draft_year is not None and int(draft_year) == int(season)
     except (TypeError, ValueError):
@@ -295,19 +300,32 @@ class _Games:
         return xs[min(n, len(xs)) - 1]
 
 
-def season_starter(G: _Games, g: str | None, pos: str, s: int, w: int, counts: dict) -> bool:
-    """The research's season-long starter: from the claim's week to Week 17 (games published so far), his points
-    ranked startable at his position in at least max(3, half) of his team's games."""
+def season_outcome(G: _Games, g: str | None, pos: str, s: int, w: int, counts: dict) -> bool | None:
+    """The research's season-long starter: from the claim's week to Week 17, his points ranked startable at his
+    position in at least max(3, half) of his team's games. need counts the whole window as scheduled, so a claim
+    whose window is still being played is decided only once the games so far settle it: True when he has already
+    started need games, False when the games left can no longer get him there (or the window is over), None (too
+    early to call) otherwise. A window under 3 games is False, as in the research's count ("too late to grade")."""
     team = G.team(g, s, w) if g else None
     if team is None:
         return False                      # never played that season after the claim
-    last = min(LAST_WEEK, G.last.get(s, LAST_WEEK))
-    tg = [k for k in G.h.team_games.get((team, s), []) if w <= k <= last]
+    last = G.last.get(s, 0)
+    tg = [k for k in G.h.team_games.get((team, s), []) if w <= k <= LAST_WEEK]
     need = max(MIN_LEFT, (len(tg) + 1) // 2)
+    played = [k for k in tg if k < last or (k == last and G.h.team_week.get((team, s, k), {}).get("played"))]
     mine = G.at.get(g, {})
-    start = sum(1 for k in tg if (s, k) in mine and (mine[(s, k)].get("pts") or 0) > 0
+    start = sum(1 for k in played if (s, k) in mine and (mine[(s, k)].get("pts") or 0) > 0
                 and mine[(s, k)]["pts"] >= G.cut(s, k, pos, counts))
-    return start >= need
+    if start >= need:
+        return True
+    if start + (len(tg) - len(played)) < need:
+        return False
+    return None
+
+
+def season_starter(G: _Games, g: str | None, pos: str, s: int, w: int, counts: dict) -> bool:
+    """season_outcome, decided now (an undecided claim is not a hit)."""
+    return season_outcome(G, g, pos, s, w, counts) is True
 
 
 def _past(c: dict, kickoffs, current, week) -> tuple[int, int] | None:
@@ -356,14 +374,14 @@ def all_in_record(claims: list[dict], pos_of, gsis_of, hist, counts: dict, budge
                   kickoffs: dict | None = None, current: int | None = None, week: int | None = None) -> dict:
     """{"n", "m", "since", "over", "source"}: this league's winning claims on undrafted RB/WR/TE (not picked in that
     season's league draft: the claim's "drafted", build_board.league_claims) over ALL_IN_SHARE of the FAAB budget
-    before this week (n), how many became season-long starters (m, season_starter), since the first season
-    of the claim history. Without game history (hist None) the research's count stands (ALL_IN_RESEARCH)."""
+    before this week (n), how many became season-long starters (m, season_outcome), since the first season
+    of the claim history; a claim this season whose window can't be graded yet is left out of both (pending). Without game history (hist None) the research's count stands (ALL_IN_RESEARCH)."""
     over = int(math.ceil(float(budget or 0) * ALL_IN_SHARE))   # the figure the panel says: a claim over it counts
     if hist is None or not over:
         return dict(ALL_IN_RESEARCH)
     G = hist if isinstance(hist, _Games) else _Games(hist)
     seasons = [int(c["season"]) for c in claims if c.get("season")]
-    n = m = 0
+    n = m = pending = 0
     for c in claims:
         pid = str(c.get("player_id"))
         pos = pos_of(pid)
@@ -372,10 +390,14 @@ def all_in_record(claims: list[dict], pos_of, gsis_of, hist, counts: dict, budge
         sw = _past(c, kickoffs, current, week)
         if sw is None:
             continue
+        out = season_outcome(G, gsis_of(pid), pos, sw[0], sw[1], counts)
+        if out is None:                   # this season's claim, its window still being played: not graded yet
+            pending += 1
+            continue
         n += 1
-        m += season_starter(G, gsis_of(pid), pos, sw[0], sw[1], counts)
+        m += out
     return {"n": n, "m": m, "since": min(seasons) if seasons else current, "over": over,
-            "source": "claims"}
+            "source": "claims", "pending": pending}
 
 
 _WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
@@ -404,12 +426,19 @@ def all_in_text(rec: dict | None, faab_left: float, bid: int | None = None, show
         over = "a quarter of the budget"
     n, m = int(rec.get("n") or 0), int(rec.get("m") or 0)
     since = rec.get("since")
-    if n == 0:
+    p = int(rec.get("pending") or 0)
+    if n == 0 and p:
+        record = (f"Since {since}, {_count(p)} claim{'s' if p != 1 else ''} over {over} in this league, "
+                  + ("this season and too early to call." if p == 1 else "all this season and too early to call."))
+        p = 0
+    elif n == 0:
         record = f"Since {since}, no claim in this league has gone over {over}."
     else:
         record = (f"Since {since}, {_count(n)} claim{'s' if n != 1 else ''} over {over} in this league; "
                   + ("none became a season-long starter." if m == 0 else
                      f"{_count(m)} became {'a season-long starter' if m == 1 else 'season-long starters'}."))
+    if p:
+        record += (f" {_count(p).capitalize()} more this season {'is' if p == 1 else 'are'} too early to call.")
     if bid is not None and bid == cap:
         faab = "That bid is all the FAAB you have left."
     elif f"${cap}" in seen or f"${cap}" == over:
