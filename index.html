@@ -123,6 +123,8 @@ nav button .dot { position: absolute; top: 9px; left: calc(50% + 8px); width: 8p
 .ss-half .lrange { width: 100%; max-width: 160px; }
 .ss-half.win .span { background: color-mix(in srgb, var(--good) 22%, var(--surface)); }
 .ss-half.win .span i { background: var(--good); }
+.ss-top { width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
+.ss-ctx { width: 100%; margin-top: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--line); font-size: var(--fs-xs); line-height: 1.4; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
 .ss-chg { min-height: 44px; margin-top: auto; }
 .ss-verdict { margin: var(--s3) 0 0; padding: var(--s3) var(--s4); border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--line); font-size: var(--fs-s); line-height: 1.4; }
 .ss-verdict div + div { margin-top: var(--s1); }
@@ -2948,36 +2950,66 @@ function ssVerdict(a, b, S) {
   if (ssPlayed(a) && ssPlayed(b)) notes.push("Both games have started");
   return { win, notes };
 }
-function ssHalf(side, r, win, max) {
+// The context lines under a half (owner, 14 Dec 2026: no kickoff time; game script, weather, total, team points and
+// his usage instead). Keys in the order shown; a half with no value for a line the other has keeps it blank so the
+// rows line up. Only what the build has: nothing is made up (scripts/start_sit.py: g[team] and the row's sh/s4/cs/sn/l3).
+const SS_KEYS = ["script", "ou", "wx", "rain", "tgt", "car", "snap", "l3", "qb"];
+const ssPct = x => Math.round(100 * x) + "%";
+function ssCtx(r) {
+  const g = ssGame(r) || {}, o = {};
+  if (isNum(g.spr)) o.script = g.spr > 0 ? `Favoured by ${n1(g.spr)}` : g.spr < 0 ? `Underdog by ${n1(-g.spr)}` : "Pick'em";
+  if (isNum(g.tot) || isNum(g.imp)) o.ou = [isNum(g.tot) ? `O/U ${n1(g.tot)}` : "", isNum(g.imp) ? `team ${n1(g.imp)}` : ""].filter(Boolean).join(" · ");
+  const w = g.wx;
+  if (w && w.rf) o.wx = w.rf === "closed" ? "Roof closed" : "Dome";
+  else if (w && isNum(w.w)) { o.wx = isNum(w.f) ? `${Math.round(w.f)}°F, wind ${Math.round(w.w)} mph` : `Wind ${Math.round(w.w)} mph`; if (isNum(w.r)) o.rain = `${isNum(w.f) && w.f <= 32 ? "Snow" : "Rain"} ${n1(w.r)} mm`; }
+  if (isNum(r.sh)) o.tgt = `Targets ${ssPct(r.sh)}${isNum(r.s4) ? `, last 4 ${ssPct(r.s4)}` : ""}`;
+  if (isNum(r.cs)) o.car = `Carries ${ssPct(r.cs)}`;
+  if (isNum(r.sn)) o.snap = `Snaps ${ssPct(r.sn)} (last 3)`;
+  if (isNum(r.l3)) o.l3 = `Last 3 games ${n1(r.l3)} pts`;
+  if (isNum(r.at)) o.qb = `${n1(r.at)} passes, ${n1(r.ca)} runs a game`;
+  return o;
+}
+function ssHalf(side, r, win, max, keys) {
   const num = side === "a" ? 1 : 2;
   if (!r) return `<div class="ss-half" data-side="${side}" data-empty="1">${SS_PH}<div class="ss-lbl">Player ${num}</div>
     <button type="button" class="ss-pick" data-pick="${side}" aria-label="Choose player ${num}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tap to Choose</button></div>`;
   const g = ssGame(r), st = ssState(r), played = ssPlayed(r), k = ssKind(r);
   const tag = win === null ? "" : win ? `<span class="ss-tag">Start</span>` : `<span class="ss-tag">Sit</span>`;
-  const game = g && g.ko ? esc(localWhen(g.ko)) : g ? "" : !r.t ? "" : "Bye week";
+  const game = g ? "" : !r.t ? "" : "Bye week";
   const inj = r.st ? ` · ${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}` : "";
   const chance = (k === "ok" || k === "doubt") && r.d && isNum(r.pp) ? `<div class="meta">${pct(r.pp)} to play${inj}</div>` : k === "ok" && r.st ? `<div class="meta">${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}</div>` : "";
   const scored = played ? `<div class="meta">${isNum(r.pts) ? `${n1(r.pts)} so far · ` : ""}${st === "final" ? "Final" : "Game on"}</div>` : "";
   const hasNum = k === "ok" || k === "doubt";
+  const lines = ssCtx(r), ctx = k === "bye" || k === "none" ? "" : (keys || []).map(key => lines[key] ? `<div>${esc(lines[key])}</div>` : `<div aria-hidden="true">&nbsp;</div>`).join("");
   const big = hasNum ? `<div class="ss-pts">${n1(r.v)}</div>` : `<div class="meta">${esc(ssWhy(r))}</div>`;
   const bar = hasNum ? spanMini(r.r, max) : "";
   return `<div class="ss-half filled${win ? " win" : ""}" data-side="${side}" data-id="${esc(r.id)}"${win === null ? "" : ` data-verdict="${win ? "start" : "sit"}"`}>
     <div class="ss-lbl">Player ${num}</div>${tag}<div class="ss-name">${esc(r.n)}</div>${posTag(r.p)}
-    <div class="meta">${esc(r.t || "–")}${ssOpp(r) ? " " + esc(ssOpp(r)) : ""}</div><div class="meta">${game}</div>
-    ${big}${bar}${chance}${scored}
+    <div class="meta">${esc(r.t || "–")}${ssOpp(r) ? " " + esc(ssOpp(r)) : ""}</div>${game ? `<div class="meta">${game}</div>` : ""}
+    <div class="ss-top">${big}${bar}${chance}${scored}</div>${ctx ? `<div class="ss-ctx">${ctx}</div>` : ""}
     <button type="button" class="ss-pick ss-chg" data-pick="${side}" aria-label="Change player ${num}">Change</button></div>`;
 }
+// Both halves' number blocks take the taller one's height, so the context lines start on the same row.
+function ssAlign() {
+  const t = [...document.querySelectorAll("#startsit .ss-half.filled .ss-top")];
+  t.forEach(e => { e.style.minHeight = ""; });
+  const h = Math.max(0, ...t.map(e => e.getBoundingClientRect().height));
+  if (t.length === 2) t.forEach(e => { e.style.minHeight = h + "px"; });
+}
+window.addEventListener("resize", () => { if (SS.S) ssAlign(); });
 function ssDraw() {
   const el = document.getElementById("startsit"), S = SS.S, a = SS.a, b = SS.b;
   let v = null, max = 1;
   const rng = r => r && r.r && r.r.length >= 3 ? { p10: r.r[0], p50: r.r[1], p90: r.r[2] } : null;
   const A = a && { ...a, r: rng(a) }, B = b && { ...b, r: rng(b) };
   if (a && b) { v = ssVerdict(a, b, S); max = Math.max(1, ...[A, B].map(r => r.r ? r.r.p90 : 0)); }
-  const half = (side, r) => ssHalf(side, r, v && r ? (v.win === null ? null : v.win === side) : null, max);
+  const keys = SS_KEYS.filter(k => [a, b].some(r => r && ssCtx(r)[k]));
+  const half = (side, r) => ssHalf(side, r, v && r ? (v.win === null ? null : v.win === side) : null, max, keys);
   el.innerHTML = `<h2 class="sr">Start or sit, Week ${esc(S.week)}</h2>
     <div class="ss-grid">${half("a", A)}${half("b", B)}</div>
     ${v && v.notes.length ? `<div class="ss-verdict" role="status">${v.notes.map(t => `<div>${esc(t)}</div>`).join("")}</div>` : `<div class="ss-verdict" role="status" hidden></div>`}
-    <p class="meta" style="margin-top:var(--s3)">Week ${esc(S.week)}: the higher number is lit green. It's his chance to play times his healthy points.</p>`;
+    <p class="meta" style="margin-top:var(--s3)">Week ${esc(S.week)}: the higher number is lit green. It's his chance to play times his healthy points.${[a, b].some(r => r && (ssGame(r) || {}).px) ? " Spread and total are our estimate until the lines are posted." : ""}</p>`;
+  ssAlign();
 }
 function ssOpen(side, opener) {
   SS.side = side; SS.opener = opener || null;

@@ -115,6 +115,83 @@ def _candidates(inp, owner: dict, values: dict) -> list[str]:
     return list(seen)
 
 
+def _team_context(ctx, inp, wk: int, team: str, g: dict, sched: dict, now) -> dict:
+    """What the game is, once per team (owner, 14 Dec 2026: game script, weather, total and team points, not
+    the kickoff time): spr his team's spread (+ favoured), tot the over/under, imp his team's implied
+    points (the lineup rows' formula, model.Ctx's d.lines), px 1 when the lines are our estimate, and wx the
+    weather the model reads (features.game_weather): w wind mph, f temperature F, r rain mm (only when
+    there is some), rf "dome" or "closed". No weather read (the 8 mph stand-in, no venue): no wx."""
+    out = {}
+    try:
+        spread, total, proxy = ctx.cur.lines(team, wk)
+        stand_in = proxy and (spread, total) == (0.0, 44.0)   # d.lines' no-data stand-in: show nothing, never a guess
+        if spread is not None and total is not None and not stand_in:
+            out.update(spr=_r1(spread), tot=_r1(total), imp=round(total / 2 + spread / 2, 1))
+            if proxy:
+                out["px"] = 1
+    except Exception:  # noqa: BLE001  (no lines rather than no row)
+        pass
+    sg = sched.get(team)
+    if sg:
+        try:
+            import features as F
+            roof = sg.get("roof")
+            if roof in ("dome", "closed"):
+                out["wx"] = {"rf": roof}
+            else:
+                import game_wx as WX
+                wx = F.game_weather(sg, True, now)
+                if not wx.get("wind_missing") and wx.get("wind") is not None:
+                    # game_weather stands 55F in for a missing temperature: show f only when the source had one.
+                    src = wx.get("source") or ""
+                    tf = (F.num(sg.get("temp"), None) if src == "schedule"
+                          else (WX.pregame_forecast(sg) or {}).get("temp_f") if "before kickoff" in src
+                          else wx.get("temp_f"))
+                    w = {"w": round(float(wx["wind"]))}
+                    if tf is not None:
+                        w["f"] = round(float(wx["temp_f"]))
+                    if (wx.get("rain_mm") or 0) >= 0.1:
+                        w["r"] = round(float(wx["rain_mm"]), 1)
+                    out["wx"] = w
+        except Exception:  # noqa: BLE001  (no weather rather than a guess)
+            pass
+    return out
+
+
+def _usage(ctx, pid: str, sp: dict, pos: str, season: int):
+    """A player's volume and form from the profile Your lineup uses (ctx.profile, the same role): sh weighted
+    target share, s4 last-4 share, cs weighted carry share (RB), sn snap share over his last 3 games played,
+    l3 his last 3 games' points average (league scoring), at / ca a QB's passes and carries a game. Only
+    what exists; None when he has no profile."""
+    import model
+    prof = ctx.profile(pid, sp) if pos in ("QB", "RB", "WR", "TE") else None
+    if not prof or not prof.get("matched"):
+        return None
+    r = prof["role"]
+    played = [x for x in r["games"] if x["played"] and x.get("row") and x["season"] == season][:3]
+    if not played:
+        played = [x for x in r["games"] if x["played"] and x.get("row")][:3]
+    u = {}
+    if pos in ("RB", "WR", "TE") and r["window"]:
+        u["sh"], u["s4"] = round(r["share"], 3), round(r["share_l4"], 3)
+        if pos == "RB":
+            u["cs"] = round(r["carry_share"], 3)
+    snaps = [x["snap"] for x in played if x.get("snap")]
+    if snaps:
+        u["sn"] = round(sum(snaps) / len(snaps), 2)
+    if played:
+        try:
+            pts = [model.total_points(x["row"], ctx.s, pos) for x in played]
+            u["l3"] = round(sum(pts) / len(pts), 1)
+        except Exception:  # noqa: BLE001
+            pass
+        if pos == "QB":
+            att = [model.num(x["row"].get("attempts")) for x in played]
+            car = [model.num(x["row"].get("carries")) for x in played]
+            u["at"], u["ca"] = round(sum(att) / len(att), 1), round(sum(car) / len(car), 1)
+    return u or None
+
+
 def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_fn=None) -> dict:
     """The section: {"week", "slots", "ps", "g", "rows"}. See reports/start_sit_build.md for the keys.
     week: the board's week (This week's: board["week"]); now: the board's clock (build_board's now_).
@@ -146,6 +223,10 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
     for pos in POSITIONS:
         ps[pos] = list(dict.fromkeys(s for s in slots if LU.can_start(pos, s)))
 
+    sched = {}
+    for sg in getattr(inp, "schedule", None) or []:
+        if str(sg.get("season")) == str(getattr(inp, "season", "")) and str(sg.get("week")) == str(wk):
+            sched[sg.get("home_team")] = sched[sg.get("away_team")] = sg
     out, games_out = [], {}
     for pid in _candidates(inp, owner, values):
         sp = sps.get(pid) or {}
@@ -159,8 +240,15 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
         rid = owner.get(pid, FA)
         row = {"id": pid, "n": model.player_name(pid, sp), "p": pos, "t": team, "o": rid}
         if g and team not in games_out:   # opponent and kickoff once per team (the section's "g")
-            games_out[team] = {"op": g.get("opp"), "ko": iso(ko) if ko else None}
+            games_out[team] = {"op": g.get("opp"), "ko": iso(ko) if ko else None,
+                               **_team_context(ctx, inp, wk, team, g, sched, now)}
         st, body = (None, None) if locked else _listing(inp, pid, sp, team, report)
+        try:
+            u = _usage(ctx, pid, sp, pos, inp.season) if g else None
+        except Exception:  # noqa: BLE001  (no usage rather than no row)
+            u = None
+        if u:
+            row.update(u)
         if st and not AV.is_healthy(st):
             row["st"] = AV.norm(st)
             if body:

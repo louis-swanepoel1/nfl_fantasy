@@ -362,6 +362,7 @@ async function firstScreen(F) {
 // searches every row (accents, team, position chips, at most 50 shown, 44px targets); two players chosen light
 // exactly one half green with "Start" (the other "Sit"), or none: equal, no number, ruled out loses, no shared slot.
 // expect.startSit = {"pairs": [{"a": id, "b": id, "win": "a"|"b"|null, "notes": [...], "aText": [...], "bText": [...]}]}
+const isNum0 = x => typeof x === "number" && isFinite(x);
 async function startSitFlow(page, scheme, hasTrades) {
   const tag = `${scheme}/startsit`, S = board.start_sit, X = expect.startSit || {};
   const sideways = async where => {
@@ -470,6 +471,16 @@ async function startSitFlow(page, scheme, hasTrades) {
     for (const n of pr.bText || []) if (!hb.t.includes(n)) fail.push(`${tag}/${lbl}: the second half lacks "${n}" (${hb.t})`);
     for (const n of pr.aNotText || []) if (ha.t.includes(n)) fail.push(`${tag}/${lbl}: the first half says "${n}" (${ha.t})`);
     for (const n of pr.bNotText || []) if (hb.t.includes(n)) fail.push(`${tag}/${lbl}: the second half says "${n}" (${hb.t})`);
+    // No kickoff date or time in a half (owner, 14 Dec 2026): the game's context is the script, total, weather and usage.
+    for (const [R, H] of [[A, ha], [B, hb]]) {
+      if (/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b|\b\d{1,2}:\d{2}\b|SAST|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/.test(H.t)) fail.push(`${tag}/${lbl}: ${R.n}'s half shows a kickoff date or time (${H.t})`);
+      const g = (S.g || {})[R.t] || {};
+      if (R.v != null && isNum0(g.spr) && !(await page.$(`#startsit .ss-half[data-id="${String(R.id)}"] .ss-ctx`))) fail.push(`${tag}/${lbl}: ${R.n}'s half has no context block`);
+    }
+    const nl = await page.$$eval("#startsit .ss-half.filled", e => e.map(h => h.querySelectorAll(".ss-ctx > div").length));
+    if (nl.length === 2 && nl[0] && nl[1] && nl[0] !== nl[1]) fail.push(`${tag}/${lbl}: the halves' context lines don't line up (${nl.join(" v ")})`);
+    const ys = await page.$$eval("#startsit .ss-half.filled .ss-ctx", e => e.map(c => Math.round(c.getBoundingClientRect().top)));
+    if (ys.length === 2 && Math.abs(ys[0] - ys[1]) > 1) fail.push(`${tag}/${lbl}: the context blocks start at different heights (${ys.join(" v ")})`);
     // Each number once: a half's own number shows one time.
     for (const [R, H] of [[A, ha], [B, hb]]) if (typeof R.v === "number" && !R.lk && !R.why) {
       const k = (H.t.match(new RegExp(`(?<![\\d.])${R.v.toFixed(1).replace(".", "\\.")}(?![\\d.])`, "g")) || []).length;
