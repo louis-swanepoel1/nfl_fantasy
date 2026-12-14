@@ -2427,13 +2427,13 @@ def spare_kdef(ctx: Ctx, players: list[dict], wk: int) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
-# Go big (scripts/go_big.py): a free agent we'd start, the first time he qualifies
+# Go for it (scripts/go_for_it.py): a free agent we'd start, the first time he qualifies
 # ---------------------------------------------------------------------------
-def go_big_history(ctx: Ctx, inp, claims: list[dict], counts: dict) -> tuple[dict, dict]:
+def go_for_it_history(ctx: Ctx, inp, claims: list[dict], counts: dict) -> tuple[dict, dict]:
     """(first weeks, prices by group), league-wide: once per build on the shared Ctx (model.shared).
     Our own model's rows (matrix._live_models: the fit this build's values came from) rank every player
     in every earlier week of the claim seasons and this one; the claims give each class's price."""
-    import go_big
+    import go_for_it
     import matrix as M
     from model import shared
 
@@ -2442,35 +2442,35 @@ def go_big_history(ctx: Ctx, inp, claims: list[dict], counts: dict) -> tuple[dic
         om = M._live_models(U, inp.season, inp.week, M.load_selection()[1])[1] if U is not None else None
         rows = list(getattr(om, "rows", None) or [])
         seasons = {int(c["season"]) for c in claims if c.get("season")} | {int(inp.season)}
-        wr = go_big.week_ranks(rows, go_big.own_value(om), counts, seasons) if om is not None else {}
+        wr = go_for_it.week_ranks(rows, go_for_it.own_value(om), counts, seasons) if om is not None else {}
         games = {d.season: d.games for d in ctx.seasons}
         kos = defaultdict(dict)
         for r in rows:
-            if r.get("pos") in go_big.POSITIONS and r.get("sleeper_id") and r.get("season") in seasons:
+            if r.get("pos") in go_for_it.POSITIONS and r.get("sleeper_id") and r.get("season") in seasons:
                 g = games.get(int(r["season"]), {}).get((r.get("team"), int(r["week"])))
                 if g:
                     kos[(int(r["season"]), str(r["sleeper_id"]))][int(r["week"])] = g["kickoff"]
         sps = inp.sleeper_players
-        cb = go_big.class_bids(claims, lambda pid: (sps.get(pid) or {}).get("position"), wr, kos,
+        cb = go_for_it.class_bids(claims, lambda pid: (sps.get(pid) or {}).get("position"), wr, kos,
                                current=inp.season, week=inp.week)
         cur = {k: v for k, v in wr.items() if k[0] == inp.season and k[1] < inp.week}
-        return go_big.first_weeks(cur), {g: go_big.price(e) for g, e in cb.items()}
-    return shared(ctx, ("go_big", inp.season, inp.week, json.dumps(counts, sort_keys=True)), work)
+        return go_for_it.first_weeks(cur), {g: go_for_it.price(e) for g, e in cb.items()}
+    return shared(ctx, ("go_for_it", inp.season, inp.week, json.dumps(counts, sort_keys=True)), work)
 
 
-def go_big_rows(ctx: Ctx, inp, cands: list[dict], rows: list[dict], my_left: float, n_teams: int) -> list[dict]:
-    """This week's Go big rows (go_big.find) for this team, and the bid rule applied to its Best adds rows
-    (bid_value.go_big_bid: raised only when he starts for me now). cands: spikes.candidate dicts for my
+def go_for_it_rows(ctx: Ctx, inp, cands: list[dict], rows: list[dict], my_left: float, n_teams: int) -> list[dict]:
+    """This week's Go for it rows (go_for_it.find) for this team, and the bid rule applied to its Best adds rows
+    (bid_value.go_for_it_bid: raised only when he starts for me now). cands: spikes.candidate dicts for my
     RB/WR/TE free agents (games, mates out, availability)."""
-    import go_big
+    import go_for_it
     import spikes
-    counts = go_big.starter_counts(inp.league["roster_positions"], n_teams)
-    earlier, prices = go_big_history(ctx, inp, (inp.waiver or {}).get("history") or [], counts)
+    counts = go_for_it.starter_counts(inp.league["roster_positions"], n_teams)
+    earlier, prices = go_for_it_history(ctx, inp, (inp.waiver or {}).get("history") or [], counts)
     sps = inp.sleeper_players
     vals = []
     for pid, m in (getattr(ctx, "matrix_values", None) or {}).items():
         sp = sps.get(pid) or {}
-        if sp.get("position") in go_big.POSITIONS:
+        if sp.get("position") in go_for_it.POSITIONS:
             t = ctx.live_values(pid, nflverse_team(sp.get("team")) if sp.get("team") else None)[0] or m
             vals.append((pid, sp["position"], t.get("value")))
     fas = [{"player_id": c["id"], "name": c["name"], "pos": c["pos"], "team": c["team"], "games": c.get("games"),
@@ -2480,10 +2480,10 @@ def go_big_rows(ctx: Ctx, inp, cands: list[dict], rows: list[dict], my_left: flo
     pending = {}   # pid -> the raised importance block (None: his bid stands); applied once find has returned
 
     def bid_of(pid: str, price_bid: int) -> int | None:
-        """His Best adds bid after the Go big rule: raised to the price (bid_value.go_big_bid) when he starts
+        """His Best adds bid after the Go for it rule: raised to the price (bid_value.go_for_it_bid) when he starts
         for me now and is worth $1+ to my goals; a bid already at or over it stands; else None."""
         imp = by_id[pid].get("importance") or {}
-        new = bid_value.go_big_bid(imp, price_bid, my_left)
+        new = bid_value.go_for_it_bid(imp, price_bid, my_left)
         if new:
             pending[pid] = new
             return new["suggested"]
@@ -2491,16 +2491,16 @@ def go_big_rows(ctx: Ctx, inp, cands: list[dict], rows: list[dict], my_left: flo
             return None
         pending[pid] = None
         return int(imp.get("suggested") or 0)
-    out = go_big.find(fas, vals, counts, earlier, inp.season, prices, my_left, by_id, bid_of)
+    out = go_for_it.find(fas, vals, counts, earlier, inp.season, prices, my_left, by_id, bid_of)
     # Only now are the rows changed, so a failure inside find leaves every bid as it was (the warning's promise).
-    # r["go_big"]: the band carries this row's bid, so Best adds shows "Go big" in its place (one number once)
+    # r["go_for_it"]: the band carries this row's bid, so Best adds shows "Go for it" in its place (one number once)
     for pid, new in pending.items():
         r = by_id[pid]
         if new:
             r["importance"] = new
             if r.get("bid") is not None:
                 r["bid"]["suggested"] = new["suggested"]
-        r["go_big"] = True
+        r["go_for_it"] = True
     return out
 
 
@@ -3289,15 +3289,15 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     except Exception as e:  # noqa: BLE001  (display only)
         inp.warnings.append(f"Could-spike list unavailable ({type(e).__name__}: {e})")
 
-    # Go big (scripts/go_big.py; owner, 13 Dec 2026): a free agent we'd start, first time this season, with
+    # Go for it (scripts/go_for_it.py; owner, 13 Dec 2026): a free agent we'd start, first time this season, with
     # this league's price to win; his Best adds bid may rise to it when he starts for me now. Before the plan
     # (build_plan reads the rows' bids). A failure fails softly: no band, bids as they were.
     go_rows = []
     try:
-        go_rows = go_big_rows(ctx, inp, cands, rows, my_left,
+        go_rows = go_for_it_rows(ctx, inp, cands, rows, my_left,
                               int(settings.get("num_teams") or len(w["rosters"])))
     except Exception as e:  # noqa: BLE001
-        inp.warnings.append(f"Go big list unavailable ({type(e).__name__}: {e})")
+        inp.warnings.append(f"Go for it list unavailable ({type(e).__name__}: {e})")
     try:
         mark_keepers(kc, rows[:TARGET_ROWS] + second + list(spike_rows or []), sps)
     except Exception as e:  # noqa: BLE001  (display only; the bids above already counted it or failed aloud)
@@ -3305,7 +3305,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     out = {
         "timing": tm,
         "spikes": spike_rows,
-        "go_big": go_rows,
+        "go_for_it": go_rows,
         "_fa_pool": fa_pool,
         "_fa_gain": {str(r["player_id"]): r.get("gain") for r in rows if r.get("gain") is not None},  # fa_check reads, model pops
         "claim_rates": claim_rates(tx, sps, tm, wk - 1),

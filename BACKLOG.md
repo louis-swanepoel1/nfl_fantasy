@@ -236,11 +236,17 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 - [ ] Rookie and young-player prospect value for the draft (off-season, owner 30 Nov: not now). Keepers are done above.
 - [ ] Draft functionality (off-season). **Owner, 30 Nov: "Wait with the draft. That is off season work. Not now."** Don't start until the season ends.
 
+### Start/Sit tab; Trades under More (owner, 14 Dec 2026)
+- **Owner:** "I want the trade tab to sit under 'more'. What I want as a main tab, is a start-sit tab where any two players can be selected and one is lit green to show you should start him."
+- **Today:** the bottom bar is This week, Waivers, Trades and Wrap; close calls only compare my bench with my starters.
+- [ ] Phase 1 (build, branch `claude/start-sit`): `board.start_sit`, every player we value this week with the lineup's own start/sit number, range, chance of playing, slots. Phase 2 (page): the tab, two pickers, the one to start in green; Trades moves under More.
+
 ### Season-changer pickups: big FAAB on an undrafted player (owner, 13 Dec 2026)
 - **Owner:** "Every season, sometimes multiple times a season, a player not drafted becomes the guy to get. Massive faab is normally dumped on him. You'll be able to see this in the league history. My questions: would our model be able to identify that player in future seasons? Whether or not he was successful is not the point (injuries could have occurred etc.). But these players are season changers and our app should pick them up. Players that come to mind this season all though they weren't maybe as good is ollie gordon as jacory croskey merrit. This app should have suggested I go aggressively for them."
 - **Today:** Waivers ranks by rest-of-season points over the drop and bids by worth to my lineup; gamble signals exist (snap jump, key teammate out or in doubt, new QB, trending), with no "go big" call.
 - [ ] Research running (Fable, branch `claude/faab-breakouts`, `reports/research_faab_breakouts.md`): season changers from league history, whether we'd have caught them point in time, a trigger tested on all player-weeks, and a bid rule from this league's bids.
-- [ ] Go big built (owner chose row + price + bids; `reports/go_big_build.md`, review approved). Follow-ups: a dropped player who was a starter while rostered is never flagged (stricter than the research; test the free-agent-only version); a shared FAAB cap across the band and the plan's claim; history rows miss the reserve list (1,751 rows; full check); no gamble sign can fire for a Week 2 claim; test stashing the heir before the injury.
+- [ ] Go for it built (owner chose row + price + bids; `reports/go_for_it_build.md`, review approved). Follow-ups: a dropped player who was a starter while rostered is never flagged (stricter than the research; test the free-agent-only version); a shared FAAB cap across the band and the plan's claim; history rows miss the reserve list (1,751 rows; full check); no gamble sign can fire for a Week 2 claim; test stashing the heir before the injury.
+  - [ ] Go big tier (owner, 14 Dec: "The go big is where you put in a lot of faab. Like really a lot… Last year there was a player who went for over 100 fab in our league"): research running.
 - [ ] Shared helpers, wave 2 leftovers (review nits): week-key copies in `bid_value`, `delivery`, `trade_tools`, `blitz`, `bracket`; `waivers.rising` and `price_stashes` read int-keyed dicts directly; the guard test is a line regex (an AST check would be tighter). Owner's call open: should an unknown Sleeper status ever override a report's Out in a return state (kept no).
 
 ### The expected starter when the depth charts disagree behind an injured QB1 (builder and reviewer, 2 Dec 2026)

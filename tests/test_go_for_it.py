@@ -1,8 +1,8 @@
-"""Go big (scripts/go_big.py, bid_value.go_big_bid, waivers.go_big_rows; owner, 13 Dec 2026).
+"""Go for it (scripts/go_for_it.py, bid_value.go_for_it_bid, waivers.go_for_it_rows; owner, 13 Dec 2026).
 
 The trigger's cut follows the league's live slots and team count, only the first week counts, K/DEF/QB never
 qualify, the price comes from the claim history's percentiles and is capped at my FAAB, and a bid rises only
-for a Go big player who starts for me now."""
+for a Go for it player who starts for me now."""
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "scripts")]
 
 import bid_value  # noqa: E402
-import go_big as G  # noqa: E402
+import go_for_it as G  # noqa: E402
 import suggestions as S  # noqa: E402
 
 LEAGUE = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF", "BN", "BN", "BN", "BN", "IR"]
@@ -174,24 +174,24 @@ def imp(cls="starter now", suggested=7, value=12.0, verdict="bid to win"):
 
 
 class Bids(unittest.TestCase):
-    def test_only_a_starter_now_go_big_row_rises(self):
-        up = bid_value.go_big_bid(imp(), 37, 200)
-        self.assertEqual((up["suggested"], up["verdict"]), (37, "go big"))
-        self.assertIn("bid $37 (go big", up["why"])
+    def test_only_a_starter_now_go_for_it_row_rises(self):
+        up = bid_value.go_for_it_bid(imp(), 37, 200)
+        self.assertEqual((up["suggested"], up["verdict"]), (37, "go for it"))
+        self.assertIn("bid $37 (go for it", up["why"])
         self.assertEqual(up["why"].count("$37"), 1)
         for other in (imp("starter soon"), imp("bench", 1), imp("future", 2)):
-            self.assertIsNone(bid_value.go_big_bid(other, 37, 200), other["class"])
+            self.assertIsNone(bid_value.go_for_it_bid(other, 37, 200), other["class"])
 
     def test_never_above_faab_never_lowered_and_goals_still_count(self):
-        self.assertEqual(bid_value.go_big_bid(imp(), 37, 25.9)["suggested"], 25)
-        self.assertIsNone(bid_value.go_big_bid(imp(suggested=45), 37, 200))              # already over the price
-        self.assertIsNone(bid_value.go_big_bid(imp(value=0.4), 37, 200))                 # worth nothing to my goals
-        self.assertIsNone(bid_value.go_big_bid(imp(verdict="free agent", suggested=0), 37, 200))
-        self.assertIsNone(bid_value.go_big_bid(imp(), None, 200))
+        self.assertEqual(bid_value.go_for_it_bid(imp(), 37, 25.9)["suggested"], 25)
+        self.assertIsNone(bid_value.go_for_it_bid(imp(suggested=45), 37, 200))              # already over the price
+        self.assertIsNone(bid_value.go_for_it_bid(imp(value=0.4), 37, 200))                 # worth nothing to my goals
+        self.assertIsNone(bid_value.go_for_it_bid(imp(verdict="free agent", suggested=0), 37, 200))
+        self.assertIsNone(bid_value.go_for_it_bid(imp(), None, 200))
 
 
 class Wiring(unittest.TestCase):
-    """waivers.go_big_rows on a stub board: the band's rows, and only the Go big starter-now row's bid moves."""
+    """waivers.go_for_it_rows on a stub board: the band's rows, and only the Go for it starter-now row's bid moves."""
 
     def run_rows(self, history_prices=PRICES, faab=200.0):
         import waivers
@@ -207,8 +207,8 @@ class Wiring(unittest.TestCase):
                 {"player_id": "RB8", "importance": imp("starter soon", 4), "bid": {"suggested": 4}},
                 {"player_id": "WR40", "importance": imp(), "bid": {"suggested": 7}},
                 {"player_id": "RB29", "importance": imp(), "bid": {"suggested": 9}}]
-        with mock.patch.object(waivers, "go_big_history", return_value=({(2026, "RB8"): 3}, history_prices)):
-            out = waivers.go_big_rows(ctx, inp, cands, rows, faab, 12)
+        with mock.patch.object(waivers, "go_for_it_history", return_value=({(2026, "RB8"): 3}, history_prices)):
+            out = waivers.go_for_it_rows(ctx, inp, cands, rows, faab, 12)
         return out, {r["player_id"]: r for r in rows}
 
     def test_band_rows_and_the_bid_rule(self):
@@ -216,10 +216,10 @@ class Wiring(unittest.TestCase):
         self.assertEqual([g["player_id"] for g in out], ["RB5"])     # RB8 qualified before; WR40 is outside 36
         self.assertEqual((out[0]["bid"], out[0]["bid_text"]), (37, "Bid $37; $50 if others chase"))
         self.assertEqual((rows["RB5"]["bid"]["suggested"], rows["RB5"]["importance"]["suggested"]), (37, 37))
-        self.assertTrue(rows["RB5"]["go_big"])
+        self.assertTrue(rows["RB5"]["go_for_it"])
         for pid, was in (("RB8", 4), ("WR40", 7), ("RB29", 9)):       # every other bid unchanged
             self.assertEqual(rows[pid]["bid"]["suggested"], was, pid)
-            self.assertNotIn("go_big", rows[pid])
+            self.assertNotIn("go_for_it", rows[pid])
 
     def test_no_price_history_leaves_the_bid_alone(self):
         out, rows = self.run_rows({"RB": None, "WR/TE": None})
@@ -232,18 +232,18 @@ class Wiring(unittest.TestCase):
 
 
 class Suggestion(unittest.TestCase):
-    def test_the_claim_leads_with_go_big(self):
+    def test_the_claim_leads_with_go_for_it(self):
         step = {"order": 1, "fallback_of": None, "kind": "claim", "bid": 37, "gain_week": 3.1, "gain_ros": 2.0,
                 "likely": 6, "add": {"id": "RB5", "name": "Ollie Back", "pos": "RB"},
                 "drop": {"id": "D1", "name": "Dee Drop"}, "importance": {"class": "starter now"}}
         b = {"week": 14, "waivers": {"plan": {"steps": [step]}, "targets": [],
-                                     "go_big": [{"player_id": "RB5", "bid": 37, "why": "First starter's workload of his season",
+                                     "go_for_it": [{"player_id": "RB5", "bid": 37, "why": "First starter's workload of his season",
                                                  "rate": G.rate_text("RB")}]}}
         got = S.waivers_plan(b)
-        self.assertTrue(got[0]["text"].startswith("Go big on"), got[0]["text"])
+        self.assertTrue(got[0]["text"].startswith("Go for it on"), got[0]["text"])
         self.assertIn("$37", got[0]["text"])
         self.assertNotIn("likely winning bid", got[0]["why"])
-        b["waivers"]["go_big"] = []
+        b["waivers"]["go_for_it"] = []
         self.assertTrue(S.waivers_plan(b)[0]["text"].startswith("Claim"))
 
 

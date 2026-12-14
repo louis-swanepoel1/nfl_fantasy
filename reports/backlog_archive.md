@@ -432,3 +432,6 @@ Plan row as it stood before PR 68 merged (7 Dec 2026):
 | 5 | Wind: fill the 2026 history hole (no wind for 84 of 128 outdoor games since Week 5; rows carry 8 mph), then a route that reaches lead backs for the RB wind gap (starters about 3.1 points high, z −3.3) (§3 blend items) | Data, then model | S + M | Medium (measured gap) | Fill **done** 8 Dec (`claude/wind-fill-1208`, `reports/wind_fill.md`: 2022–25 complete, 8 recent 2026 games left, re-run `fill`). Next: repack, refit the wind and cold inputs, full check |
 
 | 10 | Floor or ceiling by the matchup: pick the lineup that maximises the chance to win, not the points (§3 "Floors in a start/sit call") | Decision | M | Medium | Queued |
+
+Superseded 14 Dec 2026 (renamed Go for it; owner):
+- [x] (superseded: renamed Go for it, owner 14 Dec; BACKLOG "Go for it built") Go big built (owner chose row + price + bids; `reports/go_big_build.md`, review approved). Follow-ups: a dropped player who was a starter while rostered is never flagged (stricter than the research; test the free-agent-only version); a shared FAAB cap across the band and the plan's claim; history rows miss the reserve list (1,751 rows; full check); no gamble sign can fire for a Week 2 claim; test stashing the heir before the injury.

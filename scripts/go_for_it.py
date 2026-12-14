@@ -1,4 +1,4 @@
-"""Go big: a free agent our model would start, the first time he qualifies this season (standard library).
+"""Go for it: a free agent our model would start, the first time he qualifies this season (standard library).
 
 Owner, 13 Dec 2026: "Every season, sometimes multiple times a season, a player not drafted becomes the guy
 to get. Massive faab is normally dumped on him ... This app should have suggested I go aggressively for
@@ -29,7 +29,7 @@ percentile is the suggested bid, the 90th "if several teams will chase", both ca
 Fewer than MIN_CLAIMS such claims: every claim at the group on a player our model rated a starter that
 week; still too few: no price (the row says so and the bid is left as it was).
 
-Bids (bid_value.go_big_bid): a Go big player who would start for me now (bid_value's "starter now" class)
+Bids (bid_value.go_for_it_bid): a Go for it player who would start for me now (bid_value's "starter now" class)
 and is worth something to my goals may bid up to the price to win; every other bid is unchanged.
 """
 from __future__ import annotations
@@ -232,7 +232,7 @@ def rate_text(pos: str) -> str:
 
 
 def bid_text(pr: dict | None, faab_left: float, bid: int | None, starts: bool, free: bool) -> tuple[str, int | None]:
-    """(words, chase) for the band. bid: his Best adds bid after the Go big rule (bid_value.go_big_bid), or
+    """(words, chase) for the band. bid: his Best adds bid after the Go for it rule (bid_value.go_for_it_bid), or
     None when he doesn't start for me now or isn't worth a bid to my goals. Each number appears once."""
     if free:
         return "Free to add now", None
@@ -272,13 +272,13 @@ def basis_text(pr: dict | None, pos: str, shown: str = "") -> str | None:
 def find(free_agents: list[dict], week_values: list[tuple], counts: dict[str, float],
          earlier: dict[tuple, int], season: int, prices: dict[str, dict | None], faab_left: float,
          targets: dict[str, dict] | None = None, bid_of=None) -> list[dict]:
-    """This week's Go big rows, RBs first.
+    """This week's Go for it rows, RBs first.
     free_agents: [{"player_id", "name", "pos", "team", "games", "mates", "spikes", "availability"}] (RB/WR/TE
     free agents; anything else is ignored); week_values: [(pid, pos, value)] for every player this week (the
     cut is among all players, rostered or not); earlier: first_weeks of this season's earlier weeks; prices:
     {group: price()}; targets: {pid: his Best adds row} (whether he starts for me now, and the drop);
-    bid_of(pid, price to win) -> his Best adds bid after the Go big rule, or None (waivers.go_big_rows: it
-    applies bid_value.go_big_bid to his row). Without bid_of, a starter-now row bids the capped price."""
+    bid_of(pid, price to win) -> his Best adds bid after the Go for it rule, or None (waivers.go_for_it_rows: it
+    applies bid_value.go_for_it_bid to his row). Without bid_of, a starter-now row bids the capped price."""
     rk = ranks(week_values, counts)
     out = []
     for fa in free_agents:

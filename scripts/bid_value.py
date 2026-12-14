@@ -375,12 +375,12 @@ def suggest_bid(value: float, market: dict, faab_left: float, cls: str, need: bo
         + (f" · winning may take ${target:.0f}" if capped else ""))
 
 
-GO_BIG_HOW = "go big: this league's price to win"
+GO_FOR_IT_HOW = "go for it: this league's price to win"
 
 
-def go_big_bid(imp: dict | None, price_bid: int | None, faab_left: float) -> dict | None:
-    """The importance block with its bid raised to the price to win (scripts/go_big.py; owner, 13 Dec 2026:
-    "a price to win, and bids allowed to reach that price"), or None when nothing changes. Only a Go big
+def go_for_it_bid(imp: dict | None, price_bid: int | None, faab_left: float) -> dict | None:
+    """The importance block with its bid raised to the price to win (scripts/go_for_it.py; owner, 13 Dec 2026:
+    "a price to win, and bids allowed to reach that price"), or None when nothing changes. Only a Go for it
     player who starts for me now ("starter now") and is worth $1+ to my goals (value_dollars: the week
     weights already carry a playoff or eliminated state, so a team with nothing left to play for keeps its
     $0) is raised; never above my FAAB, never lowered. Every other bid stays as suggest_bid set it."""
@@ -392,9 +392,9 @@ def go_big_bid(imp: dict | None, price_bid: int | None, faab_left: float) -> dic
     if target <= (imp.get("suggested") or 0):
         return None
     import re
-    why = re.sub(r"bid \$\d+( \([^)]*\))?( · winning may take \$\d+)?", f"bid ${target} ({GO_BIG_HOW})",
+    why = re.sub(r"bid \$\d+( \([^)]*\))?( · winning may take \$\d+)?", f"bid ${target} ({GO_FOR_IT_HOW})",
                  imp.get("why") or "", count=1)
-    return {**imp, "suggested": target, "verdict": "go big", "why": why, "go_big": True}
+    return {**imp, "suggested": target, "verdict": "go for it", "why": why, "go_for_it": True}
 
 
 def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[str], current: int,
