@@ -391,6 +391,11 @@ table.league.keep td.lt { white-space: normal; overflow-wrap: anywhere; }
 .sources { font-size: var(--fs-s); color: var(--muted); margin: 6px 0 0; padding-left: 18px; }
 .item { padding: var(--s3) 0; border-top: 1px solid var(--line); line-height: 1.45; }
 .item > .meta, .item > div { margin-top: 2px; }
+.cc-item > summary { display: block; min-height: 44px; box-sizing: border-box; padding: 2px 0; cursor: pointer; overflow-wrap: anywhere; }
+.cc-item > summary::after { content: " ▾"; color: var(--accent); font-size: 11px; }
+.cc-item[open] > summary::after { content: " ▴"; }
+.cc-item > .cc-body { padding-bottom: var(--s2); }
+.cn { color: var(--muted); }
 .item:first-child { border-top: 0; }
 
 /* ---- Suggestions (board.suggestions): up to 3 per view, all showing; only where the view's decision
@@ -1448,6 +1453,7 @@ function renderWeek(b) {
     // No auto-sub numbers on the row (owner, 5 Dec 2026: "How can you add two scores to determine the outcome? Two
     // different players. Remove the numbers of the auto sub."): the chip names his sub, nothing more.
     const slotLine = "";
+    if (p.caller_note && !done) chips.push(chip("New play caller", "acc"));
     if (kind === "start" && closeTo[p.id]) chips.push(chip("Close call", "warn"));
     // The close-call chip compares expected points. A player in doubt's row shows his healthy number, so his
     // chip says which points it compares ("-0.8 exp vs J. Daniels"; the slot gives way to keep it on one line).
@@ -1502,6 +1508,38 @@ function renderWeek(b) {
     <div class="qc-rows">${qcs.map(c => `<div class="item"><b>${esc(c.team)}</b>: ${qbLine(c)}
       ${(c.mine || []).length ? `<div class="meta">Your players: ${c.mine.map(m => esc(m.name)).join(", ")}</div>` : ""}
       ${qbDef(c)}</div>`).join("")}</div></section>` : "";
+  // New play caller (board.caller_changes, scripts/caller_changes.py; owner, 14 Dec 2026: "Alert + dated record"):
+  // display only, no number moves. Same rule as the QB alert: a team shows when one of this board's players or a
+  // listed free agent is on it; the rest fold into one line. Once the team's game has kicked off (the clock, or a
+  // player of its on this board flagged live/final) the alert goes.
+  // The team's kickoff on the clock counts even when it was before the build: these rows carry no lock flag, so
+  // gameState's "the build said it was still to come" rule would keep a free-agent-only team's alert all game.
+  const ccKicked = (ko, team) => { const s = stateAt(ko ? Date.parse(ko) : CLOCK.kick[team], nowMs()); return s === "live" || s === "final"; };
+  const ccDone = c => c.played || ccKicked(c.kickoff_utc, c.team) || players.some(x => x.team === c.team && playedP(x));
+  const ccAll = (b.caller_changes || []).filter(c => c && c.team && c.text && !ccDone(c));
+  const ccTouch = c => (c.mine || []).length || (c.free_agents || []).length;
+  const ccShow = ccAll.filter(ccTouch), ccRest = ccAll.filter(c => !ccTouch(c));
+  const ccPct = v => isNum(v) ? Math.round(v * 100) + "%" : "–";
+  const ccItem = c => {
+    const sh = (c.shares || []).slice(0, 4);
+    const tbl = sh.length ? `<table class="mini"><tr><th>Target share</th><th class="num">Before</th><th class="num">Since</th></tr>${sh.map(r =>
+      `<tr><td>${esc(r.name)}</td><td class="num">${ccPct(r.before)}</td><td class="num">${ccPct(r.after)}</td></tr>`).join("")}</table>`
+      : `<div class="meta">${c.games ? "No target shares to compare yet." : "No game under him yet, so no shares to compare."}</div>`;
+    const who = (c.mine || []).length ? `<div class="meta">Your players: ${c.mine.map(m => esc(m.name)).join(", ")}</div>` : "";
+    const fa = (c.free_agents || []).length ? `<div class="meta">Free agents: ${c.free_agents.map(m => esc(m.name)).join(", ")}</div>` : "";
+    const out = (c.teammate_out_text || []).map(t => `<div class="meta">${esc(t)}</div>`).join("");
+    const g = c.games ? `${c.games} game${c.games > 1 ? "s" : ""} under him` : "first game this week";
+    // Two different men (a new play caller and a new head coach): each role names its own change.
+    const ch = (c.changes || []).filter(x => x && x.old && x.new);
+    const what = ch.length > 1 && c.role !== "head coach and play caller"
+      ? ch.map(x => `${esc(x.role)} ${esc(x.old)} → <b>${esc(x.new)}</b>`).join("; ") : `${esc(c.old)} → <b>${esc(c.new)}</b>`;
+    return `<details class="item cc-item"><summary><b>${esc(c.team)}</b>: new ${esc(c.role)}, ${what}<span class="meta"> · ${g}</span></summary>
+      <div class="cc-body">${tbl}${out}${who}${fa}<div class="meta">${esc(c.history || "")}</div>
+      <div class="meta">Display only: our numbers don't change.${c.fetched_at ? ` Play-caller list as of ${when(c.fetched_at)} SAST.` : ""}</div></div></details>`;
+  };
+  note("Lineup", "<b>New play caller</b>: a team whose coming game lists a different offensive play caller or head coach than its first game did, with five or fewer games under him. It shows when your roster or a free agent is on the team. It is a heads-up only: roles can shift, but our numbers don't move for it. The table shows each receiver's share of the team's targets before and since the change. The list is a free public one and can lag a few days.");
+  const ccAlert = ccAll.length ? `<section class="card" id="caller-changes"><div class="ch"><h2>New play caller</h2><span class="meta">${ccAll.length} team${ccAll.length > 1 ? "s" : ""}</span></div>
+    <div class="cc-rows">${ccShow.map(ccItem).join("")}${ccRest.length ? `<details class="plain cc-rest"><summary>${ccRest.length} other team${ccRest.length > 1 ? "s" : ""}</summary>${ccRest.map(ccItem).join("")}</details>` : ""}</div></section>` : "";
   const compare = `<section class="card" id="compare"><div class="ch"><h2>Your lineup</h2>
       <span class="meta">${nClose ? `${nClose} close call${nClose > 1 ? "s" : ""}` : ""}</span></div>
     <div class="list cmp">
@@ -1540,7 +1578,7 @@ function renderWeek(b) {
   const tbd = (bracketNow(b) || {}).state === "tbd" && !(b.matchup && b.matchup.win_prob != null) ? noGameCard(b) : "";
   // The season over: the card says no game is left, so no Coming weeks line says it again.
   document.getElementById("week").innerHTML = noGameWeek(b) ? noGameCard(b) + (bracketNow(b).state === "out" ? "" : ahead)
-    : tbd + matchupHero(b.matchup, b.team, b.week, b) + compare + qbAlert + swapCard + ahead;
+    : tbd + matchupHero(b.matchup, b.team, b.week, b) + compare + qbAlert + ccAlert + swapCard + ahead;
 }
 
 // The game line as one tile (owner, 4 Dec 2026: "plus and minus for over/under is confusing"): his team's implied
@@ -1590,6 +1628,7 @@ function playerDetail(p) {
   // The chance and the listing are the line above, so their two flags aren't said again.
   const flags = done ? [] : (p.flags || []).filter(f => noSleeper(f.text) && f.code !== "p_play" && f.code !== "injury");
   return `${head}
+    ${done || !p.caller_note ? "" : `<div class="meta cn">${esc(p.caller_note)}</div>`}
     ${done ? "" : wwLines(p)}${tiles.length ? `<div class="tiles${tiles.length === 3 ? " t3" : tiles.length === 2 ? " t2" : ""}">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>` : ""}
     ${rangeBar(rangeOf(p), Math.max(1, +(rangeOf(p)?.p90) || 1) * 1.05)}
     ${done ? "" : adjLine(p) + qbMatchup(p.qb_matchup) + defCard(p.def_card)}
@@ -2141,12 +2180,14 @@ function addsCard(w) {
     ${goForItBand(w)}${rows.length ? `<div class="list">${body}</div>` : `<p class="empty">No free agent beats your roster by enough this week.</p>`}</section>`;
 }
 
+// The New play caller note on a gamble row goes once his team's game has kicked off (by the clock, as the alert).
+const spikeCaller = x => { if (!x.caller_note) return false; const s = stateAt(x.kickoff_utc ? Date.parse(x.kickoff_utc) : CLOCK.kick[x.team], nowMs()); return s !== "live" && s !== "final"; };
 const spikeRow = x => `
     <details class="row noslot" data-pid="${esc(x.player_id)}"><summary>
-      <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${x.is_target ? chip("Top add", "acc") : ""}${retChip(x)}${keepChip(x.keeper)}</span>
+      <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${x.is_target ? chip("Top add", "acc") : ""}${retChip(x)}${keepChip(x.keeper)}${spikeCaller(x) ? chip("New play caller", "acc") : ""}</span>
         <span class="meta">${esc(x.team || "")}</span></span>
       <span class="pts"><span class="chev"></span></span></summary>
-      <div class="rowbody">${x.why ? `<div class="meta spwhy">${esc(x.why)}</div>` : ""}
+      <div class="rowbody">${x.why ? `<div class="meta spwhy">${esc(x.why)}</div>` : ""}${spikeCaller(x) ? `<div class="meta cn">${esc(x.caller_note)}</div>` : ""}
         <div class="meta spsigns">${(x.codes || []).length} sign${(x.codes || []).length === 1 ? "" : "s"} · ${isNum(x.rate) ? `${esc(x.rate_label || "hit")} ${Math.round(x.rate * 100)}%` : "market buzz"}</div>
         <ul class="tt-why">${(x.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul>
         ${x.history ? `<div class="meta" style="margin-top:4px">${esc(x.history)}</div>` : ""}

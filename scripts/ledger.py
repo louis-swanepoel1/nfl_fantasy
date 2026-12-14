@@ -294,6 +294,19 @@ def update_signals(sig: dict, ledger_dir: Path, now: datetime | None = None) -> 
             seen.sort(key=lambda e: (e[1] or "", e[2] or ""))
         rec.setdefault("news_text_polled", {}).update(nt.get("polled") or {})
         rec["news_text_rules"] = nt.get("rules")
+    cl = sig.get("callers")
+    if cl and cl.get("rows"):
+        # The play-caller list (caller_changes.record), a dated copy (owner, 14 Dec 2026: "Alert + dated record";
+        # reports/caller_changes_build.md). A copy is kept when its rows differ from the last one kept; an
+        # unchanged fetch only moves `last_fetched_at`. `first_seen` is when a build first carried these rows.
+        book = rec.setdefault("callers", [])
+        at = cl.get("fetched_at") or stamp
+        if book and book[-1].get("rows") == cl["rows"]:
+            book[-1]["last_fetched_at"] = max(book[-1].get("last_fetched_at") or "", at)
+        else:
+            book.append({"first_seen": stamp, "fetched_at": at, "last_fetched_at": at,
+                         "source_updated_at": cl.get("source_updated_at"), "season": cl.get("season"),
+                         "cols": cl.get("cols"), "rows": cl["rows"]})
     rec["updates"] = rec.get("updates", 0) + 1
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(rec, separators=(",", ":"), sort_keys=True))
@@ -405,7 +418,8 @@ def main() -> None:
             srec = update_signals(sig, Path(sys.argv[3]))
             print(f"signals: {len(srec['ecr'])} ECR scrapes, {len(srec['trending'])} trending snapshots, "
                   f"news for {len(srec.get('news') or {})} players, "
-                  f"written news for {len(srec.get('news_text') or {})}")
+                  f"written news for {len(srec.get('news_text') or {})}, "
+                  f"{len(srec.get('callers') or [])} play-caller list copies")
     frozen = sum(1 for e in rec["players"].values() if e.get("frozen"))
     lg = rec.get("league") or {}
     size = path_for(Path(sys.argv[3]), rec["season"], rec["week"]).stat().st_size
