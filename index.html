@@ -1036,7 +1036,7 @@ function render(b, meta = {}) {
   safely("This week", () => renderWeek(b));
   safely("Waivers", () => renderWaivers(b.waivers, b));
   safely("Wrap", () => renderWrap(b.wrap, b));
-  safely("League", () => renderLeague(b.league_odds));
+  safely("League", () => renderLeague(b.league_odds, b));
   safely("Keepers", () => renderKeepers(b.keepers, !!b.trades));
   safely("Draft board", () => renderDraft(b.draft));
   safely("Coming weeks", () => { futureState.P = Object.fromEntries((b.players || []).map(p => [p.id, p])); renderComing(b.coming, b.byes, b.future); });
@@ -2701,9 +2701,9 @@ function wrapBody(w, b) {
 // ---- League ------------------------------------------------------------
 // Keepers have their own view under More (owner, 4 Dec 2026: "Make a tab for it in more and keep keepers
 // off the other tabs"): League is the odds and the path only.
-function renderLeague(L) {
+function renderLeague(L, b) {
   const el = document.getElementById("league");
-  const odds = L && L.teams && L.teams.length ? leagueOdds(L) : "";
+  const odds = L && L.teams && L.teams.length ? leagueOdds(L, b) : "";
   if (!odds) {
     el.dataset.off = "1"; el.innerHTML = "";
     document.querySelector('[data-go="league"]').hidden = true;
@@ -2848,7 +2848,7 @@ function bracketWeekLine(me, sw) {
   const lose = l < 0.005 ? "lose and your title chance is gone" : `lose and it is ${oddsWords(l)}`;
   return `${win}; ${lose}.`;
 }
-function bracketOdds(L) {
+function bracketOdds(L, b) {
   const p0 = x => x == null ? "–" : x >= 0.995 && x < 1 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%";
   const w1 = x => x == null ? "?" : x % 1 ? x.toFixed(1) : String(x);
   const me = L.teams.find(x => x.me);
@@ -2860,14 +2860,14 @@ function bracketOdds(L) {
     return xs.length ? `<h3>${label}</h3><table class="mini league" data-bracket="${kind}"><tr><th>Team</th><th>${head}</th></tr>${xs.map(x => row(x, key)).join("")}</table>` : "";
   };
   const out = L.teams.filter(x => !x.bracket);
-  const sentence = bracketWeekLine(me, wk);
+  const sentence = wk && oddsWeekState(b, wk.week) === "over" ? "" : bracketWeekLine(me, wk);   // a game that is over has no "win and ..."
   const tiles = !me || !me.bracket ? "" : `<div class="tiles" style="grid-template-columns:minmax(0,1fr)"><div class="tile"><b>${me.bracket === "winners" ? p0(me.title_prob) : p0(me.last_prob)}</b><span>${me.bracket === "winners" ? "Chance to win the title" : "Chance to finish last"}</span></div></div>`;
   const settled = me && !me.bracket ? `<div class="flag info" style="margin-top:0">Your season's goals are settled: neither the title nor last place is in play.</div>` : "";
   // This week's game is already the card's line (in words); the fold holds the weeks after it.
-  const swing = (L.playoff_swing || []).filter(x => x.p_play && !(sentence && wk && x.week === wk.week)).map(x => {
+  const swing = (L.playoff_swing || []).filter(x => x.p_play && !(sentence && wk && x.week === wk.week) && oddsWeekState(b, x.week) !== "over").map(x => {
     const key = me && me.bracket === "losers" ? "last" : "title", what = key === "last" ? "last place" : "the title";
     return `<div class="item"><div class="ch" style="margin:0"><b>Week ${esc(x.week)}${x.opponent_name ? " vs " + esc(x.opponent_name) : ""}</b><span class="meta" style="white-space:nowrap">${p0(x.win_prob)} to win</span></div>
-      <div class="meta">${p0(x.p_play)} you play · ${what} ${p0(x[key + "_if_win"])} with a win, ${p0(x[key + "_if_lose"])} with a loss</div></div>`;
+      <div class="meta">${oddsUnder(oddsWeekState(b, x.week)) ? ODDS_UNDER : ""}${p0(x.p_play)} you play · ${what} ${p0(x[key + "_if_win"])} with a win, ${p0(x[key + "_if_lose"])} with a loss</div></div>`;
   }).join("");
   note("League odds", `The playoff weeks (${esc(L.playoff_week_start)}–${esc(L.last_week ?? 17)}): seeding is fixed, so there are no playoff or bye odds. From ${(L.n || 0).toLocaleString()} simulated runs of both brackets: games already played stand, the rest are drawn from each team's best lineup. In the toilet bowl the lower score moves on, and the loser of the final finishes last. Title odds are for the playoff bracket, last-place odds for the toilet bowl.`);
   return `<section class="card" id="bracket-odds"><div class="ch"><h2>${me && me.bracket === "losers" ? "Last place" : me && me.bracket === "winners" ? "Title odds" : "League"}</h2>${me ? `<span class="meta">${me.bracket === "winners" ? "in the playoffs" : me.bracket === "losers" ? "in the toilet bowl" : "out of both"}</span>` : ""}</div>
@@ -2877,18 +2877,24 @@ function bracketOdds(L) {
       ${out.length ? `<h3>Out of both</h3><table class="mini league" data-bracket="out"><tr><th>Team</th><th></th></tr>${out.map(x => `<tr class="${x.me ? "me" : ""}"><td class="lt"><span class="rkn">${esc(x.rank_now)}</span> ${esc(x.team)}</td><td class="num"></td></tr>`).join("")}</table>` : ""}</details></section>
     ${swing ? fold("Each week on its own", "if you win or lose it, the rest open", swing) : ""}`;
 }
-function leagueOdds(L) {
-  if (L.bracket) return bracketOdds(L);
+// A week's row in "Each week on its own" by the page's one clock (owner, 14 Dec 2026: a game that has kicked off is
+// never shown as to come): this week's matchup state (matchStates: the build's word, moved on by the clock). "over":
+// the row is dropped (the hero has the result); "live"/"decided": it says under way, odds as of the last update.
+const oddsWeekState = (b, w) => b && isNum(w) && w === b.week ? matchStates(b).now : "projected";
+const oddsUnder = st => st === "live" || st === "decided";
+const ODDS_UNDER = "Under way: odds at the last update · ";
+function leagueOdds(L, b) {
+  if (L.bracket) return bracketOdds(L, b);
   const p0 = x => x == null ? "–" : x >= 0.995 && x < 1 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%";
   const w1 = x => x == null ? "?" : x % 1 ? x.toFixed(1) : String(x);
   const me = L.teams.find(x => x.me);
   const rows = L.teams.map(x => `<tr class="${x.me ? "me" : ""}"><td class="lt"><span class="rkn">${esc(x.rank_now)}</span> ${esc(x.team)}
       <div class="meta">${w1(x.wins_now)}–${w1(x.losses_now)} · ${Math.round(x.points_for_now ?? 0)} pts</div></td>
       <td class="num">${n1(x.wins)}</td><td class="num">${p0(x.playoff_prob)}</td><td class="num">${p0(x.bye_prob)}</td><td class="num">${p0(x.title_prob)}</td><td class="num">${p0(x.last_prob)}</td></tr>`).join("");
-  const swing = (L.swing || []).map(s => {
+  const swing = (L.swing || []).filter(s => oddsWeekState(b, s.week) !== "over").map(s => {
     const d = s.playoff_if_win != null && s.playoff_if_lose != null ? s.playoff_if_win - s.playoff_if_lose : null;
     return `<div class="item"><div class="ch" style="margin:0"><b>Week ${esc(s.week)} vs ${esc(s.opponent_name || "Roster " + s.opponent)}</b><span class="meta" style="white-space:nowrap">${p0(s.win_prob)} to win</span></div>
-      <div class="meta">Playoffs ${p0(s.playoff_if_win)} with a win, ${p0(s.playoff_if_lose)} with a loss${d != null ? ` (swing ${Math.round(d * 100)} pts)` : ""} · title ${p0(s.title_if_win)} / ${p0(s.title_if_lose)}${s.last_if_win != null ? ` · last ${p0(s.last_if_win)} / ${p0(s.last_if_lose)}` : ""}</div></div>`;
+      <div class="meta">${oddsUnder(oddsWeekState(b, s.week)) ? ODDS_UNDER : ""}Playoffs ${p0(s.playoff_if_win)} with a win, ${p0(s.playoff_if_lose)} with a loss${d != null ? ` (swing ${Math.round(d * 100)} pts)` : ""} · title ${p0(s.title_if_win)} / ${p0(s.title_if_lose)}${s.last_if_win != null ? ` · last ${p0(s.last_if_win)} / ${p0(s.last_if_lose)}` : ""}</div></div>`;
   }).join("");
   const bt = L.backtest;
   const skill = bt && bt.skill_all_weeks ? ` Tested on 2023–2025, scoring each week's odds on how the season ended: ${["playoff", "bye", "title"].map(k => `${k} odds ${bt.skill_all_weeks[k] > 0 ? "+" : ""}${Math.round(bt.skill_all_weeks[k] * 100)}%`).join(", ")} better (Brier) than naive odds.` : "";

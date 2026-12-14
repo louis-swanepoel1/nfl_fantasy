@@ -1017,6 +1017,48 @@ class Page(unittest.TestCase):
         b["suggestions"] = real
         self.render(b, "suggestions (computed)", {"views": [["league", ["Playoff odds"]]]})
 
+    def odds_week_board(self, kick_h: float, state: str | None = None) -> dict:
+        """The fixture board 6 hours after its build, with "Each week on its own" rows for this week and next; every game
+        of the week kicks off kick_h hours from now (negative: before now); state: the build's matchup_state."""
+        b = build_board(fixtures.inputs())
+        now = datetime.now(timezone.utc)
+        z = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        b["generated_at"] = z(now - timedelta(hours=6))
+        b["clock"] = {**b["clock"], "built": b["generated_at"],
+                      "kickoffs": {t: z(now + timedelta(hours=kick_h)) for t in b["clock"]["kickoffs"]}}
+        b["matchup"] = {"opponent": "Roster Two", "win_prob": 0.58, "my_mean": 110.0, "their_mean": 104.0, "my_p10": 90.0,
+                        "my_p90": 130.0, "their_p10": 85.0, "their_p90": 125.0, **({"matchup_state": state} if state else {})}
+        w = b["week"]
+        b["league_odds"] = {"week": w, "playoff_teams": 6, "playoff_week_start": 15, "n": 1000, "teams": [
+            {"roster_id": i, "team": f"Team {i}", "me": i == b["team"]["roster_id"], "rank_now": i, "wins_now": 12 - i,
+             "losses_now": i, "playoff_prob": 0.3, "bye_prob": 0.0, "title_prob": 0.06, "wins": 12.6} for i in range(1, 13)],
+            "swing": [{"week": w, "opponent": 2, "opponent_name": "Roster Two", "win_prob": 0.58, "playoff_if_win": 0.57, "playoff_if_lose": 0.09},
+                      {"week": w + 1, "opponent": 3, "opponent_name": "Roster Three", "win_prob": 0.51, "playoff_if_win": 0.6, "playoff_if_lose": 0.2}]}
+        b.pop("suggestions", None)
+        return b
+
+    def test_each_week_on_its_own_follows_the_clock(self):
+        """Owner, 14 Dec 2026 ("These matchups have passed already ... It must be perfect site-wide"): League's "Each week
+        on its own" never shows this week's game as to come. Over by the page's clock (its last game ended after the build):
+        the row is gone; under way: it says so; to come: as before. Break: the clock ignored, each case fails."""
+        w = build_board(fixtures.inputs())["week"]
+        over, live, ahead = self.odds_week_board(-5), self.odds_week_board(30, "live"), self.odds_week_board(30)
+        self.render(over, "odds week over", {"views": [["league", ["Playoff odds"]]],
+                                            "text": {"#league": [f"Week {w + 1} vs Roster Three"]},
+                                            "notext": {"#league": [f"Week {w} vs Roster Two"]}})
+        self.render(live, "odds week under way", {"views": [["league", ["Playoff odds"]]],
+                                                  "text": {"#league": [f"Week {w} vs Roster Two", "Under way: odds at the last update"]}})
+        self.render(ahead, "odds week to come", {"views": [["league", ["Playoff odds"]]],
+                                                 "text": {"#league": [f"Week {w} vs Roster Two"]}, "notext": {"#league": ["Under way"]}})
+        brk = lambda h: h.replace('const oddsWeekState = (b, w) => b && isNum(w) && w === b.week ? matchStates(b).now : "projected";',
+                                  'const oddsWeekState = (b, w) => "projected";', 1)
+        out = self.run_smoke(over, "odds week over (clock ignored)", {"views": [["league", ["Playoff odds"]]]}, page=brk)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("which is over", out.stderr + out.stdout)
+        out = self.run_smoke(live, "odds week under way (clock ignored)", {"views": [["league", ["Playoff odds"]]]}, page=brk)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("under way but its row doesn't say so", out.stderr + out.stdout)
+
     def test_auto_sub_board(self):
         """A league with Sleeper's AutoSubs and a questionable starter: the card is "Auto-subs",
         names his sub and says how many are used (model._auto_subs)."""

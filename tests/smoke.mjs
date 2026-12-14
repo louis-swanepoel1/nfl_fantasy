@@ -687,6 +687,15 @@ try {
         if (NOW.bracket === "losers" && NOW.stakes !== "place" && !/loser/.test(lab || "")) fail.push(`${scheme}/week: a toilet-bowl label doesn't say the loser moves on`);
       }
       if (view === "week" && NOW && NOW.state === "tbd" && !(await page.$("#week #no-game"))) fail.push(`${scheme}/week: a game that isn't set yet has no card saying so`);
+      // "Each week on its own" follows the page's one clock (owner, 14 Dec 2026): this week's row is gone once the week is
+      // over, and says it is under way while it is (its odds are as of the last update, never "to come").
+      if (view === "league" && board.league_odds && isNum0(board.week)) {
+        const st = await page.evaluate(b => matchStates(b).now, board);
+        const rows = await page.$$eval("#league details.fold .item", els => els.map(e => e.textContent.replace(/\s+/g, " ").trim()));
+        const mine = rows.filter(t => t.startsWith(`Week ${board.week} `));
+        if (st === "over" && mine.length) fail.push(`${scheme}/league: Each week on its own shows Week ${board.week}, which is over ("${mine[0].slice(0, 60)}")`);
+        if ((st === "live" || st === "decided") && mine.some(t => !t.includes("Under way"))) fail.push(`${scheme}/league: Week ${board.week} is under way but its row doesn't say so ("${mine[0].slice(0, 60)}")`);
+      }
       if (view === "league" && INBRACKET) {
         if (!(await page.$("#league #bracket-odds"))) fail.push(`${scheme}/league: no bracket odds card in the playoff weeks`);
         const heads = await page.$$eval("#league table.league th", els => els.map(e => e.textContent.trim()));
@@ -696,7 +705,9 @@ try {
         if (MY_ODDS && MY_ODDS.bracket === "losers" && !/Last place/.test(txt)) fail.push(`${scheme}/league: a toilet-bowl team's last-place odds aren't shown`);
         if (MY_ODDS && MY_ODDS.bracket) {
           const sw = (board.league_odds.playoff_swing || []).find(x => x.week === board.league_odds.week);
-          if (sw && sw.p_play && !(await page.$("#league #week-line"))) fail.push(`${scheme}/league: this week's win/lose line from playoff_swing is missing`);
+          const over = await page.evaluate(b => matchStates(b).now === "over", board);   // a game that is over has no win/lose line
+          if (sw && sw.p_play && !over && !(await page.$("#league #week-line"))) fail.push(`${scheme}/league: this week's win/lose line from playoff_swing is missing`);
+          if (over && (await page.$("#league #week-line"))) fail.push(`${scheme}/league: a win/lose line for Week ${board.week}, which is over`);
         }
         for (const t of board.league_odds.teams || []) if (t.bracket && !txt.includes(String(t.team).slice(0, 12))) { fail.push(`${scheme}/league: the bracket list is missing ${t.team}`); break; }
         // Never the same fact twice on one screen: the card's odds tile, its week line and its "settled" note are not
