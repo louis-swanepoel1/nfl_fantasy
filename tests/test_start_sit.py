@@ -374,9 +374,6 @@ class SoftFailure(unittest.TestCase):
         self.assertIn("lineup", b)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class GameAndPlayerContext(unittest.TestCase):
     """Owner, 14 Dec 2026: the halves show the game's script, total, team points and weather, and the player's
@@ -449,3 +446,26 @@ class GameAndPlayerContext(unittest.TestCase):
     def test_size(self):
         n = len(json.dumps(self.board["start_sit"], separators=(",", ":")))
         self.assertLess(n, 400_000)
+
+    def test_spread_sign_from_the_schedule(self):
+        # The fixture's week: AAA at home with spread_line 8 (home favoured), CCC at home with -3 (home underdog).
+        g = self.board["start_sit"]["g"]
+        self.assertEqual((g["AAA"]["spr"], g["BBB"]["spr"]), (8.0, -8.0))
+        self.assertEqual((g["CCC"]["spr"], g["DDD"]["spr"]), (-3.0, 3.0))
+        self.assertEqual((g["AAA"]["imp"], g["BBB"]["imp"]), (28.0, 20.0))
+
+    def test_schedule_wind_without_temperature_shows_no_temperature(self):
+        class Cur:
+            def lines(self, team, wk):
+                return None, None, False
+        ctx = type("C", (), {"cur": Cur()})()
+        sg = {"home_team": "CCC", "away_team": "DDD", "roof": "outdoors", "wind": "11", "temp": "",
+              "gameday": "2026-10-11", "gametime": "13:00"}
+        out = SS._team_context(ctx, None, 5, "CCC", {}, {"CCC": sg}, None)
+        self.assertEqual(out["wx"], {"w": 11})                         # not the 55F stand-in
+        sg["temp"] = "38"
+        self.assertEqual(SS._team_context(ctx, None, 5, "CCC", {}, {"CCC": sg}, None)["wx"], {"w": 11, "f": 38})
+
+
+if __name__ == "__main__":
+    unittest.main()

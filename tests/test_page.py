@@ -235,7 +235,7 @@ def start_sit_block(week: int) -> dict:
         "g": {"AAA": {"op": "BBB", "ko": "2099-10-11T17:00:00Z", "spr": 6.5, "tot": 48.5, "imp": 27.5, "wx": {"f": 54, "w": 12, "r": 1.2}},
               "BBB": {"op": "@AAA", "ko": "2099-10-11T17:00:00Z", "spr": -6.5, "tot": 48.5, "imp": 21.0, "wx": {"f": 54, "w": 12, "r": 1.2}},
               "CCC": {"op": "DDD", "ko": "2020-10-11T17:00:00Z", "spr": 3.0, "tot": 41.5, "imp": 22.3, "wx": {"rf": "dome"}},
-              "DDD": {"op": "@CCC", "ko": "2020-10-11T17:00:00Z", "spr": -3.0, "tot": 41.5, "imp": 19.3, "wx": {"rf": "dome"}}},
+              "DDD": {"op": "@CCC", "ko": "2020-10-11T17:00:00Z", "spr": -3.0, "tot": 41.5, "imp": 19.3, "wx": {"w": 9, "r": 0.4}}},
         "rows": [
             R("1", "Amon-Ra St. Brown", "WR", "AAA", 14.2, h=14.2, pp=1, r=[6.1, 13.8, 24.0], sh=0.27, s4=0.31, sn=0.88, l3=17.7),
             R("2", "José Ramírez", "WR", "BBB", 11.4, d=1, pp=0.7, st="Questionable", bp="Hamstring", r=[0, 9, 20], sh=0.19, s4=0.22, sn=0.74),
@@ -272,7 +272,7 @@ SS_PAIRS = [
     {"a": "12", "b": "1", "win": "b", "notes": ["Doubt Dan is Doubtful"]},
     {"a": "12", "b": "4", "win": "a", "notes": ["Out Man is ruled out"]},
     {"a": "13", "b": "1", "win": None, "notes": ["Cut Carl isn't on a team"], "aNotText": ["Bye week"]},
-    {"a": "8", "b": "9", "win": "a", "notes": ["Both games have started"], "aText": ["12.3 so far", "Final", "Dome", "Favoured by 3.0"], "bText": ["20.5 so far", "Underdog by 3.0"], "aNotText": ["2020", "SAST"]},
+    {"a": "8", "b": "9", "win": "a", "notes": ["Both games have started"], "aText": ["12.3 so far", "Final", "Dome", "Favoured by 3.0"], "bText": ["20.5 so far", "Underdog by 3.0", "Wind 9 mph", "Rain 0.4 mm"], "aNotText": ["2020", "SAST"], "bNotText": ["°F", "NaN", "Snow"]},
 ]
 SS_EXPECT = {"startSit": {"pairs": SS_PAIRS}}
 

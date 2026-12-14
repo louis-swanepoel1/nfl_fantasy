@@ -138,9 +138,17 @@ def _team_context(ctx, inp, wk: int, team: str, g: dict, sched: dict, now) -> di
             if roof in ("dome", "closed"):
                 out["wx"] = {"rf": roof}
             else:
+                import game_wx as WX
                 wx = F.game_weather(sg, True, now)
                 if not wx.get("wind_missing") and wx.get("wind") is not None:
-                    w = {"w": round(float(wx["wind"])), "f": round(float(wx["temp_f"]))}
+                    # game_weather stands 55F in for a missing temperature: show f only when the source had one.
+                    src = wx.get("source") or ""
+                    tf = (F.num(sg.get("temp"), None) if src == "schedule"
+                          else (WX.pregame_forecast(sg) or {}).get("temp_f") if "before kickoff" in src
+                          else wx.get("temp_f"))
+                    w = {"w": round(float(wx["wind"]))}
+                    if tf is not None:
+                        w["f"] = round(float(wx["temp_f"]))
                     if (wx.get("rain_mm") or 0) >= 0.1:
                         w["r"] = round(float(wx["rain_mm"]), 1)
                     out["wx"] = w

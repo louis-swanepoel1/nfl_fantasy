@@ -2961,7 +2961,7 @@ function ssCtx(r) {
   if (isNum(g.tot) || isNum(g.imp)) o.ou = [isNum(g.tot) ? `O/U ${n1(g.tot)}` : "", isNum(g.imp) ? `team ${n1(g.imp)}` : ""].filter(Boolean).join(" · ");
   const w = g.wx;
   if (w && w.rf) o.wx = w.rf === "closed" ? "Roof closed" : "Dome";
-  else if (w && isNum(w.w)) { o.wx = `${Math.round(w.f)}°F, wind ${Math.round(w.w)} mph`; if (isNum(w.r)) o.rain = `${w.f <= 32 ? "Snow" : "Rain"} ${n1(w.r)} mm`; }
+  else if (w && isNum(w.w)) { o.wx = isNum(w.f) ? `${Math.round(w.f)}°F, wind ${Math.round(w.w)} mph` : `Wind ${Math.round(w.w)} mph`; if (isNum(w.r)) o.rain = `${isNum(w.f) && w.f <= 32 ? "Snow" : "Rain"} ${n1(w.r)} mm`; }
   if (isNum(r.sh)) o.tgt = `Targets ${ssPct(r.sh)}${isNum(r.s4) ? `, last 4 ${ssPct(r.s4)}` : ""}`;
   if (isNum(r.cs)) o.car = `Carries ${ssPct(r.cs)}`;
   if (isNum(r.sn)) o.snap = `Snaps ${ssPct(r.sn)}`;
