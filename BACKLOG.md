@@ -236,6 +236,11 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 - [ ] Rookie and young-player prospect value for the draft (off-season, owner 30 Nov: not now). Keepers are done above.
 - [ ] Draft functionality (off-season). **Owner, 30 Nov: "Wait with the draft. That is off season work. Not now."** Don't start until the season ends.
 
+### Start/Sit tab; Trades under More (owner, 14 Dec 2026)
+- **Owner:** "I want the trade tab to sit under 'more'. What I want as a main tab, is a start-sit tab where any two players can be selected and one is lit green to show you should start him."
+- **Today:** the bottom bar is This week, Waivers, Trades and Wrap; close calls only compare my bench with my starters.
+- [ ] Phase 1 (build, branch `claude/start-sit`): `board.start_sit`, every player we value this week with the lineup's own start/sit number, range, chance of playing, slots. Phase 2 (page): the tab, two pickers, the one to start in green; Trades moves under More.
+
 ### Season-changer pickups: big FAAB on an undrafted player (owner, 13 Dec 2026)
 - **Owner:** "Every season, sometimes multiple times a season, a player not drafted becomes the guy to get. Massive faab is normally dumped on him. You'll be able to see this in the league history. My questions: would our model be able to identify that player in future seasons? Whether or not he was successful is not the point (injuries could have occurred etc.). But these players are season changers and our app should pick them up. Players that come to mind this season all though they weren't maybe as good is ollie gordon as jacory croskey merrit. This app should have suggested I go aggressively for them."
 - **Today:** Waivers ranks by rest-of-season points over the drop and bids by worth to my lineup; gamble signals exist (snap jump, key teammate out or in doubt, new QB, trending), with no "go big" call.
