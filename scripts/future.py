@@ -194,6 +194,18 @@ def week_lineup(board: dict, w: int, slots: list[str], ctx: dict | None = None) 
                 s = wk_get(p.get("weeks_shown"), w)
                 c = s.get("pp") if isinstance(s, dict) and s.get("pp") else wk_get(p["ros"]["p_back"], w)
                 pool[-1]["chance"] = round(_num(c), 2)
+        elif not out:
+            # Priced by our model's chance of playing (a Questionable player next week, week_value.chance) with
+            # no absence reason: the row says so, as one in doubt does, so a number under his healthy one
+            # never shows without its chance (owner, 3 Dec 2026: "Show healthy number with asterisk").
+            s = wk_get(p.get("weeks_shown"), w)
+            pp = _num(s.get("pp")) if isinstance(s, dict) else None
+            st = (p.get("injury") or {}).get("status")
+            listed = bool(st) and not AV.is_healthy(st)
+            if pp is not None and 0 < pp < 1 and _num(s.get("h")) is not None and (listed or pp < 0.5):
+                from model import to_play
+                pool[-1].update(doubt=f"{st if listed else 'In doubt'}: {to_play(pp, w)}",
+                                healthy=round(float(s["h"]), 1), chance=round(pp, 2))
         sc = sched_cell(board.get("sched"), p.get("team"), p.get("pos"), w)   # display only
         if sc:
             pool[-1]["sched"] = sc

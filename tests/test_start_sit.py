@@ -516,6 +516,24 @@ class SameBasisAsFuture(unittest.TestCase):
         self.assertLess(seen["9"]["pp"], 0.5)                      # Out: the absence rule's chance he is back
         self.assertEqual(seen["9"]["v"], round(seen["9"]["h"] * seen["9"]["pp"], 1))
 
+    def test_questionable_row_shows_its_chance(self):
+        """A Questionable player's next week is priced by our model's chance (no absence reason): his Future row
+        carries the healthy number and the chance, so the page shows the asterisk, never a bare lower number.
+        Deliberate break: without the row's chance (weeks_shown pp 1), no doubt line."""
+        _, fw = self.check(self.board)
+        q = next(l for l in fw["lineup"] + fw["bench"] if l["id"] == "6")
+        self.assertEqual(q["chance"], 0.75)
+        self.assertEqual(q["doubt"], f"Questionable: 75% to play Week {fw['week']}")
+        self.assertEqual(round(q["healthy"] * q["chance"], 1), q["proj"])
+        healthy = [l for l in fw["lineup"] + fw["bench"] if l["id"] and l["id"] not in ("6", "9") and not l["out"]]
+        self.assertTrue(healthy and not any(l.get("doubt") for l in healthy))
+        import future
+        b = json.loads(json.dumps(self.board))
+        P = next(p for p in b["players"] if p["id"] == "6")
+        P["weeks_shown"][str(fw["week"])]["pp"] = 1.0
+        lu, bn = future.week_lineup(b, fw["week"], [l["slot"] for l in fw["lineup"]])
+        self.assertNotIn("doubt", next(l for l in lu + bn if l["id"] == "6"))
+
     def test_total_sums_the_mean(self):
         _, fw = self.check(self.board)
         self.assertEqual(fw["total"], round(sum(l.get("mean", l["proj"]) for l in fw["lineup"]), 1))
