@@ -2175,7 +2175,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         import coming
         board["coming"] = coming.coming_block(board)
     except Exception as e:  # noqa: BLE001
-        warnings.append(f"Coming weeks unavailable ({type(e).__name__}: {e})")
+        warnings.append(f"Future weeks unavailable ({type(e).__name__}: {e})")
     cap_flags(board.get("players"))      # the cap is a rule for every flag, whoever wrote its words
     stamp_in_doubt(board.get("players"))  # the page and the suggestions read the flag; the planner asks the same rule
     # Future weeks (scripts/future.py): the lineup I'd set each coming week and what to do about it.

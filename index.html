@@ -502,7 +502,7 @@ ol.plan { list-style: none; margin: var(--s2) 0 0; padding: 0; }
 .fw-row .who .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fw-row.out .pts b { color: var(--muted); }
 
-/* ---- Coming weeks grid ---- */
+/* ---- Future weeks grid ---- */
 .cw { display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
 .cw .hd, .cw .rw { display: grid; grid-template-columns: 46px repeat(var(--n), minmax(0, 1fr)); gap: 4px; align-items: center; }
 .cw .hd span { text-align: center; font-size: var(--fs-xs); font-weight: 800; color: var(--muted); }
@@ -704,7 +704,7 @@ table.chart td.lt .meta { font-size: var(--fs-xs); overflow-wrap: anywhere; line
   <button type="button" class="mi" data-go="league"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM16 6h3v1a3 3 0 0 1-3 3M8 6H5v1a3 3 0 0 0 3 3M12 13v4M8 20h8"/></svg></span><span><b>League</b><span class="meta" id="mi-league">Playoff odds</span></span><span class="meta">›</span></button>
   <button type="button" class="mi" data-go="keepers"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg></span><span><b>Keepers</b><span class="meta" id="mi-keepers">Who to keep next season</span></span><span class="meta">›</span></button>
   <button type="button" class="mi" data-go="draft" hidden><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></span><span><b>Draft board</b><span class="meta" id="mi-draft">Next season's draft</span></span><span class="meta">›</span></button>
-  <button type="button" class="mi" data-go="coming"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span><span><b>Coming weeks</b><span class="meta" id="mi-coming">Future lineups, byes, needs and playoff opponents</span></span><span class="meta">›</span></button>
+  <button type="button" class="mi" data-go="coming"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span><span><b>Future weeks</b><span class="meta" id="mi-coming">Future lineups, byes, needs and playoff opponents</span></span><span class="meta">›</span></button>
   <div class="sec" style="margin-top:var(--s3)">Theme</div>
   <div class="seg" role="group" aria-label="Theme" id="themeseg">
     <button type="button" data-theme-pick="auto">Auto</button><button type="button" data-theme-pick="light">Light</button><button type="button" data-theme-pick="dark">Dark</button>
@@ -819,7 +819,10 @@ document.getElementById("infobtn").onclick = () => showView(document.getElementB
 document.addEventListener("click", e => { const g = e.target.closest("[data-goto]"); if (g) { e.preventDefault(); showView(g.dataset.goto, true); } });
 // The view lives in the hash as "#/waivers" (no element has that id, so the browser never jumps to an anchor);
 // a plain "#waivers" still works.
-const hashView = () => location.hash.replace(/^#\/?/, "");
+// "#/future-weeks" (owner, 14 Dec 2026: "I want coming weeks name changed to future weeks") opens the same view as
+// "#/coming", which every older link uses and the page still writes.
+const HASH_ALIAS = { "future-weeks": "coming" };
+const hashView = () => { const h = location.hash.replace(/^#\/?/, ""); return HASH_ALIAS[h] || h; };
 window.addEventListener("hashchange", () => showView(hashView(), true));
 document.getElementById("backbtn").onclick = () => showView(LASTVIEW || "week", true);
 
@@ -1012,7 +1015,7 @@ const finalP = p => !!p && (p.game_state === "final" || gameState(p) === "final"
 function render(b, meta = {}) {
   setClock(b);
   SCHED = b.sched && typeof b.sched === "object" ? b.sched : null;
-  if (SCHED) note("Coming weeks", `Opponent tags (@DAL 22nd): points allowed to his position, last ${esc(SCHED.window ?? 5)} games, ${schedKey()}. Projections after next week don't use them.`);
+  if (SCHED) note("Future weeks", `Opponent tags (@DAL 22nd): points allowed to his position, last ${esc(SCHED.window ?? 5)} games, ${schedKey()}. Projections after next week don't use them.`);
   // Header (owner-reviewed mockup, 30 Nov): "Week N" small above, the team's name as the title.
   const team = (b.team && b.team.name) || "NFL Fantasy Nerd";
   CUR_ID = b.team && b.team.roster_id != null ? b.team.roster_id : null;
@@ -1039,7 +1042,7 @@ function render(b, meta = {}) {
   safely("League", () => renderLeague(b.league_odds, b));
   safely("Keepers", () => renderKeepers(b.keepers, !!b.trades));
   safely("Draft board", () => renderDraft(b.draft));
-  safely("Coming weeks", () => { futureState.P = Object.fromEntries((b.players || []).map(p => [p.id, p])); renderComing(b.coming, b.byes, b.future); });
+  safely("Future weeks", () => { futureState.P = Object.fromEntries((b.players || []).map(p => [p.id, p])); renderComing(b.coming, b.byes, b.future); });
   safely("Start/Sit", () => renderStartSit(b));
   safely("Trades", () => renderTrades(b.trades, b));
   safely("Trade tools", () => renderTradeTools(b.trades, b));
@@ -1566,17 +1569,17 @@ function renderWeek(b) {
   const swapCard = ls.length ? `<section class="card" id="late-swap"><div class="ch"><h2>${autoN ? "Auto-subs" : "Late swap"}</h2><span class="meta">${autoN ? subMeta : `${ls.length} to watch`}</span></div>${swaps}</section>`
     : fold("Late swap", "None needed", swaps);
   // No "Week N lineup" teaser (owner, 4 Dec 2026: "It has a tab so remove from bottom of lineup"): next week is
-  // Future lineups' first tab. Without a future block, Coming weeks' one line still points there.
+  // Future lineups' first tab. Without a future block, Future weeks' one line still points there.
   const C = b.coming;
   const hasFuture = ((b.future && b.future.weeks) || []).length > 0;
   const ahead = hasFuture ? ""
-    : C && C.summary ? `<section class="card"><div class="ch"><h2>Coming weeks</h2><a class="meta" href="#/coming" data-goto="coming">Open ›</a></div>
+    : C && C.summary ? `<section class="card"><div class="ch"><h2>Future weeks</h2><a class="meta" href="#/coming" data-goto="coming">Open ›</a></div>
       <div class="flag ${(C.weeks || []).some(w => w.short) ? "medium" : "good"}" style="margin-top:0">${esc(C.summary)}</div></section>` : "";
 
   // A week with no game (a bye, the season over: board.bracket.now) has no lineup to set: the card says why and what's next.
   // A game not set yet keeps the lineup, under a card that says so.
   const tbd = (bracketNow(b) || {}).state === "tbd" && !(b.matchup && b.matchup.win_prob != null) ? noGameCard(b) : "";
-  // The season over: the card says no game is left, so no Coming weeks line says it again.
+  // The season over: the card says no game is left, so no Future weeks line says it again.
   document.getElementById("week").innerHTML = noGameWeek(b) ? noGameCard(b) + (bracketNow(b).state === "out" ? "" : ahead)
     : tbd + matchupHero(b.matchup, b.team, b.week, b) + compare + qbAlert + ccAlert + swapCard + ahead;
 }
@@ -1771,7 +1774,7 @@ function futureCard(F) {
   const W = ((F && F.weeks) || []).filter(w => w && isNum(w.week)).concat(NG).sort((a, c) => a.week - c.week);
   if (!W.length) return "";
   if (!W.some(w => w.week === futureState.week)) futureState.week = W[0].week;
-  note("Coming weeks", "Future lineups: each player's rest-of-season weekly value with that week's opponent and game, priced for an absence (the chance he is back by that week); 0 on a bye or a long absence. Each week shows Starters, Bench and IR as Your lineup does. A player in doubt shows his healthy number with an asterisk; opened, his row gives his chance and that number.");
+  note("Future weeks", "Future lineups: each player's number for that week on This week's basis: our median for that week's game (its opponent and lines) times his chance of playing that week (for an absence, the chance he is back by then), the same number Start/sit shows for his next game; 0 on a bye or a long absence. Each week's total adds up our average (mean) numbers, as team totals and odds do. Each week shows Starters, Bench and IR as Your lineup does. A player in doubt shows his healthy number with an asterisk; opened, his row gives his chance and that number.");
   const chips = `<div class="fw-tabs" role="tablist">${W.map(w => `<button type="button" role="tab" class="fw-tab" data-fw="${w.week}" aria-selected="${w.week === futureState.week}">W${esc(w.week)}${w.playoff ? "<small>PO</small>" : ""}</button>`).join("")}</div>`;
   return `<section class="card" id="future"><div class="ch"><h2>Future lineups</h2><span class="meta">from Week ${esc(W[0].week)}</span></div>
     ${F.path ? `<div class="flag info" style="margin-top:0">${esc(F.path[0].toUpperCase() + F.path.slice(1))}.</div>` : ""}
@@ -1945,7 +1948,7 @@ function drawDraft() {
   if (more) more.onclick = () => { draftState.all = true; drawDraft(); };
 }
 
-// ---- Coming weeks (board.coming, scripts/coming.py) ----------------------
+// ---- Future weeks (board.coming, scripts/coming.py) ----------------------
 // A week's need line under its chip: the chip already says "Covered", so the line keeps only who is missing.
 function weekText(t) {
   const x = String(t || "").replace(/^Covered(?::\s*|,\s*)?/, "");
@@ -1961,7 +1964,7 @@ function renderComing(C, by, F) {
     return;
   }
   if (!C || !Array.isArray(C.weeks) || !C.weeks.length) {
-    el.innerHTML = fut + `<section class="card"><h2>Coming weeks</h2><p class="empty">No schedule data in this build.</p></section>`;
+    el.innerHTML = fut + `<section class="card"><h2>Future weeks</h2><p class="empty">No schedule data in this build.</p></section>`;
     wireFuture(el, F);
     return;
   }
@@ -1982,7 +1985,7 @@ function renderComing(C, by, F) {
   const poWeeks = [15, 16, 17];
   const poTable = po.length ? `<table class="mini po"><tr><th>Starter</th>${poWeeks.map(w => `<th>W${w}</th>`).join("")}</tr>${po.map(r =>
       `<tr><td>${esc(abbr(r.name))} <span class="meta">${esc(r.pos)}</span></td>${poWeeks.map(w => { const o = (r.opps || []).find(x => x.week === w); return NG.some(x => x.week === w) ? `<td class="opp bye">–</td>` : o && !o.opp ? `<td class="opp bye">BYE</td>` : `<td class="opp">${o ? schedTag(o) || esc(o.opp) : "–"}</td>`; }).join("")}</tr>`).join("")}</table>` : `<p class="empty">No playoff schedule yet.</p>`;
-  note("Coming weeks", "For each week to Week 17: how many rostered players can play each lineup position (not on bye, not on IR, not ruled out) against the spots it needs, flex included. A player with a chance of playing counts, priced at that chance; a starter under even odds is named “in doubt” with his chance. Red = a spot you can't fill; amber = covered with no spare. Weeks 15–17 are the fantasy playoffs.");
+  note("Future weeks", "For each week to Week 17: how many rostered players can play each lineup position (not on bye, not on IR, not ruled out) against the spots it needs, flex included. A player with a chance of playing counts, priced at that chance; a starter under even odds is named “in doubt” with his chance. Red = a spot you can't fill; amber = covered with no spare. Weeks 15–17 are the fantasy playoffs.");
   if (C.summary) document.getElementById("mi-coming").textContent = C.summary;
   el.innerHTML = fut + `<section class="card"><div class="ch"><h2>What you need</h2><span class="meta">have / need</span></div>
       <div class="flag ${W.some(w => w.short) ? "medium" : "good"}" style="margin:0 0 10px">${esc(C.summary || "")}</div>${grid}
@@ -2941,7 +2944,7 @@ function renderAbout(b) {
   if ((T.rules || []).length) note("Trades", "<ul>" + T.rules.map(r => `<li>${esc(r)}</li>`).join("") + "</ul>");
   if ((T.notes || []).length) note("Trades", (T.notes || []).map(esc).join(" "));
   if (T.engine) note("Trades", `Suggested trades are fair: both sides' gains (rest of season plus keeper value, in points over replacement) within the "even" band, so a close one may lean to you. Each would plausibly be accepted: the other team loses no more than ${esc(T.engine.tol_min)} points or ${Math.round((T.engine.tol_pct || 0) * 100)}% of what it gives, by its own needs and playoff odds.`);
-  const order = ["Lineup", "Matchup odds", "QB vs defense", "Defense", "Kickers", "Waivers", "Go for it", "Players to gamble on", "Keeper stashes", "Coming weeks", "Wrap", "League odds", "Keepers", "Trades"];
+  const order = ["Lineup", "Matchup odds", "QB vs defense", "Defense", "Kickers", "Waivers", "Go for it", "Players to gamble on", "Keeper stashes", "Future weeks", "Wrap", "League odds", "Keepers", "Trades"];
   const topics = Object.keys(NOTES).sort((a, c) => (order.indexOf(a) + 99) % 99 - (order.indexOf(c) + 99) % 99);
   const notes = topics.map(t => `<details class="card fold about"><summary><h2>${esc(t)}</h2><span class="fsum"></span></summary><div class="fbody">${[...new Set(NOTES[t])].map(h => `<p>${h}</p>`).join("")}</div></details>`).join("");
   const src = Object.entries(b.sources || {}).map(([k, v]) => `<li>${esc(k)}: fetched ${when(v.fetched_at)}${v.source_updated_at ? `, published ${when(v.source_updated_at)}` : ""}</li>`).join("");
