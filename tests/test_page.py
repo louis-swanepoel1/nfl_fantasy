@@ -1062,6 +1062,7 @@ class Page(unittest.TestCase):
         self.assertIn("kickoff", kick.stderr)
         nctx = self.ss_breaks("context missing", lambda h: h.replace('${ctx ? `<div class="ss-ctx">${ctx}</div>` : ""}', ''))
         self.assertIn("context", nctx.stderr)
+        self.ss_breaks("blocks not aligned", lambda h: h.replace('  ssAlign();\n', '  void 0;\n'))
         self.ss_breaks("lines not aligned", lambda h: h.replace('`<div aria-hidden="true">&nbsp;</div>`).join("")', '"").join("")'))
         self.ss_breaks("green on colour only", lambda h: h.replace('<span class="ss-tag">Start</span>', '<span class="ss-tag"></span>'))
 

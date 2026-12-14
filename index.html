@@ -123,6 +123,7 @@ nav button .dot { position: absolute; top: 9px; left: calc(50% + 8px); width: 8p
 .ss-half .lrange { width: 100%; max-width: 160px; }
 .ss-half.win .span { background: color-mix(in srgb, var(--good) 22%, var(--surface)); }
 .ss-half.win .span i { background: var(--good); }
+.ss-top { width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
 .ss-ctx { width: 100%; margin-top: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--line); font-size: var(--fs-xs); line-height: 1.4; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
 .ss-chg { min-height: 44px; margin-top: auto; }
 .ss-verdict { margin: var(--s3) 0 0; padding: var(--s3) var(--s4); border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--line); font-size: var(--fs-s); line-height: 1.4; }
@@ -2985,9 +2986,17 @@ function ssHalf(side, r, win, max, keys) {
   return `<div class="ss-half filled${win ? " win" : ""}" data-side="${side}" data-id="${esc(r.id)}"${win === null ? "" : ` data-verdict="${win ? "start" : "sit"}"`}>
     <div class="ss-lbl">Player ${num}</div>${tag}<div class="ss-name">${esc(r.n)}</div>${posTag(r.p)}
     <div class="meta">${esc(r.t || "–")}${ssOpp(r) ? " " + esc(ssOpp(r)) : ""}</div>${game ? `<div class="meta">${game}</div>` : ""}
-    ${big}${bar}${chance}${scored}${ctx ? `<div class="ss-ctx">${ctx}</div>` : ""}
+    <div class="ss-top">${big}${bar}${chance}${scored}</div>${ctx ? `<div class="ss-ctx">${ctx}</div>` : ""}
     <button type="button" class="ss-pick ss-chg" data-pick="${side}" aria-label="Change player ${num}">Change</button></div>`;
 }
+// Both halves' number blocks take the taller one's height, so the context lines start on the same row.
+function ssAlign() {
+  const t = [...document.querySelectorAll("#startsit .ss-half.filled .ss-top")];
+  t.forEach(e => { e.style.minHeight = ""; });
+  const h = Math.max(0, ...t.map(e => e.getBoundingClientRect().height));
+  if (t.length === 2) t.forEach(e => { e.style.minHeight = h + "px"; });
+}
+window.addEventListener("resize", () => { if (SS.S) ssAlign(); });
 function ssDraw() {
   const el = document.getElementById("startsit"), S = SS.S, a = SS.a, b = SS.b;
   let v = null, max = 1;
@@ -3000,6 +3009,7 @@ function ssDraw() {
     <div class="ss-grid">${half("a", A)}${half("b", B)}</div>
     ${v && v.notes.length ? `<div class="ss-verdict" role="status">${v.notes.map(t => `<div>${esc(t)}</div>`).join("")}</div>` : `<div class="ss-verdict" role="status" hidden></div>`}
     <p class="meta" style="margin-top:var(--s3)">Week ${esc(S.week)}: the higher number is lit green. It's his chance to play times his healthy points.${[a, b].some(r => r && (ssGame(r) || {}).px) ? " Spread and total are our estimate until the lines are posted." : ""}</p>`;
+  ssAlign();
 }
 function ssOpen(side, opener) {
   SS.side = side; SS.opener = opener || null;
