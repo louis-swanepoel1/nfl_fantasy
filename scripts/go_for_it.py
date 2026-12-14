@@ -354,8 +354,9 @@ def heir_bids(claims: list[dict], pos_of, gsis_of, hist, reserve, kickoffs: dict
 
 def all_in_record(claims: list[dict], pos_of, gsis_of, hist, counts: dict, budget: float,
                   kickoffs: dict | None = None, current: int | None = None, week: int | None = None) -> dict:
-    """{"n", "m", "since", "over", "source"}: this league's winning RB/WR/TE claims over ALL_IN_SHARE of the FAAB
-    budget before this week (n), how many became season-long starters (m, season_starter), since the first season
+    """{"n", "m", "since", "over", "source"}: this league's winning claims on undrafted RB/WR/TE (not picked in that
+    season's league draft: the claim's "drafted", build_board.league_claims) over ALL_IN_SHARE of the FAAB budget
+    before this week (n), how many became season-long starters (m, season_starter), since the first season
     of the claim history. Without game history (hist None) the research's count stands (ALL_IN_RESEARCH)."""
     over = float(budget or 0) * ALL_IN_SHARE
     if hist is None or not over:
@@ -366,8 +367,8 @@ def all_in_record(claims: list[dict], pos_of, gsis_of, hist, counts: dict, budge
     for c in claims:
         pid = str(c.get("player_id"))
         pos = pos_of(pid)
-        if pos not in POSITIONS or float(c.get("bid") or 0) <= over:
-            continue
+        if pos not in POSITIONS or float(c.get("bid") or 0) <= over or c.get("drafted"):
+            continue                      # a player picked in that season's draft is not the free-agent frenzy
         sw = _past(c, kickoffs, current, week)
         if sw is None:
             continue
