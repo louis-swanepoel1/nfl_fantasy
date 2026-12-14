@@ -7,7 +7,7 @@ The Blend already reads the caller's tenure: t_opc_games, t_opc_new, t_opc_moved
 so its trees can split on "few games under this caller". What it can't do is re-weight a player's history by regime.
 
 Registered before scoring (14 Dec 2026). A walk-forward correction on change rows (cc_base.cc_cols, point-in-time):
-  PRIMARY  resid_share: served + b x cc_dxtgt (+ c x cc_dxcar at RB), b and c by least squares of (actual - served)
+  PRIMARY  resid_share: served + b x cc_dxtgt (+ c x cc_dxcar at RB), b and c by least absolute deviations of (actual - served)
            on those inputs over the change rows of earlier weeks (0 until 150 such rows exist), floored at 0.
   refs     resid_pts (cc_dpts instead); lean50 (a change row leans 0.5 to the champion); resid_on (a constant).
 Identical graded rows 2021-26, paired, clustered by team-game, seasons pooled equally (bakeoff score.compare).
@@ -69,6 +69,15 @@ def bias(M, pred, m):
     return {"n": int(m.sum()), "bias": float(mu), "se": se, "z": float(mu / se) if se else None, "mae": float(np.abs(res).mean())}
 
 
+def lad(X, y, iters=30, eps=0.25):
+    """Least absolute deviations by reweighted least squares (the served number is a median, graded on MAE)."""
+    b = np.linalg.lstsq(X, y, rcond=None)[0]
+    for _ in range(iters):
+        w = 1.0 / np.maximum(np.abs(y - X @ b), eps)
+        b = np.linalg.lstsq(X * np.sqrt(w)[:, None], y * np.sqrt(w), rcond=None)[0]
+    return b
+
+
 def walk_resid(M, base, cols, k, on):
     """served + sum b_j x col_j on change rows, b fitted on change rows of strictly earlier weeks."""
     out = base.copy()
@@ -80,7 +89,7 @@ def walk_resid(M, base, cols, k, on):
         te = k & on & (M.season == s) & (M.week == w)
         if tr.sum() < MIN_ROWS:
             continue
-        b = np.linalg.lstsq(Xall[tr], resid[tr], rcond=None)[0]
+        b = lad(Xall[tr], resid[tr])
         out[te] = np.maximum(base[te] + Xall[te] @ b, 0.0)
     return out
 

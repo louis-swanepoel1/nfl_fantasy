@@ -23,6 +23,7 @@ import numpy as np
 import cc_common as CC
 
 RNG = np.random.default_rng(14122026)
+POS_OF = {}
 
 
 def team_games(pw, played):
@@ -32,6 +33,8 @@ def team_games(pw, played):
         if not g:
             continue
         tg = {r["pid"]: r["targets"] for r in rows if r["pos"] in ("RB", "WR", "TE") and r["targets"] > 0}
+        for r in rows:
+            POS_OF[r["pid"]] = r["pos"]
         car = {r["pid"]: r["carries"] for r in rows if r["pos"] == "RB" and r["carries"] > 0}
         wr = {r["pid"]: r["targets"] for r in rows if r["pos"] == "WR"}
         qb = {r["pid"]: r["attempts"] for r in rows if r["attempts"] > 0}
@@ -80,7 +83,7 @@ def split_stats(seq, k, n_max=4):
             nxt = post[n]
             b_t, y = pool(po, "tg"), pool([nxt], "tg")
             ps = [p for p in set(a_t) | set(b_t) if max(a_t.get(p, 0), b_t.get(p, 0)) >= 0.05]
-            out["B"][n] = {"rows": [(a_t.get(p, 0.0), b_t.get(p, 0.0), y.get(p, 0.0)) for p in ps],
+            out["B"][n] = {"rows": [(a_t.get(p, 0.0), b_t.get(p, 0.0), y.get(p, 0.0), POS_OF.get(p)) for p in ps],
                            "same_qb": all(g["qb"] == qb0 for g in po + [nxt])}
     return out
 
@@ -94,11 +97,12 @@ def boot(units, fn, draws=1000):
     return est, float(np.std(vals))
 
 
-def weight_fit(units, n, same_qb):
-    rows = [r for u in units if n in u["B"] and (u["B"][n]["same_qb"] or not same_qb) for r in u["B"][n]["rows"]]
+def weight_fit(units, n, same_qb, pos=None):
+    rows = [r for u in units if n in u["B"] and (u["B"][n]["same_qb"] or not same_qb) for r in u["B"][n]["rows"]
+            if pos is None or r[3] == pos]
     if len(rows) < 20:
         return None
-    X = np.array([[1.0, a, b] for a, b, _ in rows])
+    X = np.array([[1.0, r[0], r[1]] for r in rows])
     y = np.array([r[2] for r in rows])
     beta = np.linalg.lstsq(X, y, rcond=None)[0]
     return beta
@@ -167,6 +171,15 @@ def main():
                 res["B"][f"{tag}|n {n}|{name}"] = dict(est, units=nu)
                 print(f"B {tag:7s} after {n} | {name:32s} units {nu:4d} | " + " ".join(
                     f"{m} {v[0]:.3f}±{v[1]:.3f}" for m, v in est.items()))
+    for pos in ("WR", "TE", "RB"):
+        for n in (1, 2, 3):
+            for name in ("caller change", "head coach only (same caller)", "placebo (no change)"):
+                us = [u for u in U[name] if n in u["B"]]
+                if weight_fit(us, n, False, pos) is None:
+                    continue
+                pf = boot(us, lambda xs: (lambda bb: np.nan if bb is None else float(bb[2] / (bb[1] + bb[2])))(weight_fit(xs, n, False, pos)), 400)
+                res["B"][f"{pos}|n {n}|{name}"] = {"post_frac": pf, "units": len(us)}
+                print(f"B {pos} after {n} | {name:32s} units {len(us):4d} | post_frac {pf[0]:.3f}±{pf[1]:.3f}")
     (CC.WORK / "describe.json").write_text(json.dumps(res, indent=1, default=float))
 
 
