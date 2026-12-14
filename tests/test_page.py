@@ -301,7 +301,8 @@ SS_PAIRS = [
     {"a": "3", "b": "2", "win": None, "notes": ["Too close to call"]},
     {"a": "4", "b": "3", "win": "b", "notes": ["Out Man is ruled out"]},
     {"a": "5", "b": "1", "win": None, "notes": ["No projection for No Proj this week"]},
-    {"a": "6", "b": "1", "win": None, "notes": ["Bye Man is on bye"]},
+    # A bye has no next game to name: no "Different weeks" line naming one (review, 14 Dec 2026)
+    {"a": "6", "b": "1", "win": None, "notes": ["Bye Man is on bye"], "notNotes": ["Different weeks"]},
     {"a": "4", "b": "11", "win": None, "notes": ["Out Man is ruled out", "Another Out is ruled out"]},
     {"a": "7", "b": "1", "win": "a", "notes": ["They can't fill the same lineup spot in this league"]},
     {"a": "10", "b": "1", "win": "b", "notNotes": ["They can't fill"]},
@@ -1115,8 +1116,11 @@ class Page(unittest.TestCase):
         lab = self.ss_breaks("no week label", lambda h: h.replace('return o && ssNext(r) ? `Week ${r.wk} ${o}` : o;', 'return o;'))
         self.assertIn("doesn't say Week", lab.stderr)
         self.ss_breaks("this week's games only", lambda h: h.replace("(ssNext(r) ? SS.S.gn : SS.S.g || {})?.[r.t]", "(SS.S.g || {})[r.t]"))
-        dw = self.ss_breaks("no different-weeks line", lambda h: h.replace('if (wa !== wb && ssKind(a) !== "none"', 'if (false && ssKind(a) !== "none"'))
+        dw = self.ss_breaks("no different-weeks line", lambda h: h.replace("if (wa !== wb && ra !== undefined", "if (false && ra !== undefined"))
         self.assertIn("Different weeks", dw.stderr)
+        # a bye named as a next game ("Bye Man's next game is Week N" beside "Bye Man is on bye in Week N")
+        bye = self.ss_breaks("bye named as a next game", lambda h: h.replace("if (wa !== wb && ra !== undefined && rb !== undefined)", 'if (wa !== wb && ssKind(a) !== "none" && ssKind(b) !== "none")'))
+        self.assertIn('says "Different weeks"', bye.stderr)
 
     # ---- Wrap during a week under way (board.wrap.live, owner, 7 Dec 2026) ----
     def live_wrap_board(self, prev: bool = True, mutate=None) -> dict:

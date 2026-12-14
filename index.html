@@ -3016,7 +3016,8 @@ function ssVerdict(a, b, S) {
   if (ssPlayed(a) && ssPlayed(b)) notes.push("Both games have started");
   // Different weeks (owner, 14 Dec 2026): the numbers still compare, and one plain line says so.
   const wa = ssNext(a) ? a.wk : S.week, wb = ssNext(b) ? b.wk : S.week;
-  if (wa !== wb && ssKind(a) !== "none" && ssKind(b) !== "none") {
+  // Only when both have a game that week: a bye or no number has no "next game" to name (its why says so).
+  if (wa !== wb && ra !== undefined && rb !== undefined) {
     const [x, y] = wa < wb ? [a, b] : [b, a], g = ssGame(x);
     const day = g && g.ko ? fmt(g.ko, { weekday: "long" }) : "";
     const xs = ssPlayed(x) ? `${x.n} is playing Week ${S.week} now` : `${x.n} plays Week ${S.week}${day ? ` (${day})` : ""}`;
