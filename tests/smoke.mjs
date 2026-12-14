@@ -356,6 +356,151 @@ async function firstScreen(F) {
     }
   }
 }
+// Start/Sit (owner, 14 Dec 2026: "any two players can be selected and one is lit green to show you should start him";
+// "No preselected players"; "same timing as 'this week'"). The tab is in the bar, Trades is in More and its old hash
+// still opens it; the view opens with both halves empty (also after a reload: nothing is remembered); the chooser
+// searches every row (accents, team, position chips, at most 50 shown, 44px targets); two players chosen light
+// exactly one half green with "Start" (the other "Sit"), or none: equal, no number, ruled out loses, no shared slot.
+// expect.startSit = {"pairs": [{"a": id, "b": id, "win": "a"|"b"|null, "notes": [...], "aText": [...], "bText": [...]}]}
+async function startSitFlow(page, scheme, hasTrades) {
+  const tag = `${scheme}/startsit`, S = board.start_sit, X = expect.startSit || {};
+  const sideways = async where => {
+    const o = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (o > 1) fail.push(`${tag}/${where}: page scrolls sideways by ${o}px`);
+  };
+  const small = async (where, sel) => {
+    const t = await page.$$eval(sel, els => els.filter(e => e.offsetParent !== null).map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim().slice(0, 24) || e.id, r.width, r.height]; }).filter(([, w, h]) => w < 44 || h < 44));
+    for (const [x, w, h] of t) fail.push(`${tag}/${where}: "${x}" is ${Math.round(w)}×${Math.round(h)}px, under 44px`);
+  };
+  // The old Trades link still opens it, from More.
+  if (hasTrades) {
+    await page.evaluate(() => { location.hash = "#trades"; });
+    await page.waitForFunction(() => !document.getElementById("trades").hidden).catch(() => fail.push(`${tag}: #trades doesn't open Trades`));
+    if (!(await page.getAttribute("#morebtn", "aria-current"))) fail.push(`${tag}: Trades doesn't light More`);
+  }
+  await page.click('nav [data-view="startsit"]');
+  await page.waitForFunction(() => !document.getElementById("startsit").hidden);
+  if (!(await page.evaluate(() => location.hash)).endsWith("startsit")) fail.push(`${tag}: the hash isn't #/startsit`);
+  if (await page.getAttribute("#morebtn", "aria-current")) fail.push(`${tag}: Start/Sit lights More`);
+  const usable = S && Array.isArray(S.rows) && S.rows.length && S.week === board.week;
+  const txt0 = await page.textContent("#startsit");
+  if (!usable) {
+    if (!txt0.includes("Start/Sit isn't available on this board yet")) fail.push(`${tag}: no plain message for a missing section ("${txt0.trim().slice(0, 60)}")`);
+    if (await page.$("#startsit .ss-half")) fail.push(`${tag}: halves shown without a usable start_sit section`);
+    return;
+  }
+  // Empty on load.
+  const empty = async where => {
+    const h = await page.$$eval("#startsit .ss-half", els => els.map(e => ({ empty: e.dataset.empty === "1", id: e.dataset.id || null, svg: !!e.querySelector("svg"), t: e.textContent.replace(/\s+/g, " ").trim(), win: e.classList.contains("win") })));
+    if (h.length !== 2) fail.push(`${tag}/${where}: ${h.length} halves, expected 2`);
+    h.forEach((x, i) => {
+      if (!x.empty || x.id) fail.push(`${tag}/${where}: half ${i + 1} is preselected (${x.id})`);
+      if (!x.svg) fail.push(`${tag}/${where}: half ${i + 1} has no placeholder`);
+      if (!x.t.includes(`Player ${i + 1}`.toUpperCase()) && !x.t.toLowerCase().includes(`player ${i + 1}`)) fail.push(`${tag}/${where}: half ${i + 1} has no "Player ${i + 1}" label`);
+      if (!x.t.includes("Tap to Choose")) fail.push(`${tag}/${where}: half ${i + 1} has no "Tap to Choose"`);
+      if (x.win) fail.push(`${tag}/${where}: half ${i + 1} is lit green with nothing chosen`);
+    });
+    if (await page.$("#startsit img")) fail.push(`${tag}/${where}: an image on the view (placeholders are inline SVG)`);
+  };
+  await empty("empty");
+  await small("empty", "#startsit button, #startsit a");
+  await sideways("empty");
+  // The chooser.
+  const rows = S.rows, fold = x => x.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  await page.click('#startsit [data-pick="a"]');
+  if (!(await page.isVisible("#ssp"))) fail.push(`${tag}: Tap to Choose doesn't open the chooser`);
+  await small("chooser", "#ssp button");
+  const qh = await page.$eval("#ssp-q", e => e.getBoundingClientRect().height);
+  if (qh < 44) fail.push(`${tag}/chooser: the search box is ${Math.round(qh)}px high, under 44px`);
+  const count = () => page.$$eval("#ssp .ssp-r", e => e.length);
+  const n0 = await count();
+  if (n0 !== Math.min(50, rows.length)) fail.push(`${tag}/chooser: ${n0} results with nothing typed, expected ${Math.min(50, rows.length)}`);
+  const chips = await page.$$eval("#ssp-c button", e => e.map(b => b.textContent));
+  if (chips.join(",") !== "All,QB,RB,WR,TE,K,DEF") fail.push(`${tag}/chooser: position chips ${chips.join(",")}`);
+  await page.fill("#ssp-q", "zzqqxx");
+  if ((await count()) !== 0 || !(await page.textContent("#ssp-l")).includes("No player matches")) fail.push(`${tag}/chooser: a search with no match doesn't say so`);
+  const fancy = rows.find(r => fold(r.n) !== r.n.toLowerCase() || /[.'-]/.test(r.n));
+  if (fancy) {
+    await page.fill("#ssp-q", fold(fancy.n).replace(/[.'-]/g, " "));
+    const names = await page.$$eval("#ssp .ssp-r b", e => e.map(b => b.textContent));
+    if (!names.includes(fancy.n)) fail.push(`${tag}/chooser: typing "${fold(fancy.n)}" doesn't find ${fancy.n}`);
+  }
+  const wr = rows.find(r => r.t && r.p);
+  if (wr) {
+    await page.fill("#ssp-q", wr.t.toLowerCase());
+    const ids = await page.$$eval("#ssp .ssp-r", e => e.map(b => b.dataset.id));
+    if (!ids.includes(String(wr.id))) fail.push(`${tag}/chooser: searching the team "${wr.t}" doesn't find ${wr.n}`);
+    await page.fill("#ssp-q", "");
+    await page.click(`#ssp-c [data-pos="${wr.p}"]`);
+    const pos = await page.$$eval("#ssp .ssp-r .pos", e => e.map(b => b.textContent));
+    if (!pos.length || pos.some(x => x !== wr.p)) fail.push(`${tag}/chooser: the ${wr.p} chip shows ${[...new Set(pos)].join(",")}`);
+  }
+  await page.keyboard.press("Escape");
+  if (await page.isVisible("#ssp")) fail.push(`${tag}: Escape doesn't close the chooser`);
+  await empty("after closing");
+  // Choose by typing the name, tapping the row with that id.
+  const choose = async (side, id) => {
+    const r = rows.find(x => String(x.id) === String(id));
+    await page.click(`#startsit [data-pick="${side}"]`);
+    await page.fill("#ssp-q", r.n);
+    await page.click(`#ssp .ssp-r[data-id="${String(id).replace(/"/g, "")}"]`);
+    if (await page.isVisible("#ssp")) fail.push(`${tag}: the chooser stays open after a pick`);
+    return r;
+  };
+  for (const pr of X.pairs || []) {
+    await page.evaluate(() => { SS.a = SS.b = null; ssDraw(); });   // a fresh pair (the same player can't sit in both halves)
+    const A = await choose("a", pr.a), B = await choose("b", pr.b), lbl = `${A.n} v ${B.n}`;
+    const half = side => page.$eval(`#startsit .ss-half[data-side="${side}"]`, e => ({ t: e.textContent.replace(/\s+/g, " ").trim(), win: e.classList.contains("win"), tag: (e.querySelector(".ss-tag") || {}).textContent || "", id: e.dataset.id }));
+    const ha = await half("a"), hb = await half("b");
+    if (ha.id !== String(A.id) || hb.id !== String(B.id)) fail.push(`${tag}/${lbl}: halves hold ${ha.id}, ${hb.id}`);
+    const greens = await page.$$eval("#startsit .ss-half.win", e => e.length);
+    if (greens !== (pr.win ? 1 : 0)) fail.push(`${tag}/${lbl}: ${greens} halves lit green, expected ${pr.win ? 1 : 0}`);
+    if (pr.win) {
+      const w = pr.win === "a" ? ha : hb, l = pr.win === "a" ? hb : ha;
+      if (!w.win || w.tag !== "Start") fail.push(`${tag}/${lbl}: the winner isn't lit green with "Start" (${w.tag})`);
+      if (l.win || l.tag !== "Sit") fail.push(`${tag}/${lbl}: the other half isn't neutral with "Sit" (${l.tag})`);
+      const gc = await page.$eval(`#startsit .ss-half.win`, e => getComputedStyle(e).boxShadow + getComputedStyle(e).backgroundColor);
+      if (!gc || /^none/.test(gc)) fail.push(`${tag}/${lbl}: the green half has no outline or fill`);
+    } else if (ha.tag === "Start" || hb.tag === "Start" || ha.tag === "Sit" || hb.tag === "Sit") fail.push(`${tag}/${lbl}: a Start/Sit label with no pick (${ha.tag}, ${hb.tag})`);
+    const vt = await page.textContent("#startsit .ss-verdict");
+    for (const n of pr.notes || []) if (!vt.includes(n)) fail.push(`${tag}/${lbl}: the verdict lacks "${n}" (${vt.trim()})`);
+    for (const n of pr.notNotes || []) if (vt.includes(n)) fail.push(`${tag}/${lbl}: the verdict says "${n}"`);
+    if (!pr.notes && !pr.notNotes && vt.trim()) fail.push(`${tag}/${lbl}: a note under a plain pick: "${vt.trim()}"`);
+    for (const n of pr.aText || []) if (!ha.t.includes(n)) fail.push(`${tag}/${lbl}: the first half lacks "${n}" (${ha.t})`);
+    for (const n of pr.bText || []) if (!hb.t.includes(n)) fail.push(`${tag}/${lbl}: the second half lacks "${n}" (${hb.t})`);
+    for (const n of pr.aNotText || []) if (ha.t.includes(n)) fail.push(`${tag}/${lbl}: the first half says "${n}" (${ha.t})`);
+    for (const n of pr.bNotText || []) if (hb.t.includes(n)) fail.push(`${tag}/${lbl}: the second half says "${n}" (${hb.t})`);
+    // Each number once: a half's own number shows one time.
+    for (const [R, H] of [[A, ha], [B, hb]]) if (typeof R.v === "number" && !R.lk && !R.why) {
+      const k = (H.t.match(new RegExp(`(?<![\\d.])${R.v.toFixed(1).replace(".", "\\.")}(?![\\d.])`, "g")) || []).length;
+      if (k !== 1) fail.push(`${tag}/${lbl}: ${R.n}'s number ${R.v.toFixed(1)} shows ${k} times`);
+    }
+    await small(lbl, "#startsit button");
+    await sideways(lbl);
+    const all = await page.textContent("#startsit");
+    if (SLEEPER.test(all)) fail.push(`${tag}/${lbl}: shows Sleeper's numbers`);
+    // The view's own rules with two players chosen (the per-view checks run before anyone is picked): no "slot"
+    // (owner, 3 Dec), and every line of words at most 2 sentences and 140 characters (CLAUDE.md, words are capped).
+    if (/\bslots?\b/i.test(all)) fail.push(`${tag}/${lbl}: says "slot"`);
+    for (const t of await page.$$eval("#startsit .ss-verdict div, #startsit > p", e => e.map(x => x.textContent.replace(/\s+/g, " ").trim())))
+      if (t.length > 140 || (t.match(/[.!?](\s|$)/g) || []).length > 2) fail.push(`${tag}/${lbl}: a line over the cap: "${t}"`);
+    if (WEIGHTS.test(all)) fail.push(`${tag}/${lbl}: shows our weighting`);
+    if (board.team && board.team.name && all.includes(board.team.name)) fail.push(`${tag}/${lbl}: names the team "${board.team.name}"`);
+    if (X.shots && pr.shot) await page.screenshot({ path: path.join(X.shots, `startsit_${pr.shot}_${scheme}.png`) });
+    // Change reopens the chooser with the other player kept; nothing is remembered across a reload.
+    await page.click('#startsit [data-pick="a"]');
+    const offered = await page.$$eval("#ssp .ssp-r", e => e.map(b => b.dataset.id));
+    if (offered.includes(String(B.id))) fail.push(`${tag}/${lbl}: the other half's player is offered again`);
+    await page.keyboard.press("Escape");
+    if ((await half("b")).id !== String(B.id)) fail.push(`${tag}/${lbl}: closing the chooser lost the other half`);
+  }
+  if ((X.pairs || []).length) {
+    await page.reload();
+    await page.waitForFunction(() => !document.getElementById("subtitle").textContent.startsWith("Loading"));
+    await page.click('nav [data-view="startsit"]');
+    await empty("after a reload");
+  }
+}
 try {
   // The week-timing flow (tests/smoke_timing.mjs): the page read at given moments with a fake clock, nothing else.
   if (expect.timing) await timingFlow({ browser, devices, port, board, T: expect.timing, fail });
@@ -405,11 +550,11 @@ try {
         fail.push(`${scheme}/waivers: second_look note for ${x.name} carries a Sleeper number: "${x.note}"`);
 
     const hasTrades = !!(board.trades && typeof board.trades === "object");
-    const tradesShown = await page.isVisible('nav [data-view="trades"]');
-    if (hasTrades !== tradesShown) fail.push(`${scheme}: Trades tab ${tradesShown ? "shown without" : "hidden despite"} board.trades`);
+    // Trades sits in More (owner, 14 Dec 2026), never in the bottom bar; the bar is This week, Waivers, Start/Sit, Wrap, More.
+    if (await page.$('nav [data-view="trades"]')) fail.push(`${scheme}: Trades is still in the bottom bar`);
     const tabs = (await page.$$eval("nav button", els => els.filter(e => !e.hidden).map(e => e.textContent.trim())));
     if (tabs.length > 5) fail.push(`${scheme}: ${tabs.length} buttons in the bottom bar (at most 5)`);
-    if (!tabs.includes("More")) fail.push(`${scheme}: no More button in the bottom bar`);
+    if (tabs.join("|") !== "This week|Waivers|Start/Sit|Wrap|More") fail.push(`${scheme}: the bottom bar reads ${JSON.stringify(tabs)}, expected This week, Waivers, Start/Sit, Wrap, More`);
 
     // Bottom bar and More sheet: every visible control at least 44px (Apple HIG 44pt; WCAG 2.5.8 asks 24px).
     const small = await page.$$eval("nav button, #infobtn", els => els.filter(e => !e.hidden).map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim() || e.id, r.width, r.height]; })
@@ -420,6 +565,8 @@ try {
     const tinySheet = await page.$$eval("#sheet button", els => els.filter(e => e.offsetParent !== null).map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim().slice(0, 20), r.width, r.height]; })
       .filter(([, w, h]) => w < 44 || h < 44));
     for (const [t, w, h] of tinySheet) fail.push(`${scheme}: menu item "${t}" is ${Math.round(w)}×${Math.round(h)}px, under 44px`);
+    const tradesShown = await page.isVisible('#sheet [data-go="trades"]');
+    if (hasTrades !== tradesShown) fail.push(`${scheme}: Trades ${tradesShown ? "in the menu without" : "missing from the menu despite"} board.trades`);
     const leagueShown = await page.isVisible('#sheet [data-go="league"]');
     const hasLeague = !!(board.league_odds && (board.league_odds.teams || []).length);
     if (leagueShown !== hasLeague) fail.push(`${scheme}: League ${leagueShown ? "in the menu without" : "missing from the menu despite"} league odds`);
@@ -453,6 +600,7 @@ try {
     const views = [["week", NOGAME ? [NOW.state === "bye" ? "Bye this week" : "Your season is over", ...(expect.week || [])] : ["Your lineup", autoSubs.length ? "Auto-subs" : "Late swap", ...(expect.week || [])]], ["waivers", []], ["wrap", []], ["coming", []], ["about", ["How this works"]]];
     if (hasLeague) views.push(["league", []]);
     if (hasKeepers) views.push(["keepers", ["Your candidates"]]);
+    views.splice(2, 0, ["startsit", [board.start_sit && (board.start_sit.rows || []).length && board.start_sit.week === board.week ? "Start or sit" : "Start/Sit"]]);
     if (hasTrades) views.push(["trades", []]);
     if (hasDraft) views.push(["draft", ["Draft board"]]);
     for (const [v, hs] of expect.views || []) {
@@ -1484,6 +1632,7 @@ try {
         if (!got.length || got.some(v => !v.includes(s))) fail.push(`${scheme}: "${sel}" ${name} lacks "${s}" (${got.join(" | ") || "no match"})`);
       }
     }
+    await startSitFlow(page, scheme, hasTrades);
     await ctx.close();
     if (expect.multi) await multiFlow(scheme, expect.multi);
   }
