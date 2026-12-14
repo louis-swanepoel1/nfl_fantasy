@@ -38,7 +38,7 @@ Optional keys are left out when they don't apply.
 | `t` | NFL team (nflverse code; the published copy shows page codes such as LAR) |
 | `o` | fantasy owner: roster id (int), or `"fa"`. The section carries no team names: another member's board must not name the owner's team (CLAUDE.md), so the page names a roster id from `data/teams.json` |
 | `v` | the start/sit number (see above); `null` when our model has no number |
-| `why` | when `v` is null or 0: `"no projection"`, `"on bye"` or `"ruled out"` |
+| `why` | when `v` is null or 0: `"no projection"`, `"on bye"`, `"no team"` (rostered, released) or `"ruled out"` |
 | `h` | value if he plays (`healthy_pts`) |
 | `pp` | chance of playing (0–1) |
 | `r` | `[floor p10, median p50, ceiling p90]`: the lineup row's range (`sim.published_range` on the same inputs, or the range published before kickoff). Left out for a ruled-out row |

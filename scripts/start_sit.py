@@ -175,7 +175,9 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
         e = _pregame(inp, pid) if locked else None
         m = None if e else ((pregame.get(pid) if locked else None) or values.get(pid))
         if g is None or (e is None and (not m or m.get("value") is None or m.get("healthy") is None)):
-            why = "on bye" if g is None else "ruled out" if AV.is_out_now(st) else "no projection"
+            # a rostered player released to no NFL team isn't on bye: he has no game at all
+            why = ("no team" if not team else "on bye" if g is None
+                   else "ruled out" if AV.is_out_now(st) else "no projection")
             row.update(v=None, x=1, why=why)
             out.append(row)
             continue

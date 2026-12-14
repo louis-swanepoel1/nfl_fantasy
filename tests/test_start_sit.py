@@ -224,6 +224,12 @@ class Rows(unittest.TestCase):
         r = by_id(section())["byeguy"]
         self.assertEqual((r["v"], r["x"], r["why"]), (None, 1, "on bye"))
 
+    def test_rostered_without_a_team_is_not_on_bye(self):
+        inp = inputs()
+        inp.sleeper_players["w"]["team"] = None          # released, still on a fantasy roster
+        r = by_id(section(inp=inp))["w"]
+        self.assertEqual((r["v"], r["x"], r["why"], r["o"]), (None, 1, "no team", 1))
+
     def test_ruled_out_reads_zero(self):
         """Out (not hurt in the game just played): chance 0 and number 0, whatever the value says, and
         the lineup won't start him."""
