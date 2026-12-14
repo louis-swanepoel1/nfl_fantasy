@@ -26,7 +26,6 @@ The week is `board["week"]`, the one This week uses. "Kicked off" uses the board
 | `slots` | the league's starting slots, from live `roster_positions` (`lineup.starting_slots`) |
 | `ps` | `{position: [slot codes he can fill]}` from `lineup.can_start`. Two players can share a slot when their positions' lists intersect (the same answer as `lineup.share_slot`). Slots depend only on position, so they're given once per position, not on every row |
 | `g` | `{NFL team: {"op": opponent, "ko": kickoff UTC ISO}}` this week, once per team. A team missing from it is on bye |
-| `teams` | `{roster id (string): fantasy team name}` |
 | `rows` | sorted QB, RB, WR, TE, K, DEF, then `v` descending, nulls last |
 
 ## Row schema
@@ -37,7 +36,7 @@ Optional keys are left out when they don't apply.
 | `n` | name (DEF: the nickname, `model.player_name`) |
 | `p` | position: QB, RB, WR, TE, K or DEF |
 | `t` | NFL team (nflverse code; the published copy shows page codes such as LAR) |
-| `o` | fantasy owner: roster id (int), or `"fa"` |
+| `o` | fantasy owner: roster id (int), or `"fa"`. The section carries no team names: another member's board must not name the owner's team (CLAUDE.md), so the page names a roster id from `data/teams.json` |
 | `v` | the start/sit number (see above); `null` when our model has no number |
 | `why` | when `v` is null or 0: `"no projection"`, `"on bye"` or `"ruled out"` |
 | `h` | value if he plays (`healthy_pts`) |

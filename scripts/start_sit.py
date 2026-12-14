@@ -116,7 +116,7 @@ def _candidates(inp, owner: dict, values: dict) -> list[str]:
 
 
 def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_fn=None) -> dict:
-    """The section: {"week", "slots", "ps", "g", "teams", "rows"}. See reports/start_sit_build.md for the keys.
+    """The section: {"week", "slots", "ps", "g", "rows"}. See reports/start_sit_build.md for the keys.
     week: the board's week (This week's: board["week"]); now: the board's clock (build_board's now_).
     range_fn(pos, mean, p_play, shown, healthy) -> range dict (default sim.published_range)."""
     import model
@@ -210,9 +210,9 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
         out.append(row)
     order = {p: i for i, p in enumerate(POSITIONS)}
     out.sort(key=lambda r: (order[r["p"]], r["v"] is None, -(r["v"] or 0.0), r["n"]))
-    return {"week": wk, "slots": slots, "ps": ps, "g": games_out,
-            "teams": {str(k): v for k, v in (inp.team_names or {}).items()},
-            "rows": out}
+    # No team names: another member's board never names the owner's team (CLAUDE.md, every member's
+    # board); the page names a roster id from data/teams.json or the board it has.
+    return {"week": wk, "slots": slots, "ps": ps, "g": games_out, "rows": out}
 
 
 def attach(board: dict, ctx, inp, now=None) -> None:

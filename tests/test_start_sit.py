@@ -158,7 +158,7 @@ class OnTheBoard(unittest.TestCase):
         self.assertEqual(rows["1"]["o"], 1)
         self.assertEqual(rows["21"]["o"], 2)
         self.assertEqual(rows["20"]["o"], SS.FA)                       # a free agent in the fixture
-        self.assertEqual(self.board["start_sit"]["teams"], {"1": "Questionable at Best", "2": "Rivals"})
+        self.assertNotIn("Questionable at Best", json.dumps(self.board["start_sit"]))   # no team names
 
     def test_ruled_out_player(self):
         r = by_id(self.board["start_sit"])["9"]
@@ -218,7 +218,7 @@ class Rows(unittest.TestCase):
             self.assertNotIn(pid, rows)
 
     def test_no_preselected_pair(self):
-        self.assertEqual(set(section()), {"week", "slots", "ps", "g", "teams", "rows"})
+        self.assertEqual(set(section()), {"week", "slots", "ps", "g", "rows"})
 
     def test_rostered_on_bye_listed_without_a_number(self):
         r = by_id(section())["byeguy"]
