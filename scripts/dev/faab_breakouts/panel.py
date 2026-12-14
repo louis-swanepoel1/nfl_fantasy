@@ -139,7 +139,7 @@ def main():
                 res = (s, w, pg) in reserve
                 gone = mr is None or res or AV.expected_out(mr.get("status")) or (mr.get("p_play") or 0) < 0.5
                 if gone:
-                    mates.append({"name": (mr or {}).get("name") or pg, "share": round(a[key], 3), "long": res,
+                    mates.append({"g": pg, "name": (mr or {}).get("name") or pg, "share": round(a[key], 3), "long": res,
                                   "status": "reserve list" if res else ((mr or {}).get("status") or "no row")})
             c = {"pos": pos, "games": games, "mates_out": mates, "new_qb": "x" if (r.get("om_newqb") or 0) > 0 else None}
             trig = [t["code"] for t in SP.triggers(c)]
@@ -189,6 +189,10 @@ def main():
                 "ros_games": len(tg), "ros_start": sum(startable(x) for x in tg), "ros_role": sum(role(x) for x in tg),
                 "ros_par": round(sum(max(par(x), 0.0) for x in tg), 1),
                 "actual": r.get("actual"), "played": r.get("played"),
+                # added for gobig.py (the Go big tier): every absent teammate, and the row's game and depth inputs
+                "mates": mates, "implied": r.get("implied"), "spread": r.get("spread"), "committee": r.get("committee"),
+                "depth1": r.get("depth1"), "rz": r.get("rz"), "playoff_prob": r.get("playoff_prob"),
+                "csh": r.get("om_csh"), "tsh": r.get("om_tsh"), "snap4": r.get("snap4"),
             })
     # ranks within the week: among the free-agent proxy at his position, and within his team's group
     grp = defaultdict(list)
