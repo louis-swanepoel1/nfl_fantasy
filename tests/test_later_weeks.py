@@ -224,3 +224,25 @@ class NoNeutralMedianWarning(unittest.TestCase):
         self.assertEqual(self.run_blend({"healthy": 9.0, "recipe": "wr", "neutral": 8.4, "neutral_med": 7.9}), [])
         self.assertEqual(self.run_blend({"healthy": 9.0, "neutral": None, "neutral_med": None}), [])   # no neutral game
         self.assertEqual(self.run_blend({"healthy": 9.0, "neutral": 8.4, "neutral_med": None}), [])   # own_model's entry
+
+
+class CardWeeksRunsRosOnce(unittest.TestCase):
+    """Review, 15 Dec 2026: week_value.card_weeks ran Ctx.ros_live(basis="median") twice for a starting QB ruled
+    out now (once itself, once in next_healthy). It runs once, with the same weeks. Deliberate break: next_healthy
+    ignoring the result it is handed runs it twice."""
+
+    def test_once(self):
+        import week_value as WV
+        calls = []
+
+        class Ctx:
+            next_values = {"q": {"healthy": 1.4, "p_play": 0.4, "factors": [{"factor": "qb_backup"}]}}
+
+            def ros_live(self, pid, sp, wk, basis="mean"):
+                calls.append(basis)
+                return {"healthy_anchor": 15.0, "weekly": {15: 14.0, 16: 15.0}}
+
+        out = WV.card_weeks(Ctx(), "q", {"position": "QB"}, 14, {}, "Out")
+        self.assertEqual(calls, ["median"])
+        self.assertEqual(out[15]["h"], 14.0)                    # his starter's level, not the backup row's 1.4
+        self.assertEqual(out[16]["h"], 15.0)
