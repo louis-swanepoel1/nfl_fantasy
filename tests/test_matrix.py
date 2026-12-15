@@ -867,14 +867,18 @@ class TouchWindow(unittest.TestCase):
         pbp[2025] = {"rz": {"p1|18": 2}, "gl": {}, "proe": {"CLE|18": [0, 9], "CLE|17": [0, 9]}, "team_rz": {}}
         self.assertAlmostEqual(M.touch_window_mean(pbp, "rz", "p1", win, zero_fill=True), (4 + 0 + 2 + 0) / 4)
 
-    def test_switch_is_per_position_and_off(self):
-        # Off everywhere: turning a position on changes training rows and the Blend's stores (FIELDS_VERSION).
-        self.assertEqual(M.RZ_ZERO_FILL_POS, ())
-        self.assertAlmostEqual(M.touch_window_mean(self.pbp, "rz", "p1", self.win), 3.5)
+    def test_switch_is_on_for_rb_wr_te(self):
+        # Owner, 15 Dec 2026: on for all three. Changing it changes training rows and the Blend's stores, so it
+        # goes with an own_model.FIELDS_VERSION bump (16 is the version these rows were made under).
+        import own_model
+        self.assertEqual(M.RZ_ZERO_FILL_POS, ("RB", "WR", "TE"))
+        self.assertGreaterEqual(own_model.FIELDS_VERSION, 16)
+        for pos in ("RB", "WR", "TE"):
+            self.assertTrue(M.rz_zero_fill(pos))
+        self.assertFalse(M.rz_zero_fill("QB"))
+        self.assertAlmostEqual(M.touch_window_mean(self.pbp, "rz", "p1", self.win, M.rz_zero_fill("RB")), 1.75)
         with mock.patch.object(M, "RZ_ZERO_FILL_POS", ("RB",)):
-            self.assertTrue(M.rz_zero_fill("RB"))
             self.assertFalse(M.rz_zero_fill("WR"))
-        self.assertFalse(M.rz_zero_fill("RB"))
 
 
 if __name__ == "__main__":

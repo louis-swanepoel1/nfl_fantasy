@@ -220,12 +220,12 @@ def _window_mean(table: dict, gsis: str, window: list[dict], season: int, prev: 
 # Red-zone and goal-line touches a game should count a game without one as 0 (reports/research_rz_window.md). The
 # play-by-play tables (features.pbp_aggregates) hold a player-week only when he had a touch there, so the plain
 # window mean above skips his empty games and reads "touches a game in the games he had one" (3.0 for a back with
-# 9 touches in 3 of his 4 games; the truth is 2.25). The fix is built and tested but OFF: the positions listed here
-# read the true mean, and none is listed. Rolling origin 2021-26 on the Base model: RB +0.06% (z 1.3), TE -0.03%
-# (z -0.7), WR -0.03% (z -0.9) and worse on the rows it changes (z -1.3: fails the sound path). Turning a position
-# on changes its rz and gl in every row, so it needs own_model.FIELDS_VERSION bumped, data/training repacked and the
-# Blend's stores rebuilt (the legacy columns carry both): the owner's call, never a silent flip.
-RZ_ZERO_FILL_POS: tuple = ()
+# 9 touches in 3 of his 4 games; the truth is 2.25). The positions listed here read the true mean: all three, on
+# the owner's word (15 Dec 2026: "On for all three now", a fact fix). Rolling origin 2021-26 on the Base model it
+# is level: RB +0.06% (z 1.3), TE -0.03% (z -0.7), WR -0.03% (z -0.9; changed rows z -1.3). A change here changes
+# rz and gl in every row: bump own_model.FIELDS_VERSION, repack data/training and rebuild the Blend's stores (the
+# legacy columns carry both). Never a silent flip.
+RZ_ZERO_FILL_POS: tuple = ("RB", "WR", "TE")
 
 
 def rz_zero_fill(pos: str) -> bool:
@@ -243,8 +243,8 @@ def touch_window_mean(pbp: dict, key: str, gsis: str, window: list[dict], zero_f
     """His red-zone (key "rz") or goal-line ("gl") touches a game over the role window (model.role: games he
     played, each with a published stat line). A window game whose play-by-play is published and holds no touch
     of his counts 0; one whose play-by-play isn't out yet is skipped, as is every game outside the window (not
-    played). None when no window game has play-by-play. zero_fill False is the served reading (empty games skipped;
-    week_rows passes rz_zero_fill(pos))."""
+    played). None when no window game has play-by-play. zero_fill False is the old reading (empty games skipped), kept for
+    positions outside RZ_ZERO_FILL_POS; week_rows passes rz_zero_fill(pos)."""
     vals = []
     for g in window:
         agg = pbp.get(g["season"]) or {}
