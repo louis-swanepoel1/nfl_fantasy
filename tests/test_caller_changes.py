@@ -152,6 +152,11 @@ class Rows(unittest.TestCase):
         self.assertEqual(r["fetched_at"], "2026-12-14T04:10:00Z")
         self.assertEqual(r["history"], CC.HISTORY)
         self.assertIn("26 changes since 2020", r["history"])
+        # Plain, never a boost (review, 15 Dec 2026; reports/research_coach_change.md: no change on average)
+        import model
+        self.assertLessEqual(len(r["history"]), model.SAY_MAX)
+        self.assertIn("didn't move on average", r["history"])
+        self.assertNotIn("more points", r["history"])
         self.assertEqual(r["note"], "New play caller (Shane New, 1 game): roles can shift. Our number still counts the earlier games.")
         # Free agents: on the share table, on no roster and still on the team (Tee End moved on, Em Slot is rostered).
         self.assertEqual({x["player_id"] for x in r["free_agents"]}, {"sJ", "sH"})

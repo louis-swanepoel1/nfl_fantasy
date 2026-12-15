@@ -51,8 +51,9 @@ ROLE = {"opc": "play caller", "hc": "head coach"}
 # reports/research_coach_change.md, "Do shares move more after a change?" (26 lasting in-season caller changes,
 # 2020-26, against 2,182 placebo splits): +4.0 +- 1.7 team points in the first game, +0.4 +- 0.8 over four; the
 # target distribution moved 0.279-0.362 against the placebo's 0.252-0.327 (about a tenth more).
-HISTORY = ("After 26 changes since 2020: teams scored about 4 more points in the first game and 0.4 more over "
-           "four; target shares moved about a tenth more than usual.")
+# Worded so it can't read as a boost (review, 15 Dec 2026): on average nothing lasting moved (the research's verdict).
+HISTORY = ("After 26 changes since 2020, scoring and target shares didn't move on average, beyond a first-game bounce "
+           "that faded within four games.")
 
 
 def norm(n) -> str:
