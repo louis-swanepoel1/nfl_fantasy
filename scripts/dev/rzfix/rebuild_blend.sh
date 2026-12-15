@@ -36,11 +36,14 @@ log "3. walk-forward files from scratch into $NEW"
 rm -rf "$NEW" && mkdir -p "$NEW"
 $PY scripts/dev/blendfix/rebuild_wf.py WR .cache/blend/mat "$NEW" "$BR/wf/WR.json.gz" "$S" "$W" > "$NEW/WR.log" 2>&1 & a=$!
 $PY scripts/dev/blendfix/rebuild_wf.py TE .cache/blend/mat "$NEW" "$BR/wf/TE.json.gz" "$S" "$W" > "$NEW/TE.log" 2>&1 & b=$!
-$PY scripts/dev/blendrb/rebuild_rb.py .cache/blend/mat "$NEW" "$BR/wf/RB.json.gz" "$S" "$W" > "$NEW/RB.log" 2>&1 & c=$!
+# RB to the week before W: rebuild_rb reads the champion from the matrix (setup_champ's walk, which stops at
+# calibrate.LAST_WEEK); the job's own extend step then adds the last week(s), as on a Tuesday.
+$PY scripts/dev/blendrb/rebuild_rb.py .cache/blend/mat "$NEW" "$BR/wf/RB.json.gz" "$S" "$((W - 1))" > "$NEW/RB.log" 2>&1 & c=$!
 wait $a; wait $b; wait $c
-log "3b. WR's rank-member series (a no-op where extend already wrote them)"
-$PY scripts/dev/wrrank/backfill.py WR --root .cache/blend/mat --wf-dir "$NEW" > "$NEW/WR_backfill.log" 2>&1
 cp "$NEW"/RB.json.gz "$NEW"/WR.json.gz "$NEW"/TE.json.gz .cache/blend/wf/
+log "3b. extend (RB's last week) and WR's rank-member series (a no-op where extend already wrote them)"
+$PY scripts/dev/train_weekly.py _step extend "$S" "$W"
+$PY scripts/dev/wrrank/backfill.py WR --root .cache/blend/mat > "$NEW/WR_backfill.log" 2>&1
 
 log "4. exports as of week $((W + 1)) and the live loader's check"
 $PY scripts/dev/train_weekly.py _step current "$S" "$W"

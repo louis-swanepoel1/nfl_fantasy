@@ -3,6 +3,7 @@
 
     python scripts/dev/rz_window.py side [2020-2026]   # both readings of rz and gl for every row, rebuilt from raw
     python scripts/dev/rz_window.py walk               # rolling origin 2021-26: the Base model on each reading
+    python scripts/dev/rz_window.py weights            # the Base model's weight on rz and gl, and a drop-both walk
 
 `side` runs matrix.week_rows on every week (rows rebuilt from the raw files, point-in-time) and records, for each
 row, rz and gl read the old way (a game without a touch skipped) and the fixed way (a played game with published
@@ -173,6 +174,83 @@ def walk() -> None:
     OUT.write_text(json.dumps(E._clean(out), indent=1, default=str))
     print(P.registry_table(reg.path))
 
+def weights() -> None:
+    """The Base model's weight on rz and gl, before and after the fix (fit on every row loaded, rank-free inputs),
+    their points on 2026 rows, and a drop-both walk on the fixed rows. reports/research_rz_window_weights.json."""
+    import numpy as np
+    import calibrate as C
+    import own_model as OM
+    import own_model_eval as E
+
+    side = json.loads(SIDE.read_text())
+    by = {}
+    for k, v in side.items():
+        s, w, g = k.split("|")
+        by[(int(s), int(w), g)] = v
+        if v[7]:
+            by[(int(s), int(w), "sid:" + str(v[7]))] = v
+        by[(int(s), int(w), v[8], v[9])] = v
+    rows = E.augmented_rows()
+    old = []
+    for r in rows:
+        a = dict(r)
+        v = (by.get((r["season"], r["week"], r.get("gsis"))) or by.get((r["season"], r["week"], "sid:" + str(r.get("sleeper_id"))))
+             or by.get((r["season"], r["week"], r.get("name"), r.get("team")))) if r["pos"] in ("RB", "WR", "TE") else None
+        if v:
+            a["rz"], a["gl"] = round(v[0], 3), round(v[1], 3)
+        old.append(a)
+    opp = C.opponents()
+    out = {}
+    cur = max(r["season"] for r in rows)
+    for label, rs in (("before", old), ("after", rows)):
+        D = C.Data(rs, opp)
+        cols = E.Cols(D)
+        lvl = np.fmax(np.nan_to_num(D.base), np.nan_to_num(D.recent))
+        for pos in ("RB", "WR", "TE"):
+            names = list(OM.rank_free(pos))
+            m = E.fit_np(D, cols, np.ones(D.n, bool), pos, cur, names, OM.RIDGE.get(pos, 1.0))
+            sel = D.graded & (D.pos == pos) & (D.season == cur)
+            X = cols.X(names, sel)
+            contrib = (X - m["mu"]) / m["sd"] * m["beta"][1:]
+            pred = E._ridge(cols, m, sel)
+            top = np.zeros(sel.sum(), bool)
+            wk, lv = D.week[sel], lvl[sel]
+            for w in np.unique(wk):
+                ix = np.where(wk == w)[0]
+                top[ix[np.argsort(-lv[ix])[:12]]] = True
+            start = lv >= 10
+            tot = np.abs(contrib).sum(1)
+            o = out.setdefault(pos, {})[label] = {"n_inputs": len(names), "rows_2026": int(sel.sum())}
+            for n in ("rz", "gl"):
+                j = names.index(n)
+                c = contrib[:, j]
+                rank = int((np.abs(m["beta"][1:]) > abs(m["beta"][j + 1])).sum()) + 1
+                o[n] = {"pts_per_touch_a_game": round(float(m["beta"][j + 1] / m["sd"][j]), 4),
+                        "std_beta": round(float(m["beta"][j + 1]), 4), "rank_of_abs_std_beta": rank,
+                        "mean": round(float(m["mu"][j]), 3), "sd": round(float(m["sd"][j]), 3),
+                        "mean_abs_pts_all": round(float(np.abs(c).mean()), 3),
+                        "mean_abs_pts_starters": round(float(np.abs(c[start]).mean()), 3),
+                        "mean_abs_pts_top12": round(float(np.abs(c[top]).mean()), 3),
+                        "mean_pts_top12": round(float(c[top].mean()), 3),
+                        "share_of_abs_contrib_top12": round(float((np.abs(c[top]) / tot[top]).mean()), 4)}
+            both = contrib[:, names.index("rz")] + contrib[:, names.index("gl")]
+            o["both"] = {"mean_abs_pts_starters": round(float(np.abs(both[start]).mean()), 3),
+                         "mean_abs_pts_top12": round(float(np.abs(both[top]).mean()), 3),
+                         "max_abs_pts": round(float(np.abs(both).max()), 3),
+                         "top12_mean_projection": round(float(pred[top].mean()), 2),
+                         "share_of_prediction_variance": round(float(np.var(both) / np.var(contrib.sum(1))), 4)}
+            print(pos, label, json.dumps(o), flush=True)
+    D = C.Data(rows, opp)
+    cols = E.Cols(D)
+    pos3 = ("RB", "WR", "TE")
+    full = E.walk(D, cols, lambda p: OM.FEATURES[p], positions=pos3)
+    drop = E.walk(D, cols, lambda p: [n for n in OM.FEATURES[p] if n not in ("rz", "gl")], positions=pos3)
+    tab = E.by_pos_season(D, drop, full, positions=pos3)
+    print(E.fmt(tab, "value of rz and gl together (fixed rows): without -> with"))
+    out["drop_both"] = tab
+    (ROOT / "reports" / "research_rz_window_weights.json").write_text(json.dumps(E._clean(out), indent=1, default=str))
+
+
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
@@ -180,5 +258,7 @@ if __name__ == "__main__":
         side(sys.argv[2] if len(sys.argv) > 2 else None)
     elif cmd == "walk":
         walk()
+    elif cmd == "weights":
+        weights()
     else:
         sys.exit(__doc__)
