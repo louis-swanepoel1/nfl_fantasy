@@ -639,6 +639,9 @@ try {
       await page.evaluate(x => { location.hash = x; }, h);
       const ok = await page.waitForFunction(() => !document.getElementById("coming").hidden, null, { timeout: 3000 }).then(() => true).catch(() => false);
       if (!ok) fail.push(`${scheme}: ${h} doesn't open Future weeks`);
+      // The page writes the new name: the old hash still opens the view, the URL then reads #/future-weeks.
+      const now = await page.evaluate(() => location.hash);
+      if (ok && now !== "#/future-weeks") fail.push(`${scheme}: ${h} leaves the URL at ${now}, not #/future-weeks`);
       await page.evaluate(() => { location.hash = "#/week"; });
       await page.waitForFunction(() => !document.getElementById("week").hidden, null, { timeout: 3000 }).catch(() => {});
     }
@@ -649,6 +652,13 @@ try {
       else { await page.click("#morebtn"); await page.click(`#sheet [data-go="${v}"]`); }
       await page.waitForFunction(id => !document.getElementById(id).hidden, v);
     };
+    // Opening Future weeks from More writes #/future-weeks, never the old #/coming.
+    await page.click("#morebtn"); await page.click('#sheet [data-go="coming"]');
+    await page.waitForFunction(() => !document.getElementById("coming").hidden, null, { timeout: 3000 }).catch(() => {});
+    const fwHash = await page.evaluate(() => location.hash);
+    if (fwHash !== "#/future-weeks") fail.push(`${scheme}: opening Future weeks writes ${fwHash}, not #/future-weeks`);
+    await page.evaluate(() => { location.hash = "#/week"; });
+    await page.waitForFunction(() => !document.getElementById("week").hidden, null, { timeout: 3000 }).catch(() => {});
     // Rule 5's card: "Auto-subs" while an auto-sub entry (Sleeper's AutoSubs) is still to play, else "Late swap".
     const autoSubs = (board.late_swap || []).filter(s => s.kind === "auto_sub" && s.sub && !played(PL[String(s.player_id)] || { kickoff_utc: s.kickoff_utc })
       && (s.locked_in || !played(PL[String(s.sub.player_id)] || { kickoff_utc: s.sub.kickoff_utc })));

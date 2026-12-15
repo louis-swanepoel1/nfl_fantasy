@@ -217,6 +217,45 @@ def _window_mean(table: dict, gsis: str, window: list[dict], season: int, prev: 
     return statistics.mean(vals) if vals else None
 
 
+# Red-zone and goal-line touches a game should count a game without one as 0 (reports/research_rz_window.md). The
+# play-by-play tables (features.pbp_aggregates) hold a player-week only when he had a touch there, so the plain
+# window mean above skips his empty games and reads "touches a game in the games he had one" (3.0 for a back with
+# 9 touches in 3 of his 4 games; the truth is 2.25). The positions listed here read the true mean: all three, on
+# the owner's word (15 Dec 2026: "On for all three now", a fact fix). Rolling origin 2021-26 on the Base model it
+# is level: RB +0.06% (z 1.3), TE -0.03% (z -0.7), WR -0.03% (z -0.9; changed rows z -1.3). A change here changes
+# rz and gl in every row: bump own_model.FIELDS_VERSION, repack data/training and rebuild the Blend's stores (the
+# legacy columns carry both). Never a silent flip.
+RZ_ZERO_FILL_POS: tuple = ("RB", "WR", "TE")
+
+
+def rz_zero_fill(pos: str) -> bool:
+    return pos in RZ_ZERO_FILL_POS
+
+
+def pbp_published(agg: dict | None, team: str, week) -> bool:
+    """Play-by-play for the team's game is in the aggregates: it had a neutral-situation or a red-zone play there.
+    Stat lines arrive before play-by-play, so a played game can still be missing here; that game is unknown, not 0."""
+    key = f"{team}|{week}"
+    return bool(agg) and (key in (agg.get("proe") or {}) or key in (agg.get("team_rz") or {}))
+
+
+def touch_window_mean(pbp: dict, key: str, gsis: str, window: list[dict], zero_fill: bool = False) -> float | None:
+    """His red-zone (key "rz") or goal-line ("gl") touches a game over the role window (model.role: games he
+    played, each with a published stat line). A window game whose play-by-play is published and holds no touch
+    of his counts 0; one whose play-by-play isn't out yet is skipped, as is every game outside the window (not
+    played). None when no window game has play-by-play. zero_fill False is the old reading (empty games skipped), kept for
+    positions outside RZ_ZERO_FILL_POS; week_rows passes rz_zero_fill(pos)."""
+    vals = []
+    for g in window:
+        agg = pbp.get(g["season"]) or {}
+        v = (agg.get(key) or {}).get(f"{gsis}|{g['week']}")
+        if v is None and zero_fill and pbp_published(agg, g.get("team"), g["week"]):
+            v = 0
+        if v is not None:
+            vals.append(v)
+    return statistics.mean(vals) if vals else None
+
+
 def _pfr_window(U: "Universe", gsis: str, window: list[dict], season: int) -> dict:
     """Efficiency over the role window: yards after contact per carry, broken
     tackles and drops per game."""
@@ -840,9 +879,8 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                "sleeper": score(st_proj, U.scoring) if st_proj else None,
                "recent": prof["recent_pts"],
                "xfp": _window_mean(U.xfp[s], gsis, win, s, prev_xfp),
-               "rz": _window_mean({f"{k}": v for k, v in U.pbp[s]["rz"].items()}, gsis, win, s,
-                                  U.pbp.get(s - 1, {}).get("rz")) or 0.0,
-               "gl": _window_mean(U.pbp[s]["gl"], gsis, win, s, U.pbp.get(s - 1, {}).get("gl")) or 0.0,
+               "rz": touch_window_mean(U.pbp, "rz", gsis, win, rz_zero_fill(pos)) or 0.0,
+               "gl": touch_window_mean(U.pbp, "gl", gsis, win, rz_zero_fill(pos)) or 0.0,
                **_pfr_window(U, gsis, win, s),
                "status": status, "practice": practice,
                # His own chance reads the line's reason (rest vs injured); teammates' roles (own_model's

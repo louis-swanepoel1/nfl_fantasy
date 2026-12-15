@@ -806,7 +806,8 @@ function showView(v, scroll) {
   if (!inBar) moreBtn.setAttribute("aria-current", "page"); else moreBtn.removeAttribute("aria-current");
   document.getElementById("infobtn").setAttribute("aria-pressed", v === "about");
   try { if (v !== "teams") localStorage.setItem("view", v); } catch (e) {}
-  if (hashView() !== v) history.replaceState(null, "", "#/" + v);
+  const slug = VIEW_HASH[v] || v;   // the view's name in the URL: Future weeks writes "#/future-weeks"
+  if (hashView() !== v || (VIEW_HASH[v] && location.hash !== "#/" + slug)) history.replaceState(null, "", "#/" + slug);
   setHead(v);
   if (v === "teams") openTeams();
   openSheet(false);
@@ -820,8 +821,9 @@ document.addEventListener("click", e => { const g = e.target.closest("[data-goto
 // The view lives in the hash as "#/waivers" (no element has that id, so the browser never jumps to an anchor);
 // a plain "#waivers" still works.
 // "#/future-weeks" (owner, 14 Dec 2026: "I want coming weeks name changed to future weeks") opens the same view as
-// "#/coming", which every older link uses and the page still writes.
+// "#/coming", which older links use and which still opens it; the page writes "#/future-weeks" (VIEW_HASH).
 const HASH_ALIAS = { "future-weeks": "coming" };
+const VIEW_HASH = { coming: "future-weeks" };
 const hashView = () => { const h = location.hash.replace(/^#\/?/, ""); return HASH_ALIAS[h] || h; };
 window.addEventListener("hashchange", () => showView(hashView(), true));
 document.getElementById("backbtn").onclick = () => showView(LASTVIEW || "week", true);
@@ -1573,7 +1575,7 @@ function renderWeek(b) {
   const C = b.coming;
   const hasFuture = ((b.future && b.future.weeks) || []).length > 0;
   const ahead = hasFuture ? ""
-    : C && C.summary ? `<section class="card"><div class="ch"><h2>Future weeks</h2><a class="meta" href="#/coming" data-goto="coming">Open ›</a></div>
+    : C && C.summary ? `<section class="card"><div class="ch"><h2>Future weeks</h2><a class="meta" href="#/future-weeks" data-goto="coming">Open ›</a></div>
       <div class="flag ${(C.weeks || []).some(w => w.short) ? "medium" : "good"}" style="margin-top:0">${esc(C.summary)}</div></section>` : "";
 
   // A week with no game (a bye, the season over: board.bracket.now) has no lineup to set: the card says why and what's next.

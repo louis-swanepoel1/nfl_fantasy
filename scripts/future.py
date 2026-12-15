@@ -181,8 +181,13 @@ def week_lineup(board: dict, w: int, slots: list[str], ctx: dict | None = None) 
         # proj: the shown number (This week's basis), what the lineup is picked on; mean: the card's week,
         # what the week's total sums (CLAUDE.md "Median, not mean").
         mv, mwhy = week_mean(p, w, ctx["engine"], bye)
+        if mwhy == "no projection":
+            # No card week (a QB with no rest of season): the shown week's mean x chance (week_value.card_weeks m),
+            # never the median; the shown number only on a board without it.
+            s = wk_get(p.get("weeks_shown"), w)
+            mv = _num(s.get("m")) if isinstance(s, dict) and _num(s.get("m")) is not None else pts
         pool.append({"id": p["id"], "name": p.get("name"), "pos": p.get("pos"), "team": p.get("team"),
-                     "proj": round(pts, 1), "mean": round(pts if mwhy == "no projection" else mv, 1),
+                     "proj": round(pts, 1), "mean": round(mv, 1),
                      "out": out, "opp": ctx["opp"].get((p["id"], w))})
         if doubt:
             pool[-1]["doubt"] = doubt

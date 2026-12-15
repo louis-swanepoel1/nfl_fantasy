@@ -794,7 +794,7 @@ def main(argv=None) -> int:
             return 0
         build = (a.season, a.week) if a.season and a.week else build_week()
         log(f"build week {build}" if build else "build week unknown: the loader's other checks only")
-        for p, how in overlay(Path(a.dir), build=build).items():
+        for p, how in overlay(Path(a.dir), models=MODELS, build=build).items():   # the module's folder now (tests patch it)
             log(f"blend_{p}: {how}")
         return 0
     if a.cmd == "save-store":

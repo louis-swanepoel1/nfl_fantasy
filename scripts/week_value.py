@@ -57,11 +57,12 @@ def number(healthy: float, pp: float) -> tuple[float, float, float, bool]:
     return round(h * pp, 1), h, pp, False
 
 
-def next_healthy(ctx, pid: str, sp: dict, wk: int, nv: dict, status) -> float:
+def next_healthy(ctx, pid: str, sp: dict, wk: int, nv: dict, status, med: dict | None = None) -> float:
     """Next week's median if he plays: ctx.next_values' healthy, except a starting QB ruled out now, whose next-week
     row is a backup's (the matrix carries his status into that run: model._qb_backup_row). His median if he plays
     is then his level as the starter, qb_ros's healthy anchor (model.qb_out_starter), on the median basis. One rule
-    for Start/Sit and his card's weeks."""
+    for Start/Sit and his card's weeks. med: his ctx.ros_live(basis="median") when the caller has it (card_weeks),
+    so it isn't run twice."""
     h = float(nv["healthy"])
     pos = sp.get("position") or ("DEF" if str(pid).isalpha() else None)
     if pos != "QB" or not status or not AV.expected_out(status):
@@ -70,7 +71,8 @@ def next_healthy(ctx, pid: str, sp: dict, wk: int, nv: dict, status) -> float:
         import model
         if not model._qb_backup_row(nv):
             return h
-        med = ctx.ros_live(pid, sp, wk, basis="median") or {}
+        if med is None:
+            med = ctx.ros_live(pid, sp, wk, basis="median") or {}
         if not med.get("healthy_anchor"):
             return h
         x = _num(wk_get(med.get("weekly"), wk + 1))
@@ -107,18 +109,25 @@ def card_weeks(ctx, pid: str, sp: dict, wk: int, ros: dict | None, status) -> di
             if b and _num(x) is not None:
                 fill[w] = float(x) / b
     from model import LAST_REG_WEEK
-    if nv and nv.get("healthy") is not None and wk + 1 <= LAST_REG_WEEK:
-        mw.setdefault(wk + 1, None)          # a QB with no rest of season still has next week's game (Start/Sit's)
+    no_ros_next = False
+    if nv and nv.get("healthy") is not None and wk + 1 <= LAST_REG_WEEK and wk + 1 not in mw:
+        mw[wk + 1] = None                    # a QB with no rest of season still has next week's game (Start/Sit's)
+        no_ros_next = True
     out = {}
     for w, h in sorted(mw.items()):
         if w <= wk:
             continue
         p_play, f = 1.0, fill.get(w, 1.0)
         if w == wk + 1 and nv and nv.get("healthy") is not None:
-            h, p_play, f = next_healthy(ctx, pid, sp, wk, nv, status), nv.get("p_play", 1.0), 1.0   # Start/Sit's, exactly
+            h, p_play, f = next_healthy(ctx, pid, sp, wk, nv, status, med), nv.get("p_play", 1.0), 1.0   # Start/Sit's, exactly
         if h is None:
             continue
         h = float(h) * f
         v, hh, pp, _ = number(h, chance(wk_get(pb, w) if pb else None, p_play, status))
         out[w] = {"v": v, "h": hh, "pp": round(pp, 3)}
+        if no_ros_next and w == wk + 1:
+            # No card week to sum: the week's total takes next week's mean x the same chance (m), never the
+            # median (CLAUDE.md "Median, not mean": sums use the mean). future.week_lineup reads it.
+            mean = _num(nv.get("mean"))
+            out[w]["m"] = round((float(mean) if mean is not None else hh) * pp, 1) if v else 0.0
     return out
