@@ -827,5 +827,51 @@ class Board(unittest.TestCase):
         self.assertTrue(b["lineup"])
 
 
+class TouchWindow(unittest.TestCase):
+    """Red-zone and goal-line touches a game over the role window (matrix.touch_window_mean,
+    reports/research_rz_window.md): a played game with published play-by-play and no touch counts 0."""
+
+    def setUp(self):
+        # A back with 7 red-zone touches in 2 of his last 4 games; every game's play-by-play is published.
+        self.win = [{"season": 2026, "week": w, "team": "CIN"} for w in (9, 8, 7, 6)]
+        self.pbp = {2026: {"rz": {"p1|9": 4, "p1|7": 3, "p2|9": 1}, "gl": {"p1|9": 2},
+                           "proe": {f"CIN|{w}": [0.1, 20] for w in (6, 7, 8, 9)},
+                           "team_rz": {f"CIN|{w}": 9 for w in (6, 7, 8, 9)}}}
+
+    def test_empty_game_counts_zero(self):
+        self.assertAlmostEqual(M.touch_window_mean(self.pbp, "rz", "p1", self.win, zero_fill=True), 1.75)
+        self.assertAlmostEqual(M.touch_window_mean(self.pbp, "gl", "p1", self.win, zero_fill=True), 0.5)
+        self.assertEqual(M.touch_window_mean(self.pbp, "rz", "nobody", self.win, zero_fill=True), 0)
+
+    def test_old_reading_skips_empty_games(self):
+        self.assertAlmostEqual(M.touch_window_mean(self.pbp, "rz", "p1", self.win, zero_fill=False), 3.5)
+        self.assertIsNone(M.touch_window_mean(self.pbp, "rz", "nobody", self.win, zero_fill=False))
+
+    def test_unpublished_game_is_skipped_not_zero(self):
+        # Week 9's stats are out but its play-by-play isn't: unknown, never 0.
+        pbp = {2026: {"rz": {"p1|7": 3}, "gl": {},
+                      "proe": {f"CIN|{w}": [0.1, 20] for w in (6, 7, 8)}, "team_rz": {"CIN|7": 9}}}
+        self.assertAlmostEqual(M.touch_window_mean(pbp, "rz", "p1", self.win, zero_fill=True), 1.0)
+        self.assertFalse(M.pbp_published(pbp[2026], "CIN", 9))
+        self.assertTrue(M.pbp_published(pbp[2026], "CIN", 8))   # neutral plays only, no red-zone play: published
+        self.assertIsNone(M.touch_window_mean({}, "rz", "p1", self.win, zero_fill=True))
+
+    def test_unplayed_game_is_not_in_the_window(self):
+        # He missed Week 8: the role window (played games only) doesn't hold it, so it is neither 0 nor counted.
+        win = [g for g in self.win if g["week"] != 8]
+        self.assertAlmostEqual(M.touch_window_mean(self.pbp, "rz", "p1", win, zero_fill=True), 7 / 3)
+
+    def test_last_season_fill_reads_its_own_table(self):
+        win = self.win[:2] + [{"season": 2025, "week": 18, "team": "CLE"}, {"season": 2025, "week": 17, "team": "CLE"}]
+        pbp = dict(self.pbp)
+        pbp[2025] = {"rz": {"p1|18": 2}, "gl": {}, "proe": {"CLE|18": [0, 9], "CLE|17": [0, 9]}, "team_rz": {}}
+        self.assertAlmostEqual(M.touch_window_mean(pbp, "rz", "p1", win, zero_fill=True), (4 + 0 + 2 + 0) / 4)
+
+    def test_default_follows_the_switch(self):
+        for on, want in ((True, 1.75), (False, 3.5)):
+            with mock.patch.object(M, "RZ_ZERO_FILL", on):
+                self.assertAlmostEqual(M.touch_window_mean(self.pbp, "rz", "p1", self.win), want)
+
+
 if __name__ == "__main__":
     unittest.main()
