@@ -61,6 +61,28 @@ class TeamKickers(unittest.TestCase):
         self.assertEqual(got, {"c": "BUF"})
 
 
+class Newcomers(unittest.TestCase):
+    """Only a team with no counted kicker who kicked for it recently reads a newcomer at the incumbent's
+    rate: never two kickers of one team at that rate (review, 15 Dec 2026)."""
+
+    def fresh(self, players, kicks, week=14):
+        gs = lambda p: GSIS.get(p["player_id"])
+        tk = kdef.team_kickers(players, week, kicks, gs)
+        return tk, kdef.newcomers(tk, players, week, kicks, gs)
+
+    def test_signed_after_a_ruled_out_kicker_is_a_newcomer(self):
+        tk, fresh = self.fresh({"old": sp("old", "KC", injury="Out"), "new": sp("new", "KC")}, {"g-old": {13: "KC"}})
+        self.assertEqual((tk, fresh), ({"new": "KC"}, {"new"}))
+
+    def test_depth_first_beside_a_kicking_fill_in_is_not(self):
+        # A starter back from a reserve list (depth 1, last kick week 6) while the fill-in who kicked
+        # weeks 11-13 is still on the roster: both may count for the pool, but only one is incumbent.
+        players = {"e": sp("e", "KC", depth=1), "f": sp("f", "KC")}
+        tk, fresh = self.fresh(players, {"g-e": {6: "KC"}, "g-f": {11: "KC", 12: "KC", 13: "KC"}})
+        self.assertEqual(tk, {"e": "KC", "f": "KC"})
+        self.assertEqual(fresh, set())
+
+
 class MatrixRows(unittest.TestCase):
     def test_newcomer_reads_the_incumbents_rate_not_displaced(self):
         from test_kdef import model_for, season_pw
@@ -77,9 +99,19 @@ class MatrixRows(unittest.TestCase):
         import inspect
         import matrix as M
         src = inspect.getsource(M.week_rows)
-        self.assertIn("kdef.team_kickers(sleeper_players, w, kdef.kick_weeks(d), km._gsis)", src)
-        self.assertIn("km.p_active(gsis, team, w, newcomer=True)", src)
-        self.assertIn("0.0 if live and AV.is_out_now(report.get(gsis, (None, None))[0])", src)
+        self.assertIn("kdef.team_kickers(sleeper_players, w, kw, km._gsis)", src)
+        self.assertIn("km.p_active(gsis, team, w, newcomer=spid in fresh)", src)
+        self.assertIn("kdef.newcomers(team_k, sleeper_players, w, kw, km._gsis)", src)
+        self.assertIn("AV.is_out_now(report.get(gsis, (None, None))[0]) or (", src)
+        self.assertIn("kdef.gone_from(sleeper_players.get(spid or \"\"), team)", src)
+        self.assertIn("p_k = 0.0 if live and out_k else km.p_active(gsis, team, w)", src)
+
+    def test_a_kicker_listed_elsewhere_or_released_is_gone(self):
+        self.assertTrue(kdef.gone_from(sp("c", "MIA"), "BUF"))
+        self.assertTrue(kdef.gone_from(sp("c", None), "BUF"))
+        self.assertFalse(kdef.gone_from(sp("c", "BUF"), "BUF"))
+        self.assertFalse(kdef.gone_from(sp("c", "LAR"), "LA"))       # Sleeper's abbreviation
+        self.assertFalse(kdef.gone_from(None, "BUF"))                # unknown to Sleeper: no evidence
 
 
 class FreeAgentPool(unittest.TestCase):

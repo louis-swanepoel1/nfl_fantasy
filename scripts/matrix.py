@@ -963,7 +963,9 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
     # om_k_ppa) and that team's game. He replaces any row from an old team.
     newcomers = {}
     if live and sleeper_players:
-        team_k = kdef.team_kickers(sleeper_players, w, kdef.kick_weeks(d), km._gsis)
+        kw = kdef.kick_weeks(d)
+        team_k = kdef.team_kickers(sleeper_players, w, kw, km._gsis)
+        fresh = kdef.newcomers(team_k, sleeper_players, w, kw, km._gsis)
         for spid, team in sorted(team_k.items()):
             sp = sleeper_players.get(spid) or {}
             g = km._gsis(sp)
@@ -984,7 +986,11 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         # A kicker who didn't kick his team's latest game (cut or replaced) rarely plays: learned
         # from 2020+ (see KickerModel.p_active). Live, one ruled out (Sleeper's status merged into the
         # report) doesn't kick: 0, so his team's game isn't counted twice beside a new kicker.
-        p_k = 0.0 if live and AV.is_out_now(report.get(gsis, (None, None))[0]) else km.p_active(gsis, team, w)
+        # Live, one Sleeper lists elsewhere or as a free agent no longer kicks for this team (review,
+        # 15 Dec 2026): 0, or a team that signed a newcomer would count its game twice.
+        out_k = AV.is_out_now(report.get(gsis, (None, None))[0]) or (
+            bool(sleeper_players) and kdef.gone_from(sleeper_players.get(spid or ""), team))
+        p_k = 0.0 if live and out_k else km.p_active(gsis, team, w)
         rows.append(common(team, {"season": s, "week": w, "gsis": gsis, "sleeper_id": spid, "name": last["player_display_name"],
                                   "pos": "K", "team": team, "model": m,
                                   "sleeper": score(st_proj, U.scoring) if st_proj else None,
@@ -997,7 +1003,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         rows.append(common(team, {"season": s, "week": w, "gsis": gsis, "sleeper_id": spid, "name": name,
                                   "pos": "K", "team": team, "model": km.project(spid, {**sp, "player_id": spid}, team, w),
                                   "sleeper": score(st_proj, U.scoring) if st_proj else None,
-                                  "p_play": km.p_active(gsis, team, w, newcomer=True)}))
+                                  "p_play": km.p_active(gsis, team, w, newcomer=spid in fresh)}))
     for team in games:
         spid = NFLVERSE_TO_SLEEPER_TEAM.get(team, team)
         if only is not None and spid not in only:

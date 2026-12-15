@@ -107,6 +107,33 @@ def team_kickers(sleeper_players: dict, week: int, kicks: dict, gsis_of) -> dict
     return out
 
 
+def recent_for(kicks: dict, gsis: str | None, team: str, week: int) -> bool:
+    """Did he kick for `team` in the RECENT_WEEKS weeks before `week`?"""
+    return bool(gsis) and any(t == team and w >= week - RECENT_WEEKS for w, t in (kicks.get(gsis) or {}).items())
+
+
+def gone_from(sp: dict | None, team: str) -> bool:
+    """Live: Sleeper lists this kicker on another team or as a free agent, so he no longer kicks for
+    `team` (a fact, not a chance: CLAUDE.md "Traded or released players are gone"). Unknown to Sleeper:
+    False (no evidence)."""
+    if not sp:
+        return False
+    from sources import nflverse_team
+    return not sp.get("team") or nflverse_team(sp["team"]) != team
+
+
+def newcomers(team_k: dict, sleeper_players: dict, week: int, kicks: dict, gsis_of) -> set:
+    """Sleeper ids in team_k (team_kickers) that read the incumbent's chance as newly signed: no recent
+    kick for his team, and nobody team_k counts for that team kicked for it recently. A depth-chart
+    first beside a sound kicker who kicks (a starter back from a reserve list while the fill-in is
+    still on the roster, or a stale depth chart) keeps the learned "displaced" rate, so no team's
+    game is counted twice at the incumbent's rate (review, 15 Dec 2026)."""
+    recent = {sid: recent_for(kicks, gsis_of((sleeper_players or {}).get(sid) or {}), team, week)
+              for sid, team in team_k.items()}
+    kicking = {team_k[sid] for sid, r in recent.items() if r}
+    return {sid for sid, team in team_k.items() if not recent[sid] and team not in kicking}
+
+
 def active_events(pw: list[dict], games: dict) -> list[tuple[str, int]]:
     """(status, kicked) for every kicker the board would have projected in each
     week of `pw`: kicked within the previous three weeks, for a team that played
