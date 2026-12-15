@@ -1185,6 +1185,9 @@ class Page(unittest.TestCase):
         self.assertIn("Coming weeks", note.stderr)
         alias = self.ss_breaks("no #/future-weeks", lambda h: h.replace('const HASH_ALIAS = { "future-weeks": "coming" };', "const HASH_ALIAS = {};", 1))
         self.assertIn("#/future-weeks", alias.stderr)
+        # The page writes the new name (review, 15 Dec 2026): writing the old #/coming fails.
+        writes = self.ss_breaks("writes #/coming", lambda h: h.replace('const VIEW_HASH = { coming: "future-weeks" };', "const VIEW_HASH = {};", 1))
+        self.assertIn("not #/future-weeks", writes.stderr)
 
     def test_start_sit_next_game_breaks(self):
         """Owner, 14 Dec 2026 ("These matchups have passed already ... This should never happen"): each break fails the
