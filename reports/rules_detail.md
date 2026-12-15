@@ -795,3 +795,6 @@ The old line, in full:
 
 - **CI** (`.github/workflows/board.yml`): offline tests → build → browser smoke test → deploy from `main`. Live-data tests warn only. A failing section is left out and named at the top of the page. A merge that changes only `BACKLOG.md`, `CLAUDE.md` or `reports/` doesn't build (`paths-ignore`; owner, 7 Dec).
   - A section that fails softly appends to `inp.warnings`, shown at the top of the page.
+
+- (Superseded 15 Dec 2026 by the newly signed kicker rule in CLAUDE.md, `reports/new_kicker_fix.md`) Line as it stood:
+- **K/DEF streams** only when the claim lands before his kickoff and my slot isn't locked (`waivers.helps_this_week`); otherwise a switch valued from his first playable week, claimed at the first run after my K/DEF's game (`waivers.kdef_ros_live`). A stream drops only a **bench** player whose cost (`waivers.drop_cost`, `stream_drop_costs`, `keeper_loss`: priced ROS over the 4th-best free agent, floored weekly, + keeper value + a competing claim's gain) is below its gain and who is worth no more than the best free agent at his position; else no stream (`plan.stream_off`). Never a stream without a drop. Each K/DEF step counts only over the steps above it and must clear 1.5 points; the K/DEF cards say what the plan does (`waivers.kdef_advice_from_plan`).
