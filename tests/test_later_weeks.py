@@ -194,3 +194,33 @@ class NextWeekWithoutOurModel(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NoNeutralMedianWarning(unittest.TestCase):
+    """Review, 15 Dec 2026: a fast build whose blend copy has no neutral-game median holds next week's median flat
+    for the weeks after next (week_value.card_weeks); model.blend_values says so in inp.warnings (How this works).
+    Deliberate break: without the warning, the blend copy's missing median goes unsaid."""
+
+    def run_blend(self, entry):
+        from types import SimpleNamespace
+        from unittest import mock
+        import blend_live as BL
+        import model
+        ctx = SimpleNamespace(matrix_values={"1": {"healthy": 9.0}}, pregame_values={}, next_values={})
+        inp = SimpleNamespace(matrix=object(), injury_source="sleeper", season=2026, sleeper_players={},
+                              schedule=None)
+        warn = []
+        with mock.patch.object(BL, "apply", lambda *a, **k: ({"1": entry}, {}, {}, [], {})):
+            model.blend_values(ctx, inp, 14, None, set(), warn)
+        return warn
+
+    def test_stale_copy_warns(self):
+        import model
+        w = self.run_blend({"healthy": 9.0, "recipe": "wr", "neutral": 8.4, "neutral_med": None})
+        self.assertEqual(w, [model.NO_NEUTRAL_MEDIAN])
+        self.assertLessEqual(len(model.NO_NEUTRAL_MEDIAN), 140)
+
+    def test_no_warning_otherwise(self):
+        self.assertEqual(self.run_blend({"healthy": 9.0, "recipe": "wr", "neutral": 8.4, "neutral_med": 7.9}), [])
+        self.assertEqual(self.run_blend({"healthy": 9.0, "neutral": None, "neutral_med": None}), [])   # no neutral game
+        self.assertEqual(self.run_blend({"healthy": 9.0, "neutral": 8.4, "neutral_med": None}), [])   # own_model's entry
