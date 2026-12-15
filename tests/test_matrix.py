@@ -880,6 +880,16 @@ class TouchWindow(unittest.TestCase):
         with mock.patch.object(M, "RZ_ZERO_FILL_POS", ("RB",)):
             self.assertFalse(M.rz_zero_fill("WR"))
 
+    def test_week_rows_reads_the_switch(self):
+        # The rows' rz and gl go through touch_window_mean with the position's switch (review, 15 Dec 2026):
+        # unwiring it (False, or the old _window_mean) would leave every row on the old reading silently.
+        import inspect
+        src = inspect.getsource(M.week_rows)
+        for key in ("rz", "gl"):
+            self.assertIn(f'"{key}": touch_window_mean(U.pbp, "{key}", gsis, win, rz_zero_fill(pos))', src)
+        self.assertNotIn('U.pbp[s]["rz"]', src)
+        self.assertNotIn('U.pbp[s]["gl"]', src)
+
 
 if __name__ == "__main__":
     unittest.main()
