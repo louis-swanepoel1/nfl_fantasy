@@ -107,8 +107,10 @@ def card_weeks(ctx, pid: str, sp: dict, wk: int, ros: dict | None, status) -> di
             if b and _num(x) is not None:
                 fill[w] = float(x) / b
     from model import LAST_REG_WEEK
-    if nv and nv.get("healthy") is not None and wk + 1 <= LAST_REG_WEEK:
-        mw.setdefault(wk + 1, None)          # a QB with no rest of season still has next week's game (Start/Sit's)
+    no_ros_next = False
+    if nv and nv.get("healthy") is not None and wk + 1 <= LAST_REG_WEEK and wk + 1 not in mw:
+        mw[wk + 1] = None                    # a QB with no rest of season still has next week's game (Start/Sit's)
+        no_ros_next = True
     out = {}
     for w, h in sorted(mw.items()):
         if w <= wk:
@@ -121,4 +123,9 @@ def card_weeks(ctx, pid: str, sp: dict, wk: int, ros: dict | None, status) -> di
         h = float(h) * f
         v, hh, pp, _ = number(h, chance(wk_get(pb, w) if pb else None, p_play, status))
         out[w] = {"v": v, "h": hh, "pp": round(pp, 3)}
+        if no_ros_next and w == wk + 1:
+            # No card week to sum: the week's total takes next week's mean x the same chance (m), never the
+            # median (CLAUDE.md "Median, not mean": sums use the mean). future.week_lineup reads it.
+            mean = _num(nv.get("mean"))
+            out[w]["m"] = round((float(mean) if mean is not None else hh) * pp, 1) if v else 0.0
     return out
