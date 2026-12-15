@@ -1346,6 +1346,25 @@ def blend_values(ctx: Ctx, inp: Inputs, wk: int, now: datetime, locked_teams: se
     ctx.matrix_values, ctx.pregame_values, ctx.next_values = mv, pv, nv
     ctx.blend_summary = summary
     warnings.extend(w for w in notes if w not in warnings)
+    w = neutral_median_warning(mv)
+    if w and w not in warnings:
+        warnings.append(w)
+
+
+NO_NEUTRAL_MEDIAN = ("Future lineups: the saved blend copy has no neutral-game median, so RB/WR/TE weeks after next "
+                     "hold next week's number until a full build.")
+
+
+def neutral_median_warning(values: dict | None) -> str | None:
+    """The plain warning (inp.warnings, shown in How this works) when the blend served a neutral game's mean but no
+    median beside it: a fast build reading a blend copy saved before the median was kept. Its later weeks on This
+    week's basis then hold next week's median flat (later_weeks.later_value with no neutral; week_value.card_weeks),
+    which the page would otherwise not say. Own_model's entries carry both or neither."""
+    for e in (values or {}).values():
+        if (isinstance(e, dict) and e.get("recipe") and e.get("neutral") is not None
+                and "neutral_med" in e and e["neutral_med"] is None):
+            return NO_NEUTRAL_MEDIAN
+    return None
 
 
 def _shows_healthy(p: dict) -> bool:

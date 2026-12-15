@@ -534,6 +534,21 @@ class SameBasisAsFuture(unittest.TestCase):
         lu, bn = future.week_lineup(b, fw["week"], [l["slot"] for l in fw["lineup"]])
         self.assertNotIn("doubt", next(l for l in lu + bn if l["id"] == "6"))
 
+    def test_qb_without_rest_of_season_sums_his_mean(self):
+        """A QB with no rest-of-season weeks (only next week's game, ctx.next_values) adds next week's mean x his
+        chance to the week's total, never the shown median (CLAUDE.md "Median, not mean": sums use the mean).
+        Deliberate break: summing his shown number fails."""
+        _, fw = self.check(self.board)
+        P = {p["id"]: p for p in self.board["players"]}
+        qbs = [l for l in fw["lineup"] + fw["bench"] if l["id"] and P[l["id"]]["pos"] == "QB"
+               and not (P[l["id"]].get("ros") or {}).get("weekly")]
+        self.assertTrue(qbs)
+        for l in qbs:
+            s = P[l["id"]]["weeks_shown"][fw["week"]]
+            self.assertIn("m", s)
+            self.assertEqual(l["mean"], s["m"])
+            self.assertNotEqual(l["mean"], l["proj"])               # the fixture's mean is the median + 0.6
+
     def test_total_sums_the_mean(self):
         _, fw = self.check(self.board)
         self.assertEqual(fw["total"], round(sum(l.get("mean", l["proj"]) for l in fw["lineup"]), 1))

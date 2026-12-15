@@ -194,3 +194,55 @@ class NextWeekWithoutOurModel(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NoNeutralMedianWarning(unittest.TestCase):
+    """Review, 15 Dec 2026: a fast build whose blend copy has no neutral-game median holds next week's median flat
+    for the weeks after next (week_value.card_weeks); model.blend_values says so in inp.warnings (How this works).
+    Deliberate break: without the warning, the blend copy's missing median goes unsaid."""
+
+    def run_blend(self, entry):
+        from types import SimpleNamespace
+        from unittest import mock
+        import blend_live as BL
+        import model
+        ctx = SimpleNamespace(matrix_values={"1": {"healthy": 9.0}}, pregame_values={}, next_values={})
+        inp = SimpleNamespace(matrix=object(), injury_source="sleeper", season=2026, sleeper_players={},
+                              schedule=None)
+        warn = []
+        with mock.patch.object(BL, "apply", lambda *a, **k: ({"1": entry}, {}, {}, [], {})):
+            model.blend_values(ctx, inp, 14, None, set(), warn)
+        return warn
+
+    def test_stale_copy_warns(self):
+        import model
+        w = self.run_blend({"healthy": 9.0, "recipe": "wr", "neutral": 8.4, "neutral_med": None})
+        self.assertEqual(w, [model.NO_NEUTRAL_MEDIAN])
+        self.assertLessEqual(len(model.NO_NEUTRAL_MEDIAN), 140)
+
+    def test_no_warning_otherwise(self):
+        self.assertEqual(self.run_blend({"healthy": 9.0, "recipe": "wr", "neutral": 8.4, "neutral_med": 7.9}), [])
+        self.assertEqual(self.run_blend({"healthy": 9.0, "neutral": None, "neutral_med": None}), [])   # no neutral game
+        self.assertEqual(self.run_blend({"healthy": 9.0, "neutral": 8.4, "neutral_med": None}), [])   # own_model's entry
+
+
+class CardWeeksRunsRosOnce(unittest.TestCase):
+    """Review, 15 Dec 2026: week_value.card_weeks ran Ctx.ros_live(basis="median") twice for a starting QB ruled
+    out now (once itself, once in next_healthy). It runs once, with the same weeks. Deliberate break: next_healthy
+    ignoring the result it is handed runs it twice."""
+
+    def test_once(self):
+        import week_value as WV
+        calls = []
+
+        class Ctx:
+            next_values = {"q": {"healthy": 1.4, "p_play": 0.4, "factors": [{"factor": "qb_backup"}]}}
+
+            def ros_live(self, pid, sp, wk, basis="mean"):
+                calls.append(basis)
+                return {"healthy_anchor": 15.0, "weekly": {15: 14.0, 16: 15.0}}
+
+        out = WV.card_weeks(Ctx(), "q", {"position": "QB"}, 14, {}, "Out")
+        self.assertEqual(calls, ["median"])
+        self.assertEqual(out[15]["h"], 14.0)                    # his starter's level, not the backup row's 1.4
+        self.assertEqual(out[16]["h"], 15.0)

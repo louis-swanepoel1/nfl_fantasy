@@ -1185,6 +1185,9 @@ class Page(unittest.TestCase):
         self.assertIn("Coming weeks", note.stderr)
         alias = self.ss_breaks("no #/future-weeks", lambda h: h.replace('const HASH_ALIAS = { "future-weeks": "coming" };', "const HASH_ALIAS = {};", 1))
         self.assertIn("#/future-weeks", alias.stderr)
+        # The page writes the new name (review, 15 Dec 2026): writing the old #/coming fails.
+        writes = self.ss_breaks("writes #/coming", lambda h: h.replace('const VIEW_HASH = { coming: "future-weeks" };', "const VIEW_HASH = {};", 1))
+        self.assertIn("not #/future-weeks", writes.stderr)
 
     def test_start_sit_next_game_breaks(self):
         """Owner, 14 Dec 2026 ("These matchups have passed already ... This should never happen"): each break fails the
@@ -1869,7 +1872,7 @@ class Page(unittest.TestCase):
             p.pop("game_state", None)
         b["clock"] = {**b["clock"], "built": iso(now), "kickoffs": {t: iso(now + timedelta(hours=30)) for t in b["clock"]["kickoffs"]}}
         note = "New play caller (Shane Day, 1 game): roles can shift. Our number still counts the earlier games."
-        hist = "After 26 changes since 2020: teams scored about 4 more points in the first game."
+        hist = "After 26 changes since 2020, scoring and target shares didn't move on average."
         row = lambda team, mine, fa: {  # noqa: E731
             "team": team, "role": "play caller", "old": "Mike McDaniel", "new": "Shane Day", "games": 1, "first_week": 14,
             "coming_week": 15, "changes": [], "mine": mine, "free_agents": fa, "teammate_out": [],
