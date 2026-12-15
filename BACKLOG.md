@@ -4,6 +4,21 @@ Finished items: reports/backlog_archive.md.
 
 Work from the ranked plan below, top first. Tick an item off only when it's merged.
 
+## Next up (owner, 15 Dec 2026: "Ranked points to continue with? Model improvement could be good" → "Yes. And remember this list")
+Work this list top first; it ranks ahead of the 7 Dec plan below until it's done.
+
+| # | Work | Model | Why | Size | State |
+|---|---|---|---|---|---|
+| 1 | Red-zone window bug: `matrix._window_mean` skips games with no red-zone touch instead of counting 0 (§3 entry below); fix, rows rebuilt, full check | Fable | A real bug in every RB/WR input; before the 29 Dec check | M | Started 15 Dec |
+- **Row 1, 15 Dec:** fix built (`claude/rz-window`, `reports/research_rz_window.md`); Base level (RB +0.06%, TE −0.03%, WR −0.03%). Owner: "On for all three now" (fact fix; Blend stores rebuilt, pushed to `blend-train` right after the merge). Owner: "Goal line/red zone work/targets need to be in the model, but likely as a small-ish input. The weight should be investigated/determined." Today `rz`/`gl` are fitted Base inputs at RB/WR/TE (the fit sets the weight) and Blend legacy columns; the report adds each position's fitted weight and points contribution. Next: test red-zone targets and carries as separate inputs and inside-the-10 vs inside-the-20, by position.
+| 2 | Strong wind: lead backs about 3 points too high in 15+ mph (z −3.3), defences too low | Fable | Largest open measured gap; wind history now filled | M | Queued |
+| 3 | Return men in the Blend's training job (the lasting fix for the WR return lean) | Fable | Lean only helps when ranks are fresh | M | Queued |
+| 4 | McConkey case: a WR's share in his healthy games (70%+ snaps) above his season share | Fable | Open idea from the McConkey–Douglas research | M | Queued |
+| 5 | 29 Dec full check (scheduled), incl. the WR rank member's drop rule | Fable | Required after 4 graded weeks | M | Scheduled 29 Dec |
+| 6 | Small fixes: Future weeks review nits; the Blend's play-caller copy refreshed in CI; daily caller fetch falls back to yesterday's copy; caller history line can read as a boost | Opus | Cheap, numbers unchanged | S | Started 15 Dec |
+| 7 | Projection-sort test: do we miss free agents Sleeper ranks high? | Fable | Needs Weeks 15–17 in the wide record | M | After Week 17 |
+| 8 | Season rollover and Get a pick reopening | Opus | Ready a month before the keeper deadline | L | January |
+
 ## Execution plan (ranked; owner, 7 Dec 2026)
 Owner, 7 Dec: "Address the gaps. Add the parts not built to backlog, rank them the way we've discussed, and go. If you wait on me, start with the next part." Ranked by the 2 Dec rule below (simple page changes first, then built work needing a review, then chance of helping against development time; a dated need moves up: the playoffs are Weeks 15–17). The 2 Dec table below keeps its rows; its open ones are folded in here.
 
