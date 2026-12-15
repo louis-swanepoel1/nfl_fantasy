@@ -34,7 +34,7 @@ def side(seasons: str | None) -> None:
     real = M.touch_window_mean
     seen = {}
 
-    def both(pbp, key, gsis, window, zero_fill=None):
+    def both(pbp, key, gsis, window, zero_fill=False):
         old, new = real(pbp, key, gsis, window, zero_fill=False), real(pbp, key, gsis, window, zero_fill=True)
         have = sum(1 for g in window if f"{gsis}|{g['week']}" in ((pbp.get(g["season"]) or {}).get(key) or {}))
         pub = sum(1 for g in window if M.pbp_published(pbp.get(g["season"]), g.get("team"), g["week"]))
