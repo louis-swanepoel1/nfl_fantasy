@@ -13,7 +13,8 @@
   "2026-12-14T18:15:11Z",
   "2026-12-14T20:27:31Z",
   "2026-12-14T20:58:58Z",
-  "2026-12-14T23:15:17Z"
+  "2026-12-14T23:15:17Z",
+  "2026-12-15T00:07:28Z"
  ],
  "decisions": {
   "frozen": true,
@@ -117,7 +118,7 @@
    }
   ]
  },
- "last_build": "2026-12-14T23:15:17Z",
+ "last_build": "2026-12-15T00:07:28Z",
  "league": {
   "10213": {
    "adjustments": [
@@ -509,24 +510,11 @@
      "label": "Game script",
      "pct": 1.8,
      "points": 0.1
-    },
-    {
-     "detail": "+0.2 pts from teammates out",
-     "label": "Injuries around him",
-     "out": [
-      {
-       "name": "Parker Washington",
-       "pos": "WR",
-       "status": "Out"
-      }
-     ],
-     "pct": 3.4,
-     "points": 0.2
     }
    ],
    "committee": 1.0,
    "depth_rank": 4,
-   "exp_pts": 5.2,
+   "exp_pts": 0.0,
    "first": {
     "exp_pts": 5.3,
     "healthy_pts": 5.3,
@@ -546,7 +534,7 @@
     "sleeper_pts": 6.1
    },
    "frozen": false,
-   "healthy_pts": 5.2,
+   "healthy_pts": 5.1,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "lean": 0.0,
    "matrix": {
@@ -596,6 +584,11 @@
      {
       "factor": "ecr_ros_l2",
       "points": -0.25
+     },
+     {
+      "factor": "vacated",
+      "points": -0.23,
+      "value": 0.0
      },
      {
       "factor": "om_b_kal",
@@ -677,11 +670,6 @@
      {
       "factor": "ecr_pre_fade",
       "points": 0.07
-     },
-     {
-      "factor": "vacated",
-      "points": -0.06,
-      "value": 0.36
      },
      {
       "factor": "om_tsh_c",
@@ -783,6 +771,11 @@
       "value": 0.0
      },
      {
+      "factor": "wind",
+      "points": -0.01,
+      "value": 8.5
+     },
+     {
       "factor": "cold",
       "points": -0.01,
       "value": 0.0
@@ -846,11 +839,6 @@
       "value": 9.79
      },
      {
-      "factor": "wind",
-      "points": 0.0,
-      "value": 4.7
-     },
-     {
       "factor": "broken",
       "points": -0.0,
       "value": 0.75
@@ -897,27 +885,28 @@
     ],
     "intercept": 7.49
    },
-   "mean_pts": 6.9,
-   "median_raw": 5.22,
+   "mean_pts": 6.7,
+   "median_raw": 5.12,
    "name": "Chris Rodriguez Jr.",
    "opp": "PIT",
    "own_fit": "median",
    "own_model": "blend",
-   "own_pts": 5.1,
-   "p_play": 1.0,
+   "own_pts": 4.9,
+   "p_play": 0.0,
    "pos": "RB",
-   "published_at": "2026-12-14T23:15:17Z",
+   "published_at": "2026-12-15T00:07:28Z",
    "range": {
-    "p10": 1.0,
-    "p25": 2.8,
-    "p50": 5.2,
-    "p75": 10.3,
-    "p90": 15.0
+    "p10": 0.0,
+    "p25": 0.0,
+    "p50": 0.0,
+    "p75": 0.0,
+    "p90": 0.0
    },
    "recipe": "R3+s",
    "roster": 4,
-   "sleeper_pts": 6.1,
+   "sleeper_pts": 0,
    "slot": "BN",
+   "status": "Out",
    "suggested": "bench",
    "suggested_at": "2026-12-14T23:15:17Z",
    "team": "JAX"
@@ -2286,6 +2275,13 @@
      "label": "Game script",
      "pct": 3.2,
      "points": 0.1
+    },
+    {
+     "detail": "wind 8 mph",
+     "label": "Weather",
+     "pct": -3.3,
+     "points": -0.1,
+     "wind_dir_deg": 343
     }
    ],
    "committee": 0.0,
@@ -2418,6 +2414,11 @@
       "points": -0.11
      },
      {
+      "factor": "wind",
+      "points": -0.1,
+      "value": 8.5
+     },
+     {
       "factor": "vacated",
       "points": -0.1,
       "value": 0.07
@@ -2494,11 +2495,6 @@
       "factor": "implied",
       "points": 0.03,
       "value": 16.0
-     },
-     {
-      "factor": "wind",
-      "points": 0.03,
-      "value": 4.7
      },
      {
       "factor": "broken",
@@ -2637,22 +2633,22 @@
     ],
     "intercept": 6.49
    },
-   "mean_pts": 4.7,
-   "median_raw": 3.34,
+   "mean_pts": 4.6,
+   "median_raw": 3.39,
    "name": "Roman Wilson",
    "opp": "JAX",
    "own_fit": "median",
    "own_model": "blend",
-   "own_pts": 0.6,
+   "own_pts": 0.5,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-14T23:15:17Z",
+   "published_at": "2026-12-15T00:07:28Z",
    "range": {
     "p10": 0.0,
     "p25": 0.1,
     "p50": 2.9,
-    "p75": 6.2,
-    "p90": 11.3
+    "p75": 6.0,
+    "p90": 11.1
    },
    "recipe": "R3+s",
    "roster": "fa",
@@ -3461,14 +3457,14 @@
   "11786": {
    "adjustments": [
     {
-     "detail": "wind 5 mph",
+     "detail": "wind 8 mph",
      "label": "Weather",
-     "pct": 0.8,
-     "points": 0.1,
-     "wind_dir_deg": 103
+     "pct": -1.1,
+     "points": -0.1,
+     "wind_dir_deg": 343
     }
    ],
-   "exp_pts": 8.7,
+   "exp_pts": 8.5,
    "first": {
     "exp_pts": 8.9,
     "healthy_pts": 9.2,
@@ -3488,7 +3484,7 @@
     "sleeper_pts": 8.8
    },
    "frozen": false,
-   "healthy_pts": 9.0,
+   "healthy_pts": 8.8,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "matrix": {
     "factors": [
@@ -3508,6 +3504,11 @@
       "value": 21.5
      },
      {
+      "factor": "wind",
+      "points": -0.14,
+      "value": 8.5
+     },
+     {
       "factor": "model",
       "points": 0.08,
       "value": 9.01
@@ -3521,30 +3522,25 @@
       "factor": "dome",
       "points": -0.03,
       "value": 0.0
-     },
-     {
-      "factor": "wind",
-      "points": 0.03,
-      "value": 4.7
      }
     ],
     "intercept": 8.04
    },
-   "mean_pts": 9.0,
+   "mean_pts": 8.8,
    "name": "Cam Little",
    "opp": "PIT",
    "own_fit": "mean_shift",
    "own_model": true,
-   "own_pts": 9.0,
+   "own_pts": 8.8,
    "p_play": 0.964,
    "pos": "K",
-   "published_at": "2026-12-14T23:15:17Z",
+   "published_at": "2026-12-15T00:07:28Z",
    "range": {
-    "p10": 1.4,
-    "p25": 4.9,
-    "p50": 8.7,
-    "p75": 11.8,
-    "p90": 15.5
+    "p10": 1.5,
+    "p25": 4.8,
+    "p50": 8.5,
+    "p75": 11.6,
+    "p90": 15.4
    },
    "roster": 1,
    "sleeper_pts": 8.8,
@@ -3985,26 +3981,36 @@
     {
      "detail": "total 37.5, favoured by 5.5",
      "label": "Game script",
-     "pct": 1.0,
+     "pct": 0.8,
      "points": 0.1
     },
     {
-     "detail": "+0.5 pts from teammates out",
+     "detail": "+2.5 pts from teammates out",
      "label": "Injuries around him",
      "out": [
+      {
+       "name": "Chris Rodriguez Jr.",
+       "pos": "RB",
+       "status": "Out"
+      },
       {
        "name": "Parker Washington",
        "pos": "WR",
        "status": "Out"
+      },
+      {
+       "name": "C.J. Williams",
+       "pos": "WR",
+       "status": "Out"
       }
      ],
-     "pct": 5.4,
-     "points": 0.5
+     "pct": 27.1,
+     "points": 2.5
     }
    ],
    "committee": 1.0,
    "depth_rank": 1,
-   "exp_pts": 6.0,
+   "exp_pts": 7.4,
    "first": {
     "exp_pts": 6.1,
     "healthy_pts": 9.7,
@@ -4024,28 +4030,33 @@
     "sleeper_pts": 11.1
    },
    "frozen": false,
-   "healthy_pts": 9.5,
+   "healthy_pts": 11.7,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "lean": 0.0,
    "matrix": {
     "factors": [
      {
       "factor": "om_xpts_cq",
-      "points": -4.73,
-      "value": 12.96
+      "points": -7.02,
+      "value": 15.37
+     },
+     {
+      "factor": "om_xpts_imp_cq",
+      "points": 4.67,
+      "value": 15.02
      },
      {
       "factor": "ecr_ros_l2",
       "points": 3.62
      },
      {
-      "factor": "om_xpts_imp_cq",
-      "points": 3.06,
-      "value": 12.67
-     },
-     {
       "factor": "ecr_ros_l",
       "points": -2.28
+     },
+     {
+      "factor": "vacated",
+      "points": 2.26,
+      "value": 5.18
      },
      {
       "factor": "ecr_wk_l2",
@@ -4076,6 +4087,11 @@
       "value": 0.75
      },
      {
+      "factor": "om_xcar_cq",
+      "points": 1.11,
+      "value": 13.95
+     },
+     {
       "factor": "om_ntd",
       "points": 0.88,
       "value": 9.21
@@ -4086,9 +4102,9 @@
       "value": 11.37
      },
      {
-      "factor": "om_xcar_cq",
-      "points": 0.49,
-      "value": 10.49
+      "factor": "om_csh_c",
+      "points": 0.52,
+      "value": 0.66
      },
      {
       "factor": "om_rb_esh",
@@ -4105,24 +4121,14 @@
       "value": 14.3
      },
      {
-      "factor": "vacated",
+      "factor": "om_xtgt_cq",
       "points": 0.26,
-      "value": 1.02
-     },
-     {
-      "factor": "om_csh_c",
-      "points": 0.24,
-      "value": 0.5
+      "value": 2.81
      },
      {
       "factor": "nw_r_inj",
       "points": -0.24,
       "value": 1.0
-     },
-     {
-      "factor": "om_xtgt_cq",
-      "points": 0.23,
-      "value": 2.72
      },
      {
       "factor": "recent",
@@ -4276,6 +4282,11 @@
       "value": 0.0
      },
      {
+      "factor": "wind",
+      "points": -0.01,
+      "value": 8.5
+     },
+     {
       "factor": "cold",
       "points": -0.01,
       "value": 0.0
@@ -4317,11 +4328,6 @@
      {
       "factor": "ecr_ros_na",
       "points": -0.01
-     },
-     {
-      "factor": "wind",
-      "points": 0.0,
-      "value": 4.7
      },
      {
       "factor": "li",
@@ -4375,23 +4381,23 @@
     ],
     "intercept": 7.49
    },
-   "mean_pts": 11.1,
-   "median_raw": 9.53,
+   "mean_pts": 12.8,
+   "median_raw": 11.69,
    "name": "Bhayshul Tuten",
    "opp": "PIT",
    "own_fit": "median",
    "own_model": "blend",
-   "own_pts": 9.5,
+   "own_pts": 11.8,
    "p_play": 0.633,
    "pos": "RB",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-14T23:15:17Z",
+   "published_at": "2026-12-15T00:07:28Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
-    "p50": 5.4,
-    "p75": 11.8,
-    "p90": 17.6
+    "p50": 6.6,
+    "p75": 13.2,
+    "p90": 20.4
    },
    "recipe": "R3+s",
    "roster": 1,
@@ -6984,6 +6990,13 @@
      "label": "Game script",
      "pct": 1.3,
      "points": 0.1
+    },
+    {
+     "detail": "wind 8 mph",
+     "label": "Weather",
+     "pct": -1.4,
+     "points": -0.1,
+     "wind_dir_deg": 343
     }
    ],
    "committee": 0.0,
@@ -7093,6 +7106,11 @@
       "value": 11.0
      },
      {
+      "factor": "wind",
+      "points": -0.1,
+      "value": 8.5
+     },
+     {
       "factor": "yac",
       "points": 0.1,
       "value": 1.5
@@ -7199,11 +7217,6 @@
       "factor": "implied",
       "points": 0.03,
       "value": 16.0
-     },
-     {
-      "factor": "wind",
-      "points": 0.03,
-      "value": 4.7
      },
      {
       "factor": "spread",
@@ -7336,15 +7349,15 @@
     "intercept": 6.49
    },
    "mean_pts": 8.4,
-   "median_raw": 7.16,
+   "median_raw": 7.24,
    "name": "Germie Bernard",
    "opp": "JAX",
    "own_fit": "median",
    "own_model": "blend",
-   "own_pts": 6.2,
+   "own_pts": 6.0,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-14T23:15:17Z",
+   "published_at": "2026-12-15T00:07:28Z",
    "range": {
     "p10": 0.7,
     "p25": 3.4,
@@ -7772,9 +7785,19 @@
        "name": "Parker Washington",
        "pos": "WR",
        "status": "Out"
+      },
+      {
+       "name": "Chris Rodriguez Jr.",
+       "pos": "RB",
+       "status": "Out"
+      },
+      {
+       "name": "C.J. Williams",
+       "pos": "WR",
+       "status": "Out"
       }
      ],
-     "pct": 4.4,
+     "pct": 5.6,
      "points": 0.1
     }
    ],
@@ -7839,8 +7862,8 @@
      },
      {
       "factor": "om_xpts_q",
-      "points": -0.14,
-      "value": 5.17
+      "points": -0.17,
+      "value": 5.34
      },
      {
       "factor": "vol",
@@ -7859,8 +7882,13 @@
      },
      {
       "factor": "om_xpts_imp_q",
+      "points": 0.07,
+      "value": 5.22
+     },
+     {
+      "factor": "vacated",
       "points": 0.06,
-      "value": 5.05
+      "value": 0.62
      },
      {
       "factor": "om_b_snap_step",
@@ -7871,11 +7899,6 @@
       "factor": "om_td",
       "points": -0.05,
       "value": 0.25
-     },
-     {
-      "factor": "vacated",
-      "points": 0.04,
-      "value": 0.5
      },
      {
       "factor": "recent",
@@ -7898,14 +7921,14 @@
       "value": 3.29
      },
      {
-      "factor": "om_tsh",
-      "points": -0.03,
-      "value": 0.07
-     },
-     {
       "factor": "gl",
       "points": -0.02,
       "value": 0.0
+     },
+     {
+      "factor": "wind",
+      "points": -0.02,
+      "value": 8.5
      },
      {
       "factor": "snap4",
@@ -7928,6 +7951,16 @@
       "value": 0.0
      },
      {
+      "factor": "om_tsh",
+      "points": -0.02,
+      "value": 0.08
+     },
+     {
+      "factor": "om_xtgt_q",
+      "points": 0.02,
+      "value": 2.67
+     },
+     {
       "factor": "rz",
       "points": 0.01,
       "value": 1.0
@@ -7941,11 +7974,6 @@
       "factor": "depth3p",
       "points": 0.01,
       "value": 0.0
-     },
-     {
-      "factor": "wind",
-      "points": 0.01,
-      "value": 4.7
      },
      {
       "factor": "cold",
@@ -8033,11 +8061,6 @@
       "value": 0.0
      },
      {
-      "factor": "om_xtgt_q",
-      "points": 0.0,
-      "value": 2.59
-     },
-     {
       "factor": "ecr_wk_na",
       "points": -0.0
      }
@@ -8045,7 +8068,7 @@
     "intercept": 3.42
    },
    "mean_pts": 3.9,
-   "median_raw": 1.83,
+   "median_raw": 1.84,
    "name": "Nate Boerkircher",
    "opp": "PIT",
    "own_fit": "median",
@@ -8053,7 +8076,7 @@
    "own_pts": 1.6,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-14T23:15:17Z",
+   "published_at": "2026-12-15T00:07:28Z",
    "range": {
     "p10": 0.0,
     "p25": 0.7,
@@ -8078,22 +8101,39 @@
      "points": -0.1
     },
     {
-     "detail": "+0.5 pts from teammates out",
+     "detail": "+0.6 pts from teammates out",
      "label": "Injuries around him",
      "out": [
       {
        "name": "Parker Washington",
        "pos": "WR",
        "status": "Out"
+      },
+      {
+       "name": "Chris Rodriguez Jr.",
+       "pos": "RB",
+       "status": "Out"
+      },
+      {
+       "name": "C.J. Williams",
+       "pos": "WR",
+       "status": "Out"
       }
      ],
-     "pct": 5.9,
-     "points": 0.5
+     "pct": 7.3,
+     "points": 0.6
+    },
+    {
+     "detail": "wind 8 mph",
+     "label": "Weather",
+     "pct": -1.2,
+     "points": -0.1,
+     "wind_dir_deg": 343
     }
    ],
    "committee": 0.0,
    "depth_rank": 3,
-   "exp_pts": 8.1,
+   "exp_pts": 8.2,
    "first": {
     "exp_pts": 7.3,
     "healthy_pts": 7.3,
@@ -8113,7 +8153,7 @@
     "sleeper_pts": 9.7
    },
    "frozen": false,
-   "healthy_pts": 8.1,
+   "healthy_pts": 8.2,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "lean": 0.4558,
    "matrix": {
@@ -8136,14 +8176,14 @@
       "points": -0.62
      },
      {
-      "factor": "om_xpts_imp_cq",
-      "points": 0.41,
-      "value": 11.13
+      "factor": "vacated",
+      "points": 0.44,
+      "value": 1.7
      },
      {
-      "factor": "vacated",
-      "points": 0.33,
-      "value": 1.37
+      "factor": "om_xpts_imp_cq",
+      "points": 0.35,
+      "value": 10.48
      },
      {
       "factor": "ecr_ros_l",
@@ -8164,19 +8204,14 @@
       "value": 1.0
      },
      {
-      "factor": "om_xpts_cq",
-      "points": -0.23,
-      "value": 11.39
-     },
-     {
       "factor": "xfp",
       "points": -0.21,
       "value": 10.24
      },
      {
-      "factor": "om_xtgt_cq",
-      "points": 0.19,
-      "value": 5.94
+      "factor": "om_xpts_cq",
+      "points": -0.2,
+      "value": 10.72
      },
      {
       "factor": "ecr_ros_inv",
@@ -8196,6 +8231,11 @@
       "factor": "rz",
       "points": -0.15,
       "value": 3.0
+     },
+     {
+      "factor": "om_xtgt_cq",
+      "points": 0.15,
+      "value": 5.6
      },
      {
       "factor": "ecr_wk_l",
@@ -8237,14 +8277,19 @@
       "value": 1.0
      },
      {
-      "factor": "om_tsh_c",
+      "factor": "wind",
       "points": -0.1,
-      "value": 0.17
+      "value": 8.5
      },
      {
       "factor": "om_pick",
       "points": -0.09,
       "value": 5.25
+     },
+     {
+      "factor": "om_tsh_c",
+      "points": -0.08,
+      "value": 0.16
      },
      {
       "factor": "om_yrs",
@@ -8294,11 +8339,6 @@
       "factor": "om_back",
       "points": 0.04,
       "value": 0.0
-     },
-     {
-      "factor": "wind",
-      "points": 0.03,
-      "value": 4.7
      },
      {
       "factor": "spread",
@@ -8441,7 +8481,7 @@
     "intercept": 6.49
    },
    "mean_pts": 9.3,
-   "median_raw": 7.28,
+   "median_raw": 7.47,
    "name": "Josh Cameron",
    "opp": "PIT",
    "own_fit": "median",
@@ -8449,11 +8489,11 @@
    "own_pts": 9.1,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-14T23:15:17Z",
+   "published_at": "2026-12-15T00:07:28Z",
    "range": {
     "p10": 1.4,
     "p25": 4.1,
-    "p50": 8.1,
+    "p50": 8.2,
     "p75": 12.8,
     "p90": 18.6
    },
@@ -8963,14 +9003,14 @@
   "1945": {
    "adjustments": [
     {
-     "detail": "wind 5 mph",
+     "detail": "wind 8 mph",
      "label": "Weather",
-     "pct": 0.9,
-     "points": 0.1,
-     "wind_dir_deg": 103
+     "pct": -1.3,
+     "points": -0.1,
+     "wind_dir_deg": 343
     }
    ],
-   "exp_pts": 7.3,
+   "exp_pts": 7.2,
    "first": {
     "exp_pts": 7.4,
     "healthy_pts": 7.7,
@@ -8990,7 +9030,7 @@
     "sleeper_pts": 6.7
    },
    "frozen": false,
-   "healthy_pts": 7.6,
+   "healthy_pts": 7.5,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "matrix": {
     "factors": [
@@ -9010,6 +9050,11 @@
       "value": 3.18
      },
      {
+      "factor": "wind",
+      "points": -0.14,
+      "value": 8.5
+     },
+     {
       "factor": "cold",
       "points": 0.04,
       "value": 0.0
@@ -9020,11 +9065,6 @@
       "value": 0.0
      },
      {
-      "factor": "wind",
-      "points": 0.03,
-      "value": 4.7
-     },
-     {
       "factor": "model",
       "points": 0.01,
       "value": 8.26
@@ -9032,21 +9072,21 @@
     ],
     "intercept": 8.04
    },
-   "mean_pts": 7.6,
+   "mean_pts": 7.5,
    "name": "Chris Boswell",
    "opp": "JAX",
    "own_fit": "mean_shift",
    "own_model": true,
-   "own_pts": 7.6,
+   "own_pts": 7.5,
    "p_play": 0.964,
    "pos": "K",
-   "published_at": "2026-12-14T23:15:17Z",
+   "published_at": "2026-12-15T00:07:28Z",
    "range": {
-    "p10": 0.5,
-    "p25": 3.8,
-    "p50": 7.3,
-    "p75": 10.5,
-    "p90": 14.2
+    "p10": 0.4,
+    "p25": 3.7,
+    "p50": 7.2,
+    "p75": 10.4,
+    "p90": 14.1
    },
    "roster": "fa",
    "shown": [
@@ -9829,26 +9869,36 @@
     {
      "detail": "total 37.5, favoured by 5.5",
      "label": "Game script",
-     "pct": 1.1,
+     "pct": 1.0,
      "points": 0.1
     },
     {
-     "detail": "+0.4 pts from teammates out",
+     "detail": "+1.5 pts from teammates out",
      "label": "Injuries around him",
      "out": [
+      {
+       "name": "Chris Rodriguez Jr.",
+       "pos": "RB",
+       "status": "Out"
+      },
       {
        "name": "Parker Washington",
        "pos": "WR",
        "status": "Out"
+      },
+      {
+       "name": "C.J. Williams",
+       "pos": "WR",
+       "status": "Out"
       }
      ],
-     "pct": 5.1,
-     "points": 0.4
+     "pct": 19.8,
+     "points": 1.5
     }
    ],
    "committee": 1.0,
    "depth_rank": 3,
-   "exp_pts": 8.2,
+   "exp_pts": 9.0,
    "first": {
     "exp_pts": 8.2,
     "healthy_pts": 8.2,
@@ -9868,24 +9918,29 @@
     "sleeper_pts": 4.1
    },
    "frozen": false,
-   "healthy_pts": 8.2,
+   "healthy_pts": 9.0,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "lean": 0.0,
    "matrix": {
     "factors": [
      {
       "factor": "om_xpts_cq",
-      "points": 2.43,
-      "value": 5.4
+      "points": 3.19,
+      "value": 4.6
      },
      {
       "factor": "om_xpts_imp_cq",
-      "points": -2.02,
-      "value": 5.28
+      "points": -2.55,
+      "value": 4.49
      },
      {
       "factor": "ecr_ros_l2",
       "points": -1.74
+     },
+     {
+      "factor": "vacated",
+      "points": 1.26,
+      "value": 3.1
      },
      {
       "factor": "ecr_ros_l",
@@ -9931,12 +9986,22 @@
       "points": 0.32
      },
      {
+      "factor": "om_xtgt_cq",
+      "points": -0.31,
+      "value": 1.03
+     },
+     {
       "factor": "ecr_ros_inv",
       "points": -0.24
      },
      {
       "factor": "ecr_pre_l",
       "points": -0.23
+     },
+     {
+      "factor": "om_xcar_cq",
+      "points": -0.2,
+      "value": 6.65
      },
      {
       "factor": "qb_up",
@@ -9949,24 +10014,9 @@
       "value": 0.18
      },
      {
-      "factor": "vacated",
-      "points": 0.17,
-      "value": 0.84
-     },
-     {
-      "factor": "om_xtgt_cq",
-      "points": -0.16,
-      "value": 1.49
-     },
-     {
       "factor": "depth3p",
       "points": -0.15,
       "value": 1.0
-     },
-     {
-      "factor": "om_xcar_cq",
-      "points": -0.15,
-      "value": 6.91
      },
      {
       "factor": "om_yrs",
@@ -10027,6 +10077,16 @@
       "value": 3.99
      },
      {
+      "factor": "om_csh_c",
+      "points": -0.06,
+      "value": 0.32
+     },
+     {
+      "factor": "om_tsh_c",
+      "points": -0.06,
+      "value": 0.03
+     },
+     {
       "factor": "om_rb_esh",
       "points": -0.06
      },
@@ -10053,16 +10113,6 @@
       "factor": "om_g",
       "points": -0.04,
       "value": 11.0
-     },
-     {
-      "factor": "om_csh_c",
-      "points": -0.04,
-      "value": 0.33
-     },
-     {
-      "factor": "om_tsh_c",
-      "points": -0.04,
-      "value": 0.04
      },
      {
       "factor": "yac",
@@ -10123,6 +10173,11 @@
       "factor": "short_rest",
       "points": -0.01,
       "value": 0.0
+     },
+     {
+      "factor": "wind",
+      "points": -0.01,
+      "value": 8.5
      },
      {
       "factor": "cold",
@@ -10188,11 +10243,6 @@
       "value": 1.0
      },
      {
-      "factor": "wind",
-      "points": 0.0,
-      "value": 4.7
-     },
-     {
       "factor": "li",
       "points": -0.0,
       "value": -0.02
@@ -10219,28 +10269,25 @@
     ],
     "intercept": 7.49
    },
-   "mean_pts": 9.2,
-   "median_raw": 8.16,
+   "mean_pts": 9.6,
+   "median_raw": 9.01,
    "name": "Ameer Abdullah",
    "opp": "PIT",
    "own_fit": "median",
    "own_model": "blend",
-   "own_pts": 8.8,
+   "own_pts": 9.9,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-14T23:15:17Z",
+   "published_at": "2026-12-15T00:07:28Z",
    "range": {
-    "p10": 2.2,
-    "p25": 4.6,
-    "p50": 8.2,
-    "p75": 13.0,
-    "p90": 17.9
+    "p10": 2.4,
+    "p25": 4.9,
+    "p50": 9.0,
+    "p75": 13.5,
+    "p90": 18.4
    },
    "recipe": "R3+s",
    "roster": "fa",
-   "shown": [
-    "returns_demoted"
-   ],
    "sleeper_pts": 4.1,
    "team": "JAX"
   },
@@ -12257,6 +12304,13 @@
      "label": "Game script",
      "pct": 1.0,
      "points": 0.1
+    },
+    {
+     "detail": "wind 8 mph",
+     "label": "Weather",
+     "pct": -1.1,
+     "points": -0.1,
+     "wind_dir_deg": 343
     }
    ],
    "committee": 0.0,
@@ -12390,6 +12444,11 @@
       "points": -0.11
      },
      {
+      "factor": "wind",
+      "points": -0.1,
+      "value": 8.5
+     },
+     {
       "factor": "om_xtgt_cq",
       "points": 0.1,
       "value": 4.98
@@ -12458,11 +12517,6 @@
       "factor": "implied",
       "points": 0.03,
       "value": 16.0
-     },
-     {
-      "factor": "wind",
-      "points": 0.03,
-      "value": 4.7
      },
      {
       "factor": "spread",
@@ -12608,22 +12662,22 @@
     ],
     "intercept": 6.49
    },
-   "mean_pts": 10.1,
-   "median_raw": 9.23,
+   "mean_pts": 10.0,
+   "median_raw": 9.25,
    "name": "DK Metcalf",
    "opp": "JAX",
    "own_fit": "median",
    "own_model": "blend",
-   "own_pts": 9.3,
+   "own_pts": 9.2,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-14T23:15:17Z",
+   "published_at": "2026-12-15T00:07:28Z",
    "range": {
-    "p10": 2.1,
-    "p25": 4.8,
+    "p10": 2.0,
+    "p25": 4.7,
     "p50": 9.2,
-    "p75": 13.9,
-    "p90": 19.5
+    "p75": 13.7,
+    "p90": 19.4
    },
    "recipe": "R3+s",
    "roster": 7,
@@ -13437,22 +13491,39 @@
   "5947": {
    "adjustments": [
     {
-     "detail": "+0.7 pts from teammates out",
+     "detail": "+0.9 pts from teammates out",
      "label": "Injuries around him",
      "out": [
       {
        "name": "Parker Washington",
        "pos": "WR",
        "status": "Out"
+      },
+      {
+       "name": "Chris Rodriguez Jr.",
+       "pos": "RB",
+       "status": "Out"
+      },
+      {
+       "name": "C.J. Williams",
+       "pos": "WR",
+       "status": "Out"
       }
      ],
-     "pct": 6.8,
-     "points": 0.7
+     "pct": 8.6,
+     "points": 0.9
+    },
+    {
+     "detail": "wind 8 mph",
+     "label": "Weather",
+     "pct": -0.9,
+     "points": -0.1,
+     "wind_dir_deg": 343
     }
    ],
    "committee": 0.0,
    "depth_rank": 2,
-   "exp_pts": 10.2,
+   "exp_pts": 10.3,
    "first": {
     "exp_pts": 10.2,
     "healthy_pts": 11.2,
@@ -13472,7 +13543,7 @@
     "sleeper_pts": 10.1
    },
    "frozen": false,
-   "healthy_pts": 11.1,
+   "healthy_pts": 11.2,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "lean": 0.0,
    "matrix": {
@@ -13500,18 +13571,23 @@
       "points": -1.44
      },
      {
-      "factor": "om_xpts_imp_cq",
-      "points": 1.08,
-      "value": 17.7
-     },
-     {
       "factor": "xfp",
       "points": -1.03,
       "value": 18.63
      },
      {
+      "factor": "om_xpts_imp_cq",
+      "points": 0.99,
+      "value": 16.79
+     },
+     {
       "factor": "ecr_wk_l",
       "points": -0.78
+     },
+     {
+      "factor": "vacated",
+      "points": 0.77,
+      "value": 2.71
      },
      {
       "factor": "om_t_form_hot",
@@ -13519,29 +13595,24 @@
       "value": 1.0
      },
      {
-      "factor": "om_xtgt_cq",
-      "points": 0.69,
-      "value": 11.51
-     },
-     {
       "factor": "om_t_form_hot_x",
       "points": -0.66,
       "value": 4.03
      },
      {
-      "factor": "vacated",
-      "points": 0.59,
-      "value": 2.16
-     },
-     {
-      "factor": "om_xpts_cq",
-      "points": -0.58,
-      "value": 18.12
+      "factor": "om_xtgt_cq",
+      "points": 0.64,
+      "value": 10.91
      },
      {
       "factor": "om_ret",
       "points": -0.55,
       "value": 0.0
+     },
+     {
+      "factor": "om_xpts_cq",
+      "points": -0.53,
+      "value": 17.18
      },
      {
       "factor": "opp_x_imp",
@@ -13550,8 +13621,8 @@
      },
      {
       "factor": "om_tsh_c",
-      "points": -0.46,
-      "value": 0.33
+      "points": -0.42,
+      "value": 0.31
      },
      {
       "factor": "om_lead",
@@ -13627,6 +13698,11 @@
       "value": 1.0
      },
      {
+      "factor": "wind",
+      "points": -0.1,
+      "value": 8.5
+     },
+     {
       "factor": "vol",
       "points": -0.08,
       "value": 10.14
@@ -13664,11 +13740,6 @@
      {
       "factor": "ecr_wk_inv",
       "points": -0.04
-     },
-     {
-      "factor": "wind",
-      "points": 0.03,
-      "value": 4.7
      },
      {
       "factor": "broken",
@@ -13799,8 +13870,8 @@
     ],
     "intercept": 6.49
    },
-   "mean_pts": 13.0,
-   "median_raw": 11.11,
+   "mean_pts": 13.1,
+   "median_raw": 11.23,
    "name": "Jakobi Meyers",
    "opp": "PIT",
    "own_fit": "median",
@@ -13809,13 +13880,13 @@
    "p_play": 0.916,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-14T23:15:17Z",
+   "published_at": "2026-12-15T00:07:28Z",
    "range": {
     "p10": 0.0,
-    "p25": 5.6,
-    "p50": 10.2,
-    "p75": 16.9,
-    "p90": 23.0
+    "p25": 5.7,
+    "p50": 10.3,
+    "p75": 17.0,
+    "p90": 23.1
    },
    "recipe": "R3+s",
    "roster": 9,
@@ -14154,7 +14225,7 @@
     {
      "detail": "total 37.5, favoured by 5.5",
      "label": "Game script",
-     "pct": -3.1,
+     "pct": -3.2,
      "points": -0.5
     },
     {
@@ -14171,20 +14242,30 @@
        "name": "Parker Washington",
        "pos": "WR",
        "status": "Out"
+      },
+      {
+       "name": "Chris Rodriguez Jr.",
+       "pos": "RB",
+       "status": "Out"
+      },
+      {
+       "name": "C.J. Williams",
+       "pos": "WR",
+       "status": "Out"
       }
      ],
-     "pct": -1.2,
+     "pct": -1.5,
      "points": -0.2
     },
     {
-     "detail": "wind 5 mph",
+     "detail": "wind 8 mph",
      "label": "Weather",
-     "pct": 0.6,
-     "points": 0.1,
-     "wind_dir_deg": 103
+     "pct": -2.0,
+     "points": -0.3,
+     "wind_dir_deg": 343
     }
    ],
-   "exp_pts": 15.6,
+   "exp_pts": 15.1,
    "first": {
     "exp_pts": 16.4,
     "healthy_pts": 17.1,
@@ -14204,7 +14285,7 @@
     "sleeper_pts": 18.4
    },
    "frozen": false,
-   "healthy_pts": 16.4,
+   "healthy_pts": 15.8,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "matrix": {
     "factors": [
@@ -14225,8 +14306,13 @@
      },
      {
       "factor": "calib",
-      "points": -0.52,
-      "value": -0.52
+      "points": -0.59,
+      "value": -0.59
+     },
+     {
+      "factor": "wind",
+      "points": -0.33,
+      "value": 8.5
      },
      {
       "factor": "coach",
@@ -14239,24 +14325,19 @@
       "value": 5.5
      },
      {
+      "factor": "rec_out",
+      "points": -0.19,
+      "value": 0.21
+     },
+     {
       "factor": "opp_allowed",
       "points": -0.16,
       "value": 0.85
      },
      {
-      "factor": "rec_out",
-      "points": -0.15,
-      "value": 0.18
-     },
-     {
       "factor": "implied",
       "points": -0.12,
       "value": 21.5
-     },
-     {
-      "factor": "wind",
-      "points": 0.09,
-      "value": 4.7
      },
      {
       "factor": "short_rest",
@@ -14281,21 +14362,21 @@
     ],
     "intercept": 15.66
    },
-   "mean_pts": 16.9,
+   "mean_pts": 16.4,
    "name": "Trevor Lawrence",
    "opp": "PIT",
    "own_fit": "mean_shift",
    "own_model": true,
-   "own_pts": 16.4,
+   "own_pts": 15.8,
    "p_play": 0.954,
    "pos": "QB",
-   "published_at": "2026-12-14T23:15:17Z",
+   "published_at": "2026-12-15T00:07:28Z",
    "range": {
-    "p10": 1.5,
-    "p25": 8.3,
-    "p50": 15.6,
-    "p75": 23.0,
-    "p90": 30.6
+    "p10": 1.0,
+    "p25": 7.7,
+    "p50": 15.1,
+    "p75": 22.3,
+    "p90": 30.0
    },
    "roster": 10,
    "sleeper_pts": 18.3,
@@ -16648,6 +16729,11 @@
       "value": 0.0
      },
      {
+      "factor": "wind",
+      "points": -0.01,
+      "value": 8.5
+     },
+     {
       "factor": "cold",
       "points": -0.01,
       "value": 0.0
@@ -16706,11 +16792,6 @@
       "value": 0.0
      },
      {
-      "factor": "wind",
-      "points": 0.0,
-      "value": 4.7
-     },
-     {
       "factor": "om_rookie",
       "points": 0.0,
       "value": 0.0
@@ -16751,7 +16832,7 @@
    "own_pts": 10.9,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-14T23:15:17Z",
+   "published_at": "2026-12-15T00:07:28Z",
    "range": {
     "p10": 3.4,
     "p25": 6.8,
@@ -17270,9 +17351,19 @@
        "name": "Parker Washington",
        "pos": "WR",
        "status": "Out"
+      },
+      {
+       "name": "Chris Rodriguez Jr.",
+       "pos": "RB",
+       "status": "Out"
+      },
+      {
+       "name": "C.J. Williams",
+       "pos": "WR",
+       "status": "Out"
       }
      ],
-     "pct": 3.5,
+     "pct": 4.3,
      "points": 0.3
     }
    ],
@@ -17313,8 +17404,8 @@
      },
      {
       "factor": "om_xpts_q",
-      "points": -1.16,
-      "value": 10.66
+      "points": -1.23,
+      "value": 11.0
      },
      {
       "factor": "om_shr",
@@ -17323,13 +17414,13 @@
      },
      {
       "factor": "om_xpts_imp_q",
-      "points": 0.66,
-      "value": 10.42
+      "points": 0.69,
+      "value": 10.75
      },
      {
       "factor": "om_xtgt_q",
-      "points": 0.53,
-      "value": 5.65
+      "points": 0.56,
+      "value": 5.83
      },
      {
       "factor": "om_lead",
@@ -17337,24 +17428,24 @@
       "value": 1.0
      },
      {
+      "factor": "om_tsh",
+      "points": 0.35,
+      "value": 0.17
+     },
+     {
       "factor": "snap_x_imp",
       "points": 0.34,
       "value": 15.64
      },
      {
-      "factor": "om_tsh",
-      "points": 0.33,
-      "value": 0.16
+      "factor": "vacated",
+      "points": 0.28,
+      "value": 2.03
      },
      {
       "factor": "om_g",
       "points": 0.23,
       "value": 11.0
-     },
-     {
-      "factor": "vacated",
-      "points": 0.22,
-      "value": 1.63
      },
      {
       "factor": "om_ppg",
@@ -17411,6 +17502,11 @@
       "value": 0.15
      },
      {
+      "factor": "wind",
+      "points": -0.02,
+      "value": 8.5
+     },
+     {
       "factor": "om_b_snap_step",
       "points": -0.02,
       "value": -0.02
@@ -17434,11 +17530,6 @@
       "factor": "depth3p",
       "points": 0.01,
       "value": 0.0
-     },
-     {
-      "factor": "wind",
-      "points": 0.01,
-      "value": 4.7
      },
      {
       "factor": "cold",
@@ -17542,8 +17633,8 @@
     ],
     "intercept": 3.42
    },
-   "mean_pts": 8.4,
-   "median_raw": 7.61,
+   "mean_pts": 8.5,
+   "median_raw": 7.64,
    "name": "Brenton Strange",
    "opp": "PIT",
    "own_fit": "median",
@@ -17552,13 +17643,13 @@
    "p_play": 0.916,
    "pos": "TE",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-14T23:15:17Z",
+   "published_at": "2026-12-15T00:07:28Z",
    "range": {
     "p10": 0.0,
-    "p25": 2.5,
+    "p25": 2.6,
     "p50": 7.0,
-    "p75": 11.7,
-    "p90": 17.4
+    "p75": 11.8,
+    "p90": 17.5
    },
    "recipe": "R3+s",
    "roster": 1,
@@ -18166,7 +18257,15 @@
    "team": "GB"
   },
   "9487": {
-   "adjustments": [],
+   "adjustments": [
+    {
+     "detail": "wind 8 mph",
+     "label": "Weather",
+     "pct": -0.9,
+     "points": -0.1,
+     "wind_dir_deg": 343
+    }
+   ],
    "committee": 0.0,
    "depth_rank": 1,
    "exp_pts": 0.0,
@@ -18218,14 +18317,14 @@
       "value": 7.78
      },
      {
-      "factor": "om_xpts_imp_cq",
-      "points": 1.11,
-      "value": 17.99
-     },
-     {
       "factor": "om_shr",
       "points": 1.03,
       "value": 13.55
+     },
+     {
+      "factor": "om_xpts_imp_cq",
+      "points": 1.0,
+      "value": 16.91
      },
      {
       "factor": "nw_r_inj_shr",
@@ -18258,13 +18357,13 @@
      },
      {
       "factor": "om_xpts_cq",
-      "points": -0.59,
-      "value": 18.41
+      "points": -0.54,
+      "value": 17.31
      },
      {
       "factor": "om_xtgt_cq",
-      "points": 0.48,
-      "value": 9.15
+      "points": 0.43,
+      "value": 8.61
      },
      {
       "factor": "om_lead",
@@ -18315,14 +18414,14 @@
       "value": 1.0
      },
      {
-      "factor": "om_tsh_c",
-      "points": -0.31,
-      "value": 0.26
-     },
-     {
       "factor": "vol",
       "points": -0.27,
       "value": 15.02
+     },
+     {
+      "factor": "om_tsh_c",
+      "points": -0.27,
+      "value": 0.25
      },
      {
       "factor": "om_td",
@@ -18351,6 +18450,11 @@
       "factor": "gl",
       "points": 0.1,
       "value": 1.0
+     },
+     {
+      "factor": "wind",
+      "points": -0.1,
+      "value": 8.5
      },
      {
       "factor": "nw_r_inj",
@@ -18400,11 +18504,6 @@
       "factor": "om_rookie",
       "points": -0.04,
       "value": 0.0
-     },
-     {
-      "factor": "wind",
-      "points": 0.03,
-      "value": 4.7
      },
      {
       "factor": "broken",
@@ -18516,17 +18615,17 @@
     ],
     "intercept": 6.49
    },
-   "mean_pts": 13.2,
-   "median_raw": 11.4,
+   "mean_pts": 13.1,
+   "median_raw": 11.48,
    "name": "Parker Washington",
    "opp": "PIT",
    "own_fit": "median",
    "own_model": "blend",
-   "own_pts": 11.0,
+   "own_pts": 10.8,
    "p_play": 0.0,
    "pos": "WR",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-14T23:15:17Z",
+   "published_at": "2026-12-15T00:07:28Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -20317,8 +20416,16 @@
    "team": "GB"
   },
   "JAX": {
-   "adjustments": [],
-   "exp_pts": 9.6,
+   "adjustments": [
+    {
+     "detail": "wind 8 mph",
+     "label": "Weather",
+     "pct": 1.0,
+     "points": 0.1,
+     "wind_dir_deg": 343
+    }
+   ],
+   "exp_pts": 9.7,
    "first": {
     "exp_pts": 9.7,
     "healthy_pts": 9.7,
@@ -20338,7 +20445,7 @@
     "sleeper_pts": 9.7
    },
    "frozen": false,
-   "healthy_pts": 9.6,
+   "healthy_pts": 9.7,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "matrix": {
     "factors": [
@@ -20359,8 +20466,8 @@
      },
      {
       "factor": "wind",
-      "points": -0.02,
-      "value": 4.7
+      "points": 0.1,
+      "value": 8.5
      },
      {
       "factor": "def_nq_late",
@@ -20370,21 +20477,21 @@
     ],
     "intercept": 7.58
    },
-   "mean_pts": 11.0,
+   "mean_pts": 11.1,
    "name": "Jaguars",
    "opp": "PIT",
    "own_fit": "mean_shift",
    "own_model": true,
-   "own_pts": 9.6,
+   "own_pts": 9.7,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-14T23:15:17Z",
+   "published_at": "2026-12-15T00:07:28Z",
    "range": {
     "p10": 2.1,
-    "p25": 5.3,
-    "p50": 9.6,
-    "p75": 15.8,
-    "p90": 20.9
+    "p25": 5.4,
+    "p50": 9.7,
+    "p75": 15.9,
+    "p90": 21.1
    },
    "roster": 9,
    "sleeper_pts": 9.7,
@@ -20719,8 +20826,16 @@
    "team": "NYG"
   },
   "PIT": {
-   "adjustments": [],
-   "exp_pts": 7.1,
+   "adjustments": [
+    {
+     "detail": "wind 8 mph",
+     "label": "Weather",
+     "pct": 1.4,
+     "points": 0.1,
+     "wind_dir_deg": 343
+    }
+   ],
+   "exp_pts": 7.2,
    "first": {
     "exp_pts": 6.6,
     "healthy_pts": 6.6,
@@ -20740,14 +20855,14 @@
     "sleeper_pts": 5.7
    },
    "frozen": false,
-   "healthy_pts": 7.1,
+   "healthy_pts": 7.2,
    "kickoff_utc": "2026-12-15T01:15:00Z",
    "matrix": {
     "factors": [
      {
       "factor": "calib",
-      "points": -0.93,
-      "value": -0.93
+      "points": -0.96,
+      "value": -0.96
      },
      {
       "factor": "opp_implied",
@@ -20755,14 +20870,14 @@
       "value": 21.5
      },
      {
+      "factor": "wind",
+      "points": 0.1,
+      "value": 8.5
+     },
+     {
       "factor": "model",
       "points": 0.05,
       "value": 7.7
-     },
-     {
-      "factor": "wind",
-      "points": -0.02,
-      "value": 4.7
      },
      {
       "factor": "def_nq_late",
@@ -20772,21 +20887,21 @@
     ],
     "intercept": 7.58
    },
-   "mean_pts": 8.0,
+   "mean_pts": 8.1,
    "name": "Steelers",
    "opp": "JAX",
    "own_fit": "mean_shift",
    "own_model": true,
-   "own_pts": 7.1,
+   "own_pts": 7.2,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-14T23:15:17Z",
+   "published_at": "2026-12-15T00:07:28Z",
    "range": {
-    "p10": 0.6,
+    "p10": 0.7,
     "p25": 3.4,
-    "p50": 7.1,
-    "p75": 11.3,
-    "p90": 16.2
+    "p50": 7.2,
+    "p75": 11.4,
+    "p90": 16.3
    },
    "roster": 3,
    "sleeper_pts": 5.7,
@@ -24434,7 +24549,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-12-14T23:15:17Z",
+   "published_at": "2026-12-15T00:07:28Z",
    "range": null,
    "roster": 11,
    "sleeper_pts": null,
@@ -25311,6 +25426,6 @@
   }
  },
  "season": 2026,
- "updates": 34,
+ "updates": 35,
  "week": 14
 }
