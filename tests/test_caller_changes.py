@@ -281,6 +281,29 @@ class Fetch(unittest.TestCase):
         self.assertEqual(len(warn), 1)
         self.assertIn("Play-caller list unavailable", warn[0])
 
+    def test_a_failure_falls_back_to_the_last_copy(self):
+        """Review, 15 Dec 2026: a failed daily fetch reads the copy already in .cache/callers_live/ and says so,
+        instead of no alert. Deliberate break: without the fallback, gather returns nothing."""
+        from sources import Fetcher
+        with tempfile.TemporaryDirectory() as d:
+            f = Fetcher(Path(d))
+            with mock.patch("sources._get", lambda *a, **k: (self.CSV.encode(), {})):
+                CC.gather(f, S, {}, [])
+            old = time.time() - 3 * CC.MAX_AGE
+            os.utime(Path(d) / CC.CACHE_SUB / "all_playcallers.csv", (old, old))
+
+            def boom(*a, **k):
+                raise OSError("offline")
+            sig, warn = {}, []
+            with mock.patch("sources._get", boom):
+                got = CC.gather(Fetcher(Path(d)), S, sig, warn)
+        self.assertIsNotNone(got)
+        self.assertEqual(len(got["rows"]), 2)
+        self.assertEqual(got["stale"], "OSError")
+        self.assertEqual(sig["callers"]["rows"][1], [2, "AAA", "New", "Dee", "Coach"])
+        self.assertEqual(len(warn), 1)
+        self.assertIn("today's fetch failed (OSError); using the copy from", warn[0])
+
 
 class Boards(unittest.TestCase):
     """Through model.build_board on the synthetic league (tests/fixtures.py; Week 5, weeks 1-4 played): CCC's

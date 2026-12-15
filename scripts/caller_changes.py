@@ -69,16 +69,27 @@ def _int(x):
 
 # ---------------------------------------------------------------------------------------------- the list
 def fetch(f) -> dict:
-    """The live list through the build's Fetcher (sources.Fetcher), cached a day in its own folder. Raises on a
-    failure (the caller warns softly). {"rows": csv dicts, "fetched_at", "source_updated_at"}."""
+    """The live list through the build's Fetcher (sources.Fetcher), cached a day in its own folder. A failed fetch
+    falls back to the copy already in that folder (marked "stale": the error's name; gather warns); with none it
+    raises (the caller warns softly). {"rows": csv dicts, "fetched_at", "source_updated_at"}."""
     from sources import Fetcher
     sub = Fetcher(Path(f.cache_dir) / CACHE_SUB)
-    rows = sub._csv(LABEL, URL, max_age=MAX_AGE,
-                    keep=("season", "week", "team", "game_id", "off_play_caller", "def_play_caller", "head_coach"))
+    keep = ("season", "week", "team", "game_id", "off_play_caller", "def_play_caller", "head_coach")
+    stale = None
+    try:
+        rows = sub._csv(LABEL, URL, max_age=MAX_AGE, keep=keep)
+    except Exception as e:  # noqa: BLE001  (today's fetch failed: the newest copy in our folder, said by gather)
+        if not any(p.is_file() for p in sub.cache_dir.glob("*.csv")):
+            raise
+        rows = sub._csv(LABEL, URL, max_age=float("inf"), keep=keep)
+        stale = type(e).__name__
     info = sub.refreshed.get(LABEL) or {}
     if hasattr(f, "refreshed"):
         f.refreshed[LABEL] = info            # the How this works refresh times
-    return {"rows": rows, "fetched_at": info.get("fetched_at"), "source_updated_at": info.get("source_updated_at")}
+    out = {"rows": rows, "fetched_at": info.get("fetched_at"), "source_updated_at": info.get("source_updated_at")}
+    if stale:
+        out["stale"] = stale
+    return out
 
 
 def gather(f, season: int, signals: dict | None, warnings: list) -> dict | None:
@@ -86,6 +97,9 @@ def gather(f, season: int, signals: dict | None, warnings: list) -> dict | None:
     appends one line to `warnings` and returns None: no alert, and the build carries on."""
     try:
         lst = fetch(f)
+        if lst.get("stale"):
+            when = (lst.get("fetched_at") or "")[:10] or "an earlier day"
+            warnings.append(f"Play-caller list: today's fetch failed ({lst['stale']}); using the copy from {when}")
         rec = record(lst, season)
         if rec and signals is not None:
             signals["callers"] = rec
