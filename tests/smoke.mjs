@@ -1276,7 +1276,7 @@ try {
           const last = String(p.name).split(" ").slice(1).join(" ") || p.name;
           if (ms.some(m => m.t.includes(last))) fail.push(`${scheme}/wrap: ${p.name}, still to play, is in the biggest misses`);
         }
-        if (/Your changes beat ours|Ours would/.test(await page.textContent("#wrap"))) fail.push(`${scheme}/wrap: "ours" in Your calls`);
+        if (/\b[Oo]urs\b/.test(await page.textContent("#wrap"))) fail.push(`${scheme}/wrap: "ours" in Your calls`);
       }
       // "What you need" is left out only when every week left is a week with no game (the season over).
       if (view === "coming" && board.coming && ((board.coming.weeks || []).length || !(board.coming.no_game || []).length)

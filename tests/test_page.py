@@ -1372,7 +1372,7 @@ class Page(unittest.TestCase):
                              page=lambda h: h.replace('<b class="tone-${tone}">scored', '<b>scored'))
         self.assertNotEqual(out.returncode, 0, "a miss with no colour passed")
         out = self.run_smoke(self.live_wrap_board(), "wrap live (ours)", self.LIVE_EXPECT,
-                             page=lambda h: h.replace("The Model\'s lineup would have scored", "Ours would have beaten yours by"))
+                             page=lambda h: h.replace("against the Model\'s lineup</span>", "ours vs yours</span>"))
         self.assertNotEqual(out.returncode, 0, "'Ours' in Your calls passed")
         self.assertIn("Wrap", html)
 
