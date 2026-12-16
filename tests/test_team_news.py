@@ -26,9 +26,12 @@ UTC = timezone.utc
 # ---------------------------------------------------------------------------
 # Crons and the gate
 # ---------------------------------------------------------------------------
-def _crons() -> list[str]:
+def _crons(final: bool | None = False) -> list[str]:
+    """The workflow's crons; final=False leaves out the final-whistle crons (marked "# final whistle"),
+    True keeps only them, None keeps all."""
     text = (ROOT / ".github" / "workflows" / "board.yml").read_text()
-    return re.findall(r'^\s*- cron: "([^"]+)"', text, re.M)
+    rows = re.findall(r'^\s*- cron: "([^"]+)"(.*)$', text, re.M)
+    return [c for c, rest in rows if final is None or ("final whistle" in rest) == final]
 
 
 def _field(f: str, lo: int, hi: int) -> set[int]:
@@ -122,6 +125,62 @@ class TeamNewsCrons(unittest.TestCase):
         win = _times(datetime(2026, 9, 14, tzinfo=UTC), datetime(2026, 9, 21, tzinfo=UTC), window_only=True)
         minutes = 7 * len(week) + 5 * 8 + (len(win) - 5)
         self.assertLess(minutes * 4.35, 1300, (len(week), len(win)))
+
+
+def _final_times(start: datetime, end: datetime) -> list[datetime]:
+    cr = _crons(final=True)
+    out, t = [], start
+    while t < end:
+        if any(_fires(c, t) for c in cr):
+            out.append(t)
+        t += timedelta(minutes=1)
+    return out
+
+
+class FinalWhistle(unittest.TestCase):
+    """One fast build once the week's last game is final (owner, 16 Dec 2026: "wrap update needs to happen
+    after the last game ended"), read from the schedule."""
+    MNF = datetime(2026, 12, 15, 1, 15, tzinfo=UTC)          # Week 15's last game (Monday night)
+    FINAL = MNF + timedelta(hours=4)
+
+    def test_yes_once_after_the_last_game_is_final(self):
+        lasts = [datetime(2026, 12, 8, 1, 15, tzinfo=UTC), self.MNF]
+        self.assertFalse(ci_gate.decide_final(lasts, self.FINAL - timedelta(minutes=1), [])[0], "still on by the clock")
+        self.assertTrue(ci_gate.decide_final(lasts, self.FINAL + timedelta(minutes=8), [])[0])
+        self.assertTrue(ci_gate.decide_any([], lasts, self.FINAL + timedelta(minutes=8), [])[0])
+        # The 04:10 build ran before the final whistle: it doesn't close the window.
+        self.assertTrue(ci_gate.decide_final(lasts, self.FINAL + timedelta(minutes=8), [self.MNF + timedelta(hours=3)])[0])
+
+    def test_no_after_a_build_already_ran_after_it(self):
+        ran = [self.FINAL + timedelta(minutes=10)]
+        self.assertFalse(ci_gate.decide_final([self.MNF], self.FINAL + timedelta(minutes=25), ran)[0])
+        self.assertFalse(ci_gate.decide_any([], [self.MNF], self.FINAL + timedelta(minutes=25), ran)[0])
+
+    def test_no_long_after_or_mid_week(self):
+        self.assertFalse(ci_gate.decide_final([self.MNF], self.FINAL + ci_gate.FINAL_WINDOW + timedelta(minutes=1), [])[0])
+        self.assertFalse(ci_gate.decide_final([], self.FINAL, [])[0])
+
+    def test_last_kickoff_per_week_from_the_schedule(self):
+        games = [{"season": "2026", "week": "15", "k": datetime(2026, 12, 11, 1, 15, tzinfo=UTC)},
+                 {"season": "2026", "week": "15", "k": self.MNF},
+                 {"season": "2026", "week": "16", "k": datetime(2026, 12, 20, 1, 20, tzinfo=UTC)}]
+        self.assertEqual(ci_gate.week_last_kickoffs(games, lambda g: g["k"]),
+                         [self.MNF, datetime(2026, 12, 20, 1, 20, tzinfo=UTC)])
+
+    def test_every_last_game_has_final_crons_in_the_window(self):
+        for last in (self.MNF, datetime(2026, 9, 22, 0, 15, tzinfo=UTC),       # EDT Monday night
+                     datetime(2027, 1, 4, 1, 20, tzinfo=UTC)):                 # a Sunday-night last game
+            final = last + timedelta(hours=4)
+            ts = _final_times(final, final + ci_gate.FINAL_WINDOW + timedelta(minutes=1))
+            self.assertGreaterEqual(len(ts), 2, f"{last}: final crons {ts}")
+            self.assertTrue(ci_gate.decide_final([last], ts[0], [])[0], last)
+
+    def test_final_crons_cost_little(self):
+        dec = _final_times(datetime(2026, 12, 14, tzinfo=UTC), datetime(2026, 12, 21, tzinfo=UTC))
+        sep = _final_times(datetime(2026, 9, 14, tzinfo=UTC), datetime(2026, 9, 21, tzinfo=UTC))
+        self.assertLessEqual(len(dec), 8)
+        self.assertLessEqual(len(sep), 11)
+        self.assertEqual(_final_times(datetime(2026, 6, 1, tzinfo=UTC), datetime(2026, 6, 8, tzinfo=UTC)), [], "off-season")
 
 
 class Gate(unittest.TestCase):

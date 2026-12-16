@@ -152,6 +152,12 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 - [ ] **Questionable teammates on the opened row.** Owner: "If questionable after friday practice info, from then on show questionable player with a questionable designation. After team news before kickoff, only show out." Today only teammates the model counts as out are named (`model._teammates_out`; `test_questionable_never_named`), so a Questionable teammate never reaches the line. Test or display change: carry Questionable teammates from the final report into `vac_out` for display only (`returns.report_pending` false, before inactives), as "Name (TE, Questionable)", numbers unchanged.
 - [ ] **Start/Sit weather: wind arrow and sky words.** Owner's table sketch: sky words, else temperature, wind arrow and speed. `start_sit.py`'s `g[team].wx` has no wind direction or sky; add `wind_dir_deg` from `features.game_weather` (display only) and a sky word where the forecast has one.
 
+### The Wrap after the final whistle (owner, 16 Dec 2026)
+- **Owner:** "wrap update needs to happen after the last game ended. It can't still say data as of before last game ended."
+- Before: the kept (frozen) block said "Scores as of <time>, before the last game ended." from the last build before the roll; no build ran right after Monday night (the 04:10 UTC build is before the final, and GitHub skipped it on 15 Dec).
+- [x] (built: `ci_gate.decide_final`, final-whistle crons in `board.yml`; `wrap_live.refresh_frozen`, `final_in`; the Wrap's "Final scores aren't in yet; they land after the next build.") Other teams' boards refresh at their next build (04:10), not on the gated one.
+- [ ] Check after Week 15's Monday night: a gated run built once after 05:15 UTC Tue and the Wrap read the final scores; a block kept before the deploy has no inputs, so it shows "Final scores aren't in yet" until the review is ready.
+
 ### Keeper deadline (owner, 13 Dec 2026)
 - **Owner:** "Keeper deadline is normally about a month before we draft. I will only be able to give you the keeper deadline and draft day in the off season."
 - [ ] Ask for the keeper deadline and draft day when the league is renewed for 2027; build the season rollover and Get a pick reopening before then (January), so they're ready a month ahead of the draft.
