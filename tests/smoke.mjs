@@ -65,6 +65,9 @@ const fail = [];
 await new Promise(r => srv.listen(0, r));
 const port = srv.address().port;
 const browser = await chromium.launch();
+// Offline test: Sleeper's photo CDN is never reached; every photo takes its initials fallback (smoke_extra.mjs checks that).
+const _newContext = browser.newContext.bind(browser);
+browser.newContext = async (...a) => { const c = await _newContext(...a); await c.route(/sleepercdn\.com/, r => r.abort()); return c; };
 const board = JSON.parse(fs.readFileSync(path.join(root, "data", expect.board || "board.json"), "utf8"));
 const NOW = (board.bracket && board.bracket.now) || null;
 const NOGAME = !!NOW && (NOW.state === "bye" || NOW.state === "out");
