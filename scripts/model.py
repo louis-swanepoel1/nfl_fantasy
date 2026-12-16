@@ -290,6 +290,14 @@ RB_INFLATED_JUMP = 0.10   # carry share at least this much over his usual (and 1
 # adopted TE changes it was worse, z -2.4).
 NOISE_IF_BACK_ONLY = True
 NOISE_IF_BACK_ONLY_POS = ("RB", "WR")
+# Rule 3 by his own usage (owner, 16 Dec 2026: "It can't be a flat rule. Big target game shows he gets
+# used"; reports/research_noise_by_usage.md). For a position listed here, a game that is noise ONLY
+# because his team threw 45+ passes counts fully when his own share in it (carry share for an RB,
+# target share otherwise) is at or above the median of his other healthy games (2+ of them); a
+# role inflated by an absent teammate stays at NOISE_WEIGHT. OFF: the quick check is level at every
+# position (sound path, |effect| 0.00%), and turning it on changes `vol` and `vacated`, which the
+# Blend's stores hold, so it needs a FIELDS_VERSION step and the stores rebuilt first.
+NOISE_OWN_USAGE_POS: tuple = ()
 
 
 def out_now_from_statuses(inp, d: "Data", hurt: dict | None = None) -> set:
@@ -410,6 +418,12 @@ def _mark_noise(d: Data, games: list[dict], gsis: str | None, team: str, before:
                         g["noise"].append(f"role inflated with {', '.join(missing)} out")
                     else:   # every absent teammate is out again: this is his current role
                         g["inflated_out_again"] = list(missing)
+    if pos in NOISE_OWN_USAGE_POS:
+        for g in healthy:
+            others = [h[key] for h in healthy if h is not g]
+            if g["noise"] == [f"team threw {int(g['team_att'])} passes"] and len(others) >= 2:
+                med = statistics.median(others)
+                g["own_usage_high"] = med > 0 and g[key] >= med
 
 
 def core_backs(d: Data, team: str, before: int | None = None) -> dict[str, str]:
@@ -433,6 +447,8 @@ def core_backs(d: Data, team: str, before: int | None = None) -> dict[str, str]:
 def noise_weight(g: dict, pos: str | None = None) -> float:
     """A game's weight in the role window (rule 3): 1 when clean, else NOISE_WEIGHT. pos is kept
     for research variants that patch this function (scripts/research_noise_reason.py)."""
+    if g.get("own_usage_high") and pos in NOISE_OWN_USAGE_POS:
+        return 1.0          # the high share in a 45+ pass game was his own (NOISE_OWN_USAGE_POS)
     return NOISE_WEIGHT if g.get("noise") else 1.0
 
 
