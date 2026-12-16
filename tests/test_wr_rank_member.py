@@ -139,12 +139,12 @@ class Scorer(unittest.TestCase):
 
 
 class LevelShift(unittest.TestCase):
-    """The median shift by level (blend_model.LEVEL_SHIFT_POS, off; reports/research_mcconkey_gap.md)."""
+    """The median shift by level (blend_model.LEVEL_SHIFT_POS, on at WR; reports/research_mcconkey_gap.md)."""
     ROW = Scorer.ROW
     TABLE = [[2.0, -0.4], [6.0, 0.0], [12.0, 0.8]]
 
-    def test_the_switch_is_off(self):
-        self.assertEqual(BM.LEVEL_SHIFT_POS, ())
+    def test_the_switch_is_on_at_wr_only(self):
+        self.assertEqual(BM.LEVEL_SHIFT_POS, ("WR",))
 
     def test_table_bands_medians_and_the_rows_bar(self):
         nums = [1.0] * 5 + [5.0] * 5 + [8.0] * 2 + [11.0] * 5
@@ -183,8 +183,9 @@ class LevelShift(unittest.TestCase):
     def test_off_a_table_on_the_export_changes_nothing(self):
         for r in (self.ROW, Scorer.RANKED):
             for recipe in ("this_week", "later"):
-                a = load(wr_ranked_export()).score_row(r, recipe=recipe)
-                b = load(self.export()).score_row(r, recipe=recipe)
+                with mock.patch.object(BM, "LEVEL_SHIFT_POS", ()):
+                    a = load(wr_ranked_export()).score_row(r, recipe=recipe)
+                    b = load(self.export()).score_row(r, recipe=recipe)
                 for k in ("median", "mean", "unshifted", "median_raw"):
                     self.assertEqual(a[k], b[k], (recipe, k))             # to the last bit
 
