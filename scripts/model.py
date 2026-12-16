@@ -2234,7 +2234,7 @@ ADJ_GROUPS = {
     "Game script": ("li", "spread", "total"),
     "Matchup": ("opp_allowed",),
     "Injuries around him": ("vacated", "rec_out"),
-    "Weather": ("wind", "cold"),
+    "Weather": ("wind", "cold", "om_w15"),     # om_w15: own_model.WIND15_POS (off; absent from every table)
     "QB change": ("qb_change",),
 }
 
