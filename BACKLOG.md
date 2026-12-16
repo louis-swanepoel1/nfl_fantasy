@@ -118,7 +118,14 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Rain: catching gets harder (owner, 16 Dec 2026; off-season, Fable)
+- **Owner:** "Also, I feel rain is much more relevant. It makes it much harder to catch the ball. We've seen this in the past weeks, so this is something we should add to the off-season train."
+- **Today:** rain reaches no model input. Open-Meteo's rain is fetched live (`features.game_weather`, `rain_mm`) and in the archive fill (`game_wx.py`), and shown only on Start/Sit. Wind is the only weather input (and 15+ mph was just tested level, kept off).
+- **Tested:** nothing on rain yet.
+- **What would incorporate it:** backfill hourly rain at kickoff for every outdoor game 2020–26 (Open-Meteo archive, same path as the wind fill; nflverse's weather text as a check), then test rain (any, and heavy, e.g. 2+ mm/h) on catch rate, WR/TE/QB points, RB (more runs) and K, residuals by band on served numbers, one registered primary per position; live reads the forecast, so measure forecast skill too. Off-season Fable job; a pass goes in on the sound path, wired off for the owner's word.
+
 ### Owner messages, 16 Dec 2026 (logged in his words)
+- "Also, I feel rain is much more relevant..." → off-season Fable research (entry above).
 - "Remember to log what we say. This needs to happen and we can't forget it" → rule in CLAUDE.md (Working agreement): every message and option-card answer logged the same day, checked before each PR.
 - "I want both team names to show. Move the bars right to make space" → done (PR 103: name column fits the longer name, bars take the rest).
 - "Why is there a median comment? It's wrong" → a fixture artefact; the live Week 15 board has no median chance, and the page shows the line only when one exists. No change.
