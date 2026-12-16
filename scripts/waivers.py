@@ -2704,10 +2704,47 @@ def good_stashes(ctx: Ctx, inp, owned: set, n_teams: int) -> list[dict]:
             x = v.get("healthy") if v.get("healthy") is not None else v.get("value")
             if x is not None:
                 sits[(str(pid), str(e.get("teammate_id")))] = float(x)
+    vals = getattr(ctx, "matrix_values", None) or {}
+    rost = {str(x) for x in owned}
+    sits.update(stash_sits(ctx, inp, players, shares, vals, rost, frozenset(sits)))
     counts = go_for_it.starter_counts(inp.league["roster_positions"], n_teams)
     miss = {p: 1.0 - delivery.delivery(p, 1) for p in good_stash.POSITIONS}
-    return good_stash.find(players, shares, getattr(ctx, "matrix_values", None) or {}, counts,
-                           {str(x) for x in owned}, miss, sits)
+    return good_stash.find(players, shares, vals, counts, rost, miss, sits)
+
+
+STASH_SITS_TIMES: list = []   # seconds each build's forced-Out passes took (read by the build-time check)
+
+
+def stash_sits(ctx: Ctx, inp, players: list[dict], shares: dict, values: dict, rostered: set, have) -> dict:
+    """Good stashes' "if he sits" for every qualifying lead whose backup is a free agent (good_stash.sits_pairs,
+    run_sits): matrix.live with the lead forced Out, one lead a team a round, at most good_stash.MAX_SITS_LEADS
+    leads. A side path: it reads values and moves nobody's (rows, lineup, odds and waivers never see it). Once a
+    build on the shared Ctx (every board reads the same pairs). No matrix (a replay without one), or a failure:
+    {} and the 0.7 fallback stands, with a warning."""
+    import time
+
+    import good_stash
+    import matrix as M
+    from model import shared
+    if getattr(inp, "matrix", None) is None:
+        return {}
+    pairs = good_stash.sits_pairs(players, shares, values, rostered, have)
+    if not pairs:
+        return {}
+    key = ("stash_sits", inp.week, tuple(sorted((lead["id"], c["id"]) for lead, c in pairs)))
+
+    def go():
+        t0 = time.monotonic()
+        try:
+            return good_stash.run_sits(
+                lambda force, only: M.live(inp.matrix, inp.season, inp.week, inp.sleeper_players, only=only,
+                                           force=force)[0], pairs)
+        except Exception as e:  # noqa: BLE001
+            inp.warnings.append(f"Good stashes: 'if he sits' read 0.7 of the lead ({type(e).__name__}: {e})")
+            return {}
+        finally:
+            STASH_SITS_TIMES.append(round(time.monotonic() - t0, 2))
+    return shared(ctx, key, go)
 
 
 def last_week(inp) -> int:
