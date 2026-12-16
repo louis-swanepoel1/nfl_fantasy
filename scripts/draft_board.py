@@ -339,7 +339,7 @@ def my_picks(picks: list[dict], me, pool: list[str], names: dict | None = None) 
 # ---------------------------------------------------------------------------
 NO_NUMBER = "No {season} games: no number until he plays"
 NO_POS = "Not valued at his listed position"
-FEW_GAMES = "Only {games} game{s} this season: no number from us yet"
+FEW_GAMES = "Only {games} game{s} this season: no Model number yet"
 # A row with fewer games than this gets no rank. It is keepers.CARRY_MIN_GAMES: the carryover is fitted
 # on players with 4+ games, and below that the keeper model only shrinks points a game toward zero
 # (reports/research_keeper_fewgames.md: 1-3 games error 6.5 even after the shrink; 4-6 games error 14.3

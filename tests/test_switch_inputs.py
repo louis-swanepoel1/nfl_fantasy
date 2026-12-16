@@ -305,6 +305,11 @@ class VacatedWho(unittest.TestCase):
         self.assertNotIn("Back One", [x["name"] for x in got])
         self.assertEqual(got[0], {"name": "Wide One", "pos": "WR", "status": "Out"}, "names, positions and statuses only")
 
+    def test_vac_named_only_significant_teammates(self):
+        """Owner, 16 Dec 2026: only the teammates who held 10%+ of the team's targets or carries are named."""
+        who = self.WHO + [{"gsis": "wr9", "name": "Small Role", "pos": "WR", "status": "Out", "tgt": 0.04, "car": 0.0}]
+        self.assertNotIn("Small Role", [x["name"] for x in M.vac_named(who, "rb2", "RB", 3.0, 15.0)])
+
     def test_vac_named_orders_by_the_volume_freed_for_him(self):
         # A back with 15 carries and 2 targets: the back out frees 0.05x2 + 0.7x15 = 10.6, the WR 0.6, the TE 0.3.
         self.assertEqual([x["name"] for x in M.vac_named(self.WHO, "rb2", "RB", 2.0, 15.0)], ["Back One", "Wide One", "Tight One"])

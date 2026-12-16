@@ -273,8 +273,8 @@ class DraftRank(unittest.TestCase):
         rows["edge"] = _row("WR", 120.0, games=DB.MIN_GAMES)
         rows["pros"] = _row("WR", 120.0, games=2, basis="Prospect model (rookie)")
         v = _board(rows, ["QB", "RB", "WR", "TE", "FLEX"], 2)
-        self.assertEqual(v["hurt"], {"none": "Only 3 games this season: no number from us yet"})
-        self.assertEqual(v["one"], {"none": "Only 1 game this season: no number from us yet"})
+        self.assertEqual(v["hurt"], {"none": "Only 3 games this season: no Model number yet"})
+        self.assertEqual(v["one"], {"none": "Only 1 game this season: no Model number yet"})
         self.assertIn("rank", v["edge"])
         self.assertIn("rank", v["pros"])                # the prospect model is fitted on any games
         self.assertEqual(DB.MIN_GAMES, K.CARRY_MIN_GAMES)

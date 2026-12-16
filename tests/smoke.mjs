@@ -56,7 +56,7 @@ const SLEEPER = /\bSlp\b|Sleeper(?:'s)? projects|Sleeper(?:'s)? (?:projection )?
 // component totals; and nothing from the retired expert ranks ("Experts:", dynasty ranks, buy low / sell high).
 const WEIGHTS = new RegExp([
   String.raw`\b[Ww]hy [\d.]+\*? pts\b`, String.raw`Average (?:QB|RB|WR|TE|K|DEF) who plays`, String.raw`\bFactorValuePoints\b`,
-  String.raw`standard deviation\) change in that factor`, String.raw`(?:Game script|Matchup|Weather|Injuries around him|QB change) [+−-]\d+\.\d+%`, String.raw`Teammates out:? [+−-]\d`,
+  String.raw`standard deviation\) change in that factor`, String.raw`(?:Game script|Matchup|Weather|Injuries around him|QB change) [+−-]\d+\.\d+%`, String.raw`Teammates out:? [+−-]\d`, String.raw`Teammates out:[^|]*\((?:[A-Z]{2,3}, )?(?:Out|IR|Doubtful)\)`, String.raw`This week vs `, String.raw`Coin flip`, String.raw`Game by game`, String.raw`\b[Oo]urs\b`,
   String.raw`[+−-]\d+(?:\.\d+)? pts from teammates`, String.raw`\bQB [A-Z][\w'.-]* \d\.\d\d×`, String.raw`Built from (?:components|his stats)`,
   String.raw`Points-allowed tier(?!s)`, String.raw`keeper points ×`, String.raw`\bExperts:`, String.raw`\b[Dd]ynasty\b`, String.raw`\b[Bb]uy low\b`, String.raw`\b[Ss]ell high\b`,
 ].join("|"));   // case-sensitive: a challenger named "matchup" in the Wrap model check is not a chip
@@ -483,7 +483,11 @@ async function startSitFlow(page, scheme, hasTrades) {
       const w = pr.win === "a" ? ha : hb, l = pr.win === "a" ? hb : ha;
       if (!w.win || w.tag !== "Start") fail.push(`${tag}/${lbl}: the winner isn't lit green with "Start" (${w.tag})`);
       if (l.win || l.tag !== "Sit") fail.push(`${tag}/${lbl}: the other half isn't neutral with "Sit" (${l.tag})`);
-      const gc = await page.$eval(`#startsit .ss-half.win`, e => getComputedStyle(e).boxShadow + getComputedStyle(e).backgroundColor);
+      // The winner's whole column is green: header solid, cells tinted; the other column's header is neutral (owner, 16 Dec).
+      const gc = await page.$eval(`#startsit .ss-half.win`, e => ({ col: getComputedStyle(e).backgroundColor, head: getComputedStyle(e.querySelector(".ss-head")).backgroundColor }));
+      const lh = await page.$eval(`#startsit .ss-half:not(.win).filled .ss-head`, e => getComputedStyle(e).backgroundColor).catch(() => null);
+      if (!gc.col || /rgba\(0, 0, 0, 0\)/.test(gc.col) || !gc.head || /rgba\(0, 0, 0, 0\)/.test(gc.head)) fail.push(`${tag}/${lbl}: the green column has no fill (${JSON.stringify(gc)})`);
+      if (lh && lh === gc.head) fail.push(`${tag}/${lbl}: the losing header is the winner's colour`);
       if (!gc || /^none/.test(gc)) fail.push(`${tag}/${lbl}: the green half has no outline or fill`);
     } else if (ha.tag === "Start" || hb.tag === "Start" || ha.tag === "Sit" || hb.tag === "Sit") fail.push(`${tag}/${lbl}: a Start/Sit label with no pick (${ha.tag}, ${hb.tag})`);
     const vt = await page.textContent("#startsit .ss-verdict");
@@ -498,12 +502,13 @@ async function startSitFlow(page, scheme, hasTrades) {
     for (const [R, H] of [[A, ha], [B, hb]]) {
       if (/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b|\b\d{1,2}:\d{2}\b|SAST|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/.test(H.t)) fail.push(`${tag}/${lbl}: ${R.n}'s half shows a kickoff date or time (${H.t})`);
       const g = ((ssOver(S, R) ? S.gn : S.g) || {})[R.t] || {};
-      if (ssEffV(S, R) != null && isNum0(g.spr) && !(await page.$(`#startsit .ss-half[data-id="${String(R.id)}"] .ss-ctx`))) fail.push(`${tag}/${lbl}: ${R.n}'s half has no context block`);
+      if (ssEffV(S, R) != null && isNum0(g.spr) && !(await page.$(`#startsit .ss-half[data-id="${String(R.id)}"] .ss-row[data-k="line"]`))) fail.push(`${tag}/${lbl}: ${R.n}'s column has no Matchup table rows`);
     }
-    const nl = await page.$$eval("#startsit .ss-half.filled", e => e.map(h => h.querySelectorAll(".ss-ctx > div").length));
-    if (nl.length === 2 && nl[0] && nl[1] && nl[0] !== nl[1]) fail.push(`${tag}/${lbl}: the halves' context lines don't line up (${nl.join(" v ")})`);
-    const ys = await page.$$eval("#startsit .ss-half.filled .ss-ctx", e => e.map(c => Math.round(c.getBoundingClientRect().top)));
-    if (ys.length === 2 && Math.abs(ys[0] - ys[1]) > 1) fail.push(`${tag}/${lbl}: the context blocks start at different heights (${ys.join(" v ")})`);
+    const nl = await page.$$eval("#startsit .ss-half.filled", e => e.map(h => h.querySelectorAll(".ss-row").length));
+    if (nl.length === 2 && nl[0] !== nl[1]) fail.push(`${tag}/${lbl}: the columns' table rows don't line up (${nl.join(" v ")})`);
+    const ys = await page.$$eval("#startsit .ss-half.filled", e => e.map(h => [...h.querySelectorAll(".ss-row, .ss-band")].map(c => Math.round(c.getBoundingClientRect().top))));
+    if (ys.length === 2 && ys[0].some((y, i) => Math.abs(y - ys[1][i]) > 1)) fail.push(`${tag}/${lbl}: the table rows start at different heights (${ys.map(y => y.join(",")).join(" v ")})`);
+    if (ys.length === 2 && ys[0].length && !(await page.textContent("#startsit")).includes("Matchup")) fail.push(`${tag}/${lbl}: the table has no Matchup band`);
     // Each number once: a half's own number shows one time (his next game's, when this week's is over).
     for (const [R, H] of [[A, ha], [B, hb]]) { const v = ssEffV(S, R); if (typeof v === "number" && !R.lk && !R.why) {
       const k = (H.t.match(new RegExp(`(?<![\\d.])${v.toFixed(1).replace(".", "\\.")}(?![\\d.])`, "g")) || []).length;
@@ -707,7 +712,9 @@ try {
           : NOW.stakes === "place" ? /-place game/ : NOW.place === 1 ? /Title game/ : /Playoffs, round \d/;
         if (lab === null) fail.push(`${scheme}/week: a bracket game with no label saying which bracket and what it decides`);
         else if (!want.test(lab)) fail.push(`${scheme}/week: the bracket label reads "${lab}", expected ${want}`);
-        if (NOW.bracket === "losers" && NOW.stakes !== "place" && !/loser/.test(lab || "")) fail.push(`${scheme}/week: a toilet-bowl label doesn't say the loser moves on`);
+        if (/loser|decides none|win it and/.test(lab || "")) fail.push(`${scheme}/week: the bracket label explains what losing means ("${lab}")`);
+        const eb = await page.$$eval("#matchup .eyebrow", els => els.map(e => e.textContent));
+        if (eb.some(t => /This week vs/i.test(t))) fail.push(`${scheme}/week: the hero still carries a "This week vs" eyebrow`);
       }
       if (view === "week" && NOW && NOW.state === "tbd" && !(await page.$("#week #no-game"))) fail.push(`${scheme}/week: a game that isn't set yet has no card saying so`);
       // "Each week on its own" follows the page's one clock (owner, 14 Dec 2026): this week's row is gone once the week is
@@ -1173,15 +1180,16 @@ try {
           const TONE = { good: "good", meh: "warn", bad: "bad" };
           for (const a of played(p) ? [] : p.adjustments || []) {   // a played row: checked below
             if (!a || !a.label) continue;
-            const c = r.adj.find(x => x.t.startsWith(a.label));
+            const shownLabel = a.label === "Injuries around him" ? "Injuries" : a.label;   // owner, 16 Dec 2026
+            const c = r.adj.find(x => x.t.startsWith(shownLabel));
             if (a.tone && num(a.pct)) {
-              const want = `${a.label} ${a.pct > 0 ? "+" : a.pct < 0 ? "−" : ""}${Math.abs(Math.round(a.pct))}%`;
+              const want = `${shownLabel} ${a.pct > 0 ? "+" : a.pct < 0 ? "−" : ""}${Math.abs(Math.round(a.pct))}%`;
               if (!c || !c.t.startsWith(want)) fail.push(`${scheme}/week: ${r.name}'s ${a.label} chip is "${c ? c.t : "missing"}", not "${want}"`);
               else if (!c.cls.split(" ").includes(TONE[a.tone])) fail.push(`${scheme}/week: ${r.name}'s ${a.label} chip isn't coloured ${a.tone} (${c.cls})`);
-            } else if (c && new RegExp(`^${a.label} [+−-]?\\d+%`).test(c.t)) fail.push(`${scheme}/week: ${r.name}'s ${a.label} chip shows a percent without a tone`);
+            } else if (c && new RegExp(`^${shownLabel} [+−-]?\\d+%`).test(c.t)) fail.push(`${scheme}/week: ${r.name}'s ${a.label} chip shows a percent without a tone`);
             const names = (a.out || []).filter(x => x && x.name);
             if (names.length) {
-              const want = "Teammates out: " + names.map(x => `${x.name} (${[x.pos, x.status].filter(Boolean).join(", ")})`).join(", ") + (a.out_more > 0 ? ` +${a.out_more} more` : "");
+              const want = "Teammates out: " + names.map(x => `${x.name}${x.pos ? ` (${x.pos})` : ""}`).join(", ") + (a.out_more > 0 ? ` +${a.out_more} more` : "");
               if (!r.outn.includes(want)) fail.push(`${scheme}/week: ${r.name}'s injuries line is ${JSON.stringify(r.outn)}, not "${want}"`);
             }
           }
@@ -1255,16 +1263,20 @@ try {
       if (view === "wrap" && wrapBye && !board.wrap.live && !visible.includes("Bye week")) fail.push(`${scheme}/wrap: a bye week's wrap doesn't say "Bye week"`);
       if (view === "wrap" && board.wrap && board.wrap.live) {
         const LV = board.wrap.live;
-        if ((LV.windows || []).length && !visible.includes("Game by game")) fail.push(`${scheme}/wrap: live week without "Game by game"`);
+        if (visible.includes("Game by game") || await page.$("#wrap .wv-tl, #wrap .wv-beat")) fail.push(`${scheme}/wrap: the game-by-game section is back`);
+        if (/[▲▼↑↓]/.test(await page.textContent("#wrap"))) fail.push(`${scheme}/wrap: an arrow marks over or under`);
         if (finWrap && !(await page.$("#wrap > details.fold"))) fail.push(`${scheme}/wrap: no "Week ${finWrap.week} wrap" fold for last week`);
         if (await page.$("#wrap #wrap-sofar")) fail.push(`${scheme}/wrap: the old "so far" table shows beside the live week`);
-        // A player still to play is one quiet line: never a beat, never a number after his name (projections are This week's).
-        const parts = await page.$$eval("#wrap .wv-win .wv-beat, #wrap .wv-win .wv-quiet", els => els.map(e => ({ beat: e.classList.contains("wv-beat"), t: e.textContent.replace(/\s+/g, " ") })));
+        // Biggest misses: players who have played only, at most five, mine first; over in green words, under in red.
+        const ms = await page.$$eval("#wrap #wrap-misses .wv-miss", els => els.map(e => ({ t: e.textContent.replace(/\s+/g, " "), tone: (e.querySelector(".what b") || {}).className || "", mine: /· yours/.test(e.textContent) })));
+        if (ms.length > 5) fail.push(`${scheme}/wrap: ${ms.length} biggest misses, at most 5`);
+        if (ms.some((m, i) => i && m.mine && !ms[i - 1].mine)) fail.push(`${scheme}/wrap: a miss of mine after the opponent's`);
+        for (const m of ms) if (!/scored [−-]?[\d.]+ vs [−-]?[\d.]+ projected/.test(m.t) || !/tone-(good|bad)/.test(m.tone)) fail.push(`${scheme}/wrap: a biggest-miss line without scored-vs-projected and a colour: "${m.t.slice(0, 80)}"`);
         for (const p of (LV.players || []).filter(x => x.started && x.state === "to come")) {
           const last = String(p.name).split(" ").slice(1).join(" ") || p.name;
-          for (const q of parts) if (q.t.includes(last) && (q.beat || new RegExp(`${last.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[\\d−-]`).test(q.t)))
-            fail.push(`${scheme}/wrap: ${p.name}, still to play, shows a number or a beat: "${q.t.slice(0, 80)}"`);
+          if (ms.some(m => m.t.includes(last))) fail.push(`${scheme}/wrap: ${p.name}, still to play, is in the biggest misses`);
         }
+        if (/\b[Oo]urs\b/.test(await page.textContent("#wrap"))) fail.push(`${scheme}/wrap: "ours" in Your calls`);
       }
       // "What you need" is left out only when every week left is a week with no game (the season over).
       if (view === "coming" && board.coming && ((board.coming.weeks || []).length || !(board.coming.no_game || []).length)
