@@ -459,3 +459,8 @@ Superseded 14 Dec 2026 (renamed Go for it; owner):
 | 7 | Projection-sort test: do we miss free agents Sleeper ranks high? | Fable | Needs Weeks 15–17 in the wide record | M | After Week 17 |
 | 8 | Season rollover and Get a pick reopening | Opus | Ready a month before the keeper deadline | L | January |
 
+
+### Next up rows P2/P3 as of 16 Dec 2026 (done on claude/stash-sits-all)
+| P2 | Good stashes: measure "if he sits" (replaces the 0.7 guess) | Fable | Playoff gambles; owner's Hill example | M | Running 16 Dec |
+| P3 | Good stashes: backup choice on thin usage. Owner claimed Josh Williams (TB, depth RB2) for $9 on 16 Dec; the usage rule merged the same day now names Tucker on 5 touches to 3. Require a usage margin before overriding the depth chart, or show both | Opus | Owner's own playoff gamble contradicts the list | S | Queued |
+- [x] (built: good_stash.sits_pairs, run_sits and waivers.stash_sits, 16 Dec, claude/stash-sits-all) **Good stashes: run with / without's flip for every stash lead** (Fable, M): today "sits" exists only for a lead in doubt. Run `matrix.week_rows force` Out for each key lead whose usage backup is a free agent (one lead a team a round, as `with_without.compute`), feed `good_stash.find`'s `sits`, measure the build time; check Hill and Tucker come in, never special-cased. Evidence: `reports/research_stash_if_sits.md` (RB +0.74 points of MAE over 0.7, z 2.1).

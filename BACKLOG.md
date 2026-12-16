@@ -10,8 +10,8 @@ Work this list top first; it ranks ahead of the 7 Dec plan below until it's done
 | # | Work | Model | Why | Size | State |
 |---|---|---|---|---|---|
 | P1 | Saturday check: first fresh-rank build with the new WR model (return points in the rank member, export d5ba8d2); WR numbers, returners, top 12, no fallback | Me | Playoff numbers this weekend | S | Sat 19 Dec |
-| P2 | Good stashes: measure "if he sits" (replaces the 0.7 guess) | Fable | Playoff gambles; owner's Hill example | M | Running 16 Dec |
-| P3 | Good stashes: backup choice on thin usage. Owner claimed Josh Williams (TB, depth RB2) for $9 on 16 Dec; the usage rule merged the same day now names Tucker on 5 touches to 3. Require a usage margin before overriding the depth chart, or show both | Opus | Owner's own playoff gamble contradicts the list | S | Queued |
+| P2 | Good stashes: "if he sits" from with / without for every lead (owner, 16 Dec: "Yes, plus your depth fix") | Opus | Playoff gambles; owner's Hill example | M | **Done** 16 Dec (`claude/stash-sits-all`) |
+| P3 | Good stashes: depth fix, usage overrides the depth chart only at 2x and 6+ more (`good_stash.clearly_more`) | Opus | Owner's own claim (Williams, $9) | S | **Done** 16 Dec (`claude/stash-sits-all`) |
 | P4 | 29 Dec full check (adopted changes this month: median fit, rank member, return lean/return member, WR level shift, red-zone fix, playoff waivers) | Fable | Required after 4 graded weeks | M | Scheduled 29 Dec |
 | P5 | Projection-sort test: do we miss free agents Sleeper ranks high? | Fable | Needs Weeks 15–17 in the wide record | M | After Week 17 |
 | O1 | Season rollover and Get a pick reopening (build and test on synthetic data now; switch on when Sleeper renews the league) | Opus | Ready a month before the keeper deadline | L | Can start now |
@@ -806,7 +806,6 @@ Model tests (Fable where a subtle statistical mistake could be adopted, else Opu
 
 - **Shipped as is, must improve** (owner, 16 Dec 2026: "Ship as is" then "Make a note that we need to improve on it"): the list misses both of the owner's examples. Justice Hill (BAL): "if he sits" is 0.7 × the lead's number (judgment cut), under the RB24 cut. Sean Tucker (TB): Sleeper's depth chart lists him third though he had more carries over the last 4.
 - **Measured 16 Dec 2026, 0.7 stays** (`reports/research_stash_if_sits.md`): the pre-registered form (a + b × lead's number + c × his own, per position) is level with 0.7 on 200 first missed games, 2022–26 (MAE 6.20 both, z −0.01; TE worse), so `good_stash.py` is unchanged. With / without's "sits" value beats 0.7 at RB (MAE 7.41 → 6.67, z 2.1, 5 of 5 seasons). The 0.7 rule lists 9 of 73 stash-like backs and misses 26 usable starts; "sits" lists 34 with 22 usable. Week 15: Tucker qualifies (11.7 over the 11.2 cut) but is 9th of 21; Hill doesn't (9.1).
-- [ ] **Good stashes: run with / without's flip for every stash lead** (Fable, M): today "sits" exists only for a lead in doubt. Run `matrix.week_rows force` Out for each key lead whose usage backup is a free agent (one lead a team a round, as `with_without.compute`), feed `good_stash.find`'s `sits`, measure the build time; check Hill and Tucker come in, never special-cased. Evidence: `reports/research_stash_if_sits.md` (RB +0.74 points of MAE over 0.7, z 2.1).
 - [ ] **Good stashes: the list is receiver-heavy** (owner's call, S): four of Week 15's five are WRs behind a star; history gives a listed WR backup a usable start 4 times in 10, and the 0.7 cut is low at RB (measured ratio 1.09) and high at TE (0.36). Until the flip runs, ask the owner whether to use per-position cuts (display only; level on MAE).
 
 ### Waivers: drop Okonkwo, not Douglas; Vaki and Bryant above Shaheed (owner, 8 Dec 2026)
