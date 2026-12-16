@@ -494,6 +494,56 @@ class Roll(unittest.TestCase):
         self.assertIs(board["wrap"], self.REVIEW13, "team 2 has its own frozen block (none here)")
 
 
+class FinalWhistle(Roll):
+    """A kept block read before the last game ended is rebuilt from fresh scores by the next build after it
+    (owner, 16 Dec 2026: "It can't still say data as of before last game ended"), else marked not final."""
+    SCHED = [dict(g, home_team="AAA", away_team="BBB") if g["week"] == "13" and g["gametime"] == "20:15" else
+             dict(g, home_team="CCC", away_team="DDD") for g in Roll.SCHED]      # Ann (AAA) plays Monday night
+
+    def finals(self, pts):
+        def fetch(season, week):
+            self.fetched.append((season, week))
+            return ([{"roster_id": 1, "matchup_id": 1, "starters": ["0", "0", "a"], "players": ["a"], "points": pts,
+                      "players_points": {"a": pts}},
+                     {"roster_id": 2, "matchup_id": 1, "starters": ["x"], "players": ["x"], "points": 7.0,
+                      "players_points": {"x": 7.0}}], {"a": wr_line(9, 7, 80)})
+        self.fetched = []
+        return fetch
+
+    def test_final_time_is_the_last_kickoff_plus_a_game_length(self):
+        self.assertEqual(WL.final_at(self.SCHED, 2026, 13), MNF + timedelta(hours=4))
+        done = MNF + timedelta(hours=4)
+        self.assertTrue(WL.has_finals({"as_of": WL._iso(done)}, done))
+        self.assertFalse(WL.has_finals({"as_of": WL._iso(done - timedelta(minutes=1))}, done))
+
+    def test_without_fresh_scores_the_kept_block_says_its_not_final(self):
+        self.live_week()                                   # last built Sunday night, before Monday night
+        board, inp = self.board(14, self.REVIEW12)
+        warnings = []
+        WL.attach(board, inp, {}, {}, self.AFTER, self.NEXT, warnings, cache_dir=self.tmp.name)
+        self.assertIs(board["wrap"]["live"]["final_in"], False)
+        self.assertTrue(any("final scores unavailable" in w for w in warnings))
+
+    def test_the_first_build_after_the_final_whistle_rebuilds_it(self):
+        self.live_week()
+        board, inp = self.board(14, self.REVIEW12)
+        inp.fetch_scores = self.finals(31.0)
+        self.attach(board, inp, self.AFTER, self.NEXT)
+        L = board["wrap"]["live"]
+        self.assertEqual(self.fetched, [(2026, 13)])
+        self.assertEqual((L["final_in"], L["frozen"], L["matchup"]["me"], L["matchup"]["state"]), (True, True, 31.0, "won"))
+        ann = next(p for p in L["players"] if p["id"] == "a")
+        self.assertEqual((ann["pre"]["exp_pts"], ann["pre"]["suggested"]), (12.0, None), "pre-kickoff numbers kept")
+        # Kept again: the next build reads it and fetches nothing.
+        board, inp = self.board(14, self.REVIEW12)
+        inp.fetch_scores = self.finals(99.0)
+        self.attach(board, inp, self.AFTER + timedelta(hours=2), self.NEXT)
+        self.assertEqual((board["wrap"]["live"]["matchup"]["me"], self.fetched), (31.0, []))
+
+    def test_no_refresh_before_the_final_whistle(self):
+        self.assertIsNone(WL.frozen_week(self.SCHED, 2026, MNF + timedelta(hours=3)), "still under way: the live path")
+
+
 class BoardEndToEnd(unittest.TestCase):
     def test_build_board_nests_the_live_week(self):
         import fixtures
