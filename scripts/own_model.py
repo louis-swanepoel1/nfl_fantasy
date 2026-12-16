@@ -557,6 +557,35 @@ class History:
                         for k in ("rb_car", "tgt")}
         return {"rb_car": 22.0, "tgt": 33.0}
 
+    def part(self, gsis: str | None, team: str | None, season: int, week: int, n: int | None = None) -> float:
+        """How much of a teammate's usage a share's denominator counts (PART_POS; reports/wr_fix.md): of his team's
+        last n played games this season before the week, the share he has a stat line in. Left out of the count:
+        games before his first one with this team this season, and games he missed while on the injury report (a
+        game status, or a limited or missed practice) or on a reserve list, so a man back from injury counts in
+        full. 1.0 when nothing can be judged: no id, no game with this team this season, no report for the season,
+        or no game left to count. His per-game usage is over the games he played; a depth player's then reads as
+        if he had that role every week, and a roster's usage adds to more than the team throws."""
+        n = n or PART_N
+        if not gsis or not team or self.news is None or season not in self.news.seasons_rep:
+            return 1.0
+        mine = {w for (s, w), g in self.before(gsis, season, week) if s == season and g.get("team") == team}
+        if not mine:
+            return 1.0
+        first = min(mine)
+        tw = [w for w in self.team_games.get((team, season), []) if first <= w < week and self.played(team, season, w)][-n:]
+        cnt = hit = 0
+        for w in tw:
+            if w in mine:
+                cnt += 1
+                hit += 1
+                continue
+            rep = self.news.report(season, w, gsis)
+            ros = self.news.ros.get((season, w, gsis))
+            if (rep and (rep[0] or rep[1] in ("limited", "dnp"))) or (ros and ros[0] in PART_RESERVE):
+                continue
+            cnt += 1
+        return hit / cnt if cnt else 1.0
+
     def cond_usage(self, gsis: str, team: str, season: int, week: int, without: set, n: int = 16) -> dict:
         """His games for `team` among his last n before (season, week) in which none of
         `without` (teammates out this week) played for the team: his targets and carries
@@ -1045,6 +1074,14 @@ def history_for(U) -> History:
 # ---------------------------------------------------------------------------
 # New row fields (call from matrix.week_rows once the week's rows are built)
 # ---------------------------------------------------------------------------
+# The share's denominator counts each teammate by how often he has played lately (History.part; owner, 16 Dec 2026,
+# on McConkey: "We are either missing significant stats and signals, or weighing them wrong"; reports/wr_fix.md).
+# Each man's usage is his targets (carries) a game over the games he played, so a roster's usage adds to more than
+# the team throws (a depth player's games are the ones he had a role in) and every share read low: by more on a
+# team with more rotation. PART_POS: the positions whose rows read the weighted denominator; () is the old reading.
+PART_POS: tuple = ("RB", "WR", "TE")
+PART_N = 4             # the team's last games counted (History.team_recent's window)
+PART_RESERVE = frozenset({"RES"})   # weekly-roster status: a reserve list (news.RESERVE)
 COND_K = 3.0          # games of the pro-rata share that a conditional share is shrunk toward
 COND_CORE_TGT = 0.10  # a teammate out counts for conditional shares with 10%+ of team targets ...
 COND_CORE_CAR = 0.30  # ... or, for a back, 30%+ of team RB carries
@@ -1073,11 +1110,13 @@ NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREN
 # A row flag, not a field: his last played game's snap counts aren't out yet (History.snap_pending).
 # Not in NEW_FIELDS, FEATURES or any export column list; the blend's column guard reads it.
 SNAP_PENDING_ROW = "snap_pending"
-FIELDS_VERSION = 16  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026);
+FIELDS_VERSION = 17  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026);
 #                      14: points history on league scoring at RB/WR, om_ret (7 Dec 2026);
 #                      15: expert ranks back with their scrape age, ecr_wk_age (owner, 7 Dec 2026)
 #                      16: rz and gl count a played game without a red-zone touch as 0 at RB/WR/TE
 #                          (matrix.RZ_ZERO_FILL_POS; owner, 15 Dec 2026, reports/research_rz_window.md)
+#                      17: a share's denominator counts each teammate by how often he has played lately
+#                          (PART_POS, History.part; owner, 16 Dec 2026, reports/wr_fix.md)
 # The FIELDS_VERSION a skill/QB row's om_* fields were made under (add_fields writes it): a row cached under another
 # version (e.g. matrix_rows_<season>_<week>.json written before a bump) is refilled by ensure_fields. Not a field.
 FIELDS_VERSION_ROW = "om_fv"
@@ -1120,6 +1159,10 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
         rb = [m for m in mates if m["pos"] == "RB"]
         car_den = sum(m["_f"]["_car"] * _p_roles(m) for m in rb)
         tgt_den = sum(m["_f"]["_tgt"] * _p_roles(m) for m in mates)
+        # ... and with each teammate counted by how often he has played lately (PART_POS, History.part)
+        part = {id(m): (hist.part(m["_g"], team, s, w) if PART_POS and hasattr(hist, "part") else 1.0) for m in mates}
+        car_den_p = sum(m["_f"]["_car"] * _p_roles(m) * part[id(m)] for m in rb)
+        tgt_den_p = sum(m["_f"]["_tgt"] * _p_roles(m) * part[id(m)] for m in mates)
         best_c = max((m["_f"]["_car"] for m in rb if _p_roles(m) >= AV.OUT_NOW_P), default=0.0)
         best_t = defaultdict(float)
         for m in mates:
@@ -1130,8 +1173,12 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
             # His share if he plays: his usage over the usage of those expected to play,
             # himself counted fully (the value is "if he plays").
             pp = _p_roles(m)
-            cden = car_den - f["_car"] * pp + f["_car"]
-            tden = tgt_den - f["_tgt"] * pp + f["_tgt"]
+            if m["pos"] in PART_POS:
+                cden = car_den_p - f["_car"] * pp * part[id(m)] + f["_car"]
+                tden = tgt_den_p - f["_tgt"] * pp * part[id(m)] + f["_tgt"]
+            else:
+                cden = car_den - f["_car"] * pp + f["_car"]
+                tden = tgt_den - f["_tgt"] * pp + f["_tgt"]
             csh = f["_car"] / cden if (m["pos"] == "RB" and cden > 0) else 0.0
             tsh = f["_tgt"] / tden if tden > 0 else 0.0
             xc, xt = csh * tv["rb_car"], tsh * tv["tgt"]
