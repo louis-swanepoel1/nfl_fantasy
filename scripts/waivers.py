@@ -7,6 +7,7 @@ moment, so a late-season $10 and an early-season $40 can be compared.
 from __future__ import annotations
 
 import json
+import os
 import math
 import statistics
 from collections import defaultdict
@@ -2704,10 +2705,91 @@ def good_stashes(ctx: Ctx, inp, owned: set, n_teams: int) -> list[dict]:
             x = v.get("healthy") if v.get("healthy") is not None else v.get("value")
             if x is not None:
                 sits[(str(pid), str(e.get("teammate_id")))] = float(x)
+    vals = getattr(ctx, "matrix_values", None) or {}
+    rost = {str(x) for x in owned}
+    # The forced-Out pass reads the league's rosters only (never this team's own recent drops), so every board
+    # builds the same pairs and shares one pass; find() still leaves out everything in `owned`.
+    league_rost = set()
+    for r in (getattr(inp, "waiver", None) or {}).get("rosters") or []:
+        for k in ("players", "reserve", "taxi"):
+            league_rost.update(str(x) for x in (r.get(k) or []))
+    sits.update(stash_sits(ctx, inp, players, shares, vals, league_rost or rost, frozenset(sits)))
     counts = go_for_it.starter_counts(inp.league["roster_positions"], n_teams)
     miss = {p: 1.0 - delivery.delivery(p, 1) for p in good_stash.POSITIONS}
-    return good_stash.find(players, shares, getattr(ctx, "matrix_values", None) or {}, counts,
-                           {str(x) for x in owned}, miss, sits)
+    return good_stash.find(players, shares, vals, counts, rost, miss, sits)
+
+
+STASH_SITS_TIMES: list = []   # seconds each build's forced-Out passes took (read by the build-time check)
+STASH_SITS_LOG: list = []     # leads forced Out in each of those runs
+
+
+def stash_sits(ctx: Ctx, inp, players: list[dict], shares: dict, values: dict, rostered: set, have) -> dict:
+    """Good stashes' "if he sits" for every qualifying lead whose backup is a free agent (good_stash.sits_pairs,
+    run_sits): matrix.live with the lead forced Out, one lead a team a round, at most good_stash.MAX_SITS_LEADS
+    leads. A side path: it reads values and moves nobody's (rows, lineup, odds and waivers never see it). Once a
+    build on the shared Ctx (every board reads the same pairs). No matrix (a replay without one), or a failure:
+    {} and the 0.7 fallback stands, with a warning."""
+    import time
+
+    import good_stash
+    import matrix as M
+    from model import shared
+    if getattr(inp, "matrix", None) is None:
+        return {}
+    pairs = good_stash.sits_pairs(players, shares, values, rostered, have)
+    if not pairs:
+        return {}
+    key = ("stash_sits", inp.week, tuple(sorted((lead["id"], c["id"]) for lead, c in pairs)))
+    team_ids = {}
+    for pid, sp in (inp.sleeper_players or {}).items():
+        if sp.get("team") and sp.get("position") in ("QB", "RB", "WR", "TE"):
+            team_ids.setdefault(nflverse_team(sp["team"]), set()).add(str(pid))
+
+    path = stash_sits_cache(inp.season, inp.week)
+
+    def go():
+        # A team-news build (FAST_BUILD=1) reuses the last full build's pass for this week (about 46 s saved);
+        # none saved: {} and the 0.7 fallback stands.
+        if os.environ.get("FAST_BUILD") == "1":
+            return read_stash_sits(path)
+        t0 = time.monotonic()
+        try:
+            out = good_stash.run_sits(
+                lambda force, only: M.live(inp.matrix, inp.season, inp.week, inp.sleeper_players, only=only,
+                                           force=force)[0], pairs, team_ids)
+            write_stash_sits(path, out)
+            return out
+        except Exception as e:  # noqa: BLE001
+            inp.warnings.append(f"Good stashes: 'if he sits' read 0.7 of the lead ({type(e).__name__}: {e})")
+            return {}
+        finally:
+            STASH_SITS_TIMES.append(round(time.monotonic() - t0, 2))
+            STASH_SITS_LOG.append(len(pairs))
+    return shared(ctx, key, go)
+
+
+def stash_sits_cache(season, week):
+    """Where a full build keeps Good stashes' forced-Out pass for team-news builds of the same week."""
+    from sources import CACHE
+    return CACHE / f"stash_sits_{season}_{week}.json"
+
+
+def write_stash_sits(path, out: dict) -> None:
+    """{(backup, lead): value} as {"backup|lead": value}; a write failure only loses the reuse."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({f"{b}|{l}": v for (b, l), v in sorted(out.items())}))
+    except (OSError, TypeError, ValueError):
+        pass
+
+
+def read_stash_sits(path) -> dict:
+    """The saved pass, or {} (missing or unreadable)."""
+    try:
+        raw = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    return {tuple(k.split("|", 1)): v for k, v in raw.items() if "|" in k}
 
 
 def last_week(inp) -> int:
