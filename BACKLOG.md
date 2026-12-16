@@ -119,6 +119,9 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Time of season: owner's choice (16 Dec 2026)
+- **Owner** (option card on `reports/research_time_of_season.md`): "Keep off, re-score in Jan (Recommended)". `own_model.ELIM_LATE_POS` stays `()` through the playoffs; re-score `research_time_of_season.py phase` and `score` once 2026 Weeks 13–17 are graded, register `def_elim_late_base` as a primary, and bring the result back. No player-level late/early carry-over at any position (Chase Brown included).
+
 ### Rain: catching gets harder (owner, 16 Dec 2026; off-season, Fable)
 - **Owner:** "Also, I feel rain is much more relevant. It makes it much harder to catch the ball. We've seen this in the past weeks, so this is something we should add to the off-season train."
 - **Today:** rain reaches no model input. Open-Meteo's rain is fetched live (`features.game_weather`, `rain_mm`) and in the archive fill (`game_wx.py`), and shown only on Start/Sit. Wind is the only weather input (and 15+ mph was just tested level, kept off).
