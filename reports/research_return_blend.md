@@ -240,7 +240,8 @@ marked POST HOC in their spec; none can adopt.
   without the input scores as before under either switch; a member with it reads the returns (missing: the fill; no
   scrape: no number); the lean retires only for such an export; a file or week of the other design is refused;
   `fit_r3m` off = the rank alone, on = `om_ret` added, another position's switch changes nothing, same answer every
-  run. 12 deliberate breaks, 12 caught (`python3 scripts/dev/mutate.py scripts/dev/retblend/mutations.json`).
+  run. 16 deliberate breaks, 16 caught (`python3 scripts/dev/mutate.py scripts/dev/retblend/mutations.json`; 4 are the
+  review's, on the drift guard).
 - **Off = identical to today:** `backfill.py --replace` with the switch off rewrites WR's walk-forward file
   byte-identical to the training branch's; the export fitted with the switch off has no `extra`.
 - **On = the measured form:** with the switch patched on, the backfill's R3m and R3 (the training job's own
@@ -266,11 +267,21 @@ on every live WR row), no feature store, label, champion, RB or TE file. In orde
 
 ## Before switching on (open)
 
-- **A live replay and 12 boards before/after** (the full check's live half): not run here. The offline half is this report.
-- **`om_ret` has no drift guard.** The export's guards (`columns`, `inputs`, `output`) do not list it today either
-  (it reaches the Blend only through the champion). As a rank-member input worth 1.2 points a return point it should
-  join the column profile and the influence scan (`train_blend.column_profile`, `influence`: the rank columns are
-  read from the rank file there, `om_ret` from the legacy block).
+- **A live replay** (independent review, 16 Dec): done for a midweek build, the owner's board. Today's Week 15 cache,
+  frozen clock Wed 16 Dec 14:45 SAST, network blocked, a scratch export fitted as of Week 15, switch off against on:
+  no fallback, no new warning, WR's column guard reads `om_ret` and passes on this week's and next week's rows (19
+  columns checked against 18). The rank gate is closed midweek, so all 214 WR rows take the rank-free recipe and only
+  the lean goes: 19 of 77 ledger WRs change, every one with a return history, largest +0.7 and -0.5; `median_raw`,
+  RB, TE and every other position identical; lineup and suggestions identical. **Not replayed live: a Saturday to
+  Monday build (fresh rank) and the other 11 boards**; the fresh-rank numbers are the walk-forward rows above.
+- **`om_ret` is in the drift guard** (review fix): an export whose rank member reads it carries its column profile
+  always and lists it in the influence scan (`train_blend.rank_member_extra`, `col_values`, `influence`,
+  `influential`; `tests.test_ret_lean.RankReturnsGuard`). In the Week 15 export it is the second most influential
+  column of this week's recipe (0.87 points; the rank 7.1). A live week without it, or with it stuck at 0, trips the
+  guard and WR falls back to the Base model. An export fitted with the switch off is byte-identical to before.
+- **2026 top 12 against the number served today: -0.59% (z -1.4, 156 rows)** (review). It is all the higher rank
+  weight (the member at today's weights: -0.02%); 2025's top 12 is the mirror, +0.60% (z 1.4), 2025-26 together
+  -0.02%. Not a bar of the sound path, but it is the rank member's own watch cell, made larger.
 - **2026 top 12** at the higher rank weight (-0.64%, z -0.9 for the rank member's own gain): the rank member's
   4-week check (drop it if 2026 falls below z -1) should be read on this recipe once it is on.
 - **The weight sits at its 0.5 cap in 2022-24** (`RANK_WEIGHT["WR"]["max"]`): a higher cap is a separate research line.

@@ -240,6 +240,67 @@ class RankMemberFit(unittest.TestCase):
         self.assertFalse(np.isnan(lr).all())
 
 
+class RankReturnsGuard(unittest.TestCase):
+    """Review of the return-blend round: om_ret, once an input of the rank member, is in the export's per-column
+    guard, so a live week that loses it (every row scored at the fill) falls back instead of serving silently."""
+
+    PROFILE = [0.45, 0.03, 0.0, 6.0, 0.45, 1.1, 0.0]      # train_blend.column_profile's fields for om_ret
+
+    def _model(self):
+        import types
+        return types.SimpleNamespace(pos="WR", exp={"guards": {"columns": {"cols": {"om_ret": self.PROFILE}}}})
+
+    def _rows(self, n=60, ret=True):
+        return [{"pid": str(i), "ecr_wk_l": 2.0, "ecr_wk_na": 0.0,
+                 "om_ret": ((3.0 if i % 10 == 0 else 1.0 if i % 4 == 0 else 0.0) if ret else None)} for i in range(n)]
+
+    def test_live_week_with_and_without_the_column(self):
+        ok, det = BL.column_guard(self._model(), self._rows(), 12)
+        self.assertTrue(ok, det)
+        self.assertEqual(det["checked"], 1)
+        ok, det = BL.column_guard(self._model(), self._rows(ret=False), 12)
+        self.assertFalse(ok)
+        self.assertEqual(det["tripped"][0][0], "om_ret")
+        self.assertIn("null share", det["tripped"][0][1])
+        stuck = [dict(r, om_ret=0.0) for r in self._rows()]             # the column stuck at 0: no returner at all
+        self.assertFalse(BL.column_guard(self._model(), stuck, 12)[0])
+
+    @unittest.skipIf(np is None, "numpy not installed (the training job)")
+    def test_the_export_profiles_and_scans_it(self):
+        import train_blend as TB
+        from tests.test_blend_model import TestInfluence
+        toy = TestInfluence("toy")
+        T, _, inp, exp = toy.toy()
+        rng = np.random.default_rng(5)
+        ret = np.where(rng.uniform(size=inp.M.n) < 0.4, rng.uniform(0.5, 4.0, inp.M.n), 0.0)
+        inp.M.legacy, inp.M.L = ["om_ret"], ret[:, None]
+        plain = T.influence(inp, 2026, 5, exp)
+        self.assertNotIn("om_ret", plain["this_week"])                  # a member on the rank alone: no influence
+        self.assertNotIn("om_ret", T.influential(inp, 2026, 5, exp, top=3, floor=0.0)["cols"])
+        self.assertEqual(TB.rank_member_extra(exp["members"]), [])
+        rank = [n for n, m in exp["members"].items() if m["kind"] == "rank"]
+        self.assertEqual(len(rank), 1)
+        m = exp["members"][rank[0]]
+        m["cols"] = list(m["cols"]) + [["om_ret", 0.5, 0.5, 1.0, 1.2]]
+        m["extra"] = ["om_ret"]
+        self.assertEqual(TB.rank_member_extra(exp["members"]), ["om_ret"])
+        got = T.influence(inp, 2026, 5, exp)
+        want = max(toy.brute(T, np, inp, exp, "this_week", "om_ret", f) for f in T.INFLUENCE_FACTORS)
+        self.assertGreater(want, 0.0)
+        self.assertAlmostEqual(got["this_week"].get("om_ret", 0.0), want, places=9)
+        self.assertNotIn("om_ret", got["later"])                        # the rank member is this week's only
+        with mock.patch.object(BM, "RANK_RET_POS", (inp.pos,)):
+            self.assertTrue(np.array_equal(T.col_values(inp, "om_ret"), ret))
+            g = T.influential(inp, 2026, 5, exp, top=1, floor=10.0)     # under any floor, outside any top: profiled
+            self.assertEqual(g["top"]["this_week"], [])
+            self.assertEqual(list(g["cols"]), ["om_ret"])
+            self.assertEqual(g["cols"]["om_ret"][6], 0.0)               # the null share
+            self.assertAlmostEqual(g["cols"]["om_ret"][3], float(np.quantile(ret, 0.995)), places=3)
+            g = T.influential(inp, 2026, 5, exp, top=1, floor=0.0)
+            self.assertIn("om_ret", [c for c, _ in g["top"]["this_week"]])   # listed wherever influential
+        self.assertIsNone(T.col_values(inp, "om_ret"))                  # off: the store's columns only, as before
+
+
 @unittest.skipIf(np is None, "numpy not installed (research helpers)")
 class Research(unittest.TestCase):
     """scripts/dev/returnpts/persistence.py: every history is games strictly before the game it predicts."""

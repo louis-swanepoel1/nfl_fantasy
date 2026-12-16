@@ -973,7 +973,20 @@ def col_values(I, c):
             # a gate-closed row carries no rank, as the live rows (blend_model.add_ranks) and hist_rows
             return np.where(I.fresh(), v, np.nan) if I.pos in RANK_WEIGHT else v
     j = M.ci.get(c)
+    if j is None and c in BM.rank_extra(I.pos) and c in list(M.legacy):
+        # the rank member's extra input (blend_model.RANK_RET_POS): a champion field the store's columns lack, read
+        # where fit_r3m reads it (the matrix's legacy block), so the column guard can profile it
+        return M.L[:, list(M.legacy).index(c)].astype(float)
     return None if j is None else M.X[:, j].astype(float)
+
+
+def rank_member_extra(members):
+    """The extra inputs the export's rank members read (each member's own "extra"), in order, no repeats."""
+    out = []
+    for m in (members or {}).values():
+        if isinstance(m, dict) and m.get("kind") == "rank":
+            out += [c for c in m.get("extra") or () if c not in out]
+    return out
 
 
 RANK_KNOWN = "ecr_wk_na"     # a rank column's null share is read on the rows with a usable scrape (this one set)
@@ -1079,9 +1092,9 @@ def influence(I, s, w, exp, keep=None, factors=INFLUENCE_FACTORS):
             leaf.append([_leaf(t, xs) for xs in xs_all])
         tot = [m["init"] + sum(leaf[ti][i] for ti in range(len(leaf))) for i in range(n)]
         trees[name] = (cols, xs_all, {c: sorted(v) for c, v in uses.items()}, leaf, tot)
-    rank_cols = {"ecr_wk_l", "ecr_wk_na", "om_rb_esh"}
+    rank_cols = {"ecr_wk_l", "ecr_wk_na", "om_rb_esh"} | set(rank_member_extra(mems))
     split_cols = {"om_lead", "om_g"}
-    cand = sorted(set(exp.get("columns") or []) | set(sc)          # the split columns are in the export's list
+    cand = sorted(set(exp.get("columns") or []) | set(sc) | set(rank_member_extra(mems))   # the split columns are in the export's list
                   | (set(BM.RANK_COLS[I.pos]) if any(m["kind"] == "rank" for m in mems.values()) else set()))
     out = {rec: {} for rec in BM.RECIPES}
     for c in cand:
@@ -1166,13 +1179,16 @@ def influential(I, s, w, exp, top=INFLUENCE_TOP, floor=INFLUENCE_MIN):
     keep = guard_weeks(I.M, s, w)
     inf = influence(I, s, w, exp, keep)
     tops = {}
-    extra = set(BM.INPUT_EXTRA.get(I.pos, ()))
+    # the rank member's extra inputs (om_ret at a RANK_RET_POS position): listed wherever influential, and always
+    # profiled, so a live week without the column (no league scoring: every row at the fill) trips the null share
+    rx = rank_member_extra((exp or {}).get("members"))
+    extra = set(BM.INPUT_EXTRA.get(I.pos, ())) | set(rx)
     for rec, d in inf.items():
         ranked = sorted(((v, c) for c, v in d.items() if v >= floor), key=lambda t: (-t[0], t[1]))
         # the top columns, plus the position's extra inputs wherever influential (blendfix round)
         ranked = ranked[:top] + [(v, c) for v, c in ranked[top:] if c in extra]
         tops[rec] = [[c, _r(v, 3)] for v, c in ranked]
-    cols = sorted({c for v in tops.values() for c, _ in v})
+    cols = sorted({c for v in tops.values() for c, _ in v} | set(rx))
     return {"weeks": [list(k) for k in keep], "factors": list(INFLUENCE_FACTORS),
             "fields": COLUMN_FIELDS, "top": tops,
             "cols": column_profile(I, keep, cols)}
