@@ -22,7 +22,7 @@ Work this list top first; it ranks ahead of the 7 Dec plan below until it's done
 | O6 | McConkey share input (pro-rata share reads 17% vs 29% last 4; needs a FIELDS_VERSION bump) | Fable | Owner's McConkey case | M | Off-season |
 | O7 | Lead backs in wind / indoors (needs the Blend stores) | Fable | Strong-wind research | M | Off-season |
 | O8 | Why 2024 and 2026 starters run over our number | Fable | McConkey research | M | Off-season |
-| Q | Owner question: what "All in" should mean | Owner | Open | – | Waiting |
+| O9 | "All in" redefined (owner, 16 Dec): a stud lead lost long-term early in the season with one clear free-agent heir (other backups out); mostly RB; once or twice a season. Build the trigger and test its history | Fable + Opus | Next season's biggest waiver call | M | Off-season (ready by Week 1) |
 
 Done since 15 Dec: red-zone fix (on), strong wind (kept off), return points in the WR rank member (on, export d5ba8d2), McConkey (healthy share off; WR level shift on), kicker new starter, playoff week-first waivers, UI batches 1–2 (photos, Team usage, Start/Sit table, dry lines, waiver tiers, Good stashes), Wrap after the final whistle, small fixes (row 6).
 
@@ -125,6 +125,12 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### "All in" defined (owner, 16 Dec 2026)
+- **Owner:** "All in is like when jamyr gibs gets an injury in week 2 next season and the clear option 2 is pacheco with vaki also out. It happens more on rb's. But like jamar chase missing would do the same with tee Higgins. But he would be drafted. All in happens I feel once maybe twice a season"
+- **Today:** All in = a Go for it row whose price to win is over a quarter of the budget (about $63), with the league record behind a button. It doesn't look at who was lost, for how long, or whether the heir is the only one.
+- **Tested:** the Go big research (`reports/research_go_big_tier.md`) found no dated signal for season-long stars among heirs in general (1 in 25 became top 12); it never isolated this narrower case.
+- **What would incorporate it:** a trigger for a stud lead (top 12 at his position, KEY_SHARE of the work) ruled out long-term (reserve list or a multi-week return curve) early in the season, whose backup is a free agent and the only healthy one with a share (others out or gone). Measure its history 2016–26 (how often, what the heir scored, what was paid), then decide the bid. RB first; a WR heir like Higgins is usually rostered, so it fires rarely. Off-season build, ready for Week 1.
+
 ### Rain: catching gets harder (owner, 16 Dec 2026; off-season, Fable)
 - **Owner:** "Also, I feel rain is much more relevant. It makes it much harder to catch the ball. We've seen this in the past weeks, so this is something we should add to the off-season train."
 - **Today:** rain reaches no model input. Open-Meteo's rain is fetched live (`features.game_weather`, `rain_mm`) and in the archive fill (`game_wx.py`), and shown only on Start/Sit. Wind is the only weather input (and 15+ mph was just tested level, kept off).
@@ -132,6 +138,8 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 - **What would incorporate it:** backfill hourly rain at kickoff for every outdoor game 2020–26 (Open-Meteo archive, same path as the wind fill; nflverse's weather text as a check), then test rain (any, and heavy, e.g. 2+ mm/h) on catch rate, WR/TE/QB points, RB (more runs) and K, residuals by band on served numbers, one registered primary per position; live reads the forecast, so measure forecast skill too. Off-season Fable job; a pass goes in on the sound path, wired off for the owner's word.
 
 ### Owner messages, 16 Dec 2026 (logged in his words)
+- "All in is like when jamyr gibs gets an injury in week 2..." → open question answered; O9 in Next up, entry above.
+- Stashes: "Yes, plus your depth fix (Recommended)"; rollover: "Wait".
 - "I feel we have had a backlog, 8 additional items recently and like 5 or 7 before that? Is all in the backlog/to-do list? Are they ranked based on value now? Playoffs matter. I made a transfer I don't think was even a suggestion and I believe it be a decent gamble" → Next up re-ranked: playoff items (P) first, off-season (O) after; his claim (Josh Williams, $9) is P3.
 - Return points in training: "Run it after merge (Recommended)" → training run 49859675463 (forced), WR export d5ba8d2 reads om_ret.
 - "Expert ranks should update almost daily..." (Thursday games) → added to the daily-ranks entry; blocked on the FantasyPros key, not on minutes.
