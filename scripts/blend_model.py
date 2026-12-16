@@ -648,6 +648,59 @@ def apply_spec(spec, members, row):
     raise ExportMismatch(f"unknown recipe kind {spec['kind']!r}")
 
 
+# The median shift by level (research, 16 Dec 2026; reports/research_mcconkey_gap.md): OFF everywhere. One constant
+# shift leaves WR starters a little low (the top 24 score above the served number 52.6% of the time) and the
+# lowest rows a little high. With a position in LEVEL_SHIFT_POS and a "shift_table" on the recipe spec (written by
+# the training job, train_blend.shift_table), the shift is read at the unshifted number from the table's band
+# points [(mean unshifted number, median of scored - unshifted)], linear between them and flat beyond the ends;
+# without a table (or off the switch) the spec's constant serves, exactly as today.
+LEVEL_SHIFT_POS = ()             # e.g. ("WR",) turns it on; only on the owner's word, after the store carries tables
+LEVEL_SHIFT_EDGES = (0.0, 4.0, 7.0, 10.0, 13.0)
+LEVEL_SHIFT_BAND_MIN = 200
+LEVEL_SHIFT_MIN_SLOPE = -0.5     # a table that would let the shifted number fall as the number rises is refused
+
+
+def level_shift_table(numbers, scored, edges=LEVEL_SHIFT_EDGES, band_min=LEVEL_SHIFT_BAND_MIN):
+    """[[mean unshifted number, median miss]] for each band [edge, next edge) with band_min+ rows, ascending; []
+    when fewer than two bands qualify or a step between band points is steeper than LEVEL_SHIFT_MIN_SLOPE."""
+    pts = []
+    for i, lo in enumerate(edges):
+        hi = edges[i + 1] if i + 1 < len(edges) else float("inf")
+        rows = sorted((n, y - n) for n, y in zip(numbers, scored) if n is not None and y is not None and lo <= n < hi)
+        if len(rows) < band_min:
+            continue
+        miss = sorted(m for _, m in rows)
+        k = len(miss)
+        med = miss[k // 2] if k % 2 else (miss[k // 2 - 1] + miss[k // 2]) / 2.0
+        pts.append([sum(n for n, _ in rows) / k, med])
+    if len(pts) < 2:
+        return []
+    for (x0, s0), (x1, s1) in zip(pts, pts[1:]):
+        if x1 <= x0 or (s1 - s0) / (x1 - x0) < LEVEL_SHIFT_MIN_SLOPE:
+            return []
+    return pts
+
+
+def level_shift(table, number, const):
+    """The shift for one unshifted number: the table's interpolation (flat beyond its ends), else `const`."""
+    if not table or number is None:
+        return const
+    if number <= table[0][0]:
+        return table[0][1]
+    for (x0, s0), (x1, s1) in zip(table, table[1:]):
+        if number <= x1:
+            return s0 + (s1 - s0) * (number - x0) / (x1 - x0)
+    return table[-1][1]
+
+
+def spec_shift(spec, number, pos=None):
+    """The shift a recipe spec serves at this unshifted number: its constant, or its level table at a
+    LEVEL_SHIFT_POS position whose spec carries one."""
+    if pos in LEVEL_SHIFT_POS and spec.get("shift_table"):
+        return level_shift(spec["shift_table"], number, spec["shift"])
+    return spec["shift"]
+
+
 # The line lean (owner, 6 Dec 2026; reports/research_blend_lines.md (c) c_imp, reports/blendfix_round.md): as the
 # team's implied total gets extreme, the served number leans toward the champion's, whose line slope matches the
 # data's (the blend's is a quarter of it for starters). w = LEAN_MAX x clip((|implied - LEAN_CENTRE| - LEAN_DEAD) /
@@ -824,7 +877,8 @@ class Blend:
             spec, which, v = self._recipe(name, mem, row, ranked_rule)
             res = {"recipe": which, "series": spec["series"], "unshifted": v, "median": None, "mean": None}
             if v is not None:
-                res["median"] = max(v + spec["shift"], 0.0)
+                # this week's recipe alone may read a level table (LEVEL_SHIFT_POS, off); later weeks: the constant
+                res["median"] = max(v + spec_shift(spec, v, self.pos if name == "this_week" else None), 0.0)
                 res["mean"] = max(v + gap, 0.0) if gap is not None else None
             res["median_raw"], res["mean_raw"] = res["median"], res["mean"]
             res["median"], res["mean"] = lean(res["median"], res["mean"], mem.get("champ"), cm, w)

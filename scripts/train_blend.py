@@ -734,6 +734,17 @@ def shift_const(I, series, s, w):
     return float(np.median((M.y - p)[k])), int(k.sum())
 
 
+def shift_table(I, series, s, w):
+    """The level table of the median shift for week w (blend_model.level_shift_table) over the rows shift_const
+    reads; [] under SHIFT_MIN rows or when the bands don't qualify (the constant then serves)."""
+    M = I.M
+    p = I.wf(series)
+    k = M.graded & np.isin(M.season, TARGETS) & ~np.isnan(p) & M.before(s, w)
+    if k.sum() <= SHIFT_MIN:
+        return []
+    return BM.level_shift_table(p[k].tolist(), M.y[k].tolist())
+
+
 def rank_weight(I, s, w):
     """The rank member's weight for week w at a RANK_WEIGHT position: {"a", "b", "from_season", "w", "rows", "form"}.
     (a, b) minimise the ramp-weighted absolute error of the mixed number, with the median shift it would have had,
@@ -808,7 +819,13 @@ def recipes(I, s, w):
         v = wt["w"]
         ranked = {"kind": "weighted", "members": ["L2", "M1", "R3m"], "weights": [(1.0 - v) / 2, (1.0 - v) / 2, v],
                   "rank_weight": wt, "shift": cr, "shift_rows": nr, "series": "R3"}
-        return {"this_week": {"ranked": ranked, "unranked": r}, "later": r}
+        if pos not in BM.LEVEL_SHIFT_POS:       # off: the export is exactly today's
+            return {"this_week": {"ranked": ranked, "unranked": r}, "later": r}
+        # on (reports/research_mcconkey_gap.md): this week's recipes carry their own series' level table; later
+        # weeks keep the constant (the table was tested on this week's number only)
+        ranked["shift_table"] = shift_table(I, "R3", s, w)
+        return {"this_week": {"ranked": ranked, "unranked": dict(r, shift_table=shift_table(I, "E4", s, w))},
+                "later": r}
     c6, n6 = shift_const(I, "E6", s, w)
     e6 = {"kind": "mean", "members": ["champ", "L2", "M1"], "shift": c6, "shift_rows": n6, "series": "E6"}
     cr, nr = shift_const(I, "R3", s, w)
