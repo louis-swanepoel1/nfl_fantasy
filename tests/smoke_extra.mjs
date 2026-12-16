@@ -87,9 +87,17 @@ export async function extraFlow({ browser, devices, port, board, X, fail }) {
       const adds = await page.evaluate(() => QUIPS.adds.length);
       if (adds < 10) fail.push(`${tag}: only ${adds} Waivers templates`);
       // Not forced: the page speaks on fewer cards than it could.
-      await page.evaluate(() => { window.__QUIPS_ALL = false; addQuips(UG.b); });
-      const some = await page.$$eval(".quip", e => e.length);
-      if (some > Math.ceil(lines.length * 0.75) && lines.length >= 4) fail.push(`${tag}: dry lines aren't sporadic (${some} of ${lines.length})`);
+      // Over 48 build hours, so the check never depends on the hour the test runs in.
+      const share = await page.evaluate(b => {
+        window.__QUIPS_ALL = false; let spoke = 0, n = 0;
+        const t0 = Date.parse(b.generated_at || "2026-12-16T00:00:00Z");
+        for (let h = 0; h < 48; h++) {
+          const bb = Object.assign({}, b, { generated_at: new Date(t0 + h * 3600e3).toISOString() });
+          for (const c of Object.keys(QUIPS)) { n++; if (quipFor(c, quipFacts(c, bb), bb, new Set())) spoke++; }
+        }
+        return spoke / n;
+      }, board);
+      if (share > 0.5) fail.push(`${tag}: dry lines aren't sporadic (${Math.round(share * 100)}% of cards speak)`);
     }
     await ctx.close();
   }

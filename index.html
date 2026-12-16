@@ -1265,7 +1265,7 @@ function quipFor(card, f, b, used) {
 function addQuips(b, only) {
   if (!b) return;
   const spots = { adds: "#waivers #adds", spikes: "#waivers #spikes", plan: "#waivers #plan", lineup: "#week #compare", wrap: "#wrap #wrap-head", startsit: "#startsit", coming: "#coming", league: "#league", usage: "#usage #ug" };
-  if (!only) QUIP_USED.clear();
+  if (!only) { QUIP_USED.clear(); document.querySelectorAll(".quip").forEach(e => e.remove()); }
   for (const card of Object.keys(spots)) {
     if (only && card !== only) continue;
     const host = document.querySelector(spots[card]);
