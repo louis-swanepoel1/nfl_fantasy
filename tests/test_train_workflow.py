@@ -562,11 +562,11 @@ def _wf(d, pos, weeks, seasons=(2021, 2022, 2023, 2024, 2025, 2026), inputs=None
     Path(d).mkdir(parents=True, exist_ok=True)
     params = {n: {str(s): "k" for s in seasons} for n in TW.CHOSEN}
     extra = list(BM.INPUT_EXTRA.get(pos, ())) if inputs is None else list(inputs)
-    tag = {"extra": extra, "l2_penalty": BM.l2_penalty_of(pos), "fields": BM.champion_fields()}   # input_tag's shape
-    week = {"inputs": dict(tag)} if extra else {}         # each week's own tag, as extend writes it
+    tag = dict(BM.input_tag(pos), extra=extra)            # input_tag's shape (rank_extra too where RANK_RET_POS is on)
+    week = {"inputs": dict(tag)} if extra or "rank_extra" in tag else {}   # each week's own tag, as extend writes it
     st = {"format": 1, "pos": pos, "series": {}, "weeks": {f"{s}|{w}": dict(week) for s, w in weeks},
           "params": params}
-    if extra:
+    if extra or "rank_extra" in tag:
         st["inputs"] = dict(tag)
     (Path(d) / f"{pos}.json.gz").write_bytes(gzip.compress(json.dumps(st).encode(), mtime=0))
 
@@ -859,17 +859,21 @@ class Driver(unittest.TestCase):
 
     def test_preflight_refuses_a_week_extended_by_older_code(self):
         """Review B1: older code extending a tagged file keeps the file's tag but writes a week entry without its
-        own; the preflight names the week and refuses the file."""
-        b = _branch(self.d / "b")
-        f = b / "wf" / "WR.json.gz"
-        st = json.loads(gzip.decompress(f.read_bytes()))
-        st["weeks"]["2026|13"] = {"source": "extend", "rows": 5}
-        f.write_bytes(gzip.compress(json.dumps(st).encode(), mtime=0))
-        with mock.patch.object(TW, "up_to_date", lambda *a, **k: False):
-            with self.assertRaises(SystemExit) as e:
-                TW.preflight(b, 2026, 14)
-        self.assertIn("2026|13", str(e.exception))
-        self.assertIn("older code", str(e.exception))
+        own; the preflight names the week and refuses the file. With WR's rank member reading the returns
+        (blend_model.RANK_RET_POS on) the rank member's check names the week first."""
+        import blend_model as BM
+        for switch, words in (((), "older code"), (("WR",), "rank member")):
+            with mock.patch.object(BM, "RANK_RET_POS", switch):
+                b = _branch(self.d / f"b{len(switch)}")
+                f = b / "wf" / "WR.json.gz"
+                st = json.loads(gzip.decompress(f.read_bytes()))
+                st["weeks"]["2026|13"] = {"source": "extend", "rows": 5}
+                f.write_bytes(gzip.compress(json.dumps(st).encode(), mtime=0))
+                with mock.patch.object(TW, "up_to_date", lambda *a, **k: False):
+                    with self.assertRaises(SystemExit) as e:
+                        TW.preflight(b, 2026, 14)
+            self.assertIn("2026|13", str(e.exception))
+            self.assertIn(words, str(e.exception))
 
     def test_verify_needs_the_extra_inputs_in_a_new_export(self):
         import blend_model as BM

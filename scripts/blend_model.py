@@ -112,7 +112,7 @@ RECIPES = ("this_week", "later")
 # (om_ret, earlier games only) to the member's inputs and records it as the member's "extra"; the scorer reads a
 # member's own "extra" (rank_basis), so an export without it scores exactly as before, and a Blend whose rank member
 # reads the returns serves no return lean (Blend.rank_reads_returns). The walk-forward tag records it (input_tag).
-RANK_RET_POS = ()            # off; on = ("WR",), after the walk-forward file's R3m and R3 are rebuilt with it
+RANK_RET_POS = ("WR",)       # on at WR (owner, 16 Dec 2026: "On, push after merge"); off = (), changes nothing
 RANK_RET_COL = "om_ret"
 
 

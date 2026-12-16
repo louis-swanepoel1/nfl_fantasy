@@ -3,8 +3,9 @@
     RC_MAT=<mat folder> RC_WF=<wf folder> LEDGER_DIR=<ledger copy> python3 scripts/dev/retblend/rb_parity.py SCRATCH
 
 Copies WR's walk-forward file to SCRATCH/off and SCRATCH/on and runs scripts/dev/wrrank/backfill.py --replace on each:
-  off  blend_model.RANK_RET_POS as shipped (()): the rewritten file must be byte-identical to the original;
-  on   RANK_RET_POS = ("WR",) patched in this process only: its R3m and R3 series must equal rb_measure's primary
+  off  blend_model.RANK_RET_POS = () (shipped on at WR since 16 Dec 2026): the rewritten file must be byte-identical
+       to an original fitted off (run it on a file from before the switch);
+  on   RANK_RET_POS = ("WR",), as shipped: its R3m and R3 series must equal rb_measure's primary
        (r3m_walk with om_ret, rank_weights, the ranked recipe), and the file must pass wf_input_problem only when on.
 Nothing but SCRATCH is written.
 """
@@ -35,14 +36,18 @@ def main(scratch):
         d.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, d / "WR.json.gz")
         keep = BM.RANK_RET_POS
-        BM.RANK_RET_POS = ("WR",) if mode == "on" else keep
+        BM.RANK_RET_POS = ("WR",) if mode == "on" else ()
         try:
             BF.backfill("WR", mat, d, replace=True)
             I = TB.Inputs("WR", root=mat, wf_dir=d)
             out[mode] = (I.wf("R3m").copy(), I.wf("R3").copy(), BM.wf_input_problem(I.store(), "WR"), I)
         finally:
             BM.RANK_RET_POS = keep
-        out[mode] += (BM.wf_input_problem(TB.Inputs("WR", root=mat, wf_dir=d).store(), "WR"),)
+        BM.RANK_RET_POS = ()                                    # the file's input check with the switch off
+        try:
+            out[mode] += (BM.wf_input_problem(TB.Inputs("WR", root=mat, wf_dir=d).store(), "WR"),)
+        finally:
+            BM.RANK_RET_POS = keep
     same = (Path(scratch) / "off" / "WR.json.gz").read_bytes() == src.read_bytes()
     print(f"switch off, --replace: file byte-identical to the original: {same}")
     r3m, r3, prob_on, I, prob_off = out["on"]

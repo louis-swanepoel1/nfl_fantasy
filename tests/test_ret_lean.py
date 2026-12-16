@@ -125,16 +125,25 @@ def _ranked_model(extra):
 
 class RankMemberReadsReturns(unittest.TestCase):
     """The lasting fix (reports/research_return_blend.md): om_ret as an input of the rank member, behind
-    blend_model.RANK_RET_POS, OFF. The scorer follows the export; a member that reads the returns retires the lean."""
+    blend_model.RANK_RET_POS, on at WR (owner, 16 Dec 2026). The scorer follows the export; a member that reads the
+    returns retires the lean. Switched off (()), nothing changes."""
 
     ROW = {"ecr_wk_l": 3.5, "ecr_wk_na": 0.0, "om_ret": 3.0}
 
-    def test_off_by_default(self):
-        self.assertEqual(BM.RANK_RET_POS, ())
+    def test_on_at_wr_only(self):
+        self.assertEqual(BM.RANK_RET_POS, ("WR",))
         self.assertEqual(BM.RANK_RET_COL, BM.RET_LEAN_COL)
-        for pos in ("WR", "RB", "TE"):
+        self.assertEqual(BM.rank_extra("WR"), ("om_ret",))
+        self.assertEqual(BM.input_tag("WR")["rank_extra"], ["om_ret"])
+        for pos in ("RB", "TE"):
             self.assertEqual(BM.rank_extra(pos), ())
-            self.assertNotIn("rank_extra", BM.input_tag(pos))       # the walk-forward tag is exactly the earlier one
+            self.assertNotIn("rank_extra", BM.input_tag(pos))
+
+    def test_off_changes_nothing(self):
+        with mock.patch.object(BM, "RANK_RET_POS", ()):
+            for pos in ("WR", "RB", "TE"):
+                self.assertEqual(BM.rank_extra(pos), ())
+                self.assertNotIn("rank_extra", BM.input_tag(pos))   # the walk-forward tag is exactly the earlier one
         with mock.patch.object(BM, "RANK_RET_POS", ("WR",)):
             self.assertEqual(BM.rank_extra("WR"), ("om_ret",))
             self.assertEqual(BM.rank_extra("RB"), ())
@@ -180,8 +189,9 @@ class RankMemberReadsReturns(unittest.TestCase):
     def test_a_walk_forward_file_of_the_other_design_is_refused(self):
         def st(tag, weeks):
             return {"inputs": tag, "weeks": {f"2026|{w}": {"inputs": t} for w, t in weeks.items()}}
-        off = BM.input_tag("WR")
-        self.assertIsNone(BM.wf_input_problem(st(off, {11: off, 12: off}), "WR"))
+        with mock.patch.object(BM, "RANK_RET_POS", ()):
+            off = BM.input_tag("WR")
+            self.assertIsNone(BM.wf_input_problem(st(off, {11: off, 12: off}), "WR"))
         with mock.patch.object(BM, "RANK_RET_POS", ("WR",)):
             new = BM.input_tag("WR")
             self.assertIsNone(BM.wf_input_problem(st(new, {11: new, 12: new}), "WR"))
@@ -189,8 +199,10 @@ class RankMemberReadsReturns(unittest.TestCase):
             self.assertIn("was fitted with the extra inputs []", BM.wf_input_problem(st(off, {}), "WR") or "")
             self.assertIn("was fitted with the extra inputs []", BM.wf_input_problem(st(off, {11: new}), "WR") or "")
             self.assertIn("2026|12", BM.wf_input_problem(st(new, {11: new, 12: off}), "WR") or "")
-        self.assertIn("rank member", BM.wf_input_problem(st(new, {11: new}), "WR") or "")   # switched back off
-        self.assertIn("2026|11", BM.wf_input_problem(st(off, {11: new, 12: off}), "WR") or "")
+        with mock.patch.object(BM, "RANK_RET_POS", ()):
+            self.assertIn("rank member", BM.wf_input_problem(st(new, {11: new}), "WR") or "")   # switched back off
+            self.assertIn("2026|11", BM.wf_input_problem(st(off, {11: new, 12: off}), "WR") or "")
+        self.assertIsNone(BM.wf_input_problem(st(new, {11: new, 12: new}), "WR"))            # as shipped: on
 
 
 @unittest.skipIf(np is None, "numpy not installed (the training job)")
@@ -219,7 +231,9 @@ class RankMemberFit(unittest.TestCase):
     def test_off_is_the_rank_alone_and_on_adds_the_returns(self):
         import train_blend as TB
         I, lr, ret = self._inputs()
-        off = TB.fit_r3m(I, 2025, 10)
+        with mock.patch.object(BM, "RANK_RET_POS", ()):
+            off = TB.fit_r3m(I, 2025, 10)
+        self.assertEqual(TB.fit_r3m(I, 2025, 10)["extra"], ["om_ret"])   # as shipped: on at WR
         self.assertNotIn("extra", off)
         self.assertNotIn("om_ret", [c[0] for c in off["cols"]])
         with mock.patch.object(BM, "RANK_RET_POS", ("WR",)):
