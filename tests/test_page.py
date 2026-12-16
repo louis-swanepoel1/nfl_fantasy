@@ -362,6 +362,17 @@ class Page(unittest.TestCase):
                                  cwd=ROOT, capture_output=True, text=True, timeout=120)
             self.assertEqual(out.returncode, 0, out.stderr or out.stdout)
 
+    def test_good_stashes_render(self):
+        """Good stashes (owner, 16 Dec 2026): the fold renders from waivers.good_stashes, at most 5 rows."""
+        b = build_board(fixtures.inputs())
+        b.setdefault("waivers", {})["good_stashes"] = [
+            {"id": str(900 + i), "name": f"Stash {i}", "pos": "RB", "team": "AAA", "behind": "Lead",
+             "if_starter": 12.0 - i, "reason": f"Lead's backup: {12.0 - i:.1f} a week if he sits"} for i in range(6)]
+        self.render(b, "good-stashes")
+        html = Path(ROOT / "index.html").read_text()
+        self.assertIn("goodStashCard(w)", html)
+        self.assertIn(".slice(0, 5)", html.split("function goodStashCard", 1)[1].split("}", 1)[0])
+
     def test_full_board(self):
         b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

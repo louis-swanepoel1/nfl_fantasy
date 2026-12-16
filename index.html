@@ -2441,6 +2441,14 @@ const spikeRow = x => `
         ${(() => { const played = hasPlayed(x, x.player_id), fw = played && isNum(x.value_from) && isNum(x.value_from_week); const first = played ? (fw ? `<div class="tile"><b>${n1(x.value_from)}</b><span>From Week ${esc(x.value_from_week)}</span></div>` : "") : `<div class="tile"><b>${n1(x.this_week)}</b><span>This week</span></div>`;
           return `<div class="tiles ${first ? "t3" : "t2"}">${first}`; })()}<div class="tile"><b>${n1(x.ros)}</b><span>Rest of season/wk</span></div>
           <div class="tile"><b>${x.availability && x.availability.status === "free_agent" && !koGone(x.availability.kickoff_utc) ? "Free" : esc(runShort((x.availability || {}).clears_sast || (koGone((x.availability || {}).kickoff_utc) ? "next run" : "–")))}</b><span>Claimable</span></div></div></div></details>`;
+// Good stashes (waivers.good_stashes, scripts/good_stash.py; owner, 16 Dec 2026): free agents who'd start if the
+// lead ahead of them sits. Display only, at most 5; the "if he sits" number is partly a judgment cut (BACKLOG §3).
+function goodStashCard(w) {
+  const R = (w.good_stashes || []).filter(Boolean).slice(0, 5);
+  if (!R.length) return "";
+  note("Good stashes", "Free agents who are the direct backup to a lead with a big share. The number is what he'd be worth a week if that lead sits; nobody's projection moves.");
+  return fold("Good stashes", `${R.length} next man up`, `<div class="list">${R.map(r => `<div class="row"><div class="info"><div class="name">${esc(r.name)} <span class="meta">${esc(r.pos)} ${esc(r.team)}</span></div><div class="meta">${esc(r.reason || `Behind ${r.behind}`)}</div></div><b class="num">${n1(r.if_starter)}</b></div>`).join("")}</div>`);
+}
 // Keeper stashes (waivers.keeper_stash, keepers.stash_list; owner, 7 Dec 2026): free agents worth adding
 // now to keep next season at the round they'd cost, each with the drop it takes. At most 5 rows.
 function stashCard(w) {
@@ -2635,7 +2643,7 @@ function renderWaivers(w, b) {
   // My starters in doubt, one line at the end of Waivers (waivers.questionable_line; owner, 11 Dec 2026):
   // a starter in doubt is no waiver need, so this line, not a row, speaks to him.
   const ql = w.questionable_line ? `<p class="meta" id="questionable">${esc(w.questionable_line)}${w.questionable_add && w.questionable_add.ret_note ? ` ${esc(w.questionable_add.name || "That add")}'s recent points lean on return yards.` : ""}</p>` : "";
-  el.innerHTML = addsCard(w) + moves + spikesCard(w) + stashCard(w) + second + demoted + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + drops + league + sched + ql;
+  el.innerHTML = addsCard(w) + moves + spikesCard(w) + goodStashCard(w) + stashCard(w) + second + demoted + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + drops + league + sched + ql;
 }
 
 // ---- Wrap --------------------------------------------------------------
@@ -3138,7 +3146,7 @@ function renderAbout(b) {
   if ((T.rules || []).length) note("Trades", "<ul>" + T.rules.map(r => `<li>${esc(r)}</li>`).join("") + "</ul>");
   if ((T.notes || []).length) note("Trades", (T.notes || []).map(esc).join(" "));
   if (T.engine) note("Trades", `Suggested trades are fair: both sides' gains (rest of season plus keeper value, in points over replacement) within the "even" band, so a close one may lean to you. Each would plausibly be accepted: the other team loses no more than ${esc(T.engine.tol_min)} points or ${Math.round((T.engine.tol_pct || 0) * 100)}% of what it gives, by its own needs and playoff odds.`);
-  const order = ["Lineup", "Matchup odds", "QB vs defense", "Defense", "Kickers", "Waivers", "Go for it", "Players to gamble on", "Keeper stashes", "Future weeks", "Wrap", "League odds", "Keepers", "Trades"];
+  const order = ["Lineup", "Matchup odds", "QB vs defense", "Defense", "Kickers", "Waivers", "Go for it", "Players to gamble on", "Good stashes", "Keeper stashes", "Future weeks", "Wrap", "League odds", "Keepers", "Trades"];
   const topics = Object.keys(NOTES).sort((a, c) => (order.indexOf(a) + 99) % 99 - (order.indexOf(c) + 99) % 99);
   const notes = topics.map(t => `<details class="card fold about"><summary><h2>${esc(t)}</h2><span class="fsum"></span></summary><div class="fbody">${[...new Set(NOTES[t])].map(h => `<p>${h}</p>`).join("")}</div></details>`).join("");
   const src = Object.entries(b.sources || {}).map(([k, v]) => `<li>${esc(k)}: fetched ${when(v.fetched_at)}${v.source_updated_at ? `, published ${when(v.source_updated_at)}` : ""}</li>`).join("");
