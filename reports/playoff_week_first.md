@@ -61,8 +61,9 @@ card or in the plan's skipped list: the switch starts him this week, one move, o
 Bracket shares for the owner: Week 15 0.5, Week 16 0.26, Week 17 0.14 (weights 0.75, 0.39, 0.21):
 a later week counts about a third and a fifth of this one.
 
-On today's data the Chiefs are **better this week** (11.2 vs the Bucs' 8.7; the board the owner saw
-had the Bucs ahead), so the switch stands after the change, now on the weeks that count.
+On today's data the Chiefs are **better this week** (11.2 vs the Bucs' 8.7), and every Week 15 build in the
+ledger since 15 Dec 08:15 UTC had them ahead too (review: `playoff_week_first_review.md`), so the switch
+stands after the change, now on the weeks that count.
 
 | Waivers page | Before (base 97a0d54) | After |
 |---|---|---|

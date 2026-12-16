@@ -1329,8 +1329,10 @@ class DropCost:
         return now_ + [w for w in self.weeks if pid in self.lineups[w] and self.base[w] - self._best(w, pid)[0] >= MIN_GAIN]
 
     def playoff_starter(self, pid) -> bool:
-        """In a playoff week (playoff=True), he is in this week's best lineup and hasn't kicked off."""
-        return self.playoff and pid not in self.locked and pid in self.lineups.get(self.wk, set())
+        """In a playoff week (playoff=True) whose game counts (weight above 0: not a bracket bye, a
+        place game, out or a season over), he is in this week's best lineup and hasn't kicked off."""
+        return (self.playoff and self.wt.get(self.wk, 0.0) > 0 and pid not in self.locked
+                and pid in self.lineups.get(self.wk, set()))
 
     def loss(self, pid, add=None, now: bool = False) -> float:
         """Weighted lineup points lost without him (net of `add`, a pickup): the weeks after this

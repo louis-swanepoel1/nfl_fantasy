@@ -146,6 +146,50 @@ class StreamIsTheSwitch(unittest.TestCase):
         self.assertFalse(any("stream" in t.lower() for t in texts), texts)
         self.assertTrue(any(t.startswith("Switch to Chiefs") for t in texts), texts)
 
+    def test_plan_names_no_stream_of_the_switch_player(self):
+        """Review (16 Dec): the stream and the switch are the same DEF (Chiefs). The plan's skipped list
+        never says "Stream Chiefs not claimed" (it compared the next stream, the Packers, with the
+        Chiefs): the switch claims him and starts him this week."""
+        def cand(pid, name, wk, ros):
+            return {"player_id": pid, "name": name, "team": pid, "this_week": wk, "ros": ros,
+                    "playoff_avg": ros, "opp": "XXX", "availability": {"status": "waivers"}}
+        kc, gb = cand("KC", "Chiefs", 11.2, 10.3), cand("GB", "Packers", 10.7, 9.1)
+        kd = {"mine": {"id": "TB", "name": "Buccaneers", "this_week": 8.7, "ros": 9.2, "playoff_avg": 8.8},
+              "stream": [kc, gb], "pivot": [kc], "goal_weeks": True,
+              "advice": [{"kind": "stream", "player_id": "KC"}, {"kind": "pivot", "player_id": "KC"}]}
+        market = {"uncontested": {"n": 5, "median": 2, "max": 5}, "contested": {"n": 5, "median": 8, "p75": 11, "max": 29}}
+        drops = [{"player_id": "b1", "name": "Bench", "pos": "WR", "ros": 1.0, "cost": 0.0}]
+        p = waivers.claim_plan(kd, "DEF", market, 48, drops, set(), kd["stream"], "Wed")
+        self.assertEqual([x["add"]["id"] for x in p["steps"]], ["KC"])
+        self.assertTrue(p["steps"][0]["why"].startswith("In the games that count"))
+        self.assertFalse(any("Stream" in s for s in p["skipped"]), p["skipped"])
+        self.assertFalse(p.get("stream_off"))
+
+
+class BracketByeWeek(unittest.TestCase):
+    def test_a_dead_week_starter_is_no_playoff_starter(self):
+        """A bracket bye (or a place game, or out): this week weighs 0, so this week's starter is priced
+        on the weeks that count like anyone else, not kept as "this week's starter"."""
+        cards = PlayoffDropCost().roster()
+        w = bid_value.week_weights(WK, {WK: 0.0, WK + 1: 1.0, WK + 2: 0.6})
+        this = {c["id"]: c["ros"]["weekly"][WK] for c in cards}
+        dc = waivers.DropCost(SLOTS, cards, WK, None, this, (), {}, w, playoff=True)
+        self.assertIn("now", dc.lineups[WK])
+        self.assertFalse(dc.playoff_starter("now"))
+        self.assertNotIn(WK, dc.starts("now"))
+        self.assertEqual(dc.loss("now"), 0.0)
+        # Eliminated or season over: every week 0, nobody is held as this week's starter.
+        dead = waivers.DropCost(SLOTS, cards, WK, None, this, (), {}, bid_value.week_weights(WK, {}), playoff=True)
+        self.assertFalse(dead.playoff_starter("now"))
+
+    def test_kicked_off_starter_is_banked(self):
+        cards = PlayoffDropCost().roster()
+        w = bid_value.week_weights(WK, TOILET)
+        this = {c["id"]: c["ros"]["weekly"][WK] for c in cards}
+        dc = waivers.DropCost(SLOTS, cards, WK, None, this, {"now"}, {}, w, playoff=True)
+        self.assertFalse(dc.playoff_starter("now"))
+        self.assertEqual(dc.loss("now"), 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()
