@@ -487,8 +487,22 @@ def price_bid(pr: dict, rookie: bool = False) -> int:
     return max(pr["chase"], pr["bid"]) if rookie else pr["bid"]
 
 
+TIERS = ("best_add", "go_for_it", "all_in")
+
+
+def tier(all_in: dict | None, pr: dict | None, bid: int | None, rookie: bool = False) -> str:
+    """A Go for it row's tier (owner, 16 Dec 2026: "Triage it, best add, go for it, all in"): "all_in" when the
+    All in record applies to him: the record exists and winning him may take a claim of the record's size (the
+    price to win, or the "if others chase" figure, goes over its quarter-of-budget mark); else "go_for_it". Every
+    other Best adds row is "best_add" (waivers.go_for_it_rows)."""
+    if not all_in or pr is None or not all_in.get("over"):
+        return "go_for_it"
+    reach = max(price_bid(pr, rookie), int(pr.get("chase") or 0), int(bid or 0))
+    return "all_in" if reach > float(all_in["over"]) else "go_for_it"
+
+
 def bid_text(pr: dict | None, faab_left: float, bid: int | None, starts: bool, free: bool,
-             rookie: bool = False) -> tuple[str, int | None]:
+             rookie: bool = False, from_week: int | None = None) -> tuple[str, int | None]:
     """(words, chase) for the band. bid: his Best adds bid after the Go for it rule (bid_value.go_for_it_bid), or
     None when he doesn't start for me now or isn't worth a bid to my goals. Each number appears once. A rookie's
     price is already the 90th percentile: no "if others chase" figure above it."""
@@ -497,6 +511,10 @@ def bid_text(pr: dict | None, faab_left: float, bid: int | None, starts: bool, f
     if pr is None:
         return "Too few claims like this here to price him", None
     target = price_bid(pr, rookie)
+    if from_week is not None:
+        # He starts for me only from a later week: his ordinary bid, no price to win (the raise is for now).
+        lead = f"Starts for you from Week {from_week}"
+        return (f"{lead}; bid ${bid}" if bid else f"{lead}; goes for about ${target}"), None
     if bid is None:
         why = "he wouldn't start for you now" if not starts else "not worth a bid to your season now"
         return f"Goes for about ${target}; {why}", None
@@ -552,15 +570,24 @@ def find(free_agents: list[dict], week_values: list[tuple], counts: dict[str, fl
         if pos not in POSITIONS or pid not in rk or (season, pid) in earlier:
             continue
         row = (targets or {}).get(pid) or {}
+        # Go for it only when he'd play for me (owner, 16 Dec 2026: "can't be go for it when they wouldn't start
+        # for me. Then they're just the top add"): a week left where he is in my best lineup (his Best adds
+        # row's weeks_in_lineup, rule 8's test). Anyone else stays an ordinary Best add.
+        in_weeks = [x["week"] for x in row.get("weeks_in_lineup") or [] if x.get("in")]
+        if not in_weeks:
+            continue
         starts = (row.get("importance") or {}).get("class") == "starter now"
         free = ((fa.get("availability") or row.get("availability") or {}).get("status") == "free_agent")
         rookie = bool(fa.get("rookie"))
         pr = prices.get(GROUP[pos])
         bid = None
-        if pr is not None and starts and not free:
+        if pr is not None and not free:
             target = price_bid(pr, rookie)
-            bid = bid_of(pid, target) if bid_of is not None else min(target, int(math.floor(max(0.0, faab_left or 0.0))))
-        words, chase = bid_text(pr, faab_left, bid, starts, free, rookie)
+            if starts:
+                bid = bid_of(pid, target) if bid_of is not None else min(target, int(math.floor(max(0.0, faab_left or 0.0))))
+            elif bid_of is not None:
+                bid = bid_of(pid, target)      # a later starter: his Best adds bid as it stands (never raised)
+        words, chase = bid_text(pr, faab_left, bid, starts, free, rookie, from_week=None if starts else in_weeks[0])
         heir = heir_text(heir_max) if heir_mate(pos, fa.get("mates")) else None
         basis = basis_text(pr, pos, " ".join(x for x in (words, heir) if x), rookie)
         shown = " ".join(x for x in (words, heir, basis) if x)
@@ -575,6 +602,8 @@ def find(free_agents: list[dict], week_values: list[tuple], counts: dict[str, fl
             "rookie": rookie, "mark": ROOKIE_MARK if rookie else None, "upside": ROOKIE_TEXT if rookie else None,
             "heir": heir, "all_in": all_in_text(all_in, faab_left, bid, shown),
             "drop": (row.get("drop") or {}).get("name"),
+            "weeks_in_lineup": row.get("weeks_in_lineup"),
+            "tier": tier(all_in, pr, bid, rookie),
             "kickoff_utc": (fa.get("availability") or row.get("availability") or {}).get("kickoff_utc"),
         })
     # Rookies first (the higher ceiling), then RBs (the class the league fights over), then how far inside his

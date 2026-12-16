@@ -2139,6 +2139,19 @@ def plays_for_me(r: dict) -> bool:
     return (g if g is not None else (imp.get("pts_over_lineup") or 0.0)) >= MIN_GAIN
 
 
+def weeks_in_lineup(imp: dict | None, first: int, last: int = LAST_REG_WEEK) -> list[dict]:
+    """[{"week", "in"}] from `first` to `last`: whether he'd be in my best lineup that week (owner, 16 Dec 2026:
+    "a small bar with blocks and coloured green if he'd play that week for me"). Read from the importance
+    block's weeks, rule 8's own test (this week the planner's start; a later week start_week_gain's start: a bye,
+    a certain absence or a starter beaten), never a second lineup method. A week the block doesn't cover (before
+    his first playable week) is out. A block without weeks (a library call) reads its class for this week."""
+    imp = imp or {}
+    ws = {x["week"]: bool(x.get("starts")) for x in imp.get("weeks") or []}
+    if not ws and imp.get("class") == "starter now":
+        ws = {first: True}
+    return [{"week": w, "in": ws.get(w, False)} for w in range(first, last + 1)]
+
+
 def start_week_gain(dc: "DropCost", drop_id: str | None, add: tuple, first: int) -> dict[int, float]:
     """{week: lineup points a pickup adds that week, net of his drop}, the weeks after this one from
     `first`, any position (owner, 11 Dec 2026, "An add counts only if he plays for me"): DropCost's
@@ -2605,6 +2618,9 @@ def go_for_it_rows(ctx: Ctx, inp, cands: list[dict], rows: list[dict], my_left: 
     except Exception as e:  # noqa: BLE001
         inp.warnings.append(f"Go for it claim record unavailable ({type(e).__name__}: {e})")
     by_id = {str(r["player_id"]): r for r in rows}
+    for r in rows:     # rule 8's weeks in my best lineup (the band and Best adds both read them); every row a Best add
+        r["weeks_in_lineup"] = weeks_in_lineup(r.get("importance"), inp.week, last_week(inp))
+        r["tier"] = "best_add"
     pending = {}   # pid -> the raised importance block (None: his bid stands); applied once find has returned
 
     def bid_of(pid: str, price_bid: int) -> int | None:
@@ -2630,7 +2646,58 @@ def go_for_it_rows(ctx: Ctx, inp, cands: list[dict], rows: list[dict], my_left: 
             if r.get("bid") is not None:
                 r["bid"]["suggested"] = new["suggested"]
         r["go_for_it"] = True
+    for g in out:      # one tier a row: the band's (go_for_it or all_in) on his Best adds row too
+        if g["player_id"] in by_id:
+            by_id[g["player_id"]]["tier"] = g["tier"]
     return out
+
+
+def good_stashes(ctx: Ctx, inp, owned: set, n_teams: int) -> list[dict]:
+    """board.waivers.good_stashes (owner, 16 Dec 2026): up to 5 free agents who'd start if the lead ahead of them
+    went down (scripts/good_stash.py). Shares are spikes.team_shares (the team's last four games), the depth chart
+    Sleeper's, values our model's this week (ctx.matrix_values), "if he sits" with / without's where it ran."""
+    import delivery
+    import go_for_it
+    import good_stash
+    import spikes
+    wk = inp.week
+    players, teams = [], set()
+    for pid, sp in (inp.sleeper_players or {}).items():
+        if sp.get("position") in good_stash.POSITIONS and sp.get("team"):
+            t = nflverse_team(sp["team"])
+            players.append({"id": str(pid), "name": sp.get("full_name") or player_name(pid, sp), "pos": sp["position"],
+                            "team": t, "dc_pos": sp.get("depth_chart_position"), "dc_order": sp.get("depth_chart_order"),
+                            "gsis": ctx.cur.gsis_for(sp)})
+            teams.add(t)
+    shares = {}
+    for t in sorted(teams):
+        by_g = spikes.team_shares(ctx.cur, t, wk)
+        shares[t] = {p["id"]: by_g[p["gsis"]] for p in players if p["team"] == t and p["gsis"] in by_g}
+    sits = {}
+    for pid, es in ((ctx.__dict__.get("_shared") or {}).get(("with_without", wk)) or {}).items():
+        for e in es or []:
+            v = e.get("sits") or {}
+            x = v.get("healthy") if v.get("healthy") is not None else v.get("value")
+            if x is not None:
+                sits[(str(pid), str(e.get("teammate_id")))] = float(x)
+    counts = go_for_it.starter_counts(inp.league["roster_positions"], n_teams)
+    miss = {p: 1.0 - delivery.delivery(p, 1) for p in good_stash.POSITIONS}
+    return good_stash.find(players, shares, getattr(ctx, "matrix_values", None) or {}, counts,
+                           {str(x) for x in owned}, miss, sits)
+
+
+def last_week(inp) -> int:
+    """The season's last fantasy week from the league's settings (playoff_week_start + the rounds), else
+    LAST_REG_WEEK."""
+    st = (getattr(inp, "league", None) or {}).get("settings") or {}
+    try:
+        start, teams = int(st.get("playoff_week_start") or 0), int(st.get("playoff_teams") or 0)
+    except (TypeError, ValueError):
+        return LAST_REG_WEEK
+    if not start or not teams:
+        return LAST_REG_WEEK
+    rounds = max(1, math.ceil(math.log2(teams)))
+    return start + rounds - 1
 
 
 def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dict:
@@ -3522,6 +3589,10 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             {t[0]: (t[3].get("weekly") or {}) for t in targets}, dropped, last_waiver_run(ctx, settings, tm))
     except Exception as e:  # noqa: BLE001
         inp.warnings.append(f"Keeper stashes unavailable ({type(e).__name__}: {e})")
+    try:   # display only: nothing reads it, nobody's own number moves
+        out["good_stashes"] = good_stashes(ctx, inp, owned, int(settings.get("num_teams") or len(w["rosters"])))
+    except Exception as e:  # noqa: BLE001
+        inp.warnings.append(f"Good stashes unavailable ({type(e).__name__}: {e})")
     try:
         market = {pos: kdef_market(tx, pos, sps) for pos in ("DEF", "K")}
         out["kdef_market"] = market

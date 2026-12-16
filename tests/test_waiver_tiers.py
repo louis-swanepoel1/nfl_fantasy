@@ -1,0 +1,194 @@
+"""Waiver tiers, weeks in my lineup and good stashes (owner, 16 Dec 2026: "can't be go for it when they wouldn't
+start for me. Then they're just the top add. Triage it, best add, go for it, all in ... a small bar with blocks and
+coloured green if he'd play that week for me ... Good stash should also be a category ... max 5 good stashes").
+Offline, synthetic."""
+import os
+import sys
+import unittest
+from types import SimpleNamespace
+from unittest import mock
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
+
+import go_for_it as G  # noqa: E402
+import good_stash as S  # noqa: E402
+import waivers  # noqa: E402
+
+LEAGUE = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF"] + ["BN"] * 4
+PRICES = {"RB": {"median": 20, "bid": 37, "chase": 50, "n": 40, "basis": "first"},
+          "WR/TE": {"median": 7, "bid": 14, "chase": 25, "n": 70, "basis": "first"}}
+
+
+def pool(pos, n, top=30.0):
+    return [(f"{pos}{i}", pos, top - i * 0.5) for i in range(1, n + 1)]
+
+
+def imp(cls, weeks, suggested=7, value=12.0):
+    return {"class": cls, "suggested": suggested, "value_dollars": value, "verdict": "bid to win",
+            "why": f"x. Worth ${value:.0f} · market $6 · bid ${suggested} (over 75% of similar wins).",
+            "weeks": [{"week": w, "starts": s} for w, s in weeks]}
+
+
+class Tiers(unittest.TestCase):
+    def run_rows(self, rows, market=None):
+        vals = pool("RB", 30) + pool("WR", 40)
+        mv = {pid: {"value": v} for pid, _, v in vals}
+        sps = {pid: {"position": pos, "team": "MIA"} for pid, pos, _ in vals}
+        ctx = SimpleNamespace(matrix_values=mv, live_values=lambda pid, team: (mv.get(pid), mv.get(pid), None))
+        inp = SimpleNamespace(league={"roster_positions": LEAGUE, "settings": {"playoff_week_start": 15,
+                                                                             "playoff_teams": 6}},
+                              waiver={"history": []}, sleeper_players=sps, season=2026, week=15, warnings=[])
+        cands = [{"id": r["player_id"], "name": r["player_id"], "pos": "RB", "team": "MIA", "games": [],
+                  "mates_out": [], "availability": {"status": "waivers"}, "week": 15} for r in rows]
+        with mock.patch.object(waivers, "go_for_it_history", return_value=({}, PRICES)), \
+                mock.patch.object(waivers, "go_for_it_market", return_value=market or {}):
+            out = waivers.go_for_it_rows(ctx, inp, cands, rows, 200.0, 12)
+        return out, {r["player_id"]: r for r in rows}
+
+    def test_a_go_for_it_candidate_who_wouldnt_start_for_me_is_a_best_add(self):
+        rows = [{"player_id": "RB3", "importance": imp("bench", [(15, False), (16, False), (17, False)]),
+                 "bid": {"suggested": 2}},
+                {"player_id": "RB4", "importance": imp("starter now", [(15, True), (16, False), (17, True)]),
+                 "bid": {"suggested": 7}}]
+        out, by = self.run_rows(rows)
+        self.assertEqual([g["player_id"] for g in out], ["RB4"])
+        self.assertEqual(by["RB3"]["tier"], "best_add")
+        self.assertNotIn("go_for_it", by["RB3"])
+        self.assertEqual(by["RB3"]["bid"]["suggested"], 2)               # his bid untouched
+        self.assertEqual(by["RB4"]["tier"], "go_for_it")
+        self.assertEqual(by["RB4"]["bid"]["suggested"], 37)               # the price to win, as before
+        for g in out:
+            self.assertNotIn("wouldn't start", g["bid_text"])
+
+    def test_a_later_starter_is_go_for_it_on_his_ordinary_bid(self):
+        rows = [{"player_id": "RB4", "importance": imp("starter soon", [(15, False), (16, True), (17, True)]),
+                 "bid": {"suggested": 7}}]
+        out, by = self.run_rows(rows)
+        self.assertEqual(out[0]["bid_text"], "Starts for you from Week 16; bid $7")
+        self.assertEqual(by["RB4"]["bid"]["suggested"], 7)                # never raised for a later week
+        self.assertEqual(by["RB4"]["tier"], "go_for_it")
+
+    def test_tiers_are_exclusive_and_all_in_needs_go_for_it(self):
+        rec = {"n": 5, "m": 1, "since": 2023, "over": 40}
+        rows = [{"player_id": "RB3", "importance": imp("bench", [(15, False)]), "bid": {"suggested": 1}},
+                {"player_id": "RB4", "importance": imp("starter now", [(15, True)]), "bid": {"suggested": 7}}]
+        out, by = self.run_rows(rows, {"all_in": rec})
+        self.assertEqual(by["RB4"]["tier"], "all_in")                     # $50 if others chase goes over $40
+        self.assertEqual(out[0]["tier"], "all_in")
+        self.assertEqual(by["RB3"]["tier"], "best_add")                   # the record alone never makes all in
+        for r in by.values():
+            self.assertIn(r["tier"], G.TIERS)
+        self.assertEqual(G.tier({**rec, "over": 63}, PRICES["RB"], 37), "go_for_it")
+        self.assertEqual(G.tier(None, PRICES["RB"], 37), "go_for_it")
+
+    def test_weeks_in_lineup_is_rule_8s_test(self):
+        i = imp("starter soon", [(16, True), (17, False)])
+        got = waivers.weeks_in_lineup(i, 15, 17)
+        self.assertEqual(got, [{"week": 15, "in": False}, {"week": 16, "in": True}, {"week": 17, "in": False}])
+        self.assertEqual(waivers.weeks_in_lineup({"class": "starter now"}, 15, 16),
+                         [{"week": 15, "in": True}, {"week": 16, "in": False}])
+        self.assertEqual(waivers.weeks_in_lineup(None, 16, 17), [{"week": 16, "in": False}, {"week": 17, "in": False}])
+        rows = [{"player_id": "RB4", "importance": i, "bid": {"suggested": 7}}]
+        out, by = self.run_rows(rows)
+        self.assertEqual(by["RB4"]["weeks_in_lineup"], got)
+        self.assertEqual(out[0]["weeks_in_lineup"], got)
+
+    def test_last_week_from_settings(self):
+        inp = SimpleNamespace(league={"settings": {"playoff_week_start": 15, "playoff_teams": 6}})
+        self.assertEqual(waivers.last_week(inp), 17)
+        inp = SimpleNamespace(league={"settings": {"playoff_week_start": 14, "playoff_teams": 4}})
+        self.assertEqual(waivers.last_week(inp), 15)
+        self.assertEqual(waivers.last_week(SimpleNamespace(league={})), 17)
+
+
+def P(pid, pos, team, dc_pos, order, name=None):
+    return {"id": pid, "name": name or f"First {pid}", "pos": pos, "team": team, "dc_pos": dc_pos, "dc_order": order}
+
+
+COUNTS = G.starter_counts(LEAGUE, 12)
+MISS = {"RB": 0.08, "WR": 0.08, "TE": 0.08}
+
+
+def values(extra=None):
+    v = {}
+    for pos, n, top in (("RB", 30, 22.0), ("WR", 40, 20.0), ("TE", 14, 14.0)):
+        for i in range(1, n + 1):
+            v[f"x{pos}{i}"] = {"value": top - i * 0.4, "healthy": top - i * 0.4, "p_play": 1.0}
+    v.update(extra or {})
+    return v
+
+
+class Stashes(unittest.TestCase):
+    def league(self, n_teams=7, share=0.6):
+        players, shares, vals = [], {}, {}
+        for i in range(n_teams):
+            t = f"T{i}"
+            lead, back = P(f"L{i}", "RB", t, "RB", 1, f"Lead Back{i}"), P(f"B{i}", "RB", t, "RB", 2)
+            third = P(f"C{i}", "RB", t, "RB", 3)
+            players += [lead, back, third]
+            shares[t] = {lead["id"]: (0.05, share), back["id"]: (0.02, 0.2), third["id"]: (0.0, 0.05)}
+            vals[lead["id"]] = {"value": 25.0 + i, "healthy": 25.0 + i, "p_play": 1.0}
+            vals[back["id"]] = {"value": 6.0, "healthy": 6.0, "p_play": 1.0}
+            vals[third["id"]] = {"value": 2.0, "healthy": 2.0, "p_play": 1.0}
+        for k in values():
+            players.append({"id": k, "name": k, "pos": k[1:3], "team": "ZZ", "dc_pos": None, "dc_order": None})
+        return players, shares, values(vals)
+
+    def test_caps_at_five_ranked_by_if_starter_times_miss(self):
+        players, shares, vals = self.league()
+        rows = S.find(players, shares, vals, COUNTS, set(), MISS)
+        self.assertEqual(len(rows), S.MAX_ROWS)
+        self.assertEqual([r["id"] for r in rows], ["B6", "B5", "B4", "B3", "B2"])
+        r = rows[0]
+        self.assertEqual((r["behind"], r["pos"], r["team"], r["if_starter"]), ("Back6", "RB", "T6", 21.7))
+        self.assertEqual(r["reason"], "Back6's backup: 21.7 a week if he sits")
+        self.assertLessEqual(max(len(x["reason"]) for x in rows), 140)
+
+    def test_rostered_players_are_never_stashes(self):
+        players, shares, vals = self.league(3)
+        rows = S.find(players, shares, vals, COUNTS, {"B0", "B2"}, MISS)
+        self.assertEqual([r["id"] for r in rows], ["B1"])
+
+    def test_the_share_bar(self):
+        """Break: drop the share bar (KEY_SHARE) and a 30% back's backup becomes a stash; this fails."""
+        players, shares, vals = self.league(3, share=0.30)
+        self.assertEqual(S.find(players, shares, vals, COUNTS, set(), MISS), [])
+        players, shares, vals = self.league(3, share=0.40)
+        self.assertEqual(len(S.find(players, shares, vals, COUNTS, set(), MISS)), 3)
+
+    def test_only_the_direct_backup(self):
+        players, shares, vals = self.league(1)
+        ids = [r["id"] for r in S.find(players, shares, vals, COUNTS, set(), MISS)]
+        self.assertEqual(ids, ["B0"])                                     # never the third back
+        lead = P("W1", "WR", "T9", "LWR", 1)
+        self.assertTrue(S.is_backup(lead, P("W2", "WR", "T9", "LWR", 2)))
+        self.assertFalse(S.is_backup(lead, P("W3", "WR", "T9", "RWR", 2)))   # another receiver spot
+        self.assertFalse(S.is_backup(lead, P("W4", "WR", "T8", "LWR", 2)))   # another team
+        self.assertFalse(S.is_backup(lead, P("T1", "TE", "T9", "LWR", 2)))   # another position
+        self.assertFalse(S.is_backup(lead, P("W5", "WR", "T9", "LWR", None)))  # no depth order
+        bare = {**lead, "dc_pos": None}
+        self.assertTrue(S.is_backup(bare, P("W6", "WR", "T9", None, 2)))
+
+    def test_he_must_rank_a_starter_with_the_job(self):
+        players, shares, vals = self.league(1)
+        vals["L0"] = {"value": 8.0, "healthy": 8.0, "p_play": 1.0}       # 0.7 x 8 = 5.6: far outside RB24
+        self.assertEqual(S.find(players, shares, vals, COUNTS, set(), MISS), [])
+
+    def test_a_lead_already_out_is_no_stash_and_doubt_raises_the_chance(self):
+        players, shares, vals = self.league(2)
+        vals["L1"] = {**vals["L1"], "p_play": 0.0}
+        self.assertEqual([r["id"] for r in S.find(players, shares, vals, COUNTS, set(), MISS)], ["B0"])
+        players, shares, vals = self.league(2)
+        vals["L0"] = {**vals["L0"], "p_play": 0.6}
+        rows = S.find(players, shares, vals, COUNTS, set(), MISS)
+        self.assertEqual(rows[0]["id"], "B0")
+        self.assertEqual(rows[0]["miss"], 0.4)
+
+    def test_with_without_sits_value_wins_where_it_ran(self):
+        players, shares, vals = self.league(1)
+        rows = S.find(players, shares, vals, COUNTS, set(), MISS, sits={("B0", "L0"): 16.4})
+        self.assertEqual(rows[0]["if_starter"], 16.4)
+
+
+if __name__ == "__main__":
+    unittest.main()
