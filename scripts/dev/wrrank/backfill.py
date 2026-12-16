@@ -31,6 +31,11 @@ sys.path[:0] = [str(SCRIPTS), str(SCRIPTS / "dev" / "bakeoff"), str(SCRIPTS / "d
 NAMES = ("R3m", "R3")
 
 
+def BM_rank_extra(pos):
+    import blend_model as BM
+    return BM.rank_extra(pos)
+
+
 def log(*a):
     print(time.strftime("%H:%M:%S"), *a, flush=True)
 
@@ -59,7 +64,7 @@ def week_series(I, s, w):
     return out, rec["ranked"]["rank_weight"]
 
 
-def backfill(pos, root=None, wf_dir=None):
+def backfill(pos, root=None, wf_dir=None, replace=False):
     import train_blend as TB
     if pos not in TB.RANK_WEIGHT:
         raise SystemExit(f"{pos}: not a position whose rank member is added this way ({sorted(TB.RANK_WEIGHT)})")
@@ -76,13 +81,22 @@ def backfill(pos, root=None, wf_dir=None):
         idx = np.where(M.test(s, w))[0]
         st = I.store()
         have = st["series"].get("R3", {})
-        if len(idx) and all(TB.wf_key(s, w, M.pid[i]) in have for i in idx if not np.isnan(I.wf("E4")[i])):
+        if not replace and len(idx) and all(TB.wf_key(s, w, M.pid[i]) in have for i in idx if not np.isnan(I.wf("E4")[i])):
             continue
         ser, wt = week_series(I, s, w)
         st = I.store()
+        rx = list(BM_rank_extra(pos))
         for n in NAMES:
+            if replace:              # the week's old numbers go first (a row may lose its number, never keep a stale one)
+                for i in idx:
+                    st["series"].get(n, {}).pop(TB.wf_key(s, w, M.pid[i]), None)
             st["series"].setdefault(n, {}).update(ser[n])
         tag = st["weeks"][f"{s}|{w}"]
+        if replace:                  # the rank member's input design, on the week and (once every week is done) the file
+            for t in (tag.setdefault("inputs", {}), ) + ((st.setdefault("inputs", {}),) if (s, w) == weeks[-1] else ()):
+                t.pop("rank_extra", None)
+                if rx:
+                    t["rank_extra"] = rx
         if "series" in tag:
             tag["series"] = sorted(set(tag["series"]) | {n for n in NAMES if ser[n]})
         tag["rank_weight"] = wt
@@ -99,5 +113,8 @@ if __name__ == "__main__":
     ap.add_argument("pos")
     ap.add_argument("--root")
     ap.add_argument("--wf-dir")
+    ap.add_argument("--replace", action="store_true",
+                    help="refit both series for every week (after blend_model.RANK_RET_POS changes the rank member's "
+                         "inputs) and tag the weeks and the file with the member's extra inputs; in week order")
     x = ap.parse_args()
-    backfill(x.pos, x.root, x.wf_dir)
+    backfill(x.pos, x.root, x.wf_dir, x.replace)

@@ -1,0 +1,122 @@
+[
+ {
+  "id": "R1",
+  "what": "the switch on by default",
+  "file": "scripts/blend_model.py",
+  "old": "RANK_RET_POS = ()            # off",
+  "new": "RANK_RET_POS = (\"WR\",)            # off",
+  "tests": [
+   "tests.test_ret_lean"
+  ]
+ },
+ {
+  "id": "R2",
+  "what": "the scorer ignores a member's extra inputs",
+  "file": "scripts/blend_model.py",
+  "old": "    for c in m.get(\"extra\") or ():\n        b.append(_num(row.get(c)))\n",
+  "new": "",
+  "tests": [
+   "tests.test_ret_lean"
+  ]
+ },
+ {
+  "id": "R3",
+  "what": "the scorer reads om_ret on every rank member",
+  "file": "scripts/blend_model.py",
+  "old": "    for c in m.get(\"extra\") or ():",
+  "new": "    for c in (RANK_RET_COL,):",
+  "tests": [
+   "tests.test_ret_lean"
+  ]
+ },
+ {
+  "id": "R4",
+  "what": "the return lean stays when the member reads the returns",
+  "file": "scripts/blend_model.py",
+  "old": "ret=not self.rank_reads_returns())",
+  "new": "ret=True)",
+  "tests": [
+   "tests.test_ret_lean"
+  ]
+ },
+ {
+  "id": "R5",
+  "what": "the return lean retired for every export",
+  "file": "scripts/blend_model.py",
+  "old": "ret=not self.rank_reads_returns())",
+  "new": "ret=False)",
+  "tests": [
+   "tests.test_ret_lean"
+  ]
+ },
+ {
+  "id": "R6",
+  "what": "the walk-forward tag always records the rank extra",
+  "file": "scripts/blend_model.py",
+  "old": "    if rank_extra(pos):          # recorded",
+  "new": "    if True:          # recorded",
+  "tests": [
+   "tests.test_ret_lean"
+  ]
+ },
+ {
+  "id": "R7",
+  "what": "a file of the other rank-member design is accepted",
+  "file": "scripts/blend_model.py",
+  "old": "    if _tag_rank_extra(tag) != rx:",
+  "new": "    if False:",
+  "tests": [
+   "tests.test_ret_lean"
+  ]
+ },
+ {
+  "id": "R8",
+  "what": "a week of the other rank-member design is accepted",
+  "file": "scripts/blend_model.py",
+  "old": "                  if _tag_rank_extra((e or {}).get(\"inputs\")) != rx),",
+  "new": "                  if False),",
+  "tests": [
+   "tests.test_ret_lean"
+  ]
+ },
+ {
+  "id": "R9",
+  "what": "the training fit never adds the input",
+  "file": "scripts/train_blend.py",
+  "old": "    extra = list(BM.rank_extra(M.pos))",
+  "new": "    extra = []",
+  "tests": [
+   "tests.test_ret_lean"
+  ]
+ },
+ {
+  "id": "R10",
+  "what": "the training fit adds the input at every position",
+  "file": "scripts/train_blend.py",
+  "old": "    extra = list(BM.rank_extra(M.pos))",
+  "new": "    extra = [BM.RANK_RET_COL]",
+  "tests": [
+   "tests.test_ret_lean"
+  ]
+ },
+ {
+  "id": "R11",
+  "what": "the member does not record its extra inputs",
+  "file": "scripts/train_blend.py",
+  "old": "    if extra:\n        out[\"extra\"] = extra\n",
+  "new": "",
+  "tests": [
+   "tests.test_ret_lean"
+  ]
+ },
+ {
+  "id": "R12",
+  "what": "rank_extra ignores the position",
+  "file": "scripts/blend_model.py",
+  "old": "    return (RANK_RET_COL,) if pos in RANK_RET_POS else ()",
+  "new": "    return (RANK_RET_COL,) if RANK_RET_POS else ()",
+  "tests": [
+   "tests.test_ret_lean"
+  ]
+ }
+]

@@ -650,20 +650,30 @@ def fit_a4(I, s, w, base="L2"):
 
 
 def fit_r3m(I, s, w, lam=3.0):
-    """R3m: points on the weekly rank alone (ranks/harness.rank_member), rows with a weekly scrape."""
+    """R3m: points on the weekly rank alone (ranks/harness.rank_member), rows with a weekly scrape; plus the
+    position's extra inputs (blend_model.rank_extra: the matrix's legacy block), recorded as the member's "extra"."""
     import harness as H
     M = I.M
     Rr, cols = I.ranks()
     esh = M.pos == "RB"
     X = H.r3_basis(Rr, cols, M.pos, esh)
+    extra = list(BM.rank_extra(M.pos))
+    if extra:
+        leg = list(M.legacy)
+        X = np.column_stack([X] + [M.L[:, leg.index(c)].astype(np.float64) for c in extra])
     has = ~np.isnan(X[:, 0])
     tr = M.before(s, w) & has
     wt = E.norm_w(D.ramp_weights(M.season[tr], M.week[tr], s))
     P = E.Prep(X[tr], wt)
     b, beta = E.lad(P.Z, M.y[tr], wt, [lam], E.ridge(P.Z, M.y[tr], wt, [4.0 * lam]))[0]
-    names = ["ecr_wk_l"] + [f"ecr_wk_l>{k:.17g}" for k in H.KNOTS] + ["ecr_wk_na"] + (["om_rb_esh"] if esh else [])
-    return {"kind": "rank", "b": float(b), "clip": E.CLIP, "knots": [float(k) for k in H.KNOTS], "esh": esh,
-            "cols": _prep_cols(names, P, beta), "fit": {"rows": int(tr.sum()), "fit_week": w, "params": {"lam": lam}}}
+    names = ["ecr_wk_l"] + [f"ecr_wk_l>{k:.17g}" for k in H.KNOTS] + ["ecr_wk_na"] + (["om_rb_esh"] if esh else []) + extra
+    if not np.all(P.keep):       # the scorer pairs the basis with the kept columns in order
+        raise RuntimeError(f"{M.pos} rank member: a zero-variance input ({[n for n, k in zip(names, P.keep) if not k]})")
+    out = {"kind": "rank", "b": float(b), "clip": E.CLIP, "knots": [float(k) for k in H.KNOTS], "esh": esh,
+           "cols": _prep_cols(names, P, beta), "fit": {"rows": int(tr.sum()), "fit_week": w, "params": {"lam": lam}}}
+    if extra:
+        out["extra"] = extra
+    return out
 
 
 def fit_champ(I, s, w):

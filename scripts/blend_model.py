@@ -106,6 +106,19 @@ NEUTRAL_GAME = "neutral_game"
 RANK_COLS = {"RB":["ecr_wk_l", "ecr_wk_na", "om_rb_esh"], "TE": ["ecr_wk_l", "ecr_wk_na"],
              "WR": ["ecr_wk_l", "ecr_wk_na"]}
 RECIPES = ("this_week", "later")
+# The rank member's extra inputs (reports/research_return_blend.md): experts rank receivers, not returners, so the
+# member on the rank alone is short on return men (and its learned weight fell from 0.47 to 0.17 once the new kickoff
+# made returns worth more). At a RANK_RET_POS position train_blend.fit_r3m adds the Base model's return points a game
+# (om_ret, earlier games only) to the member's inputs and records it as the member's "extra"; the scorer reads a
+# member's own "extra" (rank_basis), so an export without it scores exactly as before, and a Blend whose rank member
+# reads the returns serves no return lean (Blend.rank_reads_returns). The walk-forward tag records it (input_tag).
+RANK_RET_POS = ()            # off; on = ("WR",), after the walk-forward file's R3m and R3 are rebuilt with it
+RANK_RET_COL = "om_ret"
+
+
+def rank_extra(pos):
+    """The extra inputs train_blend.fit_r3m gives the position's rank member, in order."""
+    return (RANK_RET_COL,) if pos in RANK_RET_POS else ()
 SCRAPE_AGE = "ecr_wk_age"    # own_model.ECR_AGE (a test pins them equal): what a freshness rule reads (add_ranks)
 ROOT = Path(__file__).resolve().parent.parent
 MODELS = ROOT / "data" / "models"
@@ -163,7 +176,14 @@ def input_tag(pos):
     """The walk-forward tag of the position's current input design: the extra inputs, L2's penalty multipliers and
     the champion's field version (own_model.FIELDS_VERSION). rebuild tools write it on the file, `extend` on every
     week it adds."""
-    return {"extra": list(INPUT_EXTRA.get(pos, ())), "l2_penalty": l2_penalty_of(pos), "fields": champion_fields()}
+    tag = {"extra": list(INPUT_EXTRA.get(pos, ())), "l2_penalty": l2_penalty_of(pos), "fields": champion_fields()}
+    if rank_extra(pos):          # recorded only when on, so a tag written with it off is exactly the earlier one
+        tag["rank_extra"] = list(rank_extra(pos))
+    return tag
+
+
+def _tag_rank_extra(tag):
+    return list((tag or {}).get("rank_extra") or ())
 
 
 def _tag_fields(tag):
@@ -196,6 +216,16 @@ def wf_input_problem(st, pos):
     if _tag_fields(tag) != fv:
         return (f"fitted on the champion's fields version {_tag_fields(tag)} (its om_* columns and walk-forward "
                 f"numbers), own_model is now at {fv}")
+    rx = list(rank_extra(pos))
+    if _tag_rank_extra(tag) != rx:
+        return (f"its rank member was fitted with the extra inputs {_tag_rank_extra(tag)}, {pos}'s now reads {rx} "
+                f"(rebuild R3m and R3: scripts/dev/wrrank/backfill.py --replace)")
+    bad = sorted((k for k, e in ((st or {}).get("weeks") or {}).items()
+                  if _tag_rank_extra((e or {}).get("inputs")) != rx),
+                 key=lambda k: tuple(int(x) for x in k.split("|")))
+    if bad:
+        return (f"{len(bad)} week(s) hold a rank member fitted with other extra inputs than {pos}'s {rx}: "
+                f"{', '.join(bad[:6])}{' ...' if len(bad) > 6 else ''}")
     bad = sorted((k for k, e in ((st or {}).get("weeks") or {}).items()
                   if list(((e or {}).get("inputs") or {}).get("extra", ())) != want),
                  key=lambda k: tuple(int(x) for x in k.split("|")))
@@ -593,13 +623,16 @@ def score_credibility(m, x, pid, base):
 
 
 def rank_basis(m, row):
-    """[log rank, the spline's hinges, not ranked, (backfield share)] or None with no usable weekly scrape."""
+    """[log rank, the spline's hinges, not ranked, (backfield share), (the member's own extra inputs)] or None with
+    no usable weekly scrape."""
     lr = _num(row.get("ecr_wk_l"))
     if lr is None:
         return None
     b = [lr] + [max(lr - k, 0.0) for k in m["knots"]] + [_num(row.get("ecr_wk_na"))]
     if m.get("esh"):
         b.append(_num(row.get("om_rb_esh")))
+    for c in m.get("extra") or ():
+        b.append(_num(row.get(c)))
     return b
 
 
@@ -770,13 +803,14 @@ def ret_lean_weight(row, pos):
     return RET_LEAN_W * min(v / RET_LEAN_FULL, 1.0)
 
 
-def lean_weight_for(implied, pos, row=None):
+def lean_weight_for(implied, pos, row=None, ret=True):
     """The served lean weight: the line lean, raised to QB_LEAN_W on a QB-change row at QB_LEAN_POS and to the
-    return lean's weight at RET_LEAN_POS (row None: the line lean only, as on next week's and neutral games)."""
+    return lean's weight at RET_LEAN_POS (row None: the line lean only, as on next week's and neutral games).
+    ret False: no return lean (a Blend whose rank member reads the return history itself)."""
     w = lean_weight(implied, pos)
     if row is not None and pos in QB_LEAN_POS and qb_change(row):
         w = max(w, QB_LEAN_W)
-    if row is not None and RET_LEAN_POS:
+    if ret and row is not None and RET_LEAN_POS:
         w = max(w, ret_lean_weight(row, pos))
     return w
 
@@ -852,6 +886,12 @@ class Blend:
                 raise ExportMismatch(f"unknown member kind {k!r}")
         return out, cm
 
+    def rank_reads_returns(self):
+        """True when this export's rank member has the return history among its inputs (RANK_RET_COL in its
+        "extra"): the return lean, the patch for a rank member that lacks it, is then not served."""
+        m = (getattr(self, "members", None) or {}).get(RANK_SERIES[0]) or {}
+        return RANK_RET_COL in (m.get("extra") or ())
+
     def _recipe(self, name, members, row, ranked_rule=None):
         r = self.recipes[name]
         if "kind" in r:
@@ -871,7 +911,7 @@ class Blend:
         lean, as on a neutral game); "median_raw"/"mean_raw" are the numbers before it. qb_row: this week's row (its
         QB_LEAN_COLS) for the QB-change lean (lean_weight_for); None: the line lean only."""
         gap = None if cm is None or mem.get("champ") is None else cm - mem["champ"]
-        w = lean_weight_for(implied, self.pos, qb_row)
+        w = lean_weight_for(implied, self.pos, qb_row, ret=not self.rank_reads_returns())
         out = {"members": mem, "champ_mean": cm, "lean": w}
         for name in RECIPES:
             spec, which, v = self._recipe(name, mem, row, ranked_rule)
