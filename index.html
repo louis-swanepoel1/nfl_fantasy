@@ -438,6 +438,10 @@ details.sg:not([open]) > summary b { display: -webkit-box; -webkit-box-orient: v
 .more-adds { display: none; }
 details[open] + .more-adds { display: block; }
 .more-adds > details.row:first-child { border-top: 1px solid var(--line); }
+.wkstrip { display: flex; gap: 2px; margin-top: 4px; height: 10px; }
+.wkstrip i { flex: 0 0 14px; height: 10px; border-radius: 2px; background: var(--line); }
+.wkstrip i.on { background: var(--good); }
+.tldr { margin: 0 0 var(--s2); font-weight: 600; font-size: var(--fs-s); line-height: 1.4; }
 .addbox { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
 .addbox b { font-size: var(--fs-l); line-height: 1.15; }
 .addbox small { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
@@ -2071,10 +2075,7 @@ function impLine(imp, bid, inWhy, gone) {
   if (!imp || !imp.class) return range ? `<div class="meta">${range[0].toUpperCase() + range.slice(1)}</div>` : "";
   // His game has kicked off (Best adds, BACKLOG §6 P1): not "Starts now", and not this week among his start weeks.
   const [lab, tone] = gone && imp.class === "starter now" ? ["Kicked off", "warn"] : IMP_LABEL[imp.class] || [imp.class, ""];
-  const sw = (imp.start_weeks || []).filter(w => !(gone && isNum(BOARD_WEEK) && w <= BOARD_WEEK));
-  const weeks = sw.length ? `starts W${sw.join(", W")}` : "";
-  const parts = (inWhy ? [] : [`Worth ${money(imp.value_dollars)}`, isNum(imp.market_likely) ? `market ~${money(imp.market_likely)}` : "", weeks])
-    .concat([isNum(imp.pts_over_lineup) ? `${plus(imp.pts_over_lineup)} pts over your lineup` : "", range]).filter(Boolean);
+  const parts = [`Worth ${money(imp.value_dollars)}`, isNum(imp.market_likely) ? `market ~${money(imp.market_likely)}` : "", range].filter(Boolean);
   const chips = chip(esc(lab), tone) + (imp.need ? chip("Fills an empty spot", "warn") : "");   // the class is a mark, always
   return `${chips ? `<div class="chips">${chips}</div>` : ""}${parts.length ? `<div class="meta">${parts.join(" · ").replace(/^./, c => c.toUpperCase())}</div>` : ""}`;
 }
@@ -2105,11 +2106,24 @@ function spark(vals) {
 // the first time he qualifies this season, with this league's price to win. Only when there is a row; at the top of
 // Best adds. One line why and the bid; tap for the measured rate and the risk. Each number once.
 const GO_FOR_IT_SHOWN = 3;
+// The weeks he'd be in my best lineup (the importance block's start_weeks, from the build), one block a week from this
+// week to 17: green when he starts for me. A week whose game has kicked off isn't this week's. No block, no strip.
+const lastOf = nm => String(nm || "").replace(/\s+(Jr\.?|Sr\.?|II|III|IV)$/i, "").trim().split(/\s+/).pop();
+function startWeeks(imp, gone) {
+  return ((imp && imp.start_weeks) || []).filter(isNum).filter(k => !(gone && isNum(BOARD_WEEK) && k <= BOARD_WEEK));
+}
+function weekStrip(imp, gone) {
+  if (!imp || !Array.isArray(imp.start_weeks) || !isNum(BOARD_WEEK)) return "";
+  const on = new Set(startWeeks(imp, gone)), first = gone ? BOARD_WEEK + 1 : BOARD_WEEK, cells = [];
+  for (let k = first; k <= 17; k++) cells.push(`<i class="${on.has(k) ? "on" : ""}" title="W${k}${on.has(k) ? " · starts for you" : ""}"></i>`);
+  return cells.length ? `<span class="wkstrip" role="img" aria-label="${on.size ? "Starts for you W" + [...on].join(", W") : "Starts for you in no week"}">${cells.join("")}</span>` : "";
+}
 function goForItBand(w) {
   const G = (w.go_for_it || []).filter(x => x && x.name);
   if (!G.length) return "";
   note("Go for it", "Go for it: a free agent our model would start in this league this week (his number ranks inside the starters at his position, counted from this league's lineup and number of teams), the first week he does it this season. Across 2021–26 these players held a starter's workload in 3 of their next 4 games about 57% of the time, against 8% for free agents in general; about 4 in 10 lost the role within a month, and about 1 in 5 became a season-long starter. The bid is this league's price to win: the 75th percentile of what past claims like this went for here (the 90th if several teams will chase), worked out again on every build from the league's claim history and capped at your FAAB. Your bid only rises to it when he would start for you now; FAAB is worth nothing after the season. A rookie gets the Higher ceiling mark and sits first: rookies flagged like this scored like a top starter for the rest of the season about a third of the time, against about one in eight for the others, so his bid is the 90th percentile. That is suggestive, not proven. A back taking over from a starter on a reserve list shows the most this league has paid for one like him; those backs have rarely kept scoring. All in shows what this league's biggest claims have returned and the FAAB you have left; it never suggests an amount: how much is your call.");
   const free = x => x.free && !koGone(x.kickoff_utc);
+  const impOf = x => ((w.targets || []).find(t => t && String(t.player_id) === String(x.player_id)) || {}).importance;
   const bidWords = x => x.free && !free(x) ? "Claim at the next run" : (x.bid_text || "");
   // The rank's words name the week once his game this week kicks off (owner, 14 Dec 2026: a played game is never
   // "this week"): the build says so for a game before it (why); the page's clock for one after it (why_after).
@@ -2118,7 +2132,7 @@ function goForItBand(w) {
   const allIn = a => a && a.record ? `<details class="allin"><summary>All in?</summary><div class="allbody"><p>${esc(a.record)}</p><p>${esc(a.faab || "")}</p><p class="meta">${esc(a.call || "")}</p></div></details>` : "";
   const row = x => `<details class="gbrow${x.rookie ? " rookie" : ""}" data-pid="${esc(x.player_id)}"><summary>
       <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span> ${posTag(x.pos)}${x.mark ? chip(esc(x.mark), "good gbmark") : ""}</span>
-        <span class="gbwhy">${esc(goWhy(x))}</span><span class="gbid">${esc(bidWords(x))}</span></span>
+        <span class="gbwhy">${esc(goWhy(x))}</span><span class="gbid">${esc(bidWords(x))}</span>${weekStrip(impOf(x), x.free && !free(x))}</span>
       <span class="pts"><span class="chev"></span></span></summary>
       <div class="gbody">${x.upside ? `<p class="upside"><b>${esc(x.mark || "")}:</b> ${esc(x.upside)}</p>` : ""}<p>${esc(x.rate || "")}</p><p>${esc(x.risk || "")}</p>${x.heir ? `<p class="heir">${esc(x.heir)}</p>` : ""}${x.basis ? `<p class="meta">${esc(x.basis)}</p>` : ""}${x.drop && isNum(x.bid) ? `<p class="meta">Pair it with dropping ${esc(x.drop)}.</p>` : ""}${allIn(x.all_in)}</div></details>`;
   const top = G.slice(0, GO_FOR_IT_SHOWN), rest = G.slice(GO_FOR_IT_SHOWN);
@@ -2173,19 +2187,26 @@ function addsCard(w) {
     const wkDoubt = x.in_doubt !== undefined ? x.in_doubt === true
       : inDoubt({ injury: x.injury ? { status: x.injury } : null, p_play: x.this_week_p_play, kickoff_utc: x.kickoff_utc });
     const played = r.gone || x.this_week_played === true;     // the build's clock or the viewer's
+    // One line first (owner, 16 Dec): why add · the weeks he plays for me · the bid. What it says isn't said again below.
+    const imp = x.importance, sws = startWeeks(imp, r.gone);
+    const over = ((imp && imp.replaces_now) || []).map(lastOf).slice(0, 2).join(" and ");
+    const bidTxt = goForItHere(x) ? "Go for it" : r.run === "free now" && !(r.bid > 0) ? "Free" : `Bid ${money(r.bid ?? 0)}`;
+    const tldr = `<p class="tldr">${esc([over ? "Over " + over : (imp && IMP_LABEL[imp.class] ? IMP_LABEL[imp.class][0] : ""), sws.length ? "starts W" + sws.join(", W") : "", bidTxt].filter(Boolean).join(" · "))}</p>`;
+    const whyIsMarks = !!(imp && d.why && d.why === imp.why);
     const tiles = [played ? ["–", "Kicked off"] : [n1(wkDoubt && isNum(x.this_week_healthy) ? x.this_week_healthy : x.this_week) + (wkDoubt ? AST : ""), "This week"], [n1(x.ros), "Rest of season/wk"]].concat(r.kdef ? [] : [[n1(x.playoff_avg), "Playoff avg"]].concat(x.pos === "QB" ? [] : [[pct(x.share_l4), "Target share L4"]]));
     return `<details class="row rank" data-pid="${esc(r.id)}"><summary><span class="rk">${i + 1}</span>
         <span class="who"><span class="nm"><span class="n">${esc(r.name)}</span>${x.injury ? chip(esc(x.injury), "warn") : ""}${x.replacement ? chip("Injury fill-in", "warn") : ""}${retChip(x)}${keepChip(x.keeper)}</span>
-          <span class="meta">${esc(r.pos)} ${esc(r.team || "")} · <b style="color:var(--good)">${plus(r.gain)}${r.unit}</b> · ${esc(r.run)}</span></span>
+          <span class="meta">${esc(r.pos)} ${esc(r.team || "")} · <b style="color:var(--good)">${plus(r.gain)}${r.unit}</b> · ${esc(r.run)}</span>${weekStrip(x.importance, r.gone)}</span>
         <span class="addbox"><b>${goForItHere(x) ? "Go for it" : r.run === "free now" && !(r.bid > 0) ? "Free" : money(r.bid ?? 0)}</b><small>${esc(d.label)}</small></span></summary>
       <div class="rowbody">
+        ${tldr}
         <div class="decide"><span class="verdict ${d.cls}">${esc(d.label)}</span>${r.step ? chip(`In your moves #${esc(r.step.order)}`, "acc") : ""}</div>
         ${strip ? `<p class="legend">Opponents · rank vs his position, ${schedKey()}</p>${strip}` : ""}
         <ul class="droplist">${drops.join("") || `<li><span>No drop needed</span><span></span></li>`}</ul>
-        ${d.why ? `<div class="meta">${esc(d.why)}</div>` : ""}
+        ${d.why && !whyIsMarks ? `<div class="meta">${esc(d.why)}</div>` : ""}
         <div class="tiles${tiles.length === 2 ? " t2" : ""}">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
         ${wkDoubt && !played ? `<div class="meta astx">${astWords(isNum(x.this_week_p_play) ? x.this_week_p_play : x.injury, isNum(x.this_week_healthy) ? x.this_week_healthy : null)}</div>` : ""}
-        ${impLine(x.importance, x.bid, !!(x.importance && d.why && d.why === x.importance.why), r.gone)}
+        ${impLine(x.importance, x.bid, false, r.gone)}
         ${keepLine(x.keeper)}
         ${x.bye || (x.playoff_opps || []).length ? `<div class="meta">Bye ${x.bye ? "W" + esc(x.bye) : "taken"}${strip ? "" : ` · playoffs ${(x.playoff_opps || []).map(o => `W${esc(o.week)} ${esc(o.opp ?? "BYE")}`).join(", ")}`}</div>` : ""}
         ${retLine(x)}
