@@ -385,6 +385,12 @@ def main() -> None:
     others = others if LB.rosters_of(inputs) else 0.0
     # 1. The owner's board, first and complete (owner, 30 Nov). With other teams to follow, the
     #    league odds simulation also keeps every team's swing (same draws, same owner numbers).
+    if not args.replay:     # team usage: one shared file, data/usage.json (scripts/team_usage.py); a failure only warns
+        import team_usage
+        out.parent.mkdir(parents=True, exist_ok=True)
+        w = team_usage.write(inputs, out.parent / "usage.json")
+        if w:
+            inputs.warnings.append(w)
     base_warnings = list(inputs.warnings)
     inputs.all_teams = others > 0
     ctx = Ctx(inputs)
