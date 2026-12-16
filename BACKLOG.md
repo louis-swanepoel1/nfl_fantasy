@@ -118,6 +118,13 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Healthy numbers: a healthy player reads only his fully healthy games (owner, 16 Dec 2026)
+- **Owner:** "Yes, start and implement the mcckonkey case. All players should be based on healthy numbers. If they're playing hurt, when they also did that can be taken into account. But fully healthy people should only use those values."
+- **Today:** usage reads every game he played at a normal snap load (`model.player_games`: 20%+ snaps, a game he left hurt dropped); a game played while listed on the injury report counts like any other.
+- **Built, off (branch `claude/healthy-share`, `reports/research_healthy_share.md`):** `scripts/healthy_share.py`, switch `data/healthy_switch.json` (RB, WR, TE all off). A player not listed hurt this week reads his fully healthy games in `model.role` (shares, window) and in the Base model's usage (`own_model.History.features`); listed now reads every game.
+- **Tested (rolling origin 2021-26, Base model, registered primary):** fails the sound path at every position: RB -0.03% (z -0.7; targeted rows z -1.4), WR -0.11% (z -2.8), TE -0.07% (z -1.5; 2026 z -2.0). McConkey's own number falls with it: his best 2026 games (Weeks 10 and 11) were played while listed Questionable.
+- [ ] **What would incorporate it:** a label that separates "limited by the injury" from "listed and fine". The report's listing does not: most listed games are full games. Candidates, each a registered test: the body part with a measured dip (RB knee/ankle/foot, usage -10%), a listed game that was also a low-snap game, or the hurt games' own rate for a player listed now (the diagnostic in the report). Switching a position on needs `FIELDS_VERSION` 17, `data/training` repacked and the Blend's stores rebuilt and retrained first.
+
 ### Keeper deadline (owner, 13 Dec 2026)
 - **Owner:** "Keeper deadline is normally about a month before we draft. I will only be able to give you the keeper deadline and draft day in the off season."
 - [ ] Ask for the keeper deadline and draft day when the league is renewed for 2027; build the season rollover and Get a pick reopening before then (January), so they're ready a month ahead of the draft.
