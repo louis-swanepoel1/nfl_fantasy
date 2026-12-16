@@ -1222,6 +1222,25 @@ def later_if_plays(v: float, pb: float) -> float:
     return v / pb if pb >= PLAYS_P else 0.0
 
 
+def playoff_goal_weeks(p_po) -> bool:
+    """True in the playoff weeks, when my_playoff_prob gives each week's share from the brackets
+    (stakes.bracket_week_shares): waivers then weigh every week by bid_value.week_weights on those
+    shares, the one weight (owner, 16 Dec 2026: "This week is the most important")."""
+    return isinstance(p_po, dict)
+
+
+def goal_avg(weekly: dict, first: int, wts: dict) -> float:
+    """Points a weighted week from `first` on the playoff weights (bid_value.week_weights on the
+    brackets' shares): sum(weight x points) / sum(weight); a bye counts 0, a dead week (weight 0,
+    a bye, a place game, a season over) not at all. 0 when no week from `first` counts: a switch or
+    an add that only helps in weeks I'm unlikely to play a game that matters is worth that little."""
+    ws = [(w, float(v)) for w, v in wk_items(wts) if w >= first and v and v > 0]
+    n = sum(v for _, v in ws)
+    if n <= 0:
+        return 0.0
+    return round(sum(v * float(wk_get(weekly, w) or 0.0) for w, v in ws) / n, 2)
+
+
 class DropCost:
     """The one method for what dropping one of my players costs (owner, 4 Dec 2026: "Drop Warren is
     still a suggestion in waivers. This is wrong ... He is the TE to play for me rest of season"):
@@ -1249,8 +1268,12 @@ class DropCost:
 
     def __init__(self, slots, cards: list[dict], wk: int, floors: dict | None = None,
                  this_week: dict | None = None, locked=(), keeper: dict | None = None,
-                 weights: dict | None = None):
+                 weights: dict | None = None, playoff: bool = False):
         self.slots = list(slots)
+        # playoff: a playoff week (the brackets' shares, playoff_goal_weeks). A drop made before his
+        # game costs this week too, at its full weight, and this week's starter is no bench drop:
+        # this week is the one that counts most (owner, 16 Dec 2026, on McConkey). Needs this_week.
+        self.playoff = bool(playoff) and this_week is not None
         self.keeper = dict(keeper or {})      # {id: keeper_loss}: a drop row's own keeper_loss wins
         self.wk = wk
         self.weeks = [w for w in range(wk + 1, LAST_REG_WEEK + 1)]
@@ -1300,7 +1323,16 @@ class DropCost:
     def starts(self, pid) -> list[int]:
         """Weeks after this one the best lineup misses him by MIN_GAIN or more: a player a hair over the
         waiver floor in one week (a spare K over the 4th free-agent K by 0.4) still counts as bench."""
-        return [w for w in self.weeks if pid in self.lineups[w] and self.base[w] - self._best(w, pid)[0] >= MIN_GAIN]
+        # A playoff week: this week's starter counts whatever the margin (owner, 16 Dec 2026, on
+        # McConkey: a starter in the week that matters most is no drop, even with his sub close behind).
+        now_ = [self.wk] if self.playoff_starter(pid) else []
+        return now_ + [w for w in self.weeks if pid in self.lineups[w] and self.base[w] - self._best(w, pid)[0] >= MIN_GAIN]
+
+    def playoff_starter(self, pid) -> bool:
+        """In a playoff week (playoff=True) whose game counts (weight above 0: not a bracket bye, a
+        place game, out or a season over), he is in this week's best lineup and hasn't kicked off."""
+        return (self.playoff and self.wt.get(self.wk, 0.0) > 0 and pid not in self.locked
+                and pid in self.lineups.get(self.wk, set()))
 
     def loss(self, pid, add=None, now: bool = False) -> float:
         """Weighted lineup points lost without him (net of `add`, a pickup): the weeks after this
@@ -1312,11 +1344,14 @@ class DropCost:
         if add is not None:
             aw = (add[0], {w: v for w, v in wk_items(add[1]) if v is not None})
         out = 0.0
-        for w in (self.all_weeks if now else self.weeks):
+        for w in (self.all_weeks if (now or self.playoff) else self.weeks):
             gone = None if (w == self.wk and pid in self.locked) else pid
-            if gone not in self.lineups[w] and (aw is None or not aw[1].get(w)):
+            # In a playoff week the drop costs this week even when the pickup can't play it (now
+            # False): he comes in only from next week.
+            aw_ = aw if (w != self.wk or now or aw is None) else (aw[0], {k: v for k, v in aw[1].items() if k != w})
+            if gone not in self.lineups[w] and (aw_ is None or not aw_[1].get(w)):
                 continue        # he doesn't start that week and nobody comes in: no change
-            out += self.wt[w] * (self.base[w] - self._best(w, gone, aw)[0])
+            out += self.wt[w] * (self.base[w] - self._best(w, gone, aw_)[0])
         out = round(out, 2)
         if add is None:
             self._loss[ck] = out
@@ -1344,7 +1379,8 @@ class DropCost:
         pid = d.get("player_id", d.get("id"))
         ros = d.get("ros")
         ros = ros.get("value") if isinstance(ros, dict) else ros
-        return (self.loss(pid, add, now) + self.kl(d), bool(d.get("starter")), ros or 0.0,
+        # A playoff week: this week's starters are the last drops (playoff_starter), whatever the sums.
+        return (self.playoff_starter(pid), self.loss(pid, add, now) + self.kl(d), bool(d.get("starter")), ros or 0.0,
                 d.get("name") or "")
 
     def best_drop(self, drops: list[dict], add=None, now: bool = False) -> dict | None:
@@ -1410,7 +1446,8 @@ def starters_note(starting: list[dict], cap: int = 80) -> str:
     return out if len(out) <= cap else ": " + parts[0][:cap - 2]
 
 
-def drop_candidates_by_cost(drop_all: list[dict], wk: int, n: int = 3, weights: dict | None = None) -> list[dict]:
+def drop_candidates_by_cost(drop_all: list[dict], wk: int, n: int = 3, weights: dict | None = None,
+                            playoff: bool = False) -> list[dict]:
     """The first n drop candidates, cheapest first on lineup_cost (DropCost: the points the best
     lineup loses without him in the weeks after this one, on DropCost's week weights (`weights`,
     bid_value.week_weights: Weeks 15-17 at 1.5x my playoff chance), plus keeper value);
@@ -1421,11 +1458,13 @@ def drop_candidates_by_cost(drop_all: list[dict], wk: int, n: int = 3, weights: 
     (owner, 4 Dec 2026: Warren); a pickup can still take his place as a target's drop, which that row
     shows. drop_all's own order is left as it is (the plan reads it)."""
     wts = weights if weights is not None else bid_value.week_weights(wk, 1.0)
-    weeks = sum(wts.get(w, 0.0) for w in range(wk + 1, LAST_REG_WEEK + 1))
+    # playoff (DropCost playoff=True): this week is in the cost, so it is in the weeks too.
+    first = wk if playoff else wk + 1
+    weeks = sum(wts.get(w, 0.0) for w in range(first, LAST_REG_WEEK + 1))
     for d in drop_all:
         c = d.get("lineup_cost")
         d["cost_wk"] = round(c / weeks, 2) if c is not None and weeks > 0 else None
-        d["cost_from"] = wk + 1 if weeks > 0 else None
+        d["cost_from"] = first if weeks > 0 else None
     key = lambda d: (d.get("lineup_cost") is None, d.get("lineup_cost") or 0.0, bool(d.get("starter")),
                      d.get("ros") or 0.0, d.get("name") or "")
     return sorted((d for d in drop_all if not d.get("start_weeks")), key=key)[:n]
@@ -1871,9 +1910,12 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                       "gain_ros": round(pivot["ros"] - my_piv, 2), "fallback_of": None,
                       "from_week": frm, "this_week_only": False,
                       "run_utc": wait and wait["run_utc"], "run_sast": wait and wait["run_sast"],
-                      "why": f"Rest of season {pivot['ros']:.1f} a week vs {my_piv:.1f} for {mine.get('name')}"
+                      "why": (f"In the games that count {pivot['ros']:.1f} a week vs {my_piv:.1f} for {mine.get('name')}"
+                              if kd.get("goal_weeks") else
+                              f"Rest of season {pivot['ros']:.1f} a week vs {my_piv:.1f} for {mine.get('name')}")
                              + (f" from Week {frm}" if later and frm else "")
-                             + f" (playoffs {pivot['playoff_avg']} vs {mine.get('playoff_avg')}). "
+                             + ("" if kd.get("goal_weeks") else
+                                f" (playoffs {pivot['playoff_avg']} vs {mine.get('playoff_avg')})") + ". "
                              + (f"The bid beats every contested {pos} claim this season (those went for "
                                 f"${cont.get('median')}–${cont.get('max')}; uncontested ones ${uncont})."
                                 if bid >= want else
@@ -1913,7 +1955,9 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
     # enough, or too little over a switch claimed above it. The card and the suggestions read it, so no
     # stream is ever advised that the plan doesn't hold (suggestions.waivers_kdef).
     stream_off = None
-    if st:
+    # The stream is the switch's own player (claimed above): the switch already starts him this week,
+    # so there's no stream to make or refuse (owner, 16 Dec 2026: "No stream of Chiefs ... over Chiefs").
+    if st and not (pivot and pivot["player_id"] == st["player_id"]):
         who = next((c["name"] for c in kd.get("stream", []) if c["player_id"] == st["player_id"]), "the stream")
         reason = None
         if best_gain < STREAM_GAIN:
@@ -1981,7 +2025,8 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                           "if": f"If no stream claim wins, add him after the run ({run_sast}) before his game"})
         if len(steps) > n0:
             used_drops.add(stream_drop["player_id"])
-    if st and not stream_off and not any(x.get("this_week_only") or (x["kind"] == "now" and x["drop"]["id"] != mine.get("id"))
+    if st and not stream_off and not (pivot and pivot["player_id"] == st["player_id"]) \
+            and not any(x.get("this_week_only") or (x["kind"] == "now" and x["drop"]["id"] != mine.get("id"))
                                          for x in steps):
         who = next((c["name"] for c in kd.get("stream", []) if c["player_id"] == st["player_id"]), "the stream")
         stream_off = {"player_id": st["player_id"], "name": who,
@@ -2260,6 +2305,8 @@ def kdef_advice_from_plan(out: dict) -> None:
         for a in kd.get("advice") or []:
             pid, name = a.get("player_id"), names.get(a.get("player_id"), "")
             step = next((x for x in mine_steps if x["add"]["id"] == pid and x is not switch), None)
+            if a.get("kind") == "stream" and switch and switch["add"]["id"] == pid:
+                continue        # the switch claims him and starts him this week: one move, one line
             if a.get("kind") == "stream" and step:
                 ref = (f"{switch['add']['name']} (the switch above)" if switch and switch.get("this_week") is not None
                        else mine_name + (" (on bye)" if mine.get("bye") else ""))
@@ -2848,6 +2895,9 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     wts = bid_value.week_weights(wk, p_po)
     # Playoff weeks that decide no goal (weight 0 from the brackets): a gain then keeps no move.
     dead_wks = {w for w, v in wts.items() if v <= 0} if isinstance(p_po, dict) else set()
+    # Playoff weeks (the brackets' shares): every rest of season, switch and drop reads the weeks
+    # that count (goal_avg, DropCost playoff=True), this week first (owner, 16 Dec 2026).
+    goal_weeks = playoff_goal_weeks(p_po)
 
     def weighted(g: dict) -> float:
         return sum(wts.get(w, 0.0) * v for w, v in wk_items(g))
@@ -2913,8 +2963,12 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             return None
 
     def from_week(r: dict, first: int) -> float:
-        """Rest of season counted from `first` (a spare K/DEF: what he adds over the kept one)."""
+        """Rest of season counted from `first` (a spare K/DEF: what he adds over the kept one).
+        In the playoff weeks the weeks that count (goal_avg on wts, the brackets' goal weights):
+        a later week only by the chance my game then decides a goal (owner, 16 Dec 2026)."""
         wkly = r.get("weekly_over_kept") or r.get("weekly")
+        if goal_weeks and wkly:
+            return goal_avg(wkly, max(first, wk), wts)
         if first <= wk or not wkly:
             return r["value"]
         later = {w: v for w, v in wk_items(wkly) if w >= first}
@@ -3022,7 +3076,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     this_vals = {p["id"]: lineup_entry(p, wk, {})["weekly"].get(wk) for p in wplayers}
     locked_ids = {p["id"] for p in players if kicked_off(ctx, p.get("team"), wk, now)}
     dcost = DropCost(slots, priced, wk, floors, this_vals, locked_ids,
-                     {p["id"]: keeper_loss(kc, p["id"]) for p in drops + qb_drops}, wts)
+                     {p["id"]: keeper_loss(kc, p["id"]) for p in drops + qb_drops}, wts, playoff=goal_weeks)
     drops.sort(key=lambda p: dcost.key({**p, "starter": p["id"] in lineup_ids}))
     rank_ = {p["id"]: i for i, p in enumerate(drops)}
     drops_any = [p for p in drops if qb_spare(p)]      # a non-QB add's drops (R3), DropCost's order
@@ -3285,7 +3339,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                                    **counting_from(ctx, mine_p.get("team"), wk, now, (mine_ros or {}).get("weekly")),
                                    "game_utc": iso(my_ko) if my_ko else None,
                                    "game_over_utc": iso(my_ko + GAME_LENGTH) if my_ko else None},
-               "stream": stream, "pivot": pivot, "advice": []}
+               "stream": stream, "pivot": pivot, "advice": [], **({"goal_weeks": True} if goal_weeks else {})}
         if stream and stream[0]["this_week"] - my_this >= STREAM_GAIN:
             c = stream[0]
             out["advice"].append({"kind": "stream", "player_id": c["player_id"],
@@ -3295,7 +3349,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             c = pivot[0]
             frm = f" from Week {c['ros_from_week']}" if c["ros_from_week"] > wk else ""
             out["advice"].append({"kind": "pivot", "player_id": c["player_id"],
-                                  "text": f"Switch to {c['name']}: {c['ros']:.1f} vs {c['my_ros']:.1f} a week rest of season{frm}"})
+                                  "text": f"Switch to {c['name']}: {c['ros']:.1f} vs {c['my_ros']:.1f} a week "
+                                          + ("in the games that count" if goal_weeks else "rest of season") + frm})
         if not out["advice"]:
             out["advice"].append({"kind": "hold", "text": f"Keep {mine_p['name'] if mine_p else 'yours'}: "
                                                           f"no free agent is clearly better"})
@@ -3460,7 +3515,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # without him in the weeks after this one (DropCost; this week is the claim-now-or-wait call's),
     # playoff weeks 1.5x, plus keeper value. A player on bye this week who starts after it is no
     # cheaper for the bye (owner, 4 Dec 2026: Warren). The page shows the same number a week.
-    out["drop_candidates"] = drop_candidates_by_cost(drop_all, wk, weights=wts)
+    out["drop_candidates"] = drop_candidates_by_cost(drop_all, wk, weights=wts, playoff=goal_weeks)
     try:   # display (and one suggestion at most): never costs the plan
         out["keeper_stash"] = keeper_stash(
             ctx, inp, kc, out["drop_candidates"], dcost,
