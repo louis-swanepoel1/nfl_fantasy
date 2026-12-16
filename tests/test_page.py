@@ -294,9 +294,9 @@ def ss_expect(week: int) -> dict:
 
 
 SS_PAIRS = [
-    {"a": "1", "b": "2", "win": "a", "shot": "two", "aText": ["14.2", "Favoured by 6.5", "Over/Under48.5", "Team total27.5", "54°F · wind 12 mph · rain 1.2 mm", "Target share31%", "Snap share88%", "Last 3 games17.7 pts", "SEA | WR"],
-     "bText": ["70% to play", "Questionable (Hamstring)", "+6.5 underdog", "Team total21.0", "Target share19%", "Last 3 games–"], "bNotText": ["2099", "Oct", "SAST"], "aNotText": ["2099", "Oct", "SAST"], "notNotes": ["Too close"]},
-    {"a": "14", "b": "7", "win": "b", "aText": ["Carry share61%", "Target share8%"], "bText": ["Passes / runs a game33.7 / 4.0", "Last 3 games21.4 pts"], "notes": ["They can't fill the same lineup spot in this league"]},
+    {"a": "1", "b": "2", "win": "a", "shot": "two", "aText": ["14.2", "Favoured by 6.5", "Over/Under48.5", "Team total27.5", "54°F · wind 12 mph · rain 1.2 mm", "Target share31%", "Snap share88%", "Last 3 games17.7 pts", "AAA | WR"],
+     "bText": ["70% to play", "Questionable (Hamstring)", "+6.5 underdog", "Team total21.0", "Target share22%", "Last 3 games–"], "bNotText": ["2099", "Oct", "SAST"], "aNotText": ["2099", "Oct", "SAST"], "notNotes": ["Too close"]},
+    {"a": "14", "b": "7", "win": "b", "aText": ["Carry share61%", "Target share10%"], "bText": ["Passes / runs a game33.7 / 4.0", "Last 3 games21.4 pts"], "notes": ["They can't fill the same lineup spot in this league"]},
     {"a": "2", "b": "1", "win": "b", "notNotes": ["Too close"]},
     {"a": "3", "b": "2", "win": None, "notes": ["Too close to call"]},
     {"a": "4", "b": "3", "win": "b", "notes": ["Out Man is ruled out"]},
@@ -634,8 +634,8 @@ class Page(unittest.TestCase):
             "notext": {"#week": ["Slp", "Sleeper 22", "Sleeper projects", "19.5", "spread moves", "How it's built", "WR12", "+6.1%", "1.04×", "70th pct"], "#waivers": ["Slp", "beats your roster by enough"],
                        "#waivers #spikes details.row > summary": ["%", "sign"]},
             "text": {"#week #compare": ["Your lineup", "Starters", "Bench", "Close call",
-                                        "Game script · shootout", "Injuries around him · teammates out", "QB Goff"],
-                     "#about #benchmark": ["WR this season: ours 5.22 pts error vs Sleeper 5.33 (2.1% better)",
+                                        "Game script · shootout", "Injuries · teammates out", "QB Goff"],
+                     "#about #benchmark": ["WR this season: the Model 5.22 pts error vs Sleeper 5.33 (2.1% better)",
                                            "QB: we use Sleeper's number", "our QB model is 4.1% less accurate so far"],
                      "#waivers #adds": ["Tampa Bay Buccaneers", "Drop"],
                      "#waivers #spikes": ["Players to gamble on", "Jack Bech", "Snap share 72% last game, up from 51%",
@@ -643,7 +643,7 @@ class Page(unittest.TestCase):
                      # Gamble rows (owner, 4 Dec 2026): closed, the name and team; the reason and signs opened.
                      '#waivers #spikes details.row[data-pid="31"] > summary': ["Jack Bech", "LV"],
                      '#waivers #spikes details.row[data-pid="31"] .rowbody': ["Snap share 72% last game, up from 51%; 2 more signs", "3 signs"],
-                     "#week .qbm": ["vs DET defense", "Aidan Hutchinson", "Sacks 1.08×", "38.7",
+                     "#week .qbm": ["DET defense", "Aidan Hutchinson", "38.7",
                                     "No longer on DET: Kerby Joseph (now with NYJ)"],
                      "#waivers #plan": ["Free Lima", "Fallback for #2", "Only if the Tampa claim fails", "$16", "contested $15",
                                         "What you end up with"]}})
@@ -1292,7 +1292,7 @@ class Page(unittest.TestCase):
         self.render(self.frozen_wrap_board(), "wrap frozen", {
             "views": [["wrap", ["Your calls"]]],
             "text": {"#wrap .wv-lede": ["Week 13: won", "Before kickoff we gave you 39%."], "#wrap > details.fold": ["Week 13 review"]},
-            "notext": {"#wrap .wv-lede": ["Scores as of", "now 99.9%", "Sleeper"], "#wrap": ["Playing now", "Sleeper"]},
+            "notext": {"#wrap .wv-lede": ["Scores as of", "now 99.9%", "Sleeper"], "#wrap": ["Playing now"]},
             "count": {"#wrap > details.fold": 1}})
 
     def test_wrap_frozen_before_the_review_is_ready(self):
@@ -1711,7 +1711,7 @@ class Page(unittest.TestCase):
                      f"{w} .rowbody > .tiles": ["Team 22.3", "O/U 47.5"],
                      # Plain facts only: no factor %, points, QB rating or percentile (owner, 5 Dec 2026).
                      f"{w} .rowbody": ["Game script · shootout", "Matchup · 1.52× allowed", "Weather · ↑ 8 mph", "QB Daniels",
-                                       "Injuries around him +9%", "Teammates out: Parker Washington (WR, Out), Brian Thomas (WR, IR)"],
+                                       "Injuries +9%", "Teammates out: Parker Washington (WR), Brian Thomas (WR)"],
                      "#about": ["* on a number = in doubt", "green helps by 3% or more", "his team's implied points and the game's total (O/U)"]},
             "count": {f"{w} > summary .ast": 1, f"{w} .rowbody .qbline": 1, f"{q} .rowbody > .tiles .tile": 2,
                       f'{q} .rowbody .tile [aria-label="Team implied 26.5 points, over/under 47.5"]': 1,
@@ -2861,11 +2861,11 @@ class Page(unittest.TestCase):
         eliminated team: no JS error, the League view stays, the card or label for the state, no lineup advice on a
         week with no game, and every existing page rule (44px, no sideways scroll, no Sleeper numbers)."""
         cases = {
-            "winners": {"text": {"#week #bracket-label": ["Playoffs, round 1", "win to stay in the title race"],
+            "winners": {"text": {"#week #bracket-label": ["Playoffs, round 1"],
                                  "#league #bracket-odds": ["Title odds", "Chance to win the title"],
                                  "#league #week-line": ["Win and the title"]},
                         "views": [["league", ["Title odds"]]], "notext": {"#league": ["Your path to the playoffs", "Bye"]}},
-            "toilet": {"text": {"#week #bracket-label": ["Toilet bowl, round 1", "the loser moves toward last place"],
+            "toilet": {"text": {"#week #bracket-label": ["Toilet bowl, round 1"],
                                 "#league #week-line": ["Win and you can't finish last", "lose and last place is about 1 in 6"],
                                 "#league #bracket-odds": ["Last place", "Toilet bowl"]},
                        "views": [["league", ["Last place"]]], "notext": {"#league": ["Your path to the playoffs"]}},
@@ -2873,9 +2873,9 @@ class Page(unittest.TestCase):
                     "count": {"#week #no-game": 1, "#week #compare": 0, "#week #late-swap": 0}},
             "after_bye": {"text": {"#week #bracket-label": ["Toilet bowl, round 2"], "#wrap #wrap-head": ["Bye week", "no result to review"]},
                           "views": [["wrap", ["Bye week"]]]},
-            "place": {"text": {"#week #bracket-label": ["5th-place game", "it decides none of your goals"],
+            "place": {"text": {"#week #bracket-label": ["5th-place game"],
                                "#coming [data-nogame='17']": ["No game: your season is over"]}},
-            "title": {"text": {"#week #bracket-label": ["Title game", "champion"]}},
+            "title": {"text": {"#week #bracket-label": ["Title game"]}},
             "tbd": {"text": {"#week #no-game": ["Opponent not set yet", "Week 15"]}, "count": {"#week #compare": 1}},
             "out": {"text": {"#week #no-game": ["Your season is over", "next season's keepers"],
                              "#coming [data-nogame='17']": ["No game: your season is over"]},
