@@ -138,6 +138,75 @@ class Scorer(unittest.TestCase):
         self.assertEqual(BM.RANK_COLS["RB"], ["ecr_wk_l", "ecr_wk_na", "om_rb_esh"])
 
 
+class LevelShift(unittest.TestCase):
+    """The median shift by level (blend_model.LEVEL_SHIFT_POS, on at WR; reports/research_mcconkey_gap.md)."""
+    ROW = Scorer.ROW
+    TABLE = [[2.0, -0.4], [6.0, 0.0], [12.0, 0.8]]
+
+    def test_the_switch_is_on_at_wr_only(self):
+        self.assertEqual(BM.LEVEL_SHIFT_POS, ("WR",))
+
+    def test_table_bands_medians_and_the_rows_bar(self):
+        nums = [1.0] * 5 + [5.0] * 5 + [8.0] * 2 + [11.0] * 5
+        scored = [0.0, 0.5, 1.0, 1.5, 9.0] + [5.0, 5.5, 6.0, 6.5, 30.0] + [8.0, 8.0] + [11.0, 12.0, 13.0, 14.0, 40.0]
+        t = BM.level_shift_table(nums, scored, band_min=5)
+        self.assertEqual(t, [[1.0, 0.0], [5.0, 1.0], [11.0, 2.0]])        # medians, not means; the 2-row band left out
+        self.assertEqual(BM.level_shift_table(nums, scored, band_min=6), [])          # no band qualifies
+        self.assertEqual(BM.level_shift_table(nums[:5], scored[:5], band_min=5), [])  # one band is no table
+        self.assertEqual(BM.level_shift_table([None, 1.0], [1.0, None], band_min=1), [])
+
+    def test_a_table_that_would_reverse_the_order_is_refused(self):
+        nums = [5.0] * 5 + [8.0] * 5
+        ok = BM.level_shift_table(nums, [5.0] * 5 + [7.0] * 5, band_min=5)             # slope -1/3: kept
+        self.assertEqual(ok, [[5.0, 0.0], [8.0, -1.0]])
+        self.assertEqual(BM.level_shift_table(nums, [5.0] * 5 + [6.0] * 5, band_min=5), [])   # slope -2/3: refused
+        for a, b in zip(ok, ok[1:]):                                       # the shifted number never falls
+            self.assertGreater(b[0] + b[1], a[0] + a[1])
+
+    def test_interpolation_flat_ends_and_the_fallback(self):
+        t = self.TABLE
+        self.assertEqual(BM.level_shift(t, 0.0, 9.0), -0.4)
+        self.assertEqual(BM.level_shift(t, 2.0, 9.0), -0.4)
+        self.assertAlmostEqual(BM.level_shift(t, 4.0, 9.0), -0.2, places=12)
+        self.assertAlmostEqual(BM.level_shift(t, 9.0, 9.0), 0.4, places=12)
+        self.assertEqual(BM.level_shift(t, 30.0, 9.0), 0.8)
+        self.assertEqual(BM.level_shift([], 5.0, 9.0), 9.0)
+        self.assertEqual(BM.level_shift(t, None, 9.0), 9.0)
+
+    def export(self):
+        exp = wr_ranked_export()
+        for spec in (exp["recipes"]["this_week"]["ranked"], exp["recipes"]["this_week"]["unranked"],
+                     exp["recipes"]["later"]):
+            spec["shift_table"] = [list(p) for p in self.TABLE]
+        return exp
+
+    def test_off_a_table_on_the_export_changes_nothing(self):
+        for r in (self.ROW, Scorer.RANKED):
+            for recipe in ("this_week", "later"):
+                with mock.patch.object(BM, "LEVEL_SHIFT_POS", ()):
+                    a = load(wr_ranked_export()).score_row(r, recipe=recipe)
+                    b = load(self.export()).score_row(r, recipe=recipe)
+                for k in ("median", "mean", "unshifted", "median_raw"):
+                    self.assertEqual(a[k], b[k], (recipe, k))             # to the last bit
+
+    def test_on_this_week_reads_the_table_and_later_weeks_the_constant(self):
+        plain, tabled = load(wr_ranked_export()), load(self.export())
+        with mock.patch.object(BM, "LEVEL_SHIFT_POS", ("WR",)):
+            for r in (self.ROW, Scorer.RANKED):
+                o = tabled.score_row(r)
+                want = max(o["unshifted"] + BM.level_shift(self.TABLE, o["unshifted"], None), 0.0)
+                self.assertAlmostEqual(o["median"], want, places=12)
+                self.assertNotAlmostEqual(o["median"], plain.score_row(r)["median"], places=3)
+                self.assertEqual(o["mean"], plain.score_row(r)["mean"])    # the mean rule is untouched
+                self.assertEqual(tabled.score_row(r, recipe="later")["median"],
+                                 plain.score_row(r, recipe="later")["median"])
+            self.assertEqual(plain.score_row(self.ROW)["median"],          # on, but no table: the constant
+                             load(wr_ranked_export()).score_row(self.ROW)["median"])
+            self.assertEqual(BM.spec_shift({"shift": -0.1, "shift_table": self.TABLE}, 4.0, "TE"), -0.1)
+            self.assertEqual(BM.spec_shift({"shift": -0.1, "shift_table": []}, 4.0, "WR"), -0.1)
+            self.assertEqual(BM.spec_shift({"shift": -0.1}, 4.0, "WR"), -0.1)
+
+
 class Gate(unittest.TestCase):
     """blend_model.add_ranks with own_model.rank_fresh: the one freshness rule."""
 
@@ -412,6 +481,31 @@ class Training(unittest.TestCase):
         r3m = truth + rng.normal(0, 1.0, len(season)) * np.where(season >= 2025, late_noise, 2.0)
         return season, week, y, e4, r3m
 
+    def test_level_tables_are_written_only_on_the_switch(self):
+        season, week, y, e4, r3m = self.data()
+        y = y + np.where(e4 >= 10.0, 1.5, 0.0)                    # starters run 1.5 over the number
+        I = _inputs(season, week, y, e4, r3m, np.full(len(y), 2.0), r3=e4 + 1.0)
+        with mock.patch.object(TB, "TARGETS", [2023, 2024, 2025, 2026]), \
+                mock.patch.object(BM, "LEVEL_SHIFT_POS", ()):
+            off = TB.recipes(I, 2026, 9)
+            self.assertNotIn("shift_table", off["this_week"]["ranked"])
+            self.assertNotIn("shift_table", off["this_week"]["unranked"])
+            with mock.patch.object(BM, "LEVEL_SHIFT_POS", ("WR",)):
+                on = TB.recipes(I, 2026, 9)
+                t = TB.shift_table(I, "E4", 2026, 9)
+                self.assertEqual(TB.shift_table(I, "E4", 2023, 3), [])         # under SHIFT_MIN rows
+        self.assertEqual(on["later"], off["later"])                # later weeks: the constant, no table
+        self.assertEqual(on["this_week"]["unranked"]["shift_table"], t)
+        self.assertEqual({k: v for k, v in on["this_week"]["unranked"].items() if k != "shift_table"},
+                         off["this_week"]["unranked"])
+        self.assertTrue(on["this_week"]["ranked"]["shift_table"])
+        self.assertGreater(len(t), 2)
+        k = (season * 100 + week < 202609)                         # point-in-time: only earlier rows
+        flat = BM.level_shift_table(e4[k].tolist(), (y - np.where(e4 >= 10.0, 1.5, 0.0))[k].tolist())
+        self.assertAlmostEqual(t[-1][1] - flat[-1][1], 1.5, places=9)      # the top band's shift carries the 1.5
+        self.assertEqual(t[0], flat[0])                                    # ... and the bottom band's none of it
+        self.assertEqual(t, BM.level_shift_table(e4[k].tolist(), y[k].tolist()))
+
     def test_the_gate_in_training_is_own_models(self):
         age = np.array([1.0, 2.0, 3.0, 4.0, 9.0, np.nan])
         I = _inputs([2025] * 6, [2] * 6, [1.0] * 6, [1.0] * 6, [1.0] * 6, age)
@@ -461,7 +555,8 @@ class Training(unittest.TestCase):
     def test_recipes_ranked_at_the_weight_unranked_as_before(self):
         season, week, y, e4, r3m = self.data()
         I = _inputs(season, week, y, e4, r3m, np.full(len(y), 2.0), r3=e4 + 1.0)
-        with mock.patch.object(TB, "TARGETS", [2023, 2024, 2025, 2026]):
+        with mock.patch.object(TB, "TARGETS", [2023, 2024, 2025, 2026]), \
+                mock.patch.object(BM, "LEVEL_SHIFT_POS", ()):   # the switch-off recipe (on: tested above)
             rec = TB.recipes(I, 2026, 9)
             wt = TB.rank_weight(I, 2026, 9)
             c4, cr = TB.shift_const(I, "E4", 2026, 9)[0], TB.shift_const(I, "R3", 2026, 9)[0]
