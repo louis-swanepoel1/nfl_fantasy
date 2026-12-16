@@ -1323,8 +1323,14 @@ class DropCost:
     def starts(self, pid) -> list[int]:
         """Weeks after this one the best lineup misses him by MIN_GAIN or more: a player a hair over the
         waiver floor in one week (a spare K over the 4th free-agent K by 0.4) still counts as bench."""
-        weeks = ([self.wk] if self.playoff and pid not in self.locked else []) + self.weeks
-        return [w for w in weeks if pid in self.lineups[w] and self.base[w] - self._best(w, pid)[0] >= MIN_GAIN]
+        # A playoff week: this week's starter counts whatever the margin (owner, 16 Dec 2026, on
+        # McConkey: a starter in the week that matters most is no drop, even with his sub close behind).
+        now_ = [self.wk] if self.playoff_starter(pid) else []
+        return now_ + [w for w in self.weeks if pid in self.lineups[w] and self.base[w] - self._best(w, pid)[0] >= MIN_GAIN]
+
+    def playoff_starter(self, pid) -> bool:
+        """In a playoff week (playoff=True), he is in this week's best lineup and hasn't kicked off."""
+        return self.playoff and pid not in self.locked and pid in self.lineups.get(self.wk, set())
 
     def loss(self, pid, add=None, now: bool = False) -> float:
         """Weighted lineup points lost without him (net of `add`, a pickup): the weeks after this
@@ -1371,7 +1377,8 @@ class DropCost:
         pid = d.get("player_id", d.get("id"))
         ros = d.get("ros")
         ros = ros.get("value") if isinstance(ros, dict) else ros
-        return (self.loss(pid, add, now) + self.kl(d), bool(d.get("starter")), ros or 0.0,
+        # A playoff week: this week's starters are the last drops (playoff_starter), whatever the sums.
+        return (self.playoff_starter(pid), self.loss(pid, add, now) + self.kl(d), bool(d.get("starter")), ros or 0.0,
                 d.get("name") or "")
 
     def best_drop(self, drops: list[dict], add=None, now: bool = False) -> dict | None:
@@ -1901,9 +1908,12 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                       "gain_ros": round(pivot["ros"] - my_piv, 2), "fallback_of": None,
                       "from_week": frm, "this_week_only": False,
                       "run_utc": wait and wait["run_utc"], "run_sast": wait and wait["run_sast"],
-                      "why": f"Rest of season {pivot['ros']:.1f} a week vs {my_piv:.1f} for {mine.get('name')}"
+                      "why": (f"In the games that count {pivot['ros']:.1f} a week vs {my_piv:.1f} for {mine.get('name')}"
+                              if kd.get("goal_weeks") else
+                              f"Rest of season {pivot['ros']:.1f} a week vs {my_piv:.1f} for {mine.get('name')}")
                              + (f" from Week {frm}" if later and frm else "")
-                             + f" (playoffs {pivot['playoff_avg']} vs {mine.get('playoff_avg')}). "
+                             + ("" if kd.get("goal_weeks") else
+                                f" (playoffs {pivot['playoff_avg']} vs {mine.get('playoff_avg')})") + ". "
                              + (f"The bid beats every contested {pos} claim this season (those went for "
                                 f"${cont.get('median')}–${cont.get('max')}; uncontested ones ${uncont})."
                                 if bid >= want else
@@ -1943,7 +1953,9 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
     # enough, or too little over a switch claimed above it. The card and the suggestions read it, so no
     # stream is ever advised that the plan doesn't hold (suggestions.waivers_kdef).
     stream_off = None
-    if st:
+    # The stream is the switch's own player (claimed above): the switch already starts him this week,
+    # so there's no stream to make or refuse (owner, 16 Dec 2026: "No stream of Chiefs ... over Chiefs").
+    if st and not (pivot and pivot["player_id"] == st["player_id"]):
         who = next((c["name"] for c in kd.get("stream", []) if c["player_id"] == st["player_id"]), "the stream")
         reason = None
         if best_gain < STREAM_GAIN:
@@ -2011,7 +2023,8 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                           "if": f"If no stream claim wins, add him after the run ({run_sast}) before his game"})
         if len(steps) > n0:
             used_drops.add(stream_drop["player_id"])
-    if st and not stream_off and not any(x.get("this_week_only") or (x["kind"] == "now" and x["drop"]["id"] != mine.get("id"))
+    if st and not stream_off and not (pivot and pivot["player_id"] == st["player_id"]) \
+            and not any(x.get("this_week_only") or (x["kind"] == "now" and x["drop"]["id"] != mine.get("id"))
                                          for x in steps):
         who = next((c["name"] for c in kd.get("stream", []) if c["player_id"] == st["player_id"]), "the stream")
         stream_off = {"player_id": st["player_id"], "name": who,
@@ -2290,6 +2303,8 @@ def kdef_advice_from_plan(out: dict) -> None:
         for a in kd.get("advice") or []:
             pid, name = a.get("player_id"), names.get(a.get("player_id"), "")
             step = next((x for x in mine_steps if x["add"]["id"] == pid and x is not switch), None)
+            if a.get("kind") == "stream" and switch and switch["add"]["id"] == pid:
+                continue        # the switch claims him and starts him this week: one move, one line
             if a.get("kind") == "stream" and step:
                 ref = (f"{switch['add']['name']} (the switch above)" if switch and switch.get("this_week") is not None
                        else mine_name + (" (on bye)" if mine.get("bye") else ""))
@@ -3322,7 +3337,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                                    **counting_from(ctx, mine_p.get("team"), wk, now, (mine_ros or {}).get("weekly")),
                                    "game_utc": iso(my_ko) if my_ko else None,
                                    "game_over_utc": iso(my_ko + GAME_LENGTH) if my_ko else None},
-               "stream": stream, "pivot": pivot, "advice": []}
+               "stream": stream, "pivot": pivot, "advice": [], **({"goal_weeks": True} if goal_weeks else {})}
         if stream and stream[0]["this_week"] - my_this >= STREAM_GAIN:
             c = stream[0]
             out["advice"].append({"kind": "stream", "player_id": c["player_id"],

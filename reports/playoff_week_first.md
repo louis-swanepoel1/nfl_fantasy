@@ -51,6 +51,31 @@ team alive later still counts later weeks; dead weeks count nothing; a this-week
 week at full weight, isn't listed, and a pickup who can't play this week doesn't win it back; regular
 season unchanged.
 
-## Live check
+Also: a playoff week's starter is this week's starter at any margin (`DropCost.playoff_starter`),
+never a drop candidate and the last drop for any add (first in `DropCost.key`). And a K/DEF stream of
+the very player the plan's switch claims gets no line ("No stream of Chiefs ... over Chiefs") on the
+card or in the plan's skipped list: the switch starts him this week, one move, one line.
 
-See the section below (filled from the live build).
+## Live check (16 Dec 2026, about 02:00 SAST; Week 15, roster 11 in toilet-bowl round 1)
+
+Bracket shares for the owner: Week 15 0.5, Week 16 0.26, Week 17 0.14 (weights 0.75, 0.39, 0.21):
+a later week counts about a third and a fifth of this one.
+
+On today's data the Chiefs are **better this week** (11.2 vs the Bucs' 8.7; the board the owner saw
+had the Bucs ahead), so the switch stands after the change, now on the weeks that count.
+
+| Waivers page | Before (base 97a0d54) | After |
+|---|---|---|
+| DEF card | "No stream of Chiefs at DEF: only -0.5 this week over Chiefs, the switch claimed above it"; "Switch to Chiefs: 9.6 vs 8.8 a week rest of season" | "Switch to Chiefs: 10.3 vs 9.2 a week in the games that count" |
+| Plan | Claim Chiefs $1, drop Buccaneers: "Rest of season 9.6 a week vs 8.8 for Buccaneers (playoffs 9.6 vs 8.8)" | Claim Chiefs $1, drop Buccaneers: "In the games that count 10.3 a week vs 9.2 for Buccaneers" |
+| Suggestion | "Starts now, +2.5 this week, +0.8 a week rest of season, likely winning bid $2." | "Starts now, +2.5 this week, +1.0 a week rest of season, likely winning bid $2." |
+| Drop candidates | Daniels 0.0, **McConkey 0.0 (starter)**, Bryant 0.3 (from Week 16) | Daniels 0.0, Bryant 0.3, Douglas 0.4 (from Week 15); McConkey off the list |
+| Best adds (skill) | none | none |
+| Go for it | Wallace, Pacheco, Otton (none start for me) | unchanged |
+| K card | Keep Bates | Keep Bates |
+
+McConkey (WR, 11.4 this week) leads Etienne (11.3) by 0.1 for the last starting spot and is behind
+him in Weeks 16-17, so the sums alone made him nearly free to drop. He is now this week's starter.
+
+Left as is: the suggestion's "+1.0 a week rest of season" (suggestions.py wording; the number is now
+the weighted one).

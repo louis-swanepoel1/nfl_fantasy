@@ -93,6 +93,30 @@ class PlayoffDropCost(unittest.TestCase):
         self.assertAlmostEqual(dc.loss("now", add, now=False), round(w[WK] * 6.0, 2), places=2)
         self.assertLess(dc.loss("now", add, now=True), 0.0)
 
+    def test_close_call_starter_is_the_last_drop(self):
+        """McConkey: starts this week with a bench player 0.1 behind and is worse later. In a playoff
+        week he is still this week's starter: not a drop candidate, and the last drop for a pickup."""
+        cards = [card("rb1", "RB", {WK: 14.0, WK + 1: 14.0, WK + 2: 14.0}),
+                 card("wr1", "WR", {WK: 13.0, WK + 1: 13.0, WK + 2: 13.0}),
+                 card("mc", "WR", {WK: 11.4, WK + 1: 10.2, WK + 2: 10.4}),
+                 card("ete", "RB", {WK: 11.3, WK + 1: 12.2, WK + 2: 11.9}),
+                 card("bry", "WR", {WK: 9.7, WK + 1: 9.5, WK + 2: 9.1})]
+        slots = ["RB", "WR", "FLEX"]
+        w = bid_value.week_weights(WK, TOILET)
+        this = {c["id"]: c["ros"]["weekly"][WK] for c in cards}
+        dc = waivers.DropCost(slots, cards, WK, None, this, (), {}, w, playoff=True)
+        self.assertIn("mc", dc.lineups[WK])
+        self.assertIn(WK, dc.starts("mc"))
+        rows = [dc.mark({"player_id": c["id"], "name": c["name"], "pos": c["pos"], "ros": c["ros"]["value"],
+                         "starter": c["id"] in dc.lineups[WK], "keeper_loss": 0.0}) for c in cards]
+        self.assertNotIn("mc", [d["player_id"] for d in waivers.drop_candidates_by_cost(rows, WK, weights=w, playoff=True)])
+        by = {r["player_id"]: r for r in rows}
+        add = ("WR", {WK: 12.0, WK + 1: 12.0, WK + 2: 12.0})
+        self.assertEqual(dc.best_drop([by["mc"], by["bry"]], add, now=True)["player_id"], "bry")
+        # Regular season: he is the cheaper drop by the sums (unchanged).
+        reg = waivers.DropCost(slots, cards, WK, None, this, (), {}, w)
+        self.assertEqual(reg.starts("mc"), [])
+
     def test_regular_season_unchanged(self):
         cards = self.roster()
         w = bid_value.week_weights(WK, TOILET)
@@ -102,6 +126,25 @@ class PlayoffDropCost(unittest.TestCase):
         self.assertEqual(old.loss("now"), 0.0)
         reg = waivers.DropCost(SLOTS, cards, WK, None, this, (), {}, bid_value.week_weights(WK, 0.6), playoff=False)
         self.assertEqual(reg.loss("now"), 0.0)
+
+
+class StreamIsTheSwitch(unittest.TestCase):
+    def test_no_stream_line_for_the_switch_player(self):
+        """The DEF card never says "No stream of Chiefs: ... over Chiefs" when the plan's switch claims
+        the Chiefs (one move, one line); the switch's own line stays."""
+        out = {"plan": {"steps": [{"kind": "claim", "add": {"id": "KC", "name": "Chiefs", "pos": "DEF"},
+                                   "drop": {"id": "TB", "name": "Buccaneers"}, "fallback_of": None,
+                                   "this_week": 11.2, "gain_week": 2.5}],
+                        "stream_off": {}, "refused": [], "skipped": []},
+               "defense": {"mine": {"id": "TB", "name": "Buccaneers"},
+                           "stream": [{"player_id": "KC", "name": "Chiefs"}],
+                           "pivot": [{"player_id": "KC", "name": "Chiefs"}],
+                           "advice": [{"kind": "stream", "player_id": "KC", "text": "Stream Chiefs"},
+                                      {"kind": "pivot", "player_id": "KC", "text": "Switch to Chiefs"}]}}
+        waivers.kdef_advice_from_plan(out)
+        texts = [a["text"] for a in out["defense"]["advice"]]
+        self.assertFalse(any("stream" in t.lower() for t in texts), texts)
+        self.assertTrue(any(t.startswith("Switch to Chiefs") for t in texts), texts)
 
 
 if __name__ == "__main__":
