@@ -125,6 +125,11 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### WR under-projection: fix it now (owner, 16 Dec 2026)
+- **Owner:** "Th wr miss projection is referenced so frequently. When are we going to fix this? We are either missing significant stats and signals, or weighing them wrong. Could be both"
+- **Evidence:** Nerd report Week 14: WR Coin rate 74% (season 70%, z +2.3, n 33, rostered rows only); WR Nerd score +4.9 (RB +21, TE +16). McConkey share input 17% vs 29% last 4 (pro-rata denominator, O6). Starters research: WR top 24 +1.2 median gap in 2024 and 2026. WR level shift now at z -1.0 on the latest frame.
+- **Running (Fable, `claude/wr-fix`):** fix the share denominator; find missing WR signals and wrong weights; switch on where not clearly harmful; retrain now.
+
 ### Name and track the model's own stats weekly (owner, 16 Dec 2026)
 - **Owner:** "Let's give that percentage a name. We should track it and improve it. Could be the model stat and how we calculate it can change from a standard percentage. This could improve every week"; asked which: "The lift size. But is should not show on the ui. Just for us. Include it in the weekly report. I want it as an artifact. Also the beat rate. But the lift weights we can give our own name. Maybe each one except vs sleeper. Nothing added to ui though".
 - **Plan:** own names for the lift weights (line lean, QB lean, return lean, level shift, high-total lift, triggered recency), the beat rate (share above our number; 50% is right) and a headline score; a weekly model report published as a private artifact after grading; nothing on the page. Names to agree with the owner first.
