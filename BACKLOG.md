@@ -119,6 +119,14 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Triggered recency: the last 4 games count more after a change (owner, 16 Dec 2026)
+- **Owner:** "Last 4 weeks should count more if a change or trigger occurs. Pat bryant is a case with some of those triggers. Retrain now. Stop suggesting only doing a retrain in January"
+- **Built (16 Dec, `claude/triggered-recency`):** `blend_model.TRIGGER_RECENT_POS = ("RB", "WR", "TE")`, weight 0.10 from a registered grid; six triggers from the row's own columns; `reports/research_triggered_recency.md`. Level on accuracy (RB +0.02%, WR −0.01%, TE −0.01%); 0.50+ clearly harmful. Bryant Week 15: 8.6 → 8.9. No retrain or `blend-train` push needed.
+- [ ] Full check after 4 graded weeks (ledger `trig`): moved rows by position; drop a position below z −2. TE first (it fails the sound path on 2026, z −1.1; on by the owner's rule).
+- [ ] Exact triggers (S–M): a feature-store group for "inside his last 4 games" (the game of the QB change, the game a key teammate went out, the caller's first game) and games with the team at RB and TE; new columns, stores rebuilt and pushed to `blend-train`.
+- [ ] Per-position trigger sets (S, one registered primary each): the QB trigger helps WR (+0.36%, z 2.6) and hurts RB (−0.37%, z −2.0); a teammate out helps RB (+0.32%, z 2.4). Hypotheses from 18 looks, not findings.
+- [ ] In-model version (M): trigger × (last-4 − season) products in the median-regression member (`DERIVED_X`), walk-forward rebuilt (about 45 minutes of fits), exports and files to `blend-train` after the merge. Earlier products of this kind were level.
+
 ### Rain: catching gets harder (owner, 16 Dec 2026; off-season, Fable)
 - **Owner:** "Also, I feel rain is much more relevant. It makes it much harder to catch the ball. We've seen this in the past weeks, so this is something we should add to the off-season train."
 - **Today:** rain reaches no model input. Open-Meteo's rain is fetched live (`features.game_weather`, `rain_mm`) and in the archive fill (`game_wx.py`), and shown only on Start/Sit. Wind is the only weather input (and 15+ mph was just tested level, kept off).
