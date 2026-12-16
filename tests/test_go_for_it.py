@@ -53,6 +53,27 @@ def fa(pid, pos, **kw):
     return {"player_id": pid, "name": f"Player {pid}", "pos": pos, "team": "MIA", **kw}
 
 
+def find(fas, *a, **kw):
+    """G.find with every free agent given a Best adds row that starts for me now (owner, 16 Dec 2026: Go for it only
+    when he'd play for me), unless the test gives his row; a given row without weeks_in_lineup starts this week
+    when its class is "starter now"."""
+    a = list(a)
+    targets = dict((a[6] if len(a) > 6 else kw.pop("targets", None)) or {})
+    for f in fas:
+        pid = str(f["player_id"])
+        row = dict(targets.get(pid) or {"importance": {"class": "starter now"}})
+        if "weeks_in_lineup" not in row:
+            row["weeks_in_lineup"] = [{"week": 16, "in": (row.get("importance") or {}).get("class") == "starter now"}]
+        targets[pid] = row
+    if len(a) > 6:
+        a[6] = targets
+    else:
+        while len(a) < 6:
+            a.append(None)
+        a.append(targets)
+    return G.find(fas, *a, **kw)
+
+
 PRICES = {"RB": {"median": 20, "bid": 37, "chase": 50, "n": 40, "basis": "first"},
           "WR/TE": {"median": 7, "bid": 14, "chase": 25, "n": 70, "basis": "first"}}
 
@@ -63,16 +84,16 @@ class Trigger(unittest.TestCase):
         self.vals = pool("RB", 40) + pool("WR", 50) + pool("TE", 20)
 
     def test_a_free_agent_inside_the_cut_is_flagged_the_first_time_only(self):
-        rows = G.find([fa("RB10", "RB"), fa("RB30", "RB")], self.vals, self.counts, {}, 2026, PRICES, 200)
+        rows = find([fa("RB10", "RB"), fa("RB30", "RB")], self.vals, self.counts, {}, 2026, PRICES, 200)
         self.assertEqual([r["player_id"] for r in rows], ["RB10"])          # RB30 is outside the top 24
-        again = G.find([fa("RB10", "RB")], self.vals, self.counts, {(2026, "RB10"): 9}, 2026, PRICES, 200)
+        again = find([fa("RB10", "RB")], self.vals, self.counts, {(2026, "RB10"): 9}, 2026, PRICES, 200)
         self.assertEqual(again, [])                                           # he qualified in Week 9 already
-        other_season = G.find([fa("RB10", "RB")], self.vals, self.counts, {(2025, "RB10"): 9}, 2026, PRICES, 200)
+        other_season = find([fa("RB10", "RB")], self.vals, self.counts, {(2025, "RB10"): 9}, 2026, PRICES, 200)
         self.assertEqual(len(other_season), 1)                                # last season doesn't count
 
     def test_qb_k_and_def_never_qualify(self):
         vals = self.vals + [("Q1", "QB", 99.0), ("K1", "K", 99.0), ("D1", "DEF", 99.0)]
-        rows = G.find([fa("Q1", "QB"), fa("K1", "K"), fa("D1", "DEF")], vals, self.counts, {}, 2026, PRICES, 200)
+        rows = find([fa("Q1", "QB"), fa("K1", "K"), fa("D1", "DEF")], vals, self.counts, {}, 2026, PRICES, 200)
         self.assertEqual(rows, [])
         self.assertEqual(set(G.ranks(vals, self.counts)) & {"Q1", "K1", "D1"}, set())
 
@@ -167,7 +188,7 @@ class Price(unittest.TestCase):
     def test_find_without_bid_of_caps_a_starter_now_row(self):
         counts = G.starter_counts(LEAGUE, 12)
         row = {"importance": {"class": "starter now"}, "drop": {"name": "Bench Guy"}}
-        got = G.find([fa("RB3", "RB")], pool("RB", 30), counts, {}, 2026, PRICES, 30, {"RB3": row})
+        got = find([fa("RB3", "RB")], pool("RB", 30), counts, {}, 2026, PRICES, 30, {"RB3": row})
         self.assertEqual((got[0]["bid"], got[0]["bid_text"], got[0]["drop"]), (30, "Bid $30 (all your FAAB)", "Bench Guy"))
 
 
@@ -298,19 +319,18 @@ class Rookie(unittest.TestCase):
         self.assertTrue(G.is_rookie({"years_exp": 0}, 2026, draft_year=2026))
 
     def test_rookie_sorts_first_with_the_mark(self):
-        rows = G.find([fa("RB2", "RB"), fa("WR30", "WR", rookie=True), fa("TE3", "TE")], self.vals, self.counts, {},
+        rows = find([fa("RB2", "RB"), fa("WR30", "WR", rookie=True), fa("TE3", "TE")], self.vals, self.counts, {},
                       2026, PRICES, 200)
         self.assertEqual([r["player_id"] for r in rows], ["WR30", "RB2", "TE3"])
         self.assertEqual((rows[0]["mark"], rows[0]["rookie"]), ("Higher ceiling", True))
-        self.assertEqual(rows[0]["upside"], "1 in 3 like him scored like a top starter for the rest of the season; "
-                                            "2 in 3 did not.")
+        self.assertEqual(rows[0]["upside"], "1 in 3 like him scored like a top starter for the rest of the season.")
         self.assertIsNone(rows[1]["mark"])
         self.assertIsNone(rows[1]["upside"])
 
     def bid(self, rookie, starts=True, faab=200.0, free=False):
         row = {"importance": {"class": "starter now" if starts else "bench"}}
         f = fa("WR3", "WR", rookie=rookie, availability={"status": "free_agent" if free else "waivers"})
-        return G.find([f], self.vals, self.counts, {}, 2026, PRICES, faab, {"WR3": row})[0]
+        return find([f], self.vals, self.counts, {}, 2026, PRICES, faab, {"WR3": row})[0]
 
     def test_ninetieth_percentile_only_for_a_rookie_who_starts_now(self):
         r = self.bid(True)
@@ -319,20 +339,19 @@ class Rookie(unittest.TestCase):
         o = self.bid(False)
         self.assertEqual((o["bid"], o["bid_text"]), (14, "Bid $14; $25 if others chase"))  # others: the 75th, unchanged
         self.assertNotIn("9 in 10", o["basis"])
-        n = self.bid(True, starts=False)
-        self.assertIsNone(n["bid"])                                                        # the price line only
-        self.assertEqual(n["bid_text"], "Goes for about $25; he wouldn't start for you now")
+        with self.assertRaises(IndexError):    # he wouldn't start for me: no Go for it row (owner, 16 Dec 2026)
+            self.bid(True, starts=False)
         self.assertEqual(self.bid(True, free=True)["bid_text"], "Free to add now")
 
     def test_rookie_bid_capped_at_faab_and_goes_through_the_bid_rule(self):
         self.assertEqual(self.bid(True, faab=19.6)["bid"], 19)
         seen = []
         row = {"importance": {"class": "starter now"}}
-        G.find([fa("WR3", "WR", rookie=True)], self.vals, self.counts, {}, 2026, PRICES, 200, {"WR3": row},
+        find([fa("WR3", "WR", rookie=True)], self.vals, self.counts, {}, 2026, PRICES, 200, {"WR3": row},
                lambda pid, target: seen.append(target) or target)
         self.assertEqual(seen, [25])                       # bid_value.go_for_it_bid is asked for the 90th
         seen.clear()
-        G.find([fa("WR3", "WR")], self.vals, self.counts, {}, 2026, PRICES, 200, {"WR3": row},
+        find([fa("WR3", "WR")], self.vals, self.counts, {}, 2026, PRICES, 200, {"WR3": row},
                lambda pid, target: seen.append(target) or target)
         self.assertEqual(seen, [14])
 
@@ -373,13 +392,13 @@ class Heir(unittest.TestCase):
         self.assertIsNone(G.heir_mate("RB", self.mates(doubt="questionable")))
         counts = G.starter_counts(LEAGUE, 12)
         vals = pool("RB", 40) + pool("WR", 50)
-        rows = G.find([fa("RB2", "RB", mates=self.mates()), fa("RB3", "RB", mates=self.mates(reserve=False)),
+        rows = find([fa("RB2", "RB", mates=self.mates()), fa("RB3", "RB", mates=self.mates(reserve=False)),
                        fa("WR3", "WR", mates=self.mates())], vals, counts, {}, 2026, PRICES, 200, heir_max=201)
         by = {r["player_id"]: r for r in rows}
         self.assertEqual(by["RB2"]["heir"], "The league has paid up to $201 for backs like this; 1 in 25 became a top-12 back.")
         self.assertIsNone(by["RB3"]["heir"])
         self.assertIsNone(by["WR3"]["heir"])
-        none = G.find([fa("RB2", "RB", mates=self.mates())], vals, counts, {}, 2026, PRICES, 200, heir_max=None)
+        none = find([fa("RB2", "RB", mates=self.mates())], vals, counts, {}, 2026, PRICES, 200, heir_max=None)
         self.assertIsNone(none[0]["heir"])                                    # no such claim in history: no line
 
     def test_x_is_the_top_winning_bid_on_past_heir_claims(self):
@@ -467,9 +486,10 @@ class AllIn(unittest.TestCase):
         self.assertEqual(t["faab"], "That bid is all the FAAB you have left.")
         t = G.all_in_text({"n": 5, "m": 1, "since": 2023, "over": 63}, 63, shown="Goes for about $63")
         self.assertNotIn("$63", t["record"] + t["faab"])
-        rows = G.find([fa("RB2", "RB", mates=[{"name": "L", "share": 0.6, "reserve": True}])],
+        rows = find([fa("RB2", "RB", mates=[{"name": "L", "share": 0.6, "reserve": True}])],
                       pool("RB", 30), G.starter_counts(LEAGUE, 12), {}, 2026, PRICES, 201,
-                      {"RB2": {"importance": {"class": "bench"}}}, heir_max=201,
+                      {"RB2": {"importance": {"class": "bench"}, "weeks_in_lineup": [{"week": 16, "in": True}]}},
+                      heir_max=201,
                       all_in={"n": 5, "m": 1, "since": 2023, "over": 63})
         r = rows[0]
         import re
@@ -488,7 +508,8 @@ class AllIn(unittest.TestCase):
         for faab, want in ((200.0, "You have $200."), (12.0, "You have $12.")):
             inp = SimpleNamespace(league={"roster_positions": LEAGUE}, waiver={"history": []}, sleeper_players=sps,
                                   season=2026, week=14, warnings=[])
-            rows = [{"player_id": "RB5", "importance": {"class": "bench"}, "bid": {"suggested": 1}}]
+            rows = [{"player_id": "RB5", "importance": {"class": "starter soon", "weeks": [
+                {"week": 14, "starts": False}, {"week": 16, "starts": True}]}, "bid": {"suggested": 1}}]
             with mock.patch.object(waivers, "go_for_it_history", return_value=({}, PRICES)), \
                     mock.patch.object(waivers, "go_for_it_market", return_value=market):
                 out = waivers.go_for_it_rows(ctx, inp, cands, rows, faab, 12)

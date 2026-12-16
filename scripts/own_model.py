@@ -48,6 +48,7 @@ import statistics
 from collections import defaultdict
 from pathlib import Path
 
+import healthy_share as HS
 import status as AV
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -699,7 +700,15 @@ class History:
         self._qbi[key] = out
         return out
 
-    def features(self, gsis: str | None, season: int, week: int, pos: str, team: str | None) -> dict:
+    def played_hurt(self, gsis: str | None, season: int, week: int) -> bool:
+        """He was listed hurt on that week's injury report (healthy_share.hurt_line: a game status, or a limited or
+        did-not-practise line for an injury). The report of week w is published before week w's games; no later
+        report is read. False without the reports."""
+        rep = self.news.report(season, week, gsis) if (self.news is not None and gsis) else None
+        return bool(rep) and HS.hurt_line(rep[0], rep[1], rep[2])
+
+    def features(self, gsis: str | None, season: int, week: int, pos: str, team: str | None,
+                 listed: bool | None = None) -> dict:
         prior = PRIOR_PPG.get(pos, 4.0)
         past = self.before(gsis, season, week) if gsis else []
         cur = [g for (s, _), g in past if s == season]
@@ -761,6 +770,19 @@ class History:
         else:
             out["_car"] = statistics.mean(g["car"] for g in u) if u else 0.0
             out["_tgt"] = statistics.mean(g["tgt"] for g in u) if u else 0.0
+        # Fully healthy games (owner, 16 Dec 2026; healthy_share.py, off unless the position's switch is on): a player
+        # not listed hurt now reads his usage over the games he played off the injury report, shrunk toward every
+        # game by SHRINK_K games. listed None (the caller doesn't know): every game, as before.
+        if HS.on(pos) and listed is False and gsis and self.news is not None:
+            src = [(k, g) for k, g in past if k[0] == season]
+            src = (src[-16:] if hl else src[-6:]) or [(k, g) for k, g in past if k[0] == season - 1][-6:]
+            hu = [g for (s_, w_), g in src if not self.played_hurt(gsis, s_, w_)]
+            if hu and len(hu) < len(src):
+                hu = hu if hl else hu[-6:]
+                hc = _ew([g["car"] for g in hu], hl) if hl else statistics.mean(g["car"] for g in hu)
+                ht = _ew([g["tgt"] for g in hu], hl) if hl else statistics.mean(g["tgt"] for g in hu)
+                out["_hs_n"] = float(len(hu))
+                out["_car"], out["_tgt"] = HS.shrink(len(hu), hc, out["_car"]), HS.shrink(len(hu), ht, out["_tgt"])
         l16 = last[-16:]
         car, tgt = sum(g["car"] for g in l16), sum(g["tgt"] for g in l16)
         out["_ppc"] = (sum(g["rush"] for g in l16) + PPC_PRIOR.get(pos, 0.6) * 20) / (car + 20)
@@ -1053,7 +1075,10 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
         if r.get("pos") not in SKILL + ("QB",):
             continue
         g = gsis_of(r)
-        f = hist.features(g, r["season"], r["week"], r["pos"], r.get("team"))
+        # listed hurt now (fully healthy games, healthy_share.py): the row's status and practice line, live statuses merged
+        listed = HS.hurt_line(r.get("status"), r.get("practice"), (hist.news.report(r["season"], r["week"], g) or
+                                                                   (None, None, None))[2] if hist.news is not None else None)
+        f = hist.features(g, r["season"], r["week"], r["pos"], r.get("team"), listed=listed)
         r.update({k: v for k, v in f.items() if not k.startswith("_")})
         if r["pos"] in SKILL:
             r.update(trend_fields(trend(hist, g, r["season"], r["week"], r["pos"], r.get("team"),

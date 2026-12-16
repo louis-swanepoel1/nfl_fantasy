@@ -20,6 +20,7 @@ import gameclock as GC
 import lineup as LU
 import own_model as OM
 import status as AV
+import healthy_share as HS
 from sources import iso, kickoff_utc, nflverse_team, norm_name, num, sast
 
 HEALTHY_FLOOR = 0.20       # a game is healthy at 20%+ snaps and 60%+ of his usual share
@@ -179,6 +180,9 @@ class Data:
         self.id_map: dict[str, str] = {}
         self.reported = {(norm_name(r["full_name"]), r["team"], int(r["week"]))
                          for r in injuries if r.get("report_status") and int(r["week"]) <= week}
+        # Fully healthy games (healthy_share.py): weeks before this one he was listed hurt, and who is listed hurt now
+        # (the nflverse report of this week; a live build adds Sleeper's statuses: matrix.week_rows, build_board).
+        self.hurt, self.listed_now = HS.hurt_weeks(injuries, week)
         self.snap = {}  # (norm name, team, week) -> offense pct
         for r in self.sn:
             self.snap[(norm_name(r["player"]), r["team"], int(r["week"]))] = num(r["offense_pct"])
@@ -443,40 +447,68 @@ def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = N
     _mark_noise(d, games, gsis, team, before, out_now)
     healthy = [g for g in games if g["healthy"]]
     pos = next((g["row"].get("position") for g in games if g.get("row")), None)
-    if NOISE_WEIGHT > 0:
-        # Noisy games (45+ passes, an inflated role) stay in the window at a low
-        # weight: they happened, but they shouldn't drive the average (rule 3).
-        window = healthy[:SHARE_WINDOW]
-        factors = [noise_weight(g, pos) for g in window]
-    else:
-        clean = [g for g in healthy if not g["noise"]]
-        window = clean[:SHARE_WINDOW]
-        if len(window) < 2:  # too little clean data: fall back to noisy healthy games
+    prev_hurt = (getattr(prev, "hurt", None) or {}).get(gsis, ()) if prev is not None else ()
+
+    def shares(healthy, fully=False):
+        if NOISE_WEIGHT > 0:
+            # Noisy games (45+ passes, an inflated role) stay in the window at a low
+            # weight: they happened, but they shouldn't drive the average (rule 3).
             window = healthy[:SHARE_WINDOW]
-        factors = [1.0] * len(window)
-    if len(window) < SHARE_WINDOW and prev is not None and gsis:
-        pteam = prev.last_team.get(gsis, team)
-        pg = player_games(prev, gsis, name, pteam)
-        _mark_noise(prev, pg, gsis, pteam, prev.week, set())   # last season's: always noise, as before
-        fill = [g for g in pg if g["healthy"] and (NOISE_WEIGHT > 0 or not g["noise"])][:SHARE_WINDOW - len(window)]
-        window = window + fill
-        factors += [PREV_SEASON_FACTOR * noise_weight(g, pos) for g in fill]
-    weights = [w * f for w, f in zip(SHARE_WEIGHTS, factors)]
-    wsum = sum(weights) or 1
-    share = sum(w * g["share"] for w, g in zip(weights, window)) / wsum
-    cshare = sum(w * g["carry_share"] for w, g in zip(weights, window)) / wsum
-    # Rule 1 (Nov 2026): a receiver's target share is mostly his own and survives a QB
-    # change, so WR/TE share blends his whole season so far with the recent window.
-    # reports/qb_change.md: +2.8% targets, +2.0% points, all six seasons 2021-26.
-    season_games = [g for g in healthy if g["season"] == d.season]
-    if pos in ("WR", "TE") and season_games and SEASON_SHARE_BLEND > 0:
-        sw = [noise_weight(g, pos) for g in season_games]
-        season_share = sum(w * g["share"] for w, g in zip(sw, season_games)) / (sum(sw) or 1)
-        share = (1 - SEASON_SHARE_BLEND) * share + SEASON_SHARE_BLEND * season_share
+            factors = [noise_weight(g, pos) for g in window]
+        else:
+            clean = [g for g in healthy if not g["noise"]]
+            window = clean[:SHARE_WINDOW]
+            if len(window) < 2:  # too little clean data: fall back to noisy healthy games
+                window = healthy[:SHARE_WINDOW]
+            factors = [1.0] * len(window)
+        if len(window) < SHARE_WINDOW and prev is not None and gsis:
+            pteam = prev.last_team.get(gsis, team)
+            pg = player_games(prev, gsis, name, pteam)
+            _mark_noise(prev, pg, gsis, pteam, prev.week, set())   # last season's: always noise, as before
+            fill = [g for g in pg if g["healthy"] and (NOISE_WEIGHT > 0 or not g["noise"])
+                    and not (fully and g["week"] in prev_hurt)][:SHARE_WINDOW - len(window)]
+            window = window + fill
+            factors += [PREV_SEASON_FACTOR * noise_weight(g, pos) for g in fill]
+        weights = [w * f for w, f in zip(SHARE_WEIGHTS, factors)]
+        wsum = sum(weights) or 1
+        share = sum(w * g["share"] for w, g in zip(weights, window)) / wsum
+        cshare = sum(w * g["carry_share"] for w, g in zip(weights, window)) / wsum
+        # Rule 1 (Nov 2026): a receiver's target share is mostly his own and survives a QB
+        # change, so WR/TE share blends his whole season so far with the recent window.
+        # reports/qb_change.md: +2.8% targets, +2.0% points, all six seasons 2021-26.
+        season_games = [g for g in healthy if g["season"] == d.season]
+        if pos in ("WR", "TE") and season_games and SEASON_SHARE_BLEND > 0:
+            sw = [noise_weight(g, pos) for g in season_games]
+            season_share = sum(w * g["share"] for w, g in zip(sw, season_games)) / (sum(sw) or 1)
+            share = (1 - SEASON_SHARE_BLEND) * share + SEASON_SHARE_BLEND * season_share
+        return window, weights, share, cshare
+
+    window, weights, share, cshare = shares(healthy)
+    # Fully healthy games (owner, 16 Dec 2026; healthy_share.py, off unless the position's switch is on): a player
+    # not listed now reads the games he played off the injury report; few of them shrink toward every game, and
+    # the window (expected points, red zone, snaps, recent points) follows only with MIN_WINDOW of them.
+    hs = None
+    hurt = (getattr(d, "hurt", None) or {}).get(gsis, ()) if gsis else ()
+    listed = (gsis in (getattr(d, "listed_now", None) or ())) if before == d.week else (before in hurt)
+    if HS.on(pos) and gsis and not listed:
+        for g in games:
+            if g["played"] and g["week"] in hurt:
+                g["played_hurt"] = True
+        fully = [g for g in healthy if not g.get("played_hurt")]
+        n = len(fully)
+        if 0 < n < len(healthy):
+            hw, hwt, hshare, hcshare = shares(fully, True)
+            hs = {"n": n, "hurt_weeks": sorted(g["week"] for g in healthy if g.get("played_hurt")),
+                  "share_all": share, "carry_share_all": cshare, "share_healthy": hshare,
+                  "carry_share_healthy": hcshare, "window": n >= HS.MIN_WINDOW}
+            share, cshare = HS.shrink(n, hshare, share), HS.shrink(n, hcshare, cshare)
+            if n >= HS.MIN_WINDOW:
+                window, weights = hw, hwt
     plain = statistics.mean([g["share"] for g in window]) if window else 0.0
     return {
         "games": games, "window": window, "weights": weights, "share": share,
         "carry_share": cshare, "share_l4": plain,
+        "healthy_share": hs,     # None: every game read (off, listed now, or no played-hurt game)
         "used_prev_season": any(g["season"] != d.season for g in window),
         "excluded": [{"week": g["week"], "reason": "; ".join(g["noise"])}
                      for g in games if g["healthy"] and g["noise"]],
@@ -1600,6 +1632,10 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             d.out_now = out_now_from_statuses(inp, d, hurt_pending_gsis(ctx, inp))
         except Exception:  # noqa: BLE001  (no statuses: the old rule)
             d.out_now = None
+    if HS.any_on() and getattr(inp, "injury_source", None) == "sleeper":   # listed now, live: Sleeper's statuses too
+        idm = getattr(inp, "id_map", None) or getattr(d, "id_map", None) or {}
+        d.listed_now = set(d.listed_now) | {idm.get(sid) or sp.get("gsis_id") for sid, sp in (inp.sleeper_players or {}).items()
+                                            if HS.hurt_line(sp.get("injury_status"), None)}
     try:
         km, dm = shared(ctx, "kdef", lambda: (kdef.KickerModel(ctx), kdef.DefenseModel(ctx)))
     except Exception as e:  # noqa: BLE001 - one section must not take the board down
