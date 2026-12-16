@@ -349,6 +349,29 @@ class StashSits(unittest.TestCase):
         S.run_sits(run, pairs[:1], {"T0": {"L0", "B0", "C0", "Q0"}, "T1": {"L1"}})
         self.assertEqual(calls, [({"gL0": "Out"}, {"L0", "B0", "C0", "Q0"})])
 
+    def test_team_news_build_reuses_the_full_builds_pass(self):
+        """FAST_BUILD=1 reads the pass the last full build saved for the week; none saved: {} (0.7 fallback).
+        Break: drop the read and a team-news build reruns the 46 s pass (or returns nothing)."""
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        import waivers as W
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "stash_sits_2026_15.json"
+            W.write_stash_sits(path, {("B0", "L0"): 12.5, ("B1", "L1"): 9.0})
+            self.assertEqual(W.read_stash_sits(path), {("B0", "L0"): 12.5, ("B1", "L1"): 9.0})
+            self.assertEqual(W.read_stash_sits(Path(d) / "missing.json"), {})
+            with mock.patch.dict(os.environ, {"FAST_BUILD": "1"}), \
+                    mock.patch.object(W, "stash_sits_cache", lambda s, w: path), \
+                    mock.patch("good_stash.run_sits", side_effect=AssertionError("pass rerun")):
+                players, shares, vals = self.league(2)
+                inp = mock.Mock(matrix=object(), week=15, season=2026, sleeper_players={}, warnings=[])
+                ctx = mock.Mock()
+                with mock.patch("model.shared", lambda c, k, f: f()):
+                    got = W.stash_sits(ctx, inp, players, shares, vals, set(), set())
+            self.assertEqual(got, {("B0", "L0"): 12.5, ("B1", "L1"): 9.0})
+
     def test_stash_sits_never_moves_anyones_number(self):
         """A side path: the build's values and ctx.matrix_values are byte-identical after it runs."""
         import copy

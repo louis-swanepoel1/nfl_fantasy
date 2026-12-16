@@ -7,6 +7,7 @@ moment, so a late-season $10 and an early-season $40 can be compared.
 from __future__ import annotations
 
 import json
+import os
 import math
 import statistics
 from collections import defaultdict
@@ -2744,12 +2745,20 @@ def stash_sits(ctx: Ctx, inp, players: list[dict], shares: dict, values: dict, r
         if sp.get("team") and sp.get("position") in ("QB", "RB", "WR", "TE"):
             team_ids.setdefault(nflverse_team(sp["team"]), set()).add(str(pid))
 
+    path = stash_sits_cache(inp.season, inp.week)
+
     def go():
+        # A team-news build (FAST_BUILD=1) reuses the last full build's pass for this week (about 46 s saved);
+        # none saved: {} and the 0.7 fallback stands.
+        if os.environ.get("FAST_BUILD") == "1":
+            return read_stash_sits(path)
         t0 = time.monotonic()
         try:
-            return good_stash.run_sits(
+            out = good_stash.run_sits(
                 lambda force, only: M.live(inp.matrix, inp.season, inp.week, inp.sleeper_players, only=only,
                                            force=force)[0], pairs, team_ids)
+            write_stash_sits(path, out)
+            return out
         except Exception as e:  # noqa: BLE001
             inp.warnings.append(f"Good stashes: 'if he sits' read 0.7 of the lead ({type(e).__name__}: {e})")
             return {}
@@ -2757,6 +2766,30 @@ def stash_sits(ctx: Ctx, inp, players: list[dict], shares: dict, values: dict, r
             STASH_SITS_TIMES.append(round(time.monotonic() - t0, 2))
             STASH_SITS_LOG.append(len(pairs))
     return shared(ctx, key, go)
+
+
+def stash_sits_cache(season, week):
+    """Where a full build keeps Good stashes' forced-Out pass for team-news builds of the same week."""
+    from sources import CACHE
+    return CACHE / f"stash_sits_{season}_{week}.json"
+
+
+def write_stash_sits(path, out: dict) -> None:
+    """{(backup, lead): value} as {"backup|lead": value}; a write failure only loses the reuse."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({f"{b}|{l}": v for (b, l), v in sorted(out.items())}))
+    except (OSError, TypeError, ValueError):
+        pass
+
+
+def read_stash_sits(path) -> dict:
+    """The saved pass, or {} (missing or unreadable)."""
+    try:
+        raw = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    return {tuple(k.split("|", 1)): v for k, v in raw.items() if "|" in k}
 
 
 def last_week(inp) -> int:
