@@ -1,0 +1,7 @@
+{"at": "2026-12-16T17:42:18.546392+00:00", "commit": "1350b96daea1ae5e6491091b375f7a896f40bf99", "idea": "if_sits", "kind": "register", "primary": true, "spec": "per position, first missed game of a lead: max(a + b*lead_h + c*own, own), LAD, fitted on earlier seasons, vs max(0.7*lead_h, own); scored 2022-26", "variant": "lin"}
+{"at": "2026-12-16T17:42:18.550397+00:00", "commit": "1350b96daea1ae5e6491091b375f7a896f40bf99", "idea": "if_sits", "kind": "register", "primary": false, "spec": "diagnostic", "variant": "share"}
+{"at": "2026-12-16T17:42:18.554037+00:00", "commit": "1350b96daea1ae5e6491091b375f7a896f40bf99", "idea": "if_sits", "kind": "register", "primary": false, "spec": "diagnostic", "variant": "ratio"}
+{"at": "2026-12-16T17:42:18.557076+00:00", "commit": "1350b96daea1ae5e6491091b375f7a896f40bf99", "idea": "if_sits", "kind": "register", "primary": false, "spec": "diagnostic", "variant": "lin_raw"}
+{"at": "2026-12-16T17:42:18.560514+00:00", "commit": "1350b96daea1ae5e6491091b375f7a896f40bf99", "idea": "if_sits", "kind": "register", "primary": false, "spec": "diagnostic", "variant": "sits"}
+{"at": "2026-12-16T17:42:18.563389+00:00", "commit": "1350b96daea1ae5e6491091b375f7a896f40bf99", "idea": "if_sits", "kind": "register", "primary": false, "spec": "diagnostic", "variant": "own"}
+{"at": "2026-12-16T17:42:18.566145+00:00", "commit": "1350b96daea1ae5e6491091b375f7a896f40bf99", "idea": "if_sits", "kind": "register", "primary": false, "spec": "diagnostic", "variant": "lin_all_games"}
