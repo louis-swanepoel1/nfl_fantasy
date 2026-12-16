@@ -755,6 +755,59 @@ def shift_table(I, series, s, w):
     return BM.level_shift_table(p[k].tolist(), M.y[k].tolist())
 
 
+HI_LINE_ALT = {"RB": "E3", "TE": "E6"}     # this week's rank-free series (recipes' "unranked")
+
+
+def _wmedian(x, wt):
+    o = np.argsort(x, kind="stable")
+    c = np.cumsum(wt[o])
+    return float(x[o][np.searchsorted(c, 0.5 * c[-1])])
+
+
+def hi_line_g(I, s, w):
+    """The high-line lift for week w (blend_model.HI_LINE_POS; reports/research_starters_over.md, rb_hi_line):
+    {"g", "rows_hi", "rows_other", "implied"}. Over every earlier graded target-season row, the served number is
+    rebuilt walk-forward as this week's recipe made it (the ranked series where a fresh rank is served, else the
+    rank-free one; each week's own median shift from the rows before it; the line lean toward the champion, QB-change
+    lean included where its columns are there) and g = the served-weighted median of scored/served - 1 on rows of a
+    team implied for HI_LINE_IMPLIED+ minus the same on the other rows (rows served 1+ only), clipped to
+    +-HI_LINE_CLIP; 0 under HI_LINE_MIN_ROWS rows on either side."""
+    M = I.M
+    out = {"g": 0.0, "rows_hi": 0, "rows_other": 0, "implied": BM.HI_LINE_IMPLIED}
+    if BM.LEAN_COL not in M.ci:
+        return out
+    r3, alt, champ = I.wf("R3"), I.wf(HI_LINE_ALT[I.pos]), I.wf("champ")
+    u = np.where(I.fresh() & ~np.isnan(r3), r3, alt)
+    imp = M.X[:, M.ci[BM.LEAN_COL]].astype(float)
+    k = M.graded & np.isin(M.season, TARGETS) & M.before(s, w) & ~np.isnan(u)
+    if not k.any():
+        return out
+    order = M.season * 100 + M.week
+    shift = np.zeros(M.n)
+    for o in np.unique(order[k]):
+        past = k & (order < o)
+        if past.sum() > SHIFT_MIN:
+            shift[(order == o) & k] = float(np.median((M.y - u)[past]))
+    qcols = [c for c in BM.QB_LEAN_COLS if c in M.ci]
+    idx = np.where(k)[0]
+    lw = np.zeros(M.n)
+    for i in idx:
+        row = {c: float(M.X[i, M.ci[c]]) for c in qcols} if len(qcols) == len(BM.QB_LEAN_COLS) else None
+        lw[i] = BM.lean_weight_for(None if np.isnan(imp[i]) else float(imp[i]), I.pos, row, ret=False)
+    raw = np.maximum(u + shift, 0.0)
+    served = np.where(np.isnan(champ), raw, np.maximum((1 - lw) * raw + lw * np.nan_to_num(champ), 0.0))
+    ok = k & (served >= 1.0) & ~np.isnan(imp)
+    ev = imp >= BM.HI_LINE_IMPLIED
+    pe, po = ok & ev, ok & ~ev
+    out["rows_hi"], out["rows_other"] = int(pe.sum()), int(po.sum())
+    if pe.sum() < BM.HI_LINE_MIN_ROWS or po.sum() < BM.HI_LINE_MIN_ROWS:
+        return out
+    ratio = M.y / np.maximum(served, 1.0) - 1.0
+    g = _wmedian(ratio[pe], served[pe]) - _wmedian(ratio[po], served[po])
+    out["g"] = round(float(np.clip(g, -BM.HI_LINE_CLIP, BM.HI_LINE_CLIP)), 6)
+    return out
+
+
 def rank_weight(I, s, w):
     """The rank member's weight for week w at a RANK_WEIGHT position: {"a", "b", "from_season", "w", "rows", "form"}.
     (a, b) minimise the ramp-weighted absolute error of the mixed number, with the median shift it would have had,
@@ -1304,6 +1357,8 @@ def fit(pos, s, w, root=None, I=None):
            "bakeoff_registry": bakeoff_registry_hash(),
            "champion_version": BM.champion_version(pos, OM), "members": mem, "recipes": rec,
            "mean_rule": "max(unshifted number + champion mean - champion median, 0)"}
+    if pos in BM.HI_LINE_POS:           # off: the export is exactly today's
+        exp["hi_line"] = hi_line_g(I, s, w)
     t = time.time()
     exp["guards"] = guards(I, s, w, exp["columns"], exp)
     timings["guards"] = round(time.time() - t, 2)

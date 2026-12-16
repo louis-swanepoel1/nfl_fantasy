@@ -125,6 +125,17 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Name and track the model's own stats weekly (owner, 16 Dec 2026)
+- **Owner:** "Let's give that percentage a name. We should track it and improve it. Could be the model stat and how we calculate it can change from a standard percentage. This could improve every week"; asked which: "The lift size. But is should not show on the ui. Just for us. Include it in the weekly report. I want it as an artifact. Also the beat rate. But the lift weights we can give our own name. Maybe each one except vs sleeper. Nothing added to ui though".
+- **Plan:** own names for the lift weights (line lean, QB lean, return lean, level shift, high-total lift, triggered recency), the beat rate (share above our number; 50% is right) and a headline score; a weekly model report published as a private artifact after grading; nothing on the page. Names to agree with the owner first.
+
+### Triggered recency: the last 4 games count more after a change (owner, 16 Dec 2026)
+- **Owner:** "Last 4 weeks should count more if a change or trigger occurs. Pat bryant is a case with some of those triggers. Retrain now. Stop suggesting only doing a retrain in January"
+- **Built (16 Dec, `claude/triggered-recency`):** `blend_model.TRIGGER_RECENT_POS = ("RB", "WR", "TE")`, weight 0.10 from a registered grid; six triggers from the row's own columns; `reports/research_triggered_recency.md`. Level on accuracy (RB +0.02%, WR −0.01%, TE −0.01%); 0.50+ clearly harmful. Bryant Week 15: 8.6 → 8.9. No retrain or `blend-train` push needed.
+- [ ] Full check after 4 graded weeks (ledger `trig`): moved rows by position; drop a position below z −2. TE first (it fails the sound path on 2026, z −1.1; on by the owner's rule).
+- [ ] Exact triggers (S–M): a feature-store group for "inside his last 4 games" (the game of the QB change, the game a key teammate went out, the caller's first game) and games with the team at RB and TE; new columns, stores rebuilt and pushed to `blend-train`.
+- [ ] Per-position trigger sets (S, one registered primary each): the QB trigger helps WR (+0.36%, z 2.6) and hurts RB (−0.37%, z −2.0); a teammate out helps RB (+0.32%, z 2.4). Hypotheses from 18 looks, not findings.
+- [ ] In-model version (M): trigger × (last-4 − season) products in the median-regression member (`DERIVED_X`), walk-forward rebuilt (about 45 minutes of fits), exports and files to `blend-train` after the merge. Earlier products of this kind were level.
 ### Time of season: owner's choice (16 Dec 2026): DEF switch on
 - **Owner** (option card on `reports/research_time_of_season.md`): first answered "Keep off, re-score in Jan (Recommended)" by accident ("I accidentally answered the questions. Give it again"), then "Switch on now. Rescore in January". `own_model.ELIM_LATE_POS = ("DEF",)` from this PR; re-score `research_time_of_season.py phase` and `score` once 2026 Weeks 13–17 are graded, register `def_elim_late_base` as a primary, and bring the result back. No player-level late/early carry-over at any position (Chase Brown included).
 ### One game is noise: a big target game shows he gets used (owner, 16 Dec 2026)
@@ -145,6 +156,10 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 ### Rain: owner's choice (16 Dec 2026)
 - **Owner** (option card on `reports/research_rain.md`: catch rate −4.0 points in 1+ mm, z −3.8; no registered form gains accuracy; RB layer wired off): "Off-season Blend input (Recommended)".
 - [ ] **Off-season (Fable, then a store rebuild on the owner's OK):** finish the rain fill (`scripts/research_rain.py fill`, about 150 archive calls left; commit it under `data/weather/`), add rain 1+ mm × expected targets to the WR and TE median-regression member (`FIELDS_VERSION` 17 if Base rows carry it; RB's pooled member stays pinned), register and score; stores rebuilt and pushed to `blend-train` only after the code is on main. Today's numbers unchanged; `RAIN_LAYER_POS = ()` stays off.
+### Starters over the number: the high-line lift (owner, 16 Dec 2026)
+- **Owner:** "Build it now" (option card: RBs and TEs on teams implied for 25+ beat our number 55-57% of the time; the fix is level on accuracy and needs the weekly training job changed and a full check).
+- **Built** (`reports/hi_line_build.md`): `blend_model.HI_LINE_POS = ("RB", "TE")`, threshold 25.0, g from the export (`train_blend.hi_line_g`, walk-forward), applied after the line lean on this week's and next week's game; ledger `hi_line`. Full check on the research frame with the wired g: sound path at both (pooled z -0.2 / -0.1, 2026 z -0.4, targeted z +0.6). Week 15 replay: 27 RB/TE rows up 0.6 on average (max +1.2).
+- [ ] **After merge:** dispatch `train_blend.yml` with force on `main` so the exports carry g (else from Tuesday's run). 4-week check: rows at 25+ above the number, TE returners and new-team rows (z -1.5), and whether the mean should take the lift too (untested; sums keep today's mean).
 
 ### Rain: catching gets harder (owner, 16 Dec 2026; off-season, Fable)
 - **Owner:** "Also, I feel rain is much more relevant. It makes it much harder to catch the ball. We've seen this in the past weeks, so this is something we should add to the off-season train."

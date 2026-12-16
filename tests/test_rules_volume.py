@@ -298,6 +298,59 @@ class NoiseByReason(unittest.TestCase):
         self.assertEqual(N.model_table({2026: N.shares(N.trail_counts(rows))}), {(2026, "A", 3): 0.75})
 
 
+class NoiseByOwnUsage(unittest.TestCase):
+    """Rule 3 by his own usage (model.NOISE_OWN_USAGE_POS, off; reports/research_noise_by_usage.md):
+    a 45+ pass game counts fully when his own share in it is at or above his usual share."""
+
+    def wrs(self, tgt3, mate_out_wk=None):
+        """WR2 sees 6 of 30 targets a game; Week 3 is a 46-pass game where he sees tgt3 of 40."""
+        pw, tw = [], []
+        for wk in range(1, 5):
+            if wk != mate_out_wk:
+                pw.append(stat(2026, wk, "WR1", "A", "WR", 9))
+            pw.append(stat(2026, wk, "WR2", "A", "WR", tgt3 if wk == 3 else 6))
+            pw.append(stat(2026, wk, "WR3", "A", "WR", 5))
+            tw.append(team_row(2026, wk, "A", 46 if wk == 3 else 34, 40 if wk == 3 else 30))
+            for t in "BCD":
+                tw.append(team_row(2026, wk, t, 34, 30))
+        return data(2026, 5, pw, tw, schedule(2026, range(1, 6)))
+
+    def weights(self, d, pid="WR2"):
+        return role(d, pid, pid, "A", out_now=set())["weights"]
+
+    def test_off_by_default_changes_nothing(self):
+        self.assertEqual(model.NOISE_OWN_USAGE_POS, ())
+        r = role(self.wrs(14), "WR2", "WR2", "A", out_now=set())
+        self.assertEqual(r["weights"], [4, 3 * model.NOISE_WEIGHT, 2, 1])
+        self.assertFalse(any("own_usage_high" in g for g in r["games"]))
+
+    def test_on_a_high_share_45_pass_game_counts_fully(self):
+        with mock.patch.object(model, "NOISE_OWN_USAGE_POS", ("WR",)):
+            self.assertEqual(self.weights(self.wrs(14)), [4, 3, 2, 1])            # 14/40 over his usual 6/30
+            self.assertEqual(self.weights(self.wrs(8)), [4, 3, 2, 1])             # 8/40 = his usual 6/30: counts
+            self.assertEqual(self.weights(self.wrs(6)), [4, 3 * model.NOISE_WEIGHT, 2, 1])   # 6/40 under it: half
+
+    def test_on_only_for_the_listed_position(self):
+        with mock.patch.object(model, "NOISE_OWN_USAGE_POS", ("RB",)):
+            self.assertEqual(self.weights(self.wrs(14)), [4, 3 * model.NOISE_WEIGHT, 2, 1])
+
+    def test_on_an_inflated_role_stays_half(self):
+        d = self.wrs(14, mate_out_wk=3)       # 45+ passes and WR1 out: two reasons, the teammate's absence rules
+        with mock.patch.object(model, "NOISE_OWN_USAGE_POS", ("WR",)):
+            r = role(d, "WR2", "WR2", "A", out_now=set())
+        self.assertEqual(len(next(g for g in r["games"] if g["week"] == 3)["noise"]), 2)
+        self.assertEqual(r["weights"], [4, 3 * model.NOISE_WEIGHT, 2, 1])
+
+    def test_on_needs_two_other_games(self):
+        d = self.wrs(14)
+        with mock.patch.object(model, "NOISE_OWN_USAGE_POS", ("WR",)):
+            self.assertEqual(role(d, "WR2", "WR2", "A", before=4, out_now=set())["weights"][0], 4)   # Weeks 1-2: two
+        games = [g for g in role(d, "WR2", "WR2", "A", before=4, out_now=set())["games"] if g["week"] >= 2]
+        with mock.patch.object(model, "NOISE_OWN_USAGE_POS", ("WR",)):
+            model._mark_noise(d, games, "WR2", "A", 4, set())                 # Weeks 2-3 only: one other game
+        self.assertNotIn("own_usage_high", next(g for g in games if g["week"] == 3))
+
+
 class HalfWeight(unittest.TestCase):
     def test_a_45_pass_game_counts_half_in_the_window(self):
         ctx = Ctx(fixtures.inputs())                 # AAA threw 46 in Week 3
