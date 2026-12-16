@@ -62,6 +62,7 @@ TRIG_KINDS = ("this",)                   # triggered recency (blend_model.TRIGGE
 # The rank member's freshness gate is own_model's one rule (rank_fresh: RB and WR only on a weekly scrape at most
 # own_model.RANK_FRESH_DAYS days before the game's date; TE always), the same the Base's own rank model follows
 # (owner, 6 Dec 2026 for RB; WR with its member, reports/wr_rank_member_build.md). No second copy here.
+KEEP_OPTIONAL = ("trig",)                # ... a field an entry may lack (a ledger entry frozen before it existed)
 KEEP = ("median", "mean", "recipe", "median_raw", "lean", "trig")   # all that leaves the scorer for the board (the lean
 # weight and the number before it go to the ledger, so a leaned number can be graded apart: review S2)
 TRIG_ROW_COLS = ("p_ep_total_fantasy_points_exp_l4", "p_ep_total_fantasy_points_exp_s", "p_games_s_n", "p_games_l4_n",
@@ -997,7 +998,7 @@ def _merge_kind(vals, kept, kind, models, summary, rep, name, positions, publish
             rep.note(f"{p}: {n - hit} of {n} projections have no blend row and keep own_model's number")
         for sid, (b, nb) in new.items():
             if positions.get(sid) == p:
-                out[sid] = merged(vals[sid], {k: b[k] for k in KEEP}, nb)
+                out[sid] = merged(vals[sid], {k: b[k] for k in KEEP if k not in KEEP_OPTIONAL or k in b}, nb)
     return out
 
 

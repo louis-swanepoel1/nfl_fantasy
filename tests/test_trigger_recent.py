@@ -215,6 +215,12 @@ class Served(unittest.TestCase):
         b = {"median": 8.4, "mean": 9.0, "recipe": "E4+s", "median_raw": 8.0, "lean": 0.0, "trig": 1.05}
         self.assertEqual(BL.merged(e, b, None)["trig"], 1.05)
         self.assertNotIn("trig", BL.merged(e, dict(b, trig=None), None))
+        old = {k: v for k, v in b.items() if k != "trig"}          # a ledger entry frozen before the field existed
+        self.assertNotIn("trig", BL.merged(e, old, None))
+        self.assertEqual(BL.KEEP_OPTIONAL, ("trig",))
+        for k in BL.KEEP:
+            if k not in BL.KEEP_OPTIONAL:
+                self.assertIn(k, old)
 
 
 if __name__ == "__main__":
