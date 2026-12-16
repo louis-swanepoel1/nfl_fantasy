@@ -125,6 +125,13 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### One game is noise: a big target game shows he gets used (owner, 16 Dec 2026)
+- **Owner:** "This needs to be revisited: It also counts one huge passing game at half weight, by our "one game is noise" rule. It can't be a flat rule. Big target game shows he gets used. Should help predictions."
+- **Lineup reads the same day (owner, verbatim):** "Let's talk about the lineup. Ladd should play. Herbert/LAC look to be back. Tough match-up, but he'll get the work. Bryant looks like the new wr1 even if not on depth chart. LV just let 41 be scored so denver could go big. Qb a bit inconsistent. Etienne is sharing workload and team is not running as much. Qb running also taking away points. Smith - bad qb. Toughest matchup. Brilliant as a player. Coin toss between him and bryant. I back my lineup more. Why does the data differ?"
+- **Today:** `model.NOISE_WEIGHT` 0.5 for a game with 45+ team passes or a role inflated by an absent teammate. Flat 0, 0.25, 1 were level; weighting by chasing share failed (`reports/research_noise_reason.md`).
+- **Running (Fable, `claude/noise-by-usage`):** where the rule reaches served numbers (WR is served by the Blend); pre-registered form: a noise game counts fully when his own share was at or above his usual; and whether players after a big-usage game beat our number. Switch off until the owner decides.
+- **Also open from the lineup reads:** a new WR1 the depth chart doesn't show (Bryant); a QB's runs taking a back's points (Etienne); check Herbert is LAC's expected starter (McConkey).
+
 ### "All in" defined (owner, 16 Dec 2026)
 - **Owner:** "All in is like when jamyr gibs gets an injury in week 2 next season and the clear option 2 is pacheco with vaki also out. It happens more on rb's. But like jamar chase missing would do the same with tee Higgins. But he would be drafted. All in happens I feel once maybe twice a season"
 - **Today:** All in = a Go for it row whose price to win is over a quarter of the budget (about $63), with the league record behind a button. It doesn't look at who was lost, for how long, or whether the heir is the only one.
