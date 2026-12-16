@@ -121,6 +121,25 @@ FEATURES = {
     "K": ["model", "implied", "dome", "wind", "cold", "om_k_imp2", "om_k_ppa"],   # om_k_*: _K_IN
     "DEF": ["model", "opp_implied", "wind", "def_nq_late"],
 }
+# Strong wind as a step (research, 16 Dec 2026; reports/research_strong_wind.md): OFF. om_w15 = 1 when the row's
+# wind is W15_MPH or more (derived in value() from `wind`, so no stored field and no FIELDS_VERSION change; a dome
+# or closed roof reads wind 0). On the served numbers the mean in outdoor wind 15+ is 1.9 points high at QB (z -2.0)
+# and 1.0 low at DEF (z 2.1) given the number; the linear `wind` input does not carry it. Registered primaries
+# (qb_w15, def_w15), rolling origin 2021-26: QB +0.02% (z 0.2), wind rows +1.25% (z 1.7); DEF +0.02% (z 0.2), wind
+# rows +0.38% (z 0.5): level, the sound path only. A switch changes on the owner's word: WIND15_POS = ("QB", "DEF")
+# turns it on (the first build after must be a full one: cached fits carry the old input list).
+W15 = "om_w15"
+W15_MPH = 15.0
+WIND15_POS: tuple = ()
+
+
+def wind15_features(features: dict, on=None) -> dict:
+    """`features` with om_w15 appended at the positions in `on` (default: the switch, WIND15_POS)."""
+    on = WIND15_POS if on is None else on
+    return {p: (list(n) + [W15] if p in on and W15 not in n else n) for p, n in features.items()}
+
+
+FEATURES = wind15_features(FEATURES)
 LABELS = {
     "om_ppg": "Points a game this season", "om_g": "Games this season", "om_ppg_prev": "Points a game last season",
     "om_shr": "Points a game, this and last season (shrunk)", "om_l2": "Last two games",
@@ -144,6 +163,7 @@ LABELS = {
     "nw_r_inj_shr": "Back from injury x his level",
     "om_k_ppa": "Expected points a field-goal try (distance mix x his accuracy)",
     "om_k_imp2": "Team implied points, squared",
+    "om_w15": "Wind 15 mph or more",
     "om_rb_esh": "Experts' share of the backfield (1/weekly rank among his team's backs)",
     "om_b_snap_jump": "Snap share last game minus the 3 before",
     "om_ret": "Kick and punt return points a game",
@@ -1569,6 +1589,8 @@ def value(r: dict, name: str) -> float:
         v = value(r, "snap4") * value(r, "implied")
     if v is None and name == "om_k_imp2":
         v = value(r, "implied") ** 2
+    if v is None and name == W15:
+        v = 1.0 if value(r, "wind") >= W15_MPH else 0.0
     if v is None:
         for alt in FALLBACK.get(name, ()):
             if r.get(alt) is not None:
