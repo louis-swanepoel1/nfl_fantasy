@@ -54,7 +54,11 @@ the same path with no change) scores exactly 0 at every position.
     on them is read over the fully healthy games of the same window (WR the last 6, RB and TE the last 16 weighted),
     with the same shrinkage.
 - **Listed now:** every game, as today, his healthy and played-hurt games together.
-- **Switch:** `data/healthy_switch.json`, per position, all off. Off is byte-for-byte today's rows.
+- **Switch:** `data/healthy_switch.json`, per position, all off. Off is byte-for-byte today's rows. Checked: `matrix.week_rows`
+  for 2025 Week 9 and 2026 Week 13 (992 rows) is identical under main's `model.py`, `own_model.py` and `matrix.py` and
+  under this branch's with the switch off. Gate: 109 offline modules, 3,130 tests, numpy hidden, pass; five
+  deliberate breaks (a later listing read, no shrinkage, a rest line counted, listed-now ignored, the switch ignored)
+  each fail `tests/test_healthy_share.py`.
 
 ## 2. Registry (written before scoring)
 
