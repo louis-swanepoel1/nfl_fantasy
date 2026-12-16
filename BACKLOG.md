@@ -150,6 +150,10 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 ### Rain: owner's choice (16 Dec 2026)
 - **Owner** (option card on `reports/research_rain.md`: catch rate −4.0 points in 1+ mm, z −3.8; no registered form gains accuracy; RB layer wired off): "Off-season Blend input (Recommended)".
 - [ ] **Off-season (Fable, then a store rebuild on the owner's OK):** finish the rain fill (`scripts/research_rain.py fill`, about 150 archive calls left; commit it under `data/weather/`), add rain 1+ mm × expected targets to the WR and TE median-regression member (`FIELDS_VERSION` 17 if Base rows carry it; RB's pooled member stays pinned), register and score; stores rebuilt and pushed to `blend-train` only after the code is on main. Today's numbers unchanged; `RAIN_LAYER_POS = ()` stays off.
+### Starters over the number: the high-line lift (owner, 16 Dec 2026)
+- **Owner:** "Build it now" (option card: RBs and TEs on teams implied for 25+ beat our number 55-57% of the time; the fix is level on accuracy and needs the weekly training job changed and a full check).
+- **Built** (`reports/hi_line_build.md`): `blend_model.HI_LINE_POS = ("RB", "TE")`, threshold 25.0, g from the export (`train_blend.hi_line_g`, walk-forward), applied after the line lean on this week's and next week's game; ledger `hi_line`. Full check on the research frame with the wired g: sound path at both (pooled z -0.2 / -0.1, 2026 z -0.4, targeted z +0.6). Week 15 replay: 27 RB/TE rows up 0.6 on average (max +1.2).
+- [ ] **After merge:** dispatch `train_blend.yml` with force on `main` so the exports carry g (else from Tuesday's run). 4-week check: rows at 25+ above the number, TE returners and new-team rows (z -1.5), and whether the mean should take the lift too (untested; sums keep today's mean).
 
 ### Rain: catching gets harder (owner, 16 Dec 2026; off-season, Fable)
 - **Owner:** "Also, I feel rain is much more relevant. It makes it much harder to catch the ball. We've seen this in the past weeks, so this is something we should add to the off-season train."

@@ -129,6 +129,8 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dic
                 entry["median_raw"] = p["matrix"].get("median_raw")
             if (p.get("matrix") or {}).get("trig") is not None:      # triggered recency's factor (blend_model)
                 entry["trig"] = p["matrix"]["trig"]
+            if (p.get("matrix") or {}).get("hi_line"):     # the high-line lift's g, applied after the lean
+                entry["hi_line"] = p["matrix"]["hi_line"]
         entry["published_at"] = board.get("generated_at")
         if owner_rid is not None:
             entry["roster"] = owner_rid

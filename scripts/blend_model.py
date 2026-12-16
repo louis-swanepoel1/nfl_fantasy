@@ -979,6 +979,30 @@ def apply_trigger(median, mean, factor):
         return median, mean
     return (None if median is None else max(median * factor, 0.0),
             None if mean is None else max(mean * factor, 0.0))
+# The high-line lift (owner, 16 Dec 2026: "Build it now"; reports/research_starters_over.md, hi_line_build.md): RB
+# and TE rows of a team implied for HI_LINE_IMPLIED+ points scored above the served number 55-57% of the time. On
+# this week's and next week's game (a real line; never a neutral game or a row without one) the served median is
+# raised by (1 + g) after the line lean, g the export's "hi_line" {"g"} written walk-forward by the training job
+# (train_blend.hi_line_g); an export without it (fitted before) serves g 0, exactly as before. The mean, the
+# output guard's number (median_raw, before the lean) and every other position are unchanged.
+HI_LINE_POS = ("RB", "TE")       # on (owner, 16 Dec 2026); () turns it off
+HI_LINE_IMPLIED = 25.0
+HI_LINE_MIN_ROWS = 100           # earlier rows on each side before g is learned (else 0)
+HI_LINE_CLIP = 0.3
+
+
+def hi_line_lift(exp, pos, implied):
+    """g for one row: the export's walk-forward hi_line g at a HI_LINE_POS position on a game implied for
+    HI_LINE_IMPLIED+, else 0.0 (no line, a neutral game, off, or an export without one)."""
+    if pos not in HI_LINE_POS or implied is None:
+        return 0.0
+    try:
+        if not float(implied) >= HI_LINE_IMPLIED:
+            return 0.0
+        g = float(((exp or {}).get("hi_line") or {}).get("g") or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+    return max(-HI_LINE_CLIP, min(HI_LINE_CLIP, g)) if g == g else 0.0
 
 
 STATE_MIN = 0.30         # share of a call's rows whose pid the per-player state knows, below which it is not used
@@ -1069,7 +1093,8 @@ class Blend:
         gap = None if cm is None or mem.get("champ") is None else cm - mem["champ"]
         w = lean_weight_for(implied, self.pos, qb_row, ret=not self.rank_reads_returns())
         tf, trig = trigger_recent(trig_row, self.pos) if trig_row is not None else (None, ())
-        out = {"members": mem, "champ_mean": cm, "lean": w, "trig": tf, "triggers": list(trig)}
+        g_hi = hi_line_lift(getattr(self, "exp", None), self.pos, implied)
+        out = {"members": mem, "champ_mean": cm, "lean": w, "trig": tf, "triggers": list(trig), "hi_line": g_hi}
         for name in RECIPES:
             spec, which, v = self._recipe(name, mem, row, ranked_rule)
             res = {"recipe": which, "series": spec["series"], "unshifted": v, "median": None, "mean": None}
@@ -1080,6 +1105,8 @@ class Blend:
             res["median_raw"], res["mean_raw"] = res["median"], res["mean"]
             res["median"], res["mean"] = lean(res["median"], res["mean"], mem.get("champ"), cm, w)
             res["median"], res["mean"] = apply_trigger(res["median"], res["mean"], tf)
+            if g_hi and res["median"] is not None:          # the high-line lift, after the lean (HI_LINE_POS)
+                res["median"] = max(res["median"] * (1.0 + g_hi), 0.0)
             out[name] = res
         top = out[recipe]
         out.update(median=top["median"], mean=top["mean"], unshifted=top["unshifted"], recipe=top["recipe"],

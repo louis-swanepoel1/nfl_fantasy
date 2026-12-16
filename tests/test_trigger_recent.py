@@ -217,7 +217,7 @@ class Served(unittest.TestCase):
         self.assertNotIn("trig", BL.merged(e, dict(b, trig=None), None))
         old = {k: v for k, v in b.items() if k != "trig"}          # a ledger entry frozen before the field existed
         self.assertNotIn("trig", BL.merged(e, old, None))
-        self.assertEqual(BL.KEEP_OPTIONAL, ("trig",))
+        self.assertEqual(BL.KEEP_OPTIONAL, ("trig", "hi_line"))   # both added after ledger entries were frozen
         for k in BL.KEEP:
             if k not in BL.KEEP_OPTIONAL:
                 self.assertIn(k, old)

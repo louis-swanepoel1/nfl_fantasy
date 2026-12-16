@@ -63,8 +63,8 @@ RAIN_KINDS = ("this",)                   # the rain layer (blend_model.RAIN_LAYE
 # The rank member's freshness gate is own_model's one rule (rank_fresh: RB and WR only on a weekly scrape at most
 # own_model.RANK_FRESH_DAYS days before the game's date; TE always), the same the Base's own rank model follows
 # (owner, 6 Dec 2026 for RB; WR with its member, reports/wr_rank_member_build.md). No second copy here.
-KEEP_OPTIONAL = ("trig",)                # ... a field an entry may lack (a ledger entry frozen before it existed)
-KEEP = ("median", "mean", "recipe", "median_raw", "lean", "trig")   # all that leaves the scorer for the board (the lean
+KEEP_OPTIONAL = ("trig", "hi_line")      # ... fields an entry may lack (a ledger entry frozen before they existed)
+KEEP = ("median", "mean", "recipe", "median_raw", "lean", "trig", "hi_line")   # all that leaves the scorer for the board (the lean
 # weight and the number before it go to the ledger, so a leaned number can be graded apart: review S2)
 TRIG_ROW_COLS = ("p_ep_total_fantasy_points_exp_l4", "p_ep_total_fantasy_points_exp_s", "p_games_s_n", "p_games_l4_n",
                  "a_ret_missed", "a_ret_since", "a_mate_key_out", "a_mate_out_tsh", "a_mate_out_new_tsh",
@@ -294,7 +294,8 @@ def finish(model, mem, cm, x, kind) -> dict | None:
         mean = med
     raw = top["median_raw"] if _finite(top.get("median_raw")) else med
     out = {"median": med, "mean": mean, "recipe": f"{top['series']}+s", "median_raw": raw, "lean": o["lean"],
-           "trig": o.get("trig")}       # triggered recency's factor on the leaned number (None: none), ledger
+           "trig": o.get("trig"),        # triggered recency's factor on the leaned number (None: none), ledger
+           "hi_line": o.get("hi_line") or 0.0}     # the high-line lift's g (blend_model.HI_LINE_POS), for the ledger
     if kind in RAIN_KINDS and BM.RAIN_LAYER_POS:      # off: nothing below runs (reports/research_rain.md)
         m2, mean2, f = BM.rain_layer(med, mean, x, getattr(model, "pos", None))
         if f != 1.0:
@@ -815,6 +816,8 @@ def merged(e: dict, b: dict | None, neutral: dict | None = None) -> dict:
             out["median_raw"] = round(float(b["median_raw"]) if _finite(b.get("median_raw")) else med, 2)
         if _finite(b.get("trig")):              # triggered recency's factor (ledger; absent when none)
             out["trig"] = round(float(b["trig"]), 4)
+        if _finite(b.get("hi_line")) and b["hi_line"]:     # the high-line lift applied after the lean (ledger)
+            out["hi_line"] = round(float(b["hi_line"]), 4)
     if neutral and out.get("neutral") is not None:
         out["neutral"] = round(max(float(neutral["mean"]), 0.0), 2)
         # Its median beside it (week_value.card_weeks); a copy saved without one leaves none, never own_model's
@@ -965,7 +968,8 @@ def frozen_entry(e: dict | None) -> dict | None:
         return {"blend": None}
     med = float(e["healthy_pts"])
     return {"blend": {"median": med, "mean": float(e["mean_pts"]) if _finite(e.get("mean_pts")) else med,
-                      "recipe": e["recipe"], "lean": e.get("lean"), "median_raw": e.get("median_raw")}}
+                      "recipe": e["recipe"], "lean": e.get("lean"), "median_raw": e.get("median_raw"),
+                      "hi_line": e.get("hi_line")}}
 
 
 def _merge_kind(vals, kept, kind, models, summary, rep, name, positions, published=None):

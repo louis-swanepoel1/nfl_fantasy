@@ -1825,6 +1825,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                 p["matrix"]["lean"], p["matrix"]["median_raw"] = m["lean"], m.get("median_raw")
             if m.get("trig") is not None:         # triggered recency's factor on the leaned number (ledger)
                 p["matrix"]["trig"] = m["trig"]
+            if m.get("hi_line"):                  # the high-line lift after the lean (blend_model.HI_LINE_POS)
+                p["matrix"]["hi_line"] = m["hi_line"]
         p["sleeper_pts"] = None if m.get("sleeper") is None else round(m["sleeper"], 1)
         p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)
