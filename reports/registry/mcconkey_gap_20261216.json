@@ -1,0 +1,31 @@
+{
+ "idea": "mcconkey_gap",
+ "registered": "2026-12-16, before any variant was scored",
+ "base": "WR served number rebuilt from origin/blend-train wf/WR.json.gz (0565752): max(E4 or R3 + walk-forward constant median shift, 0), then the line, QB-change and return leans",
+ "evidence_that_prompted_it": "bias tables (scripts/dev/mccgap/gap.py bias): the top 24 WR by served number score above it 52.6% of the time (z +2.6, median miss +0.66), rows served under 4 points 47%; no target-share group stands out",
+ "protocol": "rolling origin 2021-26, identical rows, paired, SE clustered by team-game, seasons equally weighted (research_ranks_back.compare); control must score exactly 0",
+ "targeted_rows": "the top 24 WR by today's served number in each week",
+ "variants": {
+  "level_shift": {
+   "role": "primary",
+   "what": "the walk-forward median shift read by level: over every earlier graded row, bands of the unshifted number with edges 0, 4, 7, 10, 13; each band with 200+ rows gives (mean unshifted number, median of scored - unshifted); the shift at a number is the linear interpolation between band points, flat beyond the ends; with fewer than two such bands, or 300 or fewer earlier rows, today's constant. Rank-served rows read the table of their own series. Then the leans, unchanged."
+  },
+  "level_shift_top": {
+   "role": "diagnostic",
+   "what": "the primary's shift only where it is above today's constant (never lowers a number)"
+  },
+  "base_up_lean": {
+   "role": "diagnostic",
+   "what": "today's unleaned number + 0.25 x max(Base - it, 0), then the leans: a one-sided lean to the Base model where it is higher"
+  },
+  "control": {
+   "role": "diagnostic",
+   "what": "today's number through the same path: must score 0"
+  },
+  "season_top_shift": {
+   "role": "diagnostic, registered after the primary's result and the starters-by-season table (gap.py bias2, K)",
+   "what": "rows whose today's unleaned number is 10+: add k/(k+100) x median(scored - today's unleaned number) over this season's earlier graded rows at 10+, k their count; other rows unchanged; then the leans"
+  }
+ },
+ "adoption": "CLAUDE.md 'How a change is adopted': 2-SE path, small-win path, or sound-and-not-harmful (pooled, 2026 and targeted z all >= -1). Only the primary can adopt."
+}
