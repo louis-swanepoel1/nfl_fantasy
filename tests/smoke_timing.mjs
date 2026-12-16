@@ -41,7 +41,7 @@ export async function timingFlow({ browser, devices, port, board, T, fail }) {
     }, t);
     const page = await ctx.newPage();
     page.on("pageerror", e => fail.push(`${tag}: JS error: ${e.message}`));
-    page.on("console", m => { if (m.type() === "error") fail.push(`${tag}: console error: ${m.text()}`); });
+    page.on("console", m => { if (m.type() === "error" && !/sleepercdn\.com/.test(m.location().url || "")) fail.push(`${tag}: console error: ${m.text()}`); });
     await page.goto(`http://127.0.0.1:${port}/`);
     await page.waitForFunction(() => !document.getElementById("subtitle").textContent.startsWith("Loading"));
     const go = async v => {

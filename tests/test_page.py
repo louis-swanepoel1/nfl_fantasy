@@ -648,6 +648,62 @@ class Page(unittest.TestCase):
                      "#waivers #plan": ["Free Lima", "Fallback for #2", "Only if the Tampa claim fails", "$16", "contested $15",
                                         "What you end up with"]}})
 
+    def test_photos_strip_usage_and_dry_lines(self):
+        """UI batch 2 (owner, 16 Dec 2026): Sleeper photos with an initials fallback and no other image host, the week
+        strip and the TL;DR on Best adds, the Team usage view from data/usage.json, and dry lines that are deterministic,
+        unique on a page, within 140 characters and sporadic."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        wk = b["week"]
+        for t in b["waivers"]["targets"]:
+            imp = t.get("importance") or {}
+            imp.update({"start_weeks": [wk, wk + 2] if wk + 2 <= 17 else [wk], "replaces_now": ["Trey Charlie"]})
+            t["importance"] = imp
+        rid = b["team"]["roster_id"]
+        mine = next(r for r in b["start_sit"]["rows"] if r["o"] == rid)
+        fa = next(r for r in b["start_sit"]["rows"] if r["o"] == "fa")
+        pid = str(mine["id"])
+        row = lambda i, n, **k: {"id": i, "n": n, "g4": 4, "sn4": .7, "rt4": None, "tg4": 20, "ts4": .2, "rc4": 14, "ca4": 0, "cs4": 0.0,
+                                 "rz4": 3, "pp4": 12.5, "sn": .6, "ts": .15, "pp": 9.1, "st": None, **k}
+        usage = {"season": 2026, "through_week": wk - 1, "teams": {"BBB": {"WR": [row(pid, mine["n"]), row(str(fa["id"]), fa["n"], sn4=.5, tg4=9, ts4=.1, pp4=6.0),
+                                                                                  row("998", "Third Man", sn4=.3, tg4=3, ts4=.03, pp4=2.0, g4=3)],
+                                                                    "RB": [row("997", "Back One", ca4=40, cs4=.6)], "TE": []}, "AAA": {}}}
+        self.render(b, "photos strip usage quips", {
+            "noLeague": True,
+            "extra": {"photos": True, "strip": True, "quips": True,
+                      "usage": {"team": "BBB", "pos": "WR", "rows": 3, "text": ["Mine", "FA", "3 of 4 games", "Snaps", "Targets"]}}},
+            extra={"usage.json": usage}, stamp=True)
+
+    def test_no_complementary_percentages(self):
+        """Owner, 16 Dec 2026: a chance and its opposite in consecutive sentences is repetition ("1 in 3 ... 2 in 3 don't"). The
+        check reads every text the page builds from a board; breaking it on purpose must trip it."""
+        import re
+        def pairs(text: str) -> list[tuple[int, int]]:
+            sents = [x for x in re.split(r"(?<=[.!?])\s+|\s+·\s+|;\s+", text) if x.strip()]
+            hits = []
+            for a, c in zip(sents, sents[1:]):
+                pa = [int(x) for x in re.findall(r"(\d{1,3})%", a)]
+                pc = [int(x) for x in re.findall(r"(\d{1,3})%", c)]
+                hits += [(x, y) for x in pa for y in pc if abs(x + y - 100) <= 1 and x not in (0, 100)]
+            return hits
+        self.assertTrue(pairs("34% to play. 66% he sits."))              # the deliberate break: it fires
+        self.assertTrue(pairs("Plays 40% of the time · 60% he doesn't"))
+        self.assertFalse(pairs("30% of the targets in his last two games."))
+        b = build_board(fixtures.inputs())
+        texts: list[str] = []
+        def walk(o):
+            if isinstance(o, dict):
+                for k, v in o.items():
+                    if k in ("why", "text", "rate", "risk", "upside", "history", "say", "note") and isinstance(v, str):
+                        texts.append(v)
+                    walk(v)
+            elif isinstance(o, list):
+                for x in o:
+                    walk(x)
+        walk(b)
+        bad = [(t, pairs(t)) for t in texts if pairs(t)]
+        self.assertEqual(bad, [], bad)
+
     def test_sparse_board(self):
         """Optional fields missing everywhere: the page still draws every tab without an error."""
         b = build_board(fixtures.inputs())
