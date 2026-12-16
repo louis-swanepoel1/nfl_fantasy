@@ -376,6 +376,42 @@ def score(log=print) -> dict:
     return out
 
 
+def bias(log=print) -> dict:
+    """What the primaries do to the level on 15+ rows: mean (points - number), the share of rows over the number,
+    before -> after; and the same share on the other outdoor rows (is the gap in the median or only in the mean?)."""
+    S = load()
+    b = band_of(S)
+    ev, calm = np.isin(b, ("15-20", "20+")), np.isin(b, ("0-10", "10-15"))
+    rows = E.augmented_rows(log)
+    D = C.Data(rows, C.opponents())
+    cols = E.Cols(D)
+    after = {"RB": layer(S, "RB", "prop")[0], "WR": layer(S, "WR", "prop")[0]}
+    for pos in ("QB", "DEF"):
+        c2 = E.Cols.__new__(E.Cols)
+        c2.D, c2.clean, c2.cache = cols.D, cols.clean, dict(cols.cache)
+        c2.cache["om_w15"] = (S["row_wind"] >= W15).astype(float)
+        after[pos] = E.walk(D, c2, lambda q: OM.FEATURES[q] + ["om_w15"], positions=(pos,))
+    out = {}
+    log("| Group | 15+ rows | Mean points - number, before -> after | Over the number, before -> after | "
+        "Other outdoor rows over the number |\n|---|---|---|---|---|")
+    for pos in ("RB", "WR", "TE", "QB", "K", "DEF"):
+        k0 = S["graded"] & np.isin(S["season"], T) & (S["pos"] == pos) & ~np.isnan(S["served"])
+        for label, k in [(f"{pos} all", k0)] + [(f"{pos} top {n}", top_n(S, k0, n)) for n in LEAD[pos]]:
+            a, new = S["served"], after.get(pos)
+            m = k & ev
+            r = {"n": int(m.sum()), "mean": float(np.mean(S["actual"][m] - a[m])),
+                 "over": float(np.mean(S["actual"][m] > a[m])), "calm_over": float(np.mean(S["actual"][k & calm] > a[k & calm]))}
+            if new is not None:
+                m2 = m & ~np.isnan(new)
+                r.update(mean_after=float(np.mean(S["actual"][m2] - new[m2])), over_after=float(np.mean(S["actual"][m2] > new[m2])))
+            out[label] = r
+            log(f"| {label} | {r['n']} | {r['mean']:+.2f}" + (f" -> {r['mean_after']:+.2f}" if new is not None else "")
+                + f" | {100 * r['over']:.0f}%" + (f" -> {100 * r['over_after']:.0f}%" if new is not None else "")
+                + f" | {100 * r['calm_over']:.0f}% |")
+    (OUT / "bias.json").write_text(json.dumps(out, indent=1))
+    return out
+
+
 def main() -> None:
     cmd = sys.argv[1] if len(sys.argv) > 1 else "bands"
     if cmd == "measure":
@@ -386,6 +422,8 @@ def main() -> None:
         register()
     elif cmd == "score":
         score()
+    elif cmd == "bias":
+        bias()
 
 
 if __name__ == "__main__":
