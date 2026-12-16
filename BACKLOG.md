@@ -118,6 +118,11 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Strong wind: kept off (owner, 16 Dec 2026)
+- **Owner:** "Keep off (Recommended)" (wind 15+ for QB and DEF).
+- **Result** (`reports/research_strong_wind.md`): the gap is smaller than recorded. 15+ mph, served numbers 2021–26: RB top 24 −1.54 (z −2.6), WR −0.79 (z −2.9), QB −1.94 (z −2.0), DEF +1.03 (z 2.1). No registered form gains accuracy (every primary level, expected gain 0.00%). `own_model.WIND15_POS = ()` wired off; RB/WR served layers not wired (pass by the letter only, lead backs worse).
+- **Open:** the lead-back gap (needs the Blend stores: RB stack lead split); lead backs indoors beat the number by 0.9–1.4 (z 2.3, untested); TE in 20+ mph (hypothesis only, band picked after the table). Live reads the forecast, so any live effect is smaller.
+
 ### Healthy numbers: a healthy player reads only his fully healthy games (owner, 16 Dec 2026)
 - **Owner:** "Yes, start and implement the mcckonkey case. All players should be based on healthy numbers. If they're playing hurt, when they also did that can be taken into account. But fully healthy people should only use those values."
 - **Today:** usage reads every game he played at a normal snap load (`model.player_games`: 20%+ snaps, a game he left hurt dropped); a game played while listed on the injury report counts like any other.
