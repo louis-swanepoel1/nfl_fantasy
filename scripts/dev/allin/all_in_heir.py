@@ -63,6 +63,9 @@ SPECS = {
     "any_lead": "the broad class: any RB lead with 40%+ of the backs' carries ruled out long-term (rule 3), any "
                 "week, most-used healthy backup, no stud and no 'only one' test. The control rate.",
     "reserve_only": "primary counting only the reserve-list route of rule 3 (no third-straight-Out route).",
+    "hindsight_ceiling": "POST-HOC, registered after the first results were seen (a diagnostic, never adoptable): on "
+                         "the no_single events, the team's best back from week w to Week 17 on points a game "
+                         "(max(3, half) of the games), whoever he was. The ceiling any heir rule could reach.",
     "free_agent": "primary kept only where the heir was likely unrostered: not top 45 RB on season points to "
                   "date (week 4+; before that, on last season's points), not top 36 last season, not a "
                   "rookie drafted in the top 100.",
@@ -99,6 +102,7 @@ class Data:
         self.roster = defaultdict(dict)       # (s, w) -> pid -> (team, status, abbr)
         self.team_roster = defaultdict(list)  # (s, w, team) -> [pid]
         self.inj = {}                         # (s, w, pid) -> report status
+        self.sleeper = {}                     # gsis id -> Sleeper id (weekly rosters)
         self.rookie = {}                      # pid -> (rookie_year, draft_number)
         for s in range(2015, 2027):
             for r in rows("stats_player_week", s):
@@ -126,6 +130,8 @@ class Data:
                 self.team_roster[(s, w, team)].append(pid)
                 self.name.setdefault(pid, r["full_name"])
                 self.pos.setdefault(pid, r["position"])
+                if r.get("sleeper_id"):
+                    self.sleeper[pid] = r["sleeper_id"]
                 if r.get("rookie_year"):
                     self.rookie[pid] = (int(fnum(r["rookie_year"])), int(fnum(r.get("draft_number"))) or None)
             for r in rows("injuries", s):
@@ -349,8 +355,39 @@ def events(D: Data, pos):
             e["free"] = not why
             e["heir_rookie"] = bool(ry and ry[0] == s)
             e["out"] = outcome(D, s, w, h, pos, team, pid)
+            if (rank or 999) <= 24:
+                e["best"] = hindsight(D, s, w, pos, team, pid, use, k, tot)
             out.append(e)
     return out
+
+
+def hindsight(D, s, w, pos, team, lead, use, k, tot):
+    """Post-hoc ceiling (registered after the first results, a diagnostic): the team's best back from
+    week w to Week 17 on points a game (max(3, half) of the games), whoever he was."""
+    tw = [x for x in sorted(D.team_weeks[(s, team)]) if w <= x <= LAST_WEEK]
+    if len(tw) < 3:
+        return None
+    need = max(3, math.ceil(len(tw) / 2))
+    best = None
+    for (ss, p), gs in D.g.items():
+        if ss != s or p == lead or D.pos.get(p) != pos:
+            continue
+        xs = [gs[x]["pts"] for x in tw if x in gs and gs[x]["team"] == team]
+        if len(xs) >= need and (best is None or sum(xs) / len(xs) > best[0]):
+            best = (sum(xs) / len(xs), p)
+    if not best:
+        return None
+    p = best[1]
+    o = outcome(D, s, w, p, pos, team, lead)
+    st = D.status(s, w, p)
+    return {"name": D.name[p], "id": p, "ppg": o["ppg"], "ros_rank": o["ros_rank"], "gobig": o["gobig"],
+            "season_starter": o["season_starter"], "prior_share": round(use[p][k] / tot, 2) if p in use else 0.0,
+            "on_roster": bool(st and st[0] == team), "healthy": D.healthy(s, w, p, team),
+            "first_game_week": min(x for x in tw if x in gs_of(D, s, p))}
+
+
+def gs_of(D, s, p):
+    return D.g.get((s, p), {})
 
 
 def variant(ev, name):
@@ -374,6 +411,8 @@ def variant(ev, name):
         return [e for e in ev["RB"] if base(e, top=10 ** 6, early=False, single=False)]
     if name == "reserve_only":
         return [e for e in ev["RB"] if base(e, route="reserve")]
+    if name == "hindsight_ceiling":
+        return [e for e in ev["RB"] if base(e, single=False)]
     if name == "free_agent":
         return [e for e in ev["RB"] if base(e) and e["free"]]
     raise KeyError(name)
@@ -418,6 +457,7 @@ def summary(es):
 def league(D: Data):
     sp = json.loads((CACHE / "sleeper_players.json").read_text())
     sid_of = {(v.get("gsis_id") or "").strip(): k for k, v in sp.items() if v.get("gsis_id")}
+    sid_of.update(D.sleeper)
     seasons = {}
     for f in CACHE.glob("sim_league_*.json"):
         try:
@@ -471,7 +511,8 @@ def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
     if cmd == "register":
         for v, spec in SPECS.items():
-            reg.register(IDEA, v, spec, primary=(v == "primary"))
+            if (IDEA, v) not in reg._reg:
+                reg.register(IDEA, v, spec, primary=(v == "primary"))
         print("registered", len(SPECS), "->", REG)
         return
     D = Data()
@@ -480,6 +521,15 @@ def main():
     for v in SPECS:
         es = variant(ev, v)
         res["variants"][v] = summary(es)
+        if v == "hindsight_ceiling":
+            bs = [e["best"] for e in es if e.get("best")]
+            kk = sum(b["gobig"] for b in bs)
+            res["variants"][v] = {"n": len(bs), "gobig": kk, "rate": round(kk / len(bs), 3), "ci": wilson(kk, len(bs)),
+                                  "season_starter": sum(b["season_starter"] for b in bs),
+                                  "is_trigger_heir": sum(b["id"] == e["heir_id"] for e in es for b in [e.get("best")] if b),
+                                  "healthy_on_roster": sum(b["healthy"] for b in bs),
+                                  "gobig_healthy_on_roster": sum(b["gobig"] and b["healthy"] for b in bs),
+                                  "ppg_mean": mean([b["ppg"] for b in bs])}
         res["cases"][v] = es if v != "any_lead" else []
         if "--no-record" not in sys.argv:
             reg.record(IDEA, v, {k: x for k, x in res["variants"][v].items() if k != "per_season"})
@@ -500,10 +550,12 @@ def main():
     sid_of, lseasons, drafted, claims = league(D)
     res["league_seasons"] = lseasons
     lg = []
-    for v in ("no_single", "wr"):
-        for e in variant(ev, v):
+    wide = [e for e in ev["RB"] if e.get("heir") and (e["lead_rank"] or 999) <= 24 and e["w"] <= EARLY and e["out"]["gradable"]]
+    for v, es in (("rb", wide), ("wr", variant(ev, "wr"))):
+        for e in es:
             if e["s"] in lseasons:
-                lg.append(dict(variant=v, s=e["s"], w=e["w"], lead=e["lead"], heir=e["heir"], single=e["single"],
+                lg.append(dict(variant=v, s=e["s"], w=e["w"], lead=e["lead"], lead_rank=e["lead_rank"], route=e["route"],
+                               heir=e["heir"], single=e["single"],
                                free=e["free"], gobig=e["out"]["gobig"], ppg=e["out"]["ppg"],
                                over_cut=e["out"]["over_cut"], **league_row(e, sid_of, drafted, claims)))
     res["league"] = lg
@@ -512,19 +564,19 @@ def main():
     for (s, sid), cs in claims.items():
         for c in cs:
             if c["status"] == "complete" and c["bid"] >= 50:
-                g = (json.loads((CACHE / "sleeper_players.json").read_text()) if False else None)
                 big.append((s, c["leg"], sid, c["bid"]))
     sp = json.loads((CACHE / "sleeper_players.json").read_text())
     rows_ = []
+    gid_of = {v: k for k, v in D.sleeper.items()}
     for s, leg, sid, bid in sorted(big):
         p = sp.get(sid) or {}
-        gid = (p.get("gsis_id") or "").strip()
+        gid = gid_of.get(sid) or (p.get("gsis_id") or "").strip()
         if p.get("position") not in KEY_SHARE or drafted.get(s, {}).get(sid):
             continue
         m = [e for e in ev.get(p.get("position"), []) if e["s"] == s and e.get("heir_id") == gid]
         m2 = [e for e in ev.get(p.get("position"), []) if e["s"] == s and e["team"] == T(p.get("team") or "")]
         rows_.append({"s": s, "leg": leg, "name": p.get("full_name"), "pos": p.get("position"), "bid": bid,
-                      "event": [{k: e.get(k) for k in ("w", "lead", "lead_rank", "lead_share", "route", "single",
+                      "event": [{k: e.get(k) for k in ("w", "lead", "lead_rank", "lead_share", "route", "single", "free",
                                                        "next_name", "next_share", "heir_share")} | {"gobig": e["out"]["gobig"]}
                                 for e in m],
                       "team_events_now": [(e["w"], e["lead"], e.get("heir")) for e in m2] if not m else []})
@@ -532,6 +584,9 @@ def main():
     OUT.mkdir(exist_ok=True)
     (OUT / "all_in_heir.json").write_text(json.dumps(res, indent=1, default=str))
     for v, x in res["variants"].items():
+        if v == "hindsight_ceiling":
+            print(v, x)
+            continue
         print(f"{v:13s} n={x['n']:3d} a season {x['a_season']:.2f} gobig {x['gobig']} rate {x['rate']} ci {x['ci']} "
               f"starter {x['season_starter']} free {x['free']}/{x['free_gobig']} ppg {x['ppg_mean']}/{x['ppg_median']} "
               f"abs {x['abs_ppg_mean']} first {x['first_mean']}/{x['first_median']} top {x['wk_top']} us {x['wk_usable']}")
