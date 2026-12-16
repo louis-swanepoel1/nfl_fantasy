@@ -302,8 +302,7 @@ class Rookie(unittest.TestCase):
                       2026, PRICES, 200)
         self.assertEqual([r["player_id"] for r in rows], ["WR30", "RB2", "TE3"])
         self.assertEqual((rows[0]["mark"], rows[0]["rookie"]), ("Higher ceiling", True))
-        self.assertEqual(rows[0]["upside"], "1 in 3 like him scored like a top starter for the rest of the season; "
-                                            "2 in 3 did not.")
+        self.assertEqual(rows[0]["upside"], "1 in 3 like him scored like a top starter for the rest of the season.")
         self.assertIsNone(rows[1]["mark"])
         self.assertIsNone(rows[1]["upside"])
 

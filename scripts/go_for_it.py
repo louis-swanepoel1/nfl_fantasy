@@ -64,7 +64,7 @@ RATE = {"RB": {"held": 0.58, "season": 0.17}, "WR/TE": {"held": 0.57, "season": 
 # Rookie upside (reports/research_go_big_tier.md section 2: 7 of 21 rookie flags a Go big outcome, z 2.7).
 ROOKIE_Q = CHASE_Q                 # a rookie's bid: the 90th percentile of the class claims (price()["chase"])
 ROOKIE_MARK = "Higher ceiling"
-ROOKIE_TEXT = "1 in 3 like him scored like a top starter for the rest of the season; 2 in 3 did not."
+ROOKIE_TEXT = "1 in 3 like him scored like a top starter for the rest of the season."
 # Reserve-list heir (section 2, "The market's own class": 1 Go big outcome in 25 league-wide, 2021-26).
 HEIR_RATE = "1 in 25 became a top-12 back"
 HEIR_SHARE = 0.40                  # the lead back's share of his team's backs' carries (KEY_SHARE["RB"])
@@ -74,7 +74,7 @@ LAST_WEEK = 17                     # the outcome counts games to Week 17 (the re
 MIN_LEFT = 3                       # a season-long starter: startable in max(3, half) of his team's games left
 # Used only when the build can't grade the claims (no game history): the research's count, 2023-26.
 ALL_IN_RESEARCH = {"n": 5, "m": 1, "since": 2023, "over": 63, "source": "research"}
-LOSE_ROLE = "About 4 in 10 lose the role within a month."
+LOSE_ROLE = ""        # said once, as the held rate; its opposite ("4 in 10 lose the role") was the same fact twice (owner, 16 Dec 2026)
 # The research's "starter's workload" by snaps alone (the role games carry snap share, not counts).
 WORKLOAD_SNAP = {"RB": 0.50, "WR": 0.75, "TE": 0.70}
 KEY_SHARE = {"RB": 0.40, "WR": 0.20, "TE": 0.20}   # spikes.KEY_SHARE: a teammate with a key role
