@@ -39,6 +39,16 @@ on:
     # and ~1,180 in Sep-Nov), against ~1,900 for the old 44 builds, leaving ~800-900 for
     # pushes and pull requests (each also runs the numpy test job, ~3 minutes; the ~10-minute
     # live-data tests run only on pull requests and manual runs, no longer on pushes).
+    # Final-whistle build (owner, 16 Dec 2026: "wrap update needs to happen after the last game
+    # ended"): once the week's last game is final (last kickoff + 4 h, gameclock.GAME_LENGTH), the
+    # first gated cron within 3 h builds on the fast path and refreshes the Wrap's final scores,
+    # unless a build already started after that (scripts/ci_gate.py decide_final; the schedule says
+    # which game is last, so any gated cron also closes it). Crons follow the last game:
+    #   Mon night 01:15 Tue          final 05:15             crons 05:23 ... 06:38 Tue
+    #   EDT Mon night 00:15 Tue      final 04:15             crons 04:23, 04:38, 04:53 (Sep-Nov)
+    #   Sun night 01:20 Mon          final 05:20             crons 05:38, 06:08 Mon
+    # Sep-Jan only. A week: one ~8-minute fast build + ~7 gate stops (~1 each), ~15 minutes
+    # (~18 in Sep-Nov), ~65 a month.
     # Every league member's board (after the owner's, capped at 600 s) only on the 04:10 builds
     # and Wednesday's 16:10: 8 a week, at most ~10 more minutes each (~3.5 min locally for 11
     # teams): up to ~345 a month, ~1,425 in all (~1,525 Sep-Nov), so the owner's builds never compete for minutes.
@@ -72,6 +82,12 @@ on:
     - cron: "8,23,38,53 23 * 9-11 0"
     - cron: "53 22 * 9-11 1,4"
     - cron: "8,23,38 23 * 9-11 1,4"
+    # Final-whistle crons (see above).
+    - cron: "23,38,53 5 * 9-12,1 2"     # final whistle
+    - cron: "8,23,38 6 * 9-12,1 2"      # final whistle
+    - cron: "23,38,53 4 * 9-11 2"       # final whistle
+    - cron: "38 5 * 9-12,1 1"           # final whistle
+    - cron: "8 6 * 9-12,1 1"            # final whistle
   push:
     branches: [main]
     # A merge that changes only docs doesn't rebuild the page (owner, 7 Dec 2026).
@@ -129,8 +145,8 @@ env:
     tests.test_fs_role
 
 jobs:
-  # Team-news crons only (minute other than 10): build only inside a window that no other
-  # build has covered yet (scripts/ci_gate.py). Everything else skips this job.
+  # Team-news and final-whistle crons only (minute other than 10): build only inside a window that
+  # no other build has covered yet (scripts/ci_gate.py). Everything else skips this job.
   gate:
     if: (github.event_name == 'schedule' && !startsWith(github.event.schedule, '10 ')) || (github.event_name == 'workflow_dispatch' && inputs.fallback)
     runs-on: ubuntu-latest
