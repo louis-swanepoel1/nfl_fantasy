@@ -287,7 +287,7 @@ border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first
 th{color:var(--mute);font-weight:600}.good{color:var(--good)}.bad{color:var(--bad)}.na{color:var(--mute)}
 .spark{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px}.spark figure{margin:0}.spark figcaption{font-size:12px;
 color:var(--mute)}footer{margin-top:32px;font-size:12px;color:var(--mute)}footer dt{font-weight:600;color:var(--fg)}
-footer dd{margin:0 0 8px}
+footer dd{margin:0 0 8px}.nudge td,.nudge th{white-space:normal}
 """
 
 
@@ -344,32 +344,44 @@ def _nerd_table(cur: dict, sea: dict) -> str:
             '<th>MAE us/naive</th></tr></thead><tbody>' + "".join(rows) + "</tbody></table></div>")
 
 
-def _fmt(v, f="{:+.3f}"):
-    return '<span class="na">not live yet</span>' if v is None else _e(f.format(v))
+def _nudge_cells(n: dict | None) -> dict[str, str]:
+    """One position's Nudges for one week, as short cell texts by row."""
+    if not n:
+        return {}
+    ll, t, hl = n.get("line_lean") or {}, n.get("trig"), n.get("hi_line")
+    return {
+        "Line lean": f"{ll.get('n', 0)}/{n.get('rows', 0)}" + (f" @{ll['mean_w']:.2f}" if ll.get("mean_w") else ""),
+        "QB lean": str(n.get("qb_lean", 0)),
+        "Return lean": "-" if n.get("ret_lean") is None else str(n["ret_lean"]),
+        "Triggered": "not live yet" if t is None else (f"w{t['w']} " if t.get("w") is not None else "")
+        + f"{t['n']}" + (f" x{t['mean_factor']:.3f}" if t.get("mean_factor") else ""),
+        "High-line g": "not live yet" if hl is None else
+        (f"{hl['g']:+.3f}" if hl.get("g") is not None else "-") + f" ({hl.get('rows', 0)})",
+        "Shift": "no export" if n.get("shift") is None else f"{n['shift']:+.3f}",
+    }
 
 
 def _nudge_table(cur: dict, prev: dict | None) -> str:
-    def cells(n):
-        if not n:
-            return ['<span class="na">-</span>'] * 6
-        ll = n.get("line_lean") or {}
-        t, hl = n.get("trig"), n.get("hi_line")
-        return [f"{ll.get('n', 0)}/{n.get('rows', 0)}" + (f" @{ll['mean_w']:.2f}" if ll.get("mean_w") else ""),
-                f"{n.get('qb_lean', 0)}" + ("" if n.get("ret_lean") is None else f" / {n['ret_lean']}"),
-                _fmt(None) if t is None else f"w {t['w'] if t.get('w') is not None else '?'}, {t['n']} rows"
-                + (f" x{t['mean_factor']:.3f}" if t.get("mean_factor") else ""),
-                _fmt(None) if hl is None else (f"g {hl['g']:+.3f}" if hl.get("g") is not None else "g -")
-                + f", {hl.get('rows', 0)} rows",
-                _fmt(n.get("shift")),
-                ("table " + " ".join(f"{s:+.2f}" for _, s in n["shift_table"])) if n.get("shift_table") else "-"]
-    rows = []
-    for pos in BLEND_POS:
-        for lab, n in (("this", cur.get(pos)), ("last", (prev or {}).get(pos))):
-            c = cells(n)
-            rows.append(f"<tr><td>{pos} {lab}</td>" + "".join(f"<td>{x}</td>" for x in c) + "</tr>")
-    return ('<div class="wrap"><table><thead><tr><th></th><th>Line lean</th><th>QB / ret lean</th><th>Triggered</th>'
-            '<th>High-line</th><th>Shift</th><th>WR level</th></tr></thead><tbody>' + "".join(rows)
-            + "</tbody></table></div>")
+    """Rows: each Nudge; columns: RB, WR, TE, this week over last week (small). WR's level table below."""
+    kinds = ("Line lean", "QB lean", "Return lean", "Triggered", "High-line g", "Shift")
+    now = {p: _nudge_cells(cur.get(p)) for p in BLEND_POS}
+    was = {p: _nudge_cells((prev or {}).get(p)) for p in BLEND_POS}
+
+    def cell(p, k):
+        a, b = now[p].get(k, "-"), was[p].get(k, "-")
+        cls = ' class="na"' if a == "not live yet" else ""
+        return f'<td{cls}>{_e(a)}<br><span class="sub">{_e(b)}</span></td>'
+    rows = "".join(f"<tr><td>{_e(k)}</td>" + "".join(cell(p, k) for p in BLEND_POS) + "</tr>" for k in kinds)
+    table = ('<div class="wrap"><table class="nudge"><thead><tr><th>This week<br><span class="sub">last week</span></th>'
+             + "".join(f"<th>{p}</th>" for p in BLEND_POS) + "</tr></thead><tbody>" + rows + "</tbody></table></div>")
+    lv = []
+    for lab, src in (("this week", cur), ("last week", prev or {})):
+        t = (src.get("WR") or {}).get("shift_table")
+        if t:
+            lv.append(f"{lab}: " + ", ".join(f"{lvl:.0f}+ {sh:+.2f}" for lvl, sh in t))
+    note = ('<p class="sub">WR level shift by projected points, ' + "; ".join(lv) + ".</p>") if lv else ""
+    return table + '<p class="sub">Line lean: rows leaned / rows @ mean weight. Triggered: weight, rows fired, mean ' \
+        "factor. High-line: g (rows lifted).</p>" + note
 
 
 def render_html(res: dict) -> str:
