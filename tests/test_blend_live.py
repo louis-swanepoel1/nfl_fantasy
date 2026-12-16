@@ -575,9 +575,9 @@ class Whitelist(Base):
     def test_merge_reads_only_the_whitelist(self):
         e = entry(10.0)
         leak = {"median": 11.0, "mean": 12.0, "recipe": "E4+s", "members": {"R3m": 1.0}, "ecr_wk_l": 0.3,
-                "series": {"R3": 2.0}, "_m": {"L2": 1.0}, "median_raw": 11.5, "lean": 0.2}
+                "series": {"R3": 2.0}, "_m": {"L2": 1.0}, "median_raw": 11.5, "lean": 0.2, "hi_line": 0.05}
         out = BL.merged(e, {k: leak[k] for k in BL.KEEP})
-        self.assertEqual(set(out) - set(e), {"recipe", "lean", "median_raw"})
+        self.assertEqual(set(out) - set(e), {"recipe", "lean", "median_raw", "hi_line"})
         self.assertEqual((out["lean"], out["median_raw"], out["healthy"]), (0.2, 11.5, 11.0))
         for k in ("members", "ecr_wk_l", "series", "_m"):
             self.assertNotIn(k, out)
