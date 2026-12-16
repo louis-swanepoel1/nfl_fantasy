@@ -1319,6 +1319,10 @@ class Page(unittest.TestCase):
         self.render(b, "wrap frozen, finals not in", {
             "text": {"#wrap .wv-lede": ["Week 13 is over", "Final scores aren't in yet"]},
             "notext": {"#wrap .wv-lede": ["Week 13: won", "Scores as of"]}})
+        b["wrap"]["live"]["final_next"] = False      # kept without inputs: no build will bring them
+        self.render(b, "wrap frozen, finals not in, none coming", {
+            "text": {"#wrap .wv-lede": ["Final scores aren't in yet."]},
+            "notext": {"#wrap .wv-lede": ["after the next build", "Week 13: won"]}})
         b["wrap"]["live"]["final_in"] = True
         self.render(b, "wrap frozen, finals in", {"text": {"#wrap .wv-lede": ["Week 13: won"]},
                                                   "notext": {"#wrap .wv-lede": ["Final scores aren't in yet", "Scores as of"]}})

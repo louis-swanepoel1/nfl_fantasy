@@ -2527,7 +2527,7 @@ function wrapLive(L, prev, b) {
     <h2>${headline}</h2>
     <div class="sc">${n1(M.me)}${isNum(M.them) ? ` <small>– ${n1(M.them)}</small>` : ""}</div>
     ${odds ? `<div class="meta">${odds}</div>` : ""}${medLine ? `<div class="meta">${medLine}</div>` : ""}
-    ${cut ? `<div class="meta">Final scores aren't in yet; they land after the next build.</div>` : over || (!behind && b && b.generated_at && short(L.as_of) === short(b.generated_at)) ? "" : `<div class="meta">Scores as of ${esc(short(L.as_of))}.</div>`}
+    ${cut ? `<div class="meta">Final scores aren't in yet${L.final_next === false ? "." : "; they land after the next build."}</div>` : over || (!behind && b && b.generated_at && short(L.as_of) === short(b.generated_at)) ? "" : `<div class="meta">Scores as of ${esc(short(L.as_of))}.</div>`}
     ${wins.length ? wvWorm(wins, M) : ""}</section>`;
   const misses = wvMisses(L);
   // Your calls: the starters I picked over what the Model suggested, what each was worth.

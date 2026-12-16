@@ -661,8 +661,10 @@ def attach(board: dict, inp, values: dict, kickoffs: dict, now: datetime, first_
         rec = refresh_frozen(rec, inp, now, warnings, cache_dir, rid)
         review = inp.wrap if review_ready(inp.wrap, fw) else rec.get("prev")
         done = final_at(getattr(inp, "schedule", None), board.get("season"), fw)
-        board["wrap"] = compose(review, {**rec["live"], "frozen": True, "final_in": has_finals(rec["live"], done)},
-                                fw, board["season"])
+        # final_next: a block kept with its inputs is rebuilt by the next build after the final whistle; one
+        # kept without them (written before 16 Dec 2026) never is, so the page promises nothing.
+        board["wrap"] = compose(review, {**rec["live"], "frozen": True, "final_in": has_finals(rec["live"], done),
+                                         "final_next": bool(rec.get("inputs"))}, fw, board["season"])
 
 
 def final_at(schedule: list[dict] | None, season, week: int) -> datetime | None:
@@ -705,6 +707,11 @@ def refresh_frozen(rec: dict, inp, now: datetime, warnings: list, cache_dir=None
     try:
         fetch = getattr(inp, "fetch_scores", None) or (lambda s, w: _fetch_scores(inp, s, w))
         matchups, lines = fetch(season, week)
+        if state.get("matchup_ids") is not None:
+            # The pairs the live block had (a playoff week's from the brackets, build_board.playoff_matchups):
+            # Sleeper's raw matchups can keep regular-schedule placeholder pairs, so a bye never gets an opponent.
+            ids = {rid: mid for rid, mid in state["matchup_ids"]}
+            matchups = [{**m, "matchup_id": ids.get(m.get("roster_id"))} for m in matchups or []]
         kos = GC.team_kickoffs(getattr(inp, "schedule", None) or [], season, week)
         live = run(state, matchups, lines, kos, now, None)
     except Exception as e:  # noqa: BLE001  (display only: the kept block stands, marked not final)
@@ -778,7 +785,8 @@ def frozen_inputs(board: dict, inp, values: dict) -> dict:
             "players": rows, "others": others, "prior_lines": prior,
             "scoring": inp.league.get("scoring_settings") or {},
             "names": [[k, v] for k, v in (inp.team_names or {}).items()],
-            "team_of": team_of, "median": bool(sim.median_week((inp.league or {}).get("settings"), board.get("week"))),
+            "team_of": team_of, "matchup_ids": [[m.get("roster_id"), m.get("matchup_id")] for m in mus],
+            "median": bool(sim.median_week((inp.league or {}).get("settings"), board.get("week"))),
             "pregame_matchup": getattr(inp, "pregame_matchup", None) if inp.primary else None}
 
 

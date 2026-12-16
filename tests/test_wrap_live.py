@@ -540,6 +540,33 @@ class FinalWhistle(Roll):
         self.attach(board, inp, self.AFTER + timedelta(hours=2), self.NEXT)
         self.assertEqual((board["wrap"]["live"]["matchup"]["me"], self.fetched), (31.0, []))
 
+    def test_refresh_keeps_the_live_blocks_pairs_not_sleepers_placeholders(self):
+        """A playoff week: Sleeper's raw matchups can keep a regular-schedule placeholder pair (playoff_audit #2).
+        The refresh keeps the pairs the live block had (bracket-applied), so a bye never gets an opponent."""
+        board, inp = self.board(13, self.REVIEW12, live_week=13)
+        inp.matchups = [{**m, "matchup_id": None} for m in inp.matchups]        # my bye, from the brackets
+        self.attach(board, inp, NOW, EARLY)
+        board, inp = self.board(14, self.REVIEW12)
+        inp.fetch_scores = self.finals(31.0)                                    # raw: paired with roster 2
+        self.attach(board, inp, self.AFTER, self.NEXT)
+        L = board["wrap"]["live"]
+        self.assertTrue(L["final_in"])
+        self.assertIsNone(L["matchup"].get("them"), "a bye: no placeholder opponent")
+        self.assertNotIn(L["matchup"].get("state"), ("won", "lost", "tied"))
+
+    def test_a_block_kept_without_inputs_promises_no_next_build(self):
+        board, inp = self.board(13, self.REVIEW12, live_week=13)
+        self.attach(board, inp, NOW, EARLY)
+        path = WL.freeze_path(self.tmp.name, 2026, 13, inp.roster_id)
+        rec = json.loads(path.read_text())
+        rec.pop("inputs")                                                       # written before 16 Dec 2026
+        path.write_text(json.dumps(rec))
+        board, inp = self.board(14, self.REVIEW12)
+        inp.fetch_scores = self.finals(31.0)
+        self.attach(board, inp, self.AFTER, self.NEXT)
+        L = board["wrap"]["live"]
+        self.assertEqual((L["final_in"], L["final_next"], self.fetched), (False, False, []))
+
     def test_no_refresh_before_the_final_whistle(self):
         self.assertIsNone(WL.frozen_week(self.SCHED, 2026, MNF + timedelta(hours=3)), "still under way: the live path")
 
