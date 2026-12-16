@@ -957,6 +957,22 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         last = by_wk[max(by_wk)]
         if last["position"] == "K" and max(by_wk) >= w - 3:
             kickers[gsis] = last
+    # Live: a kicker Sleeper lists as his team's kicker without a recent kick for it (newly signed
+    # after the old one was ruled out, released or left: kdef.team_kickers) gets a row on his new
+    # team, valued by the same K model from his career kicks (km.project's residual, own_model.add_k's
+    # om_k_ppa) and that team's game. He replaces any row from an old team.
+    newcomers = {}
+    if live and sleeper_players:
+        kw = kdef.kick_weeks(d)
+        team_k = kdef.team_kickers(sleeper_players, w, kw, km._gsis)
+        fresh = kdef.newcomers(team_k, sleeper_players, w, kw, km._gsis)
+        for spid, team in sorted(team_k.items()):
+            sp = sleeper_players.get(spid) or {}
+            g = km._gsis(sp)
+            if g in kickers and kickers[g]["team"] == team:
+                continue                      # kicked for this team recently: today's row
+            kickers.pop(g, None)
+            newcomers[spid] = (g, team, sp)
     for gsis, last in kickers.items():
         team = last["team"]
         if team not in games:
@@ -967,12 +983,27 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         sp = {"player_id": "gsis:" + gsis, "gsis_id": gsis, "full_name": last["player_display_name"], "position": "K", "team": team}
         m = km.project("gsis:" + gsis, sp, team, w)
         st_proj = sl_proj.get(spid) if spid else None
+        # A kicker who didn't kick his team's latest game (cut or replaced) rarely plays: learned
+        # from 2020+ (see KickerModel.p_active). Live, one ruled out (Sleeper's status merged into the
+        # report) doesn't kick: 0, so his team's game isn't counted twice beside a new kicker.
+        # Live, one Sleeper lists elsewhere or as a free agent no longer kicks for this team (review,
+        # 15 Dec 2026): 0, or a team that signed a newcomer would count its game twice.
+        out_k = AV.is_out_now(report.get(gsis, (None, None))[0]) or (
+            bool(sleeper_players) and kdef.gone_from(sleeper_players.get(spid or ""), team))
+        p_k = 0.0 if live and out_k else km.p_active(gsis, team, w)
         rows.append(common(team, {"season": s, "week": w, "gsis": gsis, "sleeper_id": spid, "name": last["player_display_name"],
                                   "pos": "K", "team": team, "model": m,
                                   "sleeper": score(st_proj, U.scoring) if st_proj else None,
-                                  # A kicker who didn't kick his team's latest game (cut or replaced)
-                                  # rarely plays: learned from 2020+ (see KickerModel.p_active).
-                                  "p_play": km.p_active(gsis, team, w)}))
+                                  "p_play": p_k}))
+    for spid, (gsis, team, sp) in newcomers.items():
+        if team not in games or (only is not None and spid not in only):
+            continue
+        st_proj = sl_proj.get(spid)
+        name = sp.get("full_name") or f"{sp.get('first_name', '')} {sp.get('last_name', '')}".strip()
+        rows.append(common(team, {"season": s, "week": w, "gsis": gsis, "sleeper_id": spid, "name": name,
+                                  "pos": "K", "team": team, "model": km.project(spid, {**sp, "player_id": spid}, team, w),
+                                  "sleeper": score(st_proj, U.scoring) if st_proj else None,
+                                  "p_play": km.p_active(gsis, team, w, newcomer=spid in fresh)}))
     for team in games:
         spid = NFLVERSE_TO_SLEEPER_TEAM.get(team, team)
         if only is not None and spid not in only:

@@ -62,6 +62,78 @@ def kicker_status(by_team: dict, gsis: str, team: str, week: int) -> str | None:
     return "incumbent" if gsis in by_team[team][max(weeks)] else "displaced"
 
 
+RECENT_WEEKS = 3   # a kicker who kicked for his team within this many weeks is its kicker (today's window)
+
+
+def kick_weeks(d) -> dict:
+    """{gsis: {week: team}} of every kicker's stat lines in a season's Data (d.rows)."""
+    out = {}
+    for g, by_wk in (getattr(d, "rows", None) or {}).items():
+        ks = {int(w): r.get("team") for w, r in by_wk.items() if r.get("position") == "K"}
+        if ks:
+            out[g] = ks
+    return out
+
+
+def team_kickers(sleeper_players: dict, week: int, kicks: dict, gsis_of) -> dict:
+    """{Sleeper id: nflverse team} of every kicker who counts as his team's kicker in `week`
+    (owner, 15 Dec 2026: "If they switch kickers, it's done. This new guy's playing").
+    Candidates: kickers Sleeper lists Active on a team and not ruled out (status.player_out_now).
+    One counts when he kicked for that team in the last RECENT_WEEKS weeks, or Sleeper's depth chart
+    lists him first, or the team has no candidate who kicked recently: then the only candidate, else
+    the depth chart's first, then the latest kick for the team, then the Sleeper id (a stable key).
+    So a newly signed kicker replaces a ruled-out, released or departed one; a healthy kicking
+    starter's backup doesn't count. kicks: kick_weeks(ctx.cur); gsis_of(sp) -> gsis or None."""
+    import status as AV
+    from sources import nflverse_team
+    by_team = defaultdict(list)
+    for sid, sp in (sleeper_players or {}).items():
+        if (sp or {}).get("position") != "K" or sp.get("status") != "Active" or not sp.get("team"):
+            continue
+        if AV.player_out_now(sp):
+            continue
+        team = nflverse_team(sp["team"])
+        g = gsis_of(sp)
+        last = max((w for w, t in (kicks.get(g) or {}).items() if t == team), default=None) if g else None
+        by_team[team].append((str(sid), sp.get("depth_chart_order") == 1, last))
+    out = {}
+    for team, cands in by_team.items():
+        recent = [c for c in cands if c[2] is not None and c[2] >= week - RECENT_WEEKS]
+        keep = recent + [c for c in cands if c[1]]
+        if not recent:
+            keep.append(min(cands, key=lambda c: (not c[1], -(c[2] or 0), c[0])))
+        for c in keep:
+            out[c[0]] = team
+    return out
+
+
+def recent_for(kicks: dict, gsis: str | None, team: str, week: int) -> bool:
+    """Did he kick for `team` in the RECENT_WEEKS weeks before `week`?"""
+    return bool(gsis) and any(t == team and w >= week - RECENT_WEEKS for w, t in (kicks.get(gsis) or {}).items())
+
+
+def gone_from(sp: dict | None, team: str) -> bool:
+    """Live: Sleeper lists this kicker on another team or as a free agent, so he no longer kicks for
+    `team` (a fact, not a chance: CLAUDE.md "Traded or released players are gone"). Unknown to Sleeper:
+    False (no evidence)."""
+    if not sp:
+        return False
+    from sources import nflverse_team
+    return not sp.get("team") or nflverse_team(sp["team"]) != team
+
+
+def newcomers(team_k: dict, sleeper_players: dict, week: int, kicks: dict, gsis_of) -> set:
+    """Sleeper ids in team_k (team_kickers) that read the incumbent's chance as newly signed: no recent
+    kick for his team, and nobody team_k counts for that team kicked for it recently. A depth-chart
+    first beside a sound kicker who kicks (a starter back from a reserve list while the fill-in is
+    still on the roster, or a stale depth chart) keeps the learned "displaced" rate, so no team's
+    game is counted twice at the incumbent's rate (review, 15 Dec 2026)."""
+    recent = {sid: recent_for(kicks, gsis_of((sleeper_players or {}).get(sid) or {}), team, week)
+              for sid, team in team_k.items()}
+    kicking = {team_k[sid] for sid, r in recent.items() if r}
+    return {sid for sid, team in team_k.items() if not recent[sid] and team not in kicking}
+
+
 def active_events(pw: list[dict], games: dict) -> list[tuple[str, int]]:
     """(status, kicked) for every kicker the board would have projected in each
     week of `pw`: kicked within the previous three weeks, for a team that played
@@ -162,10 +234,11 @@ class KickerModel:
             out[status] = {"rate": num_ / den if den else pooled, "n": n}
         return out
 
-    def p_active(self, gsis: str | None, team: str, week: int) -> float:
+    def p_active(self, gsis: str | None, team: str, week: int, newcomer: bool = False) -> float:
         """Chance he kicks for `team` in `week`, from who kicked its latest game
-        before `week` (point-in-time: ctx.cur only holds earlier weeks)."""
-        status = kicker_status(self._cur_kicks, gsis, team, week) if gsis else None
+        before `week` (point-in-time: ctx.cur only holds earlier weeks). newcomer: the team's
+        kicker by team_kickers without a recent kick for it (newly signed): the incumbent's rate."""
+        status = None if newcomer else kicker_status(self._cur_kicks, gsis, team, week) if gsis else None
         return round(self.active.get(status or "incumbent", {}).get("rate", 1.0), 3)
 
     def _gsis(self, sp: dict) -> str | None:

@@ -2956,6 +2956,12 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         # game has kicked off, Sleeper has locked the slot and nobody streams into it.
         locked = any(kicked_off(ctx, p.get("team"), wk, now) for p in mine_all if p["id"] in starters)
         cands = []
+        # Only kickers who are their team's kicker: kicked in the last 3 weeks (a ruled-out one too: his
+        # card prices the absence), or kdef.team_kickers counts him (Sleeper's depth chart lists him
+        # first, or a newly signed one whose team has no other sound kicker; owner, 15 Dec 2026: "If
+        # they switch kickers, it's done").
+        import kdef
+        team_k = kdef.team_kickers(sps, wk, kdef.kick_weeks(ctx.cur), km._gsis) if pos == "K" else {}
         for pid, sp in sps.items():
             if (sp.get("position") != pos) or pid in owned or not sp.get("team"):
                 continue
@@ -2963,9 +2969,9 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                 continue
             team = nflverse_team(sp.get("team") if pos == "K" else pid)
             if pos == "K":
-                # Only kickers who are their team's kicker this season.
                 gsis = km._gsis(sp)
-                if not gsis or not any(w_ >= wk - 3 for w_ in ctx.cur.rows.get(gsis, {})):
+                recent = gsis and any(w_ >= wk - kdef.RECENT_WEEKS for w_ in ctx.cur.rows.get(gsis, {}))
+                if not recent and str(pid) not in team_k:
                     continue
                 this = km.project(pid, sp, team, wk)
             else:
