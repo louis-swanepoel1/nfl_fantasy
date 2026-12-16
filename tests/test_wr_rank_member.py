@@ -485,7 +485,8 @@ class Training(unittest.TestCase):
         season, week, y, e4, r3m = self.data()
         y = y + np.where(e4 >= 10.0, 1.5, 0.0)                    # starters run 1.5 over the number
         I = _inputs(season, week, y, e4, r3m, np.full(len(y), 2.0), r3=e4 + 1.0)
-        with mock.patch.object(TB, "TARGETS", [2023, 2024, 2025, 2026]):
+        with mock.patch.object(TB, "TARGETS", [2023, 2024, 2025, 2026]), \
+                mock.patch.object(BM, "LEVEL_SHIFT_POS", ()):
             off = TB.recipes(I, 2026, 9)
             self.assertNotIn("shift_table", off["this_week"]["ranked"])
             self.assertNotIn("shift_table", off["this_week"]["unranked"])
@@ -554,7 +555,8 @@ class Training(unittest.TestCase):
     def test_recipes_ranked_at_the_weight_unranked_as_before(self):
         season, week, y, e4, r3m = self.data()
         I = _inputs(season, week, y, e4, r3m, np.full(len(y), 2.0), r3=e4 + 1.0)
-        with mock.patch.object(TB, "TARGETS", [2023, 2024, 2025, 2026]):
+        with mock.patch.object(TB, "TARGETS", [2023, 2024, 2025, 2026]), \
+                mock.patch.object(BM, "LEVEL_SHIFT_POS", ()):   # the switch-off recipe (on: tested above)
             rec = TB.recipes(I, 2026, 9)
             wt = TB.rank_weight(I, 2026, 9)
             c4, cr = TB.shift_const(I, "E4", 2026, 9)[0], TB.shift_const(I, "R3", 2026, 9)[0]
