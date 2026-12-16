@@ -803,6 +803,41 @@ def ret_lean_weight(row, pos):
     return RET_LEAN_W * min(v / RET_LEAN_FULL, 1.0)
 
 
+# Rain layer (research, 16 Dec 2026; reports/research_rain.md; owner: "rain ... makes it much harder to catch the
+# ball"): OFF. This week's served number x (1 + RAIN_G[pos]) when the row's rain (RAIN_COL: mm in the hour ending at
+# the kickoff hour; live, Open-Meteo's forecast) is RAIN_MM or more and the game is not freezing (snow was measured
+# apart, on too few rows). RB, rolling origin 2021-26, walk-forward factor: +0.07% (z 1.0), 6/6 seasons, rain rows
+# +0.60% (z 1.1): the sound path, level. WR and TE did not pass a recommendation. RAIN_G is the factor as of 2026
+# Week 14 (865 earlier rain rows); the training job should refit it weekly once it is on. A switch changes on the
+# owner's word: RAIN_LAYER_POS = ("RB",). Until the Blend's live row carries RAIN_COL the layer changes nothing
+# even when on (a row without it is never scaled): what that takes is in the report.
+RAIN_LAYER_POS: tuple = ()
+RAIN_COL = "rain_mm"
+RAIN_MM = 0.1
+RAIN_G = {"RB": -0.11}
+RAIN_CLIP = 0.30
+
+
+def rain_factor(row, pos, on=None):
+    """The rain layer's factor for a row: 1.0 off the switch (`on` default RAIN_LAYER_POS), without a finite rain
+    reading, under RAIN_MM, or in a freezing game."""
+    on = RAIN_LAYER_POS if on is None else on
+    if not row or pos not in on:
+        return 1.0
+    v = _num(row.get(RAIN_COL))
+    if v is None or v < RAIN_MM or (_num(row.get("cold")) or 0.0) >= 1.0:
+        return 1.0
+    return 1.0 + max(-RAIN_CLIP, min(RAIN_CLIP, float(RAIN_G.get(pos, 0.0))))
+
+
+def rain_layer(median, mean, row, pos, on=None):
+    """(median, mean, factor) with the rain layer; the numbers come back untouched when the factor is 1."""
+    f = rain_factor(row, pos, on)
+    if f == 1.0:
+        return median, mean, 1.0
+    return (None if median is None else max(median * f, 0.0)), (None if mean is None else max(mean * f, 0.0)), f
+
+
 def lean_weight_for(implied, pos, row=None, ret=True):
     """The served lean weight: the line lean, raised to QB_LEAN_W on a QB-change row at QB_LEAN_POS and to the
     return lean's weight at RET_LEAN_POS (row None: the line lean only, as on next week's and neutral games).
