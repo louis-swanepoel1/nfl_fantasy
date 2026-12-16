@@ -14,7 +14,8 @@ lead with a key role. The rule is general (never a named player):
     with no usage for anyone, the depth chart alone (the next order in the lead's own chart spot, e.g. the same
     receiver spot; with no spot on the lead, order 2 at the position). A rostered backup means no stash;
   - if he starts: his number with the lead sitting. With / without's "sits" value where the build ran it (a lead in
-    doubt), else the lead's healthy number x INHERIT (a judgment cut, display only, not measured yet: BACKLOG §3),
+    doubt), else the lead's healthy number x INHERIT (a judgment cut, display only; measured 16 Dec 2026,
+    reports/research_stash_if_sits.md: no fitted form beat it on error, "sits" does at RB; BACKLOG §3),
     never below the stash's own healthy number with the lead playing (review 16 Dec 2026: a committee back such
     as a 9-point RB2 behind a 10-point lead read 7.3 "if he sits", under his own number);
     he must rank as a starter at his position on that number (RB 24, WR 36, TE 12 here: go_for_it.starter_counts

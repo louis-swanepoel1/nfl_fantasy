@@ -193,7 +193,8 @@ def paired(ev: list[dict], a, b) -> dict | None:
     n, g = len(ev), len(cl)
     gain = (ea - eb) / n
     se = math.sqrt(g / (g - 1) * sum((cl[k] - cn[k] * gain) ** 2 for k in cl)) / n if g > 1 else None
-    return {"gain": round(gain, 4), "se": None if se is None else round(se, 4), "mae_a": round(ea / n, 4),
+    return {"gain": round(gain, 4), "se": None if se is None else round(se, 4),
+            "z": None if not se else round(gain / se, 2), "mae_a": round(ea / n, 4),
             "mae_b": round(eb / n, 4), "pct": round(gain / (ea / n), 4) if ea else None, "n": n}
 
 
@@ -326,15 +327,13 @@ def main_check():
             per = compare(variant, rows)
             sub_rows = [e for e in rows if stashy(e) and e["season"] in SCORED and eid(e) in pred[variant]]
             sub = paired(sub_rows, [pred["rule07"][eid(e)] for e in sub_rows], [pred[variant][eid(e)] for e in sub_rows])
-            if sub and sub.get("se"):
-                sub["z"] = round(sub["gain"] / sub["se"], 2)
             v = P.verdict(per, subset=sub, sound=SOUND, seasons=SCORED, registry_entry=reg.entry("if_sits", variant))
             out[grp] = {"per_season": per, "pooled": v["pooled"], "subset": sub, "adopt": v["adopt"], "path": v["path"],
                         "reasons": v.get("reasons"), "small_win": v.get("small_win"), "registry": v.get("registry")}
         res["variants"][variant] = out
     # The list's cut: of the events a rule puts at a starter's number, how many scored a usable start.
     cal = {}
-    for variant in ("rule07", "lin", "sits"):
+    for variant in ("rule07", "lin", "ratio", "sits"):
         for p_ in SKILL:
             rows = [e for e in first if e["pos"] == p_ and e["season"] in SCORED and stashy(e) and eid(e) in pred[variant]]
             fl = [e for e in rows if pred[variant][eid(e)] >= e["cut"]]
@@ -344,6 +343,14 @@ def main_check():
                                       "mean_pred": round(sum(pred[variant][eid(e)] for e in fl) / len(fl), 2) if fl else None,
                                       "mean_actual": round(sum(e["actual"] for e in fl) / len(fl), 2) if fl else None}
     res["list_cut"] = cal
+    # Where with / without runs live: the lead listed Questionable or Doubtful on the final report.
+    doubt = {}
+    for p_ in SKILL + ("ALL",):
+        rows = [e for e in first if (p_ == "ALL" or e["pos"] == p_) and e["season"] in SCORED and eid(e) in pred["lin"]
+                and str(e.get("lead_status") or "").split()[0:1] in (["Questionable"], ["Doubtful"])]
+        doubt[p_] = {v: paired(rows, [pred["rule07"][eid(e)] for e in rows], [pred[v][eid(e)] for e in rows])
+                     for v in ("lin", "sits")}
+    res["lead_in_doubt"] = doubt
     res["means"] = {p_: {k: round(float(np.mean([e[k] for e in first if e["pos"] == p_])), 2)
                          for k in ("actual", "lead_h", "own", "sits", "today", "lead_share", "backup_share")}
                     | {"median_actual": round(float(np.median([e["actual"] for e in first if e["pos"] == p_])), 2)}
@@ -363,6 +370,9 @@ def main_check():
     log("final lin", final, "ratio", final_ratio)
     log("list cut", json.dumps(cal))
     log("means", json.dumps(res["means"]))
+    log("lead in doubt", json.dumps(doubt))
+    from collections import Counter
+    log("lead status", Counter(str(e.get("lead_status")) for e in first).most_common(8))
     return 0
 
 
