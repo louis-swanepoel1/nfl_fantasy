@@ -2014,5 +2014,67 @@ class RanksBackExportPath(unittest.TestCase):
                 RB.RB_EXPORT = saved
 
 
+class Wind15Switch(unittest.TestCase):
+    """Strong wind as a step (own_model.WIND15_POS, reports/research_strong_wind.md): off = today's inputs and
+    numbers exactly; on adds om_w15 (wind 15+ mph, derived from `wind`) at the named positions only."""
+    TODAY = {"QB": ["recent", "xfp", "implied", "coach", "wind", "short_rest", "li", "spread", "total", "opp_allowed",
+                    "rec_out", "qb_own", "qb_start"],
+             "DEF": ["model", "opp_implied", "wind", "def_nq_late"]}
+
+    def _rows(self):
+        rnd = random.Random(7)
+        rows = []
+        for i in range(400):
+            wind = (0.0, 6.0, 9.0, 12.0, 16.0, 22.0)[i % 6]
+            m = 5.0 + rnd.random() * 4
+            rows.append({"season": 2025 + (i % 2), "week": 1 + i % 12, "pos": "DEF", "team": f"T{i % 32}",
+                         "played": True, "p_play": 1.0, "model": m, "opp_implied": 18.0 + rnd.random() * 8,
+                         "wind": wind, "def_nq_late": 0.0,
+                         "actual": m + (3.0 if wind >= 15 else 0.0) + rnd.gauss(0, 1.0)})
+        return rows
+
+    def test_off_is_todays_inputs(self):
+        self.assertEqual(OM.WIND15_POS, ())                       # a switch changes on the owner's word
+        for pos, names in OM.FEATURES.items():
+            self.assertNotIn(OM.W15, names, pos)
+        for pos, names in self.TODAY.items():
+            self.assertEqual(OM.FEATURES[pos], names)
+        self.assertIs(OM.wind15_features(OM.FEATURES)["DEF"], OM.FEATURES["DEF"])
+
+    def test_off_is_todays_numbers(self):
+        rows = self._rows()
+        a, b = OM.fit(rows, "DEF", 2026), OM.fit(rows, "DEF", 2026, names=self.TODAY["DEF"])
+        self.assertEqual(a["names"], self.TODAY["DEF"])
+        self.assertEqual(a["beta"], b["beta"])
+        r = dict(rows[4], actual=None)
+        self.assertEqual(OM.predict(a, r)[0], OM.predict(b, r)[0])
+        self.assertNotIn(OM.W15, [f["factor"] for f in OM.predict(a, r)[1]])
+
+    def test_flag_is_derived_from_the_rows_wind(self):
+        self.assertEqual(OM.value({"wind": 15.0}, OM.W15), 1.0)
+        self.assertEqual(OM.value({"wind": 22.4}, OM.W15), 1.0)
+        self.assertEqual(OM.value({"wind": 14.9}, OM.W15), 0.0)
+        self.assertEqual(OM.value({"wind": 0.0, "dome": 1.0}, OM.W15), 0.0)      # a dome or closed roof reads 0
+        self.assertEqual(OM.value({}, OM.W15), 0.0)                               # no wind read: not strong wind
+        self.assertEqual(OM.value({"wind": None}, OM.W15), 0.0)
+
+    def test_on_adds_the_step_only_where_named(self):
+        on = OM.wind15_features(OM.FEATURES, on=("QB", "DEF"))
+        self.assertEqual(on["DEF"], self.TODAY["DEF"] + [OM.W15])
+        self.assertEqual(on["QB"], self.TODAY["QB"] + [OM.W15])
+        for pos in ("RB", "WR", "TE", "K"):
+            self.assertIs(on[pos], OM.FEATURES[pos])
+        self.assertEqual(OM.wind15_features(on, on=("QB", "DEF")), on)            # never added twice
+        rows = self._rows()
+        off, m = OM.fit(rows, "DEF", 2026), OM.fit(rows, "DEF", 2026, names=on["DEF"])
+        calm, windy = dict(rows[2], actual=None, model=7.0, opp_implied=22.0), None
+        windy = dict(calm, wind=16.0)
+        step = OM.predict(m, windy)[0] - OM.predict(m, dict(calm, wind=14.0))[0]
+        self.assertGreater(step, 1.0)                                              # the 3-point step is found
+        self.assertLess(abs(OM.predict(off, windy)[0] - OM.predict(off, dict(calm, wind=14.0))[0]), step)
+        self.assertIn(OM.W15, [f["factor"] for f in OM.predict(m, windy)[1]])
+        self.assertIn(OM.W15, OM.LABELS)
+
+
 if __name__ == "__main__":
     unittest.main()
