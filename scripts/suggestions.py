@@ -670,8 +670,8 @@ def week_matchup(b: dict) -> list[dict]:
         return [item(f"Live vs {opp}: {round(wp * 100)}% to win", f"{scored:.1f} scored; {left}{stakes}", pr,
                      "matchup", expires_utc=expires, matchup_state=state)]
     if 0.4 <= wp <= 0.6:
-        text = f"Coin flip vs {opp}: {round(wp * 100)}% to win"
-    elif wp > 0.6:
+        return []  # the hero's ring and verdict already say it (owner, 16 Dec)
+    if wp > 0.6:
         text = f"Favoured vs {opp}: {round(wp * 100)}% to win"
     else:
         text = f"Underdog vs {opp}: {round(wp * 100)}% to win"

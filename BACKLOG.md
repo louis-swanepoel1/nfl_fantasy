@@ -118,6 +118,10 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### UI batch 1 leftovers (owner, 16 Dec 2026)
+- [ ] **Questionable teammates on the opened row.** Owner: "If questionable after friday practice info, from then on show questionable player with a questionable designation. After team news before kickoff, only show out." Today only teammates the model counts as out are named (`model._teammates_out`; `test_questionable_never_named`), so a Questionable teammate never reaches the line. Test or display change: carry Questionable teammates from the final report into `vac_out` for display only (`returns.report_pending` false, before inactives), as "Name (TE, Questionable)", numbers unchanged.
+- [ ] **Start/Sit weather: wind arrow and sky words.** Owner's table sketch: sky words, else temperature, wind arrow and speed. `start_sit.py`'s `g[team].wx` has no wind direction or sky; add `wind_dir_deg` from `features.game_weather` (display only) and a sky word where the forecast has one.
+
 ### Keeper deadline (owner, 13 Dec 2026)
 - **Owner:** "Keeper deadline is normally about a month before we draft. I will only be able to give you the keeper deadline and draft day in the off season."
 - [ ] Ask for the keeper deadline and draft day when the league is renewed for 2027; build the season rollover and Get a pick reopening before then (January), so they're ready a month ahead of the draft.

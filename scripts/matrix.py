@@ -384,6 +384,9 @@ def vacated_who(d, report: dict, week: int, team: str, gone: list, live_status=N
     return out
 
 
+VAC_MIN_SHARE = 0.10
+
+
 def vac_named(who: list[dict], gsis: str, pos: str, exp_targets: float = 0.0, exp_carries: float = 0.0) -> list[dict]:
     """Display only: the counted teammates (vacated_who) behind a row's vacated and rec_out, as
     {name, pos, status} (no shares), the row's own player left out, ordered by the volume each frees
@@ -394,7 +397,10 @@ def vac_named(who: list[dict], gsis: str, pos: str, exp_targets: float = 0.0, ex
         et, ec = 1.0, 0.0
     else:
         et, ec = max(exp_targets or 0.0, 1e-6), max(exp_carries or 0.0, 0.0)
-    rel = [(x["tgt"] * et + x["car"] * ec, x) for x in who if x.get("gsis") != gsis]
+    # Only the significant ones (owner, 16 Dec 2026): a teammate who held under VAC_MIN_SHARE of the team's targets
+    # and of its carries isn't named; the numbers still count him (this list is display only).
+    rel = [(x["tgt"] * et + x["car"] * ec, x) for x in who if x.get("gsis") != gsis
+           and max(x.get("tgt") or 0.0, x.get("car") or 0.0) >= VAC_MIN_SHARE]
     rel = sorted([(k, x) for k, x in rel if k > 0], key=lambda t: -t[0])
     return [{"name": x["name"], "pos": x["pos"], "status": x["status"]} for _k, x in rel]
 

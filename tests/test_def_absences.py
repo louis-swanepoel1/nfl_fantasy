@@ -295,7 +295,7 @@ class FakeU:
 
 
 KEYS = {"opp": str, "own_pts": float, "sleeper_pts": type(None), "dropbacks": float, "sacks": float,
-        "rush_yds": float, "opp_factor": dict, "def_out": list, "def_gone": list, "notes": list}
+        "rush_yds": float, "pass_yds": float, "pass_tds": float, "opp_factor": dict, "def_out": list, "def_gone": list, "notes": list}
 
 
 class Display(unittest.TestCase):

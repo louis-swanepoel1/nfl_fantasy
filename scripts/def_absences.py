@@ -738,6 +738,7 @@ def _qb_matchup(U, season, week, gsis, team):
         of = {k: round(v * mult.get(k, 1.0), 3) for k, v in of.items()}
     out = {"opp": opp, "own_pts": round(p["pts"], 1), "sleeper_pts": None, "dropbacks": round(p["dropbacks"], 1),
            "sacks": round(stats.get("pass_sack", 0.0), 1), "rush_yds": round(stats.get("rush_yd", 0.0), 1),
+           "pass_yds": round(stats.get("pass_yd", 0.0), 0), "pass_tds": round(stats.get("pass_td", 0.0), 1),
            "opp_factor": {k: round(float(of.get(k, 1.0)), 2) for k in ("yds", "td", "int", "sack")},
            "def_out": [], "def_gone": [], "notes": []}
 
