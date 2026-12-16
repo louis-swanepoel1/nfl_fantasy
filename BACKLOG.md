@@ -9,16 +9,22 @@ Work this list top first; it ranks ahead of the 7 Dec plan below until it's done
 
 | # | Work | Model | Why | Size | State |
 |---|---|---|---|---|---|
-| 1 | Red-zone window bug: `matrix._window_mean` skips games with no red-zone touch instead of counting 0 (§3 entry below); fix, rows rebuilt, full check | Fable | A real bug in every RB/WR input; before the 29 Dec check | M | Started 15 Dec |
-- **Row 1, 15 Dec:** fix built (`claude/rz-window`, `reports/research_rz_window.md`); Base level (RB +0.06%, TE −0.03%, WR −0.03%). Owner: "On for all three now" (fact fix; Blend stores rebuilt, pushed to `blend-train` right after the merge). Owner: "Goal line/red zone work/targets need to be in the model, but likely as a small-ish input. The weight should be investigated/determined." Today `rz`/`gl` are fitted Base inputs at RB/WR/TE (the fit sets the weight) and Blend legacy columns; the report adds each position's fitted weight and points contribution. Next: test red-zone targets and carries as separate inputs and inside-the-10 vs inside-the-20, by position.
-| 2 | Strong wind: lead backs about 3 points too high in 15+ mph (z −3.3), defences too low | Fable | Largest open measured gap; wind history now filled | M | Queued |
-| 3 | Return men in the Blend's training job (the lasting fix for the WR return lean) | Fable | Lean only helps when ranks are fresh | M | Done 16 Dec (on at WR) |
-- **Row 3, 16 Dec:** `om_ret` as an input of WR's rank member (`claude/return-blend`, `reports/research_return_blend.md`): +0.30% (z 5.0, 6/6), returners +1.11%; RB no change. Owner (option card): "On, push after merge (Recommended)": `blend_model.RANK_RET_POS = ("WR",)`; the rebuilt WR stores (wf/WR.json.gz, R3m, export) are prepared locally and go to `blend-train` right after the merge; until then the old export keeps the return lean. **Watch:** 2026 top-12 WRs −0.59% (z −1.4) against today's number, read at the 29 Dec 4-week check under the rank member's drop rule (drop if 2026 falls below z −1). **Open:** a Saturday-to-Monday live replay with a fresh rank (only a midweek build was replayed) and the other 11 boards.
-| 4 | McConkey case: a WR's share in his healthy games (70%+ snaps) above his season share | Fable | Open idea from the McConkey–Douglas research | M | Queued |
-| 5 | 29 Dec full check (scheduled), incl. the WR rank member's drop rule | Fable | Required after 4 graded weeks | M | Scheduled 29 Dec |
-| 6 | Small fixes: Future weeks review nits; the Blend's play-caller copy refreshed in CI; daily caller fetch falls back to yesterday's copy; caller history line can read as a boost | Opus | Cheap, numbers unchanged | S | Started 15 Dec |
-| 7 | Projection-sort test: do we miss free agents Sleeper ranks high? | Fable | Needs Weeks 15–17 in the wide record | M | After Week 17 |
-| 8 | Season rollover and Get a pick reopening | Opus | Ready a month before the keeper deadline | L | January |
+| P1 | Saturday check: first fresh-rank build with the new WR model (return points in the rank member, export d5ba8d2); WR numbers, returners, top 12, no fallback | Me | Playoff numbers this weekend | S | Sat 19 Dec |
+| P2 | Good stashes: measure "if he sits" (replaces the 0.7 guess) | Fable | Playoff gambles; owner's Hill example | M | Running 16 Dec |
+| P3 | Good stashes: backup choice on thin usage. Owner claimed Josh Williams (TB, depth RB2) for $9 on 16 Dec; the usage rule merged the same day now names Tucker on 5 touches to 3. Require a usage margin before overriding the depth chart, or show both | Opus | Owner's own playoff gamble contradicts the list | S | Queued |
+| P4 | 29 Dec full check (adopted changes this month: median fit, rank member, return lean/return member, WR level shift, red-zone fix, playoff waivers) | Fable | Required after 4 graded weeks | M | Scheduled 29 Dec |
+| P5 | Projection-sort test: do we miss free agents Sleeper ranks high? | Fable | Needs Weeks 15–17 in the wide record | M | After Week 17 |
+| O1 | Season rollover and Get a pick reopening (build and test on synthetic data now; switch on when Sleeper renews the league) | Opus | Ready a month before the keeper deadline | L | Can start now |
+| O2 | Daily expert ranks (Thursday games get none today) | Opus | Blocked on the owner's FantasyPros key | S | Waiting on key |
+| O3 | Rain: catch rate and points by rain band, per position | Fable | Owner, 16 Dec | M | Off-season |
+| O4 | Time of season: late- vs early-season players | Fable | Owner, 16 Dec | M | Off-season |
+| O5 | Red-zone targets vs carries, inside 10 vs 20, by position | Fable | Owner, 15 Dec | M | Off-season |
+| O6 | McConkey share input (pro-rata share reads 17% vs 29% last 4; needs a FIELDS_VERSION bump) | Fable | Owner's McConkey case | M | Off-season |
+| O7 | Lead backs in wind / indoors (needs the Blend stores) | Fable | Strong-wind research | M | Off-season |
+| O8 | Why 2024 and 2026 starters run over our number | Fable | McConkey research | M | Off-season |
+| Q | Owner question: what "All in" should mean | Owner | Open | – | Waiting |
+
+Done since 15 Dec: red-zone fix (on), strong wind (kept off), return points in the WR rank member (on, export d5ba8d2), McConkey (healthy share off; WR level shift on), kicker new starter, playoff week-first waivers, UI batches 1–2 (photos, Team usage, Start/Sit table, dry lines, waiver tiers, Good stashes), Wrap after the final whistle, small fixes (row 6).
 
 ## Execution plan (ranked; owner, 7 Dec 2026)
 Owner, 7 Dec: "Address the gaps. Add the parts not built to backlog, rank them the way we've discussed, and go. If you wait on me, start with the next part." Ranked by the 2 Dec rule below (simple page changes first, then built work needing a review, then chance of helping against development time; a dated need moves up: the playoffs are Weeks 15–17). The 2 Dec table below keeps its rows; its open ones are folded in here.
@@ -126,6 +132,8 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 - **What would incorporate it:** backfill hourly rain at kickoff for every outdoor game 2020–26 (Open-Meteo archive, same path as the wind fill; nflverse's weather text as a check), then test rain (any, and heavy, e.g. 2+ mm/h) on catch rate, WR/TE/QB points, RB (more runs) and K, residuals by band on served numbers, one registered primary per position; live reads the forecast, so measure forecast skill too. Off-season Fable job; a pass goes in on the sound path, wired off for the owner's word.
 
 ### Owner messages, 16 Dec 2026 (logged in his words)
+- "I feel we have had a backlog, 8 additional items recently and like 5 or 7 before that? Is all in the backlog/to-do list? Are they ranked based on value now? Playoffs matter. I made a transfer I don't think was even a suggestion and I believe it be a decent gamble" → Next up re-ranked: playoff items (P) first, off-season (O) after; his claim (Josh Williams, $9) is P3.
+- Return points in training: "Run it after merge (Recommended)" → training run 49859675463 (forced), WR export d5ba8d2 reads om_ret.
 - "Expert ranks should update almost daily..." (Thursday games) → added to the daily-ranks entry; blocked on the FantasyPros key, not on minutes.
 - "Also, I feel rain is much more relevant..." → off-season Fable research (entry above).
 - "Remember to log what we say. This needs to happen and we can't forget it" → rule in CLAUDE.md (Working agreement): every message and option-card answer logged the same day, checked before each PR.
