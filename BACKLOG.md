@@ -125,6 +125,10 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Model stats names and PR 110 (owner, 16 Dec 2026)
+- **Names** (option card): "Nudges / Coin rate / Nerd score (Recommended)". **Nudges:** our lift weights (high-total lift g, triggered-recency w, line, QB and return leans, WR level shift). **Coin rate:** share of players above our number (50% is right). **Nerd score:** one weekly headline of how the model did. Weekly report as a private artifact; nothing on the site.
+- **PR 110** (option card): "Merge and retrain (Recommended)": the chief of staff merges once every check is green, then dispatches `train_blend.yml` with force. **TE trigger** (option card): "Keep on (Recommended)".
+
 ### One game is noise: a big target game shows he gets used (owner, 16 Dec 2026)
 - **Owner:** "This needs to be revisited: It also counts one huge passing game at half weight, by our "one game is noise" rule. It can't be a flat rule. Big target game shows he gets used. Should help predictions."
 - **Lineup reads the same day (owner, verbatim):** "Let's talk about the lineup. Ladd should play. Herbert/LAC look to be back. Tough match-up, but he'll get the work. Bryant looks like the new wr1 even if not on depth chart. LV just let 41 be scored so denver could go big. Qb a bit inconsistent. Etienne is sharing workload and team is not running as much. Qb running also taking away points. Smith - bad qb. Toughest matchup. Brilliant as a player. Coin toss between him and bryant. I back my lineup more. Why does the data differ?"
