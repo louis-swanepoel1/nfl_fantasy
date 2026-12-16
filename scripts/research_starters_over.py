@@ -10,7 +10,8 @@
 Served numbers, rolling origin 2021-26: the strong-wind job's measure.pkl (SO_MEASURE; research_strong_wind.py
 measure: the Blend's shipped walk-forward series, shifted, rank member where served, leaned to the Base), with the
 WR level shift (blend_model.LEVEL_SHIFT_POS, on since 16 Dec) applied here walk-forward. Members come from a
-blend-train checkout's wf/<pos>.json.gz (SO_WF), row facts from .cache/own_model_rows.json.gz (the rows measure.pkl
+blend-train checkout's wf/<POS>.json.gz (SO_WF; `git show
+origin/blend-train:wf/WR.json.gz > $SO_WF/WR.json.gz`), row facts from .cache/own_model_rows.json.gz (the rows measure.pkl
 was built on, same order), stat lines from nflverse weekly stats. Nothing here is read by a build.
 """
 from __future__ import annotations
@@ -38,7 +39,7 @@ from sources import ROOT  # noqa: E402
 CACHE = Path(os.environ.get("SO_CACHE") or ROOT / ".cache")
 OUT = Path(os.environ.get("SO_OUT") or ROOT / ".startwork")
 MEASURE = Path(os.environ.get("SO_MEASURE") or CACHE / "rainwork" / "measure.pkl")
-WF = Path(os.environ.get("SO_WF") or ROOT.parent / "rzbt" / "wf")
+WF = Path(os.environ.get("SO_WF") or OUT / "wf")      # git show origin/blend-train:wf/<POS>.json.gz > SO_WF/<POS>.json.gz
 REG = ROOT / "reports" / "registry" / "research_starters_over.jsonl"
 T = list(range(2021, 2027))
 POS = ("RB", "WR", "TE")
@@ -388,7 +389,6 @@ def decide(log=print):
     y = A["actual"]
     order = A["season"] * 100 + A["week"]
     fix = np.where(np.isnan(A["lvl_served"]), A["served"], A["lvl_served"])       # every position on its level table
-    rng = np.random.default_rng(7)
     log("\n### 3a. The size of the correction a point-in-time level table makes (level table minus today's served)\n")
     log("| Position | Starters: mean move | largest up / down | The rest: mean move | Same-position pairs whose order flips |\n|---|---|---|---|---|")
     ST = starters(A)
@@ -459,7 +459,6 @@ def decide(log=print):
             gs = A["served"][a].mean() - A["served"][b].mean()
             gm = A["mean_c"][a].mean() - A["mean_c"][b].mean()
             log(f"| {p} | {s} | {gy:+.2f} | {gs:+.2f} | {gm:+.2f} | {gy - gs:+.2f} | {gy - gm:+.2f} |")
-    _ = rng
 
 
 # ------------------------------------------------------------------------------------------- register / score
