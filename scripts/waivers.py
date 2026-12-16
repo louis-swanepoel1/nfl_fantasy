@@ -2706,7 +2706,13 @@ def good_stashes(ctx: Ctx, inp, owned: set, n_teams: int) -> list[dict]:
                 sits[(str(pid), str(e.get("teammate_id")))] = float(x)
     vals = getattr(ctx, "matrix_values", None) or {}
     rost = {str(x) for x in owned}
-    sits.update(stash_sits(ctx, inp, players, shares, vals, rost, frozenset(sits)))
+    # The forced-Out pass reads the league's rosters only (never this team's own recent drops), so every board
+    # builds the same pairs and shares one pass; find() still leaves out everything in `owned`.
+    league_rost = set()
+    for r in (getattr(inp, "waiver", None) or {}).get("rosters") or []:
+        for k in ("players", "reserve", "taxi"):
+            league_rost.update(str(x) for x in (r.get(k) or []))
+    sits.update(stash_sits(ctx, inp, players, shares, vals, league_rost or rost, frozenset(sits)))
     counts = go_for_it.starter_counts(inp.league["roster_positions"], n_teams)
     miss = {p: 1.0 - delivery.delivery(p, 1) for p in good_stash.POSITIONS}
     return good_stash.find(players, shares, vals, counts, rost, miss, sits)

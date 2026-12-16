@@ -382,6 +382,19 @@ class StashSits(unittest.TestCase):
         self.assertTrue(inp.warnings)
         self.assertEqual(waivers.stash_sits(ctx, SimpleNamespace(matrix=None), players, shares, vals, set(), ()), {})
 
+    def test_every_board_shares_one_pass(self):
+        """The forced-Out pairs read the league's rosters, never the board team's own recent drops (owned), so
+        all 12 boards build the same pairs and share one pass (review 16 Dec 2026). Break: pass `owned` and the
+        second board's rostered set differs."""
+        seen = []
+        ctx = SimpleNamespace(cur=SimpleNamespace(gsis_for=lambda sp: None), matrix_values={}, __dict__={})
+        inp = SimpleNamespace(week=15, sleeper_players={}, league={"roster_positions": ["RB"]},
+                              waiver={"rosters": [{"players": ["A"], "reserve": ["R"]}, {"players": ["B"]}]})
+        with mock.patch.object(waivers, "stash_sits", side_effect=lambda *a: seen.append(set(a[5])) or {}):
+            waivers.good_stashes(ctx, inp, {"A", "R", "B"}, 2)
+            waivers.good_stashes(ctx, inp, {"A", "R", "B", "DROPPED"}, 2)      # this board dropped a player
+        self.assertEqual(seen, [{"A", "R", "B"}, {"A", "R", "B"}])
+
 
 if __name__ == "__main__":
     unittest.main()
