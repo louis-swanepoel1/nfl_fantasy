@@ -140,6 +140,25 @@ def wind15_features(features: dict, on=None) -> dict:
 
 
 FEATURES = wind15_features(FEATURES)
+# Time of season (research, 16 Dec 2026; reports/research_time_of_season.md): ON at DEF (owner, 16 Dec 2026:
+# "Switch on now. Rescore in January"). The one phase effect with a
+# usable live form: a defence whose team is eliminated scores about 1.2 under the number in Weeks 13-17 (z -2.2).
+# `elim_late` is the matrix's stored row field (Week 13+ and team_state "eliminated"), so no new field, no
+# FIELDS_VERSION change and no Blend store rebuild (DEF is not a Blend position). As a Base input, rolling origin
+# 2021-26: +0.16% (z 0.9), eliminated rows +4.05% (z 2.2, n 189), 2026 z -0.5 (no late 2026 rows graded yet): a
+# registered diagnostic, sound path by the letter. A switch changes on the owner's word: ELIM_LATE_POS = ("DEF",)
+# (the first build after must be a full one: cached fits carry the old input list).
+ELIM_LATE = "elim_late"
+ELIM_LATE_POS: tuple = ("DEF",)
+
+
+def elim_late_features(features: dict, on=None) -> dict:
+    """`features` with elim_late appended at the positions in `on` (default: the switch, ELIM_LATE_POS)."""
+    on = ELIM_LATE_POS if on is None else on
+    return {p: (list(n) + [ELIM_LATE] if p in on and ELIM_LATE not in n else n) for p, n in features.items()}
+
+
+FEATURES = elim_late_features(FEATURES)
 LABELS = {
     "om_ppg": "Points a game this season", "om_g": "Games this season", "om_ppg_prev": "Points a game last season",
     "om_shr": "Points a game, this and last season (shrunk)", "om_l2": "Last two games",
@@ -164,6 +183,7 @@ LABELS = {
     "om_k_ppa": "Expected points a field-goal try (distance mix x his accuracy)",
     "om_k_imp2": "Team implied points, squared",
     "om_w15": "Wind 15 mph or more",
+    "elim_late": "Team eliminated, Week 13 on",
     "om_rb_esh": "Experts' share of the backfield (1/weekly rank among his team's backs)",
     "om_b_snap_jump": "Snap share last game minus the 3 before",
     "om_ret": "Kick and punt return points a game",

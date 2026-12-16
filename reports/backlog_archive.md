@@ -443,6 +443,7 @@ Superseded 14 Dec 2026 (renamed Go for it; owner):
 - Next up row 3 as it stood before 16 Dec 2026 (done: `blend_model.RANK_RET_POS = ("WR",)`, `reports/research_return_blend.md`):
 
 | 3 | Return men in the Blend's training job (the lasting fix for the WR return lean) | Fable | Lean only helps when ranks are fresh | M | Queued |
+- [x] (built: reports/research_time_of_season.md, research only, nothing live; own_model.ELIM_LATE_POS wired off; 16 Dec, claude/time-of-season) **Time of season** (Fable, M): do some players reliably score more late (or early) in a season, point in time; Chase Brown as the check, never player-specific.
 - [x] (built: scripts/research_stash_if_sits.py, reports/research_stash_if_sits.md, 16 Dec, claude/stash-if-sits; measured, the form does not beat 0.7 so the cut stays; follow-ups open in BACKLOG.md) **Good stashes: measure "if he sits"** (Fable, M): his number with the lead out, from past lead absences (with/without flip, point in time), replacing the 0.7 cut; check Hill and Tucker come in, never special-cased.
 
 ### Next up table as of 16 Dec 2026 (replaced by the playoff re-rank)
