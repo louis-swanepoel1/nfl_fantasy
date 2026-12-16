@@ -118,6 +118,16 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Owner messages, 16 Dec 2026 (logged in his words)
+- "Remember to log what we say. This needs to happen and we can't forget it" → rule in CLAUDE.md (Working agreement): every message and option-card answer logged the same day, checked before each PR.
+- "I want both team names to show. Move the bars right to make space" → done (PR 103: name column fits the longer name, bars take the rest).
+- "Why is there a median comment? It's wrong" → a fixture artefact; the live Week 15 board has no median chance, and the page shows the line only when one exists. No change.
+- WR median shift by level: "Switch on (Recommended)" → on (PR 104, merged); starts with the next Tuesday training run; full check after 4 graded weeks.
+- "Dry one-liners. Can be on any card sporadically. Wiavers is one where it could be real funny. I don't want just 5 one liners repeated everywhere. Keep it fresh and current" → built from each board's facts, about 1 card in 3, 30+ templates, 10+ on Waivers, none repeated on a page (PR 105, merged).
+- "Add a task if an agent is free" / "Start with the next task if we have agents free" → standing: fill a free agent slot from the ranked list without asking.
+- "104 and 105 have conflicts. Please fix" → fixed. "Can you merge both when ready? If yes, do it" → both merged when green (approval for 104 and 105 only).
+- "Generate stash question again" → re-asked; "Ship as is" → Good stashes shipped, improvement note above.
+
 ### Strong wind: kept off (owner, 16 Dec 2026)
 - **Owner:** "Keep off (Recommended)" (wind 15+ for QB and DEF).
 - **Result** (`reports/research_strong_wind.md`): the gap is smaller than recorded. 15+ mph, served numbers 2021–26: RB top 24 −1.54 (z −2.6), WR −0.79 (z −2.9), QB −1.94 (z −2.0), DEF +1.03 (z 2.1). No registered form gains accuracy (every primary level, expected gain 0.00%). `own_model.WIND15_POS = ()` wired off; RB/WR served layers not wired (pass by the letter only, lead backs worse).
