@@ -119,6 +119,10 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Rain: owner's choice (16 Dec 2026)
+- **Owner** (option card on `reports/research_rain.md`: catch rate −4.0 points in 1+ mm, z −3.8; no registered form gains accuracy; RB layer wired off): "Off-season Blend input (Recommended)".
+- [ ] **Off-season (Fable, then a store rebuild on the owner's OK):** finish the rain fill (`scripts/research_rain.py fill`, about 150 archive calls left; commit it under `data/weather/`), add rain 1+ mm × expected targets to the WR and TE median-regression member (`FIELDS_VERSION` 17 if Base rows carry it; RB's pooled member stays pinned), register and score; stores rebuilt and pushed to `blend-train` only after the code is on main. Today's numbers unchanged; `RAIN_LAYER_POS = ()` stays off.
+
 ### Rain: catching gets harder (owner, 16 Dec 2026; off-season, Fable)
 - **Owner:** "Also, I feel rain is much more relevant. It makes it much harder to catch the ball. We've seen this in the past weeks, so this is something we should add to the off-season train."
 - **Today:** rain reaches no model input. Open-Meteo's rain is fetched live (`features.game_weather`, `rain_mm`) and in the archive fill (`game_wx.py`), and shown only on Start/Sit. Wind is the only weather input (and 15+ mph was just tested level, kept off).
