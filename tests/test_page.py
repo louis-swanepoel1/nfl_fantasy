@@ -281,7 +281,7 @@ def ss_pairs(week: int) -> list:
     return SS_PAIRS + [
         {"a": "15", "b": "1", "win": "b", "aText": [f"Week {nw} vs DAL", f"Week {week}: 21.4 pts", "13.0"], "aNotText": ["Final", "so far"],
          "notes": [f"Different weeks: Amon-Ra St. Brown plays Week {week} (", f"Moved Fred's next game is Week {nw}."]},
-        {"a": "16", "b": "1", "win": "b", "aText": [f"Week {nw} @HHH", "8.0"], "aNotText": ["vs GGG", "10.0", "Final"],
+        {"a": "16", "b": "1", "win": "b", "aText": [f"Week {nw} @ HHH", "8.0"], "aNotText": ["vs GGG", "10.0", "Final"],
          "notes": [f"Clock Carl's next game is Week {nw}."]},
         {"a": "15", "b": "16", "win": "a", "notNotes": ["Different weeks"]},
         {"a": "17", "b": "1", "win": None, "aText": [f"Week {nw}"], "aNotText": ["@FFF", "6.0"], "notes": [f"No projection yet for Next None in Week {nw}"]},
@@ -294,9 +294,9 @@ def ss_expect(week: int) -> dict:
 
 
 SS_PAIRS = [
-    {"a": "1", "b": "2", "win": "a", "shot": "two", "aText": ["14.2", "Favoured by 6.5", "O/U 48.5 · team 27.5", "54°F, wind 12 mph", "Rain 1.2 mm", "Targets 27%, last 4 31%", "Snaps 88% (last 3)", "Last 3 games 17.7 pts"],
-     "bText": ["70% to play", "Questionable (Hamstring)", "Underdog by 6.5", "team 21.0", "Targets 19%"], "bNotText": ["Last 3 games", "2099", "Oct", "SAST"], "aNotText": ["2099", "Oct", "SAST"], "notNotes": ["Too close"]},
-    {"a": "14", "b": "7", "win": "b", "aText": ["Carries 61%", "Targets 8%"], "bText": ["33.7 passes, 4.0 runs a game", "Last 3 games 21.4 pts"], "notes": ["They can't fill the same lineup spot in this league"]},
+    {"a": "1", "b": "2", "win": "a", "shot": "two", "aText": ["14.2", "Favoured by 6.5", "Over/Under48.5", "Team total27.5", "54°F · wind 12 mph · rain 1.2 mm", "Target share31%", "Snap share88%", "Last 3 games17.7 pts", "SEA | WR"],
+     "bText": ["70% to play", "Questionable (Hamstring)", "+6.5 underdog", "Team total21.0", "Target share19%", "Last 3 games–"], "bNotText": ["2099", "Oct", "SAST"], "aNotText": ["2099", "Oct", "SAST"], "notNotes": ["Too close"]},
+    {"a": "14", "b": "7", "win": "b", "aText": ["Carry share61%", "Target share8%"], "bText": ["Passes / runs a game33.7 / 4.0", "Last 3 games21.4 pts"], "notes": ["They can't fill the same lineup spot in this league"]},
     {"a": "2", "b": "1", "win": "b", "notNotes": ["Too close"]},
     {"a": "3", "b": "2", "win": None, "notes": ["Too close to call"]},
     {"a": "4", "b": "3", "win": "b", "notes": ["Out Man is ruled out"]},
@@ -309,7 +309,7 @@ SS_PAIRS = [
     {"a": "12", "b": "1", "win": "b", "notes": ["Doubt Dan is Doubtful"]},
     {"a": "12", "b": "4", "win": "a", "notes": ["Out Man is ruled out"]},
     {"a": "13", "b": "1", "win": None, "notes": ["Cut Carl isn't on a team"], "aNotText": ["Bye week"]},
-    {"a": "8", "b": "9", "win": "a", "notes": ["Both games have started"], "aText": ["12.3 so far", "Game on", "Dome", "Favoured by 3.0"], "bText": ["20.5 so far", "Underdog by 3.0", "Wind 9 mph", "Rain 0.4 mm"], "aNotText": ["2020", "SAST"], "bNotText": ["°F", "NaN", "Snow"]},
+    {"a": "8", "b": "9", "win": "a", "notes": ["Both games have started"], "aText": ["12.3 so far", "Game on", "Dome", "Favoured by 3.0"], "bText": ["20.5 so far", "+3.0 underdog", "wind 9 mph", "rain 0.4 mm"], "aNotText": ["2020", "SAST"], "bNotText": ["°F", "NaN", "snow"]},
 ]
 SS_EXPECT = {"startSit": {"pairs": SS_PAIRS}}
 
@@ -1170,10 +1170,11 @@ class Page(unittest.TestCase):
         self.ss_breaks("trades back in the bar", lambda h: h.replace('<button type="button" data-view="startsit">', '<button type="button" data-view="trades"><span>Trades</span></button><button type="button" data-view="startsit">'))
         kick = self.ss_breaks("kickoff shown again", lambda h: h.replace('const game = g ? "" : !r.t ||', 'const game = g && g.ko ? esc(localWhen(g.ko)) : g ? "" : !r.t ||'))
         self.assertIn("kickoff", kick.stderr)
-        nctx = self.ss_breaks("context missing", lambda h: h.replace('${ctx ? `<div class="ss-ctx">${ctx}</div>` : ""}', ''))
-        self.assertIn("context", nctx.stderr)
-        self.ss_breaks("blocks not aligned", lambda h: h.replace('  ssAlign();\n', '  void 0;\n'))
-        self.ss_breaks("lines not aligned", lambda h: h.replace('`<div aria-hidden="true">&nbsp;</div>`).join("")', '"").join("")'))
+        nctx = self.ss_breaks("table rows missing", lambda h: h.replace('<div class="ss-head">', '<div class="ss-head" data-x="1">').replace('${rows}', '').replace('${tag}</div>${rows}', '${tag}</div>'))
+        self.assertIn("Matchup", nctx.stderr)
+        self.ss_breaks("rows not aligned", lambda h: h.replace('grid-template-rows: subgrid;', ''))
+        self.ss_breaks("missing side not a dash", lambda h: h.replace('${lines[x.key] ? esc(lines[x.key]) : "–"}', '${lines[x.key] ? esc(lines[x.key]) : ""}'))
+        self.ss_breaks("winner column not green", lambda h: h.replace('.ss-half.win .ss-head { background: var(--good); color: var(--on-good); }', ''))
         self.ss_breaks("green on colour only", lambda h: h.replace('<span class="ss-tag">Start</span>', '<span class="ss-tag"></span>'))
 
     def test_future_weeks_name_breaks(self):
@@ -1216,15 +1217,12 @@ class Page(unittest.TestCase):
         return b
 
     LIVE_EXPECT = {
-        "views": [["wrap", ["Game by game", "What hit", "Your calls"]]],
-        "text": {"#wrap": ["Early games", "Late games", "Monday night", "Still to play: George Pickens", "in line with our number", "Rome Odunze",
-                           "▲ TDs", "▼ Carries", "▼ Fewer points allowed", "12 against the 21 we expected.",
-                           "Off: Aa Ant ▲, Bo Bee ▲, Cy Cat ▲, Di Dog ▲ and 1 more", "Over our range", "Under our range", "Didn't play", "Hurt in game", "No number from us", "Playing now",
-                           "Before kickoff we gave you 39%", "6th of 12", "What hit", "In our range", "Travis Etienne Jr. over Chase Brown",
-                           "Week 10 wrap"],
+        "views": [["wrap", ["Biggest misses", "Your calls"]]],
+        "text": {"#wrap": ["Biggest misses", "scored", "projected", "Hurt in game" if False else "Before kickoff we gave you 39%", "6th of 12",
+                           "Travis Etienne Jr.", "against the Model's lineup", "Week 10 wrap"],
                  "#wrap > details.fold": ["Week 10 wrap", "Week 10 player review"]},
-        "notext": {"#wrap .wv-lede": ["Sleeper", "Slp", "slot"], "#wrap .wv-tl": ["Sleeper", "Slp", "slot", "Pickens 13"]},
-        "count": {"#wrap .wv-win": 3, "#wrap > details.fold": 1, "#wrap .wv-worm svg": 1, "#wrap .wv-mb": 4}}
+        "notext": {"#wrap .wv-lede": ["Sleeper", "Slp", "slot"], "#wrap": ["Game by game", "What hit", "Your changes beat ours", "Ours would"]},
+        "count": {"#wrap > details.fold": 1, "#wrap .wv-worm svg": 1, "#wrap #wrap-misses": 1}}
 
     def test_wrap_live(self):
         """From the first kickoff the Wrap is that week: running score, game by game in kickoff order (beats for
@@ -1243,7 +1241,7 @@ class Page(unittest.TestCase):
             {"text": "Week 12: 18.4 points left on your bench", "why": "Scored 100.1 to 88.0.", "priority": 2, "kind": "wrap_bench", "expires_utc": None},
             {"text": "Lesson: start the RB with the carries", "why": "Volume beat matchup again.", "priority": 2, "kind": "wrap_lesson", "expires_utc": None},
             {"text": "A challenger beat our WR number", "why": "By 0.3 points a game over 4 weeks.", "priority": 3, "kind": "wrap_challenger", "expires_utc": None}]
-        self.render(b, "wrap live, last week's suggestions", {"views": [["wrap", ["Game by game"]]],
+        self.render(b, "wrap live, last week's suggestions", {"views": [["wrap", ["Biggest misses"]]],
                                                               "text": {"#wrap": ["A challenger beat our WR number"]},
                                                               "notext": {"#wrap": ["18.4 points left on your bench", "Lesson: start the RB"]},
                                                               "count": {"#wrap > #sugg-wrap details.sg": 1}})
@@ -1251,8 +1249,8 @@ class Page(unittest.TestCase):
     def test_wrap_live_without_last_week(self):
         """A live week with no finished wrap behind it (the season's first weeks): no fold, nothing breaks."""
         b = self.live_wrap_board(prev=False)
-        self.render(b, "wrap live, no prev", {"views": [["wrap", ["Game by game"]]], "notext": {"#wrap": ["Sleeper", "Week 10 wrap"]},
-                                              "count": {"#wrap .wv-win": 3, "#wrap > details.fold": 0}})
+        self.render(b, "wrap live, no prev", {"views": [["wrap", ["Biggest misses"]]], "notext": {"#wrap": ["Sleeper", "Week 10 wrap"]},
+                                              "count": {"#wrap > details.fold": 0}})
 
     def test_wrap_live_sparse(self):
         """Only Thursday's game is on: one window, nothing else; and a block with its optional parts missing."""
@@ -1261,7 +1259,7 @@ class Page(unittest.TestCase):
             L["players"] = [p for p in L["players"] if p["window"] == L["windows"][0]["key"]]
             L.update(median=None, metrics=[], range_hits={"hit": 0, "n": 0, "middle": 0, "over": 0, "under": 0}, lineup={"known": False, "changes": []})
             L["matchup"].update(win_prob_before=None, win_prob_now=None, my_left=[], their_left=[])
-        self.render(self.live_wrap_board(mutate=thurs), "wrap live, sparse", {"views": [["wrap", ["Game by game"]]], "notext": {"#wrap .wv-lede": ["Sleeper", "NaN", "undefined"], "#wrap .wv-tl": ["NaN", "undefined"]}})
+        self.render(self.live_wrap_board(mutate=thurs), "wrap live, sparse", {"views": [["wrap", ["Biggest misses"]]], "notext": {"#wrap .wv-lede": ["Sleeper", "NaN", "undefined"], "#wrap": ["NaN", "undefined"]}})
         self.render(self.live_wrap_board(mutate=lambda L: [L.pop(k) for k in ("windows", "players", "opponent_players", "metrics", "median", "lineup", "range_hits")]),
                     "wrap live, bare", {"notext": {"#wrap": ["NaN", "undefined"]}})
 
@@ -1292,9 +1290,9 @@ class Page(unittest.TestCase):
     def test_wrap_frozen_reads_as_a_result(self):
         """After the week's games: "Week 13: won", the score once, no live words, the review as "Week 13 review"."""
         self.render(self.frozen_wrap_board(), "wrap frozen", {
-            "views": [["wrap", ["Game by game", "What hit"]]],
+            "views": [["wrap", ["Your calls"]]],
             "text": {"#wrap .wv-lede": ["Week 13: won", "Before kickoff we gave you 39%."], "#wrap > details.fold": ["Week 13 review"]},
-            "notext": {"#wrap .wv-lede": ["Scores as of", "now 99.9%", "Sleeper"], "#wrap .wv-tl": ["Playing now", "under way", "Sleeper"]},
+            "notext": {"#wrap .wv-lede": ["Scores as of", "now 99.9%", "Sleeper"], "#wrap": ["Playing now", "Sleeper"]},
             "count": {"#wrap > details.fold": 1}})
 
     def test_wrap_frozen_before_the_review_is_ready(self):
@@ -1339,15 +1337,14 @@ class Page(unittest.TestCase):
         def same(L):
             L["as_of"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.render(self.live_wrap_board(mutate=same), "wrap live, no repeats", {
-            "notext": {"#wrap .wv-lede": ["Scores as of"], "#wrap .wv-tl": ["As expected:"]},
-            "count": {"#wrap .wv-beat.wv-over .chips .chip": 1, "#wrap .wv-beat.wv-over .chips .wv-pill": 1}})
+            "notext": {"#wrap .wv-lede": ["Scores as of"], "#wrap": ["As expected:"]}})
 
     def test_wrap_old_shape(self):
         """No live block (a finished week): the Wrap draws as before, player review first, no live parts."""
         b = self.live_wrap_board()
         b["wrap"] = b["wrap"]["prev"]
         self.render(b, "wrap old shape", {"views": [["wrap", ["Player review"]]],
-                                          "count": {"#wrap .wv-win": 0, "#wrap #review": 1}, "notext": {"#wrap": ["Game by game", "Still to play"]}})
+                                          "count": {"#wrap #wrap-misses": 0, "#wrap #review": 1}, "notext": {"#wrap": ["Game by game", "Still to play"]}})
 
     def test_wrap_live_breaks(self):
         """Each rule broken on purpose fails the smoke test: a JS error on either shape, a sideways scroll, and a
@@ -1355,7 +1352,7 @@ class Page(unittest.TestCase):
         html = (ROOT / "index.html").read_text()
         # a JS error in the live Wrap
         out = self.run_smoke(self.live_wrap_board(), "wrap live (js error)", self.LIVE_EXPECT,
-                             page=lambda h: h.replace("const wvSeen = p =>", "const wvSeen = p => { null.boom; }; const wvSeen0 = p =>"))
+                             page=lambda h: h.replace("function wvMisses(L) {", "function wvMisses(L) { null.boom;"))
         self.assertNotEqual(out.returncode, 0, "a JS error in the live Wrap passed")
         # ... and in the old shape
         old = self.live_wrap_board()
@@ -1367,11 +1364,16 @@ class Page(unittest.TestCase):
         out = self.run_smoke(self.live_wrap_board(), "wrap live (scroll)", self.LIVE_EXPECT,
                              page=lambda h: h.replace(".wv-worm svg {", ".wv-worm svg { min-width: 900px;"))
         self.assertNotEqual(out.returncode, 0, "a sideways scroll in the live Wrap passed")
-        # a projection for a player still to play
-        out = self.run_smoke(self.live_wrap_board(), "wrap live (projection)", self.LIVE_EXPECT,
-                             page=lambda h: h.replace('${waiting.map(p => esc(p.name)).join(", ")}', '${waiting.map(p => esc(p.name) + " " + n1(p.pre.exp_pts)).join(", ")}'))
-        self.assertNotEqual(out.returncode, 0, "a projection for an unplayed player passed")
-        self.assertIn("still to play", out.stdout + out.stderr)
+        # an arrow marking over or under, a miss with no colour, the game-by-game section back
+        out = self.run_smoke(self.live_wrap_board(), "wrap live (arrow)", self.LIVE_EXPECT,
+                             page=lambda h: h.replace('<b class="tone-${tone}">scored', '<b class="tone-${tone}">${gap > 0 ? "▲ " : "▼ "}scored'))
+        self.assertNotEqual(out.returncode, 0, "an arrow in the Wrap passed")
+        out = self.run_smoke(self.live_wrap_board(), "wrap live (no colour)", self.LIVE_EXPECT,
+                             page=lambda h: h.replace('<b class="tone-${tone}">scored', '<b>scored'))
+        self.assertNotEqual(out.returncode, 0, "a miss with no colour passed")
+        out = self.run_smoke(self.live_wrap_board(), "wrap live (ours)", self.LIVE_EXPECT,
+                             page=lambda h: h.replace("The Model\'s lineup would have scored", "Ours would have beaten yours by"))
+        self.assertNotEqual(out.returncode, 0, "'Ours' in Your calls passed")
         self.assertIn("Wrap", html)
 
     # ---- Draft board (More; board.draft, owner, 7 Dec 2026) ----

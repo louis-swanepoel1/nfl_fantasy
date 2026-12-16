@@ -2239,7 +2239,7 @@ ADJ_GROUPS = {
 }
 
 
-TEAMMATES_OUT_SHOWN = 4
+TEAMMATES_OUT_SHOWN = 3   # owner, 16 Dec 2026: only the ones that move him most
 
 
 def _teammates_out(m: dict | None) -> list[dict]:

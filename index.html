@@ -100,32 +100,41 @@ nav button .dot { position: absolute; top: 9px; left: calc(50% + 8px); width: 8p
   nav button[aria-current="page"]::before { display: none; }
 }
 
-/* ---- Start/Sit (owner, 14 Dec 2026): two halves, nothing preselected, the higher number lit green ---- */
-.ss-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin: 0 calc(-1 * var(--s4)); min-height: min(68vh, 520px); }
-.ss-half { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s2);
-  padding: var(--s4) var(--s2); text-align: center; min-width: 0; }
-.ss-half + .ss-half { border-left: 1px solid var(--line); }
-.ss-half.filled { justify-content: flex-start; padding-top: var(--s5); }
-.ss-half.win { background: var(--good-bg); box-shadow: inset 0 0 0 3px var(--good); }
+/* ---- Start/Sit as a table (owner, 14 + 16 Dec 2026): two columns on one grid, rows aligned by subgrid, the winner's whole column green ---- */
+.ss-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s2); margin: 0; }
+.ss-half { display: grid; grid-row: span var(--n, 3); grid-template-rows: subgrid; min-width: 0; text-align: center; border-radius: var(--r-sm); overflow: hidden;
+  background: var(--surface); border: 1px solid var(--line); }
+.ss-half[data-empty="1"] { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s2); padding: var(--s5) var(--s2); min-height: 260px; background: transparent; border-style: dashed; }
+.ss-half.win { background: var(--good-bg); border-color: var(--good); }
 .ss-ph { width: min(96px, 62%); height: auto; aspect-ratio: 1; display: block; }
 .ss-lbl { font-size: var(--fs-m); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); }
-.ss-half.filled .ss-lbl { font-size: var(--fs-xs); color: var(--muted); }
 .ss-pick { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; max-width: 100%; padding: 0 var(--s4); border-radius: 22px;
   border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; font-size: var(--fs-s); font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .ss-pick svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; flex: none; }
 .ss-pick:focus-visible, .ssp button:focus-visible, .ssp input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ss-head { padding: var(--s3) var(--s2); background: var(--surface-2); color: var(--ink); display: flex; flex-direction: column; gap: 2px; justify-content: center; }
+.ss-half.win .ss-head { background: var(--good); color: var(--on-good); }
+.ss-head .meta { color: inherit; }
 .ss-name { font-size: var(--fs-m); font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; }
-.ss-tag { display: inline-block; font-size: var(--fs-xs); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; border-radius: 6px; padding: 2px 10px;
-  background: var(--info-bg); color: var(--info); }
-.ss-half.win .ss-tag { background: var(--good); color: var(--on-good); }
+.ss-tag { display: inline-block; align-self: center; font-size: var(--fs-xs); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; border-radius: 6px; padding: 2px 10px;
+  background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); }
+.ss-half.win .ss-tag { background: var(--good); color: var(--on-good); border-color: var(--good); }
 .ss-pts { font-size: var(--fs-pts); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .ss-half .meta { overflow-wrap: anywhere; }
 .ss-half .lrange { width: 100%; max-width: 160px; }
 .ss-half.win .span { background: color-mix(in srgb, var(--good) 22%, var(--surface)); }
 .ss-half.win .span i { background: var(--good); }
-.ss-top { width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
-.ss-ctx { width: 100%; margin-top: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--line); font-size: var(--fs-xs); line-height: 1.4; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
-.ss-chg { min-height: 44px; margin-top: auto; }
+.ss-top { padding: var(--s3) var(--s2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s2); }
+.ss-band { padding: var(--s1) var(--s2); min-height: 28px; background: var(--surface-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  font-size: var(--fs-xs); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); text-align: left; display: flex; align-items: center; }
+.ss-half.win .ss-band { background: color-mix(in srgb, var(--good) 14%, var(--good-bg)); color: var(--good); border-color: var(--good); }
+.ss-row { padding: var(--s2); display: flex; flex-direction: column; gap: 1px; justify-content: center; border-top: 1px solid var(--line); }
+.ss-band + .ss-row { border-top: 0; }
+.ss-row .lab { font-size: var(--fs-xs); color: var(--muted); }
+.ss-row .val { font-size: var(--fs-s); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ss-half.win .ss-row { border-color: color-mix(in srgb, var(--good) 30%, var(--good-bg)); }
+.ss-half.win .ss-row .lab { color: var(--good); }
+.ss-chg { min-height: 44px; margin: var(--s2) auto; }
 .ss-verdict { margin: var(--s3) 0 0; padding: var(--s3) var(--s4); border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--line); font-size: var(--fs-s); line-height: 1.4; }
 .ss-verdict div + div { margin-top: var(--s1); }
 .ss-verdict b { font-weight: 750; }
@@ -634,6 +643,10 @@ table.chart td.lt .meta { font-size: var(--fs-xs); overflow-wrap: anywhere; line
 .wv-key i { width: 16px; height: 0; border-top: 3px solid var(--accent); }
 .wv-key i.them { border-color: var(--muted); }
 .wv-key i.exp { border-top: 2px dashed var(--accent); }
+.wv-miss { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.wv-miss .who { font-size: var(--fs-s); font-weight: 700; } .wv-miss .who small { font-weight: 600; color: var(--muted); font-size: var(--fs-xs); }
+.wv-miss .what, .wv-miss .why { font-size: var(--fs-s); line-height: 1.4; }
+.tone-good { color: var(--good); } .tone-bad { color: var(--bad); }
 .wv-tl { position: relative; margin: 0; padding-left: 22px; }
 .wv-tl::before { content: ""; position: absolute; left: 7px; top: 8px; bottom: 8px; width: 2px; background: var(--line); }
 .wv-win { position: relative; }
@@ -1147,7 +1160,7 @@ function accNote(pos, A) {
   }
   let g = a.pct_better;
   if (!isNum(g) && isNum(a.ours_mae) && isNum(a.sleeper_mae) && a.sleeper_mae > 0) g = (1 - a.ours_mae / a.sleeper_mae) * 100;
-  return `${esc(pos)} this season: ours ${n2(a.ours_mae)} pts error vs Sleeper ${n2(a.sleeper_mae)}${isNum(g)
+  return `${esc(pos)} this season: the Model ${n2(a.ours_mae)} pts error vs Sleeper ${n2(a.sleeper_mae)}${isNum(g)
     ? ` (${Math.abs(g).toFixed(Math.abs(g) < 10 ? 1 : 0)}% ${g >= 0 ? "better" : "worse"})` : ""}`;
 }
 
@@ -1679,18 +1692,13 @@ function defCard(d) {
 
 function qbMatchup(q) {
   if (!q || typeof q !== "object") return "";
-  const f = q.opp_factor || {};
-  const fac = (k, label, goodHigh) => {
-    if (!isNum(f[k])) return "";
-    const d = f[k] - 1, cls = Math.abs(d) < 0.02 ? "" : (d > 0) === goodHigh ? "up" : "down";
-    return chip(`${label} ${(+f[k]).toFixed(2)}×`, cls);
-  };
-  const tiles = [[n1(q.dropbacks), "Dropbacks"], [n1(q.sacks), "Sacks"], [n1(q.rush_yds), "Rush yds"]];
+  // His numbers against this defense, three at most (owner, 16 Dec 2026: passing and running yards and a touchdown number,
+  // not the multiplier chips): passing yards and touchdowns, rushing yards. An older board without them keeps its first three.
+  const tiles = (isNum(q.pass_yds) ? [[Math.round(q.pass_yds), "Pass yds"], [n1(q.pass_tds), "Pass TDs"], [n1(q.rush_yds), "Rush yds"]]
+    : [[n1(q.dropbacks), "Dropbacks"], [n1(q.sacks), "Sacks"], [n1(q.rush_yds), "Rush yds"]]).filter(t => t[0] !== "–" && t[0] !== "NaN");
   const outs = (q.def_out || []).map(d => `<li><b>${esc(d.name)}</b> ${esc(d.pos || "")}${d.status ? " · " + esc(d.status) : ""}${d.note ? ` <span class="meta">${esc(d.note)}</span>` : ""}</li>`).join("");
-  note("QB vs defense", "What this defense allows against an average one (1.00×); green helps him.");
-  return `<div class="qbm"><h3>vs ${esc(q.opp || "")} defense</h3>
+  return `<div class="qbm"><h3>${esc(q.opp || "")} defense</h3>
     <div class="tiles t3">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
-    <div class="chips">${fac("yds", "Yards", true)}${fac("td", "TDs", true)}${fac("int", "INTs", false)}${fac("sack", "Sacks", false)}</div>
     ${outs ? `<div class="meta" style="margin-top:4px">Defenders out:</div><ul>${outs}</ul>` : ""}
     ${goneLine(q.def_gone, q.opp)}</div>`;
 }
@@ -1727,10 +1735,11 @@ function windMark(a) {
 // weight (owner, 5 Dec 2026). An old board without pct/tone shows the plain chip as before.
 const ADJ_TONE = { good: "good", bad: "bad", meh: "warn" };
 const signedPct = v => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(Math.round(v))}%`;
-// The teammates out behind "Injuries around him" (owner, 6 Dec 2026): "Parker Washington (WR, Out)".
+// The teammates out behind "Injuries" (owner, 6 Dec 2026; 16 Dec: name and position only, the few who matter most):
+// "Parker Washington (WR)".
 function outNames(a) {
   const L = (Array.isArray(a.out) ? a.out : []).filter(x => x && x.name)
-    .map(x => `${esc(x.name)} (${[x.pos, x.status].filter(Boolean).map(esc).join(", ")})`.replace(/ \(\)$/, ""));
+    .map(x => `${esc(x.name)}${x.pos ? ` (${esc(x.pos)}${x.q ? ", Questionable" : ""})` : ""}`);
   if (!L.length) return "";
   const more = Number.isInteger(a.out_more) && a.out_more > 0 ? ` +${a.out_more} more` : "";
   return `<div class="meta outnames">Teammates out: ${L.join(", ")}${more}</div>`;
@@ -1746,7 +1755,7 @@ function adjLine(p) {
     const w = String(a.label || "").toLowerCase() === "weather" ? windMark(a) : "";   // the arrow, when the board has a direction
     const tone = ADJ_TONE[a.tone], pc = isNum(a.pct) && tone ? ` ${signedPct(Number(a.pct))}` : "";
     const tail = w || m ? ` <span class="meta">· ${w || esc(m)}</span>` : "";
-    return pc || tail ? `<span class="chip${pc ? " " + tone : ""}">${esc(a.label)}${pc}${tail}</span>` : "";
+    return pc || tail ? `<span class="chip${pc ? " " + tone : ""}">${esc(injuries ? "Injuries" : a.label)}${pc}${tail}</span>` : "";
   }).filter(Boolean);
   // His quarterback, on a receiver's or back's row only (a QB's own row never rates himself).
   const q = p.pos === "QB" ? null : p.qb;
@@ -1760,10 +1769,10 @@ function teamState(t, team) {
   if (!t || typeof t !== "object") return "";
   const b = [];
   if (t.clinched) b.push(["good", t.seed_locked ? "clinched, seed locked: starters may rest" : "clinched playoffs"]);
-  else if (t.eliminated) b.push(["medium", "eliminated"]);
+  else if (t.eliminated) b.push(["medium", "eliminated, playing for pride"]);
   else if (t.playoff_prob != null) b.push(["info", `Playoff odds ${Math.round(t.playoff_prob * 100)}%`]);
-  if (t.tank_signal != null && t.tank_signal >= 0.5) b.push(["medium", "draft-position race"]);
-  if (t.bother) b.push(["medium", "in a world of bother"]);
+  if (t.tank_signal != null && t.tank_signal >= 0.5) b.push(["medium", "tanking, officially denied"]);
+  if (t.bother) b.push(["medium", "season on life support"]);
   if (typeof t.form === "number" && Math.abs(t.form) >= 3) b.push([t.form > 0 ? "good" : "medium", `form ${t.form > 0 ? "+" : "−"}${Math.abs(t.form).toFixed(1)} pts/game`]);
   return b.length ? `<div class="chips"><span class="meta">${esc(team || "Team")}:</span>${b.map(([lvl, txt]) =>
     `<span class="chip ${lvl === "good" ? "up" : lvl === "medium" ? "down" : ""}">${esc(txt)}</span>`).join("")}</div>` : "";
@@ -1899,7 +1908,7 @@ function renderDraft(D) {
 // The opened row: where this season's scoring puts him, or why we have no number. Not a forecast of his draft slot.
 function draftOurs(p) {
   const o = p.ours;
-  if (!o || !isNum(o.rank)) return `<div class="meta">${esc((o && o.none) || "No number from us for him yet.")}</div>`;
+  if (!o || !isNum(o.rank)) return `<div class="meta">${esc((o && o.none) || "No Model number for him yet.")}</div>`;
   return `<div>On this season's scoring: <b>#${esc(o.rank)} overall</b>${o.pos_rank ? `, ${esc(o.pos_rank)}` : ""}</div>`;
 }
 function drawDraft() {
@@ -2409,7 +2418,7 @@ function reviewTable(rv) {
   if (!Array.isArray(rv) || !rv.length) return "";
   return `<table class="rv"><tr><th>Stat</th><th>Expected</th><th>Actual</th></tr>${rv.map(s => {
     const f = RV_FMT[s.fmt] || n1;
-    return `<tr><td>${esc(s.k)}</td><td>${f(s.exp)}</td><td class="${s.gap || ""}">${f(s.act)}${s.gap === "up" ? " ▲" : s.gap === "down" ? " ▼" : ""}</td></tr>`;
+    return `<tr><td>${esc(s.k)}</td><td>${f(s.exp)}</td><td class="${s.gap || ""}">${f(s.act)}</td></tr>`;
   }).join("")}</table>`;
 }
 // This week so far: my players whose games have kicked off, what they scored against what we projected.
@@ -2433,45 +2442,14 @@ function weekSoFar(b) {
 
 // ---- Wrap during a week under way (board.wrap.live, scripts/wrap_live.py; owner, 7 Dec 2026) ------------------
 // "That whole page should only be about that week ... showcase the data of what happened and what metric hit."
-// The running score, then game by game in kickoff order, then what hit. Players still to play get one quiet
-// line: projections are This week's job. Marks never rely on colour: each verdict and stat carries its words.
-const WV_ARROW = { up: "▲", down: "▼" };
-const wvPill = p => {
-  if (p.state === "live") return ["wait", "Playing now"];
-  if (p.played === false) return ["under", "Didn't play"];
-  if (p.verdict === "over") return ["over", "Over our range"];
-  if (p.verdict === "under") return ["under", "Under our range"];
-  if (p.verdict === "hit") return ["hit", p.band === "middle" ? "On our number" : "In our range"];
-  return ["info", "No number from us"];
-};
+// The running score, then the biggest misses against our projection (owner, 16 Dec 2026: no game by game, no arrows;
+// green words for over, red for under), then your calls.
 // A stat appears once per player: the mark names it (the stat that drove his week), the sentence carries the numbers.
 // Points allowed is the one stat where fewer is better, so its mark says so in words, not by arrow or colour alone.
 const wvStatName = s => s.k === "pts_allow" ? (s.gap === "down" ? "Fewer points allowed" : "More points allowed") : s.label;
 const wvNum = (v, fmt) => !isNum(v) ? "–" : fmt === "pct" ? Math.round(v * 100) + "%" : Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : (+v).toFixed(1);
-const wvMarks = p => {
-  const d = p.driver || {};
-  if (d.reason === "hurt") return [chip("Hurt in game", "bad")];
-  const s = (p.stats || []).find(x => x.k === d.k && x.gap);
-  return s ? [chip(`${WV_ARROW[s.gap]} ${esc(wvStatName(s))}`, (s.impact || 0) >= 0 ? "acc" : "down")] : [];
-};
-// The sentence beside the mark: the numbers only (the build's own sentence for a player hurt in the game).
-const wvWhy = p => {
-  const d = p.driver || {};
-  if (d.reason === "hurt") return d.why ? esc(d.why) : "";
-  const s = (p.stats || []).find(x => x.k === d.k);
-  return s ? `${wvNum(s.act, s.fmt)} against the ${wvNum(s.exp, s.fmt)} we expected.` : (d.why ? esc(d.why) : "");
-};
-// "Off: a, b, c, d and N more": the first four names, then how many more there are.
-const wvOff = (names, total) => names.length ? names.slice(0, 4).join(", ") + (total > 4 ? ` and ${total - 4} more` : "") : "";
 const wvSeen = p => (p.state === "final" || p.state === "live") && p.pts != null;
 const wvGap = p => p.pre && isNum(p.pre.exp_pts) ? Math.abs(p.pts - p.pre.exp_pts) : -1;
-const wvBeat = p => {
-  const [tone, label] = wvPill(p);
-  const why = wvWhy(p);
-  return `<div class="wv-beat wv-${tone}"><i class="dot"></i><span class="who">${esc(p.name)} <small>${esc(p.pos)}${p.started ? "" : " · bench"}</small></span>
-    <span class="p num">${n1(p.pts)}</span>
-    <span class="what"><span class="chips"><span class="wv-pill">${label}</span>${wvMarks(p).join("")}</span>${why}</span></div>`;
-};
 // The running score by kickoff window: you, them, and our number for you (dashed).
 function wvWorm(wins, M) {
   const pts = [{ t: "", me: 0, them: 0, exp: 0 }];
@@ -2486,6 +2464,7 @@ function wvWorm(wins, M) {
   const label = `Running score: you ${n1(M.me)}${isNum(M.them) ? `, them ${n1(M.them)}` : ""}`;
   return `<div class="wv-worm"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
     ${ticks.map(v => `<line x1="${padL}" x2="${W - padR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${W - padR + 4}" y="${Y(v) + 4}">${v}</text>`).join("")}
+    <text x="${W - padR + 4}" y="${padT - 2}">pts</text>
     <path d="${line("exp")}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 4" opacity=".7"/>
     <path d="${line("them")}" fill="none" stroke="var(--muted)" stroke-width="3" stroke-linejoin="round"/>
     <path d="${line("me")}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/>
@@ -2493,32 +2472,35 @@ function wvWorm(wins, M) {
     ${tail > 0 ? `<line x1="${X(lastI)}" x2="${X(pts.length - 1)}" y1="${Y(last.me)}" y2="${Y(last.me + tail)}" stroke="var(--accent)" stroke-width="3" stroke-dasharray="1 5" stroke-linecap="round"/>` : ""}
     ${pts.map((p, i) => i ? `<text x="${X(i)}" y="${H - 4}" text-anchor="${i === pts.length - 1 ? "end" : "middle"}">${esc(p.t)}</text>` : "").join("")}
   </svg></div>
-  <div class="wv-key"><span><i></i>You</span><span><i class="them"></i>${esc(M.opponent || "Them")}</span><span><i class="exp"></i>Our number for you</span></div>`;
+  <div class="wv-key"><span><i></i>You, scored</span><span><i class="them"></i>${esc(M.opponent || "Opponent")}, scored</span><span><i class="exp"></i>Model's projection for you</span></div>`;
 }
-function wvWindow(w, mine, theirs) {
-  const state = w.state === "final" ? "final" : w.state === "to come" ? "to come" : "under way";
-  const toCome = w.state === "to come";
-  const started = mine.filter(p => p.started);
-  const beats = started.filter(p => wvSeen(p) && (p.state === "live" || p.played === false || p.driver || (p.verdict && p.verdict !== "hit") || !(p.pre && isNum(p.pre.exp_pts)))).sort((a, c) => wvGap(c) - wvGap(a));
-  const plain = started.filter(p => p.state === "final" && p.played !== false && p.pts != null && !beats.includes(p));
-  const bench = mine.filter(p => !p.started && wvSeen(p) && p.played !== false && (p.driver || p.verdict === "over" || p.verdict === "under")).sort((a, c) => wvGap(c) - wvGap(a));
-  const waiting = started.filter(p => p.state === "to come");
-  const dot = toCome ? "wait" : (w.me - w.me_exp >= 0 ? "hit" : "under");
-  const net = isNum(w.net) ? w.net : (w.me || 0) - (w.them || 0);
-  const duel = toCome ? "" : `<div class="wv-duel"><span>You <b class="num">${n1(w.me)}</b>${started.length ? ` <span class="meta">(we expected ${n1(w.me_exp)})</span>` : ""}</span>
-      <span class="net num">${net >= 0 ? "+" : "−"}${n1(Math.abs(net))}</span><span>Them <b class="num">${n1(w.them)}</b></span><span class="meta">${net >= 0 ? "for you" : "for them"}</span></div>`;
-  const first = beats.slice(0, 3), rest = beats.slice(3);
-  const more = rest.length || bench.length ? `<details class="plain"><summary><span>${rest.length ? `${rest.length} more starter${rest.length > 1 ? "s" : ""}` : ""}${rest.length && bench.length ? " and " : ""}${bench.length ? `${bench.length} on your bench` : ""}</span><span class="chev"></span></summary>${rest.map(wvBeat).join("")}${bench.map(wvBeat).join("")}</details>` : "";
-  const th = theirs.filter(p => wvSeen(p)).sort((a, c) => c.pts - a.pts);
-  return `<div class="wv-win wv-${dot}"><div class="card">
-    <div class="wv-wh"><b>${esc(w.name)}</b><span class="meta">${esc(w.label)} · ${state}</span></div>
-    ${duel}
-    ${started.length || !toCome ? "" : `<div class="meta">None of your starters.</div>`}
-    ${first.map(wvBeat).join("")}${more}
-    ${plain.length ? `<div class="wv-quiet">${plain.length} more starter${plain.length > 1 ? "s" : ""} in line with our number</div>` : ""}
-    ${waiting.length ? `<div class="wv-quiet"><b>Still to play:</b> ${waiting.map(p => esc(p.name)).join(", ")}</div>` : ""}
-    ${th.length ? `<div class="wv-quiet"><b>Theirs:</b> ${th.slice(0, 3).map(p => `${esc(p.name.split(" ").slice(1).join(" ") || p.name)} ${n1(p.pts)}`).join(", ")}${th.length > 3 ? ` and ${th.length - 3} more` : ""}</div>` : ""}
-  </div></div>`;
+// The biggest misses (owner, 16 Dec 2026: "the biggest difference players vs their projections and why it happened"):
+// up to five players who have played, mine first then the opponent's, each by how far the score was from the projection.
+const WV_MISS_MIN = 3, WV_MISS_MAX = 5;
+const wvReason = p => {
+  const d = p.driver || {};
+  if (d.reason === "hurt") return d.why ? { t: String(d.why), tone: "bad" } : null;
+  const s = (p.stats || []).find(x => x.k === d.k && x.gap);
+  return s ? { t: `${wvStatName(s)}: ${wvNum(s.act, s.fmt)} vs ${wvNum(s.exp, s.fmt)} expected`, tone: (s.impact || 0) >= 0 ? "good" : "bad" } : null;
+};
+function wvMisses(L) {
+  const exp = (p, mine) => mine ? (p.pre && isNum(p.pre.exp_pts) ? p.pre.exp_pts : null) : (isNum(p.exp) ? p.exp : null);
+  const rows = [];
+  for (const [list, mine] of [[L.players || [], true], [L.opponent_players || [], false]])
+    for (const p of list) {
+      const e = exp(p, mine);
+      if (!(p.state === "final" || p.state === "live") || !isNum(p.pts) || e == null || p.played === false || (mine && !p.started)) continue;
+      const gap = p.pts - e;
+      if (Math.abs(gap) >= WV_MISS_MIN) rows.push({ p, mine, e, gap });
+    }
+  const top = rows.sort((x, y) => Math.abs(y.gap) - Math.abs(x.gap)).slice(0, WV_MISS_MAX).sort((x, y) => (y.mine - x.mine) || Math.abs(y.gap) - Math.abs(x.gap));
+  if (!top.length) return "";
+  return `<section class="card" id="wrap-misses"><div class="ch"><h2>Biggest misses</h2><span class="meta">scored vs the Model's projection</span></div>${top.map(({ p, mine, e, gap }) => {
+    const why = mine ? wvReason(p) : null, tone = gap > 0 ? "good" : "bad";
+    return `<div class="wv-miss"><span class="who">${esc(p.name)} <small>${esc(p.pos || "")} · ${mine ? "yours" : esc(L.matchup && L.matchup.opponent ? L.matchup.opponent : "theirs")}</small></span>
+      <span class="what"><b class="tone-${tone}">scored ${n1(p.pts)}</b> vs ${n1(e)} projected${p.state === "live" ? " so far" : ""}</span>
+      ${why ? `<span class="why tone-${why.tone}">${esc(why.t)}</span>` : ""}</div>`;
+  }).join("")}</section>`;
 }
 function wrapLive(L, prev, b) {
   const M = L.matchup || {}, ps = L.players || [], wins = L.windows || [], med = L.median;
@@ -2547,35 +2529,17 @@ function wrapLive(L, prev, b) {
     ${odds ? `<div class="meta">${odds}</div>` : ""}${medLine ? `<div class="meta">${medLine}</div>` : ""}
     ${cut ? `<div class="meta">Scores as of ${esc(short(L.as_of))}, before the last game ended.</div>` : over || (!behind && b && b.generated_at && short(L.as_of) === short(b.generated_at)) ? "" : `<div class="meta">Scores as of ${esc(short(L.as_of))}.</div>`}
     ${wins.length ? wvWorm(wins, M) : ""}</section>`;
-  const game = wins.length ? `<div class="sec">Game by game</div><h2 class="sr">Game by game</h2><div class="wv-tl">${wins.map(w => wvWindow(w, mineBy[w.key] || [], theirsBy[w.key] || [])).join("")}</div>` : "";
-  // What hit: the range check, then each stat, over my starters who played in finished games.
-  const rows = [];
-  const R = L.range_hits || {};
-  if (R.n) {
-    const off = ps.filter(p => p.started && p.played !== false && (p.verdict === "over" || p.verdict === "under")).map(p => `${esc(p.name)} ${p.verdict === "over" ? "over" : "under"}`);
-    rows.push({ label: "In our range", hit: R.hit, n: R.n, off: wvOff(off, off.length) });
-  }
-  // A stat's names are those not already marked on a beat above: the driver of a player's week carries its mark there.
-  const driverOf = {}; ps.forEach(p => { if (p.driver && p.driver.reason !== "hurt") driverOf[p.id] = p.driver.k; });
-  (L.metrics || []).filter(m => m.n).forEach(m => {
-    const rest = (m.misses || []).filter(x => driverOf[x.id] !== m.k);
-    const total = (m.misses || []).length ? (isNum(m.miss_n) ? m.miss_n : m.misses.length) - ((m.misses || []).length - rest.length) : 0;
-    rows.push({ label: m.label, hit: m.hit, n: m.n, off: wvOff(rest.map(x => `${esc(x.name)} ${m.k === "pts_allow" ? (x.gap === "down" ? "fewer" : "more") : (WV_ARROW[x.gap] || "")}`), Math.max(total, rest.length)) });
-  });
-  const hit = rows.length ? `<section class="card" id="wrap-hit"><div class="ch"><h2>What hit</h2><span class="meta">▲ above, ▼ below what we expected; fewer points allowed is good</span></div>${rows.map(r =>
-    `<div class="wv-mb"><div class="top"><span>${esc(r.label)}</span><span class="num">${r.hit} of ${r.n}</span></div>
-      <div class="track" aria-hidden="true">${Array.from({ length: r.n }, (_, i) => `<i class="${i < r.hit ? "" : "x"}"></i>`).join("")}</div>
-      ${r.off ? `<div class="meta">Off: ${r.off}</div>` : ""}</div>`).join("")}</section>` : "";
-  // Your calls: the starters I picked over what we suggested, what each was worth.
+  const misses = wvMisses(L);
+  // Your calls: the starters I picked over what the Model suggested, what each was worth.
   const LU = L.lineup || {}, ch = (LU.changes || []).filter(c => c.started_name);
-  const calls = LU.known && ch.length ? `<section class="card wv-calls" id="wrap-calls"><div class="ch"><h2>Your calls</h2><span class="meta">against the lineup we'd set</span></div>
-    ${isNum(LU.net) && LU.net !== 0 ? `<p>${LU.net > 0 ? `Your changes beat ours by ${n1(LU.net)}.` : `Ours would have beaten yours by ${n1(-LU.net)}.`}</p>` : ""}
+  const calls = LU.known && ch.length ? `<section class="card wv-calls" id="wrap-calls"><div class="ch"><h2>Your calls</h2><span class="meta">against the Model's lineup</span></div>
+    ${isNum(LU.net) && LU.net !== 0 ? `<p>${LU.net > 0 ? `Your changes beat the Model's by ${n1(LU.net)}.` : `The Model's lineup would have scored ${n1(-LU.net)} more.`}</p>` : ""}
     ${ch.map(c => `<div class="item"><b>${esc(c.started_name)}</b> over ${esc(c.instead_of_name || "our pick")}${isNum(c.gain) ? ` <span class="chip ${c.gain >= 0 ? "up" : "down"}">${c.gain >= 0 ? "+" : "−"}${n1(Math.abs(c.gain))}</span>` : ` <span class="meta">still to play</span>`}</div>`).join("")}</section>` : "";
-  note("Wrap", "During a week under way the Wrap is about that week. Scores are Sleeper's league scoring; what we expected is the number the board showed before each game kicked off. A player is on our number inside the middle half of his range, in range between the 10th and 90th percentile, and over or under it beyond. About one in five lands outside; that is the range working, not the model failing. ▲/▼ mark a stat clearly above or below what we expected (snaps 10 points, targets and carries 30%, yards 30%, touchdowns 1).");
+  note("Wrap", "During a week under way the Wrap is about that week. Scores are Sleeper's league scoring; what we expected is the number the board showed before each game kicked off. A player is on our number inside the middle half of his range, in range between the 10th and 90th percentile, and over or under it beyond. About one in five lands outside; that is the range working, not the model failing. Biggest misses are the players furthest from the Model's projection (3 points or more), with the stat that drove it: green is above, red below (snaps 10 points, targets and carries 30%, yards 30%, touchdowns 1).");
   // The finished review of this very week rides along as "Week N review"; before it is ready, last week's wrap.
   const sameWeek = prev && prev.week === L.week;
   const prevFold = prev ? fold(sameWeek ? `Week ${esc(prev.week)} review` : `Week ${esc(prev.week)} wrap`, prev.lineup && prev.lineup.result && !sameWeek ? `You ${esc(prev.lineup.result)}` : sameWeek ? "from the published stats" : "last week", `<div class="wv-prev">${wrapBody(prev, b)}</div>`) : "";
-  return hero + game + hit + calls + prevFold;
+  return hero + misses + calls + prevFold;
 }
 
 function renderWrap(w, b) {
@@ -2614,7 +2578,7 @@ function wrapBody(w, b) {
       <div class="hbars">${bar("You", L.started_points, "")}${L.opponent_points != null ? bar(opp, L.opponent_points, "them") : ""}${bar("Best possible", L.best_points, "them")}</div></section>`;
   const tiles = `<section class="card"><div class="ch"><h2>Week ${esc(w.week)} lineup calls</h2></div><div class="tiles t3">
       <div class="tile"><b>${n1(L.started_points)}</b><span>Your lineup (proj ${n1(L.started_projected)})</span></div>
-      <div class="tile"><b>${n1(L.board_points)}</b><span>Board's lineup (proj ${n1(L.board_projected)})</span></div>
+      <div class="tile"><b>${n1(L.board_points)}</b><span>Model's lineup (proj ${n1(L.board_projected)})</span></div>
       <div class="tile"><b>${n1(L.best_points)}</b><span>Best possible</span></div></div>
       ${(w.scenarios || []).length ? `<h3>What would have changed it</h3>${w.scenarios.slice(0, 2).map(x => `<div class="item" style="font-size:var(--fs-s)">${esc(x)}</div>`).join("")}${w.scenarios.length > 2 ? `<details class="plain"><summary>${w.scenarios.length - 2} more</summary>${w.scenarios.slice(2).map(x => `<div class="item" style="font-size:var(--fs-s)">${esc(x)}</div>`).join("")}</details>` : ""}` : ""}</section>`;
   const players = [...(w.players || [])].sort((a, c) => (c.started - a.started) || ((POS_ORDER[a.pos] ?? 9) - (POS_ORDER[c.pos] ?? 9)));
@@ -2629,7 +2593,7 @@ function wrapBody(w, b) {
       <span class="pts"><span class="v"><b>${n1(p.actual)}</b>${miss != null ? `<small><span class="delta ${big ? (miss > 0 ? "up" : "down") : ""}">${miss > 0 ? "+" : miss < 0 ? "−" : ""}${Math.abs(miss).toFixed(1)}</span></small>` : ""}</span><span class="chev"></span></span></summary>
       <div class="rowbody">${reviewTable(p.review)}${ls.text ? `<div class="flag ${lvl}">${esc(ls.text)}</div>` : ""}${ls.watch ? `<div class="meta" style="margin-top:4px"><b>Next:</b> ${esc(ls.watch)}</div>` : ""}</div></details>`;
   }).join("");
-  note("Wrap", "Projections in the wrap are what the board would have shown before kickoff (matrix fitted only on earlier weeks); actuals are the league's scoring on Sleeper's stat lines. Player review: expected volume is the board's (expected targets and carries, last-4 snap share); expected rates are his own over this season's earlier games (catch rate, yards per touch, touchdowns a game). ▲/▼ mark a clear gap.");
+  note("Wrap", "Projections in the wrap are what the board would have shown before kickoff (matrix fitted only on earlier weeks); actuals are the league's scoring on Sleeper's stat lines. Player review: expected volume is the board's (expected targets and carries, last-4 snap share); expected rates are his own over this season's earlier games (catch rate, yards per touch, touchdowns a game). Green marks a clear gap above, red below.");
   const review = `<section class="card" id="review"><div class="ch"><h2>Week ${esc(w.week)} player review</h2><span class="meta">projected vs scored</span></div><div class="list">${rows}</div></section>`;
   const reasons = Object.entries(w.error_by_reason_pct || {}).map(([r, pc]) => `<div class="barrow"><span>${esc(r)}</span><div class="bar"><i style="width:${Math.min(100, pc)}%"></i></div><span class="num">${pc}%</span></div>`).join("");
   const misses = (w.biggest_misses || []).map(m => `<div class="item"><b>${esc(m.name)}</b> <span class="meta">${esc(m.pos)} ${esc(m.team)} · ${n1(m.actual)} vs ${n1(m.projected)} projected</span>${m.lesson?.text ? `<div class="meta">${esc(m.lesson.text)}</div>` : ""}</div>`).join("");
@@ -2934,8 +2898,8 @@ function renderAbout(b) {
   const accNotes = A && A.positions ? Object.keys(A.positions).map(p => accNote(p, A)).filter(Boolean) : [];
   const fw = finishedWrap(b), W = fw && fw.accuracy ? Object.entries(fw.accuracy).map(([pos, a]) => `<tr><td>${esc(pos)}</td><td class="num">${a.n}</td><td class="num">${n1(a.board_mae)}</td><td class="num">${n1(a.sleeper_mae)}</td></tr>`).join("") : "";
   const bench = accRows || W ? `<section class="card about" id="benchmark"><h2>Accuracy against Sleeper</h2>
-      <p>The only place Sleeper's projection shows: it's the benchmark to beat. Average points error a player (lower is better). Ours = the live design per position; own = our projection with no Sleeper input (+ = ours better).</p>
-      ${accRows ? `<h3>${A.season ? esc(A.season) : ""}${A.weeks ? " Weeks " + esc(A.weeks) : ""}</h3><table class="mini"><tr><th>Pos</th><th>Ours</th><th>Sleeper</th><th>Own vs Slp</th><th>Own 21–26</th><th>n</th></tr>${accRows}</table>
+      <p>The only place Sleeper's projection shows: it's the benchmark to beat. Average points error a player (lower is better). Model = the live design per position; own = our projection with no Sleeper input (+ = the Model better).</p>
+      ${accRows ? `<h3>${A.season ? esc(A.season) : ""}${A.weeks ? " Weeks " + esc(A.weeks) : ""}</h3><table class="mini"><tr><th>Pos</th><th>Model</th><th>Sleeper</th><th>Own vs Slp</th><th>Own 21–26</th><th>n</th></tr>${accRows}</table>
         <ul>${accNotes.map(x => `<li>${x}</li>`).join("")}</ul>` : ""}
       ${W ? `<h3>Last week (wrap)</h3><table class="mini"><tr><th>Pos</th><th>Players</th><th>Board</th><th>Sleeper</th></tr>${W}</table>` : ""}</section>` : "";
   // Benchmark check (scripts/fa_check.py): the free agents Sleeper projects highest, and whether our list has them.
@@ -2943,7 +2907,7 @@ function renderAbout(b) {
   const fa = (b.waivers && b.waivers.fa_check) || [];
   const faCheck = fa.length ? `<details class="card fold about" id="fa-check"><summary><h2>Free agents Sleeper projects highest at FLEX this week</h2><span class="fsum"></span></summary><div class="fbody"><ul>${fa.map(r => `<li><b>${esc(r.name)}</b> ${esc(r.pos)}${r.team ? " " + esc(r.team) : ""}${retChip(r)}: ${r.ours_listed ? "on your list" : esc(r.reason || "not listed")}</li>`).join("")}</ul></div></details>` : "";
   // The model card says what goes in, in words: never a factor's weight or points (owner, 5 Dec 2026).
-  const model = `<section class="card about" id="model"><h2>How players are ranked</h2><p>Every projection comes from our model, fitted on every player-game since 2020 with this season counting most: his role and usage, his team's expected volume from the betting lines, his quarterback, the matchup, injuries around him and the weather. The weight each input gets is ours and isn't shown. Our model has two parts: the <b>Base model</b>, one formula per position, ranks QBs, kickers and defences; the <b>Blend model</b>, several models combined with the Base model among them, ranks running backs, receivers and tight ends, and falls back to the Base model if a live input looks wrong.</p></section>`;
+  const model = `<section class="card about" id="model"><h2>How players are ranked</h2><p>Every projection comes from our model, fitted on every player-game since 2020 with this season counting most: his role and usage, his team's expected volume from the betting lines, his quarterback, the matchup, injuries around him and the weather. The weight each input gets isn't shown. Our model has two parts: the <b>Base model</b>, one formula per position, ranks QBs, kickers and defences; the <b>Blend model</b>, several models combined with the Base model among them, ranks running backs, receivers and tight ends, and falls back to the Base model if a live input looks wrong.</p></section>`;
   const T = b.trades || {};
   if ((T.rules || []).length) note("Trades", "<ul>" + T.rules.map(r => `<li>${esc(r)}</li>`).join("") + "</ul>");
   if ((T.notes || []).length) note("Trades", (T.notes || []).map(esc).join(" "));
@@ -3042,55 +3006,61 @@ function ssVerdict(a, b, S) {
   }
   return { win, notes };
 }
-// The context lines under a half (owner, 14 Dec 2026: no kickoff time; game script, weather, total, team points and
-// his usage instead). Keys in the order shown; a half with no value for a line the other has keeps it blank so the
-// rows line up. Only what the build has: nothing is made up (scripts/start_sit.py: g[team] and the row's sh/s4/cs/sn/l3).
-const SS_KEYS = ["script", "ou", "wx", "rain", "tgt", "car", "snap", "l3", "qb"];
+// The table under the two headers (owner, 16 Dec 2026: "a table format"): bands "Matchup" and "Usage (last 4)", each row a
+// label over a value, the two columns aligned row by row (one subgrid). A row shows when either player has it; the
+// other side reads "–". Only what the build has: nothing is made up (scripts/start_sit.py: g[team] and the row's sh/s4/cs/sn/l3).
+const SS_BANDS = [["Matchup", [["line", "Line"], ["ou", "Over/Under"], ["imp", "Team total"], ["wx", "Weather"]]],
+  ["Usage (last 4)", [["tgt", "Target share"], ["car", "Carry share"], ["snap", "Snap share"], ["l3", "Last 3 games"], ["qb", "Passes / runs a game"]]]];
 const ssPct = x => Math.round(100 * x) + "%";
 function ssCtx(r) {
   const g = ssGame(r) || {}, o = {};
-  if (isNum(g.spr)) o.script = g.spr > 0 ? `Favoured by ${n1(g.spr)}` : g.spr < 0 ? `Underdog by ${n1(-g.spr)}` : "Pick'em";
-  if (isNum(g.tot) || isNum(g.imp)) o.ou = [isNum(g.tot) ? `O/U ${n1(g.tot)}` : "", isNum(g.imp) ? `team ${n1(g.imp)}` : ""].filter(Boolean).join(" · ");
+  if (isNum(g.spr)) o.line = g.spr > 0 ? `Favoured by ${n1(g.spr)}` : g.spr < 0 ? `+${n1(-g.spr)} underdog` : "Pick'em";
+  if (isNum(g.tot)) o.ou = n1(g.tot);
+  if (isNum(g.imp)) o.imp = n1(g.imp);
   const w = g.wx;
   if (w && w.rf) o.wx = w.rf === "closed" ? "Roof closed" : "Dome";
-  else if (w && isNum(w.w)) { o.wx = isNum(w.f) ? `${Math.round(w.f)}°F, wind ${Math.round(w.w)} mph` : `Wind ${Math.round(w.w)} mph`; if (isNum(w.r)) o.rain = `${isNum(w.f) && w.f <= 32 ? "Snow" : "Rain"} ${n1(w.r)} mm`; }
-  if (isNum(r.sh)) o.tgt = `Targets ${ssPct(r.sh)}${isNum(r.s4) ? `, last 4 ${ssPct(r.s4)}` : ""}`;
-  if (isNum(r.cs)) o.car = `Carries ${ssPct(r.cs)}`;
-  if (isNum(r.sn)) o.snap = `Snaps ${ssPct(r.sn)} (last 3)`;
-  if (isNum(r.l3)) o.l3 = `Last 3 games ${n1(r.l3)} pts`;
-  if (isNum(r.at)) o.qb = `${n1(r.at)} passes, ${n1(r.ca)} runs a game`;
+  else if (w && isNum(w.w)) o.wx = [isNum(w.f) ? `${Math.round(w.f)}°F` : "", `wind ${Math.round(w.w)} mph`, isNum(w.r) ? `${isNum(w.f) && w.f <= 32 ? "snow" : "rain"} ${n1(w.r)} mm` : ""].filter(Boolean).join(" · ");
+  const sh = isNum(r.s4) ? r.s4 : r.sh;
+  if (isNum(sh)) o.tgt = ssPct(sh);
+  if (isNum(r.cs)) o.car = ssPct(r.cs);
+  if (isNum(r.sn)) o.snap = ssPct(r.sn);
+  if (isNum(r.l3)) o.l3 = `${n1(r.l3)} pts`;
+  if (isNum(r.at)) o.qb = `${n1(r.at)} / ${n1(r.ca)}`;
   return o;
 }
-function ssHalf(side, r, win, max, keys) {
-  const num = side === "a" ? 1 : 2;
-  if (!r) return `<div class="ss-half" data-side="${side}" data-empty="1">${SS_PH}<div class="ss-lbl">Player ${num}</div>
+// The rows both columns share: [{band}|{key, label}], from what either player has.
+function ssPlan(rs) {
+  const plan = [];
+  for (const [band, keys] of SS_BANDS) {
+    const rows = keys.filter(([k]) => rs.some(r => r && ssCtx(r)[k]));
+    if (rows.length) { plan.push({ band }); rows.forEach(([key, label]) => plan.push({ key, label })); }
+  }
+  return plan;
+}
+function ssHalf(side, r, win, max, plan) {
+  const num = side === "a" ? 1 : 2, n = 3 + plan.length;
+  if (!r) return `<div class="ss-half" data-side="${side}" data-empty="1" style="--n:${n}">${SS_PH}<div class="ss-lbl">Player ${num}</div>
     <button type="button" class="ss-pick" data-pick="${side}" aria-label="Choose player ${num}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tap to Choose</button></div>`;
   const g = ssGame(r), st = ssState(r), played = ssPlayed(r), k = ssKind(r);
   const tag = win === null ? "" : win ? `<span class="ss-tag">Start</span>` : `<span class="ss-tag">Sit</span>`;
   const game = g ? "" : !r.t || r.why === "season over" ? "" : ssNext(r) ? `Bye in Week ${r.wk}` : "Bye week";
+  const opp = ssOpp(r).replace(/@(?=\S)/, "@ ");
   // His points in this week's game, small; never the matchup (that is his next game).
   const wp = isNum(r.wp) ? `<div class="meta ss-wp">Week ${esc(SS.S.week)}: ${n1(r.wp)} pts${r.wpl ? " at the last update" : ""}</div>` : "";
   const inj = r.st ? ` · ${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}` : "";
   const chance = (k === "ok" || k === "doubt") && r.d && isNum(r.pp) ? `<div class="meta">${pct(r.pp)} to play${inj}</div>` : k === "ok" && r.st ? `<div class="meta">${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}</div>` : "";
   const scored = played ? `<div class="meta">${isNum(r.pts) ? `${n1(r.pts)} so far · ` : ""}${st === "final" ? "Final" : "Game on"}</div>` : "";
   const hasNum = k === "ok" || k === "doubt";
-  const lines = ssCtx(r), ctx = k === "bye" || k === "none" ? "" : (keys || []).map(key => lines[key] ? `<div>${esc(lines[key])}</div>` : `<div aria-hidden="true">&nbsp;</div>`).join("");
+  const lines = k === "bye" || k === "none" ? {} : ssCtx(r);
+  const rows = plan.map(x => x.band ? `<div class="ss-band">${esc(x.band)}</div>`
+    : `<div class="ss-row" data-k="${x.key}"><span class="lab">${esc(x.label)}</span><b class="val">${lines[x.key] ? esc(lines[x.key]) : "–"}</b></div>`).join("");
   const big = hasNum ? `<div class="ss-pts">${n1(r.v)}</div>` : `<div class="meta">${esc(ssWhy(r))}</div>`;
   const bar = hasNum ? spanMini(r.r, max) : "";
-  return `<div class="ss-half filled${win ? " win" : ""}" data-side="${side}" data-id="${esc(r.id)}"${win === null ? "" : ` data-verdict="${win ? "start" : "sit"}"`}>
-    <div class="ss-lbl">Player ${num}</div>${tag}<div class="ss-name">${esc(r.n)}</div>${posTag(r.p)}
-    <div class="meta">${esc(r.t || "–")}${ssOpp(r) ? " " + esc(ssOpp(r)) : ""}</div>${game ? `<div class="meta">${game}</div>` : ""}
-    <div class="ss-top">${big}${bar}${chance}${scored}${wp}</div>${ctx ? `<div class="ss-ctx">${ctx}</div>` : ""}
+  return `<div class="ss-half filled${win ? " win" : ""}" data-side="${side}" data-id="${esc(r.id)}"${win === null ? "" : ` data-verdict="${win ? "start" : "sit"}"`} style="--n:${n}">
+    <div class="ss-head"><div class="ss-name">${esc(r.n)}</div><div class="meta">${esc(r.t || "–")} | ${esc(r.p || "")}</div><div class="meta">${esc(opp)}${game ? (opp ? " · " : "") + game : ""}</div></div>
+    <div class="ss-top">${big}${bar}${chance}${scored}${wp}${tag}</div>${rows}
     <button type="button" class="ss-pick ss-chg" data-pick="${side}" aria-label="Change player ${num}">Change</button></div>`;
 }
-// Both halves' number blocks take the taller one's height, so the context lines start on the same row.
-function ssAlign() {
-  const t = [...document.querySelectorAll("#startsit .ss-half.filled .ss-top")];
-  t.forEach(e => { e.style.minHeight = ""; });
-  const h = Math.max(0, ...t.map(e => e.getBoundingClientRect().height));
-  if (t.length === 2) t.forEach(e => { e.style.minHeight = h + "px"; });
-}
-window.addEventListener("resize", () => { if (SS.S) ssAlign(); });
 function ssDraw() {
   SS.under = ssUnderWay(SS.S);
   const el = document.getElementById("startsit"), S = SS.S, a = ssEff(SS.a), b = ssEff(SS.b);
@@ -3098,13 +3068,12 @@ function ssDraw() {
   const rng = r => r && r.r && r.r.length >= 3 ? { p10: r.r[0], p50: r.r[1], p90: r.r[2] } : null;
   const A = a && { ...a, r: rng(a) }, B = b && { ...b, r: rng(b) };
   if (a && b) { v = ssVerdict(a, b, S); max = Math.max(1, ...[A, B].map(r => r.r ? r.r.p90 : 0)); }
-  const keys = SS_KEYS.filter(k => [a, b].some(r => r && ssCtx(r)[k]));
-  const half = (side, r) => ssHalf(side, r, v && r ? (v.win === null ? null : v.win === side) : null, max, keys);
+  const plan = ssPlan([a, b].filter(r => r && !["bye", "none"].includes(ssKind(r))));
+  const half = (side, r) => ssHalf(side, r, v && r ? (v.win === null ? null : v.win === side) : null, max, plan);
   el.innerHTML = `<h2 class="sr">Start or sit, Week ${esc(S.week)}</h2>
     <div class="ss-grid">${half("a", A)}${half("b", B)}</div>
     ${v && v.notes.length ? `<div class="ss-verdict" role="status">${v.notes.map(t => `<div>${esc(t)}</div>`).join("")}</div>` : `<div class="ss-verdict" role="status" hidden></div>`}
     <p class="meta" style="margin-top:var(--s3)">${[a, b].some(r => r && ssNext(r)) ? "Each player's next game still to play" : `Week ${esc(S.week)}`}: the higher number is lit green. It's his chance to play times his healthy points.</p>${[a, b].some(r => r && (ssGame(r) || {}).px) ? `<p class="meta">Spread and total are our estimate until the lines are posted.</p>` : ""}`;
-  ssAlign();
 }
 function ssOpen(side, opener) {
   SS.side = side; SS.opener = opener || null;

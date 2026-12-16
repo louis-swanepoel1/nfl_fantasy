@@ -160,9 +160,8 @@ class Adjustments(unittest.TestCase):
         self.assertEqual(a["label"], "Injuries around him")
         self.assertEqual(a["out"], [{"name": "Parker Washington", "pos": "WR", "status": "Out"},
                                     {"name": "Brian Thomas", "pos": "WR", "status": "IR"},
-                                    {"name": "C Tight", "pos": "TE", "status": "Doubtful"},
-                                    {"name": "D Back", "pos": "RB", "status": "Suspended"}])
-        self.assertEqual(a["out_more"], 2)
+                                    {"name": "C Tight", "pos": "TE", "status": "Doubtful"}])
+        self.assertEqual(a["out_more"], 3)
         self.assertIn("teammates out", a["detail"])
         two = model.adjustments(f, 15.0, {"vac_out": vac[:2], "inj_zero": {"vacated": 0.0, "rec_out": 0.0}})[0]
         self.assertEqual(len(two["out"]), 2)
