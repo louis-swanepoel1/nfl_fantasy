@@ -119,6 +119,10 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### All in: owner's choice (16 Dec 2026)
+- **Owner** (option card on the research result, `reports/research_all_in_heir.md`: 13 cases since 2016, none top-12 like, 1 kept the job): "Name it, show the record (Recommended)".
+- [ ] **Build (Opus, off-season, ready by Week 1):** when the stud-lead, one-heir trigger fires (the research's registered primary), label the row "Stud down, one heir" with the record from the research, display only; the bid stays at the Go for it price; the amount stays the owner's. Replaces today's price-based all_in tier label (`go_for_it.tier`); keep the All in? record button.
+
 ### Rain: catching gets harder (owner, 16 Dec 2026; off-season, Fable)
 - **Owner:** "Also, I feel rain is much more relevant. It makes it much harder to catch the ball. We've seen this in the past weeks, so this is something we should add to the off-season train."
 - **Today:** rain reaches no model input. Open-Meteo's rain is fetched live (`features.game_weather`, `rain_mm`) and in the archive fill (`game_wx.py`), and shown only on Start/Sit. Wind is the only weather input (and 15+ mph was just tested level, kept off).
