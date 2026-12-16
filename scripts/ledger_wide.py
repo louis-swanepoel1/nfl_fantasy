@@ -130,6 +130,8 @@ def value_entry(m: dict, *, name, pos, team, opp, kickoff_utc, roster, range_fn=
         e["own_model"], e["recipe"] = "blend", m["recipe"]
         if m.get("lean") is not None:
             e["lean"], e["median_raw"] = m["lean"], m.get("median_raw")
+        if m.get("hi_line"):
+            e["hi_line"] = m["hi_line"]
     if m.get("p_basis"):
         e["p_basis"] = m["p_basis"]
     for k in ROLE_KEYS:                       # role and status inputs as the row saw them (before kickoff)

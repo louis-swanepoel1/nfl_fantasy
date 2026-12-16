@@ -61,7 +61,7 @@ QB_LEAN_KINDS = ("this",)                # the QB-change lean (blend_model.QB_LE
 # The rank member's freshness gate is own_model's one rule (rank_fresh: RB and WR only on a weekly scrape at most
 # own_model.RANK_FRESH_DAYS days before the game's date; TE always), the same the Base's own rank model follows
 # (owner, 6 Dec 2026 for RB; WR with its member, reports/wr_rank_member_build.md). No second copy here.
-KEEP = ("median", "mean", "recipe", "median_raw", "lean")   # all that leaves the scorer for the board (the lean
+KEEP = ("median", "mean", "recipe", "median_raw", "lean", "hi_line")   # all that leaves the scorer for the board (the lean
 # weight and the number before it go to the ledger, so a leaned number can be graded apart: review S2)
 SPLIT_COLS = ("om_lead", "om_g")         # the RB stack's split columns (blend_model._split), kept for a fast build
 # ... the line lean's implied total (blend_model.LEAN_COL; a test pins it) and the QB-change lean's fields
@@ -284,7 +284,8 @@ def finish(model, mem, cm, x, kind) -> dict | None:
     if not _finite(mean):
         mean = med
     raw = top["median_raw"] if _finite(top.get("median_raw")) else med
-    return {"median": med, "mean": mean, "recipe": f"{top['series']}+s", "median_raw": raw, "lean": o["lean"]}
+    return {"median": med, "mean": mean, "recipe": f"{top['series']}+s", "median_raw": raw, "lean": o["lean"],
+            "hi_line": o.get("hi_line") or 0.0}     # the high-line lift's g (blend_model.HI_LINE_POS), for the ledger
 
 
 # ---------------------------------------------------------------------------------------------- rows
@@ -798,6 +799,8 @@ def merged(e: dict, b: dict | None, neutral: dict | None = None) -> dict:
         if _finite(b.get("lean")):              # the line lean's weight and the median before it (ledger)
             out["lean"] = round(float(b["lean"]), 4)
             out["median_raw"] = round(float(b["median_raw"]) if _finite(b.get("median_raw")) else med, 2)
+        if _finite(b.get("hi_line")) and b["hi_line"]:     # the high-line lift applied after the lean (ledger)
+            out["hi_line"] = round(float(b["hi_line"]), 4)
     if neutral and out.get("neutral") is not None:
         out["neutral"] = round(max(float(neutral["mean"]), 0.0), 2)
         # Its median beside it (week_value.card_weeks); a copy saved without one leaves none, never own_model's
@@ -948,7 +951,8 @@ def frozen_entry(e: dict | None) -> dict | None:
         return {"blend": None}
     med = float(e["healthy_pts"])
     return {"blend": {"median": med, "mean": float(e["mean_pts"]) if _finite(e.get("mean_pts")) else med,
-                      "recipe": e["recipe"], "lean": e.get("lean"), "median_raw": e.get("median_raw")}}
+                      "recipe": e["recipe"], "lean": e.get("lean"), "median_raw": e.get("median_raw"),
+                      "hi_line": e.get("hi_line")}}
 
 
 def _merge_kind(vals, kept, kind, models, summary, rep, name, positions, published=None):
