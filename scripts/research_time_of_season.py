@@ -4,6 +4,8 @@
     PY scripts/research_time_of_season.py reliability   # a player's late-minus-early residual, season on season
     PY scripts/research_time_of_season.py register      # the ideas and their one primary each, before scoring
     PY scripts/research_time_of_season.py score         # the registered variants (protocol.Registry, protocol.verdict)
+    PY scripts/research_time_of_season.py register-base # the Base-input forms of the DEF idea (after score, before score-base)
+    PY scripts/research_time_of_season.py score-base    # ... scored: the Base walked with the flag as an input
 
 Served numbers: research_strong_wind.measure's file (SW_OUT/measure.pkl: the Blend's shipped walk-forward series at
 RB, WR and TE, the Base walk at QB, K and DEF; rolling origin 2021-26). Row facts (rookie, years in the league, the
@@ -358,8 +360,8 @@ def variants(S) -> dict:
     return out
 
 
-def judge(S, reg, idea, name, pos, b, ev, log=print) -> dict:
-    a = S["served"]
+def judge(S, reg, idea, name, pos, b, ev, log=print, a=None) -> dict:
+    a = S["served"] if a is None else a
     k = keep(S, pos)
     D = SimpleNamespace(actual=S["actual"], cluster=S["cluster"])
     per = {s: C.compare(D, a, b, k & (S["season"] == s)) for s in T}
@@ -415,6 +417,49 @@ def score(log=print) -> dict:
     return out
 
 
+BASE_IDEAS = {
+    "DEF out of the race late": [       # registered after the served layer's result, before these were scored
+        ("def_out_late_base", False, "Base input at DEF, every week refitted: om_out_late = 1 in Weeks 13-17 when the "
+         "team's playoff odds before the week are under 2% (derived from the row's week and playoff_prob). The live "
+         "form of def_out_late (a served layer needs the walk's residuals at build time)."),
+        ("def_elim_late_base", False, "Base input at DEF: the stored elim_late (Week 13+, team eliminated by "
+         "team_state: mathematically or odds under 0.5%)."),
+    ],
+}
+
+
+def register_base() -> None:
+    reg = P.Registry(REG)
+    for idea, vs in BASE_IDEAS.items():
+        for name, primary, spec in vs:
+            reg.register(idea, name, spec, primary=primary)
+
+
+def score_base(log=print) -> dict:
+    import own_model as OM
+    import own_model_eval as E
+    S = load()
+    reg = P.Registry(REG)
+    rows = E.augmented_rows(log)
+    D = C.Data(rows, C.opponents())
+    assert D.n == len(S["actual"])
+    cols = E.Cols(D)
+    ctl = E.walk(D, cols, lambda p: OM.FEATURES[p], positions=("DEF",))
+    m = (S["pos"] == "DEF") & ~np.isnan(ctl) & ~np.isnan(S["base"])
+    out = {"control_max_abs": float(np.max(np.abs(ctl[m] - S["base"][m])))}
+    log(f"control (Base walked again) max |difference| {out['control_max_abs']}")
+    flag = {"def_out_late_base": ((S["phase"] == "late") & (S["pp"] < OUT_P)).astype(float),
+            "def_elim_late_base": np.array([float(r.get("elim_late") or 0.0) for r in rows])}
+    for name, _, _ in BASE_IDEAS["DEF out of the race late"]:
+        c2 = E.Cols.__new__(E.Cols)
+        c2.D, c2.clean, c2.cache = cols.D, cols.clean, dict(cols.cache)
+        c2.cache["om_out_late"] = flag[name]
+        got = E.walk(D, c2, lambda p: OM.FEATURES[p] + ["om_out_late"], positions=("DEF",))
+        out[name] = judge(S, reg, "DEF out of the race late", name, "DEF", got, flag[name] > 0, log, a=ctl)
+    (SW.OUT / "tos_score_base.json").write_text(json.dumps(out, default=str))
+    return out
+
+
 def main() -> None:
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "phase":
@@ -427,6 +472,10 @@ def main() -> None:
         register()
     elif cmd == "score":
         score()
+    elif cmd == "register-base":
+        register_base()
+    elif cmd == "score-base":
+        score_base()
     else:
         print(__doc__)
 
