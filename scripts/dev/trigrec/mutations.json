@@ -1,0 +1,182 @@
+[
+ {
+  "id": "T1",
+  "what": "the switch off",
+  "file": "scripts/blend_model.py",
+  "old": "TRIGGER_RECENT_POS = (\"RB\", \"WR\", \"TE\")      # ()",
+  "new": "TRIGGER_RECENT_POS = ()      # ()",
+  "tests": [
+   "tests.test_trigger_recent"
+  ]
+ },
+ {
+  "id": "T2",
+  "what": "an untriggered row leaned anyway",
+  "file": "scripts/blend_model.py",
+  "old": "    if not trig:\n        return None, ()\n    r = recent_ratio(row)",
+  "new": "    r = recent_ratio(row)",
+  "tests": [
+   "tests.test_trigger_recent"
+  ]
+ },
+ {
+  "id": "T3",
+  "what": "a one-game absence counts as a return",
+  "file": "scripts/blend_model.py",
+  "old": "missed >= 2 and 1 <= since <= 4",
+  "new": "missed >= 1 and 1 <= since <= 4",
+  "tests": [
+   "tests.test_trigger_recent"
+  ]
+ },
+ {
+  "id": "T4",
+  "what": "the first game back counts",
+  "file": "scripts/blend_model.py",
+  "old": "missed >= 2 and 1 <= since <= 4",
+  "new": "missed >= 2 and 0 <= since <= 4",
+  "tests": [
+   "tests.test_trigger_recent"
+  ]
+ },
+ {
+  "id": "T5",
+  "what": "the QB trigger dropped",
+  "file": "scripts/blend_model.py",
+  "old": "    if qb_change(row):\n        out.append(\"qb\")\n",
+  "new": "",
+  "tests": [
+   "tests.test_trigger_recent"
+  ]
+ },
+ {
+  "id": "T6",
+  "what": "a newly out key teammate counts",
+  "file": "scripts/blend_model.py",
+  "old": "t - (tn or 0.0) >= TRIG_KEY_TSH",
+  "new": "t >= TRIG_KEY_TSH",
+  "tests": [
+   "tests.test_trigger_recent"
+  ]
+ },
+ {
+  "id": "T7",
+  "what": "any usage out counts without a key teammate",
+  "file": "scripts/blend_model.py",
+  "old": "    if g(\"a_mate_key_out\") == 1.0:\n",
+  "new": "    if True:\n",
+  "tests": [
+   "tests.test_trigger_recent"
+  ]
+ },
+ {
+  "id": "T8",
+  "what": "the new-team window never closes",
+  "file": "scripts/blend_model.py",
+  "old": "TRIG_NEW_TEAM_RAMP - 1e-9 <= ramp <=",
+  "new": "0.0 < ramp <=",
+  "tests": [
+   "tests.test_trigger_recent"
+  ]
+ },
+ {
+  "id": "T9",
+  "what": "every caller with 1-4 games counts (a season's first caller)",
+  "file": "scripts/blend_model.py",
+  "old": "1 <= cg <= 4 and wk - 1 - cg >= 2",
+  "new": "1 <= cg <= 4",
+  "tests": [
+   "tests.test_trigger_recent"
+  ]
+ },
+ {
+  "id": "T10",
+  "what": "the jump bar at 1.0",
+  "file": "scripts/blend_model.py",
+  "old": "TRIG_JUMP = 1.25",
+  "new": "TRIG_JUMP = 1.0",
+  "tests": [
+   "tests.test_trigger_recent"
+  ]
+ },
+ {
+  "id": "T11",
+  "what": "the ratio unclipped",
+  "file": "scripts/blend_model.py",
+  "old": "    return min(max(r / s, TRIG_RATIO[0]), TRIG_RATIO[1])",
+  "new": "    return r / s",
+  "tests": [
+   "tests.test_trigger_recent"
+  ]
+ },
+ {
+  "id": "T12",
+  "what": "the window may reach into last season",
+  "file": "scripts/blend_model.py",
+  "old": "ns < TRIG_MIN_SEASON or nw < TRIG_MIN_WINDOW",
+  "new": "nw < TRIG_MIN_WINDOW",
+  "tests": [
+   "tests.test_trigger_recent"
+  ]
+ },
+ {
+  "id": "T13",
+  "what": "the factor applied before nothing (never applied)",
+  "file": "scripts/blend_model.py",
+  "old": "            res[\"median\"], res[\"mean\"] = apply_trigger(res[\"median\"], res[\"mean\"], tf)\n",
+  "new": "",
+  "tests": [
+   "tests.test_trigger_recent"
+  ]
+ },
+ {
+  "id": "T14",
+  "what": "next week's game triggers too",
+  "file": "scripts/blend_live.py",
+  "old": "trig_row=x if kind in TRIG_KINDS else None",
+  "new": "trig_row=x",
+  "tests": [
+   "tests.test_trigger_recent"
+  ]
+ },
+ {
+  "id": "T15",
+  "what": "the weight at the grid's next step",
+  "file": "scripts/blend_model.py",
+  "old": "TRIGGER_RECENT_W = {\"RB\": 0.10, \"WR\": 0.10, \"TE\": 0.10}",
+  "new": "TRIGGER_RECENT_W = {\"RB\": 0.25, \"WR\": 0.25, \"TE\": 0.25}",
+  "tests": [
+   "tests.test_trigger_recent"
+  ]
+ },
+ {
+  "id": "T16",
+  "what": "the fast build's copy drops the trigger columns",
+  "file": "scripts/blend_live.py",
+  "old": ") + TRIG_ROW_COLS\n",
+  "new": ")\n",
+  "tests": [
+   "tests.test_trigger_recent"
+  ]
+ },
+ {
+  "id": "T17",
+  "what": "the mean left unscaled",
+  "file": "scripts/blend_model.py",
+  "old": "            None if mean is None else max(mean * factor, 0.0))",
+  "new": "            mean)",
+  "tests": [
+   "tests.test_trigger_recent"
+  ]
+ },
+ {
+  "id": "T18",
+  "what": "the output guard's basis follows the trigger",
+  "file": "scripts/blend_model.py",
+  "old": "            res[\"median\"], res[\"mean\"] = apply_trigger(res[\"median\"], res[\"mean\"], tf)\n",
+  "new": "            res[\"median\"], res[\"mean\"] = apply_trigger(res[\"median\"], res[\"mean\"], tf)\n            res[\"median_raw\"] = res[\"median\"]\n",
+  "tests": [
+   "tests.test_trigger_recent"
+  ]
+ }
+]

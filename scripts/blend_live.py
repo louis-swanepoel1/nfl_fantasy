@@ -58,16 +58,22 @@ KINDS = ("this", "next", "neutral")
 RECIPE = {"this": "this_week", "next": "later", "neutral": "later"}
 LEAN_KINDS = ("this", "next")            # the line lean: a real game's implied total (never the neutral game)
 QB_LEAN_KINDS = ("this",)                # the QB-change lean (blend_model.QB_LEAN_POS): this week's row, as scored
+TRIG_KINDS = ("this",)                   # triggered recency (blend_model.TRIGGER_RECENT_POS): this week's row only
 # The rank member's freshness gate is own_model's one rule (rank_fresh: RB and WR only on a weekly scrape at most
 # own_model.RANK_FRESH_DAYS days before the game's date; TE always), the same the Base's own rank model follows
 # (owner, 6 Dec 2026 for RB; WR with its member, reports/wr_rank_member_build.md). No second copy here.
-KEEP = ("median", "mean", "recipe", "median_raw", "lean")   # all that leaves the scorer for the board (the lean
+KEEP = ("median", "mean", "recipe", "median_raw", "lean", "trig")   # all that leaves the scorer for the board (the lean
 # weight and the number before it go to the ledger, so a leaned number can be graded apart: review S2)
+TRIG_ROW_COLS = ("p_ep_total_fantasy_points_exp_l4", "p_ep_total_fantasy_points_exp_s", "p_games_s_n", "p_games_l4_n",
+                 "a_ret_missed", "a_ret_since", "a_mate_key_out", "a_mate_out_tsh", "a_mate_out_new_tsh",
+                 "a_mate_out_csh", "a_mate_out_new_csh", "om_b_new_ramp", "t_opc_games", "week", "p_target_share_l4",
+                 "p_target_share_s", "p_carries_l4", "p_targets_l4", "p_carries_s", "p_targets_s")
 SPLIT_COLS = ("om_lead", "om_g")         # the RB stack's split columns (blend_model._split), kept for a fast build
 # ... the line lean's implied total (blend_model.LEAN_COL; a test pins it) and the QB-change lean's fields
 # (blend_model.QB_LEAN_COLS), so a fast build re-leans from the private copy
 # ... and the return lean's om_ret (blend_model.RET_LEAN_COL; read only while RET_LEAN_POS is on)
-ROW_KEEP = SPLIT_COLS + ("implied", "qb_good_delta", "q_swap", "om_newqb", "om_ret")
+# ... and triggered recency's columns (blend_model.TRIGGER_RECENT_COLS; a test pins that they are all kept)
+ROW_KEEP = SPLIT_COLS + ("implied", "qb_good_delta", "q_swap", "om_newqb", "om_ret") + TRIG_ROW_COLS
 CACHE_STALE = timedelta(hours=30)
 MIN_AVAIL_GB = 3.5                       # the facts load needs about 3 GB
 MIN_AVAIL_FAST_GB = 2.0                  # the fast build's saved facts need about 1.3 GB
@@ -276,7 +282,8 @@ def finish(model, mem, cm, x, kind) -> dict | None:
     "median_raw" is the number before the lean (the output guard's: its band is the unleaned walk-forward's)."""
     import blend_model as BM
     implied = x.get(BM.LEAN_COL) if kind in LEAN_KINDS else None
-    o = model.from_members(mem, cm, x, RECIPE[kind], implied=implied, qb_row=x if kind in QB_LEAN_KINDS else None)
+    o = model.from_members(mem, cm, x, RECIPE[kind], implied=implied, qb_row=x if kind in QB_LEAN_KINDS else None,
+                           trig_row=x if kind in TRIG_KINDS else None)
     top = o[RECIPE[kind]]
     med, mean = top["median"], top["mean"]
     if not _finite(med):
@@ -284,7 +291,8 @@ def finish(model, mem, cm, x, kind) -> dict | None:
     if not _finite(mean):
         mean = med
     raw = top["median_raw"] if _finite(top.get("median_raw")) else med
-    return {"median": med, "mean": mean, "recipe": f"{top['series']}+s", "median_raw": raw, "lean": o["lean"]}
+    return {"median": med, "mean": mean, "recipe": f"{top['series']}+s", "median_raw": raw, "lean": o["lean"],
+            "trig": o.get("trig")}       # triggered recency's factor on the leaned number (None: none), ledger
 
 
 # ---------------------------------------------------------------------------------------------- rows
@@ -798,6 +806,8 @@ def merged(e: dict, b: dict | None, neutral: dict | None = None) -> dict:
         if _finite(b.get("lean")):              # the line lean's weight and the median before it (ledger)
             out["lean"] = round(float(b["lean"]), 4)
             out["median_raw"] = round(float(b["median_raw"]) if _finite(b.get("median_raw")) else med, 2)
+        if _finite(b.get("trig")):              # triggered recency's factor (ledger; absent when none)
+            out["trig"] = round(float(b["trig"]), 4)
     if neutral and out.get("neutral") is not None:
         out["neutral"] = round(max(float(neutral["mean"]), 0.0), 2)
         # Its median beside it (week_value.card_weeks); a copy saved without one leaves none, never own_model's

@@ -849,8 +849,11 @@ def lean(median, mean, champ_median, champ_mean, w):
 #            has called in all (t_opc_games against the week: an in-season change, a bye allowed for)
 #   jump     his last-4 share at least TRIG_JUMP x his season share, 3+ games in the window (target share at WR and
 #            TE; carries + targets a game at RB)
-TRIGGER_RECENT_POS = ()          # () turns it off: every number exactly as before
-TRIGGER_RECENT_W = {}
+# ON at all three (owner, 16 Dec 2026: on where not clearly harmful, i.e. pooled and triggered-rows z >= -2). The
+# grid chose the smallest weight everywhere: RB +0.02% (z 0.7), WR -0.01% (z -0.4), TE -0.01% (z -0.3; fails the
+# sound path on 2026, z -1.1); 0.5 and 0.75 are clearly harmful at every position (z -2.0 to -4.4).
+TRIGGER_RECENT_POS = ("RB", "WR", "TE")      # () turns it off: every number exactly as before
+TRIGGER_RECENT_W = {"RB": 0.10, "WR": 0.10, "TE": 0.10}
 TRIG_GRID = (0.10, 0.25, 0.50, 0.75)          # the registered grid of w
 TRIG_RECENT = "p_ep_total_fantasy_points_exp_l4"
 TRIG_SEASON = "p_ep_total_fantasy_points_exp_s"
