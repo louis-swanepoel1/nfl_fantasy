@@ -1336,19 +1336,19 @@ const bracketNow = b => (b && b.bracket && b.bracket.now) || null;
 const noGameWeek = b => { const n = bracketNow(b); return !!n && (n.state === "bye" || n.state === "out"); };
 const inBracket = b => !!(b && b.league_odds && b.league_odds.bracket);
 const ordN = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
-// What the game is and what it decides: {t: "Toilet bowl, round 1", d: "the loser moves toward last place"}, or null.
+// What the game is: {t: "Toilet bowl, round 1"}, or null (no explanation of what losing means, owner 16 Dec).
 function bracketLabel(n) {
   if (!n || n.state !== "game") return null;
   const r = isNum(n.round) ? `, round ${n.round}` : "";
   if (n.bracket === "losers") {
-    if (n.stakes === "place") return { t: "Toilet bowl place game", d: "it decides none of your goals" };
-    return n.place === 1 ? { t: "Toilet bowl final", d: "the loser finishes last" }
-      : { t: `Toilet bowl${r}`, d: "the loser moves toward last place" };
+    if (n.stakes === "place") return { t: "Toilet bowl place game" };
+    return n.place === 1 ? { t: "Toilet bowl final" }
+      : { t: `Toilet bowl${r}` };
   }
-  if (n.stakes === "place") return { t: isNum(n.place) ? `${ordN(n.place)}-place game` : "Place game", d: "it decides none of your goals" };
-  return n.place === 1 ? { t: "Title game", d: "win it and you're champion" } : { t: `Playoffs${r}`, d: "win to stay in the title race" };
+  if (n.stakes === "place") return { t: isNum(n.place) ? `${ordN(n.place)}-place game` : "Place game" };
+  return n.place === 1 ? { t: "Title game" } : { t: `Playoffs${r}` };
 }
-const bracketLine = n => { const L = bracketLabel(n); return L ? `<div class="meta" id="bracket-label"><b>${esc(L.t)}</b> · ${esc(L.d)}</div>` : ""; };
+const bracketLine = n => { const L = bracketLabel(n); return L ? `<div class="meta" id="bracket-label"><b>${esc(L.t)}</b></div>` : ""; };
 // The card for a week with no game: a bye, the season over, or an opponent not set yet (with what comes next).
 function noGameCard(b) {
   const n = bracketNow(b);
@@ -1378,8 +1378,10 @@ function matchupHero(m, team, week, b) {
         <h2 class="score">${known ? (won ? "Won" : "Lost") : "Week over"}</h2>
         ${bracketLine(bracketNow(b))}<div class="meta">The final score is in Sleeper</div></div></section>`;
   }
-  const max = Math.max(m.my_p90 || 0, m.their_p90 || 0) * 1.05 || 1;
-  const x = v => Math.max(0, Math.min(100, (v / max) * 100));
+  // The axis runs from just under the lower floor to just over the higher ceiling: no empty stretch on the left.
+  const hiV = Math.max(m.my_p90 || 0, m.their_p90 || 0), loV = Math.min(isNum(m.my_p10) ? m.my_p10 : hiV, isNum(m.their_p10) ? m.their_p10 : hiV);
+  const pad = Math.max(1, (hiV - loV) * 0.06), axLo = Math.max(0, loV - pad), axHi = (hiV + pad) || 1;
+  const x = v => Math.max(0, Math.min(100, ((v - axLo) / ((axHi - axLo) || 1)) * 100));
   const me = (team && team.name) || "You", them = m.opponent || "Opponent";
   const win = Math.round(m.win_prob * 100), C = 2 * Math.PI * 30;
   const bar = (who, mean, lo, hi, cls) => `<div class="hbar ${cls}"><span class="who">${esc(who)}</span>
@@ -1388,7 +1390,7 @@ function matchupHero(m, team, week, b) {
   note("Matchup odds", `Projected points with the 10th–90th percentile range as the bar (8 weeks in 10 land inside). From ${(m.n || 20000).toLocaleString()} simulated weeks of your suggested lineup against theirs as set; each player's spread is learned from 2020+ results at his projection level, and teammates and opponents in the same game move together. A starter who may sit is covered by your best bench player who can fill his spot, as often as managers really make that swap; with no bench cover, by the best free agent you could still add, about a third of the time.${m.unprojected && m.unprojected.length ? ` ${m.unprojected.length} of their starters had no projection and count as zero.` : ""}`);
   return `<section class="card hero" id="matchup" aria-label="Matchup vs ${esc(them)}">
       <div class="ring" role="img" aria-label="${win}% to win"><svg viewBox="0 0 76 76" aria-hidden="true"><circle class="bg" cx="38" cy="38" r="30"/><circle class="fg winbar" cx="38" cy="38" r="30" stroke-dasharray="${(C * win / 100).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${win}%</b></div>
-      <div style="min-width:0"><div class="eyebrow">This week vs ${esc(them)}</div>
+      <div style="min-width:0">
         <h2 class="score">${n1(m.my_mean)} <small>– ${n1(m.their_mean)}</small></h2>
         ${bracketLine(bracketNow(b))}<div class="meta">${stale ? `As of ${esc(localWhen(b.generated_at))}` : nowS === "decided" ? (win >= 50 ? "As good as won" : "As good as lost") : nowS === "live" ? "Live" : win >= 50 ? "Favoured" : "Underdog"}${m.beat_median_prob != null ? ` · ${pct(m.beat_median_prob)} to top the median` : ""}</div></div>
       <div class="hbars">${bar(me, m.my_mean, m.my_p10, m.my_p90, "")}${bar(them, m.their_mean, m.their_p10, m.their_p90, "them")}</div></section>`;

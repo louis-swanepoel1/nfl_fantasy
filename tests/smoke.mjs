@@ -707,7 +707,9 @@ try {
           : NOW.stakes === "place" ? /-place game/ : NOW.place === 1 ? /Title game/ : /Playoffs, round \d/;
         if (lab === null) fail.push(`${scheme}/week: a bracket game with no label saying which bracket and what it decides`);
         else if (!want.test(lab)) fail.push(`${scheme}/week: the bracket label reads "${lab}", expected ${want}`);
-        if (NOW.bracket === "losers" && NOW.stakes !== "place" && !/loser/.test(lab || "")) fail.push(`${scheme}/week: a toilet-bowl label doesn't say the loser moves on`);
+        if (/loser|decides none|win it and/.test(lab || "")) fail.push(`${scheme}/week: the bracket label explains what losing means ("${lab}")`);
+        const eb = await page.$$eval("#matchup .eyebrow", els => els.map(e => e.textContent));
+        if (eb.some(t => /This week vs/i.test(t))) fail.push(`${scheme}/week: the hero still carries a "This week vs" eyebrow`);
       }
       if (view === "week" && NOW && NOW.state === "tbd" && !(await page.$("#week #no-game"))) fail.push(`${scheme}/week: a game that isn't set yet has no card saying so`);
       // "Each week on its own" follows the page's one clock (owner, 14 Dec 2026): this week's row is gone once the week is

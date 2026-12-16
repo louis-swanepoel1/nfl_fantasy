@@ -2493,7 +2493,7 @@ class Page(unittest.TestCase):
         b["suggestions"] = {"week": [
             {"text": f"Check news on {last(since)} before his lock", "why": "30% to play.", "priority": 2, "kind": "risk",
              "players": [since["id"]], "expires_utc": since["kickoff_utc"]},
-            {"text": "Coin flip vs Rivals: 50% to win", "why": "Even.", "priority": 3, "kind": "matchup"}]}
+            {"text": "Underdog vs Rivals: 38% to win", "why": "Even.", "priority": 3, "kind": "matchup"}]}
         # QB changes: a team whose game kicked off since the build drops out of the alert (29 Nov: Warren,
         # McConkey and Stribling still listed under QB changes after their games had started).
         b["qb_changes"] = [{"team": "LAC", "old": "Justin Herbert", "new": "DJ Uiagalelei", "played": False,

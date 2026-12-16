@@ -303,9 +303,9 @@ class Week(unittest.TestCase):
         self.assertIn("Close call at FLEX: start McConkey, Etienne is next", texts(out))
         cc = next(x for x in out if x["kind"] == "close_call")
         self.assertIn("McConkey plays later", cc["why"])
-        m = next(x for x in out if x["kind"] == "matchup")
-        self.assertIn("48% to win", m["text"])
-        self.assertNotIn("with a win", m["why"])          # no per-week conditional odds (owner, 30 Nov)
+        # A 48% game is a coin flip: the hero's ring says it, no suggestion repeats it (owner, 16 Dec 2026).
+        self.assertFalse(any(x["kind"] == "matchup" for x in out))
+        self.assertNotIn("Coin flip", " ".join(x["text"] for x in out))
         self.assertFalse(any(x["kind"] == "lineup" for x in out))   # nothing to change in Sleeper
 
     def test_close_call_names_next_only_with_two_alternatives(self):
