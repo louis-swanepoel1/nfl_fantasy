@@ -2454,7 +2454,7 @@ const wvGap = p => p.pre && isNum(p.pre.exp_pts) ? Math.abs(p.pts - p.pre.exp_pt
 function wvWorm(wins, M) {
   const pts = [{ t: "", me: 0, them: 0, exp: 0 }];
   wins.forEach(w => pts.push({ t: String(w.name || w.label || "").split(" ")[0], me: w.state === "to come" ? null : w.cum_me, them: w.state === "to come" ? null : w.cum_them, exp: w.cum_me_exp }));
-  const W = 360, H = 150, padL = 4, padR = 30, padT = 10, padB = 22;
+  const W = 360, H = 156, padL = 4, padR = 30, padT = 18, padB = 22;
   const top = Math.max(20, ...pts.map(p => Math.max(p.me || 0, p.them || 0, p.exp || 0)));
   const ymax = Math.ceil(top * 1.08 / 40) * 40, ticks = [0, 1, 2, 3].map(i => Math.round(ymax * i / 3));
   const X = i => padL + (W - padL - padR) * i / Math.max(1, pts.length - 1), Y = v => padT + (H - padT - padB) * (1 - v / ymax);
@@ -2464,7 +2464,7 @@ function wvWorm(wins, M) {
   const label = `Running score: you ${n1(M.me)}${isNum(M.them) ? `, them ${n1(M.them)}` : ""}`;
   return `<div class="wv-worm"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
     ${ticks.map(v => `<line x1="${padL}" x2="${W - padR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${W - padR + 4}" y="${Y(v) + 4}">${v}</text>`).join("")}
-    <text x="${W - padR + 4}" y="${padT - 2}">pts</text>
+    <text x="${W - padR + 4}" y="${padT - 8}">pts</text>
     <path d="${line("exp")}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 4" opacity=".7"/>
     <path d="${line("them")}" fill="none" stroke="var(--muted)" stroke-width="3" stroke-linejoin="round"/>
     <path d="${line("me")}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/>
