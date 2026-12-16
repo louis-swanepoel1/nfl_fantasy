@@ -184,6 +184,15 @@ class Stashes(unittest.TestCase):
         self.assertEqual(rows[0]["id"], "B0")
         self.assertEqual(rows[0]["miss"], 0.4)
 
+    def test_the_lead_sitting_never_lowers_his_number(self):
+        """Review, 16 Dec 2026: 0.7 x the lead's healthy number can fall under the backup's own number (a committee
+        back); "if he sits" is then his own number. Break: drop the floor and this row reads 8.4 and goes."""
+        players, shares, vals = self.league(1)
+        vals["L0"] = {"value": 12.0, "healthy": 12.0, "p_play": 1.0}
+        vals["B0"] = {"value": 20.0, "healthy": 20.0, "p_play": 1.0}
+        rows = S.find(players, shares, vals, COUNTS, set(), MISS)
+        self.assertEqual([(r["id"], r["if_starter"]) for r in rows], [("B0", 20.0)])
+
     def test_with_without_sits_value_wins_where_it_ran(self):
         players, shares, vals = self.league(1)
         rows = S.find(players, shares, vals, COUNTS, set(), MISS, sits={("B0", "L0"): 16.4})

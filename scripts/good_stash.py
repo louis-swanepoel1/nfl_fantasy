@@ -4,13 +4,16 @@ as the new rb2 if bucky would be to go down or similar ... Have a list of max 5 
 A good stash is a free agent who becomes a starter if the player ahead of him goes down: the next man up behind a
 lead with a key role. The rule is general (never a named player):
   - the lead: an RB/WR/TE on his team with a key role over the team's last four games (spikes.KEY_SHARE over
-    spikes.team_shares: RB 40%+ of the backs' carries, WR/TE 20%+ of the receivers' targets), still expected to
+    spikes.team_shares: RB 40%+ of the TEAM's carries, quarterback runs included, WR/TE 20%+ of the team's
+    targets; review 16 Dec 2026: the shared key-teammate meaning, not the backs' carries), still expected to
     play (a lead already out makes his backup a starter now: Go for it and the heir line, not a stash);
   - the stash: a free agent at the lead's position on the same team, the lead's direct backup on the depth chart
     (Sleeper's depth_chart_position and order: the next order in the lead's own chart spot, e.g. the same receiver
     spot; with no spot on the lead, order 2 at the position);
   - if he starts: his number with the lead sitting. With / without's "sits" value where the build ran it (a lead in
-    doubt), else the lead's healthy number x INHERIT (a judgment cut, display only, not measured yet: BACKLOG §3);
+    doubt), else the lead's healthy number x INHERIT (a judgment cut, display only, not measured yet: BACKLOG §3),
+    never below the stash's own healthy number with the lead playing (review 16 Dec 2026: a committee back such
+    as a 9-point RB2 behind a 10-point lead read 7.3 "if he sits", under his own number);
     he must rank as a starter at his position on that number (RB 24, WR 36, TE 12 here: go_for_it.starter_counts
     over every player's value this week);
   - ranked by if_starter x the chance the lead misses: the larger of 1 - his served chance this week and one week's
@@ -104,6 +107,9 @@ def find(players: list[dict], shares: dict, values: dict, counts: dict, rostered
                 if healthy is None:
                     continue
                 x = INHERIT * float(healthy)
+                own = cv.get("healthy") if cv.get("healthy") is not None else cv.get("value")
+                if own is not None:
+                    x = max(x, float(own))  # the lead sitting never lowers his number (review, 16 Dec 2026)
             if pos not in cut or x < cut[pos]:
                 continue                   # wouldn't rank as a starter even with the job
             miss = max(1.0 - (p_play if p_play is not None else 1.0), miss_week.get(pos, 0.0))
