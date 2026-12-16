@@ -44,7 +44,10 @@ def uncite(line):
 
 
 def lines(text):
-    return {norm(uncite(l)) for l in text.split("\n") if norm(l)}
+    """Each line as written and with its citation removed (an old line already ticked "[x] (built: ...)" in
+    BACKLOG.md matches itself)."""
+    raw = [l for l in text.split("\n") if norm(l)]
+    return {norm(uncite(l)) for l in raw} | {norm(l) for l in raw}
 
 
 def tokens(text):

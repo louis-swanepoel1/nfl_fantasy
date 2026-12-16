@@ -587,8 +587,11 @@ class PenaltyDesign(unittest.TestCase):
     def test_the_tag_carries_the_penalty(self):
         for pos in ("WR", "TE", "RB"):
             tag = BM.input_tag(pos)
-            self.assertEqual(tag, {"extra": list(BM.INPUT_EXTRA[pos]), "l2_penalty": BM.l2_penalty_of(pos),
-                                   "fields": BM.champion_fields()})
+            want = {"extra": list(BM.INPUT_EXTRA[pos]), "l2_penalty": BM.l2_penalty_of(pos),
+                    "fields": BM.champion_fields()}
+            if BM.rank_extra(pos):                          # WR's rank member reads om_ret (RANK_RET_POS, on)
+                want["rank_extra"] = list(BM.rank_extra(pos))
+            self.assertEqual(tag, want)
             self.assertIsNone(BM.wf_input_problem(self._st(pos, tag, {11: tag, 12: tag}), pos))
 
     def test_a_wr_file_fitted_before_the_long_view_penalty_is_refused(self):

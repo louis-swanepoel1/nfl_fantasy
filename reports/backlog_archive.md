@@ -439,3 +439,7 @@ Superseded 14 Dec 2026 (renamed Go for it; owner):
 - [x] (built: reports/research_recency_weight.md on claude/recency-weight, 14 Dec) Research (Fable, running from 14 Dec, `claude/recency-weight`): where each season-vs-recent weight reaches today's served numbers; the best fixed weight and half-life per position; an adaptive weight that leans recent only when usage changed. Report: `reports/research_recency_weight.md`.
 - [x] (built: PR 97, merged 14 Dec) Fix (Opus, running from 14 Dec, `claude/start-sit-next-game`): each player's next game still to play. Final → his next week's game and our next-week number (`next_values`), labelled "Week 15 vs …"; under way → live; to come → this week. Two players in different weeks get one plain line saying so. Plus a site-wide audit for any other final or live game shown as still to come. Report: `reports/start_sit_next_game.md`.
 - [x] (built: good_stash.backup and waivers.stash_usage, 16 Dec, claude/stash-usage; Tucker in for TB on the Week 15 caches, Hill still cut by the number) **Good stashes: pick the backup from recent usage** (Opus, S): last-4 carries and snaps among the team's backs when Sleeper's depth chart disagrees; RB share among backs for stashes only (QB runs excluded).
+
+- Next up row 3 as it stood before 16 Dec 2026 (done: `blend_model.RANK_RET_POS = ("WR",)`, `reports/research_return_blend.md`):
+
+| 3 | Return men in the Blend's training job (the lasting fix for the WR return lean) | Fable | Lean only helps when ranks are fresh | M | Queued |
