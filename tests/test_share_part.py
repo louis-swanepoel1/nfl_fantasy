@@ -78,6 +78,7 @@ class Part(unittest.TestCase):
                 self.assertEqual(r[k], nonews[g][k], (g, k))
         with mock.patch.object(OM, "PART_POS", ("RB",)):             # the switch is the row's own position
             self.assertEqual(_fields(_hist()), off)
+        self.assertEqual(OM.PART_POS, ("WR", "TE"))
 
     def test_only_the_switched_positions_change(self):
         with mock.patch.object(OM, "PART_POS", ("TE",)):
@@ -129,7 +130,10 @@ class Part(unittest.TestCase):
         h = OM.History({2026: pw}, _sched())
         h.news = NW.News({2026: [_rep("other", 1)]}, {})
         rows = [{"season": 2026, "week": 9, "pos": "RB", "team": "T0", "gsis": g, "p_play": 1.0} for g in ("rb1", "rb2")]
-        on = {r["gsis"]: r for r in OM.add_fields([dict(r) for r in rows], h)}
+        self.assertNotIn("RB", OM.PART_POS)                           # off at RB (reports/wr_fix.md): the old reading
+        self.assertAlmostEqual({r["gsis"]: r for r in OM.add_fields([dict(r) for r in rows], h)}["rb1"]["om_csh"], 15 / 25)
+        with mock.patch.object(OM, "PART_POS", ("RB",)):
+            on = {r["gsis"]: r for r in OM.add_fields([dict(r) for r in rows], h)}
         self.assertAlmostEqual(on["rb1"]["om_csh"], 1.0)
         with mock.patch.object(OM, "PART_POS", ()):
             off = {r["gsis"]: r for r in OM.add_fields([dict(r) for r in rows], h)}

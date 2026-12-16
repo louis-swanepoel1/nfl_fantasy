@@ -1079,7 +1079,10 @@ def history_for(U) -> History:
 # Each man's usage is his targets (carries) a game over the games he played, so a roster's usage adds to more than
 # the team throws (a depth player's games are the ones he had a role in) and every share read low: by more on a
 # team with more rotation. PART_POS: the positions whose rows read the weighted denominator; () is the old reading.
-PART_POS: tuple = ("RB", "WR", "TE")
+# RB is off: on the Base model its rows were worse on 2026 (-0.10%, z -1.9; rows whose carry share rose -0.13%,
+# z -1.3), so it fails the sound path; WR and TE are level (reports/wr_fix.md). An RB teammate's targets are still
+# counted this way in a WR's or TE's denominator.
+PART_POS: tuple = ("WR", "TE")
 PART_N = 4             # the team's last games counted (History.team_recent's window)
 PART_RESERVE = frozenset({"RES"})   # weekly-roster status: a reserve list (news.RESERVE)
 COND_K = 3.0          # games of the pro-rata share that a conditional share is shrunk toward

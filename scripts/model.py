@@ -297,6 +297,8 @@ NOISE_IF_BACK_ONLY_POS = ("RB", "WR")
 # role inflated by an absent teammate stays at NOISE_WEIGHT. OFF: the quick check is level at every
 # position (sound path, |effect| 0.00%), and turning it on changes `vol` and `vacated`, which the
 # Blend's stores hold, so it needs a FIELDS_VERSION step and the stores rebuilt first.
+# (The FIELDS_VERSION 17 step of 16 Dec, reports/wr_fix.md, did not take it: `vol` and `vacated` are in the packed
+# training rows too, which need a repack from raw.)
 NOISE_OWN_USAGE_POS: tuple = ()
 
 
