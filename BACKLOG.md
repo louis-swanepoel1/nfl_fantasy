@@ -125,6 +125,10 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Name and track the model's own stats weekly (owner, 16 Dec 2026)
+- **Owner:** "Let's give that percentage a name. We should track it and improve it. Could be the model stat and how we calculate it can change from a standard percentage. This could improve every week"; asked which: "The lift size. But is should not show on the ui. Just for us. Include it in the weekly report. I want it as an artifact. Also the beat rate. But the lift weights we can give our own name. Maybe each one except vs sleeper. Nothing added to ui though".
+- **Plan:** own names for the lift weights (line lean, QB lean, return lean, level shift, high-total lift, triggered recency), the beat rate (share above our number; 50% is right) and a headline score; a weekly model report published as a private artifact after grading; nothing on the page. Names to agree with the owner first.
+
 ### Triggered recency: the last 4 games count more after a change (owner, 16 Dec 2026)
 - **Owner:** "Last 4 weeks should count more if a change or trigger occurs. Pat bryant is a case with some of those triggers. Retrain now. Stop suggesting only doing a retrain in January"
 - **Built (16 Dec, `claude/triggered-recency`):** `blend_model.TRIGGER_RECENT_POS = ("RB", "WR", "TE")`, weight 0.10 from a registered grid; six triggers from the row's own columns; `reports/research_triggered_recency.md`. Level on accuracy (RB +0.02%, WR −0.01%, TE −0.01%); 0.50+ clearly harmful. Bryant Week 15: 8.6 → 8.9. No retrain or `blend-train` push needed.
