@@ -146,7 +146,7 @@ def triggers(c: dict) -> list[dict]:
         if recent is not None and earlier is not None and recent - earlier >= SHARE_STEP[pos]:
             what = "carries" if pos == "RB" else "targets"
             out.append({"code": "usage", "rate": RATE["usage"][pos],
-                        "text": f"{recent:.0%} of the {what} in his last two games, up from {earlier:.0%}"})
+                        "text": f"{recent:.0%} of the {what} in his last two games"})
     mates = [m for m in c.get("mates_out") or [] if not m.get("doubt") and (m.get("share") or 0) >= MATE_SHARE[pos]]
     if mates and not over:
         m = max(mates, key=lambda x: x["share"])

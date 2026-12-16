@@ -620,8 +620,8 @@ class Page(unittest.TestCase):
              "ros": 8.4, "this_week": 9.1, "trending": 4100, "is_target": False,
              "availability": {"status": "waivers", "clears_sast": "Wed 25 Nov 17:06"}},
             {"player_id": "32", "name": "A Very Long Name Indeed-Hyphenated", "pos": "RB", "team": "NYG", "score": 0.66,
-             "codes": ["usage"], "reasons": ["41% of the carries in his last two games, up from 22%"],
-             "why": "41% of the carries in his last two games, up from 22%",
+             "codes": ["usage"], "reasons": ["41% of the carries in his last two games"],
+             "why": "41% of the carries in his last two games",
              "history": "Players with this sign beat their level over the next 4 games 65% of the time", "ros": 6.1,
              "this_week": 7.0, "trending": None, "is_target": True, "availability": {"status": "free_agent"}}]
         self.render(b, "plan + qb + accuracy", {
