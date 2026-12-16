@@ -2014,12 +2014,64 @@ class RanksBackExportPath(unittest.TestCase):
                 RB.RB_EXPORT = saved
 
 
+class ElimLateSwitch(unittest.TestCase):
+    """Time of season (own_model.ELIM_LATE_POS, reports/research_time_of_season.md): off = today's inputs and
+    numbers exactly; on adds the stored elim_late (team eliminated, Week 13 on) at the named positions only."""
+    TODAY = ["model", "opp_implied", "wind", "def_nq_late"]       # DEF's inputs with the switch off
+
+    def _rows(self):
+        rnd = random.Random(11)
+        rows = []
+        for i in range(400):
+            week = 1 + i % 17
+            elim = 1.0 if (week >= 13 and i % 3 == 0) else 0.0
+            m = 5.0 + rnd.random() * 4
+            rows.append({"season": 2025 + (i % 2), "week": week, "pos": "DEF", "team": f"T{i % 32}", "played": True,
+                         "p_play": 1.0, "model": m, "opp_implied": 18.0 + rnd.random() * 8, "wind": 5.0,
+                         "def_nq_late": 0.0, "elim_late": elim, "actual": m - 2.0 * elim + rnd.gauss(0, 1.0)})
+        return rows
+
+    def test_on_at_def_only(self):
+        self.assertEqual(OM.ELIM_LATE_POS, ("DEF",))              # owner, 16 Dec 2026: "Switch on now"
+        for pos, names in OM.FEATURES.items():
+            if pos != "DEF":
+                self.assertNotIn(OM.ELIM_LATE, names, pos)
+        self.assertEqual(OM.FEATURES["DEF"], self.TODAY + [OM.ELIM_LATE])
+        self.assertEqual(OM.elim_late_features(OM.FEATURES)["DEF"], OM.FEATURES["DEF"])   # never twice
+
+    def test_off_is_todays_numbers(self):
+        rows = self._rows()
+        off = OM.elim_late_features({"DEF": self.TODAY}, on=())["DEF"]
+        a, b = OM.fit(rows, "DEF", 2026, names=off), OM.fit(rows, "DEF", 2026, names=self.TODAY)
+        self.assertEqual(a["names"], self.TODAY)
+        self.assertEqual(a["beta"], b["beta"])
+        r = dict(rows[12], actual=None)
+        self.assertEqual(r["elim_late"], 1.0)
+        self.assertEqual(OM.predict(a, r)[0], OM.predict(b, r)[0])
+        self.assertNotIn(OM.ELIM_LATE, [f["factor"] for f in OM.predict(a, r)[1]])
+
+    def test_on_adds_the_step_only_where_named(self):
+        on = OM.elim_late_features({**OM.FEATURES, "DEF": self.TODAY}, on=("DEF",))
+        self.assertEqual(on["DEF"], self.TODAY + [OM.ELIM_LATE])
+        for pos in ("QB", "RB", "WR", "TE", "K"):
+            self.assertIs(on[pos], OM.FEATURES[pos])
+        self.assertEqual(OM.elim_late_features(on, on=("DEF",))["DEF"], on["DEF"])      # never twice
+        rows = self._rows()
+        off, fit = OM.fit(rows, "DEF", 2026, names=self.TODAY), OM.fit(rows, "DEF", 2026, names=on["DEF"])
+        elim, alive = dict(rows[12], actual=None), dict(rows[12], actual=None, elim_late=0.0)
+        self.assertAlmostEqual(OM.predict(off, elim)[0], OM.predict(off, alive)[0])     # off: the field is not read
+        step = OM.predict(fit, elim)[0] - OM.predict(fit, alive)[0]
+        self.assertLess(step, -1.0)                                                     # the planted -2, shrunk
+        self.assertGreater(step, -2.6)
+        self.assertEqual(OM.value({}, OM.ELIM_LATE), 0.0)                               # a row without it reads 0
+
+
 class Wind15Switch(unittest.TestCase):
     """Strong wind as a step (own_model.WIND15_POS, reports/research_strong_wind.md): off = today's inputs and
     numbers exactly; on adds om_w15 (wind 15+ mph, derived from `wind`) at the named positions only."""
     TODAY = {"QB": ["recent", "xfp", "implied", "coach", "wind", "short_rest", "li", "spread", "total", "opp_allowed",
                     "rec_out", "qb_own", "qb_start"],
-             "DEF": ["model", "opp_implied", "wind", "def_nq_late"]}
+             "DEF": ["model", "opp_implied", "wind", "def_nq_late", "elim_late"]}
 
     def _rows(self):
         rnd = random.Random(7)
