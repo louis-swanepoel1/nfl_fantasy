@@ -616,7 +616,8 @@ def _freeze_write(cache_dir, season, week, roster_id, live: dict, prev: dict | N
     try:
         path = freeze_path(cache_dir, season, week, roster_id)
         if path:
-            path.write_text(json.dumps({"season": season, "week": week, "live": live, "prev": prev, "inputs": inputs}))
+            path.write_text(json.dumps({"season": season, "week": week, "live": live, "prev": prev, "inputs": inputs},
+                                       default=str))
     except Exception:  # noqa: BLE001
         pass
 
