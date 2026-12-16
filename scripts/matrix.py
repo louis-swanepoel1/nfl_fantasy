@@ -30,7 +30,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import coverage as COV  # noqa: E402
 import features as F  # noqa: E402
 import script_adj  # noqa: E402
-import status as AV  # noqa: E402
+import status as AV
+import healthy_share as HS  # noqa: E402
 import kdef  # noqa: E402
 import later_weeks  # noqa: E402
 from actuals import played, score, week_stats  # noqa: E402
@@ -853,6 +854,8 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
     # Rule 3, conditional (model.NOISE_IF_BACK_ONLY): teammates expected out this week, set
     # before any role is computed.
     d.out_now = rows_out_now(recent_players, report, pplay, absent, hurt)
+    if HS.any_on():   # fully healthy games (healthy_share.py): who is listed hurt now, Sleeper's statuses merged live
+        d.listed_now = HS.listed(report, reasons)
     for gsis, last in recent_players.items():
         team, pos = last["team"], last["position"]
         moved_from = None
