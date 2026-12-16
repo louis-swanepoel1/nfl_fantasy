@@ -784,7 +784,6 @@ Model tests (Fable where a subtle statistical mistake could be adopted, else Opu
 - [ ] **M13 Long-TD bonuses and the −4 pick-six:** left out as "small", never measured. Measure them; adopt them if they aren't small.
 
 - **Shipped as is, must improve** (owner, 16 Dec 2026: "Ship as is" then "Make a note that we need to improve on it"): the list misses both of the owner's examples. Justice Hill (BAL): "if he sits" is 0.7 × the lead's number (judgment cut), under the RB24 cut. Sean Tucker (TB): Sleeper's depth chart lists him third though he had more carries over the last 4.
-- [ ] **Good stashes: pick the backup from recent usage** (Opus, S): last-4 carries and snaps among the team's backs when Sleeper's depth chart disagrees; RB share among backs for stashes only (QB runs excluded).
 - [ ] **Good stashes: measure "if he sits"** (Fable, M): his number with the lead out, from past lead absences (with/without flip, point in time), replacing the 0.7 cut; check Hill and Tucker come in, never special-cased.
 
 ### Waivers: drop Okonkwo, not Douglas; Vaki and Bryant above Shaheed (owner, 8 Dec 2026)

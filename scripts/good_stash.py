@@ -7,9 +7,12 @@ lead with a key role. The rule is general (never a named player):
     spikes.team_shares: RB 40%+ of the TEAM's carries, quarterback runs included, WR/TE 20%+ of the team's
     targets; review 16 Dec 2026: the shared key-teammate meaning, not the backs' carries), still expected to
     play (a lead already out makes his backup a starter now: Go for it and the heir line, not a stash);
-  - the stash: a free agent at the lead's position on the same team, the lead's direct backup on the depth chart
-    (Sleeper's depth_chart_position and order: the next order in the lead's own chart spot, e.g. the same receiver
-    spot; with no spot on the lead, order 2 at the position);
+  - the stash: a free agent at the lead's position on the same team, the lead's direct backup by recent usage
+    (owner, 16 Dec 2026: Sleeper's depth chart can lag, a third back out-carrying the second): among the lead's
+    same-position teammates who are neither ruled out nor themselves key-role leads, the most used over the team's
+    last four games (RB: carries + targets; WR/TE: targets, then snap share), Sleeper's depth order breaking ties;
+    with no usage for anyone, the depth chart alone (the next order in the lead's own chart spot, e.g. the same
+    receiver spot; with no spot on the lead, order 2 at the position). A rostered backup means no stash;
   - if he starts: his number with the lead sitting. With / without's "sits" value where the build ran it (a lead in
     doubt), else the lead's healthy number x INHERIT (a judgment cut, display only, not measured yet: BACKLOG §3),
     never below the stash's own healthy number with the lead playing (review 16 Dec 2026: a committee back such
@@ -69,10 +72,52 @@ def is_backup(lead: dict, cand: dict) -> bool:
     return o == 2
 
 
+def _depth_key(lead: dict, cand: dict) -> tuple:
+    """Sleeper's depth order as a tie-break: the chart's direct backup first, then lower orders, unlisted last."""
+    o = cand.get("dc_order")
+    return (0 if is_backup(lead, cand) else 1, o if isinstance(o, (int, float)) else 99)
+
+
+def _usage_key(pos: str, u) -> tuple | None:
+    """A sortable usage (higher = more used) or None when unknown or nil. u: {"car", "tgt", "snap"} over the team's
+    last four games (counts; snap = mean offensive snap share over those games, None when unpublished)."""
+    if not u:
+        return None
+    car, tgt, snap = float(u.get("car") or 0), float(u.get("tgt") or 0), u.get("snap")
+    key = (car + tgt, float(snap or 0)) if pos == "RB" else (tgt, float(snap or 0))
+    return key if any(key) else None
+
+
+def backup(lead: dict, players: list[dict], shares: dict, values: dict) -> dict | None:
+    """The lead's direct backup: the most used same-position teammate (recent usage), depth order the tie-break;
+    no usage for anyone: the depth chart's direct backup. Never the lead, a ruled-out player (status or a chance of
+    0) or another key-role lead. Rostered or not: the caller decides."""
+    pos, team = lead["pos"], lead["team"]
+    tsh = shares.get(team) or {}
+    pool = []
+    for c in players:
+        if c["team"] != team or c["pos"] != pos or c["id"] == lead["id"] or c.get("out"):
+            continue
+        cv = values.get(c["id"]) or {}
+        if cv.get("p_play") is not None and cv["p_play"] <= 0:
+            continue                       # ruled out: the next man up is someone else
+        sh = tsh.get(c["id"])
+        if sh and (sh[1] if pos == "RB" else sh[0]) >= spikes.KEY_SHARE[pos]:
+            continue                       # a lead himself, not a backup
+        pool.append(c)
+    used = [(k, c) for c in pool if (k := _usage_key(pos, c.get("usage"))) is not None]
+    if used:
+        used.sort(key=lambda kc: (tuple(-x for x in kc[0]), _depth_key(lead, kc[1]), kc[1]["id"]))
+        return used[0][1]
+    chart = sorted((c for c in pool if is_backup(lead, c)), key=lambda c: c["id"])
+    return chart[0] if chart else None
+
+
 def find(players: list[dict], shares: dict, values: dict, counts: dict, rostered: set, miss_week: dict,
          sits: dict | None = None) -> list[dict]:
     """Board rows, at most MAX_ROWS.
-    players: [{"id", "name", "pos", "team", "dc_pos", "dc_order"}] (RB/WR/TE with a team);
+    players: [{"id", "name", "pos", "team", "dc_pos", "dc_order", "out", "usage"}] (RB/WR/TE with a team; out =
+    ruled out by Sleeper's status, usage = {"car", "tgt", "snap"} over the team's last four games, see backup());
     shares: {team: {id: (target share, carry share)}} over the team's last four games (spikes.team_shares);
     values: {id: {"value", "healthy", "p_play"}} this week (our model's values); counts: starter_counts;
     rostered: ids on any roster; miss_week: {pos: one week's miss rate}; sits: {(stash id, lead id): his number
@@ -96,12 +141,9 @@ def find(players: list[dict], shares: dict, values: dict, counts: dict, rostered
         if p_play is not None and p_play <= 0:
             continue                       # already out: his backup starts now (Go for it), not a stash
         healthy = lv.get("healthy") if lv.get("healthy") is not None else lv.get("value")
-        for c in players:
-            if c["id"] in rostered or not is_backup(lead, c):
-                continue
+        c = backup(lead, players, shares, values)
+        if c is not None and c["id"] not in rostered:
             cv = values.get(c["id"]) or {}
-            if cv.get("p_play") is not None and cv["p_play"] <= 0:
-                continue                   # the stash himself is out
             x = sits.get((c["id"], lead["id"]))
             if x is None:
                 if healthy is None:

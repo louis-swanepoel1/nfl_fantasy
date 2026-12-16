@@ -193,6 +193,73 @@ class Stashes(unittest.TestCase):
         rows = S.find(players, shares, vals, COUNTS, set(), MISS)
         self.assertEqual([(r["id"], r["if_starter"]) for r in rows], [("B0", 20.0)])
 
+    def test_backup_by_recent_usage_over_the_depth_chart(self):
+        """Owner, 16 Dec 2026: a depth-chart RB3 who out-carried the RB2 over the last 4 is the backup. Break: pick
+        by depth order alone and B0 (RB2) is listed; this fails."""
+        players, shares, vals = self.league(1)
+        vals["C0"] = {"value": 6.0, "healthy": 6.0, "p_play": 1.0}
+        by = {p["id"]: p for p in players}
+        by["B0"]["usage"] = {"car": 12, "tgt": 3, "snap": 0.2}
+        by["C0"]["usage"] = {"car": 30, "tgt": 5, "snap": 0.3}
+        self.assertEqual([r["id"] for r in S.find(players, shares, vals, COUNTS, set(), MISS)], ["C0"])
+        self.assertEqual(S.backup(by["L0"], players, shares, vals)["id"], "C0")
+        # the usage pick rostered: no stash (never falls through to the depth chart's man)
+        self.assertEqual(S.find(players, shares, vals, COUNTS, {"C0"}, MISS), [])
+
+    def test_missing_usage_falls_back_to_the_depth_chart(self):
+        players, shares, vals = self.league(1)
+        by = {p["id"]: p for p in players}
+        self.assertEqual(S.backup(by["L0"], players, shares, vals)["id"], "B0")      # no usage at all
+        by["B0"]["usage"] = by["C0"]["usage"] = {"car": 0, "tgt": 0, "snap": None}
+        self.assertEqual(S.backup(by["L0"], players, shares, vals)["id"], "B0")      # nil usage reads as none
+
+    def test_usage_ties_break_on_depth_then_id_and_wr_reads_targets(self):
+        players, shares, vals = self.league(1)
+        by = {p["id"]: p for p in players}
+        by["B0"]["usage"] = by["C0"]["usage"] = {"car": 10, "tgt": 2, "snap": 0.25}
+        for order in (players, list(reversed(players))):
+            self.assertEqual(S.backup(by["L0"], order, shares, vals)["id"], "B0")
+        lead = P("W1", "WR", "T9", "LWR", 1)
+        a, b = P("W2", "WR", "T9", "LWR", 2), P("W3", "WR", "T9", "RWR", 3)
+        a["usage"], b["usage"] = {"car": 9, "tgt": 4, "snap": 0.5}, {"car": 0, "tgt": 11, "snap": 0.4}
+        sh = {"T9": {"W1": (0.3, 0.0)}}
+        self.assertEqual(S.backup(lead, [lead, a, b], sh, {})["id"], "W3")          # targets, not carries
+        b["usage"] = {"car": 0, "tgt": 4, "snap": 0.6}
+        self.assertEqual(S.backup(lead, [lead, a, b], sh, {})["id"], "W3")          # then snap share
+
+    def test_ruled_out_or_key_role_teammates_are_skipped(self):
+        players, shares, vals = self.league(1)
+        by = {p["id"]: p for p in players}
+        by["B0"]["usage"] = {"car": 30, "tgt": 5, "snap": 0.4}
+        by["C0"]["usage"] = {"car": 8, "tgt": 1, "snap": 0.1}
+        vals["C0"] = {"value": 6.0, "healthy": 6.0, "p_play": 1.0}
+        by["B0"]["out"] = True
+        self.assertEqual(S.backup(by["L0"], players, shares, vals)["id"], "C0")      # Sleeper status out
+        by["B0"]["out"] = False
+        vals["B0"] = {**vals["B0"], "p_play": 0.0}
+        self.assertEqual(S.backup(by["L0"], players, shares, vals)["id"], "C0")      # chance 0
+        vals["B0"] = {**vals["B0"], "p_play": 1.0}
+        shares["T0"]["B0"] = (0.02, 0.45)
+        self.assertEqual(S.backup(by["L0"], players, shares, vals)["id"], "C0")      # a lead himself
+        by["C0"]["out"] = True
+        by["B0"]["out"] = True
+        self.assertIsNone(S.backup(by["L0"], players, shares, vals))
+
+    def test_stash_usage_reads_the_last_four_team_games(self):
+        def row(g, name, w, car, tgt):
+            return {"player_id": g, "player_display_name": name, "week": w, "carries": car, "targets": tgt}
+        team = {("TB", w): {"tgt": 30, "car": 25} for w in (1, 2, 3, 4, 5, 6) if w != 4}   # week 4 a bye
+        btw = {("TB", w): [row("g1", "Sean Back", w, 5, 1), row("g2", "Josh Back", w, 2, 1)] for w in (1, 2, 3, 5, 6)}
+        btw[("TB", 6)].append(row("g3", "New Guy", 6, 3, 0))
+        snap = {("seanback", "TB", w): 0.4 for w in (2, 3, 5, 6)}
+        snap.update({("joshback", "TB", 6): 0.2})
+        d = SimpleNamespace(team=team, by_team_week=btw, snap=snap)
+        u = waivers.stash_usage(d, "TB", 7)                       # weeks 6, 5, 3, 2
+        self.assertEqual(u["g1"], {"car": 20.0, "tgt": 4.0, "snap": 0.4})
+        self.assertEqual(u["g2"], {"car": 8.0, "tgt": 4.0, "snap": 0.05})
+        self.assertEqual(u["g3"]["car"], 3.0)
+        self.assertIsNone(waivers.stash_usage(SimpleNamespace(team=team, by_team_week=btw, snap={}), "TB", 7)["g1"]["snap"])
+
     def test_with_without_sits_value_wins_where_it_ran(self):
         players, shares, vals = self.league(1)
         rows = S.find(players, shares, vals, COUNTS, set(), MISS, sits={("B0", "L0"): 16.4})

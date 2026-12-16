@@ -2652,6 +2652,26 @@ def go_for_it_rows(ctx: Ctx, inp, cands: list[dict], rows: list[dict], my_left: 
     return out
 
 
+def stash_usage(d, team: str, week: int) -> dict:
+    """{gsis: {"car", "tgt", "snap"}} over the team's last four games before `week` (spikes.team_shares' window):
+    carries and targets as counts, snap = his mean offensive snap share over those games (0 in a game he has no
+    snap count for), None when no snap counts are published for the window. Good stashes' backup by usage."""
+    weeks = [w for w in range(week - 1, 0, -1) if (team, w) in d.team][:4]
+    snap_weeks = {w for (_, tm, w) in (getattr(d, "snap", None) or {}) if tm == team and w in weeks}
+    from sources import norm_name
+    out = {}
+    for w in weeks:
+        for r in d.by_team_week.get((team, w), []):
+            u = out.setdefault(r["player_id"], {"car": 0.0, "tgt": 0.0, "snap": 0.0, "_name": r.get("player_display_name")})
+            u["car"] += float(r.get("carries") or 0)
+            u["tgt"] += float(r.get("targets") or 0)
+    for u in out.values():
+        name = norm_name(u.pop("_name") or "")
+        u["snap"] = (round(sum(float(d.snap.get((name, team, w)) or 0) for w in snap_weeks) / len(snap_weeks), 3)
+                     if snap_weeks else None)
+    return out
+
+
 def good_stashes(ctx: Ctx, inp, owned: set, n_teams: int) -> list[dict]:
     """board.waivers.good_stashes (owner, 16 Dec 2026): up to 5 free agents who'd start if the lead ahead of them
     went down (scripts/good_stash.py). Shares are spikes.team_shares (the team's last four games), the depth chart
@@ -2667,12 +2687,16 @@ def good_stashes(ctx: Ctx, inp, owned: set, n_teams: int) -> list[dict]:
             t = nflverse_team(sp["team"])
             players.append({"id": str(pid), "name": sp.get("full_name") or player_name(pid, sp), "pos": sp["position"],
                             "team": t, "dc_pos": sp.get("depth_chart_position"), "dc_order": sp.get("depth_chart_order"),
-                            "gsis": ctx.cur.gsis_for(sp)})
+                            "gsis": ctx.cur.gsis_for(sp), "out": AV.player_out_now(sp)})
             teams.add(t)
     shares = {}
     for t in sorted(teams):
         by_g = spikes.team_shares(ctx.cur, t, wk)
         shares[t] = {p["id"]: by_g[p["gsis"]] for p in players if p["team"] == t and p["gsis"] in by_g}
+        use = stash_usage(ctx.cur, t, wk)
+        for p in players:
+            if p["team"] == t and p["gsis"] in use:
+                p["usage"] = use[p["gsis"]]
     sits = {}
     for pid, es in ((ctx.__dict__.get("_shared") or {}).get(("with_without", wk)) or {}).items():
         for e in es or []:
