@@ -168,17 +168,21 @@ def sits_pairs(players: list[dict], shares: dict, values: dict, rostered: set, h
     return out[:cap]
 
 
-def run_sits(run, pairs: list[tuple[dict, dict]]) -> dict:
+def run_sits(run, pairs: list[tuple[dict, dict]], team_ids: dict | None = None) -> dict:
     """{(backup id, lead id): his healthy number with the lead forced Out}. run(force, only) -> {sid: values}
     (matrix.live, a side path: it returns values and moves nobody's). One lead a team a round, as
-    with_without.compute, so two leads on one team are each judged with the other as he stands today."""
+    with_without.compute, so two leads on one team are each judged with the other as he stands today.
+    team_ids: {team: Sleeper ids} run with the backup (with_without runs the whole team: QB/RB/WR/TE)."""
     by_team = {}
     for lead, c in pairs:
         by_team.setdefault(lead["team"], []).append((lead, c))
     out = {}
     for k in range(max((len(v) for v in by_team.values()), default=0)):
         rnd = [v[k] for _, v in sorted(by_team.items()) if len(v) > k]
-        got = run({lead["gsis"]: "Out" for lead, _ in rnd}, {c["id"] for _, c in rnd}) or {}
+        only = {c["id"] for _, c in rnd}
+        for lead, _ in rnd:
+            only |= set((team_ids or {}).get(lead["team"]) or ())
+        got = run({lead["gsis"]: "Out" for lead, _ in rnd}, only) or {}
         for lead, c in rnd:
             x = _healthy(got.get(c["id"]))
             if isinstance(x, (int, float)) and not isinstance(x, bool) and x == x and abs(x) != float("inf"):

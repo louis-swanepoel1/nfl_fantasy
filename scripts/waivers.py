@@ -2713,6 +2713,7 @@ def good_stashes(ctx: Ctx, inp, owned: set, n_teams: int) -> list[dict]:
 
 
 STASH_SITS_TIMES: list = []   # seconds each build's forced-Out passes took (read by the build-time check)
+STASH_SITS_LOG: list = []     # leads forced Out in each of those runs
 
 
 def stash_sits(ctx: Ctx, inp, players: list[dict], shares: dict, values: dict, rostered: set, have) -> dict:
@@ -2732,18 +2733,23 @@ def stash_sits(ctx: Ctx, inp, players: list[dict], shares: dict, values: dict, r
     if not pairs:
         return {}
     key = ("stash_sits", inp.week, tuple(sorted((lead["id"], c["id"]) for lead, c in pairs)))
+    team_ids = {}
+    for pid, sp in (inp.sleeper_players or {}).items():
+        if sp.get("team") and sp.get("position") in ("QB", "RB", "WR", "TE"):
+            team_ids.setdefault(nflverse_team(sp["team"]), set()).add(str(pid))
 
     def go():
         t0 = time.monotonic()
         try:
             return good_stash.run_sits(
                 lambda force, only: M.live(inp.matrix, inp.season, inp.week, inp.sleeper_players, only=only,
-                                           force=force)[0], pairs)
+                                           force=force)[0], pairs, team_ids)
         except Exception as e:  # noqa: BLE001
             inp.warnings.append(f"Good stashes: 'if he sits' read 0.7 of the lead ({type(e).__name__}: {e})")
             return {}
         finally:
             STASH_SITS_TIMES.append(round(time.monotonic() - t0, 2))
+            STASH_SITS_LOG.append(len(pairs))
     return shared(ctx, key, go)
 
 

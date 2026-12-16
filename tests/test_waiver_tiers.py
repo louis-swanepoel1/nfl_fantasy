@@ -343,6 +343,11 @@ class StashSits(unittest.TestCase):
         self.assertEqual(calls, [({"gL0": "Out", "gL1": "Out"}, {"B0", "B1"}), ({"gM0": "Out"}, {"N0"})])
         self.assertEqual(got, {("B0", "L0"): 16.0, ("B1", "L1"): 16.0, ("N0", "M0"): 17.0})
         self.assertEqual(S.run_sits(lambda f, o: {}, pairs), {})                      # nothing back: fallback
+        # the whole team runs with the backup (live check, 16 Dec 2026: a backup run alone read 33.3 behind a
+        # 19-point lead; with his team 8.8). Break: drop team_ids and this fails.
+        calls.clear()
+        S.run_sits(run, pairs[:1], {"T0": {"L0", "B0", "C0", "Q0"}, "T1": {"L1"}})
+        self.assertEqual(calls, [({"gL0": "Out"}, {"L0", "B0", "C0", "Q0"})])
 
     def test_stash_sits_never_moves_anyones_number(self):
         """A side path: the build's values and ctx.matrix_values are byte-identical after it runs."""
@@ -353,7 +358,12 @@ class StashSits(unittest.TestCase):
         inp = SimpleNamespace(matrix=object(), season=2026, week=15, sleeper_players={}, warnings=[])
         before = json.dumps(copy.deepcopy(vals), sort_keys=True)
 
+        inp.sleeper_players = {"B0": {"team": "T0", "position": "RB"}, "Q0": {"team": "T0", "position": "QB"},
+                               "K0": {"team": "T0", "position": "K"}}
+        seen = []
+
         def fake_live(U, season, week, sps, only=None, force=None):
+            seen.append(set(only))
             out = {sid: dict(vals.get(sid) or {}) for sid in only}
             for v in out.values():
                 v["healthy"] = 14.0
@@ -363,6 +373,8 @@ class StashSits(unittest.TestCase):
             again = waivers.stash_sits(ctx, inp, players, shares, vals, set(), frozenset())
         self.assertEqual(got, {("B0", "L0"): 14.0, ("B1", "L1"): 14.0})
         self.assertIs(got, again)                                                       # once a build
+        self.assertEqual(len(seen), 1)
+        self.assertTrue({"B0", "Q0"} <= seen[0] and "K0" not in seen[0])               # his team's QB/RB/WR/TE
         self.assertEqual(json.dumps(vals, sort_keys=True), before)
         self.assertIs(ctx.matrix_values, vals)
         with mock.patch("matrix.live", side_effect=RuntimeError("boom")):
