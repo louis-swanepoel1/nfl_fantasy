@@ -49,6 +49,15 @@ REGISTRY = [
      "No member change: today's unleaned number + b x om_ret, b the walk-forward LAD slope of its miss on om_ret "
      "(0 until 400 earlier rows with a return history); return lean off."),
     ("wr_return_in_training", "r3m_ret_add", False, "The primary plus recipe_add's fitted add on its own unleaned number."),
+    ("wr_return_in_training", "r3m_ret_w0", False,
+     "POST HOC (registered after the first run showed the rank weight rising from 0.15 to 0.43): the primary's member "
+     "at today's rank weights, return lean off: the member change without the weight change."),
+    ("wr_return_in_training", "r3m_shuf", False,
+     "POST HOC placebo: the primary with om_ret shuffled across the rows of each week (seed 0) before the fit and the "
+     "scoring; weight and shifts refitted; return lean off."),
+    ("wr_return_in_training", "rank_free", False,
+     "POST HOC reference: the rank-free recipe on every row (no rank member), return lean off; the rank member's own "
+     "gain is each ranked variant against it."),
     ("rb_return_in_training", "rb_ret_add", True,
      "RB. This week's unleaned served number + b x return points a game (own_model's om_ret row field, earlier games "
      "only), b the walk-forward LAD slope of the number's miss on it (0 until 400 earlier rows with a return "
@@ -266,6 +275,16 @@ def run_wr(table=True):
           f"(first {slope[sorted(slope)[0]]:+.3f}, as of {last}: {slope[last]:+.3f}); rank weight as of {last}: "
           f"{by0[last]:.3f} today, {by1[last]:.3f} with it; mean weight 2025-26 {np.mean([v for (s, _), v in by0.items() if s >= 2025]):.3f} "
           f"-> {np.mean([v for (s, _), v in by1.items() if s >= 2025]):.3f}")
+    raw_w0 = ship(m1, w0)
+    rs, rng = r.copy(), np.random.default_rng(0)
+    for s_, w_ in weeks_of(M):
+        i = np.where((M.season == s_) & (M.week == w_))[0]
+        rs[i] = r[rng.permutation(i)]
+    ms, sl_s = r3m_walk(I, extra=rs)
+    ws, bys = rank_weights(I, np.where(fresh, ms, np.nan))
+    raw_s = ship(ms, ws)
+    print(f"placebo (om_ret shuffled within the week): slope {np.mean(list(sl_s.values())):+.3f}, rank weight as of {last}: {bys[last]:.3f}")
+    raw_f = shifted(M, e4, table)
     taper = w0 * (1.0 - np.clip(np.nan_to_num(r) / RC.RET_FULL, 0.0, 1.0))
     raw_t = ship(m0, taper)
     raw_a, bs = fitted_add(M, raw0, np.nan_to_num(r))
@@ -279,8 +298,26 @@ def run_wr(table=True):
          "r3m_ret_lean25": R.served(True, raw1, weight=0.25)[0],
          "wt_ret": R.served(False, raw_t)[0],
          "recipe_add": R.served(False, raw_a)[0],
-         "r3m_ret_add": R.served(False, raw_1a)[0]}
+         "r3m_ret_add": R.served(False, raw_1a)[0],
+         "r3m_ret_w0": R.served(False, raw_w0)[0],
+         "r3m_shuf": R.served(False, raw_s)[0],
+         "rank_free": R.served(False, raw_f)[0]}
     res = report(R, "WR", base, V, "r3m_ret")
+    print("\n### WR: the rank member's own gain (each ranked recipe against the rank-free recipe, return lean off)\n")
+    print("| Rows | today's member, lean off | today's member, lean on both sides | r3m_ret |\n|---|---|---|---|")
+    free_on = R.served(True, raw_f)[0]
+    for label, m in [x for x in views(R, base, "WR")[0] if x[0] in ("All rows", "Top 12 by projection", "Starters (top 24)",
+                     "2026 starters (top 24)", "2025-26, fresh rank", "Returners, 20+ return yards a game")] + [
+                     ("2026", M.season == 2026), ("2026 top 12", R.top_n(base, 12) & (M.season == 2026)),
+                     ("2025", M.season == 2025)]:
+        print(f"| {label} | {RC.fmt(RC.cmp(R, V['rank_free'], V['lean_off'], m))} | {RC.fmt(RC.cmp(R, free_on, base, m))} | "
+              f"{RC.fmt(RC.cmp(R, V['rank_free'], V['r3m_ret'], m))} |")
+    print("\n### WR: rank weight by season (mean of the weekly weights)\n\n| Season | today | with om_ret in the member |\n|---|---|---|")
+    for s_ in T:
+        print(f"| {s_} | {np.mean([v for (a, _), v in by0.items() if a == s_]):.3f} | {np.mean([v for (a, _), v in by1.items() if a == s_]):.3f} |")
+    d = (V["r3m_ret"] - base)[R.k]
+    print(f"\nPrimary vs served today: {int((np.abs(d) > 0.5).sum())} rows by more than 0.5, {int((np.abs(d) > 1).sum())} by more than 1; "
+          f"largest {d.max():+.2f} / {d.min():+.2f}; mean {d.mean():+.3f}")
     # the same recipes on the unleaned-return basis: what the member change does with the lean off on both sides
     off = V["lean_off"]
     print("\n### WR: the member change with the return lean off on both sides\n")
