@@ -827,6 +827,122 @@ def lean(median, mean, champ_median, champ_mean, w):
     return median, mean
 
 
+# Triggered recency (owner, 16 Dec 2026: "Last 4 weeks should count more if a change or trigger occurs";
+# reports/research_triggered_recency.md, registry reports/registry/triggered_recency_20261216.jsonl). On this week's
+# row of a player whose situation changed inside his last 4 games, the served number leans to a recent-window
+# projection: served x r, r = his expected points a game over his last 4 games / over his season (ffopportunity's
+# usage-based expected points: usage persists, points barely do), clipped to TRIG_RATIO. Served = served x
+# (1 + w x (r - 1)), w = TRIGGER_RECENT_W[pos] (the recent projection's share of the number, chosen on a
+# pre-registered grid, rolling origin 2021-25). The median and the mean alike, after the line, QB-change and return
+# leans; never next week's or the neutral game; "median_raw" (the output guard's) is the number before every lean.
+# A row with no trigger, under TRIG_MIN_SEASON games this season (the window would reach into last season), under
+# TRIG_MIN_WINDOW games in the window or without both expected-points levels is served exactly as before.
+# Triggers (point-in-time store and champion columns of the row itself; no player or team names):
+#   return   back from 2+ missed games, 1 to 4 games since (a_ret_missed, a_ret_since)
+#   qb       his team's expected QB changed (qb_change: the quality gap to the QBs behind his recent numbers, a
+#            swapped passer, or a first start for the team)
+#   mate     a key teammate is out (a_mate_key_out: 20%+ of the targets or 40%+ of the carries) and that much usage
+#            has already missed the team's last game (the out shares less the newly out), so the window holds
+#            games without him: long-term, a reserve list or gone
+#   team     1 to 4 games with a new team (om_b_new_ramp; WR only: RB and TE rows carry no games-with-team column)
+#   caller   a play caller with 1 to 4 games for the team, the team having played 2+ more games this season than he
+#            has called in all (t_opc_games against the week: an in-season change, a bye allowed for)
+#   jump     his last-4 share at least TRIG_JUMP x his season share, 3+ games in the window (target share at WR and
+#            TE; carries + targets a game at RB)
+TRIGGER_RECENT_POS = ()          # () turns it off: every number exactly as before
+TRIGGER_RECENT_W = {}
+TRIG_GRID = (0.10, 0.25, 0.50, 0.75)          # the registered grid of w
+TRIG_RECENT = "p_ep_total_fantasy_points_exp_l4"
+TRIG_SEASON = "p_ep_total_fantasy_points_exp_s"
+TRIG_MIN_XFP = 1.0               # a season level under 1 expected point a game makes no ratio
+TRIG_RATIO = (0.5, 2.0)
+TRIG_MIN_SEASON = 4
+TRIG_MIN_WINDOW = 3
+TRIG_JUMP = 1.25
+TRIG_KEY_TSH, TRIG_KEY_CSH = 0.20, 0.40       # spikes.KEY_SHARE's two bars (a test pins them)
+TRIG_NEW_TEAM_RAMP = math.log1p(8.0) - math.log1p(4.0)     # own_model's om_b_new_ramp at 4 games with the team
+TRIG_JUMP_COLS = {"WR": (("p_target_share_l4",), ("p_target_share_s",)),
+                  "TE": (("p_target_share_l4",), ("p_target_share_s",)),
+                  "RB": (("p_carries_l4", "p_targets_l4"), ("p_carries_s", "p_targets_s"))}
+TRIGGER_RECENT_COLS = (TRIG_RECENT, TRIG_SEASON, "p_games_s_n", "p_games_l4_n", "a_ret_missed", "a_ret_since",
+                       "a_mate_key_out", "a_mate_out_tsh", "a_mate_out_new_tsh", "a_mate_out_csh",
+                       "a_mate_out_new_csh", "om_b_new_ramp", "t_opc_games", "week", "p_target_share_l4",
+                       "p_target_share_s", "p_carries_l4", "p_targets_l4", "p_carries_s", "p_targets_s")
+
+
+def _sum_cols(row, cols):
+    vals = [_num(row.get(c)) for c in cols]
+    return None if any(v is None for v in vals) else sum(vals)
+
+
+def recent_triggers(row, pos):
+    """The names of the triggers this row fires, in a fixed order (() for none; missing fields never fire)."""
+    if not row:
+        return ()
+    g = lambda c: _num(row.get(c))  # noqa: E731
+    out = []
+    missed, since = g("a_ret_missed"), g("a_ret_since")
+    if missed is not None and since is not None and missed >= 2 and 1 <= since <= 4:
+        out.append("return")
+    if qb_change(row):
+        out.append("qb")
+    if g("a_mate_key_out") == 1.0:
+        t, tn, c, cn = g("a_mate_out_tsh"), g("a_mate_out_new_tsh"), g("a_mate_out_csh"), g("a_mate_out_new_csh")
+        if ((t is not None and t - (tn or 0.0) >= TRIG_KEY_TSH)
+                or (c is not None and c - (cn or 0.0) >= TRIG_KEY_CSH)):
+            out.append("mate")
+    ramp = g("om_b_new_ramp")
+    if ramp is not None and TRIG_NEW_TEAM_RAMP - 1e-9 <= ramp <= math.log1p(8.0) - math.log1p(1.0) + 1e-9:
+        out.append("team")
+    cg, wk = g("t_opc_games"), g("week")
+    if cg is not None and wk is not None and 1 <= cg <= 4 and wk - 1 - cg >= 2:
+        out.append("caller")
+    rc, sc = TRIG_JUMP_COLS.get(pos, ((), ()))
+    r, s = (_sum_cols(row, rc), _sum_cols(row, sc)) if rc else (None, None)
+    if r is not None and s is not None and s > 0 and r >= TRIG_JUMP * s:
+        out.append("jump")
+    return tuple(out)
+
+
+def recent_ratio(row):
+    """Recent-window projection / served number: his expected points a game over his last 4 games against his
+    season's, clipped to TRIG_RATIO; None when the row can't say (too few games, a missing or tiny level)."""
+    if not row:
+        return None
+    ns, nw = _num(row.get("p_games_s_n")), _num(row.get("p_games_l4_n"))
+    r, s = _num(row.get(TRIG_RECENT)), _num(row.get(TRIG_SEASON))
+    if ns is None or nw is None or ns < TRIG_MIN_SEASON or nw < TRIG_MIN_WINDOW:
+        return None
+    if r is None or s is None or s < TRIG_MIN_XFP or r < 0:
+        return None
+    return min(max(r / s, TRIG_RATIO[0]), TRIG_RATIO[1])
+
+
+def trigger_recent(row, pos, w=None, on=None):
+    """(factor, triggers) for this week's row: served x factor. factor is None (nothing changes) off the switch,
+    with no trigger, or without a ratio. w / on: research overrides of TRIGGER_RECENT_W[pos] / TRIGGER_RECENT_POS."""
+    if pos not in (TRIGGER_RECENT_POS if on is None else on):
+        return None, ()
+    w = TRIGGER_RECENT_W.get(pos) if w is None else w
+    if not w or not row:
+        return None, ()
+    trig = recent_triggers(row, pos)
+    if not trig:
+        return None, ()
+    r = recent_ratio(row)
+    if r is None or r == 1.0:
+        return None, trig
+    return 1.0 + w * (r - 1.0), trig
+
+
+def apply_trigger(median, mean, factor):
+    """(median, mean) x factor (None: unchanged), floored at 0."""
+    if factor is None:
+        return median, mean
+    return (None if median is None else max(median * factor, 0.0),
+            None if mean is None else max(mean * factor, 0.0))
+
+
 STATE_MIN = 0.30         # share of a call's rows whose pid the per-player state knows, below which it is not used
 STATE_ROWS = 8           # ... checked on calls with at least this many rows
 STATE_ANY = 3            # ... and a call with at least this many rows and no pid known at all is refused too
@@ -903,16 +1019,19 @@ class Blend:
         v = apply_spec(spec, members, row)
         return spec, which, v
 
-    def from_members(self, mem, cm, row, recipe="this_week", ranked_rule=None, implied=None, qb_row=None):
+    def from_members(self, mem, cm, row, recipe="this_week", ranked_rule=None, implied=None, qb_row=None,
+                     trig_row=None):
         """The recipes from member numbers already in hand (member_numbers'; or a full build's, kept for a fast
         build with a fresh champion): {"members", "champ_mean", "lean", each recipe's {"recipe", "series",
         "unshifted", "median", "mean", "median_raw", "mean_raw"}, and the chosen recipe's at the top}. `row` is read
         only by the RB stack's splits. implied: the game's team implied total for the line lean (LEAN_*; None: no
         lean, as on a neutral game); "median_raw"/"mean_raw" are the numbers before it. qb_row: this week's row (its
-        QB_LEAN_COLS) for the QB-change lean (lean_weight_for); None: the line lean only."""
+        QB_LEAN_COLS) for the QB-change lean (lean_weight_for); None: the line lean only. trig_row: this week's
+        row (its TRIGGER_RECENT_COLS and QB_LEAN_COLS) for triggered recency (trigger_recent); None: never."""
         gap = None if cm is None or mem.get("champ") is None else cm - mem["champ"]
         w = lean_weight_for(implied, self.pos, qb_row, ret=not self.rank_reads_returns())
-        out = {"members": mem, "champ_mean": cm, "lean": w}
+        tf, trig = trigger_recent(trig_row, self.pos) if trig_row is not None else (None, ())
+        out = {"members": mem, "champ_mean": cm, "lean": w, "trig": tf, "triggers": list(trig)}
         for name in RECIPES:
             spec, which, v = self._recipe(name, mem, row, ranked_rule)
             res = {"recipe": which, "series": spec["series"], "unshifted": v, "median": None, "mean": None}
@@ -922,6 +1041,7 @@ class Blend:
                 res["mean"] = max(v + gap, 0.0) if gap is not None else None
             res["median_raw"], res["mean_raw"] = res["median"], res["mean"]
             res["median"], res["mean"] = lean(res["median"], res["mean"], mem.get("champ"), cm, w)
+            res["median"], res["mean"] = apply_trigger(res["median"], res["mean"], tf)
             out[name] = res
         top = out[recipe]
         out.update(median=top["median"], mean=top["mean"], unshifted=top["unshifted"], recipe=top["recipe"],
@@ -933,7 +1053,7 @@ class Blend:
         and next week's game; False (the default, the walk-forward series' and parity's): no lean."""
         mem, cm = self.member_numbers(row, champ, state)
         out = self.from_members(mem, cm, row, recipe, ranked_rule, implied=row.get(LEAN_COL) if lean else None,
-                                qb_row=row if lean else None)
+                                qb_row=row if lean else None, trig_row=row if lean else None)
         if series:
             ser = {}
             for name in RECIPES:
