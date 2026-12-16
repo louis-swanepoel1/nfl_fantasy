@@ -44,7 +44,7 @@ def board() -> dict:
         "week": 12, "season": 2026, "team": {"name": "Questionable at Best", "roster_id": 11},
         "players": players, "lineup": lineup, "late_swap": [],
         "byes": {"weeks": list(range(12, 18)), "rows": rows, "clashes": []},
-        "matchup": {"win_prob": 0.48, "my_mean": 122.8, "their_mean": 123.9, "opponent": "Joshank Redemption"},
+        "matchup": {"win_prob": 0.38, "my_mean": 122.8, "their_mean": 123.9, "opponent": "Joshank Redemption"},
         "league_odds": {"teams": [{"roster_id": 11, "me": True, "playoff_prob": 0.30, "title_prob": 0.06, "rank_now": 9,
                                    "wins": 12.7}],
                         "swing": [{"week": 12, "opponent": 2, "opponent_name": "Joshank Redemption", "win_prob": 0.45,
@@ -164,7 +164,7 @@ class Expiry(unittest.TestCase):
 class MatchupState(unittest.TestCase):
     """Week timing audit D3: the matchup line follows the matchup's state."""
 
-    def mu(self, now, wp=0.48, **kw):
+    def mu(self, now, wp=0.38, **kw):
         b = timed(now)
         b["matchup"]["win_prob"] = wp
         for p in b["players"]:
@@ -303,9 +303,15 @@ class Week(unittest.TestCase):
         self.assertIn("Close call at FLEX: start McConkey, Etienne is next", texts(out))
         cc = next(x for x in out if x["kind"] == "close_call")
         self.assertIn("McConkey plays later", cc["why"])
-        # A 48% game is a coin flip: the hero's ring says it, no suggestion repeats it (owner, 16 Dec 2026).
-        self.assertFalse(any(x["kind"] == "matchup" for x in out))
-        self.assertNotIn("Coin flip", " ".join(x["text"] for x in out))
+        m = next(x for x in out if x["kind"] == "matchup")
+        self.assertIn("38% to win", m["text"])
+        self.assertNotIn("with a win", m["why"])          # no per-week conditional odds (owner, 30 Nov)
+        # A coin-flip game: the hero's ring says it, no suggestion repeats it (owner, 16 Dec 2026).
+        b = board()
+        b["matchup"]["win_prob"] = 0.48
+        flip = SG.suggestions(b)["week"]
+        self.assertFalse(any(x["kind"] == "matchup" for x in flip))
+        self.assertNotIn("Coin flip", " ".join(x["text"] for x in flip))
         self.assertFalse(any(x["kind"] == "lineup" for x in out))   # nothing to change in Sleeper
 
     def test_close_call_names_next_only_with_two_alternatives(self):
