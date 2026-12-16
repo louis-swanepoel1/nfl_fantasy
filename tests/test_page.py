@@ -362,6 +362,17 @@ class Page(unittest.TestCase):
                                  cwd=ROOT, capture_output=True, text=True, timeout=120)
             self.assertEqual(out.returncode, 0, out.stderr or out.stdout)
 
+    def test_good_stashes_render(self):
+        """Good stashes (owner, 16 Dec 2026): the fold renders from waivers.good_stashes, at most 5 rows."""
+        b = build_board(fixtures.inputs())
+        b.setdefault("waivers", {})["good_stashes"] = [
+            {"id": str(900 + i), "name": f"Stash {i}", "pos": "RB", "team": "AAA", "behind": "Lead",
+             "if_starter": 12.0 - i, "reason": f"Lead's backup: {12.0 - i:.1f} a week if he sits"} for i in range(6)]
+        self.render(b, "good-stashes")
+        html = Path(ROOT / "index.html").read_text()
+        self.assertIn("goodStashCard(w)", html)
+        self.assertIn(".slice(0, 5)", html.split("function goodStashCard", 1)[1].split("}", 1)[0])
+
     def test_full_board(self):
         b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -620,8 +631,8 @@ class Page(unittest.TestCase):
              "ros": 8.4, "this_week": 9.1, "trending": 4100, "is_target": False,
              "availability": {"status": "waivers", "clears_sast": "Wed 25 Nov 17:06"}},
             {"player_id": "32", "name": "A Very Long Name Indeed-Hyphenated", "pos": "RB", "team": "NYG", "score": 0.66,
-             "codes": ["usage"], "reasons": ["41% of the carries in his last two games, up from 22%"],
-             "why": "41% of the carries in his last two games, up from 22%",
+             "codes": ["usage"], "reasons": ["41% of the carries in his last two games"],
+             "why": "41% of the carries in his last two games",
              "history": "Players with this sign beat their level over the next 4 games 65% of the time", "ros": 6.1,
              "this_week": 7.0, "trending": None, "is_target": True, "availability": {"status": "free_agent"}}]
         self.render(b, "plan + qb + accuracy", {
@@ -647,6 +658,62 @@ class Page(unittest.TestCase):
                                     "No longer on DET: Kerby Joseph (now with NYJ)"],
                      "#waivers #plan": ["Free Lima", "Fallback for #2", "Only if the Tampa claim fails", "$16", "contested $15",
                                         "What you end up with"]}})
+
+    def test_photos_strip_usage_and_dry_lines(self):
+        """UI batch 2 (owner, 16 Dec 2026): Sleeper photos with an initials fallback and no other image host, the week
+        strip and the TL;DR on Best adds, the Team usage view from data/usage.json, and dry lines that are deterministic,
+        unique on a page, within 140 characters and sporadic."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        wk = b["week"]
+        for t in b["waivers"]["targets"]:
+            imp = t.get("importance") or {}
+            imp.update({"start_weeks": [wk, wk + 2] if wk + 2 <= 17 else [wk], "replaces_now": ["Trey Charlie"]})
+            t["importance"] = imp
+        rid = b["team"]["roster_id"]
+        mine = next(r for r in b["start_sit"]["rows"] if r["o"] == rid)
+        fa = next(r for r in b["start_sit"]["rows"] if r["o"] == "fa")
+        pid = str(mine["id"])
+        row = lambda i, n, **k: {"id": i, "n": n, "g4": 4, "sn4": .7, "rt4": None, "tg4": 20, "ts4": .2, "rc4": 14, "ca4": 0, "cs4": 0.0,
+                                 "rz4": 3, "pp4": 12.5, "sn": .6, "ts": .15, "pp": 9.1, "st": None, **k}
+        usage = {"season": 2026, "through_week": wk - 1, "teams": {"BBB": {"WR": [row(pid, mine["n"]), row(str(fa["id"]), fa["n"], sn4=.5, tg4=9, ts4=.1, pp4=6.0),
+                                                                                  row("998", "Third Man", sn4=.3, tg4=3, ts4=.03, pp4=2.0, g4=3)],
+                                                                    "RB": [row("997", "Back One", ca4=40, cs4=.6)], "TE": []}, "AAA": {}}}
+        self.render(b, "photos strip usage quips", {
+            "noLeague": True,
+            "extra": {"photos": True, "strip": True, "quips": True,
+                      "usage": {"team": "BBB", "pos": "WR", "rows": 3, "text": ["Mine", "FA", "3 of 4 games", "Snaps", "Targets"]}}},
+            extra={"usage.json": usage}, stamp=True)
+
+    def test_no_complementary_percentages(self):
+        """Owner, 16 Dec 2026: a chance and its opposite in consecutive sentences is repetition ("1 in 3 ... 2 in 3 don't"). The
+        check reads every text the page builds from a board; breaking it on purpose must trip it."""
+        import re
+        def pairs(text: str) -> list[tuple[int, int]]:
+            sents = [x for x in re.split(r"(?<=[.!?])\s+|\s+·\s+|;\s+", text) if x.strip()]
+            hits = []
+            for a, c in zip(sents, sents[1:]):
+                pa = [int(x) for x in re.findall(r"(\d{1,3})%", a)]
+                pc = [int(x) for x in re.findall(r"(\d{1,3})%", c)]
+                hits += [(x, y) for x in pa for y in pc if abs(x + y - 100) <= 1 and x not in (0, 100)]
+            return hits
+        self.assertTrue(pairs("34% to play. 66% he sits."))              # the deliberate break: it fires
+        self.assertTrue(pairs("Plays 40% of the time · 60% he doesn't"))
+        self.assertFalse(pairs("30% of the targets in his last two games."))
+        b = build_board(fixtures.inputs())
+        texts: list[str] = []
+        def walk(o):
+            if isinstance(o, dict):
+                for k, v in o.items():
+                    if k in ("why", "text", "rate", "risk", "upside", "history", "say", "note") and isinstance(v, str):
+                        texts.append(v)
+                    walk(v)
+            elif isinstance(o, list):
+                for x in o:
+                    walk(x)
+        walk(b)
+        bad = [(t, pairs(t)) for t in texts if pairs(t)]
+        self.assertEqual(bad, [], bad)
 
     def test_sparse_board(self):
         """Optional fields missing everywhere: the page still draws every tab without an error."""
@@ -805,18 +872,18 @@ class Page(unittest.TestCase):
         W["go_for_it"] = [
             {"player_id": "gb-rookie", "name": "Rookie Receiver", "pos": "WR", "team": "MIA", "rank": 20,
              "why": "First starter's workload of his season", "rate": "Receivers like this held a starter's workload in 3 of "
-             "their next 4 games 57% of the time; 18% became season-long starters.", "risk": "About 4 in 10 lose the role within a month.",
+             "their next 4 games 57% of the time; 18% became season-long starters.", "risk": "",
              "starts_for_me": False, "free": False, "price": {"median": 9, "bid": 21, "chase": 27, "n": 70, "basis": "first"},
              "bid": None, "chase": None, "bid_text": "Goes for about $27; he wouldn't start for you now",
              "basis": "Price from 70 receivers claimed here in the week they first ranked as starters: half went for $9 or "
              "less; a rookie's price is what 9 in 10 of them went for or less.",
              "rookie": True, "mark": "Higher ceiling",
-             "upside": "1 in 3 like him scored like a top starter for the rest of the season; 2 in 3 did not.", "heir": None,
+             "upside": "1 in 3 like him scored like a top starter for the rest of the season.", "heir": None,
              "all_in": {"record": record, "faab": "You have $180.", "call": "How much is your call."},
              "drop": None, "kickoff_utc": None},
             {"player_id": t["player_id"], "name": t["name"], "pos": t["pos"], "team": t["team"], "rank": 14,
              "why": "Starter's role with Lead Back out", "rate": "RBs like this held a starter's workload in 3 of "
-             "their next 4 games 58% of the time; 17% became season-long starters.", "risk": "About 4 in 10 lose the role within a month.",
+             "their next 4 games 58% of the time; 17% became season-long starters.", "risk": "",
              "starts_for_me": True, "free": False, "price": {"median": 20, "bid": 37, "chase": 50, "n": 40, "basis": "first"},
              "bid": 37, "chase": 50, "bid_text": "Bid $37; $50 if others chase",
              "basis": "Price from 40 RBs claimed here in the week they first ranked as starters: half went for $20 or less.",
@@ -826,7 +893,7 @@ class Page(unittest.TestCase):
              "drop": (t.get("drop") or {}).get("name"), "kickoff_utc": None},
             {"player_id": "gb-other", "name": "Second Receiver", "pos": "WR", "team": "MIA", "rank": 30,
              "why": "Our numbers have him WR30 this week", "rate": "Receivers like this held a starter's workload in 3 of "
-             "their next 4 games 57% of the time; 18% became season-long starters.", "risk": "About 4 in 10 lose the role within a month.",
+             "their next 4 games 57% of the time; 18% became season-long starters.", "risk": "",
              "starts_for_me": False, "free": False, "price": {"median": 7, "bid": 14, "chase": 25, "n": 70, "basis": "first"},
              "bid": None, "chase": None, "bid_text": "Goes for about $14; he wouldn't start for you now",
              "basis": "Price from 70 receivers claimed here in the week they first ranked as starters: half went for $7 or less.",
@@ -845,7 +912,7 @@ class Page(unittest.TestCase):
             "count": {"#adds #goforit details.gbrow": 3, "#goforit details.gbrow .gbmark": 1, "#goforit details.allin": 3},
             "text": {"#goforit details.gbrow > summary": ["Bid $37; $50 if others chase", "First starter's workload",
                                                         "Goes for about $14", "Higher ceiling", "Goes for about $27"],
-                     "#goforit .gbody": ["58% of the time", "About 4 in 10 lose the role within a month",
+                     "#goforit .gbody": ["58% of the time",
                                          "1 in 3 like him scored like a top starter", "up to $201 for backs like this",
                                          "five claims over $63", "You have $180", "How much is your call"],
                      f'#adds details.row[data-pid="{top}"] .addbox': ["Go for it"]}})

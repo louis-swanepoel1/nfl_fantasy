@@ -7,4 +7,5 @@ data/signals.json
 .claude/worktrees/
 data/boards/
 data/teams.json
+data/usage.json
 data/ledger_wide.json

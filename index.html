@@ -438,6 +438,26 @@ details.sg:not([open]) > summary b { display: -webkit-box; -webkit-box-orient: v
 .more-adds { display: none; }
 details[open] + .more-adds { display: block; }
 .more-adds > details.row:first-child { border-top: 1px solid var(--line); }
+.wkstrip { display: flex; gap: 2px; max-width: 100%; width: 100%; margin-top: 4px; height: 10px; }
+.wkstrip i { flex: 1 1 0; min-width: 0; max-width: 14px; height: 10px; border-radius: 2px; background: var(--line); }
+.wkstrip i.on { background: var(--good); }
+.tldr { margin: 0 0 var(--s2); font-weight: 600; font-size: var(--fs-s); line-height: 1.4; }
+.phw { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden; background: var(--surface-2); color: var(--muted); font-weight: 700; font-size: var(--fs-xs); }
+.phw.s32 { width: 32px; height: 32px; } .phw.s40 { width: 40px; height: 40px; font-size: var(--fs-s); margin: 0 auto 4px; }
+.phw img { width: 100%; height: 100%; object-fit: cover; display: block; }
+details.row.ph > summary { grid-template-columns: 44px 32px minmax(0, 1fr) minmax(64px, auto); gap: 0 10px; }
+.quip { margin: var(--s3) 0 0; font-size: var(--fs-xs); line-height: 1.4; color: var(--muted); font-style: italic; }
+.ug-ctl { display: flex; flex-wrap: wrap; gap: 8px; margin: var(--s3) 0; }
+.ug-ctl select, .ug-ctl button { min-height: 44px; font: inherit; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); padding: 0 12px; }
+.ug-ctl button[aria-pressed="true"] { background: var(--accent-weak); color: var(--accent); border-color: var(--accent); font-weight: 700; }
+.uwrap { overflow-x: auto; margin: 0 calc(-1 * var(--s4)); padding: 0 var(--s4); }
+table.usage { border-collapse: collapse; width: 100%; font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
+table.usage th, table.usage td { padding: 8px 6px; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
+table.usage th { font-size: var(--fs-xs); color: var(--muted); font-weight: 600; border-top: 0; }
+table.usage th:first-child, table.usage td:first-child { text-align: left; position: sticky; left: 0; background: var(--surface); padding-left: 0; max-width: 118px; overflow: hidden; text-overflow: ellipsis; }
+table.usage td.top { background: var(--good-bg); color: var(--good); font-weight: 700; border-radius: 4px; }
+table.usage tr.mine td:first-child { font-weight: 800; }
+table.usage .meta { display: block; }
 .addbox { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
 .addbox b { font-size: var(--fs-l); line-height: 1.15; }
 .addbox small { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
@@ -699,6 +719,7 @@ table.chart td.lt .meta { font-size: var(--fs-xs); overflow-wrap: anywhere; line
   <div id="league" class="view" hidden></div>
   <div id="keepers" class="view" hidden></div>
   <div id="coming" class="view" hidden></div>
+  <div id="usage" class="view" hidden></div>
   <div id="draft" class="view" hidden></div>
   <div id="about" class="view" hidden></div>
   <div id="teams" class="view" hidden></div>
@@ -717,6 +738,7 @@ table.chart td.lt .meta { font-size: var(--fs-xs); overflow-wrap: anywhere; line
   <button type="button" class="mi" data-go="league"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM16 6h3v1a3 3 0 0 1-3 3M8 6H5v1a3 3 0 0 0 3 3M12 13v4M8 20h8"/></svg></span><span><b>League</b><span class="meta" id="mi-league">Playoff odds</span></span><span class="meta">›</span></button>
   <button type="button" class="mi" data-go="keepers"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg></span><span><b>Keepers</b><span class="meta" id="mi-keepers">Who to keep next season</span></span><span class="meta">›</span></button>
   <button type="button" class="mi" data-go="draft" hidden><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></span><span><b>Draft board</b><span class="meta" id="mi-draft">Next season's draft</span></span><span class="meta">›</span></button>
+  <button type="button" class="mi" data-go="usage"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span><b>Team usage</b><span class="meta">Snaps, targets and carries by team</span></span><span class="meta">›</span></button>
   <button type="button" class="mi" data-go="coming"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span><span><b>Future weeks</b><span class="meta" id="mi-coming">Future lineups, byes, needs and playoff opponents</span></span><span class="meta">›</span></button>
   <div class="sec" style="margin-top:var(--s3)">Theme</div>
   <div class="seg" role="group" aria-label="Theme" id="themeseg">
@@ -725,7 +747,7 @@ table.chart td.lt .meta { font-size: var(--fs-xs); overflow-wrap: anywhere; line
 </div>
 <script>
 const TZ = "Africa/Johannesburg";
-const VIEWS = ["week", "waivers", "startsit", "trades", "wrap", "league", "keepers", "coming", "draft", "about", "teams"];
+const VIEWS = ["week", "waivers", "startsit", "trades", "wrap", "league", "keepers", "coming", "usage", "draft", "about", "teams"];
 const PRIMARY = ["week", "waivers", "startsit", "wrap"];
 const fmt = (iso, opts) => iso ? new Intl.DateTimeFormat("en-ZA", { timeZone: TZ, ...opts }).format(new Date(iso)) : "";
 const when = iso => fmt(iso, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -823,6 +845,7 @@ function showView(v, scroll) {
   if (hashView() !== v || (VIEW_HASH[v] && location.hash !== "#/" + slug)) history.replaceState(null, "", "#/" + slug);
   setHead(v);
   if (v === "teams") openTeams();
+  if (v === "usage") openUsage();
   openSheet(false);
   fitSuggestions(v);      // every suggestion, or the first and "N more" where the view's decision would leave the first screen
   if (scroll) window.scrollTo(0, 0);
@@ -1062,12 +1085,198 @@ function render(b, meta = {}) {
   safely("Trades", () => renderTrades(b.trades, b));
   safely("Trade tools", () => renderTradeTools(b.trades, b));
   safely("Suggestions", () => renderSuggestions(b.suggestions, b));
+  safely("Tone", () => { UG.b = b; addQuips(b); });
   safely("How this works", () => renderAbout(b));
   if (broken.length) alerts.unshift(`<div class="flag high">Part of the page failed to draw: ${esc(broken.join("; "))}</div>`);
   document.getElementById("alerts").innerHTML = alerts.join("");
   let v = "week";
   try { const h = hashView(); v = VIEWS.includes(h) ? h : (localStorage.getItem("view") || "week"); } catch (e) {}
   showView(v, true);
+}
+
+// ---- Sleeper photos (owner, 16 Dec 2026): a round image from Sleeper's CDN, the one image host; a failed load swaps in the
+// initials, so a broken-image icon never shows and the row's size never moves.
+const IMG_HOST = "https://sleepercdn.com/";
+const initials = name => String(name || "?").replace(/\b(Jr\.?|Sr\.?|II|III|IV)$/i, "").trim().split(/\s+/).filter(Boolean).map(x => x[0]).slice(0, 2).join("").toUpperCase() || "?";
+function photo(id, pos, team, name, size) {
+  const def = pos === "DEF";
+  const code = def ? String(team || id || "").toLowerCase() : "";
+  const url = def ? (code ? `${IMG_HOST}images/team_logos/nfl/${encodeURIComponent(code)}.png` : "")
+    : (id != null && /^\d+$/.test(String(id)) ? `${IMG_HOST}content/nfl/players/thumb/${encodeURIComponent(id)}.jpg` : "");
+  const ini = esc(def ? String(team || id || "").toUpperCase().slice(0, 3) : initials(name));
+  return `<span class="phw s${size}" data-ini="${ini}" aria-hidden="true">${url ? `<img src="${url}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ini}</span>`;
+}
+document.addEventListener("error", e => {
+  const im = e.target;
+  if (im && im.tagName === "IMG" && im.parentElement && im.parentElement.classList.contains("phw")) im.parentElement.textContent = im.parentElement.dataset.ini || "?";
+}, true);
+
+// ---- Team usage (owner, 16 Dec 2026): data/usage.json, fetched when the view opens. A team, a position, and every
+// player's last 4 games side by side; the best in each column tinted. Mine and free agents come from Start/Sit's owners.
+const UG = { b: null, data: null, state: "idle", team: "", pos: "WR", season: false };
+function openUsage() {
+  if (UG.state === "idle") {
+    UG.state = "loading";
+    fetch("data/usage.json", { cache: "no-store" }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(d => { UG.data = d && d.teams ? d : null; UG.state = UG.data ? "ok" : "none"; drawUsage(); })
+      .catch(() => { UG.state = "none"; drawUsage(); });
+  }
+  drawUsage();
+}
+function drawUsage() {
+  const el = document.getElementById("usage"), D = UG.data;
+  if (UG.state === "none") { el.innerHTML = `<section class="card" id="ug"><div class="ch"><h2>Team usage</h2></div><p class="empty">Team usage isn't available on this board yet.</p></section>`; return; }
+  if (!D) { el.innerHTML = `<section class="card" id="ug"><div class="ch"><h2>Team usage</h2></div><p class="empty">Loading…</p></section>`; return; }
+  const teams = Object.keys(D.teams || {}).sort();
+  const owners = {}, me = UG.b && UG.b.team ? String(UG.b.team.roster_id) : null;
+  for (const r of ((UG.b && UG.b.start_sit && UG.b.start_sit.rows) || [])) owners[String(r.id)] = r.o;
+  const rows = ((UG.team && (D.teams[UG.team] || {})[UG.pos]) || []);
+  const hasRt = rows.some(r => isNum(r.rt4)), s = UG.season;
+  const cols = s ? [["Snaps", r => r.sn, v => pct(v)], ["Tgt share", r => r.ts, v => pct(v)], ["Pts/g", r => r.pp, n1]]
+    : [["Snaps", r => r.sn4, v => pct(v)]].concat(hasRt ? [["Routes", r => r.rt4, v => pct(v)]] : [],
+      [["Targets", r => r.tg4, (v, r) => isNum(v) ? `${v}${isNum(r.ts4) ? ` (${pct(r.ts4)})` : ""}` : "–"], ["Rec", r => r.rc4, v => isNum(v) ? String(v) : "–"]],
+      UG.pos === "RB" ? [["Carries", r => r.ca4, (v, r) => isNum(v) ? `${v}${isNum(r.cs4) ? ` (${pct(r.cs4)})` : ""}` : "–"]] : [],
+      [["RZ", r => r.rz4, v => isNum(v) ? String(v) : "–"], ["Pts/g", r => r.pp4, n1]]);
+  const best = cols.map(([, g]) => { const xs = rows.map(r => g(r)).filter(isNum); const m = xs.length ? Math.max(...xs) : null; return m != null && m > 0 && new Set(xs).size > 1 ? m : null; });
+  const mark = r => { const o = owners[String(r.id)]; return o === undefined ? "" : String(o) === me ? " <b>Mine</b>" : o === "fa" ? chip("FA", "acc") : ""; };
+  const body = rows.map(r => `<tr class="${owners[String(r.id)] !== undefined && String(owners[String(r.id)]) === me ? "mine" : ""}" data-pid="${esc(r.id)}"><td>${esc(r.n)}${mark(r)}${r.st ? chip(esc(r.st), "warn") : ""}${!s && isNum(r.g4) && r.g4 < 4 ? `<span class="meta">${r.g4} of 4 games</span>` : ""}</td>${cols.map(([, g, f], i) => { const v = g(r); return `<td class="${best[i] != null && v === best[i] ? "top" : ""}">${isNum(v) || typeof f === "function" && !isNum(v) && /Targets|Carries|Rec|RZ/.test(cols[i][0]) ? f(v, r) : "–"}</td>`; }).join("")}</tr>`).join("");
+  el.innerHTML = `<section class="card" id="ug"><div class="ch"><h2>Team usage</h2><span class="meta">${s ? "Season" : "Last 4 games"}</span></div>
+    <div class="ug-ctl"><select id="ug-team" aria-label="Team"><option value="">Pick a team</option>${teams.map(t => `<option value="${esc(t)}"${t === UG.team ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>
+      ${["RB", "WR", "TE"].map(x => `<button type="button" data-ugpos="${x}" aria-pressed="${x === UG.pos}">${x}</button>`).join("")}
+      <button type="button" id="ug-season" aria-pressed="${s}">Season</button></div>
+    ${!UG.team ? `<p class="empty">Pick a team.</p>` : rows.length ? `<div class="uwrap"><table class="usage"><tr><th>${UG.pos}</th>${cols.map(c => `<th>${c[0]}</th>`).join("")}</tr>${body}</table></div>` : `<p class="empty">No ${UG.pos}s with snaps for ${esc(UG.team)}.</p>`}
+    </section>`;
+  el.querySelector("#ug-team").onchange = e => { UG.team = e.target.value; drawUsage(); };
+  el.querySelectorAll("[data-ugpos]").forEach(b => b.onclick = () => { UG.pos = b.dataset.ugpos; drawUsage(); });
+  el.querySelector("#ug-season").onclick = () => { UG.season = !UG.season; drawUsage(); };
+  addQuips(UG.b, "usage");
+}
+
+// ---- Dry lines (owner, 16 Dec 2026: "Can be on any card sporadically ... Keep it fresh and current"). A line is a template
+// that slots in the board's own facts; a card shows at most one, at the end, small and muted. Which card, which line:
+// a hash of the week, the card and the build's hour, so it moves between builds and never inside a page load. About
+// one card in three speaks; no line shows twice on a page. Never about a league member by name.
+const qHash = str => { let h = 2166136261; for (const c of String(str)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+const QUIP_USED = new Set();
+const QUIP_ALL = () => window.__QUIPS_ALL === true;
+const QUIPS = {
+  adds: [
+    f => f.top && f.top.gain < 1 ? `${f.top.last} adds ${n1(f.top.gain)} a week. Thrilling, in the way a spreadsheet is.` : null,
+    f => f.top && f.top.gain >= 5 ? `+${n1(f.top.gain)} a week sitting on the wire. Somebody in this league fell asleep.` : null,
+    f => f.dollar ? `$1 on ${f.dollar.last}. The cheapest way to feel involved.` : null,
+    f => f.go ? `Go for it on ${f.go.last}: FAAB is worth nothing in January.` : null,
+    f => isNum(f.faab) && f.faab >= 150 ? `${money(f.faab)} of FAAB left. It does not earn interest.` : null,
+    f => isNum(f.faab) && f.faab > 0 && f.faab < 20 ? `${money(f.faab)} left. Spend it wisely, or at least dramatically.` : null,
+    f => f.dropName ? `${f.dropName} is the one making room. Send flowers.` : null,
+    f => f.free ? `${f.free.last} is free right now. Rare words on a waiver wire.` : null,
+    f => f.rookie ? `${f.rookie.last}: a rookie, high ceiling, shorter patience.` : null,
+    f => f.hurt ? `${f.hurt.last} is listed ${f.hurt.injury}. Optimism is still free.` : null,
+    f => f.n >= 5 ? `${f.n} adds worth a look. Your bench just felt a draft.` : null,
+    f => f.n === 0 ? "Nothing worth a bid. A quiet wire is a fair wire." : null,
+    f => f.kdef ? `A ${f.kdef.pos} stream again. Fantasy's version of renting.` : null,
+    f => f.q ? "Questionable means ask again Sunday." : null,
+  ],
+  spikes: [
+    f => f.n >= 3 ? `${f.n} gambles listed. Gamble on the ones you can explain to your group chat.` : null,
+    f => f.n >= 1 ? "Every breakout looks obvious in hindsight and obscure on Tuesday." : null,
+    f => f.top ? `${f.top} has the sign. Whether he has the touches is another matter.` : null,
+  ],
+  plan: [
+    f => f.n >= 2 ? `${f.n} moves in the plan. Sleeper will process them without applause.` : null,
+    f => f.n === 1 ? "One move. Efficient, if not exactly a revolution." : null,
+    f => f.bid ? `Bidding ${money(f.bid)} to find out how much the others wanted him.` : null,
+  ],
+  lineup: [
+    f => f.doubt >= 2 ? `${f.doubt} starters in doubt. Sunday morning is for refreshing the injury report.` : null,
+    f => f.doubt === 1 ? `${f.doubtName} is in doubt. Hope is not a lineup strategy, but it is free.` : null,
+    f => f.doubt === 0 ? "Nobody in doubt. Enjoy it; it never lasts until kickoff." : null,
+    f => f.bench >= 6 ? "A deep bench. Some of them are only here for the company." : null,
+  ],
+  wrap: [
+    f => f.result === "won" ? "A win is a win. Don't tell the other side what the bench scored." : null,
+    f => f.result === "lost" ? "A loss on the record. The model is looking at the opponent's lineup suspiciously." : null,
+    f => f.bench >= 15 ? `${n1(f.bench)} points left on the bench. A lesson in confidence.` : null,
+    f => f.miss ? `${f.miss.last} scored ${n1(f.miss.actual)} on a ${n1(f.miss.projected)} projection. The model has notes.` : null,
+  ],
+  startsit: [
+    f => "Two names enter, one gets the green. Fantasy's gentlest cruelty.",
+    f => f.n > 100 ? `${f.n} players to choose from. Good luck with that.` : null,
+    f => "Two players, one green. The other one will take it personally.",
+  ],
+  coming: [
+    f => "Byes arrive on schedule. Your roster does not.",
+    f => "Plan ahead: the playoffs reward the ones who read this page in November.",
+  ],
+  league: [
+    f => f.rank ? `Ranked ${f.rank}. The standings do not read the projections.` : null,
+    f => "Odds are what the model believes. The season is what it is.",
+  ],
+  usage: [
+    f => f.top ? `${f.top} leads the room. The rest are in the background of the photo.` : null,
+    f => f.fa ? `${f.fa} is a free agent. Somebody has to be the plot twist.` : null,
+    f => f.mine ? `${f.mine} is yours. Take the credit.` : null,
+    f => f.n >= 5 ? "Five names, one football. The rest is arithmetic." : null,
+  ],
+};
+function quipFacts(card, b) {
+  const last = nm => lastOf(nm);
+  if (card === "adds" || card === "spikes" || card === "plan") {
+    const w = b.waivers || {}, tg = (w.targets || []).filter(Boolean), steps = ((w.plan && w.plan.steps) || []).filter(Boolean);
+    const bidOf = x => x.importance && isNum(x.importance.suggested) ? x.importance.suggested : x.bid && x.bid.suggested;
+    const t0 = tg[0], dollar = tg.find(x => bidOf(x) === 1), go = (w.go_for_it || [])[0];
+    const stepBid = steps.find(s => isNum(s.bid) && s.bid > 1);
+    if (card === "spikes") return { n: (w.spikes || []).length, top: (w.spikes || [])[0] ? (w.spikes[0].name || "") : "" };
+    if (card === "plan") return { n: steps.length, bid: stepBid ? stepBid.bid : 0 };
+    return { top: t0 ? { last: last(t0.name), gain: +t0.gain } : null, dollar: dollar ? { last: last(dollar.name) } : null,
+      go: go && go.name ? { last: last(go.name) } : null, faab: w.faab_left, n: tg.length,
+      dropName: steps[0] && steps[0].drop && steps[0].drop.name ? last(steps[0].drop.name) : "",
+      free: tg.find(x => x.availability && x.availability.status === "free_agent") ? { last: last(tg.find(x => x.availability && x.availability.status === "free_agent").name) } : null,
+      rookie: go && go.rookie ? { last: last(go.name) } : null,
+      hurt: tg.find(x => x.injury) ? { last: last(tg.find(x => x.injury).name), injury: String(tg.find(x => x.injury).injury).toLowerCase() } : null,
+      kdef: steps.find(x => x.add && ["K", "DEF"].includes(x.add.pos)) ? { pos: steps.find(x => x.add && ["K", "DEF"].includes(x.add.pos)).add.pos } : null,
+      q: !!(w.questionable_line) };
+  }
+  if (card === "lineup") {
+    const ps = b.players || [], dd = ps.filter(p => p.in_doubt && !playedP(p));
+    return { doubt: dd.length, doubtName: dd[0] ? last(dd[0].name) : "", bench: ps.length };
+  }
+  if (card === "wrap") {
+    const w = finishedWrap(b); if (!w) return {};
+    const L = w.lineup || {}, m = (w.biggest_misses || [])[0];
+    return { result: L.result, bench: +L.left_on_bench || 0, miss: m && isNum(m.actual) && isNum(m.projected) ? { last: last(m.name), actual: m.actual, projected: m.projected } : null };
+  }
+  if (card === "startsit") return { n: ((b.start_sit || {}).rows || []).length };
+  if (card === "league") { const t = ((b.league_odds || {}).teams || []).find(x => x.me); return { rank: t && t.rank_now }; }
+  if (card === "usage") {
+    const D = UG.data, rows = (UG.team && D && (D.teams[UG.team] || {})[UG.pos]) || [];
+    const owners = {}; for (const r of ((b.start_sit || {}).rows || [])) owners[String(r.id)] = r.o;
+    const me = b.team ? String(b.team.roster_id) : null, fa = rows.find(r => owners[String(r.id)] === "fa"), mi = rows.find(r => owners[String(r.id)] !== undefined && String(owners[String(r.id)]) === me);
+    return { top: rows[0] ? last(rows[0].n) : "", fa: fa ? last(fa.n) : "", mine: mi ? last(mi.n) : "", n: rows.length };
+  }
+  return {};
+}
+// quipFor(card, facts, board): the line for a card, or "" (not this card's turn, or nothing fits). Pure: same board, same answer.
+function quipFor(card, f, b, used) {
+  const seed = qHash(`${b.week}|${card}|${String(b.generated_at || "").slice(0, 13)}`);
+  if (!QUIP_ALL() && seed % 3 !== 0) return "";
+  const pool = (QUIPS[card] || []).map(t => { try { return t(f); } catch (e) { return null; } }).filter(x => x && x.length <= 140 && !used.has(x));
+  return pool.length ? pool[qHash(`${seed}|pick`) % pool.length] : "";
+}
+function addQuips(b, only) {
+  if (!b) return;
+  const spots = { adds: "#waivers #adds", spikes: "#waivers #spikes", plan: "#waivers #plan", lineup: "#week #compare", wrap: "#wrap #wrap-head", startsit: "#startsit", coming: "#coming", league: "#league", usage: "#usage #ug" };
+  if (!only) { QUIP_USED.clear(); document.querySelectorAll(".quip").forEach(e => e.remove()); }
+  for (const card of Object.keys(spots)) {
+    if (only && card !== only) continue;
+    const host = document.querySelector(spots[card]);
+    if (!host) continue;
+    host.querySelectorAll(":scope > .quip").forEach(e => e.remove());
+    const line = quipFor(card, quipFacts(card, b), b, QUIP_USED);
+    if (!line) continue;
+    QUIP_USED.add(line);
+    const p = document.createElement("p"); p.className = "quip"; p.dataset.card = card; p.textContent = line;
+    host.appendChild(p);
+  }
 }
 
 // ---- Suggestions (board.suggestions, scripts/suggestions.py) ---------------
@@ -1480,9 +1689,9 @@ function renderWeek(b) {
     const onExp = inDoubt(p) && n1(shownPts(p)) !== n1(p.exp_pts);
     if (kind === "bench" && t && t.close) chips.push(chip(t.diff > 0 ? `+${n1(t.diff)}${onExp ? " exp" : ""} over ${esc(abbr(t.p.name))}`
       : onExp ? `${n1(t.diff)} exp vs ${esc(abbr(t.p.name))}` : `${n1(t.diff)} vs ${esc(abbr(t.p.name))} (${esc(t.slot)})`, "warn"));
-    const cls = ["row", kind === "bench" && t && t.close ? "close-call" : "", closeTo[p.id] ? "close-call" : "", kind === "ir" ? "ir" : "", done ? "played" : ""].join(" ");
+    const cls = ["row ph", kind === "bench" && t && t.close ? "close-call" : "", closeTo[p.id] ? "close-call" : "", kind === "ir" ? "ir" : "", done ? "played" : ""].join(" ");
     const ch = chips.filter(Boolean).join("");
-    return `<details class="${cls}" data-pid="${esc(p.id)}" data-kind="${kind}"><summary>${badge(kind === "start" ? slot : p.pos, p)}
+    return `<details class="${cls}" data-pid="${esc(p.id)}" data-kind="${kind}"><summary>${badge(kind === "start" ? slot : p.pos, p)}${photo(p.id, p.pos, p.team, p.name, 32)}
       <span class="who"><span class="nm one"><span class="n">${esc(p.name)}</span>${oppTag(p)}</span>${ch ? `<span class="chips">${ch}</span>` : ""}
         ${done ? "" : spanMini(rangeOf(p), max, kind === "bench" && t ? benchMark(p, t.ref) : null)}</span>
       <span class="pts">${projCell(p, sv, subName)}</span></summary>
@@ -2071,10 +2280,7 @@ function impLine(imp, bid, inWhy, gone) {
   if (!imp || !imp.class) return range ? `<div class="meta">${range[0].toUpperCase() + range.slice(1)}</div>` : "";
   // His game has kicked off (Best adds, BACKLOG §6 P1): not "Starts now", and not this week among his start weeks.
   const [lab, tone] = gone && imp.class === "starter now" ? ["Kicked off", "warn"] : IMP_LABEL[imp.class] || [imp.class, ""];
-  const sw = (imp.start_weeks || []).filter(w => !(gone && isNum(BOARD_WEEK) && w <= BOARD_WEEK));
-  const weeks = sw.length ? `starts W${sw.join(", W")}` : "";
-  const parts = (inWhy ? [] : [`Worth ${money(imp.value_dollars)}`, isNum(imp.market_likely) ? `market ~${money(imp.market_likely)}` : "", weeks])
-    .concat([isNum(imp.pts_over_lineup) ? `${plus(imp.pts_over_lineup)} pts over your lineup` : "", range]).filter(Boolean);
+  const parts = [`Worth ${money(imp.value_dollars)}`, isNum(imp.market_likely) ? `market ~${money(imp.market_likely)}` : "", range].filter(Boolean);
   const chips = chip(esc(lab), tone) + (imp.need ? chip("Fills an empty spot", "warn") : "");   // the class is a mark, always
   return `${chips ? `<div class="chips">${chips}</div>` : ""}${parts.length ? `<div class="meta">${parts.join(" · ").replace(/^./, c => c.toUpperCase())}</div>` : ""}`;
 }
@@ -2105,11 +2311,24 @@ function spark(vals) {
 // the first time he qualifies this season, with this league's price to win. Only when there is a row; at the top of
 // Best adds. One line why and the bid; tap for the measured rate and the risk. Each number once.
 const GO_FOR_IT_SHOWN = 3;
+// The weeks he'd be in my best lineup (the importance block's start_weeks, from the build), one block a week from this
+// week to 17: green when he starts for me. A week whose game has kicked off isn't this week's. No block, no strip.
+const lastOf = nm => String(nm || "").replace(/\s+(Jr\.?|Sr\.?|II|III|IV)$/i, "").trim().split(/\s+/).pop();
+function startWeeks(imp, gone) {
+  return ((imp && imp.start_weeks) || []).filter(isNum).filter(k => !(gone && isNum(BOARD_WEEK) && k <= BOARD_WEEK));
+}
+function weekStrip(imp, gone) {
+  if (!imp || !Array.isArray(imp.start_weeks) || !isNum(BOARD_WEEK)) return "";
+  const on = new Set(startWeeks(imp, gone)), first = gone ? BOARD_WEEK + 1 : BOARD_WEEK, cells = [];
+  for (let k = first; k <= 17; k++) cells.push(`<i class="${on.has(k) ? "on" : ""}" title="W${k}${on.has(k) ? " · starts for you" : ""}"></i>`);
+  return cells.length ? `<span class="wkstrip" role="img" aria-label="${on.size ? "Starts for you W" + [...on].join(", W") : "Starts for you in no week"}">${cells.join("")}</span>` : "";
+}
 function goForItBand(w) {
   const G = (w.go_for_it || []).filter(x => x && x.name);
   if (!G.length) return "";
-  note("Go for it", "Go for it: a free agent our model would start in this league this week (his number ranks inside the starters at his position, counted from this league's lineup and number of teams), the first week he does it this season. Across 2021–26 these players held a starter's workload in 3 of their next 4 games about 57% of the time, against 8% for free agents in general; about 4 in 10 lost the role within a month, and about 1 in 5 became a season-long starter. The bid is this league's price to win: the 75th percentile of what past claims like this went for here (the 90th if several teams will chase), worked out again on every build from the league's claim history and capped at your FAAB. Your bid only rises to it when he would start for you now; FAAB is worth nothing after the season. A rookie gets the Higher ceiling mark and sits first: rookies flagged like this scored like a top starter for the rest of the season about a third of the time, against about one in eight for the others, so his bid is the 90th percentile. That is suggestive, not proven. A back taking over from a starter on a reserve list shows the most this league has paid for one like him; those backs have rarely kept scoring. All in shows what this league's biggest claims have returned and the FAAB you have left; it never suggests an amount: how much is your call.");
+  note("Go for it", "Go for it: a free agent our model would start in this league this week (his number ranks inside the starters at his position, counted from this league's lineup and number of teams), the first week he does it this season. Across 2021–26 these players held a starter's workload in 3 of their next 4 games about 57% of the time, against 8% for free agents in general, and about 1 in 5 became a season-long starter. The bid is this league's price to win: the 75th percentile of what past claims like this went for here (the 90th if several teams will chase), worked out again on every build from the league's claim history and capped at your FAAB. Your bid only rises to it when he would start for you now; FAAB is worth nothing after the season. A rookie gets the Higher ceiling mark and sits first: rookies flagged like this scored like a top starter for the rest of the season about a third of the time, against about one in eight for the others, so his bid is the 90th percentile. That is suggestive, not proven. A back taking over from a starter on a reserve list shows the most this league has paid for one like him; those backs have rarely kept scoring. All in shows what this league's biggest claims have returned and the FAAB you have left; it never suggests an amount: how much is your call.");
   const free = x => x.free && !koGone(x.kickoff_utc);
+  const impOf = x => ((w.targets || []).find(t => t && String(t.player_id) === String(x.player_id)) || {}).importance;
   const bidWords = x => x.free && !free(x) ? "Claim at the next run" : (x.bid_text || "");
   // The rank's words name the week once his game this week kicks off (owner, 14 Dec 2026: a played game is never
   // "this week"): the build says so for a game before it (why); the page's clock for one after it (why_after).
@@ -2118,7 +2337,7 @@ function goForItBand(w) {
   const allIn = a => a && a.record ? `<details class="allin"><summary>All in?</summary><div class="allbody"><p>${esc(a.record)}</p><p>${esc(a.faab || "")}</p><p class="meta">${esc(a.call || "")}</p></div></details>` : "";
   const row = x => `<details class="gbrow${x.rookie ? " rookie" : ""}" data-pid="${esc(x.player_id)}"><summary>
       <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span> ${posTag(x.pos)}${x.mark ? chip(esc(x.mark), "good gbmark") : ""}</span>
-        <span class="gbwhy">${esc(goWhy(x))}</span><span class="gbid">${esc(bidWords(x))}</span></span>
+        <span class="gbwhy">${esc(goWhy(x))}</span><span class="gbid">${esc(bidWords(x))}</span>${weekStrip(impOf(x), x.free && !free(x))}</span>
       <span class="pts"><span class="chev"></span></span></summary>
       <div class="gbody">${x.upside ? `<p class="upside"><b>${esc(x.mark || "")}:</b> ${esc(x.upside)}</p>` : ""}<p>${esc(x.rate || "")}</p><p>${esc(x.risk || "")}</p>${x.heir ? `<p class="heir">${esc(x.heir)}</p>` : ""}${x.basis ? `<p class="meta">${esc(x.basis)}</p>` : ""}${x.drop && isNum(x.bid) ? `<p class="meta">Pair it with dropping ${esc(x.drop)}.</p>` : ""}${allIn(x.all_in)}</div></details>`;
   const top = G.slice(0, GO_FOR_IT_SHOWN), rest = G.slice(GO_FOR_IT_SHOWN);
@@ -2173,19 +2392,26 @@ function addsCard(w) {
     const wkDoubt = x.in_doubt !== undefined ? x.in_doubt === true
       : inDoubt({ injury: x.injury ? { status: x.injury } : null, p_play: x.this_week_p_play, kickoff_utc: x.kickoff_utc });
     const played = r.gone || x.this_week_played === true;     // the build's clock or the viewer's
+    // One line first (owner, 16 Dec): why add · the weeks he plays for me · the bid. What it says isn't said again below.
+    const imp = x.importance, sws = startWeeks(imp, r.gone);
+    const over = ((imp && imp.replaces_now) || []).map(lastOf).slice(0, 2).join(" and ");
+    const bidTxt = goForItHere(x) ? "Go for it" : r.run === "free now" && !(r.bid > 0) ? "Free" : `Bid ${money(r.bid ?? 0)}`;
+    const tldr = `<p class="tldr">${esc([over ? "Over " + over : (imp && IMP_LABEL[imp.class] ? IMP_LABEL[imp.class][0] : ""), sws.length ? "starts W" + sws.join(", W") : "", bidTxt].filter(Boolean).join(" · "))}</p>`;
+    const whyIsMarks = !!(imp && d.why && d.why === imp.why);
     const tiles = [played ? ["–", "Kicked off"] : [n1(wkDoubt && isNum(x.this_week_healthy) ? x.this_week_healthy : x.this_week) + (wkDoubt ? AST : ""), "This week"], [n1(x.ros), "Rest of season/wk"]].concat(r.kdef ? [] : [[n1(x.playoff_avg), "Playoff avg"]].concat(x.pos === "QB" ? [] : [[pct(x.share_l4), "Target share L4"]]));
     return `<details class="row rank" data-pid="${esc(r.id)}"><summary><span class="rk">${i + 1}</span>
         <span class="who"><span class="nm"><span class="n">${esc(r.name)}</span>${x.injury ? chip(esc(x.injury), "warn") : ""}${x.replacement ? chip("Injury fill-in", "warn") : ""}${retChip(x)}${keepChip(x.keeper)}</span>
-          <span class="meta">${esc(r.pos)} ${esc(r.team || "")} · <b style="color:var(--good)">${plus(r.gain)}${r.unit}</b> · ${esc(r.run)}</span></span>
+          <span class="meta">${esc(r.pos)} ${esc(r.team || "")} · <b style="color:var(--good)">${plus(r.gain)}${r.unit}</b> · ${esc(r.run)}</span>${weekStrip(x.importance, r.gone)}</span>
         <span class="addbox"><b>${goForItHere(x) ? "Go for it" : r.run === "free now" && !(r.bid > 0) ? "Free" : money(r.bid ?? 0)}</b><small>${esc(d.label)}</small></span></summary>
       <div class="rowbody">
+        ${tldr}
         <div class="decide"><span class="verdict ${d.cls}">${esc(d.label)}</span>${r.step ? chip(`In your moves #${esc(r.step.order)}`, "acc") : ""}</div>
         ${strip ? `<p class="legend">Opponents · rank vs his position, ${schedKey()}</p>${strip}` : ""}
         <ul class="droplist">${drops.join("") || `<li><span>No drop needed</span><span></span></li>`}</ul>
-        ${d.why ? `<div class="meta">${esc(d.why)}</div>` : ""}
+        ${d.why && !whyIsMarks ? `<div class="meta">${esc(d.why)}</div>` : ""}
         <div class="tiles${tiles.length === 2 ? " t2" : ""}">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
         ${wkDoubt && !played ? `<div class="meta astx">${astWords(isNum(x.this_week_p_play) ? x.this_week_p_play : x.injury, isNum(x.this_week_healthy) ? x.this_week_healthy : null)}</div>` : ""}
-        ${impLine(x.importance, x.bid, !!(x.importance && d.why && d.why === x.importance.why), r.gone)}
+        ${impLine(x.importance, x.bid, false, r.gone)}
         ${keepLine(x.keeper)}
         ${x.bye || (x.playoff_opps || []).length ? `<div class="meta">Bye ${x.bye ? "W" + esc(x.bye) : "taken"}${strip ? "" : ` · playoffs ${(x.playoff_opps || []).map(o => `W${esc(o.week)} ${esc(o.opp ?? "BYE")}`).join(", ")}`}</div>` : ""}
         ${retLine(x)}
@@ -2215,6 +2441,14 @@ const spikeRow = x => `
         ${(() => { const played = hasPlayed(x, x.player_id), fw = played && isNum(x.value_from) && isNum(x.value_from_week); const first = played ? (fw ? `<div class="tile"><b>${n1(x.value_from)}</b><span>From Week ${esc(x.value_from_week)}</span></div>` : "") : `<div class="tile"><b>${n1(x.this_week)}</b><span>This week</span></div>`;
           return `<div class="tiles ${first ? "t3" : "t2"}">${first}`; })()}<div class="tile"><b>${n1(x.ros)}</b><span>Rest of season/wk</span></div>
           <div class="tile"><b>${x.availability && x.availability.status === "free_agent" && !koGone(x.availability.kickoff_utc) ? "Free" : esc(runShort((x.availability || {}).clears_sast || (koGone((x.availability || {}).kickoff_utc) ? "next run" : "–")))}</b><span>Claimable</span></div></div></div></details>`;
+// Good stashes (waivers.good_stashes, scripts/good_stash.py; owner, 16 Dec 2026): free agents who'd start if the
+// lead ahead of them sits. Display only, at most 5; the "if he sits" number is partly a judgment cut (BACKLOG §3).
+function goodStashCard(w) {
+  const R = (w.good_stashes || []).filter(Boolean).slice(0, 5);
+  if (!R.length) return "";
+  note("Good stashes", "Free agents who are the direct backup to a lead with a big share. The number is what he'd be worth a week if that lead sits; nobody's projection moves.");
+  return fold("Good stashes", `${R.length} next man up`, `<div class="list">${R.map(r => `<div class="row"><div class="info"><div class="name">${esc(r.name)} <span class="meta">${esc(r.pos)} ${esc(r.team)}</span></div><div class="meta">${esc(r.reason || `Behind ${r.behind}`)}</div></div><b class="num">${n1(r.if_starter)}</b></div>`).join("")}</div>`);
+}
 // Keeper stashes (waivers.keeper_stash, keepers.stash_list; owner, 7 Dec 2026): free agents worth adding
 // now to keep next season at the round they'd cost, each with the drop it takes. At most 5 rows.
 function stashCard(w) {
@@ -2409,7 +2643,7 @@ function renderWaivers(w, b) {
   // My starters in doubt, one line at the end of Waivers (waivers.questionable_line; owner, 11 Dec 2026):
   // a starter in doubt is no waiver need, so this line, not a row, speaks to him.
   const ql = w.questionable_line ? `<p class="meta" id="questionable">${esc(w.questionable_line)}${w.questionable_add && w.questionable_add.ret_note ? ` ${esc(w.questionable_add.name || "That add")}'s recent points lean on return yards.` : ""}</p>` : "";
-  el.innerHTML = addsCard(w) + moves + spikesCard(w) + stashCard(w) + second + demoted + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + drops + league + sched + ql;
+  el.innerHTML = addsCard(w) + moves + spikesCard(w) + goodStashCard(w) + stashCard(w) + second + demoted + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + drops + league + sched + ql;
 }
 
 // ---- Wrap --------------------------------------------------------------
@@ -2912,7 +3146,7 @@ function renderAbout(b) {
   if ((T.rules || []).length) note("Trades", "<ul>" + T.rules.map(r => `<li>${esc(r)}</li>`).join("") + "</ul>");
   if ((T.notes || []).length) note("Trades", (T.notes || []).map(esc).join(" "));
   if (T.engine) note("Trades", `Suggested trades are fair: both sides' gains (rest of season plus keeper value, in points over replacement) within the "even" band, so a close one may lean to you. Each would plausibly be accepted: the other team loses no more than ${esc(T.engine.tol_min)} points or ${Math.round((T.engine.tol_pct || 0) * 100)}% of what it gives, by its own needs and playoff odds.`);
-  const order = ["Lineup", "Matchup odds", "QB vs defense", "Defense", "Kickers", "Waivers", "Go for it", "Players to gamble on", "Keeper stashes", "Future weeks", "Wrap", "League odds", "Keepers", "Trades"];
+  const order = ["Lineup", "Matchup odds", "QB vs defense", "Defense", "Kickers", "Waivers", "Go for it", "Players to gamble on", "Good stashes", "Keeper stashes", "Future weeks", "Wrap", "League odds", "Keepers", "Trades"];
   const topics = Object.keys(NOTES).sort((a, c) => (order.indexOf(a) + 99) % 99 - (order.indexOf(c) + 99) % 99);
   const notes = topics.map(t => `<details class="card fold about"><summary><h2>${esc(t)}</h2><span class="fsum"></span></summary><div class="fbody">${[...new Set(NOTES[t])].map(h => `<p>${h}</p>`).join("")}</div></details>`).join("");
   const src = Object.entries(b.sources || {}).map(([k, v]) => `<li>${esc(k)}: fetched ${when(v.fetched_at)}${v.source_updated_at ? `, published ${when(v.source_updated_at)}` : ""}</li>`).join("");
@@ -3057,7 +3291,7 @@ function ssHalf(side, r, win, max, plan) {
   const big = hasNum ? `<div class="ss-pts">${n1(r.v)}</div>` : `<div class="meta">${esc(ssWhy(r))}</div>`;
   const bar = hasNum ? spanMini(r.r, max) : "";
   return `<div class="ss-half filled${win ? " win" : ""}" data-side="${side}" data-id="${esc(r.id)}"${win === null ? "" : ` data-verdict="${win ? "start" : "sit"}"`} style="--n:${n}">
-    <div class="ss-head"><div class="ss-name">${esc(r.n)}</div><div class="meta">${esc(r.t || "–")} | ${esc(r.p || "")}</div><div class="meta">${esc(opp)}${game ? (opp ? " · " : "") + game : ""}</div></div>
+    <div class="ss-head">${photo(r.id, r.p, r.t, r.n, 40)}<div class="ss-name">${esc(r.n)}</div><div class="meta">${esc(r.t || "–")} | ${esc(r.p || "")}</div><div class="meta">${esc(opp)}${game ? (opp ? " · " : "") + game : ""}</div></div>
     <div class="ss-top">${big}${bar}${chance}${scored}${wp}${tag}</div>${rows}
     <button type="button" class="ss-pick ss-chg" data-pick="${side}" aria-label="Change player ${num}">Change</button></div>`;
 }
