@@ -59,6 +59,7 @@ RECIPE = {"this": "this_week", "next": "later", "neutral": "later"}
 LEAN_KINDS = ("this", "next")            # the line lean: a real game's implied total (never the neutral game)
 QB_LEAN_KINDS = ("this",)                # the QB-change lean (blend_model.QB_LEAN_POS): this week's row, as scored
 TRIG_KINDS = ("this",)                   # triggered recency (blend_model.TRIGGER_RECENT_POS): this week's row only
+RAIN_KINDS = ("this",)                   # the rain layer (blend_model.RAIN_LAYER_POS, off): this week's row only
 # The rank member's freshness gate is own_model's one rule (rank_fresh: RB and WR only on a weekly scrape at most
 # own_model.RANK_FRESH_DAYS days before the game's date; TE always), the same the Base's own rank model follows
 # (owner, 6 Dec 2026 for RB; WR with its member, reports/wr_rank_member_build.md). No second copy here.
@@ -292,8 +293,13 @@ def finish(model, mem, cm, x, kind) -> dict | None:
     if not _finite(mean):
         mean = med
     raw = top["median_raw"] if _finite(top.get("median_raw")) else med
-    return {"median": med, "mean": mean, "recipe": f"{top['series']}+s", "median_raw": raw, "lean": o["lean"],
-            "trig": o.get("trig")}       # triggered recency's factor on the leaned number (None: none), ledger
+    out = {"median": med, "mean": mean, "recipe": f"{top['series']}+s", "median_raw": raw, "lean": o["lean"],
+           "trig": o.get("trig")}       # triggered recency's factor on the leaned number (None: none), ledger
+    if kind in RAIN_KINDS and BM.RAIN_LAYER_POS:      # off: nothing below runs (reports/research_rain.md)
+        m2, mean2, f = BM.rain_layer(med, mean, x, getattr(model, "pos", None))
+        if f != 1.0:
+            out.update(median=m2, mean=mean2, rain_layer=round(f, 4))
+    return out
 
 
 # ---------------------------------------------------------------------------------------------- rows

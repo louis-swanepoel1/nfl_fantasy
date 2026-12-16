@@ -225,7 +225,9 @@ class Stashes(unittest.TestCase):
         sh = {"T9": {"W1": (0.3, 0.0)}}
         self.assertEqual(S.backup(lead, [lead, a, b], sh, {})["id"], "W3")          # targets, not carries
         b["usage"] = {"car": 0, "tgt": 4, "snap": 0.6}
-        self.assertEqual(S.backup(lead, [lead, a, b], sh, {})["id"], "W3")          # then snap share
+        self.assertEqual(S.backup(lead, [lead, a, b], sh, {})["id"], "W2")          # level targets: the chart stays
+        del a["dc_order"]
+        self.assertEqual(S.backup(lead, [lead, a, b], sh, {})["id"], "W3")          # no chart man: snap share
 
     def test_ruled_out_or_key_role_teammates_are_skipped(self):
         players, shares, vals = self.league(1)
@@ -264,6 +266,157 @@ class Stashes(unittest.TestCase):
         players, shares, vals = self.league(1)
         rows = S.find(players, shares, vals, COUNTS, set(), MISS, sits={("B0", "L0"): 16.4})
         self.assertEqual(rows[0]["if_starter"], 16.4)
+        # the floor at his own number and the starter cut still apply to the sits value
+        vals["B0"] = {"value": 17.0, "healthy": 17.0, "p_play": 1.0}
+        rows = S.find(players, shares, vals, COUNTS, set(), MISS, sits={("B0", "L0"): 16.4})
+        self.assertEqual(rows[0]["if_starter"], 17.0)
+        players, shares, vals = self.league(1)
+        self.assertEqual(S.find(players, shares, vals, COUNTS, set(), MISS, sits={("B0", "L0"): 3.0}), [])
+
+    def test_sits_used_when_present_else_the_07_fallback(self):
+        """Break: ignore sits (always 0.7 x lead) and B0 reads 17.5 not 19.0; break the fallback and B1 goes."""
+        players, shares, vals = self.league(2)
+        rows = {r["id"]: r["if_starter"] for r in S.find(players, shares, vals, COUNTS, set(), MISS,
+                                                         sits={("B0", "L0"): 19.0})}
+        self.assertEqual(rows, {"B0": 19.0, "B1": round(0.7 * 26.0, 1)})
+
+
+class DepthFix(unittest.TestCase):
+    """Owner, 16 Dec 2026: usage overrides Sleeper's depth chart only on a clear margin (2x and 6+ more)."""
+    def setUp(self):
+        self.players, self.shares, self.vals = Stashes().league(1)
+        self.by = {p["id"]: p for p in self.players}
+
+    def pick(self, b0, c0, players=None):
+        self.by["B0"]["usage"] = {"car": b0, "tgt": 0, "snap": 0.2}
+        self.by["C0"]["usage"] = {"car": c0, "tgt": 0, "snap": 0.3}
+        return S.backup(self.by["L0"], players or self.players, self.shares, self.vals)["id"]
+
+    def test_thin_usage_keeps_the_depth_chart(self):
+        """Break: drop the margin (pick by usage alone) and the 5-to-3 back is named; this fails."""
+        self.assertEqual(self.pick(3, 5), "B0")
+        self.assertEqual(self.pick(6, 11), "B0")      # +5: under the 6-touch margin
+        self.assertEqual(self.pick(7, 13), "B0")      # +6 but under 2x
+        self.assertEqual(self.pick(0, 5), "B0")       # 5 from nothing: under the margin
+
+    def test_clear_usage_overrides(self):
+        self.assertEqual(self.pick(6, 12), "C0")      # exactly 2x and +6
+        self.assertEqual(self.pick(0, 6), "C0")
+        self.assertEqual(self.pick(10, 30), "C0")
+        self.assertTrue(S.clearly_more("WR", {"tgt": 12}, {"tgt": 6}))
+        self.assertFalse(S.clearly_more("WR", {"tgt": 12, "car": 20}, {"tgt": 7}))   # WR/TE count targets only
+
+    def test_deterministic_over_input_order(self):
+        for b0, c0 in ((3, 5), (6, 12)):
+            self.assertEqual(self.pick(b0, c0), self.pick(b0, c0, list(reversed(self.players))))
+
+
+class StashSits(unittest.TestCase):
+    """'If he sits' from with / without for every lead whose backup is a free agent (owner, 16 Dec 2026)."""
+    def league(self, n=3):
+        players, shares, vals = Stashes().league(n)
+        for p in players:
+            p["gsis"] = "g" + p["id"]
+        return players, shares, vals
+
+    def test_pairs_free_agent_backups_skip_done_and_cap(self):
+        players, shares, vals = self.league(3)
+        pairs = S.sits_pairs(players, shares, vals, {"B1"}, have={("B0", "L0")})
+        self.assertEqual([(lead["id"], c["id"]) for lead, c in pairs], [("L2", "B2")])   # B1 rostered, B0 done
+        pairs = S.sits_pairs(players, shares, vals, set(), cap=2)
+        self.assertEqual([lead["id"] for lead, _ in pairs], ["L2", "L1"])               # biggest lead first
+        self.assertEqual(pairs, S.sits_pairs(list(reversed(players)), shares, vals, set(), cap=2))
+
+    def test_run_sits_one_lead_a_team_a_round_and_forces_out(self):
+        players, shares, vals = self.league(2)
+        lead2 = P("M0", "WR", "T0", "LWR", 1)
+        w2 = P("N0", "WR", "T0", "LWR", 2)
+        lead2["gsis"], w2["gsis"] = "gM0", "gN0"
+        by = {p["id"]: p for p in players}
+        pairs = [(by["L0"], by["B0"]), (lead2, w2), (by["L1"], by["B1"])]
+        calls = []
+
+        def run(force, only):
+            calls.append((dict(force), set(only)))
+            return {sid: {"healthy": 15.0 + len(calls), "value": 1.0} for sid in only}
+        got = S.run_sits(run, pairs)
+        self.assertEqual(calls, [({"gL0": "Out", "gL1": "Out"}, {"B0", "B1"}), ({"gM0": "Out"}, {"N0"})])
+        self.assertEqual(got, {("B0", "L0"): 16.0, ("B1", "L1"): 16.0, ("N0", "M0"): 17.0})
+        self.assertEqual(S.run_sits(lambda f, o: {}, pairs), {})                      # nothing back: fallback
+        # the whole team runs with the backup (live check, 16 Dec 2026: a backup run alone read 33.3 behind a
+        # 19-point lead; with his team 8.8). Break: drop team_ids and this fails.
+        calls.clear()
+        S.run_sits(run, pairs[:1], {"T0": {"L0", "B0", "C0", "Q0"}, "T1": {"L1"}})
+        self.assertEqual(calls, [({"gL0": "Out"}, {"L0", "B0", "C0", "Q0"})])
+
+    def test_team_news_build_reuses_the_full_builds_pass(self):
+        """FAST_BUILD=1 reads the pass the last full build saved for the week; none saved: {} (0.7 fallback).
+        Break: drop the read and a team-news build reruns the 46 s pass (or returns nothing)."""
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        import waivers as W
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "stash_sits_2026_15.json"
+            W.write_stash_sits(path, {("B0", "L0"): 12.5, ("B1", "L1"): 9.0})
+            self.assertEqual(W.read_stash_sits(path), {("B0", "L0"): 12.5, ("B1", "L1"): 9.0})
+            self.assertEqual(W.read_stash_sits(Path(d) / "missing.json"), {})
+            with mock.patch.dict(os.environ, {"FAST_BUILD": "1"}), \
+                    mock.patch.object(W, "stash_sits_cache", lambda s, w: path), \
+                    mock.patch("good_stash.run_sits", side_effect=AssertionError("pass rerun")):
+                players, shares, vals = self.league(2)
+                inp = mock.Mock(matrix=object(), week=15, season=2026, sleeper_players={}, warnings=[])
+                ctx = mock.Mock()
+                with mock.patch("model.shared", lambda c, k, f: f()):
+                    got = W.stash_sits(ctx, inp, players, shares, vals, set(), set())
+            self.assertEqual(got, {("B0", "L0"): 12.5, ("B1", "L1"): 9.0})
+
+    def test_stash_sits_never_moves_anyones_number(self):
+        """A side path: the build's values and ctx.matrix_values are byte-identical after it runs."""
+        import copy
+        import json
+        players, shares, vals = self.league(2)
+        ctx = SimpleNamespace(matrix_values=vals)
+        inp = SimpleNamespace(matrix=object(), season=2026, week=15, sleeper_players={}, warnings=[])
+        before = json.dumps(copy.deepcopy(vals), sort_keys=True)
+
+        inp.sleeper_players = {"B0": {"team": "T0", "position": "RB"}, "Q0": {"team": "T0", "position": "QB"},
+                               "K0": {"team": "T0", "position": "K"}}
+        seen = []
+
+        def fake_live(U, season, week, sps, only=None, force=None):
+            seen.append(set(only))
+            out = {sid: dict(vals.get(sid) or {}) for sid in only}
+            for v in out.values():
+                v["healthy"] = 14.0
+            return out, {}
+        with mock.patch("matrix.live", side_effect=fake_live):
+            got = waivers.stash_sits(ctx, inp, players, shares, vals, set(), frozenset())
+            again = waivers.stash_sits(ctx, inp, players, shares, vals, set(), frozenset())
+        self.assertEqual(got, {("B0", "L0"): 14.0, ("B1", "L1"): 14.0})
+        self.assertIs(got, again)                                                       # once a build
+        self.assertEqual(len(seen), 1)
+        self.assertTrue({"B0", "Q0"} <= seen[0] and "K0" not in seen[0])               # his team's QB/RB/WR/TE
+        self.assertEqual(json.dumps(vals, sort_keys=True), before)
+        self.assertIs(ctx.matrix_values, vals)
+        with mock.patch("matrix.live", side_effect=RuntimeError("boom")):
+            self.assertEqual(waivers.stash_sits(SimpleNamespace(), inp, players, shares, vals, set(), frozenset()), {})
+        self.assertTrue(inp.warnings)
+        self.assertEqual(waivers.stash_sits(ctx, SimpleNamespace(matrix=None), players, shares, vals, set(), ()), {})
+
+    def test_every_board_shares_one_pass(self):
+        """The forced-Out pairs read the league's rosters, never the board team's own recent drops (owned), so
+        all 12 boards build the same pairs and share one pass (review 16 Dec 2026). Break: pass `owned` and the
+        second board's rostered set differs."""
+        seen = []
+        ctx = SimpleNamespace(cur=SimpleNamespace(gsis_for=lambda sp: None), matrix_values={}, __dict__={})
+        inp = SimpleNamespace(week=15, sleeper_players={}, league={"roster_positions": ["RB"]},
+                              waiver={"rosters": [{"players": ["A"], "reserve": ["R"]}, {"players": ["B"]}]})
+        with mock.patch.object(waivers, "stash_sits", side_effect=lambda *a: seen.append(set(a[5])) or {}):
+            waivers.good_stashes(ctx, inp, {"A", "R", "B"}, 2)
+            waivers.good_stashes(ctx, inp, {"A", "R", "B", "DROPPED"}, 2)      # this board dropped a player
+        self.assertEqual(seen, [{"A", "R", "B"}, {"A", "R", "B"}])
 
 
 if __name__ == "__main__":
