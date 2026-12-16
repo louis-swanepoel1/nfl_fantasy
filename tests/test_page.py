@@ -1307,8 +1307,21 @@ class Page(unittest.TestCase):
         def cut(L):
             L["frozen"], L["over"] = True, False
         self.render(self.live_wrap_board(mutate=cut), "wrap frozen, cut short", {
-            "text": {"#wrap .wv-lede": ["Week 13 is over", "Scores as of", "before the last game ended"]},
-            "notext": {"#wrap .wv-lede": ["still live", "final", "As good as won", "Week 13: won", "now 99.9%"]}})
+            "text": {"#wrap .wv-lede": ["Week 13 is over", "Final scores aren't in yet; they land after the next build."]},
+            "notext": {"#wrap .wv-lede": ["Scores as of", "still live", "final", "As good as won", "Week 13: won", "now 99.9%"]}})
+
+    def test_wrap_frozen_read_before_the_last_games_final(self):
+        """Owner, 16 Dec 2026: "It can't still say data as of before last game ended." A kept block whose scores were
+        read before the last game's final (live.final_in false) never reads as the result, even when every one of our
+        players had finished; once a build after the final has them (final_in true) it reads normally."""
+        b = self.frozen_wrap_board()
+        b["wrap"]["live"]["final_in"] = False
+        self.render(b, "wrap frozen, finals not in", {
+            "text": {"#wrap .wv-lede": ["Week 13 is over", "Final scores aren't in yet"]},
+            "notext": {"#wrap .wv-lede": ["Week 13: won", "Scores as of"]}})
+        b["wrap"]["live"]["final_in"] = True
+        self.render(b, "wrap frozen, finals in", {"text": {"#wrap .wv-lede": ["Week 13: won"]},
+                                                  "notext": {"#wrap .wv-lede": ["Final scores aren't in yet", "Scores as of"]}})
 
     def test_wrap_live_read_after_a_kickoff_it_had_to_come(self):
         """A board built before Monday night's kickoff and read after it (other teams' boards are rebuilt at 04:10 only):
