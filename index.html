@@ -2323,6 +2323,16 @@ function weekStrip(imp, gone) {
   for (let k = first; k <= 17; k++) cells.push(`<i class="${on.has(k) ? "on" : ""}" title="W${k}${on.has(k) ? " · starts for you" : ""}"></i>`);
   return cells.length ? `<span class="wkstrip" role="img" aria-label="${on.size ? "Starts for you W" + [...on].join(", W") : "Starts for you in no week"}">${cells.join("")}</span>` : "";
 }
+// Block moves (scripts/block_value.py; owner, 17 Dec 2026): a free agent I'd not start whom this week's opponent
+// would, claimed to keep him away; after every real add, with its bid and drop. Gone once his game kicks off.
+function blockBand(w) {
+  const B = (w.blocks || []).filter(x => x && x.name && x.mark && !koGone(x.kickoff_utc));
+  if (!B.length) return "";
+  note("Block", "Block: a free agent you wouldn't start whom this week's opponent would, by enough that he'd likely claim him before his game. Claiming him keeps those points off the other side; it is listed only when that is worth 0.5 points or more after what your drop costs you. A player you dropped this week comes back only this way.");
+  const row = x => `<div class="row blockrow" data-pid="${esc(x.player_id)}"><span class="who"><span class="nm"><span class="n">${esc(x.name)}</span> ${posTag(x.pos)}${chip("Block", "good")}</span>
+      <span class="meta">${esc(x.mark)}. Bid ${money(x.bid)}, drop ${esc(lastOf(x.drop && x.drop.name || ""))}.</span></span></div>`;
+  return `<div class="blocks" id="blocks"><h3>Block moves</h3>${B.map(row).join("")}</div>`;
+}
 function goForItBand(w) {
   const G = (w.go_for_it || []).filter(x => x && x.name);
   if (!G.length) return "";
@@ -2400,7 +2410,7 @@ function addsCard(w) {
     const whyIsMarks = !!(imp && d.why && d.why === imp.why);
     const tiles = [played ? ["–", "Kicked off"] : [n1(wkDoubt && isNum(x.this_week_healthy) ? x.this_week_healthy : x.this_week) + (wkDoubt ? AST : ""), "This week"], [n1(x.ros), "Rest of season/wk"]].concat(r.kdef ? [] : [[n1(x.playoff_avg), "Playoff avg"]].concat(x.pos === "QB" ? [] : [[pct(x.share_l4), "Target share L4"]]));
     return `<details class="row rank" data-pid="${esc(r.id)}"><summary><span class="rk">${i + 1}</span>
-        <span class="who"><span class="nm"><span class="n">${esc(r.name)}</span>${x.injury ? chip(esc(x.injury), "warn") : ""}${x.replacement ? chip("Injury fill-in", "warn") : ""}${retChip(x)}${keepChip(x.keeper)}</span>
+        <span class="who"><span class="nm"><span class="n">${esc(r.name)}</span>${x.injury ? chip(esc(x.injury), "warn") : ""}${x.replacement ? chip("Injury fill-in", "warn") : ""}${retChip(x)}${keepChip(x.keeper)}${x.block_mark ? chip("Block", "good") : ""}</span>
           <span class="meta">${esc(r.pos)} ${esc(r.team || "")} · <b style="color:var(--good)">${plus(r.gain)}${r.unit}</b> · ${esc(r.run)}</span>${weekStrip(x.importance, r.gone)}</span>
         <span class="addbox"><b>${goForItHere(x) ? "Go for it" : r.run === "free now" && !(r.bid > 0) ? "Free" : money(r.bid ?? 0)}</b><small>${esc(d.label)}</small></span></summary>
       <div class="rowbody">
@@ -2422,7 +2432,7 @@ function addsCard(w) {
   const top = ordered.slice(0, nTop), rest = ordered.slice(nTop);
   const body = top.map(rowHtml).join("") + (rest.length ? `<details class="plain" style="padding:0 var(--s4)"><summary>${rest.length} more${live.length ? " (not worth a claim now)" : ""}</summary></details><div class="more-adds">${rest.map((r, i) => rowHtml(r, i + nTop)).join("")}</div>` : "");
   return `<section class="card" id="adds"><div class="ch"><h2>Best adds</h2><span class="meta">FAAB ${money(w.faab_left)}${w.budget ? ` of ${money(w.budget)}` : ""}</span></div>
-    ${goForItBand(w)}${rows.length ? `<div class="list">${body}</div>` : `<p class="empty">No free agent beats your roster by enough this week.</p>`}</section>`;
+    ${goForItBand(w)}${rows.length ? `<div class="list">${body}</div>` : `<p class="empty">No free agent beats your roster by enough this week.</p>`}${blockBand(w)}</section>`;
 }
 
 // The New play caller note on a gamble row goes once his team's game has kicked off (by the clock, as the alert).

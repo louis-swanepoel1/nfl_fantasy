@@ -840,3 +840,6 @@ The old line, in full:
 
 ### Replaced 17 Dec 2026: Bids (one bid, the price its words show; bye weeks have no now)
    - **Bids** follow worth to my lineup (`bid_value.LABELS`), capped at my FAAB. Keeper value only as what he adds to my best two, × 0.5, ≤ 25% of FAAB (`bid_value.FUTURE_DISCOUNT`, `FUTURE_CAP`). This week's gain is the planner's lineup worth after less before (`waivers.WeekMoves`, `model.week_planner`). The plan's QB/RB/WR/TE step is the row worth most (`waivers.plan_top`); a bench-depth step bids $1, after the K/DEF moves. "Future" needs a sign (`bid_value.future_sign`). The drop list's "starter" is the board's lineup (`waivers.board_lineup`). Suggestions never contradict the plan. Importance: full sims for ≤ 20 rows (+ shown and claimed), else 50 draws (`waivers.IMPORTANCE_ROWS`, `QUICK_SIMS`, `quick: True`).
+
+### Replaced 17 Dec 2026: No flip-flopping (block moves)
+   - **No flip-flopping:** never re-suggest a player I dropped this week (`waivers.recent_drops`).
