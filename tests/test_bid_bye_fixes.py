@@ -21,10 +21,22 @@ MARKS = re.compile(r"worth \$(\d+) · market \$(\d+) · bid \$(\d+)")
 
 
 class BidMatchesItsWords(unittest.TestCase):
-    def test_worth_19_market_2_bids_2(self):
-        sug, verdict, why = bid_value.suggest_bid(1.9, {"likely": 2, "p75": 3, "p90": 4}, 9, "starter now")
+    def test_worth_2_market_2_bids_2(self):
+        sug, verdict, why = bid_value.suggest_bid(2.0, {"likely": 2, "p75": 3, "p90": 4}, 9, "starter now")
         self.assertEqual(sug, 2, why)
         self.assertIn("worth $2 · market $2 · bid $2", why)
+
+    def test_worth_19_never_bids_above_worth(self):
+        # Leftover (owner, 17 Dec 2026): half-up rounding bid $2 on a $1.90 worth, above my value.
+        sug, verdict, why = bid_value.suggest_bid(1.9, {"likely": 2, "p75": 3, "p90": 4}, 9, "starter now")
+        self.assertEqual(sug, 1, why)
+        self.assertIn("worth $1 · market $2 · bid $1", why)
+
+    def test_worth_150_bids_1_not_2(self):
+        sug, _, why = bid_value.suggest_bid(1.5, {"likely": 1, "p75": 1, "p90": 2}, 9, "starter now")
+        self.assertEqual(sug, 1, why)
+        self.assertIn("worth $1", why)
+        self.assertEqual(bid_value.dollars(1.9999999999), 2)   # float noise keeps a whole dollar
 
     def test_faab_1_bids_1_and_says_worth_1(self):
         sug, _, why = bid_value.suggest_bid(1.9, {"likely": 2, "p75": 3, "p90": 4}, 1, "starter now")
@@ -45,6 +57,7 @@ class BidMatchesItsWords(unittest.TestCase):
                         self.assertEqual(bid, sug, why)
                         self.assertLessEqual(sug, faab, why)
                         self.assertLessEqual(sug, worth, why)
+                        self.assertLessEqual(sug, v, why)          # never above the worth itself
                         if worth >= market:
                             self.assertGreaterEqual(sug, market, why)
 
@@ -175,6 +188,33 @@ class OneBidPerSwitch(unittest.TestCase):
         self.assertEqual(p["steps"][0]["gain_week"], 0.0)
         p = waivers.claim_plan(_kd(), "DEF", MARKET, 9, [], set(), [], "Wed", faab=9)
         self.assertEqual(p["steps"][0]["gain_week"], 2.5)
+
+
+class SwitchSkippedBidIsNoClaim(unittest.TestCase):
+    """Leftover (owner, 17 Dec 2026): with no FAAB left the switch bid $1 through max(1, ...)."""
+
+    def test_no_faab_left_is_no_claim(self):
+        p = waivers.claim_plan(_kd(value=9.6, suggested=4), "DEF", MARKET, 0, [], set(), [], "Wed", faab=100)
+        self.assertFalse([s for s in (p or {}).get("steps", []) if s["kind"] == "claim"], p)
+        self.assertTrue(any("not claimed" in x for x in p["skipped"]), p)
+
+    def test_under_the_league_minimum_is_no_claim(self):
+        tm = {"min_bid": 5}
+        p = waivers.claim_plan(_kd(value=9.6, suggested=4), "DEF", MARKET, 3, [], set(), [], "Wed", faab=100, tm=tm)
+        self.assertFalse([s for s in (p or {}).get("steps", []) if s["kind"] == "claim"], p)
+        p = waivers.claim_plan(_kd(value=9.6, suggested=4), "DEF", MARKET, 9, [], set(), [], "Wed", faab=100, tm=tm)
+        self.assertEqual(p["steps"][0]["bid"], 5)      # the league's minimum, never under it
+
+    def test_free_agent_switch_needs_no_faab(self):
+        kd = _kd(value=9.6, suggested=4)
+        kd["pivot"][0]["availability"] = {"status": "free_agent"}
+        p = waivers.claim_plan(kd, "DEF", MARKET, 0, [], set(), [], "Wed", faab=100)
+        self.assertEqual(p["steps"][0]["kind"], "now")
+
+    def test_timing_reads_the_live_minimum(self):
+        now = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+        self.assertEqual(waivers.timing([], {"waiver_bid_min": 2}, now)["min_bid"], 2.0)
+        self.assertEqual(waivers.timing([], {}, now)["min_bid"], 0.0)
 
 
 class RegularSeasonUnchanged(unittest.TestCase):

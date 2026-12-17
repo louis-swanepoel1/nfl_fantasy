@@ -149,6 +149,7 @@ def timing(tx: list[dict], settings: dict, now: datetime) -> dict:
         # Daily waivers (Sleeper setting): nobody is ever a free agent; every add is a
         # claim processed at the next daily run.
         "daily": bool(settings.get("daily_waivers")),
+        "min_bid": float(settings.get("waiver_bid_min") or 0),   # Sleeper's live minimum bid ($0 here)
         "runs_utc": [iso(r) for r in upcoming], "runs_sast": [sast(r) for r in upcoming],
         "last_run_utc": iso(last_run), "next_run_utc": iso(nxt), "next_run_sast": nxt and sast(nxt),
         "next_main_run_utc": iso(main), "next_main_run_sast": main and sast(main),
@@ -1982,7 +1983,15 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
         want = (cont.get("max") or cont.get("p75") or 2 * uncont) + 1
         share_cap = PIVOT_SHARE_CAP * (faab if faab is not None else my_left)
         rule = piv_imp.get("suggested") if piv_imp and piv_imp.get("suggested") is not None else None
-        bid = int(max(1, min(want if rule is None else rule, share_cap, left)))
+        # A skipped bid is no claim (rule 8; owner, 17 Dec 2026): the bid rule skips under $1 of FAAB
+        # left (worth under $1 · no claim) and FAAB under the league's live minimum bid can't claim.
+        min_bid = float((tm or {}).get("min_bid") or 0)
+        if pivot["availability"]["status"] != "free_agent" and left < max(1.0, min_bid):
+            skipped.append(f"Switch to {pivot['name']} not claimed: ${max(left, 0)} of FAAB left · no claim")
+            refused.append(pivot["player_id"])
+            pivot = None
+    if pivot:
+        bid = int(max(1, math.ceil(min_bid), min(want if rule is None else rule, share_cap, left)))
         worth = bid_value.dollars(piv_imp["value_dollars"]) if piv_imp else None
         if rule is None:
             bid_why = (f"The bid beats every contested {pos} claim this season (those went for "
