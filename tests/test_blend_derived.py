@@ -410,22 +410,24 @@ class NeutralGame(unittest.TestCase):
     (the training fill, an average game); this week's and next week's rows keep theirs."""
 
     def test_derived_value_on_a_neutral_row(self):
-        r = {"a_rep_qd": 1.0, "om_xpts_cq": 9.5, "wind": 20.0, "qb_good_delta": 0.2, "q_swap": 1.0}
+        r = {"a_rep_qd": 1.0, "om_xpts_cq": 9.5, "wind": 20.0, "qb_good_delta": 0.2, "q_swap": 1.0, "om_yrs": 7.0}
         for n in BM.DERIVED_X["WR"]:
             self.assertIsNotNone(BM.derived_value(r, "WR", n), n)
+            if n in BM.DERIVED_STEADY:        # not this week's event: a later week keeps it (class Veteran)
+                continue
             self.assertIsNone(BM.derived_value(dict(r, **{BM.NEUTRAL_GAME: True}), "WR", n), n)
 
     def test_fs_live_neutral_marks_the_row(self):
         import features_store as FS
         import fs_live as L
         row = {"pos": "WR", "home": 1, "opp": "BBB", "game_id": "g", "a_rep_qd": 1.0, "om_xpts_cq": 9.5,
-               "wind": 20.0, "q_swap": 1.0, "qb_good_delta": 0.2}
+               "wind": 20.0, "q_swap": 1.0, "qb_good_delta": 0.2, "om_yrs": 7.0}
         n = L.neutral(row, {}, reg=FS.Registry())
         self.assertIs(n[BM.NEUTRAL_GAME], True)
         self.assertNotIn(BM.NEUTRAL_GAME, row)                       # the joined row itself is untouched
         self.assertEqual((n["a_rep_qd"], n["wind"]), (1.0, 20.0))    # the flat columns are kept (decision 8)
         for nm in BM.DERIVED_X["WR"]:
-            self.assertIsNone(BM.derived_value(n, "WR", nm))
+            self.assertEqual(BM.derived_value(n, "WR", nm) is None, nm not in BM.DERIVED_STEADY, nm)
             self.assertIsNotNone(BM.derived_value(row, "WR", nm))
 
     def test_scorer_takes_the_fill_on_a_neutral_row(self):
@@ -563,14 +565,40 @@ class QBLean(unittest.TestCase):
 
 
 EXPECTED = {"WR": {"qd_x": ("a_rep_qd", "om_xpts_cq", None), "qbd_x": ("qb_good_delta", "om_xpts_cq", None),
-                   "qsw_x": ("q_swap", "om_xpts_cq", None), "w15_x": ("wind", "om_xpts_cq", 15.0)},
+                   "qsw_x": ("q_swap", "om_xpts_cq", None), "w15_x": ("wind", "om_xpts_cq", 15.0),
+                   "vet_x": ("om_yrs", "om_xpts_cq", 6.0)},
             "TE": {"qd_x": ("a_rep_qd", "om_xpts_q", None), "w15_x": ("wind", "om_xpts_q", 15.0)},
             "RB": {"rqdc_x": ("a_rep_qd", "om_xcar_cq", None), "rqdt_x": ("a_rep_qd", "om_xtgt_cq", None),
                    "rqbdc_x": ("qb_good_delta", "om_xcar_cq", None), "rqbdt_x": ("qb_good_delta", "om_xtgt_cq", None),
                    "rqswt_x": ("q_swap", "om_xtgt_cq", None), "rw15i_x": ("wind", "implied", 15.0)}}
-PENALTY = {"WR": {"qd_x": 0.01, "p_fantasy_points_ppr_ps": 0.01, "p_fantasy_points_ppr_c": 0.01,
+PENALTY = {"WR": {"qd_x": 0.01, "vet_x": 0.01, "p_fantasy_points_ppr_ps": 0.01, "p_fantasy_points_ppr_c": 0.01,
                   "p_ep_rec_eff_c": 0.01, "p_ep_tgt_share_c": 0.01, "p_ep_tgt_share_ps": 0.01, "om_pick": 0.01},
            "TE": {"qd_x": 0.01, "w15_x": 0.01}, "RB": {"rw15i_x": 0.01}}
+
+
+class Veteran(unittest.TestCase):
+    """WR's veteran input (reports/wr_fix.md): six or more seasons in the league x his level. Not an event."""
+
+    def test_value(self):
+        row = {"om_yrs": 6.0, "om_xpts_cq": 9.5}
+        self.assertAlmostEqual(BM.derived_value(row, "WR", "vet_x"), 9.5, places=5)
+        self.assertEqual(BM.derived_value(dict(row, om_yrs=5.0), "WR", "vet_x"), 0.0)
+        self.assertIsNone(BM.derived_value({"om_xpts_cq": 9.5}, "WR", "vet_x"))
+        self.assertEqual((BM.VET_X, BM.VET_YEARS), ("vet_x", 6.0))
+
+    def test_a_neutral_later_week_keeps_it(self):
+        row = {"om_yrs": 8.0, "om_xpts_cq": 7.0, BM.NEUTRAL_GAME: True}
+        self.assertAlmostEqual(BM.derived_value(row, "WR", "vet_x"), 7.0, places=5)
+        self.assertEqual(BM.DERIVED_STEADY, frozenset({"vet_x"}))
+        self.assertIsNone(BM.derived_value(dict(row, a_rep_qd=1.0), "WR", "qd_x"))     # an event still doesn't
+
+    def test_it_is_not_an_event_and_is_wr_only(self):
+        self.assertNotIn("vet_x", BM.event_inputs("WR"))
+        self.assertIn("om_yrs", BM.DERIVED_QUANTITY)
+        self.assertIn("vet_x", BM.INPUT_EXTRA["WR"])
+        self.assertNotIn("vet_x", BM.DERIVED_X["TE"])
+        self.assertNotIn("vet_x", BM.DERIVED_X["RB"])
+        self.assertEqual(BM.L2_PENALTY["WR"]["vet_x"], 0.01)
 
 
 class PenaltyDesign(unittest.TestCase):

@@ -60,6 +60,17 @@ _FORMS = {"qd_x": ("a_rep_qd", None),          # listed Questionable/Doubtful (a
 # WR: all four (each passed alone and together). TE: the listing and the wind; its QB-change columns passed alone but
 # not with the others (QB-change starters z -1.2), so TE's QB change is the lean below (QB_LEAN_POS; WR has it too).
 _ADOPTED = {"WR": ("qd_x", "qbd_x", "qsw_x", "w15_x"), "TE": ("qd_x", "w15_x")}
+# WR, 16 Dec 2026 (owner: "We are either missing significant stats and signals, or weighing them wrong";
+# reports/wr_fix.md, registered as wr_input_veteran / vet_x_lvl): six or more seasons in the league x his level.
+# Receivers that far in scored above the served number 46.8% of the time (z -2.4, our top 60 of the week): the
+# member's level columns carry no age. Served +0.03% (z 1.8), every season, on the sound path; light penalty.
+# Not an event: DERIVED_QUANTITY (the guard reads its whole-week tests) and DERIVED_STEADY (a later week's neutral
+# game keeps it: his age doesn't depend on the game).
+VET_X = "vet_x"
+VET_YEARS = 6.0
+_FORMS[VET_X] = ("om_yrs", VET_YEARS)
+_ADOPTED["WR"] = _ADOPTED["WR"] + (VET_X,)
+DERIVED_STEADY = frozenset({VET_X})
 DERIVED_X = {p: {n: (_FORMS[n][0], _LV[p], _FORMS[n][1]) for n in names} for p, names in _ADOPTED.items()}
 # RB (blend RB round, reports/blendrb_round.md): its own forms, each with its own level, because a back's carries and
 # his receiving work react differently to the same event: the listing and the QB change scaled by the champion's
@@ -78,7 +89,7 @@ DERIVED_X["RB"] = {"rqdc_x": ("a_rep_qd", "om_xcar_cq", None),
 # Flag fields that are a quantity on most rows, not an event (the QB-quality change is non-zero on 48-78% of a week's
 # rows): a derived input built on one is never event-shaped, so the live guard always reads its whole-week tests. An
 # all-zero week there is a broken column, not a calm week (reports/blendrb_review.md, review of the review fixes, R1).
-DERIVED_QUANTITY = frozenset({"qb_good_delta"})
+DERIVED_QUANTITY = frozenset({"qb_good_delta", "om_yrs"})
 # The event rate (blend_live.event_guard; reports/event_rate_guard.md): a derived input whose flag is an event (not
 # in DERIVED_QUANTITY) has its share of event rows (value non-zero among the finite ones) recorded in the export's
 # input profile (train_blend.event_profile) and compared live. A flag field listed here is an event only on rows
@@ -143,7 +154,7 @@ def rebuild_tool(pos):
 # use the player's longer record (K3).
 WR_LONG_VIEW = ("p_fantasy_points_ppr_ps", "p_fantasy_points_ppr_c", "p_ep_rec_eff_c", "p_ep_tgt_share_c",
                 "p_ep_tgt_share_ps", "om_pick")
-L2_PENALTY = {"WR": dict({"qd_x": 0.01}, **{c: 0.01 for c in WR_LONG_VIEW}),
+L2_PENALTY = {"WR": dict({"qd_x": 0.01, VET_X: 0.01}, **{c: 0.01 for c in WR_LONG_VIEW}),
               "TE": {"qd_x": 0.01, "w15_x": 0.01}, "RB": {"rw15i_x": 0.01}}
 # The penalties in force while a walk-forward tag recorded the extra inputs only (before the gap-wr round): a file or
 # week whose tag has no "l2_penalty" was fitted with these. Never edit: it describes files already written.
@@ -319,7 +330,7 @@ def derived_value(row, pos, name):
     """A derived input (DERIVED_X) of one row: flag x level in float32, each field first rounded to float32 as the
     matrix holds it (so equal to the matrix's numpy float32 product). A spec with a threshold turns the flag field
     into 1 at or above it, else 0. None when either field is missing, and on a neutral game (NEUTRAL_GAME)."""
-    if row.get(NEUTRAL_GAME):
+    if row.get(NEUTRAL_GAME) and name not in DERIVED_STEADY:
         return None
     fa, fb, thr = DERIVED_X[pos][name]
     a, b = _num(row.get(fa)), _num(row.get(fb))
