@@ -342,9 +342,11 @@ def future_sign(rising: bool, future_dollars: float) -> bool:
 
 
 def dollars(x: float) -> int:
-    """A dollar amount as the page prints it (half up): the one rounding for a bid's words and its
-    comparisons, so a bid never sits under the price its own words say wins."""
-    return int(math.floor(max(0.0, x or 0.0) + 0.5))
+    """A dollar amount as the page prints it (whole dollars, rounded down): the one rounding for a bid's
+    words, its comparisons and its cap, so a bid never sits under the price its own words say wins and
+    never above its worth to my lineup (owner, 17 Dec 2026: a $1.50 worth bid $2 when this rounded half up).
+    The tiny tolerance keeps a float 1.9999999 at $2."""
+    return int(math.floor(max(0.0, x or 0.0) + 1e-9))
 
 
 def suggest_bid(value: float, market: dict, faab_left: float, cls: str, need: bool = False,

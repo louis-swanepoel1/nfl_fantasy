@@ -9,7 +9,7 @@ Owner's decision (option card, 17 Dec 2026): "Fix the 3 bid/bye bugs (Recommende
 - **Cause.** `bid_value.suggest_bid` compared the unrounded worth with the market (`v < likely`) and capped the bid
   at `floor(v)`, while the words printed `f"{v:.0f}"` (rounded). Worth $1.9, market $2: "worth $2 · market $2 · bid $1".
   The K/DEF switch did the same with `cap_v = floor(value_dollars)` and said "it wins an uncontested claim" at $1.
-- **Fix.** One rounding, `bid_value.dollars` (half up): the worth is compared and capped in the whole dollars the
+- **Fix.** One rounding, `bid_value.dollars` (half up; rounded down since the leftovers below): the worth is compared and capped in the whole dollars the
   words print (and never above the FAAB, also in whole dollars). Under $1 reads "worth under $1 · no claim" (it said
   "worth $1 · no claim" for $0.5–0.99). The bench override's words use the same rounding.
 - **Before → after** (owner's board, Week 15, from the gap hunt): "Worth $2 · market $2 · bid $1" → "worth $2 ·
@@ -57,6 +57,22 @@ Owner's decision (option card, 17 Dec 2026): "Fix the 3 bid/bye bugs (Recommende
   this season" beside the row's "bid $4" → one bid, $4 (the row's rule) in both places.
 - **Tests.** `OneBidPerSwitch`: worth $9.6 / rule $4 bids 4 and never "beats every contested"; worth $1.9 / rule $2
   says "it wins one" and bids ≥ the uncontested $2; worth $1.2 bids 1 and says "may lose", never "it wins".
+
+## Leftovers fixed (owner, 17 Dec 2026: "Yes")
+
+From the review of this round. Tests in `tests/test_bid_bye_fixes.py`; each fails with its fix reverted (mutation run:
+rounding half up again fails 3 tests, the switch's `max(1, ...)` back fails 2).
+
+- **A bid above its worth.** `bid_value.dollars` rounded half up, so a $1.50 worth (or $1.90) bid $2, above my value
+  to the lineup. It now rounds down (with a 1e-9 float tolerance), still the one rounding for the compare, the cap
+  and the words: worth $1.9 / market $2 reads "worth $1 · market $2 · bid $1"; worth $2 / market $2 still bids $2.
+  The market prints in the same whole dollars. Tests: `test_worth_2_market_2_bids_2`,
+  `test_worth_19_never_bids_above_worth`, `test_worth_150_bids_1_not_2`, and the grid now asserts bid ≤ worth itself.
+- **A switch claim with no FAAB.** `waivers.claim_plan` bid `max(1, ...)` even with $0 left (after earlier steps),
+  where the bid rule says "worth under $1 · no claim". A claim switch now needs FAAB of at least $1 and the league's
+  live minimum bid (`waiver_bid_min`, read in `waivers.timing` as `min_bid`; $0 here); otherwise "Switch to X not
+  claimed: $0 of FAAB left · no claim" and the switch is refused. A bid is never under the minimum. A free-agent
+  switch (no bid) is unaffected. The bid rule never says "$0", so no $0 claim arises. Tests: `SwitchSkippedBidIsNoClaim`.
 
 ## Not done (still open)
 

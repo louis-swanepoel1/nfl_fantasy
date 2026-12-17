@@ -125,6 +125,12 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### League tab repeated odds (owner, 17 Dec 2026)
+- Owner: "Yes" (to fixing the smoke failure "win/lose odds appear again" on team 2's League tab, failing on main too).
+- Cause: not a repeat on the page. Team 2 (winners bracket, Week 15) has Week 15's line once, in words ("Win and the title is about 1 in 5; lose and your title chance is gone."); the fold "Each week on its own" holds Week 16 only, whose odds round to the same "the title 19% with a win, 0% with a loss" (19.4% vs 19.2%). The smoke check matched that text anywhere on the view.
+- Done: `tests/smoke.mjs` leaves out other weeks' rows of the fold for that one check (this week's row, a suggestion or any other line still fails; a page that keeps Week 15's row in the fold fails); `tests/test_page.py` `test_playoff_later_week_with_same_rounded_odds` (fails on the old check). No page or board change.
+- Open question (not changed): a later week's "with a win" mixes title and place games (Week 16's 19% includes a 5th-place game win). The title chance given a title-game win would read better; test with the owner before changing it.
+
 ### Block moves: what my drop (or a claim) gives my opponent (owner, 17 Dec 2026)
 - **Owner:** "Something we need to build in, and I only realized this after I made the waiver, but is on the players you drop. I'm starting Caleb Williams throughout the playoffs, so when I did the waiver transaction, I dropped Jaden Daniels. But now he is by far the best QB, I believe, on waivers available, and much better than the QB I will be playing against on the team of Once Upon a Time. So, in essence, if he picks him up on waivers today, I gave him that player. So, keeping him could have been a nice block move, and that's not something we're taking into account. During the normal season, this could have an effect, but definitely much more so in the playoffs."
 - **Today:** `waivers.DropCost` prices a drop only by what *my* best lineup loses (plus keeper loss). Nothing asks what the player is worth to this week's opponent (or the next opponents) if he claims him, and no claim is ever valued for keeping a player away from them.
@@ -135,6 +141,7 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 ### Gap hunt (owner, 17 Dec 2026)
 - **Owner** (option card, 17 Dec 2026, rival demand): "Close it, honest K/DEF words (Recommended)". No demand pricing. Build (Opus, after PR 113): the K/DEF step states its real contest odds and names a free second choice at the big run; the ledger records each player's plan count to retest next season (`reports/research_rival_demand.md`).
 - **Owner** (option card, 17 Dec 2026, K/DEF bids): "Own rule, may lose (Recommended)". A K/DEF switch bids its row's own bid rule (capped at 40% of FAAB), never just over rival claims; it may lose a bidding war and says so.
+- **Owner** (17 Dec 2026): "Yes" to fixing the two bid leftovers from the bid/bye review: a bid now rounds its worth down (never above worth to my lineup; worth $2 / market $2 still bids $2), and a K/DEF switch with FAAB under $1 or the league's live minimum bid is no claim (`reports/bid_bye_fixes.md`, Leftovers fixed).
 - **Owner:** "Rather do an investigation. What are we missing? Any low hanging fruit?"
 - **Today:** every adopted change is checked on its own rows; nobody had cut today's served error by the segments a manager thinks in, or read all 12 boards for decisions that contradict themselves.
 - **Tested (`reports/research_gap_hunt.md`, `scripts/research_gap_hunt.py`, registry `reports/registry/research_gap_hunt.jsonl`; nothing wired):** served numbers 2021-26 cut 66 ways for six positions. No large cheap projection gap: players score above our number 49-51% of the time in nearly every segment. The cheap fruit is in the decisions on the Week 15 boards.

@@ -754,7 +754,18 @@ try {
         const sw0 = (board.league_odds.playoff_swing || []).find(x => x.week === board.league_odds.week);
         if (sw0 && sw0.p_play && (await page.$("#league #week-line"))) {
           const k = MY_ODDS && MY_ODDS.bracket === "losers" ? "last" : "title", r = x => `${Math.round((x || 0) * 100)}%`;
-          if (txt.includes(`${r(sw0[k + "_if_win"])} with a win, ${r(sw0[k + "_if_lose"])} with a loss`))
+          // Another week's row in "Each week on its own" is its own fact, even when its odds round to the same
+          // whole percents (Week 16: "the title 19% with a win, 0% with a loss" beside Week 15's 19%/0%; owner,
+          // 17 Dec 2026): only those rows are left out; this week's row, a suggestion or any other line still fails.
+          const own = await page.$eval("#league", (e, wk) => {
+            const c = e.cloneNode(true);
+            c.querySelectorAll("details.fold .item").forEach(x => {
+              const m = x.textContent.replace(/\s+/g, " ").trim().match(/^Week (\d+)\b/);
+              if (m && Number(m[1]) !== wk) x.remove();
+            });
+            return c.textContent.replace(/\s+/g, " ");
+          }, sw0.week);
+          if (own.includes(`${r(sw0[k + "_if_win"])} with a win, ${r(sw0[k + "_if_lose"])} with a loss`))
             fail.push(`${scheme}/league: this week's win/lose odds appear again under the card's week line`);
         }
       }
