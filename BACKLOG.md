@@ -125,6 +125,12 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### League tab repeated odds (owner, 17 Dec 2026)
+- Owner: "Yes" (to fixing the smoke failure "win/lose odds appear again" on team 2's League tab, failing on main too).
+- Cause: not a repeat on the page. Team 2 (winners bracket, Week 15) has Week 15's line once, in words ("Win and the title is about 1 in 5; lose and your title chance is gone."); the fold "Each week on its own" holds Week 16 only, whose odds round to the same "the title 19% with a win, 0% with a loss" (19.4% vs 19.2%). The smoke check matched that text anywhere on the view.
+- Done: `tests/smoke.mjs` leaves out other weeks' rows of the fold for that one check (this week's row, a suggestion or any other line still fails; a page that keeps Week 15's row in the fold fails); `tests/test_page.py` `test_playoff_later_week_with_same_rounded_odds` (fails on the old check). No page or board change.
+- Open question (not changed): a later week's "with a win" mixes title and place games (Week 16's 19% includes a 5th-place game win). The title chance given a title-game win would read better; test with the owner before changing it.
+
 ### Block moves: what my drop (or a claim) gives my opponent (owner, 17 Dec 2026)
 - **Owner:** "Something we need to build in, and I only realized this after I made the waiver, but is on the players you drop. I'm starting Caleb Williams throughout the playoffs, so when I did the waiver transaction, I dropped Jaden Daniels. But now he is by far the best QB, I believe, on waivers available, and much better than the QB I will be playing against on the team of Once Upon a Time. So, in essence, if he picks him up on waivers today, I gave him that player. So, keeping him could have been a nice block move, and that's not something we're taking into account. During the normal season, this could have an effect, but definitely much more so in the playoffs."
 - **Today:** `waivers.DropCost` prices a drop only by what *my* best lineup loses (plus keeper loss). Nothing asks what the player is worth to this week's opponent (or the next opponents) if he claims him, and no claim is ever valued for keeping a player away from them.
