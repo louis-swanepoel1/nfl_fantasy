@@ -59,6 +59,8 @@ def load():
               "depth_rank", "snap_slope", "tgt_slope", "om_k_ppa", "def_nq", "def_nq_late", "elim_late", "om_ret",
               "om_hot", "om_lead", "vacated", "snap4", "om_tsh", "om_csh", "playoff_prob", "om_pick", "rz", "om_qbdown"):
         A[c] = num(c)
+    age, na = num("ecr_wk_age"), num("ecr_wk_na")
+    A["rank_fresh"] = (age <= 3) & (na == 0)      # own_model's 3-day gate on the weekly expert rank
     A["team"] = np.array([r.get("team") or "" for r in rows])
     A["name"] = np.array([r.get("name") or "" for r in rows])
     # schedule facts
@@ -94,9 +96,11 @@ def load():
     for i in order:
         if not A["k"][i]:
             continue
-        pid = (A["key"][i].split("|")[2], int(A["season"][i]))
+        gid = A["key"][i].split("|")[2]      # a defence has no player id in the key: its team is its id
+        pid = (A["team"][i] if A["pos"][i] == "DEF" else gid, A["pos"][i], int(A["season"][i]))
         if pid in last:
             j = last[pid]
+            assert A["week"][i] > A["week"][j], "two rows for one player in a week"
             prev[i] = A["actual"][j] - A["served"][j]
             gap[i] = A["week"][i] - A["week"][j]
         last[pid] = i
@@ -151,7 +155,9 @@ def segments(A):
         ("easy matchup (opp allows 10%+ more)", A["opp_allowed"] >= 1.10),
         ("hard matchup (opp allows 10%+ less)", A["opp_allowed"] <= 0.90),
         ("Sleeper 3+ above us", d_sl >= 3), ("Sleeper 3+ below us", d_sl <= -3),
-        ("return man (5+ return pts a game)", g("om_ret") >= 0.5),
+        ("return man (0.5+ return pts a game)", g("om_ret") >= 0.5),
+        ("skill: weekly rank fresh", np.isin(A["pos"], ("RB", "WR", "TE")) & A["rank_fresh"]),
+        ("skill: weekly rank stale or missing", np.isin(A["pos"], ("RB", "WR", "TE")) & ~A["rank_fresh"]),
         ("RB committee", g("committee") > 0), ("role rising (snap slope up)", A["snap_slope"] >= 0.04),
         ("role falling (snap slope down)", A["snap_slope"] <= -0.04),
         ("QB: starter under 8 career starts", (A["pos"] == "QB") & (A["om_qstarts"] < 8)),
@@ -242,6 +248,10 @@ IDEAS = {
     "K short rest": ("k_short_rest", "K: served + c on rows with under 6 days' rest; c = median miss of earlier event "
                      "rows minus earlier other rows (60+ events), clipped to [-2, 2]. Targeted rows: the event.",
                      "Short-week offences score less; kickers on short rest are above our number 40% of the time."),
+    "DEF short rest": ("def_short_rest", "DEF: served + c on rows with under 6 days' rest; c = median miss of earlier "
+                       "event rows minus earlier other rows (60+ events), clipped to [-2, 2]. Targeted rows: the event.",
+                       "A defence on a short week has less time to prepare for its opponent; those rows are above our "
+                       "number 42.9% of the time (z -2.3)."),
 }
 
 
@@ -304,7 +314,13 @@ def variants(A):
         c = float(np.clip(np.median(d[pe]) - np.median(d[po]), -2, 2)) if pe.sum() >= 60 else 0.0
         return np.where(short[rows], sv[rows] + c, sv[rows]), c
 
+    def def_short(past, rows):
+        pe, po = past & short, past & ~short
+        c = float(np.clip(np.median(d[pe]) - np.median(d[po]), -2, 2)) if pe.sum() >= 60 else 0.0
+        return np.where(short[rows], sv[rows] + c, sv[rows]), c
+
     return {
+        "def_short_rest": ("DEF", def_short, short),
         "def_last_game": ("DEF", def_last, has & (np.abs(A["prev_miss"]) >= 6)),
         "rb_mate_out": ("RB", rb_mate, mate & (A["rank"] <= 48)),
         "rb_return_add": ("RB", rb_ret, ret >= 0.5),
@@ -316,7 +332,8 @@ def register():
     import protocol as P
     reg = P.Registry(REG)
     for idea, (name, spec, _) in IDEAS.items():
-        reg.register(idea, name, spec, primary=True)
+        if reg.primary(idea) is None:
+            reg.register(idea, name, spec, primary=True)
     print(P.registry_table(REG))
 
 
@@ -331,7 +348,10 @@ def score(log=print):
     res = {}
     log("| Variant | Pooled | W/T | 2021 .. 2026 % | 2026 | Targeted rows | Targeted above our number | Latest fitted size | Verdict |")
     log("|---|---|---|---|---|---|---|---|---|")
+    only = sys.argv[2:]
     for idea, (name, _, sound) in IDEAS.items():
+        if only and name not in only:
+            continue
         pos, fn, tgt = V[name]
         b, par = wf(A, pos, fn)
         a = A["served"]
@@ -377,6 +397,28 @@ def carry(log=print):
             + " ".join(f"{sl(r & (A['season'] == s))[0]:+.2f}" for s in T) + " |")
 
 
+def flex(log=print):
+    """FLEX calls: two players at different positions, same week, served within a point: who scores more?"""
+    A = load()
+    o = A["season"] * 100 + A["week"]
+    log("| Pair (served within 1.0, both 6+) | Pairs | First scored more | z v 50% (by week) | Mean scored gap |\n|---|---|---|---|---|")
+    for p1, p2 in (("RB", "WR"), ("TE", "WR"), ("TE", "RB")):
+        wins, gaps, wk = [], [], []
+        for w in np.unique(o[A["k"]]):
+            i = np.where(A["k"] & (o == w) & (A["pos"] == p1) & (A["served"] >= 6))[0]
+            j = np.where(A["k"] & (o == w) & (A["pos"] == p2) & (A["served"] >= 6))[0]
+            if not len(i) or not len(j):
+                continue
+            near = np.abs(A["served"][i][:, None] - A["served"][j][None, :]) <= 1.0
+            da = (A["actual"][i][:, None] - A["actual"][j][None, :])[near]
+            wins += ((da > 0) + 0.5 * (da == 0)).tolist()
+            gaps += da.tolist()
+            wk += [w] * int(near.sum())
+        wins, gaps, wk = np.array(wins), np.array(gaps), np.array(wk)
+        se = cse(wins, wk)
+        log(f"| {p1} v {p2} | {len(wins)} | {100 * wins.mean():.1f}% | {(wins.mean() - 0.5) / se:+.1f} | {gaps.mean():+.2f} |")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "segments"
     if cmd == "segments":
@@ -388,4 +430,4 @@ if __name__ == "__main__":
     elif cmd == "seasons":
         run_seasons(sys.argv[2], sys.argv[3])
     else:
-        {"register": register, "score": score, "carry": carry}[cmd]()
+        {"register": register, "score": score, "carry": carry, "flex": flex}[cmd]()
