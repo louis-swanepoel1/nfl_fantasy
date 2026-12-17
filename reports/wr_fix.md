@@ -321,4 +321,10 @@ at a time; injury and reserve-list games don't count against him; a healthy scra
 point-in-time; carries; constants) and `tests/test_blend_derived.py` class `Veteran` (value, neutral week, not an
 event, WR only). Breaking the weighting, the injury rule, the switch or the threshold fails one of them.
 
-@@GATE@@
+Mutations run by hand, each failing a test: `History.part` returning 1; the injury and reserve-list exemption
+removed; the position switch ignored; the veteran threshold moved; the neutral-week exemption removed.
+
+Gate: `python3 scripts/dev/gate.py --no-numpy`: 3,287 tests, OK (84 skipped), network blocked, numpy hidden. The
+`FIELDS_VERSION` step also needed the player-effect pack and the shadow challengers' research files re-run
+(`research_player_effect.py main`, `banded`, `pack`), as in the version 16 round. `docs_check.py --base
+origin/main`: 0 missing.
