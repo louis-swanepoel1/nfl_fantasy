@@ -1,0 +1,3843 @@
+{
+ "registered": {
+  "id": "rival_demand_primary",
+  "date": "2026-12-17",
+  "rule": "when n_help >= 3 teams gain 0.5+ from him this week, the bid rises to the 75th percentile of this league's past contested winning bids at his position (share of average FAAB left, strictly before the run; under 8 such claims: all positions), never above his worth in whole dollars, my FAAB, or 40% of FAAB for K/DEF; never lowered",
+  "metric": "share of bidder seats where the bid beats every rival's actual bid; FAAB spent on wins",
+  "variants": [
+   "n_help>=2",
+   "n_help>=4",
+   "rank==1 instead of n_help",
+   "q=0.90",
+   "need75 (exploratory, added after the primary was scored): no demand count, the bid that beat 3 in 4 past runner-ups at his position in this kind of run"
+  ]
+ },
+ "seasons": [
+  2023,
+  2024,
+  2025,
+  2026
+ ],
+ "claim_rows": 1436,
+ "candidate_rows": 2341,
+ "seats": 1351,
+ "q1": {
+  "all": {
+   "rows": 1035,
+   "contested": {
+    "k": 221,
+    "n": 1035,
+    "p": 0.214,
+    "se": 0.013
+   },
+   "three_plus": {
+    "k": 66,
+    "n": 1035,
+    "p": 0.064,
+    "se": 0.008
+   },
+   "paid_uncontested_med": 3.0,
+   "paid_contested_med": 14,
+   "second_med": 5,
+   "overpay_med": 6,
+   "our_uncontested_med": 3.0,
+   "market_likely_med": 4.6,
+   "contested_above_uncontested_price": {
+    "k": 158,
+    "n": 218,
+    "p": 0.725,
+    "se": 0.03
+   },
+   "rival_at_or_over_market": {
+    "k": 130,
+    "n": 221,
+    "p": 0.588,
+    "se": 0.033
+   },
+   "to_take_him": {
+    "0.5": 6,
+    "0.75": 14,
+    "0.9": 26
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 0,
+    "0.9": 7
+   }
+  },
+  "no_winner_rows": 401,
+  "no_winner_rows_with_a_lost_claim": 113,
+  "failed_other_reason": 329,
+  "QB": {
+   "rows": 115,
+   "contested": {
+    "k": 18,
+    "n": 115,
+    "p": 0.157,
+    "se": 0.034
+   },
+   "three_plus": {
+    "k": 3,
+    "n": 115,
+    "p": 0.026,
+    "se": 0.015
+   },
+   "paid_uncontested_med": 5,
+   "paid_contested_med": 17.0,
+   "second_med": 1.0,
+   "overpay_med": 12.5,
+   "our_uncontested_med": 5.2,
+   "market_likely_med": 5.0,
+   "contested_above_uncontested_price": {
+    "k": 9,
+    "n": 18,
+    "p": 0.5,
+    "se": 0.118
+   },
+   "rival_at_or_over_market": {
+    "k": 8,
+    "n": 18,
+    "p": 0.444,
+    "se": 0.117
+   },
+   "to_take_him": {
+    "0.5": 6,
+    "0.75": 17,
+    "0.9": 26
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 0,
+    "0.9": 1
+   }
+  },
+  "QB_main_run": {
+   "rows": 43,
+   "contested": {
+    "k": 13,
+    "n": 43,
+    "p": 0.302,
+    "se": 0.07
+   },
+   "three_plus": {
+    "k": 3,
+    "n": 43,
+    "p": 0.07,
+    "se": 0.039
+   },
+   "paid_uncontested_med": 5.5,
+   "paid_contested_med": 20,
+   "second_med": 5,
+   "overpay_med": 11,
+   "our_uncontested_med": 5.0,
+   "market_likely_med": 4.9,
+   "contested_above_uncontested_price": {
+    "k": 8,
+    "n": 13,
+    "p": 0.615,
+    "se": 0.135
+   },
+   "rival_at_or_over_market": {
+    "k": 7,
+    "n": 13,
+    "p": 0.538,
+    "se": 0.138
+   },
+   "to_take_him": {
+    "0.5": 12,
+    "0.75": 21,
+    "0.9": 36
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 1,
+    "0.9": 11
+   }
+  },
+  "RB": {
+   "rows": 188,
+   "contested": {
+    "k": 45,
+    "n": 188,
+    "p": 0.239,
+    "se": 0.031
+   },
+   "three_plus": {
+    "k": 16,
+    "n": 188,
+    "p": 0.085,
+    "se": 0.02
+   },
+   "paid_uncontested_med": 5,
+   "paid_contested_med": 22,
+   "second_med": 9,
+   "overpay_med": 10,
+   "our_uncontested_med": 6.2,
+   "market_likely_med": 6.2,
+   "contested_above_uncontested_price": {
+    "k": 27,
+    "n": 44,
+    "p": 0.614,
+    "se": 0.073
+   },
+   "rival_at_or_over_market": {
+    "k": 26,
+    "n": 45,
+    "p": 0.578,
+    "se": 0.074
+   },
+   "to_take_him": {
+    "0.5": 8,
+    "0.75": 21,
+    "0.9": 33
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 0,
+    "0.9": 12
+   }
+  },
+  "RB_main_run": {
+   "rows": 68,
+   "contested": {
+    "k": 21,
+    "n": 68,
+    "p": 0.309,
+    "se": 0.056
+   },
+   "three_plus": {
+    "k": 9,
+    "n": 68,
+    "p": 0.132,
+    "se": 0.041
+   },
+   "paid_uncontested_med": 10,
+   "paid_contested_med": 30,
+   "second_med": 14,
+   "overpay_med": 13,
+   "our_uncontested_med": 6.5,
+   "market_likely_med": 7.8,
+   "contested_above_uncontested_price": {
+    "k": 17,
+    "n": 20,
+    "p": 0.85,
+    "se": 0.08
+   },
+   "rival_at_or_over_market": {
+    "k": 16,
+    "n": 21,
+    "p": 0.762,
+    "se": 0.093
+   },
+   "to_take_him": {
+    "0.5": 16,
+    "0.75": 27,
+    "0.9": 39
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 6,
+    "0.9": 22
+   }
+  },
+  "WR": {
+   "rows": 265,
+   "contested": {
+    "k": 56,
+    "n": 265,
+    "p": 0.211,
+    "se": 0.025
+   },
+   "three_plus": {
+    "k": 14,
+    "n": 265,
+    "p": 0.053,
+    "se": 0.014
+   },
+   "paid_uncontested_med": 5,
+   "paid_contested_med": 15.5,
+   "second_med": 6.0,
+   "overpay_med": 9.0,
+   "our_uncontested_med": 4.0,
+   "market_likely_med": 5.5,
+   "contested_above_uncontested_price": {
+    "k": 34,
+    "n": 54,
+    "p": 0.63,
+    "se": 0.066
+   },
+   "rival_at_or_over_market": {
+    "k": 27,
+    "n": 56,
+    "p": 0.482,
+    "se": 0.067
+   },
+   "to_take_him": {
+    "0.5": 7,
+    "0.75": 16,
+    "0.9": 27
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 0,
+    "0.9": 7
+   }
+  },
+  "WR_main_run": {
+   "rows": 92,
+   "contested": {
+    "k": 29,
+    "n": 92,
+    "p": 0.315,
+    "se": 0.048
+   },
+   "three_plus": {
+    "k": 9,
+    "n": 92,
+    "p": 0.098,
+    "se": 0.031
+   },
+   "paid_uncontested_med": 11,
+   "paid_contested_med": 26,
+   "second_med": 10,
+   "overpay_med": 10,
+   "our_uncontested_med": 4.0,
+   "market_likely_med": 7.9,
+   "contested_above_uncontested_price": {
+    "k": 20,
+    "n": 28,
+    "p": 0.714,
+    "se": 0.085
+   },
+   "rival_at_or_over_market": {
+    "k": 17,
+    "n": 29,
+    "p": 0.586,
+    "se": 0.091
+   },
+   "to_take_him": {
+    "0.5": 14,
+    "0.75": 27,
+    "0.9": 41
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 4,
+    "0.9": 14
+   }
+  },
+  "TE": {
+   "rows": 118,
+   "contested": {
+    "k": 16,
+    "n": 118,
+    "p": 0.136,
+    "se": 0.032
+   },
+   "three_plus": {
+    "k": 2,
+    "n": 118,
+    "p": 0.017,
+    "se": 0.012
+   },
+   "paid_uncontested_med": 6.0,
+   "paid_contested_med": 17.0,
+   "second_med": 6.0,
+   "overpay_med": 10.0,
+   "our_uncontested_med": 5.0,
+   "market_likely_med": 5.8,
+   "contested_above_uncontested_price": {
+    "k": 10,
+    "n": 16,
+    "p": 0.625,
+    "se": 0.121
+   },
+   "rival_at_or_over_market": {
+    "k": 8,
+    "n": 16,
+    "p": 0.5,
+    "se": 0.125
+   },
+   "to_take_him": {
+    "0.5": 7,
+    "0.75": 16,
+    "0.9": 26
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 0,
+    "0.9": 1
+   }
+  },
+  "TE_main_run": {
+   "rows": 48,
+   "contested": {
+    "k": 11,
+    "n": 48,
+    "p": 0.229,
+    "se": 0.061
+   },
+   "three_plus": {
+    "k": 1,
+    "n": 48,
+    "p": 0.021,
+    "se": 0.021
+   },
+   "paid_uncontested_med": 8,
+   "paid_contested_med": 16,
+   "second_med": 6,
+   "overpay_med": 11,
+   "our_uncontested_med": 5,
+   "market_likely_med": 5.2,
+   "contested_above_uncontested_price": {
+    "k": 7,
+    "n": 11,
+    "p": 0.636,
+    "se": 0.145
+   },
+   "rival_at_or_over_market": {
+    "k": 6,
+    "n": 11,
+    "p": 0.545,
+    "se": 0.15
+   },
+   "to_take_him": {
+    "0.5": 11,
+    "0.75": 16,
+    "0.9": 22
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 0,
+    "0.9": 11
+   }
+  },
+  "K": {
+   "rows": 114,
+   "contested": {
+    "k": 14,
+    "n": 114,
+    "p": 0.123,
+    "se": 0.031
+   },
+   "three_plus": {
+    "k": 3,
+    "n": 114,
+    "p": 0.026,
+    "se": 0.015
+   },
+   "paid_uncontested_med": 1.0,
+   "paid_contested_med": 5.0,
+   "second_med": 2.0,
+   "overpay_med": 1.5,
+   "our_uncontested_med": 1.0,
+   "market_likely_med": 0.6,
+   "contested_above_uncontested_price": {
+    "k": 12,
+    "n": 14,
+    "p": 0.857,
+    "se": 0.094
+   },
+   "rival_at_or_over_market": {
+    "k": 11,
+    "n": 14,
+    "p": 0.786,
+    "se": 0.11
+   },
+   "to_take_him": {
+    "0.5": 3,
+    "0.75": 5,
+    "0.9": 7
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 0,
+    "0.9": 2
+   }
+  },
+  "K_main_run": {
+   "rows": 55,
+   "contested": {
+    "k": 11,
+    "n": 55,
+    "p": 0.2,
+    "se": 0.054
+   },
+   "three_plus": {
+    "k": 3,
+    "n": 55,
+    "p": 0.055,
+    "se": 0.031
+   },
+   "paid_uncontested_med": 2.0,
+   "paid_contested_med": 5,
+   "second_med": 2,
+   "overpay_med": 2,
+   "our_uncontested_med": 1,
+   "market_likely_med": 1.7,
+   "contested_above_uncontested_price": {
+    "k": 10,
+    "n": 11,
+    "p": 0.909,
+    "se": 0.087
+   },
+   "rival_at_or_over_market": {
+    "k": 9,
+    "n": 11,
+    "p": 0.818,
+    "se": 0.116
+   },
+   "to_take_him": {
+    "0.5": 4,
+    "0.75": 6,
+    "0.9": 10
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 0,
+    "0.9": 3
+   }
+  },
+  "DEF": {
+   "rows": 235,
+   "contested": {
+    "k": 72,
+    "n": 235,
+    "p": 0.306,
+    "se": 0.03
+   },
+   "three_plus": {
+    "k": 28,
+    "n": 235,
+    "p": 0.119,
+    "se": 0.021
+   },
+   "paid_uncontested_med": 2,
+   "paid_contested_med": 8.0,
+   "second_med": 4.0,
+   "overpay_med": 4.0,
+   "our_uncontested_med": 1.0,
+   "market_likely_med": 1.7,
+   "contested_above_uncontested_price": {
+    "k": 66,
+    "n": 72,
+    "p": 0.917,
+    "se": 0.033
+   },
+   "rival_at_or_over_market": {
+    "k": 50,
+    "n": 72,
+    "p": 0.694,
+    "se": 0.054
+   },
+   "to_take_him": {
+    "0.5": 4,
+    "0.75": 10,
+    "0.9": 18
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 2,
+    "0.9": 8
+   }
+  },
+  "DEF_main_run": {
+   "rows": 106,
+   "contested": {
+    "k": 54,
+    "n": 106,
+    "p": 0.509,
+    "se": 0.049
+   },
+   "three_plus": {
+    "k": 24,
+    "n": 106,
+    "p": 0.226,
+    "se": 0.041
+   },
+   "paid_uncontested_med": 3.0,
+   "paid_contested_med": 8.0,
+   "second_med": 4.5,
+   "overpay_med": 3.5,
+   "our_uncontested_med": 1.0,
+   "market_likely_med": 2.4,
+   "contested_above_uncontested_price": {
+    "k": 50,
+    "n": 54,
+    "p": 0.926,
+    "se": 0.036
+   },
+   "rival_at_or_over_market": {
+    "k": 36,
+    "n": 54,
+    "p": 0.667,
+    "se": 0.064
+   },
+   "to_take_him": {
+    "0.5": 6,
+    "0.75": 12,
+    "0.9": 20
+   },
+   "winner_needed": {
+    "0.5": 1,
+    "0.75": 6,
+    "0.9": 12
+   }
+  },
+  "top_fa": {
+   "rows": 280,
+   "contested": {
+    "k": 57,
+    "n": 280,
+    "p": 0.204,
+    "se": 0.024
+   },
+   "three_plus": {
+    "k": 17,
+    "n": 280,
+    "p": 0.061,
+    "se": 0.014
+   },
+   "paid_uncontested_med": 2,
+   "paid_contested_med": 15,
+   "second_med": 5,
+   "overpay_med": 7,
+   "our_uncontested_med": 4.2,
+   "market_likely_med": 4.8,
+   "contested_above_uncontested_price": {
+    "k": 34,
+    "n": 56,
+    "p": 0.607,
+    "se": 0.065
+   },
+   "rival_at_or_over_market": {
+    "k": 33,
+    "n": 57,
+    "p": 0.579,
+    "se": 0.065
+   },
+   "to_take_him": {
+    "0.5": 6,
+    "0.75": 16,
+    "0.9": 26
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 0,
+    "0.9": 6
+   }
+  },
+  "rank_2_3": {
+   "rows": 230,
+   "contested": {
+    "k": 47,
+    "n": 230,
+    "p": 0.204,
+    "se": 0.027
+   },
+   "three_plus": {
+    "k": 10,
+    "n": 230,
+    "p": 0.043,
+    "se": 0.013
+   },
+   "paid_uncontested_med": 3,
+   "paid_contested_med": 14,
+   "second_med": 6,
+   "overpay_med": 5,
+   "our_uncontested_med": 3.5,
+   "market_likely_med": 5.0,
+   "contested_above_uncontested_price": {
+    "k": 36,
+    "n": 47,
+    "p": 0.766,
+    "se": 0.062
+   },
+   "rival_at_or_over_market": {
+    "k": 31,
+    "n": 47,
+    "p": 0.66,
+    "se": 0.069
+   },
+   "to_take_him": {
+    "0.5": 6,
+    "0.75": 12,
+    "0.9": 22
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 0,
+    "0.9": 7
+   }
+  },
+  "rank_4_plus_or_unranked": {
+   "rows": 525,
+   "contested": {
+    "k": 117,
+    "n": 525,
+    "p": 0.223,
+    "se": 0.018
+   },
+   "three_plus": {
+    "k": 39,
+    "n": 525,
+    "p": 0.074,
+    "se": 0.011
+   },
+   "paid_uncontested_med": 4.0,
+   "paid_contested_med": 11,
+   "second_med": 5,
+   "overpay_med": 6,
+   "our_uncontested_med": 2,
+   "market_likely_med": 4.1,
+   "contested_above_uncontested_price": {
+    "k": 88,
+    "n": 115,
+    "p": 0.765,
+    "se": 0.04
+   },
+   "rival_at_or_over_market": {
+    "k": 66,
+    "n": 117,
+    "p": 0.564,
+    "se": 0.046
+   },
+   "to_take_him": {
+    "0.5": 6,
+    "0.75": 14,
+    "0.9": 26
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 0,
+    "0.9": 7
+   }
+  },
+  "playoff_weeks": {
+   "rows": 110,
+   "contested": {
+    "k": 8,
+    "n": 110,
+    "p": 0.073,
+    "se": 0.025
+   },
+   "three_plus": {
+    "k": 1,
+    "n": 110,
+    "p": 0.009,
+    "se": 0.009
+   },
+   "paid_uncontested_med": 5.0,
+   "paid_contested_med": 23.5,
+   "second_med": 0.0,
+   "overpay_med": 16.5,
+   "our_uncontested_med": 2.2,
+   "market_likely_med": 1.1,
+   "contested_above_uncontested_price": {
+    "k": 3,
+    "n": 8,
+    "p": 0.375,
+    "se": 0.171
+   },
+   "rival_at_or_over_market": {
+    "k": 4,
+    "n": 8,
+    "p": 0.5,
+    "se": 0.177
+   },
+   "to_take_him": {
+    "0.5": 6,
+    "0.75": 21,
+    "0.9": 26
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 0,
+    "0.9": 0
+   }
+  },
+  "regular_weeks": {
+   "rows": 925,
+   "contested": {
+    "k": 213,
+    "n": 925,
+    "p": 0.23,
+    "se": 0.014
+   },
+   "three_plus": {
+    "k": 65,
+    "n": 925,
+    "p": 0.07,
+    "se": 0.008
+   },
+   "paid_uncontested_med": 3.0,
+   "paid_contested_med": 13,
+   "second_med": 5,
+   "overpay_med": 6,
+   "our_uncontested_med": 3.0,
+   "market_likely_med": 4.8,
+   "contested_above_uncontested_price": {
+    "k": 155,
+    "n": 210,
+    "p": 0.738,
+    "se": 0.03
+   },
+   "rival_at_or_over_market": {
+    "k": 126,
+    "n": 213,
+    "p": 0.592,
+    "se": 0.034
+   },
+   "to_take_him": {
+    "0.5": 6,
+    "0.75": 13,
+    "0.9": 26
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 0,
+    "0.9": 7
+   }
+  },
+  "main_run": {
+   "rows": 412,
+   "contested": {
+    "k": 139,
+    "n": 412,
+    "p": 0.337,
+    "se": 0.023
+   },
+   "three_plus": {
+    "k": 49,
+    "n": 412,
+    "p": 0.119,
+    "se": 0.016
+   },
+   "paid_uncontested_med": 6,
+   "paid_contested_med": 15,
+   "second_med": 6,
+   "overpay_med": 6,
+   "our_uncontested_med": 2.0,
+   "market_likely_med": 3.8,
+   "contested_above_uncontested_price": {
+    "k": 112,
+    "n": 137,
+    "p": 0.818,
+    "se": 0.033
+   },
+   "rival_at_or_over_market": {
+    "k": 91,
+    "n": 139,
+    "p": 0.655,
+    "se": 0.04
+   },
+   "to_take_him": {
+    "0.5": 9,
+    "0.75": 18,
+    "0.9": 31
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 3,
+    "0.9": 12
+   }
+  },
+  "other_runs": {
+   "rows": 623,
+   "contested": {
+    "k": 82,
+    "n": 623,
+    "p": 0.132,
+    "se": 0.014
+   },
+   "three_plus": {
+    "k": 17,
+    "n": 623,
+    "p": 0.027,
+    "se": 0.007
+   },
+   "paid_uncontested_med": 2,
+   "paid_contested_med": 11.5,
+   "second_med": 5.0,
+   "overpay_med": 6.0,
+   "our_uncontested_med": 4,
+   "market_likely_med": 5.0,
+   "contested_above_uncontested_price": {
+    "k": 46,
+    "n": 81,
+    "p": 0.568,
+    "se": 0.055
+   },
+   "rival_at_or_over_market": {
+    "k": 39,
+    "n": 82,
+    "p": 0.476,
+    "se": 0.055
+   },
+   "to_take_him": {
+    "0.5": 3,
+    "0.75": 11,
+    "0.9": 21
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 0,
+    "0.9": 1
+   }
+  },
+  "season_2023": {
+   "rows": 226,
+   "contested": {
+    "k": 35,
+    "n": 226,
+    "p": 0.155,
+    "se": 0.024
+   },
+   "three_plus": {
+    "k": 6,
+    "n": 226,
+    "p": 0.027,
+    "se": 0.011
+   },
+   "paid_uncontested_med": 5,
+   "paid_contested_med": 11,
+   "second_med": 5,
+   "overpay_med": 6,
+   "our_uncontested_med": 2,
+   "market_likely_med": 1.7,
+   "contested_above_uncontested_price": {
+    "k": 22,
+    "n": 33,
+    "p": 0.667,
+    "se": 0.082
+   },
+   "rival_at_or_over_market": {
+    "k": 25,
+    "n": 35,
+    "p": 0.714,
+    "se": 0.076
+   },
+   "to_take_him": {
+    "0.5": 6,
+    "0.75": 16,
+    "0.9": 21
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 0,
+    "0.9": 3
+   }
+  },
+  "season_2024": {
+   "rows": 264,
+   "contested": {
+    "k": 49,
+    "n": 264,
+    "p": 0.186,
+    "se": 0.024
+   },
+   "three_plus": {
+    "k": 11,
+    "n": 264,
+    "p": 0.042,
+    "se": 0.012
+   },
+   "paid_uncontested_med": 3,
+   "paid_contested_med": 15,
+   "second_med": 2,
+   "overpay_med": 6,
+   "our_uncontested_med": 4.8,
+   "market_likely_med": 5.2,
+   "contested_above_uncontested_price": {
+    "k": 27,
+    "n": 48,
+    "p": 0.562,
+    "se": 0.072
+   },
+   "rival_at_or_over_market": {
+    "k": 23,
+    "n": 49,
+    "p": 0.469,
+    "se": 0.071
+   },
+   "to_take_him": {
+    "0.5": 5,
+    "0.75": 16,
+    "0.9": 27
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 0,
+    "0.9": 3
+   }
+  },
+  "season_2025": {
+   "rows": 273,
+   "contested": {
+    "k": 60,
+    "n": 273,
+    "p": 0.22,
+    "se": 0.025
+   },
+   "three_plus": {
+    "k": 20,
+    "n": 273,
+    "p": 0.073,
+    "se": 0.016
+   },
+   "paid_uncontested_med": 3,
+   "paid_contested_med": 16.5,
+   "second_med": 7.5,
+   "overpay_med": 7.0,
+   "our_uncontested_med": 2.5,
+   "market_likely_med": 4.5,
+   "contested_above_uncontested_price": {
+    "k": 49,
+    "n": 60,
+    "p": 0.817,
+    "se": 0.05
+   },
+   "rival_at_or_over_market": {
+    "k": 42,
+    "n": 60,
+    "p": 0.7,
+    "se": 0.059
+   },
+   "to_take_him": {
+    "0.5": 6,
+    "0.75": 13,
+    "0.9": 27
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 0,
+    "0.9": 9
+   }
+  },
+  "season_2026": {
+   "rows": 272,
+   "contested": {
+    "k": 77,
+    "n": 272,
+    "p": 0.283,
+    "se": 0.027
+   },
+   "three_plus": {
+    "k": 29,
+    "n": 272,
+    "p": 0.107,
+    "se": 0.019
+   },
+   "paid_uncontested_med": 3,
+   "paid_contested_med": 11,
+   "second_med": 6,
+   "overpay_med": 6,
+   "our_uncontested_med": 1.5,
+   "market_likely_med": 5.0,
+   "contested_above_uncontested_price": {
+    "k": 60,
+    "n": 77,
+    "p": 0.779,
+    "se": 0.047
+   },
+   "rival_at_or_over_market": {
+    "k": 40,
+    "n": 77,
+    "p": 0.519,
+    "se": 0.057
+   },
+   "to_take_him": {
+    "0.5": 6,
+    "0.75": 12,
+    "0.9": 23
+   },
+   "winner_needed": {
+    "0.5": 0,
+    "0.75": 1,
+    "0.9": 8
+   }
+  }
+ },
+ "q2": {
+  "by_n_help": {
+   "0": {
+    "rows": 850,
+    "claimed": {
+     "k": 306,
+     "n": 850,
+     "p": 0.36,
+     "se": 0.016
+    },
+    "contested": {
+     "k": 92,
+     "n": 850,
+     "p": 0.108,
+     "se": 0.011
+    },
+    "contested_if_claimed": {
+     "k": 92,
+     "n": 306,
+     "p": 0.301,
+     "se": 0.026
+    },
+    "paid_med": 10.0,
+    "paid_p75": 19
+   },
+   "1": {
+    "rows": 549,
+    "claimed": {
+     "k": 134,
+     "n": 549,
+     "p": 0.244,
+     "se": 0.018
+    },
+    "contested": {
+     "k": 33,
+     "n": 549,
+     "p": 0.06,
+     "se": 0.01
+    },
+    "contested_if_claimed": {
+     "k": 33,
+     "n": 134,
+     "p": 0.246,
+     "se": 0.037
+    },
+    "paid_med": 6,
+    "paid_p75": 13
+   },
+   "2": {
+    "rows": 362,
+    "claimed": {
+     "k": 61,
+     "n": 362,
+     "p": 0.169,
+     "se": 0.02
+    },
+    "contested": {
+     "k": 14,
+     "n": 362,
+     "p": 0.039,
+     "se": 0.01
+    },
+    "contested_if_claimed": {
+     "k": 14,
+     "n": 61,
+     "p": 0.23,
+     "se": 0.054
+    },
+    "paid_med": 12,
+    "paid_p75": 20
+   },
+   "3-4": {
+    "rows": 349,
+    "claimed": {
+     "k": 50,
+     "n": 349,
+     "p": 0.143,
+     "se": 0.019
+    },
+    "contested": {
+     "k": 14,
+     "n": 349,
+     "p": 0.04,
+     "se": 0.011
+    },
+    "contested_if_claimed": {
+     "k": 14,
+     "n": 50,
+     "p": 0.28,
+     "se": 0.063
+    },
+    "paid_med": 8,
+    "paid_p75": 16
+   },
+   "5+": {
+    "rows": 231,
+    "claimed": {
+     "k": 54,
+     "n": 231,
+     "p": 0.234,
+     "se": 0.028
+    },
+    "contested": {
+     "k": 11,
+     "n": 231,
+     "p": 0.048,
+     "se": 0.014
+    },
+    "contested_if_claimed": {
+     "k": 11,
+     "n": 54,
+     "p": 0.204,
+     "se": 0.055
+    },
+    "paid_med": 4,
+    "paid_p75": 10
+   }
+  },
+  "by_rank": {
+   "1": {
+    "rows": 396,
+    "claimed": {
+     "k": 86,
+     "n": 396,
+     "p": 0.217,
+     "se": 0.021
+    },
+    "contested": {
+     "k": 21,
+     "n": 396,
+     "p": 0.053,
+     "se": 0.011
+    },
+    "contested_if_claimed": {
+     "k": 21,
+     "n": 86,
+     "p": 0.244,
+     "se": 0.046
+    },
+    "paid_med": 8,
+    "paid_p75": 20
+   },
+   "2": {
+    "rows": 396,
+    "claimed": {
+     "k": 52,
+     "n": 396,
+     "p": 0.131,
+     "se": 0.017
+    },
+    "contested": {
+     "k": 12,
+     "n": 396,
+     "p": 0.03,
+     "se": 0.009
+    },
+    "contested_if_claimed": {
+     "k": 12,
+     "n": 52,
+     "p": 0.231,
+     "se": 0.058
+    },
+    "paid_med": 9,
+    "paid_p75": 12
+   },
+   "3": {
+    "rows": 396,
+    "claimed": {
+     "k": 48,
+     "n": 396,
+     "p": 0.121,
+     "se": 0.016
+    },
+    "contested": {
+     "k": 13,
+     "n": 396,
+     "p": 0.033,
+     "se": 0.009
+    },
+    "contested_if_claimed": {
+     "k": 13,
+     "n": 48,
+     "p": 0.271,
+     "se": 0.064
+    },
+    "paid_med": 10,
+    "paid_p75": 19
+   },
+   "4+": {
+    "rows": 1153,
+    "claimed": {
+     "k": 419,
+     "n": 1153,
+     "p": 0.363,
+     "se": 0.014
+    },
+    "contested": {
+     "k": 118,
+     "n": 1153,
+     "p": 0.102,
+     "se": 0.009
+    },
+    "contested_if_claimed": {
+     "k": 118,
+     "n": 419,
+     "p": 0.282,
+     "se": 0.022
+    },
+    "paid_med": 8,
+    "paid_p75": 17
+   }
+  },
+  "by_pos_n_help": {
+   "FLEX 3+": {
+    "rows": 184,
+    "claimed": {
+     "k": 37,
+     "n": 184,
+     "p": 0.201,
+     "se": 0.03
+    },
+    "contested": {
+     "k": 9,
+     "n": 184,
+     "p": 0.049,
+     "se": 0.016
+    },
+    "contested_if_claimed": {
+     "k": 9,
+     "n": 37,
+     "p": 0.243,
+     "se": 0.071
+    },
+    "paid_med": 10,
+    "paid_p75": 21
+   },
+   "FLEX <3": {
+    "rows": 988,
+    "claimed": {
+     "k": 281,
+     "n": 988,
+     "p": 0.284,
+     "se": 0.014
+    },
+    "contested": {
+     "k": 68,
+     "n": 988,
+     "p": 0.069,
+     "se": 0.008
+    },
+    "contested_if_claimed": {
+     "k": 68,
+     "n": 281,
+     "p": 0.242,
+     "se": 0.026
+    },
+    "paid_med": 13,
+    "paid_p75": 22
+   },
+   "KDEF 3+": {
+    "rows": 347,
+    "claimed": {
+     "k": 57,
+     "n": 347,
+     "p": 0.164,
+     "se": 0.02
+    },
+    "contested": {
+     "k": 12,
+     "n": 347,
+     "p": 0.035,
+     "se": 0.01
+    },
+    "contested_if_claimed": {
+     "k": 12,
+     "n": 57,
+     "p": 0.211,
+     "se": 0.054
+    },
+    "paid_med": 2.0,
+    "paid_p75": 6
+   },
+   "KDEF <3": {
+    "rows": 461,
+    "claimed": {
+     "k": 171,
+     "n": 461,
+     "p": 0.371,
+     "se": 0.022
+    },
+    "contested": {
+     "k": 59,
+     "n": 461,
+     "p": 0.128,
+     "se": 0.016
+    },
+    "contested_if_claimed": {
+     "k": 59,
+     "n": 171,
+     "p": 0.345,
+     "se": 0.036
+    },
+    "paid_med": 5,
+    "paid_p75": 9
+   },
+   "QB 3+": {
+    "rows": 49,
+    "claimed": {
+     "k": 10,
+     "n": 49,
+     "p": 0.204,
+     "se": 0.058
+    },
+    "contested": {
+     "k": 4,
+     "n": 49,
+     "p": 0.082,
+     "se": 0.039
+    },
+    "contested_if_claimed": {
+     "k": 4,
+     "n": 10,
+     "p": 0.4,
+     "se": 0.155
+    },
+    "paid_med": 8,
+    "paid_p75": 16
+   },
+   "QB <3": {
+    "rows": 312,
+    "claimed": {
+     "k": 49,
+     "n": 312,
+     "p": 0.157,
+     "se": 0.021
+    },
+    "contested": {
+     "k": 12,
+     "n": 312,
+     "p": 0.038,
+     "se": 0.011
+    },
+    "contested_if_claimed": {
+     "k": 12,
+     "n": 49,
+     "p": 0.245,
+     "se": 0.061
+    },
+    "paid_med": 11.5,
+    "paid_p75": 20
+   }
+  },
+  "walk_forward": {
+   "n": 1769,
+   "brier_rule": 0.0709,
+   "brier_base_rate": 0.07136,
+   "calibration": [
+    {
+     "p": "0.00-0.03",
+     "n": 165,
+     "predicted": 0.025,
+     "actual": 0.067
+    },
+    {
+     "p": "0.03-0.08",
+     "n": 1356,
+     "predicted": 0.053,
+     "actual": 0.062
+    },
+    {
+     "p": "0.08-0.15",
+     "n": 248,
+     "predicted": 0.085,
+     "actual": 0.165
+    }
+   ],
+   "by_season": {
+    "2024": {
+     "rule": 0.0522,
+     "base": 0.05149
+    },
+    "2025": {
+     "rule": 0.07535,
+     "base": 0.07541
+    },
+    "2026": {
+     "rule": 0.0853,
+     "base": 0.08736
+    }
+   }
+  }
+ },
+ "q3": {
+  "all": {
+   "seats": 1351,
+   "ours": {
+    "win": {
+     "k": 557,
+     "n": 1351,
+     "p": 0.412,
+     "se": 0.013
+    },
+    "spend_on_wins": 5305,
+    "no_claim": 530,
+    "raised": 0
+   },
+   "aware": {
+    "win": {
+     "k": 596,
+     "n": 1351,
+     "p": 0.441,
+     "se": 0.014
+    },
+    "spend_on_wins": 8330,
+    "no_claim": 530,
+    "raised": 346
+   },
+   "aware_n2": {
+    "win": {
+     "k": 606,
+     "n": 1351,
+     "p": 0.449,
+     "se": 0.014
+    },
+    "spend_on_wins": 9133,
+    "no_claim": 530,
+    "raised": 445
+   },
+   "aware_n4": {
+    "win": {
+     "k": 588,
+     "n": 1351,
+     "p": 0.435,
+     "se": 0.013
+    },
+    "spend_on_wins": 7703,
+    "no_claim": 530,
+    "raised": 274
+   },
+   "aware_rank1": {
+    "win": {
+     "k": 594,
+     "n": 1351,
+     "p": 0.44,
+     "se": 0.014
+    },
+    "spend_on_wins": 7830,
+    "no_claim": 530,
+    "raised": 271
+   },
+   "aware_q90": {
+    "win": {
+     "k": 609,
+     "n": 1351,
+     "p": 0.451,
+     "se": 0.014
+    },
+    "spend_on_wins": 12222,
+    "no_claim": 530,
+    "raised": 367
+   },
+   "need75": {
+    "win": {
+     "k": 564,
+     "n": 1351,
+     "p": 0.417,
+     "se": 0.013
+    },
+    "spend_on_wins": 5366,
+    "no_claim": 530,
+    "raised": 108
+   },
+   "actual": {
+    "win": {
+     "k": 1035,
+     "n": 1351,
+     "p": 0.766,
+     "se": 0.012
+    },
+    "spend_on_wins": 9826
+   },
+   "flipped_to_win": 39,
+   "extra_paid_where_ours_won_anyway": 2322,
+   "lost_though_worth_enough": 121,
+   "lost_worth_too_low": 143
+  },
+  "contested": {
+   "seats": 537,
+   "ours": {
+    "win": {
+     "k": 90,
+     "n": 537,
+     "p": 0.168,
+     "se": 0.016
+    },
+    "spend_on_wins": 1310,
+    "no_claim": 183,
+    "raised": 0
+   },
+   "aware": {
+    "win": {
+     "k": 129,
+     "n": 537,
+     "p": 0.24,
+     "se": 0.018
+    },
+    "spend_on_wins": 2612,
+    "no_claim": 183,
+    "raised": 140
+   },
+   "aware_n2": {
+    "win": {
+     "k": 139,
+     "n": 537,
+     "p": 0.259,
+     "se": 0.019
+    },
+    "spend_on_wins": 2890,
+    "no_claim": 183,
+    "raised": 171
+   },
+   "aware_n4": {
+    "win": {
+     "k": 121,
+     "n": 537,
+     "p": 0.225,
+     "se": 0.018
+    },
+    "spend_on_wins": 2350,
+    "no_claim": 183,
+    "raised": 116
+   },
+   "aware_rank1": {
+    "win": {
+     "k": 127,
+     "n": 537,
+     "p": 0.236,
+     "se": 0.018
+    },
+    "spend_on_wins": 2573,
+    "no_claim": 183,
+    "raised": 116
+   },
+   "aware_q90": {
+    "win": {
+     "k": 142,
+     "n": 537,
+     "p": 0.264,
+     "se": 0.019
+    },
+    "spend_on_wins": 4192,
+    "no_claim": 183,
+    "raised": 144
+   },
+   "need75": {
+    "win": {
+     "k": 97,
+     "n": 537,
+     "p": 0.181,
+     "se": 0.017
+    },
+    "spend_on_wins": 1344,
+    "no_claim": 183,
+    "raised": 95
+   },
+   "actual": {
+    "win": {
+     "k": 221,
+     "n": 537,
+     "p": 0.412,
+     "se": 0.021
+    },
+    "spend_on_wins": 4023
+   },
+   "flipped_to_win": 39,
+   "extra_paid_where_ours_won_anyway": 599,
+   "lost_though_worth_enough": 121,
+   "lost_worth_too_low": 143
+  },
+  "uncontested": {
+   "seats": 814,
+   "ours": {
+    "win": {
+     "k": 467,
+     "n": 814,
+     "p": 0.574,
+     "se": 0.017
+    },
+    "spend_on_wins": 3995,
+    "no_claim": 347,
+    "raised": 0
+   },
+   "aware": {
+    "win": {
+     "k": 467,
+     "n": 814,
+     "p": 0.574,
+     "se": 0.017
+    },
+    "spend_on_wins": 5718,
+    "no_claim": 347,
+    "raised": 206
+   },
+   "aware_n2": {
+    "win": {
+     "k": 467,
+     "n": 814,
+     "p": 0.574,
+     "se": 0.017
+    },
+    "spend_on_wins": 6243,
+    "no_claim": 347,
+    "raised": 274
+   },
+   "aware_n4": {
+    "win": {
+     "k": 467,
+     "n": 814,
+     "p": 0.574,
+     "se": 0.017
+    },
+    "spend_on_wins": 5353,
+    "no_claim": 347,
+    "raised": 158
+   },
+   "aware_rank1": {
+    "win": {
+     "k": 467,
+     "n": 814,
+     "p": 0.574,
+     "se": 0.017
+    },
+    "spend_on_wins": 5257,
+    "no_claim": 347,
+    "raised": 155
+   },
+   "aware_q90": {
+    "win": {
+     "k": 467,
+     "n": 814,
+     "p": 0.574,
+     "se": 0.017
+    },
+    "spend_on_wins": 8030,
+    "no_claim": 347,
+    "raised": 223
+   },
+   "need75": {
+    "win": {
+     "k": 467,
+     "n": 814,
+     "p": 0.574,
+     "se": 0.017
+    },
+    "spend_on_wins": 4022,
+    "no_claim": 347,
+    "raised": 13
+   },
+   "actual": {
+    "win": {
+     "k": 814,
+     "n": 814,
+     "p": 1.0,
+     "se": 0.0
+    },
+    "spend_on_wins": 5803
+   },
+   "flipped_to_win": 0,
+   "extra_paid_where_ours_won_anyway": 1723,
+   "lost_though_worth_enough": 0,
+   "lost_worth_too_low": 0
+  },
+  "QB": {
+   "contested": {
+    "seats": 40,
+    "ours": {
+     "win": {
+      "k": 9,
+      "n": 40,
+      "p": 0.225,
+      "se": 0.066
+     },
+     "spend_on_wins": 183,
+     "no_claim": 12,
+     "raised": 0
+    },
+    "aware": {
+     "win": {
+      "k": 9,
+      "n": 40,
+      "p": 0.225,
+      "se": 0.066
+     },
+     "spend_on_wins": 192,
+     "no_claim": 12,
+     "raised": 7
+    },
+    "aware_n2": {
+     "win": {
+      "k": 11,
+      "n": 40,
+      "p": 0.275,
+      "se": 0.071
+     },
+     "spend_on_wins": 226,
+     "no_claim": 12,
+     "raised": 12
+    },
+    "aware_n4": {
+     "win": {
+      "k": 9,
+      "n": 40,
+      "p": 0.225,
+      "se": 0.066
+     },
+     "spend_on_wins": 192,
+     "no_claim": 12,
+     "raised": 6
+    },
+    "aware_rank1": {
+     "win": {
+      "k": 9,
+      "n": 40,
+      "p": 0.225,
+      "se": 0.066
+     },
+     "spend_on_wins": 192,
+     "no_claim": 12,
+     "raised": 7
+    },
+    "aware_q90": {
+     "win": {
+      "k": 10,
+      "n": 40,
+      "p": 0.25,
+      "se": 0.068
+     },
+     "spend_on_wins": 273,
+     "no_claim": 12,
+     "raised": 9
+    },
+    "need75": {
+     "win": {
+      "k": 9,
+      "n": 40,
+      "p": 0.225,
+      "se": 0.066
+     },
+     "spend_on_wins": 183,
+     "no_claim": 12,
+     "raised": 7
+    },
+    "actual": {
+     "win": {
+      "k": 18,
+      "n": 40,
+      "p": 0.45,
+      "se": 0.079
+     },
+     "spend_on_wins": 327
+    },
+    "flipped_to_win": 0,
+    "extra_paid_where_ours_won_anyway": 9,
+    "lost_though_worth_enough": 5,
+    "lost_worth_too_low": 14
+   },
+   "uncontested": {
+    "seats": 97,
+    "ours": {
+     "win": {
+      "k": 59,
+      "n": 97,
+      "p": 0.608,
+      "se": 0.05
+     },
+     "spend_on_wins": 764,
+     "no_claim": 38,
+     "raised": 0
+    },
+    "aware": {
+     "win": {
+      "k": 59,
+      "n": 97,
+      "p": 0.608,
+      "se": 0.05
+     },
+     "spend_on_wins": 868,
+     "no_claim": 38,
+     "raised": 18
+    },
+    "aware_n2": {
+     "win": {
+      "k": 59,
+      "n": 97,
+      "p": 0.608,
+      "se": 0.05
+     },
+     "spend_on_wins": 966,
+     "no_claim": 38,
+     "raised": 30
+    },
+    "aware_n4": {
+     "win": {
+      "k": 59,
+      "n": 97,
+      "p": 0.608,
+      "se": 0.05
+     },
+     "spend_on_wins": 836,
+     "no_claim": 38,
+     "raised": 12
+    },
+    "aware_rank1": {
+     "win": {
+      "k": 59,
+      "n": 97,
+      "p": 0.608,
+      "se": 0.05
+     },
+     "spend_on_wins": 970,
+     "no_claim": 38,
+     "raised": 27
+    },
+    "aware_q90": {
+     "win": {
+      "k": 59,
+      "n": 97,
+      "p": 0.608,
+      "se": 0.05
+     },
+     "spend_on_wins": 1165,
+     "no_claim": 38,
+     "raised": 21
+    },
+    "need75": {
+     "win": {
+      "k": 59,
+      "n": 97,
+      "p": 0.608,
+      "se": 0.05
+     },
+     "spend_on_wins": 764,
+     "no_claim": 38,
+     "raised": 0
+    },
+    "actual": {
+     "win": {
+      "k": 97,
+      "n": 97,
+      "p": 1.0,
+      "se": 0.0
+     },
+     "spend_on_wins": 846
+    },
+    "flipped_to_win": 0,
+    "extra_paid_where_ours_won_anyway": 104,
+    "lost_though_worth_enough": 0,
+    "lost_worth_too_low": 0
+   }
+  },
+  "RB": {
+   "contested": {
+    "seats": 117,
+    "ours": {
+     "win": {
+      "k": 30,
+      "n": 117,
+      "p": 0.256,
+      "se": 0.04
+     },
+     "spend_on_wins": 578,
+     "no_claim": 28,
+     "raised": 0
+    },
+    "aware": {
+     "win": {
+      "k": 39,
+      "n": 117,
+      "p": 0.333,
+      "se": 0.044
+     },
+     "spend_on_wins": 1031,
+     "no_claim": 28,
+     "raised": 37
+    },
+    "aware_n2": {
+     "win": {
+      "k": 40,
+      "n": 117,
+      "p": 0.342,
+      "se": 0.044
+     },
+     "spend_on_wins": 1100,
+     "no_claim": 28,
+     "raised": 51
+    },
+    "aware_n4": {
+     "win": {
+      "k": 38,
+      "n": 117,
+      "p": 0.325,
+      "se": 0.043
+     },
+     "spend_on_wins": 983,
+     "no_claim": 28,
+     "raised": 31
+    },
+    "aware_rank1": {
+     "win": {
+      "k": 43,
+      "n": 117,
+      "p": 0.368,
+      "se": 0.045
+     },
+     "spend_on_wins": 1135,
+     "no_claim": 28,
+     "raised": 45
+    },
+    "aware_q90": {
+     "win": {
+      "k": 41,
+      "n": 117,
+      "p": 0.35,
+      "se": 0.044
+     },
+     "spend_on_wins": 1536,
+     "no_claim": 28,
+     "raised": 38
+    },
+    "need75": {
+     "win": {
+      "k": 30,
+      "n": 117,
+      "p": 0.256,
+      "se": 0.04
+     },
+     "spend_on_wins": 578,
+     "no_claim": 28,
+     "raised": 15
+    },
+    "actual": {
+     "win": {
+      "k": 45,
+      "n": 117,
+      "p": 0.385,
+      "se": 0.045
+     },
+     "spend_on_wins": 1384
+    },
+    "flipped_to_win": 9,
+    "extra_paid_where_ours_won_anyway": 198,
+    "lost_though_worth_enough": 22,
+    "lost_worth_too_low": 37
+   },
+   "uncontested": {
+    "seats": 143,
+    "ours": {
+     "win": {
+      "k": 64,
+      "n": 143,
+      "p": 0.448,
+      "se": 0.042
+     },
+     "spend_on_wins": 803,
+     "no_claim": 79,
+     "raised": 0
+    },
+    "aware": {
+     "win": {
+      "k": 64,
+      "n": 143,
+      "p": 0.448,
+      "se": 0.042
+     },
+     "spend_on_wins": 1027,
+     "no_claim": 79,
+     "raised": 19
+    },
+    "aware_n2": {
+     "win": {
+      "k": 64,
+      "n": 143,
+      "p": 0.448,
+      "se": 0.042
+     },
+     "spend_on_wins": 1101,
+     "no_claim": 79,
+     "raised": 29
+    },
+    "aware_n4": {
+     "win": {
+      "k": 64,
+      "n": 143,
+      "p": 0.448,
+      "se": 0.042
+     },
+     "spend_on_wins": 1026,
+     "no_claim": 79,
+     "raised": 18
+    },
+    "aware_rank1": {
+     "win": {
+      "k": 64,
+      "n": 143,
+      "p": 0.448,
+      "se": 0.042
+     },
+     "spend_on_wins": 1031,
+     "no_claim": 79,
+     "raised": 21
+    },
+    "aware_q90": {
+     "win": {
+      "k": 64,
+      "n": 143,
+      "p": 0.448,
+      "se": 0.042
+     },
+     "spend_on_wins": 1266,
+     "no_claim": 79,
+     "raised": 24
+    },
+    "need75": {
+     "win": {
+      "k": 64,
+      "n": 143,
+      "p": 0.448,
+      "se": 0.042
+     },
+     "spend_on_wins": 814,
+     "no_claim": 79,
+     "raised": 3
+    },
+    "actual": {
+     "win": {
+      "k": 143,
+      "n": 143,
+      "p": 1.0,
+      "se": 0.0
+     },
+     "spend_on_wins": 1247
+    },
+    "flipped_to_win": 0,
+    "extra_paid_where_ours_won_anyway": 224,
+    "lost_though_worth_enough": 0,
+    "lost_worth_too_low": 0
+   }
+  },
+  "WR": {
+   "contested": {
+    "seats": 131,
+    "ours": {
+     "win": {
+      "k": 28,
+      "n": 131,
+      "p": 0.214,
+      "se": 0.036
+     },
+     "spend_on_wins": 391,
+     "no_claim": 38,
+     "raised": 0
+    },
+    "aware": {
+     "win": {
+      "k": 36,
+      "n": 131,
+      "p": 0.275,
+      "se": 0.039
+     },
+     "spend_on_wins": 845,
+     "no_claim": 38,
+     "raised": 31
+    },
+    "aware_n2": {
+     "win": {
+      "k": 37,
+      "n": 131,
+      "p": 0.282,
+      "se": 0.039
+     },
+     "spend_on_wins": 889,
+     "no_claim": 38,
+     "raised": 35
+    },
+    "aware_n4": {
+     "win": {
+      "k": 33,
+      "n": 131,
+      "p": 0.252,
+      "se": 0.038
+     },
+     "spend_on_wins": 698,
+     "no_claim": 38,
+     "raised": 21
+    },
+    "aware_rank1": {
+     "win": {
+      "k": 35,
+      "n": 131,
+      "p": 0.267,
+      "se": 0.039
+     },
+     "spend_on_wins": 774,
+     "no_claim": 38,
+     "raised": 24
+    },
+    "aware_q90": {
+     "win": {
+      "k": 36,
+      "n": 131,
+      "p": 0.275,
+      "se": 0.039
+     },
+     "spend_on_wins": 1028,
+     "no_claim": 38,
+     "raised": 31
+    },
+    "need75": {
+     "win": {
+      "k": 29,
+      "n": 131,
+      "p": 0.221,
+      "se": 0.036
+     },
+     "spend_on_wins": 396,
+     "no_claim": 38,
+     "raised": 20
+    },
+    "actual": {
+     "win": {
+      "k": 56,
+      "n": 131,
+      "p": 0.427,
+      "se": 0.043
+     },
+     "spend_on_wins": 1137
+    },
+    "flipped_to_win": 8,
+    "extra_paid_where_ours_won_anyway": 246,
+    "lost_though_worth_enough": 27,
+    "lost_worth_too_low": 38
+   },
+   "uncontested": {
+    "seats": 209,
+    "ours": {
+     "win": {
+      "k": 121,
+      "n": 209,
+      "p": 0.579,
+      "se": 0.034
+     },
+     "spend_on_wins": 1030,
+     "no_claim": 88,
+     "raised": 0
+    },
+    "aware": {
+     "win": {
+      "k": 121,
+      "n": 209,
+      "p": 0.579,
+      "se": 0.034
+     },
+     "spend_on_wins": 1550,
+     "no_claim": 88,
+     "raised": 46
+    },
+    "aware_n2": {
+     "win": {
+      "k": 121,
+      "n": 209,
+      "p": 0.579,
+      "se": 0.034
+     },
+     "spend_on_wins": 1760,
+     "no_claim": 88,
+     "raised": 67
+    },
+    "aware_n4": {
+     "win": {
+      "k": 121,
+      "n": 209,
+      "p": 0.579,
+      "se": 0.034
+     },
+     "spend_on_wins": 1367,
+     "no_claim": 88,
+     "raised": 28
+    },
+    "aware_rank1": {
+     "win": {
+      "k": 121,
+      "n": 209,
+      "p": 0.579,
+      "se": 0.034
+     },
+     "spend_on_wins": 1361,
+     "no_claim": 88,
+     "raised": 30
+    },
+    "aware_q90": {
+     "win": {
+      "k": 121,
+      "n": 209,
+      "p": 0.579,
+      "se": 0.034
+     },
+     "spend_on_wins": 1754,
+     "no_claim": 88,
+     "raised": 46
+    },
+    "need75": {
+     "win": {
+      "k": 121,
+      "n": 209,
+      "p": 0.579,
+      "se": 0.034
+     },
+     "spend_on_wins": 1041,
+     "no_claim": 88,
+     "raised": 6
+    },
+    "actual": {
+     "win": {
+      "k": 209,
+      "n": 209,
+      "p": 1.0,
+      "se": 0.0
+     },
+     "spend_on_wins": 1916
+    },
+    "flipped_to_win": 0,
+    "extra_paid_where_ours_won_anyway": 520,
+    "lost_though_worth_enough": 0,
+    "lost_worth_too_low": 0
+   }
+  },
+  "TE": {
+   "contested": {
+    "seats": 34,
+    "ours": {
+     "win": {
+      "k": 4,
+      "n": 34,
+      "p": 0.118,
+      "se": 0.055
+     },
+     "spend_on_wins": 42,
+     "no_claim": 11,
+     "raised": 0
+    },
+    "aware": {
+     "win": {
+      "k": 4,
+      "n": 34,
+      "p": 0.118,
+      "se": 0.055
+     },
+     "spend_on_wins": 52,
+     "no_claim": 11,
+     "raised": 5
+    },
+    "aware_n2": {
+     "win": {
+      "k": 6,
+      "n": 34,
+      "p": 0.176,
+      "se": 0.065
+     },
+     "spend_on_wins": 126,
+     "no_claim": 11,
+     "raised": 7
+    },
+    "aware_n4": {
+     "win": {
+      "k": 4,
+      "n": 34,
+      "p": 0.118,
+      "se": 0.055
+     },
+     "spend_on_wins": 52,
+     "no_claim": 11,
+     "raised": 5
+    },
+    "aware_rank1": {
+     "win": {
+      "k": 6,
+      "n": 34,
+      "p": 0.176,
+      "se": 0.065
+     },
+     "spend_on_wins": 142,
+     "no_claim": 11,
+     "raised": 6
+    },
+    "aware_q90": {
+     "win": {
+      "k": 6,
+      "n": 34,
+      "p": 0.176,
+      "se": 0.065
+     },
+     "spend_on_wins": 132,
+     "no_claim": 11,
+     "raised": 5
+    },
+    "need75": {
+     "win": {
+      "k": 4,
+      "n": 34,
+      "p": 0.118,
+      "se": 0.055
+     },
+     "spend_on_wins": 42,
+     "no_claim": 11,
+     "raised": 0
+    },
+    "actual": {
+     "win": {
+      "k": 16,
+      "n": 34,
+      "p": 0.471,
+      "se": 0.086
+     },
+     "spend_on_wins": 297
+    },
+    "flipped_to_win": 0,
+    "extra_paid_where_ours_won_anyway": 10,
+    "lost_though_worth_enough": 12,
+    "lost_worth_too_low": 7
+   },
+   "uncontested": {
+    "seats": 102,
+    "ours": {
+     "win": {
+      "k": 68,
+      "n": 102,
+      "p": 0.667,
+      "se": 0.047
+     },
+     "spend_on_wins": 695,
+     "no_claim": 34,
+     "raised": 0
+    },
+    "aware": {
+     "win": {
+      "k": 68,
+      "n": 102,
+      "p": 0.667,
+      "se": 0.047
+     },
+     "spend_on_wins": 773,
+     "no_claim": 34,
+     "raised": 14
+    },
+    "aware_n2": {
+     "win": {
+      "k": 68,
+      "n": 102,
+      "p": 0.667,
+      "se": 0.047
+     },
+     "spend_on_wins": 846,
+     "no_claim": 34,
+     "raised": 28
+    },
+    "aware_n4": {
+     "win": {
+      "k": 68,
+      "n": 102,
+      "p": 0.667,
+      "se": 0.047
+     },
+     "spend_on_wins": 730,
+     "no_claim": 34,
+     "raised": 8
+    },
+    "aware_rank1": {
+     "win": {
+      "k": 68,
+      "n": 102,
+      "p": 0.667,
+      "se": 0.047
+     },
+     "spend_on_wins": 754,
+     "no_claim": 34,
+     "raised": 17
+    },
+    "aware_q90": {
+     "win": {
+      "k": 68,
+      "n": 102,
+      "p": 0.667,
+      "se": 0.047
+     },
+     "spend_on_wins": 847,
+     "no_claim": 34,
+     "raised": 18
+    },
+    "need75": {
+     "win": {
+      "k": 68,
+      "n": 102,
+      "p": 0.667,
+      "se": 0.047
+     },
+     "spend_on_wins": 695,
+     "no_claim": 34,
+     "raised": 0
+    },
+    "actual": {
+     "win": {
+      "k": 102,
+      "n": 102,
+      "p": 1.0,
+      "se": 0.0
+     },
+     "spend_on_wins": 929
+    },
+    "flipped_to_win": 0,
+    "extra_paid_where_ours_won_anyway": 78,
+    "lost_though_worth_enough": 0,
+    "lost_worth_too_low": 0
+   }
+  },
+  "K": {
+   "contested": {
+    "seats": 31,
+    "ours": {
+     "win": {
+      "k": 4,
+      "n": 31,
+      "p": 0.129,
+      "se": 0.06
+     },
+     "spend_on_wins": 13,
+     "no_claim": 16,
+     "raised": 0
+    },
+    "aware": {
+     "win": {
+      "k": 8,
+      "n": 31,
+      "p": 0.258,
+      "se": 0.079
+     },
+     "spend_on_wins": 84,
+     "no_claim": 16,
+     "raised": 9
+    },
+    "aware_n2": {
+     "win": {
+      "k": 10,
+      "n": 31,
+      "p": 0.323,
+      "se": 0.084
+     },
+     "spend_on_wins": 112,
+     "no_claim": 16,
+     "raised": 11
+    },
+    "aware_n4": {
+     "win": {
+      "k": 8,
+      "n": 31,
+      "p": 0.258,
+      "se": 0.079
+     },
+     "spend_on_wins": 84,
+     "no_claim": 16,
+     "raised": 8
+    },
+    "aware_rank1": {
+     "win": {
+      "k": 7,
+      "n": 31,
+      "p": 0.226,
+      "se": 0.075
+     },
+     "spend_on_wins": 73,
+     "no_claim": 16,
+     "raised": 4
+    },
+    "aware_q90": {
+     "win": {
+      "k": 8,
+      "n": 31,
+      "p": 0.258,
+      "se": 0.079
+     },
+     "spend_on_wins": 124,
+     "no_claim": 16,
+     "raised": 9
+    },
+    "need75": {
+     "win": {
+      "k": 4,
+      "n": 31,
+      "p": 0.129,
+      "se": 0.06
+     },
+     "spend_on_wins": 13,
+     "no_claim": 16,
+     "raised": 0
+    },
+    "actual": {
+     "win": {
+      "k": 14,
+      "n": 31,
+      "p": 0.452,
+      "se": 0.089
+     },
+     "spend_on_wins": 63
+    },
+    "flipped_to_win": 4,
+    "extra_paid_where_ours_won_anyway": 22,
+    "lost_though_worth_enough": 6,
+    "lost_worth_too_low": 5
+   },
+   "uncontested": {
+    "seats": 100,
+    "ours": {
+     "win": {
+      "k": 52,
+      "n": 100,
+      "p": 0.52,
+      "se": 0.05
+     },
+     "spend_on_wins": 264,
+     "no_claim": 48,
+     "raised": 0
+    },
+    "aware": {
+     "win": {
+      "k": 52,
+      "n": 100,
+      "p": 0.52,
+      "se": 0.05
+     },
+     "spend_on_wins": 451,
+     "no_claim": 48,
+     "raised": 29
+    },
+    "aware_n2": {
+     "win": {
+      "k": 52,
+      "n": 100,
+      "p": 0.52,
+      "se": 0.05
+     },
+     "spend_on_wins": 493,
+     "no_claim": 48,
+     "raised": 37
+    },
+    "aware_n4": {
+     "win": {
+      "k": 52,
+      "n": 100,
+      "p": 0.52,
+      "se": 0.05
+     },
+     "spend_on_wins": 373,
+     "no_claim": 48,
+     "raised": 16
+    },
+    "aware_rank1": {
+     "win": {
+      "k": 52,
+      "n": 100,
+      "p": 0.52,
+      "se": 0.05
+     },
+     "spend_on_wins": 399,
+     "no_claim": 48,
+     "raised": 16
+    },
+    "aware_q90": {
+     "win": {
+      "k": 52,
+      "n": 100,
+      "p": 0.52,
+      "se": 0.05
+     },
+     "spend_on_wins": 565,
+     "no_claim": 48,
+     "raised": 29
+    },
+    "need75": {
+     "win": {
+      "k": 52,
+      "n": 100,
+      "p": 0.52,
+      "se": 0.05
+     },
+     "spend_on_wins": 264,
+     "no_claim": 48,
+     "raised": 0
+    },
+    "actual": {
+     "win": {
+      "k": 100,
+      "n": 100,
+      "p": 1.0,
+      "se": 0.0
+     },
+     "spend_on_wins": 230
+    },
+    "flipped_to_win": 0,
+    "extra_paid_where_ours_won_anyway": 187,
+    "lost_though_worth_enough": 0,
+    "lost_worth_too_low": 0
+   }
+  },
+  "DEF": {
+   "contested": {
+    "seats": 184,
+    "ours": {
+     "win": {
+      "k": 15,
+      "n": 184,
+      "p": 0.082,
+      "se": 0.02
+     },
+     "spend_on_wins": 103,
+     "no_claim": 78,
+     "raised": 0
+    },
+    "aware": {
+     "win": {
+      "k": 33,
+      "n": 184,
+      "p": 0.179,
+      "se": 0.028
+     },
+     "spend_on_wins": 408,
+     "no_claim": 78,
+     "raised": 51
+    },
+    "aware_n2": {
+     "win": {
+      "k": 35,
+      "n": 184,
+      "p": 0.19,
+      "se": 0.029
+     },
+     "spend_on_wins": 437,
+     "no_claim": 78,
+     "raised": 55
+    },
+    "aware_n4": {
+     "win": {
+      "k": 29,
+      "n": 184,
+      "p": 0.158,
+      "se": 0.027
+     },
+     "spend_on_wins": 341,
+     "no_claim": 78,
+     "raised": 45
+    },
+    "aware_rank1": {
+     "win": {
+      "k": 27,
+      "n": 184,
+      "p": 0.147,
+      "se": 0.026
+     },
+     "spend_on_wins": 257,
+     "no_claim": 78,
+     "raised": 30
+    },
+    "aware_q90": {
+     "win": {
+      "k": 41,
+      "n": 184,
+      "p": 0.223,
+      "se": 0.031
+     },
+     "spend_on_wins": 1099,
+     "no_claim": 78,
+     "raised": 52
+    },
+    "need75": {
+     "win": {
+      "k": 21,
+      "n": 184,
+      "p": 0.114,
+      "se": 0.023
+     },
+     "spend_on_wins": 132,
+     "no_claim": 78,
+     "raised": 53
+    },
+    "actual": {
+     "win": {
+      "k": 72,
+      "n": 184,
+      "p": 0.391,
+      "se": 0.036
+     },
+     "spend_on_wins": 815
+    },
+    "flipped_to_win": 18,
+    "extra_paid_where_ours_won_anyway": 114,
+    "lost_though_worth_enough": 49,
+    "lost_worth_too_low": 42
+   },
+   "uncontested": {
+    "seats": 163,
+    "ours": {
+     "win": {
+      "k": 103,
+      "n": 163,
+      "p": 0.632,
+      "se": 0.038
+     },
+     "spend_on_wins": 439,
+     "no_claim": 60,
+     "raised": 0
+    },
+    "aware": {
+     "win": {
+      "k": 103,
+      "n": 163,
+      "p": 0.632,
+      "se": 0.038
+     },
+     "spend_on_wins": 1049,
+     "no_claim": 60,
+     "raised": 80
+    },
+    "aware_n2": {
+     "win": {
+      "k": 103,
+      "n": 163,
+      "p": 0.632,
+      "se": 0.038
+     },
+     "spend_on_wins": 1077,
+     "no_claim": 60,
+     "raised": 83
+    },
+    "aware_n4": {
+     "win": {
+      "k": 103,
+      "n": 163,
+      "p": 0.632,
+      "se": 0.038
+     },
+     "spend_on_wins": 1021,
+     "no_claim": 60,
+     "raised": 76
+    },
+    "aware_rank1": {
+     "win": {
+      "k": 103,
+      "n": 163,
+      "p": 0.632,
+      "se": 0.038
+     },
+     "spend_on_wins": 742,
+     "no_claim": 60,
+     "raised": 44
+    },
+    "aware_q90": {
+     "win": {
+      "k": 103,
+      "n": 163,
+      "p": 0.632,
+      "se": 0.038
+     },
+     "spend_on_wins": 2433,
+     "no_claim": 60,
+     "raised": 85
+    },
+    "need75": {
+     "win": {
+      "k": 103,
+      "n": 163,
+      "p": 0.632,
+      "se": 0.038
+     },
+     "spend_on_wins": 444,
+     "no_claim": 60,
+     "raised": 4
+    },
+    "actual": {
+     "win": {
+      "k": 163,
+      "n": 163,
+      "p": 1.0,
+      "se": 0.0
+     },
+     "spend_on_wins": 635
+    },
+    "flipped_to_win": 0,
+    "extra_paid_where_ours_won_anyway": 610,
+    "lost_though_worth_enough": 0,
+    "lost_worth_too_low": 0
+   }
+  },
+  "starter_now_contested": {
+   "seats": 192,
+   "ours": {
+    "win": {
+     "k": 65,
+     "n": 192,
+     "p": 0.339,
+     "se": 0.034
+    },
+    "spend_on_wins": 1164,
+    "no_claim": 60,
+    "raised": 0
+   },
+   "aware": {
+    "win": {
+     "k": 84,
+     "n": 192,
+     "p": 0.438,
+     "se": 0.036
+    },
+    "spend_on_wins": 1972,
+    "no_claim": 60,
+    "raised": 98
+   },
+   "aware_n2": {
+    "win": {
+     "k": 87,
+     "n": 192,
+     "p": 0.453,
+     "se": 0.036
+    },
+    "spend_on_wins": 2074,
+    "no_claim": 60,
+    "raised": 107
+   },
+   "aware_n4": {
+    "win": {
+     "k": 83,
+     "n": 192,
+     "p": 0.432,
+     "se": 0.036
+    },
+    "spend_on_wins": 1903,
+    "no_claim": 60,
+    "raised": 90
+   },
+   "aware_rank1": {
+    "win": {
+     "k": 84,
+     "n": 192,
+     "p": 0.438,
+     "se": 0.036
+    },
+    "spend_on_wins": 1899,
+    "no_claim": 60,
+    "raised": 72
+   },
+   "aware_q90": {
+    "win": {
+     "k": 97,
+     "n": 192,
+     "p": 0.505,
+     "se": 0.036
+    },
+    "spend_on_wins": 3339,
+    "no_claim": 60,
+    "raised": 102
+   },
+   "need75": {
+    "win": {
+     "k": 65,
+     "n": 192,
+     "p": 0.339,
+     "se": 0.034
+    },
+    "spend_on_wins": 1164,
+    "no_claim": 60,
+    "raised": 2
+   },
+   "actual": {
+    "win": {
+     "k": 112,
+     "n": 192,
+     "p": 0.583,
+     "se": 0.036
+    },
+    "spend_on_wins": 1605
+   },
+   "flipped_to_win": 19,
+   "extra_paid_where_ours_won_anyway": 470,
+   "lost_though_worth_enough": 46,
+   "lost_worth_too_low": 21
+  },
+  "by_season_contested": {
+   "2023": {
+    "seats": 77,
+    "ours": {
+     "win": {
+      "k": 15,
+      "n": 77,
+      "p": 0.195,
+      "se": 0.045
+     },
+     "spend_on_wins": 106,
+     "no_claim": 24,
+     "raised": 0
+    },
+    "aware": {
+     "win": {
+      "k": 20,
+      "n": 77,
+      "p": 0.26,
+      "se": 0.05
+     },
+     "spend_on_wins": 308,
+     "no_claim": 24,
+     "raised": 17
+    },
+    "aware_n2": {
+     "win": {
+      "k": 24,
+      "n": 77,
+      "p": 0.312,
+      "se": 0.053
+     },
+     "spend_on_wins": 375,
+     "no_claim": 24,
+     "raised": 29
+    },
+    "aware_n4": {
+     "win": {
+      "k": 19,
+      "n": 77,
+      "p": 0.247,
+      "se": 0.049
+     },
+     "spend_on_wins": 266,
+     "no_claim": 24,
+     "raised": 13
+    },
+    "aware_rank1": {
+     "win": {
+      "k": 21,
+      "n": 77,
+      "p": 0.273,
+      "se": 0.051
+     },
+     "spend_on_wins": 298,
+     "no_claim": 24,
+     "raised": 18
+    },
+    "aware_q90": {
+     "win": {
+      "k": 22,
+      "n": 77,
+      "p": 0.286,
+      "se": 0.051
+     },
+     "spend_on_wins": 520,
+     "no_claim": 24,
+     "raised": 17
+    },
+    "need75": {
+     "win": {
+      "k": 15,
+      "n": 77,
+      "p": 0.195,
+      "se": 0.045
+     },
+     "spend_on_wins": 106,
+     "no_claim": 24,
+     "raised": 4
+    },
+    "actual": {
+     "win": {
+      "k": 35,
+      "n": 77,
+      "p": 0.455,
+      "se": 0.057
+     },
+     "spend_on_wins": 539
+    },
+    "flipped_to_win": 5,
+    "extra_paid_where_ours_won_anyway": 132,
+    "lost_though_worth_enough": 21,
+    "lost_worth_too_low": 17
+   },
+   "2024": {
+    "seats": 112,
+    "ours": {
+     "win": {
+      "k": 21,
+      "n": 112,
+      "p": 0.188,
+      "se": 0.037
+     },
+     "spend_on_wins": 203,
+     "no_claim": 39,
+     "raised": 0
+    },
+    "aware": {
+     "win": {
+      "k": 35,
+      "n": 112,
+      "p": 0.312,
+      "se": 0.044
+     },
+     "spend_on_wins": 609,
+     "no_claim": 39,
+     "raised": 36
+    },
+    "aware_n2": {
+     "win": {
+      "k": 37,
+      "n": 112,
+      "p": 0.33,
+      "se": 0.044
+     },
+     "spend_on_wins": 687,
+     "no_claim": 39,
+     "raised": 44
+    },
+    "aware_n4": {
+     "win": {
+      "k": 32,
+      "n": 112,
+      "p": 0.286,
+      "se": 0.043
+     },
+     "spend_on_wins": 475,
+     "no_claim": 39,
+     "raised": 28
+    },
+    "aware_rank1": {
+     "win": {
+      "k": 31,
+      "n": 112,
+      "p": 0.277,
+      "se": 0.042
+     },
+     "spend_on_wins": 548,
+     "no_claim": 39,
+     "raised": 30
+    },
+    "aware_q90": {
+     "win": {
+      "k": 36,
+      "n": 112,
+      "p": 0.321,
+      "se": 0.044
+     },
+     "spend_on_wins": 893,
+     "no_claim": 39,
+     "raised": 37
+    },
+    "need75": {
+     "win": {
+      "k": 21,
+      "n": 112,
+      "p": 0.188,
+      "se": 0.037
+     },
+     "spend_on_wins": 203,
+     "no_claim": 39,
+     "raised": 11
+    },
+    "actual": {
+     "win": {
+      "k": 49,
+      "n": 112,
+      "p": 0.438,
+      "se": 0.047
+     },
+     "spend_on_wins": 948
+    },
+    "flipped_to_win": 14,
+    "extra_paid_where_ours_won_anyway": 181,
+    "lost_though_worth_enough": 29,
+    "lost_worth_too_low": 23
+   },
+   "2025": {
+    "seats": 149,
+    "ours": {
+     "win": {
+      "k": 17,
+      "n": 149,
+      "p": 0.114,
+      "se": 0.026
+     },
+     "spend_on_wins": 296,
+     "no_claim": 53,
+     "raised": 0
+    },
+    "aware": {
+     "win": {
+      "k": 28,
+      "n": 149,
+      "p": 0.188,
+      "se": 0.032
+     },
+     "spend_on_wins": 551,
+     "no_claim": 53,
+     "raised": 30
+    },
+    "aware_n2": {
+     "win": {
+      "k": 31,
+      "n": 149,
+      "p": 0.208,
+      "se": 0.033
+     },
+     "spend_on_wins": 640,
+     "no_claim": 53,
+     "raised": 37
+    },
+    "aware_n4": {
+     "win": {
+      "k": 28,
+      "n": 149,
+      "p": 0.188,
+      "se": 0.032
+     },
+     "spend_on_wins": 538,
+     "no_claim": 53,
+     "raised": 25
+    },
+    "aware_rank1": {
+     "win": {
+      "k": 31,
+      "n": 149,
+      "p": 0.208,
+      "se": 0.033
+     },
+     "spend_on_wins": 638,
+     "no_claim": 53,
+     "raised": 27
+    },
+    "aware_q90": {
+     "win": {
+      "k": 29,
+      "n": 149,
+      "p": 0.195,
+      "se": 0.032
+     },
+     "spend_on_wins": 817,
+     "no_claim": 53,
+     "raised": 32
+    },
+    "need75": {
+     "win": {
+      "k": 21,
+      "n": 149,
+      "p": 0.141,
+      "se": 0.029
+     },
+     "spend_on_wins": 310,
+     "no_claim": 53,
+     "raised": 31
+    },
+    "actual": {
+     "win": {
+      "k": 60,
+      "n": 149,
+      "p": 0.403,
+      "se": 0.04
+     },
+     "spend_on_wins": 1200
+    },
+    "flipped_to_win": 11,
+    "extra_paid_where_ours_won_anyway": 43,
+    "lost_though_worth_enough": 36,
+    "lost_worth_too_low": 43
+   },
+   "2026": {
+    "seats": 199,
+    "ours": {
+     "win": {
+      "k": 37,
+      "n": 199,
+      "p": 0.186,
+      "se": 0.028
+     },
+     "spend_on_wins": 705,
+     "no_claim": 67,
+     "raised": 0
+    },
+    "aware": {
+     "win": {
+      "k": 46,
+      "n": 199,
+      "p": 0.231,
+      "se": 0.03
+     },
+     "spend_on_wins": 1144,
+     "no_claim": 67,
+     "raised": 57
+    },
+    "aware_n2": {
+     "win": {
+      "k": 47,
+      "n": 199,
+      "p": 0.236,
+      "se": 0.03
+     },
+     "spend_on_wins": 1188,
+     "no_claim": 67,
+     "raised": 61
+    },
+    "aware_n4": {
+     "win": {
+      "k": 42,
+      "n": 199,
+      "p": 0.211,
+      "se": 0.029
+     },
+     "spend_on_wins": 1071,
+     "no_claim": 67,
+     "raised": 50
+    },
+    "aware_rank1": {
+     "win": {
+      "k": 44,
+      "n": 199,
+      "p": 0.221,
+      "se": 0.029
+     },
+     "spend_on_wins": 1089,
+     "no_claim": 67,
+     "raised": 41
+    },
+    "aware_q90": {
+     "win": {
+      "k": 55,
+      "n": 199,
+      "p": 0.276,
+      "se": 0.032
+     },
+     "spend_on_wins": 1962,
+     "no_claim": 67,
+     "raised": 58
+    },
+    "need75": {
+     "win": {
+      "k": 40,
+      "n": 199,
+      "p": 0.201,
+      "se": 0.028
+     },
+     "spend_on_wins": 725,
+     "no_claim": 67,
+     "raised": 49
+    },
+    "actual": {
+     "win": {
+      "k": 77,
+      "n": 199,
+      "p": 0.387,
+      "se": 0.035
+     },
+     "spend_on_wins": 1336
+    },
+    "flipped_to_win": 9,
+    "extra_paid_where_ours_won_anyway": 243,
+    "lost_though_worth_enough": 35,
+    "lost_worth_too_low": 60
+   }
+  }
+ },
+ "q4": {
+  "K": {
+   "seats_we_would_claim": 67,
+   "contested": {
+    "k": 15,
+    "n": 67,
+    "p": 0.224,
+    "se": 0.051
+   },
+   "winner_seat": {
+    "rows": 56,
+    "lost": {
+     "k": 2,
+     "n": 56,
+     "p": 0.036,
+     "se": 0.025
+    },
+    "lost_main_run": {
+     "k": 1,
+     "n": 15,
+     "p": 0.067,
+     "se": 0.064
+    }
+   },
+   "policies": {
+    "ours": {
+     "win_if_contested": {
+      "k": 4,
+      "n": 15,
+      "p": 0.267,
+      "se": 0.114
+     },
+     "spend_on_wins": 277,
+     "spend_on_uncontested": 264
+    },
+    "beat_all": {
+     "win_if_contested": {
+      "k": 7,
+      "n": 15,
+      "p": 0.467,
+      "se": 0.129
+     },
+     "spend_on_wins": 416,
+     "spend_on_uncontested": 372
+    },
+    "aware": {
+     "win_if_contested": {
+      "k": 8,
+      "n": 15,
+      "p": 0.533,
+      "se": 0.129
+     },
+     "spend_on_wins": 535,
+     "spend_on_uncontested": 451
+    },
+    "need75": {
+     "win_if_contested": {
+      "k": 4,
+      "n": 15,
+      "p": 0.267,
+      "se": 0.114
+     },
+     "spend_on_wins": 277,
+     "spend_on_uncontested": 264
+    }
+   },
+   "real_points_vs_fallback_se": 1.46,
+   "proj_points_lost_se": 0.06,
+   "lost_if_contested": {
+    "k": 11,
+    "n": 15,
+    "p": 0.733,
+    "se": 0.114
+   },
+   "lost_of_all": {
+    "k": 11,
+    "n": 67,
+    "p": 0.164,
+    "se": 0.045
+   },
+   "proj_points_lost_mean": 0.09,
+   "proj_points_lost_total": 1.0,
+   "real_points_vs_fallback_mean": 1.64,
+   "real_n": 11,
+   "price_to_win_med": 7,
+   "price_to_win_p75": 7,
+   "winnable_within_worth": {
+    "k": 6,
+    "n": 11,
+    "p": 0.545,
+    "se": 0.15
+   },
+   "extra_faab_to_win_those": 29,
+   "weeks": 41,
+   "playoff_lost": {
+    "k": 0,
+    "n": 0,
+    "p": null,
+    "se": null
+   }
+  },
+  "DEF": {
+   "seats_we_would_claim": 209,
+   "contested": {
+    "k": 106,
+    "n": 209,
+    "p": 0.507,
+    "se": 0.035
+   },
+   "winner_seat": {
+    "rows": 125,
+    "lost": {
+     "k": 13,
+     "n": 125,
+     "p": 0.104,
+     "se": 0.027
+    },
+    "lost_main_run": {
+     "k": 6,
+     "n": 26,
+     "p": 0.231,
+     "se": 0.083
+    }
+   },
+   "policies": {
+    "ours": {
+     "win_if_contested": {
+      "k": 15,
+      "n": 106,
+      "p": 0.142,
+      "se": 0.034
+     },
+     "spend_on_wins": 542,
+     "spend_on_uncontested": 439
+    },
+    "beat_all": {
+     "win_if_contested": {
+      "k": 54,
+      "n": 106,
+      "p": 0.509,
+      "se": 0.049
+     },
+     "spend_on_wins": 2306,
+     "spend_on_uncontested": 1534
+    },
+    "aware": {
+     "win_if_contested": {
+      "k": 33,
+      "n": 106,
+      "p": 0.311,
+      "se": 0.045
+     },
+     "spend_on_wins": 1457,
+     "spend_on_uncontested": 1049
+    },
+    "need75": {
+     "win_if_contested": {
+      "k": 21,
+      "n": 106,
+      "p": 0.198,
+      "se": 0.039
+     },
+     "spend_on_wins": 576,
+     "spend_on_uncontested": 444
+    }
+   },
+   "real_points_vs_fallback_se": 0.78,
+   "proj_points_lost_se": 0.1,
+   "lost_if_contested": {
+    "k": 91,
+    "n": 106,
+    "p": 0.858,
+    "se": 0.034
+   },
+   "lost_of_all": {
+    "k": 91,
+    "n": 209,
+    "p": 0.435,
+    "se": 0.034
+   },
+   "proj_points_lost_mean": 0.36,
+   "proj_points_lost_total": 32.8,
+   "real_points_vs_fallback_mean": 1.45,
+   "real_n": 84,
+   "price_to_win_med": 12,
+   "price_to_win_p75": 18,
+   "winnable_within_worth": {
+    "k": 49,
+    "n": 91,
+    "p": 0.538,
+    "se": 0.052
+   },
+   "extra_faab_to_win_those": 331,
+   "weeks": 61,
+   "playoff_lost": {
+    "k": 3,
+    "n": 4,
+    "p": 0.75,
+    "se": 0.217
+   }
+  },
+  "K+DEF": {
+   "seats_we_would_claim": 276,
+   "contested": {
+    "k": 121,
+    "n": 276,
+    "p": 0.438,
+    "se": 0.03
+   },
+   "winner_seat": {
+    "rows": 181,
+    "lost": {
+     "k": 15,
+     "n": 181,
+     "p": 0.083,
+     "se": 0.02
+    },
+    "lost_main_run": {
+     "k": 7,
+     "n": 41,
+     "p": 0.171,
+     "se": 0.059
+    }
+   },
+   "policies": {
+    "ours": {
+     "win_if_contested": {
+      "k": 19,
+      "n": 121,
+      "p": 0.157,
+      "se": 0.033
+     },
+     "spend_on_wins": 819,
+     "spend_on_uncontested": 703
+    },
+    "beat_all": {
+     "win_if_contested": {
+      "k": 61,
+      "n": 121,
+      "p": 0.504,
+      "se": 0.045
+     },
+     "spend_on_wins": 2722,
+     "spend_on_uncontested": 1906
+    },
+    "aware": {
+     "win_if_contested": {
+      "k": 41,
+      "n": 121,
+      "p": 0.339,
+      "se": 0.043
+     },
+     "spend_on_wins": 1992,
+     "spend_on_uncontested": 1500
+    },
+    "need75": {
+     "win_if_contested": {
+      "k": 25,
+      "n": 121,
+      "p": 0.207,
+      "se": 0.037
+     },
+     "spend_on_wins": 853,
+     "spend_on_uncontested": 708
+    }
+   },
+   "real_points_vs_fallback_se": 0.71,
+   "proj_points_lost_se": 0.09,
+   "lost_if_contested": {
+    "k": 102,
+    "n": 121,
+    "p": 0.843,
+    "se": 0.033
+   },
+   "lost_of_all": {
+    "k": 102,
+    "n": 276,
+    "p": 0.37,
+    "se": 0.029
+   },
+   "proj_points_lost_mean": 0.33,
+   "proj_points_lost_total": 33.8,
+   "real_points_vs_fallback_mean": 1.48,
+   "real_n": 95,
+   "price_to_win_med": 10.5,
+   "price_to_win_p75": 18,
+   "winnable_within_worth": {
+    "k": 55,
+    "n": 102,
+    "p": 0.539,
+    "se": 0.049
+   },
+   "extra_faab_to_win_those": 360,
+   "weeks": 64,
+   "playoff_lost": {
+    "k": 3,
+    "n": 4,
+    "p": 0.75,
+    "se": 0.217
+   }
+  }
+ },
+ "live_week15": {
+  "rows": [
+   {
+    "pid": "KC",
+    "pos": "DEF",
+    "boards": 7,
+    "our_bids": [
+     14,
+     1,
+     1,
+     30,
+     5,
+     30,
+     30
+    ],
+    "rosters_that_claimed": [],
+    "claims": [],
+    "claimed_by_a_board_that_planned_it": []
+   },
+   {
+    "pid": "421",
+    "pos": "QB",
+    "boards": 3,
+    "our_bids": [
+     1,
+     6,
+     7
+    ],
+    "rosters_that_claimed": [],
+    "claims": [],
+    "claimed_by_a_board_that_planned_it": []
+   },
+   {
+    "pid": "HOU",
+    "pos": "DEF",
+    "boards": 3,
+    "our_bids": [
+     30,
+     4,
+     5
+    ],
+    "rosters_that_claimed": [],
+    "claims": [],
+    "claimed_by_a_board_that_planned_it": []
+   },
+   {
+    "pid": "3678",
+    "pos": "K",
+    "boards": 1,
+    "our_bids": [
+     6
+    ],
+    "rosters_that_claimed": [],
+    "claims": [],
+    "claimed_by_a_board_that_planned_it": []
+   },
+   {
+    "pid": "8111",
+    "pos": "TE",
+    "boards": 1,
+    "our_bids": [
+     21
+    ],
+    "rosters_that_claimed": [
+     5
+    ],
+    "claims": [
+     {
+      "run": "2026-12-16",
+      "type": "waiver",
+      "roster": 5,
+      "status": "complete",
+      "bid": 13
+     }
+    ],
+    "claimed_by_a_board_that_planned_it": []
+   },
+   {
+    "pid": "NO",
+    "pos": "DEF",
+    "boards": 0,
+    "our_bids": [],
+    "rosters_that_claimed": [
+     12
+    ],
+    "claims": [
+     {
+      "run": "2026-12-16",
+      "type": "waiver",
+      "roster": 12,
+      "status": "complete",
+      "bid": 10
+     }
+    ],
+    "claimed_by_a_board_that_planned_it": []
+   },
+   {
+    "pid": "7021",
+    "pos": "RB",
+    "boards": 0,
+    "our_bids": [],
+    "rosters_that_claimed": [
+     12
+    ],
+    "claims": [
+     {
+      "run": "2026-12-16",
+      "type": "waiver",
+      "roster": 12,
+      "status": "complete",
+      "bid": 20
+     }
+    ],
+    "claimed_by_a_board_that_planned_it": []
+   },
+   {
+    "pid": "12787",
+    "pos": "RB",
+    "boards": 0,
+    "our_bids": [],
+    "rosters_that_claimed": [
+     11
+    ],
+    "claims": [
+     {
+      "run": "2026-12-16",
+      "type": "waiver",
+      "roster": 11,
+      "status": "complete",
+      "bid": 9
+     }
+    ],
+    "claimed_by_a_board_that_planned_it": []
+   },
+   {
+    "pid": "9506",
+    "pos": "RB",
+    "boards": 0,
+    "our_bids": [],
+    "rosters_that_claimed": [
+     7
+    ],
+    "claims": [
+     {
+      "run": "2026-12-16",
+      "type": "waiver",
+      "roster": 7,
+      "status": "complete",
+      "bid": 30
+     }
+    ],
+    "claimed_by_a_board_that_planned_it": []
+   },
+   {
+    "pid": "7600",
+    "pos": "TE",
+    "boards": 0,
+    "our_bids": [],
+    "rosters_that_claimed": [
+     5
+    ],
+    "claims": [
+     {
+      "run": "2026-12-16",
+      "type": "waiver",
+      "roster": 5,
+      "status": "failed",
+      "bid": 8
+     }
+    ],
+    "claimed_by_a_board_that_planned_it": []
+   },
+   {
+    "pid": "1373",
+    "pos": "QB",
+    "boards": 0,
+    "our_bids": [],
+    "rosters_that_claimed": [
+     12
+    ],
+    "claims": [
+     {
+      "run": "2026-12-16",
+      "type": "waiver",
+      "roster": 12,
+      "status": "complete",
+      "bid": 8
+     }
+    ],
+    "claimed_by_a_board_that_planned_it": []
+   },
+   {
+    "pid": "7553",
+    "pos": "TE",
+    "boards": 0,
+    "our_bids": [],
+    "rosters_that_claimed": [
+     5
+    ],
+    "claims": [
+     {
+      "run": "2026-12-16",
+      "type": "waiver",
+      "roster": 5,
+      "status": "failed",
+      "bid": 9
+     }
+    ],
+    "claimed_by_a_board_that_planned_it": []
+   }
+  ]
+ }
+}
