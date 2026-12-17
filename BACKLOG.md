@@ -125,6 +125,20 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Gap hunt (owner, 17 Dec 2026)
+- **Owner:** "Rather do an investigation. What are we missing? Any low hanging fruit?"
+- **Today:** every adopted change is checked on its own rows; nobody had cut today's served error by the segments a manager thinks in, or read all 12 boards for decisions that contradict themselves.
+- **Tested (`reports/research_gap_hunt.md`, `scripts/research_gap_hunt.py`, registry `reports/registry/research_gap_hunt.jsonl`; nothing wired):** served numbers 2021-26 cut 66 ways for six positions. No large cheap projection gap: players score above our number 49-51% of the time in nearly every segment. The cheap fruit is in the decisions on the Week 15 boards.
+- **Ranked ideas (report section a):**
+  - [ ] 1. A bid never sits a dollar under the price it says it wins at (S, Opus + review): `bid_value.suggest_bid` and the K/DEF switch floor the worth while the words round it; owner's board bid $1 on "worth $2, market $2" with $8 unspent.
+  - [ ] 2. League-wide demand in the price and the fallback (M; Fable measures on 2023-26 claims, then Opus): Chiefs DEF led 7 of 12 plans at the "uncontested" $2; the owner's plan had no second choice.
+  - [ ] 3. A week with no game is not "this week" in the K/DEF switch, and the switch is not a hold to Week 17 (S + S-M, Opus + review): four bye boards said "Starts now", "This week matters more"; a top-two seed was told to skip a semi-final upgrade over a Week 17 it could undo.
+  - [ ] 4. RB with a key teammate out (S-M; Fable full check with the noise-by-usage job, then Opus): 53.6% above our number (z 2.7, 1,318 rosterable rows); registered lift +0.06% (z 1.1), sound path, rows centred.
+  - [ ] 5. RB return points (S-M served add, or M in the median-regression member with the next store rebuild): 54.6% above (z 4.1, 1,883 rows); registered add +0.10% (z 1.0), sound path. Open since `reports/research_return_points.md`.
+  - [ ] 6. Daily expert ranks (O2), sized: small; stale-rank rows are level as a whole and lean only where Sleeper's line disagrees (WR Thursday 68.6% above, n 105).
+  - [ ] 7. FLEX ties lean RB (51.5%, z 2.1, +0.31): re-measure in the 29 Dec full check (P4), after the high-line lift.
+- **Ruled out (report section f):** DEF last-game reversal (a pairing bug in the first run; level once fixed), K and DEF on short rest (level), QB Monday / night (one cell in 780), home / away, favourite / underdog, byes, divisional, turf, rookies, new team, the week after a boom or bust (all level).
+
 ### WR under-projection: fix it now (owner, 16 Dec 2026)
 - **Owner:** "Th wr miss projection is referenced so frequently. When are we going to fix this? We are either missing significant stats and signals, or weighing them wrong. Could be both"
 - **Evidence:** Nerd report Week 14: WR Coin rate 74% (season 70%, z +2.3, n 33, rostered rows only); WR Nerd score +4.9 (RB +21, TE +16). McConkey share input 17% vs 29% last 4 (pro-rata denominator, O6). Starters research: WR top 24 +1.2 median gap in 2024 and 2026. WR level shift now at z -1.0 on the latest frame.
