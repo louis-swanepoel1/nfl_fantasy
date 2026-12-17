@@ -49,7 +49,8 @@ STRIP_ANY = frozenset({"factors", "top_factors", "coef", "coefs", "coefficients"
                        "importance_by_factor", "window_weights", "season_share", "pass_att_coef", "share_factor",
                        "points_per_sd"})
 # On a player row (a dict with "pos"): the factor table and the component models' internals.
-STRIP_PLAYER = frozenset({"matrix", "vol_pts", "own_pts"})
+# "block", "block_net": a block move's points (scripts/block_value.py); the page shows only its mark and bid.
+STRIP_PLAYER = frozenset({"matrix", "vol_pts", "own_pts", "block", "block_net"})
 # An adjustment chip keeps its label, its plain fact and its effect on this week's number as a whole
 # percent with a tone (owner, 6 Dec 2026: "should have a colour for affect (green = good, red = bad,
 # orange = meh?) and the affected %. That type of indicators are fine. The whole model and weighting

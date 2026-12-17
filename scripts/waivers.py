@@ -1265,12 +1265,16 @@ class DropCost:
       starts every week after it is the TE I play, not a spare.
     - loss(pid, add, now): weighted points lost without him; with `add` ((pos, {week: pts}), a
       pickup in his place) what the lineup loses net of the pickup (negative: the move gains). A
-      drop's rank (key) and every place a drop is chosen (best_drop) read it."""
+      drop's rank (key) and every place a drop is chosen (best_drop) read it.
+    - block {pid: points} (scripts/block_value.py; owner, 17 Dec 2026, on Daniels): what dropping him
+      hands this week's opponent, in the same weighted lineup points; the drop's rank (key), its
+      lineup_cost (the list, a stream's cost) and drop_worth add it, as they add keeper value."""
 
     def __init__(self, slots, cards: list[dict], wk: int, floors: dict | None = None,
                  this_week: dict | None = None, locked=(), keeper: dict | None = None,
-                 weights: dict | None = None, playoff: bool = False):
+                 weights: dict | None = None, playoff: bool = False, block: dict | None = None):
         self.slots = list(slots)
+        self.block = {k: v for k, v in (block or {}).items() if v}
         # playoff: a playoff week (the brackets' shares, playoff_goal_weeks). A drop made before his
         # game costs this week too, at its full weight, and this week's starter is no bench drop:
         # this week is the one that counts most (owner, 16 Dec 2026, on McConkey). Needs this_week.
@@ -1381,7 +1385,7 @@ class DropCost:
         ros = d.get("ros")
         ros = ros.get("value") if isinstance(ros, dict) else ros
         # A playoff week: this week's starters are the last drops (playoff_starter), whatever the sums.
-        return (self.playoff_starter(pid), self.loss(pid, add, now) + self.kl(d), bool(d.get("starter")), ros or 0.0,
+        return (self.playoff_starter(pid), self.loss(pid, add, now) + self.kl(d) + self.bl(d), bool(d.get("starter")), ros or 0.0,
                 d.get("name") or "")
 
     def best_drop(self, drops: list[dict], add=None, now: bool = False) -> dict | None:
@@ -1392,14 +1396,59 @@ class DropCost:
         """A drop row's lineup facts: start_weeks (weeks after this one he starts) and lineup_cost
         (the weeks after this one, plus keeper value: the candidates' rank and a stream's cost)."""
         d["start_weeks"] = self.starts(d["player_id"])
-        d["lineup_cost"] = round(self.loss(d["player_id"]) + self.kl(d), 1)
+        d["lineup_cost"] = round(self.loss(d["player_id"]) + self.kl(d) + self.bl(d), 1)
+        if self.bl(d):
+            d["block"] = self.bl(d)
         return d
+
+    def bl(self, d: dict) -> float:
+        """What dropping him hands this week's opponent (block_value), 0 when nothing."""
+        return self.block.get(d.get("player_id", d.get("id")), 0.0)
 
     def kl(self, d: dict) -> float:
         """The keeper value he takes with him: the row's keeper_loss, else the one DropCost was given."""
         if d.get("keeper_loss") is not None:
             return d["keeper_loss"]
         return self.keeper.get(d.get("player_id", d.get("id")), 0.0)
+
+
+def block_claims(ctx: Ctx, blk, rows: list[dict], plan: dict, drops_any: list[dict], dcost: "DropCost",
+                 owned: set, dropped: set, sps: dict, my_left: float, wts: dict, wk: int | None = None,
+                 min_bid: float = 0.0) -> list[dict]:
+    """Block moves on the claim side (scripts/block_value.py; owner, 17 Dec 2026). A row that plays for me
+    carries its block value as a mark (`block`, `block_mark`; its gain, rank and bid are unchanged). A pure
+    block (a free agent I'd not start, my recent drops included: re-claiming Daniels is the owner's case,
+    and the only way a recent drop comes back, rule 8) is listed only when its block value clears MIN_NET
+    after its drop's cost (DropCost.key: lineup points, keeper value and that drop's own block), never with
+    a drop or an add the plan already uses, after every real add (a separate list)."""
+    import block_value as BV
+    if blk is None or not blk.team:
+        return []
+    for r in rows:
+        v = blk.value(r["player_id"])
+        if v:
+            r["block"], r["block_mark"] = v, blk.mark(r.get("name"))
+    steps = plan.get("steps") or []
+    used = {(s_.get("drop") or {}).get("id") for s_ in steps} | {(s_.get("add") or {}).get("id") for s_ in steps}
+    skip = {r["player_id"] for r in rows} | used
+    pool = [d for d in drops_any if d["id"] not in used]
+
+    def drop_cost():
+        # The block claim lands before his game this week, so the drop goes now: this week counts too.
+        d = dcost.best_drop(pool, None, True)
+        if d is None:
+            return None, 0.0
+        return {"player_id": d["id"], "name": d["name"], "pos": d["pos"]}, dcost.key(d, None, True)[1]
+    mv = getattr(ctx, "matrix_values", None) or {}
+    cands = sorted({pid for pid in mv if pid not in owned} | set(dropped))
+    fas = [(pid, player_name(pid, sps.get(pid, {}))) for pid in cands
+           if (sps.get(pid) or {}).get("position") in BV.BLOCK_POS]
+    out = BV.block_rows(blk, fas, drop_cost, skip, bid_value.dollars_per_point(my_left, wts), my_left, min_bid=min_bid)
+    for r in out:
+        r["recent_drop"] = r["player_id"] in dropped
+        g = ctx.cur.games.get(((sps.get(r["player_id"]) or {}).get("team"), wk)) if wk is not None else None
+        r["kickoff_utc"] = iso(g["kickoff"]) if g and g.get("kickoff") else None
+    return out
 
 
 def weekly_floors(weeklies: list[dict], weeks) -> dict[int, float]:
@@ -3255,8 +3304,19 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # (our mean x his chance of playing, 0 on a bye or ruled out), never a player already kicked off.
     this_vals = {p["id"]: lineup_entry(p, wk, {})["weekly"].get(wk) for p in wplayers}
     locked_ids = {p["id"] for p in players if kicked_off(ctx, p.get("team"), wk, now)}
+    # Block moves (scripts/block_value.py; owner, 17 Dec 2026): what each of my drops hands this week's
+    # opponent, on this week's weight; every drop DropCost ranks or prices adds it. Fails softly to none.
+    blk, block_of = None, {}
+    try:
+        import block_value as BV
+        blk = BV.from_inputs(ctx, inp, slots, tm, now, wts.get(wk, 0.0), isinstance(p_po, dict))
+        if blk is not None:
+            block_of = {p["id"]: blk.value(p["id"]) for p in drops + qb_drops}
+    except Exception as e:  # noqa: BLE001
+        inp.warnings.append(f"Block values unavailable ({type(e).__name__}: {e})")
     dcost = DropCost(slots, priced, wk, floors, this_vals, locked_ids,
-                     {p["id"]: keeper_loss(kc, p["id"]) for p in drops + qb_drops}, wts, playoff=goal_weeks)
+                     {p["id"]: keeper_loss(kc, p["id"]) for p in drops + qb_drops}, wts, playoff=goal_weeks,
+                     block=block_of)
     drops.sort(key=lambda p: dcost.key({**p, "starter": p["id"] in lineup_ids}))
     rank_ = {p["id"]: i for i, p in enumerate(drops)}
     drops_any = [p for p in drops if qb_spare(p)]      # a non-QB add's drops (R3), DropCost's order
@@ -3280,7 +3340,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             return from_week(p["ros"], first)
         now_ = first <= wk
         n = sum(wts.get(w, 0.0) for w in range(wk if now_ else wk + 1, LAST_REG_WEEK + 1))
-        return (dcost.loss(p["id"], None, now_) + dcost.kl(p)) / n if n else 0.0
+        return (dcost.loss(p["id"], None, now_) + dcost.kl(p) + dcost.bl(p)) / n if n else 0.0
 
     rows, demoted = [], []
     second, second_jobs, jobs = [], [], []   # importance comes after the loop, for the rows that can use it
@@ -3716,6 +3776,11 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     except Exception as e:  # noqa: BLE001  (the plan is a summary; the lists stand without it)
         out["plan"] = {"error": f"{type(e).__name__}: {e}", "steps": []}
     out.pop("_week", None)
+    try:   # Block moves (scripts/block_value.py; owner, 17 Dec 2026): never costs the plan
+        out["blocks"] = block_claims(ctx, blk, rows[:TARGET_ROWS], out.get("plan") or {}, drops_any, dcost,
+                                     owned, dropped, sps, my_left, wts, wk, float(settings.get("waiver_bid_min") or 0))
+    except Exception as e:  # noqa: BLE001
+        inp.warnings.append(f"Block moves unavailable ({type(e).__name__}: {e})")
     try:   # the K/DEF cards' wording: a failure here never costs the plan
         kdef_advice_from_plan(out)
     except Exception as e:  # noqa: BLE001

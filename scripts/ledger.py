@@ -171,8 +171,14 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dic
                                 "this_week": t.get("this_week"), "sleeper_pts": t.get("sleeper_pts"),
                                 "gain": t.get("gain"),
                                 "ros": t.get("ros"), "bid": (t.get("bid") or {}).get("suggested"),
-                                "likely": (t.get("bid") or {}).get("likely"), "drop": (t.get("drop") or {}).get("name")}
+                                "likely": (t.get("bid") or {}).get("likely"), "drop": (t.get("drop") or {}).get("name"),
+                                **({"block": t["block"]} if t.get("block") else {})}
                                for t in (wv.get("targets") or [])[:10]],
+            # Block moves (scripts/block_value.py): what a drop would hand this week's opponent, and the
+            # pure block claims, in weighted lineup points (the full board only; the page shows marks).
+            "drop_blocks": {d.get("player_id"): d["block"] for d in (wv.get("drop_candidates") or []) if d.get("block")},
+            "blocks": [{k: b.get(k) for k in ("player_id", "name", "pos", "block", "block_net", "bid", "opp_team")}
+                       | {"drop": (b.get("drop") or {}).get("name")} for b in (wv.get("blocks") or [])],
             "kdef_advice": {k: (wv.get(k) or {}).get("advice") for k in ("kicker", "defense")},
             "model": (board.get("model") or {}).get("matrix", {}) and
                      {"choice": ((board.get("model") or {}).get("matrix") or {}).get("choice")},
