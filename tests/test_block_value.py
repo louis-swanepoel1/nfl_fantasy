@@ -163,6 +163,36 @@ class ClaimSide(unittest.TestCase):
         self.assertEqual(rows[0]["block_mark"], "Block: keeps Quarterback from Once Upon a Time")
         self.assertEqual(rows[0]["gain"], 1.0)
 
+    def test_the_drop_costs_this_week_too(self):
+        """A block claim lands before this week's games, so a drop who starts this week (only) costs this week."""
+        cards = [c for c in self.cards if c["id"] != "4881"]
+        cards.append(card("wk_only", "WR", 20.0, {"all": 0.0}, "This Week Only"))   # starts now (+8 over the FLEX), never later
+        dc = waivers.DropCost(SLOTS, cards, WK, this_week={c["id"]: c["ros"]["weekly"][WK] for c in cards},
+                              weights=bid_value.week_weights(WK, 1.0))
+        pool = [c for c in cards if c["id"] == "wk_only"]
+        out = waivers.block_claims(self.ctx, block(weight=1.0), [], {}, pool, dc, self.owned | {"4881", "wk_only"},
+                                   {"4881"}, self.sps, 40.0, bid_value.week_weights(WK, 1.0), WK)
+        self.assertEqual(out, [])          # 7 points kept from them < the starter's points lost this week
+
+    def test_a_row_that_plays_for_me_is_never_also_a_block_row(self):
+        rows = [{"player_id": "4881", "name": "Jayden Daniels", "gain": 1.0}]
+        out = self.claims(block(), rows)
+        self.assertNotIn("4881", [r["player_id"] for r in out])
+        self.assertTrue(rows[0]["block_mark"])
+
+    def test_a_small_gain_is_priced_at_its_chance_of_an_add(self):
+        blk = BV.Block(SLOTS, "T", [("QB", 18.0)], 1.0, 1.0, True, {"q": ("QB", 19.0)}.get)
+        self.assertAlmostEqual(blk.value("q"), 1.0 * BV.p_add(1.0))     # gain 1 x a 50% add
+
+    def test_block_points_never_reach_the_page(self):
+        import display
+        b = display.public_board({"waivers": {"blocks": [{"player_id": "1", "name": "A B", "pos": "QB", "block": 3.2,
+                                                          "block_net": 2.9, "mark": "Block: keeps B from T", "bid": 0}]}})
+        r = b["waivers"]["blocks"][0]
+        self.assertNotIn("block", r)
+        self.assertNotIn("block_net", r)
+        self.assertEqual(r["mark"], "Block: keeps B from T")
+
     def test_plan_adds_and_drops_are_left_alone(self):
         plan = {"steps": [{"add": {"id": "4881"}, "drop": {"id": "wr_bench"}}]}
         self.assertEqual(self.claims(block(), plan=plan), [])

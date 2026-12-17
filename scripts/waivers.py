@@ -1434,10 +1434,11 @@ def block_claims(ctx: Ctx, blk, rows: list[dict], plan: dict, drops_any: list[di
     pool = [d for d in drops_any if d["id"] not in used]
 
     def drop_cost():
-        d = dcost.best_drop(pool)
+        # The block claim lands before his game this week, so the drop goes now: this week counts too.
+        d = dcost.best_drop(pool, None, True)
         if d is None:
             return None, 0.0
-        return {"player_id": d["id"], "name": d["name"], "pos": d["pos"]}, dcost.key(d)[1]
+        return {"player_id": d["id"], "name": d["name"], "pos": d["pos"]}, dcost.key(d, None, True)[1]
     mv = getattr(ctx, "matrix_values", None) or {}
     cands = sorted({pid for pid in mv if pid not in owned} | set(dropped))
     fas = [(pid, player_name(pid, sps.get(pid, {}))) for pid in cands
