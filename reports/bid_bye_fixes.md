@@ -66,4 +66,8 @@ Owner's decision (option card, 17 Dec 2026): "Fix the 3 bid/bye bugs (Recommende
 
 ## Live boards
 
-LIVE_PLACEHOLDER
+A cold live build (`python scripts/build_board.py`) was started in this worktree but had not finished after about
+35 minutes (empty cache: matrices, challengers) and was stopped within the call budget, so no board was rebuilt
+here: the before → after lines above are the gap hunt's recorded Week 15 lines with the fixed mechanisms applied,
+checked on synthetic cases. The chief of staff's board diff (12 boards, `scripts/dev/`) is the live check.
+Offline gate: `scripts/dev/gate.py --no-numpy`, 3,299 tests OK (84 skipped); `docs_check.py`: missing 0.
