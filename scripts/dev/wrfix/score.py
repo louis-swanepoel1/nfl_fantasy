@@ -117,9 +117,15 @@ def load(frame):
     return dict(np.load(Path(frame) / "frame.npz", allow_pickle=True))
 
 
-def blend(off, on, record):
+def blend(off, on, record, ref=None, idea="share_denominator", variant="part_n4", name="share denominator",
+          sound="a share's denominator adds to what the team throws"):
+    """ref: a frame built before the fix reached the cached rows (its om_tsh is the old share input)."""
     import diag as G
     A, B = load(off), load(on)
+    if ref:
+        R = load(ref)
+        old = dict(zip(R["key"], R["om_tsh"]))
+        A["om_tsh"] = np.array([old.get(k, np.nan) for k in A["key"]])
     kb = {k: i for i, k in enumerate(B["key"])}
     ia = np.array([i for i, k in enumerate(A["key"]) if k in kb])
     ib = np.array([kb[A["key"][i]] for i in ia])
@@ -127,10 +133,9 @@ def blend(off, on, record):
     B = {k: v[ib] for k, v in B.items()}
     cl = np.array([f"{s}-{w}-{t}" for s, w, t in zip(A["season"], A["week"], A["team"])])
     top = G.rank_in_week(A, A["served"]) <= 24
-    up = (B["om_tsh"] - A["om_tsh"]) >= 0.02
-    print(f"rows {len(ia)}; share input +2 points on {int(up.sum())}\n\n" + HEAD)
-    row("share denominator: served WR", A["y"], A["served"], B["served"], A["season"], cl, up,
-        sound="a share's denominator adds to what the team throws", idea="share_denominator", variant="part_n4", record=record)
+    up = ((B["om_tsh"] - A["om_tsh"]) >= 0.02) if idea == "share_denominator" else top
+    print(f"rows {len(ia)}; targeted rows {int(up.sum())}\n\n" + HEAD)
+    row(f"{name}: served WR", A["y"], A["served"], B["served"], A["season"], cl, up, sound=sound, idea=idea, variant=variant, record=record)
     for n, lab in (("l2", "median regression"), ("m1", "trees"), ("champ", "Base model (in the walk-forward file)")):
         row(f"  {lab}", A["y"], A[n], B[n], A["season"], cl, up)
     row("  served, top 24 as the targeted rows", A["y"], A["served"], B["served"], A["season"], cl, top)
@@ -203,5 +208,6 @@ def shift(frame, record):
 if __name__ == "__main__":
     a = [x for x in sys.argv[1:] if x != "--record"]
     rec = "--record" in sys.argv
-    {"base": lambda: base(a[1], a[2]), "blend": lambda: blend(a[1], a[2], rec), "l2": lambda: l2(a[1], a[2:], rec),
+    {"base": lambda: base(a[1], a[2]), "blend": lambda: blend(a[1], a[2], rec, a[3] if len(a) > 3 else None),
+     "vet": lambda: blend(a[1], a[2], rec, None, "wr_input_veteran", "vet_x_lvl", "veteran input (weekly refits, the job's own fit)", "age decline"), "l2": lambda: l2(a[1], a[2:], rec),
      "shift": lambda: shift(a[1], rec)}[a[0]]()

@@ -128,7 +128,13 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 ### WR under-projection: fix it now (owner, 16 Dec 2026)
 - **Owner:** "Th wr miss projection is referenced so frequently. When are we going to fix this? We are either missing significant stats and signals, or weighing them wrong. Could be both"
 - **Evidence:** Nerd report Week 14: WR Coin rate 74% (season 70%, z +2.3, n 33, rostered rows only); WR Nerd score +4.9 (RB +21, TE +16). McConkey share input 17% vs 29% last 4 (pro-rata denominator, O6). Starters research: WR top 24 +1.2 median gap in 2024 and 2026. WR level shift now at z -1.0 on the latest frame.
-- **Running (Fable, `claude/wr-fix`):** fix the share denominator; find missing WR signals and wrong weights; switch on where not clearly harmful; retrain now.
+- **Built (17 Dec, `claude/wr-fix`, `reports/wr_fix.md`):** the share denominator counts each teammate by how often he has played lately (WR and TE on, RB off; `FIELDS_VERSION` 17; roster usage 1.08× → 1.01× of team targets); WR veteran input on (+0.02%, z 1.9, every season). Both level on the starters' miss: 2026 top 24 above our number 55.4% → 55.1%.
+- **Diagnosis:** calibrated overall (49.6% above); the miss is our top 24 in 2024 (+1.40 median) and 2026 (+1.47), alike in every member and the Base model; none of 1,704 stored inputs is mis-weighted beyond chance; where Sleeper is 3+ above us the player beats our number 55.7% of the time (z 5.4): information we don't hold.
+- [x] (built: `own_model.PART_POS`, `History.part`, `tests/test_share_part.py`, `reports/wr_fix.md`) O6 share denominator.
+- [ ] Push the rebuilt stores to `blend-train` after the merge (steps in `reports/wr_fix.md` section 7; owner's OK given: "Retrain now").
+- [ ] Full check after 4 graded weeks: share denominator by position (off below 2026 z −2), `vet_x` (keep while pooled z ≥ 1).
+- [ ] Register and run next (S each): starters weighted 2× in the WR median-regression fit as a primary (diagnostic: served +0.02%, 2026 top 24 +0.21%, z 1.7); first-read target share from FTN charting (2022 on; not in the store); the starters' season level from league-wide scoring (pass rate, points a drive) instead of our own misses.
+- [ ] `model.NOISE_OWN_USAGE_POS` (owner, 16 Dec; level) was not taken in this `FIELDS_VERSION` step: `vol` and `vacated` sit in the packed training rows, which need a repack from raw first.
 
 ### Name and track the model's own stats weekly (owner, 16 Dec 2026)
 - **Owner:** "Let's give that percentage a name. We should track it and improve it. Could be the model stat and how we calculate it can change from a standard percentage. This could improve every week"; asked which: "The lift size. But is should not show on the ui. Just for us. Include it in the weekly report. I want it as an artifact. Also the beat rate. But the lift weights we can give our own name. Maybe each one except vs sleeper. Nothing added to ui though".
