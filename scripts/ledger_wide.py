@@ -20,6 +20,11 @@ Who is written: every player on any roster (Sleeper /rosters: players, reserve, 
 board shows (waiver targets, second look, players to gamble on, the plan's claims, K/DEF stream and switch
 rows, the FLEX check's rows), and every player already in this week's ledger (so a free agent shown on
 Tuesday keeps his last pre-kickoff version). Standard library only.
+
+plan_n (owner, 17 Dec 2026: "Close it, honest K/DEF words"; reports/research_rival_demand.md, proposal 4): each
+free agent's row counts the league boards whose waiver plan claims him this build (any step that adds him, a
+board once), so real board counts can be tested against the league's claims next season. Ledger only: the
+published boards never carry it (display.public_board strips it).
 """
 from __future__ import annotations
 
@@ -57,6 +62,12 @@ def rostered(rosters) -> dict[str, int]:
                 if pid and pid != "0":
                     out.setdefault(str(pid), r["roster_id"])
     return out
+
+
+def plan_adds(board: dict) -> set[str]:
+    """The player ids a board's waiver plan adds (any step: a claim, a fallback, a free add)."""
+    steps = (((board or {}).get("waivers") or {}).get("plan") or {}).get("steps") or []
+    return {str((st.get("add") or {}).get("id")) for st in steps if (st.get("add") or {}).get("id") is not None}
 
 
 def shown_free_agents(board: dict, by_name: dict | None = None) -> dict[str, list[str]]:
@@ -174,6 +185,8 @@ class Collector:
         self.store = store
         self.roster = rostered(list(inp.rosters or (inp.waiver or {}).get("rosters") or []))
         self.shown: dict[str, list[str]] = {}
+        self.plan_n: dict[str, int] = {}          # player id -> boards whose plan claims him (plan_adds)
+        self.boards_n = 0
         self.rows: dict[str, dict] = {}
         self._nflverse_team, self._name = nflverse_team, model.player_name
         self._range = lambda pos, mean, pp, shown, healthy: sim.published_range(pos, mean, pp, shown=shown,
@@ -197,6 +210,9 @@ class Collector:
         """The free agents one team's board shows (any team's), with their rows, and that team's start/sit call
         and slot for each of its players (graded league-wide: season review item 8)."""
         rid = (board.get("team") or {}).get("roster_id")
+        self.boards_n += 1
+        for pid in plan_adds(board):
+            self.plan_n[pid] = self.plan_n.get(pid, 0) + 1
         for p in board.get("players") or []:
             pid = str(p.get("id"))
             self._row(pid)
@@ -233,8 +249,10 @@ class Collector:
             self.rows[pid] = e
 
     def doc(self) -> dict:
+        rows = {pid: (dict(r, plan_n=self.plan_n.get(pid, 0), plan_boards=self.boards_n) if r.get("roster") == FA
+                      else r) for pid, r in self.rows.items()}
         return {"season": self.season, "week": self.week, "generated_at": self.generated_at,
-                "owner_roster_id": self.owner_rid, "rows": self.rows,
+                "owner_roster_id": self.owner_rid, "rows": rows,
                 "shown": {pid: w for pid, w in self.shown.items() if pid in self.rows}}
 
     def write(self, path: Path) -> None:

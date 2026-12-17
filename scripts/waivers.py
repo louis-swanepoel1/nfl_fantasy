@@ -1856,6 +1856,47 @@ def apply_importance(row: dict, imp: dict) -> None:
 STREAM_CHAIN = 3            # stream claims stacked on the same drop
 FA_EDGE = 0.5               # a free agent within this of the best claim this week is taken instead (certain, free)
 PIVOT_SHARE_CAP = 0.4       # a rest-of-season K/DEF bid never uses more than this share of FAAB left
+# Rival demand (owner, 17 Dec 2026: "Close it, honest K/DEF words"; reports/research_rival_demand.md §1, §4,
+# reports/registry/rival_demand_20261217.json q1; this league's 1,035 won claims, 2023-26). No demand count
+# prices a bid; the K/DEF switch states these measured odds, as per cents (the board's one wording for a chance), instead of "it wins an uncontested claim".
+CONTEST_RATE = {"DEF": {"main": 0.51, "other": 0.14, "any": 0.31},   # share of won claims a second team chased:
+                "K": {"main": 0.20, "other": 0.05, "any": 0.12}}     # the week's main run (most claims), other runs, all
+PLAYOFF_CONTEST_RATE = 0.07  # Weeks 15-17, every position (8 of 110): half the league has stopped bidding
+CONTEST_WIN = {"DEF": 0.14, "K": 0.27}   # the K/DEF bid rule's seats won when contested (DEF 15 of 106, K 4 of 15)
+CONTEST_PAID = {"DEF": 8, "K": 5}        # median winning bid of a contested claim
+CONTEST_FALLBACK = 0.25     # a switch claimed where 1 in 4+ claims are contested names a second choice (same drop)
+
+
+def pct(p: float) -> str:
+    """A rate as the board writes every chance (one wording, a per cent): 0.51 -> "51%"."""
+    return f"{round(p * 100)}%"
+
+
+def contest_odds(pos: str, run_utc: str | None, tm: dict | None, playoff: bool = False) -> dict | None:
+    """The measured chance that a K/DEF claim at this run draws a rival (CONTEST_RATE): the week's main run
+    (timing's next_main_run_utc) or another run; in the playoff weeks PLAYOFF_CONTEST_RATE; without a timing
+    the position's rate over every run. None for any other position."""
+    rates = CONTEST_RATE.get(pos)
+    if not rates:
+        return None
+    main = (tm or {}).get("next_main_run_utc")
+    run = run_utc or (tm or {}).get("next_run_utc")
+    if playoff:
+        rate, where = PLAYOFF_CONTEST_RATE, " in playoff weeks"
+    elif main and run:
+        rate, where = rates["main" if _utc(run) == _utc(main) else "other"], " at this run"
+    else:
+        rate, where = rates["any"], ""
+    return {"rate": rate, "where": where, "win": CONTEST_WIN[pos], "paid": CONTEST_PAID[pos]}
+
+
+def contest_words(odds: dict, bid: int) -> str:
+    """The switch's bid in measured odds (one sentence): how often such a claim is contested, and whether
+    this bid is at the usual contested winning price or how often a bid under it wins a contest."""
+    head = f"Contested {pct(odds['rate'])} of the time{odds['where']}"
+    if bid >= odds["paid"]:
+        return f"{head}; ${bid} meets the usual contested win, ${odds['paid']}."
+    return f"{head}; a ${bid} bid wins {pct(odds['win'])} of those."
 GAME_LENGTH = gameclock.GAME_LENGTH   # a game is over this long after kickoff (the one clock, gameclock.py)
 
 
@@ -1949,13 +1990,13 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                        f"Capped at {round(PIVOT_SHARE_CAP * 100)}% of your FAAB.")
         elif bid < rule:
             bid_why = f"Capped at {round(PIVOT_SHARE_CAP * 100)}% of your FAAB."
-        else:
-            bid_why = (f"The bid follows his worth to your lineup, ${worth}; uncontested {pos} claims this season "
-                       f"went for ${uncont}" + (": it wins one, maybe not a bidding war." if bid >= uncont
-                                                 else ", so it may lose."))
         no_game = bool(kd.get("no_game_now"))
         later = pivot["this_week"] is None          # he plays for me only from a later week
         wait = switch_run(mine, tm) if later else None
+        # Honest odds (research_rival_demand.md): the measured contest rate at this run, never "it wins one".
+        odds = contest_odds(pos, wait and wait["run_utc"], tm, playoff=bool(kd.get("goal_weeks")))
+        if rule is not None and bid >= rule:
+            bid_why = contest_words(odds, bid) if odds else f"The bid follows his worth to your lineup, ${worth}."
         frm = pivot.get("ros_from_week")
         if wait:
             when = (f"Claim at the {wait['run_sast']} run" if wait["run_utc"] else "Claim at the first run")
@@ -1981,7 +2022,9 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                              + ("" if kd.get("goal_weeks") else
                                 f" (playoffs {pivot['playoff_avg']} vs {mine.get('playoff_avg')})") + ". "
                              + bid_why,
-                      "importance": piv_imp, "if": wait_if if wait else None})
+                      "importance": piv_imp, "if": wait_if if wait else None,
+                      **({"contest_rate": odds["rate"]} if odds else {})})
+        piv_step = steps[-1]
         left -= bid if steps[-1]["bid"] else 0
     # A one-week stream may only drop a bench player worth no more than what's still on
     # waivers: never a starter or a real contributor for one week of K/DEF. `drops` are the
@@ -2089,10 +2132,50 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
         stream_off = {"player_id": st["player_id"], "name": who,
                       "reason": "no claim left that gains more this week than its drop costs"}
         skipped.append(f"Stream {who} not claimed: {stream_off['reason']}")
+    second = second_choice(kd, pos, pivot, piv_step if pivot else None, steps, st, faab, my_left, left)
+    if second:
+        steps.append(second)
     for i, x in enumerate(steps, 1):
         x["order"] = i
     return {"steps": steps, "alternatives": alternatives, "skipped": skipped, "refused": refused,
             **({"stream_off": stream_off} if stream_off else {})}
+
+
+def second_choice(kd: dict, pos: str, pivot: dict | None, piv_step: dict | None, steps: list[dict],
+                  st: dict | None, faab: float | None, my_left: float,
+                  left: int) -> dict | None:
+    """A switch claimed where 1 in 4+ claims draw a rival (contest_rate >= CONTEST_FALLBACK: a DEF at the
+    week's main run) names a second choice on the same drop (mine), so Sleeper tries it only if the switch
+    loses: no FAAB unless it does (research_rival_demand.md, proposal 2). The next switch candidate kdef_block
+    already ranked, on no other step and not the stream the card advises, who can still be added before his
+    game this week (this_week not None) and clears the switch's own bars (PIVOT_GAIN a week over mine, worth
+    $1+ to my lineup). Its bid is its own row's rule, under the switch's, capped as the switch is."""
+    if not (pivot and piv_step and (piv_step.get("contest_rate") or 0) >= CONTEST_FALLBACK):
+        return None
+    mine = kd.get("mine") or {}
+    taken = {x["add"]["id"] for x in steps} | {(st or {}).get("player_id")}
+    for c in kd.get("pivot") or []:
+        imp = c.get("importance_pivot") or {}
+        if c["player_id"] in taken or c["player_id"] == pivot["player_id"] or c.get("this_week") is None \
+                or c["ros"] - c.get("my_ros", mine.get("ros") or 0.0) < PIVOT_GAIN or imp.get("value_dollars", 0) < 1:
+            continue
+        free = c["availability"]["status"] == "free_agent"
+        rule = imp.get("suggested") if imp.get("suggested") is not None else 1
+        cap = PIVOT_SHARE_CAP * (faab if faab is not None else my_left)
+        bid = None if free else int(max(1, min(rule, cap, left + (piv_step["bid"] or 0), (piv_step["bid"] or 1) - 1)))
+        my_ros = c.get("my_ros", mine.get("ros") or 0.0)
+        return {"kind": "now" if free else "claim",
+                "add": {"id": c["player_id"], "name": c["name"], "pos": pos, "team": c["team"]},
+                "drop": {"id": mine.get("id"), "name": mine.get("name"), "pos": pos},
+                "bid": bid, "likely": None, "contested": None, "this_week": c["this_week"], "ros": c["ros"],
+                "gain_week": 0.0 if kd.get("no_game_now") else round((c["this_week"] or 0) - (mine.get("this_week") or 0), 1),
+                "gain_ros": round(c["ros"] - my_ros, 2), "fallback_of": piv_step.get("order") or 1,
+                "from_week": c.get("ros_from_week"), "this_week_only": False, "second_choice": True,
+                "why": f"Second choice: {c['ros']:.1f} a week vs {my_ros:.1f} for {mine.get('name')}. "
+                       f"Costs nothing unless the {pivot['name']} claim loses.",
+                "importance": imp or None,
+                "if": f"Only if the {pivot['name']} claim loses" + (": add him after the run" if free else "")}
+    return None
 
 
 def value_block(my_left: float, wk: int, p_po: float | dict | None, repl: dict | None = None) -> dict:
