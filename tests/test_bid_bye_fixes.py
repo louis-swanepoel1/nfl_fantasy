@@ -160,15 +160,15 @@ class OneBidPerSwitch(unittest.TestCase):
     def test_switch_bid_meets_the_price_its_words_say_wins(self):
         p = waivers.claim_plan(_kd(value=1.9, suggested=2), "DEF", MARKET, 9, [], set(), [], "Wed", faab=9)
         s = p["steps"][0]
-        self.assertIn("it wins one", s["why"])
+        self.assertIn("Contested 7% of the time in playoff weeks", s["why"])     # honest odds (kdef_odds_build.md), not "it wins one"
         self.assertGreaterEqual(s["bid"], MARKET["uncontested"]["median"], s["why"])
 
     def test_a_switch_under_the_market_says_it_may_lose(self):
         p = waivers.claim_plan(_kd(value=1.2, suggested=1), "DEF", MARKET, 9, [], set(), [], "Wed", faab=9)
         s = p["steps"][0]
         self.assertEqual(s["bid"], 1)
-        self.assertIn("may lose", s["why"])
-        self.assertNotIn("it wins", s["why"])
+        self.assertIn("bid wins 14% of those", s["why"])          # a bid under the contested price: how often it wins one
+        self.assertNotIn("it wins one", s["why"])
 
     def test_bye_week_switch_has_no_this_week_gain(self):
         p = waivers.claim_plan(_kd(no_game=True), "DEF", MARKET, 9, [], set(), [], "Wed", faab=9)
