@@ -1889,9 +1889,25 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
         # A rest-of-season switch is worth winning outright: bid over every contested
         # claim at this position this season, capped at PIVOT_SHARE_CAP of FAAB and
         # at what he's worth to my lineup (bid_value).
+        # One bid per row (gap hunt, 17 Dec 2026): the row's own bid rule (bid_value.suggest_bid, its
+        # importance block), capped at PIVOT_SHARE_CAP of FAAB and the money left; the old "beat every
+        # contested claim" price only where the row has no importance block.
         want = (cont.get("max") or cont.get("p75") or 2 * uncont) + 1
-        cap_v = math.floor(piv_imp["value_dollars"]) if piv_imp else math.inf
-        bid = int(max(1, min(want, PIVOT_SHARE_CAP * (faab if faab is not None else my_left), left, cap_v)))
+        share_cap = PIVOT_SHARE_CAP * (faab if faab is not None else my_left)
+        rule = piv_imp.get("suggested") if piv_imp and piv_imp.get("suggested") is not None else None
+        bid = int(max(1, min(want if rule is None else rule, share_cap, left)))
+        worth = bid_value.dollars(piv_imp["value_dollars"]) if piv_imp else None
+        if rule is None:
+            bid_why = (f"The bid beats every contested {pos} claim this season (those went for "
+                       f"${cont.get('median')}–${cont.get('max')}; uncontested ones ${uncont})." if bid >= want else
+                       f"Capped at {round(PIVOT_SHARE_CAP * 100)}% of your FAAB.")
+        elif bid < rule:
+            bid_why = f"Capped at {round(PIVOT_SHARE_CAP * 100)}% of your FAAB."
+        else:
+            bid_why = (f"The bid follows his worth to your lineup, ${worth}; uncontested {pos} claims this season "
+                       f"went for ${uncont}" + (": it wins one, maybe not a bidding war." if bid >= uncont
+                                                 else ", so it may lose."))
+        no_game = bool(kd.get("no_game_now"))
         later = pivot["this_week"] is None          # he plays for me only from a later week
         wait = switch_run(mine, tm) if later else None
         frm = pivot.get("ros_from_week")
@@ -1907,7 +1923,8 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                       "likely": uncont, "contested": cont.get("p75"),
                       "this_week": pivot["this_week"], "ros": pivot["ros"],
                       # Mine still plays this week when the switch can't (the claim waits for his game).
-                      "gain_week": 0.0 if later else round((pivot["this_week"] or 0) - (mine.get("this_week") or 0), 1),
+                      "gain_week": 0.0 if later or no_game else
+                      round((pivot["this_week"] or 0) - (mine.get("this_week") or 0), 1),
                       "gain_ros": round(pivot["ros"] - my_piv, 2), "fallback_of": None,
                       "from_week": frm, "this_week_only": False,
                       "run_utc": wait and wait["run_utc"], "run_sast": wait and wait["run_sast"],
@@ -1917,14 +1934,7 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                              + (f" from Week {frm}" if later and frm else "")
                              + ("" if kd.get("goal_weeks") else
                                 f" (playoffs {pivot['playoff_avg']} vs {mine.get('playoff_avg')})") + ". "
-                             + (f"The bid beats every contested {pos} claim this season (those went for "
-                                f"${cont.get('median')}–${cont.get('max')}; uncontested ones ${uncont})."
-                                if bid >= want else
-                                f"The bid stops at his worth to your lineup, ${piv_imp['value_dollars']:.0f} (contested "
-                                f"{pos} claims this season went for ${cont.get('median')}–${cont.get('max')}, uncontested "
-                                f"ones ${uncont}): it wins an uncontested claim, maybe not a bidding war."
-                                if piv_imp and bid >= cap_v else
-                                f"Capped at {round(PIVOT_SHARE_CAP * 100)}% of your FAAB."),
+                             + bid_why,
                       "importance": piv_imp, "if": wait_if if wait else None})
         left -= bid if steps[-1]["bid"] else 0
     # A one-week stream may only drop a bench player worth no more than what's still on
@@ -3512,7 +3522,9 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                                    **counting_from(ctx, mine_p.get("team"), wk, now, (mine_ros or {}).get("weekly")),
                                    "game_utc": iso(my_ko) if my_ko else None,
                                    "game_over_utc": iso(my_ko + GAME_LENGTH) if my_ko else None},
-               "stream": stream, "pivot": pivot, "advice": [], **({"goal_weeks": True} if goal_weeks else {})}
+               "stream": stream, "pivot": pivot, "advice": [], **({"goal_weeks": True} if goal_weeks else {}),
+               # No game that counts this week (a playoff bye, a place game): a switch has no "now".
+               **({"no_game_now": True} if wk in dead_wks else {})}
         if stream and stream[0]["this_week"] - my_this >= STREAM_GAIN:
             c = stream[0]
             out["advice"].append({"kind": "stream", "player_id": c["player_id"],

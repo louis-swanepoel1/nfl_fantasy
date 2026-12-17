@@ -341,6 +341,12 @@ def future_sign(rising: bool, future_dollars: float) -> bool:
     return bool(rising) or round(future_dollars, 1) > 0
 
 
+def dollars(x: float) -> int:
+    """A dollar amount as the page prints it (half up): the one rounding for a bid's words and its
+    comparisons, so a bid never sits under the price its own words say wins."""
+    return int(math.floor(max(0.0, x or 0.0) + 0.5))
+
+
 def suggest_bid(value: float, market: dict, faab_left: float, cls: str, need: bool = False,
                 hot: bool = False, contested: float | None = None) -> tuple[int, str, str]:
     """(suggested $, verdict, words). Never above my value or my FAAB.
@@ -356,9 +362,12 @@ def suggest_bid(value: float, market: dict, faab_left: float, cls: str, need: bo
     # Words are marks (owner, 2 Dec: one fact once): "worth $2 · market $6 · bid $1"; the reason
     # for the bid's size goes in brackets only where the bid isn't the market's.
     if v < 1:
-        return 0, "skip", f"worth ${v:.0f} · no claim"
-    if v < likely:
-        return 1, "below market", f"worth ${v:.0f} · market ${likely:.0f} · bid $1"
+        return 0, "skip", "worth under $1 · no claim"
+    # One number for the worth: the bid is compared and capped in the whole dollars the words print
+    # (gap hunt, 17 Dec 2026: worth $1.9 read "worth $2 · market $2 · bid $1"), never above my FAAB.
+    vd = min(dollars(v), int(math.floor(faab_left)))
+    if vd < dollars(likely):
+        return 1, "below market", f"worth ${vd} · market ${dollars(likely)} · bid $1"
     if need:
         target, how = max(p90, p75, likely) + 1, "to win: fills an empty spot"
     elif cls == "starter now":
@@ -368,10 +377,10 @@ def suggest_bid(value: float, market: dict, faab_left: float, cls: str, need: bo
     else:
         target, how = math.ceil(likely * 1.1 + 0.5), "no rush"
     target = max(target, math.ceil(likely) + 1) if likely >= 1 else max(target, 1)
-    sug = int(min(math.floor(v), target, faab_left))
+    sug = int(min(vd, target, faab_left))
     capped = sug < target
     return sug, ("value-capped" if capped else "bid to win"), (
-        f"worth ${v:.0f} · market ${likely:.0f} · bid ${sug} ({how})"
+        f"worth ${vd} · market ${dollars(likely)} · bid ${sug} ({how})"
         + (f" · winning may take ${target:.0f}" if capped else ""))
 
 
@@ -421,7 +430,13 @@ def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[
     wts = week_weights(current, playoff_prob)
     dpp = dollars_per_point(faab_left, wts)
     wk = imp["weeks"]
-    pts = sum(wts.get(x["week"], 0.0) * x["gain"] for x in wk)
+    gain = {x["week"]: x["gain"] for x in wk}
+    if isinstance(playoff_prob, dict) and cand.get("pos") in ("K", "DEF"):
+        # Playoff weeks: a K or DEF is re-claimed week to week, so after the first week that counts a week
+        # where mine is better is a switch back, never a loss that vetoes that first game (gap hunt).
+        first = min((w for w in gain if wts.get(w, 0.0) > 0), default=None)
+        gain = {w: (g if w == first else max(g, 0.0)) for w, g in gain.items()}
+    pts = sum(wts.get(w, 0.0) * g for w, g in gain.items())
     now_value = max(pts, 0.0) * dpp
     fut = min(FUTURE_CAP * faab_left, max(future_pts, 0.0) * dpp * FUTURE_DISCOUNT)
     if dpp == 0 and future_pts > 0 and faab_left > 0:
@@ -429,21 +444,26 @@ def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[
         # value takes the most the keeper component may use.
         fut = FUTURE_CAP * faab_left
     value = min(now_value + fut, faab_left)
-    cls = classify(wk, current, future_sign(future_signal, fut))
-    need_weeks = [x["week"] for x in wk if x["fills_hole"] and x["week"] <= current + 1]
+    # A week that decides no goal (weight 0: a playoff bye, a place game, a season over) has no game
+    # that counts: the class, the need and the words read from the next week that counts, never "Starts
+    # now" on a bye (gap hunt, 17 Dec 2026). Its dollars were already 0 through the weights.
+    live = [x for x in wk if wts.get(x["week"], 1.0) > 0]
+    cls = classify(live, current, future_sign(future_signal, fut))
+    need_weeks = [x["week"] for x in live if x["fills_hole"] and x["week"] <= current + 1]
     sug, verdict, why = suggest_bid(value, market, faab_left, cls, need=bool(need_weeks), hot=hot, contested=contested)
-    this = next((x for x in wk if x["week"] == current), None)
+    this = next((x for x in live if x["week"] == current), None)
     if cls == "bench" and sug > 1:
         sug, verdict = 1, "bench"
-        why = f"worth ${max(0.0, min(value, faab_left)):.0f} · market ${market.get('likely') or 0:.0f} · bid $1"
-    start_weeks = [x["week"] for x in wk if x["starts"]]
+        why = (f"worth ${min(dollars(min(value, faab_left)), int(math.floor(faab_left)))} · "
+               f"market ${dollars(market.get('likely') or 0)} · bid $1")
+    start_weeks = [x["week"] for x in live if x["starts"]]
     lead = LABELS[cls]
     detail = []
     if this and this["starts"]:
         detail.append(f"{this['gain']:+.1f} over {', '.join(this['replaces']) or 'your lineup'}")
         if this.get("sub"):   # a pickup in doubt: the slot counts his auto-sub, so it beats his own number
             detail.append(f"with {this['sub']['name']} as auto-sub {this['sub']['slot']:.1f}")
-    later = [x["week"] for x in wk if x["week"] > current and (x["starts"] or x["p_start"] >= SOON_P)]
+    later = [x["week"] for x in live if x["week"] > current and (x["starts"] or x["p_start"] >= SOON_P)]
     if later:
         # "Starts soon · W14, W16": the lead already says he starts; "also" after a start this week.
         detail.append({"starter soon": "", "starter now": "also "}.get(cls, "starts ") + "W" + ", W".join(map(str, later)))

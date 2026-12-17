@@ -137,6 +137,7 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
   - [ ] 5. RB return points (S-M served add, or M in the median-regression member with the next store rebuild): 54.6% above (z 4.1, 1,883 rows); registered add +0.10% (z 1.0), sound path. Open since `reports/research_return_points.md`.
   - [ ] 6. Daily expert ranks (O2), sized: small; stale-rank rows are level as a whole and lean only where Sleeper's line disagrees (WR Thursday 68.6% above, n 105).
   - [ ] 7. FLEX ties lean RB (51.5%, z 2.1, +0.31): re-measure in the 29 Dec full check (P4), after the high-line lift.
+- **Owner's decision (17 Dec 2026, option card):** "Fix the 3 bid/bye bugs (Recommended)". Built in `reports/bid_bye_fixes.md` (ideas 1 and 3, plus the K/DEF switch's two bid rules; idea 2's demand count stays open).
 - **Ruled out (report section f):** DEF last-game reversal (a pairing bug in the first run; level once fixed), K and DEF on short rest (level), QB Monday / night (one cell in 780), home / away, favourite / underdog, byes, divisional, turf, rookies, new team, the week after a boom or bust (all level).
 
 ### WR under-projection: fix it now (owner, 16 Dec 2026)

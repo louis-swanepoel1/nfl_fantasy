@@ -902,7 +902,7 @@ def waivers_plan(b: dict) -> list[dict]:
                             1, "claim_later", ids, kickoff_utc=None))
             continue
         if st.get("verdict") == "not worth it":
-            out.append(item(f"Skip {short(add)}: keep {short(drop)} this week",
+            out.append(item(f"Skip {short(add)}: keep {short(drop)}" + ("" if st.get("no_game_now") else " this week"),
                             st.get("text") or "", 2, "claim_skip", ids, kickoff_utc=None))
             continue
         if now and later_only and not on_bye(b, s):

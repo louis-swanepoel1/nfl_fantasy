@@ -242,12 +242,23 @@ def weigh(step: dict, board: dict, wv: dict, drop_kickoff: datetime | None, now:
     """The move as a decision: claim now, wait for the run after the drop's game, or skip, each
     scored on the owner's goals (title, playoffs, not finishing last) week by week."""
     week = board.get("week")
-    gains = weekly_gains(step, week)
+    dead = dead_weeks(board)
+    # A week that decides no goal (a playoff bye, a place game, a season over) has no "now" and no
+    # gain: the move is judged on the weeks that count (gap hunt, 17 Dec 2026).
+    gains = {w: g for w, g in weekly_gains(step, week).items() if w not in dead}
+    if (step.get("add") or {}).get("pos") in KDEF_POS \
+            and week >= ((board.get("league_odds") or {}).get("playoff_week_start") or 15):
+        # A K or DEF is re-claimed week to week in the playoffs (one switch a run, like a stream): a later
+        # week after the first that counts where mine is better is a switch back, never a loss that
+        # vetoes that game (bid_value.importance reads the same).
+        first = min(gains, default=None)          # the first week that counts keeps its sign
+        gains = {w: (g if w == first else max(g, 0.0)) for w, g in gains.items()}
     now_g = gains.get(week, 0.0)
     v_now = wk_get(wv, week) or {}             # week keys read one way (weekkeys)
     later = {w: g for w, g in gains.items() if w != week}
     agg = lambda key, gs: sum(g * (wk_get(wv, w) or {}).get(key, 0.0) for w, g in gs.items())  # noqa: E731
     out = {"pts_now": round(now_g, 2), "pts_later": round(sum(later.values()), 2),
+           **({"no_game_now": True} if week in dead else {}),
            "win_now": round(now_g * v_now.get("win", 0.0), 4), "goals": goals(board),
            "when": "now", "run_utc": None}
     for key in ("title", "playoff", "last", "utility"):
@@ -291,10 +302,12 @@ def marks(st: dict) -> str:
         items = [f"{name} {100 * v:+.1f}%" for name, v in odds if round(100 * v, 1) != 0]
         head = f"{label} {pts:+.1f} pts" if round(pts, 1) != 0 else (label if items else f"{label} 0")
         return head + (", " if round(pts, 1) != 0 and items else " " if items else "") + ", ".join(items)
-    now = part("Now", st["pts_now"], [("win", st["win_now"]), ("playoffs", st["playoff_now"]),
-                                      ("avoid last", st["last_now"])])
     later = part("Later", st["pts_later"], [("playoffs", st["playoff_later"]), ("title", st["title_later"]),
                                             ("avoid last", st["last_later"])])
+    if st.get("no_game_now"):        # no game that counts this week: nothing to say about "now"
+        return later
+    now = part("Now", st["pts_now"], [("win", st["win_now"]), ("playoffs", st["playoff_now"]),
+                                      ("avoid last", st["last_now"])])
     return f"{now} · {later}"
 
 
@@ -308,7 +321,8 @@ def text(st: dict, step: dict) -> str:
         return (head + f". Wait for the {st.get('run_sast')} run, after {_poss(drop)} game: "
                 f"{round(100 * p)}% he's taken first (break-even {round(100 * st['breakeven_risk'])}%).")
     if st.get("verdict") == "not worth it":
-        return head + ". This week matters more."
+        return head + (". It costs more than it adds in the games that count." if st.get("no_game_now")
+                       else ". This week matters more.")
     if p is not None and st.get("breakeven_risk") is not None:
         return (head + f". {round(100 * p)}% he's taken before {_poss(drop)} game "
                 f"(break-even {round(100 * st['breakeven_risk'])}%).")
@@ -356,6 +370,7 @@ def no_stakes(board: dict) -> str | None:
     return None
 
 
+KDEF_POS = ("K", "DEF")
 LATER_MIN = 0.5      # later-week lineup points (unweighted) a move needs to be more than "this week only"
 LATER_ROS_MIN = 0.05  # or its rest of season a weighted week (gain_ros)
 
