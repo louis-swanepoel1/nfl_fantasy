@@ -41,7 +41,7 @@ def compare(y, a, b, season, clus, mask=None):
         sums = np.bincount(inv, weights=d - d.mean())
         se = math.sqrt(float((sums ** 2).sum())) / n * math.sqrt(len(u) / max(len(u) - 1, 1))
         per[s] = {"gain": float(d.mean()), "se": se, "mae_a": float(ea.mean()), "mae_b": float(eb.mean()), "n": n,
-                  "pct": float(d.mean() / ea.mean())}
+                  "pct": float(d.mean() / ea.mean()), "z": (float(d.mean() / se) if se else (0.0 if d.mean() == 0 else None))}
     c = RB.compare(y, a, b, season, clus, mask)
     if c is not None:
         c["per"] = per
