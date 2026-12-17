@@ -2970,6 +2970,20 @@ class Page(unittest.TestCase):
                 b = self.playoff_board(kind)
                 self.render(b, f"playoffs: {kind}", expect)
 
+    def test_playoff_later_week_with_same_rounded_odds(self):
+        """League tab repeated odds (owner, 17 Dec 2026): a winners-bracket team whose Week 16 row in "Each week on
+        its own" rounds to this week's title odds (19% with a win, 0% with a loss; team 2's live board) is not a
+        repeat: the card's week line says Week 15 once, the fold says Week 16 only, and the page passes the smoke
+        test. Week 15's own row in the fold would still fail it."""
+        b = self.playoff_board("winners")
+        sw = b["league_odds"]["playoff_swing"]
+        sw[0].update(title_if_win=0.1916, title_if_lose=0.0, win_prob=0.445)
+        sw.append({**sw[0], "week": 16, "round": 2, "title_if_win": 0.1938, "opponent": None, "opponent_name": None})
+        self.render(b, "playoffs: later week same odds",
+                    {"text": {"#league #week-line": ["Win and the title is about 1 in 5"],
+                              "#league details.fold": ["Week 16", "the title 19% with a win, 0% with a loss"]},
+                     "notext": {"#league details.fold": ["Week 15"]}})
+
     def test_playoff_future_lineups_list_no_game_weeks(self):
         b = self.playoff_board("place")
         self.assertTrue(b["future"].get("no_game"))
