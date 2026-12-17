@@ -1858,8 +1858,8 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                replace_ros: float | None = None, tm: dict | None = None) -> dict | None:
     """K/DEF moves as Sleeper claims. Sleeper processes claims from the highest bid
     down; once a drop player is gone, the remaining claims with that drop fail.
-      1. rest-of-season switch (advice "pivot"): drop the current one, bid to win a
-         bidding war (this season's contested winners), capped at PIVOT_SHARE_CAP of FAAB;
+      1. rest-of-season switch (advice "pivot"): drop the current one, bid the row's bid rule
+         (importance_pivot.suggested), capped at PIVOT_SHARE_CAP of FAAB;
       2. this week's stream (advice "stream"): up to STREAM_CHAIN claims stacked on one
          bench drop, bids descending so they're tried in order;
       3. if every stream claim fails: the best free agent, added after the run.
@@ -1886,9 +1886,6 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
     if pivot:
         # Mine over the same weeks as the switch (kdef_block: from the first week he can play for me).
         my_piv = pivot.get("my_ros", mine.get("ros") or 0.0)
-        # A rest-of-season switch is worth winning outright: bid over every contested
-        # claim at this position this season, capped at PIVOT_SHARE_CAP of FAAB and
-        # at what he's worth to my lineup (bid_value).
         # One bid per row (gap hunt, 17 Dec 2026): the row's own bid rule (bid_value.suggest_bid, its
         # importance block), capped at PIVOT_SHARE_CAP of FAAB and the money left; the old "beat every
         # contested claim" price only where the row has no importance block.

@@ -177,5 +177,36 @@ class OneBidPerSwitch(unittest.TestCase):
         self.assertEqual(p["steps"][0]["gain_week"], 2.5)
 
 
+class RegularSeasonUnchanged(unittest.TestCase):
+    """Review: no bracket, no zero-weight week: no "no game", and a K/DEF's later loss still counts."""
+    NOW = datetime(2026, 12, 3, 10, 0, tzinfo=timezone.utc)
+
+    def test_regular_week_keeps_now_and_later_losses(self):
+        b = {"week": 13, "matchup": {"win_prob": 0.5}, "league_odds": {"playoff_week_start": 15},
+             "goals": {"playoffs": 1.0, "title": 1.0, "avoid_last": 0.5}, "waivers": {"timing": {"runs_utc": []}}}
+        step = _step({13: 4.0, 14: -3.0, 15: 0.0})
+        step["gain_week"] = 4.0
+        st = stakes.weigh(step, b, stakes.week_values(b), None, self.NOW)
+        self.assertNotIn("no_game_now", st)
+        self.assertEqual(st["pts_now"], 4.0)
+        self.assertEqual(st["pts_later"], -3.0)
+        self.assertTrue(stakes.marks(st).startswith("Now"))
+
+
+class SkipTitleOnABye(unittest.TestCase):
+    def _board(self, no_game):
+        import suggestions
+        st = {"verdict": "not worth it", "text": "x", **({"no_game_now": True} if no_game else {})}
+        b = {"week": 15, "matchup": {}, "waivers": {"plan": {"steps": [
+            {"kind": "claim", "order": 1, "fallback_of": None, "bid": 3,
+             "add": {"id": "HOU", "name": "Houston Texans", "pos": "DEF"},
+             "drop": {"id": "BUF", "name": "Buffalo Bills", "pos": "DEF"}, "stakes": st}]}}}
+        return suggestions.waivers_plan(b)[0]["text"]
+
+    def test_skip_title_drops_this_week_only_on_a_bye(self):
+        self.assertEqual(self._board(True), "Skip Texans: keep Bills")
+        self.assertEqual(self._board(False), "Skip Texans: keep Bills this week")
+
+
 if __name__ == "__main__":
     unittest.main()
