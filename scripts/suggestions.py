@@ -47,6 +47,7 @@ import delivery as DL
 import gameclock as GC
 import lineup as LU
 import status as AV
+from stakes import whole_pct
 from model import SAY_MAX as WHY_MAX      # one cap for a card, a flag, a suggestion's text and its why
 from model import _Named, _odds, _say, healthy_words, _sentences, _tidy, say_cap, say_fit, to_play
 from weekkeys import wk_get, wk_items
@@ -152,7 +153,7 @@ def pct(x) -> str:
         return ">99%"
     if 0 < x < 0.005:
         return "<1%"
-    return f"{round(100 * x)}%"
+    return f"{whole_pct(x)}%"
 
 
 def item(text: str, why: str, priority: int, kind: str, players=None, **extra) -> dict:
@@ -644,17 +645,9 @@ def week_matchup(b: dict) -> list[dict]:
     state = matchup_state(b, now)
     expires = _iso(_week_over_at(b))
     wk = b.get("week")
-    sw = next((s for s in (b.get("league_odds") or {}).get("swing") or [] if s.get("week") == b.get("week")), None)
-    stakes = _path(b)
-    stakes = f"; {stakes}" if stakes else ""
-    my, th = num(m.get("my_mean")), num(m.get("their_mean"))
-    proj = f"{my:.1f} vs {th:.1f} projected" if my is not None and th is not None else "projected"
     P = {p.get("id"): p for p in b.get("players") or []}
     mine = [P[l.get("player_id")] for l in b.get("lineup") or [] if l.get("player_id") in P]
     scored = sum(num(p.get("actual_pts")) or 0.0 for p in mine if p.get("actual_pts") is not None)
-    to_go = sum(1 for p in mine if not (p.get("locked") or p.get("game_state") in ("live", "final")
-                                        or (now and GC.kicked_off(_ts(p.get("kickoff_utc")), now))))
-    left = f"{to_go} of your starters still to play" if to_go else "none of your starters left to play"
     won = wp >= 0.5
     if state == "over":
         text = (f"{'Won' if won else 'Lost'} Week {wk} vs {opp}" if wp >= 0.98 or wp <= 0.02
@@ -665,17 +658,9 @@ def week_matchup(b: dict) -> list[dict]:
         # The hero right above says "As good as won/lost" with the odds (board.matchup.matchup_state):
         # a suggestion saying it again is a repeat (review L5, culture).
         return []
-    pr = 2 if sw and (sw.get("playoff_if_win") or 0) - (sw.get("playoff_if_lose") or 0) >= 0.3 else 3
-    if state == "live":
-        return [item(f"Live vs {opp}: {round(wp * 100)}% to win", f"{scored:.1f} scored; {left}{stakes}", pr,
-                     "matchup", expires_utc=expires, matchup_state=state)]
-    if 0.4 <= wp <= 0.6:
-        return []  # the hero's ring and verdict already say it (owner, 16 Dec)
-    if wp > 0.6:
-        text = f"Favoured vs {opp}: {round(wp * 100)}% to win"
-    else:
-        text = f"Underdog vs {opp}: {round(wp * 100)}% to win"
-    return [item(text, f"{proj}{stakes}", pr, "matchup", expires_utc=expires, matchup_state=state)]
+    # Projected or live, the hero's ring already states the win chance (and "Live" / "Favoured");
+    # a line under it repeats the number, and once read 36% beside the ring's 37% (18 Dec 2026).
+    return []
 
 
 # ---------------------------------------------------------------------------
@@ -850,8 +835,8 @@ def waivers_plan(b: dict) -> list[dict]:
                      + "; no pickup adds enough for the weeks you still play", 2, "waivers_none")]
     if plan.get("decided") and not steps:
         won = plan["decided"] == "won"
-        why = (f"{round(100 * (m.get('win_prob') or 0))}% to win"
-               + (f" and {round(100 * m['beat_median_prob'])}% to top the median" if m.get("beat_median_prob") is not None else "")
+        why = (f"{whole_pct(m.get('win_prob'))}% to win"
+               + (f" and {whole_pct(m['beat_median_prob'])}% to top the median" if m.get("beat_median_prob") is not None else "")
                + ": no pickup changes this week's result, and none adds enough for later weeks")
         return [item("No moves needed this week" if won else "No pickup can save this week", why, 2, "waivers_none")]
     if not steps:

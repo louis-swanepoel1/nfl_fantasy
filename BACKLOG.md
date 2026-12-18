@@ -125,6 +125,10 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### One win chance, and Team usage "Last game" (owner, 18 Dec 2026)
+- "The two percentages of likely to win can't not be the same. Fix it" (hero ring 37%, "Live vs X: 36% to win" under it). Cause: both read `matchup.win_prob`, but Python's `round()` goes to even (36.5 -> 36) and the page's `Math.round` goes up (37). Now one rounding (`stakes.whole_pct`, half up) and the Projected/Live/Favoured/Underdog matchup suggestion is gone (the hero says it); its second line ("N scored; M starters left; path stakes") went with it, the path stays on League. Test: `test_suggestions.MatchupState`, `test_page.test_one_win_chance_on_this_week`.
+- "On team usage, I want to be able to filter for either 'last week' or last 4 weeks. Example: who got the most targets in the lac vs sf game on the lac side": Team usage has Last game | Last 4 | Season (`team_usage.py` `l` per player, `last_games`; a player who missed it reads "-"). Tests: `test_team_usage.LastGame`, `smoke_extra.mjs`.
+
 ### League tab repeated odds (owner, 17 Dec 2026)
 - Owner: "Yes" (to fixing the smoke failure "win/lose odds appear again" on team 2's League tab, failing on main too).
 - Cause: not a repeat on the page. Team 2 (winners bracket, Week 15) has Week 15's line once, in words ("Win and the title is about 1 in 5; lose and your title chance is gone."); the fold "Each week on its own" holds Week 16 only, whose odds round to the same "the title 19% with a win, 0% with a loss" (19.4% vs 19.2%). The smoke check matched that text anywhere on the view.

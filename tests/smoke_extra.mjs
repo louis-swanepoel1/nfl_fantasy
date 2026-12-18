@@ -57,14 +57,25 @@ export async function extraFlow({ browser, devices, port, board, X, fail }) {
         await page.click(`[data-ugpos="${pos}"]`);
         const rows = await page.$$eval("#ug table.usage tr[data-pid]", els => els.length);
         if (pos === X.usage.pos && rows !== X.usage.rows) fail.push(`${tag}: ${pos} table has ${rows} rows, expected ${X.usage.rows}`);
-        for (const sel of ["#ug-team", "[data-ugpos]", "#ug-season"]) for (const h of await page.$$eval(sel, els => els.map(e => e.getBoundingClientRect().height))) if (h < 43.5) fail.push(`${tag}: usage control ${sel} is ${h}px`);
+        for (const sel of ["#ug-team", "[data-ugpos]", "[data-ugwin]"]) for (const h of await page.$$eval(sel, els => els.map(e => e.getBoundingClientRect().height))) if (h < 43.5) fail.push(`${tag}: usage control ${sel} is ${h}px`);
       }
       await page.click(`[data-ugpos="${X.usage.pos}"]`);
       const txt = await page.textContent("#ug");
       for (const w of X.usage.text || []) if (!txt.includes(w)) fail.push(`${tag}: Team usage lacks "${w}"`);
       if (await page.$$eval("#ug td.top", e => e.length) < 1) fail.push(`${tag}: no tinted best value in Team usage`);
-      await page.click("#ug-season");
+      await page.click('[data-ugwin="s"]');
       if (!(await page.textContent("#ug")).includes("Tgt share")) fail.push(`${tag}: Season toggle doesn't show season columns`);
+      // Last game (owner, 18 Dec 2026): the control is there, names the game, and changes the numbers.
+      const tgCells = async () => (await page.$$eval("#ug table.usage tr[data-pid]", els => els.map(e => e.textContent))).join("|");
+      await page.click('[data-ugwin="l4"]');
+      const l4 = await tgCells();
+      await page.click('[data-ugwin="l1"]');
+      const l1 = await tgCells(), head = await page.textContent("#ug .ch");
+      if (l1 === l4) fail.push(`${tag}: Last game shows the same values as Last 4`);
+      if (!/Week \d+ vs \w+/.test(head)) fail.push(`${tag}: Last game header doesn't name the game: ${head}`);
+      if (!(await page.$$eval("#ug tr[data-pid]", els => els.some(e => e.textContent.includes("–"))))) fail.push(`${tag}: a player who missed the last game should read "–"`);
+      if ((await page.$$eval('[data-ugwin][aria-pressed="true"]', e => e.length)) !== 1) fail.push(`${tag}: usage window control needs exactly one pressed`);
+      await page.click('[data-ugwin="l4"]');
       await noScroll("on Team usage");
     }
     if (X.quips) {

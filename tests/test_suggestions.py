@@ -172,21 +172,30 @@ class MatchupState(unittest.TestCase):
                 p["actual_pts"] = p["exp_pts"]
         return next(x for x in SG.suggestions(b, utc(now))["week"] if x["kind"] == "matchup")
 
-    def test_projected_before_the_first_kickoff(self):
-        x = self.mu("2026-11-29T12:00:00Z")
-        self.assertEqual(x["matchup_state"], "projected")
-        self.assertIn("projected", x["why"])
+    def week_kinds(self, now, wp=0.38, **kw):
+        b = timed(now)
+        b["matchup"]["win_prob"] = wp
+        return [x for x in SG.suggestions(b, utc(now))["week"] if x["kind"] == "matchup"]
+
+    def test_no_win_chance_suggestion_while_the_hero_shows_it(self):
+        """18 Dec 2026: the hero's ring said 37% and "Live vs X: 36% to win" sat under it. The chance lives in
+        the hero alone: projected or live, no matchup suggestion states it (and none carries a percent)."""
+        for now in ("2026-11-29T12:00:00Z", "2026-11-29T19:00:00Z"):
+            for wp in (0.38, 0.365, 0.7):
+                self.assertEqual(self.week_kinds(now, wp), [], (now, wp))
+        b = timed("2026-11-29T19:00:00Z")
+        for x in SG.suggestions(b, utc("2026-11-29T19:00:00Z"))["week"]:
+            self.assertNotRegex(x["text"] + x["why"], r"\d+% to win")
+
+    def test_one_rounding_for_a_chance(self):
+        import stakes
+        self.assertEqual(stakes.whole_pct(0.365), 37)   # the page's Math.round, not Python's round to even
+        self.assertEqual(stakes.whole_pct(0.375), 38)
+        self.assertEqual(SG.pct(0.365), "37%")
 
     def test_expires_when_the_last_game_is_final(self):
-        x = self.mu("2026-11-29T12:00:00Z")
-        self.assertEqual(x["expires_utc"], "2026-11-30T01:05:00Z")
-
-    def test_live_after_a_starters_kickoff(self):
-        x = self.mu("2026-11-29T19:00:00Z", actual=True)
-        self.assertEqual(x["matchup_state"], "live")
-        self.assertTrue(x["text"].startswith("Live vs"))
-        self.assertNotIn("projected", x["why"])
-        self.assertNotRegex(x["text"], "Favoured|Underdog|Coin flip")
+        b = timed("2026-11-30T01:05:00Z")
+        self.assertEqual(SG._iso(SG._week_over_at(b)), "2026-11-30T01:05:00Z")
 
     def test_live_from_the_opponents_first_kickoff(self):
         # None of mine has played at 12:00, but the opponent's starter kicked off on Thursday.
@@ -206,7 +215,9 @@ class MatchupState(unittest.TestCase):
             self.assertEqual(SG.matchup_state(b, utc("2026-11-29T19:00:00Z")), "decided")
             self.assertFalse([x for x in SG.suggestions(b, utc("2026-11-29T19:00:00Z"))["week"] if x["kind"] == "matchup"])
         # but 99% before anything has played is still a projection, and says so
-        self.assertEqual(self.mu("2026-11-29T12:00:00Z", wp=0.995)["matchup_state"], "projected")
+        b = timed("2026-11-29T12:00:00Z")
+        b["matchup"]["win_prob"] = 0.995
+        self.assertEqual(SG.matchup_state(b, utc("2026-11-29T12:00:00Z")), "projected")
 
     def test_over_after_the_last_game(self):
         x = self.mu("2026-11-30T01:05:00Z", wp=0.45, actual=True)
@@ -216,7 +227,7 @@ class MatchupState(unittest.TestCase):
         self.assertEqual(x["text"], "Won Week 12 vs Joshank Redemption")
         self.assertNotRegex(x["text"] + x["why"], "Favoured|Underdog|Coin flip|projected")
         # one second before the last game is final it is still live
-        self.assertEqual(self.mu("2026-11-30T01:04:59Z", wp=0.45, actual=True)["matchup_state"], "live")
+        self.assertEqual(self.week_kinds("2026-11-30T01:04:59Z", 0.45), [])
 
     def test_now_comes_from_the_argument_not_the_wall_clock(self):
         b = timed("2026-11-29T12:00:00Z")
@@ -303,9 +314,8 @@ class Week(unittest.TestCase):
         self.assertIn("Close call at FLEX: start McConkey, Etienne is next", texts(out))
         cc = next(x for x in out if x["kind"] == "close_call")
         self.assertIn("McConkey plays later", cc["why"])
-        m = next(x for x in out if x["kind"] == "matchup")
-        self.assertIn("38% to win", m["text"])
-        self.assertNotIn("with a win", m["why"])          # no per-week conditional odds (owner, 30 Nov)
+        # 38% to win is the hero's ring alone (18 Dec 2026: ring 37%, suggestion 36%)
+        self.assertFalse([x for x in out if x["kind"] == "matchup"])
         # A coin-flip game: the hero's ring says it, no suggestion repeats it (owner, 16 Dec 2026).
         b = board()
         b["matchup"]["win_prob"] = 0.48
@@ -702,8 +712,8 @@ class League(unittest.TestCase):
         self.assertIn("3 of the 6 win points", lg["why"])
         self.assertIn("about 80% of the time; 2 about 35%; 4+ about 97%", lg["why"])
         self.assertNotIn("must-win", " ".join(x["text"] for t in out.values() for x in t))
-        m = next(x for x in out["week"] if x["kind"] == "matchup")
-        self.assertIn("3 of the 6 win points", m["why"])
+        # the win chance is the hero's; the path stays on the League tab
+        self.assertFalse([x for x in out["week"] if x["kind"] == "matchup"])
 
     def test_no_swing(self):
         b = board()
@@ -998,8 +1008,6 @@ class Cap(unittest.TestCase):
         self.assertNotIn("(", t)
         self.assertNotIn("each count one", t)
         out = SG.suggestions(b)
-        why = next(x for x in out["week"] if x["kind"] == "matchup")["why"]
-        self.assertEqual(why, "122.8 vs 123.9 projected; " + t + ".")
         self.assertEqual(next(x for x in out["league"] if x["kind"] == "path")["why"],
                          t + ". Now 30% to make it (#9); last place 12%.")
 
@@ -1022,7 +1030,7 @@ class Cap(unittest.TestCase):
                         self.held(x["text"], (tab, x["kind"]))
                         self.held(x["why"], (tab, x["kind"]))
                         self.assertLessEqual(len(x["text"].split()), SG.MAX_WORDS, x["text"])
-        self.assertLessEqual({"lineup", "matchup", "path", "wrap_bench", "wrap_lesson", "keeper_pick", "trade_idea"}, kinds)
+        self.assertLessEqual({"lineup", "path", "wrap_bench", "wrap_lesson", "keeper_pick", "trade_idea"}, kinds)
 
     def test_the_important_part_is_not_what_gets_cut(self):
         b = long_names(path_board(board()))
