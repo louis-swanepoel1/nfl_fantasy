@@ -125,6 +125,12 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### RB with a key teammate out (owner, 18 Dec 2026: picked 'RB with key mate out' from the Fable option card)
+- Today: every Blend member reads the absence (out shares, newly-out shares, conditional carry share, `vacated`); the "mate" trigger of triggered recency and the high-line lift land on most of these rows. Re-measured on today's main (`reports/research_rb_mate_out.md`): the gap is smaller than the gap hunt's (Base flag, top 48: 52.3% above, z 1.8; store flag 51.0%), and it lives in backs whose team's 40%+ carry back is out, in the first game without him (+1.9 points, z 2.5, n 104) and the next one or two; level by three games and when a receiver is out.
+- Tested (registered before scoring, `reports/registry/research_rb_mate_out.jsonl`): primary `rb_back_out`, served x (1 + g) on rows with a 40%+ carry back out, g walk-forward: +0.01% (z 0.2), 6/6 won or tied, 2026 z 0.1, targeted +0.13% (z 0.4), top 24 -0.12% (z -0.2), beat rate 52.9% -> 51.0%. Sound path only, a level effect. Six variants reported, none over z 1.
+- Verdict: **not recommended; wired OFF** (`blend_model.MATE_OUT_POS = ()`, `train_blend.mate_out_g`, `tests/test_mate_out_lift.py`). Owner decides. Before any switch-on: the ledger field, the suite listed in `board.yml`, one training run for the export's g, a full check.
+- Next, if wanted: the first game without a lead back as a Base input (what the absent back's goal-line and red-zone share is worth), not a lift.
+
 ### One win chance, and Team usage "Last game" (owner, 18 Dec 2026)
 - "The two percentages of likely to win can't not be the same. Fix it" (hero ring 37%, "Live vs X: 36% to win" under it). Cause: both read `matchup.win_prob`, but Python's `round()` goes to even (36.5 -> 36) and the page's `Math.round` goes up (37). Now one rounding (`stakes.whole_pct`, half up) and the Projected/Live/Favoured/Underdog matchup suggestion is gone (the hero says it); its second line ("N scored; M starters left; path stakes") went with it, the path stays on League. Test: `test_suggestions.MatchupState`, `test_page.test_one_win_chance_on_this_week`.
 - "On team usage, I want to be able to filter for either 'last week' or last 4 weeks. Example: who got the most targets in the lac vs sf game on the lac side": Team usage has Last game | Last 4 | Season (`team_usage.py` `l` per player, `last_games`; a player who missed it reads "-"). Tests: `test_team_usage.LastGame`, `smoke_extra.mjs`.

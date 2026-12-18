@@ -1016,6 +1016,40 @@ def hi_line_lift(exp, pos, implied):
     return max(-HI_LINE_CLIP, min(HI_LINE_CLIP, g)) if g == g else 0.0
 
 
+# The back-out lift (research, 18 Dec 2026; reports/research_rb_mate_out.md, registry
+# reports/registry/research_rb_mate_out.jsonl, primary rb_back_out): OFF. An RB whose team's 40%+ carry back is out
+# (the store's a_mate_out_csh, the carry share of the backs who are out, at MATE_OUT_CSH+) scored above the served
+# number 52.9% of the time among each week's top 48 (z 1.7; +0.57 points against the position, z 2.3). On, this
+# week's row only (the row triggered recency reads; never next week's or the neutral game), the served median is
+# raised by (1 + g) after the lean, triggered recency and the high-line lift, g the export's "mate_out" {"g"} written
+# walk-forward by the training job (train_blend.mate_out_g); an export without it serves g 0. The mean and the
+# output guard's number are unchanged. Tested level: +0.01% (z 0.2), sound path only, top 24 -0.12% (z -0.2), so it
+# stays off until the owner says otherwise.
+MATE_OUT_POS = ()                # OFF (owner decides); ("RB",) turns it on once an export carries "mate_out"
+MATE_OUT_COL = "a_mate_out_csh"
+MATE_OUT_CSH = TRIG_KEY_CSH      # spikes.KEY_SHARE's carry bar: a back with 40%+ of the carries
+MATE_OUT_MIN_ROWS = 100          # earlier rows on each side before g is learned (else 0)
+MATE_OUT_CLIP = 0.3
+
+
+def mate_out_event(row):
+    """True when the row says a teammate back with MATE_OUT_CSH+ of the carries is out (a missing field: False)."""
+    v = _num((row or {}).get(MATE_OUT_COL))
+    return v is not None and v >= MATE_OUT_CSH
+
+
+def mate_out_lift(exp, pos, row):
+    """g for this week's row: the export's walk-forward mate_out g at a MATE_OUT_POS position when a 40%+ carry
+    back is out, else 0.0 (off, no row, no event, or an export without one)."""
+    if pos not in MATE_OUT_POS or not mate_out_event(row):
+        return 0.0
+    try:
+        g = float(((exp or {}).get("mate_out") or {}).get("g") or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+    return max(-MATE_OUT_CLIP, min(MATE_OUT_CLIP, g)) if g == g else 0.0
+
+
 STATE_MIN = 0.30         # share of a call's rows whose pid the per-player state knows, below which it is not used
 STATE_ROWS = 8           # ... checked on calls with at least this many rows
 STATE_ANY = 3            # ... and a call with at least this many rows and no pid known at all is refused too
@@ -1106,6 +1140,9 @@ class Blend:
         tf, trig = trigger_recent(trig_row, self.pos) if trig_row is not None else (None, ())
         g_hi = hi_line_lift(getattr(self, "exp", None), self.pos, implied)
         out = {"members": mem, "champ_mean": cm, "lean": w, "trig": tf, "triggers": list(trig), "hi_line": g_hi}
+        g_mate = mate_out_lift(getattr(self, "exp", None), self.pos, trig_row)     # OFF (MATE_OUT_POS): always 0.0
+        if g_mate:
+            out["mate_out"] = g_mate
         for name in RECIPES:
             spec, which, v = self._recipe(name, mem, row, ranked_rule)
             res = {"recipe": which, "series": spec["series"], "unshifted": v, "median": None, "mean": None}
@@ -1118,6 +1155,8 @@ class Blend:
             res["median"], res["mean"] = apply_trigger(res["median"], res["mean"], tf)
             if g_hi and res["median"] is not None:          # the high-line lift, after the lean (HI_LINE_POS)
                 res["median"] = max(res["median"] * (1.0 + g_hi), 0.0)
+            if g_mate and name == "this_week" and res["median"] is not None:    # the back-out lift, last (MATE_OUT_POS)
+                res["median"] = max(res["median"] * (1.0 + g_mate), 0.0)
             out[name] = res
         top = out[recipe]
         out.update(median=top["median"], mean=top["mean"], unshifted=top["unshifted"], recipe=top["recipe"],
