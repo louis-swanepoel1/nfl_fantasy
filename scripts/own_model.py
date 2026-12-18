@@ -140,6 +140,26 @@ def wind15_features(features: dict, on=None) -> dict:
 
 
 FEATURES = wind15_features(FEATURES)
+# Share of the team's work inside the 10 (research, 18 Dec 2026; reports/research_rz_weight.md; owner, 15 Dec 2026:
+# "Goal line/red zone work/targets need to be in the model, but likely as a small-ish input. The weight should be
+# investigated/determined"). `rz10`: an RB's share of his team's inside-10 carries, a WR's or TE's of its inside-10
+# targets (matrix.inside10_share). OFF. Rolling origin 2021-26 as a Base input beside rz and gl: RB +0.03% (z 0.5),
+# heavy users +0.10% (z 1.0), weight +1.27 points per unit of share; TE 0.00% (z 0.2), +0.92; both sound path only.
+# WR is worse (-0.06%, z -2.5): never list WR without a new test. A position listed here needs, before the first
+# build: FIELDS_VERSION bumped, the play-by-play aggregates refetched with the inside-10 keys, data/training
+# repacked with rz10 and the Blend's stores rebuilt (the champion member reads the Base inputs). The tested window
+# was his last 8 played games; week_rows passes the role window (about 4), so re-test on it before switching on.
+RZ10 = "rz10"
+RZ10_POS: tuple = ()
+
+
+def rz10_features(features: dict, on=None) -> dict:
+    """`features` with rz10 appended at the positions in `on` (default: the switch, RZ10_POS)."""
+    on = RZ10_POS if on is None else on
+    return {p: (list(n) + [RZ10] if p in on and RZ10 not in n else n) for p, n in features.items()}
+
+
+FEATURES = rz10_features(FEATURES)
 # Time of season (research, 16 Dec 2026; reports/research_time_of_season.md): ON at DEF (owner, 16 Dec 2026:
 # "Switch on now. Rescore in January"). The one phase effect with a
 # usable live form: a defence whose team is eliminated scores about 1.2 under the number in Weeks 13-17 (z -2.2).

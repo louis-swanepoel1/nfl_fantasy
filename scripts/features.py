@@ -36,12 +36,30 @@ def _age(season: int, current: int) -> float:
 # ---------------------------------------------------------------------------
 # Play-by-play aggregates (compact: the raw file is ~60 MB a season)
 # ---------------------------------------------------------------------------
-def pbp_aggregates(f: Fetcher, season: int, current: int) -> dict:
+I10_KEYS = ("c10", "t10", "team_c10", "team_t10")
+
+
+def inside10(yardline, receiver: str | None, rusher: str | None) -> tuple[str, str] | None:
+    """A play inside the 10 as (kind, player): ("t10", receiver) for a target, ("c10", rusher) for a carry (a
+    scramble is its runner's carry), None outside the 10 or with nobody credited. The play filter is
+    pbp_aggregates' (pass or rush, regular season, no two-point try). reports/research_rz_weight.md."""
+    rec = receiver if receiver not in (None, "", "NA") else None
+    rus = rusher if rusher not in (None, "", "NA") else None
+    if yardline is None or yardline > 10 or not (rec or rus):
+        return None
+    return ("t10", rec) if rec else ("c10", rus)
+
+
+def pbp_aggregates(f: Fetcher, season: int, current: int, need_i10: bool = False) -> dict:
     """Per team-week: neutral-situation pass rate over expected (sum, plays).
-    Per player-week: red-zone and goal-line opportunities; per team-week totals."""
+    Per player-week: red-zone and goal-line opportunities; per team-week totals. Also carries and targets
+    inside the 10 per player-week and team-week (I10_KEYS; matrix.inside10_share): a cache written before they
+    existed lacks them and is read as it is unless need_i10 (own_model.RZ10_POS on), which refetches it."""
     cache = f.cache_dir / f"pbp_agg_{season}.json"
     if cache.exists() and time.time() - cache.stat().st_mtime < _age(season, current):
-        return json.loads(cache.read_text())
+        got = json.loads(cache.read_text())
+        if not need_i10 or all(k in got for k in I10_KEYS):
+            return got
     body, _ = _get(f"{NFLVERSE}/pbp/play_by_play_{season}.csv")
     reader = csv.reader(io.StringIO(body.decode("utf-8")))
     head = next(reader)
@@ -50,6 +68,7 @@ def pbp_aggregates(f: Fetcher, season: int, current: int) -> dict:
                                      "pass", "rush", "two_point_attempt")}
     proe = defaultdict(lambda: [0.0, 0])
     rz, gl, team_rz = defaultdict(int), defaultdict(int), defaultdict(int)
+    i10 = {k: defaultdict(int) for k in I10_KEYS}
     for row in reader:
         if row[ix["season_type"]] != "REG" or not row[ix["posteam"]]:
             continue
@@ -63,6 +82,10 @@ def pbp_aggregates(f: Fetcher, season: int, current: int) -> dict:
             p = proe[f"{team}|{wk}"]
             p[0] += num(row[ix["pass_oe"]]); p[1] += 1
         yl = num(row[ix["yardline_100"]], 99)
+        hit = inside10(yl, row[ix["receiver_player_id"]], row[ix["rusher_player_id"]])
+        if hit:
+            i10[hit[0]][f"{hit[1]}|{wk}"] += 1
+            i10["team_" + hit[0]][f"{team}|{wk}"] += 1
         if yl <= 20:
             who = row[ix["receiver_player_id"]] or row[ix["rusher_player_id"]]
             team_rz[f"{team}|{wk}"] += 1
@@ -70,7 +93,8 @@ def pbp_aggregates(f: Fetcher, season: int, current: int) -> dict:
                 rz[f"{who}|{wk}"] += 1
                 if yl <= 5:
                     gl[f"{who}|{wk}"] += 1
-    out = {"proe": {k: v for k, v in proe.items()}, "rz": dict(rz), "gl": dict(gl), "team_rz": dict(team_rz)}
+    out = {"proe": {k: v for k, v in proe.items()}, "rz": dict(rz), "gl": dict(gl), "team_rz": dict(team_rz),
+           **{k: dict(v) for k, v in i10.items()}}
     cache.write_text(json.dumps(out))
     return out
 
