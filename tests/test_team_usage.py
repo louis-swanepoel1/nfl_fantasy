@@ -47,6 +47,39 @@ def run(players, teams, snaps, **kw):
     return TU.build(2026, players, teams, snaps, SC, points=pts, **kw)
 
 
+class LastGame(unittest.TestCase):
+    """Owner, 18 Dec 2026: "who got the most targets in the lac vs sf game": the team's last played game alone."""
+
+    def make(self):
+        players, teams, snaps = make()
+        for p in players:
+            p["opponent_team"] = "BBB"
+        return players, teams, snaps
+
+    def test_one_game_with_shares_of_that_games_totals(self):
+        out = run(*self.make())
+        ann = next(p for p in out["teams"]["AAA"]["WR"] if p["id"] == "g1")
+        self.assertEqual(ann["l"]["tg"], 6)
+        self.assertAlmostEqual(ann["l"]["ts"], 6 / 30, 3)          # of week 6's 30 team targets, not the window's 120
+        self.assertEqual((ann["l"]["rc"], ann["l"]["pp"]), (4, 10.0))
+        self.assertAlmostEqual(ann["l"]["sn"], 0.9)
+        rb = out["teams"]["AAA"]["RB"][0]
+        self.assertAlmostEqual(rb["l"]["cs"], 10 / 25, 3)
+        self.assertEqual(out["last_games"]["AAA"], {"w": 6, "opp": "BBB"})
+
+    def test_a_player_who_missed_it_shows_none_not_his_previous_game(self):
+        players, teams, snaps = self.make()
+        players = [p for p in players if not (p["player_id"] == "g2" and p["week"] == "6")]   # played week 3, missed week 6
+        out = run(players, teams, snaps)
+        bob = next(p for p in out["teams"]["AAA"]["WR"] if p["id"] == "g2")
+        self.assertNotIn("l", bob)
+        self.assertEqual(bob["g4"], 1)                              # still in the last-4 window
+
+    def test_board_stays_small_one_game_only(self):
+        out = run(*self.make())
+        self.assertLessEqual(set(next(iter(out["teams"]["AAA"]["WR"]))["l"]), {"sn", "tg", "ts", "rc", "ca", "cs", "rz", "pp"})
+
+
 class TeamUsage(unittest.TestCase):
     def test_window_and_shares(self):
         out = run(*make())

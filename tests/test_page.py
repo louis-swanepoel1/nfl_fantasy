@@ -675,15 +675,34 @@ class Page(unittest.TestCase):
         fa = next(r for r in b["start_sit"]["rows"] if r["o"] == "fa")
         pid = str(mine["id"])
         row = lambda i, n, **k: {"id": i, "n": n, "g4": 4, "sn4": .7, "rt4": None, "tg4": 20, "ts4": .2, "rc4": 14, "ca4": 0, "cs4": 0.0,
-                                 "rz4": 3, "pp4": 12.5, "sn": .6, "ts": .15, "pp": 9.1, "st": None, **k}
+                                 "rz4": 3, "pp4": 12.5, "sn": .6, "ts": .15, "pp": 9.1, "st": None,
+                                 "l": {"sn": .8, "tg": 9, "ts": .3, "rc": 6, "ca": 0, "cs": 0.0, "rz": 1, "pp": 14.2}, **k}
         usage = {"season": 2026, "through_week": wk - 1, "teams": {"BBB": {"WR": [row(pid, mine["n"]), row(str(fa["id"]), fa["n"], sn4=.5, tg4=9, ts4=.1, pp4=6.0),
-                                                                                  row("998", "Third Man", sn4=.3, tg4=3, ts4=.03, pp4=2.0, g4=3)],
-                                                                    "RB": [row("997", "Back One", ca4=40, cs4=.6)], "TE": []}, "AAA": {}}}
+                                                                                  row("998", "Third Man", sn4=.3, tg4=3, ts4=.03, pp4=2.0, g4=3, l=None)],
+                                                                    "RB": [row("997", "Back One", ca4=40, cs4=.6)], "TE": []}, "AAA": {}},
+                 "last_games": {"BBB": {"w": wk - 1, "opp": "AAA"}}}
         self.render(b, "photos strip usage quips", {
             "noLeague": True,
             "extra": {"photos": True, "strip": True, "quips": True,
                       "usage": {"team": "BBB", "pos": "WR", "rows": 3, "text": ["Mine", "FA", "3 of 4 games", "Snaps", "Targets"]}}},
             extra={"usage.json": usage}, stamp=True)
+
+    def test_one_win_chance_on_this_week(self):
+        """18 Dec 2026: the hero's ring said 37% and a suggestion under it 36% (Python rounded 36.5 to even). The
+        chance is the hero's alone: no This week suggestion states a win chance, and no two differ."""
+        import re
+        import suggestions as SG
+        b = build_board(fixtures.inputs())
+        b["matchup"] = {**(b.get("matchup") or {}), "opponent": "Rivals", "my_mean": 120.0, "their_mean": 118.0}
+        for now_wp in (0.38, 0.365, 0.375, 0.7):
+            b["matchup"]["win_prob"] = now_wp
+            seen = set()
+            for tab, items in SG.suggestions(b).items():
+                for x in items:
+                    if tab == "week" or x["kind"] == "matchup":
+                        seen |= set(re.findall(r"(\d+)% to win", x["text"] + " " + x["why"]))
+                    self.assertNotEqual(x["kind"], "matchup" if tab == "week" and x.get("matchup_state") in ("projected", "live") else "", x)
+            self.assertLessEqual(len(seen), 0, (now_wp, seen))
 
     def test_no_complementary_percentages(self):
         """Owner, 16 Dec 2026: a chance and its opposite in consecutive sentences is repetition ("1 in 3 ... 2 in 3 don't"). The

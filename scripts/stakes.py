@@ -33,6 +33,12 @@ from datetime import datetime
 
 from weekkeys import wk_get
 
+
+def whole_pct(x) -> int:
+    """A chance as a whole percent, halves up like the page's Math.round (Python's round() goes to even,
+    so 36.5 read 36 here and 37 on the hero, 18 Dec 2026)."""
+    return int(math.floor(round(100 * float(x or 0), 6) + 0.5))
+
 Z90 = 1.2816                 # 10th-90th percentile half-width in SDs
 HOT_ADDS = 100_000           # bid_value.HOT_ADDS: trending adds that make a bidding war likely
 
@@ -421,8 +427,8 @@ def prune_plan(board: dict) -> None:
             keep.append(s)
         else:
             s["not_needed"] = (f"{(pts or 0):+.1f} pts, this week only: " + (ns if ns else
-                               f"{round(100 * (m.get('win_prob') or 0))}% to win either way"
-                               + (f", {round(100 * m['beat_median_prob'])}% to top the median"
+                               f"{whole_pct(m.get('win_prob'))}% to win either way"
+                               + (f", {whole_pct(m['beat_median_prob'])}% to top the median"
                                   if m.get("beat_median_prob") is not None else "")))
             gone.append(s)
     changed = True

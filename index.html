@@ -449,6 +449,8 @@ details.row.ph > summary { grid-template-columns: 44px 32px minmax(0, 1fr) minma
 .quip { margin: var(--s3) 0 0; font-size: var(--fs-xs); line-height: 1.4; color: var(--muted); font-style: italic; }
 .ug-ctl { display: flex; flex-wrap: wrap; gap: 8px; margin: var(--s3) 0; }
 .ug-ctl select, .ug-ctl button { min-height: 44px; font: inherit; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); padding: 0 12px; }
+.ug-ctl.seg { margin-top: 0; }
+.ug-ctl.seg button { flex: 1 1 0; }
 .ug-ctl button[aria-pressed="true"] { background: var(--accent-weak); color: var(--accent); border-color: var(--accent); font-weight: 700; }
 .uwrap { overflow-x: auto; margin: 0 calc(-1 * var(--s4)); padding: 0 var(--s4); }
 table.usage { border-collapse: collapse; width: 100%; font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
@@ -1113,7 +1115,7 @@ document.addEventListener("error", e => {
 
 // ---- Team usage (owner, 16 Dec 2026): data/usage.json, fetched when the view opens. A team, a position, and every
 // player's last 4 games side by side; the best in each column tinted. Mine and free agents come from Start/Sit's owners.
-const UG = { b: null, data: null, state: "idle", team: "", pos: "WR", season: false };
+const UG = { b: null, data: null, state: "idle", team: "", pos: "WR", win: "l4" };   // win: "l1" last game, "l4" last 4, "s" season (owner, 18 Dec 2026)
 function openUsage() {
   if (UG.state === "idle") {
     UG.state = "loading";
@@ -1131,24 +1133,30 @@ function drawUsage() {
   const owners = {}, me = UG.b && UG.b.team ? String(UG.b.team.roster_id) : null;
   for (const r of ((UG.b && UG.b.start_sit && UG.b.start_sit.rows) || [])) owners[String(r.id)] = r.o;
   const rows = ((UG.team && (D.teams[UG.team] || {})[UG.pos]) || []);
-  const hasRt = rows.some(r => isNum(r.rt4)), s = UG.season;
+  const hasRt = rows.some(r => isNum(r.rt4)), w = UG.win, s = w === "s", one = w === "l1";
+  const lg = ((D.last_games || {})[UG.team]) || null;
+  const L = k => r => r.l ? r.l[k] : null;
   const cols = s ? [["Snaps", r => r.sn, v => pct(v)], ["Tgt share", r => r.ts, v => pct(v)], ["Pts/g", r => r.pp, n1]]
+    : one ? [["Snaps", L("sn"), v => pct(v)], ["Targets", L("tg"), (v, r) => isNum(v) ? `${v}${isNum(r.l.ts) ? ` (${pct(r.l.ts)})` : ""}` : "–"], ["Rec", L("rc"), v => isNum(v) ? String(v) : "–"]].concat(
+      UG.pos === "RB" ? [["Carries", L("ca"), (v, r) => isNum(v) ? `${v}${isNum(r.l.cs) ? ` (${pct(r.l.cs)})` : ""}` : "–"]] : [],
+      [["RZ", L("rz"), v => isNum(v) ? String(v) : "–"], ["Pts", L("pp"), n1]])
     : [["Snaps", r => r.sn4, v => pct(v)]].concat(hasRt ? [["Routes", r => r.rt4, v => pct(v)]] : [],
       [["Targets", r => r.tg4, (v, r) => isNum(v) ? `${v}${isNum(r.ts4) ? ` (${pct(r.ts4)})` : ""}` : "–"], ["Rec", r => r.rc4, v => isNum(v) ? String(v) : "–"]],
       UG.pos === "RB" ? [["Carries", r => r.ca4, (v, r) => isNum(v) ? `${v}${isNum(r.cs4) ? ` (${pct(r.cs4)})` : ""}` : "–"]] : [],
       [["RZ", r => r.rz4, v => isNum(v) ? String(v) : "–"], ["Pts/g", r => r.pp4, n1]]);
+  const when = s ? "Season" : one ? (lg ? `Week ${esc(lg.w)}${lg.opp ? ` vs ${esc(lg.opp)}` : ""}` : "Last game") : "Last 4 games";
   const best = cols.map(([, g]) => { const xs = rows.map(r => g(r)).filter(isNum); const m = xs.length ? Math.max(...xs) : null; return m != null && m > 0 && new Set(xs).size > 1 ? m : null; });
   const mark = r => { const o = owners[String(r.id)]; return o === undefined ? "" : String(o) === me ? " <b>Mine</b>" : o === "fa" ? chip("FA", "acc") : ""; };
-  const body = rows.map(r => `<tr class="${owners[String(r.id)] !== undefined && String(owners[String(r.id)]) === me ? "mine" : ""}" data-pid="${esc(r.id)}"><td>${esc(r.n)}${mark(r)}${r.st ? chip(esc(r.st), "warn") : ""}${!s && isNum(r.g4) && r.g4 < 4 ? `<span class="meta">${r.g4} of 4 games</span>` : ""}</td>${cols.map(([, g, f], i) => { const v = g(r); return `<td class="${best[i] != null && v === best[i] ? "top" : ""}">${isNum(v) || typeof f === "function" && !isNum(v) && /Targets|Carries|Rec|RZ/.test(cols[i][0]) ? f(v, r) : "–"}</td>`; }).join("")}</tr>`).join("");
-  el.innerHTML = `<section class="card" id="ug"><div class="ch"><h2>Team usage</h2><span class="meta">${s ? "Season" : "Last 4 games"}</span></div>
+  const body = rows.map(r => `<tr class="${owners[String(r.id)] !== undefined && String(owners[String(r.id)]) === me ? "mine" : ""}" data-pid="${esc(r.id)}"><td>${esc(r.n)}${mark(r)}${r.st ? chip(esc(r.st), "warn") : ""}${w === "l4" && isNum(r.g4) && r.g4 < 4 ? `<span class="meta">${r.g4} of 4 games</span>` : ""}</td>${cols.map(([, g, f], i) => { const v = g(r); return `<td class="${best[i] != null && v === best[i] ? "top" : ""}">${isNum(v) || typeof f === "function" && !isNum(v) && /Targets|Carries|Rec|RZ/.test(cols[i][0]) ? f(v, r) : "–"}</td>`; }).join("")}</tr>`).join("");
+  el.innerHTML = `<section class="card" id="ug"><div class="ch"><h2>Team usage</h2><span class="meta">${when}</span></div>
     <div class="ug-ctl"><select id="ug-team" aria-label="Team"><option value="">Pick a team</option>${teams.map(t => `<option value="${esc(t)}"${t === UG.team ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>
       ${["RB", "WR", "TE"].map(x => `<button type="button" data-ugpos="${x}" aria-pressed="${x === UG.pos}">${x}</button>`).join("")}
-      <button type="button" id="ug-season" aria-pressed="${s}">Season</button></div>
+      </div><div class="ug-ctl seg" role="group" aria-label="Window">${[["l1", "Last game"], ["l4", "Last 4"], ["s", "Season"]].map(([k, t]) => `<button type="button" data-ugwin="${k}" aria-pressed="${k === w}">${t}</button>`).join("")}</div>
     ${!UG.team ? `<p class="empty">Pick a team.</p>` : rows.length ? `<div class="uwrap"><table class="usage"><tr><th>${UG.pos}</th>${cols.map(c => `<th>${c[0]}</th>`).join("")}</tr>${body}</table></div>` : `<p class="empty">No ${UG.pos}s with snaps for ${esc(UG.team)}.</p>`}
     </section>`;
   el.querySelector("#ug-team").onchange = e => { UG.team = e.target.value; drawUsage(); };
   el.querySelectorAll("[data-ugpos]").forEach(b => b.onclick = () => { UG.pos = b.dataset.ugpos; drawUsage(); });
-  el.querySelector("#ug-season").onclick = () => { UG.season = !UG.season; drawUsage(); };
+  el.querySelectorAll("[data-ugwin]").forEach(b => b.onclick = () => { UG.win = b.dataset.ugwin; drawUsage(); });
   addQuips(UG.b, "usage");
 }
 

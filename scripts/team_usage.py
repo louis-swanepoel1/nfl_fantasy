@@ -14,6 +14,10 @@ Per player (keys short, the page spells them out):
   tg4 targets, ts4 his share of the team's targets over the 4 team games, rc4 receptions,
   ca4 carries, cs4 his share of the team's carries, rz4 red-zone touches (targets + carries inside
   the 20, play-by-play; None while that play-by-play isn't out), pp4 league-scoring points a game
+  l    his team's LAST played game alone (owner, 18 Dec 2026: "who got the most targets in the lac vs sf
+       game"): {sn, tg, ts, rc, ca, cs, rz, pp}, the same measures of that one game (shares of that game's
+       team totals); absent when he didn't play in it ("—", never his previous game)
+  top-level last_games {team: {w: week, opp: opponent}} names that game for the page.
   sn, ts, pp   the same snap share, target share (his season targets over the team's, every team
   game) and points a game over the season; st his Sleeper status (Q, D, O, IR, NA) when listed.
 Point-in-time: only team games with published stat lines count; a missed game is not a game."""
@@ -68,6 +72,10 @@ def build(season: int, player_weeks: list, team_weeks: list, snaps: list, scorin
     for r in _regular(player_weeks):
         if r.get("position") in POSITIONS:
             by_player[r["player_id"]][int(r["week"])] = r
+    opp_of = {}                                     # (team, week) -> opponent code
+    for r in _regular(player_weeks):
+        if r.get("opponent_team"):
+            opp_of[(r["team"], int(r["week"]))] = r["opponent_team"]
     through = max((w for g in team_games.values() for w in g), default=0)
     out = {}
     for gsis, weeks in by_player.items():
@@ -100,6 +108,17 @@ def build(season: int, player_weeks: list, team_weeks: list, snaps: list, scorin
             vals = [k for k in known if k is not None]
             rz4 = sum(vals) if vals else None
         pts = [points(mine[w], scoring, pos) for w in w4]
+        wl = max(tg_all)                            # the team's last game with published stats
+        one = None
+        if wl in mine and (mean_sn([wl]) is None or mean_sn([wl]) > 0 or _n(mine[wl].get("targets")) + _n(mine[wl].get("carries")) > 0):
+            m1, g1 = mine[wl], tg_all[wl]
+            rz1 = rz.get(f"{gsis}|{wl}") if rz is not None else None
+            if rz1 is None and rz is not None and pbp_weeks is not None and (team, wl) in pbp_weeks:
+                rz1 = 0
+            t1, c1 = _n(m1.get("targets")), _n(m1.get("carries"))
+            one = {"sn": _r(mean_sn([wl])), "tg": int(t1), "ts": _r(t1 / g1["tgt"]) if g1["tgt"] else None,
+                   "rc": int(_n(m1.get("receptions"))), "ca": int(c1), "cs": _r(c1 / g1["car"]) if g1["car"] else None,
+                   "rz": rz1, "pp": _r(points(m1, scoring, pos), 1)}
         s_all = sorted(mine)
         team_t_s = sum(g["tgt"] for g in tg_all.values())
         sid = to_sleeper.get(gsis)
@@ -110,12 +129,16 @@ def build(season: int, player_weeks: list, team_weeks: list, snaps: list, scorin
                "pp4": _r(sum(pts) / len(pts), 1), "sn": _r(mean_sn(s_all)),
                "ts": _r(sum(_n(mine[w].get("targets")) for w in s_all) / team_t_s) if team_t_s else None,
                "pp": _r(sum(points(mine[w], scoring, pos) for w in s_all) / len(s_all), 1), "st": code}
+        if one is not None:
+            row["l"] = one
         out.setdefault(team, {}).setdefault(pos, []).append(row)
     for team, by_pos in out.items():
         for pos, rows in by_pos.items():
             rows.sort(key=lambda p: (-(p["sn4"] if p["sn4"] is not None else -1), -p["tg4"], -p["ca4"], str(p["id"])))
             del rows[MAX_PER_POS:]
-    return {"season": season, "through_week": through, "teams": {t: out[t] for t in sorted(out)}}
+    last_games = {t: {"w": max(g), "opp": opp_of.get((t, max(g)))} for t, g in team_games.items() if g and t in out}
+    return {"season": season, "through_week": through, "teams": {t: out[t] for t in sorted(out)},
+            "last_games": {t: last_games[t] for t in sorted(last_games)}}
 
 
 def _cat(status):
