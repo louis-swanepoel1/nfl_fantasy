@@ -317,10 +317,39 @@ def update_signals(sig: dict, ledger_dir: Path, now: datetime | None = None) -> 
             book.append({"first_seen": stamp, "fetched_at": at, "last_fetched_at": at,
                          "source_updated_at": cl.get("source_updated_at"), "season": cl.get("season"),
                          "cols": cl.get("cols"), "rows": cl["rows"]})
+    wx = sig.get("wx")
+    if wx and (wx.get("games") or wx.get("missing")):
+        # The kickoff-hour forecast each build served, per game (game_wx.served_forecasts; owner, 19 Dec 2026, the
+        # rain input's switch-on; reports/rain_switch_build.md): [fetched, rain_mm, wind, temp_f], a line kept when
+        # the forecast differs from the last one kept, and only when fetched before kickoff, so forecast against
+        # as-played rain can be judged by lead time. `wx_missing`: a build that had no forecast for a game to come.
+        book = rec.setdefault("wx", {})
+        for gid, v in sorted((wx.get("games") or {}).items()):
+            if not v.get("fetched") or not v.get("kickoff") or v["fetched"] >= v["kickoff"]:
+                continue
+            e = book.setdefault(gid, {"kickoff": v["kickoff"], "seen": []})
+            line = [v["fetched"], v.get("rain_mm"), v.get("wind"), v.get("temp_f")]
+            if not e["seen"] or (e["seen"][-1][1:] != line[1:] and e["seen"][-1][0] < line[0]):
+                e["seen"].append(line)
+        for gid in wx.get("missing") or ():
+            miss = rec.setdefault("wx_missing", {}).setdefault(gid, [])
+            if (wx.get("at") or stamp) not in miss:
+                miss.append(wx.get("at") or stamp)
     rec["updates"] = rec.get("updates", 0) + 1
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(rec, separators=(",", ":"), sort_keys=True))
     return rec
+
+
+def wx_forecast_before(rec: dict | None, game_id: str, kickoff: str | None = None) -> list | None:
+    """The last forecast line the signals hold for a game, fetched before its kickoff: [fetched, rain_mm, wind,
+    temp_f], or None. Point-in-time: a line dated at or after kickoff is never returned."""
+    e = ((rec or {}).get("wx") or {}).get(game_id)
+    if not e:
+        return None
+    ko = kickoff or e.get("kickoff") or ""
+    ok = [ln for ln in e.get("seen") or () if ln and ln[0] < ko]
+    return ok[-1] if ok else None
 
 
 def news_text_polled_state(ledger_dir: Path | None, season: int, week: int) -> dict:

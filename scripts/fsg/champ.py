@@ -157,6 +157,7 @@ DERIVED = {"qbq_x_tsh": ("qb_good", "om_tsh_c"), "qbq_x_xtgt": ("qb_good", "om_x
 # A derived input of another group's field (blend_model.DERIVED_X: a report flag times the level) is not stored
 # here: the matrix and the scorer compute it from its two fields.
 STORED = {p: NEEDS[p] + [n for n in BLEND_EXTRA.get(p, ()) if n not in NEEDS[p] and n not in BM.DERIVED_X.get(p, {})]
+          + [n for n in BM.FLAG_ONLY.get(p, ()) if n not in NEEDS[p]]      # flag-only (rain_mm): never a member column
           for p in OM.POSITIONS}
 LEGACY = sorted({n for v in STORED.values() for n in v})
 POS_OF = {n: frozenset(p for p in OM.POSITIONS if n in STORED[p]) for n in LEGACY}
@@ -208,7 +209,7 @@ class Champion:
 
     def __init__(self, cfg: Config | None = None):
         self.cfg = cfg or Config()
-        self._hist = self._ids = self._games = None
+        self._hist = self._ids = self._games = self._rain = None
         self.names = defaultdict(set)   # (season, display name, team) -> gsis ids (a row without a gsis)
         self._named = set()             # seasons read into self.names
 
@@ -303,6 +304,25 @@ class Champion:
         n = OM.ensure_fields(rows, self.history(), self.gsis_of)
         if n != len(weeks):
             raise RuntimeError(f"ensure_fields rebuilt {n} of {len(weeks)} weeks")
+        return self.rain(rows)
+
+    def rain(self, rows: list) -> list:
+        """History rows of a flag-only position get the game's as-played rain (game_wx.rain_at: the committed
+        history, else a build's archive fill; None where neither holds it), whatever the cached row says: the packed
+        seasons carry no rain and a week cached before the archive held its games would keep a null."""
+        flagged = {p for p, names in BM.FLAG_ONLY.items() if BM.RAIN_X_FLAG in names}
+        if not flagged:
+            return rows
+        import game_wx as WX
+        if self._rain is None:
+            self._rain = {}
+            for g in self.schedule():
+                v = WX.rain_at(g)
+                for t in (g.get("home_team"), g.get("away_team")):
+                    self._rain[(int(g["season"]), int(g["week"]), t)] = v
+        for r in rows:
+            if r.get("pos") in flagged:
+                r[BM.RAIN_X_FLAG] = self._rain.get((r["season"], r["week"], r["team"]))
         return rows
 
     def rows(self, s: int) -> list:

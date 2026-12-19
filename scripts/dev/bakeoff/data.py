@@ -82,6 +82,17 @@ def add_derived(X, cols, pos):
     return X, cols
 
 
+def drop_flag_only(X, cols, pos):
+    """(X, cols) without the position's flag-only store columns (blend_model.FLAG_ONLY: rain_mm), once the derived
+    inputs are made from them: no member reads the raw flag as a column, and no export lists it."""
+    import blend_model as BM
+    gone = set(BM.FLAG_ONLY.get(pos, ()))
+    keep = [i for i, c in enumerate(cols) if c not in gone]
+    if len(keep) == len(cols):
+        return X, list(cols)
+    return X[:, keep], [cols[i] for i in keep]
+
+
 def col_group_of(man, c, pos):
     import blend_model as BM
     return "derived" if c in (BM.DERIVED_X.get(pos) or {}) else col_group(man, c)
@@ -122,6 +133,7 @@ def build(pos, out=None):
     cols = [c for c in cols if c not in BM.CHAMPION_ONLY.get(pos, ())]   # the champion's own inputs (legacy block only)
     X = np.column_stack([arr(M["X"][c], np.float32) for c in cols])
     X, cols = add_derived(X, cols, pos)
+    X, cols = drop_flag_only(X, cols, pos)
     L = np.column_stack([arr(M["X"][c], np.float64) for c in legacy])
     del M
     keys = [(ids["season"][i], ids["week"][i], ids["pid"][i]) for i in order]

@@ -1423,7 +1423,9 @@ PACK_KEYS = ("season", "week", "sleeper_id", "pos", "team", "name", "actual", "p
              # scripts/own_model.py (our projection without Sleeper's input)
              "om_ppg", "om_g", "om_ppg_prev", "om_shr", "om_l2", "om_ntd", "om_td", "om_miss", "om_back",
              "om_rookie", "om_pick", "om_yrs", "om_csh", "om_tsh", "om_xcar", "om_xtgt", "om_xpts",
-             "om_xpts_imp", "om_lead")
+             "om_xpts_imp", "om_lead",
+             # the Blend's flag-only rain column (blend_model.FLAG_ONLY; present only while a rain switch is on)
+             "rain_mm")
 
 
 def pack(U: Universe, season: int) -> None:

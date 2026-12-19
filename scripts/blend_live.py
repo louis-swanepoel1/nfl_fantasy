@@ -59,7 +59,7 @@ RECIPE = {"this": "this_week", "next": "later", "neutral": "later"}
 LEAN_KINDS = ("this", "next")            # the line lean: a real game's implied total (never the neutral game)
 QB_LEAN_KINDS = ("this",)                # the QB-change lean (blend_model.QB_LEAN_POS): this week's row, as scored
 TRIG_KINDS = ("this",)                   # triggered recency (blend_model.TRIGGER_RECENT_POS): this week's row only
-RAIN_KINDS = ("this",)                   # the rain layer (blend_model.RAIN_LAYER_POS, off): this week's row only
+RAIN_KINDS = ("this",)                   # rain (blend_model.RAIN_X_POS, and the off RAIN_LAYER_POS): this week's row only
 # The rank member's freshness gate is own_model's one rule (rank_fresh: RB and WR only on a weekly scrape at most
 # own_model.RANK_FRESH_DAYS days before the game's date; TE always), the same the Base's own rank model follows
 # (owner, 6 Dec 2026 for RB; WR with its member, reports/wr_rank_member_build.md). No second copy here.
@@ -80,7 +80,7 @@ CACHE_STALE = timedelta(hours=30)
 MIN_AVAIL_GB = 3.5                       # the facts load needs about 3 GB
 MIN_AVAIL_FAST_GB = 2.0                  # the fast build's saved facts need about 1.3 GB
 MIN_SHARE = 0.80                         # a position whose values the blend covers less than this stays on own_model
-FAST_STATE_VERSION = 1
+FAST_STATE_VERSION = 2            # 2: the rows carry rain_mm at WR and TE (reports/rain_switch_build.md)
 
 # Input guard (export "guards.inputs", train_blend.input_profile): the live rows of one position-week against the
 # profile of the 8 weeks before the export's week. Fitted on 2022-26 history (every week from Week 3, each against
@@ -1059,6 +1059,18 @@ def rank_time(now, ecr, live):
     return max(n, t)
 
 
+def no_rain(rows, kind) -> list:
+    """Rain is this week's game's only (RAIN_KINDS): next week's row and the neutral later-weeks game read no rain
+    (a week-ahead rain forecast is noise; reports/research_rain_blend.md section 5), so their rain inputs take the
+    training fill. The rows' rain field is set to None IN PLACE; a row without the field is left as it is."""
+    import blend_model as BM
+    if kind not in RAIN_KINDS:
+        for r in rows:
+            if r.get(BM.RAIN_X_FLAG) is not None:
+                r[BM.RAIN_X_FLAG] = None
+    return rows
+
+
 def _score(rows, models, ecr, champs, now, kinds, rep, week, positions=POSITIONS) -> dict:
     """{kind: {sid: {"m", "x", "pos"} or {"mean", "pos"} (neutral)}} for the positions in `models`; a position whose
     this-week rows trip the input guard is left out (and removed from `models`). now: the ranks' time (rank_time)."""
@@ -1069,6 +1081,7 @@ def _score(rows, models, ecr, champs, now, kinds, rep, week, positions=POSITIONS
             continue
         for kind in kinds:      # the derived inputs (blend_model.DERIVED_X), before the guards read the rows
             import blend_model as BM
+            no_rain(rows.get(kind, {}).get(p) or [], kind)
             BM.derive(rows.get(kind, {}).get(p) or [], p)
         if "this" in kinds:
             this = rows.get("this", {}).get(p) or []

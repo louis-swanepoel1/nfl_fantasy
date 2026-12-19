@@ -129,6 +129,11 @@ for _p in RAIN_X_POS:
     DERIVED_X.setdefault(_p, {}).update(rain_x_specs(_p))
 if RAIN_X_POS:
     EVENT_TEAM[RAIN_X_FLAG] = "team"         # rain is set for a game: a week's evidence is its teams, not its rows
+# Flag-only store columns (reports/rain_switch_build.md): a field the feature store keeps (fsg/champ.STORED) and the
+# live row carries only so the derived inputs can be made from it. The matrix drops it from its member columns once
+# they are made (dev/bakeoff/data.build), so no member and no export reads it raw, and a position that is not
+# switched on never stores it (RB's matrix and its pinned pooled member, train_blend.H5_COLS_SHA, are untouched).
+FLAG_ONLY = {_p: (RAIN_X_FLAG,) for _p in RAIN_X_POS if _p in RAIN_X_TARGETS}
 
 
 def event_inputs(pos) -> list:
