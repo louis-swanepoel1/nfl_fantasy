@@ -91,6 +91,17 @@ R3 differ in every season (up to 1.6 points on a row). Traced as far as: the cha
 version 17 round rebuilt RB once with its share fix on, then off). Accuracy is level: E3 +0.008%, R3 −0.006%,
 E6 −0.001% (7,876 rows). The two rebuilds here agree with each other exactly.
 
+**Cause (review, 19 Dec): the published version 17 RB stores carry the share fix at RB, which main has off.**
+`own_model_eval.augmented_rows` caches the champion's rows in `.cache/own_model_rows.json.gz` keyed on row counts,
+`NEW_FIELDS` and `FIELDS_VERSION` only. In the version 17 round that file was written at 23:29 UTC on 16 Dec with
+`PART_POS = ("RB", "WR", "TE")` (a919b54); RB was switched off (f6d8ca7), but the champion walk at 23:49 read the
+cached rows under the same key, so the published `champ.json.gz` and `bm_*` (identical to that worktree's cache) hold
+RB rows with the RB share reading. Comparing the two row caches: only RB rows differ (9,553 of 11,608), in exactly the
+share fields (`om_tsh`, `om_xtgt`, `om_xpts*`, `om_opp_x_imp`); QB, WR, TE, K and DEF are equal. Version 18 changed the
+key, so this branch's rebuild is the first with RB really off: **its RB stores are the correct ones and pushing them
+fixes the published files.** The cache key now also holds a hash of `own_model.py`, `news.py` and `status.py`
+(review fix), so a switch flipped at the same version rebuilds the rows.
+
 ## After the merge: what goes to blend-train, in order
 
 The weekly job runs Tuesday 22 Dec at 15:17 SAST and stops at preflight on version 17 stores (Wednesday's run is

@@ -233,6 +233,21 @@ class LaterWeeks(unittest.TestCase):
         self.assertFalse(bad, det)                                  # without the exemption it trips, as it did live
         self.assertEqual(det["tripped"][0][0], "rn1_x")
 
+    def test_the_rain_exemption_never_hides_another_columns_nulls(self):
+        """Review: next week's exemption covers the rain inputs only; a null jump on any other column still trips."""
+        cols = {"rn1_x": [0.2, 1.5, 0.0, 20.0, 0.2, 1.0, 0.03], "om_xpts_cq": [8.0, 4.0, 0.0, 30.0, 8.0, 4.0, 0.0]}
+
+        class M:
+            pos, exp = "WR", {"guards": {"columns": {"cols": cols}}}
+        rows = [{"sleeper_id": str(i), "om_xpts_cq": None if i % 2 else 4.0 + (i % 9), "rn1_x": None,
+                 "rain_mm": None} for i in range(80)]
+        bad, det = BL.column_guard(M(), rows, 15, no_null=BL.rain_cols("WR"))
+        self.assertFalse(bad, det)
+        self.assertEqual([t[0] for t in det["tripped"]], ["om_xpts_cq"])
+        for p in ("RB", "WR", "TE"):
+            self.assertFalse(BL.rain_cols(p) - {"rain_mm"} - set(BM.DERIVED_X.get(p) or {}), p)
+            self.assertTrue(all(BM.DERIVED_X[p][c][0] == "rain_mm" for c in BL.rain_cols(p) - {"rain_mm"}), p)
+
     def test_the_scorer_calls_it_for_every_kind(self):
         src = (ROOT / "scripts" / "blend_live.py").read_text().split("def _score(")[1].split("\ndef ")[0]
         self.assertLess(src.index("no_rain(rows.get(kind, {}).get(p) or [], kind)"), src.index("BM.derive("))
