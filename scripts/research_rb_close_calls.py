@@ -6,6 +6,7 @@ option card: "RB close-call refit (Recommended), Also check routes run".
     PY scripts/research_rb_close_calls.py cause      # which layer and which row fact loses the picks
     PY scripts/research_rb_close_calls.py register   # one primary and its variants, before scoring
     PY scripts/research_rb_close_calls.py score      # protocol.verdict on the miss + pick-right before -> after
+    PY scripts/research_rb_close_calls.py ceiling    # diagnostics: row cells v Sleeper; what re-weighting our facts could add
 
 Rows: today's served RB numbers, rolling origin 2021-26 (research_rb_mate_out.py frame on origin/blend-train's
 FIELDS_VERSION 17 walk-forward series: rank member behind the 3-day gate, weekly median shift, line lean, high-line
@@ -353,6 +354,72 @@ def score(log=print):
     (OUT / "score.json").write_text(json.dumps(res, indent=1, default=float))
 
 
+def ceiling(log=print):
+    """Diagnostics, not registered forms: (1) row cells, ours v Sleeper's miss; (2) the most any re-weighting of the
+    facts we hold could add to close calls (a pair logit fitted on earlier seasons only), and what Sleeper's line adds."""
+    import calibrate as C
+    A = load()
+    D = SimpleNamespace(actual=A["actual"], cluster=A["cluster"])
+    nz = lambda c: np.nan_to_num(A[c])  # noqa: E731
+    b = A["base"]
+    pool = float((A["sleeper"] - A["served"])[b].mean())
+    cells = [("all rosterable", b), ("implied under 24", b & ~A["hi"]), ("implied 24+", b & A["hi"]),
+             ("24+, no mate out, not hot", b & A["hi"] & ~A["mate"] & ~A["hot"]),
+             ("24+ with mate out or hot", b & A["hi"] & (A["mate"] | A["hot"])),
+             ("24+ with mate out or hot, lead back", b & A["hi"] & (A["mate"] | A["hot"]) & A["lead"]),
+             ("24+ with mate out or hot, not the lead", b & A["hi"] & (A["mate"] | A["hot"]) & ~A["lead"]),
+             ("24+ with a 40%+ carry back out", b & A["hi"] & (nz("a_mate_out_csh") >= 0.4)),
+             ("24+ with a receiver out only", b & A["hi"] & A["mate"] & (nz("a_mate_out_csh") < 0.4)),
+             ("under 24 with mate out or hot", b & ~A["hi"] & (A["mate"] | A["hot"]))]
+    log("| Rosterable rows | n | Our miss | Sleeper's miss | Our edge (z) | 2026 edge (z) | Above our number | Sleeper minus ours, v the pool | |Sleeper - ours| |")
+    log("|---|---|---|---|---|---|---|---|---|")
+    res = {}
+    for nm, m in cells:
+        c, c26 = C.compare(D, A["sleeper"], A["served"], m), C.compare(D, A["sleeper"], A["served"], m & (A["season"] == 2026))
+        d = (A["sleeper"] - A["served"])[m]
+        res[nm] = dict(c=c, c26=c26)
+        log(f"| {nm} | {c['n']} | {c['mae_b']:.3f} | {c['mae_a']:.3f} | {100 * c['pct']:+.1f}% ({c['z']}) | "
+            f"{100 * (c26.get('pct') or 0):+.1f}% ({c26.get('z')}) | {100 * ((A['actual'] - A['served'])[m] > 0).mean():.1f}% | "
+            f"{d.mean() - pool:+.2f} | {np.abs(d - pool).mean():.2f} |")
+    # the pair logit, fitted on earlier seasons, calling each season's close pairs
+    i, j = pair_index(A, b)
+    cl = A["order"][i]
+    close = np.abs(A["served"][i] - A["served"][j]) <= CLOSE
+    F = {"served": A["served"], "champ": nz("champ"), "implied": nz("implied") / 3.0,
+         "hot": np.nan_to_num(A["recent"] - A["om_ppg"]) / 4.0, "mate": A["mate"].astype(float),
+         "lead": A["lead"].astype(float), "ep": np.nan_to_num(A["p_ep_total_fantasy_points_exp_l4"] - A["p_ep_total_fantasy_points_exp_s"]),
+         "snap": nz("snap4") * 10, "csh": nz("om_csh_c") * 10, "tsh": nz("om_tsh_c") * 10, "xpts": nz("om_xpts_c"),
+         "ppg": nz("om_ppg"), "L2": nz("L2"), "M1": nz("M1"), "H5": nz("H5"), "hi_mate": (A["hi"] & A["mate"]).astype(float),
+         "hi_hot": (A["hi"] & A["hot"]).astype(float), "sl": nz("sleeper")}
+    ours = [f for f in F if f != "sl"]
+    k = close & (A["actual"][i] != A["actual"][j])
+    y = (A["actual"][i] > A["actual"][j]).astype(float)
+    sea = A["season"][i]
+    h0, hs = hits(A, A["served"], i, j), hits(A, A["sleeper"], i, j)
+    log("\nClose pairs of 2022-26, each season called by a pair logit fitted on the seasons before it.\n")
+    log("| Caller | Close calls right | v our served number (z) | v Sleeper (z) |")
+    log("|---|---|---|---|")
+    test = k & (sea >= 2022)
+    for lab, keys in (("our served number", None), ("every fact we hold, re-weighted for picks", ours),
+                      ("the same + Sleeper's line (benchmark, never served)", ours + ["sl"]), ("Sleeper's line", "sl")):
+        if keys is None:
+            h = h0
+        elif keys == "sl":
+            h = hs
+        else:
+            X = np.column_stack([F[f][i] - F[f][j] for f in keys])
+            sc = np.full(len(i), np.nan)
+            for s in range(2022, 2027):
+                tr = k & (sea < s)
+                bb, _ = logit(X[tr], y[tr], cl[tr])
+                sc[sea == s] = X[sea == s] @ bb
+            h = np.where(sc == 0, np.nan, np.where((sc > 0) == (y > 0.5), 1.0, 0.0))
+        r0, rs = rate(h[test], cl[test], h0[test]), rate(h[test], cl[test], hs[test])
+        res["caller|" + lab] = dict(v_ours=r0, v_sleeper=rs)
+        log(f"| {lab} | {100 * r0['hit']:.2f}% | {100 * r0['diff']:+.2f} ({r0['z']:+.1f}) | {100 * rs['diff']:+.2f} ({rs['z']:+.1f}) |")
+    (OUT / "ceiling.json").write_text(json.dumps(res, indent=1, default=float))
+
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "where"
     lines = []
@@ -360,8 +427,8 @@ def main():
     def log(s=""):
         print(s)
         lines.append(s)
-    {"where": where, "cause": cause, "register": lambda log: register(), "score": lambda log: score(log)}[cmd](log)
-    if cmd in ("where", "cause", "score"):
+    {"where": where, "cause": cause, "register": lambda log: register(), "score": lambda log: score(log), "ceiling": ceiling}[cmd](log)
+    if cmd in ("where", "cause", "score", "ceiling"):
         (OUT / f"{cmd}.md").write_text("\n".join(lines) + "\n")
 
 
