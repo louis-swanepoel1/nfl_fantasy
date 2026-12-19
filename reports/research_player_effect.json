@@ -25,7 +25,7 @@
    "DEF": "mean_shift"
   },
   "calib_mode": "interp",
-  "fields_version": 17,
+  "fields_version": 18,
   "features": {
    "WR": [
     "vol",
@@ -238,34 +238,13 @@
  "rows": {
   "n": 54946,
   "rebuilt_from_raw": true,
-  "sha256_rebuilt": "d90353d47d0c08d5a63a1eeaabdde9ab87a1c0cb16adf57aecf27889e5609343",
-  "sha256_cached_before": "30776cd763e383b7cf92b6b3e18724ad400fc847cadc6aa2c6b4192595b790eb",
+  "sha256_rebuilt": "e5715ce7376cb62e626260263a7ed11521d0b424b43401148966548a47bcfd2b",
+  "sha256_cached_before": null,
   "identical_to_cached": false,
   "vs_quick_rows": {
    "cached": true,
    "rows": 54946,
    "fields_differing": {
-    "om_xpts": 9502,
-    "om_xpts_imp": 9502,
-    "om_xpts_c": 9502,
-    "om_xpts_imp_c": 9502,
-    "om_xpts_q": 9502,
-    "om_xpts_imp_q": 9502,
-    "om_xpts_cq": 9502,
-    "om_xpts_imp_cq": 9502,
-    "om_tsh": 9281,
-    "om_xtgt": 9281,
-    "om_tsh_c": 9281,
-    "om_xtgt_c": 9281,
-    "om_xtgt_q": 9281,
-    "om_xtgt_cq": 9281,
-    "om_csh": 4494,
-    "om_xcar": 4494,
-    "om_csh_c": 4494,
-    "om_xcar_c": 4494,
-    "om_xcar_q": 4494,
-    "om_xcar_cq": 4494,
-    "om_cond_dx": 3160,
     "ecr_wk_age": 27,
     "ecr_ros_l": 9,
     "ecr_ros_l2": 9,
@@ -3166,10 +3145,10 @@
    }
   }
  },
- "seconds": 230,
+ "seconds": 222,
  "pack": {
   "file": "data/training/player_effect.json.gz",
-  "bytes": 33340,
+  "bytes": 33282,
   "through": [
    2026,
    12
@@ -3185,7 +3164,7 @@
    "season": 2026,
    "rows_compared": 4288,
    "rows_without_gsis": 0,
-   "max_abs_difference": 6e-05
+   "max_abs_difference": 7e-05
   }
  }
 }
