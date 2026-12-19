@@ -129,6 +129,15 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 - **Owner:** "Use fable to see where our model can improve. Why are you hammering on being correct around 50% of the time? We want to be correct as frequently as possible"
 - **What we do today:** we fit and grade on the average miss (MAE). "Beat rate"/Coin rate (share above our number, 50% = unbiased) is only a bias check, and I leaned on it too much in reports.
 - **Next:** Fable accuracy hunt: where the miss is largest (share of total error), the start/sit hit rate (when we rank A over B, how often A outscores B), and the top fixes by error removed, each tested by the adoption rules.
+- **Found, 19 Dec (`reports/research_accuracy_hunt.md`, `scripts/research_accuracy_hunt.py`, registry `reports/registry/research_accuracy_hunt.jsonl`; nothing wired, no switch changed):**
+  - Miss, ours v Sleeper's line, rolling origin 2021-26: QB 8.29 v 8.37, RB 4.75 v 4.82, WR 4.77 v 5.04, TE 3.78 v 3.99, K 3.67 v 3.73, DEF 4.93 v 5.06; ahead at every position in 2026.
+  - Picking right (same week, the higher number scores more): all rosterable pairs QB 60.8%, RB 67.3%, WR 64.6%, TE 61.4%, FLEX 63.4%; close calls (within 3 points) 54.5-56.4%, level with or ahead of Sleeper everywhere except RB close calls (56.3% v 57.2%, z -1.6; ahead in 2026). By gap: inside 1 point 52%, 2-3 points 60%, 5-8 points 72%, 8+ 80%.
+  - Close calls are at the ceiling for numbers that are right (simulated 55-56%). The error splits about 20-25% volume (targets, carries), 25-32% touchdowns, 50% yards a touch and catch rate. Only volume is forecastable, and the Blend already holds what our data sees of it; the rest of it is news. Each 10% of the volume surprise foreseen is worth about 2% of the miss and 2-3 points on close calls.
+  - Tested, all level: a volume forecast priced in points (WR +0.04%, z 1.1, sound path; RB, TE 0.00%), a second-stage model on our miss, spread shrink at QB/DEF/TE, a Base weight at WR/TE.
+- [ ] **Next (Fable, M):** RB close calls in good offences: register one form inside RB's stack (line response and hot streak), judged on the miss and on the pairwise hit rate (trail Sleeper by 2 points where the team is implied 24+, the back is hot or a mate is out; z -2.0 to -2.7).
+- [ ] **Next (Opus, S):** report the pairwise hit rate (`scripts/pairwise.py`, tested) in `grade_ledger.py` and the nerd report, per position and for close calls, ours v Sleeper's pregame line.
+- [ ] **Owner's call (S, page):** widen "Too close to call" on Start/Sit (inside a point we are right 52% of the time).
+- **Waits on data:** routes run (nflverse 2026 participation), dated written news as a volume input (end of 2027), daily ranks (the FantasyPros key).
 
 ### Red-zone weight (owner, 15 Dec 2026; RB mate-out folded in 18 Dec)
 - **Owner** (15 Dec 2026): "Goal line/red zone work/targets need to be in the model, but likely as a small-ish input. The weight should be investigated/determined." 18 Dec (option card): "Fold into red-zone job (Recommended)".

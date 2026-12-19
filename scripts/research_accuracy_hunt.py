@@ -5,6 +5,8 @@ reports/research_accuracy_hunt.md. Owner, 19 Dec 2026: "We want to be correct as
     PY scripts/research_accuracy_hunt.py where      # MAE per position, ours v Sleeper's line, and the blend ceiling
     PY scripts/research_accuracy_hunt.py usage      # the error split: volume, touchdowns, the rest
     PY scripts/research_accuracy_hunt.py pairs      # pairwise hit rate, ours v Sleeper's line, by segment
+    PY scripts/research_accuracy_hunt.py ceiling    # what a forecast could reach; the worth of knowing volume
+    PY scripts/research_accuracy_hunt.py bands      # hit rate by the gap between our two numbers
     PY scripts/research_accuracy_hunt.py register   # the primaries, before scoring
     PY scripts/research_accuracy_hunt.py score      # protocol.verdict + pairwise hit rate before -> after
 
@@ -572,6 +574,12 @@ def ceiling(log=print):
             td = np.nan_to_num(A["a_rectd"] + A["a_rushtd"])
             o1, _ = oracle(A, mp, [dt, dc])
             o2, _ = oracle(A, mp, [dt, dc, td, a])
+            # the surprise left once the part the row facts forecast is taken out (the served number holds that part)
+            mu_ = mp & ~np.isnan(K["th"])
+            o3, _ = oracle(A, mu_, [np.nan_to_num(K["dt"] - K["th"]), np.nan_to_num(K["dc"] - K["ch"])])
+            e = lambda x: float(np.abs(y - x)[mu_].mean())  # noqa: E731
+            log(f"{pos}: volume share of the error on rows with a forecast {100 * (e(a) - e(o1)) / e(a):.1f}%; "
+                f"from the surprise the row facts do not forecast {100 * (e(a) - e(o3)) / e(a):.1f}% (n {int(mu_.sum())})")
             m = mp
         i, j = pair_index(A, m, {pos: A["pos"] == pos})[pos]
         close = np.abs(a[i] - a[j]) <= CLOSE
@@ -588,11 +596,48 @@ def ceiling(log=print):
         cons = float(hs[close & (d != 0)].mean())
         res[pos] = dict(r2_tgt=r2t, r2_car=r2c, close=h(a), oracle_vol=h(o1) if o1 is not None else None,
                         oracle_td=h(o2) if o2 is not None else None, consistent=cons, pairs=int(close.sum()))
+        if o1 is not None:
+            # the exchange rate: a forecast that knew a share R2 of the volume surprise (its expectation given news
+            # we do not hold), on rosterable played rows
+            c = (o1 - a)[m] - float((o1 - a)[m].mean())
+            res[pos]["rate"] = {}
+            for r2 in (0.05, 0.10, 0.25, 0.50):
+                fc = np.zeros(len(y))
+                fc[m] = r2 * c + math.sqrt(r2 * (1 - r2)) * c.std() * rng.standard_normal(len(c))
+                new = np.maximum(a + fc, 0)
+                g = float((np.abs(y - a)[m].mean() - np.abs(y - new)[m].mean()) / np.abs(y - a)[m].mean())
+                res[pos]["rate"][r2] = (g, h(new))
         f = lambda v, p=True: "n/a" if v is None else (f"{100 * v:.1f}%")  # noqa: E731
         log(f"| {pos} | {f(r2t)} | {f(r2c)} | {f(res[pos]['close'])} | {f(res[pos]['oracle_vol'])} | "
             f"{f(res[pos]['oracle_td'])} | {f(cons)} |")
+    log("")
+    log("| Position | Knowing 5% of the volume surprise | 10% | 25% | 50% |")
+    log("|---|---|---|---|---|")
+    for pos in SKILL:
+        log(f"| {pos} | " + " | ".join(f"MAE {100 * g:+.1f}%, close pairs {100 * hh:.1f}%"
+                                        for g, hh in res[pos]["rate"].values()) + " |")
     (OUT / "ceiling.json").write_text(json.dumps(res, indent=1, default=float))
     return res
+
+
+def bands(log=print):
+    """Hit rate by how far apart our two numbers are: what a gap on Start/Sit is worth."""
+    A = load()
+    PI = pair_index(A, A["ros"], pools(A))
+    edges = [(0, 1), (1, 2), (2, 3), (3, 5), (5, 8), (8, 99)]
+    log("| Pool | " + " | ".join(f"{lo}-{hi}" if hi < 99 else f"{lo}+" for lo, hi in edges) + " | All |")
+    log("|---|" + "---|" * (len(edges) + 1))
+    res = {}
+    for name, (i, j) in PI.items():
+        if name == "FLEX":
+            ok = flex_ok(A)[i] & flex_ok(A)[j]
+            i, j = i[ok], j[ok]
+        h = hits(A, A["served"], i, j)
+        d = np.abs(A["served"][i] - A["served"][j])
+        res[name] = [(float(np.nanmean(h[(d > lo) & (d <= hi)])), int(((d > lo) & (d <= hi)).sum())) for lo, hi in edges]
+        log(f"| {name} | " + " | ".join(f"{100 * r:.1f}% ({100 * n / len(d):.0f}% of pairs)" for r, n in res[name])
+            + f" | {100 * float(np.nanmean(h)):.1f}% |")
+    (OUT / "bands.json").write_text(json.dumps(res, indent=1, default=float))
 
 
 def register():
@@ -606,7 +651,7 @@ def register():
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    fn = {"frame": frame, "where": where, "usage": usage, "pairs": pairs, "register": register, "score": score, "ceiling": ceiling}.get(cmd)
+    fn = {"frame": frame, "where": where, "usage": usage, "pairs": pairs, "register": register, "score": score, "ceiling": ceiling, "bands": bands}.get(cmd)
     if fn is None:
         sys.exit(__doc__)
     fn()
