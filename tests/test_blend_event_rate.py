@@ -46,8 +46,8 @@ class Registry(unittest.TestCase):
     def test_event_inputs_cover_every_position_less_quantities(self):
         """Every derived input whose flag is an event is judged, influential or not; the QB-quality change (a
         quantity, whole-week tests in column_guard) is not."""
-        self.assertEqual(BM.event_inputs("WR"), ["qd_x", "qsw_x", "w15_x"])
-        self.assertEqual(BM.event_inputs("TE"), ["qd_x", "w15_x"])
+        self.assertEqual(BM.event_inputs("WR"), ["qd_x", "qsw_x", "rn1_x", "rn1t_x", "w15_x"])   # rain: 19 Dec 2026
+        self.assertEqual(BM.event_inputs("TE"), ["qd_x", "rn1_x", "rn1t_x", "w15_x"])
         self.assertEqual(BM.event_inputs("RB"), ["rqdc_x", "rqdt_x", "rqswt_x", "rw15i_x"])
         for pos in BM.DERIVED_X:
             for c in BM.event_inputs(pos):
@@ -184,7 +184,7 @@ class SwappedQB(unittest.TestCase):
     def test_swap_counts_teams_not_rows(self):
         """A team flag: share x distinct teams. 0.3 x 30 teams = 9 is judged and trips; 0.3 x 20 teams = 6 is not,
         though 0.3 x 120 rows would be 36."""
-        self.assertEqual(BM.EVENT_TEAM, {"q_swap": "team"})
+        self.assertEqual(BM.EVENT_TEAM, {"q_swap": "team", "rain_mm": "team"})    # rain is a game's, like a swapped QB
         ev = {c: [0.3, 0.2, 8] for c in BM.event_inputs("RB")}
         ok, det = BL.event_guard(_model("RB", ev), _rows("RB", swap_every=0), WEEK)
         self.assertFalse(ok, det)
