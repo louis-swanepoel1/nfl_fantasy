@@ -597,6 +597,7 @@ class Training(unittest.TestCase):
         I = _inputs([2026] * 3, [5] * 3, [1.0] * 3, [1.0] * 3, [1.0] * 3, age)
         I.M.cols, I.M.X, I.M.legacy, I.M.L = ["a"], np.ones((3, 1)), [], np.zeros((3, 0))
         I.M.team = np.array(["KC"] * 3)
+        I.M.flags, I.M.flag_names = np.full((3, 1), np.nan), ["rain_mm"]   # a v18 matrix keeps the rain flag beside it
         I._ranks = (np.column_stack([[0.5, 0.7, np.nan], [0.0, 0.0, np.nan], age]), ["ecr_wk_l", "ecr_wk_na", F.AGE])
         rows = TB.hist_rows(I, [0, 1, 2])
         self.assertEqual([r["ecr_wk_l"] for r in rows], [0.5, None, None])

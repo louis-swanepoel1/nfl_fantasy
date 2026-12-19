@@ -410,7 +410,8 @@ class NeutralGame(unittest.TestCase):
     (the training fill, an average game); this week's and next week's rows keep theirs."""
 
     def test_derived_value_on_a_neutral_row(self):
-        r = {"a_rep_qd": 1.0, "om_xpts_cq": 9.5, "wind": 20.0, "qb_good_delta": 0.2, "q_swap": 1.0, "om_yrs": 7.0}
+        r = {"a_rep_qd": 1.0, "om_xpts_cq": 9.5, "wind": 20.0, "qb_good_delta": 0.2, "q_swap": 1.0, "om_yrs": 7.0,
+             "rain_mm": 2.0, "om_xtgt_cq": 6.0}
         for n in BM.DERIVED_X["WR"]:
             self.assertIsNotNone(BM.derived_value(r, "WR", n), n)
             if n in BM.DERIVED_STEADY:        # not this week's event: a later week keeps it (class Veteran)
@@ -421,7 +422,7 @@ class NeutralGame(unittest.TestCase):
         import features_store as FS
         import fs_live as L
         row = {"pos": "WR", "home": 1, "opp": "BBB", "game_id": "g", "a_rep_qd": 1.0, "om_xpts_cq": 9.5,
-               "wind": 20.0, "q_swap": 1.0, "qb_good_delta": 0.2, "om_yrs": 7.0}
+               "wind": 20.0, "q_swap": 1.0, "qb_good_delta": 0.2, "om_yrs": 7.0, "rain_mm": 2.0, "om_xtgt_cq": 6.0}
         n = L.neutral(row, {}, reg=FS.Registry())
         self.assertIs(n[BM.NEUTRAL_GAME], True)
         self.assertNotIn(BM.NEUTRAL_GAME, row)                       # the joined row itself is untouched
@@ -566,14 +567,18 @@ class QBLean(unittest.TestCase):
 
 EXPECTED = {"WR": {"qd_x": ("a_rep_qd", "om_xpts_cq", None), "qbd_x": ("qb_good_delta", "om_xpts_cq", None),
                    "qsw_x": ("q_swap", "om_xpts_cq", None), "w15_x": ("wind", "om_xpts_cq", 15.0),
-                   "vet_x": ("om_yrs", "om_xpts_cq", 6.0)},
-            "TE": {"qd_x": ("a_rep_qd", "om_xpts_q", None), "w15_x": ("wind", "om_xpts_q", 15.0)},
+                   "vet_x": ("om_yrs", "om_xpts_cq", 6.0),
+                   # rain 1+ mm x expected targets and x level (owner, 19 Dec 2026; reports/rain_switch_build.md)
+                   "rn1t_x": ("rain_mm", "om_xtgt_cq", 1.0), "rn1_x": ("rain_mm", "om_xpts_cq", 1.0)},
+            "TE": {"qd_x": ("a_rep_qd", "om_xpts_q", None), "w15_x": ("wind", "om_xpts_q", 15.0),
+                   "rn1t_x": ("rain_mm", "om_xtgt_q", 1.0), "rn1_x": ("rain_mm", "om_xpts_q", 1.0)},
             "RB": {"rqdc_x": ("a_rep_qd", "om_xcar_cq", None), "rqdt_x": ("a_rep_qd", "om_xtgt_cq", None),
                    "rqbdc_x": ("qb_good_delta", "om_xcar_cq", None), "rqbdt_x": ("qb_good_delta", "om_xtgt_cq", None),
                    "rqswt_x": ("q_swap", "om_xtgt_cq", None), "rw15i_x": ("wind", "implied", 15.0)}}
 PENALTY = {"WR": {"qd_x": 0.01, "vet_x": 0.01, "p_fantasy_points_ppr_ps": 0.01, "p_fantasy_points_ppr_c": 0.01,
-                  "p_ep_rec_eff_c": 0.01, "p_ep_tgt_share_c": 0.01, "p_ep_tgt_share_ps": 0.01, "om_pick": 0.01},
-           "TE": {"qd_x": 0.01, "w15_x": 0.01}, "RB": {"rw15i_x": 0.01}}
+                  "p_ep_rec_eff_c": 0.01, "p_ep_tgt_share_c": 0.01, "p_ep_tgt_share_ps": 0.01, "om_pick": 0.01,
+                  "rn1t_x": 0.01, "rn1_x": 0.01},
+           "TE": {"qd_x": 0.01, "w15_x": 0.01, "rn1t_x": 0.01, "rn1_x": 0.01}, "RB": {"rw15i_x": 0.01}}
 
 
 class Veteran(unittest.TestCase):
@@ -634,10 +639,12 @@ class PenaltyDesign(unittest.TestCase):
         self.assertIn("L2 penalties", BM.wf_input_problem(self._st("WR", other, {11: new}), "WR") or "")
 
     def test_te_and_rb_files_tagged_before_the_penalty_tag_still_load(self):
-        """Their penalties did not change: an untagged file reads as L2_PENALTY_UNTAGGED, which equals theirs."""
-        for pos in ("TE", "RB"):
-            old = {"extra": list(BM.INPUT_EXTRA[pos]), "fields": BM.champion_fields()}
-            self.assertIsNone(BM.wf_input_problem(self._st(pos, old, {11: old, 12: BM.input_tag(pos)}), pos))
+        """RB's penalties did not change: an untagged file reads as L2_PENALTY_UNTAGGED, which equals its own. TE's
+        did on 19 Dec 2026 (the rain inputs, reports/rain_switch_build.md): an untagged TE file is now refused."""
+        old = {"extra": list(BM.INPUT_EXTRA["RB"]), "fields": BM.champion_fields()}
+        self.assertIsNone(BM.wf_input_problem(self._st("RB", old, {11: old, 12: BM.input_tag("RB")}), "RB"))
+        old = {"extra": list(BM.INPUT_EXTRA["TE"]), "fields": BM.champion_fields()}
+        self.assertIn("L2 penalties", BM.wf_input_problem(self._st("TE", old, {11: old, 12: BM.input_tag("TE")}), "TE"))
 
     def test_a_file_fitted_on_another_champion_is_refused(self):
         """The matrix's om_* columns and the champion's walk-forward numbers are made under own_model.FIELDS_VERSION

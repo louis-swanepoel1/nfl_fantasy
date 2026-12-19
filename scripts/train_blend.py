@@ -1393,6 +1393,10 @@ def hist_rows(I, idx):
     """Matrix rows as the scorer's dicts: store columns (float32 values), legacy columns at full precision, the rank
     columns, ids."""
     M = I.M
+    lost = [c for c in BM.FLAG_ONLY.get(I.pos, ()) if c not in getattr(M, "flag_names", ())]
+    if lost:        # else the derived inputs would read the training fill on every row, silently
+        raise WalkForwardGap(f"{I.pos}: the matrix holds no flag-only column {lost} (blend_model.FLAG_ONLY): rebuild "
+                             f"the matrices (train_weekly.py _step matrices) on today's code")
     want = list(BM.RANK_COLS[I.pos])
     Rr, rcols = I.ranks() if want else (None, [])
     rj = [rcols.index(c) for c in want]
@@ -1402,6 +1406,10 @@ def hist_rows(I, idx):
     for i in idx:
         d = {c: (None if np.isnan(v) else float(v)) for c, v in zip(M.cols, M.X[i])}
         d.update({c: (None if np.isnan(M.L[i, j]) else float(M.L[i, j])) for c, j in li.items()})
+        # flag-only fields (blend_model.FLAG_ONLY: rain_mm), never member columns: the scorer makes the derived
+        # inputs from them, as it does live (reports/rain_switch_build.md)
+        d.update({c: (None if np.isnan(M.flags[i, j]) else float(M.flags[i, j]))
+                  for j, c in enumerate(getattr(M, "flag_names", ()))})
         d.update({c: (None if np.isnan(Rr[i, j]) or not use[i] else float(Rr[i, j])) for c, j in zip(want, rj)})
         d.update(pid=str(M.pid[i]), pos=I.pos, season=int(M.season[i]), week=int(M.week[i]), team=str(M.team[i]))
         out.append(d)

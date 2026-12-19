@@ -478,6 +478,18 @@ def preflight(branch: Path, season=None, week=None, force=False, games=None) -> 
                                         f"{ {p: w for p, w in todo.items() if w} or 'none (refit)'}"}
 
 
+def refresh_weather(season: int, max_requests: int = 40) -> dict:
+    """The season's played outdoor games the archive now holds (6+ days old) into .cache/game_wx.json, so the rows of
+    a week after the committed rain history (game_wx.rain_at) and wind fill read as-played weather. One call per
+    venue. Never fatal: a failure is returned and logged, and those rows read the training fill."""
+    try:
+        import game_wx as WX
+        return WX.refresh(WX.read_games(), season, max_requests=max_requests)
+    except Exception as e:  # noqa: BLE001
+        log(f"weather archive fill skipped ({type(e).__name__}: {e})")
+        return {"requests": 0, "filled": 0, "error": f"{type(e).__name__}: {e}"}
+
+
 # ---------------------------------------------------------------------------------------------- steps
 def step(name: str, season: int, week: int, force: bool = False) -> dict:
     """One step, in this process (called by `run` in a child process)."""
@@ -485,6 +497,7 @@ def step(name: str, season: int, week: int, force: bool = False) -> dict:
     if name == "refresh":
         out = refresh(s, w)
         check_inputs(s, w)
+        out["weather"] = refresh_weather(s)
         return out
     pin_last_week(s, w)
     if name == "store":

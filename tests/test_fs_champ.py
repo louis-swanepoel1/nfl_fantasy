@@ -73,7 +73,7 @@ def build_store(facts, root, groups=("legacy",), universe_fn=None):
 
 class TestColumns(unittest.TestCase):
     def test_fields_version(self):
-        self.assertEqual(OM.FIELDS_VERSION, 17)   # 17: the share denominator (reports/wr_fix.md)
+        self.assertEqual(OM.FIELDS_VERSION, 18)   # 18: rain_mm, a flag-only store column (reports/rain_switch_build.md)
 
     def test_no_rank_or_sleeper_field(self):
         banned = set(OM.RANK_FIELDS) | set(OM.SLEEPER_FIELDS)

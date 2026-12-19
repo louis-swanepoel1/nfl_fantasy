@@ -93,7 +93,14 @@ def sleeper_to_gsis() -> dict:
 def augmented_rows(log=print) -> list[dict]:
     path = CACHE / "own_model_rows.json.gz"
     rows = C.load_rows()
-    sig = f"{len(rows)}|{sum(1 for r in rows if r.get('actual') is not None)}|{OM.NEW_FIELDS}|{OM.FIELDS_VERSION}"
+    # The fields' code is part of the key: a switch flipped in own_model.py at the same FIELDS_VERSION (the v17
+    # round's PART_POS with RB, then without) must not reuse rows made under the other setting
+    # (reports/rain_switch_build.md, review).
+    import hashlib
+    src = hashlib.sha256(b"".join((Path(__file__).resolve().parent / f).read_bytes()
+                                  for f in ("own_model.py", "news.py", "status.py"))).hexdigest()[:16]
+    sig = (f"{len(rows)}|{sum(1 for r in rows if r.get('actual') is not None)}|{OM.NEW_FIELDS}|{OM.FIELDS_VERSION}"
+           f"|{src}")
     if path.exists():
         got = json.loads(gzip.decompress(path.read_bytes()))
         if got.get("sig") == sig:
