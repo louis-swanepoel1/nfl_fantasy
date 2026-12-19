@@ -365,6 +365,12 @@ SPREAD_SPEC = ("{pos}: c + b x served; (c, b) = least absolute deviations of the
                "starters by our number.")
 MIX_SPEC = ("{pos}: (1 - w) x served + w x the Base model's number; w = the value in 0, 0.05 .. 0.5 with the lowest "
             "mean absolute error on earlier graded rows (500+). Targeted rows: each week's starters by our number.")
+RES_SPEC = ("{pos}: served + b x R. R is a forecast of the points miss (scored - served): the volume forecast's ridge "
+            "regression (penalty 10, standardised columns, nulls at the mean, the same columns) fitted every week on "
+            "the position's earlier graded rows (1,500+). b = least absolute deviations of the miss on the earlier "
+            "rows' own forecasts (800+, no intercept), clipped to [0, 2]. Targeted rows: rosterable rows moved 0.5+.")
+RES_WHY = ("The row facts are read together, not one segment at a time: what the served number still leaves in the "
+           "data we hold shows up here as a gain, and its absence says the rest is information we lack.")
 VOL_WHY = ("A fifth of the error is volume (the game's real targets and carries against the ones expected), and "
            "volume is the part of a score that repeats; the correction is learned on volume, a far less noisy label "
            "than points.")
@@ -376,6 +382,9 @@ IDEAS = {
     "RB volume forecast": ("rb_volume", VOL_SPEC.format(pos="RB"), VOL_WHY),
     "WR volume forecast": ("wr_volume", VOL_SPEC.format(pos="WR"), VOL_WHY),
     "TE volume forecast": ("te_volume", VOL_SPEC.format(pos="TE"), VOL_WHY),
+    "RB second-stage model": ("rb_second_resid", RES_SPEC.format(pos="RB"), RES_WHY),
+    "WR second-stage model": ("wr_second_resid", RES_SPEC.format(pos="WR"), RES_WHY),
+    "TE second-stage model": ("te_second_resid", RES_SPEC.format(pos="TE"), RES_WHY),
     "QB spread": ("qb_spread", SPREAD_SPEC.format(pos="QB"), SPREAD_WHY.format(b="0.85")),
     "DEF spread": ("def_spread", SPREAD_SPEC.format(pos="DEF"), SPREAD_WHY.format(b="0.88")),
     "TE spread": ("te_spread", SPREAD_SPEC.format(pos="TE"), SPREAD_WHY.format(b="0.92")),
@@ -399,9 +408,10 @@ def prev_volume(A, dt, dc):
     return pt, pc
 
 
-def volume(A, pos):
+def volume(A, pos, resid=False, keep=None):
     y, a = A["actual"], A["served"]
     dt, dc = A["a_tgt"] - A["om_xtgt_cq"], A["a_car"] - A["om_xcar_cq"]
+    lab = (y - a, np.zeros(len(y))) if resid else (dt, dc)      # resid: the points miss itself is the label
     B = dict(A)
     B["prev_dt"], B["prev_dc"] = prev_volume(A, dt, dc)
     B["week"] = A["week"].astype(float)
@@ -409,6 +419,8 @@ def volume(A, pos):
     m = A["pos"] == pos
     fit = m & A["graded"] & ~np.isnan(dt) & ~np.isnan(dc) & ~np.isnan(a)
     k = A["k"] & m
+    if resid:
+        fit = k
     th, ch = np.full(len(y), np.nan), np.full(len(y), np.nan)
     out, par = a.copy(), {}
     for o in np.unique(A["order"][k]):
@@ -423,7 +435,7 @@ def volume(A, pos):
         Zp = Z(np.where(past)[0])
         pen = 10.0 * np.eye(Zp.shape[1])
         pen[0, 0] = 0.0
-        G = np.linalg.solve(Zp.T @ Zp + pen, Zp.T @ np.column_stack([dt[past], dc[past]]))
+        G = np.linalg.solve(Zp.T @ Zp + pen, Zp.T @ np.column_stack([lab[0][past], lab[1][past]]))
         f = Z(rows) @ G
         th[rows], ch[rows] = f[:, 0], f[:, 1]
         have = k & (A["order"] < o) & ~np.isnan(th)
@@ -432,7 +444,13 @@ def volume(A, pos):
         b = np.clip(lad(np.column_stack([th[have], ch[have]]), (y - a)[have]), 0.0, 2.0)
         out[rows] = np.maximum(a[rows] + b[0] * th[rows] + b[1] * ch[rows], 0.0)
         par[int(o)] = [round(float(b[0]), 3), round(float(b[1]), 3)]
+    if keep is not None:
+        keep.update(th=th, ch=ch, dt=dt, dc=dc)
     return out, par, k & A["ros"] & (np.abs(out - a) >= 0.5)
+
+
+def resid_model(A, pos):
+    return volume(A, pos, resid=True)
 
 
 def spread(A, pos):
@@ -494,7 +512,7 @@ def score(log=print):
     reg = P.Registry(REG)
     D = SimpleNamespace(actual=A["actual"], cluster=A["cluster"])
     res = {}
-    fns = {"volume": volume, "spread": spread, "mix": base_mix}
+    fns = {"volume": volume, "spread": spread, "mix": base_mix, "resid": resid_model}
     lines = []
     log("| Variant | Pooled | W/T | 2021 .. 2026 % | 2026 | Targeted rows | Latest fitted size | Close pairs before -> after (z) | "
         "All pairs | FLEX close pairs | Verdict |")
@@ -530,6 +548,53 @@ def score(log=print):
     return res
 
 
+def ceiling(log=print):
+    """What a forecast could reach: volume we could have known, and the hit rate a right number would have."""
+    A = load()
+    y, a = A["actual"], A["served"]
+    rng = np.random.default_rng(7)
+    res = {}
+    log("| Position | Target miss forecast, share explained out of sample | Carry miss | Close pairs: ours | "
+        "With the game's real targets and carries | + real touchdowns | If our numbers were exactly the medians |")
+    log("|---|---|---|---|---|---|---|")
+    for pos in POS:
+        m = A["ros"] & (A["pos"] == pos)
+        r2t = r2c = None
+        o1 = o2 = None
+        if pos in SKILL:
+            K = {}
+            volume(A, pos, keep=K)
+            ok = m & ~np.isnan(K["th"]) & ~np.isnan(K["dt"])
+            r2 = lambda f, t: float(1 - ((t - f)[ok] ** 2).sum() / ((t - t[ok].mean())[ok] ** 2).sum())  # noqa: E731
+            r2t, r2c = r2(K["th"], K["dt"]), r2(K["ch"], K["dc"])
+            mp = m & ~np.isnan(A["a_tgt"])
+            dt, dc = np.nan_to_num(K["dt"]), np.nan_to_num(K["dc"])
+            td = np.nan_to_num(A["a_rectd"] + A["a_rushtd"])
+            o1, _ = oracle(A, mp, [dt, dc])
+            o2, _ = oracle(A, mp, [dt, dc, td, a])
+            m = mp
+        i, j = pair_index(A, m, {pos: A["pos"] == pos})[pos]
+        close = np.abs(a[i] - a[j]) <= CLOSE
+        h = lambda col: float(np.nanmean(hits(A, col, i, j)[close]))  # noqa: E731
+        # a right number: each score = our number + a miss drawn from rows of the same level (fifths of the number)
+        idx = np.where(m)[0]
+        lv = np.searchsorted(np.quantile(a[idx], [0.2, 0.4, 0.6, 0.8]), a[idx])
+        sim = np.full(len(y), np.nan)
+        for q in range(5):
+            rr = idx[lv == q]
+            sim[rr] = a[rr] + rng.choice((y - a)[rr], len(rr))
+        d = a[i] - a[j]
+        hs = np.where(d * (sim[i] - sim[j]) > 0, 1.0, np.where(sim[i] == sim[j], 0.5, 0.0))
+        cons = float(hs[close & (d != 0)].mean())
+        res[pos] = dict(r2_tgt=r2t, r2_car=r2c, close=h(a), oracle_vol=h(o1) if o1 is not None else None,
+                        oracle_td=h(o2) if o2 is not None else None, consistent=cons, pairs=int(close.sum()))
+        f = lambda v, p=True: "n/a" if v is None else (f"{100 * v:.1f}%")  # noqa: E731
+        log(f"| {pos} | {f(r2t)} | {f(r2c)} | {f(res[pos]['close'])} | {f(res[pos]['oracle_vol'])} | "
+            f"{f(res[pos]['oracle_td'])} | {f(cons)} |")
+    (OUT / "ceiling.json").write_text(json.dumps(res, indent=1, default=float))
+    return res
+
+
 def register():
     import protocol as P
     reg = P.Registry(REG)
@@ -541,7 +606,7 @@ def register():
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    fn = {"frame": frame, "where": where, "usage": usage, "pairs": pairs, "register": register, "score": score}.get(cmd)
+    fn = {"frame": frame, "where": where, "usage": usage, "pairs": pairs, "register": register, "score": score, "ceiling": ceiling}.get(cmd)
     if fn is None:
         sys.exit(__doc__)
     fn()
