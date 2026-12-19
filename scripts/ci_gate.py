@@ -19,16 +19,31 @@ FINAL_WINDOW builds on the fast path, unless a counted build already started aft
 rebuilds the Wrap's kept block from the final scores (wrap_live.refresh_frozen). Its crons follow Monday
 night's game; any other gated cron in the window (and every regular build) also closes it.
 
+The new-ranks build (owner, 19 Dec 2026: "When do the expert ranks normally get included? Time the build
+for then"): DynastyProcess scrapes the FantasyPros ranks on Fridays and our builds first saw them between
+Friday 11:16 and Saturday 08:22 UTC, while RB and WR use a weekly rank only when it is at most 3 days old.
+Its crons (RANKS_CRONS: every 30 minutes Friday 09:20-15:50, Saturday 05:20-08:50) run decide_ranks only:
+build when the file's latest scrape_date is newer than the latest scrape the prediction ledger recorded
+(builds write it to the "ledger" branch's signals_week_WW.json, key "ecr") and no counted build that
+started after the scrape landed is still running; after RANKS_MAX_TRIES finished builds since it landed
+that didn't record it, stop for the day (a broken fetch never loops). That build is a FULL build
+(fast=false: the fast path reuses the saved state) and outputs ranks=true, so the workflow drops the
+cached ranks file (the build otherwise reuses a copy up to 12 hours old). Anything it can't read skips.
+
 Regular crons (minute 10) and pushes don't run this gate. Kickoffs come from the nflverse
 schedule, so Saturday, Christmas and Thanksgiving games need no special handling here.
 
-    python scripts/ci_gate.py   # writes build=true|false and fast=true|false to $GITHUB_OUTPUT
+    python scripts/ci_gate.py   # writes build=, fast= and ranks=true|false to $GITHUB_OUTPUT
+    GATE_SCHEDULE='<cron>'      # the run's cron (board.yml passes github.event.schedule)
 """
 from __future__ import annotations
 
+import csv
+import io
 import json
 import os
 import sys
+import re
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -45,6 +60,14 @@ BUILD_JOB = "build"      # job names in board.yml (the jobs API's "name"): keep 
 DEPLOY_JOB = "deploy"
 RECENT = timedelta(hours=4)
 FINAL_WINDOW = timedelta(hours=3)   # the final-whistle build: from the last game's final for this long
+
+# The new-ranks build: these crons (board.yml, written exactly the same) run decide_ranks only.
+RANKS_CRONS = ("20,50 9-15 * 9-12,1 5", "20,50 5-8 * 9-12,1 6")
+ECR_URL = "https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_fpecr_latest.csv"
+ECR_REPO, ECR_PATH = "dynastyprocess/data", "files/db_fpecr_latest.csv"
+LEDGER_REF = "ledger"
+RANKS_MAX_TRIES = 2      # finished builds since the scrape landed that didn't record it: then stop
+RANKS_RECENT = timedelta(hours=30)
 
 
 def open_slots(kickoffs: list[datetime], now: datetime) -> list[datetime]:
@@ -88,6 +111,54 @@ def decide_any(kickoffs: list[datetime], last_kickoffs: list[datetime], now: dat
     return (True, fwhy) if fb else (False, f"{why}; {fwhy}")
 
 
+def decide_ranks(latest: str | None, used: str | None, landed: datetime | None,
+                 builds: list[tuple[datetime, bool]]) -> tuple[bool, str]:
+    """(build?, reason) for the new-ranks build. latest: the DynastyProcess file's newest weekly
+    scrape_date (None: unreadable); used: the newest scrape the ledger recorded (None: unreadable);
+    landed: when the file last changed (None: the scrape date's midnight UTC); builds: (start, still
+    running) of the recent counted builds (build_start rules)."""
+    if not latest:
+        return False, "ranks file unavailable; the regular builds pick the ranks up"
+    if not used:
+        return False, f"ledger's recorded scrape unavailable (ranks scrape {latest}); not building"
+    if latest <= used:
+        return False, f"ranks scrape {latest} already built (ledger has {used})"
+    since = landed or datetime.fromisoformat(latest).replace(tzinfo=timezone.utc)
+    after = [(t, running) for t, running in builds if t >= since]
+    going = [t for t, running in after if running]
+    if going:
+        return False, f"a build started at {min(going):%H:%M} UTC, after ranks scrape {latest} landed, is still running"
+    done = [t for t, running in after if not running]
+    if len(done) >= RANKS_MAX_TRIES:
+        return False, (f"{len(done)} builds since ranks scrape {latest} landed ({since:%a %H:%M} UTC) didn't record it; "
+                       "leaving it to the regular builds")
+    return True, f"new-ranks build: scrape {latest} (ledger has {used}), landed {since:%a %H:%M} UTC"
+
+
+def latest_scrape(text: str) -> str | None:
+    """The newest weekly or redraft scrape_date in the DynastyProcess ranks file (the pages the
+    build reads, features.live_signals)."""
+    best = None
+    for r in csv.DictReader(io.StringIO(text)):
+        kind = (r.get("page_type") or "").split("-")[0]
+        d = (r.get("scrape_date") or "")[:10]
+        if kind in ("weekly", "redraft") and len(d) == 10 and (best is None or d > best):
+            best = d
+    return best
+
+
+def ledger_scrape(read) -> str | None:
+    """The newest scrape the ledger recorded, from the latest season's last two signals files.
+    read(path) -> parsed JSON of the ledger branch at path (a directory gives its listing)."""
+    seasons = sorted((e["name"] for e in read("") if e.get("type") == "dir" and e.get("name", "").isdigit()), key=int)
+    if not seasons:
+        return None
+    files = sorted((e["name"] for e in read(seasons[-1]) if re.fullmatch(r"signals_week_\d+\.json", e.get("name", ""))),
+                   key=lambda n: int(re.sub(r"\D", "", n)))
+    dates = [d for name in files[-2:] for d in (read(f"{seasons[-1]}/{name}").get("ecr") or {})]
+    return max(dates) if dates else None
+
+
 def week_last_kickoffs(games: list[dict], kickoff) -> list[datetime]:
     """Each (season, week)'s last kickoff, from the schedule (no week is hard-coded)."""
     last: dict[tuple, datetime] = {}
@@ -103,6 +174,27 @@ def _api(path: str) -> dict:
                                           "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read())
+
+
+def _get(url: str, accept: str = "application/vnd.github+json") -> bytes:
+    headers = {"Accept": accept}
+    if url.startswith("https://api.github.com/") and os.environ.get("GITHUB_TOKEN"):
+        headers["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as r:
+        return r.read()
+
+
+def _ledger_read(path: str):
+    """The ledger branch's file or directory listing at path (contents API; raw for files, any size)."""
+    url = f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/contents/{path}?ref={LEDGER_REF}"
+    accept = "application/vnd.github+json" if not path.endswith(".json") else "application/vnd.github.raw+json"
+    return json.loads(_get(url, accept))
+
+
+def ranks_landed() -> datetime | None:
+    """When the DynastyProcess ranks file last changed (its latest commit), or None."""
+    commits = json.loads(_get(f"https://api.github.com/repos/{ECR_REPO}/commits?path={ECR_PATH}&per_page=1"))
+    return _when(commits[0]["commit"]["committer"]["date"]) if commits else None
 
 
 def _when(x: str | None) -> datetime | None:
@@ -125,9 +217,15 @@ def build_start(jobs: list[dict]) -> datetime | None:
     return _when(b.get("started_at"))
 
 
-def recent_runs(now: datetime) -> list[datetime]:
-    """Start times of the builds that count (build_start) among this workflow's recent runs
-    on main; pull requests and this run are left out."""
+def build_running(jobs: list[dict]) -> bool:
+    """A counted build whose build job hasn't finished yet."""
+    b = {j.get("name"): j for j in jobs}.get(BUILD_JOB) or {}
+    return b.get("status") == "in_progress" and not b.get("conclusion")
+
+
+def recent_builds(now: datetime, recent: timedelta = RECENT) -> list[tuple[datetime, bool]]:
+    """(start, still running) of the builds that count (build_start) among this workflow's
+    recent runs on main; pull requests and this run are left out."""
     me = os.environ.get("GITHUB_RUN_ID")
     runs = _api("actions/workflows/board.yml/runs?branch=main&per_page=20").get("workflow_runs", [])
     out = []
@@ -135,18 +233,66 @@ def recent_runs(now: datetime) -> list[datetime]:
         if str(r.get("id")) == me or r.get("event") == "pull_request":
             continue
         t0 = _when(r.get("run_started_at")) or _when(r.get("created_at"))
-        if not t0 or now - t0 >= RECENT:
+        if not t0 or now - t0 >= recent:
             continue
         jobs = _api(f"actions/runs/{r['id']}/jobs?filter=latest&per_page=100").get("jobs", [])
         t = build_start(jobs)
-        if t and now - t < RECENT:
-            out.append(t)
+        if t and now - t < recent:
+            out.append((t, build_running(jobs)))
     return out
 
 
+def recent_runs(now: datetime) -> list[datetime]:
+    """Start times of the builds that count (build_start) among this workflow's recent runs
+    on main; pull requests and this run are left out."""
+    return [t for t, _ in recent_builds(now)]
+
+
+def ranks_gate(now: datetime) -> tuple[bool, str]:
+    """The new-ranks build's decision from live reads; anything unreadable skips (the regular
+    schedule never depends on it)."""
+    try:
+        latest = latest_scrape(_get(ECR_URL, "text/csv").decode("utf-8", "replace"))
+    except Exception as e:  # noqa: BLE001
+        print(f"ranks file unavailable ({type(e).__name__}: {e})")
+        latest = None
+    if not latest:
+        return decide_ranks(None, None, None, [])
+    try:
+        used = ledger_scrape(_ledger_read)
+    except Exception as e:  # noqa: BLE001
+        print(f"ledger unavailable ({type(e).__name__}: {e})")
+        used = None
+    if not used or latest <= used:
+        return decide_ranks(latest, used, None, [])
+    try:
+        landed = ranks_landed()
+    except Exception as e:  # noqa: BLE001
+        print(f"ranks file's commit time unavailable ({type(e).__name__}); counting from the scrape date")
+        landed = None
+    try:
+        builds = recent_builds(now, RANKS_RECENT)
+    except Exception as e:  # noqa: BLE001
+        return False, f"run list unavailable ({type(e).__name__}); not building for the ranks"
+    return decide_ranks(latest, used, landed, builds)
+
+
+def _write(build: bool, fast: bool, ranks: bool = False) -> None:
+    out = os.environ.get("GITHUB_OUTPUT")
+    if out:
+        with open(out, "a") as fh:
+            fh.write(f"build={'true' if build else 'false'}\nfast={'true' if fast else 'false'}\n"
+                     f"ranks={'true' if ranks else 'false'}\n")
+
+
 def main() -> None:
-    from sources import Fetcher, kickoff_utc
     now = datetime.now(timezone.utc)
+    if os.environ.get("GATE_SCHEDULE", "") in RANKS_CRONS:
+        build, why = ranks_gate(now)
+        print(("BUILD: " if build else "SKIP: ") + why)
+        _write(build, fast=False, ranks=build)
+        return
+    from sources import Fetcher, kickoff_utc
     games = Fetcher().schedule_all()
     kos = [k for k in (kickoff_utc(g) for g in games) if abs(k - now) < timedelta(hours=6)]
     lasts = [k for k in week_last_kickoffs(games, kickoff_utc) if abs(k - now) < timedelta(days=2)]
@@ -157,10 +303,7 @@ def main() -> None:
         runs = []
     build, why = decide_any(kos, lasts, now, runs)
     print(("BUILD: " if build else "SKIP: ") + why)
-    out = os.environ.get("GITHUB_OUTPUT")
-    if out:
-        with open(out, "a") as fh:
-            fh.write(f"build={'true' if build else 'false'}\nfast=true\n")
+    _write(build, fast=True)
 
 
 if __name__ == "__main__":

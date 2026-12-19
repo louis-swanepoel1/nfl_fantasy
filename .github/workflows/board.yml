@@ -49,6 +49,14 @@ on:
     #   Sun night 01:20 Mon          final 05:20             crons 05:38, 06:08 Mon
     # Sep-Jan only. A week: one ~8-minute fast build + ~7 gate stops (~1 each), ~15 minutes
     # (~18 in Sep-Nov), ~65 a month.
+    # New-ranks build (owner, 19 Dec 2026: "When do the expert ranks normally get included? Time the
+    # build for then"): DynastyProcess scrapes the FantasyPros ranks on Fridays (our builds first saw
+    # them Fri 11:16 and 14:29, Sat 08:22 UTC in Dec 2026); RB and WR use them only when at most 3 days
+    # old (Saturday-Monday games). Gated crons every 30 minutes Fri 09:20-15:50 and Sat 05:20-08:50
+    # (Sep-Jan) build in full (FAST_BUILD=0; the fast path would keep the old ranks) once the file holds
+    # a scrape newer than the ledger's, unless a build since it landed is still running
+    # (scripts/ci_gate.py decide_ranks). A week: 22 crons, ~21 gate stops (~1 minute each) + one full
+    # build (~7-10), ~30 minutes, ~130 a month in season. The repo is public, so minutes are free.
     # Every league member's board (after the owner's, capped at 600 s) only on the 04:10 builds
     # and Wednesday's 16:10: 8 a week, at most ~10 more minutes each (~3.5 min locally for 11
     # teams): up to ~345 a month, ~1,425 in all (~1,525 Sep-Nov), so the owner's builds never compete for minutes.
@@ -88,6 +96,9 @@ on:
     - cron: "23,38,53 4 * 9-11 2"       # final whistle
     - cron: "38 5 * 9-12,1 1"           # final whistle
     - cron: "8 6 * 9-12,1 1"            # final whistle
+    # New-ranks crons (see above; scripts/ci_gate.py RANKS_CRONS, written exactly the same).
+    - cron: "20,50 9-15 * 9-12,1 5"     # new ranks
+    - cron: "20,50 5-8 * 9-12,1 6"      # new ranks
   push:
     branches: [main]
     # A merge that changes only docs doesn't rebuild the page (owner, 7 Dec 2026).
@@ -145,7 +156,7 @@ env:
     tests.test_fs_role
 
 jobs:
-  # Team-news and final-whistle crons only (minute other than 10): build only inside a window that
+  # Team-news, final-whistle and new-ranks crons only (minute other than 10): build only inside a window that
   # no other build has covered yet (scripts/ci_gate.py). Everything else skips this job.
   gate:
     if: (github.event_name == 'schedule' && !startsWith(github.event.schedule, '10 ')) || (github.event_name == 'workflow_dispatch' && inputs.fallback)
@@ -156,6 +167,7 @@ jobs:
     outputs:
       build: ${{ steps.gate.outputs.build }}
       fast: ${{ steps.gate.outputs.fast }}
+      ranks: ${{ steps.gate.outputs.ranks }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -163,6 +175,7 @@ jobs:
       - id: gate
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          GATE_SCHEDULE: ${{ github.event.schedule }}
         run: python3 scripts/ci_gate.py
 
   build:
@@ -217,6 +230,12 @@ jobs:
           path: .cache
           key: data-${{ github.run_id }}
           restore-keys: data-
+
+      # The new-ranks build (gate output ranks=true): drop the cached ranks file, which the build otherwise
+      # reuses for up to 12 hours (features.live_signals), so this build reads the new scrape.
+      - name: Drop the cached ranks file (new-ranks build)
+        if: needs.gate.outputs.ranks == 'true'
+        run: rm -f .cache/db_fpecr_latest.csv .cache/db_fpecr_latest.csv.meta.json
 
       # The facts' source files only the blend reads (history play-by-play, participation, FTN, Next Gen Stats, QBR,
       # play callers and the scheme/role caches; ~165 MB compressed) have their own cache entry, keyed by the UTC
