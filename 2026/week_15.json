@@ -33,7 +33,8 @@
   "2026-12-18T20:55:45Z",
   "2026-12-19T01:16:00Z",
   "2026-12-19T06:09:47Z",
-  "2026-12-19T09:43:56Z"
+  "2026-12-19T09:43:56Z",
+  "2026-12-19T10:27:51Z"
  ],
  "decisions": {
   "blocks": [
@@ -142,7 +143,7 @@
   "published_at": "2026-12-18T00:08:55Z",
   "waiver_targets": []
  },
- "last_build": "2026-12-19T09:43:56Z",
+ "last_build": "2026-12-19T10:27:51Z",
  "league": {
   "10213": {
    "adjustments": [
@@ -523,7 +524,7 @@
    "own_pts": 8.2,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.9,
     "p25": 3.7,
@@ -536,7 +537,7 @@
    "sleeper_pts": 9.7,
    "slot": "BN",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "LV"
   },
   "10219": {
@@ -949,7 +950,7 @@
    "p_play": 0.916,
    "pos": "RB",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.6,
@@ -962,7 +963,7 @@
    "sleeper_pts": 0.0,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "JAX",
    "trig": 1.0111
   },
@@ -1348,7 +1349,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.3,
@@ -1741,7 +1742,7 @@
    "own_pts": 9.8,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.4,
     "p25": 5.1,
@@ -1754,7 +1755,7 @@
    "sleeper_pts": 10.8,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "KC"
   },
   "10232": {
@@ -2136,7 +2137,7 @@
    "own_pts": 3.6,
    "p_play": 0.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -2150,7 +2151,7 @@
    "slot": "IR",
    "status": "Out",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "ARI",
    "trig": 1.0045
   },
@@ -2452,7 +2453,7 @@
    "own_pts": 9.7,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.7,
     "p25": 3.9,
@@ -2465,7 +2466,7 @@
    "sleeper_pts": 9.9,
    "slot": "TE",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "BUF"
   },
   "10859": {
@@ -2770,7 +2771,7 @@
    "own_pts": 9.4,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.7,
     "p25": 3.9,
@@ -2783,7 +2784,7 @@
    "sleeper_pts": 9.9,
    "slot": "TE",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "DET"
   },
   "10955": {
@@ -2865,7 +2866,7 @@
    "own_pts": 7.3,
    "p_play": 0.965,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.3,
     "p25": 3.4,
@@ -2877,7 +2878,7 @@
    "sleeper_pts": 7.0,
    "slot": "K",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "ARI"
   },
   "11168": {
@@ -3261,7 +3262,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 1.8,
@@ -3688,7 +3689,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 1.2,
@@ -4114,7 +4115,7 @@
    "plan_boards": 12,
    "plan_n": 1,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.1,
     "p25": 6.2,
@@ -4212,7 +4213,7 @@
    "own_pts": 9.3,
    "p_play": 0.965,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.2,
     "p25": 4.9,
@@ -4224,7 +4225,7 @@
    "sleeper_pts": 8.3,
    "slot": "K",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "DAL"
   },
   "11562": {
@@ -4341,7 +4342,7 @@
    "own_pts": 12.5,
    "p_play": 0.955,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 3.6,
@@ -4353,7 +4354,7 @@
    "sleeper_pts": 13.2,
    "slot": "QB",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "NO"
   },
   "11563": {
@@ -4478,7 +4479,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 4.7,
     "p25": 11.4,
@@ -4622,7 +4623,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.3,
     "p25": 5.3,
@@ -4764,7 +4765,7 @@
    "plan_n": 0,
    "pos": "QB",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.3,
     "p25": 9.4,
@@ -5176,7 +5177,7 @@
    "own_pts": 9.4,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.0,
     "p25": 5.9,
@@ -5189,7 +5190,7 @@
    "sleeper_pts": 11.3,
    "slot": "RB",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "NYJ"
   },
   "11584": {
@@ -5590,7 +5591,7 @@
    "p_play": 0.0,
    "pos": "RB",
    "practice": "Did Not Participate In Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -5604,7 +5605,7 @@
    "slot": "IR",
    "status": "Out",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "TB"
   },
   "11586": {
@@ -5999,7 +6000,7 @@
    "own_pts": 14.7,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 7.7,
     "p25": 11.5,
@@ -6012,7 +6013,7 @@
    "sleeper_pts": 20.1,
    "slot": "RB",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "LA",
    "trig": 1.0498
   },
@@ -6428,7 +6429,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.7,
     "p25": 3.8,
@@ -6725,7 +6726,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.9,
@@ -7043,7 +7044,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.5,
     "p25": 3.5,
@@ -7341,7 +7342,7 @@
    "p_play": 0.939,
    "pos": "TE",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.0,
     "p25": 6.4,
@@ -7354,7 +7355,7 @@
    "sleeper_pts": 17.3,
    "slot": "TE",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "LV",
    "trig": 0.9824
   },
@@ -7740,7 +7741,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -8135,7 +8136,7 @@
    "plan_n": 0,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 2.8,
@@ -8536,7 +8537,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.3,
     "p25": 4.0,
@@ -8930,7 +8931,7 @@
    "plan_n": 0,
    "pos": "WR",
    "practice": "Did Not Participate In Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -9319,7 +9320,7 @@
    "own_pts": 13.7,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.8,
     "p25": 7.1,
@@ -9332,7 +9333,7 @@
    "sleeper_pts": 14.6,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "NYG"
   },
   "11643": {
@@ -9740,7 +9741,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.6,
     "p25": 5.3,
@@ -10131,7 +10132,7 @@
    "own_pts": 10.4,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.6,
     "p25": 6.8,
@@ -10144,7 +10145,7 @@
    "sleeper_pts": 14.6,
    "slot": "BN",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CAR"
   },
   "11647": {
@@ -10633,7 +10634,7 @@
    "own_pts": 18.6,
    "p_play": 0.955,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 4.2,
     "p25": 10.8,
@@ -10645,7 +10646,7 @@
    "sleeper_pts": 18.5,
    "slot": "QB",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "MIN"
   },
   "11729": {
@@ -11042,7 +11043,7 @@
    "plan_n": 0,
    "pos": "RB",
    "practice": "Did Not Participate In Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -11432,7 +11433,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.3,
     "p25": 3.1,
@@ -11524,7 +11525,7 @@
    "own_pts": 8.4,
    "p_play": 0.965,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.6,
     "p25": 4.8,
@@ -11536,7 +11537,7 @@
    "sleeper_pts": 8.2,
    "slot": "K",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "JAX"
   },
   "11792": {
@@ -11618,7 +11619,7 @@
    "own_pts": 9.7,
    "p_play": 0.965,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.2,
     "p25": 5.1,
@@ -11630,7 +11631,7 @@
    "sleeper_pts": 9.2,
    "slot": "K",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "MIN"
   },
   "11834": {
@@ -12008,7 +12009,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.0,
     "p25": 3.8,
@@ -12101,7 +12102,7 @@
    "own_pts": 8.9,
    "p_play": 0.965,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.5,
     "p25": 4.9,
@@ -12113,7 +12114,7 @@
    "sleeper_pts": 10.1,
    "slot": "K",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "IND"
   },
   "12469": {
@@ -12521,7 +12522,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.0,
     "p25": 5.9,
@@ -12941,7 +12942,7 @@
    "own_pts": 9.1,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.8,
     "p25": 5.5,
@@ -12952,9 +12953,9 @@
    "recipe": "R3+s",
    "roster": 10,
    "sleeper_pts": 10.8,
-   "slot": "BN",
+   "slot": "FLEX",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CLE",
    "trig": 1.0145
   },
@@ -13362,7 +13363,7 @@
    "own_pts": 12.5,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.2,
     "p25": 6.4,
@@ -13375,7 +13376,7 @@
    "sleeper_pts": 9.6,
    "slot": "RB",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "HOU",
    "trig": 1.01
   },
@@ -13776,7 +13777,7 @@
    "own_pts": 9.6,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.1,
     "p25": 6.1,
@@ -13787,9 +13788,9 @@
    "recipe": "R3+s",
    "roster": 10,
    "sleeper_pts": 12.4,
-   "slot": "FLEX",
+   "slot": "BN",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "NYG"
   },
   "12482": {
@@ -14181,7 +14182,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.6,
     "p25": 3.4,
@@ -14579,7 +14580,7 @@
    "own_pts": 12.0,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.4,
     "p25": 6.8,
@@ -14592,7 +14593,7 @@
    "sleeper_pts": 10.8,
    "slot": "BN",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "DEN",
    "trig": 0.9917
   },
@@ -15006,7 +15007,7 @@
    "p_play": 0.939,
    "pos": "RB",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.4,
     "p25": 5.1,
@@ -15019,7 +15020,7 @@
    "sleeper_pts": 14.2,
    "slot": "RB",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "JAX",
    "trig": 1.0048
   },
@@ -15427,7 +15428,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.7,
     "p25": 2.3,
@@ -15848,7 +15849,7 @@
    "p_play": 0.633,
    "pos": "RB",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -15862,7 +15863,7 @@
    "slot": "BN",
    "status": "Questionable",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "MIA",
    "trig": 0.9958
   },
@@ -16253,7 +16254,7 @@
    "own_pts": 16.0,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 5.1,
     "p25": 9.2,
@@ -16266,7 +16267,7 @@
    "sleeper_pts": 18.6,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "GB"
   },
   "12504": {
@@ -16682,7 +16683,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -17002,7 +17003,7 @@
    "p_play": 0.916,
    "pos": "TE",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.6,
     "p25": 5.9,
@@ -17015,7 +17016,7 @@
    "sleeper_pts": 11.2,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CLE",
    "trig": 1.026
   },
@@ -18139,7 +18140,7 @@
    "p_play": 0.0,
    "pos": "RB",
    "practice": "Did Not Participate In Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -18153,7 +18154,7 @@
    "slot": "BN",
    "status": "Out",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CLE"
   },
   "12514": {
@@ -18536,7 +18537,7 @@
    "own_pts": 11.2,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.6,
     "p25": 5.4,
@@ -18549,7 +18550,7 @@
    "sleeper_pts": 11.7,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "TB"
   },
   "12517": {
@@ -18845,7 +18846,7 @@
    "p_play": 0.0,
    "pos": "TE",
    "practice": "Did Not Participate In Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -18859,7 +18860,7 @@
    "slot": "IR",
    "status": "Out",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CHI"
   },
   "12519": {
@@ -19235,7 +19236,7 @@
    "own_pts": 13.0,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.5,
     "p25": 6.7,
@@ -19245,10 +19246,10 @@
    },
    "recipe": "R3+s",
    "roster": 7,
-   "sleeper_pts": 14.3,
+   "sleeper_pts": 14.2,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CHI"
   },
   "12520": {
@@ -19640,7 +19641,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.8,
@@ -19791,7 +19792,7 @@
    "own_pts": 16.9,
    "p_play": 0.955,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.4,
     "p25": 9.1,
@@ -19803,7 +19804,7 @@
    "sleeper_pts": 18.4,
    "slot": "QB",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "TEN"
   },
   "12524": {
@@ -19948,7 +19949,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.3,
     "p25": 5.1,
@@ -20334,7 +20335,7 @@
    "own_pts": 14.8,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 4.6,
     "p25": 8.5,
@@ -20347,7 +20348,7 @@
    "sleeper_pts": 17.0,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CAR"
   },
   "12527": {
@@ -20734,7 +20735,7 @@
    "own_pts": 13.1,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 4.8,
     "p25": 8.3,
@@ -20747,7 +20748,7 @@
    "sleeper_pts": 14.1,
    "slot": "RB",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "LV"
   },
   "12533": {
@@ -21147,7 +21148,7 @@
    "own_pts": 10.7,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.3,
     "p25": 6.7,
@@ -21160,7 +21161,7 @@
    "sleeper_pts": 13.1,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "WAS",
    "trig": 1.0157
   },
@@ -21569,7 +21570,7 @@
    "own_pts": 10.1,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.2,
     "p25": 6.3,
@@ -21582,7 +21583,7 @@
    "sleeper_pts": 8.2,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CHI",
    "trig": 0.993
   },
@@ -21972,7 +21973,7 @@
    "p_play": 0.916,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 4.6,
@@ -21985,7 +21986,7 @@
    "sleeper_pts": 9.8,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "LA",
    "trig": 1.0358
   },
@@ -22360,7 +22361,7 @@
    "plan_n": 0,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -22455,7 +22456,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.6,
     "p25": 4.8,
@@ -22847,7 +22848,7 @@
    "p_play": 0.916,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 4.4,
@@ -22860,7 +22861,7 @@
    "sleeper_pts": 2.9,
    "slot": "BN",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "MIN",
    "trig": 1.0169
   },
@@ -23247,7 +23248,7 @@
    "plan_n": 0,
    "pos": "WR",
    "practice": "Did Not Participate In Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -23642,7 +23643,7 @@
    "own_pts": 9.2,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.0,
     "p25": 4.7,
@@ -23655,7 +23656,7 @@
    "sleeper_pts": 2.9,
    "slot": "BN",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CIN"
   },
   "13269": {
@@ -23778,7 +23779,7 @@
    "own_pts": 13.1,
    "p_play": 0.955,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 4.1,
@@ -23790,7 +23791,7 @@
    "sleeper_pts": 16.3,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "LV"
   },
   "13273": {
@@ -24079,7 +24080,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.5,
@@ -24460,7 +24461,7 @@
    "own_pts": 5.7,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.4,
     "p25": 3.2,
@@ -24473,7 +24474,7 @@
    "sleeper_pts": 7.1,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "PIT"
   },
   "13276": {
@@ -24855,7 +24856,7 @@
    "own_pts": 7.9,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.5,
     "p25": 5.1,
@@ -24868,7 +24869,7 @@
    "sleeper_pts": 10.6,
    "slot": "WR",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "NYJ",
    "trig": 1.0213
   },
@@ -25253,7 +25254,7 @@
    "own_pts": 14.8,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 5.1,
     "p25": 9.2,
@@ -25266,7 +25267,7 @@
    "sleeper_pts": 16.8,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "TEN",
    "trig": 1.0186
   },
@@ -25643,7 +25644,7 @@
    "own_pts": 7.6,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.7,
     "p25": 3.5,
@@ -25656,7 +25657,7 @@
    "sleeper_pts": 8.3,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "NO"
   },
   "13285": {
@@ -26034,7 +26035,7 @@
    "p_play": 0.916,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 2.5,
@@ -26047,7 +26048,7 @@
    "sleeper_pts": 7.4,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "NYG",
    "trig": 1.0291
   },
@@ -26451,7 +26452,7 @@
    "plan_n": 0,
    "pos": "RB",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -26848,7 +26849,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 1.2,
@@ -27260,7 +27261,7 @@
    "own_pts": 12.4,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.3,
     "p25": 6.5,
@@ -27273,7 +27274,7 @@
    "sleeper_pts": 12.6,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CLE",
    "trig": 1.0104
   },
@@ -27664,7 +27665,7 @@
    "p_play": 0.707,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -27678,7 +27679,7 @@
    "slot": "IR",
    "status": "Questionable",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "WAS"
   },
   "13311": {
@@ -28063,7 +28064,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 2.3,
@@ -28460,7 +28461,7 @@
    "own_pts": 7.8,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.0,
     "p25": 3.8,
@@ -28473,7 +28474,7 @@
    "sleeper_pts": 9.1,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "TB"
   },
   "13337": {
@@ -28873,7 +28874,7 @@
    "own_pts": 8.1,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.0,
     "p25": 5.9,
@@ -28886,7 +28887,7 @@
    "sleeper_pts": 7.1,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "KC",
    "trig": 1.0351
   },
@@ -29272,7 +29273,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.6,
@@ -29671,7 +29672,7 @@
    "own_pts": 12.5,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 5.5,
     "p25": 8.8,
@@ -29684,7 +29685,7 @@
    "sleeper_pts": 16.5,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "DEN",
    "trig": 1.0095
   },
@@ -30082,7 +30083,7 @@
    "p_play": 0.633,
    "pos": "WR",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -30096,7 +30097,7 @@
    "slot": "FLEX",
    "status": "Questionable",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CLE",
    "trig": 0.9568
   },
@@ -30399,7 +30400,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -30803,7 +30804,7 @@
    "own_pts": 6.8,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.9,
     "p25": 3.7,
@@ -30816,7 +30817,7 @@
    "sleeper_pts": 4.5,
    "slot": "FLEX",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "JAX",
    "trig": 1.0528
   },
@@ -31225,7 +31226,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.6,
     "p25": 3.7,
@@ -31972,7 +31973,7 @@
    "plan_n": 0,
    "pos": "WR",
    "practice": "Did Not Participate In Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -32370,7 +32371,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.5,
     "p25": 5.2,
@@ -32763,7 +32764,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.8,
@@ -32896,7 +32897,7 @@
    "own_pts": 15.8,
    "p_play": 0.955,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.3,
     "p25": 8.0,
@@ -32908,7 +32909,7 @@
    "sleeper_pts": 19.6,
    "slot": "QB",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "NYJ"
   },
   "1433": {
@@ -32992,7 +32993,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.6,
     "p25": 4.8,
@@ -33292,7 +33293,7 @@
    "own_pts": 10.7,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.8,
     "p25": 6.2,
@@ -33305,7 +33306,7 @@
    "sleeper_pts": 12.3,
    "slot": "TE",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "KC"
   },
   "1479": {
@@ -33740,7 +33741,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.7,
     "p25": 4.8,
@@ -33837,7 +33838,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.1,
     "p25": 3.1,
@@ -34228,7 +34229,7 @@
    "own_pts": 6.7,
    "p_play": 0.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -34242,7 +34243,7 @@
    "slot": "IR",
    "status": "Out",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "LA",
    "trig": 1.0008
   },
@@ -35000,7 +35001,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.5,
     "p25": 2.1,
@@ -35405,7 +35406,7 @@
    "p_play": 0.911,
    "pos": "WR",
    "practice": "Did Not Participate In Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 4.4,
@@ -35418,7 +35419,7 @@
    "sleeper_pts": 12.2,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "WAS"
   },
   "2505": {
@@ -35709,7 +35710,7 @@
    "plan_n": 0,
    "pos": "TE",
    "practice": "Did Not Participate In Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -35795,7 +35796,7 @@
    "own_pts": 8.6,
    "p_play": 0.965,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.7,
     "p25": 4.8,
@@ -35807,7 +35808,7 @@
    "sleeper_pts": 7.9,
    "slot": "K",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "SEA"
   },
   "3155": {
@@ -36198,7 +36199,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 2.2,
@@ -36341,7 +36342,7 @@
    "own_pts": 15.8,
    "p_play": 0.955,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.3,
     "p25": 8.0,
@@ -36353,7 +36354,7 @@
    "sleeper_pts": 13.9,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "DET"
   },
   "3198": {
@@ -36747,7 +36748,7 @@
    "own_pts": 9.4,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.1,
     "p25": 6.1,
@@ -36760,7 +36761,7 @@
    "sleeper_pts": 13.7,
    "slot": "RB",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "BAL"
   },
   "3214": {
@@ -37065,7 +37066,7 @@
    "own_pts": 6.8,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.3,
     "p25": 3.1,
@@ -37078,7 +37079,7 @@
    "sleeper_pts": 6.6,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "NE",
    "trig": 0.9889
   },
@@ -37370,7 +37371,7 @@
    "plan_n": 0,
    "pos": "TE",
    "practice": "Did Not Participate In Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 2.5,
@@ -37507,7 +37508,7 @@
    "own_pts": 20.8,
    "p_play": 0.955,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 4.8,
     "p25": 12.1,
@@ -37519,7 +37520,7 @@
    "sleeper_pts": 17.3,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "DAL"
   },
   "3451": {
@@ -37601,7 +37602,7 @@
    "own_pts": 9.1,
    "p_play": 0.965,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.3,
     "p25": 4.9,
@@ -37613,7 +37614,7 @@
    "sleeper_pts": 9.2,
    "slot": "K",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "HOU"
   },
   "3678": {
@@ -37697,7 +37698,7 @@
    "plan_boards": 12,
    "plan_n": 1,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.5,
     "p25": 4.9,
@@ -38457,7 +38458,7 @@
    "plan_n": 0,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.8,
@@ -38585,7 +38586,7 @@
    "own_pts": 16.5,
    "p_play": 0.955,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.9,
     "p25": 8.6,
@@ -38597,7 +38598,7 @@
    "sleeper_pts": 18.2,
    "slot": "QB",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "KC"
   },
   "4144": {
@@ -38894,7 +38895,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -38904,7 +38905,7 @@
    },
    "recipe": "R3+s",
    "roster": "fa",
-   "sleeper_pts": 6.2,
+   "sleeper_pts": 6.3,
    "team": "GB",
    "trig": 0.9832
   },
@@ -39307,7 +39308,7 @@
    "p_play": 0.447,
    "pos": "RB",
    "practice": "Did Not Participate In Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -39321,7 +39322,7 @@
    "slot": "BN",
    "status": "Questionable",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CIN"
   },
   "4199": {
@@ -39721,7 +39722,7 @@
    "own_pts": 9.3,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.1,
     "p25": 6.1,
@@ -39734,7 +39735,7 @@
    "sleeper_pts": 10.9,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "MIN"
   },
   "421": {
@@ -39860,7 +39861,7 @@
    "plan_n": 3,
    "pos": "QB",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 6.3,
     "p25": 13.0,
@@ -40587,7 +40588,7 @@
    "own_pts": 7.9,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.5,
     "p25": 5.1,
@@ -40600,7 +40601,7 @@
    "sleeper_pts": 10.5,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "PHI",
    "trig": 0.9847
   },
@@ -40736,7 +40737,7 @@
    "own_pts": 1.4,
    "p_play": 0.0,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -40749,7 +40750,7 @@
    "slot": "IR",
    "status": "Out",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "BAL"
   },
   "4892": {
@@ -40881,7 +40882,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.8,
     "p25": 8.5,
@@ -41017,7 +41018,7 @@
    "own_pts": 16.8,
    "p_play": 0.955,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.3,
     "p25": 9.0,
@@ -41029,7 +41030,7 @@
    "sleeper_pts": 17.1,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "SEA"
   },
   "4983": {
@@ -41406,7 +41407,7 @@
    "p_play": 0.939,
    "pos": "WR",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.4,
     "p25": 5.7,
@@ -41419,7 +41420,7 @@
    "sleeper_pts": 14.6,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "BUF"
   },
   "4984": {
@@ -41543,7 +41544,7 @@
    "own_pts": 24.4,
    "p_play": 0.955,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 5.1,
     "p25": 14.2,
@@ -41552,10 +41553,10 @@
     "p90": 39.7
    },
    "roster": 7,
-   "sleeper_pts": 23.3,
+   "sleeper_pts": 23.4,
    "slot": "QB",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "BUF"
   },
   "4993": {
@@ -41843,7 +41844,7 @@
    "own_pts": 5.9,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.5,
     "p25": 1.9,
@@ -41856,7 +41857,7 @@
    "sleeper_pts": 8.6,
    "slot": "TE",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CIN"
   },
   "5001": {
@@ -42150,7 +42151,7 @@
    "own_pts": 6.2,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.9,
     "p25": 2.6,
@@ -42163,7 +42164,7 @@
    "sleeper_pts": 7.8,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "HOU",
    "trig": 0.9823
   },
@@ -42453,7 +42454,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.6,
     "p25": 2.2,
@@ -42753,7 +42754,7 @@
    "plan_n": 0,
    "pos": "TE",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -42849,7 +42850,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.6,
     "p25": 4.8,
@@ -43249,7 +43250,7 @@
    "p_play": 0.633,
    "pos": "TE",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -43263,7 +43264,7 @@
    "slot": "TE",
    "status": "Questionable",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "MIN"
   },
   "5846": {
@@ -43634,7 +43635,7 @@
    "own_pts": 9.6,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.6,
     "p25": 5.3,
@@ -43647,7 +43648,7 @@
    "sleeper_pts": 11.0,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "PIT"
   },
   "5850": {
@@ -44056,7 +44057,7 @@
    "p_play": 0.939,
    "pos": "RB",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.8,
     "p25": 6.2,
@@ -44069,7 +44070,7 @@
    "sleeper_pts": 17.1,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "GB",
    "trig": 0.9944
   },
@@ -44825,7 +44826,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -45229,7 +45230,7 @@
    "own_pts": 7.6,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.8,
     "p25": 5.6,
@@ -45242,7 +45243,7 @@
    "sleeper_pts": 8.4,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "JAX",
    "trig": 1.0612
   },
@@ -45651,7 +45652,7 @@
    "p_play": 0.916,
    "pos": "RB",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.9,
     "p25": 10.2,
@@ -45664,7 +45665,7 @@
    "sleeper_pts": 19.0,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "TEN",
    "trig": 1.0168
   },
@@ -46061,7 +46062,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.5,
     "p25": 5.1,
@@ -46159,7 +46160,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.8,
     "p25": 4.4,
@@ -46256,7 +46257,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.8,
     "p25": 4.4,
@@ -46348,7 +46349,7 @@
    "own_pts": 9.1,
    "p_play": 0.965,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.3,
     "p25": 4.9,
@@ -46360,7 +46361,7 @@
    "sleeper_pts": 8.4,
    "slot": "K",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "TB"
   },
   "6770": {
@@ -46485,7 +46486,7 @@
    "p_play": 0.966,
    "pos": "QB",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 7.2,
     "p25": 16.1,
@@ -46497,7 +46498,7 @@
    "sleeper_pts": 24.1,
    "slot": "QB",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CIN"
   },
   "6783": {
@@ -46895,7 +46896,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 2.2,
@@ -47276,7 +47277,7 @@
    "own_pts": 18.6,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 6.0,
     "p25": 12.4,
@@ -47289,7 +47290,7 @@
    "sleeper_pts": 20.0,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "DAL"
   },
   "6790": {
@@ -47698,7 +47699,7 @@
    "p_play": 0.916,
    "pos": "RB",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.1,
     "p25": 7.8,
@@ -47711,7 +47712,7 @@
    "sleeper_pts": 13.7,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CHI"
   },
   "6794": {
@@ -48088,7 +48089,7 @@
    "p_play": 0.946,
    "pos": "WR",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.9,
     "p25": 9.9,
@@ -48101,7 +48102,7 @@
    "sleeper_pts": 19.5,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "MIN"
   },
   "6797": {
@@ -48633,7 +48634,7 @@
    "plan_n": 0,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.2,
@@ -49026,7 +49027,7 @@
    "own_pts": 13.7,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 4.4,
     "p25": 8.1,
@@ -49039,7 +49040,7 @@
    "sleeper_pts": 17.7,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CIN",
    "trig": 0.979
   },
@@ -49177,7 +49178,7 @@
    "own_pts": 20.0,
    "p_play": 0.955,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 4.8,
     "p25": 11.8,
@@ -49189,7 +49190,7 @@
    "sleeper_pts": 22.9,
    "slot": "QB",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "GB"
   },
   "6813": {
@@ -49584,7 +49585,7 @@
    "own_pts": 17.6,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 8.4,
     "p25": 13.3,
@@ -49597,7 +49598,7 @@
    "sleeper_pts": 19.6,
    "slot": "RB",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "IND",
    "trig": 1.0028
   },
@@ -49888,7 +49889,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.2,
     "p25": 3.0,
@@ -50293,7 +50294,7 @@
    "own_pts": 7.0,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.6,
     "p25": 3.7,
@@ -50306,7 +50307,7 @@
    "sleeper_pts": 9.2,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "PIT"
   },
   "7042": {
@@ -50389,7 +50390,7 @@
    "own_pts": 7.7,
    "p_play": 0.965,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.6,
     "p25": 4.0,
@@ -50401,7 +50402,7 @@
    "sleeper_pts": 8.2,
    "slot": "K",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "BUF"
   },
   "7204": {
@@ -50808,7 +50809,7 @@
    "plan_n": 0,
    "pos": "RB",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -50957,7 +50958,7 @@
    "p_play": 0.0,
    "pos": "QB",
    "practice": "Did Not Participate In Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -50970,7 +50971,7 @@
    "slot": "BN",
    "status": "Out",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "JAX"
   },
   "7526": {
@@ -51347,7 +51348,7 @@
    "p_play": 0.916,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 4.5,
@@ -51360,7 +51361,7 @@
    "sleeper_pts": 11.7,
    "slot": "WR",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "DEN"
   },
   "7547": {
@@ -51754,7 +51755,7 @@
    "own_pts": 17.5,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 5.4,
     "p25": 10.2,
@@ -51767,7 +51768,7 @@
    "sleeper_pts": 18.9,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "DET"
   },
   "7553": {
@@ -52055,7 +52056,7 @@
    "p_play": 0.939,
    "pos": "TE",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.1,
     "p25": 3.0,
@@ -52068,7 +52069,7 @@
    "sleeper_pts": 9.0,
    "slot": "TE",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "ATL"
   },
   "7564": {
@@ -52451,7 +52452,7 @@
    "own_pts": 22.4,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 6.5,
     "p25": 13.7,
@@ -52464,7 +52465,7 @@
    "sleeper_pts": 20.4,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CIN"
   },
   "7569": {
@@ -52853,7 +52854,7 @@
    "own_pts": 14.8,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.9,
     "p25": 7.4,
@@ -52866,7 +52867,7 @@
    "sleeper_pts": 15.0,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "HOU",
    "trig": 0.9904
   },
@@ -53253,7 +53254,7 @@
    "plan_n": 0,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -53657,7 +53658,7 @@
    "own_pts": 12.2,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.7,
     "p25": 7.3,
@@ -53670,7 +53671,7 @@
    "sleeper_pts": 15.2,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "DAL"
   },
   "7594": {
@@ -54066,7 +54067,7 @@
    "p_play": 0.963,
    "pos": "RB",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 8.5,
     "p25": 13.9,
@@ -54079,7 +54080,7 @@
    "sleeper_pts": 21.1,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CAR"
   },
   "7595": {
@@ -54464,7 +54465,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -54757,7 +54758,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.6,
     "p25": 3.6,
@@ -55178,7 +55179,7 @@
    "p_play": 0.632,
    "pos": "RB",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -55192,7 +55193,7 @@
    "slot": "BN",
    "status": "Questionable",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "NE",
    "trig": 1.0167
   },
@@ -55489,7 +55490,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.5,
     "p25": 3.4,
@@ -55886,7 +55887,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.3,
@@ -55980,7 +55981,7 @@
    "own_pts": 9.2,
    "p_play": 0.965,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.3,
     "p25": 4.9,
@@ -55992,7 +55993,7 @@
    "sleeper_pts": 8.9,
    "slot": "K",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CIN"
   },
   "8111": {
@@ -56293,7 +56294,7 @@
    "p_play": 0.916,
    "pos": "TE",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 3.4,
@@ -56306,7 +56307,7 @@
    "sleeper_pts": 9.1,
    "slot": "TE",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "TB"
   },
   "8112": {
@@ -56676,7 +56677,7 @@
    "own_pts": 14.7,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 5.0,
     "p25": 9.0,
@@ -56686,10 +56687,10 @@
    },
    "recipe": "R3+s",
    "roster": 12,
-   "sleeper_pts": 18.3,
+   "sleeper_pts": 18.2,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "ATL"
   },
   "8121": {
@@ -57096,7 +57097,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 1.0,
@@ -57513,7 +57514,7 @@
    "plan_n": 0,
    "pos": "RB",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 1.7,
@@ -57811,7 +57812,7 @@
    "own_pts": 13.2,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 4.6,
     "p25": 9.8,
@@ -57824,7 +57825,7 @@
    "sleeper_pts": 16.5,
    "slot": "TE",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "ARI",
    "trig": 0.9749
   },
@@ -58113,7 +58114,7 @@
    "p_play": 0.916,
    "pos": "TE",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.5,
     "p25": 5.7,
@@ -58126,7 +58127,7 @@
    "sleeper_pts": 13.8,
    "slot": "TE",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "NYG"
   },
   "8132": {
@@ -58520,7 +58521,7 @@
    "own_pts": 9.3,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.3,
     "p25": 6.6,
@@ -58533,7 +58534,7 @@
    "sleeper_pts": 8.6,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "ARI",
    "trig": 0.9972
   },
@@ -58910,7 +58911,7 @@
    "own_pts": 10.5,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.8,
     "p25": 7.1,
@@ -58923,7 +58924,7 @@
    "sleeper_pts": 12.0,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "BUF"
   },
   "8135": {
@@ -59312,7 +59313,7 @@
    "own_pts": 5.1,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 1.2,
@@ -59325,7 +59326,7 @@
    "sleeper_pts": 6.6,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "WAS"
   },
   "8138": {
@@ -59727,7 +59728,7 @@
    "own_pts": 18.7,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 8.9,
     "p25": 14.7,
@@ -59740,7 +59741,7 @@
    "sleeper_pts": 19.8,
    "slot": "RB",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "BUF"
   },
   "8142": {
@@ -60123,7 +60124,7 @@
    "own_pts": 2.6,
    "p_play": 0.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -60137,7 +60138,7 @@
    "slot": "IR",
    "status": "Out",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "IND"
   },
   "8144": {
@@ -60513,7 +60514,7 @@
    "own_pts": 14.4,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 4.7,
     "p25": 8.7,
@@ -60526,7 +60527,7 @@
    "sleeper_pts": 13.9,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "NO"
   },
   "8146": {
@@ -60902,7 +60903,7 @@
    "own_pts": 12.4,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.3,
     "p25": 6.4,
@@ -60915,7 +60916,7 @@
    "sleeper_pts": 15.2,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "NYJ"
   },
   "8148": {
@@ -61309,7 +61310,7 @@
    "own_pts": 10.2,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.9,
     "p25": 7.3,
@@ -61322,7 +61323,7 @@
    "sleeper_pts": 12.5,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "DET"
   },
   "8150": {
@@ -61718,7 +61719,7 @@
    "p_play": 0.916,
    "pos": "RB",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.7,
     "p25": 5.6,
@@ -61731,7 +61732,7 @@
    "sleeper_pts": 13.5,
    "slot": "RB",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "LA",
    "trig": 0.9593
   },
@@ -62126,7 +62127,7 @@
    "own_pts": 15.5,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 7.3,
     "p25": 10.8,
@@ -62139,7 +62140,7 @@
    "sleeper_pts": 22.5,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "KC",
    "trig": 0.9899
   },
@@ -62534,7 +62535,7 @@
    "own_pts": 12.0,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.3,
     "p25": 6.6,
@@ -62547,7 +62548,7 @@
    "sleeper_pts": 12.4,
    "slot": "BN",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "NYJ"
   },
   "8167": {
@@ -62937,7 +62938,7 @@
    "own_pts": 15.8,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 4.5,
     "p25": 8.4,
@@ -62950,7 +62951,7 @@
    "sleeper_pts": 17.7,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "GB"
   },
   "8168": {
@@ -63343,7 +63344,7 @@
    "plan_n": 0,
    "pos": "WR",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -63660,7 +63661,7 @@
    "plan_n": 0,
    "pos": "TE",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 1.4,
@@ -64198,7 +64199,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -64606,7 +64607,7 @@
    "plan_n": 0,
    "pos": "RB",
    "practice": "Did Not Participate In Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -64899,7 +64900,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.6,
     "p25": 3.8,
@@ -65300,7 +65301,7 @@
    "own_pts": 11.9,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.6,
     "p25": 7.1,
@@ -65313,7 +65314,7 @@
    "sleeper_pts": 14.0,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "PIT"
   },
   "8259": {
@@ -65800,7 +65801,7 @@
    "own_pts": 7.4,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.2,
     "p25": 4.6,
@@ -65813,7 +65814,7 @@
    "sleeper_pts": 10.1,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "MIN"
   },
   "8917": {
@@ -66192,7 +66193,7 @@
    "plan_n": 0,
    "pos": "WR",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -66613,7 +66614,7 @@
    "p_play": 0.939,
    "pos": "RB",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 10.3,
     "p25": 18.7,
@@ -66626,7 +66627,7 @@
    "sleeper_pts": 21.7,
    "slot": "BN",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "DET"
   },
   "9228": {
@@ -66751,7 +66752,7 @@
    "p_play": 0.971,
    "pos": "QB",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 6.1,
     "p25": 12.7,
@@ -66763,7 +66764,7 @@
    "sleeper_pts": 19.4,
    "slot": "QB",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CAR"
   },
   "9229": {
@@ -66893,7 +66894,7 @@
    "own_pts": 18.8,
    "p_play": 0.955,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 4.5,
     "p25": 11.0,
@@ -66905,7 +66906,7 @@
    "sleeper_pts": 16.4,
    "slot": "QB",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "IND"
   },
   "9480": {
@@ -67203,7 +67204,7 @@
    "own_pts": 5.6,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.7,
     "p25": 2.2,
@@ -67216,7 +67217,7 @@
    "sleeper_pts": 8.1,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "JAX",
    "trig": 0.9758
   },
@@ -67512,7 +67513,7 @@
    "own_pts": 4.1,
    "p_play": 0.0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -67526,7 +67527,7 @@
    "slot": "IR",
    "status": "Out",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "GB"
   },
   "9487": {
@@ -67920,7 +67921,7 @@
    "p_play": 0.916,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.6,
     "p25": 6.5,
@@ -67933,7 +67934,7 @@
    "sleeper_pts": 13.5,
    "slot": "FLEX",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "JAX",
    "trig": 1.0082
   },
@@ -68323,7 +68324,7 @@
    "p_play": 0.963,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 6.2,
     "p25": 13.0,
@@ -68336,7 +68337,7 @@
    "sleeper_pts": 24.4,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "SEA"
   },
   "9493": {
@@ -68718,7 +68719,7 @@
    "own_pts": 9.3,
    "p_play": 0.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -68732,7 +68733,7 @@
    "slot": "IR",
    "status": "Out",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "LA",
    "trig": 0.9875
   },
@@ -69116,7 +69117,7 @@
    "own_pts": 10.1,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.2,
     "p25": 4.9,
@@ -69129,7 +69130,7 @@
    "sleeper_pts": 9.9,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "KC",
    "trig": 1.002
   },
@@ -69520,7 +69521,7 @@
    "p_play": 0.916,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 1.9,
@@ -69533,7 +69534,7 @@
    "sleeper_pts": 6.9,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "HOU",
    "trig": 0.9915
   },
@@ -69941,7 +69942,7 @@
    "own_pts": 18.2,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 5.9,
     "p25": 9.2,
@@ -69954,7 +69955,7 @@
    "sleeper_pts": 14.0,
    "slot": "BN",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "TB"
   },
   "9509": {
@@ -70355,7 +70356,7 @@
    "own_pts": 16.1,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 7.7,
     "p25": 11.6,
@@ -70368,7 +70369,7 @@
    "sleeper_pts": 18.1,
    "slot": "RB",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "ATL"
   },
   "9753": {
@@ -70777,7 +70778,7 @@
    "p_play": 0.558,
    "pos": "RB",
    "practice": "Limited Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -70791,7 +70792,7 @@
    "slot": "FLEX",
    "status": "Questionable",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "SEA"
   },
   "9754": {
@@ -71541,7 +71542,7 @@
    "own_pts": 8.4,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.1,
     "p25": 4.8,
@@ -71554,7 +71555,7 @@
    "sleeper_pts": 10.0,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "MIN",
    "trig": 1.0039
   },
@@ -71957,7 +71958,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.1,
     "p25": 1.4,
@@ -72104,7 +72105,7 @@
    "own_pts": 16.8,
    "p_play": 0.955,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.3,
     "p25": 9.0,
@@ -72116,7 +72117,7 @@
    "sleeper_pts": 17.5,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "HOU"
   },
   "9997": {
@@ -72493,7 +72494,7 @@
    "p_play": 0.916,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.0,
     "p25": 7.0,
@@ -72506,7 +72507,7 @@
    "sleeper_pts": 17.2,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "BAL"
   },
   "ATL": {
@@ -72586,7 +72587,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 2.6,
@@ -72675,7 +72676,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.3,
     "p25": 3.0,
@@ -72765,7 +72766,7 @@
    "own_pts": 4.3,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": -1.2,
     "p25": 0.7,
@@ -72777,7 +72778,7 @@
    "sleeper_pts": 6.8,
    "slot": "DEF",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "BUF"
   },
   "CHI": {
@@ -72857,7 +72858,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": -1.3,
     "p25": 0.0,
@@ -72944,7 +72945,7 @@
    "own_pts": 4.5,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": -1.1,
     "p25": 1.1,
@@ -72956,7 +72957,7 @@
    "sleeper_pts": 6.9,
    "slot": "DEF",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "CIN"
   },
   "CLE": {
@@ -73036,7 +73037,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.4,
     "p25": 3.1,
@@ -73126,7 +73127,7 @@
    "own_pts": 7.9,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.5,
     "p25": 4.3,
@@ -73138,7 +73139,7 @@
    "sleeper_pts": 10.2,
    "slot": "DEF",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "DEN"
   },
   "DET": {
@@ -73217,7 +73218,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": -0.7,
     "p25": 1.7,
@@ -73304,7 +73305,7 @@
    "own_pts": 10.6,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.4,
     "p25": 5.9,
@@ -73316,7 +73317,7 @@
    "sleeper_pts": 11.1,
    "slot": "DEF",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "GB"
   },
   "HOU": {
@@ -73395,7 +73396,7 @@
    "plan_boards": 12,
    "plan_n": 7,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.2,
     "p25": 5.4,
@@ -73486,7 +73487,7 @@
    "own_pts": 7.1,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.5,
     "p25": 3.3,
@@ -73498,7 +73499,7 @@
    "sleeper_pts": 6.5,
    "slot": "DEF",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "JAX"
   },
   "KC": {
@@ -73576,7 +73577,7 @@
    "own_pts": 11.3,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.5,
     "p25": 6.3,
@@ -73588,7 +73589,7 @@
    "sleeper_pts": 14.6,
    "slot": "DEF",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "KC"
   },
   "LAC": {
@@ -73758,7 +73759,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": -0.5,
     "p25": 1.9,
@@ -73847,7 +73848,7 @@
    "own_pts": 7.7,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.1,
     "p25": 3.9,
@@ -73859,7 +73860,7 @@
    "sleeper_pts": 9.8,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "MIN"
   },
   "NE": {
@@ -73939,7 +73940,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.1,
     "p25": 2.8,
@@ -74022,7 +74023,7 @@
    "own_pts": 4.2,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": -1.2,
     "p25": 0.7,
@@ -74034,7 +74035,7 @@
    "sleeper_pts": 6.5,
    "slot": "DEF",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "NO"
   },
   "NYG": {
@@ -74114,7 +74115,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.7,
     "p25": 4.5,
@@ -74206,7 +74207,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.0,
     "p25": 3.8,
@@ -74299,7 +74300,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": -1.5,
     "p25": 0.2,
@@ -74386,7 +74387,7 @@
    "own_pts": 8.3,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.9,
     "p25": 4.8,
@@ -74398,7 +74399,7 @@
    "sleeper_pts": 9.8,
    "slot": "DEF",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "PIT"
   },
   "SEA": {
@@ -74468,7 +74469,7 @@
    "own_pts": 10.6,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.4,
     "p25": 5.9,
@@ -74480,7 +74481,7 @@
    "sleeper_pts": 10.6,
    "slot": "DEF",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "SEA"
   },
   "SF": {
@@ -74647,7 +74648,7 @@
    "own_pts": 8.5,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.9,
     "p25": 4.9,
@@ -74659,7 +74660,7 @@
    "sleeper_pts": 10.3,
    "slot": "DEF",
    "suggested": "start",
-   "suggested_at": "2026-12-19T09:43:56Z",
+   "suggested_at": "2026-12-19T10:27:51Z",
    "team": "WAS"
   }
  },
@@ -74772,7 +74773,7 @@
    "own_pts": 8.3,
    "p_play": 0.965,
    "pos": "K",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.5,
     "p25": 4.7,
@@ -74928,7 +74929,7 @@
    "own_pts": 20.6,
    "p_play": 0.955,
    "pos": "QB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 4.8,
     "p25": 12.0,
@@ -75530,7 +75531,7 @@
    "own_pts": 11.3,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.9,
     "p25": 7.2,
@@ -76406,7 +76407,7 @@
    "own_pts": 8.8,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.8,
     "p25": 5.7,
@@ -76767,7 +76768,7 @@
    "own_pts": 10.8,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 2.7,
     "p25": 5.9,
@@ -77263,7 +77264,7 @@
    "own_pts": 5.0,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.2,
     "p25": 1.6,
@@ -77731,7 +77732,7 @@
    "own_pts": 8.4,
    "p_play": 0.916,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 3.1,
@@ -78241,7 +78242,7 @@
    "own_pts": 11.2,
    "p_play": 0.916,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 0.0,
     "p25": 5.5,
@@ -78724,7 +78725,7 @@
    "own_pts": 10.6,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 3.1,
     "p25": 6.2,
@@ -79171,7 +79172,7 @@
    "own_pts": 12.2,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 4.7,
     "p25": 8.7,
@@ -79648,7 +79649,7 @@
    "own_pts": 17.4,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 8.1,
     "p25": 12.4,
@@ -79737,7 +79738,7 @@
    "own_pts": 8.4,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-19T09:43:56Z",
+   "published_at": "2026-12-19T10:27:51Z",
    "range": {
     "p10": 1.9,
     "p25": 4.8,
@@ -79754,6 +79755,6 @@
   }
  },
  "season": 2026,
- "updates": 34,
+ "updates": 35,
  "week": 15
 }
