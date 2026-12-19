@@ -83,14 +83,17 @@ def add_derived(X, cols, pos):
 
 
 def drop_flag_only(X, cols, pos):
-    """(X, cols) without the position's flag-only store columns (blend_model.FLAG_ONLY: rain_mm), once the derived
-    inputs are made from them: no member reads the raw flag as a column, and no export lists it."""
+    """(X, cols, flags, flag names): the position's flag-only store columns (blend_model.FLAG_ONLY: rain_mm) taken
+    out of the member columns once the derived inputs are made from them, so no member reads the raw flag as a
+    column and no export lists it. They are kept beside the matrix (`flags`, `flag_names`): the scorer makes a
+    derived input from the row's own fields (blend_model.derived_value), so the walk-forward rows need the flag
+    (train_blend.hist_rows). A position without one gets (X, cols, None, [])."""
     import blend_model as BM
-    gone = set(BM.FLAG_ONLY.get(pos, ()))
+    gone = [c for c in BM.FLAG_ONLY.get(pos, ()) if c in cols]
+    if not gone:
+        return X, list(cols), None, []
     keep = [i for i, c in enumerate(cols) if c not in gone]
-    if len(keep) == len(cols):
-        return X, list(cols)
-    return X[:, keep], [cols[i] for i in keep]
+    return X[:, keep], [cols[i] for i in keep], X[:, [cols.index(c) for c in gone]].astype(np.float32), gone
 
 
 def col_group_of(man, c, pos):
@@ -133,7 +136,7 @@ def build(pos, out=None):
     cols = [c for c in cols if c not in BM.CHAMPION_ONLY.get(pos, ())]   # the champion's own inputs (legacy block only)
     X = np.column_stack([arr(M["X"][c], np.float32) for c in cols])
     X, cols = add_derived(X, cols, pos)
-    X, cols = drop_flag_only(X, cols, pos)
+    X, cols, FL, flag_names = drop_flag_only(X, cols, pos)
     L = np.column_stack([arr(M["X"][c], np.float64) for c in legacy])
     del M
     keys = [(ids["season"][i], ids["week"][i], ids["pid"][i]) for i in order]
@@ -169,7 +172,8 @@ def build(pos, out=None):
         team=np.array([ids["team"][i] or "" for i in order]), opp=np.array([ids["opp"][i] or "" for i in order]),
         game=np.array([ids["game_id"][i] or "" for i in order]),
         y=Y[:, 0], played=Y[:, 1], parts=Y[:, 2:], part_names=np.array(PARTS),
-        champ=c1, champ_4w=c4, bm_champ=B[:, 0], sleeper=B[:, 1], matrix=B[:, 2])
+        champ=c1, champ_4w=c4, bm_champ=B[:, 0], sleeper=B[:, 1], matrix=B[:, 2],
+        **({"flags": FL, "flag_names": np.array(flag_names)} if flag_names else {}))
     print(pos, X.shape, "legacy", L.shape, "graded", int(((Y[:, 1] == 1) & ~np.isnan(Y[:, 0])).sum()), flush=True)
 
 
@@ -182,6 +186,7 @@ class Mat:
         self.cols = [str(c) for c in self.cols]
         self.legacy = [str(c) for c in self.legacy]
         self.groups = np.array([str(g) for g in self.groups])
+        self.flag_names = [str(c) for c in getattr(self, "flag_names", ())]   # flag-only columns (drop_flag_only)
         self.n = len(self.y)
         self.graded = (self.played == 1) & ~np.isnan(self.y)
         self.ci = {c: i for i, c in enumerate(self.cols)}

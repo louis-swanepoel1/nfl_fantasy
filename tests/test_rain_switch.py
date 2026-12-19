@@ -101,6 +101,7 @@ class FlagOnly(unittest.TestCase):
         body = src.split("def build(pos, out=None):")[1]
         self.assertLess(body.index("add_derived(X, cols, pos)"), body.index("drop_flag_only(X, cols, pos)"))
         self.assertLess(body.index("drop_flag_only(X, cols, pos)"), body.index("L = np.column_stack"))
+        self.assertIn('**({"flags": FL, "flag_names": np.array(flag_names)} if flag_names else {})', body)
 
     def test_history_rows_are_joined_to_the_games_rain(self):
         try:
@@ -123,6 +124,67 @@ class FlagOnly(unittest.TestCase):
 
     def test_packed_rows_keep_it(self):
         self.assertIn("rain_mm", MX.PACK_KEYS)
+
+
+class WalkForwardRows(unittest.TestCase):
+    """The scorer makes a derived input from the row's own fields, so the training job's rows must carry the flag
+    though the matrix's member columns do not (found in the full check: without it every rain input read the fill)."""
+
+    def setUp(self):
+        try:
+            import numpy as np
+            sys.path[:0] = [str(ROOT / "scripts" / "dev"), str(ROOT / "scripts" / "dev" / "bakeoff")]
+            import data as D
+            import train_blend as TB
+        except Exception as e:  # noqa: BLE001  (the deploy gate has no numpy; the numpy job runs this)
+            self.skipTest(f"numpy or the training modules unavailable: {e}")
+        self.np, self.D, self.TB = np, D, TB
+
+    def mat(self, pos, with_flags=True):
+        np = self.np
+        X = np.array([[8.0, 12.0, 3.0], [5.0, 7.0, 0.0], [6.0, 9.0, np.nan]], np.float32)
+        lv, xt = BM._LV[pos], BM.RAIN_X_TARGETS[pos]
+        wet = np.where(np.isnan(X[:, 2]), np.nan, (X[:, 2] >= 1.0).astype(np.float32))
+        X = np.column_stack([X, wet * X[:, 0], wet * X[:, 1]]).astype(np.float32)     # as data.add_derived makes them
+        X, cols, FL, names = self.D.drop_flag_only(X, [xt, lv, "rain_mm", "rn1t_x", "rn1_x"], pos)
+
+        class M:
+            pass
+        m = M()
+        m.X, m.cols, m.L, m.legacy = X, cols, np.zeros((3, 0)), []
+        m.pid, m.season, m.week, m.team = ["a", "b", "c"], [2026] * 3, [5] * 3, ["AAA"] * 3
+        if with_flags and names:
+            m.flags, m.flag_names = FL, names
+
+        class I:
+            pass
+        i = I()
+        i.pos, i.M = pos, m
+        return i
+
+    def test_the_flag_leaves_the_member_columns_and_stays_beside_them(self):
+        for p in ON:
+            i = self.mat(p)
+            self.assertNotIn("rain_mm", i.M.cols)
+            self.assertEqual(i.M.cols[-2:], ["rn1t_x", "rn1_x"])
+            self.assertEqual(i.M.flag_names, ["rain_mm"])
+            self.assertEqual(i.M.flags.shape, (3, 1))
+        X, cols, FL, names = self.D.drop_flag_only(self.np.zeros((2, 2), self.np.float32), ["a", "rain_mm"], "RB")
+        self.assertEqual((cols, FL, names), (["a", "rain_mm"], None, []))      # RB: nothing is a flag-only column
+
+    def test_the_rows_the_job_scores_carry_the_flag_and_the_scorer_reads_rain(self):
+        keep = self.TB.BM.RANK_COLS
+        try:
+            self.TB.BM.RANK_COLS = dict(keep, WR=[], TE=[])
+            for p in ON:
+                rows = self.TB.hist_rows(self.mat(p), [0, 1, 2])
+                self.assertEqual([r["rain_mm"] for r in rows], [3.0, 0.0, None])
+                self.assertEqual([BM.derived_value(r, p, "rn1_x") for r in rows], [12.0, 0.0, None])
+                self.assertEqual([BM.derived_value(r, p, "rn1t_x") for r in rows], [8.0, 0.0, None])
+                with self.assertRaises(self.TB.WalkForwardGap):                # a matrix built before the flag: refused
+                    self.TB.hist_rows(self.mat(p, with_flags=False), [0])
+        finally:
+            self.TB.BM.RANK_COLS = keep
 
 
 class LaterWeeks(unittest.TestCase):
