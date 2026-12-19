@@ -47,6 +47,31 @@ DEFAULT = {"wind": 8.0, "temp_f": 55.0, "rain_mm": 0.0}
 FILLABLE_ROOFS = ("outdoors",)
 NO_WEATHER_ROOFS = ("dome", "closed")
 SOURCE = "Open-Meteo archive"
+RAIN_HIST = ROOT / "data" / "training" / "rain_hist.json.gz"   # reports/research_rain_blend.md (scripts/dev/rainx/hist.py)
+_RAIN = {}
+
+
+def rain_hist(path=None) -> dict:
+    """The committed rain history: {"games": {game_id: [kickoff-hour mm, game's three-hour mm, snowfall cm, temp C]},
+    "indoor": [...], "open": [...], "missing": [...]}; {} when the file is absent or unreadable. Read once."""
+    p = Path(path or RAIN_HIST)
+    if p not in _RAIN:
+        import gzip
+        try:
+            _RAIN[p] = json.loads(gzip.decompress(p.read_bytes()))
+        except (OSError, ValueError):
+            _RAIN[p] = {}
+    return _RAIN[p]
+
+
+def rain_at(game: dict, path=None):
+    """A played game's as-played rain (mm in the hour ending at the kickoff hour, the label the live forecast
+    reads): 0.0 under a dome or closed roof, the archive's value outdoors, None where it was not read (an open
+    retractable roof, a game the archive did not hold yet)."""
+    if game.get("roof") in NO_WEATHER_ROOFS:
+        return 0.0
+    rec = (rain_hist(path).get("games") or {}).get(game.get("game_id") or "")
+    return None if rec is None else float(rec[0])
 
 # Venues: outdoor and open-roof stadiums (domes skip weather), by nflverse stadium_id.
 STADIUMS = {

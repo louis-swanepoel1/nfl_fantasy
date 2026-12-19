@@ -183,6 +183,7 @@ class Apply(Base):
 # The rain layer's suite runs with this one in the deploy gate (board.yml lists tests.test_blend_lean).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_rain_layer import Bands as RainBands, Off as RainOff, On as RainOn  # noqa: E402,F401
+from test_rain_x import RainHistory, RainXOff, RainXOn  # noqa: E402,F401
 
 
 if __name__ == "__main__":

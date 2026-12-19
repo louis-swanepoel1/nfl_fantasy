@@ -319,6 +319,8 @@ def measure(mat, wf):
         def diff(v, m, w=None):
             """mean of v on m minus on dry rows, z clustered by team-game (weights w: target-weighted)."""
             w = np.ones(M.n) if w is None else w
+            if not (dry & ~m).any():
+                return 0.0, 0.0
             kk = (m | dry) & ~np.isnan(v) & (w > 0)
             x = m[kk].astype(float)
             vv, ww, cl = v[kk], w[kk], F["cl"][kk]
