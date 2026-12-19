@@ -125,6 +125,11 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Smith over Bryant (owner, 19 Dec 2026)
+- **Owner:** "Smith this week is surely not ranked higher than bryant by experts? I am wondering why we are? Last week was horrible and milton is not that good"
+- **What we do today:** Friday's weekly ranks (18 Dec) have Smith WR27 and Bryant WR28 (Sleeper 13.0 v 12.1). Ours: Smith 10.8 (92% to play, 11.8 healthy), Bryant 9.7. The gap is volume: Smith about 10.9 expected targets with Cooper out (PHI implied 14, the QB's quality already in), Bryant about 5.4 on DEN's 26. Bryant's 24.7 over his last two counts, damped (points barely persist). A 1-point gap picks right about 56%: a close call.
+- **No change**; answered in chat.
+
 ### Build when the ranks land (owner, 19 Dec 2026)
 "When do the expert ranks normally get included? Time the build for then." Today: DynastyProcess scrapes the FantasyPros ranks on Fridays; our builds first saw the Dec scrapes Fri 14:29 (4 Dec), Sat 08:22 (11 Dec: Friday's 16:10 and 22:10 builds missed it, the build reuses a cached ranks file up to 12 hours) and Fri 11:16 UTC (18 Dec), and RB/WR use a weekly rank only when at most 3 days old. Done (`ci_gate.decide_ranks`, `RANKS_CRONS`): gated crons every 30 minutes Fri 09:20–15:50 and Sat 05:20–08:50 UTC, Sep–Jan, a full build (FAST_BUILD=0) once the file's newest scrape_date is newer than the ledger's newest recorded scrape and no build since it landed is still running; the build drops the cached ranks file first; at most 2 finished builds per scrape, anything unreadable skips. Check: the 25 Dec scrape's ledger `first_seen` lands Friday before 16:00 UTC.
 
