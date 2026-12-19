@@ -125,6 +125,11 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Be right as often as possible (owner, 19 Dec 2026)
+- **Owner:** "Use fable to see where our model can improve. Why are you hammering on being correct around 50% of the time? We want to be correct as frequently as possible"
+- **What we do today:** we fit and grade on the average miss (MAE). "Beat rate"/Coin rate (share above our number, 50% = unbiased) is only a bias check, and I leaned on it too much in reports.
+- **Next:** Fable accuracy hunt: where the miss is largest (share of total error), the start/sit hit rate (when we rank A over B, how often A outscores B), and the top fixes by error removed, each tested by the adoption rules.
+
 ### Red-zone weight (owner, 15 Dec 2026; RB mate-out folded in 18 Dec)
 - **Owner** (15 Dec 2026): "Goal line/red zone work/targets need to be in the model, but likely as a small-ish input. The weight should be investigated/determined." 18 Dec (option card): "Fold into red-zone job (Recommended)".
 - Today: the Base model reads `rz` and `gl` (touches inside the 20 and the 5 a game), expected points and touchdown history; the Blend's store already splits carries from targets inside the 10 and the 5, per game and as team shares, and its members give them 2-4% of their weight.
