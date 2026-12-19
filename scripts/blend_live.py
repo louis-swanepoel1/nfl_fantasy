@@ -1059,6 +1059,14 @@ def rank_time(now, ecr, live):
     return max(n, t)
 
 
+def rain_cols(pos) -> set:
+    """The position's rain flag and the derived inputs made from it: null on next week's rows by design (no_rain),
+    so next week's column guard does not read their null share (as with the status columns)."""
+    import blend_model as BM
+    flags = set(BM.FLAG_ONLY.get(pos, ()))
+    return flags | {n for n, spec in (BM.DERIVED_X.get(pos) or {}).items() if spec[0] in flags}
+
+
 def no_rain(rows, kind) -> list:
     """Rain is this week's game's only (RAIN_KINDS): next week's row and the neutral later-weeks game read no rain
     (a week-ahead rain forecast is noise; reports/research_rain_blend.md section 5), so their rain inputs take the
@@ -1108,7 +1116,7 @@ def _score(rows, models, ecr, champs, now, kinds, rep, week, positions=POSITIONS
             # time at every build week from Week 3, no trip but the status columns' nulls, which are by design)
             sdep = status_dependent_cols()
             ok, det = column_guard(m, [r for r in rows["next"][p] if r.get("sleeper_id")], week,
-                                   no_null=True if sdep is None else sdep)
+                                   no_null=True if sdep is None else set(sdep) | rain_cols(p))
             if det.get("checked"):
                 rep.note(f"{p} column guard (next week): {json.dumps(det, default=str)}")
             _pending_note(p, "column guard (next week)", det, rep)

@@ -214,6 +214,25 @@ class LaterWeeks(unittest.TestCase):
         row = {"rain_mm": 3.0, "om_xtgt_cq": 8.0, "om_xpts_cq": 12.0, BM.NEUTRAL_GAME: True}
         self.assertIsNone(BM.derived_value(row, "WR", "rn1_x"))
 
+    def test_next_weeks_column_guard_does_not_read_their_nulls(self):
+        """Found in the live Week 15 build: every next-week rain input is null by design, the guard read a null
+        share of 1.00 against the profile's and sent WR back to the Base model."""
+        for p in ON:
+            self.assertEqual(BL.rain_cols(p), {"rain_mm", "rn1t_x", "rn1_x"})
+        self.assertEqual(BL.rain_cols("RB"), set())
+        src = (ROOT / "scripts" / "blend_live.py").read_text()
+        self.assertIn("no_null=True if sdep is None else set(sdep) | rain_cols(p))", src)
+        cols = {"rn1_x": [0.2, 1.5, 0.0, 20.0, 0.2, 1.0, 0.03], "om_xpts_cq": [8.0, 4.0, 0.0, 30.0, 8.0, 4.0, 0.0]}
+
+        class M:
+            pos, exp = "WR", {"guards": {"columns": {"cols": cols}}}
+        rows = [{"sleeper_id": str(i), "om_xpts_cq": 4.0 + (i % 9), "rn1_x": None, "rain_mm": None} for i in range(80)]
+        ok, det = BL.column_guard(M(), rows, 15, no_null=BL.rain_cols("WR"))
+        self.assertTrue(ok, det)
+        bad, det = BL.column_guard(M(), rows, 15, no_null=set())
+        self.assertFalse(bad, det)                                  # without the exemption it trips, as it did live
+        self.assertEqual(det["tripped"][0][0], "rn1_x")
+
     def test_the_scorer_calls_it_for_every_kind(self):
         src = (ROOT / "scripts" / "blend_live.py").read_text().split("def _score(")[1].split("\ndef ")[0]
         self.assertLess(src.index("no_rain(rows.get(kind, {}).get(p) or [], kind)"), src.index("BM.derive("))
