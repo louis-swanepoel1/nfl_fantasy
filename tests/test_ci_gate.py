@@ -5,6 +5,7 @@ offline-test list written once, the numpy job and the live-data job off the depl
 Synthetic data only, no network (the GitHub API is mocked).
     python -m unittest tests.test_ci_gate -v
 """
+import io
 import os
 import re
 import subprocess
@@ -13,6 +14,7 @@ import tempfile
 import textwrap
 import unittest
 from datetime import datetime, timedelta, timezone
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -271,6 +273,130 @@ class Workflow(unittest.TestCase):
         self.assertNotIn("push", cond)
         self.assertEqual(_field(lj, "continue-on-error"), "true")
         self.assertNotIn("live-tests", _field(self.jobs["deploy"], "needs"))
+
+
+# The new-ranks build (owner, 19 Dec 2026). Friday 18 Dec 2026: the scrape landed 10:30 UTC.
+RNOW = datetime(2026, 12, 18, 11, 20, tzinfo=UTC)
+LANDED = datetime(2026, 12, 18, 10, 30, tzinfo=UTC)
+CSV = ("page_type,id,pos,ecr,scrape_date,team\n"
+       "weekly-rb,1,RB,1.0,2026-12-18,DAL\n"
+       "redraft-wr,2,WR,3.0,2026-12-18,DAL\n"
+       "dynasty-te,3,TE,2.0,2026-12-19,DAL\n"    # a page the build doesn't read
+       "weekly-qb,4,QB,1.0,2026-12-11,DAL\n")
+
+
+def _ledger(dates_by_week: dict, season="2026"):
+    files = {f"{season}/signals_week_{w:02d}.json": {"ecr": {d: {"first_seen": "x"} for d in ds}}
+             for w, ds in dates_by_week.items()}
+
+    def read(path):
+        if path == "":
+            return [{"name": season, "type": "dir"}, {"name": "README.md", "type": "file"}]
+        if path == season:
+            return [{"name": n.split("/")[1], "type": "file"} for n in files] + [{"name": "week_15.json", "type": "file"}]
+        return files[path]
+    return read
+
+
+class RanksGate(unittest.TestCase):
+    def _gate(self, csv_text=CSV, ledger=None, builds=(), landed=LANDED):
+        ledger = ledger or _ledger({14: ["2026-12-04", "2026-12-11"], 15: ["2026-12-11"]})
+
+        def get(url, accept="application/vnd.github+json"):
+            if url == ci_gate.ECR_URL:
+                if isinstance(csv_text, Exception):
+                    raise csv_text
+                return csv_text.encode()
+            raise AssertionError(url)
+        with mock.patch.object(ci_gate, "_get", get), mock.patch.object(ci_gate, "_ledger_read", ledger), \
+                mock.patch.object(ci_gate, "ranks_landed", lambda: landed), \
+                mock.patch.object(ci_gate, "recent_builds", lambda now, recent=None: list(builds)):
+            return ci_gate.ranks_gate(RNOW)
+
+    def test_latest_scrape_reads_weekly_and_redraft_pages_only(self):
+        self.assertEqual(ci_gate.latest_scrape(CSV), "2026-12-18")
+        self.assertIsNone(ci_gate.latest_scrape("page_type,scrape_date\n"))
+
+    def test_ledger_scrape_is_the_newest_of_the_last_two_weeks(self):
+        self.assertEqual(ci_gate.ledger_scrape(_ledger({13: ["2026-12-18"], 14: ["2026-12-04"], 15: ["2026-12-11"]})),
+                         "2026-12-11")
+        self.assertEqual(ci_gate.ledger_scrape(_ledger({15: ["2026-12-11", "2026-12-18"]})), "2026-12-18")
+
+    def test_new_scrape_and_no_build_since_builds_in_full(self):
+        build, why = self._gate(builds=[(LANDED - timedelta(hours=6), False)])   # the 04:10 build
+        self.assertTrue(build, why)
+        self.assertIn("2026-12-18", why)
+
+    def test_same_scrape_already_built_skips(self):
+        build, why = self._gate(ledger=_ledger({15: ["2026-12-11", "2026-12-18"]}))
+        self.assertFalse(build)
+        self.assertIn("already built", why)
+
+    def test_fetch_failure_skips_with_a_log_line(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            build, why = self._gate(csv_text=OSError("boom"))
+        self.assertFalse(build)
+        self.assertIn("ranks file unavailable", out.getvalue())
+        self.assertIn("unavailable", why)
+
+    def test_ledger_failure_skips(self):
+        def bad(path):
+            raise OSError("no ledger")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            build, _ = self._gate(ledger=bad)
+        self.assertFalse(build)
+        self.assertIn("ledger unavailable", out.getvalue())
+
+    def test_a_build_started_after_the_scrape_and_still_running_skips(self):
+        build, why = self._gate(builds=[(LANDED + timedelta(minutes=5), True)])
+        self.assertFalse(build)
+        self.assertIn("still running", why)
+
+    def test_builds_since_the_scrape_that_never_recorded_it_stop_the_retries(self):
+        one = [(LANDED + timedelta(minutes=5), False)]
+        self.assertTrue(self._gate(builds=one)[0])     # e.g. a build that read the old cached file
+        two = one + [(LANDED + timedelta(minutes=40), False)]
+        self.assertFalse(self._gate(builds=two)[0])
+
+    def test_no_commit_time_counts_from_the_scrape_date(self):
+        build, _ = self._gate(landed=None, builds=[(datetime(2026, 12, 18, 4, 10, tzinfo=UTC), True)])
+        self.assertFalse(build)      # a build of the scrape's day still running
+        self.assertTrue(self._gate(landed=None, builds=[(datetime(2026, 12, 17, 22, 10, tzinfo=UTC), True)])[0])
+
+    def test_recent_builds_marks_the_running_ones(self):
+        runs = {1: CASES["successful build"][0], 2: CASES["build in progress"][0], 3: CASES["gate-skipped"][0]}
+        with mock.patch.object(ci_gate, "_api", FakeAPI(runs)), mock.patch.dict(os.environ, {"GITHUB_RUN_ID": "999"}):
+            got = ci_gate.recent_builds(NOW)
+        self.assertEqual(sorted(got), [(T, True), (T + timedelta(minutes=1), False)])
+
+    def test_main_writes_a_full_build_for_a_ranks_cron(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d, "out")
+            env = {"GATE_SCHEDULE": ci_gate.RANKS_CRONS[0], "GITHUB_OUTPUT": str(out)}
+            with mock.patch.dict(os.environ, env), mock.patch.object(ci_gate, "ranks_gate", lambda now: (True, "x")), \
+                    redirect_stdout(io.StringIO()):
+                ci_gate.main()
+            self.assertEqual(out.read_text(), "build=true\nfast=false\nranks=true\n")
+            out.unlink()
+            with mock.patch.dict(os.environ, env), mock.patch.object(ci_gate, "ranks_gate", lambda now: (False, "x")), \
+                    redirect_stdout(io.StringIO()):
+                ci_gate.main()
+            self.assertEqual(out.read_text(), "build=false\nfast=false\nranks=false\n")
+
+    def test_workflow_carries_the_ranks_crons_and_drops_the_cached_file(self):
+        text = WORKFLOW.read_text()
+        for c in ci_gate.RANKS_CRONS:
+            self.assertIn(f'- cron: "{c}"', text)
+            self.assertFalse(c.startswith("10 "))          # the gate job runs only for minutes other than 10
+        self.assertIn("GATE_SCHEDULE: ${{ github.event.schedule }}", text)
+        self.assertIn("ranks: ${{ steps.gate.outputs.ranks }}", text)
+        self.assertIn("if: needs.gate.outputs.ranks == 'true'", text)
+        self.assertIn("rm -f .cache/db_fpecr_latest.csv", text)
+        # The cache drop sits after the data cache is restored, before the build.
+        self.assertLess(text.index("restore-keys: data-"), text.index("rm -f .cache/db_fpecr_latest.csv"))
+        self.assertLess(text.index("rm -f .cache/db_fpecr_latest.csv"), text.index("python scripts/build_board.py"))
 
 
 if __name__ == "__main__":
