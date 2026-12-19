@@ -1,5 +1,6 @@
 """Rain as a WR and TE input to the Blend's median-regression member (blend_model.RAIN_X_POS,
-reports/research_rain_blend.md). Wired, switched OFF: off adds no name anywhere. Standard library."""
+reports/research_rain_blend.md). On at WR and TE since 19 Dec 2026 (reports/rain_switch_build.md; the switch-on's own
+tests are tests/test_rain_switch.py); off adds no name anywhere. Standard library."""
 from __future__ import annotations
 
 import gzip
@@ -21,13 +22,14 @@ NAMES = ("rn1t_x", "rn1_x")
 BOTH = ("WR", "TE")
 
 
-def switched_on():
-    """blend_model loaded afresh from its source with the switch on (never left in sys.modules)."""
+def switched(switch=BOTH):
+    """blend_model loaded afresh from its source with the switch set (never left in sys.modules)."""
     src = (ROOT / "scripts" / "blend_model.py").read_text()
-    assert src.count("RAIN_X_POS: tuple = ()") == 1
+    live = [ln for ln in src.splitlines() if ln.startswith("RAIN_X_POS: tuple = ")]
+    assert len(live) == 1, live
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "blend_model_rain_on.py"
-        p.write_text(src.replace("RAIN_X_POS: tuple = ()", 'RAIN_X_POS: tuple = ("WR", "TE")'))
+        p.write_text(src.replace(live[0], f"RAIN_X_POS: tuple = {tuple(switch)!r}"))
         spec = importlib.util.spec_from_file_location("blend_model_rain_on", p)
         mod = importlib.util.module_from_spec(spec)
         sys.dont_write_bytecode, old = True, sys.dont_write_bytecode
@@ -39,21 +41,20 @@ def switched_on():
 
 
 class RainXOff(unittest.TestCase):
-    def test_the_switch_is_off(self):
-        self.assertEqual(BM.RAIN_X_POS, ())
-
     def test_off_adds_no_name_anywhere(self):
+        off = switched(())
+        self.assertEqual(off.RAIN_X_POS, ())
         for pos in ("RB", "WR", "TE"):
-            self.assertEqual(BM.rain_x_specs(pos), {})
-            for table in (BM.DERIVED_X, BM.INPUT_EXTRA, BM.L2_PENALTY):
-                for n in NAMES + (BM.RAIN_X_FLAG,):
+            self.assertEqual(off.rain_x_specs(pos), {})
+            for table in (off.DERIVED_X, off.INPUT_EXTRA, off.L2_PENALTY, off.FLAG_ONLY):
+                for n in NAMES + (off.RAIN_X_FLAG,):
                     self.assertNotIn(n, table.get(pos, ()), (pos, n))
-        self.assertNotIn(BM.RAIN_X_FLAG, BM.EVENT_TEAM)
+        self.assertNotIn(off.RAIN_X_FLAG, off.EVENT_TEAM)
 
     def test_off_the_row_carries_no_rain(self):
         g = {"roof": "outdoors", "game_id": "x"}
-        self.assertEqual(F.rain_row(g, {"rain_mm": 3.0}, True), {})
-        self.assertEqual(F.rain_row(g, {"rain_mm": 3.0}, False), {})
+        self.assertEqual(F.rain_row(g, {"rain_mm": 3.0}, True, on=False), {})
+        self.assertEqual(F.rain_row(g, {"rain_mm": 3.0}, False, on=False), {})
 
     def test_the_flag_is_the_rain_column(self):
         self.assertEqual(BM.RAIN_X_FLAG, BM.RAIN_COL)
@@ -84,17 +85,18 @@ class RainXOn(unittest.TestCase):
         self.assertEqual(BM.derived_value(row, "TE", "rn1_x", s["rn1_x"]), 8.0)
 
     def test_the_module_with_the_switch_on(self):
-        on = switched_on()
+        on, off = switched(BOTH), switched(())
         for pos in BOTH:
             self.assertEqual({n: on.DERIVED_X[pos][n] for n in NAMES}, BM.rain_x_specs(pos, BOTH))
             for n in NAMES:
                 self.assertIn(n, on.INPUT_EXTRA[pos])
                 self.assertEqual(on.L2_PENALTY[pos][n], 0.01)
                 self.assertIn(n, on.event_inputs(pos))                      # an event: the live guard reads its rate
-            self.assertEqual({k: v for k, v in on.DERIVED_X[pos].items() if k not in NAMES}, BM.DERIVED_X[pos])
-            self.assertEqual({k: v for k, v in on.L2_PENALTY[pos].items() if k not in NAMES}, BM.L2_PENALTY[pos])
-            self.assertNotEqual(on.l2_penalty_of(pos), BM.l2_penalty_of(pos))  # the tag changes: old files are refused
-        self.assertEqual(on.DERIVED_X["RB"], BM.DERIVED_X["RB"])
+            self.assertEqual({k: v for k, v in on.DERIVED_X[pos].items() if k not in NAMES}, off.DERIVED_X[pos])
+            self.assertEqual({k: v for k, v in on.L2_PENALTY[pos].items() if k not in NAMES}, off.L2_PENALTY[pos])
+            self.assertNotEqual(on.l2_penalty_of(pos), off.l2_penalty_of(pos))  # the tag changes: old files are refused
+            self.assertEqual(on.DERIVED_X[pos], BM.DERIVED_X[pos])           # the live module is the switched-on one
+        self.assertEqual(on.DERIVED_X["RB"], off.DERIVED_X["RB"])
         self.assertEqual(on.EVENT_TEAM[on.RAIN_X_FLAG], "team")
         row = {"rain_mm": 2.0, "om_xtgt_cq": 6.0, "om_xpts_cq": 10.0}
         self.assertEqual(on.derive([row], "WR")[0]["rn1t_x"], 6.0)

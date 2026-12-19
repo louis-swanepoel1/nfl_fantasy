@@ -188,3 +188,4 @@ from test_rain_x import RainHistory, RainXOff, RainXOn  # noqa: E402,F401
 
 if __name__ == "__main__":
     unittest.main()
+from test_rain_switch import ArchiveFallback, FlagOnly, ForecastLog, LaterWeeks, Switch as RainSwitch, Versions as RainVersions  # noqa: E402,F401

@@ -110,7 +110,7 @@ EVENT_TEAM = {"q_swap": "team"}
 # A switch changes on the owner's word: RAIN_X_POS = ("WR", "TE"), and it needs rain_mm in the feature store and the
 # live row, a FIELDS_VERSION bump and rebuilt stores first (the report's "What a switch-on needs"). Off, nothing
 # below adds a name: DERIVED_X, INPUT_EXTRA, L2_PENALTY, the tags and every export are today's, key for key.
-RAIN_X_POS: tuple = ()
+RAIN_X_POS: tuple = ("WR", "TE")
 RAIN_X_MM = 1.0
 RAIN_X_FLAG = "rain_mm"                      # = RAIN_COL (a test pins them equal)
 RAIN_X_TARGETS = {"WR": "om_xtgt_cq", "TE": "om_xtgt_q"}
