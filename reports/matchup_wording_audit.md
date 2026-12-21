@@ -39,7 +39,9 @@ Known limits: odds of exactly 0 or 1 come from the draws (20,000 runs), so an ou
 `suggestions.outcome_line`, on every member's board (`board.matchup.outcome_line`), shown on the hero only when the build saw the matchup settled or over. Templates per outcome (`OUTCOME_LINES`), a stable SHA-1 of roster id, season, week and outcome picks one; never names a member; ≤ 140 characters, ≤ 2 sentences.
 - Regular season: won / lost / tied; the median only once the whole week is final and the live Wrap's median block holds the finals.
 - Title round: won → still alive (champion in the final); lost → out of the title race (runner-up in the final).
-- Winners' place game N: "Won the 3rd-place game: 3rd it is." / "Lost the 3rd-place game: you finish 4th."
+- Winners' place game N: "3rd place is yours." / "You finish 4th." (the hero already says Won/Lost and names the game).
 - Toilet bowl (loser advances): won → can't finish last; lost → still in the last-place race; the final: lost → last place, won → not last.
-- Toilet-bowl place game, unknown game or tie in a bracket: the result alone (tie: "the bracket's tiebreak decides").
+- Toilet-bowl place game (p 3 or 5): last place is out of reach whatever the score (only the p=1 game decides last), so "Last place was never in play here; ...". Tie in a bracket: "the bracket's tiebreak decides". An unknown game, or a playoff week whose board has no bracket: no line (the result alone would repeat the hero; regular-season words would be false).
 - Bye / no game: no matchup card, no line (the no-game card).
+
+Review (21 Dec 2026): the generic "Won." / "A loss." fallback repeated the hero's head and was dropped; toilet-bowl place games (the owner's own Week 16 case: win 7th, lose 8th) now say last place was never in play; regular-season lines are withheld in a playoff week without a bracket.

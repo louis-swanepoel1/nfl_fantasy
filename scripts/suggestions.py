@@ -705,20 +705,23 @@ OUTCOME_LINES = {
                   "Title won. Frame this lineup."],
     "final_lost": ["Runner-up: one game short of the title.",
                    "Second place. The title game got away."],
-    "tb_won": ["Won, and in this bracket that means last place can't be yours.",
+    "tb_won": ["In this bracket a win means last place can't be yours.",
                "A win here takes you out of the race for last for good.",
                "Safe: winners here leave the race for last place."],
-    "tb_lost": ["Lost, so you stay in the race for last place.",
+    "tb_lost": ["You stay in the race for last place.",
                 "The toilet bowl keeps you: still in the last-place race.",
                 "In this bracket the loser goes on. You go on."],
-    "tbf_won": ["Won the toilet bowl final: last place belongs to someone else.",
+    "tbf_won": ["Last place belongs to someone else this season.",
                 "Escaped. Last place won't be yours this season."],
-    "tbf_lost": ["Lost the toilet bowl final: last place this season.",
+    "tbf_lost": ["Last place this season.",
                  "Last place, settled. Next season's draft can't come soon enough."],
+    # A toilet-bowl place game (p 3 or 5): both teams left the last-place path, so last place is out of
+    # reach whatever the score (bracket.py: only the p=1 game decides last).
+    "tbp_won": ["Last place was never in play here; this one only sets the order above it.",
+                "Out of the last-place race already. This game just sorts the places above it."],
+    "tbp_lost": ["Last place was never in play here; this one only sets the order above it.",
+                 "Out of the last-place race already. This game just sorts the places above it."],
     "bracket_tied": ["Level on points: the bracket's tiebreak decides who goes on."],
-    "won": ["Won.", "A win."],
-    "lost": ["Lost.", "A loss."],
-    "tied": ["Tied on points."],
 }
 
 
@@ -748,6 +751,10 @@ def outcome_line(b: dict, state: str | None = None) -> str | None:
         return None
     now = (b.get("bracket") or {}).get("now")
     if not now:
+        # A playoff week without the bracket: regular-season words would be false, and the result alone repeats the hero.
+        pws = num((b.get("league_odds") or {}).get("playoff_week_start"))
+        if pws is not None and (num(b.get("week")) or 0) >= pws:
+            return None
         if res != "tied" and state == "over" and (b.get("league_odds") or {}).get("median_game", True):
             above = _median_above(b)
             if above is not None:
@@ -761,11 +768,13 @@ def outcome_line(b: dict, state: str | None = None) -> str | None:
     if br == "winners" and stakes == "title":
         return _pick(("final_" if place == 1 else "title_") + res, b, res)
     if br == "winners" and stakes == "place" and isinstance(place, int):
-        return (f"Won the {_ord(place)}-place game: {_ord(place)} it is." if res == "won"
-                else f"Lost the {_ord(place)}-place game: you finish {_ord(place + 1)}.")
+        # The hero already says Won/Lost and names the game: only the place (no repetition).
+        return f"{_ord(place)} place is yours." if res == "won" else f"You finish {_ord(place + 1)}."
     if br == "losers" and stakes == "last":
         return _pick(("tbf_" if place == 1 else "tb_") + res, b, res)
-    return _pick(res, b, res)
+    if br == "losers" and stakes == "place":
+        return _pick("tbp_" + res, b, res)
+    return None      # an unknown game: the hero's result alone, never a line that repeats it
 
 
 def week_matchup(b: dict) -> list[dict]:

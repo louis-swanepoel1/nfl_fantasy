@@ -19,8 +19,8 @@ MNF = "2026-12-22T01:15:00Z"      # Monday night
 
 
 def board(now="2026-12-21T12:00:00Z", mine=("AAA", "BBB"), theirs=("BBB", "CCC"), wp=0.999, pts=(131.2, 104.6),
-          bracket=None, my_empty=0, opp_empty=0, wrap=None):
-    b = {"week": 16, "season": 2026, "generated_at": now, "team": {"roster_id": 3, "name": "Team"},
+          bracket=None, my_empty=0, opp_empty=0, wrap=None, week=16, lo=None):
+    b = {"week": week, "season": 2026, "generated_at": now, "team": {"roster_id": 3, "name": "Team"},
          "clock": {"built": now, "kickoffs": {"AAA": SUN, "BBB": SUN, "CCC": SUN, "MMM": MNF, "NNN": MNF}},
          "players": [], "lineup": [],
          "matchup": {"win_prob": wp, "opponent": "Opp", "my_starters": [{"id": f"m{i}", "team": t} for i, t in enumerate(mine)],
@@ -30,6 +30,8 @@ def board(now="2026-12-21T12:00:00Z", mine=("AAA", "BBB"), theirs=("BBB", "CCC")
         b["bracket"] = {"now": bracket}
     if wrap:
         b["wrap"] = wrap
+    if lo:
+        b["league_odds"] = lo
     return b
 
 
@@ -107,9 +109,15 @@ class OutcomeLine(unittest.TestCase):
         self.assertIn(line(bracket=t, pts=(1.0, 2.0)), SG.OUTCOME_LINES["title_lost"])
         self.assertIn(line(bracket={**t, "place": 1}), SG.OUTCOME_LINES["final_won"])
         p = {"state": "game", "bracket": "winners", "stakes": "place", "place": 3, "week": 17}
-        self.assertEqual(line(bracket=p, pts=(1.0, 2.0)), "Lost the 3rd-place game: you finish 4th.")
-        # A toilet-bowl place game: its place isn't certain, so only the result.
-        self.assertIn(line(bracket={**p, "bracket": "losers"}), SG.OUTCOME_LINES["won"])
+        self.assertEqual(line(bracket=p, pts=(1.0, 2.0)), "You finish 4th.")
+        self.assertEqual(line(bracket=p), "3rd place is yours.")
+        # A toilet-bowl place game: its place isn't certain from the bracket, but last place is out of reach.
+        self.assertIn(line(bracket={**p, "bracket": "losers"}), SG.OUTCOME_LINES["tbp_won"])
+        self.assertIn(line(bracket={**p, "bracket": "losers"}, pts=(1.0, 2.0)), SG.OUTCOME_LINES["tbp_lost"])
+        # An unknown game, or a playoff week without the bracket: no line (the hero has the result).
+        self.assertIsNone(line(bracket={**p, "stakes": None}))
+        self.assertIsNone(line(week=16, lo={"playoff_week_start": 15}))
+        self.assertIn(line(week=14, lo={"playoff_week_start": 15}), SG.OUTCOME_LINES["reg_won"])
         self.assertIn(line(bracket=t, pts=(5.0, 5.0)), SG.OUTCOME_LINES["bracket_tied"])
 
     def test_bye_has_no_line(self):
