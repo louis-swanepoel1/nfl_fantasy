@@ -125,6 +125,10 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Settled matchup and outcome line (owner, 21 Dec 2026)
+Owner: ""This week" page says "as good as won" for me. Not entirely truthful. It is won. All my players and my opponent's players have played. The comments/descriptions must be 100% accurate. Check them. Also add something, like "Well done. No last place punishment for you". Don't use that sentence. That's an example of what I want and it should be generated for every user based on the outcome vs the desired outcome."
+Today: built on `claude/matchup-settled` (settled state, outcome line, wording audit: `reports/matchup_wording_audit.md`). Open: a settled-by-clock page (built before the last starter's final) knows it's done but not the score until the next build; the median result is stated only once the whole week is final.
+
 ### Build when the ranks land (owner, 19 Dec 2026)
 "When do the expert ranks normally get included? Time the build for then." Today: DynastyProcess scrapes the FantasyPros ranks on Fridays; our builds first saw the Dec scrapes Fri 14:29 (4 Dec), Sat 08:22 (11 Dec: Friday's 16:10 and 22:10 builds missed it, the build reuses a cached ranks file up to 12 hours) and Fri 11:16 UTC (18 Dec), and RB/WR use a weekly rank only when at most 3 days old. Done (`ci_gate.decide_ranks`, `RANKS_CRONS`): gated crons every 30 minutes Fri 09:20–15:50 and Sat 05:20–08:50 UTC, Sep–Jan, a full build (FAST_BUILD=0) once the file's newest scrape_date is newer than the ledger's newest recorded scrape and no build since it landed is still running; the build drops the cached ranks file first; at most 2 finished builds per scrape, anything unreadable skips. Check: the 25 Dec scrape's ledger `first_seen` lands Friday before 16:00 UTC.
 
