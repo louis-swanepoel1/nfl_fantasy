@@ -505,7 +505,7 @@ PROSPECT_FEATURES = ["ppg", "games", "capital", "rookie", "team_off", "trend", "
 # change (moved). An input the build doesn't know (no dynasty file; next season's rosters before the
 # off-season) reads its training mean (`fill` in the params).
 PROSPECT_EXTRA = {"WR": ["dyn_l", "dyn_na", "vac", "comp", "moved"]}
-PROSPECT_LABEL = {"ppg": "points a game", "games": "share of games played", "capital": "draft capital (log overall pick)",
+PROSPECT_LABEL = {"ppg": "points a game", "games": "games played (up to 17)", "capital": "draft capital (log overall pick)",
                   "rookie": "rookie season", "team_off": "team points a game vs league average",
                   "trend": "last 4 games vs his season (role trend)",
                   "osh_s": "opportunity share (targets + carries of the team's), season",
@@ -529,7 +529,10 @@ def prospect_features(ppg: float, games: int, last4: float | None, ovr: int | No
     """usage: opportunity_share's {"osh_s", "osh_l4"} (0 when unknown, as in training). extra: the
     PROSPECT_EXTRA inputs (dynasty_features, offseason_inputs); None or missing reads the fill."""
     u = usage or {}
-    return {"ppg": ppg, "games": min(games, 17) / 17,
+    # games: games played, capped at 17 (a count, not a share). keepers_fit.prospect_rows fits the model on
+    # the row's raw game count (its "games" overwrites this field), so the coefficients are per game; a
+    # share here read every live prospect about 1.1 points a game low (keeper diagnosis, 21 Dec 2026).
+    return {"ppg": ppg, "games": float(min(games, 17)),
             "capital": math.log(ovr if ovr and ovr > 0 else UNDRAFTED_PICK), "rookie": 1.0 if rookie else 0.0,
             "team_off": team_off or 0.0, "trend": (last4 - ppg) if (last4 is not None and games >= 5) else 0.0,
             "osh_s": float(u.get("osh_s") or 0.0), "osh_l4": float(u.get("osh_l4") or 0.0),

@@ -338,6 +338,17 @@ class Block(unittest.TestCase):
         finally:
             K.set_prospect_inputs(None, None)
 
+    def test_prospect_games_is_the_count_it_was_fitted_on(self):
+        """keepers_fit.prospect_rows fits the prospect model on each row's raw game count (its "games"
+        overwrites the feature), so live must feed the count (capped at 17), not the share of 17:
+        a share read a 9-game second-year WR about 10 points low (keeper diagnosis, 21 Dec 2026)."""
+        P = {"prospect": {"WR": {"coef": {"intercept": 0.0, "games": 1.0}, "sd": 40.0, "n": 400}}}
+        f9 = K.prospect_features(12.0, 9, 15.0, 74, False, 1.0)
+        self.assertEqual(f9["games"], 9.0)
+        self.assertEqual(K.prospect_features(12.0, 20, 12.0, 74, False, 1.0)["games"], 17.0)
+        self.assertAlmostEqual(K.prospect_project("WR", f9, P)[0], 9.0)
+        # Breaking it back to a share (9 / 17) fails: the projection would read 0.53.
+
     def test_prospect_opportunity_share(self):
         """Research 28 Nov 2026: a young player's opportunity share (targets + carries of the team's)
         is a prospect input; it comes from nflverse weekly stats, season and last 4 games."""
