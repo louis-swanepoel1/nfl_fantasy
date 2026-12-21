@@ -125,6 +125,13 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Keeper prospects: last-6 share in place of last-4 (owner, 21 Dec 2026)
+- **Owner:** "Start this now: For next season: replacing his last-4 share with his last-6 share showed a positive sign, winning or tying all five seasons, but it fell short of the 2-SE bar."
+- **Today:** the prospect model (WR, TE) reads his opportunity share for the season and over his last 4 games.
+- **Tested (21 Dec, `claude/keeper-last6`, `reports/research_keeper_last6.md`, `scripts/research_keeper_last6.py`, registry `keeper_last6.jsonl`):** registered primary `l6_for_l4`, held out 2022–26: pooled +0.78% (z 1.25; clustered by player z 1.41), 2026 z 0.56, rows where the two shares differ 20%+ z 1.16, 5 of 5 seasons won or tied, Brier z 1.89. **Passes the sound path**, but the form was seen as a diagnostic on the same seasons first. New checks: Week 14 cut level (z 0.4), Week 10 cut z −1.0; last 8 like last 6; TE z 1.7, WR z 0.8 (WR 2026 z −1.7).
+- **Wired, off:** `keepers.KEEPER_L6_POS = ()`, last-6 fits stored as `prospect_l6` beside today's. On: Bryant 8.5% → 7.7% (his last 4 beat his last 6), Warren 23.4% → 19.0%, Douglas 3.5% → 4.3%.
+- [ ] Owner's word: leave off and re-run after the 2026 season completes, or switch on at the off-season refit (not midseason).
+
 ### Keeper prospects: does a late rise in role count more? (owner, 21 Dec 2026)
 - **Owner, on Pat Bryant:** "It shows 3% worth it for Bryant. That's a mistake. The data must be out of date". Card choices the same day: "Ship the bug fix (Recommended), Count games to date fairly, Test recent role (Fable)". Earlier: "Is bryant wr1 and a keeper option?", "I believe bryant is the new wr1 in denver. Agree? Or is the data inconclusive?"
 - **Today:** the young WR/TE prospect model reads the season and last-4 opportunity share (last 4 already weighs more), a last-4 points trend (about zero weight), and at WR the dynasty rank. After the two games-played fixes (PR 119) Bryant reads 8.5%.
