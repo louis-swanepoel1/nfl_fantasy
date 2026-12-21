@@ -349,6 +349,47 @@ class Block(unittest.TestCase):
         self.assertAlmostEqual(K.prospect_project("WR", f9, P)[0], 9.0)
         # Breaking it back to a share (9 / 17) fails: the projection would read 0.53.
 
+    def test_prospect_games_scaled_to_a_full_season(self):
+        """Owner, 21 Dec 2026: "Count games to date fairly". Training counts games over a full season; live
+        counts games so far, so live scales them by his team's games with published stats:
+        min(17, 17 x games / team games). Season over (17 team games): the raw count, as in training."""
+        self.assertAlmostEqual(K.season_games(9, 14), 17 * 9 / 14)                 # missed games still show: 10.9
+        self.assertAlmostEqual(K.prospect_features(12.0, 9, 15.0, 74, False, 1.0, team_games=14)["games"],
+                               10.928571, places=5)
+        self.assertEqual(K.season_games(14, 14), 17.0)                              # every game so far: a full season
+        self.assertEqual(K.season_games(16, 14), 17.0)                              # traded in, more games: capped
+        for g in (0, 5, 9, 17):                                                     # off-season: equals the count
+            self.assertEqual(K.season_games(g, 17), float(g))
+            self.assertEqual(K.prospect_features(10.0, g, 10.0, 74, False, 0.0, team_games=17)["games"], float(g))
+        self.assertEqual(K.season_games(9, None), 9.0)                              # team unknown: the raw count
+        # Through player_value: the team's games come from set_prospect_inputs (once a build).
+        P = {"prospect": {"WR": {"coef": {"intercept": 0.0, "games": 1.0}, "sd": 40.0, "n": 400}},
+             "replacement": {"WR": 0.0}}
+        sp = {"position": "WR", "team": "SF", "birth_date": "2003-01-01"}
+        try:
+            K.set_prospect_inputs({"w": (2025, 74)}, {"SF": 0.0}, {"SF": 14})
+            mid = K.player_value("w", "WR", sp, {"ppg": 12.0, "games": 9, "last4": 12.0}, 8, 2026, 12, P)
+            self.assertAlmostEqual(mid["proj_pts"], 10.9)    # dropping the scaling reads 9.0 and fails here
+            K.set_prospect_inputs({"w": (2025, 74)}, {"SF": 0.0}, {"SF": 17})
+            done = K.player_value("w", "WR", sp, {"ppg": 12.0, "games": 9, "last4": 12.0}, 8, 2026, 12, P)
+            self.assertAlmostEqual(done["proj_pts"], 9.0)
+        finally:
+            K.set_prospect_inputs(None, None)
+
+    def test_team_games_counts_scored_regular_season_games(self):
+        import tempfile
+        from pathlib import Path
+        rows = ["game_id,season,game_type,week,away_team,away_score,home_team,home_score",
+                "a,2026,REG,1,SF,20,LA,17", "b,2026,REG,2,SF,10,KC,13", "c,2026,REG,3,LA,NA,SF,NA",
+                "d,2025,REG,1,SF,3,LA,6", "e,2026,POST,19,SF,1,KC,2", "f,2026,REG,4,LV,7,SF,9"]
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "games.csv"
+            p.write_text("\n".join(rows) + "\n")
+            tg = K.team_games(p, 2026, 3)
+            self.assertEqual((tg.get("SF"), tg.get("LA"), tg.get("KC")), (2, 1, 1))   # unscored wk 3, wk 4 left out
+            self.assertEqual(K.team_games(p, 2026, 18).get("SF"), 3)
+            self.assertEqual(K.team_games(Path(d) / "none.csv", 2026, 3), {})
+
     def test_prospect_opportunity_share(self):
         """Research 28 Nov 2026: a young player's opportunity share (targets + carries of the team's)
         is a prospect input; it comes from nflverse weekly stats, season and last 4 games."""

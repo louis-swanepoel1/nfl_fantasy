@@ -505,7 +505,7 @@ PROSPECT_FEATURES = ["ppg", "games", "capital", "rookie", "team_off", "trend", "
 # change (moved). An input the build doesn't know (no dynasty file; next season's rosters before the
 # off-season) reads its training mean (`fill` in the params).
 PROSPECT_EXTRA = {"WR": ["dyn_l", "dyn_na", "vac", "comp", "moved"]}
-PROSPECT_LABEL = {"ppg": "points a game", "games": "games played (up to 17)", "capital": "draft capital (log overall pick)",
+PROSPECT_LABEL = {"ppg": "points a game", "games": "games played (on a full season, up to 17)", "capital": "draft capital (log overall pick)",
                   "rookie": "rookie season", "team_off": "team points a game vs league average",
                   "trend": "last 4 games vs his season (role trend)",
                   "osh_s": "opportunity share (targets + carries of the team's), season",
@@ -524,15 +524,26 @@ def prospect_feature_list(pos: str) -> list[str]:
     return PROSPECT_FEATURES + PROSPECT_EXTRA.get(pos, [])
 
 
+def season_games(games: int, team_games: int | None = None) -> float:
+    """Games played on a full season's count, the input the prospect model is fitted on.
+    keepers_fit.prospect_rows fits on each season's raw game count (its "games" overwrites the feature), so
+    the coefficients are per game of a full season: a count, not a share (keeper diagnosis, 21 Dec 2026).
+    Midseason the count is only games so far, so it is scaled to a full season by his team's games with
+    published stats: min(17, 17 x games / team_games) (owner, 21 Dec 2026: "Count games to date fairly");
+    9 of 14 team games reads 10.9. Season over (17 team games) or team games unknown: the raw count."""
+    if team_games and 0 < team_games < 17:
+        return min(17.0, 17.0 * games / team_games)
+    return float(min(games, 17))
+
+
 def prospect_features(ppg: float, games: int, last4: float | None, ovr: int | None, rookie: bool,
-                      team_off: float | None, usage: dict | None = None, extra: dict | None = None) -> dict:
+                      team_off: float | None, usage: dict | None = None, extra: dict | None = None,
+                      team_games: int | None = None) -> dict:
     """usage: opportunity_share's {"osh_s", "osh_l4"} (0 when unknown, as in training). extra: the
-    PROSPECT_EXTRA inputs (dynasty_features, offseason_inputs); None or missing reads the fill."""
+    PROSPECT_EXTRA inputs (dynasty_features, offseason_inputs); None or missing reads the fill.
+    team_games: his team's games with published stats this season (season_games); None reads the raw count."""
     u = usage or {}
-    # games: games played, capped at 17 (a count, not a share). keepers_fit.prospect_rows fits the model on
-    # the row's raw game count (its "games" overwrites this field), so the coefficients are per game; a
-    # share here read every live prospect about 1.1 points a game low (keeper diagnosis, 21 Dec 2026).
-    return {"ppg": ppg, "games": float(min(games, 17)),
+    return {"ppg": ppg, "games": season_games(games, team_games),
             "capital": math.log(ovr if ovr and ovr > 0 else UNDRAFTED_PICK), "rookie": 1.0 if rookie else 0.0,
             "team_off": team_off or 0.0, "trend": (last4 - ppg) if (last4 is not None and games >= 5) else 0.0,
             "osh_s": float(u.get("osh_s") or 0.0), "osh_l4": float(u.get("osh_l4") or 0.0),
@@ -843,11 +854,12 @@ def season_points(stats_by_week: dict, scoring: dict, sleeper_players: dict) -> 
 _PROSPECT: dict = {}
 
 
-def set_prospect_inputs(draft: dict | None, team_off: dict | None) -> None:
+def set_prospect_inputs(draft: dict | None, team_off: dict | None, team_games: dict | None = None) -> None:
     """draft: {Sleeper id: (draft year, overall pick)}; team_off: {nflverse team: points a game
-    this season minus the league average}."""
+    this season minus the league average}; team_games: {nflverse team: games with published stats this
+    season} (team_games(); prospect_features scales games played to a full season by it)."""
     _PROSPECT.clear()
-    _PROSPECT.update({"draft": draft or {}, "team_off": team_off or {}})
+    _PROSPECT.update({"draft": draft or {}, "team_off": team_off or {}, "team_games": team_games or {}})
 
 
 _LOAD = object()
@@ -930,6 +942,24 @@ def team_ppg(games_csv: Path) -> dict:
     return {s: {t: sum(v) / len(v) for t, v in d.items()} for s, d in pts.items()}
 
 
+def team_games(games_csv: Path, season: int, through_week: int) -> dict:
+    """{nflverse team: regular-season games with a final score in weeks 1..through_week} (byes count no game),
+    from nflverse's games.csv: the denominator that puts games played so far on a full season's count."""
+    import csv
+    from sources import nflverse_team
+    out: dict = {}
+    if not games_csv.exists():
+        return {}
+    with games_csv.open(newline="") as fh:
+        for r in csv.DictReader(fh):
+            if (r.get("game_type") != "REG" or str(r.get("season")) != str(season)
+                    or r.get("home_score") in (None, "", "NA") or int(r.get("week") or 99) > through_week):
+                continue
+            for t in (r["home_team"], r["away_team"]):
+                out[nflverse_team(t)] = out.get(nflverse_team(t), 0) + 1
+    return out
+
+
 def team_offense(games_csv: Path, season: int) -> dict:
     """{team: points a game minus the league average} this season."""
     tp = team_ppg(games_csv).get(season) or {}
@@ -981,9 +1011,10 @@ def player_value(pid: str, pos: str, sp: dict, pts: dict | None, cost: int | Non
     if pos in PROSPECT_POS and yr is not None and season - yr in (0, 1):
         from sources import nflverse_team
         toff = (_PROSPECT.get("team_off") or {}).get(nflverse_team(sp.get("team")))
+        tg = (_PROSPECT.get("team_games") or {}).get(nflverse_team(sp.get("team")))
         pp = prospect_project(pos, prospect_features(ppg, games, (pts or {}).get("last4"), ovr, season == yr, toff,
                                                      (_PROSPECT.get("usage") or {}).get(pid),
-                                                     prospect_extra(pid, pos)), params)
+                                                     prospect_extra(pid, pos), team_games=tg), params)
         if pp is not None:
             proj, sd = pp
             bits = ["rookie" if season == yr else "second season", f"pick {ovr}" if ovr else "undrafted"]

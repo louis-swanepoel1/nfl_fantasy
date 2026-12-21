@@ -267,7 +267,10 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
             # Prospect inputs for rookies and second-year players (keepers.prospect_project):
             # draft capital and this season's team scoring.
             keepers.set_prospect_inputs(keepers.draft_by_sleeper(f.cache_dir / "db_playerids.csv"),
-                                        keepers.team_offense(f.cache_dir / "games.csv", season))
+                                        keepers.team_offense(f.cache_dir / "games.csv", season),
+                                        # games played so far on a full season's count: the team's games
+                                        # through the weeks season_points reads (1..wk-1)
+                                        keepers.team_games(f.cache_dir / "games.csv", season, wk - 1))
             for r in rosters:
                 u = users.get(r.get("owner_id"), {})
                 inputs.team_names[r["roster_id"]] = (u.get("metadata") or {}).get("team_name") or u.get("display_name")
