@@ -1145,7 +1145,7 @@ class Page(unittest.TestCase):
                                                   "text": {"#league": [f"Week {w} vs Roster Two", "Under way: odds at the last update"]}})
         self.render(ahead, "odds week to come", {"views": [["league", ["Playoff odds"]]],
                                                  "text": {"#league": [f"Week {w} vs Roster Two"]}, "notext": {"#league": ["Under way"]}})
-        brk = lambda h: h.replace('const oddsWeekState = (b, w) => b && isNum(w) && w === b.week ? matchStates(b).now : "projected";',
+        brk = lambda h: h.replace('const oddsWeekState = (b, w) => { if (!(b && isNum(w) && w === b.week)) return "projected"; const s = matchStates(b).now; return s === "settled" ? "over" : s; };',
                                   'const oddsWeekState = (b, w) => "projected";', 1)
         out = self.run_smoke(over, "odds week over (clock ignored)", {"views": [["league", ["Playoff odds"]]]}, page=brk)
         self.assertNotEqual(out.returncode, 0)

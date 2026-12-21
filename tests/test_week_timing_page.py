@@ -76,7 +76,7 @@ class WeekTiming(unittest.TestCase):
         "an expired suggestion still shown": ("pre", "stale",
             lambda h: h.replace("at > nowMs() || at <= BUILT) return x;", "true) return x;"), "expired"),
         "the hero forecasts a finished matchup": ("pre", "stale",
-            lambda h: h.replace('  if (nowS === "over") {', '  if (false) {'), "forecast"),
+            lambda h: h.replace('  if (nowS === "over" || nowS === "settled") {', '  if (false) {'), "forecast"),
         "last week's wrap line over a week under way": ("pre", "stale",
             lambda h: h.replace('!(view === "wrap" && wrapLiveNow && WRAP_PAST.has(x.kind)) && ', ""), "under way"),
         "a K/DEF row names a played game": ("pre", "stale",
