@@ -1538,7 +1538,23 @@ const noSleeper = s => !/\bSleeper(?:'s)? (?:projection|projects|\d)|\bSlp\b/i.t
 // The matchup's state at time t, from the clock (suggestions.matchup_state is the build's twin): "over" when every
 // game of the week is final, else "decided" / "live" once a game of my starters or of his has kicked off (decided
 // at 98% either way), else "projected". My starters' teams come from their rows, his from matchup.opponent_starters.
-const MS_RANK = { projected: 0, live: 1, decided: 1, over: 2 };
+const MS_RANK = { projected: 0, live: 1, decided: 1, settled: 2, over: 3 };
+// Settled at time t (suggestions.settled's twin; owner, 21 Dec 2026: "It is won. All my players and my opponent's
+// players have played"): every Sleeper starter on both sides (matchup.my_starters, opponent_starters) has a final
+// game or none this week; a starter with no game, or an empty spot, only once no game of the week is to kick off.
+function settledAt(b, t) {
+  const m = b.matchup || {};
+  if (!Array.isArray(m.my_starters) || !Array.isArray(m.opponent_starters)) return false;
+  const ks = Object.values(CLOCK.kick).filter(isFinite);
+  if (!ks.length) return false;
+  let open = (+m.my_empty || 0) + (+m.opponent_empty || 0) > 0;
+  for (const r of m.my_starters.concat(m.opponent_starters)) {
+    const ko = CLOCK.kick[(r || {}).team];
+    if (!isFinite(ko)) { open = true; continue; }
+    if (t < ko + CLOCK.lenMs) return false;
+  }
+  return !(open && ks.some(k => t < k));
+}
 // The state when the board was built (the build's own word: matchup.matchup_state, review L1; older boards: its
 // matchup suggestion's matchup_state, else its flags
 // on my starters and the odds), and the state now: a game that kicked off after the build moves it on (live at the
@@ -1553,6 +1569,7 @@ function matchStates(b) {
   const ks = Object.values(CLOCK.kick), last = ks.length ? Math.max(...ks) : NaN;
   let now = built;
   if (built !== "over" && isFinite(last) && last > BUILT && t >= last + CLOCK.lenMs) now = "over";
+  else if (built !== "over" && built !== "settled" && settledAt(b, t)) now = "settled";
   else if (built === "projected" && (mine.some(p => after(koOf(p))) || (m.opponent_starters || []).some(r => after(CLOCK.kick[r.team])))) now = "live";
   return { built, now };
 }
@@ -1600,13 +1617,18 @@ function matchupHero(m, team, week, b) {
   if (!m || m.win_prob == null) return "";
   const { built: builtS, now: nowS } = b ? matchStates(b) : { built: "projected", now: "projected" };
   const stale = MS_RANK[nowS] > MS_RANK[builtS];
-  if (nowS === "over") {
-    const wp = +m.win_prob, known = builtS === "over" && (wp >= 0.98 || wp <= 0.02), won = wp >= 0.5;
-    return `<section class="card hero" id="matchup" aria-label="Matchup vs ${esc(m.opponent || "Opponent")}">
-      <div class="ring" role="img" aria-label="${known ? (won ? "won" : "lost") : "over"}"><svg viewBox="0 0 76 76" aria-hidden="true"><circle class="bg" cx="38" cy="38" r="30"/></svg><b>${known ? (won ? "W" : "L") : "–"}</b></div>
+  if (nowS === "over" || nowS === "settled") {
+    // The result is a fact only from the build's own points once it saw the matchup settled (matchup.result);
+    // settled by the clock after the build, the page knows it's done but not the score (owner, 21 Dec 2026).
+    const res = (builtS === "settled" || builtS === "over") && ["won", "lost", "tied"].includes(m.result) ? m.result : null;
+    const sc = res && isNum(m.my_points) && isNum(m.their_points) ? ` <small>${n1(m.my_points)} – ${n1(m.their_points)}</small>` : "";
+    const head = res ? res[0].toUpperCase() + res.slice(1) : nowS === "over" ? "Week over" : "All played";
+    const line = res && m.outcome_line ? `<div class="meta" id="outcome-line">${esc(m.outcome_line)}</div>` : "";
+    return `<section class="card hero" id="matchup" data-state="${nowS}" aria-label="Matchup vs ${esc(m.opponent || "Opponent")}">
+      <div class="ring" role="img" aria-label="${res || nowS}"><svg viewBox="0 0 76 76" aria-hidden="true"><circle class="bg" cx="38" cy="38" r="30"/></svg><b>${res ? { won: "W", lost: "L", tied: "T" }[res] : "–"}</b></div>
       <div style="min-width:0"><div class="eyebrow">Week ${esc(week ?? "")} vs ${esc(m.opponent || "Opponent")}</div>
-        <h2 class="score">${known ? (won ? "Won" : "Lost") : "Week over"}</h2>
-        ${bracketLine(bracketNow(b))}<div class="meta">The final score is in Sleeper</div></div></section>`;
+        <h2 class="score">${head}${sc}</h2>
+        ${bracketLine(bracketNow(b))}${line}<div class="meta">${nowS === "settled" ? "Every starter on both sides has played" + (res ? "" : "; the score is in Sleeper") : "The final score is in Sleeper"}</div></div></section>`;
   }
   // The axis runs from just under the lower floor to just over the higher ceiling: no empty stretch on the left.
   const hiV = Math.max(m.my_p90 || 0, m.their_p90 || 0), loV = Math.min(isNum(m.my_p10) ? m.my_p10 : hiV, isNum(m.their_p10) ? m.their_p10 : hiV);
@@ -2518,10 +2540,14 @@ function spikesCard(w) {
 }
 
 // This week decided (stakes.prune_plan): moves that only help this week are left out.
-function decidedLine(P, w) {
+function decidedLine(P, w, b) {
   if (!P.decided && !(P.not_needed || []).length) return "";
   const nn = (P.not_needed || []).filter(s => s.fallback_of == null);
-  const head = P.decided === "won" ? "No moves needed this week: you've as good as won"
+  // Settled or over: the build's result is a fact, never "as good as" (owner, 21 Dec 2026).
+  const ms = b && b.matchup ? matchStates(b) : null, res = ms && ["settled", "over"].includes(ms.built) ? b.matchup.result : null;
+  const head = res === "won" ? "No moves needed this week: you've won" : res === "tied" ? "No moves needed this week: it ended level"
+    : res === "lost" ? "No moves can change this week" : ms && ["settled", "over"].includes(ms.now) && P.decided ? "No moves can change this week"
+    : P.decided === "won" ? "No moves needed this week: you've as good as won"
     : P.decided === "lost" ? "No moves can save this week" : P.decided === "no_stakes" ? "No moves needed this week" : "Some moves left out";
   const why = P.decided === "no_stakes" && P.decided_why ? ` ${P.decided_why[0].toUpperCase() + P.decided_why.slice(1)}.` : "";
   const fut = (P.steps || []).length ? " Moves below are for later weeks." : "";
@@ -2529,7 +2555,7 @@ function decidedLine(P, w) {
 }
 
 // The claim plan (board.waivers.plan): ordered steps, what each costs and gains, and what you end up with.
-function planCard(P, w) {
+function planCard(P, w, b) {
   // A this-week-only step that can't help any more goes, and its fallbacks with it.
   const stale = new Set();
   const steps = (P.steps || []).slice().sort((a, c) => (a.order ?? 0) - (c.order ?? 0)).filter(s => {
@@ -2562,7 +2588,7 @@ function planCard(P, w) {
     <div class="tiles t3"><div class="tile"><b>${money(P.faab_left ?? w.faab_left)}</b><span>FAAB now</span></div>
       <div class="tile"><b>${money(P.spend)}</b><span>Bid in total</span></div>
       <div class="tile"><b>${money(P.left_after)}</b><span>Left if all win</span></div></div>
-    ${decidedLine(P, w)}
+    ${decidedLine(P, w, b)}
     ${steps.length ? `<ol class="plan">${steps.map(li).join("")}</ol>` : (P.decided ? "" : `<p class="empty">No moves this week.</p>`)}
     ${outs}${later}</section>`;
 }
@@ -2588,7 +2614,7 @@ function renderWaivers(w, b) {
   const t = w.timing || {};
   const lg = w.league || [];
   const me = lg.find(x => x.me) || {};
-  const moves = w.plan && typeof w.plan === "object" ? planCard(w.plan, w) : movesFallback(w);
+  const moves = w.plan && typeof w.plan === "object" ? planCard(w.plan, w, b) : movesFallback(w);
 
   const dem = w.returns_demoted || [];
   const demoted = dem.length ? fold("Pushed down by returns", `${dem.length} player${dem.length > 1 ? "s" : ""}`, dem.map(d =>
@@ -2775,7 +2801,7 @@ function wrapLive(L, prev, b) {
     M.state === "trailing" ? (isNum(prob) && prob <= 0.01 ? "As good as lost." : "Behind, and still live.") : M.state === "level" ? "Dead level." : "Week " + esc(L.week) + " under way.";
   const odds = isNum(M.win_prob_before) ? (over ? `Before kickoff we gave you ${pct(M.win_prob_before)}.` : isNum(prob) ? `Before kickoff we gave you ${pct(M.win_prob_before)}; now ${pct(prob)}.` : "") : "";
   const medLine = med && isNum(med.margin) ? `Median: ${kOrd(med.rank)} of ${med.teams}, ${n1(Math.abs(med.margin))} ${med.above ? "clear of" : "short of"} the cut${med.my_left && !over ? `, ${med.my_left} to play` : ""}.` : "";
-  const hero = `<section class="wv-lede"><div class="eyebrow">Week ${esc(L.week)}${M.opponent ? " · vs " + esc(M.opponent) : ""}${!cut && (over || !(left + theirLeft)) ? " · final" : ""}</div>
+  const hero = `<section class="wv-lede"><div class="eyebrow">Week ${esc(L.week)}${M.opponent ? " · vs " + esc(M.opponent) : ""}${!cut && (over || (!(left + theirLeft) && ["won", "lost", "tied"].includes(M.state))) ? " · final" : ""}</div>
     <h2>${headline}</h2>
     <div class="sc">${n1(M.me)}${isNum(M.them) ? ` <small>– ${n1(M.them)}</small>` : ""}</div>
     ${odds ? `<div class="meta">${odds}</div>` : ""}${medLine ? `<div class="meta">${medLine}</div>` : ""}
@@ -3103,7 +3129,7 @@ function bracketOdds(L, b) {
 // A week's row in "Each week on its own" by the page's one clock (owner, 14 Dec 2026: a game that has kicked off is
 // never shown as to come): this week's matchup state (matchStates: the build's word, moved on by the clock). "over":
 // the row is dropped (the hero has the result); "live"/"decided": it says under way, odds as of the last update.
-const oddsWeekState = (b, w) => b && isNum(w) && w === b.week ? matchStates(b).now : "projected";
+const oddsWeekState = (b, w) => { if (!(b && isNum(w) && w === b.week)) return "projected"; const s = matchStates(b).now; return s === "settled" ? "over" : s; };
 const oddsUnder = st => st === "live" || st === "decided";
 const ODDS_UNDER = "Under way: odds at the last update · ";
 function leagueOdds(L, b) {

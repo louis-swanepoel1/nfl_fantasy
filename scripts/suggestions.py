@@ -19,7 +19,7 @@ kickoff that locks it); a waiver claim or stream at its add's (or slot's) kickof
 deadline item at its deadline; the next-waiver-run item at that run; the matchup item when the
 week's last game is final. Later-week items (a keeper stash, a claim for later weeks, a trade) are
 null: a named player's kickoff doesn't end them (week timing audit D4). The matchup item also
-carries "matchup_state": projected / live / decided / over (week_matchup). The clock is
+carries "matchup_state": projected / live / decided / settled / over (week_matchup). The clock is
 gameclock's; `now` is passed in (default the board's clock.built, else generated_at).
 A tab whose section is missing gets an empty list, and one failing rule never stops
 the others.
@@ -609,18 +609,52 @@ def _week_over_at(b: dict) -> datetime | None:
     return last + GC.GAME_LENGTH if last else None
 
 
+def settled(b: dict, now: datetime | None = None) -> bool:
+    """Every Sleeper starter on both sides is done (owner, 21 Dec 2026: "It is won. All my players and my
+    opponent's players have played"): each has a game that is final by the one week clock (gameclock), or no
+    game this week. A starter with no game (a bye, no team) and an empty spot are done only once no game of
+    the week is still to kick off, since a player whose game is to come could still take that spot. Needs
+    matchup.my_starters (Sleeper's lineup as set, sim.matchup_block); older boards are never settled."""
+    m = b.get("matchup") or {}
+    if not isinstance(m.get("my_starters"), list) or not isinstance(m.get("opponent_starters"), list):
+        return False
+    kmap = {t: _ts(v) for t, v in ((b.get("clock") or {}).get("kickoffs") or {}).items()}
+    kos = [k for k in kmap.values() if k]
+    if not now or not kos:
+        return False
+    open_spot = (m.get("my_empty") or 0) + (m.get("opponent_empty") or 0) > 0
+    for r in m["my_starters"] + m["opponent_starters"]:
+        ko = kmap.get((r or {}).get("team"))
+        if ko is None:
+            open_spot = True
+        elif not GC.game_over(ko, now):
+            return False
+    return not (open_spot and any(now < k for k in kos))
+
+
+def matchup_result(b: dict) -> str | None:
+    """'won' / 'lost' / 'tied' from Sleeper's points on the board (matchup.my_points, their_points); None
+    without them. Read only once the matchup is settled or over."""
+    m = b.get("matchup") or {}
+    a, t = num(m.get("my_points")), num(m.get("their_points"))
+    if a is None or t is None:
+        return None
+    return "won" if a > t else "lost" if a < t else "tied"
+
+
 def matchup_state(b: dict, now: datetime | None = None) -> str:
-    """projected / live / decided / over (week timing audit D3).
-    over: every game of the week is final (board.clock). decided: games are under way and the odds
-    are 98%+ either way (league_odds's line). live: one of my starters' games has kicked off.
-    projected: nothing has played. The board holds only my players' kickoffs, so the opponent's
-    games count through board.clock (over) and the odds (decided)."""
+    """projected / live / decided / settled / over (week timing audit D3).
+    over: every game of the week is final (board.clock). settled: every starter on both sides is done
+    (settled()): the result is a fact. decided: games are under way and the odds are 98%+ either way
+    (league_odds's line). live: one of my starters' games has kicked off. projected: nothing has played."""
     now = now or _now(b)
     m = b.get("matchup") or {}
     kos = [_ts(v) for v in ((b.get("clock") or {}).get("kickoffs") or {}).values()]
     kos = [k for k in kos if k]
     if now and kos and GC.week_over(kos, now):
         return "over"
+    if settled(b, now):
+        return "settled"
     P = {p.get("id"): p for p in b.get("players") or []}
     mine = [P[l.get("player_id")] for l in b.get("lineup") or [] if l.get("player_id") in P]
     started = any(p.get("locked") or p.get("game_state") in ("live", "final")
@@ -628,11 +662,110 @@ def matchup_state(b: dict, now: datetime | None = None) -> str:
     # The opponent's side counts too: "live" starts at the first kickoff on either side.
     kmap = (b.get("clock") or {}).get("kickoffs") or {}
     started = started or any(now and GC.kicked_off(_ts(kmap.get(r.get("team"))), now)
-                             for r in m.get("opponent_starters") or [])
+                             for r in (m.get("opponent_starters") or []) + (m.get("my_starters") or []))
     if not started:
         return "projected"
     wp = num(m.get("win_prob"))
     return "decided" if wp is not None and (wp >= 0.98 or wp <= 0.02) else "live"
+
+
+# ---------------------------------------------------------------------------
+# The outcome line (owner, 21 Dec 2026): once the matchup is settled or over, one dry line on the result
+# against what the game was for. Templates per outcome, picked by a stable hash of team, week and outcome.
+# Each claim is one the bracket supports (scripts/bracket.py: board.bracket.now); unsure, the result alone.
+# Never names a member.
+# ---------------------------------------------------------------------------
+def _ord(n: int) -> str:
+    return f"{n}{'th' if 11 <= n % 100 <= 13 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+OUTCOME_LINES = {
+    "reg_won": ["Win banked. Nobody can take this one back.",
+                "One more in the win column. The standings noticed.",
+                "That's a W. File it under things that went right."],
+    "reg_lost": ["Loss logged. It counts once, then it's history.",
+                 "This one goes down as a loss. The schedule doesn't wait.",
+                 "A loss in the books. Shake it off."],
+    "reg_tied": ["A tie: half a win, half a loss, and nobody's happy.",
+                 "Dead level at the end. A rare one for the books."],
+    "reg_won_above": ["Two wins this week: the game and the median. Clean sweep.",
+                      "Beat your opponent and the median. The full set."],
+    "reg_won_below": ["Won the game, lost the median. A split, but the better half.",
+                      "The game is yours; the median isn't. One win from two."],
+    "reg_lost_above": ["Lost the game but beat the median, so the week still pays a win.",
+                       "The median saves the week: a loss and a win."],
+    "reg_lost_below": ["Lost the game and the median. Two losses from one week.",
+                       "No win from the game or the median this week."],
+    "title_won": ["Through to the next round. The title is still on the table.",
+                  "Survive and advance: still alive for the title.",
+                  "Another round won. The trophy is a step closer."],
+    "title_lost": ["The title run ends here. The trophy goes elsewhere this year.",
+                   "Out of the title race this season."],
+    "final_won": ["Champion. Nothing left to win this season.",
+                  "Title won. Frame this lineup."],
+    "final_lost": ["Runner-up: one game short of the title.",
+                   "Second place. The title game got away."],
+    "tb_won": ["Won, and in this bracket that means last place can't be yours.",
+               "A win here takes you out of the race for last for good.",
+               "Safe: winners here leave the race for last place."],
+    "tb_lost": ["Lost, so you stay in the race for last place.",
+                "The toilet bowl keeps you: still in the last-place race.",
+                "In this bracket the loser goes on. You go on."],
+    "tbf_won": ["Won the toilet bowl final: last place belongs to someone else.",
+                "Escaped. Last place won't be yours this season."],
+    "tbf_lost": ["Lost the toilet bowl final: last place this season.",
+                 "Last place, settled. Next season's draft can't come soon enough."],
+    "bracket_tied": ["Level on points: the bracket's tiebreak decides who goes on."],
+    "won": ["Won.", "A win."],
+    "lost": ["Lost.", "A loss."],
+    "tied": ["Tied on points."],
+}
+
+
+def _pick(key: str, b: dict, outcome: str) -> str:
+    import hashlib
+    opts = OUTCOME_LINES[key]
+    team = (b.get("team") or {}).get("roster_id") or (b.get("team") or {}).get("name") or ""
+    h = hashlib.sha1(f"{team}|{b.get('season')}|{b.get('week')}|{outcome}|{key}".encode()).digest()
+    return opts[h[0] % len(opts)]
+
+
+def _median_above(b: dict) -> bool | None:
+    """Above the league median, when it is known: the whole NFL week is final and the live Wrap's median
+    block (wrap_live.median_block) is for this week with its finals in. None otherwise or with no median game."""
+    L = (b.get("wrap") or {}).get("live") or {}
+    med = L.get("median") or {}
+    if L.get("week") != b.get("week") or not med or L.get("final_in") is False or L.get("over") is False:
+        return None
+    return bool(med["above"]) if isinstance(med.get("above"), bool) else None
+
+
+def outcome_line(b: dict, state: str | None = None) -> str | None:
+    """The line for a settled or over matchup; None before then or without a result."""
+    state = state or matchup_state(b)
+    res = matchup_result(b)
+    if state not in ("settled", "over") or res is None:
+        return None
+    now = (b.get("bracket") or {}).get("now")
+    if not now:
+        if res != "tied" and state == "over" and (b.get("league_odds") or {}).get("median_game", True):
+            above = _median_above(b)
+            if above is not None:
+                return _pick(f"reg_{res}_{'above' if above else 'below'}", b, res)
+        return _pick(f"reg_{res}", b, res)
+    if now.get("state") != "game":
+        return None
+    if res == "tied":
+        return _pick("bracket_tied", b, res)
+    stakes, place, br = now.get("stakes"), now.get("place"), now.get("bracket")
+    if br == "winners" and stakes == "title":
+        return _pick(("final_" if place == 1 else "title_") + res, b, res)
+    if br == "winners" and stakes == "place" and isinstance(place, int):
+        return (f"Won the {_ord(place)}-place game: {_ord(place)} it is." if res == "won"
+                else f"Lost the {_ord(place)}-place game: you finish {_ord(place + 1)}.")
+    if br == "losers" and stakes == "last":
+        return _pick(("tbf_" if place == 1 else "tb_") + res, b, res)
+    return _pick(res, b, res)
 
 
 def week_matchup(b: dict) -> list[dict]:
@@ -648,10 +781,11 @@ def week_matchup(b: dict) -> list[dict]:
     P = {p.get("id"): p for p in b.get("players") or []}
     mine = [P[l.get("player_id")] for l in b.get("lineup") or [] if l.get("player_id") in P]
     scored = sum(num(p.get("actual_pts")) or 0.0 for p in mine if p.get("actual_pts") is not None)
-    won = wp >= 0.5
+    res = matchup_result(b)
+    if state == "settled":
+        return []      # the hero states the result and the outcome line
     if state == "over":
-        text = (f"{'Won' if won else 'Lost'} Week {wk} vs {opp}" if wp >= 0.98 or wp <= 0.02
-                else f"Week {wk} vs {opp} is over")
+        text = (f"{res.capitalize()} Week {wk} vs {opp}" if res else f"Week {wk} vs {opp} is over")
         return [item(text, f"Your starters scored {scored:.1f}; the final score is in Sleeper", 3, "matchup",
                      expires_utc=expires, matchup_state=state)]
     if state == "decided":
@@ -835,6 +969,11 @@ def waivers_plan(b: dict) -> list[dict]:
                      + "; no pickup adds enough for the weeks you still play", 2, "waivers_none")]
     if plan.get("decided") and not steps:
         won = plan["decided"] == "won"
+        res = matchup_result(b) if matchup_state(b) in ("settled", "over") else None
+        if res:
+            # Settled: the result is a fact, not a chance (owner, 21 Dec 2026).
+            return [item("No pickup can change this week" if res != "won" else "No moves needed this week",
+                         f"Week {b.get('week')} is {res}; no pickup adds enough for later weeks", 2, "waivers_none")]
         why = (f"{whole_pct(m.get('win_prob'))}% to win"
                + (f" and {whole_pct(m['beat_median_prob'])}% to top the median" if m.get("beat_median_prob") is not None else "")
                + ": no pickup changes this week's result, and none adds enough for later weeks")
@@ -1234,13 +1373,21 @@ def league_odds(b: dict) -> list[dict]:
             then = s0["playoff_if_win"] if won else s0["playoff_if_lose"]
             nxt = next((x for x in sw[1:] if x.get("playoff_if_win") is not None
                         and x["playoff_if_win"] - (x.get("playoff_if_lose") or 0) >= 0.15), None)
-            why = (f"{pct(wp)} to win: playoffs about {pct(then)} after it ({pct(me.get('playoff_prob'))} before it, "
-                   f"#{me.get('rank_now', '?')})")
+            res = (matchup_result(b) if s0.get("week") == b.get("week")
+                   and matchup_state(b) in ("settled", "over") else None)
+            if res == "tied":
+                return []      # a tie: neither "if win" nor "if lose" holds; the hero has the result
+            if res:
+                won = res == "won"
+                then = s0["playoff_if_win"] if won else s0["playoff_if_lose"]
+            why = (f"{pct(wp) + ' to win: p' if not res else 'P'}layoffs about {pct(then)} after it "
+                   f"({pct(me.get('playoff_prob'))} before it, #{me.get('rank_now', '?')})")
             if nxt:
                 why += (f". Next big one: Week {nxt.get('week')} vs "
                         f"{nxt.get('opponent_name') or 'Roster ' + str(nxt.get('opponent'))} "
                         f"(playoffs {pct(nxt['playoff_if_win'])} with a win, {pct(nxt['playoff_if_lose'])} with a loss)")
-            return [item(f"Week {s0.get('week')} vs {opp}: {'as good as won' if won else 'as good as lost'}",
+            word = res or ('as good as won' if won else 'as good as lost')
+            return [item(f"Week {s0.get('week')} vs {opp}: {word}",
                          why, 2, "swing")]
         big = max(sw, key=lambda s: (s.get("playoff_if_win") or 0) - (s.get("playoff_if_lose") or 0))
         text = (f"Week {s0.get('week')} vs {opp} is a must-win" if d >= 0.3 else

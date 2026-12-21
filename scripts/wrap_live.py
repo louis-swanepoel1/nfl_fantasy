@@ -496,7 +496,13 @@ def build(*, week: int, season: int, now: datetime, slots: list[str], mine: dict
                             if p and p != "0"), 2) if theirs else None
     left_mine = [r["name"] for r in rows if r["started"] and r["state"] in ("live", "to come")]
     left_theirs = [r["name"] for r in their_rows if r["state"] in ("live", "to come")]
-    all_done = not left_mine and not left_theirs
+    # A starter with no game (or an empty spot) can still be swapped for a player whose game is to come:
+    # the result is final only once no game of the week is still to kick off (suggestions.settled, 21 Dec 2026).
+    open_spot = (any(r["started"] and r["state"] == "bye" for r in rows)
+                 or any(r["state"] == "bye" for r in their_rows)
+                 or any(not p or p == "0" for p in (mine.get("starters") or []) + ((theirs or {}).get("starters") or [])))
+    to_kick = any(k and now < k for k in (kickoffs or {}).values())
+    all_done = not left_mine and not left_theirs and not (open_spot and to_kick)
     if their_total is None:
         mstate = None
     elif all_done:

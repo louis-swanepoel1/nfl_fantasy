@@ -1133,6 +1133,12 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
             attach_covers(out, bench, params, settings, free_agents)
         return out, count
 
+    def _pts(v):
+        try:
+            return round(float(v), 2) if v is not None else None
+        except (TypeError, ValueError):
+            return None
+
     def starter_teams(m: dict) -> list[dict]:
         """A team's Sleeper starters with their NFL team (null when unknown), so the page and the
         suggestions can time each one by board.clock.kickoffs (a team on bye is absent there)."""
@@ -1178,4 +1184,10 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
             "opponent_roster_id": opp_m["roster_id"], "my_lineup": "suggested",
             # The opponent's starters' NFL teams: when his side has kicked off (week timing audit, J2).
             "opponent_starters": starter_teams(opp_m),
+            # My Sleeper starters as set (not the suggested lineup), the empty starter spots on each side and
+            # Sleeper's points so far: a settled matchup is a fact from these (suggestions.matchup_state).
+            "my_starters": starter_teams(me_m),
+            "my_empty": sum(1 for pid in me_m.get("starters") or [] if not pid or pid == "0"),
+            "opponent_empty": sum(1 for pid in opp_m.get("starters") or [] if not pid or pid == "0"),
+            "my_points": _pts(me_m.get("points")), "their_points": _pts(opp_m.get("points")),
             "unprojected": unprojected, "fitted": params.get("fitted")}

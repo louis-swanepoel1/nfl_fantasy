@@ -223,8 +223,10 @@ class MatchupState(unittest.TestCase):
         x = self.mu("2026-11-30T01:05:00Z", wp=0.45, actual=True)
         self.assertEqual(x["matchup_state"], "over")
         self.assertEqual(x["text"], "Week 12 vs Joshank Redemption is over")
+        # 99.9% odds are not a result (owner, 21 Dec 2026: "must be 100% accurate"): without Sleeper's points it is
+        # only "over"; with them, the result.
         x = self.mu("2026-11-30T03:00:00Z", wp=0.999, actual=True)
-        self.assertEqual(x["text"], "Won Week 12 vs Joshank Redemption")
+        self.assertEqual(x["text"], "Week 12 vs Joshank Redemption is over")
         self.assertNotRegex(x["text"] + x["why"], "Favoured|Underdog|Coin flip|projected")
         # one second before the last game is final it is still live
         self.assertEqual(self.week_kinds("2026-11-30T01:04:59Z", 0.45), [])
