@@ -3080,7 +3080,8 @@ function renderKeepers(K, hasTrades = false) {
 // The playoff weeks (league_odds.bracket: the brackets played out, scripts/bracket_odds.py): seeding is fixed, so no
 // Playoffs or Bye odds. Title odds for the teams in the winners bracket, last-place odds for the toilet bowl, and
 // what this week's game does to mine (playoff_swing: the exact counterfactual, a win against a loss).
-const oddsWords = x => x == null ? "" : x < 0.005 ? "none" : x >= 0.995 ? "certain" : x <= 0.5 ? `about 1 in ${Math.max(2, Math.round(1 / x))}` : `about ${Math.round(x * 10)} in 10`;
+// Certain words only for exact 0 or 1 (owner, 21 Dec 2026: "100% accurate"): a near-certainty is "under/over 99 in 100".
+const oddsWords = x => x == null ? "" : x <= 0 ? "none" : x >= 1 ? "certain" : x < 0.01 ? "under 1 in 100" : x > 0.99 ? "over 99 in 100" : x <= 0.5 ? `about 1 in ${Math.max(2, Math.round(1 / x))}` : `about ${Math.round(x * 10)} in 10`;
 function bracketWeekLine(me, sw) {
   if (!me || !sw) return "";
   if (!sw.p_play) return `No game for you in Week ${esc(sw.week)}.`;
@@ -3089,12 +3090,12 @@ function bracketWeekLine(me, sw) {
   const w = sw[`${key}_if_win`], l = sw[`${key}_if_lose`];
   if (w == null || l == null) return "";
   if (key === "last") {
-    const win = w < 0.005 ? "Win and you can't finish last" : `Win and last place is ${oddsWords(w)}`;
-    const lose = l < 0.005 ? "lose and you still can't" : l >= 0.995 ? "lose and you finish last" : `lose and last place is ${oddsWords(l)}`;
+    const win = w <= 0 ? "Win and you can't finish last" : `Win and last place is ${oddsWords(w)}`;
+    const lose = l <= 0 ? "lose and you still can't" : l >= 1 ? "lose and you finish last" : `lose and last place is ${oddsWords(l)}`;
     return `${win}; ${lose}.`;
   }
-  const win = w < 0.005 ? "Win and the title is still out of reach" : `Win and the title is ${oddsWords(w)}`;
-  const lose = l < 0.005 ? "lose and your title chance is gone" : `lose and it is ${oddsWords(l)}`;
+  const win = w <= 0 ? "Win and the title is still out of reach" : `Win and the title is ${oddsWords(w)}`;
+  const lose = l <= 0 ? "lose and your title chance is gone" : `lose and it is ${oddsWords(l)}`;
   return `${win}; ${lose}.`;
 }
 function bracketOdds(L, b) {

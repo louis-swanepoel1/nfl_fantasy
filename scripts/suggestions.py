@@ -1350,8 +1350,9 @@ def league_odds(b: dict) -> list[dict]:
         k, most, bk = P.get("likely"), P.get("most"), P.get("banked") or 0
         import league_sim
         settled = league_sim.path_state(P)
-        text = ("Playoffs clinched" if settled == "in" else
-                f"Out of the playoffs: last place {pct(me.get('last_prob'))}" if settled == "out" else
+        sure = league_sim.path_exact(P)       # 99.5% is "all but", never "clinched" (owner, 21 Dec 2026)
+        text = (("Playoffs clinched" if sure else "Playoffs all but clinched") if settled == "in" else
+                f"{'Out' if sure else 'All but out'} of the playoffs: last place {pct(me.get('last_prob'))}" if settled == "out" else
                 f"Playoffs: aim for {k - bk} of your {most - bk} win points left" if k is not None
                 else f"Playoffs are a long shot: {pct(me.get('playoff_prob'))}")
         why = (path[0].upper() + path[1:] + f". Now {pct(me.get('playoff_prob'))} to make it (#{me.get('rank_now', '?')})"
@@ -1390,7 +1391,9 @@ def league_odds(b: dict) -> list[dict]:
             return [item(f"Week {s0.get('week')} vs {opp}: {word}",
                          why, 2, "swing")]
         big = max(sw, key=lambda s: (s.get("playoff_if_win") or 0) - (s.get("playoff_if_lose") or 0))
-        text = (f"Week {s0.get('week')} vs {opp} is a must-win" if d >= 0.3 else
+        # "Must-win" only when a loss really ends it (playoffs 0 with a loss); else a big swing (owner, 21 Dec 2026).
+        text = (f"Week {s0.get('week')} vs {opp} is a must-win" if d >= 0.3 and s0["playoff_if_lose"] <= 0 else
+                f"Week {s0.get('week')} vs {opp} is a big swing" if d >= 0.3 else
                 f"Week {s0.get('week')} vs {opp} swings your playoff odds")
         why = (f"Playoffs {pct(s0['playoff_if_win'])} with a win, {pct(s0['playoff_if_lose'])} with a loss "
                f"(now {pct(me.get('playoff_prob'))}, #{me.get('rank_now', '?')}; {pct(s0.get('win_prob'))} to win)")

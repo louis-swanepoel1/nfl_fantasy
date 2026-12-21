@@ -681,7 +681,8 @@ class League(unittest.TestCase):
     def test_swing_and_keepers(self):
         sg = SG.suggestions(board())
         out = sg["league"]
-        self.assertEqual(out[0]["text"], "Week 12 vs Joshank Redemption is a must-win")
+        # 9% with a loss is not "must" (owner, 21 Dec 2026: "100% accurate"): a big swing.
+        self.assertEqual(out[0]["text"], "Week 12 vs Joshank Redemption is a big swing")
         self.assertIn("57% with a win, 9% with a loss", out[0]["why"])
         self.assertFalse(any(x["kind"] == "keepers" for x in out))      # keepers have their own view (4 Dec 2026)
         k = next(x for x in sg["keepers"] if x["kind"] == "keepers")

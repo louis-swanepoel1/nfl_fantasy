@@ -148,6 +148,34 @@ class Wording(unittest.TestCase):
         self.assertTrue(over and over[0]["text"].startswith("Lost Week 16"), over)
 
 
+class Certainty(unittest.TestCase):
+    """Audit: certain words only for certain facts."""
+    def path(self, odds):
+        return {"rows": [{"points": i, "playoffs": x} for i, x in enumerate(odds)], "most": len(odds) - 1, "likely": 0, "banked": 0}
+
+    def test_path_says_all_but_at_995(self):
+        import league_sim as LS
+        self.assertIn("all but in", LS.path_text(self.path([0.996, 0.999, 1.0])))
+        self.assertNotIn("all but", LS.path_text(self.path([1.0, 1.0])))
+        self.assertIn("All but out", LS.path_text(self.path([0.004, 0.0])))
+
+    def test_must_win_only_when_a_loss_ends_it(self):
+        b = board()
+        b["league_odds"] = {"swing": [{"week": 16, "opponent_name": "Opp", "playoff_if_win": 0.6, "playoff_if_lose": 0.1,
+                                       "win_prob": 0.5}], "teams": [{"me": True, "playoff_prob": 0.4}]}
+        b["matchup"]["win_prob"] = 0.5
+        b["clock"]["kickoffs"] = {"AAA": "2026-12-27T18:00:00Z"}
+        texts = lambda: " ".join(x["text"] for x in SG.suggestions(b)["league"])
+        self.assertNotIn("must-win", texts())
+        b["league_odds"]["swing"][0]["playoff_if_lose"] = 0.0
+        self.assertIn("must-win", texts())
+
+    def test_page_odds_words_are_exact(self):
+        html = (ROOT / "index.html").read_text()
+        self.assertIn('x <= 0 ? "none" : x >= 1 ? "certain"', html)
+        self.assertIn('w <= 0 ? "Win and you can\'t finish last"', html)
+
+
 class WrapLive(unittest.TestCase):
     def test_an_empty_spot_with_a_game_to_come_is_no_result(self):
         """The live Wrap's "won" needs the same rule: an empty spot can still take a Monday player."""
