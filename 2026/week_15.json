@@ -46,7 +46,8 @@
   "2026-12-21T00:11:40Z",
   "2026-12-21T11:46:24Z",
   "2026-12-21T13:49:23Z",
-  "2026-12-21T16:32:07Z"
+  "2026-12-21T16:32:07Z",
+  "2026-12-21T23:01:48Z"
  ],
  "decisions": {
   "blocks": [
@@ -155,7 +156,7 @@
   "published_at": "2026-12-18T00:08:55Z",
   "waiver_targets": []
  },
- "last_build": "2026-12-21T16:32:07Z",
+ "last_build": "2026-12-21T23:01:48Z",
  "league": {
   "10213": {
    "adjustments": [
@@ -1402,11 +1403,11 @@
      "points": 0.1
     },
     {
-     "detail": "wind 22 mph",
+     "detail": "wind 21 mph",
      "label": "Weather",
-     "pct": -5.1,
+     "pct": -4.9,
      "points": -0.5,
-     "wind_dir_deg": 184
+     "wind_dir_deg": 181
     }
    ],
    "committee": 0.0,
@@ -1478,13 +1479,13 @@
       "value": 0.0
      },
      {
-      "factor": "wind",
-      "points": -0.52,
-      "value": 21.9
-     },
-     {
       "factor": "ecr_pre_fade",
       "points": -0.51
+     },
+     {
+      "factor": "wind",
+      "points": -0.5,
+      "value": 21.3
      },
      {
       "factor": "om_lead",
@@ -1768,7 +1769,7 @@
    "p_play": 0.916,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-21T16:32:07Z",
+   "published_at": "2026-12-21T23:01:48Z",
    "range": {
     "p10": 0.0,
     "p25": 4.1,
@@ -15340,7 +15341,7 @@
      {
       "factor": "wind",
       "points": -0.03,
-      "value": 21.9
+      "value": 21.3
      },
      {
       "factor": "om_yrs",
@@ -15455,10 +15456,10 @@
    "own_model": "blend",
    "own_pts": 3.8,
    "p_play": 1.0,
-   "plan_boards": 12,
+   "plan_boards": 1,
    "plan_n": 0,
    "pos": "RB",
-   "published_at": "2026-12-21T16:32:07Z",
+   "published_at": "2026-12-21T23:01:48Z",
    "range": {
     "p10": 0.3,
     "p25": 1.7,
@@ -28778,7 +28779,7 @@
      {
       "factor": "wind",
       "points": -0.03,
-      "value": 21.9
+      "value": 21.3
      },
      {
       "factor": "committee",
@@ -28918,7 +28919,7 @@
    "own_pts": 8.0,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-21T16:32:07Z",
+   "published_at": "2026-12-21T23:01:48Z",
    "range": {
     "p10": 3.0,
     "p25": 5.9,
@@ -33063,11 +33064,11 @@
   "1466": {
    "adjustments": [
     {
-     "detail": "wind 22 mph",
+     "detail": "wind 21 mph",
      "label": "Weather",
      "pct": -1.2,
      "points": -0.1,
-     "wind_dir_deg": 184
+     "wind_dir_deg": 181
     }
    ],
    "committee": 0.0,
@@ -33182,7 +33183,7 @@
      {
       "factor": "wind",
       "points": -0.12,
-      "value": 21.9
+      "value": 21.3
      },
      {
       "factor": "rz",
@@ -33345,7 +33346,7 @@
    "own_pts": 10.7,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-21T16:32:07Z",
+   "published_at": "2026-12-21T23:01:48Z",
    "range": {
     "p10": 2.8,
     "p25": 6.2,
@@ -36822,11 +36823,11 @@
      "points": 0.1
     },
     {
-     "detail": "wind 22 mph",
+     "detail": "wind 21 mph",
      "label": "Weather",
      "pct": -1.9,
      "points": -0.1,
-     "wind_dir_deg": 184
+     "wind_dir_deg": 181
     }
    ],
    "committee": 0.0,
@@ -36917,7 +36918,7 @@
      {
       "factor": "wind",
       "points": -0.12,
-      "value": 21.9
+      "value": 21.3
      },
      {
       "factor": "om_ntd",
@@ -37104,7 +37105,7 @@
    "own_pts": 6.6,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-21T16:32:07Z",
+   "published_at": "2026-12-21T23:01:48Z",
    "range": {
     "p10": 1.2,
     "p25": 3.0,
@@ -38513,14 +38514,14 @@
      "points": -0.3
     },
     {
-     "detail": "wind 22 mph",
+     "detail": "wind 21 mph",
      "label": "Weather",
-     "pct": -8.8,
-     "points": -1.6,
-     "wind_dir_deg": 184
+     "pct": -8.5,
+     "points": -1.5,
+     "wind_dir_deg": 181
     }
    ],
-   "exp_pts": 15.5,
+   "exp_pts": 15.6,
    "first": {
     "exp_pts": 11.1,
     "healthy_pts": 17.9,
@@ -38540,7 +38541,7 @@
     "sleeper_pts": 19.7
    },
    "frozen": false,
-   "healthy_pts": 16.0,
+   "healthy_pts": 16.1,
    "kickoff_utc": "2026-12-22T01:15:00Z",
    "matrix": {
     "factors": [
@@ -38551,8 +38552,8 @@
      },
      {
       "factor": "wind",
-      "points": -1.55,
-      "value": 21.9
+      "points": -1.49,
+      "value": 21.3
      },
      {
       "factor": "total",
@@ -38561,8 +38562,8 @@
      },
      {
       "factor": "calib",
-      "points": -0.79,
-      "value": -0.79
+      "points": -0.78,
+      "value": -0.78
      },
      {
       "factor": "qb_start",
@@ -38622,15 +38623,15 @@
    "opp": "NE",
    "own_fit": "mean_shift",
    "own_model": true,
-   "own_pts": 16.0,
+   "own_pts": 16.1,
    "p_play": 0.971,
    "pos": "QB",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-21T16:32:07Z",
+   "published_at": "2026-12-21T23:01:48Z",
    "range": {
     "p10": 2.7,
     "p25": 8.8,
-    "p50": 15.5,
+    "p50": 15.6,
     "p75": 23.0,
     "p90": 30.6
    },
@@ -50727,7 +50728,7 @@
      {
       "factor": "wind",
       "points": -0.03,
-      "value": 21.9
+      "value": 21.3
      },
      {
       "factor": "om_yrs",
@@ -50833,11 +50834,11 @@
    "own_model": "blend",
    "own_pts": 0.2,
    "p_play": 0.916,
-   "plan_boards": 12,
+   "plan_boards": 1,
    "plan_n": 0,
    "pos": "RB",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-21T16:32:07Z",
+   "published_at": "2026-12-21T23:01:48Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -55055,7 +55056,7 @@
      {
       "factor": "wind",
       "points": -0.03,
-      "value": 21.9
+      "value": 21.3
      },
      {
       "factor": "yac",
@@ -55201,7 +55202,7 @@
    "p_play": 0.916,
    "pos": "RB",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-21T16:32:07Z",
+   "published_at": "2026-12-21T23:01:48Z",
    "range": {
     "p10": 0.4,
     "p25": 3.9,
@@ -56742,11 +56743,11 @@
      "points": 0.2
     },
     {
-     "detail": "wind 22 mph",
+     "detail": "wind 21 mph",
      "label": "Weather",
-     "pct": -9.3,
+     "pct": -8.9,
      "points": -0.5,
-     "wind_dir_deg": 184
+     "wind_dir_deg": 181
     },
     {
      "detail": "QB downgrade \u22126%: T.DeVito in for D.Maye",
@@ -56787,14 +56788,14 @@
       "points": 0.65
      },
      {
-      "factor": "wind",
-      "points": -0.52,
-      "value": 21.9
-     },
-     {
       "factor": "li",
       "points": 0.51,
       "value": -0.56
+     },
+     {
+      "factor": "wind",
+      "points": -0.5,
+      "value": 21.3
      },
      {
       "factor": "om_ret",
@@ -57117,10 +57118,10 @@
    "own_model": "blend",
    "own_pts": 5.3,
    "p_play": 1.0,
-   "plan_boards": 12,
+   "plan_boards": 1,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-21T16:32:07Z",
+   "published_at": "2026-12-21T23:01:48Z",
    "range": {
     "p10": 0.0,
     "p25": 0.7,
@@ -62013,7 +62014,7 @@
      {
       "factor": "wind",
       "points": -0.03,
-      "value": 21.9
+      "value": 21.3
      },
      {
       "factor": "committee",
@@ -62134,7 +62135,7 @@
    "own_pts": 15.3,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-21T16:32:07Z",
+   "published_at": "2026-12-21T23:01:48Z",
    "range": {
     "p10": 7.3,
     "p25": 10.6,
@@ -69074,11 +69075,11 @@
      "points": 0.1
     },
     {
-     "detail": "wind 22 mph",
+     "detail": "wind 21 mph",
      "label": "Weather",
-     "pct": -5.1,
+     "pct": -4.9,
      "points": -0.5,
-     "wind_dir_deg": 184
+     "wind_dir_deg": 181
     }
    ],
    "committee": 0.0,
@@ -69132,8 +69133,8 @@
      },
      {
       "factor": "wind",
-      "points": -0.52,
-      "value": 21.9
+      "points": -0.5,
+      "value": 21.3
      },
      {
       "factor": "ecr_pre_fade",
@@ -69430,7 +69431,7 @@
     ],
     "intercept": 6.49
    },
-   "mean_pts": 10.1,
+   "mean_pts": 10.2,
    "median_raw": 9.27,
    "name": "Josh Downs",
    "opp": "NE",
@@ -69440,13 +69441,13 @@
    "p_play": 0.916,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-21T16:32:07Z",
+   "published_at": "2026-12-21T23:01:48Z",
    "range": {
     "p10": 0.0,
-    "p25": 3.9,
+    "p25": 4.0,
     "p50": 8.9,
-    "p75": 13.3,
-    "p90": 19.1
+    "p75": 13.5,
+    "p90": 19.2
    },
    "recipe": "R3+s",
    "roster": 5,
@@ -73815,11 +73816,11 @@
   "KC": {
    "adjustments": [
     {
-     "detail": "wind 22 mph",
+     "detail": "wind 21 mph",
      "label": "Weather",
-     "pct": 4.2,
+     "pct": 4.0,
      "points": 0.5,
-     "wind_dir_deg": 184
+     "wind_dir_deg": 181
     }
    ],
    "exp_pts": 11.7,
@@ -73863,8 +73864,8 @@
      },
      {
       "factor": "wind",
-      "points": 0.47,
-      "value": 21.9
+      "points": 0.45,
+      "value": 21.3
      },
      {
       "factor": "elim_late",
@@ -73887,7 +73888,7 @@
    "own_pts": 11.7,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-21T16:32:07Z",
+   "published_at": "2026-12-21T23:01:48Z",
    "range": {
     "p10": 2.5,
     "p25": 6.4,
@@ -74176,11 +74177,11 @@
   "NE": {
    "adjustments": [
     {
-     "detail": "wind 22 mph",
+     "detail": "wind 21 mph",
      "label": "Weather",
-     "pct": 7.8,
+     "pct": 7.4,
      "points": 0.5,
-     "wind_dir_deg": 184
+     "wind_dir_deg": 181
     }
    ],
    "exp_pts": 6.5,
@@ -74219,8 +74220,8 @@
      },
      {
       "factor": "wind",
-      "points": 0.47,
-      "value": 21.9
+      "points": 0.45,
+      "value": 21.3
      },
      {
       "factor": "model",
@@ -74240,23 +74241,23 @@
     ],
     "intercept": 7.57
    },
-   "mean_pts": 7.5,
+   "mean_pts": 7.4,
    "name": "Patriots",
    "opp": "KC",
    "own_fit": "mean_shift",
    "own_model": true,
    "own_pts": 6.5,
    "p_play": 1.0,
-   "plan_boards": 12,
+   "plan_boards": 1,
    "plan_n": 0,
    "pos": "DEF",
-   "published_at": "2026-12-21T16:32:07Z",
+   "published_at": "2026-12-21T23:01:48Z",
    "range": {
-    "p10": 0.3,
-    "p25": 3.0,
+    "p10": 0.2,
+    "p25": 2.9,
     "p50": 6.5,
-    "p75": 10.5,
-    "p90": 15.5
+    "p75": 10.3,
+    "p90": 15.3
    },
    "roster": "fa",
    "sleeper_pts": 5.4,
@@ -80062,6 +80063,6 @@
   }
  },
  "season": 2026,
- "updates": 47,
+ "updates": 48,
  "week": 15
 }
