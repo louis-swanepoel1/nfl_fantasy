@@ -44,7 +44,8 @@
   "2026-12-20T16:53:57Z",
   "2026-12-20T20:20:43Z",
   "2026-12-21T00:11:40Z",
-  "2026-12-21T11:46:24Z"
+  "2026-12-21T11:46:24Z",
+  "2026-12-21T13:49:23Z"
  ],
  "decisions": {
   "blocks": [
@@ -153,7 +154,7 @@
   "published_at": "2026-12-18T00:08:55Z",
   "waiver_targets": []
  },
- "last_build": "2026-12-21T11:46:24Z",
+ "last_build": "2026-12-21T13:49:23Z",
  "league": {
   "10213": {
    "adjustments": [
@@ -1400,11 +1401,11 @@
      "points": 0.1
     },
     {
-     "detail": "wind 20 mph",
+     "detail": "wind 21 mph",
      "label": "Weather",
-     "pct": -4.5,
+     "pct": -4.9,
      "points": -0.5,
-     "wind_dir_deg": 184
+     "wind_dir_deg": 186
     }
    ],
    "committee": 0.0,
@@ -1481,8 +1482,8 @@
      },
      {
       "factor": "wind",
-      "points": -0.46,
-      "value": 20.1
+      "points": -0.5,
+      "value": 21.1
      },
      {
       "factor": "om_lead",
@@ -1766,7 +1767,7 @@
    "p_play": 0.916,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-21T11:46:24Z",
+   "published_at": "2026-12-21T13:49:23Z",
    "range": {
     "p10": 0.0,
     "p25": 4.1,
@@ -1779,7 +1780,7 @@
    "sleeper_pts": 10.7,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-21T11:46:24Z",
+   "suggested_at": "2026-12-21T13:49:23Z",
    "team": "KC"
   },
   "10232": {
@@ -15336,14 +15337,14 @@
       "value": 6.43
      },
      {
+      "factor": "wind",
+      "points": -0.03,
+      "value": 21.1
+     },
+     {
       "factor": "om_yrs",
       "points": -0.03,
       "value": 1.0
-     },
-     {
-      "factor": "wind",
-      "points": -0.02,
-      "value": 20.1
      },
      {
       "factor": "qb_up",
@@ -15456,7 +15457,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "RB",
-   "published_at": "2026-12-21T11:46:24Z",
+   "published_at": "2026-12-21T13:49:23Z",
    "range": {
     "p10": 0.3,
     "p25": 1.8,
@@ -28774,6 +28775,11 @@
       "value": 5.99
      },
      {
+      "factor": "wind",
+      "points": -0.03,
+      "value": 21.1
+     },
+     {
       "factor": "committee",
       "points": -0.03,
       "value": 1.0
@@ -28787,11 +28793,6 @@
       "factor": "om_tsh_c",
       "points": 0.03,
       "value": 0.09
-     },
-     {
-      "factor": "wind",
-      "points": -0.02,
-      "value": 20.1
      },
      {
       "factor": "yac",
@@ -28916,7 +28917,7 @@
    "own_pts": 8.1,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-21T11:46:24Z",
+   "published_at": "2026-12-21T13:49:23Z",
    "range": {
     "p10": 3.0,
     "p25": 5.9,
@@ -28929,7 +28930,7 @@
    "sleeper_pts": 7.1,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-21T11:46:24Z",
+   "suggested_at": "2026-12-21T13:49:23Z",
    "team": "KC",
    "trig": 1.0351
   },
@@ -33061,11 +33062,11 @@
   "1466": {
    "adjustments": [
     {
-     "detail": "wind 20 mph",
+     "detail": "wind 21 mph",
      "label": "Weather",
      "pct": -1.1,
      "points": -0.1,
-     "wind_dir_deg": 184
+     "wind_dir_deg": 186
     }
    ],
    "committee": 0.0,
@@ -33185,7 +33186,7 @@
      {
       "factor": "wind",
       "points": -0.11,
-      "value": 20.1
+      "value": 21.1
      },
      {
       "factor": "recent",
@@ -33343,7 +33344,7 @@
    "own_pts": 10.7,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-21T11:46:24Z",
+   "published_at": "2026-12-21T13:49:23Z",
    "range": {
     "p10": 2.8,
     "p25": 6.2,
@@ -33356,7 +33357,7 @@
    "sleeper_pts": 12.2,
    "slot": "TE",
    "suggested": "start",
-   "suggested_at": "2026-12-21T11:46:24Z",
+   "suggested_at": "2026-12-21T13:49:23Z",
    "team": "KC"
   },
   "1479": {
@@ -36820,11 +36821,11 @@
      "points": 0.1
     },
     {
-     "detail": "wind 20 mph",
+     "detail": "wind 21 mph",
      "label": "Weather",
      "pct": -1.8,
      "points": -0.1,
-     "wind_dir_deg": 184
+     "wind_dir_deg": 186
     }
    ],
    "committee": 0.0,
@@ -36915,7 +36916,7 @@
      {
       "factor": "wind",
       "points": -0.11,
-      "value": 20.1
+      "value": 21.1
      },
      {
       "factor": "om_ntd",
@@ -37102,7 +37103,7 @@
    "own_pts": 6.7,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-21T11:46:24Z",
+   "published_at": "2026-12-21T13:49:23Z",
    "range": {
     "p10": 1.2,
     "p25": 3.0,
@@ -37115,7 +37116,7 @@
    "sleeper_pts": 6.5,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-21T11:46:24Z",
+   "suggested_at": "2026-12-21T13:49:23Z",
    "team": "NE",
    "trig": 0.9889
   },
@@ -38511,14 +38512,14 @@
      "points": -0.1
     },
     {
-     "detail": "wind 20 mph",
+     "detail": "wind 21 mph",
      "label": "Weather",
-     "pct": -7.7,
-     "points": -1.4,
-     "wind_dir_deg": 184
+     "pct": -8.2,
+     "points": -1.5,
+     "wind_dir_deg": 186
     }
    ],
-   "exp_pts": 16.1,
+   "exp_pts": 16.0,
    "first": {
     "exp_pts": 11.1,
     "healthy_pts": 17.9,
@@ -38538,7 +38539,7 @@
     "sleeper_pts": 19.7
    },
    "frozen": false,
-   "healthy_pts": 16.6,
+   "healthy_pts": 16.5,
    "kickoff_utc": "2026-12-22T01:15:00Z",
    "matrix": {
     "factors": [
@@ -38549,8 +38550,8 @@
      },
      {
       "factor": "wind",
-      "points": -1.38,
-      "value": 20.1
+      "points": -1.47,
+      "value": 21.1
      },
      {
       "factor": "total",
@@ -38559,8 +38560,8 @@
      },
      {
       "factor": "calib",
-      "points": -0.74,
-      "value": -0.74
+      "points": -0.75,
+      "value": -0.75
      },
      {
       "factor": "qb_start",
@@ -38615,28 +38616,28 @@
     ],
     "intercept": 15.73
    },
-   "mean_pts": 17.3,
+   "mean_pts": 17.2,
    "name": "Patrick Mahomes",
    "opp": "NE",
    "own_fit": "mean_shift",
    "own_model": true,
-   "own_pts": 16.6,
+   "own_pts": 16.5,
    "p_play": 0.971,
    "pos": "QB",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-21T11:46:24Z",
+   "published_at": "2026-12-21T13:49:23Z",
    "range": {
-    "p10": 3.2,
-    "p25": 9.3,
-    "p50": 16.1,
-    "p75": 23.8,
-    "p90": 31.3
+    "p10": 3.1,
+    "p25": 9.2,
+    "p50": 16.0,
+    "p75": 23.7,
+    "p90": 31.1
    },
    "roster": 4,
    "sleeper_pts": 18.0,
    "slot": "QB",
    "suggested": "start",
-   "suggested_at": "2026-12-21T11:46:24Z",
+   "suggested_at": "2026-12-21T13:49:23Z",
    "team": "KC"
   },
   "4144": {
@@ -50723,14 +50724,14 @@
       "value": 0.0
      },
      {
+      "factor": "wind",
+      "points": -0.03,
+      "value": 21.1
+     },
+     {
       "factor": "om_yrs",
       "points": 0.03,
       "value": 6.0
-     },
-     {
-      "factor": "wind",
-      "points": -0.02,
-      "value": 20.1
      },
      {
       "factor": "qb_up",
@@ -50835,7 +50836,7 @@
    "plan_n": 0,
    "pos": "RB",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-21T11:46:24Z",
+   "published_at": "2026-12-21T13:49:23Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -55051,6 +55052,11 @@
       "value": 0.75
      },
      {
+      "factor": "wind",
+      "points": -0.03,
+      "value": 21.1
+     },
+     {
       "factor": "yac",
       "points": -0.03,
       "value": 2.56
@@ -55063,11 +55069,6 @@
      {
       "factor": "ecr_ros_inv",
       "points": -0.03
-     },
-     {
-      "factor": "wind",
-      "points": -0.02,
-      "value": 20.1
      },
      {
       "factor": "om_yrs",
@@ -55190,7 +55191,7 @@
     "intercept": 7.49
    },
    "mean_pts": 9.7,
-   "median_raw": 7.77,
+   "median_raw": 7.76,
    "name": "Rhamondre Stevenson",
    "opp": "KC",
    "own_fit": "median",
@@ -55199,7 +55200,7 @@
    "p_play": 0.916,
    "pos": "RB",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-21T11:46:24Z",
+   "published_at": "2026-12-21T13:49:23Z",
    "range": {
     "p10": 0.4,
     "p25": 4.1,
@@ -55212,7 +55213,7 @@
    "sleeper_pts": 13.8,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-21T11:46:24Z",
+   "suggested_at": "2026-12-21T13:49:23Z",
    "team": "NE",
    "trig": 1.0167
   },
@@ -56736,20 +56737,20 @@
     {
      "detail": "+0.2 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 3.3,
+     "pct": 3.4,
      "points": 0.2
     },
     {
-     "detail": "wind 20 mph",
+     "detail": "wind 21 mph",
      "label": "Weather",
-     "pct": -8.2,
+     "pct": -8.9,
      "points": -0.5,
-     "wind_dir_deg": 184
+     "wind_dir_deg": 186
     },
     {
      "detail": "QB downgrade \u22126%: T.DeVito in for D.Maye",
      "label": "QB change",
-     "pct": -6.0,
+     "pct": -6.1,
      "points": -0.3
     }
    ],
@@ -56785,14 +56786,14 @@
       "points": 0.65
      },
      {
+      "factor": "wind",
+      "points": -0.5,
+      "value": 21.1
+     },
+     {
       "factor": "li",
       "points": 0.48,
       "value": -0.52
-     },
-     {
-      "factor": "wind",
-      "points": -0.46,
-      "value": 20.1
      },
      {
       "factor": "om_ret",
@@ -57118,7 +57119,7 @@
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-21T11:46:24Z",
+   "published_at": "2026-12-21T13:49:23Z",
    "range": {
     "p10": 0.0,
     "p25": 0.8,
@@ -62009,14 +62010,14 @@
       "value": 5.99
      },
      {
+      "factor": "wind",
+      "points": -0.03,
+      "value": 21.1
+     },
+     {
       "factor": "committee",
       "points": -0.03,
       "value": 1.0
-     },
-     {
-      "factor": "wind",
-      "points": -0.02,
-      "value": 20.1
      },
      {
       "factor": "qb_up",
@@ -62132,7 +62133,7 @@
    "own_pts": 15.5,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-21T11:46:24Z",
+   "published_at": "2026-12-21T13:49:23Z",
    "range": {
     "p10": 7.3,
     "p25": 10.8,
@@ -62145,7 +62146,7 @@
    "sleeper_pts": 22.7,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-21T11:46:24Z",
+   "suggested_at": "2026-12-21T13:49:23Z",
    "team": "KC",
    "trig": 0.9899
   },
@@ -69072,11 +69073,11 @@
      "points": 0.1
     },
     {
-     "detail": "wind 20 mph",
+     "detail": "wind 21 mph",
      "label": "Weather",
-     "pct": -4.5,
+     "pct": -4.9,
      "points": -0.5,
-     "wind_dir_deg": 184
+     "wind_dir_deg": 186
     }
    ],
    "committee": 0.0,
@@ -69129,13 +69130,13 @@
       "value": 6.04
      },
      {
-      "factor": "ecr_pre_fade",
-      "points": -0.49
+      "factor": "wind",
+      "points": -0.5,
+      "value": 21.1
      },
      {
-      "factor": "wind",
-      "points": -0.46,
-      "value": 20.1
+      "factor": "ecr_pre_fade",
+      "points": -0.49
      },
      {
       "factor": "ecr_pre_l",
@@ -69429,7 +69430,7 @@
     "intercept": 6.49
    },
    "mean_pts": 10.2,
-   "median_raw": 9.28,
+   "median_raw": 9.27,
    "name": "Josh Downs",
    "opp": "NE",
    "own_fit": "median",
@@ -69438,7 +69439,7 @@
    "p_play": 0.916,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-21T11:46:24Z",
+   "published_at": "2026-12-21T13:49:23Z",
    "range": {
     "p10": 0.0,
     "p25": 4.0,
@@ -69451,7 +69452,7 @@
    "sleeper_pts": 9.8,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-21T11:46:24Z",
+   "suggested_at": "2026-12-21T13:49:23Z",
    "team": "KC",
    "trig": 1.002
   },
@@ -73813,11 +73814,11 @@
   "KC": {
    "adjustments": [
     {
-     "detail": "wind 20 mph",
+     "detail": "wind 21 mph",
      "label": "Weather",
-     "pct": 3.8,
-     "points": 0.4,
-     "wind_dir_deg": 184
+     "pct": 4.1,
+     "points": 0.5,
+     "wind_dir_deg": 186
     }
    ],
    "exp_pts": 11.4,
@@ -73861,8 +73862,8 @@
      },
      {
       "factor": "wind",
-      "points": 0.42,
-      "value": 20.1
+      "points": 0.45,
+      "value": 21.1
      },
      {
       "factor": "elim_late",
@@ -73885,7 +73886,7 @@
    "own_pts": 11.4,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-21T11:46:24Z",
+   "published_at": "2026-12-21T13:49:23Z",
    "range": {
     "p10": 2.5,
     "p25": 6.2,
@@ -73897,7 +73898,7 @@
    "sleeper_pts": 14.6,
    "slot": "DEF",
    "suggested": "start",
-   "suggested_at": "2026-12-21T11:46:24Z",
+   "suggested_at": "2026-12-21T13:49:23Z",
    "team": "KC"
   },
   "LAC": {
@@ -74174,14 +74175,14 @@
   "NE": {
    "adjustments": [
     {
-     "detail": "wind 20 mph",
+     "detail": "wind 21 mph",
      "label": "Weather",
-     "pct": 7.4,
-     "points": 0.4,
-     "wind_dir_deg": 184
+     "pct": 7.9,
+     "points": 0.5,
+     "wind_dir_deg": 186
     }
    ],
-   "exp_pts": 6.1,
+   "exp_pts": 6.2,
    "first": {
     "exp_pts": 5.4,
     "healthy_pts": 5.4,
@@ -74201,14 +74202,14 @@
     "sleeper_pts": 5.5
    },
    "frozen": false,
-   "healthy_pts": 6.1,
+   "healthy_pts": 6.2,
    "kickoff_utc": "2026-12-22T01:15:00Z",
    "matrix": {
     "factors": [
      {
       "factor": "calib",
-      "points": -1.01,
-      "value": -1.01
+      "points": -1.0,
+      "value": -1.0
      },
      {
       "factor": "opp_implied",
@@ -74217,8 +74218,8 @@
      },
      {
       "factor": "wind",
-      "points": 0.42,
-      "value": 20.1
+      "points": 0.45,
+      "value": 21.1
      },
      {
       "factor": "model",
@@ -74238,23 +74239,23 @@
     ],
     "intercept": 7.57
    },
-   "mean_pts": 7.1,
+   "mean_pts": 7.2,
    "name": "Patriots",
    "opp": "KC",
    "own_fit": "mean_shift",
    "own_model": true,
-   "own_pts": 6.1,
+   "own_pts": 6.2,
    "p_play": 1.0,
    "plan_boards": 12,
    "plan_n": 0,
    "pos": "DEF",
-   "published_at": "2026-12-21T11:46:24Z",
+   "published_at": "2026-12-21T13:49:23Z",
    "range": {
     "p10": 0.1,
-    "p25": 2.7,
-    "p50": 6.1,
-    "p75": 9.9,
-    "p90": 14.9
+    "p25": 2.8,
+    "p50": 6.2,
+    "p75": 10.0,
+    "p90": 15.0
    },
    "roster": "fa",
    "sleeper_pts": 5.4,
@@ -80060,6 +80061,6 @@
   }
  },
  "season": 2026,
- "updates": 45,
+ "updates": 46,
  "week": 15
 }
