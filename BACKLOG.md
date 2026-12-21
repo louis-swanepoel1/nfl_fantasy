@@ -126,6 +126,8 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 ## 3. Research queue (run weekly)
 
 ### Bryant's keeper chance (owner, 21 Dec 2026)
+- **Found:** a unit bug (the prospect model fed games ÷ 17, fitted on the raw count: about −1.2 points a game played for every young WR/TE); fixed with a test. After it and Week 15 he is about 8% (dynasty rank, missed games, low early share weigh more than his recent targets).
+- **Owner** (card, 21 Dec): "Ship the bug fix (Recommended), Count games to date fairly, Test recent role (Fable)". Building: games scaled to a full season midseason (Opus), then review and PR; the recent-role test (Fable) starts when an agent slot frees.
 - **Owner:** "Is bryant wr1 and a keeper option?" then "It shows 3% worth it for Bryant. That's a mistake. The data must be out of date"
 - **Facts:** Week 15 9 targets (team high), 21.4 points; 25+ targets over his last four. Undrafted here, so he keeps at round 7; never kept. Season 13.3 a game over 10 games, 17.0 over his last 5; dynasty WR53 (18 Dec).
 - **Doing:** an Opus agent reproduces his keeper row (inputs, dates, projection, SD, pick value), finds what drives 3% (stale input, a bug, or the model's honest view), fixes a clear bug generally with a test, else brings the decision back.
