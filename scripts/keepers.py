@@ -510,6 +510,7 @@ PROSPECT_LABEL = {"ppg": "points a game", "games": "games played (on a full seas
                   "trend": "last 4 games vs his season (role trend)",
                   "osh_s": "opportunity share (targets + carries of the team's), season",
                   "osh_l4": "opportunity share, last 4 games",
+                  "osh_l6": "opportunity share, last 6 games",
                   "dyn_l": "dynasty rank within position (log)", "dyn_na": "not in the dynasty ranks",
                   "vac": "team targets vacated by next season", "comp": "same-position rookies drafted (top 100)",
                   "moved": "changed teams"}
@@ -520,8 +521,29 @@ DYN_MAX_AGE = 45          # days a dynasty scrape stays usable
 ROOKIE_COMP_PICK = 100    # drafted competition: picks up to here, weighted exp(-pick / 64)
 
 
-def prospect_feature_list(pos: str) -> list[str]:
-    return PROSPECT_FEATURES + PROSPECT_EXTRA.get(pos, [])
+# Last-6 opportunity share in place of the last-4 share (owner, 21 Dec 2026: "Start this now";
+# reports/research_keeper_last6.md: sound path, pooled z 1.25, 5 of 5 seasons won or tied; WR alone level).
+# Off: () serves today's model exactly. A position named here reads the "prospect_l6" fit in
+# data/keepers_params.json (keepers_fit.py prospect_l6); with no such fit it keeps today's.
+KEEPER_L6_POS: tuple = ()
+L6_OK_POS = ("WR", "TE")          # the positions the form was tested at
+L6_KEY = "prospect_l6"
+
+
+def prospect_feature_list(pos: str, l6: bool | None = None) -> list[str]:
+    """The model's inputs at a position. l6: last-6 share in place of last-4 (None: the switch)."""
+    l6 = (pos in KEEPER_L6_POS) if l6 is None else l6
+    base = [("osh_l6" if k == "osh_l4" else k) for k in PROSPECT_FEATURES] if l6 else PROSPECT_FEATURES
+    return base + PROSPECT_EXTRA.get(pos, [])
+
+
+def prospect_model(pos: str, params: dict) -> dict | None:
+    """The fit that serves a position: the last-6 fit where the switch is on and the fit exists."""
+    if pos in KEEPER_L6_POS:
+        m = (params.get(L6_KEY) or {}).get(pos)
+        if isinstance(m, dict) and "osh_l6" in (m.get("coef") or {}):
+            return m
+    return (params.get("prospect") or {}).get(pos)
 
 
 def season_games(games: int, team_games: int | None = None) -> float:
@@ -542,7 +564,7 @@ def season_games(games: int, team_games: int | None = None) -> float:
 def prospect_features(ppg: float, games: int, last4: float | None, ovr: int | None, rookie: bool,
                       team_off: float | None, usage: dict | None = None, extra: dict | None = None,
                       team_games: int | None = None) -> dict:
-    """usage: opportunity_share's {"osh_s", "osh_l4"} (0 when unknown, as in training). extra: the
+    """usage: opportunity_share's {"osh_s", "osh_l4", "osh_l6"} (0 when unknown, as in training). extra: the
     PROSPECT_EXTRA inputs (dynasty_features, offseason_inputs); None or missing reads the fill.
     team_games: his team's games with published stats this season (season_games); None reads the raw count."""
     u = usage or {}
@@ -550,6 +572,7 @@ def prospect_features(ppg: float, games: int, last4: float | None, ovr: int | No
             "capital": math.log(ovr if ovr and ovr > 0 else UNDRAFTED_PICK), "rookie": 1.0 if rookie else 0.0,
             "team_off": team_off or 0.0, "trend": (last4 - ppg) if (last4 is not None and games >= 5) else 0.0,
             "osh_s": float(u.get("osh_s") or 0.0), "osh_l4": float(u.get("osh_l4") or 0.0),
+            "osh_l6": float(u.get("osh_l6") or 0.0),
             **{k: v for k, v in (extra or {}).items() if v is not None}}
 
 
@@ -663,7 +686,7 @@ def rookie_competition(rows, season: int) -> dict:
 
 def opportunity_share(hist, gsis: str | None, season: int) -> dict:
     """His targets + carries over his team's RB/WR/TE targets + RB carries in his games of `season`,
-    and over his last 4 of them (own_model.History; nflverse weekly stats). Zeros without games."""
+    and over his last 4 and last 6 of them (own_model.History; nflverse weekly stats). Zeros without games."""
     games = [(k, g) for k, g in (hist.games.get(gsis or "") or []) if k[0] == season]
 
     def share(rows):
@@ -672,15 +695,15 @@ def opportunity_share(hist, gsis: str | None, season: int) -> dict:
                  + (hist.team_week.get((g["team"], k[0], k[1])) or {}).get("rb_car", 0.0) for k, g in rows)
         return me / tm if tm else 0.0
     if not games:
-        return {"osh_s": 0.0, "osh_l4": 0.0}
-    return {"osh_s": share(games), "osh_l4": share(games[-4:])}
+        return {"osh_s": 0.0, "osh_l4": 0.0, "osh_l6": 0.0}
+    return {"osh_s": share(games), "osh_l4": share(games[-4:]), "osh_l6": share(games[-6:])}
 
 
 def prospect_project(pos: str, feats: dict, params: dict | None = None) -> tuple[float, float] | None:
     """Next season's Weeks 1-14 points for a young player from the prospect model, or None
     where it isn't adopted for his position."""
     params = params if params is not None else load_params()
-    m = (params.get("prospect") or {}).get(pos)
+    m = prospect_model(pos, params)
     if not m or not isinstance(m, dict) or "coef" not in m:
         return None
     c, fill = m["coef"], m.get("fill") or {}

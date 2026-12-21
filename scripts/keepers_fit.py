@@ -490,7 +490,8 @@ def prospect_rows(tables: dict, players: dict, draft: dict, tppg: dict, usage=No
     return out
 
 
-def fit_prospect(rows: list[dict], target_before: int) -> dict:
+def fit_prospect(rows: list[dict], target_before: int, l6: bool | None = None) -> dict:
+    """l6: fit with the last-6 share in place of the last-4 (None: keepers.KEEPER_L6_POS decides)."""
     out = {}
     for pos in K.PROSPECT_POS:
         rs = [r for r in rows if r["pos"] == pos and r["target"] < target_before]
@@ -501,7 +502,7 @@ def fit_prospect(rows: list[dict], target_before: int) -> dict:
         for r in rs:
             cnt[r["target"]] += 1
         w = np.array([K.season_share(r["target"], latest + 1) / cnt[r["target"]] for r in rs])
-        feats = K.prospect_feature_list(pos)
+        feats = K.prospect_feature_list(pos, l6)
         # an extra input unknown for a row (no dynasty scrape, no next-season roster) reads the weighted
         # mean of the known ones, stored as `fill`: the live model reads the same when it lacks one
         fill = {}
@@ -649,6 +650,13 @@ def prospect_extra_inputs(hist, ids: dict):
     return extra
 
 
+def fit_l6(prows: list[dict], target_before: int, served) -> dict:
+    """The last-6 fits kept behind keepers.KEEPER_L6_POS: only positions the form was tested at and
+    where the prospect model serves; today's "prospect" fits are not touched."""
+    m = fit_prospect(prows, target_before, l6=True)
+    return {pos: m[pos] for pos in K.L6_OK_POS if pos in m and pos in served}
+
+
 def prospect_main():
     """python scripts/keepers_fit.py prospect: fits and tests the prospect model and adds it
     to data/keepers_params.json (key "prospect", only the positions where it won), plus a
@@ -685,6 +693,7 @@ def prospect_main():
     params["prospect"] = {**won, "_meta": {"built": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                                            "rows": len(prows), "held_out": held, "features": K.PROSPECT_FEATURES,
                                            "extra": K.PROSPECT_EXTRA}}
+    params[K.L6_KEY] = fit_l6(prows, 2026, won)
     K.PARAMS_PATH.write_text(json.dumps(params, separators=(",", ":")))
     L = ["# Keepers: prospects (rookies and second-year players)\n",
          f"Built by `python scripts/keepers_fit.py prospect` ({time.strftime('%Y-%m-%d', time.gmtime())}). "

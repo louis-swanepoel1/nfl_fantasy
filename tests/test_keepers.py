@@ -405,8 +405,8 @@ class Block(unittest.TestCase):
         u = K.opportunity_share(h, "me", 2026)
         self.assertAlmostEqual(u["osh_s"], 40 / 160)            # 40 of the team's 80 targets + 80 RB carries
         self.assertAlmostEqual(u["osh_l4"], 32 / 80)            # his last 4: 32 of 80
-        self.assertEqual(K.opportunity_share(h, "nobody", 2026), {"osh_s": 0.0, "osh_l4": 0.0})
-        self.assertEqual(K.opportunity_share(h, "me", 2025), {"osh_s": 0.0, "osh_l4": 0.0})   # no games that season
+        self.assertEqual(K.opportunity_share(h, "nobody", 2026), {"osh_s": 0.0, "osh_l4": 0.0, "osh_l6": 0.0})
+        self.assertEqual(K.opportunity_share(h, "me", 2025), {"osh_s": 0.0, "osh_l4": 0.0, "osh_l6": 0.0})   # no games that season
         # A bigger role raises the projection when the fitted model weighs it; old params without the
         # osh coefficients still work (they read 0).
         coef = {"intercept": 30.0, "ppg": 3.0, "games": 1.0, "capital": -6.0, "rookie": -0.7, "team_off": 1.0,
@@ -1110,6 +1110,88 @@ class Stash(unittest.TestCase):
     def test_headline(self):
         self.assertEqual(K.stash_line(7, 0.123), "7th-round keeper: 12% worth it")
         self.assertEqual(K.stash_line(3, 0.004), "3rd-round keeper: under 1% worth it")
+
+
+class Last6Switch(unittest.TestCase):
+    """Last-6 opportunity share in place of last-4 (reports/research_keeper_last6.md): wired, switched off."""
+    COEF = {"intercept": 30.0, "ppg": 3.0, "games": 1.0, "capital": -6.0, "rookie": 0.0, "team_off": 1.0,
+            "trend": 0.0, "osh_s": 150.0}
+    FEATS = {"ppg": 8.0, "games": 12.0, "capital": 4.0, "rookie": 1.0, "team_off": 0.0, "trend": 0.0,
+             "osh_s": 0.10, "osh_l4": 0.20, "osh_l6": 0.12}
+
+    def params(self, l6=True):
+        P = {"prospect": {p: {"coef": {**self.COEF, "osh_l4": 170.0}, "sd": 40.0, "n": 400} for p in ("RB", "WR", "TE")}}
+        if l6:
+            P[K.L6_KEY] = {p: {"coef": {**self.COEF, "osh_l6": 180.0}, "sd": 41.0, "n": 400} for p in ("WR", "TE")}
+        return P
+
+    def on(self, pos=("WR", "TE")):
+        old = K.KEEPER_L6_POS
+        K.KEEPER_L6_POS = pos
+        self.addCleanup(setattr, K, "KEEPER_L6_POS", old)
+
+    def test_off_by_default_serves_todays_model(self):
+        self.assertEqual(K.KEEPER_L6_POS, ())                   # a switch changes only on the owner's word
+        base = 30.0 + 24.0 + 12.0 - 24.0 + 15.0
+        for pos in ("WR", "TE", "RB"):
+            self.assertIn("osh_l4", K.prospect_feature_list(pos))
+            self.assertNotIn("osh_l6", K.prospect_feature_list(pos))
+            p, sd = K.prospect_project(pos, self.FEATS, self.params())
+            self.assertAlmostEqual(p, base + 170.0 * 0.20)      # the last-4 share, the last-6 fit ignored
+            self.assertEqual(sd, 40.0)
+
+    def test_on_reads_the_last6_fit_at_named_positions_only(self):
+        self.on(("WR",))
+        base = 30.0 + 24.0 + 12.0 - 24.0 + 15.0
+        p, sd = K.prospect_project("WR", self.FEATS, self.params())
+        self.assertAlmostEqual(p, base + 180.0 * 0.12)
+        self.assertEqual(sd, 41.0)
+        self.assertEqual(K.prospect_project("WR", {**self.FEATS, "osh_l4": 0.9}, self.params())[0], p)   # last 4 unread
+        self.assertAlmostEqual(K.prospect_project("TE", self.FEATS, self.params())[0], base + 170.0 * 0.20)
+        self.assertIn("osh_l6", K.prospect_feature_list("WR"))
+        self.assertNotIn("osh_l4", K.prospect_feature_list("WR"))
+        self.assertIn("osh_l4", K.prospect_feature_list("TE"))
+        self.assertEqual(K.prospect_feature_list("TE", l6=True).count("osh_l6"), 1)
+
+    def test_on_without_a_last6_fit_keeps_todays(self):
+        self.on()
+        base = 30.0 + 24.0 + 12.0 - 24.0 + 15.0
+        self.assertAlmostEqual(K.prospect_project("WR", self.FEATS, self.params(l6=False))[0], base + 170.0 * 0.20)
+        P = self.params()
+        P[K.L6_KEY]["WR"] = {"coef": {**self.COEF, "osh_l4": 170.0}, "sd": 1.0, "n": 1}      # not a last-6 fit
+        self.assertAlmostEqual(K.prospect_project("WR", self.FEATS, P)[0], base + 170.0 * 0.20)
+        self.on(("RB", "WR"))                                   # RB has no last-6 fit: today's
+        self.assertAlmostEqual(K.prospect_project("RB", self.FEATS, self.params())[0], base + 170.0 * 0.20)
+
+    def test_last6_share_and_feature(self):
+        import own_model as OM
+
+        def st(g, pos, w, tgt=0, car=0):
+            return {"player_id": g, "position": pos, "season": "2026", "week": str(w), "season_type": "REG",
+                    "team": "T0", "carries": str(car), "targets": str(tgt), "fantasy_points_ppr": str(tgt)}
+        pw = [st("me", "WR", w, 2 if w <= 4 else 8) for w in range(1, 9)] + \
+             [st("mate", "WR", w, 8 if w <= 4 else 2) for w in range(1, 9)] + [st("rb", "RB", w, 0, 10) for w in range(1, 9)]
+        h = OM.History({2026: pw}, [{"season": "2026", "week": str(w), "game_type": "REG", "home_team": "T0",
+                                     "away_team": "T1"} for w in range(1, 10)])
+        u = K.opportunity_share(h, "me", 2026)
+        self.assertAlmostEqual(u["osh_l6"], 36 / 120)           # weeks 3-8: 2, 2, 8, 8, 8, 8 of 20 a week
+        self.assertAlmostEqual(u["osh_l4"], 32 / 80)
+        f = K.prospect_features(8.0, 8, 9.0, 177, True, 0.0, u)
+        self.assertAlmostEqual(f["osh_l6"], 0.3)
+        self.assertEqual(K.prospect_features(8.0, 8, 9.0, 177, True, 0.0)["osh_l6"], 0.0)
+
+    def test_served_params_hold_both_fits(self):
+        P = K.load_params()
+        for pos in K.L6_OK_POS:
+            if pos not in (P.get("prospect") or {}):
+                continue
+            self.assertIn("osh_l4", P["prospect"][pos]["coef"])
+            self.assertNotIn("osh_l6", P["prospect"][pos]["coef"])
+            c = P[K.L6_KEY][pos]["coef"]
+            self.assertIn("osh_l6", c)
+            self.assertNotIn("osh_l4", c)
+            self.assertEqual(set(c) - {"osh_l6"}, set(P["prospect"][pos]["coef"]) - {"osh_l4"})
+        self.assertFalse(set(P.get(K.L6_KEY) or {}) - set(K.L6_OK_POS))
 
 
 if __name__ == "__main__":

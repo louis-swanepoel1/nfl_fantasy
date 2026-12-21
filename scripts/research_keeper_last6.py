@@ -120,11 +120,31 @@ def live(D, rows, full, params):
     return out
 
 
+def wire():
+    """Adds the last-6 fits to data/keepers_params.json (key keepers.L6_KEY) and nothing else: the fit the
+    live recipe would make (target seasons before 2026), checked to reproduce today's served coefficients."""
+    D = RR.load()
+    rows, _ = RR.build_rows(D)
+    params = json.loads(K.PARAMS_PATH.read_text())
+    live = params["prospect"]
+    today = KF.fit_prospect(rows, 2026, l6=False)
+    for pos in POS:
+        worst = max(abs(today[pos]["coef"][k] - v) for k, v in live[pos]["coef"].items())
+        assert worst < 1e-3, (pos, worst, "these rows do not reproduce the served fit; nothing written")
+    before = json.dumps({k: v for k, v in params.items() if k != K.L6_KEY}, sort_keys=True)
+    params[K.L6_KEY] = KF.fit_l6(rows, 2026, live)
+    assert before == json.dumps({k: v for k, v in params.items() if k != K.L6_KEY}, sort_keys=True)
+    K.PARAMS_PATH.write_text(json.dumps(params, separators=(",", ":")))
+    print(json.dumps(params[K.L6_KEY], indent=1))
+
+
 def main():
     reg = register()
     if sys.argv[1:] == ["register"]:
         print(P.registry_table(REG))
         return
+    if sys.argv[1:] == ["wire"]:
+        return wire()
     params = K.load_params()
     D = RR.load()
     res = {"variants": {}}
