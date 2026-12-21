@@ -530,7 +530,10 @@ def season_games(games: int, team_games: int | None = None) -> float:
     the coefficients are per game of a full season: a count, not a share (keeper diagnosis, 21 Dec 2026).
     Midseason the count is only games so far, so it is scaled to a full season by his team's games with
     published stats: min(17, 17 x games / team_games) (owner, 21 Dec 2026: "Count games to date fairly");
-    9 of 14 team games reads 10.9. Season over (17 team games) or team games unknown: the raw count."""
+    9 of 14 team games reads 10.9. 17 team games or team games unknown: the raw count. After the season the
+    build serves Week 18 and reads Weeks 1-17 (16 team games), so the count is scaled by 17/16: training's
+    full season runs to Week 18 (17 games), which the live season points never read (review, 21 Dec 2026).
+    Training's pre-2021 rows are 16-game seasons; live always scales to 17 (a small, accepted difference)."""
     if team_games and 0 < team_games < 17:
         return min(17.0, 17.0 * games / team_games)
     return float(min(games, 17))
