@@ -1628,7 +1628,7 @@ function matchupHero(m, team, week, b) {
       <div class="ring" role="img" aria-label="${res || nowS}"><svg viewBox="0 0 76 76" aria-hidden="true"><circle class="bg" cx="38" cy="38" r="30"/></svg><b>${res ? { won: "W", lost: "L", tied: "T" }[res] : "–"}</b></div>
       <div style="min-width:0"><div class="eyebrow">Week ${esc(week ?? "")} vs ${esc(m.opponent || "Opponent")}</div>
         <h2 class="score">${head}${sc}</h2>
-        ${bracketLine(bracketNow(b))}${line}<div class="meta">${nowS === "settled" ? "Every starter on both sides has played" + (res ? "" : "; the score is in Sleeper") : "The final score is in Sleeper"}</div></div></section>`;
+        ${bracketLine(bracketNow(b))}${line}${nowS === "settled" ? `<div class="meta">Every starter on both sides has played${res ? "" : "; the score is in Sleeper"}</div>` : res ? "" : `<div class="meta">The final score is in Sleeper</div>`}</div></section>`;
   }
   // The axis runs from just under the lower floor to just over the higher ceiling: no empty stretch on the left.
   const hiV = Math.max(m.my_p90 || 0, m.their_p90 || 0), loV = Math.min(isNum(m.my_p10) ? m.my_p10 : hiV, isNum(m.their_p10) ? m.their_p10 : hiV);
