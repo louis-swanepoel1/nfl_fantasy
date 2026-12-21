@@ -125,6 +125,11 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Bryant's keeper chance (owner, 21 Dec 2026)
+- **Owner:** "Is bryant wr1 and a keeper option?" then "It shows 3% worth it for Bryant. That's a mistake. The data must be out of date"
+- **Facts:** Week 15 9 targets (team high), 21.4 points; 25+ targets over his last four. Undrafted here, so he keeps at round 7; never kept. Season 13.3 a game over 10 games, 17.0 over his last 5; dynasty WR53 (18 Dec).
+- **Doing:** an Opus agent reproduces his keeper row (inputs, dates, projection, SD, pick value), finds what drives 3% (stale input, a bug, or the model's honest view), fixes a clear bug generally with a test, else brings the decision back.
+
 ### Smith over Bryant (owner, 19 Dec 2026)
 - **Owner:** "Smith this week is surely not ranked higher than bryant by experts? I am wondering why we are? Last week was horrible and milton is not that good"
 - **What we do today:** Friday's weekly ranks (18 Dec) have Smith WR27 and Bryant WR28 (Sleeper 13.0 v 12.1). Ours: Smith 10.8 (92% to play, 11.8 healthy), Bryant 9.7. The gap is volume: Smith about 10.9 expected targets with Cooper out (PHI implied 14, the QB's quality already in), Bryant about 5.4 on DEN's 26. Bryant's 24.7 over his last two counts, damped (points barely persist). A 1-point gap picks right about 56%: a close call.
