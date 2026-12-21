@@ -125,6 +125,13 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Keeper prospects: does a late rise in role count more? (owner, 21 Dec 2026)
+- **Owner, on Pat Bryant:** "It shows 3% worth it for Bryant. That's a mistake. The data must be out of date". Card choices the same day: "Ship the bug fix (Recommended), Count games to date fairly, Test recent role (Fable)". Earlier: "Is bryant wr1 and a keeper option?", "I believe bryant is the new wr1 in denver. Agree? Or is the data inconclusive?"
+- **Today:** the young WR/TE prospect model reads the season and last-4 opportunity share (last 4 already weighs more), a last-4 points trend (about zero weight), and at WR the dynasty rank. After the two games-played fixes (PR 119) Bryant reads 8.5%.
+- **Tested (21 Dec, `claude/keeper-recent-role`, `reports/research_keeper_recent_role.md`, `scripts/research_keeper_recent_role.py`):** registered primary `rise6` (last-6 share minus share before, on a 1.25x+ rise, 9+ games) held out 2022–26: pooled −3.7% (z −1.59), triggered rows z −1.44, 2 of 5 seasons. **Not adopted, nothing wired.** Nine diagnostics reported; every triggered form is level or worse. With it on Bryant would read 9.8% (11.6% refitted with 2026), still no possible keeper: his low number is his share level (9.8% season, 11.6% last 6), dynasty rank WR50–57 and 10 of 14 games.
+- **Found:** triggered young WR/TE the model rates under 10% were worth their round 16% of the time vs 3% said (about 19 players, 2022–26): a hypothesis, too few to act on.
+- [ ] Next to register, one each, after the 2026 season completes: (1) last-6 share in place of last-4 (`l6_for_l4`: z 1.25, Brier z 1.9, 5/5 won or tied as a diagnostic); (2) a `p_worth` calibration form for triggered low rows, judged on Brier.
+
 ### Build when the ranks land (owner, 19 Dec 2026)
 "When do the expert ranks normally get included? Time the build for then." Today: DynastyProcess scrapes the FantasyPros ranks on Fridays; our builds first saw the Dec scrapes Fri 14:29 (4 Dec), Sat 08:22 (11 Dec: Friday's 16:10 and 22:10 builds missed it, the build reuses a cached ranks file up to 12 hours) and Fri 11:16 UTC (18 Dec), and RB/WR use a weekly rank only when at most 3 days old. Done (`ci_gate.decide_ranks`, `RANKS_CRONS`): gated crons every 30 minutes Fri 09:20–15:50 and Sat 05:20–08:50 UTC, Sep–Jan, a full build (FAST_BUILD=0) once the file's newest scrape_date is newer than the ledger's newest recorded scrape and no build since it landed is still running; the build drops the cached ranks file first; at most 2 finished builds per scrape, anything unreadable skips. Check: the 25 Dec scrape's ledger `first_seen` lands Friday before 16:00 UTC.
 
