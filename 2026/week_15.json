@@ -43,7 +43,8 @@
   "2026-12-20T10:06:20Z",
   "2026-12-20T16:53:57Z",
   "2026-12-20T20:20:43Z",
-  "2026-12-21T00:11:40Z"
+  "2026-12-21T00:11:40Z",
+  "2026-12-21T11:46:24Z"
  ],
  "decisions": {
   "blocks": [
@@ -152,7 +153,7 @@
   "published_at": "2026-12-18T00:08:55Z",
   "waiver_targets": []
  },
- "last_build": "2026-12-21T00:11:40Z",
+ "last_build": "2026-12-21T11:46:24Z",
  "league": {
   "10213": {
    "adjustments": [
@@ -1403,7 +1404,7 @@
      "label": "Weather",
      "pct": -4.5,
      "points": -0.5,
-     "wind_dir_deg": 186
+     "wind_dir_deg": 184
     }
    ],
    "committee": 0.0,
@@ -1460,13 +1461,13 @@
       "value": 11.84
      },
      {
-      "factor": "om_b_kalo_ad",
-      "points": -0.64,
+      "factor": "om_b_kalo",
+      "points": 0.63,
       "value": 5.78
      },
      {
-      "factor": "om_b_kalo",
-      "points": 0.63,
+      "factor": "om_b_kalo_ad",
+      "points": -0.63,
       "value": 5.78
      },
      {
@@ -1481,7 +1482,7 @@
      {
       "factor": "wind",
       "points": -0.46,
-      "value": 20.2
+      "value": 20.1
      },
      {
       "factor": "om_lead",
@@ -1519,7 +1520,7 @@
      },
      {
       "factor": "om_g",
-      "points": 0.14,
+      "points": 0.13,
       "value": 10.0
      },
      {
@@ -1765,7 +1766,7 @@
    "p_play": 0.916,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-21T00:11:40Z",
+   "published_at": "2026-12-21T11:46:24Z",
    "range": {
     "p10": 0.0,
     "p25": 4.1,
@@ -1778,7 +1779,7 @@
    "sleeper_pts": 10.7,
    "slot": "WR",
    "suggested": "start",
-   "suggested_at": "2026-12-20T10:06:20Z",
+   "suggested_at": "2026-12-21T11:46:24Z",
    "team": "KC"
   },
   "10232": {
@@ -2528,7 +2529,7 @@
     "roster": 7,
     "sleeper_pts": 11.2
    },
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 8.9,
    "kickoff_utc": "2026-12-21T01:20:00Z",
    "lean": 0.0,
@@ -10568,7 +10569,7 @@
     "roster": 2,
     "sleeper_pts": 19.2
    },
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 19.1,
    "kickoff_utc": "2026-12-21T01:20:00Z",
    "matrix": {
@@ -10705,7 +10706,7 @@
     "roster": 10,
     "sleeper_pts": 2.2
    },
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 3.7,
    "kickoff_utc": "2026-12-21T01:20:00Z",
    "lean": 0.0,
@@ -11594,7 +11595,7 @@
     "roster": 4,
     "sleeper_pts": 9.7
    },
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 9.7,
    "kickoff_utc": "2026-12-21T01:20:00Z",
    "matrix": {
@@ -15061,7 +15062,7 @@
     {
      "detail": "total 37.5, underdog by 10.5",
      "label": "Game script",
-     "pct": -3.6,
+     "pct": -3.8,
      "points": -0.2
     },
     {
@@ -15170,7 +15171,7 @@
      },
      {
       "factor": "li",
-      "points": -0.44,
+      "points": -0.45,
       "value": -0.52
      },
      {
@@ -15202,14 +15203,14 @@
       "value": 1.97
      },
      {
+      "factor": "om_ppg_prev",
+      "points": 0.22,
+      "value": 2.69
+     },
+     {
       "factor": "vacated",
       "points": -0.21,
       "value": 0.07
-     },
-     {
-      "factor": "om_ppg_prev",
-      "points": 0.21,
-      "value": 2.69
      },
      {
       "factor": "om_xcar_cq",
@@ -15335,14 +15336,14 @@
       "value": 6.43
      },
      {
-      "factor": "wind",
-      "points": -0.03,
-      "value": 20.2
-     },
-     {
       "factor": "om_yrs",
       "points": -0.03,
       "value": 1.0
+     },
+     {
+      "factor": "wind",
+      "points": -0.02,
+      "value": 20.1
      },
      {
       "factor": "qb_up",
@@ -15452,10 +15453,10 @@
    "own_model": "blend",
    "own_pts": 3.9,
    "p_play": 1.0,
-   "plan_boards": 1,
+   "plan_boards": 12,
    "plan_n": 0,
    "pos": "RB",
-   "published_at": "2026-12-21T00:11:40Z",
+   "published_at": "2026-12-21T11:46:24Z",
    "range": {
     "p10": 0.3,
     "p25": 1.8,
@@ -22551,7 +22552,7 @@
     "roster": 4,
     "sleeper_pts": 3.0
    },
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 9.6,
    "kickoff_utc": "2026-12-21T01:20:00Z",
    "lean": 0.0,
@@ -28773,11 +28774,6 @@
       "value": 5.99
      },
      {
-      "factor": "wind",
-      "points": -0.03,
-      "value": 20.2
-     },
-     {
       "factor": "committee",
       "points": -0.03,
       "value": 1.0
@@ -28791,6 +28787,11 @@
       "factor": "om_tsh_c",
       "points": 0.03,
       "value": 0.09
+     },
+     {
+      "factor": "wind",
+      "points": -0.02,
+      "value": 20.1
      },
      {
       "factor": "yac",
@@ -28907,7 +28908,7 @@
     "intercept": 7.49
    },
    "mean_pts": 10.9,
-   "median_raw": 8.6,
+   "median_raw": 8.59,
    "name": "Emmett Johnson",
    "opp": "NE",
    "own_fit": "median",
@@ -28915,7 +28916,7 @@
    "own_pts": 8.1,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-21T00:11:40Z",
+   "published_at": "2026-12-21T11:46:24Z",
    "range": {
     "p10": 3.0,
     "p25": 5.9,
@@ -28928,7 +28929,7 @@
    "sleeper_pts": 7.1,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-20T10:06:20Z",
+   "suggested_at": "2026-12-21T11:46:24Z",
    "team": "KC",
    "trig": 1.0351
   },
@@ -33064,7 +33065,7 @@
      "label": "Weather",
      "pct": -1.1,
      "points": -0.1,
-     "wind_dir_deg": 186
+     "wind_dir_deg": 184
     }
    ],
    "committee": 0.0,
@@ -33184,7 +33185,7 @@
      {
       "factor": "wind",
       "points": -0.11,
-      "value": 20.2
+      "value": 20.1
      },
      {
       "factor": "recent",
@@ -33342,7 +33343,7 @@
    "own_pts": 10.7,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-21T00:11:40Z",
+   "published_at": "2026-12-21T11:46:24Z",
    "range": {
     "p10": 2.8,
     "p25": 6.2,
@@ -33355,7 +33356,7 @@
    "sleeper_pts": 12.2,
    "slot": "TE",
    "suggested": "start",
-   "suggested_at": "2026-12-20T10:06:20Z",
+   "suggested_at": "2026-12-21T11:46:24Z",
    "team": "KC"
   },
   "1479": {
@@ -36296,7 +36297,7 @@
     "roster": 2,
     "sleeper_pts": 15.6
    },
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 16.9,
    "kickoff_utc": "2026-12-21T01:20:00Z",
    "matrix": {
@@ -36823,7 +36824,7 @@
      "label": "Weather",
      "pct": -1.8,
      "points": -0.1,
-     "wind_dir_deg": 186
+     "wind_dir_deg": 184
     }
    ],
    "committee": 0.0,
@@ -36914,7 +36915,7 @@
      {
       "factor": "wind",
       "points": -0.11,
-      "value": 20.2
+      "value": 20.1
      },
      {
       "factor": "om_ntd",
@@ -37101,7 +37102,7 @@
    "own_pts": 6.7,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-21T00:11:40Z",
+   "published_at": "2026-12-21T11:46:24Z",
    "range": {
     "p10": 1.2,
     "p25": 3.0,
@@ -37114,7 +37115,7 @@
    "sleeper_pts": 6.5,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-20T10:06:20Z",
+   "suggested_at": "2026-12-21T11:46:24Z",
    "team": "NE",
    "trig": 0.9889
   },
@@ -38512,9 +38513,9 @@
     {
      "detail": "wind 20 mph",
      "label": "Weather",
-     "pct": -7.8,
+     "pct": -7.7,
      "points": -1.4,
-     "wind_dir_deg": 186
+     "wind_dir_deg": 184
     }
    ],
    "exp_pts": 16.1,
@@ -38548,8 +38549,8 @@
      },
      {
       "factor": "wind",
-      "points": -1.4,
-      "value": 20.2
+      "points": -1.38,
+      "value": 20.1
      },
      {
       "factor": "total",
@@ -38623,7 +38624,7 @@
    "p_play": 0.971,
    "pos": "QB",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-21T00:11:40Z",
+   "published_at": "2026-12-21T11:46:24Z",
    "range": {
     "p10": 3.2,
     "p25": 9.3,
@@ -38635,7 +38636,7 @@
    "sleeper_pts": 18.0,
    "slot": "QB",
    "suggested": "start",
-   "suggested_at": "2026-12-20T10:06:20Z",
+   "suggested_at": "2026-12-21T11:46:24Z",
    "team": "KC"
   },
   "4144": {
@@ -39391,7 +39392,7 @@
     "roster": 9,
     "sleeper_pts": 11.1
    },
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 10.1,
    "hi_line": 0.0537,
    "kickoff_utc": "2026-12-21T01:20:00Z",
@@ -43008,7 +43009,7 @@
     "roster": 9,
     "sleeper_pts": 12.3
    },
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 10.6,
    "hi_line": 0.0819,
    "kickoff_utc": "2026-12-21T01:20:00Z",
@@ -47763,7 +47764,7 @@
     "roster": 9,
     "sleeper_pts": 19.5
    },
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 17.0,
    "kickoff_utc": "2026-12-21T01:20:00Z",
    "lean": 0.0,
@@ -50440,7 +50441,7 @@
     {
      "detail": "total 37.5, underdog by 10.5",
      "label": "Game script",
-     "pct": -60.0,
+     "pct": -61.5,
      "points": -0.2
     },
     {
@@ -50558,7 +50559,7 @@
      },
      {
       "factor": "li",
-      "points": -0.44,
+      "points": -0.45,
       "value": -0.52
      },
      {
@@ -50722,14 +50723,14 @@
       "value": 0.0
      },
      {
-      "factor": "wind",
-      "points": -0.03,
-      "value": 20.2
-     },
-     {
       "factor": "om_yrs",
       "points": 0.03,
       "value": 6.0
+     },
+     {
+      "factor": "wind",
+      "points": -0.02,
+      "value": 20.1
      },
      {
       "factor": "qb_up",
@@ -50830,11 +50831,11 @@
    "own_model": "blend",
    "own_pts": 0.2,
    "p_play": 0.916,
-   "plan_boards": 1,
+   "plan_boards": 12,
    "plan_n": 0,
    "pos": "RB",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-21T00:11:40Z",
+   "published_at": "2026-12-21T11:46:24Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -51433,7 +51434,7 @@
     "roster": 1,
     "sleeper_pts": 18.9
    },
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 16.7,
    "kickoff_utc": "2026-12-21T01:20:00Z",
    "lean": 0.0,
@@ -54799,7 +54800,7 @@
     {
      "detail": "total 37.5, underdog by 10.5",
      "label": "Game script",
-     "pct": -2.0,
+     "pct": -2.1,
      "points": -0.2
     },
     {
@@ -54915,7 +54916,7 @@
      },
      {
       "factor": "li",
-      "points": -0.44,
+      "points": -0.45,
       "value": -0.52
      },
      {
@@ -55050,11 +55051,6 @@
       "value": 0.75
      },
      {
-      "factor": "wind",
-      "points": -0.03,
-      "value": 20.2
-     },
-     {
       "factor": "yac",
       "points": -0.03,
       "value": 2.56
@@ -55067,6 +55063,11 @@
      {
       "factor": "ecr_ros_inv",
       "points": -0.03
+     },
+     {
+      "factor": "wind",
+      "points": -0.02,
+      "value": 20.1
      },
      {
       "factor": "om_yrs",
@@ -55198,7 +55199,7 @@
    "p_play": 0.916,
    "pos": "RB",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-21T00:11:40Z",
+   "published_at": "2026-12-21T11:46:24Z",
    "range": {
     "p10": 0.4,
     "p25": 4.1,
@@ -55211,7 +55212,7 @@
    "sleeper_pts": 13.8,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-20T10:06:20Z",
+   "suggested_at": "2026-12-21T11:46:24Z",
    "team": "NE",
    "trig": 1.0167
   },
@@ -56723,7 +56724,7 @@
     {
      "detail": "total 37.5, underdog by 10.5",
      "label": "Game script",
-     "pct": 8.7,
+     "pct": 8.9,
      "points": 0.4
     },
     {
@@ -56743,7 +56744,7 @@
      "label": "Weather",
      "pct": -8.2,
      "points": -0.5,
-     "wind_dir_deg": 186
+     "wind_dir_deg": 184
     },
     {
      "detail": "QB downgrade \u22126%: T.DeVito in for D.Maye",
@@ -56785,13 +56786,13 @@
      },
      {
       "factor": "li",
-      "points": 0.47,
+      "points": 0.48,
       "value": -0.52
      },
      {
       "factor": "wind",
       "points": -0.46,
-      "value": 20.2
+      "value": 20.1
      },
      {
       "factor": "om_ret",
@@ -57016,11 +57017,6 @@
       "value": 8.25
      },
      {
-      "factor": "recent",
-      "points": -0.01,
-      "value": 10.9
-     },
-     {
       "factor": "spread",
       "points": 0.01,
       "value": -10.5
@@ -57053,6 +57049,11 @@
       "factor": "nw_r_inj",
       "points": 0.01,
       "value": 0.0
+     },
+     {
+      "factor": "recent",
+      "points": -0.0,
+      "value": 10.9
      },
      {
       "factor": "coach",
@@ -57114,10 +57115,10 @@
    "own_model": "blend",
    "own_pts": 5.3,
    "p_play": 1.0,
-   "plan_boards": 1,
+   "plan_boards": 12,
    "plan_n": 0,
    "pos": "WR",
-   "published_at": "2026-12-21T00:11:40Z",
+   "published_at": "2026-12-21T11:46:24Z",
    "range": {
     "p10": 0.0,
     "p25": 0.8,
@@ -60977,7 +60978,7 @@
     "roster": 5,
     "sleeper_pts": 11.9
    },
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 11.8,
    "kickoff_utc": "2026-12-21T01:20:00Z",
    "lean": 0.0,
@@ -62008,14 +62009,14 @@
       "value": 5.99
      },
      {
-      "factor": "wind",
-      "points": -0.03,
-      "value": 20.2
-     },
-     {
       "factor": "committee",
       "points": -0.03,
       "value": 1.0
+     },
+     {
+      "factor": "wind",
+      "points": -0.02,
+      "value": 20.1
      },
      {
       "factor": "qb_up",
@@ -62122,8 +62123,8 @@
     ],
     "intercept": 7.49
    },
-   "mean_pts": 17.6,
-   "median_raw": 16.22,
+   "mean_pts": 17.5,
+   "median_raw": 16.21,
    "name": "Kenneth Walker III",
    "opp": "NE",
    "own_fit": "median",
@@ -62131,20 +62132,20 @@
    "own_pts": 15.5,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-21T00:11:40Z",
+   "published_at": "2026-12-21T11:46:24Z",
    "range": {
-    "p10": 7.4,
+    "p10": 7.3,
     "p25": 10.8,
     "p50": 16.1,
-    "p75": 21.8,
-    "p90": 28.5
+    "p75": 21.6,
+    "p90": 28.3
    },
    "recipe": "R3+s",
    "roster": 3,
    "sleeper_pts": 22.7,
    "slot": "FLEX",
    "suggested": "start",
-   "suggested_at": "2026-12-20T10:06:20Z",
+   "suggested_at": "2026-12-21T11:46:24Z",
    "team": "KC",
    "trig": 0.9899
   },
@@ -64250,7 +64251,7 @@
     "roster": "fa",
     "sleeper_pts": 2.9
    },
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 4.7,
    "kickoff_utc": "2026-12-21T01:20:00Z",
    "lean": 0.0,
@@ -65453,7 +65454,7 @@
     "roster": 12,
     "sleeper_pts": 10.0
    },
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 7.8,
    "hi_line": 0.0537,
    "kickoff_utc": "2026-12-21T01:20:00Z",
@@ -66263,7 +66264,7 @@
     "roster": 7,
     "sleeper_pts": 22.7
    },
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 27.3,
    "kickoff_utc": "2026-12-21T01:20:00Z",
    "lean": 0.0,
@@ -69075,7 +69076,7 @@
      "label": "Weather",
      "pct": -4.5,
      "points": -0.5,
-     "wind_dir_deg": 186
+     "wind_dir_deg": 184
     }
    ],
    "committee": 0.0,
@@ -69134,7 +69135,7 @@
      {
       "factor": "wind",
       "points": -0.46,
-      "value": 20.2
+      "value": 20.1
      },
      {
       "factor": "ecr_pre_l",
@@ -69176,7 +69177,7 @@
      },
      {
       "factor": "om_xpts_imp_cq",
-      "points": 0.19,
+      "points": 0.2,
       "value": 9.68
      },
      {
@@ -69437,7 +69438,7 @@
    "p_play": 0.916,
    "pos": "WR",
    "practice": "Full Participation in Practice",
-   "published_at": "2026-12-21T00:11:40Z",
+   "published_at": "2026-12-21T11:46:24Z",
    "range": {
     "p10": 0.0,
     "p25": 4.0,
@@ -69450,7 +69451,7 @@
    "sleeper_pts": 9.8,
    "slot": "BN",
    "suggested": "bench",
-   "suggested_at": "2026-12-20T10:06:20Z",
+   "suggested_at": "2026-12-21T11:46:24Z",
    "team": "KC",
    "trig": 1.002
   },
@@ -71532,7 +71533,7 @@
     "roster": 7,
     "sleeper_pts": 10.2
    },
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 8.4,
    "kickoff_utc": "2026-12-21T01:20:00Z",
    "lean": 0.0,
@@ -73479,7 +73480,7 @@
     "roster": "fa",
     "sleeper_pts": 6.3
    },
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 4.8,
    "kickoff_utc": "2026-12-21T01:20:00Z",
    "matrix": {
@@ -73816,7 +73817,7 @@
      "label": "Weather",
      "pct": 3.8,
      "points": 0.4,
-     "wind_dir_deg": 186
+     "wind_dir_deg": 184
     }
    ],
    "exp_pts": 11.4,
@@ -73850,8 +73851,8 @@
      },
      {
       "factor": "calib",
-      "points": -1.37,
-      "value": -1.37
+      "points": -1.38,
+      "value": -1.38
      },
      {
       "factor": "model",
@@ -73861,7 +73862,7 @@
      {
       "factor": "wind",
       "points": 0.42,
-      "value": 20.2
+      "value": 20.1
      },
      {
       "factor": "elim_late",
@@ -73884,7 +73885,7 @@
    "own_pts": 11.4,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-21T00:11:40Z",
+   "published_at": "2026-12-21T11:46:24Z",
    "range": {
     "p10": 2.5,
     "p25": 6.2,
@@ -73896,7 +73897,7 @@
    "sleeper_pts": 14.6,
    "slot": "DEF",
    "suggested": "start",
-   "suggested_at": "2026-12-20T10:06:20Z",
+   "suggested_at": "2026-12-21T11:46:24Z",
    "team": "KC"
   },
   "LAC": {
@@ -74109,7 +74110,7 @@
     "roster": 2,
     "sleeper_pts": 7.9
    },
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 7.1,
    "kickoff_utc": "2026-12-21T01:20:00Z",
    "matrix": {
@@ -74177,7 +74178,7 @@
      "label": "Weather",
      "pct": 7.4,
      "points": 0.4,
-     "wind_dir_deg": 186
+     "wind_dir_deg": 184
     }
    ],
    "exp_pts": 6.1,
@@ -74217,7 +74218,7 @@
      {
       "factor": "wind",
       "points": 0.42,
-      "value": 20.2
+      "value": 20.1
      },
      {
       "factor": "model",
@@ -74244,10 +74245,10 @@
    "own_model": true,
    "own_pts": 6.1,
    "p_play": 1.0,
-   "plan_boards": 1,
+   "plan_boards": 12,
    "plan_n": 0,
    "pos": "DEF",
-   "published_at": "2026-12-21T00:11:40Z",
+   "published_at": "2026-12-21T11:46:24Z",
    "range": {
     "p10": 0.1,
     "p25": 2.7,
@@ -75013,7 +75014,7 @@
     "roster": 11,
     "sleeper_pts": 7.7
    },
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 8.5,
    "kickoff_utc": "2026-12-21T01:20:00Z",
    "matrix": {
@@ -80059,6 +80060,6 @@
   }
  },
  "season": 2026,
- "updates": 44,
+ "updates": 45,
  "week": 15
 }
