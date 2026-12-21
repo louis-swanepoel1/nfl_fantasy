@@ -125,6 +125,11 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Toilet-bowl place game and keepers (owner, 21 Dec 2026)
+- **Owner:** "Start this now: For next season: replacing his last-4 share with his last-6 share ... It's logged in the backlog to be tested properly after the season." and "In our league in the toilet bowl in the next round, winning gets you a worse pick. I.e. winning places me 7th, and losing 8th. So I am planning on throwing the game. When I do this, I believe it will be changed for next season. Nonetheless, I want to drop anyone I won't keep and believe bryant could be an option. Odunze could also work"
+- **What we do today:** a place game counts 0 in waiver values, so the board doesn't push win moves; but draft position from a place game isn't valued at all (a loss that improves the pick reads as neutral, not good). Keeper costs: Odunze rd 4 (pick held), Bryant rd 7 (held), Warren rd 6 (the 6th is with team 4, so it needs a pick back); McConkey and Brown can't be kept (2025 and 2026).
+- **Doing:** a Fable job registers and tests last-6 share in place of last-4 in the keeper prospect model. Draft-pick value of place games: a note for next season if the league keeps the rule.
+
 ### Bryant's keeper chance (owner, 21 Dec 2026)
 - **Found:** a unit bug (the prospect model fed games ÷ 17, fitted on the raw count: about −1.2 points a game played for every young WR/TE); fixed with a test. After it and Week 15 he is about 8% (dynasty rank, missed games, low early share weigh more than his recent targets).
 - **Owner** (card, 21 Dec): "Ship the bug fix (Recommended), Count games to date fairly, Test recent role (Fable)". Building: games scaled to a full season midseason (Opus), then review and PR; the recent-role test (Fable) starts when an agent slot frees.
