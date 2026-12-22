@@ -125,6 +125,9 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Don't idle while waiting on the owner (owner, 23 Dec 2026; until 31 Dec 2026)
+- **Owner:** "I might not always answer the questions you have for me quickly enough. Until the end of 2026, if you are waiting for me, start the next fable research job"
+- **Rule:** while a question to the owner is open, the chief of staff starts the next Fable research job from the ranked list (research only: no live change, no blend-train push, nothing merged), and brings results with the pending question. Expires 31 Dec 2026.
 ### Stakes, not points: the edge users open the app for (owner, 23 Dec 2026)
 - **Owner** (correction, 23 Dec): "You don't understand it correctly. If there is a stand-out stash (get a player for next week), that should be shown. The trigger is not only for a losing week. It's more about who starts. If no player on waivers would start this week for me, but would next week, they can be a stash suggestion on waivers." Rule: every week, a free agent who would not start for me this week but would next week (or the week after) is a stash suggestion on Waivers, with the reason. First job in the stakes plan.
 - **Owner** (follow-up, 23 Dec): "This should show so for the entire season: or no pickup helps, Waivers shows the best moves for the next one or two weeks, with the reason. On the fantasy managers content, this is also focused on the whole app and whole season. Not just playoff. Don't get shot sighted. Also don't just incorporate everything they say. The generate content as a job and aren't always right. We can use their content to identify blind spots or improve our own model and/or app." The research job was told: whole app and season; creators' claims are hypotheses, tested by our data before anything is built.
