@@ -175,6 +175,13 @@ class BuildPath(unittest.TestCase):
         self.assertEqual(a, b)
         self.assertEqual(a, {11: 11, 4: 3, 10: 10})
 
+    def test_owner_match_beats_an_id_fallback(self):
+        # a new owner on roster 1 must not take roster 1 from its owner, who moved to roster 2
+        old = [{"roster_id": 1, "owner_id": "A"}, {"roster_id": 2, "owner_id": "B"}]
+        new = [{"roster_id": 1, "owner_id": "C"}, {"roster_id": 2, "owner_id": "A"},
+               {"roster_id": 3, "owner_id": "B"}]
+        self.assertEqual(SS.roster_map(old, new), {2: 1, 3: 2})
+
 
 def off(u):
     u = copy.deepcopy(u)

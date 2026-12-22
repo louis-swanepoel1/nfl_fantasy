@@ -89,13 +89,16 @@ def roster_map(old: list[dict], new: list[dict]) -> dict:
     by_owner = {r.get("owner_id"): r["roster_id"] for r in sorted(old, key=lambda r: r["roster_id"]) if r.get("owner_id")}
     old_ids = {r["roster_id"] for r in old}
     out, used = {}, set()
-    for r in sorted(new, key=lambda r: r["roster_id"]):
+    srt = sorted(new, key=lambda r: r["roster_id"])
+    for r in srt:          # every owner match first, so an id fallback never takes a returning owner's team
         o = by_owner.get(r.get("owner_id")) if r.get("owner_id") else None
-        if o is None or o in used:
-            o = r["roster_id"] if r["roster_id"] in old_ids and r["roster_id"] not in used else None
-        if o is not None:
+        if o is not None and o not in used:
             out[r["roster_id"]] = o
             used.add(o)
+    for r in srt:
+        if r["roster_id"] not in out and r["roster_id"] in old_ids and r["roster_id"] not in used:
+            out[r["roster_id"]] = r["roster_id"]
+            used.add(r["roster_id"])
     return out
 
 
