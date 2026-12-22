@@ -56,13 +56,15 @@ def fit_window(league: dict, nfl_state: dict | None = None) -> tuple[int, int]:
     if str(league.get("status")) == "complete":
         return s, last
     st = nfl_state or {}
-    if str(st.get("season")) != str(s):
-        return s, 0
-    try:
-        wk = int(st.get("week") or 0) - 1
-    except (TypeError, ValueError):
-        wk = 0
-    return s, max(0, min(last, wk))
+    wk = 0
+    if str(st.get("season")) == str(s):
+        try:
+            wk = int(st.get("week") or 0) - 1
+        except (TypeError, ValueError):
+            wk = 0
+    wk = max(0, min(last, wk))
+    # No graded week yet (just after the config switch): fit on the season before, complete (review, 22 Dec 2026).
+    return (s, wk) if wk > 0 else (s - 1, regular_last_week(s - 1))
 
 
 # ---------------------------------------------------------------------------

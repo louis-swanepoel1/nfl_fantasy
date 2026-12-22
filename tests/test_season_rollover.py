@@ -106,8 +106,9 @@ class Detect(unittest.TestCase):
         self.assertEqual(SS.fit_window(league("complete")), (2026, 18))
         self.assertEqual(SS.fit_window(league("complete", 2020)), (2020, 17))
         self.assertEqual(SS.fit_window(league("in_season"), {"season": "2026", "week": 12}), (2026, 11))
-        self.assertEqual(SS.fit_window(league("in_season", 2027), {"season": "2026", "week": 18}), (2027, 0))
+        self.assertEqual(SS.fit_window(league("in_season", 2027), {"season": "2026", "week": 18}), (2026, 18))   # no graded week yet: the season before, complete
         self.assertEqual(SS.fit_window(league("in_season"), {"season": "2026", "week": 30}), (2026, 18))
+        self.assertEqual(SS.fit_window(league("pre_draft", 2027), {"season": "2027", "week": 1}), (2026, 18))
 
 
 class BuildPath(unittest.TestCase):

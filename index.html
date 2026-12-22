@@ -1103,7 +1103,7 @@ function offSeason(b) {
   const S = b && b.season_state;
   if (!S || S.mode !== "offseason") return null;
   const views = (S.views || ["keepers", "trades"]).filter(v => v !== "trades" || b.trades);
-  const go = views.map(v => `<a class="btn" href="#${v}" data-goto="${v}">${v === "keepers" ? "Keepers" : "Trades"}</a>`).join(" ");
+  const go = views.map(v => `<a class="btn" href="#/${v}" data-goto="${v}">${v === "keepers" ? "Keepers" : "Trades"}</a>`).join(" ");
   for (const id of ["week", "waivers", "startsit"])
     document.getElementById(id).innerHTML = `<section class="card"><h2>${esc(S.headline || "Season over. Keepers are open.")}</h2><p>${go}</p></section>`;
   return views[0] || "keepers";
