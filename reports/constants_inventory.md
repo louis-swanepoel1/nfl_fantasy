@@ -41,7 +41,7 @@ alone the line lean (Stage 3) leads.
 
 | Stage | Constant(s) and value | Where | Controls | Impact | Objective | Data to tune it | Size | Score |
 |---|---|---|---|---|---|---|---|---|
-| 2 | **WR starter weight** `STARTER_W` = 1.0 (off; 2× and 1.5× tried) | not on `main`; the fit is `train_blend.fit_l2` | How much a starter's row counts in WR's median-regression fit | Medium: moves every WR number a little, starters most; both tried values were level | Points error (MAE), pooled and top 24 | Yes: walk-forward matrices `.cache/blend/mat`, `blend-train` | M (a refit per weight) | 3.0 |
+| 2 | **WR starter weight** `STARTER_W` = 1.0 (off). **Derived, 22 Dec: 1 (no weighting).** Grid 1× to 4×, nested walk-forward: a* = 0 for 2024, 2025 and 2026; top-36 error level between 1× and 3×, 4× costs all WRs (`reports/stage2_wr_starter_weight.md`). Re-read after 2027 | not on `main`; the fit is `train_blend.fit_l2` | How much a starter's row counts in WR's median-regression fit | Medium: moves every WR number a little, starters most; both tried values were level | Points error (MAE), pooled and top 24 | Yes: walk-forward matrices `.cache/blend/mat`, `blend-train` | M (a refit per weight) | 3.0 |
 | 3 | **Line lean** `LEAN_CENTRE` 22, `LEAN_DEAD` 3, `LEAN_SPAN` 9, `LEAN_MAX` 0.5 (and `QB_LEAN_W`, `RET_LEAN_W` = `LEAN_MAX`) | `blend_model.py:792-795, 817, 841` | How far an RB/WR/TE number leans to the Base model as the implied total leaves 22 | High: up to half the number, every row on an extreme line, this week and next. The form passed the sound path; the four values were never searched | MAE | Yes, no refit: both models' walk-forward numbers per row | S | 9.0 |
 | 4 | **Season-strength spread** `TAU` 48, `BLEND` 0.5 | `league_sim.py:38-39` | Playoff, title and last-place odds, so every stake and bid weight | High. `code_review_2026_11_30.md` SWL-3: 48 sat at its grid's edge and did not hold on 2025 | Calibration (Brier, log loss) of weekly and season odds | Partly: this league 2023–26 (`league_backtest.py`), 4 seasons; the wide ledger since 13 Dec | S | 6.0 |
 | 5 | **K/DEF bars** `STREAM_GAIN` 1.5, `PIVOT_GAIN` 0.75, `PIVOT_SHARE_CAP` 0.4 | `waivers.py:30-31, 1859` | When a kicker or defence stream or switch is suggested, and its bid cap | Medium to high: a weekly move on two lineup spots | Realised points gained per move; pick-right | Yes: K/DEF model rows 2021–26, rolling origin | S | 6.0 |
@@ -75,6 +75,8 @@ alone the line lean (Stage 3) leads.
 | 33 | **Game clock** `GAME_LENGTH` 4 h | `gameclock.py:22` | When a game is final | Low | Share of games over by then (a fact check) | Yes: play-by-play | S | 1.0 |
 
 ### Stage 2 in detail: a fitted WR starter weight
+**Done, 22 Dec 2026 (`reports/stage2_wr_starter_weight.md`): the derived value is 1.** Objective by the owner's card: top 36 with all WRs as the guard. Nested result top 36 −0.02% (z −0.9), all WRs −0.02% (z −1.3): no path; the choice on 2021–25 is a = 0. Switch off, nothing pushed. The continuous form was not run.
+
 The owner asked: "Why only compare 1.5 and 2? Should we not discover our own integer for this?" Proposal:
 - **Form (registered before any score):** each WR row's weight in the median-regression fit is 1 + a for a starter
   (top 24 of his week by our own walk-forward number, known before the game), 1 otherwise. A second, continuous
