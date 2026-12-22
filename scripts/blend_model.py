@@ -789,7 +789,7 @@ def apply_spec(spec, members, row):
 # points [(mean unshifted number, median of scored - unshifted)], linear between them and flat beyond the ends;
 # without a table (or off the switch) the spec's constant serves, exactly as today.
 LEVEL_SHIFT_POS = ("WR",)        # on (owner, 16 Dec 2026); a spec without a table (exports before the next training run) serves the constant
-LEVEL_SHIFT_EDGES = (0.0, 4.0, 7.0, 10.0, 13.0)
+LEVEL_SHIFT_EDGES = (0.0, 4.0, 7.0, 10.0, 13.0)   # MEASURED (Stage 6, reports/stage6_blend_cuts.md): 3, 4, 6, 8 equal-count bands all within 1 SE
 LEVEL_SHIFT_BAND_MIN = 200
 LEVEL_SHIFT_MIN_SLOPE = -0.5     # a table that would let the shifted number fall as the number rises is refused
 
@@ -885,7 +885,11 @@ def lean_weight(implied, pos=None):
 # and its QB-change starters stayed about 2.7 points high; the same lean, w 0.5, on the PR 76 Blend: pooled +0.08%
 # (z 2.7), 6/6 seasons, 2026 +0.26% (z 2.7), QB-change rows +0.95% (z 2.5), their starters +1.35% (z 1.0): sound path.
 QB_LEAN_POS = ("TE", "WR")
-QB_LEAN_W = LEAN_MAX         # today's 0.5 whatever LEAN_PARAMS_TUNED says; its own curve: reports/stage3_line_lean.md
+# QB_LEAN_W is its own number, no longer LEAN_MAX's (Stage 6, 22 Dec 2026; value unchanged): MEASURED on its own curve
+# {0, 0.25, 0.5, 0.75, 1} in reports/stage3_line_lean.md (0.5 best at WR, level at TE).
+# QB_LEAN_DELTA: MEASURED (Stage 6, reports/stage6_blend_cuts.md): over {0.04 .. 0.16} 0.04-0.08 are level and 0.10+
+# is worse (WR + TE -0.03%, z -2.5; QB-change rows -0.16%, z -2.4); the nested choice loses to 0.08 (z -1.4).
+QB_LEAN_W = 0.5
 QB_LEAN_DELTA = 0.08
 QB_LEAN_COLS = ("qb_good_delta", "q_swap", "om_newqb")
 
@@ -908,7 +912,7 @@ def qb_change(row):
 # fitted. WR, rolling origin 2021-26: +0.27% (z 5.1), 6/6 seasons, returners +2.3% (z 5.1): sound path.
 RET_LEAN_POS = ("WR",)       # () turns it off; RB's lean is level (its Base model is short on returners too)
 RET_LEAN_COL = "om_ret"
-RET_LEAN_FULL = 40.0 / 15.0
+RET_LEAN_FULL = 40.0 / 15.0      # retired, not tuned (Stage 6): no export on main or blend-train serves this lean (RANK_RET_POS)
 RET_LEAN_W = LEAN_MAX
 
 
@@ -1105,7 +1109,7 @@ def apply_trigger(median, mean, factor):
 # (train_blend.hi_line_g); an export without it (fitted before) serves g 0, exactly as before. The mean, the
 # output guard's number (median_raw, before the lean) and every other position are unchanged.
 HI_LINE_POS = ("RB", "TE")       # on (owner, 16 Dec 2026); () turns it off
-HI_LINE_IMPLIED = 25.0
+HI_LINE_IMPLIED = 25.0           # MEASURED (Stage 6, reports/stage6_blend_cuts.md): level for 22-28 (all within 1.3 SE), nested choice z -1.1
 HI_LINE_MIN_ROWS = 100           # earlier rows on each side before g is learned (else 0)
 HI_LINE_CLIP = 0.3
 
