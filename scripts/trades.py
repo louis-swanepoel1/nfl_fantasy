@@ -52,6 +52,7 @@ from pathlib import Path
 import gameclock as GC
 import keepers as KP
 import lineup as LU
+import playoff_weight
 import status as AV
 from weekkeys import wk_get, wk_items
 
@@ -59,7 +60,7 @@ ROOT = Path(__file__).resolve().parent.parent
 REPORT_PATH = ROOT / "reports" / "trades.json"
 HISTORY_NAME = "trade_values_history.json"
 PLAYOFF_WEEKS = (15, 16, 17)
-PLAYOFF_WEIGHT = 1.5
+PLAYOFF_WEIGHT = playoff_weight.flat()         # 1.5; the same flat form as model.ros (Stage 9)
 LAST_WEEK = 17
 TRADE_POS = ("QB", "RB", "WR", "TE")          # K/DEF are streamed, not traded
 TOL_MIN = 3.0          # the other side may lose at most this many points ...

@@ -36,9 +36,10 @@ import math
 import random
 
 import lineup as LU    # imports nothing itself
+import playoff_weight
 
 PLAYOFF_WEEKS = (15, 16, 17)
-PLAYOFF_WEIGHT = 1.5
+PLAYOFF_WEIGHT = playoff_weight.by_chance()    # 1.5, x my playoff chance in week_weights (Stage 9: measured 1.9, wired off)
 LAST_WEEK = 17
 
 # Week-to-week change in a player's projection: SD of log(proj in week w+k / proj

@@ -19,6 +19,7 @@ from urllib.parse import quote_plus
 import gameclock as GC
 import lineup as LU
 import own_model as OM
+import playoff_weight
 import status as AV
 import healthy_share as HS
 from sources import iso, kickoff_utc, nflverse_team, norm_name, num, sast
@@ -34,7 +35,7 @@ BIG_FAVOURITE = 7.0        # rule 2
 INACTIVES_BEFORE = timedelta(minutes=90)
 LAST_REG_WEEK = 17         # fantasy season ends with Week 17
 PLAYOFF_WEEKS = (15, 16, 17)
-PLAYOFF_WEIGHT = 1.5       # rest-of-season value counts playoff weeks 1.5x
+PLAYOFF_WEIGHT = playoff_weight.flat()   # rest-of-season value counts playoff weeks 1.5x (Stage 9: measured 0.97, wired off)
 SKILL = ("RB", "WR", "TE")
 
 # Share of total weight each season gets in a fitted model, by years back.
