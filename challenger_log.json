@@ -926,5 +926,227 @@
   "control_ok": true,
   "expected_realised": null,
   "rule": "CLAUDE.md adoption: 2-SE, small win or sound-and-not-harmful, rolling origin 2021-26"
+ },
+ {
+  "season": 2026,
+  "week": 15,
+  "pos": "QB",
+  "logged_at": "2026-12-22T06:53:20Z",
+  "champion": "own_model",
+  "model_key": "5c22befad8d6",
+  "decision": "keep",
+  "challenger": "no_median_offsets",
+  "change": "no median offsets",
+  "path": null,
+  "season_stats": {
+   "n": 444,
+   "gain": 0.0292,
+   "gain_pct": 0.36,
+   "se_pct": 0.53,
+   "z": 0.68,
+   "mae_champion": 8.075,
+   "mae_challenger": 8.046
+  },
+  "last4_stats": {
+   "n": 138,
+   "gain": 0.115,
+   "gain_pct": 1.39,
+   "se_pct": 1.07,
+   "z": 1.3,
+   "mae_champion": 8.255,
+   "mae_challenger": 8.14
+  },
+  "reasons": [
+   "no 2021-26 evidence for the current own_model (run: python scripts/challengers.py evidence)"
+  ],
+  "graded_weeks": 14,
+  "control_ok": true,
+  "expected_realised": null,
+  "rule": "CLAUDE.md adoption: 2-SE, small win or sound-and-not-harmful, rolling origin 2021-26"
+ },
+ {
+  "season": 2026,
+  "week": 15,
+  "pos": "RB",
+  "logged_at": "2026-12-22T06:53:20Z",
+  "champion": "own_model",
+  "model_key": "5c22befad8d6",
+  "decision": "keep",
+  "challenger": "-expert_ros",
+  "change": "remove ecr_ros_l, ecr_ros_l2, ecr_ros_inv, ecr_ros_na",
+  "path": null,
+  "season_stats": {
+   "n": 992,
+   "gain": 0.0067,
+   "gain_pct": 0.14,
+   "se_pct": 0.14,
+   "z": 0.97,
+   "mae_champion": 4.773,
+   "mae_challenger": 4.767
+  },
+  "last4_stats": {
+   "n": 303,
+   "gain": 0.0334,
+   "gain_pct": 0.72,
+   "se_pct": 0.26,
+   "z": 2.76,
+   "mae_champion": 4.623,
+   "mae_challenger": 4.59
+  },
+  "reasons": [
+   "no 2021-26 evidence for the current own_model (run: python scripts/challengers.py evidence)"
+  ],
+  "graded_weeks": 14,
+  "control_ok": true,
+  "expected_realised": null,
+  "rule": "CLAUDE.md adoption: 2-SE, small win or sound-and-not-harmful, rolling origin 2021-26"
+ },
+ {
+  "season": 2026,
+  "week": 15,
+  "pos": "WR",
+  "logged_at": "2026-12-22T06:53:20Z",
+  "champion": "own_model",
+  "model_key": "5c22befad8d6",
+  "decision": "keep",
+  "challenger": "plain_team_shares",
+  "change": "plain team shares instead of the teammate-out and QB-specific ones",
+  "path": null,
+  "season_stats": {
+   "n": 1715,
+   "gain": 0.0054,
+   "gain_pct": 0.11,
+   "se_pct": 0.07,
+   "z": 1.57,
+   "mae_champion": 4.81,
+   "mae_challenger": 4.805
+  },
+  "last4_stats": {
+   "n": 516,
+   "gain": 0.0023,
+   "gain_pct": 0.05,
+   "se_pct": 0.09,
+   "z": 0.51,
+   "mae_champion": 4.858,
+   "mae_challenger": 4.856
+  },
+  "reasons": [
+   "no 2021-26 evidence for the current own_model (run: python scripts/challengers.py evidence)"
+  ],
+  "graded_weeks": 14,
+  "control_ok": true,
+  "expected_realised": null,
+  "rule": "CLAUDE.md adoption: 2-SE, small win or sound-and-not-harmful, rolling origin 2021-26"
+ },
+ {
+  "season": 2026,
+  "week": 15,
+  "pos": "TE",
+  "logged_at": "2026-12-22T06:53:20Z",
+  "champion": "own_model",
+  "model_key": "5c22befad8d6",
+  "decision": "keep",
+  "challenger": "-breakouts",
+  "change": "remove om_b_snap_step",
+  "path": null,
+  "season_stats": {
+   "n": 792,
+   "gain": 0.009,
+   "gain_pct": 0.24,
+   "se_pct": 0.26,
+   "z": 0.92,
+   "mae_champion": 3.818,
+   "mae_challenger": 3.809
+  },
+  "last4_stats": {
+   "n": 242,
+   "gain": 0.0019,
+   "gain_pct": 0.06,
+   "se_pct": 0.32,
+   "z": 0.17,
+   "mae_champion": 3.425,
+   "mae_challenger": 3.423
+  },
+  "reasons": [
+   "no 2021-26 evidence for the current own_model (run: python scripts/challengers.py evidence)"
+  ],
+  "graded_weeks": 14,
+  "control_ok": true,
+  "expected_realised": null,
+  "rule": "CLAUDE.md adoption: 2-SE, small win or sound-and-not-harmful, rolling origin 2021-26"
+ },
+ {
+  "season": 2026,
+  "week": 15,
+  "pos": "K",
+  "logged_at": "2026-12-22T06:53:20Z",
+  "champion": "own_model",
+  "model_key": "5c22befad8d6",
+  "decision": "keep",
+  "challenger": "+late_cold",
+  "change": "add late_cold",
+  "path": null,
+  "season_stats": {
+   "n": 367,
+   "gain": 0.0002,
+   "gain_pct": 0.01,
+   "se_pct": 0.01,
+   "z": 0.67,
+   "mae_champion": 3.811,
+   "mae_challenger": 3.811
+  },
+  "last4_stats": {
+   "n": 107,
+   "gain": 0.0007,
+   "gain_pct": 0.02,
+   "se_pct": 0.01,
+   "z": 1.26,
+   "mae_champion": 3.764,
+   "mae_challenger": 3.764
+  },
+  "reasons": [
+   "no 2021-26 evidence for the current own_model (run: python scripts/challengers.py evidence)"
+  ],
+  "graded_weeks": 14,
+  "control_ok": true,
+  "expected_realised": null,
+  "rule": "CLAUDE.md adoption: 2-SE, small win or sound-and-not-harmful, rolling origin 2021-26"
+ },
+ {
+  "season": 2026,
+  "week": 15,
+  "pos": "DEF",
+  "logged_at": "2026-12-22T06:53:20Z",
+  "champion": "own_model",
+  "model_key": "5c22befad8d6",
+  "decision": "keep",
+  "challenger": "ridge_half",
+  "change": "ridge penalty x0.5",
+  "path": null,
+  "season_stats": {
+   "n": 413,
+   "gain": 0.0011,
+   "gain_pct": 0.02,
+   "se_pct": 0.01,
+   "z": 1.69,
+   "mae_champion": 4.574,
+   "mae_challenger": 4.573
+  },
+  "last4_stats": {
+   "n": 121,
+   "gain": 0.0035,
+   "gain_pct": 0.08,
+   "se_pct": 0.05,
+   "z": 1.63,
+   "mae_champion": 4.625,
+   "mae_challenger": 4.621
+  },
+  "reasons": [
+   "no 2021-26 evidence for the current own_model (run: python scripts/challengers.py evidence)"
+  ],
+  "graded_weeks": 14,
+  "control_ok": true,
+  "expected_realised": null,
+  "rule": "CLAUDE.md adoption: 2-SE, small win or sound-and-not-harmful, rolling origin 2021-26"
  }
 ]
