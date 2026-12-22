@@ -267,7 +267,10 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
             # Prospect inputs for rookies and second-year players (keepers.prospect_project):
             # draft capital and this season's team scoring.
             keepers.set_prospect_inputs(keepers.draft_by_sleeper(f.cache_dir / "db_playerids.csv"),
-                                        keepers.team_offense(f.cache_dir / "games.csv", season))
+                                        keepers.team_offense(f.cache_dir / "games.csv", season),
+                                        # games played so far on a full season's count: the team's games
+                                        # through the weeks season_points reads (1..wk-1)
+                                        keepers.team_games(f.cache_dir / "games.csv", season, wk - 1))
             for r in rosters:
                 u = users.get(r.get("owner_id"), {})
                 inputs.team_names[r["roster_id"]] = (u.get("metadata") or {}).get("team_name") or u.get("display_name")
@@ -335,14 +338,34 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
     return inputs
 
 
+def wx_signals(schedule: list, season: int, week: int, signals: dict | None, now=None, log=print) -> dict | None:
+    """The week's served kickoff-hour forecasts into this build's signals (`wx`, game_wx.served_forecasts), for the
+    ledger. A game to come with no forecast is named in the build log, never on the page (the rain input reads no
+    rain there). A failure only logs."""
+    try:
+        import game_wx as WX
+        rec = WX.served_forecasts([g for g in schedule if str(g.get("season")) == str(season)
+                                    and str(g.get("week")) == str(week)], now=now)
+        if rec["missing"]:
+            log(f"WARNING: no weather forecast for {len(rec['missing'])} game(s) to come "
+                f"({', '.join(rec['missing'])}): the WR/TE rain input reads no rain there")
+        if signals is not None and (rec["games"] or rec["missing"]):
+            signals["wx"] = rec
+        return rec
+    except Exception as e:  # noqa: BLE001
+        log(f"WARNING: weather forecast log skipped ({type(e).__name__}: {e})")
+        return None
+
+
 def write_signals(path: Path, board: dict, signals: dict | None) -> None:
     """data/signals.json: this build's live ECR, trending adds, Sleeper news state and the play-caller list's
     dated copy (caller_changes.record) (not committed; the ledger step reads it)."""
     s = signals or {}
-    if not (s.get("ecr") or s.get("trending") or s.get("news") or s.get("news_text") or s.get("callers")):
+    if not (s.get("ecr") or s.get("trending") or s.get("news") or s.get("news_text") or s.get("callers")
+            or s.get("wx")):
         return
     keep = ("experts_date", "experts_fetched_at", "ecr", "trending", "trending_fetched_at", "news", "news_fetched_at",
-            "news_text", "callers")
+            "news_text", "callers", "wx")
     path.write_text(json.dumps({"season": board.get("season"), "week": board.get("week"),
                                 **{k: s.get(k) for k in keep}}, separators=(",", ":")))
 
@@ -410,6 +433,9 @@ def main() -> None:
           f"(data {t_gather:.0f}s, owner's board {t_owner - t_gather:.0f}s)")
     if args.replay:
         return
+    if getattr(inputs, "signals", None) is not None:
+        # after the rows are made (features.game_weather logs each forecast it serves): the week's forecasts
+        wx_signals(inputs.schedule, inputs.season, board.get("week"), inputs.signals)
     write_signals(out.parent / "signals.json", board, getattr(inputs, "signals", None))   # for the ledger
     # The wide ledger's rows (scripts/ledger_wide.py): every rostered player and the owner's board's free
     # agents, from the values the owner's board just used; written now, so the ledger has them even if the

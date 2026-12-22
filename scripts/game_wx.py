@@ -47,6 +47,39 @@ DEFAULT = {"wind": 8.0, "temp_f": 55.0, "rain_mm": 0.0}
 FILLABLE_ROOFS = ("outdoors",)
 NO_WEATHER_ROOFS = ("dome", "closed")
 SOURCE = "Open-Meteo archive"
+RAIN_HIST = ROOT / "data" / "training" / "rain_hist.json.gz"   # reports/research_rain_blend.md (scripts/dev/rainx/hist.py)
+_RAIN = {}
+
+
+def rain_hist(path=None) -> dict:
+    """The committed rain history: {"games": {game_id: [kickoff-hour mm, game's three-hour mm, snowfall cm, temp C]},
+    "indoor": [...], "open": [...], "missing": [...]}; {} when the file is absent or unreadable. Read once."""
+    p = Path(path or RAIN_HIST)
+    if p not in _RAIN:
+        import gzip
+        try:
+            _RAIN[p] = json.loads(gzip.decompress(p.read_bytes()))
+        except (OSError, ValueError):
+            _RAIN[p] = {}
+    return _RAIN[p]
+
+
+def rain_at(game: dict, path=None):
+    """A played game's as-played rain (mm in the hour ending at the kickoff hour, the label the live forecast
+    reads): 0.0 under a dome or closed roof, the archive's value outdoors, None where it was not read (an open
+    retractable roof, a game the archive did not hold yet)."""
+    if game.get("roof") in NO_WEATHER_ROOFS:
+        return 0.0
+    rec = (rain_hist(path).get("games") or {}).get(game.get("game_id") or "")
+    if rec is not None:
+        return float(rec[0])
+    if path is None and game.get("roof") in FILLABLE_ROOFS:
+        # A game played after the committed history was built: the archive fill builds and the training job's
+        # refresh keep (the same archive, the same kickoff-hour label; `at_kickoff`).
+        raw = (store().get("games") or {}).get(game.get("game_id") or "")
+        if raw and raw.get("wind_raw") is not None:
+            return float(raw.get("rain_mm") or 0.0)
+    return None
 
 # Venues: outdoor and open-roof stadiums (domes skip weather), by nflverse stadium_id.
 STADIUMS = {
@@ -328,6 +361,32 @@ def pregame_forecast(game: dict, path: Path | None = None) -> dict | None:
     if fetched >= kickoff_utc(game) or rec.get("wind") is None:
         return None
     return {k: rec.get(k) for k in ("wind", "temp_f", "rain_mm", "wind_dir_deg")}
+
+
+def served_forecasts(games: list[dict], now: datetime | None = None, path: Path | None = None) -> dict:
+    """This build's record of the forecasts it serves for `games` (a week's schedule rows), for the ledger's signals
+    (ledger.update_signals "wx"; reports/rain_switch_build.md): {"at", "games": {game_id: {rain_mm, wind, temp_f,
+    fetched, kickoff}}, "missing": [game_id]}. A game under a dome or closed roof has no weather and is left out;
+    `games` holds the latest forecast logged before kickoff; `missing` names the outdoor or open-roof games still
+    to kick off with no logged forecast (the rain input reads no rain there)."""
+    now = now or utc_now()
+    log = _log(path)
+    out = {"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "games": {}, "missing": []}
+    for g in sorted(games, key=lambda g: str(g.get("game_id") or "")):
+        if g.get("roof") in NO_WEATHER_ROOFS or not g.get("game_id"):
+            continue
+        try:
+            ko = kickoff_utc(g)
+        except (KeyError, ValueError):
+            continue
+        rec = log.get(forecast_key(g)) or {}
+        kick = ko.strftime("%Y-%m-%dT%H:%M:%SZ")
+        if rec.get("kickoff") == kick and rec.get("wind") is not None and str(rec.get("fetched") or "") < kick:
+            out["games"][g["game_id"]] = {"rain_mm": rec.get("rain_mm"), "wind": rec.get("wind"),
+                                          "temp_f": rec.get("temp_f"), "fetched": rec["fetched"], "kickoff": kick}
+        elif now < ko:
+            out["missing"].append(g["game_id"])
+    return out
 
 
 # ---------------------------------------------------------------------------

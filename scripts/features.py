@@ -442,6 +442,22 @@ def parse_forecast(body, kickoff: datetime) -> dict:
             "wind_dir_deg": None if deg is None else round(deg) % 360}
 
 
+def rain_row(game: dict, wx: dict, live: bool, on=None) -> dict:
+    """{"rain_mm": ...} for a row while a rain switch is on (blend_model.RAIN_X_POS or RAIN_LAYER_POS; `on`
+    overrides), else {} so every row is today's, key for key. History: the archive's as-played value
+    (game_wx.rain_at; None where unread). Live: the forecast's kickoff hour (game_weather's rain_mm), None when
+    the weather is the flagged default (no forecast)."""
+    if on is None:
+        import blend_model as BM
+        on = bool(BM.RAIN_X_POS or BM.RAIN_LAYER_POS)
+    if not on:
+        return {}
+    if not live:
+        import game_wx as WX
+        return {"rain_mm": WX.rain_at(game)}
+    return {"rain_mm": None if wx.get("wind_missing") else num(wx.get("rain_mm"), None)}
+
+
 def game_weather(game: dict, live: bool, now: datetime | None = None) -> dict:
     """Wind (mph) and temperature for outdoor games (scripts/game_wx.py has the order and why).
     History: the schedule's as-played values, else the Open-Meteo archive fill (observed, rescaled to the

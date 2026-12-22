@@ -680,6 +680,12 @@ def path_state(path: dict | None) -> str | None:
     return None
 
 
+def path_exact(path: dict | None) -> bool:
+    """Every reachable total's playoff odds are exactly 1 (in) or exactly 0 (out): a settled race, not a near one."""
+    rows = (path or {}).get("rows") or []
+    return bool(rows) and (all(r["playoffs"] >= 1.0 for r in rows) or all(r["playoffs"] <= 0.0 for r in rows))
+
+
 def path_text(path: dict | None, median: bool = True) -> str | None:
     """One line: how many of my remaining win points make the playoffs likely. A settled race says
     so instead ("0 of the 2 left gets you in about 100%" and "even all of them ... 0%" read as a
@@ -687,10 +693,15 @@ def path_text(path: dict | None, median: bool = True) -> str | None:
     if not path or not path.get("rows"):
         return None
     settled = path_state(path)
+    # Certain words only when every reachable total is certain in the draws (owner, 21 Dec 2026: "100% accurate");
+    # 99.5% is "all but".
+    exact = path_exact(path)
     if settled == "in":
-        return "You're in the playoffs whatever happens in the weeks left"
+        return ("You're in the playoffs whatever happens in the weeks left" if exact
+                else "You're all but in the playoffs whatever happens in the weeks left")
     if settled == "out":
-        return "Out of the playoff race: the toilet bowl decides last place"
+        return ("Out of the playoff race: the toilet bowl decides last place" if exact
+                else "All but out of the playoff race: the toilet bowl likely decides last place")
     rows = {r["points"]: r for r in path["rows"]}
     banked = path.get("banked") or 0
     most = (path.get("most") or 0) - banked          # still to play for

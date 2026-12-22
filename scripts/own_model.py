@@ -1133,13 +1133,15 @@ NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREN
 # A row flag, not a field: his last played game's snap counts aren't out yet (History.snap_pending).
 # Not in NEW_FIELDS, FEATURES or any export column list; the blend's column guard reads it.
 SNAP_PENDING_ROW = "snap_pending"
-FIELDS_VERSION = 17  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026);
+FIELDS_VERSION = 18  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026);
 #                      14: points history on league scoring at RB/WR, om_ret (7 Dec 2026);
 #                      15: expert ranks back with their scrape age, ecr_wk_age (owner, 7 Dec 2026)
 #                      16: rz and gl count a played game without a red-zone touch as 0 at RB/WR/TE
 #                          (matrix.RZ_ZERO_FILL_POS; owner, 15 Dec 2026, reports/research_rz_window.md)
 #                      17: a share's denominator counts each teammate by how often he has played lately
 #                          (PART_POS, History.part; owner, 16 Dec 2026, reports/wr_fix.md)
+#                      18: the Blend's WR and TE stores carry rain_mm, a flag-only column (blend_model.FLAG_ONLY;
+#                          owner, 19 Dec 2026, reports/rain_switch_build.md); no om_* field changes
 # The FIELDS_VERSION a skill/QB row's om_* fields were made under (add_fields writes it): a row cached under another
 # version (e.g. matrix_rows_<season>_<week>.json written before a bump) is refilled by ensure_fields. Not a field.
 FIELDS_VERSION_ROW = "om_fv"

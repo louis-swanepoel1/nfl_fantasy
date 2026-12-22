@@ -728,7 +728,7 @@ try {
         const st = await page.evaluate(b => matchStates(b).now, board);
         const rows = await page.$$eval("#league details.fold .item", els => els.map(e => e.textContent.replace(/\s+/g, " ").trim()));
         const mine = rows.filter(t => t.startsWith(`Week ${board.week} `));
-        if (st === "over" && mine.length) fail.push(`${scheme}/league: Each week on its own shows Week ${board.week}, which is over ("${mine[0].slice(0, 60)}")`);
+        if ((st === "over" || st === "settled") && mine.length) fail.push(`${scheme}/league: Each week on its own shows Week ${board.week}, which is over ("${mine[0].slice(0, 60)}")`);
         if ((st === "live" || st === "decided") && mine.some(t => !t.includes("Under way"))) fail.push(`${scheme}/league: Week ${board.week} is under way but its row doesn't say so ("${mine[0].slice(0, 60)}")`);
       }
       if (view === "league" && INBRACKET) {
@@ -740,7 +740,7 @@ try {
         if (MY_ODDS && MY_ODDS.bracket === "losers" && !/Last place/.test(txt)) fail.push(`${scheme}/league: a toilet-bowl team's last-place odds aren't shown`);
         if (MY_ODDS && MY_ODDS.bracket) {
           const sw = (board.league_odds.playoff_swing || []).find(x => x.week === board.league_odds.week);
-          const over = await page.evaluate(b => matchStates(b).now === "over", board);   // a game that is over has no win/lose line
+          const over = await page.evaluate(b => ["over", "settled"].includes(matchStates(b).now), board);   // a game that is over or settled has no win/lose line
           if (sw && sw.p_play && !over && !(await page.$("#league #week-line"))) fail.push(`${scheme}/league: this week's win/lose line from playoff_swing is missing`);
           if (over && (await page.$("#league #week-line"))) fail.push(`${scheme}/league: a win/lose line for Week ${board.week}, which is over`);
         }

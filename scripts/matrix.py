@@ -877,6 +877,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                 "wind": wx["wind"], "wind_dir_deg": wx.get("wind_dir_deg"),   # the direction is display only
                 # Where the wind came from (features.game_weather): "default" is the 8.0 stand-in, not a value.
                 "wind_src": wx.get("source"),
+                **F.rain_row(g, wx, live),      # rain_mm, only while a rain switch is on (off: no key)
                 "cold": 1.0 if wx["temp_f"] < 32 else 0.0, "dome": 1.0 if x["dome"] else 0.0,
                 "short_rest": 1.0 if rest is not None and rest < 6 else 0.0, "coach": lean.get(team, 0.0),
                 "kickoff": kickoff_utc(g).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -1455,7 +1456,9 @@ PACK_KEYS = ("season", "week", "sleeper_id", "pos", "team", "name", "actual", "p
              # scripts/own_model.py (our projection without Sleeper's input)
              "om_ppg", "om_g", "om_ppg_prev", "om_shr", "om_l2", "om_ntd", "om_td", "om_miss", "om_back",
              "om_rookie", "om_pick", "om_yrs", "om_csh", "om_tsh", "om_xcar", "om_xtgt", "om_xpts",
-             "om_xpts_imp", "om_lead")
+             "om_xpts_imp", "om_lead",
+             # the Blend's flag-only rain column (blend_model.FLAG_ONLY; present only while a rain switch is on)
+             "rain_mm")
 
 
 def pack(U: Universe, season: int) -> None:

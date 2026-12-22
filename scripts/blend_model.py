@@ -100,6 +100,40 @@ EVENT_BASE = {"a_rep_qd": "a_report_final", "q_swap": "a_report_final"}
 # A flag listed here is set for a whole team at once (the swapped QB: 2-4 teams a week), so a week's evidence is its
 # number of distinct teams (the named row field), not its rows: event_guard's expected count reads share x teams.
 EVENT_TEAM = {"q_swap": "team"}
+# Rain inputs (research, 19 Dec 2026; reports/research_rain_blend.md; owner's option card: "Rain history + WR/TE
+# input"): OFF. On at a position, its L2 reads two more derived inputs, [rain_mm >= RAIN_X_MM] x the Base model's
+# expected targets and x his level, at the light penalty, this week only (a neutral game never; next week's row must
+# not carry rain_mm). rain_mm: precipitation (mm) in the hour ending at the kickoff hour: the archive's in history
+# (data/training/rain_hist.json.gz, game_wx.rain_at), the forecast's live (features.parse_forecast). Registered
+# primary rain1_xtgt_lvl, rolling origin 2021-26, on the served number: WR +0.03% (z 1.1), 1+ mm rows +0.90% (z 1.3),
+# top 24 in 1+ mm +3.1% (z 2.1, 65 rows); TE +0.01% (z 0.8), 1+ mm rows +0.29% (z 0.9): the sound path, level.
+# A switch changes on the owner's word: RAIN_X_POS = ("WR", "TE"), and it needs rain_mm in the feature store and the
+# live row, a FIELDS_VERSION bump and rebuilt stores first (the report's "What a switch-on needs"). Off, nothing
+# below adds a name: DERIVED_X, INPUT_EXTRA, L2_PENALTY, the tags and every export are today's, key for key.
+RAIN_X_POS: tuple = ("WR", "TE")
+RAIN_X_MM = 1.0
+RAIN_X_FLAG = "rain_mm"                      # = RAIN_COL (a test pins them equal)
+RAIN_X_TARGETS = {"WR": "om_xtgt_cq", "TE": "om_xtgt_q"}
+RAIN_X_PENALTY = 0.01
+
+
+def rain_x_specs(pos, on=None):
+    """The position's rain inputs as DERIVED_X specs ({} off the switch; `on` default RAIN_X_POS)."""
+    on = RAIN_X_POS if on is None else on
+    if pos not in on or pos not in RAIN_X_TARGETS:
+        return {}
+    return {"rn1t_x": (RAIN_X_FLAG, RAIN_X_TARGETS[pos], RAIN_X_MM), "rn1_x": (RAIN_X_FLAG, _LV[pos], RAIN_X_MM)}
+
+
+for _p in RAIN_X_POS:
+    DERIVED_X.setdefault(_p, {}).update(rain_x_specs(_p))
+if RAIN_X_POS:
+    EVENT_TEAM[RAIN_X_FLAG] = "team"         # rain is set for a game: a week's evidence is its teams, not its rows
+# Flag-only store columns (reports/rain_switch_build.md): a field the feature store keeps (fsg/champ.STORED) and the
+# live row carries only so the derived inputs can be made from it. The matrix drops it from its member columns once
+# they are made (dev/bakeoff/data.build), so no member and no export reads it raw, and a position that is not
+# switched on never stores it (RB's matrix and its pinned pooled member, train_blend.H5_COLS_SHA, are untouched).
+FLAG_ONLY = {_p: (RAIN_X_FLAG,) for _p in RAIN_X_POS if _p in RAIN_X_TARGETS}
 
 
 def event_inputs(pos) -> list:
@@ -158,6 +192,8 @@ L2_PENALTY = {"WR": dict({"qd_x": 0.01, VET_X: 0.01}, **{c: 0.01 for c in WR_LON
               "TE": {"qd_x": 0.01, "w15_x": 0.01}, "RB": {"rw15i_x": 0.01}}
 # The penalties in force while a walk-forward tag recorded the extra inputs only (before the gap-wr round): a file or
 # week whose tag has no "l2_penalty" was fitted with these. Never edit: it describes files already written.
+for _p in RAIN_X_POS:
+    L2_PENALTY.setdefault(_p, {}).update({_n: RAIN_X_PENALTY for _n in rain_x_specs(_p)})
 L2_PENALTY_UNTAGGED = {"WR": {"qd_x": 0.01}, "TE": {"qd_x": 0.01, "w15_x": 0.01}, "RB": {"rw15i_x": 0.01}}
 
 
@@ -326,13 +362,14 @@ def _f32(vals):
     return vals
 
 
-def derived_value(row, pos, name):
+def derived_value(row, pos, name, spec=None):
     """A derived input (DERIVED_X) of one row: flag x level in float32, each field first rounded to float32 as the
     matrix holds it (so equal to the matrix's numpy float32 product). A spec with a threshold turns the flag field
-    into 1 at or above it, else 0. None when either field is missing, and on a neutral game (NEUTRAL_GAME)."""
+    into 1 at or above it, else 0. None when either field is missing, and on a neutral game (NEUTRAL_GAME).
+    spec: a (flag, level, threshold) to read in place of DERIVED_X's (a switched-off input's, in tests)."""
     if row.get(NEUTRAL_GAME) and name not in DERIVED_STEADY:
         return None
-    fa, fb, thr = DERIVED_X[pos][name]
+    fa, fb, thr = spec or DERIVED_X[pos][name]
     a, b = _num(row.get(fa)), _num(row.get(fb))
     if a is None or b is None:
         return None
