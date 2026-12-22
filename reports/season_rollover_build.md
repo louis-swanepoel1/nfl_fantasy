@@ -67,8 +67,10 @@ synthetic leagues; it switches on by itself only when Sleeper marks the league c
 ## Checks
 - `scripts/dev/gate.py`: 3,428 tests, all passing once the Start/Sit/Future drop was restored (one
   failure in the first run, fixed).
-- Local build of today's board: see the PR note (in-season path; the board must match main's apart from
-  build times).
+- Local build of today's board (`build_board.py --others-budget 0`, Week 16, in season) on this branch and
+  on main's code, same cache: 12 differences, all build times, fetch times and Sleeper's live trending-add
+  counts (13 minutes apart). No `season_state` key; the in-season path is unchanged.
+  `data/trade_values_history.json` and `reports/challenger_log.json` reverted, not committed.
 
 ## Open for the owner
 - Keeper deadline and draft day for 2027 (sets when the off-season view matters most).
