@@ -10,6 +10,7 @@ TOP = 24
 WEIGHTS = {"w1.5": 1.5, "w2": 2.0, "w3": 3.0}
 
 W_IDEA, RZ_IDEA = "wr_starter_weight", "wr_base_no_rz"
+FULL_IDEA = "wr_starter_weight_full"      # the full check (owner, 22 Dec 2026): fullcheck.py
 _TOP = ("a row is a starter when the Base model's walk-forward number (point-in-time: the champion series) ranks him "
         "in the top 24 WRs of his week; a row without that number weighs 1")
 _SERVED = ("Scored on the served WR number (scripts/dev/mccgap/gap.py frame on the current walk-forward file), rolling "
@@ -45,6 +46,23 @@ ENTRIES = [
      "number not worse (z >= -1)."),
     (RZ_IDEA, "drop_rz", False, "As drop_rz_gl, dropping rz only."),
     (RZ_IDEA, "drop_gl", False, "As drop_rz_gl, dropping gl only."),
+    (FULL_IDEA, "full_w2", True,
+     "Full check of l2_w2 (owner, 22 Dec 2026: 'should the starter weighting (2x and 1.5x) get a full check? Yes'). "
+     "WR's keyed walk-forward file rebuilt week by week, in order, 2021-26, by the training job's own functions on "
+     "the version 18 matrix (scripts/dev/wrtests/fullcheck.py rebuild): L2 refitted every week (train_blend.fit_l2, "
+     "blend_model.STARTER_W_POS = ('WR',), STARTER_TOP 24, STARTER_W 2.0) and scored by blend_model.score_linear, "
+     "E4 from it, the rank member and its learned weight refitted on the new numbers (wrrank/backfill.week_series), "
+     "M1 and the champion unchanged. The control is the same rebuild with the switch off and must reproduce the "
+     "file's numbers (it scores exactly 0 against itself). Served number, both sides the same way: the recipe's "
+     "walk-forward shift (train_blend.shift_const, and this week's level table, shift_table / blend_model.spec_shift), "
+     "the rank recipe where the rank is fresh, the line and QB-change leans (lean_weight_for, no return lean: the "
+     "rank member reads om_ret), then triggered recency (trigger_recent); the high-line lift is RB/TE only. Rolling "
+     "origin 2021-26, identical graded rows, SEs clustered by team-game, protocol.verdict; targeted rows = the "
+     "control's served top 24 of the week. Also reported: 2026, top 24 and top 24 in 2026, own_views' events (QB "
+     "change, teammate out, returners, new team), pick-right (pairwise.hit: top-24 pairs, top-36 pairs, top-36 and "
+     "all-WR close calls within 3 points, 2026) and a live replay of the latest built week. Pass for a switch-on "
+     "recommendation: pooled, 2026 and top-24 z all >= -1 and pick-right not worse. Sound reason as l2_w2."),
+    (FULL_IDEA, "full_w1.5", False, "Secondary: as full_w2 at STARTER_W 1.5."),
 ]
 
 
