@@ -428,3 +428,36 @@ def score(scratch: Path):
     mg["by_season_under_1"] = {int(s): ms(real[has & (g < 1.0) & (season == s)], cl[has & (g < 1.0) & (season == s)]) for s in K.LEAGUE_SEASONS}
     (scratch / "stage7.json").write_text(json.dumps(out, indent=1))
     print("wrote", scratch / "stage7.json", "team-weeks", len(best), "pairs", len(pairs), "unmapped", nomap)
+
+
+def record(scratch: Path):
+    import protocol
+    o = json.loads((scratch / "stage7.json").read_text())
+    r = protocol.Registry(K.REG)
+    slim = lambda b: {"best_all": b["best_all"], "loso": {s: v["bar"] for s, v in b["loso"].items()},   # noqa: E731
+                      "nested": b["nested"], "curve": [[c["bar"], c["v_today"], c["se"]] for c in b["curve"]]}
+    m = o["min_gain"]
+    r.record("min_gain", "pickup_bar", {"verdict": "confirmed", "team_weeks": m["team_weeks"], "line_0_3": m["line_0_3"],
+                                        **{k: slim(m[k]) for k in ("bar_cost0", "bar_claim", "bar_claim_drop", "bar_held4_claim_drop")}})
+    r.record("min_gain", "by_position", {p: {"line_0_3": v.get("line_0_3"), "under_1": v.get("under_1")}
+                                         for p, v in m["by_position"].items()})
+    r.record("min_gain", "all_candidates", {"n": m["all_candidates"]["n"], "line_0_3": m["all_candidates"]["line_0_3"]})
+    r.record("fa_edge", "free_vs_claim", {"verdict": "not derivable", **{p: {
+        "stream_team_weeks": v["stream_team_weeks"], "second_also_clears": v["second_also_clears"],
+        "p_main": slim(v["p_main"]), "p_1": slim(v["p_1"])} for p, v in o["fa_edge"].items()}})
+    r.record("fa_edge", "def_stream_bar", {p: slim(v) for p, v in o["def_stream_bar"].items()})
+    r.record("kdef_keep", "two_kdef", {"verdict": "not derivable on league pairs; diagnostic: level 0 to 0.5, 0.75+ loses",
+                                       **{p: {"league_pairs": v["league_pairs"], "top12_line": v["top12_line"],
+                                              "top12_bar": slim(v["top12_bar"])} for p, v in o["kdef_keep"].items()}})
+    s = o["slot_switch"]
+    r.record("slot_switch", "lineup_reshape", {"verdict": "costs points, a little", "pairs": s["pairs"],
+                                               "skipped_under_0.5": s["skipped_under_0.5"], "generic_under_0.5": s["generic_under_0.5"],
+                                               "generic_line_0_3": s["generic_line_0_3"], "line_0_3": s["line_0_3"]})
+    r.record("swap_cost", "late_swap", {"verdict": "1.0 is under the derived range; cannot adopt (not replayed)", **o["swap_cost"],
+                                        "break_even_generic_slope": round(o["swap_cost"]["miss"] * o["swap_cost"]["best_bench_scored"]["mean"]
+                                                                          / s["generic_line_0_3"]["b"], 2)})
+    c = o["close"]
+    r.record("close", "close_ratio", {"verdict": "confirmed", **{k: {"derived": v["derived"], "by_season": v["by_season"],
+                                                                   "others": v["others"], "at_or_above": [[a["from"], a["mean"], a["se"], a["n"]] for a in v["at_or_above"]]}
+                                                               for k, v in c.items()}})
+    print("recorded")
