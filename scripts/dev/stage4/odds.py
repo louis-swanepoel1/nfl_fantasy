@@ -7,7 +7,8 @@ projections) and scores the odds that drive decisions.
     python scripts/dev/stage4/odds.py register            # before any score
     python scripts/dev/stage4/odds.py prep  <scratch>     # team distributions per (season, as-of week)
     python scripts/dev/stage4/odds.py check <scratch>     # numpy simulator against league_sim.simulate
-    python scripts/dev/stage4/odds.py grid  <scratch>     # the grid, nested picks, variants -> <scratch>/grid.json
+    python scripts/dev/stage4/odds.py grid  <scratch>     # every value and variant -> <scratch>/grid_rows.pkl
+    python scripts/dev/stage4/odds.py score <scratch>     # curves, nested picks, variants -> <scratch>/grid.json
 """
 from __future__ import annotations
 
@@ -138,8 +139,6 @@ def _bracket(np, seeds, S):
     third, fourth = np.where(hi36, w36, w45), np.where(hi36, w45, w36)
     a, b = play(1, seeds[0], fourth), play(1, seeds[1], third)
     # seed order of the finalists: a holds seed 1 if he won, else the 4th alive; b seed 2 or the 3rd alive
-    rank = {}
-    pos = np.zeros((seeds.shape[0], n), dtype=int)
     return np.where(_first(np, seeds, a, b), play(2, a, b), play(2, b, a))
 
 
@@ -262,9 +261,158 @@ def grid(scratch: Path):
     pickle.dump(rows, (scratch / "grid_rows.pkl").open("wb"))
 
 
+# ---------------------------------------------------------------------------
+# score: curves, nested picks, variants
+# ---------------------------------------------------------------------------
+def score(scratch: Path):
+    import numpy as np
+    rows = pickle.load((scratch / "grid_rows.pkl").open("rb"))
+    by = {}
+    for tau, blend, mode, season, week, t, g, p, y in rows:
+        by.setdefault((tau, blend, mode), []).append((season, week, t, g, p, y))
+    base = by[(*TODAY, "all")]
+    meta = [(r[0], r[1], r[2], r[3]) for r in base]
+    for k, v in by.items():
+        assert [(r[0], r[1], r[2], r[3]) for r in v] == meta, k
+    season = np.array([m[0] for m in meta])
+    week = np.array([m[1] for m in meta])
+    team = np.array([m[2] for m in meta])
+    goal = np.array([m[3] for m in meta])
+    y = np.array([r[5] for r in base])
+    P = {k: np.array([r[4] for r in v]) for k, v in by.items()}
+    eps = 1.0 / (2 * N)
+    SQ = {k: (p - y) ** 2 for k, p in P.items()}
+    LL = {k: -(y * np.log(np.clip(p, eps, 1 - eps)) + (1 - y) * np.log(1 - np.clip(p, eps, 1 - eps)))
+          for k, p in P.items()}
+    naive = np.array([(NAIVE.get(g, 0.5) - yy) ** 2 for g, yy in zip(goal, y)])
+    gm = {g: goal == g for g in GOALS + ("h2h", "med")}
+    ts = season * 100 + team                       # team-season cluster
+    sw = season * 100 + week                       # season-week cluster (this week's games)
+
+    def skill(k, mask, g, w=None):
+        m = mask & gm[g]
+        if w is None:
+            return 1 - SQ[k][m].mean() / naive[m].mean()
+        return 1 - (SQ[k][m] * w[m]).sum() / (naive[m] * w[m]).sum()
+
+    def J(k, mask, w=None, goals=GOALS):
+        gs = [g for g in goals if (mask & gm[g]).any()]
+        return sum(skill(k, mask, g, w) for g in gs) / len(gs)
+
+    def boot(fn, clusters, mask, B=1000, seed=4):
+        """SE of fn(weights) under a cluster bootstrap (weights = times each cluster is drawn)."""
+        rng = np.random.default_rng(seed)
+        ids = np.unique(clusters[mask])
+        pos = np.searchsorted(ids, clusters)
+        pos[~np.isin(clusters, ids)] = 0
+        out = []
+        for _ in range(B):
+            cnt = np.bincount(rng.integers(0, len(ids), len(ids)), minlength=len(ids)).astype(float)
+            out.append(fn(np.where(mask, cnt[pos], 0.0)))
+        return float(np.std(out))
+
+    full = np.isin(season, FULL)
+    res = {"n": {str(s): {g: int((gm[g] & (season == s)).sum()) for g in gm} for s in SEASONS},
+           "n_team_seasons": {str(s): 12 for s in SEASONS}}
+    today = (*TODAY, "all")
+    # 1. The curve on 2023-25 (all three goals), each value against today, paired.
+    curve = {}
+    for tb in COMBOS:
+        k = (*tb, "all")
+        se = boot(lambda w, k=k: J(k, full, w) - J(today, full, w), ts, full) if k != today else 0.0
+        curve[f"{tb[0]:g}/{tb[1]:g}"] = {
+            "J": J(k, full), "d": J(k, full) - J(today, full), "se": se,
+            **{g: skill(k, full, g) for g in GOALS},
+            **{"ll_" + g: float(LL[k][full & gm[g]].mean()) for g in GOALS},
+            "playoff_2026": skill(k, season == 2026, "playoff"),
+            "h2h": float(SQ[k][gm["h2h"]].mean()), "med": float(SQ[k][gm["med"]].mean()),
+            "per_season": {str(s): J(k, season == s) for s in SEASONS}}
+    res["curve"] = curve
+
+    def pick(mask):
+        return max(COMBOS, key=lambda tb: (round(J((*tb, "all"), mask), 6), -tb[0], -abs(tb[1] - 0.5)))
+    # 2. Leave one season out (2023-25); 2026 at the pick of 2023-25.
+    held = {}
+    pk_of = {}
+    for s in SEASONS:
+        tr = full & (season != s)
+        tb = pick(tr)
+        pk_of[s] = tb
+        k, m = (*tb, "all"), season == s
+        held[str(s)] = {"pick": list(tb), "train_J_pick": J(k, tr), "train_J_today": J(today, tr),
+                        "J_pick": J(k, m), "J_today": J(today, m), "d": J(k, m) - J(today, m),
+                        "se": boot(lambda w, k=k, m=m: J(k, m, w) - J(today, m, w), ts, m),
+                        **{g + "_pick": skill(k, m, g) for g in GOALS if (m & gm[g]).any()},
+                        **{g + "_today": skill(today, m, g) for g in GOALS if (m & gm[g]).any()},
+                        "h2h_pick": float(SQ[k][m & gm["h2h"]].mean()), "h2h_today": float(SQ[today][m & gm["h2h"]].mean()),
+                        "med_pick": float(SQ[k][m & gm["med"]].mean()), "med_today": float(SQ[today][m & gm["med"]].mean())}
+    sq_h = np.zeros(len(y))
+    for s in SEASONS:
+        sq_h[season == s] = SQ[(*pk_of[s], "all")][season == s]
+    allm = np.ones(len(y), dtype=bool)
+
+    def Jh(w):
+        out = []
+        for g in GOALS:
+            m = gm[g]
+            out.append((1 - (sq_h[m] * w[m]).sum() / (naive[m] * w[m]).sum())
+                       - (1 - (SQ[today][m] * w[m]).sum() / (naive[m] * w[m]).sum()))
+        return sum(out) / len(out)
+    d = Jh(np.ones(len(y)))
+    se = boot(Jh, ts, allm)
+    res["held"] = held
+    res["held_pooled"] = {"d": d, "se": se, "z": d / se if se else 0.0,
+                          "seasons_better": sum(1 for s in SEASONS if held[str(s)]["d"] > 0)}
+    res["pick_all"] = list(pick(full))
+    # 3. SWL-3 variants at today's values (and at every value, for the record).
+    var = {}
+    for mode in MODES[1:]:
+        k = (*TODAY, mode)
+        var[mode] = {}
+        for g, cl in (("h2h", sw), ("med", sw)):
+            m = gm[g]
+            dd = float(SQ[k][m].mean() - SQ[today][m].mean())
+            sse = boot(lambda w, k=k, m=m: ((SQ[k][m] - SQ[today][m]) * w[m]).sum() / w[m].sum(), cl, m)
+            var[mode][g] = {"brier": float(SQ[k][m].mean()), "today": float(SQ[today][m].mean()), "d": dd, "se": sse,
+                            "n": int(m.sum()),
+                            "per_season": {str(s): float((SQ[k] - SQ[today])[m & (season == s)].mean()) for s in SEASONS}}
+        var[mode]["J_full"] = {"v": J(k, full), "today": J(today, full), "d": J(k, full) - J(today, full),
+                               "se": boot(lambda w, k=k: J(k, full, w) - J(today, full, w), ts, full)}
+        var[mode]["playoff_2026"] = {"v": skill(k, season == 2026, "playoff"),
+                                     "today": skill(today, season == 2026, "playoff")}
+        for g in GOALS:
+            var[mode][g] = {"v": skill(k, full, g), "today": skill(today, full, g)}
+    res["variants"] = var
+    # This week's win Brier by TAU at BLEND 0.5 with the card's own (no offset, no blend) as reference.
+    card = (0.0, 0.0, "all")
+    res["week_by_tau"] = {f"{t:g}": {g: float(SQ[(t, 0.5, "all")][gm[g]].mean()) for g in ("h2h", "med")} for t in TAUS}
+    res["week_card"] = {g: float(SQ[card][gm[g]].mean()) for g in ("h2h", "med")}
+    res["week_coin"] = 0.25
+    # Calibration of this week's head-to-head chance (favourite's side), today vs the card-week variant.
+    cal = {}
+    for name, k in (("today", today), ("card_now", (*TODAY, "card_now")), ("nooff_now", (*TODAY, "nooff_now"))):
+        m = gm["h2h"]
+        p, yy = P[k][m], y[m]
+        fav = np.where(p >= 0.5, p, 1 - p)
+        won = np.where(p >= 0.5, yy, 1 - yy)
+        cal[name] = [{"lo": lo, "hi": hi, "n": int(((fav >= lo) & (fav < hi)).sum()),
+                      "said": float(fav[(fav >= lo) & (fav < hi)].mean()) if ((fav >= lo) & (fav < hi)).any() else None,
+                      "won": float(won[(fav >= lo) & (fav < hi)].mean()) if ((fav >= lo) & (fav < hi)).any() else None}
+                     for lo, hi in ((0.5, 0.55), (0.55, 0.6), (0.6, 0.7), (0.7, 1.01))]
+    res["h2h_calibration"] = cal
+    (scratch / "grid.json").write_text(json.dumps(res, indent=1))
+    reg = protocol.Registry(REG)
+    reg.record(IDEA, "nested_pick", {"held": held, "held_pooled": res["held_pooled"], "pick_all": res["pick_all"]})
+    reg.record(IDEA, "nooff_now", var["nooff_now"])
+    reg.record(IDEA, "card_now", var["card_now"])
+    reg.record(IDEA, "curve", {k: {"J": round(v["J"], 4), "d": round(v["d"], 4), "se": round(v["se"], 4)}
+                               for k, v in curve.items()})
+    print(json.dumps({"held": held, "pooled": res["held_pooled"], "pick_all": res["pick_all"]}, indent=1))
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "register":
         register()
     else:
-        {"prep": prep, "check": check, "grid": grid}[cmd](Path(sys.argv[2]))
+        {"prep": prep, "check": check, "grid": grid, "score": score}[cmd](Path(sys.argv[2]))
