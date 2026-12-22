@@ -131,7 +131,10 @@ def served(mat, wf_dir, weight):
     """The frame of one rebuilt file: graded target-season rows with an E4 number, served as this week's row is
     today: the recipe's walk-forward shift (constant, or the level table at LEVEL_SHIFT_POS), the rank recipe on a
     fresh rank, the line / QB-change leans toward the champion, then triggered recency."""
-    import score as TR      # scripts/dev/trigrec/score.py: row_dicts, base_served
+    import importlib.util
+    sp = importlib.util.spec_from_file_location("trigrec_score", C.SCRIPTS / "dev" / "trigrec" / "score.py")
+    TR = importlib.util.module_from_spec(sp)      # scripts/dev/trigrec/score.py: row_dicts, base_served
+    sp.loader.exec_module(TR)
     switch(weight)
     I = TB.Inputs(POS, mat, wf_dir)
     prob = BM.wf_input_problem(I.store(), POS)
@@ -222,7 +225,12 @@ def score(out, record):
     items = [{"key": str(p), "season": int(s), "week": int(w), "actual": float(y), "off": float(x), "w2": float(u), "w15": float(v)}
              for p, s, w, y, x, u, v in zip(A["pid"], A["season"], A["week"], A["y"], a, F["w2"]["served"], F["w15"]["served"])]
     for n in ("w2", "w15"):
-        print(n, json.dumps(OV.player_season_view(items, "off", n), default=str)[:900])
+        v = OV.player_season_view(items, "off", n)
+        for g in ("over", "under"):
+            x = v[g]
+            print(f"- {n}, {g} ({x['off']['n']} of {v['player_seasons']} player-seasons): late-season miss {x['off']['late_abs']} -> {x[n]['late_abs']} "
+                  f"(gain {x['late_gain']}, z {x['late_z']}); games until the miss halves {x['off']['halves_median']} -> {x[n]['halves_median']}, "
+                  f"never {x['off']['never_halves']} -> {x[n]['never_halves']}")
     print("\n### Pick-right (higher number scored more; before -> after, z clustered by week, pairs)\n\n"
           "| Change | Top 24, every pair | Top 36, every pair | Top 36, within 3 points | All WRs, within 3 points | 2026: top 24 | 2026: top 36 | 2026: top 36 within 3 | 2026: all within 3 |\n|---|---|---|---|---|---|---|---|---|")
     for name, x, b in res:
