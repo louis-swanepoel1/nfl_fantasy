@@ -136,7 +136,7 @@ class Universe:
         for s in range(FIRST_SEASON, current + 1):
             self.raw[s] = {"player_weeks": f.player_weeks(s, current), "team_weeks": f.team_weeks(s, current),
                            "snaps": f.snaps(s, current), "injuries": f.injuries(s, current)}
-        self.pbp = {s: F.pbp_aggregates(f, s, current) for s in self.raw}
+        self.pbp = {s: F.pbp_aggregates(f, s, current, need_i10=bool(rz10_pos())) for s in self.raw}
         self.xfp = {s: F.xfp(f, s, current) for s in self.raw}
         try:
             pfr_map = f.pfr_map()
@@ -238,6 +238,37 @@ def pbp_published(agg: dict | None, team: str, week) -> bool:
     Stat lines arrive before play-by-play, so a played game can still be missing here; that game is unknown, not 0."""
     key = f"{team}|{week}"
     return bool(agg) and (key in (agg.get("proe") or {}) or key in (agg.get("team_rz") or {}))
+
+
+RZ10_KEYS = {"RB": ("c10", "team_c10"), "WR": ("t10", "team_t10"), "TE": ("t10", "team_t10")}
+
+
+def rz10_pos() -> tuple:
+    """The positions whose rows carry rz10: own_model.RZ10_POS (off: empty)."""
+    import own_model
+    return tuple(own_model.RZ10_POS)
+
+
+def inside10_share(pbp: dict, pos: str, gsis: str, window: list[dict]) -> float | None:
+    """His share of his team's work inside the 10 over `window` (games he played): carries for an RB, targets for
+    a WR or TE; his sum over his team's sum, so a game without one of his counts 0 against the team's plays. A
+    game whose play-by-play isn't published, or whose aggregates predate the inside-10 keys, is skipped (unknown,
+    never 0). None when no window game is known; 0 when the team had no such play. reports/research_rz_weight.md."""
+    keys = RZ10_KEYS.get(pos)
+    if not keys:
+        return None
+    me = tm = 0
+    known = False
+    for g in window:
+        agg = pbp.get(g["season"]) or {}
+        if keys[0] not in agg or keys[1] not in agg or not pbp_published(agg, g.get("team"), g["week"]):
+            continue
+        known = True
+        me += agg[keys[0]].get(f"{gsis}|{g['week']}", 0)
+        tm += agg[keys[1]].get(f"{g.get('team')}|{g['week']}", 0)
+    if not known:
+        return None
+    return me / tm if tm else 0.0
 
 
 def touch_window_mean(pbp: dict, key: str, gsis: str, window: list[dict], zero_fill: bool = False) -> float | None:
@@ -749,6 +780,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
     inp = U.inputs(s, w)
     inp.id_map = U.id_map
     ctx = Ctx(inp, cache=U.cache)
+    rz10_on = rz10_pos()
     km, dm = kdef.KickerModel(ctx), kdef.DefenseModel(ctx)
     d = ctx.cur
     games = {k[0]: g for k, g in d.games.items() if k[1] == w}
@@ -891,6 +923,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                "xfp": _window_mean(U.xfp[s], gsis, win, s, prev_xfp),
                "rz": touch_window_mean(U.pbp, "rz", gsis, win, rz_zero_fill(pos)) or 0.0,
                "gl": touch_window_mean(U.pbp, "gl", gsis, win, rz_zero_fill(pos)) or 0.0,
+               **({"rz10": inside10_share(U.pbp, pos, gsis, win) or 0.0} if pos in rz10_on else {}),
                **_pfr_window(U, gsis, win, s),
                "status": status, "practice": practice,
                # His own chance reads the line's reason (rest vs injured); teammates' roles (own_model's

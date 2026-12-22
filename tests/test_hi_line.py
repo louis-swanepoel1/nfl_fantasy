@@ -17,6 +17,8 @@ import blend_live as BL  # noqa: E402
 import blend_model as BM  # noqa: E402
 from test_blend_live import wr_export  # noqa: E402
 from test_blend_model import rb_export, te_export  # noqa: E402
+# The deploy gate lists this module (board.yml OFFLINE_TESTS); the back-out lift's suite rides along until it is listed.
+from test_mate_out_lift import BackOutLift, BackOutTraining  # noqa: E402,F401
 
 G = 0.06
 MEM = {"L2": 9.0, "M1": 11.0, "champ": 6.0}

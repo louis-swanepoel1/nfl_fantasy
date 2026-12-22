@@ -140,6 +140,26 @@ def wind15_features(features: dict, on=None) -> dict:
 
 
 FEATURES = wind15_features(FEATURES)
+# Share of the team's work inside the 10 (research, 18 Dec 2026; reports/research_rz_weight.md; owner, 15 Dec 2026:
+# "Goal line/red zone work/targets need to be in the model, but likely as a small-ish input. The weight should be
+# investigated/determined"). `rz10`: an RB's share of his team's inside-10 carries, a WR's or TE's of its inside-10
+# targets (matrix.inside10_share). OFF. Rolling origin 2021-26 as a Base input beside rz and gl: RB +0.03% (z 0.5),
+# heavy users +0.10% (z 1.0), weight +1.27 points per unit of share; TE 0.00% (z 0.2), +0.92; both sound path only.
+# WR is worse (-0.06%, z -2.5): never list WR without a new test. A position listed here needs, before the first
+# build: FIELDS_VERSION bumped, the play-by-play aggregates refetched with the inside-10 keys, data/training
+# repacked with rz10 and the Blend's stores rebuilt (the champion member reads the Base inputs). The tested window
+# was his last 8 played games; week_rows passes the role window (about 4), so re-test on it before switching on.
+RZ10 = "rz10"
+RZ10_POS: tuple = ()
+
+
+def rz10_features(features: dict, on=None) -> dict:
+    """`features` with rz10 appended at the positions in `on` (default: the switch, RZ10_POS)."""
+    on = RZ10_POS if on is None else on
+    return {p: (list(n) + [RZ10] if p in on and RZ10 not in n else n) for p, n in features.items()}
+
+
+FEATURES = rz10_features(FEATURES)
 # Time of season (research, 16 Dec 2026; reports/research_time_of_season.md): ON at DEF (owner, 16 Dec 2026:
 # "Switch on now. Rescore in January"). The one phase effect with a
 # usable live form: a defence whose team is eliminated scores about 1.2 under the number in Weeks 13-17 (z -2.2).
@@ -159,6 +179,27 @@ def elim_late_features(features: dict, on=None) -> dict:
 
 
 FEATURES = elim_late_features(FEATURES)
+# The Base WR model without its red-zone inputs (research, 22 Dec 2026; reports/research_wr_fit_tests.md; first seen
+# as a diagnostic in research_rz_weight.md): OFF. Registered primary, rolling origin 2021-26: WR's Base number is
+# better without rz and gl, +0.05% (z 2.1), every season won or tied, 2026 +0.04% (z 1.6): the small-win path
+# (expected realised +0.007%); rz takes the wrong sign at WR and the role is read through expected points and
+# touchdown history. The served WR number is level (-0.00%, z -0.3): the Base model reaches it only through the
+# leans. No stored field changes (rz and gl stay on the rows; RB, TE and the Blend's members read them), so no
+# FIELDS_VERSION change by itself, but the walk-forward file's WR champion numbers were made with them: before a
+# switch-on rebuild them (and the WR starters' flags they rank) and push to `blend-train` on the owner's word. A
+# switch changes on the owner's word: WR_NO_RZ = True (the first build after must be a full one: cached fits carry
+# the old input list).
+WR_NO_RZ = False
+NO_RZ_DROPS = ("rz", "gl")
+
+
+def no_rz_features(features: dict, on=None) -> dict:
+    """`features` with WR's rz and gl left out when `on` (default: the switch, WR_NO_RZ); other positions as given."""
+    on = WR_NO_RZ if on is None else on
+    return {p: ([x for x in n if x not in NO_RZ_DROPS] if on and p == "WR" else n) for p, n in features.items()}
+
+
+FEATURES = no_rz_features(FEATURES)
 LABELS = {
     "om_ppg": "Points a game this season", "om_g": "Games this season", "om_ppg_prev": "Points a game last season",
     "om_shr": "Points a game, this and last season (shrunk)", "om_l2": "Last two games",

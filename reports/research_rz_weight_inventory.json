@@ -1,0 +1,340 @@
+{
+ "RB": {
+  "champ": {
+   "rz": {
+    "pts_per_unit": 0.234,
+    "std": 0.345,
+    "rank": 17,
+    "of": 59
+   },
+   "gl": {
+    "pts_per_unit": 0.263,
+    "std": 0.158,
+    "rank": 29,
+    "of": 59
+   },
+   "xfp": {
+    "pts_per_unit": -0.146,
+    "std": -0.751,
+    "rank": 11,
+    "of": 59
+   },
+   "om_td": {
+    "pts_per_unit": -3.882,
+    "std": -1.038,
+    "rank": 6,
+    "of": 59
+   },
+   "om_ntd": {
+    "pts_per_unit": 0.216,
+    "std": 0.696,
+    "rank": 12,
+    "of": 59
+   }
+  },
+  "L2": {
+   "cols": 1805,
+   "rz_cols": 70,
+   "share_abs": 0.0376,
+   "net_std": 0.277,
+   "nonzero": 70,
+   "top": [
+    [
+     "p_car_i10_tsh_s",
+     0.043,
+     64
+    ],
+    [
+     "p_car_i5_tsh_l4",
+     0.041,
+     78
+    ],
+    [
+     "p_car_i10_tsh_l4",
+     0.036,
+     102
+    ],
+    [
+     "p_car_i10_g_s",
+     0.034,
+     118
+    ],
+    [
+     "o_tmix_ez_g_ps",
+     -0.034,
+     121
+    ]
+   ]
+  },
+  "L3": {
+   "cols": 1805,
+   "rz_cols": 70,
+   "share_abs": 0.0,
+   "net_std": 0.0,
+   "nonzero": 0,
+   "top": [
+    [
+     "o_dr_rz_g_l4",
+     0.0,
+     242
+    ],
+    [
+     "o_dr_rz_g_l8",
+     0.0,
+     243
+    ],
+    [
+     "o_dr_rz_g_ps",
+     0.0,
+     244
+    ],
+    [
+     "o_dr_rz_g_s",
+     0.0,
+     245
+    ],
+    [
+     "o_dr_rz_td_l4",
+     0.0,
+     246
+    ]
+   ]
+  },
+  "H5": {
+   "cols": 1628,
+   "rz_cols": 48,
+   "share_abs": 0.0348,
+   "net_std": 0.011,
+   "nonzero": 48,
+   "top": [
+    [
+     "p_tgt_i10_tsh_l4",
+     0.18,
+     13
+    ],
+    [
+     "p_tgt_i5_tsh_ps",
+     0.153,
+     23
+    ],
+    [
+     "p_tgt_i10_tsh_ps",
+     -0.12,
+     61
+    ],
+    [
+     "p_tgt_ez_g_l4",
+     -0.089,
+     160
+    ],
+    [
+     "o_dr_rz_g_l8",
+     -0.088,
+     164
+    ]
+   ]
+  },
+  "M1": {
+   "splits": 5600,
+   "rz_splits": 123,
+   "top": [
+    [
+     "p_car_i10_tsh_s",
+     13
+    ],
+    [
+     "p_car_i5_tsh_l4",
+     12
+    ],
+    [
+     "o_dr_rz_g_s",
+     8
+    ],
+    [
+     "t_i10_plays_g_h4",
+     7
+    ]
+   ]
+  }
+ },
+ "WR": {
+  "champ": {
+   "rz": {
+    "pts_per_unit": -0.101,
+    "std": -0.057,
+    "rank": 47,
+    "of": 55
+   },
+   "gl": {
+    "pts_per_unit": 0.57,
+    "std": 0.125,
+    "rank": 37,
+    "of": 55
+   },
+   "xfp": {
+    "pts_per_unit": -0.065,
+    "std": -0.318,
+    "rank": 19,
+    "of": 55
+   },
+   "om_td": {
+    "pts_per_unit": -0.721,
+    "std": -0.128,
+    "rank": 36,
+    "of": 55
+   },
+   "om_ntd": {
+    "pts_per_unit": 0.141,
+    "std": 0.454,
+    "rank": 14,
+    "of": 55
+   }
+  },
+  "L2": {
+   "cols": 1732,
+   "rz_cols": 48,
+   "share_abs": 0.0217,
+   "net_std": 0.096,
+   "nonzero": 48,
+   "top": [
+    [
+     "p_tgt_i10_tsh_ps",
+     -0.065,
+     35
+    ],
+    [
+     "p_tgt_i10_tsh_l4",
+     0.046,
+     75
+    ],
+    [
+     "o_tmix_ez_g_ps",
+     -0.042,
+     96
+    ],
+    [
+     "p_tgt_ez_g_l4",
+     -0.032,
+     191
+    ],
+    [
+     "p_tgt_ez_tsh_l4_n",
+     -0.028,
+     258
+    ]
+   ]
+  },
+  "M1": {
+   "splits": 5600,
+   "rz_splits": 125,
+   "top": [
+    [
+     "o_tmix_ez_g_ps",
+     18
+    ],
+    [
+     "o_dr_rz_td_l8",
+     14
+    ],
+    [
+     "p_tgt_ez_tsh_s_n",
+     6
+    ],
+    [
+     "t_ez_tgt_g_h4",
+     5
+    ]
+   ]
+  }
+ },
+ "TE": {
+  "champ": {
+   "rz": {
+    "pts_per_unit": 0.164,
+    "std": 0.083,
+    "rank": 21,
+    "of": 44
+   },
+   "gl": {
+    "pts_per_unit": 0.418,
+    "std": 0.082,
+    "rank": 22,
+    "of": 44
+   },
+   "xfp": {
+    "pts_per_unit": -0.078,
+    "std": -0.298,
+    "rank": 8,
+    "of": 44
+   },
+   "om_td": {
+    "pts_per_unit": -0.963,
+    "std": -0.143,
+    "rank": 19,
+    "of": 44
+   },
+   "om_ntd": {
+    "pts_per_unit": 0.109,
+    "std": 0.263,
+    "rank": 9,
+    "of": 44
+   }
+  },
+  "L2": {
+   "cols": 1711,
+   "rz_cols": 48,
+   "share_abs": 0.0324,
+   "net_std": 0.007,
+   "nonzero": 48,
+   "top": [
+    [
+     "p_tgt_ez_g_l4",
+     -0.03,
+     57
+    ],
+    [
+     "p_tgt_ez_tsh_ps_n",
+     0.028,
+     74
+    ],
+    [
+     "o_tmix_ez_g_s",
+     -0.027,
+     83
+    ],
+    [
+     "t_ez_tgt_g_ps",
+     0.024,
+     119
+    ],
+    [
+     "o_dr_rz_td_l8",
+     0.024,
+     128
+    ]
+   ]
+  },
+  "M1": {
+   "splits": 1200,
+   "rz_splits": 7,
+   "top": [
+    [
+     "p_tgt_ez_tsh_h4",
+     2
+    ],
+    [
+     "p_tgt_ez_tsh_s",
+     1
+    ],
+    [
+     "t_i10_plays_g_ps",
+     1
+    ],
+    [
+     "o_tmix_ez_g_l4",
+     1
+    ]
+   ]
+  }
+ }
+}

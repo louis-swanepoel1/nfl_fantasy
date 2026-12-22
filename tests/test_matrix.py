@@ -890,5 +890,69 @@ class TouchWindow(unittest.TestCase):
         self.assertNotIn('U.pbp[s]["gl"]', src)
 
 
+class Inside10Share(unittest.TestCase):
+    """His share of his team's work inside the 10 (matrix.inside10_share, own_model.RZ10_POS;
+    reports/research_rz_weight.md). Wired off: no row field, no model input."""
+
+    def setUp(self):
+        self.win = [{"season": 2026, "week": w, "team": "CIN"} for w in (9, 8, 7, 6)]
+        pub = {"proe": {f"CIN|{w}": [0.1, 20] for w in (6, 7, 8, 9)}, "team_rz": {}}
+        self.pbp = {2026: {**pub, "c10": {"p1|9": 3, "p1|7": 1, "p2|8": 2}, "t10": {"w1|9": 2, "p1|9": 1},
+                           "team_c10": {"CIN|9": 4, "CIN|8": 2, "CIN|7": 2}, "team_t10": {"CIN|9": 4, "CIN|6": 1}}}
+
+    def test_share_is_his_sum_over_his_teams(self):
+        # 4 of the team's 8 carries inside the 10; Week 8 (none of his) and Week 6 (none at all) count against him
+        self.assertAlmostEqual(M.inside10_share(self.pbp, "RB", "p1", self.win), 4 / 8)
+        self.assertAlmostEqual(M.inside10_share(self.pbp, "RB", "p2", self.win), 2 / 8)
+        self.assertEqual(M.inside10_share(self.pbp, "RB", "nobody", self.win), 0.0)
+
+    def test_receivers_read_targets_and_backs_read_carries(self):
+        self.assertAlmostEqual(M.inside10_share(self.pbp, "WR", "w1", self.win), 2 / 5)
+        self.assertAlmostEqual(M.inside10_share(self.pbp, "TE", "w1", self.win), 2 / 5)
+        self.assertAlmostEqual(M.inside10_share(self.pbp, "WR", "p1", self.win), 1 / 5)
+        self.assertIsNone(M.inside10_share(self.pbp, "QB", "p1", self.win))
+
+    def test_unpublished_or_old_aggregates_are_unknown_not_zero(self):
+        pbp = {2026: dict(self.pbp[2026], proe={f"CIN|{w}": [0.1, 20] for w in (6, 7, 8)})}   # Week 9 not out
+        self.assertAlmostEqual(M.inside10_share(pbp, "RB", "p1", self.win), 1 / 4)
+        old = {2026: {k: v for k, v in self.pbp[2026].items() if k not in ("c10", "team_c10")}}
+        self.assertIsNone(M.inside10_share(old, "RB", "p1", self.win))       # a cache from before the keys
+        self.assertIsNone(M.inside10_share({}, "RB", "p1", self.win))
+        none = {2026: dict(self.pbp[2026], team_c10={}, c10={})}
+        self.assertEqual(M.inside10_share(none, "RB", "p1", self.win), 0.0)  # known games, no carry inside the 10
+
+    def test_a_missed_game_is_not_in_the_window(self):
+        win = [g for g in self.win if g["week"] != 8]
+        self.assertAlmostEqual(M.inside10_share(self.pbp, "RB", "p1", win), 4 / 6)
+
+    def test_the_play_rule(self):
+        import features as F
+        self.assertEqual(F.inside10(10, "r1", "NA"), ("t10", "r1"))
+        self.assertEqual(F.inside10(3, "", "b1"), ("c10", "b1"))
+        self.assertEqual(F.inside10(3, "r1", "b1"), ("t10", "r1"))      # a pass play credits the receiver
+        self.assertIsNone(F.inside10(11, "r1", "b1"))
+        self.assertIsNone(F.inside10(5, "NA", ""))
+        self.assertIsNone(F.inside10(None, "r1", "b1"))
+
+    def test_switch_is_off_and_changes_nothing(self):
+        # Off until the owner says otherwise: no position listed, the input in no model, no row field.
+        import own_model
+        self.assertEqual(own_model.RZ10_POS, ())
+        self.assertEqual(M.rz10_pos(), ())
+        for pos, names in own_model.FEATURES.items():
+            self.assertNotIn(own_model.RZ10, names, pos)
+        self.assertEqual(own_model.rz10_features(own_model.FEATURES), own_model.FEATURES)
+
+    def test_switch_on_adds_the_input_only_where_listed(self):
+        import own_model
+        on = own_model.rz10_features(own_model.FEATURES, on=("RB", "TE"))
+        self.assertEqual(on["RB"], list(own_model.FEATURES["RB"]) + ["rz10"])
+        self.assertEqual(on["TE"][-1], "rz10")
+        self.assertEqual(on["WR"], own_model.FEATURES["WR"])             # WR tested worse: never by default
+        self.assertEqual(own_model.rz10_features(on, on=("RB", "TE")), on)   # not added twice
+        self.assertEqual(own_model.value({"rz10": 0.4}, "rz10"), 0.4)
+        self.assertEqual(own_model.value({}, "rz10"), 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()
