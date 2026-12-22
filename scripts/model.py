@@ -2459,6 +2459,19 @@ def _lineup_total(lineup, by_id) -> float:
 
 
 SWAP_MAX_COST = 1.0   # rule 5: a late-swap rearrangement is adopted only at this many projected points or less
+# Stage 7 of reports/constants_inventory.md (reports/stage7_decision_bars.md): 1.0 has no replay (kickoff order and
+# the day's listings are not in the cache). From measured parts, holding a later spot pays up to about
+# (chance he sits) x (the backup's points) = 0.20 x 10.4 = 2.1 points for a Questionable starter (20% sat, 381
+# events; the best fitting bench player scored 10.4; a projected point of lineup gain realised 0.99), and 1.0 is the
+# break-even for a starter about 90% to play. The derived value is wired off: the bar is rule 5's text, so only
+# the owner's word turns it on.
+SWAP_COST_DERIVED = 2.0
+SWAP_COST_TUNED = False
+
+
+def swap_max_cost() -> float:
+    """Rule 5's bar on a late-swap rearrangement: today's 1.0, or Stage 7's derived value when the owner turns it on."""
+    return SWAP_COST_DERIVED if SWAP_COST_TUNED else SWAP_MAX_COST
 
 
 def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
@@ -2512,7 +2525,7 @@ def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
     plan = {"is_starter": is_starter, "q_val": q_val, "weakest": weakest, "option": None, "apply": False,
             "was_started": set(started), "starter_hold": None, "no_fit": False}
     best = min(options, key=lambda o: o[:4]) if options else None
-    if best and best[4]["id"] in started and not (is_starter and best[0] <= SWAP_MAX_COST):
+    if best and best[4]["id"] in started and not (is_starter and best[0] <= swap_max_cost()):
         # The cheapest cover is a player who already starts, and benching him to hold costs more than
         # a swap may: he is not a backup to name. "Start Smith; if he's inactive swap in Pickens" was
         # shown with Pickens in the lineup (owner, 1 Dec 2026). A bench player is named if one
@@ -2520,7 +2533,7 @@ def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
         plan["starter_hold"] = {"b": best[4], "cost": best[0]}
         bench = [o for o in options if o[4]["id"] not in started]
         best = min(bench, key=lambda o: o[:4]) if bench else None
-    if best and is_starter and best[0] > SWAP_MAX_COST:
+    if best and is_starter and best[0] > swap_max_cost():
         # Rule 5 adopts a rearrangement only at SWAP_MAX_COST or less. One that is not adopted is not
         # in the lineup the page shows: its backup is not named as the swap (the cheapest costs too
         # much, so every other one does too).
@@ -2529,7 +2542,7 @@ def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
     if best:
         cost, _, _, i, b, sl, lu = best
         plan["option"] = {"cost": cost, "i": i, "b": b, "slot": sl, "lineup": lu}
-        plan["apply"] = is_starter and cost <= SWAP_MAX_COST
+        plan["apply"] = is_starter and cost <= swap_max_cost()
         plan["starter_hold"] = None
     return plan
 
