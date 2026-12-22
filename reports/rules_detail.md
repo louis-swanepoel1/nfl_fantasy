@@ -871,3 +871,7 @@ The old line, in full:
 
 ### Replaced in CLAUDE.md, 22 Dec 2026 (WR level shift switched off)
     - **Median shift by level** (owner, 16 Dec 2026: on; `blend_model.LEVEL_SHIFT_POS = ("WR",)`, `reports/research_mcconkey_gap.md`): this week's WR recipes read a walk-forward shift by level (five bands of the unshifted number, interpolated) in place of one constant; later weeks keep the constant; an export without a table serves the constant. Sound path: pooled +0.05% (z 1.2), 2026 +0.16%, top 24 +0.20% (top 24 scored above us 52.6%, z 2.6). Starts with the first training run after the merge; full check after 4 graded weeks. McConkey's gap (11.4 v Sleeper 14.2) is his share input, not this.
+
+
+### Replaced in CLAUDE.md, 22 Dec 2026 (possible-keeper cut measured, Stage 8)
+  - **Keeper worth today is an option** (owner, 4 Dec: "everyone drafted from the 7th round is a gamble"; `reports/research_keeper_option.md`). The choice is made in August, so dropping or trading him costs E[max(0, margin)], where margin = projection − replacement − pick value, using the projection's calibrated SD (`keepers.option_value`, `p_worth`, `keeper_loss`: the expected best two with him minus without him). The verdict stays on the mean. A **possible keeper** (`p_worth` ≥ `POSSIBLE_P` 0.25, a judgment cut) is never a drop candidate. The full-SD option is an upper bound; the right spread is what we learn by August (Fable follow-up).
