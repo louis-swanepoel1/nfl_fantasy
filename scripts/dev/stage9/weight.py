@@ -135,6 +135,84 @@ def run(scratch: Path, out: Path, delta: float = DELTA, n: int = N):
     (out / f"rows_d{delta:g}.json").write_text(json.dumps({"goals": g, "delta": delta, "n": n, "rows": rows}))
 
 
+# ---------------------------------------------------------------------------
+# score
+# ---------------------------------------------------------------------------
+def _games(seed):
+    """Chance of a title-path game and a last-place-path game in Weeks 15, 16, 17 from the seed odds, every
+    game a coin flip (seeds 1-2 and 11-12 have the Week 15 bye; the toilet bowl's loser advances)."""
+    top, mid, low, bot = sum(seed[0:2]), sum(seed[2:6]), sum(seed[6:10]), sum(seed[10:12])
+    return ([mid, top + mid / 2, (top + mid / 2) / 2], [low, bot + low / 2, (bot + low / 2) / 2])
+
+
+def score(out: Path, delta: float = DELTA, write: bool = True):
+    import numpy as np
+    blob = json.loads((out / f"rows_d{delta:g}.json").read_text())
+    g = blob["goals"]
+    U = lambda v: g["playoffs"] * v[0] + g["title"] * v[1] - g["avoid_last"] * v[2]   # noqa: E731
+    R = []
+    for r in blob["rows"]:
+        reg = [U(v) for v in r["reg"].values()]
+        po = [U(r["po"][str(w)]) for w in (15, 16, 17)]
+        tg, lg = _games(r["seed"])
+        R.append({"season": r["season"], "week": r["week"], "team": r["team"], "pp": r["p"][0],
+                  "reg": float(np.mean(reg)), "po": float(np.mean(po)), "po_w": po, "reg_now": reg[0],
+                  "reg_later": float(np.mean(reg[1:])) if len(reg) > 1 else None,
+                  "po_title": float(np.mean([g["title"] * r["po"][str(w)][1] for w in (15, 16, 17)])),
+                  "po_last": float(np.mean([-g["avoid_last"] * r["po"][str(w)][2] for w in (15, 16, 17)])),
+                  "games": float(np.mean([g["title"] * a + g["avoid_last"] * b for a, b in zip(tg, lg)])),
+                  "stand": "contender" if r["p"][0] >= CONTENDER else "out" if r["p"][0] < OUT else "bubble"})
+    rng = np.random.default_rng(9)
+
+    def ratio(rows, num=lambda x: x["po"], den=lambda x: x["reg"]):
+        cl = {}
+        for x in rows:
+            cl.setdefault((x["season"], x["team"]), []).append(x)
+        keys = sorted(cl)
+        a = np.array([sum(num(x) for x in cl[k]) for k in keys])
+        b = np.array([sum(den(x) for x in cl[k]) for k in keys])
+        if not len(keys) or b.sum() <= 0:
+            return None
+        idx = rng.integers(0, len(keys), (4000, len(keys)))
+        bs = a[idx].sum(1) / np.where(b[idx].sum(1) > 0, b[idx].sum(1), np.nan)
+        q = np.nanpercentile(bs, [2.5, 16, 84, 97.5])
+        return {"r": float(a.sum() / b.sum()), "lo95": float(q[0]), "lo68": float(q[1]), "hi68": float(q[2]),
+                "hi95": float(q[3]), "n": len(rows), "clusters": len(keys),
+                "reg_per_pt": float(b.sum() / len(rows)), "po_per_pt": float(a.sum() / len(rows))}
+    prim = [x for x in R if x["week"] in PRIMARY_WEEKS]
+    res = {"delta": delta, "draws": blob["n"], "goals": g, "primary": ratio(prim), "all_weeks": ratio(R),
+           "bid_form_c": ratio(prim, den=lambda x: x["pp"] * x["reg"]),
+           "stakes_form_k": ratio(prim, den=lambda x: x["games"] * x["reg"]),
+           "by_standing": {s: ratio([x for x in prim if x["stand"] == s]) for s in ("contender", "bubble", "out")},
+           "by_week": {w: ratio([x for x in R if x["week"] == w]) for w in range(1, 15)},
+           "by_season": {s: ratio([x for x in prim if x["season"] == s]) for s in (2023, 2024, 2025, 2026)},
+           "by_po_week": {w: ratio(prim, num=lambda x, w=w: x["po_w"][w - 15]) for w in (15, 16, 17)},
+           "title_part": ratio(prim, num=lambda x: x["po_title"]), "last_part": ratio(prim, num=lambda x: x["po_last"]),
+           "vs_this_week": ratio(prim, den=lambda x: x["reg_now"]),
+           "vs_later_reg": ratio([x for x in prim if x["reg_later"] is not None], den=lambda x: x["reg_later"]),
+           "standing_by_week": {s: {w: (ratio([x for x in R if x["stand"] == s and x["week"] == w]) or {}).get("r")
+                                    for w in range(1, 15)} for s in ("contender", "bubble", "out")},
+           "mix": {s: sum(x["stand"] == s for x in prim) / len(prim) for s in ("contender", "bubble", "out")}}
+    # per team: the playoff share phi = po / (po + reg), and each form's error in it
+    Rd, c, k = res["primary"]["r"], res["bid_form_c"]["r"], res["stakes_form_k"]["r"]
+    forms = {"flat_1.5": lambda x: TODAY, "flat_derived": lambda x: Rd, "bid_1.5xP": lambda x: TODAY * x["pp"],
+             "bid_cxP": lambda x: c * x["pp"], "stakes_style": lambda x: k * x["games"]}
+    ok = [x for x in prim if x["po"] + x["reg"] > 0 and x["po"] >= 0 and x["reg"] >= 0]
+    phi = np.array([x["po"] / (x["po"] + x["reg"]) for x in ok])
+    res["per_team"] = {"n": len(ok), "phi_pcts": [float(v) for v in np.percentile(phi, [10, 25, 50, 75, 90])],
+                       "ratio_pcts": [float(v) for v in np.percentile(phi / np.maximum(1 - phi, 1e-9), [10, 25, 50, 75, 90])],
+                       "mae": {}, "by_standing_phi": {}}
+    for name, f in forms.items():
+        est = np.array([f(x) / (1 + f(x)) for x in ok])
+        res["per_team"]["mae"][name] = float(np.abs(est - phi).mean())
+    for s in ("contender", "bubble", "out"):
+        v = [p for p, x in zip(phi, ok) if x["stand"] == s]
+        res["per_team"]["by_standing_phi"][s] = [float(q) for q in np.percentile(v, [25, 50, 75])] if v else None
+    if write:
+        (out / f"score_d{delta:g}.json").write_text(json.dumps(res, indent=1))
+    return res, R
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "register":
@@ -142,3 +220,6 @@ if __name__ == "__main__":
     elif cmd == "run":
         run(Path(sys.argv[2]), Path(sys.argv[3]), *(float(sys.argv[4]),) if len(sys.argv) > 4 else (),
             **({"n": int(sys.argv[5])} if len(sys.argv) > 5 else {}))
+    elif cmd == "score":
+        res, _ = score(Path(sys.argv[2]), float(sys.argv[3]) if len(sys.argv) > 3 else DELTA)
+        print(json.dumps(res, indent=1))
