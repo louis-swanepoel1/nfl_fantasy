@@ -125,6 +125,11 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Every number derived, not chosen (owner, 22 Dec 2026)
+- **Owner:** "Keep it off. Why only compare 1.5 and 2? Should we not discover our own interger for this us? Every metric and dimension we use needs to show how it was derived. If any was just chosen from the start and continued with, a fable job should be executed to determine the most optimal values. Do that now. Do it in stages so it's not everything in one go and a lot for me to give feedback on. One at a tine"
+- **WR starter weighting:** kept off (owner). The full check (2x, 1.5x) found no gain at either; a fitted weight is in the constants queue below.
+- **Plan:** Stage 1 (Fable): an inventory of every number in the live path (model, odds, waivers, bids, keepers, display gates) with how it was derived (fitted, measured, owner's rule, or chosen), ranked by how much it could move a decision. Then one Fable job per chosen number, one at a time, each brought to the owner before the next.
+
 ### Nerd report PR, backlog notes, spare tokens (owner, 22 Dec 2026)
 - **Owner:** "Do the nerd report code and the backlog note. We have some tokens. Where will they be beat utilised? This is before my Saturday reset"
 - **Done:** `claude/nerd-report` and `claude/backlog-1219` in one PR; the Next up table's states refreshed.
