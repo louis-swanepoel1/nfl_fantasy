@@ -55,6 +55,7 @@ SETS = [s for s in itertools.product(*GRID.values()) if s[3] > 0 or s[:3] == TOD
 OFF = TODAY[:3] + (0.0,)
 QB_W = BM.QB_LEAN_W          # held at today's 0.5 in every set (flag only this stage)
 QB_GRID = (0.0, 0.25, 0.5, 0.75, 1.0)
+FLAT = (0.1, 0.2, 0.3, 0.4, 0.5)
 SOUND = ("the Blend's own response to the betting lines is a quarter of what the data supports and the Base model "
          "prices them; how far and from where the served number leans to it is a quantity the data can pick")
 SPEC = (
@@ -81,6 +82,11 @@ SECONDARY = {
                          "A proxy: the point-in-time next-week rows are no longer on disk.",
     "curves": "Curve points: each of the four values moved alone over its grid in every season (2021-26), the other "
               "three at today's and at the 2021-25 choice. Diagnostics, never adopted.",
+    "flat_weight": "Diagnostic, registered after the first score showed the search choosing no dead zone and a short "
+                   "span (most so on the next-week proxy): is the gain about the line at all? A flat weight w in "
+                   "{0.1, 0.2, 0.3, 0.4, 0.5} toward the Base model on every row with a line, whatever the line (the "
+                   "QB-change lean unchanged), against today's set and against the horizon's 2021-25 choice. Never "
+                   "adopted.",
     "qb_lean_weight": "Flag only: the QB-change lean's weight (QB_LEAN_W = LEAN_MAX today) over {0, 0.25, 0.5, "
                       "0.75, 1} at WR and TE with the line lean at today's set, pooled and on QB-change rows, and "
                       "its nested choice. Not changed in this stage.",
@@ -193,7 +199,7 @@ def compare(y, a, b, season, clus, mask=None):
         sums = np.bincount(inv, weights=d - d.mean())
         se = math.sqrt(float((sums ** 2).sum())) / n * math.sqrt(len(u) / max(len(u) - 1, 1))
         g = float(d.mean())
-        per[s] = {"gain": g, "se": se, "mae_a": float(ea.mean()), "n": n, "pct": g / float(ea.mean()),
+        per[s] = {"gain": g, "se": se, "mae_a": float(ea.mean()), "mae_b": float(eb.mean()), "n": n, "pct": g / float(ea.mean()),
                   "z": (g / se) if se else (0.0 if g == 0 else None)}
     if not per:
         return None
@@ -470,6 +476,19 @@ def score(out, record, svg_path):
             res["pick_right"][f"{p}|{name}"] = cells
             print(f"| {p} | {name} | " + " | ".join(cells) + " |")
 
+    # a flat weight, whatever the line (diagnostic)
+    print("\n### Flat weight toward the Base model on every row with a line (diagnostic)\n\n| Horizon | Candidate | RB | WR | TE | All | All: vs the horizon's 2021-25 choice |\n|---|---|---|---|---|---|---|")
+    res["flat"] = {}
+    for kind in ("this", "next"):
+        p25 = V[("All", kind)].pick(2026)
+        rowsf = [(f"flat {f:g}", (22.0, -1e9, 1.0, f)) for f in FLAT] + [("2021-25 choice " + fmt(p25), p25)]
+        for name, st in rowsf:
+            cs = {n: V[(n, kind)].cmp(V[(n, kind)].num(st)) for n in POSS + ("All",)}
+            va = V[("All", kind)]
+            cv = compare(va.y, va.num(p25), va.num(st), va.season, va.cl)
+            res["flat"][f"{kind}|{name}"] = {**{n: (c["pct"], c["z"]) for n, c in cs.items()}, "vs_choice": (cv["pct"], cv["z"])}
+            print(f"| {kind} | {name} | " + " | ".join(cell(cs[n]) for n in POSS + ("All",)) + f" | {cell(cv)} |")
+
     # the QB-change lean's weight (flag only)
     print("\n### QB-change lean weight (WR, TE; line lean at today's set; flag only)\n\n| Position | QB weight | All rows vs 0.5 | QB-change rows | 2026 QB-change rows | Nested choice by season |\n|---|---|---|---|---|---|")
     res["qb"] = {}
@@ -498,6 +517,7 @@ def score(out, record, svg_path):
             reg.record(IDEA, var, res[var])
         reg.record(IDEA, "curves", res["curves"])
         reg.record(IDEA, "qb_lean_weight", res["qb"])
+        reg.record(IDEA, "flat_weight", res["flat"])
 
 
 if __name__ == "__main__":
