@@ -4,9 +4,9 @@ STREAM_GAIN 1.5 (this-week edge worth a stream), PIVOT_GAIN 0.75 (rest-of-season
 switch), PIVOT_SHARE_CAP 0.4 (a K/DEF bid's largest share of FAAB). Research only (numpy; never
 imported at runtime).
 
-    python scripts/dev/stage5/kdef.py register            # before any score
-    python scripts/dev/stage5/kdef.py prep  <scratch>     # the Base model's K and DEF numbers, walk-forward 2021-26
-    python scripts/dev/stage5/kdef.py score <scratch>     # curves, bars, nested picks -> <scratch>/stage5.json
+    python scripts/dev/stage5/bars.py register            # before any score
+    python scripts/dev/stage5/bars.py prep  <scratch>     # the Base model's K and DEF numbers, walk-forward 2021-26
+    python scripts/dev/stage5/bars.py score <scratch>     # curves, bars, nested picks -> <scratch>/stage5.json
 """
 from __future__ import annotations
 
@@ -104,5 +104,5 @@ if __name__ == "__main__":
     elif cmd == "prep":
         prep(Path(sys.argv[2]))
     else:
-        from kdef_score import score  # noqa: E402  (same folder)
-        score(Path(sys.argv[2]))
+        import bars_score  # noqa: E402  (same folder)
+        getattr(bars_score, cmd)(Path(sys.argv[2]))          # score | extras | record
