@@ -125,13 +125,15 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
-### WR starter weighting: owner's choice (22 Dec 2026)
-- **Owner:** "From the WR tests: should the starter weighting (2× and 1.5×) get a full check in the off-season? Yes" and "yes, merge once green" (PR 122, season rollover; merged).
-- **Doing (off-season, Fable):** full check of `blend_model.STARTER_W_POS` at 2× and 1.5×: rebuild WR's walk-forward file with the switch on, refit the shifts and the rank member's weight, score error and pick-right off vs on (`reports/research_wr_fit_tests.md`). Bundle `own_model.WR_NO_RZ` with that rebuild if it holds. Any blend-train push needs the owner's OK.
-
-### WR starter weighting: owner's choice (22 Dec 2026)
-- **Owner:** "From the WR tests: should the starter weighting (2× and 1.5×) get a full check in the off-season? Yes" and "yes, merge once green" (PR 122, season rollover).
-- **Doing (off-season, Fable):** full check of `blend_model.STARTER_W_POS` at 2× and 1.5×: rebuild WR's walk-forward file with the switch on, refit the shifts and the rank member's weight, score error and pick-right off vs on (`reports/research_wr_fit_tests.md`). Bundle `own_model.WR_NO_RZ` with that rebuild if it holds. Any blend-train push needs the owner's OK.
+### WR starter weighting: owner's choice (22 Dec 2026): full check done, stays off
+- **Owner:** "From the WR tests: should the starter weighting (2× and 1.5×) get a full check in the off-season? Yes" and "yes, merge once green" (PR 122, season rollover; merged). Option card, 22 Dec, "Which Fable job next?": "WR starter weighting check".
+- **What we do today:** WR's median-regression member weights every row by the ramp weights only; `blend_model.STARTER_W_POS = ()` (off).
+- **Result, 22 Dec** (`reports/research_wr_fit_tests.md`, "Full check (22 Dec)"; registry idea `wr_starter_weight_full`; tool `scripts/dev/wrtests/fullcheck.py`): WR's walk-forward file rebuilt with weekly refits, the rank member's weight, the shifts and level table, the leans and triggered recency as served; the off rebuild is byte-identical to the version 18 file (control exactly 0).
+  - **2x (primary):** error −0.01% (z −0.3), 6 of 6 seasons within noise, 2026 +0.06% (z 1.0), top 24 −0.01% (z −0.2). Pick-right level: top-24 pairs 58.31% → 58.30% (z −0.1), top-36 pairs 59.04% → 59.05% (z 0.2), all WR close calls z −0.8; only 2026 better (top-36 pairs z 1.9). Player-seasons we miss most: late-season miss worse (z −2.1, −2.0). Sound path by the letter, nothing to gain (expected realised −0.002%).
+  - **1.5x (secondary):** −0.02% (z −1.0), 3 of 6 seasons: fails.
+  - **Why the quick check was too kind:** the member is 0.25–0.30 of the served number on rank rows (it assumed 0.425), and the refitted level table takes back the lift at the top (Week 15 replay: top 12 −0.16 points at 2x; nobody moves over 0.5).
+- **Recommendation: leave it off; the line is closed** unless the owner says otherwise (switch-on steps are in the report: merge the flip, rebuild `wf/WR.json.gz` and `models/blend_WR/`, push to `blend-train` on the owner's OK). Re-read 2026's lean (z 1.0 to 1.9) after the 2027 season. `own_model.WR_NO_RZ` has no WR rebuild to ride along with now: it waits for the next one (served effect nil).
+- **Docs line to fix:** `CLAUDE.md` quotes the WR rank member's weight as 0.15 as of 2026 Week 14; the version 18 file records 0.425 (relearned when the rank member took `om_ret`).
 
 ### Two WR fit tests: starters weighted, and Base without red-zone inputs (owner, 21 Dec 2026)
 - **Owner** (21 Dec 2026): "Start both". 19 Dec 2026: "We want to be correct as frequently as possible" (so both are also read on pick-right).
