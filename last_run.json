@@ -1,52 +1,52 @@
 {
  "season": 2026,
- "week": 14,
- "fit_week": 15,
+ "week": 15,
+ "fit_week": 16,
  "ok": true,
  "steps": [
   {
    "step": "refresh",
-   "s": 7.3,
+   "s": 11.6,
    "peak_gb": 0.16,
    "rc": 0
   },
   {
    "step": "store",
-   "s": 577.7,
+   "s": 271.3,
    "peak_gb": 2.94,
    "rc": 0
   },
   {
    "step": "labels",
-   "s": 1.0,
+   "s": 1.4,
    "peak_gb": 0.08,
    "rc": 0
   },
   {
    "step": "matrices",
-   "s": 167.7,
-   "peak_gb": 2.11,
+   "s": 170.9,
+   "peak_gb": 2.14,
    "rc": 0
   },
   {
    "step": "extend",
-   "s": 252.4,
-   "peak_gb": 2.05,
+   "s": 340.5,
+   "peak_gb": 2.07,
    "rc": 0
   },
   {
    "step": "current",
-   "s": 244.8,
-   "peak_gb": 2.05,
+   "s": 349.0,
+   "peak_gb": 2.07,
    "rc": 0
   },
   {
    "step": "verify",
-   "s": 0.5,
+   "s": 0.7,
    "peak_gb": 0.05,
    "rc": 0
   }
  ],
- "total_s": 1251.5,
+ "total_s": 1145.3,
  "peak_gb": 2.94
 }
