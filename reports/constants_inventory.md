@@ -42,7 +42,7 @@ alone the line lean (Stage 3) leads.
 | Stage | Constant(s) and value | Where | Controls | Impact | Objective | Data to tune it | Size | Score |
 |---|---|---|---|---|---|---|---|---|
 | 2 | **WR starter weight** `STARTER_W` = 1.0 (off). **Derived, 22 Dec: 1 (no weighting).** Grid 1× to 4×, nested walk-forward: a* = 0 for 2024, 2025 and 2026; top-36 error level between 1× and 3×, 4× costs all WRs (`reports/stage2_wr_starter_weight.md`). Re-read after 2027 | not on `main`; the fit is `train_blend.fit_l2` | How much a starter's row counts in WR's median-regression fit | Medium: moves every WR number a little, starters most; both tried values were level | Points error (MAE), pooled and top 24 | Yes: walk-forward matrices `.cache/blend/mat`, `blend-train` | M (a refit per weight) | 3.0 |
-| 3 | **Line lean** `LEAN_CENTRE` 22, `LEAN_DEAD` 3, `LEAN_SPAN` 9, `LEAN_MAX` 0.5 (and `QB_LEAN_W`, `RET_LEAN_W` = `LEAN_MAX`) | `blend_model.py:792-795, 817, 841` | How far an RB/WR/TE number leans to the Base model as the implied total leaves 22 | High: up to half the number, every row on an extreme line, this week and next. The form passed the sound path; the four values were never searched | MAE | Yes, no refit: both models' walk-forward numbers per row | S | 9.0 |
+| 3 (done 22 Dec: measured, today's values stand; `reports/stage3_line_lean.md`) | **Line lean** `LEAN_CENTRE` 22, `LEAN_DEAD` 3, `LEAN_SPAN` 9, `LEAN_MAX` 0.5 (and `QB_LEAN_W`, `RET_LEAN_W` = `LEAN_MAX`) | `blend_model.py:792-795, 817, 841` | How far an RB/WR/TE number leans to the Base model as the implied total leaves 22 | High: up to half the number, every row on an extreme line, this week and next. The form passed the sound path; the four values were never searched | MAE | Yes, no refit: both models' walk-forward numbers per row | S | 9.0 |
 | 4 | **Season-strength spread** `TAU` 48, `BLEND` 0.5 | `league_sim.py:38-39` | Playoff, title and last-place odds, so every stake and bid weight | High. `code_review_2026_11_30.md` SWL-3: 48 sat at its grid's edge and did not hold on 2025 | Calibration (Brier, log loss) of weekly and season odds | Partly: this league 2023–26 (`league_backtest.py`), 4 seasons; the wide ledger since 13 Dec | S | 6.0 |
 | 5 | **K/DEF bars** `STREAM_GAIN` 1.5, `PIVOT_GAIN` 0.75, `PIVOT_SHARE_CAP` 0.4 | `waivers.py:30-31, 1859` | When a kicker or defence stream or switch is suggested, and its bid cap | Medium to high: a weekly move on two lineup spots | Realised points gained per move; pick-right | Yes: K/DEF model rows 2021–26, rolling origin | S | 6.0 |
 | 6 | **Blend cut points** `HI_LINE_IMPLIED` 25, `HI_LINE_CLIP` 0.3, `LEVEL_SHIFT_EDGES` (0, 4, 7, 10, 13), `LEVEL_SHIFT_BAND_MIN` 200, `QB_LEAN_DELTA` 0.08, `RET_LEAN_FULL` 40 yards | `blend_model.py:739-741, 818, 840, 1037-1039` | Where the high-line lift, the level shift and the QB lean start | Medium: 5–8% on RB/TE at 25+, the shift on every WR | MAE on the rows each touches | Yes, no refit (post-hoc on walk-forward numbers) | S | 6.0 |
@@ -91,6 +91,15 @@ The owner asked: "Why only compare 1.5 and 2? Should we not discover our own int
   lineups, the primary could be top-36 error with pooled as the not-worse guard. That is a change to the objective,
   so it is his to make.
 - **Adoption:** `CLAUDE.md` "How a change is adopted"; a best a of 0 closes the line with the curve on record.
+
+### Stage 3 in detail: the line lean
+**Done, 22 Dec 2026 (`reports/stage3_line_lean.md`): 22 / 3 / 9 / 0.5 stand, now MEASURED.** A 501-set grid,
+chosen walk-forward, one set for RB, WR and TE: the search picks 23 / 0 / 4 / 0.5, nested +0.022% (z +0.9) on this
+week's number, inside the noise (WR +0.09%, z 2.2; RB and TE each z −1.1; TE 2026 z −1.7). A flat weight whatever
+the line does as well, so the gain is the Base model's share, not the lean. No lean is worse (−0.029%, z −2.0).
+Wired off: `blend_model.LEAN_PARAMS_TUNED`. `QB_LEAN_W` 0.5 is confirmed on its own curve (best at WR, level at
+TE) and should be written as its own number in Stage 6. Open: next week on real point-in-time rows (a proxy only);
+the Base model's share in WR's this-week recipe as its own idea.
 
 ## Tuning protocol (every stage)
 1. **One constant or one linked group per stage**, registered before any score (`protocol.Registry`): the form,
