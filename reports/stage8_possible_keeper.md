@@ -69,7 +69,7 @@ Both in points, one keeper point = one lineup point, as `waivers.DropCost` adds 
 - Share of it that is marginal to the team's best two (league rosters): **0.54** (95% 0.38 to 0.69).
 - So **C_keeper = 24.1** with perfect foresight in August (the upper bound).
 - Lower bound, the league's own keeper choices (value counted only if someone kept him): × 0.45 (95% 0.02 to 1.0),
-  so **10.7**. League bench players in that range were kept 12% of the time and worth keeping 24%.
+  so **10.7**. League bench players in that range were kept 15% of the time and worth keeping 26%.
 
 **What his bench spot earns if freed (C_spot), from the decision week to Week 17:**
 
@@ -99,8 +99,8 @@ Hold when chance × C_keeper > C_spot, so cut* = C_spot / C_keeper (the same as 
 
 - **0.25 is inside the interval under both keeper bounds** on the primary reading: the registered "confirmed".
 - **By week (stream, perfect foresight):** 0.45 before Week 5, 0.30 before Week 8, 0.22 before Week 11, 0.06 before
-  Week 14. Early, the spot has more weeks to earn; late, almost any chance is worth holding. No interval excludes
-  0.25 except Week 14's upper end (0.29), so one cut for the season stands. A cut that falls through the season is
+  Week 14. Early, the spot has more weeks to earn; late, almost any chance is worth holding. No week's 95%
+  interval excludes 0.25 (Week 14's runs 0 to 0.29), so one cut for the season stands. A cut that falls through the season is
   a new idea to register.
 - **Sensitivities.** A keeper point at half a lineup point (`FUTURE_DISCOUNT`): 0.47. The league's own surplus
   when worth keeping (28.5 ± 3.6, 65 rows) in place of the general 44.5: 0.36.
@@ -133,7 +133,7 @@ Policy: hold a bench player when `p_worth` ≥ cut, else free his spot. Net poin
   0.41, who was then worth keeping, +8.4; Mooney, same week, 0.28, who was not).
 - **This league's drops, 2023–25** (first drop of each keepable player, 353): from Week 5 on, 31 were at 0.25+, of
   whom 5 were worth keeping (42 points of surplus in all); 62 were at 0.10–0.25, 11 worth keeping (403 points,
-  Hubbard's 134 the largest). Dropped players came good less often than held ones at the same `p_worth` (17%
+  Hubbard's 134 the largest). Dropped players came good less often than held ones at the same `p_worth` (16–18%
   against 25–33%). Drops before Week 5 read the Week 5 number, so they are left out here.
 - **End-of-season calibration** matches `reports/research_keeper_option.md` (slope 0.98; low bins a little
   conservative), on strict fits and one more outcome season.
