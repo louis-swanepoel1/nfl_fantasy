@@ -218,6 +218,8 @@ if __name__ == "__main__":
     if cmd == "register":
         register()
     elif cmd == "run":
+        if len(sys.argv) > 6:          # post-hoc sensitivity only (not registered): another TAU, its own out dir
+            TAU = float(sys.argv[6])
         run(Path(sys.argv[2]), Path(sys.argv[3]), *(float(sys.argv[4]),) if len(sys.argv) > 4 else (),
             **({"n": int(sys.argv[5])} if len(sys.argv) > 5 else {}))
     elif cmd == "score":

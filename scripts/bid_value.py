@@ -91,7 +91,8 @@ def week_weights(current: int, playoff_prob: float | dict | None = None, last: i
     weight, 0 for a bye, a place game or a season over); a week it leaves out counts 0."""
     if isinstance(playoff_prob, dict):
         sh = {int(w): max(0.0, min(1.0, float(v or 0.0))) for w, v in playoff_prob.items()}
-        return {w: (PLAYOFF_WEIGHT * sh.get(w, 0.0) if w in playoff_weeks else 1.0) for w in range(current, last + 1)}
+        # playoff weeks: the bracket's share x rule 8's 1.5, whatever playoff_weight.TUNED says (Stage 9 is regular weeks)
+        return {w: (playoff_weight.TODAY * sh.get(w, 0.0) if w in playoff_weeks else 1.0) for w in range(current, last + 1)}
     p = 0.5 if playoff_prob is None else max(0.0, min(1.0, playoff_prob))
     return {w: (PLAYOFF_WEIGHT * p if w in playoff_weeks else 1.0) for w in range(current, last + 1)}
 

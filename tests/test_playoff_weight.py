@@ -20,7 +20,8 @@ playoff_weight.TUNED = {tuned}
 import bid_value, model, trades
 m = model.Ctx.ros(None, {{13: 10.0, 14: 10.0, 15: 20.0, 16: 20.0, 17: 20.0}})["value"]
 print(model.PLAYOFF_WEIGHT, trades.PLAYOFF_WEIGHT, trades.week_weight(16), trades.week_weight(14),
-      bid_value.PLAYOFF_WEIGHT, bid_value.week_weights(13, 0.5)[15], bid_value.week_weights(13, 0.5)[14], m)
+      bid_value.PLAYOFF_WEIGHT, bid_value.week_weights(13, 0.5)[15], bid_value.week_weights(13, 0.5)[14], m,
+      bid_value.week_weights(15, {{15: 0.0, 16: 0.5, 17: 0.25}})[16])
 """
 
 
@@ -40,12 +41,14 @@ class PlayoffWeight(unittest.TestCase):
         self.assertEqual(playoff_weight.TODAY, 1.5)
         self.assertEqual((playoff_weight.flat(), playoff_weight.by_chance()), (1.5, 1.5))
         self.assertEqual(bid_value.PLAYOFF_WEIGHT, 1.5)
-        mw, tw, t16, t14, bw, b15, b14, ros = run(False)
+        mw, tw, t16, t14, bw, b15, b14, ros, po16 = run(False)
+        self.assertEqual(po16, 0.75)
         self.assertEqual((mw, tw, t16, t14, bw, b15, b14), (1.5, 1.5, 1.5, 1.0, 1.5, 0.75, 1.0))
         self.assertAlmostEqual(ros, round((20 + 1.5 * 60) / (2 + 4.5), 2))
 
     def test_on_reads_the_measured_values(self):
-        mw, tw, t16, t14, bw, b15, b14, ros = run(True)
+        mw, tw, t16, t14, bw, b15, b14, ros, po16 = run(True)
+        self.assertEqual(po16, 0.75)                                      # playoff weeks: bracket share x 1.5, unchanged
         self.assertEqual((mw, tw, t16, t14), (1.0, 1.0, 1.0, 1.0))       # flat form: model.ros and trades
         self.assertEqual(bw, 1.9)                                         # by-chance form: waivers, drops, bids
         self.assertAlmostEqual(b15, 0.95)
