@@ -129,6 +129,17 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 - **Owner:** "Keep it off. Why only compare 1.5 and 2? Should we not discover our own interger for this us? Every metric and dimension we use needs to show how it was derived. If any was just chosen from the start and continued with, a fable job should be executed to determine the most optimal values. Do that now. Do it in stages so it's not everything in one go and a lot for me to give feedback on. One at a tine"
 - **WR starter weighting:** kept off (owner). The full check (2x, 1.5x) found no gain at either; a fitted weight is in the constants queue below.
 - **Plan:** Stage 1 (Fable): an inventory of every number in the live path (model, odds, waivers, bids, keepers, display gates) with how it was derived (fitted, measured, owner's rule, or chosen), ranked by how much it could move a decision. Then one Fable job per chosen number, one at a time, each brought to the owner before the next.
+- **Stage 1 done (22 Dec, `reports/constants_inventory.md`; nothing tuned or changed):** 88 rows (a constant or one linked group; about 330 numbers): fitted 20, measured 24 (5 thin: one season or a 3-point grid), owner's or league rules 12, **chosen 32**. Chosen = no derivation found in the code comments or `reports/`; each stage first confirms no earlier test exists. Not swept: numbers written inline inside functions other than `bid_value.suggest_bid` and `stakes.decide` (a Stage 1b, S).
+- **Proposed stage order** (impact × tunability ÷ size; one at a time, each back to the owner before the next; picked nested walk-forward on 2021–25, confirmed on 2026, the curve reported, adopted only under "How a change is adopted"):
+  - [ ] Stage 2 (M): WR starter weight, fitted: grid 1 + a, a in {0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3}, each test season scored at the a its earlier seasons chose. Placed first on the owner's question; by score it is mid-table. Owner to say first: stay on pooled error, or grade starters (top 36) with pooled as the not-worse guard?
+  - [ ] Stage 3 (S): the line lean's 22 / 3 / 9 / 0.5 (`blend_model.LEAN_*`): top score; no refit needed.
+  - [ ] Stage 4 (S): league odds `TAU` 48 and `BLEND` 0.5 (`league_sim.py`): 48 sat at its grid's edge and did not hold on 2025 (code review SWL-3).
+  - [ ] Stage 5 (S): K/DEF bars, stream 1.5, switch 0.75 a week, 40% FAAB cap (`waivers.py`).
+  - [ ] Stage 6 (S): Blend cut points: high line 25+, level-shift bands (0, 4, 7, 10, 13), QB-change 0.08, return lean's 40 yards.
+  - [ ] Stage 7 (M): projected-gap bars: the 0.5-point add and switch bars and the 10% close call, on pick-right by projected gap.
+  - [ ] Stage 8 (S): possible-keeper cut 0.25 and the stash bars (`keepers.py`).
+  - [ ] Stage 9 (M): the 1.5× playoff weight, derived from title odds per point. It is rule 8's text, so the owner decides whether it is his number before it is touched.
+  - Then 24 more rows in the report's order (bid ladder, Base model priors, QB priors, rule 1's 75/25 shares, ...). Display gates, block moves and trade fairness have no usable objective or data: listed as judgments for the owner.
 
 ### Nerd report PR, backlog notes, spare tokens (owner, 22 Dec 2026)
 - **Owner:** "Do the nerd report code and the backlog note. We have some tokens. Where will they be beat utilised? This is before my Saturday reset"
