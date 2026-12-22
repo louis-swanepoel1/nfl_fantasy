@@ -27,6 +27,10 @@ from weekkeys import wk_get, wk_items
 
 PT = ZoneInfo("America/Los_Angeles")
 MIN_GAIN = 0.5           # projected points a week a pickup must add
+# Stage 5 (22 Dec 2026, reports/stage5_kdef_bars.md). STREAM_GAIN is measured: on this league's 2023-26 team-weeks
+# the points a stream nets are level for a bar from 1.0 to 2.0 (K and DEF); a DEF bar of 2.5+ gives points away
+# and a K bar under 0.75 loses a little; the bar picked on the other seasons never beat 1.5. PIVOT_GAIN is still
+# chosen: the live rest-of-season K/DEF number can't be replayed from the cache and two stand-ins disagree.
 STREAM_GAIN = 1.5        # K/DEF: this-week edge worth a stream
 PIVOT_GAIN = 0.75        # K/DEF: rest-of-season edge (per week) worth a permanent switch
 NEIGHBOURS = 12
@@ -1856,6 +1860,8 @@ def apply_importance(row: dict, imp: dict) -> None:
 # ---------------------------------------------------------------------------
 STREAM_CHAIN = 3            # stream claims stacked on the same drop
 FA_EDGE = 0.5               # a free agent within this of the best claim this week is taken instead (certain, free)
+# A judgment, not derivable (Stage 5, reports/stage5_kdef_bars.md): 30 of this league's 611 K/DEF claims bid 40%+
+# of the bidder's FAAB left, 24 of them with $36 or less left, so the cap mostly bites on a nearly empty budget.
 PIVOT_SHARE_CAP = 0.4       # a rest-of-season K/DEF bid never uses more than this share of FAAB left
 # Rival demand (owner, 17 Dec 2026: "Close it, honest K/DEF words"; reports/research_rival_demand.md §1, §4,
 # reports/registry/rival_demand_20261217.json q1; this league's 1,035 won claims, 2023-26). No demand count

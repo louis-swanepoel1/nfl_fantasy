@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 340" font-family="system-ui,sans-serif" font-size="12">
+<rect width="640" height="340" fill="#ffffff"/>
+<text x="56" y="20" font-size="14" fill="#191919">WR starter weight 1 + a: served error against a = 0</text>
+<text x="56" y="36" fill="#666666">% of MAE, + = better; whiskers ±1 SE; rolling origin 2021-26</text>
+<line x1="56" x2="490" y1="276.5" y2="276.5" stroke="#e6e6e6" stroke-width="1"/>
+<text x="50" y="280.5" text-anchor="end" fill="#666666">-0.10%</text>
+<line x1="56" x2="490" y1="211.6" y2="211.6" stroke="#e6e6e6" stroke-width="1"/>
+<text x="50" y="215.6" text-anchor="end" fill="#666666">-0.05%</text>
+<line x1="56" x2="490" y1="146.6" y2="146.6" stroke="#666666" stroke-width="1"/>
+<text x="50" y="150.6" text-anchor="end" fill="#666666">+0.00%</text>
+<line x1="56" x2="490" y1="81.6" y2="81.6" stroke="#e6e6e6" stroke-width="1"/>
+<text x="50" y="85.6" text-anchor="end" fill="#666666">+0.05%</text>
+<text x="56.0" y="312" text-anchor="middle" fill="#666666">0</text>
+<text x="92.2" y="312" text-anchor="middle" fill="#666666">0.25</text>
+<text x="128.3" y="312" text-anchor="middle" fill="#666666">0.5</text>
+<text x="164.5" y="312" text-anchor="middle" fill="#666666">0.75</text>
+<text x="200.7" y="312" text-anchor="middle" fill="#666666">1</text>
+<text x="273.0" y="312" text-anchor="middle" fill="#666666">1.5</text>
+<text x="345.3" y="312" text-anchor="middle" fill="#666666">2</text>
+<text x="490.0" y="312" text-anchor="middle" fill="#666666">3</text>
+<text x="273" y="332" text-anchor="middle" fill="#666666">a (0 = no weighting, today)</text>
+<line x1="54.0" x2="54.0" y1="146.6" y2="146.6" stroke="#257de0" stroke-width="1" opacity="0.5"/>
+<line x1="90.2" x2="90.2" y1="194.4" y2="119.6" stroke="#257de0" stroke-width="1" opacity="0.5"/>
+<line x1="126.3" x2="126.3" y1="239.8" y2="150.8" stroke="#257de0" stroke-width="1" opacity="0.5"/>
+<line x1="162.5" x2="162.5" y1="189.0" y2="107.8" stroke="#257de0" stroke-width="1" opacity="0.5"/>
+<line x1="198.7" x2="198.7" y1="206.8" y2="107.8" stroke="#257de0" stroke-width="1" opacity="0.5"/>
+<line x1="271.0" x2="271.0" y1="217.5" y2="81.1" stroke="#257de0" stroke-width="1" opacity="0.5"/>
+<line x1="343.3" x2="343.3" y1="213.3" y2="61.4" stroke="#257de0" stroke-width="1" opacity="0.5"/>
+<line x1="488.0" x2="488.0" y1="266.1" y2="73.2" stroke="#257de0" stroke-width="1" opacity="0.5"/>
+<polyline points="54.0,146.6 90.2,157.0 126.3,195.3 162.5,148.4 198.7,157.3 271.0,149.3 343.3,137.3 488.0,169.6" fill="none" stroke="#257de0" stroke-width="2"/>
+<circle cx="54.0" cy="146.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="90.2" cy="157.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="126.3" cy="195.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="162.5" cy="148.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="198.7" cy="157.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="271.0" cy="149.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="343.3" cy="137.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="488.0" cy="169.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<line x1="502" x2="520" y1="61" y2="61" stroke="#257de0" stroke-width="2"/>
+<text x="526" y="65" fill="#191919">Top 36 (objective)</text>
+<line x1="58.0" x2="58.0" y1="146.6" y2="146.6" stroke="#f47230" stroke-width="1" opacity="0.5"/>
+<line x1="94.2" x2="94.2" y1="170.5" y2="137.7" stroke="#f47230" stroke-width="1" opacity="0.5"/>
+<line x1="130.3" x2="130.3" y1="190.4" y2="146.8" stroke="#f47230" stroke-width="1" opacity="0.5"/>
+<line x1="166.5" x2="166.5" y1="171.1" y2="124.0" stroke="#f47230" stroke-width="1" opacity="0.5"/>
+<line x1="202.7" x2="202.7" y1="183.6" y2="126.1" stroke="#f47230" stroke-width="1" opacity="0.5"/>
+<line x1="275.0" x2="275.0" y1="188.6" y2="108.3" stroke="#f47230" stroke-width="1" opacity="0.5"/>
+<line x1="347.3" x2="347.3" y1="235.2" y2="143.3" stroke="#f47230" stroke-width="1" opacity="0.5"/>
+<line x1="492.0" x2="492.0" y1="278.6" y2="159.5" stroke="#f47230" stroke-width="1" opacity="0.5"/>
+<polyline points="58.0,146.6 94.2,154.1 130.3,168.6 166.5,147.6 202.7,154.9 275.0,148.5 347.3,189.3 492.0,219.1" fill="none" stroke="#f47230" stroke-width="2"/>
+<circle cx="58.0" cy="146.6" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="94.2" cy="154.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="130.3" cy="168.6" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="166.5" cy="147.6" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="202.7" cy="154.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="275.0" cy="148.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="347.3" cy="189.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="492.0" cy="219.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<line x1="502" x2="520" y1="79" y2="79" stroke="#f47230" stroke-width="2"/>
+<text x="526" y="83" fill="#191919">All WRs (guard)</text>
+</svg>

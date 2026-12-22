@@ -197,6 +197,45 @@ for _p in RAIN_X_POS:
 L2_PENALTY_UNTAGGED = {"WR": {"qd_x": 0.01}, "TE": {"qd_x": 0.01, "w15_x": 0.01}, "RB": {"rw15i_x": 0.01}}
 
 
+# Starters weighted in the median-regression fit (research, 22 Dec 2026; reports/research_wr_fit_tests.md): OFF.
+# A position listed here fits its L2 member with the rows of that week's starters (the Base model's walk-forward
+# number in the top STARTER_TOP of the position) weighted STARTER_W x on top of the ramp weights
+# (dev/bakeoff/variants.Lad.row_weights: the weekly walk and the export's fit read it in one place). Registered
+# primary (WR, top 24, 2x), quick check on the served number, rolling origin 2021-26: +0.01% (z 0.3), 2026 +0.09%
+# (z 1.4), top 24 +0.03% (z 0.6): sound path, level on error; pick-right on top-36 pairs 59.26% -> 59.40% (z 2.2).
+# The member alone gets worse (-0.28%, z -4.2), so the walk-forward file must be rebuilt with the weights (a full
+# check) before any switch-on. The walk-forward tag and the export record the weights when on (off: today's tag,
+# key for key), so a file or export fitted the other way is refused. A switch changes on the owner's word.
+STARTER_W_POS: tuple = ()
+STARTER_W = 2.0
+STARTER_TOP = 24
+
+
+def starter_w(pos):
+    """[top, weight] when the position's L2 fit weights its starters' rows (STARTER_W_POS), else None."""
+    return [int(STARTER_TOP), float(STARTER_W)] if pos in STARTER_W_POS else None
+
+
+def starter_flags(season, week, pid, number, top):
+    """A flag per row: the row's number is in the top `top` of its (season, week). Ties fall to the lower pid (as
+    text), never to row order; a row without a usable number is never a starter."""
+    groups = {}
+    for i, (s, w) in enumerate(zip(season, week)):
+        v = _num(number[i])
+        if v is not None:
+            groups.setdefault((int(s), int(w)), []).append((-v, str(pid[i]), i))
+    out = [False] * len(season)
+    for g in groups.values():
+        for _, _, i in sorted(g)[:int(top)]:
+            out[i] = True
+    return out
+
+
+def _tag_starter_w(tag):
+    v = (tag or {}).get("starter_w")
+    return [int(v[0]), float(v[1])] if v else None
+
+
 def l2_penalty_of(pos):
     """The position's L2 penalty multipliers, as recorded in tags and params: {column: float}, sorted."""
     return {c: float(v) for c, v in sorted((L2_PENALTY.get(pos) or {}).items())}
@@ -226,6 +265,8 @@ def input_tag(pos):
     tag = {"extra": list(INPUT_EXTRA.get(pos, ())), "l2_penalty": l2_penalty_of(pos), "fields": champion_fields()}
     if rank_extra(pos):          # recorded only when on, so a tag written with it off is exactly the earlier one
         tag["rank_extra"] = list(rank_extra(pos))
+    if starter_w(pos):           # the same: recorded only when on
+        tag["starter_w"] = starter_w(pos)
     return tag
 
 
@@ -263,6 +304,15 @@ def wf_input_problem(st, pos):
     if _tag_fields(tag) != fv:
         return (f"fitted on the champion's fields version {_tag_fields(tag)} (its om_* columns and walk-forward "
                 f"numbers), own_model is now at {fv}")
+    sw = starter_w(pos)
+    if _tag_starter_w(tag) != sw:
+        return f"its L2 was fitted with starter weights {_tag_starter_w(tag)}, {pos} now fits {sw}"
+    bad = sorted((k for k, e in ((st or {}).get("weeks") or {}).items()
+                  if _tag_starter_w((e or {}).get("inputs")) != sw),
+                 key=lambda k: tuple(int(x) for x in k.split("|")))
+    if bad:
+        return (f"{len(bad)} week(s) hold an L2 fitted with other starter weights than {pos}'s {sw}: "
+                f"{', '.join(bad[:6])}{' ...' if len(bad) > 6 else ''}")
     rx = list(rank_extra(pos))
     if _tag_rank_extra(tag) != rx:
         return (f"its rank member was fitted with the extra inputs {_tag_rank_extra(tag)}, {pos}'s now reads {rx} "
@@ -334,6 +384,9 @@ def export_penalty_problem(pos, l2):
     want = l2_penalty_of(pos)
     if have != want:
         return f"its L2 was fitted with penalties {have}, {pos} now fits {want}"
+    hs = _tag_starter_w(((l2 or {}).get("fit") or {}).get("params"))
+    if hs != starter_w(pos):
+        return f"its L2 was fitted with starter weights {hs}, {pos} now fits {starter_w(pos)}"
     return None
 
 
@@ -735,8 +788,8 @@ def apply_spec(spec, members, row):
 # the training job, train_blend.shift_table), the shift is read at the unshifted number from the table's band
 # points [(mean unshifted number, median of scored - unshifted)], linear between them and flat beyond the ends;
 # without a table (or off the switch) the spec's constant serves, exactly as today.
-LEVEL_SHIFT_POS = ("WR",)        # on (owner, 16 Dec 2026); a spec without a table (exports before the next training run) serves the constant
-LEVEL_SHIFT_EDGES = (0.0, 4.0, 7.0, 10.0, 13.0)
+LEVEL_SHIFT_POS = ()             # off (owner, 22 Dec 2026, after its full check: reports/level_shift_full_check.md); ("WR",) turns it back on
+LEVEL_SHIFT_EDGES = (0.0, 4.0, 7.0, 10.0, 13.0)   # MEASURED (Stage 6, reports/stage6_blend_cuts.md): 3, 4, 6, 8 equal-count bands all within 1 SE
 LEVEL_SHIFT_BAND_MIN = 200
 LEVEL_SHIFT_MIN_SLOPE = -0.5     # a table that would let the shifted number fall as the number rises is refused
 
@@ -793,6 +846,23 @@ LEAN_CENTRE = 22.0
 LEAN_DEAD = 3.0
 LEAN_SPAN = 9.0
 LEAN_MAX = 0.5
+# The four values searched (Stage 3 of reports/constants_inventory.md, 22 Dec 2026; reports/stage3_line_lean.md,
+# registry reports/registry/stage3_line_lean.jsonl): OFF. Chosen walk-forward on a 501-set grid, one set for the three
+# positions, the search picks centre 23, no dead zone, span 4, max 0.5: +0.02% (z 0.9) on this week's served number,
+# within noise of today's set (WR +0.09%, z 2.2; RB -0.04% and TE -0.06%, each z -1.1; TE 2026 z -1.7), and a flat
+# weight whatever the line does as well, so what it finds is the Base model's share, not the line. Today's four
+# values stand. On (the owner's word only), a position in LEAN_TUNED reads its (centre, dead, span, max) there; a
+# position left out reads today's. Applied when a row is served: no training file or export changes. The QB-change
+# and return leans keep their own weights (QB_LEAN_W, RET_LEAN_W) either way.
+LEAN_PARAMS_TUNED = False
+LEAN_TUNED = {"RB": (23.0, 0.0, 4.0, 0.5), "WR": (23.0, 0.0, 4.0, 0.5), "TE": (23.0, 0.0, 4.0, 0.5)}
+
+
+def lean_params(pos=None):
+    """(centre, dead, span, max) of the line lean for a position: today's, or LEAN_TUNED's while the switch is on."""
+    if LEAN_PARAMS_TUNED and pos in LEAN_TUNED:
+        return LEAN_TUNED[pos]
+    return LEAN_CENTRE, LEAN_DEAD, LEAN_SPAN, LEAN_MAX
 
 
 def lean_weight(implied, pos=None):
@@ -801,8 +871,9 @@ def lean_weight(implied, pos=None):
     v = _num(implied)
     if v is None or (pos is not None and pos not in LEAN_POS):
         return 0.0
-    t = (abs(v - LEAN_CENTRE) - LEAN_DEAD) / LEAN_SPAN
-    return LEAN_MAX * (0.0 if t <= 0.0 else 1.0 if t >= 1.0 else t)
+    centre, dead, span, top = lean_params(pos)
+    t = (abs(v - centre) - dead) / span
+    return top * (0.0 if t <= 0.0 else 1.0 if t >= 1.0 else t)
 
 
 # The QB-change lean (blendfix2 round, reports/blendfix2_round.md): at TE, where no in-model form of the QB change
@@ -814,7 +885,11 @@ def lean_weight(implied, pos=None):
 # and its QB-change starters stayed about 2.7 points high; the same lean, w 0.5, on the PR 76 Blend: pooled +0.08%
 # (z 2.7), 6/6 seasons, 2026 +0.26% (z 2.7), QB-change rows +0.95% (z 2.5), their starters +1.35% (z 1.0): sound path.
 QB_LEAN_POS = ("TE", "WR")
-QB_LEAN_W = LEAN_MAX
+# QB_LEAN_W is its own number, no longer LEAN_MAX's (Stage 6, 22 Dec 2026; value unchanged): MEASURED on its own curve
+# {0, 0.25, 0.5, 0.75, 1} in reports/stage3_line_lean.md (0.5 best at WR, level at TE).
+# QB_LEAN_DELTA: MEASURED (Stage 6, reports/stage6_blend_cuts.md): over {0.04 .. 0.16} 0.04-0.08 are level and 0.10+
+# is worse (WR + TE -0.03%, z -2.5; QB-change rows -0.16%, z -2.4); the nested choice loses to 0.08 (z -1.4).
+QB_LEAN_W = 0.5
 QB_LEAN_DELTA = 0.08
 QB_LEAN_COLS = ("qb_good_delta", "q_swap", "om_newqb")
 
@@ -837,7 +912,7 @@ def qb_change(row):
 # fitted. WR, rolling origin 2021-26: +0.27% (z 5.1), 6/6 seasons, returners +2.3% (z 5.1): sound path.
 RET_LEAN_POS = ("WR",)       # () turns it off; RB's lean is level (its Base model is short on returners too)
 RET_LEAN_COL = "om_ret"
-RET_LEAN_FULL = 40.0 / 15.0
+RET_LEAN_FULL = 40.0 / 15.0      # retired, not tuned (Stage 6): no export on main or blend-train serves this lean (RANK_RET_POS)
 RET_LEAN_W = LEAN_MAX
 
 
@@ -1034,7 +1109,7 @@ def apply_trigger(median, mean, factor):
 # (train_blend.hi_line_g); an export without it (fitted before) serves g 0, exactly as before. The mean, the
 # output guard's number (median_raw, before the lean) and every other position are unchanged.
 HI_LINE_POS = ("RB", "TE")       # on (owner, 16 Dec 2026); () turns it off
-HI_LINE_IMPLIED = 25.0
+HI_LINE_IMPLIED = 25.0           # MEASURED (Stage 6, reports/stage6_blend_cuts.md): level for 22-28 (all within 1.3 SE), nested choice z -1.1
 HI_LINE_MIN_ROWS = 100           # earlier rows on each side before g is learned (else 0)
 HI_LINE_CLIP = 0.3
 
@@ -1051,6 +1126,40 @@ def hi_line_lift(exp, pos, implied):
     except (TypeError, ValueError):
         return 0.0
     return max(-HI_LINE_CLIP, min(HI_LINE_CLIP, g)) if g == g else 0.0
+
+
+# The back-out lift (research, 18 Dec 2026; reports/research_rb_mate_out.md, registry
+# reports/registry/research_rb_mate_out.jsonl, primary rb_back_out): OFF. An RB whose team's 40%+ carry back is out
+# (the store's a_mate_out_csh, the carry share of the backs who are out, at MATE_OUT_CSH+) scored above the served
+# number 52.9% of the time among each week's top 48 (z 1.7; +0.57 points against the position, z 2.3). On, this
+# week's row only (the row triggered recency reads; never next week's or the neutral game), the served median is
+# raised by (1 + g) after the lean, triggered recency and the high-line lift, g the export's "mate_out" {"g"} written
+# walk-forward by the training job (train_blend.mate_out_g); an export without it serves g 0. The mean and the
+# output guard's number are unchanged. Tested level: +0.01% (z 0.2), sound path only, top 24 -0.12% (z -0.2), so it
+# stays off until the owner says otherwise.
+MATE_OUT_POS = ()                # OFF (owner decides); ("RB",) turns it on once an export carries "mate_out"
+MATE_OUT_COL = "a_mate_out_csh"
+MATE_OUT_CSH = TRIG_KEY_CSH      # spikes.KEY_SHARE's carry bar: a back with 40%+ of the carries
+MATE_OUT_MIN_ROWS = 100          # earlier rows on each side before g is learned (else 0)
+MATE_OUT_CLIP = 0.3
+
+
+def mate_out_event(row):
+    """True when the row says a teammate back with MATE_OUT_CSH+ of the carries is out (a missing field: False)."""
+    v = _num((row or {}).get(MATE_OUT_COL))
+    return v is not None and v >= MATE_OUT_CSH
+
+
+def mate_out_lift(exp, pos, row):
+    """g for this week's row: the export's walk-forward mate_out g at a MATE_OUT_POS position when a 40%+ carry
+    back is out, else 0.0 (off, no row, no event, or an export without one)."""
+    if pos not in MATE_OUT_POS or not mate_out_event(row):
+        return 0.0
+    try:
+        g = float(((exp or {}).get("mate_out") or {}).get("g") or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+    return max(-MATE_OUT_CLIP, min(MATE_OUT_CLIP, g)) if g == g else 0.0
 
 
 STATE_MIN = 0.30         # share of a call's rows whose pid the per-player state knows, below which it is not used
@@ -1143,6 +1252,9 @@ class Blend:
         tf, trig = trigger_recent(trig_row, self.pos) if trig_row is not None else (None, ())
         g_hi = hi_line_lift(getattr(self, "exp", None), self.pos, implied)
         out = {"members": mem, "champ_mean": cm, "lean": w, "trig": tf, "triggers": list(trig), "hi_line": g_hi}
+        g_mate = mate_out_lift(getattr(self, "exp", None), self.pos, trig_row)     # OFF (MATE_OUT_POS): always 0.0
+        if g_mate:
+            out["mate_out"] = g_mate
         for name in RECIPES:
             spec, which, v = self._recipe(name, mem, row, ranked_rule)
             res = {"recipe": which, "series": spec["series"], "unshifted": v, "median": None, "mean": None}
@@ -1155,6 +1267,8 @@ class Blend:
             res["median"], res["mean"] = apply_trigger(res["median"], res["mean"], tf)
             if g_hi and res["median"] is not None:          # the high-line lift, after the lean (HI_LINE_POS)
                 res["median"] = max(res["median"] * (1.0 + g_hi), 0.0)
+            if g_mate and name == "this_week" and res["median"] is not None:    # the back-out lift, last (MATE_OUT_POS)
+                res["median"] = max(res["median"] * (1.0 + g_mate), 0.0)
             out[name] = res
         top = out[recipe]
         out.update(median=top["median"], mean=top["mean"], unshifted=top["unshifted"], recipe=top["recipe"],

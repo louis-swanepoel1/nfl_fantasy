@@ -10,8 +10,9 @@ Simulates the rest of the regular season week by week, then the playoffs:
   time; see reports/sim_calibration.md).
 - A team's strength for the rest of the season is itself uncertain (injuries,
   trades, waiver pickups): each simulated season draws one offset per team,
-  N(0, TAU^2) points a week, shared by all its weeks. TAU is chosen on
-  2023-2024 league seasons (scripts/league_backtest.py).
+  N(0, TAU^2) points a week, shared by all its weeks. TAU was chosen on
+  2023-2024 league seasons (scripts/league_backtest.py) and measured on
+  2023-26 (reports/stage4_league_odds.md: level between 24 and 60).
 - Head-to-head games from Sleeper's schedule (matchup_id pairs); with
   league_average_match every team also plays the league median each week.
 - Standings: wins (ties half), then points for (Sleeper's tiebreakers).
@@ -35,8 +36,15 @@ import lineup as LU
 import sim
 import status as AV
 
-TAU = 48.0              # points a week: season-long strength uncertainty, chosen on 2023-2024 (league_backtest.py)
-BLEND = 0.5             # share of the gap between scoring so far and projection kept (see blend_form)
+TAU = 48.0              # points a week: season-long strength uncertainty. Measured (Stage 4, 22 Dec 2026,
+                        # reports/stage4_league_odds.md): level between 24 and 60 on this league 2023-26; stays.
+BLEND = 0.5             # share of the gap between scoring so far and projection kept (see blend_form).
+                        # Measured (Stage 4): level between 0 and 0.75 at TAU 36+; stays.
+# The coming week drawn as the matchup card does: no strength offset and no form blend in the first week of
+# the schedule (a week under way already is: `live`). Off = today. Stage 4's SWL-3 variant: this week's
+# median-game Brier 0.2357 v 0.2412 (z 2.0), head to head 0.2353 v 0.2400 (z 1.0), season odds level.
+# A diagnostic in that run, so it changes only on the owner's word.
+NOW_AS_CARD = False
 
 
 # ---------------------------------------------------------------------------
@@ -443,16 +451,22 @@ def _extras(my, schedule: list[dict], my_week: dict, my_made: list, my_title: li
 
 def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict, settings: dict,
              n: int = 10000, seed: int = 7, my=None, tau: float | None = None, blend: float | None = None,
-             toilet: bool = True, live: dict | None = None, views: list | None = None) -> dict:
+             toilet: bool = True, live: dict | None = None, views: list | None = None,
+             now_as_card: bool | None = None) -> dict:
     """teams: roster ids. schedule: remaining regular weeks [{"week", "pairs"}].
     results: finished weeks. dists: {week: {rid: (mean, sd)}} for remaining
     regular weeks and playoff weeks. settings: Sleeper league settings.
     live: {week: {rid: (mean, sd)}} for a week already under way (live_dist): drawn as is, with no
     form blend and no team-strength offset, since part of it is already scored.
     views: more roster ids that get my-style extras (path, swing, playoff_swing) in out["views"]
-    (one simulation for every team's board; the draws don't depend on who is "my")."""
+    (one simulation for every team's board; the draws don't depend on who is "my").
+    now_as_card (default NOW_AS_CARD, off): the schedule's first week is drawn from its own distribution,
+    with no form blend and no team-strength offset, as the matchup card and a live week are."""
     tau = TAU if tau is None else tau
     blend = BLEND if blend is None else blend
+    now_as_card = NOW_AS_CARD if now_as_card is None else now_as_card
+    card_week = schedule[0]["week"] if now_as_card and schedule else None
+    card_dist = dists.get(card_week, {}) if card_week is not None else {}
     dists = blend_form(teams, results, dists, blend)
     rng = random.Random(seed)
     median = bool(settings.get("league_average_match"))
@@ -475,6 +489,10 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
         for t in teams:
             if t in lw:
                 mu, sd = lw[t]
+                sc.append([mu + sd * rng.gauss(0.0, 1.0) for s in range(n)])
+                continue
+            if wk["week"] == card_week:
+                mu, sd = card_dist.get(t, (0.0, 1.0))
                 sc.append([mu + sd * rng.gauss(0.0, 1.0) for s in range(n)])
                 continue
             mu, sd = d.get(t, (0.0, 1.0))

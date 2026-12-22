@@ -444,6 +444,8 @@ def fit_l2(I, s, w):
     params = {"lam": lam}
     if L2_PENALTY.get(I.pos):
         params["penalty"] = BM.l2_penalty_of(I.pos)
+    if BM.starter_w(I.pos):      # the fit's row weights came from the same prep (variants.Lad.row_weights)
+        params["starter_w"] = BM.starter_w(I.pos)
     return {"kind": "linear", "b": float(b), "clip": E.CLIP, "cols": _prep_cols(M.cols, P, beta), "calib": None,
             "fit": {"rows": int(tr.sum()), "fit_week": w, "params": params}}
 
@@ -805,6 +807,49 @@ def hi_line_g(I, s, w):
     ratio = M.y / np.maximum(served, 1.0) - 1.0
     g = _wmedian(ratio[pe], served[pe]) - _wmedian(ratio[po], served[po])
     out["g"] = round(float(np.clip(g, -BM.HI_LINE_CLIP, BM.HI_LINE_CLIP)), 6)
+    return out
+
+
+def mate_out_g(I, s, w):
+    """The back-out lift for week w (blend_model.MATE_OUT_POS, off; reports/research_rb_mate_out.md, rb_back_out):
+    {"g", "rows_event", "rows_other", "csh"}. The served number is rebuilt walk-forward over every earlier graded
+    target-season row as hi_line_g rebuilds it (the ranked series where a fresh rank is served, each week's own
+    median shift, the line and QB-change lean; before the high-line lift and triggered recency); g = the served-weighted median of scored/served - 1 on rows with a MATE_OUT_CSH+ carry back out minus the
+    same on the other rows (rows served 1+ only), clipped to +-MATE_OUT_CLIP; 0 under MATE_OUT_MIN_ROWS rows on
+    either side or without the column."""
+    M = I.M
+    out = {"g": 0.0, "rows_event": 0, "rows_other": 0, "csh": BM.MATE_OUT_CSH}
+    if BM.LEAN_COL not in M.ci or BM.MATE_OUT_COL not in M.ci or I.pos not in HI_LINE_ALT:
+        return out
+    r3, alt, champ = I.wf("R3"), I.wf(HI_LINE_ALT[I.pos]), I.wf("champ")
+    u = np.where(I.fresh() & ~np.isnan(r3), r3, alt)
+    imp = M.X[:, M.ci[BM.LEAN_COL]].astype(float)
+    k = M.graded & np.isin(M.season, TARGETS) & M.before(s, w) & ~np.isnan(u)
+    if not k.any():
+        return out
+    order = M.season * 100 + M.week
+    shift = np.zeros(M.n)
+    for o in np.unique(order[k]):
+        past = k & (order < o)
+        if past.sum() > SHIFT_MIN:
+            shift[(order == o) & k] = float(np.median((M.y - u)[past]))
+    qcols = [c for c in BM.QB_LEAN_COLS if c in M.ci]
+    lw = np.zeros(M.n)
+    for i in np.where(k)[0]:
+        row = {c: float(M.X[i, M.ci[c]]) for c in qcols} if len(qcols) == len(BM.QB_LEAN_COLS) else None
+        lw[i] = BM.lean_weight_for(None if np.isnan(imp[i]) else float(imp[i]), I.pos, row, ret=False)
+    raw = np.maximum(u + shift, 0.0)
+    served = np.where(np.isnan(champ), raw, np.maximum((1 - lw) * raw + lw * np.nan_to_num(champ), 0.0))
+    csh = M.X[:, M.ci[BM.MATE_OUT_COL]].astype(float)
+    ok = k & (served >= 1.0)
+    ev = np.nan_to_num(csh) >= BM.MATE_OUT_CSH
+    pe, po = ok & ev, ok & ~ev
+    out["rows_event"], out["rows_other"] = int(pe.sum()), int(po.sum())
+    if pe.sum() < BM.MATE_OUT_MIN_ROWS or po.sum() < BM.MATE_OUT_MIN_ROWS:
+        return out
+    ratio = M.y / np.maximum(served, 1.0) - 1.0
+    g = _wmedian(ratio[pe], served[pe]) - _wmedian(ratio[po], served[po])
+    out["g"] = round(float(np.clip(g, -BM.MATE_OUT_CLIP, BM.MATE_OUT_CLIP)), 6)
     return out
 
 
@@ -1359,6 +1404,8 @@ def fit(pos, s, w, root=None, I=None):
            "mean_rule": "max(unshifted number + champion mean - champion median, 0)"}
     if pos in BM.HI_LINE_POS:           # off: the export is exactly today's
         exp["hi_line"] = hi_line_g(I, s, w)
+    if pos in BM.MATE_OUT_POS:          # off: the export is exactly today's
+        exp["mate_out"] = mate_out_g(I, s, w)
     t = time.time()
     exp["guards"] = guards(I, s, w, exp["columns"], exp)
     timings["guards"] = round(time.time() - t, 2)

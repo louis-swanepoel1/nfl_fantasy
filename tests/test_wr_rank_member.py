@@ -143,8 +143,9 @@ class LevelShift(unittest.TestCase):
     ROW = Scorer.ROW
     TABLE = [[2.0, -0.4], [6.0, 0.0], [12.0, 0.8]]
 
-    def test_the_switch_is_on_at_wr_only(self):
-        self.assertEqual(BM.LEVEL_SHIFT_POS, ("WR",))
+    def test_the_switch_is_off(self):
+        # Off on the owner's word, 22 Dec 2026, after its full check (reports/level_shift_full_check.md).
+        self.assertEqual(BM.LEVEL_SHIFT_POS, ())
 
     def test_table_bands_medians_and_the_rows_bar(self):
         nums = [1.0] * 5 + [5.0] * 5 + [8.0] * 2 + [11.0] * 5
