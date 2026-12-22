@@ -126,6 +126,7 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 ## 3. Research queue (run weekly)
 
 ### Every number derived, not chosen (owner, 22 Dec 2026)
+- **Owner** (option cards, 22 Dec, after PR 123 merged): Stage 8 possible-keeper cut 25% → "Derive it (Recommended)"; Stage 9 playoff weight 1.5× → "Derive it (Recommended)"; rule 1's 75/25 share split → "Re-derive it (Recommended)" (added to the stages after Stage 11).
 - **Owner** (option cards, 22 Dec, after Stage 7): late-swap cost "Keep 1 point (Recommended)" (`SWAP_COST_TUNED` stays off; re-test next season as a bar scaled by his chance to play); reshape bar "Keep 0.5 (Recommended)".
 - **Owner** (option card, 22 Dec, after the level shift's full check): "Switch off (Recommended)". `LEVEL_SHIFT_POS = ()`; reports/level_shift_full_check.md.
 - **Owner** (option cards, 22 Dec, after Stage 6): WR level shift reading worse (z −2.5) → "Full check now (Recommended)" (stays on meanwhile); Stage 7 0.5-point bars → "Derive them (Recommended)" (treated as chosen, any change comes back to him).
