@@ -846,6 +846,23 @@ LEAN_CENTRE = 22.0
 LEAN_DEAD = 3.0
 LEAN_SPAN = 9.0
 LEAN_MAX = 0.5
+# The four values searched (Stage 3 of reports/constants_inventory.md, 22 Dec 2026; reports/stage3_line_lean.md,
+# registry reports/registry/stage3_line_lean.jsonl): OFF. Chosen walk-forward on a 501-set grid, one set for the three
+# positions, the search picks centre 23, no dead zone, span 4, max 0.5: +0.02% (z 0.9) on this week's served number,
+# within noise of today's set (WR +0.09%, z 2.2; RB -0.04% and TE -0.06%, each z -1.1; TE 2026 z -1.7), and a flat
+# weight whatever the line does as well, so what it finds is the Base model's share, not the line. Today's four
+# values stand. On (the owner's word only), a position in LEAN_TUNED reads its (centre, dead, span, max) there; a
+# position left out reads today's. Applied when a row is served: no training file or export changes. The QB-change
+# and return leans keep their own weights (QB_LEAN_W, RET_LEAN_W) either way.
+LEAN_PARAMS_TUNED = False
+LEAN_TUNED = {"RB": (23.0, 0.0, 4.0, 0.5), "WR": (23.0, 0.0, 4.0, 0.5), "TE": (23.0, 0.0, 4.0, 0.5)}
+
+
+def lean_params(pos=None):
+    """(centre, dead, span, max) of the line lean for a position: today's, or LEAN_TUNED's while the switch is on."""
+    if LEAN_PARAMS_TUNED and pos in LEAN_TUNED:
+        return LEAN_TUNED[pos]
+    return LEAN_CENTRE, LEAN_DEAD, LEAN_SPAN, LEAN_MAX
 
 
 def lean_weight(implied, pos=None):
@@ -854,8 +871,9 @@ def lean_weight(implied, pos=None):
     v = _num(implied)
     if v is None or (pos is not None and pos not in LEAN_POS):
         return 0.0
-    t = (abs(v - LEAN_CENTRE) - LEAN_DEAD) / LEAN_SPAN
-    return LEAN_MAX * (0.0 if t <= 0.0 else 1.0 if t >= 1.0 else t)
+    centre, dead, span, top = lean_params(pos)
+    t = (abs(v - centre) - dead) / span
+    return top * (0.0 if t <= 0.0 else 1.0 if t >= 1.0 else t)
 
 
 # The QB-change lean (blendfix2 round, reports/blendfix2_round.md): at TE, where no in-model form of the QB change
@@ -867,7 +885,7 @@ def lean_weight(implied, pos=None):
 # and its QB-change starters stayed about 2.7 points high; the same lean, w 0.5, on the PR 76 Blend: pooled +0.08%
 # (z 2.7), 6/6 seasons, 2026 +0.26% (z 2.7), QB-change rows +0.95% (z 2.5), their starters +1.35% (z 1.0): sound path.
 QB_LEAN_POS = ("TE", "WR")
-QB_LEAN_W = LEAN_MAX
+QB_LEAN_W = LEAN_MAX         # today's 0.5 whatever LEAN_PARAMS_TUNED says; its own curve: reports/stage3_line_lean.md
 QB_LEAN_DELTA = 0.08
 QB_LEAN_COLS = ("qb_good_delta", "q_swap", "om_newqb")
 
