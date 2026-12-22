@@ -465,3 +465,9 @@ Superseded 14 Dec 2026 (renamed Go for it; owner):
 | P2 | Good stashes: measure "if he sits" (replaces the 0.7 guess) | Fable | Playoff gambles; owner's Hill example | M | Running 16 Dec |
 | P3 | Good stashes: backup choice on thin usage. Owner claimed Josh Williams (TB, depth RB2) for $9 on 16 Dec; the usage rule merged the same day now names Tucker on 5 touches to 3. Require a usage margin before overriding the depth chart, or show both | Opus | Owner's own playoff gamble contradicts the list | S | Queued |
 - [x] (built: good_stash.sits_pairs, run_sits and waivers.stash_sits, 16 Dec, claude/stash-sits-all) **Good stashes: run with / without's flip for every stash lead** (Fable, M): today "sits" exists only for a lead in doubt. Run `matrix.week_rows force` Out for each key lead whose usage backup is a free agent (one lead a team a round, as `with_without.compute`), feed `good_stash.find`'s `sits`, measure the build time; check Hill and Tucker come in, never special-cased. Evidence: `reports/research_stash_if_sits.md` (RB +0.74 points of MAE over 0.7, z 2.1).
+
+## Next up rows replaced 22 Dec 2026 (states refreshed in BACKLOG.md)
+| P1 | Saturday check: first fresh-rank build with the new WR model (return points in the rank member, export d5ba8d2); WR numbers, returners, top 12, no fallback | Me | Playoff numbers this weekend | S | Sat 19 Dec |
+| O3 | Rain: catch rate and points by rain band, per position | Fable | Owner, 16 Dec | M | Off-season |
+| O4 | Time of season: late- vs early-season players | Fable | Owner, 16 Dec | M | Off-season |
+| O5 | Red-zone targets vs carries, inside 10 vs 20, by position | Fable | Owner, 15 Dec | M | Off-season |

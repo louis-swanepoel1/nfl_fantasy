@@ -9,16 +9,16 @@ Work this list top first; it ranks ahead of the 7 Dec plan below until it's done
 
 | # | Work | Model | Why | Size | State |
 |---|---|---|---|---|---|
-| P1 | Saturday check: first fresh-rank build with the new WR model (return points in the rank member, export d5ba8d2); WR numbers, returners, top 12, no fallback | Me | Playoff numbers this weekend | S | Sat 19 Dec |
+| P1 | Saturday check: first fresh-rank build with the new WR model (return points in the rank member, export d5ba8d2); WR numbers, returners, top 12, no fallback | Me | Playoff numbers this weekend | S | **Done** 19 Dec (Blend served, no fallback) |
 | P2 | Good stashes: "if he sits" from with / without for every lead (owner, 16 Dec: "Yes, plus your depth fix") | Opus | Playoff gambles; owner's Hill example | M | **Done** 16 Dec (`claude/stash-sits-all`) |
 | P3 | Good stashes: depth fix, usage overrides the depth chart only at 2x and 6+ more (`good_stash.clearly_more`) | Opus | Owner's own claim (Williams, $9) | S | **Done** 16 Dec (`claude/stash-sits-all`) |
 | P4 | 29 Dec full check (adopted changes this month: median fit, rank member, return lean/return member, WR level shift, red-zone fix, playoff waivers) | Fable | Required after 4 graded weeks | M | Scheduled 29 Dec |
 | P5 | Projection-sort test: do we miss free agents Sleeper ranks high? | Fable | Needs Weeks 15–17 in the wide record | M | After Week 17 |
 | O1 | Season rollover and Get a pick reopening (build and test on synthetic data now; switch on when Sleeper renews the league) | Opus | Ready a month before the keeper deadline | L | Can start now |
 | O2 | Daily expert ranks (Thursday games get none today) | Opus | Blocked on the owner's FantasyPros key | S | Waiting on key |
-| O3 | Rain: catch rate and points by rain band, per position | Fable | Owner, 16 Dec | M | Off-season |
-| O4 | Time of season: late- vs early-season players | Fable | Owner, 16 Dec | M | Off-season |
-| O5 | Red-zone targets vs carries, inside 10 vs 20, by position | Fable | Owner, 15 Dec | M | Off-season |
+| O3 | Rain: catch rate and points by rain band, per position | Fable | Owner, 16 Dec | M | **Done**: on at WR/TE (PR 118, 19 Dec) |
+| O4 | Time of season: late- vs early-season players | Fable | Owner, 16 Dec | M | **Done**: DEF eliminated-team input on (PR 109); re-score January |
+| O5 | Red-zone targets vs carries, inside 10 vs 20, by position | Fable | Owner, 15 Dec | M | **Researched** 17 Dec: today's weight holds; WR Base without rz inputs (+0.05%) to test |
 | O6 | McConkey share input (pro-rata share reads 17% vs 29% last 4; needs a FIELDS_VERSION bump) | Fable | Owner's McConkey case | M | Off-season |
 | O7 | Lead backs in wind / indoors (needs the Blend stores) | Fable | Strong-wind research | M | Off-season |
 | O8 | Why 2024 and 2026 starters run over our number | Fable | McConkey research | M | Off-season |
@@ -125,9 +125,31 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Nerd report PR, backlog notes, spare tokens (owner, 22 Dec 2026)
+- **Owner:** "Do the nerd report code and the backlog note. We have some tokens. Where will they be beat utilised? This is before my Saturday reset"
+- **Done:** `claude/nerd-report` and `claude/backlog-1219` in one PR; the Next up table's states refreshed.
+
 ### Settled matchup and outcome line (owner, 21 Dec 2026)
 Owner: ""This week" page says "as good as won" for me. Not entirely truthful. It is won. All my players and my opponent's players have played. The comments/descriptions must be 100% accurate. Check them. Also add something, like "Well done. No last place punishment for you". Don't use that sentence. That's an example of what I want and it should be generated for every user based on the outcome vs the desired outcome."
 Today: built on `claude/matchup-settled` (settled state, outcome line, wording audit: `reports/matchup_wording_audit.md`). Open: a settled-by-clock page (built before the last starter's final) knows it's done but not the score until the next build; the median result is stated only once the whole week is final.
+
+### Toilet-bowl place game and keepers (owner, 21 Dec 2026)
+- **Last-6 result:** sound path (pooled z 1.25, 2026 z 0.56, targeted z 1.16), mostly TE and full-season; level or worse at Week 10/14 cuts; Bryant 8.5% → 7.7%. Wired off on `claude/keeper-last6` (`keepers.KEEPER_L6_POS`). **Owner** (card): "Off, decide at refit (Recommended)": re-run after the 2026 season, decide at the off-season refit.
+- **Owner:** "Start this now: For next season: replacing his last-4 share with his last-6 share ... It's logged in the backlog to be tested properly after the season." and "In our league in the toilet bowl in the next round, winning gets you a worse pick. I.e. winning places me 7th, and losing 8th. So I am planning on throwing the game. When I do this, I believe it will be changed for next season. Nonetheless, I want to drop anyone I won't keep and believe bryant could be an option. Odunze could also work"
+- **What we do today:** a place game counts 0 in waiver values, so the board doesn't push win moves; but draft position from a place game isn't valued at all (a loss that improves the pick reads as neutral, not good). Keeper costs: Odunze rd 4 (pick held), Bryant rd 7 (held), Warren rd 6 (the 6th is with team 4, so it needs a pick back); McConkey and Brown can't be kept (2025 and 2026).
+- **Doing:** a Fable job registers and tests last-6 share in place of last-4 in the keeper prospect model. Draft-pick value of place games: a note for next season if the league keeps the rule.
+
+### Bryant's keeper chance (owner, 21 Dec 2026)
+- **Found:** a unit bug (the prospect model fed games ÷ 17, fitted on the raw count: about −1.2 points a game played for every young WR/TE); fixed with a test. After it and Week 15 he is about 8% (dynasty rank, missed games, low early share weigh more than his recent targets).
+- **Owner** (card, 21 Dec): "Ship the bug fix (Recommended), Count games to date fairly, Test recent role (Fable)". Building: games scaled to a full season midseason (Opus), then review and PR; the recent-role test (Fable) starts when an agent slot frees.
+- **Owner:** "Is bryant wr1 and a keeper option?" then "It shows 3% worth it for Bryant. That's a mistake. The data must be out of date"
+- **Facts:** Week 15 9 targets (team high), 21.4 points; 25+ targets over his last four. Undrafted here, so he keeps at round 7; never kept. Season 13.3 a game over 10 games, 17.0 over his last 5; dynasty WR53 (18 Dec).
+- **Doing:** an Opus agent reproduces his keeper row (inputs, dates, projection, SD, pick value), finds what drives 3% (stale input, a bug, or the model's honest view), fixes a clear bug generally with a test, else brings the decision back.
+
+### Smith over Bryant (owner, 19 Dec 2026)
+- **Owner:** "Smith this week is surely not ranked higher than bryant by experts? I am wondering why we are? Last week was horrible and milton is not that good"
+- **What we do today:** Friday's weekly ranks (18 Dec) have Smith WR27 and Bryant WR28 (Sleeper 13.0 v 12.1). Ours: Smith 10.8 (92% to play, 11.8 healthy), Bryant 9.7. The gap is volume: Smith about 10.9 expected targets with Cooper out (PHI implied 14, the QB's quality already in), Bryant about 5.4 on DEN's 26. Bryant's 24.7 over his last two counts, damped (points barely persist). A 1-point gap picks right about 56%: a close call.
+- **No change**; answered in chat.
 
 ### Build when the ranks land (owner, 19 Dec 2026)
 "When do the expert ranks normally get included? Time the build for then." Today: DynastyProcess scrapes the FantasyPros ranks on Fridays; our builds first saw the Dec scrapes Fri 14:29 (4 Dec), Sat 08:22 (11 Dec: Friday's 16:10 and 22:10 builds missed it, the build reuses a cached ranks file up to 12 hours) and Fri 11:16 UTC (18 Dec), and RB/WR use a weekly rank only when at most 3 days old. Done (`ci_gate.decide_ranks`, `RANKS_CRONS`): gated crons every 30 minutes Fri 09:20–15:50 and Sat 05:20–08:50 UTC, Sep–Jan, a full build (FAST_BUILD=0) once the file's newest scrape_date is newer than the ledger's newest recorded scrape and no build since it landed is still running; the build drops the cached ranks file first; at most 2 finished builds per scrape, anything unreadable skips. Check: the 25 Dec scrape's ledger `first_seen` lands Friday before 16:00 UTC.
@@ -197,6 +219,11 @@ Today: built on `claude/matchup-settled` (settled state, outcome line, wording a
 - [ ] In-model version (M): trigger × (last-4 − season) products in the median-regression member (`DERIVED_X`), walk-forward rebuilt (about 45 minutes of fits), exports and files to `blend-train` after the merge. Earlier products of this kind were level.
 ### Time of season: owner's choice (16 Dec 2026): DEF switch on
 - **Owner** (option card on `reports/research_time_of_season.md`): first answered "Keep off, re-score in Jan (Recommended)" by accident ("I accidentally answered the questions. Give it again"), then "Switch on now. Rescore in January". `own_model.ELIM_LATE_POS = ("DEF",)` from this PR; re-score `research_time_of_season.py phase` and `score` once 2026 Weeks 13–17 are graded, register `def_elim_late_base` as a primary, and bring the result back. No player-level late/early carry-over at any position (Chase Brown included).
+
+### Model stats names and PR 110 (owner, 16 Dec 2026)
+- **Names** (option card): "Nudges / Coin rate / Nerd score (Recommended)". **Nudges:** our lift weights (high-total lift g, triggered-recency w, line, QB and return leans, WR level shift). **Coin rate:** share of players above our number (50% is right). **Nerd score:** one weekly headline of how the model did. Weekly report as a private artifact; nothing on the site.
+- **PR 110** (option card): "Merge and retrain (Recommended)": the chief of staff merges once every check is green, then dispatches `train_blend.yml` with force. **TE trigger** (option card): "Keep on (Recommended)".
+
 ### One game is noise: a big target game shows he gets used (owner, 16 Dec 2026)
 - **Owner:** "This needs to be revisited: It also counts one huge passing game at half weight, by our "one game is noise" rule. It can't be a flat rule. Big target game shows he gets used. Should help predictions."
 - **Lineup reads the same day (owner, verbatim):** "Let's talk about the lineup. Ladd should play. Herbert/LAC look to be back. Tough match-up, but he'll get the work. Bryant looks like the new wr1 even if not on depth chart. LV just let 41 be scored so denver could go big. Qb a bit inconsistent. Etienne is sharing workload and team is not running as much. Qb running also taking away points. Smith - bad qb. Toughest matchup. Brilliant as a player. Coin toss between him and bryant. I back my lineup more. Why does the data differ?"
