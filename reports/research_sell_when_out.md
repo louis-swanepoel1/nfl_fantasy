@@ -119,8 +119,8 @@ Finer, around the cut: 10–15% 0.96 (0.83–1.11; 4 team-weeks), 15–20% 1.14 
 - Three teams were at 1% or less. One held no keeper worth a point; the other two already held two (34 + 16 and
   76 + 28 season points), so a third keeper adds nothing unless it beats their second.
 - Spare keepers (a team's third and later) across the league: 23, 13, 9, 8, 6, 5, 4, 4 season points, 71 in all;
-  the contenders held 23, 6 and 4 of them. The best buy for the team with none, 23 + 9 points, is +2.2 points of
-  G next season, against about 1.0 lost for 31.5 chart points sold.
+  the two teams already in the playoffs held 23 and 6 of them. The best buy for the team with none, 23 + 8
+  points, is +2.1 points of G next season, against about 1.0 lost for 31.5 chart points sold.
 - **Two keepers a team bound the gain:** a sale is worth what it adds to the seller's best two, and the supply is
   a handful of players. This is a small, real edge once or twice a season, for one to three teams.
 
@@ -132,7 +132,7 @@ Finer, around the cut: 10–15% 0.96 (0.83–1.11; 4 team-weeks), 15–20% 1.14 
   with rest-of-season value and no keeper value against keepers that would enter my best two (a team's spare
   keepers first, `keepers.surplus`). Fair = the existing fair test with my point weighted at the measured weight
   for my odds. Our numbers only; no "tank"; the last-place cost is stated.
-- Words (≤ 140 characters): "3% for the playoffs. Sell points for a keeper: Kupp for Tuten adds 23 next season;
+- Words (≤ 140 characters; names are an example): "3% for the playoffs. Sell points for a keeper: Kupp for Tuten adds 23 next season;
   last-place odds up 1 point."
 - Tests: 0.5% and 5% lead with it, 20% doesn't; past the deadline or off-season no line; a team with two better
   keepers gets none; no offer names a pick a team needs.
