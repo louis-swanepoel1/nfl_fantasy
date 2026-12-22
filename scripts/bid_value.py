@@ -73,6 +73,20 @@ SOON_GAIN = 1.0             # ... with at least this many lineup points that wee
 FUTURE_CAP = 0.25           # the keeper component never uses more than this share of FAAB left
 FUTURE_DISCOUNT = 0.5       # next season's points, this season's money: counted at half
 HOT_ADDS = 100_000          # Sleeper trending adds that make a bidding war likely
+# The ladder's rungs (Stage 10, reports/stage10_bid_ladder.md; this league's bidder seats 2023-26). suggest_bid reads
+# them through ladder(); LADDER_TUNED changes only on the owner's word.
+LADDER_Q = 0.75             # starts now: MEASURED, level from the 50th to the 75th percentile; the 90th loses (z -3.7)
+NEED_Q = 0.90               # fills an empty spot: CHOSEN
+NEED_Q_DERIVED = 0.75       # ... measured: the 75th does better (4 fewer wins of 112 for $834 less; z 5.3, 4 of 4 seasons)
+NO_RUSH = 1.1               # starts later: MEASURED, level 1.0 to 1.25 (the same claims won); 1.5 loses (z -2.8)
+LADDER_TUNED = False
+
+
+def ladder() -> dict:
+    """The rungs suggest_bid uses: today's, or Stage 10's measured ones when LADDER_TUNED."""
+    return {"q": LADDER_Q, "need_q": NEED_Q_DERIVED if LADDER_TUNED else NEED_Q, "no_rush": NO_RUSH}
+
+
 CLASSES = ("starter now", "starter soon", "future", "bench")   # no "auto-sub": covering a starter in doubt is no waiver need (owner, 11 Dec 2026)
 # One label per class (sweep, 3 Dec 2026): the waiver chip (index.html IMP_LABEL) and the lead of the
 # why (impact()) and suggestions read the same words; test_switch_board pins the page to this table.
@@ -356,7 +370,8 @@ def suggest_bid(value: float, market: dict, faab_left: float, cls: str, need: bo
     """(suggested $, verdict, words). Never above my value or my FAAB.
       - worth under $1 to me: skip;
       - worth less than the likely winning bid: $0-1, not worth chasing;
-      - fills an empty lineup slot (need): enough to win a bidding war (90th percentile);
+      - fills an empty lineup slot (need): enough to win a bidding war (90th percentile; the 75th when
+        LADDER_TUNED, Stage 10);
       - starts now: above the 75th percentile of comparable wins (a hot name: and above
         this season's contested winners at the position);
       - starts later or a future piece: a touch over the likely winner (he can come back
@@ -372,14 +387,17 @@ def suggest_bid(value: float, market: dict, faab_left: float, cls: str, need: bo
     vd = min(dollars(v), int(math.floor(faab_left)))
     if vd < dollars(likely):
         return 1, "below market", f"worth ${vd} · market ${dollars(likely)} · bid $1"
+    rungs = ladder()
     if need:
-        target, how = max(p90, p75, likely) + 1, "to win: fills an empty spot"
+        # the market holds two upper marks (p75, p90): the empty-spot rung reads the one its quantile names
+        top = max(p90, p75, likely) if rungs["need_q"] > LADDER_Q else max(p75, likely)
+        target, how = top + 1, "to win: fills an empty spot"
     elif cls == "starter now":
         target, how = max(p75, likely) + 1, ("over 75% of similar wins" + (" and contested claims" if hot and contested else ""))
         if hot and contested:
             target = max(target, contested + 1)
     else:
-        target, how = math.ceil(likely * 1.1 + 0.5), "no rush"
+        target, how = math.ceil(likely * rungs["no_rush"] + 0.5), "no rush"
     target = max(target, math.ceil(likely) + 1) if likely >= 1 else max(target, 1)
     sug = int(min(vd, target, faab_left))
     capped = sug < target
