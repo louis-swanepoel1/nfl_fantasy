@@ -444,6 +444,8 @@ def fit_l2(I, s, w):
     params = {"lam": lam}
     if L2_PENALTY.get(I.pos):
         params["penalty"] = BM.l2_penalty_of(I.pos)
+    if BM.starter_w(I.pos):      # the fit's row weights came from the same prep (variants.Lad.row_weights)
+        params["starter_w"] = BM.starter_w(I.pos)
     return {"kind": "linear", "b": float(b), "clip": E.CLIP, "cols": _prep_cols(M.cols, P, beta), "calib": None,
             "fit": {"rows": int(tr.sum()), "fit_week": w, "params": params}}
 

@@ -197,6 +197,45 @@ for _p in RAIN_X_POS:
 L2_PENALTY_UNTAGGED = {"WR": {"qd_x": 0.01}, "TE": {"qd_x": 0.01, "w15_x": 0.01}, "RB": {"rw15i_x": 0.01}}
 
 
+# Starters weighted in the median-regression fit (research, 22 Dec 2026; reports/research_wr_fit_tests.md): OFF.
+# A position listed here fits its L2 member with the rows of that week's starters (the Base model's walk-forward
+# number in the top STARTER_TOP of the position) weighted STARTER_W x on top of the ramp weights
+# (dev/bakeoff/variants.Lad.row_weights: the weekly walk and the export's fit read it in one place). Registered
+# primary (WR, top 24, 2x), quick check on the served number, rolling origin 2021-26: +0.01% (z 0.3), 2026 +0.09%
+# (z 1.4), top 24 +0.03% (z 0.6): sound path, level on error; pick-right on top-36 pairs 59.26% -> 59.40% (z 2.2).
+# The member alone gets worse (-0.28%, z -4.2), so the walk-forward file must be rebuilt with the weights (a full
+# check) before any switch-on. The walk-forward tag and the export record the weights when on (off: today's tag,
+# key for key), so a file or export fitted the other way is refused. A switch changes on the owner's word.
+STARTER_W_POS: tuple = ()
+STARTER_W = 2.0
+STARTER_TOP = 24
+
+
+def starter_w(pos):
+    """[top, weight] when the position's L2 fit weights its starters' rows (STARTER_W_POS), else None."""
+    return [int(STARTER_TOP), float(STARTER_W)] if pos in STARTER_W_POS else None
+
+
+def starter_flags(season, week, pid, number, top):
+    """A flag per row: the row's number is in the top `top` of its (season, week). Ties fall to the lower pid (as
+    text), never to row order; a row without a usable number is never a starter."""
+    groups = {}
+    for i, (s, w) in enumerate(zip(season, week)):
+        v = _num(number[i])
+        if v is not None:
+            groups.setdefault((int(s), int(w)), []).append((-v, str(pid[i]), i))
+    out = [False] * len(season)
+    for g in groups.values():
+        for _, _, i in sorted(g)[:int(top)]:
+            out[i] = True
+    return out
+
+
+def _tag_starter_w(tag):
+    v = (tag or {}).get("starter_w")
+    return [int(v[0]), float(v[1])] if v else None
+
+
 def l2_penalty_of(pos):
     """The position's L2 penalty multipliers, as recorded in tags and params: {column: float}, sorted."""
     return {c: float(v) for c, v in sorted((L2_PENALTY.get(pos) or {}).items())}
@@ -226,6 +265,8 @@ def input_tag(pos):
     tag = {"extra": list(INPUT_EXTRA.get(pos, ())), "l2_penalty": l2_penalty_of(pos), "fields": champion_fields()}
     if rank_extra(pos):          # recorded only when on, so a tag written with it off is exactly the earlier one
         tag["rank_extra"] = list(rank_extra(pos))
+    if starter_w(pos):           # the same: recorded only when on
+        tag["starter_w"] = starter_w(pos)
     return tag
 
 
@@ -263,6 +304,15 @@ def wf_input_problem(st, pos):
     if _tag_fields(tag) != fv:
         return (f"fitted on the champion's fields version {_tag_fields(tag)} (its om_* columns and walk-forward "
                 f"numbers), own_model is now at {fv}")
+    sw = starter_w(pos)
+    if _tag_starter_w(tag) != sw:
+        return f"its L2 was fitted with starter weights {_tag_starter_w(tag)}, {pos} now fits {sw}"
+    bad = sorted((k for k, e in ((st or {}).get("weeks") or {}).items()
+                  if _tag_starter_w((e or {}).get("inputs")) != sw),
+                 key=lambda k: tuple(int(x) for x in k.split("|")))
+    if bad:
+        return (f"{len(bad)} week(s) hold an L2 fitted with other starter weights than {pos}'s {sw}: "
+                f"{', '.join(bad[:6])}{' ...' if len(bad) > 6 else ''}")
     rx = list(rank_extra(pos))
     if _tag_rank_extra(tag) != rx:
         return (f"its rank member was fitted with the extra inputs {_tag_rank_extra(tag)}, {pos}'s now reads {rx} "
@@ -334,6 +384,9 @@ def export_penalty_problem(pos, l2):
     want = l2_penalty_of(pos)
     if have != want:
         return f"its L2 was fitted with penalties {have}, {pos} now fits {want}"
+    hs = _tag_starter_w(((l2 or {}).get("fit") or {}).get("params"))
+    if hs != starter_w(pos):
+        return f"its L2 was fitted with starter weights {hs}, {pos} now fits {starter_w(pos)}"
     return None
 
 

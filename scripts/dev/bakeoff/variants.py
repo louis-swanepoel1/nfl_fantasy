@@ -56,8 +56,16 @@ class Variant:
             M.__dict__[key] = M.X[:, self.cols(M)]
         return M.__dict__[key]
 
+    def row_weights(self, M):
+        """Extra weight per row on top of the ramp weights, or None (every variant but L2: none)."""
+        return None
+
     def prep(self, M, tr, te, s):
-        w = E.norm_w(D.ramp_weights(M.season[tr], M.week[tr], s))
+        w = D.ramp_weights(M.season[tr], M.week[tr], s)
+        rw = self.row_weights(M)
+        if rw is not None:
+            w = w * rw[tr]
+        w = E.norm_w(w)
         X = self.X(M)
         P = E.Prep(X[tr], w)
         return P, P.Z, P.apply(X[te]), M.y[tr], w
@@ -79,6 +87,20 @@ class Lad(Variant):
     code = "L2"
     target = staticmethod(lambda y: y)
     back = staticmethod(lambda v: np.maximum(v, 0.0))
+
+    def row_weights(self, M):
+        """blend_model.STARTER_W_POS (off: None): the week's top STARTER_TOP rows by the Base model's walk-forward
+        number weigh STARTER_W. L2 only; the walk (`extend`) and the export (train_blend.fit_l2) both fit through
+        prep, so they can't differ."""
+        import blend_model as BM
+        sw = BM.starter_w(M.pos) if self.code == "L2" else None
+        if sw is None:
+            return None
+        key = ("starter_w", tuple(sw))
+        if key not in M.__dict__:
+            flags = BM.starter_flags(M.season.tolist(), M.week.tolist(), list(M.pid), M.champ.tolist(), sw[0])
+            M.__dict__[key] = np.where(np.array(flags, bool), sw[1], 1.0)
+        return M.__dict__[key]
 
     def extra(self, M, P, tr, te):
         return None

@@ -179,6 +179,27 @@ def elim_late_features(features: dict, on=None) -> dict:
 
 
 FEATURES = elim_late_features(FEATURES)
+# The Base WR model without its red-zone inputs (research, 22 Dec 2026; reports/research_wr_fit_tests.md; first seen
+# as a diagnostic in research_rz_weight.md): OFF. Registered primary, rolling origin 2021-26: WR's Base number is
+# better without rz and gl, +0.05% (z 2.1), every season won or tied, 2026 +0.04% (z 1.6): the small-win path
+# (expected realised +0.007%); rz takes the wrong sign at WR and the role is read through expected points and
+# touchdown history. The served WR number is level (-0.00%, z -0.3): the Base model reaches it only through the
+# leans. No stored field changes (rz and gl stay on the rows; RB, TE and the Blend's members read them), so no
+# FIELDS_VERSION change by itself, but the walk-forward file's WR champion numbers were made with them: before a
+# switch-on rebuild them (and the WR starters' flags they rank) and push to `blend-train` on the owner's word. A
+# switch changes on the owner's word: WR_NO_RZ = True (the first build after must be a full one: cached fits carry
+# the old input list).
+WR_NO_RZ = False
+NO_RZ_DROPS = ("rz", "gl")
+
+
+def no_rz_features(features: dict, on=None) -> dict:
+    """`features` with WR's rz and gl left out when `on` (default: the switch, WR_NO_RZ); other positions as given."""
+    on = WR_NO_RZ if on is None else on
+    return {p: ([x for x in n if x not in NO_RZ_DROPS] if on and p == "WR" else n) for p, n in features.items()}
+
+
+FEATURES = no_rz_features(FEATURES)
 LABELS = {
     "om_ppg": "Points a game this season", "om_g": "Games this season", "om_ppg_prev": "Points a game last season",
     "om_shr": "Points a game, this and last season (shrunk)", "om_l2": "Last two games",
