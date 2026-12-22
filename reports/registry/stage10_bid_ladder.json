@@ -1,0 +1,1433 @@
+{
+ "control": {
+  "ladder_mismatch_skill": 3,
+  "seats": 1351,
+  "skill": 873,
+  "kdef": 478,
+  "no_change": 0.0
+ },
+ "value_per_dollar": {
+  "all": {
+   "n": 1035,
+   "bid_total": 9826,
+   "pts_over_bench": 7595.0,
+   "starts": 1178,
+   "pts_per_dollar": 0.773,
+   "dollars_per_start": 8.3,
+   "pts_per_claim": 7.34,
+   "pts_per_start": 6.45
+  },
+  "2023": {
+   "n": 226,
+   "bid_total": 2320,
+   "pts_over_bench": 1622.0,
+   "starts": 257,
+   "pts_per_dollar": 0.699,
+   "dollars_per_start": 9.0,
+   "pts_per_claim": 7.18,
+   "pts_per_start": 6.31
+  },
+  "2024": {
+   "n": 264,
+   "bid_total": 2583,
+   "pts_over_bench": 2043.0,
+   "starts": 327,
+   "pts_per_dollar": 0.791,
+   "dollars_per_start": 7.9,
+   "pts_per_claim": 7.74,
+   "pts_per_start": 6.25
+  },
+  "2025": {
+   "n": 273,
+   "bid_total": 2565,
+   "pts_over_bench": 2220.0,
+   "starts": 314,
+   "pts_per_dollar": 0.866,
+   "dollars_per_start": 8.2,
+   "pts_per_claim": 8.13,
+   "pts_per_start": 7.07
+  },
+  "2026": {
+   "n": 272,
+   "bid_total": 2358,
+   "pts_over_bench": 1709.0,
+   "starts": 280,
+   "pts_per_dollar": 0.725,
+   "dollars_per_start": 8.4,
+   "pts_per_claim": 6.28,
+   "pts_per_start": 6.1
+  },
+  "$0-1": {
+   "n": 335,
+   "bid_total": 69,
+   "pts_over_bench": 3804.0,
+   "starts": 508,
+   "pts_per_dollar": 55.131,
+   "dollars_per_start": 0.1,
+   "pts_per_claim": 11.36,
+   "pts_per_start": 7.49
+  },
+  "$2-5": {
+   "n": 236,
+   "bid_total": 842,
+   "pts_over_bench": 1486.0,
+   "starts": 212,
+   "pts_per_dollar": 1.765,
+   "dollars_per_start": 4.0,
+   "pts_per_claim": 6.3,
+   "pts_per_start": 7.01
+  },
+  "$6-15": {
+   "n": 253,
+   "bid_total": 2523,
+   "pts_over_bench": 1704.0,
+   "starts": 257,
+   "pts_per_dollar": 0.675,
+   "dollars_per_start": 9.8,
+   "pts_per_claim": 6.73,
+   "pts_per_start": 6.63
+  },
+  "$16-40": {
+   "n": 180,
+   "bid_total": 4270,
+   "pts_over_bench": 460.0,
+   "starts": 166,
+   "pts_per_dollar": 0.108,
+   "dollars_per_start": 25.7,
+   "pts_per_claim": 2.56,
+   "pts_per_start": 2.77
+  },
+  "$41+": {
+   "n": 31,
+   "bid_total": 2122,
+   "pts_over_bench": 141.0,
+   "starts": 35,
+   "pts_per_dollar": 0.067,
+   "dollars_per_start": 60.6,
+   "pts_per_claim": 4.56,
+   "pts_per_start": 4.04
+  },
+  "skill": {
+   "n": 686,
+   "bid_total": 8083,
+   "pts_over_bench": 3391.0,
+   "starts": 710,
+   "pts_per_dollar": 0.42,
+   "dollars_per_start": 11.4,
+   "pts_per_claim": 4.94,
+   "pts_per_start": 4.78
+  },
+  "K/DEF": {
+   "n": 349,
+   "bid_total": 1743,
+   "pts_over_bench": 4204.0,
+   "starts": 468,
+   "pts_per_dollar": 2.412,
+   "dollars_per_start": 3.7,
+   "pts_per_claim": 12.05,
+   "pts_per_start": 8.98
+  }
+ },
+ "rule_pts_per_dollar": {
+  "median_1_over_dpp": 0.38,
+  "p25": 0.32,
+  "p75": 0.51
+ },
+ "unspent": {
+  "2023": {
+   "share": 0.227,
+   "teams_over_10pct_left": 7
+  },
+  "2024": {
+   "share": 0.139,
+   "teams_over_10pct_left": 6
+  },
+  "2025": {
+   "share": 0.133,
+   "teams_over_10pct_left": 4
+  },
+  "2026": {
+   "share": 0.214,
+   "teams_over_10pct_left": 7
+  }
+ },
+ "realised_slope": {
+  "n": 686,
+  "intercept": 3.6625,
+  "slope": 0.7189,
+  "se": [
+   3.0054,
+   0.2134
+  ],
+  "through_origin": 0.7627,
+  "se0": 0.1889,
+  "mean_value": 18.77,
+  "mean_real": 17.16,
+  "by_class": {
+   "starter now": {
+    "n": 280,
+    "mean_value": 37.95,
+    "mean_real": 35.51
+   },
+   "starter soon": {
+    "n": 69,
+    "mean_value": 21.74,
+    "mean_real": 6.91
+   },
+   "bench": {
+    "n": 337,
+    "mean_value": 2.24,
+    "mean_real": 4.01
+   }
+  }
+ },
+ "cells": {
+  "starter_now": 221,
+  "need": 112,
+  "later": 540,
+  "below_market_or_capped_now": 206
+ },
+ "ladder_q": {
+  "values": {
+   "0.5": {
+    "n": 873,
+    "bids": 546,
+    "won": 370,
+    "contested_won": 58,
+    "faab": 3564,
+    "over_second": 2894,
+    "surplus": 10308.9,
+    "by_season": {
+     "2023": 3332.6,
+     "2024": 2790.6,
+     "2025": 1616.4,
+     "2026": 2569.3
+    },
+    "d_vs_today": 177.4,
+    "se": 255.3,
+    "z": 0.69
+   },
+   "0.6": {
+    "n": 873,
+    "bids": 546,
+    "won": 374,
+    "contested_won": 62,
+    "faab": 3785,
+    "over_second": 3072,
+    "surplus": 10233.9,
+    "by_season": {
+     "2023": 3313.6,
+     "2024": 2757.6,
+     "2025": 1580.4,
+     "2026": 2582.3
+    },
+    "d_vs_today": 102.4,
+    "se": 227.3,
+    "z": 0.45
+   },
+   "0.75": {
+    "n": 873,
+    "bids": 546,
+    "won": 383,
+    "contested_won": 71,
+    "faab": 4483,
+    "over_second": 3621,
+    "surplus": 10131.5,
+    "by_season": {
+     "2023": 3331.5,
+     "2024": 2657.6,
+     "2025": 1512.3,
+     "2026": 2630.1
+    },
+    "d_vs_today": 0.0,
+    "se": 0.0,
+    "z": null
+   },
+   "0.9": {
+    "n": 873,
+    "bids": 546,
+    "won": 391,
+    "contested_won": 79,
+    "faab": 5627,
+    "over_second": 4576,
+    "surplus": 9451.8,
+    "by_season": {
+     "2023": 3054.5,
+     "2024": 2537.9,
+     "2025": 1409.2,
+     "2026": 2450.2
+    },
+    "d_vs_today": -679.7,
+    "se": 185.7,
+    "z": -3.66
+   }
+  },
+  "nested": {
+   "picks": {
+    "2024": 0.5,
+    "2025": 0.5,
+    "2026": 0.5
+   },
+   "d_vs_today": 176.3,
+   "se": 230.4,
+   "z": 0.77,
+   "by_season": {
+    "2024": 133.0,
+    "2025": 104.1,
+    "2026": -60.8
+   }
+  }
+ },
+ "ladder_q_now_only": {
+  "values": {
+   "0.5": {
+    "n": 221,
+    "bids": 166,
+    "won": 128,
+    "contested_won": 23,
+    "faab": 946,
+    "over_second": 733,
+    "surplus": 3716.8,
+    "by_season": {
+     "2023": 1170.0,
+     "2024": 778.5,
+     "2025": 715.6,
+     "2026": 1052.7
+    },
+    "d_vs_today": 177.4,
+    "se": 255.3,
+    "z": 0.69
+   },
+   "0.6": {
+    "n": 221,
+    "bids": 166,
+    "won": 132,
+    "contested_won": 27,
+    "faab": 1167,
+    "over_second": 911,
+    "surplus": 3641.8,
+    "by_season": {
+     "2023": 1151.0,
+     "2024": 745.5,
+     "2025": 679.6,
+     "2026": 1065.7
+    },
+    "d_vs_today": 102.4,
+    "se": 227.4,
+    "z": 0.45
+   },
+   "0.75": {
+    "n": 221,
+    "bids": 166,
+    "won": 141,
+    "contested_won": 36,
+    "faab": 1865,
+    "over_second": 1460,
+    "surplus": 3539.4,
+    "by_season": {
+     "2023": 1168.9,
+     "2024": 645.5,
+     "2025": 611.5,
+     "2026": 1113.5
+    },
+    "d_vs_today": 0.0,
+    "se": 0.0,
+    "z": null
+   },
+   "0.9": {
+    "n": 221,
+    "bids": 166,
+    "won": 149,
+    "contested_won": 44,
+    "faab": 3009,
+    "over_second": 2415,
+    "surplus": 2859.7,
+    "by_season": {
+     "2023": 891.9,
+     "2024": 525.8,
+     "2025": 508.4,
+     "2026": 933.6
+    },
+    "d_vs_today": -679.7,
+    "se": 184.5,
+    "z": -3.68
+   }
+  },
+  "nested": {
+   "picks": {
+    "2024": 0.5,
+    "2025": 0.5,
+    "2026": 0.5
+   },
+   "d_vs_today": 176.3,
+   "se": 230.5,
+   "z": 0.77,
+   "by_season": {
+    "2024": 133.0,
+    "2025": 104.1,
+    "2026": -60.8
+   }
+  }
+ },
+ "ladder_q_realised_k": {
+  "values": {
+   "0.5": {
+    "n": 873,
+    "bids": 546,
+    "won": 370,
+    "contested_won": 58,
+    "faab": 3564,
+    "over_second": 2894,
+    "surplus": 7016.9,
+    "by_season": {
+     "2023": 2353.1,
+     "2024": 1913.9,
+     "2025": 1043.9,
+     "2026": 1705.9
+    },
+    "d_vs_today": 353.4,
+    "se": 180.6,
+    "z": 1.96
+   },
+   "0.6": {
+    "n": 873,
+    "bids": 546,
+    "won": 374,
+    "contested_won": 62,
+    "faab": 3785,
+    "over_second": 3072,
+    "surplus": 6907.2,
+    "by_season": {
+     "2023": 2334.1,
+     "2024": 1880.9,
+     "2025": 1007.9,
+     "2026": 1684.3
+    },
+    "d_vs_today": 243.7,
+    "se": 166.4,
+    "z": 1.46
+   },
+   "0.75": {
+    "n": 873,
+    "bids": 546,
+    "won": 383,
+    "contested_won": 71,
+    "faab": 4483,
+    "over_second": 3621,
+    "surplus": 6663.5,
+    "by_season": {
+     "2023": 2320.0,
+     "2024": 1780.9,
+     "2025": 920.6,
+     "2026": 1642.0
+    },
+    "d_vs_today": 0.0,
+    "se": 0.0,
+    "z": null
+   },
+   "0.9": {
+    "n": 873,
+    "bids": 546,
+    "won": 391,
+    "contested_won": 79,
+    "faab": 5627,
+    "over_second": 4576,
+    "surplus": 5873.6,
+    "by_season": {
+     "2023": 2043.0,
+     "2024": 1648.8,
+     "2025": 782.2,
+     "2026": 1399.6
+    },
+    "d_vs_today": -789.9,
+    "se": 171.5,
+    "z": -4.61
+   }
+  },
+  "nested": {
+   "picks": {
+    "2024": 0.5,
+    "2025": 0.5,
+    "2026": 0.5
+   },
+   "d_vs_today": 320.3,
+   "se": 160.3,
+   "z": 2.0,
+   "by_season": {
+    "2024": 133.0,
+    "2025": 123.3,
+    "2026": 64.0
+   }
+  }
+ },
+ "chase_q": {
+  "values": {
+   "0.75": {
+    "n": 112,
+    "bids": 109,
+    "won": 95,
+    "contested_won": 9,
+    "faab": 1250,
+    "over_second": 1088,
+    "surplus": 5112.8,
+    "by_season": {
+     "2023": 1858.0,
+     "2024": 1388.9,
+     "2025": 651.7,
+     "2026": 1214.2
+    },
+    "d_vs_today": 627.5,
+    "se": 117.3,
+    "z": 5.35
+   },
+   "0.9": {
+    "n": 112,
+    "bids": 109,
+    "won": 99,
+    "contested_won": 13,
+    "faab": 2084,
+    "over_second": 1828,
+    "surplus": 4485.3,
+    "by_season": {
+     "2023": 1662.0,
+     "2024": 1281.2,
+     "2025": 503.3,
+     "2026": 1038.8
+    },
+    "d_vs_today": 0.0,
+    "se": 0.0,
+    "z": null
+   },
+   "0.95": {
+    "n": 112,
+    "bids": 109,
+    "won": 103,
+    "contested_won": 17,
+    "faab": 2630,
+    "over_second": 2291,
+    "surplus": 4188.6,
+    "by_season": {
+     "2023": 1659.3,
+     "2024": 1201.7,
+     "2025": 410.3,
+     "2026": 917.3
+    },
+    "d_vs_today": -296.7,
+    "se": 116.0,
+    "z": -2.56
+   }
+  },
+  "nested": {
+   "picks": {
+    "2024": 0.75,
+    "2025": 0.75,
+    "2026": 0.75
+   },
+   "d_vs_today": 431.5,
+   "se": 97.3,
+   "z": 4.43,
+   "by_season": {
+    "2024": 107.7,
+    "2025": 148.4,
+    "2026": 175.4
+   }
+  }
+ },
+ "no_rush": {
+  "values": {
+   "1.0": {
+    "n": 540,
+    "bids": 271,
+    "won": 143,
+    "contested_won": 22,
+    "faab": 522,
+    "over_second": 321,
+    "surplus": 2118.8,
+    "by_season": {
+     "2023": 500.6,
+     "2024": 735.9,
+     "2025": 400.5,
+     "2026": 481.8
+    },
+    "d_vs_today": 12.0,
+    "se": 3.5,
+    "z": 3.46
+   },
+   "1.1": {
+    "n": 540,
+    "bids": 271,
+    "won": 143,
+    "contested_won": 22,
+    "faab": 534,
+    "over_second": 333,
+    "surplus": 2106.8,
+    "by_season": {
+     "2023": 500.6,
+     "2024": 730.9,
+     "2025": 397.5,
+     "2026": 477.8
+    },
+    "d_vs_today": 0.0,
+    "se": 0.0,
+    "z": null
+   },
+   "1.25": {
+    "n": 540,
+    "bids": 271,
+    "won": 144,
+    "contested_won": 23,
+    "faab": 595,
+    "over_second": 377,
+    "surplus": 2091.1,
+    "by_season": {
+     "2023": 496.6,
+     "2024": 717.9,
+     "2025": 413.8,
+     "2026": 462.8
+    },
+    "d_vs_today": -15.7,
+    "se": 28.5,
+    "z": -0.55
+   },
+   "1.5": {
+    "n": 540,
+    "bids": 271,
+    "won": 145,
+    "contested_won": 24,
+    "faab": 701,
+    "over_second": 457,
+    "surplus": 2020.3,
+    "by_season": {
+     "2023": 487.6,
+     "2024": 691.9,
+     "2025": 400.0,
+     "2026": 440.8
+    },
+    "d_vs_today": -86.5,
+    "se": 31.2,
+    "z": -2.77
+   }
+  },
+  "nested": {
+   "picks": {
+    "2024": 1.1,
+    "2025": 1.0,
+    "2026": 1.0
+   },
+   "d_vs_today": 7.0,
+   "se": 2.5,
+   "z": 2.83,
+   "by_season": {
+    "2024": 0.0,
+    "2025": 3.0,
+    "2026": 4.0
+   }
+  }
+ },
+ "kdef_today": {
+  "n": 478,
+  "bids": 276,
+  "won": 174,
+  "contested_won": 19,
+  "faab": 812,
+  "over_second": 597,
+  "surplus": 6406.0
+ },
+ "p_win": {
+  "later/main": {
+   "n": 278,
+   "uncontested": 0.439,
+   "p_win": {
+    "0.005": 0.475,
+    "0.01": 0.482,
+    "0.02": 0.496,
+    "0.03": 0.518,
+    "0.05": 0.583,
+    "0.08": 0.64,
+    "0.12": 0.741,
+    "0.2": 0.838,
+    "0.3": 0.928,
+    "0.5": 0.971
+   },
+   "by_season_uncontested": {
+    "2023": 0.524,
+    "2024": 0.517,
+    "2025": 0.427,
+    "2026": 0.329
+   }
+  },
+  "later/other": {
+   "n": 262,
+   "uncontested": 0.733,
+   "p_win": {
+    "0.005": 0.79,
+    "0.01": 0.798,
+    "0.02": 0.809,
+    "0.03": 0.832,
+    "0.05": 0.878,
+    "0.08": 0.905,
+    "0.12": 0.924,
+    "0.2": 0.958,
+    "0.3": 0.992,
+    "0.5": 1.0
+   },
+   "by_season_uncontested": {
+    "2023": 0.767,
+    "2024": 0.682,
+    "2025": 0.716,
+    "2026": 0.772
+   }
+  },
+  "now/main": {
+   "n": 82,
+   "uncontested": 0.671,
+   "p_win": {
+    "0.005": 0.756,
+    "0.01": 0.756,
+    "0.02": 0.756,
+    "0.03": 0.793,
+    "0.05": 0.805,
+    "0.08": 0.841,
+    "0.12": 0.878,
+    "0.2": 0.927,
+    "0.3": 0.976,
+    "0.5": 0.976
+   },
+   "by_season_uncontested": {
+    "2023": 0.609,
+    "2024": 0.667,
+    "2025": 0.722,
+    "2026": 0.706
+   }
+  },
+  "now/other": {
+   "n": 251,
+   "uncontested": 0.725,
+   "p_win": {
+    "0.005": 0.745,
+    "0.01": 0.765,
+    "0.02": 0.769,
+    "0.03": 0.793,
+    "0.05": 0.833,
+    "0.08": 0.873,
+    "0.12": 0.9,
+    "0.2": 0.956,
+    "0.3": 0.984,
+    "0.5": 1.0
+   },
+   "by_season_uncontested": {
+    "2023": 0.883,
+    "2024": 0.82,
+    "2025": 0.719,
+    "2026": 0.521
+   }
+  },
+  "kdef/main": {
+   "n": 264,
+   "uncontested": 0.364,
+   "p_win": {
+    "0.005": 0.413,
+    "0.01": 0.436,
+    "0.02": 0.496,
+    "0.03": 0.576,
+    "0.05": 0.746,
+    "0.08": 0.841,
+    "0.12": 0.886,
+    "0.2": 0.932,
+    "0.3": 0.989,
+    "0.5": 0.992
+   },
+   "by_season_uncontested": {
+    "2023": 0.595,
+    "2024": 0.542,
+    "2025": 0.262,
+    "2026": 0.238
+   }
+  },
+  "kdef/other": {
+   "n": 214,
+   "uncontested": 0.78,
+   "p_win": {
+    "0.005": 0.827,
+    "0.01": 0.864,
+    "0.02": 0.874,
+    "0.03": 0.883,
+    "0.05": 0.897,
+    "0.08": 0.916,
+    "0.12": 0.935,
+    "0.2": 0.953,
+    "0.3": 0.977,
+    "0.5": 0.995
+   },
+   "by_season_uncontested": {
+    "2023": 0.857,
+    "2024": 0.712,
+    "2025": 0.963,
+    "2026": 0.627
+   }
+  }
+ },
+ "optimal_bid": {
+  "today": {
+   "n": 873,
+   "bids": 546,
+   "won": 383,
+   "contested_won": 71,
+   "faab": 4483,
+   "over_second": 3621,
+   "surplus": 10131.5
+  },
+  "bstar": {
+   "n": 873,
+   "bids": 546,
+   "won": 334,
+   "contested_won": 22,
+   "faab": 870,
+   "over_second": 517,
+   "surplus": 11093.2
+  },
+  "bstar_realised_k": {
+   "n": 873,
+   "bids": 534,
+   "won": 326,
+   "contested_won": 19,
+   "faab": 616,
+   "over_second": 284,
+   "surplus": 8319.2
+  },
+  "today_realised_k": {
+   "n": 873,
+   "bids": 546,
+   "won": 383,
+   "contested_won": 71,
+   "faab": 4483,
+   "over_second": 3621,
+   "surplus": 6663.5
+  },
+  "k": 0.763,
+  "d_vs_today": 961.7,
+  "se": 551.9,
+  "z": 1.74,
+  "by_season": {
+   "2023": 63.8,
+   "2024": 486.3,
+   "2025": 376.6,
+   "2026": 35.0
+  }
+ },
+ "optimal_typical_at_150_left": {
+  "later/main": {
+   "3": {
+    "bstar": 1,
+    "p_win": 0.478,
+    "p_win_at_1": 0.478
+   },
+   "5": {
+    "bstar": 1,
+    "p_win": 0.478,
+    "p_win_at_1": 0.478
+   },
+   "10": {
+    "bstar": 1,
+    "p_win": 0.478,
+    "p_win_at_1": 0.478
+   },
+   "20": {
+    "bstar": 1,
+    "p_win": 0.478,
+    "p_win_at_1": 0.478
+   },
+   "40": {
+    "bstar": 8,
+    "p_win": 0.586,
+    "p_win_at_1": 0.478
+   },
+   "80": {
+    "bstar": 17,
+    "p_win": 0.73,
+    "p_win_at_1": 0.478
+   }
+  },
+  "later/other": {
+   "3": {
+    "bstar": 1,
+    "p_win": 0.794,
+    "p_win_at_1": 0.794
+   },
+   "5": {
+    "bstar": 1,
+    "p_win": 0.794,
+    "p_win_at_1": 0.794
+   },
+   "10": {
+    "bstar": 1,
+    "p_win": 0.794,
+    "p_win_at_1": 0.794
+   },
+   "20": {
+    "bstar": 1,
+    "p_win": 0.794,
+    "p_win_at_1": 0.794
+   },
+   "40": {
+    "bstar": 1,
+    "p_win": 0.794,
+    "p_win_at_1": 0.794
+   },
+   "80": {
+    "bstar": 6,
+    "p_win": 0.866,
+    "p_win_at_1": 0.794
+   }
+  },
+  "now/main": {
+   "3": {
+    "bstar": 1,
+    "p_win": 0.756,
+    "p_win_at_1": 0.756
+   },
+   "5": {
+    "bstar": 1,
+    "p_win": 0.756,
+    "p_win_at_1": 0.756
+   },
+   "10": {
+    "bstar": 1,
+    "p_win": 0.756,
+    "p_win_at_1": 0.756
+   },
+   "20": {
+    "bstar": 1,
+    "p_win": 0.756,
+    "p_win_at_1": 0.756
+   },
+   "40": {
+    "bstar": 1,
+    "p_win": 0.756,
+    "p_win_at_1": 0.756
+   },
+   "80": {
+    "bstar": 1,
+    "p_win": 0.756,
+    "p_win_at_1": 0.756
+   }
+  },
+  "now/other": {
+   "3": {
+    "bstar": 1,
+    "p_win": 0.745,
+    "p_win_at_1": 0.745
+   },
+   "5": {
+    "bstar": 1,
+    "p_win": 0.745,
+    "p_win_at_1": 0.745
+   },
+   "10": {
+    "bstar": 1,
+    "p_win": 0.745,
+    "p_win_at_1": 0.745
+   },
+   "20": {
+    "bstar": 1,
+    "p_win": 0.745,
+    "p_win_at_1": 0.745
+   },
+   "40": {
+    "bstar": 2,
+    "p_win": 0.769,
+    "p_win_at_1": 0.745
+   },
+   "80": {
+    "bstar": 8,
+    "p_win": 0.845,
+    "p_win_at_1": 0.745
+   }
+  }
+ },
+ "bstar_market_place": {
+  "n": 118,
+  "share": {
+   "<=0.5": 0.822,
+   "<=0.6": 0.042,
+   "<=0.75": 0.093,
+   "<=0.9": 0.034,
+   ">0.95": 0.008
+  },
+  "median_bstar": 1.0,
+  "median_p75_plus_1": 13.6,
+  "median_likely": 5.3
+ },
+ "market_q_win_rate": {
+  "now": {
+   "0.5": 0.82,
+   "0.6": 0.853,
+   "0.75": 0.883,
+   "0.9": 0.931,
+   "0.95": 0.958,
+   "n": 333
+  },
+  "later": {
+   "0.5": 0.694,
+   "0.6": 0.743,
+   "0.75": 0.794,
+   "0.9": 0.883,
+   "0.95": 0.917,
+   "n": 540
+  },
+  "now_contested": {
+   "0.5": 0.375,
+   "0.6": 0.49,
+   "0.75": 0.594,
+   "0.9": 0.76,
+   "0.95": 0.854,
+   "n": 96
+  }
+ },
+ "go_for_it_q": {
+  "class_claims": 69,
+  "by_group": {
+   "RB": 32,
+   "WR/TE": 37
+  },
+  "contested": 19,
+  "paid_quantiles": {
+   "RB": [
+    10.0,
+    29.0,
+    35.0
+   ],
+   "WR/TE": [
+    5.0,
+    13.0,
+    25.0
+   ]
+  },
+  "mean_real_value": 15.4,
+  "median_real_value": 0.0,
+  "grid": {
+   "0.5": {
+    "n": 53,
+    "win_rate": 0.528,
+    "mean_price": 8.2,
+    "faab_on_wins": 258,
+    "surplus": 57.0,
+    "d_vs_075": 456.0,
+    "se": 113.0,
+    "by_group": {
+     "RB": {
+      "n": 24,
+      "win_rate": 0.542,
+      "mean_price": 11.2,
+      "surplus": -73.0
+     },
+     "WR/TE": {
+      "n": 29,
+      "win_rate": 0.517,
+      "mean_price": 5.8,
+      "surplus": 129.0
+     }
+    },
+    "by_season": {
+     "2023": {
+      "n": 4,
+      "win_rate": 0.5,
+      "surplus": 5.0
+     },
+     "2024": {
+      "n": 11,
+      "win_rate": 0.545,
+      "surplus": 76.0
+     },
+     "2025": {
+      "n": 15,
+      "win_rate": 0.467,
+      "surplus": -125.0
+     },
+     "2026": {
+      "n": 23,
+      "win_rate": 0.565,
+      "surplus": 100.0
+     }
+    }
+   },
+   "0.6": {
+    "n": 53,
+    "win_rate": 0.623,
+    "mean_price": 12.7,
+    "faab_on_wins": 438,
+    "surplus": -96.0,
+    "d_vs_075": 304.0,
+    "se": 76.0,
+    "by_group": {
+     "RB": {
+      "n": 24,
+      "win_rate": 0.583,
+      "mean_price": 16.8,
+      "surplus": -164.0
+     },
+     "WR/TE": {
+      "n": 29,
+      "win_rate": 0.655,
+      "mean_price": 9.3,
+      "surplus": 68.0
+     }
+    },
+    "by_season": {
+     "2023": {
+      "n": 4,
+      "win_rate": 0.5,
+      "surplus": -3.0
+     },
+     "2024": {
+      "n": 11,
+      "win_rate": 0.636,
+      "surplus": 70.0
+     },
+     "2025": {
+      "n": 15,
+      "win_rate": 0.533,
+      "surplus": -160.0
+     },
+     "2026": {
+      "n": 23,
+      "win_rate": 0.696,
+      "surplus": -3.0
+     }
+    }
+   },
+   "0.75": {
+    "n": 53,
+    "win_rate": 0.698,
+    "mean_price": 19.4,
+    "faab_on_wins": 732,
+    "surplus": -400.0,
+    "d_vs_075": 0.0,
+    "se": 0.0,
+    "by_group": {
+     "RB": {
+      "n": 24,
+      "win_rate": 0.708,
+      "mean_price": 27.6,
+      "surplus": -403.0
+     },
+     "WR/TE": {
+      "n": 29,
+      "win_rate": 0.69,
+      "mean_price": 12.5,
+      "surplus": 4.0
+     }
+    },
+    "by_season": {
+     "2023": {
+      "n": 4,
+      "win_rate": 0.75,
+      "surplus": -11.0
+     },
+     "2024": {
+      "n": 11,
+      "win_rate": 0.727,
+      "surplus": 9.0
+     },
+     "2025": {
+      "n": 15,
+      "win_rate": 0.6,
+      "surplus": -268.0
+     },
+     "2026": {
+      "n": 23,
+      "win_rate": 0.739,
+      "surplus": -129.0
+     }
+    }
+   },
+   "0.9": {
+    "n": 53,
+    "win_rate": 0.849,
+    "mean_price": 29.3,
+    "faab_on_wins": 1352,
+    "surplus": -813.0,
+    "d_vs_075": -414.0,
+    "se": 160.0,
+    "by_group": {
+     "RB": {
+      "n": 24,
+      "win_rate": 0.833,
+      "mean_price": 36.5,
+      "surplus": -691.0
+     },
+     "WR/TE": {
+      "n": 29,
+      "win_rate": 0.862,
+      "mean_price": 23.3,
+      "surplus": -123.0
+     }
+    },
+    "by_season": {
+     "2023": {
+      "n": 4,
+      "win_rate": 0.75,
+      "surplus": -43.0
+     },
+     "2024": {
+      "n": 11,
+      "win_rate": 0.818,
+      "surplus": -91.0
+     },
+     "2025": {
+      "n": 15,
+      "win_rate": 0.8,
+      "surplus": -373.0
+     },
+     "2026": {
+      "n": 23,
+      "win_rate": 0.913,
+      "surplus": -307.0
+     }
+    }
+   },
+   "0.95": {
+    "n": 53,
+    "win_rate": 0.925,
+    "mean_price": 37.5,
+    "faab_on_wins": 1857,
+    "surplus": -1106.0,
+    "d_vs_075": -707.0,
+    "se": 269.0,
+    "by_group": {
+     "RB": {
+      "n": 24,
+      "win_rate": 0.875,
+      "mean_price": 41.3,
+      "surplus": -851.0
+     },
+     "WR/TE": {
+      "n": 29,
+      "win_rate": 0.966,
+      "mean_price": 34.4,
+      "surplus": -256.0
+     }
+    },
+    "by_season": {
+     "2023": {
+      "n": 4,
+      "win_rate": 1.0,
+      "surplus": 74.0
+     },
+     "2024": {
+      "n": 11,
+      "win_rate": 0.909,
+      "surplus": -176.0
+     },
+     "2025": {
+      "n": 15,
+      "win_rate": 0.933,
+      "surplus": -590.0
+     },
+     "2026": {
+      "n": 23,
+      "win_rate": 0.913,
+      "surplus": -415.0
+     }
+    }
+   }
+  }
+ },
+ "min_claims": {
+  "4": {
+   "n": 60,
+   "win_rate": 0.8,
+   "mean_price": 27.1,
+   "price_sd_within_group": 13.5
+  },
+  "8": {
+   "n": 53,
+   "win_rate": 0.811,
+   "mean_price": 26.5,
+   "price_sd_within_group": 8.5
+  },
+  "12": {
+   "n": 45,
+   "win_rate": 0.778,
+   "mean_price": 24.0,
+   "price_sd_within_group": 4.7
+  },
+  "16": {
+   "n": 35,
+   "win_rate": 0.771,
+   "mean_price": 23.1,
+   "price_sd_within_group": 3.6
+  },
+  "all": {
+   "n": 53,
+   "win_rate": 0.698,
+   "mean_price": 19.4,
+   "price_sd_within_group": 2.1
+  },
+  "eighth_claim_at": {
+   "RB": "2024 W5",
+   "WR/TE": "2023 W5"
+  }
+ },
+ "future": {
+  "n": 503,
+  "kept_next_season": 15,
+  "kept_by_claimer_season": {
+   "2023": 5,
+   "2024": 7,
+   "2025": 3
+  },
+  "coef": {
+   "intercept": 0.0587,
+   "value_share": 0.0588,
+   "kept": -0.0027,
+   "week10+": 0.0716
+  },
+  "se": {
+   "intercept": 0.0075,
+   "value_share": 0.0373,
+   "kept": 0.0403,
+   "week10+": 0.0174
+  },
+  "median_bid_kept": 10,
+  "median_bid_other": 7.0,
+  "kept_bids": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   3,
+   10,
+   11,
+   11,
+   17,
+   20,
+   25,
+   27,
+   35
+  ],
+  "kept_weeks": [
+   2,
+   2,
+   3,
+   4,
+   4,
+   5,
+   6,
+   8,
+   9,
+   10,
+   10,
+   11,
+   14,
+   14,
+   17
+  ],
+  "boards": {
+   "rows": 112,
+   "future_over_0": 0,
+   "cap_binds": 0
+  }
+ },
+ "min_start_gain": {
+  "<=0": {
+   "n": 214,
+   "started": 0.178,
+   "par_if_started": 2.75,
+   "par_se": 1.8,
+   "par_per_claim": 0.49
+  },
+  "0-0.3": {
+   "n": 9,
+   "started": 0.444,
+   "par_if_started": 2.75,
+   "par_se": 4.8,
+   "par_per_claim": 1.22
+  },
+  "0.3-1": {
+   "n": 30,
+   "started": 0.7,
+   "par_if_started": 3.88,
+   "par_se": 2.8,
+   "par_per_claim": 2.71
+  },
+  "1-3": {
+   "n": 60,
+   "started": 0.867,
+   "par_if_started": 3.08,
+   "par_se": 1.73,
+   "par_per_claim": 2.67
+  },
+  "3+": {
+   "n": 106,
+   "started": 0.981,
+   "par_if_started": 11.37,
+   "par_se": 1.23,
+   "par_per_claim": 11.16
+  }
+ },
+ "soon": {
+  "p_start_calibration": {
+   "0-0.1": {
+    "n": 121,
+    "started": 0.289
+   },
+   "0.1-0.3": {
+    "n": 151,
+    "started": 0.411
+   },
+   "0.3-0.5": {
+    "n": 209,
+    "started": 0.459
+   },
+   "0.5-0.7": {
+    "n": 118,
+    "started": 0.653
+   },
+   "0.7-0.9": {
+    "n": 25,
+    "started": 0.72
+   },
+   "0.9-1": {
+    "n": 1,
+    "started": 0.0
+   }
+  },
+  "p_start_50plus_by_gain": {
+   "gain 1-3": {
+    "n": 82,
+    "started": 0.683
+   },
+   "gain 3+": {
+    "n": 42,
+    "started": 0.571
+   },
+   "gain<1": {
+    "n": 20,
+    "started": 0.75
+   }
+  },
+  "by_class": {
+   "starter now": {
+    "n": 210,
+    "any_start_next4": 0.4,
+    "starts_next4": 0.83,
+    "par_next4": 3.87
+   },
+   "starter soon": {
+    "n": 48,
+    "any_start_next4": 0.542,
+    "starts_next4": 0.77,
+    "par_next4": 2.43
+   },
+   "bench": {
+    "n": 161,
+    "any_start_next4": 0.317,
+    "starts_next4": 0.48,
+    "par_next4": 2.18
+   }
+  }
+ }
+}
