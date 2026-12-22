@@ -191,8 +191,6 @@ def finish(board: dict, state: dict | None) -> dict:
     w = board.get("waivers")
     if isinstance(w, dict):
         board["waivers"] = {"season_over": HEADLINE}
-    if "start_sit" in board:
-        board["start_sit"] = {"season_over": HEADLINE}
-    if "future" in board:
-        board["future"] = {"season_over": HEADLINE}
+    board.pop("start_sit", None)        # no games: no comparisons and no future lineups
+    board.pop("future", None)
     return board
