@@ -43,7 +43,7 @@ alone the line lean (Stage 3) leads.
 |---|---|---|---|---|---|---|---|---|
 | 2 | **WR starter weight** `STARTER_W` = 1.0 (off). **Derived, 22 Dec: 1 (no weighting).** Grid 1× to 4×, nested walk-forward: a* = 0 for 2024, 2025 and 2026; top-36 error level between 1× and 3×, 4× costs all WRs (`reports/stage2_wr_starter_weight.md`). Re-read after 2027 | not on `main`; the fit is `train_blend.fit_l2` | How much a starter's row counts in WR's median-regression fit | Medium: moves every WR number a little, starters most; both tried values were level | Points error (MAE), pooled and top 24 | Yes: walk-forward matrices `.cache/blend/mat`, `blend-train` | M (a refit per weight) | 3.0 |
 | 3 (done 22 Dec: measured, today's values stand; `reports/stage3_line_lean.md`) | **Line lean** `LEAN_CENTRE` 22, `LEAN_DEAD` 3, `LEAN_SPAN` 9, `LEAN_MAX` 0.5 (and `QB_LEAN_W`, `RET_LEAN_W` = `LEAN_MAX`) | `blend_model.py:792-795, 817, 841` | How far an RB/WR/TE number leans to the Base model as the implied total leaves 22 | High: up to half the number, every row on an extreme line, this week and next. The form passed the sound path; the four values were never searched | MAE | Yes, no refit: both models' walk-forward numbers per row | S | 9.0 |
-| 4 | **Season-strength spread** `TAU` 48, `BLEND` 0.5 | `league_sim.py:38-39` | Playoff, title and last-place odds, so every stake and bid weight | High. `code_review_2026_11_30.md` SWL-3: 48 sat at its grid's edge and did not hold on 2025 | Calibration (Brier, log loss) of weekly and season odds | Partly: this league 2023–26 (`league_backtest.py`), 4 seasons; the wide ledger since 13 Dec | S | 6.0 |
+| 4 | **Season-strength spread** `TAU` 48, `BLEND` 0.5. **Stage 4 done (22 Dec 2026): MEASURED, values stand** (`reports/stage4_league_odds.md`: level for `TAU` 24–60 and `BLEND` 0–0.75; the nested pick loses to today's, z −0.5; 48 is no longer a grid edge) | `league_sim.py:38-39` | Playoff, title and last-place odds, so every stake and bid weight | High. `code_review_2026_11_30.md` SWL-3: 48 sat at its grid's edge and did not hold on 2025 | Calibration (Brier, log loss) of weekly and season odds | Partly: this league 2023–26 (`league_backtest.py`), 4 seasons; the wide ledger since 13 Dec | S | 6.0 |
 | 5 | **K/DEF bars** `STREAM_GAIN` 1.5, `PIVOT_GAIN` 0.75, `PIVOT_SHARE_CAP` 0.4 | `waivers.py:30-31, 1859` | When a kicker or defence stream or switch is suggested, and its bid cap | Medium to high: a weekly move on two lineup spots | Realised points gained per move; pick-right | Yes: K/DEF model rows 2021–26, rolling origin | S | 6.0 |
 | 6 | **Blend cut points** `HI_LINE_IMPLIED` 25, `HI_LINE_CLIP` 0.3, `LEVEL_SHIFT_EDGES` (0, 4, 7, 10, 13), `LEVEL_SHIFT_BAND_MIN` 200, `QB_LEAN_DELTA` 0.08, `RET_LEAN_FULL` 40 yards | `blend_model.py:739-741, 818, 840, 1037-1039` | Where the high-line lift, the level shift and the QB lean start | Medium: 5–8% on RB/TE at 25+, the shift on every WR | MAE on the rows each touches | Yes, no refit (post-hoc on walk-forward numbers) | S | 6.0 |
 | 7 | **Projected-gap bars** `MIN_GAIN` 0.5, `FA_EDGE` 0.5, `SLOT_SWITCH_MIN` 0.5, `KDEF_KEEP` 0.5, `SWAP_MAX_COST` 1.0, close call `CLOSE` 0.9 (10%), `with_without.MIN_GAP` 0.5, `stakes.LATER_MIN` 0.5 | `waivers.py:29, 1858`; `model.py:2412, 2461, 3162`; `suggestions.py:58`; `future.py:42`; `with_without.py:29`; `stakes.py:380` | The smallest projected edge that counts as a real add, switch or close call | High: decides which adds and lineup calls the page shows | Pick-right and realised gain by projected gap ("a 0.5 edge wins N%") | Yes: every player's walk-forward number 2021–26; wide ledger | M | 4.5 |
@@ -100,6 +100,17 @@ the line does as well, so the gain is the Base model's share, not the lean. No l
 Wired off: `blend_model.LEAN_PARAMS_TUNED`. `QB_LEAN_W` 0.5 is confirmed on its own curve (best at WR, level at
 TE) and should be written as its own number in Stage 6. Open: next week on real point-in-time rows (a proxy only);
 the Base model's share in WR's this-week recipe as its own idea.
+
+### Stage 4 in detail: league odds' `TAU` and `BLEND`
+**Done, 22 Dec 2026 (`reports/stage4_league_odds.md`): 48 and 0.5 stand, now MEASURED.** 50 values (`TAU` 0 to
+160, `BLEND` 0 to 1) on this league's 2023–26, as-of weeks 1–14, scored on playoff, title and last-place odds
+(Brier skill, log loss beside it). The curve is a plateau: `TAU` 24 to 60 and `BLEND` 0 to 0.75 are within 0.6
+points of today's 11.5% skill; above 60 and below 24 it falls. Picked on the other seasons, the search's value
+beat today's in 1 of 4 seasons (pooled −2.1 ± 4.0, z −0.5). Small data: 3 champions and 3 last places decided.
+SWL-3: the coming week drawn as the matchup card does (no offset, no form) scores better on that week's games
+(median game Brier −0.0055 ± 0.0028, head to head −0.0047 ± 0.0047; season odds level); removing only the offset
+is worse. Wired off: `league_sim.NOW_AS_CARD` (a diagnostic, so the owner's word turns it on). Open: re-run after
+Week 17 settles 2026's title and last place; the playoff-week path (`bracket_odds`) was not replayed.
 
 ## Tuning protocol (every stage)
 1. **One constant or one linked group per stage**, registered before any score (`protocol.Registry`): the form,
