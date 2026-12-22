@@ -137,7 +137,12 @@ def one(name):
     t = time.time()
     R = _R
     fam, settings = VARIANTS[name]
-    ov = refields(R, settings)
+    try:
+        ov = refields(R, settings)
+    except ZeroDivisionError as e:      # a value the code cannot run at (reported as such)
+        print(f"{name}: NOT RUNNABLE ({e!r})", flush=True)
+        (OUT / f"failed_{fname(name)}.txt").write_text(repr(e))
+        return name
     # which model inputs moved, by position (the Blend's store reads the same fields)
     moved = {}
     for p in OM.POSITIONS:
