@@ -788,7 +788,7 @@ def apply_spec(spec, members, row):
 # the training job, train_blend.shift_table), the shift is read at the unshifted number from the table's band
 # points [(mean unshifted number, median of scored - unshifted)], linear between them and flat beyond the ends;
 # without a table (or off the switch) the spec's constant serves, exactly as today.
-LEVEL_SHIFT_POS = ("WR",)        # on (owner, 16 Dec 2026); a spec without a table (exports before the next training run) serves the constant
+LEVEL_SHIFT_POS = ()             # off (owner, 22 Dec 2026, after its full check: reports/level_shift_full_check.md); ("WR",) turns it back on
 LEVEL_SHIFT_EDGES = (0.0, 4.0, 7.0, 10.0, 13.0)   # MEASURED (Stage 6, reports/stage6_blend_cuts.md): 3, 4, 6, 8 equal-count bands all within 1 SE
 LEVEL_SHIFT_BAND_MIN = 200
 LEVEL_SHIFT_MIN_SLOPE = -0.5     # a table that would let the shifted number fall as the number rises is refused
