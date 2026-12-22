@@ -374,7 +374,7 @@ def score(out, record):
     print("- control (25 against itself): exactly 0\n")
     r = res["hi_line_implied"] = {"stats": {p: stats[p] for p in ("RB", "TE")}}
     print("### Curve: each threshold in every season, against today's 25\n\n| Threshold | RB | TE | RB + TE | 2026 RB + TE | Rows at it or above (RB / TE) | "
-          "Above the number, no lift → lifted: RB | TE | g at 2026 W15: RB / TE |\n|---|---|---|---|---|---|---|---|---|")
+          "Above the number, no lift → lifted: RB | TE | g at the last week: RB / TE | Starters there (top 24 RB / top 12 TE), above the number: RB | TE |\n|---|---|---|---|---|---|---|---|---|---|---|")
     r["curve"] = {}
     for t in HI_GRID + ("off",):
         cs = {}
@@ -387,12 +387,15 @@ def score(out, record):
                 k = (f["implied"] >= t) & (f[f"g_{t:g}"] != 0)
                 a, b = served(f, p, lift=False), served(f, p, hi=t)
                 last = (f["season"] == 2026) & (f["week"] == f["week"][f["season"] == 2026].max())
-                cells[p] = (int(k.sum()), float((f["y"][k] > a[k]).mean()), float((f["y"][k] > b[k]).mean()), float(f[f"g_{t:g}"][last][0]))
+                k2 = k & top_mask(F, p, a, 24 if p == "RB" else 12)         # starters: each week's top 24 RB / top 12 TE
+                cells[p] = (int(k.sum()), float((f["y"][k] > a[k]).mean()), float((f["y"][k] > b[k]).mean()), float(f[f"g_{t:g}"][last][0]),
+                            int(k2.sum()), float((f["y"][k2] > a[k2]).mean()), float((f["y"][k2] > b[k2]).mean()))
         r["curve"][str(t)] = {**{n: (c["pct"], c["z"], c["pct_se"]) for n, c in cs.items()}, "rows": cells}
         print(f"| {t if t == 'off' else hf(t)}{' (today)' if t == HI_TODAY else ' (no lift)' if t == 'off' else ''} | {L3.cell(cs['RB'])} | {L3.cell(cs['TE'])} | "
               f"{L3.cell(cs['RB + TE'])} | {y26(cs['RB + TE'])} | "
               + (f"{cells['RB'][0]} / {cells['TE'][0]} | {100 * cells['RB'][1]:.1f}% → {100 * cells['RB'][2]:.1f}% | "
-                 f"{100 * cells['TE'][1]:.1f}% → {100 * cells['TE'][2]:.1f}% | {cells['RB'][3]:.3f} / {cells['TE'][3]:.3f} |" if cells else " | | | |"))
+                 f"{100 * cells['TE'][1]:.1f}% → {100 * cells['TE'][2]:.1f}% | {cells['RB'][3]:.3f} / {cells['TE'][3]:.3f} | "
+                 f"{100 * cells['RB'][5]:.1f}% → {100 * cells['RB'][6]:.1f}% ({cells['RB'][4]}) | {100 * cells['TE'][5]:.1f}% → {100 * cells['TE'][6]:.1f}% ({cells['TE'][4]}) |" if cells else " | | | | | |"))
     print(f"\nLargest |g| any week learned at any threshold: RB {stats['RB']['g_abs_max']:.3f}, TE {stats['TE']['g_abs_max']:.3f} "
           f"(the clip is {BM.HI_LINE_CLIP}); fewest rows on a side when a g was learned: RB {stats['RB']['g_min_rows']}, TE {stats['TE']['g_min_rows']} "
           f"(the floor is {BM.HI_LINE_MIN_ROWS}).")
