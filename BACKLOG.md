@@ -9,16 +9,16 @@ Work this list top first; it ranks ahead of the 7 Dec plan below until it's done
 
 | # | Work | Model | Why | Size | State |
 |---|---|---|---|---|---|
-| P1 | Saturday check: first fresh-rank build with the new WR model (return points in the rank member, export d5ba8d2); WR numbers, returners, top 12, no fallback | Me | Playoff numbers this weekend | S | Sat 19 Dec |
+| P1 | Saturday check: first fresh-rank build with the new WR model (return points in the rank member, export d5ba8d2); WR numbers, returners, top 12, no fallback | Me | Playoff numbers this weekend | S | **Done** 19 Dec (Blend served, no fallback) |
 | P2 | Good stashes: "if he sits" from with / without for every lead (owner, 16 Dec: "Yes, plus your depth fix") | Opus | Playoff gambles; owner's Hill example | M | **Done** 16 Dec (`claude/stash-sits-all`) |
 | P3 | Good stashes: depth fix, usage overrides the depth chart only at 2x and 6+ more (`good_stash.clearly_more`) | Opus | Owner's own claim (Williams, $9) | S | **Done** 16 Dec (`claude/stash-sits-all`) |
 | P4 | 29 Dec full check (adopted changes this month: median fit, rank member, return lean/return member, WR level shift, red-zone fix, playoff waivers) | Fable | Required after 4 graded weeks | M | Scheduled 29 Dec |
 | P5 | Projection-sort test: do we miss free agents Sleeper ranks high? | Fable | Needs Weeks 15–17 in the wide record | M | After Week 17 |
 | O1 | Season rollover and Get a pick reopening (build and test on synthetic data now; switch on when Sleeper renews the league) | Opus | Ready a month before the keeper deadline | L | Can start now |
 | O2 | Daily expert ranks (Thursday games get none today) | Opus | Blocked on the owner's FantasyPros key | S | Waiting on key |
-| O3 | Rain: catch rate and points by rain band, per position | Fable | Owner, 16 Dec | M | Off-season |
-| O4 | Time of season: late- vs early-season players | Fable | Owner, 16 Dec | M | Off-season |
-| O5 | Red-zone targets vs carries, inside 10 vs 20, by position | Fable | Owner, 15 Dec | M | Off-season |
+| O3 | Rain: catch rate and points by rain band, per position | Fable | Owner, 16 Dec | M | **Done**: on at WR/TE (PR 118, 19 Dec) |
+| O4 | Time of season: late- vs early-season players | Fable | Owner, 16 Dec | M | **Done**: DEF eliminated-team input on (PR 109); re-score January |
+| O5 | Red-zone targets vs carries, inside 10 vs 20, by position | Fable | Owner, 15 Dec | M | **Researched** 17 Dec: today's weight holds; WR Base without rz inputs (+0.05%) to test |
 | O6 | McConkey share input (pro-rata share reads 17% vs 29% last 4; needs a FIELDS_VERSION bump) | Fable | Owner's McConkey case | M | Off-season |
 | O7 | Lead backs in wind / indoors (needs the Blend stores) | Fable | Strong-wind research | M | Off-season |
 | O8 | Why 2024 and 2026 starters run over our number | Fable | McConkey research | M | Off-season |
@@ -124,6 +124,10 @@ All done 27–28 Nov 2026; the owner's message and its tasks are in `reports/bac
 All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where the tokens go" (rules now in `CLAUDE.md`, Save tokens) are in `reports/backlog_archive.md` §2. Log new full checks in the report of each change.
 
 ## 3. Research queue (run weekly)
+
+### Nerd report PR, backlog notes, spare tokens (owner, 22 Dec 2026)
+- **Owner:** "Do the nerd report code and the backlog note. We have some tokens. Where will they be beat utilised? This is before my Saturday reset"
+- **Done:** `claude/nerd-report` and `claude/backlog-1219` in one PR; the Next up table's states refreshed.
 
 ### Settled matchup and outcome line (owner, 21 Dec 2026)
 Owner: ""This week" page says "as good as won" for me. Not entirely truthful. It is won. All my players and my opponent's players have played. The comments/descriptions must be 100% accurate. Check them. Also add something, like "Well done. No last place punishment for you". Don't use that sentence. That's an example of what I want and it should be generated for every user based on the outcome vs the desired outcome."
