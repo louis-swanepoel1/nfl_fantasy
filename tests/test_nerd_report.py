@@ -95,7 +95,13 @@ class NerdReport(unittest.TestCase):
         self.assertIsNone(nu["TE"]["hi_line"])                    # not live yet
         self.assertEqual(nu["WR"]["trig"]["n"], 1)
         self.assertIsNone(nu["RB"]["trig"])
-        self.assertEqual(nu["WR"]["shift_table"], [[2.0, -0.1], [8.0, 0.2]])
+        # The level shift is off (owner, 22 Dec 2026), so no table is reported; switched on, the export's table shows.
+        import unittest.mock as um
+        import blend_model as BM
+        self.assertIsNone(nu["WR"]["shift_table"]) if "WR" not in BM.LEVEL_SHIFT_POS else None
+        with um.patch.object(BM, "LEVEL_SHIFT_POS", ("WR",)):
+            on = NR.build(2026, self.weeks, 14, self.stats, SCORING, NOW, self.exports, None)
+        self.assertEqual(on["current"]["nudges"]["WR"]["shift_table"], [[2.0, -0.1], [8.0, 0.2]])
         self.assertIsNone(self.res["previous"]["nudges"]["WR"]["shift"])   # no export for week 13
 
     def test_ungraded_week(self):

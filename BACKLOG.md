@@ -126,6 +126,7 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 ## 3. Research queue (run weekly)
 
 ### Every number derived, not chosen (owner, 22 Dec 2026)
+- **Owner** (option cards, 22 Dec, after Stage 7): late-swap cost "Keep 1 point (Recommended)" (`SWAP_COST_TUNED` stays off; re-test next season as a bar scaled by his chance to play); reshape bar "Keep 0.5 (Recommended)".
 - **Owner** (option card, 22 Dec, after the level shift's full check): "Switch off (Recommended)". `LEVEL_SHIFT_POS = ()`; reports/level_shift_full_check.md.
 - **Owner** (option cards, 22 Dec, after Stage 6): WR level shift reading worse (z −2.5) → "Full check now (Recommended)" (stays on meanwhile); Stage 7 0.5-point bars → "Derive them (Recommended)" (treated as chosen, any change comes back to him).
 - **Owner** (22 Dec, after Stage 2): "Yes, continue with the stages. Ask me only for decisions needed". Stages run in order; the owner is asked only where a result needs his decision (adopt, an owner's rule, a blend-train push).
