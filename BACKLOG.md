@@ -127,6 +127,9 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ### Every number derived, not chosen (owner, 22 Dec 2026)
 - **Owner** (option cards, 22 Dec, after PR 123 merged): Stage 8 possible-keeper cut 25% → "Derive it (Recommended)"; Stage 9 playoff weight 1.5× → "Derive it (Recommended)"; rule 1's 75/25 share split → "Re-derive it (Recommended)" (added to the stages after Stage 11).
+  - [x] Stage 8 done (22 Dec, `reports/stage8_possible_keeper.md`; owner: "Derive it"): **the possible-keeper cut 0.25 stands, now measured; nothing live changes, no switch.** Hold when chance × keeper value (24.1 points: 44.5 when worth keeping × 0.54 marginal to the best two) beats the freed spot (5.6 ± 2.6 streamed): cut 0.23 (68% 0.13–0.35); grid 0.10–0.50 all inside 1 SE; the nested pick loses (−4.2 ± 1.9). The cut changed the drop in 2 of 173 rows (the option already protects).
+    - [ ] Follow-up (M, keeper model, to register): in season `p_worth` reads low under 20% (10–15% said, 25% happened; slope 0.68 at Week 5, 0.98 at season end): an in-season spread for `sd_proj`; it also moves `option` and `keeper_loss`.
+    - [ ] Follow-up (S): a cut that falls through the season (0.45 before Week 5 to 0.06 before Week 14); the stash bars and the other Stage 8 row constants are still CHOSEN.
 - **Owner** (option cards, 22 Dec, after Stage 7): late-swap cost "Keep 1 point (Recommended)" (`SWAP_COST_TUNED` stays off; re-test next season as a bar scaled by his chance to play); reshape bar "Keep 0.5 (Recommended)".
 - **Owner** (option card, 22 Dec, after the level shift's full check): "Switch off (Recommended)". `LEVEL_SHIFT_POS = ()`; reports/level_shift_full_check.md.
 - **Owner** (option cards, 22 Dec, after Stage 6): WR level shift reading worse (z −2.5) → "Full check now (Recommended)" (stays on meanwhile); Stage 7 0.5-point bars → "Derive them (Recommended)" (treated as chosen, any change comes back to him).

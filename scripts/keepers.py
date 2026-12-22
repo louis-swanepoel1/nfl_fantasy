@@ -738,6 +738,8 @@ def expected_par(mu: float, sd: float) -> float:
 # A judgment cut, not an estimate: held out, the players at or above it were worth keeping 51.6%
 # of the time (SE 2.7, so within 1 SE of 50%); the cut where that crosses 50% is 0.20-0.35 by season.
 # It stays because the owner asked that possible keepers never be drop candidates (4 Dec 2026).
+# Measured, 22 Dec 2026 (reports/stage8_possible_keeper.md): hold when chance x keeper value beats the
+# freed bench spot gives 0.23 (68% 0.13-0.35); every cut from 0.10 to 0.50 is inside 1 SE of this one.
 POSSIBLE_P = 0.25
 
 
