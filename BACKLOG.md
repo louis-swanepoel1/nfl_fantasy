@@ -125,6 +125,14 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Two WR fit tests: starters weighted, and Base without red-zone inputs (owner, 21 Dec 2026)
+- **Owner** (21 Dec 2026): "Start both". 19 Dec 2026: "We want to be correct as frequently as possible" (so both are also read on pick-right).
+- **Result, 22 Dec** (`reports/research_wr_fit_tests.md`, registry `reports/registry/research_wr_fit_tests.jsonl`, tools `scripts/dev/wrtests/`; both wired **off**; nothing rebuilt or pushed to `blend-train`):
+  - **Starters 2x in WR's median-regression fit** (`blend_model.STARTER_W_POS = ()`): served error level, +0.01% (z 0.3), 2026 +0.09% (z 1.4), top 24 +0.03% (z 0.6), top 24 in 2026 +0.20% (z 1.8): sound path on a quick check. Pick-right: top-36 pairs 59.26% → 59.40% (z 2.2), top-24 pairs 58.56% → 58.72% (z 1.6). 1.5x is steadier (pick-right z 3.0), 3x no better. The member alone is worse (−0.28%, z −4.2), so the gain lives in the mix. The starters' gap stays (top 24 above the number 51.8% → 51.6%). In the Base WR fit it fails (−0.08%, z −1.7): not wired.
+  - **Base WR without `rz` and `gl`** (`own_model.WR_NO_RZ = False`): Base number +0.05% (z 2.1), 6 of 6 seasons, 2026 z 1.6: small-win path (expected realised +0.007%). Served WR number level (−0.00%, z −0.3): the Base model reaches it only through the leans.
+- [ ] **Full check of the starter weights** (M): rebuild WR's walk-forward file with the switch on at 2x and 1.5x, score served error and pick-right off against on. Switch on only if it holds; then the flip is merged first and the rebuilt WR file and exports pushed to `blend-train` on the owner's approval.
+- [ ] `WR_NO_RZ`: flip only bundled with another WR store rebuild (bump `FIELDS_VERSION` so the old walk-forward file is refused); nil on the served number by itself.
+
 ### Red-zone weight (owner, 15 Dec 2026; RB mate-out folded in 18 Dec)
 - **Owner** (15 Dec 2026): "Goal line/red zone work/targets need to be in the model, but likely as a small-ish input. The weight should be investigated/determined." 18 Dec (option card): "Fold into red-zone job (Recommended)".
 - Today: the Base model reads `rz` and `gl` (touches inside the 20 and the 5 a game), expected points and touchdown history; the Blend's store already splits carries from targets inside the 10 and the 5, per game and as team shares, and its members give them 2-4% of their weight.
