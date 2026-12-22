@@ -122,11 +122,10 @@ def event_cols(F, mat, wf):
     key = {(int(s), int(w), str(p)): i for i, (s, w, p) in enumerate(zip(M.season, M.week, M.pid))}
     ix = np.array([key[(int(s), int(w), str(p))] for s, w, p in zip(F["season"], F["week"], F["pid"])])
     out = {}
-    for c in ("om_newqb", "om_qchg", "qb_good_delta", "om_mate_out", "om_back", "om_newteam"):
+    # the matrix's own names for own_views.events' teammate-out and new-team fields; om_qchg is not stored
+    for c in ("om_newqb", "qb_good_delta", "a_mate_key_out", "om_back", "a_ros_team_chg"):
         v = TR.colv(M, c)
         out[c] = None if v is None else v[ix]
-    # the export's table for the latest week must be the one the scorer learns (same recipe, earlier rows only)
-    s, w = int(M.season[M.graded].max()), None
     return out, I, TB
 
 
@@ -200,9 +199,9 @@ def score(frame_dir, record=False, mat=".cache/blend/mat", wf=".cache/blend/wf")
     # ------------------------------------------------------------------------------------------------ views
     ev, I, TB = event_cols(F, mat, wf)
     g = lambda k: np.nan_to_num(ev[k]) if ev.get(k) is not None else np.zeros(len(y))  # noqa: E731
-    E = {"qb_change": (g("om_newqb") == 1) | (g("om_qchg") == 1) | (np.abs(g("qb_good_delta")) >= OV.QB_DELTA),
-         "teammate_out": g("om_mate_out") == 1, "returner": g("om_back") == 1, "new_team": g("om_newteam") == 1}
-    for k in ("om_qchg", "om_mate_out", "om_back", "om_newteam"):
+    E = {"qb_change": (g("om_newqb") == 1) | (np.abs(g("qb_good_delta")) >= OV.QB_DELTA),
+         "teammate_out": g("a_mate_key_out") >= 1, "returner": g("om_back") == 1, "new_team": g("a_ros_team_chg") >= 1}
+    for k in ("a_mate_key_out", "om_back", "a_ros_team_chg"):
         if ev.get(k) is None:
             print(f"(note: column {k} is not in the matrix; its event reads empty)")
     wd = weekdays(F)
