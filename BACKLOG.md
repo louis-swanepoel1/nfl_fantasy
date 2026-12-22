@@ -133,7 +133,7 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
   - **1.5x (secondary):** −0.02% (z −1.0), 3 of 6 seasons: fails.
   - **Why the quick check was too kind:** the member is 0.25–0.30 of the served number on rank rows (it assumed 0.425), and the refitted level table takes back the lift at the top (Week 15 replay: top 12 −0.16 points at 2x; nobody moves over 0.5).
 - **Recommendation: leave it off; the line is closed** unless the owner says otherwise (switch-on steps are in the report: merge the flip, rebuild `wf/WR.json.gz` and `models/blend_WR/`, push to `blend-train` on the owner's OK). Re-read 2026's lean (z 1.0 to 1.9) after the 2027 season. `own_model.WR_NO_RZ` has no WR rebuild to ride along with now: it waits for the next one (served effect nil).
-- **Docs line to fix:** `CLAUDE.md` quotes the WR rank member's weight as 0.15 as of 2026 Week 14; the version 18 file records 0.425 (relearned when the rank member took `om_ret`).
+- **Docs line to fix:** `CLAUDE.md` quotes the WR rank member's weight as 0.15 as of 2026 Week 14; the version 18 file records 0.425 (probably since the rank member took `om_ret`; not checked).
 
 ### Two WR fit tests: starters weighted, and Base without red-zone inputs (owner, 21 Dec 2026)
 - **Owner** (21 Dec 2026): "Start both". 19 Dec 2026: "We want to be correct as frequently as possible" (so both are also read on pick-right).

@@ -100,7 +100,7 @@ was pushed.**
   player-season view. Targeted rows = the control's served top 24 of the week.
 - The rank weight barely moves when refitted: 0.425 as of 2026 Week 14 off and on (a 0.5, b -0.075), 0.40 against
   0.425 as of 2025 Week 10 at 2x. (This file's recorded weight is 0.425, not the 0.15 that `CLAUDE.md` quotes for
-  2026 Week 14: the weight was relearned when the rank member took `om_ret`. A docs line to correct, nothing here
+  2026 Week 14, probably since the rank member took `om_ret`; not checked. A docs line to correct, nothing here
   depends on it.)
 
 ### Error
