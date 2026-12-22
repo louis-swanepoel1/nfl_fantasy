@@ -769,7 +769,8 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
             "active_max": active_max, "ir_max": int(st.get("reserve_slots") or 0), "teams": teams_n,
             "rounds": rounds, "my_roster": inp.roster_id, "players": out_players, "rosters": out_rosters,
             "repl": repl, "c": sims["c"], "delta": delta, "delta_source": delta_source, "sims": sims,
-            "faab_per_dollar": fpd,
+            "faab_per_dollar": 0.0 if getattr(inp, "season_state", None) else fpd,
+            "offseason": bool(getattr(inp, "season_state", None)),
             "pick_value": pick_value, "deadline_week": deadline, "review_days": float(st.get("trade_review_days") or 0),
             "now": now.isoformat(), "clears": clears.isoformat(),
             "deadline_utc": _deadline(ctx, deadline), "kept_counts": {},
@@ -1159,6 +1160,9 @@ def build(u: dict, targets: list[str] | None = None, write_history: bool = False
                      "title_prob": r.get("title_prob") or 0.0} for rid, r in L.R.items()}
     deadline = int(u.get("deadline_week") or 0)
     open_ = not deadline or wk <= deadline
+    off = bool(u.get("offseason"))     # off-season (season_state): only next-season terms, KEEPER_BASIS
+    if off:
+        open_ = False
     # ---- my keepers --------------------------------------------------------
     my_owned = L.R[me]["picks"]
     best = set(L.keepers_of(L.R[me]["players"], my_owned))
@@ -1247,8 +1251,8 @@ def build(u: dict, targets: list[str] | None = None, write_history: bool = False
                 ideas.append(d)
                 q["offers"].append({"partner": d["partner"]["name"], "give": [x["name"] for x in d["give"]],
                                     "my_gain": d["my_gain"], "their_gain": d["their_gain"]})
-    if not open_:                   # trades closed: who holds each pick, for the off-season
-        hunts = pick_hunts(L, me, reacq, by, context, open_)
+    if not open_:                   # trades closed: who holds each pick; off-season, offers on KEEPER_BASIS
+        hunts = pick_hunts(L, me, reacq, by, context, open_, keeper=off)
     # ---- the rest --------------------------------------------------------------
     rep = report or {}
     past = rep.get("past_trades") or []
@@ -1280,7 +1284,9 @@ def build(u: dict, targets: list[str] | None = None, write_history: bool = False
     acc = rep.get("accuracy_text")
     if acc:
         notes.append(acc)
-    if not open_:
+    if off:
+        notes.insert(0, KEEPER_BASIS)
+    elif not open_:
         notes.insert(0, f"Trades are closed for {season}: the deadline was Week {deadline}.")
     picks = [{"round": r, "value": round(L.delta * v, 1)} for r, v in sorted(L.pv.items())]
     return {
@@ -1494,8 +1500,63 @@ def keeper_market(L: League, me: int) -> dict:
     return {"basis": KEEPER_BASIS, "sellers": sellers}
 
 
+def keeper_pick_options(L: League, me: int, rid: int, rnd: int) -> list[dict]:
+    """Off-season ways to get team rid's pick in round rnd of next season's draft, on KEEPER_BASIS
+    (League.next_value on both sides: picks at chart value plus the best two keepers the picks allow;
+    FAAB 0, rest of season 0): the best pick swap (one or two of my picks) and the best player of mine
+    (at keeper value), each fair by trade_tools.fair and costing them nothing. Same answer every run."""
+    from trade_tools import fair
+    nxt = L.u.get("next_season")
+
+    def tup(d):
+        return tuple(sorted((r, n) for r, n in d.items() if n > 0))
+    my_roster, my_picks = frozenset(L.R[me]["players"]), dict(L.R[me]["picks"])
+    th_roster, th_picks = frozenset(L.R[rid]["players"]), dict(L.R[rid]["picks"])
+    base_me, base_th = L.next_value(my_roster, tup(my_picks)), L.next_value(th_roster, tup(th_picks))
+    got_me, got_th = dict(my_picks), dict(th_picks)
+    got_me[rnd] = got_me.get(rnd, 0) + 1
+    got_th[rnd] -= 1
+    pick_row = {"kind": "pick", "id": f"{nxt}-R{rnd}", "name": f"{nxt} round {rnd}", "pos": None, "round": rnd,
+                "amount": None}
+
+    def row(kind, give, mg, tg):
+        return {"kind": kind, "give": give, "get": [dict(pick_row)], "my_gain": round(mg, 1), "my_ros": 0.0,
+                "my_keeper": round(mg, 1), "their_gain": round(tg, 1), "their_ros": 0.0,
+                "their_keeper": round(tg, 1), "favours": favours(mg, tg),
+                "partner": {"roster": rid, "name": L.R[rid]["name"]},
+                "why": f"On next-season terms: you {mg:+.1f}, {L.R[rid]['name']} {tg:+.1f}."}
+    out = []
+    held = [r for r, n in sorted(my_picks.items()) if r != rnd for _ in range(n)]
+    best = None
+    for give in sorted({c for k in range(1, MARKET_PICKS + 1) for c in itertools.combinations(held, k)}):
+        mp, tp = dict(got_me), dict(got_th)
+        for r in give:
+            mp[r] -= 1
+            tp[r] = tp.get(r, 0) + 1
+        mg, tg = L.next_value(my_roster, tup(mp)) - base_me, L.next_value(th_roster, tup(tp)) - base_th
+        if mg > 0 and tg >= 0 and fair(mg, tg) and (best is None or mg > best[0] + 1e-9):
+            best = (mg, tg, give)
+    if best:
+        out.append(row("picks", [{"kind": "pick", "id": f"{nxt}-R{r}", "name": f"{nxt} round {r}", "pos": None,
+                                  "round": r, "amount": None} for r in best[2]], best[0], best[1]))
+    best = None
+    for p in sorted(my_roster):
+        if not L._kc(p):
+            continue
+        mg = L.next_value(my_roster - {p}, tup(got_me)) - base_me
+        tg = L.next_value(th_roster | {p}, tup(got_th)) - base_th
+        if mg > 0 and tg >= 0 and fair(mg, tg) and (best is None or mg > best[0] + 1e-9):
+            best = (mg, tg, p)
+    if best:
+        p = best[2]
+        out.append(row("player", [{"kind": "player", "id": p, "name": L.P[p]["name"], "pos": L.P[p]["pos"],
+                                   "round": None, "amount": None}], best[0], best[1]))
+    out.sort(key=lambda d: (-d["my_gain"], -d["their_gain"], d["kind"]))
+    return out
+
+
 def pick_hunt(L: League, me: int, rnd: int, chart: dict, context: dict, open_: bool,
-              q: dict | None = None) -> dict:
+              q: dict | None = None, keeper: bool = False) -> dict:
     """The Trades tab's "Get a pick" segment for one round of next season's draft (owner, 29 Nov:
     "trades where the priority is a pick, not a player"; any round can be chosen): every team
     holding that pick, with the cheapest fair way to get it from each (FAAB, a pick swap, a
@@ -1520,6 +1581,8 @@ def pick_hunt(L: League, me: int, rnd: int, chart: dict, context: dict, open_: b
                     row["options"].append(d)
             # Cheapest for me first: the most I keep (my gain), then the likelier yes (their gain).
             row["options"].sort(key=lambda d: (-d["my_gain"], -d["their_gain"]))
+        elif keeper:                # off-season: pick swaps and players at keeper value, no FAAB
+            row["options"] = keeper_pick_options(L, me, rid, rnd)
         teams.append(row)
     teams.sort(key=lambda t: (not t["options"], -(t["options"][0]["my_gain"] if t["options"] else 0),
                               -(t["options"][0]["their_gain"] if t["options"] else 0), -t["n"]))
@@ -1540,7 +1603,7 @@ def pick_hunt(L: League, me: int, rnd: int, chart: dict, context: dict, open_: b
         head = f"No other team holds a {nxt} {o}."
     elif not free:
         head = f"No team can spare a {nxt} {o}: each holder needs its only one for a keeper of its own."
-    elif not open_:
+    elif not open_ and not keeper:
         head = f"Closed until the off-season; {held} {nxt} {o}{'s' if held > 1 else ''} held by other teams."
     elif best:
         b0 = best["options"][0]
@@ -1552,18 +1615,20 @@ def pick_hunt(L: League, me: int, rnd: int, chart: dict, context: dict, open_: b
         head = f"No fair offer for a {nxt} {o} from what you have."
     return {"round": rnd, "season": nxt, "label": f"{nxt} {o}", "pick_value": round(L.pv.get(rnd, 0.0), 1),
             "worth": (q or {}).get("worth"), "keep": (q or {}).get("keep") or [], "players": who,
-            "cost": (q or {}).get("cost"), "lines": lines, "head": head, "teams": teams, "open": open_}
+            "cost": (q or {}).get("cost"), "lines": lines, "head": head, "teams": teams, "open": open_ or keeper,
+            **({"basis": KEEPER_BASIS} if keeper else {})}
 
 
-def pick_hunts(L: League, me: int, reacq: list[dict], chart: dict, context: dict, open_: bool) -> dict:
+def pick_hunts(L: League, me: int, reacq: list[dict], chart: dict, context: dict, open_: bool,
+               keeper: bool = False) -> dict:
     """Every round of next season's draft another team holds; the default is the round a keeper
     of mine needs (the worth-it one first), else none."""
     rounds = sorted({rnd for rid, r in L.R.items() if rid != me for rnd, n in r["picks"].items() if n > 0})
     by_q = {q["round"]: q for q in reacq}
-    out = {str(rnd): pick_hunt(L, me, rnd, chart, context, open_, by_q.get(rnd)) for rnd in rounds}
+    out = {str(rnd): pick_hunt(L, me, rnd, chart, context, open_, by_q.get(rnd), keeper) for rnd in rounds}
     need = [q["round"] for q in sorted(reacq, key=lambda q: not q["worth"])]
-    notes = []
-    if (L.u.get("faab_per_dollar") or 0) <= 0:
+    notes = [KEEPER_BASIS] if keeper else []
+    if not keeper and (L.u.get("faab_per_dollar") or 0) <= 0:
         notes.append("FAAB is worth about nothing to other teams this late by our values (no waiver pickup beats a "
                      "roster by enough), so no FAAB offer clears their side; the offers use players.")
     notes.append("A pick swap must give them about chart value (the league trades picks near the chart); two of your "

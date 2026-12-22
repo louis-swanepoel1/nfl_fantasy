@@ -101,6 +101,7 @@ class Inputs:
     rosters: list | None = None                    # Sleeper /rosters (records, points for)
     keeper_inputs: dict | None = None              # draft picks + season points for keepers.py
     trade_inputs: dict | None = None               # league history for trades.py (drafts, trades, traded picks)
+    season_state: dict | None = None               # off-season mode (season_state.detect); None in season
     # Every league member's board (scripts/league_boards.py): the owner's is the primary one (the
     # ledger, the trade chart's history); all_teams shares league-wide work across boards.
     primary: bool = True

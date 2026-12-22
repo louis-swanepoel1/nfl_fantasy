@@ -1076,14 +1076,15 @@ function render(b, meta = {}) {
   } else if (!(ageH <= 8)) alerts.unshift(`<div class="flag high">${isFinite(ageH) ? `Built ${Math.round(ageH)}h ago` : "Build time unknown"}: the update may have failed.</div>`);
   setHead();
 
-  safely("This week", () => renderWeek(b));
-  safely("Waivers", () => renderWaivers(b.waivers, b));
+  const OFF = offSeason(b);   // season over (board.season_state): no games, Keepers and Trades lead
+  if (!OFF) safely("This week", () => renderWeek(b));
+  if (!OFF) safely("Waivers", () => renderWaivers(b.waivers, b));
   safely("Wrap", () => renderWrap(b.wrap, b));
   safely("League", () => renderLeague(b.league_odds, b));
   safely("Keepers", () => renderKeepers(b.keepers, !!b.trades));
   safely("Draft board", () => renderDraft(b.draft));
   safely("Future weeks", () => { futureState.P = Object.fromEntries((b.players || []).map(p => [p.id, p])); renderComing(b.coming, b.byes, b.future); });
-  safely("Start/Sit", () => renderStartSit(b));
+  if (!OFF) safely("Start/Sit", () => renderStartSit(b));
   safely("Trades", () => renderTrades(b.trades, b));
   safely("Trade tools", () => renderTradeTools(b.trades, b));
   safely("Suggestions", () => renderSuggestions(b.suggestions, b));
@@ -1092,8 +1093,20 @@ function render(b, meta = {}) {
   if (broken.length) alerts.unshift(`<div class="flag high">Part of the page failed to draw: ${esc(broken.join("; "))}</div>`);
   document.getElementById("alerts").innerHTML = alerts.join("");
   let v = "week";
-  try { const h = hashView(); v = VIEWS.includes(h) ? h : (localStorage.getItem("view") || "week"); } catch (e) {}
+  try { const h = hashView(); v = VIEWS.includes(h) ? h : OFF ? OFF : (localStorage.getItem("view") || "week"); } catch (e) {}
   showView(v, true);
+}
+
+// Off-season (board.season_state, scripts/season_state.py): This week, Waivers and Start/Sit say there are no games
+// and point to the lead views; returns the first lead view, or null in season (nothing changes).
+function offSeason(b) {
+  const S = b && b.season_state;
+  if (!S || S.mode !== "offseason") return null;
+  const views = (S.views || ["keepers", "trades"]).filter(v => v !== "trades" || b.trades);
+  const go = views.map(v => `<a class="btn" href="#/${v}" data-goto="${v}">${v === "keepers" ? "Keepers" : "Trades"}</a>`).join(" ");
+  for (const id of ["week", "waivers", "startsit"])
+    document.getElementById(id).innerHTML = `<section class="card"><h2>${esc(S.headline || "Season over. Keepers are open.")}</h2><p>${go}</p></section>`;
+  return views[0] || "keepers";
 }
 
 // ---- Sleeper photos (owner, 16 Dec 2026): a round image from Sleeper's CDN, the one image host; a failed load swaps in the

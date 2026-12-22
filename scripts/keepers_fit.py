@@ -30,13 +30,15 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import keepers as K  # noqa: E402
+import season_state as SS  # noqa: E402
 import sim_fit as SF  # noqa: E402
 from actuals import played, score  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / ".cache"
 LEAGUES = {2023: "989901107994345472", 2024: "1049438427567071232", 2025: "1180793812712361984"}
-SEASONS = list(range(2020, 2027))
+SEASONS = list(range(2020, 2027))   # through the finished season: set by set_window() before a fit
+CUR = {"season": 2026, "week": 18}    # the latest season and its last graded week (set_window)
 REPORT = ROOT / "reports" / "keepers.md"
 
 
@@ -103,8 +105,27 @@ def age_at(players: dict, pid: str, season: int) -> float | None:
 # 1. Keeper cost rule
 # ---------------------------------------------------------------------------
 def league_ids() -> dict:
+    """{season: league id}: config.json's league and every league before it (previous_league_id),
+    over the recorded ones."""
     lid = json.loads((ROOT / "config.json").read_text())["league_id"]
-    return {**LEAGUES, 2026: lid}
+    out = dict(LEAGUES)
+    while lid and lid != "0":
+        info = SF.sleeper_json(f"/league/{lid}", f"league_{lid}", 3600 if not out.get(CUR["season"]) else 30 * 86400)
+        out[int(info["season"])] = lid
+        lid = info.get("previous_league_id")
+    return out
+
+
+def set_window() -> tuple[int, int]:
+    """D6: the season to fit through and its last graded week, from config.json's league on Sleeper
+    (season_state.fit_window: a complete season counts its whole regular season, one under way the
+    weeks before Sleeper's current week). Sets SEASONS (2020 through it) and CUR."""
+    lid = json.loads((ROOT / "config.json").read_text())["league_id"]
+    league = SF.sleeper_json(f"/league/{lid}", f"league_{lid}", 3600)
+    s, wk = SS.fit_window(league, SF.sleeper_json("/state/nfl", "state_nfl", 3600))
+    SEASONS[:] = list(range(2020, s + 1))
+    CUR.update(season=s, week=wk)
+    return s, wk
 
 
 def drafts() -> dict:
@@ -112,7 +133,7 @@ def drafts() -> dict:
     for s, lid in league_ids().items():
         d = SF.sleeper_json(f"/league/{lid}/drafts", f"drafts_{lid}", 7 * 86400)[0]
         out[s] = {"draft": d, "picks": SF.sleeper_json(f"/draft/{d['draft_id']}/picks", f"draft_picks_{d['draft_id']}",
-                                                      30 * 86400 if s < 2026 else 86400)}
+                                                      30 * 86400 if s < CUR["season"] else 86400)}
     return out
 
 
@@ -121,14 +142,14 @@ def transactions(season: int) -> list[dict]:
     out = []
     for w in range(1, 19):
         out += SF.sleeper_json(f"/league/{lid}/transactions/{w}", f"tx_{season}_{w}",
-                               30 * 86400 if season < 2026 else 6 * 3600)
+                               30 * 86400 if season < CUR["season"] else 6 * 3600)
     return out
 
 
 def cost_rule_evidence(dr: dict) -> dict:
     """Each keeper against the rule in keepers.keeper_cost (applied to the season before)."""
     rows = []
-    for s in (2024, 2025, 2026):
+    for s in range(2024, CUR["season"] + 1):
         tx = transactions(s - 1)
         for p in dr[s]["picks"]:
             if not p.get("is_keeper"):
@@ -283,25 +304,24 @@ def pick_curve(rows: list[tuple]) -> dict:
 def main():
     scoring = SF.sim_scoring()
     players = SF.sleeper_players()
-    now_week = 11  # last finished 2026 week in the cache when fitting; tables for 2026 are partial
+    cur, now_week = set_window()   # the latest season and its last graded week (partial while under way)
     tables = {}
     for s in SEASONS:
-        last = 17 if s < 2021 else 18
-        tables[s] = season_table(s, now_week if s == 2026 else last, scoring, players)
+        tables[s] = season_table(s, now_week if s == cur else SS.regular_last_week(s), scoring, players)
         print("season", s, len(tables[s]), flush=True)
-    repl = {s: replacement(tables[s]) for s in SEASONS if s < 2026}
+    repl = {s: replacement(tables[s]) for s in SEASONS if s < cur}
     rows = pairs(tables, players)
     dr = drafts()
     rule = cost_rule_evidence(dr)
-    carry = fit_carryover(rows, 2026)
-    held = evaluate_carryover(rows, [2023, 2024, 2025])
+    carry = fit_carryover(rows, cur)
+    held = evaluate_carryover(rows, [cur - 3, cur - 2, cur - 1])
     pr = pick_rows(dr, tables, repl)
     curve = pick_curve(pr)
-    repl_now = {pos: round(sum(SF_w * repl[s][pos] for s, SF_w in ((2025, .5), (2024, .3), (2023, .2))), 1)
+    repl_now = {pos: round(sum(SF_w * repl[s][pos] for s, SF_w in ((cur - 1, .5), (cur - 2, .3), (cur - 3, .2))), 1)
                 for pos in K.POSITIONS}
     params = {"carryover": carry, "pick_curve": {k: v for k, v in curve.items()}, "replacement": repl_now,
-              "rule": {"minus": 1, "fa_round": K.FA_ROUND, "rounds": dr[2026]["draft"]["settings"]["rounds"],
-                       "teams": dr[2026]["draft"]["settings"]["teams"], "exact": rule["exact"], "n": rule["n"]},
+              "rule": {"minus": 1, "fa_round": K.FA_ROUND, "rounds": dr[cur]["draft"]["settings"]["rounds"],
+                       "teams": dr[cur]["draft"]["settings"]["teams"], "exact": rule["exact"], "n": rule["n"]},
               "fitted": {"built": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "pairs": len(rows),
                          "picks": len(pr)}}
     K.PARAMS_PATH.write_text(json.dumps(params, separators=(",", ":")))
@@ -323,7 +343,7 @@ def write_report(params: dict, rule: dict, held: dict, repl: dict, pr: list) -> 
       f"season (including a drafted player dropped and picked up again) costs a **round-{K.FA_ROUND}** pick. "
       "Trades are assumed to carry the original round (no clean example in the data). A first-round player can't "
       "be kept (no earlier round).\n")
-    w(f"Evidence: the rule predicts the round of **{rule['exact']} of {rule['n']}** keepers in 2024–2026 exactly. "
+    w(f"Evidence: the rule predicts the round of **{rule['exact']} of {rule['n']}** keepers in 2024–{CUR['season']} exactly. "
       "The misses:\n")
     w("| Season | Player | Roster | Kept in round | Rule says | Why the rule says that |")
     w("|---|---|---:|---:|---:|---|")
@@ -664,8 +684,9 @@ def prospect_main():
                 ids[r["sleeper_id"]] = r.get("gsis_id")
     dg = load_draft(CACHE / "db_playerids.csv")
     draft = {sid: dg[g] for sid, g in ids.items() if g in dg}
-    last = {s: (17 if s < 2021 else 18) for s in SEASONS}
-    last[2026] = 11
+    cur, now_week = set_window()
+    last = {s: SS.regular_last_week(s) for s in SEASONS}
+    last[cur] = now_week
     tables = young_tables(SEASONS, scoring, players, last)
     tppg = team_ppg(CACHE / "games.csv")
     import own_model_eval as E
@@ -676,8 +697,8 @@ def prospect_main():
     for s in SEASONS:
         full[s] = season_table(s, last[s], scoring, players)
     crows = pairs(full, players)
-    held = evaluate_prospect(prows, crows, [2023, 2024, 2025])
-    fitted = fit_prospect(prows, 2026)
+    held = evaluate_prospect(prows, crows, [cur - 3, cur - 2, cur - 1])
+    fitted = fit_prospect(prows, cur)
     won = {pos: m for pos, m in fitted.items()
            if pos in held and held[pos]["par_p"] < held[pos]["par_c"]
            and sum(1 for v in held[pos]["by_target"].values() if v["prospect"] <= v["carryover"]) >= 2}
@@ -691,7 +712,7 @@ def prospect_main():
          "Why: the carryover model is fitted on players with 4+ games and fantasy-relevant points, so a rookie "
          "with one game (De'Zhaun Stribling, 2026) got next season's points from one zero-point game.\n",
          "Rows: RB/WR/TE in their first or second NFL season with at least one game, season s → Weeks 1–14 "
-         f"points in s+1 ({len(prows)} rows, 2020–2025 → 2021–2026). Features: "
+         f"points in s+1 ({len(prows)} rows, 2020–{CUR['season'] - 1} → 2021–{CUR['season']}). Features: "
          + ", ".join(K.PROSPECT_LABEL[k] for k in K.PROSPECT_FEATURES)
          + "".join(f"; {pos} adds " + ", ".join(K.PROSPECT_LABEL[k] for k in ex) for pos, ex in K.PROSPECT_EXTRA.items())
          + " (dynasty rank: the latest FantasyPros scrape on or before the season's last game, "

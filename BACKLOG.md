@@ -976,6 +976,7 @@ Model tests (Fable where a subtle statistical mistake could be adopted, else Opu
   - [ ] D2 Get a pick reopens in the off-season, on next-season terms, no FAAB.
   - [ ] D6 refit `keepers_fit` through 2026 (drop its hard-coded 2026/week 11).
   - [ ] D5 off-season prospect inputs (`set_prospect_offseason` never called; dynasty-rank scrape timing after 10 Jan).
+  - Built, not merged (22 Dec 2026): D1, D2, D5, D6 on branch `claude/season-rollover` (`scripts/season_state.py`, `tests/test_season_rollover.py`, `reports/season_rollover_build.md`); tick each when merged. Still needed from the owner: keeper deadline and draft day.
   - [ ] Low: keeper inputs inside the matchups try in `build_board.gather`; picks 7–8 order and the 5th-place game (ask the commissioner); round middle after the order is known; `max_keepers` read live; `trades.my_keepers` naming; the renewal warning's length; the rare "no one else beats his pick" line with a tradeable round.
   - Keeper deadline: ask the owner (sets the D1/D2 timing).
 
