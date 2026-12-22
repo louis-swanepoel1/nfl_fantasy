@@ -38,7 +38,31 @@ def board_with_clock(inputs: Inputs, ctx: Ctx | None = None) -> dict:
     """model.build_board, which writes `board.clock` (gameclock.board_clock: build time, week, each
     team's kickoff, game length, last kickoff) before its suggestions run. Every team's board is
     built through this."""
-    return build_board(inputs, ctx)
+    import season_state
+    return season_state.finish(build_board(inputs, ctx), getattr(inputs, "season_state", None))
+
+
+def offseason(inputs: Inputs, f, league: dict, nxt: dict | None, schedule_all: list[dict], warnings: list) -> None:
+    """Off-season mode (scripts/season_state.py): set only when Sleeper marks the league complete. With
+    a renewal, the renewed league's rosters, next season's traded picks and rounds replace this league's;
+    without one, the finished league is read as it stands. In season nothing changes."""
+    import season_state
+    try:
+        state = season_state.detect(league, nxt)
+        if not state:
+            return
+        inputs.season_state = state
+        if state["renewed"]:
+            if not season_state.apply_renewal(inputs, season_state.renewed_inputs(f, state)):
+                import keepers
+                w_ = keepers.rollover_warning(league, nxt)
+                if w_:
+                    warnings.append(w_)
+        if season_state.config_switch_ready(schedule_all, state["next_season"]) and state.get("next_league_id"):
+            warnings.append(f"nflverse has {state['next_season']} games: set config.json's league_id to "
+                            f"{state['next_league_id']}.")
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"Off-season mode unavailable ({type(e).__name__}: {e})")
 
 
 def wrap_week(schedule: list[dict], now: datetime) -> tuple[int | None, bool]:
@@ -276,11 +300,10 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
                 inputs.team_names[r["roster_id"]] = (u.get("metadata") or {}).get("team_name") or u.get("display_name")
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Sleeper matchups unavailable ({type(e).__name__})")
-        try:   # a finished league that Sleeper has renewed: the next season's moves aren't read yet
+        nxt = None
+        try:   # a finished league that Sleeper has renewed (scripts/season_state.py reads it off-season)
             import keepers
-            w_ = keepers.rollover_warning(league, keepers.successor_league(f, league, roster.get("owner_id")))
-            if w_:
-                warnings.append(w_)
+            nxt = keepers.successor_league(f, league, roster.get("owner_id"))
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Next season's Sleeper league not checked ({type(e).__name__})")
         try:  # Trades tab: every season's drafts, trades, rosters and traded picks (cached)
@@ -288,6 +311,7 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
             inputs.trade_inputs = trades.gather_inputs(f, league_id, season)
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Trade history unavailable ({type(e).__name__}: {e})")
+        offseason(inputs, f, league, nxt, schedule_all, warnings)
     try:
         import matrix
         inputs.matrix = matrix.Universe(f, season, league)
@@ -306,7 +330,12 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
         try:   # prospects' opportunity share (keepers.prospect_features), from nflverse weekly stats
             import keepers
             import own_model
-            keepers.set_prospect_usage(own_model.history_for(inputs.matrix), inputs.matrix.id_map, season)
+            hist_ = own_model.history_for(inputs.matrix)
+            keepers.set_prospect_usage(hist_, inputs.matrix.id_map, season)
+            if getattr(inputs, "season_state", None):      # off-season: next season's context (D5)
+                import season_state
+                season_state.set_offseason_prospects(keepers, hist_, inputs.matrix.id_map, season,
+                                                     inputs.sleeper_players)
         except Exception as e:  # noqa: BLE001  (the prospect model then reads 0, as for a player without games)
             warnings.append(f"Prospect usage unavailable ({type(e).__name__})")
     # The Wrap's week: from this week's first kickoff, this week (wrap_live.py, built with the board).
