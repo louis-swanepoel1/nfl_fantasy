@@ -126,6 +126,10 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 ## 3. Research queue (run weekly)
 
 ### WR starter weighting: owner's choice (22 Dec 2026)
+- **Owner:** "From the WR tests: should the starter weighting (2× and 1.5×) get a full check in the off-season? Yes" and "yes, merge once green" (PR 122, season rollover; merged).
+- **Doing (off-season, Fable):** full check of `blend_model.STARTER_W_POS` at 2× and 1.5×: rebuild WR's walk-forward file with the switch on, refit the shifts and the rank member's weight, score error and pick-right off vs on (`reports/research_wr_fit_tests.md`). Bundle `own_model.WR_NO_RZ` with that rebuild if it holds. Any blend-train push needs the owner's OK.
+
+### WR starter weighting: owner's choice (22 Dec 2026)
 - **Owner:** "From the WR tests: should the starter weighting (2× and 1.5×) get a full check in the off-season? Yes" and "yes, merge once green" (PR 122, season rollover).
 - **Doing (off-season, Fable):** full check of `blend_model.STARTER_W_POS` at 2× and 1.5×: rebuild WR's walk-forward file with the switch on, refit the shifts and the rank member's weight, score error and pick-right off vs on (`reports/research_wr_fit_tests.md`). Bundle `own_model.WR_NO_RZ` with that rebuild if it holds. Any blend-train push needs the owner's OK.
 
