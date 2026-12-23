@@ -919,3 +919,6 @@ The old line, in full:
 
 ### Replaced in CLAUDE.md, 23 Dec 2026 (derivation logging round 2 added to the wide ledger line)
     - **Derivation logging** (`reports/derivation_protocol.md` §6; `ledger_wide.board_derive`, `ledger.update_derive`): per build, changes only, ledger only: every team's `faab_left`, each board's K/DEF rows' `ros` vs `my_ros`, waiver rows' `p_start` by week and `stakes.week_values`; rostered K/DEF `ros_wk`; the plan's claims (bid, class, `pq`) and each run on them from Sleeper (`results`: won/lost, winning and best losing bid); the book's look-ahead lines in signals (`lines`). FA K/DEF weekly series isn't on the board.
+
+### Replaced in CLAUDE.md, 23 Dec 2026 (share split by games on at WR/TE, derived Base priors on, FIELDS_VERSION 19)
+1. **Volume before matchup.** Expected targets = target share (WR/TE: 75% season healthy games, 25% last 4, `model.SEASON_SHARE_BLEND`; RB target and carry shares and WR/TE carries: last 4 alone) × projected team pass attempts; measured 23 Dec 2026 (`reports/research_share_split.md`: points level across splits; a games-played form is being derived). Matchup only nudges (opponent's last 5, capped ±10%). Team volume and catch rate follow the expected starter's career starts.

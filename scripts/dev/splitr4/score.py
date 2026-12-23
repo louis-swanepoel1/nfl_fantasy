@@ -119,7 +119,7 @@ def pair(pos, da, db, variant, record=False):
            "close_calls": [p0, p1, n0], "path": vd["path"], "sound_z_ok": bool(min(zs) >= -1)}
     print(json.dumps(out))
     if record:
-        reg.record(idea, variant + f" {pos} {Path(db).name} v {Path(da).name}", out)
+        reg.record(idea, variant, out)
     return out
 
 
