@@ -6,7 +6,7 @@ carryover rows again; prospect rows keep their projection.
 
     python scripts/dev/carrygames/carry_score.py register
     python scripts/dev/carrygames/carry_score.py score <kproj scratch> <out scratch>     # -> <out>/carry.json
-    python scripts/dev/carrygames/carry_score.py params <kproj scratch>                  # -> data/keepers_carry_params.json
+    python scripts/dev/carrygames/carry_score.py params <kproj scratch> 0 0.25             # -> data/keepers_carry_params.json
 """
 from __future__ import annotations
 
@@ -489,17 +489,18 @@ def score(kscratch: Path, scratch: Path):
     print("done")
 
 
-def write_params(kscratch: Path, lam: float):
+def write_params(kscratch: Path, lam_late: float, lam_early: float):
     """The derived form fitted as today's params were (pairs with a target before 2026): QB/RB/WR/TE only."""
     P = pickle.load(open(kscratch / "kprep.pkl", "rb"))
-    form = ("team", lam, 4, False, False, None)
-    m = fit(P["train"], 2026, form, POS)
+    late = fit(P["train"], 2026, ("team", lam_late, 4, False, False, None), POS)
+    early = fit(P["train"], 2026, ("team", lam_early, 4, False, False, None), POS)
     today = fit(P["train"], 2026, CONTROL, POS)
     live = K.load_params()["carryover"]
     for p in POS:
-        print(p, "today refit", today[p], "live", live[p], "derived", m[p])
-    OUT_PARAMS.write_text(json.dumps({"carryover": m, "form": {"games": "share of his team's games", "ridge_games": lam, "floor": 4},
-                                      "fitted": {"targets_before": 2026, "pairs": sum(x["n"] for x in m.values()),
+        print(p, "today refit", today[p], "\n   live", live[p], "\n   late", late[p], "\n   early", early[p])
+    OUT_PARAMS.write_text(json.dumps({"carryover": late, "carryover_early": early,
+                                      "form": {"games": "share of his team's games", "ridge_games": lam_late, "ridge_games_early": lam_early, "floor": 4},
+                                      "fitted": {"targets_before": 2026, "pairs": sum(x["n"] for x in late.values()),
                                                  "by": "scripts/dev/carrygames/carry_score.py params"}}, separators=(",", ":")))
 
 
@@ -507,6 +508,6 @@ if __name__ == "__main__":
     if sys.argv[1] == "register":
         register()
     elif sys.argv[1] == "params":
-        write_params(Path(sys.argv[2]), float(sys.argv[3]))
+        write_params(Path(sys.argv[2]), float(sys.argv[3]), float(sys.argv[4]))
     else:
         score(Path(sys.argv[2]), Path(sys.argv[3]))
