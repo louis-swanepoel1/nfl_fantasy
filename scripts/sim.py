@@ -57,6 +57,13 @@ EDGES = {
     "DEF": [0, 6, 8],
 }
 MIN_BUCKET = 60          # rows; smaller levels merge into the one below
+# The chance a player with no listing sits (`dnp`, the cap in play_prob) is learned from the rows served 99%+ to
+# play. A level needs MIN_SURE_ROWS of them from MIN_SURE_SEASONS seasons (a season counts at SURE_SEASON_ROWS+),
+# else it reads the position's pooled rate under the same test, else 0: a handful of rows of one season can't set
+# a cap (Dec 2026, reports/sim_params_refit.md: QB 98 rows, 94 of 2020; K 32, all 2020). Stated, not derived.
+MIN_SURE_ROWS = 30
+MIN_SURE_SEASONS = 2
+SURE_SEASON_ROWS = 5
 PROJ_FLOOR = 1.0         # ratios use max(projection, 1) so tiny projections don't explode
 CORR_SHRINK_N = 100      # correlation estimates shrink toward 0 by n / (n + 100)
 SEASON_SHARE = [0.50, 0.20, 0.12, 0.08, 0.05, 0.03, 0.02]  # = model.SEASON_SHARE (data policy)
@@ -231,14 +238,25 @@ def fit(rows: list[dict], season: int, week: int) -> dict:
                 levels.append((lo, prev + carry))
             else:
                 levels.append((edges[0], carry))
+        def sit_rate(rs):
+            """(weighted share of the 99%+ rows that sat, enough rows to trust it)."""
+            sure = [r for r in rs if r["p_play"] >= 0.99]
+            per = defaultdict(int)
+            for r in sure:
+                per[r["season"]] += 1
+            ok = len(sure) >= MIN_SURE_ROWS and sum(1 for n in per.values() if n >= SURE_SEASON_ROWS) >= MIN_SURE_SEASONS
+            sw = sum(wt[r["season"]] for r in sure)
+            return (sum(wt[r["season"]] for r in sure if not r["played"]) / sw if sw else 0.0), ok
+
+        pooled, pooled_ok = sit_rate(pr)
         buckets = []
         for lo, rs in levels:
             healthy = [(r["actual"] / max(r["proj"], PROJ_FLOOR), wt[r["season"]]) for r in rs if r["played"]]
             if not healthy:
                 continue
-            sure = [r for r in rs if r["p_play"] >= 0.99]
-            sw = sum(wt[r["season"]] for r in sure)
-            dnp = sum(wt[r["season"]] for r in sure if not r["played"]) / sw if sw else 0.0
+            dnp, ok = sit_rate(rs)
+            if not ok:
+                dnp = pooled if pooled_ok else 0.0
             hw = sum(w for _, w in healthy)
             center = sum(wt[r["season"]] * r["proj"] for r in rs if r["played"]) / hw
             buckets.append({"lo": lo, "center": round(center, 3), "n": len(healthy),
