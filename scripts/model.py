@@ -3302,7 +3302,8 @@ def _plan_week(players, slots, starters, first_lock, settings, fixed=None, exclu
     slot is its own number and the plain lineup is already best.
     log (a list, the board's own call only): each round's switches considered, for the derivation logging
     (ledger_wide "derive", reports/redo_r6_sweep.md section 9): [ids in, ids out, slot-worth gain, kept 0/1], the
-    RESHAPE_LOG_ROWS largest gains a round and always the kept one. Reading it changes nothing."""
+    RESHAPE_LOG_ROWS largest gains a round and always the kept one (the current starters re-planned as they stand
+    read [], []). Reading it changes nothing."""
     fixed = dict(fixed or {})
     plain = _fill(players, slots, set(starters), fixed=fixed, exclude=exclude)
     swaps, lineup = _plan_late(players, slots, list(plain), starters, first_lock, settings, fixed=fixed,
@@ -3336,7 +3337,7 @@ def _plan_week(players, slots, starters, first_lock, settings, fixed=None, exclu
         seen = []
         for keep in keeps:
             got = tried(keep) if doubt & keep else None
-            if got and log is not None and keep != set(ids):
+            if got and log is not None:     # the re-planned current lineup too ([], []): it can be the kept one
                 seen.append((sorted(keep - set(ids)), sorted(set(ids) - keep), round(got[0] - worth, 2), keep))
             if got and got[0] >= worth + slot_switch_min() and (best is None or got[0] > best[0][0]):
                 best = (got, keep)

@@ -726,7 +726,8 @@ class DeriveRound2(unittest.TestCase):
 
     def test_trending_for_shown_free_agents_only(self):
         d = r2_collect().doc()["derive"]
-        self.assertEqual(d["trend"], {"f1": 812})                         # f2 0 left out; zz not shown
+        self.assertEqual(d["trend"], {"f1": 800})              # 1 significant figure; f2 0 left out; zz not shown
+        self.assertEqual([LW.trend_bucket(n) for n in (7, 99, 812, 950, 104_317)], [7, 90, 800, 900, 100_000])
 
     def test_stash_usage_check(self):
         d = r2_collect().doc()["derive"]
@@ -756,12 +757,21 @@ class DeriveRound2(unittest.TestCase):
             rec = ledger.update(b2, Path(tmp), now=at(later), wide=r2_collect(now=later, board=b2).doc())
             for k in ledger.DERIVE_CHANGES:
                 self.assertEqual(len(rec["derive"][k]), 1, k)             # unchanged: one copy each
+            for k in ledger.DERIVE_KEYED:                                 # per player, one copy each
+                self.assertTrue(rec["derive"][k] and all(len(c) == 1 for c in rec["derive"][k].values()), k)
             rec = ledger.update(b2, Path(tmp), now=at(later), wide=r2_collect(now=later, board=b2,
-                                                                               trending={"f1": 900}).doc())
-            self.assertEqual([x[1] for x in rec["derive"]["trend"]], [{"f1": 812}, {"f1": 900}])
+                                                                               trending={"f1": 870}).doc())
+            self.assertEqual([x[1] for x in rec["derive"]["trend"]["f1"]], [800])   # same bucket: no copy
             rec = ledger.update(b2, Path(tmp), now=at(later), wide=r2_collect(now=later, board=b2,
                                                                                trending={"f1": 950}).doc())
-            self.assertEqual([x[1] for x in rec["derive"]["trend"]], [{"f1": 812}, {"f1": 950}])   # same build: replaced
+            self.assertEqual([x[1] for x in rec["derive"]["trend"]["f1"]], [800, 900])
+            rec = ledger.update(b2, Path(tmp), now=at(later), wide=r2_collect(now=later, board=b2,
+                                                                               trending={"f1": 1200}).doc())
+            self.assertEqual([x[1] for x in rec["derive"]["trend"]["f1"]], [800, 1000])   # same build: replaced
+            last = "2026-12-16T17:00:00Z"
+            rec = ledger.update(b2, Path(tmp), now=at(last), wide=r2_collect(now=last, board=dict(b, generated_at=last),
+                                                                              trending={}).doc())
+            self.assertEqual(rec["derive"]["trend"]["f1"][-1], [last, None])   # left the table: None once
         text = json.dumps(display.public_board(r2_board()))
         for k in ('"derive_log"', '"derive_floor"', '"reshapes"'):
             self.assertNotIn(k, text)
@@ -775,8 +785,24 @@ class DeriveRound2(unittest.TestCase):
         self.assertIn("floor", d)
 
     def test_round2_size_stays_within_bound(self):
-        """A full league: 12 boards, 3 rounds of 9 reshapes each, 5 drops, 60 adds, 200 final players, 6 floors."""
+        """A full league: 12 boards, 3 rounds of 9 reshapes each, 5 drops each with a position and a value (so block
+        gains are logged against 12 realistic rosters), 40 shown free agents trending, 60 adds, 200 final players, 6
+        floors; one build within the per-build bound, and a week of 40 builds, values and trending adds moving every
+        build, keeps block gains and trending adds modest (changes-only, per player)."""
+        import random
+        rng = random.Random(15)
         weeks = tuple(range(2, 18))
+        base = {"QB": 17.0, "RB": 11.0, "WR": 11.0, "TE": 8.0}
+        sps, vals, rosters = dict(PLAYERS), dict(values()), []
+        for r in range(1, 13):
+            ps = []
+            for i, pos in enumerate(["QB"] * 2 + ["RB"] * 5 + ["WR"] * 6 + ["TE"] * 2):
+                pid = f"m{r}_{i}"
+                sps[pid] = {"full_name": pid, "position": pos, "team": "DET"}
+                vals[pid] = {"value": round(max(0.5, base[pos] - 0.4 * i + rng.gauss(0, 3)), 2)}
+                ps.append(pid)
+            rosters.append({"roster_id": r, "players": ps, "reserve": []})
+        shown = [f"s{i}" for i in range(40)]
         w = None
         for rid in range(1, 13):
             b = derive_board(rid, weeks, n_rows=10)
@@ -786,17 +812,60 @@ class DeriveRound2(unittest.TestCase):
             b["waivers"]["derive_floor"] = {p: {"k": 4, "fl": [[2, 6.12], [3, 5.55]],
                                                 "top": [[f"{p}{i}", 7.12, 6.95] for i in range(5)]}
                                             for p in ("QB", "RB", "WR", "TE", "K", "DEF")}
+            for i in range(5):
+                pos = ("QB", "RB", "WR", "WR", "TE")[i]
+                sps[f"d{rid}_{i}"] = {"full_name": f"d{rid}_{i}", "position": pos, "team": "DET"}
+                vals[f"d{rid}_{i}"] = {"value": round(max(0.3, 0.6 * base[pos] + rng.gauss(0, 3)), 2)}
             if w is None:
                 w = r2_collect(board=b)
             else:
                 w.add_board(b)
+        w.sps, w.values, w._rosters = sps, vals, rosters
+        w.shown.update({pid: ["spikes"] for pid in shown})
+        trend = {pid: int(rng.paretovariate(1.2) * 400) for pid in shown}
+        w._trending = dict(trend)
         w.league["adds"] = [[f"p{i}", i % 12, "waiver", "complete", NOW, 12, 15] for i in range(60)]
         w.league["points"] = {f"p{i}": 12.34 for i in range(200)}
         w.league["starters"] = {str(r): [f"p{r}_{i}" for i in range(9)] for r in range(1, 13)}
         d = w.doc()["derive"]
+        self.assertGreaterEqual(sum(len(v) for v in d["gains"].values()), 50)        # realistic: many cells
+        self.assertEqual(len(d["trend"]), 40)
         per = max(len(json.dumps(t, separators=(",", ":"))) for t in d["teams"].values())
         self.assertLessEqual(per, DERIVE_PER_BOARD_MAX + 2000)
         self.assertLessEqual(len(json.dumps(d, separators=(",", ":"))), DERIVE_BUILD_MAX + 20000)
+        # a week: 40 builds, a sixth of the players' values moving each build and every trending count climbing
+        rec, moved = {}, 0
+        for n in range(40):
+            for m in w.values.values():
+                if m.get("value") is not None and rng.random() < 0.15:
+                    m["value"] = max(0.1, m["value"] + rng.gauss(0, 0.3))
+            for pid in shown:
+                trend[pid] += rng.randint(0, 150)
+            w._trending, w.generated_at = dict(trend), f"2026-12-{16 + n // 10}T{n % 10:02d}:10:00Z"
+            doc = w.doc()
+            moved += doc["derive"]["gains"] != d["gains"]
+            d = doc["derive"]
+            ledger.update_derive(rec, doc)
+        self.assertGreaterEqual(moved, 30)                              # the gains really did change build to build
+        size = sum(len(json.dumps(rec["derive"][k], separators=(",", ":"))) for k in ledger.DERIVE_KEYED)
+        self.assertLessEqual(size, WEEK_KEYED_MAX)
+
+
+WEEK_KEYED_MAX = DERIVE_BUILD_MAX   # a week of block gains and trending adds (40 builds) costs no more than one
+                                    # build's derive tables (whole copies of 2-decimal gains and raw counts: ~80 kB)
+
+
+class BlockGainsZero(unittest.TestCase):
+    def test_a_team_he_would_not_start_for_is_left_out(self):
+        """block_gains keeps only positive gains: a team whose WRs all beat him gains 0 and is not listed."""
+        slots = LW.LU_slots({"roster_positions": ["QB", "RB", "WR", "TE", "FLEX", "BN"]})
+        pos = {"a1": "WR", "a2": "WR", "a3": "RB", "b1": "WR", "b2": "RB", "d": "WR"}
+        vals = {"a1": {"value": 15.0}, "a2": {"value": 14.0}, "a3": {"value": 13.0},
+                "b1": {"value": 4.0}, "b2": {"value": 3.0}, "d": {"value": 8.0}}
+        rosters = [{"roster_id": 1, "players": ["a1", "a2", "a3"]}, {"roster_id": 2, "players": ["b1", "b2"]},
+                   {"roster_id": 3, "players": ["d"]}]
+        g = LW.block_gains(["d"], rosters, vals, pos.get, slots)
+        self.assertEqual(g, {"d": {"2": 8.0}})       # team 2 fills an open FLEX; team 1 gains 0 (left out); 3 holds him
 
 
 class ReshapeLog(unittest.TestCase):
@@ -824,6 +893,22 @@ class ReshapeLog(unittest.TestCase):
         for i, o, g, _ in kept:
             self.assertGreaterEqual(g, model.slot_switch_min())
             self.assertTrue(set(i) <= started)
+
+
+    def test_the_replanned_current_lineup_is_logged_when_kept(self):
+        """The plan's own late swap benched a backup, so the current starters are re-planned as they stand; when
+        that re-plan is the round's best it is logged as kept ([], []), and the plan is the same with the log."""
+        import model
+        from test_sub_slot_value import LATE, ONE_FLEX, SUB_NOT_FIRST, THU as T, pl, qb
+        players = [qb("qb", 20), pl("rb", "RB", 12), pl("Star", "WR", 20.0, 0.5, LATE, "Questionable"),
+                   pl("wrB", "WR", 9.0, ko=LATE), pl("rbC", "RB", 8.6)]
+        starters = [pid for _, pid in model._fill(players, ONE_FLEX, set()) if pid]
+        plain = model._plan_week(players, ONE_FLEX, starters, T, SUB_NOT_FIRST)
+        log = []
+        self.assertEqual(model._plan_week(players, ONE_FLEX, starters, T, SUB_NOT_FIRST, log=log), plain)
+        kept = [r for rnd in log for r in rnd if r[3]]
+        self.assertIn([[], []], [r[:2] for r in kept])
+        self.assertTrue(all(sum(r[3] for r in rnd) <= 1 for rnd in log))
 
 
 class FloorLog(unittest.TestCase):

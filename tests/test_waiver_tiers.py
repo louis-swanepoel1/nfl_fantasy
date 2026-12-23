@@ -145,6 +145,26 @@ class Stashes(unittest.TestCase):
         self.assertEqual(r["reason"], "Back6's backup: 30.7 a week if he sits")
         self.assertLessEqual(max(len(x["reason"]) for x in rows), 140)
 
+    def test_wr_and_te_read_their_own_derived_share(self):
+        """The fallback 'if he sits' by position (derived_r6 INHERIT on: WR 0.64, TE 0.33; off: today's 0.7), and the
+        warning's words follow it. Break: read the RB share at every position and this fails."""
+        import derived_r6
+        players = [P("LW", "WR", "TW", "LWR", 1, "Lead Wide"), P("BW", "WR", "TW", "LWR", 2),
+                   P("LT", "TE", "TT", "TE", 1, "Lead Tight"), P("BT", "TE", "TT", "TE", 2)]
+        shares = {"TW": {"LW": (0.30, 0.0), "BW": (0.05, 0.0)}, "TT": {"LT": (0.25, 0.0), "BT": (0.03, 0.0)}}
+        vals = {"LW": {"value": 20.0, "healthy": 20.0, "p_play": 1.0}, "BW": {"value": 3.0, "healthy": 3.0, "p_play": 1.0},
+                "LT": {"value": 32.0, "healthy": 32.0, "p_play": 1.0}, "BT": {"value": 2.0, "healthy": 2.0, "p_play": 1.0}}
+        for k in values():
+            players.append({"id": k, "name": k, "pos": k[1:3], "team": "ZZ", "dc_pos": None, "dc_order": None})
+        rows = {r["id"]: r for r in S.find(players, shares, values(vals), COUNTS, set(), MISS)}
+        self.assertEqual((rows["BW"]["behind"], rows["BW"]["if_starter"]), ("Wide", 12.8))       # 0.64 x 20
+        self.assertEqual((rows["BT"]["behind"], rows["BT"]["if_starter"]), ("Tight", 10.6))      # 0.33 x 32
+        self.assertEqual(S.inherit_words(), "RB 99%, WR 64%, TE 33%")
+        with mock.patch.object(derived_r6, "ON", frozenset()):
+            rows = {r["id"]: r for r in S.find(players, shares, values(vals), COUNTS, set(), MISS)}
+            self.assertEqual((rows["BW"]["if_starter"], rows["BT"]["if_starter"]), (14.0, 22.4))  # today's 0.7
+            self.assertEqual(S.inherit_words(), "0.7")
+
     def test_rostered_players_are_never_stashes(self):
         players, shares, vals = self.league(3)
         rows = S.find(players, shares, vals, COUNTS, {"B0", "B2"}, MISS)

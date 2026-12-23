@@ -3114,7 +3114,7 @@ def stash_sits(ctx: Ctx, inp, players: list[dict], shares: dict, values: dict, r
     run_sits): matrix.live with the lead forced Out, one lead a team a round, at most good_stash.MAX_SITS_LEADS
     leads. A side path: it reads values and moves nobody's (rows, lineup, odds and waivers never see it). Once a
     build on the shared Ctx (every board reads the same pairs). No matrix (a replay without one), or a failure:
-    {} and the 0.7 fallback stands, with a warning."""
+    {} and the INHERIT fallback stands (good_stash.inherit_words), with a warning."""
     import time
 
     import good_stash
@@ -3135,7 +3135,7 @@ def stash_sits(ctx: Ctx, inp, players: list[dict], shares: dict, values: dict, r
 
     def go():
         # A team-news build (FAST_BUILD=1) reuses the last full build's pass for this week (about 46 s saved);
-        # none saved: {} and the 0.7 fallback stands.
+        # none saved: {} and the INHERIT fallback stands.
         if os.environ.get("FAST_BUILD") == "1":
             return read_stash_sits(path)
         t0 = time.monotonic()
@@ -3146,7 +3146,8 @@ def stash_sits(ctx: Ctx, inp, players: list[dict], shares: dict, values: dict, r
             write_stash_sits(path, out)
             return out
         except Exception as e:  # noqa: BLE001
-            inp.warnings.append(f"Good stashes: 'if he sits' read 0.7 of the lead ({type(e).__name__}: {e})")
+            inp.warnings.append(f"Good stashes: 'if he sits' read {good_stash.inherit_words()} of the lead "
+                                f"({type(e).__name__}: {e})")
             return {}
         finally:
             STASH_SITS_TIMES.append(round(time.monotonic() - t0, 2))

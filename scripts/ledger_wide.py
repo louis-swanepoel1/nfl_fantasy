@@ -303,9 +303,20 @@ def final_points(matchups, games: dict, team_of, now: datetime) -> dict[str, flo
     return dict(sorted(out.items()))
 
 
+def trend_bucket(n) -> int:
+    """Sleeper's trending adds to 1 significant figure (812 -> 800, 104_317 -> 100_000; under 10 exact): a log
+    scale, 9 steps a decade, enough against bid_value.HOT_ADDS; the ledger keeps a copy only when it changes, and
+    the raw count creeps up between builds."""
+    n = int(n)
+    if n < 10:
+        return n
+    k = 10 ** (len(str(n)) - 1)
+    return n // k * k
+
+
 def block_gains(pids, rosters, values: dict, pos_of, slots) -> dict[str, dict]:
     """{player id: {roster id: his gain to that team's best lineup this week}} for every team that doesn't hold
-    him, nonzero only: block_value's gain (our this-week value x chance of playing, QB/RB/WR/TE, their reserve
+    him, nonzero at 1 decimal only: block_value's gain (our this-week value x chance of playing, QB/RB/WR/TE, their reserve
     and taxi left out), for every board's drops, so FULL_GAIN can be derived at QB and in the opponent cell."""
     import block_value as BV
     import lineup as LU
@@ -331,7 +342,7 @@ def block_gains(pids, rosters, values: dict, pos_of, slots) -> dict[str, dict]:
         for rid, held, row, base in teams:
             if pid in held:
                 continue
-            g = round(LU.best_total(slots, [p for p, _ in row] + [pos], [x for _, x in row] + [v]) - base, 2)
+            g = round(LU.best_total(slots, [p for p, _ in row] + [pos], [x for _, x in row] + [v]) - base, 1)
             if g > 0:
                 out.setdefault(pid, {})[str(rid)] = g
     return out
@@ -649,7 +660,8 @@ class Collector:
                 league["gains"] = g
         except Exception:  # noqa: BLE001  (the ledger never fails the build)
             pass
-        trend = {pid: int(n) for pid in sorted(self.shown) if (n := (getattr(self, "_trending", {}) or {}).get(pid))}
+        trend = {pid: trend_bucket(n) for pid in sorted(self.shown)
+                 if (n := (getattr(self, "_trending", {}) or {}).get(pid))}
         if trend:
             league["trend"] = trend
         if self.faab or self.derive_teams or self.claims or self.results or league:
