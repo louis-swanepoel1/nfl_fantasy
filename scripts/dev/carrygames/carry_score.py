@@ -407,6 +407,33 @@ def score(kscratch: Path, scratch: Path):
             out["b_split"]["vs_today"][key] = {"pooled": stat(w_, Ls[(ob, on)][0], ho), "origin_2025": stat(w_, Ls[(ob, on)][0], A["s"] == 2025), "targeted": stat(w_, Ls[(ob, on)][0], ho & targ)}
             out["b_split"]["vs_single"][key] = {"pooled": stat(w_, single, ho), "origin_2025": stat(w_, single, A["s"] == 2025), "early": stat(w_, single, ho & early)}
 
+    def split_arr(arr, fixed=False):
+        o = arr[0].copy()
+        for part, pm in (("early", early), ("late", ~early)):
+            for s in ORIGINS if fixed else (2023, 2024, 2025):
+                m_ = pm & (A["s"] == s)
+                o[m_] = arr[split[part][2026 if fixed else s]][m_]
+        return o
+    pps, sds = split_arr(PP), split_arr(SD)
+    out["b_split"]["best_two"] = {"kproj_off": b2(pps, sds, False), "kproj_on": b2(pps, sds, True)}
+    out["b_split"]["best_two_fixed"] = {"kproj_off": b2(split_arr(PP, True), split_arr(SD, True), False), "kproj_on": b2(split_arr(PP, True), split_arr(SD, True), True)}
+    out["b_split"]["bias_after"] = {c: [round(float((A["y"] - A["proj"])[m & rel & ho].mean()), 1), round(float((A["y"] - pps)[m & rel & ho].mean()), 1), int((m & rel & ho).sum())]
+                                    for c, m in cells.items() if (m & rel & ho).sum() >= 20}
+    for ob in ("mae", "brier"):
+        for on in (False, True):
+            key = f"{ob}{'_kproj' if on else ''}"
+            w_ = split_arr(Ls[(ob, on)])
+            out["b_split"].setdefault("cells", {})[key] = {c: stat(w_, Ls[(ob, on)][0], m & ho)["z"] for c, m in cells.items() if (m & rel & ho).sum() >= 20}
+            out["b_split"].setdefault("by_origin", {})[key] = {str(s): stat(w_, Ls[(ob, on)][0], A["s"] == s)["z"] for s in (2023, 2024, 2025)}
+            out["b_split"].setdefault("fixed_in_sample", {})[key] = stat(split_arr(Ls[(ob, on)], True), Ls[(ob, on)][0], ones)
+    # the early penalty's own readings (rows before Weeks 5 and 8) and the late one's
+    for part, pm in (("early", early), ("late", ~early)):
+        rd_ = readings(ksb, pm)
+        lam_b = [desc(k)["lam"] for k in rd_["picks"]]
+        out["b_split"].setdefault("readings", {})[part] = {"rows": int((pm & rel).sum()), "optimum": desc(rd_["kb"])["lam"], "boot": [float(np.percentile(lam_b, q)) for q in (2.5, 16, 50, 84, 97.5)],
+                                                           "plateau": [desc(k)["lam"] for k in rd_["plateau"]],
+                                                           "curve": {str(desc(k)["lam"]): stat(Ls[("mae", False)][k], Ls[("mae", False)][0], pm) for k in ksb}}
+
     # (d) the games coefficient by position against the shared one: bootstrap of the pairs, unpenalised and at the derived penalty
     lam_star = desc(NP["b_team_share"][2026])["lam"]
     tr = [r for r in train if r["pos"] in POS and r["target"] < 2026]
@@ -442,6 +469,8 @@ def score(kscratch: Path, scratch: Path):
                 "rows_under": int(under.sum()), "_pk": pk}
     r0 = rest_b(A["proj"], A["sd"])
     out["rest_b"] = {"today": {k: v for k, v in r0.items() if k != "_pk"}}
+    r1 = rest_b(split_arr(PP, True), split_arr(SD, True))
+    out["rest_b"]["b_split"] = {**{k_: v for k_, v in r1.items() if k_ != "_pk"}, "less_today": r1["optimum"] - r0["optimum"], "less_today_se": round(float(np.std(r1["_pk"] - r0["_pk"])), 2)}
     for name in fam:
         k = NP[name][2026]
         r1 = rest_b(PP[k], SD[k])
