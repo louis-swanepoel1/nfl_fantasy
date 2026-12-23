@@ -1,8 +1,8 @@
 """QB priors derived (reports/derive_qb_priors.md, reports/derivation_protocol.md; inventory row 12).
 
     QBP_OUT=<scratch> python scripts/dev/stage11/run.py base        # the control walk (Stage 11's, STAGE11_OUT=QBP_OUT)
-    QBP_OUT=<scratch> python scripts/dev/qbpriors/run.py vars       # register, then walk every grid value not walked
-    QBP_OUT=<scratch> python scripts/dev/qbpriors/run.py joint      # the switch (own_model.DERIVED_QB) walked + wiring check
+    QBP_OUT=<scratch> python scripts/dev/qbpriors/qbrun.py vars       # register, then walk every grid value not walked
+    QBP_OUT=<scratch> python scripts/dev/qbpriors/qbrun.py joint      # the switch (own_model.DERIVED_QB) walked + wiring check
     QBP_OUT=<scratch> python scripts/dev/qbpriors/cells.py          # readings, cells, verdicts, the report's tables
 
 own_model's QB priors (History._all_starts, qb_prior, qb_index). Stage 11's machinery as is: a variant is own_model
@@ -19,7 +19,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parents[2]))
-sys.path.insert(0, str(HERE.parents[1] / "stage11"))
+sys.path.insert(1, str(HERE.parents[1] / "stage11"))
 os.environ["STAGE11_OUT"] = os.environ.get("QBP_OUT", "/tmp/qbpriors")
 
 import own_model as OM  # noqa: E402

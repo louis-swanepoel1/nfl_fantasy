@@ -15,7 +15,7 @@ import sys
 
 import numpy as np
 
-import run as QR
+import qbrun as QR
 
 S, P, OM = QR.S, QR.P, QR.OM
 C, E = S.C, S.E
@@ -169,10 +169,18 @@ def fpr(pr):
 
 
 def verdict(ctx, m, a, b):
-    """protocol.verdict on the sound path: per-season comparisons, the targeted rows = QB-change weeks."""
+    """protocol.verdict on the sound path: per-season comparisons (unrounded: these gains are under 0.001 points,
+    below calibrate.compare's four decimals), the targeted rows = QB-change weeks."""
     D = ctx["D"]
-    per = {y: d for y, d in C.by_season(D, a, b, m, SEASONS).items() if d.get("n")}
-    sub = P.pooled({y: d for y, d in C.by_season(D, a, b, m & ctx["cells"][BOUND], SEASONS).items() if d.get("n")})
+    L = np.vstack([np.abs(a - D.actual), np.abs(b - D.actual)])
+    per = {}
+    for y in SEASONS:
+        g = gain(ctx, L, m, 0, 1, [y])
+        if g:
+            ma = float(L[0, m & (D.season == y)].mean())
+            per[y] = {"gain": g["gain"], "se": g["se"], "z": g["z"], "pct": g["pct"], "n": int((m & (D.season == y)).sum()),
+                      "mae_a": ma, "mae_b": ma - g["gain"]}
+    sub = gain(ctx, L, m & ctx["cells"][BOUND], 0, 1)
     v = P.verdict(per, subset=sub, sound=QR.SOUND)
     return {k: v.get(k) for k in ("adopt", "path", "reasons", "two_se", "small_win", "watch", "expected_realised",
                                   "realised_factor", "pooled", "wins_or_ties", "subset")}
