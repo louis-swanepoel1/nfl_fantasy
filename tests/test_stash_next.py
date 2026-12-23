@@ -67,6 +67,15 @@ class StashNext(unittest.TestCase):
         self.assertEqual([q["id"] for q in out], ["w1", "r2", "t2"])   # most gain first; t2 beats t1 at TE
         self.assertNotIn("t1", [q["id"] for q in out])
 
+    def test_one_per_spot_alone(self):
+        # Two TEs for the same hole (Kraft's bye) and two WRs over the same starter: one row each spot, the
+        # better one, with no cap to hide a second (review: the 3-row cap masked a broken key).
+        out = stash([row("t1", weeks={15: (True, 4.0, [])}), row("t2", weeks={15: (True, 5.0, [])})])
+        self.assertEqual([q["id"] for q in out], ["t2"])
+        out = waivers.stash_next([row("w1", pos="WR", weeks={15: (True, 3.4, ["Chris Olave"])}),
+                                  row("w2", pos="WR", weeks={15: (True, 4.4, ["Chris Olave"])})], WK, WTS, [], VAL, 17)
+        self.assertEqual([q["id"] for q in out], ["w2"])
+
     def test_certain_absence_reason(self):
         out = stash([row("r1", pos="RB", weeks={15: (True, 3.2, [])})])
         self.assertEqual(out[0]["reason"], "fills in for Hurt, out Week 15")
