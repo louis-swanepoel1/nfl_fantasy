@@ -337,8 +337,11 @@ PPC_PRIOR, PPT_PRIOR = {"RB": 0.6, "WR": 0.7, "TE": 0.6, "QB": 0.6}, {"RB": 1.5,
 # word), and fsg/player.py's own reads of SHRINK_K and PREV_W moved to r4. K's PREV_W touches only the Base K model.
 DERIVED_R4 = True     # owner, 23 Dec 2026 (option card: "Fold into current rebuild"); FIELDS_VERSION 19, reports/share_split_r4_rebuild.md
 R4_VALUES: dict = {
-    "SHRINK_K": {"TE": 2.0},                                # games of position prior in om_shr (today 3)
-    "PREV_W": {"RB": 0.3125, "TE": 0.625},                  # last season's games (today 0.5)
+    # TE's two derived values (SHRINK_K 2, PREV_W 0.625) are NOT served (owner, 23 Dec 2026: "Drop TE's two values"):
+    # level on the Base model, but the served TE number lost 0.06% with them (z -2.4, 1 of 6 seasons; with the share
+    # split -0.04%, z -1.5: under the sound path's bar). reports/share_split_r4_rebuild.md. TE reads today's 3 and 0.5.
+    "SHRINK_K": {},                                         # games of position prior in om_shr (today 3)
+    "PREV_W": {"RB": 0.3125},                               # last season's games (today 0.5)
     "PPC_PPT": {"RB": 0.75},                                # x today's points a carry / a target priors
     "COND_K": {"WR": 0.75},                                 # games of pro-rata share (today 3)
     "COND_CORE": {"WR": 1.25},                              # x today's core-teammate bars (10% targets, 30% carries)

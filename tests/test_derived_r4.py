@@ -16,7 +16,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import blend_model as BM  # noqa: E402
 import own_model as OM  # noqa: E402
 
-DERIVED = {"SHRINK_K": {"TE": 2.0}, "PREV_W": {"RB": 0.3125, "TE": 0.625}, "PPC_PPT": {"RB": 0.75},
+# TE's two derived values (SHRINK_K 2, PREV_W 0.625) were measured and dropped: the served TE number lost with them
+# (owner, 23 Dec 2026: "Drop TE's two values"; reports/share_split_r4_rebuild.md).
+DERIVED = {"SHRINK_K": {}, "PREV_W": {"RB": 0.3125}, "PPC_PPT": {"RB": 0.75},
            "COND_K": {"WR": 0.75}, "COND_CORE": {"WR": 1.25}, "PART_N": {"WR": 12}}
 SCALES = ("PRIOR_PPG", "PPC_PPT", "COND_CORE")
 
@@ -123,10 +125,12 @@ class TheSwitch(unittest.TestCase):
         with mock.patch.object(OM, "DERIVED_R4", LIVE):
             live = _fields()
             self.assertEqual((OM.r4("SHRINK_K", "TE"), OM.r4("PREV_W", "RB"), OM.r4("PREV_W", "TE"), OM.r4("PREV_W", "WR")),
-                             (2.0, 0.3125, 0.625, 0.5))
+                             (3.0, 0.3125, 0.5, 0.5))
         off = _fields()
-        for g in ("te", "rb", "wr2"):
+        for g in ("rb", "wr2"):
             self.assertNotEqual(live[g], off[g], g)
+        self.assertEqual(live["te"], off["te"])              # TE is outside the switch: its fields are today's
+        self.assertFalse(any("TE" in by for by in OM.R4_VALUES.values()))
         src = (ROOT / "scripts" / "fsg" / "player.py").read_text()
         body = src[src.index("def _level_form"):src.index("def ", src.index("def _level_form") + 10)]
         self.assertIn('OM.r4("PREV_W", pos)', body)         # the store's p_lvl_* and p_form_* read the same values
