@@ -3504,6 +3504,12 @@ function renderTrades(T, b) {
   const lead = deadline ? (closed || !T.deadline_note ? `<div class="flag ${near ? "medium" : "info"}" style="margin:0 0 var(--s3)">${esc(head1)}</div>`
     : `<details class="flag ${near ? "medium" : "info"} dl" style="margin:0 0 var(--s3)"><summary>${esc(head1)} · when it locks</summary>${esc(T.deadline_note)}</details>`) : "";
 
+  // Sell when out (owner, 23 Dec 2026: "Yes, under 10%"; trades.sell_block): one line leads the tab,
+  // at most three offers one tap away. Absent (or null) on every other board.
+  const S0 = T.sell && typeof T.sell === "object" && T.sell.line ? T.sell : null;
+  const sell = S0 ? `<details class="flag medium dl" id="trade-sell" style="margin:0 0 var(--s3)"><summary>${esc(S0.line)}</summary>${
+    (S0.offers || []).filter(Boolean).slice(0, 3).map(o => offerCard(o, true)).join("")}</details>` : "";
+
   // A watch list only when config.json names players (trade_targets); no fixed example.
   const tgtRows = targets.map((t, i) => {
     const p = t.player, offers = (t.offers || []).filter(Boolean);
@@ -3546,7 +3552,7 @@ function renderTrades(T, b) {
         ${x.summary ? `<div style="font-size:var(--fs-s)">${esc(x.summary)}</div>` : ""}</div>`).join("") : `<p class="empty">No trades in this league's history.</p>`);
 
   // Get a pick sits right under the search ("Find a trade player" leads the tab).
-  el.innerHTML = lead + `<div id="trade-tools-slot"></div>` + (T.engine ? "" : chartCard) + pickHuntCard(T.pick_hunt) + ideasCard + watch + (T.engine ? chartCard : "") + pastCard;
+  el.innerHTML = sell + lead + `<div id="trade-tools-slot"></div>` + (T.engine ? "" : chartCard) + pickHuntCard(T.pick_hunt) + ideasCard + watch + (T.engine ? chartCard : "") + pastCard;
   const phSel = el.querySelector("#ph-round");
   if (phSel) phSel.onchange = () => {
     pickHunt.round = phSel.value === "" ? null : +phSel.value;

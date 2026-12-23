@@ -1066,6 +1066,27 @@ class Page(unittest.TestCase):
             "text": {"#pick-hunt": ["2027 6th · a keeper needs it", "My RB1 as a 6th-round keeper", "Cheapest:",
                                     "Skattle Ranch", "holds 2", "Spare", "Needs it for C RB", "FAAB", "You give", "You get", "2027 round 6"]}})
 
+    def test_sell_line_board(self):
+        """Sell when out (owner, 23 Dec 2026: "Yes, under 10%"; trades.sell_block): a team under 10% for the
+        playoffs sees one line leading Trades, its offers one tap away; a board without it shows none."""
+        import test_sell_line as TSL
+        import test_trades as TTR
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        b["trades"] = TTR.build(TSL.spare(0.005))
+        sell = b["trades"]["sell"]
+        self.assertTrue(sell and sell["offers"])
+        n = len(sell["offers"])
+        self.render(b, "sell line", {
+            "exact": {"#trades > #trade-sell": 1, "#trades #trade-sell .offer": n,
+                      "#trades > details:first-child#trade-sell": 1},
+            "text": {"#trade-sell summary": [sell["line"]], "#trade-sell": ["With Contender", "You give", "You get"]}})
+        b["trades"] = TTR.build(TSL.spare(0.20))
+        self.assertIsNone(b["trades"]["sell"])
+        self.render(b, "no sell line", {"exact": {"#trade-sell": 0}})
+        b["trades"].pop("sell")
+        self.render(b, "sell key absent", {"exact": {"#trade-sell": 0}})
+
     def test_trade_tools_board(self):
         """Suggested trades, the search box and the analyser (board.trades from a real
         trades.build + trade_tools.tools_block on the synthetic league in test_trade_tools)."""
