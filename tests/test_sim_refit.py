@@ -67,12 +67,17 @@ class PregameOnly(unittest.TestCase):
 
     def test_precedence_ledger_then_own_then_recent(self):
         r0 = next(r for r in self.rows if r["season"] == 2021)
-        led = {(r0["season"], r0["week"], r0["sleeper_id"]): 12.3}
-        hole = next(r for r in self.rows if r["season"] == 2021 and r is not r0)
+        hole = next(r for r in self.rows if r["season"] == 2021 and r["week"] != r0["week"])
         own = dict(self.own)
         del own[SF.row_key(hole)]
+        # the ledger holds every row of r0's week, and one row of another week
+        led = {(r["season"], r["week"], r["sleeper_id"]): 12.3 for r in self.rows
+               if (r["season"], r["week"]) == (r0["season"], r0["week"])}
+        part = next(r for r in self.rows if r["season"] == 2022)
+        led[(part["season"], part["week"], part["sleeper_id"])] = 55.0
         got = SF.pregame_pick(self.rows, own, led)
         self.assertEqual(got[SF.row_key(r0)], [12.3, "ledger"])
+        self.assertEqual(got[SF.row_key(part)][1], "own")       # one source per week: a part-covered week stays ours
         self.assertEqual(got[SF.row_key(hole)][1], "recent")
         self.assertAlmostEqual(got[SF.row_key(hole)][0], 1.0 + 0.9 * hole["recent"], places=2)
         self.assertEqual({v[1] for k, v in got.items() if k.startswith("2020|")}, {"recent"})
@@ -113,6 +118,47 @@ class PregameOnly(unittest.TestCase):
         for b in bc:
             self.assertLess(b["dnp"], 0.12)
         self.assertGreater(min(b["dnp"] for b in bc[1:]), 0.01)
+
+
+class ThinCap(unittest.TestCase):
+    """A handful of rows, or one season's, can't set the chance that an unlisted player sits (sim.fit)."""
+
+    @staticmethod
+    def rows(sure_by_season, sit_every=4, pos="RB", extra=()):
+        out = []
+        for s, n_sure in sure_by_season.items():
+            for k in range(200):
+                sure = k < n_sure
+                played = not (sure and k % sit_every == 0)
+                for proj in (4.0,) + tuple(extra):
+                    out.append({"season": s, "week": 2 + k % 10, "pos": pos, "proj": proj, "p_play": 1.0 if sure else 0.9,
+                                "played": played, "actual": proj if played else 0.0})
+        return out
+
+    def dnps(self, rows):
+        return [b["dnp"] for b in sim.fit(rows, 2026, 2)["marginals"]["RB"]["buckets"]]
+
+    def test_one_season_cannot_set_a_cap(self):
+        self.assertEqual(self.dnps(self.rows({2024: 200})), [0.0])
+        self.assertEqual(self.dnps(self.rows({2024: 200, 2025: sim.SURE_SEASON_ROWS - 1})), [0.0])
+
+    def test_too_few_rows_cannot_set_a_cap(self):
+        n = sim.MIN_SURE_ROWS // 2 - 1
+        self.assertEqual(self.dnps(self.rows({2024: n, 2025: n})), [0.0])
+
+    def test_enough_rows_over_two_seasons_set_it(self):
+        d = self.dnps(self.rows({2024: 100, 2025: 100}))
+        self.assertAlmostEqual(d[0], 0.25, places=2)
+
+    def test_a_thin_level_reads_the_pooled_rate(self):
+        rows = self.rows({2024: 100, 2025: 100})                      # level 3-6: 25% sit, enough rows
+        thin = [dict(r, proj=13.0, p_play=0.9) for r in rows]          # level 12-15: no 99%+ row ...
+        for r in thin[:6]:
+            r.update(p_play=1.0, played=False, actual=0.0)             # ... but six, who all sat
+        b = sim.fit(rows + thin, 2026, 2)["marginals"]["RB"]["buckets"]
+        self.assertEqual(len(b), 2)
+        self.assertLess(b[1]["dnp"], 0.35)                             # not 100%: the pooled rate
+        self.assertGreater(b[1]["dnp"], 0.2)
 
 
 class ReserveList(unittest.TestCase):
@@ -160,6 +206,8 @@ class LiveFiles(unittest.TestCase):
         self.assertIn("lineup_dnp_factor", p)
         self.assertTrue(p["corr"])
         self.assertIsNotNone(sim.player_quantiles("RB", 4.0, 1.0, p))
+        for pos in ("QB", "K"):                               # too few 99%+ rows (one season's): no cap
+            self.assertEqual({b["dnp"] for b in p["marginals"][pos]["buckets"]}, {0.0}, pos)
 
     def test_range_params(self):
         p = sim.load_params(sim.RANGE_PATH)
@@ -167,6 +215,7 @@ class LiveFiles(unittest.TestCase):
         for pos in ("RB", "WR", "TE"):
             m = sim._marginal(pos, p)
             self.assertLess(m.dnp(4.0), 0.15, pos)            # was 0.18-0.24: reserve lists counted as sitters
+        self.assertEqual({b["dnp"] for b in p["marginals"]["QB"]["buckets"]}, {0.0})   # was 50% at 8-12, from 4 rows
         r = sim.published_range("RB", 4.0, 1.0) if hasattr(sim, "published_range") else None
         self.assertTrue(r is None or r)
 

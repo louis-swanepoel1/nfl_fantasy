@@ -135,7 +135,8 @@ def recent_coef(pairs: dict[str, list[tuple]]) -> dict[str, tuple]:
 
 
 def pregame_pick(rows: list[dict], own: dict[str, float], ledger: dict[tuple, float] | None = None) -> dict:
-    """{row key: [projection, source]} by the one precedence: the ledger's frozen pre-kickoff mean, else our own
+    """{row key: [projection, source]} by the one precedence: the ledger's frozen pre-kickoff mean (only for a
+    week it covers in full: one source per week), else our own
     model's walk-forward mean, else a + b x his points a game before the week (K and DEF rows carry none: the
     position's mean of our own numbers). Reads only each row's pre-kickoff
     view (pregame_view), so no post-game field can reach a projection. A week counts only when our own model
@@ -150,6 +151,14 @@ def pregame_pick(rows: list[dict], own: dict[str, float], ledger: dict[tuple, fl
         v = own.get(row_key(r))
         if v is not None and r.get("recent") is not None:
             pairs[r["pos"]].append((r["recent"], v))
+    # One source per week: the ledger's number is the served mean (the Blend's at RB/WR/TE), our own is the Base
+    # model's, and their levels differ, so a week takes the ledger only when it holds every walked row of it.
+    need, have = defaultdict(int), defaultdict(int)
+    for r in view:
+        if own.get(row_key(r)) is not None:
+            need[(r["season"], r["week"])] += 1
+            have[(r["season"], r["week"])] += (r["season"], r["week"], str(r.get("sleeper_id"))) in ledger
+    led_weeks = {k for k, n in need.items() if have[k] == n}
     coef = recent_coef(pairs)
     level = defaultdict(list)                # a position whose rows carry no points a game at all (K, DEF):
     for r in view:                           # its level, the mean of our own numbers (a = mean, b = 0)
@@ -163,7 +172,7 @@ def pregame_pick(rows: list[dict], own: dict[str, float], ledger: dict[tuple, fl
         if not in_walk and not (first is not None and r["season"] < first):
             continue
         lv = ledger.get((r["season"], r["week"], str(r.get("sleeper_id"))))
-        if lv is not None:
+        if lv is not None and (r["season"], r["week"]) in led_weeks:
             out[k] = [round(float(lv), 3), "ledger"]
         elif own.get(k) is not None:
             out[k] = [round(float(own[k]), 3), "own"]
