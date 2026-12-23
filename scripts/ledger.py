@@ -252,7 +252,9 @@ def update_derive(rec: dict, wide: dict) -> None:
     """The wide doc's derivation tables (ledger_wide "derive"; reports/derivation_protocol.md section 6) under
     "derive": {"faab": [[build, {roster id: FAAB left}], ...], "teams": {roster id: [[build, board tables], ...]},
     "claims": [[build, the owner's plan's claims], ...]}, a copy kept only when it differs from the last one kept;
-    "results": {player id: the waiver runs on him} as the latest build read them. Ledger only; never published."""
+    "results": {player id: the waiver runs on him} as the latest build read them; round 2's league tables
+    (DERIVE_CHANGES) the same way, block gains and trending adds per player (DERIVE_KEYED), and "points" {player
+    id: Sleeper's final points} for the players _derive_refs names. Ledger only; never published."""
     d = wide.get("derive") or {}
     if not d:
         return
@@ -267,6 +269,49 @@ def update_derive(rec: dict, wide: dict) -> None:
         _put_change(book.setdefault("claims", []), at, d["claims"])
     for pid, runs in sorted((d.get("results") or {}).items()):
         book.setdefault("results", {})[str(pid)] = runs     # read whole from Sleeper's transactions each build
+    # Round 2 (reports/redo_r6_sweep.md section 9): league tables, a copy kept only when it changes
+    for k in DERIVE_CHANGES:
+        if d.get(k):
+            _put_change(book.setdefault(k, []), at, d[k])
+    # Block gains and trending adds move a little every build: kept per player, on change only
+    for k in DERIVE_KEYED:
+        if d.get(k) or book.get(k):
+            _put_keyed(book.setdefault(k, {}), at, d.get(k) or {})
+    # Realised points: only for players a reshape, a no-cover starter or a drop on any board names
+    refs = _derive_refs(book)
+    for pid, pts in sorted((d.get("points") or {}).items()):
+        if str(pid) in refs:
+            book.setdefault("points", {})[str(pid)] = pts
+
+
+# The league tables logged on change (ledger_wide "derive", round 2): this week's opponents, Sleeper's starters, the
+# league's adds, the drop floor, the good stashes' usage check
+DERIVE_CHANGES = ("opp", "starters", "adds", "floor", "stash")
+# ... and those kept per player, {player id: [[build, value], ...]}, a copy only when his value changes (None once
+# when he leaves the table): block gains of every board's drops ({roster id: gain}, 1 decimal) and trending adds of
+# shown free agents (1 significant figure), so a week's growth stays modest (tests/test_ledger_wide.py)
+DERIVE_KEYED = ("gains", "trend")
+
+
+def _put_keyed(book: dict, at, table: dict) -> None:
+    for k in sorted(set(table) | set(book)):
+        v, seen = table.get(k), book.get(k)
+        if v is None and (not seen or seen[-1][1] is None):
+            continue
+        _put_change(book.setdefault(str(k), []), at, v)
+
+
+def _derive_refs(book: dict) -> set[str]:
+    """Every player id the book's reshapes, no-cover starters and drops name (whose realised points are kept)."""
+    out = set()
+    for copies in (book.get("teams") or {}).values():
+        for _, tab in copies:
+            for rnd in (tab or {}).get("reshape") or []:
+                for row in rnd:
+                    out.update(str(x) for x in list(row[0]) + list(row[1]))
+            out.update(str(x) for x in (tab or {}).get("no_cover") or [])
+            out.update(str(x) for x in (tab or {}).get("drops") or [])
+    return out
 
 
 def _freeze_league(rec: dict, now: datetime) -> None:

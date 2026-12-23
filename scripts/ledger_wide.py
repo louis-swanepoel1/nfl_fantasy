@@ -39,6 +39,14 @@ owner's plan makes (player, bid, the bid ladder's class, the market's quantile m
 the likely winning bid), and `results`, from Sleeper's transactions, every waiver run since last week on a player a
 plan claimed (this build's, or this or last week's ledger): [run hour, the owner's result (won, lost, or None when he
 didn't bid), his bid, the winning bid, the best losing bid, the winner's roster id, losing bids].
+Round 2 (reports/redo_r6_sweep.md section 9), for the constants a replay can't settle: per board `drops` (its drop
+candidates and plan drops, QBs too), `reshape` (model._plan_week's switches weighed: ids in, ids out, slot-worth gain,
+kept) and `no_cover` (starters in doubt with no bench cover); league-wide `opp` (this week's opponents), `gains`
+(each drop's gain to every other team's best lineup: block FULL_GAIN at QB and in the opponent cell), `adds` (every
+waiver claim and free add since last week: who added a drop, a cover, a trending free agent, and at which run),
+`starters` (Sleeper's), `points` (final points, kept by the ledger only for players a reshape, cover or drop names),
+`floor` (waivers.floor_table: REPL_RANK), `trend` (trending adds of each shown free agent: HOT_ADDS) and `stash`
+(each good stash's lead and who led the usage in the team's last game: USAGE_RATIO, USAGE_MARGIN).
 """
 from __future__ import annotations
 
@@ -139,6 +147,11 @@ def ros_weeks(p: dict) -> dict | None:
         return None
 
 
+def LU_slots(league: dict | None) -> list:
+    import lineup as LU
+    return LU.starting_slots((league or {}).get("roster_positions") or [])
+
+
 def _first_key(key, *dicts):
     return next((d[key] for d in dicts if isinstance(d, dict) and d.get(key) is not None), None)
 
@@ -200,16 +213,169 @@ def claim_results(transactions, pids, owner_rid, since_leg: int) -> dict[str, li
     return out
 
 
+def reshape_table(board: dict) -> list | None:
+    """The lineup reshapes the board's planner weighed (model._plan_week's log): per round, [ids in, ids out,
+    slot-worth gain, kept 0/1]."""
+    return ((board or {}).get("derive_log") or {}).get("reshapes") or None
+
+
+def no_cover_table(board: dict) -> list | None:
+    """Starters in doubt the board's rule-5 plan found no bench cover for (late_swap no_cover), by id."""
+    return sorted({str(e["player_id"]) for e in (board or {}).get("late_swap") or []
+                   if isinstance(e, dict) and e.get("no_cover") and e.get("player_id") is not None}) or None
+
+
+def board_drops(board: dict) -> list | None:
+    """The players a board offers as drops (QBs too): its drop candidates and every plan step's drop."""
+    wv = (board or {}).get("waivers") or {}
+    ids = {str(d["player_id"]) for d in wv.get("drop_candidates") or [] if isinstance(d, dict) and d.get("player_id")}
+    for st in (wv.get("plan") or {}).get("steps") or []:
+        d = st.get("drop") or {}
+        if d.get("id") or d.get("player_id"):
+            ids.add(str(d.get("id") or d.get("player_id")))
+    return sorted(ids) or None
+
+
 def board_derive(board: dict) -> dict:
     """One board's derivation tables (each part fails softly to absent)."""
     out = {}
-    for key, fn in (("kdef", kdef_table), ("p_start", p_start_table), ("stakes", stake_table)):
+    for key, fn in (("kdef", kdef_table), ("p_start", p_start_table), ("stakes", stake_table),
+                    ("reshape", reshape_table), ("no_cover", no_cover_table), ("drops", board_drops)):
         try:
             v = fn(board)
         except Exception:  # noqa: BLE001  (the ledger never fails the build)
             v = None
         if v:
             out[key] = v
+    return out
+
+
+def opponents(matchups) -> dict[str, int]:
+    """{roster id: this week's opponent's roster id} from Sleeper's matchups (same matchup_id)."""
+    by = {}
+    for m in matchups or []:
+        if m.get("matchup_id") is not None and m.get("roster_id") is not None:
+            by.setdefault(m["matchup_id"], []).append(m["roster_id"])
+    out = {}
+    for ids in by.values():
+        if len(ids) == 2:
+            out[str(ids[0])], out[str(ids[1])] = ids[1], ids[0]
+    return dict(sorted(out.items()))
+
+
+def starters_by_roster(matchups) -> dict[str, list]:
+    """{roster id: Sleeper's starters this week} (empty spots dropped)."""
+    return {str(m["roster_id"]): [str(x) for x in m.get("starters") or [] if x and str(x) != "0"]
+            for m in sorted(matchups or [], key=lambda m: m.get("roster_id") or 0) if m.get("roster_id") is not None}
+
+
+def league_adds(transactions, since_leg: int) -> list[list]:
+    """Every add since leg since_leg (waiver claims won or lost, free adds): [player id, roster id, type, status,
+    hour UTC, bid, leg], in time order: who added a dropped player, a cover, a trending free agent, and when."""
+    out = []
+    for t in transactions or []:
+        if t.get("type") not in ("waiver", "free_agent") or t.get("status") not in ("complete", "failed"):
+            continue
+        if (t.get("leg") or 0) < since_leg:
+            continue
+        ms = t.get("status_updated") or t.get("created") or 0
+        hour = _iso(datetime.fromtimestamp(ms / 1000, timezone.utc).replace(minute=0, second=0, microsecond=0))
+        bid = (t.get("settings") or {}).get("waiver_bid")
+        rid = (t.get("roster_ids") or [None])[0]
+        for pid, add_rid in sorted((t.get("adds") or {}).items()):
+            out.append([str(pid), add_rid if add_rid is not None else rid, t["type"], t["status"], hour, bid,
+                        t.get("leg")])
+    out.sort(key=lambda x: (x[4], x[0], str(x[1]), x[3]))
+    return out
+
+
+def final_points(matchups, games: dict, team_of, now: datetime) -> dict[str, float]:
+    """{player id: Sleeper's points} for rostered players whose game is final (kickoff + gameclock.GAME_LENGTH):
+    the realised side of a reshape, a cover or a drop. team_of(pid) -> his nflverse team."""
+    from gameclock import game_over
+    out = {}
+    for m in matchups or []:
+        for pid, pts in (m.get("players_points") or {}).items():
+            g = games.get(team_of(str(pid)))
+            ko = _ts((g or {}).get("kickoff"))
+            if pts is not None and ko and game_over(ko, now):
+                out[str(pid)] = round(float(pts), 2)
+    return dict(sorted(out.items()))
+
+
+def trend_bucket(n) -> int:
+    """Sleeper's trending adds to 1 significant figure (812 -> 800, 104_317 -> 100_000; under 10 exact): a log
+    scale, 9 steps a decade, enough against bid_value.HOT_ADDS; the ledger keeps a copy only when it changes, and
+    the raw count creeps up between builds."""
+    n = int(n)
+    if n < 10:
+        return n
+    k = 10 ** (len(str(n)) - 1)
+    return n // k * k
+
+
+def block_gains(pids, rosters, values: dict, pos_of, slots) -> dict[str, dict]:
+    """{player id: {roster id: his gain to that team's best lineup this week}} for every team that doesn't hold
+    him, nonzero at 1 decimal only: block_value's gain (our this-week value x chance of playing, QB/RB/WR/TE, their reserve
+    and taxi left out), for every board's drops, so FULL_GAIN can be derived at QB and in the opponent cell."""
+    import block_value as BV
+    import lineup as LU
+
+    def val(pid):
+        m = values.get(pid) or {}
+        if m.get("healthy") is None and m.get("value") is None:
+            return None
+        v = m["value"] if m.get("value") is not None else m["healthy"] * (m.get("p_play") or 1.0)
+        return float(v or 0.0)
+    teams = []
+    for r in sorted(rosters or [], key=lambda r: r.get("roster_id") or 0):
+        gone = {str(x) for x in (r.get("reserve") or []) + (r.get("taxi") or [])}
+        ps = [str(x) for x in r.get("players") or [] if str(x) not in gone]
+        row = [(pos_of(p), v) for p in ps if pos_of(p) in BV.BLOCK_POS and (v := val(p)) is not None]
+        base = LU.best_total(slots, [p for p, _ in row], [v for _, v in row])
+        teams.append((r.get("roster_id"), set(ps), row, base))
+    out = {}
+    for pid in sorted({str(p) for p in pids}):
+        pos, v = pos_of(pid), val(pid)
+        if pos not in BV.BLOCK_POS or not v or v <= 0:
+            continue
+        for rid, held, row, base in teams:
+            if pid in held:
+                continue
+            g = round(LU.best_total(slots, [p for p, _ in row] + [pos], [x for _, x in row] + [v]) - base, 1)
+            if g > 0:
+                out.setdefault(pid, {})[str(rid)] = g
+    return out
+
+
+def stash_usage_log(rows, cur, sps: dict, week: int) -> dict[str, list]:
+    """{stash id: [lead id, the team's last played week, the lead played it 0/1, who led the position's usage in
+    it (RB carries + targets, WR/TE targets; Sleeper id, else gsis)]} for the good stashes named: the backup
+    rule's check when the lead sits (good_stash.USAGE_RATIO, USAGE_MARGIN)."""
+    from sources import nflverse_team
+    out = {}
+    for r in rows or []:
+        team, pos, lead = r.get("team"), r.get("pos"), str(r.get("behind_id") or "")
+        weeks = [w for w in range(week - 1, 0, -1) if cur.by_team_week.get((team, w))]
+        if not weeks or not lead:
+            continue
+        w = weeks[0]
+        ids = {}
+        for pid, sp in sps.items():
+            if nflverse_team(sp.get("team")) == team and sp.get("position") == pos:
+                g = cur.gsis_for(sp)
+                if g:
+                    ids[g] = str(pid)
+        use = []
+        for x in cur.by_team_week.get((team, w)) or []:
+            if ids.get(x.get("player_id")) is None and x.get("position") not in (pos, None):
+                continue
+            u = float(x.get("targets") or 0) + (float(x.get("carries") or 0) if pos == "RB" else 0.0)
+            use.append((u, ids.get(x.get("player_id")) or str(x.get("player_id")), x.get("player_id")))
+        use.sort(key=lambda t: (-t[0], t[1]))
+        lead_g = next((g for g, p in ids.items() if p == lead), None)
+        played = int(any(t[2] == lead_g for t in use)) if lead_g else None
+        out[str(r["id"])] = [lead, w, played, use[0][1] if use and use[0][0] > 0 else None]
     return out
 
 
@@ -380,6 +546,32 @@ class Collector:
                                                                                 healthy=healthy)
         self._adjust = lambda m: model.adjustments(m["factors"], m["healthy"], m)
         self._by_name = None
+        self.drops: set[str] = set()               # every board's drops (block gains, "derive")
+        self.league: dict = {}                     # round 2's league-wide tables ("derive", below)
+        try:      # round 2 (reports/redo_r6_sweep.md section 9): opponents, starters, adds, realised points, the
+            # floor, trending adds and the good stashes' usage check; each part fails softly to absent
+            mus = list(getattr(inp, "matchups", None) or [])
+            self._rosters = list(inp.rosters or (inp.waiver or {}).get("rosters") or [])
+            self._slots = LU_slots(inp.league)
+            parts = {
+                "opp": lambda: opponents(mus),
+                "starters": lambda: starters_by_roster(mus),
+                "adds": lambda: league_adds((inp.waiver or {}).get("transactions"), (self.week or 1) - 1),
+                "points": lambda: final_points(mus, self.games, self._team_of, self.now),
+                "floor": lambda: ((board.get("waivers") or {}).get("derive_floor") or None),
+                "stash": lambda: stash_usage_log((board.get("waivers") or {}).get("good_stashes"), ctx.cur,
+                                                 self.sps, self.week),
+            }
+            for k, fn in parts.items():
+                try:
+                    v = fn()
+                except Exception:  # noqa: BLE001  (the ledger never fails the build)
+                    v = None
+                if v:
+                    self.league[k] = v
+            self._trending = dict((getattr(inp, "signals", None) or {}).get("trending") or {})
+        except Exception:  # noqa: BLE001
+            self._trending = {}
         self.claims, self.results = [], {}
         try:      # the owner's plan's claims and, from Sleeper's transactions, how each run on them went
             self.claims = plan_claims(board)
@@ -414,6 +606,7 @@ class Collector:
             d = board_derive(board)
             if d:
                 self.derive_teams[str(rid)] = d
+                self.drops.update(d.get("drops") or [])
         for p in board.get("players") or []:
             pid = str(p.get("id"))
             self._row(pid)
@@ -460,11 +653,30 @@ class Collector:
         out = {"season": self.season, "week": self.week, "generated_at": self.generated_at,
                "owner_roster_id": self.owner_rid, "rows": rows,
                "shown": {pid: w for pid, w in self.shown.items() if pid in self.rows}}
-        if self.faab or self.derive_teams or self.claims or self.results:
+        league = dict(self.league)
+        try:
+            g = block_gains(self.drops, getattr(self, "_rosters", []), self.values, self._pos_of, self._slots)
+            if g:
+                league["gains"] = g
+        except Exception:  # noqa: BLE001  (the ledger never fails the build)
+            pass
+        trend = {pid: trend_bucket(n) for pid in sorted(self.shown)
+                 if (n := (getattr(self, "_trending", {}) or {}).get(pid))}
+        if trend:
+            league["trend"] = trend
+        if self.faab or self.derive_teams or self.claims or self.results or league:
             out["derive"] = {"faab": dict(sorted(self.faab.items())), "stake_keys": list(STAKE_KEYS),
                              "teams": dict(sorted(self.derive_teams.items())), "claims": self.claims,
-                             "results": self.results}
+                             "results": self.results, **league}
         return out
+
+    def _pos_of(self, pid: str):
+        sp = self.sps.get(pid) or {}
+        return sp.get("position") or ("DEF" if str(pid).isalpha() else None)
+
+    def _team_of(self, pid: str):
+        sp = self.sps.get(pid) or {}
+        return self._nflverse_team(sp.get("team") or (pid if str(pid).isalpha() else None))
 
     def write(self, path: Path) -> None:
         doc = self.doc()

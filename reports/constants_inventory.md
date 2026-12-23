@@ -57,12 +57,12 @@ alone the line lean (Stage 3) leads.
 | 15 | **K and DEF model priors** `K_SEASONS` 3, `K_DECAY` 0.7, `K_SKILL_K` 20, `K_LONG_PRIOR`, `K_TEAM_GAMES` 16, `K_TEAM_PRIOR` 8, `K_BUCKET_D`, `NQ_VET_STARTS` 16; `def_absences` `K_SHRINK`, `CLIP` (0.75, 1.25), `P_OFF_DEFAULT` 0.85, `DEF_GAMES` 8; `kdef.RECENT_WEEKS` 3 | `own_model.py:1360, 1454-1460`; `def_absences.py:53-63, 396, 591`; `kdef.py:65` | K and DEF numbers, so streams | Medium | MAE | Yes | M | 3.0 |
 | 16 | **Season weights in the side fits** `SEASON_SHARE` [0.50, 0.20, 0.12, 0.08, 0.05, 0.03, 0.02] | `model.py:42`, `sim.py:62`, `keepers.py:48`, `def_absences.py:55` | How much each past season counts where the ramp isn't used | Medium | MAE or calibration of each fit | Yes | M | 3.0 |
 | 17 | **Triggered-recency gates** `TRIG_JUMP` 1.25, `TRIG_RATIO` (0.5, 2.0), `TRIG_MIN_SEASON` 4, `TRIG_MIN_WINDOW` 3, `TRIG_MIN_XFP` 1.0 (the weight itself is measured) | `blend_model.py:943-947` | Who counts as triggered and how far the ratio can go | Low: the layer is level at 0.10 | MAE on triggered rows | Yes, no refit | S | 3.0 |
-| 18 | **Claim-risk guess and stakes floors** 0.25 / 0.6 ("a cautious guess"), `HOT_ADDS` 100,000, `MIN_HELP` 0.005, `LATER_ROS_MIN` 0.05, the 3-point swing | `stakes.py:43, 287, 338, 381`; `bid_value.py:74` | Claim now or wait; "No moves needed this week" | Medium | Calibration of "taken before the run"; pick-right | Partly: league transactions; trending adds only since the ledger | S | 3.0 |
-| 19 | **Good-stash cuts** `INHERIT` 0.7 (judgment, fallback), `USAGE_RATIO` 2.0, `USAGE_MARGIN` 6 | `good_stash.py:39-41` | A backup's number if the lead sits; who the backup is | Low: display only | MAE of the if-sits number; backup named right | Yes: `research_stash_if_sits.py` | S | 3.0 |
+| 18 | **Claim-risk guess and stakes floors** 0.25 / 0.6 ("a cautious guess") (**0.25 derived 23 Dec, R6: 0.26**, 605 of 2,341 candidates claimed, 0.24 to 0.28: the same; the 0.6 branch needs trending adds logged), `HOT_ADDS` 100,000, `MIN_HELP` 0.005, `LATER_ROS_MIN` 0.05, the 3-point swing | `stakes.py:43, 287, 338, 381`; `bid_value.py:74` | Claim now or wait; "No moves needed this week" | Medium | Calibration of "taken before the run"; pick-right | Partly: league transactions; trending adds only since the ledger | S | 3.0 |
+| 19 | **Good-stash cuts** `INHERIT` 0.7 (judgment, fallback) (**derived 23 Dec, R6: RB 0.99, WR 0.64, TE 0.33**, level on error, every cell thin; wired off: `derived_r6` `INHERIT`), `USAGE_RATIO` 2.0, `USAGE_MARGIN` 6 | `good_stash.py:39-41` | A backup's number if the lead sits; who the backup is | Low: display only | MAE of the if-sits number; backup named right | Yes: `research_stash_if_sits.py` | S | 3.0 |
 | 20 | **Delivery prior and states** `PRIOR` 3000, `STARTER_SNAP`, `RETURN_GAMES` 3, `MIN_LEVEL` 3.0, `MIN_P_PLAY` 0.5 (the table is fitted) | `delivery.py:35-39` | How later weeks are discounted by state | Low to medium | Points delivered ÷ published | Yes: `research_delivery.py` | S | 3.0 |
 | 21 | **Range and sim settings** `MIN_BUCKET` 60, `CORR_SHRINK_N` 100, `PROJ_FLOOR` 1.0, `EXPECTED_P` 0.9, `FA_POOL_PER_POS` 4, `MAX_UNPROJECTED` 2, `SETTLED` 0.995, `N_SIMS` 300 | `sim.py:59-63, 82, 378`; `league_sim.py:667`; `bid_value.py:64` | Card ranges and win odds | Low to medium | Calibration (coverage of p10–p90, Brier) | Yes: `sim_fit.py`, `research_ranges.py` | S | 3.0 |
 | 22 | **QB later weeks and the neutral game** `QB_WEEK_CLIP` (0.75, 1.30), `NEUTRAL_IMPLIED` 22, `NEUTRAL_TOTAL` 44, weather default 8 mph / 55°F | `model.py:920`; `later_weeks.py:35-36`; `game_wx.py:46` | A QB's later weeks; what "an average game" is | Low | MAE; the league's mean total is a fact check | Yes | S | 3.0 |
-| 23 | **Replacement level and waiver shape** `REPL_RANK` 4, `RISING` 1.15, `STASH_MIN_PLAYOFF` 0.3, `STREAM_CHAIN` 3, `NEIGHBOURS` 12 | `waivers.py:32-33, 999, 1006, 1857` | The floor under every drop cost; "future" sign; injured stashes | Medium to high for `REPL_RANK` | What the k-th best free agent scored and whether he was still free a week on | Partly: league rosters 2023–26 with our numbers | M | 2.5 |
+| 23 | **Replacement level and waiver shape** `REPL_RANK` 4 (**derived 23 Dec, R6: 1** at RB/WR/TE, z +5.9, 2026 +5.0; K/DEF 1 on a later-registered run; QB not replayed; wired off: `derived_r6` `REPL_RANK`, `REPL_RANK_KDEF`; `reports/redo_r6_sweep.md`), `RISING` 1.15, `STASH_MIN_PLAYOFF` 0.3, `STREAM_CHAIN` 3, `NEIGHBOURS` 12 | `waivers.py:32-33, 999, 1006, 1857` | The floor under every drop cost; "future" sign; injured stashes | Medium to high for `REPL_RANK` | What the k-th best free agent scored and whether he was still free a week on | Partly: league rosters 2023–26 with our numbers | M | 2.5 |
 | 24 | **Availability cuts** `IN_DOUBT_P` 0.95, `SLIGHT_MISS` 0.10, `SUB_SOUND_P` 0.5, `OUT_NOW_P` 0.5, `coming.P_BACK_AVAILABLE` 0.5, `SURE_OUT` 0.005 | `status.py:115-122`; `coming.py:51-52` | Asterisk, auto-sub cards, who counts as out for a teammate's role | Medium (`OUT_NOW_P` reaches model inputs) | Expected lineup points; calibration; MAE for `OUT_NOW_P` | Yes: reports 2020+, walk-forward chances | M | 2.0 |
 | 25 | **Key-role cuts** `KEY_SHARE` 20% / 40%, `MATE_SHARE` 15% / 30%, `SHARE_STEP`, `SNAP_STEP` 0.15, `TREND_MIN` 1000, `own_model.TREND`, `returns.LEAD`/`INFLATED`/`WINDOW` 4, `KAL_RATIOS`, `KAL_SEASON`, `OBS_VAR` | `spikes.py:46-49, 75`; `go_for_it.py:70, 80`; `blend_model.py:948`; `own_model.py:889-892`; `returns.py:60-63` | Who is a key teammate: the in-doubt mix, triggers, gambles, stashes | Medium: one cut, many readers | MAE on targeted rows; hit rate of the gambles | Yes | M | 2.0 |
 | 26 | **Blend in-fit choices** `VET_YEARS` 6, `RAIN_X_MM` 1.0, light penalty 0.01 (λ/100), tree `learning_rate` 0.03, `STACK_ROWS` 6000, `STACK_MIN` 300, `SHIFT_MIN` 300, `W15_MPH` 15 | `blend_model.py:70, 114-117, 191`; `train_blend.py:76-78, 459`; `own_model.py:132` | Event and long-view inputs of the median-regression member | Low to medium (each adopted at a level effect) | MAE | Yes, each needs a refit | M | 2.0 |
@@ -71,8 +71,8 @@ alone the line lean (Stage 3) leads.
 | 29 | **Go for it shape** `MIN_LEFT` 3, `WORKLOAD_SNAP`, `HEIR_SHARE` 0.40, flex split | `go_for_it.py:57, 70-79` | Who is flagged and how an outcome is graded | Low to medium | Hit rate (held the job, season-long starter) | Yes: `research_faab_breakouts.md` rows | M | 1.5 |
 | 30 | **Trade fairness** `TOL_MIN` 3, `TOL_PCT` 0.05, `CHART_MIN` 5, `CHART_PCT` 0.25, `EVEN_MIN` 3, `EVEN_PCT` 0.15, `SIZE_PENALTY` 0.5, `DEFAULT_DELTA` 0.25, `PICK_FAIR` 0.95, `BOOST` 10, `ACCEPT_MIN` 1, `COUNTER_MIN` 8, `COUNTER_PCT` 0.25, `FAAB_MAX_ASK` 100, tags 3.0 | `trades.py:65-76, 903, 1387`; `trade_tools.py:39-50` | Which offers are "fair" and shown | Medium | Whether real trades were accepted; value kept after | Hardly: a few dozen league trades | M | 1.0 |
 | 31 | **Display gates** `TONE_PCT` 3, `VAC_MIN_SHARE` 0.10, `RET_SHARE_MIN` 0.20, `RET_GAMES_MIN` 2, caller `MAX_GAMES` 5, `REGULAR_SHARE` 0.10, `SLOT_SAID_MIN` 0.05, biggest miss 3+ points, list lengths (`spikes.MAX_ROWS` 6, `KEY_PER_MATE` 3, `GAMBLE_MAX` 8, `STASH_MAX` 5, `TARGET_ROWS` 10) | `display.py:65`; `matrix.py:388`; `ret_note.py:20-21`; `caller_changes.py:44-46`; `model.py:3218` | What is shown, never a number | Low | None measurable: taste, so the owner's call | n/a | S | 1.0 |
-| 32 | **Block moves** `FULL_GAIN` 2.0 (judgment), `H2H_SHARE_MEDIAN` 0.5 (judgment), `MIN_NET` 0.5 | `block_value.py:34-37` | The cost of handing a drop to this week's opponent | Low | Bid outcomes | No: 12 events in 1,198 drops | S | 1.0 |
-| 33 | **Game clock** `GAME_LENGTH` 4 h | `gameclock.py:22` | When a game is final | Low | Share of games over by then (a fact check) | Yes: play-by-play | S | 1.0 |
+| 32 | **Block moves** `FULL_GAIN` 2.0 (judgment) (**derived 23 Dec, R6: 112**, interval 80 to 160: a dropped player is added by a given team 3–8% of the time at any gain; replayable after all on 389 drops, skill players only; wired off: `derived_r6` `FULL_GAIN`; it nearly ends block rows, so the owner decides), `H2H_SHARE_MEDIAN` 0.5 (judgment), `MIN_NET` 0.5 | `block_value.py:34-37` | The cost of handing a drop to this week's opponent | Low | Bid outcomes | No: 12 events in 1,198 drops | S | 1.0 |
+| 33 | **Game clock** `GAME_LENGTH` 4 h (**derived 23 Dec, R6: 4 h**: 99.65% of 570 games over by then, interval 3.75 to 4.75; MEASURED, stands as the derived value) | `gameclock.py:22` | When a game is final | Low | Share of games over by then (a fact check) | Yes: play-by-play | S | 1.0 |
 
 ### Stage 2 in detail: a fitted WR starter weight
 **Done, 22 Dec 2026 (`reports/stage2_wr_starter_weight.md`): the derived value is 1.** Objective by the owner's card: top 36 with all WRs as the guard. Nested result top 36 −0.02% (z −0.9), all WRs −0.02% (z −1.3): no path; the choice on 2021–25 is a = 0. Switch off, nothing pushed. The continuous form was not run.
@@ -253,6 +253,59 @@ its earlier seasons chose).
 - Found beside it, still CHOSEN: the efficiency priors' weights (20 carries, 15 targets), `om_ret`'s one game of
   prior, `level_fields`' literals, the Kalman opportunity prior; `FORM_HL` is a Blend question.
 - The 75/25 target-share split was not touched (its own stage, owner: "Re-derive it").
+
+## Redo R6 sweep (23 Dec 2026): what no redo job re-derived, and Stage 1b additions
+
+`reports/redo_r6_sweep.md`. The redo jobs R1–R5 and the add-bar, share-split, ladder-react, keeper-bias,
+carryover-games and keeper-cut-recheck reports re-derived Stages 2–11 and 13 (in part). R6 took the rest.
+
+**Derived in R6** (switch `scripts/derived_r6.py`, `ON` empty): `REPL_RANK` 4 → 1 (RB/WR/TE; K/DEF under
+`REPL_RANK_KDEF`), `block_value.FULL_GAIN` 2.0 → 112, `model.SLOT_SWITCH_MIN` 0.5 → 0 (stand-in on projected gaps),
+`good_stash.INHERIT` 0.7 → RB 0.99 / WR 0.64 / TE 0.33, `gameclock.GAME_LENGTH` 4 h → 4 h, the no-history claim
+risk 0.25 → 0.26 (the same).
+
+**Still CHOSEN or judgment, not re-derived by any job** (ranked in the report's §8):
+
+| Rows | Constants | Why not yet | Next |
+|---|---|---|---|
+| 24 | `IN_DOUBT_P`, `SUB_SOUND_P`, `SLIGHT_MISS`, `OUT_NOW_P`, `P_BACK_AVAILABLE`, `SURE_OUT` | Needs a chance-of-playing frame with league lineups | One job, M |
+| MEASURED (thin) | `NEXT_WEIGHT` 0.5 | Next-week and neutral rows are not on disk | One job, M |
+| 25 | `KEY_SHARE`, `MATE_SHARE`, `SHARE_STEP`, `SNAP_STEP`, `TREND_MIN`, `returns.LEAD`/`INFLATED`, `KAL_*` | Needs raw shares in the frame; changes Blend trigger rows | One job, M |
+| 8 (part), 23 (part) | `STASH_MIN_ADD`, `STASH_SUGGEST_ADD`, contender 25%, `ROOKIE_COMP_PICK`, `UNDRAFTED_PICK`, `MARKET_BOUNDS`, `MARKET_MIN_TRADES`, `STASH_MIN_PLAYOFF`, `RISING`, `STREAM_CHAIN`, `NEIGHBOURS` | 3 keeper seasons; bars with no cost side | S; owner's call for the last three |
+| 12, 14, 15, 16 | QB priors, calibration bins, K and DEF priors, `SEASON_SHARE` | Base fit code: an R4-style job each | L, M, M, M |
+| 17 | Triggered-recency gates | Moot: R1 derived the weight at about 0 pooled | Only if the weight is kept |
+| 19 (part) | `USAGE_RATIO`, `USAGE_MARGIN` | Needs dated depth charts when a lead sat | Logging |
+| 20, 21, 22, 28 | Delivery prior and states, range and sim settings, QB later weeks and the neutral game, rule 3 noise | Replayable, low impact | S each |
+| 26, 6 (part) | Blend in-fit choices, `HI_LINE_MIN_ROWS`, `LEVEL_SHIFT_BAND_MIN` | Each needs a refit and a `blend-train` rebuild | Batch with a rebuild |
+| 27 | Blend guards | Partly replayable | Log every guard value each build |
+| 29 | `MIN_LEFT`, `WORKLOAD_SNAP`, `HEIR_SHARE` | Replayable on the breakout rows | S |
+| 5 (part), MEASURED (thin) | `PIVOT_SHARE_CAP` 0.4, `CONTEST_FALLBACK` 0.25 | Judgment bars with no measurable cost side | Owner's call |
+| 18 (part) | `HOT_ADDS`, the 0.6 branch, `MIN_HELP`, `LATER_ROS_MIN`, the 3-point swing | Trending adds logged only since the ledger | Logging |
+| MEASURED (thin) | `FA_COVER_SHARE` 0.32 | 16 of 50 (0.21 to 0.46) | Logging |
+| 30, 31, 32 (part) | Trade fairness, display gates, `H2H_SHARE_MEDIAN`, `MIN_NET` | A few dozen trades; taste | Logging; owner's call |
+
+**Stage 1b additions** (module-level numbers the Stage 1 scan left out; 296 names scanned, these drive a number or
+a decision; the rest are seasons, cache ages, build caps and list lengths):
+
+| Constant(s) and value | Where | Controls | Class |
+|---|---|---|---|
+| `K_ATT` 300, `K_GAMES` 6, `K_DEF` 400, `DEF_EXP` 0.5, `TD_IMPLIED_EXP` 1.0, `PRIOR_DB` 60, `SEASON_WEIGHT` (1, 0.5, 0.25), `CAL_SEASONS` 3, `QB_GAMES` 16 | `qb_proj.py` | A QB's projected stat line | CHOSEN |
+| `K_RUN_GAMES` 4, `K_SCR_DB` 150, `K_YPC` 20, `K_GL_SHARE` 6, `K_TEAM_GL` 6, `K_40` 60 | `qb_rush.py` | A QB's projected rushing | CHOSEN |
+| `SEASON_DECAY` 0.3, `OPP_SHRINK` 400, `PPT_EFFECT` 0.63, `TEAM_TGT_SLOPE` 14, `MIN_DB` 5 | `qb_quality.py` | The expected starter's quality (a Blend input) | CHOSEN (`COMBO` tables fitted) |
+| `K_CELL` 10, `K_STATUS` 20, `BLOWOUT` 10 | `qb_avail.py` | Who starts at QB and his chance | CHOSEN |
+| `MIN_DROPBACKS` 10, `PREV_SEASON_WEIGHT` 0.5, `RECENT_TEAM_GAMES` 4, `FORM_GAMES` 3, `FORM_BASE` 10, `FORM_SHRINK_DB` 100, `FORM_SHRINK_GAMES` 3 | `qb_context.py` | QB volume and catch rate behind every receiver | CHOSEN (joins Stage 12) |
+| `HFA` 2.0, `SIGMA` 13, `LAMBDA` 1.5, `PRIOR_KEEP` 0.7, `MARGIN_CAP` 21, `TAU_EARLY` 4 | `team_state.py` | Eliminated-team state (DEF input from Week 13) | CHOSEN |
+| `TEAM_SEASON_W`, `QB_SEASON_W`, `OL_WINDOW` 4, `OL_MIN_PCT` 0.5, `OL_MIN_GAMES` 2, `PA_BANDWIDTH` 2.5; `SEASON_WEIGHT` (1, 0.5), `MIN_BACK_GAMES` 2 | `def_components.py`, `def_absences.py`, `def_rates.py` | DEF numbers | CHOSEN (joins Stage 15) |
+| `USAGE_HL` RB 6 / TE 6, `LEVEL_PPO_PRIOR`, `LEVEL_TOP`, `BRK_K` 60, `PE_PAST_W` 0.7 (off) | `own_model.py` | Base inputs | CHOSEN |
+| `STARTER_TOP` 24, `MATE_OUT_MIN_ROWS` 100, `MATE_OUT_CLIP` 0.3, `LEVEL_SHIFT_MIN_SLOPE` −0.5, `RAIN_MM` 0.1, `RAIN_CLIP` 0.30, `RAIN_X_PENALTY` 0.01 | `blend_model.py` | Blend serve-time guards, the rain flag | CHOSEN (joins rows 26, 27) |
+| `STASH_GAIN_1` 3.0, `STASH_GAIN_2` 6.0 | `waivers.py` | Which next-week and two-week stashes show | CHOSEN |
+| `LIST_BAR` 1.0 | `waivers.py` | The listing bar | OWNER (23 Dec 2026) |
+| `FAAB_POINT` 0.39 | `waivers.py` | Points a FAAB dollar | MEASURED (Stage 10) |
+| `CONTENDER_P` 0.25, `RELEVANT_PPG`, `DYN_CAP`, `DYN_MAX_AGE` 45 | `keepers.py` | Stash "contender"; the prospect model's rank cap and staleness | CHOSEN |
+| `SELL_ODDS` 0.10, `SELL_KEEP_MAX` 0.5, `MIN_CAL_TRADES` 10; `PLAYOFF_NOTE` 3.0, `KEEPER_NOTE` 3.0 | `trades.py`, `trade_tools.py` | When a team is a seller; trade notes | CHOSEN (joins row 30) |
+| `HURT_SHARE` 0.5, `HURT_MIN_EXP` 0.3, `NEAR_MISS` 3.0, `DRIVE_IMPACT` 6.0; `SE_GATE` 2.0, `MIN_GAIN_PCT` 0.5 | `wrap_live.py`, `wrap.py` | What the Wrap calls a miss | CHOSEN (display); the wrap gates mirror the adoption bars |
+| `LOWER_BY` 1.0; `REGULAR_LAST4` 2 | `fa_check.py`; `caller_changes.py` | Display lines | CHOSEN (display; joins row 31) |
+| `PRACTICE_LINE_LAG` 16 h, `REPORT_WINDOW_ET` (15, 21), `FINAL_REPORT_LEAD` 24 h, `HORIZON` 8 | `model.py`, `returns.py` | When a practice line counts; how far a return curve runs | CHOSEN (clock facts, checkable) |
 
 ## Tuning protocol (every stage)
 1. **One constant or one linked group per stage**, registered before any score (`protocol.Registry`): the form,

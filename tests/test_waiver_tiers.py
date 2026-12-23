@@ -140,9 +140,30 @@ class Stashes(unittest.TestCase):
         self.assertEqual(len(rows), S.MAX_ROWS)
         self.assertEqual([r["id"] for r in rows], ["B6", "B5", "B4", "B3", "B2"])
         r = rows[0]
-        self.assertEqual((r["behind"], r["pos"], r["team"], r["if_starter"]), ("Back6", "RB", "T6", 21.7))
-        self.assertEqual(r["reason"], "Back6's backup: 21.7 a week if he sits")
+        # the fallback reads the derived RB share, 0.99 (owner, 23 Dec 2026: "Switch on"): 0.99 x 31
+        self.assertEqual((r["behind"], r["pos"], r["team"], r["if_starter"]), ("Back6", "RB", "T6", 30.7))
+        self.assertEqual(r["reason"], "Back6's backup: 30.7 a week if he sits")
         self.assertLessEqual(max(len(x["reason"]) for x in rows), 140)
+
+    def test_wr_and_te_read_their_own_derived_share(self):
+        """The fallback 'if he sits' by position (derived_r6 INHERIT on: WR 0.64, TE 0.33; off: today's 0.7), and the
+        warning's words follow it. Break: read the RB share at every position and this fails."""
+        import derived_r6
+        players = [P("LW", "WR", "TW", "LWR", 1, "Lead Wide"), P("BW", "WR", "TW", "LWR", 2),
+                   P("LT", "TE", "TT", "TE", 1, "Lead Tight"), P("BT", "TE", "TT", "TE", 2)]
+        shares = {"TW": {"LW": (0.30, 0.0), "BW": (0.05, 0.0)}, "TT": {"LT": (0.25, 0.0), "BT": (0.03, 0.0)}}
+        vals = {"LW": {"value": 20.0, "healthy": 20.0, "p_play": 1.0}, "BW": {"value": 3.0, "healthy": 3.0, "p_play": 1.0},
+                "LT": {"value": 32.0, "healthy": 32.0, "p_play": 1.0}, "BT": {"value": 2.0, "healthy": 2.0, "p_play": 1.0}}
+        for k in values():
+            players.append({"id": k, "name": k, "pos": k[1:3], "team": "ZZ", "dc_pos": None, "dc_order": None})
+        rows = {r["id"]: r for r in S.find(players, shares, values(vals), COUNTS, set(), MISS)}
+        self.assertEqual((rows["BW"]["behind"], rows["BW"]["if_starter"]), ("Wide", 12.8))       # 0.64 x 20
+        self.assertEqual((rows["BT"]["behind"], rows["BT"]["if_starter"]), ("Tight", 10.6))      # 0.33 x 32
+        self.assertEqual(S.inherit_words(), "RB 99%, WR 64%, TE 33%")
+        with mock.patch.object(derived_r6, "ON", frozenset()):
+            rows = {r["id"]: r for r in S.find(players, shares, values(vals), COUNTS, set(), MISS)}
+            self.assertEqual((rows["BW"]["if_starter"], rows["BT"]["if_starter"]), (14.0, 22.4))  # today's 0.7
+            self.assertEqual(S.inherit_words(), "0.7")
 
     def test_rostered_players_are_never_stashes(self):
         players, shares, vals = self.league(3)
@@ -274,11 +295,16 @@ class Stashes(unittest.TestCase):
         self.assertEqual(S.find(players, shares, vals, COUNTS, set(), MISS, sits={("B0", "L0"): 3.0}), [])
 
     def test_sits_used_when_present_else_the_07_fallback(self):
-        """Break: ignore sits (always 0.7 x lead) and B0 reads 17.5 not 19.0; break the fallback and B1 goes."""
+        """Break: ignore sits (always the fallback x lead) and B0 reads 24.8 not 19.0; break the fallback and B1
+        goes. The fallback is the derived RB share, 0.99 (owner, 23 Dec 2026; 0.7 with derived_r6 off)."""
         players, shares, vals = self.league(2)
         rows = {r["id"]: r["if_starter"] for r in S.find(players, shares, vals, COUNTS, set(), MISS,
                                                          sits={("B0", "L0"): 19.0})}
-        self.assertEqual(rows, {"B0": 19.0, "B1": round(0.7 * 26.0, 1)})
+        self.assertEqual(rows, {"B0": 19.0, "B1": round(0.99 * 26.0, 1)})
+        with mock.patch.object(S.derived_r6, "ON", frozenset()):
+            rows = {r["id"]: r["if_starter"] for r in S.find(players, shares, vals, COUNTS, set(), MISS,
+                                                             sits={("B0", "L0"): 19.0})}
+            self.assertEqual(rows, {"B0": 19.0, "B1": round(0.7 * 26.0, 1)})
 
 
 class DepthFix(unittest.TestCase):
