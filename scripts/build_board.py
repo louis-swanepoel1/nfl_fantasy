@@ -407,7 +407,8 @@ def wide_rows(ctx, inputs, board: dict, out_dir: Path):
         t = time.monotonic()
         w = LW.Collector(ctx, inputs, board, prior_ids=LW.prior_ids(os.environ.get("LEDGER_DIR"), inputs.season,
                                                                     inputs.week),
-                         store=LW.pregame_store(inputs.season, inputs.week))
+                         store=LW.pregame_store(inputs.season, inputs.week),
+                         prior_claims=LW.prior_claims(os.environ.get("LEDGER_DIR"), inputs.season, inputs.week))
         w.write(path)
         print(f"wide ledger rows: {len(w.rows)} players ({time.monotonic() - t:.1f}s)")
         return w

@@ -236,8 +236,9 @@ def _put_change(seen: list, at, val) -> None:
 
 def update_derive(rec: dict, wide: dict) -> None:
     """The wide doc's derivation tables (ledger_wide "derive"; reports/derivation_protocol.md section 6) under
-    "derive": {"faab": [[build, {roster id: FAAB left}], ...], "teams": {roster id: [[build, board tables], ...]}},
-    a copy kept only when it differs from the last one kept. Ledger only; never published."""
+    "derive": {"faab": [[build, {roster id: FAAB left}], ...], "teams": {roster id: [[build, board tables], ...]},
+    "claims": [[build, the owner's plan's claims], ...]}, a copy kept only when it differs from the last one kept;
+    "results": {player id: the waiver runs on him} as the latest build read them. Ledger only; never published."""
     d = wide.get("derive") or {}
     if not d:
         return
@@ -248,6 +249,10 @@ def update_derive(rec: dict, wide: dict) -> None:
     for rid, tab in sorted((d.get("teams") or {}).items()):
         if tab:
             _put_change(book.setdefault("teams", {}).setdefault(str(rid), []), at, tab)
+    if d.get("claims"):
+        _put_change(book.setdefault("claims", []), at, d["claims"])
+    for pid, runs in sorted((d.get("results") or {}).items()):
+        book.setdefault("results", {})[str(pid)] = runs     # read whole from Sleeper's transactions each build
 
 
 def _freeze_league(rec: dict, now: datetime) -> None:

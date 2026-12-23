@@ -34,6 +34,11 @@ week (the bid ladder's starts-soon chance: SOON_P), and stakes.week_values' tabl
 weeks (the per-team weight re-grade). A rostered K/DEF row adds `ros_wk` (his priced weeks as his board shows them).
 `lookahead_lines` is the book's line for every game still to come, written to the ledger's signals. Floats are
 rounded to 2 dp (stakes to 4: they are chances per point); nothing here reaches a published board.
+Bid ladder (owner, 23 Dec 2026: "35th now, log, revisit"; reports/ladder_react.md section 6): `claims`, each claim the
+owner's plan makes (player, bid, the bid ladder's class, the market's quantile mark `pq` where the build has one,
+the likely winning bid), and `results`, from Sleeper's transactions, every waiver run since last week on a player a
+plan claimed (this build's, or this or last week's ledger): [run hour, the owner's result (won, lost, or None when he
+didn't bid), his bid, the winning bid, the best losing bid, the winner's roster id, losing bids].
 """
 from __future__ import annotations
 
@@ -132,6 +137,67 @@ def ros_weeks(p: dict) -> dict | None:
         return {str(w): r(v) for w, v in sorted(wk.items(), key=lambda kv: int(kv[0]))}
     except (TypeError, ValueError):
         return None
+
+
+def _first_key(key, *dicts):
+    return next((d[key] for d in dicts if isinstance(d, dict) and d.get(key) is not None), None)
+
+
+def plan_claims(board: dict) -> list[dict]:
+    """The claims a board's waiver plan makes (steps with a bid): player, bid, the ladder's class, the market's
+    quantile mark (pq, where the build carries one: step, its importance or the player's waiver row) and the likely
+    winning bid."""
+    wv = (board or {}).get("waivers") or {}
+    by_id = {str(x.get("player_id")): x for k in ("targets", "second_look", "go_for_it") for x in wv.get(k) or []
+             if isinstance(x, dict) and x.get("player_id") is not None}
+    for _, key in KDEF_BLOCKS:
+        for k in ("stream", "pivot"):
+            for c in (wv.get(key) or {}).get(k) or []:
+                if isinstance(c, dict) and c.get("player_id") is not None:
+                    by_id.setdefault(str(c["player_id"]), c)
+    out = []
+    for st in (wv.get("plan") or {}).get("steps") or []:
+        pid = (st.get("add") or {}).get("id")
+        if pid is None or st.get("bid") is None:
+            continue
+        row = by_id.get(str(pid)) or {}
+        imp, rimp, rbid = st.get("importance") or {}, row.get("importance") or {}, row.get("bid") or {}
+        out.append({"id": str(pid), "pos": (st.get("add") or {}).get("pos"), "bid": st.get("bid"),
+                    "class": _first_key("class", imp, rimp), "pq": _first_key("pq", st, imp, rbid, rimp),
+                    "likely": r(st.get("likely")), "fallback": st.get("fallback_of") is not None})
+    return out
+
+
+def claim_results(transactions, pids, owner_rid, since_leg: int) -> dict[str, list]:
+    """{player id: [[run hour UTC, owner's result, owner's bid, winning bid, best losing bid, winner's roster id,
+    losing bids high to low], ...]} for every waiver run (leg since_leg on) with a claim on a player in pids:
+    Sleeper's waiver transactions, complete = won, failed = lost, grouped by the hour they were processed."""
+    pids = {str(x) for x in pids}
+    runs: dict[tuple, dict] = {}
+    for t in transactions or []:
+        if t.get("type") != "waiver" or t.get("status") not in ("complete", "failed") or (t.get("leg") or 0) < since_leg:
+            continue
+        ms = t.get("status_updated") or t.get("created") or 0
+        hour = datetime.fromtimestamp(ms / 1000, timezone.utc).replace(minute=0, second=0, microsecond=0)
+        bid = (t.get("settings") or {}).get("waiver_bid", 0) or 0
+        rid = (t.get("roster_ids") or [None])[0]
+        for pid, add_rid in (t.get("adds") or {}).items():
+            if str(pid) not in pids:
+                continue
+            g = runs.setdefault((str(pid), hour), {"won": None, "lost": []})
+            if t["status"] == "complete":
+                g["won"] = (add_rid if add_rid is not None else rid, bid)
+            else:
+                g["lost"].append((rid, bid))
+    out: dict[str, list] = {}
+    for (pid, hour), g in sorted(runs.items(), key=lambda kv: (kv[0][0], kv[0][1])):
+        lost = sorted((b for _, b in g["lost"]), reverse=True)
+        win_rid, win_bid = g["won"] if g["won"] else (None, None)
+        mine_lost = [b for x, b in g["lost"] if x == owner_rid]
+        res, my_bid = (("won", win_bid) if g["won"] and win_rid == owner_rid else
+                       ("lost", max(mine_lost)) if mine_lost else (None, None))
+        out.setdefault(pid, []).append([_iso(hour), res, my_bid, win_bid, lost[0] if lost else None, win_rid, lost])
+    return out
 
 
 def board_derive(board: dict) -> dict:
@@ -287,7 +353,8 @@ class Collector:
     """The rows one build records, made from the owner's board's values (snapshot) and extended with the free
     agents each other team's board shows. Every method fails softly: the board never depends on it."""
 
-    def __init__(self, ctx, inp, board: dict, now: datetime | None = None, prior_ids=(), store=None):
+    def __init__(self, ctx, inp, board: dict, now: datetime | None = None, prior_ids=(), store=None,
+                 prior_claims=()):
         import model
         import sim
         from sources import iso, nflverse_team
@@ -313,6 +380,14 @@ class Collector:
                                                                                 healthy=healthy)
         self._adjust = lambda m: model.adjustments(m["factors"], m["healthy"], m)
         self._by_name = None
+        self.claims, self.results = [], {}
+        try:      # the owner's plan's claims and, from Sleeper's transactions, how each run on them went
+            self.claims = plan_claims(board)
+            tx = (inp.waiver or {}).get("transactions") or []
+            self.results = claim_results(tx, {c["id"] for c in self.claims} | {str(x) for x in prior_claims},
+                                         self.owner_rid, (self.week or 1) - 1)
+        except Exception:  # noqa: BLE001  (the ledger never fails the build)
+            pass
         self.add_board(board)
         for pid in list(self.roster) + [str(p) for p in prior_ids]:
             self._row(pid)
@@ -384,9 +459,10 @@ class Collector:
         out = {"season": self.season, "week": self.week, "generated_at": self.generated_at,
                "owner_roster_id": self.owner_rid, "rows": rows,
                "shown": {pid: w for pid, w in self.shown.items() if pid in self.rows}}
-        if self.faab or self.derive_teams:
+        if self.faab or self.derive_teams or self.claims or self.results:
             out["derive"] = {"faab": dict(sorted(self.faab.items())), "stake_keys": list(STAKE_KEYS),
-                             "teams": dict(sorted(self.derive_teams.items()))}
+                             "teams": dict(sorted(self.derive_teams.items())), "claims": self.claims,
+                             "results": self.results}
         return out
 
     def write(self, path: Path) -> None:
@@ -403,6 +479,23 @@ def prior_ids(ledger_dir, season: int, week: int) -> list[str]:
     except (OSError, ValueError):
         return []
     return list((rec.get("league") or {}).keys())
+
+
+def prior_claims(ledger_dir, season: int, week: int) -> list[str]:
+    """Players the owner's plan claimed in this week's and last week's ledgers ("derive" claims), so the runs on them
+    are still read after the plan moves on."""
+    if not ledger_dir:
+        return []
+    import ledger
+    out = set()
+    for w in (week - 1, week):
+        try:
+            rec = ledger.load(Path(ledger_dir), season, w) or {}
+        except (OSError, ValueError):
+            continue
+        for _, claims in (rec.get("derive") or {}).get("claims") or []:
+            out |= {str(c.get("id")) for c in claims or [] if c.get("id") is not None}
+    return sorted(out)
 
 
 def pregame_store(season: int, week: int) -> dict:

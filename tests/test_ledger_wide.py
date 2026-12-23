@@ -575,6 +575,76 @@ class Derive(unittest.TestCase):
         self.assertLessEqual(len(json.dumps(d, separators=(",", ":"))), DERIVE_BUILD_MAX)
 
 
+def ms(iso):
+    return int(at(iso).timestamp() * 1000)
+
+
+RUN = "2026-12-17T15:00:00Z"     # the 07:00 Pacific run
+TX = [{"type": "waiver", "status": "complete", "leg": 15, "status_updated": ms("2026-12-17T15:00:02Z"),
+       "roster_ids": [2], "adds": {"f1": 2}, "settings": {"waiver_bid": 9}},
+      {"type": "waiver", "status": "failed", "leg": 15, "status_updated": ms("2026-12-17T15:00:01Z"),
+       "roster_ids": [1], "adds": {"f1": 1}, "settings": {"waiver_bid": 3}},
+      {"type": "waiver", "status": "failed", "leg": 15, "status_updated": ms("2026-12-17T15:00:01Z"),
+       "roster_ids": [3], "adds": {"f1": 3}, "settings": {"waiver_bid": 5}},
+      {"type": "waiver", "status": "complete", "leg": 15, "status_updated": ms("2026-12-17T15:00:03Z"),
+       "roster_ids": [1], "adds": {"k8": 1}, "settings": {"waiver_bid": 1}},
+      {"type": "waiver", "status": "complete", "leg": 15, "status_updated": ms("2026-12-17T15:00:03Z"),
+       "roster_ids": [4], "adds": {"zz": 4}, "settings": {"waiver_bid": 40}},          # nobody's plan: not read
+      {"type": "free_agent", "status": "complete", "leg": 15, "roster_ids": [5], "adds": {"f9": 5}},
+      {"type": "waiver", "status": "complete", "leg": 12, "status_updated": ms("2026-11-26T15:00:00Z"),
+       "roster_ids": [6], "adds": {"f1": 6}, "settings": {"waiver_bid": 2}}]           # before last week
+
+
+def plan_board():
+    b = derive_board()
+    b["waivers"]["plan"] = {"steps": [
+        {"kind": "claim", "add": {"id": "f1", "pos": "WR"}, "bid": 3, "likely": 4.0, "fallback_of": None,
+         "importance": {"class": "starter now"}, "pq": 2},
+        {"kind": "claim", "add": {"id": "k8", "pos": "K"}, "bid": 1, "likely": 1.0, "fallback_of": None},
+        {"kind": "now", "add": {"id": "KC", "pos": "DEF"}, "bid": None}]}
+    b["waivers"]["targets"][0]["bid"] = {"suggested": 3, "pq": 2}
+    return b
+
+
+class ClaimLog(unittest.TestCase):
+    def collect_tx(self, tx=TX, prior=()):
+        ctx, inp = ctx_inp()
+        inp.waiver = {"transactions": tx}
+        return LW.Collector(ctx, inp, plan_board(), prior_claims=prior)
+
+    def test_plan_claims_logged(self):
+        """Each claim the owner's plan makes: bid, class, the market's pq mark where present; a free add isn't one."""
+        c = self.collect_tx().doc()["derive"]["claims"]
+        self.assertEqual([x["id"] for x in c], ["f1", "k8"])
+        self.assertEqual((c[0]["bid"], c[0]["class"], c[0]["pq"], c[0]["likely"]), (3, "starter now", 2, 4.0))
+        self.assertEqual((c[1]["class"], c[1]["pq"]), (None, None))
+
+    def test_run_results_from_transactions(self):
+        """Lost to a $9 bid, best losing bid $5; a K claim won; other players and old runs not read."""
+        res = self.collect_tx().doc()["derive"]["results"]
+        self.assertEqual(sorted(res), ["f1", "k8"])
+        self.assertEqual(res["f1"], [[RUN, "lost", 3, 9, 5, 2, [5, 3]]])
+        self.assertEqual(res["k8"], [[RUN, "won", 1, 1, None, 1, []]])
+        # a player claimed earlier (the ledger's claims) keeps being read after the plan moves on
+        tx = TX + [{"type": "waiver", "status": "complete", "leg": 15, "status_updated": ms("2026-12-18T15:00:00Z"),
+                    "roster_ids": [7], "adds": {"old1": 7}, "settings": {"waiver_bid": 12}}]
+        self.assertEqual(self.collect_tx(tx, prior=["old1"]).doc()["derive"]["results"]["old1"],
+                         [["2026-12-18T15:00:00Z", None, None, 12, None, 7, []]])
+
+    def test_ledger_keeps_claims_and_results_and_not_published(self):
+        import display
+        b = plan_board()
+        with tempfile.TemporaryDirectory() as d:
+            rec = ledger.update(b, Path(d), now=at(NOW), wide=self.collect_tx().doc())
+            self.assertEqual(rec["derive"]["claims"][0][1][0]["id"], "f1")
+            self.assertEqual(rec["derive"]["results"]["f1"][0][1], "lost")
+            self.assertEqual(LW.prior_claims(d, 2026, 16), ["f1", "k8"])     # last week's claims, read next week
+        text = json.dumps(display.public_board(b))
+        for k in ('"results"', '"claims"', '"best_lose"'):
+            self.assertNotIn(k, text)
+        self.assertLessEqual(len(json.dumps(self.collect_tx().doc()["derive"]["claims"])), 1000)
+
+
 def copy_with_faab(b, generated, left):
     import copy
     b = copy.deepcopy(b)
