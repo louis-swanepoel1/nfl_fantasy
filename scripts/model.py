@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote_plus
 
+import derived_r6
 import gameclock as GC
 import lineup as LU
 import own_model as OM
@@ -3191,6 +3192,12 @@ def _plan_late(players, slots, lineup, starters, first_lock, settings,
 SLOT_SWITCH_MIN = 0.5   # a lineup reshaped around a possible auto-sub must gain this much over the plain one
 
 
+def slot_switch_min() -> float:
+    """SLOT_SWITCH_MIN, or the derived bar when derived_r6 switches it on (0 reads as any real gain: 1e-6, so a
+    level reshape never churns the lineup)."""
+    return max(1e-6, float(derived_r6.value("SLOT_SWITCH_MIN", SLOT_SWITCH_MIN)))
+
+
 def _chance(p: dict) -> float:
     """His chance of playing: the model's, else what his value says (value / value if he plays)."""
     pp = p.get("p_play")
@@ -3318,7 +3325,7 @@ def _plan_week(players, slots, starters, first_lock, settings, fixed=None, exclu
         best = None
         for keep in keeps:
             got = tried(keep) if doubt & keep else None
-            if got and got[0] >= worth + SLOT_SWITCH_MIN and (best is None or got[0] > best[0][0]):
+            if got and got[0] >= worth + slot_switch_min() and (best is None or got[0] > best[0][0]):
                 best = (got, keep)
         if best is None:
             break

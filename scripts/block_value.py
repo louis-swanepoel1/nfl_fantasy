@@ -29,6 +29,7 @@ Block value of a player X for my team this week, in my lineup points on DropCost
 """
 from __future__ import annotations
 
+import derived_r6
 import lineup as LU
 
 FULL_GAIN = 2.0           # a player who'd start for them by this many points is added for sure (judgment)
@@ -40,7 +41,7 @@ BLOCK_ROWS = 3            # pure block rows shown at most
 
 def p_add(gain: float) -> float:
     """The chance a team that can add him would: min(1, gain / FULL_GAIN), 0 for no gain."""
-    return 0.0 if gain <= 0 else min(1.0, gain / FULL_GAIN)
+    return 0.0 if gain <= 0 else min(1.0, gain / float(derived_r6.value("FULL_GAIN", FULL_GAIN)))
 
 
 def opponent(matchups: list[dict] | None, roster_id) -> dict | None:

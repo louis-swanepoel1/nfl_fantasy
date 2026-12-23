@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import math
 
+import derived_r6
 import spikes
 
 POSITIONS = ("RB", "WR", "TE")
@@ -225,7 +226,7 @@ def find(players: list[dict], shares: dict, values: dict, counts: dict, rostered
             if x is None:                  # the fallback: with / without couldn't run for this lead
                 if healthy is None:
                     continue
-                x = INHERIT * float(healthy)
+                x = float(derived_r6.value("INHERIT", INHERIT, pos)) * float(healthy)
             own = _healthy(cv)
             if own is not None:
                 x = max(float(x), float(own))  # the lead sitting never lowers his number (review, 16 Dec 2026)

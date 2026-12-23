@@ -17,6 +17,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import bid_value
+import derived_r6
 import gameclock
 import lineup as LU
 import status as AV
@@ -1507,14 +1508,20 @@ def block_claims(ctx: Ctx, blk, rows: list[dict], plan: dict, drops_any: list[di
     return out
 
 
-def weekly_floors(weeklies: list[dict], weeks) -> dict[int, float]:
+def repl_rank(pos: str | None = None) -> int:
+    """REPL_RANK, or the rank derived for `pos` when derived_r6 switches it on (K and DEF under their own name)."""
+    return max(1, int(derived_r6.value("REPL_RANK_KDEF" if pos in ("K", "DEF") else "REPL_RANK", REPL_RANK, pos)))
+
+
+def weekly_floors(weeklies: list[dict], weeks, pos: str | None = None) -> dict[int, float]:
     """{week: the REPL_RANK-th best value that week} over free agents' weekly values (fewer than
-    REPL_RANK playing that week: the last one): DropCost's floor at one position."""
+    REPL_RANK playing that week: the last one): DropCost's floor at one position (`pos`: repl_rank)."""
+    k = repl_rank(pos)
     out = {}
     for w in weeks:
         vals = sorted((v for x in weeklies if (v := wk_get(x, w)) is not None), reverse=True)
         if vals:
-            out[w] = vals[min(REPL_RANK, len(vals)) - 1]
+            out[w] = vals[min(k, len(vals)) - 1]
     return out
 
 
@@ -3443,7 +3450,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         # if he plays, as every week the simulation is fed (sim_weeks); someone is always on waivers
         vals = sorted((t[3].get("value_if_plays", t[3]["value"]) for t in targets if t[2]["pos"] == pos and not t[6]), reverse=True)
         if vals:
-            repl_levels[pos] = vals[min(REPL_RANK, len(vals)) - 1]
+            repl_levels[pos] = vals[min(repl_rank(pos), len(vals)) - 1]
     # The QB level goes only to the simulation of a row with a QB add or a QB drop (as K/DEF rows get
     # theirs: repl_pos), so the other rows' importance and board.waivers.bid_value read what they did.
     repl_qb = dict(repl_levels)
@@ -3597,10 +3604,10 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # spare K who covers a bye no better than a free-agent K is a bench drop too. Drops are ranked
     # on DropCost from here on, and drop_all (the plan's list) in the same order.
     fweeks = range(wk, LAST_REG_WEEK + 1)
-    floors = {pos: weekly_floors([t[3].get("weekly") or {} for t in targets if t[2]["pos"] == pos and not t[6]], fweeks)
+    floors = {pos: weekly_floors([t[3].get("weekly") or {} for t in targets if t[2]["pos"] == pos and not t[6]], fweeks, pos)
               for pos in TARGET_POS}
     for pos in ("K", "DEF"):
-        floors[pos] = weekly_floors([c["_ros_weekly"] for c in kdef_pool(pos)[4]], fweeks)
+        floors[pos] = weekly_floors([c["_ros_weekly"] for c in kdef_pool(pos)[4]], fweeks, pos)
     # This week counts for a pickup who plays this week (DropCost now=True): lineup_entry's week
     # (our mean x his chance of playing, 0 on a bye or ruled out), never a player already kicked off.
     this_vals = {p["id"]: lineup_entry(p, wk, {})["weekly"].get(wk) for p in wplayers}
@@ -3922,7 +3929,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         # Importance: a stream is a one-week starter by definition (this week only, a
         # bench spot dropped); a switch replaces mine for the rest of the season.
         rv = sorted((c["_ros_if"] for c in cands if c.get("_ros_if")), reverse=True)
-        repl_pos = {**repl_levels, **({pos: rv[min(REPL_RANK, len(rv)) - 1]} if rv else {})}
+        repl_pos = {**repl_levels, **({pos: rv[min(repl_rank(pos), len(rv)) - 1]} if rv else {})}
         for lst, key, weeks, drop_id in ((stream, "importance_stream", [wk], None),
                                          (pivot, "importance_pivot", None, mine_p and mine_p["id"])):
             for c in lst:
