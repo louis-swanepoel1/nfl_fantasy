@@ -1314,6 +1314,30 @@ class OneInDoubtRule(unittest.TestCase):
         # 88%: unlisted and 12% to miss (a slight doubt, under 10% to miss, keeps only the star: below).
         return owner_shape(Smith={"injury": {"status": None}, "p_play": 0.88, "exp_pts": 12.3, "healthy_pts": 14.0})
 
+    def setUp(self):
+        # The cuts on the served scale (the pair off), where a 12% miss is a full doubt; with the play-chance pair
+        # on (derived_r6, 23 Dec 2026) the slight-miss cut is 0.70: test_with_the_pair_on_he_keeps_only_the_star.
+        from unittest import mock
+        import derived_r6
+        p = mock.patch.object(derived_r6, "ON", frozenset())
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_with_the_pair_on_he_keeps_only_the_star(self):
+        from unittest import mock
+        import derived_r6
+        with mock.patch.object(derived_r6, "ON", frozenset({"PLAY_CALIB", "PLAY_CALIB_CUTS", "PLAYS_HURT"})):
+            players, starters = self.shape()
+            smith = next(p for p in players if p["id"] == "Smith")
+            # the 0.70 cut reads only a chance play_calib recalibrated (the report's own kept in matrix)
+            smith["matrix"] = dict(smith.get("matrix") or {}, p_play_report=0.70)
+            _, entries, final = plan(players, starters)
+            b = self.board(players, final, [])
+            self.assertTrue(smith["in_doubt"])                                              # still starred
+            self.assertEqual(SG.week_risks(b), [])                                          # no "check news" line
+            smith["matrix"].pop("p_play_report")       # a chance the layer never touched: today's 0.10, the full card
+            self.assertTrue(any("Check news" in r["text"] for r in SG.week_risks(b)))
+
     def board(self, players, final, late_swap):
         model.stamp_in_doubt(players)
         return {"generated_at": "2026-12-04T12:00:00Z", "players": players, "late_swap": late_swap,
