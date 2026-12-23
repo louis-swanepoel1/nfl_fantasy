@@ -74,6 +74,12 @@ def register():
     r.register(IDEA, "changed", primary=False, spec=(
         "Changed top add+drop, top add, top drop per team-decision, a vs b vs c; the implied bid ratio "
         "(weighted points a week of a's pick under c / under a)."))
+    r.register(IDEA, "card_week", primary=False, spec=(
+        "ADDED after a 3-case smoke run of the primary (2025 Weeks 10, 15, 16; no pooled score seen): weight n = "
+        "the same U' with the decision week drawn as the matchup card draws it (Stage 4's card_now: no strength "
+        "offset and no form blend in week d). Reason: with the offset in every week the simulator's later "
+        "playoff rounds are closer games than this week's, which the smoke run showed. Judges J2n and J3n are J2 "
+        "and J3 on that simulator. Never adoptable from this run."))
     r.register(IDEA, "cheap", primary=False, spec=(
         "The cheap form: stakes.week_values on league_sim.simulate's own swing blocks (views = every team) "
         "against the exact U', rank correlation of weights and share of same picks; build time per board."))
@@ -154,7 +160,7 @@ def bracket(np, seeds, S, T):
 class State:
     """One (season, decision week): the draws, and the goals of every team with points added to one team."""
 
-    def __init__(self, np, case, po_actual: dict, n: int = N, real: dict | None = None):
+    def __init__(self, np, case, po_actual: dict, n: int = N, real: dict | None = None, card: bool = False):
         self.np, self.n, self.d = np, n, case["week"]
         teams = self.teams = case["teams"]
         T = self.T = len(teams)
@@ -175,14 +181,17 @@ class State:
                  "po": rng.standard_normal((3, T, n))}
             d = LS.blend_form(teams, case["results"], case["dists"], BLEND)
             off = TAU * Z["off"]
-            col = lambda w, j: np.array([d[w][t][j] for t in teams])[:, None]   # noqa: E731
-            self.scs = [col(w, 0) + col(w, 1) * Z["wk"][k] + off for k, w in enumerate(self.regweeks)]
+            d0 = case["dists"]
+            # card: the decision week as the matchup card draws it (Stage 4's card_now: no offset, no form blend)
+            col = lambda w, j: np.array([(d0 if card and w == self.d else d)[w][t][j] for t in teams])[:, None]  # noqa: E731
+            offw = lambda w: 0.0 if card and w == self.d else off   # noqa: E731
+            self.scs = [col(w, 0) + col(w, 1) * Z["wk"][k] + offw(w) for k, w in enumerate(self.regweeks)]
             S = []
             for r, w in enumerate(PO):
                 if w < self.d:            # a played round stands at its scores
                     S.append(np.tile(np.array([po_actual[w][t] for t in teams], dtype=float)[:, None], (1, n)))
                 else:
-                    S.append(col(w, 0) + off + col(w, 1) * Z["po"][r])
+                    S.append(col(w, 0) + offw(w) + col(w, 1) * Z["po"][r])
             self.S = np.stack(S)
         self.wks = [self.week_wins(sc, k) for k, sc in enumerate(self.scs)]
         m = 1 if real is not None else n
@@ -336,6 +345,8 @@ def one_case(args):
     po_actual = {w: {t: m["points"] for t, m in sd["mw"][w].items()} for w in PO if w in sd["mw"]}
     st = State(np, case, po_actual)
     base, play = st.run()
+    sc_ = State(np, case, po_actual, card=True)
+    cbase, _ = sc_.run()
     weeks = list(range(d, LAST + 1))
     # the season on actual scores (J1)
     real_pts = {w: {t: m["points"] for t, m in ms.items()} for w, ms in sd["mw"].items()}
@@ -348,10 +359,13 @@ def one_case(args):
     rows = []
     for t in case["teams"]:
         i = st.ix[t]
-        U = []
+        U, Un, parts = [], [], []
         for w in weeks:
             o, _ = st.run(i, {w: DELTA})
             U.append((goal(g, o, i) - goal(g, base, i)) / DELTA)
+            parts.append([float(x) for x in (o[:, i] - base[:, i]) / DELTA])
+            o, _ = sc_.run(i, {w: DELTA})
+            Un.append((goal(g, o, i) - goal(g, cbase, i)) / DELTA)
         pp = float(base[0, i])
         share = {w: g["title"] * float(play[0, w - 15, i]) + g["avoid_last"] * float(play[1, w - 15, i]) for w in PO}
         top = max(g.values())
@@ -363,13 +377,14 @@ def one_case(args):
             Wa = [TODAY * min(1.0, share[w] / top) for w in weeks]
             Wf = Wb = Wa
         Wc = [max(0.0, u) for u in U]
+        Wn = [max(0.0, u) for u in Un]
         roster, _, pairs, gains = moves(sd, d, t)
         G = np.array(gains) if gains else np.zeros((0, len(weeks)))
-        pick = {k: best(np, G, W) for k, W in (("a", Wa), ("f", Wf), ("b", Wb), ("c", Wc))}
+        pick = {k: best(np, G, W) for k, W in (("a", Wa), ("f", Wf), ("b", Wb), ("c", Wc), ("n", Wn))}
         ev = {}
         for j in sorted(set(pick.values())):
             if j < 0:
-                ev[j] = {"J1": 0.0, "J2": 0.0, "J3": 0.0, "real": [], "proj": []}
+                ev[j] = {"J1": 0.0, "J2": 0.0, "J3": 0.0, "J2n": 0.0, "J3n": 0.0, "real": [], "proj": []}
                 continue
             a, b = pairs[j]
             new = [p for p in roster if p != b] + [a]
@@ -377,17 +392,22 @@ def one_case(args):
             o2, _ = st.run(i, rd)
             o3, _ = st.run(i, dict(zip(weeks, gains[j])))
             o1, _ = rs.run(i, rd)
+            o2n, _ = sc_.run(i, rd)
+            o3n, _ = sc_.run(i, dict(zip(weeks, gains[j])))
             ev[j] = {"J1": goal(g, o1, i) - goal(g, rbase, i), "J2": goal(g, o2, i) - goal(g, base, i),
-                     "J3": goal(g, o3, i) - goal(g, base, i), "real": [round(rd.get(w, 0.0), 2) for w in weeks],
+                     "J3": goal(g, o3, i) - goal(g, base, i), "J2n": goal(g, o2n, i) - goal(g, cbase, i),
+                     "J3n": goal(g, o3n, i) - goal(g, cbase, i), "real": [round(rd.get(w, 0.0), 2) for w in weeks],
                      "proj": [round(x, 2) for x in gains[j]]}
         den = lambda W: sum(W) or 1.0     # noqa: E731
         ja = pick["a"]
         rows.append({"season": season, "week": d, "team": t, "p": [float(x) for x in base[:, i]], "weeks": weeks,
-                     "U": U, "share": share, "W": {"a": Wa, "f": Wf, "b": Wb, "c": Wc},
+                     "U": U, "Un": Un, "parts": parts, "share": share,
+                     "W": {"a": Wa, "f": Wf, "b": Wb, "c": Wc, "n": Wn},
                      "play": [[float(play[b_, w - 15, i]) for w in PO] for b_ in (0, 1)],
                      "pick": {k: (list(pairs[j]) if j >= 0 else None) for k, j in pick.items()},
                      "ev": {k: ev[j] for k, j in pick.items()}, "npairs": len(pairs),
-                     "bid": ([float(np.dot(G[ja], Wc)) / den(Wc), float(np.dot(G[ja], Wa)) / den(Wa)]
+                     "bid": ([float(np.dot(G[ja], Wc)) / den(Wc), float(np.dot(G[ja], Wa)) / den(Wa),
+                              float(np.dot(G[ja], Wn)) / den(Wn), float(np.dot(G[ja], Wb)) / den(Wb)]
                              if ja >= 0 else None)})
     print(season, d, f"{time.time() - t0:.0f}s", flush=True)
     return rows
