@@ -34,6 +34,8 @@ COMMON = (
 
 def register():
     r = protocol.Registry(REG)
+    if ("ladder_react", "a_fixed") in r._reg:
+        return late(r)
     r.register("ladder_react", "a_fixed", primary=True, spec=(
         "Rivals bid what they bid (R2's replay). The control of the round: it must reproduce R2. " + COMMON))
     r.register("ladder_react", "b_drift", primary=False, spec=(
@@ -64,6 +66,22 @@ def register():
         "Diagnostic, the participation worst case: besides c's rivals, every UNCONTESTED seat meets a rival who "
         "bids the median losing top bid of contested claims in its class before that run (pooled if none). Not a "
         "model of this league (nothing measures entry); it bounds what entry could cost. " + COMMON))
+    late(r)
+
+
+def late(r):
+    if ("ladder_react", "f_entry") not in r._reg:        # added after the first scores showed a-d only move 43 seats
+        r.register("ladder_react", "f_entry", primary=False, spec=(
+            "Registered AFTER a-e were first scored (their result: reaction on the 43 contested seats cannot move "
+            "the pick; only entry on the 237 uncontested ones can). Entry, measured: linear probability of a skill "
+            "claim being contested (2+ bidders) on M_prev (the league's mean winning level over the 14 days before), "
+            "log(1 + the winner's market median), main run and class; clustered by season-week. A negative M_prev "
+            "coefficient = cheap recent wins draw rivals in. Implied entry on our uncontested seats = -coef x our "
+            "share of the window's winning bids x the fall in our winning level (0.75 -> q); also at coef - 2 SE. "
+            "Break-even: expected surplus per uncontested seat = (1 - pi) x fixed + pi x e's phantom rival (the "
+            "median losing top bid of the class), contested seats fixed; reported: the best q by pi on 0 to 1, the pi "
+            "at which 0.10 stops beating 0.75 and at which the best q leaves 0.05-0.15, and the regret of 0.10 / "
+            "0.25 / 0.40 / 0.50 / 0.75 at each pi. Diagnostic; never adoptable. " + COMMON))
     print("registered", REG)
 
 
