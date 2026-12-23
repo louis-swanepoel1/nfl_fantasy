@@ -62,11 +62,17 @@ def score(pos, seasons=SEASONS):
     M = I.M
     RV.LEGACY = tuple(M.legacy)
     tmp = OUT / f"export_{pos}.json.gz"
+    TB.guards = lambda *a, **k: {}          # the live drift guards' profiles: 60% of a fit, not read by the scorer
     for s in seasons:
         f_out = OUT / f"vals_{pos}_{s}.json"
         if f_out.exists():
             continue
         out, info = {}, {}
+        last = RV.LATER / f"next_{s}_{W1}.json.gz"
+        for _ in range(480):                 # the next-week rows of this season may still be building
+            if last.exists():
+                break
+            time.sleep(30)
         for w in range(W0, W1 + 1):
             fn = RV.LATER / f"next_{s}_{w}.json.gz"
             idx = np.where((M.season == s) & (M.week == w))[0]
@@ -74,7 +80,12 @@ def score(pos, seasons=SEASONS):
                 print("skip", pos, s, w, len(idx), fn.exists(), flush=True)
                 continue
             t = time.time()
-            exp, _ = TB.fit(pos, s, w, I=I)
+            try:
+                exp, _ = TB.fit(pos, s, w, I=I)
+            except TB.WalkForwardGap as e:      # week 2: no graded week 1 in the matrix, the Blend has no export
+                info[w] = {"skip": str(e)[:160]}
+                print("no export", pos, s, w, info[w]["skip"], flush=True)
+                continue
             model = BM.load(TB.write(exp, tmp), build=(s, w))
             N = json.loads(gzip.decompress(fn.read_bytes()))
             wrow = {}
