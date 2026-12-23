@@ -759,7 +759,7 @@ POSSIBLE_P_R3 = 0.23
 SEASON_TEAM_GAMES = 16      # team games with published stats once Week 17 is in (the build's full season)
 
 
-def season_share() -> float | None:
+def season_played() -> float | None:
     """The share of the season played, from the build's team games (set_prospect_inputs): the most games any
     team has played over SEASON_TEAM_GAMES, at most 1. None when the build hasn't set them."""
     tg = [v for v in (_PROSPECT.get("team_games") or {}).values() if isinstance(v, (int, float))]
@@ -770,7 +770,7 @@ def spread_sd(sd: float, share: float | None = None) -> float:
     """The SD p_worth reads: sd_proj, widened in season when DERIVED_R3 is on (the option keeps sd_proj)."""
     if not DERIVED_R3:
         return sd
-    share = season_share() if share is None else share
+    share = season_played() if share is None else share
     if share is None:
         return sd
     return sd * math.sqrt(1.0 + SPREAD_C_R3 * (1.0 - min(max(share, 0.0), 1.0)))
