@@ -288,7 +288,12 @@ class Marginal:
             f = (proj - lo["center"]) / (hi["center"] - lo["center"])
             q = [x + f * (y - x) for x, y in zip(lo["q"], hi["q"])]
             dnp = lo["dnp"] + f * (hi["dnp"] - lo["dnp"])
-        if self.spread != 1.0:
+        if isinstance(self.spread, (list, tuple)):      # the card range's (lo, hi): each side of the median its own
+            lo, hi = self.spread
+            if lo != 1.0 or hi != 1.0:
+                med = (q[NQ // 2 - 1] + q[NQ // 2]) / 2
+                q = [med + (lo if x < med else hi) * (x - med) for x in q]
+        elif self.spread != 1.0:
             med = (q[NQ // 2 - 1] + q[NQ // 2]) / 2
             q = [med + self.spread * (x - med) for x in q]
         return q, dnp
@@ -383,10 +388,55 @@ def player_range(pos: str, proj: float, p_play: float | None = 1.0, params: dict
             "mean": round(r["mean"], 2), "p_play": round(r["p_play"], 3)}
 
 
-def load_range_params(path: Path | None = None) -> dict:
+# The card range's own spread, derived per position and side on the clean pre-kickoff rows
+# (scripts/card_range_tune.py, reports/card_range_spread.md): a candidate in RANGE_SPREAD_PATH, read only while
+# RANGE_SPREAD_SWITCH_PATH says {"on": true}. Off, the range table is data/range_params.json exactly as fitted
+# (spread 1.0). The switch changes only on the owner's word.
+RANGE_SPREAD_PATH = ROOT / "data" / "range_spread.json"
+RANGE_SPREAD_SWITCH_PATH = ROOT / "data" / "range_spread_switch.json"
+
+
+def range_spread_on(switch: Path | None = None) -> bool:
+    """Only JSON true is on; a missing or unreadable switch is off."""
+    return tune_on(switch or RANGE_SPREAD_SWITCH_PATH)
+
+
+def apply_range_spread(rp: dict, cand: dict) -> dict:
+    """A copy of the range table with the card's spread in place: for every position [lo, hi], lo scaling
+    the results under the if-plays median (p10, p25), hi those above it (p75, p90). The distributions are
+    untouched. A candidate missing a position or a side, or outside 0.5-1.5, raises ValueError."""
+    sp = cand.get("spread")
+    ok = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and 0.5 <= v <= 1.5   # noqa: E731
+    if (not isinstance(sp, dict) or set(sp) != set(POSITIONS)
+            or not all(isinstance(v, dict) and set(v) == {"lo", "hi"} and ok(v["lo"]) and ok(v["hi"])
+                       for v in sp.values())):
+        raise ValueError("data/range_spread.json: spread {lo, hi} for every position (0.5-1.5) is required")
+    out = dict(rp)
+    out["spread"] = {p: [float(sp[p]["lo"]), float(sp[p]["hi"])] for p in POSITIONS}
+    out["range_spread"] = {p: {"lo": float(sp[p]["lo"]), "hi": float(sp[p]["hi"])} for p in POSITIONS}
+    return out
+
+
+def load_range_params(path: Path | None = None, switch: Path | None = None, spread: Path | None = None) -> dict:
     """The distributions behind the published range (data/range_params.json): sim.fit on our own
-    model's walk-forward projections (scripts/research_ranges.py params). {} without the file."""
-    return load_params(path or RANGE_PATH)
+    model's walk-forward projections (scripts/research_ranges.py params). {} without the file.
+    While the range-spread switch is on, the card's spread per position and side is laid over it
+    (apply_range_spread); a candidate that is missing or malformed leaves the table as fitted
+    (["range_spread_error"] says why, for the build's warnings)."""
+    path = path or RANGE_PATH
+    key = ("range", path, switch, spread)
+    if key not in _CACHE:
+        rp = load_params(path)
+        if rp and range_spread_on(switch):
+            try:
+                c = json.loads((spread or RANGE_SPREAD_PATH).read_text())
+                if not isinstance(c, dict):
+                    raise ValueError("data/range_spread.json is not a JSON object")
+                rp = apply_range_spread(rp, c)
+            except (OSError, ValueError) as e:
+                rp = {**rp, "range_spread_error": f"card range spread not used: {e}"}
+        _CACHE[key] = rp
+    return _CACHE[key]
 
 
 def _r1(x: float) -> float:
