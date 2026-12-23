@@ -53,6 +53,16 @@ IDEAS = {
         "platt_only": (False, "Diagnostic: b0 and b1 only, per position: what the level terms add."),
         "platt_pooled": (False, "Diagnostic: one fit on QB and K rows together (five terms + a K dummy)."),
     },
+    "amendment_qb_k": {
+        "points_level_median": (False,
+            "AMENDMENT, a diagnostic registered AFTER the first scores (never adoptable on its own; the registered "
+            "points leg stands as the bar). The registered v for a starter-level QB sits above his median: the "
+            "level is picked on a high `recent`, so only 42.7% of unlisted starter-level QBs who played scored "
+            "above it against 49.7% of all (regression to the mean), and any rise in a starter's chance loses "
+            "absolute error whatever the truth; for a backup under 50% the median outcome is 0 and any rise loses "
+            "too. Diagnostic: f fitted by position AND level (top level / the rest), walk-forward as before, and "
+            "the same legs on that v."),
+    },
     "plays_hurt_qb": {
         "measure": (True,
             "PRIMARY (a measurement first). Do QBs listed Questionable or Doubtful who play score under our number? "

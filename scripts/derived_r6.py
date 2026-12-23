@@ -37,6 +37,10 @@ The chance of playing, recalibrated (reports/play_chance_calib.md; owner, 23 Dec
                      (data/plays_hurt.json), this week only. Read only while PLAY_CALIB is on (alone it is harmful
                      on listed starters); named, like the other two. The pair: ON = {"PLAY_CALIB", "PLAY_CALIB_CUTS",
                      "PLAYS_HURT"}.
+    PLAY_CALIB_QBK   play_calib's QB/K layer (reports/play_calib_qb_k.md): a kicker's own chance reads his position's
+                     layer (data/play_calib_qbk.json; K adopted on Brier, QB failed the points leg and has no
+                     layer in the file). OFF; named; read only while PLAY_CALIB is on. QB and K keep today's
+                     slight-miss cut (0.10) either way.
 """
 from __future__ import annotations
 
@@ -52,6 +56,7 @@ VALUES = {
     "PLAY_CALIB": True,
     "PLAY_CALIB_CUTS": {"SLIGHT_MISS": 0.70},
     "PLAYS_HURT": True,
+    "PLAY_CALIB_QBK": True,
 }
 SERVED_SCALE = ("IN_DOUBT_P", "SLIGHT_MISS", "SUB_SOUND_P")     # derived on today's served chance of playing
 
