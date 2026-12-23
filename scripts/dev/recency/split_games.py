@@ -320,6 +320,9 @@ def analyse(label, F, mask, n, err_of, today, masks, reg=None, idea=None, grids=
         cands = [("band", bi, s) for s in g["flat"]]
         Eb = E_of(cands)
         cands = [c for c in cands if c in Eb]
+        if len(cands) < 3:
+            print(f"| {bn} | {int(bm.sum())} | not run on this objective | | | |")
+            continue
         e, picks, opt, bs = readings(F, Eb, cands, bm, base, lambda c: c[2], bn, res, bn)
         k = bm & ~np.isnan(e)
         cells_e[k] = e[k]
@@ -389,9 +392,10 @@ def analyse(label, F, mask, n, err_of, today, masks, reg=None, idea=None, grids=
     for name, (_, (e, picks)) in forms.items():
         pt = f"**{nm(picks[2026])}** (" + ", ".join(nm(picks[s]).split(" ", 1)[1] for s in T[1:-1]) + ")"
         res["forms"][name] = line(name, np.where(np.isnan(e), base, e), pt) | {"picks": {s: nm(c) for s, c in picks.items()}}
-    pt = "**" + "/".join(f"{cell_picks[b[0]][2026]:g}" for b in BANDS) + "** (" + ", ".join(
-        "/".join(f"{cell_picks[b[0]][s]:g}" for b in BANDS) for s in T[1:-1]) + ")"
-    res["forms"]["cells (nested)"] = line("cells 1-3/4-7/8+ (nested)", cells_e, pt) | {"picks": cell_picks}
+    if len(cell_picks) == len(BANDS):
+        pt = "**" + "/".join(f"{cell_picks[b[0]][2026]:g}" for b in BANDS) + "** (" + ", ".join(
+            "/".join(f"{cell_picks[b[0]][s]:g}" for b in BANDS) for s in T[1:-1]) + ")"
+        res["forms"]["cells (nested)"] = line("cells 1-3/4-7/8+ (nested)", cells_e, pt) | {"picks": cell_picks}
     for d in fixed_forms:
         if d in Ex:
             res["forms"][nm(d)] = line(nm(d) + " (fixed)", Ex[d], "fixed")
@@ -425,8 +429,9 @@ def analyse(label, F, mask, n, err_of, today, masks, reg=None, idea=None, grids=
                           "z": f["smooth (nested, PRIMARY)"]["all"]["z"], "s26": f["smooth (nested, PRIMARY)"]["all"]["s26"],
                           "z26": f["smooth (nested, PRIMARY)"]["all"]["z26"],
                           "z_games_1_3": (f["smooth (nested, PRIMARY)"]["sub"]["games 1-3"] or {}).get("z"), "opt": nm(opt)})
-    rec("cells nested", {"picks": cell_picks, "pct": f["cells (nested)"]["all"]["pct"], "z": f["cells (nested)"]["all"]["z"],
-                         "interaction": {b: v["z"] for b, v in inter.items()}})
+    if "cells (nested)" in f:
+        rec("cells nested", {"picks": cell_picks, "pct": f["cells (nested)"]["all"]["pct"], "z": f["cells (nested)"]["all"]["z"],
+                             "interaction": {b: v["z"] for b, v in inter.items()}})
     if "gate 0.75 from 4" in f:
         rec("gate 0.75 from 4", {"pct": f["gate 0.75 from 4"]["all"]["pct"], "z": f["gate 0.75 from 4"]["all"]["z"],
                                  "s26": f["gate 0.75 from 4"]["all"]["s26"]})
@@ -632,8 +637,8 @@ def pick_right(M, pred, pos):
     return h["hit"], h["close_hit"], h["pairs"], h["close_pairs"]
 
 
-def ptable():
-    reg = P.Registry(REG)
+def ptable(dry=False):
+    reg = None if dry else P.Registry(REG)       # dry: a look at unfinished runs, nothing recorded
     M = dict(np.load(RC.WORK / "sg_meta.npz"))
     preds = load_preds()
     cl = np.array([f"{s}|{w}|{t}" for s, w, t in zip(M["season"], M["week"], M["team"])])
@@ -649,7 +654,7 @@ def ptable():
         pre = "T|" if kind == "t" else "C|"
 
         def pred_of(d, pre=pre, q=q):
-            if d in (("flat", TODAY[q]), ("today",)):
+            if d in (("flat", TODAY[q]), ("today",)) or (d[0] == "band" and d[2] == TODAY[q]):
                 return M["base"]
             return preds.get(pre + json.dumps(list(d)))
 
@@ -691,6 +696,8 @@ def ptable():
         for name, p in conf.items():
             for pos in RC.SKILL:
                 m = M["graded"] & (M["pos"] == pos) & ~np.isnan(M["base"]) & np.isin(M["season"], T)
+                if float(np.nanmax(np.abs(p[m] - M["base"][m]))) < 1e-4:        # the form does not name this position
+                    continue
                 eb, ev = np.abs(M["base"] - M["actual"]), np.abs(p - M["actual"])
                 r = F.compare(eb, ev, m)
                 sub = [F.compare(eb, ev, m & (n >= lo) & (n <= hi)) for _, lo, hi in BANDS]
@@ -717,6 +724,6 @@ if __name__ == "__main__":
     elif a == "points":
         points_level(int(sys.argv[2]), int(sys.argv[3]))
     elif a == "ptable":
-        ptable()
+        ptable(dry="dry" in sys.argv)
     elif a == "confirm":
         confirm(sys.argv[2])

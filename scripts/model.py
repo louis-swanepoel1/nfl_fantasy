@@ -291,6 +291,7 @@ SEASON_SHARE_BLEND = 0.75  # WR/TE target share: this much season-to-date, the r
 # rows: a FIELDS_VERSION bump and the Blend's stores rebuilt first (tests/test_share_split.py refuses on at the
 # measured version); the owner's word.
 SHARE_SPLIT_TUNED = False
+SHARE_SPLIT_POS = ("WR", "TE", "RB")    # the positions the switch covers when on (RB's served check is still owed)
 SEASON_SHARE_BY_GAMES = {"WR": (0.75, 3), "TE": (0.75, 3), "RB": (0.75, 4)}   # target share: (season weight, from game)
 SEASON_CARRY_BY_GAMES = {"RB": (0.35, 6)}                                    # carry share
 RANK_RATIO = 0.9          # only a teammate used at least about as much as him inflates his role
@@ -473,8 +474,9 @@ def season_share_blend(pos: str | None, games: int | None = None, kind: str = "t
     """The season-to-date weight in a share (rule 1); the rest is the recent window. Off (SHARE_SPLIT_TUNED):
     SEASON_SHARE_BLEND in a WR/TE target share from his first game, 0 elsewhere (a back's shares and every carry
     share read the window alone). On: the derived weight by `games`, his healthy games this season, the window alone
-    until the table's game count (SEASON_SHARE_BY_GAMES, SEASON_CARRY_BY_GAMES); games None reads the full weight."""
-    if not SHARE_SPLIT_TUNED:
+    until the table's game count (SEASON_SHARE_BY_GAMES, SEASON_CARRY_BY_GAMES; positions in SHARE_SPLIT_POS, any
+    other keeps today's); games None reads the full weight."""
+    if not SHARE_SPLIT_TUNED or pos not in SHARE_SPLIT_POS:
         return SEASON_SHARE_BLEND if kind == "targets" and pos in ("WR", "TE") else 0.0
     weight, start = (SEASON_SHARE_BY_GAMES if kind == "targets" else SEASON_CARRY_BY_GAMES).get(pos, (0.0, 0))
     return weight if games is None or games >= start else 0.0

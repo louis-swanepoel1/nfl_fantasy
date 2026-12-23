@@ -83,7 +83,18 @@ class ShareSplit(unittest.TestCase):
                 self.assertNotAlmostEqual(wc, sc, places=3)
                 self.assertAlmostEqual(cshare, 0.65 * wc + 0.35 * sc, places=9)
 
-    def test_on_needs_a_new_fields_version(self):
+    def test_on_covers_only_the_named_positions(self):
+        self.assertEqual(model.SHARE_SPLIT_POS, ("WR", "TE", "RB"))
+        with mock.patch.object(model, "SHARE_SPLIT_TUNED", True), mock.patch.object(model, "SHARE_SPLIT_POS", ("WR", "TE")):
+            f = model.season_share_blend
+            self.assertEqual([f("WR", 2), f("WR", 3), f("TE", 2)], [0.0, 0.75, 0.0])
+            self.assertEqual([f("RB", 9), f("RB", 9, "carries")], [0.0, 0.0])          # a back: today's, the window alone
+            share, cshare, wt, wc, st, sc, n = parts("5", 5)
+            self.assertEqual((share, cshare), (wt, wc))
+        with mock.patch.object(model, "SHARE_SPLIT_TUNED", True), mock.patch.object(model, "SHARE_SPLIT_POS", ("RB",)):
+            self.assertEqual([model.season_share_blend("WR", g) for g in (1, 2, 9)], [0.75, 0.75, 0.75])   # today's
+
+
         self.assertFalse(model.SHARE_SPLIT_TUNED and OM.FIELDS_VERSION == MEASURED_AT,
                          "the share split changed at the measured FIELDS_VERSION: bump it and rebuild the Blend's stores")
 
