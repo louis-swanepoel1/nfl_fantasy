@@ -36,7 +36,7 @@ better." Method: `reports/derivation_protocol.md`; template `reports/redo_r4_bas
 - **`own_model.DERIVED_QB` (QB_K 6).** Recommended: leave off until the next `FIELDS_VERSION` bump, then fold it in.
   It changes `om_qvol` and the `om_x*_q` / `_cq` fields the Blend's stores read, so switching on needs the bump and a
   `blend-train` rebuild; the bump is not made here. Expected realised gain: 0.
-- **`qb_context.DERIVED`.** Safe to switch on at any time: it changes only `players[].qb.quality` (kept in the private
+- **`qb_context.DERIVED`.** Now on (23 Dec). It changes only `players[].qb.quality` (kept in the private
   ledger board; `display.STRIP_QB` removes it from the page), `quality_delta` (also stripped) and `qb_form`, which
   nothing reads. No Blend input. The gain is a truer index, not a truer projection.
 - **`QB_MIN_ATT` 15** passes the registered bars but is held back by a screen added after the read (new-QB rows
