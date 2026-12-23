@@ -1,7 +1,7 @@
 """Redo R6 (the sweep of constants no redo job re-derived): what is registered before any score.
 Research only (numpy; never imported at runtime). Protocol: reports/derivation_protocol.md.
 
-    python scripts/dev/r6/register.py                      # before any score
+    python scripts/dev/r6/reg_r6.py                      # before any score
     python scripts/dev/r6/world.py --cache <.cache> --pad <scratchpad> --out <scratch> [--record]
     python scripts/dev/r6/facts.py --cache <.cache> --pad <scratchpad> --out <scratch> [--record]
 """
@@ -84,6 +84,16 @@ def register():
     for idea, spec in IDEAS.items():
         if r.primary(idea) is None:
             r.register(idea, "derive", primary=True, spec="PRIMARY. " + (WORLD if idea in ("repl_rank", "block_full_gain", "slot_switch") else "") + spec)
+    if ("repl_rank", "kdef") not in r._reg:
+        if True:
+            r.register("repl_rank", "kdef", primary=False, spec=(
+                "Registered after the first RB/WR/TE scores were seen (so never adoptable alone; reported). The same "
+                "floor replay for K and DEF on Stage 5's model rows (<pad>/stage5/kdef_rows.json: our number and the "
+                "points scored, 2023-26), same target, grid, bootstrap and cells. Also added after the first scores, "
+                "inside the primary's record: the like-for-like reading (target = the obtainable free agent's own "
+                "number that week, the floor's basis) and the absolute-error reading; a refined FULL_GAIN grid "
+                "(80, 112, 160, 192, 256); SLOT_SWITCH_MIN on every same-position pair of neighbours 2021-26 "
+                "(73,458 pairs) because the league's 1,064 bench pairs can't separate bars under 0.75."))
     return r
 
 
