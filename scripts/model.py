@@ -876,9 +876,9 @@ class Ctx:
         next_v = mean(nv) if nv else None
         neutral, level = (m.get("neutral_med" if basis == "median" else "neutral"), mean(m)) if m else (None, None)
         if weekly.get(start + 1) is not None:
-            v1 = next_v if next_v is not None else LW.later_value(None, neutral, level)
+            v1 = next_v if next_v is not None else LW.later_value(None, neutral, level, prof.get("pos"))
             weekly[start + 1] = round(v1, 1)
-        weekly = LW.weekly(weekly, start, next_v=next_v, neutral_v=neutral, level_v=level)
+        weekly = LW.weekly(weekly, start, next_v=next_v, neutral_v=neutral, level_v=level, pos=prof.get("pos"))
         out = self.ros(weekly)
         out.update(weekly=weekly, next_direct=next_v is not None, later="own_neutral",
                    k=round(k, 3))
