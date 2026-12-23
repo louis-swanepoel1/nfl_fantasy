@@ -54,6 +54,13 @@ Started games 2021-26: 3164; cells: qbchg 464, newqb 464, vet 2700, wk1_6 1118, 
 - under 16 starts (859 starts): SHRINK_DB 250, new 0.8, veteran 1.05: pooled +1.30% (z +4.0), 2026 +1.62% (z +1.6)
 - under 24 starts (1313 starts): SHRINK_DB 250, new 0.8, veteran 1.1: pooled +1.54% (z +4.0), 2026 +3.08% (z +2.7)
 
+### What moves (quality index, today → wired values)
+
+- new QB, 2026 (36 starts): mean index 0.777 → 0.673; what they then did 0.557; mean change 0.104
+- veteran, 2026 (411 starts): mean index 0.978 → 1.054; what they then did 1.063; mean change 0.077
+- all starts 2021-26 (3164 starts): mean index 0.959 → 1.005; what they then did 1.009; mean change 0.077
+- QB-change weeks 2021-26 (464 starts): mean index 0.864 → 0.885; what they then did 0.803; mean change 0.112
+
 ### EPA split: SHRINK_DB x EPA_PRIOR_NEW x EPA_PRIOR_VET (3164 starts)
 
 | Constant | Today | Nested picks 2022→26 | Optimum 21–25 [95%] | Plateau (within 1 SE) | Flat | Derived |
