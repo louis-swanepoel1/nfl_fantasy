@@ -49,7 +49,7 @@ import lineup as LU
 import status as AV
 from stakes import whole_pct
 from model import SAY_MAX as WHY_MAX      # one cap for a card, a flag, a suggestion's text and its why
-from model import _Named, _odds, _say, healthy_words, _sentences, _tidy, say_cap, say_fit, to_play
+from model import _Named, _odds, _say, chance_recalibrated, healthy_words, _sentences, _tidy, say_cap, say_fit, to_play
 from weekkeys import wk_get, wk_items
 
 TABS = ("week", "coming", "waivers", "trades", "league", "keepers", "wrap")
@@ -581,7 +581,8 @@ def week_risks(b: dict) -> list[dict]:
             f = high[0]
             out.append(item(f"Watch {short(p['name'])}: {str(f.get('code', 'risk')).replace('_', ' ')}",
                             f.get("text") or "Flagged high on the board", 2, "risk", [p["id"]]))
-        elif _doubt(p) and not AV.slight_doubt(st, pp, (p.get("p_basis") == "hurt" and (pp or 0) > 0)):
+        elif _doubt(p) and not AV.slight_doubt(st, pp, (p.get("p_basis") == "hurt" and (pp or 0) > 0),
+                                               chance_recalibrated(p)):
             # Listed, or 10%+ to miss: an unlisted 92% starter keeps only the star (review, 5 Dec 2026).
             out.append(item(f"Check news on {short(p['name'])} before his lock",
                             (f"{to_play(pp)}{f' ({st})' if st else ''}; " if pp is not None else f"{st or 'In doubt'}; ") +

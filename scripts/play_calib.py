@@ -49,10 +49,17 @@ def load(path: Path | None = None) -> dict | None:
         try:
             d = json.loads(path.read_text())
             ok = all(isinstance(d["coef"][k], (int, float)) and math.isfinite(d["coef"][k]) for k in COEF)
-            _cache[key] = d if ok and d["coef"]["b1"] > 0 else None     # a falling layer would reverse the report
+            _cache[key] = d if ok and d["coef"]["b1"] > 0 and dated(d) else None   # a falling layer would reverse the report
         except (OSError, ValueError, KeyError, TypeError):
             _cache[key] = None
     return _cache[key]
+
+
+def dated(d: dict) -> bool:
+    """The file says what it was fitted through: integer `fitted.season` and `fitted.through_week` (an undated layer
+    can't be checked point in time, so it is refused)."""
+    fit = d.get("fitted") if isinstance(d, dict) else None
+    return isinstance(fit, dict) and all(type(fit.get(k)) is int for k in ("season", "through_week"))
 
 
 def _logit(p: float) -> float:
@@ -93,7 +100,7 @@ def apply(rows: list[dict], active: set, season: int, week: int, params: dict | 
     how many moved. `active`: gsis ids of players who played one of their last two weeks. A layer fitted on this
     week or later is refused (point in time), as is a missing one: nothing moves."""
     params = load() if params is None else params
-    if not params:
+    if not params or not dated(params):
         return 0
     fit = params.get("fitted") or {}
     if (fit.get("season"), fit.get("through_week")) >= (season, week):

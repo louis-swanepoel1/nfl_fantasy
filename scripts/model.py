@@ -1282,9 +1282,16 @@ def _st(p: dict):
     return (p.get("injury") or {}).get("status")
 
 
+def chance_recalibrated(p: dict) -> bool:
+    """His chance of playing is play_calib's (the report's own number kept in p["matrix"]["p_play_report"]): only
+    then does the slight-miss cut re-derived on that scale (0.70 with PLAY_CALIB_CUTS) apply; QB, K, rows the layer
+    skips and non-live builds keep today's 0.10 (status.slight_doubt's `calibrated`)."""
+    return isinstance(p.get("matrix"), dict) and isinstance(p["matrix"].get("p_play_report"), (int, float))
+
+
 def slight_doubt(p: dict) -> bool:
-    """status.slight_doubt on a board player: unlisted and under 10% to miss (the star only)."""
-    return AV.slight_doubt(_st(p), p.get("p_play"), hurt_pending(p))
+    """status.slight_doubt on a board player: unlisted and under the slight-miss cut to miss (the star only)."""
+    return AV.slight_doubt(_st(p), p.get("p_play"), hurt_pending(p), chance_recalibrated(p))
 
 
 def sub_sound(p: dict) -> bool:
@@ -1845,6 +1852,11 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["matrix"] = {"factors": OM.rank_safe(m["factors"]), "intercept": m["intercept"], "base": m["base"]}
         if m.get("fit"):
             p["matrix"]["fit"] = m["fit"]    # how our number was fitted (own_model.fit_label), for the ledger
+        for k in ("p_play_report", "plays_hurt"):
+            # the report's chance before play_calib recalibrated it (chance_recalibrated reads it) and the plays-hurt
+            # discount d: the ledger's, inside matrix so display.public_board strips them with it
+            if isinstance(m.get(k), (int, float)):
+                p["matrix"][k] = m[k]
         if m.get("recipe"):
             p["matrix"]["recipe"] = m["recipe"]   # the model blend's recipe (blend_live), for the ledger
             if m.get("lean") is not None:         # its line lean's weight and the median before it (ledger)

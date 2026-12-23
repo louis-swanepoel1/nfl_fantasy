@@ -31,7 +31,8 @@ class Default(unittest.TestCase):
 
     def test_live_the_slight_miss_cut_is_the_recalibrated_one(self):
         self.assertEqual((AV.in_doubt_p(), AV.slight_miss(), AV.sub_sound_p(), W.plays_p()), (0.95, 0.70, 0.5, 0.5))
-        self.assertTrue(AV.slight_doubt(None, 0.87))             # 13% to miss: the star only on the new scale
+        self.assertTrue(AV.slight_doubt(None, 0.87, calibrated=True))   # 13% to miss: the star only on the new scale
+        self.assertFalse(AV.slight_doubt(None, 0.87))            # a chance play_calib never touched: today's 0.10
 
     def test_the_constants_are_untouched(self):
         self.assertEqual((AV.IN_DOUBT_P, AV.SLIGHT_MISS, AV.SUB_SOUND_P, W.PLAYS_P, coming.P_BACK_AVAILABLE),

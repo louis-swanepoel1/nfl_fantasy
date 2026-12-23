@@ -126,6 +126,29 @@ class Apply(unittest.TestCase):
         self.assertEqual(PC.starters(rs, {"x", "y", "z"}, {"WR": 2}), {"x", "y"})
         self.assertEqual(PC.starters(list(reversed(rs)), {"x", "y", "z"}, {"WR": 2}), {"x", "y"})
 
+    def test_a_starter_must_have_played_recently(self):
+        """The top-N points a game count only among players active in the last two weeks: a long-absent scorer is
+        not starter-level (dropping the `active` requirement fails here)."""
+        rs = [row("x", recent=25.0), row("y", recent=10.0), row("z", recent=8.0)]
+        self.assertEqual(PC.starters(rs, {"y", "z"}, {"WR": 1}), {"y"})
+        self.assertEqual(PC.starters(rs, set(), {"WR": 1}), set())
+
+    def test_an_undated_layer_is_refused(self):
+        """N1: a layer without integer fitted.season and through_week is refused by load and apply (no TypeError
+        comparing None with the week), so the matrix build serves the report's chance."""
+        for fitted in (None, {}, {"season": 2026}, {"season": None, "through_week": None},
+                       {"season": 2026, "through_week": "11"}):
+            p = {"version": 1, "coef": COEF}
+            if fitted is not None:
+                p["fitted"] = fitted
+            with tempfile.TemporaryDirectory() as t:
+                f = Path(t) / "x.json"
+                f.write_text(json.dumps(p))
+                self.assertIsNone(PC.load(f))
+            rs = self.rows()
+            self.assertEqual(PC.apply(rs, {"a"}, 2026, 14, p), 0)
+            self.assertNotIn("p_play_report", rs[0])
+
     def test_a_layer_fitted_on_this_week_or_later_is_refused(self):
         for s, w in ((2026, 11), (2026, 5), (2025, 14)):
             rs = self.rows()
@@ -155,12 +178,78 @@ class Cuts(unittest.TestCase):
             self.assertEqual((AV.in_doubt_p(), AV.slight_miss(), AV.sub_sound_p()), (0.95, 0.70, 0.5))
             self.assertFalse(AV.in_doubt(None, 0.98))            # an unlisted regular, a full practice: no star
             self.assertTrue(AV.in_doubt(None, 0.80))
-            self.assertTrue(AV.slight_doubt(None, 0.80))         # unlisted: the star only
+            self.assertTrue(AV.slight_doubt(None, 0.80, calibrated=True))   # unlisted: the star only
             self.assertTrue(AV.in_doubt("Questionable", 0.97))   # any listing is in doubt, whatever the chance
 
     def test_the_cuts_alone_do_nothing(self):
         with on("PLAY_CALIB_CUTS"):
             self.assertEqual((AV.in_doubt_p(), AV.slight_miss()), (0.95, 0.10))
+
+
+class SlightMissOnlyOnTheRecalibratedChance(unittest.TestCase):
+    """B2: the 0.70 slight-miss cut was derived on play_calib's chance; a chance the layer never touched (QB, K, a
+    row it skips, a non-live build) keeps today's 0.10, so an unlisted QB at 60% keeps his check-news line and his
+    no-cover card."""
+
+    def player(self, pos, p, recal=None):
+        m = {"factors": [], "intercept": 0.0}
+        if recal is not None:
+            m["p_play_report"] = recal
+        return {"id": pos.lower(), "pos": pos, "p_play": p, "injury": {"status": None}, "matrix": m}
+
+    def test_the_cut_by_scale(self):
+        with on("PLAY_CALIB", "PLAY_CALIB_CUTS"):
+            self.assertEqual((AV.slight_miss(), AV.slight_miss(calibrated=False)), (0.70, 0.10))
+            self.assertFalse(AV.slight_doubt(None, 0.6))                    # an unlisted QB at 60%: the full card
+            self.assertTrue(AV.slight_doubt(None, 0.75, calibrated=True))  # a recalibrated WR at 75%: the star only
+            self.assertTrue(AV.slight_doubt(None, 0.92))                    # today's rule still holds uncalibrated
+        with on():
+            self.assertFalse(AV.slight_doubt(None, 0.75, calibrated=True))  # pair off: today's 0.10 either way
+
+    def test_board_players(self):
+        import model
+        qb, wr = self.player("QB", 0.6), self.player("WR", 0.75, recal=0.55)
+        with on("PLAY_CALIB", "PLAY_CALIB_CUTS"):
+            self.assertTrue(model.chance_recalibrated(wr))
+            self.assertFalse(model.chance_recalibrated(qb))
+            self.assertTrue(model.player_in_doubt(qb) and not model.slight_doubt(qb))
+            self.assertTrue(model.slight_doubt(wr))
+            self.assertFalse(model.slight_doubt(self.player("WR", 0.75)))  # an RB/WR/TE row the layer skipped
+
+    def test_the_check_news_line_for_an_uncalibrated_qb(self):
+        import suggestions as SG
+        self.assertIn("chance_recalibrated", SG.__dict__)
+        qb = self.player("QB", 0.6)
+        with on("PLAY_CALIB", "PLAY_CALIB_CUTS"):
+            self.assertFalse(AV.slight_doubt(None, qb["p_play"], False, SG.chance_recalibrated(qb)))
+            wr = self.player("WR", 0.75, recal=0.55)
+            self.assertTrue(AV.slight_doubt(None, wr["p_play"], False, SG.chance_recalibrated(wr)))
+
+    def test_week_risks(self):
+        import suggestions as SG
+
+        def risks(p):
+            return SG.week_risks({"players": [dict(p, name="Al Bee", slot=p["pos"])],
+                                  "lineup": [{"slot": p["pos"], "player_id": p["id"]}]})
+        with on("PLAY_CALIB", "PLAY_CALIB_CUTS"):
+            self.assertTrue(any("Check news" in r.get("text", "") for r in risks(self.player("QB", 0.6))))
+            self.assertEqual(risks(self.player("WR", 0.75, recal=0.55)), [])     # the star only
+
+    def test_the_mark_stays_private(self):
+        import display
+        import ledger
+        wr = dict(self.player("WR", 0.75, recal=0.55), name="W", team="KC", kickoff_utc="2026-12-27T18:00:00Z",
+                  exp_pts=7.0)
+        wr["matrix"]["plays_hurt"] = 0.06
+        board = {"season": 2026, "week": 17, "generated_at": "2026-12-26T10:00:00Z", "players": [wr]}
+        pub = display.public_board(board)
+        self.assertNotIn("p_play_report", json.dumps(pub))
+        self.assertNotIn("plays_hurt", json.dumps(pub))
+        with tempfile.TemporaryDirectory() as d:
+            from datetime import datetime, timezone
+            rec = ledger.update(board, Path(d), now=datetime(2026, 12, 26, 10, tzinfo=timezone.utc))
+        e = rec["players"]["wr"]
+        self.assertEqual((e["p_play_report"], e["plays_hurt"]), (0.55, 0.06))
 
 
 if __name__ == "__main__":

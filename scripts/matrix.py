@@ -1597,6 +1597,10 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
         }
         if r.get("p_basis"):
             out[r["sleeper_id"]]["p_basis"] = r["p_basis"]    # hurt_this_week: the chance's source
+        if r.get("p_play_report") is not None:
+            # play_calib recalibrated his chance (the report's own number kept): the 0.70 slight-miss cut reads only
+            # such a chance (status.slight_doubt's `calibrated`); private, carried in the board player's matrix
+            out[r["sleeper_id"]]["p_play_report"] = r["p_play_report"]
         if r.get("vac_out"):
             out[r["sleeper_id"]]["vac_out"] = r["vac_out"]    # display: teammates out (model.adjustments)
         try:   # display: the injuries-around-him inputs' points with nobody out (model.adjustments)

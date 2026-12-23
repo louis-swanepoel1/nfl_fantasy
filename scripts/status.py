@@ -134,7 +134,13 @@ def in_doubt_p() -> float:
     return _derived("IN_DOUBT_P", IN_DOUBT_P)
 
 
-def slight_miss() -> float:
+def slight_miss(calibrated: bool = True) -> float:
+    """The slight-miss cut for a chance on the scale it is served on. `calibrated`: play_calib recalibrated this
+    chance. With PLAY_CALIB on, an uncalibrated chance (QB, K, a row the layer skips) keeps today's SLIGHT_MISS: the
+    re-derived cut belongs to the recalibrated scale only."""
+    import derived_r6
+    if not calibrated and derived_r6.named_on("PLAY_CALIB"):
+        return SLIGHT_MISS
     return _derived("SLIGHT_MISS", SLIGHT_MISS)
 
 
@@ -384,12 +390,14 @@ def in_doubt(status=None, p_play: float | None = None, hurt: bool = False) -> bo
     return category(status) in (QUESTIONABLE, DOUBTFUL)
 
 
-def slight_doubt(status=None, p_play: float | None = None, hurt: bool = False) -> bool:
+def slight_doubt(status=None, p_play: float | None = None, hurt: bool = False, calibrated: bool = False) -> bool:
     """In doubt only on a learned chance just under IN_DOUBT_P: no listing, not hurt_pending, and a
     miss chance under SLIGHT_MISS (Okonkwo at 92%). He keeps the page's star and can still get an
-    auto-sub when one is spare, but no "nobody can cover him" card and no "check news" line."""
+    auto-sub when one is spare, but no "nobody can cover him" card and no "check news" line.
+    `calibrated`: play_calib recalibrated this chance (model.chance_recalibrated); only then is the cut the
+    re-derived one (slight_miss)."""
     return (in_doubt(status, p_play, hurt) and not hurt and category(status) == HEALTHY
-            and p_play is not None and 1 - p_play < slight_miss())
+            and p_play is not None and 1 - p_play < slight_miss(calibrated))
 
 
 def sub_sound(status=None, p_play: float | None = None, hurt: bool = False) -> bool:
