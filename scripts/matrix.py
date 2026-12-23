@@ -34,6 +34,7 @@ import status as AV
 import healthy_share as HS  # noqa: E402
 import kdef  # noqa: E402
 import later_weeks  # noqa: E402
+import play_calib as PC  # noqa: E402
 from actuals import played, score, week_stats  # noqa: E402
 from model import ADJ_GROUPS, SKILL, Ctx, Inputs, ramp_share, season_share  # noqa: E402
 from sources import FIRST_SEASON, ROOT, SLEEPER_TO_NFLVERSE_TEAM, Fetcher, kickoff_utc, num  # noqa: E402
@@ -1072,6 +1073,9 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
     if live and sleeper_players:
         # After own_model's inputs: his own chance (his teammates read the same chance, hurt_chances above).
         hurt_this_week(ctx, rows, sleeper_players, qb_field, U, hurt_ret)
+    if live and PC.is_on():
+        # Off by default (derived_r6 PLAY_CALIB): his own chance recalibrated for regulars; roles read p_play_roles.
+        PC.apply(rows, {g for g, by_wk in d.rows.items() if w - 1 in by_wk or w - 2 in by_wk}, s, w)
     for r in rows:
         st = stats.get(r["sleeper_id"] or "", {})
         r["actual"] = score(st, U.scoring) if st else None

@@ -127,7 +127,7 @@ def _derived(name: str, today: float) -> float:
     reader of the three cuts goes through in_doubt_p, slight_miss and sub_sound_p, so the board's flags
     (players[].in_doubt) carry the switch to the page."""
     import derived_r6
-    return derived_r6.value(name, today)
+    return derived_r6.availability_cut(name, today)
 
 
 def in_doubt_p() -> float:

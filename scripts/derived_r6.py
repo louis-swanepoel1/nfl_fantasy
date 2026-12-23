@@ -21,6 +21,13 @@ matter: an unlisted player with a full final practice is served 92% and plays 98
     SUB_SOUND_P      status.sub_sound and waivers.plays_p (the Questionable line): "our model says he plays this
                      week" (today 0.5). Derived 0.60, the plateau centre; the same rule as 0.5 on all but one row
                      of six seasons (nobody is served 45-62%). DropCost's later weeks read the return curve: 0.5.
+
+The chance of playing, recalibrated (reports/play_chance_calib.md; owner, 23 Dec 2026: "Recalibrate the chance first"):
+    PLAY_CALIB       play_calib: an RB/WR/TE's own chance from a final-report line reads the layer fitted on the
+                     players fantasy teams use (data/play_calib.json) in place of the report table's number.
+    PLAY_CALIB_CUTS  the in-doubt bar and the slight-miss cut re-derived on that chance (IN_DOUBT_P 0.88,
+                     SLIGHT_MISS 0.25). Read only while PLAY_CALIB is on; and while PLAY_CALIB is on the three
+                     served-scale values above are never read (they belong to the chance as served today).
 """
 from __future__ import annotations
 
@@ -33,7 +40,25 @@ VALUES = {
     "IN_DOUBT_P": 0.45,
     "SLIGHT_MISS": 0.55,
     "SUB_SOUND_P": 0.60,
+    "PLAY_CALIB": True,
+    "PLAY_CALIB_CUTS": {"IN_DOUBT_P": 0.88, "SLIGHT_MISS": 0.25},
 }
+SERVED_SCALE = ("IN_DOUBT_P", "SLIGHT_MISS", "SUB_SOUND_P")     # derived on today's served chance of playing
+
+
+def named_on(name: str) -> bool:
+    """Switched on by name. The play-chance switches change the scale every availability cut is read on, so
+    `ON = True` (every derived constant) does not reach them: they are named, or off."""
+    return isinstance(ON, (set, frozenset, tuple, list)) and name in ON
+
+
+def availability_cut(name: str, today):
+    """One of the availability cuts on the scale the chance is served on: with PLAY_CALIB on, the cut re-derived on
+    the recalibrated chance when PLAY_CALIB_CUTS is on too, else today's value (a served-scale derived value would
+    be wrong there); with PLAY_CALIB off, `value(name, today)` as before."""
+    if named_on("PLAY_CALIB"):
+        return VALUES["PLAY_CALIB_CUTS"].get(name, today) if named_on("PLAY_CALIB_CUTS") else today
+    return value(name, today)
 # Derived and equal to today's value (no entry needed): gameclock.GAME_LENGTH 4 h; stakes' no-history claim risk 0.25;
 # coming.P_BACK_AVAILABLE 0.5 (the return curve is calibrated; pick-right peaks at 0.5, interval 0.45 to 0.55).
 ON: frozenset | bool = frozenset()
