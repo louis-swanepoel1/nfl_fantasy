@@ -22,15 +22,22 @@ def on(*names):
 
 
 class Default(unittest.TestCase):
-    """A switch changes only on the owner's word: turning one on by default fails here."""
+    """A switch changes only on the owner's word: turning one of the served-scale cuts on by default fails here.
+    The play-chance pair is on (23 Dec 2026), so the live cuts read the recalibrated scale (tests/test_play_calib.py);
+    with the pair off every rule reads today's value."""
 
     def test_nothing_is_on(self):
         self.assertFalse(any(R6.is_on(n) for n in ("IN_DOUBT_P", "SLIGHT_MISS", "SUB_SOUND_P")))
+
+    def test_live_the_slight_miss_cut_is_the_recalibrated_one(self):
+        self.assertEqual((AV.in_doubt_p(), AV.slight_miss(), AV.sub_sound_p(), W.plays_p()), (0.95, 0.70, 0.5, 0.5))
+        self.assertTrue(AV.slight_doubt(None, 0.87))             # 13% to miss: the star only on the new scale
 
     def test_the_constants_are_untouched(self):
         self.assertEqual((AV.IN_DOUBT_P, AV.SLIGHT_MISS, AV.SUB_SOUND_P, W.PLAYS_P, coming.P_BACK_AVAILABLE),
                          (0.95, 0.10, 0.5, 0.5, 0.5))
 
+    @on()
     def test_every_rule_reads_todays_value(self):
         self.assertEqual((AV.in_doubt_p(), AV.slight_miss(), AV.sub_sound_p(), W.plays_p()), (0.95, 0.10, 0.5, 0.5))
         self.assertTrue(AV.in_doubt(None, 0.92))                 # unlisted, a full practice: starred today

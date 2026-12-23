@@ -32,19 +32,32 @@ def row(gsis, pos="WR", p=0.92, status=None, practice="Full Participation in Pra
 
 
 class Default(unittest.TestCase):
-    """A switch changes only on the owner's word: turning it on by default fails here."""
+    """On by the owner's word (23 Dec 2026, option card: "Review, then on", the pair with PLAYS_HURT). Switching
+    either half off by default fails here."""
 
-    def test_off(self):
-        self.assertFalse(PC.is_on())
-        self.assertFalse(R6.named_on("PLAY_CALIB") or R6.named_on("PLAY_CALIB_CUTS"))
+    def test_on(self):
+        self.assertTrue(PC.is_on())
+        self.assertTrue(R6.named_on("PLAY_CALIB") and R6.named_on("PLAY_CALIB_CUTS"))
 
     def test_every_derived_constant_on_does_not_reach_it(self):
         with mock.patch.object(R6, "ON", True):
             self.assertFalse(PC.is_on())
             self.assertEqual(AV.in_doubt_p(), 0.45)          # the served-scale value, on today's chance
 
-    def test_the_cuts_read_todays_values(self):
-        self.assertEqual((AV.in_doubt_p(), AV.slight_miss(), AV.sub_sound_p()), (0.95, 0.10, 0.5))
+    def test_the_cuts_read_the_recalibrated_values(self):
+        self.assertEqual((AV.in_doubt_p(), AV.slight_miss(), AV.sub_sound_p()), (0.95, 0.70, 0.5))
+
+    def test_switched_off_the_cuts_read_todays_values(self):
+        with on():
+            self.assertFalse(PC.is_on())
+            self.assertEqual((AV.in_doubt_p(), AV.slight_miss(), AV.sub_sound_p()), (0.95, 0.10, 0.5))
+
+    def test_the_shipped_layer_is_dated_before_this_week(self):
+        d = PC.load(PC.PARAMS_PATH)
+        f = d["fitted"]
+        self.assertIsInstance(f["season"], int)
+        self.assertIsInstance(f["through_week"], int)
+        self.assertGreaterEqual((f["season"], f["through_week"]), (2026, 1))
 
     def test_the_week_rows_hook_is_behind_the_switch(self):
         src = (ROOT / "scripts" / "matrix.py").read_text()

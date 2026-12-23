@@ -41,11 +41,21 @@ def values():
 
 
 class Default(unittest.TestCase):
-    """A switch changes only on the owner's word: turning it on by default fails here."""
+    """On by the owner's word (23 Dec 2026, option card: "Review, then on", the pair with PLAY_CALIB). Switching it
+    off by default fails here."""
 
-    def test_off(self):
-        self.assertFalse(PH.is_on())
-        self.assertFalse(R6.named_on("PLAYS_HURT"))
+    def test_on(self):
+        self.assertTrue(PH.is_on())
+        self.assertTrue(R6.named_on("PLAYS_HURT"))
+
+    def test_switched_off(self):
+        with on():
+            self.assertFalse(PH.is_on())
+
+    def test_the_live_table_is_dated(self):
+        f = PH.load(PH.PARAMS_PATH)["fitted"]
+        self.assertIsInstance(f["season"], int)
+        self.assertIsInstance(f["through_week"], int)
 
     def test_all_derived_does_not_reach_it(self):
         with mock.patch.object(R6, "ON", True):
@@ -129,7 +139,8 @@ class Hook(unittest.TestCase):
 
     def test_off_is_identity(self):
         r = self.res()
-        self.assertIs(self.M.plays_hurt_values(r, self.inp, 16, True), r)
+        with on():
+            self.assertIs(self.M.plays_hurt_values(r, self.inp, 16, True), r)
         with on("PLAYS_HURT"):
             self.assertIs(self.M.plays_hurt_values(r, self.inp, 16, True), r)
 

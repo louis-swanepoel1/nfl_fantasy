@@ -71,10 +71,11 @@ def availability_cut(name: str, today):
     return value(name, today)
 # Derived and equal to today's value (no entry needed): gameclock.GAME_LENGTH 4 h; stakes' no-history claim risk 0.25;
 # coming.P_BACK_AVAILABLE 0.5 (the return curve is calibrated; pick-right peaks at 0.5, interval 0.45 to 0.55).
-# On by the owner's word (23 Dec 2026, option cards): block FULL_GAIN at RB/WR/TE, good-stash INHERIT. Kept off:
-# SLOT_SWITCH_MIN ("Keep 0.5"), REPL_RANK and REPL_RANK_KDEF (a season replay of adds and drops decides first),
-# the served-scale availability cuts.
-ON: frozenset | bool = frozenset({"FULL_GAIN", "INHERIT"})
+# On by the owner's word (23 Dec 2026, option cards): block FULL_GAIN at RB/WR/TE, good-stash INHERIT; the play-chance
+# pair, PLAY_CALIB with its cuts and PLAYS_HURT ("Review, then on"). Kept off: SLOT_SWITCH_MIN ("Keep 0.5"),
+# REPL_RANK and REPL_RANK_KDEF (a season replay of adds and drops decides first); the served-scale availability cuts
+# (IN_DOUBT_P 0.45, SLIGHT_MISS 0.55, SUB_SOUND_P 0.60) are never read while PLAY_CALIB is on.
+ON: frozenset | bool = frozenset({"FULL_GAIN", "INHERIT", "PLAY_CALIB", "PLAY_CALIB_CUTS", "PLAYS_HURT"})
 
 
 def is_on(name: str) -> bool:
