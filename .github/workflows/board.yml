@@ -132,7 +132,7 @@ env:
   # The offline test modules, written once: the deploy gate (build job, no numpy) and the
   # numpy job run this same list.
   OFFLINE_TESTS: >-
-    tests.test_offline tests.test_win_lineup tests.test_practice_note tests.test_matrix tests.test_wrap tests.test_wrap_live tests.test_stats tests.test_kdef tests.test_new_kicker
+    tests.test_offline tests.test_win_lineup tests.test_practice_note tests.test_matrix tests.test_wrap tests.test_wrap_live tests.test_stats tests.test_kdef tests.test_new_kicker tests.test_derived_r2
     tests.test_script_adj tests.test_sim tests.test_ranges tests.test_qb_context tests.test_ledger tests.test_ledger_wide tests.test_team_state
     tests.test_nerd_report tests.test_league_sim tests.test_league_now_card tests.test_bracket_odds tests.test_odds_cover tests.test_qb_proj tests.test_returns tests.test_keepers tests.test_season_rollover tests.test_calibrate
     tests.test_challengers tests.test_def_absences tests.test_qb_rush tests.test_protocol tests.test_wr_fit_switches tests.test_pairwise

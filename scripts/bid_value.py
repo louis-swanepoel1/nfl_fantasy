@@ -82,9 +82,27 @@ NO_RUSH = 1.1               # starts later: MEASURED, level 1.0 to 1.25 (the sam
 LADDER_TUNED = True          # on (owner, 23 Dec 2026: "Switch to 75th"): an empty spot bids over the 75th
 
 
+# Round 2 of the derivation protocol (owner, 23 Dec 2026: "It must be derived from data";
+# reports/redo_r2_bars_rungs.md). Values read from this league's claims on realised lineup dollars, each past the
+# sound path; OFF until the owner says. True turns every entry on, a set of names only those.
+#   LADDER_Q  0.10: "starts now" and empty-spot bids a dollar over the 10th percentile of comparable wins (198 of
+#             217 claims kept for $277 against $2,670; z 6.3, 2026 z 2.3); the market's own mark "pq" carries it.
+#   NO_RUSH   1.0:  the rule's floor (likely + 1) alone; 0.5 to 1.0 bid the same (the same 48 claims for $11 less).
+#   GO_BID_Q  0.80: the quantile whose price won 3 claims in 4 walk-forward (0.75 won 70%).
+DERIVED_R2 = False
+DERIVED_R2_VALUES = {"LADDER_Q": 0.10, "NO_RUSH": 1.0, "GO_BID_Q": 0.80}
+
+
+def derived_r2(name: str, today):
+    """Today's value, or the derived one when DERIVED_R2 is True or names it."""
+    on = DERIVED_R2 is True or (isinstance(DERIVED_R2, (set, frozenset, tuple, list)) and name in DERIVED_R2)
+    return DERIVED_R2_VALUES[name] if on else today
+
+
 def ladder() -> dict:
-    """The rungs suggest_bid uses: today's, or Stage 10's measured ones when LADDER_TUNED."""
-    return {"q": LADDER_Q, "need_q": NEED_Q_DERIVED if LADDER_TUNED else NEED_Q, "no_rush": NO_RUSH}
+    """The rungs suggest_bid uses: today's, Stage 10's measured ones when LADDER_TUNED, round 2's when DERIVED_R2."""
+    return {"q": derived_r2("LADDER_Q", LADDER_Q), "need_q": NEED_Q_DERIVED if LADDER_TUNED else NEED_Q,
+            "no_rush": derived_r2("NO_RUSH", NO_RUSH)}
 
 
 CLASSES = ("starter now", "starter soon", "future", "bench")   # no "auto-sub": covering a starter in doubt is no waiver need (owner, 11 Dec 2026)
@@ -388,7 +406,16 @@ def suggest_bid(value: float, market: dict, faab_left: float, cls: str, need: bo
     if vd < dollars(likely):
         return 1, "below market", f"worth ${vd} · market ${dollars(likely)} · bid $1"
     rungs = ladder()
-    if need:
+    floor = likely
+    pq = market.get("pq") if rungs["q"] != LADDER_Q else None     # the derived quantile's own mark (DERIVED_R2)
+    if pq is not None and (need or cls == "starter now"):
+        # round 2: one quantile for an empty spot and a starter; under the median the rule's floor comes down with it
+        floor = min(likely, pq)
+        target = max(pq, floor) + 1
+        how = "to win: fills an empty spot" if need else f"over {round(rungs['q'] * 100)}% of similar wins"
+        if hot and contested and not need:
+            target, how = max(target, contested + 1), how + " and contested claims"
+    elif need:
         # the market holds two upper marks (p75, p90): the empty-spot rung reads the one its quantile names
         top = max(p90, p75, likely) if rungs["need_q"] > LADDER_Q else max(p75, likely)
         target, how = top + 1, "to win: fills an empty spot"
@@ -398,7 +425,7 @@ def suggest_bid(value: float, market: dict, faab_left: float, cls: str, need: bo
             target = max(target, contested + 1)
     else:
         target, how = math.ceil(likely * rungs["no_rush"] + 0.5), "no rush"
-    target = max(target, math.ceil(likely) + 1) if likely >= 1 else max(target, 1)
+    target = max(target, math.ceil(floor) + 1) if floor >= 1 else max(target, 1)
     sug = int(min(vd, target, faab_left))
     capped = sug < target
     return sug, ("value-capped" if capped else "bid to win"), (
@@ -555,4 +582,5 @@ def market_before(rows: list[dict], season: int, leg: int, pos: str, value: floa
     wtd.sort(key=lambda x: -x[1])
     fr = [(r["frac"], w) for r, w in wtd[:neighbours]]
     return {q: round(wquant(fr, x) * avg_left_now, 1) for q, x in
-            (("likely", 0.5), ("p25", 0.25), ("p75", 0.75), ("p90", 0.9))} | {"n": len(pool)}
+            (("likely", 0.5), ("p25", 0.25), ("p75", 0.75), ("p90", 0.9))
+            + ((("pq", ladder()["q"]),) if ladder()["q"] != LADDER_Q else ())} | {"n": len(pool)}

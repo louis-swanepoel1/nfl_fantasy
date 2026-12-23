@@ -458,6 +458,8 @@ class BidModel:
         return {
             "likely": round(likely), "range": [round(lo), round(hi)], "suggested": sug,
             "p90": round(self._wquant(fr, 0.9) * avg_left_now),
+            **({"pq": round(self._wquant(fr, bid_value.ladder()["q"]) * avg_left_now)}
+               if bid_value.ladder()["q"] != bid_value.LADDER_Q else {}),        # the derived rung's mark (DERIVED_R2)
             "pct_of_past_wins_at_or_below": beats,
             "outbid_by": sum(1 for v in lefts.values() if v > sug),
             "short_of_likely": my_left < likely,
@@ -1670,7 +1672,8 @@ def mark_keepers(kc: dict | None, rows: list[dict], sps: dict) -> None:
 
 def market_of(bid: dict) -> dict:
     lo, hi = (bid.get("range") or [0, 0])[:2]
-    return {"likely": bid.get("likely") or 0, "p25": lo, "p75": hi, "p90": bid.get("p90", hi)}
+    return {"likely": bid.get("likely") or 0, "p25": lo, "p75": hi, "p90": bid.get("p90", hi),
+            **({"pq": bid["pq"]} if "pq" in bid else {})}
 
 
 def doubt_plays(players: list[dict], lineup_ids, played=()) -> list[dict]:
@@ -1872,6 +1875,40 @@ PLAYOFF_CONTEST_RATE = 0.07  # Weeks 15-17, every position (8 of 110): half the 
 CONTEST_WIN = {"DEF": 0.14, "K": 0.27}   # the K/DEF bid rule's seats won when contested (DEF 15 of 106, K 4 of 15)
 CONTEST_PAID = {"DEF": 8, "K": 5}        # median winning bid of a contested claim
 CONTEST_FALLBACK = 0.25     # a switch claimed where 1 in 4+ claims are contested names a second choice (same drop)
+
+# Round 2 of the derivation protocol (owner, 23 Dec 2026: "It must be derived from data";
+# reports/redo_r2_bars_rungs.md). Each value passed the sound path; OFF until the owner says. True turns every
+# entry on, a set of names only those.
+#   STREAM_GAIN 1.875: the walk-forward pick on this league's K/DEF team-weeks at the claim's price and landing
+#               chance (plateau 1.25 to 2.25; K and DEF not different, z 0.95 and -0.78).
+#   FA_EDGE "landing": no fixed edge. The free add is taken when its gain >= the claim's landing chance x (the
+#               claim's gain - its bid in points): at the main DEF run (56% to land) the free add wins, at other
+#               runs (88%) the claim does.
+#   KDEF_KEEP 0.0: bench Sleeper's starter for any higher number (plateau -0.375 to 0.375; a tie keeps his).
+#   SWAP_CLOSE 0.9: model._swap_plan's close call on the page's ratio (calls from 0.85 to 0.9 are right 59%).
+DERIVED_R2 = False
+DERIVED_R2_VALUES = {"STREAM_GAIN": 1.875, "FA_EDGE": "landing", "KDEF_KEEP": 0.0, "SWAP_CLOSE": 0.9}
+FAAB_POINT = 0.39           # lineup points a FAAB dollar stands for (the bid rule's $2.56 a point; Stage 10: 0.42 bought)
+
+
+def derived_r2(name: str, today):
+    """Today's value, or the derived one when DERIVED_R2 is True or names it."""
+    on = DERIVED_R2 is True or (isinstance(DERIVED_R2, (set, frozenset, tuple, list)) and name in DERIVED_R2)
+    return DERIVED_R2_VALUES[name] if on else today
+
+
+def stream_gain() -> float:
+    return derived_r2("STREAM_GAIN", STREAM_GAIN)
+
+
+def free_add_over_claim(fa_week: float, claim_week: float, base_week: float, odds: dict | None, bid: float | None) -> bool:
+    """Is the free K/DEF taken instead of the best claim? Today: within FA_EDGE of it. Derived (FA_EDGE "landing"):
+    when his gain is at least the claim's chance to land x (the claim's gain - its bid in points)."""
+    if derived_r2("FA_EDGE", None) != "landing":
+        return fa_week >= claim_week - FA_EDGE
+    rate, win = (odds or {}).get("rate") or 0.0, (odds or {}).get("win") or 0.0
+    p_land = 1.0 - rate * (1.0 - win)
+    return fa_week - base_week >= p_land * (claim_week - base_week - (bid or 0) * FAAB_POINT)
 
 
 def pct(p: float) -> str:
@@ -2075,7 +2112,7 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
     if st and not (pivot and pivot["player_id"] == st["player_id"]):
         who = next((c["name"] for c in kd.get("stream", []) if c["player_id"] == st["player_id"]), "the stream")
         reason = None
-        if best_gain < STREAM_GAIN:
+        if best_gain < stream_gain():
             reason = (f"only {best_gain:+.1f} this week over {pivot['name']}, the switch claimed above it" if pivot
                       else f"only {best_gain:+.1f} this week over yours")
         elif not stream_drop and eligible:
@@ -2089,7 +2126,9 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
             stream_off = {"player_id": st["player_id"], "name": who, "reason": reason}
             skipped.append(f"Stream {who} not claimed: {reason}")
     if st and stream_drop and fa and fa["this_week"] and fa["this_week"] - base_week > max(cost, 0.0) \
-            and fa["this_week"] - base_week >= STREAM_GAIN and fa["this_week"] >= best_claim - FA_EDGE:
+            and fa["this_week"] - base_week >= stream_gain() \
+            and free_add_over_claim(fa["this_week"], best_claim, base_week,
+                                    contest_odds(pos, None, tm, playoff=bool(kd.get("goal_weeks"))), uncont + 2):
         # A free agent nearly as good as the best claim: take him now (no bid, no
         # bidding war); the claim stack becomes the alternative.
         steps.append({"kind": "now", "add": {"id": fa["player_id"], "name": fa["name"], "pos": pos, "team": fa["team"]},
@@ -2111,7 +2150,7 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
         bid0 = int(max(1, min(uncont + 2, left - STREAM_CHAIN)))
         for i, c in enumerate(streams[:STREAM_CHAIN]):
             gw = round((c["this_week"] or 0) - base_week, 1)
-            if gw <= max(cost, 0.0) or (i == 0 and gw < STREAM_GAIN):
+            if gw <= max(cost, 0.0) or (i == 0 and gw < stream_gain()):
                 break
             bid = max(1, bid0 - i)
             si = c.get("importance_stream")
@@ -3807,7 +3846,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                "stream": stream, "pivot": pivot, "advice": [], **({"goal_weeks": True} if goal_weeks else {}),
                # No game that counts this week (a playoff bye, a place game): a switch has no "now".
                **({"no_game_now": True} if wk in dead_wks else {})}
-        if stream and stream[0]["this_week"] - my_this >= STREAM_GAIN:
+        if stream and stream[0]["this_week"] - my_this >= stream_gain():
             c = stream[0]
             out["advice"].append({"kind": "stream", "player_id": c["player_id"],
                                   "text": f"Stream {c['name']}: {c['this_week']} vs {my_this:.1f} for yours"
