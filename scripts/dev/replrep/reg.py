@@ -70,11 +70,19 @@ KDEF = (
 
 def register():
     r = protocol.Registry(REG)
-    r.register("repl_rank_replay", "skill", primary=True, spec="PRIMARY (RB/WR/TE: derived_r6 REPL_RANK). " + SKILL + VERDICT)
-    r.register("repl_rank_replay_kdef", "kdef", primary=True, spec="PRIMARY for derived_r6 REPL_RANK_KDEF, its own switch. " + KDEF + VERDICT)
-    r.register("repl_rank_replay", "unguarded", primary=False, spec=(
-        "The skill replay without the kept-next-season guard: the count of drops of players kept the next season "
-        "per rank (the live rule never drops a possible keeper whatever the floor; this shows what the guard does)."))
+    if ("repl_rank_replay", "skill") not in r._reg:
+        r.register("repl_rank_replay", "skill", primary=True, spec="PRIMARY (RB/WR/TE: derived_r6 REPL_RANK). " + SKILL + VERDICT)
+        r.register("repl_rank_replay_kdef", "kdef", primary=True, spec="PRIMARY for derived_r6 REPL_RANK_KDEF, its own switch. " + KDEF + VERDICT)
+        r.register("repl_rank_replay", "unguarded", primary=False, spec=(
+            "The skill replay without the kept-next-season guard: the count of drops of players kept the next season "
+            "per rank (the live rule never drops a possible keeper whatever the floor; this shows what the guard does)."))
+    if ("repl_rank_replay", "excl_self") not in r._reg:
+        r.register("repl_rank_replay", "excl_self", primary=False, spec=(
+            "Registered AFTER the first scores were seen (rank 1 removed 360 of 474 plan steps: the candidate sits in "
+            "his own floor, so the best free agent's later weeks are worth 0 by construction). Diagnostic, never "
+            "adoptable: the same skill replay and changed-decision leg with each candidate left out of the free-agent "
+            "pool his own floor is read from (the rank-th best OTHER free agent), so his row has its own drop; ranks "
+            "1-4 that way (40 = rank 4 that way) against today's rank 4 with the candidate in."))
     print("registered", REG)
 
 

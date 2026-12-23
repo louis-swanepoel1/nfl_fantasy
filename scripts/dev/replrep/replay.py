@@ -42,9 +42,10 @@ class World(AB.World):
         super().__init__(*a)
         self._evf = {}
 
-    def evaluate_f(self, s, w, roster, others, rank, guard=True):
-        """(drop, rows at the bar) under the floor at `rank` (0: none)."""
-        key = (s, w, roster, others if isinstance(others, frozenset) else frozenset(others), rank, guard)
+    def evaluate_f(self, s, w, roster, others, rank, guard=True, excl=False):
+        """(drop, rows at the bar) under the floor at `rank` (0: none). excl (a diagnostic registered after the
+        first scores): a candidate is left out of his own floor, so each row carries its own drop."""
+        key = (s, w, roster, others if isinstance(others, frozenset) else frozenset(others), rank, guard, excl)
         if key in self._evf:
             return self._evf[key]
         kn = self.known[(s, w)]
@@ -54,40 +55,49 @@ class World(AB.World):
 
         def val(e, k):
             return e[0] if k == w else (e[1] if e[2] in self.plays[(s, k)] else 0.0)
-        ph = {}
-        for k in weeks:
-            ph[k] = []
-            if rank:
-                for pos in NEED:
-                    f = kth([val(e, k) for _, e in free if e[3] == pos], rank)
-                    if f > 0:
-                        ph[k] += [(f, 0.0, pos, f"~{pos}{j}") for j in range(NEED[pos] + 2)]
         P = {k: {i: (val(kn[i], k), 0.0, kn[i][3], i) for i in mine} for k in weeks}
-        baseF = {k: lineup(list(P[k].values()) + ph[k]) for k in weeks}
         baseU = {k: lineup(list(P[k].values())) for k in weeks[:2]}
         kept = self.kept.get(s + 1, set()) if guard else set()
-        best = None
-        for i in sorted(mine):
-            if i in kept:
-                continue
-            cost = sum(wt(k) * (baseF[k][0] - lineup([p for j, p in P[k].items() if j != i] + ph[k])[0])
-                       for k in weeks if i in baseF[k][2])
-            t = (round(cost, 6), kn[i][1], i)
-            if best is None or t < best:
-                best = t
-        if best is None:
+        pool = {pos: {k: sorted(((val(e, k), c) for c, e in free if e[3] == pos and val(e, k) > 0), reverse=True)[:rank + 1]
+                      for k in weeks} for pos in NEED} if rank else {}
+
+        def setup(skip=None):
+            ph = {}
+            for k in weeks:
+                ph[k] = []
+                for pos in (NEED if rank else ()):
+                    vs = [v for v, c in pool[pos][k] if c != skip]
+                    if vs:
+                        f = vs[min(rank, len(vs)) - 1]
+                        ph[k] += [(f, 0.0, pos, f"~{pos}{j}") for j in range(NEED[pos] + 2)]
+            baseF = {k: lineup(list(P[k].values()) + ph[k]) for k in weeks}
+            best = None
+            for i in sorted(mine):
+                if i in kept:
+                    continue
+                cost = sum(wt(k) * (baseF[k][0] - lineup([p for j, p in P[k].items() if j != i] + ph[k])[0])
+                           for k in weeks if i in baseF[k][2])
+                t = (round(cost, 6), kn[i][1], i)
+                if best is None or t < best:
+                    best = t
+            if best is None:
+                return None
+            d = best[2]
+            Rd = {k: [p for j, p in P[k].items() if j != d] for k in weeks}
+            Ld, thr = {}, {}
+            for k in weeks:
+                pl = Rd[k] + (ph[k] if k > w else [])       # this week: the planner's lineup, unfloored
+                Ld[k] = lineup(pl)
+                thr[k] = min(p[0] for p in pl if p[3] in Ld[k][2]) if Ld[k][3] == 6 else 0.0
+            return ph, baseF, d, Rd, Ld, thr
+        base = setup()
+        if base is None:
             self._evf[key] = (None, [])
             return self._evf[key]
-        d = best[2]
-        Rd = {k: [p for j, p in P[k].items() if j != d] for k in weeks}
-        Ld, thr = {}, {}
-        for k in weeks:
-            pl = Rd[k] + (ph[k] if k > w else [])       # this week: the planner's lineup, unfloored
-            Ld[k] = lineup(pl)
-            thr[k] = min(p[0] for p in pl if p[3] in Ld[k][2]) if Ld[k][3] == 6 else 0.0
-        LdU1 = lineup(Rd[weeks[1]]) if len(weeks) > 1 else None
+        special = {c for pos in pool for k in weeks for _, c in pool[pos][k][:rank]} if (excl and rank) else set()
         rows = []
         for c, e in free:
+            ph, baseF, d, Rd, Ld, thr = setup(c) if c in special else base
             pos = e[3]
             first, pts, span, g_now, fills = None, 0.0, 0.0, 0.0, False
             for k in weeks:
@@ -111,15 +121,15 @@ class World(AB.World):
                         fills = fills or lineup(Rd[k] + [(v, 0.0, pos, c)])[3] > baseU[k][3]
             if first is None or pts <= 1e-9 or pts / span < G.BAR:
                 continue
-            rows.append({"id": c, "pos": pos, "g": pts / span, "pts": pts, "first": first, "g_now": g_now,
+            rows.append({"id": c, "pos": pos, "g": pts / span, "pts": pts, "first": first, "g_now": g_now, "drop": d,
                          "cls": "need" if fills else ("now" if g_now >= AB.MIN_START_GAIN else "later")})
         rows.sort(key=lambda r: (-r["pts"], r["id"]))
-        self._evf[key] = (d, rows)
+        self._evf[key] = (base[2], rows)
         return self._evf[key]
 
 
 # ------------------------------------------------------------------ skill: the season replay
-def season_replay(W, rank, guard=True):
+def season_replay(W, rank, guard=True, excl=False):
     out = {}
     for s in SEASONS:
         start = W.rost.get((s, 1))
@@ -134,9 +144,10 @@ def season_replay(W, rank, guard=True):
                 ro = W.rost.get((s, w - 1))
                 if ro and (s, w) in W.skill:
                     others = frozenset().union(*(v for r_, v in ro.items() if r_ != rid))
-                    d, rows = W.evaluate_f(s, w, roster, others, rank, guard)
+                    d, rows = W.evaluate_f(s, w, roster, others, rank, guard, excl)
                     if rows and faab >= 1:
                         c = rows[0]
+                        d = c["drop"]
                         bid = min(faab, max(1, W.bid(c["cls"], c["pts"] if c["cls"] == "later" else c["g_now"])))
                         rp = W.rival_price(s, w, c["id"], rid)
                         if rp is None or bid > rp:
@@ -195,7 +206,7 @@ def table(outs, extra=()):
 
 
 # ------------------------------------------------------------------ skill: changed decisions on real rosters
-def per_decision(W):
+def per_decision(W, excl=False):
     recs = {r: [] for r in ALL}
     units = []
     for s in SEASONS:
@@ -210,10 +221,11 @@ def per_decision(W):
                 others = frozenset().union(*(v for r_, v in ro.items() if r_ != rid))
                 units.append((s, w, rid))
                 for r in ALL:
-                    d, rows = W.evaluate_f(s, w, roster, others, r)
+                    d, rows = W.evaluate_f(s, w, roster, others, r, True, excl and r != G.TODAY)
                     if not rows:
                         recs[r].append((None, 0.0, 0.0, None)); continue
                     c = rows[0]
+                    d = c["drop"]
                     bid = W.bid(c["cls"], c["pts"] if c["cls"] == "later" else c["g_now"])
                     rp = W.rival_price(s, w, c["id"], rid)
                     won = rp is None or bid > rp
@@ -359,6 +371,10 @@ def main():
     ung = {r: season_replay(W, r, guard=False) for r in ALL}
     res["unguarded"] = {r: {"kept_drops_total": int(sum(v["kept_drops"] for v in ung[r].values())),
                             "net_season": round(float(np.mean([v["net"] for v in ung[r].values()])), 1)} for r in ALL}
+    # Registered after the first scores (never adoptable): a candidate left out of his own floor, against today's rank 4.
+    ex = {r: season_replay(W, r, excl=(r != G.TODAY)) for r in G.RANKS}
+    ex[40] = season_replay(W, 4, excl=True)
+    res["excl_self"] = {"replay": table(ex, tuple("adds_" + p for p in NEED))["ranks"], "decisions": per_decision(W, True)}
     K = KD(Path(a.pad), plays, rost, W.price)
     states = []
     kouts = {r: K.replay(r, states if r == G.TODAY else None) for r in ALL}
@@ -373,6 +389,7 @@ def main():
         r.record("repl_rank_replay", "skill", res["skill"])
         r.record("repl_rank_replay_kdef", "kdef", res["kdef"])
         r.record("repl_rank_replay", "unguarded", res["unguarded"])
+        r.record("repl_rank_replay", "excl_self", res["excl_self"])
         (ROOT / "reports" / "registry" / "repl_rank_replay.json").write_text(json.dumps(res, indent=1))
 
 

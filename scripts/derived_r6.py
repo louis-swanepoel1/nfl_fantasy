@@ -21,6 +21,9 @@ VALUES = {
     "SLOT_SWITCH_MIN": 0.0,
     "INHERIT": {"RB": 0.99, "WR": 0.64, "TE": 0.33},
 }
+# REPL_RANK and REPL_RANK_KDEF stay off (23 Dec 2026). Owner: "Replay first, then on"; the season replay failed rank 1
+# at both (reports/repl_rank_replay.md: RB/WR/TE pooled z -1.04, 2026 z -1.14, no rank under 4 passes; K/DEF 2026
+# z -2.37, ranks 2 and 3 pass). Neither name goes into ON without a new replay and the owner's word.
 # Derived and equal to today's value (no entry needed): gameclock.GAME_LENGTH 4 h; stakes' no-history claim risk 0.25.
 ON: frozenset | bool = frozenset()
 

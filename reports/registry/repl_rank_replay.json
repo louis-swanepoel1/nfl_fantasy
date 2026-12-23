@@ -1679,5 +1679,627 @@
     "kept_drops_total": 0
    }
   }
+ },
+ "excl_self": {
+  "replay": {
+   "1": {
+    "pts_season": 1330.4,
+    "net_season": 1385.7,
+    "net_v_today": {
+     "n": 48,
+     "mean": -2.66,
+     "se": 5.24,
+     "z": -0.51
+    },
+    "pts_v_today": {
+     "n": 48,
+     "mean": -4.62,
+     "se": 5.08,
+     "z": -0.91
+    },
+    "by_season": {
+     "2023": {
+      "n": 12,
+      "mean": -4.89,
+      "se": 7.69,
+      "z": -0.64
+     },
+     "2024": {
+      "n": 12,
+      "mean": -0.11,
+      "se": 17.75,
+      "z": -0.01
+     },
+     "2025": {
+      "n": 12,
+      "mean": 2.52,
+      "se": 5.36,
+      "z": 0.47
+     },
+     "2026": {
+      "n": 12,
+      "mean": -8.15,
+      "se": 6.43,
+      "z": -1.27
+     }
+    },
+    "seasons_won_or_tied": 1,
+    "teams_better": 19,
+    "teams_worse": 22,
+    "changed_team_seasons": {
+     "n": 40,
+     "mean": -3.23,
+     "se": 6.22,
+     "z": -0.52
+    },
+    "faab_spent": 108.4,
+    "adds": 8.77,
+    "claims_lost": 1.52,
+    "later_started": 2.19,
+    "later_pts": 15.23,
+    "kept_drops": 0.0,
+    "adds_RB": 3.35,
+    "adds_WR": 3.15,
+    "adds_TE": 2.27,
+    "kept_drops_total": 0
+   },
+   "2": {
+    "pts_season": 1335.1,
+    "net_season": 1387.9,
+    "net_v_today": {
+     "n": 48,
+     "mean": -0.39,
+     "se": 4.04,
+     "z": -0.1
+    },
+    "pts_v_today": {
+     "n": 48,
+     "mean": 0.06,
+     "se": 3.82,
+     "z": 0.02
+    },
+    "by_season": {
+     "2023": {
+      "n": 12,
+      "mean": -16.66,
+      "se": 6.4,
+      "z": -2.6
+     },
+     "2024": {
+      "n": 12,
+      "mean": 21.14,
+      "se": 9.98,
+      "z": 2.12
+     },
+     "2025": {
+      "n": 12,
+      "mean": -1.73,
+      "se": 4.84,
+      "z": -0.36
+     },
+     "2026": {
+      "n": 12,
+      "mean": -4.31,
+      "se": 3.11,
+      "z": -1.39
+     }
+    },
+    "seasons_won_or_tied": 1,
+    "teams_better": 18,
+    "teams_worse": 14,
+    "changed_team_seasons": {
+     "n": 31,
+     "mean": -0.64,
+     "se": 6.01,
+     "z": -0.11
+    },
+    "faab_spent": 114.6,
+    "adds": 9.42,
+    "claims_lost": 1.4,
+    "later_started": 2.42,
+    "later_pts": 20.14,
+    "kept_drops": 0.0,
+    "adds_RB": 3.62,
+    "adds_WR": 3.48,
+    "adds_TE": 2.31,
+    "kept_drops_total": 0
+   },
+   "3": {
+    "pts_season": 1334.9,
+    "net_season": 1387.9,
+    "net_v_today": {
+     "n": 48,
+     "mean": -0.46,
+     "se": 2.52,
+     "z": -0.18
+    },
+    "pts_v_today": {
+     "n": 48,
+     "mean": -0.16,
+     "se": 2.52,
+     "z": -0.07
+    },
+    "by_season": {
+     "2023": {
+      "n": 12,
+      "mean": -6.52,
+      "se": 5.06,
+      "z": -1.29
+     },
+     "2024": {
+      "n": 12,
+      "mean": 7.17,
+      "se": 8.25,
+      "z": 0.87
+     },
+     "2025": {
+      "n": 12,
+      "mean": 0.0,
+      "se": 0.0,
+      "z": null
+     },
+     "2026": {
+      "n": 12,
+      "mean": -2.47,
+      "se": 1.55,
+      "z": -1.59
+     }
+    },
+    "seasons_won_or_tied": 2,
+    "teams_better": 4,
+    "teams_worse": 7,
+    "changed_team_seasons": {
+     "n": 10,
+     "mean": -2.23,
+     "se": 12.25,
+     "z": -0.18
+    },
+    "faab_spent": 114.1,
+    "adds": 9.44,
+    "claims_lost": 1.54,
+    "later_started": 2.38,
+    "later_pts": 17.93,
+    "kept_drops": 0.0,
+    "adds_RB": 3.81,
+    "adds_WR": 3.44,
+    "adds_TE": 2.19,
+    "kept_drops_total": 0
+   },
+   "4": {
+    "pts_season": 1335.0,
+    "net_season": 1388.3,
+    "net_v_today": {
+     "n": 48,
+     "mean": 0.0,
+     "se": 0.0,
+     "z": null
+    },
+    "pts_v_today": {
+     "n": 48,
+     "mean": 0.0,
+     "se": 0.0,
+     "z": null
+    },
+    "by_season": {
+     "2023": {
+      "n": 12,
+      "mean": 0.0,
+      "se": 0.0,
+      "z": null
+     },
+     "2024": {
+      "n": 12,
+      "mean": 0.0,
+      "se": 0.0,
+      "z": null
+     },
+     "2025": {
+      "n": 12,
+      "mean": 0.0,
+      "se": 0.0,
+      "z": null
+     },
+     "2026": {
+      "n": 12,
+      "mean": 0.0,
+      "se": 0.0,
+      "z": null
+     }
+    },
+    "seasons_won_or_tied": 4,
+    "teams_better": 0,
+    "teams_worse": 0,
+    "changed_team_seasons": {
+     "n": 0
+    },
+    "faab_spent": 113.4,
+    "adds": 9.4,
+    "claims_lost": 1.58,
+    "later_started": 2.44,
+    "later_pts": 18.15,
+    "kept_drops": 0.0,
+    "adds_RB": 3.77,
+    "adds_WR": 3.48,
+    "adds_TE": 2.15,
+    "kept_drops_total": 0
+   },
+   "40": {
+    "pts_season": 1335.0,
+    "net_season": 1388.1,
+    "net_v_today": {
+     "n": 48,
+     "mean": -0.24,
+     "se": 2.87,
+     "z": -0.08
+    },
+    "pts_v_today": {
+     "n": 48,
+     "mean": -0.04,
+     "se": 2.54,
+     "z": -0.02
+    },
+    "by_season": {
+     "2023": {
+      "n": 12,
+      "mean": -5.24,
+      "se": 11.04,
+      "z": -0.47
+     },
+     "2024": {
+      "n": 12,
+      "mean": 1.52,
+      "se": 1.02,
+      "z": 1.49
+     },
+     "2025": {
+      "n": 12,
+      "mean": -0.1,
+      "se": 0.09,
+      "z": -1.05
+     },
+     "2026": {
+      "n": 12,
+      "mean": 2.84,
+      "se": 1.68,
+      "z": 1.69
+     }
+    },
+    "seasons_won_or_tied": 2,
+    "teams_better": 8,
+    "teams_worse": 5,
+    "changed_team_seasons": {
+     "n": 13,
+     "mean": -0.9,
+     "se": 10.82,
+     "z": -0.08
+    },
+    "faab_spent": 113.9,
+    "adds": 9.44,
+    "claims_lost": 1.6,
+    "later_started": 2.52,
+    "later_pts": 16.63,
+    "kept_drops": 0.0,
+    "adds_RB": 3.77,
+    "adds_WR": 3.5,
+    "adds_TE": 2.17,
+    "kept_drops_total": 0
+   }
+  },
+  "decisions": {
+   "n_team_weeks": 647,
+   "0": {
+    "step_rate": 0.83,
+    "changed": {
+     "n": 150,
+     "mean": 3.91,
+     "se": 3.01,
+     "z": 1.3
+    },
+    "all": {
+     "n": 647,
+     "mean": 0.9,
+     "se": 0.689,
+     "z": 1.31
+    },
+    "changed_2026": {
+     "n": 20,
+     "mean": 2.01,
+     "se": 2.49,
+     "z": 0.81
+    },
+    "changed_by_season": {
+     "2023": {
+      "n": 42,
+      "mean": 4.05,
+      "se": 5.85,
+      "z": 0.69
+     },
+     "2024": {
+      "n": 53,
+      "mean": 3.85,
+      "se": 5.17,
+      "z": 0.74
+     },
+     "2025": {
+      "n": 35,
+      "mean": 4.94,
+      "se": 6.59,
+      "z": 0.75
+     },
+     "2026": {
+      "n": 20,
+      "mean": 2.01,
+      "se": 2.53,
+      "z": 0.79
+     }
+    },
+    "added_steps": 63,
+    "removed_steps": 0,
+    "other_step": 87,
+    "changed_RB": {
+     "n": 34,
+     "mean": -1.33,
+     "se": 4.22,
+     "z": -0.31
+    },
+    "changed_WR": {
+     "n": 35,
+     "mean": -3.01,
+     "se": 6.43,
+     "z": -0.47
+    },
+    "changed_TE": {
+     "n": 81,
+     "mean": 9.1,
+     "se": 4.74,
+     "z": 1.92
+    }
+   },
+   "1": {
+    "step_rate": 0.662,
+    "changed": {
+     "n": 84,
+     "mean": -8.23,
+     "se": 5.07,
+     "z": -1.62
+    },
+    "all": {
+     "n": 647,
+     "mean": -1.06,
+     "se": 0.668,
+     "z": -1.59
+    },
+    "changed_2026": {
+     "n": 11,
+     "mean": -0.65,
+     "se": 7.55,
+     "z": -0.09
+    },
+    "changed_by_season": {
+     "2023": {
+      "n": 25,
+      "mean": -19.58,
+      "se": 10.24,
+      "z": -1.91
+     },
+     "2024": {
+      "n": 24,
+      "mean": -14.72,
+      "se": 9.74,
+      "z": -1.51
+     },
+     "2025": {
+      "n": 24,
+      "mean": 6.6,
+      "se": 7.99,
+      "z": 0.83
+     },
+     "2026": {
+      "n": 11,
+      "mean": -0.65,
+      "se": 7.46,
+      "z": -0.09
+     }
+    },
+    "added_steps": 0,
+    "removed_steps": 46,
+    "other_step": 38,
+    "changed_RB": {
+     "n": 38,
+     "mean": -25.92,
+     "se": 8.3,
+     "z": -3.12
+    },
+    "changed_WR": {
+     "n": 20,
+     "mean": 5.42,
+     "se": 7.18,
+     "z": 0.76
+    },
+    "changed_TE": {
+     "n": 26,
+     "mean": 7.12,
+     "se": 9.64,
+     "z": 0.74
+    }
+   },
+   "2": {
+    "step_rate": 0.722,
+    "changed": {
+     "n": 34,
+     "mean": -6.79,
+     "se": 6.61,
+     "z": -1.03
+    },
+    "all": {
+     "n": 647,
+     "mean": -0.354,
+     "se": 0.36,
+     "z": -0.98
+    },
+    "changed_2026": {
+     "n": 5,
+     "mean": -3.09,
+     "se": 14.28,
+     "z": -0.22
+    },
+    "changed_by_season": {
+     "2023": {
+      "n": 9,
+      "mean": -9.95,
+      "se": 15.42,
+      "z": -0.65
+     },
+     "2024": {
+      "n": 11,
+      "mean": -10.22,
+      "se": 12.77,
+      "z": -0.8
+     },
+     "2025": {
+      "n": 9,
+      "mean": -1.51,
+      "se": 6.99,
+      "z": -0.22
+     },
+     "2026": {
+      "n": 5,
+      "mean": -3.09,
+      "se": 13.91,
+      "z": -0.22
+     }
+    },
+    "added_steps": 0,
+    "removed_steps": 7,
+    "other_step": 27,
+    "changed_RB": {
+     "n": 12,
+     "mean": -33.15,
+     "se": 12.47,
+     "z": -2.66
+    },
+    "changed_WR": {
+     "n": 17,
+     "mean": 13.93,
+     "se": 4.84,
+     "z": 2.88
+    },
+    "changed_TE": {
+     "n": 5,
+     "mean": -14.01,
+     "se": 10.71,
+     "z": -1.31
+    }
+   },
+   "3": {
+    "step_rate": 0.73,
+    "changed": {
+     "n": 12,
+     "mean": -12.29,
+     "se": 13.04,
+     "z": -0.94
+    },
+    "all": {
+     "n": 647,
+     "mean": -0.228,
+     "se": 0.247,
+     "z": -0.92
+    },
+    "changed_2026": {
+     "n": 1,
+     "mean": -55.03,
+     "se": NaN,
+     "z": null
+    },
+    "changed_by_season": {
+     "2023": {
+      "n": 4,
+      "mean": -20.91,
+      "se": 35.46,
+      "z": -0.59
+     },
+     "2024": {
+      "n": 6,
+      "mean": -2.7,
+      "se": 8.54,
+      "z": -0.32
+     },
+     "2025": {
+      "n": 1,
+      "mean": 7.39,
+      "se": NaN,
+      "z": null
+     },
+     "2026": {
+      "n": 1,
+      "mean": -55.03,
+      "se": NaN,
+      "z": null
+     }
+    },
+    "added_steps": 0,
+    "removed_steps": 2,
+    "other_step": 10,
+    "changed_RB": {
+     "n": 5,
+     "mean": -32.28,
+     "se": 25.76,
+     "z": -1.25
+    },
+    "changed_WR": {
+     "n": 4,
+     "mean": 17.24,
+     "se": 8.54,
+     "z": 2.02
+    },
+    "changed_TE": {
+     "n": 3,
+     "mean": -18.34,
+     "se": 14.77,
+     "z": -1.24
+    }
+   },
+   "4": {
+    "step_rate": 0.733,
+    "changed": {
+     "n": 0
+    },
+    "all": {
+     "n": 647,
+     "mean": 0.0,
+     "se": 0.0,
+     "z": null
+    },
+    "changed_2026": {
+     "n": 0
+    },
+    "changed_by_season": {
+     "2023": {
+      "n": 0
+     },
+     "2024": {
+      "n": 0
+     },
+     "2025": {
+      "n": 0
+     },
+     "2026": {
+      "n": 0
+     }
+    },
+    "added_steps": 0,
+    "removed_steps": 0,
+    "other_step": 0,
+    "changed_RB": {
+     "n": 0
+    },
+    "changed_WR": {
+     "n": 0
+    },
+    "changed_TE": {
+     "n": 0
+    }
+   }
+  }
  }
 }
