@@ -235,6 +235,32 @@ def score(src: Path, scratch: Path):
                           **{f"after_W{W}": {k: v for k, v in calib(p1, ins & (G["W"] == W)).items() if k != "bins"} for W in WEEKS},
                           "end_of_season": {k: v for k, v in calib(p0, G["W"] == END).items() if k != "bins"}}
 
+    # the option (E[max(0, V)]) against the realised max(0, surplus), before and after
+    def opt(c):
+        sdv = G["sd"] * np.sqrt(1 + c * (1 - g))
+        zz = G["m"] / sdv
+        return G["m"] * phi(zz) + sdv * np.exp(-zz * zz / 2) / math.sqrt(2 * math.pi)
+    real = np.maximum(G["S"], 0.0)
+    o0, o1 = opt(0.0), opt(dc)
+    out["option"] = {"sq_error": stat((o1 - real) ** 2, (o0 - real) ** 2, ins),
+                     "sq_error_2025": stat((o1 - real) ** 2, (o0 - real) ** 2, ins & (G["s"] == 2025)),
+                     "mean_before": round(float(o0[ins].mean()), 2), "mean_after": round(float(o1[ins].mean()), 2),
+                     "mean_realised": round(float(real[ins].mean()), 2),
+                     "by_week": {str(W): {"before": round(float(o0[G["W"] == W].mean()), 2), "after": round(float(o1[G["W"] == W].mean()), 2),
+                                          "realised": round(float(real[G["W"] == W].mean()), 2)} for W in WEEKS + [END]}}
+    # this season's bench rows (no outcome yet): who is a possible keeper under each rule
+    now = []
+    for r in LR:
+        if r["keepable"] and r["s"] == 2026:
+            pos, proj, sd = P["proj"][(r["s"], r["W"])][r["pid"]][:3]
+            mg = proj - P["repl_pred"][r["s"]][pos] - pv[r["round"]]
+            now.append((r["W"], K.p_worth(mg, sd), K.p_worth(mg, sd * math.sqrt(1 + dc * (1 - (r["W"] - 1) / 17.0)))))
+    out["rows_2026"] = {str(W): {"bench_rows": sum(1 for x in now if x[0] == W),
+                                 "possible_today": sum(1 for x in now if x[0] == W and x[1] >= 0.25),
+                                 "spread_cut_0.25": sum(1 for x in now if x[0] == W and x[2] >= 0.25),
+                                 "spread_cut_0.23": sum(1 for x in now if x[0] == W and x[2] >= 0.23),
+                                 "raw_cut_0.23": sum(1 for x in now if x[0] == W and x[1] >= 0.23)} for W in WEEKS}
+
     # ---------------- the cut on calibrated p
     L = [dict(r) for r in LR if r["keepable"] and r["s"] in LEAGUE_ORIGINS]
     for r in L:
