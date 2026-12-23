@@ -136,7 +136,8 @@ def recent_coef(pairs: dict[str, list[tuple]]) -> dict[str, tuple]:
 
 def pregame_pick(rows: list[dict], own: dict[str, float], ledger: dict[tuple, float] | None = None) -> dict:
     """{row key: [projection, source]} by the one precedence: the ledger's frozen pre-kickoff mean, else our own
-    model's walk-forward mean, else a + b x his points a game before the week. Reads only each row's pre-kickoff
+    model's walk-forward mean, else a + b x his points a game before the week (K and DEF rows carry none: the
+    position's mean of our own numbers). Reads only each row's pre-kickoff
     view (pregame_view), so no post-game field can reach a projection. A week counts only when our own model
     walked it (every row of the week, so the sample is the whole player pool: the ledger holds rostered and
     shown players only) or it is in a season before the first walked one (`recent` for all its rows)."""
@@ -150,6 +151,11 @@ def pregame_pick(rows: list[dict], own: dict[str, float], ledger: dict[tuple, fl
         if v is not None and r.get("recent") is not None:
             pairs[r["pos"]].append((r["recent"], v))
     coef = recent_coef(pairs)
+    level = defaultdict(list)                # a position whose rows carry no points a game at all (K, DEF):
+    for r in view:                           # its level, the mean of our own numbers (a = mean, b = 0)
+        if r["pos"] not in pairs and own.get(row_key(r)) is not None:
+            level[r["pos"]].append(own[row_key(r)])
+    flat = {pos: sum(v) / len(v) for pos, v in level.items() if len(v) >= 50}
     out = {}
     for r in view:
         k = row_key(r)
@@ -164,6 +170,8 @@ def pregame_pick(rows: list[dict], own: dict[str, float], ledger: dict[tuple, fl
         elif r.get("recent") is not None and r["pos"] in coef:
             a, b = coef[r["pos"]]
             out[k] = [round(max(0.0, a + b * r["recent"]), 3), "recent"]
+        elif r["pos"] in flat:
+            out[k] = [round(flat[r["pos"]], 3), "recent"]
     return out
 
 

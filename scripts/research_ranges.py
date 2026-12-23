@@ -98,7 +98,8 @@ def own_rows(rows, mean, pp_row, reserve) -> list[dict]:
         out.append({"season": r["season"], "week": r["week"], "pos": r["pos"], "proj": float(mean[i]),
                     "p_play": float(pp_row[i]), "played": bool(r.get("played")),
                     "actual": float(r.get("actual") or 0.0) if pl else 0.0, "src": "own",
-                    **({"reserve": True} if SF.on_reserve(r, reserve) else {})})
+                    **({"reserve": True, "p0": 1.0 if r.get("p_play") is None else float(r["p_play"])}
+                       if SF.on_reserve(r, reserve) else {})})      # p0: the packed chance, for before/after checks
     return out
 
 
