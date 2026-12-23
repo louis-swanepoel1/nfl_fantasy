@@ -9,6 +9,7 @@ projection (`vb`, which reads `sl`).
 """
 from __future__ import annotations
 
+import csv
 import gzip
 import json
 import sys
@@ -24,8 +25,36 @@ import sim_fit as SF  # noqa: E402
 EXTRA = ("p_play_roles", "snap4", "depth_rank", "sleeper", "practice_midweek", "model")
 
 
+def reserve_fix(A, cache: Path) -> dict:
+    """AMENDMENT (registered after the first scores; the auto-sub job's finding, reports/autosub_any.md, the same
+    rule as scripts/dev/autosubs/run.py reserve_fix): a player on a reserve list has no line on the injury report,
+    so the packed history serves him 100% (or a report line's chance) after his last game. nflverse's weekly roster
+    status for that week other than ACT or INA (RES, RET, CUT, DEV: not on the 53) marks him ruled out (p = 0), as
+    Sleeper's status does on a live board. `p0` keeps the packed chance."""
+    st = {}
+    for y in range(2021, 2027):
+        f = cache / f"roster_weekly_{y}.csv"
+        if not f.exists():
+            continue
+        with f.open() as fh:
+            for r in csv.DictReader(fh):
+                if r.get("sleeper_id") and r.get("game_type") == "REG":
+                    st[(y, int(r["week"]), r["sleeper_id"])] = r["status"]
+    n = hit = sat = 0
+    for r in A:
+        r["p0"] = r["p"]
+        x = st.get((r["s"], r["w"], r["id"]))
+        if x is not None and x not in ("ACT", "INA") and r["p"] > 0:
+            hit += 1
+            sat += 1 - r["y"]
+            r["p"], r["res"] = 0.0, x
+        n += x is not None
+    return {"rows": len(A), "rows_with_a_roster_status": n, "set_to_ruled_out": hit, "of_which_did_not_play": sat}
+
+
 def build(cache: Path) -> list[dict]:
     A = AF.frame_a(cache)
+    print("reserve fix", reserve_fix(A, cache))
     raw = {}
     for y in range(2021, 2026):
         for r in json.loads(gzip.decompress((ROOT / "data" / "training" / f"rows_{y}.json.gz").read_bytes())):

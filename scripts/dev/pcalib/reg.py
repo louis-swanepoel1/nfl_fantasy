@@ -53,6 +53,16 @@ IDEAS = {
             "Diagnostic, history only (not servable: see the frame): the primary, and no-line rows (p = 1) served "
             "the earlier rows' realised rate of their level (starter / active / rest)."),
     },
+    "amendment": {
+        "reserve_fix": (False,
+            "AMENDMENT, registered after every score above was first recorded (23 Dec 2026; the auto-sub job, "
+            "reports/autosub_any.md): the frame served players on a reserve list (no injury-report line) as 100%. "
+            "frame.py reserve_fix now rules out (p = 0) a row whose nflverse weekly roster status that week is not "
+            "ACT or INA, before anything is computed. Every script is rerun on the fixed frame and re-recorded "
+            "(the later result line of each variant is the fixed one; the earlier line is the unfixed frame). "
+            "Specs, the primary, the grids and the rules are unchanged. Expected to move: the no-line reference "
+            "rates (r0 of IN_DOUBT_P), the no-line diagnostic, a few in-scope rows moved out of scope."),
+    },
     "cuts_on_recalibrated": {
         "derive": (True,
             "PRIMARY. After the layer: status.IN_DOUBT_P, SLIGHT_MISS and SUB_SOUND_P re-derived on the "
