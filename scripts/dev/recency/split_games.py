@@ -593,7 +593,8 @@ def points_level(i, n):
 def confirm(spec):
     """spec: {name: {"WR": desc, "TE": desc, "RB": desc, "RBc": desc}}; the derived forms as one refit each."""
     forms = json.loads(spec)
-    run_set([("X|" + k, ({p: tuple(d) for p, d in v.items()}, ("RB", "WR", "TE"))) for k, v in forms.items()], "confirm")
+    run_set([("X|" + k, ({p: tuple(d) for p, d in v.items()}, tuple(p for p in RC.SKILL if p in v or p + "c" in v)))
+             for k, v in forms.items()], "confirm")
 
 
 def load_preds():
