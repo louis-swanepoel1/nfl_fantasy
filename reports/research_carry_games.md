@@ -199,8 +199,8 @@ Bias (scored less projected), held out, today → derived:
 | Projected starters | 585 | −4.9 | −6.6 | −7.2 |
 | The rest | 2,493 | +12.9 | +10.1 | +9.1 |
 
-What a switch-on would do, late in the season (the late fit): a 27-year-old WR at 12 points a game reads 110.6
-today whether he played 16 or 8 of 16. Derived: 120.3 after 16 of 16, 85.0 after 8 of 16.
+What a switch-on would do, late in the season (the late fit): a 27-year-old WR at 12 points a game reads 110.3
+today after 16 of 16 games and 108.3 after 8 of 16. Derived: 120.3 and 85.0.
 
 ## 5. The projection correction once the games term is right
 
