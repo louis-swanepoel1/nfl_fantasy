@@ -20,13 +20,16 @@ One precedence per row, each a number known before his kickoff:
 | 2020 | `recent`: a + b x his points a game before the week (a, b per position: our own mean on points a game, both pre-kickoff). K and DEF rows carry no points a game: the position's mean of our own numbers | 7,375 |
 | 2021-25 | `own`: the Base model's walk-forward mean (`own_model_eval.walk`, no median shift, fitted on earlier weeks only, every row's `sleeper` blanked first) | 39,308 |
 | 2026 W2-12 | `own` | 5,162 |
-| 2026 W12 | `ledger`: the mean the board froze before kickoff (`ledger.pregame_entries`) | 1 |
+| any week the ledger covers in full | `ledger`: the mean the board froze before kickoff (`ledger.pregame_entries`) | 0 today |
 
 - 2020 carries 2% of a 2026 fit (`sim.SEASON_SHARE`), so the fallback hardly matters.
 - **A week counts only when our own model walked it** (the whole player pool). The ledger holds rostered and shown
   players only, so its rows alone would be a picked sample: 2026 Weeks 13-16 wait for `calibrate.LAST_WEEK` to
-  move (the wide ledger's Weeks 15-16 will then take precedence inside those weeks). Only one ledger row qualifies
-  today (Weeks 12-13 hold the owner's 15 players, mostly not matrix rows by key).
+  move.
+- **One source per week** (review N3): the ledger's number is the served mean (the Blend's at RB, WR and TE), our
+  own is the Base model's, and their levels differ, so a week takes the ledger only when it holds every walked row
+  of it; a part-covered week stays on our own mean. No week qualifies today (the first run mixed in one ledger
+  row, a DEF in 2026 Week 12 at 8.8; it is the Base number now).
 - **Reserve lists:** a row whose nflverse weekly roster status that week is not ACT or INA is ruled out (chance 0;
   `sim_fit.reserve_status`, the registered amendment of `pcalib/frame.py`): 5,261 sim rows, 4,458 range rows.
 - Fitted through 2026 Week 12 (was Week 11): the weeks the walk covers.
@@ -48,11 +51,11 @@ Chance that a player with no listing sits, by projection level (`dnp`, the cap i
 
 | `sim_params.json` | Before | After |
 |---|---|---|
-| QB 0 / 8 / 12+ | 80.4 / 0.3 / 0.0% | 8.3 / 4.7 / 0.0% |
+| QB 0 / 8 / 12+ | 80.4 / 0.3 / 0.0% | 0.0 / 0.0 / 0.0% (too few rows: no cap, see below) |
 | RB 0 / 3 / 6 / 9 / 12 / 15 / 19 | 39.4 / 1.4 / 0.6 / 0.1 / 0.7 / 0.0 / 0.0% | 16.9 / 7.7 / 2.1 / 0.3 / 0.0 / 0.0 / 0.0% |
 | WR 0 / 3 / 6 / 9 / 12 / 15 / 19 | 39.3 / 5.6 / 0.4 / 0.0 / 0.5 / 0.0 / 2.6% | 17.5 / 3.3 / 0.5 / 0.8 / 0.0 / 0.0 / 0.0% |
 | TE 0 / 3 / 6 / 9 / 12 | 14.4 / 0.5 / 0.1 / 0.6 / 0.0% | 4.9 / 1.1 / 0.1 / 0.0 / 0.2% |
-| K 0 / 7.5 / 9 | 7.1 / 4.3 / 1.1% | 0.0 / 3.1 / 0.0% |
+| K 0 / 7.5 / 9 | 7.1 / 4.3 / 1.1% | 0.0 / 0.0 / 0.0% (too few rows: no cap) |
 | DEF 0 / 6 / 8 | 0.6 / 0.5 / 0.0% | 0.0 / 0.0 / 0.0% |
 
 | `range_params.json` | Before | After |
@@ -60,11 +63,21 @@ Chance that a player with no listing sits, by projection level (`dnp`, the cap i
 | RB 0 / 3 / 6 / 9 / 12 / 15 / 19 | 33.2 / 23.5 / 11.4 / 2.7 / 0.7 / 0.3 / 0.1% | 17.0 / 7.8 / 2.1 / 0.2 / 0.0 / 0.0 / 0.0% |
 | WR 0 / 3 / 6 / 9 / 12 / 15 / 19 | 42.4 / 17.8 / 4.7 / 1.4 / 0.1 / 0.0 / 0.1% | 17.5 / 3.3 / 0.5 / 0.8 / 0.0 / 0.0 / 0.0% |
 | TE 0 / 3 / 6 / 9 / 12 | 14.2 / 7.8 / 1.2 / 0.3 / 0.2% | 4.9 / 1.0 / 0.1 / 0.0 / 0.2% |
-| QB, K, DEF | QB 0.0 / 50.0 / 0.0...; K, DEF 0.0 | unchanged |
+| QB 0 / 8 / 12+ | 0.0 / 50.0 / 0.0% | 0.0 / 0.0 / 0.0% (the 50% came from 4 rows) |
+| K, DEF | 0.0% | 0.0% (their quantiles moved slightly: Week 12 added) |
 
 Served cap, chance to play with no listing (sim file): RB projected 2: 63% → 84%, 5: 98.7% → 93.1%, 8: 99.5% → 98.3%,
-12+: 99.6% → 99.9%. WR 2: 61.5% → 83.4%, 5: 95.3% → 97.1%, 8+: level. TE 2: 89% → 96%. QB 5: 56% → 93%, 12: 99.8% → 97.6%.
+12+: 99.6% → 99.9%. WR 2: 61.5% → 83.4%, 5: 95.3% → 97.1%, 8+: level. TE 2: 89% → 96%. QB 5: 56% → 100%, 12: 99.8% → 100%.
+K 6: 92.9% → 100%, 8: 95.2% → 100%, 10: 99.0% → 100%. DEF 5: 99.4% → 100%.
 
+- **A thin level can't set a cap** (review N1; `sim.fit`, `MIN_SURE_ROWS` 30, `MIN_SURE_SEASONS` 2, a season
+  counting at `SURE_SEASON_ROWS` 5+; stated, not derived): the cap is learned only from rows served 99%+ to play.
+  A level short of that reads the position's pooled rate under the same test, else 0. QB has 98 such rows (94 of
+  2020, 4 of 2021: a QB's chance is his chance to start, rarely 99%) and K 32 (all 2020, one flat projection),
+  so both read no cap; before this floor the first refit gave QB 8.3 / 4.7% and K 0 / 3.1 / 0% from those rows.
+  A QB's and a kicker's own chance (starter chance, `kdef.team_kickers`) carries the risk. The same code fits the
+  range file: its QB 50% at 8-12 (4 rows) is gone. RB, WR, TE and DEF levels all pass (the thinnest, RB 19+, has
+  244 rows over 7 seasons) and are unchanged by the floor.
 - **The honest low-level number is 83-84%, not the 98% the leak note estimated.** That note priced a sitter at his
   points a game in the games he played; our own model knows he has been a scratch. Of the unlisted RBs projected
   under 3 who sat (304 of 1,418, 2021-26), 225 were game-day inactives and only 22% had played the week before
@@ -89,11 +102,12 @@ Paired by matchup, + = after better.
 
 | Path | Brier before → after | gain (z) | 2026 z | Log loss | Median-game Brier (z) | Team mean − actual |
 |---|---|---|---|---|---|---|
-| Final lineups, bench and free-agent cover (live matchup path) | 0.2345 → 0.2329 | +0.0016 (+0.9) | −0.4 | 0.6585 → 0.6551 (z +0.9) | 0.2318 → 0.2312 (+0.5) | −3.7 → −4.2 |
+| Final lineups, bench and free-agent cover (live matchup path) | 0.2345 → 0.2328 | +0.0017 (+0.9) | −0.4 | 0.6585 → 0.6551 (z +0.9) | 0.2318 → 0.2312 (+0.5) | −3.7 → −4.2 |
 | Final lineups, no cover (old path) | 0.2332 → 0.2315 | +0.0017 (+0.9) | −0.4 | 0.6563 → 0.6529 (z +0.8) | 0.2311 → 0.2299 (+0.9) | −1.5 → −2.0 |
 | Best lineup before news, covers | 0.2429 → 0.2428 | +0.0001 (+0.1) | −0.3 | 0.6783 → 0.6782 | 0.2345 → 0.2341 (+0.3) | −3.5 → −4.0 |
 | Best lineup before news, raw chance (league odds) | 0.2435 → 0.2431 | +0.0003 (+0.2) | −0.3 | 0.6794 → 0.6789 | 0.2354 → 0.2351 (+0.2) | −4.9 → −5.4 |
 
+- The "after" arm was rerun with the QB/K floor in (the numbers above; they moved in the 4th decimal).
 - Not worse anywhere (every z ≥ −1; pooled level to slightly better, 2026 level).
 - **Team means read about half a point lower** (3.7 → 4.2 low on the live path): mid-level players (RB 3-9) now
   carry their honest 2-8% chance to sit. The 6.5-point gap in `reports/odds_doubtful_cover.md` was measured on the
@@ -122,8 +136,7 @@ rows out, as a live board rules them out; pinball loss at p10 + p90, + = after b
   (its spread 0.9 was tuned on the leaked rows; a `tune` rerun is the follow-up).
 
 ## 6. Left open
-- `tune` (spread, `lineup_dnp_factor`, correlation scale) not rerun: kept values, see §4.
-- The range file's QB levels (0 / 50 / 0%) are odd and untouched here (no reserve rows involved).
+- **Follow-up: rerun `sim_fit.py tune`** on the pre-kickoff rows (spread, `lineup_dnp_factor`, correlation scale; not rerun now, kept values, §4): expect the factor at 0.06 and check TE's spread 0.9.
 - A roster-less row (no weekly roster line at all: 54 RB and 106 WR low-level sitters) still counts as a sitter;
   the registered rule rules out only a known reserve status.
 - Extend to 2026 Weeks 13-16 when `calibrate.LAST_WEEK` moves.
