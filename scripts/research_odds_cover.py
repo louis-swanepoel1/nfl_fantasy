@@ -55,9 +55,14 @@ LEAGUES = {**SF.LEAGUES, 2026: None}
 LEFT_IN_KEYS = ("left", "fa", "roster", "empty")
 
 
-def load(cache: Path) -> dict:
+def load(cache: Path, proj_dir: Path | None = None, fit: str = "pregame", base: Path | None = None) -> dict:
+    """proj_dir: the folder of sim_fit's pre-kickoff projections (sim_proj_pregame.json); without it the old
+    leaked .cache/sim_proj.json, a benchmark only (a sitter's projection there is about 0).
+    fit "leaked": lineups and outcomes on the pre-kickoff rows, distributions fitted as the old live file was
+    (leaked projection, reserve lists counted as unlisted sitters): the honest 'before' of the Dec 2026 refit."""
     root = cache.parent
-    proj = json.loads((cache / "sim_proj.json").read_text())
+    leaked = json.loads((cache / "sim_proj.json").read_text())
+    proj = json.loads((proj_dir / SF.PREGAME_FILE).read_text())["proj"] if proj_dir else leaked
     raw = []
     for y in range(2020, 2026):
         raw.extend(json.loads(gzip.decompress((root / "data" / "training" / f"rows_{y}.json.gz").read_bytes())))
@@ -65,7 +70,8 @@ def load(cache: Path) -> dict:
     while (cache / f"matrix_rows_2026_{w:02d}.json").exists():
         raw.extend(json.loads((cache / f"matrix_rows_2026_{w:02d}.json").read_text()))
         w += 1
-    rows = SF.attach(raw, proj)
+    rows = SF.attach(raw, proj, SF.reserve_status(cache), leaked_ok=True) if proj_dir else SF.attach(raw, proj, leaked_ok=True)
+    fit_rows = SF.attach(raw, leaked, leaked_ok=True) if (proj_dir and fit == "leaked") else rows
     opp, ko = {}, {}
     et = ZoneInfo("America/New_York")
     with (cache / "games.csv").open(newline="") as fh:
@@ -77,8 +83,8 @@ def load(cache: Path) -> dict:
                 if s >= 2023 and g.get("gametime"):
                     t = datetime.fromisoformat(f"{g['gameday']}T{g['gametime']}").replace(tzinfo=et).astimezone(timezone.utc)
                     ko[(s, wk, g["home_team"])] = ko[(s, wk, g["away_team"])] = t
-    return {"rows": rows, "have": {(r["season"], r["week"]) for r in rows}, "opp": opp, "ko": ko,
-            "base": json.loads((root / "data" / "sim_params.json").read_text()),
+    return {"rows": rows, "fit_rows": fit_rows, "have": {(r["season"], r["week"]) for r in rows}, "opp": opp, "ko": ko,
+            "base": json.loads((base or root / "data" / "sim_params.json").read_text()),
             "cfg": json.loads((root / "config.json").read_text()),
             "players": json.loads((cache / "sleeper_players.json").read_text())}
 
@@ -197,19 +203,22 @@ def main():
     ap.add_argument("--n", type=int, default=4000)
     ap.add_argument("--out")
     ap.add_argument("--no-ko", action="store_true", help="leave kickoffs out (phase 1's run)")
+    ap.add_argument("--proj", help="folder of sim_fit's sim_proj_pregame.json (pre-kickoff rows, reserve lists out)")
+    ap.add_argument("--fit", default="pregame", choices=["pregame", "leaked"], help="rows the distributions are fitted on")
+    ap.add_argument("--base", help="the params file whose spread, correlations and factor are used")
     args = ap.parse_args()
     cache = Path(args.cache)
     if args.cmd == "fa-share":
         print(json.dumps(fa_share_evidence(cache), indent=1))
         return
-    D = load(cache)
+    D = load(cache, Path(args.proj) if args.proj else None, args.fit, Path(args.base) if args.base else None)
     rows, opp, base = D["rows"], D["opp"], D["base"]
     acc = defaultdict(lambda: defaultdict(list))   # variant -> metric -> per-matchup values
     meta = []
     for season, wk, league, games, tx, first in weeks(cache, D):
         slots = LU.starting_slots(league["roster_positions"])
         settings = league.get("settings") or {}
-        params = sim.fit(rows, season, wk)
+        params = sim.fit(D["fit_rows"], season, wk)
         params.update(spread=base.get("spread", {}), corr=base.get("corr", {}),
                       lineup_dnp_factor=base.get("lineup_dnp_factor", 1.0))
         p_same = dict(params, fa_cover_share=max(0.0, 1.0 - params["lineup_dnp_factor"]))
