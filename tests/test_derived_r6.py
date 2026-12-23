@@ -38,6 +38,9 @@ class Default(unittest.TestCase):
         self.assertEqual(BV.p_add(5.0), 1.0)
         self.assertEqual(model.slot_switch_min(), 0.5)
         self.assertEqual(R6.value("INHERIT", good_stash.INHERIT, "RB"), 0.7)
+        self.assertEqual([W.kdef_no_floor(p) for p in ("K", "DEF", "RB", None)], [False] * 4)
+        self.assertEqual(W.weekly_floors(FREE, [14], "DEF"), {14: 6.0})
+        self.assertEqual(W.kdef_repl_level("DEF", [9.0, 8.0, 7.0, 6.0, 5.0]), {"DEF": 6.0})
 
     def test_the_constants_are_untouched(self):
         self.assertEqual((W.REPL_RANK, BV.FULL_GAIN, model.SLOT_SWITCH_MIN, good_stash.INHERIT), (4, 2.0, 0.5, 0.7))
@@ -47,7 +50,7 @@ class Derived(unittest.TestCase):
     def test_the_values_are_the_reports(self):
         self.assertEqual(R6.VALUES, {"REPL_RANK": {"RB": 1, "WR": 1, "TE": 1}, "REPL_RANK_KDEF": {"K": 1, "DEF": 1},
                                      "FULL_GAIN": 112.0, "SLOT_SWITCH_MIN": 0.0,
-                                     "INHERIT": {"RB": 0.99, "WR": 0.64, "TE": 0.33}})
+                                     "INHERIT": {"RB": 0.99, "WR": 0.64, "TE": 0.33}, "KDEF_NO_FLOOR": {"DEF": True}})
 
     def test_repl_rank_by_position(self):
         with on("REPL_RANK"):
@@ -62,6 +65,26 @@ class Derived(unittest.TestCase):
             self.assertEqual([W.repl_rank(p) for p in ("K", "DEF")], [1, 1])
             self.assertEqual([W.repl_rank(p) for p in ("RB", "QB")], [4, 4])
             self.assertEqual(W.weekly_floors(FREE, [14], "DEF"), {14: 9.0})
+
+    def test_kdef_no_floor_is_def_only(self):
+        """reports/kdef_no_floor.md: no floor under a DEF's later weeks; K failed its own 2026 and keeps its floor."""
+        with on("KDEF_NO_FLOOR"):
+            self.assertEqual([W.kdef_no_floor(p) for p in ("K", "DEF", "RB", "QB", None)], [False, True, False, False, False])
+            self.assertEqual(W.weekly_floors(FREE, [14], "DEF"), {})
+            self.assertEqual(W.kdef_repl_level("DEF", [9.0, 8.0, 7.0, 6.0, 5.0]), {})
+            self.assertEqual(W.weekly_floors(FREE, [14], "K"), {14: 6.0})
+            self.assertEqual(W.kdef_repl_level("K", [9.0, 8.0, 7.0, 6.0, 5.0]), {"K": 6.0})
+            self.assertEqual(W.weekly_floors(FREE, [14], "RB"), {14: 6.0})
+            self.assertEqual(W.repl_rank("DEF"), 4)                      # the rank's own switch is untouched
+
+    def test_no_floor_makes_a_def_drop_cost_his_full_later_weeks(self):
+        """DropCost with the DEF floor gone: dropping my only DEF loses his whole later week, not the gap to a free agent."""
+        slots = ["DEF"]
+        cards = [{"id": "d1", "pos": "DEF", "ros": {"weekly": {14: 8.0}}}]
+        cost = lambda fl: W.DropCost(slots, cards, 13, {"DEF": fl}, {}, set()).loss("d1")      # noqa: E731
+        self.assertAlmostEqual(cost(W.weekly_floors(FREE, [14], "DEF")), 2.0)
+        with on("KDEF_NO_FLOOR"):
+            self.assertAlmostEqual(cost(W.weekly_floors(FREE, [14], "DEF")), 8.0)
 
     def test_a_short_pool_still_floors_at_its_last_man(self):
         with on("REPL_RANK"):
@@ -93,6 +116,7 @@ class Derived(unittest.TestCase):
         with on("ALL"):
             self.assertEqual((W.repl_rank("RB"), W.repl_rank("DEF"), model.slot_switch_min()), (1, 1, 1e-6))
             self.assertAlmostEqual(BV.p_add(11.2), 0.1)
+            self.assertEqual((W.kdef_no_floor("DEF"), W.kdef_no_floor("K")), (True, False))
 
     def test_an_unknown_name_reads_today(self):
         with on("ALL"):

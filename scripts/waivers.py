@@ -1513,9 +1513,27 @@ def repl_rank(pos: str | None = None) -> int:
     return max(1, int(derived_r6.value("REPL_RANK_KDEF" if pos in ("K", "DEF") else "REPL_RANK", REPL_RANK, pos)))
 
 
+def kdef_no_floor(pos: str | None) -> bool:
+    """derived_r6 KDEF_NO_FLOOR (off; reports/kdef_no_floor.md): no free-agent floor under a K/DEF's later
+    weeks at the positions it names, so his drop costs his full later weeks and a switch's worth is the
+    full gap to mine. False for every position while the name is off, and always for any other position."""
+    return pos in ("K", "DEF") and bool(derived_r6.value("KDEF_NO_FLOOR", False, pos))
+
+
+def kdef_repl_level(pos: str, values: list[float]) -> dict:
+    """{pos: the K/DEF free-agent level a switch's importance is simulated over} (the REPL_RANK-th best of
+    `values`, best first); none where kdef_no_floor(pos) or the pool is empty."""
+    if not values or kdef_no_floor(pos):
+        return {}
+    return {pos: values[min(repl_rank(pos), len(values)) - 1]}
+
+
 def weekly_floors(weeklies: list[dict], weeks, pos: str | None = None) -> dict[int, float]:
     """{week: the REPL_RANK-th best value that week} over free agents' weekly values (fewer than
-    REPL_RANK playing that week: the last one): DropCost's floor at one position (`pos`: repl_rank)."""
+    REPL_RANK playing that week: the last one): DropCost's floor at one position (`pos`: repl_rank).
+    No floor at a K/DEF position derived_r6 KDEF_NO_FLOOR names (kdef_no_floor)."""
+    if kdef_no_floor(pos):
+        return {}
     k = repl_rank(pos)
     out = {}
     for w in weeks:
@@ -3929,7 +3947,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         # Importance: a stream is a one-week starter by definition (this week only, a
         # bench spot dropped); a switch replaces mine for the rest of the season.
         rv = sorted((c["_ros_if"] for c in cands if c.get("_ros_if")), reverse=True)
-        repl_pos = {**repl_levels, **({pos: rv[min(repl_rank(pos), len(rv)) - 1]} if rv else {})}
+        repl_pos = {**repl_levels, **kdef_repl_level(pos, rv)}
         for lst, key, weeks, drop_id in ((stream, "importance_stream", [wk], None),
                                          (pivot, "importance_pivot", None, mine_p and mine_p["id"])):
             for c in lst:
