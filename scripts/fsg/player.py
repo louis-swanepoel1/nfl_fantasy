@@ -653,7 +653,7 @@ def _windows(st, season):
 
 def _level_form(st, season, pos) -> dict:
     past = st.past40
-    prior = OM.PRIOR_PPG.get(pos, 4.0)
+    prior = OM.PRIOR_PPG.get(pos, 4.0) * OM.r4("PRIOR_PPG", pos)  # scale 1.0 unless R4 lists one, as own_model
     # this row's position's values (own_model.r4: today's constants unless DERIVED_R4), as the champion's om_* fields
     PREV_W, SHRINK_K = OM.r4("PREV_W", pos), OM.r4("SHRINK_K", pos)
     cur = [g for (s, _), g in past if s == season]
