@@ -129,6 +129,11 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dic
             # no rank input's value or rank label in the frozen table (own_model.rank_safe), points kept
             entry["matrix"]["factors"] = OM.rank_safe(entry["matrix"].get("factors"))
         entry["own_model"] = switch.get(p.get("pos")) if switch else None
+        # The play-chance pair (private; display.public_board strips matrix): the report's chance before play_calib
+        # and the plays-hurt discount d (blend_live.frozen_entry reads it back after kickoff).
+        for k in ("p_play_report", "plays_hurt"):
+            if (p.get("matrix") or {}).get(k) is not None:
+                entry[k] = p["matrix"][k]
         # The model blend (blend_live): "blend" and the recipe that made the number ("E4+s", "R3+s" ...).
         # Only the recipe's name: no member number or rank is kept here.
         recipe = (p.get("matrix") or {}).get("recipe")
