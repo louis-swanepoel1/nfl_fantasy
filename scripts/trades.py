@@ -1355,11 +1355,12 @@ def sell_words(p: float, give: list[str], get: str, next_pts: float, last_pts: f
     import model as MD
     import suggestions as SG
     nm = SG.short_names(list(give) + [get])
-    cost = f"last-place odds up {_pts_text(last_pts)}" if last_pts >= 0.05 else "last-place odds unchanged"
-    deals = [f"Sell points for a keeper: {' and '.join(nm(g) for g in give)} for {nm(get)} adds "
-             f"{next_pts:.0f} next season",
-             f"Sell points for a keeper: {nm(get)} adds {next_pts:.0f} next season",
-             "Sell points for a keeper"]
+    sells = last_pts >= 0.05            # a bench player for a keeper sells no points: said as a trade
+    cost = f"last-place odds up {_pts_text(last_pts)}" if sells else "last-place odds unchanged"
+    verb = "Sell points for a keeper" if sells else "Trade for a keeper"
+    deals = [f"{verb}: {' and '.join(nm(g) for g in give)} for {nm(get)} adds {next_pts:.0f} next season",
+             f"{verb}: {nm(get)} adds {next_pts:.0f} next season",
+             verb]
     text = ""
     for d in deals:
         text = MD._say(sell_odds_text(p), d, cost)

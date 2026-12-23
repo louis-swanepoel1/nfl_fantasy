@@ -48,7 +48,7 @@ class When(unittest.TestCase):
     def test_five_percent_leads_with_it(self):
         s = sell(spare(0.05))
         self.assertIsNotNone(s)
-        self.assertTrue(s["line"].startswith("5% for the playoffs. "), s["line"])
+        self.assertTrue(s["line"].startswith("5% for the playoffs. Trade for a keeper: "), s["line"])
 
     def test_twenty_percent_and_the_cut_do_not(self):
         self.assertIsNone(sell(spare(0.20)))
@@ -152,7 +152,9 @@ class Words(unittest.TestCase):
         self.assertIn("Smith-Njigba-Featherstonehaugh adds 23 next season", line)
 
     def test_no_cost_says_unchanged(self):
-        self.assertIn("last-place odds unchanged", T.sell_words(0.05, ["A B"], "C D", 7.0, 0.0))
+        self.assertEqual(T.sell_words(0.05, ["Al Bench"], "Cy Keeper", 7.0, 0.0),
+                         "5% for the playoffs. Trade for a keeper: Bench for Keeper adds 7 next season; "
+                         "last-place odds unchanged.")
 
 
 class Published(unittest.TestCase):
