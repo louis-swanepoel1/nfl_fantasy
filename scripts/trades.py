@@ -371,11 +371,13 @@ class League:
         return KP.option_value(x["proj_par"] - pv, x["sd_proj"])
 
     def keeper_p(self, pid: str) -> float | None:
-        """His chance to beat his round's pick next season (keepers.p_worth), None when not known."""
+        """His chance to beat his round's pick next season (keepers.p_worth), None when not known. The chance reads
+        keepers.spread_sd (the in-season spread under keepers.DERIVED_R3; reports/redo_r3_odds_keepers.md), as the
+        keeper rows do; keeper_value's option keeps sd_proj."""
         x = self.P[pid]
         if not x.get("keepable") or x.get("keep_round") is None or x.get("proj_par") is None or not x.get("sd_proj"):
             return None
-        return KP.p_worth(x["proj_par"] - self.pv.get(x["keep_round"], 0.0), x["sd_proj"])
+        return KP.p_worth(x["proj_par"] - self.pv.get(x["keep_round"], 0.0), KP.spread_sd(x["sd_proj"]))
 
     def owner(self, pid: str) -> int | None:
         if not hasattr(self, "_own"):

@@ -134,6 +134,18 @@ class KeeperSpread(unittest.TestCase):
         with mock.patch.object(K, "DERIVED_R3", True):
             self.assertEqual(K.keeper_losses(rows), base)
 
+    def test_trades_chance_reads_the_spread_and_its_option_keeps_sd_proj(self):
+        import trades
+        L = trades.League.__new__(trades.League)
+        L.P = {"a": {"keepable": True, "keep_round": 9, "proj_par": 40.0, "par": 40.0, "sd_proj": 30.0}}
+        L.pv = {9: 60.0}
+        self.assertAlmostEqual(L.keeper_p("a"), K.p_worth(-20.0, 30.0 * math.sqrt(2.0)), places=12)
+        self.assertAlmostEqual(L.keeper_value("a"), K.option_value(-20.0, 30.0), places=12)
+        self.assertEqual(round(L.keeper_p("a"), 3), K.option_fields(-20.0, 30.0)["p_worth"])   # same as the keeper row
+        with mock.patch.object(K, "DERIVED_R3", False):
+            self.assertAlmostEqual(L.keeper_p("a"), K.p_worth(-20.0, 30.0), places=12)
+            self.assertAlmostEqual(L.keeper_value("a"), K.option_value(-20.0, 30.0), places=12)
+
     def test_the_derived_cut(self):
         row = {"pos": "WR", "keep_round": 9, "keepable": True, "p_worth": 0.24}
         self.assertFalse(K.possible(row))
