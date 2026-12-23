@@ -78,6 +78,83 @@ def register():
     print("registered", REG)
 
 
+def amend():
+    """Recorded after the first score (commit of that score: see the report), before any re-score."""
+    r = protocol.Registry(REG)
+    r.register("tau_blend_derived", "derived_amended", primary=False, spec=(
+        "Amendment after the first score. The plateau (within 1 paired SE of the best) held 133 of the 135 grid "
+        "values, so its centre (42, 0.5) is the grid's own median and reads nothing from the data. Amended rule: when "
+        "the plateau holds over half the grid, the derived value is the pooled optimum, which is also the pick of "
+        "2023-25 for 2026 and the median of the bootstrap optima. Sound path as registered. Both values are reported."))
+    r.register("tau_blend_derived", "late_weeks_cell", primary=False, spec=(
+        "The 13-14 cell's optimum sat on the grid's edge (TAU 160, 2.3 SE from the pooled optimum): the grid is "
+        "extended to 200, 256, 320, 400, 512 on as-of weeks 13-14 (BLEND 0, 0.125, 0.5), J on 2023-25 and playoff "
+        "skill on 2023-26, each against TAU 30 with a team-season bootstrap, and by season. Six season-weeks: a "
+        "separate late value is proposed only if it also wins in every season and on 2026's playoff odds."))
+    r.register("now_as_card", "card_weeks_1_12", primary=False, spec=(
+        "Cell test on the card form: its Brier gain in as-of weeks 1-12 less its gain in weeks 13-14, bootstrap over "
+        "season-weeks. Over 2 SE: the card form is derived for weeks 1-12 only (the protocol's separate value per cell)."))
+    print("amended", REG)
+
+
+def late(src: Path, scratch: Path):
+    import numpy as np
+    cases = [c for c in pickle.load((src / "cases.pkl").open("rb")) if c["week"] >= 13]
+    taus = TAUS + [200.0, 256.0, 320.0, 400.0, 512.0]
+    out = {}
+    for blend in (0.0, 0.125, 0.5):
+        rows = {t: [] for t in taus}
+        meta = []
+        for c in cases:
+            Z = S4.draws(np, c)
+            for t in taus:
+                r = S4.simulate_np(np, c, t, blend, "all", Z)
+                for tm in c["teams"]:
+                    for g in GOALS:
+                        y = S4.truth(c, tm, g)
+                        if y is not None:
+                            rows[t].append(r["teams"][tm][g])
+                            if t == taus[0]:
+                                meta.append((c["season"], tm, g, y))
+        se_ = np.array([m[0] for m in meta]); tm_ = np.array([m[1] for m in meta]); g_ = np.array([m[2] for m in meta])
+        y = np.array([m[3] for m in meta])
+        nv = np.array([({"playoff": .5}.get(g, 1 / 12) - yy) ** 2 for g, yy in zip(g_, y)])
+        cl = se_ * 100 + tm_
+        rng = np.random.default_rng(5)
+
+        def J(t, mask, goals, w=None):
+            sq = (np.array(rows[t]) - y) ** 2
+            w = np.ones(len(y)) if w is None else w
+            return sum(1 - (sq * w)[mask & (g_ == g)].sum() / (nv * w)[mask & (g_ == g)].sum() for g in goals) / len(goals)
+
+        def boot(t, mask, goals):
+            ids = np.unique(cl[mask]); pos = np.searchsorted(ids, cl); pos[~np.isin(cl, ids)] = 0
+            ds = []
+            for _ in range(600):
+                cnt = np.bincount(rng.integers(0, len(ids), len(ids)), minlength=len(ids)).astype(float)
+                w = np.where(mask, cnt[pos], 0.0)
+                ds.append(J(t, mask, goals, w) - J(30.0, mask, goals, w))
+            return float(np.std(ds))
+        full = np.isin(se_, FULL)
+        allm = np.ones(len(y), bool)
+        out[f"{blend:g}"] = {f"{t:g}": {
+            "J": round(J(t, full, GOALS), 4), "d": round(J(t, full, GOALS) - J(30.0, full, GOALS), 4),
+            "se": round(boot(t, full, GOALS), 4) if t != 30.0 else 0.0,
+            **{g: round(J(t, full, (g,)), 4) for g in GOALS},
+            "playoff4": round(J(t, allm, ("playoff",)), 4),
+            "playoff4_d": round(J(t, allm, ("playoff",)) - J(30.0, allm, ("playoff",)), 4),
+            "playoff4_se": round(boot(t, allm, ("playoff",)), 4) if t != 30.0 else 0.0,
+            **{str(s): round(J(t, se_ == s, GOALS if s in FULL else ("playoff",))
+                             - J(30.0, se_ == s, GOALS if s in FULL else ("playoff",)), 4) for s in (2023, 2024, 2025, 2026)}}
+            for t in taus}
+    (scratch / "late.json").write_text(json.dumps(out, indent=1))
+    protocol.Registry(REG).record("tau_blend_derived", "late_weeks_cell", out["0.125"])
+    for b, v in out.items():
+        print("BLEND", b)
+        for t, x in v.items():
+            print(" ", t, x)
+
+
 # ---------------------------------------------------------------------------
 def grid(src: Path, scratch: Path):
     import numpy as np
@@ -136,6 +213,32 @@ def _as_of(games, r_cur):
     return out
 
 
+def infer_rank(games, order):
+    """A six-team bracket's seed order, best first, read from Sleeper's own pairings (never from a result's
+    effect on odds): the two round-1 games are 3 v 6 and 4 v 5, and after round 1 the top bye meets the lowest
+    seed left. Of the four readings, those that reproduce the round-2 pairings Sleeper made; ties by `order`
+    (our standings, best first)."""
+    r1 = [g for g in games if g["r"] == 1]
+    in1 = {t for g in r1 for t in (g["t1"], g["t2"])}
+    r2 = [g for g in games if g["r"] == 2 and g.get("p") != 5]
+    byes = [t for g in r2 for t in (g["t1"], g["t2"]) if t not in in1]
+    met = {t: next(x for x in (g["t1"], g["t2"]) if x != t) for g in r2 for t in (g["t1"], g["t2"]) if t in byes}
+    pos = {t: i for i, t in enumerate(order)}
+    best = None
+    for b1, b2 in (byes, byes[::-1]):
+        for ga, gb in (r1, r1[::-1]):                     # ga is 3 v 6, gb is 4 v 5
+            a, d = sorted((ga["t1"], ga["t2"]), key=pos.get)
+            b, c = sorted((gb["t1"], gb["t2"]), key=pos.get)
+            rank = [b1, b2, a, b, c, d]
+            low = max((ga["w"], gb["w"]), key=rank.index)
+            ok = met[b1] == low
+            key = (ok, -sum(abs(i - sorted(rank, key=pos.get).index(t)) for i, t in enumerate(rank)))
+            if best is None or key > best[0]:
+                best = (key, rank)
+    assert best[0][0], games
+    return best[1]
+
+
 def po_prep(src: Path, scratch: Path):
     raw = SF.load_rows()
     proj = json.loads((src / "proj.json").read_text())
@@ -157,7 +260,10 @@ def po_prep(src: Path, scratch: Path):
         results, _ = LS.schedule_from_matchups(mw, 15, 14)
         teams = [m["roster_id"] for m in mw[14]]
         w0, pf0 = LS.standings(results, teams, bool(league["settings"].get("league_average_match")))
-        seeds = sorted(teams, key=lambda t: (-w0[t], -pf0[t]))
+        order = sorted(teams, key=lambda t: (-w0[t], -pf0[t]))
+        # the toilet bowl's "best seed" is the worst record: it holds the bye
+        seeds = infer_rank(br["winners"], order) + infer_rank(br["losers"], order[::-1])[::-1]
+        print(season, "standings", order, "seeds", seeds, flush=True)
         for week in (15, 16, 17):
             params = sim.fit(rows, season, week)
             params.update(spread=params0.get("spread", {}), lineup_dnp_factor=params0.get("lineup_dnp_factor", 1.0),
@@ -209,11 +315,11 @@ def po_grid(src: Path, scratch: Path):
 
 if __name__ == "__main__":
     cmd = sys.argv[1]
-    if cmd == "register":
-        register()
+    if cmd in ("register", "amend"):
+        {"register": register, "amend": amend}[cmd]()
     elif cmd == "score":
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import odds_score
         odds_score.score(Path(sys.argv[2]), Path(sys.argv[3]))
     else:
-        {"grid": grid, "po_prep": po_prep, "po_grid": po_grid}[cmd](Path(sys.argv[2]), Path(sys.argv[3]))
+        {"grid": grid, "po_prep": po_prep, "po_grid": po_grid, "late": late}[cmd](Path(sys.argv[2]), Path(sys.argv[3]))
