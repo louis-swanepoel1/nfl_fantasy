@@ -6,6 +6,91 @@ Branch `claude/share-split-rebuild`; nothing pushed, nothing sent to `blend-trai
 Tools: `scripts/dev/splitr4/` (`rows.py`, `arm.sh`, `rebuild.py`, `score.py`, `replay.py`). Registry:
 `reports/registry/share_split_r4_rebuild_20261223.jsonl` (four ideas, one primary each, committed before any score).
 
+## Final build (owner, 23 Dec 2026: "Drop TE's two values")
+
+`own_model.R4_VALUES` no longer lists TE: `SHRINK_K` TE 2 and `PREV_W` TE 0.625 are out, five values stay on
+(`PREV_W` RB 0.3125, `PPC_PPT` RB x0.75, `COND_K` WR 0.75, `COND_CORE` WR x1.25, `PART_N` WR 12). A sixth arm (H) was
+rebuilt from the rows up with that code: store, champion walk, matrices and all three walk-forward files. Served
+number against the rebuild with both switches off:
+
+| | Served MAE | Seasons won or tied | 2026 | Targeted rows | Pick-right, all / close pairs | `protocol.verdict` |
+|---|---|---|---|---|---|---|
+| WR | 4.4546 → 4.4544, **+0.005%** (z +0.27) | 4 of 6 | +0.07% (z +1.4) | +0.02% (z +0.5, 4,438 rows) | 59.11% → 59.17% / 54.93% → 55.06% | sound |
+| TE | 2.9378 → 2.9372, **+0.022%** (z +1.09) | 4 of 6 | -0.03% (z -0.8) | +0.01% (z +0.2, 2,882 rows) | 60.51% → 60.57% / 57.28% → 57.38% | sound |
+| RB | 4.4471 → 4.4472, **-0.002%** (z -0.09) | 2 of 6 | -0.00% (z -0.0) | +0.07% (z +1.2, 2,285 rows) | 59.22% → 59.19% / 54.31% → 54.24% | sound |
+
+- **TE is exactly the split-alone number**: against the split-alone arm every row is equal (largest difference 0.00).
+- **WR is exactly the seven-value build's** (largest difference 0.00): a TE value touches no WR row.
+- **RB after the refit**: against the seven-value build, mean |move| 0.0005 points, largest 0.03 (the pooled member H5
+  reads TE rows); MAE equal to four decimals.
+- All three pass the sound path (pooled, 2026 and targeted-rows z all at or above -1).
+- Exports as of 2026 Week 16 refitted in the worktree from these files and accepted by the live loader
+  (`train_weekly.py _step verify`: all three loaded, no log line, registry unchanged).
+- **A mistake caught on the way.** The first rebuild of this arm moved the packs a second time (`rows.py` took the
+  tree's own packs, which by then carried the split), which showed as TE not matching the split-alone arm. `rows.py`
+  now takes the pre-split packs as an explicit argument and refuses the tree's own; the arm was rebuilt from
+  scratch, its packs are byte-equal to the committed ones, and the numbers above are from that rebuild. No other arm
+  was affected (they were built before the packs were committed).
+
+Week 15 of 2026, switches off against this build (the walk-forward file's own Week 15):
+
+```
+RB 2026 Week 15: 91 graded rows; mean |move| 0.045, on the week's top rows 0.036; moved 0.3+ 0, 0.5+ 0; MAE 3.749 -> 3.749
+  Ronnie Rivers (LA): 4.22 -> 4.42 (+0.20), scored 2.7
+  Kaytron Allen (MIA): 3.56 -> 3.40 (-0.16), scored 0.7
+  Justice Hill (BAL): 8.19 -> 8.04 (-0.15), scored 13.0
+  Alvin Kamara (NO): 2.47 -> 2.34 (-0.13), scored 1.9
+  Tyler Badie (DEN): 3.50 -> 3.63 (+0.13), scored 4.4
+  Audric Estime (NO): 4.79 -> 4.67 (-0.13), scored 23.3
+
+WR 2026 Week 15: 148 graded rows; mean |move| 0.076, on the week's top rows 0.119; moved 0.3+ 2, 0.5+ 1; MAE 4.839 -> 4.835
+  Mike Evans (SF): 11.15 -> 11.71 (+0.56), scored 16.6
+  Ja'Marr Chase (CIN): 20.81 -> 21.12 (+0.30), scored 28.1
+  Quentin Johnston (LAC): 7.80 -> 7.50 (-0.30), scored 12.2
+  Ladd McConkey (LAC): 11.10 -> 10.81 (-0.29), scored 4.3
+  Chris Olave (NO): 14.31 -> 14.57 (+0.26), scored 22.4
+  Matthew Golden (GB): 15.24 -> 15.02 (-0.22), scored 8.4
+
+TE 2026 Week 15: 99 graded rows; mean |move| 0.022, on the week's top rows 0.035; moved 0.3+ 0, 0.5+ 0; MAE 2.548 -> 2.547
+  Travis Kelce (KC): 11.36 -> 11.25 (-0.10), scored 11.2
+  Chig Okonkwo (WAS): 7.54 -> 7.44 (-0.10), scored 1.9
+  Bauer Sharp (TB): 0.82 -> 0.92 (+0.09), scored 1.4
+  David Njoku (LAC): 4.94 -> 4.85 (-0.09), scored 10.8
+  Harold Fannin Jr. (CLE): 10.90 -> 10.82 (-0.07), scored 19.4
+  Evan Engram (DEN): 4.60 -> 4.53 (-0.07), scored 5.0
+```
+
+Raw output:
+
+```
+### WR both: A -> H; rows 13479, targeted 4438, vol moved 0.05+ 2444
+served MAE: 4.4546 -> 4.4544, +0.005% (z +0.27); won/tied 4/6; seasons +0.04 -0.07 +0.03 -0.05 +0.02 +0.07; 2026 +0.07% (z +1.4)
+targeted rows: +0.02% (z +0.5, n 4438); vol-moved rows: +0.06% (z +1.0, n 2444); first four games: +0.03% (z +0.9, n 3941); top rows: +0.04% (z +1.0, n 2376); the Base member alone: +0.05% (z +2.0, n 13068)
+pick-right (pairwise.py, A's top 36 a week): 59.11% -> 59.17% (62370 pairs); close 54.93% (39285) -> 55.06% (39206); close calls (rainx) 53.55% -> 53.67% (42997 pairs)
+moves: mean |move| 0.0737, largest 0.92, rows moved 0.5+ 27
+protocol.verdict: sound; sound-path z (pooled, 2026, targeted): +0.27, +1.35, +0.54; all >= -1: True
+### TE both: A -> H; rows 8084, targeted 2882, vol moved 0.05+ 1239
+served MAE: 2.9378 -> 2.9372, +0.022% (z +1.09); won/tied 4/6; seasons +0.02 +0.06 -0.03 +0.04 +0.06 -0.03; 2026 -0.03% (z -0.8)
+targeted rows: +0.01% (z +0.2, n 2882); vol-moved rows: +0.03% (z +0.5, n 1239); first four games: +0.00% (z +0.1, n 2763); top rows: +0.03% (z +0.8, n 1188); the Base member alone: +0.01% (z +0.7, n 7801)
+pick-right (pairwise.py, A's top 12 a week): 60.51% -> 60.57% (6534 pairs); close 57.28% (4724) -> 57.38% (4718); close calls (rainx) 54.45% -> 54.48% (12810 pairs)
+moves: mean |move| 0.0361, largest 0.37, rows moved 0.5+ 0
+protocol.verdict: sound; sound-path z (pooled, 2026, targeted): +1.09, -0.78, +0.16; all >= -1: True
+### RB both: A -> H; rows 7967, targeted 2285, vol moved 0.05+ 0
+served MAE: 4.4471 -> 4.4472, -0.002% (z -0.09); won/tied 2/6; seasons -0.05 -0.01 +0.04 +0.09 -0.07 -0.00; 2026 -0.00% (z -0.0)
+targeted rows: +0.07% (z +1.2, n 2285); vol-moved rows: n/a; first four games: +0.07% (z +1.2, n 2285); top rows: +0.01% (z +0.2, n 2376); the Base member alone: +0.03% (z +0.9, n 7717)
+pick-right (pairwise.py, A's top 24 a week): 59.22% -> 59.19% (27324 pairs); close 54.31% (14663) -> 54.24% (14688); close calls (rainx) 53.93% -> 53.81% (19092 pairs)
+moves: mean |move| 0.0670, largest 1.07, rows moved 0.5+ 13
+protocol.verdict: sound; sound-path z (pooled, 2026, targeted): -0.09, -0.04, +1.21; all >= -1: True
+TE H against split-alone arm B: served MAE: 2.9372 -> 2.9372, +0.000% (z +0.00); won/tied 6/6; seasons +0.00 +0.00 +0.00 +0.00 +0.00 +0.00; 2026 +0.00% (z +0.0)
+TE H against split-alone arm B: moves: mean |move| 0.0000, largest 0.00, rows moved 0.5+ 0
+WR H against the seven-value build F: served MAE: 4.4544 -> 4.4544, +0.000% (z +0.00); won/tied 6/6; seasons +0.00 +0.00 +0.00 +0.00 +0.00 +0.00; 2026 +0.00% (z +0.0)
+WR H against the seven-value build F: moves: mean |move| 0.0000, largest 0.00, rows moved 0.5+ 0
+RB H against the seven-value build F: served MAE: 4.4472 -> 4.4472, -0.000% (z -0.24); won/tied 5/6; seasons +0.00 +0.00 +0.00 +0.00 +0.00 -0.00; 2026 -0.00% (z -0.2)
+RB H against the seven-value build F: moves: mean |move| 0.0005, largest 0.03, rows moved 0.5+ 0
+```
+
+Everything below is the first round (seven values), kept as measured.
+
 ## Results first
 
 Served number (recipe, walk-forward shift, lean to the Base model), rolling origin 2021-26, every graded row, paired
@@ -53,7 +138,7 @@ games of the season; both: either.
 - **RB, the build (R4, RB's split off): sound path.** Level (-0.002%, z -0.1), first four games +0.07% (z 1.2).
 - **RB's split (the owed check, below): level to slightly negative on MAE, slightly positive on pick-right, 2026 up.**
 
-**Decision needed from the owner (TE).** The build follows the option card: all seven R4 values on. TE's two values
+**Decided (see "Final build" above): TE's two values are out.** As first built, the build followed the option card: all seven R4 values on. TE's two values
 (`SHRINK_K` TE 2, `PREV_W` TE 0.625) cost the served TE number 0.06% (z -2.4) on this rebuild, which is under the
 sound path's bar. The alternative is to take TE out of `own_model.R4_VALUES` (five values stay on): TE's fields and
 store columns are then the split-alone ones, measured above at +0.022% (z +1.1, sound), and WR's and RB's numbers do
@@ -134,7 +219,7 @@ TE 2026 Week 15: 99 graded rows; mean |move| 0.034, on the week's top rows 0.072
    2026's weekly row files: the on rows at WR/TE. Finished seasons: the committed packs
    (`data/training/rows_2020..2025.json.gz`) with, on WR/TE rows only, every packed number that differs between the
    two regenerations moved by (on - off): `vol`, `vacated`, `cov_edge`, `qb_good_pts`, `qb_vol_pts`, `qb_up_pts`
-   (about 600 WR/TE rows a season). The off regeneration reproduces the packs' `vol` to rounding (median
+   (535 to 1,036 WR/TE rows a season). The off regeneration reproduces the packs' `vol` to rounding (median
    difference 0.0003 to 0.0006 points, 95th percentile under 0.01), so the move is exact; nothing else in a pack
    changes. The 2026 row files were written by `matrix.week_rows` from today's raw files, as a board build writes
    them (the board's own cache was lost).
@@ -156,7 +241,7 @@ Champion (Base) walk, served rows 2021-26: RB 4.4871 → 4.4869 (split, all thre
 
 - `own_model.FIELDS_VERSION` 19. `model.SHARE_SPLIT_TUNED = True`, `SHARE_SPLIT_POS = ("WR", "TE")`;
   `SEASON_SHARE_BY_GAMES` and `SEASON_CARRY_BY_GAMES` unchanged (RB's values wait). `own_model.DERIVED_R4 = True`
-  (seven values, unchanged). `blend_model.STARTER_W_POS = ()` unchanged (WR's 5x weight stays off).
+  (five values: TE's two were dropped after this round, see "Final build"). `blend_model.STARTER_W_POS = ()` unchanged (WR's 5x weight stays off).
 - `fsg/player.py`: `_level_form` reads `own_model.r4("PREV_W", pos)` and `r4("SHRINK_K", pos)`, so the store's
   `p_lvl_shr` and `p_form_*` use the same values as the champion's `om_*` fields.
 - Not touched: `index.html`, `build_board.py`, `league_sim.py`, `keepers*`, `play_calib.py`, `plays_hurt.py`,
@@ -174,7 +259,7 @@ Gate and docs check: see the hand-over.
 
 Merge first (main's code must be at version 19 before the stores arrive). Then, from this worktree,
 `python3 scripts/dev/train_weekly.py save-store <a checkout of origin/blend-train>`, commit, push. Against
-blend-train d1f10d8 that changes exactly these 30 files (8.2 MB tree; everything else there is unchanged:
+blend-train's head (d1f10d8, fetched again after the final build) that changes exactly these 30 files (8.2 MB tree; everything else there is unchanged:
 `fstore/lb_2020..2025`, `facts/defrates_pbp_*`, `bakeoff/E3/RB_2026_final.npz`, `last_run.json`):
 
 ```
