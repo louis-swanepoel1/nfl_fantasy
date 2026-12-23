@@ -48,6 +48,9 @@ SOUND = ("how much a QB's own record counts against his draft group's is a quant
          "binds: the weeks the expected starter is not the QB behind the team's recent games")
 
 
+MOVERS, MOVERS_AT = "joint of the three that move", {"QB_K": 6.0, "QB_START_SHARE": 0.55, "QB_MIN_ATT": 15}
+
+
 def vname(fam, v):
     return f"{fam}={v:g}", {fam: v}
 
@@ -123,8 +126,14 @@ def joint():
         S.VARIANTS[n] = ("DERIVED_QB", {"DERIVED_QB": True, "QB_VALUES": {k: v}})
         singles.append((n, vname(k, v)[0]))
     S.VARIANTS["DERIVED_QB off"] = ("DERIVED_QB", {"DERIVED_QB": False})
+    S.VARIANTS[MOVERS] = ("DERIVED_QB", dict(MOVERS_AT))
     register()
-    pool(["DERIVED_QB joint", "DERIVED_QB off"] + [n for n, _ in singles])
+    reg = P.Registry(REG)
+    if reg.entry("DERIVED_QB", MOVERS) is None:
+        reg.register("DERIVED_QB", MOVERS, "diagnostic: the three priors whose curves are not level end to end, each at "
+                     f"its own derived reading together ({json.dumps(MOVERS_AT)}), against today's; same rows and bars. "
+                     "Never adopted from here.", primary=False)
+    pool(["DERIVED_QB joint", "DERIVED_QB off", MOVERS] + [n for n, _ in singles])
     base = np.load(S.OUT / "base.npy")
     off = np.load(S.OUT / "pred_DERIVED_QB_off.npy")
     k = ~np.isnan(base) & ~np.isnan(off)

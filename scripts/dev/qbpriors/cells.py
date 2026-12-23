@@ -186,14 +186,14 @@ def verdict(ctx, m, a, b):
                                   "realised_factor", "pooled", "wins_or_ties", "subset")}
 
 
-def joint_report(ctx):
+def joint_report(ctx, name="DERIVED_QB joint", title="The switch walked (own_model.DERIVED_QB, every wired value on)"):
     D = ctx["D"]
-    f = S.OUT / "pred_DERIVED_QB_joint.npy"
+    f = S.OUT / f"pred_{S.fname(name)}.npy"
     if not f.exists():
         return None
     j, base = np.load(f), ctx["base"]
     out = {}
-    print("\n## The switch walked (own_model.DERIVED_QB, every wired value on)\n")
+    print(f"\n## {title}\n")
     print("| Rows | n | Pooled 21–26 | 2026 | QB-change rows | New QB rows | By season | Pick-right today → derived | "
           "QB-change rows pick-right | protocol.verdict | Expected realised |")
     print("|---|---|---|---|---|---|---|---|---|---|---|")
@@ -343,8 +343,11 @@ def main():
     print("\nThin cells (under 300 rows, borrow the pooled value): " + (", ".join(f"{c} ({n})" for c, n in thin) or "none"))
     if "--joint" in sys.argv:
         res["joint"] = joint_report(ctx)
+        res["movers"] = joint_report(ctx, QR.MOVERS, f"Diagnostic: the three that move, together {QR.MOVERS_AT}")
         if "--record" in sys.argv and res["joint"]:
             reg.record("DERIVED_QB", "DERIVED_QB joint", res["joint"])
+            if res["movers"]:
+                reg.record("DERIVED_QB", QR.MOVERS, res["movers"])
     (S.OUT / "qbp_results.json").write_text(json.dumps(res, indent=1, default=float))
 
 

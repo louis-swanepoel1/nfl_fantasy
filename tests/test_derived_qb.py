@@ -16,7 +16,10 @@ sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 
 import own_model as OM  # noqa: E402
 import qb_context as Q  # noqa: E402
+import test_own_model as T  # noqa: E402
 from test_qb_context import S, game, league_games, make  # noqa: E402
+
+WIRED: dict = {"QB_K": 6.0}      # own_model.QB_VALUES as committed (reports/derive_qb_priors.md)
 
 VET, NEW = "00-VET", "00-NEW"
 QC_TODAY = {"SHRINK_DB": 150, "SHRINK_DB_EPA": 150, "PRIOR": 0.85, "EPA_PRIOR": -0.08, "FORM_GAMES": 3,
@@ -115,6 +118,107 @@ class QbContextSwitch(unittest.TestCase):
         c = make(games)
         self.assertTrue(c.is_new(VET, S, 10))            # week 10 itself is not "before"
         self.assertFalse(c.is_new(VET, S, 11))
+
+
+OM_TODAY = {"QB_K": 8.0, "QB_K_CR": 120.0, "QB_DECAY": 0.75, "QB_MAX_STARTS": 50, "QB_PRIOR_STARTS": 8,
+            "QB_MIN_ATT": 10, "QB_START_SHARE": 0.8}
+OTHER = {"QB_K": 2.0, "QB_K_CR": 30.0, "QB_DECAY": 0.4, "QB_MAX_STARTS": 4, "QB_PRIOR_STARTS": 3, "QB_MIN_ATT": 30,
+         "QB_START_SHARE": 0.7}
+
+
+def fields(starter="qb2"):
+    """The Warren case of tests.test_own_model.QBVolume: a new low-volume QB starts for the TE's and WR's team."""
+    case = T.QBVolume("test_same_qb_changes_nothing")
+    # a backup throws 10 of T1's passes in four of qb2's 2025 games: 72% of the attempts, under today's 80%
+    h = case._hist([T._stat("qbx", "QB", w, att=10, season="2025", team="T1") for w in range(1, 5)])
+    rows = OM.add_fields(case._rows(starter), h)
+    return rows, {q: h.qb_index(q, 2026, 9) for q in ("qb1", "qb2", "qb3", "nobody")}
+
+
+class OwnModelSwitch(unittest.TestCase):
+    def test_off_by_default(self):
+        self.assertIs(OM.DERIVED_QB, False)
+
+    def test_off_reads_todays_constants(self):
+        for name, v in OM_TODAY.items():
+            self.assertEqual(OM.qbv(name), v, name)
+            self.assertEqual(OM.qbv(name, on=False), v, name)
+            self.assertEqual(getattr(OM, name), v, name)
+
+    def test_off_ignores_the_table(self):
+        base = fields()
+        with mock.patch.object(OM, "QB_VALUES", dict(OTHER)):
+            self.assertEqual(fields(), base)
+
+    def test_the_committed_table(self):
+        self.assertEqual(OM.QB_VALUES, WIRED)
+        self.assertTrue(set(OM.QB_VALUES) <= set(OM_TODAY))
+        for name, v in OM_TODAY.items():
+            self.assertEqual(OM.qbv(name, on=True), WIRED.get(name, v), name)
+
+    def test_on_equals_the_constant_changed(self):
+        """For every prior: the switch with one value listed gives exactly the fields and the QB indices that
+        changing the module constant gives (so a research walk at a value is the switch at that value), and the
+        other priors keep today's."""
+        base = fields()
+        moved = set()
+        for name, v in OTHER.items():
+            with mock.patch.object(OM, name, v):
+                want = fields()
+            with mock.patch.object(OM, "DERIVED_QB", True), mock.patch.object(OM, "QB_VALUES", {name: v}):
+                self.assertEqual(OM.qbv(name), v)
+                self.assertEqual([OM.qbv(n) for n in OM_TODAY if n != name], [x for n, x in OM_TODAY.items() if n != name])
+                got = fields()
+            self.assertEqual(got, want, name)
+            if got != base:
+                moved.add(name)
+        self.assertEqual(fields(), base)                       # and off again: unchanged
+        # deliberately breaking a reader (a prior that no longer reaches qb_index) fails here
+        self.assertEqual(moved, set(OTHER) - {"QB_PRIOR_STARTS"})      # the prior's own case is below
+
+    def test_prior_starts_reaches_the_prior(self):
+        """Eight QBs' first seasons: 20 targets a game in their first three starts, 40 after. The prior of an
+        unknown QB is the mean of the first QB_PRIOR_STARTS starts, so 3 reads lower than 8."""
+        pw, sched = [], []
+        for i in range(8):
+            for w in range(1, 11):
+                n = 20 if w <= 3 else 40
+                pw += [T._stat(f"q{i}", "QB", w, att=n, season="2025", team=f"P{i}"),
+                       dict(T._stat(f"w{i}", "WR", w, n, season="2025", team=f"P{i}"), receptions=str(n * 0.6))]
+        for w in range(1, 11):          # a steady league around them
+            for i in range(8, 16):
+                pw += [T._stat(f"q{i}", "QB", w, att=40, season="2025", team=f"P{i}"),
+                       dict(T._stat(f"w{i}", "WR", w, 40, season="2025", team=f"P{i}"), receptions=str(24))]
+            sched += [{"season": "2025", "week": str(w), "game_type": "REG", "home_team": f"P{i}", "away_team": f"P{i + 8}"}
+                      for i in range(8)]
+
+        def prior():
+            # the steady QBs are first-round picks: another draft group, so the unknown QB's prior is the eight's
+            return OM.History({2025: pw, 2026: []}, sched,
+                              draft={f"q{i}": (2020, 5, 1) for i in range(8, 16)}).qb_prior("nobody", 2026)
+
+        base = prior()
+        with mock.patch.object(OM, "QB_PRIOR_STARTS", 3):
+            want = prior()
+        with mock.patch.object(OM, "DERIVED_QB", True), mock.patch.object(OM, "QB_VALUES", {"QB_PRIOR_STARTS": 3}):
+            got = prior()
+        self.assertEqual(got, want)
+        self.assertLess(got["tgt"], base["tgt"])
+        self.assertEqual(prior(), base)
+
+    def test_on_moves_the_receivers_of_a_new_qb_only(self):
+        (rows, idx) = fields()
+        with mock.patch.object(OM, "DERIVED_QB", True), mock.patch.object(OM, "QB_VALUES", {"QB_K": 2.0}):
+            rows2, idx2 = fields()
+            same, _ = fields("qb1")
+        te, te2 = ({r["gsis"]: r for r in x}["te"] for x in (rows, rows2))
+        self.assertLess(te2["om_qvol"], te["om_qvol"])         # less prior: his own low volume counts for more
+        self.assertLess(idx2["qb2"]["tgt"], idx["qb2"]["tgt"])
+        self.assertEqual(idx2["nobody"], idx["nobody"])        # no starts: the prior itself, whatever its weight
+        self.assertEqual({r["gsis"]: r for r in same}["te"]["om_qvol"], 1.0)   # same QB as before: nothing to move
+        for r, r2 in zip(rows, rows2):
+            if r["pos"] == "QB":
+                self.assertEqual(r, r2)                        # QB rows read none of these priors
 
 
 if __name__ == "__main__":

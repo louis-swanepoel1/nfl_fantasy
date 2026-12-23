@@ -342,6 +342,23 @@ QB_DECAY = 0.75          # weight of a start a season earlier
 QB_MAX_STARTS = 50
 QB_PRIOR_STARTS = 8      # the prior: what QBs did in their first 8 starts, by draft group
 QB_CAP = {"vol": (0.75, 1.30), "cr": (0.75, 1.25)}
+# Derived QB priors (owner, 22-23 Dec 2026: "It must be derived from data"; reports/derive_qb_priors.md): OFF.
+# Each prior above read on rolling-origin walks of the Base model (RB, WR and TE together, 2021-25, 2026 held out),
+# by cell (QB-change weeks, new QB against veteran, week bands, starters, position). QB_VALUES holds the values that
+# passed the sound path. On, History's QB readers (_all_starts, qb_prior, qb_index) read them through qbv(); off,
+# and for a constant not listed, today's constant above, so every field is unchanged key for key. The values move
+# om_qvol, om_qcr and the om_x*_q / _cq fields at RB, WR and TE: Base inputs, and fields the Blend's stores read,
+# so switching on needs a FIELDS_VERSION bump and rebuilt stores first (the owner's word). QB rows read none.
+DERIVED_QB = False
+QB_VALUES: dict = {
+    "QB_K": 6.0,          # starts of the prior in his volume indices (today 8): the plateau centre, 1 to 16 level
+}
+
+
+def qbv(name: str, on: bool | None = None):
+    """The QB prior `name`: its derived value when the switch is on and one is listed, else today's constant."""
+    v = QB_VALUES.get(name) if (DERIVED_QB if on is None else on) else None
+    return globals()[name] if v is None else v
 # Usage behind the availability-adjusted shares: exponentially weighted with this half-life
 # (games), else the last-6 mean. Adopted 27 Nov 2026 for RB and TE (sound path; WR's 2026 was worse).
 USAGE_HL = {"RB": 6, "TE": 6}
@@ -707,7 +724,7 @@ class History:
         for (t, s, w), q in self.team_qbs.items():
             tot = sum(q.values())
             g = self.starter_of(t, s, w)
-            if not g or q[g] < QB_MIN_ATT or q[g] < QB_START_SHARE * tot:
+            if not g or q[g] < qbv("QB_MIN_ATT") or q[g] < qbv("QB_START_SHARE") * tot:
                 continue
             tw, L = self.team_week[(t, s, w)], lg[(s, w)]
             if not L["n"] or not L["tgt"]:
@@ -746,7 +763,7 @@ class History:
                 if self.qb_group(q) != grp:
                     continue
                 for i, ((s, _w), _t, x) in enumerate(v):
-                    if s >= season or i >= QB_PRIOR_STARTS:
+                    if s >= season or i >= qbv("QB_PRIOR_STARTS"):
                         break
                     acc["n"] += 1
                     for k in ("tgt", "rb_car", "db"):
@@ -773,15 +790,16 @@ class History:
         ks = self._skeys.get(g or "", [])
         past = starts[:bisect.bisect_left(ks, (season, week))] if g else []
         acc = defaultdict(float)
-        for (s, _w), _t, x in past[-QB_MAX_STARTS:]:
-            wt = QB_DECAY ** max(season - s, 0)
+        k_vol, k_cr = qbv("QB_K"), qbv("QB_K_CR")
+        for (s, _w), _t, x in past[-int(qbv("QB_MAX_STARTS")):]:
+            wt = qbv("QB_DECAY") ** max(season - s, 0)
             acc["w"] += wt
             for k in ("tgt", "rb_car", "db", "qb_car"):
                 acc[k] += wt * x[k]
             for k in ("recs", "exp") + tuple(f"{a}_{p}" for a in ("recs", "exp") for p in SKILL):
                 acc[k] += wt * x[k]
-        out = {k: (acc[k] + QB_K * pr[k]) / (acc["w"] + QB_K) for k in ("tgt", "rb_car", "db")}
-        out["cr"] = (acc["recs"] + QB_K_CR * pr["cr"]) / (acc["exp"] + QB_K_CR)
+        out = {k: (acc[k] + k_vol * pr[k]) / (acc["w"] + k_vol) for k in ("tgt", "rb_car", "db")}
+        out["cr"] = (acc["recs"] + k_cr * pr["cr"]) / (acc["exp"] + k_cr)
         for p in SKILL:
             kp = QB_K_POS.get(p, 40.0) if isinstance(QB_K_POS, dict) else QB_K_POS
             out["cr_" + p] = (acc["recs_" + p] + kp * out["cr"]) / (acc["exp_" + p] + kp)

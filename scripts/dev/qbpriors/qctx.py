@@ -384,6 +384,19 @@ def main():
         g26 = Rc.gain(np.ones(n, bool), 0, 1, [2026])
         res.setdefault("cut", {})[cut] = {"n_new": int(nw.sum()), "K": K[i], "new": PR[a], "vet": PR[b], "pooled": g, "y2026": g26}
         print(f"- under {cut} starts ({int(nw.sum())} starts): SHRINK_DB {K[i]:g}, new {PR[a]:g}, veteran {PR[b]:g}: pooled {fz(g)}, 2026 {fz(g26)}")
+    # what moves: the quality index today against the wired values (qb_context.DERIVED_VALUES), 2026 starts
+    dv = Q.DERIVED_VALUES
+    q_now = (hp + 150 * 0.85 * lp) / (hd + 150) / lp
+    q_new = (hp + dv["SHRINK_DB"] * np.where(new, dv["PRIOR"]["new"], dv["PRIOR"]["vet"]) * lp) / (hd + dv["SHRINK_DB"]) / lp
+    print("\n### What moves (quality index, today → wired values)\n")
+    for nm, k in (("new QB, 2026", new & (s == 2026)), ("veteran, 2026", ~new & (s == 2026)), ("all starts 2021-26", np.ones(n, bool)),
+                  ("QB-change weeks 2021-26", cells["qbchg"])):
+        res.setdefault("moves", {})[nm] = {"n": int(k.sum()), "today": float(q_now[k].mean()), "derived": float(q_new[k].mean()),
+                                           "actual": float((a_ratio[k] * db[k]).sum() / db[k].sum()),
+                                           "mean_abs_change": float(np.abs(q_new - q_now)[k].mean())}
+        m_ = res["moves"][nm]
+        print(f"- {nm} ({m_['n']} starts): mean index {m_['today']:.3f} → {m_['derived']:.3f}; what they then did "
+              f"{m_['actual']:.3f}; mean change {m_['mean_abs_change']:.3f}")
     EP = GRID["EPA_PRIOR"]
     ep = [(he + k * (le + e)) / (hd + k) - le for k in K for e in EP]
     run(names2[1], split3(ep, len(EP)), [K, EP, EP], (K.index(150), EP.index(-0.08), EP.index(-0.08)), a_epa,
