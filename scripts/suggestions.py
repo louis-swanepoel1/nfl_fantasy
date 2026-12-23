@@ -1038,6 +1038,19 @@ def waivers_plan(b: dict) -> list[dict]:
             out.append(item(f"Skip {short(add)}: keep {short(drop)}" + ("" if st.get("no_game_now") else " this week"),
                             st.get("text") or "", 2, "claim_skip", ids, kickoff_utc=None))
             continue
+        stash = s.get("stash")
+        if stash:
+            # A stand-out stash (waivers.stash_next; owner, 23 Dec 2026): he doesn't start for me this week, so
+            # no deadline and no this-week numbers; the week he starts, why, and his gain that week.
+            text = f"Stash {an} for Week {stash['week']}: {stash['reason']}, {stash['gain']:+.1f}"
+            tail = f", drop {short(drop)}." if drop else "."
+            why = ("Free add now" if now else f"Bid ${s.get('bid') or 0:g}") + tail
+            # A free add lasts only until his kickoff this week (game day, after the run): then he is a claim at
+            # the next run, so the "free" words go stale there; a claim keeps no deadline.
+            ko_free = deadline(b, ids[0], (s.get("add") or {}).get("pos")) if now else None
+            out.append(waiver_item(b, text, why, 1, "claim", ids, ko_free,
+                                   (text, "Claim at the next run" + tail) if ko_free else None))
+            continue
         if now and later_only and not on_bye(b, s):
             # A free agent valued from a later week who isn't on bye: his game has kicked off (helps_this_week),
             # so he is a claim at the next run, never "Add now".

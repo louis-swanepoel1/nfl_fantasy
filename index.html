@@ -2401,7 +2401,9 @@ function goForItBand(w) {
 function addsCard(w) {
   const steps = ((w.plan && w.plan.steps) || []).filter(Boolean);
   const stepOf = id => steps.find(s => s.add && String(s.add.id) === String(id));
-  const tg = (w.targets || []).filter(Boolean);
+  // A stand-out stash has its own block (stashNextCard): one fact, one place.
+  const stashIds = new Set((w.stash_next || []).filter(Boolean).map(r => String(r.id)));
+  const tg = (w.targets || []).filter(Boolean).filter(x => !stashIds.has(String(x.player_id)));
   const dc = (w.drop_candidates || []).filter(Boolean);
   const rows = tg.map(x => ({ id: x.player_id, name: x.name, pos: x.pos, team: x.team, gain: x.gain, unit: "/wk", bid: (x.importance && isNum(x.importance.suggested)) ? x.importance.suggested : x.bid && x.bid.suggested,
     run: runOf(x.availability, w), x, step: stepOf(x.player_id), gone: addGone(x.player_id) || koGone((x.availability || {}).kickoff_utc) }))
@@ -2415,7 +2417,7 @@ function addsCard(w) {
     rows.push({ gone, id: a.id, name: a.name, pos: a.pos, team: a.team, gain: isNum(s.gain_ros) && s.gain_ros > 0.05 ? s.gain_ros : s.gain_week,
       unit: isNum(s.gain_ros) && s.gain_ros > 0.05 ? "/wk" : " this wk", bid: s.kind === "now" ? 0 : s.bid, run: s.kind === "now" && !gone ? "free now" : runShort(w.plan.run_sast || ""), x: { drop: s.drop ? { name: s.drop.name, sched_sum: s.drop.sched_sum } : null, sched_sum: a.sched_sum, this_week: s.this_week, ros: s.ros, importance: s.importance }, step: s, kdef: true });
   }
-  note("Waivers", "Best adds are ranked by what each is worth to your lineup (points over the player he'd push out of it, playoff weeks 1.5×), then by rest-of-season gain over the drop. Drop candidates are ranked by what dropping each costs from next week on (a claim can’t cover this week; playoff weeks 1.5×, plus keeper value), shown a week, so a player on bye this week isn’t cheaper for it. Bids come from this league's winning claims since 2023, scaled to how much FAAB the league has left now, and are capped at what he's worth to you. A bench player is a $1 flyer at most.");
+  note("Waivers", "Best adds list players worth a point or more a week to your lineup (the plan's own claim from half a point), ranked by what each is worth to your lineup (points over the player he'd push out of it; in the regular season every week counts the same, in the playoffs this week first), then by rest-of-season gain over the drop. Drop candidates are ranked by what dropping each costs from next week on (a claim can’t cover this week, plus keeper value), shown a week, so a player on bye this week isn’t cheaper for it. Bids come from this league's winning claims since 2023, scaled to how much FAAB the league has left now, and are capped at what he's worth to you. A bench player is a $1 flyer at most.");
   // Claimable adds first (ranked); those not worth a claim now fold away underneath.
   for (const r of rows) {
     r.d = decisionOf(r.x, r.step);
@@ -2494,6 +2496,19 @@ const spikeRow = x => `
         ${(() => { const played = hasPlayed(x, x.player_id), fw = played && isNum(x.value_from) && isNum(x.value_from_week); const first = played ? (fw ? `<div class="tile"><b>${n1(x.value_from)}</b><span>From Week ${esc(x.value_from_week)}</span></div>` : "") : `<div class="tile"><b>${n1(x.this_week)}</b><span>This week</span></div>`;
           return `<div class="tiles ${first ? "t3" : "t2"}">${first}`; })()}<div class="tile"><b>${n1(x.ros)}</b><span>Rest of season/wk</span></div>
           <div class="tile"><b>${x.availability && x.availability.status === "free_agent" && !koGone(x.availability.kickoff_utc) ? "Free" : esc(runShort((x.availability || {}).clears_sast || (koGone((x.availability || {}).kickoff_utc) ? "next run" : "–")))}</b><span>Claimable</span></div></div></div></details>`;
+// Stash for next week (waivers.stash_next; owner, 23 Dec 2026): free agents who don't start for you this week but
+// do next week by 3+ points (or in two weeks by 6+), one a spot, at most 3. One line each; tap for the drop.
+// Hidden when empty. gbrow rows (not details.row), so the Best adds checks never read them as adds.
+function stashNextCard(w) {
+  const R = (w.stash_next || []).filter(Boolean).slice(0, 3);
+  if (!R.length) return "";
+  note("Stash for next week", "A free agent who won't start for you this week but would next week by 3+ points, or in two weeks by 6+, almost always to cover a bye. Under those bars he is an ordinary add. Stashed rows like these started 84–96% of the time when the week came.");
+  const row = r => `<details class="gbrow" data-stash="${esc(r.id)}"><summary><span><span class="n">${esc(r.name)}</span> <span class="meta">${esc(r.pos)} ${esc(r.team || "")}</span>
+      <span class="gbwhy">Week ${esc(r.week)}: ${esc(r.reason)}, ${r.gain > 0 ? "+" : ""}${n1(r.gain)}</span></span>
+      <span class="gbid">${r.bid == null ? (koGone(r.kickoff_utc) ? "Next run" : "Free") : money(r.bid)}</span></summary>
+      <div class="gbody"><p>Drop ${esc((r.drop || {}).name || "–")}.</p></div></details>`;
+  return `<section class="card" id="stashnext"><div class="ch"><h2>Stash for next week</h2></div><div class="goforit">${R.map(row).join("")}</div></section>`;
+}
 // Good stashes (waivers.good_stashes, scripts/good_stash.py; owner, 16 Dec 2026): free agents who'd start if the
 // lead ahead of them sits. Display only, at most 5; the "if he sits" number is partly a judgment cut (BACKLOG §3).
 function goodStashCard(w) {
@@ -2669,8 +2684,8 @@ function renderWaivers(w, b) {
     const rec = k.stream_record ? `<div class="flag ${k.stream_record.weak ? "medium" : "info"}">${esc(k.stream_record.text)}</div>` : "";
     const act = live.find(a => a.kind !== "hold");
     const sum = act ? (act.kind === "stream" ? "Stream" : act.kind === "pivot" ? "Switch" : esc(act.kind)) + (act.player_id ? " " + esc(act.player_id) : "") : k.mine ? "Hold " + esc(abbr(k.mine.name)) : "";
-    note(pos === "K" ? "Kickers" : "Defense", pos === "K" ? "Kickers: implied team points, dome and the kicker's own long-FG record, scored with this league's distance points. Rest of season counts playoff weeks 1.5×."
-      : "Defenses: opponent implied points and the defense's recent sacks and takeaways, scored with this league's points-allowed tiers. Rest of season counts playoff weeks 1.5×.");
+    note(pos === "K" ? "Kickers" : "Defense", pos === "K" ? "Kickers: implied team points, dome and the kicker's own long-FG record, scored with this league's distance points. Rest of season counts every week the same."
+      : "Defenses: opponent implied points and the defense's recent sacks and takeaways, scored with this league's points-allowed tiers. Rest of season counts every week the same.");
     return fold(label, sum, `${mine}${advice}${rec}
       <h3>Stream this week</h3><table class="mini"><tr><th></th><th>Wk</th><th>ROS</th><th>Bid</th></tr>${(k.stream || []).filter(c => !koGone((c.availability || {}).kickoff_utc) && !koGone(SLOT_KO[pos])).map(c => row(c, "this_week")).join("")}</table>
       <h3>Rest of season${pivWk ? ` · from Wk ${esc(pivWk)}` : ""}</h3><table class="mini"><tr><th></th><th>ROS</th><th>Playoffs</th><th>Bid</th></tr>${piv.map(c => row(c, "ros", pivWk)).join("")}</table>`);
@@ -2700,7 +2715,7 @@ function renderWaivers(w, b) {
   // My starters in doubt, one line at the end of Waivers (waivers.questionable_line; owner, 11 Dec 2026):
   // a starter in doubt is no waiver need, so this line, not a row, speaks to him.
   const ql = w.questionable_line ? `<p class="meta" id="questionable">${esc(w.questionable_line)}${w.questionable_add && w.questionable_add.ret_note ? ` ${esc(w.questionable_add.name || "That add")}'s recent points lean on return yards.` : ""}</p>` : "";
-  el.innerHTML = addsCard(w) + moves + spikesCard(w) + goodStashCard(w) + stashCard(w) + second + demoted + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + drops + league + sched + ql;
+  el.innerHTML = addsCard(w) + stashNextCard(w) + moves + spikesCard(w) + goodStashCard(w) + stashCard(w) + second + demoted + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + drops + league + sched + ql;
 }
 
 // ---- Wrap --------------------------------------------------------------
@@ -3489,6 +3504,12 @@ function renderTrades(T, b) {
   const lead = deadline ? (closed || !T.deadline_note ? `<div class="flag ${near ? "medium" : "info"}" style="margin:0 0 var(--s3)">${esc(head1)}</div>`
     : `<details class="flag ${near ? "medium" : "info"} dl" style="margin:0 0 var(--s3)"><summary>${esc(head1)} · when it locks</summary>${esc(T.deadline_note)}</details>`) : "";
 
+  // Sell when out (owner, 23 Dec 2026: "Yes, under 10%"; trades.sell_block): one line leads the tab,
+  // at most three offers one tap away. Absent (or null) on every other board.
+  const S0 = T.sell && typeof T.sell === "object" && T.sell.line ? T.sell : null;
+  const sell = S0 ? `<details class="flag medium dl" id="trade-sell" style="margin:0 0 var(--s3)"><summary>${esc(S0.line)}</summary>${
+    (S0.offers || []).filter(Boolean).slice(0, 3).map(o => offerCard(o, true)).join("")}</details>` : "";
+
   // A watch list only when config.json names players (trade_targets); no fixed example.
   const tgtRows = targets.map((t, i) => {
     const p = t.player, offers = (t.offers || []).filter(Boolean);
@@ -3531,7 +3552,7 @@ function renderTrades(T, b) {
         ${x.summary ? `<div style="font-size:var(--fs-s)">${esc(x.summary)}</div>` : ""}</div>`).join("") : `<p class="empty">No trades in this league's history.</p>`);
 
   // Get a pick sits right under the search ("Find a trade player" leads the tab).
-  el.innerHTML = lead + `<div id="trade-tools-slot"></div>` + (T.engine ? "" : chartCard) + pickHuntCard(T.pick_hunt) + ideasCard + watch + (T.engine ? chartCard : "") + pastCard;
+  el.innerHTML = sell + lead + `<div id="trade-tools-slot"></div>` + (T.engine ? "" : chartCard) + pickHuntCard(T.pick_hunt) + ideasCard + watch + (T.engine ? chartCard : "") + pastCard;
   const phSel = el.querySelector("#ph-round");
   if (phSel) phSel.onchange = () => {
     pickHunt.round = phSel.value === "" ? null : +phSel.value;

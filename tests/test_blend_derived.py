@@ -724,5 +724,21 @@ class PenaltyDesign(unittest.TestCase):
                 self.assertNotIn("penalty", params)
 
 
+_SWITCH_OFF = []
+
+
+def setUpModule():
+    """These tests pin today's mechanics with blend_model.DERIVED_R1 off; its ON state (owner, 23 Dec 2026) is tested in tests/test_redo_r1.py."""
+    from unittest import mock as _m
+    p = _m.patch("blend_model.DERIVED_R1", False)
+    p.start()
+    _SWITCH_OFF.append(p)
+
+
+def tearDownModule():
+    while _SWITCH_OFF:
+        _SWITCH_OFF.pop().stop()
+
+
 if __name__ == "__main__":
     unittest.main()

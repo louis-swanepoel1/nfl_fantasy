@@ -49,6 +49,23 @@ def drop_rows(cards, dc, this_week_lineup=("te_now",)):
     return rows
 
 
+_SWITCH_OFF = []
+
+
+def setUpModule():
+    """These tests pin today's mechanics with team_weight.MODE "today" (rule 8's old 1.5 x playoff chance on Weeks
+    15-17); the flat mode (owner, 23 Dec 2026: "Flat now, log per-team") is tested in tests/test_team_weight.py."""
+    from unittest import mock as _m
+    p = _m.patch("team_weight.MODE", "today")
+    p.start()
+    _SWITCH_OFF.append(p)
+
+
+def tearDownModule():
+    while _SWITCH_OFF:
+        _SWITCH_OFF.pop().stop()
+
+
 class DropCostRank(unittest.TestCase):
     def setUp(self):
         self.cards = roster()

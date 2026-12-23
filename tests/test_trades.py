@@ -64,7 +64,7 @@ def universe():
     }
 
 
-CONTRACT = {"deadline_week", "deadline_note", "season", "rules", "my_keepers", "chart", "picks",
+CONTRACT = {"deadline_week", "deadline_note", "season", "rules", "my_keepers", "chart", "picks", "sell",
             "faab_value_per_dollar", "targets", "ideas", "past_trades", "notes", "reacquire", "pick_hunt", "keeper_market",
             "deadline_utc", "accept_by_utc"}
 CHART_KEYS = {"id", "name", "pos", "team", "owner_roster", "owner_name", "value", "ros_value", "keeper_value",

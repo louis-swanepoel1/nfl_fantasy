@@ -373,6 +373,25 @@ class Page(unittest.TestCase):
         self.assertIn("goodStashCard(w)", html)
         self.assertIn(".slice(0, 5)", html.split("function goodStashCard", 1)[1].split("}", 1)[0])
 
+    def test_stash_next_block(self):
+        """Stash for next week (owner, 23 Dec 2026): after Best adds, one line a row (week, reason, gain, bid), the
+        drop one tap away, at most 3; a stash row isn't repeated in Best adds; no block when the list is empty."""
+        b = build_board(fixtures.inputs())
+        w = b.setdefault("waivers", {})
+        tg = (w.get("targets") or [{}])[0]
+        sid = str(tg.get("player_id") or "901")
+        w["stash_next"] = [
+            {"id": sid if i == 0 else str(901 + i), "name": f"Stashy {i}", "pos": "TE", "team": "NO", "week": b["week"] + 1,
+             "gain": 3.5 + i, "reason": f"covers Mate{i}'s bye", "bid": 2 if i else None, "drop": {"id": "1", "name": "Dropme"}}
+            for i in range(4)]
+        self.render(b, "stash next", {
+            "exact": {"#stashnext details.gbrow": 3},
+            "text": {"#stashnext summary": [f"Week {b['week'] + 1}: covers Mate1's bye, +4.5", "$2", "Free"],
+                     "#stashnext .gbody": ["Drop Dropme."]},
+            **({"notext": {"#adds details.row summary": [tg["name"]]}} if tg.get("name") else {})})
+        w["stash_next"] = []
+        self.render(b, "stash next empty", {"exact": {"#stashnext": 0}})
+
     def test_full_board(self):
         b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -1046,6 +1065,27 @@ class Page(unittest.TestCase):
                       "#pick-hunt #ph-round option": 14},
             "text": {"#pick-hunt": ["2027 6th · a keeper needs it", "My RB1 as a 6th-round keeper", "Cheapest:",
                                     "Skattle Ranch", "holds 2", "Spare", "Needs it for C RB", "FAAB", "You give", "You get", "2027 round 6"]}})
+
+    def test_sell_line_board(self):
+        """Sell when out (owner, 23 Dec 2026: "Yes, under 10%"; trades.sell_block): a team under 10% for the
+        playoffs sees one line leading Trades, its offers one tap away; a board without it shows none."""
+        import test_sell_line as TSL
+        import test_trades as TTR
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        b["trades"] = TTR.build(TSL.spare(0.005))
+        sell = b["trades"]["sell"]
+        self.assertTrue(sell and sell["offers"])
+        n = len(sell["offers"])
+        self.render(b, "sell line", {
+            "exact": {"#trades > #trade-sell": 1, "#trades #trade-sell .offer": n,
+                      "#trades > details:first-child#trade-sell": 1},
+            "text": {"#trade-sell summary": [sell["line"]], "#trade-sell": ["With Contender", "You give", "You get"]}})
+        b["trades"] = TTR.build(TSL.spare(0.20))
+        self.assertIsNone(b["trades"]["sell"])
+        self.render(b, "no sell line", {"exact": {"#trade-sell": 0}})
+        b["trades"].pop("sell")
+        self.render(b, "sell key absent", {"exact": {"#trade-sell": 0}})
 
     def test_trade_tools_board(self):
         """Suggested trades, the search box and the analyser (board.trades from a real

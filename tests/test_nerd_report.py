@@ -42,7 +42,7 @@ def line(pts):
 def ledger_week(week, ko):
     return {"season": 2026, "week": week, "owner_roster_id": 11, "players": {
         "1": entry("WR", "AAA", 10.0, implied=27.0, lean=0.111, recipe="r", trig=1.05, ko=ko),
-        "2": entry("WR", "BBB", 10.0, implied=20.0, lean=0.3, recipe="r", ko=ko),     # raised: returner
+        "2": entry("WR", "BBB", 10.0, implied=20.0, lean=0.45, recipe="r", ko=ko),    # raised: returner
         "3": entry("TE", "CCC", 6.0, implied=22.0, lean=0.5, recipe="r", ko=ko),      # raised: QB change
         "4": entry("RB", "DDD", 12.0, implied=30.0, lean=0.5, recipe="r", ko=ko),     # line lean at its maximum
     }}
@@ -87,7 +87,13 @@ class NerdReport(unittest.TestCase):
 
     def test_nudges(self):
         nu = self.res["current"]["nudges"]
-        self.assertEqual(nu["WR"]["line_lean"]["n"], 1)          # implied 27: a line weight; 20: none
+        # DERIVED_R1 on (owner, 23 Dec 2026): row 1's recorded 0.111 is the old line weight, so it was served before
+        # the switch and reads it; row 2 (implied 20) reads the R1 Base share 0.30, raised by the return lean.
+        self.assertEqual(nu["WR"]["line_lean"]["n"], 2)
+        self.assertAlmostEqual(nu["WR"]["line_lean"]["mean_w"], (0.5 * 2.0 / 9.0 + 0.30) / 2, places=3)
+        self.assertAlmostEqual(nu["WR"]["line_lean"]["mean_served"], round((0.111 + 0.45) / 2, 3), places=3)
+        self.assertEqual(nu["WR"]["trig"]["w_qb"], 0.5)
+        self.assertEqual(nu["RB"]["hi_line"]["g_served"], 0.04)   # under the 0.05 cap
         self.assertEqual(nu["WR"]["ret_lean"], 1)
         self.assertEqual(nu["TE"]["qb_lean"], 1)
         self.assertEqual(nu["RB"]["qb_lean"], 0)                  # 0.5 is the line's own weight at 30
@@ -103,6 +109,37 @@ class NerdReport(unittest.TestCase):
             on = NR.build(2026, self.weeks, 14, self.stats, SCORING, NOW, self.exports, None)
         self.assertEqual(on["current"]["nudges"]["WR"]["shift_table"], [[2.0, -0.1], [8.0, 0.2]])
         self.assertIsNone(self.res["previous"]["nudges"]["WR"]["shift"])   # no export for week 13
+
+    def test_nudges_with_r1_off(self):
+        import unittest.mock as um
+        import blend_model as BM
+        with um.patch.object(BM, "DERIVED_R1", False):
+            nu = NR.build(2026, self.weeks, 14, self.stats, SCORING, NOW, self.exports, None)["current"]["nudges"]
+        self.assertEqual(nu["WR"]["line_lean"]["n"], 1)          # implied 27: a line weight; 20: none
+        self.assertEqual(nu["WR"]["ret_lean"], 1)
+        self.assertEqual(nu["TE"]["qb_lean"], 1)
+        self.assertNotIn("w_qb", {k for k, v in (nu["WR"]["trig"] or {}).items() if v is not None})
+
+    def test_nudges_report_the_served_r1_lean(self):
+        ko = "2026-12-13T18:00:00Z"
+        rb_w = 0.30 + 0.10 * (8.0 - 3.0) / 9.0                    # RB at implied 30 on the R1 lean
+        week = {"season": 2026, "week": 14, "owner_roster_id": 11, "players": {
+            "1": entry("RB", "AAA", 12.0, implied=30.0, lean=round(rb_w, 4), recipe="r", ko=ko),
+            "2": entry("WR", "BBB", 10.0, implied=22.0, lean=0.5, recipe="r", ko=ko),    # QB change: 0.5 over 0.30
+            "3": entry("WR", "CCC", 10.0, implied=None, lean=0.3, recipe="r", ko=ko),    # no line: the flat share
+        }}
+        ex = {14: {"RB": {"week": 14, "hi_line": {"g": 0.2}}}}
+        res = NR.build(2026, {14: week}, 14, self.stats, SCORING, NOW, ex, None)
+        nu = res["current"]["nudges"]
+        self.assertEqual(nu["RB"]["line_lean"]["n"], 1)
+        self.assertAlmostEqual(nu["RB"]["line_lean"]["mean_w"], round(rb_w, 3), places=3)
+        self.assertEqual(nu["WR"]["line_lean"]["n"], 2)
+        self.assertAlmostEqual(nu["WR"]["line_lean"]["mean_w"], 0.30, places=3)
+        self.assertEqual(nu["WR"]["qb_lean"], 1)
+        self.assertEqual(nu["WR"]["ret_lean"], 0)
+        self.assertEqual(nu["RB"]["hi_line"]["g"], 0.2)           # the export's fit
+        self.assertEqual(nu["RB"]["hi_line"]["g_served"], 0.05)   # what rows were served: the R1 cap
+        self.assertIn("fit +0.200", NR._nudge_cells(nu["RB"])["High-line g"])
 
     def test_ungraded_week(self):
         weeks = {**self.weeks, 15: ledger_week(15, "2026-12-20T18:00:00Z")}

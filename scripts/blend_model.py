@@ -858,6 +858,46 @@ LEAN_PARAMS_TUNED = False
 LEAN_TUNED = {"RB": (23.0, 0.0, 4.0, 0.5), "WR": (23.0, 0.0, 4.0, 0.5), "TE": (23.0, 0.0, 4.0, 0.5)}
 
 
+# Redo R1 (owner, 23 Dec 2026: "Our thumb sucking value can't be what we use. It must be derived from data";
+# reports/redo_r1_blend_leans.md, reports/derivation_protocol.md; tool scripts/dev/redo_r1/). The serve-time leans
+# derived by cell on a fine grid. DERIVED_R1 off reads every number exactly as before. On (the owner's word only),
+# this week's row reads R1_DERIVED where a position has an entry; next week's and neutral rows never do (their
+# point-in-time rows are not on disk, so nothing was derived for them):
+#   lean          RB, WR: the Base model's share of this week's number is a member weight of its own, w = clip(base
+#                 + max x the line term, 0, 1) on today's line shape (22 / 3 / 9). Derived: base 0.30 (95% 0.20 to
+#                 0.45), max 0.10 (0 to 0.5: the line term is not needed on top). TE's rows pick no Base share (its
+#                 optimum differs from the rest by 3.1 SE) and its line max is flat: today's lean stays.
+#   trigger_w     WR rows with a QB change take triggered recency at 0.5 (95% 0.2 to 0.95), not 0.10; found on the
+#                 first pass's cells (z 3.8 against the other triggers), then registered and chosen nested.
+#   hi_line_clip  RB, TE: the high-line lift is capped at 0.05 (95% 0 to 0.075), not 0.3.
+# The QB-change lean (0.08, 0.5), the high-line threshold (25) and the pooled trigger weight (0.10) did not move:
+# their derived values failed the sound path. With the switch on the high-line g is re-learned on the new RB lean
+# by the next weekly export (train_blend.hi_line_g reads lean_weight_for); no store or FIELDS_VERSION change.
+# ON (owner, 23 Dec 2026, option card: "All four on"; reports/redo_r1_blend_leans.md).
+DERIVED_R1 = True
+R1_DERIVED = {"lean": {"RB": {"base": 0.30, "max": 0.10}, "WR": {"base": 0.30, "max": 0.10}},
+              "trigger_w": {"WR": {"qb": 0.5}},
+              "hi_line_clip": {"RB": 0.05, "TE": 0.05}}
+
+
+def r1(name, pos):
+    """R1_DERIVED[name][pos] while DERIVED_R1 is on, else None."""
+    return (R1_DERIVED.get(name) or {}).get(pos) if DERIVED_R1 else None
+
+
+def r1_lean_weight(implied, pos):
+    """This week's Base share under DERIVED_R1 (None: the position has no entry or the switch is off): the flat
+    share plus the line term at its derived max; a row with no line keeps the flat share."""
+    d = r1("lean", pos)
+    if not d or pos not in LEAN_POS:
+        return None
+    v = _num(implied)
+    t = 0.0
+    if v is not None:
+        t = min(max((abs(v - LEAN_CENTRE) - LEAN_DEAD) / LEAN_SPAN, 0.0), 1.0)
+    return min(max(d["base"] + d["max"] * t, 0.0), 1.0)
+
+
 def lean_params(pos=None):
     """(centre, dead, span, max) of the line lean for a position: today's, or LEAN_TUNED's while the switch is on."""
     if LEAN_PARAMS_TUNED and pos in LEAN_TUNED:
@@ -966,6 +1006,9 @@ def lean_weight_for(implied, pos, row=None, ret=True):
     return lean's weight at RET_LEAN_POS (row None: the line lean only, as on next week's and neutral games).
     ret False: no return lean (a Blend whose rank member reads the return history itself)."""
     w = lean_weight(implied, pos)
+    if row is not None:                 # this week's row alone (DERIVED_R1, off: None)
+        w1 = r1_lean_weight(implied, pos)
+        w = w if w1 is None else w1
     if row is not None and pos in QB_LEAN_POS and qb_change(row):
         w = max(w, QB_LEAN_W)
     if ret and row is not None and RET_LEAN_POS:
@@ -1090,6 +1133,10 @@ def trigger_recent(row, pos, w=None, on=None):
     trig = recent_triggers(row, pos)
     if not trig:
         return None, ()
+    typed = r1("trigger_w", pos) if on is None else None      # DERIVED_R1 (off: None): a trigger type's own weight
+    if typed:
+        hit = [typed[t] for t in trig if t in typed]
+        w = max(hit) if hit else w
     r = recent_ratio(row)
     if r is None or r == 1.0:
         return None, trig
@@ -1125,7 +1172,9 @@ def hi_line_lift(exp, pos, implied):
         g = float(((exp or {}).get("hi_line") or {}).get("g") or 0.0)
     except (TypeError, ValueError):
         return 0.0
-    return max(-HI_LINE_CLIP, min(HI_LINE_CLIP, g)) if g == g else 0.0
+    clip = r1("hi_line_clip", pos)                          # DERIVED_R1 (off: None)
+    clip = HI_LINE_CLIP if clip is None else clip
+    return max(-clip, min(clip, g)) if g == g else 0.0
 
 
 # The back-out lift (research, 18 Dec 2026; reports/research_rb_mate_out.md, registry
