@@ -33,6 +33,7 @@ FSHARE = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]              # 
 REST_B = [1.25 * i for i in range(25)]                                        # the correction's level under replacement: 0 .. 30
 KPROJ_B = 12.5
 B = 1000
+FULL_SEASON = 17
 CONTROL = ("raw", 0.5, 4, False, False, None)     # (share kind, lam, floor, shared games term, ppg x share term, floor share)
 
 
@@ -62,6 +63,15 @@ def register():
         ("bx_product", "b_team_share plus points a game x share (penalty lam / 100): missed games cost in proportion to his level.", False)):
         if ("carry_games", v) not in r._reg:
             r.register("carry_games", v, spec=common + spec, primary=prim)
+    for v, spec in (("b_missed", "REGISTERED AFTER THE FIRST SCORES, from the cell test: b_team_share's penalty optimum differs by decision "
+                     "week (before Week 5: no games term, z +3.0 from pooled; Week 14 and the season's end: no penalty, z -2.3 / -2.4), "
+                     "because 3 of 4 team games reads like 13 of 17. Form: share = 1 - (his team's games so far - his games) / 17, the "
+                     "full-season share if he plays the rest; the same as b at the season's end and in the fit (2020: / 16). Penalty grid as b. "
+                     "Not the first registration, so not the primary: it replaces b only if it beats it paired (pooled MAE z >= 1) and "
+                     "the decision-week cells no longer differ by 2 SE."),
+                    ("bm_joint", "b_missed's penalty grid x the floor grid, jointly (as bc_joint).")):
+        if ("carry_games", v) not in r._reg:
+            r.register("carry_games", v, spec=common + spec, primary=False)
     if ("carry_games_kproj", "rest_b_after") not in r._reg:
         r.register("carry_games_kproj", "rest_b_after", primary=True, spec="The correction's level under replacement re-derived on "
                    "the derived carryover form: pooled Brier optimum over " + str(REST_B) + ", bootstrap over player-seasons, against "
@@ -84,7 +94,12 @@ def ppg_c(ppg, games, tgames, form):
 
 
 def share_of(games, tgames, form):
-    return min(games, 17) / 17 if form[0] == "raw" else min(1.0, games / max(tgames, 1.0))
+    if form[0] == "raw":
+        return min(games, 17) / 17
+    if form[0] == "missed":            # 1 - games missed so far / a full season: the full-season share if he plays the rest
+        full = max(FULL_SEASON, tgames)
+        return min(1.0, max(0.0, 1.0 - (min(tgames, full) - games) / full)) if tgames > 0 else 1.0
+    return min(1.0, games / max(tgames, 1.0))
 
 
 def fit(train, target_before, form, positions=K.POSITIONS, weights=None):
@@ -214,6 +229,8 @@ def score(kscratch: Path, scratch: Path):
            "c_floor": [("raw", 0.5, f, False, False, None) for f in FLOOR],
            "c_floor_share": [("raw", 0.5, 4, False, False, f) for f in FSHARE],
            "bc_joint": [("team", l, f, False, False, None) for l in LAM for f in FLOOR],
+           "b_missed": [("missed", l, 4, False, False, None) for l in LAM],
+           "bm_joint": [("missed", l, f, False, False, None) for l in LAM for f in FLOOR],
            "d_shared": [("team", l, 4, True, False, None) for l in LAM],
            "bx_product": [("team", l, 4, False, True, None) for l in LAM]}
     combos = [CONTROL] + sorted({c for v in fam.values() for c in v if c != CONTROL}, key=str)
@@ -342,7 +359,12 @@ def score(kscratch: Path, scratch: Path):
         o["cells_mae"] = {c: stat(wf(np_, Ls[("mae", False)]), Ls[("mae", False)][0], m & ho) for c, m in cells.items() if (m & rel & ho).sum() >= 20}
         o["cells_brier"] = {c: stat(wf(np_, Ls[("brier", False)]), Ls[("brier", False)][0], m & ho) for c, m in cells.items() if (m & rel & ho).sum() >= 20}
         o["lam_by_cell"] = None
-        if name == "b_team_share":
+        if name in ("bc_joint", "bm_joint"):       # the floor's curve at the family's penalty optimum, against floor 4 there
+            l_, kind = desc(rd["kb"])["lam"], forms[0][0]
+            k4 = ci[(kind, l_, 4, False, False, None)]
+            o["floor_curve_at_optimum_lam"] = {str(f): {f"{ob}{'_kproj' if on else ''}": stat(Ls[(ob, on)][ci[(kind, l_, f, False, False, None)]], Ls[(ob, on)][k4], ones)
+                                                        for ob in ("mae", "brier") for on in (False, True)} for f in FLOOR}
+        if name in ("b_team_share", "b_missed"):
             pooled = readings(ks, ones)
             lc = {}
             for c in ("QB", "RB", "WR", "TE", "end", "in_season", "W5", "W8", "W11", "W14", "share_under_0.5", "share_0.5_0.8", "share_0.8_plus", "starter", "rest"):
@@ -357,7 +379,7 @@ def score(kscratch: Path, scratch: Path):
 
     # paired, held out, family against family
     out["paired"] = {}
-    for x, y_ in (("b_team_share", "b_raw_count"), ("bc_joint", "b_team_share"), ("d_shared", "b_team_share"), ("bx_product", "b_team_share"), ("c_floor", "b_team_share")):
+    for x, y_ in (("b_team_share", "b_raw_count"), ("bc_joint", "b_team_share"), ("d_shared", "b_team_share"), ("bx_product", "b_team_share"), ("c_floor", "b_team_share"), ("b_missed", "b_team_share"), ("b_missed", "b_raw_count")):
         out["paired"][f"{x}_vs_{y_}"] = {f"{ob}{'_kproj' if on else ''}": {"pooled": stat(wf(NP[x], Ls[(ob, on)]), wf(NP[y_], Ls[(ob, on)]), ho),
                                                                           "origin_2025": stat(wf(NP[x], Ls[(ob, on)]), wf(NP[y_], Ls[(ob, on)]), A["s"] == 2025),
                                                                           "targeted": stat(wf(NP[x], Ls[(ob, on)]), wf(NP[y_], Ls[(ob, on)]), ho & targ)}
