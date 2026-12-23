@@ -1373,6 +1373,25 @@ def next_week_values(inp: Inputs, wk: int, now: datetime) -> tuple[dict, list[st
     return kept["values"], notes
 
 
+def plays_hurt_values(res: tuple, inp: Inputs, wk: int, live: bool) -> tuple:
+    """The plays-hurt discount on this week's values (scripts/plays_hurt.py; OFF: derived_r6 PLAYS_HURT, read only
+    with PLAY_CALIB): a listed RB/WR/TE's number if he plays x (1 - d), live builds only (the recalibrated chance it
+    pairs with is live-only), this week's and the pre-kickoff values, never next week's. Off, or on any failure,
+    `res` comes back as it was."""
+    try:
+        import plays_hurt as PH
+        if not (live and PH.is_on()):
+            return res
+        sp = inp.sleeper_players or {}
+
+        def pos_of(sid):
+            return (sp.get(sid) or {}).get("position")
+        mv, pv = (PH.apply(v, pos_of, inp.season, wk) for v in res[:2])
+        return (mv, pv) + tuple(res[2:])
+    except Exception:  # noqa: BLE001  (owner first: the values stay as the blend left them)
+        return res
+
+
 def blend_values(ctx: Ctx, inp: Inputs, wk: int, now: datetime, locked_teams: set, warnings: list) -> None:
     """The model blend (scripts/blend_live.py; switch data/blend_switch.json, per position RB/WR/TE): each
     switched position's value if he plays, this week (before kickoff where his game is under way), next week and
@@ -1387,15 +1406,16 @@ def blend_values(ctx: Ctx, inp: Inputs, wk: int, now: datetime, locked_teams: se
 
     def run():
         try:
-            return BL.apply(
+            res = BL.apply(
                 inp.matrix, inp.season, wk, now, locked_teams, mv0, pv0, nv0,
                 sleeper_players=inp.sleeper_players, live=live, fast=live and os.environ.get("FAST_BUILD") == "1",
                 cache_dir=getattr(getattr(inp.matrix, "f", None), "cache_dir", None), schedule=inp.schedule,
                 published=getattr(inp, "published", None))
         except Exception as e:  # noqa: BLE001  (owner first: never fails the board; cached, so no team re-runs it)
             on = [p for p, v in BL.load_switch().items() if v] or list(BL.POSITIONS)
-            return mv0, pv0, nv0, [BL.fallback_line(on, "failed")], {"error": f"{type(e).__name__}: {e}",
-                                                                      "fallback": on}
+            res = (mv0, pv0, nv0, [BL.fallback_line(on, "failed")], {"error": f"{type(e).__name__}: {e}",
+                                                                     "fallback": on})
+        return plays_hurt_values(res, inp, wk, live)
     mv, pv, nv, notes, summary = shared(ctx, ("blend", wk), run)
     ctx.matrix_values, ctx.pregame_values, ctx.next_values = mv, pv, nv
     ctx.blend_summary = summary

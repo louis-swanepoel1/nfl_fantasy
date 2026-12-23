@@ -50,7 +50,8 @@ class Derived(unittest.TestCase):
                                      "INHERIT": {"RB": 0.99, "WR": 0.64, "TE": 0.33},
                                      "IN_DOUBT_P": 0.45, "SLIGHT_MISS": 0.55, "SUB_SOUND_P": 0.60,
                                      "PLAY_CALIB": True,
-                                     "PLAY_CALIB_CUTS": {"SLIGHT_MISS": 0.70}})
+                                     "PLAY_CALIB_CUTS": {"SLIGHT_MISS": 0.70},
+                                     "PLAYS_HURT": True})
 
     def test_repl_rank_by_position(self):
         with on("REPL_RANK"):

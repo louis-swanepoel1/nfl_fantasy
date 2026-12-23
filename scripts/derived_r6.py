@@ -30,6 +30,11 @@ The chance of playing, recalibrated (reports/play_chance_calib.md; owner, 23 Dec
                      the interval; on the recalibrated chance it stars 176 unlisted rows in six seasons, not 2,698)
                      and SUB_SOUND_P stays 0.5. Read only while PLAY_CALIB is on; and while PLAY_CALIB is on the
                      three served-scale values above are never read (they belong to the chance as served today).
+    PLAYS_HURT       plays_hurt (reports/plays_hurt.md; owner, 23 Dec 2026: "Add plays-hurt discount, then both"): a
+                     listed RB/WR/TE's number if he plays x (1 - d) by his final practice line
+                     (data/plays_hurt.json), this week only. Read only while PLAY_CALIB is on (alone it is harmful
+                     on listed starters); named, like the other two. The pair: ON = {"PLAY_CALIB", "PLAY_CALIB_CUTS",
+                     "PLAYS_HURT"}.
 """
 from __future__ import annotations
 
@@ -44,6 +49,7 @@ VALUES = {
     "SUB_SOUND_P": 0.60,
     "PLAY_CALIB": True,
     "PLAY_CALIB_CUTS": {"SLIGHT_MISS": 0.70},
+    "PLAYS_HURT": True,
 }
 SERVED_SCALE = ("IN_DOUBT_P", "SLIGHT_MISS", "SUB_SOUND_P")     # derived on today's served chance of playing
 
