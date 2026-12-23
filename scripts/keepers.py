@@ -742,6 +742,43 @@ def expected_par(mu: float, sd: float) -> float:
 # freed bench spot gives 0.23 (68% 0.13-0.35); every cut from 0.10 to 0.50 is inside 1 SE of this one.
 POSSIBLE_P = 0.25
 
+# Redo R3 (owner, 23 Dec 2026: "It must be derived from data"; reports/redo_r3_odds_keepers.md). Both off = today.
+# DERIVED_R3, the in-season spread: sd_proj is the full-season fit's, so in season p_worth read low under 20%
+# (slope of worth on p_worth 0.68 before Week 5, 0.98 at the season's end). p_worth reads
+# sd_proj x sqrt(1 + SPREAD_C_R3 x (1 - share of the season played)): c = 2.0 is the pooled optimum, the plateau
+# centre and the walk-forward pick (68% 1.75-2.5), origins 2022-25. Brier 0.1591 -> 0.1546 (z 3.0; 2025 origin
+# z 2.0; rows under 20% z 3.0), slope 0.81 -> 0.95. Nothing moves at the season's end or with the share unknown.
+# The option and keeper_loss keep sd_proj: on the wider SD the option overshoots (16.2 said, 13.0 realised;
+# today 10.6), so the spread is a chance fix only.
+# DERIVED_R3_CUT, the possible-keeper cut as derived: 0.23 (cost ratio on the calibrated p_worth, 68% 0.13-0.35).
+# It does not pass the sound path on the 2025 origin's bench rows (z -1.6), so it waits for the owner.
+DERIVED_R3 = False
+SPREAD_C_R3 = 2.0
+DERIVED_R3_CUT = False
+POSSIBLE_P_R3 = 0.23
+SEASON_TEAM_GAMES = 16      # team games with published stats once Week 17 is in (the build's full season)
+
+
+def season_share() -> float | None:
+    """The share of the season played, from the build's team games (set_prospect_inputs): the most games any
+    team has played over SEASON_TEAM_GAMES, at most 1. None when the build hasn't set them."""
+    tg = [v for v in (_PROSPECT.get("team_games") or {}).values() if isinstance(v, (int, float))]
+    return min(1.0, max(tg) / SEASON_TEAM_GAMES) if tg else None
+
+
+def spread_sd(sd: float, share: float | None = None) -> float:
+    """The SD p_worth reads: sd_proj, widened in season when DERIVED_R3 is on (the option keeps sd_proj)."""
+    if not DERIVED_R3:
+        return sd
+    share = season_share() if share is None else share
+    if share is None:
+        return sd
+    return sd * math.sqrt(1.0 + SPREAD_C_R3 * (1.0 - min(max(share, 0.0), 1.0)))
+
+
+def possible_cut() -> float:
+    return POSSIBLE_P_R3 if DERIVED_R3_CUT else POSSIBLE_P
+
 
 def option_value(mean: float, sd: float) -> float:
     """E[max(0, V)] for V ~ N(mean, sd): what the right, not the duty, to keep him is worth now.
@@ -761,14 +798,14 @@ def option_fields(margin: float | None, sd_proj: float | None) -> dict:
     if margin is None or sd_proj is None:
         return {}
     return {"margin": round(margin, 1), "option": round(option_value(margin, sd_proj), 1),
-            "p_worth": round(p_worth(margin, sd_proj), 3)}
+            "p_worth": round(p_worth(margin, spread_sd(sd_proj)), 3)}
 
 
 def possible(row: dict) -> bool:
     """A possible keeper: keepable (or keepable once a traded-away pick is back, needs_pick), not a
     K/DEF, not a first-rounder (no keep round), and p_worth >= POSSIBLE_P."""
     return bool(row.get("pos") not in NO_KEEP and row.get("keep_round") is not None
-                and (row.get("keepable") or row.get("needs_pick")) and (row.get("p_worth") or 0.0) >= POSSIBLE_P)
+                and (row.get("keepable") or row.get("needs_pick")) and (row.get("p_worth") or 0.0) >= possible_cut())
 
 
 def keeper_losses(rows: list[dict], keep: int = 2, draws: int = 4000, seed: int = 0) -> dict:
@@ -1478,7 +1515,7 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
     return {**({"gamble": gamble, "gamble_open": gamble_open(mine, keep),
                 "gamble_note": GAMBLE_NOTE.format(keep=keep)} if gamble else {}),
             "season": season + 1, "possible": [x["id"] for x in mine if x.get("possible")],
-            "possible_p": POSSIBLE_P, "verdict": verdict(my_best, mine, keep, blocked, back) + unchecked_note(checked),
+            "possible_p": possible_cut(), "verdict": verdict(my_best, mine, keep, blocked, back) + unchecked_note(checked),
             "reacquire": re_,
             "surplus": league_surplus(league, keep), "pick_market": market, "rule": RULE_TEXT, "rules": RULES, "keep": keep, "mine": mine,
             "best": [x["id"] for x in my_best], "league": league, "fitted": params.get("fitted"),

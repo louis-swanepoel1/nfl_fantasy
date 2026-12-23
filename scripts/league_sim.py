@@ -45,6 +45,32 @@ BLEND = 0.5             # share of the gap between scoring so far and projection
 # median-game Brier 0.2357 v 0.2412 (z 2.0), head to head 0.2353 v 0.2400 (z 1.0), season odds level.
 # A diagnostic in that run, so it changes only on the owner's word.
 NOW_AS_CARD = False
+# Redo R3 (owner, 23 Dec 2026: "It must be derived from data"; reports/redo_r3_odds_keepers.md,
+# reports/derivation_protocol.md). Off = today's odds exactly. On, the three derived settings serve together:
+#   TAU 30 and BLEND 0.125: the pooled optimum on this league's 2023-25 (also the pick of 2023-25 for 2026 and the
+#   median of the bootstrap optima; 68% TAU 18-54, BLEND 0-0.375). Against 48 / 0.5: season odds +0.7 points of
+#   skill (z 0.5), 2026 playoff odds z 1.0, this week's games Brier 0.2367 v 0.2408 (z 3.3): sound path.
+#   The card form through Week 12 (CARD_LAST_WEEK_R3): the coming week drawn with no offset and no form blend,
+#   Brier -0.0031 (z 1.8) on weeks 1-12; in Weeks 13-14 it is worse (+0.0103, z -1.8; the cell differs by 2.3 SE),
+#   so from Week 13 the week is drawn as today. Playoff weeks (bracket_block) take the two constants only.
+# A switch changes only on the owner's word.
+DERIVED_R3 = False
+TAU_R3 = 30.0
+BLEND_R3 = 0.125
+CARD_LAST_WEEK_R3 = 12
+
+
+def odds_tau() -> float:
+    return TAU_R3 if DERIVED_R3 else TAU
+
+
+def odds_blend() -> float:
+    return BLEND_R3 if DERIVED_R3 else BLEND
+
+
+def card_now(week) -> bool:
+    """Is a schedule starting at `week` drawn with its first week as the matchup card?"""
+    return bool(NOW_AS_CARD or (DERIVED_R3 and week is not None and int(week) <= CARD_LAST_WEEK_R3))
 
 
 # ---------------------------------------------------------------------------
@@ -462,9 +488,9 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
     (one simulation for every team's board; the draws don't depend on who is "my").
     now_as_card (default NOW_AS_CARD, off): the schedule's first week is drawn from its own distribution,
     with no form blend and no team-strength offset, as the matchup card and a live week are."""
-    tau = TAU if tau is None else tau
-    blend = BLEND if blend is None else blend
-    now_as_card = NOW_AS_CARD if now_as_card is None else now_as_card
+    tau = odds_tau() if tau is None else tau
+    blend = odds_blend() if blend is None else blend
+    now_as_card = card_now(schedule[0]["week"] if schedule else None) if now_as_card is None else now_as_card
     card_week = schedule[0]["week"] if now_as_card and schedule else None
     card_dist = dists.get(card_week, {}) if card_week is not None else {}
     dists = blend_form(teams, results, dists, blend)
@@ -880,10 +906,10 @@ def bracket_block(league: dict, brackets: dict, results: list[dict], matchups_by
     start = int(st.get("playoff_week_start") or 15)
     teams = [r["roster_id"] for r in rosters]
     median = bool(st.get("league_average_match"))
-    dists = blend_form(teams, results, dists, BLEND)
+    dists = blend_form(teams, results, dists, odds_blend())
     pts = {w: {m["roster_id"]: float(m.get("points") or 0.0) for m in matchups_by_week.get(w) or []}
            for w in range(start, week)}
-    res = BO.simulate(brackets, BO.seed_order(rosters, st), dists, st, week, n=n, seed=seed, tau=TAU,
+    res = BO.simulate(brackets, BO.seed_order(rosters, st), dists, st, week, n=n, seed=seed, tau=odds_tau(),
                       live=live.get(week), points=pts, my=my_roster_id, views=teams if all_views else None)
     if res is None:
         return None
@@ -907,7 +933,7 @@ def bracket_block(league: dict, brackets: dict, results: list[dict], matchups_by
     views = {t: {"swing": [], "playoff_swing": v, "path": None} for t, v in res["views"].items()}
     return {"week": week, "teams": rows, "swing": [], "playoff_swing": res["views"].get(my_roster_id, []),
             "path": None, "bracket": True, "toilet_bowl": res["toilet_bowl"],
-            "n": n, "seed": seed, "tau": res["tau"], "blend": BLEND,
+            "n": n, "seed": seed, "tau": res["tau"], "blend": odds_blend(),
             "playoff_teams": int(st.get("playoff_teams") or 6), "playoff_week_start": start,
             "last_week": res["last_week"], "median_game": median, "backtest": backtest_summary(),
             **({"views": views} if all_views else {})}
