@@ -29,6 +29,7 @@ CELLS = ("FULL", "LIMITED", "DNP")
 CLIP = 0.30                      # the registered clip: a discount, never a lift, and never over 30%
 LISTED = (AV.QUESTIONABLE, AV.DOUBTFUL)
 MARK = "plays_hurt"              # the values entry's record of d (the ledger's; never a page field)
+FROZEN = "pregame_frozen"        # blend_live.FROZEN: rebuilt from a number the ledger froze before kickoff
 _cache: dict = {}
 
 
@@ -37,14 +38,14 @@ def is_on() -> bool:
 
 
 def load(path: Path | None = None) -> dict | None:
-    """The fitted table, or None when the file is missing or not a table (nothing is discounted then)."""
+    """The fitted table, or None when the file is missing, not a table or undated (nothing is discounted then)."""
     path = Path(path or PARAMS_PATH)
     key = str(path)
     if key not in _cache:
         try:
             p = json.loads(path.read_text())
             ok = all(isinstance(p["d"][c], (int, float)) and math.isfinite(p["d"][c]) for c in CELLS)
-            _cache[key] = p if ok else None
+            _cache[key] = p if ok and play_calib.dated(p) else None    # undated: can't be checked point in time
         except (OSError, ValueError, KeyError, TypeError):
             _cache[key] = None
     return _cache[key]
@@ -73,17 +74,18 @@ def discount(e: dict, pos: str | None, params: dict) -> float:
 def apply(values: dict | None, pos_of, season: int, week: int, params: dict | None = None) -> dict | None:
     """A copy of this week's values ({sleeper id: entry}) with each in-scope entry's `healthy` x (1 - d) and `value`
     = that x his chance; d kept as `plays_hurt`. `pos_of(sleeper id)` gives the position. An entry already marked is
-    left alone (the same answer however often it runs). A missing table, or one fitted on this week or later, is
+    left alone (the same answer however often it runs), and so is one rebuilt from the ledger's pre-kickoff number
+    (`pregame_frozen`: that number was published after its discount). A missing table, or one fitted on this week or later, is
     refused: the same dict comes back."""
     params = load() if params is None else params
-    if not params or not values:
+    if not params or not values or not play_calib.dated(params):
         return values
     fit = params.get("fitted") or {}
     if (fit.get("season"), fit.get("through_week")) >= (season, week):
         return values
     out = dict(values)
     for sid, e in values.items():
-        if not isinstance(e, dict) or MARK in e or not isinstance(e.get("healthy"), (int, float)):
+        if not isinstance(e, dict) or MARK in e or e.get(FROZEN) or not isinstance(e.get("healthy"), (int, float)):
             continue
         d = discount(e, pos_of(sid), params)
         if d <= 0.0:

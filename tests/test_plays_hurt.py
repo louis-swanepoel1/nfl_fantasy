@@ -160,5 +160,80 @@ class Hook(unittest.TestCase):
             self.assertIs(self.M.plays_hurt_values(r, self.inp, 16, True), r)
 
 
+class Scope(unittest.TestCase):
+    def test_a_status_that_reads_healthy_is_not_listed(self):
+        """Only Questionable and Doubtful are listed: a non-empty status that counts as healthy ("Active") is never
+        discounted (adding HEALTHY to LISTED fails here)."""
+        import status as AV
+        self.assertEqual(AV.category("Active"), AV.HEALTHY)
+        e = entry(status="Active")
+        self.assertFalse(PH.in_scope(e, "WR"))
+        out = PH.apply({"wr": e}, lambda sid: "WR", 2026, 16, PARAMS)
+        self.assertEqual(out["wr"]["healthy"], 10.0)
+        self.assertNotIn(PH.MARK, out["wr"])
+
+    def test_an_undated_table_is_refused(self):
+        """N1: a table without integer fitted.season and through_week can't be checked point in time: refused, never
+        a crash comparing None with a week."""
+        for fitted in (None, {}, {"season": 2026}, {"season": "2026", "through_week": 11},
+                       {"season": 2026, "through_week": 11.0}):
+            p = {k: v for k, v in PARAMS.items() if k != "fitted"}
+            if fitted is not None:
+                p["fitted"] = fitted
+            with tempfile.TemporaryDirectory() as t:
+                f = Path(t) / "t.json"
+                f.write_text(json.dumps(p))
+                self.assertIsNone(PH.load(f))
+            v = values()
+            self.assertIs(PH.apply(v, POS.get, 2026, 16, p), v)
+
+
+class FrozenBeforeKickoff(unittest.TestCase):
+    """B1: after kickoff blend_live rebuilds the pre-kickoff value from the ledger's frozen number, which was
+    published after its discount; the discount never runs on it again (any position, any team's board)."""
+
+    def setUp(self):
+        import blend_live as BL
+        self.BL = BL
+        # a Questionable WR with a limited practice: 10.0 healthy, published 9.4 after the 6% discount
+        self.pub = {"w": {"published_at": "2026-12-20T10:00:00Z", "kickoff_utc": "2026-12-20T18:00:00Z",
+                          "healthy_pts": 9.4, "mean_pts": 10.5, "exp_pts": 7.5, "recipe": "W1+s", "plays_hurt": 0.06},
+                    "x": {"published_at": "2026-12-20T10:00:00Z", "kickoff_utc": "2026-12-20T18:00:00Z",
+                          "healthy_pts": 9.4, "mean_pts": 10.5, "exp_pts": 7.5, "recipe": "W1+s"}}
+
+    def rebuilt(self):
+        rep = types.SimpleNamespace(note=lambda *a: None, warn=lambda *a: None)
+        pv = {sid: entry(fit="median") for sid in ("w", "x")}
+        return self.BL._merge_kind(pv, {"neutral": {}}, "this", {"WR": object()}, {"counts": {}, "recipes": {}},
+                                   rep, "pv", {"w": "WR", "x": "WR"}, self.pub)
+
+    def test_the_frozen_number_is_marked(self):
+        pv = self.rebuilt()
+        self.assertEqual(pv["w"]["healthy"], 9.4)
+        self.assertTrue(pv["w"][self.BL.FROZEN])
+        self.assertEqual(pv["w"][PH.MARK], 0.06)                 # the ledger's d carried back
+        self.assertTrue(pv["x"][self.BL.FROZEN])                 # an entry from before d was recorded: still marked
+        self.assertNotIn(PH.MARK, pv["x"])
+
+    def test_a_frozen_already_discounted_number_does_not_move(self):
+        pv = self.rebuilt()
+        out = PH.apply(pv, lambda sid: "WR", 2026, 16, PARAMS)
+        for sid in ("w", "x"):
+            self.assertEqual(out[sid]["healthy"], 9.4)          # not 9.4 x 0.94 = 8.84
+        import model
+        inp = types.SimpleNamespace(season=2026, sleeper_players={"w": {"position": "WR"}, "x": {"position": "WR"}})
+        with on("PLAY_CALIB", "PLAYS_HURT"), mock.patch.object(PH, "load", lambda path=None: PARAMS):
+            mv2, pv2 = model.plays_hurt_values((values(), pv, {}, [], {}), inp, 16, True)[:2]
+        self.assertEqual((pv2["w"]["healthy"], pv2["x"]["healthy"]), (9.4, 9.4))
+
+    def test_an_own_model_publication_is_discounted_once(self):
+        """The ledger holds own_model's number (no recipe): the pre-kickoff value is own_model's recomputed, before
+        the discount, so the discount runs once, as it did for the published number."""
+        self.pub["w"].pop("recipe")
+        pv = self.rebuilt()
+        self.assertNotIn(self.BL.FROZEN, pv["w"])
+        self.assertEqual(PH.apply(pv, lambda sid: "WR", 2026, 16, PARAMS)["w"]["healthy"], 9.4)
+
+
 if __name__ == "__main__":
     unittest.main()
