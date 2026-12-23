@@ -1,4 +1,4 @@
 {
- "note": "true makes the simulator (matchup odds, league odds, team and auto-sub ranges, trades) read data/sim_params_tuned.json's spread, lineup_dnp_factor and corr_scale in place of data/sim_params.json's. Only JSON true is on. The owner's decision; reports/sim_tune_clean.md.",
- "on": false
+ "note": "true makes the simulator (matchup odds, league odds, team and auto-sub ranges, trades) read data/sim_params_tuned.json's spread, lineup_dnp_factor and corr_scale in place of data/sim_params.json's. Only JSON true is on. The owner's decision: on 23 Dec 2026 (\"Switch on\"); reports/sim_tune_clean.md. Derived on the recalibrated chance of playing: re-derive (scripts/sim_tune.py) if the play-chance pair is switched off.",
+ "on": true
 }

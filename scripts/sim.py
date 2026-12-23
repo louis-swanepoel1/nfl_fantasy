@@ -985,13 +985,19 @@ def load_params(path: Path | None = None, switch: Path | None = None, tuned: Pat
     tuned file that is missing or malformed leaves the fitted parameters as they are (params["tune_error"] says
     why, for the build's warnings). Any other path is read as it is."""
     live = path is None and switch is None and tuned is None
+    overlay = live or switch is not None or tuned is not None
     path = path or PARAMS_PATH
-    key = path if live or (switch is None and tuned is None) else (path, switch, tuned)
+    # The live read and an explicit read of the same file are different values while the switch is on:
+    # never one cache entry (whichever came first would otherwise serve both).
+    key = ("live", path) if live else (path, switch, tuned) if overlay else path
     if key not in _CACHE:
         p = json.loads(path.read_text()) if path.exists() else {}
-        if p and (live or switch is not None or tuned is not None) and tune_on(switch):
+        if p and overlay and tune_on(switch):
             try:
-                p = apply_tuned(p, json.loads((tuned or TUNED_PATH).read_text()))
+                t = json.loads((tuned or TUNED_PATH).read_text())
+                if not isinstance(t, dict):
+                    raise ValueError("data/sim_params_tuned.json is not a JSON object")
+                p = apply_tuned(p, t)
             except (OSError, ValueError) as e:
                 p = {**p, "tune_error": f"tuned simulator settings not used: {e}"}
         _CACHE[key] = p
