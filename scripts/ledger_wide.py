@@ -224,6 +224,7 @@ class Collector:
             seen = self.shown.setdefault(pid, [])
             seen += [w for w in where if w not in seen]
             self._row(pid)
+        board_weights(self.__dict__.setdefault("weights", {}), board)
 
     def _row(self, pid: str) -> None:
         if pid in self.rows:
@@ -256,7 +257,28 @@ class Collector:
                 "shown": {pid: w for pid, w in self.shown.items() if pid in self.rows}}
 
     def write(self, path: Path) -> None:
-        Path(path).write_text(json.dumps(self.doc(), separators=(",", ":")))
+        doc = self.doc()
+        if getattr(self, "weights", None):
+            doc["weights"] = self.weights           # team_weight's per-team tables (board_weights)
+        Path(path).write_text(json.dumps(doc, separators=(",", ":")))
+
+
+def board_weights(book: dict, board: dict) -> None:
+    """Per-team weight logging (owner, 23 Dec 2026: "Flat now, log per-team"; reports/redo_r5_team_weight.md section 4):
+    book[roster id] = team_weight.ledger_entry(board): the "team" table (week_table) and the top add and drop under
+    "today", "flat" and "team" (plan_alt), so 2027 grades the per-team weight on the real planner. Ledger only (the
+    wide doc's "weights"); a failure logs nothing and never costs the rows."""
+    rid = (board.get("team") or {}).get("roster_id")
+    if rid is None:
+        return
+    try:
+        import team_weight
+        e = team_weight.ledger_entry(board)
+    except Exception as ex:  # noqa: BLE001
+        print(f"team weight logging skipped for {rid}: {type(ex).__name__}: {ex}")
+        return
+    if e:
+        book[str(rid)] = e
 
 
 def prior_ids(ledger_dir, season: int, week: int) -> list[str]:

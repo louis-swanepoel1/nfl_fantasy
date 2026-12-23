@@ -53,6 +53,7 @@ import gameclock as GC
 import keepers as KP
 import lineup as LU
 import playoff_weight
+import team_weight
 import status as AV
 from weekkeys import wk_get, wk_items
 
@@ -129,7 +130,8 @@ def roster_names(rosters: list[dict], users: list[dict]) -> dict:
 # Lineups
 # ---------------------------------------------------------------------------
 def week_weight(w: int) -> float:
-    return PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0
+    """1.0 every week (team_weight "flat", owner 23 Dec 2026); "today": playoff weeks rule 8's 1.5."""
+    return team_weight.flat_weight() if w in PLAYOFF_WEEKS else 1.0
 
 
 def lineup_points(cands: list[tuple[str, float]], slots: list[str], repl: dict, floors=None) -> float:
@@ -1266,7 +1268,9 @@ def build(u: dict, targets: list[str] | None = None, write_history: bool = False
     past = rep.get("past_trades") or []
     notes = [
         f"Values are projected points over a waiver pickup, counted like the Waivers tab (rest of season, "
-        f"Weeks 15–17 at {PLAYOFF_WEIGHT:g}x). A next-season keeper point counts {L.delta:.2f} of a point now "
+        + (f"Weeks 15–17 at {week_weight(PLAYOFF_WEEKS[0]):g}x). " if week_weight(PLAYOFF_WEEKS[0]) != 1.0
+           else "every week counting the same). ")
+        + f"A next-season keeper point counts {L.delta:.2f} of a point now "
         f"(from {u.get('delta_source') or 'default'}"
         + (f"; title odds alone would say {u['sims']['delta']:.2f}" if (u.get('sims') or {}).get('source') == 'league simulation'
            and u.get('delta_source', '').startswith("the league") else "") + ").",

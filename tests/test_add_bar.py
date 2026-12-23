@@ -69,15 +69,15 @@ class TheListBar(unittest.TestCase):
     def test_a_row_under_the_list_bar_is_hidden_unless_it_is_the_plan_s_claim(self):
         r = prow("A", 0.7)
         self.assertTrue(waivers.plays_for_me(r))        # still a row that plays for me (and a claim)
-        self.assertFalse(waivers.listed(r))
-        self.assertFalse(waivers.listed(r, "B"))
-        self.assertTrue(waivers.listed(r, "A"))
-        self.assertTrue(waivers.listed(prow("C", 1.0)))
-        self.assertTrue(waivers.listed(prow("C", 2.4), "A"))
-        self.assertFalse(waivers.listed(prow("E", 0.4), "E"))   # under rule 8's bar: never, claim or not
+        self.assertFalse(waivers.on_list(r))
+        self.assertFalse(waivers.on_list(r, "B"))
+        self.assertTrue(waivers.on_list(r, "A"))
+        self.assertTrue(waivers.on_list(prow("C", 1.0)))
+        self.assertTrue(waivers.on_list(prow("C", 2.4), "A"))
+        self.assertFalse(waivers.on_list(prow("E", 0.4), "E"))   # under rule 8's bar: never, claim or not
 
     def test_a_go_for_it_row_keeps_its_place(self):
-        self.assertTrue(waivers.listed(prow("G", 0.8, go_for_it=True)))
+        self.assertTrue(waivers.on_list(prow("G", 0.8, go_for_it=True)))
 
     def test_the_plan_is_unchanged_by_the_list_bar(self):
         rows = [prow("A", 0.7, dollars=6.0), prow("B", 1.2, dollars=4.0), prow("C", 0.6, dollars=0.5)]
@@ -86,7 +86,7 @@ class TheListBar(unittest.TestCase):
         for bar in (0.0, 1.0, 99.0):
             with mock.patch.object(waivers, "LIST_BAR", bar):
                 self.assertIs(waivers.plan_top(rows), top)
-        shown = [r["player_id"] for r in rows if waivers.listed(r, top["player_id"])]
+        shown = [r["player_id"] for r in rows if waivers.on_list(r, top["player_id"])]
         self.assertEqual(shown, ["A", "B"])
 
     def test_the_plan_s_claim_id(self):
@@ -100,7 +100,7 @@ class TheListBar(unittest.TestCase):
     def test_mutation_the_list_bar_reads_the_shown_gain(self):
         # gain_wk (the shown gain) decides, not the whole-season points over my lineup
         r = {"player_id": "A", "importance": {"gain_wk": 0.8, "pts_over_lineup": 3.0}}
-        self.assertFalse(waivers.listed(r))
+        self.assertFalse(waivers.on_list(r))
 
 
 if __name__ == "__main__":

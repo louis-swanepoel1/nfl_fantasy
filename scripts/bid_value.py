@@ -37,6 +37,7 @@ import random
 
 import lineup as LU    # imports nothing itself
 import playoff_weight
+import team_weight
 
 PLAYOFF_WEEKS = (15, 16, 17)
 PLAYOFF_WEIGHT = playoff_weight.by_chance()    # 1.5, x my playoff chance in week_weights (Stage 9: measured 1.9, wired off)
@@ -135,14 +136,18 @@ LABELS = {"starter now": "Starts now", "starter soon": "Starts soon",
 # ---------------------------------------------------------------------------
 def week_weights(current: int, playoff_prob: float | dict | None = None, last: int = LAST_WEEK,
                  playoff_weeks=PLAYOFF_WEEKS) -> dict[int, float]:
-    """Regular weeks count 1; playoff weeks 1.5x times my chance of being in them
-    (no odds: one half, six of twelve teams make it). In the playoffs playoff_prob is
+    """A regular-season week: every week left counts 1 (team_weight "flat"); under "today", playoff weeks 1.5x times
+    my chance of being in them (no odds: one half, six of twelve teams make it). In the playoffs playoff_prob is
     {week: share} from the brackets (stakes.bracket_week_shares: a title or last-place game's goal
     weight, 0 for a bye, a place game or a season over); a week it leaves out counts 0."""
     if isinstance(playoff_prob, dict):
         sh = {int(w): max(0.0, min(1.0, float(v or 0.0))) for w, v in playoff_prob.items()}
         # playoff weeks: the bracket's share x rule 8's 1.5, whatever playoff_weight.TUNED says (Stage 9 is regular weeks)
         return {w: (playoff_weight.TODAY * sh.get(w, 0.0) if w in playoff_weeks else 1.0) for w in range(current, last + 1)}
+    # A regular-season week: every week counts the same (team_weight.MODE "flat"; owner, 23 Dec 2026: "Flat now,
+    # log per-team", reports/redo_r5_team_weight.md); "today" keeps rule 8's old 1.5 x my playoff chance.
+    if team_weight.flat_regular():
+        return {w: 1.0 for w in range(current, last + 1)}
     p = 0.5 if playoff_prob is None else max(0.0, min(1.0, playoff_prob))
     return {w: (PLAYOFF_WEIGHT * p if w in playoff_weeks else 1.0) for w in range(current, last + 1)}
 

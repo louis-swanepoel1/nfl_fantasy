@@ -15,8 +15,9 @@ import bid_value  # noqa: E402
 import playoff_weight  # noqa: E402
 
 CODE = """
-import playoff_weight
+import playoff_weight, team_weight
 playoff_weight.TUNED = {tuned}
+team_weight.MODE = "today"   # Stage 9 pins rule 8's readers; the flat mode (owner, 23 Dec 2026) is tests/test_team_weight.py
 import bid_value, model, trades
 m = model.Ctx.ros(None, {{13: 10.0, 14: 10.0, 15: 20.0, 16: 20.0, 17: 20.0}})["value"]
 print(model.PLAYOFF_WEIGHT, trades.PLAYOFF_WEIGHT, trades.week_weight(16), trades.week_weight(14),

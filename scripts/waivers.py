@@ -57,7 +57,7 @@ def row_gain(imp: dict | None) -> float:
     return g if g is not None else (imp.get("pts_over_lineup") or 0.0)
 
 
-def listed(r: dict, claim_id=None) -> bool:
+def on_list(r: dict, claim_id=None) -> bool:
     """Shown under Best adds: a row that plays for me worth LIST_BAR+ a week, or the plan's own claim (claim_id,
     from add_bar()), or a Go for it row (its band names it)."""
     if not plays_for_me(r):
@@ -3808,7 +3808,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     while spare > 0:
         order = sorted((r for r in rows if kept(r)), key=rank)
         top = plan_top(order, lambda r: imps.get(r["player_id"]))
-        # the rows Best adds will show: LIST_BAR+ a week, or the plan's claim (listed)
+        # the rows Best adds will show: LIST_BAR+ a week, or the plan's claim (on_list)
         view = [r for r in order if r is top or row_gain(imps.get(r["player_id"])) >= LIST_BAR][:TARGET_ROWS]
         used = [r for r in view + ([top] if top and top not in view else [])
                 if (imps.get(r["player_id"]) or {}).get("quick")]
@@ -4013,7 +4013,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         "claim_rates": claim_rates(tx, sps, tm, wk - 1),
         "faab_left": my_left, "budget": budget, "avg_faab_left": round(avg_left_now, 1),
         "league": league,
-        "targets": [r for r in rows if listed(r, (plan_top(rows) or {}).get("player_id"))][:TARGET_ROWS],
+        "targets": [r for r in rows if on_list(r, (plan_top(rows) or {}).get("player_id"))][:TARGET_ROWS],
         # Targets on the old rest-of-season value that a returning first choice
         # (scripts/returns.py) takes off the list, with the reason.
         "returns_demoted": sorted(demoted, key=lambda r: -r["ros_before_returns"])[:5],
@@ -4096,8 +4096,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         out["plan"] = {"error": f"{type(e).__name__}: {e}", "steps": []}
     out.pop("_week", None)
     out.pop("_stash_rows", None)
-    # Best adds: LIST_BAR+ a week, plus the plan's own claim from rule 8's 0.5 (listed; owner, 23 Dec 2026)
-    out["targets"] = [r for r in rows if listed(r, plan_claim_id(out.get("plan")))][:TARGET_ROWS]
+    # Best adds: LIST_BAR+ a week, plus the plan's own claim from rule 8's 0.5 (on_list; owner, 23 Dec 2026)
+    out["targets"] = [r for r in rows if on_list(r, plan_claim_id(out.get("plan")))][:TARGET_ROWS]
     try:   # Block moves (scripts/block_value.py; owner, 17 Dec 2026): never costs the plan
         # every row that plays for me (shown or under the list bar) keeps its mark and stays out of the block list
         blk_rows = out["targets"] + [r for r in rows[:TARGET_ROWS] if r not in out["targets"]]

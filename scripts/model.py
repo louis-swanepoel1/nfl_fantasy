@@ -20,6 +20,7 @@ import gameclock as GC
 import lineup as LU
 import own_model as OM
 import playoff_weight
+import team_weight
 import status as AV
 import healthy_share as HS
 from sources import iso, kickoff_utc, nflverse_team, norm_name, num, sast
@@ -807,9 +808,9 @@ class Ctx:
         """Rest-of-season summary from a {week: points or None for bye} map."""
         reg = [v for w, v in weekly.items() if w not in PLAYOFF_WEEKS and v is not None]
         po = [v for w, v in weekly.items() if w in PLAYOFF_WEEKS and v is not None]
-        n = len([w for w in weekly if w not in PLAYOFF_WEEKS]) + PLAYOFF_WEIGHT * len(
-            [w for w in weekly if w in PLAYOFF_WEEKS])
-        value = (sum(reg) + PLAYOFF_WEIGHT * sum(po)) / n if n else 0.0
+        pw = team_weight.flat_weight()     # 1.0 (MODE "flat", owner 23 Dec 2026); "today": rule 8's 1.5
+        n = len([w for w in weekly if w not in PLAYOFF_WEEKS]) + pw * len([w for w in weekly if w in PLAYOFF_WEEKS])
+        value = (sum(reg) + pw * sum(po)) / n if n else 0.0
         return {"value": round(value, 2),
                 "playoff_avg": round(statistics.mean(po), 1) if po else None,
                 "byes": [w for w, v in weekly.items() if v is None]}

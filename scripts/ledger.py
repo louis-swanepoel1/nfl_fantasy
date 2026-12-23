@@ -86,6 +86,19 @@ def _keep_first(entry: dict, prev: dict | None) -> None:
         entry["first"] = prev["first"]
 
 
+def update_weights(rec: dict, wide: dict) -> None:
+    """The wide doc's per-team weight tables (ledger_wide.board_weights; owner, 23 Dec 2026: "Flat now, log
+    per-team") under "weights": {roster id: [[build, {"mode", "week_table", "plan_alt"}], ...]}, a copy kept only when
+    it differs from the last one kept. Ledger only; never published."""
+    at = wide.get("generated_at")
+    for rid, e in sorted((wide.get("weights") or {}).items()):
+        seen = rec.setdefault("weights", {}).setdefault(str(rid), [])
+        if seen and seen[-1][0] == at:
+            seen[-1][1] = e
+        elif not seen or seen[-1][1] != e:
+            seen.append([at, e])
+
+
 def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dict | None = None) -> dict:
     """Merge the board into the week's ledger; returns the ledger record. wide: the build's
     data/ledger_wide.json (ledger_wide.Collector.doc) for every other rostered player and the free agents
@@ -146,6 +159,7 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dic
     owner_ids = {p["id"] for p in board.get("players", [])}
     if wide and wide.get("season") == rec["season"] and wide.get("week") == rec["week"]:
         update_league(rec, wide, owner_ids, now)
+        update_weights(rec, wide)
         # Sleeper's pre-kickoff line for every owner entry too: the wide row's (served, else the pregame cache's)
         for pid in owner_ids:
             e, row = rec["players"].get(pid), (wide.get("rows") or {}).get(pid)

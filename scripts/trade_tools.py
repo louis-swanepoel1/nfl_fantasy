@@ -105,7 +105,7 @@ def engine(L: T.League, chart: dict) -> dict:
             "repl": L.repl, "c": {str(k): v for k, v in L.c.items()}, "delta": L.delta,
             "fpd": u["faab_per_dollar"], "pv": {str(k): v for k, v in sorted(L.pv.items())},
             "me": int(u["my_roster"]), "next_season": u.get("next_season"), "playoff_weeks": list(T.PLAYOFF_WEEKS),
-            "playoff_weight": T.PLAYOFF_WEIGHT, "tol_min": T.TOL_MIN, "tol_pct": T.TOL_PCT,
+            "playoff_weight": T.week_weight(T.PLAYOFF_WEEKS[0]), "tol_min": T.TOL_MIN, "tol_pct": T.TOL_PCT,
             "even_min": T.EVEN_MIN, "even_pct": T.EVEN_PCT,
             "accept_min": ACCEPT_MIN, "counter_min": COUNTER_MIN, "counter_pct": COUNTER_PCT,
             "faab_step": T.FAAB_STEP, "faab_max_ask": FAAB_MAX_ASK, "players": P, "rosters": R}
