@@ -2,6 +2,7 @@
 
     python scripts/research_ranges.py prep  --work DIR    # rolling-origin rows (a few minutes), cached in DIR
     python scripts/research_ranges.py score --work DIR    # tables, candidates, verdicts -> reports/research_ranges.json
+    python scripts/research_ranges.py ownrows --work DIR  # only the rows `params` reads (one walk; reserve lists out)
     python scripts/research_ranges.py params --work DIR   # write data/range_params.json (adopted: candidate E)
 
 What is measured. For every row the board would publish, 2021-26, rolling origin:
@@ -77,7 +78,47 @@ def role_spread(hist, g, s, w, pos):
             statistics.pstdev(sn) if len(sn) >= 3 else None)
 
 
-def prep(work: Path, log=print):
+def reserve_out(rows, reserve) -> "np.ndarray":
+    """Each row's point-in-time chance of playing, 0 on a reserve list that week (sim_fit.on_reserve)."""
+    return np.array([0.0 if SF.on_reserve(r, reserve) else 1.0 if r.get("p_play") is None else float(r["p_play"])
+                     for r in rows])
+
+
+def own_rows(rows, mean, pp_row, reserve) -> list[dict]:
+    """sim.fit rows on our own model's walk-forward mean (no Sleeper input). `actual` and `played` are the
+    outcome only; a reserve-list row carries chance 0 and `reserve`."""
+    kicked = {(r["season"], r["week"], r["team"]) for r in rows if r["pos"] == "K" and r.get("played")}
+    out = []
+    for i, r in enumerate(rows):
+        if np.isnan(mean[i]) or not r.get("sleeper_id"):
+            continue
+        if r["pos"] == "K" and not r.get("played") and (r["season"], r["week"], r["team"]) in kicked:
+            continue
+        pl = bool(r.get("played")) and r.get("actual") is not None
+        out.append({"season": r["season"], "week": r["week"], "pos": r["pos"], "proj": float(mean[i]),
+                    "p_play": float(pp_row[i]), "played": bool(r.get("played")),
+                    "actual": float(r.get("actual") or 0.0) if pl else 0.0, "src": "own",
+                    **({"reserve": True} if SF.on_reserve(r, reserve) else {})})
+    return out
+
+
+def own_only(work: Path, log=print) -> list[dict]:
+    """ownrows.json.gz alone (what `params` reads), without prep's range replay: one walk of our own model."""
+    rows = E.augmented_rows(log)
+    for r in rows:
+        r["sleeper"] = None              # no Sleeper number can reach the mean (it is no input; this keeps it so)
+    D = C.Data(rows, C.opponents())
+    D.graded = np.isin(D.season, E.TARGETS) & np.isin(D.pos, POS)
+    mean = E.walk(D, E.Cols(D), lambda p: OM.FEATURES[p], calib=False)
+    reserve = SF.reserve_status()
+    ownrows = own_rows(rows, mean, reserve_out(rows, reserve), reserve)
+    work.mkdir(parents=True, exist_ok=True)
+    (work / "ownrows.json.gz").write_bytes(gzip.compress(json.dumps(ownrows).encode(), 6))
+    log(f"wrote {work / 'ownrows.json.gz'}: {len(ownrows)} rows, {sum(1 for r in ownrows if r.get('reserve'))} on a reserve list")
+    return ownrows
+
+
+def prep(work: Path, log=print, proj_dir: Path | None = None):
     t0 = time.time()
     rows = E.augmented_rows(log)
     D = C.Data(rows, C.opponents())
@@ -92,7 +133,10 @@ def prep(work: Path, log=print):
     log(f"own model walked twice ({time.time() - t0:.0f}s)")
     lvl = np.fmax(np.fmax(np.nan_to_num(D.sleeper), np.nan_to_num(D.base)), np.nan_to_num(D.recent))
     kicked = {(r["season"], r["week"], r["team"]) for r in rows if r["pos"] == "K" and r.get("played")}
-    pp_row = np.array([1.0 if r.get("p_play") is None else float(r["p_play"]) for r in rows])
+    reserve = SF.reserve_status()
+    # a player on a reserve list that week is ruled out, as a live board rules him out on Sleeper's status: he
+    # is no "expected to play and didn't" row and no "no listing, sat" sample (reports/sim_params_refit.md)
+    pp_row = reserve_out(rows, reserve)
     cat = [AV.category(r.get("status")) for r in rows]
     played = D.trainable
     exp_zero = np.array([(not r.get("played")) and pp_row[i] > 0 and bool(r.get("sleeper_id"))
@@ -103,17 +147,10 @@ def prep(work: Path, log=print):
     actual = np.where(played, np.nan_to_num(D.actual), 0.0)
 
     # the simulator's distributions, as the live file is built: from the matrix's walk-forward projection
-    proj = json.loads((CACHE / "sim_proj.json").read_text())
-    simrows = SF.attach(rows, proj)
-    ownrows = []                         # candidate E: the same fit on our own model's mean
-    for i, r in enumerate(rows):
-        if np.isnan(mean[i]) or not r.get("sleeper_id"):
-            continue
-        if r["pos"] == "K" and not r.get("played") and (r["season"], r["week"], r["team"]) in kicked:
-            continue
-        ownrows.append({"season": r["season"], "week": r["week"], "pos": r["pos"], "proj": float(mean[i]),
-                        "p_play": float(pp_row[i]), "played": bool(r.get("played")),
-                        "actual": float(actual[i])})
+    # (pre-kickoff projections only: sim_fit.attach refuses the old sim_proj.json, which read Sleeper's
+    # projection as stored after the game)
+    simrows = SF.attach(rows, SF.pregame_projections(rows, proj_dir or work)["proj"], reserve)
+    ownrows = own_rows(rows, mean, pp_row, reserve)     # candidate E: the same fit on our own model's mean
     work.mkdir(parents=True, exist_ok=True)
     (work / "ownrows.json.gz").write_bytes(gzip.compress(json.dumps(ownrows).encode(), 6))
     spread = sim.load_params().get("spread", {})
@@ -624,10 +661,12 @@ def write_params(work: Path, log=print) -> dict:
     ownrows = json.loads(gzip.decompress((work / "ownrows.json.gz").read_bytes()))
     season = max(r["season"] for r in ownrows)
     last = max(r["week"] for r in ownrows if r["season"] == season)
+    SF.require_pregame(ownrows)          # rows written before the reserve-list fix carry no source: refused
     p = sim.fit(ownrows, season, last + 1)
     out = {"version": 1, "season": season, "week": last + 1, "marginals": p["marginals"],
            "fitted": {"season": season, "through_week": last, "rows": len(ownrows), "from_season": min(r["season"] for r in ownrows),
-                      "projection": "own_model mean, rolling origin (scripts/research_ranges.py prep)",
+                      "projection": "own_model mean, rolling origin (scripts/research_ranges.py prep or ownrows)",
+                      "reserve_out": sum(1 for r in ownrows if r.get("reserve")),
                       "built": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}}
     sim.RANGE_PATH.write_text(json.dumps(out, separators=(",", ":")))
     log(f"wrote {sim.RANGE_PATH} ({season} through W{last}, {len(ownrows)} rows)")
@@ -697,12 +736,15 @@ def show(res):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["prep", "score", "show", "params"])
+    ap.add_argument("cmd", choices=["prep", "ownrows", "score", "show", "params"])
+    ap.add_argument("--proj", help="folder holding sim_proj_pregame.json (default: --work)")
     ap.add_argument("--work", default=str(CACHE / "research_ranges"))
     a = ap.parse_args()
     log = lambda *x: print(*x, flush=True)  # noqa: E731
     if a.cmd == "prep":
-        prep(Path(a.work), log)
+        prep(Path(a.work), log, Path(a.proj) if a.proj else None)
+    elif a.cmd == "ownrows":
+        own_only(Path(a.work), log)
     elif a.cmd == "params":
         write_params(Path(a.work), log)
     elif a.cmd == "score":

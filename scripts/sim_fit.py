@@ -1,16 +1,24 @@
 """Offline fitting and calibration for the matchup simulator (scripts/sim.py).
 
-    python scripts/sim_fit.py proj         # walk-forward board projections for every row (cached)
+    python scripts/sim_fit.py proj         # pre-kickoff projections for every row (cached in --work)
     python scripts/sim_fit.py corr         # pairwise correlations, with sample sizes and stability
     python scripts/sim_fit.py tune         # choose the spread on 2025 (player coverage + league Brier)
     python scripts/sim_fit.py confirm      # untouched check on 2026 weeks 2-10
     python scripts/sim_fit.py params       # write data/sim_params.json for the live board
     python scripts/sim_fit.py all          # everything above, then reports/sim_calibration.md
 
-Point-in-time throughout: the projection of a row is the decision matrix fitted
-only on rows before that week (matrix.Models with the chosen design), and every
-distribution or correlation used to judge week w of season s is fitted on
-seasons before s plus s's weeks before w, weighted by the data policy.
+Point-in-time throughout: the projection of a row is a number known before his
+kickoff (pregame_projections: the ledger's frozen pregame mean, else our own
+model's walk-forward mean, else his points a game before the week), a player on a
+reserve list that week is ruled out (reserve_status), and every distribution or
+correlation used to judge week w of season s is fitted on seasons before s plus
+s's weeks before w, weighted by the data policy.
+
+The leak this replaces (23 Dec 2026, reports/sim_params_refit.md): the projection
+used to be matrix.Models.predict (board_projections, .cache/sim_proj.json), which
+reads the row's `sleeper`, Sleeper's projection as stored AFTER the game (about 0
+for a man who sat). attach() now refuses any projection without a pre-kickoff
+source tag, and write_params refuses rows that didn't come through it.
 
 Selection protocol (CLAUDE.md): the spread and the correlation scale are chosen
 on 2025 only; 2026 weeks 2-10 are scored once with those choices, untouched.
@@ -70,9 +78,176 @@ def row_key(r: dict) -> str:
     return f"{r['season']}|{r['week']}|{r['pos']}|{r['team']}|{r.get('sleeper_id') or r.get('name')}"
 
 
+# A row's fields that are only known after his game. `sleeper` is Sleeper's projection as stored after
+# the game (0 or none for 96-99% of the rows that sat): never a projection, never a model input here.
+POST_GAME_FIELDS = ("sleeper", "actual", "played")
+PREGAME_SOURCES = ("ledger", "own", "recent")   # the only projections attach() takes
+PREGAME_FILE = "sim_proj_pregame.json"
+ON_ROSTER = ("ACT", "INA")                      # nflverse weekly roster status: on the 53 (active or inactive)
+
+
+class LeakError(ValueError):
+    """A projection or row that isn't provably pre-kickoff reached a fit."""
+
+
+def post_game_key(k: str) -> bool:
+    return k in POST_GAME_FIELDS or ("sleeper" in k.lower() and k != "sleeper_id")
+
+
+def pregame_view(r: dict) -> dict:
+    """The row as known before kickoff: every post-game field removed."""
+    return {k: v for k, v in r.items() if not post_game_key(k)}
+
+
+def reserve_status(cache: Path | None = None, seasons=range(2020, CONFIRM_SEASON + 1)) -> dict[tuple, str]:
+    """{(season, week, sleeper id): nflverse weekly roster status}. A status other than ACT or INA (RES, RET,
+    CUT, DEV: not on the 53) is a reserve list: he has no injury-report line, so the packed history serves him
+    100%; a live board sees Sleeper's status and rules him out."""
+    st = {}
+    for y in seasons:
+        f = (cache or CACHE) / f"roster_weekly_{y}.csv"
+        if not f.exists():
+            continue
+        with f.open(newline="") as fh:
+            for x in csv.DictReader(fh):
+                if x.get("sleeper_id") and x.get("game_type") == "REG":
+                    st[(y, int(x["week"]), str(x["sleeper_id"]))] = x["status"]
+    return st
+
+
+def on_reserve(r: dict, reserve: dict | None) -> bool:
+    x = (reserve or {}).get((r["season"], r["week"], str(r.get("sleeper_id"))))
+    return x is not None and x not in ON_ROSTER
+
+
+def recent_coef(pairs: dict[str, list[tuple]]) -> dict[str, tuple]:
+    """Per position, own mean ~ a + b x points a game before the week (both pre-kickoff numbers), for rows
+    our own model has no number for. pairs: {pos: [(recent, own mean)]}; 50+ rows or no fallback."""
+    out = {}
+    for pos, pr in sorted(pairs.items()):
+        if len(pr) < 50:
+            continue
+        mx = sum(x for x, _ in pr) / len(pr)
+        my = sum(y for _, y in pr) / len(pr)
+        b = sum((x - mx) * (y - my) for x, y in pr) / max(1e-9, sum((x - mx) ** 2 for x, _ in pr))
+        out[pos] = (my - b * mx, b)
+    return out
+
+
+def pregame_pick(rows: list[dict], own: dict[str, float], ledger: dict[tuple, float] | None = None) -> dict:
+    """{row key: [projection, source]} by the one precedence: the ledger's frozen pre-kickoff mean, else our own
+    model's walk-forward mean, else a + b x his points a game before the week. Reads only each row's pre-kickoff
+    view (pregame_view), so no post-game field can reach a projection. A week counts only when our own model
+    walked it (every row of the week, so the sample is the whole player pool: the ledger holds rostered and
+    shown players only) or it is in a season before the first walked one (`recent` for all its rows)."""
+    ledger = ledger or {}
+    view = [pregame_view(r) for r in rows]
+    walked = {(r["season"], r["week"]) for r in view if own.get(row_key(r)) is not None}
+    first = min((s for s, _ in walked), default=None)
+    pairs = defaultdict(list)
+    for r in view:
+        v = own.get(row_key(r))
+        if v is not None and r.get("recent") is not None:
+            pairs[r["pos"]].append((r["recent"], v))
+    coef = recent_coef(pairs)
+    out = {}
+    for r in view:
+        k = row_key(r)
+        in_walk = (r["season"], r["week"]) in walked
+        if not in_walk and not (first is not None and r["season"] < first):
+            continue
+        lv = ledger.get((r["season"], r["week"], str(r.get("sleeper_id"))))
+        if lv is not None:
+            out[k] = [round(float(lv), 3), "ledger"]
+        elif own.get(k) is not None:
+            out[k] = [round(float(own[k]), 3), "own"]
+        elif r.get("recent") is not None and r["pos"] in coef:
+            a, b = coef[r["pos"]]
+            out[k] = [round(max(0.0, a + b * r["recent"]), 3), "recent"]
+    return out
+
+
+def own_means(log=print) -> dict[str, float]:
+    """Our own (Base) model's walk-forward mean for every row of its scored seasons, sitters included, fitted
+    only on earlier weeks (own_model_eval.walk, no median shift). Offline: numpy. Every row's `sleeper` is
+    blanked before the model sees it, so Sleeper's after-the-game number cannot enter even through a new input."""
+    import numpy as np
+    import calibrate as C
+    import own_model as OM
+    import own_model_eval as E
+    rows = E.augmented_rows(log)
+    for r in rows:
+        for k in [k for k in r if post_game_key(k) and k not in ("actual", "played")]:
+            r[k] = None                      # `actual` and `played` stay: earlier weeks' results are the labels
+    D = C.Data(rows, C.opponents())
+    D.graded = np.isin(D.season, E.TARGETS) & np.isin(D.pos, sim.POSITIONS)   # predict every row, sitters too
+    mean = E.walk(D, E.Cols(D), lambda p: OM.FEATURES[p], calib=False)
+    return {row_key(r): float(mean[i]) for i, r in enumerate(rows) if not np.isnan(mean[i])}
+
+
+def ledger_means(ledger_dir, season: int = CONFIRM_SEASON, weeks=range(1, 19)) -> dict[tuple, float]:
+    """{(season, week, sleeper id): the mean if he plays that the board froze before his kickoff}."""
+    if not ledger_dir:
+        return {}
+    import ledger as L
+    out = {}
+    for w in weeks:
+        for pid, e in L.pregame_entries(ledger_dir, season, w).items():
+            if e.get("mean_pts") is not None:
+                out[(season, w, str(pid))] = float(e["mean_pts"])
+    return out
+
+
+def source_counts(rows: list[dict], proj: dict) -> dict:
+    out = defaultdict(lambda: defaultdict(int))
+    for r in rows:
+        v = proj.get(row_key(r))
+        if v is not None:
+            out[str(r["season"])][v[1]] += 1
+    return {s: dict(v) for s, v in sorted(out.items())}
+
+
+def pregame_projections(rows: list[dict], work: Path | None = None, ledger_dir=None, refresh: bool = False,
+                        log=print) -> dict:
+    """{"kind": "pregame", "proj": {row key: [value, source]}, "sources": {season: {source: rows}}}, cached in
+    work/sim_proj_pregame.json."""
+    path = (work or CACHE) / PREGAME_FILE
+    if path.exists() and not refresh:
+        doc = json.loads(path.read_text())
+        check_pregame(doc.get("proj"))
+        return doc
+    proj = pregame_pick(rows, own_means(log), ledger_means(ledger_dir))
+    doc = {"version": 2, "kind": "pregame", "built": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+           "sources": source_counts(rows, proj), "proj": proj}
+    path.write_text(json.dumps(doc))
+    return doc
+
+
+def check_pregame(proj) -> None:
+    """Refuse anything but {key: [value, source in PREGAME_SOURCES]}: the old .cache/sim_proj.json (plain
+    numbers from the matrix, which reads Sleeper's after-the-game projection) fails here."""
+    if not isinstance(proj, dict) or not proj:
+        raise LeakError("no pre-kickoff projections: run `python scripts/sim_fit.py proj`")
+    for k, v in proj.items():
+        if v is None:
+            continue
+        if not (isinstance(v, (list, tuple)) and len(v) == 2 and v[1] in PREGAME_SOURCES):
+            raise LeakError(f"projection for {k} has no pre-kickoff source tag ({v!r}): .cache/sim_proj.json reads "
+                            "Sleeper's projection as stored after the game; use sim_fit.pregame_projections")
+
+
+def require_pregame(rows: list[dict]) -> None:
+    """Every fitted row came through attach() with a pre-kickoff projection."""
+    bad = next((r for r in rows if r.get("src") not in PREGAME_SOURCES), None)
+    if bad is not None:
+        raise LeakError(f"a row without a pre-kickoff projection source reached a live fit: {bad.get('name')} "
+                        f"{bad.get('season')} W{bad.get('week')} ({bad.get('src')!r})")
+
+
 def board_projections(rows: list[dict], refresh: bool = False) -> dict[str, float]:
-    """The board's value-if-he-plays for every row, from the decision matrix
-    fitted only on earlier rows (walk-forward, one fit per week)."""
+    """LEAKED, benchmark only (never a fit): the decision matrix's walk-forward value. The matrix reads the
+    row's `sleeper`, Sleeper's projection as stored after the game, so a row that sat reads about 0. attach()
+    takes it only with leaked_ok=True, and write_params refuses such rows."""
     path = CACHE / "sim_proj.json"
     if path.exists() and not refresh:
         cached = json.loads(path.read_text())
@@ -99,26 +274,38 @@ def board_projections(rows: list[dict], refresh: bool = False) -> dict[str, floa
     return out
 
 
-def attach(rows: list[dict], proj: dict) -> list[dict]:
-    """Rows in sim.fit's format: proj (if he plays), p_play, played, actual (0 if he sat).
+def attach(rows: list[dict], proj: dict, reserve: dict | None = None, leaked_ok: bool = False) -> list[dict]:
+    """Rows in sim.fit's format: proj (if he plays), p_play, played, actual (0 if he sat), src.
+
+    proj: pregame_projections()["proj"], {row key: [value, source]}. Plain numbers (the old sim_proj.json)
+    raise LeakError unless leaked_ok (a before/after benchmark; such rows carry src "leaked" and can't be
+    written as live parameters). reserve: reserve_status(); a player on a reserve list that week is ruled
+    out (p_play 0, `reserve` True), so he is no "player with no listing who sat".
 
     A kicker who sat while another kicker played for his team that week was
     released or replaced, not a starter who missed a game: on a live board he'd
     no longer be on that team, so he isn't a sample of "kickers who sit"."""
+    if not leaked_ok:
+        check_pregame(proj)
     kicked = {(r["season"], r["week"], r["team"]) for r in rows if r["pos"] == "K" and r.get("played")}
     out = []
     for r in rows:
         v = proj.get(row_key(r))
+        src = "leaked"
+        if isinstance(v, (list, tuple)):
+            v, src = v
         if v is None or r["pos"] not in sim.POSITIONS:
             continue
         if not r.get("sleeper_id"):
             continue  # no Sleeper id (e.g. an unmapped rookie): his result is unknown, not a zero
         if r["pos"] == "K" and not r.get("played") and (r["season"], r["week"], r["team"]) in kicked:
             continue
+        res = on_reserve(r, reserve)
         out.append({"season": r["season"], "week": r["week"], "pos": r["pos"], "team": r["team"],
-                    "sleeper_id": r.get("sleeper_id"), "name": r.get("name"), "proj": v,
-                    "p_play": r.get("p_play", 1.0) if r.get("p_play") is not None else 1.0,
-                    "played": bool(r.get("played")), "actual": (r.get("actual") or 0.0) if r.get("played") else 0.0})
+                    "sleeper_id": r.get("sleeper_id"), "name": r.get("name"), "proj": v, "src": src,
+                    "p_play": 0.0 if res else (r.get("p_play", 1.0) if r.get("p_play") is not None else 1.0),
+                    "played": bool(r.get("played")), "actual": (r.get("actual") or 0.0) if r.get("played") else 0.0,
+                    **({"reserve": True} if res else {})})
     return out
 
 
@@ -621,14 +808,24 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["proj", "corr", "tune", "confirm", "params", "all", "report"])
     ap.add_argument("--refresh", action="store_true")
+    ap.add_argument("--work", default=str(CACHE), help="where sim_proj_pregame.json and sim_results.json are written")
+    ap.add_argument("--ledger", help="a checkout of the ledger branch (frozen pregame means)")
     args = ap.parse_args()
+    global RESULTS
+    work = Path(args.work)
+    work.mkdir(parents=True, exist_ok=True)
     raw = load_rows()
-    proj = board_projections(raw, refresh=args.refresh)
-    rows = attach(raw, proj)
+    doc = pregame_projections(raw, work, args.ledger, refresh=args.refresh)
+    print("pre-kickoff projection sources by season:", doc["sources"], flush=True)
+    rows = attach(raw, doc["proj"], reserve_status())
+    print("reserve-list rows ruled out:", sum(1 for r in rows if r.get("reserve")), flush=True)
     opp = opponents()
     if args.cmd == "proj":
         return
-    results = json.loads(RESULTS.read_text()) if RESULTS.exists() else {}
+    old = RESULTS                            # the tuned spread and factor carry over from the last full run
+    RESULTS = work / RESULTS.name
+    src = RESULTS if RESULTS.exists() else old
+    results = json.loads(src.read_text()) if src.exists() else {}
     zrows = normal_scores(rows)
     pr = pairs(zrows, opp)
     if args.cmd in ("corr", "all"):
@@ -668,6 +865,7 @@ def main():
 
 def write_params(rows: list[dict], pr: dict, t: dict) -> dict:
     """Live parameters: every season to date, current season weighted most."""
+    require_pregame(rows)
     s = CONFIRM_SEASON
     w = max(r["week"] for r in rows if r["season"] == s) + 1
     params = sim.fit(rows, s, w)
@@ -675,7 +873,12 @@ def write_params(rows: list[dict], pr: dict, t: dict) -> dict:
     params["lineup_dnp_factor"] = t.get("lineup_dnp_factor", 1.0)
     scale = t.get("corr_scale", 1.0)
     params["corr"] = {k: round(v * scale, 4) for k, v in sorted(corr_fit(pr, s, w).items())}
+    src = defaultdict(int)
+    for r in rows:
+        src[r["src"]] += 1
     params["fitted"] = {"season": s, "through_week": w - 1, "corr_scale": scale,
+                        "projection": {"kind": "pregame", "sources": dict(sorted(src.items())),
+                                       "reserve_out": sum(1 for r in rows if r.get("reserve"))},
                         "built": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     sim.PARAMS_PATH.write_text(json.dumps(params, separators=(",", ":")))
     print(f"wrote {sim.PARAMS_PATH.relative_to(ROOT)} (through {s} W{w - 1})")
