@@ -206,8 +206,12 @@ L2_PENALTY_UNTAGGED = {"WR": {"qd_x": 0.01}, "TE": {"qd_x": 0.01, "w15_x": 0.01}
 # The member alone gets worse (-0.28%, z -4.2), so the walk-forward file must be rebuilt with the weights (a full
 # check) before any switch-on. The walk-forward tag and the export record the weights when on (off: today's tag,
 # key for key), so a file or export fitted the other way is refused. A switch changes on the owner's word.
+# STARTER_W is the derived weight (redo R4, owner 23 Dec 2026, reports/redo_r4_base_priors.md): one full rebuild
+# per weight from 1x to 13x, the top-36 error's optimum inside the guard (all WRs not worse beyond 1 SE) is 5x:
+# top 36 +0.09% (z 1.1), all WRs +0.00% (z 0.1), 2026 +0.09%, top-36 pick-right 59.04% -> 59.15% (z 1.0); sound
+# path, level. Past 6x every WR row pays (13x: -0.20%, z -2.3). Was 2.0, chosen. The switch stays OFF.
 STARTER_W_POS: tuple = ()
-STARTER_W = 2.0
+STARTER_W = 5.0
 STARTER_TOP = 24
 
 

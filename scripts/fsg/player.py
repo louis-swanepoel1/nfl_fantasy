@@ -653,17 +653,19 @@ def _windows(st, season):
 
 def _level_form(st, season, pos) -> dict:
     past = st.past40
-    prior = OM.PRIOR_PPG.get(pos, 4.0)
+    prior = OM.PRIOR_PPG.get(pos, 4.0) * OM.r4("PRIOR_PPG", pos)  # scale 1.0 unless R4 lists one, as own_model
+    # this row's position's values (own_model.r4: today's constants unless DERIVED_R4), as the champion's om_* fields
+    PREV_W, SHRINK_K = OM.r4("PREV_W", pos), OM.r4("SHRINK_K", pos)
     cur = [g for (s, _), g in past if s == season]
     prev = [g for (s, _), g in past if s == season - 1]
     sc, sp = sum(g["pts"] for g in cur), sum(g["pts"] for g in prev)
-    ne = len(cur) + OM.PREV_W * len(prev)
+    ne = len(cur) + PREV_W * len(prev)
     out = {}
-    for name, k in (("p_lvl_shr", OM.SHRINK_K), ("p_lvl_shr_k1", 1.0), ("p_lvl_shr_k0", 0.0)):
-        out[name] = (sc + OM.PREV_W * sp + k * prior) / (ne + k) if ne + k > 0 else None
+    for name, k in (("p_lvl_shr", SHRINK_K), ("p_lvl_shr_k1", 1.0), ("p_lvl_shr_k0", 0.0)):
+        out[name] = (sc + PREV_W * sp + k * prior) / (ne + k) if ne + k > 0 else None
     shr = out["p_lvl_shr"]
     r16 = past[-16:]
-    wts = [1.0 if s == season else OM.PREV_W for (s, _), _g in r16]
+    wts = [1.0 if s == season else PREV_W for (s, _), _g in r16]
     for hl in OM.FORM_HL:
         out[f"p_form_ewp{hl}"] = OM._ew([g["pts"] for _, g in r16], hl, wts, prior, 1.0)
         out[f"p_form_ewt{hl}"] = OM._ew([g["tgt"] for _, g in r16], hl, wts, 0.0, 1.0)

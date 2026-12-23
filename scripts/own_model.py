@@ -328,6 +328,35 @@ PRIOR_PPG = {"QB": 10.0, "RB": 5.0, "WR": 5.0, "TE": 4.0}
 FORM_HL = (1, 2, 3, 4)         # half-lives (games) of the exponentially weighted form inputs
 PPC_PRIOR, PPT_PRIOR = {"RB": 0.6, "WR": 0.7, "TE": 0.6, "QB": 0.6}, {"RB": 1.5, "WR": 1.8, "TE": 1.6, "QB": 1.0}
 
+# Derived priors (redo R4, owner 23 Dec 2026: "It must be derived from data"; reports/redo_r4_base_priors.md): ON.
+# Each prior read per position on rolling-origin walks (2021-25, 2026 held out), by cell; R4_VALUES holds the values
+# that passed the sound path, per constant and position (PRIOR_PPG, PPC_PPT and COND_CORE as a scale on today's numbers). On,
+# a row of that position reads its value everywhere the constant is read (r4); a position not listed, and every
+# position while off, reads the constants above, so the fields are unchanged key for key. RB, WR and TE values change
+# fields the Blend's stores read: switching on needs a FIELDS_VERSION bump and rebuilt stores first (the owner's
+# word), and fsg/player.py's own reads of SHRINK_K and PREV_W moved to r4. K's PREV_W touches only the Base K model.
+DERIVED_R4 = True     # owner, 23 Dec 2026 (option card: "Fold into current rebuild"); FIELDS_VERSION 19, reports/share_split_r4_rebuild.md
+R4_VALUES: dict = {
+    # TE's two derived values (SHRINK_K 2, PREV_W 0.625) are NOT served (owner, 23 Dec 2026: "Drop TE's two values"):
+    # level on the Base model, but the served TE number lost 0.06% with them (z -2.4, 1 of 6 seasons; with the share
+    # split -0.04%, z -1.5: under the sound path's bar). reports/share_split_r4_rebuild.md. TE reads today's 3 and 0.5.
+    "SHRINK_K": {},                                         # games of position prior in om_shr (today 3)
+    "PREV_W": {"RB": 0.3125},                               # last season's games (today 0.5)
+    "PPC_PPT": {"RB": 0.75},                                # x today's points a carry / a target priors
+    "COND_K": {"WR": 0.75},                                 # games of pro-rata share (today 3)
+    "COND_CORE": {"WR": 1.25},                              # x today's core-teammate bars (10% targets, 30% carries)
+    "PART_N": {"WR": 12},                                   # team's last games in the share denominator (today 4)
+}
+
+
+def r4(name: str, pos: str | None, on: bool | None = None):
+    """The prior `name` for a row of `pos`: its derived value when the switch is on and one is listed, else today's
+    constant (PRIOR_PPG, PPC_PPT and COND_CORE: the scale, 1.0 today)."""
+    v = R4_VALUES.get(name, {}).get(pos) if (DERIVED_R4 if on is None else on) else None
+    if v is not None:
+        return v
+    return 1.0 if name in ("PRIOR_PPG", "COND_CORE", "PPC_PPT") else globals()[name]
+
 # QB-specific team volume and catch rate (History.qb_index): who throws changes how much the
 # team throws and how often his targets are caught (Richardson's IND: 27 passes a game, TEs
 # caught 45%; Jones's: 32 and 67%).
@@ -644,7 +673,8 @@ class History:
             cnt += 1
         return hit / cnt if cnt else 1.0
 
-    def cond_usage(self, gsis: str, team: str, season: int, week: int, without: set, n: int = 16) -> dict:
+    def cond_usage(self, gsis: str, team: str, season: int, week: int, without: set, n: int = 16,
+                   pos: str | None = None) -> dict:
         """His games for `team` among his last n before (season, week) in which none of
         `without` (teammates out this week) played for the team: his targets and carries
         and the team's RB/WR/TE targets and RB carries in those games (point-in-time)."""
@@ -657,7 +687,7 @@ class History:
             if self.team_players.get((team, s, w), set()) & without:
                 continue
             tw = self.team_week.get((team, s, w), {})
-            wt = 1.0 if s == season else PREV_W
+            wt = 1.0 if s == season else r4("PREV_W", pos)
             out["n"] += wt
             out["tgt"] += wt * g["tgt"]
             out["car"] += wt * g["car"]
@@ -817,7 +847,8 @@ class History:
 
     def features(self, gsis: str | None, season: int, week: int, pos: str, team: str | None,
                  listed: bool | None = None) -> dict:
-        prior = PRIOR_PPG.get(pos, 4.0)
+        prior = PRIOR_PPG.get(pos, 4.0) * r4("PRIOR_PPG", pos)
+        PREV_W, SHRINK_K = r4("PREV_W", pos), r4("SHRINK_K", pos)      # this row's (today's unless DERIVED_R4)
         past = self.before(gsis, season, week) if gsis else []
         cur = [g for (s, _), g in past if s == season]
         prev = [g for (s, _), g in past if s == season - 1]
@@ -893,8 +924,9 @@ class History:
                 out["_car"], out["_tgt"] = HS.shrink(len(hu), hc, out["_car"]), HS.shrink(len(hu), ht, out["_tgt"])
         l16 = last[-16:]
         car, tgt = sum(g["car"] for g in l16), sum(g["tgt"] for g in l16)
-        out["_ppc"] = (sum(g["rush"] for g in l16) + PPC_PRIOR.get(pos, 0.6) * 20) / (car + 20)
-        out["_ppt"] = (sum(g["rec"] for g in l16) + PPT_PRIOR.get(pos, 1.5) * 15) / (tgt + 15)
+        eff = r4("PPC_PPT", pos)
+        out["_ppc"] = (sum(g["rush"] for g in l16) + PPC_PRIOR.get(pos, 0.6) * eff * 20) / (car + 20)
+        out["_ppt"] = (sum(g["rec"] for g in l16) + PPT_PRIOR.get(pos, 1.5) * eff * 15) / (tgt + 15)
         return out
 
 
@@ -914,9 +946,9 @@ def level_fields(past: list, season: int, pos: str) -> dict:
       om_rel    reliability: effective games / (+4) x usage stability (last 4 against the 16)
       om_pl_rel om_pl x om_rel;  om_top  max(0, om_pl - LEVEL_TOP)
       om_hiue   1 when both usage (om_o16) and efficiency (om_ppo) are high (HIUE), 4+ games."""
-    prior = PRIOR_PPG.get(pos, 4.0)
+    prior = PRIOR_PPG.get(pos, 4.0) * r4("PRIOR_PPG", pos)
     r16 = past[-16:]
-    wts = [1.0 if k[0] == season else PREV_W for k, _ in r16]
+    wts = [1.0 if k[0] == season else r4("PREV_W", pos) for k, _ in r16]
     ne = sum(wts)
     pts = sum(wt * g["pts"] for wt, (_, g) in zip(wts, r16))
     opp = sum(wt * (g["tgt"] + g["car"]) for wt, (_, g) in zip(wts, r16))
@@ -1000,7 +1032,7 @@ def trend(hist, g, s, w, pos, team, shr) -> dict:
     if len(cur) >= 3:
         l3, early = cur[-3:], cur[:-3]
         base = early + prev
-        pw = [1.0] * len(early) + [PREV_W] * len(prev)
+        pw = [1.0] * len(early) + [r4("PREV_W", pos)] * len(prev)
         sh3 = statistics.mean(_share(hist, k[0], k[1], gm, pos) for k, gm in l3)
         if base:
             pri = sum(wt * _share(hist, k[0], k[1], gm, pos) for wt, (k, gm) in zip(pw, base)) / sum(pw)
@@ -1023,8 +1055,8 @@ def trend(hist, g, s, w, pos, team, shr) -> dict:
     if len(past) >= 6:
         l4, bef = past[-4:], past[-20:-4]
         o4 = sum(gm["tgt"] + gm["car"] for _, gm in l4)
-        ob = sum((gm["tgt"] + gm["car"]) * (1.0 if k[0] == s else PREV_W) for k, gm in bef)
-        pb = sum(gm["pts"] * (1.0 if k[0] == s else PREV_W) for k, gm in bef)
+        ob = sum((gm["tgt"] + gm["car"]) * (1.0 if k[0] == s else r4("PREV_W", pos)) for k, gm in bef)
+        pb = sum(gm["pts"] * (1.0 if k[0] == s else r4("PREV_W", pos)) for k, gm in bef)
         if o4 >= 15 and ob >= 20:
             e_prior = (pb + 0.8 * 20) / (ob + 20)
             out["b_eff"] = (sum(gm["pts"] for _, gm in l4) / o4) / e_prior - 1.0
@@ -1049,7 +1081,7 @@ def trend(hist, g, s, w, pos, team, shr) -> dict:
     if r24:
         vals = [gm["pts"] for _, gm in r24]
         ss = [k[0] for k, _ in r24]
-        prior = PRIOR_PPG.get(pos, 4.0)
+        prior = PRIOR_PPG.get(pos, 4.0) * r4("PRIOR_PPG", pos)
         ov = OBS_VAR.get(pos, 45.0)
         for ratio in KAL_RATIOS:
             out[f"b_kal{ratio}"] = kalman(vals, prior, ov, ov, ratio, ss)
@@ -1172,7 +1204,7 @@ NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREN
 # A row flag, not a field: his last played game's snap counts aren't out yet (History.snap_pending).
 # Not in NEW_FIELDS, FEATURES or any export column list; the blend's column guard reads it.
 SNAP_PENDING_ROW = "snap_pending"
-FIELDS_VERSION = 18  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026);
+FIELDS_VERSION = 19  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026);
 #                      14: points history on league scoring at RB/WR, om_ret (7 Dec 2026);
 #                      15: expert ranks back with their scrape age, ecr_wk_age (owner, 7 Dec 2026)
 #                      16: rz and gl count a played game without a red-zone touch as 0 at RB/WR/TE
@@ -1181,6 +1213,9 @@ FIELDS_VERSION = 18  # bump when a field's definition changes (offline caches ke
 #                          (PART_POS, History.part; owner, 16 Dec 2026, reports/wr_fix.md)
 #                      18: the Blend's WR and TE stores carry rain_mm, a flag-only column (blend_model.FLAG_ONLY;
 #                          owner, 19 Dec 2026, reports/rain_switch_build.md); no om_* field changes
+#                      19: rule 1's share split by games played at WR and TE (model.SHARE_SPLIT_TUNED: vol, vacated)
+#                          and the derived Base priors (DERIVED_R4: om_* fields at RB, WR and TE; the store's
+#                          p_lvl_* and p_form_* through r4); owner, 23 Dec 2026, reports/share_split_r4_rebuild.md
 # The FIELDS_VERSION a skill/QB row's om_* fields were made under (add_fields writes it): a row cached under another
 # version (e.g. matrix_rows_<season>_<week>.json written before a bump) is refilled by ensure_fields. Not a field.
 FIELDS_VERSION_ROW = "om_fv"
@@ -1227,6 +1262,12 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
         part = {id(m): (hist.part(m["_g"], team, s, w) if PART_POS and hasattr(hist, "part") else 1.0) for m in mates}
         car_den_p = sum(m["_f"]["_car"] * _p_roles(m) * part[id(m)] for m in rb)
         tgt_den_p = sum(m["_f"]["_tgt"] * _p_roles(m) * part[id(m)] for m in mates)
+        # DERIVED_R4: a position with its own PART_N reads every teammate over that window (off: none, as above)
+        part_n = {}
+        for n in sorted({r4("PART_N", p) for p in PART_POS} - {PART_N}) if hasattr(hist, "part") else ():
+            pt = {id(m): hist.part(m["_g"], team, s, w, n) for m in mates}
+            part_n[n] = (pt, sum(m["_f"]["_car"] * _p_roles(m) * pt[id(m)] for m in rb),
+                         sum(m["_f"]["_tgt"] * _p_roles(m) * pt[id(m)] for m in mates))
         best_c = max((m["_f"]["_car"] for m in rb if _p_roles(m) >= AV.OUT_NOW_P), default=0.0)
         best_t = defaultdict(float)
         for m in mates:
@@ -1238,8 +1279,9 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
             # himself counted fully (the value is "if he plays").
             pp = _p_roles(m)
             if m["pos"] in PART_POS:
-                cden = car_den_p - f["_car"] * pp * part[id(m)] + f["_car"]
-                tden = tgt_den_p - f["_tgt"] * pp * part[id(m)] + f["_tgt"]
+                pt, cdp, tdp = part_n.get(r4("PART_N", m["pos"]), (part, car_den_p, tgt_den_p))
+                cden = cdp - f["_car"] * pp * pt[id(m)] + f["_car"]
+                tden = tdp - f["_tgt"] * pp * pt[id(m)] + f["_tgt"]
             else:
                 cden = car_den - f["_car"] * pp + f["_car"]
                 tden = tgt_den - f["_tgt"] * pp + f["_tgt"]
@@ -1258,10 +1300,11 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
             # share in the games he played WITHOUT them, shrunk toward the pro-rata share
             # above by COND_K games (reports/own_model_study.json: a WR1 out moves +28% of
             # targets to the WR2 and +15% to the TE1, but slightly fewer to the RB1).
+            core_x, COND_K = r4("COND_CORE", m["pos"]), r4("COND_K", m["pos"])   # this row's (today's unless DERIVED_R4)
             out_now = {o["_g"] for o in mates if o is not m and o["_g"] and _p_roles(o) < AV.OUT_NOW_P
-                       and (o["_f"]["_tgt"] >= COND_CORE_TGT * tv["tgt"]
-                            or (o["pos"] == "RB" and o["_f"]["_car"] >= COND_CORE_CAR * tv["rb_car"]))}
-            cu = hist.cond_usage(m["_g"], team, s, w, out_now) if (out_now and m["_g"]) else {"n": 0}
+                       and (o["_f"]["_tgt"] >= COND_CORE_TGT * core_x * tv["tgt"]
+                            or (o["pos"] == "RB" and o["_f"]["_car"] >= COND_CORE_CAR * core_x * tv["rb_car"]))}
+            cu = hist.cond_usage(m["_g"], team, s, w, out_now, pos=m["pos"]) if (out_now and m["_g"]) else {"n": 0}
             n = cu["n"]
             tsh_c, csh_c = tsh, csh
             if n > 0 and cu["team_tgt"] > 0:
@@ -1612,7 +1655,7 @@ class KickIndex:
         prev = [x for x in self.team.get(team, []) if x[0][0] == s - 1][::-1]
         n = [0.0, 0.0, 0.0]
         for (ys, _), v in games[:K_TEAM_GAMES] + prev[:max(0, K_TEAM_GAMES - len(games))]:
-            wt = 1.0 if ys == s else PREV_W
+            wt = 1.0 if ys == s else r4("PREV_W", "K")
             for i in range(3):
                 n[i] += wt * v[i]
         tot = sum(n)
