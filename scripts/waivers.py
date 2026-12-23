@@ -1513,7 +1513,7 @@ FLOOR_LOG_TOP = 5     # derivation logging: the best free agents kept per positi
 
 def floor_table(targets, floors: dict, wk: int) -> dict:
     """The drop floor's log (waivers "derive_floor", the wide ledger's "floor"; reports/redo_r6_sweep.md section 9):
-    per position the rank in use (k), this and next week's floor (fl) and the FLOOR_LOG_TOP best free agents by next
+    per position the rank in use (k), this and next week's floor (fl: [[week, floor]]) and the FLOOR_LOG_TOP best free agents by next
     week's value, [id, this week, next week], so the best one still free a week on can be checked against it.
     targets: build()'s tuples (id, Sleeper row, profile, ros, ..., rostered at [6])."""
     out = {}
@@ -1522,11 +1522,11 @@ def floor_table(targets, floors: dict, wk: int) -> dict:
                        for t in targets if t[2]["pos"] == pos and not t[6]), key=lambda x: (-x[0], x[1]))
         if not pool and not floors.get(pos):
             continue
-        out[pos] = {"k": repl_rank(pos), "fl": {str(w): round(v, 2) for w, v in (floors.get(pos) or {}).items() if w <= wk + 1},
+        out[pos] = {"k": repl_rank(pos), "fl": [[w, round(v, 2)] for w, v in wk_items(floors.get(pos)) if w <= wk + 1],
                     "top": [[pid, None if a is None else round(a, 2), round(b, 2)] for b, pid, a in pool[:FLOOR_LOG_TOP]]}
     for pos in ("K", "DEF"):        # their floors only (their free agents are kdef_pool's, not targets)
         if floors.get(pos):
-            out[pos] = {"k": repl_rank(pos), "fl": {str(w): round(v, 2) for w, v in floors[pos].items() if w <= wk + 1}}
+            out[pos] = {"k": repl_rank(pos), "fl": [[w, round(v, 2)] for w, v in wk_items(floors[pos]) if w <= wk + 1]}
     return out
 
 

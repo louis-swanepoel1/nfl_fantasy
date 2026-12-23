@@ -674,7 +674,7 @@ def r2_board(rid=1):
     b["league"] = {"roster_positions": ["QB", "RB", "WR", "TE", "FLEX", "BN", "BN"]}
     b["waivers"]["drop_candidates"] = [{"player_id": "o1", "pos": "WR"}, {"player_id": "t1", "pos": "QB"}]
     b["waivers"]["plan"] = {"steps": [{"kind": "claim", "add": {"id": "f1"}, "drop": {"id": "o2"}, "bid": 2}]}
-    b["waivers"]["derive_floor"] = {"WR": {"k": 4, "fl": {"15": 6.0, "16": 5.5}, "top": [["f1", 7.0, 6.9]]}}
+    b["waivers"]["derive_floor"] = {"WR": {"k": 4, "fl": [[15, 6.0], [16, 5.5]], "top": [["f1", 7.0, 6.9]]}}
     b["waivers"]["good_stashes"] = [{"id": "f2", "behind_id": "o2", "team": "CHI", "pos": "RB", "name": "Player f2"}]
     b["late_swap"] = [{"kind": "late_swap", "player_id": "o1", "no_cover": "no bench player fits his slot"},
                       {"kind": "auto_sub", "player_id": "o2"}]
@@ -783,7 +783,7 @@ class DeriveRound2(unittest.TestCase):
             b["derive_log"] = {"reshapes": [[[[f"b{i}"], [f"s{i}"], -1.23, int(i == 0)] for i in range(9)]] * 3}
             b["late_swap"] = [{"player_id": f"s{i}", "no_cover": "x"} for i in range(3)]
             b["waivers"]["drop_candidates"] = [{"player_id": f"d{rid}_{i}"} for i in range(5)]
-            b["waivers"]["derive_floor"] = {p: {"k": 4, "fl": {"2": 6.12, "3": 5.55},
+            b["waivers"]["derive_floor"] = {p: {"k": 4, "fl": [[2, 6.12], [3, 5.55]],
                                                 "top": [[f"{p}{i}", 7.12, 6.95] for i in range(5)]}
                                             for p in ("QB", "RB", "WR", "TE", "K", "DEF")}
             if w is None:
@@ -836,10 +836,10 @@ class FloorLog(unittest.TestCase):
         floors = {"WR": {15: 2.0, 16: 1.3, 17: 1.0}, "QB": {15: 15.0}, "K": {15: 6.0}}
         out = W.floor_table(targets, floors, 15)
         self.assertEqual(out["WR"]["k"], W.repl_rank("WR"))
-        self.assertEqual(out["WR"]["fl"], {"15": 2.0, "16": 1.3})                  # Week 17 left out
+        self.assertEqual(out["WR"]["fl"], [[15, 2.0], [16, 1.3]])                  # Week 17 left out
         self.assertEqual([x[0] for x in out["WR"]["top"]], ["a", "b", "w5", "w4", "w3"])   # rostered c left out
         self.assertEqual(out["WR"]["top"][0], ["a", 5.0, 9.0])
         self.assertEqual(len(out["WR"]["top"]), W.FLOOR_LOG_TOP)
         self.assertEqual(out["QB"]["top"], [["q", 15.0, 14.0]])
-        self.assertEqual(out["K"], {"k": W.repl_rank("K"), "fl": {"15": 6.0}})      # K/DEF: the floor only
+        self.assertEqual(out["K"], {"k": W.repl_rank("K"), "fl": [[15, 6.0]]})      # K/DEF: the floor only
         self.assertNotIn("DEF", out)
