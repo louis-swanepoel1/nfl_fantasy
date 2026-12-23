@@ -332,8 +332,8 @@ def entry(W, Xs, tops, cl, season):
         j = GRID.index(q)
         fall = float(np.mean(np.log((B[:, j] + 1.0) / (B[:, ti] + 1.0))))
         res["implied"][str(q)] = {"fall_in_our_level": round(fall, 2),
-                                  "extra_entry": round(-beta[1] * share * fall, 4),
-                                  "extra_entry_2se": round(-(beta[1] - 2 * se[1]) * share * fall, 4)}
+                                  "extra_entry": round(beta[1] * share * fall, 4),
+                                  "extra_entry_2se": round((beta[1] - 2 * se[1]) * share * fall, 4)}
     def mix(pi):
         return np.where(unc[:, None], (1 - pi) * A + pi * Ph, A)
     res["by_pi"] = []
@@ -343,8 +343,8 @@ def entry(W, Xs, tops, cl, season):
         r = D.readings(Mx, cl, season, GRID, TODAY)
         k26 = season == 2026
         row = {"pi": pi, "best": GRID[int(np.argmax(tot))], "centre": r["plateau_centre"], "plateau": r["plateau"], "proposed": r["proposed"],
-               "regret": {str(q): round(float(tot.max() - tot[GRID.index(q)]), 1) for q in (0.1, 0.25, 0.4, 0.5, 0.75)}}
-        for q in (0.1, 0.25, 0.4):
+               "regret": {str(q): round(float(tot.max() - tot[GRID.index(q)]), 1) for q in (0.1, 0.25, 0.35, 0.4, 0.5, 0.75)}}
+        for q in (0.1, 0.25, 0.35, 0.4):
             d = Mx[:, GRID.index(q)] - Mx[:, ti]
             row["z_%s_v_today" % q] = [round(D.tot_se(d, cl)[2], 2), round(D.tot_se(d[k26], cl[k26])[2], 2)]
         res["by_pi"].append(row)
@@ -405,7 +405,7 @@ def main(pad: Path):
     single = {}
     for m, X in Xs.items():
         single[m] = {}
-        for q in (0.05, 0.1, 0.15, 0.25, 0.4, 0.45, 0.5, 0.6):
+        for q in (0.05, 0.1, 0.15, 0.25, 0.35, 0.4, 0.45, 0.5, 0.6):
             j = GRID.index(q)
             d = X["pts"][:, j] - X["pts"][:, ti]
             t, se, z = D.tot_se(d, cl)

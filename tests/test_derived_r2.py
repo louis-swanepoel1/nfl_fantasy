@@ -28,7 +28,8 @@ class OffByDefault(unittest.TestCase):
 
     def test_values_are_the_derived_ones(self):
         self.assertEqual(W.DERIVED_R2_VALUES, {"STREAM_GAIN": 1.875, "FA_EDGE": "landing", "KDEF_KEEP": 0.0, "SWAP_CLOSE": 0.9})
-        self.assertEqual(bv.DERIVED_R2_VALUES, {"LADDER_Q": 0.10, "NO_RUSH": 1.0, "GO_BID_Q": 0.80})
+        self.assertEqual(bv.DERIVED_R2_VALUES, {"LADDER_Q": 0.10, "LADDER_Q_HEDGE": 0.35, "NO_RUSH": 1.0, "GO_BID_Q": 0.80})
+        self.assertEqual(bv.BY_NAME_ONLY, ("LADDER_Q_HEDGE",))
 
     def test_off_reads_todays(self):
         self.assertEqual(W.stream_gain(), W.STREAM_GAIN)
@@ -101,6 +102,29 @@ class On(unittest.TestCase):
             self.assertIn("pq", mk)
             self.assertLessEqual(mk["pq"], mk["p25"])
             self.assertEqual(W.market_of({"likely": 5, "range": [2, 9], "p90": 14, "pq": 1})["pq"], 1)
+
+    def test_hedge_is_on_by_name_only(self):
+        # rivals reacting (reports/ladder_react.md): the derived rung stays 0.10; 0.35 hedges rivals entering
+        self.assertEqual(bv.ladder_q(), 0.75)
+        with mock.patch.object(bv, "DERIVED_R2", True):
+            self.assertEqual(bv.ladder()["q"], 0.10)                     # True never turns the hedge on
+            self.assertEqual(bv.derived_r2("LADDER_Q_HEDGE", None), None)
+        with mock.patch.object(bv, "DERIVED_R2", {"LADDER_Q_HEDGE"}):
+            self.assertEqual(bv.ladder()["q"], 0.35)
+            self.assertEqual(bv.ladder()["no_rush"], 1.1)
+            self.assertEqual(go_for_it.bid_q(), 0.75)
+            sug, _, why = bv.suggest_bid(40, MARKET | {"pq": 4}, 100, "starter now")
+            self.assertEqual(sug, 5)                                     # the 35th percentile's mark + 1
+            self.assertIn("over 35% of similar wins", why)
+            self.assertEqual(bv.suggest_bid(40, MARKET | {"pq": 4}, 100, "starter now", need=True)[0], 5)
+            self.assertEqual(bv.suggest_bid(40, MARKET, 100, "starter soon")[0], 8)
+            rows = [{"pos": "RB", "season": 2026, "leg": w, "value": 10.0, "frac": 0.01 * w} for w in range(1, 9)]
+            mk = bv.market_before(rows, 2026, 10, "RB", 10.0, 100.0)
+            self.assertTrue(mk["p25"] <= mk["pq"] <= mk["likely"])
+        with mock.patch.object(bv, "DERIVED_R2", {"LADDER_Q", "LADDER_Q_HEDGE"}):
+            self.assertEqual(bv.ladder()["q"], 0.35)                     # both named: the hedge
+        with mock.patch.object(bv, "DERIVED_R2", {"LADDER_Q"}):
+            self.assertEqual(bv.ladder()["q"], 0.10)
 
     def test_no_rush_is_the_floor(self):
         with mock.patch.object(bv, "DERIVED_R2", {"NO_RUSH"}):
