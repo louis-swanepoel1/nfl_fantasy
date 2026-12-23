@@ -391,10 +391,10 @@ def write_signals(path: Path, board: dict, signals: dict | None) -> None:
     dated copy (caller_changes.record) (not committed; the ledger step reads it)."""
     s = signals or {}
     if not (s.get("ecr") or s.get("trending") or s.get("news") or s.get("news_text") or s.get("callers")
-            or s.get("wx")):
+            or s.get("wx") or s.get("lines")):
         return
     keep = ("experts_date", "experts_fetched_at", "ecr", "trending", "trending_fetched_at", "news", "news_fetched_at",
-            "news_text", "callers", "wx")
+            "news_text", "callers", "wx", "lines", "lines_at")
     path.write_text(json.dumps({"season": board.get("season"), "week": board.get("week"),
                                 **{k: s.get(k) for k in keep}}, separators=(",", ":")))
 
@@ -465,6 +465,12 @@ def main() -> None:
     if getattr(inputs, "signals", None) is not None:
         # after the rows are made (features.game_weather logs each forecast it serves): the week's forecasts
         wx_signals(inputs.schedule, inputs.season, board.get("week"), inputs.signals)
+        try:   # the book's look-ahead lines this build read (ledger_wide.lookahead_lines; ledger signals "lines")
+            inputs.signals["lines"] = LW.lookahead_lines(ctx.cur.games, board.get("week"),
+                                                          inputs.now or datetime.now(timezone.utc))
+            inputs.signals["lines_at"] = board.get("generated_at")
+        except Exception as e:  # noqa: BLE001
+            print(f"look-ahead lines not logged: {type(e).__name__}: {e}")
     write_signals(out.parent / "signals.json", board, getattr(inputs, "signals", None))   # for the ledger
     # The wide ledger's rows (scripts/ledger_wide.py): every rostered player and the owner's board's free
     # agents, from the values the owner's board just used; written now, so the ledger has them even if the

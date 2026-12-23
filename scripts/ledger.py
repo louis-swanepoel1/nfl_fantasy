@@ -152,6 +152,9 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dic
             if e and row and not e.get("frozen") and e.get("sleeper_pts") is None and row.get("sleeper_pts") is not None \
                     and e.get("published_at") == wide.get("generated_at"):
                 e["sleeper_pts"], e["sleeper_src"] = row["sleeper_pts"], row.get("sleeper_src", "served")
+            if e and row and row.get("ros_wk") and not e.get("frozen") and e.get("published_at") == wide.get("generated_at"):
+                e["ros_wk"] = row["ros_wk"]          # a K/DEF's priced weeks (ledger_wide "derive")
+        update_derive(rec, wide)
     _freeze_league(rec, now)
     first_lock = _ts(board.get("first_lock_utc"))
     locked = bool(first_lock and first_lock <= now)
@@ -220,6 +223,31 @@ def update_league(rec: dict, wide: dict, owner_ids: set, now: datetime) -> None:
                          suggested_at=prev.get("suggested_at") or prev.get("published_at"))
         _keep_first(entry, prev)
         book[pid] = entry
+
+
+def _put_change(seen: list, at, val) -> None:
+    """Append [at, val] when val differs from the last one kept (a rewrite of the same build replaces it)."""
+    if seen and seen[-1][0] == at:
+        seen[-1][1] = val
+    elif not seen or seen[-1][1] != val:
+        seen.append([at, val])
+        del seen[:-MAX_BUILDS]
+
+
+def update_derive(rec: dict, wide: dict) -> None:
+    """The wide doc's derivation tables (ledger_wide "derive"; reports/derivation_protocol.md section 6) under
+    "derive": {"faab": [[build, {roster id: FAAB left}], ...], "teams": {roster id: [[build, board tables], ...]}},
+    a copy kept only when it differs from the last one kept. Ledger only; never published."""
+    d = wide.get("derive") or {}
+    if not d:
+        return
+    at = wide.get("generated_at")
+    book = rec.setdefault("derive", {})
+    if d.get("faab"):
+        _put_change(book.setdefault("faab", []), at, d["faab"])
+    for rid, tab in sorted((d.get("teams") or {}).items()):
+        if tab:
+            _put_change(book.setdefault("teams", {}).setdefault(str(rid), []), at, tab)
 
 
 def _freeze_league(rec: dict, now: datetime) -> None:
@@ -317,6 +345,17 @@ def update_signals(sig: dict, ledger_dir: Path, now: datetime | None = None) -> 
             book.append({"first_seen": stamp, "fetched_at": at, "last_fetched_at": at,
                          "source_updated_at": cl.get("source_updated_at"), "season": cl.get("season"),
                          "cols": cl.get("cols"), "rows": cl["rows"]})
+    ln = sig.get("lines")
+    if ln:
+        # The book's look-ahead line for every game still to come, as each build read it (ledger_wide.lookahead_lines;
+        # reports/redo_r2_bars_rungs.md section 2: one season of it replaces the rated line for PIVOT_GAIN).
+        # {"week|home team": [[build, home spread, total], ...]}, a line kept when it moves.
+        at = sig.get("lines_at") or stamp
+        book = rec.setdefault("lines", {})
+        for key, v in sorted(ln.items()):
+            seen = book.setdefault(key, [])
+            if not seen or seen[-1][1:] != list(v):
+                seen.append([at] + list(v))
     wx = sig.get("wx")
     if wx and (wx.get("games") or wx.get("missing")):
         # The kickoff-hour forecast each build served, per game (game_wx.served_forecasts; owner, 19 Dec 2026, the
