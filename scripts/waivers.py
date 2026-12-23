@@ -2374,6 +2374,7 @@ def stash_next(rows: list[dict], wk: int, wts: dict, mine: list[dict], val: dict
                    "bye_cover": bool(cov is not None and w in byes),
                    "bid": None if (r.get("availability") or {}).get("status") == "free_agent"
                    else int(bid.get("suggested") or 0),
+                   "kickoff_utc": (r.get("availability") or {}).get("kickoff_utc"),   # "Free" ends at his kickoff
                    "class": imp.get("class"),
                    "drop": {"id": r["drop"]["player_id"], "name": r["drop"]["name"]},
                    "worth_claim": worth_adding(r, imp)}
@@ -2450,8 +2451,9 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
         dollars_of = lambda r: (r.get("importance") or {}).get("value_dollars") or 0.0  # noqa: E731
         starts_now = top is not None and any(x.get("starts") and x["week"] == wk_
                                              for x in (top.get("importance") or {}).get("weeks") or [])
-        if top is not None and top["player_id"] == q0["id"]:
-            stash_q = q0
+        same = next((q for q, _ in cands if top is not None and top["player_id"] == q["id"]), None)
+        if same is not None:      # the plan's own claim is a stash row: it says so (one wording, block and plan)
+            stash_q = same
         elif top is None or (not starts_now and dollars_of(r0) > dollars_of(top)):
             top, stash_q = r0, q0
 

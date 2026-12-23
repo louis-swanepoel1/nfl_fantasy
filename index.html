@@ -2505,7 +2505,7 @@ function stashNextCard(w) {
   note("Stash for next week", "A free agent who won't start for you this week but would next week by 3+ points, or in two weeks by 6+, almost always to cover a bye. Under those bars he is an ordinary add. Stashed rows like these started 84–96% of the time when the week came.");
   const row = r => `<details class="gbrow" data-stash="${esc(r.id)}"><summary><span><span class="n">${esc(r.name)}</span> <span class="meta">${esc(r.pos)} ${esc(r.team || "")}</span>
       <span class="gbwhy">Week ${esc(r.week)}: ${esc(r.reason)}, ${r.gain > 0 ? "+" : ""}${n1(r.gain)}</span></span>
-      <span class="gbid">${r.bid == null ? "Free" : money(r.bid)}</span></summary>
+      <span class="gbid">${r.bid == null ? (koGone(r.kickoff_utc) ? "Next run" : "Free") : money(r.bid)}</span></summary>
       <div class="gbody"><p>Drop ${esc((r.drop || {}).name || "–")}.</p></div></details>`;
   return `<section class="card" id="stashnext"><div class="ch"><h2>Stash for next week</h2></div><div class="goforit">${R.map(row).join("")}</div></section>`;
 }

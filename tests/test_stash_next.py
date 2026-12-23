@@ -147,6 +147,23 @@ class StashPlan(unittest.TestCase):
             self.assertLessEqual(len(it["text"]) + len(it.get("why") or ""), 140 + 140)
             self.assertNotIn("slot", (it["text"] + (it.get("why") or "")).lower())
 
+    def test_free_add_goes_stale_at_his_kickoff(self):
+        # Game day, after the run: a free add until his kickoff, then a claim at the next run (review).
+        r = row("a", weeks={15: (True, 4.0, [])}, status="free_agent")
+        r["availability"]["kickoff_utc"] = "2026-12-15T18:00:00Z"
+        q = stash([r])
+        self.assertEqual(q[0]["kickoff_utc"], "2026-12-15T18:00:00Z")
+        p = self.plan([], q, {"a": r})
+        self.assertEqual(p["steps"][0]["kind"], "now")
+        b = {"week": WK, "waivers": {"plan": p}, "generated_at": "2026-12-15T10:00:00+00:00"}
+        it = suggestions.waivers_plan(b)[0]
+        self.assertEqual((it["why"], it.get("kickoff_utc")), ("Free add now, drop Dropper.", "2026-12-15T18:00:00Z"))
+        self.assertEqual(it["after_kickoff"]["why"], "Claim at the next run, drop Dropper.")
+        b["generated_at"] = "2026-12-15T19:00:00+00:00"     # built after his kickoff
+        it = suggestions.waivers_plan(b)[0]
+        self.assertEqual(it["why"], "Claim at the next run, drop Dropper.")
+        self.assertIsNone(it.get("kickoff_utc"))
+
     def test_a_this_week_starter_keeps_the_step(self):
         top = row("now", pos="WR", now=True, weeks={15: (True, 1.0, [])}, value=2.0, gain_wk=1.0)
         top["importance"]["pts_over_lineup"] = 2.0
