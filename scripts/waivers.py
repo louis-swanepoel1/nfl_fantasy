@@ -1064,8 +1064,9 @@ PLAYS_P = AV.SUB_SOUND_P  # our model says he plays at this chance or more: the 
 
 
 def plays_p() -> float:
-    """PLAYS_P, or the derived cut when derived_r6 switches SUB_SOUND_P on (one cut for the sub, the line and the
-    drop cost: reports/availability_cuts.md found no cell that wants its own)."""
+    """PLAYS_P for this week's chance of playing (the Questionable line's best-add bar), or the derived cut when
+    derived_r6 switches SUB_SOUND_P on (listed and unlisted rows want no separate value: reports/availability_cuts.md).
+    DropCost's later weeks (later_if_plays) read the return curve's chance, whose own derived cut is 0.5: PLAYS_P."""
     return PLAYS_P if PLAYS_P != AV.SUB_SOUND_P else AV.sub_sound_p()
 
 
@@ -1283,7 +1284,7 @@ def later_if_plays(v: float, pb: float) -> float:
     """A later week the absence rule priced at v = his number x pb (the chance he is back by then), as
     DropCost's lineup reads it (owner, 11 Dec 2026: "Our model should be able to judge whether or not
     a player will play"; review S2): his if-plays number at PLAYS_P or more, else a hole (0)."""
-    return v / pb if pb >= plays_p() else 0.0
+    return v / pb if pb >= PLAYS_P else 0.0   # pb is the return curve's chance: derived 0.5 on its own rows, so not plays_p()
 
 
 def playoff_goal_weeks(p_po) -> bool:

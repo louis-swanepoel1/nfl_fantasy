@@ -18,8 +18,9 @@ matter: an unlisted player with a full final practice is served 92% and plays 98
                      95% an unlisted player sits less often than a player with no line at all.
     SLIGHT_MISS      status: an unlisted in-doubt starter under this served miss chance keeps only the star (today
                      0.10). Derived 0.55: under it he sits less often than the mildest listed starter.
-    SUB_SOUND_P      status (and waivers.PLAYS_P): "our model says he plays" (today 0.5). Derived 0.60, the plateau
-                     centre; the same rule as 0.5 on all but one row of six seasons (nobody is served 45-62%).
+    SUB_SOUND_P      status.sub_sound and waivers.plays_p (the Questionable line): "our model says he plays this
+                     week" (today 0.5). Derived 0.60, the plateau centre; the same rule as 0.5 on all but one row
+                     of six seasons (nobody is served 45-62%). DropCost's later weeks read the return curve: 0.5.
 """
 from __future__ import annotations
 

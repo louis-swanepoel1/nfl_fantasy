@@ -71,14 +71,15 @@ class Derived(unittest.TestCase):
             self.assertFalse(AV.slight_doubt(None, 0.87))
             self.assertTrue(AV.in_doubt(None, 0.40) and not AV.slight_doubt(None, 0.40))
 
-    def test_plays_cut_moves_the_sub_the_line_and_the_drop_cost_together(self):
+    def test_plays_cut_moves_the_sub_and_the_line_not_the_return_curve(self):
         with on("SUB_SOUND_P"):
             self.assertFalse(AV.sub_sound(None, 0.55))
             self.assertTrue(AV.sub_sound(None, 0.60))
             self.assertTrue(AV.sub_sound(None, None))
             self.assertEqual(W.plays_p(), 0.60)
-            self.assertEqual(W.later_if_plays(6.0, 0.55), 0.0)
-            self.assertEqual(W.later_if_plays(6.0, 0.65), 6.0 / 0.65)
+            # a later week's chance is the return curve's (calibrated; its own derived cut is 0.5)
+            self.assertEqual(W.later_if_plays(6.0, 0.55), 6.0 / 0.55)
+            self.assertEqual(W.later_if_plays(6.0, 0.45), 0.0)
 
     def test_all_on(self):
         with on("ALL"):
