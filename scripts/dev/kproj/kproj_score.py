@@ -226,7 +226,7 @@ def score(scratch: Path, s8: Path):
         se_vs = np.std(mb - mb[kb][None, :], axis=1)
         plateau = [combos[ks[i]] for i in range(len(ks)) if mean[i] - mean[kb] <= se_vs[i] + 1e-12]
         return {"optimum": combos[ks[kb]], "boot": {nm: [float(np.percentile(pc[:, j], q)) for q in (2.5, 16, 50, 84, 97.5)] for j, nm in enumerate("bds")},
-                "plateau_n": len(plateau), "grid_n": len(ks),
+                "plateau_n": len(plateau), "grid_n": len(ks), "plateau_b_range": [min(c[0] for c in plateau), max(c[0] for c in plateau)],
                 "plateau_centre": [float(np.median([c[j] for c in plateau])) for j in range(3)], "_picks": pc, "_kb": int(ks[kb])}
 
     def nested(ks, obj="brier"):
@@ -247,7 +247,7 @@ def score(scratch: Path, s8: Path):
         rd = readings(ks, ones)
         np_ = nested(ks)
         NP[name] = np_
-        o = {"pooled_optimum": rd["optimum"], "boot": rd["boot"], "plateau_n": rd["plateau_n"], "grid_n": rd["grid_n"], "plateau_centre": rd["plateau_centre"],
+        o = {"pooled_optimum": rd["optimum"], "boot": rd["boot"], "plateau_n": rd["plateau_n"], "grid_n": rd["grid_n"], "plateau_b_range": rd["plateau_b_range"], "plateau_centre": rd["plateau_centre"],
              "nested_picks": {str(s): combos[k] for s, k in np_.items()},
              "optimum_by_objective": {ob: readings(ks, ones, ob)["optimum"] for ob in ("mae", "se", "optse")},
              "in_sample_at_optimum": {ob: stat(Ls[ob][rd["_kb"]], Ls[ob][k0], ones) for ob in Ls},
@@ -464,6 +464,19 @@ def score(scratch: Path, s8: Path):
         pl_, pg_ = (A["proj"][l_rows], a["proj"]) if name == "today_projection" else (proj_nested(name, l_rows), proj_nested(name, ri))
         out["cut"][name] = {"sd_proj": cut_block(pl_, pg_, 0.0), "spread_on": cut_block(pl_, pg_, SPREAD_C)}
 
+    # this season's bench rows (no outcome yet): possible keepers today and with the derived correction
+    now = defaultdict(lambda: [0, 0, 0, 0])
+    P26 = {(r["W"], r["pid"]): r for r in P["rows"] if r["s"] == 2026}
+    for r in LR:
+        x = P26.get((r["W"], r["pid"]))
+        if not (r["keepable"] and r["s"] == 2026 and x):
+            continue
+        rp_ = P["repl_pred"][2026][x["pos"]]
+        pj = x["proj"] if x["proj"] >= rp_ else min(x["proj"] + combos[NP["level_rest"][2026]][0], rp_)
+        p_a, p_b = K.p_worth(x["proj"] - rp_ - pv_of[r["round"]], x["sd"]), K.p_worth(pj - rp_ - pv_of[r["round"]], x["sd"])
+        n_ = now[r["W"]]
+        n_[0] += 1; n_[1] += p_a >= 0.25; n_[2] += p_b >= 0.25; n_[3] += p_b >= 0.30
+    out["rows_2026"] = {str(W): dict(zip(("bench_rows", "possible_today", "corrected_cut_0.25", "corrected_cut_0.30"), map(int, v))) for W, v in sorted(now.items())}
     (scratch / "kproj.json").write_text(json.dumps(out, indent=1, default=float))
     reg = protocol.Registry(REG)
     for name in fam:

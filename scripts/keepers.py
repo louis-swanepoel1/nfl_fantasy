@@ -764,7 +764,7 @@ SEASON_TEAM_GAMES = 16      # team games with published stats once Week 17 is in
 # interaction test puts it in players projected under replacement (+9.4, SE 2.3; level optimum 12.5) and not in
 # projected starters (-3.3, SE 5.7; optimum 0, 2.5 SE from the pooled level). So the level is added only under
 # replacement and capped there (nobody passes a projected starter): 12.5 is the pooled optimum on the Brier of
-# "worth keeping" and the pick of 2022-25 (68% 10-17.5; plateau 6.25-21). Held out against today: Brier z 2.7
+# "worth keeping" and the pick of 2022-25 (68% 10-17.5, 95% 7.5-22.5). Held out against today: Brier z 2.7
 # (2025 origin 1.7, rows at 10-50% 2.2), points MAE z 0.7, the option's error z 2.5, best two +0.8 a team-season
 # (z 1.2). The hold rule on bench rows loses at POSSIBLE_P 0.25 on the corrected chance (z -1.8), so this waits
 # for the owner with the cut. QB/RB/WR/TE only.
