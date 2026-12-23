@@ -1,8 +1,8 @@
 """The drop-cost floor's season replay (waivers.REPL_RANK 4 -> 1; owner, 23 Dec 2026: "Replay first, then on"):
 what is registered before any score. Research only (numpy; never imported at runtime).
 
-    python scripts/dev/replrep/register.py                                   # before any score
-    python scripts/dev/replrep/score.py --cache <.cache> --pad <scratchpad> --out <scratch> [--record]
+    python scripts/dev/replrep/reg.py                                   # before any score
+    python scripts/dev/replrep/replay.py --cache <.cache> --pad <scratchpad> --out <scratch> [--record]
 
 Reads (nothing refitted): the add bar's replay inputs (scripts/dev/addbar/score.py: Stage 6's frames, Stage 10's
 seats, the league's cached history) and Stage 5's K and DEF rows (<pad>/stage5/kdef_rows.json).
