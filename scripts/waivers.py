@@ -2307,6 +2307,96 @@ def weeks_in_lineup(imp: dict | None, first: int, last: int = LAST_REG_WEEK) -> 
     return [{"week": w, "in": ws.get(w, False)} for w in range(first, last + 1)]
 
 
+# Stand-out stash for next week (owner, 23 Dec 2026: "If no player on waivers would start this week for me, but
+# would next week, they can be a stash suggestion on waivers"; bars "Build with 3.0 / 6.0"). The bars are
+# reports/research_stash_next_week.md's: the best row a team-week paid from 3.0 points in next week (hit 82%,
+# +7.4 +- 1.3 net; under 3 it was level and half weren't in my lineup by the week) and from 6.0 two weeks out
+# (3 to 6 hit 36%, 6+ 89%). Under them he stays an ordinary row on rule 8's MIN_GAIN, never a stash.
+STASH_GAIN_1 = 3.0     # lineup points he adds in week + 1 (importance.weeks' gain, net of his drop)
+STASH_GAIN_2 = 6.0     # the same two weeks out
+STASH_MAX = 3          # rows shown, one per uncovered spot
+STASH_POS = ("RB", "WR", "TE")   # K/DEF stream week to week (kdef_block), so no stash there
+
+
+def stash_cover(pos: str, w: int, mine: list[dict], val: dict) -> dict | None:
+    """The starter of mine (this week's lineup) a stash fills in for in week w: no value that week on
+    DropCost's priced basis (a bye, a certain absence), at his position, else one whose lineup spot he
+    can take (a FLEX). Same position first, then most points this season (val), then id: stable."""
+    fits = []
+    for p in mine:
+        if not p.get("starter") or (val.get(p["id"]) or {}).get(w):
+            continue
+        same = p["pos"] == pos
+        if not same and pos not in LU.eligible(p.get("slot") or ""):
+            continue
+        fits.append((not same, -sum((val.get(p["id"]) or {}).values()), str(p["id"]), p))
+    return min(fits, key=lambda x: x[:3])[3] if fits else None
+
+
+def stash_next(rows: list[dict], wk: int, wts: dict, mine: list[dict], val: dict,
+               last: int = LAST_REG_WEEK) -> list[dict]:
+    """board.waivers.stash_next: free RB/WR/TE who don't start for me this week (importance.weeks: the
+    planner's start) but start in week + 1 by STASH_GAIN_1+ or week + 2 by STASH_GAIN_2+ (that week's
+    start_week_gain, net of the row's drop: rule 8's own test, never a second lineup method). A target week
+    must count (week weight above 0: a playoff bye, a place game or a finished season has none). The best
+    per uncovered spot (the starter he covers, else whom he replaces), at most STASH_MAX, most gain first.
+    The bid is the row's (bid_value's "starter soon" class); the drop the row's (best_drop: never a possible
+    keeper). rows: the waiver rows with importance, before plays_for_me's listing cut."""
+    best = {}
+    for r in rows:
+        imp = r.get("importance") or {}
+        if r.get("pos") not in STASH_POS or r.get("stash") or not imp.get("weeks") or not r.get("drop"):
+            continue
+        ws = {x["week"]: x for x in imp["weeks"]}
+        if (ws.get(wk) or {}).get("starts"):
+            continue    # he starts for me now: an ordinary add
+        for lead, bar in ((1, STASH_GAIN_1), (2, STASH_GAIN_2)):
+            w = wk + lead
+            x = ws.get(w) or {}
+            if w > last or float(wts.get(w, 0.0)) <= 0 or not x.get("starts") or (x.get("gain") or 0.0) < bar:
+                continue
+            cov = stash_cover(r["pos"], w, mine, val)
+            byes = (cov or {}).get("byes") or []
+            if cov is not None:
+                key = ("cover", w, str(cov["id"]))
+                reason = (f"covers {_last(cov['name'])}'s bye" if w in byes
+                          else f"fills in for {_last(cov['name'])}, out Week {w}")
+            else:
+                rep = [n for n in x.get("replaces") or [] if n and not n.startswith(("a waiver", "empty"))]
+                key = ("over", w, tuple(rep) or r["pos"])
+                reason = f"starts over {_last(rep[0])}" if rep else f"starts at {r['pos']}"
+            bid = r.get("bid") or {}
+            row = {"id": r["player_id"], "name": r["name"], "pos": r["pos"], "team": r.get("team"),
+                   "week": w, "gain": round(float(x["gain"]), 1), "reason": reason,
+                   "bye_cover": bool(cov is not None and w in byes),
+                   "bid": None if (r.get("availability") or {}).get("status") == "free_agent"
+                   else int(bid.get("suggested") or 0),
+                   "class": imp.get("class"),
+                   "drop": {"id": r["drop"]["player_id"], "name": r["drop"]["name"]},
+                   "worth_claim": worth_adding(r, imp)}
+            if key not in best or (row["gain"], -row["week"]) > (best[key]["gain"], -best[key]["week"]):
+                best[key] = row
+            break   # the nearer week decides
+    out = sorted(best.values(), key=lambda q: (-q["gain"], q["week"], str(q["id"])))
+    seen, keep = set(), []
+    for q in out:          # one row a player (two spots, one man)
+        if q["id"] not in seen:
+            seen.add(q["id"])
+            keep.append(q)
+    return keep[:STASH_MAX]
+
+
+def stash_text(q: dict) -> str:
+    """The row's one line: "Stash Tucker for Week 16: covers Olave's bye, +3.5. Bid $2." (<= 140 characters)."""
+    bid = "Free add." if q.get("bid") is None else f"Bid ${q['bid']}."
+    return f"Stash {_last(q['name'])} for Week {q['week']}: {q['reason']}, {q['gain']:+.1f}. {bid}"
+
+
+def _last(name: str | None) -> str:
+    import suggestions
+    return suggestions.last_name(name)
+
+
 def start_week_gain(dc: "DropCost", drop_id: str | None, add: tuple, first: int) -> dict[int, float]:
     """{week: lineup points a pickup adds that week, net of his drop}, the weeks after this one from
     `first`, any position (owner, 11 Dec 2026, "An add counts only if he plays for me"): DropCost's
@@ -2345,6 +2435,22 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
     my_left = out["faab_left"]
     steps, used = [], set()
     top = plan_top(skill_rows)
+    # A stand-out stash (stash_next) is the skill step when no add that starts for me this week is there,
+    # and it is worth more to my lineup than the best later-week add (owner, 23 Dec 2026). The bid rule
+    # still decides the claim (worth_claim: worth_adding); the plan and the stash block never disagree.
+    stash_q, wk_ = None, out.get("_week")
+    full = out.get("_stash_rows") or {}
+    cands = [(q, full.get(q["id"])) for q in out.get("stash_next") or [] if q.get("worth_claim")]
+    cands = [(q, r) for q, r in cands if r is not None and r.get("importance")]
+    if cands:
+        q0, r0 = cands[0]
+        dollars_of = lambda r: (r.get("importance") or {}).get("value_dollars") or 0.0  # noqa: E731
+        starts_now = top is not None and any(x.get("starts") and x["week"] == wk_
+                                             for x in (top.get("importance") or {}).get("weeks") or [])
+        if top is not None and top["player_id"] == q0["id"]:
+            stash_q = q0
+        elif top is None or (not starts_now and dollars_of(r0) > dollars_of(top)):
+            top, stash_q = r0, q0
 
     def skill_step() -> dict:
         b = top["bid"]["suggested"] if top["availability"]["status"] != "free_agent" else None
@@ -2367,6 +2473,8 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
     if top:
         steps.append(skill_step())
         used.add(top["drop"]["player_id"])
+        if stash_q is not None:
+            steps[-1]["stash"] = {"week": stash_q["week"], "reason": stash_q["reason"], "gain": stash_q["gain"]}
     skipped = []
     # The best row left unclaimed, in words and as numbers (suggestions.waivers_plan). A row with a
     # bigger rest-of-season gain than the claim is explained by what each is worth to the lineup,
@@ -2429,7 +2537,7 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
     # Each add's kickoff this week (availability.kickoff_utc), so the page can drop a this-week move
     # once his game has started (index.html planCard; suggestions.waiver_item).
     ko_of = {str(r.get("player_id")): (r.get("availability") or {}).get("kickoff_utc")
-             for r in list(skill_rows) + [c for k in ("kicker", "defense") for lst in ("stream", "pivot")
+             for r in list(skill_rows) + list(full.values()) + [c for k in ("kicker", "defense") for lst in ("stream", "pivot")
                                           for c in (out.get(k) or {}).get(lst) or []]}
     for i, x in enumerate(steps, 1):
         x["order"] = i
@@ -3628,6 +3736,19 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             r["this_week_only"] = not stakes_mod().future_value(r, wk, dead_wks)   # stakes' one test (review N4)
     # A row (any position) is a target only when the weeks he'd play for me add MIN_GAIN+ lineup
     # points (plays_for_me): a player who'd only sit as injury depth is not listed.
+    # Stand-out stash (owner, 23 Dec 2026): read off every row's importance before the listing cut, so a
+    # one-week cover whose average falls under MIN_GAIN still shows. Display, and the plan's skill step
+    # only when no add beats it (build_plan). A failure costs only the block.
+    stash_rows, stash_full = [], {}
+    try:
+        mine_ = [{"id": p["id"], "name": p["name"], "pos": p["pos"], "slot": p.get("slot"),
+                  "byes": (p.get("ros") or {}).get("byes") or [], "starter": p["id"] in lineup_ids} for p in players]
+        stash_rows = stash_next([r for r in rows if r.get("importance")], wk, wts, mine_, dcost.val, last_week(inp))
+        stash_full = {q["id"]: next(r for r in rows if r["player_id"] == q["id"]) for q in stash_rows}
+        for q in stash_rows:
+            q["text"] = stash_text(q)
+    except Exception as e:  # noqa: BLE001
+        inp.warnings.append(f"Stash for next week unavailable ({type(e).__name__}: {e})")
     rows = [r for r in rows if plays_for_me(r)]
     rows.sort(key=rank)
     listed = {r["player_id"] for r in rows}
@@ -3802,6 +3923,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         "recent_drops": sorted(player_name(pid, sps.get(pid, {})) for pid in dropped),
         "held": held,
         "second_look": second,
+        "stash_next": stash_rows,
+        "_stash_rows": stash_full,
         "kicker": kdef_block("K"),
         "defense": kdef_block("DEF"),
         "bid_model": {"claims": bids.n, "seasons": sorted({r["season"] for r in bids.rows}),
@@ -3874,6 +3997,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     except Exception as e:  # noqa: BLE001  (the plan is a summary; the lists stand without it)
         out["plan"] = {"error": f"{type(e).__name__}: {e}", "steps": []}
     out.pop("_week", None)
+    out.pop("_stash_rows", None)
     try:   # Block moves (scripts/block_value.py; owner, 17 Dec 2026): never costs the plan
         out["blocks"] = block_claims(ctx, blk, rows[:TARGET_ROWS], out.get("plan") or {}, drops_any, dcost,
                                      owned, dropped, sps, my_left, wts, wk, float(settings.get("waiver_bid_min") or 0))
