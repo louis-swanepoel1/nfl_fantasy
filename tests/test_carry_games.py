@@ -1,5 +1,6 @@
 """Offline tests for the carryover's derived games handling (reports/research_carry_games.md,
-reports/derivation_protocol.md): keepers.DERIVED_CARRY. Off = today exactly. On, the board's own projection
+reports/derivation_protocol.md): keepers.DERIVED_CARRY, on since 23 Dec 2026 (owner: "Re-check cut, then on";
+reports/research_keeper_cut_recheck.md). Off = the form before, exactly. On, the board's own projection
 (player_value) reads games as a share of his team's games from data/keepers_carry_params.json, the early fit up to
 CARRY_EARLY_GAMES team games; K, DEF and a caller passing its own fit never move. No network, standard library only."""
 import json
@@ -27,8 +28,9 @@ def value(pos="WR", ppg=10.0, games=14):
 
 
 def on(team_games=None, derived=DERIVED):
-    """Context: the switch on, the derived params patched in, the build's team games set."""
-    stack = [mock.patch.object(K, "DERIVED_CARRY", True),
+    """Context: the switch on, the derived params patched in, the build's team games set. The projection
+    correction (DERIVED_KPROJ, tests/test_keeper_proj_bias.py) is held off so proj_pts is the carryover's own."""
+    stack = [mock.patch.object(K, "DERIVED_CARRY", True), mock.patch.object(K, "DERIVED_KPROJ", False),
              mock.patch.dict(K._CACHE, {K.CARRY_PARAMS_PATH: derived}),
              mock.patch.dict(K._PROSPECT, {"team_games": team_games or {}, "draft": {}})]
 
@@ -44,13 +46,31 @@ def on(team_games=None, derived=DERIVED):
 
 
 class CarryGames(unittest.TestCase):
-    def test_switch_is_off_and_the_pins(self):
-        self.assertIs(K.DERIVED_CARRY, False)
+    def test_switch_is_on_and_the_pins(self):
+        self.assertIs(K.DERIVED_CARRY, True)
+        self.assertEqual(K.POSSIBLE_P, 0.35)            # the cut the switch was re-checked at
         self.assertEqual(K.CARRY_MIN_GAMES, 4)
         self.assertEqual(K.CARRY_EARLY_GAMES, 8)
 
-    def test_off_is_today_exactly(self):
-        with mock.patch.dict(K._PROSPECT, {"team_games": {"BUF": 7}, "draft": {}}):
+    def test_shipped_switch_serves_the_shipped_params(self):
+        """No patch: the board's call reads data/keepers_carry_params.json, so turning the switch off fails here."""
+        shipped = json.loads(K.CARRY_PARAMS_PATH.read_text())
+        real = K.load_params()
+        with mock.patch.dict(K._PROSPECT, {"team_games": {"BUF": 14}, "draft": {}}):
+            self.assertEqual(K.carry_team_games(SP), 14)
+            m = shipped["carryover"]["WR"]
+            want = m["alpha"] + m["beta"] * 10.0 + m["delta_games"] * 7 / 14
+            got = K.project("WR", 10.0, 7, 27.0, real, team_games=14, served=True)
+            self.assertAlmostEqual(got[0], want)
+            self.assertEqual(got[1], m["sd"])
+            self.assertNotAlmostEqual(got[0], K.project("WR", 10.0, 7, 27.0, real)[0])
+            with mock.patch.object(K, "DERIVED_KPROJ", False):
+                row = K.player_value("p1", "WR", SP, {"ppg": 10.0, "games": 7}, 7, 2026, 12, real)
+            self.assertEqual(row["proj_pts"], round(max(want + m["gamma_age"] * (K.age_next(SP, 2027) - 27.0), 0.0), 1))
+
+    def test_off_is_the_form_before_exactly(self):
+        with mock.patch.object(K, "DERIVED_CARRY", False), mock.patch.object(K, "DERIVED_KPROJ", False), \
+                mock.patch.dict(K._PROSPECT, {"team_games": {"BUF": 7}, "draft": {}}):
             self.assertEqual(value(games=7)["proj_pts"], round(100.0 + 5.0 * 7 / 17, 1))
             self.assertEqual(K.project("WR", 10.0, 7, 27.0, PARAMS, team_games=7, served=True), (100.0 + 5.0 * 7 / 17, 50.0))
             self.assertIsNone(K.carry_team_games(SP))

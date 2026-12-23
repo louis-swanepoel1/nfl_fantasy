@@ -491,7 +491,10 @@ def carry_ppg(ppg: float, games: int) -> float:
 # 0.9, best two +2.0 a team-season (z 0.8); with DERIVED_KPROJ on, MAE z 2.1 / 1.5 / 3.0, best two +4.8 (z 2.0).
 # The floor stays CARRY_MIN_GAMES 4 (the walk-forward pick in every origin). QB/RB/WR/TE only; K and DEF, the
 # prospect model and callers that pass their own fit (keepers_fit, research) never read it.
-DERIVED_CARRY = False
+# ON (owner, 23 Dec 2026, option card: "Re-check cut, then on"; reports/research_keeper_cut_recheck.md): with the
+# spread, the projection correction and this on, POSSIBLE_P 0.35 passes every leg (bench rows +0.7 a team-season
+# against the reference rule, z 0.5; 2025 origin z 1.0; changed rows z 0.5; Brier z 1.6). Was off.
+DERIVED_CARRY = True
 CARRY_PARAMS_PATH = ROOT / "data" / "keepers_carry_params.json"
 CARRY_EARLY_GAMES = 8       # team games up to which the early fit serves (decisions replayed at 4 and 7 v 10, 13, all)
 
@@ -779,6 +782,8 @@ def expected_par(mu: float, sd: float) -> float:
 # 0.35 (owner, 23 Dec 2026, option card: "On, cut 35%"; reports/research_keeper_proj_bias.md): measured with the
 # in-season spread (DERIVED_R3) and the under-replacement projection correction (DERIVED_KPROJ), where 0.25 holds
 # too many bench players (z -1.8) and 0.35 passes every leg. Was 0.25.
+# Re-checked with the games fix (DERIVED_CARRY) on as well, 23 Dec 2026 (reports/research_keeper_cut_recheck.md):
+# 0.35 passes again (z 0.5 / 1.0 / 0.5); the cost-ratio cut reads 0.27 (68% 0.16-0.39) and still fails 2025.
 POSSIBLE_P = 0.35
 # The keeper stash's "contender" (in my best two in this share of draws) kept its own 0.25 when the cut moved:
 # a different question (could he beat my second keeper), not the hold rule the owner re-cut.
