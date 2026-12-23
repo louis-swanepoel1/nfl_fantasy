@@ -22,13 +22,15 @@ reader `sim.load_range_params` / `sim.apply_range_spread`; test `tests/test_rang
 - **No side earns its own value.** The pre-registered test (one value costs a side over 2 paired SE) fails for all
   twelve sides. WR is the nearest to a split (low side best at 1.0, high side at 0.95) and K's low side (0.9).
 - **The card range lands on the simulator's spread.** The values equal PR 129's (QB 0.9, RB 0.975, WR 0.975,
-  TE 1.0, DEF 0.975) except K: 0.975 here, 0.95 there. Same rows, same objective; the finer grid here puts 1.0
-  just inside K's plateau (0.925-1.0, centre 0.9625, snapped toward 1.0).
+  TE 1.0, DEF 0.975) except K: 0.975 here, 0.95 there. Same rows, same objective, same best value
+  (0.95). 1.0 sits on the 1-SE edge of K's plateau: here it falls just inside (0.925-1.0, centre 0.9625, snapped
+  toward 1.0), there just outside (0.925-0.975). The likely cause is that quantiles are kept at 3 decimals here
+  and 2 there (not checked further). Either K value is inside the other's plateau.
 - **WR's low side is fixed mostly by a tie, not by width.** WR below p10 goes 6.2% → 10.3% for a 2.5% narrower
   range, while the pinball loss barely moves (2.4582 → 2.4566). At spread 1.0 a low-projection WR's p10 sits
   exactly on a score many rows land on, and "below" is strict; a hair narrower and those rows count as below.
   Read the coverage as a diagnostic, as registered.
-- **Two of 58 cell-sides are flagged, about what chance gives; reported, not wired:** WR Weeks 7-12 low side
+- **Two of 56 cell-sides are flagged, about what chance gives; reported, not wired:** WR Weeks 7-12 low side
   (wants 1.0; cost 0.0021, SE 0.0010) and K in doubt low side (wants 0.825; cost 0.0143, SE 0.0060).
 - **Shown bar (second check):** level for every position that moves (pooled z QB +1.6, RB +0.1, WR -0.3, K +0.1,
   DEF -0.1). TE's -1.9 on its in-doubt rows (n 98) is the nested 0.975 of earlier seasons; TE's derived value is
@@ -236,7 +238,7 @@ reader `sim.load_range_params` / `sim.apply_range_spread`; test `tests/test_rang
 30 valid, see above). Every variant run is in the tables above.
 
 ## Tests
-`tests/test_range_spread_switch.py` (11 tests, numpy hidden): switch off = the fitted table and identical cards;
+`tests/test_range_spread_switch.py` (9 tests, numpy hidden): switch off = the fitted table and identical cards;
 only JSON true is on; on = the derived spread, each side scaling on its own about the if-plays median, order kept,
 chance of the zero unchanged; a broken candidate never serves; the simulator never takes it. Mutations that fail it:
 ignoring the switch, one side's value used for both, a candidate that moves nothing. Offline gate, numpy hidden:
