@@ -45,6 +45,8 @@ REG_WEEKS = list(range(2, 15))                                          # regula
 STAGES = (("W2-6", 2, 6), ("W7-12", 7, 12), ("W13+", 13, 18))
 N_SIMS = 4000
 WORK = Path(".")
+PAIR = False          # --pair: rows carry the recalibrated chance of playing (play_calib), walk-forward
+PRE_PAIR = {"spread": {"QB": 0.9, "RB": 0.95, "WR": 0.975, "TE": 0.975, "K": 0.95, "DEF": 0.975}, "corr": 1.0, "dnp": 0.16}
 
 
 def stage_of(week: int) -> str:
@@ -59,9 +61,59 @@ def today() -> dict:
 def load():
     raw = SF.load_rows()
     doc = SF.pregame_projections(raw, WORK)
-    rows = SF.attach(raw, doc["proj"], SF.reserve_status())
+    reserve = SF.reserve_status()
+    if PAIR:
+        print("recalibrated chance:", recalibrate(raw, reserve), flush=True)
+    rows = SF.attach(raw, doc["proj"], reserve)
     SF.require_pregame(rows)
     return rows
+
+
+def recalibrate(raw: list[dict], reserve: dict) -> dict:
+    """The served chance of playing as live builds read it since PR 128 (play_calib.apply), point in time: each
+    week's in-scope rows (play_calib.in_scope: RB/WR/TE with a line, chance strictly between 0 and 1) get the
+    layer fitted on the in-scope rows of every earlier week from 2021 (the layer's own recipe: scripts/dev/pcalib
+    run.irls on b0, logit p, active, starter, unlisted). Under pcalib's MIN_ROWS (300) earlier rows the report's
+    chance stays. Reserve-list rows are out of the fit and untouched (attach rules them out). `active`: he played
+    one of his last two weeks in these rows; `starter`: play_calib.starters on points a game before the week.
+    The plays-hurt discount is not applied: it moves the number shown if he plays, never the mean the simulator
+    reads (plays_hurt.py: "The mean (sums, odds) ... unchanged"). Returns a summary; raw rows change in place."""
+    import numpy as np
+    import play_calib as PC
+    import status as AV
+    sys.path.insert(0, str(ROOT / "scripts" / "dev" / "pcalib"))
+    import run as PR
+    played = {(r["season"], r["week"], r.get("sleeper_id")) for r in raw if r.get("played") and r.get("sleeper_id")}
+    by = defaultdict(list)
+    for r in raw:
+        if r["season"] >= 2021:
+            by[(r["season"], r["week"])].append(r)
+    X, y, moved, weeks, last, first = [], [], 0, 0, None, None
+    before = after = 0.0
+    for (s, w) in sorted(by):
+        rs = [dict(r, gsis=r.get("sleeper_id")) for r in by[(s, w)]]
+        active = {r["gsis"] for r in rs if r["gsis"] and ((s, w - 1, r["gsis"]) in played or (s, w - 2, r["gsis"]) in played)}
+        top = PC.starters(rs, active)
+        scope = [(r0, r) for r0, r in zip(by[(s, w)], rs)
+                 if r["gsis"] and PC.in_scope(r) and not SF.on_reserve(r0, reserve)]
+        fx = [[1.0, PC._logit(float(r["p_play"])), float(r["gsis"] in active), float(r["gsis"] in top),
+               float(AV.category(r.get("status")) == AV.HEALTHY)] for _, r in scope]
+        if len(X) >= PR.MIN_ROWS:
+            b = PR.irls(np.array(X), np.array(y, float))
+            last = dict(zip(PC.COEF, (round(float(v), 4) for v in b)))
+            first = first or (s, w)
+            weeks += 1
+            for (r0, _), f in zip(scope, fx):
+                q = 1.0 / (1.0 + math.exp(-sum(a * c for a, c in zip(b, f))))
+                before += float(r0["p_play"])
+                after += q
+                r0["p_play_report"], r0["p_play"] = r0["p_play"], round(q, 4)
+                moved += 1
+        X.extend(fx)
+        y.extend(float(bool(r0.get("played"))) for r0, _ in scope)
+    return {"rows_moved": moved, "weeks": weeks, "first_week": first, "mean_before": round(before / max(moved, 1), 4),
+            "mean_after": round(after / max(moved, 1), 4), "fit_rows": len(X), "last_coef": last,
+            "served_coef": (PC.load() or {}).get("coef")}
 
 
 # -- Sleeper reads go to the work folder, never the shared cache ----------------------------------------------
@@ -228,8 +280,33 @@ def stage_configs(stage: str) -> dict:
         return {"control": control, "candidate": {"spread": sp, "corr": c, "dnp": f},
                 "spread_only": {"spread": sp, "corr": t["corr"], "dnp": t["dnp"]},
                 "dnp_only": {"spread": t["spread"], "corr": t["corr"], "dnp": f},
-                "corr_centre_1.125": {"spread": sp, "corr": 1.125, "dnp": f}}
+                **({"pre_pair_candidate": PRE_PAIR} if PAIR else {"corr_centre_1.125": {"spread": sp, "corr": 1.125, "dnp": f}})}
     raise SystemExit(stage)
+
+
+def register_pair():
+    """The re-run on the recalibrated chance of playing (PR 128 on main): the same protocol, new idea names."""
+    reg = protocol.Registry(REGISTRY)
+    same = ("Re-run of the idea without the suffix, identical grids, objectives, cells, plateau rule and sound path "
+            "(see its registration), on rows whose chance of playing is play_calib's, walk-forward "
+            "(sim_tune.recalibrate: each week's in-scope RB/WR/TE rows read the layer fitted on earlier weeks from "
+            "2021, pcalib's recipe; the report's chance stays until 300 in-scope rows exist). The plays-hurt "
+            "discount is not applied: the simulator reads the mean, which it does not move. Projections unchanged. "
+            "Spread grid: 0.60-1.40 step 0.05 plus the half steps 0.875-1.075, fixed before any score. ")
+    reg.register("sim_spread_pair", "per_position_pinball", same + "Control: today's spread.")
+    reg.register("sim_spread_pair", "coverage_error", "Diagnostic, as before.", primary=False)
+    reg.register("sim_spread_pair", "global_multiplier_matchups", "Diagnostic, as before.", primary=False)
+    reg.register("sim_lineup_dnp_factor_pair", "sat_over_expected", same + "Expected sitters now come from the "
+                 "recalibrated chance. Control: 0.08.")
+    reg.register("sim_lineup_dnp_factor_pair", "brier_grid", "Diagnostic, as before.", primary=False)
+    reg.register("sim_corr_scale_pair", "matchup_brier", same + "Kept at 1.0 unless the plateau pick moves.")
+    reg.register("sim_corr_scale_pair", "logloss", "Diagnostic, as before.", primary=False)
+    reg.register("sim_tuned_set_pair", "candidate_vs_today", same + "The derived set against today's three values, "
+                 "both on the recalibrated rows; the owner's 2026 odds week by week.")
+    reg.register("sim_tuned_set_pair", "pre_pair_candidate", "Diagnostic: the set derived before the pair (spread "
+                 "QB .9 RB .95 WR .975 TE .975 K .95 DEF .975, factor 0.16, corr 1.0) scored on the recalibrated "
+                 "rows beside the new one.", primary=False)
+    print(protocol.registry_table(REGISTRY))
 
 
 def register():
@@ -281,10 +358,12 @@ def main():
     ap.add_argument("--work", required=True)
     ap.add_argument("--stage", default="control")
     ap.add_argument("--procs", type=int, default=3)
+    ap.add_argument("--pair", action="store_true", help="rows with the recalibrated chance of playing (walk-forward)")
     a = ap.parse_args()
-    WORK = Path(a.work)
+    global PAIR
+    WORK, PAIR = Path(a.work), a.pair
     if a.cmd == "register":
-        return register()
+        return register_pair() if PAIR else register()
     if a.cmd == "analyse":
         import sim_tune_analyse
         return sim_tune_analyse.run(WORK)
