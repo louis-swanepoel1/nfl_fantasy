@@ -80,6 +80,7 @@ def build_seats(cache: Path) -> list[dict]:
         s = orig(row, rid, bid, won, t, ro, pts, prev, sps, games, slots, left, mk, repl, top_rival, price, fb, g,
                  act, season, w, old_max)
         s["run"] = row["run"]
+        s["note_budget"] = "budget" in (((t.get("metadata") or {}).get("notes")) or "").lower()
         s["left_all"] = {int(k): float(v) for k, v in left.items()}
         s["gain_all"] = {int(k): float(v) for k, v in g.items()}
         return s
@@ -104,13 +105,33 @@ def build_seats(cache: Path) -> list[dict]:
                 rrd._spend(t, spent)
         diffs = [abs(spent[r["roster_id"]] - float((r.get("settings") or {}).get("waiver_budget_used") or 0))
                  for r in ros]
-        chk[season] = {"teams": len(ros), "exact": sum(x < 0.5 for x in diffs), "max_diff": max(diffs or [0])}
+        chk[season] = {"teams": len(ros), "exact": sum(x < 0.5 for x in diffs), "max_diff": max(diffs or [0]),
+                       "adj": {r["roster_id"]: spent[r["roster_id"]] -
+                               float((r.get("settings") or {}).get("waiver_budget_used") or 0) for r in ros}}
     return seats, chk
+
+
+MODE = "A"            # A: the transaction ledger as it stands; B: Sleeper's season total applied from Week 1
+ADJ: dict = {}        # season -> roster -> dollars Sleeper's waiver_budget_used differs from the ledger by
+GRID_EXT = (8.0, 12.0, "nobody")     # added after the first score (the curve rose to the grid's edge)
+
+
+def lefts(s: dict) -> dict:
+    if MODE == "A":
+        return s["left_all"]
+    a = ADJ.get(s["season"]) or ADJ.get(str(s["season"])) or {}
+    return {r: l + (a.get(r) or a.get(str(r)) or 0.0) for r, l in s["left_all"].items()}
+
+
+def my_left(s: dict) -> float:
+    return lefts(s).get(s["rid"], s["left"])
 
 
 def cap_of(s: dict, G, kth: int = 1, need_cash: bool = False) -> int:
     """The most a rival who counts could bid, + 1 (FLOOR_NONE when nobody counts)."""
-    ls = sorted((math.floor(max(0.0, l)) for r, l in s["left_all"].items()
+    if G == "nobody":
+        return FLOOR_NONE
+    ls = sorted((math.floor(max(0.0, l)) for r, l in lefts(s).items()
                  if r != s["rid"] and (G == "all" or s["gain_all"].get(r, 0.0) >= G)
                  and (not need_cash or l >= 1)), reverse=True)
     if len(ls) < kth:
@@ -182,12 +203,12 @@ def facts(seats: list[dict]) -> dict:
             if win is None:
                 continue
             o["won_claims"] += 1
-            rich = max((math.floor(max(0.0, l)) for r, l in win["left_all"].items() if r != win["rid"]), default=0)
+            rich = max((math.floor(max(0.0, l)) for r, l in lefts(win).items() if r != win["rid"]), default=0)
             o["paid"] += win["bid"]
             if win["bid"] > rich + 1:
                 o["paid_over_any_rival_could"] += 1
                 o["dollars_over_any_rival_could"] += win["bid"] - (rich + 1)
-            o["rivals_able_to_top_winner"] += sum(1 for r, l in win["left_all"].items()
+            o["rivals_able_to_top_winner"] += sum(1 for r, l in lefts(win).items()
                                                   if r != win["rid"] and math.floor(max(0.0, l)) >= win["bid"])
             o["nobody_could_top"] += rich < win["bid"]
             losers = [s for s in ss if not s["won"]]
@@ -195,16 +216,18 @@ def facts(seats: list[dict]) -> dict:
                 continue
             o["contested"] += 1
             o["losers"] += len(losers)
-            capd = [s for s in losers if s["bid"] >= math.floor(max(0.0, s["left"])) and s["left"] >= 0]
+            o["ledger_below_bid"] += sum(1 for s in ss if my_left(s) < s["bid"])      # the ledger is wrong here
+            capd = [s for s in losers if s["bid"] >= math.floor(max(0.0, my_left(s)))]
             o["losers_at_budget"] += len(capd)
-            o["losers_at_budget_broke"] += sum(1 for s in capd if s["left"] < 1)
-            o["losers_within_10pct"] += sum(1 for s in losers if s["left"] >= 1 and s["bid"] >= 0.9 * s["left"])
+            o["losers_at_budget_broke"] += sum(1 for s in capd if my_left(s) < 1)
+            o["losers_within_10pct"] += sum(1 for s in losers if my_left(s) >= 1 and s["bid"] >= 0.9 * my_left(s))
+            o["losers_over_budget_note"] += sum(1 for s in losers if s.get("note_budget"))
             # a loser worth (by our rule) more than the winner paid, but without the money
             o["losers_worth_more_but_short"] += sum(1 for s in losers if s["worth"] >= win["bid"] and
-                                                    math.floor(max(0.0, s["left"])) < win["bid"])
+                                                    math.floor(max(0.0, my_left(s))) < win["bid"])
             top = max(losers, key=lambda s: s["bid"])
-            o["runner_up_at_budget"] += top["bid"] >= math.floor(max(0.0, top["left"]))
-            o["runner_up_at_budget_with_money"] += (top["bid"] >= math.floor(max(0.0, top["left"]))) and top["left"] >= 1
+            o["runner_up_at_budget"] += top["bid"] >= math.floor(max(0.0, my_left(top)))
+            o["runner_up_at_budget_with_money"] += (top["bid"] >= math.floor(max(0.0, my_left(top)))) and my_left(top) >= 1
             o["over_runner_up_plus_1"] += max(0, win["bid"] - top["bid"] - 1)
         return dict(o)
     cs = list(claims.values())
@@ -217,7 +240,7 @@ def facts(seats: list[dict]) -> dict:
         out[str(y)] = cell([ss for ss in cs if ss[0]["season"] == y])
     # budgets by band: median FAAB left, teams under $5
     for a, b in BANDS:
-        ls = [l for ss in cs if a <= ss[0]["week"] <= b for l in ss[0]["left_all"].values()]
+        ls = [l for ss in cs if a <= ss[0]["week"] <= b for l in lefts(ss[0]).values()]
         ls.sort()
         out[f"weeks {a}-{b}"].update({"median_left": ls[len(ls) // 2] if ls else None,
                                       "share_under_5": round(sum(l < 5 for l in ls) / len(ls), 3) if ls else None})
@@ -233,10 +256,13 @@ def display(seats: list[dict], G) -> dict:
             d = [s["ours"] - capped(s, g) for s in live]
             o[name] = {"changed": sum(x > 0 for x in d), "by_3_plus": sum(x >= 3 for x in d),
                        "lost": sum(rrd.wins(s["ours"], s) and not rrd.wins(capped(s, g), s) for s in live)}
-        o["two_or_fewer_can_top"] = sum(1 for s in live if sum(
-            1 for r, l in s["left_all"].items() if r != s["rid"] and math.floor(max(0.0, l)) >= s["ours"]) <= 2)
-        o["two_or_fewer_can_top_and_bid_4_plus"] = sum(1 for s in live if s["ours"] >= 4 and sum(
-            1 for r, l in s["left_all"].items() if r != s["rid"] and math.floor(max(0.0, l)) >= s["ours"]) <= 2)
+        can = sorted(sum(1 for r, l in lefts(s).items() if r != s["rid"] and math.floor(max(0.0, l)) >= s["ours"])
+                     for s in live)
+        o["rivals_who_can_top"] = {"min": can[0], "p10": can[len(can) // 10], "median": can[len(can) // 2]} if can else None
+        o["two_or_fewer_can_top"] = sum(x <= 2 for x in can)
+        o["five_or_fewer_can_top"] = sum(x <= 5 for x in can)
+        mg = sorted(max(math.floor(max(0.0, l)) for r, l in lefts(s).items() if r != s["rid"]) - s["ours"] for s in live)
+        o["richest_rival_minus_bid"] = {"min": mg[0], "under_50": sum(x < 50 for x in mg), "median": mg[len(mg) // 2]} if mg else None
         return o
     out = {"all": cell(seats)}
     for a, b in BANDS:
@@ -264,6 +290,7 @@ def live_boards(d: Path) -> dict | None:
         for step in ((w.get("plan") or {}).get("steps") or []):
             if isinstance(step, dict) and step.get("bid") is not None:
                 bids.append((step.get("add") or step.get("name"), step.get("bid")))
+        bids = [((n or {}).get("name") if isinstance(n, dict) else n, b_) for n, b_ in bids]
         for name, bid in bids:
             if isinstance(bid, (int, float)) and bid >= 1:
                 rows.append({"board": f.stem, "week": b.get("week"), "name": name, "bid": bid, "richest_rival": rich,
@@ -283,8 +310,15 @@ def score(a) -> None:
     else:
         seats, chk = build_seats(Path(a.cache))
         sp.write_bytes(pickle.dumps((seats, chk)))
+    global MODE
+    MODE = a.mode
+    ADJ.update({y: v.get("adj") or {} for y, v in chk.items()})
+    if "grid_extended" not in {v for (_, v) in r._reg}:
+        r.register(IDEA, "grid_extended", f"added after the first score, which rose to the grid's edge (protocol 3): G "
+                   f"extended with {GRID_EXT} ('nobody' = bid $1 whenever today's bid is $1+), each row split "
+                   "into caps set by a budget and caps where no rival counts", primary=False)
     seasons = sorted({s["season"] for s in seats})
-    out = {"seasons": seasons, "seats": len(seats), "faab_ledger_check": chk, "facts": facts(seats)}
+    out = {"mode": MODE, "seasons": seasons, "seats": len(seats), "faab_ledger_check": chk, "facts": facts(seats)}
     # control
     ctl = paired(seats, lambda s: s["ours"])
     assert ctl["surplus"] == 0 and ctl["changed"] == 0
@@ -354,6 +388,21 @@ def score(a) -> None:
     out["cells"] = cells
     r.record(IDEA, "cells", {k: {"best_G": v["best_G"], "own_minus_pooled": v["own_minus_pooled"],
                                  "se_diff": v["se_diff"], "differs_2se": v["differs_2se"]} for k, v in cells.items()})
+    ext = {}
+    for G in GRID + GRID_EXT:
+        d = paired(seats, lambda s, G=G: capped(s, G))
+        ch = [s for s in seats if capped(s, G) != s["ours"]]
+        ext[str(G)] = {"surplus": d["surplus"], "se": d["se"], "z": d["z"], "wins": d["wins"], "faab": d["faab"],
+                       "changed": len(ch),
+                       "changed_by_budget": sum(1 for s in ch if cap_of(s, G) > FLOOR_NONE),
+                       "changed_nobody_counts": sum(1 for s in ch if cap_of(s, G) <= FLOOR_NONE),
+                       "changed_contested": sum(1 for s in ch if s["contested"]),
+                       "wins_lost": sum(1 for s in ch if rrd.wins(s["ours"], s) and not rrd.wins(capped(s, G), s)),
+                       "contested": pub(paired([s for s in seats if s["contested"]], lambda s, G=G: capped(s, G))),
+                       "uncontested": pub(paired([s for s in seats if not s["contested"]], lambda s, G=G: capped(s, G)))}
+    out["grid_extended"] = ext
+    r.record(IDEA, "grid_extended", {k: {x: v[x] for x in ("surplus", "z", "wins", "changed_by_budget")}
+                                     for k, v in ext.items()})
     d2 = pub(paired(seats, lambda s: capped(s, "all", kth=2)))
     out["second_richest"] = d2
     r.record(IDEA, "second_richest", d2)
@@ -370,7 +419,7 @@ def score(a) -> None:
             b = min(s["bid"], max(1, cap_of(s, g)))
             o["wins"] += 1
             o["changed"] += b < s["bid"]
-            if s["top_rival"] is not None and b <= s["top_rival"]:
+            if b < s["bid"] and s["top_rival"] is not None and b <= s["top_rival"]:
                 o["lost"] += 1
             else:
                 o["saved"] += s["bid"] - b
@@ -379,7 +428,7 @@ def score(a) -> None:
     r.record(IDEA, "actual_bids", act)
     out["display"] = display(seats, g2026)
     out["live_boards"] = live_boards(Path(a.boards)) if a.boards else None
-    OUT.write_text(json.dumps(out, indent=1, default=str))
+    (OUT if MODE == "A" else OUT.with_name(OUT.stem + "_ledgerB.json")).write_text(json.dumps(out, indent=1, default=str))
     print(json.dumps(out, indent=1, default=str))
 
 
@@ -389,6 +438,7 @@ def main() -> None:
     ap.add_argument("--cache", default=str(ROOT / ".cache"))
     ap.add_argument("--seats", default="/tmp/outbid_seats.pkl")
     ap.add_argument("--boards", default="")
+    ap.add_argument("--mode", default="A", choices=("A", "B"))
     a = ap.parse_args()
     register() if a.cmd == "register" else score(a)
 

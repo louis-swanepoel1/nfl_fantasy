@@ -1,0 +1,2007 @@
+{
+ "mode": "B",
+ "seasons": [
+  2023,
+  2024,
+  2025,
+  2026
+ ],
+ "seats": 1351,
+ "faab_ledger_check": {
+  "2026": {
+   "teams": 12,
+   "exact": 0,
+   "max_diff": 50.0,
+   "adj": {
+    "1": 10.0,
+    "2": 25.0,
+    "3": 25.0,
+    "4": -25.0,
+    "5": 25.0,
+    "6": -50.0,
+    "7": -25.0,
+    "8": 25.0,
+    "9": 25.0,
+    "10": -35.0,
+    "11": 25.0,
+    "12": -25.0
+   }
+  },
+  "2025": {
+   "teams": 12,
+   "exact": 9,
+   "max_diff": 26.0,
+   "adj": {
+    "1": 0.0,
+    "2": 0.0,
+    "3": 0.0,
+    "4": 26.0,
+    "5": 0.0,
+    "6": -18.0,
+    "7": 0.0,
+    "8": -8.0,
+    "9": 0.0,
+    "10": 0.0,
+    "11": 0.0,
+    "12": 0.0
+   }
+  },
+  "2024": {
+   "teams": 12,
+   "exact": 9,
+   "max_diff": 12.0,
+   "adj": {
+    "1": 0.0,
+    "2": -1.0,
+    "3": 1.0,
+    "4": 0.0,
+    "5": 0.0,
+    "6": 0.0,
+    "7": 0.0,
+    "8": 0.0,
+    "9": -12.0,
+    "10": 0.0,
+    "11": 0.0,
+    "12": 0.0
+   }
+  },
+  "2023": {
+   "teams": 12,
+   "exact": 11,
+   "max_diff": 200.0,
+   "adj": {
+    "1": 0.0,
+    "2": 0.0,
+    "3": 200.0,
+    "4": 0.0,
+    "5": 0.0,
+    "6": 0.0,
+    "7": 0.0,
+    "8": 0.0,
+    "9": 0.0,
+    "10": 0.0,
+    "11": 0.0,
+    "12": 0.0
+   }
+  }
+ },
+ "facts": {
+  "all": {
+   "won_claims": 1035,
+   "paid": 9826,
+   "rivals_able_to_top_winner": 11093,
+   "nobody_could_top": 1,
+   "contested": 221,
+   "losers": 316,
+   "ledger_below_bid": 0,
+   "losers_at_budget": 7,
+   "losers_at_budget_broke": 3,
+   "losers_within_10pct": 5,
+   "losers_over_budget_note": 0,
+   "losers_worth_more_but_short": 0,
+   "runner_up_at_budget": 5,
+   "runner_up_at_budget_with_money": 2,
+   "over_runner_up_plus_1": 2115
+  },
+  "weeks 1-6": {
+   "won_claims": 353,
+   "paid": 3716,
+   "rivals_able_to_top_winner": 3881,
+   "nobody_could_top": 0,
+   "contested": 96,
+   "losers": 145,
+   "ledger_below_bid": 0,
+   "losers_at_budget": 0,
+   "losers_at_budget_broke": 0,
+   "losers_within_10pct": 0,
+   "losers_over_budget_note": 0,
+   "losers_worth_more_but_short": 0,
+   "runner_up_at_budget": 0,
+   "runner_up_at_budget_with_money": 0,
+   "over_runner_up_plus_1": 809,
+   "median_left": 224.0,
+   "share_under_5": 0.0
+  },
+  "weeks 7-12": {
+   "won_claims": 442,
+   "paid": 3727,
+   "rivals_able_to_top_winner": 4836,
+   "nobody_could_top": 0,
+   "contested": 96,
+   "losers": 133,
+   "ledger_below_bid": 0,
+   "losers_at_budget": 0,
+   "losers_at_budget_broke": 0,
+   "losers_within_10pct": 0,
+   "losers_over_budget_note": 0,
+   "losers_worth_more_but_short": 0,
+   "runner_up_at_budget": 0,
+   "runner_up_at_budget_with_money": 0,
+   "over_runner_up_plus_1": 787,
+   "median_left": 135.0,
+   "share_under_5": 0.0
+  },
+  "weeks 13-17": {
+   "won_claims": 240,
+   "paid": 2383,
+   "rivals_able_to_top_winner": 2376,
+   "nobody_could_top": 1,
+   "contested": 29,
+   "losers": 38,
+   "ledger_below_bid": 0,
+   "losers_at_budget": 7,
+   "losers_at_budget_broke": 3,
+   "losers_within_10pct": 5,
+   "losers_over_budget_note": 0,
+   "losers_worth_more_but_short": 0,
+   "runner_up_at_budget": 5,
+   "runner_up_at_budget_with_money": 2,
+   "over_runner_up_plus_1": 519,
+   "median_left": 55.0,
+   "share_under_5": 0.064
+  },
+  "skill": {
+   "won_claims": 686,
+   "paid": 8083,
+   "rivals_able_to_top_winner": 7334,
+   "nobody_could_top": 1,
+   "contested": 135,
+   "losers": 187,
+   "ledger_below_bid": 0,
+   "losers_at_budget": 4,
+   "losers_at_budget_broke": 2,
+   "losers_within_10pct": 3,
+   "losers_over_budget_note": 0,
+   "losers_worth_more_but_short": 0,
+   "runner_up_at_budget": 3,
+   "runner_up_at_budget_with_money": 1,
+   "over_runner_up_plus_1": 1693
+  },
+  "kdef": {
+   "won_claims": 349,
+   "paid": 1743,
+   "rivals_able_to_top_winner": 3759,
+   "nobody_could_top": 0,
+   "contested": 86,
+   "losers": 129,
+   "ledger_below_bid": 0,
+   "losers_at_budget": 3,
+   "losers_at_budget_broke": 1,
+   "losers_within_10pct": 2,
+   "losers_over_budget_note": 0,
+   "losers_worth_more_but_short": 0,
+   "runner_up_at_budget": 2,
+   "runner_up_at_budget_with_money": 1,
+   "over_runner_up_plus_1": 422
+  },
+  "2023": {
+   "won_claims": 226,
+   "paid": 2320,
+   "rivals_able_to_top_winner": 2460,
+   "nobody_could_top": 0,
+   "contested": 35,
+   "losers": 42,
+   "ledger_below_bid": 0,
+   "losers_at_budget": 0,
+   "losers_at_budget_broke": 0,
+   "losers_within_10pct": 0,
+   "losers_over_budget_note": 0,
+   "losers_worth_more_but_short": 0,
+   "runner_up_at_budget": 0,
+   "runner_up_at_budget_with_money": 0,
+   "over_runner_up_plus_1": 329
+  },
+  "2024": {
+   "won_claims": 264,
+   "paid": 2583,
+   "rivals_able_to_top_winner": 2799,
+   "nobody_could_top": 1,
+   "contested": 49,
+   "losers": 63,
+   "ledger_below_bid": 0,
+   "losers_at_budget": 3,
+   "losers_at_budget_broke": 3,
+   "losers_within_10pct": 1,
+   "losers_over_budget_note": 0,
+   "losers_worth_more_but_short": 0,
+   "runner_up_at_budget": 3,
+   "runner_up_at_budget_with_money": 0,
+   "over_runner_up_plus_1": 604
+  },
+  "2025": {
+   "won_claims": 273,
+   "paid": 2565,
+   "rivals_able_to_top_winner": 2921,
+   "nobody_could_top": 0,
+   "contested": 60,
+   "losers": 89,
+   "ledger_below_bid": 0,
+   "losers_at_budget": 1,
+   "losers_at_budget_broke": 0,
+   "losers_within_10pct": 1,
+   "losers_over_budget_note": 0,
+   "losers_worth_more_but_short": 0,
+   "runner_up_at_budget": 0,
+   "runner_up_at_budget_with_money": 0,
+   "over_runner_up_plus_1": 460
+  },
+  "2026": {
+   "won_claims": 272,
+   "paid": 2358,
+   "rivals_able_to_top_winner": 2913,
+   "nobody_could_top": 0,
+   "contested": 77,
+   "losers": 122,
+   "ledger_below_bid": 0,
+   "losers_at_budget": 3,
+   "losers_at_budget_broke": 0,
+   "losers_within_10pct": 3,
+   "losers_over_budget_note": 0,
+   "losers_worth_more_but_short": 0,
+   "runner_up_at_budget": 2,
+   "runner_up_at_budget_with_money": 2,
+   "over_runner_up_plus_1": 722
+  }
+ },
+ "grid": {
+  "rows": {
+   "all": {
+    "seats": 1351,
+    "changed": 0,
+    "wins_today": 550,
+    "wins": 550,
+    "faab_today": 4302,
+    "faab": 4302,
+    "surplus": 0.0,
+    "se": 0.0,
+    "z": null,
+    "points": 0.0,
+    "clusters": 66,
+    "by_season": {
+     "2023": {
+      "seats": 268,
+      "changed": 0,
+      "wins_today": 124,
+      "wins": 124,
+      "faab_today": 834,
+      "faab": 834,
+      "surplus": 0.0,
+      "se": 0.0,
+      "z": null,
+      "points": 0.0,
+      "clusters": 17
+     },
+     "2024": {
+      "seats": 327,
+      "changed": 0,
+      "wins_today": 144,
+      "wins": 144,
+      "faab_today": 1040,
+      "faab": 1040,
+      "surplus": 0.0,
+      "se": 0.0,
+      "z": null,
+      "points": 0.0,
+      "clusters": 17
+     },
+     "2025": {
+      "seats": 362,
+      "changed": 0,
+      "wins_today": 139,
+      "wins": 139,
+      "faab_today": 929,
+      "faab": 929,
+      "surplus": 0.0,
+      "se": 0.0,
+      "z": null,
+      "points": 0.0,
+      "clusters": 17
+     },
+     "2026": {
+      "seats": 394,
+      "changed": 0,
+      "wins_today": 143,
+      "wins": 143,
+      "faab_today": 1499,
+      "faab": 1499,
+      "surplus": 0.0,
+      "se": 0.0,
+      "z": null,
+      "points": 0.0,
+      "clusters": 15
+     }
+    },
+    "changed_contested": {
+     "seats": 0,
+     "changed": 0,
+     "wins_today": 0,
+     "wins": 0,
+     "faab_today": 0,
+     "faab": 0,
+     "surplus": 0,
+     "se": 0.0,
+     "z": null,
+     "points": 0.0,
+     "clusters": 0
+    }
+   },
+   "0.01": {
+    "seats": 1351,
+    "changed": 42,
+    "wins_today": 550,
+    "wins": 549,
+    "faab_today": 4302,
+    "faab": 3944,
+    "surplus": 310.0,
+    "se": 77.0,
+    "z": 4.02,
+    "points": 120.9,
+    "clusters": 66,
+    "by_season": {
+     "2023": {
+      "seats": 268,
+      "changed": 11,
+      "wins_today": 124,
+      "wins": 124,
+      "faab_today": 834,
+      "faab": 766,
+      "surplus": 68.0,
+      "se": 28.9,
+      "z": 2.35,
+      "points": 26.5,
+      "clusters": 17
+     },
+     "2024": {
+      "seats": 327,
+      "changed": 8,
+      "wins_today": 144,
+      "wins": 144,
+      "faab_today": 1040,
+      "faab": 968,
+      "surplus": 72.0,
+      "se": 31.7,
+      "z": 2.27,
+      "points": 28.1,
+      "clusters": 17
+     },
+     "2025": {
+      "seats": 362,
+      "changed": 13,
+      "wins_today": 139,
+      "wins": 138,
+      "faab_today": 929,
+      "faab": 799,
+      "surplus": 82.0,
+      "se": 54.3,
+      "z": 1.51,
+      "points": 32.0,
+      "clusters": 17
+     },
+     "2026": {
+      "seats": 394,
+      "changed": 10,
+      "wins_today": 143,
+      "wins": 143,
+      "faab_today": 1499,
+      "faab": 1411,
+      "surplus": 88.0,
+      "se": 37.5,
+      "z": 2.35,
+      "points": 34.3,
+      "clusters": 15
+     }
+    },
+    "changed_contested": {
+     "seats": 9,
+     "changed": 9,
+     "wins_today": 1,
+     "wins": 0,
+     "faab_today": 26,
+     "faab": 0,
+     "surplus": -22.0,
+     "se": 22.0,
+     "z": -1.0,
+     "points": -8.6,
+     "clusters": 8
+    }
+   },
+   "0.5": {
+    "seats": 1351,
+    "changed": 54,
+    "wins_today": 550,
+    "wins": 549,
+    "faab_today": 4302,
+    "faab": 3879,
+    "surplus": 375.0,
+    "se": 78.7,
+    "z": 4.77,
+    "points": 146.2,
+    "clusters": 66,
+    "by_season": {
+     "2023": {
+      "seats": 268,
+      "changed": 14,
+      "wins_today": 124,
+      "wins": 124,
+      "faab_today": 834,
+      "faab": 736,
+      "surplus": 98.0,
+      "se": 32.0,
+      "z": 3.07,
+      "points": 38.2,
+      "clusters": 17
+     },
+     "2024": {
+      "seats": 327,
+      "changed": 11,
+      "wins_today": 144,
+      "wins": 144,
+      "faab_today": 1040,
+      "faab": 950,
+      "surplus": 90.0,
+      "se": 32.7,
+      "z": 2.75,
+      "points": 35.1,
+      "clusters": 17
+     },
+     "2025": {
+      "seats": 362,
+      "changed": 15,
+      "wins_today": 139,
+      "wins": 138,
+      "faab_today": 929,
+      "faab": 794,
+      "surplus": 87.0,
+      "se": 54.6,
+      "z": 1.59,
+      "points": 33.9,
+      "clusters": 17
+     },
+     "2026": {
+      "seats": 394,
+      "changed": 14,
+      "wins_today": 143,
+      "wins": 143,
+      "faab_today": 1499,
+      "faab": 1399,
+      "surplus": 100.0,
+      "se": 37.4,
+      "z": 2.68,
+      "points": 39.0,
+      "clusters": 15
+     }
+    },
+    "changed_contested": {
+     "seats": 14,
+     "changed": 14,
+     "wins_today": 1,
+     "wins": 0,
+     "faab_today": 26,
+     "faab": 0,
+     "surplus": -22.0,
+     "se": 22.0,
+     "z": -1.0,
+     "points": -8.6,
+     "clusters": 10
+    }
+   },
+   "1.0": {
+    "seats": 1351,
+    "changed": 93,
+    "wins_today": 550,
+    "wins": 547,
+    "faab_today": 4302,
+    "faab": 3533,
+    "surplus": 621.0,
+    "se": 124.2,
+    "z": 5.0,
+    "points": 242.2,
+    "clusters": 66,
+    "by_season": {
+     "2023": {
+      "seats": 268,
+      "changed": 27,
+      "wins_today": 124,
+      "wins": 124,
+      "faab_today": 834,
+      "faab": 602,
+      "surplus": 232.0,
+      "se": 83.8,
+      "z": 2.77,
+      "points": 90.5,
+      "clusters": 17
+     },
+     "2024": {
+      "seats": 327,
+      "changed": 18,
+      "wins_today": 144,
+      "wins": 144,
+      "faab_today": 1040,
+      "faab": 914,
+      "surplus": 126.0,
+      "se": 33.9,
+      "z": 3.71,
+      "points": 49.1,
+      "clusters": 17
+     },
+     "2025": {
+      "seats": 362,
+      "changed": 21,
+      "wins_today": 139,
+      "wins": 138,
+      "faab_today": 929,
+      "faab": 783,
+      "surplus": 98.0,
+      "se": 53.8,
+      "z": 1.82,
+      "points": 38.2,
+      "clusters": 17
+     },
+     "2026": {
+      "seats": 394,
+      "changed": 27,
+      "wins_today": 143,
+      "wins": 141,
+      "faab_today": 1499,
+      "faab": 1234,
+      "surplus": 165.0,
+      "se": 66.5,
+      "z": 2.48,
+      "points": 64.4,
+      "clusters": 15
+     }
+    },
+    "changed_contested": {
+     "seats": 20,
+     "changed": 20,
+     "wins_today": 3,
+     "wins": 0,
+     "faab_today": 90,
+     "faab": 0,
+     "surplus": -58.0,
+     "se": 40.6,
+     "z": -1.43,
+     "points": -22.6,
+     "clusters": 13
+    }
+   },
+   "1.5": {
+    "seats": 1351,
+    "changed": 113,
+    "wins_today": 550,
+    "wins": 543,
+    "faab_today": 4302,
+    "faab": 3343,
+    "surplus": 619.0,
+    "se": 195.7,
+    "z": 3.16,
+    "points": 241.4,
+    "clusters": 66,
+    "by_season": {
+     "2023": {
+      "seats": 268,
+      "changed": 30,
+      "wins_today": 124,
+      "wins": 121,
+      "faab_today": 834,
+      "faab": 568,
+      "surplus": 86.0,
+      "se": 168.9,
+      "z": 0.51,
+      "points": 33.5,
+      "clusters": 17
+     },
+     "2024": {
+      "seats": 327,
+      "changed": 23,
+      "wins_today": 144,
+      "wins": 143,
+      "faab_today": 1040,
+      "faab": 884,
+      "surplus": 144.0,
+      "se": 37.4,
+      "z": 3.85,
+      "points": 56.2,
+      "clusters": 17
+     },
+     "2025": {
+      "seats": 362,
+      "changed": 28,
+      "wins_today": 139,
+      "wins": 138,
+      "faab_today": 929,
+      "faab": 702,
+      "surplus": 179.0,
+      "se": 57.5,
+      "z": 3.11,
+      "points": 69.8,
+      "clusters": 17
+     },
+     "2026": {
+      "seats": 394,
+      "changed": 32,
+      "wins_today": 143,
+      "wins": 141,
+      "faab_today": 1499,
+      "faab": 1189,
+      "surplus": 210.0,
+      "se": 78.4,
+      "z": 2.68,
+      "points": 81.9,
+      "clusters": 15
+     }
+    },
+    "changed_contested": {
+     "seats": 26,
+     "changed": 26,
+     "wins_today": 7,
+     "wins": 0,
+     "faab_today": 129,
+     "faab": 0,
+     "surplus": -211.0,
+     "se": 147.0,
+     "z": -1.44,
+     "points": -82.3,
+     "clusters": 15
+    }
+   },
+   "2.0": {
+    "seats": 1351,
+    "changed": 140,
+    "wins_today": 550,
+    "wins": 541,
+    "faab_today": 4302,
+    "faab": 3180,
+    "surplus": 717.0,
+    "se": 197.2,
+    "z": 3.64,
+    "points": 279.6,
+    "clusters": 66,
+    "by_season": {
+     "2023": {
+      "seats": 268,
+      "changed": 36,
+      "wins_today": 124,
+      "wins": 121,
+      "faab_today": 834,
+      "faab": 549,
+      "surplus": 105.0,
+      "se": 170.5,
+      "z": 0.62,
+      "points": 41.0,
+      "clusters": 17
+     },
+     "2024": {
+      "seats": 327,
+      "changed": 29,
+      "wins_today": 144,
+      "wins": 142,
+      "faab_today": 1040,
+      "faab": 827,
+      "surplus": 174.0,
+      "se": 39.7,
+      "z": 4.39,
+      "points": 67.9,
+      "clusters": 17
+     },
+     "2025": {
+      "seats": 362,
+      "changed": 36,
+      "wins_today": 139,
+      "wins": 138,
+      "faab_today": 929,
+      "faab": 644,
+      "surplus": 237.0,
+      "se": 55.9,
+      "z": 4.24,
+      "points": 92.4,
+      "clusters": 17
+     },
+     "2026": {
+      "seats": 394,
+      "changed": 39,
+      "wins_today": 143,
+      "wins": 140,
+      "faab_today": 1499,
+      "faab": 1160,
+      "surplus": 201.0,
+      "se": 79.2,
+      "z": 2.54,
+      "points": 78.4,
+      "clusters": 15
+     }
+    },
+    "changed_contested": {
+     "seats": 36,
+     "changed": 36,
+     "wins_today": 9,
+     "wins": 0,
+     "faab_today": 156,
+     "faab": 0,
+     "surplus": -249.0,
+     "se": 148.2,
+     "z": -1.68,
+     "points": -97.1,
+     "clusters": 20
+    }
+   },
+   "3.0": {
+    "seats": 1351,
+    "changed": 185,
+    "wins_today": 550,
+    "wins": 537,
+    "faab_today": 4302,
+    "faab": 2861,
+    "surplus": 739.0,
+    "se": 209.3,
+    "z": 3.53,
+    "points": 288.2,
+    "clusters": 66,
+    "by_season": {
+     "2023": {
+      "seats": 268,
+      "changed": 45,
+      "wins_today": 124,
+      "wins": 121,
+      "faab_today": 834,
+      "faab": 483,
+      "surplus": 171.0,
+      "se": 161.8,
+      "z": 1.06,
+      "points": 66.7,
+      "clusters": 17
+     },
+     "2024": {
+      "seats": 327,
+      "changed": 42,
+      "wins_today": 144,
+      "wins": 141,
+      "faab_today": 1040,
+      "faab": 739,
+      "surplus": 234.0,
+      "se": 45.2,
+      "z": 5.17,
+      "points": 91.3,
+      "clusters": 17
+     },
+     "2025": {
+      "seats": 362,
+      "changed": 47,
+      "wins_today": 139,
+      "wins": 136,
+      "faab_today": 929,
+      "faab": 568,
+      "surplus": 93.0,
+      "se": 101.7,
+      "z": 0.91,
+      "points": 36.3,
+      "clusters": 17
+     },
+     "2026": {
+      "seats": 394,
+      "changed": 51,
+      "wins_today": 143,
+      "wins": 139,
+      "faab_today": 1499,
+      "faab": 1071,
+      "surplus": 241.0,
+      "se": 78.7,
+      "z": 3.06,
+      "points": 94.0,
+      "clusters": 15
+     }
+    },
+    "changed_contested": {
+     "seats": 48,
+     "changed": 48,
+     "wins_today": 14,
+     "wins": 1,
+     "faab_today": 238,
+     "faab": 1,
+     "surplus": -465.0,
+     "se": 184.7,
+     "z": -2.52,
+     "points": -181.3,
+     "clusters": 23
+    }
+   },
+   "5.0": {
+    "seats": 1351,
+    "changed": 269,
+    "wins_today": 550,
+    "wins": 526,
+    "faab_today": 4302,
+    "faab": 2192,
+    "surplus": 822.0,
+    "se": 239.1,
+    "z": 3.44,
+    "points": 320.6,
+    "clusters": 66,
+    "by_season": {
+     "2023": {
+      "seats": 268,
+      "changed": 61,
+      "wins_today": 124,
+      "wins": 120,
+      "faab_today": 834,
+      "faab": 388,
+      "surplus": 223.0,
+      "se": 156.7,
+      "z": 1.42,
+      "points": 87.0,
+      "clusters": 17
+     },
+     "2024": {
+      "seats": 327,
+      "changed": 57,
+      "wins_today": 144,
+      "wins": 139,
+      "faab_today": 1040,
+      "faab": 602,
+      "surplus": 243.0,
+      "se": 94.8,
+      "z": 2.56,
+      "points": 94.8,
+      "clusters": 17
+     },
+     "2025": {
+      "seats": 362,
+      "changed": 70,
+      "wins_today": 139,
+      "wins": 135,
+      "faab_today": 929,
+      "faab": 485,
+      "surplus": 133.0,
+      "se": 102.4,
+      "z": 1.3,
+      "points": 51.9,
+      "clusters": 17
+     },
+     "2026": {
+      "seats": 394,
+      "changed": 81,
+      "wins_today": 143,
+      "wins": 132,
+      "faab_today": 1499,
+      "faab": 717,
+      "surplus": 223.0,
+      "se": 123.9,
+      "z": 1.8,
+      "points": 87.0,
+      "clusters": 15
+     }
+    },
+    "changed_contested": {
+     "seats": 83,
+     "changed": 83,
+     "wins_today": 29,
+     "wins": 5,
+     "faab_today": 512,
+     "faab": 5,
+     "surplus": -781.0,
+     "se": 221.7,
+     "z": -3.52,
+     "points": -304.6,
+     "clusters": 34
+    }
+   }
+  },
+  "pooled_best": 5.0,
+  "bootstrap_pick_share": {
+   "all": 0.0,
+   "0.01": 0.0,
+   "0.5": 0.0,
+   "1.0": 0.115,
+   "1.5": 0.004,
+   "2.0": 0.159,
+   "3.0": 0.163,
+   "5.0": 0.559
+  },
+  "plateau_within_1se": [
+   1.0,
+   1.5,
+   2.0,
+   3.0,
+   5.0
+  ],
+  "plateau_centre": 2.0
+ },
+ "nested": {
+  "picks": {
+   "2024": 1.0,
+   "2025": 5.0,
+   "2026": 5.0
+  },
+  "pooled": {
+   "seats": 1083,
+   "changed": 169,
+   "wins_today": 426,
+   "wins": 411,
+   "faab_today": 3468,
+   "faab": 2116,
+   "surplus": 482.0,
+   "se": 162.4,
+   "z": 2.97,
+   "points": 188.0,
+   "clusters": 49
+  },
+  "by_season": {
+   "2024": {
+    "seats": 327,
+    "changed": 18,
+    "wins_today": 144,
+    "wins": 144,
+    "faab_today": 1040,
+    "faab": 914,
+    "surplus": 126.0,
+    "se": 33.9,
+    "z": 3.71,
+    "points": 49.1,
+    "clusters": 17
+   },
+   "2025": {
+    "seats": 362,
+    "changed": 70,
+    "wins_today": 139,
+    "wins": 135,
+    "faab_today": 929,
+    "faab": 485,
+    "surplus": 133.0,
+    "se": 102.4,
+    "z": 1.3,
+    "points": 51.9,
+    "clusters": 17
+   },
+   "2026": {
+    "seats": 394,
+    "changed": 81,
+    "wins_today": 143,
+    "wins": 132,
+    "faab_today": 1499,
+    "faab": 717,
+    "surplus": 223.0,
+    "se": 123.9,
+    "z": 1.8,
+    "points": 87.0,
+    "clusters": 15
+   }
+  },
+  "changed": {
+   "seats": 169,
+   "changed": 169,
+   "wins_today": 128,
+   "wins": 113,
+   "faab_today": 1465,
+   "faab": 113,
+   "surplus": 482.0,
+   "se": 160.2,
+   "z": 3.01,
+   "points": 188.0,
+   "clusters": 42
+  },
+  "changed_contested": {
+   "seats": 58,
+   "changed": 58,
+   "wins_today": 17,
+   "wins": 2,
+   "faab_today": 382,
+   "faab": 2,
+   "surplus": -490.0,
+   "se": 152.3,
+   "z": -3.22,
+   "points": -191.1,
+   "clusters": 23
+  },
+  "proposed_G": 5.0,
+  "sound_path": false
+ },
+ "cells": {
+  "weeks 1-6": {
+   "seats": 498,
+   "team_seasons_ok": true,
+   "best_G": 2.0,
+   "curve": {
+    "all": 0.0,
+    "0.01": 136.0,
+    "0.5": 166.0,
+    "1.0": 301.0,
+    "1.5": 223.0,
+    "2.0": 305.0,
+    "3.0": 276.0,
+    "5.0": 293.0
+   },
+   "at_pooled_G": {
+    "seats": 498,
+    "changed": 102,
+    "wins_today": 206,
+    "wins": 190,
+    "faab_today": 2230,
+    "faab": 985,
+    "surplus": 293.0,
+    "se": 220.6,
+    "z": 1.33,
+    "points": 114.3,
+    "clusters": 24
+   },
+   "own_minus_pooled": 12.0,
+   "se_diff": 159.4,
+   "differs_2se": false
+  },
+  "weeks 7-12": {
+   "seats": 575,
+   "team_seasons_ok": true,
+   "best_G": 3.0,
+   "curve": {
+    "all": 0.0,
+    "0.01": 142.0,
+    "0.5": 170.0,
+    "1.0": 221.0,
+    "1.5": 280.0,
+    "2.0": 288.0,
+    "3.0": 320.0,
+    "5.0": 297.0
+   },
+   "at_pooled_G": {
+    "seats": 575,
+    "changed": 107,
+    "wins_today": 231,
+    "wins": 224,
+    "faab_today": 1564,
+    "faab": 980,
+    "surplus": 297.0,
+    "se": 91.0,
+    "z": 3.26,
+    "points": 115.8,
+    "clusters": 24
+   },
+   "own_minus_pooled": 23.0,
+   "se_diff": 71.9,
+   "differs_2se": false
+  },
+  "weeks 13-17": {
+   "seats": 278,
+   "team_seasons_ok": false,
+   "best_G": 5.0,
+   "curve": {
+    "all": 0.0,
+    "0.01": 32.0,
+    "0.5": 39.0,
+    "1.0": 99.0,
+    "1.5": 116.0,
+    "2.0": 124.0,
+    "3.0": 143.0,
+    "5.0": 232.0
+   },
+   "at_pooled_G": {
+    "seats": 278,
+    "changed": 60,
+    "wins_today": 113,
+    "wins": 112,
+    "faab_today": 508,
+    "faab": 227,
+    "surplus": 232.0,
+    "se": 42.5,
+    "z": 5.46,
+    "points": 90.5,
+    "clusters": 18
+   },
+   "own_minus_pooled": 0.0,
+   "se_diff": 0.0,
+   "differs_2se": false
+  },
+  "skill": {
+   "seats": 873,
+   "team_seasons_ok": true,
+   "best_G": 5.0,
+   "curve": {
+    "all": 0.0,
+    "0.01": 273.0,
+    "0.5": 335.0,
+    "1.0": 548.0,
+    "1.5": 538.0,
+    "2.0": 615.0,
+    "3.0": 596.0,
+    "5.0": 770.0
+   },
+   "at_pooled_G": {
+    "seats": 873,
+    "changed": 174,
+    "wins_today": 378,
+    "wins": 358,
+    "faab_today": 3631,
+    "faab": 1834,
+    "surplus": 770.0,
+    "se": 278.6,
+    "z": 2.76,
+    "points": 300.3,
+    "clusters": 66
+   },
+   "own_minus_pooled": 0.0,
+   "se_diff": 0.0,
+   "differs_2se": false
+  },
+  "kdef": {
+   "seats": 478,
+   "team_seasons_ok": true,
+   "best_G": 3.0,
+   "curve": {
+    "all": 0.0,
+    "0.01": 37.0,
+    "0.5": 40.0,
+    "1.0": 73.0,
+    "1.5": 81.0,
+    "2.0": 102.0,
+    "3.0": 143.0,
+    "5.0": 52.0
+   },
+   "at_pooled_G": {
+    "seats": 478,
+    "changed": 95,
+    "wins_today": 172,
+    "wins": 168,
+    "faab_today": 671,
+    "faab": 358,
+    "surplus": 52.0,
+    "se": 138.4,
+    "z": 0.38,
+    "points": 20.3,
+    "clusters": 64
+   },
+   "own_minus_pooled": 91.0,
+   "se_diff": 136.3,
+   "differs_2se": false
+  },
+  "contested": {
+   "seats": 537,
+   "team_seasons_ok": true,
+   "best_G": "all",
+   "curve": {
+    "all": 0.0,
+    "0.01": -22.0,
+    "0.5": -22.0,
+    "1.0": -58.0,
+    "1.5": -211.0,
+    "2.0": -249.0,
+    "3.0": -465.0,
+    "5.0": -781.0
+   },
+   "at_pooled_G": {
+    "seats": 537,
+    "changed": 83,
+    "wins_today": 84,
+    "wins": 60,
+    "faab_today": 1111,
+    "faab": 604,
+    "surplus": -781.0,
+    "se": 236.5,
+    "z": -3.3,
+    "points": -304.6,
+    "clusters": 57
+   },
+   "own_minus_pooled": 781.0,
+   "se_diff": 236.5,
+   "differs_2se": true
+  },
+  "uncontested": {
+   "seats": 814,
+   "team_seasons_ok": true,
+   "best_G": 5.0,
+   "curve": {
+    "all": 0.0,
+    "0.01": 332.0,
+    "0.5": 397.0,
+    "1.0": 679.0,
+    "1.5": 830.0,
+    "2.0": 966.0,
+    "3.0": 1204.0,
+    "5.0": 1603.0
+   },
+   "at_pooled_G": {
+    "seats": 814,
+    "changed": 186,
+    "wins_today": 466,
+    "wins": 466,
+    "faab_today": 3191,
+    "faab": 1588,
+    "surplus": 1603.0,
+    "se": 170.8,
+    "z": 9.39,
+    "points": 625.2,
+    "clusters": 66
+   },
+   "own_minus_pooled": 0.0,
+   "se_diff": 0.0,
+   "differs_2se": false
+  }
+ },
+ "grid_extended": {
+  "all": {
+   "surplus": 0.0,
+   "se": 0.0,
+   "z": null,
+   "wins": 550,
+   "faab": 4302,
+   "changed": 0,
+   "changed_by_budget": 0,
+   "changed_nobody_counts": 0,
+   "changed_contested": 0,
+   "wins_lost": 0,
+   "contested": {
+    "seats": 537,
+    "changed": 0,
+    "wins_today": 84,
+    "wins": 84,
+    "faab_today": 1111,
+    "faab": 1111,
+    "surplus": 0.0,
+    "se": 0.0,
+    "z": null,
+    "points": 0.0,
+    "clusters": 57
+   },
+   "uncontested": {
+    "seats": 814,
+    "changed": 0,
+    "wins_today": 466,
+    "wins": 466,
+    "faab_today": 3191,
+    "faab": 3191,
+    "surplus": 0.0,
+    "se": 0.0,
+    "z": null,
+    "points": 0.0,
+    "clusters": 66
+   }
+  },
+  "0.01": {
+   "surplus": 310.0,
+   "se": 77.0,
+   "z": 4.02,
+   "wins": 549,
+   "faab": 3944,
+   "changed": 42,
+   "changed_by_budget": 0,
+   "changed_nobody_counts": 42,
+   "changed_contested": 9,
+   "wins_lost": 1,
+   "contested": {
+    "seats": 537,
+    "changed": 9,
+    "wins_today": 84,
+    "wins": 83,
+    "faab_today": 1111,
+    "faab": 1085,
+    "surplus": -22.0,
+    "se": 22.0,
+    "z": -1.0,
+    "points": -8.6,
+    "clusters": 57
+   },
+   "uncontested": {
+    "seats": 814,
+    "changed": 33,
+    "wins_today": 466,
+    "wins": 466,
+    "faab_today": 3191,
+    "faab": 2859,
+    "surplus": 332.0,
+    "se": 74.1,
+    "z": 4.48,
+    "points": 129.5,
+    "clusters": 66
+   }
+  },
+  "0.5": {
+   "surplus": 375.0,
+   "se": 78.7,
+   "z": 4.77,
+   "wins": 549,
+   "faab": 3879,
+   "changed": 54,
+   "changed_by_budget": 0,
+   "changed_nobody_counts": 54,
+   "changed_contested": 14,
+   "wins_lost": 1,
+   "contested": {
+    "seats": 537,
+    "changed": 14,
+    "wins_today": 84,
+    "wins": 83,
+    "faab_today": 1111,
+    "faab": 1085,
+    "surplus": -22.0,
+    "se": 22.0,
+    "z": -1.0,
+    "points": -8.6,
+    "clusters": 57
+   },
+   "uncontested": {
+    "seats": 814,
+    "changed": 40,
+    "wins_today": 466,
+    "wins": 466,
+    "faab_today": 3191,
+    "faab": 2794,
+    "surplus": 397.0,
+    "se": 75.5,
+    "z": 5.25,
+    "points": 154.8,
+    "clusters": 66
+   }
+  },
+  "1.0": {
+   "surplus": 621.0,
+   "se": 124.2,
+   "z": 5.0,
+   "wins": 547,
+   "faab": 3533,
+   "changed": 93,
+   "changed_by_budget": 0,
+   "changed_nobody_counts": 93,
+   "changed_contested": 20,
+   "wins_lost": 3,
+   "contested": {
+    "seats": 537,
+    "changed": 20,
+    "wins_today": 84,
+    "wins": 81,
+    "faab_today": 1111,
+    "faab": 1021,
+    "surplus": -58.0,
+    "se": 41.9,
+    "z": -1.39,
+    "points": -22.6,
+    "clusters": 57
+   },
+   "uncontested": {
+    "seats": 814,
+    "changed": 73,
+    "wins_today": 466,
+    "wins": 466,
+    "faab_today": 3191,
+    "faab": 2512,
+    "surplus": 679.0,
+    "se": 115.8,
+    "z": 5.86,
+    "points": 264.8,
+    "clusters": 66
+   }
+  },
+  "1.5": {
+   "surplus": 619.0,
+   "se": 195.7,
+   "z": 3.16,
+   "wins": 543,
+   "faab": 3343,
+   "changed": 113,
+   "changed_by_budget": 0,
+   "changed_nobody_counts": 113,
+   "changed_contested": 26,
+   "wins_lost": 7,
+   "contested": {
+    "seats": 537,
+    "changed": 26,
+    "wins_today": 84,
+    "wins": 77,
+    "faab_today": 1111,
+    "faab": 982,
+    "surplus": -211.0,
+    "se": 150.9,
+    "z": -1.4,
+    "points": -82.3,
+    "clusters": 57
+   },
+   "uncontested": {
+    "seats": 814,
+    "changed": 87,
+    "wins_today": 466,
+    "wins": 466,
+    "faab_today": 3191,
+    "faab": 2361,
+    "surplus": 830.0,
+    "se": 123.3,
+    "z": 6.73,
+    "points": 323.7,
+    "clusters": 66
+   }
+  },
+  "2.0": {
+   "surplus": 717.0,
+   "se": 197.2,
+   "z": 3.64,
+   "wins": 541,
+   "faab": 3180,
+   "changed": 140,
+   "changed_by_budget": 1,
+   "changed_nobody_counts": 139,
+   "changed_contested": 36,
+   "wins_lost": 9,
+   "contested": {
+    "seats": 537,
+    "changed": 36,
+    "wins_today": 84,
+    "wins": 75,
+    "faab_today": 1111,
+    "faab": 955,
+    "surplus": -249.0,
+    "se": 152.6,
+    "z": -1.63,
+    "points": -97.1,
+    "clusters": 57
+   },
+   "uncontested": {
+    "seats": 814,
+    "changed": 104,
+    "wins_today": 466,
+    "wins": 466,
+    "faab_today": 3191,
+    "faab": 2225,
+    "surplus": 966.0,
+    "se": 125.3,
+    "z": 7.71,
+    "points": 376.7,
+    "clusters": 66
+   }
+  },
+  "3.0": {
+   "surplus": 739.0,
+   "se": 209.3,
+   "z": 3.53,
+   "wins": 537,
+   "faab": 2861,
+   "changed": 185,
+   "changed_by_budget": 0,
+   "changed_nobody_counts": 185,
+   "changed_contested": 48,
+   "wins_lost": 13,
+   "contested": {
+    "seats": 537,
+    "changed": 48,
+    "wins_today": 84,
+    "wins": 71,
+    "faab_today": 1111,
+    "faab": 874,
+    "surplus": -465.0,
+    "se": 197.3,
+    "z": -2.36,
+    "points": -181.3,
+    "clusters": 57
+   },
+   "uncontested": {
+    "seats": 814,
+    "changed": 137,
+    "wins_today": 466,
+    "wins": 466,
+    "faab_today": 3191,
+    "faab": 1987,
+    "surplus": 1204.0,
+    "se": 126.7,
+    "z": 9.5,
+    "points": 469.6,
+    "clusters": 66
+   }
+  },
+  "5.0": {
+   "surplus": 822.0,
+   "se": 239.1,
+   "z": 3.44,
+   "wins": 526,
+   "faab": 2192,
+   "changed": 269,
+   "changed_by_budget": 0,
+   "changed_nobody_counts": 269,
+   "changed_contested": 83,
+   "wins_lost": 24,
+   "contested": {
+    "seats": 537,
+    "changed": 83,
+    "wins_today": 84,
+    "wins": 60,
+    "faab_today": 1111,
+    "faab": 604,
+    "surplus": -781.0,
+    "se": 236.5,
+    "z": -3.3,
+    "points": -304.6,
+    "clusters": 57
+   },
+   "uncontested": {
+    "seats": 814,
+    "changed": 186,
+    "wins_today": 466,
+    "wins": 466,
+    "faab_today": 3191,
+    "faab": 1588,
+    "surplus": 1603.0,
+    "se": 170.8,
+    "z": 9.39,
+    "points": 625.2,
+    "clusters": 66
+   }
+  },
+  "8.0": {
+   "surplus": 729.0,
+   "se": 324.8,
+   "z": 2.24,
+   "wins": 519,
+   "faab": 1779,
+   "changed": 329,
+   "changed_by_budget": 0,
+   "changed_nobody_counts": 329,
+   "changed_contested": 100,
+   "wins_lost": 31,
+   "contested": {
+    "seats": 537,
+    "changed": 100,
+    "wins_today": 84,
+    "wins": 53,
+    "faab_today": 1111,
+    "faab": 504,
+    "surplus": -1187.0,
+    "se": 369.3,
+    "z": -3.21,
+    "points": -462.9,
+    "clusters": 57
+   },
+   "uncontested": {
+    "seats": 814,
+    "changed": 229,
+    "wins_today": 466,
+    "wins": 466,
+    "faab_today": 3191,
+    "faab": 1275,
+    "surplus": 1916.0,
+    "se": 181.3,
+    "z": 10.57,
+    "points": 747.2,
+    "clusters": 66
+   }
+  },
+  "12.0": {
+   "surplus": 865.0,
+   "se": 363.8,
+   "z": 2.38,
+   "wins": 505,
+   "faab": 1086,
+   "changed": 422,
+   "changed_by_budget": 0,
+   "changed_nobody_counts": 422,
+   "changed_contested": 130,
+   "wins_lost": 45,
+   "contested": {
+    "seats": 537,
+    "changed": 130,
+    "wins_today": 84,
+    "wins": 39,
+    "faab_today": 1111,
+    "faab": 325,
+    "surplus": -1565.0,
+    "se": 402.7,
+    "z": -3.89,
+    "points": -610.4,
+    "clusters": 57
+   },
+   "uncontested": {
+    "seats": 814,
+    "changed": 292,
+    "wins_today": 466,
+    "wins": 466,
+    "faab_today": 3191,
+    "faab": 761,
+    "surplus": 2430.0,
+    "se": 212.8,
+    "z": 11.42,
+    "points": 947.7,
+    "clusters": 66
+   }
+  },
+  "nobody": {
+   "surplus": 531.0,
+   "se": 552.7,
+   "z": 0.96,
+   "wins": 492,
+   "faab": 492,
+   "changed": 480,
+   "changed_by_budget": 0,
+   "changed_nobody_counts": 480,
+   "changed_contested": 157,
+   "wins_lost": 58,
+   "contested": {
+    "seats": 537,
+    "changed": 157,
+    "wins_today": 84,
+    "wins": 26,
+    "faab_today": 1111,
+    "faab": 26,
+    "surplus": -2194.0,
+    "se": 591.2,
+    "z": -3.71,
+    "points": -855.7,
+    "clusters": 57
+   },
+   "uncontested": {
+    "seats": 814,
+    "changed": 323,
+    "wins_today": 466,
+    "wins": 466,
+    "faab_today": 3191,
+    "faab": 466,
+    "surplus": 2725.0,
+    "se": 237.8,
+    "z": 11.46,
+    "points": 1062.8,
+    "clusters": 66
+   }
+  }
+ },
+ "second_richest": {
+  "seats": 1351,
+  "changed": 0,
+  "wins_today": 550,
+  "wins": 550,
+  "faab_today": 4302,
+  "faab": 4302,
+  "surplus": 0.0,
+  "se": 0.0,
+  "z": null,
+  "points": 0.0,
+  "clusters": 66
+ },
+ "pos_need": {
+  "seats": 1351,
+  "changed": 54,
+  "wins_today": 550,
+  "wins": 549,
+  "faab_today": 4302,
+  "faab": 3879,
+  "surplus": 375.0,
+  "se": 78.7,
+  "z": 4.77,
+  "points": 146.2,
+  "clusters": 66
+ },
+ "actual_bids": {
+  "all": {
+   "wins": 769,
+   "changed": 0,
+   "saved": 0
+  },
+  "derived": {
+   "wins": 769,
+   "changed": 497,
+   "saved": 3996,
+   "lost": 127
+  }
+ },
+ "display": {
+  "all": {
+   "bids": 820,
+   "all": {
+    "changed": 0,
+    "by_3_plus": 0,
+    "lost": 0
+   },
+   "derived": {
+    "changed": 269,
+    "by_3_plus": 228,
+    "lost": 24
+   },
+   "rivals_who_can_top": {
+    "min": 7,
+    "p10": 11,
+    "median": 11
+   },
+   "two_or_fewer_can_top": 0,
+   "five_or_fewer_can_top": 0,
+   "richest_rival_minus_bid": {
+    "min": 111,
+    "under_50": 0,
+    "median": 232
+   }
+  },
+  "weeks 1-6": {
+   "bids": 339,
+   "all": {
+    "changed": 0,
+    "by_3_plus": 0,
+    "lost": 0
+   },
+   "derived": {
+    "changed": 102,
+    "by_3_plus": 93,
+    "lost": 16
+   },
+   "rivals_who_can_top": {
+    "min": 11,
+    "p10": 11,
+    "median": 11
+   },
+   "two_or_fewer_can_top": 0,
+   "five_or_fewer_can_top": 0,
+   "richest_rival_minus_bid": {
+    "min": 180,
+    "under_50": 0,
+    "median": 245
+   }
+  },
+  "weeks 7-12": {
+   "bids": 343,
+   "all": {
+    "changed": 0,
+    "by_3_plus": 0,
+    "lost": 0
+   },
+   "derived": {
+    "changed": 107,
+    "by_3_plus": 85,
+    "lost": 7
+   },
+   "rivals_who_can_top": {
+    "min": 10,
+    "p10": 11,
+    "median": 11
+   },
+   "two_or_fewer_can_top": 0,
+   "five_or_fewer_can_top": 0,
+   "richest_rival_minus_bid": {
+    "min": 138,
+    "under_50": 0,
+    "median": 229
+   }
+  },
+  "weeks 13-17": {
+   "bids": 138,
+   "all": {
+    "changed": 0,
+    "by_3_plus": 0,
+    "lost": 0
+   },
+   "derived": {
+    "changed": 60,
+    "by_3_plus": 50,
+    "lost": 1
+   },
+   "rivals_who_can_top": {
+    "min": 7,
+    "p10": 9,
+    "median": 11
+   },
+   "two_or_fewer_can_top": 0,
+   "five_or_fewer_can_top": 0,
+   "richest_rival_minus_bid": {
+    "min": 111,
+    "under_50": 0,
+    "median": 205
+   }
+  }
+ },
+ "live_boards": {
+  "boards": 12,
+  "bids": 25,
+  "changed": 0,
+  "by_3_plus": 0,
+  "boards_by_3_plus": 0,
+  "rows": [
+   {
+    "board": "1",
+    "week": 15,
+    "name": "Chiefs",
+    "bid": 14,
+    "richest_rival": 195,
+    "capped": 14
+   },
+   {
+    "board": "10",
+    "week": 15,
+    "name": "Matthew Stafford",
+    "bid": 1,
+    "richest_rival": 195,
+    "capped": 1
+   },
+   {
+    "board": "10",
+    "week": 15,
+    "name": "Matthew Stafford",
+    "bid": 1,
+    "richest_rival": 195,
+    "capped": 1
+   },
+   {
+    "board": "10",
+    "week": 15,
+    "name": "Chiefs",
+    "bid": 1,
+    "richest_rival": 195,
+    "capped": 1
+   },
+   {
+    "board": "12",
+    "week": 15,
+    "name": "Texans",
+    "bid": 30,
+    "richest_rival": 195,
+    "capped": 30
+   },
+   {
+    "board": "2",
+    "week": 15,
+    "name": "Cade Otton",
+    "bid": 21,
+    "richest_rival": 195,
+    "capped": 21
+   },
+   {
+    "board": "2",
+    "week": 15,
+    "name": "Matthew Stafford",
+    "bid": 7,
+    "richest_rival": 195,
+    "capped": 7
+   },
+   {
+    "board": "2",
+    "week": 15,
+    "name": "Kyle Pitts Sr.",
+    "bid": 4,
+    "richest_rival": 195,
+    "capped": 4
+   },
+   {
+    "board": "2",
+    "week": 15,
+    "name": "Pat Freiermuth",
+    "bid": 4,
+    "richest_rival": 195,
+    "capped": 4
+   },
+   {
+    "board": "2",
+    "week": 15,
+    "name": "Cade Otton",
+    "bid": 21,
+    "richest_rival": 195,
+    "capped": 21
+   },
+   {
+    "board": "2",
+    "week": 15,
+    "name": "Chiefs",
+    "bid": 30,
+    "richest_rival": 195,
+    "capped": 30
+   },
+   {
+    "board": "3",
+    "week": 15,
+    "name": "Matthew Stafford",
+    "bid": 6,
+    "richest_rival": 195,
+    "capped": 6
+   },
+   {
+    "board": "3",
+    "week": 15,
+    "name": "Matthew Stafford",
+    "bid": 6,
+    "richest_rival": 195,
+    "capped": 6
+   },
+   {
+    "board": "3",
+    "week": 15,
+    "name": "Chiefs",
+    "bid": 5,
+    "richest_rival": 195,
+    "capped": 5
+   },
+   {
+    "board": "6",
+    "week": 15,
+    "name": "Matthew Stafford",
+    "bid": 7,
+    "richest_rival": 148,
+    "capped": 7
+   },
+   {
+    "board": "6",
+    "week": 15,
+    "name": "Anthony Richardson Sr.",
+    "bid": 7,
+    "richest_rival": 148,
+    "capped": 7
+   },
+   {
+    "board": "6",
+    "week": 15,
+    "name": "Baker Mayfield",
+    "bid": 7,
+    "richest_rival": 148,
+    "capped": 7
+   },
+   {
+    "board": "6",
+    "week": 15,
+    "name": "Justin Herbert",
+    "bid": 7,
+    "richest_rival": 148,
+    "capped": 7
+   },
+   {
+    "board": "6",
+    "week": 15,
+    "name": "Geno Smith",
+    "bid": 7,
+    "richest_rival": 148,
+    "capped": 7
+   },
+   {
+    "board": "6",
+    "week": 15,
+    "name": "Matthew Stafford",
+    "bid": 7,
+    "richest_rival": 148,
+    "capped": 7
+   },
+   {
+    "board": "6",
+    "week": 15,
+    "name": "Chiefs",
+    "bid": 30,
+    "richest_rival": 148,
+    "capped": 30
+   },
+   {
+    "board": "6",
+    "week": 15,
+    "name": "Wil Lutz",
+    "bid": 6,
+    "richest_rival": 148,
+    "capped": 6
+   },
+   {
+    "board": "7",
+    "week": 15,
+    "name": "Texans",
+    "bid": 4,
+    "richest_rival": 195,
+    "capped": 4
+   },
+   {
+    "board": "8",
+    "week": 15,
+    "name": "Texans",
+    "bid": 5,
+    "richest_rival": 195,
+    "capped": 5
+   },
+   {
+    "board": "9",
+    "week": 15,
+    "name": "Chiefs",
+    "bid": 30,
+    "richest_rival": 195,
+    "capped": 30
+   }
+  ]
+ }
+}
