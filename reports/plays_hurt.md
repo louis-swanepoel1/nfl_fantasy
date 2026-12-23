@@ -91,7 +91,7 @@ Absolute error of chance × number against points scored (0 if he sat), 5,435 in
 at the Blend's match from his points a game. Gain = today's error − the arm's; z paired, clustered by team-game.
 Today 4.690.
 
-| Arm | MAE | Pooled | 2026 | Listed (1,895) | Starter-level | Listed starters | Unlisted | RB / WR / TE | Seasons 2021-26 (z) |
+| Arm | MAE | Pooled | 2026 | Listed (1,827) | Starter-level | Listed starters | Unlisted | RB / WR / TE | Seasons 2021-26 (z) |
 |---|---|---|---|---|---|---|---|---|---|
 | Recalibration alone | 4.679 | +0.23% (z 0.9) | z 1.1 | **z −1.3** | z 0.8 | z −0.4 | z 2.5 | −0.4 / 1.4 / −0.2 | −0.3, 0.6, 0.1, 1.3, −0.3, 1.1 |
 | Discount alone (today's chance) | 4.692 | −0.03% (z −0.4) | z 0.3 | z −0.4 | **z −2.4** | z −2.3 | 0 | −0.2 / −1.3 / 1.9 | −0.5, 0.7, −0.3, −0.3, −1.1, 0.3 |
