@@ -27,8 +27,14 @@ B_GRID = [-15 + 2.5 * i for i in range(23)]                 # level, points: -15
 D_GRID = [10.0 * i for i in range(13)]                      # games term, points per unit of played share: 0 .. 120
 S_GRID = [round(0.05 * i, 2) for i in range(15)]            # in-season shrink at the season's start: 0 .. 0.70
 CUT_GRID = [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50, 0.60]
+FINE_B = [1.25 * i for i in range(15)]                      # the level refined: 0 .. 17.5
 SPREAD_C = 2.0
 B = 1000
+
+
+def _once(r, idea, variant, spec, primary=True):
+    if (idea, variant) not in r._reg:           # a later registration (the refinement) leaves the earlier ones as they were
+        r.register(idea, variant, spec=spec, primary=primary)
 
 
 def register():
@@ -47,19 +53,26 @@ def register():
               "projected starter (proj at or over replacement) v the rest; a cell keeps its own value only if its optimum is over 2 "
               "bootstrap SE from the pooled one. Sound path, held out (each origin at its nested pick) against today: Brier pooled, "
               "the 2025 origin, and the targeted rows (p_worth 0.10-0.50 today) all z >= -1, and MAE pooled z >= -1. ")
-    r.register("kproj", "level", primary=True, spec=common + "PRIMARY: the level b alone (d = 0, s = 0).")
-    r.register("kproj", "level_games", primary=False, spec=common + "b and d together; d is kept only if its bootstrap 95% interval excludes 0 "
+    _once(r, "kproj", "level", primary=True, spec=common + "PRIMARY: the level b alone (d = 0, s = 0).")
+    _once(r, "kproj", "level_games", primary=False, spec=common + "b and d together; d is kept only if its bootstrap 95% interval excludes 0 "
                "and the pair beats the level alone held out.")
-    r.register("kproj", "level_shrink", primary=False, spec=common + "b and s together; s kept on the same rule. Compared with R3's spread "
+    _once(r, "kproj", "level_shrink", primary=False, spec=common + "b and s together; s kept on the same rule. Compared with R3's spread "
                "(SD x sqrt(1 + 2 x (1 - g)), chance only) on the same rows.")
-    r.register("kproj", "level_games_shrink", primary=False, spec=common + "All three, the joint grid.")
-    r.register("kproj", "fresh_fit", primary=False, spec="Diagnostic, the season's end only: the carryover refitted with the pair that has "
+    _once(r, "kproj", "level_games_shrink", primary=False, spec=common + "All three, the joint grid.")
+    _once(r, "kproj", "fresh_fit", primary=False, spec="Diagnostic, the season's end only: the carryover refitted with the pair that has "
                "just completed (targets <= s instead of < s). Is the level the fit's one-season lag?")
-    r.register("possible_p_kproj", "cut_on_corrected_p", primary=True, spec=(
+    _once(r, "possible_p_kproj", "cut_on_corrected_p", primary=True, spec=(
         "keepers.POSSIBLE_P re-derived on the corrected projection (each origin at its nested correction; R3's method and league bench "
         "rows 2023-25): cut* = C_spot / C_keeper pooled with bootstrap intervals, on p_worth at sd_proj and with R3's spread (c = 2). "
         "Policy grid " + str(CUT_GRID) + ": net points a team-season against today's rule (uncorrected raw p_worth >= 0.25). Sound "
         "path for the derived cut: pooled, the 2025 origin and the changed rows' team-seasons all z >= -1."))
+    _once(r, "kproj", "level_fine", primary=False, spec="The protocol's refinement of the primary, registered after the coarse run "
+               "(pooled optimum 10, plateau 5 to 12.5): the level on a 1.25 step from 0 to 17.5. Its readings give the derived b.")
+    _once(r, "kproj", "level_split", primary=False, spec="The interaction test's cells, registered after the coarse run showed the "
+               "in-season weeks and the projected starters over 2 SE from the pooled level: (1) one level in season and one at the "
+               "season's end, nested, against the single level; (2) the level by cell within in-season and end rows, and with the "
+               "in-season shrink at 0.5 (does the shrink remove the starter and week cells?); (3) held-out paired comparisons between "
+               "the families (shrink v level, games v level, all three v shrink).")
     print("registered", REG)
 
 
@@ -137,7 +150,8 @@ def score(scratch: Path, s8: Path):
              "share_under_0.5": a["gs"] < 0.5, "share_0.5_0.8": (a["gs"] >= 0.5) & (a["gs"] < 0.8), "share_0.8_plus": a["gs"] >= 0.8,
              "age_under_25": age < 25, "age_25_28": (age >= 25) & (age < 29), "age_29_plus": age >= 29,
              "starter": starter, "rest": ~starter, **{f"origin_{s}": a["s"] == s for s in ORIGINS},
-             "in_season": a["W"] != END, "end_share_under_0.5": (a["W"] == END) & (a["gs"] < 0.5),
+             "in_season": a["W"] != END, "end_starter": (a["W"] == END) & starter, "end_rest": (a["W"] == END) & ~starter,
+             "in_starter": (a["W"] != END) & starter, "in_rest": (a["W"] != END) & ~starter, "end_share_under_0.5": (a["W"] == END) & (a["gs"] < 0.5),
              "end_share_0.8_plus": (a["W"] == END) & (a["gs"] >= 0.8)}
         return m
     CM = cell_masks()
@@ -173,16 +187,18 @@ def score(scratch: Path, s8: Path):
 
     # ---------------------------------------------------------------- 2. the joint grid
     combos = [(b, d, s) for b in B_GRID for d in D_GRID for s in S_GRID]
+    combos += [(b, 0.0, 0.0) for b in FINE_B if b not in B_GRID]
     Kn = len(combos)
     LB, LM, LS, LO = (np.zeros((Kn, len(ri)), np.float32) for _ in range(4))
     for k, (b, d, s) in enumerate(combos):
         l = losses(corr(b, d, s, ri), ri)
         LB[k], LM[k], LS[k], LO[k] = l["brier"], l["mae"], l["se"], l["optse"]
     Ls = {"brier": LB, "mae": LM, "se": LS, "optse": LO}
-    fam = {"level": [k for k, c in enumerate(combos) if c[1] == 0 and c[2] == 0],
-           "level_games": [k for k, c in enumerate(combos) if c[2] == 0],
-           "level_shrink": [k for k, c in enumerate(combos) if c[1] == 0],
-           "level_games_shrink": list(range(Kn))}
+    fam = {"level": [k for k, c in enumerate(combos) if c[1] == 0 and c[2] == 0 and c[0] in B_GRID],
+           "level_fine": [k for k, c in enumerate(combos) if c[1] == 0 and c[2] == 0 and c[0] in FINE_B],
+           "level_games": [k for k, c in enumerate(combos) if c[2] == 0 and c[0] in B_GRID],
+           "level_shrink": [k for k, c in enumerate(combos) if c[1] == 0 and c[0] in B_GRID],
+           "level_games_shrink": [k for k, c in enumerate(combos) if c[0] in B_GRID]}
     k0 = combos.index((0.0, 0.0, 0.0))
 
     def readings(ks, mask, obj="brier"):
@@ -244,6 +260,15 @@ def score(scratch: Path, s8: Path):
                        "vs_pooled_z": round((cr["optimum"][0] - pooled_lv["optimum"][0]) / sdd, 2) if sdd else None,
                        "pooled_value_vs_today": {ob: stat(Ls[ob][pooled_lv["_kb"]], Ls[ob][k0], m) for ob in ("brier", "mae")}}
     out["level_cells"] = cells
+    # the level by cell once the in-season shrink is at 0.5
+    k05 = [k for k, c in enumerate(combos) if c[1] == 0 and c[2] == 0.5]
+    p05 = readings(k05, ones)
+    out["level_cells_at_shrink_0.5"] = {"pooled_b": p05["optimum"][0]}
+    for name in ("W5", "W8", "W11", "W14", "W99", "in_season", "starter", "rest", "in_starter", "in_rest", "end_starter", "end_rest", "QB", "RB", "WR", "TE"):
+        cr = readings(k05, CM[name])
+        sdd = float(np.std(cr["_picks"][:, 0] - p05["_picks"][:, 0]))
+        out["level_cells_at_shrink_0.5"][name] = {"optimum_b": cr["optimum"][0], "boot": cr["boot"]["b"],
+                                                  "vs_pooled_z": round((cr["optimum"][0] - p05["optimum"][0]) / sdd, 2) if sdd else None}
     # games term cells (level + games, s = 0): the d optimum by cell with b free
     lg = fam["level_games"]
     pooled_lg = readings(lg, ones)
@@ -258,6 +283,34 @@ def score(scratch: Path, s8: Path):
     ksh = readings(fam["level_shrink"], ones)["_kb"]
     out["shrink_vs_spread"] = {"spread_vs_today": stat(sp["brier"], L0["brier"], ins), "shrink_vs_today": stat(LB[ksh], L0["brier"], ins),
                                "shrink_vs_spread": stat(LB[ksh], sp["brier"], ins)}
+
+    # paired, held out: family against family; and one level in season, one at the end
+    def wf_loss(picks, obj):
+        wf = Ls[obj][k0].copy()
+        for s in (2023, 2024, 2025):
+            wf[a["s"] == s] = Ls[obj][picks[s]][a["s"] == s]
+        return wf
+    ho_ = a["s"] >= 2023
+    out["paired"] = {}
+    for x, y_ in (("level_shrink", "level"), ("level_games", "level"), ("level_games_shrink", "level_shrink"), ("level_games_shrink", "level"), ("level_fine", "level")):
+        out["paired"][f"{x}_vs_{y_}"] = {ob: {"pooled": stat(wf_loss(NP[x], ob), wf_loss(NP[y_], ob), ho_), "origin_2025": stat(wf_loss(NP[x], ob), wf_loss(NP[y_], ob), a["s"] == 2025),
+                                              "end": stat(wf_loss(NP[x], ob), wf_loss(NP[y_], ob), ho_ & (a["W"] == END))} for ob in ("brier", "mae", "optse")}
+    lf = fam["level_fine"]
+    split = {}
+    for part, pm in (("in_season", a["W"] != END), ("end", a["W"] == END)):
+        split[part] = {s: readings(lf, pm & np.isin(a["s"], tr))["_kb"] for s, tr in ((2023, [2022]), (2024, [2022, 2023]), (2025, [2022, 2023, 2024]), (2026, ORIGINS))}
+    sp_loss = {}
+    for ob in ("brier", "mae"):
+        w_ = Ls[ob][k0].copy()
+        for part, pm in (("in_season", a["W"] != END), ("end", a["W"] == END)):
+            for s in (2023, 2024, 2025):
+                m_ = pm & (a["s"] == s)
+                w_[m_] = Ls[ob][split[part][s]][m_]
+        sp_loss[ob] = w_
+    out["level_split"] = {"picks": {part: {str(s): combos[k][0] for s, k in d.items()} for part, d in split.items()},
+                          "vs_today": {ob: {"pooled": stat(sp_loss[ob], Ls[ob][k0], ho_), "origin_2025": stat(sp_loss[ob], Ls[ob][k0], a["s"] == 2025)} for ob in sp_loss},
+                          "vs_single_level": {ob: {"pooled": stat(sp_loss[ob], wf_loss(NP["level_fine"], ob), ho_), "origin_2025": stat(sp_loss[ob], wf_loss(NP["level_fine"], ob), a["s"] == 2025)} for ob in sp_loss}}
+    out["level_fine_curve"] = {str(combos[k][0]): {ob: stat(Ls[ob][k], Ls[ob][k0], ones) for ob in ("brier", "mae", "se", "optse")} for k in lf}
 
     # ---------------------------------------------------------------- 3. the derived correction, held out, every objective
     def theta_for(name):
@@ -395,7 +448,7 @@ def score(scratch: Path, s8: Path):
         return {"mid_rows": int(mid.sum()), "c_keeper": round(float(ck0), 1), "c_spot": round(float(cs0), 2), "cut": round(cut, 3),
                 "boot": [round(float(np.percentile(cb, q)), 3) for q in (2.5, 16, 50, 84, 97.5)], "grid": grid}
     out["cut"] = {"held_today": int(hold_today.sum()), "rows": len(L)}
-    for name in ("today_projection", "level", "level_games", "level_shrink", "level_games_shrink"):
+    for name in ("today_projection", "level", "level_fine", "level_games", "level_shrink", "level_games_shrink"):
         pl_, pg_ = (A["proj"][l_rows], a["proj"]) if name == "today_projection" else (proj_nested(name, l_rows), proj_nested(name, ri))
         out["cut"][name] = {"sd_proj": cut_block(pl_, pg_, 0.0), "spread_on": cut_block(pl_, pg_, SPREAD_C)}
 
@@ -405,6 +458,7 @@ def score(scratch: Path, s8: Path):
         f = out["families"][name]
         reg.record("kproj", name, {k: f[k] for k in ("pooled_optimum", "boot", "plateau_centre", "nested_picks")} | {"held_out": f["held_out"]["brier"], "held_out_mae": f["held_out"]["mae"]["pooled"], "best_two": out["best_two"][name]["all_weeks"]})
     reg.record("kproj", "fresh_fit", out["fresh_fit"])
+    reg.record("kproj", "level_split", {"split": out["level_split"], "paired": {k: v["brier"] for k, v in out["paired"].items()}, "at_shrink_0.5": out["level_cells_at_shrink_0.5"]})
     reg.record("possible_p_kproj", "cut_on_corrected_p", {n: {k: {x: v[k][x] for x in ("cut", "boot", "c_keeper", "c_spot")} | {"policy": v[k]["grid"][f"{v[k]['cut']:g}"]} for k in ("sd_proj", "spread_on")} for n, v in out["cut"].items() if isinstance(v, dict)})
     print("done")
 
