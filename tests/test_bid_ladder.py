@@ -24,12 +24,15 @@ class TheRungsStand(unittest.TestCase):
         self.assertEqual((bv.FUTURE_DISCOUNT, bv.FUTURE_CAP, bv.MIN_START_GAIN, bv.SOON_P, bv.SOON_GAIN),
                          (0.5, 0.25, 0.3, 0.5, 1.0))
 
-    def test_the_derived_rung_is_off(self):
-        self.assertFalse(bv.LADDER_TUNED)
-        self.assertEqual(bv.ladder(), {"q": 0.75, "need_q": 0.90, "no_rush": 1.1})
+    def test_the_derived_rung_is_on(self):
+        # On by the owner's word, 23 Dec 2026 ("Switch to 75th").
+        self.assertTrue(bv.LADDER_TUNED)
+        self.assertEqual(bv.ladder(), {"q": 0.75, "need_q": 0.75, "no_rush": 1.1})
 
-    def test_today_an_empty_spot_bids_over_the_90th(self):
-        self.assertEqual(bv.suggest_bid(100, MARKET, 200, "starter now", need=True)[0], 25)
+    def test_today_an_empty_spot_bids_over_the_75th(self):
+        self.assertEqual(bv.suggest_bid(100, MARKET, 200, "starter now", need=True)[0], 13)
+        with mock.patch.object(bv, "LADDER_TUNED", False):
+            self.assertEqual(bv.suggest_bid(100, MARKET, 200, "starter now", need=True)[0], 25)   # the old 90th
         self.assertEqual(bv.suggest_bid(100, MARKET, 200, "starter now")[0], 13)
         self.assertEqual(bv.suggest_bid(100, MARKET, 200, "starter soon")[0], 8)      # ceil(6 x 1.1 + 0.5)
 
@@ -45,7 +48,8 @@ class TheSwitch(unittest.TestCase):
     def test_on_changes_nothing_else(self):
         cases = [(100, "starter now", False), (100, "starter soon", False), (100, "future", False), (100, "bench", False),
                  (4, "starter now", True), (0.5, "starter now", True), (9, "starter now", False)]
-        before = [bv.suggest_bid(v, MARKET, 200, c, need=n) for v, c, n in cases]
+        with mock.patch.object(bv, "LADDER_TUNED", False):
+            before = [bv.suggest_bid(v, MARKET, 200, c, need=n) for v, c, n in cases]
         with mock.patch.object(bv, "LADDER_TUNED", True):
             after = [bv.suggest_bid(v, MARKET, 200, c, need=n) for v, c, n in cases]
         self.assertEqual(before, after)       # a need row worth under the market or the 75th is capped either way
@@ -63,7 +67,8 @@ class TheSwitch(unittest.TestCase):
 
     def test_a_market_without_a_90th_reads_the_same_either_way(self):
         mk = {"likely": 6, "p75": 12}
-        a = bv.suggest_bid(100, mk, 200, "starter now", need=True)
+        with mock.patch.object(bv, "LADDER_TUNED", False):
+            a = bv.suggest_bid(100, mk, 200, "starter now", need=True)
         with mock.patch.object(bv, "LADDER_TUNED", True):
             self.assertEqual(a, bv.suggest_bid(100, mk, 200, "starter now", need=True))
 

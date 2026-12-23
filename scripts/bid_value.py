@@ -79,7 +79,7 @@ LADDER_Q = 0.75             # starts now: MEASURED, level from the 50th to the 7
 NEED_Q = 0.90               # fills an empty spot: CHOSEN
 NEED_Q_DERIVED = 0.75       # ... measured: the 75th does better (4 fewer wins of 112 for $834 less; z 5.3, 4 of 4 seasons)
 NO_RUSH = 1.1               # starts later: MEASURED, level 1.0 to 1.25 (the same claims won); 1.5 loses (z -2.8)
-LADDER_TUNED = False
+LADDER_TUNED = True          # on (owner, 23 Dec 2026: "Switch to 75th"): an empty spot bids over the 75th
 
 
 def ladder() -> dict:

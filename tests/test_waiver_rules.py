@@ -118,7 +118,8 @@ class BidTiers(unittest.TestCase):
     MARKET = {"likely": 7, "p75": 12, "p90": 20}
 
     def test_tier_by_lineup_worth(self):
-        self.assertEqual(bid_value.suggest_bid(50, self.MARKET, 100, "bench", need=True)[0], 21)     # p90 + 1
+        # An empty spot bids over the 75th since the owner's switch of 23 Dec 2026 (Stage 10); the 90th before.
+        self.assertEqual(bid_value.suggest_bid(50, self.MARKET, 100, "bench", need=True)[0], 13)     # p75 + 1
         self.assertEqual(bid_value.suggest_bid(50, self.MARKET, 100, "starter now")[0], 13)          # p75 + 1
         self.assertEqual(bid_value.suggest_bid(50, self.MARKET, 100, "starter soon")[0], 9)          # likely x 1.1
         self.assertEqual(bid_value.suggest_bid(5, self.MARKET, 100, "starter soon")[:2], (1, "below market"))
