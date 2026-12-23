@@ -43,8 +43,11 @@ FINE = ((1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 7), (8, 9), (10, 11), (12, 9
 FLAT = tuple(round(0.05 * i, 2) for i in range(21))
 SMAX = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1.0)
 KS = (0, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32)
-GATE_B = tuple(round(0.1 * i, 1) for i in range(1, 11)) + (0.75,)
-GATE_M = (2, 3, 4, 5, 6, 8)
+GATE_B = tuple(round(0.05 * i, 2) for i in range(1, 21))       # refined to half the first grid's step (protocol 3)
+GATE_M = (2, 3, 4, 5, 6, 7, 8, 10)
+# The smooth form's best smax sat on its bound (1) and the game-count curve showed a step, so the family is extended
+# (registered before its scores, `reg2`): s(n) = smax x n^p / (n^p + k^p); p 1 is the smooth form, a large p a gate at k.
+HILL = ((0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1.0), (1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 12, 16, 24), (1, 2, 3, 4, 6, 10, 20))
 PGRID = (0.0, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 1.0)        # points: each cell is a Base refit
 PSMAX, PK = (0.5, 0.75, 1.0), (0.5, 1, 2, 4, 8)
 TOPK = {"RB": 24, "WR": 36, "TE": 12}
@@ -62,6 +65,8 @@ def sw(desc, n, today):
         return np.where(n >= desc[2], float(desc[1]), 0.0)
     if k == "smooth":
         return desc[1] * n / np.maximum(n + desc[2], 1e-9)
+    if k == "hill":
+        return desc[1] / (1.0 + (desc[2] / n) ** desc[3])
     out = np.full(n.shape, float(today))
     if k == "cells":
         for (_, lo, hi), s in zip(BANDS, desc[1:]):
@@ -82,6 +87,8 @@ def nm(desc):
         return f"gate {desc[1]:g} from {desc[2]}"
     if k == "smooth":
         return f"smooth {desc[1]:g} k {desc[2]:g}"
+    if k == "hill":
+        return f"hill {desc[1]:g} k {desc[2]:g} p {desc[3]:g}"
     if k == "cells":
         return "cells " + "/".join(f"{x:g}" for x in desc[1:])
     return f"{BANDS[desc[1]][0]} at {desc[2]:g}"
@@ -108,6 +115,21 @@ def register():
                              primary=False)
             reg.register(idea, "derived form", f"{obj}; the form the report proposes, scored as a fixed form "
                          "(a diagnostic: chosen after the tables)", primary=False)
+    print(f"registered: {REG}")
+
+
+def register2():
+    """The extension, registered after the first share tables and before any Hill or refined-gate score."""
+    reg = P.Registry(REG)
+    for q in QS:
+        idea = f"share {QN[q]} hill"
+        reg.register(idea, "hill nested", "MAE of the next healthy game's share; s(n) = smax n^p/(n^p + k^p); "
+                     f"smax, k, p in {HILL}; picked on earlier seasons, scored 2022-26; sound path: pooled, 2026 and "
+                     "each games band z >= -1. Decision rule, fixed now: if the pick for 2026 has p >= 6 (a step), the "
+                     "derived form is the gate at the refined grid's nested (b, m); otherwise the Hill at its pick. "
+                     "Points and pick-right then confirm the derived form by a Base refit (not harmful: z >= -1).",
+                     primary=True)
+        reg.register(idea, "gate nested, refined", f"same objective; b {GATE_B} from m {GATE_M}", primary=False)
     print(f"registered: {REG}")
 
 
@@ -233,7 +255,7 @@ def readings(F, E, cands, mask, base, value, label, res, key):
 
 def analyse(label, F, mask, n, err_of, today, masks, reg=None, idea=None, grids=None, fixed=None):
     """One quantity on one objective. err_of(desc) -> row errors (None when that form was not run)."""
-    g = grids or {"flat": FLAT, "smax": SMAX, "k": KS, "gate_b": GATE_B, "gate_m": GATE_M}
+    g = grids or {"flat": FLAT, "smax": SMAX, "k": KS, "gate_b": GATE_B, "gate_m": GATE_M, "hill": HILL}
     res = {"n": int(mask.sum())}
     cache = {}
 
@@ -249,7 +271,9 @@ def analyse(label, F, mask, n, err_of, today, masks, reg=None, idea=None, grids=
     base = err_of(("flat", today))
     res["mae"] = F.score(base, mask, T)
     print(f"\n### {label}: {res['n']} rows, today flat {today:g}, error {res['mae']:.4f}")
-    rec = (lambda v, r: reg.record(idea, v, r)) if reg is not None else (lambda v, r: None)
+    def rec(v, r):
+        if reg is not None and (idea, v) not in reg._res:       # a re-run never records a result twice
+            reg.record(idea, v, r)
 
     # 1. one weight, all rows and inside each games band (the protocol's "segment before pooling")
     print("\n| Rows | n | nested picks 2022..26 | nested v today 2022-26 | pooled optimum [5%, 95%] v today | plateau centre (range) |")
@@ -315,6 +339,11 @@ def analyse(label, F, mask, n, err_of, today, masks, reg=None, idea=None, grids=
             sm.append(("smooth", s, 0))
     sm = [c for c in dict.fromkeys(sm) if c in Es]
     forms["smooth (nested, PRIMARY)"] = (None, F.nested(Es, sm, mask))
+    hill, Eh = [], {}
+    if g.get("hill"):
+        hill = [("hill", a, k, p) for p in g["hill"][2] for k in g["hill"][1] for a in g["hill"][0]]
+        Eh = E_of(hill)
+        forms["hill (nested, extension's primary)"] = (None, F.nested(Eh, hill, mask))
     fixed_forms = [("gate", 0.75, 4)] + list(fixed or [])
     Ex = E_of(fixed_forms)
     print("\n| Form | value for 2026 (nested picks 2022..25 before it) | 2022-26 v today | won | 2026 | "
@@ -338,22 +367,30 @@ def analyse(label, F, mask, n, err_of, today, masks, reg=None, idea=None, grids=
     for d in fixed_forms:
         if d in Ex:
             res["forms"][nm(d)] = line(nm(d) + " (fixed)", Ex[d], "fixed")
-    # the primary's other two readings
-    opt = F.optimum(Es, sm, mask)
-    bs = F.boot(Es, sm, mask)
-    _, plat = F.plateau(Es, sm, mask)
+    # each family's other two readings: the pooled optimum with its bootstrap interval, and the plateau
     at = lambda c, x: float(sw(c, [x], today)[0])      # noqa: E731
     pts = (1, 2, 3, 4, 6, 8, 12)
-    print(f"\nSmooth form, pooled optimum {nm(opt)} ({cell(F.compare(base, Es[opt], mask))} v today); "
-          f"smax [5%, 95%] {ci([c[1] for c in bs])}, k {ci([c[2] for c in bs])}; plateau ({len(plat)} of {len(sm)} cells) "
-          f"centre smax {float(np.median([c[1] for c in plat])):g}, k {float(np.median([c[2] for c in plat])):g}.")
-    print("Season weight it implies by games played, optimum [5%, 95%] (plateau range): " + "; ".join(
-        f"{x}: {at(opt, x):.2f} [{ci([at(c, x) for c in bs])[0]:.2f}, {ci([at(c, x) for c in bs])[1]:.2f}] "
-        f"({min(at(c, x) for c in plat):.2f}-{max(at(c, x) for c in plat):.2f})" for x in pts))
-    res["smooth"] = {"opt": nm(opt), "smax_ci": ci([c[1] for c in bs]), "k_ci": ci([c[2] for c in bs]),
-                     "plateau_centre": [float(np.median([c[1] for c in plat])), float(np.median([c[2] for c in plat]))],
-                     "implied": {x: [at(opt, x), *ci([at(c, x) for c in bs])] for x in pts},
-                     "edge": opt[1] in (min(g["smax"]), max(g["smax"])) or opt[2] == max(g["k"])}
+    for fam, cands, Ec, pn in (("smooth", sm, Es, ("smax", "k")), ("gate", gate, Eg, ("b", "m")),
+                               ("hill", hill, Eh, ("smax", "k", "p"))):
+        if len(cands) < 2:
+            continue
+        opt = F.optimum(Ec, cands, mask)
+        bs = F.boot(Ec, cands, mask)
+        _, plat = F.plateau(Ec, cands, mask)
+        pc = [float(np.median([c[j + 1] for c in plat])) for j in range(len(pn))]
+        edge = [pn[j] for j in range(len(pn)) if opt[j + 1] in (min(c[j + 1] for c in cands), max(c[j + 1] for c in cands))]
+        print(f"\n{fam}: pooled optimum {nm(opt)} ({cell(F.compare(base, Ec[opt], mask))} v today, 2021-26); [5%, 95%] "
+              + ", ".join(f"{pn[j]} {ci([c[j + 1] for c in bs])}" for j in range(len(pn)))
+              + f"; plateau {len(plat)} of {len(cands)} cells, centre " + ", ".join(f"{pn[j]} {pc[j]:g}" for j in range(len(pn)))
+              + (f"; on the grid's edge: {', '.join(edge)}" if edge else "") + ".")
+        print("  season weight by games played, optimum [5%, 95%] (plateau range): " + "; ".join(
+            f"{x}: {at(opt, x):.2f} [{ci([at(c, x) for c in bs])[0]:.2f}, {ci([at(c, x) for c in bs])[1]:.2f}] "
+            f"({min(at(c, x) for c in plat):.2f}-{max(at(c, x) for c in plat):.2f})" for x in pts))
+        res[fam] = {"opt": nm(opt), "ci": {pn[j]: ci([c[j + 1] for c in bs]) for j in range(len(pn))}, "plateau_centre": pc,
+                    "plateau_n": len(plat), "edge": edge,
+                    "implied": {x: [at(opt, x), *ci([at(c, x) for c in bs]), min(at(c, x) for c in plat),
+                                    max(at(c, x) for c in plat)] for x in pts}}
+    opt = F.optimum(Es, sm, mask)
     f = res["forms"]
     rec("smooth nested", {"picks": f["smooth (nested, PRIMARY)"]["picks"], "pct": f["smooth (nested, PRIMARY)"]["all"]["pct"],
                           "z": f["smooth (nested, PRIMARY)"]["all"]["z"], "s26": f["smooth (nested, PRIMARY)"]["all"]["s26"],
@@ -364,9 +401,14 @@ def analyse(label, F, mask, n, err_of, today, masks, reg=None, idea=None, grids=
     if "gate 0.75 from 4" in f:
         rec("gate 0.75 from 4", {"pct": f["gate 0.75 from 4"]["all"]["pct"], "z": f["gate 0.75 from 4"]["all"]["z"],
                                  "s26": f["gate 0.75 from 4"]["all"]["s26"]})
-    if "gate (nested)" in f and reg is not None and (idea, "gate nested") in reg._reg:
-        rec("gate nested", {"picks": f["gate (nested)"]["picks"], "pct": f["gate (nested)"]["all"]["pct"],
-                            "z": f["gate (nested)"]["all"]["z"]})
+    if "gate (nested)" in f and reg is not None and (idea + " hill", "gate nested, refined") in reg._reg:
+        for nmf, var in (("hill (nested, extension's primary)", "hill nested"), ("gate (nested)", "gate nested, refined")):
+            if (idea + " hill", var) in reg._res:
+                continue
+            a = f[nmf]["all"]
+            reg.record(idea + " hill", var, {"picks": f[nmf]["picks"], "pct": a["pct"], "z": a["z"], "s26": a["s26"],
+                                             "z26": a["z26"], "bands_z": {b[0]: (f[nmf]["sub"][b[0]] or {}).get("z")
+                                                                          for b in BANDS}, "readings": res.get(nmf.split()[0])})
     return res
 
 
@@ -486,10 +528,10 @@ def lab_meta(L):
                         live=live, **{"m_" + k.replace(" ", "_"): v for k, v in L.masks.items()})
 
 
-def run_set(todo, tag):
+def run_set(todo, tag, meta=False):
     import champ_grid as CG
     L = CG.Lab()
-    if not (RC.WORK / "sg_meta.npz").exists():
+    if meta:
         lab_meta(L)
     f = RC.WORK / f"sg_preds_{tag}.npz"
     preds = dict(np.load(f)) if f.exists() else {}
@@ -503,7 +545,7 @@ def run_set(todo, tag):
 def points_level(i, n):
     todo = sorted(runs().items())
     todo = sorted(todo, key=lambda kv: (len(kv[1][1]), kv[0]))         # spread the long (three-position) runs
-    run_set([kv for j, kv in enumerate(todo) if j % n == i], f"{i}of{n}")
+    run_set([kv for j, kv in enumerate(todo) if j % n == i], f"{i}of{n}", meta=i == 0)
 
 
 def confirm(spec):
@@ -601,6 +643,8 @@ if __name__ == "__main__":
     a = sys.argv[1]
     if a == "reg":
         register()
+    elif a == "reg2":
+        register2()
     elif a == "share":
         share_level()
     elif a == "points":
