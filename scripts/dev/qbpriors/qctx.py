@@ -41,10 +41,27 @@ GRID = {
     "FORM_GAMES": [1, 2, 3, 4, 5, 6],
     "FORM_SHRINK_DB": [25, 50, 100, 200, 400, 800, 1600, 3200, 1e9],      # 1e9 = his baseline only (form says nothing)
     "FORM_SHRINK_GAMES": [0.5, 1, 2, 3, 5, 8, 12, 20, 1e9],
-    "WINDOW": [1, 2, 3, 4, 5, 6, 8, 10, 12],
 }
+# Round 2 (registered after the first read, before its scores): optima refined at half the step, edges extended
+# (PRIOR past 1.05 for veterans, FORM_GAMES past 6), and the split the first read's interaction test called for:
+# PRIOR and EPA_PRIOR each with its own value for a new QB (under 8 earlier starts) and for a veteran.
+REFINE = {
+    "SHRINK_DB": [125, 175, 250], "PRIOR": [0.50, 0.65, 1.10, 1.15, 1.20, 1.30],
+    "EPA_PRIOR": [-0.14, -0.10, -0.06, -0.02, 0.02], "FORM_GAMES": [8, 10], "FORM_SHRINK_DB": [300, 600],
+    "FORM_SHRINK_GAMES": [4, 6],
+}
+GRID = {k: sorted(set(v) | set(REFINE.get(k, []))) for k, v in GRID.items()}
+GRID.update({
+    "WINDOW": [1, 2, 3, 4, 5, 6, 8, 10, 12],
+})
 TODAY = {"SHRINK_DB": 150, "PRIOR": 0.85, "EPA_PRIOR": -0.08, "FORM_GAMES": 3, "FORM_SHRINK_DB": 100,
-         "FORM_SHRINK_GAMES": 3, "WINDOW": 6}
+         "FORM_SHRINK_GAMES": 3, "WINDOW": 6,
+         "PRIOR_NEW": 0.85, "PRIOR_VET": 0.85, "EPA_PRIOR_NEW": -0.08, "EPA_PRIOR_VET": -0.08}
+SPEC2 = (f"round 2, registered after round 1's read: grids refined and extended by {json.dumps(REFINE)}; and the split "
+         "round 1's interaction test called for (PRIOR and EPA_PRIOR differ between new QBs and veterans by more than "
+         "2 SE): SHRINK_DB x PRIOR_NEW x PRIOR_VET and SHRINK_DB x EPA_PRIOR_NEW x EPA_PRIOR_VET on the same grids, "
+         "new = under 8 earlier starts with 10+ dropbacks; same readings, proposal rule and bars. Diagnostic only: "
+         "the same split at cuts of 4, 12, 16 and 24 starts.")
 SOUND = "how far a QB's own record is trusted over the league's is a rate the data can measure on his next start"
 SPEC = (f"qb_context priors, grids {json.dumps(GRID)} (today {json.dumps(TODAY)}). Rows: every started game 2021-26 "
         "(most dropbacks for his team, 10+), rated on earlier games only. Objectives: SHRINK_DB x PRIOR jointly, "
@@ -90,7 +107,7 @@ def observations(ctx):
         nst = sum(1 for x in ctx.qb_games.get(g, []) if (x[0] < s or x[0] == s and x[1] < w) and x[3] >= Q.MIN_DROPBACKS)
         obs.append({"s": s, "w": w, "g": g, "lp": lp, "le": le, "db": v["db"], "pts": v["pts"], "epa": v["epa"],
                     "fpts": v.get("fpts", 0.0), "hp": hp, "he": he, "hd": hd, "chg": chg, "nst": nst,
-                    "hist": [(x[5], x[3], x[6]) for x in games[:16]]})
+                    "hist": [(x[5], x[3], x[6]) for x in games[:20]]})
     return obs
 
 
@@ -127,7 +144,8 @@ class Read:
                 continue
             g, se = stat(self.L[i, k] - self.L[j, k], self.A["cl"][k])
             gs.append(g); ses.append(se or 0.0); ma.append(self.L[i, k].mean())
-            per[y] = {"gain": g, "se": se, "z": (g / se if se else 0.0), "pct": g / ma[-1] if ma[-1] else None, "n": int(k.sum())}
+            per[y] = {"gain": g, "se": se, "z": (g / se if se else 0.0), "pct": g / ma[-1] if ma[-1] else None, "n": int(k.sum()),
+                      "mae_a": ma[-1], "mae_b": ma[-1] - g}
         if not gs:
             return None
         w = 1.0 / len(gs)
@@ -298,9 +316,11 @@ def main():
              "form points: FORM_SHRINK_GAMES", "WINDOW: return curve"]
     if reg.primary("qb_context") is None:
         reg.register("qb_context", names[0], SPEC, primary=True)
-    for n in names[1:]:
+    names2 = ["quality split: SHRINK_DB x PRIOR_NEW x PRIOR_VET", "EPA split: SHRINK_DB x EPA_PRIOR_NEW x EPA_PRIOR_VET",
+              "split cut diagnostic"]
+    for n in names[1:] + names2:
         if reg.entry("qb_context", n) is None:
-            reg.register("qb_context", n, "see the primary's spec", primary=False)
+            reg.register("qb_context", n, SPEC2 if n in names2 else "see the primary's spec", primary=False)
     if "--register" in sys.argv:
         return
     ctx = context()
@@ -338,7 +358,36 @@ def main():
     K, PR = GRID["SHRINK_DB"], GRID["PRIOR"]
     q = run(names[0], [(hp + k * p * lp) / (hd + k) / lp for k in K for p in PR], [K, PR],
             (K.index(150), PR.index(0.85)), a_ratio, ["SHRINK_DB", "PRIOR"])
+    new = cells["newqb"]
+
+    def split3(preds, n2):
+        """(k, p) predictions -> (k, p for a new QB, p for a veteran): each start reads its own cell's value."""
+        M = np.vstack(preds).reshape(len(K), n2, n)
+        return [np.where(new, M[i, a], M[i, b]) for i in range(len(K)) for a in range(n2) for b in range(n2)]
+
+    qp = [(hp + k * p * lp) / (hd + k) / lp for k in K for p in PR]
+    run(names2[0], split3(qp, len(PR)), [K, PR, PR], (K.index(150), PR.index(0.85), PR.index(0.85)), a_ratio,
+        ["SHRINK_DB", "PRIOR_NEW", "PRIOR_VET"])
+    print("\n### Split cut diagnostic (quality: each cut's own 2021-25 optimum against today's)\n")
+    M = (np.vstack(qp).reshape(len(K), len(PR), n) - a_ratio) ** 2 * wt
+    for cut in (4, 8, 12, 16, 24):
+        nw = arr("nst") < cut
+        best = None
+        for i in range(len(K)):
+            ln = np.array([np.mean([M[i, a][nw & (s == y)].mean() * (nw & (s == y)).mean() for y in DERIVE]) for a in range(len(PR))])
+            lv = np.array([np.mean([M[i, b][~nw & (s == y)].mean() * (~nw & (s == y)).mean() for y in DERIVE]) for b in range(len(PR))])
+            c = (ln.min() + lv.min(), i, int(ln.argmin()), int(lv.argmin()))
+            best = c if best is None or c < best else best
+        _, i, a, b = best
+        Rc = Read(np.vstack([M[K.index(150), PR.index(0.85)], np.where(nw, M[i, a], M[i, b])]), [[0, 1]], (0,), A)
+        g = Rc.gain(np.ones(n, bool), 0, 1)
+        g26 = Rc.gain(np.ones(n, bool), 0, 1, [2026])
+        res.setdefault("cut", {})[cut] = {"n_new": int(nw.sum()), "K": K[i], "new": PR[a], "vet": PR[b], "pooled": g, "y2026": g26}
+        print(f"- under {cut} starts ({int(nw.sum())} starts): SHRINK_DB {K[i]:g}, new {PR[a]:g}, veteran {PR[b]:g}: pooled {fz(g)}, 2026 {fz(g26)}")
     EP = GRID["EPA_PRIOR"]
+    ep = [(he + k * (le + e)) / (hd + k) - le for k in K for e in EP]
+    run(names2[1], split3(ep, len(EP)), [K, EP, EP], (K.index(150), EP.index(-0.08), EP.index(-0.08)), a_epa,
+        ["SHRINK_DB", "EPA_PRIOR_NEW", "EPA_PRIOR_VET"])
     run(names[1], [(he + k * (le + e)) / (hd + k) - le for k in K for e in EP], [K, EP],
         (K.index(150), EP.index(-0.08)), a_epa, ["SHRINK_DB", "EPA_PRIOR"])
     # form: his last fg games against the 10 before them (unweighted, as QBContext.form), baseline at today's priors
