@@ -1,6 +1,7 @@
 """Round 2 of the derivation protocol (reports/redo_r2_bars_rungs.md): the derived bars and rungs sit behind
-waivers.DERIVED_R2 / bid_value.DERIVED_R2, OFF. Off, every rule reads today's value; on (all, or by name), the
-derived one. Standard library, no network."""
+waivers.DERIVED_R2 / bid_value.DERIVED_R2. Off, every rule reads today's value; on (all, or by name), the
+derived one. Default (owner, 23 Dec 2026, "Switch all six on"): every waivers entry, and NO_RUSH and GO_BID_Q;
+LADDER_Q stays off (re-tested with rivals reacting). Standard library, no network."""
 from __future__ import annotations
 
 import sys
@@ -21,10 +22,32 @@ MAIN = {"rate": 0.51, "win": 0.14}       # a DEF claim at the week's main run: 5
 OTHER = {"rate": 0.14, "win": 0.14}      # another run: 88%
 
 
-class OffByDefault(unittest.TestCase):
-    def test_switches_are_off(self):
-        self.assertIs(W.DERIVED_R2, False)
-        self.assertIs(bv.DERIVED_R2, False)
+class Default(unittest.TestCase):
+    """No patch: the owner's six are on, LADDER_Q off; flipping one back fails here."""
+
+    def test_the_owners_six_are_on(self):
+        self.assertEqual(set(W.DERIVED_R2), {"STREAM_GAIN", "FA_EDGE", "KDEF_KEEP", "SWAP_CLOSE"})
+        self.assertEqual(set(bv.DERIVED_R2), {"NO_RUSH", "GO_BID_Q"})
+
+    def test_default_reads_the_derived_values(self):
+        self.assertEqual(W.stream_gain(), 1.875)
+        self.assertEqual(model.kdef_keep(), 1e-6)
+        self.assertEqual(model.swap_close(), 0.9)
+        self.assertEqual(bv.ladder()["no_rush"], 1.0)
+        self.assertEqual(go_for_it.bid_q(), 0.80)
+        self.assertEqual(bv.ladder()["q"], 0.75)                  # LADDER_Q stays off
+        self.assertEqual(bv.suggest_bid(40, MARKET, 100, "starter now")[0], 13)   # today's rung, no derived mark
+        self.assertEqual(bv.suggest_bid(40, MARKET, 100, "starter soon")[0], 7)   # NO_RUSH: likely + 1
+        self.assertTrue(W.free_add_over_claim(7.0, 8.3, 5.0, MAIN, 5))           # FA_EDGE: the landing chance
+        self.assertFalse(W.free_add_over_claim(7.0, 8.3, 5.0, OTHER, 1))
+
+
+class Off(unittest.TestCase):
+    def setUp(self):
+        for mod in (W, bv):
+            p = mock.patch.object(mod, "DERIVED_R2", False)
+            p.start()
+            self.addCleanup(p.stop)
 
     def test_values_are_the_derived_ones(self):
         self.assertEqual(W.DERIVED_R2_VALUES, {"STREAM_GAIN": 1.875, "FA_EDGE": "landing", "KDEF_KEEP": 0.0, "SWAP_CLOSE": 0.9})
@@ -109,7 +132,8 @@ class On(unittest.TestCase):
 
     def test_go_for_it_price(self):
         entry = {"bids": list(range(1, 21)), "basis": "first"}
-        off = go_for_it.price(entry)
+        with mock.patch.object(bv, "DERIVED_R2", False):
+            off = go_for_it.price(entry)
         with mock.patch.object(bv, "DERIVED_R2", True):
             on = go_for_it.price(entry)
         self.assertEqual(off["bid"], go_for_it.quantile(entry["bids"], 0.75))
@@ -120,7 +144,8 @@ class On(unittest.TestCase):
         a = {"id": "a", "pos": "K", "exp_pts": 8.0}
         b = {"id": "b", "pos": "K", "exp_pts": 8.0}
         c = {"id": "c", "pos": "K", "exp_pts": 8.3}
-        self.assertGreater(model._score(a, {"a"}), model._score(c, {"a"}))          # off: 0.5 keeps the starter
+        with mock.patch.object(W, "DERIVED_R2", False):
+            self.assertGreater(model._score(a, {"a"}), model._score(c, {"a"}))      # off: 0.5 keeps the starter
         with mock.patch.object(W, "DERIVED_R2", {"KDEF_KEEP"}):
             self.assertGreater(model._score(a, {"a"}), model._score(b, {"a"}))
             self.assertGreater(model._score(c, {"a"}), model._score(a, {"a"}))

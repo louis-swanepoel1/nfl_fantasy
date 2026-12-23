@@ -1,6 +1,6 @@
-"""Redo R1's derived serve-time leans sit behind a switch that is off (reports/redo_r1_blend_leans.md,
-reports/derivation_protocol.md): off = every lean exactly as before; on = R1_DERIVED for the positions it names,
-this week's row only. Standard library, no network."""
+"""Redo R1's derived serve-time leans sit behind a switch, ON since the owner's word (23 Dec 2026, "All four on";
+reports/redo_r1_blend_leans.md, reports/derivation_protocol.md): off = every lean exactly as before; on (the
+default) = R1_DERIVED for the positions it names, this week's row only. Standard library, no network."""
 from __future__ import annotations
 
 import sys
@@ -30,9 +30,22 @@ def trig_row(**kw):
     return r
 
 
+class Default(unittest.TestCase):
+    def test_on_by_default(self):
+        # the owner's word, 23 Dec 2026: "All four on"
+        self.assertIs(BM.DERIVED_R1, True)
+        self.assertAlmostEqual(BM.r1_lean_weight(22.0, "WR"), 0.30, places=12)
+        self.assertAlmostEqual(BM.r1("trigger_w", "WR")["qb"], 0.5, places=12)
+        self.assertAlmostEqual(BM.r1("hi_line_clip", "RB"), 0.05, places=12)
+
+
 class Off(unittest.TestCase):
-    def test_off_by_default(self):
-        self.assertIs(BM.DERIVED_R1, False)
+    def setUp(self):
+        p = mock.patch.object(BM, "DERIVED_R1", False)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_off_reads_nothing_derived(self):
         for name in BM.R1_DERIVED:
             for pos in ("RB", "WR", "TE"):
                 self.assertIsNone(BM.r1(name, pos))
@@ -51,10 +64,7 @@ class Off(unittest.TestCase):
 
 
 class On(unittest.TestCase):
-    def setUp(self):
-        p = mock.patch.object(BM, "DERIVED_R1", True)
-        p.start()
-        self.addCleanup(p.stop)
+    """The default state: no patch, so flipping the switch back fails here."""
 
     def test_the_wired_set_is_the_derived_one(self):
         self.assertEqual(BM.R1_DERIVED, {"lean": {"RB": {"base": 0.30, "max": 0.10}, "WR": {"base": 0.30, "max": 0.10}},
