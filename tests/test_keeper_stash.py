@@ -42,6 +42,23 @@ def my_row(pid, rnd, margin, sd=40.0):
             "p_worth": K.p_worth(margin, sd)}
 
 
+_SWITCH_OFF = []
+
+
+def setUpModule():
+    """These tests pin today's mechanics with team_weight.MODE "today" (rule 8's old 1.5 x playoff chance on Weeks
+    15-17); the flat mode (owner, 23 Dec 2026: "Flat now, log per-team") is tested in tests/test_team_weight.py."""
+    from unittest import mock as _m
+    p = _m.patch("team_weight.MODE", "today")
+    p.start()
+    _SWITCH_OFF.append(p)
+
+
+def tearDownModule():
+    while _SWITCH_OFF:
+        _SWITCH_OFF.pop().stop()
+
+
 class Glue(unittest.TestCase):
     def setUp(self):
         # Free agents: an undrafted WR (a 7th) with 15 games at 12 a game, a K (never), a drafted 1st-rounder.
