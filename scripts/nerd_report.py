@@ -58,8 +58,8 @@ DEFINITIONS = {
         f"{HI_IMPLIED:g}+ points, rows where triggered recency fired."),
     "Nudges": (
         "What we apply after the Blend's members, per position, this week and last: the line lean (rows leaned, their "
-        "mean weight), the lean raised for a QB change (weight 0.5) or a returner, triggered recency (weight, rows "
-        "fired, mean factor, from the ledger's trig), the high-line lift g (export's hi_line), and the level shift "
+        "mean weight; RB and WR read the derived Base share, 0.30 plus up to 0.10 by the line), the lean raised for a QB change (weight 0.5) or a returner, triggered recency (weight, WR's QB-change weight, rows "
+        "fired, mean factor, from the ledger's trig), the high-line lift g as served (capped; the export's fit beside it), and the level shift "
         "(export's this-week shift; WR's by-level table). A field the ledger or export lacks reads 'not live yet'."),
 }
 
@@ -173,6 +173,22 @@ def vs_sleeper(rows: list[dict]) -> dict:
     return {"n": len(rs), "mae_ours": round(mo, 2), "mae_sleeper": round(ms, 2)}
 
 
+def served_line_weight(e: dict, pos: str) -> float:
+    """The line lean a ledger entry was served on: this week's row reads the R1 Base share (blend_model.DERIVED_R1,
+    r1_lean_weight) where the switch names the position; an entry whose recorded lean is exactly today's old line
+    weight and not the R1 one was published before the switch (an earlier week), so it reads the old weight."""
+    import blend_model as BM
+    imp = implied_of(e)
+    old = BM.lean_weight(imp, pos)
+    new = BM.r1_lean_weight(imp, pos)
+    if new is None:
+        return old
+    w = _num(e.get("lean"))
+    if w is not None and abs(w - old) < 1e-3 and abs(w - new) > 1e-3:
+        return old
+    return new
+
+
 def nudges_week(rec: dict, export: dict[str, dict | None], trig_w: dict | None) -> dict:
     """Per Blend position: what was applied after the members this week (ledger entries, published before kickoff)
     and the export's fitted pieces. export: {pos: export json or None}; trig_w: TRIGGER_RECENT_W or None."""
@@ -181,12 +197,14 @@ def nudges_week(rec: dict, export: dict[str, dict | None], trig_w: dict | None) 
     entries = GL.wide_entries(rec)
     for pos in BLEND_POS:
         es = [e for _, e in entries.values() if e.get("pos") == pos and e.get("recipe") is not None]
-        line, qb, ret, trig, hi = [], 0, 0, [], []
+        line, qb, ret, trig, hi, served = [], 0, 0, [], [], []
         has_trig = any("trig" in e for e in es)
         has_hi = any("hi_line" in e for e in es)
         for e in es:
             w = _num(e.get("lean")) or 0.0
-            lw = BM.lean_weight(implied_of(e), pos)
+            if e.get("lean") is not None:
+                served.append(w)
+            lw = served_line_weight(e, pos)
             if lw > 0:
                 line.append(lw)
             if w > lw + 1e-3:
@@ -206,12 +224,16 @@ def nudges_week(rec: dict, export: dict[str, dict | None], trig_w: dict | None) 
         hl = ex.get("hi_line")
         out[pos] = {
             "rows": len(es),
-            "line_lean": {"n": len(line), "mean_w": round(sum(line) / len(line), 3) if line else None},
+            "line_lean": {"n": len(line), "mean_w": round(sum(line) / len(line), 3) if line else None,
+                          "mean_served": round(sum(served) / len(served), 3) if served else None},
             "qb_lean": qb, "ret_lean": ret if pos in BM.RET_LEAN_POS else None,
-            "trig": ({"w": (trig_w or {}).get(pos), "n": len(trig),
+            "trig": ({"w": (trig_w or {}).get(pos), "w_qb": (BM.r1("trigger_w", pos) or {}).get("qb"), "n": len(trig),
                       "mean_factor": round(sum(trig) / len(trig), 3) if trig else None}
                      if (has_trig or trig_w) else None),
-            "hi_line": ({"g": _num((hl or {}).get("g")) if isinstance(hl, dict) else None, "rows": len(hi)}
+            "hi_line": ({"g": _num((hl or {}).get("g")) if isinstance(hl, dict) else None,
+                         "g_served": (BM.hi_line_lift(ex, pos, BM.HI_LINE_IMPLIED)
+                                      if isinstance(hl, dict) and _num(hl.get("g")) is not None else None),
+                         "rows": len(hi)}
                         if (hl is not None or has_hi) else None),
             "shift": _num(ranked.get("shift")), "shift_unranked": _num(unranked.get("shift")),
             "shift_table": ranked.get("shift_table") if pos in BM.LEVEL_SHIFT_POS else None,
@@ -354,9 +376,13 @@ def _nudge_cells(n: dict | None) -> dict[str, str]:
         "QB lean": str(n.get("qb_lean", 0)),
         "Return lean": "-" if n.get("ret_lean") is None else str(n["ret_lean"]),
         "Triggered": "not live yet" if t is None else (f"w{t['w']} " if t.get("w") is not None else "")
+        + (f"(QB w{t['w_qb']}) " if t.get("w_qb") is not None else "")
         + f"{t['n']}" + (f" x{t['mean_factor']:.3f}" if t.get("mean_factor") else ""),
         "High-line g": "not live yet" if hl is None else
-        (f"{hl['g']:+.3f}" if hl.get("g") is not None else "-") + f" ({hl.get('rows', 0)})",
+        (f"{hl['g_served']:+.3f}" if hl.get("g_served") is not None else
+         f"{hl['g']:+.3f}" if hl.get("g") is not None else "-") + f" ({hl.get('rows', 0)})"
+        + (f" fit {hl['g']:+.3f}" if hl.get("g_served") is not None and hl.get("g") is not None
+           and abs(hl["g_served"] - hl["g"]) > 1e-9 else ""),
         "Shift": "no export" if n.get("shift") is None else f"{n['shift']:+.3f}",
     }
 

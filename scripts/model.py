@@ -19,6 +19,8 @@ from urllib.parse import quote_plus
 import gameclock as GC
 import lineup as LU
 import own_model as OM
+import playoff_weight
+import team_weight
 import status as AV
 import healthy_share as HS
 from sources import iso, kickoff_utc, nflverse_team, norm_name, num, sast
@@ -34,7 +36,7 @@ BIG_FAVOURITE = 7.0        # rule 2
 INACTIVES_BEFORE = timedelta(minutes=90)
 LAST_REG_WEEK = 17         # fantasy season ends with Week 17
 PLAYOFF_WEEKS = (15, 16, 17)
-PLAYOFF_WEIGHT = 1.5       # rest-of-season value counts playoff weeks 1.5x
+PLAYOFF_WEIGHT = playoff_weight.flat()   # rest-of-season value counts playoff weeks 1.5x (Stage 9: measured 0.97, wired off)
 SKILL = ("RB", "WR", "TE")
 
 # Share of total weight each season gets in a fitted model, by years back.
@@ -806,9 +808,9 @@ class Ctx:
         """Rest-of-season summary from a {week: points or None for bye} map."""
         reg = [v for w, v in weekly.items() if w not in PLAYOFF_WEEKS and v is not None]
         po = [v for w, v in weekly.items() if w in PLAYOFF_WEEKS and v is not None]
-        n = len([w for w in weekly if w not in PLAYOFF_WEEKS]) + PLAYOFF_WEIGHT * len(
-            [w for w in weekly if w in PLAYOFF_WEEKS])
-        value = (sum(reg) + PLAYOFF_WEIGHT * sum(po)) / n if n else 0.0
+        pw = team_weight.flat_weight()     # 1.0 (MODE "flat", owner 23 Dec 2026); "today": rule 8's 1.5
+        n = len([w for w in weekly if w not in PLAYOFF_WEEKS]) + pw * len([w for w in weekly if w in PLAYOFF_WEEKS])
+        value = (sum(reg) + pw * sum(po)) / n if n else 0.0
         return {"value": round(value, 2),
                 "playoff_avg": round(statistics.mean(po), 1) if po else None,
                 "byes": [w for w, v in weekly.items() if v is None]}
@@ -2410,6 +2412,20 @@ def _unavailable_names(inp: Inputs, team: str) -> set[str]:
 
 
 KDEF_KEEP = 0.5   # a rostered K/DEF must project this much more to bench Sleeper's starter
+SWAP_CLOSE = 0.85  # _swap_plan: a questionable bench player this close to the weakest starter is a close call
+
+
+def kdef_keep() -> float:
+    """KDEF_KEEP, or round 2's derived bar when waivers.DERIVED_R2 is on (0: any higher number starts; a tie
+    still keeps Sleeper's starter). reports/redo_r2_bars_rungs.md."""
+    import waivers
+    return waivers.derived_r2("KDEF_KEEP", KDEF_KEEP) or 1e-6
+
+
+def swap_close() -> float:
+    """SWAP_CLOSE, or the page's close-call ratio when waivers.DERIVED_R2 is on (derived 0.905, both populations)."""
+    import waivers
+    return waivers.derived_r2("SWAP_CLOSE", SWAP_CLOSE)
 
 
 def _score(p: dict, current: set[str], keep_qbs: set[str] = frozenset()) -> float:
@@ -2419,7 +2435,7 @@ def _score(p: dict, current: set[str], keep_qbs: set[str] = frozenset()) -> floa
     if p["pos"] in ("K", "DEF"):
         # Two rostered at K or DEF: start the one we project higher; keep Sleeper's
         # starter when they're within KDEF_KEEP points (noise). Adding one is a waiver move (rule 8).
-        return 1000.0 + ((p.get("exp_pts") or 0.0) + (KDEF_KEEP if p["id"] in current else 0.0)) / 100
+        return 1000.0 + ((p.get("exp_pts") or 0.0) + (kdef_keep() if p["id"] in current else 0.0)) / 100
     # A QB our model has no value for (an ID-map lag, a row that failed): Sleeper's starter first
     # among them. He ranks under every player we do value (code review 30 Nov 2026, BM-4: he used
     # to start over a QB projected 21) unless he's one of keep_qbs.
@@ -2502,7 +2518,7 @@ def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
     # A late swap plans for the case where he IS active, so compare his
     # value if he plays, not the value discounted for the injury.
     q_val = q.get("healthy_pts") or q["exp_pts"] or 0
-    close_call = bool(could_take) and q_val >= 0.85 * weakest
+    close_call = bool(could_take) and q_val >= swap_close() * weakest
     if not is_starter and not close_call:
         return None
     base = _lineup_total(lineup, by_id)

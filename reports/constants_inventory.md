@@ -46,11 +46,11 @@ alone the line lean (Stage 3) leads.
 | 4 | **Season-strength spread** `TAU` 48, `BLEND` 0.5. **Stage 4 done (22 Dec 2026): MEASURED, values stand** (`reports/stage4_league_odds.md`: level for `TAU` 24–60 and `BLEND` 0–0.75; the nested pick loses to today's, z −0.5; 48 is no longer a grid edge) | `league_sim.py:38-39` | Playoff, title and last-place odds, so every stake and bid weight | High. `code_review_2026_11_30.md` SWL-3: 48 sat at its grid's edge and did not hold on 2025 | Calibration (Brier, log loss) of weekly and season odds | Partly: this league 2023–26 (`league_backtest.py`), 4 seasons; the wide ledger since 13 Dec | S | 6.0 |
 | 5 (done 22 Dec: `reports/stage5_kdef_bars.md`) | **K/DEF bars** `STREAM_GAIN` 1.5 (**MEASURED, stands**: level for a bar from 1.0 to 2.0), `PIVOT_GAIN` 0.75 (**not derivable yet**: the live rest-of-season number can't be replayed; stays CHOSEN), `PIVOT_SHARE_CAP` 0.4 (**judgment**: 30 of 611 K/DEF claims bid 40%+, 24 from $36 or less) | `waivers.py:30-31, 1859` | When a kicker or defence stream or switch is suggested, and its bid cap | Medium to high: a weekly move on two lineup spots | Realised points gained per move; pick-right | Yes: K/DEF model rows 2021–26, rolling origin | S | 6.0 |
 | 6 (done 22 Dec: `reports/stage6_blend_cuts.md`) | **Blend cut points** `HI_LINE_IMPLIED` 25 (**MEASURED, stands**: level 22–28), `LEVEL_SHIFT_EDGES` (0, 4, 7, 10, 13) (**MEASURED, stand**: 3 to 8 equal-count bands within 1 SE), `QB_LEAN_DELTA` 0.08 (**MEASURED, stands**: 0.10+ worse, z −2.5), `RET_LEAN_FULL` 40 yards (**retired, not tuned**: no export serves the return lean), `HI_LINE_CLIP` 0.3 (never bound: largest |g| 0.25), `LEVEL_SHIFT_BAND_MIN` 200 and `HI_LINE_MIN_ROWS` 100 (guards, not searched: stay CHOSEN). `QB_LEAN_W` is now its own 0.5 | `blend_model.py:739-741, 818, 840, 1037-1039` | Where the high-line lift, the level shift and the QB lean start | Medium: 5–8% on RB/TE at 25+, the shift on every WR | MAE on the rows each touches | Yes, no refit (post-hoc on walk-forward numbers) | S | 6.0 |
-| 7 (done 22 Dec: `reports/stage7_decision_bars.md`) | **Projected-gap bars** `MIN_GAIN` 0.5 (**MEASURED, stands**: level 0 to 1.0), `FA_EDGE` 0.5 (**not derivable**: stays CHOSEN), `SLOT_SWITCH_MIN` 0.5 (**measured: costs about 0.24 points per skipped reshape**; a tidiness choice, owner's call), `KDEF_KEEP` 0.5 (**measured on a stand-in, stands**: level 0 to 0.5, 0.75+ loses), `SWAP_MAX_COST` 1.0 (**not replayable; from measured parts about 2.0**, wired off: `model.SWAP_COST_TUNED`), close call `CLOSE` 0.9 (**MEASURED, stands**: 54.9% pick-right at 0.9+), `with_without.MIN_GAP` 0.5, `stakes.LATER_MIN` 0.5 (not in Stage 7's brief: still CHOSEN) | `waivers.py:29, 1858`; `model.py:2412, 2461, 3162`; `suggestions.py:58`; `future.py:42`; `with_without.py:29`; `stakes.py:380` | The smallest projected edge that counts as a real add, switch or close call | High: decides which adds and lineup calls the page shows | Pick-right and realised gain by projected gap ("a 0.5 edge wins N%") | Yes: every player's walk-forward number 2021–26; wide ledger | M | 4.5 |
-| 8 | **Possible-keeper cut and stash bars** `POSSIBLE_P` 0.25 (judgment), `STASH_MIN_ADD` 0.5, `STASH_SUGGEST_ADD` 3.0, contender 25%, `ROOKIE_COMP_PICK` 100, `UNDRAFTED_PICK` 260, `MARKET_BOUNDS` (0.75, 1.5), `MARKET_MIN_TRADES` 2 | `keepers.py:322-323, 516-520, 741, 1267-1268` | Who is never a drop; which stashes show | Medium: protects or frees a bench spot. Held out, the 50% crossing is 0.20–0.35 by season | Calibration: share at the cut that was worth keeping | Yes: keeper holdout 2022–26 | S | 4.0 |
-| 9 | **Playoff weight** `PLAYOFF_WEIGHT` 1.5 | `bid_value.py:41`, `trades.py:62`, `model.py:37` | How much a Week 15–17 point counts in every rest-of-season rank, drop cost, bid and trade | High. It is rule 8's text; no owner quote and no measurement found, so the owner decides whether it is his | Win odds: title odds gained per point in a playoff week against a regular week | Derived from `league_sim`, not history | M | 3.0 |
-| 10 | **Bid ladder** `suggest_bid` (75th percentile + 1; 90th + 1 for a hole; likely × 1.1 + 0.5), `BID_Q` 0.75, `CHASE_Q` 0.90, `FUTURE_DISCOUNT` 0.5, `FUTURE_CAP` 0.25, `MIN_START_GAIN` 0.3, `SOON_P` 0.5, `SOON_GAIN` 1.0, `MIN_CLAIMS` 8 | `bid_value.py:69-73, 352-384`; `go_for_it.py:58-59` | What a bid is | High: FAAB spent | Bid outcomes: claims won, dollars over the second bid | Partly: this league's claims 2023–26 (1,035 won, plus failed bids); one league | M | 3.0 |
-| 11 | **Base model priors** `SHRINK_K` 3, `PREV_W` 0.5, `PRIOR_PPG`, `PPC_PRIOR`/`PPT_PRIOR`, `FORM_HL` (1–4), `LEVEL_K` 1, `COND_K` 3, `COND_CORE_TGT` 0.10, `COND_CORE_CAR` 0.30, `PART_N` 4 ("chosen by reasoning before any score") | `own_model.py:284-288, 844, 1086-1090` | The shape of the Base model's inputs (the fit sets their weights, not their shape) | Medium: every position; one variant tried (`SHRINK_K` 1.5: level) | MAE | Yes: `own_model_exp.py` | M | 3.0 |
+| 7 (done 22 Dec: `reports/stage7_decision_bars.md`) | **Projected-gap bars** `MIN_GAIN` 0.5 (**MEASURED, stands**: level 0 to 1.0; re-read over whole seasons 23 Dec, `reports/research_add_bar.md`: level 0.25 to 1.0, 1.0 is −3.2 ± 3.3 points a team-season and halves the rows shown, 1.5 loses z −2.2; the owner's 1.0 wired off: `waivers.MIN_GAIN_TUNED`), `FA_EDGE` 0.5 (**not derivable**: stays CHOSEN), `SLOT_SWITCH_MIN` 0.5 (**measured: costs about 0.24 points per skipped reshape**; a tidiness choice, owner's call), `KDEF_KEEP` 0.5 (**measured on a stand-in, stands**: level 0 to 0.5, 0.75+ loses), `SWAP_MAX_COST` 1.0 (**not replayable; from measured parts about 2.0**, wired off: `model.SWAP_COST_TUNED`), close call `CLOSE` 0.9 (**MEASURED, stands**: 54.9% pick-right at 0.9+), `with_without.MIN_GAP` 0.5, `stakes.LATER_MIN` 0.5 (not in Stage 7's brief: still CHOSEN) | `waivers.py:29, 1858`; `model.py:2412, 2461, 3162`; `suggestions.py:58`; `future.py:42`; `with_without.py:29`; `stakes.py:380` | The smallest projected edge that counts as a real add, switch or close call | High: decides which adds and lineup calls the page shows | Pick-right and realised gain by projected gap ("a 0.5 edge wins N%") | Yes: every player's walk-forward number 2021–26; wide ledger | M | 4.5 |
+| 8 (done 22 Dec: `reports/stage8_possible_keeper.md`) | **Possible-keeper cut and stash bars** `POSSIBLE_P` 0.25 (**MEASURED, stands**: cost-ratio cut 0.23, 68% 0.13–0.35; level 0.10 to 0.50; the stash bars below were not in Stage 8's brief: still CHOSEN), `STASH_MIN_ADD` 0.5, `STASH_SUGGEST_ADD` 3.0, contender 25%, `ROOKIE_COMP_PICK` 100, `UNDRAFTED_PICK` 260, `MARKET_BOUNDS` (0.75, 1.5), `MARKET_MIN_TRADES` 2 | `keepers.py:322-323, 516-520, 741, 1267-1268` | Who is never a drop; which stashes show | Medium: protects or frees a bench spot. Held out, the 50% crossing is 0.20–0.35 by season | Calibration: share at the cut that was worth keeping | Yes: keeper holdout 2022–26 | S | 4.0 |
+| 9 (done 22 Dec: `reports/stage9_playoff_weight.md`) | **Playoff weight** `PLAYOFF_WEIGHT` 1.5 (**measured: 0.97 flat, 95% 0.88–1.10; 1.90 in the × playoff chance form, 95% 1.71–2.17; 1.5 is outside both**. Wired off: `playoff_weight.TUNED`; rule 8's number, so the owner decides. Not one number: 1.9 in Week 1 to 0.6 in Week 14; contenders 2.1, bubble 0.84, out 1.6) | `playoff_weight.py` (one home; read by `bid_value.py:42`, `trades.py:63`, `model.py:38`) | How much a Week 15–17 point counts in every rest-of-season rank, drop cost, bid and trade | High. It is rule 8's text; no owner quote and no measurement found, so the owner decides whether it is his | Win odds: title odds gained per point in a playoff week against a regular week | Derived from `league_sim`, not history | M | 3.0 |
+| 10 (done 22 Dec: `reports/stage10_bid_ladder.md`) | **Bid ladder** `suggest_bid`: starts now, 75th percentile + 1 (`LADDER_Q` 0.75: **MEASURED, stands**: level 50th to 75th, the 90th loses z −3.7); fills an empty spot, 90th + 1 (`NEED_Q` 0.90: **measured 0.75 does better**, z 5.3, 4 of 4 seasons; wired off: `bid_value.LADDER_TUNED`, the owner decides); no rush, likely × 1.1 + 0.5 (`NO_RUSH`: **MEASURED, stands**: level 1.0 to 1.25); `go_for_it.BID_Q` 0.75 / `CHASE_Q` 0.90 (**not derivable as an optimum**: they win 70% / 85%; how often to win is the owner's rule of 13 Dec); `FUTURE_DISCOUNT` 0.5, `FUTURE_CAP` 0.25 (**not derivable**: 15 kept claims; the cap binds nowhere today); `MIN_START_GAIN` 0.3 (stands on Stage 7's curve); `SOON_P` 0.5 (**MEASURED, stands**); `SOON_GAIN` 1.0, `MIN_CLAIMS` 8 (still CHOSEN; the second is moot at 69 class claims) | `bid_value.py` (`LADDER_Q`, `NEED_Q`, `NO_RUSH`, `ladder()`, `suggest_bid`); `go_for_it.py:58-59` | What a bid is | High: FAAB spent | Bid outcomes: claims won, dollars over the second bid | Partly: this league's claims 2023–26 (1,351 bidder seats, real losing bids); one league, flat Sleeper projections | M | 3.0 |
+| 11 (done 22 Dec: `reports/stage11_base_priors.md`) | **Base model priors** `SHRINK_K` 3, `PREV_W` 0.5, `PRIOR_PPG`, `PPC_PRIOR`/`PPT_PRIOR`, `COND_K` 3, `PART_N` 4 (**MEASURED, stand**: every curve level, the largest move 0.07% of the error across grids of 0.5–9, 0.25–1, ×0.5–1.5, 0.75–9 and 2–8; no nested pick passes any path), `COND_CORE_TGT` 0.10 / `COND_CORE_CAR` 0.30 (**MEASURED at ±50%**: ±0.01%), `LEVEL_K` 1 (not a model input: stays CHOSEN, moot), `FORM_HL` (1–4) (not a Base input; the Blend's `p_form_*` half-lives: untested here) | `own_model.py:325-329, 885, 1127-1131` | The shape of the Base model's inputs (the fit sets their weights, not their shape) | Low, measured: none is a QB or DEF input, K reads `PREV_W` only; a new value would be a `FIELDS_VERSION` bump and a Blend rebuild | MAE | Yes: `scripts/dev/stage11/run.py` | M | 3.0 |
 | 12 | **QB priors** `QB_K` 8, `QB_K_CR` 120, `QB_DECAY` 0.75, `QB_MAX_STARTS` 50, `QB_PRIOR_STARTS` 8, `QB_MIN_ATT` 10, `QB_START_SHARE` 0.8; `qb_context` `SHRINK_DB` 150, `PRIOR` 0.85, `EPA_PRIOR` −0.08, `FORM_*`, `WINDOW` 6 | `own_model.py:293-302`; `qb_context.py:48-60` | How fast a QB's record moves his team's volume and his receivers | Medium | MAE, QB-change rows | Yes | M | 3.0 |
 | 13 | **Rule 1 share recipe** `SEASON_SHARE_BLEND` 0.75, `SHARE_WINDOW` 4, `SHARE_WEIGHTS` 4-3-2-1, `HEALTHY_FLOOR` 0.20, `HEALTHY_REL` 0.60, `PREV_SEASON_FACTOR` 0.5, `TEAM_WINDOW` 5, `ALLOWED_WINDOW` 5, `ALLOWED_K` 3, ±10% cap | `model.py:26-31, 281`; `matrix.py:278-279` | Expected targets (a Base input) and the matchup nudge | Medium. Rule 1's text; no test of the 75/25 found | MAE | Yes | M | 3.0 |
 | 14 | **Median calibration bins** `CALIB_EDGES` (3, 5, 7, 9, 12, 15, 20), `CALIB_MIN` 30, `LAD_EPS` 0.25, `matrix.RIDGE` 1.0, `SNAP_DEFAULT` 0.6 | `own_model.py:245, 265-267`; `matrix.py:111-113` | Where the median shift changes; QB and DEF numbers most | Medium | MAE | Yes | M | 3.0 |
@@ -152,6 +152,14 @@ model's K/DEF numbers, all walk-forward; 177,723 same-position pairs 2021–26 b
   clears a $1 claim (+1.25 ± 0.69). Net points are level for a bar from 0 to 1.0 (0.25: +0.06 ± 0.11); the bar the
   other seasons chose lost to 0.5 (z −1.4, 1 of 4 seasons). With four weeks' gain against the drop, lower reads
   a little better (0.25: z 1.6), inside the noise. Diagnostic: small RB edges paid, small WR and TE edges did not.
+  - **Re-read over whole seasons (23 Dec 2026, `reports/research_add_bar.md`; owner: "I believe it should be 1 point
+    or more").** 48 team-seasons replayed per bar with the ladder's bids, a $250 budget, the drop's later points and
+    one plan step a week: against 0.5, 0.25 +2.4 ± 2.9 lineup points a season, 0.75 −1.6 ± 3.2, 1.0 −3.2 ± 3.3
+    (z −1.0, lower in 4 of 4 seasons, $9 less FAAB), 1.5 −11.7 ± 5.3 (z −2.2), 2.0 −17.5 ± 5.2. No new value. Rows
+    shown 8.8 → 4.7 a team-week at 1.0, hit rate 58% → 62%: a reader's choice, the owner's. A listed row between
+    0.5 and 1.0 that is not the best row does not pay after its bid (−0.86 ± 0.84 over four weeks); the best row in
+    that band does (+2.4 ± 2.7). Wired off: `waivers.MIN_GAIN_TUNED` (`MIN_GAIN_ALT` 1.0, `add_bar()`),
+    `tests/test_add_bar.py`.
 - **`FA_EDGE` 0.5: not derivable, stays CHOSEN.** 343 DEF team-weeks (K 30): the projected gap between two free
   defences shows no slope, and the best edge depends on the claim's chance to land (0.56 or 1), in opposite directions.
 - **`KDEF_KEEP` 0.5: stands on a stand-in.** 56 league team-weeks held two K or DEF (too few). Top-12 pairs: level
@@ -165,6 +173,86 @@ model's K/DEF numbers, all walk-forward; 177,723 same-position pairs 2021–26 b
   All pairs put the same line at 0.8 (54.6%); 0.9 is the tighter one.
 - Stage 5's lower DEF stream bar is not supported in the league sample (1.5 against 0.5: +0.08 ± 0.23).
 - Found beside it: `model._swap_plan`'s own close-call ratio 0.85 (not in this inventory; CHOSEN).
+
+### Stage 8 in detail: the possible-keeper cut
+**Done, 22 Dec 2026 (`reports/stage8_possible_keeper.md`). Owner: "Derive it". Nothing live changes; no switch.**
+`p_worth` replayed point in time before Weeks 5, 8, 11 and 14 of 2022–25 (strict refits), outcomes 2023–26; this
+league's bench rows 2023–25 (523 rows, 36 team-seasons) beside 38,916 general rows.
+- **`POSSIBLE_P` 0.25: MEASURED, stands.** Hold when chance × keeper value > the spot's worth. Keeper value when
+  worth keeping 44.5 ± 2.8 points, 0.54 of it marginal to a team's best two (24.1); the freed spot earns 5.6 ± 2.6
+  streamed. Cut 0.23 (68% 0.13–0.35, 95% 0.02–0.50); on the league's own keeper choices 0.52 (0.07–1.0). Grid 0.10
+  to 0.50: all inside 1 SE of 0.25; each season picks a different cut; the nested pick loses (−4.2 ± 1.9).
+- **The cut rarely binds:** a drop already costs his option. It changed the drop in 2 of 173 rows; no cut at all
+  reads −0.4 ± 0.4 points a team-season.
+- **Calibration:** sound from 20% up; under 20% `p_worth` reads low in season (10–15% said, 25% happened; slope
+  0.68 at Week 5, 0.98 at the season's end). A keeper-model follow-up (an in-season spread), not done here.
+- Not in the brief, still CHOSEN: `STASH_MIN_ADD`, `STASH_SUGGEST_ADD`, the contender 25%, `ROOKIE_COMP_PICK`,
+  `UNDRAFTED_PICK`, `MARKET_BOUNDS`, `MARKET_MIN_TRADES`.
+
+### Stage 9 in detail: the playoff weight
+**Done, 22 Dec 2026 (`reports/stage9_playoff_weight.md`). Owner: "Derive it". Nothing live changes; the measured
+values are wired off (`scripts/playoff_weight.py`, `TUNED = False`).**
+The goal change (playoffs + title + 0.5 × avoid last) per projected point added to one team in one week, from
+Stage 4's replay of this league 2023–26 and its copy of `league_sim` (+3 points, 20,000 draws, common draws).
+- **Flat form (`model.ros`, trades): 0.97** (68% 0.92–1.03, 95% 0.88–1.10; decision weeks 6–13, 384 team-cases,
+  48 team-seasons). All weeks 1–14: 1.09. The registered rule put 1.5 outside the 95% interval: wired off, to
+  the owner.
+- **By-chance form (`bid_value.week_weights`, 1.5 × playoff chance): 1.90** (95% 1.71–2.17). The three copies
+  were two rules; both forms now sit in `playoff_weight.py`.
+- **By standing:** contender 2.10 (1.46–3.07), bubble 0.84 (0.80–0.89), out 1.61 (1.06–2.39). **By decision
+  week:** 1.89 in Week 1 to 0.60 in Week 14 (1.5 at Week 5). **By playoff week:** 0.28, 1.09, 1.55.
+- **One constant is a rough summary** (error in a team's playoff share: flat 0.97 0.116, flat 1.5 0.139, 1.5 ×
+  chance 0.170). Better: a per-team weight from `stakes.week_values`, described in the report, not built.
+- **Decisions:** 75 saved boards, 2026 Weeks 12–14: top add changes on 2 of 54 (flat) and 3 of 54 (by chance),
+  cheapest drop on 1 of 66. Bids not replayed.
+- Level under +6 points (0.97) and `TAU` 24 and 72 (0.87, 1.01; added after the scores).
+
+### Stage 10 in detail: the bid ladder
+**Done, 22 Dec 2026 (`reports/stage10_bid_ladder.md`). Nothing live changes; one derived value wired off
+(`bid_value.LADDER_TUNED`, `tests.test_bid_ladder`).** This league's 1,351 bidder seats 2023–26 (873 at
+QB/RB/WR/TE; K/DEF left to the owner's rule of 17 Dec), real rival bids, worth from `bid_value.importance` on
+flat Sleeper projections. Objective: won × (worth − bid) in the bidder's own dollars; nested by season.
+- **Starts now, 75th + 1: MEASURED, stands.** 50th +$177 ± 255 (z 0.7); nested +$176 ± 230, 2026 −$61; the 90th
+  −$680 ± 186 (z −3.7). Each claim the 75th wins over the 50th cost $71.
+- **Empty spot, 90th + 1: the 75th does better.** 95 claims won against 99 of 112 for $834 less; +$628 ± 117
+  (z 5.3), every season, nested z 4.4. `NEED_Q_DERIVED` 0.75 wired off; a diagnostic, so the owner's call.
+  On today's boards it would lower 10 rows on two boards, none the owner's.
+- **No rush, × 1.1: MEASURED, stands.** 1.0, 1.1 and 1.25 win the same claims; 1.5 loses (z −2.8).
+- **Why:** two seats in three face no rival; the first dollar wins 75% and the next $11 buys 9 to 13 points of
+  chance. The surplus-best bid is $1 up to a worth of $20–40 (exploratory rule: 49 fewer claims for $3,613
+  less, z 1.7; not proposed). Contests are rising (no rival 88% in 2023, 52% in 2026), which favours today's rung.
+- **A dollar's price holds:** the rule's 0.38 lineup points a dollar against 0.42 bought on skill claims; bids
+  of $16+ took 65% of the FAAB for 8% of the points; 13–23% of the budget is never spent.
+- **Go for it's 75th / 90th: CHOSEN under the owner's rule.** Walk-forward they won 70% / 85% (53 stand-in class
+  claims); each extra win from the 75th to the 90th cost $78; a class claim returned $15 on average, median $0.
+  No optimum: lower always reads better on surplus, and a median bid is no "price to win".
+- **`FUTURE_DISCOUNT`, `FUTURE_CAP`: not derivable.** 15 of 503 claims were kept the next season, at no
+  measurable premium (−0.3 ± 4.0 points of FAAB share); 0 of 112 rows on today's boards carry keeper dollars.
+- **`MIN_START_GAIN`** stands on Stage 7 (9 rows here between 0 and 0.3). **`SOON_P`** measured: the start rate
+  passes one half at 0.5 (46% below, 65% above). **`SOON_GAIN`** chosen (20 rows, no slope). **`MIN_CLAIMS`**
+  chosen, not binding since 2024.
+- Found beside it: the Go for it price trails a rising market (season weights would fix it); "starts soon"
+  worth read three times what the winner got on the replay; the market's 75th + 1 wins 88% of seats, not 75%.
+
+### Stage 11 in detail: the Base model's priors
+**Done, 22 Dec 2026 (`reports/stage11_base_priors.md`). Nothing live changes, no switch; the values are pinned to
+`FIELDS_VERSION` 18 by `tests.test_base_priors`.** 36 variants, each one constant changed, every `om_*` field
+re-made, the Base model refitted rolling origin 2021–26 and compared with today's value on identical rows; the
+control scored exactly 0. Primary per family and position: the nested pick (each season 2022–26 at the value
+its earlier seasons chose).
+- **Influence:** `SHRINK_K` 0.07%, `PREV_W` 0.06%, `PRIOR_PPG` 0.05%, `PPC`/`PPT` 0.05%, `COND_K` 0.03%,
+  `COND_CORE` 0.01%, `PART_N` 0.01%, `LEVEL_K` and `FORM_HL` 0 (no Base input). An adopted input is worth 0.3–1.7%.
+- **Nested picks, all path none:** `SHRINK_K` RB −0.02% (z −0.8), WR −0.05% (z −1.0), TE −0.00%; `PREV_W` RB
+  −0.02%, WR +0.04% (z 1.0; 2026 −0.04%), TE +0.02% (z 1.0), K +0.01% (z 1.6); `COND_K` RB and WR −0.01%;
+  `PART_N` WR +0.01% (z 1.6), TE −0.00%; `PRIOR_PPG` −0.00%, −0.02%, −0.05% (TE z −1.8); `PPC`/`PPT` +0.02%,
+  +0.02%, −0.00%. Picks wander or sit at a grid edge; positions pull opposite ways (`PREV_W`: WR lower, TE higher).
+- **Served positions:** no constant is a QB or DEF input (QB pick-right 66.97%, close pairs 54.66%, cannot
+  move); K reads `PREV_W` only. RB, WR and TE numbers here are Base MAE; a served verdict needs a Blend rebuild.
+- **Watch:** K at `PREV_W` 0.25 (pooled z 2.0, nested z 1.6, 0.0005 points); WR at `PART_N` 6 (pooled z 2.6,
+  nested z 1.6, 0.0006 points). Re-read at season end.
+- Found beside it, still CHOSEN: the efficiency priors' weights (20 carries, 15 targets), `om_ret`'s one game of
+  prior, `level_fields`' literals, the Kalman opportunity prior; `FORM_HL` is a Blend question.
+- The 75/25 target-share split was not touched (its own stage, owner: "Re-derive it").
 
 ## Tuning protocol (every stage)
 1. **One constant or one linked group per stage**, registered before any score (`protocol.Registry`): the form,

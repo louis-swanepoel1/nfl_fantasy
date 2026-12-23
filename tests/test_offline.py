@@ -6,6 +6,7 @@ No network, same result every run, so these gate every deploy.
 import json
 import sys
 import unittest
+import unittest.mock
 import urllib.error
 from datetime import datetime, timezone
 from pathlib import Path
@@ -674,6 +675,7 @@ class LikeForLike(unittest.TestCase):
                                                 {"runs_utc": ["2026-10-12T14:06:00Z"]}, late))
 
 
+@unittest.mock.patch("waivers.DERIVED_R2", False)   # today's rule; the ON state (owner, 23 Dec 2026) is in tests/test_derived_r2.py
 class ClaimPlan(unittest.TestCase):
     """Rule 8 as a set of Sleeper claims: highest bid processed first, and once a
     drop player is gone the remaining claims with that drop fail."""
@@ -1009,6 +1011,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
+@unittest.mock.patch("waivers.DERIVED_R2", False)   # today's rule; the ON state (owner, 23 Dec 2026) is in tests/test_derived_r2.py
 class SpareKdef(unittest.TestCase):
     """Two rostered defenses: the spare is worth only what it adds over the kept one."""
 
