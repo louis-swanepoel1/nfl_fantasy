@@ -480,13 +480,49 @@ def carry_ppg(ppg: float, games: int) -> float:
     return ppg * games / CARRY_MIN_GAMES if 0 < games < CARRY_MIN_GAMES else ppg
 
 
-def project(pos: str, ppg: float, games: int, age: float | None, params: dict | None = None) -> tuple[float, float]:
+# The carryover's games handling, re-derived (owner, 23 Dec 2026: "It must be derived from data";
+# reports/research_carry_games.md, reports/derivation_protocol.md). Off = today. Today's games term reads
+# min(games, 17) / 17 under a ridge penalty of 0.5, which leaves 2 to 10 points for a full season; held out, a player
+# who played under half his team's games was projected 15 points too high at the season's end and one who played
+# 80%+ 15 too low. Derived: the term reads games / his team's games so far (a share, so 7 of 7 in October is a full
+# season) and its penalty is refitted: none once his team has played over CARRY_EARLY_GAMES games (a full season is
+# then worth 38 to 128 points by position), 0.25 before that (where the term adds nothing: plateau 0.06 and up).
+# Held out against today, origins 2023-25: points MAE z 2.7 (2025 origin 1.5, rows under 80% played 1.8), Brier z
+# 0.9, best two +2.0 a team-season (z 0.8); with DERIVED_KPROJ on, MAE z 2.1 / 1.5 / 3.0, best two +4.8 (z 2.0).
+# The floor stays CARRY_MIN_GAMES 4 (the walk-forward pick in every origin). QB/RB/WR/TE only; K and DEF, the
+# prospect model and callers that pass their own fit (keepers_fit, research) never read it.
+DERIVED_CARRY = False
+CARRY_PARAMS_PATH = ROOT / "data" / "keepers_carry_params.json"
+CARRY_EARLY_GAMES = 8       # team games up to which the early fit serves (decisions replayed at 4 and 7 v 10, 13, all)
+
+
+def carry_derived(pos: str, ppg: float, games: int, age: float | None, team_games: float | None) -> tuple[float, float] | None:
+    """The derived carryover's (mean, residual SD), or None when its params don't hold the position.
+    team_games: his team's games with published stats this season; None reads a full season."""
+    p = load_params(CARRY_PARAMS_PATH)
+    early = bool(team_games) and team_games <= CARRY_EARLY_GAMES
+    m = ((early and p.get("carryover_early")) or p.get("carryover") or {}).get(pos)
+    if not m or pos in NO_KEEP:
+        return None
+    share = min(1.0, games / team_games) if team_games else min(games, 17) / 17
+    a = 0.0 if age is None else age - 27.0
+    mean = m["alpha"] + m["beta"] * carry_ppg(ppg, games) + m["gamma_age"] * a + m["delta_games"] * share
+    return max(mean, 0.0), m["sd"]
+
+
+def project(pos: str, ppg: float, games: int, age: float | None, params: dict | None = None,
+            team_games: float | None = None, served: bool = False) -> tuple[float, float]:
     """Next season's Weeks 1-14 points (mean, residual SD) from this season. ppg is his points a game
-    over his games; under CARRY_MIN_GAMES games it is shrunk by carry_ppg."""
+    over his games; under CARRY_MIN_GAMES games it is shrunk by carry_ppg. served: the board's own call
+    (player_value), the only one that reads the derived games handling when DERIVED_CARRY is on."""
     params = params if params is not None else load_params()
     m = (params.get("carryover") or {}).get(pos)
     if not m:
         return 0.0, 0.0
+    if DERIVED_CARRY and served:
+        d = carry_derived(pos, ppg, games, age, team_games)
+        if d is not None:
+            return d
     ppg = carry_ppg(ppg, games)
     a = 0.0 if pos in ("K", "DEF") or age is None else age - 27.0
     mean = m["alpha"] + m["beta"] * ppg + m["gamma_age"] * a + m["delta_games"] * min(games, 17) / 17
@@ -1073,11 +1109,23 @@ def rollover_warning(league: dict, nxt: dict | None) -> str | None:
 # ---------------------------------------------------------------------------
 # The board block
 # ---------------------------------------------------------------------------
+def carry_team_games(sp: dict) -> float | None:
+    """His team's games with published stats (set_prospect_inputs), for the derived carryover: no team reads the
+    most any team has played; None when the build hasn't set them. Only read with DERIVED_CARRY on."""
+    if not DERIVED_CARRY:
+        return None
+    tg = {k: v for k, v in (_PROSPECT.get("team_games") or {}).items() if isinstance(v, (int, float))}
+    if not tg:
+        return None
+    from sources import nflverse_team
+    return tg.get(nflverse_team(sp.get("team"))) or max(tg.values())
+
+
 def player_value(pid: str, pos: str, sp: dict, pts: dict | None, cost: int | None, season: int, teams: int,
                  params: dict) -> dict:
     ppg, games = (pts or {}).get("ppg", 0.0), (pts or {}).get("games", 0)
     age = age_next(sp, season + 1)
-    proj, sd = project(pos, ppg, games, age, params)
+    proj, sd = project(pos, ppg, games, age, params, team_games=carry_team_games(sp), served=True)
     basis = None
     yr, ovr = (_PROSPECT.get("draft") or {}).get(pid, (None, None))
     if pos in PROSPECT_POS and yr is not None and season - yr in (0, 1):
