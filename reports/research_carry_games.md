@@ -7,7 +7,7 @@ Nothing live changes: the derived form is wired behind a switch that is off.
 - Code: `scripts/dev/carrygames/carry_score.py` (reads the keeper-bias replay, `scripts/dev/kproj/kproj_prep.py`).
 - Registry: `reports/registry/keeper_carry_games.jsonl`. Three registrations, each before its scores: the share,
   penalty, floor, shared and product forms; then the missed-games share; then the decision-week split.
-- Switch: `keepers.DERIVED_CARRY = False`, params `data/keepers_carry_params.json` (today's
+- Switch: `keepers.DERIVED_CARRY`, off when this was written, **on since 23 Dec 2026** (owner: "Re-check cut, then on"; `reports/research_keeper_cut_recheck.md`), params `data/keepers_carry_params.json` (today's
   `data/keepers_params.json` is untouched), `keepers.carry_derived`, `CARRY_EARLY_GAMES = 8`.
   Test: `tests/test_carry_games.py`, in `OFFLINE_TESTS`.
 
@@ -221,7 +221,7 @@ The correction's level under replacement, re-derived on each form (pooled Brier 
 
 ## 6. The switch
 
-- `keepers.DERIVED_CARRY = False`. On, `keepers.player_value` (the board's only call) passes his team's games
+- `keepers.DERIVED_CARRY` (on since 23 Dec 2026). On, `keepers.player_value` (the board's only call) passes his team's games
   (`keepers.carry_team_games`, from `set_prospect_inputs`; no team reads the most any team has played) and
   `keepers.project(..., served=True)` returns `carry_derived`: the late fit, or the early fit while his team has
   played 8 or fewer games; games as a share of his team's games; the floor unchanged. So `proj_pts`, `par`,
