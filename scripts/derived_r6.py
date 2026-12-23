@@ -25,9 +25,11 @@ matter: an unlisted player with a full final practice is served 92% and plays 98
 The chance of playing, recalibrated (reports/play_chance_calib.md; owner, 23 Dec 2026: "Recalibrate the chance first"):
     PLAY_CALIB       play_calib: an RB/WR/TE's own chance from a final-report line reads the layer fitted on the
                      players fantasy teams use (data/play_calib.json) in place of the report table's number.
-    PLAY_CALIB_CUTS  the in-doubt bar and the slight-miss cut re-derived on that chance (IN_DOUBT_P 0.88,
-                     SLIGHT_MISS 0.25). Read only while PLAY_CALIB is on; and while PLAY_CALIB is on the three
-                     served-scale values above are never read (they belong to the chance as served today).
+    PLAY_CALIB_CUTS  the cuts re-derived on that chance: SLIGHT_MISS 0.70 (no unlisted player on a roster sits as
+                     often as the mildest listed one, so he keeps the star only). IN_DOUBT_P stays 0.95 (inside
+                     the interval; on the recalibrated chance it stars 176 unlisted rows in six seasons, not 2,698)
+                     and SUB_SOUND_P stays 0.5. Read only while PLAY_CALIB is on; and while PLAY_CALIB is on the
+                     three served-scale values above are never read (they belong to the chance as served today).
 """
 from __future__ import annotations
 
@@ -41,7 +43,7 @@ VALUES = {
     "SLIGHT_MISS": 0.55,
     "SUB_SOUND_P": 0.60,
     "PLAY_CALIB": True,
-    "PLAY_CALIB_CUTS": {"IN_DOUBT_P": 0.88, "SLIGHT_MISS": 0.25},
+    "PLAY_CALIB_CUTS": {"SLIGHT_MISS": 0.70},
 }
 SERVED_SCALE = ("IN_DOUBT_P", "SLIGHT_MISS", "SUB_SOUND_P")     # derived on today's served chance of playing
 

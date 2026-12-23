@@ -1,16 +1,16 @@
 {
  "version": 1,
  "coef": {
-  "b0": -0.1978,
-  "b1": 1.2031,
-  "active": 0.2576,
-  "starter": 0.8358,
-  "unlisted": 0.4529
+  "b0": -0.0562,
+  "b1": 0.9217,
+  "active": 0.305,
+  "starter": 0.7633,
+  "unlisted": 1.4904
  },
  "fitted": {
   "season": 2026,
   "through_week": 11,
-  "rows": 5548,
+  "rows": 5435,
   "from_season": 2021
  },
  "note": "scripts/dev/pcalib/params.py; reports/play_chance_calib.md"

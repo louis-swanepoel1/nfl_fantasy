@@ -139,9 +139,10 @@ class Cuts(unittest.TestCase):
 
     def test_the_recalibrated_cuts(self):
         with on("PLAY_CALIB", "PLAY_CALIB_CUTS"):
-            self.assertEqual((AV.in_doubt_p(), AV.slight_miss(), AV.sub_sound_p()), (0.88, 0.25, 0.5))
+            self.assertEqual((AV.in_doubt_p(), AV.slight_miss(), AV.sub_sound_p()), (0.95, 0.70, 0.5))
             self.assertFalse(AV.in_doubt(None, 0.98))            # an unlisted regular, a full practice: no star
             self.assertTrue(AV.in_doubt(None, 0.80))
+            self.assertTrue(AV.slight_doubt(None, 0.80))         # unlisted: the star only
             self.assertTrue(AV.in_doubt("Questionable", 0.97))   # any listing is in doubt, whatever the chance
 
     def test_the_cuts_alone_do_nothing(self):

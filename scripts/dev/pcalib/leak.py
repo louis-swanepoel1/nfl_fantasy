@@ -73,11 +73,25 @@ def main():
             a, b = coef[r["pos"]]
             r2["proj"] = round(max(0.0, a + b * r["recent"]), 3)
         fixed.append(r2)
+    # 2b. the amendment (frame.py reserve_fix): a row whose weekly roster status is not ACT or INA is ruled out
+    import csv
+    st = {}
+    for y in range(2020, 2027):
+        f = cache / f"roster_weekly_{y}.csv"
+        if f.exists():
+            with f.open() as fh:
+                for x in csv.DictReader(fh):
+                    if x.get("sleeper_id") and x.get("game_type") == "REG":
+                        st[(y, int(x["week"]), x["sleeper_id"])] = x["status"]
+    fixed2 = [dict(r, p_play=0.0) if st.get((r["season"], r["week"], str(r["sleeper_id"])), "ACT") not in ("ACT", "INA") else r
+              for r in fixed]
+    res["reserve_rows_ruled_out"] = sum(1 for a, b in zip(fixed, fixed2) if a["p_play"] != b["p_play"])
+    print("reserve rows ruled out", res["reserve_rows_ruled_out"])
     # 3. the live marginals' dnp, as sim_fit.py params fits them (through the live file's week)
     live = json.loads((ROOT / "data" / "sim_params.json").read_text())
     rng = json.loads((ROOT / "data" / "range_params.json").read_text())
     s, w = live["season"], live["week"]
-    pl, pf = sim.fit(rows, s, w), sim.fit(fixed, s, w)
+    pl, pf, pf2 = sim.fit(rows, s, w), sim.fit(fixed, s, w), sim.fit(fixed2, s, w)
     res["dnp_buckets"] = {}
     for pos in sim.POSITIONS:
         if pos == "DEF":
@@ -85,17 +99,18 @@ def main():
         row = {"live_file": [(b["lo"], b["dnp"]) for b in live["marginals"][pos]["buckets"]],
                "refit_leaked": [(b["lo"], b["dnp"]) for b in pl["marginals"][pos]["buckets"]],
                "refit_deleaked": [(b["lo"], b["dnp"]) for b in pf["marginals"][pos]["buckets"]],
+               "refit_deleaked_reserve_out": [(b["lo"], b["dnp"]) for b in pf2["marginals"][pos]["buckets"]],
                "range_params_own_mean": [(b["lo"], b["dnp"]) for b in rng["marginals"][pos]["buckets"]]}
         res["dnp_buckets"][pos] = row
         print(pos)
         for k, v in row.items():
-            print(f"   {k:22s}", "  ".join(f"{lo:g}+:{100 * d:.1f}%" for lo, d in v))
+            print(f"   {k:28s}", "  ".join(f"{lo:g}+:{100 * d:.1f}%" for lo, d in v))
     qsame = all(a["q"] == b["q"] for pos in pl["marginals"] for a, b in zip(pl["marginals"][pos]["buckets"], pf["marginals"][pos]["buckets"]))
     res["healthy_quantiles_identical"] = qsame
     print("healthy quantiles identical leaked vs de-leaked:", qsame)
     # 4. lineup_dnp_factor, as sim_fit.tune reads it (2025 lineups): starters who sat / expected, no simulation needed
     out = {}
-    for name, rr in (("leaked", rows), ("deleaked", fixed)):
+    for name, rr in (("leaked", rows), ("deleaked", fixed), ("deleaked_reserve_out", fixed2)):
         real, exp, exp_cap, n = 0, 0.0, 0.0, 0
         for wk in SF.SELECT_WEEKS:
             f = cache / f"sim_matchups_{SF.SELECT_SEASON}_{wk}.json"
@@ -121,7 +136,7 @@ def main():
     # 5. what the cap serves a healthy starter live: chance to sit at his projection
     res["cap_examples"] = {}
     for pos, v in (("RB", 15.0), ("WR", 14.0), ("TE", 10.0), ("QB", 18.0)):
-        res["cap_examples"][f"{pos} {v}"] = {k: round(sim._marginal(pos, p).dnp(v), 4) for k, p in (("live_file", live), ("refit_leaked", pl), ("refit_deleaked", pf))}
+        res["cap_examples"][f"{pos} {v}"] = {k: round(sim._marginal(pos, p).dnp(v), 4) for k, p in (("live_file", live), ("refit_leaked", pl), ("refit_deleaked", pf), ("refit_deleaked_reserve_out", pf2))}
     print("chance a no-listing player sits at that projection:", res["cap_examples"])
     (outp / "leak.json").write_text(json.dumps(res, indent=1))
     if "--record" in sys.argv:

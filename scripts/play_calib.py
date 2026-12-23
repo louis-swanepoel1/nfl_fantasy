@@ -3,9 +3,10 @@ card: "Recalibrate the chance first"; reports/play_chance_calib.md). OFF: derive
 changes only on the owner's word. Standard library.
 
 features.PlayProbability prices a final-report line from every QB/RB/WR/TE/K the injury report names, deep backups
-and practice-squad call-ups included, so a regular's chance reads low: an unlisted back or receiver with a full
-final practice is served 92% and plays 97.6% (starter-level 99.5%); a Questionable, limited starter is served 68%
-and plays 82%. The layer is five numbers on that served chance, fitted on RB/WR/TE matrix rows 2021 on:
+and practice-squad call-ups included, so a rostered regular's chance reads low: an unlisted back or receiver with a
+full final practice is served 92% and plays 98.0% (starter-level 99.8%); a Questionable, limited starter is served
+68% and plays 82%. The layer is five numbers on that served chance, fitted on RB/WR/TE matrix rows 2021 on (rows
+of players on a reserve list that week left out: live, Sleeper's status rules them out):
 
     logit(q) = b0 + b1 * logit(clip(p, 0.01, 0.99)) + b2 * active + b3 * starter + b4 * unlisted
 

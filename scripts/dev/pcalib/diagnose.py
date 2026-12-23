@@ -79,7 +79,13 @@ def population(cache: Path):
 
 def main():
     cache, outp = Path(sys.argv[1]), Path(sys.argv[2])
-    A = [r for r in json.loads((outp / "frame.json").read_text()) if r["pos"] in SKILL]
+    ALL = [r for r in json.loads((outp / "frame.json").read_text()) if r["pos"] in SKILL]
+    A = [r for r in ALL if not r.get("res")]            # the amendment: reserve-list rows are ruled out, not rows
+    res = [r for r in ALL if r.get("res")]
+    print(f"== reserve fix: {len(res)} RB/WR/TE rows ruled out (played {sum(r['y'] for r in res)}); of them no line at all "
+          f"{sum(1 for r in res if not r['status'] and r['prac'] == 'none')}, a report line "
+          f"{sum(1 for r in res if r['status'] != 'IR (off report)' and (r['status'] or r['prac'] != 'none'))}, "
+          f"starter-level no-line {sum(1 for r in res if not r['status'] and r['prac'] == 'none' and r.get('st'))}")
     print("== fitting population (injury-report lines 2020-26, the table's own label) ==")
     pop = population(cache)
     for (cell, g), (n, y, ya, _) in sorted(pop.items()):
