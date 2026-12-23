@@ -120,7 +120,7 @@ def report(label, season, cl, mask, errs, today, extra=None, reg=None, idea=None
             r = compare(season, cl, base, errs[c], mask)
             res["cells"][nm(*c)] = r
             row.append(f"{cell(r)} {r['won']}/{r['of']}, 26 {100 * r['s26']:+.2f}%")
-            if reg is not None and (w != 0.0 or n == 4):
+            if reg is not None and (w != 0.0 or n == 4) and (idea, nm(*c)) not in reg._res:
                 reg.record(idea, nm(*c), {"pct": r["pct"], "z": r["z"], "s26": r["s26"]})
         print(f"| {w:g} | " + " | ".join(row) + " |")
     for name, cands in (("nested w at N 4", [(w, 4) for w in W]), ("nested (w, N)", CELLS)):
@@ -133,16 +133,16 @@ def report(label, season, cl, mask, errs, today, extra=None, reg=None, idea=None
         print(f"- {name}: picks " + ", ".join(f"{s} {nm(*c)}" for s, c in picks.items())
               + f" -> 2022-26 {cell(r)}, {r['won']}/{r['of']} seasons, 2026 {100 * r['s26']:+.2f}% (z {r['z26']:+.1f}); "
               f"best on all seasons {nm(*best_all)}")
-        if reg is not None:
+        if reg is not None and (idea, name) not in reg._res:
             reg.record(idea, name, {"pct": r["pct"], "z": r["z"], "s26": r["s26"], "z26": r["z26"], "picks": r["picks"]})
-    for sn, sm in (extra or {}).items():
-        best = res["nested w at N 4"]["best_all"]
+    for best in dict.fromkeys(res[k]["best_all"] for k in ("nested w at N 4", "nested (w, N)")):
         w, n = [float(x) for x in best.replace("w ", "").split(" N ")]
         c = (w, int(n))
-        if c != today and (mask & sm).any():
-            r = compare(season, cl, base, errs[c], mask & sm)
-            print(f"  - {sn} ({r['n']} rows), {best} v served: {cell(r)}")
-            res.setdefault("subsets", {})[sn] = r
+        for sn, sm in (extra or {}).items():
+            if c != today and (mask & sm).any():
+                r = compare(season, cl, base, errs[c], mask & sm)
+                print(f"  - {sn} ({r['n']} rows), {best} v served: {cell(r)}")
+                res.setdefault("subsets", {}).setdefault(best, {})[sn] = r
     return res
 
 
