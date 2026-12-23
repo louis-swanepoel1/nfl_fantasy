@@ -23,13 +23,13 @@ make)
   if [ "$r4" = 1 ]; then v=True; else v=False; fi
   sed -i "s/^DERIVED_R4 = .*/DERIVED_R4 = $v/" "$A/scripts/own_model.py"
   grep -n "^SHARE_SPLIT_TUNED\|^SHARE_SPLIT_POS\|^DERIVED_R4" "$A/scripts/model.py" "$A/scripts/own_model.py"
-  rsync -a --exclude venv --exclude 'matrix_rows_*' --exclude own_model_rows.json.gz --exclude 'blend/mat' --exclude 'blend/ranks' "$BASE/.cache/" "$A/.cache/"
+  mkdir -p "$A/.cache"; tar -C "$BASE/.cache" --exclude=./venv --exclude='./matrix_rows_*' --exclude=./own_model_rows.json.gz --exclude=./blend/mat --exclude=./blend/ranks -cf - . | tar -x -C "$A/.cache"
   if [ "$split" != none ]; then
     (cd "$A" && $P scripts/dev/splitr4/rows.py compose "$OFF" "$ON" "$A" "$split")
   else
     cp "$OFF"/matrix_rows_${SEASON}_*.json "$A/.cache/"
   fi
-  if [ "$r4" = 1 ]; then rm -f "$A"/.cache/fstore/*player* ; fi
+  if [ "$r4" = 1 ]; then rm -f "$A"/.cache/fstore/pw_*__player.jsonl.gz ; fi
   ;;
 store)
   cd "$A"
