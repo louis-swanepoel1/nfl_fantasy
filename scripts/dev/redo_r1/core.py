@@ -241,7 +241,8 @@ class Study:
                 keep.append(i)
         return b, keep
 
-    def verdict(self, num, sound, entry=None, mask=None, P=None):
+    def verdict(self, num, sound, entry=None, mask=None):
+        import protocol as P
         moved = np.abs(num - self.N[0]) > 1e-12
         if mask is not None:
             moved &= mask
