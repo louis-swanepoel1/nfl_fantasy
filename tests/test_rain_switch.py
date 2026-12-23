@@ -342,7 +342,7 @@ class ArchiveFallback(unittest.TestCase):
 
 class Versions(unittest.TestCase):
     def test_fields_version_is_18_and_the_tag_carries_it(self):
-        self.assertEqual(OM.FIELDS_VERSION, 18)
+        self.assertEqual(OM.FIELDS_VERSION, 19)
         for p in ("RB", "WR", "TE"):
             self.assertEqual(BM.input_tag(p)["fields"], 18)
 
