@@ -111,11 +111,12 @@ under the 300-seat minimum, so every cell is thin.
   than today's under a, c and d (z −0.7 to −1.0), so it is not a value to wire.
 - **RB contested (17 seats) is the one cell over 2 SE**, under the models where rivals don't bid up: a 0.45
   (0.35–0.55, diff z 2.9), b 0.60 (diff z 3.2), b× 0.35. Under c, d and d75 it has no optimum (plateau
-  0.05–0.75). 17 seats against a 300-seat minimum: it borrows the pooled value and is named, not wired. At 0.10
-  these 17 seats cost 29 points over four seasons under the fixed model.
+  0.05–0.75). 17 seats against a 300-seat minimum: it borrows the pooled value and is named, not wired. Under the
+  fixed model 0.10 on these 17 seats is 29 points behind today's 0.75 and 99 behind their best rung, over four
+  seasons.
 - A surplus can be positive with no claim won (contested rows under c and d): the claims given up had returned
   less than their bids.
-- The live rule already lifts a contested claim on a trending player to a dollar over the usual contested win
+- The live rule already lifts a hot name (the rule's `hot` flag) to a dollar over the usual contested win
   (`suggest_bid`'s `hot and contested`); the replay does not count that lift.
 
 ## 3. One choice across models (regret)
@@ -163,7 +164,7 @@ window: **+0.3 points of entry (2 SE: +0.8)**.
   (worst case 91; 0.10: 106); anything up to 100%: **0.35** (worst case 229; 0.10: 585; 0.75: 839).
 - 0.35 as bid today (fixed model): 205 claims for $864, +612 points against 0.75 (z 8.0; 2026 z 4.2; changed bids
   z 8.4). Under b, c and d: z 5.9 to 8.2, 2026 z 2.7 to 4.7. It passes the sound path under every model a to d and
-  holds to π = 75%. It costs 227 points against 0.05 if nobody enters.
+  at every π. It costs 227 points against 0.05 if nobody enters.
 
 ## 5. What is wired
 - `bid_value.DERIVED_R2_VALUES["LADDER_Q"]` stays **0.10**.
@@ -187,7 +188,9 @@ window: **+0.3 points of entry (2 SE: +0.8)**.
 - c takes a rival's 90th percentile from its own past bids in dollars, not scaled to the market of the claim.
 
 ## 7. Variants run (all reported)
-a_fixed (primary), b_drift, b_drift_x, c_adversarial, d_runner_up, d_p75, e_phantom, f_entry. One fix before any
-recorded result: the drift fit's single "toward the winning level" term was split into the league's pull and the
-team's own return (the first mixed the two), and the adverse corner's sign on the after-loss term was corrected.
-The first, unsplit fit gave the same picks.
+a_fixed (primary), b_drift, b_drift_x, c_adversarial, d_runner_up, d_p75, e_phantom, f_entry. Two changes after
+the registration and before any pick was scored (the first run stopped on an error after printing the drift
+coefficients only): the drift fit's single "toward the winning level" term was split into the league's pull and the
+team's own return (one term mixed the two; unsplit it read 0.74), and the adverse corner's sign on the after-loss
+term was corrected. Scores were then run twice: the second run fixed the sign of the implied-entry line (it had
+printed −0.3 points for +0.3) and added 0.35 to the printed tables; no pick changed.
