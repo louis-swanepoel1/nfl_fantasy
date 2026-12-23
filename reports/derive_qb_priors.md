@@ -11,10 +11,18 @@ better." Method: `reports/derivation_protocol.md`; template `reports/redo_r4_bas
 - Every number: `reports/registry/derive_qb_priors.json`, `derive_qb_priors_qctx.json`; full printed tables:
   `derive_qb_priors_cells.md`, `derive_qb_priors_qctx.md`.
 
-**Nothing live changes.** Two switches, both OFF: `own_model.DERIVED_QB` (reader `own_model.qbv`) and
-`qb_context.DERIVED` (reader `qb_context.prior`). Test: `tests/test_derived_qb.py` (in `OFFLINE_TESTS`).
+**Switches (updated 23 Dec, after the owner's card "Test the rating as an input"):**
+- `qb_context.DERIVED` is **ON** (reader `qb_context.prior`): the split quality, EPA and form priors. No projection
+  and no page number changes; the private ledger board's `players[].qb.quality` does. The card asked for the test;
+  the switch-on is the chief of staff's instruction that came with it.
+- `own_model.DERIVED_QB` stays **OFF** (reader `own_model.qbv`, `QB_K` 6): **fold in at the next `FIELDS_VERSION`
+  bump.** Not bumped here (the share-split rebuild, v19, is in progress).
+- The rating as a model input (Part 3): **tested, fails, nothing wired.**
+- Test: `tests/test_derived_qb.py` (in `OFFLINE_TESTS`).
 
 ## Verdict
+0. **(Added after the owner's card.) The truer rating does not make projections truer:** as a Base input it fails at
+   RB/WR/TE (−0.04%, z −1.3) and at QB (−0.10%, z −1.0). See Part 3.
 1. **The seven `own_model` QB priors barely matter.** Across every grid the Base error of RB, WR and TE moves by at
    most 0.02%. One derived value differs from today's and passes: `QB_K` 6 (today 8), gain −0.00%. Not worth a Blend
    rebuild on its own.
@@ -172,8 +180,57 @@ exists to score, and the objective is what each index estimates.
 - **What would make it derivable:** Sleeper's status history per QB-week (IR included). The ledger has kept the
   status fields since 2026; a job that packs them per week would give the return curve in about two seasons.
 
+## Part 3: the split rating as a model input (owner's card, 23 Dec 2026)
+Question: the rating is 1.65% truer; does it make projections truer when the Base model reads it?
+
+- **Fields** (`scripts/dev/qbpriors/qinput.py`): `qb_context` joined to every `own_model` row point-in-time (the
+  expected starter from the depth chart and report before kickoff, rated on games before the week), under the split
+  priors and, as a diagnostic, the old single prior.
+- **Primary, RB/WR/TE:** `qc_dvol` = (expected starter's quality − the dropback-weighted quality of the QBs in the
+  team's last 4 games) × the row's volume number, added to each position's Base inputs.
+- **Primary, QB:** `qc_qrec` = (his own quality − 1) × his recent average, added to the QB model (served by
+  `own_model`).
+- **Harness:** `scripts/dev/stage11/run.py` machinery (`own_model_eval.walk`), rolling origin 2021–26, identical
+  rows, paired, clustered by team-game. RB/WR/TE is Base MAE (the Blend serves them); QB is the served model.
+- **Targeted rows:** QB-change weeks or a new QB (under 8 starts): 3,865 RB/WR/TE rows, 797 QB rows.
+- Registered before any score: two primaries, eight diagnostics.
+
+| Variant | Rows | n | Pooled 21–26 | 2026 | Targeted | QB-change rows | New-QB rows | Pick-right before → after (close) | `protocol.verdict` | Expected realised |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **`qc_dvol` (primary)** | RB+WR+TE | 23,237 | −0.04% (z −1.3) | −0.06% (z −1.1) | −0.11% (z −0.8) | −0.40% (z −0.7) | −0.10% (z −0.8) | 72.55% (58.50%) → 72.55% (58.56%) | **no**: pooled and 2026 worse beyond noise | −0.006% |
+| | RB | 6,887 | −0.09% (z −1.5) | −0.02% (z −0.1) | −0.19% (z −0.8) | −0.08% | −0.27% (z −1.0) | | no | |
+| | WR | 11,237 | −0.00% (z −0.1) | −0.06% (z −1.6) | +0.04% (z +0.2) | −0.58% | +0.04% | | no | |
+| | TE | 5,113 | −0.08% (z −1.5) | −0.12% (z −1.2) | −0.36% (z −1.8) | −0.74% | −0.24% (z −1.1) | | no | |
+| `qc_d` (delta alone) | RB+WR+TE | 23,237 | −0.00% (z −0.2) | −0.01% (z −0.4) | +0.02% (z +0.2) | +0.01% | +0.01% | 72.55% (58.50%) → 72.55% (58.53%) | passes sound bars, gains nothing | 0 |
+| `qc_d` + `qc_dvol` | RB+WR+TE | 23,237 | −0.04% (z −1.1) | −0.08% (z −1.3) | −0.08% (z −0.6) | −0.39% | −0.06% | → 72.55% (58.54%) | no | |
+| `qc_dvol`, old single prior | RB+WR+TE | 23,237 | −0.03% (z −0.7) | −0.04% (z −1.2) | −0.12% (z −0.8) | −1.12% (z −2.1) | −0.09% | → 72.54% (58.54%) | no | |
+| `qc_qvol` ((quality − 1) × volume) | RB+WR+TE | 23,237 | −0.01% (z −0.6) | −0.05% (z −1.6) | −0.00% | −0.28% (z −1.0) | −0.01% | → 72.55% (58.53%) | no | |
+| `qc_dvol` + form × volume | RB+WR+TE | 23,237 | −0.08% (z −2.0) | −0.09% (z −1.1) | −0.13% (z −0.9) | −0.51% | −0.10% | → 72.54% (58.50%) | no | |
+| **`qc_qrec` (primary)** | QB | 2,953 | −0.10% (z −1.0) | −0.00% (z −0.0) | +0.03% (z +0.2) | −0.21% (z −0.8) | +0.28% (z +0.9) | 66.97% (54.67%) → 66.94% (54.67%) | **no**: pooled worse beyond noise (z −1.01) | −0.015% |
+| `qc_qrec`, old single prior | QB | 2,953 | +0.01% (z +0.1) | +0.01% (z +0.1) | +0.29% (z +1.5) | −0.04% | +0.44% (z +1.6) | → 66.90% (54.51%) | passes sound bars, gains nothing | 0.002% |
+| `qc_qrec` + form points × recent | QB | 2,953 | −0.24% (z −2.4) | −0.05% (z −0.4) | −0.34% (z −1.3) | −0.13% | −0.30% | → 66.96% (54.84%) | no | |
+| `qc_q` (the plain ratio) | QB | 2,953 | −0.22% (z −1.4) | +0.02% | +0.07% | −0.03% | +0.58% (z +1.0) | → 66.85% (54.38%) | no | |
+
+- **Verdict: no.** Neither primary passes; no variant gains anything. Nothing is wired and no Blend input changes.
+- **It was not a dead field:** `qc_dvol` moves the average receiver 0.10 points (0.19 on targeted rows, 8.7% of them by
+  0.5+); `qc_qrec` moves 10% of QB rows by 0.5+. The model used it and got slightly worse.
+- **Why, most likely:** the model already has the QB. The lines (`implied`, `total`, `spread`) price who starts;
+  RB reads `qb_good`, `qb_good_delta`, `qb_up`, `om_qbdown`, `om_newqb`; every receiver reads the QB-adjusted
+  expected points (`om_x*_cq` / `_q`); the QB model reads `qb_own`. A truer rating of the same thing adds nothing on
+  top. This matches the earlier finding in `reports/qb_context.md` (no QB factor beat the matrix by 2 SE).
+- **The split prior does not beat the old one here either:** on the primary's QB-change rows the old prior is worse
+  (−1.12%, z −2.1, against −0.40%), but at QB the old prior does slightly better (+0.01% against −0.10%). Both
+  inside noise of zero.
+- **Pick-right:** flat everywhere (largest move on close pairs +0.06 points; rates only).
+- **One side effect of the switch-on, found in the tests:** with six games as "recent" and a 250-dropback prior, a QB
+  with a short record reads `qb_form` above 1 while playing level (a steady 7-game QB reads 1.19), because his
+  baseline is mostly the new-QB prior. Nothing reads `qb_form`; if anything ever does, it needs a minimum baseline.
+- Numbers: `reports/registry/derive_qb_priors_input.json`, table `derive_qb_priors_input.md`.
+
 ## Tests
-- `tests/test_derived_qb.py` (13 tests, standard library, in `OFFLINE_TESTS`): both switches off by default; off,
+- `tests/test_derived_qb.py` (13 tests, standard library, in `OFFLINE_TESTS`): `qb_context.DERIVED` on and
+  `own_model.DERIVED_QB` off are the shipped states (flipping either fails); `tests/test_qb_context.py`'s four
+  old-prior expectations now state the split rule; off,
   every reader returns today's constant and the quality and form numbers equal the old formulas exactly; on, the
   derived values and formulas; for each of the seven `own_model` priors the switch at a value equals the constant
   changed to that value, field for field; QB rows unchanged.
