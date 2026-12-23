@@ -54,7 +54,8 @@ NOW_AS_CARD = False
 #   Brier -0.0031 (z 1.8) on weeks 1-12; in Weeks 13-14 it is worse (+0.0103, z -1.8; the cell differs by 2.3 SE),
 #   so from Week 13 the week is drawn as today. Playoff weeks (bracket_block) take the two constants only.
 # A switch changes only on the owner's word.
-DERIVED_R3 = False
+# ON (owner, 23 Dec 2026, option card: "Switch on"; reports/redo_r3_odds_keepers.md).
+DERIVED_R3 = True
 TAU_R3 = 30.0
 BLEND_R3 = 0.125
 CARD_LAST_WEEK_R3 = 12

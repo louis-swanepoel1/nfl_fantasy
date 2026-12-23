@@ -752,7 +752,9 @@ POSSIBLE_P = 0.25
 # today 10.6), so the spread is a chance fix only.
 # DERIVED_R3_CUT, the possible-keeper cut as derived: 0.23 (cost ratio on the calibrated p_worth, 68% 0.13-0.35).
 # It does not pass the sound path on the 2025 origin's bench rows (z -1.6), so it waits for the owner.
-DERIVED_R3 = False
+# ON (owner, 23 Dec 2026, option card on the spread: "Switch on"; reports/redo_r3_odds_keepers.md).
+# DERIVED_R3_CUT stays OFF: the derived cut fails on 2025, so POSSIBLE_P stays 0.25.
+DERIVED_R3 = True
 SPREAD_C_R3 = 2.0
 DERIVED_R3_CUT = False
 POSSIBLE_P_R3 = 0.23

@@ -860,7 +860,7 @@ LEAN_TUNED = {"RB": (23.0, 0.0, 4.0, 0.5), "WR": (23.0, 0.0, 4.0, 0.5), "TE": (2
 
 # Redo R1 (owner, 23 Dec 2026: "Our thumb sucking value can't be what we use. It must be derived from data";
 # reports/redo_r1_blend_leans.md, reports/derivation_protocol.md; tool scripts/dev/redo_r1/). The serve-time leans
-# derived by cell on a fine grid. DERIVED_R1 is OFF: every number exactly as before. On (the owner's word only),
+# derived by cell on a fine grid. DERIVED_R1 off reads every number exactly as before. On (the owner's word only),
 # this week's row reads R1_DERIVED where a position has an entry; next week's and neutral rows never do (their
 # point-in-time rows are not on disk, so nothing was derived for them):
 #   lean          RB, WR: the Base model's share of this week's number is a member weight of its own, w = clip(base
@@ -873,7 +873,8 @@ LEAN_TUNED = {"RB": (23.0, 0.0, 4.0, 0.5), "WR": (23.0, 0.0, 4.0, 0.5), "TE": (2
 # The QB-change lean (0.08, 0.5), the high-line threshold (25) and the pooled trigger weight (0.10) did not move:
 # their derived values failed the sound path. With the switch on the high-line g is re-learned on the new RB lean
 # by the next weekly export (train_blend.hi_line_g reads lean_weight_for); no store or FIELDS_VERSION change.
-DERIVED_R1 = False
+# ON (owner, 23 Dec 2026, option card: "All four on"; reports/redo_r1_blend_leans.md).
+DERIVED_R1 = True
 R1_DERIVED = {"lean": {"RB": {"base": 0.30, "max": 0.10}, "WR": {"base": 0.30, "max": 0.10}},
               "trigger_w": {"WR": {"qb": 0.5}},
               "hi_line_clip": {"RB": 0.05, "TE": 0.05}}

@@ -84,12 +84,14 @@ LADDER_TUNED = True          # on (owner, 23 Dec 2026: "Switch to 75th"): an emp
 
 # Round 2 of the derivation protocol (owner, 23 Dec 2026: "It must be derived from data";
 # reports/redo_r2_bars_rungs.md). Values read from this league's claims on realised lineup dollars, each past the
-# sound path; OFF until the owner says. True turns every entry on, a set of names only those.
+# sound path; each on only by the owner's word. True turns every entry on, a set of names only those.
 #   LADDER_Q  0.10: "starts now" and empty-spot bids a dollar over the 10th percentile of comparable wins (198 of
 #             217 claims kept for $277 against $2,670; z 6.3, 2026 z 2.3); the market's own mark "pq" carries it.
 #   NO_RUSH   1.0:  the rule's floor (likely + 1) alone; 0.5 to 1.0 bid the same (the same 48 claims for $11 less).
 #   GO_BID_Q  0.80: the quantile whose price won 3 claims in 4 walk-forward (0.75 won 70%).
-DERIVED_R2 = False
+# NO_RUSH and GO_BID_Q ON (owner, 23 Dec 2026, option card: "Switch all six on"; reports/redo_r2_bars_rungs.md).
+# LADDER_Q stays OFF: the owner asked for a re-test with rivals reacting ("Re-test with rivals reacting").
+DERIVED_R2 = frozenset({"NO_RUSH", "GO_BID_Q"})
 DERIVED_R2_VALUES = {"LADDER_Q": 0.10, "NO_RUSH": 1.0, "GO_BID_Q": 0.80}
 
 

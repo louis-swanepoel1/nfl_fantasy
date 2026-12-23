@@ -1877,7 +1877,7 @@ CONTEST_PAID = {"DEF": 8, "K": 5}        # median winning bid of a contested cla
 CONTEST_FALLBACK = 0.25     # a switch claimed where 1 in 4+ claims are contested names a second choice (same drop)
 
 # Round 2 of the derivation protocol (owner, 23 Dec 2026: "It must be derived from data";
-# reports/redo_r2_bars_rungs.md). Each value passed the sound path; OFF until the owner says. True turns every
+# reports/redo_r2_bars_rungs.md). Each value passed the sound path; on by the owner's word. True turns every
 # entry on, a set of names only those.
 #   STREAM_GAIN 1.875: the walk-forward pick on this league's K/DEF team-weeks at the claim's price and landing
 #               chance (plateau 1.25 to 2.25; K and DEF not different, z 0.95 and -0.78).
@@ -1886,7 +1886,8 @@ CONTEST_FALLBACK = 0.25     # a switch claimed where 1 in 4+ claims are conteste
 #               runs (88%) the claim does.
 #   KDEF_KEEP 0.0: bench Sleeper's starter for any higher number (plateau -0.375 to 0.375; a tie keeps his).
 #   SWAP_CLOSE 0.9: model._swap_plan's close call on the page's ratio (calls from 0.85 to 0.9 are right 59%).
-DERIVED_R2 = False
+# ON, all four (owner, 23 Dec 2026, option card: "Switch all six on"; reports/redo_r2_bars_rungs.md).
+DERIVED_R2 = frozenset({"STREAM_GAIN", "FA_EDGE", "KDEF_KEEP", "SWAP_CLOSE"})
 DERIVED_R2_VALUES = {"STREAM_GAIN": 1.875, "FA_EDGE": "landing", "KDEF_KEEP": 0.0, "SWAP_CLOSE": 0.9}
 FAAB_POINT = 0.39           # lineup points a FAAB dollar stands for (the bid rule's $2.56 a point; Stage 10: 0.42 bought)
 
