@@ -21,6 +21,12 @@ matter: an unlisted player with a full final practice is served 92% and plays 98
     SUB_SOUND_P      status.sub_sound and waivers.plays_p (the Questionable line): "our model says he plays this
                      week" (today 0.5). Derived 0.60, the plateau centre; the same rule as 0.5 on all but one row
                      of six seasons (nobody is served 45-62%). DropCost's later weeks read the return curve: 0.5.
+
+Spare auto-subs (reports/autosub_any.md; owner, 23 Dec 2026: "a small tab at the bottom of 'this week' ranking
+auto subs"):
+    AUTOSUB_ANY      model.spare_auto_subs: today nothing (None). On: the auto-subs rule 5 leaves unused are
+                     ranked behind starters NOT in doubt (board.auto_sub_ranks), by max(1 - chance, miss) x the
+                     sub's expected points; `miss` is the rate a no-line starter-level player sat, 2021-25.
 """
 from __future__ import annotations
 
@@ -33,6 +39,7 @@ VALUES = {
     "IN_DOUBT_P": 0.45,
     "SLIGHT_MISS": 0.55,
     "SUB_SOUND_P": 0.60,
+    "AUTOSUB_ANY": {"miss": 0.038},
 }
 # Derived and equal to today's value (no entry needed): gameclock.GAME_LENGTH 4 h; stakes' no-history claim risk 0.25;
 # coming.P_BACK_AVAILABLE 0.5 (the return curve is calibrated; pick-right peaks at 0.5, interval 0.45 to 0.55).

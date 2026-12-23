@@ -2012,6 +2012,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     swaps, lineup = _plan_week(players, slots, inp.starters, first_lock, inp.league.get("settings"),
                                fixed=fixed, exclude=exclude, now=now_)
     attach_slot_values(players, swaps, now_)
+    spare_subs = spare_auto_subs(players, slots, lineup, swaps, inp.league.get("settings"))   # [] unless switched on
     # The same planner, for views that ask what this week is worth after a move (waivers, rule 8).
     inp.week_plan = week_planner(slots, inp.starters, first_lock, inp.league.get("settings"),
                                  fixed=fixed, exclude=exclude, now=now_)
@@ -2113,6 +2114,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         "players": players,
         "lineup": [{"slot": sl, "player_id": pid} for sl, pid in lineup],
         "late_swap": swaps,
+        **({"auto_sub_ranks": spare_subs} if derived_r6.is_on("AUTOSUB_ANY") else {}),
         "byes": byes,
         "waivers": wv,
         "qb_changes": qb_changes,
@@ -3180,6 +3182,71 @@ def _plan_late(players, slots, lineup, starters, first_lock, settings,
     return [e for e in out if not (e["player_id"] in by_id and slight_doubt(by_id[e["player_id"]])
                                    and e["kind"] != "auto_sub"
                                    and not (e.get("in_suggested_lineup") and e.get("backup") and e.get("apply", True)))], lineup
+
+
+# ---- Spare auto-subs (reports/autosub_any.md; behind derived_r6 "AUTOSUB_ANY", off) -----------------------
+# Owner, 23 Dec 2026: "Auto sub rankings weekly will only pollute the ui. Rather have a small tab at the bottom
+# of 'this week' ranking auto subs." Rule 5 gives the week's auto-subs to starters in doubt; whatever is left of
+# the allowance can stand behind a starter who is not in doubt, as free insurance (a starter with no listing
+# still sits about 4% of the time). A list only: no card, no star, no lineup change, nobody's number moves.
+SPARE_POS = ("QB", "RB", "WR", "TE")     # what the replay covered (K and DEF had no value in its frame)
+
+
+def early_game(ko: datetime) -> bool:
+    """Does this game kick off before the Saturday of its week (Tuesday to Friday, US Eastern)? Such a pair
+    would lock before the Sunday teams' final reports, so a spare auto-sub never uses it (the guard)."""
+    return (ko - timedelta(hours=5)).weekday() in (1, 2, 3, 4)
+
+
+def spare_auto_subs(players, slots, lineup, entries, settings) -> list[dict]:
+    """The ranked spare auto-subs: starters NOT in doubt, each with the sound bench player who fits his spot,
+    best first. Starters in doubt keep rule 5's plan untouched (`entries`): their subs and the auto-subs they
+    use are taken first. Rank: expected gain max(1 - his chance, the no-line miss rate) x the sub's expected
+    points; ties to the starter who kicks off later, then the sub who kicks off earlier, then ids. One sub a
+    starter, one starter a sub. Neither game may be early (early_game), and the league's "sub may not play
+    first" rule holds when it is set. `use` marks the rows the allowance left covers. Empty unless the switch
+    is on and the league has auto-subs."""
+    m0 = derived_r6.value("AUTOSUB_ANY", None, "miss")
+    allowed = auto_subs_allowed(settings)
+    if m0 is None or allowed <= 0:
+        return []
+    not_first = sub_must_not_play_first(settings)
+    by_id = {p["id"]: p for p in players}
+    in_lineup = {pid for _, pid in lineup if pid}
+    planned = {e["player_id"] for e in entries}
+    taken = {(e.get(k) or {}).get("player_id") for e in entries for k in ("sub", "backup")} - {None}
+    room = max(0, allowed - sum(1 for e in entries if e.get("kind") == "auto_sub"))
+    pool = [b for b in _sub_pool(players, in_lineup, taken, set())
+            if sub_sound(b) and b["pos"] in SPARE_POS and not early_game(b["_ko"])]
+    cand = []
+    for sl, pid in lineup:
+        q = by_id.get(pid)
+        if (q is None or q["pos"] not in SPARE_POS or q["id"] in planned or _in_doubt(q) or not q.get("_ko")
+                or q.get("locked") or not _available(q) or early_game(q["_ko"])):
+            continue
+        p = q.get("p_play")
+        p = 1.0 if p is None else p
+        if p <= 0:
+            continue
+        for b in pool:
+            if LU.can_start(b["pos"], sl) and not (not_first and b["_ko"] < q["_ko"]):
+                g = max(1 - p, m0) * (b.get("exp_pts") or 0)
+                cand.append(((-round(g, 3), -q["_ko"].timestamp(), b["_ko"].timestamp(), q["id"], b["id"]), q, b))
+    nm = _names(players)
+    out, used_q, used_b = [], set(), set()
+    for _, q, b in sorted(cand, key=lambda c: c[0]):
+        if q["id"] in used_q or b["id"] in used_b:
+            continue
+        used_q.add(q["id"])
+        used_b.add(b["id"])
+        deadline = min(q["_ko"], b["_ko"])                  # the pair locks at the earlier kickoff
+        out.append({"rank": len(out) + 1, "use": len(out) < room,
+                    "player_id": q["id"], "name": q["name"], "pos": q["pos"],
+                    "sub": {"player_id": b["id"], "name": b["name"], "pos": b["pos"]},
+                    "deadline_utc": iso(deadline), "deadline_sast": sast(deadline),
+                    # rule 5's words: the action and its deadline, no numbers
+                    "text": _say(f"Auto-sub {nm(b['name'])} for {nm(q['name'])} by {_when(deadline)}")})
+    return out
 
 
 # ---- A lineup slot's worth with an auto-sub behind its starter -------------------------------
