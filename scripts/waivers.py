@@ -1063,6 +1063,13 @@ REPL_RANK = 4            # the 4th-best free agent at a position: still there ne
 PLAYS_P = AV.SUB_SOUND_P  # our model says he plays at this chance or more: the line's "best add" bar, DropCost's later weeks
 
 
+def plays_p() -> float:
+    """PLAYS_P for this week's chance of playing (the Questionable line's best-add bar), or the derived cut when
+    derived_r6 switches SUB_SOUND_P on (listed and unlisted rows want no separate value: reports/availability_cuts.md).
+    DropCost's later weeks (later_if_plays) read the return curve's chance, whose own derived cut is 0.5: PLAYS_P."""
+    return PLAYS_P if PLAYS_P != AV.SUB_SOUND_P else AV.sub_sound_p()
+
+
 def team_byes(ctx: Ctx, wk: int) -> dict[str, set[int]]:
     teams = {t for (t, w) in ctx.cur.games}
     return {t: {w for w in range(wk, LAST_REG_WEEK + 1) if (t, w) not in ctx.cur.games} for t in teams}
@@ -1277,7 +1284,7 @@ def later_if_plays(v: float, pb: float) -> float:
     """A later week the absence rule priced at v = his number x pb (the chance he is back by then), as
     DropCost's lineup reads it (owner, 11 Dec 2026: "Our model should be able to judge whether or not
     a player will play"; review S2): his if-plays number at PLAYS_P or more, else a hole (0)."""
-    return v / pb if pb >= PLAYS_P else 0.0
+    return v / pb if pb >= PLAYS_P else 0.0   # pb is the return curve's chance: derived 0.5 on its own rows, so not plays_p()
 
 
 def playoff_goal_weeks(p_po) -> bool:
@@ -1791,7 +1798,7 @@ def questionable_add(doubts: list[dict], free_agents: list[dict], now=None, tm: 
         def nm(n):
             return " ".join(nm0(n).replace(".", " ").split())
     for d in _doubt_order(doubts, nm):
-        if d.get("p_play") is None or d["p_play"] >= PLAYS_P:
+        if d.get("p_play") is None or d["p_play"] >= plays_p():
             break
         fits = [f for f in free_agents if f["pos"] in d["fits"] and f.get("kickoff") is not None
                 and (f.get("exp_pts") or 0.0) > (d.get("cover") or 0.0)
@@ -4082,7 +4089,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                    "fits": LU.eligible(p["slot"]) if p.get("slot") in slots else (p["pos"],)}
                   for p in players if p["id"] in lineup_ids and p["id"] not in played_ids and not p.get("bye")
                   and _model.player_in_doubt(p)
-                  and not AV.slight_doubt((p.get("injury") or {}).get("status"), p.get("p_play"), _model.hurt_pending(p))]
+                  and not AV.slight_doubt((p.get("injury") or {}).get("status"), p.get("p_play"), _model.hurt_pending(p),
+                                          _model.chance_recalibrated(p))]
         fas = [{"id": t[0], "name": player_name(t[0], t[1]), "pos": t[2]["pos"], "exp_pts": (t[4] or {}).get("exp_pts"),
                 "kickoff": (ctx.cur.games.get((t[2]["team"], wk)) or {}).get("kickoff")}
                for t in targets if not t[6] and t[0] not in dropped]

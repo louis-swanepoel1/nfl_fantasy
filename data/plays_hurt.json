@@ -1,0 +1,22 @@
+{
+ "version": 1,
+ "d": {
+  "FULL": 0.0322,
+  "LIMITED": 0.0613,
+  "DNP": 0.1019
+ },
+ "pooled": 0.0613,
+ "reference": 1.016,
+ "rows": {
+  "FULL": 193,
+  "LIMITED": 764,
+  "DNP": 138
+ },
+ "fitted": {
+  "season": 2026,
+  "through_week": 11,
+  "listed_rows": 1095,
+  "from_season": 2021
+ },
+ "note": "scripts/dev/playshurt/params.py; reports/plays_hurt.md"
+}

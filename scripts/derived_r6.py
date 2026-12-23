@@ -13,6 +13,30 @@ the owner's word. Standard library.
                      stays").
     SLOT_SWITCH_MIN  model: the lineup-reshape bar (today 0.5). Derived 0: any projected edge is worth taking.
     INHERIT          good_stash: the fallback share of the lead's healthy number (today 0.7), by position.
+
+Availability cuts (reports/availability_cuts.md; on the served chance of playing, which reads low for players who
+matter: an unlisted player with a full final practice is served 92% and plays 98-99.6%):
+    IN_DOUBT_P       status: an unlisted player under it is in doubt (today 0.95). Derived 0.45: between 45% and
+                     95% an unlisted player sits less often than a player with no line at all.
+    SLIGHT_MISS      status: an unlisted in-doubt starter under this served miss chance keeps only the star (today
+                     0.10). Derived 0.55: under it he sits less often than the mildest listed starter.
+    SUB_SOUND_P      status.sub_sound and waivers.plays_p (the Questionable line): "our model says he plays this
+                     week" (today 0.5). Derived 0.60, the plateau centre; the same rule as 0.5 on all but one row
+                     of six seasons (nobody is served 45-62%). DropCost's later weeks read the return curve: 0.5.
+
+The chance of playing, recalibrated (reports/play_chance_calib.md; owner, 23 Dec 2026: "Recalibrate the chance first"):
+    PLAY_CALIB       play_calib: an RB/WR/TE's own chance from a final-report line reads the layer fitted on the
+                     players fantasy teams use (data/play_calib.json) in place of the report table's number.
+    PLAY_CALIB_CUTS  the cuts re-derived on that chance: SLIGHT_MISS 0.70 (no unlisted player on a roster sits as
+                     often as the mildest listed one, so he keeps the star only). IN_DOUBT_P stays 0.95 (inside
+                     the interval; on the recalibrated chance it stars 176 unlisted rows in six seasons, not 2,698)
+                     and SUB_SOUND_P stays 0.5. Read only while PLAY_CALIB is on; and while PLAY_CALIB is on the
+                     three served-scale values above are never read (they belong to the chance as served today).
+    PLAYS_HURT       plays_hurt (reports/plays_hurt.md; owner, 23 Dec 2026: "Add plays-hurt discount, then both"): a
+                     listed RB/WR/TE's number if he plays x (1 - d) by his final practice line
+                     (data/plays_hurt.json), this week only. Read only while PLAY_CALIB is on (alone it is harmful
+                     on listed starters); named, like the other two. The pair: ON = {"PLAY_CALIB", "PLAY_CALIB_CUTS",
+                     "PLAYS_HURT"}.
 """
 from __future__ import annotations
 
@@ -22,11 +46,36 @@ VALUES = {
     "FULL_GAIN": {"RB": 112.0, "WR": 112.0, "TE": 112.0},   # QB not measured: today's 2.0 (owner, 23 Dec 2026)
     "SLOT_SWITCH_MIN": 0.0,
     "INHERIT": {"RB": 0.99, "WR": 0.64, "TE": 0.33},
+    "IN_DOUBT_P": 0.45,
+    "SLIGHT_MISS": 0.55,
+    "SUB_SOUND_P": 0.60,
+    "PLAY_CALIB": True,
+    "PLAY_CALIB_CUTS": {"SLIGHT_MISS": 0.70},
+    "PLAYS_HURT": True,
 }
-# Derived and equal to today's value (no entry needed): gameclock.GAME_LENGTH 4 h; stakes' no-history claim risk 0.25.
-# On by the owner's word (23 Dec 2026, option cards): block FULL_GAIN at RB/WR/TE, good-stash INHERIT. Kept off:
-# SLOT_SWITCH_MIN ("Keep 0.5"), REPL_RANK and REPL_RANK_KDEF (a season replay of adds and drops decides first).
-ON: frozenset | bool = frozenset({"FULL_GAIN", "INHERIT"})
+SERVED_SCALE = ("IN_DOUBT_P", "SLIGHT_MISS", "SUB_SOUND_P")     # derived on today's served chance of playing
+
+
+def named_on(name: str) -> bool:
+    """Switched on by name. The play-chance switches change the scale every availability cut is read on, so
+    `ON = True` (every derived constant) does not reach them: they are named, or off."""
+    return isinstance(ON, (set, frozenset, tuple, list)) and name in ON
+
+
+def availability_cut(name: str, today):
+    """One of the availability cuts on the scale the chance is served on: with PLAY_CALIB on, the cut re-derived on
+    the recalibrated chance when PLAY_CALIB_CUTS is on too, else today's value (a served-scale derived value would
+    be wrong there); with PLAY_CALIB off, `value(name, today)` as before."""
+    if named_on("PLAY_CALIB"):
+        return VALUES["PLAY_CALIB_CUTS"].get(name, today) if named_on("PLAY_CALIB_CUTS") else today
+    return value(name, today)
+# Derived and equal to today's value (no entry needed): gameclock.GAME_LENGTH 4 h; stakes' no-history claim risk 0.25;
+# coming.P_BACK_AVAILABLE 0.5 (the return curve is calibrated; pick-right peaks at 0.5, interval 0.45 to 0.55).
+# On by the owner's word (23 Dec 2026, option cards): block FULL_GAIN at RB/WR/TE, good-stash INHERIT; the play-chance
+# pair, PLAY_CALIB with its cuts and PLAYS_HURT ("Review, then on"). Kept off: SLOT_SWITCH_MIN ("Keep 0.5"),
+# REPL_RANK and REPL_RANK_KDEF (a season replay of adds and drops decides first); the served-scale availability cuts
+# (IN_DOUBT_P 0.45, SLIGHT_MISS 0.55, SUB_SOUND_P 0.60) are never read while PLAY_CALIB is on.
+ON: frozenset | bool = frozenset({"FULL_GAIN", "INHERIT", "PLAY_CALIB", "PLAY_CALIB_CUTS", "PLAYS_HURT"})
 
 
 def is_on(name: str) -> bool:
