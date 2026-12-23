@@ -408,7 +408,9 @@ def replay_table(out):
         picks[s] = pick
         d += (arr(pick, "pts") - arr(G.TODAY, "pts")) * (season == s)
     wf = {s: max(G.BARS, key=lambda b: (arr(b, "pts")[season < s].sum(), -b)) for s in SEASONS[1:]}
-XX: {"picks": picks, "walk_forward": wf, "v_today": mse(d, cl, 2),
+    return {"bars": res, "units": len(units),
+            "pairs": {f"{x}_v_{y}": mse(arr(x, "pts") - arr(y, "pts"), cl, 2) for x, y in ((1.0, 0.25), (1.0, 0.75), (0.75, 0.25), (1.5, 1.0))},
+            "nested": {"picks": picks, "walk_forward": wf, "v_today": mse(d, cl, 2),
                        "by_season": {s: round(float(d[season == s].mean()), 2) for s in SEASONS},
                        "seasons_won": int(sum(d[season == s].mean() > 0 for s in SEASONS)),
                        "best_all": max(G.BARS, key=lambda b: (arr(b, "pts").sum(), -b))}}
