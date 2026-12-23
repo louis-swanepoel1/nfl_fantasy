@@ -49,7 +49,7 @@ class Derived(unittest.TestCase):
                                      "FULL_GAIN": 112.0, "SLOT_SWITCH_MIN": 0.0,
                                      "INHERIT": {"RB": 0.99, "WR": 0.64, "TE": 0.33},
                                      "IN_DOUBT_P": 0.45, "SLIGHT_MISS": 0.55, "SUB_SOUND_P": 0.60,
-                                     "AUTOSUB_ANY": {"miss": 0.038}})
+                                     "AUTOSUB_ANY": {"miss": 0.008}})
 
     def test_repl_rank_by_position(self):
         with on("REPL_RANK"):

@@ -26,7 +26,9 @@ Spare auto-subs (reports/autosub_any.md; owner, 23 Dec 2026: "a small tab at the
 auto subs"):
     AUTOSUB_ANY      model.spare_auto_subs: today nothing (None). On: the auto-subs rule 5 leaves unused are
                      ranked behind starters NOT in doubt (board.auto_sub_ranks), by max(1 - chance, miss) x the
-                     sub's expected points; `miss` is the rate a no-line starter-level player sat, 2021-25.
+                     sub's expected points; `miss` is the rate a no-line starter-level player on the 53 sat,
+                     2021-25 (0.8%; the 3.8% of availability_cuts.md counted reserve-list players). Worth 0 to
+                     0.9 points a team-season: a display list, the owner's call.
 """
 from __future__ import annotations
 
@@ -39,7 +41,7 @@ VALUES = {
     "IN_DOUBT_P": 0.45,
     "SLIGHT_MISS": 0.55,
     "SUB_SOUND_P": 0.60,
-    "AUTOSUB_ANY": {"miss": 0.038},
+    "AUTOSUB_ANY": {"miss": 0.008},
 }
 # Derived and equal to today's value (no entry needed): gameclock.GAME_LENGTH 4 h; stakes' no-history claim risk 0.25;
 # coming.P_BACK_AVAILABLE 0.5 (the return curve is calibrated; pick-right peaks at 0.5, interval 0.45 to 0.55).

@@ -50,6 +50,32 @@ def kickoffs(cache: Path) -> dict:
     return out
 
 
+def reserve_fix(A, cache: Path) -> dict:
+    """Registered AFTER the first scores (a frame defect they exposed): a player on a reserve list has no line on
+    the injury report, so the frame served him 100% for the two weeks after his last game (McCaffrey, 2024 Week
+    14: on IR, 'no line', his spare sub's 41.3 points were 31% of the league frame's gain). A live board reads
+    Sleeper's status and never starts him. nflverse's weekly roster status for that week (RES, RET, CUT, DEV:
+    not on the 53) marks him ruled out (p = 0) here. ACT and INA (a game-day inactive, unknown before) are kept."""
+    st = {}
+    for y in range(2021, 2027):
+        f = cache / f"roster_weekly_{y}.csv"
+        if not f.exists():
+            continue
+        with f.open() as fh:
+            for r in csv.DictReader(fh):
+                if r.get("sleeper_id") and r.get("game_type") == "REG":
+                    st[(y, int(r["week"]), r["sleeper_id"])] = r["status"]
+    n = hit = sat = 0
+    for r in A:
+        x = st.get((r["s"], r["w"], r["id"]))
+        if x is not None and x not in ("ACT", "INA") and r["p"] > 0:
+            hit += 1
+            sat += 1 - r["y"]
+            r["p"], r["res"] = 0.0, x
+        n += x is not None
+    return {"rows_with_a_roster_status": n, "set_to_ruled_out": hit, "of_which_did_not_play": sat}
+
+
 def flagged(r, p=None) -> bool:
     p = r["p"] if p is None else p
     return bool(r["listed"] or 0 < p < IN_BAR)
@@ -383,14 +409,16 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--frame")
     ap.add_argument("--record", action="store_true")
+    ap.add_argument("--reserve-fix", action="store_true")
     a = ap.parse_args()
     cache, outp = Path(a.cache), Path(a.out)
     outp.mkdir(parents=True, exist_ok=True)
     A = json.loads(Path(a.frame).read_text()) if a.frame else FR.frame_a(cache)
+    fix = reserve_fix(A, cache) if a.reserve_fix else None
     miss = prepare(A, kickoffs(cache))
     M0 = m0_tables(A)
     calibrate(A)
-    res = {"rows": len(A), "rows_without_kickoff": miss, "m0": {y: {"/".join(map(str, k)): round(v, 4) for k, v in t.items()} for y, t in M0.items()}}
+    res = {"reserve_fix": fix, "rows": len(A), "rows_without_kickoff": miss, "m0": {y: {"/".join(map(str, k)): round(v, 4) for k, v in t.items()} for y, t in M0.items()}}
 
     L = AR.frame_b(cache, A)
     res["league"] = variants(L, M0)
@@ -410,7 +438,7 @@ def main():
                      "flags_per_team_week": {"served": round(float(np.mean([sum(s["flag"] for _, s in t["starters"]) for t in fr])), 3),
                                              "calibrated": round(float(np.mean([sum(s["flagc"] for _, s in t["starters"]) for t in fr])), 3)}}
     res["calibrated"] = cal
-    (outp / "results.json").write_text(json.dumps(res, indent=1))
+    (outp / ("results_fix.json" if a.reserve_fix else "results.json")).write_text(json.dumps(res, indent=1))
     for fr in ("league", "synthetic"):
         print("==", fr)
         for k, v in res[fr].items():
@@ -426,7 +454,13 @@ def main():
                 print(f"cal {fr} {k:24s} gain {x['gain_per_team_season']:+.2f} z {x['z']:+.1f} z26 {x['z_2026']:+.1f} zch {x['z_changed']:+.1f} spares/tw {x['spares_per_team_week']:.2f} att {x['attentive']['gain_per_team_season']:+.2f}")
             else:
                 print("cal", fr, k, x)
-    if a.record:
+    if a.record and a.reserve_fix:
+        R = reg.register()
+        if (reg.IDEA, "frame_reserve_fix") not in R._reg:
+            R.register(reg.IDEA, "frame_reserve_fix", primary=False, spec="REGISTERED AFTER THE FIRST SCORES. " + reserve_fix.__doc__)
+        R.record(reg.IDEA, "frame_reserve_fix", {"fix": fix, "league": res["league"], "league_2024_26": res["league_2024_26"],
+                                                 "synthetic": res["synthetic"], "calibrated": cal})
+    elif a.record:
         R = reg.register()
         for k in ("spare_guarded", "spare_unguarded", "spare_no_limit", "spare_by_pos", "spare_sub_first"):
             R.record(reg.IDEA, k, {"league": res["league"][k], "synthetic": res["synthetic"][k]})
