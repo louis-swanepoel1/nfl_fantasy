@@ -12,7 +12,7 @@
  "lineup_dnp_factor": 0.16,
  "derived": {
   "date": "2026-12-23",
-  "spread": "plateau centre of the p10+p90 pinball loss, 2021-25, 22,282 relevant player-weeks; 2026 held out",
+  "spread": "plateau centre of the p10+p90 pinball loss, 2021-25, 21,218 relevant player-weeks; 2026 held out",
   "lineup_dnp_factor": "starters in final lineups who sat / expected sitters, this league 2023-25: 27 / 172.1 = 0.157 (90% 0.07-0.24)",
   "corr_scale": "nested pick 1.0 (plateau 0-2.25 on 234 matchups 2023-25, centre 1.125): unchanged",
   "replaces": {
