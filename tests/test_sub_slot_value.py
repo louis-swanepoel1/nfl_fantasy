@@ -6,6 +6,7 @@ matchup odds (sim). Synthetic players only; the owner's names only label the sha
 import os
 import sys
 import unittest
+import unittest.mock
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
@@ -1207,6 +1208,7 @@ class BenchCloseCallOnSlotWorth(unittest.TestCase):
         players, starters = owner_today()
         return players + [pl("Strange", "TE", healthy, 0.5, LATE, "Questionable")], starters
 
+    @unittest.mock.patch("waivers.DERIVED_R2", False)   # today's rule; the ON state (owner, 23 Dec 2026) is in tests/test_derived_r2.py
     def test_a_covered_starter_counts_at_his_slot_worth(self):
         players, starters = self.roster(7.6)
         entries, lineup = plan(players, starters)
