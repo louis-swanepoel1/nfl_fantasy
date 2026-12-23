@@ -43,6 +43,15 @@ class Files(unittest.TestCase):
         self.assertTrue(0.0 <= TUNED["corr_scale"] < 2.5)
         self.assertIn("replaces", TUNED["derived"])
 
+    def test_candidate_was_derived_on_the_chance_that_is_served(self):
+        """The candidate was derived on the recalibrated chance of playing (play_calib, on since PR 128): the
+        expected sitters behind lineup_dnp_factor and the in-doubt rows behind the spread read it. If the pair is
+        switched off, the candidate no longer matches the served chance and the tune must be rerun."""
+        import play_calib
+        self.assertIn("play_calib", TUNED["derived"]["chance"])
+        self.assertTrue(play_calib.is_on(), "PLAY_CALIB is off: rerun scripts/sim_tune.py without --pair")
+        self.assertIn("before_pair", TUNED["derived"])
+
     @unittest.skipIf(RAW is None, "data/sim_params.json not built")
     def test_candidate_records_the_values_it_replaces(self):
         """The 'today' it was judged against is the fitted file's: a refit that changes them needs a new tune."""
