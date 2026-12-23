@@ -27,6 +27,20 @@ from weekkeys import wk_get, wk_items
 
 PT = ZoneInfo("America/Los_Angeles")
 MIN_GAIN = 0.5           # projected points a week a pickup must add
+# The add bar (owner, 23 Dec 2026: "I believe it should be 1 point or more"; reports/research_add_bar.md). On points 0.5
+# stands: replayed over 48 team-seasons a bar of 1.0 scores 3.2 +/- 3.3 lineup points a season less (z -1.0, lower in
+# each of 4 seasons) and saves $9 of FAAB; 1.5 loses (z -2.2). What 1.0 buys is a shorter list (about half the rows,
+# hit rate 58% -> 62%). MIN_GAIN_ALT is the owner's value, not a derived one; MIN_GAIN_TUNED changes only on his word.
+# It moves the two tests that make a row and a claim (plays_for_me, worth_adding), nothing else that reads MIN_GAIN.
+MIN_GAIN_ALT = 1.0
+MIN_GAIN_TUNED = False
+
+
+def add_bar() -> float:
+    """Points a weighted week a free agent must add to be a waiver row or a claim."""
+    return MIN_GAIN_ALT if MIN_GAIN_TUNED else MIN_GAIN
+
+
 # Stage 5 (22 Dec 2026, reports/stage5_kdef_bars.md). STREAM_GAIN is measured: on this league's 2023-26 team-weeks
 # the points a stream nets are level for a bar from 1.0 to 2.0 (K and DEF); a DEF bar of 2.5+ gives points away
 # and a K bar under 0.75 loses a little; the bar picked on the other seasons never beat 1.5. PIVOT_GAIN is still
@@ -2247,7 +2261,7 @@ def is_free_add(r: dict) -> bool:
 
 def worth_adding(r: dict, imp: dict) -> bool:
     """Points over my lineup at MIN_GAIN or more; a claim also needs the bid rule's $1+ and no skip."""
-    if imp["pts_over_lineup"] < MIN_GAIN:
+    if imp["pts_over_lineup"] < add_bar():
         return False
     return is_free_add(r) or (imp["value_dollars"] >= 1 and imp.get("verdict") != "skip")
 
@@ -2291,7 +2305,7 @@ def plays_for_me(r: dict) -> bool:
     if not imp:
         return False
     g = imp.get("gain_wk")
-    return (g if g is not None else (imp.get("pts_over_lineup") or 0.0)) >= MIN_GAIN
+    return (g if g is not None else (imp.get("pts_over_lineup") or 0.0)) >= add_bar()
 
 
 def weeks_in_lineup(imp: dict | None, first: int, last: int = LAST_REG_WEEK) -> list[dict]:
