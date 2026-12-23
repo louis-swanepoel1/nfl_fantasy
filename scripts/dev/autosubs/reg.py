@@ -91,6 +91,12 @@ SECONDARY = {
                         "under 0.95, control and rule both re-run on it (the control changes too; its own row).",
 }
 
+NOTE = ("AMENDMENT before any score (frame S only, a secondary frame): the 4 bench players are dealt by v minus "
+        "the position's replacement v (the 12th QB, 30th RB, 30th WR, 12th TE that week), not raw v: raw v "
+        "would fill every bench with quarterbacks. Also registered here: the one-stage clock (every flag known "
+        "when the plan is made, availability_cuts.md's replay) is reported beside the two-stage clock for the "
+        "control, the primary and spare_unguarded, to tie back to the +2.7.")
+
 
 def register():
     r = protocol.Registry(REG)
@@ -99,6 +105,8 @@ def register():
         for k, v in SECONDARY.items():
             r.register(IDEA, k, primary=False, spec="SECONDARY (reported only). " + v)
         r.register(IDEA, "spare_calibrated_flags", primary=False, spec="SECONDARY (reported only). See spare_calibrated.")
+    if (IDEA, "frame_s_bench_note") not in r._reg:
+        r.register(IDEA, "frame_s_bench_note", primary=False, spec=NOTE)
     return r
 
 
