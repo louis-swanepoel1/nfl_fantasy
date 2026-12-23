@@ -651,3 +651,195 @@ def copy_with_faab(b, generated, left):
     b["generated_at"] = generated
     b["waivers"]["league"][1]["faab_left"] = left
     return b
+
+
+# ---- Derivation logging, round 2 (reports/redo_r6_sweep.md section 9): block drops and every team's gain,
+#      lineup reshapes, no-cover starters, adds and starters, realised points, the floor, trending adds, stashes ----
+R2_ROSTERS = [{"roster_id": 1, "players": ["o1", "o2"], "reserve": []},
+              {"roster_id": 2, "players": ["r1", "r2"], "reserve": ["r3"]},
+              {"roster_id": 3, "players": ["t1", "KC"], "taxi": ["t2"]}]
+R2_MATCHUPS = [{"roster_id": 1, "matchup_id": 1, "starters": ["o1", "o2", "0"], "players_points": {"o1": 21.5, "o2": 3.0}},
+               {"roster_id": 2, "matchup_id": 1, "starters": ["r1"], "players_points": {"r1": 0.0, "r2": 7.1}},
+               {"roster_id": 3, "matchup_id": None, "starters": ["t1"], "players_points": {"t1": 9.9}}]
+R2_TX = [{"type": "free_agent", "status": "complete", "leg": 15, "status_updated": ms("2026-12-20T16:00:00Z"),
+          "roster_ids": [2], "adds": {"f1": 2}, "drops": {"r2": 2}},
+         {"type": "waiver", "status": "failed", "leg": 15, "status_updated": ms("2026-12-17T15:00:01Z"),
+          "roster_ids": [3], "adds": {"f9": 3}, "settings": {"waiver_bid": 4}},
+         {"type": "trade", "status": "complete", "leg": 15, "roster_ids": [1, 2], "adds": {"r1": 1}},
+         {"type": "waiver", "status": "complete", "leg": 10, "roster_ids": [2], "adds": {"zz": 2}}]
+
+
+def r2_board(rid=1):
+    b = derive_board(rid)
+    b["league"] = {"roster_positions": ["QB", "RB", "WR", "TE", "FLEX", "BN", "BN"]}
+    b["waivers"]["drop_candidates"] = [{"player_id": "o1", "pos": "WR"}, {"player_id": "t1", "pos": "QB"}]
+    b["waivers"]["plan"] = {"steps": [{"kind": "claim", "add": {"id": "f1"}, "drop": {"id": "o2"}, "bid": 2}]}
+    b["waivers"]["derive_floor"] = {"WR": {"k": 4, "fl": {"15": 6.0, "16": 5.5}, "top": [["f1", 7.0, 6.9]]}}
+    b["waivers"]["good_stashes"] = [{"id": "f2", "behind_id": "o2", "team": "CHI", "pos": "RB", "name": "Player f2"}]
+    b["late_swap"] = [{"kind": "late_swap", "player_id": "o1", "no_cover": "no bench player fits his slot"},
+                      {"kind": "auto_sub", "player_id": "o2"}]
+    b["derive_log"] = {"reshapes": [[[["o2"], ["o1"], 1.25, 1], [["o2"], ["r9"], -0.4, 0]]], "bar": 0.5}
+    return b
+
+
+def r2_collect(now=NOW, board=None, tx=R2_TX, trending=None, by_team_week=None):
+    ctx, inp = ctx_inp(now)
+    inp.league = {"scoring_settings": SCORING, "roster_positions": ["QB", "RB", "WR", "TE", "FLEX", "BN", "BN"]}
+    inp.rosters, inp.matchups = R2_ROSTERS, R2_MATCHUPS
+    inp.waiver = {"transactions": tx}
+    inp.signals = {"trending": trending if trending is not None else {"f1": 812, "f2": 0, "zz": 5}}
+    gsis = {"o2": "G-o2", "f2": "G-f2", "r3": "G-r3"}
+    ctx.cur.by_team_week = by_team_week if by_team_week is not None else {
+        ("CHI", 14): [{"player_id": "G-f2", "position": "RB", "carries": 14, "targets": 3},
+                      {"player_id": "G-x", "position": "RB", "carries": 2, "targets": 0},
+                      {"player_id": "G-w", "position": "WR", "carries": 0, "targets": 30}]}
+    ctx.cur.gsis_for = lambda sp: gsis.get(next((k for k, v in PLAYERS.items() if v is sp), None))
+    return LW.Collector(ctx, inp, board or r2_board(), store=None)
+
+
+class DeriveRound2(unittest.TestCase):
+    def test_board_tables(self):
+        d = r2_collect().doc()["derive"]
+        t = d["teams"]["1"]
+        self.assertEqual(t["drops"], ["o1", "o2", "t1"])                # candidates (QB too) and the plan's drop
+        self.assertEqual(t["no_cover"], ["o1"])
+        self.assertEqual(t["reshape"][0][0], [["o2"], ["o1"], 1.25, 1])
+        self.assertEqual(d["floor"]["WR"]["k"], 4)
+
+    def test_opponents_starters_adds(self):
+        d = r2_collect().doc()["derive"]
+        self.assertEqual(d["opp"], {"1": 2, "2": 1})                     # a bye (no matchup id) has none
+        self.assertEqual(d["starters"], {"1": ["o1", "o2"], "2": ["r1"], "3": ["t1"]})
+        # adds since last week's leg, waiver and free adds (won or lost), time order; trades and old legs left out
+        self.assertEqual(d["adds"], [["f9", 3, "waiver", "failed", "2026-12-17T15:00:00Z", 4, 15],
+                                     ["f1", 2, "free_agent", "complete", "2026-12-20T16:00:00Z", None, 15]])
+
+    def test_block_gains_for_every_other_team(self):
+        """Every board's drops against every team that doesn't hold him, nonzero only, QBs included."""
+        d = r2_collect().doc()["derive"]
+        g = d["gains"]
+        self.assertNotIn("1", g.get("o1", {}))                            # his own team
+        self.assertIn("2", g["o1"])                                       # team 2 has a FLEX to fill
+        self.assertIn("t1", g)                                            # a QB is logged
+        self.assertNotIn("3", g["t1"])
+        self.assertTrue(all(v > 0 for row in g.values() for v in row.values()))
+
+    def test_trending_for_shown_free_agents_only(self):
+        d = r2_collect().doc()["derive"]
+        self.assertEqual(d["trend"], {"f1": 812})                         # f2 0 left out; zz not shown
+
+    def test_stash_usage_check(self):
+        d = r2_collect().doc()["derive"]
+        # o2 (the lead) didn't appear in CHI's last game; the stash f2 led the RB usage
+        self.assertEqual(d["stash"], {"f2": ["o2", 14, 0, "f2"]})
+
+    def test_points_only_when_final_and_named(self):
+        self.assertNotIn("points", r2_collect().doc()["derive"])         # Wednesday: nothing final
+        late = "2026-12-21T00:00:00Z"                                     # DET/CHI final, MON not
+        d = r2_collect(now=late).doc()["derive"]
+        self.assertEqual(d["points"], {"o1": 21.5, "o2": 3.0, "r1": 0.0, "r2": 7.1, "t1": 9.9})
+        with tempfile.TemporaryDirectory() as tmp:
+            b = r2_board()
+            ledger.update(b, Path(tmp), now=at(NOW), wide=r2_collect(board=b).doc())
+            b2 = dict(b, generated_at=late)
+            rec = ledger.update(b2, Path(tmp), now=at(late), wide=r2_collect(now=late, board=b2).doc())
+        # kept only for players a reshape, a no-cover starter or a drop names (r2 and r1 aren't)
+        self.assertEqual(rec["derive"]["points"], {"o1": 21.5, "o2": 3.0, "t1": 9.9})
+
+    def test_changes_only_and_never_published(self):
+        import display
+        with tempfile.TemporaryDirectory() as tmp:
+            b = r2_board()
+            ledger.update(b, Path(tmp), now=at(NOW), wide=r2_collect(board=b).doc())
+            later = "2026-12-16T16:00:00Z"
+            b2 = dict(b, generated_at=later)
+            rec = ledger.update(b2, Path(tmp), now=at(later), wide=r2_collect(now=later, board=b2).doc())
+            for k in ledger.DERIVE_CHANGES:
+                self.assertEqual(len(rec["derive"][k]), 1, k)             # unchanged: one copy each
+            rec = ledger.update(b2, Path(tmp), now=at(later), wide=r2_collect(now=later, board=b2,
+                                                                               trending={"f1": 900}).doc())
+            self.assertEqual([x[1] for x in rec["derive"]["trend"]], [{"f1": 812}, {"f1": 900}])
+            rec = ledger.update(b2, Path(tmp), now=at(later), wide=r2_collect(now=later, board=b2,
+                                                                               trending={"f1": 950}).doc())
+            self.assertEqual([x[1] for x in rec["derive"]["trend"]], [{"f1": 812}, {"f1": 950}])   # same build: replaced
+        text = json.dumps(display.public_board(r2_board()))
+        for k in ('"derive_log"', '"derive_floor"', '"reshapes"'):
+            self.assertNotIn(k, text)
+
+    def test_fails_softly(self):
+        """A collector without matchups, transactions or usage history still writes the rest."""
+        ctx, inp = ctx_inp()
+        d = LW.Collector(ctx, inp, r2_board()).doc()["derive"]
+        for k in ("opp", "starters", "adds", "points", "stash", "trend"):
+            self.assertNotIn(k, d)
+        self.assertIn("floor", d)
+
+    def test_round2_size_stays_within_bound(self):
+        """A full league: 12 boards, 3 rounds of 9 reshapes each, 5 drops, 60 adds, 200 final players, 6 floors."""
+        weeks = tuple(range(2, 18))
+        w = None
+        for rid in range(1, 13):
+            b = derive_board(rid, weeks, n_rows=10)
+            b["derive_log"] = {"reshapes": [[[[f"b{i}"], [f"s{i}"], -1.23, int(i == 0)] for i in range(9)]] * 3}
+            b["late_swap"] = [{"player_id": f"s{i}", "no_cover": "x"} for i in range(3)]
+            b["waivers"]["drop_candidates"] = [{"player_id": f"d{rid}_{i}"} for i in range(5)]
+            b["waivers"]["derive_floor"] = {p: {"k": 4, "fl": {"2": 6.12, "3": 5.55},
+                                                "top": [[f"{p}{i}", 7.12, 6.95] for i in range(5)]}
+                                            for p in ("QB", "RB", "WR", "TE", "K", "DEF")}
+            if w is None:
+                w = r2_collect(board=b)
+            else:
+                w.add_board(b)
+        w.league["adds"] = [[f"p{i}", i % 12, "waiver", "complete", NOW, 12, 15] for i in range(60)]
+        w.league["points"] = {f"p{i}": 12.34 for i in range(200)}
+        w.league["starters"] = {str(r): [f"p{r}_{i}" for i in range(9)] for r in range(1, 13)}
+        d = w.doc()["derive"]
+        per = max(len(json.dumps(t, separators=(",", ":"))) for t in d["teams"].values())
+        self.assertLessEqual(per, DERIVE_PER_BOARD_MAX + 2000)
+        self.assertLessEqual(len(json.dumps(d, separators=(",", ":"))), DERIVE_BUILD_MAX + 20000)
+
+
+class ReshapeLog(unittest.TestCase):
+    """model._plan_week's log: each switch weighed, its slot-worth gain and whether it was kept; the plan itself
+    is the same with or without the log."""
+
+    def test_the_log_records_the_kept_switch_and_changes_nothing(self):
+        import model
+        from test_sub_slot_value import ON as SUBS_ON, SLOTS, THU as T, owner_today
+        # Etienne 9.5 outscores Smith's 8.6 alone, so the plain lineup starts him; slot worth puts Smith back
+        players, starters = owner_today(Etienne={"healthy_pts": 9.5, "exp_pts": 9.5, "mean_pts": 9.5})
+        plain = model._plan_week(players, SLOTS, starters, T, SUBS_ON)
+        log = []
+        logged = model._plan_week(players, SLOTS, starters, T, SUBS_ON, log=log)
+        self.assertEqual(plain, logged)
+        self.assertTrue(log and log[0])
+        for rnd in log:
+            self.assertLessEqual(sum(r[3] for r in rnd), 1)              # at most one kept a round
+            self.assertLessEqual(len(rnd), model.RESHAPE_LOG_ROWS + 1)
+            for i, o, g, k in rnd:
+                self.assertTrue(isinstance(i, list) and isinstance(o, list) and isinstance(g, float))
+        kept = [r for rnd in log for r in rnd if r[3]]
+        self.assertEqual([r[:2] for r in kept], [[["Smith"], ["Etienne"]]])
+        started = {pid for _, pid in logged[1] if pid}
+        for i, o, g, _ in kept:
+            self.assertGreaterEqual(g, model.slot_switch_min())
+            self.assertTrue(set(i) <= started)
+
+
+class FloorLog(unittest.TestCase):
+    def test_floor_table(self):
+        import waivers as W
+        def t(pid, pos, w15, w16, own=False):
+            return (pid, {}, {"pos": pos}, {"weekly": {"15": w15, "16": w16}}, None, None, own)
+        targets = [t("a", "WR", 5.0, 9.0), t("b", "WR", 8.0, 7.0), t("c", "WR", 1.0, 12.0, own=True),
+                   t("q", "QB", 15.0, 14.0)] + [t(f"w{i}", "WR", 2.0, 1.0 + i / 10) for i in range(6)]
+        floors = {"WR": {15: 2.0, 16: 1.3, 17: 1.0}, "QB": {15: 15.0}, "K": {15: 6.0}}
+        out = W.floor_table(targets, floors, 15)
+        self.assertEqual(out["WR"]["k"], W.repl_rank("WR"))
+        self.assertEqual(out["WR"]["fl"], {"15": 2.0, "16": 1.3})                  # Week 17 left out
+        self.assertEqual([x[0] for x in out["WR"]["top"]], ["a", "b", "w5", "w4", "w3"])   # rostered c left out
+        self.assertEqual(out["WR"]["top"][0], ["a", 5.0, 9.0])
+        self.assertEqual(len(out["WR"]["top"]), W.FLOOR_LOG_TOP)
+        self.assertEqual(out["QB"]["top"], [["q", 15.0, 14.0]])
+        self.assertEqual(out["K"], {"k": W.repl_rank("K"), "fl": {"15": 6.0}})      # K/DEF: the floor only
+        self.assertNotIn("DEF", out)

@@ -1508,6 +1508,28 @@ def block_claims(ctx: Ctx, blk, rows: list[dict], plan: dict, drops_any: list[di
     return out
 
 
+FLOOR_LOG_TOP = 5     # derivation logging: the best free agents kept per position beside the floor
+
+
+def floor_table(targets, floors: dict, wk: int) -> dict:
+    """The drop floor's log (waivers "derive_floor", the wide ledger's "floor"; reports/redo_r6_sweep.md section 9):
+    per position the rank in use (k), this and next week's floor (fl) and the FLOOR_LOG_TOP best free agents by next
+    week's value, [id, this week, next week], so the best one still free a week on can be checked against it.
+    targets: build()'s tuples (id, Sleeper row, profile, ros, ..., rostered at [6])."""
+    out = {}
+    for pos in TARGET_POS:
+        pool = sorted(((wk_get(t[3].get("weekly") or {}, wk + 1) or 0.0, str(t[0]), wk_get(t[3].get("weekly") or {}, wk))
+                       for t in targets if t[2]["pos"] == pos and not t[6]), key=lambda x: (-x[0], x[1]))
+        if not pool and not floors.get(pos):
+            continue
+        out[pos] = {"k": repl_rank(pos), "fl": {str(w): round(v, 2) for w, v in (floors.get(pos) or {}).items() if w <= wk + 1},
+                    "top": [[pid, None if a is None else round(a, 2), round(b, 2)] for b, pid, a in pool[:FLOOR_LOG_TOP]]}
+    for pos in ("K", "DEF"):        # their floors only (their free agents are kdef_pool's, not targets)
+        if floors.get(pos):
+            out[pos] = {"k": repl_rank(pos), "fl": {str(w): round(v, 2) for w, v in floors[pos].items() if w <= wk + 1}}
+    return out
+
+
 def repl_rank(pos: str | None = None) -> int:
     """REPL_RANK, or the rank derived for `pos` when derived_r6 switches it on (K and DEF under their own name)."""
     return max(1, int(derived_r6.value("REPL_RANK_KDEF" if pos in ("K", "DEF") else "REPL_RANK", REPL_RANK, pos)))
@@ -3608,6 +3630,10 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
               for pos in TARGET_POS}
     for pos in ("K", "DEF"):
         floors[pos] = weekly_floors([c["_ros_weekly"] for c in kdef_pool(pos)[4]], fweeks, pos)
+    try:     # derivation logging (ledger only): this and next week's floor, and the best free agents
+        floor_log = floor_table(targets, floors, wk)
+    except Exception:  # noqa: BLE001  (logging never costs the board)
+        floor_log = {}
     # This week counts for a pickup who plays this week (DropCost now=True): lineup_entry's week
     # (our mean x his chance of playing, 0 on a bye or ruled out), never a player already kicked off.
     this_vals = {p["id"]: lineup_entry(p, wk, {})["weekly"].get(wk) for p in wplayers}
@@ -4084,6 +4110,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # playoff weeks 1.5x, plus keeper value. A player on bye this week who starts after it is no
     # cheaper for the bye (owner, 4 Dec 2026: Warren). The page shows the same number a week.
     out["drop_candidates"] = drop_candidates_by_cost(drop_all, wk, weights=wts, playoff=goal_weeks)
+    if floor_log:
+        out["derive_floor"] = floor_log       # ledger only (display.STRIP_ANY)
     try:   # display (and one suggestion at most): never costs the plan
         out["keeper_stash"] = keeper_stash(
             ctx, inp, kc, out["drop_candidates"], dcost,
