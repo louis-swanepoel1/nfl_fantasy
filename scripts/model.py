@@ -840,6 +840,12 @@ class Ctx:
         pre = get("pregame_values").get(pid) if locked else None
         return pre or now, now or pre, get("next_values").get(pid)
 
+    def season_points(self, prof: dict, before: int) -> list[float]:
+        """His league-scoring points in each game he played this season before week `before` (nflverse stat lines,
+        any team; a bye or a missed game has no line and is left out). What later_weeks.stack_member averages."""
+        rows = self.cur.rows.get(prof.get("gsis")) or {}
+        return [total_points(r, self.s, prof.get("pos")) for wk, r in sorted(rows.items()) if int(wk) < before]
+
     def skill_ros_live(self, prof: dict, pid: str, start: int, basis: str = "mean") -> dict:
         """An RB/WR/TE's rest of season as the board publishes it, the same for a rostered player, a
         free agent and a trade target, so a waiver target and the drop he'd replace (or two sides of a
@@ -878,7 +884,12 @@ class Ctx:
         if weekly.get(start + 1) is not None:
             v1 = next_v if next_v is not None else LW.later_value(None, neutral, level, prof.get("pos"))
             weekly[start + 1] = round(v1, 1)
-        weekly = LW.weekly(weekly, start, next_v=next_v, neutral_v=neutral, level_v=level, pos=prof.get("pos"))
+        # The rest-of-season stack (later_weeks.DERIVED_STACK, OFF: None): his season average joins the later weeks of
+        # the mean basis only (the sums: value, drop cost, waivers, trades), never the median basis's shown weeks.
+        savg = (LW.stack_member(self.season_points(prof, start), level)
+                if LW.DERIVED_STACK and basis == "mean" else None)
+        weekly = LW.weekly(weekly, start, next_v=next_v, neutral_v=neutral, level_v=level, pos=prof.get("pos"),
+                           season_avg=savg)
         out = self.ros(weekly)
         out.update(weekly=weekly, next_direct=next_v is not None, later="own_neutral",
                    k=round(k, 3))

@@ -40,6 +40,19 @@ NEXT_WEIGHT = 0.5            # next week's value vs a neutral game's (tested 0.2
 # +0.00% of MAE (z 0.3), 2026 z +1.8, starters z +0.5 (sound path). Measured on own_model's values, not the Blend's.
 DERIVED_NEXT = False
 DERIVED_WEIGHTS = {"RB": 0.625, "WR": 0.625, "TE": 0.10}
+# The rest-of-season stack (reports/derive_ros_stack.md, 23 Dec 2026), behind a switch, OFF: a switch changes only on
+# the owner's word. On the MEAN basis (the board's sums: ros.weekly, value, drop cost, waivers, trades) a later week
+# = a x next week + b x neutral game + c x his season average (league-scoring points a game in the games he played
+# before this week; byes and missed games left out; under STACK_MIN_GAMES games this week's level stands in).
+# Weights: the registered rule (plateau value on the rest-of-season sum's MAE, 21,752 player-origins 2021-26, mean
+# basis), rounded to 0.005. Walk-forward against 0.5 / 0.5: ROS sum +0.21% (z 1.4), 6 of 6 seasons won or tied, 2026
+# z 0.0, starters z -0.5 (sound path; expected realised about +0.03%); pick-right on close pairs +0.7 points (z 2.6).
+# Mean basis only: on the served median the season average (a mean) mostly lifts the level, and weekly MAE for
+# starters fell (z -1.3), so model.skill_ros_live passes it for basis "mean" and never for "median". While this is
+# on, a stacked week doesn't read DERIVED_NEXT's weights (the stack carries its own next : neutral split).
+DERIVED_STACK = False
+STACK_WEIGHTS = (0.335, 0.515, 0.15)       # next week, neutral game, season average
+STACK_MIN_GAMES = 2
 NEUTRAL_IMPLIED = 22.0       # 44 / 2: no spread, the league's usual total
 NEUTRAL_TOTAL = 44.0
 # own_model / matrix inputs built as (something) x the team's implied points (matrix.week_rows,
@@ -80,27 +93,43 @@ def next_weight(pos: str | None = None) -> float:
     return DERIVED_WEIGHTS.get(pos, NEXT_WEIGHT) if DERIVED_NEXT else NEXT_WEIGHT
 
 
+def stack_member(points, level_v: float | None = None) -> float | None:
+    """The stack's third member, or None while DERIVED_STACK is off (later_value then ignores it). points: his
+    league-scoring points in each game he played this season before this week (a bye or a missed game is not in the
+    list: neither a zero nor a game). Their mean with STACK_MIN_GAMES or more; under that, this week's level."""
+    if not DERIVED_STACK:
+        return None
+    pts = [float(x) for x in (points or ()) if _num(x) is not None]
+    if len(pts) >= STACK_MIN_GAMES:
+        return sum(pts) / len(pts)
+    return level_v
+
+
 def later_value(next_v: float | None, neutral_v: float | None, level_v: float | None = None,
-                pos: str | None = None) -> float | None:
+                pos: str | None = None, season_avg: float | None = None) -> float | None:
     """One later week's value. next_v: our model on next week's game (None on his bye or a fast build:
     this week's level stands in). neutral_v: our model on this week's row with a neutral game. pos: his
-    position, read only by the derived weights (next_weight)."""
+    position, read only by the derived weights (next_weight). season_avg: stack_member's value, read only
+    with DERIVED_STACK on and both other members present (mean basis only: see STACK_WEIGHTS)."""
     base = next_v if next_v is not None else level_v
     if base is None:
         return neutral_v
     if neutral_v is None:
         return base
+    if DERIVED_STACK and season_avg is not None:
+        a, b, c = STACK_WEIGHTS
+        return a * base + b * neutral_v + c * season_avg
     w = next_weight(pos)
     return w * base + (1.0 - w) * neutral_v
 
 
 def weekly(current: dict, week: int, next_v: float | None, neutral_v: float | None,
-           level_v: float | None = None, pos: str | None = None) -> dict:
+           level_v: float | None = None, pos: str | None = None, season_avg: float | None = None) -> dict:
     """players[].ros.weekly with the later weeks replaced. current: {week: value, None on a bye} from
     the board (weeks `week` .. 17; keys may be str after JSON). This week and next keep their values
     (next week is our model run on that game); every week after next gets later_value, rounded to 0.1;
     byes stay None. Without any value to use, the board's weeks are returned unchanged."""
-    v = later_value(next_v, neutral_v, level_v, pos)
+    v = later_value(next_v, neutral_v, level_v, pos, season_avg)
     out = {}
     for w, x in current.items():
         wi = int(w)

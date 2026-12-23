@@ -78,7 +78,7 @@ class On(unittest.TestCase):
 class Wired(unittest.TestCase):
     def test_the_board_passes_his_position(self):
         src = (Path(LW.__file__).parent / "model.py").read_text()
-        self.assertIn('LW.weekly(weekly, start, next_v=next_v, neutral_v=neutral, level_v=level, pos=prof.get("pos"))', src)
+        self.assertIn('LW.weekly(weekly, start, next_v=next_v, neutral_v=neutral, level_v=level, pos=prof.get("pos"),', src)
         self.assertIn('LW.later_value(None, neutral, level, prof.get("pos"))', src)
 
 
