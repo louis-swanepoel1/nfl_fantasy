@@ -14,7 +14,7 @@ import sys
 
 import numpy as np
 
-import run as R4
+import r4run as R4
 
 S, P, OM = R4.S, R4.P, R4.OM
 C, E = S.C, S.E

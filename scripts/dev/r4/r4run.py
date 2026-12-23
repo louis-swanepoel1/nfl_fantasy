@@ -1,7 +1,7 @@
 """Redo R4 (reports/redo_r4_base_priors.md, reports/derivation_protocol.md): the Base priors derived by cell.
 
-    python scripts/dev/r4/run.py proxy     # LEVEL_K and FORM_HL (Blend-only): Base + the fields as inputs
-    python scripts/dev/r4/run.py vars      # the extended grids (Stage 11's walks are reused, the new values walked)
+    python scripts/dev/r4/r4run.py proxy     # LEVEL_K and FORM_HL (Blend-only): Base + the fields as inputs
+    python scripts/dev/r4/r4run.py vars      # the extended grids (Stage 11's walks are reused, the new values walked)
     python scripts/dev/r4/cells.py         # readings per constant x position x cell, the interaction tests, the table
 
 Offline, numpy. Reads .cache and Stage 11's saved walks (copied to R4_OUT), writes only under R4_OUT and
@@ -40,13 +40,14 @@ GRIDS = {
 # a PROXY: the Base model with the fields added as inputs (EXTRAS), its own control at today's value. An estimate of
 # the direction and the size only; the Blend's verdict needs rebuilt stores (a FIELDS_VERSION bump).
 PROXY = {
-    "LEVEL_K": [0.25, 0.5, 1.0, 1.5, 2.0, 3.0, 4.5, 6.0, 9.0],
-    "FORM_HL": [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0],      # a scale on the half-lives (1, 2, 3, 4)
+    "LEVEL_K": [0.25, 0.5, 1.0, 2.0, 3.0, 6.0, 9.0],
+    "FORM_HL": [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0],      # a scale on the half-lives (1, 2, 3, 4)
 }
 EXTRAS = {"LEVEL_K": ["om_pl", "om_pl_rel"],
           "FORM_HL": [f"om_{k}{h}" for k in ("ewp", "ewt", "ewc") for h in OM.FORM_HL]}
 PROXY_POS = ("RB", "WR", "TE")
-REFINE = {}     # family -> extra values, filled only after the first read (registered as such)
+REFINE = {"PREV_W": [0.0625, 0.1875, 0.3125], "COND_K": [0.09, 0.1875], "PRIOR_PPG": [0.0, 0.125], "PPC_PPT": [0.125, 3.0, 4.0],
+          "SHRINK_K": [2.5], "PART_N": [9, 24]}     # round 2 (after the first read): edges extended, optima refined
 TODAY = dict(S.TODAY, COND_CORE=1.0, LEVEL_K=1.0, FORM_HL=1.0)
 # The cell each prior binds in (the targeted rows of its sound-path verdict), stated before any score.
 BOUND = {"SHRINK_K": "early", "PREV_W": "early", "PRIOR_PPG": "early", "PPC_PPT": "lowvol", "COND_K": "mate_out",
@@ -161,8 +162,48 @@ def register():
                 reg.register(fam, n, json.dumps(st, sort_keys=True), primary=False)
 
 
+def joint():
+    """The switch itself, walked: every derived value on together (own_model.DERIVED_R4), and one value alone, which
+    must reproduce that family's own walk at its position exactly (the wiring check)."""
+    import numpy as np
+    S.VARIANTS["R4 joint"] = ("R4", {"DERIVED_R4": True})
+    S.VARIANTS["R4 only PREV_W WR"] = ("R4", {"DERIVED_R4": True, "R4_VALUES": {"PREV_W": {"WR": 0.25}}})
+    S.VARIANTS["R4 only PART_N WR"] = ("R4", {"DERIVED_R4": True, "R4_VALUES": {"PART_N": {"WR": 12}}})
+    S.VARIANTS["R4 only COND_CORE RB"] = ("R4", {"DERIVED_R4": True, "R4_VALUES": {"COND_CORE": {"RB": 1.25}}})
+    reg = P.Registry(REG)
+    if reg.primary("R4") is None:
+        reg.register("R4", "R4 joint", "own_model.DERIVED_R4 on with R4_VALUES as committed (every derived value that "
+                     "passed on its own), walked as one variant against today's constants: Base MAE per position, "
+                     "pooled 2021-26, 2026, early rows; the switch-on recommendation needs z >= -1 on all three at "
+                     "each position it moves.", primary=True)
+    names = [n for n in S.VARIANTS if n.startswith("R4 ") and not (S.OUT / f"pred_{S.fname(n)}.npy").exists()]
+    S._R = S.Ctx()
+    with mp.get_context("fork").Pool(4) as pool:
+        for _ in pool.imap_unordered(S.one, names):
+            pass
+    D, base = S._R.D, np.load(S.OUT / "base.npy")
+    for n, ref, pos in (("R4 only PREV_W WR", "PREV_W=0.25", "WR"), ("R4 only PART_N WR", "PART_N=12", "WR"),
+                        ("R4 only COND_CORE RB", "COND_CORE x1.25", "RB")):
+        a, b = np.load(S.OUT / f"pred_{S.fname(n)}.npy"), np.load(S.OUT / f"pred_{S.fname(ref)}.npy")
+        m = (D.pos == pos) & ~np.isnan(a) & ~np.isnan(b)
+        o = (D.pos != pos) & ~np.isnan(a) & ~np.isnan(base)
+        print(f"wiring check {n}: {pos} rows {int(m.sum())}, largest difference from the family's own walk "
+              f"{float(np.abs(a[m] - b[m]).max()):.2e}; other positions against today's {float(np.abs(a[o] - base[o]).max()):.2e}")
+    j = np.load(S.OUT / "pred_R4_joint.npy")
+    cells_early = np.nan_to_num(S._R.cols.col("om_g"), nan=9) < 4
+    for pos in ("RB", "WR", "TE"):
+        t = S.E.by_pos_season(D, base, j, positions=(pos,))[pos]
+        e = S.E.by_pos_season(D, base, j, positions=(pos,), mask=cells_early)[pos]["pooled"]
+        y = t["seasons"].get(2026, {})
+        print(f"joint {pos}: pooled {100 * t['pooled']['pct']:+.2f}% (z {t['pooled']['z']}); 2026 {100 * (y.get('pct') or 0):+.2f}% "
+              f"(z {y.get('z')}); early {100 * (e['pct'] or 0):+.2f}% (z {e['z']}); seasons "
+              + " ".join(f"{s}:{100 * (d.get('pct') or 0):+.2f}" for s, d in t["seasons"].items()))
+
+
 def main():
     S.OUT.mkdir(parents=True, exist_ok=True)
+    if sys.argv[1:2] == ["joint"]:
+        return joint()
     if sys.argv[1:2] == ["proxy"]:
         return proxy()
     register()
