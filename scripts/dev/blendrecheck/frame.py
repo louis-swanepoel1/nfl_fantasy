@@ -1,0 +1,118 @@
+"""The Blend's point-in-time next-week and neutral-game numbers for every origin week (offline; numpy, LightGBM).
+
+Re-check of later_weeks.DERIVED_NEXT / DERIVED_STACK on the values the board serves at RB, WR and TE
+(reports/later_weeks_blend_recheck.md). The walk-forward files hold only each week's own row, so for every origin
+(season s, build week w) the export is refitted as of (s, w) (train_blend.fit: every member and the recipes on graded
+rows before week w, what the live build of week w loads) and scored through blend_live.healthy, the live function:
+  next     week w's rows with week w + 1's game: the store columns from fs_live.next_week_rows on the facts cut at w
+           plus w + 1's schedule (live_replay.next_facts), the champion's legacy columns from week w's row with
+           w + 1's lines, rest and weather (review.regame). Recipe "later", with the line lean, no rain.
+  neutral  fs_live.neutral on week w's row. Recipe "later", no lean.
+  level    week w's own row, recipe "this_week" (the rank member where the row carries a rank).
+The champion member is the export's own (the board passes own_model's live number; offline the export's champion on
+the same row is its stand-in, as reports/foundation_wirein.md's later-weeks test did). median = the shifted blend;
+mean = unshifted + champion mean - champion median, floored at 0 (the board's mean_pts).
+
+BLEND_TREE names the checkout whose code AND .cache are used (the v19 tree: PR 131's code, its matrices and
+walk-forward files); nothing is written outside it except this worktree's .cache/blend_recheck/.
+
+    BLEND_TREE=... python scripts/dev/blendrecheck/frame.py next 2026      # next-week rows, one season
+    BLEND_TREE=... python scripts/dev/blendrecheck/frame.py score TE       # refit + score every origin of a position
+"""
+import gzip
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve()
+TREE = Path(os.environ["BLEND_TREE"]).resolve()
+S = TREE / "scripts"
+sys.path[:0] = [str(S), str(S / "dev" / "bakeoff"), str(S / "dev")]
+OUT = HERE.parents[3] / ".cache" / "blend_recheck"
+MAT = TREE / ".cache" / "blend" / "mat"
+W0, W1 = 2, 15
+SEASONS = (2021, 2022, 2023, 2024, 2025, 2026)
+
+
+def next_rows(season):
+    import blend_live as BL
+    import data as D
+    import live_replay as LR
+
+    def legacy(pos):
+        M = D.Mat(pos, MAT)
+        return list(M.legacy) + list(getattr(M, "flag_names", ())) + list(BL.ROW_KEEP)
+    LR.legacy_names = legacy
+    LR.build_later([season], w0=W0, w1=W1)
+
+
+def score(pos, seasons=SEASONS):
+    import blend_live as BL
+    import blend_model as BM
+    import fs_live as L
+    import review as RV
+    import train_blend as TB
+    OUT.mkdir(parents=True, exist_ok=True)
+    reg = L.registry()
+    I = TB.Inputs(pos, MAT)
+    M = I.M
+    RV.LEGACY = tuple(M.legacy)
+    tmp = OUT / f"export_{pos}.json.gz"
+    for s in seasons:
+        f_out = OUT / f"vals_{pos}_{s}.json"
+        if f_out.exists():
+            continue
+        out, info = {}, {}
+        for w in range(W0, W1 + 1):
+            fn = RV.LATER / f"next_{s}_{w}.json.gz"
+            idx = np.where((M.season == s) & (M.week == w))[0]
+            if not len(idx) or not fn.exists():
+                print("skip", pos, s, w, len(idx), fn.exists(), flush=True)
+                continue
+            t = time.time()
+            exp, _ = TB.fit(pos, s, w, I=I)
+            model = BM.load(TB.write(exp, tmp), build=(s, w))
+            N = json.loads(gzip.decompress(fn.read_bytes()))
+            wrow = {}
+            for i, d in zip(idx, TB.hist_rows(I, idx)):
+                d["opp"] = str(M.opp[i])
+                wrow[d["pid"]] = d
+            oa = {}
+            for d in wrow.values():
+                if d.get("opp_allowed") is not None:
+                    oa.setdefault(d["opp"], d["opp_allowed"])
+            nxt = {r["pid"]: r for r in N["rows"][pos]}
+            both = [p for p in wrow if p in nxt]
+            rg = [dict(RV.regame(nxt[p], wrow[p], oa.get(nxt[p].get("opp"))), pid=p, pos=pos) for p in both]
+            ne = [dict(L.neutral(wrow[p], N["league"], reg), pid=p, pos=pos) for p in wrow]
+            miss = BL.missing_cols(model, set().union(*(set(k for k, v in r.items() if v is not None) for r in rg))) if rg else []
+            warn = []
+            h1 = BL.healthy(model, BL.no_rain(rg, "next"), "next", warnings=warn)
+            h0 = BL.healthy(model, BL.no_rain(ne, "neutral"), "neutral", warnings=warn)
+            lv = model.score(list(wrow.values()), recipe="this_week", series=False)
+            for p in wrow:
+                a, b, c = h1.get(p), h0.get(p), lv.get(p)
+                top = c.get(c.get("recipe") or "this_week") if c else None
+                if b is None:
+                    continue
+                out[f"{s}|{w}|{p}"] = {
+                    "N": [a["median"], a["mean"], a["median_raw"]] if a else None,
+                    "neu": [b["median"], b["mean"]],
+                    "L": [c.get("median"), c.get("mean")] if c else None,
+                    "ch": [a["_m"].get("champ") if a else None, b["_m"].get("champ")],
+                    "team1": nxt[p].get("team") if p in nxt else None, "rec": [a["recipe"] if a else None, b["recipe"]]}
+            info[w] = {"rows": len(wrow), "next": len(h1), "neutral": len(h0), "no_next_row": len(wrow) - len(both),
+                       "missing_cols": miss[:20], "warnings": sorted(set(warn))[:5], "s": round(time.time() - t, 1)}
+            print(pos, s, w, json.dumps(info[w]), flush=True)
+        f_out.write_text(json.dumps({"info": info, "vals": out}))
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "next":
+        next_rows(int(sys.argv[2]))
+    else:
+        score(sys.argv[2], tuple(int(x) for x in sys.argv[3].split(",")) if len(sys.argv) > 3 else SEASONS)
