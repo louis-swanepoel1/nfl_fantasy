@@ -172,6 +172,15 @@ exists to score, and the objective is what each index estimates.
 - **What would make it derivable:** Sleeper's status history per QB-week (IR included). The ledger has kept the
   status fields since 2026; a job that packs them per week would give the return curve in about two seasons.
 
+## Tests
+- `tests/test_derived_qb.py` (13 tests, standard library, in `OFFLINE_TESTS`): both switches off by default; off,
+  every reader returns today's constant and the quality and form numbers equal the old formulas exactly; on, the
+  derived values and formulas; for each of the seven `own_model` priors the switch at a value equals the constant
+  changed to that value, field for field; QB rows unchanged.
+- Deploy gate offline, numpy hidden (`scripts/dev/gate.py --no-numpy`): 143 modules, 3,687 tests, OK (89 skipped).
+- 14 deliberate breaks (a switch turned on, each reader put back to its constant, a wired value changed, the
+  new/veteran values swapped, the 8-start bar off by one): every one fails a test.
+
 ## Not covered
 - **Served (Blend) error.** Part 1 is Base MAE; the Blend's verdict needs rebuilt stores.
 - **Pick-right has rates only,** no paired z.
