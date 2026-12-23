@@ -59,6 +59,8 @@ def sw(desc, n, today):
     """The season weight s(n) of a form, vectorised over games played n (>= 1)."""
     n = np.asarray(n, float)
     k = desc[0]
+    if k == "today":
+        return np.broadcast_to(np.asarray(today, float), n.shape).copy()
     if k == "flat":
         return np.full(n.shape, float(desc[1]))
     if k == "gate":
@@ -67,7 +69,7 @@ def sw(desc, n, today):
         return desc[1] * n / np.maximum(n + desc[2], 1e-9)
     if k == "hill":
         return desc[1] / (1.0 + (desc[2] / n) ** desc[3])
-    out = np.full(n.shape, float(today))
+    out = np.broadcast_to(np.asarray(today, float), n.shape).copy()
     if k == "cells":
         for (_, lo, hi), s in zip(BANDS, desc[1:]):
             out[(n >= lo) & (n <= hi)] = s
@@ -130,6 +132,21 @@ def register2():
                      "Points and pick-right then confirm the derived form by a Base refit (not harmful: z >= -1).",
                      primary=True)
         reg.register(idea, "gate nested, refined", f"same objective; b {GATE_B} from m {GATE_M}", primary=False)
+    print(f"registered: {REG}")
+
+
+def register3():
+    """Positions pooled (protocol 2: a cell keeps its own value only if it differs), registered before its scores."""
+    reg = P.Registry(REG)
+    idea = "share all targets (WR+TE+RB) gate"
+    reg.register(idea, "gate nested, pooled", "MAE of the next healthy game's target share, WR, TE and RB rows pooled, "
+                 f"against today's (0.75 / 0.75 / 0); b {GATE_B} from m {GATE_M}; nested, scored 2022-26. Decision rule, "
+                 "fixed now: a position keeps its own (b, m) only if its pooled optimum is 2+ SE (bootstrap) from the "
+                 "all-positions optimum on b or on m; otherwise the pooled nested pick for 2026 is the derived target "
+                 "form at all three. RB carries are their own quantity. Sound path: pooled, 2026 and each games band "
+                 "z >= -1 at each position, the form scored fixed; then a Base refit (points, pick-right) not harmful.",
+                 primary=True)
+    reg.register(idea, "hill nested, pooled", f"same rows; smax, k, p in {HILL}", primary=False)
     print(f"registered: {REG}")
 
 
@@ -268,9 +285,9 @@ def analyse(label, F, mask, n, err_of, today, masks, reg=None, idea=None, grids=
                 out[d] = cache[d]
         return out
 
-    base = err_of(("flat", today))
+    base = err_of(("today",))
     res["mae"] = F.score(base, mask, T)
-    print(f"\n### {label}: {res['n']} rows, today flat {today:g}, error {res['mae']:.4f}")
+    print(f"\n### {label}: {res['n']} rows, today {today if isinstance(today, str) else f'flat {today:g}'}, error {res['mae']:.4f}")
     def rec(v, r):
         if reg is not None and (idea, v) not in reg._res:       # a re-run never records a result twice
             reg.record(idea, v, r)
@@ -347,7 +364,7 @@ def analyse(label, F, mask, n, err_of, today, masks, reg=None, idea=None, grids=
     fixed_forms = [("gate", 0.75, 4)] + list(fixed or [])
     Ex = E_of(fixed_forms)
     print("\n| Form | value for 2026 (nested picks 2022..25 before it) | 2022-26 v today | won | 2026 | "
-          + " | ".join(b[0] for b in BANDS) + " | " + " | ".join(masks) + " |")
+          + " | ".join([b[0] for b in BANDS] + list(masks)) + " |")
     print("|---|---|---|---|---|" + "---|" * (len(BANDS) + len(masks)))
 
     def line(name, e, picks_txt, seasons=T[1:]):
@@ -368,7 +385,7 @@ def analyse(label, F, mask, n, err_of, today, masks, reg=None, idea=None, grids=
         if d in Ex:
             res["forms"][nm(d)] = line(nm(d) + " (fixed)", Ex[d], "fixed")
     # each family's other two readings: the pooled optimum with its bootstrap interval, and the plateau
-    at = lambda c, x: float(sw(c, [x], today)[0])      # noqa: E731
+    at = lambda c, x: float(sw(c, [x], 0.0)[0])      # noqa: E731
     pts = (1, 2, 3, 4, 6, 8, 12)
     for fam, cands, Ec, pn in (("smooth", sm, Es, ("smax", "k")), ("gate", gate, Eg, ("b", "m")),
                                ("hill", hill, Eh, ("smax", "k", "p"))):
@@ -387,6 +404,7 @@ def analyse(label, F, mask, n, err_of, today, masks, reg=None, idea=None, grids=
             f"{x}: {at(opt, x):.2f} [{ci([at(c, x) for c in bs])[0]:.2f}, {ci([at(c, x) for c in bs])[1]:.2f}] "
             f"({min(at(c, x) for c in plat):.2f}-{max(at(c, x) for c in plat):.2f})" for x in pts))
         res[fam] = {"opt": nm(opt), "ci": {pn[j]: ci([c[j + 1] for c in bs]) for j in range(len(pn))}, "plateau_centre": pc,
+                    "optv": list(opt[1:]), "sd": [float(np.std([c[j + 1] for c in bs])) for j in range(len(pn))],
                     "plateau_n": len(plat), "edge": edge,
                     "implied": {x: [at(opt, x), *ci([at(c, x) for c in bs]), min(at(c, x) for c in plat),
                                     max(at(c, x) for c in plat)] for x in pts}}
@@ -457,21 +475,45 @@ def share_level():
     n = A["n"]
     res = {}
     print(f"rows {len(n)} (a week's game the player was healthy in, 2021-26)")
-    for q in QS:
+    FIX = {("WR", "t"): [("gate", 0.7, 3), ("gate", 0.75, 3), ("gate", 0.8, 4), ("hill", 1.0, 5, 2)],
+           ("TE", "t"): [("gate", 0.7, 3), ("gate", 0.75, 3), ("gate", 0.8, 4), ("hill", 1.0, 5, 2)],
+           ("RB", "t"): [("gate", 0.7, 3), ("gate", 0.75, 3), ("gate", 0.8, 4), ("hill", 1.0, 5, 2)],
+           ("RB", "c"): [("gate", 0.35, 6), ("gate", 0.4, 8), ("smooth", 1.0, 24)]}
+    st = np.array([i in top for i in A["i"]]) if top is not None else None
+    for q in QS + (("ALL", "t"),):
         pos, kind = q
-        m = (A["pos"] == pos) & A["live"] & (n >= 1)
+        pm = np.isin(A["pos"], ("WR", "TE", "RB")) if pos == "ALL" else A["pos"] == pos
+        m = pm & A["live"] & (n >= 1)
         R, S, y = (A["R"], A["S"], A["yt"]) if kind == "t" else (A["Rc"], A["Sc"], A["yc"])
+        today = np.where(A["pos"] == "RB", 0.0, 0.75) if pos == "ALL" else TODAY[q]
 
-        def err_of(d, R=R, S=S, y=y, q=q):
-            s = sw(d, np.maximum(n, 1), TODAY[q])
+        def err_of(d, R=R, S=S, y=y, today=today):
+            s = sw(d, np.maximum(n, 1), today)
             return np.abs(np.where(n >= 1, (1 - s) * R + s * S, R) - y)
         masks = {}
-        if top is not None:
-            st = np.array([i in top for i in A["i"]])
-            masks = {f"top {TOPK[pos]}": st, "the rest": ~st}
-        fixed = [("smooth", 1.0, 2), ("smooth", 1.0, 4), ("smooth", 0.75, 1)]
+        if st is not None:
+            masks = {"a week's starters (top 24 RB / 36 WR / 12 TE)": st, "the rest": ~st}
+        if pos == "ALL":
+            masks.update({p: A["pos"] == p for p in ("WR", "TE", "RB")})
+            g = {"flat": FLAT, "smax": SMAX, "k": KS, "gate_b": GATE_B, "gate_m": GATE_M, "hill": HILL, "fine": False}
+            r = analyse("All targets (WR + TE + RB pooled): next-game share", F, m, n, err_of, "0.75 / 0.75 / 0", masks,
+                        None, None, grids=g, fixed=[("gate", 0.7, 3), ("gate", 0.75, 3), ("gate", 0.8, 4), ("gate", 0.75, 5)])
+            idea = "share all targets (WR+TE+RB) gate"
+            for nmf, var in (("gate (nested)", "gate nested, pooled"), ("hill (nested, extension's primary)", "hill nested, pooled")):
+                if (idea, var) in reg._reg and (idea, var) not in reg._res:
+                    a = r["forms"][nmf]["all"]
+                    reg.record(idea, var, {"picks": r["forms"][nmf]["picks"], "pct": a["pct"], "z": a["z"], "s26": a["s26"],
+                                           "readings": r.get(nmf.split()[0])})
+            print("\nInteraction, gate (b, m): each position's pooled optimum against the all-positions one, in bootstrap SEs: "
+                  + "; ".join(f"{QN[k]} b {res[QN[k]]['gate']['optv'][0]:g} v {r['gate']['optv'][0]:g} (z "
+                              f"{(res[QN[k]]['gate']['optv'][0] - r['gate']['optv'][0]) / max(np.hypot(res[QN[k]]['gate']['sd'][0], r['gate']['sd'][0]), 1e-9):+.1f}), "
+                              f"m {res[QN[k]]['gate']['optv'][1]:g} v {r['gate']['optv'][1]:g} (z "
+                              f"{(res[QN[k]]['gate']['optv'][1] - r['gate']['optv'][1]) / max(np.hypot(res[QN[k]]['gate']['sd'][1], r['gate']['sd'][1]), 1e-9):+.1f})"
+                              for k in QS[:3]))
+            res["all targets"] = r
+            continue
         res[QN[q]] = analyse(f"{QN[q]}: next-game share", F, m, n, err_of, TODAY[q], masks, reg, f"share {QN[q]}",
-                             fixed=fixed)
+                             fixed=FIX[q])
     (RC.WORK / "sg_share.json").write_text(json.dumps(res, indent=1, default=float))
 
 
@@ -586,7 +628,7 @@ def ptable():
         pre = "T|" if kind == "t" else "C|"
 
         def pred_of(d, pre=pre, q=q):
-            if d == ("flat", TODAY[q]):
+            if d in (("flat", TODAY[q]), ("today",)):
                 return M["base"]
             return preds.get(pre + json.dumps(list(d)))
 
@@ -645,6 +687,8 @@ if __name__ == "__main__":
         register()
     elif a == "reg2":
         register2()
+    elif a == "reg3":
+        register3()
     elif a == "share":
         share_level()
     elif a == "points":
