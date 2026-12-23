@@ -2334,18 +2334,21 @@ def stash_cover(pos: str, w: int, mine: list[dict], val: dict) -> dict | None:
 
 
 def stash_next(rows: list[dict], wk: int, wts: dict, mine: list[dict], val: dict,
-               last: int = LAST_REG_WEEK) -> list[dict]:
+               last: int = LAST_REG_WEEK, kept=()) -> list[dict]:
     """board.waivers.stash_next: free RB/WR/TE who don't start for me this week (importance.weeks: the
     planner's start) but start in week + 1 by STASH_GAIN_1+ or week + 2 by STASH_GAIN_2+ (that week's
     start_week_gain, net of the row's drop: rule 8's own test, never a second lineup method). A target week
     must count (week weight above 0: a playoff bye, a place game or a finished season has none). The best
     per uncovered spot (the starter he covers, else whom he replaces), at most STASH_MAX, most gain first.
     The bid is the row's (bid_value's "starter soon" class); the drop the row's (best_drop: never a possible
-    keeper). rows: the waiver rows with importance, before plays_for_me's listing cut."""
+    keeper; `kept`, the possible keepers' ids, is checked again here). rows: the waiver rows with importance,
+    before plays_for_me's listing cut."""
+    kept = {str(k) for k in kept}
     best = {}
     for r in rows:
         imp = r.get("importance") or {}
-        if r.get("pos") not in STASH_POS or r.get("stash") or not imp.get("weeks") or not r.get("drop"):
+        if r.get("pos") not in STASH_POS or r.get("stash") or not imp.get("weeks") or not r.get("drop") \
+                or str(r["drop"].get("player_id")) in kept:
             continue
         ws = {x["week"]: x for x in imp["weeks"]}
         if (ws.get(wk) or {}).get("starts"):
@@ -3743,7 +3746,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     try:
         mine_ = [{"id": p["id"], "name": p["name"], "pos": p["pos"], "slot": p.get("slot"),
                   "byes": (p.get("ros") or {}).get("byes") or [], "starter": p["id"] in lineup_ids} for p in players]
-        stash_rows = stash_next([r for r in rows if r.get("importance")], wk, wts, mine_, dcost.val, last_week(inp))
+        stash_rows = stash_next([r for r in rows if r.get("importance")], wk, wts, mine_, dcost.val, last_week(inp),
+                                kept_ids)
         stash_full = {q["id"]: next(r for r in rows if r["player_id"] == q["id"]) for q in stash_rows}
         for q in stash_rows:
             q["text"] = stash_text(q)
