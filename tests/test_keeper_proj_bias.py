@@ -1,5 +1,6 @@
 """Offline tests for the keeper projection's derived correction (reports/research_keeper_proj_bias.md,
-reports/derivation_protocol.md): keepers.DERIVED_KPROJ. Off = today exactly. On, a QB/RB/WR/TE projected under
+reports/derivation_protocol.md): keepers.DERIVED_KPROJ, ON with POSSIBLE_P 0.35 (owner, 23 Dec 2026: "On, cut 35%").
+Off = today exactly. On, a QB/RB/WR/TE projected under
 replacement gains KPROJ_REST_B points, capped at replacement; a projected starter, a kicker and a defense never move.
 No network, standard library only."""
 import sys
@@ -24,10 +25,19 @@ def value(pos="WR", ppg=10.0, games=14, cost=7):
 
 
 class KeeperProjection(unittest.TestCase):
-    def test_switch_is_off_and_the_derived_value_is_pinned(self):
-        self.assertIs(K.DERIVED_KPROJ, False)
+    def test_switch_is_on_with_the_owners_cut(self):
+        self.assertIs(K.DERIVED_KPROJ, True)
         self.assertEqual(K.KPROJ_REST_B, 12.5)
+        self.assertEqual(K.POSSIBLE_P, 0.35)
+        self.assertEqual(K.possible_cut(), 0.35)                   # DERIVED_R3_CUT (0.23) stays off
+        self.assertEqual(K.CONTENDER_P, 0.25)                      # the stash's contender keeps its own share
+        self.assertEqual(K.kproj("WR", 100.0, 144.0), 112.5)       # on by default
+        self.assertEqual(value()["proj_pts"], 112.5)
+        row = {"pos": "WR", "keep_round": 9, "keepable": True}
+        self.assertFalse(K.possible({**row, "p_worth": 0.34}))
+        self.assertTrue(K.possible({**row, "p_worth": 0.35}))
 
+    @mock.patch.object(K, "DERIVED_KPROJ", False)
     def test_off_is_today_exactly(self):
         self.assertEqual(K.kproj("WR", 100.0, 144.0), 100.0)
         row = value()
@@ -38,7 +48,8 @@ class KeeperProjection(unittest.TestCase):
         self.assertEqual(row["option"], round(K.option_value(-44.0 - pv, 50.0), 1))
 
     def test_on_lifts_a_player_under_replacement(self):
-        off = value()
+        with mock.patch.object(K, "DERIVED_KPROJ", False):
+            off = value()
         with mock.patch.object(K, "DERIVED_KPROJ", True):
             self.assertEqual(K.kproj("WR", 100.0, 144.0), 112.5)
             on = value()

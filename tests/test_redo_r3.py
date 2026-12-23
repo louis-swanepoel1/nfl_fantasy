@@ -87,13 +87,13 @@ class KeeperSpread(unittest.TestCase):
         self.assertIs(K.DERIVED_R3, True)
         self.assertIs(K.DERIVED_R3_CUT, False)
         self.assertAlmostEqual(K.spread_sd(30.0), 30.0 * math.sqrt(2.0))    # on by default: half the season left
-        self.assertEqual(K.possible_cut(), 0.25)
-        self.assertEqual((K.SPREAD_C_R3, K.POSSIBLE_P_R3, K.POSSIBLE_P), (2.0, 0.23, 0.25))
+        self.assertEqual(K.possible_cut(), 0.35)                  # the owner's cut (23 Dec 2026: "On, cut 35%")
+        self.assertEqual((K.SPREAD_C_R3, K.POSSIBLE_P_R3, K.POSSIBLE_P), (2.0, 0.23, 0.35))
 
     def test_off_is_today_exactly(self):
         with mock.patch.object(K, "DERIVED_R3", False):
             self.assertEqual(K.spread_sd(30.0), 30.0)
-            self.assertEqual(K.possible_cut(), 0.25)
+            self.assertEqual(K.possible_cut(), K.POSSIBLE_P)
             self.assertEqual(K.option_fields(-20.0, 30.0)["p_worth"], round(K.p_worth(-20.0, 30.0), 3))
 
     def test_on_widens_by_the_share_of_the_season_left(self):

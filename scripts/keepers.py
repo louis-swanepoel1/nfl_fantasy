@@ -740,7 +740,13 @@ def expected_par(mu: float, sd: float) -> float:
 # It stays because the owner asked that possible keepers never be drop candidates (4 Dec 2026).
 # Measured, 22 Dec 2026 (reports/stage8_possible_keeper.md): hold when chance x keeper value beats the
 # freed bench spot gives 0.23 (68% 0.13-0.35); every cut from 0.10 to 0.50 is inside 1 SE of this one.
-POSSIBLE_P = 0.25
+# 0.35 (owner, 23 Dec 2026, option card: "On, cut 35%"; reports/research_keeper_proj_bias.md): measured with the
+# in-season spread (DERIVED_R3) and the under-replacement projection correction (DERIVED_KPROJ), where 0.25 holds
+# too many bench players (z -1.8) and 0.35 passes every leg. Was 0.25.
+POSSIBLE_P = 0.35
+# The keeper stash's "contender" (in my best two in this share of draws) kept its own 0.25 when the cut moved:
+# a different question (could he beat my second keeper), not the hold rule the owner re-cut.
+CONTENDER_P = 0.25
 
 # Redo R3 (owner, 23 Dec 2026: "It must be derived from data"; reports/redo_r3_odds_keepers.md). Both off = today.
 # DERIVED_R3, the in-season spread: sd_proj is the full-season fit's, so in season p_worth read low under 20%
@@ -753,7 +759,7 @@ POSSIBLE_P = 0.25
 # DERIVED_R3_CUT, the possible-keeper cut as derived: 0.23 (cost ratio on the calibrated p_worth, 68% 0.13-0.35).
 # It does not pass the sound path on the 2025 origin's bench rows (z -1.6), so it waits for the owner.
 # ON (owner, 23 Dec 2026, option card on the spread: "Switch on"; reports/redo_r3_odds_keepers.md).
-# DERIVED_R3_CUT stays OFF: the derived cut fails on 2025, so POSSIBLE_P stays 0.25.
+# DERIVED_R3_CUT stays OFF: the derived cut 0.23 fails on 2025 (POSSIBLE_P is the owner's 0.35, below).
 DERIVED_R3 = True
 SPREAD_C_R3 = 2.0
 DERIVED_R3_CUT = False
@@ -770,7 +776,8 @@ SEASON_TEAM_GAMES = 16      # team games with published stats once Week 17 is in
 # (2025 origin 1.7, rows at 10-50% 2.2), points MAE z 0.7, the option's error z 2.5, best two +0.8 a team-season
 # (z 1.2). The hold rule on bench rows loses at POSSIBLE_P 0.25 on the corrected chance (z -1.8), so this waits
 # for the owner with the cut. QB/RB/WR/TE only.
-DERIVED_KPROJ = False
+# ON (owner, 23 Dec 2026, option card: "On, cut 35%"), with POSSIBLE_P 0.35.
+DERIVED_KPROJ = True
 KPROJ_REST_B = 12.5
 
 
@@ -1321,7 +1328,7 @@ def free_agent_rows(cache: dict, rosters: list[dict], picks: list[dict], transac
 # above 0), net of the bench player he would replace. Ranked by his own option (option_value on
 # the margin: the chance and size of beating the pick he costs). He qualifies when he adds at
 # least STASH_MIN_ADD to my keepers net of that drop, and either
-#   "contender": he is one of my best `keep` with a surplus over 0 in POSSIBLE_P of the draws or
+#   "contender": he is one of my best `keep` with a surplus over 0 in CONTENDER_P of the draws or
 #                more, i.e. he could beat my second keeper (or fill an empty spot); or
 #   "cheap":     he keeps at round FA_ROUND or later, a late pick that costs little.
 # Display, plus one suggestion at most (waivers.price_stashes); it changes no bid, drop or verdict.
@@ -1387,7 +1394,7 @@ def stash_list(mine: list[dict], free_agents: list[dict], keep: int = 2, owned: 
         odds = stash_odds(mine, x, keep, drop_id)
         if odds["adds"] < STASH_MIN_ADD:
             continue
-        kind = "contender" if odds["p_in"] >= POSSIBLE_P else "cheap" if rnd >= FA_ROUND else None
+        kind = "contender" if odds["p_in"] >= CONTENDER_P else "cheap" if rnd >= FA_ROUND else None
         if kind is None:
             continue
         out.append({"id": x["id"], "name": x["name"], "pos": x["pos"], "team": x.get("team"), "round": rnd,

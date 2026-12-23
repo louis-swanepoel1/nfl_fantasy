@@ -3,6 +3,7 @@ import math
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -427,6 +428,7 @@ class Block(unittest.TestCase):
         finally:
             K.set_prospect_inputs(None, None)
 
+    @mock.patch.object(K, "DERIVED_KPROJ", False)      # the prospect model's own number, before the keeper correction
     def test_prospect_dynasty_rank(self):
         """Research Dec 2026, restored 8 Dec 2026 (reports/research_ranks_back.md §7): a young WR's
         FantasyPros dynasty rank within position is an input (log rank, capped; not ranked = the cap).
