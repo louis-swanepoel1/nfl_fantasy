@@ -2411,6 +2411,20 @@ def _unavailable_names(inp: Inputs, team: str) -> set[str]:
 
 
 KDEF_KEEP = 0.5   # a rostered K/DEF must project this much more to bench Sleeper's starter
+SWAP_CLOSE = 0.85  # _swap_plan: a questionable bench player this close to the weakest starter is a close call
+
+
+def kdef_keep() -> float:
+    """KDEF_KEEP, or round 2's derived bar when waivers.DERIVED_R2 is on (0: any higher number starts; a tie
+    still keeps Sleeper's starter). reports/redo_r2_bars_rungs.md."""
+    import waivers
+    return waivers.derived_r2("KDEF_KEEP", KDEF_KEEP) or 1e-6
+
+
+def swap_close() -> float:
+    """SWAP_CLOSE, or the page's close-call ratio when waivers.DERIVED_R2 is on (derived 0.905, both populations)."""
+    import waivers
+    return waivers.derived_r2("SWAP_CLOSE", SWAP_CLOSE)
 
 
 def _score(p: dict, current: set[str], keep_qbs: set[str] = frozenset()) -> float:
@@ -2420,7 +2434,7 @@ def _score(p: dict, current: set[str], keep_qbs: set[str] = frozenset()) -> floa
     if p["pos"] in ("K", "DEF"):
         # Two rostered at K or DEF: start the one we project higher; keep Sleeper's
         # starter when they're within KDEF_KEEP points (noise). Adding one is a waiver move (rule 8).
-        return 1000.0 + ((p.get("exp_pts") or 0.0) + (KDEF_KEEP if p["id"] in current else 0.0)) / 100
+        return 1000.0 + ((p.get("exp_pts") or 0.0) + (kdef_keep() if p["id"] in current else 0.0)) / 100
     # A QB our model has no value for (an ID-map lag, a row that failed): Sleeper's starter first
     # among them. He ranks under every player we do value (code review 30 Nov 2026, BM-4: he used
     # to start over a QB projected 21) unless he's one of keep_qbs.
@@ -2503,7 +2517,7 @@ def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
     # A late swap plans for the case where he IS active, so compare his
     # value if he plays, not the value discounted for the injury.
     q_val = q.get("healthy_pts") or q["exp_pts"] or 0
-    close_call = bool(could_take) and q_val >= 0.85 * weakest
+    close_call = bool(could_take) and q_val >= swap_close() * weakest
     if not is_starter and not close_call:
         return None
     base = _lineup_total(lineup, by_id)

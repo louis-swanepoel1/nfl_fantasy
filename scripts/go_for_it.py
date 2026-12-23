@@ -214,12 +214,18 @@ def class_bids(claims: list[dict], pos_of, wr: dict[tuple, dict], kickoffs: dict
     return out
 
 
+def bid_q() -> float:
+    """BID_Q, or round 2's derived quantile when bid_value.DERIVED_R2 is on (0.80: the price that won 3 in 4)."""
+    import bid_value
+    return bid_value.derived_r2("GO_BID_Q", BID_Q)
+
+
 def price(entry: dict | None) -> dict | None:
     """{"median", "bid", "chase", "n", "basis"} from a class's bids, or None with too few."""
     bids = (entry or {}).get("bids") or []
     if len(bids) < MIN_CLAIMS:
         return None
-    return {"median": int(round(quantile(bids, 0.5))), "bid": int(round(quantile(bids, BID_Q))),
+    return {"median": int(round(quantile(bids, 0.5))), "bid": int(round(quantile(bids, bid_q()))),
             "chase": int(round(quantile(bids, CHASE_Q))), "n": len(bids), "basis": entry.get("basis")}
 
 
