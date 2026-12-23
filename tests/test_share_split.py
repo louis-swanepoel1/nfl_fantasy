@@ -95,7 +95,6 @@ class ShareSplit(unittest.TestCase):
             self.assertEqual([model.season_share_blend("WR", g) for g in (1, 2, 9)], [0.75, 0.75, 0.75])   # today's
 
     def test_on_needs_a_new_fields_version(self):
-
         self.assertFalse(model.SHARE_SPLIT_TUNED and OM.FIELDS_VERSION == MEASURED_AT,
                          "the share split changed at the measured FIELDS_VERSION: bump it and rebuild the Blend's stores")
 

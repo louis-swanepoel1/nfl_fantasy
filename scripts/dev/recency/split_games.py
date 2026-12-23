@@ -336,6 +336,7 @@ def analyse(label, F, mask, n, err_of, today, masks, reg=None, idea=None, grids=
     cells_e[rest] = base[rest]
     res["interaction"] = inter
     print("\nInteraction (a band keeps its own weight only if its optimum is 2+ SE from the all-rows one): "
+          + ("no band grid on this objective" if not inter else "")
           + "; ".join(f"{bn} {v['opt']:g} v {v['all']:g}, z {v['z']:+.1f}{' (thin)' if v['thin'] else ''}"
                       for bn, v in inter.items()))
 
@@ -679,7 +680,7 @@ def ptable(dry=False):
             out = []
             for d in ds:
                 p = pred_of(d)
-                if p is None or d == ("flat", TODAY[q]):
+                if p is None or p is M["base"]:
                     continue
                 h = pick_right(M, p, pos)
                 pr[nm(d)] = [h[0] - h0[0], h[1] - h0[1]]

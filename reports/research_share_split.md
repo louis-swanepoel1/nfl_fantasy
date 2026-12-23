@@ -1,5 +1,7 @@
 # Rule 1's share split, re-derived (23 Dec 2026)
 
+> **Continued, 23 Dec 2026:** `reports/research_share_games.md` derives the split by games played. The one weight measured here (60/40) averaged "no season weight in games 1-2" with "0.75 later"; the switch now holds the step form, and `SEASON_SHARE_DERIVED` is gone.
+
 Owner, 22 Dec 2026, on rule 1's 75/25 target-share split: "Re-derive it" (earlier: it "was sucked from the thumb"). Stage 13 of `reports/constants_inventory.md`.
 
 Code: `scripts/dev/recency/split_grid.py` (offline, numpy; with `dump_roles.py`, `rec_common.py`, `champ_grid.py` brought over from the 14 Dec recency study). Registry: `reports/registry/share_split_20261223.jsonl` (the grid was committed before any score, 3445fb2). Switch: `model.SHARE_SPLIT_TUNED` (off). Test: `tests/test_share_split.py` (in the gate).
