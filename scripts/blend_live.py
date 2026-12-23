@@ -955,6 +955,9 @@ def _output_guards(models, kept, mv, nv, positions, rep, summary):
                 break
 
 
+FROZEN = "pregame_frozen"   # a values entry rebuilt from the ledger's pre-kickoff number (plays_hurt.apply skips it)
+
+
 def frozen_entry(e: dict | None) -> dict | None:
     """What a ledger entry published before the player's kickoff (ledger.pregame) says his blend number was:
     {"blend": KEEP's fields} when the blend published it (a recipe recorded), {"blend": None} when own_model did
@@ -969,7 +972,7 @@ def frozen_entry(e: dict | None) -> dict | None:
     med = float(e["healthy_pts"])
     return {"blend": {"median": med, "mean": float(e["mean_pts"]) if _finite(e.get("mean_pts")) else med,
                       "recipe": e["recipe"], "lean": e.get("lean"), "median_raw": e.get("median_raw"),
-                      "hi_line": e.get("hi_line")}}
+                      "hi_line": e.get("hi_line"), FROZEN: True, "plays_hurt": e.get("plays_hurt")}}
 
 
 def _merge_kind(vals, kept, kind, models, summary, rep, name, positions, published=None):
@@ -1009,6 +1012,12 @@ def _merge_kind(vals, kept, kind, models, summary, rep, name, positions, publish
         for sid, (b, nb) in new.items():
             if positions.get(sid) == p:
                 out[sid] = merged(vals[sid], {k: b[k] for k in KEEP if k not in KEEP_OPTIONAL or k in b}, nb)
+                if b.get(FROZEN):
+                    # the number the ledger froze before kickoff, already after any plays-hurt discount: marked so
+                    # plays_hurt.apply never discounts it again (its d kept where the ledger recorded one)
+                    out[sid][FROZEN] = True
+                    if _finite(b.get("plays_hurt")):
+                        out[sid]["plays_hurt"] = round(float(b["plays_hurt"]), 4)
     return out
 
 

@@ -1250,7 +1250,7 @@ def use_published(p: dict, entry: dict | None) -> bool:
         p["pregame"]["range"] = p["range"] = e["range"]
     pp = e.get("p_play")
     p["flags"] = [f for f in p.get("flags") or [] if f.get("code") != "p_play"]
-    if pp is not None and 0 < pp < AV.IN_DOUBT_P:
+    if pp is not None and 0 < pp < AV.in_doubt_p():
         p["flags"].append({"code": "p_play", "level": "medium",
                            "text": f"{to_play(pp)}, as published before kickoff: "
                                    f"{healthy_words(e.get('healthy_pts'))}"})
@@ -1282,9 +1282,16 @@ def _st(p: dict):
     return (p.get("injury") or {}).get("status")
 
 
+def chance_recalibrated(p: dict) -> bool:
+    """His chance of playing is play_calib's (the report's own number kept in p["matrix"]["p_play_report"]): only
+    then does the slight-miss cut re-derived on that scale (0.70 with PLAY_CALIB_CUTS) apply; QB, K, rows the layer
+    skips and non-live builds keep today's 0.10 (status.slight_doubt's `calibrated`)."""
+    return isinstance(p.get("matrix"), dict) and isinstance(p["matrix"].get("p_play_report"), (int, float))
+
+
 def slight_doubt(p: dict) -> bool:
-    """status.slight_doubt on a board player: unlisted and under 10% to miss (the star only)."""
-    return AV.slight_doubt(_st(p), p.get("p_play"), hurt_pending(p))
+    """status.slight_doubt on a board player: unlisted and under the slight-miss cut to miss (the star only)."""
+    return AV.slight_doubt(_st(p), p.get("p_play"), hurt_pending(p), chance_recalibrated(p))
 
 
 def sub_sound(p: dict) -> bool:
@@ -1373,6 +1380,25 @@ def next_week_values(inp: Inputs, wk: int, now: datetime) -> tuple[dict, list[st
     return kept["values"], notes
 
 
+def plays_hurt_values(res: tuple, inp: Inputs, wk: int, live: bool) -> tuple:
+    """The plays-hurt discount on this week's values (scripts/plays_hurt.py; OFF: derived_r6 PLAYS_HURT, read only
+    with PLAY_CALIB): a listed RB/WR/TE's number if he plays x (1 - d), live builds only (the recalibrated chance it
+    pairs with is live-only), this week's and the pre-kickoff values, never next week's. Off, or on any failure,
+    `res` comes back as it was."""
+    try:
+        import plays_hurt as PH
+        if not (live and PH.is_on()):
+            return res
+        sp = inp.sleeper_players or {}
+
+        def pos_of(sid):
+            return (sp.get(sid) or {}).get("position")
+        mv, pv = (PH.apply(v, pos_of, inp.season, wk) for v in res[:2])
+        return (mv, pv) + tuple(res[2:])
+    except Exception:  # noqa: BLE001  (owner first: the values stay as the blend left them)
+        return res
+
+
 def blend_values(ctx: Ctx, inp: Inputs, wk: int, now: datetime, locked_teams: set, warnings: list) -> None:
     """The model blend (scripts/blend_live.py; switch data/blend_switch.json, per position RB/WR/TE): each
     switched position's value if he plays, this week (before kickoff where his game is under way), next week and
@@ -1387,15 +1413,16 @@ def blend_values(ctx: Ctx, inp: Inputs, wk: int, now: datetime, locked_teams: se
 
     def run():
         try:
-            return BL.apply(
+            res = BL.apply(
                 inp.matrix, inp.season, wk, now, locked_teams, mv0, pv0, nv0,
                 sleeper_players=inp.sleeper_players, live=live, fast=live and os.environ.get("FAST_BUILD") == "1",
                 cache_dir=getattr(getattr(inp.matrix, "f", None), "cache_dir", None), schedule=inp.schedule,
                 published=getattr(inp, "published", None))
         except Exception as e:  # noqa: BLE001  (owner first: never fails the board; cached, so no team re-runs it)
             on = [p for p, v in BL.load_switch().items() if v] or list(BL.POSITIONS)
-            return mv0, pv0, nv0, [BL.fallback_line(on, "failed")], {"error": f"{type(e).__name__}: {e}",
-                                                                      "fallback": on}
+            res = (mv0, pv0, nv0, [BL.fallback_line(on, "failed")], {"error": f"{type(e).__name__}: {e}",
+                                                                     "fallback": on})
+        return plays_hurt_values(res, inp, wk, live)
     mv, pv, nv, notes, summary = shared(ctx, ("blend", wk), run)
     ctx.matrix_values, ctx.pregame_values, ctx.next_values = mv, pv, nv
     ctx.blend_summary = summary
@@ -1825,6 +1852,11 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["matrix"] = {"factors": OM.rank_safe(m["factors"]), "intercept": m["intercept"], "base": m["base"]}
         if m.get("fit"):
             p["matrix"]["fit"] = m["fit"]    # how our number was fitted (own_model.fit_label), for the ledger
+        for k in ("p_play_report", "plays_hurt"):
+            # the report's chance before play_calib recalibrated it (chance_recalibrated reads it) and the plays-hurt
+            # discount d: the ledger's, inside matrix so display.public_board strips them with it
+            if isinstance(m.get(k), (int, float)):
+                p["matrix"][k] = m[k]
         if m.get("recipe"):
             p["matrix"]["recipe"] = m["recipe"]   # the model blend's recipe (blend_live), for the ledger
             if m.get("lean") is not None:         # its line lean's weight and the median before it (ledger)
@@ -1836,7 +1868,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["sleeper_pts"] = None if m.get("sleeper") is None else round(m["sleeper"], 1)
         p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)
-        if 0 < m["p_play"] < AV.IN_DOUBT_P:
+        if 0 < m["p_play"] < AV.in_doubt_p():
             # QBs: the chance he takes a snap from starter certainty (scripts/qb_avail.py), so a
             # healthy backup reads low too; others: status x final practice.
             # A chance from the hurt family says so: his status is left over from the game.

@@ -26,13 +26,21 @@ def on(*names):
 
 class Switch(unittest.TestCase):
     """On by the owner's word only (23 Dec 2026, option cards): block FULL_GAIN at RB/WR/TE ("Derived for RB/WR/TE,
-    QB stays") and good-stash INHERIT ("Switch on"). The reshape bar stays ("Keep 0.5"); REPL_RANK waits on a
-    season replay. Switching any of those on, or either of the two off, fails here."""
+    QB stays"), good-stash INHERIT ("Switch on") and the play-chance pair, PLAY_CALIB, PLAY_CALIB_CUTS and PLAYS_HURT
+    ("Review, then on"). The reshape bar stays ("Keep 0.5"); REPL_RANK waits on a season replay; the served-scale
+    cuts stay off. Switching any of those on, or any of the five off, fails here."""
 
-    def test_the_switch_holds_exactly_the_owners_two(self):
-        self.assertEqual(R6.ON, frozenset({"FULL_GAIN", "INHERIT"}))
+    def test_the_switch_holds_exactly_the_owners_five(self):
+        self.assertEqual(R6.ON, frozenset({"FULL_GAIN", "INHERIT", "PLAY_CALIB", "PLAY_CALIB_CUTS", "PLAYS_HURT"}))
         self.assertTrue(R6.is_on("FULL_GAIN") and R6.is_on("INHERIT"))
+        self.assertTrue(all(R6.named_on(n) for n in ("PLAY_CALIB", "PLAY_CALIB_CUTS", "PLAYS_HURT")))
         self.assertFalse(any(R6.is_on(n) for n in ("SLOT_SWITCH_MIN", "REPL_RANK", "REPL_RANK_KDEF")))
+        self.assertFalse(any(R6.is_on(n) for n in R6.SERVED_SCALE))         # served-scale cuts stay off
+
+    def test_the_cuts_live_read_the_recalibrated_scale(self):
+        # the pair is on: SLIGHT_MISS reads 0.70; IN_DOUBT_P and SUB_SOUND_P keep today's 0.95 and 0.5
+        self.assertEqual([R6.availability_cut(n, t) for n, t in (("IN_DOUBT_P", 0.95), ("SLIGHT_MISS", 0.10),
+                                                                  ("SUB_SOUND_P", 0.5))], [0.95, 0.70, 0.5])
 
     def test_live_values(self):
         self.assertEqual([W.repl_rank(p) for p in ("QB", "RB", "WR", "TE", "K", "DEF", None)], [4] * 7)
@@ -76,7 +84,11 @@ class Derived(unittest.TestCase):
         self.assertEqual(R6.VALUES, {"REPL_RANK": {"RB": 1, "WR": 1, "TE": 1}, "REPL_RANK_KDEF": {"K": 1, "DEF": 1},
                                      "FULL_GAIN": {"RB": 112.0, "WR": 112.0, "TE": 112.0},
                                      "SLOT_SWITCH_MIN": 0.0,
-                                     "INHERIT": {"RB": 0.99, "WR": 0.64, "TE": 0.33}})
+                                     "INHERIT": {"RB": 0.99, "WR": 0.64, "TE": 0.33},
+                                     "IN_DOUBT_P": 0.45, "SLIGHT_MISS": 0.55, "SUB_SOUND_P": 0.60,
+                                     "PLAY_CALIB": True,
+                                     "PLAY_CALIB_CUTS": {"SLIGHT_MISS": 0.70},
+                                     "PLAYS_HURT": True})
 
     def test_repl_rank_by_position(self):
         with on("REPL_RANK"):
