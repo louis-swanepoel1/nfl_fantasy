@@ -7,6 +7,8 @@ This is the replay. **Verdict: rank 1 fails it at RB/WR/TE and at K/DEF. Nothing
 Registered before any score: `reports/registry/repl_rank_replay.jsonl` (`scripts/dev/replrep/reg.py`); scores
 `scripts/dev/replrep/replay.py`, results `reports/registry/repl_rank_replay.json`. Runs in about 45 seconds.
 
+> **Update (23 Dec 2026):** the "no floor" reference arm here does not survive a registered, closer-to-live replay; see `reports/kdef_no_floor.md` (no floor −0.6 a season, z −0.25; its +8.8 came from this replay's single 1.5 bar on flat weeks, not from the floor).
+
 ## What was replayed
 
 The add bar's season replay (`scripts/dev/addbar/score.py`: 48 team-seasons 2023–26, 2026 to Week 15, real Week 1
