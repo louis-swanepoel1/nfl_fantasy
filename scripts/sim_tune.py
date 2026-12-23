@@ -34,7 +34,8 @@ import sim_fit as SF  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 REGISTRY = protocol.REGISTRY_DIR / "sim_tune_clean.jsonl"
-SPREAD_GRID = [round(0.60 + 0.05 * i, 2) for i in range(17)]            # 0.60 .. 1.40
+# 0.60 .. 1.40 step 0.05 (registered), refined at half the step around the optimum (protocol section 3)
+SPREAD_GRID = sorted([round(0.60 + 0.05 * i, 2) for i in range(17)] + [0.875, 0.925, 0.975, 1.025, 1.075])
 CORR_GRID = [round(0.25 * i, 2) for i in range(11)]                     # 0 .. 2.5
 DNP_GRID = [0.0, 0.02, 0.04, 0.06, 0.08, 0.10, 0.15, 0.25, 0.50, 1.0]
 GLOBAL_GRID = [0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3]                       # x every position's spread (diagnostic)
@@ -270,7 +271,7 @@ def register():
     reg.register("sim_tuned_set", "candidate_vs_today", "The three derived values together against today's "
                  "three (spread QB 1, RB 1, WR 1, TE 0.9, K 1, DEF 1.1; corr_scale 1.0; factor 0.08): matchup Brier "
                  "+ median Brier, sound path; the owner's 2026 win odds week by week under both.")
-    print(protocol.registry_table(reg) if hasattr(protocol, "registry_table") else "registered")
+    print(protocol.registry_table(REGISTRY))
 
 
 def main():
