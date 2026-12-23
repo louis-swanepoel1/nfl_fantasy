@@ -373,6 +373,25 @@ class Page(unittest.TestCase):
         self.assertIn("goodStashCard(w)", html)
         self.assertIn(".slice(0, 5)", html.split("function goodStashCard", 1)[1].split("}", 1)[0])
 
+    def test_stash_next_block(self):
+        """Stash for next week (owner, 23 Dec 2026): after Best adds, one line a row (week, reason, gain, bid), the
+        drop one tap away, at most 3; a stash row isn't repeated in Best adds; no block when the list is empty."""
+        b = build_board(fixtures.inputs())
+        w = b.setdefault("waivers", {})
+        tg = (w.get("targets") or [{}])[0]
+        sid = str(tg.get("player_id") or "901")
+        w["stash_next"] = [
+            {"id": sid if i == 0 else str(901 + i), "name": f"Stashy {i}", "pos": "TE", "team": "NO", "week": b["week"] + 1,
+             "gain": 3.5 + i, "reason": f"covers Mate{i}'s bye", "bid": 2 if i else None, "drop": {"id": "1", "name": "Dropme"}}
+            for i in range(4)]
+        self.render(b, "stash next", {
+            "exact": {"#stashnext details.gbrow": 3},
+            "text": {"#stashnext summary": [f"Week {b['week'] + 1}: covers Mate1's bye, +4.5", "$2", "Free"],
+                     "#stashnext .gbody": ["Drop Dropme."]},
+            **({"notext": {"#adds details.row summary": [tg["name"]]}} if tg.get("name") else {})})
+        w["stash_next"] = []
+        self.render(b, "stash next empty", {"exact": {"#stashnext": 0}})
+
     def test_full_board(self):
         b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
