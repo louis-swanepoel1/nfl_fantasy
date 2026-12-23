@@ -249,6 +249,11 @@ row set has to be built first.
 | Guards | Each guard's value every build, tripped or not | The guard bars (false trips, missed drifts) |
 | Trades | Every offer shown as fair and every league trade with our value on both sides | Trade fairness bars |
 
+Storage (review fix, 23 Dec 2026): block gains (1 decimal) and trending adds (1 significant figure) are kept per
+player, a copy only when his value changes (`ledger.DERIVE_KEYED`); a week of 40 builds with values moving every
+build stays under one build's derive tables (`tests/test_ledger_wide.py`). Whole copies of 2-decimal gains and raw
+counts came to about 80 kB a week.
+
 ## 10. What was not done
 - No season replay of drops under the new floor (the decision-level check for `REPL_RANK`).
 - No QB cell anywhere: there is no walk-forward QB frame.

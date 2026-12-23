@@ -21,7 +21,8 @@ lead with a key role. The rule is general (never a named player):
     forced Out), run for every qualifying lead whose backup is a free agent (owner, 16 Dec 2026, "Yes, plus your
     depth fix"; reports/research_stash_if_sits.md: at RB it beats 0.7 in 5 of 5 seasons, MAE 7.41 -> 6.67, and
     lists 34 backs with 22 usable starts against 9 with 8), else, where it couldn't run, the lead's healthy
-    number x INHERIT (the fallback, a judgment cut); never below the stash's own healthy number with the lead
+    number x INHERIT, the fallback share by position (derived_r6: RB 0.99, WR 0.64, TE 0.33 from the derivation in
+    reports/redo_r6_sweep.md, switched on by the owner, 23 Dec 2026; off, today's 0.7); never below the stash's own healthy number with the lead
     playing (review 16 Dec 2026: a committee back such as a 9-point RB2 behind a 10-point lead read 7.3);
     he must rank as a starter at his position on that number (RB 24, WR 36, TE 12 here: go_for_it.starter_counts
     over every player's value this week);
@@ -37,11 +38,21 @@ import spikes
 
 POSITIONS = ("RB", "WR", "TE")
 MAX_ROWS = 5
-INHERIT = 0.7          # fallback only: the share of the lead's healthy number his backup is credited with (display only)
+INHERIT = 0.7          # fallback only, switch off: the share of the lead's healthy number his backup is credited with
+                       # (display only); on, derived_r6's per-position share (reports/redo_r6_sweep.md; owner, 23 Dec)
 USAGE_RATIO = 2.0      # depth fix: usage overrides the depth chart only at 2x the chart man's count ...
 USAGE_MARGIN = 6.0     # ... and 6+ more (RB touches, WR/TE targets) over the team's last four games
 MAX_SITS_LEADS = 64    # build-time cap on the leads forced Out for "if he sits" (biggest healthy number first)
 SAY_MAX = 140
+
+
+def inherit_words() -> str:
+    """The fallback share as the page and warnings word it: "RB 99%, WR 64%, TE 33%" with derived_r6's INHERIT on,
+    "0.7" (today's) when off."""
+    vals = [(pos, float(derived_r6.value("INHERIT", INHERIT, pos))) for pos in POSITIONS]
+    if all(v == INHERIT for _, v in vals):
+        return f"{INHERIT:g}"
+    return ", ".join(f"{pos} {round(v * 100)}%" for pos, v in vals)
 
 
 def _short(name: str | None) -> str:

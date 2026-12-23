@@ -16,10 +16,10 @@ Block value of a player X for my team this week, in my lineup points on DropCost
   weigh alike in the standings); 1 in a week without a median game (every playoff week).
 - P(can and would add): 0 when he can't be added before his game this week (his kickoff before the next
   claim run and no game-day free add, waivers.addable_before), when they can't pay the league's minimum
-  bid, or when he has no game. Else min(1, gain / FULL_GAIN): a player who'd start for them by FULL_GAIN
-  (2.0) points or more is added for sure, less in proportion (a documented judgment constant, like
-  keepers.POSSIBLE_P; this league's record says the event is rare: 12 of 1,198 drops 2023-26 started
-  against the dropper the week after).
+  bid, or when he has no game. Else min(1, gain / FULL_GAIN): a QB who'd start for them by FULL_GAIN
+  (2.0) points or more is added for sure, less in proportion (a judgment; QB isn't measured). RB/WR/TE read
+  the derived 112 (derived_r6, owner 23 Dec 2026; reports/redo_r6_sweep.md): a team that would gain 2+ added
+  the player only 3-8% of the time, so a block needs about 7.5 points handed over in a playoff week.
 - Their gain: their best lineup (lineup.py on the league's slots) with X minus without, on this week's
   values (ctx.matrix_values: our number x his chance of playing), QB/RB/WR/TE only (BLOCK_POS: K and DEF
   have no league-wide numbers here). They make room by dropping their worst bench player, which leaves
@@ -39,9 +39,15 @@ MIN_NET = 0.5             # rule 8's bar: a pure block row needs 0.5 points afte
 BLOCK_ROWS = 3            # pure block rows shown at most
 
 
-def p_add(gain: float) -> float:
-    """The chance a team that can add him would: min(1, gain / FULL_GAIN), 0 for no gain."""
-    return 0.0 if gain <= 0 else min(1.0, gain / float(derived_r6.value("FULL_GAIN", FULL_GAIN)))
+def full_gain(pos: str | None = None) -> float:
+    """FULL_GAIN, or the derived value for `pos` (RB/WR/TE 112; owner, 23 Dec 2026: "Derived for RB/WR/TE, QB
+    stays"); QB and an unknown position keep 2.0."""
+    return float(derived_r6.value("FULL_GAIN", FULL_GAIN, pos))
+
+
+def p_add(gain: float, pos: str | None = None) -> float:
+    """The chance a team that can add him would: min(1, gain / full_gain(pos)), 0 for no gain."""
+    return 0.0 if gain <= 0 else min(1.0, gain / full_gain(pos))
 
 
 def opponent(matchups: list[dict] | None, roster_id) -> dict | None:
@@ -96,7 +102,7 @@ class Block:
         v = 0.0
         if self.team and self.weight > 0 and self.can_pay and self.addable(pid):
             g = self.gain(pid)
-            v = round(self.weight * self.share * p_add(g) * g, 2)
+            v = round(self.weight * self.share * p_add(g, (self.info(pid) or (None,))[0]) * g, 2)
         self._v[pid] = v
         return v
 
