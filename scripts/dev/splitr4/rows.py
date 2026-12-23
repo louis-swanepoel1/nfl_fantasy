@@ -2,7 +2,7 @@
 """rows.py: the champion's rows under rule 1's share split by games (reports/share_split_r4_rebuild.md). Offline,
 standard library.
 
-    rows.py compose OFF_CACHE ON_CACHE DEST_ROOT POS[,POS...] [--first 2020 --last 2025 --current 2026]
+    rows.py compose OFF_CACHE ON_CACHE DEST_ROOT POS[,POS...] PACKS_DIR
 
 OFF_CACHE and ON_CACHE hold matrix_rows_<season>_<ww>.json for every season, regenerated from the same raw files by
 `matrix.py build` with model.SHARE_SPLIT_TUNED off and on (on for RB, WR and TE). For the positions named:
@@ -13,7 +13,9 @@ OFF_CACHE and ON_CACHE hold matrix_rows_<season>_<ww>.json for every season, reg
                    rounded as matrix.pack rounds. A field the pack lacks takes the on value. Nothing else in the pack
                    changes, so the pack keeps the values it was built with (a regeneration from today's raw files
                    does not reproduce them field for field; the control line prints how far `vol` is).
-The champion's own fields (om_*) are never moved: the champion's rows drop and rebuild them (fsg/champ.py)."""
+PACKS_DIR holds the packs from BEFORE the split (the commit before the switch went on): the move is applied once, so
+the packs of a tree that already carries the split must never be the source (the tool refuses the tree's own
+data/training). The champion's own fields (om_*) are never moved: the champion's rows drop and rebuild them (fsg/champ.py)."""
 import gzip
 import json
 import sys
@@ -37,7 +39,7 @@ def load_weeks(cache, s):
     return out
 
 
-def compose(off, on, dest, pos, first=2020, last=2025, current=2026, pack_keys=None):
+def compose(off, on, dest, pos, packs, first=2020, last=2025, current=2026, pack_keys=None):
     if pack_keys is None:
         import matrix
         pack_keys = matrix.PACK_KEYS
@@ -55,7 +57,9 @@ def compose(off, on, dest, pos, first=2020, last=2025, current=2026, pack_keys=N
         (dest / ".cache" / f"matrix_rows_{current}_{w:02d}.json").write_text(json.dumps(rows))
     # finished seasons: the pack, moved by (on - off)
     for s in range(first, last + 1):
-        src = ROOT / "data" / "training" / f"rows_{s}.json.gz"
+        src = Path(packs) / f"rows_{s}.json.gz"
+        if Path(packs).resolve() == (ROOT / "data" / "training").resolve():
+            raise SystemExit("PACKS_DIR is this tree's data/training: give the packs from before the split (a second move would double it)")
         packed = json.loads(gzip.decompress(src.read_bytes()))
         a, b = load_weeks(off, s), load_weeks(on, s)
         ia = {key(r): r for w in a for r in a[w]}
@@ -106,4 +110,4 @@ def compose(off, on, dest, pos, first=2020, last=2025, current=2026, pack_keys=N
 if __name__ == "__main__":
     a = sys.argv[1:]
     assert a[0] == "compose"
-    compose(a[1], a[2], a[3], tuple(a[4].split(",")))
+    compose(a[1], a[2], a[3], tuple(a[4].split(",")), a[5])

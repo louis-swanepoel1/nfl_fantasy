@@ -4,6 +4,7 @@
 #   arm.sh make  NAME SPLIT_POS R4   # SPLIT_POS: none | WR,TE | WR,TE,RB ; R4: 0 | 1 ; code copy + cache copy + rows
 #   arm.sh store NAME                # feature store (legacy, and the player group under R4), labels, champion walk, matrices
 #   arm.sh wf    NAME POS [SEED]     # the walk-forward file rebuilt week by week (WR, TE: train_blend.extend; RB: rebuild_rb)
+# PACKS: data/training packs from BEFORE the split (the move is applied once).
 # Env: BASE (the worktree with the raw cache and the venv), ARMS, OFF (cache of off rows), ON (cache of on rows),
 # OLDWF (the published walk-forward files: the frozen grid choices), SEASON, WEEK.
 set -euo pipefail
@@ -25,7 +26,7 @@ make)
   grep -n "^SHARE_SPLIT_TUNED\|^SHARE_SPLIT_POS\|^DERIVED_R4" "$A/scripts/model.py" "$A/scripts/own_model.py"
   mkdir -p "$A/.cache"; tar -C "$BASE/.cache" --exclude=./venv --exclude='./matrix_rows_*' --exclude=./own_model_rows.json.gz --exclude=./blend/mat --exclude=./blend/ranks -cf - . | tar -x -C "$A/.cache"
   if [ "$split" != none ]; then
-    (cd "$A" && $P scripts/dev/splitr4/rows.py compose "$OFF" "$ON" "$A" "$split")
+    (cd "$A" && $P scripts/dev/splitr4/rows.py compose "$OFF" "$ON" "$A" "$split" "${PACKS:?the packs from before the split}")
   else
     cp "$OFF"/matrix_rows_${SEASON}_*.json "$A/.cache/"
   fi
