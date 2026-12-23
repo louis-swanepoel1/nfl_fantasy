@@ -58,14 +58,14 @@ FORM_GAMES = 3        # "form": his last 3 games with 10+ dropbacks ...
 FORM_BASE = 10        # ... against the 10 before them (his own baseline)
 FORM_SHRINK_DB = 100  # recent efficiency shrunk toward his baseline by ~3 games' worth of dropbacks
 FORM_SHRINK_GAMES = 3  # recent points per start shrunk toward his baseline by 3 starts
-# Derived priors (owner, 22-23 Dec 2026: "It must be derived from data"; reports/derive_qb_priors.md): OFF.
+# Derived priors (owner, 22-23 Dec 2026: "It must be derived from data"; reports/derive_qb_priors.md): ON.
 # Each value read on every started game 2021-26 against what the QB then did (his passing points and EPA per
 # dropback against the league's; his fantasy points that start), 2026 held out, by cell. The prior is not one
 # number: a QB with under NEW_QB_STARTS earlier starts (10+ dropbacks) plays below the league, a veteran who keeps
 # his job above it, so PRIOR and EPA_PRIOR each have a value per group. Off, every reader returns the constants
 # above, value for value. None of these is a model input: they shape players[].qb (the ledger board's quality,
 # stripped from the page by display.STRIP_QB), quality_delta and qb_form. The owner switches it on.
-DERIVED = False
+DERIVED = True      # owner, 23 Dec 2026 (option card: "Test the rating as an input"): the split rating is the one tested and shown
 NEW_QB_STARTS = 8     # the brief's cell; cuts of 4 to 24 starts score within noise of each other
 DERIVED_VALUES: dict = {
     "SHRINK_DB": 250,                             # dropbacks of prior behind the quality ratio (today 150)

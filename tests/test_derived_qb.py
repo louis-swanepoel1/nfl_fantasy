@@ -1,7 +1,7 @@
-"""The derived QB priors (reports/derive_qb_priors.md) sit behind two switches, both OFF:
-own_model.DERIVED_QB (the QB's volume and catch-rate indices his receivers read: Base inputs, so Blend inputs) and
-qb_context.DERIVED (the QB quality, EPA and form indices: no model input). Off, every reader returns today's
-constant and every number is unchanged; on, the derived value. Standard library, synthetic data, no network.
+"""The derived QB priors (reports/derive_qb_priors.md) sit behind two switches:
+own_model.DERIVED_QB (OFF; the QB's volume and catch-rate indices his receivers read: Base inputs, so Blend inputs) and
+qb_context.DERIVED (the QB quality, EPA and form indices: no model input; ON since the owner's card of 23 Dec
+2026). Off, every reader returns the old constant and every number is the old one; on, the derived value. Standard library, synthetic data, no network.
     python -m unittest tests.test_derived_qb -v
 """
 from __future__ import annotations
@@ -41,18 +41,25 @@ def numbers(c):
 
 
 class QbContextSwitch(unittest.TestCase):
-    def test_off_by_default(self):
-        self.assertIs(Q.DERIVED, False)
+    def test_on_is_the_shipped_state(self):
+        """Owner, 23 Dec 2026 (option card "Test the rating as an input"): the split rating is on."""
+        self.assertIs(Q.DERIVED, True)
+        self.assertEqual((Q.prior("PRIOR", True), Q.prior("PRIOR", False), Q.prior("SHRINK_DB")), (0.70, 1.05, 250))
 
     def test_off_reads_todays_constants(self):
         for name, v in QC_TODAY.items():
             for new in (None, True, False):
-                self.assertEqual(Q.prior(name, new), v, name)
                 self.assertEqual(Q.prior(name, new, on=False), v, name)
+                with mock.patch.object(Q, "DERIVED", False):
+                    self.assertEqual(Q.prior(name, new), v, name)
         self.assertEqual((Q.SHRINK_DB, Q.PRIOR, Q.EPA_PRIOR, Q.FORM_GAMES, Q.FORM_SHRINK_DB, Q.FORM_SHRINK_GAMES),
                          (150, 0.85, -0.08, 3, 100, 3))
 
     def test_off_is_the_old_formula_exactly(self):
+        with mock.patch.object(Q, "DERIVED", False):
+            self._old_formula()
+
+    def _old_formula(self):
         c = ctx()
         lp, le = c.league_rate(S, 13)
         for g in (VET, NEW):
@@ -81,7 +88,8 @@ class QbContextSwitch(unittest.TestCase):
             self.assertEqual((Q.prior("FORM_GAMES"), Q.prior("FORM_SHRINK_DB"), Q.prior("FORM_SHRINK_GAMES")), (6, 300, 5))
 
     def test_on_is_the_derived_formula(self):
-        off = numbers(ctx())
+        with mock.patch.object(Q, "DERIVED", False):
+            off = numbers(ctx())
         with mock.patch.object(Q, "DERIVED", True):
             c = ctx()
             self.assertTrue(c.is_new(NEW, S, 13) and c.is_new(None, S, 13))
@@ -106,7 +114,8 @@ class QbContextSwitch(unittest.TestCase):
         self.assertGreater(on[VET][0][0], off[VET][0][0])
         self.assertAlmostEqual(on[None][0][0], 0.70)
         self.assertAlmostEqual(off[None][0][0], 0.85)
-        self.assertEqual(numbers(ctx()), off)        # and off again: unchanged
+        with mock.patch.object(Q, "DERIVED", False):
+            self.assertEqual(numbers(ctx()), off)    # and off again: unchanged
 
     def test_a_start_counts_from_the_dropback_bar_and_only_before_the_week(self):
         games = league_games(range(1, 13))
