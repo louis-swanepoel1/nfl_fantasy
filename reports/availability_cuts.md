@@ -20,7 +20,8 @@ The larger finding is under the cuts: **the served chance of playing reads low f
 
 Frame A: every RB/WR/TE matrix row 2021-26 of a player who played one of his last two weeks (24,185 unlisted rows,
 1,500 listed), the served chance (`features.PlayProbability`, fitted on the seasons before) against played.
-"Starter-level" = top 24 RB, 36 WR, 12 TE that week on his points a game before it.
+"Starter-level" = top 24 RB, 36 WR, 12 TE that week on his points a game before it. z is on all rows of the line
+(unlisted bands clustered by team-game; the Questionable lines binomial).
 
 | Row | n | Served to play | Played | z |
 |---|---|---|---|---|
@@ -33,7 +34,7 @@ Frame A: every RB/WR/TE matrix row 2021-26 of a player who played one of his las
 | Unlisted, served 50-75%, all | 103 | 71.8% | 96.1% | +6.6 |
 | Unlisted, served 25-50% (an injured DNP, no status), all | 98 | 37.1% | 38.8% | +0.3 |
 | Questionable, full practice: all / starter-level | 184 / 39 | 76.1% | 85.9% / 94.9% | +3.8 |
-| Questionable, limited: all / starter-level | 896 / 335 | 68.3% | 74.7% / 82.1% | +4.6 |
+| Questionable, limited: all / starter-level | 896 / 335 | 68.3% | 74.7% / 82.1% | +4.4 |
 | Questionable, DNP: all / starter-level | 267 / 87 | 38.8% | 50.9% / 62.1% | +3.9 |
 | Doubtful, DNP | 108 | 1% | 0% | |
 | Ruled out (served 0) | 975 | 0% | 0.2% | |
