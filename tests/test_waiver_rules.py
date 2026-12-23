@@ -121,7 +121,7 @@ class BidTiers(unittest.TestCase):
         # An empty spot bids over the 75th since the owner's switch of 23 Dec 2026 (Stage 10); the 90th before.
         self.assertEqual(bid_value.suggest_bid(50, self.MARKET, 100, "bench", need=True)[0], 13)     # p75 + 1
         self.assertEqual(bid_value.suggest_bid(50, self.MARKET, 100, "starter now")[0], 13)          # p75 + 1
-        self.assertEqual(bid_value.suggest_bid(50, self.MARKET, 100, "starter soon")[0], 9)          # likely x 1.1
+        self.assertEqual(bid_value.suggest_bid(50, self.MARKET, 100, "starter soon")[0], 8)          # likely + 1 (NO_RUSH 1.0)
         self.assertEqual(bid_value.suggest_bid(5, self.MARKET, 100, "starter soon")[:2], (1, "below market"))
 
     def test_every_tier_capped_at_my_faab(self):

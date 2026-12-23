@@ -87,23 +87,39 @@ LADDER_TUNED = True          # on (owner, 23 Dec 2026: "Switch to 75th"): an emp
 # sound path; each on only by the owner's word. True turns every entry on, a set of names only those.
 #   LADDER_Q  0.10: "starts now" and empty-spot bids a dollar over the 10th percentile of comparable wins (198 of
 #             217 claims kept for $277 against $2,670; z 6.3, 2026 z 2.3); the market's own mark "pq" carries it.
+#             Rivals reacting (owner, 23 Dec 2026: "Re-test with rivals reacting"; reports/ladder_react.md): rivals
+#             who drift as this league's bids do, who bid their own 90th percentile, or who raise by the usual
+#             winning gap all still pick 0.05 to 0.10 (0.10 gives up at most 9 points of 2,370), because only 43
+#             of the 280 claims had a rival at all. Only rivals ENTERING unopposed claims moves it.
+#   LADDER_Q_HEDGE 0.35: the hedge against that entry, on BY NAME ONLY (never by True): the least-regret rung if
+#             anywhere from none to all of today's unopposed claims drew a rival (205 claims for $864 as bid
+#             today; z 8.0, 2026 z 4.2 against the 75th). The data put entry at under 1 claim in 100.
 #   NO_RUSH   1.0:  the rule's floor (likely + 1) alone; 0.5 to 1.0 bid the same (the same 48 claims for $11 less).
 #   GO_BID_Q  0.80: the quantile whose price won 3 claims in 4 walk-forward (0.75 won 70%).
 # NO_RUSH and GO_BID_Q ON (owner, 23 Dec 2026, option card: "Switch all six on"; reports/redo_r2_bars_rungs.md).
-# LADDER_Q stays OFF: the owner asked for a re-test with rivals reacting ("Re-test with rivals reacting").
-DERIVED_R2 = frozenset({"NO_RUSH", "GO_BID_Q"})
-DERIVED_R2_VALUES = {"LADDER_Q": 0.10, "NO_RUSH": 1.0, "GO_BID_Q": 0.80}
+# LADDER_Q_HEDGE ON (owner, 23 Dec 2026, option card: "35th now, log, revisit"; reports/ladder_react.md): "starts
+# now" bids a dollar over the 35th percentile, a hedge against rivals reacting; LADDER_Q (the derived 10th) stays out.
+DERIVED_R2 = frozenset({"NO_RUSH", "GO_BID_Q", "LADDER_Q_HEDGE"})
+DERIVED_R2_VALUES = {"LADDER_Q": 0.10, "LADDER_Q_HEDGE": 0.35, "NO_RUSH": 1.0, "GO_BID_Q": 0.80}
+BY_NAME_ONLY = ("LADDER_Q_HEDGE",)      # an alternative to another entry: True never turns it on
 
 
 def derived_r2(name: str, today):
     """Today's value, or the derived one when DERIVED_R2 is True or names it."""
-    on = DERIVED_R2 is True or (isinstance(DERIVED_R2, (set, frozenset, tuple, list)) and name in DERIVED_R2)
+    named = isinstance(DERIVED_R2, (set, frozenset, tuple, list)) and name in DERIVED_R2
+    on = named or (DERIVED_R2 is True and name not in BY_NAME_ONLY)
     return DERIVED_R2_VALUES[name] if on else today
+
+
+def ladder_q() -> float:
+    """The 'starts now' quantile: today's, round 2's derived one, or (by name only) the entry hedge, which wins
+    over the derived one when both are named."""
+    return derived_r2("LADDER_Q_HEDGE", derived_r2("LADDER_Q", LADDER_Q))
 
 
 def ladder() -> dict:
     """The rungs suggest_bid uses: today's, Stage 10's measured ones when LADDER_TUNED, round 2's when DERIVED_R2."""
-    return {"q": derived_r2("LADDER_Q", LADDER_Q), "need_q": NEED_Q_DERIVED if LADDER_TUNED else NEED_Q,
+    return {"q": ladder_q(), "need_q": NEED_Q_DERIVED if LADDER_TUNED else NEED_Q,
             "no_rush": derived_r2("NO_RUSH", NO_RUSH)}
 
 
