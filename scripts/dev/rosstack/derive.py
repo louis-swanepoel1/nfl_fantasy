@@ -16,13 +16,18 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "nextw"))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+import importlib.util  # noqa: E402
 
-import derive as NW  # noqa: E402  (scripts/dev/nextw/derive.py: the frame loader and the clustered means)
 import protocol as P  # noqa: E402
 import stats as ST  # noqa: E402
-from register import REG  # noqa: E402
+
+REG = P.REGISTRY_DIR / "derive_ros_stack.jsonl"      # as scripts/dev/rosstack/register.py
+# scripts/dev/nextw/derive.py: the frame loader and the clustered means (loaded by path: both files are derive.py)
+_nw = Path(__file__).resolve().parents[1] / "nextw"
+sys.path.insert(0, str(_nw))
+_spec = importlib.util.spec_from_file_location("nextw_derive", _nw / "derive.py")
+NW = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(NW)
 from sources import CACHE, ROOT  # noqa: E402
 
 OUT = ROOT / "reports" / "derive_ros_stack.json"
