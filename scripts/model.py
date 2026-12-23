@@ -280,15 +280,19 @@ NOISE_WEIGHT = 0.5        # weight of a noisy game in the role window (0 = left 
 # Rule 3 by reason (a 45+ pass game weighted by how much of it came while trailing) was tested and
 # dropped, Dec 2026: reports/research_noise_reason.md, scripts/research_noise_reason.py.
 SEASON_SHARE_BLEND = 0.75  # WR/TE target share: this much season-to-date, the rest the recent window
-# Rule 1's split, re-derived (owner, 22 Dec 2026: "Re-derive it"; reports/research_share_split.md). OFF: today's
-# 75/25 is served. Measured on the next healthy game's target share, rolling origin 2021-26, the walk-forward pick of
-# the recent weight at the 4-game window is 0.4 (60% season / 40% recent) at WR and TE: +0.21% and +0.26% of the
-# share error (z 2.3, 2.6; 5 of 5 seasons), all of it in a player's first three games of a season; from his fourth
-# game 75/25 is as good or better, and points are level either way (Base model WR +0.00%, TE +0.00%). RB (the window
-# alone) is not in the switch. On changes `vol`, `share` and `exp_targets` on every WR/TE row: a FIELDS_VERSION bump
-# and the Blend's stores rebuilt first (tests/test_share_split.py refuses on at the measured version); the owner's word.
+# Rule 1's split, derived as a function of the player's games this season (owner, 22 Dec 2026: "Re-derive it";
+# 23 Dec: "It must be derived from data"; reports/research_share_games.md, after research_share_split.md). OFF:
+# today's 75/25 from the first game (WR/TE targets; a back's shares the window alone) is served. Measured on the next
+# healthy game's share, rolling origin 2021-26: the season share earns its weight only once the season has games the
+# window does not already hold. Targets (WR, TE and RB pooled; no position 2 SE apart): the window alone, then 0.75
+# season from the 3rd healthy game (RB from the 4th, where from-the-3rd misses the games-1-3 bar): WR +1.15% of the
+# share error (z 6.3), TE +0.75% (z 3.6), RB +2.79% (z 6.4). RB carries: 0.35 season from the 6th game, +0.80%
+# (z 3.4). Points (Base refits) are level. On changes `vol`, `share`, `carry_share` and `exp_targets` on RB, WR and TE
+# rows: a FIELDS_VERSION bump and the Blend's stores rebuilt first (tests/test_share_split.py refuses on at the
+# measured version); the owner's word.
 SHARE_SPLIT_TUNED = False
-SEASON_SHARE_DERIVED = {"WR": 0.6, "TE": 0.6}
+SEASON_SHARE_BY_GAMES = {"WR": (0.75, 3), "TE": (0.75, 3), "RB": (0.75, 4)}   # target share: (season weight, from game)
+SEASON_CARRY_BY_GAMES = {"RB": (0.35, 6)}                                    # carry share
 RANK_RATIO = 0.9          # only a teammate used at least about as much as him inflates his role
 RB_INFLATED_JUMP = 0.10   # carry share at least this much over his usual (and 1.5x) to count as inflated
 # Rule 3, conditional (Nov 2026): an inflated-role game is noise only while the absent
@@ -465,12 +469,15 @@ def noise_weight(g: dict, pos: str | None = None) -> float:
     return NOISE_WEIGHT if g.get("noise") else 1.0
 
 
-def season_share_blend(pos: str | None) -> float:
-    """The season-to-date weight in a WR/TE target share (rule 1): SEASON_SHARE_BLEND, or the re-derived value while
-    SHARE_SPLIT_TUNED is on; 0 elsewhere (a back's shares and every carry share read the recent window alone)."""
-    if pos not in ("WR", "TE"):
-        return 0.0
-    return SEASON_SHARE_DERIVED[pos] if SHARE_SPLIT_TUNED else SEASON_SHARE_BLEND
+def season_share_blend(pos: str | None, games: int | None = None, kind: str = "targets") -> float:
+    """The season-to-date weight in a share (rule 1); the rest is the recent window. Off (SHARE_SPLIT_TUNED):
+    SEASON_SHARE_BLEND in a WR/TE target share from his first game, 0 elsewhere (a back's shares and every carry
+    share read the window alone). On: the derived weight by `games`, his healthy games this season, the window alone
+    until the table's game count (SEASON_SHARE_BY_GAMES, SEASON_CARRY_BY_GAMES); games None reads the full weight."""
+    if not SHARE_SPLIT_TUNED:
+        return SEASON_SHARE_BLEND if kind == "targets" and pos in ("WR", "TE") else 0.0
+    weight, start = (SEASON_SHARE_BY_GAMES if kind == "targets" else SEASON_CARRY_BY_GAMES).get(pos, (0.0, 0))
+    return weight if games is None or games >= start else 0.0
 
 
 def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = None,
@@ -514,11 +521,15 @@ def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = N
         # change, so WR/TE share blends his whole season so far with the recent window.
         # reports/qb_change.md: +2.8% targets, +2.0% points, all six seasons 2021-26.
         season_games = [g for g in healthy if g["season"] == d.season]
-        blend = season_share_blend(pos)
+        blend = season_share_blend(pos, len(season_games))
         if season_games and blend > 0:
             sw = [noise_weight(g, pos) for g in season_games]
             season_share = sum(w * g["share"] for w, g in zip(sw, season_games)) / (sum(sw) or 1)
             share = (1 - blend) * share + blend * season_share
+        cblend = season_share_blend(pos, len(season_games), "carries")      # 0 unless SHARE_SPLIT_TUNED
+        if season_games and cblend > 0:
+            sw = [noise_weight(g, pos) for g in season_games]
+            cshare = (1 - cblend) * cshare + cblend * sum(w * g["carry_share"] for w, g in zip(sw, season_games)) / (sum(sw) or 1)
         return window, weights, share, cshare
 
     window, weights, share, cshare = shares(healthy)
