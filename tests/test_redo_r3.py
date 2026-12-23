@@ -82,7 +82,7 @@ class KeeperSpread(unittest.TestCase):
     def test_off_is_today_exactly(self):
         self.assertEqual(K.spread_sd(30.0), 30.0)
         self.assertEqual(K.possible_cut(), 0.25)
-        self.assertEqual(K.opt_sd({"sd_proj": 30.0}), 30.0)
+        self.assertEqual(K.option_fields(-20.0, 30.0)["p_worth"], round(K.p_worth(-20.0, 30.0), 3))
 
     def test_on_widens_by_the_share_of_the_season_left(self):
         self.assertEqual(K.season_share(), 0.5)                  # the most games any team has played, of 16
@@ -94,7 +94,14 @@ class KeeperSpread(unittest.TestCase):
             # a long shot reads higher, a favourite lower: both toward a coin flip
             self.assertGreater(K.p_worth(-30.0, K.spread_sd(30.0)), K.p_worth(-30.0, 30.0))
             self.assertLess(K.p_worth(30.0, K.spread_sd(30.0)), K.p_worth(30.0, 30.0))
-            self.assertGreater(K.option_value(-30.0, K.spread_sd(30.0)), K.option_value(-30.0, 30.0))
+
+    def test_on_moves_the_chance_and_never_the_option(self):
+        off = K.option_fields(-20.0, 30.0)
+        with mock.patch.object(K, "DERIVED_R3", True):
+            on = K.option_fields(-20.0, 30.0)
+        self.assertEqual((on["margin"], on["option"]), (off["margin"], off["option"]))
+        self.assertEqual(on["p_worth"], round(K.p_worth(-20.0, 30.0 * math.sqrt(2.0)), 3))
+        self.assertGreater(on["p_worth"], off["p_worth"])
 
     def test_on_with_the_season_over_or_unknown_changes_nothing(self):
         with mock.patch.object(K, "DERIVED_R3", True):
@@ -105,13 +112,12 @@ class KeeperSpread(unittest.TestCase):
                 self.assertIsNone(K.season_share())
                 self.assertEqual(K.spread_sd(30.0), 30.0)
 
-    def test_the_option_draws_read_the_widened_sd(self):
+    def test_keeper_losses_are_unchanged_by_the_switch(self):
         rows = [{"id": "a", "margin": -20.0, "sd_proj": 30.0, "pos": "WR", "keepable": True},
                 {"id": "b", "margin": -25.0, "sd_proj": 30.0, "pos": "RB", "keepable": True}]
-        wide = [{**r, "sd_opt": 45.0} for r in rows]
-        base, more = K.keeper_losses(rows), K.keeper_losses(wide)
-        self.assertGreater(more["a"], base["a"])
-        self.assertEqual(K.keeper_losses([{**r, "sd_opt": None} for r in rows]), base)
+        base = K.keeper_losses(rows)
+        with mock.patch.object(K, "DERIVED_R3", True):
+            self.assertEqual(K.keeper_losses(rows), base)
 
     def test_the_derived_cut(self):
         row = {"pos": "WR", "keep_round": 9, "keepable": True, "p_worth": 0.24}

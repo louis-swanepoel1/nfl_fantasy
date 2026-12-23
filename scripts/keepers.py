@@ -744,10 +744,12 @@ POSSIBLE_P = 0.25
 
 # Redo R3 (owner, 23 Dec 2026: "It must be derived from data"; reports/redo_r3_odds_keepers.md). Both off = today.
 # DERIVED_R3, the in-season spread: sd_proj is the full-season fit's, so in season p_worth read low under 20%
-# (slope of worth on p_worth 0.68 before Week 5, 0.98 at the season's end). The option and p_worth read
+# (slope of worth on p_worth 0.68 before Week 5, 0.98 at the season's end). p_worth reads
 # sd_proj x sqrt(1 + SPREAD_C_R3 x (1 - share of the season played)): c = 2.0 is the pooled optimum, the plateau
 # centre and the walk-forward pick (68% 1.75-2.5), origins 2022-25. Brier 0.1591 -> 0.1546 (z 3.0; 2025 origin
 # z 2.0; rows under 20% z 3.0), slope 0.81 -> 0.95. Nothing moves at the season's end or with the share unknown.
+# The option and keeper_loss keep sd_proj: on the wider SD the option overshoots (16.2 said, 13.0 realised;
+# today 10.6), so the spread is a chance fix only.
 # DERIVED_R3_CUT, the possible-keeper cut as derived: 0.23 (cost ratio on the calibrated p_worth, 68% 0.13-0.35).
 # It does not pass the sound path on the 2025 origin's bench rows (z -1.6), so it waits for the owner.
 DERIVED_R3 = False
@@ -765,7 +767,7 @@ def season_share() -> float | None:
 
 
 def spread_sd(sd: float, share: float | None = None) -> float:
-    """The SD the option and p_worth read: sd_proj, widened in season when DERIVED_R3 is on."""
+    """The SD p_worth reads: sd_proj, widened in season when DERIVED_R3 is on (the option keeps sd_proj)."""
     if not DERIVED_R3:
         return sd
     share = season_share() if share is None else share
@@ -776,11 +778,6 @@ def spread_sd(sd: float, share: float | None = None) -> float:
 
 def possible_cut() -> float:
     return POSSIBLE_P_R3 if DERIVED_R3_CUT else POSSIBLE_P
-
-
-def opt_sd(row: dict):
-    """A row's SD for the option draws: sd_opt where the in-season spread wrote one, else sd_proj."""
-    return row.get("sd_opt") if row.get("sd_opt") is not None else row.get("sd_proj")
 
 
 def option_value(mean: float, sd: float) -> float:
@@ -801,7 +798,7 @@ def option_fields(margin: float | None, sd_proj: float | None) -> dict:
     if margin is None or sd_proj is None:
         return {}
     return {"margin": round(margin, 1), "option": round(option_value(margin, sd_proj), 1),
-            "p_worth": round(p_worth(margin, sd_proj), 3)}
+            "p_worth": round(p_worth(margin, spread_sd(sd_proj)), 3)}
 
 
 def possible(row: dict) -> bool:
@@ -820,7 +817,7 @@ def keeper_losses(rows: list[dict], keep: int = 2, draws: int = 4000, seed: int 
     margin (K/DEF, first-rounders, the two-season limit) lose nothing. The keeper VERDICT (whom to
     keep) still uses the mean: that decision is made at keeper time (verdict, best_pair)."""
     import random
-    cand = sorted(((x["id"], x["margin"], opt_sd(x)) for x in rows
+    cand = sorted(((x["id"], x["margin"], x["sd_proj"]) for x in rows
                    if x.get("margin") is not None and x.get("sd_proj") is not None and x.get("pos") not in NO_KEEP
                    and (x.get("keepable") or x.get("needs_pick"))), key=lambda c: c[0])
     if not cand:
@@ -1074,9 +1071,6 @@ def player_value(pid: str, pos: str, sp: dict, pts: dict | None, cost: int | Non
     out = {"proj_pts": round(proj, 1), "par": round(par, 1), "ppg": round(ppg, 1), "games": games,
            "age": round(age, 1) if age else None, "proj_par": round(proj - repl, 1), "sd_proj": round(sd, 1),
            **({"basis": basis} if basis else {})}
-    sd_o = spread_sd(sd)
-    if sd_o != sd:
-        out["sd_opt"] = round(sd_o, 1)
     if cost is None:
         return {**out, "value": None, "sd": None, "pick": None, "pick_value": None}
     pick = (cost - 1) * teams + (teams + 1) / 2
@@ -1085,7 +1079,7 @@ def player_value(pid: str, pos: str, sp: dict, pts: dict | None, cost: int | Non
     # value/sd: the mean surplus (the verdict's number). option/p_worth: what keeping him is worth
     # now and his chance to beat the pick (option_value on the margin, before the floor).
     return {**out, "pick": pick, "pick_value": round(v, 1), "value": round(par - v, 1),
-            "sd": round(math.sqrt(sd ** 2 + band_sd ** 2), 1), **option_fields(proj - repl - v, sd_o)}
+            "sd": round(math.sqrt(sd ** 2 + band_sd ** 2), 1), **option_fields(proj - repl - v, sd)}
 
 
 def player_row(pid: str, roster_id: int | None, sp: dict, picks: list[dict], transactions: list[dict],
@@ -1109,7 +1103,7 @@ def player_row(pid: str, roster_id: int | None, sp: dict, picks: list[dict], tra
             if r >= 1:
                 value_at[r] = round(v["par"] - round_value(r, teams, params), 1)
     elif st["round"] is not None and pos not in NO_KEEP:   # a traded pick or the limit: price his round anyway
-        v.update(option_fields(v["proj_par"] - round_value(st["round"], teams, params), opt_sd(v)))
+        v.update(option_fields(v["proj_par"] - round_value(st["round"], teams, params), v["sd_proj"]))
     from display import def_name
     name = def_name(sp, pid) if pos == "DEF" else sp.get("full_name") or " ".join(x for x in (sp.get("first_name"), sp.get("last_name")) if x) or pid
     return {"id": pid, "name": name, "pos": pos, "team": sp.get("team"),
@@ -1328,13 +1322,13 @@ def stash_odds(mine: list[dict], row: dict, keep: int = 2, drop_id: str | None =
                 and (x.get("keepable") or x.get("needs_pick")))
     if not cand_ok(row) or row.get("keep_round") is None:
         return {"adds": 0.0, "p_in": 0.0}
-    base = sorted(((x["id"], x["margin"], opt_sd(x)) for x in mine if cand_ok(x) and x["id"] != row["id"]),
+    base = sorted(((x["id"], x["margin"], x["sd_proj"]) for x in mine if cand_ok(x) and x["id"] != row["id"]),
                   key=lambda c: c[0])
     rng = random.Random(seed)
     gain, inside = 0.0, 0
     for _ in range(draws):
         v = {i: max(m + s * rng.gauss(0.0, 1.0), 0.0) for i, m, s in base}
-        me = max(row["margin"] + opt_sd(row) * rng.gauss(0.0, 1.0), 0.0)
+        me = max(row["margin"] + row["sd_proj"] * rng.gauss(0.0, 1.0), 0.0)
         before = sum(sorted(v.values(), reverse=True)[:keep])
         after_vals = sorted([val for i, val in v.items() if i != drop_id] + [me], reverse=True)
         gain += sum(after_vals[:keep]) - before
