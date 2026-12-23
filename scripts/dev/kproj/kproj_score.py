@@ -28,6 +28,8 @@ D_GRID = [10.0 * i for i in range(13)]                      # games term, points
 S_GRID = [round(0.05 * i, 2) for i in range(15)]            # in-season shrink at the season's start: 0 .. 0.70
 CUT_GRID = [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50, 0.60]
 FINE_B = [1.25 * i for i in range(15)]                      # the level refined: 0 .. 17.5
+REST_B = [1.25 * i for i in range(21)]                      # the level under replacement only: 0 .. 25
+REST = -1.0                                                 # marks that form in a combo's d
 SPREAD_C = 2.0
 B = 1000
 
@@ -73,6 +75,11 @@ def register():
                "season's end, nested, against the single level; (2) the level by cell within in-season and end rows, and with the "
                "in-season shrink at 0.5 (does the shrink remove the starter and week cells?); (3) held-out paired comparisons between "
                "the families (shrink v level, games v level, all three v shrink).")
+    _once(r, "kproj", "level_rest", primary=False, spec="The cell the interaction test keeps, registered after the second run (projected "
+          "starters, proj at or over replacement: optimum 0, 2.5 SE from the pooled level; the rest 12.5): the level only for a player "
+          "projected under replacement, capped at replacement so nobody passes a projected starter: proj' = proj if proj >= repl else "
+          "min(proj + b, repl). b from 0 to 25 on a 1.25 step. Same readings, sound path, best-two and cut as the primary; paired, "
+          "held out, against the flat level and the level with the shrink.")
     print("registered", REG)
 
 
@@ -108,6 +115,8 @@ def score(scratch: Path, s8: Path):
     out = {"n_rows": int(rel.sum()), "player_seasons": C, "centres": {p: round(v, 1) for p, v in cen.items()}}
 
     def corr(b=0.0, d=0.0, s=0.0, idx=slice(None)):
+        if d == REST:
+            return np.maximum(0.0, np.where(A["proj"][idx] >= A["rp"][idx], A["proj"][idx], np.minimum(A["proj"][idx] + b, A["rp"][idx])))
         return np.maximum(0.0, A["c"][idx] + (1 - s * (1 - A["g"][idx])) * (A["proj"][idx] - A["c"][idx]) + b + d * (A["gs"][idx] - 1))
 
     def losses(pp, idx, spread=0.0):
@@ -188,6 +197,7 @@ def score(scratch: Path, s8: Path):
     # ---------------------------------------------------------------- 2. the joint grid
     combos = [(b, d, s) for b in B_GRID for d in D_GRID for s in S_GRID]
     combos += [(b, 0.0, 0.0) for b in FINE_B if b not in B_GRID]
+    combos += [(b, REST, 0.0) for b in REST_B]
     Kn = len(combos)
     LB, LM, LS, LO = (np.zeros((Kn, len(ri)), np.float32) for _ in range(4))
     for k, (b, d, s) in enumerate(combos):
@@ -195,10 +205,11 @@ def score(scratch: Path, s8: Path):
         LB[k], LM[k], LS[k], LO[k] = l["brier"], l["mae"], l["se"], l["optse"]
     Ls = {"brier": LB, "mae": LM, "se": LS, "optse": LO}
     fam = {"level": [k for k, c in enumerate(combos) if c[1] == 0 and c[2] == 0 and c[0] in B_GRID],
+           "level_rest": [k for k, c in enumerate(combos) if c[1] == REST],
            "level_fine": [k for k, c in enumerate(combos) if c[1] == 0 and c[2] == 0 and c[0] in FINE_B],
-           "level_games": [k for k, c in enumerate(combos) if c[2] == 0 and c[0] in B_GRID],
+           "level_games": [k for k, c in enumerate(combos) if c[2] == 0 and c[0] in B_GRID and c[1] >= 0],
            "level_shrink": [k for k, c in enumerate(combos) if c[1] == 0 and c[0] in B_GRID],
-           "level_games_shrink": [k for k, c in enumerate(combos) if c[0] in B_GRID]}
+           "level_games_shrink": [k for k, c in enumerate(combos) if c[0] in B_GRID and c[1] >= 0]}
     k0 = combos.index((0.0, 0.0, 0.0))
 
     def readings(ks, mask, obj="brier"):
@@ -292,7 +303,7 @@ def score(scratch: Path, s8: Path):
         return wf
     ho_ = a["s"] >= 2023
     out["paired"] = {}
-    for x, y_ in (("level_shrink", "level"), ("level_games", "level"), ("level_games_shrink", "level_shrink"), ("level_games_shrink", "level"), ("level_fine", "level")):
+    for x, y_ in (("level_shrink", "level"), ("level_games", "level"), ("level_games_shrink", "level_shrink"), ("level_games_shrink", "level"), ("level_fine", "level"), ("level_rest", "level_fine"), ("level_rest", "level_shrink")):
         out["paired"][f"{x}_vs_{y_}"] = {ob: {"pooled": stat(wf_loss(NP[x], ob), wf_loss(NP[y_], ob), ho_), "origin_2025": stat(wf_loss(NP[x], ob), wf_loss(NP[y_], ob), a["s"] == 2025),
                                               "end": stat(wf_loss(NP[x], ob), wf_loss(NP[y_], ob), ho_ & (a["W"] == END))} for ob in ("brier", "mae", "optse")}
     lf = fam["level_fine"]
@@ -310,6 +321,7 @@ def score(scratch: Path, s8: Path):
     out["level_split"] = {"picks": {part: {str(s): combos[k][0] for s, k in d.items()} for part, d in split.items()},
                           "vs_today": {ob: {"pooled": stat(sp_loss[ob], Ls[ob][k0], ho_), "origin_2025": stat(sp_loss[ob], Ls[ob][k0], a["s"] == 2025)} for ob in sp_loss},
                           "vs_single_level": {ob: {"pooled": stat(sp_loss[ob], wf_loss(NP["level_fine"], ob), ho_), "origin_2025": stat(sp_loss[ob], wf_loss(NP["level_fine"], ob), a["s"] == 2025)} for ob in sp_loss}}
+    out["level_rest_curve"] = {str(combos[k][0]): {ob: stat(Ls[ob][k], Ls[ob][k0], ones) for ob in ("brier", "mae", "se", "optse")} for k in fam["level_rest"]}
     out["level_fine_curve"] = {str(combos[k][0]): {ob: stat(Ls[ob][k], Ls[ob][k0], ones) for ob in ("brier", "mae", "se", "optse")} for k in lf}
 
     # ---------------------------------------------------------------- 3. the derived correction, held out, every objective
@@ -448,7 +460,7 @@ def score(scratch: Path, s8: Path):
         return {"mid_rows": int(mid.sum()), "c_keeper": round(float(ck0), 1), "c_spot": round(float(cs0), 2), "cut": round(cut, 3),
                 "boot": [round(float(np.percentile(cb, q)), 3) for q in (2.5, 16, 50, 84, 97.5)], "grid": grid}
     out["cut"] = {"held_today": int(hold_today.sum()), "rows": len(L)}
-    for name in ("today_projection", "level", "level_fine", "level_games", "level_shrink", "level_games_shrink"):
+    for name in ("today_projection", "level", "level_fine", "level_rest", "level_games", "level_shrink", "level_games_shrink"):
         pl_, pg_ = (A["proj"][l_rows], a["proj"]) if name == "today_projection" else (proj_nested(name, l_rows), proj_nested(name, ri))
         out["cut"][name] = {"sd_proj": cut_block(pl_, pg_, 0.0), "spread_on": cut_block(pl_, pg_, SPREAD_C)}
 
