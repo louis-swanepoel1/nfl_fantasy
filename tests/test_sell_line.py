@@ -102,6 +102,28 @@ class What(unittest.TestCase):
             for o in s["offers"]:
                 self.assertFalse([x for x in o["give"] + o["get"] if x["kind"] != "player"], o)
 
+    def test_the_search_is_player_for_player(self):
+        """Every search the sell block runs is asked for no picks or FAAB either way, and for the keeper
+        alone from their side (on these fixtures a pick variant never wins, so the outputs alone can't
+        tell; this pins the request)."""
+        from unittest import mock
+        calls = []
+        real = T.search
+
+        def spy(*a, **k):
+            calls.append(k)
+            return real(*a, **k)
+        with mock.patch.object(T, "search", spy):
+            u = spare(0.005)
+            L = T.League(u)
+            chart = {r["id"]: r for r in T.chart_rows(L, {}, {})}
+            self.assertIsNotNone(T.sell_block(L, 11, chart, {}))
+        self.assertTrue(calls)
+        for k in calls:
+            self.assertIs(k.get("picks"), False, k)
+            self.assertEqual(k.get("their_pool"), [], k)
+            self.assertEqual(len(k.get("must_get") or ()), 1, k)
+
     def test_spare_keepers_first(self):
         s = sell(spare(0.005))
         self.assertGreaterEqual(len(s["offers"]), 2)
@@ -119,6 +141,48 @@ class What(unittest.TestCase):
         self.assertEqual(T.sell_weight(0.005), T.C_MIN)       # 0.26 measured, the floor holds
         self.assertEqual(T.sell_weight(0.03), 0.34)
         self.assertEqual(T.sell_weight(0.07), 0.50)
+
+    def test_never_a_keeper_i_hold_no_pick_for_or_a_rule_bars(self):
+        """Douglas costs a 10th: without my 10th (or a 9th or 11th to move to) he is no keeper for me,
+        so no offer; a player kept two seasons running (the fixture's Spent WR, par 60) is never bought."""
+        u = base(0.005)
+        for r in (9, 10, 11):
+            u["rosters"][11]["picks"].pop(r, None)
+        s = sell(u)
+        self.assertFalse(s and [o for o in s["offers"] if any(x["id"] == "cd" for x in o["get"])], s)
+        for v in (base(0.005), spare(0.005)):
+            for o in (sell(v) or {"offers": []})["offers"]:
+                self.assertNotIn("c_wr3", [x["id"] for x in o["get"]])
+
+    def test_card_and_line_say_next_season_in_one_unit(self):
+        """The line's "adds N next season" is the card's "next season +N" (keeper points), not a
+        second number for the same thing in now-points."""
+        s = sell(base(0.005))
+        o = s["offers"][0]
+        n = f"{o['next_pts']:.0f}"
+        self.assertIn(f"adds {n} next season", s["line"])
+        self.assertIn(f"next season +{n} for you", o["why"])
+
+    def test_two_teams_from_one_universe_do_not_leak(self):
+        """Boards built one after another from the same universe (as league_boards does on a shared
+        Ctx): the sell search on my board changes nothing on the next team's Trades block."""
+        import copy
+        u = base(0.005)
+        alone = copy.deepcopy(u)
+        alone["my_roster"] = 3
+        want = TT.build(alone)
+        self.assertIsNotNone(TT.build(u)["sell"])          # my board runs the sell search first
+        u["my_roster"] = 3
+        self.assertEqual(TT.build(u), want)
+
+    def test_the_rest_of_the_block_is_unchanged_by_the_search(self):
+        from unittest import mock
+        with_sell = TT.build(base(0.005))
+        with mock.patch.object(T, "sell_block", lambda *a, **k: None):
+            without = TT.build(base(0.005))
+        self.assertIsNotNone(with_sell.pop("sell"))
+        without.pop("sell")
+        self.assertEqual(with_sell, without)
 
     def test_the_search_leaves_the_league_as_it_was(self):
         u = base(0.005)

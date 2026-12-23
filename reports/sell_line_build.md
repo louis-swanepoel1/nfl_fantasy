@@ -29,6 +29,9 @@ tests `tests/test_sell_line.py` (in `OFFLINE_TESTS`), `tests/test_page.py::test_
   5–10% 0.036 odds points a chart point; 31.5 points sold ≈ 1.1–1.6 points, the research's 1.4).
 - Words: `model._say` (≤ 140 characters, two sentences); the deal shortens first (names, then "X adds N",
   then none), the last-place clause never gives way. Last names via `suggestions.short_names`.
+- One unit for next season (review, 23 Dec): the offer card's "next season +N for you" is the line's
+  "adds N next season" (keeper points), not the engine's now-points (+4 beside the line's 13 before); the
+  card's lost points are lineup points (unweighted); `my_keeper` in the data stays in now-points.
 
 ## Fixture before/after (synthetic league, `tests/test_sell_line.py`; before: no `sell` key)
 | Case | After |

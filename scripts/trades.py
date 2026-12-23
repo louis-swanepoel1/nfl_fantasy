@@ -1416,11 +1416,16 @@ def sell_block(L: League, me: int, chart: dict, context: dict) -> dict | None:
                 if q not in L.keepers_of(ev[me]["after"], ev[me]["owned"]):
                     continue
                 sold = max(0.0, -ev[me]["ros"] / w)          # chart points this season, unweighted
-                # The words and my_ros in lineup points as the chart counts them (not at my weight).
-                d = describe(L, me, rid, dict(o, my_ros=round(ev[me]["ros"] / w, 1)), chart, context)
+                # The words in the line's units: my_ros in lineup points as the chart counts them (not at
+                # my weight), next season in keeper points (the line's "adds N next season"), so the
+                # card's "next season +N" is the line's N, never a second number for it in now-points.
+                nxt_pts = round(ev[me]["next"] / L.delta, 1) if L.delta else 0.0
+                d = describe(L, me, rid, dict(o, my_ros=round(ev[me]["ros"] / w, 1), my_keeper=nxt_pts),
+                             chart, context)
+                d["my_keeper"] = o["my_keeper"]                # the data field stays in now-points
                 d["partner"] = {"roster": rid, "name": L.R[rid]["name"]}
                 d["spare"] = q in spare
-                d["next_pts"] = round(ev[me]["next"] / L.delta, 1) if L.delta else 0.0
+                d["next_pts"] = nxt_pts
                 d["last_pts"] = round(100 * _band(SELL_LAST, p) * sold, 1)
                 d["_key"] = (not d["spare"], -o["my_gain"])
                 found.append(d)
