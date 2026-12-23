@@ -35,6 +35,8 @@ MEAN = ("MEAN BASIS (round 3, registered after rounds 1 and 2 were seen): N and 
         "stand-in rule are unchanged (under 2 games: the mean level). The control is 0.5 N + 0.5 neutral on the mean "
         "scale and scores 0. Starters as before (by the served level). Pick-right pairs: the mean control's values "
         "within 10%. ")
+RERUN = ("RERUN, replaces the first result: that run was void (mean_frame.py returned the served values, a median fit "
+         "has no offsets to remove, so it repeated round 1 exactly and showed nothing new). Mean = the ridge fit. ")
 SPECS = [
     ("stack3_mean_nested", True,
      _reg.FRAME + _reg.GRID + MEAN + "PRIMARY of this idea. One triple, nested walk-forward plateau value (2021 at the "
@@ -158,9 +160,9 @@ def main():
                                   **{p: pick(v, base, pos[pa] == p) for p in D.POS}},
                    "bias_ros": {"base": round(float(e0.mean()), 3), "new": round(float(e1.mean()), 3)},
                    "mae_ros": {"base": round(float(np.abs(e0).mean()), 3), "new": round(float(np.abs(e1).mean()), 3)}}
-        if reg.entry(IDEA, nm)["result"] is None:
+        if reg.entry(IDEA, nm)["result"] is None or "--rerun" in sys.argv:
             a = res[nm]["ros"]
-            reg.record(IDEA, nm, {"summary": (
+            reg.record(IDEA, nm, {"summary": ("" if "--rerun" not in sys.argv else RERUN) + (
                 f"ROS sum {a['pct']:+.3f}% z {a['z']}, {a['wins_or_ties']} of 6, 2026 z {a['seasons'][P.CURRENT][1]}, targeted "
                 f"z {a['starters'][1]}; starters {res[nm]['ros_cells']['starters'][0]:+.3f}% z {res[nm]['ros_cells']['starters'][1]}; "
                 f"weekly {res[nm]['weekly']['pct']:+.3f}% z {res[nm]['weekly']['z']}; pick-right "

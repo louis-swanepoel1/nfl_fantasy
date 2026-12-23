@@ -1,7 +1,11 @@
 """The frame's members on the MEAN scale (the board's sums run on the mean; the frame serves the median).
 
-research_later_weeks.build() is re-run unchanged; its predict_rows is wrapped so that every call also returns the
-same model's prediction before the median offsets (own_model's mean fit), kept beside the served value.
+research_later_weeks.build() is re-run unchanged. The frame's models are own_model's direct median fits
+(own_model_eval.fit_np, FIT_MODE "median"); the mean is the ridge fit on the same rows and inputs (fit_np with
+calib=False: "calib=False asks for the mean", what own_model.mean_of serves live). fit_models is wrapped to fit that
+mean model beside each median one, and predict_rows to return its prediction beside the served value.
+(A first version took the mean as "the prediction without its offsets"; a median fit has none, so it returned the
+served values and round 3's first run only repeated round 1. Recorded in the registry and the report.)
 Writes .cache/research_ros_stack_mean.json.gz ({"<i0>": [L_mean, N_mean or null, neutral_mean, L_served]}); the
 frame file itself is not written. Offline, numpy; about 2 minutes.
 """
@@ -18,9 +22,25 @@ if __name__ == "__main__":
     calls = {}
     orig = RL.predict_rows
 
+    mean_model = {}
+    orig_fit = RL.fit_models
+
+    def fit_both(D, cols, s, w0, pos):
+        fm = orig_fit(D, cols, s, w0, pos)
+        train = (D.season < s) | ((D.season == s) & (D.week < w0))
+        mean_model.clear()                                  # one origin and position at a time
+        for kind in ("full", "rest"):
+            m = fm[kind]
+            if m is None:
+                continue
+            tr = train & fm["have"] if kind == "full" and fm["have"] is not None else train
+            mean_model[id(m)] = RL.E.fit_np(D, cols, tr, pos, s, m["names"], RL.OM.RIDGE.get(pos, 1.0), False)
+        return fm
+    RL.fit_models = fit_both
+
     def both(D, m, X, rows_i, pos):
         served = orig(D, m, X, rows_i, pos)
-        mean = orig(D, {**m, "offsets": None}, X, rows_i, pos)
+        mean = orig(D, mean_model[id(m)], X, rows_i, pos)
         calls[int(rows_i[0])] = (served.tolist(), mean.tolist())
         return served
     RL.predict_rows = both
