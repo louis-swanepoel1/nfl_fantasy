@@ -140,8 +140,9 @@ class Stashes(unittest.TestCase):
         self.assertEqual(len(rows), S.MAX_ROWS)
         self.assertEqual([r["id"] for r in rows], ["B6", "B5", "B4", "B3", "B2"])
         r = rows[0]
-        self.assertEqual((r["behind"], r["pos"], r["team"], r["if_starter"]), ("Back6", "RB", "T6", 21.7))
-        self.assertEqual(r["reason"], "Back6's backup: 21.7 a week if he sits")
+        # the fallback reads the derived RB share, 0.99 (owner, 23 Dec 2026: "Switch on"): 0.99 x 31
+        self.assertEqual((r["behind"], r["pos"], r["team"], r["if_starter"]), ("Back6", "RB", "T6", 30.7))
+        self.assertEqual(r["reason"], "Back6's backup: 30.7 a week if he sits")
         self.assertLessEqual(max(len(x["reason"]) for x in rows), 140)
 
     def test_rostered_players_are_never_stashes(self):
@@ -274,11 +275,16 @@ class Stashes(unittest.TestCase):
         self.assertEqual(S.find(players, shares, vals, COUNTS, set(), MISS, sits={("B0", "L0"): 3.0}), [])
 
     def test_sits_used_when_present_else_the_07_fallback(self):
-        """Break: ignore sits (always 0.7 x lead) and B0 reads 17.5 not 19.0; break the fallback and B1 goes."""
+        """Break: ignore sits (always the fallback x lead) and B0 reads 24.8 not 19.0; break the fallback and B1
+        goes. The fallback is the derived RB share, 0.99 (owner, 23 Dec 2026; 0.7 with derived_r6 off)."""
         players, shares, vals = self.league(2)
         rows = {r["id"]: r["if_starter"] for r in S.find(players, shares, vals, COUNTS, set(), MISS,
                                                          sits={("B0", "L0"): 19.0})}
-        self.assertEqual(rows, {"B0": 19.0, "B1": round(0.7 * 26.0, 1)})
+        self.assertEqual(rows, {"B0": 19.0, "B1": round(0.99 * 26.0, 1)})
+        with mock.patch.object(S.derived_r6, "ON", frozenset()):
+            rows = {r["id"]: r["if_starter"] for r in S.find(players, shares, vals, COUNTS, set(), MISS,
+                                                             sits={("B0", "L0"): 19.0})}
+            self.assertEqual(rows, {"B0": 19.0, "B1": round(0.7 * 26.0, 1)})
 
 
 class DepthFix(unittest.TestCase):

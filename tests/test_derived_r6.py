@@ -24,29 +24,58 @@ def on(*names):
     return mock.patch.object(R6, "ON", True if names == ("ALL",) else frozenset(names))
 
 
-class Default(unittest.TestCase):
-    """Nothing is switched on: a switch changes only on the owner's word. Turning one on by default fails here."""
+class Switch(unittest.TestCase):
+    """On by the owner's word only (23 Dec 2026, option cards): block FULL_GAIN at RB/WR/TE ("Derived for RB/WR/TE,
+    QB stays") and good-stash INHERIT ("Switch on"). The reshape bar stays ("Keep 0.5"); REPL_RANK waits on a
+    season replay. Switching any of those on, or either of the two off, fails here."""
 
-    def test_the_switch_is_empty(self):
-        self.assertEqual(R6.ON, frozenset())
+    def test_the_switch_holds_exactly_the_owners_two(self):
+        self.assertEqual(R6.ON, frozenset({"FULL_GAIN", "INHERIT"}))
+        self.assertTrue(R6.is_on("FULL_GAIN") and R6.is_on("INHERIT"))
+        self.assertFalse(any(R6.is_on(n) for n in ("SLOT_SWITCH_MIN", "REPL_RANK", "REPL_RANK_KDEF")))
 
-    def test_every_rule_reads_todays_value(self):
+    def test_live_values(self):
         self.assertEqual([W.repl_rank(p) for p in ("QB", "RB", "WR", "TE", "K", "DEF", None)], [4] * 7)
         self.assertEqual(W.weekly_floors(FREE, [14], "RB"), {14: 6.0})
         self.assertEqual(W.weekly_floors(FREE, [14]), {14: 6.0})
-        self.assertEqual(BV.p_add(1.0), 0.5)
-        self.assertEqual(BV.p_add(5.0), 1.0)
         self.assertEqual(model.slot_switch_min(), 0.5)
-        self.assertEqual(R6.value("INHERIT", good_stash.INHERIT, "RB"), 0.7)
+        # block: QB (and an unknown position) keeps 2.0; RB/WR/TE read 112
+        self.assertEqual(BV.p_add(1.0, "QB"), 0.5)
+        self.assertEqual(BV.p_add(5.0, "QB"), 1.0)
+        self.assertEqual(BV.p_add(1.0), 0.5)
+        for p in ("RB", "WR", "TE"):
+            self.assertAlmostEqual(BV.p_add(5.6, p), 0.05)
+            self.assertEqual(BV.full_gain(p), 112.0)
+        self.assertEqual(BV.full_gain("QB"), 2.0)
+        self.assertEqual([R6.value("INHERIT", good_stash.INHERIT, p) for p in ("RB", "WR", "TE", "QB")],
+                         [0.99, 0.64, 0.33, 0.7])
+
+    def test_a_wr_block_is_priced_on_112_a_qb_on_2(self):
+        slots = ["QB", "WR", "FLEX"]
+        blk = BV.Block(slots, "T", [("QB", 18.0), ("WR", 10.0), ("RB", 8.0)], 1.0, 1.0, True,
+                       {"q": ("QB", 19.0), "w": ("WR", 14.0)}.get)
+        self.assertAlmostEqual(blk.value("q"), round(1.0 * 0.5, 2))             # gain 1 at QB: a 50% add
+        self.assertAlmostEqual(blk.value("w"), round(6.0 * 6.0 / 112.0, 2))     # gain 6 at WR: 6/112
 
     def test_the_constants_are_untouched(self):
         self.assertEqual((W.REPL_RANK, BV.FULL_GAIN, model.SLOT_SWITCH_MIN, good_stash.INHERIT), (4, 2.0, 0.5, 0.7))
 
 
+class Off(unittest.TestCase):
+    """The control: with the switch empty every rule reads today's value."""
+
+    def test_every_rule_reads_todays_value(self):
+        with mock.patch.object(R6, "ON", frozenset()):
+            self.assertEqual(BV.p_add(1.0, "WR"), 0.5)
+            self.assertEqual(BV.p_add(5.0, "RB"), 1.0)
+            self.assertEqual(R6.value("INHERIT", good_stash.INHERIT, "RB"), 0.7)
+
+
 class Derived(unittest.TestCase):
     def test_the_values_are_the_reports(self):
         self.assertEqual(R6.VALUES, {"REPL_RANK": {"RB": 1, "WR": 1, "TE": 1}, "REPL_RANK_KDEF": {"K": 1, "DEF": 1},
-                                     "FULL_GAIN": 112.0, "SLOT_SWITCH_MIN": 0.0,
+                                     "FULL_GAIN": {"RB": 112.0, "WR": 112.0, "TE": 112.0},
+                                     "SLOT_SWITCH_MIN": 0.0,
                                      "INHERIT": {"RB": 0.99, "WR": 0.64, "TE": 0.33}})
 
     def test_repl_rank_by_position(self):
@@ -70,10 +99,11 @@ class Derived(unittest.TestCase):
 
     def test_block_chance(self):
         with on("FULL_GAIN"):
-            self.assertAlmostEqual(BV.p_add(1.0), 1.0 / 112.0)
-            self.assertAlmostEqual(BV.p_add(5.6), 0.05)
-            self.assertEqual(BV.p_add(0.0), 0.0)
-            self.assertEqual(BV.p_add(500.0), 1.0)
+            self.assertAlmostEqual(BV.p_add(1.0, "TE"), 1.0 / 112.0)
+            self.assertAlmostEqual(BV.p_add(5.6, "RB"), 0.05)
+            self.assertEqual(BV.p_add(0.0, "WR"), 0.0)
+            self.assertEqual(BV.p_add(500.0, "WR"), 1.0)
+            self.assertEqual(BV.p_add(1.0, "QB"), 0.5)
 
     def test_slot_switch_bar_never_reaches_zero(self):
         with on("SLOT_SWITCH_MIN"):
@@ -88,11 +118,12 @@ class Derived(unittest.TestCase):
         with on("FULL_GAIN"):
             self.assertEqual(W.repl_rank("RB"), 4)
             self.assertEqual(model.slot_switch_min(), 0.5)
+            self.assertEqual(R6.value("INHERIT", good_stash.INHERIT, "RB"), 0.7)
 
     def test_all_on(self):
         with on("ALL"):
             self.assertEqual((W.repl_rank("RB"), W.repl_rank("DEF"), model.slot_switch_min()), (1, 1, 1e-6))
-            self.assertAlmostEqual(BV.p_add(11.2), 0.1)
+            self.assertAlmostEqual(BV.p_add(11.2, "WR"), 0.1)
 
     def test_an_unknown_name_reads_today(self):
         with on("ALL"):
