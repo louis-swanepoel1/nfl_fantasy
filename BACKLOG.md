@@ -129,6 +129,7 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 - **Owner:** "I might not always answer the questions you have for me quickly enough. Until the end of 2026, if you are waiting for me, start the next fable research job"
 - **Rule:** while a question to the owner is open, the chief of staff starts the next Fable research job from the ranked list (research only: no live change, no blend-train push, nothing merged), and brings results with the pending question. Expires 31 Dec 2026.
 ### Stakes, not points: the edge users open the app for (owner, 23 Dec 2026)
+- **Owner** (23 Dec): "Start the sell line build after the stash row". Queued: Opus build of job A on top of `claude/stash-row` once that build is done.
 - **Owner** (option cards, 23 Dec): stash for next week → "Build with 3.0 / 6.0 (Recommended)" (`reports/research_stash_next_week.md`); sell when out → "Yes, under 10% (Recommended)" (`reports/research_sell_when_out.md`, job A; regular season only).
 - **Job 3 result (23 Dec, `claude/ceiling-floor`, `reports/research_ceiling_floor.md`):** higher number stays, measured. Ceiling/floor pick vs higher number on 730 close calls: −0.0014 win points (z −0.2), 2026 −0.0043; underdog half +0.011 (z 1.0, diagnostic). Re-run on served inputs at the end of 2027 with the underdog half as the single primary.
 - **Owner** (23 Dec): "start the sell-when-out research too". Started on Fable (`claude/sell-when-out`).
