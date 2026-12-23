@@ -1,5 +1,6 @@
 """Redo R4 (reports/redo_r4_base_priors.md; owner, 23 Dec 2026: "It must be derived from data"): the Base priors'
-derived values sit behind own_model.DERIVED_R4, OFF, and the WR starter weight's derived value behind
+derived values sit behind own_model.DERIVED_R4, ON since FIELDS_VERSION 19 (owner, 23 Dec 2026: "Fold into current
+rebuild"; reports/share_split_r4_rebuild.md; every other test here patches it off first), and the WR starter weight's derived value behind
 blend_model.STARTER_W_POS, OFF. Off, every field is today's key for key; on, only the listed positions move, each by
 its own constant. Standard library, no network."""
 from __future__ import annotations
@@ -49,9 +50,18 @@ def _fields(p_wr1=0.0):
     return {r["gsis"]: r for r in OM.add_fields(rows, _hist())}
 
 
+LIVE = OM.DERIVED_R4      # the shipped switch, read before any test patches it
+
+
 class TheSwitch(unittest.TestCase):
-    def test_off_and_the_values_are_the_derived_ones(self):
-        self.assertIs(OM.DERIVED_R4, False)
+    def setUp(self):          # each test starts from the switch off and turns it on itself
+        p = mock.patch.object(OM, "DERIVED_R4", False)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_on_and_the_values_are_the_derived_ones(self):
+        self.assertIs(LIVE, True)
+        self.assertGreaterEqual(OM.FIELDS_VERSION, 19)      # the fields changed: stores of version 18 are refused
         self.assertEqual(OM.R4_VALUES, DERIVED)
         self.assertEqual(BM.STARTER_W_POS, ())
         self.assertEqual(BM.STARTER_W, 5.0)
@@ -108,6 +118,21 @@ class TheSwitch(unittest.TestCase):
         k = DERIVED["COND_K"]["WR"]
         self.assertGreater(abs(on["om_tsh_c"] - on["om_tsh"]), abs(base["om_tsh_c"] - base["om_tsh"]))
         self.assertLess(k, OM.COND_K)
+
+    def test_the_shipped_switch_moves_the_fields_and_the_stores_level(self):
+        with mock.patch.object(OM, "DERIVED_R4", LIVE):
+            live = _fields()
+            self.assertEqual((OM.r4("SHRINK_K", "TE"), OM.r4("PREV_W", "RB"), OM.r4("PREV_W", "TE"), OM.r4("PREV_W", "WR")),
+                             (2.0, 0.3125, 0.625, 0.5))
+        off = _fields()
+        for g in ("te", "rb", "wr2"):
+            self.assertNotEqual(live[g], off[g], g)
+        src = (ROOT / "scripts" / "fsg" / "player.py").read_text()
+        body = src[src.index("def _level_form"):src.index("def ", src.index("def _level_form") + 10)]
+        self.assertIn('OM.r4("PREV_W", pos)', body)         # the store's p_lvl_* and p_form_* read the same values
+        self.assertIn('OM.r4("SHRINK_K", pos)', body)
+        self.assertNotIn("OM.PREV_W", body)
+        self.assertNotIn("OM.SHRINK_K", body)
 
     def test_the_priors_themselves_did_not_move(self):
         self.assertEqual((OM.SHRINK_K, OM.PREV_W, OM.COND_K, OM.PART_N), (3.0, 0.5, 3.0, 4))

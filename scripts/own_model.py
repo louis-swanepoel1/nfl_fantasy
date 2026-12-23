@@ -328,14 +328,14 @@ PRIOR_PPG = {"QB": 10.0, "RB": 5.0, "WR": 5.0, "TE": 4.0}
 FORM_HL = (1, 2, 3, 4)         # half-lives (games) of the exponentially weighted form inputs
 PPC_PRIOR, PPT_PRIOR = {"RB": 0.6, "WR": 0.7, "TE": 0.6, "QB": 0.6}, {"RB": 1.5, "WR": 1.8, "TE": 1.6, "QB": 1.0}
 
-# Derived priors (redo R4, owner 23 Dec 2026: "It must be derived from data"; reports/redo_r4_base_priors.md): OFF.
+# Derived priors (redo R4, owner 23 Dec 2026: "It must be derived from data"; reports/redo_r4_base_priors.md): ON.
 # Each prior read per position on rolling-origin walks (2021-25, 2026 held out), by cell; R4_VALUES holds the values
 # that passed the sound path, per constant and position (PRIOR_PPG, PPC_PPT and COND_CORE as a scale on today's numbers). On,
 # a row of that position reads its value everywhere the constant is read (r4); a position not listed, and every
 # position while off, reads the constants above, so the fields are unchanged key for key. RB, WR and TE values change
 # fields the Blend's stores read: switching on needs a FIELDS_VERSION bump and rebuilt stores first (the owner's
 # word), and fsg/player.py's own reads of SHRINK_K and PREV_W moved to r4. K's PREV_W touches only the Base K model.
-DERIVED_R4 = False
+DERIVED_R4 = True     # owner, 23 Dec 2026 (option card: "Fold into current rebuild"); FIELDS_VERSION 19, reports/share_split_r4_rebuild.md
 R4_VALUES: dict = {
     "SHRINK_K": {"TE": 2.0},                                # games of position prior in om_shr (today 3)
     "PREV_W": {"RB": 0.3125, "TE": 0.625},                  # last season's games (today 0.5)

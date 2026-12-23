@@ -47,6 +47,10 @@ PY
 wf)
   pos=$3; seed=${4:-1}; cd "$A"
   out=.cache/blend/wf_new; [ "$seed" != 1 ] && out=.cache/blend/wf_seed$seed
-  SPLITR4_SEED=$seed $P scripts/dev/splitr4/rebuild.py $pos .cache/blend/mat $out "$OLDWF/$pos.json.gz" $SEASON $WEEK
+  if [ "$seed" != 1 ]; then    # the seed check starts from the arm's own seed-1 file and refits the tree member only
+    SPLITR4_SEED=$seed SPLITR4_REFIT=L2,A4,M1 $P scripts/dev/splitr4/rebuild.py $pos .cache/blend/mat $out .cache/blend/wf_new/$pos.json.gz $SEASON $WEEK
+  else
+    SPLITR4_SEED=$seed $P scripts/dev/splitr4/rebuild.py $pos .cache/blend/mat $out "$OLDWF/$pos.json.gz" $SEASON $WEEK
+  fi
   ;;
 esac

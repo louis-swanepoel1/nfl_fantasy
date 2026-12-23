@@ -37,7 +37,30 @@ def parts(pid="1", week=fixtures.WEEK):
     return r["share"], r["carry_share"], w["share"], w["carry_share"], sea[0], sea[1], len(games)
 
 
+LIVE = (model.SHARE_SPLIT_TUNED, model.SHARE_SPLIT_POS)      # the shipped switch, read before any test patches it
+
+
 class ShareSplit(unittest.TestCase):
+    def setUp(self):          # each test starts from the research state (off, every position listed) and patches from there
+        for name, v in (("SHARE_SPLIT_TUNED", False), ("SHARE_SPLIT_POS", ("WR", "TE", "RB"))):
+            p = mock.patch.object(model, name, v)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_shipped_on_at_wr_and_te_only(self):
+        """Owner, 23 Dec 2026: "WR/TE on, check RB" (reports/share_split_r4_rebuild.md)."""
+        self.assertEqual(LIVE, (True, ("WR", "TE")))
+        self.assertGreaterEqual(OM.FIELDS_VERSION, 19)
+        with mock.patch.object(model, "SHARE_SPLIT_TUNED", LIVE[0]), mock.patch.object(model, "SHARE_SPLIT_POS", LIVE[1]):
+            f = model.season_share_blend
+            self.assertEqual([f("WR", g) for g in (1, 2, 3, 9)], [0.0, 0.0, 0.75, 0.75])
+            self.assertEqual([f("TE", g) for g in (2, 3)], [0.0, 0.75])
+            self.assertEqual([f("RB", g) for g in (2, 4, 9)] + [f("RB", 9, "carries")], [0.0, 0.0, 0.0, 0.0])
+            share, cshare, wt, wc, st, sc, n = parts("1", 3)       # a receiver with two games: the window alone
+            self.assertEqual((n, share), (2, wt))
+            share, cshare, wt, wc, st, sc, n = parts("5", 5)       # a back, four games: the window alone still
+            self.assertEqual((share, cshare), (wt, wc))
+
     def test_off_serves_today_s_split(self):
         self.assertIs(model.SHARE_SPLIT_TUNED, False)
         self.assertEqual(model.SEASON_SHARE_BLEND, 0.75)
@@ -95,7 +118,7 @@ class ShareSplit(unittest.TestCase):
             self.assertEqual([model.season_share_blend("WR", g) for g in (1, 2, 9)], [0.75, 0.75, 0.75])   # today's
 
     def test_on_needs_a_new_fields_version(self):
-        self.assertFalse(model.SHARE_SPLIT_TUNED and OM.FIELDS_VERSION == MEASURED_AT,
+        self.assertFalse(LIVE[0] and OM.FIELDS_VERSION == MEASURED_AT,
                          "the share split changed at the measured FIELDS_VERSION: bump it and rebuild the Blend's stores")
 
 

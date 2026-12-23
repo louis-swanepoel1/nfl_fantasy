@@ -283,8 +283,8 @@ NOISE_WEIGHT = 0.5        # weight of a noisy game in the role window (0 = left 
 # dropped, Dec 2026: reports/research_noise_reason.md, scripts/research_noise_reason.py.
 SEASON_SHARE_BLEND = 0.75  # WR/TE target share: this much season-to-date, the rest the recent window
 # Rule 1's split, derived as a function of the player's games this season (owner, 22 Dec 2026: "Re-derive it";
-# 23 Dec: "It must be derived from data"; reports/research_share_games.md, after research_share_split.md). OFF:
-# today's 75/25 from the first game (WR/TE targets; a back's shares the window alone) is served. Measured on the next
+# 23 Dec: "It must be derived from data"; reports/research_share_games.md, after research_share_split.md). Off: 75/25
+# from the first game (WR/TE targets; a back's shares the window alone). Measured on the next
 # healthy game's share, rolling origin 2021-26: the season share earns its weight only once the season has games the
 # window does not already hold. Targets (WR, TE and RB pooled; no position 2 SE apart): the window alone, then 0.75
 # season from the 3rd healthy game (RB from the 4th, where from-the-3rd misses the games-1-3 bar): WR +1.15% of the
@@ -292,8 +292,10 @@ SEASON_SHARE_BLEND = 0.75  # WR/TE target share: this much season-to-date, the r
 # (z 3.4). Points (Base refits) are level. On changes `vol`, `share`, `carry_share` and `exp_targets` on RB, WR and TE
 # rows: a FIELDS_VERSION bump and the Blend's stores rebuilt first (tests/test_share_split.py refuses on at the
 # measured version); the owner's word.
-SHARE_SPLIT_TUNED = False
-SHARE_SPLIT_POS = ("WR", "TE", "RB")    # the positions the switch covers when on (RB's served check is still owed)
+# ON at WR and TE (owner, 23 Dec 2026, option card: "WR/TE on, check RB"; FIELDS_VERSION 19, the Blend's stores rebuilt:
+# reports/share_split_r4_rebuild.md, which also holds RB's served check on three tree seeds).
+SHARE_SPLIT_TUNED = True
+SHARE_SPLIT_POS = ("WR", "TE")          # the positions the switch covers; a back keeps the window alone (RB's values below wait for the owner)
 SEASON_SHARE_BY_GAMES = {"WR": (0.75, 3), "TE": (0.75, 3), "RB": (0.75, 4)}   # target share: (season weight, from game)
 SEASON_CARRY_BY_GAMES = {"RB": (0.35, 6)}                                    # carry share
 RANK_RATIO = 0.9          # only a teammate used at least about as much as him inflates his role

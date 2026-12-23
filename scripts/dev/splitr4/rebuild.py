@@ -40,6 +40,8 @@ if __name__ == "__main__":
     if pos == "RB":
         import rebuild_rb as RB
         RB.TAG = "splitr4 rebuild" + ("" if SEED == 1 else f" seed {SEED}")
+        if os.environ.get("SPLITR4_REFIT"):       # the seed check: only the tree member (and L2, A4 its scorer needs)
+            RB.REFIT = tuple(os.environ["SPLITR4_REFIT"].split(","))      # is refitted; the rest is the seed-1 file's
         RB.main(a[1], a[2], a[3], until)
     else:
         import rebuild_wf as RW
