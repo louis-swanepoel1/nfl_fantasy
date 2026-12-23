@@ -150,6 +150,17 @@ def register3():
     print(f"registered: {REG}")
 
 
+def register4():
+    """Points: the gate's grid (the share level's derived form), registered before its refits are scored."""
+    reg = P.Registry(REG)
+    for q in QS:
+        reg.register(f"points {QN[q]}", "gate nested, cross grid", "Base MAE; gate b from m on a cross through the share "
+                     f"level's pick: {PGATE['T' if q[1] == 't' else 'C']}; nested; a diagnostic (the registered primary "
+                     "on points stays the smooth grid). The derived form itself is judged on points by one refit: not "
+                     "harmful is pooled, 2026 and games 1-3 z >= -1, with pick-right reported.", primary=False)
+    print(f"registered: {REG}")
+
+
 # ---- statistics ----
 
 class Frame:
@@ -419,6 +430,9 @@ def analyse(label, F, mask, n, err_of, today, masks, reg=None, idea=None, grids=
     if "gate 0.75 from 4" in f:
         rec("gate 0.75 from 4", {"pct": f["gate 0.75 from 4"]["all"]["pct"], "z": f["gate 0.75 from 4"]["all"]["z"],
                                  "s26": f["gate 0.75 from 4"]["all"]["s26"]})
+    if "gate (nested)" in f and reg is not None and (idea, "gate nested, cross grid") in reg._reg:
+        a = f["gate (nested)"]["all"]
+        rec("gate nested, cross grid", {"picks": f["gate (nested)"]["picks"], "pct": a["pct"], "z": a["z"], "s26": a["s26"]})
     if "gate (nested)" in f and reg is not None and (idea + " hill", "gate nested, refined") in reg._reg:
         for nmf, var in (("hill (nested, extension's primary)", "hill nested"), ("gate (nested)", "gate nested, refined")):
             if (idea + " hill", var) in reg._res:
@@ -519,16 +533,23 @@ def share_level():
 
 # ---- the points level (Base refits) ----
 
+PGATE = {"T": ([("gate", b, 3) for b in (0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 1.0)]
+                + [("gate", 0.75, m) for m in (2, 4, 5, 6, 8)]),
+         "C": ([("gate", b, 6) for b in (0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 1.0)]
+               + [("gate", 0.35, m) for m in (2, 4, 8, 10)] + [("gate", 0.75, 4)])}
+
+
 def runs():
-    """name -> ({pos or "RBc": desc}, positions). A "T" run moves the target share at WR, TE and RB (three separate
-    models, so each position's result stands alone); a "C" run moves an RB's carry share only."""
-    out = {}
-    descs = [("flat", s) for s in PGRID] + [("band", b, s) for b in range(3) for s in PGRID] \
-        + [("smooth", a, k) for a in PSMAX for k in PK]
-    for d in descs + [("gate", 0.75, 4)]:
-        out["T|" + json.dumps(d)] = ({"WR": d, "TE": d, "RB": d}, ("RB", "WR", "TE"))
-    for d in descs + [("gate", 0.75, 4)]:
-        out["C|" + json.dumps(d)] = ({"RBc": d}, ("RB",))
+    """[(name, ({pos or "RBc": desc}, positions))], most wanted first. A "T" run moves the target share at WR, TE and
+    RB (three separate models, so each position's result stands alone); a "C" run moves an RB's carry share only.
+    Order: the gate's cross grid, the registered smooth grid, one weight, then each games band's own weight."""
+    sm = [("smooth", a, k) for a in PSMAX for k in PK]
+    flat = [("flat", s) for s in PGRID]
+    band = [("band", b, s) for s in PGRID for b in range(3)]
+    out = []
+    for ds in (PGATE, {"T": sm, "C": sm}, {"T": flat, "C": flat}, {"T": band, "C": band}):
+        out += [("T|" + json.dumps(d), ({"WR": d, "TE": d, "RB": d}, ("RB", "WR", "TE"))) for d in ds["T"]]
+        out += [("C|" + json.dumps(d), ({"RBc": d}, ("RB",))) for d in ds["C"]]
     return out
 
 
@@ -577,17 +598,16 @@ def run_set(todo, tag, meta=False):
         lab_meta(L)
     f = RC.WORK / f"sg_preds_{tag}.npz"
     preds = dict(np.load(f)) if f.exists() else {}
+    done = set(load_preds())
     for name, (form, positions) in todo:
-        if name in preds:
+        if name in preds or name in done:
             continue
         preds[name] = L.run(name, override={"vol": vol_for(L, form)}, positions=positions).astype(np.float32)
         np.savez_compressed(f, **preds)
 
 
 def points_level(i, n):
-    todo = sorted(runs().items())
-    todo = sorted(todo, key=lambda kv: (len(kv[1][1]), kv[0]))         # spread the long (three-position) runs
-    run_set([kv for j, kv in enumerate(todo) if j % n == i], f"{i}of{n}", meta=i == 0)
+    run_set([kv for j, kv in enumerate(runs()) if j % n == i], f"p{i}of{n}")
 
 
 def confirm(spec):
@@ -620,8 +640,8 @@ def ptable():
     F = Frame(M["season"], cl)
     n = M["n"]
     res = {}
-    grids = {"flat": PGRID, "smax": PSMAX, "k": PK, "gate_b": (0.75,), "gate_m": (4,), "fine": False,
-             "smooth_flat_alias": PGRID}
+    grids = {"flat": PGRID, "smax": PSMAX, "k": PK, "fine": False, "smooth_flat_alias": PGRID,
+             "gate_b": sorted({d[1] for v in PGATE.values() for d in v}), "gate_m": sorted({d[2] for v in PGATE.values() for d in v})}
     conf = {k[2:]: v for k, v in preds.items() if k.startswith("X|")}
     for q in QS:
         pos, kind = q
@@ -650,7 +670,7 @@ def ptable():
         pr = {}
         for title, ds in (("flat", [("flat", s) for s in PGRID]),
                           *((b[0], [("band", bi, s) for s in PGRID]) for bi, b in enumerate(BANDS)),
-                          ("smooth", [("smooth", a, k) for a in PSMAX for k in PK]), ("gate", [("gate", 0.75, 4)])):
+                          ("smooth", [("smooth", a, k) for a in PSMAX for k in PK]), ("gate", PGATE["T" if kind == "t" else "C"])):
             out = []
             for d in ds:
                 p = pred_of(d)
@@ -690,6 +710,8 @@ if __name__ == "__main__":
         register2()
     elif a == "reg3":
         register3()
+    elif a == "reg4":
+        register4()
     elif a == "share":
         share_level()
     elif a == "points":
