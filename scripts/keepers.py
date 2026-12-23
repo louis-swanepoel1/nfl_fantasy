@@ -761,7 +761,28 @@ POSSIBLE_P_R3 = 0.23
 SEASON_TEAM_GAMES = 16      # team games with published stats once Week 17 is in (the build's full season)
 
 
-def season_share() -> float | None:
+# Keeper projection bias (owner, 23 Dec 2026: "It must be derived from data"; reports/research_keeper_proj_bias.md).
+# Off = today. Held out 2022-25 the projection read 7.1 points low (SE 2.2), 0.2 / 10.8 / 10.3 / 7.6 by origin. The
+# interaction test puts it in players projected under replacement (+9.4, SE 2.3; level optimum 12.5) and not in
+# projected starters (-3.3, SE 5.7; optimum 0, 2.5 SE from the pooled level). So the level is added only under
+# replacement and capped there (nobody passes a projected starter): 12.5 is the pooled optimum on the Brier of
+# "worth keeping" and the pick of 2022-25 (68% 10-17.5, 95% 7.5-22.5). Held out against today: Brier z 2.7
+# (2025 origin 1.7, rows at 10-50% 2.2), points MAE z 0.7, the option's error z 2.5, best two +0.8 a team-season
+# (z 1.2). The hold rule on bench rows loses at POSSIBLE_P 0.25 on the corrected chance (z -1.8), so this waits
+# for the owner with the cut. QB/RB/WR/TE only.
+DERIVED_KPROJ = False
+KPROJ_REST_B = 12.5
+
+
+def kproj(pos: str, proj: float, repl: float | None) -> float:
+    """The projection the keeper values read: with DERIVED_KPROJ on, a QB/RB/WR/TE projected under replacement
+    gains KPROJ_REST_B points, capped at replacement; at or over replacement, or off, unchanged."""
+    if not DERIVED_KPROJ or pos in NO_KEEP or not repl or proj >= repl:
+        return proj
+    return min(proj + KPROJ_REST_B, repl)
+
+
+def season_played() -> float | None:
     """The share of the season played, from the build's team games (set_prospect_inputs): the most games any
     team has played over SEASON_TEAM_GAMES, at most 1. None when the build hasn't set them."""
     tg = [v for v in (_PROSPECT.get("team_games") or {}).values() if isinstance(v, (int, float))]
@@ -772,7 +793,7 @@ def spread_sd(sd: float, share: float | None = None) -> float:
     """The SD p_worth reads: sd_proj, widened in season when DERIVED_R3 is on (the option keeps sd_proj)."""
     if not DERIVED_R3:
         return sd
-    share = season_share() if share is None else share
+    share = season_played() if share is None else share
     if share is None:
         return sd
     return sd * math.sqrt(1.0 + SPREAD_C_R3 * (1.0 - min(max(share, 0.0), 1.0)))
@@ -1069,6 +1090,7 @@ def player_value(pid: str, pos: str, sp: dict, pts: dict | None, cost: int | Non
                 bits.append(f"dynasty {pos}{dr}")
             basis = "Prospect model (" + ", ".join(bits) + ")"
     repl = (params.get("replacement") or {}).get(pos, 0.0)
+    proj = kproj(pos, proj, repl)
     par = expected_par(proj - repl, sd)
     out = {"proj_pts": round(proj, 1), "par": round(par, 1), "ppg": round(ppg, 1), "games": games,
            "age": round(age, 1) if age else None, "proj_par": round(proj - repl, 1), "sd_proj": round(sd, 1),

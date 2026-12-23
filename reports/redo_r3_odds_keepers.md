@@ -285,7 +285,7 @@ Policy grid on the league's bench rows, net points a team-season against today's
 
 ### 2.4 What the switches change
 - `keepers.DERIVED_R3`: `option_fields` computes `p_worth` on `spread_sd(sd_proj)`; the share of the season played is
-  the most games any team has played over 16 (`season_share`, from the build's team games). Unknown share or a
+  the most games any team has played over 16 (`season_played`, from the build's team games). Unknown share or a
   finished season: no change. `option`, `keeper_loss`, the verdict and the stash odds are untouched.
 - `keepers.DERIVED_R3_CUT`: `possible()` and the board's `possible_p` read 0.23.
 - **Gap to close before switch-on:** `scripts/trades.py` (lines 371 and 378) computes its own option and `p_worth`

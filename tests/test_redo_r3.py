@@ -97,7 +97,7 @@ class KeeperSpread(unittest.TestCase):
             self.assertEqual(K.option_fields(-20.0, 30.0)["p_worth"], round(K.p_worth(-20.0, 30.0), 3))
 
     def test_on_widens_by_the_share_of_the_season_left(self):
-        self.assertEqual(K.season_share(), 0.5)                  # the most games any team has played, of 16
+        self.assertEqual(K.season_played(), 0.5)                  # the most games any team has played, of 16
         with mock.patch.object(K, "DERIVED_R3", True):
             self.assertAlmostEqual(K.spread_sd(30.0), 30.0 * math.sqrt(2.0))
             self.assertAlmostEqual(K.spread_sd(30.0, share=4 / 17), 30.0 * math.sqrt(1 + 2.0 * 13 / 17))
@@ -120,10 +120,10 @@ class KeeperSpread(unittest.TestCase):
     def test_on_with_the_season_over_or_unknown_changes_nothing(self):
         with mock.patch.object(K, "DERIVED_R3", True):
             with mock.patch.dict(K._PROSPECT, {"team_games": {"KC": 16, "BUF": 17}}):
-                self.assertEqual(K.season_share(), 1.0)
+                self.assertEqual(K.season_played(), 1.0)
                 self.assertEqual(K.spread_sd(30.0), 30.0)
             with mock.patch.dict(K._PROSPECT, {"team_games": {}}):
-                self.assertIsNone(K.season_share())
+                self.assertIsNone(K.season_played())
                 self.assertEqual(K.spread_sd(30.0), 30.0)
 
     def test_keeper_losses_are_unchanged_by_the_switch(self):
