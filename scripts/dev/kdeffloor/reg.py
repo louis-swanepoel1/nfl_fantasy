@@ -90,5 +90,18 @@ def register():
     print("registered", REG)
 
 
+def register_ladder():
+    r = protocol.Registry(REG)
+    if (IDEA, "ladder") not in r._reg:
+        r.register(IDEA, "ladder", primary=False, spec=(
+            "Registered AFTER the first scores were seen (no floor is level here, -0.6 a season, where the simplified "
+            "replay had +8.8). Diagnostic, never adoptable: no floor against rank 4 from the simplified replay to this "
+            "one, a step at a time: 1 flat weeks, one 1.5 bar, $1 bids, no rentals (the simplified replay's rule on "
+            "this script's rows); 2 + the 0.75-a-week switch bar; 3 + the bid rule; 4 + the stand-in later weeks; "
+            "5 + rentals (= the primary)."))
+        print("registered ladder")
+
+
 if __name__ == "__main__":
     register()
+    register_ladder()
