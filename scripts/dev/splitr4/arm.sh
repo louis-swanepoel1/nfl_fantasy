@@ -1,0 +1,52 @@
+#!/bin/bash
+# arm.sh: one arm of the share-split + R4 rebuild (reports/share_split_r4_rebuild.md). Offline after the raw cache
+# is filled. Nothing is written outside ARMS/<name>.
+#   arm.sh make  NAME SPLIT_POS R4   # SPLIT_POS: none | WR,TE | WR,TE,RB ; R4: 0 | 1 ; code copy + cache copy + rows
+#   arm.sh store NAME                # feature store (legacy, and the player group under R4), labels, champion walk, matrices
+#   arm.sh wf    NAME POS [SEED]     # the walk-forward file rebuilt week by week (WR, TE: train_blend.extend; RB: rebuild_rb)
+# Env: BASE (the worktree with the raw cache and the venv), ARMS, OFF (cache of off rows), ON (cache of on rows),
+# OLDWF (the published walk-forward files: the frozen grid choices), SEASON, WEEK.
+set -euo pipefail
+export LEDGER_DIR=${LEDGER_DIR:?} OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONHASHSEED=0
+P=$BASE/.cache/venv/bin/python
+cmd=$1; name=$2; A=$ARMS/$name
+case $cmd in
+make)
+  split=$3; r4=$4
+  mkdir -p "$A"; (cd "$BASE" && git archive HEAD) | tar -x -C "$A"
+  if [ "$split" != none ]; then
+    tup=$(echo "$split" | sed 's/[A-Z]*/"&"/g'); 
+    sed -i "s/^SHARE_SPLIT_TUNED = .*/SHARE_SPLIT_TUNED = True/; s/^SHARE_SPLIT_POS = ([^)]*)/SHARE_SPLIT_POS = ($tup,)/" "$A/scripts/model.py"
+  else
+    sed -i "s/^SHARE_SPLIT_TUNED = .*/SHARE_SPLIT_TUNED = False/" "$A/scripts/model.py"
+  fi
+  if [ "$r4" = 1 ]; then v=True; else v=False; fi
+  sed -i "s/^DERIVED_R4 = .*/DERIVED_R4 = $v/" "$A/scripts/own_model.py"
+  grep -n "^SHARE_SPLIT_TUNED\|^SHARE_SPLIT_POS\|^DERIVED_R4" "$A/scripts/model.py" "$A/scripts/own_model.py"
+  rsync -a --exclude venv --exclude 'matrix_rows_*' --exclude own_model_rows.json.gz --exclude 'blend/mat' --exclude 'blend/ranks' "$BASE/.cache/" "$A/.cache/"
+  if [ "$split" != none ]; then
+    (cd "$A" && $P scripts/dev/splitr4/rows.py compose "$OFF" "$ON" "$A" "$split")
+  else
+    cp "$OFF"/matrix_rows_${SEASON}_*.json "$A/.cache/"
+  fi
+  if [ "$r4" = 1 ]; then rm -f "$A"/.cache/fstore/*player* ; fi
+  ;;
+store)
+  cd "$A"
+  for s in store labels; do $P scripts/dev/train_weekly.py _step $s $SEASON $WEEK; done
+  $P - <<PY
+import sys, runpy
+sys.path.insert(0, "scripts/dev"); sys.path.insert(0, "scripts")
+import train_weekly as T
+T.pin_last_week($SEASON, $WEEK)
+sys.argv = ["setup_champ.py"]
+runpy.run_path("scripts/dev/bakeoff/setup_champ.py", run_name="__main__")
+PY
+  $P scripts/dev/train_weekly.py _step matrices $SEASON $WEEK
+  ;;
+wf)
+  pos=$3; seed=${4:-1}; cd "$A"
+  out=.cache/blend/wf_new; [ "$seed" != 1 ] && out=.cache/blend/wf_seed$seed
+  SPLITR4_SEED=$seed $P scripts/dev/splitr4/rebuild.py $pos .cache/blend/mat $out "$OLDWF/$pos.json.gz" $SEASON $WEEK
+  ;;
+esac
