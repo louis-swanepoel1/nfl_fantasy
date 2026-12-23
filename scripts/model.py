@@ -2169,6 +2169,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     if inp.matchups:
         try:
             import sim
+            tune_error = sim.load_params().get("tune_error")     # switch on, candidate file unusable: fitted values serve
+            if tune_error and tune_error not in inp.warnings:
+                inp.warnings.append(tune_error)
             # Every team's players in games under way: the numbers known before kickoff.
             board["matchup"] = sim.matchup_block(
                 board, inp.matchups, {**(getattr(ctx, "matrix_values", {}) or {}),
