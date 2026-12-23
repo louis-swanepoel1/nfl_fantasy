@@ -1328,10 +1328,15 @@ class OneInDoubtRule(unittest.TestCase):
         import derived_r6
         with mock.patch.object(derived_r6, "ON", frozenset({"PLAY_CALIB", "PLAY_CALIB_CUTS", "PLAYS_HURT"})):
             players, starters = self.shape()
+            smith = next(p for p in players if p["id"] == "Smith")
+            # the 0.70 cut reads only a chance play_calib recalibrated (the report's own kept in matrix)
+            smith["matrix"] = dict(smith.get("matrix") or {}, p_play_report=0.70)
             _, entries, final = plan(players, starters)
             b = self.board(players, final, [])
-            self.assertTrue(next(p for p in players if p["id"] == "Smith")["in_doubt"])     # still starred
+            self.assertTrue(smith["in_doubt"])                                              # still starred
             self.assertEqual(SG.week_risks(b), [])                                          # no "check news" line
+            smith["matrix"].pop("p_play_report")       # a chance the layer never touched: today's 0.10, the full card
+            self.assertTrue(any("Check news" in r["text"] for r in SG.week_risks(b)))
 
     def board(self, players, final, late_swap):
         model.stamp_in_doubt(players)
