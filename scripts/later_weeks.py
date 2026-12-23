@@ -38,6 +38,10 @@ NEXT_WEIGHT = 0.5            # next week's value vs a neutral game's (tested 0.2
 # than 2 SE (optimum 0.0, z -4.4): a TE's next-week game says little about his later weeks. By the protocol's cell
 # rule TE takes its own plateau centre and RB/WR share the centre of the rows left. Walk-forward against 0.5:
 # +0.00% of MAE (z 0.3), 2026 z +1.8, starters z +0.5 (sound path). Measured on own_model's values, not the Blend's.
+# RE-CHECKED ON THE BLEND, 23 Dec 2026 (reports/later_weeks_blend_recheck.md): DOES NOT HOLD. On the Blend's point-in-time
+# next-week and neutral numbers (what the board serves at RB/WR/TE) these weights score -0.02% (z -1.1), starters
+# z -1.3, and the TE cell is gone (TE optimum 0.40, 0.4 SE from the pooled 0.45; plateau 0.40-0.55). The rule re-run
+# there splits no position and returns 0.475 for all three: NEXT_WEIGHT 0.5 is the Blend's answer. Leave this OFF.
 DERIVED_NEXT = False
 DERIVED_WEIGHTS = {"RB": 0.625, "WR": 0.625, "TE": 0.10}
 # The rest-of-season stack (reports/derive_ros_stack.md, 23 Dec 2026), behind a switch, OFF: a switch changes only on
@@ -50,6 +54,10 @@ DERIVED_WEIGHTS = {"RB": 0.625, "WR": 0.625, "TE": 0.10}
 # Mean basis only: on the served median the season average (a mean) mostly lifts the level, and weekly MAE for
 # starters fell (z -1.3), so model.skill_ros_live passes it for basis "mean" and never for "median". While this is
 # on, a stacked week doesn't read DERIVED_NEXT's weights (the stack carries its own next : neutral split).
+# RE-CHECKED ON THE BLEND, 23 Dec 2026 (reports/later_weeks_blend_recheck.md): DOES NOT HOLD. On the Blend's mean these
+# weights score +0.13% on the ROS sum (z 1.0) but starters lose 0.46% (z -1.7): it fails the starters bar. Re-fitted
+# there (0.255 / 0.65 / 0.095 in sample) it fails the same bar (walk-forward starters z -1.6); starters and TEs want no
+# season average at all (c = 0.0, interaction z -3.6 and -2.3). Leave this OFF.
 DERIVED_STACK = False
 STACK_WEIGHTS = (0.335, 0.515, 0.15)       # next week, neutral game, season average
 STACK_MIN_GAMES = 2

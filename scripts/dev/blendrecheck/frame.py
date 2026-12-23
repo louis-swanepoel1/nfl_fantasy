@@ -8,7 +8,8 @@ rows before week w, what the live build of week w loads) and scored through blen
            plus w + 1's schedule (live_replay.next_facts), the champion's legacy columns from week w's row with
            w + 1's lines, rest and weather (review.regame). Recipe "later", with the line lean, no rain.
   neutral  fs_live.neutral on week w's row. Recipe "later", no lean.
-  level    week w's own row, recipe "this_week" (the rank member where the row carries a rank).
+  level    week w's own row, recipe "this_week" (the rank member where the row carries a rank). RB 2021-24: recipe
+           "later" on his own row, because those seasons' this-week family has members the exporter can't fit.
 The champion member is the export's own (the board passes own_model's live number; offline the export's champion on
 the same row is its stand-in, as reports/foundation_wirein.md's later-weeks test did). median = the shifted blend;
 mean = unshifted + champion mean - champion median, floored at 0 (the board's mean_pts).
@@ -61,13 +62,20 @@ def score(pos, seasons=SEASONS):
     I = TB.Inputs(pos, MAT)
     M = I.M
     RV.LEGACY = tuple(M.legacy)
-    tmp = OUT / f"export_{pos}.json.gz"
+    tmp = OUT / f"export_{pos}_{seasons[0]}.json.gz"
+    stored = TB.picks
+
+    def picks(p, season):                   # RB's this-week family (E3) of 2021-24 holds members no exporter fits
+        fam = stored(p, season)             # (L5, A3, H3). The "later" recipe (E6: champion, L2, M1) never reads the
+        return fam if all(n in TB.FITTERS for n in fam) else ["L2", "M1"]       # family, so N and neutral are exact;
+    TB.picks = picks                        # only the level then comes from the "later" recipe (marked "lrec")
     TB.guards = lambda *a, **k: {}          # the live drift guards' profiles: 60% of a fit, not read by the scorer
     for s in seasons:
         f_out = OUT / f"vals_{pos}_{s}.json"
         if f_out.exists():
             continue
         out, info = {}, {}
+        lrec = "later" if pos == "RB" and stored(pos, s) != picks(pos, s) else "this_week"
         last = RV.LATER / f"next_{s}_{W1}.json.gz"
         for _ in range(480):                 # the next-week rows of this season may still be building
             if last.exists():
@@ -104,7 +112,7 @@ def score(pos, seasons=SEASONS):
             warn = []
             h1 = BL.healthy(model, BL.no_rain(rg, "next"), "next", warnings=warn)
             h0 = BL.healthy(model, BL.no_rain(ne, "neutral"), "neutral", warnings=warn)
-            lv = model.score(list(wrow.values()), recipe="this_week", series=False)
+            lv = model.score(list(wrow.values()), recipe=lrec, series=False)
             for p in wrow:
                 a, b, c = h1.get(p), h0.get(p), lv.get(p)
                 top = c.get(c.get("recipe") or "this_week") if c else None
@@ -115,7 +123,7 @@ def score(pos, seasons=SEASONS):
                     "neu": [b["median"], b["mean"]],
                     "L": [c.get("median"), c.get("mean")] if c else None,
                     "ch": [a["_m"].get("champ") if a else None, b["_m"].get("champ")],
-                    "team1": nxt[p].get("team") if p in nxt else None, "rec": [a["recipe"] if a else None, b["recipe"]]}
+                    "team1": nxt[p].get("team") if p in nxt else None, "rec": [a["recipe"] if a else None, b["recipe"]], "lrec": lrec}
             info[w] = {"rows": len(wrow), "next": len(h1), "neutral": len(h0), "no_next_row": len(wrow) - len(both),
                        "missing_cols": miss[:20], "warnings": sorted(set(warn))[:5], "s": round(time.time() - t, 1)}
             print(pos, s, w, json.dumps(info[w]), flush=True)

@@ -174,6 +174,12 @@ Measured on the frame's later-week values, proposed weights against 0.5:
 2. The split is data-suggested (round 2). The walk-forward protects the estimate, not the choice to look.
 3. 2026 has nine origins in the frame; re-run at season end.
 
+## Re-check on the Blend (23 Dec 2026)
+
+Owner: "Re-check on Blend, then on". Done in `reports/later_weeks_blend_recheck.md`, on the Blend's point-in-time next-week and neutral
+numbers (v19). **It does not hold:** the derived weights score −0.02% (z −1.1) with starters at z −1.3, and the TE cell is gone (TE optimum 0.40, 0.4 SE
+from the pooled 0.45). The rule re-run there splits no position and returns 0.475: 0.5 is the Blend's answer. The switch stays OFF and its values are unchanged.
+
 ## Registry
 
 | Idea | Variant | Role | Spec | Registered | Result |

@@ -233,6 +233,12 @@ Mean-basis later-week values, plateau weights against 0.5 / 0.5:
   the mean.
 - The Blend frame (item 1).
 
+## Re-check on the Blend (23 Dec 2026)
+
+Owner: "Re-check on Blend with the TE weight". Done in `reports/later_weeks_blend_recheck.md`, on the Blend's point-in-time next-week and neutral
+numbers (v19). **It does not hold:** the stack scores +0.13% on the ROS sum (z 1.0) but starters lose 0.46% (z −1.7), re-fitted or not, with or
+without the TE weight. On the Blend's mean, starters and TEs want no season average at all. The switch stays OFF and its values are unchanged.
+
 ## Registry
 
 | Idea | Variant | Role | Spec | Registered | Result |
