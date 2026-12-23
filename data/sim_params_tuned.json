@@ -1,0 +1,31 @@
+{
+ "note": "Candidate simulator settings derived on the clean pre-kickoff rows (scripts/sim_tune.py; reports/sim_tune_clean.md; registry reports/registry/sim_tune_clean.jsonl). Read by sim.load_params only while data/sim_tune_switch.json is on. They replace spread, lineup_dnp_factor and the correlation scale of data/sim_params.json; the fitted distributions stay.",
+ "spread": {
+  "QB": 0.9,
+  "RB": 0.95,
+  "WR": 0.975,
+  "TE": 0.975,
+  "K": 0.95,
+  "DEF": 0.975
+ },
+ "corr_scale": 1.0,
+ "lineup_dnp_factor": 0.16,
+ "derived": {
+  "date": "2026-12-23",
+  "spread": "plateau centre of the p10+p90 pinball loss, 2021-25, 22,282 relevant player-weeks; 2026 held out",
+  "lineup_dnp_factor": "starters in final lineups who sat / expected sitters, this league 2023-25: 27 / 172.1 = 0.157 (90% 0.07-0.24)",
+  "corr_scale": "nested pick 1.0 (plateau 0-2.25 on 234 matchups 2023-25, centre 1.125): unchanged",
+  "replaces": {
+   "spread": {
+    "QB": 1.0,
+    "RB": 1.0,
+    "WR": 1.0,
+    "TE": 0.9,
+    "K": 1.0,
+    "DEF": 1.1
+   },
+   "corr_scale": 1.0,
+   "lineup_dnp_factor": 0.08
+  }
+ }
+}

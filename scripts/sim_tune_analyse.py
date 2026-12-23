@@ -149,6 +149,26 @@ def players(work, md):
             out[p][name] = {"n": n, "best": cp["best"], "plateau": cp["plateau"], "cost": dm, "se": dse, "own": own}
             cells.append(f"| {p} | {name} | {n:,} | {cp['best']} | {cp['plateau'][0]}-{cp['plateau'][1]} | "
                          f"{dm:.4f} ({dse:.4f}) | {own}{' (thin)' if n < 300 else ''} |")
+    pp = np.array([r["pp"] for r in rows], float)
+    seg = ["\n| Pos | Rows | Share of rows | Below p10 at 1.0 | Above p90 at 1.0 | Best spread | Plateau | Below / above at the derived value | Cost of the pooled value (SE) | Own value? |",
+           "|---|---|---|---|---|---|---|---|---|---|"]
+    i1 = grid.index(1.0)
+    for p in POS:
+        for label, mk in (("no listing (99%+ to play)", pp >= 0.99), ("in doubt (under 99%)", pp < 0.99)):
+            c = (pos == p) & (s <= 2025) & mk
+            if c.sum() < 50:
+                seg.append(f"| {p} | {label} | {int(c.sum())} rows: thin | | | | | |")
+                continue
+            cp = plateau(L[c], cl[c], grid)
+            kd = grid.index(derived[p])
+            dm, dse, _ = cl_stat(L[c, kd] - L[c, grid.index(cp["best"])], cl[c])
+            seg.append(f"| {p} | {label} | {int(c.sum()):,} ({c.sum() / ((pos == p) & (s <= 2025)).sum():.0%}) | {below[c, i1].mean():.1%} | "
+                       f"{above[c, i1].mean():.1%} | {cp['best']} | {cp['plateau'][0]}-{cp['plateau'][1]} | "
+                       f"{below[c, kd].mean():.1%} / {above[c, kd].mean():.1%} | {dm:.4f} ({dse:.4f}) | "
+                       f"{'yes' if dse > 0 and dm > 2 * dse and c.sum() >= 300 else 'no'} |")
+            out[p][label] = {"n": int(c.sum()), "best": cp["best"], "plateau": cp["plateau"]}
+    md.append("\nBy the row's chance to play (2021-25): is the spread correcting the range, or the chance to play?")
+    md.extend(seg)
     md.append("\nPinball loss by spread, 2021-25 (lower is better):")
     md.extend(curves)
     md.append("\nHit rates (target 10% each side) at today's value, the derived value and the coverage-error best "

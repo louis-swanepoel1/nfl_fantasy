@@ -1,0 +1,4 @@
+{
+ "note": "true makes the simulator (matchup odds, league odds, team and auto-sub ranges, trades) read data/sim_params_tuned.json's spread, lineup_dnp_factor and corr_scale in place of data/sim_params.json's. Only JSON true is on. The owner's decision; reports/sim_tune_clean.md.",
+ "on": false
+}

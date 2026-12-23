@@ -944,11 +944,58 @@ def league_games(totals: list[list[float]], index: dict, pairs: list, n: int) ->
 _CACHE: dict = {}
 
 
-def load_params(path: Path | None = None) -> dict:
+# The three tuned settings derived on the clean pre-kickoff rows (scripts/sim_tune.py, reports/sim_tune_clean.md):
+# a candidate in TUNED_PATH, read only while TUNE_SWITCH_PATH says {"on": true}. Off, the live parameters are
+# data/sim_params.json exactly as fitted. The switch changes only on the owner's word.
+TUNED_PATH = ROOT / "data" / "sim_params_tuned.json"
+TUNE_SWITCH_PATH = ROOT / "data" / "sim_tune_switch.json"
+
+
+def tune_on(switch: Path | None = None) -> bool:
+    """Only JSON true is on; a missing or unreadable switch is off."""
+    try:
+        return json.loads((switch or TUNE_SWITCH_PATH).read_text()).get("on") is True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def apply_tuned(params: dict, tuned: dict) -> dict:
+    """A copy of params with the tuned settings in place: spread per position, lineup_dnp_factor, and the
+    correlations rescaled from the scale they were written at (fitted.corr_scale) to the tuned corr_scale.
+    The distributions (marginals) are untouched. A tuned file missing any of the three raises ValueError."""
+    spread, factor, scale = tuned.get("spread"), tuned.get("lineup_dnp_factor"), tuned.get("corr_scale")
+    if (not isinstance(spread, dict) or set(spread) != set(POSITIONS)
+            or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and 0.5 <= v <= 1.5 for v in spread.values())
+            or isinstance(factor, bool) or not isinstance(factor, (int, float)) or not 0.0 <= factor <= 1.0
+            or isinstance(scale, bool) or not isinstance(scale, (int, float)) or not 0.0 <= scale <= 3.0):
+        raise ValueError("data/sim_params_tuned.json: spread for every position (0.5-1.5), lineup_dnp_factor (0-1) "
+                         "and corr_scale (0-3) are all required")
+    out = dict(params)
+    out["spread"] = {p: float(spread[p]) for p in POSITIONS}
+    out["lineup_dnp_factor"] = float(factor)
+    was = (params.get("fitted") or {}).get("corr_scale", 1.0) or 1.0
+    if scale != was:
+        out["corr"] = {k: round(v * scale / was, 4) for k, v in (params.get("corr") or {}).items()}
+    out["tuned"] = {"spread": out["spread"], "lineup_dnp_factor": out["lineup_dnp_factor"], "corr_scale": float(scale)}
+    return out
+
+
+def load_params(path: Path | None = None, switch: Path | None = None, tuned: Path | None = None) -> dict:
+    """The simulator's parameters. The live file (no path) takes the tuned settings while the switch is on; a
+    tuned file that is missing or malformed leaves the fitted parameters as they are (params["tune_error"] says
+    why, for the build's warnings). Any other path is read as it is."""
+    live = path is None and switch is None and tuned is None
     path = path or PARAMS_PATH
-    if path not in _CACHE:
-        _CACHE[path] = json.loads(path.read_text()) if path.exists() else {}
-    return _CACHE[path]
+    key = path if live or (switch is None and tuned is None) else (path, switch, tuned)
+    if key not in _CACHE:
+        p = json.loads(path.read_text()) if path.exists() else {}
+        if p and (live or switch is not None or tuned is not None) and tune_on(switch):
+            try:
+                p = apply_tuned(p, json.loads((tuned or TUNED_PATH).read_text()))
+            except (OSError, ValueError) as e:
+                p = {**p, "tune_error": f"tuned simulator settings not used: {e}"}
+        _CACHE[key] = p
+    return _CACHE[key]
 
 
 def board_player(p: dict, now=None) -> dict | None:

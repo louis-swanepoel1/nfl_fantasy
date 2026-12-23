@@ -134,7 +134,7 @@ def players(rows):
         ps = [{**base, "spread": {p: k for p in sim.POSITIONS}} for k in SPREAD_GRID]
         for r in by[(s, w)]:
             rg = [sim.player_range(r["pos"], r["proj"], r["p_play"], p) for p in ps]
-            out.append({"s": s, "w": w, "pos": r["pos"], "team": r["team"], "y": r["actual"], "proj": r["proj"],
+            out.append({"s": s, "w": w, "pos": r["pos"], "team": r["team"], "y": r["actual"], "proj": r["proj"], "pp": r["p_play"],
                         "st": (s, w, r["sleeper_id"]) in starters,
                         "p10": [x["p10"] for x in rg], "p90": [x["p90"] for x in rg]})
         print(f"players {s} W{w}: {len(by[(s, w)])} rows ({time.time() - t0:.0f}s)", flush=True)
@@ -228,7 +228,7 @@ def stage_configs(stage: str) -> dict:
         return {"control": control, "candidate": {"spread": sp, "corr": c, "dnp": f},
                 "spread_only": {"spread": sp, "corr": t["corr"], "dnp": t["dnp"]},
                 "dnp_only": {"spread": t["spread"], "corr": t["corr"], "dnp": f},
-                "corr_only": {"spread": t["spread"], "corr": c, "dnp": t["dnp"]}}
+                "corr_centre_1.125": {"spread": sp, "corr": 1.125, "dnp": f}}
     raise SystemExit(stage)
 
 
