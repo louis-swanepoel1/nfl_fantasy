@@ -150,3 +150,10 @@ and `value` of his values entry):
 - Body parts: ankle (−18%, n 181) and the 13+ band (41.0%, n 139) are the cells to re-read when they reach 300 rows.
 - The 4-week check: the share of listed starters above the served number, and d's drift (it has fallen every season).
 - The ledger does not keep `plays_hurt` or `p_play_report` yet.
+
+## 8. Tests run
+- The 138 suites of `OFFLINE_TESTS` with numpy hidden: 3,542 tests, all pass (`tests.test_plays_hurt` among them).
+- Five deliberate breaks of `plays_hurt.py` (no pair requirement, the hurt family served, no point-in-time refusal,
+  the discount applied twice, no clip) each fail `tests/test_plays_hurt.py`.
+- The browser job (`tests.test_page`) was not run to the end here (it timed out); two of its waiver-row tests failed
+  in this worktree before it did. No page file or fixture is in this change; not checked against the parent commit.

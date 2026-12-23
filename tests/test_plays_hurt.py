@@ -36,7 +36,7 @@ def values():
     return {"wr_q": entry(), "wr_ok": entry(status=None, practice="Full Participation in Practice", p=0.92),
             "rb_d": entry(status="Doubtful", practice="Did Not Participate In Practice", p=0.05),
             "te_full": entry(practice="Full Participation in Practice"), "qb": entry(),
-            "hurt": entry(status="Out", p=0.46, p_basis="hurt"), "ir": entry(status="IR (off report)", p=0.3),
+            "hurt": entry(status="Doubtful", p=0.46, p_basis="hurt"), "ir": entry(status="IR (off report)", p=0.3),
             "none": entry(practice=None), "out": entry(status="Out", p=0.0), "sure": entry(p=1.0)}
 
 
