@@ -69,7 +69,11 @@ def register():
                      "full-season share if he plays the rest; the same as b at the season's end and in the fit (2020: / 16). Penalty grid as b. "
                      "Not the first registration, so not the primary: it replaces b only if it beats it paired (pooled MAE z >= 1) and "
                      "the decision-week cells no longer differ by 2 SE."),
-                    ("bm_joint", "b_missed's penalty grid x the floor grid, jointly (as bc_joint).")):
+                    ("bm_joint", "b_missed's penalty grid x the floor grid, jointly (as bc_joint)."),
+                    ("b_split", "REGISTERED AFTER THE SECOND SCORES: b_missed did not remove the decision-week difference, so the cell rule's "
+                     "own test: b_team_share with one penalty for the early weeks (decisions before Weeks 5 and 8) and one for the rest "
+                     "(Weeks 11, 14, the season's end), each picked walk-forward. Kept only if it beats the single penalty paired "
+                     "(pooled MAE z >= 1); else one value.")):
         if ("carry_games", v) not in r._reg:
             r.register("carry_games", v, spec=common + spec, primary=False)
     if ("carry_games_kproj", "rest_b_after") not in r._reg:
@@ -379,11 +383,29 @@ def score(kscratch: Path, scratch: Path):
 
     # paired, held out, family against family
     out["paired"] = {}
-    for x, y_ in (("b_team_share", "b_raw_count"), ("bc_joint", "b_team_share"), ("d_shared", "b_team_share"), ("bx_product", "b_team_share"), ("c_floor", "b_team_share"), ("b_missed", "b_team_share"), ("b_missed", "b_raw_count")):
+    for x, y_ in (("b_team_share", "b_raw_count"), ("bc_joint", "b_team_share"), ("d_shared", "b_team_share"), ("bx_product", "b_team_share"), ("c_floor", "b_team_share"), ("b_missed", "b_team_share"), ("b_missed", "b_raw_count"), ("c_floor_share", "b_team_share")):
         out["paired"][f"{x}_vs_{y_}"] = {f"{ob}{'_kproj' if on else ''}": {"pooled": stat(wf(NP[x], Ls[(ob, on)]), wf(NP[y_], Ls[(ob, on)]), ho),
                                                                           "origin_2025": stat(wf(NP[x], Ls[(ob, on)]), wf(NP[y_], Ls[(ob, on)]), A["s"] == 2025),
                                                                           "targeted": stat(wf(NP[x], Ls[(ob, on)]), wf(NP[y_], Ls[(ob, on)]), ho & targ)}
                                          for ob in ("mae", "brier") for on in (False, True)}
+
+    # the decision-week split of b's penalty (the cell rule's test)
+    ksb = [ci[c] for c in fam["b_team_share"]]
+    early = np.isin(A["W"], [5, 8])
+    split = {part: {s: readings(ksb, pm & np.isin(A["s"], t_))["kb"] for s, t_ in ((2023, [2022]), (2024, [2022, 2023]), (2025, [2022, 2023, 2024]), (2026, ORIGINS))}
+             for part, pm in (("early", early), ("late", ~early))}
+    out["b_split"] = {"picks": {part: {str(s): desc(k)["lam"] for s, k in d.items()} for part, d in split.items()}, "vs_today": {}, "vs_single": {}}
+    for ob in ("mae", "brier"):
+        for on in (False, True):
+            w_ = Ls[(ob, on)][0].copy()
+            for part, pm in (("early", early), ("late", ~early)):
+                for s in (2023, 2024, 2025):
+                    m_ = pm & (A["s"] == s)
+                    w_[m_] = Ls[(ob, on)][split[part][s]][m_]
+            single = wf(NP["b_team_share"], Ls[(ob, on)])
+            key = f"{ob}{'_kproj' if on else ''}"
+            out["b_split"]["vs_today"][key] = {"pooled": stat(w_, Ls[(ob, on)][0], ho), "origin_2025": stat(w_, Ls[(ob, on)][0], A["s"] == 2025), "targeted": stat(w_, Ls[(ob, on)][0], ho & targ)}
+            out["b_split"]["vs_single"][key] = {"pooled": stat(w_, single, ho), "origin_2025": stat(w_, single, A["s"] == 2025), "early": stat(w_, single, ho & early)}
 
     # (d) the games coefficient by position against the shared one: bootstrap of the pairs, unpenalised and at the derived penalty
     lam_star = desc(NP["b_team_share"][2026])["lam"]
@@ -433,6 +455,7 @@ def score(kscratch: Path, scratch: Path):
         reg.record("carry_games", name, {"pooled_optimum": f["pooled_optimum"], "boot": f["boot"], "plateau_centre": f["plateau_centre"], "nested_picks": f["nested_picks"],
                                          "held_out": {k: {c: v[c] for c in ("pooled", "origin_2025", "targeted")} for k, v in f["held_out"].items()},
                                          "best_two": {k: {"all": {c: v["all_weeks"][c] for c in ("net", "se", "z")}, "o2025": v["all_weeks"]["origin_2025"]} for k, v in f["best_two"].items()}})
+    reg.record("carry_games", "b_split", out["b_split"])
     reg.record("carry_games_kproj", "rest_b_after", out["rest_b"])
     print("done")
 
