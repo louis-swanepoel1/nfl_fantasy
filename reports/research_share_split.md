@@ -12,7 +12,7 @@ Code: `scripts/dev/recency/split_grid.py` (offline, numpy; with `dump_roles.py`,
 | TE targets | 75 / 25 | Level: within +0.01% / -0.04%. Nested pick -0.04% (z -1.5) | Nested pick 60/40: +0.26% (z 2.6), 2026 +0.66%; games 1-3 again | **Confirmed on points.** Same 60/40, wired OFF |
 | RB targets and carries | last 4 alone | Level: every cell -0.02% to +0.00%; the nested pick is today's value in every season | Targets want the season in (60/40: +1.38%, z 3.5; but games 1-3 -3.1%); carries a little (25/75 season/recent: +0.62%, z 3.1) | **Confirmed on points.** Not in the switch (see section 5) |
 
-In plain words: **the 75/25 split is now derived, not chosen, for what we are graded on.** No recent weight from 0 to 1 and no window of 3, 4 or 6 games moves the Base model's points error by more than 0.04%, at any position, and pick-right in a week's top 24 RB / 36 WR / 12 TE moves by 0.2 points of a per cent at most (inside its noise). The model's other inputs carry the same information, as Stage 11 found for the Base priors.
+In plain words: **the 75/25 split is now derived, not chosen, for what we are graded on.** No recent weight from 0 to 1 and no window of 3, 4 or 6 games moves the Base model's points error by more than 0.04%, at any position, and pick-right in a week's top 24 RB / 36 WR / 12 TE moves by 0.3 points of a per cent at most (inside its noise). The model's other inputs carry the same information, as Stage 11 found for the Base priors.
 
 For the share itself (the expected targets rule 1 names, which the cards and the wrap show), the data picks **60% season / 40% recent** at WR and TE, a gain of about 0.2% of the share error. That gain is an early-season effect: in a player's first three games "the season" is one to three games and more weight on the window (which still holds last season's games) is better; from his fourth game on 75/25 is as good or better (WR games 8+: -0.55%; TE games 8+: -0.91%, z -2.4). So 75/25 is the right split for most of the season and slightly too season-heavy in September.
 
@@ -26,7 +26,7 @@ One place computes it: `model.role` (`scripts/model.py`), constants `SEASON_SHAR
 |---|---|---|
 | `model.Ctx.skill_week` | expected targets = share x projected team targets x matchup; `exp_pts` (the volume model's points) | Only through `vol` below |
 | `matrix.py` rows | `vol`, `share`, `exp_targets`; the vacated-volume boost (`vacated`), `cov_edge`, `qb_quality.factors` (challenger group), the display-only `vac_out` | `vol` and `vacated` are Base inputs (`own_model._SKILL_BASE`) at RB, WR, TE |
-| Base model (`own_model.py`) | `vol`, `vacated` among about 60 inputs; its own shares (`om_shr`, `om_tsh`, `om_xtgt`: season games with `USAGE_HL`, `PART_POS`) do **not** use the split | Fallback and a Blend member (TE, RB; WR's rank member reads Base inputs) |
+| Base model (`own_model.py`) | `vol`, `vacated` among its inputs; its own shares (`om_shr`, `om_tsh`, `om_xtgt`: season games with `USAGE_HL`, `PART_POS`) do **not** use the split | Fallback, and a Blend member |
 | Blend stores (`features_store.py`) | `vol` and the matrix columns, about 1,740 columns; the Blend reads every stat at seven windows and fits its own split | Yes, faintly: served RB, WR, TE |
 | `returns.py` (teammate back: the role's share), `waivers.py:363` (a quick role value for replacement checks) | `share`, `carry_share` | Small: return-curve role splits, pool cuts |
 | Page: Start/Sit and Team usage shares, wrap review (expected v actual targets), trades and waivers rows (`weighted_share`, `share_l4`) | the share and expected targets | Display |
@@ -239,9 +239,9 @@ pick-right, top 12 TE a week (pairs 6006, close 4147): served 58.98% / close 55.
 | 1 | +0.03 / -0.02 | +0.03 / +0.08 | -0.02 / +0.06 |
 
 Reading:
-- **Level everywhere.** The largest move in 66 cells is 0.04% of the error. No nested pick passes the 2-SE or small-win path (WR z 1.6, TE z -1.5, RB the served value itself).
+- **Level everywhere.** The largest move in 63 cells is 0.04% of the error. No nested pick passes the 2-SE or small-win path (WR z 1.6, TE z -1.5, RB the served value itself).
 - **WR leans the other way from the share result:** on points the pick is all recent (+0.03%, z 2.1 as a fixed cell, a diagnostic; nested +0.02%, z 1.6), again all in games 1-3 (+0.09%, z 3.2). The share grid says 60/40 predicts the share best; the points grid says it does not matter. The 60/40 cell on points: WR +0.00% (z 0.8), TE -0.00% (z -0.3), 2026 z +1.6 / -0.6: "sound and not harmful" level, no gain.
-- **Pick-right:** nothing beyond noise (a 0.1 point move on 25,000 to 57,000 pairs is under 1 SE; TE's 6,006 pairs move up to 0.2).
+- **Pick-right:** nothing beyond noise (RB close calls move up to +0.27 points on 13,075 pairs, WR +0.18, TE ±0.2 on 6,006 pairs: each under 1 SE).
 - **Since the 14 Dec study:** triggered recency, the share-denominator fix (`PART_POS`) and the red-zone zero-fill have landed; the result is the same on today's Base. Triggered recency does the "recent counts more after a change" job at serve time, on expected points, and is not touched by this split.
 
 ## 5. The switch, and what adopting needs

@@ -251,7 +251,7 @@ its earlier seasons chose).
 `reports/research_share_split.md` (owner, 22 Dec 2026: "Re-derive it"). Registered grid: recent weight 0, 0.1, 0.25, 0.4,
 0.5, 0.6, 0.75, 1 × window 3, 4, 6; primary the walk-forward pick of the weight at the 4-game window.
 - **Points (Base, rolling origin 2021–26): level, 75/25 stands.** Largest move in 66 cells 0.04%; nested pick WR +0.02%
-  (z 1.6), TE −0.04% (z −1.5), RB the served value. Pick-right in the top 24/36/12 moves 0.2 points at most.
+  (z 1.6), TE −0.04% (z −1.5), RB the served value. Pick-right in the top 24/36/12 moves 0.3 points at most.
 - **Next game's share: 60/40 at WR and TE** (+0.21%, z 2.3; +0.26%, z 2.6; 2026 +0.43% / +0.66%), all in a player's
   first three games; from game 4 75/25 is as good or better. A 6-game window gains the same way and loses from game 8.
 - **RB** (window alone): targets want the season in (+1.4%, games 1–3 −3.1%), carries a little; not in the switch.
