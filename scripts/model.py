@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote_plus
 
+import derived_r6
 import gameclock as GC
 import lineup as LU
 import own_model as OM
@@ -2008,8 +2009,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     # Rule 5: late swaps are planned within the locks above; adopted ones shape the lineup.
     # With Sleeper's auto-subs (league settings "max_subs") a starter in doubt gets one instead, and
     # his slot is valued with the sub behind him (_plan_week, slot_value).
+    reshapes = []      # the switches the planner weighed (derivation logging; board "derive_log", ledger only)
     swaps, lineup = _plan_week(players, slots, inp.starters, first_lock, inp.league.get("settings"),
-                               fixed=fixed, exclude=exclude, now=now_)
+                               fixed=fixed, exclude=exclude, now=now_, log=reshapes)
     attach_slot_values(players, swaps, now_)
     # The same planner, for views that ask what this week is worth after a move (waivers, rule 8).
     inp.week_plan = week_planner(slots, inp.starters, first_lock, inp.league.get("settings"),
@@ -2112,6 +2114,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         "players": players,
         "lineup": [{"slot": sl, "player_id": pid} for sl, pid in lineup],
         "late_swap": swaps,
+        # Derivation logging (reports/redo_r6_sweep.md section 9): the wide ledger reads it from the full board;
+        # display.public_board strips it, so no published board carries it.
+        "derive_log": {"reshapes": reshapes, "bar": slot_switch_min()},
         "byes": byes,
         "waivers": wv,
         "qb_changes": qb_changes,
@@ -3191,6 +3196,12 @@ def _plan_late(players, slots, lineup, starters, first_lock, settings,
 SLOT_SWITCH_MIN = 0.5   # a lineup reshaped around a possible auto-sub must gain this much over the plain one
 
 
+def slot_switch_min() -> float:
+    """SLOT_SWITCH_MIN, or the derived bar when derived_r6 switches it on (0 reads as any real gain: 1e-6, so a
+    level reshape never churns the lineup)."""
+    return max(1e-6, float(derived_r6.value("SLOT_SWITCH_MIN", SLOT_SWITCH_MIN)))
+
+
 def _chance(p: dict) -> float:
     """His chance of playing: the model's, else what his value says (value / value if he plays)."""
     pp = p.get("p_play")
@@ -3264,7 +3275,10 @@ def _valued(p: dict) -> bool:
     return p["pos"] in SKILL or (p["pos"] == "QB" and bool(p.get("matrix")))
 
 
-def _plan_week(players, slots, starters, first_lock, settings, fixed=None, exclude=frozenset(), now=None):
+RESHAPE_LOG_ROWS = 8     # derivation logging: the switches kept per round of _plan_week (largest gain first)
+
+
+def _plan_week(players, slots, starters, first_lock, settings, fixed=None, exclude=frozenset(), now=None, log=None):
     """The lineup and the rule-5 plan, with each slot valued as Sleeper will score it.
 
     Pass 1 is the plain lineup (each player's own number) and its plan. Without auto-subs that is
@@ -3285,7 +3299,11 @@ def _plan_week(players, slots, starters, first_lock, settings, fixed=None, exclu
     Who may change sides: anyone the lineup ranks on points (not a QB our model can't value:
     _keep_qbs decides him) whose game is still to come; _fill holds the locks (fixed, exclude).
     A switch is only tried when the new lineup has a starter in doubt to cover; without one every
-    slot is its own number and the plain lineup is already best."""
+    slot is its own number and the plain lineup is already best.
+    log (a list, the board's own call only): each round's switches considered, for the derivation logging
+    (ledger_wide "derive", reports/redo_r6_sweep.md section 9): [ids in, ids out, slot-worth gain, kept 0/1], the
+    RESHAPE_LOG_ROWS largest gains a round and always the kept one (the current starters re-planned as they stand
+    read [], []). Reading it changes nothing."""
     fixed = dict(fixed or {})
     plain = _fill(players, slots, set(starters), fixed=fixed, exclude=exclude)
     swaps, lineup = _plan_late(players, slots, list(plain), starters, first_lock, settings, fixed=fixed,
@@ -3316,10 +3334,17 @@ def _plan_week(players, slots, starters, first_lock, settings, fixed=None, exclu
         keeps += [(set(ids) - {y}) | {x["id"]} for x in players if x["id"] in free and x["id"] not in ids
                   for y in ids if y in free]
         best = None
+        seen = []
         for keep in keeps:
             got = tried(keep) if doubt & keep else None
-            if got and got[0] >= worth + SLOT_SWITCH_MIN and (best is None or got[0] > best[0][0]):
+            if got and log is not None:     # the re-planned current lineup too ([], []): it can be the kept one
+                seen.append((sorted(keep - set(ids)), sorted(set(ids) - keep), round(got[0] - worth, 2), keep))
+            if got and got[0] >= worth + slot_switch_min() and (best is None or got[0] > best[0][0]):
                 best = (got, keep)
+        if log is not None and seen:
+            seen.sort(key=lambda x: (-x[2], x[0], x[1]))
+            rows = [[i, o, g, int(best is not None and k == best[1])] for i, o, g, k in seen]
+            log.append(rows[:RESHAPE_LOG_ROWS] + [x for x in rows[RESHAPE_LOG_ROWS:] if x[3]])
         if best is None:
             break
         (worth, swaps, lineup), planned = best

@@ -17,6 +17,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import bid_value
+import derived_r6
 import gameclock
 import lineup as LU
 import status as AV
@@ -1507,14 +1508,42 @@ def block_claims(ctx: Ctx, blk, rows: list[dict], plan: dict, drops_any: list[di
     return out
 
 
-def weekly_floors(weeklies: list[dict], weeks) -> dict[int, float]:
+FLOOR_LOG_TOP = 5     # derivation logging: the best free agents kept per position beside the floor
+
+
+def floor_table(targets, floors: dict, wk: int) -> dict:
+    """The drop floor's log (waivers "derive_floor", the wide ledger's "floor"; reports/redo_r6_sweep.md section 9):
+    per position the rank in use (k), this and next week's floor (fl: [[week, floor]]) and the FLOOR_LOG_TOP best free agents by next
+    week's value, [id, this week, next week], so the best one still free a week on can be checked against it.
+    targets: build()'s tuples (id, Sleeper row, profile, ros, ..., rostered at [6])."""
+    out = {}
+    for pos in TARGET_POS:
+        pool = sorted(((wk_get(t[3].get("weekly") or {}, wk + 1) or 0.0, str(t[0]), wk_get(t[3].get("weekly") or {}, wk))
+                       for t in targets if t[2]["pos"] == pos and not t[6]), key=lambda x: (-x[0], x[1]))
+        if not pool and not floors.get(pos):
+            continue
+        out[pos] = {"k": repl_rank(pos), "fl": [[w, round(v, 2)] for w, v in wk_items(floors.get(pos)) if w <= wk + 1],
+                    "top": [[pid, None if a is None else round(a, 2), round(b, 2)] for b, pid, a in pool[:FLOOR_LOG_TOP]]}
+    for pos in ("K", "DEF"):        # their floors only (their free agents are kdef_pool's, not targets)
+        if floors.get(pos):
+            out[pos] = {"k": repl_rank(pos), "fl": [[w, round(v, 2)] for w, v in wk_items(floors[pos]) if w <= wk + 1]}
+    return out
+
+
+def repl_rank(pos: str | None = None) -> int:
+    """REPL_RANK, or the rank derived for `pos` when derived_r6 switches it on (K and DEF under their own name)."""
+    return max(1, int(derived_r6.value("REPL_RANK_KDEF" if pos in ("K", "DEF") else "REPL_RANK", REPL_RANK, pos)))
+
+
+def weekly_floors(weeklies: list[dict], weeks, pos: str | None = None) -> dict[int, float]:
     """{week: the REPL_RANK-th best value that week} over free agents' weekly values (fewer than
-    REPL_RANK playing that week: the last one): DropCost's floor at one position."""
+    REPL_RANK playing that week: the last one): DropCost's floor at one position (`pos`: repl_rank)."""
+    k = repl_rank(pos)
     out = {}
     for w in weeks:
         vals = sorted((v for x in weeklies if (v := wk_get(x, w)) is not None), reverse=True)
         if vals:
-            out[w] = vals[min(REPL_RANK, len(vals)) - 1]
+            out[w] = vals[min(k, len(vals)) - 1]
     return out
 
 
@@ -3085,7 +3114,7 @@ def stash_sits(ctx: Ctx, inp, players: list[dict], shares: dict, values: dict, r
     run_sits): matrix.live with the lead forced Out, one lead a team a round, at most good_stash.MAX_SITS_LEADS
     leads. A side path: it reads values and moves nobody's (rows, lineup, odds and waivers never see it). Once a
     build on the shared Ctx (every board reads the same pairs). No matrix (a replay without one), or a failure:
-    {} and the 0.7 fallback stands, with a warning."""
+    {} and the INHERIT fallback stands (good_stash.inherit_words), with a warning."""
     import time
 
     import good_stash
@@ -3106,7 +3135,7 @@ def stash_sits(ctx: Ctx, inp, players: list[dict], shares: dict, values: dict, r
 
     def go():
         # A team-news build (FAST_BUILD=1) reuses the last full build's pass for this week (about 46 s saved);
-        # none saved: {} and the 0.7 fallback stands.
+        # none saved: {} and the INHERIT fallback stands.
         if os.environ.get("FAST_BUILD") == "1":
             return read_stash_sits(path)
         t0 = time.monotonic()
@@ -3117,7 +3146,8 @@ def stash_sits(ctx: Ctx, inp, players: list[dict], shares: dict, values: dict, r
             write_stash_sits(path, out)
             return out
         except Exception as e:  # noqa: BLE001
-            inp.warnings.append(f"Good stashes: 'if he sits' read 0.7 of the lead ({type(e).__name__}: {e})")
+            inp.warnings.append(f"Good stashes: 'if he sits' read {good_stash.inherit_words()} of the lead "
+                                f"({type(e).__name__}: {e})")
             return {}
         finally:
             STASH_SITS_TIMES.append(round(time.monotonic() - t0, 2))
@@ -3443,7 +3473,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         # if he plays, as every week the simulation is fed (sim_weeks); someone is always on waivers
         vals = sorted((t[3].get("value_if_plays", t[3]["value"]) for t in targets if t[2]["pos"] == pos and not t[6]), reverse=True)
         if vals:
-            repl_levels[pos] = vals[min(REPL_RANK, len(vals)) - 1]
+            repl_levels[pos] = vals[min(repl_rank(pos), len(vals)) - 1]
     # The QB level goes only to the simulation of a row with a QB add or a QB drop (as K/DEF rows get
     # theirs: repl_pos), so the other rows' importance and board.waivers.bid_value read what they did.
     repl_qb = dict(repl_levels)
@@ -3597,10 +3627,14 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # spare K who covers a bye no better than a free-agent K is a bench drop too. Drops are ranked
     # on DropCost from here on, and drop_all (the plan's list) in the same order.
     fweeks = range(wk, LAST_REG_WEEK + 1)
-    floors = {pos: weekly_floors([t[3].get("weekly") or {} for t in targets if t[2]["pos"] == pos and not t[6]], fweeks)
+    floors = {pos: weekly_floors([t[3].get("weekly") or {} for t in targets if t[2]["pos"] == pos and not t[6]], fweeks, pos)
               for pos in TARGET_POS}
     for pos in ("K", "DEF"):
-        floors[pos] = weekly_floors([c["_ros_weekly"] for c in kdef_pool(pos)[4]], fweeks)
+        floors[pos] = weekly_floors([c["_ros_weekly"] for c in kdef_pool(pos)[4]], fweeks, pos)
+    try:     # derivation logging (ledger only): this and next week's floor, and the best free agents
+        floor_log = floor_table(targets, floors, wk)
+    except Exception:  # noqa: BLE001  (logging never costs the board)
+        floor_log = {}
     # This week counts for a pickup who plays this week (DropCost now=True): lineup_entry's week
     # (our mean x his chance of playing, 0 on a bye or ruled out), never a player already kicked off.
     this_vals = {p["id"]: lineup_entry(p, wk, {})["weekly"].get(wk) for p in wplayers}
@@ -3922,7 +3956,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         # Importance: a stream is a one-week starter by definition (this week only, a
         # bench spot dropped); a switch replaces mine for the rest of the season.
         rv = sorted((c["_ros_if"] for c in cands if c.get("_ros_if")), reverse=True)
-        repl_pos = {**repl_levels, **({pos: rv[min(REPL_RANK, len(rv)) - 1]} if rv else {})}
+        repl_pos = {**repl_levels, **({pos: rv[min(repl_rank(pos), len(rv)) - 1]} if rv else {})}
         for lst, key, weeks, drop_id in ((stream, "importance_stream", [wk], None),
                                          (pivot, "importance_pivot", None, mine_p and mine_p["id"])):
             for c in lst:
@@ -4077,6 +4111,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # playoff weeks 1.5x, plus keeper value. A player on bye this week who starts after it is no
     # cheaper for the bye (owner, 4 Dec 2026: Warren). The page shows the same number a week.
     out["drop_candidates"] = drop_candidates_by_cost(drop_all, wk, weights=wts, playoff=goal_weeks)
+    if floor_log:
+        out["derive_floor"] = floor_log       # ledger only (display.STRIP_ANY)
     try:   # display (and one suggestion at most): never costs the plan
         out["keeper_stash"] = keeper_stash(
             ctx, inp, kc, out["drop_candidates"], dcost,
