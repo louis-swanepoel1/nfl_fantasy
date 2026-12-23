@@ -1250,7 +1250,7 @@ def use_published(p: dict, entry: dict | None) -> bool:
         p["pregame"]["range"] = p["range"] = e["range"]
     pp = e.get("p_play")
     p["flags"] = [f for f in p.get("flags") or [] if f.get("code") != "p_play"]
-    if pp is not None and 0 < pp < AV.IN_DOUBT_P:
+    if pp is not None and 0 < pp < AV.in_doubt_p():
         p["flags"].append({"code": "p_play", "level": "medium",
                            "text": f"{to_play(pp)}, as published before kickoff: "
                                    f"{healthy_words(e.get('healthy_pts'))}"})
@@ -1836,7 +1836,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["sleeper_pts"] = None if m.get("sleeper") is None else round(m["sleeper"], 1)
         p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)
-        if 0 < m["p_play"] < AV.IN_DOUBT_P:
+        if 0 < m["p_play"] < AV.in_doubt_p():
             # QBs: the chance he takes a snap from starter certainty (scripts/qb_avail.py), so a
             # healthy backup reads low too; others: status x final practice.
             # A chance from the hurt family says so: his status is left over from the game.

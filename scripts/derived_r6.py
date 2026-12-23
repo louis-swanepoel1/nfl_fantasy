@@ -11,6 +11,15 @@ the owner's word. Standard library.
                      Derived 112: a dropped player was added by a given other team 3-8% of the time at any gain.
     SLOT_SWITCH_MIN  model: the lineup-reshape bar (today 0.5). Derived 0: any projected edge is worth taking.
     INHERIT          good_stash: the fallback share of the lead's healthy number (today 0.7), by position.
+
+Availability cuts (reports/availability_cuts.md; on the served chance of playing, which reads low for players who
+matter: an unlisted player with a full final practice is served 92% and plays 98-99.6%):
+    IN_DOUBT_P       status: an unlisted player under it is in doubt (today 0.95). Derived 0.45: between 45% and
+                     95% an unlisted player sits less often than a player with no line at all.
+    SLIGHT_MISS      status: an unlisted in-doubt starter under this served miss chance keeps only the star (today
+                     0.10). Derived 0.55: under it he sits less often than the mildest listed starter.
+    SUB_SOUND_P      status (and waivers.PLAYS_P): "our model says he plays" (today 0.5). Derived 0.60, the plateau
+                     centre; the same rule as 0.5 on all but one row of six seasons (nobody is served 45-62%).
 """
 from __future__ import annotations
 
@@ -20,8 +29,12 @@ VALUES = {
     "FULL_GAIN": 112.0,
     "SLOT_SWITCH_MIN": 0.0,
     "INHERIT": {"RB": 0.99, "WR": 0.64, "TE": 0.33},
+    "IN_DOUBT_P": 0.45,
+    "SLIGHT_MISS": 0.55,
+    "SUB_SOUND_P": 0.60,
 }
-# Derived and equal to today's value (no entry needed): gameclock.GAME_LENGTH 4 h; stakes' no-history claim risk 0.25.
+# Derived and equal to today's value (no entry needed): gameclock.GAME_LENGTH 4 h; stakes' no-history claim risk 0.25;
+# coming.P_BACK_AVAILABLE 0.5 (the return curve is calibrated; pick-right peaks at 0.5, interval 0.45 to 0.55).
 ON: frozenset | bool = frozenset()
 
 

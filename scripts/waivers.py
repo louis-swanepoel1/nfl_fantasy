@@ -1063,6 +1063,12 @@ REPL_RANK = 4            # the 4th-best free agent at a position: still there ne
 PLAYS_P = AV.SUB_SOUND_P  # our model says he plays at this chance or more: the line's "best add" bar, DropCost's later weeks
 
 
+def plays_p() -> float:
+    """PLAYS_P, or the derived cut when derived_r6 switches SUB_SOUND_P on (one cut for the sub, the line and the
+    drop cost: reports/availability_cuts.md found no cell that wants its own)."""
+    return PLAYS_P if PLAYS_P != AV.SUB_SOUND_P else AV.sub_sound_p()
+
+
 def team_byes(ctx: Ctx, wk: int) -> dict[str, set[int]]:
     teams = {t for (t, w) in ctx.cur.games}
     return {t: {w for w in range(wk, LAST_REG_WEEK + 1) if (t, w) not in ctx.cur.games} for t in teams}
@@ -1277,7 +1283,7 @@ def later_if_plays(v: float, pb: float) -> float:
     """A later week the absence rule priced at v = his number x pb (the chance he is back by then), as
     DropCost's lineup reads it (owner, 11 Dec 2026: "Our model should be able to judge whether or not
     a player will play"; review S2): his if-plays number at PLAYS_P or more, else a hole (0)."""
-    return v / pb if pb >= PLAYS_P else 0.0
+    return v / pb if pb >= plays_p() else 0.0
 
 
 def playoff_goal_weeks(p_po) -> bool:
@@ -1769,7 +1775,7 @@ def questionable_add(doubts: list[dict], free_agents: list[dict], now=None, tm: 
         def nm(n):
             return " ".join(nm0(n).replace(".", " ").split())
     for d in _doubt_order(doubts, nm):
-        if d.get("p_play") is None or d["p_play"] >= PLAYS_P:
+        if d.get("p_play") is None or d["p_play"] >= plays_p():
             break
         fits = [f for f in free_agents if f["pos"] in d["fits"] and f.get("kickoff") is not None
                 and (f.get("exp_pts") or 0.0) > (d.get("cover") or 0.0)

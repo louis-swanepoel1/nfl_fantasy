@@ -47,7 +47,8 @@ class Derived(unittest.TestCase):
     def test_the_values_are_the_reports(self):
         self.assertEqual(R6.VALUES, {"REPL_RANK": {"RB": 1, "WR": 1, "TE": 1}, "REPL_RANK_KDEF": {"K": 1, "DEF": 1},
                                      "FULL_GAIN": 112.0, "SLOT_SWITCH_MIN": 0.0,
-                                     "INHERIT": {"RB": 0.99, "WR": 0.64, "TE": 0.33}})
+                                     "INHERIT": {"RB": 0.99, "WR": 0.64, "TE": 0.33},
+                                     "IN_DOUBT_P": 0.45, "SLIGHT_MISS": 0.55, "SUB_SOUND_P": 0.60})
 
     def test_repl_rank_by_position(self):
         with on("REPL_RANK"):
