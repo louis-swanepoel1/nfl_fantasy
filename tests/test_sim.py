@@ -392,7 +392,8 @@ class ContinuousAtKickoff(unittest.TestCase):
         pre = sim._sim_input(p, self.P, f)["pp"]
         locked = sim._sim_input(dict(p, actual=0.0, left=0.5), self.P, f)["pp"]
         self.assertAlmostEqual(pre, locked, places=9)
-        self.assertGreater(locked, 0.9)
+        self.assertAlmostEqual(locked, 1.0 - (1.0 - 0.45) * f, places=9)   # the live factor, whatever its value
+        self.assertGreater(locked, 0.45)
         self.assertEqual(sim._sim_input(dict(p, actual=2.0, left=0.5), self.P, f)["pp"], 1.0)
 
 

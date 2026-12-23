@@ -58,6 +58,38 @@ FORM_GAMES = 3        # "form": his last 3 games with 10+ dropbacks ...
 FORM_BASE = 10        # ... against the 10 before them (his own baseline)
 FORM_SHRINK_DB = 100  # recent efficiency shrunk toward his baseline by ~3 games' worth of dropbacks
 FORM_SHRINK_GAMES = 3  # recent points per start shrunk toward his baseline by 3 starts
+# Derived priors (owner, 22-23 Dec 2026: "It must be derived from data"; reports/derive_qb_priors.md): ON.
+# Each value read on every started game 2021-26 against what the QB then did (his passing points and EPA per
+# dropback against the league's; his fantasy points that start), 2026 held out, by cell. The prior is not one
+# number: a QB with under NEW_QB_STARTS earlier starts (10+ dropbacks) plays below the league, a veteran who keeps
+# his job above it, so PRIOR and EPA_PRIOR each have a value per group. Off, every reader returns the constants
+# above, value for value. None of these is a model input: they shape players[].qb (the ledger board's quality,
+# stripped from the page by display.STRIP_QB), quality_delta and qb_form. The owner switches it on.
+DERIVED = True      # owner, 23 Dec 2026 (option card: "Test the rating as an input"): the split rating is the one tested and shown
+NEW_QB_STARTS = 8     # the brief's cell; cuts of 4 to 24 starts score within noise of each other
+DERIVED_VALUES: dict = {
+    "SHRINK_DB": 250,                             # dropbacks of prior behind the quality ratio (today 150)
+    "SHRINK_DB_EPA": 200,                         # ... behind EPA per dropback (today the same 150)
+    "PRIOR": {"new": 0.70, "vet": 1.05},          # x league passing points per dropback (today 0.85 for all)
+    "EPA_PRIOR": {"new": -0.12, "vet": 0.0},      # EPA per dropback against the league (today -0.08 for all)
+    "FORM_GAMES": 6,                              # games that count as "recent" (today 3)
+    "FORM_SHRINK_DB": 300,                        # dropbacks of his baseline in the recent rate (today 100)
+    "FORM_SHRINK_GAMES": 5,                       # starts of his baseline in recent points per start (today 3)
+}
+
+
+def prior(name: str, new: bool | None = None, on: bool | None = None):
+    """The prior `name`: its derived value when the switch is on (PRIOR and EPA_PRIOR by `new`: under
+    NEW_QB_STARTS earlier starts), else today's constant (SHRINK_DB_EPA: SHRINK_DB)."""
+    if DERIVED if on is None else on:
+        v = DERIVED_VALUES.get(name)
+        if isinstance(v, dict):
+            v = v.get("new" if new else "vet")
+        if v is not None:
+            return v
+    return globals()["SHRINK_DB" if name == "SHRINK_DB_EPA" else name]
+
+
 # Alias for scripts/model.py (qb_out_starter, _qb_backup_row) until it asks AV.expected_out itself.
 SOFT_OUT = tuple(s for s in AV.STATUS if AV.expected_out(s))
 
@@ -198,6 +230,16 @@ class QBContext:
         return [x for x in self.qb_games.get(g or "", []) if (x[0] < s or x[0] == s and x[1] < w)
                 and x[3] >= MIN_DROPBACKS and x[0] >= s - 2][::-1]
 
+    def is_new(self, g: str | None, s: int, w: int) -> bool:
+        """Under NEW_QB_STARTS games with MIN_DROPBACKS+ dropbacks before (s, w), any season on record."""
+        n = 0
+        for x in self.qb_games.get(g or "", []):
+            if (x[0] < s or x[0] == s and x[1] < w) and x[3] >= MIN_DROPBACKS:
+                n += 1
+                if n >= NEW_QB_STARTS:
+                    return False
+        return True
+
     def form(self, g: str | None, s: int, w: int) -> dict:
         """Short-term form: his last 3 games against the 10 before them.
         qb_form      passing points per dropback, recent / baseline (1.0 = his normal), the recent
@@ -206,17 +248,19 @@ class QBContext:
                      shrunk by FORM_SHRINK_GAMES starts"""
         lp, _ = self.league_rate(s, w)
         games = self._own_games(g, s, w)
-        recent, base = games[:FORM_GAMES], games[FORM_GAMES:FORM_GAMES + FORM_BASE]
+        fg = prior("FORM_GAMES")
+        recent, base = games[:fg], games[fg:fg + FORM_BASE]
         if not recent or not lp:
             return {"qb_form": 1.0, "qb_form_pts": 1.0, "form_games": 0}
         bp = sum(x[5] for x in base); bd = sum(x[3] for x in base)
-        b = (bp + SHRINK_DB * PRIOR * lp) / (bd + SHRINK_DB)
+        k, k_form, k_games = prior("SHRINK_DB"), prior("FORM_SHRINK_DB"), prior("FORM_SHRINK_GAMES")
+        b = (bp + k * prior("PRIOR", self.is_new(g, s, w) if DERIVED else None) * lp) / (bd + k)
         rp = sum(x[5] for x in recent); rd = sum(x[3] for x in recent)
-        r = (rp + FORM_SHRINK_DB * b) / (rd + FORM_SHRINK_DB)
+        r = (rp + k_form * b) / (rd + k_form)
         fb = [x[6] for x in base]
         bf = sum(fb) / len(fb) if fb else None
         if bf and bf > 0:
-            rf = (sum(x[6] for x in recent) + FORM_SHRINK_GAMES * bf) / (len(recent) + FORM_SHRINK_GAMES)
+            rf = (sum(x[6] for x in recent) + k_games * bf) / (len(recent) + k_games)
             fpts = rf / bf
         else:
             fpts = 1.0
@@ -236,8 +280,10 @@ class QBContext:
         for gs, _, _, d, e, p, _ in games:
             k = 1.0 if gs == s else PREV_SEASON_WEIGHT
             pts += k * p; epa += k * e; db += k * d
-        ratio = (pts + SHRINK_DB * PRIOR * lp) / (db + SHRINK_DB) / lp if lp else 1.0
-        e_db = (epa + SHRINK_DB * (le + EPA_PRIOR)) / (db + SHRINK_DB) - le
+        new = self.is_new(g, s, w) if DERIVED else None
+        k, ke = prior("SHRINK_DB"), prior("SHRINK_DB_EPA")
+        ratio = (pts + k * prior("PRIOR", new) * lp) / (db + k) / lp if lp else 1.0
+        e_db = (epa + ke * (le + prior("EPA_PRIOR", new))) / (db + ke) - le
         return ratio, e_db, db
 
     # ---- expected starter -------------------------------------------------
