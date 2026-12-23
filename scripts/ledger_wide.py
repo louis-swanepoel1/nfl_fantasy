@@ -50,7 +50,7 @@ RANGE_KEYS = ("p10", "p25", "p50", "p75", "p90")
 FA_LISTS = ("targets", "second_look", "spikes", "returns_demoted")
 # Role and status inputs the matrix row carries (matrix.live): status, final practice, depth-chart rank, committee
 ROLE_KEYS = ("status", "practice", "depth_rank", "committee")
-# Derivation logging ("derive", above)
+# Derivation logging ("derive", above); STAKE_KEYS: the order of a stake-table week's list
 KDEF_BLOCKS = (("K", "kicker"), ("DEF", "defense"))
 P_START_LISTS = ("targets", "second_look")
 STAKE_KEYS = ("win", "median", "title", "playoff", "last", "utility")
@@ -88,8 +88,9 @@ def kdef_table(board: dict) -> dict:
 
 
 def p_start_table(board: dict) -> dict:
-    """{player id: {week: p_start}} for each waiver row (targets, second look, K/DEF cards) whose bid ladder
-    read a starts-soon chance (bid_value: importance.p_start); weeks at 0 left out."""
+    """{player id: [first week, p_start that week, the next week's, ...]} for each waiver row (targets, second look,
+    K/DEF cards) whose bid ladder read a starts-soon chance (bid_value: importance.p_start), from his first week
+    above 0 to his last (a week between missing from the table reads 0); a row at 0 every week is left out."""
     wv = (board or {}).get("waivers") or {}
     rows = [x for k in P_START_LISTS for x in wv.get(k) or []]
     rows += [c for _, key in KDEF_BLOCKS for k in ("stream", "pivot") for c in (wv.get(key) or {}).get(k) or []]
@@ -98,19 +99,23 @@ def p_start_table(board: dict) -> dict:
         ps = (x.get("importance") or {}).get("p_start") if isinstance(x, dict) else None
         if not isinstance(ps, dict) or x.get("player_id") is None:
             continue
-        t = {str(w): r(p) for w, p in sorted(ps.items(), key=lambda kv: int(kv[0])) if r(p)}
+        try:
+            t = {int(w): r(p) for w, p in ps.items() if r(p)}
+        except (TypeError, ValueError):
+            continue
         if t:
-            out.setdefault(str(x["player_id"]), t)
+            out.setdefault(str(x["player_id"]), [min(t)] + [t.get(w, 0.0) for w in range(min(t), max(t) + 1)])
     return out
 
 
 def stake_table(board: dict) -> dict:
-    """{"weeks": {week: stakes.week_values' entry}, "shares": {week: bracket share}} (shares only in playoff weeks,
-    from my week_goal: stakes.bracket_week_shares); {} without league odds."""
+    """{"weeks": {week: stakes.week_values' entry as a list in STAKE_KEYS order (None where the week has no such
+    key: a playoff week has no median)}, "shares": {week: bracket share}} (shares only when my team has a week_goal:
+    stakes.bracket_week_shares); {} without league odds."""
     if not (board or {}).get("league_odds"):
         return {}
     import stakes
-    out = {"weeks": {str(w): {k: r(v.get(k), STAKE_DP) for k in STAKE_KEYS if k in v}
+    out = {"weeks": {str(w): [r(v.get(k), STAKE_DP) for k in STAKE_KEYS]
                      for w, v in sorted(stakes.week_values(board).items())}}
     me = next((t for t in board["league_odds"].get("teams") or [] if t.get("me")), {}) or {}
     if me.get("week_goal"):
@@ -380,7 +385,8 @@ class Collector:
                "owner_roster_id": self.owner_rid, "rows": rows,
                "shown": {pid: w for pid, w in self.shown.items() if pid in self.rows}}
         if self.faab or self.derive_teams:
-            out["derive"] = {"faab": dict(sorted(self.faab.items())), "teams": dict(sorted(self.derive_teams.items()))}
+            out["derive"] = {"faab": dict(sorted(self.faab.items())), "stake_keys": list(STAKE_KEYS),
+                             "teams": dict(sorted(self.derive_teams.items()))}
         return out
 
     def write(self, path: Path) -> None:

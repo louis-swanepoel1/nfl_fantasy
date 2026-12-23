@@ -435,3 +435,149 @@ class BuildOrder(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---- Derivation logging (ledger_wide "derive", ledger "derive" and signals "lines";
+#      reports/derivation_protocol.md section 6) ----
+DERIVE_PER_BOARD_MAX = 6000      # bytes of one board's tables at the worst week count (Week 2: 16 weeks left)
+DERIVE_BUILD_MAX = 12 * DERIVE_PER_BOARD_MAX
+
+
+def kdef_row(pid, ros, my_ros, weeks=(15, 16, 17)):
+    return {"player_id": pid, "name": pid, "team": pid, "this_week": 7.123, "ros": ros, "my_ros": my_ros,
+            "ros_from_week": weeks[0], "playoff_avg": 6.456, "sleeper_pts": 99.9,
+            "importance": {"p_start": {w: 0.4 for w in weeks}, "value_dollars": 3.0}}
+
+
+def derive_board(rid=1, weeks=(15, 16, 17), n_rows=1):
+    wv = {"league": [{"roster_id": i, "team": f"T{i}", "faab_left": 250 - 10 * i, "me": i == rid} for i in range(1, 13)],
+          "targets": [{"player_id": f"f{i}", "importance": {"p_start": {w: (0.0 if w == weeks[0] else 0.6667)
+                                                                        for w in weeks}}} for i in range(1, n_rows + 1)],
+          "second_look": [{"player_id": "f9", "importance": {"p_start": {w: 0.25 for w in weeks}}}],
+          "kicker": {"mine": {"id": "k1", "name": "K One", "this_week": 8.04, "ros": 7.5, "playoff_avg": 7.9},
+                     "stream": [kdef_row("k9", 7.9, 7.5, weeks)], "pivot": [kdef_row("k8", 8.4, 7.5, weeks)]},
+          "defense": {"mine": None, "stream": [], "pivot": [kdef_row("KC", 9.1, 6.0, weeks)]}}
+    b = owner_board(waivers=wv)
+    b["team"] = {"roster_id": rid}
+    b["players"] = b["players"] + [{"id": "KC", "name": "KC", "pos": "DEF", "team": "KC", "kickoff_utc": THU,
+                                    "ros": {"value": 8.0, "weekly": {"16": 8.123, "15": 7.987, "17": 0}}}]
+    b["matchup"] = {"win_prob": 0.55, "my_mean": 110.0, "their_mean": 105.0, "my_sd": 20.0, "their_sd": 20.0}
+    b["league_odds"] = {"playoff_week_start": 15,
+                        "teams": [{"me": True, "roster_id": rid, "title_prob": 0.12,
+                                   "week_goal": {"15": {"title": 0.6, "last": 0.0}, "16": {"title": 0.3, "last": 0.1}}}],
+                        "swing": [], "playoff_swing": [{"week": 15, "p_play": 1.0, "win_prob": 0.55,
+                                                        "title_if_win": 0.2, "title_if_lose": 0.0,
+                                                        "last_if_win": 0.0, "last_if_lose": 0.0}]}
+    return b
+
+
+class Derive(unittest.TestCase):
+    def test_tables_on_the_wide_doc(self):
+        """Every team's FAAB left, the K/DEF rows' ros beside my_ros, p_start by week, the stake table."""
+        b = derive_board()
+        d = collect(board=b).doc()["derive"]
+        self.assertEqual(len(d["faab"]), 12)
+        self.assertEqual(d["faab"]["3"], 220)
+        t = d["teams"]["1"]
+        self.assertEqual(t["kdef"]["K"]["rows"]["k8"], [7.12, 8.4, 7.5, 15, 6.46])
+        self.assertEqual(t["kdef"]["K"]["mine"], ["k1", 8.04, 7.5, 7.9])
+        self.assertEqual(t["kdef"]["DEF"]["rows"]["KC"][1:3], [9.1, 6.0])
+        self.assertEqual(t["p_start"]["f1"], [16, 0.67, 0.67])          # from his first week above 0, 2 dp
+        self.assertEqual(t["p_start"]["k9"], [15, 0.4, 0.4, 0.4])
+        wk15 = dict(zip(d["stake_keys"], t["stakes"]["weeks"]["15"]))
+        self.assertIsNone(wk15["median"])                                    # a playoff week: no median game
+        self.assertGreater(wk15["title"], 0)
+        self.assertEqual(len(t["stakes"]["weeks"]["15"]), len(LW.STAKE_KEYS))
+        import stakes
+        want = stakes.bracket_week_shares(b["league_odds"]["teams"][0]["week_goal"])
+        self.assertEqual(t["stakes"]["shares"], {str(k): round(v, 4) for k, v in want.items()})
+        self.assertEqual(t["stakes"]["shares"]["15"], 0.6)
+        # another team's board adds its own tables; the FAAB read stays the first board's
+        other = derive_board(rid=2)
+        other["waivers"]["league"][0]["faab_left"] = 1
+        w = collect(board=b)
+        w.add_board(other)
+        d = w.doc()["derive"]
+        self.assertEqual(sorted(d["teams"]), ["1", "2"])
+        self.assertEqual(d["faab"]["1"], 240)
+
+    def test_rostered_kdef_priced_weeks(self):
+        w = collect(board=derive_board())
+        self.assertEqual(w.rows["KC"]["ros_wk"], {"15": 7.99, "16": 8.12, "17": 0.0})
+        self.assertNotIn("ros_wk", w.rows["r1"])
+
+    def test_never_on_the_published_board(self):
+        """The collector leaves the board as it was; the published board carries none of the derive fields."""
+        import copy
+        import display
+        b = derive_board()
+        before = copy.deepcopy(b)
+        collect(board=b).doc()
+        self.assertEqual(b, before)
+        text = json.dumps(display.public_board(b))
+        for k in ('"derive"', '"ros_wk"', '"lines"', '"stakes"', '"my_ros": 7.5, "ros_from_week": 15, "x"'):
+            self.assertNotIn(k, text)
+
+    def test_ledger_keeps_changes_only(self):
+        b = derive_board()
+        with tempfile.TemporaryDirectory() as d:
+            rec = ledger.update(b, Path(d), now=at(NOW), wide=collect(board=b).doc())
+            self.assertEqual(rec["derive"]["faab"][0][0], NOW)
+            self.assertEqual(rec["derive"]["teams"]["1"][0][1]["kdef"]["K"]["mine"][0], "k1")
+            self.assertEqual(rec["players"]["KC"]["ros_wk"]["16"], 8.12)       # the owner's K/DEF entry too
+            later = "2026-12-16T16:00:00Z"
+            b2 = dict(b, generated_at=later)
+            ledger.update(b2, Path(d), now=at(later), wide=collect(now=later, board=b2).doc())   # unchanged
+            b3 = copy_with_faab(b2, "2026-12-17T04:00:00Z", 5)
+            rec = ledger.update(b3, Path(d), now=at("2026-12-17T04:00:00Z"),
+                                wide=collect(now="2026-12-17T04:00:00Z", board=b3).doc())
+            self.assertEqual([x[0] for x in rec["derive"]["faab"]], [NOW, "2026-12-17T04:00:00Z"])
+            self.assertEqual(len(rec["derive"]["teams"]["1"]), 1)
+
+    def test_lookahead_lines_and_signals(self):
+        games = {("DET", 15): {"home": True, "spread": -3.04, "total": 44.5, "kickoff": at(SUN)},
+                 ("CHI", 15): {"home": False, "spread": 3.04, "total": 44.5, "kickoff": at(SUN)},
+                 ("KC", 15): {"home": True, "spread": 7.0, "total": 47.0, "kickoff": at(THU)},
+                 ("NYJ", 16): {"home": True, "spread": None, "total": None, "kickoff": at(MON)},
+                 ("MIA", 14): {"home": True, "spread": 1.0, "total": 40.0, "kickoff": at(THU)}}
+        ln = LW.lookahead_lines(games, 15, at("2026-12-19T00:00:00Z"))       # KC kicked off; NYJ no line
+        self.assertEqual(ln, {"15|DET": [-3.0, 44.5]})
+        with tempfile.TemporaryDirectory() as d:
+            sig = {"season": 2026, "week": 15, "lines": ln, "lines_at": NOW}
+            ledger.update_signals(sig, Path(d), now=at(NOW))
+            ledger.update_signals(dict(sig, lines_at="2026-12-17T04:00:00Z"), Path(d), now=at(NOW))     # unchanged
+            rec = ledger.update_signals(dict(sig, lines={"15|DET": [-3.5, 44.5]}, lines_at="2026-12-18T04:00:00Z"),
+                                        Path(d), now=at(NOW))
+        self.assertEqual(rec["lines"]["15|DET"], [[NOW, -3.0, 44.5], ["2026-12-18T04:00:00Z", -3.5, 44.5]])
+
+    def test_size_stays_within_bound(self):
+        """Twelve full boards at the worst week count (16 weeks left, 10 targets, 12 second looks, 10 K/DEF rows)."""
+        weeks = tuple(range(2, 18))
+        boards = []
+        for rid in range(1, 13):
+            b = derive_board(rid, weeks, n_rows=10)
+            b["waivers"]["second_look"] = [{"player_id": f"s{i}", "importance": {"p_start": {w: 0.333 for w in weeks}}}
+                                           for i in range(12)]
+            for key in ("kicker", "defense"):
+                blk = b["waivers"][key]
+                blk["stream"] = [kdef_row(f"{key}{i}", 7.0, 6.0, weeks) for i in range(5)]
+                blk["pivot"] = [kdef_row(f"{key}p{i}", 7.0, 6.0, weeks) for i in range(5)]
+            b["league_odds"]["swing"] = [{"week": w, "win_prob": 0.5, "playoff_if_win": 0.6, "playoff_if_lose": 0.4,
+                                          "title_if_win": 0.1, "title_if_lose": 0.05, "last_if_win": 0.0,
+                                          "last_if_lose": 0.1} for w in range(2, 15)]
+            boards.append(b)
+        w = collect(board=boards[0])
+        for b in boards[1:]:
+            w.add_board(b)
+        d = w.doc()["derive"]
+        per = max(len(json.dumps(t, separators=(",", ":"))) for t in d["teams"].values())
+        self.assertLessEqual(per, DERIVE_PER_BOARD_MAX)
+        self.assertLessEqual(len(json.dumps(d, separators=(",", ":"))), DERIVE_BUILD_MAX)
+
+
+def copy_with_faab(b, generated, left):
+    import copy
+    b = copy.deepcopy(b)
+    b["generated_at"] = generated
+    b["waivers"]["league"][1]["faab_left"] = left
+    return b
