@@ -24,6 +24,7 @@ def value(pos="WR", ppg=10.0, games=14, cost=7):
     return K.player_value("p1", pos, {**SP, "position": pos}, {"ppg": ppg, "games": games}, cost, 2026, 12, PARAMS)
 
 
+@mock.patch.object(K, "DERIVED_CARRY", False)      # the games fix (tests/test_carry_games.py) reads its own shipped fit, not PARAMS
 class KeeperProjection(unittest.TestCase):
     def test_switch_is_on_with_the_owners_cut(self):
         self.assertIs(K.DERIVED_KPROJ, True)

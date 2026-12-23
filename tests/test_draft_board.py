@@ -294,7 +294,7 @@ class Values(unittest.TestCase):
         rostered = {"r1": {"id": "r1", "pos": "WR", "games": 10, "proj_pts": 100.0, "par": 0.0, "sd_proj": 50.0,
                            "keep_round": 7}}
         v = DB.our_values(["fa", "zero", "r1"], rostered, row_fn, SLOTS, 2)
-        want = K.project("WR", 18.0, 12, K.age_next(sp["fa"], 2027), PARAMS)[0]
+        want = K.project("WR", 18.0, 12, K.age_next(sp["fa"], 2027), PARAMS, served=True)[0]      # the board's own call
         self.assertAlmostEqual(v["fa"]["proj_pts"], round(want, 1))
         self.assertEqual(v["fa"]["rank"], 1)
         self.assertEqual(v["fa"]["pos_rank"], "WR1")
