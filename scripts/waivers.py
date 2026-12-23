@@ -41,6 +41,41 @@ def add_bar() -> float:
     return MIN_GAIN_ALT if MIN_GAIN_TUNED else MIN_GAIN
 
 
+# The list bar (owner, 23 Dec 2026, option card after reports/research_add_bar.md: "List 1.0+, claim from 0.5
+# (Recommended)"). Rows between 0.5 and 1.0 a week that aren't the week's best add hit 56% and are two thirds of what
+# a 0.5 bar lists; but when the best add is only 0.5-1.0 (12% of weeks) claiming him still paid (+2.4 points after
+# the bid), and raising the whole bar to 1.0 costs about 3 points a season (z -1.0). So Best adds lists rows worth
+# LIST_BAR+ a week (plays_for_me's gain) and the plan's own claim from add_bar() (rule 8's 0.5). Display only: the
+# plan, the claim, drop costs, second looks, stash rows, Go for it rows and K/DEF keep their own bars.
+LIST_BAR = 1.0
+
+
+def row_gain(imp: dict | None) -> float:
+    """The row's shown gain a week (importance.gain_wk, else pts_over_lineup): what both bars read."""
+    imp = imp or {}
+    g = imp.get("gain_wk")
+    return g if g is not None else (imp.get("pts_over_lineup") or 0.0)
+
+
+def listed(r: dict, claim_id=None) -> bool:
+    """Shown under Best adds: a row that plays for me worth LIST_BAR+ a week, or the plan's own claim (claim_id,
+    from add_bar()), or a Go for it row (its band names it)."""
+    if not plays_for_me(r):
+        return False
+    if claim_id is not None and str(r.get("player_id")) == str(claim_id):
+        return True
+    return bool(r.get("go_for_it")) or row_gain(r.get("importance")) >= LIST_BAR
+
+
+def plan_claim_id(plan: dict | None):
+    """The player id of the plan's QB/RB/WR/TE add (None without one)."""
+    for st in (plan or {}).get("steps") or []:
+        a = st.get("add") or {}
+        if st.get("fallback_of") is None and a.get("id") is not None and a.get("pos") in SKILL:
+            return a["id"]
+    return None
+
+
 # Stage 5 (22 Dec 2026, reports/stage5_kdef_bars.md). STREAM_GAIN is measured: on this league's 2023-26 team-weeks
 # the points a stream nets are level for a bar from 1.0 to 2.0 (K and DEF); a DEF bar of 2.5+ gives points away
 # and a K bar under 0.75 loses a little; the bar picked on the other seasons never beat 1.5. PIVOT_GAIN is still
@@ -2257,9 +2292,11 @@ def value_block(my_left: float, wk: int, p_po: float | dict | None, repl: dict |
             "dollars_per_starter_week": round(bid_value.dollars_per_week(my_left, wts), 1),
             "dollars_per_point": round(bid_value.dollars_per_point(my_left, wts), 2),
             "pts_per_start": bid_value.PTS_PER_START,
-            "note": (f"${my_left:.0f} left over {sum(wts.values()):.1f} weighted weeks (playoff weeks 1.5x times your "
-                     + ("chance of a title or last-place game that week, weighted by your goals; a bye or a "
-                        "place game counts 0" if isinstance(p_po, dict) else
+            "note": (f"${my_left:.0f} left over {sum(wts.values()):.1f} weighted weeks ("
+                     + ("playoff weeks 1.5x times your chance of a title or last-place game that week, weighted by your "
+                        "goals; a bye or a place game counts 0" if isinstance(p_po, dict) else
+                        "every week counts the same" if bid_value.team_weight.flat_regular() else
+                        "playoff weeks 1.5x times your "
                         f"{'playoff chance ' + str(round(100 * p_po)) + '%' if p_po is not None else 'assumed 50% playoff chance'}")
                      + f"): a starter-week is worth ${bid_value.dollars_per_week(my_left, wts):.0f}, and a waiver starter adds "
                      f"about {bid_value.PTS_PER_START:.0f} lineup points a start here, so a lineup point is worth "
@@ -2344,8 +2381,7 @@ def plays_for_me(r: dict) -> bool:
     imp = r.get("importance")
     if not imp:
         return False
-    g = imp.get("gain_wk")
-    return (g if g is not None else (imp.get("pts_over_lineup") or 0.0)) >= add_bar()
+    return row_gain(imp) >= add_bar()
 
 
 def weeks_in_lineup(imp: dict | None, first: int, last: int = LAST_REG_WEEK) -> list[dict]:
@@ -3772,7 +3808,9 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     while spare > 0:
         order = sorted((r for r in rows if kept(r)), key=rank)
         top = plan_top(order, lambda r: imps.get(r["player_id"]))
-        used = [r for r in order[:TARGET_ROWS] + ([top] if top and top not in order[:TARGET_ROWS] else [])
+        # the rows Best adds will show: LIST_BAR+ a week, or the plan's claim (listed)
+        view = [r for r in order if r is top or row_gain(imps.get(r["player_id"])) >= LIST_BAR][:TARGET_ROWS]
+        used = [r for r in view + ([top] if top and top not in view else [])
                 if (imps.get(r["player_id"]) or {}).get("quick")]
         if not used:
             break
@@ -3975,7 +4013,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         "claim_rates": claim_rates(tx, sps, tm, wk - 1),
         "faab_left": my_left, "budget": budget, "avg_faab_left": round(avg_left_now, 1),
         "league": league,
-        "targets": rows[:TARGET_ROWS],
+        "targets": [r for r in rows if listed(r, (plan_top(rows) or {}).get("player_id"))][:TARGET_ROWS],
         # Targets on the old rest-of-season value that a returning first choice
         # (scripts/returns.py) takes off the list, with the reason.
         "returns_demoted": sorted(demoted, key=lambda r: -r["ros_before_returns"])[:5],
@@ -4058,8 +4096,12 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         out["plan"] = {"error": f"{type(e).__name__}: {e}", "steps": []}
     out.pop("_week", None)
     out.pop("_stash_rows", None)
+    # Best adds: LIST_BAR+ a week, plus the plan's own claim from rule 8's 0.5 (listed; owner, 23 Dec 2026)
+    out["targets"] = [r for r in rows if listed(r, plan_claim_id(out.get("plan")))][:TARGET_ROWS]
     try:   # Block moves (scripts/block_value.py; owner, 17 Dec 2026): never costs the plan
-        out["blocks"] = block_claims(ctx, blk, rows[:TARGET_ROWS], out.get("plan") or {}, drops_any, dcost,
+        # every row that plays for me (shown or under the list bar) keeps its mark and stays out of the block list
+        blk_rows = out["targets"] + [r for r in rows[:TARGET_ROWS] if r not in out["targets"]]
+        out["blocks"] = block_claims(ctx, blk, blk_rows, out.get("plan") or {}, drops_any, dcost,
                                      owned, dropped, sps, my_left, wts, wk, float(settings.get("waiver_bid_min") or 0))
     except Exception as e:  # noqa: BLE001
         inp.warnings.append(f"Block moves unavailable ({type(e).__name__}: {e})")

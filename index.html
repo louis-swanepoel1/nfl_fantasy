@@ -2417,7 +2417,7 @@ function addsCard(w) {
     rows.push({ gone, id: a.id, name: a.name, pos: a.pos, team: a.team, gain: isNum(s.gain_ros) && s.gain_ros > 0.05 ? s.gain_ros : s.gain_week,
       unit: isNum(s.gain_ros) && s.gain_ros > 0.05 ? "/wk" : " this wk", bid: s.kind === "now" ? 0 : s.bid, run: s.kind === "now" && !gone ? "free now" : runShort(w.plan.run_sast || ""), x: { drop: s.drop ? { name: s.drop.name, sched_sum: s.drop.sched_sum } : null, sched_sum: a.sched_sum, this_week: s.this_week, ros: s.ros, importance: s.importance }, step: s, kdef: true });
   }
-  note("Waivers", "Best adds are ranked by what each is worth to your lineup (points over the player he'd push out of it, playoff weeks 1.5×), then by rest-of-season gain over the drop. Drop candidates are ranked by what dropping each costs from next week on (a claim can’t cover this week; playoff weeks 1.5×, plus keeper value), shown a week, so a player on bye this week isn’t cheaper for it. Bids come from this league's winning claims since 2023, scaled to how much FAAB the league has left now, and are capped at what he's worth to you. A bench player is a $1 flyer at most.");
+  note("Waivers", "Best adds list players worth a point or more a week to your lineup (the plan's own claim from half a point), ranked by what each is worth to your lineup (points over the player he'd push out of it; in the regular season every week counts the same, in the playoffs this week first), then by rest-of-season gain over the drop. Drop candidates are ranked by what dropping each costs from next week on (a claim can’t cover this week, plus keeper value), shown a week, so a player on bye this week isn’t cheaper for it. Bids come from this league's winning claims since 2023, scaled to how much FAAB the league has left now, and are capped at what he's worth to you. A bench player is a $1 flyer at most.");
   // Claimable adds first (ranked); those not worth a claim now fold away underneath.
   for (const r of rows) {
     r.d = decisionOf(r.x, r.step);
@@ -2684,8 +2684,8 @@ function renderWaivers(w, b) {
     const rec = k.stream_record ? `<div class="flag ${k.stream_record.weak ? "medium" : "info"}">${esc(k.stream_record.text)}</div>` : "";
     const act = live.find(a => a.kind !== "hold");
     const sum = act ? (act.kind === "stream" ? "Stream" : act.kind === "pivot" ? "Switch" : esc(act.kind)) + (act.player_id ? " " + esc(act.player_id) : "") : k.mine ? "Hold " + esc(abbr(k.mine.name)) : "";
-    note(pos === "K" ? "Kickers" : "Defense", pos === "K" ? "Kickers: implied team points, dome and the kicker's own long-FG record, scored with this league's distance points. Rest of season counts playoff weeks 1.5×."
-      : "Defenses: opponent implied points and the defense's recent sacks and takeaways, scored with this league's points-allowed tiers. Rest of season counts playoff weeks 1.5×.");
+    note(pos === "K" ? "Kickers" : "Defense", pos === "K" ? "Kickers: implied team points, dome and the kicker's own long-FG record, scored with this league's distance points. Rest of season counts every week the same."
+      : "Defenses: opponent implied points and the defense's recent sacks and takeaways, scored with this league's points-allowed tiers. Rest of season counts every week the same.");
     return fold(label, sum, `${mine}${advice}${rec}
       <h3>Stream this week</h3><table class="mini"><tr><th></th><th>Wk</th><th>ROS</th><th>Bid</th></tr>${(k.stream || []).filter(c => !koGone((c.availability || {}).kickoff_utc) && !koGone(SLOT_KO[pos])).map(c => row(c, "this_week")).join("")}</table>
       <h3>Rest of season${pivWk ? ` · from Wk ${esc(pivWk)}` : ""}</h3><table class="mini"><tr><th></th><th>ROS</th><th>Playoffs</th><th>Bid</th></tr>${piv.map(c => row(c, "ros", pivWk)).join("")}</table>`);
