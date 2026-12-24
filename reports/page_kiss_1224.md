@@ -485,3 +485,39 @@ Run on a copy of HEAD (`git archive`), so the worktree was never changed; each r
   and was checked only as far as these in-season boards go (`surplus_basis` and `keeper_market.basis` are equal and
   appear once).
 - The 44px count above is a loose probe, equal before and after; it is not the smoke test's rule.
+
+## 10. Project manager's review of round 3 (24 Dec 2026)
+
+**Verdict: the pre-registered primary (`page_kiss_r3_1224` / `kiss_round3`, registered at dc8b6118 before the page
+changed) PASSES (a)-(g). Miss size (MAE against actual fantasy points) and pick-right on close pairs are unchanged
+by construction: no projection, chance, lineup, bid or verdict in board JSON differs, so `protocol.verdict` and
+`protocol.season_check` have nothing to score, pooled or for any season (2026 included).** One variant, no other run.
+No switch was added; `data/blend_switch.json` and `data/own_switch.json` are untouched (the owner's settings).
+
+Checked against the files at c815a3da:
+
+| Claim | Check | Result |
+|---|---|---|
+| Registered before the build | `git log`: dc8b6118 precedes 25192e5c; registry has register then result for all three ideas | holds |
+| Signed QB lines only | `index.html` `qbEffLines` returns "" without a sign; an owned QB without his chip returns no sign | holds |
+| Method sentences behind ⓘ once | `noteOnce` in `pickHuntCard`, `renderKeepers`, the play-caller card; Keepers and Trades render before How this works (`index.html` about line 1091-1099), so the joined Trades line drops what is already noted | holds |
+| One-sentence play-caller note | `caller_changes.note_for`; the old sentence is left only in the smoke test's check | holds |
+| League fold, Start/Sit | both `fold("Each week on its own", "", ...)`; Start/Sit note is two sentences | holds |
+| Untouched | no diff since 941db49f in `BACKLOG.md`, `data/`, `scripts/trades.py`, `scripts/keepers.py`, `scripts/qb_changes.py` | holds |
+| Targeted tests, numpy hidden (re-run) | `tests.test_qb_changes`, `test_caller_changes`, `test_display`, `test_protocol`: 111 tests, 4 skipped, OK | pass |
+| Round 3 page tests (re-run) | the five `tests.test_page.Page` tests with the deliberate breaks: 5 OK, 168 s | pass |
+| `docs_check` (re-run) | 0 missing lines and tokens | pass |
+
+Not re-run here (the verifier's single run stands): the full `gate.py --no-numpy` (151 modules, 3808 tests, 0
+failures) and the full page suites (115 tests, 0 failures); the 12-board counts in section 9.
+
+Open, for the chief of staff:
+
+- The registered "29 signed lines" was a miscount (12 signed lines on the 12 boards; 0 bare). The pass is on the
+  rule, not that number.
+- No board was rebuilt. On the saved boards JAX and PIT are head-only rows (18 of 30 rows over both sizes), and
+  chip-driven signs, the DEF's reversed sign and an owned QB with his own chip are covered by fixtures only. Look at
+  the first live build's QB changes card.
+- Off season the keeper basis sits in three JSON blocks; "once in How this works" then rests on `noteOnce` and has
+  no off-season board behind it.
+- The moved pick-swap sentence is over 140 characters; it sits in How this works, where the cap is not applied.
