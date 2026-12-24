@@ -2,7 +2,7 @@
 
 Owner, 24 Dec 2026: "2026 should not be the final call every time"; "Equal season, veto only if clearly worse"; past verdicts: "Re-score, then ask me". This is the re-score. **Nothing is switched on or off and no saved registry line is changed.** Rule `season-equal-2026-12-24`, registered before this ran in `reports/registry/season_rule_20261224.jsonl` (primary `season_equal_block_z2`); script `scripts/dev/seasonrule/rescore.py`; rows `reports/season_rule_rescore.json`; new verdicts `reports/registry/season_rule_rescore.jsonl`.
 
-**Read:** 70 registry files written by `protocol.Registry` (plus 30 files in other formats, listed at the end) on origin/main and the pushed claude branches (183 refs, each file once), holding 206 primary variants and 141 recorded pass/fail decisions (68 fails, 73 passes; the other primaries derived a constant and recorded no verdict). **Candidates** (failed only on a latest-season condition): 5. **Flips: 3**, of which one would change a number (later-week RB); the other two are already live under the owner's own switch rule. **Undetermined** (per-season numbers not saved): 2; a further 20 fails did not save why they failed. **Reverse flips** (recorded passes the new rule would fail): 3; 40 more passes kept no per-season numbers and cannot be re-checked from the line.
+**Read:** 70 registry files written by `protocol.Registry` (plus 30 files in other formats, listed at the end) on origin/main and the pushed claude branches (183 refs, each file once), holding 206 primary variants and 141 recorded pass/fail decisions (68 fails, 73 passes; the other primaries derived a constant and recorded no verdict). **Candidates** (failed only on a latest-season condition): 4. **Flips: 3**, of which one would change a number (later-week RB); the other two are already live under the owner's own switch rule. **Undetermined** (per-season numbers not saved): 1; a further 20 fails did not save why they failed in the registry line (15 of them settled by hand as not candidates, below). **Reverse flips** (recorded passes the new rule would fail): 3; 40 more passes kept no per-season numbers and cannot be re-checked from the line.
 
 The clause every season now meets: a win or tie (z at least -1) in 4 of 6 seasons, and no season, 2026 included, clearly worse (z below -2). Season columns below are z by season, 2021 / 2022 / 2023 / 2024 / 2025 / 2026.
 
@@ -31,7 +31,7 @@ The clause every season now meets: a win or tie (z at least -1) in 4 of 6 season
 
 ### PART_N / PART_N: derived per position, by cell (by_position.TE): undetermined
 
-- **Miss size (MAE):** TE, proposed 2 against today's 4: pooled +0.01% (z +0.4); 2026 -0.03% (z -1.1).
+- **Miss size (MAE):** TE, proposed 2 against today's 4: pooled +0.01% (z +0.4); 2026 -0.03% (z -1.1); targeted rows (teammate out) z +1.0.
 - **Pick-right, close pairs:** not saved.
 - **Old verdict:** failed. The condition that failed: sound: 2026 z >= -1.
 - **New verdict:** not decided. Each latest-season condition read as the season clause:
@@ -43,22 +43,6 @@ The clause every season now meets: a win or tie (z at least -1) in 4 of 6 season
 - **Expected realised gain:** about 0.
 - **Where it lives:** `own_model.DERIVED_R4` / `R4_VALUES`: TE's values were dropped on the owner's word (23 Dec); RB and WR are on.
 - **What switching it on would change:** Nothing unless TE's Base priors are reopened: it would set the share-denominator window to 2 games at TE.
-- Source: `reports/registry/redo_r4_base_priors.jsonl` on `claude/derive-constants` (also on main).
-
-### LEVEL_K / LEVEL_K: proxy, derived per position (by_position.TE): undetermined
-
-- **Miss size (MAE):** TE, proposed 2: pooled -0.01% (z -0.6); 2026 -0.04% (z -1.9); its bound read is at z -1.8, so another condition may fail too.
-- **Pick-right, close pairs:** not saved.
-- **Old verdict:** failed. The condition that failed: sound: 2026 z >= -1.
-- **New verdict:** not decided. Each latest-season condition read as the season clause:
-
-| Rows | z by season, 2021 to 2026 | Won or tied | Below -2 | Clause |
-|---|---|---|---|---|
-| 2026 z >= -1 | per-season z not saved | ? of ? | none | unknown |
-
-- **Expected realised gain:** none (the pooled gain is negative).
-- **Where it lives:** `own_model.DERIVED_R4` / `R4_VALUES`: TE's values were dropped on the owner's word (23 Dec).
-- **What switching it on would change:** Nothing unless TE's Base priors are reopened.
 - Source: `reports/registry/redo_r4_base_priors.jsonl` on `claude/derive-constants` (also on main).
 
 ### triggered_recency / grid pick 2021-25 per position (TE): FLIPS to pass
@@ -126,8 +110,7 @@ Never a flip. Each needs its per-season z before the clause can be read.
 
 | Name | Branch | What the line saved | Re-run needed |
 |---|---|---|---|
-| PART_N / PART_N: derived per position, by cell (by_position.TE) | claude/derive-constants | pooled z +0.40, 2026 z -1.10 | per-season gain and SE for this cell, and its targeted rows (`scripts/dev/redo/r4_score.py` family; see `reports/redo_r4_base_priors.md`) |
-| LEVEL_K / LEVEL_K: proxy, derived per position (by_position.TE) | claude/derive-constants | pooled z -0.60, 2026 z -1.90 | per-season gain and SE for this cell, and its targeted rows (`scripts/dev/redo/r4_score.py` family; see `reports/redo_r4_base_priors.md`) |
+| PART_N / PART_N: derived per position, by cell (by_position.TE) | claude/derive-constants | pooled z +0.40, 2026 z -1.10, targeted z +1.00 | per-season gain and SE for this cell, and its targeted rows (`scripts/dev/r4/r4run.py` wrote this line; see `reports/redo_r4_base_priors.md`) |
 
 ## Fails that did not save why they failed
 
@@ -141,6 +124,22 @@ Never a flip. Each needs its per-season z before the clause can be read.
 | rz_window_20261215.json | claude/derive-constants | 2 | rz_window ALL, rz_window WR |
 | stage11_base_priors.jsonl | claude/derive-constants | 15 | SHRINK_K RB, SHRINK_K TE, PREV_W RB, PREV_W WR, PREV_W TE, PREV_W K, COND_K RB, COND_K WR, PART_N WR, PART_N TE, PRIOR_PPG RB, PRIOR_PPG WR, PPC_PPT RB, PPC_PPT WR, PPC_PPT TE |
 
+Read by hand, 24 Dec (the numbers files that sit in `reports/registry/` beside these lines):
+
+- **stage11_base_priors (15 of the 20):** `reports/registry/stage11_base_priors.json` keeps the 17 nested-pick verdicts.
+  Each was judged with the sound path closed and each fails first on "pooled gain not above 2 SE" (z -1.8 to +1.6).
+  None fails only on the latest season: not candidates.
+- **The other 5** (healthy_share RB, rz_window WR and ALL, rz_vacated_RB, MIN_START_GAIN at the derived q) kept a pooled
+  z between -0.9 and -0.2 and nothing else. Their reports' numbers files hold no saved verdict that fails only on the
+  latest season for the primary variant. They stay failed until a re-run saves the per-season rows.
+- **Cells and variants that fail only on the latest season but are not a registered primary decision** (listed, never
+  adoptable from here): in `derive_qb_priors_input.json` the WR cell of `qc_dvol` (2026 z -1.60, 4 of 6 won or tied; the
+  primary is judged on RB+WR+TE together, which fails pooled, z -1.33) and the diagnostics `qc_d` (WR), `qc_d + qc_dvol`
+  (WR), `qc_dvol, old priors`, `qc_qvol` (all, WR, TE); `l5_for_l4` in `keeper_last6.json` (2026 z -1.3, 3 of 6: the
+  count fails anyway); `served_045` in `qb_in_doubt_cut.json`; `window_only` (TE) in `research_healthy_share.json`
+  (2026 z -1.33, 5 of 6); `rb_split10`, `te_x10`, `rb_keyf` in `research_rz_weight.json` (3, 4 and 3 of 6).
+
+
 ## Failed for other reasons too (a latest-season condition was among the failures)
 
 These stay failed: replacing the latest-season condition leaves another registered condition failing.
@@ -153,10 +152,11 @@ These stay failed: replacing the latest-season condition leaves another register
 | qc_input / qc_dvol | claude/derive-constants | sound: pooled worse beyond noise (z -1.33) | pooled z -1.33, 2026 z -1.10, targeted z -0.80, 2 of 6 won or tied |
 | qc_input_QB / qc_qrec | claude/derive-constants | small win: pooled gain not above 2 SE (z -1.01) | pooled z -1.01, 2026 z -0.04, targeted z +0.16, 6 of 6 won or tied |
 | play_calib_qb_k / platt_level (QB) | claude/qb-in-doubt | registered checks: points_pooled_z_ge_-1; registered checks: points_targeted_z_ge_-1 | no numbers in the line |
-| PRIOR_PPG / PRIOR_PPG: derived per position, by cell (by_position.WR) | claude/derive-constants | sound: a condition not saved in the registry line | pooled z +1.60, 2026 z -0.90 |
-| PPC_PPT / PPC_PPT: derived per position, by cell (by_position.WR) | claude/derive-constants | sound: a condition not saved in the registry line | pooled z +1.90, 2026 z -0.40 |
-| LEVEL_K / LEVEL_K: proxy, derived per position (by_position.WR) | claude/derive-constants | sound: a condition not saved in the registry line | pooled z -0.60, 2026 z -0.30 |
-| FORM_HL / FORM_HL: proxy, derived per position (by_position.RB) | claude/derive-constants | sound: a condition not saved in the registry line | pooled z +1.00, 2026 z -0.50 |
+| PRIOR_PPG / PRIOR_PPG: derived per position, by cell (by_position.WR) | claude/derive-constants | sound: a condition not saved in the registry line | pooled z +1.60, 2026 z -0.90, targeted z +1.10 |
+| PPC_PPT / PPC_PPT: derived per position, by cell (by_position.WR) | claude/derive-constants | sound: a condition not saved in the registry line | pooled z +1.90, 2026 z -0.40, targeted z -0.50 |
+| LEVEL_K / LEVEL_K: proxy, derived per position (by_position.TE) | claude/derive-constants | sound: targeted rows z >= -1 | pooled z -0.60, 2026 z -1.90, targeted z -1.80 |
+| LEVEL_K / LEVEL_K: proxy, derived per position (by_position.WR) | claude/derive-constants | sound: a condition not saved in the registry line | pooled z -0.60, 2026 z -0.30, targeted z +0.60 |
+| FORM_HL / FORM_HL: proxy, derived per position (by_position.RB) | claude/derive-constants | sound: a condition not saved in the registry line | pooled z +1.00, 2026 z -0.50, targeted z +1.30 |
 | Rule 1 share split by games played, served number / split (WR) | claude/derive-constants | sound: pooled z >= -1 | pooled z -1.37, 2026 z -0.52, targeted z -0.05, 2 of 6 won or tied |
 | qb_lean_delta / nested_wr_te | claude/derive-constants | small win or better: pooled z > 2 | pooled z -1.43, 2026 z -1.02, targeted z -0.85, 4 of 6 won or tied |
 | wr_weights / season_top_shift | claude/derive-constants | small win or better: pooled z > 2 | pooled z -0.68, 2026 z -0.38, targeted z -1.27, 5 of 6 won or tied |
@@ -218,18 +218,18 @@ Listed, not re-scored by the script. "Mentions" = the text has 2026 or 'latest' 
 |---|---|---|---|---|
 | add_bar.json | claude/derive-constants | yes | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | blitz_share_20261204.json | claude/derive-constants | yes | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
-| derive_qb_priors.json | claude/derive-constants | yes | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
+| derive_qb_priors.json | claude/derive-constants | yes | yes | read by hand: 13 saved verdicts, none fails only on the latest season |
 | derive_qb_priors_cells.md | claude/derive-constants | yes | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
-| derive_qb_priors_input.json | claude/derive-constants | yes | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
+| derive_qb_priors_input.json | claude/derive-constants | yes | yes | read by hand: 7 cells or diagnostics fail only on the latest season; none is a registered primary decision (see above) |
 | derive_qb_priors_input.md | claude/derive-constants | yes | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | derive_qb_priors_qctx.json | claude/derive-constants | yes | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | derive_qb_priors_qctx.md | claude/derive-constants | yes | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | foundation_bakeoff_20261205.json | claude/derive-constants | yes | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | foundation_bakeoff_results.json | claude/derive-constants | yes | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
-| hi_line_check_20261216.json | claude/derive-constants | yes | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
+| hi_line_check_20261216.json | claude/derive-constants | yes | yes | read by hand: 2 saved verdicts, none fails only on the latest season |
 | kdef_no_floor.json | claude/kdef-floor | no | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
-| keeper_last6.json | claude/keeper-last6 | no | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
-| keeper_recent_role.json | claude/keeper-last6 | no | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
+| keeper_last6.json | claude/keeper-last6 | no | yes | read by hand: diagnostic l5_for_l4 fails only on 2026 and on the count (3 of 6); the primary l6_for_l4 passed |
+| keeper_recent_role.json | claude/keeper-last6 | no | yes | read by hand: 10 saved verdicts, none fails only on the latest season |
 | ladder_react.json | claude/derive-constants | yes | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | mcconkey_gap_20261216.json | claude/derive-constants | yes | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | outbid_20261223.json | claude/who-can-outbid | no | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
@@ -238,14 +238,14 @@ Listed, not re-scored by the script. "Mentions" = the text has 2026 or 'latest' 
 | player_effect_banded.json | claude/derive-constants | yes | yes | read by hand: a shadow challenger's registration (never promoted); no verdict to re-score |
 | prospect_profile_20261204.json | claude/derive-constants | yes | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | prospect_profile_20261204_results.json | claude/derive-constants | yes | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
-| qb_in_doubt_cut.json | claude/qb-in-doubt | no | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
+| qb_in_doubt_cut.json | claude/qb-in-doubt | no | yes | read by hand: diagnostic served_045 fails the small-win path only on 2026; the primary passed |
 | redo_r2_bars_rungs.json | claude/derive-constants | yes | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
-| redo_r4_base_priors.json | claude/derive-constants | yes | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
+| redo_r4_base_priors.json | claude/derive-constants | yes | yes | read by hand: per cell pooled, 2026 and the targeted ('bound') cell; no per-season rows (PART_N TE stays undetermined; LEVEL_K TE also fails its targeted cell, z -1.8) |
 | repl_rank_replay.json | claude/kdef-floor | no | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | rival_demand_20261217.json | claude/derive-constants | yes | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | rival_demand_20261217.jsonl | claude/derive-constants | yes | no | read by hand: lines keyed 'registered'; a claims-demand derivation, no adoption verdict, no latest-season condition |
 | stage10_bid_ladder.json | claude/derive-constants | yes | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
-| stage11_base_priors.json | claude/derive-constants | yes | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
+| stage11_base_priors.json | claude/derive-constants | yes | yes | read by hand: 17 saved verdicts, each fails on pooled z with the sound path closed; none fails only on the latest season |
 
 ## What this did not do
 
@@ -261,7 +261,7 @@ Listed, not re-scored by the script. "Mentions" = the text has 2026 or 'latest' 
 3. **Triggered recency at WR stays on?** It is on under your rule (on unless clearly harmful: pooled z -0.35, moved rows z +0.09). Under the new season count the protocol's sound path fails it: 3 of 6 seasons won or tied (needs 4); 2026 z +2.05.
 4. **Nothing to decide, for the record:** the WR recent-targets input (`xtgt_l4`, recorded 'sound', pooled -0.00%, z -1.0) and the RB share split by games (recorded 'sound', pooled z -1.12) would both now fail on a past season (2022 z -2.43; 2025 z -2.10). Both are already off.
 5. **Re-check the 40 recorded passes that kept no per-season numbers?** A past season below z -2 cannot be ruled out from their registry lines (list in "Reverse flips"); a re-run that saves `protocol.verdict`'s seasons would settle each.
-6. **Re-run the two undetermined TE cells (PART_N, LEVEL_K) to save per-season numbers?** Both failed with 2026 at z -1.1 and -1.9 and pooled z +0.4 and -0.6; you already dropped TE's two R4 values on 23 Dec, so this only matters if TE's priors are reopened.
+6. **Re-run the one undetermined cell (TE's PART_N, share-denominator window 2 against 4) to save per-season numbers?** It failed only on 2026 (z -1.1; pooled +0.01%, z +0.4; teammate-out rows z +1.0). You dropped TE's R4 values on 23 Dec, so this matters only if TE's priors are reopened.
 7. **Should the rules outside `protocol.verdict` follow?** `own_model.switch_verdict` (own model vs Sleeper) and `returns_fit`'s hurt-family verdicts still treat the latest season as a veto.
 8. **Keep 'no 2026 rows' as a failure?** Kept as registered; no re-scored verdict turned on it.
 

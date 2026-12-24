@@ -256,7 +256,7 @@ def numbers(d: dict, child: dict | None = None) -> dict:
     if seasons and CURRENT in seasons:
         cz = seasons[CURRENT]["z"] if cz is None else cz
         cg = seasons[CURRENT]["gain"] if cg is None else cg
-    tgt = look(("subset", "targeted", "moved", "qbchg", "top24"))
+    tgt = look(("subset", "targeted", "moved", "qbchg", "top24", "bound"))     # "bound": R4's targeted cell
     k = look(("wins_or_ties", "won"))
     n = None
     for s in src:
@@ -628,7 +628,8 @@ NOTES = {
         "change": "Nothing: it is already live. The protocol verdict beside the owner's rule now reads 'sound' at TE."},
     ("PART_N", "PART_N: derived per position, by cell"): {
         "switch": "`own_model.DERIVED_R4` / `R4_VALUES`: TE's values were dropped on the owner's word (23 Dec); RB and WR are on",
-        "mae": "TE, proposed 2 against today's 4: pooled +0.01% (z +0.4); 2026 -0.03% (z -1.1)", "realised": "about 0",
+        "mae": "TE, proposed 2 against today's 4: pooled +0.01% (z +0.4); 2026 -0.03% (z -1.1); targeted rows (teammate out) z +1.0",
+        "realised": "about 0",
         "change": "Nothing unless TE's Base priors are reopened: it would set the share-denominator window to 2 games at TE."},
     ("LEVEL_K", "LEVEL_K: proxy, derived per position"): {
         "switch": "`own_model.DERIVED_R4` / `R4_VALUES`: TE's values were dropped on the owner's word (23 Dec)",
@@ -753,7 +754,7 @@ def markdown(out: dict) -> str:
       f"**Candidates** (failed only on a latest-season condition): {len(S['candidates'])}. **Flips: {len(S['flips'])}**, of which "
       "one would change a number (later-week RB); the other two are already live under the owner's own switch rule. "
       f"**Undetermined** (per-season numbers not saved): {len(S['undetermined'])}; a further {S['fail_reason_not_saved']} fails did "
-      f"not save why they failed. **Reverse flips** (recorded passes the new rule would fail): {len(S['reverse_flips'])}; "
+      f"not save why they failed in the registry line (15 of them settled by hand as not candidates, below). **Reverse flips** (recorded passes the new rule would fail): {len(S['reverse_flips'])}; "
       f"{S['passes_not_recheckable']} more passes kept no per-season numbers and cannot be re-checked from the line.\n")
     A("The clause every season now meets: a win or tie (z at least -1) in 4 of 6 seasons, and no season, 2026 included, "
       "clearly worse (z below -2). Season columns below are z by season, 2021 / 2022 / 2023 / 2024 / 2025 / 2026.\n")
@@ -791,7 +792,7 @@ def markdown(out: dict) -> str:
     A("| Name | Branch | What the line saved | Re-run needed |\n|---|---|---|---|")
     for e in st("undetermined"):
         A(f"| {_name(e)} | {e['branch']} | {_known(e)} | per-season gain and SE for this cell, and its targeted rows "
-          f"(`scripts/dev/redo/r4_score.py` family; see `reports/{Path(e['file']).stem}.md`) |")
+          f"(`scripts/dev/r4/r4run.py` wrote this line; see `reports/{Path(e["file"]).stem}.md`) |")
     A("\n## Fails that did not save why they failed\n")
     A(f"{S['fail_reason_not_saved']} recorded fails kept a pooled number but neither the failing condition nor a {CURRENT} "
       "number, so the registry line cannot say whether the latest season was the reason. They are not candidates and not "
@@ -802,6 +803,7 @@ def markdown(out: dict) -> str:
         grp.setdefault((Path(e["file"]).name, e["branch"]), []).append(f"{e['idea'].split(':')[0]} {e['cell']}".strip())
     for (f, b), ns in sorted(grp.items()):
         A(f"| {f} | {b} | {len(ns)} | {', '.join(ns)[:230]} |")
+    A(HAND_TEXT)
     A("\n## Failed for other reasons too (a latest-season condition was among the failures)\n")
     A("These stay failed: replacing the latest-season condition leaves another registered condition failing.\n")
     A("| Name | Branch | Other failing condition | Saved numbers |\n|---|---|---|---|")
@@ -891,7 +893,32 @@ recorded two readings while the median leg failed: by leg (mean basis RB and WR,
 joins, and whether the median basis is wired too.
 """
 
+HAND_TEXT = """
+Read by hand, 24 Dec (the numbers files that sit in `reports/registry/` beside these lines):
+
+- **stage11_base_priors (15 of the 20):** `reports/registry/stage11_base_priors.json` keeps the 17 nested-pick verdicts.
+  Each was judged with the sound path closed and each fails first on "pooled gain not above 2 SE" (z -1.8 to +1.6).
+  None fails only on the latest season: not candidates.
+- **The other 5** (healthy_share RB, rz_window WR and ALL, rz_vacated_RB, MIN_START_GAIN at the derived q) kept a pooled
+  z between -0.9 and -0.2 and nothing else. Their reports' numbers files hold no saved verdict that fails only on the
+  latest season for the primary variant. They stay failed until a re-run saves the per-season rows.
+- **Cells and variants that fail only on the latest season but are not a registered primary decision** (listed, never
+  adoptable from here): in `derive_qb_priors_input.json` the WR cell of `qc_dvol` (2026 z -1.60, 4 of 6 won or tied; the
+  primary is judged on RB+WR+TE together, which fails pooled, z -1.33) and the diagnostics `qc_d` (WR), `qc_d + qc_dvol`
+  (WR), `qc_dvol, old priors`, `qc_qvol` (all, WR, TE); `l5_for_l4` in `keeper_last6.json` (2026 z -1.3, 3 of 6: the
+  count fails anyway); `served_045` in `qb_in_doubt_cut.json`; `window_only` (TE) in `research_healthy_share.json`
+  (2026 z -1.33, 5 of 6); `rb_split10`, `te_x10`, `rb_keyf` in `research_rz_weight.json` (3, 4 and 3 of 6).
+"""
+
 OTHER_READ = {
+    "stage11_base_priors.json": "read by hand: 17 saved verdicts, each fails on pooled z with the sound path closed; none fails only on the latest season",
+    "redo_r4_base_priors.json": "read by hand: per cell pooled, 2026 and the targeted ('bound') cell; no per-season rows (PART_N TE stays undetermined; LEVEL_K TE also fails its targeted cell, z -1.8)",
+    "derive_qb_priors_input.json": "read by hand: 7 cells or diagnostics fail only on the latest season; none is a registered primary decision (see above)",
+    "keeper_last6.json": "read by hand: diagnostic l5_for_l4 fails only on 2026 and on the count (3 of 6); the primary l6_for_l4 passed",
+    "qb_in_doubt_cut.json": "read by hand: diagnostic served_045 fails the small-win path only on 2026; the primary passed",
+    "derive_qb_priors.json": "read by hand: 13 saved verdicts, none fails only on the latest season",
+    "keeper_recent_role.json": "read by hand: 10 saved verdicts, none fails only on the latest season",
+    "hi_line_check_20261216.json": "read by hand: 2 saved verdicts, none fails only on the latest season",
     "rival_demand_20261217.jsonl": "read by hand: lines keyed 'registered'; a claims-demand derivation, no adoption verdict, no latest-season condition",
     "player_effect_banded.json": "read by hand: a shadow challenger's registration (never promoted); no verdict to re-score",
 }
@@ -901,7 +928,7 @@ QUESTIONS = """1. **RB joins WR in later weeks for 2027?** Registered primary `f
 3. **Triggered recency at WR stays on?** It is on under your rule (on unless clearly harmful: pooled z -0.35, moved rows z +0.09). Under the new season count the protocol's sound path fails it: 3 of 6 seasons won or tied (needs 4); 2026 z +2.05.
 4. **Nothing to decide, for the record:** the WR recent-targets input (`xtgt_l4`, recorded 'sound', pooled -0.00%, z -1.0) and the RB share split by games (recorded 'sound', pooled z -1.12) would both now fail on a past season (2022 z -2.43; 2025 z -2.10). Both are already off.
 5. **Re-check the 40 recorded passes that kept no per-season numbers?** A past season below z -2 cannot be ruled out from their registry lines (list in "Reverse flips"); a re-run that saves `protocol.verdict`'s seasons would settle each.
-6. **Re-run the two undetermined TE cells (PART_N, LEVEL_K) to save per-season numbers?** Both failed with 2026 at z -1.1 and -1.9 and pooled z +0.4 and -0.6; you already dropped TE's two R4 values on 23 Dec, so this only matters if TE's priors are reopened.
+6. **Re-run the one undetermined cell (TE's PART_N, share-denominator window 2 against 4) to save per-season numbers?** It failed only on 2026 (z -1.1; pooled +0.01%, z +0.4; teammate-out rows z +1.0). You dropped TE's R4 values on 23 Dec, so this matters only if TE's priors are reopened.
 7. **Should the rules outside `protocol.verdict` follow?** `own_model.switch_verdict` (own model vs Sleeper) and `returns_fit`'s hurt-family verdicts still treat the latest season as a veto.
 8. **Keep 'no 2026 rows' as a failure?** Kept as registered; no re-scored verdict turned on it.
 """
