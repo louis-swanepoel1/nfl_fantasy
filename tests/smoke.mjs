@@ -320,14 +320,16 @@ async function goodStashCheck(page, tag, B) {
   const rows = await page.evaluate(() => {
     const card = [...document.querySelectorAll("#waivers details.fold")].find(d => /^Good stashes/.test((d.querySelector("summary") || {}).textContent || ""));
     if (!card) return null;
-    card.open = true; const cb = card.getBoundingClientRect();
-    return [...card.querySelectorAll(".fbody .row")].map(r => {
+    const was = card.open; card.open = true; const cb = card.getBoundingClientRect();
+    const out = [...card.querySelectorAll(".fbody .row")].map(r => {
       const b = r.getBoundingClientRect(), n = r.querySelector(".n"), num = r.querySelector(".pts b");
       const nb = n ? n.getBoundingClientRect() : null, mb = num ? num.getBoundingClientRect() : null;
       return { name: n ? n.textContent.trim() : "", num: num ? num.textContent.trim() : "", text: r.textContent.replace(/\s+/g, " ").trim(), h: b.height,
         padL: nb ? nb.left - cb.left : 0, padR: mb ? cb.right - mb.right : 0, same: !!(nb && mb && mb.top < nb.bottom && mb.bottom > nb.top),
         border: parseFloat(getComputedStyle(r).borderTopWidth) || 0 };
     });
+    card.open = was;   // measured, then left as the page had it (the later checks see the page as a user does)
+    return out;
   });
   if (!GS.length) { if (rows && rows.length) fail.push(`${tag}: Good stashes rows with no good_stashes on the board`); return; }
   if (!rows) { fail.push(`${tag}: no Good stashes card for ${GS.length} row(s)`); return; }
@@ -1425,7 +1427,7 @@ try {
           head: (e.querySelector(".qc-head") || e).textContent.replace(/\s+/g, " ").trim(),
           eff: [...e.querySelectorAll(".qc-eff")].map(x => { const c = x.querySelector(".chip");
             return { t: x.textContent.replace(/\s+/g, " ").trim(), tone: c ? ["good", "bad", "warn"].find(k => c.classList.contains(k)) || "" : "" }; }) })));
-        const qbCard = (await page.textContent("#qb-changes").catch(() => "")) || "";
+        const qbCard = await page.evaluate(() => (document.querySelector("#qb-changes") || {}).textContent || "");   // no auto-wait: most boards have no card (textContent waited 30s per scheme)
         for (const w of [/\bOut\b/, /starts in last/, /depth chart/, /Sleeper lists/, /Your players/, /Your defence/, /\bfaces\b/, /→/, /we expect/])
           if (w.test(qbCard)) fail.push(`${scheme}/week: the QB-changes card explains itself (${w.source})`);
         const man = n => n.toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "");
