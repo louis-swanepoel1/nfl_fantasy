@@ -182,3 +182,99 @@ Event rows of both seats, WR and TE. Flag = the matrix's `a_mate_key_out` is 1. 
 - Pick-right: round 2's MATE pairing on the stand-in rows (each pair its own group, formed within season, week and position; other teams only); 'close' is read on the Blend's number, and own_model's rate is on the same pairs. The difference's SE is a bootstrap of weeks (season, week), 1,000, same seed.
 - trigger_fired pools both seats and both positions; the frame's factor is the trig column at today's QB_LEAN_DELTA (0.08).
 - RB: the same seats and since buckets on the RB group (cap nested on RB starters), event s >= 0.40.
+
+## Stage 2: the vacated-usage lean (primary `mate_gap_lean / nested_w`)
+
+Research only: nothing live changed; the switch module is OFF. Code: `scripts/dev/mategap/lean.py` (`frame`, `score`, `report`); tests `tests/test_mategap.py` (Stage 2 helpers) and `tests/test_derived_mategap.py`. Numbers: `reports/research_mate_gap.json` key `stage2`. Order kept: frame code committed (3767d4b1), scoring code committed, then one scoring run that recorded all five variants, then the verdicts.
+
+### Verdict
+
+**Adopted on the sound path, by the letter of the rule, with a nil effect.** Wired OFF only (`scripts/derived_mategap.py`, `ON = frozenset()`, W 0.1, the two open cells).
+
+- **Miss size (MAE, all served WR+TE rows, n 21563):** gain -0.00005 a row (SE 0.00031, z -0.17; -0.001% of the error). On the 562 rows it moved: -0.0019 a row (z -0.16).
+- **Pick-right on close pairs (served numbers within 3, groups season x week x position):** 59.824% before, 59.826% after on the same 489,866 pairs: +0.002 points (z +0.22, weeks bootstrap). On the 28,537 close pairs that hold a leaned row: 60.70% against 60.74% (+0.03 points, z +0.22).
+- Paths: 2-SE fails (pooled gain not above 2 SE (z -0.17); pooled gain under 0.5% of the error (-0.0%)); small win fails (pooled gain not above 2 SE (z -0.17)); sound passes (pooled z -0.17 and moved-row z -0.16 both >= -1; no season below z -2; wins or ties in 5 of 6). Expected realised gain: -0.0%.
+- **The derived w is 0.1 and it sits on the grid's lower edge.** The control (w 0) wins 43% of team-season resamples against 0.1's 46%, and the WR cell's own optimum is 0. A grid below 0.1 (0.05, 0.025) would be a new registration for a later job; on these numbers it could not show a gain worth having either.
+- Why it does so little: V is a noisy number. On the 686 leaned rows V averages 4.46 against the served 3.47 and actual 5.33, so it points the right way, but its own MAE is 3.92 against the served number's 3.45. Leaning closes part of the level miss (Stage 1's net under-shoot) and gives it back in spread: at w 0.5 the bias on the WR cell falls from +2.16 to +1.91 and MAE gets worse. Stage 1 warned of this: the event rows' MAE was already the same as with no teammate out.
+
+**Recommendation to the chief of staff:** keep it OFF. It passes only because the sound path admits a change that does no harm; it does no good either.
+
+### MAE gain by season (served = A, leaned = B; + = the lean better; paired, SE clustered by team-game)
+
+| Variant | w by season | pooled gain | z | 2021 gain (z) | 2022 gain (z) | 2023 gain (z) | 2024 gain (z) | 2025 gain (z) | 2026 gain (z) | moved n | moved-row gain (z) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| nested_w (primary) | 0, 0.1, 0.1, 0.1, 0.1, 0.1 | -0.00005 | -0.17 | +0.00000 (+0.00) | -0.00015 (-0.16) | -0.00063 (-1.15) | +0.00061 (+0.54) | +0.00008 (+0.10) | -0.00024 (-0.42) | 562 | -0.0019 (-0.16) |
+| w_0.1 | 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 | +0.00008 | +0.23 | +0.00077 (+0.88) | -0.00015 (-0.16) | -0.00063 (-1.15) | +0.00061 (+0.54) | +0.00008 (+0.10) | -0.00024 (-0.42) | 672 | +0.0027 (+0.24) |
+| w_0.25 | 0.25, 0.25, 0.25, 0.25, 0.25, 0.25 | -0.00054 | -0.64 | +0.00074 (+0.37) | -0.00175 (-0.77) | -0.00183 (-1.38) | +0.00098 (+0.34) | -0.00012 (-0.06) | -0.00127 (-0.93) | 672 | -0.0166 (-0.60) |
+| w_0.5 | 0.5, 0.5, 0.5, 0.5, 0.5, 0.5 | -0.00291 | -1.75 | -0.00052 (-0.14) | -0.00640 (-1.39) | -0.00491 (-1.79) | -0.00032 (-0.06) | -0.00124 (-0.29) | -0.00409 (-1.46) | 672 | -0.0922 (-1.72) |
+| control | 0, 0, 0, 0, 0, 0 | +0.00000 | +0.00 | +0.00000 (+0.00) | +0.00000 (+0.00) | +0.00000 (+0.00) | +0.00000 (+0.00) | +0.00000 (+0.00) | +0.00000 (+0.00) | 0 | n/a |
+
+MAE before is the served number's, per season: 2021 3.9980, 2022 3.8262, 2023 3.8082, 2024 3.9047, 2025 3.8005, 2026 3.9344. The control moves no row and scores exactly 0 in every season (asserted in the run).
+
+### Pick-right on close pairs, before against after (close read on the served number; same pairs)
+
+| Variant | Season | close pairs | before | after | after - before (points) | z | pairs with a leaned row | before | after | difference | z |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| nested_w | 2021-26 | 489,866 | 59.82% | 59.83% | +0.002 | +0.22 | 28,537 | 60.70% | 60.74% | +0.03 | +0.22 |
+| nested_w | 2021 | 83,716 | 59.39% | 59.39% | +0.000 | n/a | 0 | n/a | n/a | n/a | n/a |
+| nested_w | 2022 | 81,995 | 60.31% | 60.32% | +0.009 | +0.33 | 5,951 | 60.44% | 60.55% | +0.12 | +0.31 |
+| nested_w | 2023 | 86,352 | 59.53% | 59.51% | -0.019 | -0.77 | 4,611 | 61.42% | 61.07% | -0.35 | -0.83 |
+| nested_w | 2024 | 82,967 | 60.46% | 60.46% | -0.001 | -0.08 | 7,644 | 62.18% | 62.17% | -0.01 | -0.08 |
+| nested_w | 2025 | 83,940 | 59.48% | 59.52% | +0.042 | +1.51 | 6,715 | 59.80% | 60.32% | +0.52 | +1.84 |
+| nested_w | 2026 | 70,896 | 59.80% | 59.77% | -0.021 | -0.82 | 3,616 | 58.81% | 58.39% | -0.41 | -0.87 |
+| w_0.1 | 2021-26 | 489,866 | 59.82% | 59.83% | +0.010 | +1.01 | 34,202 | 60.47% | 60.62% | +0.15 | +1.02 |
+| w_0.1 | 2021 | 83,716 | 59.39% | 59.44% | +0.048 | +1.81 | 5,665 | 59.28% | 59.99% | +0.71 | +2.30 |
+| w_0.1 | 2022 | 81,995 | 60.31% | 60.32% | +0.009 | +0.33 | 5,951 | 60.44% | 60.55% | +0.12 | +0.31 |
+| w_0.1 | 2023 | 86,352 | 59.53% | 59.51% | -0.019 | -0.77 | 4,611 | 61.42% | 61.07% | -0.35 | -0.83 |
+| w_0.1 | 2024 | 82,967 | 60.46% | 60.46% | -0.001 | -0.08 | 7,644 | 62.18% | 62.17% | -0.01 | -0.08 |
+| w_0.1 | 2025 | 83,940 | 59.48% | 59.52% | +0.042 | +1.51 | 6,715 | 59.80% | 60.32% | +0.52 | +1.84 |
+| w_0.1 | 2026 | 70,896 | 59.80% | 59.77% | -0.021 | -0.82 | 3,616 | 58.81% | 58.39% | -0.41 | -0.87 |
+| w_0.25 | 2021-26 | 489,866 | 59.82% | 59.81% | -0.009 | -0.46 | 34,202 | 60.47% | 60.35% | -0.12 | -0.45 |
+| w_0.25 | 2021 | 83,716 | 59.39% | 59.44% | +0.049 | +1.09 | 5,665 | 59.28% | 60.01% | +0.72 | +1.20 |
+| w_0.25 | 2022 | 81,995 | 60.31% | 60.28% | -0.030 | -0.71 | 5,951 | 60.44% | 60.01% | -0.42 | -0.69 |
+| w_0.25 | 2023 | 86,352 | 59.53% | 59.47% | -0.058 | -1.18 | 4,611 | 61.42% | 60.33% | -1.08 | -1.28 |
+| w_0.25 | 2024 | 82,967 | 60.46% | 60.44% | -0.016 | -0.39 | 7,644 | 62.18% | 62.01% | -0.17 | -0.38 |
+| w_0.25 | 2025 | 83,940 | 59.48% | 59.53% | +0.046 | +0.97 | 6,715 | 59.80% | 60.38% | +0.58 | +1.01 |
+| w_0.25 | 2026 | 70,896 | 59.80% | 59.75% | -0.048 | -1.12 | 3,616 | 58.81% | 57.87% | -0.94 | -1.17 |
+| w_0.5 | 2021-26 | 489,866 | 59.82% | 59.75% | -0.078 | -2.42 | 34,202 | 60.47% | 59.35% | -1.12 | -2.36 |
+| w_0.5 | 2021 | 83,716 | 59.39% | 59.43% | +0.038 | +0.45 | 5,665 | 59.28% | 59.85% | +0.56 | +0.46 |
+| w_0.5 | 2022 | 81,995 | 60.31% | 60.25% | -0.060 | -0.68 | 5,951 | 60.44% | 59.61% | -0.82 | -0.64 |
+| w_0.5 | 2023 | 86,352 | 59.53% | 59.36% | -0.168 | -2.23 | 4,611 | 61.42% | 58.27% | -3.15 | -3.01 |
+| w_0.5 | 2024 | 82,967 | 60.46% | 60.33% | -0.131 | -2.32 | 7,644 | 62.18% | 60.75% | -1.43 | -2.35 |
+| w_0.5 | 2025 | 83,940 | 59.48% | 59.46% | -0.019 | -0.21 | 6,715 | 59.80% | 59.56% | -0.24 | -0.18 |
+| w_0.5 | 2026 | 70,896 | 59.80% | 59.66% | -0.135 | -1.78 | 3,616 | 58.81% | 56.15% | -2.66 | -2.13 |
+
+Read on each number's own close set (`pairwise.hit_rate` run on before and on after separately), nested_w: 59.824% of 489,866 against 59.820% of 489,820 (-0.004 points, z -0.43). w 0.5 is the only variant that moves pick-right measurably, and it moves it down (-0.078 points, z -2.42).
+
+### The three readings (derivation_protocol.md section 1), on the leaned rows
+
+- **Nested walk-forward pick:** 2021 0, 2022 0.1, 2023 0.1, 2024 0.1, 2025 0.1, 2026 0.1. The value 2021-25 picks for 2026: **0.1**.
+- **Pooled optimum:** 0.1; team-season bootstrap (92 team-seasons, 1,000 resamples, 0 included as the control) 5th-95th percentile 0 to 0.25; share of resamples won: 0.0 42.6%, 0.1 45.9%, 0.25 11.1%, 0.5 0.4%.
+- **Plateau centre** (median of grid values within 1 SE of the best): 0.1. Curve, gain a leaned row (z): w 0.1 +0.0027 (+0.24), w 0.25 -0.0163 (-0.60), w 0.5 -0.0903 (-1.72).
+- **On the grid's edge:** yes, 0.1 is the lowest registered value, and 0 (the control) is inside the interval. Per section 3 an edge is never the answer; extending the grid is a new registration.
+- **By cell** (section 2; both cells are under ~300 rows or near it, so they borrow the pooled value): standin TE 1st n 292, optimum 0.1 (control wins 31%); standin WR 1st n 394, optimum 0 (control wins 56%). WR's optimum is 0, TE's 0.1; the difference is far inside 2 SE, so one pooled value.
+
+### Rows and inputs
+
+- Leaned rows: 686 (stand-in WR 1st 394, stand-in TE 1st 292); by season 2021 111, 2022 122, 2023 91, 2024 155, 2025 134, 2026 73. Under nested_w the 2021 rows are served unchanged, so 562 rows moved; at a fixed w 672 move (14 rows have served 0 and V 0: no prior share).
+- **T (projected team volume):** own_model's `History.team_recent(team, season, week)['tgt']` (the team's RB/WR/TE targets a game over its last four played games, point in time) x the expected starter's volume index `om_qvol`: the quantity own_model multiplies by the share for expected targets. Recovered per row as `om_xtgt_cq / om_tsh_c` (WR) and `om_xtgt_q / om_tsh` (TE) from the Blend matrices. Sources: {'team_week': 38, 'row': 648}; a row with share 0 takes its team-week's value from another row (the value is team-level: largest spread within a team-week 8e-06). The registered fallback (`t_vol_att_g_l4`) was never needed. It is targets, not pass attempts: the number own_model's expected targets use.
+- **ppt:** `p_rec_pts_per_tgt_s_shr` on every leaned row ({'s_shr': 686}); the `_c_shr` and walk-forward-mean fallbacks were never needed.
+- V's parts on the leaned rows (means): prior share 0.0533, extra 0.0284, T 31.83, ppt 1.711.
+- Present players (for the extra share's denominator) = the pack's REC players not in the event's known-out list; a surprise inactive (dnp_row) counts as present, as Stage 1 counted him.
+
+### Every variant run
+
+One scoring run, all five registered variants (registered at 94fecad3, results recorded after): nested_w (primary), w_0.1, w_0.25, w_0.5, control. No other variant was run. The diagnostics are refused by the registry check (not the primary), as registered.
+
+### What switching on would need
+
+- As built it is a post-model lean on the served number for two cells: no FIELDS_VERSION bump, no blend-train rebuild. The live path would need the games-since counter, the event's known-out shares and the stand-in seat at build time, then `derived_mategap.lean`; none is wired.
+- As a Blend input instead (V, or prior share + extra and the games-since bucket, beside the `a_mate_*` columns) it changes Blend inputs: the owner's approval, a FIELDS_VERSION bump and a training rebuild.
+- `tests/test_derived_mategap.py` belongs in `OFFLINE_TESTS` (`.github/workflows/board.yml`); this job may not touch `.github`, so the chief of staff adds it.
+
+### Limits
+
+- Close pairs that hold a leaned row are about 6% of close pairs; a pick-right effect on the whole board could not be larger than a few hundredths of a point.
+- TE 1st only just opened the gate (z 2.05 on the registered seed).
+- The lean's weight grid was registered as 0.1, 0.25, 0.5; the optimum on its lower edge is reported, not extended.
+- Rows are the pack's seats joined to the walk-forward served frame; the live recipe could differ in detail (the constants of the day are cuts.py's).

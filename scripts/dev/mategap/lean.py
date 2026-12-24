@@ -467,6 +467,166 @@ def score(frame_path, record=False):
     print(json.dumps({"verdict": verdicts["nested_w"], "readings": readings}, indent=1, default=str)[:4000])
 
 
+# ------------------------------------------------------------------------------------------------ report
+MARK = "\n## Stage 2: the vacated-usage lean"
+
+
+def _f(x, nd=4, sign=True):
+    return "n/a" if x is None else (f"{x:+.{nd}f}" if sign else f"{x:.{nd}f}")
+
+
+def _pp(x, nd=2):
+    return "n/a" if x is None else f"{100 * x:+.{nd}f}"
+
+
+def report():
+    J = json.loads(OUT_JSON.read_text())
+    st = J["stage2"]
+    V, vd, rd, m = st["variants"], st["verdicts"], st["readings"], st["meta"]
+    nw = V["nested_w"]
+    c = nw["cmp"]
+    pk = nw["pick"]
+    o = [MARK.lstrip("\n") + " (primary `mate_gap_lean / nested_w`)\n"]
+    o.append("Research only: nothing live changed; the switch module is OFF. Code: `scripts/dev/mategap/lean.py` "
+             "(`frame`, `score`, `report`); tests `tests/test_mategap.py` (Stage 2 helpers) and "
+             "`tests/test_derived_mategap.py`. Numbers: `reports/research_mate_gap.json` key `stage2`. Order kept: "
+             "frame code committed (3767d4b1), scoring code committed, then one scoring run that recorded all five "
+             "variants, then the verdicts.\n")
+    v = vd["nested_w"]
+    o.append("### Verdict\n")
+    o.append(f"**Adopted on the {v['path']} path, by the letter of the rule, with a nil effect.** Wired OFF only "
+             "(`scripts/derived_mategap.py`, `ON = frozenset()`, W 0.1, the two open cells).\n")
+    o.append(f"- **Miss size (MAE, all served WR+TE rows, n {c['n']}):** gain {_f(c['gain'], 5)} a row (SE "
+             f"{_f(c['se'], 5, False)}, z {_f(c['z'], 2)}; {_pp(c['pct'], 3)}% of the error). On the {nw['moved']} "
+             f"rows it moved: {_f(nw['subset_moved']['gain'])} a row (z {_f(nw['subset_moved']['z'], 2)}).")
+    sp = pk["pooled"]
+    o.append(f"- **Pick-right on close pairs (served numbers within {st['close']:g}, groups season x week x "
+             f"position):** {100 * sp['same']['before']:.3f}% before, {100 * sp['same']['after']:.3f}% after on the "
+             f"same {sp['same']['close_pairs']:,} pairs: {_pp(sp['diff_same']['diff'], 3)} points (z "
+             f"{_f(sp['diff_same']['z'], 2)}, weeks bootstrap). On the {sp['same_l']['close_pairs']:,} close pairs "
+             f"that hold a leaned row: {100 * sp['same_l']['before']:.2f}% against {100 * sp['same_l']['after']:.2f}% "
+             f"({_pp(sp['diff_same_l']['diff'])} points, z {_f(sp['diff_same_l']['z'], 2)}).")
+    o.append(f"- Paths: 2-SE fails ({'; '.join(v['two_se'])}); small win fails ({'; '.join(v['small_win'])}); "
+             f"sound passes (pooled z {_f(v['pooled']['z'], 2)} and moved-row z {_f(nw['subset_moved']['z'], 2)} "
+             f"both >= -1; no season below z -2; wins or ties in {v['wins_or_ties']} of 6). Expected realised gain: "
+             f"{v['expected_realised']}%.")
+    po = rd["pooled_optimum"]
+    o.append(f"- **The derived w is 0.1 and it sits on the grid's lower edge.** The control (w 0) wins "
+             f"{100 * po['wins']['0.0']:.0f}% of team-season resamples against 0.1's {100 * po['wins']['0.1']:.0f}%, "
+             "and the WR cell's own optimum is 0. A grid below 0.1 (0.05, 0.025) would be a new registration for a "
+             "later job; on these numbers it could not show a gain worth having either.")
+    o.append(f"- Why it does so little: V is a noisy number. On the {st['leaned_n']['all']} leaned rows V averages "
+             f"{st['v_vs_served']['mean_v']:.2f} against the served {st['v_vs_served']['mean_served']:.2f} and actual "
+             f"{st['v_vs_served']['mean_actual']:.2f}, so it points the right way, but its own MAE is "
+             f"{st['v_vs_served']['mae_v']:.2f} against the served number's {st['v_vs_served']['mae_served']:.2f}. "
+             "Leaning closes part of the level miss (Stage 1's net under-shoot) and gives it back in spread: at w 0.5 "
+             "the bias on the WR cell falls from "
+             f"{V['w_0.5']['cells']['standin|WR|1st']['bias_before']:+.2f} to "
+             f"{V['w_0.5']['cells']['standin|WR|1st']['bias_after']:+.2f} and MAE gets worse. Stage 1 warned of "
+             "this: the event rows' MAE was already the same as with no teammate out.\n")
+    o.append("**Recommendation to the chief of staff:** keep it OFF. It passes only because the sound path admits a "
+             "change that does no harm; it does no good either.\n")
+    o.append("### MAE gain by season (served = A, leaned = B; + = the lean better; paired, SE clustered by team-game)\n")
+    o.append("| Variant | w by season | pooled gain | z | " + " | ".join(f"{s} gain (z)" for s in SEASONS) +
+             " | moved n | moved-row gain (z) |\n|---|---|---|---|" + "---|" * len(SEASONS) + "---|---|")
+    for name in ("nested_w", "w_0.1", "w_0.25", "w_0.5", "control"):
+        d = V[name]
+        cc = d["cmp"]
+        ws = ", ".join(f"{d['w'][str(s)]:g}" for s in SEASONS)
+        sub = d["subset_moved"]
+        o.append(f"| {name}{' (primary)' if name == 'nested_w' else ''} | {ws} | {_f(cc['gain'], 5)} | "
+                 f"{_f(cc['z'], 2)} | " + " | ".join(
+                     f"{_f(cc['per'][str(s)]['gain'] if str(s) in cc['per'] else cc['per'][s]['gain'], 5)} "
+                     f"({_f((cc['per'].get(str(s)) or cc['per'].get(s))['z'], 2)})" for s in SEASONS) +
+                 f" | {d['moved']} | " + ("n/a" if sub is None else f"{_f(sub['gain'])} ({_f(sub['z'], 2)})") + " |")
+    o.append("")
+    o.append("MAE before is the served number's, per season: " + ", ".join(
+        f"{s} {(c['per'].get(str(s)) or c['per'].get(s))['mae_a']:.4f}" for s in SEASONS) + ". The control moves no "
+        "row and scores exactly 0 in every season (asserted in the run).\n")
+    o.append("### Pick-right on close pairs, before against after (close read on the served number; same pairs)\n")
+    o.append("| Variant | Season | close pairs | before | after | after - before (points) | z | pairs with a leaned "
+             "row | before | after | difference | z |\n|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for name in ("nested_w", "w_0.1", "w_0.25", "w_0.5"):
+        P_ = V[name]["pick"]
+        for lab, d in [("2021-26", P_["pooled"])] + [(str(s), P_["seasons"][str(s)] if str(s) in P_["seasons"]
+                                                      else P_["seasons"][s]) for s in SEASONS]:
+            sm, sl = d["same"], d["same_l"]
+            o.append(f"| {name} | {lab} | {sm['close_pairs']:,} | {_pp(sm['before'], 2)[1:]}% | "
+                     f"{_pp(sm['after'], 2)[1:]}% | {_pp(d['diff_same']['diff'], 3)} | {_f(d['diff_same']['z'], 2)} | "
+                     f"{sl['close_pairs']:,} | " + ("n/a | n/a | n/a | n/a |" if not sl["close_pairs"] else
+                     f"{_pp(sl['before'])[1:]}% | {_pp(sl['after'])[1:]}% | {_pp(d['diff_same_l']['diff'])} | "
+                     f"{_f(d['diff_same_l']['z'], 2)} |"))
+    o.append("")
+    o.append(f"Read on each number's own close set (`pairwise.hit_rate` run on before and on after separately), "
+             f"nested_w: {100 * sp['own_b']['close_hit']:.3f}% of {sp['own_b']['close_pairs']:,} against "
+             f"{100 * sp['own_a']['close_hit']:.3f}% of {sp['own_a']['close_pairs']:,} ({_pp(sp['diff_own']['diff'], 3)} "
+             f"points, z {_f(sp['diff_own']['z'], 2)}). w 0.5 is the only variant that moves pick-right measurably, "
+             f"and it moves it down ({_pp(V['w_0.5']['pick']['pooled']['diff_same']['diff'], 3)} points, z "
+             f"{_f(V['w_0.5']['pick']['pooled']['diff_same']['z'], 2)}).\n")
+    o.append("### The three readings (derivation_protocol.md section 1), on the leaned rows\n")
+    o.append(f"- **Nested walk-forward pick:** {', '.join(f'{s} {w:g}' for s, w in rd['nested_picks'].items())}. "
+             f"The value 2021-25 picks for 2026: **{rd['proposed_2026']:g}**.")
+    o.append(f"- **Pooled optimum:** {po['optimum']:g}; team-season bootstrap ({po['team_seasons']} team-seasons, "
+             f"1,000 resamples, 0 included as the control) 5th-95th percentile {po['p05']:g} to {po['p95']:g}; share of "
+             "resamples won: " + ", ".join(f"{k} {100 * x:.1f}%" for k, x in po["wins"].items()) + ".")
+    o.append("- **Plateau centre** (median of grid values within 1 SE of the best): "
+             f"{rd['plateau_centre']:g}. Curve, gain a leaned row (z): " + ", ".join(
+                 f"w {k} {_f(x['gain'])} ({_f(x['z'], 2)})" for k, x in rd["curve"].items()) + ".")
+    o.append("- **On the grid's edge:** yes, 0.1 is the lowest registered value, and 0 (the control) is inside the "
+             "interval. Per section 3 an edge is never the answer; extending the grid is a new registration.")
+    o.append("- **By cell** (section 2; both cells are under ~300 rows or near it, so they borrow the pooled value): "
+             + "; ".join(f"{k.replace('|', ' ')} n {st['leaned_n'][k]}, optimum {x['optimum']:g} (control wins "
+                         f"{100 * x['wins']['0.0']:.0f}%)" for k, x in rd["by_cell_optimum"].items()) +
+             ". WR's optimum is 0, TE's 0.1; the difference is far inside 2 SE, so one pooled value.\n")
+    o.append("### Rows and inputs\n")
+    ln = st["leaned_n"]
+    o.append(f"- Leaned rows: {ln['all']} (stand-in WR 1st {ln['standin|WR|1st']}, stand-in TE 1st "
+             f"{ln['standin|TE|1st']}); by season " + ", ".join(f"{s} {ln[str(s)]}" for s in SEASONS) +
+             f". Under nested_w the 2021 rows are served unchanged, so {nw['moved']} rows moved; at a fixed w "
+             f"{V['w_0.1']['moved']} move (14 rows have served 0 and V 0: no prior share).")
+    o.append(f"- **T (projected team volume):** own_model's `History.team_recent(team, season, week)['tgt']` (the "
+             "team's RB/WR/TE targets a game over its last four played games, point in time) x the expected "
+             "starter's volume index `om_qvol`: the quantity own_model multiplies by the share for expected targets. "
+             "Recovered per row as `om_xtgt_cq / om_tsh_c` (WR) and `om_xtgt_q / om_tsh` (TE) from the Blend "
+             f"matrices. Sources: {m['T_source']}; a row with share 0 takes its team-week's value from another row "
+             f"(the value is team-level: largest spread within a team-week {m['T_team_week_spread_max']}). The "
+             "registered fallback (`t_vol_att_g_l4`) was never needed. It is targets, not pass attempts: the number "
+             "own_model's expected targets use.")
+    o.append(f"- **ppt:** `p_rec_pts_per_tgt_s_shr` on every leaned row ({m['ppt_source']}); the `_c_shr` and "
+             "walk-forward-mean fallbacks were never needed.")
+    o.append(f"- V's parts on the leaned rows (means): prior share {st['v_vs_served']['mean_prior']:.4f}, extra "
+             f"{st['v_vs_served']['mean_extra']:.4f}, T {st['v_vs_served']['mean_T']:.2f}, ppt "
+             f"{st['v_vs_served']['mean_ppt']:.3f}.")
+    o.append("- Present players (for the extra share's denominator) = the pack's REC players not in the event's "
+             "known-out list; a surprise inactive (dnp_row) counts as present, as Stage 1 counted him.\n")
+    o.append("### Every variant run\n")
+    o.append("One scoring run, all five registered variants (registered at 94fecad3, results recorded after): "
+             "nested_w (primary), w_0.1, w_0.25, w_0.5, control. No other variant was run. The diagnostics are "
+             "refused by the registry check (not the primary), as registered.\n")
+    o.append("### What switching on would need\n")
+    o.append("- As built it is a post-model lean on the served number for two cells: no FIELDS_VERSION bump, no "
+             "blend-train rebuild. The live path would need the games-since counter, the event's known-out shares "
+             "and the stand-in seat at build time, then `derived_mategap.lean`; none is wired.")
+    o.append("- As a Blend input instead (V, or prior share + extra and the games-since bucket, beside the "
+             "`a_mate_*` columns) it changes Blend inputs: the owner's approval, a FIELDS_VERSION bump and a "
+             "training rebuild.")
+    o.append("- `tests/test_derived_mategap.py` belongs in `OFFLINE_TESTS` (`.github/workflows/board.yml`); this job "
+             "may not touch `.github`, so the chief of staff adds it.\n")
+    o.append("### Limits\n")
+    o.append("- Close pairs that hold a leaned row are about 6% of close pairs; a pick-right effect on the whole "
+             "board could not be larger than a few hundredths of a point.")
+    o.append("- TE 1st only just opened the gate (z 2.05 on the registered seed).")
+    o.append("- The lean's weight grid was registered as 0.1, 0.25, 0.5; the optimum on its lower edge is reported, "
+             "not extended.")
+    o.append("- Rows are the pack's seats joined to the walk-forward served frame; the live recipe could differ in "
+             "detail (the constants of the day are cuts.py's).")
+    md = OUT_MD.read_text()
+    if MARK in md:
+        md = md[:md.index(MARK)]
+    OUT_MD.write_text(md.rstrip("\n") + "\n" + MARK + "\n".join(o)[len(MARK.lstrip("\n")):] + "\n")
+    print("wrote", OUT_MD)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a and a[0] == "frame":
