@@ -293,7 +293,10 @@ details.row { border-top: 1px solid var(--line); }
 .grp + details.row, .grp + .row { border-top: 0; }
 details.row > summary, .row.static { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(64px, auto); gap: 0 12px; align-items: center;
   min-height: 60px; padding: 10px var(--s4); }
-details.row.noslot > summary { grid-template-columns: minmax(0, 1fr) auto; }
+details.row.noslot > summary, .row.static.noslot { grid-template-columns: minmax(0, 1fr) auto; }
+.row.static.noslot { border-top: 1px solid var(--line); } .list > .row.static.noslot:first-child { border-top: 0; }
+.row.static.noslot .who .meta { white-space: normal; overflow-wrap: anywhere; }   /* the lead's name is never cut off */
+.row.static.noslot > .pts { align-self: start; }   /* the number stays on the name's line when the line below wraps */
 details.row.rank > summary { grid-template-columns: 28px minmax(0, 1fr) auto; }
 details.row[open] > summary { background: var(--surface-2); }
 /* Slot badge: the lineup slot (or position on the bench), coloured by position; a FLEX shows his position under it. */
@@ -2534,7 +2537,10 @@ function goodStashCard(w) {
   const R = (w.good_stashes || []).filter(Boolean).slice(0, 5);
   if (!R.length) return "";
   note("Good stashes", "Free agents who are the direct backup to a lead with a big share. The number is what he'd be worth a week if that lead sits; nobody's projection moves.");
-  return fold("Good stashes", `${R.length} next man up`, `<div class="list">${R.map(r => `<div class="row"><div class="info"><div class="name">${esc(r.name)} <span class="meta">${esc(r.pos)} ${esc(r.team)}</span></div><div class="meta">${esc(r.reason || `Behind ${r.behind}`)}</div></div><b class="num">${n1(r.if_starter)}</b></div>`).join("")}</div>`);
+  // The Waivers row layout (owner, 24 Dec 2026: "Good stashes spacing is wrong"): name and position left, the number
+  // right on the same line, stated once; the line names the lead ("Charbonnet's backup, if he sits").
+  return fold("Good stashes", `${R.length} next man up`, `<div class="list">${R.map(r => `<div class="row static noslot" data-gstash="${esc(r.id)}"><span class="who"><span class="nm one"><span class="n">${esc(r.name)}</span>${posTag(r.pos)}</span>
+      <span class="meta">${esc(r.team || "")} · ${esc(r.reason || `${r.behind || "the starter"}'s backup, if he sits`)}</span></span><span class="pts"><b>${n1(r.if_starter)}</b></span></div>`).join("")}</div>`);
 }
 // Keeper stashes (waivers.keeper_stash, keepers.stash_list; owner, 7 Dec 2026): free agents worth adding
 // now to keep next season at the round they'd cost, each with the drop it takes. At most 5 rows.
