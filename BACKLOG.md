@@ -128,6 +128,9 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 ### Page trims: This week (owner, 24 Dec 2026)
 - **Owner** (screenshot of the This week Auto-subs card: "Chase Brown · auto-sub Pat Bryant / Kicks off Sat, 26 Dec at 23:30 SAST · sub Fri 23:30 / Auto-sub Bryant for Brown by Fri 23:30."): "Remove future weeks from bottom of "this week" tab. Screenshot shows the auto sub time so repetitively. State it once only".
 - **Plan:** a PM round (`claude/page-trim-1224`) removes the Future weeks card at the bottom of This week (Future weeks stays in More) and drops the auto-sub card's kickoff/sub time line, so the sentence states the deadline once. Late-swap cards get the same check. Smoke test pins both. Reviewed by the chief of staff (page-only); PR merged when green.
+- **Owner** (same day): "QB changes block: remove all the explanations. Just list what the projected affect is. I.e. better for defense, worse for wode receiver, etc. based on players owned".
+- **Today:** each row reads "PHI: Milton → McKee" plus "Milton Out; 0 starts in last 6", "Your players: DeVonta Smith" and "Your defence: Buccaneers faces Jones (new QB)". No direction of effect is shown.
+- **Plan:** queued as the next round of `claude/page-trim-1224` (same file as the running round). Each row becomes the change ("PHI: McKee for Milton") plus one line per owned player it touches: "Worse for Smith (WR)", "Better for your DEF (TB)". The direction comes from the player's own QB-change effect chip (the same sign and colour), with the quality change as fallback. No reasons, starts or Sleeper text.
 
 ### 2026 is one season, not the final call (owner, 24 Dec 2026)
 - **Owner:** "You mention 2026 when stating whether or not something is successful. That view is too narrow. What happened previous season? 2026 should not be the final call every time".
