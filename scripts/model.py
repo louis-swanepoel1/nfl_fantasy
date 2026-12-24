@@ -1885,7 +1885,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["matrix"] = {"factors": OM.rank_safe(m["factors"]), "intercept": m["intercept"], "base": m["base"]}
         if m.get("fit"):
             p["matrix"]["fit"] = m["fit"]    # how our number was fitted (own_model.fit_label), for the ledger
-        for k in ("p_play_report", "plays_hurt"):
+        for k in ("p_play_report", "plays_hurt", "p_play_served"):
             # the report's chance before play_calib recalibrated it (chance_recalibrated reads it) and the plays-hurt
             # discount d: the ledger's, inside matrix so display.public_board strips them with it
             if isinstance(m.get(k), (int, float)):
@@ -2205,6 +2205,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             tune_error = sim.load_params().get("tune_error")     # switch on, candidate file unusable: fitted values serve
             if tune_error and tune_error not in inp.warnings:
                 inp.warnings.append(tune_error)
+            range_error = sim.load_range_params().get("range_spread_error")   # same for the card range's spread
+            if range_error and range_error not in inp.warnings:
+                inp.warnings.append(range_error)
             # Every team's players in games under way: the numbers known before kickoff.
             board["matchup"] = sim.matchup_block(
                 board, inp.matchups, {**(getattr(ctx, "matrix_values", {}) or {}),

@@ -1,0 +1,29 @@
+{
+ "version": 1,
+ "coef": {
+  "K": {
+   "b0": 1.4972,
+   "b1": 0.8614,
+   "active": 0.0669
+  }
+ },
+ "not_served": {
+  "QB": {
+   "b0": -0.6358,
+   "b1": 0.871,
+   "active": 0.2428,
+   "starter": 1.0449,
+   "unlisted": 0.9166
+  }
+ },
+ "fitted": {
+  "season": 2026,
+  "through_week": 15,
+  "from_season": 2021,
+  "rows": {
+   "QB": 4583,
+   "K": 2853
+  }
+ },
+ "note": "scripts/dev/qbkcalib/run.py --params; reports/play_calib_qb_k.md"
+}

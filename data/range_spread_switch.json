@@ -1,0 +1,4 @@
+{
+ "note": "true makes the range on a card (sim.published_range: p10, p25, p75, p90, and range.plays) read data/range_spread.json's spread per position and side over data/range_params.json. Only JSON true is on. Off: the range table exactly as fitted (spread 1.0). The simulator never reads it. The owner's decision; reports/card_range_spread.md. Derived on the recalibrated chance of playing: re-derive (scripts/card_range_tune.py) if the play-chance pair is switched off.",
+ "on": true
+}

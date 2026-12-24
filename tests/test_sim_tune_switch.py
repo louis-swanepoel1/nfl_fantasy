@@ -205,10 +205,26 @@ class Switch(unittest.TestCase):
             sim.apply_tuned(RAW, {"spread": TUNED["spread"]})
 
     def test_the_range_table_never_takes_the_tuned_settings(self):
-        """The card's floor and ceiling come from data/range_params.json: no spread there, switch on or off."""
-        rp = sim.load_range_params()
-        self.assertNotIn("tuned", rp)
-        self.assertFalse(rp.get("spread"))
+        """The card's floor and ceiling come from data/range_params.json; the simulator's tuned settings
+        (data/sim_params_tuned.json) never reach it, switch on or off. Its spread comes only from
+        data/range_spread.json, while the range-spread switch is on (reports/card_range_spread.md)."""
+        raw = json.loads(sim.RANGE_PATH.read_text())
+        card = json.loads(sim.RANGE_SPREAD_PATH.read_text())["spread"]
+        for on in (True, False):
+            sim._CACHE.clear()
+            rp = sim.load_range_params(switch=self.switch({"on": on}, f"range_{on}.json"))
+            self.assertNotIn("tuned", rp)
+            self.assertNotIn("tune_error", rp)
+            self.assertEqual({k: v for k, v in rp.items() if k not in ("spread", "range_spread")}, raw)
+            if on:
+                self.assertEqual(rp["spread"], {p: [v["lo"], v["hi"]] for p, v in card.items()})
+            else:
+                self.assertFalse(rp.get("spread"))
+            self.assertNotEqual(rp.get("spread"), TUNED["spread"])
+        sim._CACHE.clear()
+        live = sim.load_range_params()
+        self.assertNotIn("tuned", live)
+        self.assertNotEqual(live.get("spread"), TUNED["spread"])
 
 
 if __name__ == "__main__":

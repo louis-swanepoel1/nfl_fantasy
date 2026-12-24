@@ -27,13 +27,14 @@ def on(*names):
 class Switch(unittest.TestCase):
     """On by the owner's word only (23 Dec 2026, option cards): block FULL_GAIN at RB/WR/TE ("Derived for RB/WR/TE,
     QB stays"), good-stash INHERIT ("Switch on") and the play-chance pair, PLAY_CALIB, PLAY_CALIB_CUTS and PLAYS_HURT
-    ("Review, then on"). The reshape bar stays ("Keep 0.5"); REPL_RANK waits on a season replay; the served-scale
-    cuts stay off. Switching any of those on, or any of the five off, fails here."""
+    ("Review, then on"); 24 Dec 2026, the kicker layer PLAY_CALIB_QBK ("Switch on for K"). The reshape bar stays ("Keep 0.5"); REPL_RANK waits on a season replay; the served-scale
+    cuts stay off. Switching any of those on, or any of the six off, fails here."""
 
-    def test_the_switch_holds_exactly_the_owners_five(self):
-        self.assertEqual(R6.ON, frozenset({"FULL_GAIN", "INHERIT", "PLAY_CALIB", "PLAY_CALIB_CUTS", "PLAYS_HURT"}))
+    def test_the_switch_holds_exactly_the_owners_six(self):
+        self.assertEqual(R6.ON, frozenset({"FULL_GAIN", "INHERIT", "PLAY_CALIB", "PLAY_CALIB_CUTS", "PLAYS_HURT",
+                                           "PLAY_CALIB_QBK"}))
         self.assertTrue(R6.is_on("FULL_GAIN") and R6.is_on("INHERIT"))
-        self.assertTrue(all(R6.named_on(n) for n in ("PLAY_CALIB", "PLAY_CALIB_CUTS", "PLAYS_HURT")))
+        self.assertTrue(all(R6.named_on(n) for n in ("PLAY_CALIB", "PLAY_CALIB_CUTS", "PLAYS_HURT", "PLAY_CALIB_QBK")))
         self.assertFalse(any(R6.is_on(n) for n in ("SLOT_SWITCH_MIN", "REPL_RANK", "REPL_RANK_KDEF")))
         self.assertFalse(any(R6.is_on(n) for n in R6.SERVED_SCALE))         # served-scale cuts stay off
 
@@ -88,7 +89,7 @@ class Derived(unittest.TestCase):
                                      "IN_DOUBT_P": 0.45, "SLIGHT_MISS": 0.55, "SUB_SOUND_P": 0.60,
                                      "PLAY_CALIB": True,
                                      "PLAY_CALIB_CUTS": {"SLIGHT_MISS": 0.70},
-                                     "PLAYS_HURT": True})
+                                     "PLAYS_HURT": True, "PLAY_CALIB_QBK": True})
 
     def test_repl_rank_by_position(self):
         with on("REPL_RANK"):
