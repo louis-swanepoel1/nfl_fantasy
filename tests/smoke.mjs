@@ -397,6 +397,8 @@ async function startSitFlow(page, scheme, hasTrades) {
   }
   await page.click('nav [data-view="startsit"]');
   await page.waitForFunction(() => !document.getElementById("startsit").hidden);
+  const ssOpenText = (await page.textContent("#startsit")).replace(/\s+/g, " ");
+  for (const n of ["lit green", "Spread and total are our estimate", "chance to play times"]) if (ssOpenText.includes(n)) fail.push(`${tag}: the view explains itself ("${n}")`);
   if (!(await page.evaluate(() => location.hash)).endsWith("startsit")) fail.push(`${tag}: the hash isn't #/startsit`);
   if (await page.getAttribute("#morebtn", "aria-current")) fail.push(`${tag}: Start/Sit lights More`);
   const usable = S && Array.isArray(S.rows) && S.rows.length && S.week === board.week;
@@ -495,6 +497,9 @@ async function startSitFlow(page, scheme, hasTrades) {
       if (!gc || /^none/.test(gc)) fail.push(`${tag}/${lbl}: the green half has no outline or fill`);
     } else if (ha.tag === "Start" || hb.tag === "Start" || ha.tag === "Sit" || hb.tag === "Sit") fail.push(`${tag}/${lbl}: a Start/Sit label with no pick (${ha.tag}, ${hb.tag})`);
     const vt = await page.textContent("#startsit .ss-verdict");
+    // No method note under the halves (owner, 24 Dec 2026: "Remove the explanation below. The "week 16" things. KISS").
+    const sv = (await page.textContent("#startsit")).replace(/\s+/g, " ");
+    for (const n of ["lit green", "Spread and total are our estimate", "chance to play times"]) if (sv.includes(n)) fail.push(`${tag}/${lbl}: the view explains itself again ("${n}")`);
     for (const n of pr.notes || []) if (!vt.includes(n)) fail.push(`${tag}/${lbl}: the verdict lacks "${n}" (${vt.trim()})`);
     for (const n of pr.notNotes || []) if (vt.includes(n)) fail.push(`${tag}/${lbl}: the verdict says "${n}"`);
     if (!pr.notes && !pr.notNotes && vt.trim()) fail.push(`${tag}/${lbl}: a note under a plain pick: "${vt.trim()}"`);
@@ -1365,18 +1370,42 @@ try {
         if (!ct.includes(`${e.auto_subs_used} of ${e.auto_subs_allowed} used`)) fail.push(`${scheme}/week: the Auto-subs card lacks "${e.auto_subs_used} of ${e.auto_subs_allowed} used"`);
         if (/Late swap/.test(visible.join("|"))) fail.push(`${scheme}/week: auto-subs still titled "Late swap"`);      }
       if (view === "week") {
-        // QB changes (owner, 1 Dec 2026: "showing a change from and to the same player? Fix it"): a line is
-        // a change ("old → new", two different men) or a check ("Sleeper lists X first; we expect Y").
-        const qbLines = await page.$$eval("#qb-changes .item", els => els.map(e => {
-          const c = e.cloneNode(true);
-          c.querySelectorAll(".meta").forEach(m => m.remove());
-          return c.textContent.replace(/\s+/g, " ").trim();
-        }));
+        // QB changes (owner, 1 Dec 2026: "showing a change from and to the same player? Fix it"; 24 Dec 2026: "remove
+        // all the explanations. Just list what the projected affect is ... based on players owned"): a row's first line
+        // is a change ("TEAM: New for Old", two different men) or a check ("TEAM: expect New"); then, on a change, one
+        // "Better for / Worse for" line per owned player in mine[] and one for my DEF facing the team, each name in
+        // exactly one line, coloured like his own "QB change" chip when he has one; a check has none. No reasons.
+        const qbRows = await page.$$eval("#qb-changes .item", els => els.map(e => ({
+          head: (e.querySelector(".qc-head") || e).textContent.replace(/\s+/g, " ").trim(),
+          eff: [...e.querySelectorAll(".qc-eff")].map(x => { const c = x.querySelector(".chip");
+            return { t: x.textContent.replace(/\s+/g, " ").trim(), tone: c ? ["good", "bad", "warn"].find(k => c.classList.contains(k)) || "" : "" }; }) })));
+        const qbCard = (await page.textContent("#qb-changes").catch(() => "")) || "";
+        for (const w of [/\bOut\b/, /starts in last/, /depth chart/, /Sleeper lists/, /Your players/, /Your defence/, /\bfaces\b/, /→/, /we expect/])
+          if (w.test(qbCard)) fail.push(`${scheme}/week: the QB-changes card explains itself (${w.source})`);
         const man = n => n.toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "");
-        for (const t of qbLines) {
-          const m = t.match(/^[^:]+:\s*(.+?)\s*→\s*(.+)$/);
-          if (m && man(m[1]) === man(m[2])) fail.push(`${scheme}/week: QB changes has the same man on both sides of the arrow: "${t}"`);
-          if (!m && !/: Sleeper lists .+ first.*; we expect /.test(t)) fail.push(`${scheme}/week: a QB-changes line is neither a change nor a check: "${t}"`);
+        const lastS = n => String(n || "?").split(" ").filter(x => !/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(x)).pop() || "?";
+        const shownQc = (board.qb_changes || []).filter(c => c && !c.played && !(c.kickoff_utc && Date.parse(c.kickoff_utc) <= Date.now()));
+        for (const r of qbRows) {
+          const m = r.head.match(/^([^:]+):\s*(.+?)\s+for\s+(.+)$/), k = r.head.match(/^([^:]+):\s*expect\s+(.+)$/);
+          if (m && man(m[2]) === man(m[3])) fail.push(`${scheme}/week: QB changes has the same man on both sides: "${r.head}"`);
+          if (!m && !k) { fail.push(`${scheme}/week: a QB-changes line is neither "TEAM: New for Old" nor "TEAM: expect New": "${r.head}"`); continue; }
+          const c = shownQc.find(x => x.team === (m || k)[1].trim());
+          if (!c) continue;
+          const want = k ? 0 : (c.mine || []).length + ((c.my_def || {}).team || (c.my_def || {}).name ? 1 : 0);
+          if (r.eff.length !== want) fail.push(`${scheme}/week: ${c.team}'s QB row has ${r.eff.length} better/worse lines, not ${want}`);
+          for (const e of r.eff) if (!/^(Better for |Worse for )?\S/.test(e.t) || e.t.length > 140) fail.push(`${scheme}/week: a QB effect line reads "${e.t}"`);
+          if (k) continue;
+          for (const o of c.mine || []) {
+            const n = lastS(o.name), hits = r.eff.filter(e => e.t.includes(n));
+            if (hits.length !== 1) { fail.push(`${scheme}/week: ${o.name} is in ${hits.length} of ${c.team}'s QB effect lines, not 1`); continue; }
+            const p = (board.players || []).find(x => String(x.id) === String(o.player_id));
+            const a = ((p && p.adjustments) || []).find(x => x && x.label === "QB change" && typeof x.pct === "number" && x.pct !== 0 && x.tone);
+            const tone = a ? { good: "good", bad: "bad", meh: "warn" }[a.tone] : null;
+            if (tone && hits[0].tone !== tone) fail.push(`${scheme}/week: ${o.name}'s QB effect line is "${hits[0].tone}", his QB change chip "${tone}"`);
+            if (a && !hits[0].t.startsWith(a.pct > 0 ? "Better for" : "Worse for")) fail.push(`${scheme}/week: ${o.name}'s QB effect line "${hits[0].t}" disagrees with his chip (${a.pct}%)`);
+          }
+          const dt = (c.my_def || {}).team || (c.my_def || {}).name;
+          if (dt && r.eff.filter(e => e.t.includes(`your DEF (${dt})`)).length !== 1) fail.push(`${scheme}/week: ${c.team}'s QB row lacks one "your DEF (${dt})" line`);
         }
         // Auto-subs / Late swap (same day: "Concise with maybe some data to back it up, not a article"):
         // each item's words are at most two sentences and 140 characters, and never explain Sleeper.

@@ -1311,6 +1311,17 @@ class Page(unittest.TestCase):
         self.assertNotEqual(out.returncode, 0, f"{name}: the smoke test passed a deliberately broken page")
         return out
 
+    def test_start_sit_note_stays_out(self):
+        """The note under the halves is gone (owner, 24 Dec 2026: "Remove the explanation below. The "week 16"
+        things. KISS"); its one sentence lives behind ⓘ. Putting it back fails the smoke test."""
+        b = self.ss_board()
+        self.render(b, "start/sit no note", {**ss_expect(b["week"]), "text": {"#about": ["is lit green"]},
+                                             "notext": {"#startsit": ["lit green", "Spread and total are our estimate"]}})
+        out = self.ss_breaks("note back", lambda h: h.replace(
+            '`<div class="ss-verdict" role="status" hidden></div>`}`;',
+            '`<div class="ss-verdict" role="status" hidden></div>`}<p class="meta">Week ${esc(S.week)}: the higher number is lit green. It\'s his chance to play times his healthy points.</p>`;'))
+        self.assertIn("the view explains itself", out.stderr + out.stdout)
+
     def test_start_sit_deliberate_breaks(self):
         """Each rule fails the smoke test when broken: a preselected player, the lower number lit, equal numbers lit,
         a ruled-out player not losing, the slot line gone, the word "slot", a Doubtful player lit to start, a player with no
@@ -2196,35 +2207,40 @@ class Page(unittest.TestCase):
         self.assertIn(f"board/{tab}: a suggestion's text is over the cap (144 characters)", out.stderr + out.stdout)
 
     def test_qb_changes_board(self):
-        """QB changes: a change reads "old → new" with who is out and his starts; a check (the same
-        starter, Sleeper lists another QB first) reads as its own line; no line repeats a name around
-        the arrow (owner, 1 Dec 2026). The rows are qb_changes.rows' own, plus the rows an older board
-        still holds (the same man as old and new). Only the teams that touch the roster are there (owner,
-        3 Dec 2026): my receiver's (AAA, CCC) and the one my defence faces (EEE, "Your defence: FFF faces
-        ..."); no free agents are listed; and with no such team there is no QB-changes section at all."""
+        """QB changes, effects only (owner, 24 Dec 2026: "QB changes block: remove all the explanations. Just list
+        what the projected affect is. I.e. better for defense, worse for wode receiver, etc. based on players
+        owned"): a change reads "TEAM: New for Old", then one "Better for / Worse for" line per owned player and
+        one for my DEF facing the team; a check (the same starter, Sleeper lists another QB first) reads "TEAM:
+        expect New" only; no reasons; never the same man on both sides (owner, 1 Dec 2026). The sign and colour are
+        the player's own "QB change" chip's (Alpha: +2%, orange) over the row's effect word (AAA's new QB is
+        worse: Bravo, with no chip, reads "Worse"; EEE's is better: worse for my DEF facing him). The rows are
+        qb_changes.rows' own, plus the rows an older board still holds. Only teams that touch the roster are
+        there (owner, 3 Dec 2026); with no such team there is no QB-changes section at all."""
         import qb_changes as QC
         b = build_board(fixtures.inputs())
         now = datetime.now(timezone.utc)
         b["generated_at"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         ko = (now + timedelta(hours=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
         qbc = {"AAA": {"starter": "Ben Backup Jr.", "prev_starter": "Sam Star", "source": "injury report", "starts_last6": 0,
-                       "skipped": [{"name": "Sam Star", "status": "Out"}]},
+                       "skipped": [{"name": "Sam Star", "status": "Out"}], "quality_delta": -0.2},
                "BBB": {"starter": "Bee Qb", "prev_starter": "Bee Qb", "source": "injury report", "starts_last6": 2,
                        "skipped": [{"name": "Hurt Starter", "status": "IR"}]},
-               "CCC": {"starter": "Cee Qb", "prev_starter": "Cee Qb", "source": "depth chart", "starts_last6": 6, "skipped": []},
+               "CCC": {"starter": "Cee Qb", "prev_starter": "Cee Qb", "source": "depth chart", "starts_last6": 6, "skipped": [],
+                       "quality_delta": -0.4},
                "DDD": {"starter": "Dee Qb", "prev_starter": "Dee Qb", "source": "injury report", "starts_last6": 1,
                        "skipped": [{"name": "Dee Starter", "status": "Out"}]},
-               # The chart's QB1 is back and last game's starter is listed Out: he is named (review, 2 Dec 2026).
+               # The chart's QB1 is back and last game's starter is listed Out (review, 2 Dec 2026); two Allens.
                "EEE": {"starter": "Eli Allen", "prev_starter": "Kyle Allen", "source": "depth chart", "starts_last6": 4,
-                       "skipped": [], "listed": [{"name": "Kyle Allen", "status": "Out"}]}}
-        roster = [{"id": "1", "name": "My Receiver", "pos": "WR", "team": "AAA"},
-                  {"id": "2", "name": "My Back", "pos": "RB", "team": "CCC"},
-                  {"id": "FFF", "name": "FFF Defense", "pos": "DEF", "team": "FFF"}]
+                       "skipped": [], "listed": [{"name": "Kyle Allen", "status": "Out"}], "quality_delta": 0.15}}
+        P = {p["id"]: p for p in b["players"]}
+        roster = [{"id": i, "name": P[i]["name"], "pos": P[i]["pos"], "team": t} for i, t in (("1", "AAA"), ("2", "AAA"), ("7", "CCC"))]
+        roster.append({"id": "AAA", "name": "AAA Defense", "pos": "DEF", "team": "FFF"})
+        P["1"]["adjustments"] = [{"label": "QB change", "pct": 2, "tone": "meh", "detail": "new QB"}]
         rows = QC.rows(qbc, roster, opponents={"FFF": "EEE", "EEE": "FFF"},
                        sleeper_qb1={"AAA": "Sam Star", "BBB": "Hurt Starter", "CCC": "Rookie Arm", "DDD": "Dee Starter"},
                        kickoffs={t: ko for t in qbc}, now_iso=b["generated_at"])
-        self.assertEqual([(r["team"], r["kind"]) for r in rows],
-                         [("AAA", "first start"), ("EEE", "back as starter"), ("CCC", "check news")])
+        self.assertEqual([(r["team"], r["kind"], r["effect"]) for r in rows],
+                         [("AAA", "first start", "worse"), ("EEE", "back as starter", "better"), ("CCC", "check news", None)])
         old = [{"team": "LAC", "old": "DJ Uiagalelei", "new": "DJ Uiagalelei", "kind": "check news", "sleeper_qb1": "Justin Herbert",
                 "played": False, "kickoff_utc": ko, "mine": [{"name": "Old Row"}],
                 "text": "LAC: Sleeper's depth chart has Justin Herbert first, we expect DJ Uiagalelei"},
@@ -2237,13 +2253,31 @@ class Page(unittest.TestCase):
         self.render(b, "no qb changes", {"notext": {"#week": ["QB changes", "Your defence:"]}})
         b["qb_changes"] = rows + old
         self.render(b, "qb changes", {
-            "count": {"#week #qb-changes .item": 4},
-            "text": {"#week #qb-changes": ["AAA: Sam Star → Ben Backup Jr.", "Star Out; 0 starts in last 6", "Your players: My Receiver",
-                                           "EEE: Kyle Allen → Eli Allen", "Kyle Allen Out; 4 starts in last 6",
-                                           "CCC: Sleeper lists Arm first; we expect Qb (6 starts in last 6)", "Your players: My Back",
-                                           "Your defence: FFF faces Eli Allen (new QB)",
-                                           "LAC: Sleeper lists Herbert first; we expect Uiagalelei", "4 teams"]},
-            "notext": {"#week #qb-changes": ["Uiagalelei →", "→ DJ", "Mac Jones", "SF", "BBB", "DDD", "Cee Qb →", "On waivers"]}})
+            "count": {"#week #qb-changes .item": 4, "#week #qb-changes .qc-eff": 3, "#week #qb-changes .qc-eff .chip.warn": 1,
+                      "#week #qb-changes .qc-eff .chip.bad": 2, "#week #qb-changes .qc-eff .chip.good": 0},
+            "text": {"#week #qb-changes": ["AAA: Backup for Star", "Better for Alpha (WR)", "Worse for Bravo (WR)",
+                                           "EEE: Eli Allen for Kyle Allen", "Worse for your DEF (FFF)",
+                                           "CCC: expect Qb", "LAC: expect Uiagalelei", "4 teams"]},
+            "notext": {"#week #qb-changes": ["→", "Out", "starts in last", "depth chart", "Sleeper lists", "Your players",
+                                             "Your defence", "faces", "Golf", "Mac Jones", "SF", "BBB", "DDD", "On waivers"]}})
+        self.qb_changes_board = b
+
+    def test_qb_changes_deliberate_breaks(self):
+        """Putting a reason line back, or the old "Your players" line, fails the smoke test; so does a better/worse
+        line that disagrees with the player's own QB change chip."""
+        self.test_qb_changes_board()
+        b = self.qb_changes_board
+        why = self.run_smoke(b, "qb reason back", page=lambda h: h.replace(
+            '<div class="qc-head">${qbHead(c)}</div>', '<div class="qc-head">${qbHead(c)}</div>${c.note ? `<div class="meta">${esc(c.note)}</div>` : ""}'))
+        self.assertNotEqual(why.returncode, 0)
+        self.assertIn("the QB-changes card explains itself", why.stderr + why.stdout)
+        yours = self.run_smoke(b, "qb your players back", page=lambda h: h.replace(
+            '${qbEffLines(c)}</div>`).join("")}', '${qbEffLines(c)}<div class="meta">Your players: ${(c.mine || []).map(m => esc(m.name)).join(", ")}</div></div>`).join("")}'))
+        self.assertNotEqual(yours.returncode, 0)
+        self.assertIn("Your players", yours.stderr + yours.stdout)
+        chip = self.run_smoke(b, "qb chip ignored", page=lambda h: h.replace("if (a) return Number(a.pct) > 0", "if (false) return Number(a.pct) > 0"))
+        self.assertNotEqual(chip.returncode, 0)
+        self.assertIn("his QB change chip", chip.stderr + chip.stdout)
 
     def test_auto_sub_slot_board(self):
         """The lineup rows judge close calls and the Starters total on a covered starter's slot worth
