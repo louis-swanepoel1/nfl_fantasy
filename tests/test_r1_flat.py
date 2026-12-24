@@ -102,7 +102,7 @@ class TheShare(unittest.TestCase):
 
 
 class On(unittest.TestCase):
-    """The mechanism with round 1's set, ("RB", "WR") (the shipped set, ("WR",), is pinned in Shipped)."""
+    """The mechanism with round 1's set, ("RB", "WR") (the shipped set, the same ("RB", "WR"), is pinned in Shipped)."""
 
     def setUp(self):
         for name, v in (("DERIVED_R1_FLAT", True), ("R1_FLAT_POS", ("RB", "WR"))):

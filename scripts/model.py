@@ -1914,7 +1914,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     if _LW.DERIVED_BASE and inp.matrix is not None and wk + 1 < LAST_REG_WEEK:
         ctx.base_later_values, notes = shared(ctx, ("base_later", wk), lambda: base_later_values(inp, wk, now_))
         warnings.extend(n for n in notes if n not in warnings)
-    # later_weeks.DERIVED_BASE_CHEAP (OFF) or DERIVED_R1_FLAT (ON, WR mean basis; later_weeks.base_own_wanted: True):
+    # later_weeks.DERIVED_BASE_CHEAP (OFF) or DERIVED_R1_FLAT (ON, RB and WR mean basis; later_weeks.base_own_wanted: True):
     # own_model's values before the blend replaces them, the two passes every build already made (this week's with its
     # neutral game, and next week's). No extra pass.
     ctx.base_raw_values = ({"live": _raw_values(ctx, ("live", wk)), "next": _raw_values(ctx, ("next", wk))}
