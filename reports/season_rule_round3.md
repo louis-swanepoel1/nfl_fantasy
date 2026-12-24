@@ -48,4 +48,11 @@ No push, no merge, no switch turned on or off, no board built, no fit run beyond
 
 ## Gate
 
-`python3 scripts/dev/gate.py --no-numpy` on da3d305e (the head before the commit that adds this file and the primary's registry line; that commit changes reports only): 152 modules, 3,834 tests, 0 failures, 0 errors, 89 skipped, 498 s (8 min 21 s wall), finished 16:12 SAST. `python3 scripts/dev/docs_check.py`: missing lines and tokens 0. Both were run again on the commit that adds this file; the counts of that last run are in the round's hand-over note.
+`python3 scripts/dev/gate.py --no-numpy` on da3d305e (the head before the commit that adds this file and the primary's registry line; that commit changes reports only): 152 modules, 3,834 tests, 0 failures, 0 errors, 89 skipped, 498 s (8 min 21 s wall), finished 16:12 SAST. `python3 scripts/dev/docs_check.py`: missing lines and tokens 0. Run again on 5f91f6dd, the commit that adds this file (finished 16:22 SAST): 152 modules, 3,834 tests, 0 failures, 0 errors, 89 skipped, 539 s; docs_check missing 0.
+
+## Project manager's check (24 Dec 2026, after 5f91f6dd; this section is the only change since that gate run)
+
+- Recomputed with `own_model.switch_verdict` from the saved rows of `reports/own_model.json`: QB fails for the single reason "2023 clearly worse (z -2.04, below -2)", pooled +0.10% (7.9053 to 7.8971, z 0.17, n 2,953), 4 of 6; RB, WR, TE, K and DEF pass with the numbers above.
+- `data/returns_params.json` against 5df20995: only `hurt_served` differs; the one served flag that moved is QB this week (yes to no); the two rule strings now state the season rule; `later.body` is concussion only.
+- Registry diff since 5df20995: no removed line. `protocol.RULE` is `season-equal-r2-2026-12-24`. All six own-model switches on; `data/blend_switch.json` and `BACKLOG.md` untouched.
+- The seven touched suites (own_model, protocol, season_rescore, hurt_last_game, hurt_this_week, returns, cards_absence) with numpy hidden: 360 tests OK, 11 skipped. docs_check: missing 0. The full gate was not run a third time: this section changes a report only.
