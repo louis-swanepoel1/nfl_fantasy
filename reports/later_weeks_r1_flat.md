@@ -671,3 +671,68 @@ Checked against the files, not the workers' summaries:
 
 Still open: no replay build, so there is no real before/after of the owner's drop, waiver and trade order for a week
 where later weeks exist; "no change today" rests on no rest-of-season number moving, not on a re-rank.
+
+
+## Switched on, 24 Dec 2026
+
+The owner, 24 Dec 2026 (option card): **"WR-only on for 2027"**; and on how a change is judged: "You mention 2026
+when stating whether or not something is successful. That view is too narrow. What happened previous season? 2026
+should not be the final call every time". `later_weeks.DERIVED_R1_FLAT = True`, `R1_FLAT_POS = ("WR",)`, share 0.30,
+mean basis (commit eae0da5a). RB and TE are unchanged; this week and next week never move.
+
+**Miss size and pick-right first, pooled over every season (2021-26):** rest-of-season sums MAE 9.424 → 9.367,
++0.58% (z 5.16; the plain all-rows pooled figure is +0.60%, z 5.3); close pairs picked right +1.96 points (z 6.08,
+91,705 pairs; WR pairs +3.02). Better in 6 of 6 seasons on the deciding leg, 2025 +0.59% (z 2.1) and 2026 +0.26%
+(z 0.9); best 2023 +1.09%. With 2026 left out the pooled gain is +0.64% (from the stored pooled and 2026 sums), so
+2026 pulls the figure down a little and decides nothing. Table (+ = smaller misses; from
+`reports/later_weeks_r1_flat_wr.json`, nothing re-scored; "won or tied" counts a season within 1 SE as a tie, as
+`protocol.verdict` does):
+
+| Change, leg (rows) | Pooled | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Won or tied (1 SE) | Pooled without 2026 |
+|---|---|---|---|---|---|---|---|---|---|
+| WR-only, mean leg (decides), rest-of-season sum, all rows | +0.60% z 5.3 (MAE 9.4242 -> 9.3675) | +0.60% z 1.9 | +0.44% z 1.6 | +1.09% z 4.8 | +0.49% z 2.0 | +0.59% z 2.1 | +0.26% z 0.9 | 6 of 6 | +0.64% (n 18125); z not available without a re-score |
+| WR-only, mean leg, weekly, all rows | +0.32% z 7.1 (MAE 4.9257 -> 4.9102) | +0.32% z 3.1 | +0.26% z 2.3 | +0.52% z 5.1 | +0.24% z 2.2 | +0.30% z 2.7 | +0.23% z 2.0 | 6 of 6 | +0.32% (n 50343); z not available without a re-score |
+| WR-only, median leg (decides nothing), weekly, all rows | +0.21% z 4.7 (MAE 4.7799 -> 4.7697) | +0.27% z 2.1 | +0.19% z 1.7 | +0.30% z 2.9 | +0.21% z 2.1 | +0.13% z 1.3 | +0.16% z 1.4 | 6 of 6 | +0.22% (n 50343); z not available without a re-score |
+| WR-only, median leg, rest-of-season sum, all rows | +0.56% z 4.7 (MAE 9.5026 -> 9.4499) | +0.88% z 2.3 | +0.47% z 1.9 | +0.80% z 4.1 | +0.48% z 2.0 | +0.37% z 1.2 | +0.16% z 0.5 | 6 of 6 | +0.60% (n 18125); z not available without a re-score |
+| WR-only, mean leg, ros_sum, WR rows | +1.21% z 5.3 | +1.22% z 1.9 | +0.92% z 1.6 | +2.09% z 4.8 | +0.98% z 2.1 | +1.19% z 2.1 | +0.54% z 0.9 | 6 of 6 | +1.28% (n 8680); z not available without a re-score |
+| WR-only, median leg, weekly, WR rows | +0.43% z 4.7 | +0.55% z 2.1 | +0.38% z 1.7 | +0.57% z 2.9 | +0.42% z 2.1 | +0.28% z 1.3 | +0.34% z 1.4 | 6 of 6 | +0.44% (n 24185); z not available without a re-score |
+| WR-only, close-pair pick-right (mean leg) | +1.96 pts z 6.08 (91,705 pairs; WR pairs +3.02 z 6.08; RB, TE 0.00) | not stored by season |||||| - | not available without a re-score |
+| For reference: round 1 RB+WR, mean leg, rest-of-season sum, all rows | +0.88% z 6.98 | +0.95% z 2.6 | +1.14% z 4.2 | +1.32% z 5.5 | +0.93% z 2.8 | +0.75% z 2.3 | +0.17% z 0.6 | 6 of 6 | not available without a re-score |
+
+Honesty line, unchanged: WR-only was chosen after round 1 on these rows, so the only fresh evidence is weeks graded
+after the switch-on. `protocol.verdict`'s legs were applied unchanged, including "not worse on the latest season"
+(2026 here, z 0.9: passes).
+
+**Diagnostic `rb_by_season` (exploratory, chosen after round 1, not wired: `R1_FLAT_POS` stays `("WR",)`).** Round 1
+left RB out on its 2026 cell alone. RB per season, from `reports/later_weeks_r1_flat.json` (`position_cells_leg_loss`)
+and the round-1 re-run's pick-right:
+
+| Round 1 flat 0.30, RB cell (exploratory, not wired) | Pooled | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Won or tied (1 SE) | Pooled without 2026 |
+|---|---|---|---|---|---|---|---|---|---|
+| mean leg, rest-of-season sum, RB rows | +1.02% z 5.0 (n 5874) | +1.01% z 2.0 | +2.02% z 3.5 | +0.76% z 1.6 | +1.41% z 2.7 | +0.55% z 1.3 | -0.27% z -1.0 | 6 of 6 | not available without a re-score |
+| median leg, weekly, RB rows | +0.42% z 4.3 (n 16380) | +0.03% z 0.1 | +1.14% z 4.3 | +0.57% z 2.0 | +0.77% z 3.5 | +0.05% z 0.3 | -0.34% z -1.6 | 5 of 6 | not available without a re-score |
+| RB close-pair pick-right, mean leg | +2.41 pts z 4.29 (20,611 pairs) | not stored by season |||||| - | not available without a re-score |
+| RB close-pair pick-right, median leg | +1.75 pts z 2.83 (17,110 pairs) | not stored by season |||||| - | not available without a re-score |
+
+RB gained in each of 2021-25 on both legs; 2025 was small (+0.55% mean, z 1.3; +0.05% median, z 0.3) and 2026 was
+the only loss (−0.27%, z −1.0 on the mean leg, a tie within 1 SE; −0.34%, z −1.6 on the median leg, a loss). On the
+mean leg RB is 6 of 6 won or tied, on the median leg 5 of 6. Widening to `("RB", "WR")` is a one-line change and the
+owner's call (he asked for a re-score under an equal-season rule, then to be asked).
+
+Registry: `reports/registry/qb_later_on_20261224.jsonl` (idea `qb_later_on`, registered at 47966fdf before any score,
+committed 42d7ef38; primary `switch_on_as_approved`, diagnostics `off_control`, `by_season_view`, `rb_by_season`).
+Branch `claude/qb-later-on`, not pushed, not merged: nothing is live until the chief of staff's PR is merged.
+
+Result of the round (all four registered conditions pass):
+1. QB frame re-run (`scripts/dev/qbdoubt/inputs.py`, `run.py`, `compare.py`; no `--record`): 0 differences in
+   3,117 numeric leaves against `reports/registry/qb_in_doubt_cut.json`. `inputs.py` printed MOVED for the cache's
+   2026 matrix rows (weeks 2-15 now hash 23cdfe8c..., round 1 b7379f77...); the scores did not move.
+2. WR-only frame re-run (`scripts/dev/r1flat/r1_flat_wr.py run dry`: nothing recorded or written): reproduction
+   gates (a)-(d) pass, RB and TE rows identical to the control; mean leg ROS-sum MAE 9.424 → 9.367, +0.58% (z 5.16),
+   6 of 6 seasons, WR starters +0.93% (z 2.33), pick-right +1.96 points (z 6.08).
+3. The 12 boards of 24 Dec 13:45 SAST (Week 16, `scripts/dev/boards.py`, offline, snapshot of the shared cache),
+   switches on against both patched off: 14 leaves differ in all, one per file, `in_doubt_p.QB` 0.95 → 0.83. No
+   number, chance or flag moved for any player; no QB asterisk changed (unlisted QBs all read 95.5%; Burrow 62% and
+   Lawrence 66%, both Questionable, stay starred). No WR later-week sum moved: Week 16's `ros.weekly` holds only
+   weeks 16 and 17, so no week after next exists this season. `off_control`: the both-off tree's 12 boards equal a build of commit 47966fdf on the same snapshot, leaf for leaf (0 differing leaves in 15 files).
+4. `scripts/dev/gate.py --no-numpy`, full: 157 modules, "Ran 3890 tests in 415.697s ... OK (skipped=89)".

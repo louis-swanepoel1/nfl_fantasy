@@ -317,3 +317,47 @@ re-run of it still leaves this json unchanged.
   (skipped=89)".
 - Still open: the before/after build of the 12 real boards for the page change (needs a cache with Sleeper's league
   files); the browser tests ran in the worker's run (148 tests OK), not in this gate run.
+
+
+## Switched on, 24 Dec 2026
+
+The owner, 24 Dec 2026 (option card): **"Switch on (Recommended)"**; and on how a change is judged: "You mention 2026
+when stating whether or not something is successful. That view is too narrow. What happened previous season? 2026
+should not be the final call every time". `derived_r6` `QB_IN_DOUBT_P` 0.83 is now in `ON` (commit 33a0df77); the
+page's Lineup note reads the board's cuts (24c50a38): "in doubt (a listing, or under 95% to play; a QB under 83%)".
+
+**Miss size and pick-right, every season: no change.** QB MAE 6.8178 → 6.8178 and close-pair pick-right 52.34% →
+52.34% (27,424 pairs), pooled 2022-26 and in each of 2022, 2023, 2024, 2025 and 2026: the cut moves a flag, never a
+chance or a number. What it changes is the star's meaning, season by season (from the stored json; nothing re-scored):
+
+| QB in-doubt cut 0.83 | Pooled 2022-26 | 2022 | 2023 | 2024 | 2025 | 2026 | Won or tied (1 SE) | Pooled without 2026 |
+|---|---|---|---|---|---|---|---|---|
+| Miss size (QB MAE) and close-pair pick-right | 0 change (MAE 6.8178 -> 6.8178; pick-right 52.34% -> 52.34%, 27,424 pairs) | 0 | 0 | 0 | 0 | 0 | 5 of 5 (tied) | 0 |
+| Flag quality J gain (z) | +21.7 (z 3.15) | -3.15 (z -0.72) | +5.35 (z 1.63) | +3.75 (z 1.0) | +15.75 (z 14.0) | +0.00 (z 0.0) | 5 of 5 (2022 lost by sign, within 1 SE) | +21.7 (2026 moved no row); z not available without a re-score |
+| Rows whose flag changed | | 357 | 367 | 355 | 335 | 0 | | |
+| Starter-level QBs starred, 0.95 -> 0.83 | 568 -> 36 | 82.1% -> 1.7% | 83.1% -> 1.2% | 72.6% -> 6.9% | 85.3% -> 7.9% | 3.5% -> 3.5% | | |
+| Flagged QB sat (unlisted, active) | 18.1% -> 64.2% (starter-level 3.9% -> 50%) | not stored by season ||||| | |
+| Starter-level sits that lose their star (of 24) | 4 | 1 | 1 | 2 | 0 | 0 | | |
+
+Flag quality J is better pooled (+21.7, z 3.15) and in 2025 (+15.75, z 14.0), 2024 (+3.75) and 2023 (+5.35); 2022
+is the one loss (−3.15, z −0.72, within 1 SE, so a tie by `protocol.verdict`), and 2026 moved no row (0.00). Seasons
+won or tied: 5 of 5 (4 of 5 by sign). The four starter-level sits that lose their star fell in 2022-24; none in 2025
+or 2026. Per-season flagged-sat rates are not stored; pooled 2022-26 a starred QB sat 64.2% of the time against 18.1%.
+
+Registry: `reports/registry/qb_later_on_20261224.jsonl` (idea `qb_later_on`, registered at 47966fdf before any score,
+committed 42d7ef38; primary `switch_on_as_approved`, diagnostics `off_control`, `by_season_view`, `rb_by_season`).
+Branch `claude/qb-later-on`, not pushed, not merged: nothing is live until the chief of staff's PR is merged.
+
+Result of the round (all four registered conditions pass):
+1. QB frame re-run (`scripts/dev/qbdoubt/inputs.py`, `run.py`, `compare.py`; no `--record`): 0 differences in
+   3,117 numeric leaves against `reports/registry/qb_in_doubt_cut.json`. `inputs.py` printed MOVED for the cache's
+   2026 matrix rows (weeks 2-15 now hash 23cdfe8c..., round 1 b7379f77...); the scores did not move.
+2. WR-only frame re-run (`scripts/dev/r1flat/r1_flat_wr.py run dry`: nothing recorded or written): reproduction
+   gates (a)-(d) pass, RB and TE rows identical to the control; mean leg ROS-sum MAE 9.424 → 9.367, +0.58% (z 5.16),
+   6 of 6 seasons, WR starters +0.93% (z 2.33), pick-right +1.96 points (z 6.08).
+3. The 12 boards of 24 Dec 13:45 SAST (Week 16, `scripts/dev/boards.py`, offline, snapshot of the shared cache),
+   switches on against both patched off: 14 leaves differ in all, one per file, `in_doubt_p.QB` 0.95 → 0.83. No
+   number, chance or flag moved for any player; no QB asterisk changed (unlisted QBs all read 95.5%; Burrow 62% and
+   Lawrence 66%, both Questionable, stay starred). No WR later-week sum moved: Week 16's `ros.weekly` holds only
+   weeks 16 and 17, so no week after next exists this season. `off_control`: the both-off tree's 12 boards equal a build of commit 47966fdf on the same snapshot, leaf for leaf (0 differing leaves in 15 files).
+4. `scripts/dev/gate.py --no-numpy`, full: 157 modules, "Ran 3890 tests in 415.697s ... OK (skipped=89)".
