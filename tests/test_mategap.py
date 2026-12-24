@@ -158,3 +158,72 @@ class Gate(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ------------------------------------------------------------------------------------------------ Stage 2: lean.py
+import lean as LN  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import pairwise  # noqa: E402
+
+
+def lrow(season, y, served, v, team="AAA", week=1, cell="standin|WR|1st"):
+    return {"season": season, "week": week, "team": team, "y": y, "served": served, "v": v, "cell": cell}
+
+
+class LeanHelpers(unittest.TestCase):
+    def test_extra_split_sums_to_absent(self):
+        absent, present = [0.25, 0.07], [0.20, 0.10, 0.05, 0.15]
+        parts = [LN.extra_share(absent, p, present) for p in present]
+        self.assertAlmostEqual(sum(parts), 0.32, places=12)
+        self.assertAlmostEqual(parts[0], 0.32 * 0.20 / 0.50, places=12)
+        self.assertEqual(LN.extra_share(absent, 0.1, [0.0, 0.0]), 0.0)
+
+    def test_v_and_lean(self):
+        self.assertAlmostEqual(LN.v_number(0.10, 0.05, 32.0, 1.8), 0.15 * 32.0 * 1.8)
+        self.assertEqual(LN.lean_num(7.3, 20.0, 0.0), 7.3)                  # control: exactly unchanged
+        self.assertAlmostEqual(LN.lean_num(8.0, 12.0, 0.25), 9.0)
+        self.assertEqual(LN.lean_num(1.0, -10.0, 0.5), 0.0)                 # floored at 0
+
+    def test_nested_pick_uses_earlier_seasons_only(self):
+        # 2021 rows reward w 0.5 (V right, served low); 2022 rows punish any lean (served right, V wild)
+        rows = [lrow(2021, 10.0, 6.0, 10.0) for _ in range(5)] + [lrow(2022, 5.0, 5.0, 30.0) for _ in range(50)]
+        p = LN.nested_picks(rows, seasons=(2021, 2022, 2023))
+        self.assertEqual(p[2021], 0.0)                                      # nothing earlier: unchanged
+        self.assertEqual(p[2022], 0.5)                                      # chosen on 2021 alone, not 2022's rows
+        self.assertEqual(p[2023], 0.1)                                      # 2021-22 together: the smallest lean
+        rows2 = rows + [lrow(2023, 0.0, 0.0, 99.0) for _ in range(500)]     # a later season never moves an earlier pick
+        self.assertEqual(LN.nested_picks(rows2, seasons=(2021, 2022, 2023)), p)
+
+    def test_control_scores_zero(self):
+        rows = [lrow(s, float(i % 7), float(i % 5), float(i % 3), team=f"T{i % 9}", week=i % 4)
+                for s in (2021, 2022) for i in range(60)]
+        y = [r["y"] for r in rows]
+        a = [r["served"] for r in rows]
+        b = [LN.lean_num(r["served"], r["v"], 0.0) for r in rows]
+        c = LN.compare(y, a, b, [r["season"] for r in rows], [(r["season"], r["week"], r["team"]) for r in rows],
+                       seasons=(2021, 2022))
+        self.assertEqual(c["gain"], 0.0)
+        self.assertTrue(all(d["gain"] == 0.0 and d["z"] == 0.0 for d in c["per"].values()))
+        b2 = [LN.lean_num(r["served"], r["v"], 0.5) for r in rows]
+        self.assertNotEqual(LN.compare(y, a, b2, [r["season"] for r in rows],
+                                       [(r["season"], r["week"], r["team"]) for r in rows], seasons=(2021, 2022))
+                            ["gain"], 0.0)
+
+    def test_pair_tally_matches_pairwise(self):
+        import random
+        rng = random.Random(3)
+        rows = [("WR", (2024, w), rng.uniform(0, 20), rng.uniform(0, 20), rng.uniform(0, 25), rng.random() < 0.2)
+                for w in (1, 2) for _ in range(30)]
+        t = LN.pair_tally(rows)
+        s = LN.pick_summary(t, boot=50)
+        hb = pairwise.hit_rate([((r[0],) + r[1], r[2], r[4]) for r in rows])
+        ha = pairwise.hit_rate([((r[0],) + r[1], r[3], r[4]) for r in rows])
+        self.assertEqual(s["own_b"]["close_pairs"], hb["close_pairs"])
+        self.assertAlmostEqual(s["own_b"]["close_hit"], round(hb["close_hit"], 5))
+        self.assertAlmostEqual(s["own_a"]["close_hit"], round(ha["close_hit"], 5))
+        same = LN.pick_summary(LN.pair_tally([r[:3] + (r[2],) + r[4:] for r in rows]), boot=20)
+        self.assertEqual(same["diff_same"]["diff"], 0.0)                     # after == before: no difference
+
+    def test_plateau(self):
+        curve = {0.1: {"gain": 0.10, "se": 0.05}, 0.25: {"gain": 0.12, "se": 0.05}, 0.5: {"gain": 0.01, "se": 0.05}}
+        self.assertEqual(LN.plateau(curve), 0.175)

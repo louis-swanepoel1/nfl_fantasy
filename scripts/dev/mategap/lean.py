@@ -44,6 +44,9 @@ T_COLS = {"WR": ("om_xtgt_cq", "om_tsh_c"), "TE": ("om_xtgt_q", "om_tsh")}
 PPT_COLS = ("p_rec_pts_per_tgt_s_shr", "p_rec_pts_per_tgt_c_shr")
 T_FALLBACK = "t_vol_att_g_l4"
 EPS = 1e-12
+OUT_JSON = ROOT / "reports" / "research_mate_gap.json"
+OUT_MD = ROOT / "reports" / "research_mate_gap.md"
+import pairwise  # noqa: E402  (standard library)
 
 
 # ------------------------------------------------------------------------------------------------ pure helpers
@@ -141,7 +144,6 @@ def pooled_subset(y, a, b, clus, mask):
 
 
 def _hit(a, b, pa, pb):
-    import pairwise
     return pairwise.hit(a, b, pa, pb)
 
 
@@ -349,6 +351,120 @@ def frame(join_path, cuts, mat, out):
                             "fallback t_vol_att_g_l4"}
     Path(out).write_bytes(gzip.compress(json.dumps({"meta": meta, "rows": rows}).encode()))
     print(json.dumps(meta, indent=1))
+
+
+# ------------------------------------------------------------------------------------------------ score
+def _r(x, nd=5):
+    return None if x is None else round(x, nd)
+
+
+def _cmp_out(c):
+    if c is None:
+        return None
+    return {"gain": _r(c["gain"]), "se": _r(c["se"]), "z": _r(c["z"], 3), "pct": _r(c["pct"], 6),
+            "mae_a": _r(c["mae_a"]), "mae_b": _r(c["mae_b"]), "n": c["n"],
+            "per": {s: {k: (_r(v, 6) if isinstance(v, float) else v) for k, v in d.items()} for s, d in c["per"].items()}}
+
+
+def _variant(rows, ws_by_season, y, a, season, clus, label):
+    """Score one variant: the after number, MAE (all rows, by position, the moved rows), pick-right."""
+    b = [lean_num(r["served"], r["v"], ws_by_season.get(r["season"], 0.0)) if r["v"] is not None else r["served"]
+         for r in rows]
+    moved = [abs(p - q) > EPS for p, q in zip(a, b)]
+    leaned = [r["v"] is not None for r in rows]
+    c = compare(y, a, b, season, clus)
+    by_pos = {pos: _cmp_out(compare(y, a, b, season, clus, [r["pos"] == pos for r in rows])) for pos in ("WR", "TE")}
+    sub = pooled_subset(y, a, b, clus, moved)
+    sub_all = pooled_subset(y, a, b, clus, leaned)
+    cells = {}
+    for cell in sorted({r["cell"] for r in rows if r["cell"]}):
+        m = [r["cell"] == cell for r in rows]
+        lr = [(r, bb) for r, bb, mm in zip(rows, b, m) if mm]
+        cells[cell] = {"subset": pooled_subset(y, a, b, clus, m),
+                       "bias_before": _r(sum(r["y"] - r["served"] for r, _ in lr) / len(lr)),
+                       "bias_after": _r(sum(r["y"] - bb for r, bb in lr) / len(lr)), "n": len(lr)}
+    tally = pair_tally([(r["pos"], (r["season"], r["week"]), p, q, r["y"], l)
+                        for r, p, q, l in zip(rows, a, b, moved)])
+    pick = {"pooled": pick_summary(tally),
+            "seasons": {s: pick_summary(tally, [w for w in tally if w[0] == s]) for s in SEASONS}}
+    print(label, "gain", _r(c["gain"]), "z", _r(c["z"], 2), "moved", sum(moved), "pick same diff",
+          pick["pooled"]["diff_same"])
+    return {"w": {str(k): v for k, v in ws_by_season.items()}, "cmp": _cmp_out(c), "by_pos": by_pos,
+            "subset_moved": sub, "subset_all_leaned": sub_all, "cells": cells, "moved": sum(moved),
+            "pick": pick}, c, sub
+
+
+def score(frame_path, record=False):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import protocol as P
+    F = json.loads(gzip.decompress(Path(frame_path).read_bytes()))
+    rows, meta = F["rows"], F["meta"]
+    y = [r["y"] for r in rows]
+    a = [r["served"] for r in rows]
+    season = [r["season"] for r in rows]
+    clus = [f"{r['season']}|{r['week']}|{r['team']}" for r in rows]
+    leaned = [r for r in rows if r["v"] is not None]
+    reg = P.Registry(P.REGISTRY_DIR / "mate_gap.jsonl")
+    out, verdicts = {}, {}
+    picks = nested_picks(leaned)
+    specs = [("control", {s: 0.0 for s in SEASONS})] + [(f"w_{w:g}", {s: w for s in SEASONS}) for w in GRID] + \
+        [("nested_w", picks)]
+    scored = {}
+    for variant, ws in specs:
+        res, c, sub = _variant(rows, ws, y, a, season, clus, variant)
+        out[variant] = res
+        scored[variant] = (c, sub)
+    assert abs(out["control"]["cmp"]["gain"]) < EPS and out["control"]["moved"] == 0, "control must score exactly 0"
+    assert all(abs(d["gain"]) < EPS for d in out["control"]["cmp"]["per"].values())
+    for variant, _ in specs:                          # every result recorded, then the verdicts read the registry
+        c, sub = scored[variant]
+        res = out[variant]
+        summ = (f"MAE gain {c['gain']:+.5f} a row (z {c['z']:+.2f}, {100 * c['pct']:+.3f}%), all served WR+TE rows "
+                f"n {c['n']}; moved rows n {res['moved']}" + ("" if sub is None else
+                f" gain {sub['gain']:+.4f} (z {sub['z']:+.2f})") + f"; close-pair pick-right after - before "
+                f"{res['pick']['pooled']['diff_same']['diff']} (z {res['pick']['pooled']['diff_same']['z']})")
+        if record:
+            reg.record(IDEA, variant, {"summary": summ, "gain": res["cmp"]["gain"], "z": res["cmp"]["z"],
+                                       "per": {str(s): (d["gain"], d["z"]) for s, d in res["cmp"]["per"].items()},
+                                       "w": res["w"], "subset_moved": sub,
+                                       "pick_same": res["pick"]["pooled"]["diff_same"]})
+    for variant, _ in specs:
+        c, sub = scored[variant]
+        v = P.verdict(c["per"], subset=None if sub is None else {k: sub[k] for k in ("gain", "se", "z", "n")},
+                      sound=SOUND, registry_entry=reg.entry(IDEA, variant))
+        verdicts[variant] = {k: v.get(k) for k in ("adopt", "path", "two_se", "small_win", "reasons", "watch",
+                                                   "expected_realised", "wins_or_ties", "season_block",
+                                                   "seasons_needed", "registry", "pooled")}
+    # the three readings (derivation_protocol.md section 1) on the leaned rows
+    curve = {}
+    for w in GRID:
+        m = [r["v"] is not None for r in rows]
+        b = [lean_num(r["served"], r["v"], w) if r["v"] is not None else r["served"] for r in rows]
+        curve[w] = pooled_subset(y, a, b, clus, m)
+    readings = {"nested_picks": {str(s): w for s, w in picks.items()}, "proposed_2026": picks[2026],
+                "pooled_optimum": boot_optimum(leaned), "curve": {str(w): curve[w] for w in GRID},
+                "plateau_centre": plateau(curve),
+                "by_cell_optimum": {c: boot_optimum([r for r in leaned if r["cell"] == c], boot=BOOT)
+                                    for c in meta["open_cells"]}}
+    edge = readings["pooled_optimum"]["optimum"] in (GRID[0], GRID[-1])
+    readings["on_grid_edge"] = edge
+    st = {"meta": meta, "variants": out, "verdicts": verdicts, "readings": readings, "primary": "nested_w",
+          "sound": SOUND, "close": CLOSE,
+          "leaned_n": {"all": len(leaned), **{str(s): sum(r["season"] == s for r in leaned) for s in SEASONS},
+                       **{c: sum(r["cell"] == c for r in leaned) for c in meta["open_cells"]}},
+          "v_vs_served": {"mean_v": _r(sum(r["v"] for r in leaned) / len(leaned)),
+                          "mean_served": _r(sum(r["served"] for r in leaned) / len(leaned)),
+                          "mean_actual": _r(sum(r["y"] for r in leaned) / len(leaned)),
+                          "mae_v": _r(sum(abs(r["y"] - r["v"]) for r in leaned) / len(leaned)),
+                          "mae_served": _r(sum(abs(r["y"] - r["served"]) for r in leaned) / len(leaned)),
+                          "mean_prior": _r(sum(r["prior"] for r in leaned) / len(leaned)),
+                          "mean_extra": _r(sum(r["extra"] for r in leaned) / len(leaned)),
+                          "mean_T": _r(sum(r["T"] for r in leaned) / len(leaned)),
+                          "mean_ppt": _r(sum(r["ppt"] for r in leaned) / len(leaned))}}
+    J = json.loads(OUT_JSON.read_text())
+    J["stage2"] = st
+    OUT_JSON.write_text(json.dumps(J, indent=1, default=str) + "\n")
+    print(json.dumps({"verdict": verdicts["nested_w"], "readings": readings}, indent=1, default=str)[:4000])
 
 
 if __name__ == "__main__":
