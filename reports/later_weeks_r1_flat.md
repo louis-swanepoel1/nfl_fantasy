@@ -1,5 +1,7 @@
 # Later weeks: R1's flat 0.30 Base share at RB/WR, as its own registered primary
 
+Round 2 (WR only, mean basis; exploratory, chosen after round 1): last section; script `scripts/dev/r1flat/r1_flat_wr.py`, numbers `reports/later_weeks_r1_flat_wr.json`, registry `reports/registry/later_weeks_r1_flat_wr.jsonl`.
+
 24 Dec 2026. Follows `reports/later_weeks_base_cheap.md` (its diagnostic `r1_flat_030`). Script:
 `scripts/dev/r1flat/r1_flat.py`. Numbers: `reports/later_weeks_r1_flat.json`. Registry:
 `reports/registry/later_weeks_r1_flat.jsonl` (5 variants, registered in commit `6f6969f9` before this run).
@@ -319,3 +321,180 @@ the switch was changed.** This section is the only edit.
   Serving WR only on the mean basis is the cautious alternative, and would need a decision, not a new run.
 - On, the sums (mean basis) would move while the shown weeks (median basis) do not: by design of the outcome, worth
   knowing before a switch-on. No live replay has been run with the switch on.
+
+## Round 2: WR only, mean basis (exploratory, chosen after round 1)
+
+**This variant was chosen after seeing round 1's table on the same rows. It is not a fresh sample, its z values
+overstate the evidence, and round 1's registered primary (`flat_030_rbwr`) still does not pass.**
+
+24 Dec 2026. Script `scripts/dev/r1flat/r1_flat_wr.py`, numbers `reports/later_weeks_r1_flat_wr.json`, registry
+`reports/registry/later_weeks_r1_flat_wr.jsonl` (3 variants, registered in commit `0be71c93` before any WR-only
+score; results in commit `cba86c6e`). The rule: a WR's week after next = 0.70 × today's Blend later value + 0.30 ×
+own_model's own later value, **on the mean basis only** (the sums). RB and TE keep today's value; the median basis
+(the shown weeks) keeps today's value. Same frame, control, losses and pick-right definition as round 1. Nothing
+tuned. No switch is turned on.
+
+### Headline (each against today's value)
+
+Miss size first, then pick-right on close pairs. The mean leg decides; the median leg is shown and decides nothing.
+
+| Leg | Rows | Miss size (MAE, points) | Gain | 2026 | WR starters (top 24) | Pick-right, close pairs |
+|---|---|---|---|---|---|---|
+| **Mean (ROS-sum MAE), decides** | all 20,228 player-origins | 9.424 → 9.367 | **+0.58% (z 5.2)** | +0.26% (z 0.9) | +0.93% (z 2.3) | **+1.96 points (z 6.1)**; starter pairs +0.92 (z 2.9) |
+| | WR only (9,717) | 9.717 → 9.599 | +1.21% (z 5.3) | +0.54% (z 0.9) | 13.283 → 13.159, +0.93% (z 2.3) | WR pairs +3.02 (z 6.1) |
+| Median (weekly MAE), decides nothing | all 55,658 player-weeks | 4.780 → 4.770 | +0.21% (z 4.6) | +0.16% (z 1.4) | +0.27% (z 1.6) | +1.88 points (z 5.7); starter pairs +0.88 (z 2.4) |
+| | WR only (26,793) | 4.927 → 4.905 | +0.43% (z 4.7) | +0.34% (z 1.4) | 6.955 → 6.936, +0.27% (z 1.6) | WR pairs +2.93 (z 5.7) |
+
+- The all-rows gain is the WR gain diluted: RB and TE rows are identical to the control and add exactly 0.
+- Pooled percentages are `protocol.verdict`'s (seasons pooled the protocol's way). Dividing the all-row MAE pairs
+  gives a little more: mean ROS sum +0.60% (z 5.3), median weekly +0.21% (z 4.7).
+- **2026 is positive but not beyond noise** on the deciding leg (+0.26%, z 0.9; WR rows +0.54%, z 0.9).
+- Pick-right pairs: 91,705 on the mean basis (59,530 WR), 73,444 on the median basis (47,318 WR). RB and TE pairs
+  score exactly 0.
+
+### Gates before anything was recorded: all passed
+
+| Gate | Result |
+|---|---|
+| (a) Control scores exactly 0, both bases, both losses | holds |
+| (b) RB rows (16,380; 5,874 player-origins) and TE rows (12,485; 4,637) identical to the control | holds; top-24 RB starters (4,995 rows, 1,702 origins) and top-12 TE starters (2,490 rows, 848 origins) score exactly 0 on both losses |
+| (c) WR cells equal round 1's | every WR cell of round 1's JSON matches exactly (pooled, 2026, starters, non-starters, six seasons, WR pick-right, both bases); the eight quoted figures match |
+| (d) Round 1's RB+WR mix re-run | equals round 1's JSON exactly (median weekly +0.32%, z 6.0; mean ROS sum +0.88%, z 7.0) |
+
+The input cache was unchanged after the run (file sizes and times checked).
+
+### The registered decision table
+
+Applied mechanically. A check holds at z ≥ −1. Targeted rows for the verdict = top-24 WR starters.
+
+| Check | Mean leg (ROS-sum MAE), decides | Median leg (weekly MAE), decides nothing |
+|---|---|---|
+| `protocol.verdict` over all frame rows | adopts, **2-SE path** (pooled +0.58%, z 5.2; 6 of 6 seasons; 2026 z 0.9; WR starters z 2.3) | by the rule alone: small-win path (pooled +0.21%, z 4.6, under the 0.5% size floor; 6 of 6; 2026 z 1.4; WR starters z 1.6). The registry refuses it: a diagnostic variant, never adoptable |
+| Expected realised gain | +0.40% | +0.03% |
+| (1) Pick-right, all close pairs | z 6.1, holds | z 5.7, holds |
+| (2) The other loss, pooled | weekly MAE on the mean basis +0.31% (z 7.0), holds | ROS sum on the median basis +0.53% (z 4.6), holds |
+| (3) WR rows: pooled / 2026 / starters | z 5.3 / 0.9 / 2.3, holds | z 4.7 / 1.4 / 1.6, holds |
+| (4) RB and TE rows identical to the control | holds | holds |
+| **Result** | **passes its registered rule** | same checks hold; not wired |
+
+**Reading: the WR-only mean-basis variant passes the rule registered for it. That is a pass of a post-hoc subset on
+rows already seen, not a pre-registered result.** What is new at this run is only the all-rows pooled figures with RB
+unmoved, the verdict path, and the comparison against RB+WR below; the WR cells were known at registration. The only
+fresh evidence would be weeks graded after a switch-on.
+
+### WR rows and WR starters
+
+| Basis | Loss | WR pooled | WR 2026 | WR starters | WR non-starters |
+|---|---|---|---|---|---|
+| Mean | **ROS sum** | 9.717 → 9.599, +1.21% (z 5.3) | 8.606 → 8.560, +0.54% (z 0.9) | 13.283 → 13.159, +0.93% (z 2.3) | 8.956 → 8.839, +1.30% (z 5.0) |
+| Mean | weekly | 5.113 → 5.080, +0.63% (z 7.1) | 5.031 → 5.008, +0.47% (z 2.0) | 7.049 → 7.040, +0.13% (z 1.0) | 4.663 → 4.626, +0.81% (z 7.5) |
+| Median | **weekly** | 4.927 → 4.905, +0.43% (z 4.7) | 4.893 → 4.877, +0.34% (z 1.4) | 6.955 → 6.936, +0.27% (z 1.6) | 4.456 → 4.434, +0.49% (z 4.5) |
+| Median | ROS sum | 9.664 → 9.554, +1.14% (z 4.7) | 8.690 → 8.662, +0.33% (z 0.5) | 13.327 → 13.157, +1.27% (z 3.0) | 8.882 → 8.786, +1.09% (z 4.2) |
+
+WR rows: 26,793 player-weeks, 9,717 player-origins; 2026: 2,608 and 1,037; starters: 5,048 and 1,709. Most of the
+gain is on the bench; a starter's ROS sum improves by about 0.12 points of error on 13.3.
+
+All rows, non-starters: mean ROS sum +0.69% (z 5.0); median weekly +0.26% (z 4.5).
+
+### By season
+
+| Leg | Cell | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|---|
+| Mean (ROS sum) | all rows | +0.60% (z 1.9) | +0.44% (z 1.6) | +1.09% (z 4.8) | +0.49% (z 2.0) | +0.59% (z 2.1) | +0.26% (z 0.9) |
+| | WR | +1.22% (z 1.9) | +0.92% (z 1.6) | +2.09% (z 4.8) | +0.98% (z 2.1) | +1.19% (z 2.1) | +0.54% (z 0.9) |
+| Mean (weekly, the other loss) | all rows | +0.32% (z 3.1) | +0.26% (z 2.3) | +0.52% (z 5.1) | +0.24% (z 2.2) | +0.30% (z 2.7) | +0.23% (z 2.0) |
+| Median (weekly) | all rows | +0.27% (z 2.1) | +0.19% (z 1.7) | +0.30% (z 2.9) | +0.21% (z 2.1) | +0.13% (z 1.3) | +0.16% (z 1.4) |
+| | WR | +0.55% (z 2.1) | +0.38% (z 1.7) | +0.57% (z 2.9) | +0.42% (z 2.1) | +0.28% (z 1.3) | +0.34% (z 1.4) |
+
+Positive in all six seasons on every row. 2026 is the smallest season on the deciding leg.
+
+### By horizon (weekly MAE; the ROS sum has no horizon)
+
+| Basis | Rows | w + 2 | w + 3 | w + 4 | w + 5 |
+|---|---|---|---|---|---|
+| Mean | all | +0.35% (z 6.6) | +0.28% (z 4.8) | +0.27% (z 4.3) | +0.37% (z 5.6) |
+| | WR | +0.69% (z 6.6) | +0.56% (z 4.8) | +0.53% (z 4.3) | +0.74% (z 5.6) |
+| Median | all | +0.26% (z 4.6) | +0.17% (z 2.9) | +0.17% (z 2.6) | +0.26% (z 4.0) |
+| | WR | +0.52% (z 4.6) | +0.34% (z 2.9) | +0.34% (z 2.6) | +0.52% (z 4.0) |
+
+No trend with distance.
+
+### Size of the move (WR starters, top 24)
+
+Identical to round 1's WR row (checked). Mean basis: one week moves 0.40 points on average (signed +0.07, 95th
+percentile 1.05, largest 3.27); a four-week sum moves 1.66 (signed +0.17, 95th percentile 4.47, largest 9.51; 598
+player-origins with all four weeks graded). Median basis, not wired: 0.45 a week (signed +0.23), four-week sum 1.84.
+
+### Bye-fallback rows (round 1's caveat)
+
+5,794 player-weeks (2,783 at WR; 1,855 player-origins, 890 at WR) where the control's next-week member fell back to
+the Blend's level. Without them:
+
+| Basis | Weekly, without | WR rows | 2026 | WR starters | ROS sum, without | WR rows | 2026 | WR starters |
+|---|---|---|---|---|---|---|---|---|
+| Mean | +0.34% (z 7.3) | +0.68% (z 7.4) | +0.29% (z 2.4) | +0.12% (z 0.9) | +0.62% (z 5.3) | +1.25% (z 5.3) | +0.36% (z 1.2) | +0.78% (z 1.8) |
+| Median | +0.24% (z 5.0) | +0.48% (z 5.0) | +0.18% (z 1.6) | +0.25% (z 1.5) | +0.55% (z 4.6) | +1.13% (z 4.6) | +0.13% (z 0.4) | +1.14% (z 2.6) |
+
+On the fallback rows alone: mean ROS sum +0.44% (z 1.9), median weekly +0.02% (z 0.2). The result does not rest on
+them.
+
+### Diagnostic `flat_030_wr_median`: the median basis in its own right (not wired)
+
+Weekly MAE 4.780 → 4.770, +0.21% (z 4.6), six of six seasons, 2026 +0.16% (z 1.4), WR starters +0.27% (z 1.6),
+pick-right +1.88 points (z 5.7). By the rule alone it would take the small-win path (expected realised +0.03%); as a
+registered diagnostic it cannot adopt. Its ROS sum on the median basis: 9.503 → 9.450, +0.53% (z 4.6), 2026 +0.16%
+(z 0.5), WR starters +1.27% (z 3.0). A median-basis WR share would be its own idea.
+
+### Diagnostic `wr_vs_rbwr`: what leaving RB out gives up, and what it avoids
+
+WR-only against round 1's RB+WR, paired on the same rows; **+ = WR-only is better**. WR and TE rows are identical
+between the two, so the whole difference is the RB rows, and each RB cell equals minus round 1's RB cell (checked:
+same points, opposite sign, same z).
+
+| Basis | Loss | All rows, pooled | All rows, 2026 | RB rows, pooled | RB rows, 2026 | RB starters | Pick-right, all pairs |
+|---|---|---|---|---|---|---|---|
+| Mean | **ROS sum** | 9.336 → 9.367, **−0.31% (z −4.8)** | +0.09% (z 1.0) | −1.03% (z −5.0) | +0.26% (z 1.0) | −0.40% (z −1.2) | −0.46 points (z −3.9); RB pairs −2.04 |
+| Mean | weekly | 4.902 → 4.910, −0.15% (z −5.3) | +0.06% (z 1.0) | −0.52% (z −5.7) | +0.17% (z 1.0) | −0.16% (z −1.2) | |
+| Median | **weekly** | 4.763 → 4.770, −0.11% (z −3.8) | +0.11% (z 1.6) | −0.42% (z −4.3) | +0.34% (z 1.6) | −0.16% (z −1.0) | −0.30 points (z −2.3); RB pairs −1.31 |
+| Median | ROS sum | 9.418 → 9.450, −0.32% (z −4.5) | 0.00% (z 0.0) | −1.05% (z −4.5) | +0.01% (z 0.0) | −0.98% (z −2.3) | |
+
+By season, mean ROS sum, all rows (+ = WR-only better): 2021 −0.35% (z −2.0), 2022 −0.71% (z −3.6), 2023 −0.23%
+(z −1.6), 2024 −0.45% (z −2.7), 2025 −0.17% (z −1.3), 2026 +0.09% (z 1.0).
+
+- **Gives up (pooled):** about a third of round 1's mean-leg gain. All rows +0.58% instead of +0.88%; RB+WR is
+  better in five of six seasons, and by more than noise pooled (z −4.8). RB rows lose the +1.02% (z 5.0) the RB
+  share earned over 2021–26, and RB close pairs lose 2.04 points of pick-right. Expected realised gain +0.40%
+  instead of +0.61%.
+- **Avoids (2026):** the RB share's one losing season. RB rows in 2026 are 0.26% better without it (z 1.0; 576
+  player-origins), all rows 2026 +0.09% (z 1.0). That is inside noise: WR-only is not shown to be better in 2026,
+  only not worse, and it removes the cell that sat at z −0.997 against the −1 bar in round 1.
+- So WR-only is the cautious choice, not the more accurate one on the record. It trades a measured pooled gain at RB
+  for not carrying a position that went the wrong way in the latest season.
+
+### Largest moves at the frame's latest 2026 origin (frame data, not a board)
+
+`moves_2026_last_origin` in the JSON: the 15 largest changes in the mean-basis later-week sum under RB+WR and under
+WR-only, at origin Week 10 of 2026 (236 player-origins). **These are research-frame rows, not today's board**, and
+at that origin every player has one graded week (the frame's 2026 is graded to Week 12), so a "sum" here is one week. The frame carries player
+ids only, no names. Largest moves are about 1.3 points either way (the top four are WRs and are the same under both
+settings); under RB+WR five of the 15 are RBs (largest −1.09), under WR-only none are.
+
+### What this run does not show
+
+- No fresh sample, no live replay, no board before/after: this task built no board and read none (this worktree
+  holds no `data/board.json`). The project manager's note that the saved boards are Week 16, with no weeks after
+  next left, was not checked here.
+- The mean basis feeds the sums (ROS value, drop cost, waiver gains and bids, trade values). The shown weeks (median
+  basis) would not move, so a WR's shown weeks and his sums would rest on slightly different numbers.
+- Inherited from round 1: the frame, the Blend before R1 as the control, the uninvestigated frame spot check.
+
+### Registry (round 2)
+
+| Variant | Role | Result |
+|---|---|---|
+| `flat_030_wr_mean` | **primary (exploratory, post-hoc)** | mean leg: 2-SE path, checks (1)–(4) hold; passes its registered rule |
+| `flat_030_wr_median` | diagnostic | positive, small (small-win size); not wired |
+| `wr_vs_rbwr` | diagnostic | WR-only is worse than RB+WR pooled (z −4.8), level or slightly better in 2026 (z 1.0) |
+
+Re-run: `python scripts/dev/r1flat/r1_flat_wr.py run` (about 5 seconds; `run dry` prints without recording). A
+re-run rewrites the JSON and leaves recorded registry results as they are.
