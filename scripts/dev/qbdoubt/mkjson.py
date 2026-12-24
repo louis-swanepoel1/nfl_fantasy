@@ -2,7 +2,8 @@
 
     python3 scripts/dev/qbdoubt/mkjson.py [<repo> [<folder with board_flags.json>]]
 
-Defaults: this repo; reports/qb_in_doubt_cut/board_flags.json (committed).
+Defaults: this repo; reports/qb_in_doubt_cut/board_flags.json (committed). A "round2" block already in the
+output (written by hand in round 2) is carried over unchanged.
 """
 import json, sys
 from pathlib import Path
@@ -45,5 +46,8 @@ out = {"idea": d["idea"], "primary": d["primary"], "bar": d["bar"], "source": "r
        "board": {k: b[k] for k in ("season", "week", "built_utc", "ledger_file", "options", "qbs_with_a_chance", "unlisted_can_differ", "kicked_off", "totals", "changes_vs_keep_095", "hair_trigger", "cross_check_wired_cut")},
        "board_per_roster": {g: {k: p[k] for k in ("qbs", "unlisted_can_differ", "kicked_off", "asterisks", "slight", "names")} for g, p in b["per_roster"].items()}}
 out["board"]["built_sast"] = "24 Dec 2026 09:24 SAST"
+_prev = R / "reports/qb_in_doubt_cut.json"  # round 2's block is written by hand (re-run, comparison, gate): kept as is
+if _prev.exists() and "round2" in json.loads(_prev.read_text()):
+    out["round2"] = json.loads(_prev.read_text())["round2"]
 (R / "reports/qb_in_doubt_cut.json").write_text(json.dumps(out, indent=1) + "\n")
 for k in keys: h = out["variants"][k]; print(k, h["flags_2022_26"], h["flagged_sat_pct"], h["unflagged_sat_pct"], h["flags_per_sit_caught"], h["sits_caught_pct"], h["starter_level_2022_26"], h["J_gain_total_2022_26"], h["flip_pct"], h["flip_pct_2022_26"], h["flagged_pct_range_2022_26"], h["counterfactual_2022_26"])

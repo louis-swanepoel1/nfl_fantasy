@@ -1649,5 +1649,183 @@
     "served_045": []
    }
   }
+ },
+ "round2": {
+  "registered": {
+   "variant": "r2_repro",
+   "kind": "diagnostic, never adoptable",
+   "at_utc": "2026-12-24T09:20:10Z",
+   "at_sast": "24 Dec 2026 11:20 SAST",
+   "commit": "7e9fcc8d",
+   "primary_unchanged": "qb_nested"
+  },
+  "rerun": {
+   "commands": [
+    "python3 scripts/dev/qbdoubt/inputs.py",
+    "python3 scripts/dev/qbdoubt/run.py",
+    "python3 scripts/dev/qbdoubt/compare.py",
+    "python3 scripts/dev/qbdoubt/board.py",
+    "python3 scripts/dev/qbdoubt/mkjson.py"
+   ],
+   "first_by": "d4da8da7",
+   "re_checked_for_this_report": true,
+   "recorded_to_registry": false
+  },
+  "comparison": {
+   "against": "reports/registry/qb_in_doubt_cut.json",
+   "leaves": 3379,
+   "numeric": 3117,
+   "boolean": 68,
+   "null": 77,
+   "string": 117,
+   "numeric_differences": 0,
+   "path_strings_made_repo_relative": 5,
+   "new_leaves_under_inputs": 25,
+   "retuned": false
+  },
+  "reproduced": {
+   "qb_rows": 5255,
+   "scored_rows": 3073,
+   "mae_before": 6.8178,
+   "mae_after": 6.8178,
+   "pick_right_close_pct": 52.34,
+   "close_pairs": 27424,
+   "J_at_0.83": 328.6,
+   "J_at_0.95": 300.25,
+   "nested_cuts": {
+    "2021": 0.95,
+    "2022": 0.55,
+    "2023": 0.83,
+    "2024": 0.83,
+    "2025": 0.83,
+    "2026": 0.83
+   },
+   "sound_path_z": {
+    "pooled": 3.15,
+    "2026": 0.0,
+    "targeted": 11.06
+   },
+   "auto_sub": {
+    "team_weeks": 588,
+    "team_seasons": 48,
+    "starting_qb_sat": 2
+   },
+   "board_flags_unchanged": true,
+   "this_json_unchanged_by_mkjson": true
+  },
+  "durable_inputs": [
+   {
+    "path": "reports/qb_in_doubt_cut/frame.json.gz",
+    "committed": true,
+    "bytes": 306292,
+    "sha256": "d84ad0ec266bdd9cb8eeb2568820cf82f9d0269141e0efc8286b914d4f650dbb"
+   },
+   {
+    "path": "reports/qb_in_doubt_cut/league_inputs.json.gz",
+    "committed": true,
+    "bytes": 7525,
+    "sha256": "e4ab99c81201e34f1444bd57e79c8da0e071dcb426fb43cc2ce906476c058be4"
+   },
+   {
+    "path": "reports/qb_in_doubt_cut/board_flags.json",
+    "committed": true,
+    "bytes": 21683,
+    "sha256": "fc1dac62fadb0ad0a19d462d439e4ee4ca3d0279b9d9e3c12583eada95dd1bcf"
+   },
+   {
+    "path": ".cache/research/qbdoubt/frame.json",
+    "committed": false,
+    "rebuilt_by": "scripts/dev/qbdoubt/inputs.py",
+    "bytes": 4557226,
+    "sha256": "9dc3e1d8830f03dfa9c21720769263a9b053297be6d93858527a103e02e571f5"
+   },
+   {
+    "path": ".cache/research/qbdoubt/ledger_2026_week_16.json",
+    "committed": false,
+    "private": true,
+    "rebuilt_by": "scripts/dev/qbdoubt/inputs.py (ledger blob 5ca0c6b5)",
+    "bytes": 1636414,
+    "sha256": "a64bf3bb57ad68f82c78188d1af52eb191843169e2443c473cff823a2441ed0d"
+   },
+   {
+    "path": ".cache/matrix_rows_2026_02..15.json",
+    "committed": false,
+    "weeks": "2-15, concatenated",
+    "sha256": "b7379f7751e6799e708f18da380ce03aa2c149a2af9eac4945098885ed9fda0e"
+   }
+  ],
+  "inputs_manifest": "reports/qb_in_doubt_cut/inputs.json",
+  "page_change": {
+   "board_key": "in_doubt_p",
+   "value_off": {
+    "default": 0.95,
+    "QB": 0.95
+   },
+   "value_on": {
+    "default": 0.95,
+    "QB": 0.83
+   },
+   "source": "status.in_doubt_cuts(), written in model.build_board",
+   "page": "index.html inDoubt reads doubtCut(p.pos); waiver rows pass pos; 0.95 only for a board without the key",
+   "smoke": "tests/smoke.mjs reads the same cut",
+   "tests": [
+    "tests/test_qb_in_doubt.py TheBoardCarriesTheCut (3)",
+    "tests/test_page.py test_the_pages_fallback_reads_the_boards_cut",
+    "tests/test_page.py test_a_waiver_rows_fallback_reads_the_boards_cut_for_his_position"
+   ],
+   "mutation_c_lt_0.95_fails": true,
+   "commits": [
+    "d4298d4a",
+    "15de06bb"
+   ],
+   "twelve_real_boards_diff": "not run: no cached Sleeper league files; fixture boards differ only in /in_doubt_p"
+  },
+  "cost": {
+   "group": "starter-level, 2022-26",
+   "sits": 24,
+   "sits_by_season": {
+    "2022": 2,
+    "2023": 2,
+    "2024": 7,
+    "2025": 10,
+    "2026": 3
+   },
+   "starred_keep_095": 22,
+   "starred_qb_nested": 18,
+   "lost": 4,
+   "lost_by_season": {
+    "2022": 1,
+    "2023": 1,
+    "2024": 2,
+    "2025": 0,
+    "2026": 0
+   },
+   "flags_keep_095": 568,
+   "flags_qb_nested": 36,
+   "fewer_flags": 532,
+   "fewer_flags_sat": 4,
+   "fewer_flags_sat_pct": 0.75,
+   "fewer_flags_played": 528
+  },
+  "gate": {
+   "command": "python3 scripts/dev/gate.py --no-numpy",
+   "modules": 151,
+   "ran": 3803,
+   "seconds": 555.026,
+   "result": "OK",
+   "skipped": 89,
+   "failures": []
+  },
+  "commits_round2": [
+   "7e9fcc8d",
+   "28096c50",
+   "d4da8da7",
+   "d4298d4a",
+   "15de06bb"
+  ],
+  "trailers": {
+   "7e9fcc8d": "Co-Authored-By: Claude Fable 5.2 + Claude-Session (that session's attribution instruction)",
+   "others": "exactly the brief's two lines"
+  }
  }
 }

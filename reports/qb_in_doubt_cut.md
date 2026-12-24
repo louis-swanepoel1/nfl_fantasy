@@ -4,7 +4,8 @@ Follow-up to `reports/play_calib_qb_k.md` §6, "the QB hair-trigger". A flag cut
 projection changes. Registered before any score (24 Dec 10:40 SAST): `reports/registry/qb_in_doubt_cut.jsonl`
 (`scripts/dev/qbdoubt/reg.py`); scored 10:48 SAST into `reports/registry/qb_in_doubt_cut.json`
 (`scripts/dev/qbdoubt/run.py`). Board counts: `scripts/dev/qbdoubt/board.py`. Every number here is in
-`reports/qb_in_doubt_cut.json`. Nothing is switched on.
+`reports/qb_in_doubt_cut.json`. Nothing is switched on. Round 2 (registered 24 Dec 11:20 SAST, `r2_repro`): the
+re-run from durable inputs reproduced every number, and the page's fallback now follows the switch (§11).
 
 ## 1. Short version
 
@@ -22,7 +23,9 @@ projection changes. Registered before any score (24 Dec 10:40 SAST): `reports/re
   | Served 0.45 | 429 | 66.0% | 3.0% | 1.5 | 34 (52.9%) |
 
   At 0.95 a starred starter-level QB sat 3.9% of the time and two in three were starred: the star said little. At 0.83 a starred one sat half the time.
-- **Cost:** the derived cut catches 82.7% of sits against 96.8% (starter-level: 18 of 24 against 22 of 24).
+- **Cost:** of the 24 times a starter-level QB sat in 2022-26, 4 would have had no star (18 starred against 22
+  today), all in 2022-24; 2026's 3 sits are starred either way. In return, 532 fewer stars, and 528 of those QBs played.
+- All sits, every QB: the derived cut catches 82.7% against 96.8%.
 - **Auto-sub value: thin, level.** In 588 league team-weeks (48 team-seasons, 2023-26) only 2 starting QBs sat and
   neither had a sound bench QB; gain 0.0 points per team-season for every variant (z 0.0). Registered
   counterfactual (chance he sat × the 13th QB's points, starter-level, 2022-26): 349.2 points from 36 flags against
@@ -36,8 +39,9 @@ projection changes. Registered before any score (24 Dec 10:40 SAST): `reports/re
   2022-25, when the learned rate read 94%, 72-85% of healthy starter-level QBs were starred.
 - **Wired, off:** `derived_r6` `QB_IN_DOUBT_P` = 0.83, named only (not in `ON`; `ON = True` does not reach it);
   `status.in_doubt_p(pos)`; `tests/test_qb_in_doubt.py` in the deploy gate. It changes on the owner's word only.
-- **One open call for the chief of staff:** the cells diagnostic says starter-level QBs and full-practice rows want
-  a lower cut (0.50, 0.43), by the registered 2-SE rule, for 0.30 and 0.15 of J (§3).
+- **Recommendation: one pooled QB cut, 0.83,** the middle of a flat stretch (0.74-0.91). The cells diagnostic's
+  starter-level and full-practice optima (0.50, 0.43; over 2 SE by the registered rule, for 0.30 and 0.15 of J) are
+  not a second value without their own registration (§3).
 
 ## 2. The derived value
 
@@ -182,8 +186,9 @@ L. Jackson is ruled out (chance 0).
 - **Never changes:** his chance of playing, any projection, expected points, ranges, lineup totals from points,
   odds, bids, trades; any listed, hurt-pending or ruled-out QB (in doubt or out at any cut); any other position.
   `SLIGHT_MISS` and every other cut.
-- **Page caveat:** the page reads `players[].in_doubt`; only a board without that key falls back to its own
-  `c < 0.95`. Current boards carry the key.
+- **Page:** the page reads `players[].in_doubt`, which every build stamps. A row without it falls back to the
+  board's cut for his position (`board.in_doubt_p`, round 2), and only a board without that key to 0.95. So the page
+  never re-decides: switch off, 0.95 everywhere, exactly as before; switch on, QB 0.83.
 - **Full check owed after 4 graded weeks on:** from the ledger, unlisted QBs' flags under both cuts against who
   sat (flagged and unflagged sit rates, flags per sit caught); week-to-week flips; that MAE and pick-right are
   unchanged; and the cells question (starter-level, full practice) re-read on the added rows. With no 2026 row
@@ -201,13 +206,21 @@ L. Jackson is ruled out (chance 0).
 | bar_sensitivity | diagnostic | 24 Dec 10:40 | 0.03 → 0.99; 0.10 → 0.83 |
 | slight_read | diagnostic | 24 Dec 10:40 | 0 rows in slight doubt at 0.83; agrees with 0.10 |
 | cells | diagnostic | 24 Dec 10:40 | starter-level and full practice differ over 2 SE |
+| r2_repro | diagnostic, never adoptable | 24 Dec 11:20 (commit 7e9fcc8d) | reproduced: 0 differences in 3,117 numeric leaves (3,379 leaves); nothing re-tuned |
 
 Registration commit 089e37b7; scores 39e288d1; wiring 8347c286 and abc03d4e. Results recorded 24 Dec 10:48 SAST.
+Round 2: registration 7e9fcc8d; durable inputs 28096c50, d4da8da7; page d4298d4a, 15de06bb; this report on top.
 
 Deviations:
-1. The worktree's `.cache` link is dangling; the run read the cache qbkcalib used (`nextw/.cache`).
-2. League files for the auto-sub replay came from scratch copies (2023-25) and a 2026 matchups copy; weeks 3-14,
-   and 3-15 in 2026.
+1. **Inputs are now durable.** Round 1 read the frame and league files from a session scratch folder and another
+   worktree's cache. Now `reports/qb_in_doubt_cut/` holds the round-1 frame (`frame.json.gz`), the packed league
+   inputs (`league_inputs.json.gz`), `board_flags.json` and `inputs.json` (every sha256); the private ledger week and
+   the unpacked frame are rebuilt in `.cache/research/qbdoubt/` by `scripts/dev/qbdoubt/inputs.py`, which checks
+   every sha256 (README there). `run.py`, `board.py` and `mkjson.py` read only these.
+2. **The re-run reproduced.** `run.py` from the durable inputs, then `compare.py`: 3,379 leaves (3,117 numeric), 0
+   differences; 25 new leaves under `inputs` record the sha256s read. Five path strings in the registry json were
+   made repo-relative. The frame rebuilt from today's cache and the league pack from Sleeper's API are byte-identical
+   to round 1's. Replay weeks as before: 3-14, and 3-15 in 2026.
 3. `sim_proj.json` is gone, so availcuts `frame_a` could not run; RB/WR/TE/K rows were rebuilt without that row
    filter and QB rows taken from the qbkcalib frame.
 4. "Thin" was not defined tightly in the registration. It was judged on team-seasons where a starting QB sat with
@@ -233,8 +246,17 @@ While it is off, one line under the derived switches: "`QB_IN_DOUBT_P` 0.83: wir
 behind `QB_IN_DOUBT_P`. Changes no flag in 2026 or on today's boards; it removes the hair-trigger (margin 0.5 →
 12.5 points). Owner's call to switch on. Open: (a) cells say starter-level and full-practice QBs want about 0.50
 (z −2.24, −2.97; J at stake 0.30 and 0.15): a separate registered test or leave; (b) full check after 4 graded
-weeks on; (c) the page's own `c < 0.95` fallback for a board without `in_doubt`; (d) QB slight-miss re-read if the
-10-30% band fills (9 rows)."
+weeks on; (c) QB slight-miss re-read if the 10-30% band fills (9 rows). Closed: the page's own `c < 0.95` fallback
+(the board carries the cut, `board.in_doubt_p`)."
+
+**Closed in round 2: the page's own 0.95.** The build writes `board.in_doubt_p` = {default, QB} from
+`status.in_doubt_cuts()` in `model.build_board`, so every league member's board has it; the page's fallback reads it
+by `p.pos`. Tests: `tests/test_qb_in_doubt.py` `TheBoardCarriesTheCut` (page rule = `status.in_doubt` on a grid,
+off and on) and two browser tests in `tests/test_page.py`; restoring `c < 0.95` fails both.
+
+**To confirm against the owner's rule (no model on the page):** the published board now carries the in-doubt cut,
+0.95 today and 0.83 for QBs only if switched on. It is a display threshold, not a weight or factor, but once on it
+shows that QBs use their own cut. Also at switch-on: the Lineup ⓘ note says "under 95% to play", wrong for QBs then.
 
 ## 10. Project manager's review (24 Dec)
 
@@ -242,13 +264,44 @@ weeks on; (c) the page's own `c < 0.95` fallback for a board without `in_doubt`;
   300.25 at 0.95, 316.0 at 0.94; nested picks 0.55 (run 0.37-0.74) for 2022 and 0.83 (run 0.81-0.86) for 2023-27;
   2022-26 flags 1,861 → 448 at a flat 0.83, flagged sat 18.1% → 64.3%, unflagged 1.6% → 2.8%; starter-level 568
   flags (22 sat) → 36 (18 sat). All match §1-§3.
-- **Where the gain comes from:** the 532 starter-level rows the derived cut stops starring (served 0.83 to under
-  0.95, 2022-26) sat 4 times, 0.75%. No scored 2026 row lies in that band, so 2026 neither supports nor contradicts.
+- **Where the gain comes from:** the 532 starter-level rows the derived cut stops starring (served under 0.95 and
+  at or over the nested cut, 0.55 in 2022 and 0.83 after; 2022-26) sat 4 times, 0.75%. No scored 2026 row lies in that band, so 2026 neither supports nor contradicts.
 - **0.83 is the middle of a flat stretch, not a sharp optimum:** any cut from 0.74 to 0.91 flags nearly the same rows.
   What is established is "below the 0.938-0.955 mass of settled QBs", not the second decimal.
 - **The cells call:** leave one pooled cut. The starter-level and full-practice optima (0.50, 0.43) differ on 0.30
   and 0.15 of J, a few rows, inside the same flat stretch; a second value would need its own registration.
 - **Switch:** `QB_IN_DOUBT_P` is in `VALUES`, not in `ON`. With numpy hidden, `test_qb_in_doubt`, `test_derived_r6`,
   `test_availability_cuts`, `test_play_calib`, `test_play_calib_qbk`, `test_plays_hurt`: 97 tests pass.
-- `reports/qb_in_doubt_cut.json` is written by `scripts/dev/qbdoubt/mkjson.py` (added; it reads the scratch scores
-  and board files named in it).
+- `reports/qb_in_doubt_cut.json` is written by `scripts/dev/qbdoubt/mkjson.py` from
+  `reports/registry/qb_in_doubt_cut.json` and `reports/qb_in_doubt_cut/board_flags.json`; it carries the
+  hand-written `round2` block over unchanged.
+
+## 11. Round 2: what changed and why
+
+Chief of staff review of 311a1468, point by point. Registered first (`r2_repro`, 24 Dec 11:20 SAST, 7e9fcc8d): the
+primary is unchanged and nothing was re-tuned. Round-2 facts are in `reports/qb_in_doubt_cut.json` under `round2`.
+
+1. **The page's fallback follows the switch.** Done. `status.in_doubt_cuts()` (scripts/status.py) feeds
+   `board.in_doubt_p` = {default, QB}, written once in `model.build_board`; `display.public_board` keeps it. The
+   page's `inDoubt` reads `doubtCut(p.pos)` and waiver rows pass `pos`; `tests/smoke.mjs` reads the same cut.
+   Off, the key reads 0.95 for both; on (in-process), QB 0.83. Tests: `TheBoardCarriesTheCut` (3 tests) and two
+   browser tests; the mutation back to `c < 0.95` fails both suites. Partly done: the before/after diff of the 12
+   real boards could not run (no cached Sleeper league files; the live site is blocked here). Fixture boards
+   before and after differ in one leaf, `/in_doubt_p`.
+2. **Durable inputs, and the re-run reproduced.** Done (§8, deviations 1-2; `reports/qb_in_doubt_cut/README.md`).
+   Re-run again for this report: `inputs.py` all ok; `run.py`; `compare.py` 0 differences in 3,117 numeric leaves.
+   MAE 6.8178 → 6.8178; pick-right 52.34% on 27,424 close pairs; J 328.6 at 0.83, 300.25 at 0.95; nested picks
+   0.55 (2022), then 0.83; z 3.15 / 0.0 / 11.06; control 0; replay 588 team-weeks, 48 team-seasons, 2 sits.
+   `board.py` and `mkjson.py` rewrite their files byte for byte. No scratch path is left in the scripts or files.
+3. **The `.cache` link.** Done: it points at `nextw`'s cache, which exists; `git ls-files .cache` is empty, and the
+   link stays untracked.
+4. **Owner cost line.** Done (§1): 4 of 24 starter-level sits lose their star (18 against 22), all in 2022-24; 532
+   fewer stars, 528 of them on QBs who played. The recommendation stays one pooled cut, 0.83.
+5. **CLAUDE.md and BACKLOG.md not edited** (§9 is text for the chief of staff). Full offline gate, numpy hidden
+   (`scripts/dev/gate.py --no-numpy`): 151 modules, "Ran 3803 tests in 555.026s ... OK (skipped=89)", no failures. It ran on the committed code; only this report and `mkjson.py` changed after it.
+6. **Commit trailers.** Every round-2 commit ends with exactly the brief's two lines except the registration
+   commit 7e9fcc8d, which carries `Co-Authored-By: Claude Fable 5.2` (that session's attribution instruction named
+   it). History was not rewritten.
+
+One small script change outside the report: `mkjson.py` now carries the hand-written `round2` block over, so a
+re-run of it still leaves this json unchanged.
