@@ -133,10 +133,18 @@ def tie_median(grid, us):
     return tied[(len(tied) - 1) // 2]
 
 
-def pick_from_curve(u, grid=GRID, down=DOWN, up=UP):
+def pick_from_curve(u, grid=None, down=None, up=None):
     """(cut, edge) from {cut: U}. The registered grid first; a pick on its lower edge extends down, on its upper
-    edge up; edge is True when the pick is still on the extended edge (never an answer)."""
+    edge up; edge is True when the pick is still on the extended edge (never an answer), or on an edge that has
+    no extension (the row pack's floor). Defaults: the scheme in force (GRID, DOWN, UP)."""
+    grid, down, up = GRID if grid is None else grid, DOWN if down is None else down, UP if up is None else up
+    if not grid:
+        raise ValueError("empty grid")
     p = tie_median(grid, [u[c] for c in grid])
+    if p == grid[0] and not down and len(grid) > 1:
+        return p, True
+    if p == grid[-1] and not up and len(grid) > 1:
+        return p, True
     if p == grid[0] and down:
         g = list(down) + list(grid)
         p = tie_median(g, [u[c] for c in g])
@@ -148,13 +156,15 @@ def pick_from_curve(u, grid=GRID, down=DOWN, up=UP):
     return p, False
 
 
-def curve(rows, b, key="lift", cuts=FULL):
+def curve(rows, b, key="lift", cuts=None):
+    cuts = FULL if cuts is None else cuts
     return {c: utility(rows, c, b, key) for c in cuts}
 
 
-def nested_pick(rows, grid=GRID, seasons=SEASONS, key="lift", down=DOWN, up=UP):
+def nested_pick(rows, grid=None, seasons=SEASONS, key="lift", down=None, up=None):
     """{season Y: {"cut", "edge", "b"}}: Y's cut is the argmax of U on the rows of seasons before Y, with the
     baseline from those seasons only. Y's own rows are never read."""
+    grid, down, up = GRID if grid is None else grid, DOWN if down is None else down, UP if up is None else up
     out = {}
     for y in seasons:
         train = [r for r in rows if r["season"] < y]
@@ -546,6 +556,10 @@ def run(record=False):
     if record:
         for name, res in variants.items():
             reg.record(IDEA, name, _compact(res))
+    if OUT_JSON.exists():
+        prior = json.loads(OUT_JSON.read_text()).get("mate_share")
+        if prior:
+            out["mate_share"] = prior          # the second idea's results (score.py mate) are kept as they are
     OUT_JSON.write_text(json.dumps(out, indent=1, sort_keys=True, default=str) + "\n")
     return out
 
@@ -594,13 +608,13 @@ def _side(s):
     return f"{s['n']} | {_pct(s['hit'])} | {_f(s['lift'], 2, True)} | {_f(s['net'], 2, True)}"
 
 
-def tables(out):
+def tables(out, what="surfaced players"):
     L = []
     V = out["variants"]
     for g in ("RB", "REC"):
         G = out["groups"][g]
         pv = V["nested_net_lift"][g]
-        L += [f"### {g}: surfaced players at today's cut ({pv['today']}) and at the walk-forward cut", "",
+        L += [f"### {g}: {what} at today's cut ({pv['today']}) and at the walk-forward cut", "",
               "| Seasons | Cut used | Today: n | hit | lift | net lift | Derived: n | hit | lift | net lift |",
               "|---|---|---|---|---|---|---|---|---|---|"]
         for r in G["lead"]["rows"]:
@@ -614,12 +628,24 @@ def tables(out):
     return "\n".join(L)
 
 
+def _vline(name, g, v):
+    ps = v["per_season"]
+    ys = sorted(ps, key=int)
+    return (f"| {name} | {g} | {' '.join(str(v['cuts'][y]) for y in sorted(v['cuts'], key=int))} | "
+            f"{v['proposed']}{' (edge)' if v['proposed_edge'] else ''} | {_f(v['pooled']['gain'], 4, True)} | "
+            f"{_f(v['pooled']['se'], 4)} | {_f(v['pooled']['z'], 2, True)} | "
+            f"{' '.join(_f(ps[y]['z'], 1, True) for y in ys)} | {sum(ps[y]['n_diff'] for y in ys)} of {sum(ps[y]['n'] for y in ys)} |")
+
+
 def variant_rows(out):
     L = ["| Variant | Group | Cuts 2021..26 | Proposed | Pooled gain | SE | z | Seasons z (2021..26) | Rows changed |",
          "|---|---|---|---|---|---|---|---|---|"]
     V = out["variants"]
 
     def line(name, g, v):
+        L.append(_vline(name, g, v))
+
+    def _unused(name, g, v):
         ps = v["per_season"]
         ys = sorted(ps, key=int)
         L.append(f"| {name} | {g} | {' '.join(str(v['cuts'][y]) for y in sorted(v['cuts'], key=int))} | "
@@ -843,17 +869,195 @@ No derived cut passed, so there is no `scripts/derived_keyshare.py`. If one is a
 `go_for_it.KEY_SHARE` and `blend_model.TRIG_KEY_*`. The last is a Blend input pinned by a test: following it
 would need a `FIELDS_VERSION` bump and a `blend-train` rebuild, which the owner approves.
 """
+    md += mate_md(out)
     OUT_MD.write_text(md)
     return md
 
 
+# ---------------------------------------------------------------- MATE_SHARE (the second idea)
+
+MATE_IDEA = "mate_share_cut"
+ALL = 10 ** 6            # the unit is every free-agent-proxy candidate row, not the top 3
+MATE = {"grid": [round(0.05 + 0.025 * i, 3) for i in range(15)],      # 0.05 .. 0.40, the registered grid
+        "down": [],                                                    # the pack holds no absence under 0.05
+        "up": [round(0.45 + 0.05 * i, 2) for i in range(8)],           # the extension above 0.40, to 0.80
+        "today": {"RB": 0.30, "REC": 0.15}, "base_s": MIN_S}
+MATE_DIAG = ("baseline_s10",
+             "Diagnostic, registered before any mate_share_cut row was scored. The primary's method on every "
+             "free-agent-proxy candidate row, with the baseline read literally as key_share_cut's: team-week-groups "
+             "with no known-out teammate of share >= 0.10 (so the 0.05-0.10 events sit inside the baseline). The "
+             "primary, by the task brief, reads the baseline as no known-out teammate of share >= 0.05, because "
+             "this grid starts at 0.05 and a baseline holding scored events would be measured against itself.")
+
+
+class scheme:
+    """Run the same helpers under another idea's grid, today's cut and baseline bar; restores on exit."""
+    NAMES = ("GRID", "DOWN", "UP", "FULL", "TODAY", "BASE_S")
+
+    def __init__(self, grid, down, up, today, base_s):
+        self.new = {"GRID": list(grid), "DOWN": list(down), "UP": list(up),
+                    "FULL": list(down) + list(grid) + list(up), "TODAY": dict(today), "BASE_S": base_s}
+
+    def __enter__(self):
+        g = globals()
+        self.old = {k: g[k] for k in self.NAMES}
+        g.update(self.new)
+        return self
+
+    def __exit__(self, *a):
+        globals().update(self.old)
+        return False
+
+
+def mate_scheme(base_s=None):
+    return scheme(MATE["grid"], MATE["down"], MATE["up"], MATE["today"], MATE["base_s"] if base_s is None else base_s)
+
+
+def mate_register():
+    reg = P.Registry(REG)
+    reg.register(MATE_IDEA, MATE_DIAG[0], MATE_DIAG[1], primary=False)
+    print("registered", MATE_IDEA, MATE_DIAG[0], "| primary:", reg.primary(MATE_IDEA))
+
+
+def mate_group(rows, group, entry=None, sound=SOUND):
+    """One group under the scheme in force: ({tables}, {variant: result}). Every candidate row is a unit."""
+    base = view(rows, group)
+    sr = surfaced(base, ALL)
+    positions = sorted({r["pos"] for r in sr})
+    b_all = baseline(sr, ALL_SEASONS)
+    prim = score_variant(base, group, keep=ALL)
+    kw = {} if entry is None else {"registry_entry": entry}
+    ver = P.verdict(prim["per_season"], subset=prim["subset"], sound=sound, **kw)
+    thin = prim["n_surfaced_s10"] < THIN
+    bs = prim["_bs"]
+    g = {"baseline_all": b_all, "baseline_by_season": {y: baseline(sr, [y]) for y in ALL_SEASONS},
+         "thin": thin, "n_rows_s10": prim["n_surfaced_s10"], "n_rows_events": sum(1 for r in sr if r["s"] >= MIN_S - EPS),
+         "n_rows_all": len(sr), "lead": lead_table(sr, group, prim["cuts"], bs), "cells": cell_table(sr, b_all),
+         "cut_curve": cut_curve(sr, b_all)}
+    v = {"nested_net_lift": dict(_strip(prim), verdict=ver, decision=decide(prim, ver, thin),
+                                 nested_baselines={y: bs[y] for y in SEASONS})}
+    t = TODAY[group]
+    scored = [r for r in sr if r["season"] in SEASONS and r["s"] >= MIN_S - EPS]
+    ctl = paired(scored, t, t, b_all)
+    pc = P.pooled(ctl)
+    assert pc["gain"] == 0.0 and all(c["gain"] == 0.0 and c["sum"] == 0.0 for c in ctl.values()), "control not 0"
+    v["today"] = {"cut": t, "per_season": ctl, "pooled": pc,
+                  "surfaced": summary([r for r in scored if r["s"] >= t - EPS], b_all)}
+    v["nested_net_hit"] = _strip(score_variant(base, group, key="hit", keep=ALL))
+    po = dict(bootstrap(sr, positions)["all"])
+    po.pop("picks")
+    po.update(today=t, today_in_interval=po["interval"][0] - EPS <= t <= po["interval"][1] + EPS,
+              today_on_plateau=t in po["plateau"], in_sample=True, hit=_pooled_hit(sr, positions))
+    v["pooled_optimum"] = po
+    return g, v
+
+
+def mate(record=False):
+    pack, sha = load()
+    rows = pack["rows"]
+    reg = P.Registry(REG)
+    entry = reg.entry(MATE_IDEA, "nested_net_lift")
+    assert reg.entry(MATE_IDEA, MATE_DIAG[0]), "register the baseline diagnostic first (score.py mate-register)"
+    M = {"input_sha256": sha, "grid": MATE["grid"], "full_grid": MATE["down"] + MATE["grid"] + MATE["up"],
+         "today": MATE["today"], "base_s": MATE["base_s"], "boot": BOOT, "seed": SEED, "groups": {},
+         "unit": "every free-agent-proxy candidate row (below the team's top 2 of the group), any rank by our number"}
+    variants = defaultdict(dict)
+    with mate_scheme():
+        for group in ("RB", "REC"):
+            g, v = mate_group(rows, group, entry)
+            M["groups"][group] = g
+            for name, res in v.items():
+                variants[name][group] = res
+    with mate_scheme(base_s=0.10):
+        for group in ("RB", "REC"):
+            variants[MATE_DIAG[0]][group] = _strip(score_variant(view(rows, group), group, keep=ALL))
+    M["variants"] = variants
+    if record:
+        for name, res in variants.items():
+            reg.record(MATE_IDEA, name, _compact(res))
+    out = json.loads(OUT_JSON.read_text())
+    out["mate_share"] = json.loads(json.dumps(M, sort_keys=True, default=str))
+    OUT_JSON.write_text(json.dumps(out, indent=1, sort_keys=True, default=str) + "\n")
+    return out
+
+
+MATE_NOTES = ""          # the reading of the numbers, written after the scores were recorded
+
+
+def mate_md(out):
+    M = out.get("mate_share")
+    if not M:
+        return ""
+    V, G = M["variants"], M["groups"]
+    L = ["", "## MATE_SHARE", "",
+         "`spikes.MATE_SHARE` (today RB 0.30 of carries, WR and TE 0.15 of targets) is the out teammate's share at "
+         "which a candidate in Players to gamble on gets the \"teammate out\" sign (`spikes.triggers`' mates filter). "
+         "Registered as `mate_share_cut` in the same commit as the first idea, before any row was built.", "",
+         f"- **Unit:** {M['unit']}; s is the largest known-out same-group teammate share.",
+         f"- **Grid:** {M['grid'][0]} to {M['grid'][-1]} step 0.025, extended up to {M['full_grid'][-1]}. There is no "
+         "extension down: the row pack holds no absence under 0.05, so a pick of 0.05 is an edge and never an answer.",
+         f"- **Baseline:** the same candidates in team-week-groups with no known-out teammate of share {M['base_s']} "
+         "or more (the rows allow it: every absence in the pack is 0.05 or more, so these are the team-weeks with no "
+         "known absence at all). The first idea's 0.10 bar would put this grid's 0.05 to 0.10 events inside their own "
+         "baseline. The literal 0.10 reading is the diagnostic `baseline_s10`, registered before scoring.",
+         "- **Scoring:** as the first idea: nested walk-forward pick (2020 warm-up), paired against today's cut on "
+         "identical rows (every candidate row of an event with a known-out share of 0.05 or more), SE clustered by "
+         "team-game, `protocol.verdict` with `protocol.season_check`.", "", "### Verdict", ""]
+    for g in ("RB", "REC"):
+        v, Gg = V["nested_net_lift"][g], G[g]
+        ps = v["per_season"]
+        ys = sorted(ps, key=int)
+        sub = v.get("subset") or {}
+        L.append(
+            f"- **{g}: {v['decision']['label']}.** Today {v['today']}; walk-forward pick {v['proposed']}"
+            f"{' (edge)' if v['proposed_edge'] else ''} (by season {', '.join(str(v['cuts'][y]) for y in sorted(v['cuts'], key=int))}). "
+            f"Pooled gain {_f(v['pooled']['gain'], 3, True)} net points a row (SE {_f(v['pooled']['se'], 3)}, "
+            f"z {_f(v['pooled']['z'], 2, True)}); season z {', '.join(_f(ps[y]['z'], 1, True) for y in ys)} "
+            f"({sum(ps[y]['n_diff'] for y in ys)} of {sum(ps[y]['n'] for y in ys)} rows change). Rows that change: "
+            f"{_f(sub.get('gain'), 2, True)} (z {_f(sub.get('z'), 2, True)}, n {sub.get('n', '-')}). "
+            f"`protocol.verdict`: adopt {v['verdict'].get('adopt')}, path {v['verdict'].get('path')}; seasons below z -2: "
+            f"{v['blocks'] or 'none'}. Candidate rows 2020-26: {Gg['n_rows_all']} in all, {Gg['n_rows_events']} in events, "
+            f"{Gg['n_rows_s10']} at a share of 0.10 or more{' (thin: under 300)' if Gg['thin'] else ''}.")
+    if MATE_NOTES:
+        L += ["", MATE_NOTES.strip()]
+    L += ["", "### Lead tables (candidate player-weeks 2021-26)", "",
+          "hit = would start in a 12-team PPR lineup; lift = actual minus our number; net = lift minus the no-sign "
+          "baseline. Seasons with under 30 rows on either side are merged.", "",
+          tables(M, what="candidates"), "### The three readings", ""]
+    for g in ("RB", "REC"):
+        v, po = V["nested_net_lift"][g], V["pooled_optimum"][g]
+        L.append(
+            f"- **{g}.** Walk-forward pick **{v['proposed']}**{' (edge)' if v['proposed_edge'] else ''}. Pooled optimum "
+            f"2021-26 **{po['optimum']}**{' (edge)' if po['edge'] else ''}, team-season bootstrap interval "
+            f"{po['interval'][0]} to {po['interval'][1]} ({M['boot']} resamples). Plateau centre **{po['plateau_centre']}** "
+            f"({po['plateau'][0]} to {po['plateau'][-1]}, {len(po['plateau'])} of {len(M['full_grid'])} grid values within "
+            f"1 SE of the best). Today's {po['today']} is {'inside' if po['today_in_interval'] else 'outside'} the interval "
+            f"and {'on' if po['today_on_plateau'] else 'off'} the plateau. On the hit objective the pooled optimum is "
+            f"{po['hit']['optimum']} (interval {po['hit']['interval'][0]} to {po['hit']['interval'][1]}, {po['hit']['boots']} resamples).")
+    L += ["", "### Every variant", "",
+          "| Variant | Group | Cuts 2021..26 | Proposed | Pooled gain | SE | z | Seasons z (2021..26) | Rows changed |",
+          "|---|---|---|---|---|---|---|---|---|"]
+    for name in ("nested_net_lift", "nested_net_hit", "baseline_s10"):
+        for g in ("RB", "REC"):
+            L.append(_vline(name, g, V[name][g]))
+    L += ["", "`today` (the control) scores exactly 0 in every season for both groups (asserted in the run). "
+          "`nested_net_hit` gains are in hit-rate points a row; the others in net fantasy points a row. "
+          "`pooled_optimum` is the three-readings list above.", ""]
+    for g in ("RB", "REC"):
+        L += [f"### {g}: by share cell (2021-26; neighbours under 30 rows merged)", "", _cells_md(G[g]["cells"]), "",
+              f"### {g}: every candidate at or above each cut (2021-26)", "", _curve_md(G[g]["cut_curve"]), "",
+              f"### {g}: the no-sign baseline (no known-out teammate of share {M['base_s']} or more)", "", _base_md(G[g]), ""]
+    return "\n".join(L) + "\n"
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
-    if cmd == "run":
-        run(record="--record" in sys.argv)
-    o = json.loads(OUT_JSON.read_text())
-    if cmd == "report":
-        report(o)
-    else:
-        print(tables(o))
-        print(variant_rows(o))
+    if cmd == "mate-register":
+        mate_register()
+        sys.exit(0)
+    if cmd == "mate":
+        mate(record="--record" in sys.argv)
+        o = json.loads(OUT_JSON.read_text())
+        with mate_scheme():
+            print(mate_md(o))
+        sys.exit(0)
