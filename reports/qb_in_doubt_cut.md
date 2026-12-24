@@ -235,3 +235,20 @@ behind `QB_IN_DOUBT_P`. Changes no flag in 2026 or on today's boards; it removes
 (z −2.24, −2.97; J at stake 0.30 and 0.15): a separate registered test or leave; (b) full check after 4 graded
 weeks on; (c) the page's own `c < 0.95` fallback for a board without `in_doubt`; (d) QB slight-miss re-read if the
 10-30% band fills (9 rows)."
+
+## 10. Project manager's review (24 Dec)
+
+- **Recomputed from the frame, independently of `run.py`:** 3,073 scored rows (1,018 starter-level); J 328.6 at 0.83,
+  300.25 at 0.95, 316.0 at 0.94; nested picks 0.55 (run 0.37-0.74) for 2022 and 0.83 (run 0.81-0.86) for 2023-27;
+  2022-26 flags 1,861 → 448 at a flat 0.83, flagged sat 18.1% → 64.3%, unflagged 1.6% → 2.8%; starter-level 568
+  flags (22 sat) → 36 (18 sat). All match §1-§3.
+- **Where the gain comes from:** the 532 starter-level rows the derived cut stops starring (served 0.83 to under
+  0.95, 2022-26) sat 4 times, 0.75%. No scored 2026 row lies in that band, so 2026 neither supports nor contradicts.
+- **0.83 is the middle of a flat stretch, not a sharp optimum:** any cut from 0.74 to 0.91 flags nearly the same rows.
+  What is established is "below the 0.938-0.955 mass of settled QBs", not the second decimal.
+- **The cells call:** leave one pooled cut. The starter-level and full-practice optima (0.50, 0.43) differ on 0.30
+  and 0.15 of J, a few rows, inside the same flat stretch; a second value would need its own registration.
+- **Switch:** `QB_IN_DOUBT_P` is in `VALUES`, not in `ON`. With numpy hidden, `test_qb_in_doubt`, `test_derived_r6`,
+  `test_availability_cuts`, `test_play_calib`, `test_play_calib_qbk`, `test_plays_hurt`: 97 tests pass.
+- `reports/qb_in_doubt_cut.json` is written by `scripts/dev/qbdoubt/mkjson.py` (added; it reads the scratch scores
+  and board files named in it).
