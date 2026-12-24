@@ -41,7 +41,7 @@ Every one of them was stopped by a latest season that was down by noise (z -0.03
 
 ## What this does and does not show
 
-- **It supports dropping the latest-season veto.** The changes it stopped went on to gain the next season, at about 40% of their measured gain; the changes the old rule let through kept about 64%.
+- **It supports dropping the latest-season veto.** The changes it stopped went on to gain the next season, at about 43% of their measured gain; the changes the old rule let through kept about 64%.
 - **It is small.** Nine adoptions, four ideas, all RB or TE, seven of them decided after 2023. The interval excludes zero, but only just.
 - **It does not test the -2 cut.** Nothing in this pool is blocked by a clearly worse season, at -1.5, -2.0 or -2.5 alike (same counts at each). The cut is the owner's judgment, the same 2 SE used everywhere else.
 - **Same ideas, earlier.** Counting each idea once (its first pass), old and new adopt the same 18 ideas (8 on the 2-SE bar) in the same seasons, because a sibling variant of each idea passed anyway. The new rule changes which variants pass, not which ideas.
