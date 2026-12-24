@@ -382,3 +382,7 @@ Listed, not re-scored by the script. "Mentions" = the text has 2026 or 'latest' 
 ## Round 3
 
 The owner's decisions on round 2 were applied on 24 Dec 2026: QB stays on our own model by a written override, QB left the hurt-family served positions, and the rule tag became `season-equal-r2-2026-12-24` (the sections above were written under `season-equal-2026-12-24` and are unchanged). Results, review and what is left: `reports/season_rule_round3.md`.
+
+## Round 4
+
+The owner's decision on round 3 was applied on 24 Dec 2026: a QB hurt in the game just played (concussion included) reads the Out curve this week and in later weeks, never the hurt family; RB, WR, TE and kickers unchanged, rule tag unchanged. Results, review and what is left: `reports/season_rule_round4.md`.
