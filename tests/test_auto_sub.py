@@ -1271,7 +1271,9 @@ class ReviewPriority(unittest.TestCase):
         self.assertEqual(others, [], [e["text"] for e in others])           # slight doubts: the star only
         self.assertEqual(len(entries), len(a))
         model.stamp_in_doubt(players)
-        self.assertTrue(all(p["in_doubt"] for p in players if p["id"] in ("rb1", "wr2", "qb")))
+        self.assertTrue(all(p["in_doubt"] for p in players if p["id"] in ("rb1", "wr2")))
+        # An unlisted QB at 94% is over the QB cut (status.in_doubt_p("QB") 0.83; owner, 24 Dec 2026): no star.
+        self.assertFalse(next(p for p in players if p["id"] == "qb")["in_doubt"])
 
     def test_breaking_the_priority_or_the_slight_rule_fails(self):
         from unittest import mock
