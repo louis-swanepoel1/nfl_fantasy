@@ -92,6 +92,17 @@ passes when `protocol.verdict` adopts and (1) pick-right z is -1 or better, (2) 
 | Median leg, all rows | +0.32% (z 6.0) | +1.78 | +4.21 | +3.47 | +3.53 | +1.33 | +0.40 | 6 of 6 | protocol: small win | passes |
 | Mean leg, all rows | +0.88% (z 7.0) | +2.61 | +4.17 | +5.48 | +2.83 | +2.27 | +0.56 | 6 of 6 | protocol: 2-SE | passes |
 
+Miss size by season, side by side (gain as % of the error on that cell's rows; + is better; from
+`position_cells_leg_loss` in `reports/later_weeks_r1_flat.json`; project-manager review, 24 Dec, also re-run through
+`protocol.verdict`: RB median cell adopts on small win, 5 of 6, no season blocked, 2026 z -1.638):
+
+| Leg, rows | Pooled | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|---|
+| Median leg, RB | +0.42% | +0.03% | +1.14% | +0.57% | +0.77% | +0.05% | -0.34% |
+| Median leg, WR | +0.43% | +0.55% | +0.38% | +0.57% | +0.42% | +0.28% | +0.34% |
+| Mean leg, RB | +1.02% | +1.01% | +2.02% | +0.76% | +1.41% | +0.55% | -0.27% |
+| Mean leg, WR | +1.21% | +1.22% | +0.92% | +2.09% | +0.98% | +1.19% | +0.54% |
+
 RB gained in each of 2021-25 on both legs and lost in 2026 (gain -0.34% on the median leg, -0.27% on the mean leg). Its
 worst season z is -1.64, above the -2 block. By hand and by the script the result is the same: check 3 at RB now holds on
 the median leg, both legs pass, **the primary passes**. Pick-right on close pairs: mean leg +2.50 points (z 6.3), median
