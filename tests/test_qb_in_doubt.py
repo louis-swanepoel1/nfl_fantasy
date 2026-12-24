@@ -170,6 +170,66 @@ class PointsNeverMove(unittest.TestCase):
         self.assertEqual([r["players"] for r in risks1], [["w1"]])
 
 
+def page_fallback(cuts, pos, p_play, listed=False):
+    """index.html inDoubt's fallback for a row without in_doubt (doubtCut): his position's cut from board.in_doubt_p,
+    else its default, else 0.95 (a board from before the key); in doubt when 0 < chance < cut, or listed."""
+    c = cuts or {}
+    cut = c.get(pos) if isinstance(c.get(pos), float) else c.get("default") if isinstance(c.get("default"), float) else 0.95
+    return p_play > 0 and (p_play < cut or listed)
+
+
+class TheBoardCarriesTheCut(unittest.TestCase):
+    """Chief of staff, round 2: the board carries the in-doubt cut by position (board.in_doubt_p, status.in_doubt_cuts),
+    so the page's fallback for a row without players[].in_doubt reads the build's cut and never re-decides."""
+
+    GRID = [round(0.50 + 0.01 * i, 2) for i in range(50)]          # 0.50 .. 0.99
+    PAGE_POS = ("QB", "RB", "WR", "TE", "K")
+
+    def check(self, cuts):
+        for pos in self.PAGE_POS:
+            for pp in self.GRID:
+                self.assertEqual(page_fallback(cuts, pos, pp), AV.in_doubt(None, pp, False, pos), (pos, pp))
+
+    def test_the_page_rule_on_the_board_key_is_status_in_doubt(self):
+        off = AV.in_doubt_cuts()
+        self.assertEqual(off, {"default": 0.95, "QB": 0.95})        # off: 0.95 for every position, nothing moves
+        self.check(off)
+        self.check(None)                                            # an old board reads today's rule while off
+        with with_on("QB_IN_DOUBT_P"):
+            on = AV.in_doubt_cuts()
+            self.assertEqual(on, {"default": 0.95, "QB": CUT})
+            self.check(on)
+            # The page's own 0.95 disagrees with status.in_doubt for a QB between the cuts: why the board carries it.
+            self.assertTrue(page_fallback(None, "QB", 0.90))
+            self.assertFalse(AV.in_doubt(None, 0.90, False, "QB"))
+
+    def test_the_page_reads_it(self):
+        html = (ROOT / "index.html").read_text()
+        self.assertIn('DOUBT_P = b.in_doubt_p && typeof b.in_doubt_p === "object" ? b.in_doubt_p : null;', html)
+        self.assertIn("c > 0 && (c < doubtCut(p.pos) || !!st)", html)
+        self.assertNotIn("c < 0.95", html)                          # no cut of the page's own in the fallback
+        self.assertIn("inDoubt({ pos: x.pos, injury:", html)       # the waiver row passes his position
+
+    def test_the_build_writes_it_and_public_board_keeps_it(self):
+        import display
+        sys.path.insert(0, str(ROOT / "tests"))
+        import fixtures
+        b = M.build_board(fixtures.inputs())
+        self.assertEqual(b["in_doubt_p"], {"default": 0.95, "QB": 0.95})
+        with with_on("QB_IN_DOUBT_P"):
+            self.assertEqual(M.build_board(fixtures.inputs())["in_doubt_p"], {"default": 0.95, "QB": CUT})
+        pub = display.public_board(b)
+        self.assertEqual(pub["in_doubt_p"], b["in_doubt_p"])
+        # public_board still strips what it stripped: factor tables, coefficients and a player's model internals.
+        probe = display.public_board({"in_doubt_p": {"default": 0.95, "QB": CUT},
+                                      "players": [{"id": "1", "pos": "QB", "p_play": 0.9, "in_doubt": False, "factors": [1],
+                                                   "matrix": {"a": 1}, "own_pts": 3.0, "coef": 2}],
+                                      "model": {"coefficients": [1], "kicker": {}, "defense": {}}})
+        self.assertEqual(probe["in_doubt_p"], {"default": 0.95, "QB": CUT})
+        self.assertEqual(probe["players"], [{"id": "1", "pos": "QB", "p_play": 0.9, "in_doubt": False}])
+        self.assertEqual(probe["model"], {})
+
+
 class EveryReaderPassesThePosition(unittest.TestCase):
     """One rule everywhere: every live call of status.in_doubt, in_doubt_p and slight_doubt that a QB can reach passes
     his position (the asterisk, auto-subs, late swaps, 'check news' and the waiver rows read the same answer)."""
