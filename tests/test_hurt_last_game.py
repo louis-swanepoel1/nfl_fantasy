@@ -444,7 +444,10 @@ class TestServedTable(unittest.TestCase):
         self.assertFalse(h.week("K", "ankle"))
         self.assertTrue(h.week("RB", "ankle") and h.week("WR", "concussion") and h.week("TE", "knee"))
         self.assertIsNone(h.flags("QB", "ankle"))                       # neither this week nor later
-        self.assertEqual(h.flags("QB", "concussion"), {"week": False, "later": True})
+        # Not served this week, so not later either (owner, 24 Dec 2026: "Out curve both weeks"):
+        # a concussion too reads the Out curve both weeks (TestOutCurveBothWeeks).
+        self.assertIsNone(h.flags("QB", "concussion"))
+        self.assertEqual(h.week_pos_off, {"QB"})
         qb = t["week"]["pos"]["QB"]
         self.assertLess(min(z for z in qb["z_seasons"].values() if z is not None), P.SEASON_BLOCK_Z)
         block = {"n": 90, "vs_today": {"brier_gain": 0.0508, "z": 1.37},
@@ -798,15 +801,21 @@ class TestEveryView(unittest.TestCase):
         self.TCA._close(self, L(card["ros"]["weekly"]), L(bid), "card vs bid")
         self.TCA._close(self, L(card["ros"]["weekly"]), L(self.tw["1"]), "card vs trades")
 
-    def test_a_qb_and_a_kicker_read_the_same_family(self):
-        for pid, pos in (("1", self.by["1"]["pos"]), ("11", "QB"), ("10", "K")):
+    def test_a_receiver_and_a_kicker_read_the_family_a_qb_the_out_curve(self):
+        """A receiver and a kicker read the family (a kicker by status alone, waivers' fallback); a
+        QB, whom the table does not serve this week, reads the Out curve this week and later (owner,
+        24 Dec 2026: "Out curve both weeks"; TestOutCurveBothWeeks)."""
+        for pid, pos in (("1", self.by["1"]["pos"]), ("10", "K")):
             ros = self.by[pid]["ros"]
             self.assertEqual(ros["p_back"][self.TCA.WK], 1.0, pid)               # he played this week
             self.assertEqual(ros["p_back"][13], round(self.curve(pos)[0], 2), pid)
             self.assertGreater(ros["p_back"][13], 0.1, pid)
             self.assertTrue(ros["absence_rule"].get("hurt"), pid)
             self.assertIn("Hurt in Week 12 (concussion)", ros["absence_rule"]["note"], pid)
-        self.assertEqual(self.by["11"]["ros"]["absence_rule"]["source"], "status_curve")
+        qb, out = self.by["11"]["ros"], R.status_curve(self.model, "Out")
+        self.assertEqual(qb["absence_rule"]["source"], "status_curve")
+        self.assertNotIn("hurt", qb["absence_rule"])
+        self.assertEqual((qb["p_back"][13], qb["p_back"][15]), (round(out[0], 2), round(out[1], 2)))
         self.TCA._close(self, self.TCA._later(self.by["11"]["ros"]["weekly"]), self.TCA._later(self.tw["11"]), "QB")
         self.TCA._close(self, self.TCA._later(self.by["10"]["ros"]["weekly"]), self.TCA._later(self.tw["10"]), "K")
 
@@ -867,6 +876,103 @@ class TestEveryView(unittest.TestCase):
         for p in js["players"]:
             q = next(x for x in self.b["players"] if x["id"] == p["id"])
             self.assertEqual([C.week_absence(p, w) for w in range(13, 18)], [C.week_absence(q, w) for w in range(13, 18)])
+
+
+
+class TestOutCurveBothWeeks(unittest.TestCase):
+    """Season rule round 4 (owner, 24 Dec 2026: "Out curve both weeks";
+    reports/registry/season_rule_r4_20261224.jsonl): a position the fitted table judged for this
+    week's chance and did not serve (week.pos[pos] with served false: QB) is not served the hurt
+    family for later weeks either. A concussed QB, listed Out before the report, reads the
+    status-only Out curve this week and every later week, so his chance never jumps from 0 this
+    week to the family's next week. RB, WR and TE keep the family as before; a kicker (no week row)
+    and a file with no table read what they read at ae5f17c2. Expected values are built here from
+    the model's curves, not through HurtServed.later."""
+
+    @classmethod
+    def setUpClass(cls):
+        import test_cards_absence as TCA
+        cls.TCA = TCA
+        cls.params = R.load_params()
+        cls.model = R.ReturnModel(cls.params)
+        cls.out = R.status_curve(cls.model, "Out")
+
+    def family(self, pos, body="concussion"):
+        return self.model.curve({"status": R.HURT, "missed": 0, "ir_served": 0, "pos": pos, "body": body})
+
+    def test_a_qb_reads_the_out_curve_this_week_and_later(self):
+        h = R.HurtServed(self.params["hurt_served"])
+        self.assertFalse(self.params["hurt_served"]["week"]["pos"]["QB"]["served"])     # the committed table
+        self.assertIn("concussion", self.params["hurt_served"]["later"]["body"])
+        self.assertIsNone(h.flags("QB", "concussion"))
+        self.assertFalse(h.later("concussion", "QB"))
+        self.assertIsNone(R.Returns(_ctx(), self.params, {}).hurt_curve("A", TEAM, "QB", "Concussion", status="Out"))
+        out, fam, L, wk = self.out, self.family("QB"), self.TCA.LATER, self.TCA.WK
+        games = {w: j for j, w in enumerate(L)}                       # Week 14 is AAA's bye
+        # Played this week's game, Out now: game 0 is Week 13.
+        by = self.TCA._board({"11": ("Out", "Concussion")}, qb_row=self.TCA._backup_qb, played=("11",))[2]
+        ros = by["11"]["ros"]
+        self.assertEqual(ros["absence_rule"]["source"], "status_curve")
+        self.assertNotIn("hurt", ros["absence_rule"])
+        for w, j in games.items():
+            self.assertEqual(ros["p_back"][w], round(out[j], 2), w)
+            self.assertNotEqual(ros["p_back"][w], round(fam[j], 2), w)
+        # Not played yet (his next game is this week's): this week is the Out curve's game 0, the
+        # later weeks its games 1, 2, ...
+        by = self.TCA._board({"11": ("Out", "Concussion")}, qb_row=self.TCA._backup_qb)[2]
+        ros = by["11"]["ros"]
+        self.assertNotIn("hurt", ros["absence_rule"])
+        self.assertEqual(ros["p_back"][wk], round(out[0], 2))
+        self.assertNotEqual(ros["p_back"][wk], round(fam[0], 2))
+        for w, j in games.items():
+            self.assertEqual(ros["p_back"][w], round(out[j + 1], 2), w)
+            self.assertNotEqual(ros["p_back"][w], round(fam[j + 1], 2), w)
+        back = [ros["p_back"][w] for w in sorted(ros["p_back"])]
+        self.assertEqual(back, sorted(back))                          # never falls from one game to the next
+
+    def test_receivers_keep_the_family(self):
+        h = R.HurtServed(self.params["hurt_served"])
+        for pos in ("RB", "WR", "TE"):
+            self.assertEqual(h.flags(pos, "concussion"), {"week": True, "later": True}, pos)
+            st = {"status": R.HURT, "missed": 0, "ir_served": 0, "pos": pos, "body": "concussion",
+                  "live_status": "Out", "hurt_served": h.flags(pos, "concussion")}
+            self.assertEqual(R.served_curve(self.model, st), self.family(pos), pos)      # the family, whole
+        ankle = h.flags("RB", "ankle")
+        self.assertEqual(ankle, {"week": True, "later": False})
+        st = {"status": R.HURT, "missed": 0, "ir_served": 0, "pos": "RB", "body": "ankle", "live_status": "Out",
+              "hurt_served": ankle}
+        today = self.model.curve({**st, "status": "Out"})
+        self.assertEqual(R.served_curve(self.model, st), R.week_only_curve(self.family("RB", "ankle")[0], today))
+        # The card: a WR concussed in this week's game reads the family's games from Week 13.
+        by = self.TCA._board({"1": ("Out", "Concussion")}, qb_row=self.TCA._backup_qb, played=("1",))[2]
+        ros, fam = by["1"]["ros"], self.family(by["1"]["pos"])
+        self.assertTrue(ros["absence_rule"]["hurt"])
+        for j, w in enumerate(self.TCA.LATER):
+            self.assertEqual(ros["p_back"][w], round(fam[j], 2), w)
+
+    def test_a_kicker_and_a_file_with_no_table_are_unchanged(self):
+        h = R.HurtServed(self.params["hurt_served"])
+        self.assertNotIn("K", self.params["hurt_served"]["week"]["pos"])
+        self.assertEqual(h.flags("K", "concussion"), {"week": False, "later": True})
+        self.assertIsNone(h.flags("K", "ankle"))
+        ret = R.Returns(_ctx(), self.params, {})
+        self.assertEqual(ret.hurt_curve("A", TEAM, "K", "Concussion", status="Out"), self.family("K"))
+        self.assertIsNone(ret.hurt_curve("A", TEAM, "K", "Ankle", status="Out"))
+        none = R.HurtServed(None)                                     # a file written before the table
+        for pos in ("QB", "RB", "WR", "TE", "K", None):
+            self.assertEqual(none.flags(pos, "concussion"), {"week": False, "later": True}, pos)
+            self.assertIsNone(none.flags(pos, "ankle"), pos)
+            self.assertIsNone(none.flags(pos, None), pos)
+
+    def test_the_rule_follows_the_table(self):
+        """Served this week again (a refit that lets QB back in): the family both weeks together."""
+        t = json.loads(json.dumps(self.params["hurt_served"]))
+        t["week"]["pos"]["QB"]["served"] = True
+        h = R.HurtServed(t)
+        self.assertEqual(h.flags("QB", "concussion"), {"week": True, "later": True})
+        self.assertEqual(h.flags("QB", "ankle"), {"week": True, "later": False})
+        t["week"]["pos"]["WR"]["served"] = False                     # any position, never a name in code
+        self.assertIsNone(R.HurtServed(t).flags("WR", "concussion"))
 
 
 if __name__ == "__main__":
