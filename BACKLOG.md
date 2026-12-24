@@ -131,6 +131,12 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 - **Owner** (same day): "QB changes block: remove all the explanations. Just list what the projected affect is. I.e. better for defense, worse for wode receiver, etc. based on players owned".
 - **Today:** each row reads "PHI: Milton → McKee" plus "Milton Out; 0 starts in last 6", "Your players: DeVonta Smith" and "Your defence: Buccaneers faces Jones (new QB)". No direction of effect is shown.
 - **Plan:** queued as the next round of `claude/page-trim-1224` (same file as the running round). Each row becomes the change ("PHI: McKee for Milton") plus one line per owned player it touches: "Worse for Smith (WR)", "Better for your DEF (TB)". The direction comes from the player's own QB-change effect chip (the same sign and colour), with the quality change as fallback. No reasons, starts or Sleeper text.
+- **Owner** (screenshot of Start/Sit, empty, with "Week 16: the higher number is lit green. It's his chance to play times his healthy points."): "Remove the explanation below. The "week 16" things. KISS: keep it simple stupid. Check the site and fix based on my previous two ui messages".
+- **Plan:** round 2 of `claude/page-trim-1224`:
+  - the QB changes block;
+  - drop the Start/Sit note lines;
+  - a KISS sweep of every view. Render each tab on saved boards; remove method/explanation sentences and repeated facts from the views; ⓘ keeps the explanations. Never remove a decision, number, name, deadline or warning.
+  - I review the before/after list.
 
 ### 2026 is one season, not the final call (owner, 24 Dec 2026)
 - **Owner:** "You mention 2026 when stating whether or not something is successful. That view is too narrow. What happened previous season? 2026 should not be the final call every time".
