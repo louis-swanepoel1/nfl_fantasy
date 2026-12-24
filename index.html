@@ -1830,7 +1830,7 @@ function renderWeek(b) {
       ? ch.map(x => `${esc(x.role)} ${esc(x.old)} → <b>${esc(x.new)}</b>`).join("; ") : `${esc(c.old)} → <b>${esc(c.new)}</b>`;
     return `<details class="item cc-item"><summary><b>${esc(c.team)}</b>: new ${esc(c.role)}, ${what}<span class="meta"> · ${g}</span></summary>
       <div class="cc-body">${tbl}${out}${who}${fa}<div class="meta">${esc(c.history || "")}</div>
-      ${c.fetched_at ? `<div class="meta">Play-caller list as of ${when(c.fetched_at)} SAST.</div>` : ""}</div></details>`;
+      <div class="meta">Display only: our numbers don't change.${c.fetched_at ? ` Play-caller list as of ${when(c.fetched_at)} SAST.` : ""}</div></div></details>`;
   };
   note("Lineup", "<b>New play caller</b>: a team whose coming game lists a different offensive play caller or head coach than its first game did, with five or fewer games under him. It shows when your roster or a free agent is on the team. It is a heads-up only: roles can shift, but our numbers don't move for it. The table shows each receiver's share of the team's targets before and since the change. The list is a free public one and can lag a few days.");
   const ccAlert = ccAll.length ? `<section class="card" id="caller-changes"><div class="ch"><h2>New play caller</h2><span class="meta">${ccAll.length} team${ccAll.length > 1 ? "s" : ""}</span></div>
