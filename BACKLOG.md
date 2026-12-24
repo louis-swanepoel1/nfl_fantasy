@@ -131,6 +131,13 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 - **Done:** CLAUDE.md › Agents gains the project-manager rule. Each project runs as a Workflow: a PM agent plans up to 3 granular tasks, a fresh worker does each, the PM reviews and writes the report. First two projects: R1's flat Base share for later weeks (`claude/later-r1-flat`) and the QB in-doubt cut (`claude/qb-in-doubt`).
 - **Owner** (same day): "You as chief of staff can give feedback to project management agents, rectify their mistakes, and redeploy them to re-do and/or iterate. I want a loop like that".
 - **Done:** the loop is in CLAUDE.md › Agents. `.claude/workflows/pm-round.js` takes each project's brief plus my written feedback and runs another round (PM re-plans only what the feedback needs, workers, PM review); briefs live in `.claude/workflows/projects/`. Up to 3 rounds before a decision goes to the owner.
+- **Round 1 results (24 Dec):**
+  - **Later weeks, flat 0.30 Base share** (`claude/later-r1-flat`, `reports/later_weeks_r1_flat.md`): the registered primary fails. ROS sums are +0.88% (z 7.0) and weekly +0.32% (z 6.0), but RB in 2026 fails the median leg (z −1.6). Not a fresh sample.
+  - **QB in-doubt cut** (`claude/qb-in-doubt`, `reports/qb_in_doubt_cut.md`): the primary adopts at 0.83, off. Points don't change. Flags fall from 1,861 to 447, with flagged QBs sitting 64% of the time against 18% before. Week-to-week flips fall from 15% to 6%. 2026 gives no evidence either way, and the 2 stars on today's boards stay.
+- **Chief of staff's review → round 2 for both:**
+  - Later weeks: register the WR-only option before scoring it; add a before/after on today's boards; use the right commit trailers; run the full gate.
+  - QB in-doubt: the page's own 0.95 fallback must follow the switch, with a test; move the research inputs out of scratch; state the cost in plain words; run the full gate.
+  - Feedback is in `.claude/workflows/projects/*.json`.
 
 ### Don't idle while waiting on the owner (owner, 23 Dec 2026; until 31 Dec 2026)
 - **Owner:** "I might not always answer the questions you have for me quickly enough. Until the end of 2026, if you are waiting for me, start the next fable research job"
