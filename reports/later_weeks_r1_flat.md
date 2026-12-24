@@ -2,6 +2,9 @@
 
 Round 2 (WR only, mean basis; exploratory, chosen after round 1): last section; script `scripts/dev/r1flat/r1_flat_wr.py`, numbers `reports/later_weeks_r1_flat_wr.json`, registry `reports/registry/later_weeks_r1_flat_wr.jsonl`.
 
+Live setting (24 Dec 2026): on for RB and WR, mean basis only (owner: "RB and WR for 2027 (Recommended)"); see the
+last section, "Round 2 of the switch-on: RB and WR, 24 Dec 2026".
+
 24 Dec 2026. Follows `reports/later_weeks_base_cheap.md` (its diagnostic `r1_flat_030`). Script:
 `scripts/dev/r1flat/r1_flat.py`. Numbers: `reports/later_weeks_r1_flat.json`. Registry:
 `reports/registry/later_weeks_r1_flat.jsonl` (5 variants, registered in commit `6f6969f9` before this run).
@@ -678,7 +681,8 @@ where later weeks exist; "no change today" rests on no rest-of-season number mov
 The owner, 24 Dec 2026 (option card): **"WR-only on for 2027"**; and on how a change is judged: "You mention 2026
 when stating whether or not something is successful. That view is too narrow. What happened previous season? 2026
 should not be the final call every time". `later_weeks.DERIVED_R1_FLAT = True`, `R1_FLAT_POS = ("WR",)`, share 0.30,
-mean basis (commit eae0da5a). RB and TE are unchanged; this week and next week never move.
+mean basis (commit eae0da5a). RB and TE are unchanged; this week and next week never move. (Widened to RB and WR
+the same day, on the owner's later answer: see "Round 2 of the switch-on: RB and WR, 24 Dec 2026" below.)
 
 **Miss size and pick-right first, pooled over every season (2021-26):** rest-of-season sums MAE 9.424 → 9.367,
 +0.58% (z 5.16; the plain all-rows pooled figure is +0.60%, z 5.3); close pairs picked right +1.96 points (z 6.08,
@@ -700,14 +704,14 @@ mean basis (commit eae0da5a). RB and TE are unchanged; this week and next week n
 | For reference: round 1 RB+WR, mean leg, rest-of-season sum, all rows | +0.88% z 6.98 | +0.95% z 2.6 | +1.14% z 4.2 | +1.32% z 5.5 | +0.93% z 2.8 | +0.75% z 2.3 | +0.17% z 0.6 | 6 of 6 | not available without a re-score |
 
 Honesty line, unchanged: WR-only was chosen after round 1 on these rows, so the only fresh evidence is weeks graded
-after the switch-on. `protocol.verdict`'s legs were applied unchanged, including "not worse on the latest season"
-(2026 here, z 0.9: passes).
+after the switch-on.
 
-**Diagnostic `rb_by_season` (exploratory, chosen after round 1, not wired: `R1_FLAT_POS` stays `("WR",)`).** Round 1
+**Diagnostic `rb_by_season` (exploratory, chosen after round 1, not wired in this round; RB was wired in round 2: see
+the section "Round 2 of the switch-on: RB and WR, 24 Dec 2026").** Round 1
 left RB out on its 2026 cell alone. RB per season, from `reports/later_weeks_r1_flat.json` (`position_cells_leg_loss`)
 and the round-1 re-run's pick-right:
 
-| Round 1 flat 0.30, RB cell (exploratory, not wired) | Pooled | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Won or tied (1 SE) | Pooled without 2026 |
+| Round 1 flat 0.30, RB cell (exploratory; not wired in round 1, wired in round 2) | Pooled | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Won or tied (1 SE) | Pooled without 2026 |
 |---|---|---|---|---|---|---|---|---|---|
 | mean leg, rest-of-season sum, RB rows | +1.02% z 5.0 (n 5874) | +1.01% z 2.0 | +2.02% z 3.5 | +0.76% z 1.6 | +1.41% z 2.7 | +0.55% z 1.3 | -0.27% z -1.0 | 6 of 6 | not available without a re-score |
 | median leg, weekly, RB rows | +0.42% z 4.3 (n 16380) | +0.03% z 0.1 | +1.14% z 4.3 | +0.57% z 2.0 | +0.77% z 3.5 | +0.05% z 0.3 | -0.34% z -1.6 | 5 of 6 | not available without a re-score |
@@ -716,8 +720,8 @@ and the round-1 re-run's pick-right:
 
 RB gained in each of 2021-25 on both legs; 2025 was small (+0.55% mean, z 1.3; +0.05% median, z 0.3) and 2026 was
 the only loss (−0.27%, z −1.0 on the mean leg, a tie within 1 SE; −0.34%, z −1.6 on the median leg, a loss). On the
-mean leg RB is 6 of 6 won or tied, on the median leg 5 of 6. Widening to `("RB", "WR")` is a one-line change and the
-owner's call (he asked for a re-score under an equal-season rule, then to be asked).
+mean leg RB is 6 of 6 won or tied, on the median leg 5 of 6. The owner then answered "RB and WR for 2027
+(Recommended)" (24 Dec 2026): `R1_FLAT_POS` was widened to `("RB", "WR")` in round 2 (see "Round 2 of the switch-on: RB and WR, 24 Dec 2026" below).
 
 Registry: `reports/registry/qb_later_on_20261224.jsonl` (idea `qb_later_on`, registered at 47966fdf before any score,
 committed 42d7ef38; primary `switch_on_as_approved`, diagnostics `off_control`, `by_season_view`, `rb_by_season`).
@@ -748,5 +752,54 @@ Result of the round (all four registered conditions pass):
   `DERIVED_R1_FLAT = False` fails 3 pins and `R1_FLAT_POS = ("RB", "WR")` fails 2; full gate on the head 3890 tests
   OK. The WR frame was not re-run a second time.
 - Open: the setting was chosen after round 1 on the same rows; no board this season shows the change moving a
-  number; per-season pick-right and the pooled z without 2026 need a re-score. `R1_FLAT_POS` is `("WR",)` as this
-  project was briefed; widening to `("RB", "WR")` is one line and fails two pins that must be updated with it.
+  number; per-season pick-right and the pooled z without 2026 need a re-score. `R1_FLAT_POS` was `("WR",)` as this
+  project was briefed; it was widened to `("RB", "WR")` in round 2, with the pins updated (see "Round 2 of the switch-on: RB and WR, 24 Dec 2026" below).
+
+## Round 2 of the switch-on: RB and WR, 24 Dec 2026
+
+**What changed and why.** The owner answered later the same day: **"RB and WR for 2027 (Recommended)"** (24 Dec
+2026, relayed and confirmed first-hand by the chief of staff; it replaces that morning's "WR-only on for 2027"). RB
+had been left out in round 1 on its 2026 cell alone; under the owner's new season rule one season does not decide. The
+change is one line, `later_weeks.R1_FLAT_POS = ("RB", "WR")` (was `("WR",)`); `DERIVED_R1_FLAT` stays on,
+`R1_FLAT_SHARE` 0.30, `R1_FLAT_BASES` `("mean",)`. Mean basis only: an RB's or a WR's weeks after next on the sums
+(value, drop cost, waivers, trades) are round(0.70 × value + 0.30 × own_model's own later value, 1), once. TE, QB, K
+and DEF are unchanged, the shown median weeks are unchanged (the median basis is not wired), and this week and next
+week never move. Pins in `tests/test_r1_flat.py` (`Shipped`) updated: on for RB and WR on the mean basis, TE
+identical to off, this week and next week never move, and narrowing back to `("WR",)` leaves RB identical to off.
+Registry: `reports/registry/qb_later_on_r2_20261224.jsonl` (idea `qb_later_on_r2`, primary
+`switch_on_rbwr_as_approved`, registered at ef7ae138 before any round-2 score). Honesty: this is round 1's registered
+primary `flat_030_rbwr` on its passing mean leg; every figure below was seen before the switch-on, so the only fresh
+evidence is weeks graded after it.
+
+**Miss size and pick-right, pooled 2021-26 first** (from stored files only, nothing re-scored; + = smaller misses or
+more close pairs picked right; all rows from `reports/later_weeks_r1_flat_wr.json` `round1_rbwr_rerun`, cells from
+`reports/later_weeks_r1_flat.json` `position_cells_leg_loss`):
+
+- Mean leg (wired): rest-of-season sum MAE 9.424 → 9.336, +0.88% (z 6.98, 2-SE path); weekly MAE 4.9257 → 4.9022,
+  +0.45% (z 8.77, small win). Close pairs picked right +2.50 points (z 6.26, 91,705 pairs); starter pairs +1.08
+  (z 2.76, 15,233); RB pairs +2.41 (z 4.29, 20,611); WR pairs +3.02 (z 6.08, 59,530); TE pairs 0.00 (11,564).
+- Median leg (not wired): weekly MAE 4.7799 → 4.7633, +0.32% (z 5.95, small win); rest-of-season sum MAE 9.503 →
+  9.418, +0.84% (z 6.22). Close pairs +2.29 points (z 5.55, 73,444 pairs); RB +1.75 (z 2.83, 17,110); WR +2.93
+  (z 5.67, 47,318); TE 0.00.
+
+**Then every season** (z in brackets; "won or tied" counts a season within 1 SE as a tie, as `protocol.verdict`
+does):
+
+| Cell, leg, measure (rows) | Pooled | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Won or tied |
+|---|---|---|---|---|---|---|---|---|
+| All rows, mean leg (wired), ROS sum | +0.88% (6.98) | +0.95% (2.6) | +1.14% (4.2) | +1.32% (5.5) | +0.93% (2.8) | +0.75% (2.3) | +0.17% (0.6) | 6 of 6 |
+| All rows, mean leg (wired), weekly | +0.45% (8.77) | +0.52% (3.6) | +0.60% (4.6) | +0.66% (5.5) | +0.40% (3.3) | +0.38% (3.2) | +0.17% (1.4) | 6 of 6 |
+| All rows, median leg (not wired), weekly | +0.32% (5.95) | +0.28% (1.8) | +0.56% (4.2) | +0.47% (3.5) | +0.45% (3.5) | +0.15% (1.3) | +0.05% (0.4) | 6 of 6 |
+| All rows, median leg (not wired), ROS sum | +0.84% (6.22) | +0.80% (1.7) | +1.29% (4.5) | +1.14% (4.3) | +1.04% (2.9) | +0.60% (1.9) | +0.15% (0.6) | 6 of 6 |
+| RB cell, mean leg (wired), ROS sum (5,874) | +1.02% (4.96) | +1.01% (2.0) | +2.03% (3.5) | +0.76% (1.6) | +1.41% (2.7) | +0.55% (1.3) | −0.27% (−1.0) | 6 of 6 |
+| WR cell, mean leg (wired), ROS sum (9,717) | +1.21% (5.33) | +1.22% (1.9) | +0.92% (1.6) | +2.09% (4.8) | +0.98% (2.1) | +1.19% (2.1) | +0.54% (0.9) | 6 of 6 |
+| RB cell, median leg (not wired), weekly (16,380) | +0.42% (4.29) | +0.03% (0.1) | +1.14% (4.3) | +0.57% (2.0) | +0.77% (3.5) | +0.05% (0.3) | −0.34% (−1.6) | 5 of 6 |
+| WR cell, median leg (not wired), weekly (26,793) | +0.43% (4.68) | +0.55% (2.1) | +0.38% (1.7) | +0.57% (2.9) | +0.42% (2.1) | +0.28% (1.3) | +0.34% (1.4) | 6 of 6 |
+
+The other measure of each cell is stored pooled and for 2026 only (per season not stored, not re-scored): RB mean
+leg weekly +0.51% (z 5.70; 2026 −0.17%, z −1.0); WR mean leg weekly +0.63% (z 7.11; 2026 +0.47%, z 2.0); RB median
+leg ROS sum +1.04% (z 4.46; 2026 −0.01%, z −0.0); WR median leg ROS sum +1.14% (z 4.72; 2026 +0.33%, z 0.5).
+Close-pair pick-right is not stored by season. On the wired mean leg every season gains at all rows and at WR; RB
+gains in 2021-25 and is level in 2026 (−0.27%, a tie within 1 SE).
+
+Verification: see next section (added by the verification task).
