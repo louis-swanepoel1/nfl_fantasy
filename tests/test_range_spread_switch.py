@@ -3,7 +3,8 @@ apply_range_spread, range_spread_on, Marginal's two-sided spread; data/range_spr
 data/range_spread_switch.json; reports/card_range_spread.md). No network, no numpy.
 
 The rule: the range on a card reads the candidate spread per position and side only while the switch says JSON
-true. Shipped off: the range table is data/range_params.json exactly as fitted and every card is unchanged. On:
+true. Shipped on (owner, 24 Dec 2026, option card: "Switch all five on"). Off: the range table is
+data/range_params.json exactly as fitted and every card is unchanged. On:
 p10/p25 scale about the if-plays median by `lo`, p75/p90 by `hi`; the median and the chance of the zero stay. A
 broken candidate never serves. The simulator's parameters never take it."""
 import json
@@ -32,9 +33,20 @@ def card(pos, proj, pp, rp, params=None):
 
 
 class Files(unittest.TestCase):
-    def test_switch_in_the_repo_is_off(self):
-        self.assertIs(json.loads(sim.RANGE_SPREAD_SWITCH_PATH.read_text())["on"], False)
-        self.assertFalse(sim.range_spread_on())
+    def test_switch_in_the_repo_is_on(self):
+        """Shipped state (owner, 24 Dec 2026, "Switch all five on"): the live range table carries the candidate's
+        spread, QB 0.9, RB/WR/K/DEF 0.975, TE 1.0, one value per side."""
+        self.assertIs(json.loads(sim.RANGE_SPREAD_SWITCH_PATH.read_text())["on"], True)
+        self.assertTrue(sim.range_spread_on())
+        self.assertEqual({p: (v["lo"], v["hi"]) for p, v in CAND["spread"].items()},
+                         {"QB": (0.9, 0.9), "RB": (0.975, 0.975), "WR": (0.975, 0.975), "TE": (1.0, 1.0),
+                          "K": (0.975, 0.975), "DEF": (0.975, 0.975)})
+        sim._CACHE.clear()
+        self.addCleanup(sim._CACHE.clear)
+        live = sim.load_range_params()
+        if live:
+            self.assertNotIn("range_spread_error", live)
+            self.assertEqual(live["range_spread"], CAND["spread"])
 
     def test_candidate_is_complete_and_inside_the_searched_grid(self):
         self.assertEqual(set(CAND["spread"]), set(sim.POSITIONS))
@@ -66,14 +78,17 @@ class Switch(unittest.TestCase):
         return p
 
     def test_off_is_the_fitted_table_and_every_card_is_identical(self):
-        live = sim.load_range_params()
-        self.assertEqual(live, RANGE)
-        self.assertNotIn("spread", live)
-        self.assertNotIn("range_spread", live)
         off = sim.load_range_params(switch=self.file("off.json", {"on": False}))
         self.assertEqual(off, RANGE)
+        self.assertNotIn("spread", off)
+        self.assertNotIn("range_spread", off)
         for pos, proj, pp in CASES:
-            self.assertEqual(card(pos, proj, pp, live), card(pos, proj, pp, RANGE), (pos, proj, pp))
+            self.assertEqual(card(pos, proj, pp, off), card(pos, proj, pp, RANGE), (pos, proj, pp))
+
+    def test_the_live_read_is_the_switched_on_table(self):
+        live = sim.load_range_params()
+        self.assertEqual(live, sim.apply_range_spread(RANGE, CAND))
+        self.assertEqual(live, sim.load_range_params(switch=self.file("on.json", {"on": True})))
 
     def test_only_json_true_is_on(self):
         for i, doc in enumerate(({"on": "true"}, {"on": 1}, {"on": None}, {}, "not json", "[true]")):
