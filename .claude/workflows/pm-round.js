@@ -11,7 +11,7 @@ export const meta = {
 
 const COMMON = `
 You work in the nfl_fantasy repo (CLAUDE.md is loaded). Rules for this job:
-- Research only: no live change, no switch turned on, never push, never touch blend-train, never merge. Commit on your worktree's branch only (git add only the files you mean; never git add -A because .cache is a symlink). Commit trailer:
+- Research tasks change nothing live; build tasks change only what the project brief names. Never turn a switch on unless the brief says the owner approved it; never push, never touch blend-train, never merge. Commit on your worktree's branch only (git add only the files you mean; never git add -A because .cache is a symlink). Commit trailer:
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01JLYG4YP2hKJTYWyZYUPUpY
 - Machine: 4 CPUs shared with other jobs. export OPENBLAS_NUM_THREADS=1. numpy-free runtime test: PYTHONPATH=/tmp/claude-0/s/411218860976/scratchpad/nonp. Offline fitting may use numpy.
