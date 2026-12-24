@@ -1,6 +1,7 @@
-"""The QB in-doubt cut (reports/registry/qb_in_doubt_cut.json; derived_r6 QB_IN_DOUBT_P, OFF): named on, an unlisted QB
-is in doubt under the derived cut (0.83) instead of the shared 0.95. A flag cut only: no chance of playing, projection
-or range moves, and no other position's flag. Off (as shipped, and with `ON = True`) every flag is exactly today's.
+"""The QB in-doubt cut (reports/registry/qb_in_doubt_cut.json; derived_r6 QB_IN_DOUBT_P, ON by the owner's word, 24 Dec
+2026: "Switch on (Recommended)"): named on, as shipped, an unlisted QB is in doubt under the derived cut (0.83) instead
+of the shared 0.95. A flag cut only: no chance of playing, projection or range moves, and no other position's flag.
+Off (the name taken out of ON, and `ON = True`, which never reaches a named switch) every flag is exactly the old one.
 Standard library, no network."""
 from __future__ import annotations
 
@@ -22,13 +23,15 @@ import waivers as W  # noqa: E402
 
 CUT = 0.83
 SHIPPED = R6.ON
+OFF = frozenset(R6.ON) - {"QB_IN_DOUBT_P"}      # as shipped with the QB cut taken out: the off case
 POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
 CHANCES = (0.0, 0.05, 0.3, 0.5, 0.82, 0.829, 0.83, 0.85, 0.9, 0.92, 0.94, 0.949, 0.95, 0.97, 1.0, None)
 STATUSES = (None, "Questionable", "Doubtful", "Out", "IR", "Sus", "Weird")
 
 
-def with_on(*extra, base=SHIPPED):
-    """derived_r6.ON as shipped plus `extra` (the shipped five stay: the QB cut must not depend on them)."""
+def with_on(*extra, base=OFF):
+    """derived_r6.ON as shipped without the QB cut, plus `extra` (the other shipped switches stay: the QB cut must not
+    depend on them)."""
     return mock.patch.object(R6, "ON", frozenset(base) | frozenset(extra))
 
 
@@ -58,18 +61,41 @@ def roster():
             player("d1", "DEF", 0.90, slot="DEF")]
 
 
-class Off(unittest.TestCase):
-    """Pinned off: switching it on by default, or letting `ON = True` reach it, fails here."""
+def with_off():
+    """The off case: derived_r6.ON as shipped with QB_IN_DOUBT_P taken out."""
+    return mock.patch.object(R6, "ON", OFF)
 
-    def test_not_in_the_switch(self):
-        self.assertNotIn("QB_IN_DOUBT_P", R6.ON)
-        self.assertFalse(R6.named_on("QB_IN_DOUBT_P"))
+
+class Shipped(unittest.TestCase):
+    """Pinned on (owner, 24 Dec 2026): taking QB_IN_DOUBT_P out of derived_r6.ON fails here."""
+
+    def test_in_the_switch(self):
+        self.assertIn("QB_IN_DOUBT_P", R6.ON)
+        self.assertTrue(R6.named_on("QB_IN_DOUBT_P"))
         self.assertEqual(R6.VALUES["QB_IN_DOUBT_P"], CUT)
 
-    def test_shipped_and_all_on_read_todays_flags(self):
-        today = {pos: flags(pos) for pos in POSITIONS}
-        self.assertEqual(today["QB"], flags(None))              # a QB reads exactly what a call without pos reads
-        self.assertEqual(AV.in_doubt_p("QB"), AV.in_doubt_p())
+    def test_shipped_cuts(self):
+        self.assertEqual(AV.in_doubt_p("QB"), CUT)
+        self.assertEqual(AV.in_doubt_p(), 0.95)
+        for pos in POSITIONS[1:] + (None,):
+            self.assertEqual(AV.in_doubt_p(pos), 0.95, pos)
+        self.assertEqual(AV.in_doubt_cuts(), {"default": 0.95, "QB": CUT})
+
+    def test_the_shipped_board_flags(self):
+        ps = roster()
+        M.stamp_in_doubt(ps)
+        self.assertEqual([p["id"] for p in ps if p["in_doubt"]], ["q2", "q3", "q4", "r1", "w1", "t1", "k1", "d1"])
+
+
+class Off(unittest.TestCase):
+    """The off case (the name taken out of ON) reads the old flags; `ON = True` never reaches the named switch."""
+
+    def test_off_and_all_on_read_the_old_flags(self):
+        with with_off():
+            today = {pos: flags(pos) for pos in POSITIONS}
+            self.assertEqual(today["QB"], flags(None))          # a QB reads exactly what a call without pos reads
+            self.assertEqual(AV.in_doubt_p("QB"), AV.in_doubt_p())
+            self.assertFalse(R6.named_on("QB_IN_DOUBT_P"))
         with mock.patch.object(R6, "ON", True):                 # every derived constant: not this named switch
             for pos in POSITIONS:
                 self.assertEqual(flags(pos)[0], flags(None)[0], pos)
@@ -77,9 +103,10 @@ class Off(unittest.TestCase):
         with mock.patch.object(R6, "ON", frozenset()):          # the control, nothing on
             self.assertEqual(flags("QB"), flags(None))
 
-    def test_the_board_flags_are_todays(self):
+    def test_the_board_flags_off_are_the_old_ones(self):
         ps = roster()
-        M.stamp_in_doubt(ps)
+        with with_off():
+            M.stamp_in_doubt(ps)
         self.assertEqual([p["id"] for p in ps if p["in_doubt"]], ["q1", "q2", "q3", "q4", "r1", "w1", "t1", "k1", "d1"])
 
 
@@ -104,12 +131,14 @@ class On(unittest.TestCase):
                    [(None, pp, True, AV.in_doubt(None, pp, True, "QB"), AV.slight_doubt(None, pp, True, False, "QB"))
                     for pp in CHANCES] + [(None, pp, False, AV.in_doubt(None, pp, False, "QB"), None)
                                           for pp in (0.0, None, 0.95, 1.0)]
-        off = listed_rows()
+        with with_off():
+            off = listed_rows()
         with with_on("QB_IN_DOUBT_P"):
             self.assertEqual(listed_rows(), off)
 
     def test_only_qbs_move(self):
-        off = {pos: flags(pos) for pos in POSITIONS[1:]}
+        with with_off():
+            off = {pos: flags(pos) for pos in POSITIONS[1:]}
         with with_on("QB_IN_DOUBT_P"):
             self.assertEqual({pos: flags(pos) for pos in POSITIONS[1:]}, off)
             self.assertEqual(flags(None), flags("RB"))
@@ -150,7 +179,8 @@ class PointsNeverMove(unittest.TestCase):
         return b, plays, risks
 
     def test_on_and_off(self):
-        b0, plays0, risks0 = self.run_readers()
+        with with_off():
+            b0, plays0, risks0 = self.run_readers()
         with with_on("QB_IN_DOUBT_P"):
             b1, plays1, risks1 = self.run_readers()
         for p0, p1 in zip(b0["players"], b1["players"]):
@@ -191,10 +221,11 @@ class TheBoardCarriesTheCut(unittest.TestCase):
                 self.assertEqual(page_fallback(cuts, pos, pp), AV.in_doubt(None, pp, False, pos), (pos, pp))
 
     def test_the_page_rule_on_the_board_key_is_status_in_doubt(self):
-        off = AV.in_doubt_cuts()
-        self.assertEqual(off, {"default": 0.95, "QB": 0.95})        # off: 0.95 for every position, nothing moves
-        self.check(off)
-        self.check(None)                                            # an old board reads today's rule while off
+        with with_off():
+            off = AV.in_doubt_cuts()
+            self.assertEqual(off, {"default": 0.95, "QB": 0.95})    # off: 0.95 for every position, nothing moves
+            self.check(off)
+            self.check(None)                                        # an old board reads the old rule while off
         with with_on("QB_IN_DOUBT_P"):
             on = AV.in_doubt_cuts()
             self.assertEqual(on, {"default": 0.95, "QB": CUT})
@@ -214,10 +245,10 @@ class TheBoardCarriesTheCut(unittest.TestCase):
         import display
         sys.path.insert(0, str(ROOT / "tests"))
         import fixtures
-        b = M.build_board(fixtures.inputs())
-        self.assertEqual(b["in_doubt_p"], {"default": 0.95, "QB": 0.95})
-        with with_on("QB_IN_DOUBT_P"):
-            self.assertEqual(M.build_board(fixtures.inputs())["in_doubt_p"], {"default": 0.95, "QB": CUT})
+        b = M.build_board(fixtures.inputs())                        # as shipped: on
+        self.assertEqual(b["in_doubt_p"], {"default": 0.95, "QB": CUT})
+        with with_off():
+            self.assertEqual(M.build_board(fixtures.inputs())["in_doubt_p"], {"default": 0.95, "QB": 0.95})
         pub = display.public_board(b)
         self.assertEqual(pub["in_doubt_p"], b["in_doubt_p"])
         # public_board still strips what it stripped: factor tables, coefficients and a player's model internals.

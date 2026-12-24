@@ -131,8 +131,9 @@ def _derived(name: str, today: float) -> float:
 
 
 def in_doubt_p(pos=None) -> float:
-    """The in-doubt cut. A QB reads derived_r6's QB_IN_DOUBT_P when it is named on (off: today's cut, as every other
-    position); every other position, and a call without one, reads exactly what it always did."""
+    """The in-doubt cut. A QB reads derived_r6's QB_IN_DOUBT_P when it is named on (on as shipped, 0.83; owner, 24 Dec
+    2026; off: the shared cut, as every other position); every other position, and a call without one, reads exactly
+    what it always did."""
     if pos == "QB":
         import derived_r6
         if derived_r6.named_on("QB_IN_DOUBT_P"):
@@ -143,7 +144,8 @@ def in_doubt_p(pos=None) -> float:
 def in_doubt_cuts() -> dict:
     """The in-doubt cut by position as the board carries it (board.in_doubt_p): "default" for every position, and
     QB, the one position whose cut can differ (in_doubt_p). The page's fallback for a row without in_doubt reads
-    it, so the page never keeps a cut of its own; with QB_IN_DOUBT_P off both read today's 0.95."""
+    it, so the page never keeps a cut of its own; with QB_IN_DOUBT_P on (as shipped) QB reads 0.83 and default 0.95; off
+    both read 0.95."""
     return {"default": in_doubt_p(), "QB": in_doubt_p("QB")}
 
 
@@ -388,11 +390,11 @@ def in_doubt(status=None, p_play: float | None = None, hurt: bool = False, pos=N
     - A chance of playing of 0, or a status that rules him out, is not in doubt: he is out.
       `hurt` (model.hurt_pending: Sleeper's Out left over from the game he was hurt in, with the
       hurt family's chance above 0) overrides the status.
-    - With a chance: under IN_DOUBT_P (95%) whether listed or not (a learned chance from practice
+    - With a chance: under in_doubt_p(pos) (95%; a QB 83%) whether listed or not (a learned chance from practice
       or the depth chart counts like a listing), or any listing at all (Questionable, Doubtful,
       a string nobody has named).
     - Without one: Questionable, Doubtful or an unknown listing (category).
-    `pos`: the player's position; only a QB's cut can differ (in_doubt_p, derived_r6 QB_IN_DOUBT_P, off)."""
+    `pos`: the player's position; only a QB's cut can differ (in_doubt_p, derived_r6 QB_IN_DOUBT_P, on: 0.83)."""
     if p_play is not None and p_play <= 0:
         return False
     if hurt:
@@ -417,7 +419,7 @@ def slight_doubt(status=None, p_play: float | None = None, hurt: bool = False, c
 
 def sub_sound(status=None, p_play: float | None = None, hurt: bool = False) -> bool:
     """A sound sub or late-swap backup (rule 5): no listing, not hurt_pending, and at least SUB_SOUND_P
-    to play (no chance known counts as sound). The 95% bar is for starters (in_doubt); a bench player
+    to play (no chance known counts as sound). The in-doubt bar (95%; a QB 83%) is for starters; a bench player
     at 70% unlisted is still a sound sub, ranked on his expected points (exp_pts, already x chance)."""
     return not hurt and category(status) == HEALTHY and (p_play is None or p_play >= sub_sound_p())
 

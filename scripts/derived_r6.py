@@ -39,22 +39,18 @@ The chance of playing, recalibrated (reports/play_chance_calib.md; owner, 23 Dec
                      "PLAYS_HURT"}.
     PLAY_CALIB_QBK   play_calib's QB/K layer (reports/play_calib_qb_k.md): a kicker's own chance reads his position's
                      layer (data/play_calib_qbk.json; K adopted on Brier, QB failed the points leg and has no
-<<<<<<< HEAD
                      layer in the file). On for K (owner, 24 Dec 2026: "Switch on for K"); named; read only while
                      PLAY_CALIB is on. QB stays off (no layer in the file). QB and K keep today's slight-miss cut
                      (0.10) either way.
-=======
-                     layer in the file). OFF; named; read only while PLAY_CALIB is on. QB and K keep today's
-                     slight-miss cut (0.10) either way.
 
 The QB in-doubt cut (reports/registry/qb_in_doubt_cut.json; scripts/dev/qbdoubt/):
-    QB_IN_DOUBT_P    status.in_doubt_p("QB"): an unlisted QB under it is in doubt (today the shared 0.95). Derived
-                     0.83 (nested walk-forward pick on 2021-25; pooled optimum and plateau centre 0.83): over it an
-                     expected-starter QB sits under 5% of the time, the in-doubt rule's meaning. A flag cut only: no
-                     chance of playing and no projection moves. OFF; named (`ON = True` does not reach it). Read on
-                     the QB's served chance, which play_calib never recalibrates, so it does not depend on
+    QB_IN_DOUBT_P    status.in_doubt_p("QB"): an unlisted QB under it is in doubt (0.95 before; the cut every other
+                     position keeps). Derived 0.83 (nested walk-forward pick on 2021-25; pooled optimum and plateau
+                     centre 0.83): over it an expected-starter QB sits under 5% of the time, the in-doubt rule's
+                     meaning. A flag cut only: no chance of playing and no projection moves. On by the owner's word
+                     (24 Dec 2026, option card: "Switch on (Recommended)"); named (`ON = True` does not reach it).
+                     Read on the QB's served chance, which play_calib never recalibrates, so it does not depend on
                      PLAY_CALIB; named on, it also wins over IN_DOUBT_P for a QB. SLIGHT_MISS stays 0.10 for a QB.
->>>>>>> origin/claude/qb-in-doubt
 """
 from __future__ import annotations
 
@@ -71,7 +67,7 @@ VALUES = {
     "PLAY_CALIB_CUTS": {"SLIGHT_MISS": 0.70},
     "PLAYS_HURT": True,
     "PLAY_CALIB_QBK": True,
-    "QB_IN_DOUBT_P": 0.83,      # status.in_doubt_p("QB"); named only, off (not in ON)
+    "QB_IN_DOUBT_P": 0.83,      # status.in_doubt_p("QB"); named, on (in ON; owner, 24 Dec 2026)
 }
 SERVED_SCALE = ("IN_DOUBT_P", "SLIGHT_MISS", "SUB_SOUND_P")     # derived on today's served chance of playing
 
@@ -93,11 +89,11 @@ def availability_cut(name: str, today):
 # coming.P_BACK_AVAILABLE 0.5 (the return curve is calibrated; pick-right peaks at 0.5, interval 0.45 to 0.55).
 # On by the owner's word (23 Dec 2026, option cards): block FULL_GAIN at RB/WR/TE, good-stash INHERIT; the play-chance
 # pair, PLAY_CALIB with its cuts and PLAYS_HURT ("Review, then on"); 24 Dec 2026: PLAY_CALIB_QBK, the kicker layer
-# ("Switch on for K"). Kept off: SLOT_SWITCH_MIN ("Keep 0.5"),
+# ("Switch on for K"); QB_IN_DOUBT_P, the QB in-doubt cut 0.83 ("Switch on (Recommended)"). Kept off: SLOT_SWITCH_MIN ("Keep 0.5"),
 # REPL_RANK and REPL_RANK_KDEF (a season replay of adds and drops decides first); the served-scale availability cuts
 # (IN_DOUBT_P 0.45, SLIGHT_MISS 0.55, SUB_SOUND_P 0.60) are never read while PLAY_CALIB is on.
 ON: frozenset | bool = frozenset({"FULL_GAIN", "INHERIT", "PLAY_CALIB", "PLAY_CALIB_CUTS", "PLAYS_HURT",
-                                   "PLAY_CALIB_QBK"})
+                                   "PLAY_CALIB_QBK", "QB_IN_DOUBT_P"})
 
 
 def is_on(name: str) -> bool:
