@@ -70,3 +70,5 @@ Independent read-only review of ae5f17c2..bdef254e: **pass, no blocking finding*
 `scripts/returns.py`, `tests/test_hurt_last_game.py`, `CLAUDE.md`, `reports/rules_detail.md`, `reports/registry/season_rule_r4_20261224.jsonl`, this file, and one pointer line in `reports/season_rule_rescore.md`.
 
 Not pushed, not merged; `blend-train` untouched. The PR is the chief of staff's to open.
+
+Final check: `python3 scripts/dev/docs_check.py` on 4f1e4d1a (the commit adding this report and the primary result, reports only): missing lines and tokens 0; the gate was not run a third time.
