@@ -319,3 +319,32 @@ are still in the JSON but no longer shown.
   "Worse for <old QB>"? Today his line is his name alone unless he has a chip.
 - The public `qb_changes` rows still carry the old reason strings (`note`, `text`, `why`, `source`), which the page no
   longer shows. They are kept for older pages and the ledger.
+
+## 8. Project manager's review (24 Dec 2026)
+
+Verdict: **PASS** on the pre-registered primary `kiss_round2` (idea `page_kiss_1224`), a pass/fail acceptance of
+(a)-(f). `protocol.verdict` gives no verdict here: no projection, chance, lineup, bid or verdict changes, so miss
+size (MAE) and pick-right on close pairs are the same before and after. No other variant was run. No switch was
+touched (`data/blend_switch.json`, `data/own_switch.json` unchanged); nothing was pushed or merged.
+
+Re-run at HEAD f5717108, numpy hidden:
+- `python3 scripts/dev/gate.py --no-numpy`: 151 modules, 3808 tests, OK, 89 skipped (453 s). This run is after the
+  two index.html / smoke fixes (28cb6f29, b376e933); section 7's run was before them.
+- `tests.test_page` + `tests.test_week_timing_page` (the browser smoke suites): 115 tests, OK, 2 skipped (2866 s).
+- `tests.test_qb_changes`, `tests.test_display`, `tests.test_waiver_tiers`: 86 tests, OK.
+- `scripts/dev/docs_check.py`: missing lines and tokens 0.
+
+Checked by reading: the QB-changes page code (sign from the player's own QB change chip, else the row's `effect`,
+reversed for the DEF; an owned QB without a chip shows his name alone), `qb_changes.league_rows` (a word only, no
+delta), the `note("Lineup", ...)` lines and `BACKLOG.md` (no diff since caad8560).
+
+One count corrected. Recounting the board JSON diff from `t3/after_json` against `rangek/boards_on` gives **117**
+differing fields, not 108: `effect` is a new key on all 15 QB rows (6 with a word, 9 null), `new_short` 15,
+`old_short` 15, `good_stashes` `reason` 60 and `behind` 12. Section 7 counted only the 6 non-null `effect` values.
+Every one of the 117 is display-only; the conclusion stands.
+
+Not verified, for the first live build:
+- No saved board has a QB change chip, so the chip-driven sign and colour were seen on fixtures only.
+- 9 of the 38 effect lines (JAX, PIT) show a bare name, because the saved public boards carry no delta for those
+  teams. Whether a fresh build fills them was not run (no full rebuild in this round).
+- The slow full page suite takes about 48 minutes on this machine.
