@@ -363,6 +363,7 @@ def report():
     pr = r["pick_right"]
     seat = {"standin": "stand-in", "top1": "top-1", "both": "both seats"}
     nm = lambda k: " ".join([seat[k.split("|")[0]]] + k.split("|")[1:])      # noqa: E731
+    rb_ = r["rb"]["cells"]
     o = []
     o.append("# Mate-out gap, Stage 1: does the Blend's number miss a key teammate's absence?\n")
     o.append("Research only: nothing fitted, nothing live changed, no switch on. Pre-registration: "
@@ -398,6 +399,28 @@ def report():
              f"{f(100 * p['diff'], 1)} points (SE {f(100 * p['diff_se'], 1, False)}, z {f(p['diff_z'])}; weeks "
              f"bootstrap). own_model's number on the same pairs: {pct(p['event']['close_hit_own_model'])} against "
              f"{pct(p['no_sign']['close_hit_own_model'])}.\n")
+    w1, e1 = C["standin|WR|1st"], C["standin|TE|1st"]
+    b2, y26 = A["both|WR+TE|2nd"], st["seasons"]["2026"]
+    o.append("What the numbers say:\n")
+    o.append(f"- The under-shoot is there on the Blend too, and it is larger than on own_model on the same rows "
+             f"(stand-ins: net {f(st['served']['net'])} against {f(st['our']['net'])}). The Blend does not already "
+             "price it.")
+    o.append(f"- It is a first-game effect: 1st game net {f(A['both|WR+TE|1st']['served']['net'])} (z "
+             f"{f(A['both|WR+TE|1st']['served']['z'])}, n {A['both|WR+TE|1st']['n']}); 2nd game net "
+             f"{f(b2['served']['net'])} (z {f(b2['served']['z'])}, n {b2['n']}). Both open cells are 1st-game cells.")
+    o.append(f"- WR 1st is the clear one (net {f(w1['served']['net'])}, z {f(w1['served']['z'])}, n {w1['n']}). "
+             f"TE 1st only just clears the bar (net {f(e1['served']['net'])}, z {f(e1['served']['z'])}, n "
+             f"{e1['n']}): a different bootstrap seed could close it. It is open as registered, on the registered seed.")
+    o.append(f"- 2026 is the weakest season (stand-ins: net {f(y26['served']['net'])}, z {f(y26['served']['z'])}, n "
+             f"{y26['n']}); 2021 and 2025 carry most of the pooled z. No season is below z −2 in an open cell.")
+    o.append(f"- The miss is a level miss, not a bigger error: MAE on the stand-in rows is "
+             f"{f(st['served']['mae'], 2, False)} against {f(st['served']['base_mae'], 2, False)} with no teammate "
+             "out, and close pairs are ordered as well as anywhere. Stage 2 has to show the lean lowers MAE; the "
+             "gate does not say it will.")
+    o.append("- The promoted starter (top-1) shows nothing measurable at WR or TE on either number (SE about 0.8 "
+             "to 1.4 a row). At RB the top-1 back's first game is under by a net "
+             f"{f(rb_['top1|RB|1st']['served']['net'])} (z {f(rb_['top1|RB|1st']['served']['z'])}, n "
+             f"{rb_['top1|RB|1st']['n']}): a diagnostic only, outside this registration.\n")
     o.append("Bias = mean(actual points − our number): plus means we were under. Net = each row less the no-sign "
              "bias of its season, position and seat. SE: 1,000 bootstrap resamples of team-games, both sides "
              "resampled. 2026 is one season among six.\n")
@@ -495,7 +518,10 @@ READINGS = [
     "Bootstrap: team-games are resampled within their season (the baseline is per season), one stream of 1,000 "
     "resamples per cell from the registered seed; the Blend's and own_model's numbers share the draws; season z "
     "uses that season's nets from the same draws. Only team-games holding a row of the cell or of its baseline "
-    "are in the draw. A resample with no baseline row for a drawn event row's position is dropped (none were).",
+    "are in the draw. A resample (or a season of one) that draws no row of the cell is dropped from that list: "
+    "every resample was kept for the pooled reading of every cell with 40+ rows, but in a cell that rests on one or two "
+    "team-games (every 3rd+ cell, and single seasons of the 2nd-game cells) the event side barely varies, the SE "
+    "is the baseline's alone and the z is not a reading. None of those cells has 40 rows.",
     "A season with too few rows to have a z (no SE) cannot block a cell.",
     "Top-1 seat: the pack's share_rank 1 (top-1 present by prior share), played, with own_model's number, any "
     "prior share (no cap); its baseline is the top-1 seat of no-sign team-weeks, same position and season.",
