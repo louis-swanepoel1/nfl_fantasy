@@ -432,6 +432,27 @@ class TestServedTable(unittest.TestCase):
         self.assertEqual(h.later_body, set(later["body"]))
         self.assertEqual(h.week_pos, {k for k, r in week["pos"].items() if r["served"]})
 
+    def test_qb_left_the_served_positions_under_the_season_rule(self):
+        """Season rule (24 Dec 2026, owner: "Follow the rule"): this week's chance is served to RB, WR
+        and TE; QB fails on 2025 (z -2.57, clearly worse) and K was never fitted. One season under
+        protocol.SEASON_BLOCK_Z blocks a group whatever its pooled Brier gain; -1.9 does not."""
+        import returns_fit as RF
+        t = R.load_params()["hurt_served"]
+        h = R.HurtServed(t)
+        self.assertEqual(h.week_pos, {"RB", "WR", "TE"})
+        self.assertFalse(h.week("QB", "ankle"))
+        self.assertFalse(h.week("K", "ankle"))
+        self.assertTrue(h.week("RB", "ankle") and h.week("WR", "concussion") and h.week("TE", "knee"))
+        self.assertIsNone(h.flags("QB", "ankle"))                       # neither this week nor later
+        self.assertEqual(h.flags("QB", "concussion"), {"week": False, "later": True})
+        qb = t["week"]["pos"]["QB"]
+        self.assertLess(min(z for z in qb["z_seasons"].values() if z is not None), P.SEASON_BLOCK_Z)
+        block = {"n": 90, "vs_today": {"brier_gain": 0.0508, "z": 1.37},
+                 "z_seasons": {"2021": 0.82, "2022": 0.5, "2023": 1.26, "2024": 1.88, "2025": -2.57, "2026": -0.24}}
+        self.assertIs(RF.week_verdict(block), False)
+        self.assertIs(RF.week_verdict({**block, "z_seasons": {**block["z_seasons"], "2025": -1.9}}), True)
+        self.assertIsNone(RF.week_verdict({**block, "n": RF.SERVE_MIN_ROWS - 1}))     # too few rows: no verdict
+
     def test_writing_the_table_moves_nothing_else(self):
         import returns_fit as RF
         d = tempfile.TemporaryDirectory()
@@ -808,18 +829,26 @@ class TestEveryView(unittest.TestCase):
 
     def test_any_injury_after_the_game_reads_the_family_for_the_next_game(self):
         """A knee, a hamstring, an ankle (the real table): the next game by the family's game 0, the
-        games after by today's curve, never under it. A QB (the fallback by status) and a receiver
-        (his own state) alike; card and trades agree."""
+        games after by today's curve, never under it; card and trades agree. A QB is not served this
+        week (the season rule, 24 Dec 2026) nor later for these groups: he reads today's Out curve,
+        no hurt state, through the fallback by status."""
+        served = R.HurtServed(R.load_params()["hurt_served"])
         for body in ("Knee", "Hamstring", "Ankle"):
             b, ctx, by, tw, raw = self.TCA._board({"11": ("Out", body), "1": ("Out", body)},
                                                   qb_row=self.TCA._backup_qb, played=("11", "1"))
             group = R.body_group(body)
-            for pid, pos in (("11", "QB"), ("1", "WR")):
+            self.assertIsNone(served.flags("QB", group), body)
+            qb = by["11"]["ros"]
+            out = R.status_curve(self.model, "Out")
+            self.assertNotIn("hurt", qb["absence_rule"], body)
+            self.assertEqual(qb["absence_rule"]["source"], "status_curve", body)
+            self.assertEqual((qb["p_back"][13], qb["p_back"][15], qb["p_back"][16]),
+                             (round(out[0], 2), round(out[1], 2), round(out[2], 2)), body)
+            for pid, pos in (("1", "WR"),):
                 ros = by[pid]["ros"]
                 state = {"status": R.HURT, "missed": 0, "ir_served": 0, "pos": pos, "body": group}
                 p0 = self.model.curve(state)[0]
-                today = (R.status_curve(self.model, "Out") if pos == "QB" else
-                         self.model.curve({**state, "status": "Out"}))
+                today = self.model.curve({**state, "status": "Out"})
                 self.assertGreater(p0, 0.2, (body, pid))
                 self.assertEqual(ros["p_back"][self.TCA.WK], 1.0, (body, pid))          # he played this week
                 self.assertEqual(ros["p_back"][13], round(p0, 2), (body, pid))

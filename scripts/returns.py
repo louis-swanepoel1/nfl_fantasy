@@ -127,8 +127,10 @@ HURT = "Hurt"
 # beside every verdict.
 # - THIS WEEK's chance of playing is a probability, so it is adopted on calibration: an injury
 #   group and a position read the family's game 0 when its Brier score beats today's reading (0)
-#   on their own rows, rolling origin 2021-26 (returns_fit.week_verdict). Every group and position
-#   the family is fitted on passes (every injury: 0.463 -> 0.246, z +15.4).
+#   on their own rows, rolling origin 2021-26, and no season is clearly worse (returns_fit.week_verdict,
+#   protocol.season_check). Every injury group passes (every injury: 0.462 -> 0.246, z +15.4), and RB,
+#   WR and TE; QB no longer does (24 Dec 2026: pooled z +1.37, but 2025 z -2.57), so a QB reads his
+#   listed status this week.
 # - His LATER weeks are a rest-of-season points value, so they are adopted on points
 #   (returns_fit.later_verdict). There the family loses to the Out reading for the state as a whole
 #   (-10.4%, z -5.0: a player back from a knee, ankle or hamstring scores well under his level, and
