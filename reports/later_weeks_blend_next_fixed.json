@@ -1,0 +1,734 @@
+{
+ "derived_fixed": {
+  "weekly": {
+   "adopt": false,
+   "path": null,
+   "pct": -0.02,
+   "z": -1.11,
+   "n": 55685,
+   "wins_or_ties": 4,
+   "seasons": {
+    "2021": [
+     0.0,
+     0.005192797428668037
+    ],
+    "2022": [
+     -0.01,
+     -0.1534280919786298
+    ],
+    "2023": [
+     -0.04,
+     -1.1019131218538034
+    ],
+    "2024": [
+     -0.03,
+     -0.7319306199972329
+    ],
+    "2025": [
+     -0.05,
+     -1.3936446734480468
+    ],
+    "2026": [
+     0.01,
+     0.23831020031022673
+    ]
+   },
+   "starters": [
+    -0.05,
+    -1.3015948981647798,
+    12533
+   ],
+   "expected_realised_pct": -0.003,
+   "reasons": [
+    "pooled worse beyond noise (z -1.11)",
+    "worse on the rows it targets (z -1.3015948981647798, n 12533)"
+   ],
+   "registry": null,
+   "watch": false
+  },
+  "ros": {
+   "adopt": false,
+   "path": null,
+   "pct": -0.05,
+   "z": -1.35,
+   "n": 20238,
+   "wins_or_ties": 3,
+   "seasons": {
+    "2021": [
+     -0.13,
+     -1.6221306415811356
+    ],
+    "2022": [
+     0.05,
+     0.7723468994824223
+    ],
+    "2023": [
+     -0.08,
+     -0.8512950059338987
+    ],
+    "2024": [
+     -0.1,
+     -1.010987299912252
+    ],
+    "2025": [
+     -0.09,
+     -1.3683962785186632
+    ],
+    "2026": [
+     0.04,
+     0.28256900535391877
+    ]
+   },
+   "starters": [
+    -0.086,
+    -0.9781565459624649,
+    4259
+   ],
+   "expected_realised_pct": -0.007,
+   "reasons": [
+    "pooled worse beyond noise (z -1.35)"
+   ],
+   "registry": null,
+   "watch": false
+  },
+  "weekly_cells": {
+   "RB": [
+    -0.018,
+    -0.84,
+    16380
+   ],
+   "WR": [
+    -0.015,
+    -1.11,
+    26804
+   ],
+   "TE": [
+    -0.048,
+    -0.63,
+    12501
+   ],
+   "starters": [
+    -0.05,
+    -1.3,
+    12533
+   ],
+   "rest": [
+    -0.009,
+    -0.51,
+    43152
+   ],
+   "RB starters": [
+    -0.031,
+    -0.76,
+    4995
+   ],
+   "WR starters": [
+    -0.005,
+    -0.23,
+    5048
+   ],
+   "TE starters": [
+    -0.205,
+    -1.04,
+    2490
+   ]
+  },
+  "ros_cells": {
+   "RB": [
+    0.075,
+    1.51,
+    5874
+   ],
+   "WR": [
+    0.054,
+    1.38,
+    9720
+   ],
+   "TE": [
+    -0.584,
+    -3.2,
+    4644
+   ],
+   "starters": [
+    -0.086,
+    -0.98,
+    4259
+   ],
+   "rest": [
+    -0.047,
+    -1.18,
+    15979
+   ],
+   "RB starters": [
+    0.102,
+    0.89,
+    1702
+   ],
+   "WR starters": [
+    0.044,
+    0.77,
+    1709
+   ],
+   "TE starters": [
+    -0.857,
+    -1.94,
+    848
+   ]
+  },
+  "pick_right": {
+   "all": {
+    "pairs": 73450,
+    "rate_base": 0.5236,
+    "gain_pts": 0.105,
+    "z": 0.78
+   },
+   "starter_pairs": {
+    "pairs": 14604,
+    "rate_base": 0.5318,
+    "gain_pts": 0.171,
+    "z": 0.88
+   },
+   "RB": {
+    "pairs": 17110,
+    "rate_base": 0.5286,
+    "gain_pts": 0.146,
+    "z": 0.61
+   },
+   "WR": {
+    "pairs": 47323,
+    "rate_base": 0.5226,
+    "gain_pts": 0.104,
+    "z": 0.74
+   },
+   "TE": {
+    "pairs": 9017,
+    "rate_base": 0.5196,
+    "gain_pts": 0.033,
+    "z": 0.05
+   }
+  },
+  "moves": {
+   "RB": {
+    "starter_mean_abs": 0.111,
+    "p95": 0.297,
+    "max": 0.714,
+    "starter_mean_signed": 0.027,
+    "rest_mean_abs": 0.058,
+    "origins_2026": 8,
+    "top3_changed": 3,
+    "top12_changed": 8
+   },
+   "WR": {
+    "starter_mean_abs": 0.066,
+    "p95": 0.167,
+    "max": 0.408,
+    "starter_mean_signed": 0.005,
+    "rest_mean_abs": 0.061,
+    "origins_2026": 8,
+    "top3_changed": 1,
+    "top12_changed": 7
+   },
+   "TE": {
+    "starter_mean_abs": 0.274,
+    "p95": 0.717,
+    "max": 1.824,
+    "starter_mean_signed": -0.15,
+    "rest_mean_abs": 0.133,
+    "origins_2026": 8,
+    "top3_changed": 2,
+    "top12_changed": 7
+   }
+  },
+  "mae": {
+   "weekly_base": 4.7777,
+   "ros_base": 9.498
+  }
+ },
+ "te_only_fixed": {
+  "weekly": {
+   "adopt": false,
+   "path": null,
+   "pct": -0.01,
+   "z": -0.48,
+   "n": 55685,
+   "wins_or_ties": 5,
+   "seasons": {
+    "2021": [
+     -0.04,
+     -0.9939961581939966
+    ],
+    "2022": [
+     -0.01,
+     -0.1523626864356285
+    ],
+    "2023": [
+     -0.01,
+     -0.2681857612356671
+    ],
+    "2024": [
+     -0.04,
+     -1.155711862059904
+    ],
+    "2025": [
+     0.03,
+     1.2746016138455383
+    ],
+    "2026": [
+     0.02,
+     0.4924812032604008
+    ]
+   },
+   "starters": [
+    -0.035,
+    -1.0429742614883957,
+    12533
+   ],
+   "expected_realised_pct": -0.002,
+   "reasons": [
+    "worse on the rows it targets (z -1.0429742614883957, n 12533)"
+   ],
+   "registry": "not the pre-registered primary variant (diagnostic variant)",
+   "watch": false
+  },
+  "ros": {
+   "adopt": false,
+   "path": null,
+   "pct": -0.1,
+   "z": -3.13,
+   "n": 20238,
+   "wins_or_ties": 3,
+   "seasons": {
+    "2021": [
+     -0.27,
+     -4.267587620419781
+    ],
+    "2022": [
+     0.01,
+     0.13563079693857452
+    ],
+    "2023": [
+     -0.05,
+     -0.4875137642625897
+    ],
+    "2024": [
+     -0.17,
+     -1.8421942631796966
+    ],
+    "2025": [
+     -0.09,
+     -1.152575938707773
+    ],
+    "2026": [
+     -0.06,
+     -0.6595626093007327
+    ]
+   },
+   "starters": [
+    -0.147,
+    -1.9390839462926324,
+    4259
+   ],
+   "expected_realised_pct": -0.015,
+   "reasons": [
+    "pooled worse beyond noise (z -3.13)",
+    "worse on the rows it targets (z -1.9390839462926324, n 4259)"
+   ],
+   "registry": null,
+   "watch": false
+  },
+  "weekly_cells": {
+   "RB": [
+    0.0,
+    0.0,
+    16380
+   ],
+   "WR": [
+    0.0,
+    0.0,
+    26804
+   ],
+   "TE": [
+    -0.048,
+    -0.63,
+    12501
+   ],
+   "starters": [
+    -0.035,
+    -1.04,
+    12533
+   ],
+   "rest": [
+    0.003,
+    0.23,
+    43152
+   ],
+   "RB starters": [
+    0.0,
+    0.0,
+    4995
+   ],
+   "WR starters": [
+    0.0,
+    0.0,
+    5048
+   ],
+   "TE starters": [
+    -0.205,
+    -1.04,
+    2490
+   ]
+  },
+  "ros_cells": {
+   "RB": [
+    0.0,
+    0.0,
+    5874
+   ],
+   "WR": [
+    0.0,
+    0.0,
+    9720
+   ],
+   "TE": [
+    -0.584,
+    -3.2,
+    4644
+   ],
+   "starters": [
+    -0.147,
+    -1.94,
+    4259
+   ],
+   "rest": [
+    -0.094,
+    -2.75,
+    15979
+   ],
+   "RB starters": [
+    0.0,
+    0.0,
+    1702
+   ],
+   "WR starters": [
+    0.0,
+    0.0,
+    1709
+   ],
+   "TE starters": [
+    -0.857,
+    -1.94,
+    848
+   ]
+  },
+  "pick_right": {
+   "all": {
+    "pairs": 73450,
+    "rate_base": 0.5236,
+    "gain_pts": 0.004,
+    "z": 0.05
+   },
+   "starter_pairs": {
+    "pairs": 14604,
+    "rate_base": 0.5318,
+    "gain_pts": 0.041,
+    "z": 0.33
+   },
+   "RB": {
+    "pairs": 17110,
+    "rate_base": 0.5286,
+    "gain_pts": 0.0,
+    "z": null
+   },
+   "WR": {
+    "pairs": 47323,
+    "rate_base": 0.5226,
+    "gain_pts": 0.0,
+    "z": null
+   },
+   "TE": {
+    "pairs": 9017,
+    "rate_base": 0.5196,
+    "gain_pts": 0.033,
+    "z": 0.05
+   }
+  },
+  "moves": {
+   "RB": {
+    "starter_mean_abs": 0.0,
+    "p95": 0.0,
+    "max": 0.0,
+    "starter_mean_signed": 0.0,
+    "rest_mean_abs": 0.0,
+    "origins_2026": 8,
+    "top3_changed": 0,
+    "top12_changed": 0
+   },
+   "WR": {
+    "starter_mean_abs": 0.0,
+    "p95": 0.0,
+    "max": 0.0,
+    "starter_mean_signed": 0.0,
+    "rest_mean_abs": 0.0,
+    "origins_2026": 8,
+    "top3_changed": 0,
+    "top12_changed": 0
+   },
+   "TE": {
+    "starter_mean_abs": 0.274,
+    "p95": 0.717,
+    "max": 1.824,
+    "starter_mean_signed": -0.15,
+    "rest_mean_abs": 0.133,
+    "origins_2026": 8,
+    "top3_changed": 2,
+    "top12_changed": 7
+   }
+  },
+  "mae": {
+   "weekly_base": 4.7777,
+   "ros_base": 9.498
+  }
+ },
+ "rbwr_only_fixed": {
+  "weekly": {
+   "adopt": false,
+   "path": null,
+   "pct": -0.01,
+   "z": -1.2,
+   "n": 55685,
+   "wins_or_ties": 4,
+   "seasons": {
+    "2021": [
+     0.04,
+     1.8004150427915508
+    ],
+    "2022": [
+     -0.0,
+     -0.04220996534946833
+    ],
+    "2023": [
+     -0.03,
+     -1.784278134126985
+    ],
+    "2024": [
+     0.01,
+     0.21074663789718395
+    ],
+    "2025": [
+     -0.08,
+     -3.3381586982572795
+    ],
+    "2026": [
+     -0.01,
+     -0.18335218148804758
+    ]
+   },
+   "starters": [
+    -0.015,
+    -0.7804610405826506,
+    12533
+   ],
+   "expected_realised_pct": -0.002,
+   "reasons": [
+    "pooled worse beyond noise (z -1.2)"
+   ],
+   "registry": "not the pre-registered primary variant (diagnostic variant)",
+   "watch": false
+  },
+  "ros": {
+   "adopt": true,
+   "path": "small win",
+   "pct": 0.05,
+   "z": 2.02,
+   "n": 20238,
+   "wins_or_ties": 6,
+   "seasons": {
+    "2021": [
+     0.14,
+     1.9837544568040542
+    ],
+    "2022": [
+     0.04,
+     1.3207779048084154
+    ],
+    "2023": [
+     -0.04,
+     -0.8753318119045479
+    ],
+    "2024": [
+     0.08,
+     1.0143740303143833
+    ],
+    "2025": [
+     -0.01,
+     -0.10443858649746951
+    ],
+    "2026": [
+     0.1,
+     1.041007935558942
+    ]
+   },
+   "starters": [
+    0.061,
+    1.107540715365092,
+    4259
+   ],
+   "expected_realised_pct": 0.007,
+   "reasons": [],
+   "registry": null,
+   "watch": false
+  },
+  "weekly_cells": {
+   "RB": [
+    -0.018,
+    -0.84,
+    16380
+   ],
+   "WR": [
+    -0.015,
+    -1.11,
+    26804
+   ],
+   "TE": [
+    0.0,
+    0.0,
+    12501
+   ],
+   "starters": [
+    -0.015,
+    -0.78,
+    12533
+   ],
+   "rest": [
+    -0.012,
+    -1.13,
+    43152
+   ],
+   "RB starters": [
+    -0.031,
+    -0.76,
+    4995
+   ],
+   "WR starters": [
+    -0.005,
+    -0.23,
+    5048
+   ],
+   "TE starters": [
+    0.0,
+    0.0,
+    2490
+   ]
+  },
+  "ros_cells": {
+   "RB": [
+    0.075,
+    1.51,
+    5874
+   ],
+   "WR": [
+    0.054,
+    1.38,
+    9720
+   ],
+   "TE": [
+    0.0,
+    0.0,
+    4644
+   ],
+   "starters": [
+    0.061,
+    1.11,
+    4259
+   ],
+   "rest": [
+    0.047,
+    1.67,
+    15979
+   ],
+   "RB starters": [
+    0.102,
+    0.89,
+    1702
+   ],
+   "WR starters": [
+    0.044,
+    0.77,
+    1709
+   ],
+   "TE starters": [
+    0.0,
+    0.0,
+    848
+   ]
+  },
+  "pick_right": {
+   "all": {
+    "pairs": 73450,
+    "rate_base": 0.5236,
+    "gain_pts": 0.101,
+    "z": 0.89
+   },
+   "starter_pairs": {
+    "pairs": 14604,
+    "rate_base": 0.5318,
+    "gain_pts": 0.13,
+    "z": 0.74
+   },
+   "RB": {
+    "pairs": 17110,
+    "rate_base": 0.5286,
+    "gain_pts": 0.146,
+    "z": 0.61
+   },
+   "WR": {
+    "pairs": 47323,
+    "rate_base": 0.5226,
+    "gain_pts": 0.104,
+    "z": 0.74
+   },
+   "TE": {
+    "pairs": 9017,
+    "rate_base": 0.5196,
+    "gain_pts": 0.0,
+    "z": null
+   }
+  },
+  "moves": {
+   "RB": {
+    "starter_mean_abs": 0.111,
+    "p95": 0.297,
+    "max": 0.714,
+    "starter_mean_signed": 0.027,
+    "rest_mean_abs": 0.058,
+    "origins_2026": 8,
+    "top3_changed": 3,
+    "top12_changed": 8
+   },
+   "WR": {
+    "starter_mean_abs": 0.066,
+    "p95": 0.167,
+    "max": 0.408,
+    "starter_mean_signed": 0.005,
+    "rest_mean_abs": 0.061,
+    "origins_2026": 8,
+    "top3_changed": 1,
+    "top12_changed": 7
+   },
+   "TE": {
+    "starter_mean_abs": 0.0,
+    "p95": 0.0,
+    "max": 0.0,
+    "starter_mean_signed": 0.0,
+    "rest_mean_abs": 0.0,
+    "origins_2026": 8,
+    "top3_changed": 0,
+    "top12_changed": 0
+   }
+  },
+  "mae": {
+   "weekly_base": 4.7777,
+   "ros_base": 9.498
+  }
+ }
+}

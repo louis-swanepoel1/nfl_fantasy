@@ -1,0 +1,1208 @@
+{
+ "season": 2026,
+ "week": 16,
+ "built_utc": "2026-12-24T07:24:40Z",
+ "ledger_file": "origin/ledger:2026/week_16.json",
+ "options": {
+  "keep_095": 0.95,
+  "qb_derived": 0.83,
+  "served_045": 0.45,
+  "mapped_calib": "q < 0.95 (served-scale implied: starter-level 0.8292, active not top 12 0.9416)"
+ },
+ "wired": true,
+ "switch_on_in_file": false,
+ "cross_check_wired_cut": {
+  "rows": 21,
+  "disagree": [],
+  "cut_read": 0.83
+ },
+ "qbs_with_a_chance": 21,
+ "qbs_outside_rosters_and_fa": 0,
+ "unlisted_can_differ": 20,
+ "kicked_off": 0,
+ "totals": {
+  "asterisks": {
+   "keep_095": 2,
+   "qb_derived": 2,
+   "mapped_calib": 2,
+   "served_045": 0
+  },
+  "slight": {
+   "keep_095": 0,
+   "qb_derived": 0,
+   "mapped_calib": 0,
+   "served_045": 0
+  },
+  "asterisks_on_the_12_boards": {
+   "keep_095": 2,
+   "qb_derived": 2,
+   "mapped_calib": 2,
+   "served_045": 0
+  },
+  "asterisks_unlisted": {
+   "keep_095": 2,
+   "qb_derived": 2,
+   "mapped_calib": 2,
+   "served_045": 0
+  },
+  "names": {
+   "keep_095": [
+    "Joe Burrow (CIN, no listing, 62%)",
+    "Trevor Lawrence (JAX, no listing, 66%)"
+   ],
+   "qb_derived": [
+    "Joe Burrow (CIN, no listing, 62%)",
+    "Trevor Lawrence (JAX, no listing, 66%)"
+   ],
+   "mapped_calib": [
+    "Joe Burrow (CIN, no listing, 62%)",
+    "Trevor Lawrence (JAX, no listing, 66%)"
+   ],
+   "served_045": []
+  }
+ },
+ "changes_vs_keep_095": {
+  "keep_095": [],
+  "qb_derived": [],
+  "mapped_calib": [],
+  "served_045": [
+   "Joe Burrow",
+   "Trevor Lawrence"
+  ]
+ },
+ "hair_trigger": {
+  "settled_expected_starter_chance": 0.955,
+  "starter_level_unlisted_chances": {
+   "0.955": 8
+  },
+  "all_unlisted_chances": {
+   "0.62": 1,
+   "0.66": 1,
+   "0.955": 18
+  },
+  "margin_to_cut": {
+   "keep_095": 0.005,
+   "qb_derived": 0.125,
+   "served_045": 0.505,
+   "mapped_calib": 0.126
+  }
+ },
+ "per_roster": {
+  "1": {
+   "qbs": 1,
+   "unlisted_can_differ": 1,
+   "kicked_off": 0,
+   "asterisks": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "slight": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "names": {
+    "keep_095": [],
+    "qb_derived": [],
+    "mapped_calib": [],
+    "served_045": []
+   },
+   "all": [
+    {
+     "name": "Jordan Love",
+     "team": "GB",
+     "status": null,
+     "p": 0.955,
+     "q": 0.96,
+     "frozen": false,
+     "top12": false,
+     "active": true
+    }
+   ]
+  },
+  "2": {
+   "qbs": 2,
+   "unlisted_can_differ": 2,
+   "kicked_off": 0,
+   "asterisks": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "slight": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "names": {
+    "keep_095": [],
+    "qb_derived": [],
+    "mapped_calib": [],
+    "served_045": []
+   },
+   "all": [
+    {
+     "name": "Kirk Cousins",
+     "team": "MIN",
+     "status": null,
+     "p": 0.955,
+     "q": 0.96,
+     "frozen": false,
+     "top12": false,
+     "active": true
+    },
+    {
+     "name": "Jared Goff",
+     "team": "DET",
+     "status": null,
+     "p": 0.955,
+     "q": 0.986,
+     "frozen": false,
+     "top12": true,
+     "active": true
+    }
+   ]
+  },
+  "3": {
+   "qbs": 2,
+   "unlisted_can_differ": 2,
+   "kicked_off": 0,
+   "asterisks": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "slight": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "names": {
+    "keep_095": [],
+    "qb_derived": [],
+    "mapped_calib": [],
+    "served_045": []
+   },
+   "all": [
+    {
+     "name": "Cam Ward",
+     "team": "TEN",
+     "status": null,
+     "p": 0.955,
+     "q": 0.986,
+     "frozen": false,
+     "top12": true,
+     "active": true
+    },
+    {
+     "name": "C.J. Stroud",
+     "team": "HOU",
+     "status": null,
+     "p": 0.955,
+     "q": 0.96,
+     "frozen": false,
+     "top12": false,
+     "active": true
+    }
+   ]
+  },
+  "4": {
+   "qbs": 1,
+   "unlisted_can_differ": 1,
+   "kicked_off": 0,
+   "asterisks": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "slight": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "names": {
+    "keep_095": [],
+    "qb_derived": [],
+    "mapped_calib": [],
+    "served_045": []
+   },
+   "all": [
+    {
+     "name": "Patrick Mahomes",
+     "team": "KC",
+     "status": null,
+     "p": 0.955,
+     "q": 0.96,
+     "frozen": false,
+     "top12": false,
+     "active": true
+    }
+   ]
+  },
+  "5": {
+   "qbs": 2,
+   "unlisted_can_differ": 2,
+   "kicked_off": 0,
+   "asterisks": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "slight": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "names": {
+    "keep_095": [],
+    "qb_derived": [],
+    "mapped_calib": [],
+    "served_045": []
+   },
+   "all": [
+    {
+     "name": "Dak Prescott",
+     "team": "DAL",
+     "status": null,
+     "p": 0.955,
+     "q": 0.986,
+     "frozen": false,
+     "top12": true,
+     "active": true
+    },
+    {
+     "name": "Bryce Young",
+     "team": "CAR",
+     "status": null,
+     "p": 0.955,
+     "q": 0.986,
+     "frozen": false,
+     "top12": true,
+     "active": true
+    }
+   ]
+  },
+  "6": {
+   "qbs": 2,
+   "unlisted_can_differ": 1,
+   "kicked_off": 0,
+   "asterisks": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "slight": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "names": {
+    "keep_095": [],
+    "qb_derived": [],
+    "mapped_calib": [],
+    "served_045": []
+   },
+   "all": [
+    {
+     "name": "Spencer Rattler",
+     "team": "NO",
+     "status": null,
+     "p": 0.955,
+     "q": 0.96,
+     "frozen": false,
+     "top12": false,
+     "active": true
+    },
+    {
+     "name": "Lamar Jackson",
+     "team": "BAL",
+     "status": null,
+     "p": 0.0,
+     "q": 0.0,
+     "frozen": false,
+     "top12": false,
+     "active": false
+    }
+   ]
+  },
+  "7": {
+   "qbs": 1,
+   "unlisted_can_differ": 1,
+   "kicked_off": 0,
+   "asterisks": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "slight": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "names": {
+    "keep_095": [],
+    "qb_derived": [],
+    "mapped_calib": [],
+    "served_045": []
+   },
+   "all": [
+    {
+     "name": "Josh Allen",
+     "team": "BUF",
+     "status": null,
+     "p": 0.955,
+     "q": 0.986,
+     "frozen": false,
+     "top12": true,
+     "active": true
+    }
+   ]
+  },
+  "8": {
+   "qbs": 1,
+   "unlisted_can_differ": 1,
+   "kicked_off": 0,
+   "asterisks": {
+    "keep_095": 1,
+    "qb_derived": 1,
+    "mapped_calib": 1,
+    "served_045": 0
+   },
+   "slight": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "names": {
+    "keep_095": [
+     "Joe Burrow (CIN, no listing, 62%)"
+    ],
+    "qb_derived": [
+     "Joe Burrow (CIN, no listing, 62%)"
+    ],
+    "mapped_calib": [
+     "Joe Burrow (CIN, no listing, 62%)"
+    ],
+    "served_045": []
+   },
+   "all": [
+    {
+     "name": "Joe Burrow",
+     "team": "CIN",
+     "status": null,
+     "p": 0.62,
+     "q": 0.721,
+     "frozen": false,
+     "top12": false,
+     "active": true
+    }
+   ]
+  },
+  "9": {
+   "qbs": 2,
+   "unlisted_can_differ": 2,
+   "kicked_off": 0,
+   "asterisks": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "slight": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "names": {
+    "keep_095": [],
+    "qb_derived": [],
+    "mapped_calib": [],
+    "served_045": []
+   },
+   "all": [
+    {
+     "name": "Sam Darnold",
+     "team": "SEA",
+     "status": null,
+     "p": 0.955,
+     "q": 0.96,
+     "frozen": false,
+     "top12": false,
+     "active": true
+    },
+    {
+     "name": "Brock Purdy",
+     "team": "SF",
+     "status": null,
+     "p": 0.955,
+     "q": 0.986,
+     "frozen": false,
+     "top12": true,
+     "active": true
+    }
+   ]
+  },
+  "10": {
+   "qbs": 2,
+   "unlisted_can_differ": 2,
+   "kicked_off": 0,
+   "asterisks": {
+    "keep_095": 1,
+    "qb_derived": 1,
+    "mapped_calib": 1,
+    "served_045": 0
+   },
+   "slight": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "names": {
+    "keep_095": [
+     "Trevor Lawrence (JAX, no listing, 66%)"
+    ],
+    "qb_derived": [
+     "Trevor Lawrence (JAX, no listing, 66%)"
+    ],
+    "mapped_calib": [
+     "Trevor Lawrence (JAX, no listing, 66%)"
+    ],
+    "served_045": []
+   },
+   "all": [
+    {
+     "name": "Justin Herbert",
+     "team": "LAC",
+     "status": null,
+     "p": 0.955,
+     "q": 0.96,
+     "frozen": false,
+     "top12": false,
+     "active": true
+    },
+    {
+     "name": "Trevor Lawrence",
+     "team": "JAX",
+     "status": null,
+     "p": 0.66,
+     "q": 0.751,
+     "frozen": false,
+     "top12": false,
+     "active": true
+    }
+   ]
+  },
+  "11": {
+   "qbs": 1,
+   "unlisted_can_differ": 1,
+   "kicked_off": 0,
+   "asterisks": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "slight": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "names": {
+    "keep_095": [],
+    "qb_derived": [],
+    "mapped_calib": [],
+    "served_045": []
+   },
+   "all": [
+    {
+     "name": "Caleb Williams",
+     "team": "CHI",
+     "status": null,
+     "p": 0.955,
+     "q": 0.986,
+     "frozen": false,
+     "top12": true,
+     "active": true
+    }
+   ]
+  },
+  "12": {
+   "qbs": 2,
+   "unlisted_can_differ": 2,
+   "kicked_off": 0,
+   "asterisks": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "slight": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "names": {
+    "keep_095": [],
+    "qb_derived": [],
+    "mapped_calib": [],
+    "served_045": []
+   },
+   "all": [
+    {
+     "name": "Fernando Mendoza",
+     "team": "LV",
+     "status": null,
+     "p": 0.955,
+     "q": 0.96,
+     "frozen": false,
+     "top12": false,
+     "active": true
+    },
+    {
+     "name": "Geno Smith",
+     "team": "NYJ",
+     "status": null,
+     "p": 0.955,
+     "q": 0.96,
+     "frozen": false,
+     "top12": false,
+     "active": true
+    }
+   ]
+  },
+  "fa": {
+   "qbs": 2,
+   "unlisted_can_differ": 2,
+   "kicked_off": 0,
+   "asterisks": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "slight": {
+    "keep_095": 0,
+    "qb_derived": 0,
+    "mapped_calib": 0,
+    "served_045": 0
+   },
+   "names": {
+    "keep_095": [],
+    "qb_derived": [],
+    "mapped_calib": [],
+    "served_045": []
+   },
+   "all": [
+    {
+     "name": "Bo Nix",
+     "team": "DEN",
+     "status": null,
+     "p": 0.955,
+     "q": 0.96,
+     "frozen": false,
+     "top12": false,
+     "active": true
+    },
+    {
+     "name": "Anthony Richardson Sr.",
+     "team": "IND",
+     "status": null,
+     "p": 0.955,
+     "q": 0.986,
+     "frozen": false,
+     "top12": true,
+     "active": true
+    }
+   ]
+  }
+ },
+ "rows": [
+  {
+   "id": "6804",
+   "name": "Jordan Love",
+   "team": "GB",
+   "roster": 1,
+   "status": null,
+   "p_basis": null,
+   "p": 0.955,
+   "q": 0.96,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": false,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "1166",
+   "name": "Kirk Cousins",
+   "team": "MIN",
+   "roster": 2,
+   "status": null,
+   "p_basis": null,
+   "p": 0.955,
+   "q": 0.96,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": false,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "3163",
+   "name": "Jared Goff",
+   "team": "DET",
+   "roster": 2,
+   "status": null,
+   "p_basis": null,
+   "p": 0.955,
+   "q": 0.986,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": true,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "12522",
+   "name": "Cam Ward",
+   "team": "TEN",
+   "roster": 3,
+   "status": null,
+   "p_basis": null,
+   "p": 0.955,
+   "q": 0.986,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": true,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "9758",
+   "name": "C.J. Stroud",
+   "team": "HOU",
+   "roster": 3,
+   "status": null,
+   "p_basis": null,
+   "p": 0.955,
+   "q": 0.96,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": false,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "4046",
+   "name": "Patrick Mahomes",
+   "team": "KC",
+   "roster": 4,
+   "status": null,
+   "p_basis": null,
+   "p": 0.955,
+   "q": 0.96,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": false,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "3294",
+   "name": "Dak Prescott",
+   "team": "DAL",
+   "roster": 5,
+   "status": null,
+   "p_basis": null,
+   "p": 0.955,
+   "q": 0.986,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": true,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "9228",
+   "name": "Bryce Young",
+   "team": "CAR",
+   "roster": 5,
+   "status": null,
+   "p_basis": null,
+   "p": 0.955,
+   "q": 0.986,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": true,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "11562",
+   "name": "Spencer Rattler",
+   "team": "NO",
+   "roster": 6,
+   "status": null,
+   "p_basis": null,
+   "p": 0.955,
+   "q": 0.96,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": false,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "4881",
+   "name": "Lamar Jackson",
+   "team": "BAL",
+   "roster": 6,
+   "status": null,
+   "p_basis": null,
+   "p": 0.0,
+   "q": 0.0,
+   "frozen": false,
+   "listed": false,
+   "can_differ": false,
+   "active": false,
+   "top12": false,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "4984",
+   "name": "Josh Allen",
+   "team": "BUF",
+   "roster": 7,
+   "status": null,
+   "p_basis": null,
+   "p": 0.955,
+   "q": 0.986,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": true,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "6770",
+   "name": "Joe Burrow",
+   "team": "CIN",
+   "roster": 8,
+   "status": null,
+   "p_basis": null,
+   "p": 0.62,
+   "q": 0.721,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": false,
+   "in_doubt": {
+    "keep_095": true,
+    "qb_derived": true,
+    "mapped_calib": true,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "4943",
+   "name": "Sam Darnold",
+   "team": "SEA",
+   "roster": 9,
+   "status": null,
+   "p_basis": null,
+   "p": 0.955,
+   "q": 0.96,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": false,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "8183",
+   "name": "Brock Purdy",
+   "team": "SF",
+   "roster": 9,
+   "status": null,
+   "p_basis": null,
+   "p": 0.955,
+   "q": 0.986,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": true,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "6797",
+   "name": "Justin Herbert",
+   "team": "LAC",
+   "roster": 10,
+   "status": null,
+   "p_basis": null,
+   "p": 0.955,
+   "q": 0.96,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": false,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "7523",
+   "name": "Trevor Lawrence",
+   "team": "JAX",
+   "roster": 10,
+   "status": null,
+   "p_basis": null,
+   "p": 0.66,
+   "q": 0.751,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": false,
+   "in_doubt": {
+    "keep_095": true,
+    "qb_derived": true,
+    "mapped_calib": true,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "11560",
+   "name": "Caleb Williams",
+   "team": "CHI",
+   "roster": 11,
+   "status": null,
+   "p_basis": null,
+   "p": 0.955,
+   "q": 0.986,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": true,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "13269",
+   "name": "Fernando Mendoza",
+   "team": "LV",
+   "roster": 12,
+   "status": null,
+   "p_basis": null,
+   "p": 0.955,
+   "q": 0.96,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": false,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "1373",
+   "name": "Geno Smith",
+   "team": "NYJ",
+   "roster": 12,
+   "status": null,
+   "p_basis": null,
+   "p": 0.955,
+   "q": 0.96,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": false,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "11563",
+   "name": "Bo Nix",
+   "team": "DEN",
+   "roster": "fa",
+   "status": null,
+   "p_basis": null,
+   "p": 0.955,
+   "q": 0.96,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": false,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  },
+  {
+   "id": "9229",
+   "name": "Anthony Richardson Sr.",
+   "team": "IND",
+   "roster": "fa",
+   "status": null,
+   "p_basis": null,
+   "p": 0.955,
+   "q": 0.986,
+   "frozen": false,
+   "listed": false,
+   "can_differ": true,
+   "active": true,
+   "top12": true,
+   "in_doubt": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   },
+   "slight": {
+    "keep_095": false,
+    "qb_derived": false,
+    "mapped_calib": false,
+    "served_045": false
+   }
+  }
+ ]
+}
