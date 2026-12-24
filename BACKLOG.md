@@ -138,6 +138,11 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
   - Later weeks: register the WR-only option before scoring it; add a before/after on today's boards; use the right commit trailers; run the full gate.
   - QB in-doubt: the page's own 0.95 fallback must follow the switch, with a test; move the research inputs out of scratch; state the cost in plain words; run the full gate.
   - Feedback is in `.claude/workflows/projects/*.json`.
+- **Round 2 passed my review (24 Dec).**
+  - QB in-doubt (`claude/qb-in-doubt`, cb71de28): reproduced from durable inputs; the page reads the board's cut; gate 3,803 OK.
+  - Later weeks (`claude/later-r1-flat`, 2267e7df): the primary still fails. The WR-only option (mean basis, registered post-hoc) passes its own rule: ROS sums +0.58% (z 5.2), WR starters +0.93%, pick-right +1.96. Today's boards don't move (no week after next is left).
+- **Owner** (option cards, 24 Dec): QB flag "Switch on (Recommended)"; later weeks "WR-only on for 2027".
+- **Next:** a PM round switches both on (`claude/qb-later-on`: QB_IN_DOUBT_P in `ON`; `DERIVED_R1_FLAT` on with `R1_FLAT_POS = ("WR",)`), with tests, docs and a PR merged when green. Full checks owed: QB cut after 4 graded weeks; WR later weeks on early-2027 graded weeks.
 
 ### Don't idle while waiting on the owner (owner, 23 Dec 2026; until 31 Dec 2026)
 - **Owner:** "I might not always answer the questions you have for me quickly enough. Until the end of 2026, if you are waiting for me, start the next fable research job"
