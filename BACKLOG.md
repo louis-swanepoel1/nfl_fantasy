@@ -133,6 +133,10 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 - **Round 1** (`claude/season-rule`, 13d9bbde): the rule is in `protocol.verdict` (SEASON_BLOCK_Z −2, two-thirds season count). Gate 3,808 OK. The re-score flips 3: later-week RB+WR (`flat_030_rbwr`, the only one that moves a number) and two already on. 1 is undetermined (PART_N TE). Replay: changes the old veto stopped gained +0.27% the next season (8 of 9 positive).
 - **My review → round 2:** my brief wrongly put a season count on the sound path (it must stay looser: pooled and targeted z ≥ −1, no season below −2). `own_model.switch_verdict` and the returns verdicts must follow the same rule. Add the re-score test to the gate.
 - **Owner** (option card): later weeks "RB and WR for 2027 (Recommended)". `R1_FLAT_POS` becomes ("RB", "WR") in the switch-on PR.
+- **Round 2** (5df20995): passes my review. The sound path is back to its looser form; `own_model.switch_verdict` and the returns verdicts use `protocol.season_check`. Gate 3,831 OK. Two QB verdicts now fail on one past season: the own-model switch (2023 z −2.04) and the hurt-family chance this week (2025 z −2.57).
+- **QB own-model switch:** decided by the owner's standing rule (30 Nov: "Everything should use our own model. Always."). QB stays on and gets an owner override.
+- **Owner** (option card): QB hurt chance "Follow the rule (Recommended)", so QB leaves the served positions at the refit.
+- **Switch-on round** (`claude/qb-later-on`, ef7ae138): passes. QB cut on; WR later weeks on. Board diff: only `in_doubt_p.QB` 0.95 → 0.83; no projection moved. Gate 3,890 OK. Round 2 widens to RB and WR per the owner.
 
 ### How we work: project managers (owner, 24 Dec 2026)
 - **Owner:** "Opus task running over an hour? Check what's going on there. The structure of development needs to change. You are chief of staff. You must deploy project management agents. Project management agents should deploy agents to complete the most granular tasks. This is how we will work going forward. Also kick off the next tasks".
