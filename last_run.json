@@ -6,47 +6,47 @@
  "steps": [
   {
    "step": "refresh",
-   "s": 11.6,
+   "s": 8.9,
    "peak_gb": 0.16,
    "rc": 0
   },
   {
    "step": "store",
-   "s": 271.3,
-   "peak_gb": 2.94,
+   "s": 658.6,
+   "peak_gb": 2.96,
    "rc": 0
   },
   {
    "step": "labels",
-   "s": 1.4,
+   "s": 1.2,
    "peak_gb": 0.08,
    "rc": 0
   },
   {
    "step": "matrices",
-   "s": 170.9,
+   "s": 187.2,
    "peak_gb": 2.14,
    "rc": 0
   },
   {
    "step": "extend",
-   "s": 340.5,
+   "s": 258.8,
    "peak_gb": 2.07,
    "rc": 0
   },
   {
    "step": "current",
-   "s": 349.0,
+   "s": 258.4,
    "peak_gb": 2.07,
    "rc": 0
   },
   {
    "step": "verify",
-   "s": 0.7,
+   "s": 0.5,
    "peak_gb": 0.05,
    "rc": 0
   }
  ],
- "total_s": 1145.3,
- "peak_gb": 2.94
+ "total_s": 1373.7,
+ "peak_gb": 2.96
 }
