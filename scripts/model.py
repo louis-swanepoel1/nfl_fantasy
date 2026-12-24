@@ -889,7 +889,8 @@ class Ctx:
         """own_model's (the Base's) own (next week, neutral game, this week's level) for one player on `basis`, as
         matrix.live gave them before the model blend (base_raw_values: this week's pass and next week's, the two
         every build already holds; a fast build's next week is the full build's copy). What
-        later_weeks.base_own_value mixes. (None, None, None) while later_weeks.DERIVED_BASE_CHEAP is off."""
+        later_weeks.base_own_value mixes. (None, None, None) while later_weeks.base_own_wanted() is false (the cheap
+        Base share and R1's flat share both off)."""
         raw = getattr(self, "base_raw_values", None) or {}
         m, nv = (raw.get("live") or {}).get(pid) or {}, (raw.get("next") or {}).get(pid) or {}
         if basis == "median":
@@ -947,10 +948,11 @@ class Ctx:
         # The Base share (later_weeks.DERIVED_BASE, OFF: nothing is read): own_model's number for each later week's game.
         # The cheap Base share (later_weeks.DERIVED_BASE_CHEAP, OFF: nothing is read): own_model's own next-week /
         # neutral mix on this basis, the same for "median" (the shown weeks) and "mean" (the sums), each with its share.
+        # R1's flat share (later_weeks.DERIVED_R1_FLAT, OFF) reads the same number (later_weeks.base_own_wanted).
         weekly = LW.weekly(weekly, start, next_v=next_v, neutral_v=neutral, level_v=level, pos=prof.get("pos"),
                            season_avg=savg, base_weeks=self.base_later(pid, basis) if LW.DERIVED_BASE else None,
                            basis=basis,
-                           base_own=LW.base_own_value(*self.base_own(pid, basis)) if LW.DERIVED_BASE_CHEAP else None)
+                           base_own=LW.base_own_value(*self.base_own(pid, basis)) if LW.base_own_wanted() else None)
         out = self.ros(weekly)
         out.update(weekly=weekly, next_direct=next_v is not None, later="own_neutral",
                    k=round(k, 3))
@@ -1911,10 +1913,11 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     if _LW.DERIVED_BASE and inp.matrix is not None and wk + 1 < LAST_REG_WEEK:
         ctx.base_later_values, notes = shared(ctx, ("base_later", wk), lambda: base_later_values(inp, wk, now_))
         warnings.extend(n for n in notes if n not in warnings)
-    # later_weeks.DERIVED_BASE_CHEAP (OFF: nothing is kept): own_model's values before the blend replaces them, the
-    # two passes every build already made (this week's with its neutral game, and next week's). No extra pass.
+    # later_weeks.DERIVED_BASE_CHEAP or DERIVED_R1_FLAT (both OFF: nothing is kept; later_weeks.base_own_wanted):
+    # own_model's values before the blend replaces them, the two passes every build already made (this week's with its
+    # neutral game, and next week's). No extra pass.
     ctx.base_raw_values = ({"live": _raw_values(ctx, ("live", wk)), "next": _raw_values(ctx, ("next", wk))}
-                           if _LW.DERIVED_BASE_CHEAP and inp.matrix is not None else {})
+                           if _LW.base_own_wanted() and inp.matrix is not None else {})
     blend_values(ctx, inp, wk, now_, locked_teams, warnings)
     teammate_doubt_mix(ctx, inp, wk, locked_teams, warnings)   # the row's number: once, on the shared Ctx
     ctx.locked_teams = locked_teams   # Ctx.live_values: this week's entry is the pre-kickoff value

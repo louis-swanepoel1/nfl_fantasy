@@ -94,6 +94,21 @@ BASE_BASES = ("median",)
 DERIVED_BASE_CHEAP = False
 CHEAP_SHARE = {"median": {"RB": 0.45, "WR": 0.35, "TE": 0.15},
                "mean": {"RB": 0.60, "WR": 0.50, "TE": 0.225}}
+# R1's flat Base share (reports/later_weeks_r1_flat.md, 24 Dec 2026), behind a switch, OFF: a switch changes only on the
+# owner's word. The cheap Base share's mechanism (base_own_value, with_cheap_base) with nothing fitted: b = 0.30 at RB
+# and WR, R1's derived share of THIS week's row (blend_model.R1_DERIVED["lean"][pos]["base"], pinned by
+# tests/test_r1_flat.py), none at TE. Registered as its own primary on the cheap frame (55,658 graded weeks, 20,228
+# player-origins 2021-26); NOT a fresh sample: the same rows scored it before as the diagnostic r1_flat_030, and the
+# run reproduced it exactly. Median leg: weekly MAE +0.32% (z 6.0; 2026 +0.05%, z 0.4; starters +0.21%, z 1.9; small
+# win), but RB fails its 2026 cell (-0.34%, z -1.6): the leg fails. Mean leg: ROS sum +0.88% (z 7.0; 2026 +0.17%,
+# z 0.6; starters +0.66%, z 2.5; 2-SE path), RB 2026 z -0.997 (inside the -1 bar), WR all held: the leg passes.
+# Pick-right on close pairs +2.3 / +2.5 points (z 5.6, 6.3). So the mean basis only (the sums: value, drop cost,
+# waivers, trades); the shown median weeks keep today's value. On its bases it takes precedence over the other two
+# Base switches: a week here takes R1_FLAT_SHARE once, never CHEAP_SHARE's table or DERIVED_BASE's per-week share as
+# well (one Base share, never two; TE takes none). A basis not in R1_FLAT_BASES keeps what the other switches say.
+DERIVED_R1_FLAT = False
+R1_FLAT_SHARE = {"RB": 0.30, "WR": 0.30}
+R1_FLAT_BASES = ("mean",)
 CHEAP_NEXT = 0.5             # the Base's own later value as it was measured: 0.5 next week + 0.5 neutral game
 NEUTRAL_IMPLIED = 22.0       # 44 / 2: no spread, the league's usual total
 NEUTRAL_TOTAL = 44.0
@@ -153,9 +168,23 @@ def with_base(value: float | None, base_v, pos: str | None = None, basis: str = 
     return (1.0 - b) * value + b * x
 
 
+def r1_flat(basis: str = "median") -> bool:
+    """True when R1's flat share decides this basis's Base share (DERIVED_R1_FLAT on and basis in R1_FLAT_BASES)."""
+    return bool(DERIVED_R1_FLAT) and basis in R1_FLAT_BASES
+
+
+def base_own_wanted() -> bool:
+    """Whether a build keeps and reads own_model's own later numbers (base_own_value's inputs): a switch that uses
+    them is on (DERIVED_BASE_CHEAP or DERIVED_R1_FLAT). Both off: nothing is kept or read."""
+    return bool(DERIVED_BASE_CHEAP) or bool(DERIVED_R1_FLAT)
+
+
 def cheap_share(pos: str | None = None, basis: str = "median") -> float:
-    """The cheap Base share of a week after next: 0 while DERIVED_BASE_CHEAP is off and for a position or basis
-    without a derived share."""
+    """The cheap Base share of a week after next: with DERIVED_R1_FLAT on and a basis in R1_FLAT_BASES, R1's flat
+    share (R1_FLAT_SHARE, 0 for a position without one), whatever DERIVED_BASE_CHEAP says; else 0 while
+    DERIVED_BASE_CHEAP is off and for a position or basis without a derived share."""
+    if r1_flat(basis):
+        return float(R1_FLAT_SHARE.get(pos, 0.0))
     if not DERIVED_BASE_CHEAP:
         return 0.0
     return float((CHEAP_SHARE.get(basis) or {}).get(pos, 0.0))
@@ -221,12 +250,14 @@ def weekly(current: dict, week: int, next_v: float | None, neutral_v: float | No
     byes stay None. Without any value to use, the board's weeks are returned unchanged. base_weeks: {week:
     own_model's number for that week's own game on `basis`}, read only with DERIVED_BASE on (with_base).
     base_own: own_model's own later value on `basis` (base_own_value), read only with DERIVED_BASE_CHEAP on
-    (with_cheap_base); a week that takes it doesn't take base_weeks' share as well."""
+    (with_cheap_base), or with DERIVED_R1_FLAT on a basis in R1_FLAT_BASES (R1's flat share in its place); a week
+    that takes it doesn't take base_weeks' share as well, and a basis R1's flat share decides takes no base_weeks
+    share at all."""
     v = later_value(next_v, neutral_v, level_v, pos, season_avg)
     cheap = v is not None and _num(base_own) is not None and cheap_share(pos, basis) > 0
     if cheap:
         v = with_cheap_base(v, base_own, pos, basis)
-    share = not cheap and bool(base_weeks) and base_share(pos, basis) > 0
+    share = not cheap and not r1_flat(basis) and bool(base_weeks) and base_share(pos, basis) > 0
     out = {}
     for w, x in current.items():
         wi = int(w)
