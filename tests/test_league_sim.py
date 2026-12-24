@@ -1,6 +1,7 @@
 """Offline tests for the league odds simulator (scripts/league_sim.py). No network."""
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -55,6 +56,7 @@ class Season(unittest.TestCase):
         off = LS.simulate(TEAMS, schedule, results, dists, dict(SETTINGS, league_average_match=0), n=2000, seed=7, my=1)
         self.assertFalse(any("median_prob" in s or "gap_m" in s for s in off["swing"]))
 
+    @unittest.mock.patch("league_sim.DERIVED_R3", False)   # today's rule; the ON state (owner, 23 Dec 2026) is in tests/test_redo_r3.py
     def test_win_point_gaps_are_the_exact_counterfactual(self):
         """Stakes (audit P4): flipping only my result that week, standings re-ranked. Equal teams: a
         head-to-head win point and a median win point are worth the same. Season-long strength

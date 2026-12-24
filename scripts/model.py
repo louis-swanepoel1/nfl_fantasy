@@ -16,10 +16,12 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote_plus
 
+import derived_r6
 import gameclock as GC
 import lineup as LU
 import own_model as OM
 import playoff_weight
+import team_weight
 import status as AV
 import healthy_share as HS
 from sources import iso, kickoff_utc, nflverse_team, norm_name, num, sast
@@ -280,6 +282,22 @@ NOISE_WEIGHT = 0.5        # weight of a noisy game in the role window (0 = left 
 # Rule 3 by reason (a 45+ pass game weighted by how much of it came while trailing) was tested and
 # dropped, Dec 2026: reports/research_noise_reason.md, scripts/research_noise_reason.py.
 SEASON_SHARE_BLEND = 0.75  # WR/TE target share: this much season-to-date, the rest the recent window
+# Rule 1's split, derived as a function of the player's games this season (owner, 22 Dec 2026: "Re-derive it";
+# 23 Dec: "It must be derived from data"; reports/research_share_games.md, after research_share_split.md). Off: 75/25
+# from the first game (WR/TE targets; a back's shares the window alone). Measured on the next
+# healthy game's share, rolling origin 2021-26: the season share earns its weight only once the season has games the
+# window does not already hold. Targets (WR, TE and RB pooled; no position 2 SE apart): the window alone, then 0.75
+# season from the 3rd healthy game (RB from the 4th, where from-the-3rd misses the games-1-3 bar): WR +1.15% of the
+# share error (z 6.3), TE +0.75% (z 3.6), RB +2.79% (z 6.4). RB carries: 0.35 season from the 6th game, +0.80%
+# (z 3.4). Points (Base refits) are level. On changes `vol`, `share`, `carry_share` and `exp_targets` on RB, WR and TE
+# rows: a FIELDS_VERSION bump and the Blend's stores rebuilt first (tests/test_share_split.py refuses on at the
+# measured version); the owner's word.
+# ON at WR and TE (owner, 23 Dec 2026, option card: "WR/TE on, check RB"; FIELDS_VERSION 19, the Blend's stores rebuilt:
+# reports/share_split_r4_rebuild.md, which also holds RB's served check on three tree seeds).
+SHARE_SPLIT_TUNED = True
+SHARE_SPLIT_POS = ("WR", "TE")          # the positions the switch covers; a back keeps the window alone (RB's values below wait for the owner)
+SEASON_SHARE_BY_GAMES = {"WR": (0.75, 3), "TE": (0.75, 3), "RB": (0.75, 4)}   # target share: (season weight, from game)
+SEASON_CARRY_BY_GAMES = {"RB": (0.35, 6)}                                    # carry share
 RANK_RATIO = 0.9          # only a teammate used at least about as much as him inflates his role
 RB_INFLATED_JUMP = 0.10   # carry share at least this much over his usual (and 1.5x) to count as inflated
 # Rule 3, conditional (Nov 2026): an inflated-role game is noise only while the absent
@@ -456,6 +474,18 @@ def noise_weight(g: dict, pos: str | None = None) -> float:
     return NOISE_WEIGHT if g.get("noise") else 1.0
 
 
+def season_share_blend(pos: str | None, games: int | None = None, kind: str = "targets") -> float:
+    """The season-to-date weight in a share (rule 1); the rest is the recent window. Off (SHARE_SPLIT_TUNED):
+    SEASON_SHARE_BLEND in a WR/TE target share from his first game, 0 elsewhere (a back's shares and every carry
+    share read the window alone). On: the derived weight by `games`, his healthy games this season, the window alone
+    until the table's game count (SEASON_SHARE_BY_GAMES, SEASON_CARRY_BY_GAMES; positions in SHARE_SPLIT_POS, any
+    other keeps today's); games None reads the full weight."""
+    if not SHARE_SPLIT_TUNED or pos not in SHARE_SPLIT_POS:
+        return SEASON_SHARE_BLEND if kind == "targets" and pos in ("WR", "TE") else 0.0
+    weight, start = (SEASON_SHARE_BY_GAMES if kind == "targets" else SEASON_CARRY_BY_GAMES).get(pos, (0.0, 0))
+    return weight if games is None or games >= start else 0.0
+
+
 def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = None,
          prev: Data | None = None, out_now: set | None = None) -> dict:
     """Weighted target and carry shares over the last four healthy, non-noise
@@ -497,10 +527,15 @@ def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = N
         # change, so WR/TE share blends his whole season so far with the recent window.
         # reports/qb_change.md: +2.8% targets, +2.0% points, all six seasons 2021-26.
         season_games = [g for g in healthy if g["season"] == d.season]
-        if pos in ("WR", "TE") and season_games and SEASON_SHARE_BLEND > 0:
+        blend = season_share_blend(pos, len(season_games))
+        if season_games and blend > 0:
             sw = [noise_weight(g, pos) for g in season_games]
             season_share = sum(w * g["share"] for w, g in zip(sw, season_games)) / (sum(sw) or 1)
-            share = (1 - SEASON_SHARE_BLEND) * share + SEASON_SHARE_BLEND * season_share
+            share = (1 - blend) * share + blend * season_share
+        cblend = season_share_blend(pos, len(season_games), "carries")      # 0 unless SHARE_SPLIT_TUNED
+        if season_games and cblend > 0:
+            sw = [noise_weight(g, pos) for g in season_games]
+            cshare = (1 - cblend) * cshare + cblend * sum(w * g["carry_share"] for w, g in zip(sw, season_games)) / (sum(sw) or 1)
         return window, weights, share, cshare
 
     window, weights, share, cshare = shares(healthy)
@@ -807,9 +842,9 @@ class Ctx:
         """Rest-of-season summary from a {week: points or None for bye} map."""
         reg = [v for w, v in weekly.items() if w not in PLAYOFF_WEEKS and v is not None]
         po = [v for w, v in weekly.items() if w in PLAYOFF_WEEKS and v is not None]
-        n = len([w for w in weekly if w not in PLAYOFF_WEEKS]) + PLAYOFF_WEIGHT * len(
-            [w for w in weekly if w in PLAYOFF_WEEKS])
-        value = (sum(reg) + PLAYOFF_WEIGHT * sum(po)) / n if n else 0.0
+        pw = team_weight.flat_weight()     # 1.0 (MODE "flat", owner 23 Dec 2026); "today": rule 8's 1.5
+        n = len([w for w in weekly if w not in PLAYOFF_WEEKS]) + pw * len([w for w in weekly if w in PLAYOFF_WEEKS])
+        value = (sum(reg) + pw * sum(po)) / n if n else 0.0
         return {"value": round(value, 2),
                 "playoff_avg": round(statistics.mean(po), 1) if po else None,
                 "byes": [w for w, v in weekly.items() if v is None]}
@@ -1248,7 +1283,7 @@ def use_published(p: dict, entry: dict | None) -> bool:
         p["pregame"]["range"] = p["range"] = e["range"]
     pp = e.get("p_play")
     p["flags"] = [f for f in p.get("flags") or [] if f.get("code") != "p_play"]
-    if pp is not None and 0 < pp < AV.IN_DOUBT_P:
+    if pp is not None and 0 < pp < AV.in_doubt_p():
         p["flags"].append({"code": "p_play", "level": "medium",
                            "text": f"{to_play(pp)}, as published before kickoff: "
                                    f"{healthy_words(e.get('healthy_pts'))}"})
@@ -1280,9 +1315,16 @@ def _st(p: dict):
     return (p.get("injury") or {}).get("status")
 
 
+def chance_recalibrated(p: dict) -> bool:
+    """His chance of playing is play_calib's (the report's own number kept in p["matrix"]["p_play_report"]): only
+    then does the slight-miss cut re-derived on that scale (0.70 with PLAY_CALIB_CUTS) apply; QB, K, rows the layer
+    skips and non-live builds keep today's 0.10 (status.slight_doubt's `calibrated`)."""
+    return isinstance(p.get("matrix"), dict) and isinstance(p["matrix"].get("p_play_report"), (int, float))
+
+
 def slight_doubt(p: dict) -> bool:
-    """status.slight_doubt on a board player: unlisted and under 10% to miss (the star only)."""
-    return AV.slight_doubt(_st(p), p.get("p_play"), hurt_pending(p))
+    """status.slight_doubt on a board player: unlisted and under the slight-miss cut to miss (the star only)."""
+    return AV.slight_doubt(_st(p), p.get("p_play"), hurt_pending(p), chance_recalibrated(p))
 
 
 def sub_sound(p: dict) -> bool:
@@ -1371,6 +1413,25 @@ def next_week_values(inp: Inputs, wk: int, now: datetime) -> tuple[dict, list[st
     return kept["values"], notes
 
 
+def plays_hurt_values(res: tuple, inp: Inputs, wk: int, live: bool) -> tuple:
+    """The plays-hurt discount on this week's values (scripts/plays_hurt.py; OFF: derived_r6 PLAYS_HURT, read only
+    with PLAY_CALIB): a listed RB/WR/TE's number if he plays x (1 - d), live builds only (the recalibrated chance it
+    pairs with is live-only), this week's and the pre-kickoff values, never next week's. Off, or on any failure,
+    `res` comes back as it was."""
+    try:
+        import plays_hurt as PH
+        if not (live and PH.is_on()):
+            return res
+        sp = inp.sleeper_players or {}
+
+        def pos_of(sid):
+            return (sp.get(sid) or {}).get("position")
+        mv, pv = (PH.apply(v, pos_of, inp.season, wk) for v in res[:2])
+        return (mv, pv) + tuple(res[2:])
+    except Exception:  # noqa: BLE001  (owner first: the values stay as the blend left them)
+        return res
+
+
 def blend_values(ctx: Ctx, inp: Inputs, wk: int, now: datetime, locked_teams: set, warnings: list) -> None:
     """The model blend (scripts/blend_live.py; switch data/blend_switch.json, per position RB/WR/TE): each
     switched position's value if he plays, this week (before kickoff where his game is under way), next week and
@@ -1385,15 +1446,16 @@ def blend_values(ctx: Ctx, inp: Inputs, wk: int, now: datetime, locked_teams: se
 
     def run():
         try:
-            return BL.apply(
+            res = BL.apply(
                 inp.matrix, inp.season, wk, now, locked_teams, mv0, pv0, nv0,
                 sleeper_players=inp.sleeper_players, live=live, fast=live and os.environ.get("FAST_BUILD") == "1",
                 cache_dir=getattr(getattr(inp.matrix, "f", None), "cache_dir", None), schedule=inp.schedule,
                 published=getattr(inp, "published", None))
         except Exception as e:  # noqa: BLE001  (owner first: never fails the board; cached, so no team re-runs it)
             on = [p for p, v in BL.load_switch().items() if v] or list(BL.POSITIONS)
-            return mv0, pv0, nv0, [BL.fallback_line(on, "failed")], {"error": f"{type(e).__name__}: {e}",
-                                                                      "fallback": on}
+            res = (mv0, pv0, nv0, [BL.fallback_line(on, "failed")], {"error": f"{type(e).__name__}: {e}",
+                                                                     "fallback": on})
+        return plays_hurt_values(res, inp, wk, live)
     mv, pv, nv, notes, summary = shared(ctx, ("blend", wk), run)
     ctx.matrix_values, ctx.pregame_values, ctx.next_values = mv, pv, nv
     ctx.blend_summary = summary
@@ -1823,6 +1885,11 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["matrix"] = {"factors": OM.rank_safe(m["factors"]), "intercept": m["intercept"], "base": m["base"]}
         if m.get("fit"):
             p["matrix"]["fit"] = m["fit"]    # how our number was fitted (own_model.fit_label), for the ledger
+        for k in ("p_play_report", "plays_hurt"):
+            # the report's chance before play_calib recalibrated it (chance_recalibrated reads it) and the plays-hurt
+            # discount d: the ledger's, inside matrix so display.public_board strips them with it
+            if isinstance(m.get(k), (int, float)):
+                p["matrix"][k] = m[k]
         if m.get("recipe"):
             p["matrix"]["recipe"] = m["recipe"]   # the model blend's recipe (blend_live), for the ledger
             if m.get("lean") is not None:         # its line lean's weight and the median before it (ledger)
@@ -1834,7 +1901,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["sleeper_pts"] = None if m.get("sleeper") is None else round(m["sleeper"], 1)
         p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)
-        if 0 < m["p_play"] < AV.IN_DOUBT_P:
+        if 0 < m["p_play"] < AV.in_doubt_p():
             # QBs: the chance he takes a snap from starter certainty (scripts/qb_avail.py), so a
             # healthy backup reads low too; others: status x final practice.
             # A chance from the hurt family says so: his status is left over from the game.
@@ -2007,8 +2074,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     # Rule 5: late swaps are planned within the locks above; adopted ones shape the lineup.
     # With Sleeper's auto-subs (league settings "max_subs") a starter in doubt gets one instead, and
     # his slot is valued with the sub behind him (_plan_week, slot_value).
+    reshapes = []      # the switches the planner weighed (derivation logging; board "derive_log", ledger only)
     swaps, lineup = _plan_week(players, slots, inp.starters, first_lock, inp.league.get("settings"),
-                               fixed=fixed, exclude=exclude, now=now_)
+                               fixed=fixed, exclude=exclude, now=now_, log=reshapes)
     attach_slot_values(players, swaps, now_)
     # The same planner, for views that ask what this week is worth after a move (waivers, rule 8).
     inp.week_plan = week_planner(slots, inp.starters, first_lock, inp.league.get("settings"),
@@ -2111,6 +2179,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         "players": players,
         "lineup": [{"slot": sl, "player_id": pid} for sl, pid in lineup],
         "late_swap": swaps,
+        # Derivation logging (reports/redo_r6_sweep.md section 9): the wide ledger reads it from the full board;
+        # display.public_board strips it, so no published board carries it.
+        "derive_log": {"reshapes": reshapes, "bar": slot_switch_min()},
         "byes": byes,
         "waivers": wv,
         "qb_changes": qb_changes,
@@ -2131,6 +2202,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     if inp.matchups:
         try:
             import sim
+            tune_error = sim.load_params().get("tune_error")     # switch on, candidate file unusable: fitted values serve
+            if tune_error and tune_error not in inp.warnings:
+                inp.warnings.append(tune_error)
             # Every team's players in games under way: the numbers known before kickoff.
             board["matchup"] = sim.matchup_block(
                 board, inp.matchups, {**(getattr(ctx, "matrix_values", {}) or {}),
@@ -2411,6 +2485,20 @@ def _unavailable_names(inp: Inputs, team: str) -> set[str]:
 
 
 KDEF_KEEP = 0.5   # a rostered K/DEF must project this much more to bench Sleeper's starter
+SWAP_CLOSE = 0.85  # _swap_plan: a questionable bench player this close to the weakest starter is a close call
+
+
+def kdef_keep() -> float:
+    """KDEF_KEEP, or round 2's derived bar when waivers.DERIVED_R2 is on (0: any higher number starts; a tie
+    still keeps Sleeper's starter). reports/redo_r2_bars_rungs.md."""
+    import waivers
+    return waivers.derived_r2("KDEF_KEEP", KDEF_KEEP) or 1e-6
+
+
+def swap_close() -> float:
+    """SWAP_CLOSE, or the page's close-call ratio when waivers.DERIVED_R2 is on (derived 0.905, both populations)."""
+    import waivers
+    return waivers.derived_r2("SWAP_CLOSE", SWAP_CLOSE)
 
 
 def _score(p: dict, current: set[str], keep_qbs: set[str] = frozenset()) -> float:
@@ -2420,7 +2508,7 @@ def _score(p: dict, current: set[str], keep_qbs: set[str] = frozenset()) -> floa
     if p["pos"] in ("K", "DEF"):
         # Two rostered at K or DEF: start the one we project higher; keep Sleeper's
         # starter when they're within KDEF_KEEP points (noise). Adding one is a waiver move (rule 8).
-        return 1000.0 + ((p.get("exp_pts") or 0.0) + (KDEF_KEEP if p["id"] in current else 0.0)) / 100
+        return 1000.0 + ((p.get("exp_pts") or 0.0) + (kdef_keep() if p["id"] in current else 0.0)) / 100
     # A QB our model has no value for (an ID-map lag, a row that failed): Sleeper's starter first
     # among them. He ranks under every player we do value (code review 30 Nov 2026, BM-4: he used
     # to start over a QB projected 21) unless he's one of keep_qbs.
@@ -2503,7 +2591,7 @@ def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
     # A late swap plans for the case where he IS active, so compare his
     # value if he plays, not the value discounted for the injury.
     q_val = q.get("healthy_pts") or q["exp_pts"] or 0
-    close_call = bool(could_take) and q_val >= 0.85 * weakest
+    close_call = bool(could_take) and q_val >= swap_close() * weakest
     if not is_starter and not close_call:
         return None
     base = _lineup_total(lineup, by_id)
@@ -3176,6 +3264,12 @@ def _plan_late(players, slots, lineup, starters, first_lock, settings,
 SLOT_SWITCH_MIN = 0.5   # a lineup reshaped around a possible auto-sub must gain this much over the plain one
 
 
+def slot_switch_min() -> float:
+    """SLOT_SWITCH_MIN, or the derived bar when derived_r6 switches it on (0 reads as any real gain: 1e-6, so a
+    level reshape never churns the lineup)."""
+    return max(1e-6, float(derived_r6.value("SLOT_SWITCH_MIN", SLOT_SWITCH_MIN)))
+
+
 def _chance(p: dict) -> float:
     """His chance of playing: the model's, else what his value says (value / value if he plays)."""
     pp = p.get("p_play")
@@ -3249,7 +3343,10 @@ def _valued(p: dict) -> bool:
     return p["pos"] in SKILL or (p["pos"] == "QB" and bool(p.get("matrix")))
 
 
-def _plan_week(players, slots, starters, first_lock, settings, fixed=None, exclude=frozenset(), now=None):
+RESHAPE_LOG_ROWS = 8     # derivation logging: the switches kept per round of _plan_week (largest gain first)
+
+
+def _plan_week(players, slots, starters, first_lock, settings, fixed=None, exclude=frozenset(), now=None, log=None):
     """The lineup and the rule-5 plan, with each slot valued as Sleeper will score it.
 
     Pass 1 is the plain lineup (each player's own number) and its plan. Without auto-subs that is
@@ -3270,7 +3367,11 @@ def _plan_week(players, slots, starters, first_lock, settings, fixed=None, exclu
     Who may change sides: anyone the lineup ranks on points (not a QB our model can't value:
     _keep_qbs decides him) whose game is still to come; _fill holds the locks (fixed, exclude).
     A switch is only tried when the new lineup has a starter in doubt to cover; without one every
-    slot is its own number and the plain lineup is already best."""
+    slot is its own number and the plain lineup is already best.
+    log (a list, the board's own call only): each round's switches considered, for the derivation logging
+    (ledger_wide "derive", reports/redo_r6_sweep.md section 9): [ids in, ids out, slot-worth gain, kept 0/1], the
+    RESHAPE_LOG_ROWS largest gains a round and always the kept one (the current starters re-planned as they stand
+    read [], []). Reading it changes nothing."""
     fixed = dict(fixed or {})
     plain = _fill(players, slots, set(starters), fixed=fixed, exclude=exclude)
     swaps, lineup = _plan_late(players, slots, list(plain), starters, first_lock, settings, fixed=fixed,
@@ -3301,10 +3402,17 @@ def _plan_week(players, slots, starters, first_lock, settings, fixed=None, exclu
         keeps += [(set(ids) - {y}) | {x["id"]} for x in players if x["id"] in free and x["id"] not in ids
                   for y in ids if y in free]
         best = None
+        seen = []
         for keep in keeps:
             got = tried(keep) if doubt & keep else None
-            if got and got[0] >= worth + SLOT_SWITCH_MIN and (best is None or got[0] > best[0][0]):
+            if got and log is not None:     # the re-planned current lineup too ([], []): it can be the kept one
+                seen.append((sorted(keep - set(ids)), sorted(set(ids) - keep), round(got[0] - worth, 2), keep))
+            if got and got[0] >= worth + slot_switch_min() and (best is None or got[0] > best[0][0]):
                 best = (got, keep)
+        if log is not None and seen:
+            seen.sort(key=lambda x: (-x[2], x[0], x[1]))
+            rows = [[i, o, g, int(best is not None and k == best[1])] for i, o, g, k in seen]
+            log.append(rows[:RESHAPE_LOG_ROWS] + [x for x in rows[RESHAPE_LOG_ROWS:] if x[3]])
         if best is None:
             break
         (worth, swaps, lineup), planned = best

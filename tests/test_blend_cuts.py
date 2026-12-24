@@ -60,7 +60,9 @@ class QbLeanWeight(unittest.TestCase):
         mod.__file__ = str(ROOT / "scripts" / "blend_model.py")
         sys.modules["blend_model_alt"] = mod
         try:
-            exec(compile(SRC.replace("\nLEAN_MAX = 0.5\n", "\nLEAN_MAX = 0.3\n"), mod.__file__, "exec"), mod.__dict__)
+            # with DERIVED_R1 off, as the module's tests pin (its ON state: tests/test_redo_r1.py)
+            alt = SRC.replace("\nLEAN_MAX = 0.5\n", "\nLEAN_MAX = 0.3\n").replace("\nDERIVED_R1 = True\n", "\nDERIVED_R1 = False\n")
+            exec(compile(alt, mod.__file__, "exec"), mod.__dict__)
             self.assertEqual(mod.QB_LEAN_W, 0.5)
             self.assertAlmostEqual(mod.lean_weight(45.0, "WR"), 0.3)
             self.assertEqual(mod.lean_weight_for(22.0, "WR", {"q_swap": 1.0}, ret=False), 0.5)
@@ -101,6 +103,22 @@ class Cuts(unittest.TestCase):
             self.skipTest("no WR export in this checkout")
         self.assertIn(BM.RANK_RET_COL, json.loads(f.read_text()).get("extra") or ())
         self.assertIn("WR", BM.RANK_RET_POS)
+
+
+_SWITCH_OFF = []
+
+
+def setUpModule():
+    """These tests pin today's mechanics with blend_model.DERIVED_R1 off; its ON state (owner, 23 Dec 2026) is tested in tests/test_redo_r1.py."""
+    from unittest import mock as _m
+    p = _m.patch("blend_model.DERIVED_R1", False)
+    p.start()
+    _SWITCH_OFF.append(p)
+
+
+def tearDownModule():
+    while _SWITCH_OFF:
+        _SWITCH_OFF.pop().stop()
 
 
 if __name__ == "__main__":

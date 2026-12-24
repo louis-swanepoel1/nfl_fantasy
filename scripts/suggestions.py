@@ -49,7 +49,7 @@ import lineup as LU
 import status as AV
 from stakes import whole_pct
 from model import SAY_MAX as WHY_MAX      # one cap for a card, a flag, a suggestion's text and its why
-from model import _Named, _odds, _say, healthy_words, _sentences, _tidy, say_cap, say_fit, to_play
+from model import _Named, _odds, _say, chance_recalibrated, healthy_words, _sentences, _tidy, say_cap, say_fit, to_play
 from weekkeys import wk_get, wk_items
 
 TABS = ("week", "coming", "waivers", "trades", "league", "keepers", "wrap")
@@ -581,7 +581,8 @@ def week_risks(b: dict) -> list[dict]:
             f = high[0]
             out.append(item(f"Watch {short(p['name'])}: {str(f.get('code', 'risk')).replace('_', ' ')}",
                             f.get("text") or "Flagged high on the board", 2, "risk", [p["id"]]))
-        elif _doubt(p) and not AV.slight_doubt(st, pp, (p.get("p_basis") == "hurt" and (pp or 0) > 0)):
+        elif _doubt(p) and not AV.slight_doubt(st, pp, (p.get("p_basis") == "hurt" and (pp or 0) > 0),
+                                               chance_recalibrated(p)):
             # Listed, or 10%+ to miss: an unlisted 92% starter keeps only the star (review, 5 Dec 2026).
             out.append(item(f"Check news on {short(p['name'])} before his lock",
                             (f"{to_play(pp)}{f' ({st})' if st else ''}; " if pp is not None else f"{st or 'In doubt'}; ") +
@@ -1037,6 +1038,19 @@ def waivers_plan(b: dict) -> list[dict]:
         if st.get("verdict") == "not worth it":
             out.append(item(f"Skip {short(add)}: keep {short(drop)}" + ("" if st.get("no_game_now") else " this week"),
                             st.get("text") or "", 2, "claim_skip", ids, kickoff_utc=None))
+            continue
+        stash = s.get("stash")
+        if stash:
+            # A stand-out stash (waivers.stash_next; owner, 23 Dec 2026): he doesn't start for me this week, so
+            # no deadline and no this-week numbers; the week he starts, why, and his gain that week.
+            text = f"Stash {an} for Week {stash['week']}: {stash['reason']}, {stash['gain']:+.1f}"
+            tail = f", drop {short(drop)}." if drop else "."
+            why = ("Free add now" if now else f"Bid ${s.get('bid') or 0:g}") + tail
+            # A free add lasts only until his kickoff this week (game day, after the run): then he is a claim at
+            # the next run, so the "free" words go stale there; a claim keeps no deadline.
+            ko_free = deadline(b, ids[0], (s.get("add") or {}).get("pos")) if now else None
+            out.append(waiver_item(b, text, why, 1, "claim", ids, ko_free,
+                                   (text, "Claim at the next run" + tail) if ko_free else None))
             continue
         if now and later_only and not on_bye(b, s):
             # A free agent valued from a later week who isn't on bye: his game has kicked off (helps_this_week),

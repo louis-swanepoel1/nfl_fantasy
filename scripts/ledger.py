@@ -86,6 +86,19 @@ def _keep_first(entry: dict, prev: dict | None) -> None:
         entry["first"] = prev["first"]
 
 
+def update_weights(rec: dict, wide: dict) -> None:
+    """The wide doc's per-team weight tables (ledger_wide.board_weights; owner, 23 Dec 2026: "Flat now, log
+    per-team") under "weights": {roster id: [[build, {"mode", "week_table", "plan_alt"}], ...]}, a copy kept only when
+    it differs from the last one kept. Ledger only; never published."""
+    at = wide.get("generated_at")
+    for rid, e in sorted((wide.get("weights") or {}).items()):
+        seen = rec.setdefault("weights", {}).setdefault(str(rid), [])
+        if seen and seen[-1][0] == at:
+            seen[-1][1] = e
+        elif not seen or seen[-1][1] != e:
+            seen.append([at, e])
+
+
 def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dict | None = None) -> dict:
     """Merge the board into the week's ledger; returns the ledger record. wide: the build's
     data/ledger_wide.json (ledger_wide.Collector.doc) for every other rostered player and the free agents
@@ -116,6 +129,11 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dic
             # no rank input's value or rank label in the frozen table (own_model.rank_safe), points kept
             entry["matrix"]["factors"] = OM.rank_safe(entry["matrix"].get("factors"))
         entry["own_model"] = switch.get(p.get("pos")) if switch else None
+        # The play-chance pair (private; display.public_board strips matrix): the report's chance before play_calib
+        # and the plays-hurt discount d (blend_live.frozen_entry reads it back after kickoff).
+        for k in ("p_play_report", "plays_hurt"):
+            if (p.get("matrix") or {}).get(k) is not None:
+                entry[k] = p["matrix"][k]
         # The model blend (blend_live): "blend" and the recipe that made the number ("E4+s", "R3+s" ...).
         # Only the recipe's name: no member number or rank is kept here.
         recipe = (p.get("matrix") or {}).get("recipe")
@@ -146,12 +164,16 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dic
     owner_ids = {p["id"] for p in board.get("players", [])}
     if wide and wide.get("season") == rec["season"] and wide.get("week") == rec["week"]:
         update_league(rec, wide, owner_ids, now)
+        update_weights(rec, wide)
         # Sleeper's pre-kickoff line for every owner entry too: the wide row's (served, else the pregame cache's)
         for pid in owner_ids:
             e, row = rec["players"].get(pid), (wide.get("rows") or {}).get(pid)
             if e and row and not e.get("frozen") and e.get("sleeper_pts") is None and row.get("sleeper_pts") is not None \
                     and e.get("published_at") == wide.get("generated_at"):
                 e["sleeper_pts"], e["sleeper_src"] = row["sleeper_pts"], row.get("sleeper_src", "served")
+            if e and row and row.get("ros_wk") and not e.get("frozen") and e.get("published_at") == wide.get("generated_at"):
+                e["ros_wk"] = row["ros_wk"]          # a K/DEF's priced weeks (ledger_wide "derive")
+        update_derive(rec, wide)
     _freeze_league(rec, now)
     first_lock = _ts(board.get("first_lock_utc"))
     locked = bool(first_lock and first_lock <= now)
@@ -220,6 +242,81 @@ def update_league(rec: dict, wide: dict, owner_ids: set, now: datetime) -> None:
                          suggested_at=prev.get("suggested_at") or prev.get("published_at"))
         _keep_first(entry, prev)
         book[pid] = entry
+
+
+def _put_change(seen: list, at, val) -> None:
+    """Append [at, val] when val differs from the last one kept (a rewrite of the same build replaces it)."""
+    if seen and seen[-1][0] == at:
+        seen[-1][1] = val
+    elif not seen or seen[-1][1] != val:
+        seen.append([at, val])
+        del seen[:-MAX_BUILDS]
+
+
+def update_derive(rec: dict, wide: dict) -> None:
+    """The wide doc's derivation tables (ledger_wide "derive"; reports/derivation_protocol.md section 6) under
+    "derive": {"faab": [[build, {roster id: FAAB left}], ...], "teams": {roster id: [[build, board tables], ...]},
+    "claims": [[build, the owner's plan's claims], ...]}, a copy kept only when it differs from the last one kept;
+    "results": {player id: the waiver runs on him} as the latest build read them; round 2's league tables
+    (DERIVE_CHANGES) the same way, block gains and trending adds per player (DERIVE_KEYED), and "points" {player
+    id: Sleeper's final points} for the players _derive_refs names. Ledger only; never published."""
+    d = wide.get("derive") or {}
+    if not d:
+        return
+    at = wide.get("generated_at")
+    book = rec.setdefault("derive", {})
+    if d.get("faab"):
+        _put_change(book.setdefault("faab", []), at, d["faab"])
+    for rid, tab in sorted((d.get("teams") or {}).items()):
+        if tab:
+            _put_change(book.setdefault("teams", {}).setdefault(str(rid), []), at, tab)
+    if d.get("claims"):
+        _put_change(book.setdefault("claims", []), at, d["claims"])
+    for pid, runs in sorted((d.get("results") or {}).items()):
+        book.setdefault("results", {})[str(pid)] = runs     # read whole from Sleeper's transactions each build
+    # Round 2 (reports/redo_r6_sweep.md section 9): league tables, a copy kept only when it changes
+    for k in DERIVE_CHANGES:
+        if d.get(k):
+            _put_change(book.setdefault(k, []), at, d[k])
+    # Block gains and trending adds move a little every build: kept per player, on change only
+    for k in DERIVE_KEYED:
+        if d.get(k) or book.get(k):
+            _put_keyed(book.setdefault(k, {}), at, d.get(k) or {})
+    # Realised points: only for players a reshape, a no-cover starter or a drop on any board names
+    refs = _derive_refs(book)
+    for pid, pts in sorted((d.get("points") or {}).items()):
+        if str(pid) in refs:
+            book.setdefault("points", {})[str(pid)] = pts
+
+
+# The league tables logged on change (ledger_wide "derive", round 2): this week's opponents, Sleeper's starters, the
+# league's adds, the drop floor, the good stashes' usage check
+DERIVE_CHANGES = ("opp", "starters", "adds", "floor", "stash")
+# ... and those kept per player, {player id: [[build, value], ...]}, a copy only when his value changes (None once
+# when he leaves the table): block gains of every board's drops ({roster id: gain}, 1 decimal) and trending adds of
+# shown free agents (1 significant figure), so a week's growth stays modest (tests/test_ledger_wide.py)
+DERIVE_KEYED = ("gains", "trend")
+
+
+def _put_keyed(book: dict, at, table: dict) -> None:
+    for k in sorted(set(table) | set(book)):
+        v, seen = table.get(k), book.get(k)
+        if v is None and (not seen or seen[-1][1] is None):
+            continue
+        _put_change(book.setdefault(str(k), []), at, v)
+
+
+def _derive_refs(book: dict) -> set[str]:
+    """Every player id the book's reshapes, no-cover starters and drops name (whose realised points are kept)."""
+    out = set()
+    for copies in (book.get("teams") or {}).values():
+        for _, tab in copies:
+            for rnd in (tab or {}).get("reshape") or []:
+                for row in rnd:
+                    out.update(str(x) for x in list(row[0]) + list(row[1]))
+            out.update(str(x) for x in (tab or {}).get("no_cover") or [])
+            out.update(str(x) for x in (tab or {}).get("drops") or [])
+    return out
 
 
 def _freeze_league(rec: dict, now: datetime) -> None:
@@ -317,6 +414,17 @@ def update_signals(sig: dict, ledger_dir: Path, now: datetime | None = None) -> 
             book.append({"first_seen": stamp, "fetched_at": at, "last_fetched_at": at,
                          "source_updated_at": cl.get("source_updated_at"), "season": cl.get("season"),
                          "cols": cl.get("cols"), "rows": cl["rows"]})
+    ln = sig.get("lines")
+    if ln:
+        # The book's look-ahead line for every game still to come, as each build read it (ledger_wide.lookahead_lines;
+        # reports/redo_r2_bars_rungs.md section 2: one season of it replaces the rated line for PIVOT_GAIN).
+        # {"week|home team": [[build, home spread, total], ...]}, a line kept when it moves.
+        at = sig.get("lines_at") or stamp
+        book = rec.setdefault("lines", {})
+        for key, v in sorted(ln.items()):
+            seen = book.setdefault(key, [])
+            if not seen or seen[-1][1:] != list(v):
+                seen.append([at] + list(v))
     wx = sig.get("wx")
     if wx and (wx.get("games") or wx.get("missing")):
         # The kickoff-hour forecast each build served, per game (game_wx.served_forecasts; owner, 19 Dec 2026, the

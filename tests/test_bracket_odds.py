@@ -10,6 +10,7 @@ import hashlib
 import json
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -276,6 +277,7 @@ REGULAR_SHA = "97edd84d7448fce6a70fd2f016db1f7033cf0a74b28ae88805d8e0c35b285668"
 
 
 class LeagueBlock(unittest.TestCase):
+    @unittest.mock.patch("league_sim.DERIVED_R3", False)   # today's rule; the ON state (owner, 23 Dec 2026) is in tests/test_redo_r3.py
     def test_regular_season_block_unchanged(self):
         league, mw, values, sp, rosters = fixture()
         out = LS.league_block(league, mw, values, sp, {}, 12, 11, rosters, names={11: "Q"}, params=PARAMS, n=400,

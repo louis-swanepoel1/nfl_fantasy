@@ -52,17 +52,17 @@ class StarterSwitch(unittest.TestCase):
         off = BM.input_tag("WR")
         l2_off = {"fit": {"params": {"penalty": BM.l2_penalty_of("WR")}}}
         with mock.patch.object(BM, "STARTER_W_POS", ("WR",)):
-            self.assertEqual(BM.starter_w("WR"), [24, 2.0])
+            self.assertEqual(BM.starter_w("WR"), [24, BM.STARTER_W])
             self.assertIsNone(BM.starter_w("RB"))
             on = BM.input_tag("WR")
-            self.assertEqual(on["starter_w"], [24, 2.0])
+            self.assertEqual(on["starter_w"], [24, BM.STARTER_W])
             self.assertEqual({k: v for k, v in on.items() if k != "starter_w"}, off)
             self.assertIsNone(BM.wf_input_problem({"inputs": on, "weeks": {"2026|15": {"inputs": on}}}, "WR"))
             self.assertIn("starter weights", BM.wf_input_problem({"inputs": off, "weeks": {}}, "WR"))
             self.assertIn("starter weights",
                           BM.wf_input_problem({"inputs": on, "weeks": {"2026|15": {"inputs": off}}}, "WR"))
             self.assertIn("starter weights", BM.export_penalty_problem("WR", l2_off))
-            l2_on = {"fit": {"params": {"penalty": BM.l2_penalty_of("WR"), "starter_w": [24, 2.0]}}}
+            l2_on = {"fit": {"params": {"penalty": BM.l2_penalty_of("WR"), "starter_w": [24, BM.STARTER_W]}}}
             self.assertIsNone(BM.export_penalty_problem("WR", l2_on))
             self.assertEqual(BM.input_tag("RB"), BM.input_tag("RB"))
             self.assertNotIn("starter_w", BM.input_tag("RB"))
@@ -118,11 +118,11 @@ class FitWeights(unittest.TestCase):
         off = self.lad().prep(self.M, tr, tr, 2026)[4]
         with mock.patch.object(BM, "STARTER_W_POS", ("WR",)), mock.patch.object(BM, "STARTER_TOP", 5):
             rw = self.lad().row_weights(self.M)
-            self.assertEqual(rw.tolist(), ([2.0] * 5 + [1.0] * 15) * 3)
+            self.assertEqual(rw.tolist(), ([BM.STARTER_W] * 5 + [1.0] * 15) * 3)
             self.assertIsNone(self.lad("A5").row_weights(self.M))
             on = self.lad().prep(self.M, tr, tr, 2026)[4]
             ratio = on / off
-            self.assertAlmostEqual(float(ratio[0] / ratio[5]), 2.0, places=9)
+            self.assertAlmostEqual(float(ratio[0] / ratio[5]), BM.STARTER_W, places=9)
             self.assertAlmostEqual(float(ratio[5] / ratio[19]), 1.0, places=9)
             self.M.pos = "TE"
             self.assertIsNone(self.lad().row_weights(self.M))

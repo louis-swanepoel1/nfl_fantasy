@@ -27,14 +27,18 @@ class TheRungsStand(unittest.TestCase):
     def test_the_derived_rung_is_on(self):
         # On by the owner's word, 23 Dec 2026 ("Switch to 75th").
         self.assertTrue(bv.LADDER_TUNED)
-        self.assertEqual(bv.ladder(), {"q": 0.75, "need_q": 0.75, "no_rush": 1.1})
+        # Round 2 on top (owner, 23 Dec 2026): the 35th-percentile hedge and NO_RUSH 1.0; NEED_Q_DERIVED is read only
+        # by a market without the hedge's "pq" mark (suggest_bid's pq branch serves both rungs at the 35th).
+        self.assertEqual(bv.ladder(), {"q": 0.35, "need_q": 0.75, "no_rush": 1.0})
+        with mock.patch.object(bv, "DERIVED_R2", False):
+            self.assertEqual(bv.ladder(), {"q": 0.75, "need_q": 0.75, "no_rush": 1.1})
 
     def test_today_an_empty_spot_bids_over_the_75th(self):
         self.assertEqual(bv.suggest_bid(100, MARKET, 200, "starter now", need=True)[0], 13)
         with mock.patch.object(bv, "LADDER_TUNED", False):
             self.assertEqual(bv.suggest_bid(100, MARKET, 200, "starter now", need=True)[0], 25)   # the old 90th
         self.assertEqual(bv.suggest_bid(100, MARKET, 200, "starter now")[0], 13)
-        self.assertEqual(bv.suggest_bid(100, MARKET, 200, "starter soon")[0], 8)      # ceil(6 x 1.1 + 0.5)
+        self.assertEqual(bv.suggest_bid(100, MARKET, 200, "starter soon")[0], 7)      # NO_RUSH 1.0: likely + 1
 
 
 class TheSwitch(unittest.TestCase):

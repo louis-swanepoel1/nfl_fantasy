@@ -80,7 +80,7 @@ def slope(win_prob: float, sd: float) -> float:
 MEDIAN_SD_FACTOR = math.sqrt(1 + math.pi / 22)
 
 
-def median_slope(board: dict, beat_prob: float | None) -> float:
+def median_slope(board: dict, beat_prob: float | None, tau: float = 0.0) -> float:
     """Change per projected point in my chance of beating the league median, at that chance
     (normal approximation on my own score's spread). 0 when the league plays no median game
     (`league_odds.median_game` False, from Sleeper's `league_average_match`) or the chance is unknown.
@@ -94,7 +94,10 @@ def median_slope(board: dict, beat_prob: float | None) -> float:
         sd = 0.0
     # The other 11 teams' median moves too: the sample median's variance is about π/(2·11) of a
     # team's, so the margin over it has SD × √(1 + π/22).
-    return slope(beat_prob, (sd if sd > 1 else 25.0) * MEDIAN_SD_FACTOR)
+    sd = sd if sd > 1 else 25.0
+    if tau:      # a later week (week_values later_sd): my own season-strength doubt too (R5 section 3)
+        sd = math.sqrt(sd * sd + tau * tau)
+    return slope(beat_prob, sd * MEDIAN_SD_FACTOR)
 
 
 GOALS = {"playoffs": 1.0, "title": 1.0, "avoid_last": 0.5}   # config.json "goals" overrides
@@ -131,14 +134,22 @@ def bracket_week_shares(week_goal: dict | None, g: dict | None = None) -> dict:
     return out
 
 
-def week_values(board: dict) -> dict:
+def week_values(board: dict, later_sd: bool = False) -> dict:
     """{week: per projected point: "win" (Δ win chance), "median" (Δ chance of beating the league
     median, 0 without a median game), "title", "playoff", "last" (Δ chance of
-    NOT finishing last) and "utility" (the owner's goals: playoffs, title, avoid last, weighted)}."""
+    NOT finishing last) and "utility" (the owner's goals: playoffs, title, avoid last, weighted)}.
+    later_sd (R5 section 3, reports/redo_r5_team_weight.md): weeks after this one price a point on league
+    odds' spread, sqrt(card sd^2 + 2 TAU^2) head to head and sqrt(sd_me^2 + TAU^2) for the median, not this
+    week's card alone (which reads later weeks about 2.6x the simulator's). Read only by team_weight's "team"
+    table (ledger logging); the claim, wait and skip lines keep today's numbers until the owner rules."""
     lo = board.get("league_odds") or {}
     m = board.get("matchup") or {}
     g = goals(board)
     sd = margin_sd(m)
+    tau = 0.0
+    if later_sd:
+        import league_sim
+        tau = league_sim.odds_tau()
     me = next((t for t in lo.get("teams") or [] if t.get("me")), {}) or {}
     title = me.get("title_prob") or 0.0
     out = {}
@@ -149,11 +160,12 @@ def week_values(board: dict) -> dict:
             pm = m["beat_median_prob"] if m.get("beat_median_prob") is not None else pm
         if wp is None or s.get("playoff_if_win") is None:
             continue
-        k = slope(wp, sd)
+        later = bool(tau) and s.get("week") != board.get("week")
+        k = slope(wp, math.sqrt(sd * sd + 2 * tau * tau) if later else sd)
         # A decided week has no "if you lose" (or "if you win") case: no swing then.
         gap = lambda a, b: 0.0 if s.get(a) is None or s.get(b) is None else s[a] - s[b]  # noqa: E731
         gh, gm = s.get("gap_h"), s.get("gap_m")
-        km = median_slope(board, pm) if gm else 0.0
+        km = median_slope(board, pm, tau if later else 0.0) if gm else 0.0
         if gh:
             # A point buys k of a head-to-head win point and, with a median game, km of a median
             # win point. Each is priced by what that one win point does to my odds (league_sim's
@@ -173,14 +185,15 @@ def week_values(board: dict) -> dict:
     for s in lo.get("playoff_swing") or []:
         if s.get("p_play") is None or s.get("win_prob") is None:
             continue
-        k = slope(s["win_prob"], sd) * s["p_play"]
+        later = bool(tau) and s.get("week") != board.get("week")
+        k = slope(s["win_prob"], math.sqrt(sd * sd + 2 * tau * tau) if later else sd) * s["p_play"]
         v = {"win": k,
              "title": k * ((s.get("title_if_win") or 0) - (s.get("title_if_lose") or 0)),
              "playoff": 0.0,
              "last": k * ((s.get("last_if_lose") or 0) - (s.get("last_if_win") or 0))}
         v["utility"] = g["title"] * v["title"] + g["avoid_last"] * v["last"]
         out[s["week"]] = v
-    k0 = slope(0.5, sd)
+    k0 = slope(0.5, math.sqrt(sd * sd + 2 * tau * tau))
     for w in range(lo.get("playoff_week_start") or 15, (lo.get("playoff_week_start") or 15) + 3):
         t = title * k0 / 0.5
         out.setdefault(w, {"win": k0, "title": t, "playoff": 0.0, "last": 0.0, "utility": g["title"] * t})

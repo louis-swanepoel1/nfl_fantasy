@@ -31,6 +31,24 @@ def tx(pid, kind, hours_ago, now, roster=ME, leg=WK, status="complete"):
             kind: {pid: roster}}
 
 
+_SWITCH_OFF = []
+
+
+def setUpModule():
+    """These tests pin today's mechanics with team_weight.MODE "today" (rule 8's old 1.5 weights) and the list bar off
+    (every row that plays for me listed); their ON states (owner, 23 Dec 2026: "Flat now, log per-team"; "List 1.0+, claim from 0.5") are
+    tested in tests/test_team_weight.py and tests/test_add_bar.py."""
+    from unittest import mock as _m
+    for p in (_m.patch("team_weight.MODE", "today"), _m.patch("waivers.LIST_BAR", 0.0)):
+        p.start()
+        _SWITCH_OFF.append(p)
+
+
+def tearDownModule():
+    while _SWITCH_OFF:
+        _SWITCH_OFF.pop().stop()
+
+
 class RecentDrops(unittest.TestCase):
     def setUp(self):
         self.now = fixtures.inputs().now
@@ -121,7 +139,7 @@ class BidTiers(unittest.TestCase):
         # An empty spot bids over the 75th since the owner's switch of 23 Dec 2026 (Stage 10); the 90th before.
         self.assertEqual(bid_value.suggest_bid(50, self.MARKET, 100, "bench", need=True)[0], 13)     # p75 + 1
         self.assertEqual(bid_value.suggest_bid(50, self.MARKET, 100, "starter now")[0], 13)          # p75 + 1
-        self.assertEqual(bid_value.suggest_bid(50, self.MARKET, 100, "starter soon")[0], 9)          # likely x 1.1
+        self.assertEqual(bid_value.suggest_bid(50, self.MARKET, 100, "starter soon")[0], 8)          # likely + 1 (NO_RUSH 1.0)
         self.assertEqual(bid_value.suggest_bid(5, self.MARKET, 100, "starter soon")[:2], (1, "below market"))
 
     def test_every_tier_capped_at_my_faab(self):

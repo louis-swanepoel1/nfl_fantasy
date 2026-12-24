@@ -480,13 +480,52 @@ def carry_ppg(ppg: float, games: int) -> float:
     return ppg * games / CARRY_MIN_GAMES if 0 < games < CARRY_MIN_GAMES else ppg
 
 
-def project(pos: str, ppg: float, games: int, age: float | None, params: dict | None = None) -> tuple[float, float]:
+# The carryover's games handling, re-derived (owner, 23 Dec 2026: "It must be derived from data";
+# reports/research_carry_games.md, reports/derivation_protocol.md). Off = today. Today's games term reads
+# min(games, 17) / 17 under a ridge penalty of 0.5, which leaves 2 to 10 points for a full season; held out, a player
+# who played under half his team's games was projected 15 points too high at the season's end and one who played
+# 80%+ 15 too low. Derived: the term reads games / his team's games so far (a share, so 7 of 7 in October is a full
+# season) and its penalty is refitted: none once his team has played over CARRY_EARLY_GAMES games (a full season is
+# then worth 38 to 128 points by position), 0.25 before that (where the term adds nothing: plateau 0.06 and up).
+# Held out against today, origins 2023-25: points MAE z 2.7 (2025 origin 1.5, rows under 80% played 1.8), Brier z
+# 0.9, best two +2.0 a team-season (z 0.8); with DERIVED_KPROJ on, MAE z 2.1 / 1.5 / 3.0, best two +4.8 (z 2.0).
+# The floor stays CARRY_MIN_GAMES 4 (the walk-forward pick in every origin). QB/RB/WR/TE only; K and DEF, the
+# prospect model and callers that pass their own fit (keepers_fit, research) never read it.
+# ON (owner, 23 Dec 2026, option card: "Re-check cut, then on"; reports/research_keeper_cut_recheck.md): with the
+# spread, the projection correction and this on, POSSIBLE_P 0.35 passes every leg (bench rows +0.7 a team-season
+# against the reference rule, z 0.5; 2025 origin z 1.0; changed rows z 0.5; Brier z 1.6). Was off.
+DERIVED_CARRY = True
+CARRY_PARAMS_PATH = ROOT / "data" / "keepers_carry_params.json"
+CARRY_EARLY_GAMES = 8       # team games up to which the early fit serves (decisions replayed at 4 and 7 v 10, 13, all)
+
+
+def carry_derived(pos: str, ppg: float, games: int, age: float | None, team_games: float | None) -> tuple[float, float] | None:
+    """The derived carryover's (mean, residual SD), or None when its params don't hold the position.
+    team_games: his team's games with published stats this season; None reads a full season."""
+    p = load_params(CARRY_PARAMS_PATH)
+    early = bool(team_games) and team_games <= CARRY_EARLY_GAMES
+    m = ((early and p.get("carryover_early")) or p.get("carryover") or {}).get(pos)
+    if not m or pos in NO_KEEP:
+        return None
+    share = min(1.0, games / team_games) if team_games else min(games, 17) / 17
+    a = 0.0 if age is None else age - 27.0
+    mean = m["alpha"] + m["beta"] * carry_ppg(ppg, games) + m["gamma_age"] * a + m["delta_games"] * share
+    return max(mean, 0.0), m["sd"]
+
+
+def project(pos: str, ppg: float, games: int, age: float | None, params: dict | None = None,
+            team_games: float | None = None, served: bool = False) -> tuple[float, float]:
     """Next season's Weeks 1-14 points (mean, residual SD) from this season. ppg is his points a game
-    over his games; under CARRY_MIN_GAMES games it is shrunk by carry_ppg."""
+    over his games; under CARRY_MIN_GAMES games it is shrunk by carry_ppg. served: the board's own call
+    (player_value), the only one that reads the derived games handling when DERIVED_CARRY is on."""
     params = params if params is not None else load_params()
     m = (params.get("carryover") or {}).get(pos)
     if not m:
         return 0.0, 0.0
+    if DERIVED_CARRY and served:
+        d = carry_derived(pos, ppg, games, age, team_games)
+        if d is not None:
+            return d
     ppg = carry_ppg(ppg, games)
     a = 0.0 if pos in ("K", "DEF") or age is None else age - 27.0
     mean = m["alpha"] + m["beta"] * ppg + m["gamma_age"] * a + m["delta_games"] * min(games, 17) / 17
@@ -740,7 +779,76 @@ def expected_par(mu: float, sd: float) -> float:
 # It stays because the owner asked that possible keepers never be drop candidates (4 Dec 2026).
 # Measured, 22 Dec 2026 (reports/stage8_possible_keeper.md): hold when chance x keeper value beats the
 # freed bench spot gives 0.23 (68% 0.13-0.35); every cut from 0.10 to 0.50 is inside 1 SE of this one.
-POSSIBLE_P = 0.25
+# 0.35 (owner, 23 Dec 2026, option card: "On, cut 35%"; reports/research_keeper_proj_bias.md): measured with the
+# in-season spread (DERIVED_R3) and the under-replacement projection correction (DERIVED_KPROJ), where 0.25 holds
+# too many bench players (z -1.8) and 0.35 passes every leg. Was 0.25.
+# Re-checked with the games fix (DERIVED_CARRY) on as well, 23 Dec 2026 (reports/research_keeper_cut_recheck.md):
+# 0.35 passes again (z 0.5 / 1.0 / 0.5); the cost-ratio cut reads 0.27 (68% 0.16-0.39) and still fails 2025.
+POSSIBLE_P = 0.35
+# The keeper stash's "contender" (in my best two in this share of draws) kept its own 0.25 when the cut moved:
+# a different question (could he beat my second keeper), not the hold rule the owner re-cut.
+CONTENDER_P = 0.25
+
+# Redo R3 (owner, 23 Dec 2026: "It must be derived from data"; reports/redo_r3_odds_keepers.md). Both off = today.
+# DERIVED_R3, the in-season spread: sd_proj is the full-season fit's, so in season p_worth read low under 20%
+# (slope of worth on p_worth 0.68 before Week 5, 0.98 at the season's end). p_worth reads
+# sd_proj x sqrt(1 + SPREAD_C_R3 x (1 - share of the season played)): c = 2.0 is the pooled optimum, the plateau
+# centre and the walk-forward pick (68% 1.75-2.5), origins 2022-25. Brier 0.1591 -> 0.1546 (z 3.0; 2025 origin
+# z 2.0; rows under 20% z 3.0), slope 0.81 -> 0.95. Nothing moves at the season's end or with the share unknown.
+# The option and keeper_loss keep sd_proj: on the wider SD the option overshoots (16.2 said, 13.0 realised;
+# today 10.6), so the spread is a chance fix only.
+# DERIVED_R3_CUT, the possible-keeper cut as derived: 0.23 (cost ratio on the calibrated p_worth, 68% 0.13-0.35).
+# It does not pass the sound path on the 2025 origin's bench rows (z -1.6), so it waits for the owner.
+# ON (owner, 23 Dec 2026, option card on the spread: "Switch on"; reports/redo_r3_odds_keepers.md).
+# DERIVED_R3_CUT stays OFF: the derived cut 0.23 fails on 2025 (POSSIBLE_P is the owner's 0.35, below).
+DERIVED_R3 = True
+SPREAD_C_R3 = 2.0
+DERIVED_R3_CUT = False
+POSSIBLE_P_R3 = 0.23
+SEASON_TEAM_GAMES = 16      # team games with published stats once Week 17 is in (the build's full season)
+
+
+# Keeper projection bias (owner, 23 Dec 2026: "It must be derived from data"; reports/research_keeper_proj_bias.md).
+# Off = today. Held out 2022-25 the projection read 7.1 points low (SE 2.2), 0.2 / 10.8 / 10.3 / 7.6 by origin. The
+# interaction test puts it in players projected under replacement (+9.4, SE 2.3; level optimum 12.5) and not in
+# projected starters (-3.3, SE 5.7; optimum 0, 2.5 SE from the pooled level). So the level is added only under
+# replacement and capped there (nobody passes a projected starter): 12.5 is the pooled optimum on the Brier of
+# "worth keeping" and the pick of 2022-25 (68% 10-17.5, 95% 7.5-22.5). Held out against today: Brier z 2.7
+# (2025 origin 1.7, rows at 10-50% 2.2), points MAE z 0.7, the option's error z 2.5, best two +0.8 a team-season
+# (z 1.2). The hold rule on bench rows loses at POSSIBLE_P 0.25 on the corrected chance (z -1.8), so this waits
+# for the owner with the cut. QB/RB/WR/TE only.
+# ON (owner, 23 Dec 2026, option card: "On, cut 35%"), with POSSIBLE_P 0.35.
+DERIVED_KPROJ = True
+KPROJ_REST_B = 12.5
+
+
+def kproj(pos: str, proj: float, repl: float | None) -> float:
+    """The projection the keeper values read: with DERIVED_KPROJ on, a QB/RB/WR/TE projected under replacement
+    gains KPROJ_REST_B points, capped at replacement; at or over replacement, or off, unchanged."""
+    if not DERIVED_KPROJ or pos in NO_KEEP or not repl or proj >= repl:
+        return proj
+    return min(proj + KPROJ_REST_B, repl)
+
+
+def season_played() -> float | None:
+    """The share of the season played, from the build's team games (set_prospect_inputs): the most games any
+    team has played over SEASON_TEAM_GAMES, at most 1. None when the build hasn't set them."""
+    tg = [v for v in (_PROSPECT.get("team_games") or {}).values() if isinstance(v, (int, float))]
+    return min(1.0, max(tg) / SEASON_TEAM_GAMES) if tg else None
+
+
+def spread_sd(sd: float, share: float | None = None) -> float:
+    """The SD p_worth reads: sd_proj, widened in season when DERIVED_R3 is on (the option keeps sd_proj)."""
+    if not DERIVED_R3:
+        return sd
+    share = season_played() if share is None else share
+    if share is None:
+        return sd
+    return sd * math.sqrt(1.0 + SPREAD_C_R3 * (1.0 - min(max(share, 0.0), 1.0)))
+
+
+def possible_cut() -> float:
+    return POSSIBLE_P_R3 if DERIVED_R3_CUT else POSSIBLE_P
 
 
 def option_value(mean: float, sd: float) -> float:
@@ -761,14 +869,14 @@ def option_fields(margin: float | None, sd_proj: float | None) -> dict:
     if margin is None or sd_proj is None:
         return {}
     return {"margin": round(margin, 1), "option": round(option_value(margin, sd_proj), 1),
-            "p_worth": round(p_worth(margin, sd_proj), 3)}
+            "p_worth": round(p_worth(margin, spread_sd(sd_proj)), 3)}
 
 
 def possible(row: dict) -> bool:
     """A possible keeper: keepable (or keepable once a traded-away pick is back, needs_pick), not a
     K/DEF, not a first-rounder (no keep round), and p_worth >= POSSIBLE_P."""
     return bool(row.get("pos") not in NO_KEEP and row.get("keep_round") is not None
-                and (row.get("keepable") or row.get("needs_pick")) and (row.get("p_worth") or 0.0) >= POSSIBLE_P)
+                and (row.get("keepable") or row.get("needs_pick")) and (row.get("p_worth") or 0.0) >= possible_cut())
 
 
 def keeper_losses(rows: list[dict], keep: int = 2, draws: int = 4000, seed: int = 0) -> dict:
@@ -1006,11 +1114,23 @@ def rollover_warning(league: dict, nxt: dict | None) -> str | None:
 # ---------------------------------------------------------------------------
 # The board block
 # ---------------------------------------------------------------------------
+def carry_team_games(sp: dict) -> float | None:
+    """His team's games with published stats (set_prospect_inputs), for the derived carryover: no team reads the
+    most any team has played; None when the build hasn't set them. Only read with DERIVED_CARRY on."""
+    if not DERIVED_CARRY:
+        return None
+    tg = {k: v for k, v in (_PROSPECT.get("team_games") or {}).items() if isinstance(v, (int, float))}
+    if not tg:
+        return None
+    from sources import nflverse_team
+    return tg.get(nflverse_team(sp.get("team"))) or max(tg.values())
+
+
 def player_value(pid: str, pos: str, sp: dict, pts: dict | None, cost: int | None, season: int, teams: int,
                  params: dict) -> dict:
     ppg, games = (pts or {}).get("ppg", 0.0), (pts or {}).get("games", 0)
     age = age_next(sp, season + 1)
-    proj, sd = project(pos, ppg, games, age, params)
+    proj, sd = project(pos, ppg, games, age, params, team_games=carry_team_games(sp), served=True)
     basis = None
     yr, ovr = (_PROSPECT.get("draft") or {}).get(pid, (None, None))
     if pos in PROSPECT_POS and yr is not None and season - yr in (0, 1):
@@ -1030,6 +1150,7 @@ def player_value(pid: str, pos: str, sp: dict, pts: dict | None, cost: int | Non
                 bits.append(f"dynasty {pos}{dr}")
             basis = "Prospect model (" + ", ".join(bits) + ")"
     repl = (params.get("replacement") or {}).get(pos, 0.0)
+    proj = kproj(pos, proj, repl)
     par = expected_par(proj - repl, sd)
     out = {"proj_pts": round(proj, 1), "par": round(par, 1), "ppg": round(ppg, 1), "games": games,
            "age": round(age, 1) if age else None, "proj_par": round(proj - repl, 1), "sd_proj": round(sd, 1),
@@ -1260,7 +1381,7 @@ def free_agent_rows(cache: dict, rosters: list[dict], picks: list[dict], transac
 # above 0), net of the bench player he would replace. Ranked by his own option (option_value on
 # the margin: the chance and size of beating the pick he costs). He qualifies when he adds at
 # least STASH_MIN_ADD to my keepers net of that drop, and either
-#   "contender": he is one of my best `keep` with a surplus over 0 in POSSIBLE_P of the draws or
+#   "contender": he is one of my best `keep` with a surplus over 0 in CONTENDER_P of the draws or
 #                more, i.e. he could beat my second keeper (or fill an empty spot); or
 #   "cheap":     he keeps at round FA_ROUND or later, a late pick that costs little.
 # Display, plus one suggestion at most (waivers.price_stashes); it changes no bid, drop or verdict.
@@ -1326,7 +1447,7 @@ def stash_list(mine: list[dict], free_agents: list[dict], keep: int = 2, owned: 
         odds = stash_odds(mine, x, keep, drop_id)
         if odds["adds"] < STASH_MIN_ADD:
             continue
-        kind = "contender" if odds["p_in"] >= POSSIBLE_P else "cheap" if rnd >= FA_ROUND else None
+        kind = "contender" if odds["p_in"] >= CONTENDER_P else "cheap" if rnd >= FA_ROUND else None
         if kind is None:
             continue
         out.append({"id": x["id"], "name": x["name"], "pos": x["pos"], "team": x.get("team"), "round": rnd,
@@ -1478,7 +1599,7 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
     return {**({"gamble": gamble, "gamble_open": gamble_open(mine, keep),
                 "gamble_note": GAMBLE_NOTE.format(keep=keep)} if gamble else {}),
             "season": season + 1, "possible": [x["id"] for x in mine if x.get("possible")],
-            "possible_p": POSSIBLE_P, "verdict": verdict(my_best, mine, keep, blocked, back) + unchecked_note(checked),
+            "possible_p": possible_cut(), "verdict": verdict(my_best, mine, keep, blocked, back) + unchecked_note(checked),
             "reacquire": re_,
             "surplus": league_surplus(league, keep), "pick_market": market, "rule": RULE_TEXT, "rules": RULES, "keep": keep, "mine": mine,
             "best": [x["id"] for x in my_best], "league": league, "fitted": params.get("fitted"),

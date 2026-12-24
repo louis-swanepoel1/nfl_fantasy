@@ -99,8 +99,10 @@ class NewQBAndQuality(unittest.TestCase):
     def test_same_starter_is_not_new(self):
         c = make(self.games).team_week("AAA", S, 8)
         self.assertEqual((c["starter_gsis"], c["new_qb"], c["starts_last6"]), (STAR, 0, 6))
-        self.assertGreater(c["qb_quality"], 1.05)   # raw 1.27x league, shrunk
-        self.assertGreater(c["qb_epa"], 0.03)
+        # raw 1.27x league over 7 starts: still under the 8-start bar, so shrunk toward the new-QB prior (0.70)
+        self.assertGreater(c["qb_quality"], 0.95)
+        self.assertLess(c["qb_quality"], 1.27)
+        self.assertGreater(c["qb_epa"], 0.0)        # +0.2 a dropback over 7 starts against the new-QB prior (-0.12)
         self.assertAlmostEqual(c["quality_delta"], 0.0, places=3)
 
     def test_backup_in_is_new_and_a_downgrade(self):
@@ -108,8 +110,8 @@ class NewQBAndQuality(unittest.TestCase):
         depth = {S: [("2026-09-01T10:00:00Z", "AAA", STAR, "Star", 1), ("2026-09-01T10:00:00Z", "AAA", BACKUP, "Back", 2)]}
         c = make(self.games, depth, inj).team_week("AAA", S, 8)
         self.assertEqual((c["starter_gsis"], c["new_qb"], c["starts_last6"], c["source"]), (BACKUP, 1, 0, "injury report"))
-        # No history: shrunk all the way to the backup-level prior.
-        self.assertAlmostEqual(c["qb_quality"], Q.PRIOR, places=2)
+        # No history: shrunk all the way to the new-QB prior (reports/derive_qb_priors.md).
+        self.assertAlmostEqual(c["qb_quality"], Q.prior("PRIOR", True), places=2)
         self.assertLess(c["quality_delta"], -0.25)
 
     def test_two_starts_is_still_new(self):
@@ -132,7 +134,8 @@ class NewQBAndQuality(unittest.TestCase):
         g = league_games(range(1, 3))
         g[(S, 1, "AAA")] = game(ROOKIE, db=20, rate=1.2)
         q = make(g).quality(ROOKIE, S, 2)[0]
-        self.assertGreater(q, 1.0)
+        self.assertGreater(q, Q.prior("PRIOR", True))   # one hot game lifts him off the new-QB prior ...
+        self.assertLess(q, 1.0)                         # ... but 20 dropbacks against 250 of prior is still below league
         self.assertLess(q, 1.2 / 0.40)   # far less than his raw 3x league rate
 
     def test_player_window_delta(self):
@@ -150,16 +153,19 @@ class NewQBAndQuality(unittest.TestCase):
 class Form(unittest.TestCase):
     def test_hot_and_cold_form_relative_to_his_own_baseline(self):
         games = league_games(range(1, 15))
-        for w in range(1, 11):
+        n = Q.prior("FORM_GAMES")                    # "recent": his last 6 games (derived; was 3)
+        for w in range(1, 14 - n):
             games[(S, w, "AAA")] = game(STAR, rate=0.45, fpts=18)
-        for w in range(11, 14):
-            games[(S, w, "AAA")] = game(STAR, rate=0.20, fpts=6)  # three bad games in a row
+        for w in range(14 - n, 14):
+            games[(S, w, "AAA")] = game(STAR, rate=0.20, fpts=6)  # a run of bad games
         f = make(games).team_week("AAA", S, 14)
         self.assertLess(f["qb_form"], 0.85)
         self.assertGreater(f["qb_form"], 0.20 / 0.45)  # shrunk toward his normal
         self.assertLess(f["qb_form_pts"], 0.8)
-        self.assertEqual(f["form_games"], 3)
-        steady = make({k: v for k, v in games.items() if k[1] <= 10}).team_week("AAA", S, 11)
+        self.assertEqual(f["form_games"], n)
+        for w in range(1, 17):                       # a full baseline behind six steady games
+            games[(S, w, "AAA")] = game(STAR, rate=0.45, fpts=18)
+        steady = make(games).team_week("AAA", S, 17)
         self.assertAlmostEqual(steady["qb_form"], 1.0, delta=0.06)
 
     def test_form_without_history_is_neutral(self):

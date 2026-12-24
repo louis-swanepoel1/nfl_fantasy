@@ -53,6 +53,7 @@ import gameclock as GC
 import keepers as KP
 import lineup as LU
 import playoff_weight
+import team_weight
 import status as AV
 from weekkeys import wk_get, wk_items
 
@@ -129,7 +130,8 @@ def roster_names(rosters: list[dict], users: list[dict]) -> dict:
 # Lineups
 # ---------------------------------------------------------------------------
 def week_weight(w: int) -> float:
-    return PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0
+    """1.0 every week (team_weight "flat", owner 23 Dec 2026); "today": playoff weeks rule 8's 1.5."""
+    return team_weight.flat_weight() if w in PLAYOFF_WEEKS else 1.0
 
 
 def lineup_points(cands: list[tuple[str, float]], slots: list[str], repl: dict, floors=None) -> float:
@@ -371,11 +373,13 @@ class League:
         return KP.option_value(x["proj_par"] - pv, x["sd_proj"])
 
     def keeper_p(self, pid: str) -> float | None:
-        """His chance to beat his round's pick next season (keepers.p_worth), None when not known."""
+        """His chance to beat his round's pick next season (keepers.p_worth), None when not known. The chance reads
+        keepers.spread_sd (the in-season spread under keepers.DERIVED_R3; reports/redo_r3_odds_keepers.md), as the
+        keeper rows do; keeper_value's option keeps sd_proj."""
         x = self.P[pid]
         if not x.get("keepable") or x.get("keep_round") is None or x.get("proj_par") is None or not x.get("sd_proj"):
             return None
-        return KP.p_worth(x["proj_par"] - self.pv.get(x["keep_round"], 0.0), x["sd_proj"])
+        return KP.p_worth(x["proj_par"] - self.pv.get(x["keep_round"], 0.0), KP.spread_sd(x["sd_proj"]))
 
     def owner(self, pid: str) -> int | None:
         if not hasattr(self, "_own"):
@@ -773,6 +777,7 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
             "faab_per_dollar": 0.0 if getattr(inp, "season_state", None) else fpd,
             "offseason": bool(getattr(inp, "season_state", None)),
             "pick_value": pick_value, "deadline_week": deadline, "review_days": float(st.get("trade_review_days") or 0),
+            "playoff_start": int(st.get("playoff_week_start") or 15),
             "now": now.isoformat(), "clears": clears.isoformat(),
             "deadline_utc": _deadline(ctx, deadline), "kept_counts": {},
             # Players whose rest of season raised an error: they count 0 in every value below. Kept
@@ -1252,6 +1257,10 @@ def build(u: dict, targets: list[str] | None = None, write_history: bool = False
                 ideas.append(d)
                 q["offers"].append({"partner": d["partner"]["name"], "give": [x["name"] for x in d["give"]],
                                     "my_gain": d["my_gain"], "their_gain": d["their_gain"]})
+    # Sell when out (owner, 23 Dec 2026): regular season, trades open, under SELL_ODDS for the playoffs.
+    sell = None
+    if open_ and wk < int(u.get("playoff_start") or 15):
+        sell = sell_block(L, me, by, context)
     if not open_:                   # trades closed: who holds each pick; off-season, offers on KEEPER_BASIS
         hunts = pick_hunts(L, me, reacq, by, context, open_, keeper=off)
     # ---- the rest --------------------------------------------------------------
@@ -1259,7 +1268,9 @@ def build(u: dict, targets: list[str] | None = None, write_history: bool = False
     past = rep.get("past_trades") or []
     notes = [
         f"Values are projected points over a waiver pickup, counted like the Waivers tab (rest of season, "
-        f"Weeks 15–17 at {PLAYOFF_WEIGHT:g}x). A next-season keeper point counts {L.delta:.2f} of a point now "
+        + (f"Weeks 15–17 at {week_weight(PLAYOFF_WEEKS[0]):g}x). " if week_weight(PLAYOFF_WEEKS[0]) != 1.0
+           else "every week counting the same). ")
+        + f"A next-season keeper point counts {L.delta:.2f} of a point now "
         f"(from {u.get('delta_source') or 'default'}"
         + (f"; title odds alone would say {u['sims']['delta']:.2f}" if (u.get('sims') or {}).get('source') == 'league simulation'
            and u.get('delta_source', '').startswith("the league") else "") + ").",
@@ -1300,9 +1311,144 @@ def build(u: dict, targets: list[str] | None = None, write_history: bool = False
         "my_keepers": my_keepers,
         "chart": [{k: v for k, v in r.items() if k != "ros_pw"} for r in chart],
         "picks": picks, "faab_value_per_dollar": u["faab_per_dollar"],
-        "targets": tgt_out, "ideas": ideas, "past_trades": past, "notes": notes,
+        "targets": tgt_out, "ideas": ideas, "sell": sell, "past_trades": past, "notes": notes,
         "reacquire": reacq, "pick_hunt": hunts, "keeper_market": keeper_market(L, me), "deadline_utc": u.get("deadline_utc"), "accept_by_utc": accept_by(u),
     }
+
+
+# ---------------------------------------------------------------------------
+# Sell when out (owner, 23 Dec 2026: "Yes, under 10%"; reports/research_sell_when_out.md §2b, §3 job A,
+# reports/sell_line_build.md)
+# ---------------------------------------------------------------------------
+SELL_ODDS = 0.10       # playoff odds under which Trades leads with a sell line (research §2b: break-even 0.73
+                       # keeper points a chart point under 10%, and no team under 25% in Weeks 6-12 made it)
+# What a point this season is worth to a team at these odds, against the average team (research §2b, cost on
+# the owner's goals: under 2% 0.26x, 2-5% 0.34x, 5-10% about 0.5x); never under C_MIN, the engine's floor.
+SELL_WEIGHT = ((0.02, 0.26), (0.05, 0.34), (SELL_ODDS, 0.50))
+# Last-place odds added per chart point sold (research §2b: cost x last-place share / avoid_last's 0.5):
+# under 2% 0.26e-3 x 99%, 2-5% 0.32e-3 x 64%, 5-10% 0.50e-3 x 36%; 31.5 points sold adds about 1.4 points.
+SELL_LAST = ((0.02, 0.26e-3 * 0.99 / 0.5), (0.05, 0.32e-3 * 0.64 / 0.5), (SELL_ODDS, 0.50e-3 * 0.36 / 0.5))
+SELL_N = 3             # offers under the line
+SELL_TARGETS = 8       # keepers tried (spare ones first, then what each adds to my best two)
+SELL_KEEP_MAX = 0.5    # a player of mine "has keeper value" from this many now-points (describe's keeper-chance bar)
+
+
+def _band(table, p: float) -> float:
+    return next((v for b, v in table if p < b), table[-1][1])
+
+
+def sell_weight(p: float) -> float:
+    """The measured weight of my rest-of-season point at playoff odds p (SELL_WEIGHT), floored at C_MIN."""
+    return max(C_MIN, _band(SELL_WEIGHT, p))
+
+
+def sell_odds_text(p: float) -> str:
+    if p <= 0:
+        return "Out of the playoff race"
+    if p < 0.01:
+        return "Under 1% for the playoffs"
+    return f"{round(100 * p)}% for the playoffs"
+
+
+def _pts_text(x: float) -> str:
+    t = f"{x:.0f}" if x >= 1 else f"{x:.1f}"
+    return f"{t} point" + ("" if t == "1" else "s")
+
+
+def sell_words(p: float, give: list[str], get: str, next_pts: float, last_pts: float) -> str:
+    """The line (model._say, two sentences, SAY_MAX): odds, the sale and what it adds next season, and its
+    last-place cost, which is never the part that gives way (shorter deals are tried first)."""
+    import model as MD
+    import suggestions as SG
+    nm = SG.short_names(list(give) + [get])
+    sells = last_pts >= 0.05            # a bench player for a keeper sells no points: said as a trade
+    cost = f"last-place odds up {_pts_text(last_pts)}" if sells else "last-place odds unchanged"
+    verb = "Sell points for a keeper" if sells else "Trade for a keeper"
+    deals = [f"{verb}: {' and '.join(nm(g) for g in give)} for {nm(get)} adds {next_pts:.0f} next season",
+             f"{verb}: {nm(get)} adds {next_pts:.0f} next season",
+             verb]
+    text = ""
+    for d in deals:
+        text = MD._say(sell_odds_text(p), d, cost)
+        if cost in text:
+            return text
+    return text
+
+
+def sell_block(L: League, me: int, chart: dict, context: dict) -> dict | None:
+    """board.trades.sell for a team under SELL_ODDS: a line and at most SELL_N offers from the trade
+    search, giving only my players with rest-of-season value and no keeper value, for a keeper who would
+    enter my best two (a team's spare keepers first, keepers.league_surplus). Fair by the search's
+    realistic test and trade_tools.fair, with my side's points at sell_weight. No picks either way, so no
+    offer names a pick a team needs. None when no such offer exists."""
+    from trade_tools import fair
+    p = L.R[me].get("playoff_prob")
+    if p is None or p >= SELL_ODDS:
+        return None
+    roster, picks = frozenset(L.R[me]["players"]), tuple(sorted(L.R[me]["picks"].items()))
+    mine = [q for q in roster if q in chart and L.P[q]["pos"] in TRADE_POS and (chart[q].get("ros_value") or 0) > 0
+            and L.delta * L.keeper_value(q) < SELL_KEEP_MAX]
+    if not mine:
+        return None
+    spare = {x["id"] for t in KP.league_surplus([{"roster_id": rid, "team": L.R[rid]["name"], "me": rid == me, **e}
+                                                 for rid, e in keeper_table(L).items()]) if not t["me"]
+             for x in t["players"]}
+    base = L.next_value(roster, picks)
+    cands = []
+    for rid in sorted(L.R):
+        if rid == me:
+            continue
+        for q in L.R[rid]["players"]:
+            if q not in chart or L.P[q]["pos"] not in TRADE_POS or not L._kc(q):
+                continue
+            if q not in L.keepers_of(roster | {q}, dict(picks)):
+                continue
+            gain = L.next_value(roster | {q}, picks) - base
+            if gain > 0:
+                cands.append((q not in spare, -gain, q, rid))
+    cands.sort()
+    w = sell_weight(p)
+    old = L.c.get(me, 1.0)
+    L.c[me] = w
+    L.__dict__.pop("_bf", None)       # before-trade values carry the weight
+    found = []
+    try:
+        for _, _, q, rid in cands[:SELL_TARGETS]:
+            for o in search(L, me, rid, chart, must_get=(q,), my_pool=mine, their_pool=[], max_side=2, top=3,
+                            picks=False):
+                ev = o["_ev"]
+                if not fair(o["my_gain"], o["their_gain"]) or ev[me]["next"] <= 0:
+                    continue
+                if q not in L.keepers_of(ev[me]["after"], ev[me]["owned"]):
+                    continue
+                sold = max(0.0, -ev[me]["ros"] / w)          # chart points this season, unweighted
+                # The words in the line's units: my_ros in lineup points as the chart counts them (not at
+                # my weight), next season in keeper points (the line's "adds N next season"), so the
+                # card's "next season +N" is the line's N, never a second number for it in now-points.
+                nxt_pts = round(ev[me]["next"] / L.delta, 1) if L.delta else 0.0
+                d = describe(L, me, rid, dict(o, my_ros=round(ev[me]["ros"] / w, 1), my_keeper=nxt_pts),
+                             chart, context)
+                d["my_keeper"] = o["my_keeper"]                # the data field stays in now-points
+                d["partner"] = {"roster": rid, "name": L.R[rid]["name"]}
+                d["spare"] = q in spare
+                d["next_pts"] = nxt_pts
+                d["last_pts"] = round(100 * _band(SELL_LAST, p) * sold, 1)
+                d["_key"] = (not d["spare"], -o["my_gain"])
+                found.append(d)
+                break
+    finally:
+        L.c[me] = old
+        L.__dict__.pop("_bf", None)
+    if not found:
+        return None
+    found.sort(key=lambda d: d.pop("_key"))
+    found = found[:SELL_N]
+    top = found[0]
+    give = [x["name"] for x in top["give"] if x["kind"] == "player"]
+    get = next(x["name"] for x in top["get"] if x["kind"] == "player")
+    return {"playoff_prob": round(p, 3),
+            "line": sell_words(p, give, get, top["next_pts"], top["last_pts"]),
+            "offers": found}
 
 
 def accept_by(u: dict) -> str | None:

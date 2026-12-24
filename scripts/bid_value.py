@@ -37,6 +37,7 @@ import random
 
 import lineup as LU    # imports nothing itself
 import playoff_weight
+import team_weight
 
 PLAYOFF_WEEKS = (15, 16, 17)
 PLAYOFF_WEIGHT = playoff_weight.by_chance()    # 1.5, x my playoff chance in week_weights (Stage 9: measured 1.9, wired off)
@@ -82,9 +83,45 @@ NO_RUSH = 1.1               # starts later: MEASURED, level 1.0 to 1.25 (the sam
 LADDER_TUNED = True          # on (owner, 23 Dec 2026: "Switch to 75th"): an empty spot bids over the 75th
 
 
+# Round 2 of the derivation protocol (owner, 23 Dec 2026: "It must be derived from data";
+# reports/redo_r2_bars_rungs.md). Values read from this league's claims on realised lineup dollars, each past the
+# sound path; each on only by the owner's word. True turns every entry on, a set of names only those.
+#   LADDER_Q  0.10: "starts now" and empty-spot bids a dollar over the 10th percentile of comparable wins (198 of
+#             217 claims kept for $277 against $2,670; z 6.3, 2026 z 2.3); the market's own mark "pq" carries it.
+#             Rivals reacting (owner, 23 Dec 2026: "Re-test with rivals reacting"; reports/ladder_react.md): rivals
+#             who drift as this league's bids do, who bid their own 90th percentile, or who raise by the usual
+#             winning gap all still pick 0.05 to 0.10 (0.10 gives up at most 9 points of 2,370), because only 43
+#             of the 280 claims had a rival at all. Only rivals ENTERING unopposed claims moves it.
+#   LADDER_Q_HEDGE 0.35: the hedge against that entry, on BY NAME ONLY (never by True): the least-regret rung if
+#             anywhere from none to all of today's unopposed claims drew a rival (205 claims for $864 as bid
+#             today; z 8.0, 2026 z 4.2 against the 75th). The data put entry at under 1 claim in 100.
+#   NO_RUSH   1.0:  the rule's floor (likely + 1) alone; 0.5 to 1.0 bid the same (the same 48 claims for $11 less).
+#   GO_BID_Q  0.80: the quantile whose price won 3 claims in 4 walk-forward (0.75 won 70%).
+# NO_RUSH and GO_BID_Q ON (owner, 23 Dec 2026, option card: "Switch all six on"; reports/redo_r2_bars_rungs.md).
+# LADDER_Q_HEDGE ON (owner, 23 Dec 2026, option card: "35th now, log, revisit"; reports/ladder_react.md): "starts
+# now" bids a dollar over the 35th percentile, a hedge against rivals reacting; LADDER_Q (the derived 10th) stays out.
+DERIVED_R2 = frozenset({"NO_RUSH", "GO_BID_Q", "LADDER_Q_HEDGE"})
+DERIVED_R2_VALUES = {"LADDER_Q": 0.10, "LADDER_Q_HEDGE": 0.35, "NO_RUSH": 1.0, "GO_BID_Q": 0.80}
+BY_NAME_ONLY = ("LADDER_Q_HEDGE",)      # an alternative to another entry: True never turns it on
+
+
+def derived_r2(name: str, today):
+    """Today's value, or the derived one when DERIVED_R2 is True or names it."""
+    named = isinstance(DERIVED_R2, (set, frozenset, tuple, list)) and name in DERIVED_R2
+    on = named or (DERIVED_R2 is True and name not in BY_NAME_ONLY)
+    return DERIVED_R2_VALUES[name] if on else today
+
+
+def ladder_q() -> float:
+    """The 'starts now' quantile: today's, round 2's derived one, or (by name only) the entry hedge, which wins
+    over the derived one when both are named."""
+    return derived_r2("LADDER_Q_HEDGE", derived_r2("LADDER_Q", LADDER_Q))
+
+
 def ladder() -> dict:
-    """The rungs suggest_bid uses: today's, or Stage 10's measured ones when LADDER_TUNED."""
-    return {"q": LADDER_Q, "need_q": NEED_Q_DERIVED if LADDER_TUNED else NEED_Q, "no_rush": NO_RUSH}
+    """The rungs suggest_bid uses: today's, Stage 10's measured ones when LADDER_TUNED, round 2's when DERIVED_R2."""
+    return {"q": ladder_q(), "need_q": NEED_Q_DERIVED if LADDER_TUNED else NEED_Q,
+            "no_rush": derived_r2("NO_RUSH", NO_RUSH)}
 
 
 CLASSES = ("starter now", "starter soon", "future", "bench")   # no "auto-sub": covering a starter in doubt is no waiver need (owner, 11 Dec 2026)
@@ -99,14 +136,18 @@ LABELS = {"starter now": "Starts now", "starter soon": "Starts soon",
 # ---------------------------------------------------------------------------
 def week_weights(current: int, playoff_prob: float | dict | None = None, last: int = LAST_WEEK,
                  playoff_weeks=PLAYOFF_WEEKS) -> dict[int, float]:
-    """Regular weeks count 1; playoff weeks 1.5x times my chance of being in them
-    (no odds: one half, six of twelve teams make it). In the playoffs playoff_prob is
+    """A regular-season week: every week left counts 1 (team_weight "flat"); under "today", playoff weeks 1.5x times
+    my chance of being in them (no odds: one half, six of twelve teams make it). In the playoffs playoff_prob is
     {week: share} from the brackets (stakes.bracket_week_shares: a title or last-place game's goal
     weight, 0 for a bye, a place game or a season over); a week it leaves out counts 0."""
     if isinstance(playoff_prob, dict):
         sh = {int(w): max(0.0, min(1.0, float(v or 0.0))) for w, v in playoff_prob.items()}
         # playoff weeks: the bracket's share x rule 8's 1.5, whatever playoff_weight.TUNED says (Stage 9 is regular weeks)
         return {w: (playoff_weight.TODAY * sh.get(w, 0.0) if w in playoff_weeks else 1.0) for w in range(current, last + 1)}
+    # A regular-season week: every week counts the same (team_weight.MODE "flat"; owner, 23 Dec 2026: "Flat now,
+    # log per-team", reports/redo_r5_team_weight.md); "today" keeps rule 8's old 1.5 x my playoff chance.
+    if team_weight.flat_regular():
+        return {w: 1.0 for w in range(current, last + 1)}
     p = 0.5 if playoff_prob is None else max(0.0, min(1.0, playoff_prob))
     return {w: (PLAYOFF_WEIGHT * p if w in playoff_weeks else 1.0) for w in range(current, last + 1)}
 
@@ -388,7 +429,16 @@ def suggest_bid(value: float, market: dict, faab_left: float, cls: str, need: bo
     if vd < dollars(likely):
         return 1, "below market", f"worth ${vd} · market ${dollars(likely)} · bid $1"
     rungs = ladder()
-    if need:
+    floor = likely
+    pq = market.get("pq") if rungs["q"] != LADDER_Q else None     # the derived quantile's own mark (DERIVED_R2)
+    if pq is not None and (need or cls == "starter now"):
+        # round 2: one quantile for an empty spot and a starter; under the median the rule's floor comes down with it
+        floor = min(likely, pq)
+        target = max(pq, floor) + 1
+        how = "to win: fills an empty spot" if need else f"over {round(rungs['q'] * 100)}% of similar wins"
+        if hot and contested and not need:
+            target, how = max(target, contested + 1), how + " and contested claims"
+    elif need:
         # the market holds two upper marks (p75, p90): the empty-spot rung reads the one its quantile names
         top = max(p90, p75, likely) if rungs["need_q"] > LADDER_Q else max(p75, likely)
         target, how = top + 1, "to win: fills an empty spot"
@@ -398,7 +448,7 @@ def suggest_bid(value: float, market: dict, faab_left: float, cls: str, need: bo
             target = max(target, contested + 1)
     else:
         target, how = math.ceil(likely * rungs["no_rush"] + 0.5), "no rush"
-    target = max(target, math.ceil(likely) + 1) if likely >= 1 else max(target, 1)
+    target = max(target, math.ceil(floor) + 1) if floor >= 1 else max(target, 1)
     sug = int(min(vd, target, faab_left))
     capped = sug < target
     return sug, ("value-capped" if capped else "bid to win"), (
@@ -555,4 +605,5 @@ def market_before(rows: list[dict], season: int, leg: int, pos: str, value: floa
     wtd.sort(key=lambda x: -x[1])
     fr = [(r["frac"], w) for r, w in wtd[:neighbours]]
     return {q: round(wquant(fr, x) * avg_left_now, 1) for q, x in
-            (("likely", 0.5), ("p25", 0.25), ("p75", 0.75), ("p90", 0.9))} | {"n": len(pool)}
+            (("likely", 0.5), ("p25", 0.25), ("p75", 0.75), ("p90", 0.9))
+            + ((("pq", ladder()["q"]),) if ladder()["q"] != LADDER_Q else ())} | {"n": len(pool)}

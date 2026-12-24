@@ -53,6 +53,24 @@ def _move_game(inp, week: int, team: str, gameday: str, weekday: str, gametime: 
             g.update(gameday=gameday, weekday=weekday, gametime=gametime)
 
 
+_SWITCH_OFF = []
+
+
+def setUpModule():
+    """These tests pin today's mechanics with team_weight.MODE "today" (rule 8's old 1.5 weights) and the list bar off
+    (every row that plays for me listed); their ON states (owner, 23 Dec 2026: "Flat now, log per-team"; "List 1.0+, claim from 0.5") are
+    tested in tests/test_team_weight.py and tests/test_add_bar.py."""
+    from unittest import mock as _m
+    for p in (_m.patch("team_weight.MODE", "today"), _m.patch("waivers.LIST_BAR", 0.0)):
+        p.start()
+        _SWITCH_OFF.append(p)
+
+
+def tearDownModule():
+    while _SWITCH_OFF:
+        _SWITCH_OFF.pop().stop()
+
+
 class DailyClaimThisWeek(unittest.TestCase):
     """Daily waivers: the runs that help are those before his game THIS week; a team that has
     already played this week doesn't read as claimable because its next game is later."""
