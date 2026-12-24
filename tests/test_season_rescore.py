@@ -13,23 +13,40 @@ def seasons(zs, start=2021):
     return {start + i: {"z": z, "gain": z * 0.01} for i, z in enumerate(zs)}
 
 
-def entry(zs, old=False, extra=(), primary=True, post_hoc=False, info="seasons"):
-    """A sound-path decision: pooled and targeted pass, the latest season is the last z."""
+def entry(zs, old=False, extra=(), primary=True, post_hoc=False, info="seasons", path="sound"):
+    """A decision on one path (the sound path unless named): pooled and targeted pass, the latest season is the last z."""
     inf = {"seasons": seasons(zs)} if info == "seasons" else info
     conds = [{"name": "pooled z >= -1", "latest": False, "passed": True},
              {"name": "targeted z >= -1", "latest": False, "passed": True},
              {"name": "2026 z >= -1", "latest": True, "passed": zs[-1] >= -1, "info": inf}]
     conds += [{"name": n, "latest": False, "passed": False} for n in extra]
-    return {"primary": primary, "post_hoc": post_hoc, "old_pass": old, "paths": [{"name": "sound", "conds": conds}]}
+    return {"primary": primary, "post_hoc": post_hoc, "old_pass": old, "paths": [{"name": path, "conds": conds}]}
 
 
 class Clause(unittest.TestCase):
     def test_counts_and_block(self):
         self.assertEqual(R.season_clause({"seasons": seasons([1, 1, 1, 1, 1, -1.6])})["state"], "pass")
-        self.assertEqual(R.season_clause({"seasons": seasons([1, 1, 1, -1.5, -1.5, -1.6])})["state"], "fail")   # 3 of 6
+        self.assertEqual(R.season_clause({"seasons": seasons([1, 1, 1, -1.5, -1.5, -1.6])})["state"], "fail")   # 3 of 6, count read
         self.assertEqual(R.season_clause({"seasons": seasons([1, -2.1, 1, 1, 1, 1])})["state"], "fail")
         self.assertEqual(R.season_clause({"seasons": seasons([1, -2.0, 1, 1, 1, 1])})["state"], "pass")          # exactly -2 does not block
         self.assertEqual([R.seasons_needed(n) for n in (6, 5, 4, 3)], [4, 4, 3, 2])
+
+    def test_sound_path_has_no_count(self):
+        """Round 2: on the sound path the clause is 'no season below the cut' only."""
+        three = {"seasons": seasons([1, 1, 1, -1.5, -1.5, -1.6])}
+        self.assertEqual(R.season_clause(three, count=False)["state"], "pass")                                   # 3 of 6, none below -2
+        self.assertEqual(R.season_clause(three, count=True)["state"], "fail")
+        self.assertEqual(R.season_clause({"seasons": seasons([1, -2.1, 1, 1, 1, 1])}, count=False)["state"], "fail")
+        self.assertEqual(R.season_clause({"seasons": seasons([1, -2.0, 1, 1, 1, 1])}, count=False)["state"], "pass")
+        self.assertEqual(R.season_clause(three, block_z=-1.55, count=False)["state"], "fail")                    # the cut is the argument
+        # from a count: 3 of 6 no longer fails, but three past seasons under -1 with no z cannot be cleared
+        self.assertEqual(R.season_clause({"k": 3, "n": 6, "current_z": 2.05}, count=False)["state"], "unknown")
+        self.assertEqual(R.season_clause({"k": 3, "n": 6, "current_z": 2.05}, count=True)["state"], "fail")
+        self.assertEqual(R.season_clause({"k": 6, "n": 6, "current_z": 0.4}, count=False)["state"], "pass")
+        self.assertEqual(R.season_clause({"k": 5, "n": 6, "current_z": -1.1}, count=False)["state"], "pass")
+        self.assertEqual(R.season_clause({"k": 3, "n": 6, "current_z": -2.4}, count=False)["state"], "fail")    # the current season itself
+        self.assertTrue(R.is_sound("sound") and R.is_sound("Sound path"))
+        self.assertFalse(R.is_sound("2-SE") or R.is_sound("small win") or R.is_sound("small win or better") or R.is_sound("registered rule"))
 
     def test_negative_gain_without_z_blocks(self):
         ss = seasons([1, 1, 1, 1, 1, 1])
@@ -48,6 +65,14 @@ class Clause(unittest.TestCase):
         import protocol
         self.assertEqual(R.RULE, protocol.RULE)
         self.assertEqual(R.BLOCK_Z, protocol.SEASON_BLOCK_Z)
+        self.assertEqual(R.TIE_Z, -protocol.TIE_SE)
+        zs = [1, 1, 1, -1.5, -1.5, -1.6]                       # 3 of 6, none below -2: protocol's sound path agrees
+        per = {2021 + i: {"n": 100, "gain": z * 0.01, "se": 0.01, "z": z, "mae_a": 5.0, "mae_b": 5.0 - z * 0.01} for i, z in enumerate(zs)}
+        v = protocol.verdict(per, subset={"n": 50, "gain": 0.0, "se": 0.01, "z": 0.0}, sound="a stated reason")
+        self.assertEqual((v["adopt"], v["path"]), (True, "sound"))
+        self.assertEqual(R.season_clause({"seasons": seasons(zs)}, count=False)["state"], "pass")
+        per[2022] = dict(per[2022], z=-2.1, gain=-0.021, mae_b=5.021)
+        self.assertFalse(protocol.verdict(per, subset={"n": 50, "gain": 0.0, "se": 0.01, "z": 0.0}, sound="a stated reason")["adopt"])
         self.assertEqual([R.seasons_needed(n) for n in range(1, 8)], [protocol.seasons_needed(n) for n in range(1, 8)])
 
 
@@ -78,7 +103,33 @@ class Rescore(unittest.TestCase):
     def test_reverse_flip_and_hold(self):
         self.assertEqual(R.rescore(entry([1, 1, 1, 1, 1, 1], old=True))["status"], "holds")
         self.assertEqual(R.rescore(entry([1, -2.4, 1, 1, 1, 1], old=True))["status"], "reverse_flip")
-        self.assertEqual(R.rescore(entry([1, -1.5, -1.5, -1.5, 1, 1], old=True))["status"], "reverse_flip")     # 3 of 6 on the sound path
+        self.assertEqual(R.rescore(entry([1, -1.5, -1.5, -1.5, 1, 1], old=True))["status"], "holds")            # 3 of 6 on the sound path: no count
+        self.assertEqual(R.rescore(entry([1, -1.5, -1.5, -1.5, 1, 1], old=True, path="2-SE"))["status"], "reverse_flip")       # the count stays there
+        self.assertEqual(R.rescore(entry([1, -1.5, -1.5, -1.5, 1, 1], old=True, path="small win"))["status"], "reverse_flip")
+        self.assertEqual(R.rescore(entry([1, -2.1, -1.5, -1.5, 1, 1], old=True))["status"], "reverse_flip")     # sound path, a season at -2.1
+
+    def test_sound_fail_only_on_the_latest_season_flips_with_three_of_six(self):
+        zs = [1.2, -1.4, -1.5, 0.5, 1.1, -1.6]                                                                 # 3 of 6, none below -2
+        self.assertEqual(R.rescore(entry(zs))["status"], "flip")
+        self.assertEqual(R.rescore(entry(zs, path="2-SE"))["status"], "stays_failed")
+        self.assertEqual(R.rescore(entry([1.2, -2.1, -1.5, 0.5, 1.1, -1.6]))["status"], "stays_failed")
+
+    def test_the_condition_can_name_its_clause(self):
+        """A registered 'z >= -1' check on a path with no name of its own carries count=False (stated inference)."""
+        e = entry([1, -1.5, -1.5, -1.5, 1, 1], old=True, path="registered rule")
+        self.assertEqual(R.rescore(e)["status"], "reverse_flip")                                                # no name, no flag: the count is read
+        e["paths"][0]["conds"][-1].update(count=False, count_from=R.Z_FORM)
+        r = R.rescore(e)
+        self.assertEqual(r["status"], "holds")
+        self.assertEqual(r["paths"][0]["clauses"][0]["mode_from"], R.Z_FORM)
+
+    def test_a_saved_sound_verdict_with_three_of_six(self):
+        """triggered recency at WR, as the registry kept it: sound, 3 of 6, 2026 z +2.05, no z by season."""
+        res = {"WR": {"adopt": True, "path": "sound", "wins_or_ties": 3, "pooled": {"z": -0.35}, "y2026": {"gain": 0.0036, "z": 2.05},
+                      "two_se": ["pooled gain not above 2 SE (z -0.35)", "wins or ties in 3 of 6 seasons (needs 4)"],
+                      "small_win": ["pooled gain not above 2 SE (z -0.35)", "wins or ties in 3 of 6 seasons (needs 4)"], "reasons": []}}
+        (e,) = R.entries_from_result(res)
+        self.assertEqual(R.rescore(dict(e, primary=True))["status"], "reverse_undetermined")                    # never a reverse flip on the count
         self.assertEqual(R.rescore(entry([1, 1, 1, 1, 1, 1], old=True, info=None))["status"], "reverse_undetermined")
 
 
@@ -108,6 +159,58 @@ class Readers(unittest.TestCase):
         (e,) = R.entries_from_result(res, None, "flat_030_rbwr")          # the report's per-season cells missing
         self.assertEqual(R.rescore(dict(e, primary=True))["status"], "undetermined")
         self.assertEqual(R.rescore(dict(e, primary=True, post_hoc=True))["status"], "diagnostic")
+
+
+class Others(unittest.TestCase):
+    """others.py: the old latest-season conditions rebuilt beside the amended verdicts (switch, hurt family)."""
+
+    @staticmethod
+    def per(zs):
+        return {2021 + i: {"n": 100, "gain": z * 0.01, "se": 0.01, "z": z, "pct": z * 0.002, "mae_a": 5.0, "mae_b": 5.0 - z * 0.01}
+                for i, z in enumerate(zs)}
+
+    def test_switch_old_against_amended(self):
+        import others as O
+        r = O.from_full_table(self.per([1.1, 2.4, -2.04, -1.09, 1.0, -0.8]))          # a past season below -2
+        self.assertEqual((r["old"], r["new"]), (True, False))
+        self.assertIn("2023", r["new_reasons"][0])
+        r = O.from_full_table(self.per([1, 1, 1, 1, 1, -1.5]))                        # off only on the current season, before
+        self.assertEqual((r["old"], r["new"]), (False, True))
+        self.assertTrue(O.OLD_CUR_RE.search(r["old_reasons"][0]))
+        r = O.from_full_table(self.per([1, 1, 1, 1, 1, -2.1]))                        # the current season clearly worse: off both ways
+        self.assertEqual((r["old"], r["new"]), (False, False))
+        r = O.from_full_table(self.per([1, 1, 1, 1, 1, 1]))
+        self.assertEqual((r["old"], r["new"]), (True, True))
+
+    def test_switch_from_a_saved_verdict(self):
+        import others as O
+        f = O.from_saved_verdict
+        self.assertIs(f({"switch": True, "reasons": [], "wins_or_ties": 6})["new"], True)
+        self.assertIsNone(f({"switch": True, "reasons": [], "wins_or_ties": 5})["new"])           # a past season under -1, z not saved
+        only_cur = {"switch": False, "reasons": ["worse on 2026 by more than 1 SE (z -1.4)"], "wins_or_ties": 5}
+        self.assertIs(f(only_cur)["new"], True)
+        self.assertIs(f(dict(only_cur, reasons=["worse on 2026 by more than 1 SE (z -2.3)"]))["new"], False)
+        self.assertIs(f(dict(only_cur, wins_or_ties=4))["new"], None)
+        both = {"switch": False, "reasons": ["wins or ties in 3 of 6 seasons (needs 4)", "worse on 2026 by more than 1 SE (z -1.09)"], "wins_or_ties": 3}
+        self.assertIs(f(both)["new"], False)
+        zs = {"switch": True, "reasons": [], "wins_or_ties": 5, "seasons": {str(2021 + i): [0.01, z] for i, z in enumerate([1, -2.1, 1, 1, 1, 1])}}
+        self.assertIs(f(zs)["new"], False)
+
+    def test_returns_old_conditions(self):
+        import others as O
+        import returns_fit as RF
+        def wk(zs, gain=0.1):
+            return {"n": 60, "vs_today": {"brier_gain": gain, "z": 2.0},
+                    "by_season": {2021 + i: {"n": 10, "vs_today": {"z": z}} for i, z in enumerate(zs)}}
+        b = wk([1, 1, 1, 1, -2.57, -0.24])                                             # a past season below the cut
+        self.assertEqual((O.old_week(b, 2026), RF.week_verdict(b)), (True, False))
+        b = wk([1, 1, 1, 1, 1, -1.5])                                                  # the current season at -1.5
+        self.assertEqual((O.old_week(b, 2026), RF.week_verdict(b)), (False, True))
+        self.assertIsNone(O.old_week(dict(b, n=5), 2026))
+        lt = {"n": 60, "z": -0.2, "z_now": -1.5, "z_seasons": {2025: 1.0, 2026: -1.5}}
+        self.assertEqual((O.old_later(lt), RF.later_verdict(lt)), (False, True))
+        lt = {"n": 60, "z": -0.2, "z_now": 0.1, "z_seasons": {2024: -2.2, 2026: 0.1}}
+        self.assertEqual((O.old_later(lt), RF.later_verdict(lt)), (True, False))
 
 
 if __name__ == "__main__":

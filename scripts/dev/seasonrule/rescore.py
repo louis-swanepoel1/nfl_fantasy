@@ -3,12 +3,23 @@
 Registered in reports/registry/season_rule_20261224.jsonl (primary season_equal_block_z2) BEFORE this
 ran: the current season is one season, not a veto. A recorded fail whose EVERY failing condition is a
 latest-season condition is a candidate; each latest-season condition is replaced, on the same rows or
-cell, by the season clause (wins or ties, z >= -1, in ceil(2n/3) of the n seasons and no season at
-z < -2); it flips when every condition then passes. Missing per-season numbers: undetermined, never a
-flip. Diagnostics and post-hoc variants never flip. Nothing is switched; no old registry line is edited.
+cell, by the season clause; it flips when every condition then passes. Missing per-season numbers:
+undetermined, never a flip. Diagnostics and post-hoc variants never flip. Nothing is switched; no old
+registry line is edited.
+
+ROUND 2 (reports/registry/season_rule_r2_20261224.jsonl, primary sound_block_only_one_season_check,
+registered before this re-score): the clause depends on the path the decision was recorded on.
+  2-SE, small win   wins or ties (z >= -1) in ceil(2n/3) of the n seasons AND no season at z < -2.
+  sound             no season at z < -2 only; no season count (owner's sound-and-not-harmful path).
+The path is the recorded one (the verdict's path name). A registered check of the form "2026 z >= -1"
+with no path beside it is read as the sound form, and that inference is written beside the row (Z_FORM).
+The cut and the rule name come from scripts/protocol.py. The season rule's own registry files are not
+past verdicts and are left out. The other verdicts that read the latest season (the own-model switch,
+the hurt-family verdicts) are scored in others.py and reported in the same file.
 
     python3 scripts/dev/seasonrule/rescore.py            # collect from git objects, print the tables
-    python3 scripts/dev/seasonrule/rescore.py --write    # also write reports/season_rule_rescore.json
+    python3 scripts/dev/seasonrule/rescore.py --write [--ret-cache DIR]   # also write reports/season_rule_rescore.{json,md}
+    python3 scripts/dev/seasonrule/rescore.py --write --record            # and append round 2's four results (once)
 
 Reads git objects only (git ls-tree / cat-file / show); no checkout. The pure part (season_clause,
 rescore, the extractors) takes plain dicts: tests/test_season_rescore.py.
@@ -23,10 +34,17 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-RULE = "season-equal-2026-12-24"
-TIE_Z = -1.0
-BLOCK_Z = -2.0
+sys.path.insert(0, str(ROOT / "scripts"))
+import protocol as _P  # noqa: E402  (standard library only: the rule's own constants, one definition)
+
+RULE = _P.RULE                    # "season-equal-2026-12-24"
+ROUND = "r2 (sound path: season check only, no season count)"
+TIE_Z = -_P.TIE_SE                # a season at z >= -1 is won or tied
+BLOCK_Z = _P.SEASON_BLOCK_Z       # -2.0: a season below this is clearly worse
 CURRENT = 2026
+ROUND1_COMMIT = "13d9bbde"        # round 1's saved rows (reports/season_rule_rescore.json), read for the what-changed table
+R2_REGISTRY = ROOT / "reports" / "registry" / "season_rule_r2_20261224.jsonl"
+R2_IDEA, R2_PRIMARY = "season_rule_r2", "sound_block_only_one_season_check"
 LATEST_RE = re.compile(r"worse on (20\d\d)|(20\d\d) worse beyond noise|^no (20\d\d) rows$")
 POST_HOC_RE = re.compile(r"explorator|post[- ]hoc|chosen after (seeing|round)|not a blind test of a new idea", re.I)
 NUM = r"([-+\u2212]?\d+(?:\.\d+)?)"
@@ -35,7 +53,12 @@ NUM = r"([-+\u2212]?\d+(?:\.\d+)?)"
 # ----------------------------------------------------------------------------- the clause (pure)
 
 def seasons_needed(n: int) -> int:
-    return -(-2 * int(n) // 3) if n > 0 else 0
+    return _P.seasons_needed(n)
+
+
+def is_sound(path_name: str) -> bool:
+    """A path recorded as the sound-and-not-harmful path: its season clause has no count (round 2)."""
+    return str(path_name).strip().lower().startswith("sound")
 
 
 def _f(x):
@@ -49,10 +72,18 @@ def _f(x):
     return None
 
 
-def season_clause(info: dict | None, block_z: float = BLOCK_Z) -> dict:
+def season_clause(info: dict | None, block_z: float = BLOCK_Z, count: bool = True) -> dict:
     """The season clause on one set of rows. info is {"seasons": {season: {"z": z, "gain": g}}} (exact)
     or {"k": seasons at z >= -1, "n": seasons scored, "current_z": z} (what an old verdict kept).
-    Returns {"state": "pass" | "fail" | "unknown", "wins", "n", "need", "blocks": [[season, z]], "why"}."""
+    count=True (2-SE and small-win paths): wins or ties in ceil(2n/3) seasons AND no season below block_z.
+    count=False (the sound path, round 2): no season below block_z only; the count is reported, not read.
+    Returns {"state": "pass" | "fail" | "unknown", "wins", "n", "need", "blocks": [[season, z]], "why", "count"}."""
+    out = _season_clause(info, block_z, count)
+    out["count"] = bool(count)
+    return out
+
+
+def _season_clause(info, block_z, count) -> dict:
     if not info:
         return {"state": "unknown", "why": "per-season z not saved"}
     ss = info.get("seasons")
@@ -74,21 +105,27 @@ def season_clause(info: dict | None, block_z: float = BLOCK_Z) -> dict:
                 blocks.append([s, round(z, 3)])
         need = seasons_needed(n)
         out = {"wins": wins, "n": n, "need": need, "blocks": blocks}
+        if blocks and not count:                          # a season clearly worse fails whatever else is missing
+            return dict(out, state="fail", why="clearly worse in " + ", ".join(f"{s} (z {z})" for s, z in blocks))
         if missing:
             return dict(out, state="unknown", why=f"no z for {missing}")
         if blocks:
             return dict(out, state="fail", why="clearly worse in " + ", ".join(f"{s} (z {z})" for s, z in blocks))
-        if wins < need:
+        if count and wins < need:
             return dict(out, state="fail", why=f"wins or ties in {wins} of {n} (needs {need})")
+        if not count:
+            return dict(out, state="pass", why=f"no season below {block_z:g} ({wins} of {n} won or tied; no count on the sound path)")
         return dict(out, state="pass", why=f"{wins} of {n} seasons won or tied, none below {block_z:g}")
     k, n, cz = info.get("k"), info.get("n"), _f(info.get("current_z"))
     if k is None or not n:
         return {"state": "unknown", "why": "per-season z not saved"}
     need = seasons_needed(n)
     out = {"wins": k, "n": n, "need": need, "blocks": []}
-    if k < need:
+    if count and k < need:
         return dict(out, state="fail", why=f"wins or ties in {k} of {n} (needs {need})")
     lost = n - k
+    if not count and cz is not None and cz < block_z:    # the current season itself is clearly worse
+        return dict(out, state="fail", blocks=[[CURRENT, round(cz, 3)]], why=f"{CURRENT} clearly worse (z {cz:.2f})")
     if lost == 0:
         return dict(out, state="pass", why=f"{k} of {n} seasons won or tied (so none below -1)")
     if lost == 1 and cz is not None and cz < TIE_Z:      # the one season lost is the current one, z known
@@ -116,7 +153,9 @@ def rescore(entry: dict, block_z: float = BLOCK_Z) -> dict:
         latest = [c for c in p["conds"] if c.get("latest")]
         latest_fail = [c["name"] for c in latest if c.get("passed") is False]
         latest_unknown = [c["name"] for c in latest if c.get("passed") is None]
-        cl = [dict(season_clause(c.get("info"), block_z), cond=c["name"]) for c in latest]
+        # which clause: the condition says (count key), else the recorded path's name decides
+        cl = [dict(season_clause(c.get("info"), block_z, count=c["count"] if "count" in c else not is_sound(p["name"])),
+                   cond=c["name"], mode_from=c.get("count_from", "the recorded path's name")) for c in latest]
         states = [c["state"] for c in cl]
         state = "fail" if "fail" in states else "unknown" if "unknown" in states else "pass"
         evals.append({"path": p["name"], "other_fail": other_fail, "other_unknown": other_unknown,
@@ -334,10 +373,18 @@ def _old_from_paths(paths) -> bool | None:
     return True if True in res else None if None in res else False
 
 
+# Inference, stated: a registered check of the form "<rows> 2026 z >= -1" (not worse beyond noise) is the sound
+# path's form of the latest-season condition, so it is read as the season check alone; a "not worse on 2026" (gain
+# >= 0) condition belongs to the 2-SE / small-win paths and keeps the count.
+Z_FORM = "inferred: a 'z >= -1' not-harmful check is the sound path's form"
+
+
 def flat_entry(result: dict, report: dict | None, variant: str) -> dict | None:
     """later_weeks_r1_flat's registered rule: both legs pass; a leg passes when protocol.verdict adopts
     and checks 1, 2, 4 hold and check 3 holds at each position (pooled, 2026 and starters z >= -1)."""
-    dec = result.get("decision") or {}
+    dec = result.get("decision")
+    if not isinstance(dec, dict):                          # a result whose "decision" is a sentence, not this rule's dict
+        return None
     legs = dec.get("legs")
     if not isinstance(legs, dict) or not any("check3" in (v or {}) for v in legs.values()):
         return None
@@ -348,6 +395,7 @@ def flat_entry(result: dict, report: dict | None, variant: str) -> dict | None:
         leg_seasons = seasons_of(rv.get("seasons"))
         conds.append({"name": f"{leg}: protocol.verdict adopts ({L.get('path')})", "latest": False, "passed": bool(L.get("verdict_adopt"))})
         conds.append({"name": f"{leg}: protocol's own season condition (all {loss} rows)", "latest": True, "passed": True,
+                      "count": not is_sound(L.get("path") or ""), "count_from": f"the leg's recorded path ({L.get('path')})",
                       "info": {"seasons": leg_seasons} if leg_seasons else {"k": L.get("wins_or_ties"), "n": 6, "current_z": L.get("z_2026")}})
         for c in ("check1", "check2", "check4_te_exactly_zero"):
             if c in L:
@@ -362,7 +410,7 @@ def flat_entry(result: dict, report: dict | None, variant: str) -> dict | None:
                 if key in zz:
                     conds.append({"name": f"{leg}: check 3 {pos} {key} z >= -1", "latest": False, "passed": zz[key] >= -1})
             zc = zz.get(str(CURRENT), zz.get(CURRENT))
-            conds.append({"name": f"{leg}: check 3 {pos} {CURRENT} z >= -1", "latest": True,
+            conds.append({"name": f"{leg}: check 3 {pos} {CURRENT} z >= -1", "latest": True, "count": False, "count_from": Z_FORM,
                           "passed": None if zc is None else zc >= -1, "info": {"seasons": ps} if ps else None})
             detail[f"{leg} {pos}"] = ps
         detail[f"{leg} all rows ({loss})"] = leg_seasons
@@ -382,7 +430,8 @@ def checks_entry(v: dict, parent: dict) -> dict | None:
             src = parent.get(f"{leg}_gain") or parent.get({"points": "mae_gain"}.get(leg, ""))
             ss = seasons_of(src)
             detail[leg] = ss
-            conds.append({"name": k, "latest": True, "passed": v[k], "info": {"seasons": ss} if ss else None})
+            conds.append({"name": k, "latest": True, "passed": v[k], "count": False, "count_from": Z_FORM,
+                          "info": {"seasons": ss} if ss else None})
         else:
             conds.append({"name": k, "latest": False, "passed": v[k]})
     return {"old_pass": v["adopt"], "paths": [{"name": "registered checks", "conds": conds}], "seasons_by_cell": detail, "reader": "checks"}
@@ -492,6 +541,8 @@ def collect() -> dict:
     main = {line.split("\t")[1] for line in git("ls-tree", "-r", "origin/main", "reports/registry").splitlines()}
     files, other = [], []
     for p, blobs in sorted(by_path.items()):
+        if Path(p).name.startswith("season_rule"):         # this rule's own registrations and re-scores: not past verdicts
+            continue
         best = None
         for h, r in blobs.items():
             txt = git("cat-file", "-p", h)
@@ -609,6 +660,7 @@ def counts(rows, key=lambda e: e["new"]["status"]) -> dict:
 # Read by hand (24 Dec 2026) for the rows the re-score surfaces: where the change lives and whether it is on today.
 NOTES = {
     ("later_r1_flat", "flat_030_rbwr"): {
+        "mae_by_season": "see the table under 'The first case by hand' (RB median leg +0.03% / +1.14% / +0.57% / +0.77% / +0.05% / -0.34%)",
         "switch": "`later_weeks.DERIVED_R1_FLAT` (branch claude/later-r1-flat): OFF",
         "pick_right": "mean leg +2.50 points (z 6.3); median leg +2.29 points (z 5.6)",
         "mae": "mean leg, rest-of-season sums 9.424 to 9.336, +0.88% (z 7.0); median leg, weekly 4.7799 to 4.7633, +0.32% (z 6.0)",
@@ -619,11 +671,14 @@ NOTES = {
     ("share_denominator", "part_n4"): {
         "switch": "`own_model.PART_POS = (\"WR\", \"TE\")`: already ON since 16 Dec as a fact fix under the owner's rule",
         "pick_right": "not saved", "mae": "served WR number -0.00% (z -0.2); targeted rows z +0.3",
+        "mae_by_season": "-0.05% / +0.01% / +0.06% / +0.02% / +0.02% / -0.09% of the error (the registry line)",
         "realised": "about 0 (sound path, x0.16)",
         "change": "Nothing: it is already live at WR and TE. The flip only removes the note 'short of the sound path'."},
     ("triggered_recency", "grid pick 2021-25 per position"): {
         "switch": "`blend_model.TRIGGER_RECENT_POS = (\"RB\", \"WR\", \"TE\")`: already ON at all three under the owner's rule (on unless clearly harmful)",
         "pick_right": "not saved", "mae": "TE -0.01% (z -0.3); moved rows z -0.3",
+        "mae_by_season": "-0.03% / -0.03% / +0.08% / -0.02% / -0.00% / -0.05% of the error (`reports/research_triggered_recency.md`; "
+                         "the z by season was not saved, only the count 5 of 6 and 2026 z -1.10)",
         "realised": "about 0 (sound path, x0.16)",
         "change": "Nothing: it is already live. The protocol verdict beside the owner's rule now reads 'sound' at TE."},
     ("PART_N", "PART_N: derived per position, by cell"): {
@@ -712,6 +767,14 @@ def summary(out: dict) -> dict:
             "reverse_flips": names(st("reverse_flip")), "passes_not_recheckable": len(st("reverse_undetermined")),
             "holds": len(st("holds")), "sensitivity": sens,
             "post_hoc_never_adoptable": names([e for e in out["rows"] if e["post_hoc"]]),
+            "round": ROUND, "changed_vs_round1": out.get("changed_vs_round1"),
+            "reverse_flip_reasons": {_name(e): "; ".join(dict.fromkeys(c.get("why", "") for p in e["new"]["paths"] for c in p["clauses"]
+                                                                        if c["state"] == "fail")) for e in st("reverse_flip")},
+            "every_reverse_flip_is_a_season_below_the_cut": all(
+                any(c.get("blocks") for p in e["new"]["paths"] for c in p["clauses"] if c["state"] == "fail")
+                and not any(c["state"] == "fail" and not c.get("blocks") for p in e["new"]["paths"] if is_sound(p["path"]) for c in p["clauses"])
+                for e in st("reverse_flip")),
+            "triggered_recency_wr": next((e["new"]["status"] for e in rows if e["idea"] == "triggered_recency" and e["cell"] == "WR"), None),
             "protocol_disagreements": names([e for e in rows if e["protocol_agrees"] is False])}
 
 
@@ -741,12 +804,15 @@ def markdown(out: dict) -> str:
     st = lambda name: [e for e in prim if e["new"]["status"] == name]
     L = []
     A = L.append
-    A("# Season rule: past verdicts re-scored (24 Dec 2026)\n")
+    A("# Season rule: past verdicts re-scored (24 Dec 2026, round 2)\n")
     A("Owner, 24 Dec 2026: \"2026 should not be the final call every time\"; \"Equal season, veto only if clearly worse\"; "
-      "past verdicts: \"Re-score, then ask me\". This is the re-score. **Nothing is switched on or off and no saved registry "
-      "line is changed.** Rule `" + RULE + "`, registered before this ran in `reports/registry/season_rule_20261224.jsonl` "
-      "(primary `season_equal_block_z2`); script `scripts/dev/seasonrule/rescore.py`; rows `reports/season_rule_rescore.json`; "
-      "new verdicts `reports/registry/season_rule_rescore.jsonl`.\n")
+      "past verdicts: \"Re-score, then ask me\". This is the re-score. **Nothing is switched on or off, no data file is "
+      "rewritten and no saved registry line is changed.** Rule `" + RULE + "`. Round 1 was registered in "
+      "`reports/registry/season_rule_20261224.jsonl` (primary `season_equal_block_z2`; its verdicts are in "
+      "`reports/registry/season_rule_rescore.jsonl`, kept as written). Round 2 was registered before this re-score in "
+      "`reports/registry/season_rule_r2_20261224.jsonl` (primary `sound_block_only_one_season_check`; its results are "
+      "appended there). Scripts `scripts/dev/seasonrule/rescore.py` and `others.py`; rows `reports/season_rule_rescore.json`.\n")
+    A(round2_text(out, S))
     A(f"**Read:** {S['registry_files']} registry files written by `protocol.Registry` (plus {S['other_format_files']} files in "
       f"other formats, listed at the end) on origin/main and the pushed claude branches ({S['refs_read']} refs, each file once), "
       f"holding {S['primaries']} primary variants and {S['decision_cells']} recorded pass/fail decisions "
@@ -756,18 +822,20 @@ def markdown(out: dict) -> str:
       f"**Undetermined** (per-season numbers not saved): {len(S['undetermined'])}; a further {S['fail_reason_not_saved']} fails did "
       f"not save why they failed in the registry line (15 of them settled by hand as not candidates, below). **Reverse flips** (recorded passes the new rule would fail): {len(S['reverse_flips'])}; "
       f"{S['passes_not_recheckable']} more passes kept no per-season numbers and cannot be re-checked from the line.\n")
-    A("The clause every season now meets: a win or tie (z at least -1) in 4 of 6 seasons, and no season, 2026 included, "
-      "clearly worse (z below -2). Season columns below are z by season, 2021 / 2022 / 2023 / 2024 / 2025 / 2026.\n")
+    A("The clause by path: on the 2-SE and small-win paths, a win or tie (z at least -1) in 4 of 6 seasons and no season, "
+      "2026 included, clearly worse (z below -2); on the sound path, no season below -2 and no count. Season columns below "
+      "are z by season, 2021 / 2022 / 2023 / 2024 / 2025 / 2026. \"Read as\" says which clause a condition got and why.\n")
     A("## Flips and candidates\n")
     for e in [x for x in prim if x["new"].get("candidate")]:
         n, note = e["new"], _note(e)
         A(f"### {_name(e)}: {'FLIPS to pass' if n['status'] == 'flip' else n['status'].replace('_', ' ')}\n")
-        A(f"- **Miss size (MAE):** {note.get('mae', _known(e))}.")
+        A(f"- **Miss size (MAE vs actual points), pooled:** {note.get('mae', _known(e))}.")
+        A(f"- **Miss size by season, 2021 to 2026:** {note.get('mae_by_season', 'not saved')}.")
         A(f"- **Pick-right, close pairs:** {note.get('pick_right', 'not saved')}.")
         A(f"- **Old verdict:** failed. The condition that failed: {_failed(e)}.")
         A(f"- **New verdict:** {'passes' if n['new_pass'] else 'not decided' if n['new_pass'] is None else 'fails'}"
           + (f" ({n['path']})" if n["path"] else "") + ". Each latest-season condition read as the season clause:")
-        A("\n| Rows | z by season, 2021 to 2026 | Won or tied | Below -2 | Clause |\n|---|---|---|---|---|")
+        A("\n| Rows | z by season, 2021 to 2026 | Won or tied | Below -2 | Read as | Clause |\n|---|---|---|---|---|---|")
         seen = set()
         cells = _cells(e)
         for p in _cand_paths(e):
@@ -780,7 +848,8 @@ def markdown(out: dict) -> str:
                     or (_zs(next(iter(cells.values()))) if len(cells) == 1 else c.get("why", "not saved") if c["state"] == "unknown" else
                         f"only the count and {CURRENT} were saved ({CURRENT} z {((e.get('numbers') or {}).get('current_z') or 0):+.2f}; the others at -1 or better)")
                 A(f"| {c['cond']} | {zs} | {c.get('wins', '?')} of {c.get('n', '?')} | "
-                  f"{', '.join(str(b[0]) for b in c.get('blocks', [])) or 'none'} | {c['state']} |")
+                  f"{', '.join(str(b[0]) for b in c.get('blocks', [])) or 'none'} | "
+                  f"{'count and block' if c.get('count') else 'block only'} ({c.get('mode_from')}) | {c['state']} |")
         A("")
         A(f"- **Expected realised gain:** {note.get('realised', 'not computed')}.")
         A(f"- **Where it lives:** {note.get('switch', 'not found')}.")
@@ -821,8 +890,10 @@ def markdown(out: dict) -> str:
     nd = out.get("rows_not_primary", sum(1 for x in rows if not x["primary"]))
     A(f"| {nd} other non-primary result lines in the same files | | registered as diagnostics | not re-scored |")
     A("\n## Reverse flips: recorded passes the new rule would fail (diagnostic `reverse_flips`)\n")
-    A("The new rule is stricter in two places: any past season below z -2 blocks, and the sound path now needs 4 of 6 "
-      "seasons won or tied. **Nothing is switched off.**\n")
+    A("The amended rule is stricter than the old one in one place only: any past season below z -2 blocks, on every path. "
+      "The sound path has no season count (round 1 gave it one; that is withdrawn). "
+      f"Every reverse flip below is a season below the cut: **{'yes' if S['every_reverse_flip_is_a_season_below_the_cut'] else 'NO'}**. "
+      "**Nothing is switched off.**\n")
     A("| Name | Branch | Recorded path | What blocks now | z by season, 2021 to 2026 | On today? |\n|---|---|---|---|---|---|")
     for e in st("reverse_flip"):
         why = "; ".join(dict.fromkeys(c.get("why", "") for p in e["new"]["paths"] for c in p["clauses"] if c["state"] == "fail"))
@@ -837,12 +908,14 @@ def markdown(out: dict) -> str:
     A("| Registry file | Branch | Passes not re-checkable |\n|---|---|---|")
     for (f, b), ns in sorted(grp.items()):
         A(f"| {f} | {b} | {len(ns)} |")
-    A("\n## How much rests on the cut (diagnostic `block_z_sensitivity`)\n")
+    A("\n## How much rests on the cut (diagnostic `block_z_sensitivity_r2`)\n")
+    A("The amended re-score at two other cuts. The rule's cut is -2.0, fixed in round 1 and not re-tuned.\n")
     A("| Block cut | Flips | Reverse flips |\n|---|---|---|")
     for b, d in (("-1.5", S["sensitivity"]["-1.5"]), ("-2.0 (the rule)", {"flips": S["flips"], "reverse_flips": S["reverse_flips"]}),
                  ("-2.5", S["sensitivity"]["-2.5"])):
         A(f"| {b} | {len(d['flips'])}: {'; '.join(d['flips']) or 'none'} | {len(d['reverse_flips'])}: {'; '.join(d['reverse_flips']) or 'none'} |")
     A("\nUnder the old rule (the latest season a veto, no block on past seasons) every row above reads as recorded: 0 flips, 0 reverse flips.\n")
+    A(others_text(out))
     A("## Other-format registries (not written by `protocol.Registry`)\n")
     A("Listed, not re-scored by the script. \"Mentions\" = the text has 2026 or 'latest' near a z or 'worse'.\n")
     A("| File | Branch | On main | Mentions a latest-season number | Read |\n|---|---|---|---|---|")
@@ -858,10 +931,13 @@ def markdown(out: dict) -> str:
       f"- `protocol.verdict` (the new rule) was called on every saved verdict that kept its per-season rows; it disagrees "
       f"with this script on {len(S['protocol_disagreements'])} row(s)"
       + (f" ({'; '.join(S['protocol_disagreements'])}: a result the registry refused as not the primary, so not a season matter)" if S["protocol_disagreements"] else "") + ".\n"
-      "- Rules outside `protocol.verdict` that still read the latest season on their own (`own_model.switch_verdict`, "
-      "`returns_fit.week_verdict` / `later_verdict`) were not re-scored here: their saved verdicts are not in `reports/registry/`.\n")
+      "- The own-model switch was re-read from saved tables only; nothing was re-scored against the live design. The "
+      "hurt-family blocks were rebuilt in memory from the raw cache for the per-season numbers the saved table lacks; "
+      "`data/returns_params.json` and `data/own_switch.json` were not written.\n"
+      "- 'No 2026 rows' stays a failure only when the current season is entirely absent from the scored frame (a broken "
+      "frame). No re-scored verdict turned on it.\n")
     A("## Questions for the owner\n")
-    A(QUESTIONS)
+    A(questions_text(out, S))
     return "\n".join(L) + "\n"
 
 
@@ -880,10 +956,22 @@ passes when `protocol.verdict` adopts and (1) pick-right z is -1 or better, (2) 
 | Median leg, all rows | +0.32% (z 6.0) | +1.78 | +4.21 | +3.47 | +3.53 | +1.33 | +0.40 | 6 of 6 | protocol: small win | passes |
 | Mean leg, all rows | +0.88% (z 7.0) | +2.61 | +4.17 | +5.48 | +2.83 | +2.27 | +0.56 | 6 of 6 | protocol: 2-SE | passes |
 
+Miss size by season, side by side (gain as % of the error on that cell's rows; + is better; from
+`position_cells_leg_loss` in `reports/later_weeks_r1_flat.json`; project-manager review, 24 Dec, also re-run through
+`protocol.verdict`: RB median cell adopts on small win, 5 of 6, no season blocked, 2026 z -1.638):
+
+| Leg, rows | Pooled | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|---|
+| Median leg, RB | +0.42% | +0.03% | +1.14% | +0.57% | +0.77% | +0.05% | -0.34% |
+| Median leg, WR | +0.43% | +0.55% | +0.38% | +0.57% | +0.42% | +0.28% | +0.34% |
+| Mean leg, RB | +1.02% | +1.01% | +2.02% | +0.76% | +1.41% | +0.55% | -0.27% |
+| Mean leg, WR | +1.21% | +1.22% | +0.92% | +2.09% | +0.98% | +1.19% | +0.54% |
+
 RB gained in each of 2021-25 on both legs and lost in 2026 (gain -0.34% on the median leg, -0.27% on the mean leg). Its
 worst season z is -1.64, above the -2 block. By hand and by the script the result is the same: check 3 at RB now holds on
 the median leg, both legs pass, **the primary passes**. Pick-right on close pairs: mean leg +2.50 points (z 6.3), median
-leg +2.29 points (z 5.6).
+leg +2.29 points (z 5.6). Round 2 reads check 3 (a "z >= -1" check) as the sound form, the season check alone; RB's median
+cell has 5 of 6 seasons won or tied, so it passes under either reading.
 
 Wiring the registered rule implies, now that both legs pass: one switch, OFF, 0.30 at RB and WR on both bases. The report
 recorded two readings while the median leg failed: by leg (mean basis RB and WR, median basis nothing) and by position
@@ -923,19 +1011,270 @@ OTHER_READ = {
     "player_effect_banded.json": "read by hand: a shadow challenger's registration (never promoted); no verdict to re-score",
 }
 
-QUESTIONS = """1. **RB joins WR in later weeks for 2027?** Registered primary `flat_030_rbwr` now passes: RB+WR together, rest-of-season sums +0.88% (z 7.0), weekly +0.32% (z 6.0), pick-right +2.5 points; RB alone +1.02% on sums (z 5.0), seasons 2021-25 all up, 2026 z -1.0 (sums) and -1.6 (weekly). Off until you say.
-2. **If RB joins: mean basis only (as wired) or both bases (what the registered rule says when both legs pass)?** Median leg: weekly +0.32%, expected realised +0.05%; mean leg: sums +0.88%, expected realised +0.61%.
-3. **Triggered recency at WR stays on?** It is on under your rule (on unless clearly harmful: pooled z -0.35, moved rows z +0.09). Under the new season count the protocol's sound path fails it: 3 of 6 seasons won or tied (needs 4); 2026 z +2.05.
-4. **Nothing to decide, for the record:** the WR recent-targets input (`xtgt_l4`, recorded 'sound', pooled -0.00%, z -1.0) and the RB share split by games (recorded 'sound', pooled z -1.12) would both now fail on a past season (2022 z -2.43; 2025 z -2.10). Both are already off.
-5. **Re-check the 40 recorded passes that kept no per-season numbers?** A past season below z -2 cannot be ruled out from their registry lines (list in "Reverse flips"); a re-run that saves `protocol.verdict`'s seasons would settle each.
-6. **Re-run the one undetermined cell (TE's PART_N, share-denominator window 2 against 4) to save per-season numbers?** It failed only on 2026 (z -1.1; pooled +0.01%, z +0.4; teammate-out rows z +1.0). You dropped TE's R4 values on 23 Dec, so this matters only if TE's priors are reopened.
-7. **Should the rules outside `protocol.verdict` follow?** `own_model.switch_verdict` (own model vs Sleeper) and `returns_fit`'s hurt-family verdicts still treat the latest season as a veto.
-8. **Keep 'no 2026 rows' as a failure?** Kept as registered; no re-scored verdict turned on it.
-"""
+def _key(e) -> str:
+    return " | ".join((Path(e["file"]).name, e["idea"], e["variant"], e["cell"]))
+
+
+def changed_vs_round1(out: dict) -> dict:
+    """Round 1's saved statuses (reports/season_rule_rescore.json at ROUND1_COMMIT) against this run's."""
+    txt = git("show", f"{ROUND1_COMMIT}:reports/season_rule_rescore.json")
+    try:
+        old = {_key(e): e["new"]["status"] for e in json.loads(txt)["rows"]}
+    except (ValueError, KeyError):
+        return {"read": False, "rows": []}
+    new = {_key(e): e["new"]["status"] for e in out["rows"] if e["primary"] or e["post_hoc"]}
+    rows = [{"row": k, "round1": old.get(k), "round2": new.get(k)} for k in sorted(set(old) | set(new)) if old.get(k) != new.get(k)]
+    return {"read": True, "round1_rows": len(old), "round2_rows": len(new), "rows": rows}
+
+
+def _pc(x, d=2) -> str:
+    return "not saved" if x is None else f"{100 * x:+.{d}f}%"
+
+
+def _zrow(zs: dict | None) -> str:
+    if not zs:
+        return "not saved"
+    return " / ".join("none" if zs[k] is None else f"{zs[k]:+.2f}" for k in sorted(zs))
+
+
+def round2_text(out: dict, S: dict) -> str:
+    ch = out.get("changed_vs_round1") or {}
+    sw, rt = out.get("switch") or {}, out.get("returns") or {}
+    L = ["## Round 2: what changed and why\n"]
+    L.append("The chief of staff's review of round 1 found the brief wrong on one point: the owner's sound-and-not-harmful path "
+             "(27 Nov: \"If our data makes sense but doesn't approve our rating, it should still be included\") is meant to be the "
+             "looser path, and round 1 had given it the 4-of-6 season count. Round 2 takes the count off the sound path (pooled z "
+             "at least -1, targeted rows z at least -1, no season below -2), keeps it on the 2-SE and small-win paths, and puts "
+             "the own-model switch and the hurt-family verdicts on the same season check.\n")
+    L.append(f"- **Past verdicts, flips: {len(S['flips'])}, the same {len(S['flips'])} as round 1.** Miss size (MAE vs actual points) and pick-right for each:")
+    for e in [x for x in out["rows"] if x["primary"] and x["new"]["status"] == "flip"]:
+        n = _note(e)
+        L.append(f"  - {_name(e)}: {n.get('mae', 'not saved')}; pick-right on close pairs: {n.get('pick_right', 'not saved')}.")
+    L.append(f"- **Undetermined: {len(S['undetermined'])}**, the same as round 1 ({'; '.join(S['undetermined']) or 'none'}).")
+    L.append(f"- **Reverse flips: {len(S['reverse_flips'])}** (round 1: 3): " + "; ".join(f"{k}: {v}" for k, v in S["reverse_flip_reasons"].items()) + ".")
+    tw = S.get("triggered_recency_wr")
+    L.append("- **Expectation registered in advance:** triggered recency at WR is no longer a reverse flip: "
+             + ("**confirmed**" if tw != "reverse_flip" else "**REFUTED**")
+             + (". It is now 'not re-checkable': its registry line kept only the count (3 of 6 won or tied) and 2026 (z +2.05), "
+                "so whether one of the three past seasons under z -1 is also under -2 cannot be read from it. By season the report "
+                "kept the gain only (-0.00% / -0.06% / -0.10% / +0.09% / -0.05% / +0.08% of the error), not the z. Miss size pooled "
+                "-0.01% (z -0.4); pick-right not saved." if tw == "reverse_undetermined" else f" (status {tw}).")
+             + " Every remaining reverse flip is a season below z -2: "
+             + ("**confirmed**." if S["every_reverse_flip_is_a_season_below_the_cut"] else "**REFUTED**."))
+    if ch.get("read"):
+        L.append(f"- **Row by row against round 1** ({ch['round1_rows']} rows then, {ch['round2_rows']} now): "
+                 + ("; ".join(f"{r['row']}: {r['round1']} -> {r['round2']}" for r in ch["rows"]) or "no row changed")
+                 + ". No other row moved: no other recorded pass or candidate sat on the sound path with fewer than 4 of 6 seasons.")
+    if sw:
+        fl = sw.get("flips") or []
+        L.append(f"- **Own-model switch (diagnostic `switch_verdict_flips`): {len(fl)} saved verdict(s) differ**: "
+                 + ("; ".join(f"{r['pos']} in `{r['source']}` {'on' if r['old'] else 'off'} -> {'on' if r['new'] else 'off'} "
+                              f"({'; '.join(r['new_reasons'] or r['old_reasons'])}; miss size {_pc(r['pooled_pct'])}, z {r['pooled_z']})" for r in fl) or "none")
+                 + f". {len(sw.get('not_recheckable') or [])} older saved verdicts kept no per-season z. `data/own_switch.json` is untouched.")
+    if rt:
+        fl = rt.get("flips") or []
+        L.append(f"- **Hurt-family verdicts (diagnostic `returns_verdict_flips`): {len(fl)} group(s) differ**: "
+                 + ("; ".join(f"{r['name']} ({'this week' if r['group'] != 'later' else 'later weeks'}) "
+                              f"{'served' if r['old'] else 'not served'} -> {'served' if r['new'] else 'not served'}" for r in fl) or "none")
+                 + ". `data/returns_params.json` is untouched.")
+    L.append("- **Sensitivity (diagnostic `block_z_sensitivity_r2`):** at -1.5, "
+             f"{len(S['sensitivity']['-1.5']['flips'])} flips and {len(S['sensitivity']['-1.5']['reverse_flips'])} reverse flips; at -2.5, "
+             f"{len(S['sensitivity']['-2.5']['flips'])} and {len(S['sensitivity']['-2.5']['reverse_flips'])}. Table below.\n")
+    return "\n".join(L)
+
+
+def others_text(out: dict) -> str:
+    sw, rt = out.get("switch"), out.get("returns")
+    if not sw and not rt:
+        return ""
+    L = ["## Other verdicts that read the latest season\n"]
+    L.append("`own_model.switch_verdict` and `returns_fit.week_verdict` / `later_verdict` now read `protocol.season_check` "
+             "(no season below z -2) where they read \"the current season's z at least -1\". Old against amended, on what was "
+             "saved. **Nothing is switched and no data file is rewritten.**\n")
+    if sw:
+        L.append("### The own-model switch (diagnostic `switch_verdict_flips`)\n")
+        L.append("Our own model against the live (matrix) design, per position; gain + = ours better. Old rule: " + sw["old_rule"]
+                 + ". Amended: " + sw["amended_rule"] + ". Pick-right on close pairs: not saved in any of these tables.\n")
+        L.append("| Table | Pos | Miss size, pooled (MAE) | Pooled z | Won or tied | z by season, 2021 to 2026 | Old | Amended | Why |\n|---|---|---|---|---|---|---|---|---|")
+        for r in sw["rows"]:
+            mae = f" ({r['mae'][0]} -> {r['mae'][1]})" if r.get("mae") else ""
+            why = "; ".join(r["new_reasons"] or []) if r["new"] is False else r.get("why", "") if r["new"] is None else ""
+            if r["old"] is False and r["new"] is False:
+                why = "; ".join(r["old_reasons"])
+            L.append(f"| `{r['source'][8:]}` {r['table']} | {r['pos']} | {_pc(r['pooled_pct'])}{mae} | {r['pooled_z']} | {r['wins_or_ties']} of 6 | "
+                     f"{_zrow(r['z_by_season'])} | {'on' if r['old'] else 'off'} | "
+                     f"{'**' if r['differs'] else ''}{'on' if r['new'] else 'not re-checkable' if r['new'] is None else 'off'}{'**' if r['differs'] else ''} | {why} |")
+        L.append("")
+        for r in sw["flips"]:
+            L.append(f"- **{r['pos']} flips {'on' if r['old'] else 'off'} -> {'on' if r['new'] else 'off'}** in `{r['source']}`: "
+                     f"miss size pooled {_pc(r['pooled_pct'])} (z {r['pooled_z']}); by season "
+                     + " / ".join(_pc(r["pct_by_season"][k]) for k in sorted(r["pct_by_season"])) + f"; {r['wins_or_ties']} of 6 won or tied; "
+                     + "; ".join(r["new_reasons"] or r["old_reasons"]) + ". Pick-right: not saved.")
+        of = sw.get("old_false_only_on_current") or []
+        L.append("- Saved verdicts that were off only because of the current season: "
+                 + ("; ".join(f"{r['pos']} in `{r['source']}` {r['table']}" for r in of) or "none in the tables read") + ".")
+        nr = sw.get("not_recheckable") or []
+        if nr:
+            L.append(f"- Not re-checkable ({len(nr)}): " + "; ".join(f"{r['pos']} in `{r['source'][8:]}` {r['table']} ({r['why']})" for r in nr)
+                     + ". These are older research tables; `reports/own_model.json` is the table the switch is judged on.")
+        o = sw["own_switch"]
+        L.append(f"- **`data/own_switch.json` (read only):** every position is on. Owner overrides are recorded for "
+                 f"{', '.join(o['owner_overrides'])}. On the saved table those positions pass the old rule "
+                 f"({', '.join(o['overrides_not_needed_under_the_old_rule']) or 'none'}) and the amended rule "
+                 f"({', '.join(o['overrides_not_needed_under_the_amended_rule']) or 'none'}) alike, so no override stops being needed "
+                 "because of the amendment; they were already not needed on this table (the file's own WR note says as much). "
+                 f"On with neither a passing amended verdict nor an override: {', '.join(o['on_without_a_passing_verdict_or_override']) or 'none'}.\n")
+    if rt:
+        L.append("### The hurt-family verdicts (diagnostic `returns_verdict_flips`)\n")
+        L.append("A player hurt in the game just played. Old rule: " + rt["old_rule"] + ". Amended: " + rt["amended_rule"] + ".\n")
+        if rt.get("week"):
+            L.append(f"**This week's chance** (adopted on calibration, the stated exception; from {rt['week_basis']}"
+                     + (f"; the in-memory rebuild gives the same verdict for every group: {'yes' if rt.get('week_rebuild_agrees') else 'NO'}" if "week_rebuild_agrees" in rt else "")
+                     + "). Brier gain + = the family's chance is closer than today's reading.\n")
+            L.append("| Group | n | Brier gain | z | z by season, 2021 to 2026 | Judged on | Old | Amended |\n|---|---|---|---|---|---|---|---|")
+            for r in rt["week"]:
+                L.append(f"| {r['name']} | {r['n']} | {r['brier_gain']} | {r['z']} | {_zrow(r['z_by_season'])} | {r['judged']} | "
+                         f"{'served' if r['old'] else 'not served'} | {'**' if r['differs'] else ''}{'served' if r['new'] else 'not served'}{'**' if r['differs'] else ''} |")
+            L.append("")
+        else:
+            L.append(f"This week's chance: {rt.get('week_not_rescored')}.\n")
+        if rt.get("later") is not None:
+            L.append(f"**Later weeks** (rest-of-season points, absolute error; {rt['later_basis']}). The saved table kept only the "
+                     "pooled z and 2026's.\n")
+            L.append("| Group | n | Miss size (MAE today -> family) | Pooled | z | z by season, 2021 to 2026 | Old | Amended |\n|---|---|---|---|---|---|---|---|")
+            for r in rt["later"]:
+                L.append(f"| {r['name']} | {r['n']} | {r['mae'][0]} -> {r['mae'][1]} | {r['pct']}% | {r['z']} | {_zrow(r['z_by_season'])} | "
+                         f"{'passes' if r['old'] else 'fails'} | {'**' if r['differs'] else ''}{'passes' if r['new'] else 'fails'}{'**' if r['differs'] else ''}"
+                         f"{'' if r['judged'] == 'own rows' else ' (under 30 rows)'} |")
+            L.append("")
+            if "rebuild_identical" in rt:
+                d = [f"{k} n {a} -> {b}, z {c} -> {e}" for sec in rt["rebuild_matches_saved"].values() for k, (a, b, c, e) in sec.items() if (a, c) != (b, e)]
+                L.append("The rebuild reads today's raw cache, so it is not the saved table to the digit: "
+                         + ("identical." if rt["rebuild_identical"] else f"{len(d)} group numbers moved ({'; '.join(d[:6])}{'; ...' if len(d) > 6 else ''}); "
+                            + ("no verdict moved with them: the rebuilt week verdicts equal the saved blocks' and the groups passing the later-weeks rule are the saved ones."
+                               if rt.get("week_rebuild_agrees") and not rt["served_set_would_change"]["later_passes"] else "A VERDICT MOVED WITH THEM: see the tables.")) + "\n")
+        else:
+            L.append(f"Later weeks: {rt.get('later_not_rescored')}.\n")
+        for r in rt["flips"]:
+            L.append(f"- **{r['name']} ({'this week' if r['group'] != 'later' else 'later weeks'}) flips "
+                     f"{'served' if r['old'] else 'not served'} -> {'served' if r['new'] else 'not served'}:** n {r['n']}, "
+                     + (f"Brier gain {r['brier_gain']} (z {r['z']})" if r["group"] != "later" else f"points {r['pct']}% (z {r['z']})")
+                     + f"; z by season {_zrow(r['z_by_season'])}."
+                     + (f" This week's points on the same rows (MAE today -> family): {r['points_week']['mae_base']} -> {r['points_week']['mae_new']} "
+                        f"({r['points_week']['pct']}%, z {r['points_week']['z']})." if r.get("points_week")
+                        else " Miss size in points for this group: not saved (the points records hold RB, WR and TE rows only)." if r["group"] == "pos" else ""))
+        if not rt["flips"]:
+            L.append("- No group's verdict differs.")
+        sc, sv, am = rt["served_set_would_change"], rt["saved_table"], rt["amended"]
+        L.append(f"- **Would the served set change if refitted?** This week: {'yes' if sc['week'] else 'no'} (injury groups served "
+                 f"{len(sv['week_served'])} -> {len(am['week_served'])}; positions {', '.join(sv['week_pos_served'])} -> "
+                 f"{', '.join(am['week_pos_served'])}). Later weeks: the groups that pass the points rule are "
+                 f"{', '.join(am['later_passes'] or []) if am['later_passes'] is not None else 'not re-scored'} "
+                 f"(saved: {', '.join(sv['later_passes'] or [])}); the served set stays `returns.HURT_SERVED` = {sc['HURT_SERVED']} "
+                 "unless `hurt-served --later-by-rule` is run. **Nothing was refitted or written.**\n")
+    return "\n".join(L)
+
+
+def questions_text(out: dict, S: dict) -> str:
+    sw, rt = out.get("switch") or {}, out.get("returns") or {}
+    Q = ["**RB joins WR in later weeks for 2027? (yes / no)** Registered primary `flat_030_rbwr` now passes: RB+WR together, "
+         "miss size on rest-of-season sums +0.88% (z 7.0), weekly +0.32% (z 6.0), pick-right +2.5 points (z 6.3); RB alone "
+         "+1.02% on sums (z 5.0), seasons 2021-25 all up, 2026 z -1.0 (sums) and -1.6 (weekly). Off until you say.",
+         "**If RB joins: both bases, as the registered rule says when both legs pass? (yes / no; no = mean basis only, as "
+         "wired)** Median leg: weekly +0.32%, expected realised +0.05%; mean leg: sums +0.88%, expected realised +0.61%."]
+    for r in sw.get("flips") or []:
+        Q.append(f"**{r['pos']} stays on our own model? (yes / no)** On the saved table the amended switch verdict is "
+                 f"{'on' if r['new'] else 'off'} where the old one was {'on' if r['old'] else 'off'}: "
+                 + "; ".join(r["new_reasons"] or r["old_reasons"]) + f". Miss size against the live design pooled {_pc(r['pooled_pct'])} "
+                 f"(z {r['pooled_z']}), {r['wins_or_ties']} of 6 won or tied; pick-right not saved. It is on today with no override "
+                 "recorded; your standing rule (30 Nov: everything on our own model) would keep it on, written down as an "
+                 "override like RB's. 2023's z is 0.04 past the cut.")
+    for r in rt.get("flips") or []:
+        if r["group"] == "pos":
+            Q.append(f"**Refit the hurt-family table so a {r['name']} hurt in his last game stops reading the family's chance this week? "
+                     f"(yes / no; no = keep {r['name']} served)** Amended verdict: not served, because one past season is clearly worse "
+                     f"(z by season {_zrow(r['z_by_season'])}); pooled the family is closer (Brier gain {r['brier_gain']}, z {r['z']}, "
+                     f"n {r['n']}). If refitted, such a {r['name']} reads today's chance (0 for a left-over Out) and a starting "
+                     f"{r['name']} is no longer priced at the family's chance. Not refitted here.")
+        else:
+            Q.append(f"**Refit the hurt-family table for {r['name']} ({'this week' if r['group'] == 'body' else 'later weeks'})? (yes / no)** "
+                     f"{'served' if r['old'] else 'not served'} -> {'served' if r['new'] else 'not served'}; z by season {_zrow(r['z_by_season'])}.")
+    Q += ["**Re-run triggered recency at WR to save its z by season? (yes / no)** It stays on under your rule (on unless clearly "
+          "harmful: pooled z -0.35, moved rows z +0.09) either way. The sound path no longer fails it on the count; whether a "
+          "past season is below z -2 cannot be read from what was saved (3 of 6 won or tied, 2026 z +2.05).",
+          f"**Re-check the {S['passes_not_recheckable']} recorded passes that kept no per-season numbers? (yes / no)** A past season "
+          "below z -2 cannot be ruled out from their registry lines (list in \"Reverse flips\"); a re-run that saves "
+          "`protocol.verdict`'s seasons would settle each.",
+          "**Re-run the one undetermined cell (TE's PART_N, share-denominator window 2 against 4)? (yes / no)** It failed only on "
+          "2026 (z -1.1; pooled +0.01%, z +0.4; teammate-out rows z +1.0). You dropped TE's R4 values on 23 Dec, so this "
+          "matters only if TE's priors are reopened.",
+          "**Nothing to decide, for the record:** " + ("; ".join(f"{k} ({v})" for k, v in S["reverse_flip_reasons"].items()) or "no reverse flips")
+          + ". Both were recorded 'sound', both are already off, and both now fail on a past season. Share denominator (`part_n4`) "
+          "and triggered recency at TE flip to 'sound' and are already on. 'No 2026 rows' fails only when the current season is "
+          "entirely absent from the scored frame."]
+    return "\n".join(f"{i}. {q}" for i, q in enumerate(Q, 1)) + "\n"
+
+
+def record_round2(out: dict) -> None:
+    """Append round 2's four results with protocol.Registry.record (once; a variant with a result is left alone)."""
+    reg = _P.Registry(R2_REGISTRY)
+    S, sw, rt = out["summary"], out["switch"], out["returns"]
+    prim = [e for e in out["rows"] if e["primary"]]
+
+    def cell(e):
+        n = e["new"]
+        return {"name": _name(e), "branch": e["branch"], "source_file": e["file"], "status": n["status"], "path": n["path"],
+                "per_season_z": {k: {str(s): d.get("z") for s, d in v.items()} for k, v in _cells(e).items()} or None,
+                "numbers": {k: (e.get("numbers") or {}).get(k) for k in ("pooled_z", "current_z", "targeted_z", "k", "n")},
+                "clauses": [{"cond": c["cond"], "state": c["state"], "why": c.get("why"), "read_as": "count and block" if c.get("count") else "block only",
+                             "read_from": c.get("mode_from")} for p in _cand_paths(e) for c in p["clauses"]],
+                "miss_size": _note(e).get("mae", "not saved"), "miss_size_by_season": _note(e).get("mae_by_season", "not saved"),
+                "pick_right_close_pairs": _note(e).get("pick_right", "not saved"), "where": _note(e).get("switch")}
+
+    results = {
+        R2_PRIMARY: {
+            "rule": RULE, "round": ROUND, "block_z": BLOCK_Z, "nothing_switched": True,
+            "read": {k: S[k] for k in ("refs_read", "registry_files", "primaries", "decision_cells", "recorded_fail", "recorded_pass")},
+            "candidates": S["candidates"],
+            "flips": [cell(e) for e in prim if e["new"]["status"] == "flip"],
+            "undetermined": [cell(e) for e in prim if e["new"]["status"] == "undetermined"],
+            "stays_failed": S["stays_failed"],
+            "reverse_flips": [cell(e) for e in prim if e["new"]["status"] == "reverse_flip"],
+            "passes_not_recheckable": S["passes_not_recheckable"],
+            "expectation": {"triggered_recency_WR_no_longer_a_reverse_flip": S["triggered_recency_wr"] != "reverse_flip",
+                            "triggered_recency_WR_status": S["triggered_recency_wr"],
+                            "every_reverse_flip_is_a_season_below_z_-2": S["every_reverse_flip_is_a_season_below_the_cut"]},
+            "changed_vs_round1": S["changed_vs_round1"],
+            "report": "reports/season_rule_rescore.md", "rows": "reports/season_rule_rescore.json"},
+        "block_z_sensitivity_r2": {
+            str(b): {"flips": d["flips"], "reverse_flips": d["reverse_flips"], "n_flips": len(d["flips"]), "n_reverse_flips": len(d["reverse_flips"])}
+            for b, d in (("-1.5", S["sensitivity"]["-1.5"]), ("-2.0", {"flips": S["flips"], "reverse_flips": S["reverse_flips"]}),
+                         ("-2.5", S["sensitivity"]["-2.5"]))},
+        "switch_verdict_flips": {
+            "old_rule": sw["old_rule"], "amended_rule": sw["amended_rule"], "tables_read": sw["tables_read"],
+            "flips": sw["flips"], "old_false_only_on_current": [f"{r['pos']} {r['source']} {r['table']}" for r in sw["old_false_only_on_current"]],
+            "not_recheckable": [{k: r[k] for k in ("source", "table", "pos", "old", "why")} for r in sw["not_recheckable"]],
+            "rows": [{k: r.get(k) for k in ("source", "table", "pos", "old", "new", "differs", "pooled_pct", "pooled_z", "wins_or_ties", "z_by_season")}
+                     for r in sw["rows"]],
+            "own_switch": sw["own_switch"], "data_own_switch_json_edited": False},
+        "returns_verdict_flips": {
+            "old_rule": rt["old_rule"], "amended_rule": rt["amended_rule"], "week_basis": rt.get("week_basis"), "later_basis": rt.get("later_basis"),
+            "later_not_rescored": rt.get("later_not_rescored"), "flips": rt["flips"],
+            "week": rt.get("week") and [{k: r.get(k) for k in ("group", "name", "n", "brier_gain", "z", "z_by_season", "judged", "old", "new", "differs")} for r in rt["week"]],
+            "later": rt.get("later"), "week_rebuild_agrees": rt.get("week_rebuild_agrees"), "rebuild_identical_to_saved": rt.get("rebuild_identical"),
+            "saved_table": rt["saved_table"], "amended": rt["amended"], "served_set_would_change": rt["served_set_would_change"],
+            "data_returns_params_json_rewritten": False}}
+    for variant, res in results.items():
+        if (reg.entry(R2_IDEA, variant) or {}).get("result") is not None:
+            print(f"{variant}: a result is already recorded; not appended again")
+            continue
+        reg.record(R2_IDEA, variant, res)
+        print(f"{variant}: recorded")
 
 
 def main(argv):
     out = run()
+    out["changed_vs_round1"] = changed_vs_round1(out)
     rows = out["rows"]
     prim = {(e["file"], e["idea"], e["variant"]) for e in rows if e["primary"]}
     print(f"refs {out['refs']}  registry files {out['files']}  other-format files {len(out['other'])}  "
@@ -954,6 +1293,9 @@ def main(argv):
                 print("    ", p["path"], "| other fail:", p["other_fail"][:3], "| unknown:", p["other_unknown"][:2],
                       "| latest fail:", p["latest_fail"], "| clause:", [(c["state"], c.get("why")) for c in p["clauses"]][:6])
     if "--write" in argv:
+        import others
+        out["switch"] = others.switch_flips()
+        out["returns"] = others.returns_flips(argv[argv.index("--ret-cache") + 1] if "--ret-cache" in argv else None)
         out["summary"] = summary(out)
         out["rows_not_primary"] = sum(1 for e in out["rows"] if not e["primary"])
         md, lines_out = markdown(out), None
@@ -961,8 +1303,10 @@ def main(argv):
         (ROOT / "reports" / "season_rule_rescore.json").write_text(json.dumps(slim, indent=None, sort_keys=True, default=str) + "\n")
         (ROOT / "reports" / "season_rule_rescore.md").write_text(md)
         reg = ROOT / "reports" / "registry" / "season_rule_rescore.jsonl"
+        if "--record" in argv:
+            record_round2(out)
         if reg.exists():
-            print(f"{reg.name} exists: not appended again")
+            print(f"{reg.name} exists (round 1's verdicts): not rewritten")
         else:
             import datetime
             at = datetime.datetime.now(datetime.timezone.utc).isoformat()
