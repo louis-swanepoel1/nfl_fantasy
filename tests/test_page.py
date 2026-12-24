@@ -588,13 +588,21 @@ class Page(unittest.TestCase):
             "text": {"#league #path": ["Aim for 3 of the 6", "80%", "head-to-head win and a win over the league median"],
                      "#keepers": ["Keepers for 2027", "Every team's keepers", "Smith-Njigba rd 6", "two 9ths",
                                   "Teams with keepers to spare", "Chuba Hubbard rd 8 +6 · your 12th: you +2.1, them +4.6",
-                                  "50% worth it", "option pts"]},
-            "notext": {"#league": ["must-win", "Keepers", "keeper"], "#keepers": ["Gamble on"]},
+                                  "50% worth it", "option pts"],
+                     "#about": ["After the season a trade is valued on next-season terms only."]},
+            "notext": {"#league": ["must-win", "Keepers", "keeper", "if you win or lose it"],
+                       "#keepers": ["Gamble on", "After the season a trade is valued on next-season terms only."]},
             "count": {"#week #matchup": 1, "#week .range": ranged, "#week .winbar": 1, "#week .chip": 7, "#league tr.me": 2,
                       "#keepers #keep-all table.keep tr.me": 2, "#keepers table.kteams tr.kt": 12, "#keepers #keep-cands details.row": 6,
                       "#keepers #keep-hero": 1,
                       "#league table.path tr": 8,
                       "#week #compare details.row .lrange": ranged}})
+        # Round 3 (24 Dec 2026): the keepers' method sentence (surplus_basis) drawn back in the view fails the smoke test.
+        out = self.run_smoke(b, "keepers basis in view", page=lambda h: h.replace(
+            'fold("Teams with keepers to spare", `${sellers.length}`, surplus,',
+            'fold("Teams with keepers to spare", `${sellers.length}`, `${surplus}<p class="meta">${esc(K.surplus_basis || "")}</p>`,'))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("a method sentence is here", out.stderr + out.stdout)
         # QBs are ranked by the matrix now; only K and DEF are kept as set in Sleeper.
         html = (ROOT / "index.html").read_text()
         self.assertNotIn("QB/K/DEF kept", html)
@@ -1087,7 +1095,15 @@ class Page(unittest.TestCase):
             "count": {"#pick-hunt #ph-body details.row": len(six["teams"]), "#pick-hunt #ph-body .ph-mark": len(six["teams"]),
                       "#pick-hunt #ph-round option": 14},
             "text": {"#pick-hunt": ["2027 6th · a keeper needs it", "My RB1 as a 6th-round keeper", "Cheapest:",
-                                    "Skattle Ranch", "holds 2", "Spare", "Needs it for C RB", "FAAB", "You give", "You get", "2027 round 6"]}})
+                                    "Skattle Ranch", "holds 2", "Spare", "Needs it for C RB", "FAAB", "You give", "You get", "2027 round 6"],
+                     "#about": ["A pick swap must give them about chart value"]},
+            "notext": {"#trades": ["A pick swap must give them about chart value", "Why only these offers", "FAAB is worth about nothing"]}})
+        # Round 3 (24 Dec 2026): the method sentences are behind How this works; drawn back in the view, the smoke test fails.
+        self.assertIn("A pick swap must give them about chart value", " ".join(b["trades"]["pick_hunt"]["notes"]))
+        out = self.run_smoke(b, "pick hunt notes in view", page=lambda h: h.replace(
+            '<div id="ph-body">${pickHuntBody(H)}</div>', '<div id="ph-body">${pickHuntBody(H)}</div>${(H.notes || []).map(n => `<p class="meta">${esc(n)}</p>`).join("")}'))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("a method sentence is here", out.stderr + out.stdout)
 
     def test_sell_line_board(self):
         """Sell when out (owner, 23 Dec 2026: "Yes, under 10%"; trades.sell_block): a team under 10% for the
@@ -2114,7 +2130,7 @@ class Page(unittest.TestCase):
             p["kickoff_utc"] = iso(now + timedelta(hours=30))
             p.pop("game_state", None)
         b["clock"] = {**b["clock"], "built": iso(now), "kickoffs": {t: iso(now + timedelta(hours=30)) for t in b["clock"]["kickoffs"]}}
-        note = "New play caller (Shane Day, 1 game): roles can shift. Our number still counts the earlier games."
+        note = "New play caller (Shane Day, 1 game): roles can shift."
         hist = "After 26 changes since 2020, scoring and target shares didn't move on average."
         row = lambda team, mine, fa: {  # noqa: E731
             "team": team, "role": "play caller", "old": "Mike McDaniel", "new": "Shane Day", "games": 1, "first_week": 14,
@@ -2140,12 +2156,28 @@ class Page(unittest.TestCase):
                "exact": {"#week #caller-changes > .cc-rows > .cc-item": 1, "#week #caller-changes .cc-rest > .cc-item": 1},
                "text": {"#week #caller-changes": ["AAA: new play caller, Mike McDaniel → Shane Day", "1 game under him",
                                                   "Quentin Johnston", "12%", "32%", "Tre Harris (16% of targets before) missed Week 14",
-                                                  "Your players:", "After 26 changes since 2020", "Play-caller list as of",
+                                                  "Your players:", "Play-caller list as of",
                                                   "our numbers don't change", "1 other team",
                                                   "head coach Brian Daboll → Mike Kafka"],
-                        "#week #compare": ["New play caller", "roles can shift"], "#spikes": ["New play caller", "roles can shift"]},
-               "notext": {"#week #caller-changes": ["Sleeper"]}}
+                        "#week #compare": ["New play caller", "roles can shift"], "#spikes": ["New play caller", "roles can shift"],
+                        "#about": ["New play caller research: After 26 changes since 2020"]},
+               "notext": {"#week #caller-changes": ["Sleeper"], "#week": ["After 26 changes since 2020", "Our number still counts"],
+                          "#spikes": ["After 26 changes since 2020", "Our number still counts"]}}
         self.render(b, "caller alert", exp)
+        # Round 3 breaks (24 Dec 2026): the research line back in the card, or the old second sentence on the note, fails.
+        out = self.run_smoke(b, "caller history in view", exp, page=lambda h: h.replace(
+            '<div class="cc-body">${tbl}${out}${who}${fa}', '<div class="cc-body">${tbl}${out}${who}${fa}<div class="meta">${esc(c.history || "")}</div>'))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("a method sentence is here", out.stderr + out.stdout)
+        two = json.loads(json.dumps(b))
+        old_note = note + " Our number still counts the earlier games."
+        for p in two["players"]:
+            if p.get("caller_note"):
+                p["caller_note"] = old_note
+        two["waivers"]["spikes"][0]["caller_note"] = old_note
+        out = self.run_smoke(two, "caller note two sentences", exp)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("keeps its second sentence", out.stderr + out.stdout)
         # Kicked off: the team's alert and its rows' notes go (the lineup rows drop to "played").
         kicked = json.loads(json.dumps(b))
         for p in kicked["players"]:
@@ -2256,7 +2288,8 @@ class Page(unittest.TestCase):
                "EEE": {"starter": "Eli Allen", "prev_starter": "Kyle Allen", "source": "depth chart", "starts_last6": 4,
                        "skipped": [], "listed": [{"name": "Kyle Allen", "status": "Out"}], "quality_delta": 0.15}}
         P = {p["id"]: p for p in b["players"]}
-        # Signal Kilo (QB) on AAA: an owned QB takes no receiver's sign, so his line is his name alone (review, 24 Dec 2026).
+        # Signal Kilo (QB) on AAA: an owned QB takes no receiver's sign, so without his own chip he has no line (round 3,
+        # 24 Dec 2026: a name without Better/Worse is noise).
         roster = [{"id": i, "name": P[i]["name"], "pos": P[i]["pos"], "team": t} for i, t in (("1", "AAA"), ("2", "AAA"), ("11", "AAA"), ("7", "CCC"))]
         roster.append({"id": "AAA", "name": "AAA Defense", "pos": "DEF", "team": "FFF"})
         P["1"]["adjustments"] = [{"label": "QB change", "pct": 2, "tone": "meh", "detail": "new QB"}]
@@ -2275,16 +2308,19 @@ class Page(unittest.TestCase):
                                  kickoffs={t: ko for t in qbc}, now_iso=b["generated_at"]), [])
         b["qb_changes"] = []
         self.render(b, "no qb changes", {"notext": {"#week": ["QB changes", "Your defence:"]}})
-        b["qb_changes"] = rows + old
+        # A change whose owned players all lack a sign (no chip, no effect word): its head alone, no effect line.
+        head_only = {"team": "GGG", "old": "Gil Oldham", "new": "Gus Newman", "kind": "first start", "change": True, "effect": None,
+                     "played": False, "kickoff_utc": ko, "mine": [{"player_id": "7", "name": P["7"]["name"], "pos": P["7"]["pos"]}]}
+        b["qb_changes"] = rows + old + [head_only]
         self.render(b, "qb changes", {
-            "count": {"#week #qb-changes .item": 4, "#week #qb-changes .qc-eff": 4, "#week #qb-changes .qc-eff .chip.warn": 1,
+            "count": {"#week #qb-changes .item": 5, "#week #qb-changes .qc-eff": 3, "#week #qb-changes .qc-eff .chip.warn": 1,
                       "#week #qb-changes .qc-eff .chip.bad": 2, "#week #qb-changes .qc-eff .chip.good": 0},
-            "text": {"#week #qb-changes": ["AAA: Backup for Star", "Better for Alpha (WR)", "Worse for Bravo (WR)", "Kilo (QB)",
+            "text": {"#week #qb-changes": ["AAA: Backup for Star", "Better for Alpha (WR)", "Worse for Bravo (WR)",
                                            "EEE: Eli Allen for Kyle Allen", "Worse for your DEF (FFF)",
-                                           "CCC: expect Qb", "LAC: expect Uiagalelei", "4 teams"]},
+                                           "CCC: expect Qb", "LAC: expect Uiagalelei", "GGG: Newman for Oldham", "5 teams"]},
             "notext": {"#week #qb-changes": ["→", "Out", "starts in last", "depth chart", "Sleeper lists", "Your players",
                                              "Your defence", "faces", "Golf", "Mac Jones", "SF", "BBB", "DDD", "On waivers",
-                                             "for Kilo"]}})
+                                             "for Kilo", "Kilo", P["7"]["name"].split()[-1]]}})
         self.qb_changes_board = b
 
     def test_qb_changes_deliberate_breaks(self):
@@ -2300,6 +2336,12 @@ class Page(unittest.TestCase):
             '${qbEffLines(c)}</div>`).join("")}', '${qbEffLines(c)}<div class="meta">Your players: ${(c.mine || []).map(m => esc(m.name)).join(", ")}</div></div>`).join("")}'))
         self.assertNotEqual(yours.returncode, 0)
         self.assertIn("Your players", yours.stderr + yours.stdout)
+        # A bare name (the round 2 line for a player with no sign) fails: every effect line has its Better/Worse.
+        bare = self.run_smoke(b, "qb bare name", page=lambda h: h.replace(
+            'return w ? `<div class="qc-eff"><span class="chip ${cls}">${w} for ${esc(label)}</span></div>` : "";',
+            'return `<div class="qc-eff">${w ? `<span class="chip ${cls}">${w} for ${esc(label)}</span>` : esc(label)}</div>`;'))
+        self.assertNotEqual(bare.returncode, 0)
+        self.assertIn("a QB effect line reads", bare.stderr + bare.stdout)
         chip = self.run_smoke(b, "qb chip ignored", page=lambda h: h.replace("if (a) return Number(a.pct) > 0", "if (false) return Number(a.pct) > 0"))
         self.assertNotEqual(chip.returncode, 0)
         self.assertIn("his QB change chip", chip.stderr + chip.stdout)

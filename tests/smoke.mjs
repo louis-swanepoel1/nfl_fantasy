@@ -862,6 +862,16 @@ try {
         for (const li of await page.$$eval("#fa-check li", e => e.map(x => x.textContent.replace(/\s+/g, " ").trim())))
           if (li.length > 140 || /\d+(?:\.\d)? ?(?:pts|points)/i.test(li)) fail.push(`${scheme}/about: free-agent check row too long or carries a number: "${li}"`);
       }
+      // Method sentences live behind How this works (round 3, 24 Dec 2026: KISS): the pick hunt's notes (FAAB worth, pick
+      // swap, the off-season keeper basis), the keepers' surplus_basis and the play-caller research line are in no view
+      // and exactly once in How this works on every board that carries them; the play-caller note is one sentence.
+      const MOVED = [...new Set([...(((board.trades || {}).pick_hunt || {}).notes || []), (board.keepers || {}).surplus_basis,
+        ...(board.caller_changes || []).map(c => c && c.history)].filter(x => typeof x === "string" && x.trim().length > 20).map(x => x.replace(/\s+/g, " ").trim()))];
+      for (const m of MOVED) {
+        const n = txt.split(m).length - 1;
+        if (view === "about" ? n !== 1 : n) fail.push(`${scheme}/${view}: a method sentence is here ${n} times, ${view === "about" ? "not once" : "not only in How this works"} ("${m.slice(0, 50)}")`);
+      }
+      if (/Our number still counts the earlier games/.test(txt)) fail.push(`${scheme}/${view}: the play-caller note keeps its second sentence`);
       if (view !== "about" && SLEEPER.test(txt)) fail.push(`${scheme}/${view}: shows Sleeper's numbers ("${txt.match(SLEEPER)[0]}")`);
       if (WEIGHTS.test(txt)) fail.push(`${scheme}/${view}: shows our weighting ("${txt.match(WEIGHTS)[0]}")`);
       if (await page.$(`#${view} tr.whyrow, #${view} table.mini th + th + th`) && /<th>Factor<\/th>/.test(await page.$eval(`#${view}`, e => e.innerHTML)))
@@ -1421,8 +1431,10 @@ try {
         // QB changes (owner, 1 Dec 2026: "showing a change from and to the same player? Fix it"; 24 Dec 2026: "remove
         // all the explanations. Just list what the projected affect is ... based on players owned"): a row's first line
         // is a change ("TEAM: New for Old", two different men) or a check ("TEAM: expect New"); then, on a change, one
-        // "Better for / Worse for" line per owned player in mine[] and one for my DEF facing the team, each name in
-        // exactly one line, coloured like his own "QB change" chip when he has one; a check has none. No reasons.
+        // "Better for / Worse for" line per owned player in mine[] and one for my DEF facing the team, coloured like his
+        // own "QB change" chip when he has one; a check has none. No reasons. Round 3 (24 Dec 2026): every effect line
+        // has its sign; a player with no sign (no chip, no row word, or an owned QB without his own chip) is in no line,
+        // so a change row may be its head alone.
         const qbRows = await page.$$eval("#qb-changes .item", els => els.map(e => ({
           head: (e.querySelector(".qc-head") || e).textContent.replace(/\s+/g, " ").trim(),
           eff: [...e.querySelectorAll(".qc-eff")].map(x => { const c = x.querySelector(".chip");
@@ -1439,21 +1451,30 @@ try {
           if (!m && !k) { fail.push(`${scheme}/week: a QB-changes line is neither "TEAM: New for Old" nor "TEAM: expect New": "${r.head}"`); continue; }
           const c = shownQc.find(x => x.team === (m || k)[1].trim());
           if (!c) continue;
-          const want = k ? 0 : (c.mine || []).length + ((c.my_def || {}).team || (c.my_def || {}).name ? 1 : 0);
+          const chipOf = id => { const p = (board.players || []).find(x => id != null && String(x.id) === String(id));
+            return ((p && p.adjustments) || []).find(x => x && x.label === "QB change" && typeof x.pct === "number" && ["good", "bad", "meh"].includes(x.tone)); };
+          const signOf = (id, def, pos) => { const a = chipOf(id);
+            if (a) return a.pct > 0 ? "Better" : a.pct < 0 ? "Worse" : "";
+            if (pos === "QB") return "";
+            const up = c.effect === "better" ? !def : c.effect === "worse" ? def : null;
+            return up === null ? "" : up ? "Better" : "Worse"; };
+          const mineN = (c.mine || []).filter(o => o && o.name), dt = (c.my_def || {}).team || (c.my_def || {}).name;
+          const want = k ? 0 : mineN.filter(o => signOf(o.player_id, false, o.pos)).length + (dt && signOf((c.my_def || {}).player_id, true, "DEF") ? 1 : 0);
           if (r.eff.length !== want) fail.push(`${scheme}/week: ${c.team}'s QB row has ${r.eff.length} better/worse lines, not ${want}`);
-          for (const e of r.eff) if (!/^(Better for |Worse for )?\S/.test(e.t) || e.t.length > 140) fail.push(`${scheme}/week: a QB effect line reads "${e.t}"`);
+          for (const e of r.eff) if (!/^(Better for |Worse for )\S/.test(e.t) || e.t.length > 140) fail.push(`${scheme}/week: a QB effect line reads "${e.t}"`);
           if (k) continue;
-          for (const o of c.mine || []) {
-            const n = lastS(o.name), hits = r.eff.filter(e => e.t.includes(n));
-            if (hits.length !== 1) { fail.push(`${scheme}/week: ${o.name} is in ${hits.length} of ${c.team}'s QB effect lines, not 1`); continue; }
-            const p = (board.players || []).find(x => String(x.id) === String(o.player_id));
-            const a = ((p && p.adjustments) || []).find(x => x && x.label === "QB change" && typeof x.pct === "number" && x.pct !== 0 && x.tone);
+          for (const o of mineN) {
+            const n = lastS(o.name), hits = r.eff.filter(e => e.t.includes(n)), sg = signOf(o.player_id, false, o.pos);
+            if (hits.length !== (sg ? 1 : 0)) { fail.push(`${scheme}/week: ${o.name} is in ${hits.length} of ${c.team}'s QB effect lines, not ${sg ? 1 : 0}`); continue; }
+            if (!sg) continue;
+            if (!hits[0].t.startsWith(`${sg} for`)) fail.push(`${scheme}/week: ${o.name}'s QB effect line "${hits[0].t}" isn't "${sg} for"`);
+            const a = chipOf(o.player_id);
             const tone = a ? { good: "good", bad: "bad", meh: "warn" }[a.tone] : null;
             if (tone && hits[0].tone !== tone) fail.push(`${scheme}/week: ${o.name}'s QB effect line is "${hits[0].tone}", his QB change chip "${tone}"`);
             if (a && !hits[0].t.startsWith(a.pct > 0 ? "Better for" : "Worse for")) fail.push(`${scheme}/week: ${o.name}'s QB effect line "${hits[0].t}" disagrees with his chip (${a.pct}%)`);
           }
-          const dt = (c.my_def || {}).team || (c.my_def || {}).name;
-          if (dt && r.eff.filter(e => e.t.includes(`your DEF (${dt})`)).length !== 1) fail.push(`${scheme}/week: ${c.team}'s QB row lacks one "your DEF (${dt})" line`);
+          const dw = dt && signOf((c.my_def || {}).player_id, true, "DEF") ? 1 : 0;
+          if (dt && r.eff.filter(e => e.t.includes(`your DEF (${dt})`)).length !== dw) fail.push(`${scheme}/week: ${c.team}'s QB row has not ${dw} "your DEF (${dt})" line`);
         }
         // Auto-subs / Late swap (same day: "Concise with maybe some data to back it up, not a article"):
         // each item's words are at most two sentences and 140 characters, and never explain Sleeper.
