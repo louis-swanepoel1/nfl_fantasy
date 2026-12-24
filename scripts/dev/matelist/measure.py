@@ -450,7 +450,16 @@ def section():
     for k, v in D["loso"].items():
         L.append(f"| {nm(k)} | " + " | ".join(p(v["without"][str(s)]["rate"]) for s in SEASONS)
                  + f" | {p(v['min'])} to {p(v['max'])} |")
-    L += ["", "### The constants as written (`scripts/mate_out_rates.py`)", "",
+    a_, w2, r2 = D["all_standins"]["cells"]["REC|all"], D["by_position"]["cells"]["WR|2nd+"], P_["REC|2nd+"]
+    L += ["", "A season cell of a handful of rows has no usable z (a 3-row cell shows a huge one): read the n.", "",
+          "**What the diagnostics say.** The WR/TE edge sits in the surfaced rows and in the first game: every "
+          f"eligible stand-in beats the number only {p(a_['rate'])} of the time (n {a_['n']}), and from the 2nd game "
+          f"on the surfaced rate is {p(r2['rate'])} (n {r2['n']}, z {f(r2['z'])}; WRs alone {p(w2['rate'])} of "
+          f"{w2['n']}), not distinguishable from 50%. The wording rule is registered per group, so it allows "
+          "\"likely\" for WR/TE in both cells; the 2nd-game-on line resting on that is the weak spot, said here for "
+          "whoever words the card. Ranking by own_model's number instead of the served one changes little; no season "
+          "left out moves the WR/TE all-games rate outside 58-60%; RB swings from 48% to 56% with one season out.",
+          "", "### The constants as written (`scripts/mate_out_rates.py`)", "",
           "| Group | 1st game | 2nd game on | All games | \"Likely to beat\" allowed |", "|---|---|---|---|---|"]
 
     def cc(c):
