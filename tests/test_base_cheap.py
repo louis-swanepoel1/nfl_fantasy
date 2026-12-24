@@ -68,8 +68,11 @@ class Off(unittest.TestCase):
 
     def test_off_the_build_keeps_nothing(self):
         src = Path(M.__file__).read_text()
-        self.assertIn("if _LW.DERIVED_BASE_CHEAP and inp.matrix is not None else {})", src)
-        self.assertIn("if LW.DERIVED_BASE_CHEAP else None)", src)
+        self.assertIn("if _LW.base_own_wanted() and inp.matrix is not None else {})", src)
+        self.assertIn("if LW.base_own_wanted() else None)", src)
+        self.assertIs(LW.base_own_wanted(), False)       # off (with DERIVED_R1_FLAT off): nothing is kept or read
+        with mock.patch.object(LW, "DERIVED_BASE_CHEAP", True):
+            self.assertIs(LW.base_own_wanted(), True)
 
 
 class On(unittest.TestCase):
