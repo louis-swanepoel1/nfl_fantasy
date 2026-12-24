@@ -288,9 +288,9 @@ def league_rows(lst: dict | None, schedule, player_weeks, season: int, week: int
 
 
 def note_for(role: str, new: str, n: int) -> str:
-    """The card note: the change, and that our number has not moved."""
+    """The card note: the change, in one sentence (round 3, 24 Dec 2026: the second, method sentence went)."""
     when = "first game this week" if n == 0 else _games(n)
-    return (f"New {role} ({new}, {when}): roles can shift. Our number still counts the earlier games.")
+    return f"New {role} ({new}, {when}): roles can shift."
 
 
 def rows(league: list[dict], my_players: list[dict]) -> list[dict]:
