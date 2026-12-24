@@ -159,6 +159,11 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
   - PR 133 holds the QB cut and later weeks; the season-rule PR follows once 133 merges, because both edit CLAUDE.md, board.yml and index.html.
   - Open question for the owner: the concussed-QB seam (38% next week while the week is on, then 0 this week until the report rules).
 - **Owner** (option card, 24 Dec): QB seam → "Out curve both weeks (Recommended)". Season-rule round 4: QBs read the standard Out curve for next week too; kickers unchanged.
+- **Season-rule round 4 (f54bc20e) passes my review.**
+  - A position the table doesn't serve this week (QB) isn't served the family later either.
+  - Only the QB concussion cell moves: next week goes 38% → 0% and the week after 56% → 24%, until the report rules.
+  - Gate 3,838 OK.
+  - The branch is pushed; its PR opens once PR 133 merges, because they overlap on CLAUDE.md, board.yml and index.html.
 
 ### How we work: project managers (owner, 24 Dec 2026)
 - **Owner:** "Opus task running over an hour? Check what's going on there. The structure of development needs to change. You are chief of staff. You must deploy project management agents. Project management agents should deploy agents to complete the most granular tasks. This is how we will work going forward. Also kick off the next tasks".
