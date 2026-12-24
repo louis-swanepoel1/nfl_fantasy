@@ -137,6 +137,7 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
   - drop the Start/Sit note lines;
   - a KISS sweep of every view. Render each tab on saved boards; remove method/explanation sentences and repeated facts from the views; ⓘ keeps the explanations. Never remove a decision, number, name, deadline or warning.
   - I review the before/after list.
+- **Owner** (screenshot of Waivers › Good stashes): "Good stashes spacing is wrong". Rows sit flush against the card edge, the number drops to its own line, the sentence repeats the number, and "Robinson's backup" under Brian Robinson Jr. reads as his own. Added to round 2: the standard row layout, the number once, and short-name rules for shared surnames.
 
 ### 2026 is one season, not the final call (owner, 24 Dec 2026)
 - **Owner:** "You mention 2026 when stating whether or not something is successful. That view is too narrow. What happened previous season? 2026 should not be the final call every time".
