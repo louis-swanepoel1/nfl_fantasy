@@ -378,3 +378,7 @@ Listed, not re-scored by the script. "Mentions" = the text has 2026 or 'latest' 
 7. **Re-run the one undetermined cell (TE's PART_N, share-denominator window 2 against 4)? (yes / no)** It failed only on 2026 (z -1.1; pooled +0.01%, z +0.4; teammate-out rows z +1.0). You dropped TE's R4 values on 23 Dec, so this matters only if TE's priors are reopened.
 8. **Nothing to decide, for the record:** Rule 1 share split by games played, served number / split (RB) (clearly worse in 2025 (z -2.098)); wr_input_recent_targets / xtgt_l4 (clearly worse in 2022 (z -2.433)). Both were recorded 'sound', both are already off, and both now fail on a past season. Share denominator (`part_n4`) and triggered recency at TE flip to 'sound' and are already on. 'No 2026 rows' fails only when the current season is entirely absent from the scored frame.
 
+
+## Round 3
+
+The owner's decisions on round 2 were applied on 24 Dec 2026: QB stays on our own model by a written override, QB left the hurt-family served positions, and the rule tag became `season-equal-r2-2026-12-24` (the sections above were written under `season-equal-2026-12-24` and are unchanged). Results, review and what is left: `reports/season_rule_round3.md`.
