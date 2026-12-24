@@ -1612,6 +1612,9 @@ def r2_run(record=False):
                 reg.record(idea, name, json.loads(json.dumps({g: r2_compact(v) for g, v in results[idea][name].items()},
                                                              sort_keys=True, default=str)))
     full = json.loads(OUT_JSON.read_text()) if OUT_JSON.exists() else {}
+    notes = full.get("round2", {}).get("report_notes")          # the report's own notes survive a re-score
+    if notes is not None:
+        out["report_notes"] = notes
     full["round2"] = out
     OUT_JSON.write_text(json.dumps(full, indent=1, sort_keys=True, default=str) + "\n")
     return out
