@@ -2412,13 +2412,17 @@ def use_own(pos: str, switch: dict | None = None) -> bool:
 #   1. the pooled loss is under SWITCH_MAX_LOSS of the error (the adoption floor: a
 #      difference smaller than this is not worth acting on) and not significant (z >= SWITCH_Z);
 #   2. it wins or ties (within protocol.TIE_SE) in at least protocol.MIN_SEASONS of the 6 seasons;
-#   3. it is within protocol.TIE_SE of the live design on the current season.
+#   3. no season, the current one included, is clearly worse (protocol.season_check: z <
+#      protocol.SEASON_BLOCK_Z), and the current season is in the frame ("no <current> rows" is a
+#      broken frame). Until 24 Dec 2026 this read "within protocol.TIE_SE of the live design on the
+#      current season"; the owner's season rule makes the current season one season, not a veto.
 SWITCH_MAX_LOSS = 0.005
 SWITCH_Z = -2.0
 
 
 def switch_verdict(per_season: dict, current: int | None = None) -> dict:
-    """per_season: {season: paired comparison, live design (A) vs own_model (B), gain + = own better}."""
+    """per_season: {season: paired comparison, live design (A) vs own_model (B), gain + = own better}.
+    Returns {"switch", "reasons", "pooled", "wins_or_ties", "seasons", "season_block" (protocol.season_check)}."""
     import protocol as P
     current = current or P.CURRENT
     have = {s: d for s, d in per_season.items() if d and d.get("n") and s in P.ADOPT_SEASONS}
@@ -2432,12 +2436,11 @@ def switch_verdict(per_season: dict, current: int | None = None) -> dict:
     k = sum(1 for d in have.values() if P.wins_or_ties(d))
     if k < P.MIN_SEASONS:
         reasons.append(f"wins or ties in {k} of {len(P.ADOPT_SEASONS)} seasons (needs {P.MIN_SEASONS})")
-    cur = have.get(current)
-    if not cur:
+    if not have.get(current):
         reasons.append(f"no {current} rows")
-    elif not P.wins_or_ties(cur):
-        reasons.append(f"worse on {current} by more than {P.TIE_SE:g} SE (z {P._z(cur)})")
-    return {"switch": not reasons, "reasons": reasons, "pooled": p, "wins_or_ties": k,
+    blocks = P.season_check(have)
+    reasons += [P.season_block_reason(b) for b in blocks]
+    return {"switch": not reasons, "reasons": reasons, "pooled": p, "wins_or_ties": k, "season_block": blocks,
             "seasons": {s: {"gain": d["gain"], "se": d.get("se"), "z": P._z(d), "pct": d.get("pct"), "n": d["n"]}
                         for s, d in sorted(have.items())}}
 
@@ -2453,9 +2456,10 @@ def switch_verdict(per_season: dict, current: int | None = None) -> dict:
 #                targeted-rows z both >= SOUND_Z. "If our data makes sense but doesn't
 #                approve our rating, it should still be included. It just means we are still
 #                missing things."
-#   Every path also needs the season rule (protocol.RULE, owner 24 Dec 2026): wins or ties in 4 of 6
-#   seasons and no season, the current one included, clearly worse (z < protocol.SEASON_BLOCK_Z);
-#   the current season is one season, not a veto.
+#   Every path needs the season check (protocol.RULE, owner 24 Dec 2026; protocol.season_check): no
+#   season, the current one included, clearly worse (z < protocol.SEASON_BLOCK_Z), and the current
+#   season in the frame; the current season is one season, not a veto. The 2-SE and small-win paths
+#   also need wins or ties in 4 of 6 seasons; the sound path has no season count.
 import protocol as _P  # noqa: E402
 
 SOUND_Z = _P.SOUND_Z

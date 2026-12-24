@@ -754,11 +754,24 @@ class Switch(unittest.TestCase):
         worse = {s: season(-0.15, 0.04) for s in range(2021, 2027)}        # -3% a season, z -3.75
         v = OM.switch_verdict(worse)
         self.assertFalse(v["switch"])
-        self.assertEqual(len(v["reasons"]), 4)
+        self.assertEqual(len(v["reasons"]), 3 + 6)                         # loss, z, count; six seasons below -2
         small = {s: season(-0.01, 0.03) for s in range(2021, 2027)}        # -0.2%, within noise
         self.assertTrue(OM.switch_verdict(small)["switch"])
-        late = {**small, 2026: season(-0.08, 0.04)}                # this season worse by 2 SE
-        self.assertFalse(OM.switch_verdict(late)["switch"])
+        # the season rule (owner, 24 Dec 2026; protocol.season_check): the current season is one season
+        late = {**small, 2026: season(-0.06, 0.04)}                # this season worse by 1.5 SE: no veto now
+        self.assertTrue(OM.switch_verdict(late)["switch"], OM.switch_verdict(late)["reasons"])
+        for y in (2026, 2022):                                     # any one season at z -2.1 blocks
+            v = OM.switch_verdict({**small, y: season(-0.084, 0.04)})
+            self.assertFalse(v["switch"])
+            self.assertEqual(v["reasons"], [f"{y} clearly worse (z -2.1, below -2)"])
+            self.assertEqual([b["season"] for b in v["season_block"]], [y])
+        edge = {**small, 2026: {**season(-0.08, 0.04), "z": -2.0}}  # exactly -2.0 does not block
+        self.assertTrue(OM.switch_verdict(edge)["switch"])
+        gone = {s: d for s, d in small.items() if s != 2026}       # no current rows: a broken frame
+        v = OM.switch_verdict(gone)
+        self.assertFalse(v["switch"])
+        self.assertIn("no 2026 rows", v["reasons"])
+        self.assertLessEqual({"switch", "reasons", "pooled", "wins_or_ties", "seasons"}, set(v))
 
     def test_committed_switch_follows_the_rule(self):
         """The owner turns positions on; only ones that pass switch_verdict over 2021-26
