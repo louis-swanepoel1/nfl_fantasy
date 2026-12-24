@@ -53,6 +53,22 @@ def _backup_qb(wk):
     return TO.AbsentStarterQB.backup(1.5 if wk == WK else 1.4)
 
 
+
+def _qb_served(case):
+    """The committed parameters with QB back among this week's served positions (as before 24 Dec
+    2026), for the tests of the QB-in-the-hurt-state path (matrix.hurt_this_week's starter pricing,
+    Coming weeks and Future lineups on his chance): the code is kept while the real table leaves QB
+    out under the season rule (tests/test_hurt_last_game.py pins the real table). waivers.status_curves
+    is an lru_cache over returns.load_params: cleared around the patch."""
+    import waivers as _W
+    p = json.loads(json.dumps(returns.load_params()))
+    p["hurt_served"]["week"]["pos"]["QB"]["served"] = True
+    _W.status_curves.cache_clear()
+    case.addCleanup(_W.status_curves.cache_clear)
+    patch = mock.patch("returns.load_params", return_value=p)
+    patch.start()
+    case.addCleanup(patch.stop)
+
 def _board(statuses=None, qb_row=_healthy_qb, played=(), with_waivers=False, out_starter=None, ruled=None):
     """build_board on the fixture league in Week 12 with our model mocked (test_offline's helper).
     statuses: {pid: (status, body)}; played: pids who played this week's game (returns.Returns.played_now).
@@ -207,6 +223,7 @@ class EveryCardIsPricedOnce(unittest.TestCase):
     def test_a_status_after_his_game_is_about_the_next_one(self):
         """He played this week's game and is ruled out now: his team's next game is game 0, as
         returns.py reads it (so a QB and a receiver in the same spot get the same Week 13)."""
+        _qb_served(self)                    # QB is not served by the real table (season rule, 24 Dec 2026)
         b, ctx, by, tw, raw = _board({"11": ("Out", "Knee"), "1": ("Out", "Concussion")}, qb_row=_backup_qb,
                                      played=("11", "1"))
         for pid in ("11", "1"):
@@ -449,6 +466,7 @@ class FutureAndComingReadTheCard(unittest.TestCase):
         QB slot on that number, like This week; starting, he is "in doubt" with his chance in both
         views, and Coming weeks counts him as a body, not a need (Dec 2026: Loveland, 46%, started
         this week but was a need in Coming weeks)."""
+        _qb_served(self)                    # QB is not served by the real table (season rule, 24 Dec 2026)
         b, ctx, by, tw, raw = _board({"11": ("Out", "Knee")}, qb_row=_backup_qb, played=("11",))
         ros = by["11"]["ros"]
         p13 = ros["p_back"][13]
@@ -508,6 +526,7 @@ class FutureAndComingReadTheCard(unittest.TestCase):
         self.assertGreater(q["proj"], 0.0)
 
     def test_they_agree_when_a_starter_is_ruled_out_after_playing(self):
+        _qb_served(self)                    # QB is not served by the real table (season rule, 24 Dec 2026)
         b, ctx, by, tw, raw = _board({"11": ("Out", "Knee"), "1": ("Out", "Concussion")}, qb_row=_backup_qb,
                                      played=("11", "1"))
         seen = _unavailable(b)

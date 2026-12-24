@@ -193,7 +193,7 @@ def build(D, fsel: dict, previous: dict, log=print) -> dict:
         "rule": ("Sleeper-only designs (raw_sleeper, sleeper) are scored as the benchmark but never chosen. "
                  "Choice for season Y: lowest MAE pooled over the seasons before Y (equal weights), not beaten "
                  "(by >1 SE) in a majority of them. A change from the design in use must win pooled over 2021-2026 "
-                 "by >2 SE and >=0.5%, win or tie in 4+ of 6 seasons and not be worse on 2026."),
+                 "by >2 SE and >=0.5%, win or tie in 4+ of 6 seasons, with no season (2026 included) clearly worse (z < -2)."),
         "selection": {p: {"pooled_mae": live[p]["pooled"], "beaten_in": live[p]["beaten"]} for p in POSITIONS},
         "rolling": {Y: {p: rc[Y][p]["choice"] for p in POSITIONS} for Y in TARGETS},
         "rolling_policy": {Y: {p: rc_pol[Y][p]["choice"] for p in POSITIONS} for Y in TARGETS},

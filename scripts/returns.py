@@ -127,8 +127,10 @@ HURT = "Hurt"
 # beside every verdict.
 # - THIS WEEK's chance of playing is a probability, so it is adopted on calibration: an injury
 #   group and a position read the family's game 0 when its Brier score beats today's reading (0)
-#   on their own rows, rolling origin 2021-26 (returns_fit.week_verdict). Every group and position
-#   the family is fitted on passes (every injury: 0.463 -> 0.246, z +15.4).
+#   on their own rows, rolling origin 2021-26, and no season is clearly worse (returns_fit.week_verdict,
+#   protocol.season_check). Every injury group passes (every injury: 0.462 -> 0.246, z +15.4), and RB,
+#   WR and TE; QB no longer does (24 Dec 2026: pooled z +1.37, but 2025 z -2.57), so a QB reads his
+#   listed status this week.
 # - His LATER weeks are a rest-of-season points value, so they are adopted on points
 #   (returns_fit.later_verdict). There the family loses to the Out reading for the state as a whole
 #   (-10.4%, z -5.0: a player back from a knee, ankle or hamstring scores well under his level, and
@@ -137,6 +139,12 @@ HURT = "Hurt"
 #   the fit's command, not a code change.
 # A player served for this week only keeps today's curve for his later weeks, joined so the chance
 # of being back never falls from one game to the next (week_only_curve).
+# A position the table judged for this week and did NOT serve (week.pos[pos] with served false:
+# QB since 24 Dec 2026) is not served the family for his later weeks either, whatever the injury:
+# he reads the status-only Out curve this week and every later week, so his chance never jumps
+# from 0 this week to the family's game 1 next week (owner, 24 Dec 2026: "Out curve both weeks";
+# reports/registry/season_rule_r4_20261224.jsonl). A position with no week row (a kicker: the
+# family is not fitted on kickers; a parameter file with no table) keeps the later-weeks set.
 # HURT_SERVED is the later-weeks set of a parameter file that carries no table (one written before
 # the table existed): that file serves what it served then, and no this-week chance.
 HURT_SERVED = ("concussion",)
@@ -148,11 +156,14 @@ class HurtServed:
     group must be served; a group the table has no row for (an injury Sleeper doesn't name) takes
     the verdict of every injury together; a position it has no row for (a kicker: the family is
     not fitted on kickers) is not served.
-    later(body): his later weeks follow the family's curve (else today's, joined: week_only_curve)."""
+    later(body, pos): his later weeks follow the family's curve (else today's, joined:
+    week_only_curve); never for a position the table judged for this week and did not serve
+    (week_pos_off: QB since 24 Dec 2026, owner: "Out curve both weeks")."""
 
     def __init__(self, table: dict | None = None):
         week = (table or {}).get("week") or {}
         self.week_pos = {k for k, v in (week.get("pos") or {}).items() if v.get("served")}
+        self.week_pos_off = {k for k, v in (week.get("pos") or {}).items() if not v.get("served")}
         self.week_body = {k: bool(v.get("served")) for k, v in (week.get("body") or {}).items()}
         self.week_other = bool(week.get("other"))
         later = (table or {}).get("later")
@@ -161,13 +172,13 @@ class HurtServed:
     def week(self, pos: str | None, body: str | None) -> bool:
         return pos in self.week_pos and self.week_body.get(body, self.week_other)
 
-    def later(self, body: str | None) -> bool:
-        return body in self.later_body
+    def later(self, body: str | None, pos: str | None = None) -> bool:
+        return pos not in self.week_pos_off and body in self.later_body
 
     def flags(self, pos: str | None, body: str | None) -> dict | None:
         """{"week", "later"} for a player in the hurt spot, or None when he reads neither (then he
         is not in the HURT state at all: today's reading, unchanged)."""
-        f = {"week": self.week(pos, body), "later": self.later(body)}
+        f = {"week": self.week(pos, body), "later": self.later(body, pos)}
         return f if f["week"] or f["later"] else None
 
 
