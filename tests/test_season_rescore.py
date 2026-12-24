@@ -75,6 +75,19 @@ class Clause(unittest.TestCase):
         self.assertFalse(protocol.verdict(per, subset={"n": 50, "gain": 0.0, "se": 0.01, "z": 0.0}, sound="a stated reason")["adopt"])
         self.assertEqual([R.seasons_needed(n) for n in range(1, 8)], [protocol.seasons_needed(n) for n in range(1, 8)])
 
+    def test_registry_history_keeps_its_rule_tag(self):
+        """Retagged season-equal-r2-2026-12-24 on 24 Dec 2026 (round 2 wording): round 1's recorded verdicts
+        keep the tag they were written under (registries are append-only)."""
+        import json
+        import protocol
+        old = "season-equal-2026-12-24"
+        path = Path(__file__).resolve().parent.parent / "reports" / "registry" / "season_rule_rescore.jsonl"
+        tags = [json.loads(line).get("rule") for line in path.read_text().splitlines() if line.strip()]
+        tags = [t for t in tags if t is not None]
+        self.assertTrue(tags)
+        self.assertEqual(set(tags), {old})
+        self.assertNotEqual(protocol.RULE, old)
+
 
 class Rescore(unittest.TestCase):
     def test_a_fail_only_on_the_latest_season_flips(self):

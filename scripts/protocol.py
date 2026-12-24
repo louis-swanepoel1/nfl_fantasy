@@ -79,7 +79,8 @@ TIE_SE = 1.0         # within this many SE of zero counts as a tie
 MIN_SEASONS = 4      # wins or ties in at least 4 of the 6 seasons (seasons_needed(6))
 SEASON_SHARE = (2, 3)  # 2-SE and small-win paths: wins or ties in ceil(2n/3) of n seasons: 4/6, 4/5, 3/4, 2/3, 2/2, 1/1
 SEASON_BLOCK_Z = -2.0  # any one season, the current one included, below this z blocks every path ("clearly worse")
-RULE = "season-equal-2026-12-24"   # the season rule verdict() applies (owner, 24 Dec 2026)
+RULE = "season-equal-r2-2026-12-24"   # the season rule verdict() applies: round 2 wording, the sound path
+# without the season count (owner, 24 Dec 2026); lines recorded before keep "season-equal-2026-12-24"
 POOLING = "equal"    # "equal" (each season the same weight) or "policy" (each past season 0.7 of the next)
 POLICY_DECAY = 0.7
 

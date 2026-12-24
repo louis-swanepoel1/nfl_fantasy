@@ -452,7 +452,7 @@ class SeasonEqual(unittest.TestCase):
 
     def test_8_guard_the_rule_is_not_reverted(self):
         self.assertEqual(P.SEASON_BLOCK_Z, -2.0)
-        self.assertEqual(P.RULE, "season-equal-2026-12-24")
+        self.assertEqual(P.RULE, "season-equal-r2-2026-12-24")   # round 2 wording (owner, 24 Dec 2026)
         self.assertTrue(P.verdict(self.mild_2026())["adopt"])
         self.assertFalse(P.verdict(self.clear(2026))["adopt"])
         self.assertFalse(P.verdict(self.clear(2023))["adopt"])

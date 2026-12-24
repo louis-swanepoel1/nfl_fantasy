@@ -1,4 +1,4 @@
-"""Re-score past registered verdicts under the season rule 'season-equal-2026-12-24' (stdlib only).
+"""Re-score past registered verdicts under the season rule protocol.RULE (stdlib only).
 
 Registered in reports/registry/season_rule_20261224.jsonl (primary season_equal_block_z2) BEFORE this
 ran: the current season is one season, not a veto. A recorded fail whose EVERY failing condition is a
@@ -37,7 +37,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 import protocol as _P  # noqa: E402  (standard library only: the rule's own constants, one definition)
 
-RULE = _P.RULE                    # "season-equal-2026-12-24"
+RULE = _P.RULE                    # "season-equal-r2-2026-12-24" since 24 Dec 2026 (round 2 wording); round 1's lines keep "season-equal-2026-12-24"
 ROUND = "r2 (sound path: season check only, no season count)"
 TIE_Z = -_P.TIE_SE                # a season at z >= -1 is won or tied
 BLOCK_Z = _P.SEASON_BLOCK_Z       # -2.0: a season below this is clearly worse
