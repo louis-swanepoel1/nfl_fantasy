@@ -32,8 +32,9 @@ re-run from durable inputs reproduced every number, and the page's fallback now 
   428.6 from 568, so 79.4 points and 4 sits given up for 532 fewer flags.
 - **Flag stability: better.** A starter-level QB's flag differed from his previous week's on 6.18% of rows against
   15.29% (2022-26: 1.97% against 13.01%). Share flagged by season, 2022-26: within 6.7 points against 81.8.
-- **Verdict: the primary adopts.** Sound path as registered: pooled z +3.15, 2026 z 0.0, starter-level z +11.06;
-  both decision legs not worse. `protocol.verdict` returns adopt, 5 of 5 seasons won or tied.
+- **Verdict: the primary adopts.** `protocol.verdict` returns adopt on the small-win path, 5 of 5 seasons won or
+  tied; the sound path's legs also pass: pooled z +3.15, 2026 z 0.0, starter-level z +11.06; both decision legs not
+  worse.
 - **2026 passes trivially: no 2026 flag changes**, and none changes on today's 12 boards either (§6). What the cut
   buys is margin: a settled QB reads 95.5%, 0.5 points above today's cut and 12.5 above the derived one. In
   2022-25, when the learned rate read 94%, 72-85% of healthy starter-level QBs were starred.
@@ -226,7 +227,7 @@ Deviations:
 4. "Thin" was not defined tightly in the registration. It was judged on team-seasons where a starting QB sat with
    a sound bench QB (0 of 48). Team-seasons with any fitting bench QB number 34; the leg's value is 0 either way.
 5. `protocol.verdict` needs an error, so −J per team-game was passed. Its size share (−8.49%) means nothing for J,
-   which is why its path reads "small win", not "2-SE". The registered path is the sound one, and it holds.
+   which is why its path reads "small win", not "2-SE". The sound path's legs also pass (z 3.15 / 0.0 / 11.06).
 6. One dry run without recording preceded the recorded run, with identical output; only two reporting fields were
    added between them.
 7. Two extra rows sit under their parents' entries: 0.83 on every season, and mapped_calib's implied cuts.
@@ -242,7 +243,7 @@ his chance and points are unchanged."
 While it is off, one line under the derived switches: "`QB_IN_DOUBT_P` 0.83: wired, off, owner's word."
 
 **BACKLOG.md note:**
-"QB in-doubt cut 0.83 (`reports/qb_in_doubt_cut.md`): adopted on the sound path (z 3.15 / 0.0 / 11.06), wired off
+"QB in-doubt cut 0.83 (`reports/qb_in_doubt_cut.md`): adopted on the small-win path, the sound path's legs also passing (z 3.15 / 0.0 / 11.06), wired off
 behind `QB_IN_DOUBT_P`. Changes no flag in 2026 or on today's boards; it removes the hair-trigger (margin 0.5 →
 12.5 points). Owner's call to switch on. Open: (a) cells say starter-level and full-practice QBs want about 0.50
 (z −2.24, −2.97; J at stake 0.30 and 0.15): a separate registered test or leave; (b) full check after 4 graded
@@ -308,7 +309,7 @@ re-run of it still leaves this json unchanged.
 
 **Project manager's round-2 review (24 Dec 12:40 SAST), at ac0ae970.**
 - Re-ran `inputs.py` (six sha256 ok), `run.py` and `compare.py`: 0 differences in 3,117 numeric leaves, no path
-  string differs. Primary `qb_nested`: `protocol.verdict` adopt (sound path, z 3.15 / 0.0 / 11.06).
+  string differs. Primary `qb_nested`: `protocol.verdict` adopt (path "small win"; the sound path's legs also pass, z 3.15 / 0.0 / 11.06).
 - Recomputed from the frame, apart from the scorer: 5,255 QB rows, 3,073 scored; 2022-26 flags 1,861 (336 sat)
   at 0.95 against 447 (287 sat) nested; starter-level 840 rows, 24 sits, 568 flags (22 sat) against 36 (18 sat);
   stars lost by season 1, 1, 2, 0, 0. The cost line in §1 holds.
