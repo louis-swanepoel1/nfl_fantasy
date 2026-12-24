@@ -1,0 +1,2143 @@
+{
+ "rows_own_frame": 78421,
+ "rows_kept": 72195,
+ "player_origins": 21225,
+ "dropped": {
+  "origin week 2 (no export: the Blend has no graded week before it)": 6226
+ },
+ "graded_h2_5": 55685,
+ "next_is_level": {
+  "own": 1836,
+  "blend": 1858
+ },
+ "by_pos_season": {
+  "RB|2021": 3782,
+  "RB|2022": 3996,
+  "RB|2023": 3860,
+  "RB|2024": 3821,
+  "RB|2025": 3852,
+  "RB|2026": 1935,
+  "TE|2021": 2921,
+  "TE|2022": 2965,
+  "TE|2023": 2819,
+  "TE|2024": 2855,
+  "TE|2025": 2984,
+  "TE|2026": 1643,
+  "WR|2021": 6536,
+  "WR|2022": 6063,
+  "WR|2023": 6454,
+  "WR|2024": 6061,
+  "WR|2025": 6206,
+  "WR|2026": 3442
+ },
+ "members": {
+  "RB": {
+   "origins": 6146,
+   "corr_level": 0.9663,
+   "corr_neutral": 0.9615,
+   "corr_next": 0.961,
+   "corr_next_minus_neutral": 0.8506,
+   "sd_next_minus_neutral": {
+    "own": 0.707,
+    "blend": 0.805
+   },
+   "mean": {
+    "own_L": 7.258,
+    "blend_L": 7.05,
+    "blend_neutral": 6.986,
+    "blend_L_mean": 8.61,
+    "blend_neutral_mean": 8.536
+   }
+  },
+  "WR": {
+   "origins": 10170,
+   "corr_level": 0.9721,
+   "corr_neutral": 0.9367,
+   "corr_next": 0.9395,
+   "corr_next_minus_neutral": 0.3518,
+   "sd_next_minus_neutral": {
+    "own": 0.48,
+    "blend": 0.665
+   },
+   "mean": {
+    "own_L": 6.732,
+    "blend_L": 6.395,
+    "blend_neutral": 6.47,
+    "blend_L_mean": 7.999,
+    "blend_neutral_mean": 8.033
+   }
+  },
+  "TE": {
+   "origins": 4909,
+   "corr_level": 0.9808,
+   "corr_neutral": 0.963,
+   "corr_next": 0.9641,
+   "corr_next_minus_neutral": 0.8112,
+   "sd_next_minus_neutral": {
+    "own": 0.553,
+    "blend": 0.532
+   },
+   "mean": {
+    "own_L": 4.25,
+    "blend_L": 4.238,
+    "blend_neutral": 4.294,
+    "blend_L_mean": 5.39,
+    "blend_neutral_mean": 5.477
+   }
+  }
+ },
+ "fit_info": {
+  "vals_RB_2021": {
+   "2": {
+    "rows": null,
+    "next": null,
+    "neutral": null,
+    "no_next_row": null,
+    "skip": "RB as of 2021 week 2: walk-forward inputs incomplete (pass --root .cache/blend/mat if the matrix there is newer): the matrix has no graded rows for 2021 week 1:",
+    "warnings": null
+   },
+   "3": {
+    "rows": 88,
+    "next": 88,
+    "neutral": 88,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "4": {
+    "rows": 94,
+    "next": 94,
+    "neutral": 94,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "5": {
+    "rows": 99,
+    "next": 85,
+    "neutral": 99,
+    "no_next_row": 14,
+    "skip": null,
+    "warnings": []
+   },
+   "6": {
+    "rows": 90,
+    "next": 70,
+    "neutral": 90,
+    "no_next_row": 20,
+    "skip": null,
+    "warnings": []
+   },
+   "7": {
+    "rows": 87,
+    "next": 78,
+    "neutral": 87,
+    "no_next_row": 9,
+    "skip": null,
+    "warnings": []
+   },
+   "8": {
+    "rows": 102,
+    "next": 89,
+    "neutral": 102,
+    "no_next_row": 13,
+    "skip": null,
+    "warnings": []
+   },
+   "9": {
+    "rows": 104,
+    "next": 90,
+    "neutral": 104,
+    "no_next_row": 14,
+    "skip": null,
+    "warnings": []
+   },
+   "10": {
+    "rows": 107,
+    "next": 101,
+    "neutral": 107,
+    "no_next_row": 6,
+    "skip": null,
+    "warnings": []
+   },
+   "11": {
+    "rows": 116,
+    "next": 109,
+    "neutral": 116,
+    "no_next_row": 7,
+    "skip": null,
+    "warnings": []
+   },
+   "12": {
+    "rows": 118,
+    "next": 100,
+    "neutral": 118,
+    "no_next_row": 18,
+    "skip": null,
+    "warnings": []
+   },
+   "13": {
+    "rows": 108,
+    "next": 88,
+    "neutral": 108,
+    "no_next_row": 20,
+    "skip": null,
+    "warnings": []
+   },
+   "14": {
+    "rows": 109,
+    "next": 109,
+    "neutral": 109,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "15": {
+    "rows": 131,
+    "next": 131,
+    "neutral": 131,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   }
+  },
+  "vals_RB_2022": {
+   "2": {
+    "rows": null,
+    "next": null,
+    "neutral": null,
+    "no_next_row": null,
+    "skip": "RB as of 2022 week 2: walk-forward inputs incomplete (pass --root .cache/blend/mat if the matrix there is newer): the matrix has no graded rows for 2022 week 1:",
+    "warnings": null
+   },
+   "3": {
+    "rows": 93,
+    "next": 93,
+    "neutral": 93,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "4": {
+    "rows": 97,
+    "next": 97,
+    "neutral": 97,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "5": {
+    "rows": 104,
+    "next": 89,
+    "neutral": 104,
+    "no_next_row": 15,
+    "skip": null,
+    "warnings": []
+   },
+   "6": {
+    "rows": 94,
+    "next": 81,
+    "neutral": 94,
+    "no_next_row": 13,
+    "skip": null,
+    "warnings": []
+   },
+   "7": {
+    "rows": 96,
+    "next": 89,
+    "neutral": 96,
+    "no_next_row": 7,
+    "skip": null,
+    "warnings": []
+   },
+   "8": {
+    "rows": 105,
+    "next": 84,
+    "neutral": 105,
+    "no_next_row": 21,
+    "skip": null,
+    "warnings": []
+   },
+   "9": {
+    "rows": 95,
+    "next": 80,
+    "neutral": 95,
+    "no_next_row": 15,
+    "skip": null,
+    "warnings": []
+   },
+   "10": {
+    "rows": 106,
+    "next": 92,
+    "neutral": 106,
+    "no_next_row": 14,
+    "skip": null,
+    "warnings": []
+   },
+   "11": {
+    "rows": 112,
+    "next": 112,
+    "neutral": 112,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "12": {
+    "rows": 130,
+    "next": 121,
+    "neutral": 130,
+    "no_next_row": 9,
+    "skip": null,
+    "warnings": []
+   },
+   "13": {
+    "rows": 125,
+    "next": 98,
+    "neutral": 125,
+    "no_next_row": 27,
+    "skip": null,
+    "warnings": []
+   },
+   "14": {
+    "rows": 107,
+    "next": 107,
+    "neutral": 107,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "15": {
+    "rows": 139,
+    "next": 139,
+    "neutral": 139,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   }
+  },
+  "vals_RB_2023": {
+   "2": {
+    "rows": null,
+    "next": null,
+    "neutral": null,
+    "no_next_row": null,
+    "skip": "RB as of 2023 week 2: walk-forward inputs incomplete (pass --root .cache/blend/mat if the matrix there is newer): the matrix has no graded rows for 2023 week 1:",
+    "warnings": null
+   },
+   "3": {
+    "rows": 87,
+    "next": 87,
+    "neutral": 87,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "4": {
+    "rows": 97,
+    "next": 84,
+    "neutral": 97,
+    "no_next_row": 13,
+    "skip": null,
+    "warnings": []
+   },
+   "5": {
+    "rows": 89,
+    "next": 83,
+    "neutral": 89,
+    "no_next_row": 6,
+    "skip": null,
+    "warnings": []
+   },
+   "6": {
+    "rows": 102,
+    "next": 83,
+    "neutral": 102,
+    "no_next_row": 19,
+    "skip": null,
+    "warnings": []
+   },
+   "7": {
+    "rows": 90,
+    "next": 90,
+    "neutral": 90,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "8": {
+    "rows": 115,
+    "next": 100,
+    "neutral": 115,
+    "no_next_row": 15,
+    "skip": null,
+    "warnings": []
+   },
+   "9": {
+    "rows": 100,
+    "next": 85,
+    "neutral": 100,
+    "no_next_row": 15,
+    "skip": null,
+    "warnings": []
+   },
+   "10": {
+    "rows": 100,
+    "next": 89,
+    "neutral": 100,
+    "no_next_row": 11,
+    "skip": null,
+    "warnings": []
+   },
+   "11": {
+    "rows": 108,
+    "next": 108,
+    "neutral": 108,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "12": {
+    "rows": 121,
+    "next": 91,
+    "neutral": 121,
+    "no_next_row": 30,
+    "skip": null,
+    "warnings": []
+   },
+   "13": {
+    "rows": 91,
+    "next": 83,
+    "neutral": 91,
+    "no_next_row": 8,
+    "skip": null,
+    "warnings": []
+   },
+   "14": {
+    "rows": 114,
+    "next": 114,
+    "neutral": 114,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "15": {
+    "rows": 123,
+    "next": 123,
+    "neutral": 123,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   }
+  },
+  "vals_RB_2024": {
+   "2": {
+    "rows": null,
+    "next": null,
+    "neutral": null,
+    "no_next_row": null,
+    "skip": "RB as of 2024 week 2: walk-forward inputs incomplete (pass --root .cache/blend/mat if the matrix there is newer): the matrix has no graded rows for 2024 week 1:",
+    "warnings": null
+   },
+   "3": {
+    "rows": 85,
+    "next": 84,
+    "neutral": 85,
+    "no_next_row": 1,
+    "skip": null,
+    "warnings": []
+   },
+   "4": {
+    "rows": 89,
+    "next": 80,
+    "neutral": 89,
+    "no_next_row": 9,
+    "skip": null,
+    "warnings": []
+   },
+   "5": {
+    "rows": 86,
+    "next": 72,
+    "neutral": 86,
+    "no_next_row": 14,
+    "skip": null,
+    "warnings": []
+   },
+   "6": {
+    "rows": 82,
+    "next": 73,
+    "neutral": 82,
+    "no_next_row": 9,
+    "skip": null,
+    "warnings": []
+   },
+   "7": {
+    "rows": 93,
+    "next": 92,
+    "neutral": 93,
+    "no_next_row": 1,
+    "skip": null,
+    "warnings": []
+   },
+   "8": {
+    "rows": 103,
+    "next": 96,
+    "neutral": 103,
+    "no_next_row": 7,
+    "skip": null,
+    "warnings": []
+   },
+   "9": {
+    "rows": 99,
+    "next": 85,
+    "neutral": 99,
+    "no_next_row": 14,
+    "skip": null,
+    "warnings": []
+   },
+   "10": {
+    "rows": 93,
+    "next": 79,
+    "neutral": 93,
+    "no_next_row": 14,
+    "skip": null,
+    "warnings": []
+   },
+   "11": {
+    "rows": 94,
+    "next": 75,
+    "neutral": 94,
+    "no_next_row": 19,
+    "skip": null,
+    "warnings": []
+   },
+   "12": {
+    "rows": 89,
+    "next": 89,
+    "neutral": 89,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "13": {
+    "rows": 110,
+    "next": 88,
+    "neutral": 110,
+    "no_next_row": 22,
+    "skip": null,
+    "warnings": []
+   },
+   "14": {
+    "rows": 91,
+    "next": 91,
+    "neutral": 91,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "15": {
+    "rows": 117,
+    "next": 117,
+    "neutral": 117,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   }
+  },
+  "vals_RB_2025": {
+   "2": {
+    "rows": null,
+    "next": null,
+    "neutral": null,
+    "no_next_row": null,
+    "skip": "RB as of 2025 week 2: walk-forward inputs incomplete (pass --root .cache/blend/mat if the matrix there is newer): the matrix has no graded rows for 2025 week 1:",
+    "warnings": null
+   },
+   "3": {
+    "rows": 88,
+    "next": 88,
+    "neutral": 88,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "4": {
+    "rows": 95,
+    "next": 84,
+    "neutral": 95,
+    "no_next_row": 11,
+    "skip": null,
+    "warnings": []
+   },
+   "5": {
+    "rows": 88,
+    "next": 78,
+    "neutral": 88,
+    "no_next_row": 10,
+    "skip": null,
+    "warnings": []
+   },
+   "6": {
+    "rows": 98,
+    "next": 91,
+    "neutral": 98,
+    "no_next_row": 7,
+    "skip": null,
+    "warnings": []
+   },
+   "7": {
+    "rows": 103,
+    "next": 83,
+    "neutral": 103,
+    "no_next_row": 20,
+    "skip": null,
+    "warnings": []
+   },
+   "8": {
+    "rows": 93,
+    "next": 79,
+    "neutral": 93,
+    "no_next_row": 14,
+    "skip": null,
+    "warnings": []
+   },
+   "9": {
+    "rows": 104,
+    "next": 91,
+    "neutral": 104,
+    "no_next_row": 13,
+    "skip": null,
+    "warnings": []
+   },
+   "10": {
+    "rows": 105,
+    "next": 98,
+    "neutral": 105,
+    "no_next_row": 7,
+    "skip": null,
+    "warnings": []
+   },
+   "11": {
+    "rows": 113,
+    "next": 96,
+    "neutral": 113,
+    "no_next_row": 17,
+    "skip": null,
+    "warnings": []
+   },
+   "12": {
+    "rows": 104,
+    "next": 104,
+    "neutral": 104,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "13": {
+    "rows": 123,
+    "next": 107,
+    "neutral": 123,
+    "no_next_row": 16,
+    "skip": null,
+    "warnings": []
+   },
+   "14": {
+    "rows": 108,
+    "next": 108,
+    "neutral": 108,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "15": {
+    "rows": 125,
+    "next": 125,
+    "neutral": 125,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   }
+  },
+  "vals_RB_2026": {
+   "2": {
+    "rows": null,
+    "next": null,
+    "neutral": null,
+    "no_next_row": null,
+    "skip": "RB as of 2026 week 2: walk-forward inputs incomplete (pass --root .cache/blend/mat if the matrix there is newer): the matrix has no graded rows for 2026 week 1:",
+    "warnings": null
+   },
+   "3": {
+    "rows": 88,
+    "next": 88,
+    "neutral": 88,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "4": {
+    "rows": 90,
+    "next": 85,
+    "neutral": 90,
+    "no_next_row": 5,
+    "skip": null,
+    "warnings": []
+   },
+   "5": {
+    "rows": 91,
+    "next": 80,
+    "neutral": 91,
+    "no_next_row": 11,
+    "skip": null,
+    "warnings": []
+   },
+   "6": {
+    "rows": 90,
+    "next": 77,
+    "neutral": 90,
+    "no_next_row": 13,
+    "skip": null,
+    "warnings": []
+   },
+   "7": {
+    "rows": 92,
+    "next": 76,
+    "neutral": 92,
+    "no_next_row": 16,
+    "skip": null,
+    "warnings": []
+   },
+   "8": {
+    "rows": 94,
+    "next": 89,
+    "neutral": 94,
+    "no_next_row": 5,
+    "skip": null,
+    "warnings": []
+   },
+   "9": {
+    "rows": 110,
+    "next": 93,
+    "neutral": 110,
+    "no_next_row": 17,
+    "skip": null,
+    "warnings": []
+   },
+   "10": {
+    "rows": 101,
+    "next": 77,
+    "neutral": 101,
+    "no_next_row": 24,
+    "skip": null,
+    "warnings": []
+   },
+   "11": {
+    "rows": 96,
+    "next": 96,
+    "neutral": 96,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "12": {
+    "rows": 122,
+    "next": 109,
+    "neutral": 122,
+    "no_next_row": 13,
+    "skip": null,
+    "warnings": []
+   },
+   "13": {
+    "rows": 109,
+    "next": 100,
+    "neutral": 109,
+    "no_next_row": 9,
+    "skip": null,
+    "warnings": []
+   },
+   "14": {
+    "rows": 115,
+    "next": 115,
+    "neutral": 115,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "15": {
+    "rows": 127,
+    "next": 127,
+    "neutral": 127,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   }
+  },
+  "vals_TE_2021": {
+   "2": {
+    "rows": null,
+    "next": null,
+    "neutral": null,
+    "no_next_row": null,
+    "skip": "TE as of 2021 week 2: walk-forward inputs incomplete (pass --root .cache/blend/mat if the matrix there is newer): the matrix has no graded rows for 2021 week 1:",
+    "warnings": null
+   },
+   "3": {
+    "rows": 77,
+    "next": 77,
+    "neutral": 77,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "4": {
+    "rows": 82,
+    "next": 82,
+    "neutral": 82,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "5": {
+    "rows": 94,
+    "next": 82,
+    "neutral": 94,
+    "no_next_row": 12,
+    "skip": null,
+    "warnings": []
+   },
+   "6": {
+    "rows": 85,
+    "next": 66,
+    "neutral": 85,
+    "no_next_row": 19,
+    "skip": null,
+    "warnings": []
+   },
+   "7": {
+    "rows": 82,
+    "next": 77,
+    "neutral": 82,
+    "no_next_row": 5,
+    "skip": null,
+    "warnings": []
+   },
+   "8": {
+    "rows": 98,
+    "next": 85,
+    "neutral": 98,
+    "no_next_row": 13,
+    "skip": null,
+    "warnings": []
+   },
+   "9": {
+    "rows": 92,
+    "next": 80,
+    "neutral": 92,
+    "no_next_row": 12,
+    "skip": null,
+    "warnings": []
+   },
+   "10": {
+    "rows": 93,
+    "next": 88,
+    "neutral": 93,
+    "no_next_row": 5,
+    "skip": null,
+    "warnings": []
+   },
+   "11": {
+    "rows": 102,
+    "next": 94,
+    "neutral": 102,
+    "no_next_row": 8,
+    "skip": null,
+    "warnings": []
+   },
+   "12": {
+    "rows": 105,
+    "next": 89,
+    "neutral": 105,
+    "no_next_row": 16,
+    "skip": null,
+    "warnings": []
+   },
+   "13": {
+    "rows": 97,
+    "next": 83,
+    "neutral": 97,
+    "no_next_row": 14,
+    "skip": null,
+    "warnings": []
+   },
+   "14": {
+    "rows": 101,
+    "next": 101,
+    "neutral": 101,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "15": {
+    "rows": 116,
+    "next": 116,
+    "neutral": 116,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   }
+  },
+  "vals_TE_2022": {
+   "2": {
+    "rows": null,
+    "next": null,
+    "neutral": null,
+    "no_next_row": null,
+    "skip": "TE as of 2022 week 2: walk-forward inputs incomplete (pass --root .cache/blend/mat if the matrix there is newer): the matrix has no graded rows for 2022 week 1:",
+    "warnings": null
+   },
+   "3": {
+    "rows": 76,
+    "next": 76,
+    "neutral": 76,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "4": {
+    "rows": 90,
+    "next": 90,
+    "neutral": 90,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "5": {
+    "rows": 96,
+    "next": 84,
+    "neutral": 96,
+    "no_next_row": 12,
+    "skip": null,
+    "warnings": []
+   },
+   "6": {
+    "rows": 89,
+    "next": 78,
+    "neutral": 89,
+    "no_next_row": 11,
+    "skip": null,
+    "warnings": []
+   },
+   "7": {
+    "rows": 98,
+    "next": 91,
+    "neutral": 98,
+    "no_next_row": 7,
+    "skip": null,
+    "warnings": []
+   },
+   "8": {
+    "rows": 104,
+    "next": 84,
+    "neutral": 104,
+    "no_next_row": 20,
+    "skip": null,
+    "warnings": []
+   },
+   "9": {
+    "rows": 91,
+    "next": 78,
+    "neutral": 91,
+    "no_next_row": 13,
+    "skip": null,
+    "warnings": []
+   },
+   "10": {
+    "rows": 102,
+    "next": 88,
+    "neutral": 102,
+    "no_next_row": 14,
+    "skip": null,
+    "warnings": []
+   },
+   "11": {
+    "rows": 102,
+    "next": 102,
+    "neutral": 102,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "12": {
+    "rows": 119,
+    "next": 111,
+    "neutral": 119,
+    "no_next_row": 8,
+    "skip": null,
+    "warnings": []
+   },
+   "13": {
+    "rows": 112,
+    "next": 87,
+    "neutral": 112,
+    "no_next_row": 25,
+    "skip": null,
+    "warnings": []
+   },
+   "14": {
+    "rows": 95,
+    "next": 95,
+    "neutral": 95,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "15": {
+    "rows": 120,
+    "next": 120,
+    "neutral": 120,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   }
+  },
+  "vals_TE_2023": {
+   "2": {
+    "rows": null,
+    "next": null,
+    "neutral": null,
+    "no_next_row": null,
+    "skip": "TE as of 2023 week 2: walk-forward inputs incomplete (pass --root .cache/blend/mat if the matrix there is newer): the matrix has no graded rows for 2023 week 1:",
+    "warnings": null
+   },
+   "3": {
+    "rows": 78,
+    "next": 78,
+    "neutral": 78,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "4": {
+    "rows": 88,
+    "next": 75,
+    "neutral": 88,
+    "no_next_row": 13,
+    "skip": null,
+    "warnings": []
+   },
+   "5": {
+    "rows": 81,
+    "next": 76,
+    "neutral": 81,
+    "no_next_row": 5,
+    "skip": null,
+    "warnings": []
+   },
+   "6": {
+    "rows": 92,
+    "next": 70,
+    "neutral": 92,
+    "no_next_row": 22,
+    "skip": null,
+    "warnings": []
+   },
+   "7": {
+    "rows": 77,
+    "next": 77,
+    "neutral": 77,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "8": {
+    "rows": 100,
+    "next": 88,
+    "neutral": 100,
+    "no_next_row": 12,
+    "skip": null,
+    "warnings": []
+   },
+   "9": {
+    "rows": 92,
+    "next": 82,
+    "neutral": 92,
+    "no_next_row": 10,
+    "skip": null,
+    "warnings": []
+   },
+   "10": {
+    "rows": 95,
+    "next": 80,
+    "neutral": 95,
+    "no_next_row": 15,
+    "skip": null,
+    "warnings": []
+   },
+   "11": {
+    "rows": 91,
+    "next": 91,
+    "neutral": 91,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "12": {
+    "rows": 107,
+    "next": 89,
+    "neutral": 107,
+    "no_next_row": 18,
+    "skip": null,
+    "warnings": []
+   },
+   "13": {
+    "rows": 89,
+    "next": 82,
+    "neutral": 89,
+    "no_next_row": 7,
+    "skip": null,
+    "warnings": []
+   },
+   "14": {
+    "rows": 103,
+    "next": 103,
+    "neutral": 103,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "15": {
+    "rows": 111,
+    "next": 111,
+    "neutral": 111,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   }
+  },
+  "vals_TE_2024": {
+   "2": {
+    "rows": null,
+    "next": null,
+    "neutral": null,
+    "no_next_row": null,
+    "skip": "TE as of 2024 week 2: walk-forward inputs incomplete (pass --root .cache/blend/mat if the matrix there is newer): the matrix has no graded rows for 2024 week 1:",
+    "warnings": null
+   },
+   "3": {
+    "rows": 86,
+    "next": 86,
+    "neutral": 86,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "4": {
+    "rows": 95,
+    "next": 83,
+    "neutral": 95,
+    "no_next_row": 12,
+    "skip": null,
+    "warnings": []
+   },
+   "5": {
+    "rows": 84,
+    "next": 72,
+    "neutral": 84,
+    "no_next_row": 12,
+    "skip": null,
+    "warnings": []
+   },
+   "6": {
+    "rows": 87,
+    "next": 81,
+    "neutral": 87,
+    "no_next_row": 6,
+    "skip": null,
+    "warnings": []
+   },
+   "7": {
+    "rows": 97,
+    "next": 97,
+    "neutral": 97,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "8": {
+    "rows": 103,
+    "next": 96,
+    "neutral": 103,
+    "no_next_row": 7,
+    "skip": null,
+    "warnings": []
+   },
+   "9": {
+    "rows": 97,
+    "next": 83,
+    "neutral": 97,
+    "no_next_row": 14,
+    "skip": null,
+    "warnings": []
+   },
+   "10": {
+    "rows": 92,
+    "next": 79,
+    "neutral": 92,
+    "no_next_row": 13,
+    "skip": null,
+    "warnings": []
+   },
+   "11": {
+    "rows": 93,
+    "next": 73,
+    "neutral": 93,
+    "no_next_row": 20,
+    "skip": null,
+    "warnings": []
+   },
+   "12": {
+    "rows": 88,
+    "next": 88,
+    "neutral": 88,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "13": {
+    "rows": 109,
+    "next": 90,
+    "neutral": 109,
+    "no_next_row": 19,
+    "skip": null,
+    "warnings": []
+   },
+   "14": {
+    "rows": 92,
+    "next": 92,
+    "neutral": 92,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "15": {
+    "rows": 113,
+    "next": 113,
+    "neutral": 113,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   }
+  },
+  "vals_TE_2025": {
+   "2": {
+    "rows": null,
+    "next": null,
+    "neutral": null,
+    "no_next_row": null,
+    "skip": "TE as of 2025 week 2: walk-forward inputs incomplete (pass --root .cache/blend/mat if the matrix there is newer): the matrix has no graded rows for 2025 week 1:",
+    "warnings": null
+   },
+   "3": {
+    "rows": 83,
+    "next": 83,
+    "neutral": 83,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "4": {
+    "rows": 93,
+    "next": 82,
+    "neutral": 93,
+    "no_next_row": 11,
+    "skip": null,
+    "warnings": []
+   },
+   "5": {
+    "rows": 86,
+    "next": 80,
+    "neutral": 86,
+    "no_next_row": 6,
+    "skip": null,
+    "warnings": []
+   },
+   "6": {
+    "rows": 96,
+    "next": 89,
+    "neutral": 96,
+    "no_next_row": 7,
+    "skip": null,
+    "warnings": []
+   },
+   "7": {
+    "rows": 100,
+    "next": 78,
+    "neutral": 100,
+    "no_next_row": 22,
+    "skip": null,
+    "warnings": []
+   },
+   "8": {
+    "rows": 87,
+    "next": 73,
+    "neutral": 87,
+    "no_next_row": 14,
+    "skip": null,
+    "warnings": []
+   },
+   "9": {
+    "rows": 95,
+    "next": 81,
+    "neutral": 95,
+    "no_next_row": 14,
+    "skip": null,
+    "warnings": []
+   },
+   "10": {
+    "rows": 98,
+    "next": 90,
+    "neutral": 98,
+    "no_next_row": 8,
+    "skip": null,
+    "warnings": []
+   },
+   "11": {
+    "rows": 108,
+    "next": 90,
+    "neutral": 108,
+    "no_next_row": 18,
+    "skip": null,
+    "warnings": []
+   },
+   "12": {
+    "rows": 100,
+    "next": 100,
+    "neutral": 100,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "13": {
+    "rows": 119,
+    "next": 106,
+    "neutral": 119,
+    "no_next_row": 13,
+    "skip": null,
+    "warnings": []
+   },
+   "14": {
+    "rows": 108,
+    "next": 108,
+    "neutral": 108,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "15": {
+    "rows": 122,
+    "next": 122,
+    "neutral": 122,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   }
+  },
+  "vals_TE_2026": {
+   "2": {
+    "rows": null,
+    "next": null,
+    "neutral": null,
+    "no_next_row": null,
+    "skip": "TE as of 2026 week 2: walk-forward inputs incomplete (pass --root .cache/blend/mat if the matrix there is newer): the matrix has no graded rows for 2026 week 1:",
+    "warnings": null
+   },
+   "3": {
+    "rows": 85,
+    "next": 85,
+    "neutral": 85,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "4": {
+    "rows": 96,
+    "next": 91,
+    "neutral": 96,
+    "no_next_row": 5,
+    "skip": null,
+    "warnings": []
+   },
+   "5": {
+    "rows": 95,
+    "next": 84,
+    "neutral": 95,
+    "no_next_row": 11,
+    "skip": null,
+    "warnings": []
+   },
+   "6": {
+    "rows": 92,
+    "next": 77,
+    "neutral": 92,
+    "no_next_row": 15,
+    "skip": null,
+    "warnings": []
+   },
+   "7": {
+    "rows": 92,
+    "next": 79,
+    "neutral": 92,
+    "no_next_row": 13,
+    "skip": null,
+    "warnings": []
+   },
+   "8": {
+    "rows": 96,
+    "next": 90,
+    "neutral": 96,
+    "no_next_row": 6,
+    "skip": null,
+    "warnings": []
+   },
+   "9": {
+    "rows": 105,
+    "next": 91,
+    "neutral": 105,
+    "no_next_row": 14,
+    "skip": null,
+    "warnings": []
+   },
+   "10": {
+    "rows": 102,
+    "next": 82,
+    "neutral": 102,
+    "no_next_row": 20,
+    "skip": null,
+    "warnings": []
+   },
+   "11": {
+    "rows": 98,
+    "next": 98,
+    "neutral": 98,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "12": {
+    "rows": 119,
+    "next": 103,
+    "neutral": 119,
+    "no_next_row": 16,
+    "skip": null,
+    "warnings": []
+   },
+   "13": {
+    "rows": 104,
+    "next": 96,
+    "neutral": 104,
+    "no_next_row": 8,
+    "skip": null,
+    "warnings": []
+   },
+   "14": {
+    "rows": 115,
+    "next": 115,
+    "neutral": 115,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "15": {
+    "rows": 126,
+    "next": 126,
+    "neutral": 126,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   }
+  },
+  "vals_WR_2021": {
+   "2": {
+    "rows": null,
+    "next": null,
+    "neutral": null,
+    "no_next_row": null,
+    "skip": "WR as of 2021 week 2: walk-forward inputs incomplete (pass --root .cache/blend/mat if the matrix there is newer): the matrix has no graded rows for 2021 week 1:",
+    "warnings": null
+   },
+   "3": {
+    "rows": 155,
+    "next": 155,
+    "neutral": 155,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "4": {
+    "rows": 169,
+    "next": 169,
+    "neutral": 169,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "5": {
+    "rows": 174,
+    "next": 152,
+    "neutral": 174,
+    "no_next_row": 22,
+    "skip": null,
+    "warnings": []
+   },
+   "6": {
+    "rows": 158,
+    "next": 126,
+    "neutral": 158,
+    "no_next_row": 32,
+    "skip": null,
+    "warnings": []
+   },
+   "7": {
+    "rows": 153,
+    "next": 142,
+    "neutral": 153,
+    "no_next_row": 11,
+    "skip": null,
+    "warnings": []
+   },
+   "8": {
+    "rows": 182,
+    "next": 156,
+    "neutral": 182,
+    "no_next_row": 26,
+    "skip": null,
+    "warnings": []
+   },
+   "9": {
+    "rows": 171,
+    "next": 145,
+    "neutral": 171,
+    "no_next_row": 26,
+    "skip": null,
+    "warnings": []
+   },
+   "10": {
+    "rows": 177,
+    "next": 163,
+    "neutral": 177,
+    "no_next_row": 14,
+    "skip": null,
+    "warnings": []
+   },
+   "11": {
+    "rows": 193,
+    "next": 181,
+    "neutral": 193,
+    "no_next_row": 12,
+    "skip": null,
+    "warnings": []
+   },
+   "12": {
+    "rows": 197,
+    "next": 168,
+    "neutral": 197,
+    "no_next_row": 29,
+    "skip": null,
+    "warnings": []
+   },
+   "13": {
+    "rows": 183,
+    "next": 158,
+    "neutral": 183,
+    "no_next_row": 25,
+    "skip": null,
+    "warnings": []
+   },
+   "14": {
+    "rows": 190,
+    "next": 190,
+    "neutral": 190,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "15": {
+    "rows": 219,
+    "next": 219,
+    "neutral": 219,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   }
+  },
+  "vals_WR_2022": {
+   "2": {
+    "rows": null,
+    "next": null,
+    "neutral": null,
+    "no_next_row": null,
+    "skip": "WR as of 2022 week 2: walk-forward inputs incomplete (pass --root .cache/blend/mat if the matrix there is newer): the matrix has no graded rows for 2022 week 1:",
+    "warnings": null
+   },
+   "3": {
+    "rows": 154,
+    "next": 154,
+    "neutral": 154,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "4": {
+    "rows": 163,
+    "next": 163,
+    "neutral": 163,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "5": {
+    "rows": 173,
+    "next": 151,
+    "neutral": 173,
+    "no_next_row": 22,
+    "skip": null,
+    "warnings": []
+   },
+   "6": {
+    "rows": 157,
+    "next": 138,
+    "neutral": 157,
+    "no_next_row": 19,
+    "skip": null,
+    "warnings": []
+   },
+   "7": {
+    "rows": 164,
+    "next": 153,
+    "neutral": 164,
+    "no_next_row": 11,
+    "skip": null,
+    "warnings": []
+   },
+   "8": {
+    "rows": 177,
+    "next": 143,
+    "neutral": 177,
+    "no_next_row": 34,
+    "skip": null,
+    "warnings": []
+   },
+   "9": {
+    "rows": 159,
+    "next": 134,
+    "neutral": 159,
+    "no_next_row": 25,
+    "skip": null,
+    "warnings": []
+   },
+   "10": {
+    "rows": 171,
+    "next": 146,
+    "neutral": 171,
+    "no_next_row": 25,
+    "skip": null,
+    "warnings": []
+   },
+   "11": {
+    "rows": 177,
+    "next": 177,
+    "neutral": 177,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "12": {
+    "rows": 204,
+    "next": 191,
+    "neutral": 204,
+    "no_next_row": 13,
+    "skip": null,
+    "warnings": []
+   },
+   "13": {
+    "rows": 195,
+    "next": 153,
+    "neutral": 195,
+    "no_next_row": 42,
+    "skip": null,
+    "warnings": []
+   },
+   "14": {
+    "rows": 168,
+    "next": 168,
+    "neutral": 168,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "15": {
+    "rows": 213,
+    "next": 212,
+    "neutral": 213,
+    "no_next_row": 1,
+    "skip": null,
+    "warnings": []
+   }
+  },
+  "vals_WR_2023": {
+   "2": {
+    "rows": null,
+    "next": null,
+    "neutral": null,
+    "no_next_row": null,
+    "skip": "WR as of 2023 week 2: walk-forward inputs incomplete (pass --root .cache/blend/mat if the matrix there is newer): the matrix has no graded rows for 2023 week 1:",
+    "warnings": null
+   },
+   "3": {
+    "rows": 152,
+    "next": 151,
+    "neutral": 152,
+    "no_next_row": 1,
+    "skip": null,
+    "warnings": []
+   },
+   "4": {
+    "rows": 161,
+    "next": 142,
+    "neutral": 161,
+    "no_next_row": 19,
+    "skip": null,
+    "warnings": []
+   },
+   "5": {
+    "rows": 151,
+    "next": 138,
+    "neutral": 151,
+    "no_next_row": 13,
+    "skip": null,
+    "warnings": []
+   },
+   "6": {
+    "rows": 164,
+    "next": 129,
+    "neutral": 164,
+    "no_next_row": 35,
+    "skip": null,
+    "warnings": []
+   },
+   "7": {
+    "rows": 145,
+    "next": 144,
+    "neutral": 145,
+    "no_next_row": 1,
+    "skip": null,
+    "warnings": []
+   },
+   "8": {
+    "rows": 181,
+    "next": 157,
+    "neutral": 181,
+    "no_next_row": 24,
+    "skip": null,
+    "warnings": []
+   },
+   "9": {
+    "rows": 162,
+    "next": 135,
+    "neutral": 162,
+    "no_next_row": 27,
+    "skip": null,
+    "warnings": []
+   },
+   "10": {
+    "rows": 165,
+    "next": 139,
+    "neutral": 165,
+    "no_next_row": 26,
+    "skip": null,
+    "warnings": []
+   },
+   "11": {
+    "rows": 170,
+    "next": 169,
+    "neutral": 170,
+    "no_next_row": 1,
+    "skip": null,
+    "warnings": []
+   },
+   "12": {
+    "rows": 198,
+    "next": 162,
+    "neutral": 198,
+    "no_next_row": 36,
+    "skip": null,
+    "warnings": []
+   },
+   "13": {
+    "rows": 163,
+    "next": 151,
+    "neutral": 163,
+    "no_next_row": 12,
+    "skip": null,
+    "warnings": []
+   },
+   "14": {
+    "rows": 189,
+    "next": 188,
+    "neutral": 189,
+    "no_next_row": 1,
+    "skip": null,
+    "warnings": []
+   },
+   "15": {
+    "rows": 203,
+    "next": 202,
+    "neutral": 203,
+    "no_next_row": 1,
+    "skip": null,
+    "warnings": []
+   }
+  },
+  "vals_WR_2024": {
+   "2": {
+    "rows": null,
+    "next": null,
+    "neutral": null,
+    "no_next_row": null,
+    "skip": "WR as of 2024 week 2: walk-forward inputs incomplete (pass --root .cache/blend/mat if the matrix there is newer): the matrix has no graded rows for 2024 week 1:",
+    "warnings": null
+   },
+   "3": {
+    "rows": 150,
+    "next": 149,
+    "neutral": 150,
+    "no_next_row": 1,
+    "skip": null,
+    "warnings": []
+   },
+   "4": {
+    "rows": 160,
+    "next": 139,
+    "neutral": 160,
+    "no_next_row": 21,
+    "skip": null,
+    "warnings": []
+   },
+   "5": {
+    "rows": 149,
+    "next": 123,
+    "neutral": 149,
+    "no_next_row": 26,
+    "skip": null,
+    "warnings": []
+   },
+   "6": {
+    "rows": 149,
+    "next": 138,
+    "neutral": 149,
+    "no_next_row": 11,
+    "skip": null,
+    "warnings": []
+   },
+   "7": {
+    "rows": 171,
+    "next": 171,
+    "neutral": 171,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "8": {
+    "rows": 185,
+    "next": 171,
+    "neutral": 185,
+    "no_next_row": 14,
+    "skip": null,
+    "warnings": []
+   },
+   "9": {
+    "rows": 175,
+    "next": 153,
+    "neutral": 175,
+    "no_next_row": 22,
+    "skip": null,
+    "warnings": []
+   },
+   "10": {
+    "rows": 172,
+    "next": 145,
+    "neutral": 172,
+    "no_next_row": 27,
+    "skip": null,
+    "warnings": []
+   },
+   "11": {
+    "rows": 173,
+    "next": 136,
+    "neutral": 173,
+    "no_next_row": 37,
+    "skip": null,
+    "warnings": []
+   },
+   "12": {
+    "rows": 164,
+    "next": 163,
+    "neutral": 164,
+    "no_next_row": 1,
+    "skip": null,
+    "warnings": []
+   },
+   "13": {
+    "rows": 202,
+    "next": 166,
+    "neutral": 202,
+    "no_next_row": 36,
+    "skip": null,
+    "warnings": []
+   },
+   "14": {
+    "rows": 171,
+    "next": 170,
+    "neutral": 171,
+    "no_next_row": 1,
+    "skip": null,
+    "warnings": []
+   },
+   "15": {
+    "rows": 207,
+    "next": 206,
+    "neutral": 207,
+    "no_next_row": 1,
+    "skip": null,
+    "warnings": []
+   }
+  },
+  "vals_WR_2025": {
+   "2": {
+    "rows": null,
+    "next": null,
+    "neutral": null,
+    "no_next_row": null,
+    "skip": "WR as of 2025 week 2: walk-forward inputs incomplete (pass --root .cache/blend/mat if the matrix there is newer): the matrix has no graded rows for 2025 week 1:",
+    "warnings": null
+   },
+   "3": {
+    "rows": 148,
+    "next": 148,
+    "neutral": 148,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "4": {
+    "rows": 158,
+    "next": 137,
+    "neutral": 158,
+    "no_next_row": 21,
+    "skip": null,
+    "warnings": []
+   },
+   "5": {
+    "rows": 145,
+    "next": 134,
+    "neutral": 145,
+    "no_next_row": 11,
+    "skip": null,
+    "warnings": []
+   },
+   "6": {
+    "rows": 162,
+    "next": 151,
+    "neutral": 162,
+    "no_next_row": 11,
+    "skip": null,
+    "warnings": []
+   },
+   "7": {
+    "rows": 166,
+    "next": 136,
+    "neutral": 166,
+    "no_next_row": 30,
+    "skip": null,
+    "warnings": []
+   },
+   "8": {
+    "rows": 155,
+    "next": 130,
+    "neutral": 155,
+    "no_next_row": 25,
+    "skip": null,
+    "warnings": []
+   },
+   "9": {
+    "rows": 164,
+    "next": 140,
+    "neutral": 164,
+    "no_next_row": 24,
+    "skip": null,
+    "warnings": []
+   },
+   "10": {
+    "rows": 170,
+    "next": 159,
+    "neutral": 170,
+    "no_next_row": 11,
+    "skip": null,
+    "warnings": []
+   },
+   "11": {
+    "rows": 185,
+    "next": 159,
+    "neutral": 185,
+    "no_next_row": 26,
+    "skip": null,
+    "warnings": []
+   },
+   "12": {
+    "rows": 176,
+    "next": 176,
+    "neutral": 176,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "13": {
+    "rows": 205,
+    "next": 179,
+    "neutral": 205,
+    "no_next_row": 26,
+    "skip": null,
+    "warnings": []
+   },
+   "14": {
+    "rows": 181,
+    "next": 181,
+    "neutral": 181,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "15": {
+    "rows": 210,
+    "next": 210,
+    "neutral": 210,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   }
+  },
+  "vals_WR_2026": {
+   "2": {
+    "rows": null,
+    "next": null,
+    "neutral": null,
+    "no_next_row": null,
+    "skip": "WR as of 2026 week 2: walk-forward inputs incomplete (pass --root .cache/blend/mat if the matrix there is newer): the matrix has no graded rows for 2026 week 1:",
+    "warnings": null
+   },
+   "3": {
+    "rows": 156,
+    "next": 156,
+    "neutral": 156,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "4": {
+    "rows": 169,
+    "next": 158,
+    "neutral": 169,
+    "no_next_row": 11,
+    "skip": null,
+    "warnings": []
+   },
+   "5": {
+    "rows": 165,
+    "next": 144,
+    "neutral": 165,
+    "no_next_row": 21,
+    "skip": null,
+    "warnings": []
+   },
+   "6": {
+    "rows": 162,
+    "next": 138,
+    "neutral": 162,
+    "no_next_row": 24,
+    "skip": null,
+    "warnings": []
+   },
+   "7": {
+    "rows": 166,
+    "next": 142,
+    "neutral": 166,
+    "no_next_row": 24,
+    "skip": null,
+    "warnings": []
+   },
+   "8": {
+    "rows": 170,
+    "next": 159,
+    "neutral": 170,
+    "no_next_row": 11,
+    "skip": null,
+    "warnings": []
+   },
+   "9": {
+    "rows": 188,
+    "next": 163,
+    "neutral": 188,
+    "no_next_row": 25,
+    "skip": null,
+    "warnings": []
+   },
+   "10": {
+    "rows": 179,
+    "next": 144,
+    "neutral": 179,
+    "no_next_row": 35,
+    "skip": null,
+    "warnings": []
+   },
+   "11": {
+    "rows": 170,
+    "next": 170,
+    "neutral": 170,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "12": {
+    "rows": 210,
+    "next": 182,
+    "neutral": 210,
+    "no_next_row": 28,
+    "skip": null,
+    "warnings": []
+   },
+   "13": {
+    "rows": 183,
+    "next": 169,
+    "neutral": 183,
+    "no_next_row": 14,
+    "skip": null,
+    "warnings": []
+   },
+   "14": {
+    "rows": 200,
+    "next": 200,
+    "neutral": 200,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   },
+   "15": {
+    "rows": 215,
+    "next": 215,
+    "neutral": 215,
+    "no_next_row": 0,
+    "skip": null,
+    "warnings": []
+   }
+  }
+ }
+}
