@@ -125,6 +125,10 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Page trims: This week (owner, 24 Dec 2026)
+- **Owner** (screenshot of the This week Auto-subs card: "Chase Brown · auto-sub Pat Bryant / Kicks off Sat, 26 Dec at 23:30 SAST · sub Fri 23:30 / Auto-sub Bryant for Brown by Fri 23:30."): "Remove future weeks from bottom of "this week" tab. Screenshot shows the auto sub time so repetitively. State it once only".
+- **Plan:** a PM round (`claude/page-trim-1224`) removes the Future weeks card at the bottom of This week (Future weeks stays in More) and drops the auto-sub card's kickoff/sub time line, so the sentence states the deadline once. Late-swap cards get the same check. Smoke test pins both. Reviewed by the chief of staff (page-only); PR merged when green.
+
 ### 2026 is one season, not the final call (owner, 24 Dec 2026)
 - **Owner:** "You mention 2026 when stating whether or not something is successful. That view is too narrow. What happened previous season? 2026 should not be the final call every time".
 - **Today:** every adoption path requires "not worse on 2026" (sound path: 2026 z ≥ −1), so half a season can veto five good ones. Example: later-week RBs gained in each of 2021–25 (z 0.1–4.3) and lost only in 2026 (z −1.6, 1,455 rows).
