@@ -177,9 +177,10 @@ does not touch either file (task 5 does).
 
 ## 7. Verification (independent check, 24 Dec 2026, T3)
 
-**Miss size and pick-right are unchanged by construction.** Board JSON before vs after on all 12 boards differs in 108
-fields, all display-only: 36 new `qb_changes` keys (`effect` 6, `new_short` 15, `old_short` 15) and 72 `good_stashes`
-text fields (`reason` 60, `behind` 12). No projection, chance, lineup, bid or verdict differs.
+**Miss size and pick-right are unchanged by construction.** Board JSON before vs after on all 12 boards differs in 117
+fields, all display-only: 45 new `qb_changes` keys (`effect` 15, of which 6 carry a word and 9 are null, `new_short`
+15, `old_short` 15) and 72 `good_stashes` text fields (`reason` 60, `behind` 12); first written as 108, corrected in
+section 8 and recounted in section 9. No projection, chance, lineup, bid or verdict differs.
 
 **How the after-boards were made.** The saved boards (`rangek/boards_on/1..12.json`) are public boards. Script:
 `/tmp/claude-0/s/411218860976/scratchpad/t3/replay.py`. For each board:
@@ -348,3 +349,139 @@ Not verified, for the first live build:
 - 9 of the 38 effect lines (JAX, PIT) show a bare name, because the saved public boards carry no delta for those
   teams. Whether a fresh build fills them was not run (no full rebuild in this round).
 - The slow full page suite takes about 48 minutes on this machine.
+
+## 9. Round 3 (chief of staff review of round 2)
+
+**Page-only, so miss size (MAE against actual fantasy points) and pick-right on close pairs are unchanged by
+construction, and `protocol.verdict` / `protocol.season_check` give no verdict, pooled or by season (2026 included).**
+Between round 2's boards and round 3's, board JSON differs in 16 fields on the 12 boards, all the play-caller note
+text (`caller_changes[].note` 12, `players[].caller_note` 4). No projection, chance, lineup, bid or verdict differs.
+The primary (`page_kiss_r3_1224` / `kiss_round3`, registered at dc8b6118 before any build) is pass/fail on (a)-(g).
+
+**Result: PASS on (a)-(g), with one registered number that was wrong.** The spec expected "29 signed lines" from
+"9 of 38 bare" in round 2. The recount of round 2's own output (`t3/out_after2/res.json`) is 38 lines over 12 boards
+plus the fixture board at two sizes, of which 20 were bare names and 18 signed (12 on the 12 boards, 6 on the
+fixture); the "9" was the number of QB rows with a null `effect`, not of bare lines. The substance of (a) holds: no
+bare line, and every round 2 signed line is still there with its sign and colour (12 of 12).
+
+### What changed and why
+
+1. **QB changes: signed lines only** (`index.html` `qbEffLines`). A player with no Better/Worse word gets no line; a
+   row whose owned players all lack a sign is its head alone ("JAX: Lawrence for Ewers"). This answers the owned-QB
+   question: an owned QB without his own chip gets no line, never "Better/Worse for <QB>" from the row's word.
+2. **Kept-ask decisions** (owner's rule: KISS, explanations behind ⓘ How this works):
+   - #4 League fold "Each week on its own": the summary text "if you win or lose it, the rest open" is gone; the fold
+     stays.
+   - #5, #6 Trades, Get a pick: the FAAB-worth and pick-swap sentences and their fold "Why only these offers" left
+     the view; each is one sentence under ⓘ Trades. `scripts/trades.py` and the JSON are unchanged.
+   - #7 Play-caller research finding: out of the card, once under ⓘ Lineup as "New play caller research: ...".
+   - #8 Opened row: "Our number still counts the earlier games." dropped (`caller_changes.note_for`).
+   - #10 `keepers.surplus_basis`: out of "Teams with keepers to spare", once under ⓘ Keepers (the fallback sentence
+     went with it).
+   - Start/Sit under ⓘ: one sentence split into two (108 and 61 characters).
+   - Kept as they are: #1 quips, #2 waiver schedule, #3, #9 hit rates, #11, #12, #13, #14.
+3. **The public QB rows keep `note`, `text`, `why` and `source`** (15 rows on the 12 boards, all four present on
+   each), although the page no longer shows them: the ledger and other readers may use them.
+4. **Registry count fixed**: round 2's `board_json_diff` reads 117 (`effect` 15, `new_short` 15, `old_short` 15,
+   `reason` 60, `behind` 12), recounted here from `rangek/boards_on` against `t3/after_json`; section 7 corrected.
+
+One fix by the verifier (dafae381): the build step left three lines of `index.html` uncommitted (the pick-hunt notes
+recorded at the top of `pickHuntCard`, and `surplus_basis` noted whether or not a seller is shown). They are what its
+report described, and the committed version without them would not note the sentences on a board with no pick round
+or no seller. Committed as found; all counts and test runs below are on that tree.
+
+### Strings, before and after
+
+| View | Before | After | Source file |
+|---|---|---|---|
+| This week, QB changes | A bare name under the head: "Tuten (RB)", "Strange (TE)", "Lawrence (QB)" (10 a size on the saved boards: JAX 6, PIT 4) | no line; the row is "JAX: Lawrence for Ewers" | `index.html` `qbEffLines` |
+| This week, New play caller card | "After 26 changes since 2020, scoring and target shares didn't move on average, beyond a first-game bounce that faded within four games." | removed from the card; ⓘ Lineup: "New play caller research: After 26 changes since 2020, ..." | `index.html` (text from `caller_changes.HISTORY`) |
+| This week, opened row and card | "New play caller (Shane Day, 2 games): roles can shift. Our number still counts the earlier games." | "New play caller (Shane Day, 2 games): roles can shift." | `scripts/caller_changes.py` `note_for` |
+| Trades, Get a pick | Fold "Why only these offers" | removed | `index.html` `pickHuntCard` |
+| Trades, Get a pick | "FAAB is worth about nothing to other teams this late by our values (no waiver pickup beats a roster by enough), so no FAAB offer clears their side; the offers use players." | moved, unchanged, to ⓘ Trades | `index.html` (text from `scripts/trades.py`) |
+| Trades, Get a pick | "A pick swap must give them about chart value (the league trades picks near the chart); two of your later picks usually cost you more than the one you get." | moved, unchanged, to ⓘ Trades | `index.html` (text from `scripts/trades.py`) |
+| Keepers, Teams with keepers to spare | "After the season a trade is valued on next-season terms only: a player counts his keeper value (points above replacement over the pick his round costs the team keeping him), a pick its chart value, FAAB 0 and rest-of-season points 0." | moved, unchanged, to ⓘ Keepers | `index.html` (text from `keepers.surplus_basis`) |
+| Keepers, same fold, no `surplus_basis` | "A third keeper-worthy player can't be kept: he may be had for a pick after the season." (fallback) | removed | `index.html` |
+| League, fold summary | "Each week on its own · if you win or lose it, the rest open" | "Each week on its own" | `index.html` |
+| ⓘ Start/Sit | "The higher number, his chance to play times his healthy points in his next game still to play, is lit green; spread and total are our estimate until the lines are posted." | "The higher number, his chance to play times his healthy points in his next game still to play, is lit green." "Spread and total are our estimate until the lines are posted." | `index.html` |
+
+### Counts, 12 boards × 2 sizes (360x640, 390x664), every fold opened
+
+Before = `index.html` at 941db49f on `t3/after_json`; after = HEAD on the same boards with the one-sentence note
+replayed into 16 fields. Tools and output: `/tmp/claude-0/s/411218860976/scratchpad/r3/pt/` (`count3.mjs`, `an.py`,
+`out_before`, `out_after`). Views: week, waivers, startsit, trades, wrap, league, keepers, future-weeks, usage,
+draft, about.
+
+| Point | Check | Before | After |
+|---|---|---|---|
+| (a) | QB-changes rows | 30 | 30 |
+| (a) | Effect lines | 32 | 12 |
+| (a) | Lines starting "Better for " / "Worse for " | 12 (4 / 8) | 12 (4 / 8) |
+| (a) | Bare-name lines | 20 | 0 |
+| (a) | Signed lines whose text or chip colour changed | n/a | 0 (Better = `chip good`, Worse = `chip bad`) |
+| (a) | Head-only rows | 0 | 18 (JAX: Lawrence for Ewers 10, PIT: Howard for Rudolph 8) |
+| (a) | Rows without a head; same man on both sides | 0; 0 | 0; 0 |
+| (b) | FAAB-worth sentence in #week/#waivers/#trades/#keepers | 22 | 0 |
+| (b) | FAAB-worth sentence in How this works (11 boards carry it) | 0 | 22 = once a board and size |
+| (b) | Pick-swap sentence in the four views | 24 | 0 |
+| (b) | Pick-swap sentence in How this works (12 boards) | 0 | 24 = once each |
+| (b) | Play-caller finding in the four views | 24 | 0 |
+| (b) | Play-caller finding in How this works (12 boards) | 0 | 24 = once each |
+| (b) | Keepers `surplus_basis` in the four views | 24 | 0 |
+| (b) | Keepers `surplus_basis` in How this works (12 boards) | 0 | 24 = once each |
+| (b) | Any of the four in the other six views | 0 | 0 |
+| (c) | "Our number still counts the earlier games" on the page | 8 | 0 |
+| (c) | "...: roles can shift." ending the note | 0 | 8 (4 boards show the note) |
+| (c) | The same in board JSON (`note` 12, `caller_note` 4) | 16 | 0 |
+| (d) | Fold "Each week on its own" present; opens | 16; 16 | 16; 16 (8 boards have the fold, as before) |
+| (d) | "if you win or lose it, the rest open" | 16 | 0 |
+| (e) | ⓘ Start/Sit: two sentences, each ≤ 140 characters | 0 of 12 | 12 of 12 (108 and 61) |
+| (f) | Lines of text removed outside the strings above (390x664, all 11 views) | n/a | 0 |
+| (f) | "Display only: our numbers don't change" | 24 | 24 |
+| (f) | Public QB rows carrying note / text / why / source (JSON) | 15 / 15 / 15 / 15 | 15 / 15 / 15 / 15 |
+| (g) | JS errors; views with sideways scroll | 0; 0 | 0; 0 |
+| (g) | Controls under 44px (button, select, summary, input, link buttons; same loose probe both sides) | 36 | 36 (unchanged; the smoke test's own 44px rule is the gate) |
+
+(f) is shown by a line-by-line diff of every view's text: the only lines removed are the bare names, the four method
+sentences, "Why only these offers", the fold summary, the old Start/Sit sentence and the two-sentence note; the only
+lines added are the moved sentences and the new Start/Sit line in How this works and the one-sentence note. So the
+quips, waiver schedule, Wrap control line, hit rates, empty states and weak-stream warning are text-identical.
+
+(g) lost facts (numbers, names, times, percents shown before and missing after, per view), all inside the named
+strings, no exception: week "26", "2020", "After" (the finding), "Our" (second sentence), and the ten bare names with
+their positions; trades "FAAB", "Why"; keepers "After", "FAAB", "0" (twice a board: "FAAB 0", "points 0").
+
+### Deliberate breaks: 5 of 5 caught
+
+Run on a copy of HEAD (`git archive`), so the worktree was never changed; each ran only the named test.
+
+| Break | Test that fails |
+|---|---|
+| A bare-name QB effect line put back | `tests.test_page.Page.test_qb_changes_board` (smoke [qb changes]) |
+| Pick-hunt method sentences rendered in Trades | `tests.test_page.Page.test_pick_hunt_board` (smoke [pick hunt]) |
+| `surplus_basis` rendered in Keepers | `tests.test_page.Page.test_matchup_board` (smoke [matchup + league]) |
+| Play-caller finding rendered in the card | `tests.test_page.Page.test_caller_changes_alert_and_notes` (smoke [caller alert]) |
+| The old second play-caller sentence | `tests.test_caller_changes` (2 of 24 fail) |
+
+### Tests (numpy hidden, run once at dafae381's tree)
+
+- `scripts/dev/gate.py --no-numpy`: 151 modules, 3808 tests, 89 skipped, 0 failures, 631 s.
+- `tests.test_page` + `tests.test_week_timing_page`: 2 modules, 115 tests, 2 skipped, 0 failures, 2958 s.
+- `scripts/dev/docs_check.py`: 0 missing lines and tokens.
+- Diff read (`git diff 941db49f..HEAD`): `index.html`, `scripts/caller_changes.py` (the note string and its
+  docstring only), tests, CLAUDE.md, `reports/rules_detail.md`. No model or decision code; `scripts/trades.py`,
+  `scripts/keepers.py`, `scripts/qb_changes.py`, `BACKLOG.md`, `data/blend_switch.json`, `data/own_switch.json` and
+  the Lineup info note are untouched.
+
+### Not verified
+
+- No board was rebuilt. The after-boards are round 2's boards with the new note replayed into 16 fields; a fresh
+  build would show the one-sentence note from `caller_changes.note_for` (covered by `tests.test_caller_changes`).
+- All 12 signed lines on the saved boards take their sign from the row's `effect` word. A sign from a player's own
+  chip, the DEF's reversed sign and an owned QB with his own chip exist only on test fixtures.
+- JAX and PIT are head-only because the saved public boards carry no delta for those rows; a fresh build may sign them.
+- The fixture board (`fx`) was not re-rendered here; the page suite covers its cases.
+- Off season, the keeper basis sits in three JSON blocks at once; "once in How this works" then rests on `noteOnce`
+  and was checked only as far as these in-season boards go (`surplus_basis` and `keeper_market.basis` are equal and
+  appear once).
+- The 44px count above is a loose probe, equal before and after; it is not the smoke test's rule.
