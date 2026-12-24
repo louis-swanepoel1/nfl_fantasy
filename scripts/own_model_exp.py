@@ -11,7 +11,7 @@ week by week exactly as own_model_eval.walk (each week fitted only on earlier we
 compared on identical graded rows with the current own_model (the control), paired and
 clustered by team-game, seasons pooled with equal weights. The verdict per position is
 protocol.adopt: pooled gain > 2 SE and >= 0.5% of the error, wins or ties in >= 4 of the
-6 seasons, not worse on 2026. The control against itself must be exactly 0 +- 0.
+6 seasons, no season (2026 included) clearly worse, z < -2 (protocol.RULE). The control against itself must be exactly 0 +- 0.
 
 Families (the brief of 26 Nov 2026):
   cond     teammate absences: shares from the games played without the teammates out this
