@@ -1,5 +1,5 @@
 """The QB/K layer of the recalibrated chance of playing (reports/play_calib_qb_k.md; scripts/play_calib.py) sits
-behind derived_r6's PLAY_CALIB_QBK switch. Off (the default) no row moves; on, a kicker's own chance reads his
+behind derived_r6's PLAY_CALIB_QBK switch, shipped on (owner, 24 Dec 2026: "Switch on for K"). Off no row moves; on, a kicker's own chance reads his
 position's layer, a position without a layer (QB today) and every other row stay as they were, and QB and K keep
 today's slight-miss cut. Standard library, no network."""
 from __future__ import annotations
@@ -42,11 +42,12 @@ def week():
 
 
 class Default(unittest.TestCase):
-    """OFF until the owner's word. Switching it on by default fails here."""
+    """Shipped on for K (owner, 24 Dec 2026, option card: "Switch on for K"). Switching it off fails here."""
 
-    def test_off(self):
-        self.assertFalse(PC.qbk_on())
-        self.assertFalse(R6.named_on("PLAY_CALIB_QBK"))
+    def test_shipped_on(self):
+        self.assertIn("PLAY_CALIB_QBK", R6.ON)
+        self.assertTrue(R6.named_on("PLAY_CALIB_QBK"))
+        self.assertTrue(PC.qbk_on())
 
     def test_every_derived_constant_on_does_not_reach_it(self):
         with mock.patch.object(R6, "ON", True):

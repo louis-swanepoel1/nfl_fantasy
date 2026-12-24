@@ -39,8 +39,9 @@ The chance of playing, recalibrated (reports/play_chance_calib.md; owner, 23 Dec
                      "PLAYS_HURT"}.
     PLAY_CALIB_QBK   play_calib's QB/K layer (reports/play_calib_qb_k.md): a kicker's own chance reads his position's
                      layer (data/play_calib_qbk.json; K adopted on Brier, QB failed the points leg and has no
-                     layer in the file). OFF; named; read only while PLAY_CALIB is on. QB and K keep today's
-                     slight-miss cut (0.10) either way.
+                     layer in the file). On for K (owner, 24 Dec 2026: "Switch on for K"); named; read only while
+                     PLAY_CALIB is on. QB stays off (no layer in the file). QB and K keep today's slight-miss cut
+                     (0.10) either way.
 """
 from __future__ import annotations
 
@@ -77,10 +78,12 @@ def availability_cut(name: str, today):
 # Derived and equal to today's value (no entry needed): gameclock.GAME_LENGTH 4 h; stakes' no-history claim risk 0.25;
 # coming.P_BACK_AVAILABLE 0.5 (the return curve is calibrated; pick-right peaks at 0.5, interval 0.45 to 0.55).
 # On by the owner's word (23 Dec 2026, option cards): block FULL_GAIN at RB/WR/TE, good-stash INHERIT; the play-chance
-# pair, PLAY_CALIB with its cuts and PLAYS_HURT ("Review, then on"). Kept off: SLOT_SWITCH_MIN ("Keep 0.5"),
+# pair, PLAY_CALIB with its cuts and PLAYS_HURT ("Review, then on"); 24 Dec 2026: PLAY_CALIB_QBK, the kicker layer
+# ("Switch on for K"). Kept off: SLOT_SWITCH_MIN ("Keep 0.5"),
 # REPL_RANK and REPL_RANK_KDEF (a season replay of adds and drops decides first); the served-scale availability cuts
 # (IN_DOUBT_P 0.45, SLIGHT_MISS 0.55, SUB_SOUND_P 0.60) are never read while PLAY_CALIB is on.
-ON: frozenset | bool = frozenset({"FULL_GAIN", "INHERIT", "PLAY_CALIB", "PLAY_CALIB_CUTS", "PLAYS_HURT"})
+ON: frozenset | bool = frozenset({"FULL_GAIN", "INHERIT", "PLAY_CALIB", "PLAY_CALIB_CUTS", "PLAYS_HURT",
+                                   "PLAY_CALIB_QBK"})
 
 
 def is_on(name: str) -> bool:

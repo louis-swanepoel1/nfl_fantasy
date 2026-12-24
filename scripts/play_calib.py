@@ -20,8 +20,8 @@ curve's rows ("IR (off report)"), the hurt family's chance (p_basis "hurt"), a m
 
 QB and K (reports/play_calib_qb_k.md): their chance is a learned one without a report line (qb_avail's chance he
 takes a snap; KickerModel.p_active), so they have their own layer, one fit per position in the same form
-(data/play_calib_qbk.json; K: b0, b1, active), behind their own switch, PLAY_CALIB_QBK, OFF, read only while
-PLAY_CALIB is on. Only a position whose registered verdict adopted has coefficients in the file (K; QB failed the
+(data/play_calib_qbk.json; K: b0, b1, active), behind their own switch, PLAY_CALIB_QBK (on for K: owner, 24 Dec 2026, "Switch on for K"),
+read only while PLAY_CALIB is on. Only a position whose registered verdict adopted has coefficients in the file (K; QB failed the
 points leg and is kept under `not_served`). The served number is kept as `p_play_served`, NOT `p_play_report`: the
 re-derived slight-miss cut (0.70) does not hold for a QB or K (an unlisted one 10%+ to miss sits about half the
 time), so model.chance_recalibrated stays False for them and they keep today's 0.10.
