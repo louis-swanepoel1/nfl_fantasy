@@ -131,7 +131,7 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dic
         entry["own_model"] = switch.get(p.get("pos")) if switch else None
         # The play-chance pair (private; display.public_board strips matrix): the report's chance before play_calib
         # and the plays-hurt discount d (blend_live.frozen_entry reads it back after kickoff).
-        for k in ("p_play_report", "plays_hurt"):
+        for k in ("p_play_report", "plays_hurt", "p_play_served"):
             if (p.get("matrix") or {}).get(k) is not None:
                 entry[k] = p["matrix"][k]
         # The model blend (blend_live): "blend" and the recipe that made the number ("E4+s", "R3+s" ...).

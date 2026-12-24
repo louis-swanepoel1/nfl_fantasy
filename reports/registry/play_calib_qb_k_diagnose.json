@@ -1,0 +1,434 @@
+{
+ "QB": {
+  "rows": 5255,
+  "ruled_out": 566,
+  "served_100": 0,
+  "between": 4689,
+  "by_line_level": [
+   {
+    "cell": "no status | none | active",
+    "n": 1734,
+    "served": 75.3,
+    "played": 78.8
+   },
+   {
+    "cell": "no status | none | rest",
+    "n": 1207,
+    "served": 36.1,
+    "played": 40.8
+   },
+   {
+    "cell": "no status | none | starter",
+    "n": 813,
+    "served": 90.0,
+    "played": 96.2
+   },
+   {
+    "cell": "no status | full | active",
+    "n": 299,
+    "served": 85.1,
+    "played": 92.3
+   },
+   {
+    "cell": "no status | full | starter",
+    "n": 182,
+    "served": 94.0,
+    "played": 97.8
+   },
+   {
+    "cell": "IR (off report) | none | rest",
+    "n": 93,
+    "served": 10.2,
+    "played": 25.8
+   },
+   {
+    "cell": "no status | full | rest",
+    "n": 89,
+    "served": 53.9,
+    "played": 70.8
+   },
+   {
+    "cell": "Questionable | limited | active",
+    "n": 61,
+    "served": 52.3,
+    "played": 39.3
+   },
+   {
+    "cell": "Questionable | limited | rest",
+    "n": 37,
+    "served": 25.9,
+    "played": 29.7
+   },
+   {
+    "cell": "Questionable | limited | starter",
+    "n": 28,
+    "served": 49.9,
+    "played": 60.7
+   },
+   {
+    "cell": "no status | limited | active",
+    "n": 18,
+    "served": 84.3,
+    "played": 88.9
+   },
+   {
+    "cell": "no status | limited | starter",
+    "n": 17,
+    "served": 97.5,
+    "played": 100.0
+   },
+   {
+    "cell": "Doubtful | dnp | active",
+    "n": 15,
+    "served": 13.6,
+    "played": 0.0
+   },
+   {
+    "cell": "Questionable | dnp | active",
+    "n": 12,
+    "served": 47.6,
+    "played": 33.3
+   },
+   {
+    "cell": "IR (off report) | none | active",
+    "n": 12,
+    "served": 8.0,
+    "played": 16.7
+   },
+   {
+    "cell": "Questionable | full | active",
+    "n": 10,
+    "served": 58.4,
+    "played": 80.0
+   },
+   {
+    "cell": "no status | limited | rest",
+    "n": 7,
+    "served": 30.6,
+    "played": 42.9
+   },
+   {
+    "cell": "Questionable | dnp | rest",
+    "n": 7,
+    "served": 31.0,
+    "played": 0.0
+   },
+   {
+    "cell": "Questionable | full | rest",
+    "n": 7,
+    "served": 44.1,
+    "played": 71.4
+   },
+   {
+    "cell": "Questionable | full | starter",
+    "n": 6,
+    "served": 70.4,
+    "played": 83.3
+   },
+   {
+    "cell": "no status | dnp | starter",
+    "n": 6,
+    "served": 75.8,
+    "played": 100.0
+   },
+   {
+    "cell": "Doubtful | limited | active",
+    "n": 6,
+    "served": 5.3,
+    "played": 0.0
+   },
+   {
+    "cell": "no status | dnp | rest",
+    "n": 5,
+    "served": 32.0,
+    "played": 20.0
+   },
+   {
+    "cell": "no status | dnp | active",
+    "n": 4,
+    "served": 79.8,
+    "played": 50.0
+   },
+   {
+    "cell": "Doubtful | limited | rest",
+    "n": 3,
+    "served": 6.4,
+    "played": 0.0
+   },
+   {
+    "cell": "Questionable | dnp | starter",
+    "n": 3,
+    "served": 64.3,
+    "played": 33.3
+   },
+   {
+    "cell": "Doubtful | limited | starter",
+    "n": 2,
+    "served": 18.1,
+    "played": 0.0
+   },
+   {
+    "cell": "Doubtful | full | rest",
+    "n": 1,
+    "served": 5.3,
+    "played": 0.0
+   },
+   {
+    "cell": "IR (off report) | full | rest",
+    "n": 1,
+    "served": 18.0,
+    "played": 0.0
+   },
+   {
+    "cell": "Doubtful | dnp | starter",
+    "n": 1,
+    "served": 22.0,
+    "played": 0.0
+   },
+   {
+    "cell": "Note | none | rest",
+    "n": 1,
+    "served": 93.0,
+    "played": 100.0
+   },
+   {
+    "cell": "Doubtful | dnp | rest",
+    "n": 1,
+    "served": 6.8,
+    "played": 0.0
+   },
+   {
+    "cell": "Questionable | none | starter",
+    "n": 1,
+    "served": 21.8,
+    "played": 0.0
+   }
+  ],
+  "by_level": [
+   {
+    "cell": "active",
+    "n": 2171,
+    "served": 74.9,
+    "played": 78.2
+   },
+   {
+    "cell": "rest",
+    "n": 1459,
+    "served": 35.2,
+    "played": 41.2
+   },
+   {
+    "cell": "starter",
+    "n": 1059,
+    "served": 89.2,
+    "played": 95.0
+   }
+  ],
+  "in_doubt": {
+   "rows_not_ruled_out": 4689,
+   "flagged": 3812,
+   "flagged_unlisted": 3505,
+   "flagged_unlisted_played": 2346
+  },
+  "in_doubt_top_level": {
+   "rows": 1059,
+   "unlisted": 1018,
+   "flagged_unlisted": 708,
+   "played": 675,
+   "by_season": {
+    "2021": [
+     140,
+     178
+    ],
+    "2022": [
+     142,
+     173
+    ],
+    "2023": [
+     143,
+     172
+    ],
+    "2024": [
+     127,
+     175
+    ],
+    "2025": [
+     151,
+     177
+    ],
+    "2026": [
+     5,
+     143
+    ]
+   }
+  }
+ },
+ "K": {
+  "rows": 3127,
+  "ruled_out": 274,
+  "served_100": 0,
+  "between": 2853,
+  "by_line_level": [
+   {
+    "cell": "no status | none | kicked last game",
+    "n": 2364,
+    "served": 95.2,
+    "played": 98.5
+   },
+   {
+    "cell": "no status | none | rest",
+    "n": 276,
+    "served": 86.2,
+    "played": 93.5
+   },
+   {
+    "cell": "no status | none | active",
+    "n": 213,
+    "served": 83.1,
+    "played": 91.1
+   }
+  ],
+  "by_level": [
+   {
+    "cell": "kicked last game",
+    "n": 2364,
+    "served": 95.2,
+    "played": 98.5
+   },
+   {
+    "cell": "rest",
+    "n": 276,
+    "served": 86.2,
+    "played": 93.5
+   },
+   {
+    "cell": "active",
+    "n": 213,
+    "served": 83.1,
+    "played": 91.1
+   }
+  ],
+  "in_doubt": {
+   "rows_not_ruled_out": 2853,
+   "flagged": 1336,
+   "flagged_unlisted": 1336,
+   "flagged_unlisted_played": 1287
+  },
+  "in_doubt_top_level": {
+   "rows": 2364,
+   "unlisted": 2364,
+   "flagged_unlisted": 1064,
+   "played": 1047,
+   "by_season": {
+    "2021": [
+     380,
+     411
+    ],
+    "2022": [
+     372,
+     402
+    ],
+    "2023": [
+     0,
+     434
+    ],
+    "2024": [
+     28,
+     399
+    ],
+    "2025": [
+     284,
+     413
+    ],
+    "2026": [
+     0,
+     305
+    ]
+   }
+  }
+ },
+ "DEF": {
+  "rows": 2974,
+  "ruled_out": 0,
+  "served_100": 2974,
+  "between": 0,
+  "by_line_level": [
+   {
+    "cell": "no status | none | kicked last game",
+    "n": 2588,
+    "served": 100.0,
+    "played": 100.0
+   },
+   {
+    "cell": "no status | none | active",
+    "n": 194,
+    "served": 100.0,
+    "played": 100.0
+   },
+   {
+    "cell": "no status | none | rest",
+    "n": 192,
+    "served": 100.0,
+    "played": 100.0
+   }
+  ],
+  "by_level": [
+   {
+    "cell": "kicked last game",
+    "n": 2588,
+    "served": 100.0,
+    "played": 100.0
+   },
+   {
+    "cell": "active",
+    "n": 194,
+    "served": 100.0,
+    "played": 100.0
+   },
+   {
+    "cell": "rest",
+    "n": 192,
+    "served": 100.0,
+    "played": 100.0
+   }
+  ],
+  "in_doubt": {
+   "rows_not_ruled_out": 2974,
+   "flagged": 0,
+   "flagged_unlisted": 0,
+   "flagged_unlisted_played": 0
+  },
+  "in_doubt_top_level": {
+   "rows": 2588,
+   "unlisted": 2588,
+   "flagged_unlisted": 0,
+   "played": 0,
+   "by_season": {
+    "2021": [
+     0,
+     448
+    ],
+    "2022": [
+     0,
+     444
+    ],
+    "2023": [
+     0,
+     448
+    ],
+    "2024": [
+     0,
+     448
+    ],
+    "2025": [
+     0,
+     448
+    ],
+    "2026": [
+     0,
+     352
+    ]
+   }
+  }
+ }
+}

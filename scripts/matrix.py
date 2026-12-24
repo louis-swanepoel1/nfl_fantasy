@@ -1076,6 +1076,9 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
     if live and PC.is_on():
         # Off by default (derived_r6 PLAY_CALIB): his own chance recalibrated for regulars; roles read p_play_roles.
         PC.apply(rows, {g for g, by_wk in d.rows.items() if w - 1 in by_wk or w - 2 in by_wk}, s, w)
+    if live and PC.qbk_on():
+        # Off (derived_r6 PLAY_CALIB_QBK; reports/play_calib_qb_k.md): a kicker's own chance, his position's layer.
+        PC.apply_qbk(rows, {g for g, by_wk in d.rows.items() if w - 1 in by_wk or w - 2 in by_wk}, s, w)
     for r in rows:
         st = stats.get(r["sleeper_id"] or "", {})
         r["actual"] = score(st, U.scoring) if st else None
@@ -1601,6 +1604,9 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
             # play_calib recalibrated his chance (the report's own number kept): the 0.70 slight-miss cut reads only
             # such a chance (status.slight_doubt's `calibrated`); private, carried in the board player's matrix
             out[r["sleeper_id"]]["p_play_report"] = r["p_play_report"]
+        if r.get("p_play_served") is not None:
+            # play_calib's QB/K layer moved his chance (the number before it, for the ledger; private like the above)
+            out[r["sleeper_id"]]["p_play_served"] = r["p_play_served"]
         if r.get("vac_out"):
             out[r["sleeper_id"]]["vac_out"] = r["vac_out"]    # display: teammates out (model.adjustments)
         try:   # display: the injuries-around-him inputs' points with nobody out (model.adjustments)
