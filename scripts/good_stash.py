@@ -55,15 +55,6 @@ def inherit_words() -> str:
     return ", ".join(f"{pos} {round(v * 100)}%" for pos, v in vals)
 
 
-def _short(name: str | None) -> str:
-    parts = (name or "").split()
-    if not parts:
-        return "the starter"
-    if len(parts) > 2 and parts[-1].rstrip(".").lower() in ("jr", "sr", "ii", "iii", "iv", "v"):
-        return parts[-2]
-    return parts[-1]
-
-
 def cut_values(values: dict, pos_of: dict, counts: dict) -> dict:
     """{pos: the value of the last startable player at pos this week} (RB 24th, WR 36th, TE 12th here)."""
     by = {}
@@ -244,14 +235,26 @@ def find(players: list[dict], shares: dict, values: dict, counts: dict, rostered
             if pos not in cut or x < cut[pos]:
                 continue                   # wouldn't rank as a starter even with the job
             miss = max(1.0 - (p_play if p_play is not None else 1.0), miss_week.get(pos, 0.0))
-            lead_short = _short(lead.get("name"))
-            reason = f"{lead_short}'s backup: {x:.1f} a week if he sits"
-            out.append({"id": c["id"], "name": c["name"], "pos": pos, "team": team, "behind": lead_short,
+            out.append({"id": c["id"], "name": c["name"], "pos": pos, "team": team, "_lead": lead.get("name"),
                         "behind_id": lead["id"], "if_starter": round(x, 1), "miss": round(miss, 3),
-                        "score": round(x * miss, 3), "reason": reason[:SAY_MAX]})
+                        "score": round(x * miss, 3)})
     best = {}
     for r in out:                         # one row a stash: his best lead
         if r["id"] not in best or (r["score"], r["behind_id"]) > (best[r["id"]]["score"], best[r["id"]]["behind_id"]):
             best[r["id"]] = r
-    rows = sorted(best.values(), key=lambda r: (-r["score"], -r["if_starter"], r["id"]))
-    return rows[:MAX_ROWS]
+    rows = sorted(best.values(), key=lambda r: (-r["score"], -r["if_starter"], r["id"]))[:MAX_ROWS]
+    return name_leads(rows)
+
+
+def name_leads(rows: list[dict]) -> list[dict]:
+    """Each row's lead named once, by suggestions.short_names over every name the card shows (the stashes and
+    their leads): the last name, or first and last when two of them share it, so Brian Robinson Jr. behind
+    Bijan Robinson reads "Bijan Robinson's backup, if he sits", never "Robinson's backup" (owner, 24 Dec 2026:
+    the number is the row's big number, stated once). Pops the working "_lead" key."""
+    from suggestions import short_names
+    nm = short_names([r.get("name") for r in rows] + [r.get("_lead") for r in rows])
+    for r in rows:
+        lead = r.pop("_lead", None)
+        r["behind"] = nm(lead) if lead and str(lead).split() else "the starter"
+        r["reason"] = f"{r['behind']}'s backup, if he sits"[:SAY_MAX]
+    return rows
