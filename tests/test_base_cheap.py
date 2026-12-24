@@ -40,7 +40,18 @@ def ros(ctx, basis="median", pos="RB", pid="p1"):
     return M.Ctx.skill_ros_live(ctx, {"pos": pos, "team": "KC", "gsis": "g1"}, pid, 12, basis)["weekly"]
 
 
+def r1_flat_off(case):
+    """This suite tests DERIVED_BASE_CHEAP alone: R1's flat share (later_weeks.DERIVED_R1_FLAT, shipped on for WR on
+    the mean basis) is patched off for the test; its precedence over this switch is pinned in tests/test_r1_flat.py."""
+    p = mock.patch.object(LW, "DERIVED_R1_FLAT", False)
+    p.start()
+    case.addCleanup(p.stop)
+
+
 class Off(unittest.TestCase):
+    def setUp(self):
+        r1_flat_off(self)
+
     def test_switch_is_off(self):
         self.assertIs(LW.DERIVED_BASE_CHEAP, False)
 
@@ -70,13 +81,20 @@ class Off(unittest.TestCase):
         src = Path(M.__file__).read_text()
         self.assertIn("if _LW.base_own_wanted() and inp.matrix is not None else {})", src)
         self.assertIn("if LW.base_own_wanted() else None)", src)
-        self.assertIs(LW.base_own_wanted(), False)       # off (with DERIVED_R1_FLAT off): nothing is kept or read
+        self.assertIs(LW.base_own_wanted(), False)       # off (with DERIVED_R1_FLAT patched off): nothing kept or read
         with mock.patch.object(LW, "DERIVED_BASE_CHEAP", True):
+            self.assertIs(LW.base_own_wanted(), True)
+
+    def test_shipped_the_build_keeps_own_models_numbers(self):
+        # As shipped, R1's flat share is on (WR, mean basis; owner, 24 Dec 2026), so the build keeps and reads
+        # own_model's own later numbers although this switch is off.
+        with mock.patch.object(LW, "DERIVED_R1_FLAT", True):
             self.assertIs(LW.base_own_wanted(), True)
 
 
 class On(unittest.TestCase):
     def setUp(self):
+        r1_flat_off(self)
         p = mock.patch.object(LW, "DERIVED_BASE_CHEAP", True)
         p.start()
         self.addCleanup(p.stop)

@@ -19,11 +19,13 @@ NEXT = {"mean": 14.0, "healthy": 13.0}
 
 def board(points=(20.0, 10.0, 30.0)):
     """A stand-in for model.Ctx with just what skill_ros_live reads."""
-    return SimpleNamespace(
+    ctx = SimpleNamespace(
         live_values=lambda pid, team: (ENTRY, ENTRY, NEXT),
         skill_ros=lambda prof, start, k: {"weekly": {12: 9.0, 13: 9.5, 14: 9.1, 15: None, 16: 9.3}},
         ros=lambda weekly: {"value": round(sum(v for v in weekly.values() if v is not None), 1)},
-        season_points=lambda prof, before: list(points))
+        season_points=lambda prof, before: list(points), base_raw_values={})
+    ctx.base_own = lambda pid, basis="median": M.Ctx.base_own(ctx, pid, basis)   # R1's flat share (shipped on) reads it
+    return ctx
 
 
 def ros(ctx, basis="mean"):

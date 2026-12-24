@@ -30,8 +30,9 @@ def board(later=LATER):
         live_values=lambda pid, team: (ENTRY, ENTRY, NEXT),
         skill_ros=lambda prof, start, k: {"weekly": {12: 9.0, 13: 9.5, 14: 9.1, 15: None, 16: 9.3, 17: 9.0}},
         ros=lambda weekly: {"value": round(sum(v for v in weekly.values() if v is not None), 1)},
-        season_points=lambda prof, before: [], base_later_values=later)
+        season_points=lambda prof, before: [], base_later_values=later, base_raw_values={})
     ctx.base_later = lambda pid, basis="median": M.Ctx.base_later(ctx, pid, basis)
+    ctx.base_own = lambda pid, basis="median": M.Ctx.base_own(ctx, pid, basis)   # R1's flat share (shipped on) reads it
     return ctx
 
 

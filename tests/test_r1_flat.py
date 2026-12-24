@@ -1,6 +1,7 @@
-"""later_weeks.DERIVED_R1_FLAT (reports/later_weeks_r1_flat.md): off = today's numbers exactly and nothing is read,
-on = R1's flat 0.30 share of own_model's own next-week / neutral mix at RB and WR on the bases that passed (the mean
-basis), once, ahead of the other two later-week Base switches (offline, synthetic; stdlib only)."""
+"""later_weeks.DERIVED_R1_FLAT (reports/later_weeks_r1_flat.md): shipped ON for WR on the mean basis only, by the
+owner's word, 24 Dec 2026 ("WR-only on for 2027"). On = R1's flat 0.30 share of own_model's own next-week / neutral
+mix at the positions in R1_FLAT_POS on the bases that passed (the mean basis), once, ahead of the other two later-week
+Base switches; off (patched) = today's numbers exactly and nothing is read (offline, synthetic; stdlib only)."""
 import sys
 import unittest
 from pathlib import Path
@@ -40,9 +41,18 @@ def ros(ctx, basis="median", pos="RB", pid="p1"):
     return M.Ctx.skill_ros_live(ctx, {"pos": pos, "team": "KC", "gsis": "g1"}, pid, 12, basis)["weekly"]
 
 
+def switched_off(case):
+    """Patch the switch off for the rest of the test (the shipped setting is on)."""
+    p = mock.patch.object(LW, "DERIVED_R1_FLAT", False)
+    p.start()
+    case.addCleanup(p.stop)
+
+
 class Off(unittest.TestCase):
-    def test_switch_is_off(self):
-        self.assertIs(LW.DERIVED_R1_FLAT, False)
+    """The switch patched off: today's numbers exactly, nothing read."""
+
+    def setUp(self):
+        switched_off(self)
 
     def test_off_is_identical_on_both_bases(self):
         self.assertIs(LW.base_own_wanted(), False)
@@ -91,10 +101,13 @@ class TheShare(unittest.TestCase):
 
 
 class On(unittest.TestCase):
+    """The mechanism with round 1's set, ("RB", "WR") (the shipped set, ("WR",), is pinned in Shipped)."""
+
     def setUp(self):
-        p = mock.patch.object(LW, "DERIVED_R1_FLAT", True)
-        p.start()
-        self.addCleanup(p.stop)
+        for name, v in (("DERIVED_R1_FLAT", True), ("R1_FLAT_POS", ("RB", "WR"))):
+            p = mock.patch.object(LW, name, v)
+            p.start()
+            self.addCleanup(p.stop)
 
     def test_on_moves_later_weeks_only(self):
         self.assertIs(LW.base_own_wanted(), True)
@@ -160,11 +173,8 @@ SETTINGS = (("RB", "WR"), ("WR",), ("RB",), ())
 class ThePositions(unittest.TestCase):
     """R1_FLAT_POS: the positions R1's flat share reaches while the switch is on (round 2's WR-only setting)."""
 
-    def test_pinned_off_and_default_set(self):
-        self.assertIs(LW.DERIVED_R1_FLAT, False)
-        self.assertEqual(LW.R1_FLAT_POS, ("RB", "WR"))
-
     def test_off_whatever_the_set(self):
+        switched_off(self)
         today = {(pos, basis, c): LW.weekly(WEEKS, 12, *c, pos, basis=basis, base_own=20.0)
                  for pos in ("RB", "WR", "TE", None) for basis in BASES for c in CASES}
         for setting in SETTINGS + (("TE",), ("RB", "WR", "TE")):
@@ -227,6 +237,95 @@ class ThePositions(unittest.TestCase):
             w = LW.weekly(WEEKS, 12, 14.0, 10.0, None, "RB", base_weeks={14: 40.0}, basis="median", base_own=20.0)
             b = LW.CHEAP_SHARE["median"]["RB"]
             self.assertEqual(w[14], round((1 - b) * 12.0 + b * 20.0, 1))
+
+
+POSITIONS = ("RB", "WR", "TE", "QB", "K", "DEF", None)
+
+
+def off_and_on(fn):
+    """fn() with the switch patched off, then as shipped."""
+    with mock.patch.object(LW, "DERIVED_R1_FLAT", False):
+        off = fn()
+    return off, fn()
+
+
+class Shipped(unittest.TestCase):
+    """The shipped setting (owner, 24 Dec 2026: "WR-only on for 2027") against the switch patched off. Turning the
+    switch off, or changing R1_FLAT_POS, fails here."""
+
+    def test_pinned_on_wr_only_mean_basis(self):
+        self.assertIs(LW.DERIVED_R1_FLAT, True)
+        self.assertEqual(LW.R1_FLAT_POS, ("WR",))
+        self.assertEqual(LW.R1_FLAT_BASES, ("mean",))
+        self.assertEqual(LW.R1_FLAT_SHARE["WR"], 0.30)
+        self.assertEqual(LW.R1_FLAT_SHARE.get("RB"), 0.30)     # kept, so widening is one line (R1_FLAT_POS)
+        self.assertIs(LW.base_own_wanted(), True)
+        self.assertIs(LW.DERIVED_BASE_CHEAP, False)
+        self.assertIs(LW.DERIVED_BASE, False)
+        self.assertEqual(LW.cheap_share("WR", "mean"), 0.30)
+        for pos, basis in (("WR", "median"), ("RB", "mean"), ("RB", "median"), ("TE", "mean"), ("QB", "mean")):
+            self.assertEqual(LW.cheap_share(pos, basis), 0.0)
+
+    def test_rb_and_te_never_move(self):                                     # (a)
+        for pos in ("RB", "TE"):
+            for basis in BASES:
+                off, on = off_and_on(lambda: ros_full(board(), basis, pos))
+                self.assertEqual(on, off)
+                for c in CASES:
+                    off, on = off_and_on(lambda: LW.weekly(WEEKS, 12, *c, pos, basis=basis, base_own=20.0))
+                    self.assertEqual(on, off)
+
+    def test_this_week_and_next_never_move(self):                            # (b)
+        for pos in POSITIONS:
+            for basis in BASES:
+                off, on = off_and_on(lambda: ros(board(), basis, pos))
+                self.assertEqual((on[12], on[13]), (off[12], off[13]))
+                for c in CASES:
+                    off, on = off_and_on(lambda: LW.weekly(WEEKS, 12, *c, pos, basis=basis, base_own=20.0))
+                    self.assertEqual((on[12], on[13]), (off[12], off[13]))
+
+    def test_wr_mean_week_after_next(self):                                  # (c)
+        ctx = board()
+        base = LW.base_own_value(*ctx.base_own("p1", "mean"))
+        self.assertEqual(base, 16.0)                                         # 0.5 x 18 + 0.5 x 14
+        off, on = off_and_on(lambda: ros_full(board(), "mean", "WR"))
+        moved = 0
+        for w, v in off["weekly"].items():
+            if w <= 13 or v is None:
+                self.assertEqual(on["weekly"][w], v)
+            else:
+                self.assertEqual(on["weekly"][w], round(0.70 * v + 0.30 * base, 1))
+                moved += on["weekly"][w] != v
+        self.assertEqual(moved, 3)                                           # weeks 14, 16, 17 (15 a bye)
+        self.assertNotEqual(on["value"], off["value"])
+        off, on = off_and_on(lambda: ros_full(board(), "median", "WR"))      # the shown median weeks: identical
+        self.assertEqual(on, off)
+        off, on = off_and_on(lambda: ros_full(board(), "mean", "WR", pid="p3"))   # no Base number: today's value
+        self.assertEqual(on, off)
+
+    def test_qb_k_def_never_move(self):                                      # (d)
+        for pos in ("QB", "K", "DEF", None):
+            for basis in BASES:
+                off, on = off_and_on(lambda: ros_full(board(), basis, pos))
+                self.assertEqual(on, off)
+                for c in CASES:
+                    off, on = off_and_on(lambda: LW.weekly(WEEKS, 12, *c, pos, basis=basis, base_own=20.0))
+                    self.assertEqual(on, off)
+        # QB (model.qb_ros) and K/DEF (waivers.kdef_ros_live) never read the share: the only reader of base_own is
+        # Ctx.skill_ros_live (RB/WR/TE).
+        scripts = Path(M.__file__).resolve().parent
+        readers = [p.name for p in scripts.glob("*.py") if p.name != "later_weeks.py"
+                   and ("base_own=" in p.read_text() or "cheap_share(" in p.read_text())]
+        self.assertEqual(readers, ["model.py"])
+        self.assertEqual(Path(M.__file__).read_text().count("base_own=LW.base_own_value("), 1)
+
+    def test_widening_to_rb_is_one_line(self):                               # (e)
+        with mock.patch.object(LW, "R1_FLAT_POS", ("RB", "WR")):
+            off, on = off_and_on(lambda: ros_full(board(), "mean", "RB"))
+            flat = round(0.70 * 12.0 + 0.30 * 16.0, 1)
+            self.assertEqual(on["weekly"], {**off["weekly"], 14: flat, 16: flat, 17: flat})
+            self.assertEqual(ros_full(board(), "median", "RB"), off_and_on(lambda: ros_full(board(), "median", "RB"))[0])
+            self.assertEqual(ros_full(board(), "mean", "TE"), off_and_on(lambda: ros_full(board(), "mean", "TE"))[0])
 
 
 if __name__ == "__main__":
