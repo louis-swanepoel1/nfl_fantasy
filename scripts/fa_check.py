@@ -89,7 +89,7 @@ def listed_ids(wv: dict) -> set[str]:
     shown adds), the keeper stashes the page shows and the free agent the Questionable-starter line names
     (waivers.questionable_add)."""
     ids = set()
-    for key in ("targets", "second_look", "spikes"):
+    for key in ("targets", "second_look", "spikes", "mate_out"):     # mate_out: the Teammate out list (display)
         ids |= {str(r.get("player_id")) for r in (wv.get(key) or [])}
     for st in (wv.get("plan") or {}).get("steps") or []:
         if (st.get("add") or {}).get("id"):

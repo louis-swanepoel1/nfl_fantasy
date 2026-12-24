@@ -281,7 +281,8 @@ def rank(cands: list[dict], n: int = MAX_ROWS, now: datetime | None = None) -> l
                 continue
             m = next(x for x in key_mates(c) if x["name"] == mate)
             if r.get("key_mate_out") is None or m["share"] > r["key_mate_out"]["share"]:
-                r["key_mate_out"] = {"name": mate, "share": m["share"], "status": m.get("status")}
+                r["key_mate_out"] = {"name": mate, "share": m["share"], "status": m.get("status"),
+                                     "games_out": m.get("games_out")}   # display only (mate_list's since)
             if r not in keep:
                 keep.append(r)
     # Key teammate in doubt: the same surfacing, per (team, teammate), for rows no key teammate out
@@ -335,6 +336,65 @@ def rank(cands: list[dict], n: int = MAX_ROWS, now: datetime | None = None) -> l
     return out
 
 
+MATE_ONLY = frozenset({"mate_out"})    # the signs that alone send a key-teammate-out row to the Teammate out list
+
+
+def split_mate_out(rows: list[dict]) -> tuple[list[dict], list[dict]]:
+    """rank()'s rows as (gamble_rows, mate_rows) (owner, 24 Dec 2026: the Teammate out list, folded on Waivers).
+    A row a key teammate out surfaced (key_mate_out) whose only sign beyond trending is that teammate out goes
+    to mate_rows; one with another sign too (snap, usage, new QB, a teammate in doubt) stays in gamble_rows and
+    is not repeated. No player is in both; rows in doubt only are untouched; both keep rank()'s order, so the
+    gamble list is what it showed before minus the rows that moved (no row cut before comes back)."""
+    gamble, mate = [], []
+    for r in rows or []:
+        only = set(r.get("codes") or ()) - {"trending"}
+        (mate if r.get("key_mate_out") and only and only <= MATE_ONLY else gamble).append(r)
+    return gamble, mate
+
+
+MATE_LINE = "{mate} out · beats our number {pct}% of the time"
+
+
+def mate_list(rows: list[dict]) -> list[dict]:
+    """board.waivers.mate_out: the Teammate out rows (split_mate_out's mate_rows), display fields only.
+    Order: WR/TE before RB, then the largest role out first, our number this week, name. Each row's line is
+    "<teammate> out · beats our number N% of the time", N from scripts/mate_out_rates.py for his group and the
+    games since the teammate went out (since = 1 + the games he has missed in a row, mates_out's games_out;
+    unknown: the group's all-games rate); "<teammate> out" alone where the group has no rate. The same form
+    under 50%. Shared surnames among these names read in full (suggestions.short_names). Nothing decides on
+    it: no projection, rank, bid, drop or suggestion reads it."""
+    import mate_out_rates as MR
+    from model import say_cap
+    from suggestions import short_names
+    rows = [r for r in rows or [] if r.get("key_mate_out") and MR.group(r.get("pos"))]
+    nm = short_names([r["key_mate_out"].get("name") for r in rows] + [r.get("name") for r in rows])
+    out = []
+    for r in rows:
+        k = r["key_mate_out"]
+        go = k.get("games_out")
+        since = None if isinstance(go, bool) or not isinstance(go, int) or go < 0 else go + 1
+        rt = MR.rate(r.get("pos"), since) or {}
+        pct = None if rt.get("rate") is None else int(round(rt["rate"] * 100))
+        mate = nm(k.get("name"))
+        line = MATE_LINE.format(mate=mate, pct=pct) if pct is not None else f"{mate} out"
+        out.append({"player_id": r.get("player_id"), "name": r.get("name"), "pos": r.get("pos"),
+                    "team": r.get("team"), "this_week": r.get("this_week"),
+                    "this_week_played": r.get("this_week_played"), "kickoff_utc": r.get("kickoff_utc"),
+                    "mate": {"name": k.get("name"), "share": k.get("share"), "status": k.get("status")},
+                    "since": since, "rate": rt.get("rate"), "n": rt.get("n"),
+                    "line": say_cap(line)})
+    out.sort(key=lambda x: (0 if MR.group(x["pos"]) == "REC" else 1, -(x["mate"]["share"] or 0.0),
+                            -(x["this_week"] if x["this_week"] is not None else -1e9), x["name"] or ""))
+    return out
+
+
+def mate_likely() -> dict:
+    """board.waivers.mate_out_likely: per group, whether the card may say "likely to beat our number"
+    (mate_out_rates.LIKELY, the registered wording rule)."""
+    import mate_out_rates as MR
+    return dict(MR.LIKELY)
+
+
 def team_shares(d, team: str, week: int) -> dict:
     """{gsis: (target share, carry share)} over the team's last four games before `week`
     (the same window as matrix.vacated)."""
@@ -376,6 +436,26 @@ def _status_now(sp: dict, g, report: dict | None, live: bool):
     return rep
 
 
+def games_missed(d, team: str, week: int, g) -> int | None:
+    """How many of the team's games this season immediately before `week` (latest first, consecutive) the
+    teammate missed: no stat line of his for this team that week (a bye is no team game and is skipped). A
+    teammate traded or released counts the games since he last played for the team. Display only: the
+    Teammate out list's "games since he went out" (mate_list's since = 1 + this; the measured definition is
+    scripts/dev/mategap/lib.py since_table). None when the team's games or stat lines aren't known."""
+    tw, btw = getattr(d, "team", None), getattr(d, "by_team_week", None)
+    if not tw or btw is None or not g or not team:
+        return None
+    weeks = [w for w in range(week - 1, 0, -1) if (team, w) in tw]
+    if not weeks:
+        return None
+    n = 0
+    for w in weeks:
+        if any(r.get("player_id") == g for r in btw.get((team, w)) or ()):
+            break
+        n += 1
+    return n
+
+
 def mates_out(d, sleeper_players: dict, team: str, pos: str, week: int, me_pid: str, nfl_team,
               cache: dict, pending=frozenset(), live: bool = False, report: dict | None = None) -> list[dict]:
     """Teammates in his position group (receivers for WR/TE, backs for RB) listed out this
@@ -412,7 +492,8 @@ def mates_out(d, sleeper_players: dict, team: str, pos: str, week: int, me_pid: 
                 continue
             rows.append({"pid": pid, "name": sp.get("full_name") or pid, "pos": sp.get("position"),
                          "status": st, "gone": gone,
-                         "tgt": shares[g][0], "car": shares[g][1]})
+                         "tgt": shares[g][0], "car": shares[g][1],
+                         "games_out": games_missed(d, team, week, g)})
         cache[team] = rows
     group = ("RB",) if pos == "RB" else ("WR", "TE")
     key = "car" if pos == "RB" else "tgt"
@@ -428,7 +509,7 @@ def mates_out(d, sleeper_players: dict, team: str, pos: str, week: int, me_pid: 
             words, doubt = _is_words(m["status"]), None
         else:      # questionable, or a listing nobody has named
             words, doubt = _doubt_words(m["status"]), "questionable"
-        row = {"name": m["name"], "status": words, "share": round(m[key], 3)}
+        row = {"name": m["name"], "status": words, "share": round(m[key], 3), "games_out": m.get("games_out")}
         if doubt:
             row["doubt"] = doubt
         elif m.get("gone") is None and AV.is_long_term(m["status"]):
