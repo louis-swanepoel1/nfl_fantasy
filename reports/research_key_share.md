@@ -246,7 +246,8 @@ close pairs about as often with the sign as without it; the higher rate at today
   net lift is close to zero partly for that reason.
 - A known-out teammate is one whose matrix row says Out, Doubtful or a reserve status, or who has no row. Many
   reserve-list players have a clean row and do not count (the row builder's report); absent_any_dnp is the
-  check on that, and it points the same way.
+  check on that. For REC it points the same way. For RB it does not leave the answer alone: see the review note
+  at the end.
 - The sum objective rewards volume: a lower cut that adds rows a little over the baseline wins on net points even
   if the page would then show a line on most team-weeks with any absence (2,004 rows against 290 in six seasons).
   Whether the page wants that many lines is a display call the numbers do not make.
@@ -450,4 +451,13 @@ Rows per season (today / derived): 2021 154/619, 2022 234/725, 2023 116/463, 202
 | MATE_SHARE | REC | 0.15 | 0.05 (edge) | +0.207 | +3.04 | -0.1 | 2361 | measured, stands: the pick is the extended grid's edge, which is never an answer |
 
 Every variant registered in `reports/registry/key_share.jsonl` has a result line (15 registered: 10 for `key_share_cut`, 5 for `mate_share_cut`). Both controls score exactly 0. Today's four values stand.
+
+## Review note (project manager, 24 Dec 2026)
+
+Checked: the run reproduces `reports/research_key_share.json` and this report byte for byte from the frozen pack; 15 registrations and 15 results in the registry, one primary per idea; 29 tests pass with numpy hidden; `spikes.py` is unchanged and there is no switch module.
+
+- **What `protocol.verdict` says, and what was decided.** All four primaries return adopt True with no season below z -2 (KEY RB sound, KEY REC small win, MATE RB sound, MATE REC small win). None is adopted, on two rulings that sit beside the verdict: an edge of the data is never the answer (both REC cuts; in the registration), and a thin group gets no value (both RB cuts; the registration names a group thin, the no-value consequence was the scorer's ruling, written in `score.py` before scoring). The owner may overrule the second.
+- **The would-start test fails at every cut.** Surfaced receivers start 10.3% of the time at today's cut and 13.9% at 0.05; the same kind of player with no teammate out starts 12.1% (WR) and 20.6% (TE). The sign finds players who beat our number by about half a point, not starters. Pick-right on close pairs is 69.6% at today's cut (107 pairs), 64.3% at 0.05 (700) and 62.9% with no sign (2,497).
+- **RB is thin partly because of the known-out rule.** Reserve-list players with a clean matrix row do not count as out (450 of 910 did-not-play absences of share 0.10 or more). Counting every did-not-play (`absent_any_dnp`) gives RB 393 surfaced rows at 0.10 or more, over the 300 bar, picks of 0.05 to 0.15 and a pooled gain of +1.056 a row (z +6.34, no season below +0.7). That reading is not point-in-time (gameday inactives are known 90 minutes before kickoff, healthy scratches not at all), so it is a diagnostic only, but it says today's RB 0.40 is more likely too high than right.
+- **Next run (one registration for both constants):** count a reserve-list roster status as known out, rebuild the pack with absent shares from 0, grid from 0.0, and a per-row objective with a minimum n beside the sum.
 
