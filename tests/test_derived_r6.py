@@ -89,7 +89,8 @@ class Derived(unittest.TestCase):
                                      "IN_DOUBT_P": 0.45, "SLIGHT_MISS": 0.55, "SUB_SOUND_P": 0.60,
                                      "PLAY_CALIB": True,
                                      "PLAY_CALIB_CUTS": {"SLIGHT_MISS": 0.70},
-                                     "PLAYS_HURT": True, "PLAY_CALIB_QBK": True})
+                                     "PLAYS_HURT": True, "PLAY_CALIB_QBK": True,
+                                     "QB_IN_DOUBT_P": 0.83})
 
     def test_repl_rank_by_position(self):
         with on("REPL_RANK"):

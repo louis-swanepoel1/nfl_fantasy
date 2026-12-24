@@ -2435,6 +2435,79 @@ class Page(unittest.TestCase):
         self.render(b, "in doubt, older board", {"noLeague": True,
             "count": {f"{row(ok)} > summary .ast": 1}, "notext": {f"{row(bn)} > summary": ["*"]}}, stamp=False)
 
+    def test_the_pages_fallback_reads_the_boards_cut(self):
+        """Chief of staff, round 2 of the QB in-doubt cut: a row without players[].in_doubt falls back to the same rule
+        on the build's cut for his position (board.in_doubt_p, status.in_doubt_cuts), so the page's own 0.95 can never
+        disagree with status.in_doubt for a QB. With QB_IN_DOUBT_P on in-process (QB 0.83): an unlisted QB at 90%
+        has no star, an unlisted RB at 90% has one, an unlisted QB at 80% has one. A board without the key: 95% for all."""
+        import derived_r6 as R6
+        import status as AV
+        with mock.patch.object(R6, "ON", frozenset(R6.ON) | {"QB_IN_DOUBT_P"}):
+            b, q, bn, ok = self.doubt_board()
+            self.assertEqual(b["in_doubt_p"], {"default": 0.95, "QB": 0.83})
+            self.assertTrue(AV.in_doubt(None, 0.90, False, "RB"))
+            self.assertFalse(AV.in_doubt(None, 0.90, False, "QB"))
+            self.assertTrue(AV.in_doubt(None, 0.80, False, "QB"))
+        P = {p["id"]: p for p in b["players"]}
+        qb = P[next(l["player_id"] for l in b["lineup"] if l["slot"] == "QB")]
+        row = lambda p: f'#compare details.row[data-pid="{p["id"]}"] > summary .ast'  # noqa: E731
+
+        def at(c_qb):
+            qb.pop("slot_value", None)
+            qb.update(p_play=c_qb, p_basis=None, injury={}, exp_pts=round(16.0 * c_qb, 1), healthy_pts=16.0,
+                      range={"p10": 0.0, "p25": 9.0, "p50": 14.4, "p75": 19.0, "p90": 25.0, "p_zero": round(1 - c_qb, 3),
+                             "plays": {"p10": 8.0, "p25": 12.0, "p50": 16.0, "p75": 20.0, "p90": 26.0}})
+            ok.update(p_play=0.90, injury={}, healthy_pts=round(ok["exp_pts"] / 0.90, 1))
+            for p in b["players"]:
+                p.pop("in_doubt", None)                 # every row on the page's fallback
+            return b
+        self.render(at(0.90), "fallback on the board's cut", {"noLeague": True, "exact": {row(qb): 0, row(ok): 1}}, stamp=False)
+        # The page's own 95% restored in the fallback: the QB at 90% is starred, though status.in_doubt says he isn't.
+        html = (ROOT / "index.html").read_text()
+        old = "c > 0 && (c < doubtCut(p.pos) || !!st)"
+        self.assertEqual(html.count(old), 1)
+        out = self.run_smoke(at(0.90), "fallback on the page's own 0.95 (broken)", {"noLeague": True, "exact": {row(qb): 0}},
+                             page=lambda h: h.replace(old, "c > 0 && (c < 0.95 || !!st)"), stamp=False)
+        self.assertNotEqual(out.returncode, 0, "the page's own 0.95 can disagree with status.in_doubt for a QB")
+        self.render(at(0.80), "fallback on the board's cut, QB at 80%", {"noLeague": True, "exact": {row(qb): 1, row(ok): 1}}, stamp=False)
+        # A board from before the cut: the page's old rule, 95% for everyone.
+        old_board = at(0.90)
+        del old_board["in_doubt_p"]
+        self.render(old_board, "fallback, board without the cut", {"noLeague": True, "exact": {row(qb): 1, row(ok): 1}}, stamp=False)
+
+    def test_a_waiver_rows_fallback_reads_the_boards_cut_for_his_position(self):
+        """The Waivers row's This week tile without in_doubt (wkDoubt) passes his position to the fallback: a QB at 90%
+        on a board whose QB cut is 0.83 has no star (smoke.mjs checks each tile on the board's cut); a page that drops
+        the position reads the default 95% and stars him."""
+        import test_waivers_qb as TQ
+        b = TQ.board(my_out=True, full=True)
+        b["in_doubt_p"] = {"default": 0.95, "QB": 0.83}
+        t = b["waivers"]["targets"][0]
+        self.assertEqual(t["pos"], "QB")
+        self.assertIsInstance(t.get("this_week"), (int, float))
+        t.pop("in_doubt", None)
+        t.update(this_week_p_play=0.90, injury=None, this_week_played=False, this_week_healthy=round(t["this_week"] / 0.9, 1))
+        later = (datetime.now(timezone.utc) + timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        def unplayed(o):                                # every game still to come on the viewer's clock
+            if isinstance(o, dict):
+                for k, v in o.items():
+                    if k == "kickoff_utc" and v:
+                        o[k] = later
+                    else:
+                        unplayed(v)
+            elif isinstance(o, list):
+                for v in o:
+                    unplayed(v)
+        unplayed(b)
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.render(b, "waiver fallback on the board's cut", stamp=False)
+        old = "inDoubt({ pos: x.pos, injury:"
+        self.assertEqual((ROOT / "index.html").read_text().count(old), 1)
+        out = self.run_smoke(b, "waiver fallback without the position (broken)", page=lambda h: h.replace(old, "inDoubt({ injury:"), stamp=False)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertRegex(out.stderr + out.stdout, r"This week tile shows")
+
     def mark_board(self, chance: float = 0.61, short: float = 0.8, ceiling: float = 2.5):
         """doubt_board with its bench player in doubt a close call: `short` expected points under the weakest
         starter he could replace, at `chance` to play. Returns (board, bench player, that starter's expected points)."""

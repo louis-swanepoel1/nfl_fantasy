@@ -39,9 +39,22 @@ The chance of playing, recalibrated (reports/play_chance_calib.md; owner, 23 Dec
                      "PLAYS_HURT"}.
     PLAY_CALIB_QBK   play_calib's QB/K layer (reports/play_calib_qb_k.md): a kicker's own chance reads his position's
                      layer (data/play_calib_qbk.json; K adopted on Brier, QB failed the points leg and has no
+<<<<<<< HEAD
                      layer in the file). On for K (owner, 24 Dec 2026: "Switch on for K"); named; read only while
                      PLAY_CALIB is on. QB stays off (no layer in the file). QB and K keep today's slight-miss cut
                      (0.10) either way.
+=======
+                     layer in the file). OFF; named; read only while PLAY_CALIB is on. QB and K keep today's
+                     slight-miss cut (0.10) either way.
+
+The QB in-doubt cut (reports/registry/qb_in_doubt_cut.json; scripts/dev/qbdoubt/):
+    QB_IN_DOUBT_P    status.in_doubt_p("QB"): an unlisted QB under it is in doubt (today the shared 0.95). Derived
+                     0.83 (nested walk-forward pick on 2021-25; pooled optimum and plateau centre 0.83): over it an
+                     expected-starter QB sits under 5% of the time, the in-doubt rule's meaning. A flag cut only: no
+                     chance of playing and no projection moves. OFF; named (`ON = True` does not reach it). Read on
+                     the QB's served chance, which play_calib never recalibrates, so it does not depend on
+                     PLAY_CALIB; named on, it also wins over IN_DOUBT_P for a QB. SLIGHT_MISS stays 0.10 for a QB.
+>>>>>>> origin/claude/qb-in-doubt
 """
 from __future__ import annotations
 
@@ -58,6 +71,7 @@ VALUES = {
     "PLAY_CALIB_CUTS": {"SLIGHT_MISS": 0.70},
     "PLAYS_HURT": True,
     "PLAY_CALIB_QBK": True,
+    "QB_IN_DOUBT_P": 0.83,      # status.in_doubt_p("QB"); named only, off (not in ON)
 }
 SERVED_SCALE = ("IN_DOUBT_P", "SLIGHT_MISS", "SUB_SOUND_P")     # derived on today's served chance of playing
 
