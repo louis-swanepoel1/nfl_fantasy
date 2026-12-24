@@ -72,3 +72,11 @@ Independent read-only review of ae5f17c2..bdef254e: **pass, no blocking finding*
 Not pushed, not merged; `blend-train` untouched. The PR is the chief of staff's to open.
 
 Final check: `python3 scripts/dev/docs_check.py` on 4f1e4d1a (the commit adding this report and the primary result, reports only): missing lines and tokens 0; the gate was not run a third time.
+
+## Project manager's check (24 Dec 2026, on 70712f9d)
+
+- **Gate re-run on the final head** (70712f9d, numpy hidden, network blocked): 152 modules, 3,838 tests, 0 failures, 0 errors, 89 skipped, 510 s. `docs_check.py`: missing lines and tokens 0.
+- **Reading table recomputed** from `git show ae5f17c2:scripts/returns.py` against the head on the committed table (7 positions x 8 injuries): 1 of 56 flag cells differs, QB concussion ({week no, later yes} to None). A parameter file with no table: no difference.
+- **Mutation repeated in place** (`later` back to the body-only rule): 4 failures in `tests.test_hurt_last_game` (2 new, 2 updated tests); restored, 56 pass.
+- **Archive:** the one CLAUDE.md line that changed is in `reports/rules_detail.md` word for word. Registry: only the round 4 file changed, 8 lines added, 0 removed. `data/`, `tests/test_cards_absence.py` and `BACKLOG.md` are equal to ae5f17c2; no switch moved (this round has none). Nothing pushed.
+- **Miss size and pick-right:** not scored, as registered: 0 QB points rows are saved, and the change is the owner's decision, not an adoption verdict (`protocol.verdict` not called).
