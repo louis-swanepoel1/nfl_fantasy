@@ -3,6 +3,7 @@
 Skips when Node or Playwright is missing, unless REQUIRE_BROWSER=1 (CI sets it,
 so a missing browser fails the deploy instead of passing quietly).
 """
+import copy
 import json
 import os
 import shutil
@@ -363,15 +364,37 @@ class Page(unittest.TestCase):
             self.assertEqual(out.returncode, 0, out.stderr or out.stdout)
 
     def test_good_stashes_render(self):
-        """Good stashes (owner, 16 Dec 2026): the fold renders from waivers.good_stashes, at most 5 rows."""
+        """Good stashes (owner, 16 Dec 2026): the fold renders from waivers.good_stashes, at most 5 rows. Owner, 24 Dec
+        2026 ("Good stashes spacing is wrong"): the Waivers row layout at 360x640 and 390x664 (padding inside the card,
+        the number on the name's line and stated once, 44px rows, a divider), the line "<Lead>'s backup, if he sits",
+        and a stash sharing his lead's surname reads the lead's fuller name. Breaks: the old line with the number, the
+        lead named by surname alone, the old flush markup."""
         b = build_board(fixtures.inputs())
-        b.setdefault("waivers", {})["good_stashes"] = [
-            {"id": str(900 + i), "name": f"Stash {i}", "pos": "RB", "team": "AAA", "behind": "Lead",
-             "if_starter": 12.0 - i, "reason": f"Lead's backup: {12.0 - i:.1f} a week if he sits"} for i in range(6)]
-        self.render(b, "good-stashes")
+        rows = [{"id": str(900 + i), "name": f"Stash Player{i}", "pos": "RB", "team": "AAA", "behind": f"Lead{i}",
+                 "if_starter": 12.0 - i, "reason": f"Lead{i}'s backup, if he sits"} for i in range(6)]
+        rows[1].update(name="Brian Robinson Jr.", behind="Bijan Robinson", reason="Bijan Robinson's backup, if he sits")
+        rows[2].update(name="Christopher Rodriguez-Washington III")      # a long name still keeps the number on his line
+        b.setdefault("waivers", {})["good_stashes"] = rows
+        self.render(b, "good-stashes", {"firstScreen": {}, "views": [["waivers", ["Good stashes"]]]})
         html = Path(ROOT / "index.html").read_text()
         self.assertIn("goodStashCard(w)", html)
         self.assertIn(".slice(0, 5)", html.split("function goodStashCard", 1)[1].split("}", 1)[0])
+        old = copy.deepcopy(b)                                   # the old line repeats the number
+        for r in old["waivers"]["good_stashes"]:
+            r["reason"] = f"{r['behind']}'s backup: {r['if_starter']:.1f} a week if he sits"
+        out = self.run_smoke(old, "good-stashes old words")
+        self.assertNotEqual(out.returncode, 0, "the number stated twice passed")
+        self.assertIn("states its number", out.stderr + out.stdout)
+        own = copy.deepcopy(b)                                   # "Robinson's backup" under Brian Robinson Jr.
+        own["waivers"]["good_stashes"][1].update(behind="Robinson", reason="Robinson's backup, if he sits")
+        out = self.run_smoke(own, "good-stashes own surname")
+        self.assertNotEqual(out.returncode, 0, "a stash named as his own lead passed")
+        self.assertIn("names himself as the lead", out.stderr + out.stdout)
+        out = self.run_smoke(b, "good-stashes flush rows", {"firstScreen": {}}, page=lambda h: h.replace(
+            '<div class="row static noslot" data-gstash="${esc(r.id)}"><span class="who"><span class="nm one">',
+            '<div class="row" data-gstash="${esc(r.id)}"><span class="who" style="display:block"><span class="nm one">'))
+        self.assertNotEqual(out.returncode, 0, "the flush rows passed")
+        self.assertIn("off the name's line", out.stderr + out.stdout)
 
     def test_stash_next_block(self):
         """Stash for next week (owner, 23 Dec 2026): after Best adds, one line a row (week, reason, gain, bid), the
@@ -827,11 +850,11 @@ class Page(unittest.TestCase):
                         "gamble_open": True, "gamble_note": "A long-shot list, not advice to keep."}
         self.render(b, "keepers-gamble", {
             "views": [["keepers", ["Keep nobody", "Your candidates", "Gamble on"]]],
-            "text": {"#keepers section#keep-gamble": ["Caleb Douglas", "Free agent", "about 6% to beat a 10th-round pick",
-                                                      "A long-shot list"],
+            "text": {"#keepers section#keep-gamble": ["Caleb Douglas", "Free agent", "about 6% to beat a 10th-round pick"],
                      "#keepers #keep-hero": ["Keepers for 2027", "No possible keepers", "long shots below"]},
             "count": {"#keepers section#keep-gamble details.row": 2, "#keepers #keep-cands details.row": 2},
             "notext": {"#league": ["Keepers"], "#week": ["Gamble on"], "#keepers": ["Long shots (", "Get a pick in Trades"],
+                       "#keepers section#keep-gamble": ["A long-shot list"],    # what the list is lives behind ⓘ (24 Dec 2026)
                        "#keepers #keep-cands": [mine[0]["name"]]}})     # on the gamble list, so not a candidate too
         # 2+ possible keepers (a needs-a-pick one counts): still listed, folded as "Long shots (N)".
         b["keepers"]["gamble_open"] = False

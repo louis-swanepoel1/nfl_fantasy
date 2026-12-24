@@ -309,6 +309,43 @@ async function multiFlow(scheme, M) {
   if ((await stored()) !== null) fail.push(`${tag}: picking the owner's team leaves a stored choice (${await stored()})`);
   await ctx.close();
 }
+// Good stashes (owner, 24 Dec 2026: "Good stashes spacing is wrong"): each row in the Waivers row layout, padded
+// inside the card (16px each side, the other lists' padding), the big number on the name's line and stated once,
+// 44px+ rows with a divider between them; the line reads "<Lead>'s backup, if he sits" and never names the stash
+// himself as the lead ("Robinson's backup" under Brian Robinson Jr. behind Bijan Robinson). Run on the open page.
+const GS_SUFFIX = new Set(["jr", "sr", "ii", "iii", "iv", "v"]);
+const gsLast = n => { const w = String(n || "").split(/\s+/).filter(x => x && !GS_SUFFIX.has(x.replace(/\./g, "").toLowerCase())); return w.length ? w[w.length - 1] : ""; };
+async function goodStashCheck(page, tag, B) {
+  const GS = (((B || {}).waivers || {}).good_stashes || []).filter(Boolean).slice(0, 5);
+  const rows = await page.evaluate(() => {
+    const card = [...document.querySelectorAll("#waivers details.fold")].find(d => /^Good stashes/.test((d.querySelector("summary") || {}).textContent || ""));
+    if (!card) return null;
+    card.open = true; const cb = card.getBoundingClientRect();
+    return [...card.querySelectorAll(".fbody .row")].map(r => {
+      const b = r.getBoundingClientRect(), n = r.querySelector(".n"), num = r.querySelector(".pts b");
+      const nb = n ? n.getBoundingClientRect() : null, mb = num ? num.getBoundingClientRect() : null;
+      return { name: n ? n.textContent.trim() : "", num: num ? num.textContent.trim() : "", text: r.textContent.replace(/\s+/g, " ").trim(), h: b.height,
+        padL: nb ? nb.left - cb.left : 0, padR: mb ? cb.right - mb.right : 0, same: !!(nb && mb && mb.top < nb.bottom && mb.bottom > nb.top),
+        border: parseFloat(getComputedStyle(r).borderTopWidth) || 0 };
+    });
+  });
+  if (!GS.length) { if (rows && rows.length) fail.push(`${tag}: Good stashes rows with no good_stashes on the board`); return; }
+  if (!rows) { fail.push(`${tag}: no Good stashes card for ${GS.length} row(s)`); return; }
+  if (rows.length !== GS.length) fail.push(`${tag}: Good stashes shows ${rows.length} rows for ${GS.length}`);
+  rows.forEach((r, i) => {
+    const say = `${tag}: Good stashes row ${r.name || i}`;
+    if (!r.num) { fail.push(`${say} has no number`); return; }
+    const times = r.text.split(r.num).length - 1;
+    if (times !== 1) fail.push(`${say} states its number ${r.num} ${times} times ("${r.text.slice(0, 90)}")`);
+    if (!r.same) fail.push(`${say}: the number sits off the name's line`);
+    if (r.h < 44) fail.push(`${say} is ${Math.round(r.h)}px tall`);
+    if (r.padL < 8 || r.padR < 8) fail.push(`${say} sits against the card edge (left ${Math.round(r.padL)}px, right ${Math.round(r.padR)}px)`);
+    if (i > 0 && !(r.border > 0)) fail.push(`${say} has no divider above it`);
+    const m = r.text.match(/(?:^|· )([^·]+?)'s backup, if he sits/);
+    if (!m) fail.push(`${say} doesn't read "<Lead>'s backup, if he sits" ("${r.text.slice(0, 90)}")`);
+    else if (m[1].trim() === gsLast(r.name)) fail.push(`${say} names himself as the lead ("${m[1].trim()}'s backup")`);
+  });
+}
 // Your lineup starts on the first screen for every team's board and on a small phone, not only for the
 // owner's at iPhone width (review, 2 Dec 2026: five teams' boards had it 507px down, under three
 // suggestions). Each board is served as data/board.json, so an old one carries its age warning too.
@@ -328,6 +365,14 @@ async function firstScreen(F) {
       else if (top > h * 0.75) fail.push(`${tag}: #compare starts ${Math.round(top)}px down, below the first screen (${h}px)`);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (overflow > 1) fail.push(`${tag}: page scrolls sideways by ${overflow}px`);
+      {   // Good stashes at each size (owner, 24 Dec 2026)
+        const B = JSON.parse(body);
+        if (((B.waivers || {}).good_stashes || []).length) {
+          await page.evaluate(() => { location.hash = "#/waivers"; });
+          await page.waitForTimeout(150);
+          await goodStashCheck(page, tag, B);
+        }
+      }
       // Lineup rows (owner, 4 Dec 2026): the opponent on the name's line, long names truncated; no chevron.
       const wrapped = await page.$$eval("#compare details.row > summary .nm", els => els.map(nm => {
         const n = nm.querySelector(".n"), o = nm.querySelector(".opp");
@@ -884,6 +929,7 @@ try {
         if (!board.waivers) { if (!txt.includes("No waiver data")) fail.push(`${scheme}/waivers: no empty message`); }
         else {
           if (!visible[0] || !visible[0].startsWith("Best adds")) fail.push(`${scheme}/waivers: leads with "${visible[0]}", not "Best adds"`);
+          await goodStashCheck(page, `${scheme}/waivers`, board);
           if (!visible.some(x => x.startsWith("Your moves"))) fail.push(`${scheme}/waivers: no "Your moves"`);
           if (!visible.some(x => x.startsWith("Players to gamble on"))) fail.push(`${scheme}/waivers: no "Players to gamble on"`);
           // Go for it (waivers.go_for_it, scripts/go_for_it.py): the band shows exactly when the board has rows, inside Best adds
