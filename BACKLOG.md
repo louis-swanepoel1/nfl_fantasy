@@ -129,6 +129,8 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 - **Owner:** "Opus task running over an hour? Check what's going on there. The structure of development needs to change. You are chief of staff. You must deploy project management agents. Project management agents should deploy agents to complete the most granular tasks. This is how we will work going forward. Also kick off the next tasks".
 - **Hour-long Opus job:** not stuck. Both switches, tests and docs were committed by 08:00 UTC; it spent the rest on two full local board builds (switches off, then on) for the before/after replay, about 25+ minutes each on one CPU.
 - **Done:** CLAUDE.md › Agents gains the project-manager rule. Each project runs as a Workflow: a PM agent plans up to 3 granular tasks, a fresh worker does each, the PM reviews and writes the report. First two projects: R1's flat Base share for later weeks (`claude/later-r1-flat`) and the QB in-doubt cut (`claude/qb-in-doubt`).
+- **Owner** (same day): "You as chief of staff can give feedback to project management agents, rectify their mistakes, and redeploy them to re-do and/or iterate. I want a loop like that".
+- **Done:** the loop is in CLAUDE.md › Agents. `.claude/workflows/pm-round.js` takes each project's brief plus my written feedback and runs another round (PM re-plans only what the feedback needs, workers, PM review); briefs live in `.claude/workflows/projects/`. Up to 3 rounds before a decision goes to the owner.
 
 ### Don't idle while waiting on the owner (owner, 23 Dec 2026; until 31 Dec 2026)
 - **Owner:** "I might not always answer the questions you have for me quickly enough. Until the end of 2026, if you are waiting for me, start the next fable research job"
