@@ -2256,7 +2256,8 @@ class Page(unittest.TestCase):
                "EEE": {"starter": "Eli Allen", "prev_starter": "Kyle Allen", "source": "depth chart", "starts_last6": 4,
                        "skipped": [], "listed": [{"name": "Kyle Allen", "status": "Out"}], "quality_delta": 0.15}}
         P = {p["id"]: p for p in b["players"]}
-        roster = [{"id": i, "name": P[i]["name"], "pos": P[i]["pos"], "team": t} for i, t in (("1", "AAA"), ("2", "AAA"), ("7", "CCC"))]
+        # Signal Kilo (QB) on AAA: an owned QB takes no receiver's sign, so his line is his name alone (review, 24 Dec 2026).
+        roster = [{"id": i, "name": P[i]["name"], "pos": P[i]["pos"], "team": t} for i, t in (("1", "AAA"), ("2", "AAA"), ("11", "AAA"), ("7", "CCC"))]
         roster.append({"id": "AAA", "name": "AAA Defense", "pos": "DEF", "team": "FFF"})
         P["1"]["adjustments"] = [{"label": "QB change", "pct": 2, "tone": "meh", "detail": "new QB"}]
         rows = QC.rows(qbc, roster, opponents={"FFF": "EEE", "EEE": "FFF"},
@@ -2276,13 +2277,14 @@ class Page(unittest.TestCase):
         self.render(b, "no qb changes", {"notext": {"#week": ["QB changes", "Your defence:"]}})
         b["qb_changes"] = rows + old
         self.render(b, "qb changes", {
-            "count": {"#week #qb-changes .item": 4, "#week #qb-changes .qc-eff": 3, "#week #qb-changes .qc-eff .chip.warn": 1,
+            "count": {"#week #qb-changes .item": 4, "#week #qb-changes .qc-eff": 4, "#week #qb-changes .qc-eff .chip.warn": 1,
                       "#week #qb-changes .qc-eff .chip.bad": 2, "#week #qb-changes .qc-eff .chip.good": 0},
-            "text": {"#week #qb-changes": ["AAA: Backup for Star", "Better for Alpha (WR)", "Worse for Bravo (WR)",
+            "text": {"#week #qb-changes": ["AAA: Backup for Star", "Better for Alpha (WR)", "Worse for Bravo (WR)", "Kilo (QB)",
                                            "EEE: Eli Allen for Kyle Allen", "Worse for your DEF (FFF)",
                                            "CCC: expect Qb", "LAC: expect Uiagalelei", "4 teams"]},
             "notext": {"#week #qb-changes": ["→", "Out", "starts in last", "depth chart", "Sleeper lists", "Your players",
-                                             "Your defence", "faces", "Golf", "Mac Jones", "SF", "BBB", "DDD", "On waivers"]}})
+                                             "Your defence", "faces", "Golf", "Mac Jones", "SF", "BBB", "DDD", "On waivers",
+                                             "for Kilo"]}})
         self.qb_changes_board = b
 
     def test_qb_changes_deliberate_breaks(self):

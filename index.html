@@ -1782,10 +1782,13 @@ function renderWeek(b) {
     const chk = c.new && (c.kind === "check news" || (c.sleeper_qb1 && qbKey(c.sleeper_qb1) !== qbKey(c.new)));
     return chk ? `<b>${esc(c.team)}</b>: expect ${esc(c.new_short || qbLast(c.new))}` : "";
   };
-  const qbEff = (id, def, c) => {   // [word, tone class] for one owned player (or my DEF) on a change row
+  const qbEff = (id, def, c, pos) => {   // [word, tone class] for one owned player (or my DEF) on a change row
     const p = players.find(x => id != null && String(x.id) === String(id));
     const a = ((p && !playedP(p) && p.adjustments) || []).find(x => x && x.label === "QB change" && isNum(x.pct) && ADJ_TONE[x.tone]);
     if (a) return Number(a.pct) > 0 ? ["Better", ADJ_TONE[a.tone]] : Number(a.pct) < 0 ? ["Worse", ADJ_TONE[a.tone]] : ["", ""];
+    // An owned QB (the new starter, the old one or a third) has no receiver's sign: the row's quality word is about
+    // the new QB's offence, not his job, so without his own chip his name stands alone (never "Worse for <new QB>").
+    if (pos === "QB") return ["", ""];
     const up = c.effect === "better" ? !def : c.effect === "worse" ? def : null;
     return up === null ? ["", ""] : up ? ["Better", "good"] : ["Worse", "bad"];
   };
@@ -1793,10 +1796,10 @@ function renderWeek(b) {
     if (!qbChg(c)) return "";
     const mine = (c.mine || []).filter(m => m && m.name);
     const lasts = mine.map(m => qbLast(m.name));
-    const who = mine.map((m, i) => [m.player_id, false, `${lasts.filter(x => x === lasts[i]).length > 1 ? m.name : lasts[i]}${m.pos ? ` (${m.pos})` : ""}`]);
+    const who = mine.map((m, i) => [m.player_id, false, `${lasts.filter(x => x === lasts[i]).length > 1 ? m.name : lasts[i]}${m.pos ? ` (${m.pos})` : ""}`, m.pos]);
     const d = c.my_def || {}, dt = d.team || d.name;
-    if (dt) who.push([d.player_id, true, `your DEF (${dt})`]);
-    return who.map(([id, def, label]) => { const [w, cls] = qbEff(id, def, c);
+    if (dt) who.push([d.player_id, true, `your DEF (${dt})`, "DEF"]);
+    return who.map(([id, def, label, pos]) => { const [w, cls] = qbEff(id, def, c, pos);
       return `<div class="qc-eff">${w ? `<span class="chip ${cls}">${w} for ${esc(label)}</span>` : esc(label)}</div>`; }).join("");
   };
   const qcs = (b.qb_changes || []).filter(c => c && !c.played && !playedP({ kickoff_utc: c.kickoff_utc }) && qbHead(c))
