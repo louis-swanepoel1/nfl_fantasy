@@ -278,3 +278,29 @@ One scoring run, all five registered variants (registered at 94fecad3, results r
 - TE 1st only just opened the gate (z 2.05 on the registered seed).
 - The lean's weight grid was registered as 0.1, 0.25, 0.5; the optimum on its lower edge is reported, not extended.
 - Rows are the pack's seats joined to the walk-forward served frame; the live recipe could differ in detail (the constants of the day are cuts.py's).
+
+## Review note (independent review, 24 Dec 2026)
+
+Reviewer did not build this. Nothing was fixed: no blocking finding. This section is written by hand; `measure.py report` or `lean.py report` re-writes the file and would drop it.
+
+**Checked, all pass**
+
+1. Registry order: `reg.py` and the ten registrations are commit 94fecad3, before any scoring code (182bfbe0 onward). One primary (`mate_gap_lean / nested_w`). Each of the ten result lines names a registration made earlier; Stage 1's five were recorded at 20:51 UTC, Stage 2's five at 20:57 UTC in one run, after the gate opened. Every variant run is in the report.
+2. Reproduced from the stores: the three cuts frames rebuilt with `stage6/cuts.py frame` are identical array for array; `measure.py join`, `run`, `lean.py frame`, `score` and both `report` commands then give `research_mate_gap.json` and this file byte for byte (`git diff` empty), the bootstrap included (seeded).
+3. Row sets: the lead reproduces on own_model before any served number is read (n 423, +1.9623 against +1.1362). Events use s >= 0.20 with `keyshare/rows.eligible2` and `score.r2_cap` (imported, not copied). The no-sign baseline is keyed by season, position and seat. The games-since counter matches an independent brute-force count on all 3,000+ REC team-weeks (0 mismatches; 118 / 22 / 1 events in the 1st / 2nd / 3rd+ buckets) and three hand-read events: GB 2021 Week 8 (1st game), LA 2024 Week 5 (out Weeks 3, 4, 5: 3rd), TEN 2021 Week 12 (out Week 4, played Weeks 5 to 11, out again: 1st).
+4. Gate: applied literally from `lib.gate_cell` (40 rows, net over +0.3, z at least 2, no season under z -2); the constants are those registered and no cell, bucket or floor moved after the numbers.
+5. Point in time: prior share and absent shares are the pack's (known-out classes only); T is own_model's `team_recent` x `om_qvol` (earlier played games); ppt is the feature store's season-to-date rate shrunk to last season's league rate; no same-week stat. The nested w for a season reads earlier seasons only, 2021 is unchanged, the control is exactly 0 in every season, SEs are clustered by team-game, and `protocol.verdict` gets the per-season comparison with the primary's registry entry; 2026 is one season among six.
+6. Pick-right: Stage 1 uses `pairwise.hit_rate`; Stage 2's tally uses `pairwise.hit` and its before and after rates equal `pairwise.hit_rate` run directly on the frame (59.824% of 489,866 and 59.820% of 489,820). It leads both verdict sections beside the miss size, pooled and by season, before n.
+7. Switch: `ON` is empty, no build path imports `derived_mategap`, off returns the served number exactly. Five hand mutations (ignore the switch, switch on, ignore the cell, W 0.25, no floor at 0) each fail `tests.test_derived_mategap`; restored.
+8. Tests: 27 tests pass with and without numpy; `gate.py --no-numpy --extra tests.test_mategap tests.test_derived_mategap`: 3,955 tests OK (89 skipped). No don't-touch file in the diff since 94fecad3; the tree is clean.
+9. Report: says the Blend does not already price it, states the limits, and the wiring note is right (a post-model lean needs no FIELDS_VERSION bump; a Blend input would).
+
+**Not blocking, for the chief of staff**
+
+- The registered verdict subset is "the leaned rows" (686); the code passes the rows the lean moved (562, 2021 and the 0-and-0 rows left out). On all 686 the z is -0.16 as well, so the verdict is the same.
+- Stage 2's lead pick-right line is the same-pairs reading (+0.002 points, z +0.22). The literal `pairwise.hit_rate` before against after, each on its own close set, is -0.004 points (z -0.43); it is in the Stage 2 pick-right section, not the lead. Both are nil.
+- The TE 1st cell is seed-dependent: over eleven seeds its z runs 1.96 to 2.06 and it opens on 7 of 11 (the WR cell opens on all 11, z 3.0 to 3.2). It is open on the registered seed, as registered.
+- Which cells are leaned was chosen on all six seasons, the scored ones included (as registered: the gate only buys the test). That favours the lean, and it still shows nothing.
+- The sound path's "5 of 6 seasons won or tied" counts 2021, a forced tie; the lean is worse in 3 of the 5 seasons it moved. Adoption here is the letter of the rule with a gain of nil; keeping it OFF is the right recommendation.
+- The pack starts at Week 2, so a man out from Week 1 can read as a 1st game in Week 2 (5 event team-weeks are in Week 2).
+- `tests/test_derived_mategap.py` and `tests/test_mategap.py` are not in `OFFLINE_TESTS` (`.github/workflows/board.yml`).
