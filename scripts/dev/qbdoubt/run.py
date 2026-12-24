@@ -1,10 +1,17 @@
 """The QB in-doubt cut: the scores, exactly as registered in reg.py (which ran first). Research only (numpy).
 
-    python3 scripts/dev/qbdoubt/run.py <out folder> [--record] [--cache DIR] [--league-dir DIR ...]
+    python3 scripts/dev/qbdoubt/inputs.py          # first: rebuilds and checks the inputs
+    python3 scripts/dev/qbdoubt/run.py [<out folder>] [--frame FILE] [--record] [--cache DIR] [--league-dir DIR ...]
 
-<out folder> holds frame.json from scripts/dev/qbkcalib/frame.py. --cache: the shared cache (default .cache);
---league-dir: folders searched for the league files of the auto-sub replay (sim_matchups_<season>_<week>.json,
-sleeper_league_<id>_matchups_<week>.json, league files with roster_positions), the cache first.
+Inputs default to the durable places (reports/qb_in_doubt_cut/, then .cache/research/qbdoubt/, then .cache):
+the frame is --frame, else <out folder>/frame.json when it exists (the round-1 form), else the committed round-1 frame
+reports/qb_in_doubt_cut/frame.json.gz, else .cache/research/qbdoubt/frame.json (scripts/dev/qbkcalib/frame.py).
+League files of the auto-sub replay: reports/qb_in_doubt_cut/league_inputs.json.gz (packed: roster_positions and
+matchup roster_id/players), then the cache; --league-dir replaces the pack by folders searched after the cache
+(sim_matchups_<season>_<week>.json, sleeper_league_<id>_matchups_<week>.json, league files with roster_positions).
+RB/WR/TE/K rows: data/training/rows_<y>.json.gz and the cache's matrix_rows_2026_<ww>.json (weeks and sha256 in
+scores.json `inputs`). <out folder> (default .cache/research/qbdoubt/) receives scores.json. Paths in any output are
+repo-relative. --record appends to the registry (round 1 only; never on a reproduction).
 A flag cut only: no chance of playing and no projection is changed by any variant (asserted).
 """
 from __future__ import annotations
@@ -29,6 +36,7 @@ import pairwise  # noqa: E402
 import protocol  # noqa: E402
 import sim_fit as SF  # noqa: E402
 import status as AV  # noqa: E402
+import inputs as IN  # noqa: E402
 from reg import BAR, GRID, IDEA, PRIMARY, REG, VARIANTS  # noqa: E402
 
 SEED = 20261224
@@ -293,12 +301,41 @@ def counterfactual(rows, fl, qb13) -> dict:
 # ---------------------------------------------------------------------------------------------------------------
 # Decision leg 1: the auto-sub replay (availcuts frame_b / subs_plan with a QB-specific flag)
 # ---------------------------------------------------------------------------------------------------------------
+class Packed:
+    """reports/qb_in_doubt_cut/league_inputs.json.gz read as a league folder: find() returns a member key."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        d = IN.read_json(path)
+        self.files = {f"league_{lid}.json": {"roster_positions": lg["roster_positions"]} for lid, lg in d["leagues"].items()}
+        for season, weeks in d["matchups"].items():
+            for wk, ms in weeks.items():
+                self.files[f"sim_matchups_{season}_{wk}.json"] = ms
+
+    def __truediv__(self, name):
+        return (self, name)
+
+
 def find(dirs, *names):
     for d in dirs:
         for n in names:
-            if (d / n).exists():
+            if isinstance(d, Packed):
+                if n in d.files:
+                    return d / n
+            elif (d / n).exists():
                 return d / n
     return None
+
+
+def read(f):
+    return f[0].files[f[1]] if isinstance(f, tuple) else json.loads(f.read_text())
+
+
+def where(f) -> str:
+    return f"{IN.rel(f[0].path)}:{f[1]}" if isinstance(f, tuple) else IN.rel(f)
+
+
+MATRIX_2026: dict = {}
 
 
 def frame_all(cache: Path, QB) -> list[dict]:
@@ -309,9 +346,13 @@ def frame_all(cache: Path, QB) -> list[dict]:
     for y in range(2021, 2026):
         raw.extend(json.loads(gzip.decompress((ROOT / "data" / "training" / f"rows_{y}.json.gz").read_bytes())))
     w = 2
+    h = IN.hashlib.sha256()
     while (cache / f"matrix_rows_2026_{w:02d}.json").exists():
-        raw.extend(json.loads((cache / f"matrix_rows_2026_{w:02d}.json").read_text()))
+        b = (cache / f"matrix_rows_2026_{w:02d}.json").read_bytes()
+        h.update(b)
+        raw.extend(json.loads(b))
         w += 1
+    MATRIX_2026.update({"weeks": list(range(2, w)), "sha256": h.hexdigest()})
     kicked = {(r["season"], r["week"], r["team"]) for r in raw if r["pos"] == "K" and r.get("played")}
     out = []
     for r in raw:
@@ -344,7 +385,7 @@ def frame_b(dirs, A) -> tuple[list[dict], dict]:
         if lf is None:
             src[season] = "no league file"
             continue
-        slots = [s for s in LU.starting_slots(json.loads(lf.read_text())["roster_positions"]) if s != "DEF"]
+        slots = [s for s in LU.starting_slots(read(lf)["roster_positions"]) if s != "DEF"]
         weeks = []
         for wk in range(2, 18):
             f = find(dirs, f"sleeper_league_{lid}_matchups_{wk}.json", f"sim_matchups_{season}_{wk}.json") if season == 2026 \
@@ -352,7 +393,7 @@ def frame_b(dirs, A) -> tuple[list[dict], dict]:
             if f is None:
                 continue
             got = 0
-            for m in json.loads(f.read_text()):
+            for m in read(f):
                 ps = [by[(season, wk, str(x))] for x in (m.get("players") or []) if (season, wk, str(x)) in by]
                 ps = [r for r in ps if r["act"]]
                 if len(ps) < 5:
@@ -371,7 +412,7 @@ def frame_b(dirs, A) -> tuple[list[dict], dict]:
                 got += 1
             if got:
                 weeks.append(wk)
-        src[season] = {"league_file": str(lf), "weeks": weeks}
+        src[season] = {"league_file": where(lf), "weeks": weeks}
     return out, src
 
 
@@ -468,19 +509,24 @@ def nested(C: Curve, bar_of=None) -> dict:
 
 def main():
     args = sys.argv[1:]
-    outp = Path(args[0])
+    takes = {"--cache", "--league-dir", "--frame"}
+    pos = [a for i, a in enumerate(args) if not a.startswith("--") and (i == 0 or args[i - 1] not in takes)]
+    outp = Path(pos[0]) if pos else IN.BIG
     cache = Path(args[args.index("--cache") + 1]) if "--cache" in args else ROOT / ".cache"
-    dirs = [cache] + [Path(args[i + 1]) for i, a in enumerate(args) if a == "--league-dir"]
+    league_dirs = [Path(args[i + 1]) for i, a in enumerate(args) if a == "--league-dir"]
+    dirs = [cache] + league_dirs if league_dirs else [Packed(IN.LEAGUE), cache]
+    fpath = IN.frame_path(args[args.index("--frame") + 1] if "--frame" in args
+                          else (outp / "frame.json") if pos and (outp / "frame.json").exists() else None)
     reg = protocol.Registry(REG)
     assert reg.primary(IDEA) == PRIMARY and all(reg.entry(IDEA, v) is not None for v in VARIANTS), "register first (reg.py)"
     assert GRID == FULL[LO0:] and CTRL in GRID
 
-    A = json.loads((outp / "frame.json").read_text())
+    A = IN.read_json(fpath)
     QB = sorted([r for r in A if r["pos"] == "QB"], key=lambda r: (r["s"], r["w"], r["team"], r["id"]))
     snap = [(r["p"], r["v"], None if r["v"] is None else r["p"] * r["v"]) for r in QB]       # the served numbers, before
     rows = [r for r in QB if scored(r)]
     C = Curve(rows)
-    res = {"idea": IDEA, "primary": PRIMARY, "bar": BAR, "seed": SEED, "draws": NB, "cache": str(cache),
+    res = {"idea": IDEA, "primary": PRIMARY, "bar": BAR, "seed": SEED, "draws": NB, "cache": IN.rel(cache),
            "frame": {"qb_rows": len(QB), "scored_rows": len(rows), "team_games": C.n,
                      "scored_by_season": {str(s): sum(1 for r in rows if r["s"] == s) for s in sorted({r["s"] for r in rows})},
                      "starter_level_scored": sum(1 for r in rows if r["st"]),
@@ -627,6 +673,10 @@ def main():
     B, src = frame_b(dirs, Aall)
     flagsets = {name: {(r["s"], r["w"], r["id"]): bool(f) for r, f in zip(rows, fl)} for name, fl in V.items()}
     res["auto_sub_leg"] = {"sources": src, **replay(B, flagsets, AC)}
+    res["inputs"] = {"frame": IN.rel(fpath), "frame_sha256": IN.frame_sha(fpath),
+                     "league": [where((d, "")).rstrip(":") if isinstance(d, Packed) else IN.rel(d) for d in dirs],
+                     "league_pack_sha256": IN.sha(IN.LEAGUE.read_bytes()) if not league_dirs else None,
+                     "matrix_rows_2026": dict(MATRIX_2026), "recorded": json.loads(IN.INPUTS.read_text())["sha256"]}
 
     # ---- points unchanged: the same p and p x v on every row under every variant
     after = [(r["p"], r["v"], None if r["v"] is None else r["p"] * r["v"]) for r in QB]
