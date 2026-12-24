@@ -160,6 +160,7 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
   - Open question for the owner: the concussed-QB seam (38% next week while the week is on, then 0 this week until the report rules).
 - **Owner** (option card, 24 Dec): QB seam → "Out curve both weeks (Recommended)". Season-rule round 4: QBs read the standard Out curve for next week too; kickers unchanged.
 - **Season-rule round 4 (f54bc20e) passes my review.**
+- **PR 133 merged** (00c90f0, 24 Dec 20:43 SAST, CI green): QB in-doubt cut 83%; RB+WR later weeks on. **PR 134 opened**: the season rule plus the QB decisions, with main merged in and 178 touched tests OK; merges when green.
   - A position the table doesn't serve this week (QB) isn't served the family later either.
   - Only the QB concussion cell moves: next week goes 38% → 0% and the week after 56% → 24%, until the report rules.
   - Gate 3,838 OK.
