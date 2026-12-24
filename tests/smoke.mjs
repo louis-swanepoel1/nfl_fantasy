@@ -431,10 +431,13 @@ async function firstScreen(F) {
           await page.waitForTimeout(150);
           await goodStashCheck(page, tag, B);
         }
-        if (((B.waivers || {}).mate_out || []).length || B.waivers) {   // Teammate out (owner, 24 Dec 2026): rows or none
+        if (B.waivers) {   // Teammate out (owner, 24 Dec 2026): rows or none; the view is put back for the checks below
+          const was = await page.evaluate(() => location.hash);
           await page.evaluate(() => { location.hash = "#/waivers"; });
           await page.waitForTimeout(150);
           await mateOutCheck(page, tag, B);
+          await page.evaluate(h => { location.hash = h; }, was);
+          await page.waitForTimeout(150);
         }
       }
       // Lineup rows (owner, 4 Dec 2026): the opponent on the name's line, long names truncated; no chevron.
