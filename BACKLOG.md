@@ -126,6 +126,7 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 ## 3. Research queue (run weekly)
 
 ### Page trims: This week (owner, 24 Dec 2026)
+- **Round 2 reviewed by the chief of staff** (24 Dec, 941db49f; gate 3,808 OK, smoke 115 OK): QB changes effects only, Start/Sit note behind ⓘ, Good stashes rows fixed. Sent back as round 3: drop effect lines with no Better/Worse (9 of 38 were bare names, incl. owned QBs); move the Trades FAAB/pick-swap, play-caller finding and keeper-surplus method sentences behind ⓘ; drop "Our number still counts the earlier games." and the League fold summary; keep quips, waiver schedule, hit rates, empty states.
 - **Owner** (screenshot of the This week Auto-subs card: "Chase Brown · auto-sub Pat Bryant / Kicks off Sat, 26 Dec at 23:30 SAST · sub Fri 23:30 / Auto-sub Bryant for Brown by Fri 23:30."): "Remove future weeks from bottom of "this week" tab. Screenshot shows the auto sub time so repetitively. State it once only".
 - **Plan:** a PM round (`claude/page-trim-1224`) removes the Future weeks card at the bottom of This week (Future weeks stays in More) and drops the auto-sub card's kickoff/sub time line, so the sentence states the deadline once. Late-swap cards get the same check. Smoke test pins both. Reviewed by the chief of staff (page-only); PR merged when green.
 - **Owner** (same day): "QB changes block: remove all the explanations. Just list what the projected affect is. I.e. better for defense, worse for wode receiver, etc. based on players owned".
