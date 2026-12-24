@@ -3136,7 +3136,7 @@ function renderKeepers(K, hasTrades = false) {
   note("Keepers", `Your candidates are ranked by option: what the right (not the duty) to keep him is worth now, in next season's points over the pick he costs: his upside if he beats it, nothing if he doesn't, since you only keep him next August if he still looks worth it. "Worth it" is his chance to beat that pick. A possible keeper has ${pct(K.possible_p ?? 0.25)} or more, and is never a drop candidate. Proj = projected Weeks 1–14 points next season from this season's points a game, games and age; rookies and second-year WR/TE use the prospect model (draft capital, team scoring, role trend; reports/keepers_prospect.md). The verdict uses the mean: expected points above replacement minus what the pick usually returns (this league's 2023–25 drafts). Kickers and defenses are never kept: they're streamed. When nobody beats his pick cost, keeping nobody is the call. ${esc(K.rule || "")}`);
   if (G.length) note("Keepers", `Gamble on: open when fewer than ${esc(K.keep || 2)} of your players are possible keepers (one who needs a traded pick back counts), otherwise folded under your candidates as "Long shots". Late-round keeps (a 7th or later, on your roster or free), ranked by the same option; the odds are his chance to beat that round's pick. A long-shot list, not a verdict: mostly unlikely to beat the pick, but a hit costs little. Free agents keep at their draft round less one, or a 7th undrafted; a few games make a shaky projection.`);
   if (surplus) note("Keepers", "Teams with keepers to spare: a pick is named only where a fair offer gains you something.");
-  if (surplus) noteOnce("Keepers", esc(K.surplus_basis || ""));   // the method sentence, behind How this works only
+  noteOnce("Keepers", esc(K.surplus_basis || ""));   // the method sentence, behind How this works only
   el.innerHTML = hero + candCard + gamble
     + (league ? fold("Every team's keepers", `${(K.league || []).length} teams`, `<table class="mini league keep kteams"><tr><th>Team · best ${K.keep || 2} · picks</th><th>${counted ? "Keepable" : "Kept"}</th></tr>${league}</table>`, false, ' id="keep-teams"') : "")
     + (surplus ? fold("Teams with keepers to spare", `${sellers.length}`, surplus, false, ' id="keeper-sellers"') : "")
@@ -3494,6 +3494,7 @@ const pickHunt = { round: null };
 // each team holding it with the cheapest fair way to get it (FAAB, a pick swap, a player).
 const PH_KIND = { faab: "FAAB", picks: "Pick swap", player: "Player" };
 function pickHuntCard(H) {
+  ((H && H.notes) || []).forEach(n => noteOnce("Trades", esc(n)));   // method sentences (FAAB worth, pick swap): How this works only
   const rounds = Object.values((H && H.rounds) || {}).filter(r => r && isNum(r.round)).sort((a, c) => a.round - c.round);
   if (!rounds.length) return "";
   const need = new Set((H.need || []).map(Number));
@@ -3502,7 +3503,7 @@ function pickHuntCard(H) {
     `<option value="${r.round}"${r.round === pickHunt.round ? " selected" : ""}>${esc(r.label || "Round " + r.round)}${need.has(r.round) ? " · a keeper needs it" : ""} (${r.teams.length} team${r.teams.length === 1 ? "" : "s"})</option>`).join("");
   return `<section class="card" id="pick-hunt"><div class="ch"><h2>Get a pick</h2>${need.size ? `<a class="meta klink" href="#/keepers" data-goto="keepers">a keeper needs one ›</a>` : `<span class="meta">next season's draft</span>`}</div>
     <div class="tctl"><select id="ph-round" aria-label="Draft round">${opts}</select></div><div id="ph-body">${pickHuntBody(H)}</div>
-    ${(H.notes || []).map(n => noteOnce("Trades", esc(n))).join("")}</section>`;   // method sentences: How this works only
+</section>`;
 }
 function pickHuntBody(H) {
   const r = pickHunt.round == null ? null : (H.rounds || {})[String(pickHunt.round)];
