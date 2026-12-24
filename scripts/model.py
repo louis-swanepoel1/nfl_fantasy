@@ -2205,6 +2205,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             tune_error = sim.load_params().get("tune_error")     # switch on, candidate file unusable: fitted values serve
             if tune_error and tune_error not in inp.warnings:
                 inp.warnings.append(tune_error)
+            range_error = sim.load_range_params().get("range_spread_error")   # same for the card range's spread
+            if range_error and range_error not in inp.warnings:
+                inp.warnings.append(range_error)
             # Every team's players in games under way: the numbers known before kickoff.
             board["matchup"] = sim.matchup_block(
                 board, inp.matchups, {**(getattr(ctx, "matrix_values", {}) or {}),
