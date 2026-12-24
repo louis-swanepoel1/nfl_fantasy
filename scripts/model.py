@@ -948,8 +948,8 @@ class Ctx:
         # The Base share (later_weeks.DERIVED_BASE, OFF: nothing is read): own_model's number for each later week's game.
         # The cheap Base share (later_weeks.DERIVED_BASE_CHEAP, OFF: nothing is read): own_model's own next-week /
         # neutral mix on this basis, the same for "median" (the shown weeks) and "mean" (the sums), each with its share.
-        # R1's flat share (later_weeks.DERIVED_R1_FLAT, ON for WR on the mean basis only: later_weeks.R1_FLAT_POS,
-        # R1_FLAT_BASES) reads the same number (later_weeks.base_own_wanted).
+        # R1's flat share (later_weeks.DERIVED_R1_FLAT, ON for RB and WR on the mean basis only:
+        # later_weeks.R1_FLAT_POS, R1_FLAT_BASES) reads the same number (later_weeks.base_own_wanted).
         weekly = LW.weekly(weekly, start, next_v=next_v, neutral_v=neutral, level_v=level, pos=prof.get("pos"),
                            season_avg=savg, base_weeks=self.base_later(pid, basis) if LW.DERIVED_BASE else None,
                            basis=basis,

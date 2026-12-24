@@ -41,8 +41,8 @@ def ros(ctx, basis="median", pos="RB", pid="p1"):
 
 
 def r1_flat_off(case):
-    """This suite tests DERIVED_BASE_CHEAP alone: R1's flat share (later_weeks.DERIVED_R1_FLAT, shipped on for WR on
-    the mean basis) is patched off for the test; its precedence over this switch is pinned in tests/test_r1_flat.py."""
+    """This suite tests DERIVED_BASE_CHEAP alone: R1's flat share (later_weeks.DERIVED_R1_FLAT, shipped on for RB and
+    WR on the mean basis) is patched off for the test; its precedence over this switch is pinned in tests/test_r1_flat.py."""
     p = mock.patch.object(LW, "DERIVED_R1_FLAT", False)
     p.start()
     case.addCleanup(p.stop)
