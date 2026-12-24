@@ -153,6 +153,12 @@ class Adoption(unittest.TestCase):
         late = P.verdict({**{s: cmp(0.0135, se) for s in P.ADOPT_SEASONS}, 2026: cmp(-0.021, se)})   # 2026 z -2.1
         self.assertTrue(P.WATCH_Z <= late["pooled"]["z"] < P.SE_BAR)
         self.assertFalse(late["watch"])
+        # in the band, no season below the cut, but only 3 of 6 won or tied: the count fails, not on watch
+        g = (1.7 * 6 * se / 6 ** 0.5 + 3 * 0.015) / 3
+        thin = P.verdict({s: cmp(g if i % 2 else -0.015, se) for i, s in enumerate(P.ADOPT_SEASONS)})   # losers z -1.5
+        self.assertTrue(P.WATCH_Z <= thin["pooled"]["z"] < P.SE_BAR)
+        self.assertEqual((thin["wins_or_ties"], thin["season_block"], thin["season_count_ok"]), (3, [], False))
+        self.assertFalse(thin["watch"])
         # adopted on the sound path: not "watch"
         v = P.verdict(z(1.7), sound="real")
         self.assertEqual((v["path"], v["watch"]), ("sound", False))
@@ -440,6 +446,8 @@ class SeasonEqual(unittest.TestCase):
         b = RF._pts_vs(recs, "family", "today")
         self.assertEqual(set(b["z_seasons"]), {2023, 2026})
         self.assertEqual(b["z_now"], b["z_seasons"][2026])
+        self.assertIsNotNone(b["z_now"])                     # each season's z is computed, not left blank
+        self.assertGreater(b["z_seasons"][2023], 0)          # 2023: the family's flat 0.3 beats today's 1.0 / 0.5
         self.assertEqual(RF.season_zs(b), b["z_seasons"])
 
     def test_8_guard_the_rule_is_not_reverted(self):
