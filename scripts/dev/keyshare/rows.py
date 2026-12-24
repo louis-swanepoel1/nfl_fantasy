@@ -134,13 +134,17 @@ def hit_bars(week_rows: list[dict]) -> dict:
 
 
 def team_week(season, week, team, team_rows, shares, our, bars, pos_of=None, names=None, played_ids=frozenset(),
-              prev_ids=frozenset(), expected_out=None):
-    """(team_week records, candidate records) for one team-week: both groups."""
+              prev_ids=frozenset(), expected_out=None, roster=None):
+    """(team_week records, candidate records) for one team-week: both groups.
+    roster: {gsis: nflverse weekly roster status} (ACT, INA, RES, CUT ...), annotation only: each absence carries
+    it as `roster`; it never changes cls (the registration's known-out test reads the matrix row's status)."""
     tws, rows = [], []
     for group in ("RB", "REC"):
         if not any(r.get("pos") in GROUPS[group] for r in team_rows):
             continue
         ab = absent_mates(team_rows, shares, group, pos_of, names, played_ids, prev_ids, expected_out)
+        for a in ab:
+            a["roster"] = (roster or {}).get(a["gsis"])
         known = [a for a in ab if a["cls"] in KNOWN]
         s_known = known[0]["share"] if known else 0.0
         s_any = ab[0]["share"] if ab else 0.0
@@ -173,6 +177,24 @@ def _champ():
     return by
 
 
+_ROSTER = {}
+
+
+def _roster(s, w) -> dict:
+    """{gsis: status} from .cache/roster_weekly_{s}.csv for week w (annotation only)."""
+    import csv
+    if s not in _ROSTER:
+        by = defaultdict(dict)
+        p = CACHE / f"roster_weekly_{s}.csv"
+        if p.exists():
+            with open(p, newline="") as f:
+                for r in csv.DictReader(f):
+                    if r.get("gsis_id") and r.get("game_type", "REG") == "REG":
+                        by[int(r["week"])][r["gsis_id"]] = r.get("status") or None
+        _ROSTER[s] = by
+    return _ROSTER[s].get(w, {})
+
+
 def _week(U, s, w, mrows, our):
     import model as M
     import spikes
@@ -200,7 +222,8 @@ def _week(U, s, w, mrows, our):
         shares = spikes.team_shares(d, team, w)
         prev = max((x for x in range(w - 1, 0, -1) if (team, x) in d.team), default=None)
         prev_ids = {x["player_id"] for x in d.by_team_week.get((team, prev), [])} if prev else set()
-        a, b = team_week(s, w, team, rs, shares, our, bars, pos_of, names, played[team], prev_ids)
+        a, b = team_week(s, w, team, rs, shares, our, bars, pos_of, names, played[team], prev_ids,
+                         roster=_roster(s, w))
         tws += a
         rows += b
     return {"team_weeks": tws, "rows": rows, "bars": bars}
@@ -290,6 +313,14 @@ def counts(path=PACK):
     cls = Counter(a["cls"] for t in pk["team_weeks"] for a in t["absent"])
     print("absences by class:", dict(cls), "| known with share>=0.10:",
           dict(Counter(a["cls"] for t in pk["team_weeks"] for a in t["absent"] if a["share"] >= 0.10)))
+    print("absences (share>=0.10) by class x weekly roster status:",
+          sorted(Counter((a["cls"], a.get("roster")) for t in pk["team_weeks"] for a in t["absent"]
+                         if a["share"] >= 0.10).items(), key=lambda kv: -kv[1]))
+    alt = Counter((t["season"], t["group"]) for t in pk["team_weeks"]
+                  if any(a["share"] >= 0.10 and (a["cls"] in KNOWN or a.get("roster") in ("RES", "INA", "CUT"))
+                         for a in t["absent"]))
+    print("events if a dnp_row on RES/INA/CUT also counted (reading for the PM, not the definition):",
+          {g: sum(v for k, v in alt.items() if k[1] == g) for g in ("RB", "REC")})
     print("skipped:", pk["skipped"])
 
 

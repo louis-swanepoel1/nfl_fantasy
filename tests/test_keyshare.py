@@ -42,6 +42,13 @@ class AbsentTest(unittest.TestCase):
         self.assertEqual(t["n_absent"], 1)
         self.assertEqual({a["gsis"]: a["cls"] for a in t["absent"]}, {"q": "dnp_row", "o": "out_row"})
 
+    def test_roster_annotation_never_changes_class(self):
+        shares = {"q": (0.25, 0.0), "c": (0.02, 0.0)}
+        rs = [row("q", "WR", played=False, status=None), row("c", "WR")]
+        tws, _ = K.team_week(2020, 3, "X", rs, shares, {"c": 5.0}, {"WR": 9.0}, roster={"q": "RES"})
+        a = tws[0]["absent"][0]
+        self.assertEqual((a["cls"], a["roster"], tws[0]["s_known"]), ("dnp_row", "RES", 0.0))
+
     def test_share_floor_and_group(self):
         shares = {"lo": (0.04, 0.0), "rb": (0.30, 0.0)}   # a back's targets never enter REC
         rs = [row("lo", "WR", played=False, status="Out"), row("rb", "RB", played=False, status="Out")]
