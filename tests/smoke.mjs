@@ -70,6 +70,10 @@ const _newContext = browser.newContext.bind(browser);
 browser.newContext = async (...a) => { const c = await _newContext(...a); await c.route(/sleepercdn\.com/, r => r.abort()); return c; };
 const board = JSON.parse(fs.readFileSync(path.join(root, "data", expect.board || "board.json"), "utf8"));
 const NOW = (board.bracket && board.bracket.now) || null;
+// The build's in-doubt cut by position (board.in_doubt_p, status.in_doubt_cuts), as the page's fallback reads it for a
+// row without in_doubt; a board from before the cut: 95% for everyone.
+const DOUBT_P = board.in_doubt_p && typeof board.in_doubt_p === "object" ? board.in_doubt_p : {};
+const doubtCut = pos => (typeof DOUBT_P[pos] === "number" ? DOUBT_P[pos] : typeof DOUBT_P.default === "number" ? DOUBT_P.default : 0.95);
 const NOGAME = !!NOW && (NOW.state === "bye" || NOW.state === "out");
 const INBRACKET = !!(board.league_odds && board.league_odds.bracket);
 const MY_ODDS = INBRACKET ? (board.league_odds.teams || []).find(t => t.me) : null;
@@ -853,9 +857,9 @@ try {
           for (const r of tiles) {
             const t = TG[r.pid];
             if (!t || r.v === null || typeof t.this_week !== "number") continue;
-            // In doubt: the board's flag (status.in_doubt), else the page's fallback: listed or under 95% to play.
+            // In doubt: the board's flag (status.in_doubt), else the page's fallback: listed or under his position's cut.
             const d = typeof t.in_doubt === "boolean" ? t.in_doubt
-              : typeof t.this_week_p_play === "number" ? t.this_week_p_play > 0 && (t.this_week_p_play < 0.95 || !!t.injury)
+              : typeof t.this_week_p_play === "number" ? t.this_week_p_play > 0 && (t.this_week_p_play < doubtCut(t.pos) || !!t.injury)
               : /^(Questionable|Doubtful)$/.test(t.injury || "");
             const want = d ? `${(typeof t.this_week_healthy === "number" ? t.this_week_healthy : t.this_week).toFixed(1)}* in doubt` : t.this_week.toFixed(1);
             if (r.v !== want) fail.push(`${scheme}/waivers: ${r.name}'s This week tile shows "${r.v}", not "${want}"`);
@@ -1038,8 +1042,8 @@ try {
         const doubtful = p => {
           if (!p || played(p) || !num(p.exp_pts)) return false;
           if (p.in_doubt !== undefined) return p.in_doubt === true;   // the board's flag (status.in_doubt)
-          const st = p.injury && p.injury.status;                       // an older board: the page's old rule
-          return num(p.p_play) ? p.p_play > 0 && (p.p_play < 0.95 || !!st) : /^(Questionable|Doubtful)$/.test(st || "");
+          const st = p.injury && p.injury.status;                       // no flag: the page's fallback on the board's cut
+          return num(p.p_play) ? p.p_play > 0 && (p.p_play < doubtCut(p.pos) || !!st) : /^(Questionable|Doubtful)$/.test(st || "");
         };
         const f1 = v => (+v).toFixed(1);
         const shown = p => (doubtful(p) && num(p.healthy_pts) ? p.healthy_pts : p.exp_pts);

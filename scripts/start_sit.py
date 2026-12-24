@@ -276,7 +276,7 @@ def _next_fields(pid: str, sp: dict, pos: str, team, wn: int, has_game: bool, nv
             out["rp"] = plays
     if pp < coming.P_BACK_AVAILABLE or pid in reserve:
         out["x"] = 1                                      # the week's lineup wouldn't start him (coming.week_absence)
-    if AV.in_doubt(None, pp):
+    if AV.in_doubt(None, pp, pos=pos):
         out["d"] = 1
     if st and (AV.expected_out(st) or AV.is_long_term(st)):
         out["st"] = AV.norm(st)                           # the reason for his chance; a leftover Questionable isn't one
@@ -434,7 +434,7 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
                   "p_basis": basis, "p_play": pp}
         if not locked and not model._available(pseudo):
             row["x"] = 1                                  # the lineup won't start him this week
-        if not locked and AV.in_doubt(st, pp, hurt):
+        if not locked and AV.in_doubt(st, pp, hurt, pos):
             row["d"] = 1                                  # in doubt: the page's asterisk
         out.append(row)
     order = {p: i for i, p in enumerate(POSITIONS)}

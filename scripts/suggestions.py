@@ -487,7 +487,8 @@ def week_late_swap(b: dict) -> list[dict]:
         st = ((P.get(s.get("player_id")) or {}).get("injury") or {}).get("status")
         odd = st if isinstance(st, str) and st.strip() and not AV.known(st) else None
         # So does a player hurt in the game just played (hurt_pending): listed Out, in doubt.
-        # And a starter in doubt on his chance alone, with no listing (status.in_doubt: under 95%).
+        # And a starter in doubt on his chance alone, with no listing (status.in_doubt: under in_doubt_p(pos),
+        # 95%; a QB 83%).
         vague = odd or hurt_pending(P.get(s.get("player_id")) or {}) or not AV.is_questionable(st)
         who = f"{nm(s.get('name'))} in doubt" if vague else f"Questionable {nm(s.get('name'))}"
         if bk.get("name") and s.get("apply", True):   # named only when the swap is adopted (model._swap_plan)
@@ -582,7 +583,7 @@ def week_risks(b: dict) -> list[dict]:
             out.append(item(f"Watch {short(p['name'])}: {str(f.get('code', 'risk')).replace('_', ' ')}",
                             f.get("text") or "Flagged high on the board", 2, "risk", [p["id"]]))
         elif _doubt(p) and not AV.slight_doubt(st, pp, (p.get("p_basis") == "hurt" and (pp or 0) > 0),
-                                               chance_recalibrated(p)):
+                                               chance_recalibrated(p), p.get("pos")):
             # Listed, or 10%+ to miss: an unlisted 92% starter keeps only the star (review, 5 Dec 2026).
             out.append(item(f"Check news on {short(p['name'])} before his lock",
                             (f"{to_play(pp)}{f' ({st})' if st else ''}; " if pp is not None else f"{st or 'In doubt'}; ") +

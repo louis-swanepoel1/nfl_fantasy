@@ -1,0 +1,30 @@
+{
+ "note": "sha256 of each input of scripts/dev/qbdoubt/run.py, board.py and mkjson.py (round 1, 24 Dec 2026); checked by scripts/dev/qbdoubt/inputs.py",
+ "sha256": {
+  "frame.json": "9dc3e1d8830f03dfa9c21720769263a9b053297be6d93858527a103e02e571f5",
+  "frame.json.gz": "d84ad0ec266bdd9cb8eeb2568820cf82f9d0269141e0efc8286b914d4f650dbb",
+  "league_inputs.json.gz": "e4ab99c81201e34f1444bd57e79c8da0e071dcb426fb43cc2ce906476c058be4",
+  "board_flags.json": "fc1dac62fadb0ad0a19d462d439e4ee4ca3d0279b9d9e3c12583eada95dd1bcf",
+  "ledger_2026_week_16.json": "a64bf3bb57ad68f82c78188d1af52eb191843169e2443c473cff823a2441ed0d"
+ },
+ "matrix_rows_2026": {
+  "weeks": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15
+  ],
+  "sha256": "b7379f7751e6799e708f18da380ce03aa2c149a2af9eac4945098885ed9fda0e",
+  "note": ".cache/matrix_rows_2026_02..15.json concatenated in week order (shared cache, not committed)"
+ }
+}
