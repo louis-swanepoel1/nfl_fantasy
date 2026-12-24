@@ -280,3 +280,109 @@ class MateTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------------------
+# Round 2 (reg2.py): reserve-list and report absences, every group row, the not-top-1 stand-in
+# ---------------------------------------------------------------------------
+def tw2(rs, shares, our=None, roster=None, report=None, group="RB", **kw):
+    out = K.team_week_r2(2024, 5, "X", rs, shares, our or {}, {"RB": 9.0, "WR": 9.0, "TE": 6.0},
+                         roster=roster, report=report, **kw)
+    return [t for t in out if t["group"] == group][0]
+
+
+class KnownOutR2Test(unittest.TestCase):
+    SH = {"lead": (0.0, 0.55), "b2": (0.0, 0.30), "b3": (0.0, 0.10)}
+
+    def rows(self, status=None):
+        return [row("lead", "RB", played=False, status=status), row("b2", "RB"), row("b3", "RB")]
+
+    def test_clean_row_on_res_is_known_out(self):
+        t = tw2(self.rows(), self.SH, roster={"lead": "RES"})
+        self.assertEqual([(a["gsis"], a["cls"], a["roster"]) for a in t["absent"]], [("lead", "res_roster", "RES")])
+        self.assertEqual((t["s_known"], t["s_known_r1"], t["s_any"]), (0.55, 0.0, 0.55))
+        self.assertEqual(t["n_absent"], 1)
+
+    def test_report_out_is_known_out_questionable_is_not(self):
+        t = tw2(self.rows(), self.SH, report={"lead": "Out"})
+        self.assertEqual(t["absent"][0]["cls"], "out_report")
+        self.assertEqual(tw2(self.rows(), self.SH, report={"lead": "Doubtful"})["absent"][0]["cls"], "out_report")
+        q = tw2(self.rows(), self.SH, report={"lead": "Questionable"})
+        self.assertEqual(q["absent"][0]["cls"], "dnp_row")
+        self.assertEqual((q["s_known"], q["s_any"]), (0.0, 0.55))
+
+    def test_ina_clean_row_not_known_but_in_s_any(self):
+        t = tw2(self.rows(), self.SH, roster={"lead": "INA"})
+        self.assertEqual(t["absent"][0]["cls"], "dnp_row")
+        self.assertEqual((t["s_known"], t["s_any"]), (0.0, 0.55))
+        lead = [p for p in t["players"] if p["gsis"] == "lead"][0]
+        self.assertFalse(lead["is_absent"])
+        self.assertEqual((lead["share_rank"], lead["share_rank_any"]), (1, None))
+
+    def test_res_for_another_team_does_not_count(self):
+        # the build reads the roster keyed by (week, team): another team's RES row never reaches this team-week
+        import tempfile, os
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "r.csv"
+            p.write_text("season,team,week,game_type,gsis_id,status\n2024,Y,5,REG,lead,RES\n2024,X,5,REG,b2,ACT\n")
+            store = {}
+            by = K._team_csv(p, "status", store, 2024)
+            self.assertEqual(by.get((5, "X"), {}).get("lead"), None)
+            self.assertEqual(by[(5, "Y")]["lead"], "RES")
+            t = tw2(self.rows(), self.SH, roster=by.get((5, "X"), {}))
+            self.assertEqual(t["absent"][0]["cls"], "dnp_row")
+
+    def test_round1_class_kept_when_both_fire(self):
+        t = tw2(self.rows(status="Out"), self.SH, roster={"lead": "RES"}, report={"lead": "Out"})
+        self.assertEqual(t["absent"][0]["cls"], "out_row")
+        self.assertEqual((t["s_known"], t["s_known_r1"]), (0.55, 0.55))
+        t = tw2([row("b2", "RB"), row("b3", "RB")], self.SH, roster={"lead": "RES"}, pos_of={"lead": "RB"})
+        self.assertEqual(t["absent"][0]["cls"], "no_row")
+
+    def test_broken_res_rule_fails(self):
+        # deliberately breaking the RES rule (treating RES like any other roster status) must change the result
+        orig = K.known_out_r2
+
+        def broken(absent, roster=None, report=None, expected_out=None):
+            return orig(absent, {}, report, expected_out)
+        K.known_out_r2 = broken
+        try:
+            t = tw2(self.rows(), self.SH, roster={"lead": "RES"})
+        finally:
+            K.known_out_r2 = orig
+        self.assertNotEqual(t["absent"][0]["cls"], "res_roster")
+        self.assertEqual(tw2(self.rows(), self.SH, roster={"lead": "RES"})["absent"][0]["cls"], "res_roster")
+
+
+class SeatR2Test(unittest.TestCase):
+    def test_absent_top1_never_holds_seat_next_man_not_eligible(self):
+        sh = {"lead": (0.0, 0.55), "b2": (0.0, 0.30), "b3": (0.0, 0.10), "b4": (0.0, 0.02)}
+        rs = [row("lead", "RB", played=False), row("b2", "RB"), row("b3", "RB"), row("b4", "RB")]
+        our = {"b2": 12.0, "b3": 6.0, "b4": 3.0}
+        t = tw2(rs, sh, our, roster={"lead": "RES"})
+        rk = {p["gsis"]: p["share_rank"] for p in t["players"]}
+        self.assertEqual(rk, {"lead": None, "b2": 1, "b3": 2, "b4": 3})
+        r1 = {p["gsis"]: p["share_rank_r1"] for p in t["players"]}
+        self.assertEqual(r1["lead"], 1)
+        self.assertEqual([p["gsis"] for p in K.eligible2(t, 0.5)], ["b3", "b4"])
+        self.assertEqual([p["gsis"] for p in K.eligible2(t, 0.5, "share_rank_r1")], ["b2", "b3", "b4"])
+        self.assertEqual([p["gsis"] for p in K.eligible2(t, 0.05)], ["b4"])   # the cap: prior share < cap
+
+    def test_every_group_row_in_pack_with_hit(self):
+        sh = {"a": (0.30, 0.0), "b": (0.20, 0.0)}
+        rs = [row("a", "WR", actual=20.0), row("b", "TE", actual=5.0), row("c", "WR", played=False, actual=None)]
+        t = tw2(rs, sh, {"a": 15.0, "b": 7.0}, group="REC")
+        got = {p["gsis"]: (p["hit"], p["our"], p["prior_share"], p["share_rank"]) for p in t["players"]}
+        self.assertEqual(got, {"a": (1, 15.0, 0.3, 1), "b": (0, 7.0, 0.2, 2), "c": (0, None, 0.0, 3)})
+        self.assertEqual(K.starters_shares([t], "REC", {2024}), [0.3])
+
+    def test_cap75(self):
+        self.assertEqual(K.cap75([0.0, 0.1, 0.2, 0.3, 0.4]), 0.3)
+        self.assertIsNone(K.cap75([]))
+        self.assertEqual(len(K.GRID2), 19)
+        self.assertEqual((K.GRID2[0], K.GRID2[-1]), (0.05, 0.5))
+
+    def test_pack2_deterministic(self):
+        wk = [{"season": 2024, "week": 5, "bars": {"RB": 9.0}, "team_weeks": [{"season": 2024, "week": 5,
+              "team": "B", "group": "RB", "x": 0.123456}, {"season": 2024, "week": 5, "team": "A", "group": "RB"}]}]
+        self.assertEqual(K.pack2(wk, []), K.pack2(list(reversed(wk)), []))
