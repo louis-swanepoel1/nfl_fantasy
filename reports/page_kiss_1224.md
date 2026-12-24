@@ -174,3 +174,148 @@ does not touch either file (task 5 does).
   worker's index.html (d8920566) gives the same failure on the same board, so it does not come from this change.
   The suggestions on these saved boards are past their time.
 - The full gate was not run here; task 3 runs it.
+
+## 7. Verification (independent check, 24 Dec 2026, T3)
+
+**Miss size and pick-right are unchanged by construction.** Board JSON before vs after on all 12 boards differs in 108
+fields, all display-only: 36 new `qb_changes` keys (`effect` 6, `new_short` 15, `old_short` 15) and 72 `good_stashes`
+text fields (`reason` 60, `behind` 12). No projection, chance, lineup, bid or verdict differs.
+
+**How the after-boards were made.** The saved boards (`rangek/boards_on/1..12.json`) are public boards. Script:
+`/tmp/claude-0/s/411218860976/scratchpad/t3/replay.py`. For each board:
+- each `qb_changes` row was re-made by the current `qb_changes.league_rows`, fed the qb_context team-week rebuilt from
+  the saved row. `quality_delta` is team-level, taken from the owner's full board: PHI −0.222, ATL −0.342. The replay
+  asserts that team, change, new, old, kind, mine and my_def match the saved row, and keeps only `effect`, `new_short`
+  and `old_short`;
+- `good_stashes` was re-named by the current `good_stash.name_leads`;
+- the whole board then went through the current `display.public_board`.
+
+The before-boards are the saved boards as they are. Before = caad8560's index.html; after = HEAD's.
+
+A full rebuild was not run: an owner build takes about 10 minutes on this shared machine. One effect of that: the saved
+public boards have no `quality_delta` for JAX and PIT, so those rows show names with no word. A fresh build fills
+`effect` wherever qb_context has a delta.
+
+Fixture `fx` is board 11 plus:
+- a check row (NYJ: expect Fields, with an owned WR);
+- a second owned Smith on PHI (shared surname);
+- a +2% orange QB change chip on DeVonta Smith;
+- a 36-character stash name with "Jr.".
+
+Renders: Playwright, 12 boards plus `fx`, at 360x640 and 390x664, views week, waivers, startsit, trades, wrap, league,
+keepers, future-weeks and about (`t3/count.mjs`).
+
+### Counts, 12 boards × 2 sizes (fx excluded unless stated)
+
+| Check | Before | After |
+|---|---|---|
+| QB-changes rows (incl. fx) | 36 | 36 |
+| Rows with a forbidden word (Out, starts in last, depth chart, Sleeper lists, Your players, Your defence, faces, →) | 36 | 0 |
+| Better/worse lines vs expected (mine + my_def on change rows; incl. fx) | 0 / 38 | 38 / 38 |
+| Rows with a line-count mismatch | n/a | 0 |
+| Same man on both sides | 0 | 0 |
+| Check row (fx): text | "NYJ: Sleeper lists Taylor first; we expect Fields (6 starts in last 6) Your players: Garrett Wilson" | "NYJ: expect Fields", no lines |
+| Start/Sit "lit green" (incl. fx) | 26 | 0 |
+| Start/Sit "Spread and total are our estimate" | 0 | 0 |
+| Sentences of that meaning behind ⓘ (index.html `note("Start/Sit", ...)`) | 0 | 1 |
+| Good stashes rows (incl. fx) | 130 | 130 |
+| ... number shown once | 0 | 130 |
+| ... number on the name's line | 0 | 130 |
+| ... height ≥ 44px | 130 | 130 |
+| ... left and right padding > 0 (17px each after; 1px / 292-322px before) | 130 | 130 |
+| ... divider between rows (rows 2+) | 0 / 104 | 104 / 104 |
+| ... reads as his own backup | n/a | 0 (Brian Robinson Jr.: "Bijan Robinson's backup, if he sits") |
+| Views with sideways scroll | 0 | 0 |
+| JS errors | 0 | 0 |
+
+### Sign source for every line (390x664; identical at 360x640)
+
+| Board | Row | Line | Word / tone | Source | Chip | Row effect |
+|---|---|---|---|---|---|---|
+| 1 | JAX: Lawrence for Ewers | Tuten (RB) | - | none (no delta on saved board) | - | - |
+| 1 | JAX: Lawrence for Ewers | Strange (TE) | - | none (no delta on saved board) | - | - |
+| 2 | PIT: Howard for Rudolph | Warren (RB) | - | none (no delta on saved board) | - | - |
+| 3 | PHI: McKee for Milton | Worse for Barkley (RB) | Worse / bad | row effect | - | worse |
+| 4 | PIT: Howard for Rudolph | Bernard (WR) | - | none (no delta on saved board) | - | - |
+| 7 | JAX: Lawrence for Ewers | Cameron (WR) | - | none (no delta on saved board) | - | - |
+| 7 | PIT: Howard for Rudolph | Metcalf (WR) | - | none (no delta on saved board) | - | - |
+| 8 | ATL: Jones for Dalton | Worse for Robinson (RB) | Worse / bad | row effect | - | worse |
+| 8 | JAX: Lawrence for Ewers | Washington (WR) | - | none (no delta on saved board) | - | - |
+| 8 | PHI: McKee for Milton | Better for your DEF (HOU) | Better / good | row effect | - | worse |
+| 9 | JAX: Lawrence for Ewers | Meyers (WR) | - | none (no delta on saved board) | - | - |
+| 10 | JAX: Lawrence for Ewers | Lawrence (QB) | - | none (owned QB, see fix) | - | - |
+| 11 | PHI: McKee for Milton | Worse for Smith (WR) | Worse / bad | row effect | - | worse |
+| 11 | ATL: Jones for Dalton | Better for your DEF (TB) | Better / good | row effect | - | worse |
+| 12 | ATL: Jones for Dalton | Worse for London (WR) | Worse / bad | row effect | - | worse |
+| 12 | PIT: Howard for Rudolph | Dowdle (RB) | - | none (no delta on saved board) | - | - |
+| fx | PHI: McKee for Milton | Better for DeVonta Smith (WR) | Better / warn | chip (+2%, orange) | +2% meh | worse |
+| fx | PHI: McKee for Milton | Worse for Jaylen Smith (TE) | Worse / bad | row effect | - | worse |
+| fx | NYJ: expect Fields | (check row: no lines) | - | - | - | - |
+| fx | ATL: Jones for Dalton | Better for your DEF (TB) | Better / good | row effect | - | worse |
+
+No saved board has a QB change chip, so the chip path is exercised only by `fx` and the page test fixture.
+
+### Text diff, 12 boards (`t3/textdiff.txt`, `t3/textdiff_summary.txt`)
+
+Every changed line falls under a row of the table in section 1:
+- QB rows (1-5);
+- the Start/Sit note (6), now one sentence under ⓘ;
+- Good stashes (8-9): the row splits name, position and reason onto separate lines;
+- Keeper stashes (12-14);
+- Keepers (15-17);
+- Wrap (18);
+- How this works notes, added or extended.
+
+Tokens (numbers, times, percents, capitalised words) shown before and missing after, per view, across all 12 boards:
+- QB first names, "Out", "Sleeper", and "5"/"6" from "starts in last 6": rows 1-2;
+- "Open": the gamble note, row 16;
+- "It's": the Start/Sit note, row 6.
+
+No decision, number, name, deadline, chance or warning is missing outside the table. Odd rosters were also checked:
+- shared surnames: Robinson stash vs lead; two owned Smiths in fx get full names;
+- a long name (fx: number on its line, no sideways scroll);
+- a check row (fx);
+- boards with no QB rows (5, 6): no card.
+
+Unknown listings and no-cover items are not touched by this round; their text is identical before and after.
+
+Public boards: no `quality_delta` on any board. The qb row keys are the old ones plus `effect`, `new_short` and
+`old_short`; mine[] and my_def carry no points or percent. The old reason strings (`note`, `text`, `why`, `source`)
+are still in the JSON but no longer shown.
+
+### Fixed (blocking)
+- **An owned QB took the receivers' sign** (28cb6f29). `qb_changes.MINE` includes QB. With a delta, a man who just won
+  the job would read "Worse for McKee (QB)", and an old starter benched for a better QB would read "Better for ...".
+  Now an owned QB's line follows his own chip, else shows his name alone. The page fixture adds an owned QB ("Kilo
+  (QB)", no "for Kilo").
+- **The smoke test waited 30s for a QB-changes card that wasn't there** (b376e933). `page.textContent("#qb-changes").catch(...)`
+  ran in light and dark on every board without the card, adding about 60s to each smoke run.
+  `test_playoff_rules_are_load_bearing` then hit its 120s timeout: its broken-page run took 125s, against 65s at
+  caad8560. The card is now read with `page.evaluate`, with no wait, and that run takes 66s. In the same commit,
+  `goodStashCheck` puts the Good stashes fold back the way it found it.
+
+### Tests (numpy hidden)
+- Full offline gate (`gate.py --no-numpy`): 151 modules, 3808 tests, OK (89 skipped), in 586 s. The gate ran before
+  28cb6f29 and b376e933, which change only index.html, test_page.py and smoke.mjs; those are covered by the next run.
+- Browser smoke suites as CI runs them (`tests.test_page`, `tests.test_week_timing_page`), at HEAD b376e933, in 10
+  shards: 115 tests, 0 failures, 2 skipped. Each run drives smoke.mjs in light and dark, with first-screen checks at
+  360x640 and 390x664 where a test asks for them. The earlier run, before b376e933, had 1 error: the timeout above.
+- `docs_check.py`: 0 missing.
+
+### Mutations (`scripts/dev/mutate.py`, spec `t3/mut.py`): 5 of 5 caught
+| id | Break | First failing test |
+|---|---|---|
+| M1 | QB reason line back under the head | test_page.Page.test_qb_changes_board |
+| M2 | Start/Sit note back under the halves | test_page.Page.test_start_sit_flow |
+| M3 | Good stashes number back in the sentence | test_waiver_tiers.Stashes.test_the_lead_is_named_by_short_names_and_the_number_stated_once |
+| R1 | Round 1: Future weeks card back on This week | test_page.Page.test_auto_sub_board |
+| R2 | Round 1: auto-sub "Kicks off · sub" meta line back | test_page.Page.test_auto_sub_board |
+
+### Non-blocking, left
+- No saved board has a QB change chip, so the chip path is tested on fixtures only.
+- JAX and PIT lines show bare names on the replayed boards because the saved public boards have no delta. A fresh
+  build should fill them; check the first live board.
+- Kept, ask (new, 15): should an owned QB on a change row read "Better for <new QB>" because he won the job, and
+  "Worse for <old QB>"? Today his line is his name alone unless he has a chip.
+- The public `qb_changes` rows still carry the old reason strings (`note`, `text`, `why`, `source`), which the page no
+  longer shows. They are kept for older pages and the ledger.
