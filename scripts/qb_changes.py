@@ -175,8 +175,16 @@ def league_rows(qbc: dict, my_players: list[dict], *, opponents: dict | None = N
                 for p in my_players if p.get("team") == team and p.get("pos") in MINE]
         my_def = next(({"player_id": p["id"], "name": p["name"], "team": p["team"], "faces": short(new)} for p in my_players
                        if p.get("pos") == "DEF" and p.get("team") and (opponents or {}).get(p["team"]) == team), None)
+        # The page's effect lines (owner, 24 Dec 2026: "Just list what the projected affect is. I.e. better
+        # for defense, worse for wode receiver, etc. based on players owned"): the new QB's direction for his
+        # own offence, a word only (quality_delta itself never leaves display.public_board). A check row has
+        # no effect: it is the same starter.
+        qd = q.get("quality_delta")
+        qd = qd if isinstance(qd, (int, float)) and not isinstance(qd, bool) and qd == qd else None
+        effect = ("worse" if qd < 0 else "better" if qd > 0 else None) if changed and qd is not None else None
         out.append({
             "team": team, "change": changed, "old": old if changed else None, "new": new, "kind": kind,
+            "new_short": short(new), "old_short": short(old) if changed else None, "effect": effect,
             "source": source, "why": why, "out": [{k: g[k] for k in ("name", "status", "basis")} for g in gone],
             "starts_last6": starts, "sleeper_qb1": sl, "sleeper_next": nxt,
             "quality_delta": q.get("quality_delta"), "kickoff_utc": ko, "played": bool(ko and now_iso and ko <= now_iso),

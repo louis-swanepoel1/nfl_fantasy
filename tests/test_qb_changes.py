@@ -503,5 +503,63 @@ class OnlyMyTeams(unittest.TestCase):
         self.assertNotIn("QC.league_rows", src)
 
 
+class EffectWord(unittest.TestCase):
+    """The page's effect lines (owner, 24 Dec 2026: "Just list what the projected affect is. I.e. better for
+    defense, worse for wode receiver, etc. based on players owned"): each row carries the new QB's direction
+    for his own offence as a word ("effect": "worse" | "better" | None) and the QBs' short names; the
+    quality_delta behind it, and any points, never leave display.public_board."""
+
+    WR = {"id": "1", "name": "My Receiver", "pos": "WR", "team": "AAA"}
+    DEF = {"id": "FFF", "name": "FFF Defense", "pos": "DEF", "team": "FFF"}
+
+    def row(self, qd, roster=None, **team):
+        q = {"starter": "Ben Backup Jr.", "prev_starter": "Sam Star", "source": "injury report", "starts_last6": 0,
+             "skipped": [{"name": "Sam Star", "status": "Out"}], **team}
+        if qd != "absent":
+            q["quality_delta"] = qd
+        rows = QC.rows({"AAA": q}, roster or [self.WR], opponents={"FFF": "AAA", "AAA": "FFF"})
+        self.assertEqual(len(rows), 1)
+        return rows[0]
+
+    def public(self, r):
+        import display
+        return display.public_board({"qb_changes": [r]})["qb_changes"][0]
+
+    def test_new_qb_worse(self):
+        r = self.row(-0.222)
+        self.assertEqual((r["effect"], r["new_short"], r["old_short"]), ("worse", "Backup", "Star"))
+
+    def test_new_qb_better(self):
+        self.assertEqual(self.row(0.31)["effect"], "better")
+
+    def test_no_delta_no_word(self):
+        for qd in ("absent", None, 0, 0.0, float("nan"), True):
+            self.assertIsNone(self.row(qd)["effect"], qd)
+
+    def test_a_defence_facing_the_team(self):
+        r = self.row(-0.342, roster=[self.DEF])
+        self.assertEqual((r["mine"], r["my_def"]["team"], r["effect"]), ([], "FFF", "worse"))
+
+    def test_a_check_row_has_no_effect(self):
+        rows = QC.rows({"AAA": {"starter": "Sam Star", "prev_starter": "Sam Star", "source": "depth chart",
+                                "starts_last6": 6, "skipped": [], "quality_delta": -0.5}},
+                       [self.WR], sleeper_qb1={"AAA": "Tom Third"})
+        self.assertEqual([(x["kind"], x["effect"], x["old_short"], x["new_short"]) for x in rows],
+                         [("check news", None, None, "Star")])
+
+    def test_shared_surname_keeps_them_apart(self):
+        r = self.row(-0.1, starter="Eli Allen", prev_starter="Kyle Allen", skipped=[{"name": "Kyle Allen", "status": "Out"}])
+        self.assertNotEqual(r["new_short"], r["old_short"])
+
+    def test_public_board_keeps_the_word_not_the_delta(self):
+        for qd, want in ((-0.222, "worse"), (0.31, "better"), ("absent", None)):
+            pub = self.public(self.row(qd, roster=[self.WR, self.DEF]))
+            self.assertNotIn("quality_delta", pub)
+            self.assertEqual((pub["effect"], pub["new_short"], pub["old_short"]), (want, "Backup", "Star"))
+            self.assertFalse({"points", "pts", "pts_effect", "pct"} & set(pub), pub)
+            for e in pub["mine"] + [pub["my_def"]]:
+                self.assertFalse({"points", "pts", "quality_delta", "pct"} & set(e), e)
+
+
 if __name__ == "__main__":
     unittest.main()
