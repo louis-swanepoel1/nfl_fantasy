@@ -30,6 +30,8 @@ from __future__ import annotations
 
 import math
 
+from weekkeys import wk_get
+
 POSITIONS = ("RB", "WR", "TE")
 NEXT_WEIGHT = 0.5            # next week's value vs a neutral game's (tested 0.25 / 0.5 / 0.75)
 # The derived weights (reports/derive_next_weight.md, 23 Dec 2026; reports/derivation_protocol.md), behind a switch,
@@ -61,6 +63,21 @@ DERIVED_WEIGHTS = {"RB": 0.625, "WR": 0.625, "TE": 0.10}
 DERIVED_STACK = False
 STACK_WEIGHTS = (0.335, 0.515, 0.15)       # next week, neutral game, season average
 STACK_MIN_GAMES = 2
+# The Base share (reports/later_weeks_base_avg.md, 24 Dec 2026), behind a switch, OFF: a switch changes only on the
+# owner's word. A week after next = (1 - b) x today's later value + b x own_model's (the Base's) number for that
+# week's own game (matrix.live on that week: its estimated line, opponent and volume as known today;
+# model.base_later_values). b per position = the registered rule's 2021-26 plateau centre on the Blend frame (55,658
+# graded weeks; RB plateau 0.35-0.55, WR 0.25-0.40, TE 0.10-0.35). Walk-forward against today's value: weekly MAE
+# +0.30% (z 4.9; 2026 -0.01%, z -0.1; starters +0.21%, z 1.9), ROS sum +0.83% (z 5.6; starters +1.16%, z 4.0),
+# pick-right on close pairs +2.2 points (z 5.6). It is model averaging, not the later game: the same share of
+# own_model's own next-week/neutral mix scores +0.27% (z 4.5), and the game alone +0.03% (z 1.5). The same averaging
+# on THIS week's served number does nothing (-0.02%, z -1.7): this week already carries its Base share
+# (blend_model.R1_DERIVED), later weeks carry none. Measured on the median basis only, so BASE_BASES holds only that
+# (the mean basis, the sums, needs its own frame first). A week without a Base number (his bye, no row, a fast build
+# with no full build's copy) keeps today's value. Costs a matrix.live pass per week after next on every full build.
+DERIVED_BASE = False
+BASE_SHARE = {"RB": 0.45, "WR": 0.325, "TE": 0.225}
+BASE_BASES = ("median",)
 NEUTRAL_IMPLIED = 22.0       # 44 / 2: no spread, the league's usual total
 NEUTRAL_TOTAL = 44.0
 # own_model / matrix inputs built as (something) x the team's implied points (matrix.week_rows,
@@ -101,6 +118,24 @@ def next_weight(pos: str | None = None) -> float:
     return DERIVED_WEIGHTS.get(pos, NEXT_WEIGHT) if DERIVED_NEXT else NEXT_WEIGHT
 
 
+def base_share(pos: str | None = None, basis: str = "median") -> float:
+    """The Base's share of a week after next: 0 while DERIVED_BASE is off, for a position without a derived share
+    and for a basis the share was not measured on (BASE_BASES)."""
+    if not DERIVED_BASE or basis not in BASE_BASES:
+        return 0.0
+    return float(BASE_SHARE.get(pos, 0.0))
+
+
+def with_base(value: float | None, base_v, pos: str | None = None, basis: str = "median") -> float | None:
+    """One later week with the Base share: (1 - b) x value + b x base_v (own_model on that week's own game).
+    Off, no share, or no Base number for the week: `value`, untouched."""
+    b = base_share(pos, basis)
+    x = _num(base_v)
+    if value is None or x is None or not b:
+        return value
+    return (1.0 - b) * value + b * x
+
+
 def stack_member(points, level_v: float | None = None) -> float | None:
     """The stack's third member, or None while DERIVED_STACK is off (later_value then ignores it). points: his
     league-scoring points in each game he played this season before this week (a bye or a missed game is not in the
@@ -132,17 +167,20 @@ def later_value(next_v: float | None, neutral_v: float | None, level_v: float | 
 
 
 def weekly(current: dict, week: int, next_v: float | None, neutral_v: float | None,
-           level_v: float | None = None, pos: str | None = None, season_avg: float | None = None) -> dict:
+           level_v: float | None = None, pos: str | None = None, season_avg: float | None = None,
+           base_weeks: dict | None = None, basis: str = "median") -> dict:
     """players[].ros.weekly with the later weeks replaced. current: {week: value, None on a bye} from
     the board (weeks `week` .. 17; keys may be str after JSON). This week and next keep their values
     (next week is our model run on that game); every week after next gets later_value, rounded to 0.1;
-    byes stay None. Without any value to use, the board's weeks are returned unchanged."""
+    byes stay None. Without any value to use, the board's weeks are returned unchanged. base_weeks: {week:
+    own_model's number for that week's own game on `basis`}, read only with DERIVED_BASE on (with_base)."""
     v = later_value(next_v, neutral_v, level_v, pos, season_avg)
+    share = bool(base_weeks) and base_share(pos, basis) > 0
     out = {}
     for w, x in current.items():
         wi = int(w)
         if x is None or v is None or wi <= week + 1:
             out[w] = x
         else:
-            out[w] = round(v, 1)
+            out[w] = round(with_base(v, wk_get(base_weeks, wi), pos, basis) if share else v, 1)
     return out
