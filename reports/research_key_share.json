@@ -12279,6 +12279,81 @@
    "r1_absence and absent_any_dnp use the pack's s_known_r1 / share_rank_r1 and s_any / share_rank_any, with the same nested starters' cap (the cap does not depend on the absence rule).",
    "The verdict's 2-SE path is closed (protocol.pooled needs an error base; mae_a/mae_b are 0 for a display cut, as round 1); small-win and sound paths stay open."
   ],
+  "report_notes": {
+   "absences": {
+    "RB": {
+     "all": {
+      "dnp_row": 428,
+      "no_row": 128,
+      "out_report": 0,
+      "out_row": 438,
+      "res_roster": 297
+     },
+     "dnp_left_s10": "INA 196, DEV 25, no status 20, ACT 18, CUT 11, RSR 1, TRC 1",
+     "events_s05": [
+      531,
+      771
+     ],
+     "events_s10": [
+      378,
+      566
+     ],
+     "s10": {
+      "dnp_row": 272,
+      "no_row": 43,
+      "out_report": 0,
+      "out_row": 356,
+      "res_roster": 224
+     }
+    },
+    "REC": {
+     "all": {
+      "dnp_row": 398,
+      "no_row": 30,
+      "out_report": 0,
+      "out_row": 851,
+      "res_roster": 405
+     },
+     "dnp_left_s10": "INA 166, ACT 11, RSR 4, no status 3, CUT 3, DEV 1",
+     "events_s05": [
+      776,
+      1072
+     ],
+     "events_s10": [
+      487,
+      675
+     ],
+     "s10": {
+      "dnp_row": 188,
+      "no_row": 13,
+      "out_report": 0,
+      "out_row": 507,
+      "res_roster": 226
+     }
+    }
+   },
+   "absences_source": "python3 scripts/dev/keyshare/rows.py counts2 (pack sha256 8463f190...), copied by the report worker; text only, no score",
+   "events_by_season_s05": {
+    "RB": {
+     "2020": 145,
+     "2021": 127,
+     "2022": 103,
+     "2023": 110,
+     "2024": 99,
+     "2025": 85,
+     "2026": 102
+    },
+    "REC": {
+     "2020": 155,
+     "2021": 212,
+     "2022": 169,
+     "2023": 121,
+     "2024": 149,
+     "2025": 155,
+     "2026": 111
+    }
+   }
+  },
   "seasons": [
    2021,
    2022,

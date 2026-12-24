@@ -1,3 +1,335 @@
+# Key-teammate cuts (spikes.KEY_SHARE, spikes.MATE_SHARE): round 2
+
+Research only. Nothing live changed and no switch is on. Pre-registration: `reports/registry/key_share.jsonl` (`scripts/dev/keyshare/reg2.py`, ideas `key_share_cut_r2` and `mate_share_cut_r2`, one primary each: `nested_mean_net_lift`); rows: `reports/research_key_share/rows_r2.json.gz` (sha256 `8463f19072e4f28e...`, 6344 team-week-groups); scoring: `scripts/dev/keyshare/score.py r2`; every number: `reports/research_key_share.json` key `round2`. This file is written by `python3 scripts/dev/keyshare/score.py report2`.
+
+**What is judged.** KEY_SHARE decides which out teammate makes Waivers surface up to 3 free agents from his group (key_mate_out) and adds the 'If X sits / plays' line. MATE_SHARE decides the 'teammate out' sign on a candidate. These are display triggers, so they are judged on what the flagged players did. Lift = actual fantasy points minus our number (the miss in points). Net lift = lift minus the no-sign baseline for the same position (players in team-weeks with no teammate out, s < 0.05), nested like the cut. Would-start hit = top-24 RB/WR or top-12 TE that week. Pick-right = share of close pairs (our numbers within 3.0 points) where the flagged player outscored the other one.
+
+## Verdict
+
+| Constant | Group | Today | Proposed | Pooled gain (net points a row) | SE | z | Targeted z | Seasons below z -2 | Path | Decision |
+|---|---|---|---|---|---|---|---|---|---|---|
+| KEY_SHARE | RB | 0.4 | 0.5 | +0.022 | 0.436 | +0.05 | +2.12 | none | sound | adopted behind a switch (off): 0.5 |
+| KEY_SHARE | REC | 0.2 | 0.2 | -0.245 | 0.153 | -1.60 | +0.46 | none | refused | measured, stands |
+| MATE_SHARE | RB | 0.3 | 0.5 | +0.229 | 0.465 | +0.49 | +0.71 | none | sound | adopted behind a switch (off): 0.5 |
+| MATE_SHARE | REC | 0.15 | 0.275 | -0.447 | 0.225 | -1.99 | -4.81 | none | refused | measured, stands |
+
+Both RB cuts pass the registered rule on the sound path only: the pooled gains are near zero (z well under 1), the walk-forward picks climb every season towards the top of the grid as the 60-row floor becomes reachable, and the in-sample optimum is 0.40 with a plateau over almost the whole grid. They go behind a switch that is off (`scripts/derived_keyshare.py`); a switch changes only on the owner's word. Both WR/TE cuts stand. Both controls (today's cut against itself) score exactly 0.
+
+## KEY_SHARE: the flagged players (unit: the top 3 eligible players by our number per event)
+
+### RB (carries): derived, today's 0.4, no sign
+
+| Seasons | Row | Cut | n | Lift | Net lift | Would-start hit | Pick-right, close pairs (pairs) |
+|---|---|---|---|---|---|---|---|
+| **2021-26** | derived | walk-forward | 180 | +1.24 | +2.41 | 16.1% | 50.0% (2) |
+| **2021-26** | today's | 0.4 | 136 | +1.42 | +2.07 | 14.7% | 66.7% (3) |
+| **2021-26** | no sign | s < 0.05 | 3789 | +1.11 | +1.50 | 15.7% | 81.5% (27) |
+| 2021 | derived | 0.225 | 74 | +1.15 | +3.75 | 20.3% | - |
+| 2021 | today's | 0.4 | 38 | +0.26 | +2.85 | 13.2% | - |
+| 2021 | no sign | s < 0.05 | 650 | +0.96 | +3.56 | 17.4% | 75.0% (4) |
+| 2022-2023 (merged) | derived | 0.225, 0.425 | 71 | +0.77 | +1.20 | 9.9% | 50.0% (2) |
+| 2022-2023 (merged) | today's | 0.4 | 43 | +0.93 | +1.18 | 11.6% | 66.7% (3) |
+| 2022-2023 (merged) | no sign | s < 0.05 | 1399 | +0.85 | +1.14 | 14.3% | 85.7% (14) |
+| 2024-2026 (merged) | derived | 0.45, 0.475, 0.5 | 35 | +2.37 | +2.02 | 20.0% | - |
+| 2024-2026 (merged) | today's | 0.4 | 55 | +2.60 | +2.22 | 18.2% | - |
+| 2024-2026 (merged) | no sign | s < 0.05 | 1740 | +1.37 | +1.01 | 16.1% | 77.8% (9) |
+
+Seasons are 2021 to 2026; 2026 is one season among six. Merged rows hold seasons where the derived or today's row had under 30 players (rates n-weighted from the season values).
+
+### REC (WR and TE targets): derived, today's 0.2, no sign
+
+| Seasons | Row | Cut | n | Lift | Net lift | Would-start hit | Pick-right, close pairs (pairs) |
+|---|---|---|---|---|---|---|---|
+| **2021-26** | derived | walk-forward | 504 | +1.91 | +0.89 | 19.8% | 68.4% (217) |
+| **2021-26** | today's | 0.2 | 423 | +1.96 | +0.96 | 19.1% | 61.6% (198) |
+| **2021-26** | no sign | s < 0.05 | 5415 | +1.14 | +0.14 | 22.1% | 61.4% (1788) |
+| 2021 | derived | 0.15 | 192 | +2.19 | +1.10 | 24.5% | 78.3% (83) |
+| 2021 | today's | 0.2 | 66 | +2.21 | +1.14 | 24.2% | 65.4% (39) |
+| 2021 | no sign | s < 0.05 | 803 | +0.73 | -0.34 | 22.2% | 62.7% (228) |
+| 2022 | derived | 0.2 | 78 | +2.01 | +1.11 | 24.4% | 71.6% (44) |
+| 2022 | today's | 0.2 | 78 | +2.01 | +1.11 | 24.4% | 71.6% (44) |
+| 2022 | no sign | s < 0.05 | 924 | +1.01 | +0.12 | 22.6% | 58.7% (276) |
+| 2023 | derived | 0.2 | 48 | +1.30 | +0.36 | 12.5% | 60.5% (19) |
+| 2023 | today's | 0.2 | 48 | +1.30 | +0.36 | 12.5% | 60.5% (19) |
+| 2023 | no sign | s < 0.05 | 1076 | +1.12 | +0.18 | 19.9% | 62.2% (380) |
+| 2024 | derived | 0.2 | 99 | +2.44 | +1.47 | 17.2% | 57.3% (41) |
+| 2024 | today's | 0.2 | 99 | +2.44 | +1.47 | 17.2% | 57.3% (41) |
+| 2024 | no sign | s < 0.05 | 992 | +1.37 | +0.40 | 23.1% | 65.8% (310) |
+| 2025 | derived | 0.25 | 36 | +0.58 | -0.48 | 13.9% | 66.7% (12) |
+| 2025 | today's | 0.2 | 81 | +2.02 | +0.96 | 21.0% | 56.8% (37) |
+| 2025 | no sign | s < 0.05 | 975 | +1.21 | +0.16 | 22.4% | 60.2% (352) |
+| 2026 | derived | 0.2 | 51 | +1.17 | +0.08 | 11.8% | 50.0% (18) |
+| 2026 | today's | 0.2 | 51 | +1.17 | +0.08 | 11.8% | 50.0% (18) |
+| 2026 | no sign | s < 0.05 | 645 | +1.37 | +0.28 | 23.4% | 58.3% (242) |
+
+Seasons are 2021 to 2026; 2026 is one season among six. Merged rows hold seasons where the derived or today's row had under 30 players (rates n-weighted from the season values).
+
+### KEY_SHARE: verdict per group
+
+- **KEY_SHARE RB: adopted behind a switch (off): 0.5.** Pooled gain +0.022 net points a row (SE 0.436, z +0.05, n 206); targeted rows (in one set only) +1.58 a row, z +2.12 (n 96). Season check: won or tied 6 of 6; seasons below z -2: none. protocol.verdict: adopts on the sound path (pooled gain not above 2 SE (z 0.05)). Registered rule (cut differs, pooled gain above 0, verdict adopts): adopt.
+  - By season (derived minus today's, mean net lift): 2021 +0.89 (z +1.24, n 74), 2022 -0.10 (z -0.12, n 53), 2023 +0.11 (z +0.21, n 24), 2024 -0.93 (z -0.52, n 22), 2025 +0.13 (z +0.12, n 18), 2026 +0.03 (z +0.03, n 15).
+  - Three readings. Walk-forward picks 2021..26: 0.225 0.225 0.425 0.45 0.475 0.5; proposed (the pick on 2020-25): **0.5**; pick on 2020-26: 0.5. Pooled optimum (2021-26, in-sample): **0.4**, team-season bootstrap interval 0.075 to 0.5. Plateau (within 1 SE of the best mean +0.73, SE 0.51): 0.05 to 0.475, centre **0.25**. Today's 0.4 is inside the interval and on the plateau.
+  - Rows at the picked cut in each training window (minimum 60): 2021 86, 2022 160, 2023 69, 2024 69, 2025 73, 2026 61.
+- **KEY_SHARE REC: measured, stands.** Pooled gain -0.245 net points a row (SE 0.153, z -1.60, n 549); targeted rows (in one set only) +0.25 a row, z +0.46 (n 171). Season check: won or tied 5 of 6; seasons below z -2: none. protocol.verdict: refuses (pooled worse beyond noise (z -1.6)). Registered rule (cut differs, pooled gain above 0, verdict adopts): no.
+  - By season (derived minus today's, mean net lift): 2021 -0.03 (z -0.07, n 192), 2022 +0.00 (z +0.00, n 78), 2023 +0.00 (z +0.00, n 48), 2024 +0.00 (z +0.00, n 99), 2025 -1.44 (z -1.86, n 81), 2026 +0.00 (z +0.00, n 51).
+  - Three readings. Walk-forward picks 2021..26: 0.15 0.2 0.2 0.2 0.25 0.2; proposed (the pick on 2020-25): **0.2**; pick on 2020-26: 0.175. Pooled optimum (2021-26, in-sample): **0.175**, team-season bootstrap interval 0.125 to 0.275. Plateau (within 1 SE of the best mean +1.03, SE 0.24): 0.125 to 0.225, centre **0.175**. Today's 0.2 is inside the interval and on the plateau.
+  - Rows at the picked cut in each training window (minimum 100): 2021 134, 2022 129, 2023 207, 2024 255, 2025 126, 2026 435.
+
+### KEY_SHARE RB: rows per grid cut (in-sample 2020-26 cap 0.5843)
+
+| Cut | 2021-26 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Mean net lift (2021-26) |
+|---|---|---|---|---|---|---|---|---|
+| 0.05 | 812 | 166 | 152 | 136 | 115 | 107 | 136 | +0.57 |
+| 0.075 | 673 | 140 | 118 | 117 | 96 | 88 | 114 | +0.64 |
+| 0.1 | 550 | 113 | 98 | 97 | 76 | 77 | 89 | +0.64 |
+| 0.125 | 478 | 99 | 89 | 82 | 67 | 72 | 69 | +0.62 |
+| 0.15 | 428 | 92 | 80 | 76 | 57 | 64 | 59 | +0.63 |
+| 0.175 | 398 | 87 | 72 | 75 | 57 | 53 | 54 | +0.60 |
+| 0.2 | 369 | 83 | 65 | 70 | 52 | 47 | 52 | +0.61 |
+| 0.225 | 316 | 74 | 53 | 57 | 45 | 42 | 45 | +0.61 |
+| 0.25 | 283 | 68 | 42 | 55 | 42 | 39 | 37 | +0.67 |
+| 0.275 | 255 | 61 | 40 | 46 | 42 | 32 | 34 | +0.57 |
+| 0.3 | 233 | 53 | 35 | 41 | 40 | 31 | 33 | +0.62 |
+| 0.325 | 201 | 47 | 28 | 36 | 31 | 30 | 29 | +0.45 |
+| 0.35 | 173 | 43 | 24 | 29 | 30 | 24 | 23 | +0.58 |
+| 0.375 | 150 | 40 | 20 | 26 | 25 | 20 | 19 | +0.66 |
+| 0.4 (today) | 136 | 38 | 19 | 24 | 22 | 18 | 15 | +0.73 |
+| 0.425 | 111 | 30 | 15 | 18 | 19 | 14 | 15 | +0.53 |
+| 0.45 | 83 | 22 | 9 | 15 | 16 | 13 | 8 | +0.63 |
+| 0.475 | 72 | 17 | 8 | 14 | 14 | 11 | 8 | +0.63 |
+| 0.5 | 57 | 10 | 6 | 13 | 12 | 8 | 8 | +1.18 |
+
+### KEY_SHARE REC: rows per grid cut (in-sample 2020-26 cap 0.2401)
+
+| Cut | 2021-26 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Mean net lift (2021-26) |
+|---|---|---|---|---|---|---|---|---|
+| 0.05 | 2750 | 636 | 507 | 362 | 447 | 465 | 333 | +0.40 |
+| 0.075 | 2213 | 501 | 399 | 287 | 378 | 384 | 264 | +0.50 |
+| 0.1 | 1748 | 369 | 318 | 224 | 321 | 306 | 210 | +0.67 |
+| 0.125 | 1310 | 267 | 252 | 155 | 264 | 222 | 150 | +0.82 |
+| 0.15 | 939 | 192 | 177 | 102 | 207 | 156 | 105 | +0.91 |
+| 0.175 | 660 | 129 | 117 | 78 | 153 | 117 | 66 | +1.03 |
+| 0.2 (today) | 423 | 66 | 78 | 48 | 99 | 81 | 51 | +0.85 |
+| 0.225 | 291 | 36 | 51 | 33 | 66 | 57 | 48 | +0.79 |
+| 0.25 | 189 | 27 | 24 | 18 | 42 | 36 | 42 | +0.53 |
+| 0.275 | 96 | 6 | 12 | 12 | 18 | 30 | 18 | +0.32 |
+| 0.3 | 48 | 6 | 3 | 6 | 9 | 15 | 9 | +0.19 |
+| 0.325 | 30 | 0 | 0 | 6 | 9 | 6 | 9 | +0.78 |
+| 0.35 | 18 | 0 | 0 | 3 | 6 | 6 | 3 | +0.56 |
+| 0.375 | 9 | 0 | 0 | 3 | 3 | 0 | 3 | +2.22 |
+| 0.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| 0.425 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| 0.45 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| 0.475 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| 0.5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+
+### KEY_SHARE: every variant
+
+Pooled gain is each variant's walk-forward cut against today's, by the primary's difference of means. Only the primary can adopt.
+
+| Variant | Group | Cuts 2021..26 | Proposed | Pooled gain | SE | z | Targeted z | Seasons below z -2 |
+|---|---|---|---|---|---|---|---|---|
+| nested_mean_net_lift (primary) | RB | 0.225 0.225 0.425 0.45 0.475 0.5 | 0.5 | +0.022 | 0.436 | +0.05 | +2.12 | none |
+| sum_objective | RB | 0.05 0.05 0.05 0.05 0.05 0.05 | 0.05 | -0.271 | 0.456 | -0.60 | +8.00 | none |
+| r1_absence | RB | 0.175 0.25 0.2 0.075 0.2 0.45 | 0.45 | -0.205 | 0.535 | -0.38 | +2.98 | none |
+| absent_any_dnp (not point in time) | RB | 0.225 0.425 0.45 0.5 0.5 0.5 | 0.5 | +0.212 | 0.420 | +0.50 | +1.85 | none |
+| min_n half (30) | RB | 0.375 0.475 0.45 0.5 0.5 0.5 | 0.5 | -0.175 | 0.526 | -0.33 | -1.88 | 2022 (z -2.08) |
+| min_n double (120) | RB | 0.15 0.225 0.225 0.2 0.375 0.425 | 0.425 | -0.234 | 0.319 | -0.73 | +4.71 | none |
+| nested_mean_net_lift (primary) | REC | 0.15 0.2 0.2 0.2 0.25 0.2 | 0.2 | -0.245 | 0.153 | -1.60 | +0.46 | none |
+| sum_objective | REC | 0.1 0.125 0.1 0.1 0.1 0.1 | 0.1 | -0.095 | 0.282 | -0.34 | +3.67 | none |
+| r1_absence | REC | 0.1 0.175 0.2 0.2 0.225 0.175 | 0.175 | -0.139 | 0.233 | -0.60 | -0.27 | none |
+| absent_any_dnp (not point in time) | REC | 0.175 0.2 0.2 0.25 0.25 0.275 | 0.275 | -0.449 | 0.268 | -1.67 | -0.76 | none |
+| min_n half (50) | REC | 0.2 0.2 0.2 0.2 0.275 0.275 | 0.275 | -0.680 | 0.266 | -2.56 | -2.26 | none |
+| min_n double (200) | REC | 0.1 0.175 0.2 0.2 0.2 0.2 | 0.2 | -0.149 | 0.111 | -1.34 | +0.85 | none |
+| wr_te_split (WR) | REC | 0.1 0.175 0.2 0.2 0.225 0.175 | 0.175 | -0.194 | 0.207 | -0.94 | +0.81 | none |
+| wr_te_split (TE) | REC | 0.05 0.125 0.15 0.15 0.15 0.15 | 0.15 | -0.481 | 0.491 | -0.98 | +0.99 | 2025 (z -2.16) |
+
+wr_te_split: WR pooled optimum 0.175 (interval 0.125 to 0.25), TE 0.2 (interval 0.1 to 0.225); difference -0.025, SE 0.043, z -0.58: no separate value.
+
+Controls: `today` scores exactly 0 in every season and pooled; `no_sign` rows are the lead tables' no-sign rows; `pooled_optimum` is in the three readings above.
+
+## MATE_SHARE: the flagged players (unit: every eligible player)
+
+### RB (carries): derived, today's 0.3, no sign
+
+| Seasons | Row | Cut | n | Lift | Net lift | Would-start hit | Pick-right, close pairs (pairs) |
+|---|---|---|---|---|---|---|---|
+| **2021-26** | derived | walk-forward | 203 | +1.19 | +2.36 | 15.3% | 60.3% (4338) |
+| **2021-26** | today's | 0.3 | 236 | +1.29 | +1.78 | 14.8% | 60.3% (5228) |
+| **2021-26** | no sign | s < 0.05 | 3807 | +1.10 | +1.49 | 15.6% | 62.5% (39161) |
+| 2021 | derived | 0.2 | 83 | +1.30 | +3.87 | 20.5% | 56.6% (1489) |
+| 2021 | today's | 0.3 | 53 | +0.82 | +3.38 | 15.1% | 56.6% (1002) |
+| 2021 | no sign | s < 0.05 | 653 | +0.96 | +3.53 | 17.3% | 59.7% (5855) |
+| 2022 | derived | 0.2 | 67 | +0.42 | +1.00 | 6.0% | 62.5% (1625) |
+| 2022 | today's | 0.3 | 37 | +0.71 | +1.29 | 8.1% | 63.0% (953) |
+| 2022 | no sign | s < 0.05 | 727 | +0.97 | +1.55 | 15.0% | 62.8% (7747) |
+| 2023-2026 (merged) | derived | 0.425, 0.45, 0.475, 0.5 | 53 | +1.98 | +1.74 | 18.9% | 61.8% (1224) |
+| 2023-2026 (merged) | today's | 0.3 | 146 | +1.61 | +1.33 | 16.4% | 60.6% (3273) |
+| 2023-2026 (merged) | no sign | s < 0.05 | 2427 | +1.18 | +0.92 | 15.3% | 63.1% (25559) |
+
+Seasons are 2021 to 2026; 2026 is one season among six. Merged rows hold seasons where the derived or today's row had under 30 players (rates n-weighted from the season values).
+
+### REC (WR and TE targets): derived, today's 0.15, no sign
+
+| Seasons | Row | Cut | n | Lift | Net lift | Would-start hit | Pick-right, close pairs (pairs) |
+|---|---|---|---|---|---|---|---|
+| **2021-26** | derived | walk-forward | 605 | +1.35 | +0.37 | 10.6% | 60.7% (18676) |
+| **2021-26** | today's | 0.15 | 1827 | +1.60 | +0.61 | 12.5% | 60.5% (54801) |
+| **2021-26** | no sign | s < 0.05 | 11252 | +1.00 | +0.03 | 12.2% | 60.0% (163933) |
+| 2021 | derived | 0.2 | 132 | +1.99 | +0.89 | 15.2% | 59.2% (3172) |
+| 2021 | today's | 0.15 | 377 | +1.71 | +0.59 | 13.8% | 58.9% (8827) |
+| 2021 | no sign | s < 0.05 | 1643 | +0.70 | -0.41 | 12.5% | 58.9% (18346) |
+| 2022 | derived | 0.225 | 97 | +1.12 | +0.22 | 11.3% | 61.7% (2691) |
+| 2022 | today's | 0.15 | 339 | +1.52 | +0.61 | 11.8% | 61.8% (9852) |
+| 2022 | no sign | s < 0.05 | 1874 | +0.94 | +0.02 | 12.9% | 60.6% (25028) |
+| 2023 | derived | 0.2 | 97 | +0.98 | +0.04 | 6.2% | 60.9% (3528) |
+| 2023 | today's | 0.15 | 200 | +1.62 | +0.69 | 11.0% | 60.9% (6911) |
+| 2023 | no sign | s < 0.05 | 2248 | +1.03 | +0.10 | 10.7% | 59.7% (37521) |
+| 2024 | derived | 0.2 | 182 | +1.56 | +0.61 | 10.4% | 61.9% (6133) |
+| 2024 | today's | 0.15 | 385 | +1.67 | +0.72 | 13.0% | 61.1% (12402) |
+| 2024 | no sign | s < 0.05 | 2057 | +1.06 | +0.11 | 12.5% | 60.4% (31901) |
+| 2025 | derived | 0.275 | 61 | +0.91 | -0.05 | 6.6% | 57.9% (1866) |
+| 2025 | today's | 0.15 | 312 | +1.55 | +0.58 | 11.5% | 60.1% (9944) |
+| 2025 | no sign | s < 0.05 | 2061 | +1.07 | +0.10 | 12.1% | 60.3% (31113) |
+| 2026 | derived | 0.275 | 36 | +0.23 | -0.75 | 11.1% | 60.7% (1286) |
+| 2026 | today's | 0.15 | 214 | +1.44 | +0.46 | 13.1% | 59.9% (6865) |
+| 2026 | no sign | s < 0.05 | 1369 | +1.23 | +0.24 | 12.9% | 59.5% (20024) |
+
+Seasons are 2021 to 2026; 2026 is one season among six. Merged rows hold seasons where the derived or today's row had under 30 players (rates n-weighted from the season values).
+
+### MATE_SHARE: verdict per group
+
+- **MATE_SHARE RB: adopted behind a switch (off): 0.5.** Pooled gain +0.229 net points a row (SE 0.465, z +0.49, n 296); targeted rows (in one set only) +0.38 a row, z +0.71 (n 153). Season check: won or tied 6 of 6; seasons below z -2: none. protocol.verdict: adopts on the sound path (pooled gain not above 2 SE (z 0.49)). Registered rule (cut differs, pooled gain above 0, verdict adopts): adopt.
+  - By season (derived minus today's, mean net lift): 2021 +0.48 (z +0.86, n 83), 2022 -0.29 (z -0.65, n 67), 2023 +0.74 (z +0.90, n 42), 2024 -0.11 (z -0.08, n 40), 2025 +0.53 (z +0.31, n 31), 2026 +0.03 (z +0.02, n 33).
+  - Three readings. Walk-forward picks 2021..26: 0.2 0.2 0.425 0.45 0.475 0.5; proposed (the pick on 2020-25): **0.5**; pick on 2020-26: 0.5. Pooled optimum (2021-26, in-sample): **0.4**, team-season bootstrap interval 0.075 to 0.5. Plateau (within 1 SE of the best mean +0.71, SE 0.51): 0.05 to 0.475, centre **0.25**. Today's 0.3 is inside the interval and on the plateau.
+  - Rows at the picked cut in each training window (minimum 60): 2021 97, 2022 180, 2023 70, 2024 69, 2025 73, 2026 61.
+- **MATE_SHARE REC: measured, stands.** Pooled gain -0.447 net points a row (SE 0.225, z -1.99, n 1827); targeted rows (in one set only) -0.73 a row, z -4.81 (n 1222). Season check: won or tied 3 of 6; seasons below z -2: none. protocol.verdict: refuses (pooled worse beyond noise (z -1.99); worse on the rows it targets (z -4.81, n 1222)). Registered rule (cut differs, pooled gain above 0, verdict adopts): no.
+  - By season (derived minus today's, mean net lift): 2021 +0.29 (z +0.94, n 377), 2022 -0.39 (z -0.93, n 339), 2023 -0.64 (z -1.31, n 200), 2024 -0.10 (z -0.35, n 385), 2025 -0.63 (z -1.31, n 312), 2026 -1.20 (z -1.21, n 214).
+  - Three readings. Walk-forward picks 2021..26: 0.2 0.225 0.2 0.2 0.275 0.275; proposed (the pick on 2020-25): **0.275**; pick on 2020-26: 0.2. Pooled optimum (2021-26, in-sample): **0.175**, team-season bootstrap interval 0.125 to 0.3. Plateau (within 1 SE of the best mean +0.61, SE 0.14): 0.1 to 0.225, centre **0.15**. Today's 0.15 is inside the interval and on the plateau.
+  - Rows at the picked cut in each training window (minimum 100): 2021 107, 2022 128, 2023 392, 2024 489, 2025 107, 2026 168.
+
+### MATE_SHARE RB: rows per grid cut (in-sample 2020-26 cap 0.5843)
+
+| Cut | 2021-26 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Mean net lift (2021-26) |
+|---|---|---|---|---|---|---|---|---|
+| 0.05 | 819 | 166 | 154 | 139 | 115 | 107 | 138 | +0.57 |
+| 0.075 | 680 | 140 | 120 | 120 | 96 | 88 | 116 | +0.63 |
+| 0.1 | 554 | 113 | 100 | 99 | 76 | 77 | 89 | +0.64 |
+| 0.125 | 482 | 99 | 91 | 84 | 67 | 72 | 69 | +0.62 |
+| 0.15 | 432 | 92 | 82 | 78 | 57 | 64 | 59 | +0.62 |
+| 0.175 | 402 | 87 | 74 | 77 | 57 | 53 | 54 | +0.60 |
+| 0.2 | 373 | 83 | 67 | 72 | 52 | 47 | 52 | +0.60 |
+| 0.225 | 319 | 74 | 55 | 58 | 45 | 42 | 45 | +0.61 |
+| 0.25 | 286 | 68 | 44 | 56 | 42 | 39 | 37 | +0.67 |
+| 0.275 | 258 | 61 | 42 | 47 | 42 | 32 | 34 | +0.56 |
+| 0.3 (today) | 236 | 53 | 37 | 42 | 40 | 31 | 33 | +0.61 |
+| 0.325 | 204 | 47 | 30 | 37 | 31 | 30 | 29 | +0.44 |
+| 0.35 | 175 | 43 | 25 | 30 | 30 | 24 | 23 | +0.57 |
+| 0.375 | 152 | 40 | 21 | 27 | 25 | 20 | 19 | +0.64 |
+| 0.4 | 138 | 38 | 20 | 25 | 22 | 18 | 15 | +0.71 |
+| 0.425 | 112 | 30 | 16 | 18 | 19 | 14 | 15 | +0.52 |
+| 0.45 | 83 | 22 | 9 | 15 | 16 | 13 | 8 | +0.64 |
+| 0.475 | 72 | 17 | 8 | 14 | 14 | 11 | 8 | +0.63 |
+| 0.5 | 57 | 10 | 6 | 13 | 12 | 8 | 8 | +1.19 |
+
+### MATE_SHARE REC: rows per grid cut (in-sample 2020-26 cap 0.2401)
+
+| Cut | 2021-26 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Mean net lift (2021-26) |
+|---|---|---|---|---|---|---|---|---|
+| 0.05 | 5479 | 1299 | 1013 | 718 | 861 | 919 | 669 | +0.33 |
+| 0.075 | 4367 | 1009 | 788 | 563 | 721 | 755 | 531 | +0.39 |
+| 0.1 | 3424 | 732 | 624 | 441 | 608 | 600 | 419 | +0.51 |
+| 0.125 | 2564 | 532 | 489 | 302 | 499 | 439 | 303 | +0.60 |
+| 0.15 (today) | 1827 | 377 | 339 | 200 | 385 | 312 | 214 | +0.58 |
+| 0.175 | 1282 | 253 | 225 | 151 | 285 | 232 | 136 | +0.61 |
+| 0.2 | 829 | 132 | 153 | 97 | 182 | 165 | 100 | +0.53 |
+| 0.225 | 572 | 74 | 97 | 67 | 121 | 118 | 95 | +0.51 |
+| 0.25 | 359 | 53 | 41 | 34 | 78 | 73 | 80 | +0.37 |
+| 0.275 | 185 | 14 | 20 | 23 | 31 | 61 | 36 | +0.38 |
+| 0.3 | 93 | 14 | 4 | 10 | 17 | 32 | 16 | +0.65 |
+| 0.325 | 53 | 0 | 0 | 10 | 17 | 10 | 16 | +1.04 |
+| 0.35 | 30 | 0 | 0 | 4 | 11 | 10 | 5 | +0.82 |
+| 0.375 | 15 | 0 | 0 | 4 | 6 | 0 | 5 | +1.82 |
+| 0.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| 0.425 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| 0.45 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| 0.475 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| 0.5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+
+### MATE_SHARE: every variant
+
+Pooled gain is each variant's walk-forward cut against today's, by the primary's difference of means. Only the primary can adopt.
+
+| Variant | Group | Cuts 2021..26 | Proposed | Pooled gain | SE | z | Targeted z | Seasons below z -2 |
+|---|---|---|---|---|---|---|---|---|
+| nested_mean_net_lift (primary) | RB | 0.2 0.2 0.425 0.45 0.475 0.5 | 0.5 | +0.229 | 0.465 | +0.49 | +0.71 | none |
+| sum_objective | RB | 0.05 0.05 0.05 0.05 0.05 0.05 | 0.05 | -0.067 | 0.294 | -0.23 | +7.58 | 2024 (z -2.01) |
+| nested_mean_net_lift (primary) | REC | 0.2 0.225 0.2 0.2 0.275 0.275 | 0.275 | -0.447 | 0.225 | -1.99 | -4.81 | none |
+| sum_objective | REC | 0.1 0.05 0.1 0.05 0.05 0.05 | 0.05 | -0.147 | 0.103 | -1.43 | +3.03 | none |
+
+Controls: `today` scores exactly 0 in every season and pooled; `no_sign` rows are the lead tables' no-sign rows; `pooled_optimum` is in the three readings above.
+
+## Absences the reserve-list rule added
+
+Absent = matrix row expected out (Doubtful counts with Out), or no matrix row on the team (round 1), or the week's nflverse roster status RES, or the injury report's game status Out/Doubtful. Counts by class (team-week absences; first class that fires):
+
+| Group | Share | out_row | no_row | res_roster (added) | out_report (added) | dnp_row (not counted) |
+|---|---|---|---|---|---|---|
+| RB | all | 438 | 128 | 297 | 0 | 428 |
+| RB | >= 0.10 | 356 | 43 | 224 | 0 | 272 |
+| REC | all | 851 | 30 | 405 | 0 | 398 |
+| REC | >= 0.10 | 507 | 13 | 226 | 0 | 188 |
+
+Events (team-week-groups with an absent share s at or over the bar), round-1 rule then round-2 rule: RB s >= 0.05: 531 to 771, s >= 0.10: 378 to 566; REC s >= 0.05: 776 to 1072, s >= 0.10: 487 to 675. The roster RES rule adds 450 absences at share 0.10+ (RB 224, REC 226): exactly round 1's missed did-not-play absences on RES. The report leg adds none: every Out/Doubtful game status already sat on an expected-out matrix row. Did-not-play rows left uncounted at 0.10+ (gameday INA, DEV, CUT are not absences): RB INA 196, DEV 25, no status 20, ACT 18, CUT 11, RSR 1, TRC 1; REC INA 166, ACT 11, RSR 4, no status 3, CUT 3, DEV 1.
+
+## The nested 75th-percentile caps
+
+A flagged player must not be his team's top-1 by prior-4 share among those present, and his prior share must be under the 75th percentile of weekly starters' prior share (top-24 RB/WR, top-12 TE) in the training seasons.
+
+| Group | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2020-26 |
+|---|---|---|---|---|---|---|---|
+| RB | 0.5371 | 0.5455 | 0.5639 | 0.5645 | 0.5714 | 0.5787 | 0.5843 |
+| REC | 0.2327 | 0.2317 | 0.2349 | 0.2408 | 0.2404 | 0.2405 | 0.2401 |
+
+## What should the key_mate_out list be for?
+
+Recommendation: **a 'beats his number' list**, WR/TE first, kept folded, and not a start list or a stash list. Round 2 repeats round 1 on starters. At today's WR/TE cut the surfaced players would have started 19.1% of the time (n 423), against 22.1% for the same kind of player with no teammate out. At the derived cut it is 19.8%. RB: 14.7% at today's cut (n 136) against 15.7%. So the list does not find starters. What holds is the miss. They beat our number by +1.96 points at today's WR/TE cut, against +1.14 with no sign, which is +0.83 a row. RB: +1.42 against +1.11 (+0.30, on only 136 rows). Round 1's rise in pick-right (63% to 70%) does not come back under the new stand-in. At today's WR/TE cut pick-right is 61.6% (198 pairs), against 61.4% (1788 pairs) with no sign. The derived cut's 68.4% (217 pairs) comes from the two seasons it served a different cut (2021, 2025). RB has too few pairs to read. A stash list would need hit rates in later weeks, which we did not measure, and this week's rate is already below no sign. Dropping it would throw away a steady gap of about 0.8 points a row. That gap also means our number misses part of the teammate-out effect for these players. The standing rule is to improve our number, so the gap is a model-input test (a backlog note for the chief of staff), and the list should say 'likely to beat his number', never 'start'. What would change my mind: if a model input closes the gap (lift no better than no sign), drop the list. If later-week hit rates for these players beat no sign, make it a stash list. This is a recommendation only; the chief of staff decides with the owner.
+
+## What changed from round 1 and why
+
+- **Objective.** Round 1 summed the net lift, which rewards volume. Round 2 picks the cut with the best mean net lift per flagged row, with a minimum of 100 (WR/TE) or 60 (RB) flagged rows in the pooled training window at that cut. With a minimum n there is no edge rule: 0.05 or 0.50 could win.
+- **Absences.** A teammate on the week's roster as RES (reserve list) or with an injury-report game status Out/Doubtful now counts as out even when his matrix row is clean.
+- **Free-agent stand-in.** Round 1 took players below the team's top 2, which never counted the second back. Round 2 takes anyone not the team's top-1 present and under the starters' 75th-percentile share (nested).
+- **Grid** 0.05 to 0.50 by 0.025 (19 values); the no-sign baseline is now s < 0.05 (was 0.10).
+- **Comparison** is a difference of means (derived cut minus today's), not a per-row sum, because the objective is a mean.
+
+Readings the scorer took where the registration is silent:
+
+- Each season's comparison bootstraps the group's team-weeks (season, week, team: the team-game for one group) within the season, 1,000 resamples, seed 20261224 per comparison; a resample in which either set is empty is dropped (boot_used says how many were kept).
+- A season whose derived cut equals today's cut scores gain 0, SE 0, z 0 (a tie, as the control).
+- Pooled optimum: in-sample, 2020-26 cap and 2020-26 no-sign baseline held fixed; the curve and the minimum n read on 2021-26 surfaced rows; the bootstrap resamples team-seasons (season, team), the pick re-made with the minimum n in each resample (resamples with no eligible cut dropped); interval = 2.5th and 97.5th percentiles (nearest rank) of the picks; plateau = eligible grid values whose mean is within 1 SE of the best mean, SE = the bootstrap SD of the mean at the best cut; centre = their median, lower of two middles.
+- Lead table: pooled = row-pooled over 2021-26, each season at its own served cut with its own nested cap and baseline. Net lift = lift minus that season's nested no-sign baseline by position.
+- Pick-right (KEY): each surfaced row against each non-surfaced eligible row of the same position and team-week (rank 4+ by our number), events with s >= the cut; no sign: the same pairing in team-weeks with s < 0.05.
+- Pick-right (MATE): every eligible row is surfaced, so each sign row (s >= the cut) is paired with each same-position no-sign eligible row (s < 0.05) of the same season and week on other teams; no sign = pairs of no-sign eligible rows of the same position and week from different teams.
+- sum_objective and min_n_half_double are compared with today's cut by the primary's difference of means, so their gains read on the same scale; sum_objective has no minimum n (round 1's objective), same grid, same tie rule, no edge rule.
+- wr_te_split: surfaced = the top 3 of all REC eligible rows (position not used in the ranking), then split by the surfaced player's position; each position's nested pick has the minimum n 100; separate only if the pooled optima differ by more than 2 SE of the paired bootstrap difference (same team-season draws).
+- r1_absence and absent_any_dnp use the pack's s_known_r1 / share_rank_r1 and s_any / share_rank_any, with the same nested starters' cap (the cap does not depend on the absence rule).
+- The verdict's 2-SE path is closed (protocol.pooled needs an error base; mae_a/mae_b are 0 for a display cut, as round 1); small-win and sound paths stay open.
+
+## Switch module (nothing switched on)
+
+`scripts/derived_keyshare.py` holds the passing values with `ON = frozenset()`: KEY_SHARE RB 0.5, MATE_SHARE RB 0.5; WR and TE have no derived value. `key_share(pos)` and `mate_share(pos)` return spikes' own constant while ON is empty (`tests/test_derived_keyshare.py`). `scripts/spikes.py` is not wired to it. Pointing the reads of `spikes.KEY_SHARE` / `spikes.MATE_SHARE` at these helpers is the chief of staff's switch-on step, on the owner's word. Round 1's wiring note lists the other readers of KEY_SHARE (`with_without`, `good_stash`, `go_for_it`, and `blend_model.TRIG_KEY_*`, a Blend input that would need a `FIELDS_VERSION` bump and a `blend-train` rebuild); they are not covered by this module. The test should be added to `board.yml`'s OFFLINE_TESTS. Given z 0.05 and 0.49 and a plateau over almost the whole grid, the report's reading is that switching on buys nothing measurable.
+
+## Limits
+
+- Our number exists for played rows only, so lift and pick-right read players who played.
+- The free-agent stand-in is a share-rank proxy, not real league rosters.
+- RES is the week's roster status; gameday INA is not counted as an absence.
+- RB events are few: under 30 flagged rows in most seasons at the cuts near today's, and pick-right for KEY RB rests on a handful of pairs.
+- The verdict's 2-SE path is closed: a display cut has no error base.
+
+# Round 1 (superseded set-up, kept as run)
+
 # Key-teammate cut (spikes.KEY_SHARE): derived from data
 
 Research only. Nothing live changed, no switch added. Pre-registration: `reports/registry/key_share.jsonl`

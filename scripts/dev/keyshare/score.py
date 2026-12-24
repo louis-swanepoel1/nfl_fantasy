@@ -872,7 +872,7 @@ No derived cut passed, so there is no `scripts/derived_keyshare.py`. If one is a
 would need a `FIELDS_VERSION` bump and a `blend-train` rebuild, which the owner approves.
 """
     md += mate_md(out)
-    OUT_MD.write_text(md)
+    OUT_MD.write_text(report2(out) + R1_HEAD + md if "round2" in out else md)
     return md
 
 
@@ -1661,11 +1661,311 @@ def r2_tables(o):
     return "\n".join(lines)
 
 
+
+# ---------------------------------------------------------------- round 2: the report (written from the json only)
+
+R1_HEAD = "\n# Round 1 (superseded set-up, kept as run)\n\n"
+R2_NAMES = {KEY2: "KEY_SHARE", MATE2: "MATE_SHARE"}
+R2_UNIT = {KEY2: "the top 3 eligible players by our number per event", MATE2: "every eligible player"}
+
+
+def _r2_merge(ds):
+    """n-weighted merge of season lead cells (rates from the rounded season values; pick-right by close pairs)."""
+    n = sum(d["n"] for d in ds)
+    if not n:
+        return {"n": 0, "lift": None, "net": None, "hit": None, "pr": None, "pairs": 0}
+    w = lambda k: sum(d["n"] * d[k] for d in ds) / n
+    cp = sum(d["pick_right"]["close_pairs"] for d in ds)
+    pr = None if not cp else sum(d["pick_right"]["close_pairs"] * d["pick_right"]["close_hit"] for d in ds
+                                 if d["pick_right"]["close_pairs"]) / cp
+    return {"n": n, "lift": w("lift"), "net": w("net"), "hit": w("hit"), "pr": pr, "pairs": cp}
+
+
+def _r2_spans(L, min_n=30):
+    """Season groups so the derived and today rows each hold 30+ rows; a short tail joins the group before it."""
+    ys = sorted(L["derived"]["seasons"], key=int)
+    spans, cur = [], []
+    for y in ys:
+        cur.append(y)
+        if min(sum(L[k]["seasons"][x]["n"] for x in cur) for k in ("derived", "today")) >= min_n:
+            spans.append(cur)
+            cur = []
+    if cur:
+        if spans:
+            spans[-1] += cur
+        else:
+            spans.append(cur)
+    return spans
+
+
+def _r2_cell(c):
+    pr = "-" if c["pr"] is None else f"{100 * c['pr']:.1f}% ({c['pairs']})"
+    return f"{c['n']} | {_f(c['lift'], 2, True)} | {_f(c['net'], 2, True)} | {_pct(c['hit'])} | {pr}"
+
+
+def r2_lead_md(L, today):
+    rows = ["| Seasons | Row | Cut | n | Lift | Net lift | Would-start hit | Pick-right, close pairs (pairs) |",
+            "|---|---|---|---|---|---|---|---|"]
+    for k, nm in (("derived", "derived"), ("today", "today's"), ("no_sign", "no sign")):
+        p = L[k]["pooled"]
+        c = {"n": p["n"], "lift": p["lift"], "net": p["net"], "hit": p["hit"], "pr": p["pick_right"]["close_hit"],
+             "pairs": p["pick_right"]["close_pairs"]}
+        cut = {"derived": "walk-forward", "today": str(today), "no_sign": "s < 0.05"}[k]
+        rows.append(f"| **2021-26** | {nm} | {cut} | {_r2_cell(c)} |")
+    for span in _r2_spans(L):
+        lab = span[0] if len(span) == 1 else f"{span[0]}-{span[-1]} (merged)"
+        for k, nm in (("derived", "derived"), ("today", "today's"), ("no_sign", "no sign")):
+            S = [L[k]["seasons"][y] for y in span]
+            cut = (", ".join(sorted({str(d["cut"]) for d in S}, key=float)) if k == "derived"
+                   else str(today) if k == "today" else "s < 0.05")
+            rows.append(f"| {lab} | {nm} | {cut} | {_r2_cell(_r2_merge(S))} |")
+    return rows
+
+
+def _r2_label(v):
+    return (f"adopted behind a switch (off): {v['proposed']}" if v["adopt"]
+            else "measured, stands")
+
+
+def _r2_ps(v):
+    return ", ".join(f"{y} {_f(d['gain'], 2, True)} (z {_f(d['z'], 2, True)}, n {d['n']})"
+                     for y, d in sorted(v["per_season"].items(), key=lambda kv: int(kv[0])))
+
+
+def _r2_cuts(v):
+    return " ".join(str(v["cuts"][y]) for y in sorted(v["cuts"], key=int))
+
+
+def _r2_blocks(v):
+    b = v.get("blocks") or []
+    return "none" if not b else ", ".join(f"{d['season']} (z {_f(d['z'], 2, True)})" for d in b)
+
+
+def r2_verdict_md(name, g, v, po):
+    vd = v["verdict"]
+    tg = v["targeted"]
+    why = "; ".join(vd["reasons"] or vd["small_win"] or [])
+    s = [f"- **{name} {g}: {_r2_label(v)}.** Pooled gain {_f(v['pooled']['gain'], 3, True)} net points a row "
+         f"(SE {_f(v['pooled']['se'], 3)}, z {_f(v['pooled']['z'], 2, True)}, n {v['pooled']['n']}); targeted rows "
+         f"(in one set only) {_f(tg['gain'], 2, True)} a row, z {_f(tg['z'], 2, True)} (n {tg['n']}). Season check: "
+         f"won or tied {vd['wins_or_ties']} of {len(v['per_season'])}; seasons below z -2: {_r2_blocks(v)}. "
+         f"protocol.verdict: {'adopts on the ' + vd['path'] + ' path' if vd['adopt'] else 'refuses'}"
+         f"{' (' + why + ')' if why else ''}. Registered rule (cut differs, pooled gain above 0, verdict adopts): "
+         f"{'adopt' if v['adopt'] else 'no'}.",
+         f"  - By season (derived minus today's, mean net lift): {_r2_ps(v)}.",
+         f"  - Three readings. Walk-forward picks 2021..26: {_r2_cuts(v)}; proposed (the pick on 2020-25): "
+         f"**{v['proposed']}**; pick on 2020-26: {v['pick_2020_26']}. Pooled optimum (2021-26, in-sample): "
+         f"**{po['optimum']}**, team-season bootstrap interval {po['interval'][0]} to {po['interval'][1]}. Plateau "
+         f"(within 1 SE of the best mean {_f(po['m_best'], 2, True)}, SE {_f(po['se_best'], 2)}): {po['plateau'][0]} to "
+         f"{po['plateau'][-1]}, centre **{po['plateau_centre']}**. Today's {v['today']} is "
+         f"{'inside' if po['today_in_interval'] else 'outside'} the interval and {'on' if po['today_on_plateau'] else 'off'} "
+         f"the plateau.",
+         f"  - Rows at the picked cut in each training window (minimum {v['min_n']}): "
+         + ", ".join(f"{y} {v['n_at_cut'][y]}" for y in sorted(v["n_at_cut"], key=int)) + "."]
+    return s
+
+
+def r2_rows_md(G, today):
+    cv = G["curve"]
+    ys = sorted(next(iter(cv.values()))["n_by_season"], key=int)
+    rows = ["| Cut | 2021-26 | " + " | ".join(ys) + " | Mean net lift (2021-26) |",
+            "|---|---|" + "---|" * len(ys) + "---|"]
+    for c in sorted(cv, key=float):
+        d = cv[c]
+        mark = " (today)" if abs(float(c) - today) < 1e-9 else ""
+        rows.append(f"| {c}{mark} | {d['n']} | " + " | ".join(str(d["n_by_season"].get(y, 0)) for y in ys)
+                    + f" | {_f(d['m'], 2, True)} |")
+    return rows
+
+
+def r2_variant_md(I):
+    V = I["variants"]
+    rows = ["| Variant | Group | Cuts 2021..26 | Proposed | Pooled gain | SE | z | Targeted z | Seasons below z -2 |",
+            "|---|---|---|---|---|---|---|---|---|"]
+
+    def line(nm, g, v):
+        rows.append(f"| {nm} | {g} | {_r2_cuts(v)} | {v['proposed']} | {_f(v['pooled']['gain'], 3, True)} | "
+                    f"{_f(v['pooled']['se'], 3)} | {_f(v['pooled']['z'], 2, True)} | {_f(v['targeted']['z'], 2, True)} | "
+                    f"{_r2_blocks(v)} |")
+    for g in ("RB", "REC"):
+        line("nested_mean_net_lift (primary)", g, V["nested_mean_net_lift"][g])
+        for nm in ("sum_objective", "r1_absence", "absent_any_dnp"):
+            if nm in V:
+                line(nm + (" (not point in time)" if nm == "absent_any_dnp" else ""), g, V[nm][g])
+        if "min_n_half_double" in V:
+            for h in ("half", "double"):
+                v = V["min_n_half_double"][g][h]
+                line(f"min_n {h} ({v['min_n']})", g, v)
+        sp = V.get("wr_te_split", {}).get(g, {})
+        for q in ("WR", "TE"):
+            if q in sp:
+                line(f"wr_te_split ({q})", g, sp[q])
+    return rows
+
+
+def r2_key_mate_out_md(o):
+    K = o["ideas"][KEY2]["variants"]["nested_mean_net_lift"]
+    T = {g: K[g]["lead"]["today"]["pooled"] for g in ("RB", "REC")}
+    D = {g: K[g]["lead"]["derived"]["pooled"] for g in ("RB", "REC")}
+    N = {g: K[g]["lead"]["no_sign"]["pooled"] for g in ("RB", "REC")}
+    pr = lambda d: f"{100 * d['pick_right']['close_hit']:.1f}% ({d['pick_right']['close_pairs']} pairs)"
+    t, n_, d = T["REC"], N["REC"], D["REC"]
+    tr, nr, dr = T["RB"], N["RB"], D["RB"]
+    return ["## What should the key_mate_out list be for?", "",
+            f"Recommendation: **a 'beats his number' list**, WR/TE first, kept folded, and not a start list or a stash "
+            f"list. Round 2 repeats round 1 on starters. At today's WR/TE cut the surfaced players would have started "
+            f"{_pct(t['hit'])} of the time (n {t['n']}), against {_pct(n_['hit'])} for the same kind of player with no "
+            f"teammate out. At the derived cut it is {_pct(d['hit'])}. RB: {_pct(tr['hit'])} at today's cut (n {tr['n']}) "
+            f"against {_pct(nr['hit'])}. So the list does not find starters. What holds is the miss. They beat our number "
+            f"by {_f(t['lift'], 2, True)} points at today's WR/TE cut, against {_f(n_['lift'], 2, True)} with no sign, "
+            f"which is {_f(t['lift'] - n_['lift'], 2, True)} a row. RB: {_f(tr['lift'], 2, True)} against "
+            f"{_f(nr['lift'], 2, True)} ({_f(tr['lift'] - nr['lift'], 2, True)}, on only {tr['n']} rows). Round 1's rise "
+            f"in pick-right (63% to 70%) does not come back under the new stand-in. At today's WR/TE cut pick-right is "
+            f"{pr(t)}, against {pr(n_)} with no sign. The derived cut's {pr(d)} comes from the two seasons it served a "
+            f"different cut (2021, 2025). RB has too few pairs to read. A stash list would need hit rates in later "
+            f"weeks, which we did not measure, and this week's rate is already below no sign. Dropping it would throw "
+            f"away a steady gap of about {_f(t['lift'] - n_['lift'], 1)} points a row. That gap also means our number "
+            f"misses part of the teammate-out effect for these players. The standing rule is to improve our number, so "
+            f"the gap is a model-input test (a backlog note for the chief of staff), and the list should say "
+            f"'likely to beat his number', never 'start'. What would change my mind: if a model input closes the gap "
+            f"(lift no better than no sign), drop the list. If later-week hit rates for these players beat no sign, "
+            f"make it a stash list. This is a recommendation only; the chief of staff decides with the owner.", ""]
+
+
+def report2(full):
+    o = full["round2"]
+    I = o["ideas"]
+    nt = o.get("report_notes", {})
+    L = ["# Key-teammate cuts (spikes.KEY_SHARE, spikes.MATE_SHARE): round 2", "",
+         "Research only. Nothing live changed and no switch is on. Pre-registration: `reports/registry/key_share.jsonl` "
+         "(`scripts/dev/keyshare/reg2.py`, ideas `key_share_cut_r2` and `mate_share_cut_r2`, one primary each: "
+         "`nested_mean_net_lift`); rows: `reports/research_key_share/rows_r2.json.gz` "
+         f"(sha256 `{o['input_sha256'][:16]}...`, {o['team_weeks']} team-week-groups); scoring: "
+         "`scripts/dev/keyshare/score.py r2`; every number: `reports/research_key_share.json` key `round2`. This file "
+         "is written by `python3 scripts/dev/keyshare/score.py report2`.", "",
+         "**What is judged.** KEY_SHARE decides which out teammate makes Waivers surface up to 3 free agents from his "
+         "group (key_mate_out) and adds the 'If X sits / plays' line. MATE_SHARE decides the 'teammate out' sign on a "
+         "candidate. These are display triggers, so they are judged on what the flagged players did. Lift = actual "
+         "fantasy points minus our number (the miss in points). Net lift = lift minus the no-sign baseline for the "
+         "same position (players in team-weeks with no teammate out, s < 0.05), nested like the cut. Would-start hit = "
+         "top-24 RB/WR or top-12 TE that week. Pick-right = share of close pairs (our numbers within "
+         f"{o['close']} points) where the flagged player outscored the other one.", "",
+         "## Verdict", "",
+         "| Constant | Group | Today | Proposed | Pooled gain (net points a row) | SE | z | Targeted z | Seasons below z -2 | Path | Decision |",
+         "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for idea in (KEY2, MATE2):
+        for g in ("RB", "REC"):
+            v = I[idea]["variants"]["nested_mean_net_lift"][g]
+            L.append(f"| {R2_NAMES[idea]} | {g} | {v['today']} | {v['proposed']} | {_f(v['pooled']['gain'], 3, True)} | "
+                     f"{_f(v['pooled']['se'], 3)} | {_f(v['pooled']['z'], 2, True)} | {_f(v['targeted']['z'], 2, True)} | "
+                     f"{_r2_blocks(v)} | {v['verdict']['path'] or 'refused'} | {_r2_label(v)} |")
+    L += ["", "Both RB cuts pass the registered rule on the sound path only: the pooled gains are near zero "
+          "(z well under 1), the walk-forward picks climb every season towards the top of the grid as the 60-row "
+          "floor becomes reachable, and the in-sample optimum is 0.40 with a plateau over almost the whole grid. "
+          "They go behind a switch that is off (`scripts/derived_keyshare.py`); a switch changes only on the owner's "
+          "word. Both WR/TE cuts stand. Both controls (today's cut against itself) score exactly 0.", ""]
+    for idea in (KEY2, MATE2):
+        V = I[idea]["variants"]
+        L += [f"## {R2_NAMES[idea]}: the flagged players (unit: {R2_UNIT[idea]})", ""]
+        for g in ("RB", "REC"):
+            v = V["nested_mean_net_lift"][g]
+            L += [f"### {g} ({'carries' if g == 'RB' else 'WR and TE targets'}): derived, today's {v['today']}, no sign", ""]
+            L += r2_lead_md(v["lead"], v["today"])
+            L += ["", "Seasons are 2021 to 2026; 2026 is one season among six. Merged rows hold seasons where the "
+                  "derived or today's row had under 30 players (rates n-weighted from the season values).", ""]
+        L += [f"### {R2_NAMES[idea]}: verdict per group", ""]
+        for g in ("RB", "REC"):
+            L += r2_verdict_md(R2_NAMES[idea], g, V["nested_mean_net_lift"][g], V["pooled_optimum"][g])
+        L += [""]
+        for g in ("RB", "REC"):
+            v = V["nested_mean_net_lift"][g]
+            L += [f"### {R2_NAMES[idea]} {g}: rows per grid cut (in-sample 2020-26 cap {I[idea]['groups'][g]['cap_2020_26']})", ""]
+            L += r2_rows_md(I[idea]["groups"][g], v["today"])
+            L += [""]
+        L += [f"### {R2_NAMES[idea]}: every variant", "", "Pooled gain is each variant's walk-forward cut against "
+              "today's, by the primary's difference of means. Only the primary can adopt.", ""]
+        L += r2_variant_md(I[idea])
+        sp = V.get("wr_te_split", {}).get("REC")
+        if sp and "interaction" in sp:
+            ia = sp["interaction"]
+            L += ["", f"wr_te_split: WR pooled optimum {sp['WR']['pooled_optimum']['optimum']} "
+                  f"(interval {sp['WR']['pooled_optimum']['interval'][0]} to {sp['WR']['pooled_optimum']['interval'][1]}), "
+                  f"TE {sp['TE']['pooled_optimum']['optimum']} (interval {sp['TE']['pooled_optimum']['interval'][0]} to "
+                  f"{sp['TE']['pooled_optimum']['interval'][1]}); difference {_f(ia['diff'], 3, True)}, SE {_f(ia['se'], 3)}, "
+                  f"z {_f(ia['z'], 2, True)}: {'separate values' if ia['separate'] else 'no separate value'}."]
+        L += ["", f"Controls: `today` scores exactly 0 in every season and pooled; `no_sign` rows are the lead tables' "
+              f"no-sign rows; `pooled_optimum` is in the three readings above.", ""]
+    A = nt.get("absences")
+    if A:
+        L += ["## Absences the reserve-list rule added", "",
+              "Absent = matrix row expected out (Doubtful counts with Out), or no matrix row on the team (round 1), or "
+              "the week's nflverse roster status RES, or the injury report's game status Out/Doubtful. Counts by class "
+              "(team-week absences; first class that fires):", "",
+              "| Group | Share | out_row | no_row | res_roster (added) | out_report (added) | dnp_row (not counted) |",
+              "|---|---|---|---|---|---|---|"]
+        for g in ("RB", "REC"):
+            for k, lab in (("all", "all"), ("s10", ">= 0.10")):
+                c = A[g][k]
+                L.append(f"| {g} | {lab} | {c['out_row']} | {c['no_row']} | {c['res_roster']} | {c['out_report']} | {c['dnp_row']} |")
+        L += ["", "Events (team-week-groups with an absent share s at or over the bar), round-1 rule then round-2 rule: " +
+              "; ".join(f"{g} s >= 0.05: {A[g]['events_s05'][0]} to {A[g]['events_s05'][1]}, s >= 0.10: "
+                        f"{A[g]['events_s10'][0]} to {A[g]['events_s10'][1]}" for g in ("RB", "REC")) +
+              ". The roster RES rule adds 450 absences at share 0.10+ (RB 224, REC 226): exactly round 1's missed "
+              "did-not-play absences on RES. The report leg adds none: every Out/Doubtful game status already sat on "
+              "an expected-out matrix row. Did-not-play rows left uncounted at 0.10+ (gameday INA, DEV, CUT are not "
+              "absences): " + "; ".join(f"{g} {A[g]['dnp_left_s10']}" for g in ("RB", "REC")) + ".", ""]
+    K = I[KEY2]["variants"]["nested_mean_net_lift"]
+    L += ["## The nested 75th-percentile caps", "",
+          "A flagged player must not be his team's top-1 by prior-4 share among those present, and his prior share must "
+          "be under the 75th percentile of weekly starters' prior share (top-24 RB/WR, top-12 TE) in the training "
+          "seasons.", "", "| Group | " + " | ".join(sorted(K["RB"]["caps"], key=int)) + " | 2020-26 |",
+          "|---|" + "---|" * (len(K["RB"]["caps"]) + 1)]
+    for g in ("RB", "REC"):
+        L.append(f"| {g} | " + " | ".join(str(K[g]["caps"][y]) for y in sorted(K[g]["caps"], key=int))
+                 + f" | {I[KEY2]['groups'][g]['cap_2020_26']} |")
+    L += [""]
+    L += r2_key_mate_out_md(o)
+    L += ["## What changed from round 1 and why", "",
+          "- **Objective.** Round 1 summed the net lift, which rewards volume. Round 2 picks the cut with the best "
+          "mean net lift per flagged row, with a minimum of 100 (WR/TE) or 60 (RB) flagged rows in the pooled training "
+          "window at that cut. With a minimum n there is no edge rule: 0.05 or 0.50 could win.",
+          "- **Absences.** A teammate on the week's roster as RES (reserve list) or with an injury-report game status "
+          "Out/Doubtful now counts as out even when his matrix row is clean.",
+          "- **Free-agent stand-in.** Round 1 took players below the team's top 2, which never counted the second back. "
+          "Round 2 takes anyone not the team's top-1 present and under the starters' 75th-percentile share (nested).",
+          "- **Grid** 0.05 to 0.50 by 0.025 (19 values); the no-sign baseline is now s < 0.05 (was 0.10).",
+          "- **Comparison** is a difference of means (derived cut minus today's), not a per-row sum, because the "
+          "objective is a mean.", "", "Readings the scorer took where the registration is silent:", ""]
+    L += [f"- {r}" for r in o["readings"]]
+    L += ["", "## Switch module (nothing switched on)", "",
+          "`scripts/derived_keyshare.py` holds the passing values with `ON = frozenset()`: KEY_SHARE RB "
+          f"{K['RB']['proposed']}, MATE_SHARE RB {I[MATE2]['variants']['nested_mean_net_lift']['RB']['proposed']}; "
+          "WR and TE have no derived value. `key_share(pos)` and `mate_share(pos)` return spikes' own constant while "
+          "ON is empty (`tests/test_derived_keyshare.py`). `scripts/spikes.py` is not wired to it. Pointing the reads "
+          "of `spikes.KEY_SHARE` / `spikes.MATE_SHARE` at these helpers is the chief of staff's switch-on step, on the "
+          "owner's word. Round 1's wiring note lists the other readers of KEY_SHARE (`with_without`, `good_stash`, "
+          "`go_for_it`, and `blend_model.TRIG_KEY_*`, a Blend input that would need a `FIELDS_VERSION` bump and a "
+          "`blend-train` rebuild); they are not covered by this module. The test should be added to `board.yml`'s "
+          "OFFLINE_TESTS. Given z 0.05 and 0.49 and a "
+          "plateau over almost the whole grid, the report's reading is that switching on buys nothing measurable.", "",
+          "## Limits", "",
+          "- Our number exists for played rows only, so lift and pick-right read players who played.",
+          "- The free-agent stand-in is a share-rank proxy, not real league rosters.",
+          "- RES is the week's roster status; gameday INA is not counted as an absence.",
+          "- RB events are few: under 30 flagged rows in most seasons at the cuts near today's, and pick-right for "
+          "KEY RB rests on a handful of pairs.",
+          "- The verdict's 2-SE path is closed: a display cut has no error base.", ""]
+    return "\n".join(L)
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
     if cmd == "r2":
         r2_run(record="--record" in sys.argv)
         print(r2_tables(json.loads(OUT_JSON.read_text())["round2"]))
+        sys.exit(0)
+    if cmd == "report2":
+        report(json.loads(OUT_JSON.read_text()))
         sys.exit(0)
     if cmd == "mate-register":
         mate_register()
