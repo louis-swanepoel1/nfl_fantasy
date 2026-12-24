@@ -631,9 +631,11 @@ class Adoption(unittest.TestCase):
         worse = {s: self.season(-0.012, 0.01) for s in range(2021, 2027)}  # pooled z about -2.9
         self.assertFalse(OM.adopt_verdict(worse, sub, sound="x")["adopt"])
         late = {**{s: self.season(0.002, 0.01) for s in range(2021, 2026)}, 2026: self.season(-0.03, 0.02)}
+        self.assertTrue(OM.adopt_verdict(late, sub, sound="x")["adopt"])   # 2026 z -1.5: one season, not a veto
+        late[2026] = self.season(-0.05, 0.02)
         v = OM.adopt_verdict(late, sub, sound="x")
-        self.assertFalse(v["adopt"])                                        # 2026 z -1.5
-        self.assertTrue(any("2026" in r for r in v["reasons"]))
+        self.assertFalse(v["adopt"])                                        # 2026 z -2.5: clearly worse
+        self.assertTrue(any("2026 clearly worse" in r for r in v["reasons"]))
         level = {s: self.season(0.002, 0.01) for s in range(2021, 2027)}
         v = OM.adopt_verdict(level, {"n": 300, "gain": -0.05, "se": 0.03, "z": -1.67}, sound="x")
         self.assertFalse(v["adopt"])                                        # worse on the rows it targets
@@ -752,25 +754,77 @@ class Switch(unittest.TestCase):
         worse = {s: season(-0.15, 0.04) for s in range(2021, 2027)}        # -3% a season, z -3.75
         v = OM.switch_verdict(worse)
         self.assertFalse(v["switch"])
-        self.assertEqual(len(v["reasons"]), 4)
+        self.assertEqual(len(v["reasons"]), 3 + 6)                         # loss, z, count; six seasons below -2
         small = {s: season(-0.01, 0.03) for s in range(2021, 2027)}        # -0.2%, within noise
         self.assertTrue(OM.switch_verdict(small)["switch"])
-        late = {**small, 2026: season(-0.08, 0.04)}                # this season worse by 2 SE
-        self.assertFalse(OM.switch_verdict(late)["switch"])
+        # the season rule (owner, 24 Dec 2026; protocol.season_check): the current season is one season
+        late = {**small, 2026: season(-0.06, 0.04)}                # this season worse by 1.5 SE: no veto now
+        self.assertTrue(OM.switch_verdict(late)["switch"], OM.switch_verdict(late)["reasons"])
+        for y in (2026, 2022):                                     # any one season at z -2.1 blocks
+            v = OM.switch_verdict({**small, y: season(-0.084, 0.04)})
+            self.assertFalse(v["switch"])
+            self.assertEqual(v["reasons"], [f"{y} clearly worse (z -2.1, below -2)"])
+            self.assertEqual([b["season"] for b in v["season_block"]], [y])
+        edge = {**small, 2026: {**season(-0.08, 0.04), "z": -2.0}}  # exactly -2.0 does not block
+        self.assertTrue(OM.switch_verdict(edge)["switch"])
+        gone = {s: d for s, d in small.items() if s != 2026}       # no current rows: a broken frame
+        v = OM.switch_verdict(gone)
+        self.assertFalse(v["switch"])
+        self.assertIn("no 2026 rows", v["reasons"])
+        self.assertLessEqual({"switch", "reasons", "pooled", "wins_or_ties", "seasons"}, set(v))
+
+    @staticmethod
+    def switch_passes(rep: dict) -> dict:
+        """{pos: passes switch_verdict} from reports/own_model.json, recomputed from the saved per-season rows
+        (tables.own_model_vs_live, else switch.<pos>.seasons) so a report written before a rule change cannot
+        hide a failing position; the stored flag only when the rows lack what switch_verdict reads."""
+        need = {"gain", "se", "n", "mae_a", "mae_b"}
+        tables = (rep.get("tables") or {}).get("own_model_vs_live") or {}
+        out = {}
+        for pos, v in rep["switch"].items():
+            for rows in ((tables.get(pos) or {}).get("seasons"), v.get("seasons")):
+                if rows and all(need <= set(d) for d in rows.values()):
+                    out[pos] = OM.switch_verdict({int(s): d for s, d in rows.items()})["switch"]
+                    break
+            else:
+                out[pos] = bool(v.get("switch"))
+        return out
+
+    @staticmethod
+    def switch_unexplained(on: set, passed: set, overrides: dict) -> set:
+        """Positions switched on that neither pass switch_verdict nor carry a written (non-empty) owner override."""
+        return {p for p in on - passed if not str(overrides.get(p) or "").strip()}
 
     def test_committed_switch_follows_the_rule(self):
         """The owner turns positions on; only ones that pass switch_verdict over 2021-26
-        (reports/own_model.json) or carry a written owner override may be on. Owner, 30 Nov 2026: every
-        position on our own model, always."""
+        (reports/own_model.json, recomputed under today's season rule) or carry a written owner override may be
+        on. Owner, 30 Nov 2026: every position on our own model, always."""
         on = {p for p, v in OM.load_switch().items() if v}
         root = Path(__file__).resolve().parent.parent
         rep = json.loads((root / "reports" / "own_model.json").read_text())
-        passed = {p for p, v in rep["switch"].items() if v.get("switch")}
+        passed = {p for p, ok in self.switch_passes(rep).items() if ok}
         overrides = json.loads((root / "data" / "own_switch.json").read_text()).get("owner_overrides") or {}
-        self.assertTrue(on <= passed | set(overrides),
-                        f"switched on without passing the rule or an owner override: {on - passed - set(overrides)}")
-        self.assertTrue(all(overrides[p].strip() for p in on - passed))   # every override says why
+        self.assertEqual(self.switch_unexplained(on, passed, overrides), set(),
+                         "switched on without passing the rule or a written owner override")
         self.assertEqual(on, {"QB", "RB", "WR", "TE", "K", "DEF"})     # owner, 30 Nov: everything, always
+        # QB fails under the season rule (2023 z -2.04, 24 Dec 2026) and is on by the owner's standing rule
+        self.assertIn("30 Nov 2026", overrides.get("QB", ""))
+
+    def test_a_failing_position_needs_an_override(self):
+        """Synthetic: a position that fails the season rule is unexplained until an override says why."""
+        def rows(zs):
+            return {str(2021 + i): {"n": 400, "gain": z * 0.05, "se": 0.05, "z": z, "pct": z * 0.01,
+                                    "mae_a": 5.0, "mae_b": 5.0 - z * 0.05} for i, z in enumerate(zs)}
+        rep = {"switch": {"QB": {"switch": True, "seasons": rows([1.1, 2.4, -2.04, -1.1, 1.0, -0.8])},
+                          "TE": {"switch": False, "seasons": {"2021": {"n": 1, "gain": 0.1}}}},
+               "tables": {"own_model_vs_live": {}}}
+        passed = {p for p, ok in self.switch_passes(rep).items() if ok}
+        self.assertEqual(passed, set())                                  # the stale stored True does not count
+        self.assertEqual(self.switch_unexplained({"QB", "TE"}, passed, {}), {"QB", "TE"})
+        self.assertEqual(self.switch_unexplained({"QB", "TE"}, passed, {"QB": " ", "TE": "why"}), {"QB"})
+        self.assertEqual(self.switch_unexplained({"QB", "TE"}, passed, {"QB": "why", "TE": "why"}), set())
+        rep["switch"]["QB"]["seasons"]["2023"].update(z=-1.9, gain=-0.095)
+        self.assertEqual({p for p, ok in self.switch_passes(rep).items() if ok}, {"QB"})
 
 
 @NEEDS_NUMPY

@@ -1,0 +1,503 @@
+{
+ "summary": {
+  "decision": "diagnostic, never deciding",
+  "rule": "season-equal-2026-12-24",
+  "pool": 873,
+  "old_reproduced": true,
+  "unit": "% of MAE, next season; no pick-right in the harvest",
+  "2se_old": {
+   "n": 114,
+   "fams": 8,
+   "measured": 1.0668,
+   "next": 0.7283,
+   "next_se": 0.1197
+  },
+  "2se_new": {
+   "n": 118,
+   "fams": 8,
+   "measured": 1.0636,
+   "next": 0.7179,
+   "next_se": 0.1168
+  },
+  "2se_new_only": {
+   "n": 4,
+   "fams": 1,
+   "measured": 0.9733,
+   "next": 0.4225,
+   "next_se": null
+  },
+  "2se_old_only": {
+   "n": 0,
+   "fams": 0,
+   "measured": null,
+   "next": null,
+   "next_se": null
+  },
+  "small_old": {
+   "n": 156,
+   "fams": 18,
+   "measured": 0.8673,
+   "next": 0.5563,
+   "next_se": 0.1405
+  },
+  "small_new": {
+   "n": 165,
+   "fams": 18,
+   "measured": 0.8541,
+   "next": 0.5405,
+   "next_se": 0.1383
+  },
+  "small_new_only": {
+   "n": 9,
+   "fams": 4,
+   "measured": 0.6257,
+   "next": 0.2667,
+   "next_se": 0.0984
+  },
+  "small_old_only": {
+   "n": 0,
+   "fams": 0,
+   "measured": null,
+   "next": null,
+   "next_se": null
+  },
+  "small_new_only_by_target": {
+   "2023": null,
+   "2024": 0.31,
+   "2025": null,
+   "2026": 0.115
+  }
+ },
+ "bars": {
+  "2-SE (z>2, >=0.5%)": {
+   "old": {
+    "n": 114,
+    "fams": 8,
+    "measured": 1.0668,
+    "next": 0.7283,
+    "next_se": 0.1197,
+    "share_pos": 0.9123,
+    "next_clearly_worse": 0,
+    "by_target": {
+     "2023": {
+      "n": 33,
+      "next": 0.5161
+     },
+     "2024": {
+      "n": 24,
+      "next": 0.9896
+     },
+     "2025": {
+      "n": 30,
+      "next": 0.7523
+     },
+     "2026": {
+      "n": 27,
+      "next": 0.7286
+     }
+    }
+   },
+   "new": {
+    "n": 118,
+    "fams": 8,
+    "measured": 1.0636,
+    "next": 0.7179,
+    "next_se": 0.1168,
+    "share_pos": 0.9153,
+    "next_clearly_worse": 0,
+    "by_target": {
+     "2023": {
+      "n": 33,
+      "next": 0.5161
+     },
+     "2024": {
+      "n": 28,
+      "next": 0.9086
+     },
+     "2025": {
+      "n": 30,
+      "next": 0.7523
+     },
+     "2026": {
+      "n": 27,
+      "next": 0.7286
+     }
+    }
+   },
+   "old_stack": {
+    "n": 8,
+    "fams": 8,
+    "measured": 0.9523,
+    "next": 0.7051,
+    "next_se": 0.2043,
+    "share_pos": 0.875,
+    "next_clearly_worse": 0,
+    "by_target": {
+     "2023": {
+      "n": 7,
+      "next": 0.7829
+     },
+     "2024": {
+      "n": 0,
+      "next": null
+     },
+     "2025": {
+      "n": 1,
+      "next": 0.16
+     },
+     "2026": {
+      "n": 0,
+      "next": null
+     }
+    }
+   },
+   "new_stack": {
+    "n": 8,
+    "fams": 8,
+    "measured": 0.9523,
+    "next": 0.7051,
+    "next_se": 0.2043,
+    "share_pos": 0.875,
+    "next_clearly_worse": 0,
+    "by_target": {
+     "2023": {
+      "n": 7,
+      "next": 0.7829
+     },
+     "2024": {
+      "n": 0,
+      "next": null
+     },
+     "2025": {
+      "n": 1,
+      "next": 0.16
+     },
+     "2026": {
+      "n": 0,
+      "next": null
+     }
+    }
+   },
+   "new_only": {
+    "n": 4,
+    "fams": 1,
+    "measured": 0.9733,
+    "next": 0.4225,
+    "next_se": null,
+    "share_pos": 1.0,
+    "next_clearly_worse": 0,
+    "by_target": {
+     "2023": {
+      "n": 0,
+      "next": null
+     },
+     "2024": {
+      "n": 4,
+      "next": 0.4225
+     },
+     "2025": {
+      "n": 0,
+      "next": null
+     },
+     "2026": {
+      "n": 0,
+      "next": null
+     }
+    }
+   },
+   "old_only": {
+    "n": 0,
+    "fams": 0,
+    "measured": null,
+    "next": null,
+    "next_se": null,
+    "share_pos": null,
+    "next_clearly_worse": 0,
+    "by_target": {
+     "2023": {
+      "n": 0,
+      "next": null
+     },
+     "2024": {
+      "n": 0,
+      "next": null
+     },
+     "2025": {
+      "n": 0,
+      "next": null
+     },
+     "2026": {
+      "n": 0,
+      "next": null
+     }
+    }
+   },
+   "new_only_ids": [
+    "research_2026_11_29|RB|ecr_all",
+    "research_2026_11_29|RB|ecr_ros",
+    "research_2026_11_29|RB|ecr_wk",
+    "research_2026_11_29|RB|ecr_wk_ros"
+   ]
+  },
+  "small win (z>2)": {
+   "old": {
+    "n": 156,
+    "fams": 18,
+    "measured": 0.8673,
+    "next": 0.5563,
+    "next_se": 0.1405,
+    "share_pos": 0.8269,
+    "next_clearly_worse": 4,
+    "by_target": {
+     "2023": {
+      "n": 46,
+      "next": 0.3207
+     },
+     "2024": {
+      "n": 31,
+      "next": 0.8195
+     },
+     "2025": {
+      "n": 39,
+      "next": 0.5748
+     },
+     "2026": {
+      "n": 40,
+      "next": 0.6052
+     }
+    }
+   },
+   "new": {
+    "n": 165,
+    "fams": 18,
+    "measured": 0.8541,
+    "next": 0.5405,
+    "next_se": 0.1383,
+    "share_pos": 0.8303,
+    "next_clearly_worse": 4,
+    "by_target": {
+     "2023": {
+      "n": 46,
+      "next": 0.3207
+     },
+     "2024": {
+      "n": 38,
+      "next": 0.7256
+     },
+     "2025": {
+      "n": 39,
+      "next": 0.5748
+     },
+     "2026": {
+      "n": 42,
+      "next": 0.5819
+     }
+    }
+   },
+   "old_stack": {
+    "n": 18,
+    "fams": 18,
+    "measured": 0.5443,
+    "next": 0.315,
+    "next_se": 0.1311,
+    "share_pos": 0.5556,
+    "next_clearly_worse": 1,
+    "by_target": {
+     "2023": {
+      "n": 10,
+      "next": 0.4853
+     },
+     "2024": {
+      "n": 4,
+      "next": 0.2125
+     },
+     "2025": {
+      "n": 2,
+      "next": -0.05
+     },
+     "2026": {
+      "n": 2,
+      "next": 0.0332
+     }
+    }
+   },
+   "new_stack": {
+    "n": 18,
+    "fams": 18,
+    "measured": 0.5443,
+    "next": 0.315,
+    "next_se": 0.1311,
+    "share_pos": 0.5556,
+    "next_clearly_worse": 1,
+    "by_target": {
+     "2023": {
+      "n": 10,
+      "next": 0.4853
+     },
+     "2024": {
+      "n": 4,
+      "next": 0.2125
+     },
+     "2025": {
+      "n": 2,
+      "next": -0.05
+     },
+     "2026": {
+      "n": 2,
+      "next": 0.0332
+     }
+    }
+   },
+   "new_only": {
+    "n": 9,
+    "fams": 4,
+    "measured": 0.6257,
+    "next": 0.2667,
+    "next_se": 0.0984,
+    "share_pos": 0.8889,
+    "next_clearly_worse": 0,
+    "by_target": {
+     "2023": {
+      "n": 0,
+      "next": null
+     },
+     "2024": {
+      "n": 7,
+      "next": 0.31
+     },
+     "2025": {
+      "n": 0,
+      "next": null
+     },
+     "2026": {
+      "n": 2,
+      "next": 0.115
+     }
+    }
+   },
+   "old_only": {
+    "n": 0,
+    "fams": 0,
+    "measured": null,
+    "next": null,
+    "next_se": null,
+    "share_pos": null,
+    "next_clearly_worse": 0,
+    "by_target": {
+     "2023": {
+      "n": 0,
+      "next": null
+     },
+     "2024": {
+      "n": 0,
+      "next": null
+     },
+     "2025": {
+      "n": 0,
+      "next": null
+     },
+     "2026": {
+      "n": 0,
+      "next": null
+     }
+    }
+   },
+   "new_only_ids": [
+    "research_2026_11_29|RB|ecr_all",
+    "research_2026_11_29|RB|ecr_ros",
+    "research_2026_11_29|RB|ecr_wk",
+    "research_2026_11_29|RB|ecr_wk_ros",
+    "research_offsets|TE|offsets interp",
+    "research_rb_2026_12|RB|combo: share + gap + jumps",
+    "research_rb_2026_12|RB|spikes2: jumps (not returners) + third down",
+    "research_rb_2026_12|RB|spikes2: jumps + last snaps, not returners",
+    "research_rb_2026_12|RB|spikes: last snaps"
+   ]
+  }
+ },
+ "block_sensitivity": {
+  "-1.5": {
+   "2-SE (z>2, >=0.5%)": {
+    "new": {
+     "n": 118,
+     "next": 0.7179,
+     "next_se": 0.1168
+    },
+    "new_only": {
+     "n": 4,
+     "next": 0.4225,
+     "next_se": null
+    },
+    "old_only": {
+     "n": 0,
+     "next": null,
+     "next_se": null
+    }
+   },
+   "small win (z>2)": {
+    "new": {
+     "n": 165,
+     "next": 0.5405,
+     "next_se": 0.1383
+    },
+    "new_only": {
+     "n": 9,
+     "next": 0.2667,
+     "next_se": 0.0984
+    },
+    "old_only": {
+     "n": 0,
+     "next": null,
+     "next_se": null
+    }
+   }
+  },
+  "-2.5": {
+   "2-SE (z>2, >=0.5%)": {
+    "new": {
+     "n": 118,
+     "next": 0.7179,
+     "next_se": 0.1168
+    },
+    "new_only": {
+     "n": 4,
+     "next": 0.4225,
+     "next_se": null
+    },
+    "old_only": {
+     "n": 0,
+     "next": null,
+     "next_se": null
+    }
+   },
+   "small win (z>2)": {
+    "new": {
+     "n": 165,
+     "next": 0.5405,
+     "next_se": 0.1383
+    },
+    "new_only": {
+     "n": 9,
+     "next": 0.2667,
+     "next_se": 0.0984
+    },
+    "old_only": {
+     "n": 0,
+     "next": null,
+     "next_se": null
+    }
+   }
+  }
+ },
+ "years": [
+  2021,
+  2022,
+  2023,
+  2024,
+  2025,
+  2026
+ ],
+ "block_z": -2.0,
+ "old": "research_small_wins.season_ok",
+ "source": "reports/research_small_wins.json (pool, saved OLD figures)"
+}

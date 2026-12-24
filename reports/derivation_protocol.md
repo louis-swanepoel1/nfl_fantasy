@@ -44,8 +44,10 @@ anything.
 - **Report both accuracy measures where both apply:** MAE and pick-right.
 
 ## 5. Adoption
-- **The derived value replaces today's when it passes the sound path:** pooled, 2026 and targeted-row z are all
-  ≥ −1, the same bar as any sound-path change. It is wired behind a switch, OFF, with an offline test (numpy
+- **The derived value replaces today's when it passes the sound path:** pooled and targeted-row z both ≥ −1 and
+  no season, 2026 included, clearly worse (z < −2; `protocol.season_check`), the same bar as any sound-path change
+  (season rule, 24 Dec 2026, round 2: no season count on this path; it read "pooled, 2026 and targeted-row z all
+  ≥ −1" before). It is wired behind a switch, OFF, with an offline test (numpy
   hidden) in `OFFLINE_TESTS`. The chief of staff batches the switch-ons for the owner.
 - **Anything that changes Blend inputs** says so, because it needs a `FIELDS_VERSION` bump and a `blend-train`
   rebuild, which the owner approves.

@@ -788,6 +788,7 @@ const noteOnce = (topic, html) => { if (html && !notedOnce(html)) note(topic, ht
 // Later weeks' numbers don't price the opponent, so each one shows him: "@DAL 22nd" is the opponent and its
 // rank against his position. Display only: nothing here changes a number, an order or a suggestion.
 let SCHED = null;
+let DOUBT_P = null;      // board.in_doubt_p (status.in_doubt_cuts): the build's in-doubt cut by position
 const ordinal = n => { const v = n % 100; return n + (["th", "st", "nd", "rd"][(v - 20) % 10] || ["th", "st", "nd", "rd"][v] || "th"); };
 const schedToughFirst = () => !SCHED || SCHED.toughest == null || SCHED.toughest === 1;
 const schedKey = () => `1st = ${schedToughFirst() ? "toughest" : "softest"}`;
@@ -1062,6 +1063,7 @@ const finalP = p => !!p && (p.game_state === "final" || gameState(p) === "final"
 function render(b, meta = {}) {
   setClock(b);
   SCHED = b.sched && typeof b.sched === "object" ? b.sched : null;
+  DOUBT_P = b.in_doubt_p && typeof b.in_doubt_p === "object" ? b.in_doubt_p : null;
   if (SCHED) note("Future weeks", `Opponent tags (@DAL 22nd): points allowed to his position, last ${esc(SCHED.window ?? 5)} games, ${schedKey()}. Projections after next week don't use them.`);
   // Header (owner-reviewed mockup, 30 Nov): "Week N" small above, the team's name as the title.
   const team = (b.team && b.team.name) || "NFL Fantasy Nerd";
@@ -1419,12 +1421,18 @@ const rowPts = (p, starter) => {
 // still to come and the board says he is in doubt (players[].in_doubt, status.in_doubt: the one rule the auto-subs
 // and the suggestions use; coverage audit P2, 4 Dec 2026). The page keeps no threshold of its own. His number carries
 // an asterisk wherever it shows; his opened row has the one line with the chance and the listing (doubtLine).
-// A board from before the flag (no in_doubt key) falls back to the old page rule: listed, or under 95% to play.
+// A row without the flag falls back to the same rule on the build's cut for his position (board.in_doubt_p): listed,
+// or under the cut to play. Only a board from before the cut (no in_doubt_p) reads the old 95%.
+const doubtCut = pos => { const c = DOUBT_P || {}; return isNum(c[pos]) ? c[pos] : isNum(c.default) ? c.default : 0.95; };
+// The in-doubt rule in words for How this works, from the same cuts as doubtCut (the QB clause only when his cut
+// differs from the default), so the page never states a cut of its own.
+const doubtRule = () => { const d = doubtCut("default"), q = doubtCut("QB");
+  return `a listing, or under ${pct(d)} to play${q !== d ? `; a QB under ${pct(q)}` : ""}`; };
 const inDoubt = p => {
   if (!p || playedP(p)) return false;
   if (p.in_doubt !== undefined) return p.in_doubt === true;
   const st = p.injury && p.injury.status, c = p.p_play;
-  return isNum(c) ? c > 0 && (c < 0.95 || !!st) : /^(Questionable|Doubtful)$/.test(st || "");
+  return isNum(c) ? c > 0 && (c < doubtCut(p.pos) || !!st) : /^(Questionable|Doubtful)$/.test(st || "");
 };
 const AST = `<span class="ast" title="In doubt">*<span class="sr"> in doubt</span></span>`;
 // The asterisk in words, in his opened row (owner, 4 Dec 2026: "We need an asterisk explainer in the dropdown for
@@ -1759,7 +1767,7 @@ function renderWeek(b) {
   // shows his healthy number on his row, so the total says with one mark that it counts him at his chance.
   const sumStart = lineup.reduce((s, l) => s + rowPts(P[l.player_id], true), 0);   // an unscored played starter counts 0, never his projection
   const sumMark = lineup.some(l => inDoubt(P[l.player_id]) && isNum(P[l.player_id].exp_pts)) ? AST_SUM : "";
-  note("Lineup", "Big number = our projection; once his game kicks off, what he scored (green), with no more advice or injury notes for him. <b>*</b> on a number = in doubt (a listing, or under 95% to play): it is his healthy number, what we expect in a game he plays, his bar is that game's range, and his chance is one tap away. <b>*</b> on the Starters total = it counts each player in doubt at his chance to play (his number × his chance, or his spot's worth with an auto-sub), so it is less than the rows added up; the lineup is chosen on those expected points. A starter in doubt with an auto-sub has a chip naming his sub, and his sub's bench row says who he covers. <b>Listed Out</b> = hurt in his last game and not ruled on yet for this one: he is in doubt, with the chance shown. With nobody in doubt the Starters total is the rows above it added up. Beside the name is his opponent (@ away, vs home). Opened: his team's implied points and the game's total (O/U), and the situation around him (game script, matchup, injuries around him, weather) as plain facts; what each input weighs isn't shown. The badge on the left is his lineup spot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked. Darker = more likely: the bar runs from a 1-in-10 bad week to a 1-in-10 big week, darkest at the median, and a side that fades slowly is a long tail; on bench rows the dashed line is the weakest starter he could replace (a starter with an auto-sub counts at his spot's worth). For a bench player in doubt the dashed line is the score he'd need in a game he plays for his expected points (his number × his chance) to match that starter, and his close-call chip says “exp”: the gap in expected points. <b>Close call</b> = a bench player within 10% of that starter, on expected points. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
+  note("Lineup", "Big number = our projection; once his game kicks off, what he scored (green), with no more advice or injury notes for him. <b>*</b> on a number = in doubt (" + doubtRule() + "): it is his healthy number, what we expect in a game he plays, his bar is that game's range, and his chance is one tap away. <b>*</b> on the Starters total = it counts each player in doubt at his chance to play (his number × his chance, or his spot's worth with an auto-sub), so it is less than the rows added up; the lineup is chosen on those expected points. A starter in doubt with an auto-sub has a chip naming his sub, and his sub's bench row says who he covers. <b>Listed Out</b> = hurt in his last game and not ruled on yet for this one: he is in doubt, with the chance shown. With nobody in doubt the Starters total is the rows above it added up. Beside the name is his opponent (@ away, vs home). Opened: his team's implied points and the game's total (O/U), and the situation around him (game script, matchup, injuries around him, weather) as plain facts; what each input weighs isn't shown. The badge on the left is his lineup spot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked. Darker = more likely: the bar runs from a 1-in-10 bad week to a 1-in-10 big week, darkest at the median, and a side that fades slowly is a long tail; on bench rows the dashed line is the weakest starter he could replace (a starter with an auto-sub counts at his spot's worth). For a bench player in doubt the dashed line is the score he'd need in a game he plays for his expected points (his number × his chance) to match that starter, and his close-call chip says “exp”: the gap in expected points. <b>Close call</b> = a bench player within 10% of that starter, on expected points. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
   note("Lineup", "“If Tuten sits … · plays …” in an opened row: when a teammate with 20%+ of the targets or 40%+ of the carries is in doubt, our model's number for this player with that teammate out and with him playing; display only, the row's number and the lineup stay as they are.");
 
   // QB changes (board.qb_changes, scripts/qb_changes.py): only the teams that touch this board's
@@ -2479,7 +2487,7 @@ function addsCard(w) {
     // In doubt this week: the board's in_doubt flag (the lineup's rule), else the lineup's own fallback on his
     // listing and chance to play (inDoubt), never a page-only status test.
     const wkDoubt = x.in_doubt !== undefined ? x.in_doubt === true
-      : inDoubt({ injury: x.injury ? { status: x.injury } : null, p_play: x.this_week_p_play, kickoff_utc: x.kickoff_utc });
+      : inDoubt({ pos: x.pos, injury: x.injury ? { status: x.injury } : null, p_play: x.this_week_p_play, kickoff_utc: x.kickoff_utc });
     const played = r.gone || x.this_week_played === true;     // the build's clock or the viewer's
     // One line first (owner, 16 Dec): why add · the weeks he plays for me · the bid. What it says isn't said again below.
     const imp = x.importance, sws = startWeeks(imp, r.gone);
@@ -2990,7 +2998,7 @@ function wrapBody(w, b) {
       <td class="num">${sgn2(x.gain_pct)}% ± ${x.se_pct == null ? "?" : (+x.se_pct).toFixed(2)}</td><td class="num">${f1(x.z)}</td><td class="num">${x.last4_gain_pct == null ? "–" : sgn2(x.last4_gain_pct) + "%"}</td></tr>`;
     const promos = (CH.promotions || []).map(p => `<div class="flag medium">${esc(p.text || `${p.pos}: ${p.to} beats ${p.from} and qualifies to replace it.`)}</div>`).join("");
     const nWatch = top.filter(x => x.watch && !x.eligible).length;
-    note("Wrap", `Challengers: each is the live model with one change (a group of inputs added or removed, or a setting changed), re-run week by week on exactly the same players. Season = less error than the live design, in % of its error, ± one standard error (paired, clustered by game). Promote: over 2021–26 it is ahead by more than ${R.se_threshold ?? 2} standard errors, wins or ties ${R.min_seasons ?? 4} of 6 seasons and is not worse this season; under ${R.min_gain_pct ?? 0.5}% it is a small win, booked at about ${Math.round(100 * ((R.realised || {})["small win"] ?? 0.15))}% of its measured gain. Watch: ahead by ${R.watch_z ?? 1.5} to ${R.se_threshold ?? 2} standard errors; not promoted, re-run at season end. A removal is promoted only once the input's own evidence falls under ${R.hold_z ?? 1} standard error. Shadow: tested on live weeks against the model as shown, never promoted and never in any number on the page; graded overall and on players projected under 8 and 8+ separately.`);
+    note("Wrap", `Challengers: each is the live model with one change (a group of inputs added or removed, or a setting changed), re-run week by week on exactly the same players. Season = less error than the live design, in % of its error, ± one standard error (paired, clustered by game). Promote: over 2021–26 it is ahead by more than ${R.se_threshold ?? 2} standard errors, wins or ties ${R.min_seasons ?? 4} of 6 seasons and no season, this one included, is more than ${Math.abs(R.season_block_z ?? -2)} standard errors worse; under ${R.min_gain_pct ?? 0.5}% it is a small win, booked at about ${Math.round(100 * ((R.realised || {})["small win"] ?? 0.15))}% of its measured gain. Watch: ahead by ${R.watch_z ?? 1.5} to ${R.se_threshold ?? 2} standard errors; not promoted, re-run at season end. A removal is promoted only once the input's own evidence falls under ${R.hold_z ?? 1} standard error. Shadow: tested on live weeks against the model as shown, never promoted and never in any number on the page; graded overall and on players projected under 8 and 8+ separately.`);
     chal = fold("Challengers", `${(CH.promotions || []).length ? CH.promotions.length + " to promote" : "no promotion"}${nWatch ? ` · ${nWatch} on watch` : ""}`, `
       <div class="meta">Live designs: ${Object.entries(CH.champions || {}).map(([p, d]) => `${esc(p)} ${esc(d)}`).join(" · ")}</div>
       ${promos}

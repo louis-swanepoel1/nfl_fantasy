@@ -27,11 +27,13 @@ Kept apart (never inside the paired statistic)
 Promotion (CLAUDE.md "How a change is adopted", exactly)
     Rolling origin 2021-26 on identical rows. The rule is protocol.verdict, the one implementation
     (reached through own_model.adopt_verdict), first path that passes:
-      2-SE path: pooled gain over 2 SE and >= 0.5% of the error, a win or tie in 4 of 6
-                 seasons, not worse on the current season;
+      2-SE path: pooled gain over 2 SE and >= 0.5% of the error;
       small-win path: the same with no size floor (reports/research_small_wins.md);
       sound-and-not-harmful path: a change with a stated reason it models something real,
-                 pooled, current-season and targeted-rows z all >= -1.
+                 pooled and targeted-rows z both >= -1;
+      and on every path the season rule (protocol.RULE, owner 24 Dec 2026): a win or tie in 4 of
+                 6 seasons, and no season, the current one included, clearly worse (z < -2); the
+                 current season is one season, not a veto.
     Every verdict books the expected realised gain (measured x protocol.REALISED), and a
     promotion's text says it. Pooled z 1.5 to 2 with the seasons conditions met is "watch", never
     a promotion. A "remove a group" challenger re-checks an adopted change: it is promoted only
@@ -1119,6 +1121,7 @@ def run(U, season: int, through_week: int, ledger_dir=None, log: bool = True, ap
             "rule": {"se_threshold": SE_THRESHOLD, "watch_z": P.WATCH_Z, "hold_z": P.HOLD_Z, "ahead_se": AHEAD_SE,
                      "min_gain_pct": MIN_GAIN_PCT, "realised": P.REALISED,
                      "recent_weeks": RECENT_WEEKS, "min_seasons": P.MIN_SEASONS, "sound_z": P.SOUND_Z,
+                     "season_block_z": P.SEASON_BLOCK_Z, "season_rule": P.RULE,
                      "paths": "2-SE, small win or sound-and-not-harmful, rolling origin 2021-26 on identical rows (CLAUDE.md)"},
             "champions": {p: r["champion"] for p, r in result.items()},
             "served": {p: r.get("served") for p, r in result.items()},
