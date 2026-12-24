@@ -94,27 +94,30 @@ BASE_BASES = ("median",)
 DERIVED_BASE_CHEAP = False
 CHEAP_SHARE = {"median": {"RB": 0.45, "WR": 0.35, "TE": 0.15},
                "mean": {"RB": 0.60, "WR": 0.50, "TE": 0.225}}
-# R1's flat Base share (reports/later_weeks_r1_flat.md, 24 Dec 2026), behind a switch, OFF: a switch changes only on the
-# owner's word. The cheap Base share's mechanism (base_own_value, with_cheap_base) with nothing fitted: b = 0.30 at RB
-# and WR, R1's derived share of THIS week's row (blend_model.R1_DERIVED["lean"][pos]["base"], pinned by
-# tests/test_r1_flat.py), none at TE. Registered as its own primary on the cheap frame (55,658 graded weeks, 20,228
-# player-origins 2021-26); NOT a fresh sample: the same rows scored it before as the diagnostic r1_flat_030, and the
-# run reproduced it exactly. Median leg: weekly MAE +0.32% (z 6.0; 2026 +0.05%, z 0.4; starters +0.21%, z 1.9; small
-# win), but RB fails its 2026 cell (-0.34%, z -1.6): the leg fails. Mean leg: ROS sum +0.88% (z 7.0; 2026 +0.17%,
-# z 0.6; starters +0.66%, z 2.5; 2-SE path), RB 2026 z -0.997 (inside the -1 bar), WR all held: the leg passes.
-# Pick-right on close pairs +2.3 / +2.5 points (z 5.6, 6.3). So the mean basis only (the sums: value, drop cost,
-# waivers, trades); the shown median weeks keep today's value. On its bases it takes precedence over the other two
-# Base switches: a week here takes R1_FLAT_SHARE once, never CHEAP_SHARE's table or DERIVED_BASE's per-week share as
-# well (one Base share, never two; TE takes none). A basis not in R1_FLAT_BASES keeps what the other switches say.
-DERIVED_R1_FLAT = False
-R1_FLAT_SHARE = {"RB": 0.30, "WR": 0.30}
+# R1's flat Base share, WR only, mean basis: ON by the owner's word, 24 Dec 2026 ("WR-only on for 2027"; a switch
+# changes only on the owner's word; reports/later_weeks_r1_flat.md, "Round 2: WR only, mean basis"). What it does:
+# a WR's week after next (and every week after it) on the mean basis only (the sums: value, drop cost, waivers,
+# trades) is 0.70 x today's Blend later value + 0.30 x own_model's own later value (base_own_value: 0.5 its next week
+# + 0.5 its neutral game). RB, TE, QB, K and DEF are unchanged, so are the shown median weeks, and this week and next
+# week never move. Without an own_model number the week keeps today's value. The mechanism is the cheap Base share's
+# (base_own_value, with_cheap_base) with nothing fitted: b = 0.30, R1's derived share of THIS week's row
+# (blend_model.R1_DERIVED["lean"][pos]["base"], pinned by tests/test_r1_flat.py).
+# Evidence, every season 2021-26 (55,658 graded weeks, 20,228 player-origins): the rest-of-season sum's MAE 9.424 ->
+# 9.367, +0.58% pooled (z 5.2; 2-SE path), better in 6 of 6 seasons (2021 +0.60%, 2022 +0.44%, 2023 +1.09%, 2024
+# +0.49%, 2025 +0.59%, z 2.1; 2026 +0.26%, z 0.9); WR starters z 2.3; pick-right on close pairs +1.96 points (z 6.1).
+# Honesty: the WR-only setting was chosen after seeing round 1 (RB+WR, whose median leg failed on RB's 2026 cell) on
+# the same rows, so these z values overstate the evidence; the only fresh evidence is weeks graded after switch-on.
+# On its bases it takes precedence over the other two Base switches: a week here takes R1_FLAT_SHARE once, never
+# CHEAP_SHARE's table or DERIVED_BASE's per-week share as well (one Base share, never two). A basis not in
+# R1_FLAT_BASES keeps what the other switches say.
+DERIVED_R1_FLAT = True
+R1_FLAT_SHARE = {"RB": 0.30, "WR": 0.30}    # RB's entry is kept: it is read only if RB joins R1_FLAT_POS
 R1_FLAT_BASES = ("mean",)
-# The positions R1's flat share reaches while DERIVED_R1_FLAT is on: ("RB", "WR"), the set round 1 wired (default:
-# nothing changes). The WR-only setting is ("WR",) (reports/later_weeks_r1_flat.md, "Round 2: WR only, mean basis":
-# exploratory, chosen after seeing round 1). Read only while the switch is on. On a basis in R1_FLAT_BASES a position
-# outside this set is treated as TE is: no flat share, and neither CHEAP_SHARE's table nor DERIVED_BASE's per-week
-# share on that basis (one Base share, never two): its later weeks keep today's value there.
-R1_FLAT_POS = ("RB", "WR")
+# The positions R1's flat share reaches while DERIVED_R1_FLAT is on: ("WR",), the owner's setting (round 1 wired
+# ("RB", "WR"); widening to it is this one line, on the owner's word). Read only while the switch is on. On a basis
+# in R1_FLAT_BASES a position outside this set is treated as TE is: no flat share, and neither CHEAP_SHARE's table nor
+# DERIVED_BASE's per-week share on that basis (one Base share, never two): its later weeks keep today's value there.
+R1_FLAT_POS = ("WR",)
 CHEAP_NEXT = 0.5             # the Base's own later value as it was measured: 0.5 next week + 0.5 neutral game
 NEUTRAL_IMPLIED = 22.0       # 44 / 2: no spread, the league's usual total
 NEUTRAL_TOTAL = 44.0
