@@ -736,3 +736,17 @@ Result of the round (all four registered conditions pass):
    Lawrence 66%, both Questionable, stay starred). No WR later-week sum moved: Week 16's `ros.weekly` holds only
    weeks 16 and 17, so no week after next exists this season. `off_control`: the both-off tree's 12 boards equal a build of commit 47966fdf on the same snapshot, leaf for leaf (0 differing leaves in 15 files).
 4. `scripts/dev/gate.py --no-numpy`, full: 157 modules, "Ran 3890 tests in 415.697s ... OK (skipped=89)".
+
+### Project manager's review, 24 Dec 2026 (switch-on round)
+
+- **Primary `switch_on_as_approved`: passes, 4 of 4 registered conditions.** `protocol.verdict` on the deciding mean
+  leg (stored, reproduced by the dry re-run): adopt, 2-SE path, rest-of-season sum MAE 9.424 → 9.367, +0.58% (z 5.16),
+  6 of 6 seasons won (2025 +0.59%, z 2.1; 2026 +0.26%, z 0.9), WR starters z 2.33; close pairs picked right +1.96
+  points (z 6.08). The weekly loss on the same leg adopts as a small win (+0.31%, z 6.97, 6 of 6).
+- Checked against the files: every per-season cell above against `reports/later_weeks_r1_flat_wr.json`; the on and
+  off boards diffed again (no later-week number moved: Week 16 has no week after next); in a scratch copy
+  `DERIVED_R1_FLAT = False` fails 3 pins and `R1_FLAT_POS = ("RB", "WR")` fails 2; full gate on the head 3890 tests
+  OK. The WR frame was not re-run a second time.
+- Open: the setting was chosen after round 1 on the same rows; no board this season shows the change moving a
+  number; per-season pick-right and the pooled z without 2026 need a re-score. `R1_FLAT_POS` is `("WR",)` as this
+  project was briefed; widening to `("RB", "WR")` is one line and fails two pins that must be updated with it.

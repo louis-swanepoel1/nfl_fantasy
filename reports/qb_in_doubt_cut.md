@@ -361,3 +361,16 @@ Result of the round (all four registered conditions pass):
    Lawrence 66%, both Questionable, stay starred). No WR later-week sum moved: Week 16's `ros.weekly` holds only
    weeks 16 and 17, so no week after next exists this season. `off_control`: the both-off tree's 12 boards equal a build of commit 47966fdf on the same snapshot, leaf for leaf (0 differing leaves in 15 files).
 4. `scripts/dev/gate.py --no-numpy`, full: 157 modules, "Ran 3890 tests in 415.697s ... OK (skipped=89)".
+
+### Project manager's review, 24 Dec 2026 (switch-on round)
+
+- **Primary `switch_on_as_approved`: passes, 4 of 4 registered conditions.** `protocol.verdict` on the stored frame
+  (unchanged, re-run with 0 differences): adopt, path "small win"; the sound path's legs also clear (z pooled 3.15,
+  2026 0.0, starter-level 11.06). Miss size and pick-right do not move in any season (QB MAE 6.8178, pick-right
+  52.34%, 27,424 pairs); seasons won or tied 5 of 5 (4 of 5 by sign: 2022 −3.15, z −0.72; 2025 +15.75, z 14.0).
+- Checked against the files: the by-season figures against `reports/registry/qb_in_doubt_cut.json`; the on and off
+  boards diffed again leaf by leaf (14 leaves, all `in_doubt_p.QB` 0.95 → 0.83; no QB star, chance or number moved);
+  `QB_IN_DOUBT_P` taken out of `ON` in a scratch copy fails 5 tests; the full gate re-run on the head
+  (`gate.py --no-numpy`: 157 modules, 3890 tests, OK, 89 skipped). The QB frame was not re-run a second time.
+- Open: the board gives no live example of a star removed (every unlisted QB reads 95.5% this week); the page note
+  was checked by the rendered test, not by eye; the owner's approval is known only from the relayed option card.
