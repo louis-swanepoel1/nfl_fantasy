@@ -271,6 +271,52 @@ live replay was run with it on.
   week and next week do not move. Expected realised gain on the ROS sum about +0.6% (the 2-SE path's 0.69 × 0.88%),
   with 2026 flat (+0.17%, z 0.6) and RB in 2026 slightly worse (−0.27%).
 
+### Round 2: the WR-only setting (24 Dec 2026)
+
+- **Constant:** `later_weeks.R1_FLAT_POS = ("RB", "WR")`, the set round 1 wired, so the default changes nothing.
+  **WR only: set `R1_FLAT_POS = ("WR",)`** (one edit in `scripts/later_weeks.py`), then `DERIVED_R1_FLAT = True`
+  on the owner's word. **Still OFF:** `DERIVED_R1_FLAT` stays `False` and no other switch was turned on.
+- **Mechanism:** the same one. `cheap_share(pos, basis)` returns `R1_FLAT_SHARE[pos]` only for a position in
+  `R1_FLAT_POS`, else 0. `R1_FLAT_POS` is read only while the switch is on.
+- **Precedence:** on a flat basis (`R1_FLAT_BASES`, the mean basis), a position outside `R1_FLAT_POS` is treated as TE
+  is today. It gets no flat share, no `CHEAP_SHARE` value and no `DERIVED_BASE` per-week share (one Base share, never
+  two), so its later weeks keep today's value on that basis. The median basis keeps whatever the other switches say.
+- **Off is identical:** 32,000 random calls compared the old `later_weeks.weekly` (HEAD before this change) with the
+  new one: all 16 combinations of the other four switches × two `BASE_BASES`, with `R1_FLAT_POS` drawn from six
+  settings. They matched exactly (`repr` equal). No model.py change and no board build.
+- **Tests:** `tests/test_r1_flat.py`, now 17 tests (11 + 6 in `ThePositions`, all offline and stdlib):
+  - the switch is pinned off and the default set is pinned to `("RB", "WR")`;
+  - off is identical whatever the set is (six settings);
+  - on with the default set, only RB/WR weeks after next on the mean basis move, to round(0.7 × value + 0.3 × Base,
+    1), and their sums move with them;
+  - on with `("WR",)`, only WR moves; RB, TE and the median basis are identical to off, weekly and through
+    `Ctx.skill_ros_live` (weeks and sum);
+  - in every on setting, this week and next week never move, through `weekly` and through `Ctx.skill_ros_live`;
+  - with all three Base switches on, RB and TE outside a WR-only set take no share on the mean basis, and WR takes
+    0.30 once.
+
+  Suites `test_r1_flat`, `test_base_cheap`, `test_derived_base`, `test_derived_stack`, `test_derived_next` and
+  `test_later_weeks` give 90 tests, OK with numpy and OK with numpy hidden (1 skip there: a research-harness test
+  that needs numpy).
+- **Mutations: 8 of 8 caught** (`scripts/dev/mutate.py`, plus one by hand; every one reverted):
+
+  | Mutation | Failing tests, among them |
+  |---|---|
+  | switch on | 6, including `test_pinned_off_and_default_set` and `test_off_whatever_the_set` |
+  | `R1_FLAT_POS` ignored (RB gets the share under WR-only) | `test_on_wr_only_moves_wr_mean_only`, `test_outside_the_set_never_two_shares` |
+  | default changed to `("WR",)` | 4, including `test_pinned_off_and_default_set` |
+  | the flat share reaches next week (on only) | 5, including `test_this_week_and_next_never_move` |
+  | next week rewritten for everyone | 7 |
+  | the flat share reaches the median basis | 6, including both `_on_` tests of the new class |
+  | a position outside the set takes `CHEAP_SHARE` on the flat basis | `test_outside_the_set_never_two_shares`, `test_one_share_never_two` |
+  | the set read while off | `test_off_whatever_the_set` |
+- **What the test says:** the WR-only mean-basis primary (`flat_030_wr_mean`, exploratory, chosen after seeing round
+  1) **passed the rule registered for it**: 2-SE path, ROS-sum MAE +0.58% (z 5.2) over all rows, WR rows +1.21%
+  (z 5.3), 2026 +0.26% (z 0.9), pick-right +1.96 points (z 6.1), and all four extra checks held (section "Round 2"
+  below). It is post-hoc on rows already seen, so its z values overstate the evidence. Against round 1's RB+WR
+  mix it gives up about a third of the mean-leg gain (−0.31%, z −4.8). **Round 1's registered primary
+  (`flat_030_rbwr`) still does not pass** (median leg, RB 2026 z −1.6).
+
 ## Review
 
 24 Dec 2026, independent reviewer (did not build this). **No blocking finding; nothing in the scoring, the verdict or
