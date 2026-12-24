@@ -1395,6 +1395,45 @@ try {
       // Next week's lineup has its own tab in Future lineups (owner, 4 Dec 2026: "It has a tab so remove from bottom
       // of lineup"): This week carries no "Week N lineup" teaser.
       if (view === "week" && (visible.some(x => /^Week \d+ lineup$/.test(x)) || await page.$("#week #next-week"))) fail.push(`${scheme}/week: still has the "Week N lineup" teaser`);
+      // Owner, 24 Dec 2026 ("Remove future weeks from bottom of this week tab"): This week has no Future weeks block, on a
+      // game week and a week with no game alike; Future weeks stays in More (checked above).
+      if (view === "week") {
+        const fwHeads = await page.$$eval("#week h2", els => els.map(e => e.textContent.replace(/\s+/g, " ").trim()));
+        if (fwHeads.some(x => /^Future weeks\b/i.test(x)) || await page.$('#week a[href="#/future-weeks"], #week a[href="#/coming"], #week [data-goto="coming"]'))
+          fail.push(`${scheme}/week: This week still has a Future weeks block (owner, 24 Dec 2026)`);
+      }
+      // Same day ("Screenshot shows the auto sub time so repetitively. State it once only"): each Auto-subs / Late swap
+      // item states its deadline once. An auto-sub whose words give a clock time has that one time in the whole item (no
+      // "Kicks off" line, no " · sub "); any item has at most one "Kicks off" line, never repeating a time its words give
+      // ("Sun 23:05"); an item whose words give no clock time keeps exactly one "Kicks off" line.
+      if (view === "week") {
+        const lsItems = await page.$$eval("#late-swap .item", els => els.map(e => {
+          const say = e.querySelector(".say");
+          const head = e.cloneNode(true);
+          head.querySelectorAll(".meta, .say").forEach(m => m.remove());
+          return { all: e.innerText.replace(/\s+/g, " ").trim(), say: say ? say.textContent.replace(/\s+/g, " ").trim() : "",
+                   head: head.textContent.replace(/\s+/g, " ").trim(),
+                   kicks: [...e.querySelectorAll(".meta")].map(m => m.textContent.replace(/\s+/g, " ").trim()).filter(t => /Kicks off/.test(t)) };
+        }));
+        const CLOCK = /\b\d{1,2}:\d\d\b/g;
+        for (const it of lsItems) {
+          const sayTimes = it.say.match(CLOCK) || [];
+          // An auto-sub is headed "<starter> · auto-sub <sub>"; a no-cover item ("Auto-sub a free agent for X by ...") is
+          // held to the general rules below (its words may give another player's time, then its own kickoff stays).
+          if (it.head.includes(" · auto-sub ") && sayTimes.length) {
+            const n = (it.all.match(CLOCK) || []).length;
+            if (n !== 1 || /Kicks off/.test(it.all) || it.all.includes(" · sub "))
+              fail.push(`${scheme}/week: an auto-sub states its deadline ${n} times, not once (owner, 24 Dec 2026): "${it.all}"`);
+          }
+          if (it.all.includes(" · sub ")) fail.push(`${scheme}/week: an Auto-subs / Late swap item repeats the sub's kickoff (" · sub "): "${it.all}"`);
+          if (it.kicks.length > 1) fail.push(`${scheme}/week: an Auto-subs / Late swap item has ${it.kicks.length} "Kicks off" lines: "${it.all}"`);
+          for (const k of it.kicks) {
+            const m = k.match(/Kicks off (\w+),?.*?\b(\d{1,2}:\d\d)\b/);
+            if (m && it.say.includes(`${m[1]} ${m[2]}`)) fail.push(`${scheme}/week: an Auto-subs / Late swap item states its deadline twice, a "Kicks off" line and "${m[1]} ${m[2]}" in its words (owner, 24 Dec 2026): "${it.all}"`);
+          }
+          if (!sayTimes.length && it.kicks.length !== 1) fail.push(`${scheme}/week: an Auto-subs / Late swap item whose words give no time has ${it.kicks.length} "Kicks off" lines, not 1: "${it.all}"`);
+        }
+      }
 
       // League carries no keepers (they moved to the Keepers view, owner, 4 Dec 2026).
       if (view === "league" && (await page.$("#league .kteams, #league #keep-cands, #league #keep-hero")))

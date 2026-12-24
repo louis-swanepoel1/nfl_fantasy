@@ -1207,11 +1207,44 @@ class Page(unittest.TestCase):
         # The words are for seasoned managers (owner, 1 Dec 2026): the action and the numbers, as the
         # board wrote them; nothing about how Sleeper works. smoke.mjs holds every item to the cap.
         self.assertRegex(a[0]["text"], r"^(Auto-sub \w|Move \w+ to \w+)")
-        # The line of kickoffs gives his sub's too (the deadline in the words is the earlier of the two).
-        self.render(b, "auto-subs", {"text": {"#late-swap": ["Auto-subs", a[0]["sub"]["name"], "1 of 2 used", a[0]["text"], " · sub "]},
+        # The deadline is stated once, in the words (owner, 24 Dec 2026: "Screenshot shows the auto sub time so
+        # repetitively. State it once only"): no "Kicks off" line and no " · sub " time beside them.
+        self.assertRegex(a[0]["text"], r"\b\d{1,2}:\d\d\b")
+        self.render(b, "auto-subs", {"text": {"#late-swap": ["Auto-subs", a[0]["sub"]["name"], "1 of 2 used", a[0]["text"]]},
                                      "count": {"#late-swap .item .say": len(b["late_swap"])},
+                                     "exact": {"#late-swap .item .meta": 0},
                                      "notext": {"#late-swap": ["Late swap", "swap in", "Sleeper", "mobile app", "inactive",
-                                                               "after the first lock"]}})
+                                                               "after the first lock", " · sub ", "Kicks off"]}})
+
+    def test_late_swap_deadline_once(self):
+        """Owner, 24 Dec 2026 ("State it once only"): a late-swap item keeps its one "Kicks off" line while its words
+        give no time, and drops it when its words already state that kickoff (a no-cover item: "by Sun 19:00")."""
+        inp = fixtures.inputs()
+        inp.league["settings"] = {**inp.league["settings"], "max_subs": 2}
+        inp.sleeper_players["6"].update(injury_status="Questionable", injury_body_part="Hamstring")
+        b = build_board(inp)
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        s = next(x for x in b["late_swap"] if x["kind"] == "auto_sub")
+        b["late_swap"] = [s]
+        # The page's short(kickoff_utc) in SAST: the fixture's 17:00 UTC Sunday kickoff reads "Sun 19:00".
+        self.assertEqual(s["kickoff_utc"], "2026-10-11T17:00:00Z")
+        last = s["name"].split()[-1]
+        s.update(kind="late_swap", sub=None, backup=None, auto_subs_used=None, auto_subs_allowed=None)
+        s["text"] = f"Close call: {last} or Hotel."
+        self.render(b, "late swap, no time in the words", {"week": ["Late swap"],
+            "text": {"#late-swap .item": ["Kicks off", "19:00 SAST", s["text"]]},
+            "exact": {"#late-swap .item .meta": 1}})
+        s["text"] = f"Auto-sub a free agent for {last} by Sun 19:00. No bench player can cover him."
+        s["no_cover"] = True
+        self.render(b, "no cover, kickoff in the words", {"week": ["Late swap"],
+            "text": {"#late-swap .item": [s["text"]]},
+            "exact": {"#late-swap .item .meta": 0},
+            "notext": {"#late-swap": ["Kicks off"]}})
+        # Its words give another player's time only: his own kickoff stays, once.
+        s["text"] = f"Close call: {last} or Hotel; decide by Sun 15:00."
+        self.render(b, "late swap, another time in the words", {"week": ["Late swap"],
+            "text": {"#late-swap .item": ["Kicks off", "19:00 SAST", s["text"]]},
+            "exact": {"#late-swap .item .meta": 1}})
 
     def run_smoke(self, board: dict, label: str, expect: dict | None = None, page=None, timeout: int = 120,
                   stamp: bool = True):
@@ -1315,6 +1348,37 @@ class Page(unittest.TestCase):
         # The page writes the new name (review, 15 Dec 2026): writing the old #/coming fails.
         writes = self.ss_breaks("writes #/coming", lambda h: h.replace('const VIEW_HASH = { coming: "future-weeks" };', "const VIEW_HASH = {};", 1))
         self.assertIn("not #/future-weeks", writes.stderr)
+
+    def test_dec24_page_trims_breaks(self):
+        """Owner, 24 Dec 2026 ("Remove future weeks from bottom of this week tab ... State it once only"): a Future weeks
+        card back on This week, or the auto-sub's kickoff line back beside its words, fails the smoke test."""
+        html = (ROOT / "index.html").read_text()
+        tail = "+ ccAlert + swapCard;"
+        self.assertEqual(html.count(tail), 1)
+        card = ('+ ccAlert + swapCard + `<section class="card"><div class="ch"><h2>Future weeks</h2>'
+                '<a class="meta" href="#/future-weeks" data-goto="coming">Open ›</a></div></section>`;')
+        fw = self.ss_breaks("Future weeks card back", lambda h: h.replace(tail, card, 1))
+        self.assertIn("This week still has a Future weeks block", fw.stderr)
+        # A week with no game (a bye) has none either.
+        head = "noGameWeek(b) ? noGameCard(b)\n"
+        self.assertEqual(html.count(head), 1)
+        bye = self.run_smoke(self.playoff_board("bye"), "Future weeks card back on a bye", {},
+                             page=lambda h: h.replace(head, "noGameWeek(b) ? noGameCard(b) + " + card[len("+ ccAlert + swapCard + "):-1] + "\n", 1))
+        self.assertNotEqual(bye.returncode, 0)
+        self.assertIn("This week still has a Future weeks block", bye.stderr + bye.stdout)
+        kl = "      ${kickLine(s)}\n"
+        self.assertEqual(html.count(kl), 1)
+        old_meta = ('      <div class="meta">Kicks off ${when(s.kickoff_utc)} SAST${s.kind === "auto_sub" && s.sub && s.sub.kickoff_utc'
+                    ' && !s.locked_in ? ` · sub ${short(s.sub.kickoff_utc)}` : ""}</div>\n')
+        inp = fixtures.inputs()
+        inp.league["settings"] = {**inp.league["settings"], "max_subs": 2}
+        inp.sleeper_players["6"].update(injury_status="Questionable", injury_body_part="Hamstring")
+        b = build_board(inp)
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.assertTrue(any(s["kind"] == "auto_sub" for s in b["late_swap"]))
+        out = self.run_smoke(b, "auto-sub kickoff line back", page=lambda h: h.replace(kl, old_meta, 1))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("states its deadline", out.stderr + out.stdout)
 
     def test_start_sit_next_game_breaks(self):
         """Owner, 14 Dec 2026 ("These matchups have passed already ... This should never happen"): each break fails the
@@ -2564,7 +2628,7 @@ class Page(unittest.TestCase):
                                                     r"Future lineups Week \d+: .+'s row explains its asterisk as .null."),
         "the low-total word back": (("|low total\\b|high total\\b)/i", ")/i"), r"/week: says .low total."),
         "Future lineups without the Bench band": (('${bench.length ? band("fw-bench"', '${false ? band("fw-bench"'), r"Future lineups Week \d+ has bands \[.Starters.,.IR.\]"),
-        "the Week N lineup teaser back": (('const ahead = hasFuture ? ""', 'const ahead = hasFuture ? `<section class="card" id="next-week"><h2>Week 99 lineup</h2></section>`'),
+        "the Week N lineup teaser back": (("+ ccAlert + swapCard;", '+ ccAlert + swapCard + `<section class="card" id="next-week"><h2>Week 99 lineup</h2></section>`;'),
                                           r"/week: still has the .Week N lineup. teaser"),
     }
 
@@ -3076,7 +3140,7 @@ class Page(unittest.TestCase):
         broken("league hidden", "toilet", lambda h: h.replace("function renderLeague(L, b) {", "function renderLeague(L, b) {\n  if (L && L.bracket) L = null;", 1),
                None)      # the smoke test cannot even open the hidden view: it times out on the click
         broken("no bye card", "bye", lambda h: h.replace("function noGameCard(b) {", "function noGameCard(b) {\n  return \"\";", 1), "no card for a week with no game")
-        broken("lineup on a bye", "bye", lambda h: h.replace("noGameWeek(b) ? noGameCard(b) + (", "false ? noGameCard(b) + (", 1),
+        broken("lineup on a bye", "bye", lambda h: h.replace("noGameWeek(b) ? noGameCard(b)\n", "false ? noGameCard(b)\n", 1),
                "lineup or lineup advice shown on a week with no game")
         broken("no label", "toilet", lambda h: h.replace("const L = bracketLabel(n); return L ?", "const L = null; return L ?", 1), "no label saying which bracket")
         broken("playoff columns", "toilet", lambda h: h.replace("if (L.bracket) return bracketOdds(L, b);", "", 1), "columns shown once seeding is fixed")
@@ -3086,7 +3150,11 @@ class Page(unittest.TestCase):
         broken("league suggestion repeats the card", "toilet", lambda h: h.replace('league: ["#bracket-odds"', 'league: ["#nothing"', 1),
                "a suggestion repeats the card's odds")
         broken("no-game suggestion repeats the card", "bye", lambda h: h.replace('week: ["#no-game"', 'week: ["#nothing"', 1), "said twice")
-        broken("season over, Coming line repeats the card", "out", lambda h: h.replace('bracketNow(b).state === "out" ? "" : ahead', "ahead", 1), "said twice")
+        # This week has no Future weeks block (owner, 24 Dec 2026); one back on a season-over week that repeats the card fails.
+        broken("season over, Future weeks line repeats the card", "out", lambda h: h.replace(
+            "noGameWeek(b) ? noGameCard(b)\n",
+            'noGameWeek(b) ? noGameCard(b) + `<section class="card"><div class="ch"><h2>Future weeks</h2></div><div class="flag good">Your season is over.</div></section>`\n', 1),
+            "said twice")
         broken("fold repeats this week's line", "toilet", lambda h: h.replace("!(sentence && wk && x.week === wk.week)", "true", 1),
                "appear again under the card's week line")
         broken("bye wrap", "after_bye", lambda h: h.replace("if (wrapBye(w, b)) return", "if (false) return", 1), "doesn't say \"Bye week\"")
