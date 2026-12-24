@@ -294,7 +294,8 @@ class SeasonEqual(unittest.TestCase):
         v = P.verdict(per, subset=sub, sound="models something real")
         self.assertAlmostEqual(v["pooled"]["z"], -0.5, delta=0.15)
         self.assertEqual((v["adopt"], v["path"]), (True, P.PATH_SOUND), v["reasons"])
-        # only 3 seasons at z >= -1: fails, and says so
+        # only 3 seasons at z >= -1, none below -2: the sound path has no season count (round 2,
+        # chief of staff review of 24 Dec 2026), so it still adopts; the count binds the other paths
         for s in (2024, 2025):
             per[s] = cmp(-0.024, 0.02)                              # z -1.2
         for s in (2021, 2022, 2023):
@@ -302,8 +303,9 @@ class SeasonEqual(unittest.TestCase):
         v = P.verdict(per, subset=sub, sound="models something real")
         self.assertGreaterEqual(v["pooled"]["z"], P.SOUND_Z)
         self.assertEqual(v["wins_or_ties"], 3)
-        self.assertFalse(v["adopt"])
-        self.assertTrue(any("3 of 6" in r for r in v["reasons"]), v["reasons"])
+        self.assertEqual((v["adopt"], v["path"]), (True, P.PATH_SOUND), v["reasons"])
+        self.assertFalse(any("3 of 6" in r for r in v["reasons"]), v["reasons"])
+        self.assertFalse(v["season_count_ok"])
 
     def test_5_no_current_rows_fails_and_negative_gain_with_se_zero_blocks(self):
         per = {s: cmp(0.06, 0.02) for s in P.ADOPT_SEASONS if s != 2026}
@@ -339,6 +341,60 @@ class SeasonEqual(unittest.TestCase):
         self.assertGreaterEqual(P.pooled(per)["z"], P.HOLD_Z)
         self.assertTrue(P.still_holds(per))
         self.assertFalse(P.verdict(per)["adopt"])                    # it would not adopt anew, but it stays
+
+    def test_9_sound_path_has_no_season_count(self):
+        """Round 2 (registry season_rule_r2, primary sound_block_only_one_season_check): sound path =
+        a reason, pooled and targeted-rows z >= -1, no season below SEASON_BLOCK_Z; no count."""
+        win, lose = cmp(0.03, 0.02), cmp(-0.03, 0.02)              # z +1.5 and z -1.5 (lost, not clearly worse)
+        per = {y: (win if y in (2021, 2023, 2025) else lose) for y in self.YEARS}   # 3 of 6, 2026 lost
+        sub = {"gain": 0.0, "se": 0.02, "z": 0.0, "n": 300}
+        v = P.verdict(per, subset=sub, sound="models something real")
+        self.assertEqual(v["wins_or_ties"], 3)
+        self.assertGreaterEqual(v["pooled"]["z"], P.SOUND_Z)
+        self.assertEqual(v["season_block"], [])
+        self.assertEqual((v["adopt"], v["path"], v["reasons"]), (True, P.PATH_SOUND, []))
+        self.assertFalse(v["watch"])
+        # the same numbers with no reason: not adopted; the 2-SE and small-win reasons name the count
+        v = P.verdict(per, subset=sub)
+        self.assertFalse(v["adopt"])
+        for key in ("two_se", "small_win"):
+            self.assertTrue(any("3 of 6 seasons (needs 4)" in r for r in v[key]), (key, v[key]))
+        self.assertEqual(v["reasons"], ["no sound-path reason given"])
+        # one season at z -2.1 blocks the sound path; exactly -2.0 does not
+        for season in (2022, 2026):
+            bad = dict(per)
+            bad[season] = cmp(-0.042, 0.02)                         # z -2.1
+            v = P.verdict(bad, subset=sub, sound="models something real")
+            self.assertGreaterEqual(v["pooled"]["z"], P.SOUND_Z)
+            self.assertFalse(v["adopt"], season)
+            self.assertEqual(v["reasons"], [f"{season} clearly worse (z -2.1, below -2)"])
+            edge = dict(per)
+            edge[season] = {**cmp(-0.04, 0.02), "z": -2.0}
+            v = P.verdict(edge, subset=sub, sound="models something real")
+            self.assertEqual((v["adopt"], v["path"]), (True, P.PATH_SOUND), (season, v["reasons"]))
+        # no current-season rows (a broken frame): fails on every path, sound included
+        gone = {y: d for y, d in per.items() if y != 2026}
+        v = P.verdict(gone, subset=sub, sound="models something real")
+        self.assertFalse(v["adopt"])
+        for key in ("two_se", "small_win", "reasons"):
+            self.assertIn("no 2026 rows", v[key])
+
+    def test_10_season_check_is_one_method(self):
+        self.assertEqual(P.season_check({2021: -2.1, 2022: -2.0, 2023: None, 2024: 0.4}),
+                         [{"season": 2021, "z": -2.1, "gain": None}])
+        self.assertEqual(P.season_check({}), [])
+        self.assertEqual(P.season_check({2026: cmp(-0.042, 0.02), 2021: cmp(0.0, 0.02),
+                                         2022: {"gain": -1.0, "z": -9.0, "n": 0}}),
+                         [{"season": 2026, "z": -2.1, "gain": -0.042}])          # no rows: no evidence
+        self.assertTrue(P.clearly_worse(-2.01))
+        self.assertFalse(P.clearly_worse(-2.0))
+        self.assertFalse(P.clearly_worse(None))
+        old = P.SEASON_BLOCK_Z
+        try:                                                         # the cut is read at call time
+            P.SEASON_BLOCK_Z = -1.0
+            self.assertEqual([b["season"] for b in P.season_check({2021: -1.5})], [2021])
+        finally:
+            P.SEASON_BLOCK_Z = old
 
     def test_8_guard_the_rule_is_not_reverted(self):
         self.assertEqual(P.SEASON_BLOCK_Z, -2.0)
