@@ -140,6 +140,13 @@ def in_doubt_p(pos=None) -> float:
     return _derived("IN_DOUBT_P", IN_DOUBT_P)
 
 
+def in_doubt_cuts() -> dict:
+    """The in-doubt cut by position as the board carries it (board.in_doubt_p): "default" for every position, and
+    QB, the one position whose cut can differ (in_doubt_p). The page's fallback for a row without in_doubt reads
+    it, so the page never keeps a cut of its own; with QB_IN_DOUBT_P off both read today's 0.95."""
+    return {"default": in_doubt_p(), "QB": in_doubt_p("QB")}
+
+
 def slight_miss(calibrated: bool = True) -> float:
     """The slight-miss cut for a chance on the scale it is served on. `calibrated`: play_calib recalibrated this
     chance. With PLAY_CALIB on, an uncalibrated chance (QB, K, a row the layer skips) keeps today's SLIGHT_MISS: the

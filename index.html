@@ -781,6 +781,7 @@ const note = (topic, html) => { if (html) (NOTES[topic] = NOTES[topic] || []).pu
 // Later weeks' numbers don't price the opponent, so each one shows him: "@DAL 22nd" is the opponent and its
 // rank against his position. Display only: nothing here changes a number, an order or a suggestion.
 let SCHED = null;
+let DOUBT_P = null;      // board.in_doubt_p (status.in_doubt_cuts): the build's in-doubt cut by position
 const ordinal = n => { const v = n % 100; return n + (["th", "st", "nd", "rd"][(v - 20) % 10] || ["th", "st", "nd", "rd"][v] || "th"); };
 const schedToughFirst = () => !SCHED || SCHED.toughest == null || SCHED.toughest === 1;
 const schedKey = () => `1st = ${schedToughFirst() ? "toughest" : "softest"}`;
@@ -1055,6 +1056,7 @@ const finalP = p => !!p && (p.game_state === "final" || gameState(p) === "final"
 function render(b, meta = {}) {
   setClock(b);
   SCHED = b.sched && typeof b.sched === "object" ? b.sched : null;
+  DOUBT_P = b.in_doubt_p && typeof b.in_doubt_p === "object" ? b.in_doubt_p : null;
   if (SCHED) note("Future weeks", `Opponent tags (@DAL 22nd): points allowed to his position, last ${esc(SCHED.window ?? 5)} games, ${schedKey()}. Projections after next week don't use them.`);
   // Header (owner-reviewed mockup, 30 Nov): "Week N" small above, the team's name as the title.
   const team = (b.team && b.team.name) || "NFL Fantasy Nerd";
@@ -1412,12 +1414,14 @@ const rowPts = (p, starter) => {
 // still to come and the board says he is in doubt (players[].in_doubt, status.in_doubt: the one rule the auto-subs
 // and the suggestions use; coverage audit P2, 4 Dec 2026). The page keeps no threshold of its own. His number carries
 // an asterisk wherever it shows; his opened row has the one line with the chance and the listing (doubtLine).
-// A board from before the flag (no in_doubt key) falls back to the old page rule: listed, or under 95% to play.
+// A row without the flag falls back to the same rule on the build's cut for his position (board.in_doubt_p): listed,
+// or under the cut to play. Only a board from before the cut (no in_doubt_p) reads the old 95%.
+const doubtCut = pos => { const c = DOUBT_P || {}; return isNum(c[pos]) ? c[pos] : isNum(c.default) ? c.default : 0.95; };
 const inDoubt = p => {
   if (!p || playedP(p)) return false;
   if (p.in_doubt !== undefined) return p.in_doubt === true;
   const st = p.injury && p.injury.status, c = p.p_play;
-  return isNum(c) ? c > 0 && (c < 0.95 || !!st) : /^(Questionable|Doubtful)$/.test(st || "");
+  return isNum(c) ? c > 0 && (c < doubtCut(p.pos) || !!st) : /^(Questionable|Doubtful)$/.test(st || "");
 };
 const AST = `<span class="ast" title="In doubt">*<span class="sr"> in doubt</span></span>`;
 // The asterisk in words, in his opened row (owner, 4 Dec 2026: "We need an asterisk explainer in the dropdown for
@@ -2445,7 +2449,7 @@ function addsCard(w) {
     // In doubt this week: the board's in_doubt flag (the lineup's rule), else the lineup's own fallback on his
     // listing and chance to play (inDoubt), never a page-only status test.
     const wkDoubt = x.in_doubt !== undefined ? x.in_doubt === true
-      : inDoubt({ injury: x.injury ? { status: x.injury } : null, p_play: x.this_week_p_play, kickoff_utc: x.kickoff_utc });
+      : inDoubt({ pos: x.pos, injury: x.injury ? { status: x.injury } : null, p_play: x.this_week_p_play, kickoff_utc: x.kickoff_utc });
     const played = r.gone || x.this_week_played === true;     // the build's clock or the viewer's
     // One line first (owner, 16 Dec): why add · the weeks he plays for me · the bid. What it says isn't said again below.
     const imp = x.importance, sws = startWeeks(imp, r.gone);

@@ -2331,6 +2331,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         warnings.append(f"Future weeks unavailable ({type(e).__name__}: {e})")
     cap_flags(board.get("players"))      # the cap is a rule for every flag, whoever wrote its words
     stamp_in_doubt(board.get("players"))  # the page and the suggestions read the flag; the planner asks the same rule
+    board["in_doubt_p"] = AV.in_doubt_cuts()  # the cut by position, for the page's fallback on a row without the flag
     # Future weeks (scripts/future.py): the lineup I'd set each coming week and what to do about it.
     try:
         import future
