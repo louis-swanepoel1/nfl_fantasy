@@ -2,7 +2,13 @@
 Standard library; nothing is re-scored and no switch is turned on (derived_r6.ON is patched in-process only, for the
 cross-check of the wired cut). Level (active, top 12) is read from the frame, as scripts/dev/qbkcalib/board.py does.
 
-    python scripts/dev/qbdoubt/board.py <ledger week json> <out folder with frame.json>
+    python3 scripts/dev/qbdoubt/inputs.py          # first: rebuilds and checks the inputs
+    python3 scripts/dev/qbdoubt/board.py [<ledger week json> [<out folder>]] [--frame FILE]
+
+Defaults: the ledger week file .cache/research/qbdoubt/ledger_2026_week_16.json (private, never committed); the frame
+as run.py reads it (--frame, else <out folder>/frame.json when it exists, else reports/qb_in_doubt_cut/frame.json.gz,
+else .cache/research/qbdoubt/frame.json); board_flags.json is written to <out folder>, default
+reports/qb_in_doubt_cut/ (committed; `git diff` shows any change).
 """
 from __future__ import annotations
 
@@ -14,7 +20,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 import derived_r6  # noqa: E402
+import inputs as IN  # noqa: E402
 import play_calib as PC  # noqa: E402
 import status as AV  # noqa: E402
 
@@ -35,9 +44,12 @@ def flags(st, p, hurt, cut=None, q=None):
 
 
 def main():
-    led = json.loads(Path(sys.argv[1]).read_text())
-    outp = Path(sys.argv[2])
-    A = json.loads((outp / "frame.json").read_text())
+    args = sys.argv[1:]
+    pos = [a for i, a in enumerate(args) if not a.startswith("--") and (i == 0 or args[i - 1] != "--frame")]
+    led = json.loads((Path(pos[0]) if pos else IN.LEDGER).read_text())
+    outp = Path(pos[1]) if len(pos) > 1 else IN.DUR
+    A = IN.read_json(IN.frame_path(args[args.index("--frame") + 1] if "--frame" in args
+                                   else (outp / "frame.json") if (outp / "frame.json").exists() else None))
     sc = json.loads(SCORES.read_text())
     derived = sc["readings"]["proposed_2021_25_pick"]
     cuts = {"keep_095": AV.IN_DOUBT_P, "qb_derived": derived, "served_045": sc["variants"]["served_045"]["cut"]}

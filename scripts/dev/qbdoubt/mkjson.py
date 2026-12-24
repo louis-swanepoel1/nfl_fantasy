@@ -1,6 +1,13 @@
+"""reports/qb_in_doubt_cut.json from the recorded scores and board.py's board counts; nothing re-scored.
+
+    python3 scripts/dev/qbdoubt/mkjson.py [<repo> [<folder with board_flags.json>]]
+
+Defaults: this repo; reports/qb_in_doubt_cut/board_flags.json (committed).
+"""
 import json, sys
 from pathlib import Path
-R = Path(sys.argv[1]); S = Path(sys.argv[2])
+R = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[3]
+S = Path(sys.argv[2]) if len(sys.argv) > 2 else R / "reports" / "qb_in_doubt_cut"
 d = json.loads((R / "reports/registry/qb_in_doubt_cut.json").read_text())
 b = json.loads((S / "board_flags.json").read_text())
 v = d["variants"]

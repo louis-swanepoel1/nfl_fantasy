@@ -4,7 +4,7 @@
  "bar": 0.05,
  "seed": 20261224,
  "draws": 1000,
- "cache": "/home/user/nfl_fantasy/.claude/worktrees/nextw/.cache",
+ "cache": ".cache",
  "frame": {
   "qb_rows": 5255,
   "scored_rows": 3073,
@@ -277,7 +277,7 @@
  "auto_sub_leg": {
   "sources": {
    "2023": {
-    "league_file": "/tmp/claude-0/s/411218860976/scratchpad/simtune/league_989901107994345472.json",
+    "league_file": "reports/qb_in_doubt_cut/league_inputs.json.gz:league_989901107994345472.json",
     "weeks": [
      3,
      4,
@@ -294,7 +294,7 @@
     ]
    },
    "2024": {
-    "league_file": "/tmp/claude-0/s/411218860976/scratchpad/simtune/league_1049438427567071232.json",
+    "league_file": "reports/qb_in_doubt_cut/league_inputs.json.gz:league_1049438427567071232.json",
     "weeks": [
      3,
      4,
@@ -311,7 +311,7 @@
     ]
    },
    "2025": {
-    "league_file": "/tmp/claude-0/s/411218860976/scratchpad/simtune/league_1180793812712361984.json",
+    "league_file": "reports/qb_in_doubt_cut/league_inputs.json.gz:league_1180793812712361984.json",
     "weeks": [
      3,
      4,
@@ -328,7 +328,7 @@
     ]
    },
    "2026": {
-    "league_file": "/home/user/nfl_fantasy/.claude/worktrees/nextw/.cache/sleeper_league_1313900125680054272.json",
+    "league_file": "reports/qb_in_doubt_cut/league_inputs.json.gz:league_1313900125680054272.json",
     "weeks": [
      3,
      4,
