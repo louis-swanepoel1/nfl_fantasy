@@ -631,9 +631,11 @@ class Adoption(unittest.TestCase):
         worse = {s: self.season(-0.012, 0.01) for s in range(2021, 2027)}  # pooled z about -2.9
         self.assertFalse(OM.adopt_verdict(worse, sub, sound="x")["adopt"])
         late = {**{s: self.season(0.002, 0.01) for s in range(2021, 2026)}, 2026: self.season(-0.03, 0.02)}
+        self.assertTrue(OM.adopt_verdict(late, sub, sound="x")["adopt"])   # 2026 z -1.5: one season, not a veto
+        late[2026] = self.season(-0.05, 0.02)
         v = OM.adopt_verdict(late, sub, sound="x")
-        self.assertFalse(v["adopt"])                                        # 2026 z -1.5
-        self.assertTrue(any("2026" in r for r in v["reasons"]))
+        self.assertFalse(v["adopt"])                                        # 2026 z -2.5: clearly worse
+        self.assertTrue(any("2026 clearly worse" in r for r in v["reasons"]))
         level = {s: self.season(0.002, 0.01) for s in range(2021, 2027)}
         v = OM.adopt_verdict(level, {"n": 300, "gain": -0.05, "se": 0.03, "z": -1.67}, sound="x")
         self.assertFalse(v["adopt"])                                        # worse on the rows it targets

@@ -2446,14 +2446,16 @@ def switch_verdict(per_season: dict, current: int | None = None) -> dict:
 # Adopting a change to own_model (owner, 27 Nov and 3 Dec 2026)
 # ---------------------------------------------------------------------------
 # The rule itself lives in ONE place, protocol.verdict (CLAUDE.md "How a change is adopted"):
-#   "2-SE"       pooled gain > 2 SE and >= 0.5% of the error, wins or ties in 4 of 6 seasons, not
-#                worse on the current season;
-#   "small win"  the same with no size floor (owner, 3 Dec 2026, reports/research_small_wins.md);
+#   "2-SE"       pooled gain > 2 SE and >= 0.5% of the error;
+#   "small win"  pooled gain > 2 SE, no size floor (owner, 3 Dec 2026, reports/research_small_wins.md);
 #   "sound"      a change that models something real and measured (the caller names it: `sound`
-#                is the reason, with the measurement), not worse beyond noise: pooled, current
-#                season and targeted-rows z all >= SOUND_Z. "If our data makes sense but doesn't
+#                is the reason, with the measurement), not worse beyond noise: pooled and
+#                targeted-rows z both >= SOUND_Z. "If our data makes sense but doesn't
 #                approve our rating, it should still be included. It just means we are still
 #                missing things."
+#   Every path also needs the season rule (protocol.RULE, owner 24 Dec 2026): wins or ties in 4 of 6
+#   seasons and no season, the current one included, clearly worse (z < protocol.SEASON_BLOCK_Z);
+#   the current season is one season, not a veto.
 import protocol as _P  # noqa: E402
 
 SOUND_Z = _P.SOUND_Z
