@@ -222,5 +222,61 @@ class ScoreTest(unittest.TestCase):
         self.assertFalse(S.decide(dict(v, proposed=0.2), {"adopt": True}, False)["replace"])
 
 
+
+def prow(season, week, s, lift, i, group="REC", pos="WR"):
+    """A pack-format candidate row (rows.py's layout): seat 3+, so a free agent by proxy."""
+    return {"group": group, "season": season, "week": week, "team": "A", "pos": pos, "gsis": f"g{i}", "share_rank": 3 + i,
+            "share_rank_any": 3 + i, "s_known": s, "s_any": s, "absent": [], "our": 9.0 - i, "actual": 9.0 - i + lift,
+            "hit": False}
+
+
+def mate_pack():
+    """Per season 2020-26: five no-sign candidates (lift 0), five in an event at 0.20 (+2), five at 0.10 (+3)."""
+    return [prow(y, w, s, l, i) for y in S.ALL_SEASONS for w, (s, l) in enumerate([(0.0, 0.0), (0.20, 2.0), (0.10, 3.0)], 1)
+            for i in range(5)]
+
+
+class MateTest(unittest.TestCase):
+    def test_scheme_swaps_the_grid_and_restores_it(self):
+        before = (list(S.GRID), list(S.FULL), dict(S.TODAY), S.BASE_S)
+        with S.mate_scheme():
+            self.assertEqual((S.GRID[0], S.GRID[-1], len(S.GRID)), (0.05, 0.40, 15))
+            self.assertEqual(S.TODAY, {"RB": 0.30, "REC": 0.15})
+            self.assertEqual(S.BASE_S, 0.05)
+            self.assertEqual(S.FULL[-1], 0.80)
+        self.assertEqual((S.GRID, S.FULL, S.TODAY, S.BASE_S), before)
+
+    def test_the_floor_has_no_extension_so_a_pick_on_it_is_an_edge(self):
+        with S.mate_scheme():
+            u = {c: 0.0 for c in S.FULL}
+            u[0.05] = 1.0
+            self.assertEqual(S.pick_from_curve(u), (0.05, True))
+            u[0.075] = 2.0
+            self.assertEqual(S.pick_from_curve(u), (0.075, False))
+            u[0.40] = 3.0
+            u[0.80] = 4.0
+            self.assertEqual(S.pick_from_curve(u), (0.80, True))
+
+    def test_every_candidate_row_is_a_unit_and_the_control_is_zero(self):
+        with S.mate_scheme():
+            g, v = S.mate_group(mate_pack(), "REC")
+        p = v["nested_net_lift"]
+        self.assertEqual(g["n_rows_all"], 105)                       # all five per team-week, not the top 3
+        self.assertEqual(p["per_season"][2021]["n"], 10)
+        self.assertEqual(p["per_season"][2021]["n_diff"], 5)         # the 0.10 event's rows come in under today's 0.15
+        self.assertAlmostEqual(p["per_season"][2021]["gain"], 1.5)
+        self.assertEqual((p["proposed"], p["proposed_edge"]), (0.075, False))   # tie 0.05, 0.075, 0.10: the median
+        self.assertEqual(v["today"]["pooled"]["gain"], 0.0)
+        self.assertTrue(g["thin"])
+        self.assertFalse(p["decision"]["replace"])                   # a thin group gets no value
+        self.assertEqual(S.TODAY, {"RB": 0.40, "REC": 0.20})
+
+    def test_the_baseline_bar_follows_the_scheme(self):
+        rs = [srow(2020, 0.0, 2.0), srow(2020, 0.05, 4.0)]
+        with S.mate_scheme():
+            self.assertEqual(S.baseline(rs, [2020])["n"], {"WR": 1})
+        self.assertEqual(S.baseline(rs, [2020])["n"], {"WR": 2})
+
+
 if __name__ == "__main__":
     unittest.main()

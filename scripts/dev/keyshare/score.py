@@ -981,7 +981,34 @@ def mate(record=False):
     return out
 
 
-MATE_NOTES = ""          # the reading of the numbers, written after the scores were recorded
+# The reading of the numbers, written after the scores were recorded (the tables above and below are generated).
+MATE_NOTES = """### What the numbers say
+
+- **RB is thin and flat.** 172 candidate rows at a share of 0.10 or more in seven seasons (the bar is about 300)
+  and 59 at today's cut in 2021-26. Every grid value is within 1 SE of the best (the plateau is the whole grid),
+  the pooled optimum is the floor and the walk-forward pick moves from 0.05 to 0.375. The registered rule alone
+  would pass on the sound path (z +1.54, worst season z -0.8), but nearly all of the gain is 2021, whose cut and
+  baseline come from 2020 alone (the 2020 RB baseline is -1.47 against +0.7 to +1.4 in later seasons). As for
+  KEY_SHARE, a thin group gets no value.
+- **REC points below 0.15 but cannot say how far.** Every season's pick is 0.05, the row pack's floor, and an
+  edge is never an answer. Per row, the net lift is +0.05 to +0.15 in the cells from 0.05 to 0.125 and +0.3 to
+  +0.7 in the cells from 0.125 to 0.275 (cell table): the step in lift per row is at 0.125, one grid step under
+  today's 0.15. The sum objective takes the lower cells because they are a little over the baseline and many
+  (3,350 rows at 0.05 against 1,087 at 0.15 in six seasons).
+- **The sign marks players who beat our number, not players who would start.** On the hit objective no cut
+  gains for REC (z +0.40) and RB loses (z -1.13, with 2024 at z -7.3 on 24 rows). Candidates at today's REC cut
+  start 8.6% of the time, about what the same players do with no teammate out (baseline table).
+- **The baseline reading changes nothing.** With the first idea's 0.10 bar (`baseline_s10`) the picks are the
+  same and the pooled z is +2.47 (REC) and +1.43 (RB).
+- **Two baselines appear in the tables.** The lead tables net each season against its own nested baseline; the
+  cell and cut tables use the pooled 2020-26 baseline. That is why RB at today's cut reads +0.64 net in the lead
+  table and -0.12 in the cut table: the 2021 rows are netted against 2020's low baseline.
+- **To make REC derivable:** rebuild the pack with absent shares under 0.05 (`rows.MIN_SHARE` to 0) and register
+  a new primary on a grid from 0.0, for both cuts at once. A per-row objective with a minimum n would also answer
+  the volume question the sum objective leaves open.
+- **Nothing is wired.** No cut passed for either constant, so there is no `scripts/derived_keyshare.py`. The
+  reader of `spikes.MATE_SHARE` is `spikes.triggers`' mates filter (the `mate_out` sign); `spikes.py` is unchanged.
+"""
 
 
 def mate_md(out):
@@ -1047,6 +1074,18 @@ def mate_md(out):
         L += [f"### {g}: by share cell (2021-26; neighbours under 30 rows merged)", "", _cells_md(G[g]["cells"]), "",
               f"### {g}: every candidate at or above each cut (2021-26)", "", _curve_md(G[g]["cut_curve"]), "",
               f"### {g}: the no-sign baseline (no known-out teammate of share {M['base_s']} or more)", "", _base_md(G[g]), ""]
+    L += ["## Close-out: both cuts", "",
+          "| Constant | Group | Today | Walk-forward pick | Pooled gain (net points a row) | z | Worst season z | Rows 0.10+ (2020-26) | Verdict |",
+          "|---|---|---|---|---|---|---|---|---|"]
+    for nm, VV, GG, nk in (("KEY_SHARE", out["variants"], out["groups"], "n_surfaced_s10"), ("MATE_SHARE", V, G, "n_rows_s10")):
+        for g in ("RB", "REC"):
+            v = VV["nested_net_lift"][g]
+            zs = [d["z"] for d in v["per_season"].values() if d.get("z") is not None]
+            L.append(f"| {nm} | {g} | {v['today']} | {v['proposed']}{' (edge)' if v['proposed_edge'] else ''} | "
+                     f"{_f(v['pooled']['gain'], 3, True)} | {_f(v['pooled']['z'], 2, True)} | {_f(min(zs), 1, True)} | "
+                     f"{GG[g][nk]} | {v['decision']['label']} |")
+    L += ["", "Every variant registered in `reports/registry/key_share.jsonl` has a result line (15 registered: 10 for "
+          "`key_share_cut`, 5 for `mate_share_cut`). Both controls score exactly 0. Today's four values stand.", ""]
     return "\n".join(L) + "\n"
 
 
@@ -1061,3 +1100,11 @@ if __name__ == "__main__":
         with mate_scheme():
             print(mate_md(o))
         sys.exit(0)
+    if cmd == "run":
+        run(record="--record" in sys.argv)
+    o = json.loads(OUT_JSON.read_text())
+    if cmd == "report":
+        report(o)
+    else:
+        print(tables(o))
+        print(variant_rows(o))
