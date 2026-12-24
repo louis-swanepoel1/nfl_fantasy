@@ -1830,7 +1830,7 @@ function renderWeek(b) {
       ? ch.map(x => `${esc(x.role)} ${esc(x.old)} → <b>${esc(x.new)}</b>`).join("; ") : `${esc(c.old)} → <b>${esc(c.new)}</b>`;
     return `<details class="item cc-item"><summary><b>${esc(c.team)}</b>: new ${esc(c.role)}, ${what}<span class="meta"> · ${g}</span></summary>
       <div class="cc-body">${tbl}${out}${who}${fa}<div class="meta">${esc(c.history || "")}</div>
-      <div class="meta">Display only: our numbers don't change.${c.fetched_at ? ` Play-caller list as of ${when(c.fetched_at)} SAST.` : ""}</div></div></details>`;
+      ${c.fetched_at ? `<div class="meta">Play-caller list as of ${when(c.fetched_at)} SAST.</div>` : ""}</div></details>`;
   };
   note("Lineup", "<b>New play caller</b>: a team whose coming game lists a different offensive play caller or head coach than its first game did, with five or fewer games under him. It shows when your roster or a free agent is on the team. It is a heads-up only: roles can shift, but our numbers don't move for it. The table shows each receiver's share of the team's targets before and since the change. The list is a free public one and can lag a few days.");
   const ccAlert = ccAll.length ? `<section class="card" id="caller-changes"><div class="ch"><h2>New play caller</h2><span class="meta">${ccAll.length} team${ccAll.length > 1 ? "s" : ""}</span></div>
@@ -2549,10 +2549,10 @@ function stashCard(w) {
   if (!KS) return "";
   const R = (KS.rows || []).filter(Boolean).slice(0, 5);
   const lr = KS.last_run || {};
-  const last = lr.run_utc ? `Last waiver run ${when(lr.run_utc)} SAST (Week ${esc(lr.week)}); he must be on your roster when the season ends.` : "";
+  const last = lr.run_utc ? `Last waiver run ${when(lr.run_utc)} SAST (Week ${esc(lr.week)}).` : "";
   const sec = KS.second ? `${esc(KS.second.name)} (rd ${esc(KS.second.round ?? "–")})` : "";
   const mineTxt = (KS.keepers || []).length ? `Your likely keepers: ${(KS.keepers || []).map(k => `${esc(k.name)} (rd ${esc(k.round ?? "–")})`).join(", ")}.` : "You have no likely keeper yet.";
-  note("Keeper stashes", "Free agents you could add now and keep next season: a 7th-round pick if he went undrafted, else the round before the one he was drafted in. \"N% worth it\" is his chance to beat that pick next season (the keeper model). A contender could beat your second keeper; a cheap option is a 7th or later, a long shot that costs little. Each is paired with your cheapest bench drop, and the playoff odds that drop costs this season. Sleeper's settings have no waiver deadline: claims run daily to Week 17.");
+  note("Keeper stashes", "Free agents you could add now and keep next season: a 7th-round pick if he went undrafted, else the round before the one he was drafted in. \"N% worth it\" is his chance to beat that pick next season (the keeper model). A contender could beat your second keeper; a cheap option is a 7th or later, a long shot that costs little. Each is paired with your cheapest bench drop, and the playoff odds that drop costs this season. Sleeper's settings have no waiver deadline: claims run daily to Week 17, and he must be on your roster when the season ends.");
   if (!R.length) return fold("Keeper stashes", "nobody qualifies", `<p class="empty">No free agent could beat your keepers or is a cheap late-round keep.</p>${last ? `<p class="meta">${last}</p>` : ""}`, false, ' id="stash"');
   const dropTxt = x => {
     const d = x.drop;
@@ -2562,7 +2562,7 @@ function stashCard(w) {
   const row = (x, i) => {
     const d = x.drop || {};
     const kindTxt = x.kind === "contender" ? `Could beat your second keeper${sec ? ` ${sec}` : " (an empty spot)"}: one of your best two ${pct(x.p_in)} of the time.`
-      : "A cheap option: a late pick, a long shot that costs little.";
+      : "A cheap option.";
     // The playoff weeks: seeding is fixed, so the drop's cost is in title and last-place odds (build: title_cost, last_cost).
     const pc = v => (Math.abs(v) * 100).toFixed(1) + "%";
     const bo = IN_BRACKET ? [isNum(d.title_cost) && Math.abs(d.title_cost) >= 0.0005 ? `title odds ${d.title_cost > 0 ? "−" : "+"}${pc(d.title_cost)}` : "",
@@ -2579,7 +2579,7 @@ function stashCard(w) {
         ${retLine(x)}
         <div class="meta">${esc(x.why || "")} · ${n1(x.ppg)} pts a game in ${esc(x.games ?? 0)} games${isNum(x.games) && x.games < 4 ? " (few games: a shaky projection)" : ""}</div>
         ${x.basis ? `<div class="meta">${esc(keepBasis(x.basis))}</div>` : ""}
-        ${x.drop ? `<div class="meta">Drop ${esc(d.name)}: ${n1(d.ros_cost)} lineup pts this season${po ? `, ${po}` : ""}.</div>` : `<div class="meta">${KS.open_spots ? "You have an open roster spot: no drop needed." : "No bench player can go without hurting your lineup."}</div>`}</div></details>`;
+        ${x.drop ? `<div class="meta">The drop costs ${n1(d.ros_cost)} lineup pts this season${po ? `, ${po}` : ""}.</div>` : `<div class="meta">${KS.open_spots ? "You have an open roster spot: no drop needed." : "No bench player can go without hurting your lineup."}</div>`}</div></details>`;
   };
   return fold("Keeper stashes", `${R.length} for ${esc(KS.season || "next season")}`, `<p class="meta" style="margin:0 0 6px">${mineTxt} ${last}</p><div class="list">${R.map(row).join("")}</div>`, false, ' id="stash"');
 }
@@ -2985,7 +2985,8 @@ function wrapBody(w, b) {
       ${shown.length ? `<table class="mini"><tr><th>Pos</th><th>Challenger</th><th>Season</th><th>z</th><th>Last 4</th></tr>${shown.map(crow).join("")}</table>` : `<p class="empty">No challenger scored yet.</p>`}`, (CH.promotions || []).length > 0);
   }
   const ideas = (w.ideas || []).filter(i => i.idea).map(i => `<div class="item"><b>${esc(i.reason)}</b>: ${i.share_of_error_pct}% of this week's error. ${esc(i.idea)}.
-      <div class="meta">Up to ~${i.ceiling_pct}% better if half of it were fixed (a ceiling, not a measurement).</div></div>`).join("");
+      <div class="meta">Up to ~${i.ceiling_pct}% better if half of it were fixed.</div></div>`).join("");
+  if (ideas) note("Wrap", "Model ideas: \"Up to N% better if half of it were fixed\" is a ceiling, not a measurement.");
   note("Wrap", w.control ? "Model suggestions: accuracy change = how much less error (% of the current model's) the change would have had, re-run week by week on games it hadn't seen, on exactly the same players; recommended only when better by more than 2 standard errors (and 0.5%+) over the season so far and not worse over the last 4 weeks." : "");
   const errs = Object.entries(w.accuracy || {}).map(([pos, a]) => `<tr><td>${esc(pos)}</td><td class="num">${a.n}</td><td class="num">${n1(a.board_mae)}</td></tr>`).join("");
   return head + review + tiles
@@ -3071,7 +3072,7 @@ function renderKeepers(K, hasTrades = false) {
       <div class="rowbody">
         <div class="tiles">${tile(isNum(x.proj_pts) ? Math.round(x.proj_pts) : "–", "Proj Wk 1–14")}${tile(isNum(repl) ? Math.round(repl) : "–", "Replacement")}${tile(isNum(x.pick_value) ? Math.round(x.pick_value) : "–", `Rd ${esc(rnd)} pick`)}${tile(pct(x.p_worth), "Beats the pick")}</div>
         <div class="meta">${esc(x.cost_why || "")}</div>
-        <div class="meta">On the mean ${ksg(x.value ?? x.margin)} over the pick${isNum(x.sd) ? ` (±${Math.round(x.sd)})` : ""}; the option (his upside if he beats it, else nothing) is ${n1(x.option)}.${isNum(x.keeper_loss) && x.keeper_loss > 0 ? ` Dropping or trading him gives up ${n1(x.keeper_loss)}.` : ""}</div>
+        <div class="meta">On the mean ${ksg(x.value ?? x.margin)} over the pick${isNum(x.sd) ? ` (±${Math.round(x.sd)})` : ""}; the option is ${n1(x.option)}.${isNum(x.keeper_loss) && x.keeper_loss > 0 ? ` Dropping or trading him gives up ${n1(x.keeper_loss)}.` : ""}</div>
         <div class="meta">${n1(x.ppg)} pts a game in ${esc(x.games ?? 0)} games${x.age ? ` · ${Math.round(x.age)} next season` : ""}</div>
         ${x.basis ? `<div class="meta">${esc(keepBasis(x.basis))}</div>` : ""}${needs}</div></details>`;
   };
@@ -3091,10 +3092,9 @@ function renderKeepers(K, hasTrades = false) {
         ${x.basis ? `<div class="meta">${esc(keepBasis(x.basis))}</div>` : ""}</div></details>`;
   // Always built (coordinator, 4 Dec 2026): open when fewer than K.keep are possible keepers (K.gamble_open),
   // else folded under the candidates as "Long shots (N)".
-  const gNote = `<p class="meta" style="margin:0 0 6px">${esc(K.gamble_note || "A long-shot list: late-round keeps whose odds of beating the pick are small, but a hit costs little.")}</p>`;
   const gamble = !G.length ? "" : gOpen ? `<section class="card" id="keep-gamble"><div class="ch"><h2>Gamble on</h2><span class="meta">long shots</span></div>
-      ${gNote}<div class="list">${G.map(gRow).join("")}</div></section>`
-    : fold(`Long shots (${G.length})`, "gamble on", `${gNote}<div class="list">${G.map(gRow).join("")}</div>`, false, ' id="keep-gamble"');
+      <div class="list">${G.map(gRow).join("")}</div></section>`
+    : fold(`Long shots (${G.length})`, "gamble on", `<div class="list">${G.map(gRow).join("")}</div>`, false, ' id="keep-gamble"');
   // Every team's keeper count (board.keepers.league, keepers.team_keepers; owner, 2 Dec 2026): how many
   // players beat their pick, the best two with the round each uses, and the rounds it can spare.
   const spareNote = t => {
@@ -3122,10 +3122,11 @@ function renderKeepers(K, hasTrades = false) {
       <td class="num">${x.proj_pts == null ? "–" : Math.round(x.proj_pts)}</td>
       <td class="num"><b>${KNOKEEP(x) ? "–" : ksg(x.value)}</b>${x.sd != null && !KNOKEEP(x) ? `<div class="meta">±${Math.round(x.sd)}</div>` : ""}</td></tr>`).join("");
   note("Keepers", `Your candidates are ranked by option: what the right (not the duty) to keep him is worth now, in next season's points over the pick he costs: his upside if he beats it, nothing if he doesn't, since you only keep him next August if he still looks worth it. "Worth it" is his chance to beat that pick. A possible keeper has ${pct(K.possible_p ?? 0.25)} or more, and is never a drop candidate. Proj = projected Weeks 1–14 points next season from this season's points a game, games and age; rookies and second-year WR/TE use the prospect model (draft capital, team scoring, role trend; reports/keepers_prospect.md). The verdict uses the mean: expected points above replacement minus what the pick usually returns (this league's 2023–25 drafts). Kickers and defenses are never kept: they're streamed. When nobody beats his pick cost, keeping nobody is the call. ${esc(K.rule || "")}`);
-  if (G.length) note("Keepers", `Gamble on: open when fewer than ${esc(K.keep || 2)} of your players are possible keepers (one who needs a traded pick back counts), otherwise folded under your candidates as "Long shots". Late-round keeps (a 7th or later, on your roster or free), ranked by the same option; the odds are his chance to beat that round's pick. A long-shot list, not a verdict.`);
+  if (G.length) note("Keepers", `Gamble on: open when fewer than ${esc(K.keep || 2)} of your players are possible keepers (one who needs a traded pick back counts), otherwise folded under your candidates as "Long shots". Late-round keeps (a 7th or later, on your roster or free), ranked by the same option; the odds are his chance to beat that round's pick. A long-shot list, not a verdict: mostly unlikely to beat the pick, but a hit costs little. Free agents keep at their draft round less one, or a 7th undrafted; a few games make a shaky projection.`);
+  if (surplus) note("Keepers", "Teams with keepers to spare: a pick is named only where a fair offer gains you something.");
   el.innerHTML = hero + candCard + gamble
     + (league ? fold("Every team's keepers", `${(K.league || []).length} teams`, `<table class="mini league keep kteams"><tr><th>Team · best ${K.keep || 2} · picks</th><th>${counted ? "Keepable" : "Kept"}</th></tr>${league}</table>`, false, ' id="keep-teams"') : "")
-    + (surplus ? fold("Teams with keepers to spare", `${sellers.length}`, `${surplus}<p class="meta">${esc(K.surplus_basis || "A third keeper-worthy player can't be kept: he may be had for a pick after the season.")} A pick is named only where a fair offer gains you something.</p>`, false, ' id="keeper-sellers"') : "")
+    + (surplus ? fold("Teams with keepers to spare", `${sellers.length}`, `${surplus}<p class="meta">${esc(K.surplus_basis || "A third keeper-worthy player can't be kept: he may be had for a pick after the season.")}</p>`, false, ' id="keeper-sellers"') : "")
     + (reacq ? fold("Trade back for a pick", `${RQ.length} round${RQ.length > 1 ? "s" : ""}`, reacq, false, ' id="keep-reacquire"') : "")
     + fold("All your players", `${K.mine.length}`, `<table class="mini league keep"><tr><th>Player</th><th>Pts/g</th><th>Proj</th><th>Value</th></tr>${rows}</table>`, false, ' id="keep-all"');
 }
