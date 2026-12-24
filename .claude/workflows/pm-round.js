@@ -16,7 +16,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01JLYG4YP2hKJTYWyZYUPUpY
 - Machine: 4 CPUs shared with other jobs. export OPENBLAS_NUM_THREADS=1. numpy-free runtime test: PYTHONPATH=/tmp/claude-0/s/411218860976/scratchpad/nonp. Offline fitting may use numpy.
 - After any local board build, revert data/trade_values_history.json and reports/challenger_log.json.
-- Adoption: protocol.verdict (2-SE, small-win, sound path: pooled, 2026 and targeted z >= -1). Pre-register the one primary with protocol.Registry BEFORE scoring; report every variant. Nested walk-forward for anything tuned. Read reports/derivation_protocol.md.
+- Adoption: protocol.verdict with protocol.season_check (owner, 24 Dec: 2026 is one season, not the final call): 2-SE and small-win need two thirds of seasons won or tied; sound path pooled and targeted z >= -1; any single season (2026 included) blocks only below z -2. Report results pooled and season by season, 2026 as one season among them. Pre-register the one primary with protocol.Registry BEFORE scoring; report every variant. Nested walk-forward for anything tuned. Read reports/derivation_protocol.md.
 - Judge on miss size (MAE vs actual fantasy points) AND pick-right on close pairs; lead with those.
 - Read only the rules_detail.md sections named.
 `
