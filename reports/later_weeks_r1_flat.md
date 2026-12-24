@@ -234,3 +234,37 @@ then 5 `result` lines (commit `7bb23c4c`, with the script and the JSON).
 | `flat_040_rbwr` | diagnostic | close to the primary, a little larger pooled, weaker 2026 |
 | `flat_030_all` | diagnostic | a TE share adds nothing reliable |
 | `vs_cheap_fitted` | diagnostic | flat as good as fitted or slightly better |
+
+## Wiring
+
+24 Dec 2026, after the run. **`later_weeks.DERIVED_R1_FLAT`, OFF.** A switch changes only on the owner's word; no
+live replay was run with it on.
+
+- **What is wired: the mean basis only, RB and WR at 0.30, TE none** (`R1_FLAT_BASES = ("mean",)`,
+  `R1_FLAT_SHARE = {"RB": 0.30, "WR": 0.30}`). That is the part both readings of the registered rule agree on:
+  the median leg failed (check 3, RB 2026 z −1.6) and the mean leg passed (RB 2026 z −0.997, WR held). WR on the
+  median basis, where the two readings differ, is **not** wired; adding it is the chief of staff's and the owner's
+  call (one edit to `R1_FLAT_BASES` would serve it at RB too, so it would need a per-basis share table).
+- **One mechanism:** the cheap Base share's path. `cheap_share(pos, basis)` returns `R1_FLAT_SHARE` while the switch
+  is on and the basis is in `R1_FLAT_BASES`, whatever `DERIVED_BASE_CHEAP` says; `with_cheap_base` mixes it with
+  `base_own_value` (0.5 own_model next week + 0.5 own_model neutral game). **Precedence:** on a flat basis neither
+  `CHEAP_SHARE`'s table nor `DERIVED_BASE`'s per-week share is added (one Base share, never two; TE takes none); a
+  basis not in `R1_FLAT_BASES` keeps what the other switches say. `later_weeks.base_own_wanted()`
+  (`DERIVED_BASE_CHEAP or DERIVED_R1_FLAT`) now decides at both `model.py` sites whether the build keeps and reads
+  own_model's own later numbers (`ctx.base_raw_values`, `skill_ros_live`'s `base_own`).
+- **Off is identical:** with both switches off nothing is kept or read; a fuzz of the old against the new
+  `later_weeks.weekly` (48,000 random calls over all 16 combinations of the other four switches) matched exactly.
+  No board before/after was built (no saved snapshot).
+- **Tests:** `tests/test_r1_flat.py` (11, offline, stdlib), in `board.yml`'s offline list: the switch is pinned off;
+  off is identical on both bases and ignores the share table; the share equals `blend_model.R1_DERIVED["lean"][pos]
+  ["base"]` and TE has none; the wired bases are `("mean",)`; on, only weeks after next on the mean basis move, to
+  round(0.7 × value + 0.3 × Base, 1), at RB/WR only, byes empty, no Base number keeps today; with all three Base
+  switches on a wired week takes 0.30 once; through `Ctx.skill_ros_live`, this week and next never move.
+  `tests/test_base_cheap.py`'s source pin follows the new `base_own_wanted()` reads. Mutations: switch on → 4 tests
+  fail (`test_switch_is_off` among them); `cheap_share` ignoring the switch → 3 On tests fail; the per-week share
+  added on a flat basis → `test_one_share_never_two` fails. Gate (`scripts/dev/gate.py --no-numpy`): 154 modules,
+  3,839 tests, OK.
+- **What a switch-on would move:** RB and WR weeks after next on the mean basis: `ros.weekly` (mean), `ros.value`,
+  playoff averages, drop cost, waiver gains and bids, trade values. The shown per-week numbers (median basis), this
+  week and next week do not move. Expected realised gain on the ROS sum about +0.6% (the 2-SE path's 0.69 × 0.88%),
+  with 2026 flat (+0.17%, z 0.6) and RB in 2026 slightly worse (−0.27%).
