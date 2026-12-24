@@ -125,6 +125,12 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### 2026 is one season, not the final call (owner, 24 Dec 2026)
+- **Owner:** "You mention 2026 when stating whether or not something is successful. That view is too narrow. What happened previous season? 2026 should not be the final call every time".
+- **Today:** every adoption path requires "not worse on 2026" (sound path: 2026 z ≥ −1), so half a season can veto five good ones. Example: later-week RBs gained in each of 2021–25 (z 0.1–4.3) and lost only in 2026 (z −1.6, 1,455 rows).
+- **Owner** (option cards): "Equal season, veto only if clearly worse (Recommended)"; "Re-score, then ask me (Recommended)".
+- **Next:** a PM project (`claude/season-rule`) changes `protocol.verdict` and CLAUDE.md › How a change is adopted: pooled gain plus most seasons won or tied; any one season, 2026 included, blocks only at z < −2. 2026 stays reported. It then re-scores every past registered verdict that failed only on 2026 and lists what flips. Each switch-on comes back to the owner.
+
 ### How we work: project managers (owner, 24 Dec 2026)
 - **Owner:** "Opus task running over an hour? Check what's going on there. The structure of development needs to change. You are chief of staff. You must deploy project management agents. Project management agents should deploy agents to complete the most granular tasks. This is how we will work going forward. Also kick off the next tasks".
 - **Hour-long Opus job:** not stuck. Both switches, tests and docs were committed by 08:00 UTC; it spent the rest on two full local board builds (switches off, then on) for the before/after replay, about 25+ minutes each on one CPU.
