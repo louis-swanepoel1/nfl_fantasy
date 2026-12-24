@@ -2475,6 +2475,24 @@ class Page(unittest.TestCase):
         del old_board["in_doubt_p"]
         self.render(old_board, "fallback, board without the cut", {"noLeague": True, "exact": {row(qb): 1, row(ok): 1}}, stamp=False)
 
+    def test_the_lineup_note_reads_the_boards_cut(self):
+        """How this works' Lineup note states the in-doubt rule from the board's cuts (board.in_doubt_p through
+        doubtCut), never a number of its own: a QB clause only when his cut differs from the default."""
+        b, q, bn, ok = self.doubt_board()
+        about = "#about"
+        b["in_doubt_p"] = {"default": 0.95, "QB": 0.83}
+        self.render(b, "lineup note, QB cut 0.83", {"noLeague": True,
+            "text": {about: ["in doubt (a listing, or under 95% to play; a QB under 83%)"]}})
+        b["in_doubt_p"] = {"default": 0.95, "QB": 0.95}
+        self.render(b, "lineup note, one cut", {"noLeague": True,
+            "text": {about: ["in doubt (a listing, or under 95% to play):"]}, "notext": {about: ["a QB under"]}})
+        b["in_doubt_p"] = {"default": 0.9, "QB": 0.8}           # both read from the board, the default too
+        self.render(b, "lineup note, other cuts", {"noLeague": True,
+            "text": {about: ["in doubt (a listing, or under 90% to play; a QB under 80%)"]}})
+        del b["in_doubt_p"]                                    # a board from before the key: the old 95% for all
+        self.render(b, "lineup note, board without the cut", {"noLeague": True,
+            "text": {about: ["in doubt (a listing, or under 95% to play):"]}, "notext": {about: ["a QB under"]}})
+
     def test_a_waiver_rows_fallback_reads_the_boards_cut_for_his_position(self):
         """The Waivers row's This week tile without in_doubt (wkDoubt) passes his position to the fallback: a QB at 90%
         on a board whose QB cut is 0.83 has no star (smoke.mjs checks each tile on the board's cut); a page that drops

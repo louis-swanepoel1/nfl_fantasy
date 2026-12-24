@@ -240,6 +240,11 @@ class TheBoardCarriesTheCut(unittest.TestCase):
         self.assertIn("c > 0 && (c < doubtCut(p.pos) || !!st)", html)
         self.assertNotIn("c < 0.95", html)                          # no cut of the page's own in the fallback
         self.assertIn("inDoubt({ pos: x.pos, injury:", html)       # the waiver row passes his position
+        # How this works states the rule from the same cuts (doubtRule reads doubtCut), never a number of its own.
+        self.assertIn('const doubtRule = () => { const d = doubtCut("default"), q = doubtCut("QB");', html)
+        self.assertIn('in doubt (" + doubtRule() + "):', html)
+        self.assertNotIn("under 95% to play", html)
+        self.assertNotIn("83%", html)
 
     def test_the_build_writes_it_and_public_board_keeps_it(self):
         import display
