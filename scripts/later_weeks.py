@@ -109,6 +109,12 @@ CHEAP_SHARE = {"median": {"RB": 0.45, "WR": 0.35, "TE": 0.15},
 DERIVED_R1_FLAT = False
 R1_FLAT_SHARE = {"RB": 0.30, "WR": 0.30}
 R1_FLAT_BASES = ("mean",)
+# The positions R1's flat share reaches while DERIVED_R1_FLAT is on: ("RB", "WR"), the set round 1 wired (default:
+# nothing changes). The WR-only setting is ("WR",) (reports/later_weeks_r1_flat.md, "Round 2: WR only, mean basis":
+# exploratory, chosen after seeing round 1). Read only while the switch is on. On a basis in R1_FLAT_BASES a position
+# outside this set is treated as TE is: no flat share, and neither CHEAP_SHARE's table nor DERIVED_BASE's per-week
+# share on that basis (one Base share, never two): its later weeks keep today's value there.
+R1_FLAT_POS = ("RB", "WR")
 CHEAP_NEXT = 0.5             # the Base's own later value as it was measured: 0.5 next week + 0.5 neutral game
 NEUTRAL_IMPLIED = 22.0       # 44 / 2: no spread, the league's usual total
 NEUTRAL_TOTAL = 44.0
@@ -181,10 +187,11 @@ def base_own_wanted() -> bool:
 
 def cheap_share(pos: str | None = None, basis: str = "median") -> float:
     """The cheap Base share of a week after next: with DERIVED_R1_FLAT on and a basis in R1_FLAT_BASES, R1's flat
-    share (R1_FLAT_SHARE, 0 for a position without one), whatever DERIVED_BASE_CHEAP says; else 0 while
-    DERIVED_BASE_CHEAP is off and for a position or basis without a derived share."""
+    share (R1_FLAT_SHARE) for a position in R1_FLAT_POS, 0 for any other (TE, or RB with the WR-only setting), whatever
+    DERIVED_BASE_CHEAP says; else 0 while DERIVED_BASE_CHEAP is off and for a position or basis without a derived
+    share. R1_FLAT_POS is never read while DERIVED_R1_FLAT is off."""
     if r1_flat(basis):
-        return float(R1_FLAT_SHARE.get(pos, 0.0))
+        return float(R1_FLAT_SHARE.get(pos, 0.0)) if pos in R1_FLAT_POS else 0.0
     if not DERIVED_BASE_CHEAP:
         return 0.0
     return float((CHEAP_SHARE.get(basis) or {}).get(pos, 0.0))
@@ -250,9 +257,9 @@ def weekly(current: dict, week: int, next_v: float | None, neutral_v: float | No
     byes stay None. Without any value to use, the board's weeks are returned unchanged. base_weeks: {week:
     own_model's number for that week's own game on `basis`}, read only with DERIVED_BASE on (with_base).
     base_own: own_model's own later value on `basis` (base_own_value), read only with DERIVED_BASE_CHEAP on
-    (with_cheap_base), or with DERIVED_R1_FLAT on a basis in R1_FLAT_BASES (R1's flat share in its place); a week
-    that takes it doesn't take base_weeks' share as well, and a basis R1's flat share decides takes no base_weeks
-    share at all."""
+    (with_cheap_base), or with DERIVED_R1_FLAT on a basis in R1_FLAT_BASES (R1's flat share in its place, for a
+    position in R1_FLAT_POS); a week that takes it doesn't take base_weeks' share as well, and a basis R1's flat share
+    decides takes no base_weeks share at all (a position outside R1_FLAT_POS then keeps today's value there)."""
     v = later_value(next_v, neutral_v, level_v, pos, season_avg)
     cheap = v is not None and _num(base_own) is not None and cheap_share(pos, basis) > 0
     if cheap:

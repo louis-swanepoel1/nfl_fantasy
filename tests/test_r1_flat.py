@@ -149,5 +149,85 @@ class On(unittest.TestCase):
         self.assertEqual(ros(board({}), "mean"), TODAY["mean"])
 
 
+def ros_full(ctx, basis="median", pos="RB", pid="p1"):
+    return M.Ctx.skill_ros_live(ctx, {"pos": pos, "team": "KC", "gsis": "g1"}, pid, 12, basis)
+
+
+FLAT = round(0.7 * 12.0 + 0.3 * 20.0, 1)           # weekly(): blend 12.0, Base 20.0
+SETTINGS = (("RB", "WR"), ("WR",), ("RB",), ())
+
+
+class ThePositions(unittest.TestCase):
+    """R1_FLAT_POS: the positions R1's flat share reaches while the switch is on (round 2's WR-only setting)."""
+
+    def test_pinned_off_and_default_set(self):
+        self.assertIs(LW.DERIVED_R1_FLAT, False)
+        self.assertEqual(LW.R1_FLAT_POS, ("RB", "WR"))
+
+    def test_off_whatever_the_set(self):
+        today = {(pos, basis, c): LW.weekly(WEEKS, 12, *c, pos, basis=basis, base_own=20.0)
+                 for pos in ("RB", "WR", "TE", None) for basis in BASES for c in CASES}
+        for setting in SETTINGS + (("TE",), ("RB", "WR", "TE")):
+            with mock.patch.object(LW, "R1_FLAT_POS", setting):
+                for (pos, basis, c), want in today.items():
+                    self.assertEqual(LW.weekly(WEEKS, 12, *c, pos, basis=basis, base_own=20.0), want)
+                    self.assertEqual(want, LW.weekly(WEEKS, 12, *c, pos))
+                    self.assertEqual(LW.cheap_share(pos, basis), 0.0)
+                for basis in BASES:
+                    for pos in ("RB", "WR", "TE"):
+                        self.assertEqual(ros(board(), basis, pos), TODAY[basis])
+
+    def _check_on(self, setting, movers):
+        with mock.patch.object(LW, "DERIVED_R1_FLAT", True), mock.patch.object(LW, "R1_FLAT_POS", setting):
+            for basis in BASES:
+                for pos in ("RB", "WR", "TE"):
+                    w = LW.weekly(WEEKS, 12, 14.0, 10.0, None, pos, basis=basis, base_own=20.0)
+                    off = LW.weekly(WEEKS, 12, 14.0, 10.0, None, pos)
+                    b = ros_full(board(), basis, pos)
+                    if basis == "mean" and pos in movers:
+                        self.assertEqual((w[14], w["16"], w[17]), (FLAT,) * 3)
+                        self.assertEqual({k: w[k] for k in (12, 13, 15)}, {k: off[k] for k in (12, 13, 15)})
+                        flat = round(0.70 * 12.0 + 0.30 * 16.0, 1)
+                        self.assertEqual(b["weekly"], {**TODAY["mean"], 14: flat, 16: flat, 17: flat})
+                        self.assertNotEqual(b["value"], round(sum(v for v in TODAY["mean"].values() if v), 1))
+                    else:
+                        self.assertEqual(w, off)
+                        self.assertEqual(b["weekly"], TODAY[basis])
+                        self.assertEqual(b["value"], round(sum(v for v in TODAY[basis].values() if v), 1))
+
+    def test_on_default_moves_rb_and_wr_mean_only(self):
+        self._check_on(("RB", "WR"), {"RB", "WR"})
+
+    def test_on_wr_only_moves_wr_mean_only(self):
+        self._check_on(("WR",), {"WR"})
+
+    def test_this_week_and_next_never_move(self):
+        for setting in SETTINGS:
+            with mock.patch.object(LW, "DERIVED_R1_FLAT", True), mock.patch.object(LW, "R1_FLAT_POS", setting):
+                for basis in BASES:
+                    for pos in ("RB", "WR", "TE"):
+                        w = LW.weekly(WEEKS, 12, 14.0, 10.0, None, pos, basis=basis, base_own=20.0)
+                        self.assertEqual((w[12], w[13]), (11.0, 14.0))
+                        b = ros(board(), basis, pos)
+                        self.assertEqual((b[12], b[13]), (TODAY[basis][12], TODAY[basis][13]))
+
+    def test_outside_the_set_never_two_shares(self):
+        with mock.patch.object(LW, "DERIVED_R1_FLAT", True), mock.patch.object(LW, "R1_FLAT_POS", ("WR",)), \
+                mock.patch.object(LW, "DERIVED_BASE_CHEAP", True), mock.patch.object(LW, "DERIVED_BASE", True), \
+                mock.patch.object(LW, "BASE_BASES", BASES):
+            for pos in ("RB", "TE"):                          # outside the set on the flat basis: today's value
+                self.assertEqual(LW.cheap_share(pos, "mean"), 0.0)
+                w = LW.weekly(WEEKS, 12, 14.0, 10.0, None, pos, base_weeks={14: 40.0, 17: 40.0},
+                              basis="mean", base_own=20.0)
+                self.assertEqual((w[14], w[17]), (12.0, 12.0))
+            w = LW.weekly(WEEKS, 12, 14.0, 10.0, None, "WR", base_weeks={14: 40.0, 17: 40.0},
+                          basis="mean", base_own=20.0)
+            self.assertEqual((w[14], w[17]), (FLAT, FLAT))     # inside: 0.30 once
+            # the median basis is not R1's: RB keeps what the other switches say (the cheap table)
+            w = LW.weekly(WEEKS, 12, 14.0, 10.0, None, "RB", base_weeks={14: 40.0}, basis="median", base_own=20.0)
+            b = LW.CHEAP_SHARE["median"]["RB"]
+            self.assertEqual(w[14], round((1 - b) * 12.0 + b * 20.0, 1))
+
+
 if __name__ == "__main__":
     unittest.main()
