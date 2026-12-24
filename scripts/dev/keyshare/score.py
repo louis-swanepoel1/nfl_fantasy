@@ -557,9 +557,10 @@ def run(record=False):
         for name, res in variants.items():
             reg.record(IDEA, name, _compact(res))
     if OUT_JSON.exists():
-        prior = json.loads(OUT_JSON.read_text()).get("mate_share")
-        if prior:
-            out["mate_share"] = prior          # the second idea's results (score.py mate) are kept as they are
+        kept = json.loads(OUT_JSON.read_text())
+        for k in ("mate_share", "round2"):     # the other ideas' results (score.py mate, r2) are kept as they are
+            if kept.get(k):
+                out[k] = kept[k]
     OUT_JSON.write_text(json.dumps(out, indent=1, sort_keys=True, default=str) + "\n")
     return out
 
@@ -1118,8 +1119,554 @@ PM_REVIEW = [
     "the sum.", ""]
 
 
+# ================================================================ round 2 (scripts/dev/keyshare/reg2.py, binding)
+# Scores ideas key_share_cut_r2 and mate_share_cut_r2 on the round-2 pack (rows.py build2). Round-1 code above is
+# unchanged; these functions only read its pure helpers (tie_median, net, _clustered, _sd, merge_cells, _of).
+
+PACK2 = ROOT / "reports" / "research_key_share" / "rows_r2.json.gz"
+GRID2 = [round(0.05 + 0.025 * i, 3) for i in range(19)]          # 0.05 .. 0.50, reg2.GRID
+MIN_N2 = {"REC": 100, "RB": 60}                                  # reg2.MIN_N
+NOSIGN2 = 0.05                                                   # no sign: no known-out teammate of 0.05+
+KEY2, MATE2 = "key_share_cut_r2", "mate_share_cut_r2"
+TODAY2 = {KEY2: {"RB": 0.40, "REC": 0.20}, MATE2: {"RB": 0.30, "REC": 0.15}}
+KEEP2 = {KEY2: KEEP, MATE2: None}                                # KEY: top 3 by our number; MATE: every eligible row
+RULES2 = {"r2": ("s_known", "share_rank"), "r1": ("s_known_r1", "share_rank_r1"), "any": ("s_any", "share_rank_any")}
+R2_READINGS = [
+    "Each season's comparison bootstraps the group's team-weeks (season, week, team: the team-game for one group) "
+    "within the season, 1,000 resamples, seed 20261224 per comparison; a resample in which either set is empty is "
+    "dropped (boot_used says how many were kept).",
+    "A season whose derived cut equals today's cut scores gain 0, SE 0, z 0 (a tie, as the control).",
+    "Pooled optimum: in-sample, 2020-26 cap and 2020-26 no-sign baseline held fixed; the curve and the minimum n "
+    "read on 2021-26 surfaced rows; the bootstrap resamples team-seasons (season, team), the pick re-made with the "
+    "minimum n in each resample (resamples with no eligible cut dropped); interval = 2.5th and 97.5th percentiles "
+    "(nearest rank) of the picks; plateau = eligible grid values whose mean is within 1 SE of the best mean, SE = "
+    "the bootstrap SD of the mean at the best cut; centre = their median, lower of two middles.",
+    "Lead table: pooled = row-pooled over 2021-26, each season at its own served cut with its own nested cap and "
+    "baseline. Net lift = lift minus that season's nested no-sign baseline by position.",
+    "Pick-right (KEY): each surfaced row against each non-surfaced eligible row of the same position and team-week "
+    "(rank 4+ by our number), events with s >= the cut; no sign: the same pairing in team-weeks with s < 0.05.",
+    "Pick-right (MATE): every eligible row is surfaced, so each sign row (s >= the cut) is paired with each "
+    "same-position no-sign eligible row (s < 0.05) of the same season and week on other teams; no sign = pairs of "
+    "no-sign eligible rows of the same position and week from different teams.",
+    "sum_objective and min_n_half_double are compared with today's cut by the primary's difference of means, so "
+    "their gains read on the same scale; sum_objective has no minimum n (round 1's objective), same grid, same tie "
+    "rule, no edge rule.",
+    "wr_te_split: surfaced = the top 3 of all REC eligible rows (position not used in the ranking), then split by "
+    "the surfaced player's position; each position's nested pick has the minimum n 100; separate only if the "
+    "pooled optima differ by more than 2 SE of the paired bootstrap difference (same team-season draws).",
+    "r1_absence and absent_any_dnp use the pack's s_known_r1 / share_rank_r1 and s_any / share_rank_any, with the "
+    "same nested starters' cap (the cap does not depend on the absence rule).",
+    "The verdict's 2-SE path is closed (protocol.pooled needs an error base; mae_a/mae_b are 0 for a display cut, "
+    "as round 1); small-win and sound paths stay open.",
+]
+
+
+def load2(path=PACK2):
+    raw = Path(path).read_bytes()
+    return json.loads(gzip.decompress(raw)), hashlib.sha256(raw).hexdigest()
+
+
+def r2_cap(tws, group, seasons):
+    """CAP(group): the 75th percentile of the weekly starters' prior share in the seasons given (rows.py)."""
+    import rows as R
+    return R.cap75(R.starters_shares(tws, group, set(seasons)))
+
+
+def r2_rows(tws, group, cap, rule="r2", keep=KEEP, seasons=None):
+    """reg2's eligible rows of one group, one absence rule and one cap (a value or {season: cap}), ranked by our
+    number within the team-week; "surf": KEY's top `keep`, or every row when keep is None (MATE)."""
+    import rows as R
+    sf, rf = RULES2[rule]
+    out = []
+    for t in tws:
+        if t["group"] != group or (seasons is not None and t["season"] not in seasons):
+            continue
+        for i, p in enumerate(R.eligible2(t, _of(cap, t["season"]), rf), 1):
+            out.append({"season": t["season"], "week": t["week"], "team": t["team"], "pos": p["pos"],
+                        "gsis": p["gsis"], "s": t[sf] or 0.0, "our": p["our"], "actual": p["actual"],
+                        "lift": p["actual"] - p["our"], "hit": float(p["hit"]), "rank": i,
+                        "surf": keep is None or i <= keep})
+    return out
+
+
+def r2_baseline(sr):
+    """b(pos), h(pos): mean lift and hit rate of the surfaced rows given in team-weeks with s < 0.05."""
+    acc = defaultdict(lambda: [0.0, 0.0, 0])
+    for r in sr:
+        if r["s"] < NOSIGN2 - EPS:
+            a = acc[r["pos"]]
+            a[0] += r["lift"]
+            a[1] += r["hit"]
+            a[2] += 1
+    return {"lift": {p: a[0] / a[2] for p, a in acc.items()}, "hit": {p: a[1] / a[2] for p, a in acc.items()},
+            "n": {p: a[2] for p, a in acc.items()}}
+
+
+def r2_curve(sr, b, grid=None):
+    """{c: {n, m (mean net lift), sum, hit, lift}} over surfaced rows with s >= c."""
+    out = {}
+    for c in GRID2 if grid is None else grid:
+        xs = [r for r in sr if r["s"] >= c - EPS]
+        n = len(xs)
+        ns = [net(r, b) for r in xs]
+        out[c] = {"n": n, "sum": sum(ns), "m": sum(ns) / n if n else None,
+                  "hit": sum(r["hit"] for r in xs) / n if n else None,
+                  "lift": sum(r["lift"] for r in xs) / n if n else None}
+    return out
+
+
+def r2_pick(cv, min_n, objective="mean", grid=None):
+    """The registered pick: argmax of the mean net lift among cuts with n >= min_n (objective "sum": round 1's
+    summed net lift, no minimum n). Ties: median of the tied values, lower of two middles. None: no eligible cut."""
+    grid = GRID2 if grid is None else grid
+    if objective == "sum":
+        elig = list(grid)
+        vals = [cv[c]["sum"] for c in elig]
+    else:
+        elig = [c for c in grid if cv[c]["n"] and cv[c]["n"] >= min_n]
+        vals = [cv[c]["m"] for c in elig]
+    return tie_median(elig, vals) if elig else None
+
+
+def r2_surf(tws, group, cap, rule, keep, seasons, pos=None):
+    return [r for r in r2_rows(tws, group, cap, rule, keep, set(seasons)) if r["surf"] and (pos is None or r["pos"] == pos)]
+
+
+def r2_nested(tws, group, keep, today, rule="r2", min_n=None, objective="mean", pos=None, seasons=SEASONS):
+    """{Y: {cut, served_today, cap, b, n_at_cut}}: Y's cap, baseline and cut read on seasons < Y only."""
+    min_n = MIN_N2[group] if min_n is None else min_n
+    out = {}
+    for y in seasons:
+        train = [s for s in ALL_SEASONS if s < y]
+        cap = r2_cap(tws, group, train)
+        sr = r2_surf(tws, group, cap, rule, keep, train, pos)
+        b = r2_baseline(sr)
+        cv = r2_curve(sr, b)
+        cut = r2_pick(cv, min_n, objective)
+        out[y] = {"cut": today if cut is None else cut, "served_today": cut is None, "cap": cap, "b": b,
+                  "n_at_cut": None if cut is None else cv[cut]["n"], "n_train": len(sr)}
+    return out
+
+
+def r2_compare(rows_y, cut_a, cut_b, b, n_boot=BOOT, seed=SEED):
+    """One season: gain = mean net lift of rows with s >= cut_b minus the same with s >= cut_a; SE by bootstrap of
+    team-weeks; n = rows in either set; n 0 when either set is empty. gain + = cut_b better."""
+    A = [r for r in rows_y if r["s"] >= cut_a - EPS]
+    B = [r for r in rows_y if r["s"] >= cut_b - EPS]
+    n = sum(1 for r in rows_y if r["s"] >= min(cut_a, cut_b) - EPS)
+    base = {"mae_a": 0.0, "mae_b": 0.0, "n_a": len(A), "n_b": len(B)}
+    if not A or not B:
+        return dict(base, gain=0.0, se=None, z=None, n=0, empty="today" if not A else "derived")
+    if cut_a == cut_b:
+        return dict(base, gain=0.0, se=0.0, z=0.0, n=n, boot_used=0)
+    gain = sum(net(r, b) for r in B) / len(B) - sum(net(r, b) for r in A) / len(A)
+    cl = defaultdict(lambda: [0.0, 0, 0.0, 0])
+    for r in rows_y:
+        k = (r["season"], r["week"], r["team"])
+        d = net(r, b)
+        if r["s"] >= cut_a - EPS:
+            cl[k][0] += d
+            cl[k][1] += 1
+        if r["s"] >= cut_b - EPS:
+            cl[k][2] += d
+            cl[k][3] += 1
+    keys = [cl[k] for k in sorted(cl)]
+    rng, gs = random.Random(seed), []
+    for _ in range(n_boot):
+        sa = na = sb = nb = 0
+        for _ in range(len(keys)):
+            v = keys[rng.randrange(len(keys))]
+            sa += v[0]; na += v[1]; sb += v[2]; nb += v[3]
+        if na and nb:
+            gs.append(sb / nb - sa / na)
+    se = _sd(gs)
+    z = (0.0 if gain == 0 else None) if se == 0 else gain / se
+    return dict(base, gain=round(gain, 5), se=round(se, 5), z=None if z is None else round(z, 2), n=n,
+                boot_used=len(gs))
+
+
+def r2_targeted(rows, today, cuts, bs):
+    """Rows in one set only, pooled over 2021-26: + net if the derived cut adds them, - net if it drops them;
+    SE clustered by team-game (score._clustered)."""
+    ds = []
+    for r in rows:
+        y = r["season"]
+        ia, ib = r["s"] >= today - EPS, r["s"] >= cuts[y] - EPS
+        if ia != ib:
+            ds.append(((y, r["week"], r["team"]), (int(ib) - int(ia)) * net(r, bs[y])))
+    return _clustered(ds)
+
+
+def r2_score(tws, group, idea, rule="r2", min_n=None, objective="mean", pos=None, entry=None, sound=None):
+    """Nested picks, per-season comparison with today's cut, pooled, targeted rows, verdict, the 2020-26 pick."""
+    today, keep = TODAY2[idea][group], KEEP2[idea]
+    nest = r2_nested(tws, group, keep, today, rule, min_n, objective, pos)
+    per, scored = {}, []
+    for y in SEASONS:
+        sr = r2_surf(tws, group, nest[y]["cap"], rule, keep, [y], pos)
+        scored += sr
+        per[y] = r2_compare(sr, today, nest[y]["cut"], nest[y]["b"])
+    cuts = {y: nest[y]["cut"] for y in SEASONS}
+    bs = {y: nest[y]["b"] for y in SEASONS}
+    targeted = r2_targeted(scored, today, cuts, bs)
+    pooled = P.pooled(per)
+    blocks = P.season_check(per)
+    ver = P.verdict(per, subset=targeted, sound=sound, registry_entry=entry)
+    all_n = r2_nested(tws, group, keep, today, rule, min_n, objective, pos, seasons=(P.CURRENT + 1,))[P.CURRENT + 1]
+    proposed = cuts[P.CURRENT]
+    adopt = bool(proposed != today and pooled["gain"] > 0 and ver["adopt"] and not blocks)
+    return {"today": today, "cuts": cuts, "served_today": [y for y in SEASONS if nest[y]["served_today"]],
+            "caps": {y: round(nest[y]["cap"], 4) for y in SEASONS},
+            "n_at_cut": {y: nest[y]["n_at_cut"] for y in SEASONS}, "n_train": {y: nest[y]["n_train"] for y in SEASONS},
+            "proposed": proposed, "pick_2020_26": all_n["cut"], "pick_2020_26_served_today": all_n["served_today"],
+            "per_season": per, "pooled": pooled, "targeted": targeted, "blocks": blocks,
+            "no_comparison": [y for y in SEASONS if not per[y]["n"]],
+            "verdict": {k: ver.get(k) for k in ("adopt", "path", "two_se", "small_win", "reasons", "season_block",
+                                                 "wins_or_ties", "seasons_needed", "registry", "rule", "watch")},
+            "adopt": adopt, "min_n": MIN_N2[group] if min_n is None else min_n, "objective": objective, "rule": rule,
+            "baselines": {y: {k: {p: round(v, 4) for p, v in d.items()} for k, d in bs[y].items()} for y in SEASONS},
+            "_nest": nest}
+
+
+def _rate(xs, key):
+    return round(sum(r[key] for r in xs) / len(xs), 4) if xs else None
+
+
+def _stats(xs, bs):
+    return {"n": len(xs), "lift": None if not xs else round(sum(r["lift"] for r in xs) / len(xs), 3),
+            "net": None if not xs else round(sum(net(r, _of(bs, r["season"])) for r in xs) / len(xs), 3),
+            "hit": _rate(xs, "hit")}
+
+
+def _pr(pairs):
+    import pairwise
+    h = pairwise.hit_rate(pairs, close=CLOSE)
+    return {k: (round(v, 4) if isinstance(v, float) else v) for k, v in h.items()}
+
+
+def r2_pairs(rows_y, cut, idea, sign=True):
+    """Pick-right pairs of one season's eligible rows (see R2_READINGS)."""
+    pairs = []
+    on = (lambda r: r["s"] >= cut - EPS) if sign else (lambda r: r["s"] < NOSIGN2 - EPS)
+    if idea == KEY2:
+        by = defaultdict(list)
+        for r in rows_y:
+            if on(r):
+                by[(r["season"], r["week"], r["team"])].append(r)
+        for k in sorted(by):
+            top = [r for r in by[k] if r["surf"]]
+            rest = [r for r in by[k] if not r["surf"]]
+            for a in top:
+                for c in rest:
+                    if a["pos"] == c["pos"]:
+                        g = k + (a["gsis"], c["gsis"])
+                        pairs += [(g, a["our"], a["actual"]), (g, c["our"], c["actual"])]
+        return pairs
+    nos = defaultdict(list)
+    for r in rows_y:
+        if r["s"] < NOSIGN2 - EPS:
+            nos[(r["season"], r["week"], r["pos"])].append(r)
+    if sign:
+        for a in rows_y:
+            if a["s"] >= cut - EPS:
+                for c in nos.get((a["season"], a["week"], a["pos"]), ()):
+                    if c["team"] != a["team"]:
+                        g = (a["season"], a["week"], a["team"], a["gsis"], c["team"], c["gsis"])
+                        pairs += [(g, a["our"], a["actual"]), (g, c["our"], c["actual"])]
+        return pairs
+    for k in sorted(nos):
+        xs = nos[k]
+        for i in range(len(xs)):
+            for j in range(i + 1, len(xs)):
+                a, c = xs[i], xs[j]
+                if a["team"] != c["team"]:
+                    g = k + (a["team"], a["gsis"], c["team"], c["gsis"])
+                    pairs += [(g, a["our"], a["actual"]), (g, c["our"], c["actual"])]
+    return pairs
+
+
+def r2_lead(tws, group, idea, prim):
+    """Lead table: derived (served per season), today's cut, no sign; pooled 2021-26 and each season."""
+    today, keep, nest = TODAY2[idea][group], KEEP2[idea], prim["_nest"]
+    bs = {y: nest[y]["b"] for y in SEASONS}
+    sets = {"derived": [], "today": [], "no_sign": []}
+    pairs = {k: [] for k in sets}
+    per = {k: {} for k in sets}
+    for y in SEASONS:
+        rows_y = r2_rows(tws, group, nest[y]["cap"], "r2", keep, {y})
+        sr = [r for r in rows_y if r["surf"]]
+        cy = {"derived": nest[y]["cut"], "today": today}
+        for k in sets:
+            xs = [r for r in sr if r["s"] < NOSIGN2 - EPS] if k == "no_sign" else [r for r in sr if r["s"] >= cy[k] - EPS]
+            ps = r2_pairs(rows_y, cy.get(k, 0.0), idea, sign=k != "no_sign")
+            sets[k] += xs
+            pairs[k] += ps
+            per[k][y] = dict(_stats(xs, bs), cut=cy.get(k), pick_right=_pr(ps))
+    return {k: {"pooled": dict(_stats(sets[k], bs), pick_right=_pr(pairs[k])), "seasons": per[k]} for k in sets}
+
+
+def r2_insample(tws, group, idea, rule="r2", pos=None):
+    """2020-26 cap and baseline; the scored 2021-26 surfaced rows; and (all-season surfaced rows)."""
+    keep = KEEP2[idea]
+    cap = r2_cap(tws, group, ALL_SEASONS)
+    sr_all = r2_surf(tws, group, cap, rule, keep, ALL_SEASONS, pos)
+    b = r2_baseline(sr_all)
+    return cap, b, [r for r in sr_all if r["season"] in SEASONS]
+
+
+def r2_curve_table(sr, b):
+    cv = r2_curve(sr, b)
+    out = {}
+    for c in GRID2:
+        d = cv[c]
+        out[c] = {"n": d["n"], "m": None if d["m"] is None else round(d["m"], 3), "sum": round(d["sum"], 2),
+                  "hit": None if d["hit"] is None else round(d["hit"], 4),
+                  "lift": None if d["lift"] is None else round(d["lift"], 3),
+                  "n_by_season": {y: sum(1 for r in sr if r["season"] == y and r["s"] >= c - EPS) for y in SEASONS}}
+    return out
+
+
+def r2_cells(sr, b):
+    """0.025-wide share cells [c, c + 0.025) from 0.05 (the last 0.50+), neighbours under 30 rows merged."""
+    edges = GRID2 + [math.inf]
+    cells = [[r for r in sr if edges[i] - EPS <= r["s"] < edges[i + 1] - EPS] for i in range(len(GRID2))]
+    out = []
+    for i, j in merge_cells([len(c) for c in cells]):
+        xs = [r for c in cells[i:j + 1] for r in c]
+        out.append(dict(_stats(xs, b), lo=edges[i], hi=None if edges[j + 1] == math.inf else edges[j + 1]))
+    return out
+
+
+def _units(sr, b):
+    """{(season, team): [[sum net, n] per grid cut]}."""
+    u = defaultdict(lambda: [[0.0, 0] for _ in GRID2])
+    for r in sr:
+        d = net(r, b)
+        v = u[(r["season"], r["team"])]
+        for i, c in enumerate(GRID2):
+            if r["s"] >= c - EPS:
+                v[i][0] += d
+                v[i][1] += 1
+    return u
+
+
+def _opt_from(tot, min_n):
+    cv = {c: {"n": tot[i][1], "m": tot[i][0] / tot[i][1] if tot[i][1] else None, "sum": tot[i][0]}
+          for i, c in enumerate(GRID2)}
+    return r2_pick(cv, min_n), cv
+
+
+def _pct_rank(xs, q):
+    xs = sorted(xs)
+    return xs[max(0, min(len(xs) - 1, math.ceil(q * len(xs)) - 1))] if xs else None
+
+
+def r2_pooled_opt(srs, b, min_n, n_boot=BOOT, seed=SEED):
+    """srs: {name: rows}. In-sample optimum per name, team-season bootstrap with shared draws (paired)."""
+    keys = sorted({(r["season"], r["team"]) for xs in srs.values() for r in xs})
+    us = {k: _units(xs, b) for k, xs in srs.items()}
+    out = {}
+    for k in srs:
+        tot = [[sum(us[k][u][i][0] for u in us[k]), sum(us[k][u][i][1] for u in us[k])] for i in range(len(GRID2))]
+        best, cv = _opt_from(tot, min_n)
+        out[k] = {"optimum": best, "m": {c: None if cv[c]["m"] is None else round(cv[c]["m"], 3) for c in GRID2},
+                  "picks": [], "ms": []}
+    rng = random.Random(seed)
+    for _ in range(n_boot):
+        draw = [keys[rng.randrange(len(keys))] for _ in keys]
+        for k in srs:
+            tot = [[0.0, 0] for _ in GRID2]
+            for u in draw:
+                v = us[k].get(u)
+                if v:
+                    for i in range(len(GRID2)):
+                        tot[i][0] += v[i][0]
+                        tot[i][1] += v[i][1]
+            p, cv = _opt_from(tot, min_n)
+            out[k]["picks"].append(p)
+            best = out[k]["optimum"]
+            out[k]["ms"].append(None if best is None else cv[best]["m"])
+    for k, o in out.items():
+        picks = [p for p in o["picks"] if p is not None]
+        best = o["optimum"]
+        se = _sd([m for m in o["ms"] if m is not None])
+        o["interval"] = [_pct_rank(picks, 0.025), _pct_rank(picks, 0.975)]
+        o["boot_used"] = len(picks)
+        o["se_best"] = round(se, 4)
+        if best is not None:
+            tot = [[sum(us[k][u][i][0] for u in us[k]), sum(us[k][u][i][1] for u in us[k])] for i in range(len(GRID2))]
+            elig = [c for i, c in enumerate(GRID2) if tot[i][1] and tot[i][1] >= min_n]
+            mb = tot[GRID2.index(best)][0] / tot[GRID2.index(best)][1]
+            plateau = [c for c in elig if tot[GRID2.index(c)][0] / tot[GRID2.index(c)][1] >= mb - se - 1e-12]
+            o["plateau"] = plateau
+            o["plateau_centre"] = plateau[(len(plateau) - 1) // 2]
+            o["m_best"] = round(mb, 3)
+        else:
+            o["plateau"], o["plateau_centre"], o["m_best"] = [], None, None
+    return out
+
+
+def _pub(v):
+    return {k: x for k, x in v.items() if not k.startswith("_")}
+
+
+def r2_group(tws, group, idea, reg):
+    """Every registered round-2 variant of one idea for one group."""
+    import reg2
+    sound = reg2.SOUND
+    today = TODAY2[idea][group]
+    V = {}
+    prim = r2_score(tws, group, idea, entry=reg.entry(idea, "nested_mean_net_lift"), sound=sound)
+    lead = r2_lead(tws, group, idea, prim)
+    V["nested_mean_net_lift"] = dict(_pub(prim), lead=lead)
+    # control: today against itself, exactly 0
+    nest = prim["_nest"]
+    ctl = {y: r2_compare(r2_surf(tws, group, nest[y]["cap"], "r2", KEEP2[idea], [y]), today, today, nest[y]["b"])
+           for y in SEASONS}
+    pc = P.pooled(ctl)
+    assert pc["gain"] == 0.0 and all(c["gain"] == 0.0 for c in ctl.values()), "control not 0"
+    V["today"] = {"cut": today, "per_season": ctl, "pooled": pc, "lead": lead["today"]}
+    V["no_sign"] = {"lead": lead["no_sign"]}
+    cap, b, sr = r2_insample(tws, group, idea)
+    po = r2_pooled_opt({"all": sr}, b, MIN_N2[group])["all"]
+    po.pop("picks"); po.pop("ms")
+    po.update(today=today, today_in_interval=None if None in po["interval"] else po["interval"][0] - EPS <= today <= po["interval"][1] + EPS,
+              today_on_plateau=today in po["plateau"], cap_2020_26=round(cap, 4), in_sample=True)
+    V["pooled_optimum"] = po
+    V["sum_objective"] = _pub(r2_score(tws, group, idea, objective="sum", entry=reg.entry(idea, "sum_objective"), sound=sound))
+    extra = {"curve": r2_curve_table(sr, b), "cells": r2_cells(sr, b), "cap_2020_26": round(cap, 4),
+             "baseline_2020_26": {k: {p: round(v, 4) for p, v in d.items()} for k, d in b.items()}}
+    if idea == KEY2:
+        V["r1_absence"] = _pub(r2_score(tws, group, idea, rule="r1", entry=reg.entry(idea, "r1_absence"), sound=sound))
+        V["absent_any_dnp"] = _pub(r2_score(tws, group, idea, rule="any", entry=reg.entry(idea, "absent_any_dnp"), sound=sound))
+        half, dbl = MIN_N2[group] // 2, MIN_N2[group] * 2
+        V["min_n_half_double"] = {
+            "half": _pub(r2_score(tws, group, idea, min_n=half, entry=reg.entry(idea, "min_n_half_double"), sound=sound)),
+            "double": _pub(r2_score(tws, group, idea, min_n=dbl, entry=reg.entry(idea, "min_n_half_double"), sound=sound))}
+        if group == "REC":
+            sp = {p: _pub(r2_score(tws, group, idea, pos=p, entry=reg.entry(idea, "wr_te_split"), sound=sound))
+                  for p in ("WR", "TE")}
+            pos_opt = r2_pooled_opt({p: [r for r in sr if r["pos"] == p] for p in ("WR", "TE")}, b, MIN_N2[group])
+            pw, pt = pos_opt["WR"]["picks"], pos_opt["TE"]["picks"]
+            diffs = [a - c for a, c in zip(pw, pt) if a is not None and c is not None]
+            ow, ot = pos_opt["WR"]["optimum"], pos_opt["TE"]["optimum"]
+            diff = None if ow is None or ot is None else ow - ot
+            se = _sd(diffs)
+            for p in ("WR", "TE"):
+                o = dict(pos_opt[p])
+                o.pop("picks"); o.pop("ms")
+                sp[p]["pooled_optimum"] = o
+            sp["interaction"] = {"diff": None if diff is None else round(diff, 3), "se": round(se, 4),
+                                 "z": None if not se or diff is None else round(diff / se, 2),
+                                 "separate": bool(se and diff is not None and abs(diff) > 2 * se), "boot_pairs": len(diffs)}
+            V["wr_te_split"] = sp
+        else:
+            V["wr_te_split"] = {"note": "RB has one position; the split applies to REC only"}
+    return V, extra
+
+
+def r2_compact(v):
+    """What the registry keeps for one group's variant (no curves)."""
+    c = {}
+    for k in ("today", "cut", "cuts", "served_today", "caps", "proposed", "pick_2020_26", "pooled", "targeted",
+              "blocks", "no_comparison", "adopt", "min_n", "objective", "rule", "optimum", "interval", "plateau",
+              "plateau_centre", "se_best", "m_best", "today_in_interval", "today_on_plateau", "note", "interaction"):
+        if k in v:
+            c[k] = v[k]
+    if "per_season" in v:
+        c["per_season"] = {y: {k: d.get(k) for k in ("gain", "se", "z", "n")} for y, d in v["per_season"].items()}
+    if "verdict" in v:
+        c["verdict"] = {k: v["verdict"].get(k) for k in ("adopt", "path", "reasons", "season_block", "registry")}
+    if "lead" in v:
+        L = v["lead"]
+        c["lead_pooled"] = {k: L[k]["pooled"] for k in ("derived", "today", "no_sign")} if "derived" in L else L["pooled"]
+    for sub in ("half", "double", "WR", "TE"):
+        if sub in v:
+            c[sub] = r2_compact(v[sub])
+    return c
+
+
+def r2_run(record=False):
+    pack, sha = load2()
+    tws = pack["team_weeks"]
+    reg = P.Registry(REG)
+    out = {"input_sha256": sha, "team_weeks": len(tws), "grid": GRID2, "min_n": MIN_N2, "today": TODAY2,
+           "seasons": list(SEASONS), "boot": BOOT, "seed": SEED, "close": CLOSE, "readings": R2_READINGS,
+           "ideas": {}}
+    results = {}
+    for idea in (KEY2, MATE2):
+        ideas = {"variants": defaultdict(dict), "groups": {}}
+        for group in ("RB", "REC"):
+            V, extra = r2_group(tws, group, idea, reg)
+            for name, v in V.items():
+                ideas["variants"][name][group] = v
+            ideas["groups"][group] = extra
+        out["ideas"][idea] = ideas
+        results[idea] = ideas["variants"]
+    out = json.loads(json.dumps(out, sort_keys=True, default=str))
+    if record:
+        for idea in (KEY2, MATE2):
+            names = list(results[idea])
+            names.sort(key=lambda n: n != "nested_mean_net_lift")          # primary first
+            for name in names:
+                reg.record(idea, name, json.loads(json.dumps({g: r2_compact(v) for g, v in results[idea][name].items()},
+                                                             sort_keys=True, default=str)))
+    full = json.loads(OUT_JSON.read_text()) if OUT_JSON.exists() else {}
+    full["round2"] = out
+    OUT_JSON.write_text(json.dumps(full, indent=1, sort_keys=True, default=str) + "\n")
+    return out
+
+
+def r2_tables(o):
+    lines = []
+    for idea, I in o["ideas"].items():
+        for g in ("RB", "REC"):
+            p = I["variants"]["nested_mean_net_lift"][g]
+            lines.append(f"\n== {idea} {g}: today {p['today']} proposed {p['proposed']} (2020-26 pick {p['pick_2020_26']}) "
+                         f"cuts {p['cuts']} served_today {p['served_today']} n_at_cut {p['n_at_cut']}")
+            pp = p["pooled"]
+            lines.append(f"  pooled gain {pp['gain']} se {pp['se']} z {pp['z']} n {pp['n']}; targeted {p['targeted']}; "
+                         f"blocks {p['blocks']}; verdict {p['verdict']['adopt']} {p['verdict']['path']} "
+                         f"{p['verdict']['reasons'] or p['verdict']['small_win']}; ADOPT {p['adopt']}")
+            lines.append("  per season: " + "; ".join(f"{y} {d['gain']:+.3f}/{d['se']} z{d['z']} n{d['n']}"
+                                                      for y, d in p["per_season"].items()))
+            for k in ("derived", "today", "no_sign"):
+                L = p["lead"][k]
+                def f(d):
+                    pr = d["pick_right"]
+                    return f"n{d['n']} L{d['lift']} N{d['net']} H{d['hit']} PR{pr.get('close_hit')}({pr.get('close_pairs')})"
+                lines.append(f"  {k:8s} pooled {f(L['pooled'])} | " + " | ".join(f"{y}: {f(d)}" for y, d in L["seasons"].items()))
+            po = I["variants"]["pooled_optimum"][g]
+            lines.append(f"  pooled_optimum {po['optimum']} interval {po['interval']} plateau {po['plateau']} centre "
+                         f"{po['plateau_centre']} m_best {po['m_best']} se {po['se_best']}")
+            for name in ("sum_objective", "r1_absence", "absent_any_dnp"):
+                v = I["variants"].get(name, {}).get(g)
+                if v:
+                    lines.append(f"  {name}: proposed {v['proposed']} cuts {list(v['cuts'].values())} pooled "
+                                 f"{v['pooled']['gain']} z {v['pooled']['z']} targeted z {v['targeted']['z']} blocks {len(v['blocks'])}")
+            mh = I["variants"].get("min_n_half_double", {}).get(g)
+            if mh:
+                for h in ("half", "double"):
+                    v = mh[h]
+                    lines.append(f"  min_n {h} ({v['min_n']}): cuts {list(v['cuts'].values())} pooled {v['pooled']['gain']} z {v['pooled']['z']}")
+            sp = I["variants"].get("wr_te_split", {}).get(g)
+            if sp and "interaction" in sp:
+                for q in ("WR", "TE"):
+                    v = sp[q]
+                    lines.append(f"  split {q}: cuts {list(v['cuts'].values())} pooled {v['pooled']['gain']} z {v['pooled']['z']} "
+                                 f"opt {v['pooled_optimum']['optimum']} {v['pooled_optimum']['interval']}")
+                lines.append(f"  interaction {sp['interaction']}")
+            cv = I["groups"][g]["curve"]
+            lines.append("  curve c:n/m/hit " + " ".join(f"{c}:{d['n']}/{d['m']}/{d['hit']}" for c, d in cv.items()))
+    return "\n".join(lines)
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
+    if cmd == "r2":
+        r2_run(record="--record" in sys.argv)
+        print(r2_tables(json.loads(OUT_JSON.read_text())["round2"]))
+        sys.exit(0)
     if cmd == "mate-register":
         mate_register()
         sys.exit(0)

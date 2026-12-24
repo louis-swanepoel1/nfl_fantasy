@@ -386,3 +386,107 @@ class SeatR2Test(unittest.TestCase):
         wk = [{"season": 2024, "week": 5, "bars": {"RB": 9.0}, "team_weeks": [{"season": 2024, "week": 5,
               "team": "B", "group": "RB", "x": 0.123456}, {"season": 2024, "week": 5, "team": "A", "group": "RB"}]}]
         self.assertEqual(K.pack2(wk, []), K.pack2(list(reversed(wk)), []))
+
+
+# ---------------------------------------------------------------- round 2 scoring (score.py r2_*), synthetic rows
+
+def _r2row(s, lift, pos="RB", season=2024, week=1, team="A", g="x", hit=0.0):
+    return {"season": season, "week": week, "team": team, "pos": pos, "gsis": g, "s": s, "our": 5.0,
+            "actual": 5.0 + lift, "lift": lift, "hit": hit, "rank": 1, "surf": True}
+
+
+def _r2p(g, rank, prior, our=6.0, actual=8.0, hit=0, played=True, pos="RB"):
+    return {"gsis": g, "name": g, "pos": pos, "played": played, "our": our, "actual": actual, "prior_share": prior,
+            "hit": hit, "is_absent": rank is None, "share_rank": rank, "share_rank_r1": rank, "share_rank_any": rank}
+
+
+def _r2pack(bump=None):
+    """Seasons 2020-26, 4 weeks, an event team (s 0.30) and a no-sign team; bump(season) adds to actuals."""
+    tws = []
+    for y in range(2020, 2027):
+        add = bump(y) if bump else 0.0
+        for w in range(1, 5):
+            for team, s in (("EV", 0.30), ("NO", 0.0)):
+                pl = [_r2p(f"{team}{y}{w}L", 1, 0.55, our=12, actual=20, hit=1),
+                      _r2p(f"{team}{y}{w}b", 2, 0.25, our=7, actual=7 + (3 if s else 0) + add),
+                      _r2p(f"{team}{y}{w}c", 3, 0.10, our=4, actual=5 + add)]
+                tws.append({"season": y, "week": w, "team": team, "group": "RB", "s_known": s, "s_known_r1": s,
+                            "s_any": s, "players": pl, "absent": []})
+    return tws
+
+
+class R2ObjectiveTest(unittest.TestCase):
+    def setUp(self):
+        import score as S
+        self.S = S
+        self.b = {"lift": {"RB": 0.0}, "hit": {"RB": 0.0}, "n": {"RB": 1}}
+
+    def test_mean_prefers_small_high_lift_cell_where_sum_does_not(self):
+        S = self.S
+        rows = [_r2row(0.10, 0.5) for _ in range(200)] + [_r2row(0.30, 2.0) for _ in range(70)]
+        cv = S.r2_curve(rows, self.b)
+        mean_pick, sum_pick = S.r2_pick(cv, 60), S.r2_pick(cv, 60, objective="sum")
+        self.assertGreater(mean_pick, 0.10)
+        self.assertLessEqual(sum_pick, 0.10)
+        self.assertEqual(mean_pick, 0.2)       # 0.125..0.30 tie: median of 8, lower middle
+        self.assertEqual(sum_pick, 0.075)      # 0.05, 0.075, 0.10 tie
+
+    def test_cut_under_min_n_never_picked(self):
+        S = self.S
+        rows = [_r2row(0.10, 1.0) for _ in range(200)] + [_r2row(0.45, 5.0) for _ in range(50)]
+        cv = S.r2_curve(rows, self.b)
+        self.assertLessEqual(S.r2_pick(cv, 60), 0.10)
+        self.assertGreater(S.r2_pick(cv, 50), 0.10)      # the same rows with the floor met pick the small cell
+        self.assertIsNone(S.r2_pick(cv, 10 ** 6))
+
+    def test_tie_rule(self):
+        S = self.S
+        cv = {c: {"n": 100, "m": 1.0, "sum": 1.0} for c in S.GRID2}
+        self.assertEqual(S.r2_pick(cv, 1), S.GRID2[9])
+        self.assertEqual(S.r2_pick(cv, 1, grid=[0.1, 0.2, 0.3, 0.4]), 0.2)
+
+    def test_control_exactly_zero(self):
+        S = self.S
+        rows = [_r2row(0.45, 3.0, week=w) for w in range(1, 9)] + [_r2row(0.10, -1.0, week=w) for w in range(1, 9)]
+        c = S.r2_compare(rows, 0.40, 0.40, self.b)
+        self.assertEqual((c["gain"], c["se"], c["z"]), (0.0, 0.0, 0.0))
+        self.assertEqual(S.P.pooled({2024: c})["gain"], 0.0)
+
+    def test_compare_difference_of_means(self):
+        S = self.S
+        rows = [_r2row(0.45, 3.0, week=w) for w in range(1, 9)] + [_r2row(0.10, -1.0, week=w) for w in range(1, 9)]
+        c = S.r2_compare(rows, 0.40, 0.10, self.b)     # derived adds the -1 rows: mean 1.0 vs 3.0
+        self.assertAlmostEqual(c["gain"], -2.0)
+        self.assertEqual(c["n"], 16)
+        self.assertEqual(S.r2_compare(rows, 0.40, 0.50, self.b)["n"], 0)    # derived set empty: no comparison
+
+
+class R2EligibleNestedTest(unittest.TestCase):
+    def test_top1_and_over_cap_never_surfaced(self):
+        import score as S
+        t = {"season": 2024, "week": 1, "team": "A", "group": "RB", "s_known": 0.4, "s_known_r1": 0.4, "s_any": 0.4,
+             "players": [_r2p("top", 1, 0.30, our=3), _r2p("big", 2, 0.70, our=9), _r2p("ok", 3, 0.20, our=5),
+                         _r2p("gone", None, 0.6, played=False), _r2p("dnp", 4, 0.05, played=False)]}
+        rs = S.r2_rows([t], "RB", 0.5)
+        self.assertEqual([r["gsis"] for r in rs], ["ok"])
+
+    def test_nested_pick_and_cap_never_read_the_scored_season(self):
+        import score as S
+        base = S.r2_nested(_r2pack(), "RB", 3, 0.40, min_n=1)
+        bumped_pack = _r2pack(bump=lambda y: 40.0 if y == 2023 else 0.0)
+        for t in bumped_pack:
+            if t["season"] == 2023:
+                for p in t["players"]:
+                    p["hit"], p["prior_share"] = 1, min(0.99, p["prior_share"] + 0.3)
+        bumped = S.r2_nested(bumped_pack, "RB", 3, 0.40, min_n=1)
+        for y in (2021, 2022, 2023):
+            self.assertEqual((base[y]["cut"], base[y]["cap"], base[y]["b"]), (bumped[y]["cut"], bumped[y]["cap"], bumped[y]["b"]))
+        self.assertNotEqual(base[2024]["b"], bumped[2024]["b"])     # a later window does read 2023
+
+    def test_window_with_no_eligible_cut_serves_today_and_scores_zero(self):
+        import score as S
+        v = S.r2_score(_r2pack(), "RB", S.KEY2, min_n=10 ** 6)
+        self.assertEqual(v["served_today"], list(S.SEASONS))
+        self.assertEqual(set(v["cuts"].values()), {0.40})
+        self.assertEqual(v["pooled"]["gain"], 0.0)
+        self.assertFalse(v["adopt"])
