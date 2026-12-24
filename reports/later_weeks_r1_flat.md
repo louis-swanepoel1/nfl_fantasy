@@ -268,3 +268,54 @@ live replay was run with it on.
   playoff averages, drop cost, waiver gains and bids, trade values. The shown per-week numbers (median basis), this
   week and next week do not move. Expected realised gain on the ROS sum about +0.6% (the 2-SE path's 0.69 × 0.88%),
   with 2026 flat (+0.17%, z 0.6) and RB in 2026 slightly worse (−0.27%).
+
+## Review
+
+24 Dec 2026, independent reviewer (did not build this). **No blocking finding; nothing in the scoring, the verdict or
+the switch was changed.** This section is the only edit.
+
+**What stands** (miss size, then pick-right):
+
+- Median leg, weekly MAE +0.32% (z 6.0), 2026 +0.05% (z 0.4), moved starters +0.21% (z 1.9), pick-right +2.29 points
+  (z 5.6): the verdict adopts as a small win, and the leg **fails** check (3) at RB on 2026 (−0.34%, z −1.6).
+- Mean leg, ROS-sum MAE +0.88% (z 7.0), 2026 +0.17% (z 0.6), moved starters +0.66% (z 2.5), pick-right +2.50 points
+  (z 6.3): 2-SE path, every check holds, the leg **passes**. RB 2026 is −0.27%, z −0.997.
+- The primary (both legs) does not pass. Wired: `DERIVED_R1_FLAT`, **OFF**, mean basis only, RB and WR at 0.30, the
+  part both readings of the registered wiring agree on. WR on the median basis is not wired.
+
+**What was checked:**
+
+1. Registration: the five `register` lines are byte-identical to commit `6f6969f9` (the diff only appends five
+   `result` lines); `SPECS` is unchanged (the only deleted line in the script is the `run()` stub); one primary; every
+   registered variant has a result; the report shows no unregistered variant as a candidate.
+2. The numbers, recomputed separately (own numpy code for the candidate, the paired loss and the clustered SE; only
+   the frame loader shared): every primary cell agrees: weekly and ROS sum on both bases, 2026, moved starters, RB and
+   WR pooled / 2026 / starters, each season. TE rows identical to the control. 20 report numbers traced to the JSON.
+3. The rule as registered: paths are right (median 0.32% is under the 0.5% floor, so small win; mean is 2-SE with
+   2026 not worse), checks (1) to (4) and the position cells are applied mechanically, and the report's verdict is
+   what the rule yields. The only cells under −1 are RB 2026 on the median basis (stated, and it fails the leg).
+4. Honesty: the report says the rows and the pooled result were known at registration, never says "adopted", shows
+   2026 as flat, and counts and scores the bye-fallback rows.
+5. The switch: off changes no served number (every changed line read; `r1_flat()` is False, so `cheap_share` and the
+   per-week share line reduce to the old code; `base_own_wanted()` equals the old `DERIVED_BASE_CHEAP` read). The five
+   suites pass with numpy and with numpy hidden (64 tests); the offline gate passes (154 modules, 3,839 tests).
+   13 mutations of `later_weeks.py`, each reverted, **all fail a test**: switch on; share 0.35 (both, and WR alone);
+   the share reaching next week; TE by default and TE in the table; bases widened to both or moved to the median;
+   the basis ignored; two shares; the per-week share on a flat basis; the build not keeping the Base numbers; the
+   flat share needing the cheap switch.
+6. Scope: the files named, plus `tests/test_base_cheap.py` (its source pin had to follow the new `base_own_wanted()`
+   wording). `data/trade_values_history.json`, `reports/challenger_log.json`, `BACKLOG.md`, `CLAUDE.md` untouched.
+   Nothing pushed.
+
+**Notes, not blocking:**
+
+- **Two ways to pool.** The headline percentages are `protocol.verdict`'s (the six seasons pooled the protocol's
+  way), as in the earlier diagnostic. The MAE pairs beside them are over all rows, and dividing them gives a slightly
+  larger number: median weekly 4.7799 → 4.7633 is +0.35% (z 6.2), mean ROS sum 9.424 → 9.336 is +0.93% (z 7.2).
+  Nothing changes; the registered figures are the smaller ones.
+- **RB's pass on the mean basis rests on the SE convention.** z −0.997 uses the repo's clustered SE with its
+  small-sample correction (32 team clusters in 2026); without the correction it is −1.013 and RB would fail. The
+  registered method is the repo's, so the pass stands as recorded, but it is no evidence that RB is safe in 2026.
+  Serving WR only on the mean basis is the cautious alternative, and would need a decision, not a new run.
+- On, the sums (mean basis) would move while the shown weeks (median basis) do not: by design of the outcome, worth
+  knowing before a switch-on. No live replay has been run with the switch on.
