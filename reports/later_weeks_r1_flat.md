@@ -23,7 +23,7 @@ Per position, on each leg's own loss:
 | Median leg | **fails** (2026 −0.34%, z −1.6) | passes | exactly 0 |
 | Mean leg | passes, barely (2026 −0.27%, z −1.0) | passes | exactly 0 |
 
-**What the rule implies for wiring. Nothing is wired by this job, and any switch would be OFF.** The registered
+**What the rule implies for wiring. The scoring run wired nothing; the part both readings agree on was wired afterwards behind `later_weeks.DERIVED_R1_FLAT`, OFF (see Wiring).** The registered
 wiring has two clauses, and they disagree here because the median leg fails only on check (3) at RB:
 
 - "One leg passes → that basis only": **mean basis RB/WR at 0.30; the median basis keeps today's value.**
@@ -51,7 +51,7 @@ Things to weigh before any switch:
 - **New at this run:** the fixed decision rule, the RB and WR cells (pooled, 2026, starters), the neighbour shares,
   the bye-fallback caveat. The RB 2026 cell that fails the median leg was not seen before registration.
 - **Fresh evidence** only comes from weeks graded after a switch-on (re-check after 4 graded weeks).
-- **No live replay** was run. No live code was changed. No switch exists for this rule yet.
+- **No live replay** was run. The scoring run changed no live code; the switch added afterwards (`later_weeks.DERIVED_R1_FLAT`, see Wiring) is OFF.
 
 Exact-zero checks, all passed: the control scores exactly 0 on both losses and both bases; the 12,485 TE rows of the
 primary are identical to the control; TE starters (2,490 rows, 848 player-origins) score exactly 0.
