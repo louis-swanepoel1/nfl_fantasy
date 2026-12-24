@@ -1,5 +1,6 @@
-"""later_weeks.DERIVED_R1_FLAT (reports/later_weeks_r1_flat.md): shipped ON for WR on the mean basis only, by the
-owner's word, 24 Dec 2026 ("WR-only on for 2027"). On = R1's flat 0.30 share of own_model's own next-week / neutral
+"""later_weeks.DERIVED_R1_FLAT (reports/later_weeks_r1_flat.md): shipped ON for RB and WR on the mean basis only, by
+the owner's word, 24 Dec 2026 ("RB and WR for 2027 (Recommended)"; it replaced the same day's "WR-only on for 2027").
+On = R1's flat 0.30 share of own_model's own next-week / neutral
 mix at the positions in R1_FLAT_POS on the bases that passed (the mean basis), once, ahead of the other two later-week
 Base switches; off (patched) = today's numbers exactly and nothing is read (offline, synthetic; stdlib only)."""
 import sys
@@ -171,7 +172,7 @@ SETTINGS = (("RB", "WR"), ("WR",), ("RB",), ())
 
 
 class ThePositions(unittest.TestCase):
-    """R1_FLAT_POS: the positions R1's flat share reaches while the switch is on (round 2's WR-only setting)."""
+    """R1_FLAT_POS: the positions R1's flat share reaches while the switch is on (shipped: ("RB", "WR"))."""
 
     def test_off_whatever_the_set(self):
         switched_off(self)
@@ -250,30 +251,30 @@ def off_and_on(fn):
 
 
 class Shipped(unittest.TestCase):
-    """The shipped setting (owner, 24 Dec 2026: "WR-only on for 2027") against the switch patched off. Turning the
-    switch off, or changing R1_FLAT_POS, fails here."""
+    """The shipped setting (owner, 24 Dec 2026: "RB and WR for 2027 (Recommended)") against the switch patched off.
+    Turning the switch off, or changing R1_FLAT_POS, fails here."""
 
-    def test_pinned_on_wr_only_mean_basis(self):
+    def test_pinned_on_rb_and_wr_mean_basis(self):
         self.assertIs(LW.DERIVED_R1_FLAT, True)
-        self.assertEqual(LW.R1_FLAT_POS, ("WR",))
+        self.assertEqual(LW.R1_FLAT_POS, ("RB", "WR"))
         self.assertEqual(LW.R1_FLAT_BASES, ("mean",))
         self.assertEqual(LW.R1_FLAT_SHARE["WR"], 0.30)
-        self.assertEqual(LW.R1_FLAT_SHARE.get("RB"), 0.30)     # kept, so widening is one line (R1_FLAT_POS)
+        self.assertEqual(LW.R1_FLAT_SHARE["RB"], 0.30)
         self.assertIs(LW.base_own_wanted(), True)
         self.assertIs(LW.DERIVED_BASE_CHEAP, False)
         self.assertIs(LW.DERIVED_BASE, False)
         self.assertEqual(LW.cheap_share("WR", "mean"), 0.30)
-        for pos, basis in (("WR", "median"), ("RB", "mean"), ("RB", "median"), ("TE", "mean"), ("QB", "mean")):
+        self.assertEqual(LW.cheap_share("RB", "mean"), 0.30)
+        for pos, basis in (("WR", "median"), ("RB", "median"), ("TE", "mean"), ("TE", "median"), ("QB", "mean")):
             self.assertEqual(LW.cheap_share(pos, basis), 0.0)
 
-    def test_rb_and_te_never_move(self):                                     # (a)
-        for pos in ("RB", "TE"):
-            for basis in BASES:
-                off, on = off_and_on(lambda: ros_full(board(), basis, pos))
+    def test_te_never_moves(self):                                           # (a)
+        for basis in BASES:
+            off, on = off_and_on(lambda: ros_full(board(), basis, "TE"))
+            self.assertEqual(on, off)
+            for c in CASES:
+                off, on = off_and_on(lambda: LW.weekly(WEEKS, 12, *c, "TE", basis=basis, base_own=20.0))
                 self.assertEqual(on, off)
-                for c in CASES:
-                    off, on = off_and_on(lambda: LW.weekly(WEEKS, 12, *c, pos, basis=basis, base_own=20.0))
-                    self.assertEqual(on, off)
 
     def test_this_week_and_next_never_move(self):                            # (b)
         for pos in POSITIONS:
@@ -284,24 +285,28 @@ class Shipped(unittest.TestCase):
                     off, on = off_and_on(lambda: LW.weekly(WEEKS, 12, *c, pos, basis=basis, base_own=20.0))
                     self.assertEqual((on[12], on[13]), (off[12], off[13]))
 
-    def test_wr_mean_week_after_next(self):                                  # (c)
+    def test_rb_and_wr_mean_week_after_next(self):                           # (c)
         ctx = board()
         base = LW.base_own_value(*ctx.base_own("p1", "mean"))
         self.assertEqual(base, 16.0)                                         # 0.5 x 18 + 0.5 x 14
-        off, on = off_and_on(lambda: ros_full(board(), "mean", "WR"))
-        moved = 0
-        for w, v in off["weekly"].items():
-            if w <= 13 or v is None:
-                self.assertEqual(on["weekly"][w], v)
-            else:
-                self.assertEqual(on["weekly"][w], round(0.70 * v + 0.30 * base, 1))
-                moved += on["weekly"][w] != v
-        self.assertEqual(moved, 3)                                           # weeks 14, 16, 17 (15 a bye)
-        self.assertNotEqual(on["value"], off["value"])
-        off, on = off_and_on(lambda: ros_full(board(), "median", "WR"))      # the shown median weeks: identical
-        self.assertEqual(on, off)
-        off, on = off_and_on(lambda: ros_full(board(), "mean", "WR", pid="p3"))   # no Base number: today's value
-        self.assertEqual(on, off)
+        for pos in ("RB", "WR"):
+            off, on = off_and_on(lambda: ros_full(board(), "mean", pos))
+            moved = 0
+            for w, v in off["weekly"].items():
+                if w <= 13 or v is None:
+                    self.assertEqual(on["weekly"][w], v)
+                else:
+                    self.assertEqual(on["weekly"][w], round(0.70 * v + 0.30 * base, 1))     # once, never two
+                    moved += on["weekly"][w] != v
+            self.assertEqual(moved, 3)                                       # weeks 14, 16, 17 (15 a bye)
+            self.assertNotEqual(on["value"], off["value"])
+            off, on = off_and_on(lambda: LW.weekly(WEEKS, 12, 14.0, 10.0, None, pos, basis="mean", base_own=20.0))
+            self.assertEqual((on[14], on["16"], on[17]), (FLAT,) * 3)        # later_weeks.weekly: blend 12, Base 20
+            self.assertEqual((off[14], off["16"], off[17]), (12.0,) * 3)
+            off, on = off_and_on(lambda: ros_full(board(), "median", pos))   # the shown median weeks: identical
+            self.assertEqual(on, off)
+            off, on = off_and_on(lambda: ros_full(board(), "mean", pos, pid="p3"))   # no Base number: today's value
+            self.assertEqual(on, off)
 
     def test_qb_k_def_never_move(self):                                      # (d)
         for pos in ("QB", "K", "DEF", None):
@@ -319,13 +324,14 @@ class Shipped(unittest.TestCase):
         self.assertEqual(readers, ["model.py"])
         self.assertEqual(Path(M.__file__).read_text().count("base_own=LW.base_own_value("), 1)
 
-    def test_widening_to_rb_is_one_line(self):                               # (e)
-        with mock.patch.object(LW, "R1_FLAT_POS", ("RB", "WR")):
-            off, on = off_and_on(lambda: ros_full(board(), "mean", "RB"))
+    def test_narrowing_to_wr_leaves_rb_as_off(self):                         # (e)
+        with mock.patch.object(LW, "R1_FLAT_POS", ("WR",)):
+            for basis in BASES:
+                off, on = off_and_on(lambda: ros_full(board(), basis, "RB"))
+                self.assertEqual(on, off)
+            off, on = off_and_on(lambda: ros_full(board(), "mean", "WR"))
             flat = round(0.70 * 12.0 + 0.30 * 16.0, 1)
             self.assertEqual(on["weekly"], {**off["weekly"], 14: flat, 16: flat, 17: flat})
-            self.assertEqual(ros_full(board(), "median", "RB"), off_and_on(lambda: ros_full(board(), "median", "RB"))[0])
-            self.assertEqual(ros_full(board(), "mean", "TE"), off_and_on(lambda: ros_full(board(), "mean", "TE"))[0])
 
 
 if __name__ == "__main__":
