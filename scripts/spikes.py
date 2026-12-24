@@ -376,7 +376,9 @@ def mate_list(rows: list[dict]) -> list[dict]:
         rt = MR.rate(r.get("pos"), since) or {}
         pct = None if rt.get("rate") is None else int(round(rt["rate"] * 100))
         mate = nm(k.get("name"))
-        line = MATE_LINE.format(mate=mate, pct=pct) if pct is not None else f"{mate} out"
+        # A Doubtful teammate (expected out, not ruled out) is named so, never "out" (the sign's own word).
+        word = "doubtful" if str(k.get("status") or "").strip().lower() == "doubtful" else "out"
+        line = (MATE_LINE.format(mate=mate, pct=pct) if pct is not None else f"{mate} out").replace(" out", f" {word}", 1)
         out.append({"player_id": r.get("player_id"), "name": r.get("name"), "pos": r.get("pos"),
                     "team": r.get("team"), "this_week": r.get("this_week"),
                     "this_week_played": r.get("this_week_played"), "kickoff_utc": r.get("kickoff_utc"),

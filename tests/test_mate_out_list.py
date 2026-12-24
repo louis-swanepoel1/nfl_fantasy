@@ -238,3 +238,19 @@ class OnTheBoard(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DoubtfulMateWord(unittest.TestCase):
+    """A Doubtful teammate is expected out, not ruled out: the line names him doubtful, never "out"."""
+
+    def test_doubtful_is_not_called_out(self):
+        import spikes
+        base = {"player_id": "1", "name": "Josh Backup", "pos": "RB", "team": "TB", "this_week": 7.4,
+                "codes": ["mate_out"], "key_mate_out": {"name": "Bucky Starter", "share": 0.59, "status": "doubtful", "games_out": 1}}
+        out = {**base, "player_id": "2", "name": "Wide Backup", "pos": "WR",
+               "key_mate_out": {"name": "Wide Receiverman", "share": 0.25, "status": "out", "games_out": 0}}
+        rows = {r["player_id"]: r for r in spikes.mate_list([base, out])}
+        self.assertEqual(rows["1"]["line"], "Starter doubtful · beats our number 51% of the time")
+        self.assertNotIn(" out", rows["1"]["line"])
+        self.assertTrue(rows["2"]["line"].startswith("Receiverman out · beats our number"))
+
