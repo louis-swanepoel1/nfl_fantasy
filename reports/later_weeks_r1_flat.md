@@ -802,4 +802,82 @@ leg ROS sum +1.04% (z 4.46; 2026 −0.01%, z −0.0); WR median leg ROS sum +1.1
 Close-pair pick-right is not stored by season. On the wired mean leg every season gains at all rows and at WR; RB
 gains in 2021-25 and is level in 2026 (−0.27%, a tie within 1 SE).
 
-Verification: see next section (added by the verification task).
+### Verification
+
+**Verdict: PASS, 4 of 4 registered conditions** (primary `switch_on_rbwr_as_approved`; checked on head 9a55894d,
+24 Dec 2026, from 16:20 SAST). It is a pass on round 1's rows: nothing below is fresh evidence.
+
+**Miss size and pick-right, pooled 2021-26** (mean leg, the wired one; re-scored by the dry run, equal to the stored
+figures): rest-of-season sum MAE 9.424 → 9.336, +0.88% (z 6.98), `protocol.verdict` adopt on the 2-SE path; weekly
+MAE 4.9257 → 4.9022, +0.45% (z 8.77, small win). Close pairs picked right +2.50 points (z 6.26, 91,705 pairs); RB
+pairs +2.41 (z 4.29, 20,611); WR pairs +3.02 (z 6.08, 59,530); TE pairs 0.00 (11,564: TE's share is 0, so its picks
+are the control's).
+
+**Every season** (mean leg, all rows, re-scored): rest-of-season sum 2021 +0.95% (z 2.6), 2022 +1.14% (4.2), 2023
++1.32% (5.5), 2024 +0.93% (2.8), 2025 +0.75% (2.3), 2026 +0.17% (0.6): six gains in six seasons. Weekly: +0.52%,
++0.60%, +0.66%, +0.40%, +0.38%, +0.17% (z 3.6, 4.6, 5.5, 3.3, 3.2, 1.4). Diagnostic `rb_cell_by_season` (stored,
+not re-scored, never adoptable): RB rows, mean leg, rest-of-season sum pooled +1.02% (z 4.96, 5,874 rows); 2021
++1.01% (2.0), 2022 +2.03% (3.5; stored 2.025), 2023 +0.76% (1.6), 2024 +1.41% (2.7), 2025 +0.55% (1.3), 2026 −0.27%
+(−1.0); five gains and one small loss inside 1 SE. Median leg (not wired), weekly, RB rows: pooled +0.42% (z 4.29,
+16,380 rows); +0.03% (0.1), +1.14% (4.3), +0.57% (2.0), +0.77% (3.5), +0.05% (0.3), −0.34% (−1.6): five gains, one
+loss. RB close pairs: mean leg +2.41 points (z 4.29), median leg +1.75 (z 2.83, 17,110 pairs); not stored by season.
+
+The four conditions:
+
+1. **Frame: pass, re-run.** `scripts/dev/r1flat/r1_flat_wr.py run dry` printed "gates (a)-(d): passed" and "DRY RUN:
+   nothing recorded, nothing written" (gate (d) is round 1's RB+WR mix against `reports/later_weeks_r1_flat.json`).
+   Dry mode computes the `round1_rbwr_rerun` block but does not print it, so it was read from the run's memory by a
+   scratch wrapper outside the repo (the script was not edited; the wrapper only copies the block at the script's
+   last input check): all 120 leaves, both legs, equal the stored `reports/later_weeks_r1_flat_wr.json` block
+   exactly. TE: the mix's share at TE is 0.0 and gate (b) passed; TE close pairs gain 0.000. `git status` clean after.
+2. **Wiring: pass.** `tests.test_r1_flat`, numpy hidden: 21 tests OK. `scripts/dev/mutate.py` in a scratch copy:
+   `DERIVED_R1_FLAT = False` is caught (first failing test `Shipped.test_narrowing_to_wr_leaves_rb_as_off`);
+   `R1_FLAT_POS = ("WR",)` is caught (`Shipped.test_pinned_on_rb_and_wr_mean_basis`). 2 of 2 caught.
+3. **Boards: pass, with nothing to see.** The 12 boards built offline by `scripts/dev/boards.py` on one snapshot of
+   the shared cache (clock frozen at 13:45 SAST, 24 Dec; Week 16), head 9a55894d against ef7ae138: **0 differing
+   leaves in 18 files (384,415 leaves compared; only `generated_at` ignored); 12 of 12 boards identical.** That is the
+   expected result and shows nothing about the change: a Week 16 board holds weeks 16 and 17 only, so no week after
+   next exists for the share to move. Both sides also ran as the tool's offline build, whose warnings say RB, WR and
+   TE used the earlier model (no earlier full build of the week to start from), so these boards would not have shown
+   a move even with a later week. QB asterisks, the same on both sides: `in_doubt_p.QB` 0.83; 19 QBs on the boards,
+   two starred, Burrow (62% to play, Questionable, 26.3 healthy) and Lawrence (66%, Questionable, 23.1); every
+   unlisted QB reads 95.5% and is unstarred; no QB projection moved. Diagnostic `wr_only_control`: the head with
+   `R1_FLAT_POS` patched to `("WR",)` in a scratch copy, same snapshot and clock, equals ef7ae138's boards: 0
+   differing leaves in 18 files. Scores exactly 0.
+4. **Gate and docs: pass.** `scripts/dev/gate.py --no-numpy`, full: 157 modules, "Ran 3890 tests in 558.450s ... OK
+   (skipped=89)". `scripts/dev/docs_check.py --base origin/main`: "missing lines and tokens: 0" (CLAUDE.md rule
+   tokens 1361, 0 missing). Both on 9a55894d; this section's commit changes only this file and the registry file, and
+   both were run again on it (counts in the hand-off).
+
+**Diagnostic `early_week_replay`: run, and it could not show the change.** `build_board.py --replay 14` (numpy
+hidden, network blocked, clock frozen, scratch copies with their own cache copy) built Week 14 on the head and on the
+`("WR",)` copy: 0 differing leaves of 19,513. It is not evidence either way. The cache holds only the Blend export
+fitted for Week 16, which the loader rightly refuses for a Week 14 build (in sample), so RB, WR and TE fell back to
+own_model on both sides. The value and the Base number are then the same number and a 30% lean changes nothing.
+Missing, exactly: a Blend export fitted for Week 14 or earlier at today's field version (the exports in git history
+for earlier weeks are at older field versions). The replay board also carries only the owner's 2 RBs (4
+later-week leaves). Nearest stored view, frame data and not a board (`moves_2026_last_origin`, origin Week 10 of
+2026, 236 player-origins): 5 of the 15 largest moves of the later-week sum are RBs, the largest −1.09 (12.92 →
+11.82), −1.08 (8.63 → 7.56) and −0.82 (10.73 → 9.91) points.
+
+**Owner's board, once** (`python3 scripts/build_board.py`, numpy hidden, live data, output to the scratch folder;
+17:28 SAST): built, Week 16, 14 players, exit 0. `in_doubt_p.QB` 0.83; Williams 95.5%, unstarred. Its two warnings
+are not from this change: the weather fill stopped on HTTP 429, and "WR numbers use the earlier model this build:
+its player data looks unusual" (the WR input guard: 2 of 1,737 inputs out of range, `t_ftn_plays_s_n` among them).
+The chief of staff should look at that guard before the next live build. `data/trade_values_history.json` and
+`reports/challenger_log.json` were restored; `git status` clean.
+
+**What this does not show.**
+- The setting comes from round 1's rows (its registered primary `flat_030_rbwr`, mean leg). There are no fresh rows;
+  the only fresh evidence will be weeks graded after the switch-on, from Week 1 of 2027.
+- No board or replay shows an RB number moving: Week 16 has no week after next, and the one replay the cache serves
+  runs without the Blend. The wiring is shown by the unit tests only.
+- Pick-right is not stored by season, on either leg; the per-season view is miss size only.
+- Not re-scored: the RB and WR cells by season (stored `position_cells_leg_loss`), and the pooled figure without any
+  one season. Re-scored: the all-rows block on both legs.
+- The median basis (the shown weeks) is not wired and is unchanged.
+
+Registry: results recorded for all four variants in `reports/registry/qb_later_on_r2_20261224.jsonl`. Unregistered
+and unadoptable, said for completeness: the scratch wrapper that read the dry run's block, and a first attempt at
+the boards with the clock at the snapshot's time (16:20 SAST), which stopped before any board because the cached
+schedule had expired by then; no number came from it.
