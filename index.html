@@ -2612,6 +2612,20 @@ function spikesCard(w) {
   return `<section class="card" id="spikes"><div class="ch"><h2>Players to gamble on</h2><span class="meta">role just changed</span></div><div class="list">${S.slice(0, 6).map(spikeRow).join("")}</div>${S.length > 6 ? `<details class="plain"><summary>${S.length - 6} more with a teammate out or in doubt, or a new QB</summary><div class="list">${S.slice(6).map(spikeRow).join("")}</div></details>` : ""}</section>`;
 }
 
+// Teammate out (waivers.mate_out, spikes.mate_list; owner, 24 Dec 2026): free agents whose key teammate is out, folded,
+// WR/TE first. The Good stashes row layout; the number is ours this week, once, none after his kickoff. "likely to beat
+// our number" only when every group shown may say it (waivers.mate_out_likely, scripts/mate_out_rates.py LIKELY).
+function mateOutCard(w) {
+  const R = (w.mate_out || []).filter(Boolean);
+  if (!R.length) return "";
+  noteOnce("Teammate out", "Free agents whose teammate with a key role (20%+ of the targets, 40%+ of the carries) is out; the percentage is how often players like him scored above our number in 2021–26, a check on our number and not a call to play him.");
+  const lk = w.mate_out_likely || {}, grp = p => p === "RB" ? "RB" : "REC";
+  const likely = R.every(r => lk[grp(r.pos)] === true);
+  const num = r => isNum(r.this_week) && !(r.this_week_played === true || koGone(r.kickoff_utc) || addGone(r.player_id)) ? `<b>${n1(r.this_week)}</b>` : "";
+  return fold(`Teammate out (${R.length})`, likely ? "likely to beat our number" : "vs our number", `<div class="list">${R.map(r => `<div class="row static noslot" data-mateout="${esc(r.player_id)}"><span class="who"><span class="nm one"><span class="n">${esc(r.name)}</span>${posTag(r.pos)}</span>
+      <span class="meta">${esc(r.team || "")} · ${esc(r.line || "")}</span></span><span class="pts">${num(r)}</span></div>`).join("")}</div>`, false, ' id="mateout"');
+}
+
 // This week decided (stakes.prune_plan): moves that only help this week are left out.
 function decidedLine(P, w, b) {
   if (!P.decided && !(P.not_needed || []).length) return "";
@@ -2760,7 +2774,7 @@ function renderWaivers(w, b) {
   // My starters in doubt, one line at the end of Waivers (waivers.questionable_line; owner, 11 Dec 2026):
   // a starter in doubt is no waiver need, so this line, not a row, speaks to him.
   const ql = w.questionable_line ? `<p class="meta" id="questionable">${esc(w.questionable_line)}${w.questionable_add && w.questionable_add.ret_note ? ` ${esc(w.questionable_add.name || "That add")}'s recent points lean on return yards.` : ""}</p>` : "";
-  el.innerHTML = addsCard(w) + stashNextCard(w) + moves + spikesCard(w) + goodStashCard(w) + stashCard(w) + second + demoted + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + drops + league + sched + ql;
+  el.innerHTML = addsCard(w) + stashNextCard(w) + moves + spikesCard(w) + mateOutCard(w) + goodStashCard(w) + stashCard(w) + second + demoted + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + drops + league + sched + ql;
 }
 
 // ---- Wrap --------------------------------------------------------------
@@ -3267,7 +3281,7 @@ function renderAbout(b) {
   // A sentence a view already noted on its own (the off-season keeper basis) isn't repeated in the joined line.
   if ((T.notes || []).length) note("Trades", (T.notes || []).map(esc).filter(h => !notedOnce(h)).join(" "));
   if (T.engine) note("Trades", `Suggested trades are fair: both sides' gains (rest of season plus keeper value, in points over replacement) within the "even" band, so a close one may lean to you. Each would plausibly be accepted: the other team loses no more than ${esc(T.engine.tol_min)} points or ${Math.round((T.engine.tol_pct || 0) * 100)}% of what it gives, by its own needs and playoff odds.`);
-  const order = ["Lineup", "Start/Sit", "Matchup odds", "QB vs defense", "Defense", "Kickers", "Waivers", "Go for it", "Players to gamble on", "Good stashes", "Keeper stashes", "Future weeks", "Wrap", "League odds", "Keepers", "Trades"];
+  const order = ["Lineup", "Start/Sit", "Matchup odds", "QB vs defense", "Defense", "Kickers", "Waivers", "Go for it", "Players to gamble on", "Teammate out", "Good stashes", "Keeper stashes", "Future weeks", "Wrap", "League odds", "Keepers", "Trades"];
   const topics = Object.keys(NOTES).sort((a, c) => (order.indexOf(a) + 99) % 99 - (order.indexOf(c) + 99) % 99);
   const notes = topics.map(t => `<details class="card fold about"><summary><h2>${esc(t)}</h2><span class="fsum"></span></summary><div class="fbody">${[...new Set(NOTES[t])].map(h => `<p>${h}</p>`).join("")}</div></details>`).join("");
   const src = Object.entries(b.sources || {}).map(([k, v]) => `<li>${esc(k)}: fetched ${when(v.fetched_at)}${v.source_updated_at ? `, published ${when(v.source_updated_at)}` : ""}</li>`).join("");
