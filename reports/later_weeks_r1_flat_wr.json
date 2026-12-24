@@ -2858,5 +2858,55 @@
     "actual_sum": 3.3
    }
   ]
+ },
+ "before_after_week16": {
+  "label": "What a switch-on of later_weeks.DERIVED_R1_FLAT changes on the saved Week 16 boards: nothing (no week after next is left). Checked on saved published boards and in-process; no board was built",
+  "verified": true,
+  "season": 2026,
+  "board_week": 16,
+  "last_week": 17,
+  "files_checked": 13,
+  "files": "the owner's board and the 12 team boards (session scratchpad rangek/board_on.json, rangek/boards_on/1..12.json)",
+  "ros_weekly_entries": 177,
+  "rb_wr_te_entries_checked": 127,
+  "by_position": {
+   "RB": 44,
+   "WR": 66,
+   "TE": 17
+  },
+  "week_keys_seen": [
+   16,
+   17
+  ],
+  "entries_with_a_week_after_next": 0,
+  "weeks_eligible": {
+   "start_16": [],
+   "start_15": [
+    17
+   ],
+   "start_14": [
+    16,
+    17
+   ]
+  },
+  "compute": {
+   "what": "later_weeks.weekly at start 16 on the owner's RB/WR/TE ros.weekly, both bases, made-up Base 25.0 and neutral 7.0; off vs on (RB, WR) vs on (WR,)",
+   "players": 11,
+   "cases": 22,
+   "identical": 22,
+   "skill_ros_live_stand_in_start_16": {
+    "cases": 6,
+    "identical": 6
+   }
+  },
+  "moves_found": 0,
+  "owner_roster_11": {
+   "top_drop_candidate_changes": false,
+   "top_waiver_add_changes": false,
+   "trade_value_order_changes": false,
+   "basis": "no rest-of-season number moves; not re-ranked (published boards carry no own_model later numbers; a re-rank needs a build)"
+  },
+  "first_builds_touched": "next season, Weeks 1 to 15",
+  "not_run": "no board build, live or replay; an earlier-week before/after needs a --replay build with the switch patched"
  }
 }

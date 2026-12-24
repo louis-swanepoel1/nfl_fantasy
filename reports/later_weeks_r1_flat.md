@@ -13,6 +13,10 @@ The rule: a week after next = 0.70 × today's Blend later value + 0.30 × own_mo
 
 **The registered primary does not pass: it needs both legs, and the median leg fails one check.**
 
+Round 2 changes none of this. What it added, and what a switch-on would change on today's boards (nothing, for the
+rest of 2026), is in the last two sections: "What switching on changes today (Week 16 boards)" and "Round 2: what
+changed and why".
+
 | Leg | Miss size (MAE) | Pick-right, close pairs | `protocol.verdict` | Registered checks | Leg |
 |---|---|---|---|---|---|
 | Median (weekly MAE) | 4.780 → 4.763, **+0.32% (z 6.0)** | **+2.29 points (z 5.6)** | adopts, **small-win path**; expected realised +0.05% | (1) (2) (4) hold; **(3) fails at RB: 2026 z −1.6** | **fails** |
@@ -544,3 +548,105 @@ settings); under RB+WR five of the 15 are RBs (largest −1.09), under WR-only n
 
 Re-run: `python scripts/dev/r1flat/r1_flat_wr.py run` (about 5 seconds; `run dry` prints without recording). A
 re-run rewrites the JSON and leaves recorded registry results as they are.
+
+## What switching on changes today (Week 16 boards)
+
+24 Dec 2026. **Switching `DERIVED_R1_FLAT` on today changes nothing for the rest of 2026, in either setting (RB+WR or
+WR only): no rest-of-season value moves, so no drop candidate, waiver add or trade value moves, for the owner's team
+or any other.** The share only reaches weeks after next week. The saved boards are Week 16 and the fantasy season
+ends with Week 17, so the weeks left are this week and next week, and neither ever moves. The first builds a
+switch-on would touch are next season's, from Week 1 through Week 15.
+
+No board was built for this. The answer rests on three checks of the code and of the saved boards. The switch stays
+OFF; it was patched only in-process (`unittest.mock`) in a scratch script.
+
+**(a) Code.** `later_weeks.weekly` keeps every week `wi <= week + 1` as it is and gives the later value (and so the
+flat share) only to weeks `wi >= week + 2`. `Ctx.skill_ros_live` (`scripts/model.py`) calls it with `start` = the
+board's week, on weeks `start .. 17` (`model.LAST_REG_WEEK = 17`).
+
+| Board week | Weeks that can take the share |
+|---|---|
+| 16 | none |
+| 15 | 17 |
+| 14 | 16, 17 |
+
+`cheap_share`, `base_own` and the `R1_FLAT_*` names are read only in `scripts/later_weeks.py` and at the two
+`scripts/model.py` sites (`skill_ros_live`, and the build keeping own_model's own numbers). Keepers, next-season
+values, league odds and Future lineups do not read the share themselves; they could only move through a
+rest-of-season week that moved, and none does.
+
+**(b) Saved boards.** 13 files, all season 2026, Week 16: the owner's board and the 12 team boards
+(`rangek/board_on.json`, `rangek/boards_on/1..12.json` in the session scratchpad; published boards, built with an
+unrelated range switch on). `ros.weekly` appears only on `players[]`: 177 entries, of which 127 are RB/WR/TE (44 RB,
+66 WR, 17 TE). Every one holds exactly the keys 16 and 17. None has a week above 17 or a week two or more past the
+board's week (0 of 127). No week-keyed table anywhere in the 13 files goes past 17. Waiver rows, drop candidates and
+trades carry no per-week rest-of-season table in the published boards, and `future` is empty on the owner's board.
+
+**(c) Compute.** The owner's 11 RB/WR/TE (8 WR, 2 RB, 1 TE), their real `ros.weekly` from the saved board,
+`later_weeks.weekly` at start 16 with a made-up Base number (25.0) and a made-up neutral game (7.0), on both bases,
+under off, on with `("RB", "WR")` and on with `("WR",)`: 22 cases, 22 identical in all three and equal to the input.
+Through `Ctx.skill_ros_live` on the test's stand-in board (`tests/test_r1_flat.py`'s pattern) at start 16: RB, WR and
+TE on both bases, weeks and sum identical in all three settings (6 of 6). The same harness does move when a later
+week exists, so the check is not blind: at start 15 on the mean basis Week 17 goes 12.0 → 13.2 at RB and WR under
+RB+WR and at WR only under WR-only; at start 14 Weeks 16 and 17 move the same way.
+
+**So the three requested comparisons are all "no change":** the owner's top drop candidate, top waiver add and
+trade value order are the same under off, RB+WR and WR-only, because every number they are built from is the same.
+This was established by the checks above, not by re-ranking: the published boards do not carry own_model's own
+later numbers (no such field in the 13 files), so a re-ranked list could only come from a build.
+
+**For scale, NOT today's board** (research frame, when later weeks exist):
+
+- Round 1's "Size of the move (starters, at 0.30)", mean basis: a starter's later week moves about 0.4 points on
+  average (RB 0.36, WR 0.40; 95th percentile about 1.05; largest 2.87 at RB, 3.27 at WR). A four-week sum moves
+  1.36 at RB and 1.66 at WR on average (largest 7.47 and 9.51).
+- `moves_2026_last_origin` in `reports/later_weeks_r1_flat_wr.json`: origin Week 10 of 2026, 236 player-origins,
+  one graded week each, ids only. Largest moves are about 1.3 points either way (+1.33, −1.30, −1.11, −1.10, all
+  WRs, the same under both settings). Under RB+WR five of the 15 largest are RBs (largest −1.09); under WR-only no
+  RB moves.
+
+**Not run.** No board build, live or replay. A real earlier-week before/after (how the drop, waiver and trade order
+would have changed in, say, Week 10) needs a `--replay` build with the switch patched, once per setting. This job
+did not run one.
+
+## Round 2: what changed and why
+
+The chief of staff's six points, in order.
+
+1. **Round 1's verdict stands, unchanged.** The registered primary `flat_030_rbwr` does not pass: the median leg
+   fails check (3) at RB (2026 z −1.6); the mean leg passes. Round 1's registry and JSON were not touched.
+2. **WR only, mean basis: registered before scoring, and post-hoc.** `flat_030_wr_mean` was registered as the
+   primary of its own file (`reports/registry/later_weeks_r1_flat_wr.jsonl`, commit `0be71c93`) before any WR-only
+   score, labelled exploratory and chosen after seeing round 1's table on the same rows. It is not a fresh sample
+   and its z values overstate the evidence. Scored on both legs:
+   - **Miss size (mean leg, decides):** ROS-sum MAE 9.424 → 9.367, +0.58% (z 5.2), 6 of 6 seasons, 2026 +0.26%
+     (z 0.9). WR rows alone 9.717 → 9.599, +1.21% (z 5.3).
+   - **Pick-right on close pairs:** +1.96 points (z 6.1); WR pairs +3.02 (z 6.1).
+   - **Median leg (decides nothing):** weekly MAE 4.780 → 4.770, +0.21% (z 4.6); pick-right +1.88 points (z 5.7).
+   - **Registered checks, mean leg:** `protocol.verdict` 2-SE path (targeted rows = top-24 WR starters, z 2.3);
+     (1) pick-right z 6.1; (2) weekly MAE on the mean basis +0.31% (z 7.0); (3) WR rows pooled / 2026 / starters
+     z 5.3 / 0.9 / 2.3; (4) RB and TE rows identical to the control. All hold: **it passes the rule registered for
+     it.** Expected realised gain +0.40%.
+   - Against round 1's RB+WR mix it is worse pooled (mean ROS sum −0.31%, z −4.8) and inside noise in 2026
+     (+0.09%, z 1.0).
+3. **The WR-only setting is wired, OFF.** `later_weeks.R1_FLAT_POS = ("RB", "WR")` by default (nothing changes);
+   `("WR",)` selects WR only, and only while `DERIVED_R1_FLAT` is on, which it is not. `tests/test_r1_flat.py` has 17
+   tests (pinned off and default set; off identical whatever the set; on changes only the chosen positions' weeks
+   after next on the mean basis; this week and next week never move). 8 of 8 mutations caught; a 32,000-call fuzz
+   of the off path matched exactly. Detail: Wiring, "Round 2: the WR-only setting".
+4. **Before/after on today's boards:** nothing moves in either setting; see the section above (13 Week 16 boards,
+   127 RB/WR/TE entries, 0 with a week after next; 22 of 22 computed cases identical).
+5. **Commit trailers.** From round 2 on, every commit ends with exactly these two lines; earlier commits were not
+   rewritten.
+
+   ```
+   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+   Claude-Session: https://claude.ai/code/session_01JLYG4YP2hKJTYWyZYUPUpY
+   ```
+6. **Full offline gate** (`python scripts/dev/gate.py --no-numpy`, run last, on the round's final code): 154 modules, 3,845 tests, OK
+   (89 skipped; network blocked, numpy hidden). Round 1's figure was 154 modules, 3,839 tests; the 6 more are
+   `tests/test_r1_flat.py`'s new `ThePositions` class.
+
+**Where this leaves the choice.** Round 1's primary does not pass. The WR-only mean-basis variant passes its own
+rule but was chosen after seeing round 1, so the only fresh evidence would be weeks graded after a switch-on, and
+there are none left in 2026. Nothing is switched on; a switch changes only on the owner's word.
