@@ -157,7 +157,7 @@ class Rows(unittest.TestCase):
         self.assertLessEqual(len(r["history"]), model.SAY_MAX)
         self.assertIn("didn't move on average", r["history"])
         self.assertNotIn("more points", r["history"])
-        self.assertEqual(r["note"], "New play caller (Shane New, 1 game): roles can shift. Our number still counts the earlier games.")
+        self.assertEqual(r["note"], "New play caller (Shane New, 1 game): roles can shift.")
         # Free agents: on the share table, on no roster and still on the team (Tee End moved on, Em Slot is rostered).
         self.assertEqual({x["player_id"] for x in r["free_agents"]}, {"sJ", "sH"})
 
@@ -370,7 +370,8 @@ class Boards(unittest.TestCase):
         self.assertEqual(orows["BBB"]["mine"], [])
         oby = {p["id"]: p for p in other["players"]}
         self.assertIn("caller_note", oby["21"])
-        self.assertIn("Our number still counts the earlier games", oby["23"]["caller_note"])
+        self.assertTrue(oby["23"]["caller_note"].endswith("roles can shift."), oby["23"]["caller_note"])
+        self.assertNotIn("Our number still counts the earlier games", oby["23"]["caller_note"])
 
     def test_a_broken_list_warns_and_the_board_stands(self):
         import fixtures

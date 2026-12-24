@@ -313,6 +313,45 @@ async function multiFlow(scheme, M) {
   if ((await stored()) !== null) fail.push(`${tag}: picking the owner's team leaves a stored choice (${await stored()})`);
   await ctx.close();
 }
+// Good stashes (owner, 24 Dec 2026: "Good stashes spacing is wrong"): each row in the Waivers row layout, padded
+// inside the card (16px each side, the other lists' padding), the big number on the name's line and stated once,
+// 44px+ rows with a divider between them; the line reads "<Lead>'s backup, if he sits" and never names the stash
+// himself as the lead ("Robinson's backup" under Brian Robinson Jr. behind Bijan Robinson). Run on the open page.
+const GS_SUFFIX = new Set(["jr", "sr", "ii", "iii", "iv", "v"]);
+const gsLast = n => { const w = String(n || "").split(/\s+/).filter(x => x && !GS_SUFFIX.has(x.replace(/\./g, "").toLowerCase())); return w.length ? w[w.length - 1] : ""; };
+async function goodStashCheck(page, tag, B) {
+  const GS = (((B || {}).waivers || {}).good_stashes || []).filter(Boolean).slice(0, 5);
+  const rows = await page.evaluate(() => {
+    const card = [...document.querySelectorAll("#waivers details.fold")].find(d => /^Good stashes/.test((d.querySelector("summary") || {}).textContent || ""));
+    if (!card) return null;
+    const was = card.open; card.open = true; const cb = card.getBoundingClientRect();
+    const out = [...card.querySelectorAll(".fbody .row")].map(r => {
+      const b = r.getBoundingClientRect(), n = r.querySelector(".n"), num = r.querySelector(".pts b");
+      const nb = n ? n.getBoundingClientRect() : null, mb = num ? num.getBoundingClientRect() : null;
+      return { name: n ? n.textContent.trim() : "", num: num ? num.textContent.trim() : "", text: r.textContent.replace(/\s+/g, " ").trim(), h: b.height,
+        padL: nb ? nb.left - cb.left : 0, padR: mb ? cb.right - mb.right : 0, same: !!(nb && mb && mb.top < nb.bottom && mb.bottom > nb.top),
+        border: parseFloat(getComputedStyle(r).borderTopWidth) || 0 };
+    });
+    card.open = was;   // measured, then left as the page had it (the later checks see the page as a user does)
+    return out;
+  });
+  if (!GS.length) { if (rows && rows.length) fail.push(`${tag}: Good stashes rows with no good_stashes on the board`); return; }
+  if (!rows) { fail.push(`${tag}: no Good stashes card for ${GS.length} row(s)`); return; }
+  if (rows.length !== GS.length) fail.push(`${tag}: Good stashes shows ${rows.length} rows for ${GS.length}`);
+  rows.forEach((r, i) => {
+    const say = `${tag}: Good stashes row ${r.name || i}`;
+    if (!r.num) { fail.push(`${say} has no number`); return; }
+    const times = r.text.split(r.num).length - 1;
+    if (times !== 1) fail.push(`${say} states its number ${r.num} ${times} times ("${r.text.slice(0, 90)}")`);
+    if (!r.same) fail.push(`${say}: the number sits off the name's line`);
+    if (r.h < 44) fail.push(`${say} is ${Math.round(r.h)}px tall`);
+    if (r.padL < 8 || r.padR < 8) fail.push(`${say} sits against the card edge (left ${Math.round(r.padL)}px, right ${Math.round(r.padR)}px)`);
+    if (i > 0 && !(r.border > 0)) fail.push(`${say} has no divider above it`);
+    const m = r.text.match(/(?:^|· )([^·]+?)'s backup, if he sits/);
+    if (!m) fail.push(`${say} doesn't read "<Lead>'s backup, if he sits" ("${r.text.slice(0, 90)}")`);
+    else if (m[1].trim() === gsLast(r.name)) fail.push(`${say} names himself as the lead ("${m[1].trim()}'s backup")`);
+  });
+}
 // Your lineup starts on the first screen for every team's board and on a small phone, not only for the
 // owner's at iPhone width (review, 2 Dec 2026: five teams' boards had it 507px down, under three
 // suggestions). Each board is served as data/board.json, so an old one carries its age warning too.
@@ -332,6 +371,14 @@ async function firstScreen(F) {
       else if (top > h * 0.75) fail.push(`${tag}: #compare starts ${Math.round(top)}px down, below the first screen (${h}px)`);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (overflow > 1) fail.push(`${tag}: page scrolls sideways by ${overflow}px`);
+      {   // Good stashes at each size (owner, 24 Dec 2026)
+        const B = JSON.parse(body);
+        if (((B.waivers || {}).good_stashes || []).length) {
+          await page.evaluate(() => { location.hash = "#/waivers"; });
+          await page.waitForTimeout(150);
+          await goodStashCheck(page, tag, B);
+        }
+      }
       // Lineup rows (owner, 4 Dec 2026): the opponent on the name's line, long names truncated; no chevron.
       const wrapped = await page.$$eval("#compare details.row > summary .nm", els => els.map(nm => {
         const n = nm.querySelector(".n"), o = nm.querySelector(".opp");
@@ -401,6 +448,8 @@ async function startSitFlow(page, scheme, hasTrades) {
   }
   await page.click('nav [data-view="startsit"]');
   await page.waitForFunction(() => !document.getElementById("startsit").hidden);
+  const ssOpenText = (await page.textContent("#startsit")).replace(/\s+/g, " ");
+  for (const n of ["lit green", "Spread and total are our estimate", "chance to play times"]) if (ssOpenText.includes(n)) fail.push(`${tag}: the view explains itself ("${n}")`);
   if (!(await page.evaluate(() => location.hash)).endsWith("startsit")) fail.push(`${tag}: the hash isn't #/startsit`);
   if (await page.getAttribute("#morebtn", "aria-current")) fail.push(`${tag}: Start/Sit lights More`);
   const usable = S && Array.isArray(S.rows) && S.rows.length && S.week === board.week;
@@ -499,6 +548,9 @@ async function startSitFlow(page, scheme, hasTrades) {
       if (!gc || /^none/.test(gc)) fail.push(`${tag}/${lbl}: the green half has no outline or fill`);
     } else if (ha.tag === "Start" || hb.tag === "Start" || ha.tag === "Sit" || hb.tag === "Sit") fail.push(`${tag}/${lbl}: a Start/Sit label with no pick (${ha.tag}, ${hb.tag})`);
     const vt = await page.textContent("#startsit .ss-verdict");
+    // No method note under the halves (owner, 24 Dec 2026: "Remove the explanation below. The "week 16" things. KISS").
+    const sv = (await page.textContent("#startsit")).replace(/\s+/g, " ");
+    for (const n of ["lit green", "Spread and total are our estimate", "chance to play times"]) if (sv.includes(n)) fail.push(`${tag}/${lbl}: the view explains itself again ("${n}")`);
     for (const n of pr.notes || []) if (!vt.includes(n)) fail.push(`${tag}/${lbl}: the verdict lacks "${n}" (${vt.trim()})`);
     for (const n of pr.notNotes || []) if (vt.includes(n)) fail.push(`${tag}/${lbl}: the verdict says "${n}"`);
     if (!pr.notes && !pr.notNotes && vt.trim()) fail.push(`${tag}/${lbl}: a note under a plain pick: "${vt.trim()}"`);
@@ -814,6 +866,16 @@ try {
         for (const li of await page.$$eval("#fa-check li", e => e.map(x => x.textContent.replace(/\s+/g, " ").trim())))
           if (li.length > 140 || /\d+(?:\.\d)? ?(?:pts|points)/i.test(li)) fail.push(`${scheme}/about: free-agent check row too long or carries a number: "${li}"`);
       }
+      // Method sentences live behind How this works (round 3, 24 Dec 2026: KISS): the pick hunt's notes (FAAB worth, pick
+      // swap, the off-season keeper basis), the keepers' surplus_basis and the play-caller research line are in no view
+      // and exactly once in How this works on every board that carries them; the play-caller note is one sentence.
+      const MOVED = [...new Set([...(((board.trades || {}).pick_hunt || {}).notes || []), (board.keepers || {}).surplus_basis,
+        ...(board.caller_changes || []).map(c => c && c.history)].filter(x => typeof x === "string" && x.trim().length > 20).map(x => x.replace(/\s+/g, " ").trim()))];
+      for (const m of MOVED) {
+        const n = txt.split(m).length - 1;
+        if (view === "about" ? n !== 1 : n) fail.push(`${scheme}/${view}: a method sentence is here ${n} times, ${view === "about" ? "not once" : "not only in How this works"} ("${m.slice(0, 50)}")`);
+      }
+      if (/Our number still counts the earlier games/.test(txt)) fail.push(`${scheme}/${view}: the play-caller note keeps its second sentence`);
       if (view !== "about" && SLEEPER.test(txt)) fail.push(`${scheme}/${view}: shows Sleeper's numbers ("${txt.match(SLEEPER)[0]}")`);
       if (WEIGHTS.test(txt)) fail.push(`${scheme}/${view}: shows our weighting ("${txt.match(WEIGHTS)[0]}")`);
       if (await page.$(`#${view} tr.whyrow, #${view} table.mini th + th + th`) && /<th>Factor<\/th>/.test(await page.$eval(`#${view}`, e => e.innerHTML)))
@@ -883,6 +945,7 @@ try {
         if (!board.waivers) { if (!txt.includes("No waiver data")) fail.push(`${scheme}/waivers: no empty message`); }
         else {
           if (!visible[0] || !visible[0].startsWith("Best adds")) fail.push(`${scheme}/waivers: leads with "${visible[0]}", not "Best adds"`);
+          await goodStashCheck(page, `${scheme}/waivers`, board);
           if (!visible.some(x => x.startsWith("Your moves"))) fail.push(`${scheme}/waivers: no "Your moves"`);
           if (!visible.some(x => x.startsWith("Players to gamble on"))) fail.push(`${scheme}/waivers: no "Players to gamble on"`);
           // Go for it (waivers.go_for_it, scripts/go_for_it.py): the band shows exactly when the board has rows, inside Best adds
@@ -1369,18 +1432,53 @@ try {
         if (!ct.includes(`${e.auto_subs_used} of ${e.auto_subs_allowed} used`)) fail.push(`${scheme}/week: the Auto-subs card lacks "${e.auto_subs_used} of ${e.auto_subs_allowed} used"`);
         if (/Late swap/.test(visible.join("|"))) fail.push(`${scheme}/week: auto-subs still titled "Late swap"`);      }
       if (view === "week") {
-        // QB changes (owner, 1 Dec 2026: "showing a change from and to the same player? Fix it"): a line is
-        // a change ("old → new", two different men) or a check ("Sleeper lists X first; we expect Y").
-        const qbLines = await page.$$eval("#qb-changes .item", els => els.map(e => {
-          const c = e.cloneNode(true);
-          c.querySelectorAll(".meta").forEach(m => m.remove());
-          return c.textContent.replace(/\s+/g, " ").trim();
-        }));
+        // QB changes (owner, 1 Dec 2026: "showing a change from and to the same player? Fix it"; 24 Dec 2026: "remove
+        // all the explanations. Just list what the projected affect is ... based on players owned"): a row's first line
+        // is a change ("TEAM: New for Old", two different men) or a check ("TEAM: expect New"); then, on a change, one
+        // "Better for / Worse for" line per owned player in mine[] and one for my DEF facing the team, coloured like his
+        // own "QB change" chip when he has one; a check has none. No reasons. Round 3 (24 Dec 2026): every effect line
+        // has its sign; a player with no sign (no chip, no row word, or an owned QB without his own chip) is in no line,
+        // so a change row may be its head alone.
+        const qbRows = await page.$$eval("#qb-changes .item", els => els.map(e => ({
+          head: (e.querySelector(".qc-head") || e).textContent.replace(/\s+/g, " ").trim(),
+          eff: [...e.querySelectorAll(".qc-eff")].map(x => { const c = x.querySelector(".chip");
+            return { t: x.textContent.replace(/\s+/g, " ").trim(), tone: c ? ["good", "bad", "warn"].find(k => c.classList.contains(k)) || "" : "" }; }) })));
+        const qbCard = await page.evaluate(() => (document.querySelector("#qb-changes") || {}).textContent || "");   // no auto-wait: most boards have no card (textContent waited 30s per scheme)
+        for (const w of [/\bOut\b/, /starts in last/, /depth chart/, /Sleeper lists/, /Your players/, /Your defence/, /\bfaces\b/, /→/, /we expect/])
+          if (w.test(qbCard)) fail.push(`${scheme}/week: the QB-changes card explains itself (${w.source})`);
         const man = n => n.toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "");
-        for (const t of qbLines) {
-          const m = t.match(/^[^:]+:\s*(.+?)\s*→\s*(.+)$/);
-          if (m && man(m[1]) === man(m[2])) fail.push(`${scheme}/week: QB changes has the same man on both sides of the arrow: "${t}"`);
-          if (!m && !/: Sleeper lists .+ first.*; we expect /.test(t)) fail.push(`${scheme}/week: a QB-changes line is neither a change nor a check: "${t}"`);
+        const lastS = n => String(n || "?").split(" ").filter(x => !/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(x)).pop() || "?";
+        const shownQc = (board.qb_changes || []).filter(c => c && !c.played && !(c.kickoff_utc && Date.parse(c.kickoff_utc) <= Date.now()));
+        for (const r of qbRows) {
+          const m = r.head.match(/^([^:]+):\s*(.+?)\s+for\s+(.+)$/), k = r.head.match(/^([^:]+):\s*expect\s+(.+)$/);
+          if (m && man(m[2]) === man(m[3])) fail.push(`${scheme}/week: QB changes has the same man on both sides: "${r.head}"`);
+          if (!m && !k) { fail.push(`${scheme}/week: a QB-changes line is neither "TEAM: New for Old" nor "TEAM: expect New": "${r.head}"`); continue; }
+          const c = shownQc.find(x => x.team === (m || k)[1].trim());
+          if (!c) continue;
+          const chipOf = id => { const p = (board.players || []).find(x => id != null && String(x.id) === String(id));
+            return ((p && p.adjustments) || []).find(x => x && x.label === "QB change" && typeof x.pct === "number" && ["good", "bad", "meh"].includes(x.tone)); };
+          const signOf = (id, def, pos) => { const a = chipOf(id);
+            if (a) return a.pct > 0 ? "Better" : a.pct < 0 ? "Worse" : "";
+            if (pos === "QB") return "";
+            const up = c.effect === "better" ? !def : c.effect === "worse" ? def : null;
+            return up === null ? "" : up ? "Better" : "Worse"; };
+          const mineN = (c.mine || []).filter(o => o && o.name), dt = (c.my_def || {}).team || (c.my_def || {}).name;
+          const want = k ? 0 : mineN.filter(o => signOf(o.player_id, false, o.pos)).length + (dt && signOf((c.my_def || {}).player_id, true, "DEF") ? 1 : 0);
+          if (r.eff.length !== want) fail.push(`${scheme}/week: ${c.team}'s QB row has ${r.eff.length} better/worse lines, not ${want}`);
+          for (const e of r.eff) if (!/^(Better for |Worse for )\S/.test(e.t) || e.t.length > 140) fail.push(`${scheme}/week: a QB effect line reads "${e.t}"`);
+          if (k) continue;
+          for (const o of mineN) {
+            const n = lastS(o.name), hits = r.eff.filter(e => e.t.includes(n)), sg = signOf(o.player_id, false, o.pos);
+            if (hits.length !== (sg ? 1 : 0)) { fail.push(`${scheme}/week: ${o.name} is in ${hits.length} of ${c.team}'s QB effect lines, not ${sg ? 1 : 0}`); continue; }
+            if (!sg) continue;
+            if (!hits[0].t.startsWith(`${sg} for`)) fail.push(`${scheme}/week: ${o.name}'s QB effect line "${hits[0].t}" isn't "${sg} for"`);
+            const a = chipOf(o.player_id);
+            const tone = a ? { good: "good", bad: "bad", meh: "warn" }[a.tone] : null;
+            if (tone && hits[0].tone !== tone) fail.push(`${scheme}/week: ${o.name}'s QB effect line is "${hits[0].tone}", his QB change chip "${tone}"`);
+            if (a && !hits[0].t.startsWith(a.pct > 0 ? "Better for" : "Worse for")) fail.push(`${scheme}/week: ${o.name}'s QB effect line "${hits[0].t}" disagrees with his chip (${a.pct}%)`);
+          }
+          const dw = dt && signOf((c.my_def || {}).player_id, true, "DEF") ? 1 : 0;
+          if (dt && r.eff.filter(e => e.t.includes(`your DEF (${dt})`)).length !== dw) fail.push(`${scheme}/week: ${c.team}'s QB row has not ${dw} "your DEF (${dt})" line`);
         }
         // Auto-subs / Late swap (same day: "Concise with maybe some data to back it up, not a article"):
         // each item's words are at most two sentences and 140 characters, and never explain Sleeper.
@@ -1399,6 +1497,45 @@ try {
       // Next week's lineup has its own tab in Future lineups (owner, 4 Dec 2026: "It has a tab so remove from bottom
       // of lineup"): This week carries no "Week N lineup" teaser.
       if (view === "week" && (visible.some(x => /^Week \d+ lineup$/.test(x)) || await page.$("#week #next-week"))) fail.push(`${scheme}/week: still has the "Week N lineup" teaser`);
+      // Owner, 24 Dec 2026 ("Remove future weeks from bottom of this week tab"): This week has no Future weeks block, on a
+      // game week and a week with no game alike; Future weeks stays in More (checked above).
+      if (view === "week") {
+        const fwHeads = await page.$$eval("#week h2", els => els.map(e => e.textContent.replace(/\s+/g, " ").trim()));
+        if (fwHeads.some(x => /^Future weeks\b/i.test(x)) || await page.$('#week a[href="#/future-weeks"], #week a[href="#/coming"], #week [data-goto="coming"]'))
+          fail.push(`${scheme}/week: This week still has a Future weeks block (owner, 24 Dec 2026)`);
+      }
+      // Same day ("Screenshot shows the auto sub time so repetitively. State it once only"): each Auto-subs / Late swap
+      // item states its deadline once. An auto-sub whose words give a clock time has that one time in the whole item (no
+      // "Kicks off" line, no " · sub "); any item has at most one "Kicks off" line, never repeating a time its words give
+      // ("Sun 23:05"); an item whose words give no clock time keeps exactly one "Kicks off" line.
+      if (view === "week") {
+        const lsItems = await page.$$eval("#late-swap .item", els => els.map(e => {
+          const say = e.querySelector(".say");
+          const head = e.cloneNode(true);
+          head.querySelectorAll(".meta, .say").forEach(m => m.remove());
+          return { all: e.innerText.replace(/\s+/g, " ").trim(), say: say ? say.textContent.replace(/\s+/g, " ").trim() : "",
+                   head: head.textContent.replace(/\s+/g, " ").trim(),
+                   kicks: [...e.querySelectorAll(".meta")].map(m => m.textContent.replace(/\s+/g, " ").trim()).filter(t => /Kicks off/.test(t)) };
+        }));
+        const CLOCK = /\b\d{1,2}:\d\d\b/g;
+        for (const it of lsItems) {
+          const sayTimes = it.say.match(CLOCK) || [];
+          // An auto-sub is headed "<starter> · auto-sub <sub>"; a no-cover item ("Auto-sub a free agent for X by ...") is
+          // held to the general rules below (its words may give another player's time, then its own kickoff stays).
+          if (it.head.includes(" · auto-sub ") && sayTimes.length) {
+            const n = (it.all.match(CLOCK) || []).length;
+            if (n !== 1 || /Kicks off/.test(it.all) || it.all.includes(" · sub "))
+              fail.push(`${scheme}/week: an auto-sub states its deadline ${n} times, not once (owner, 24 Dec 2026): "${it.all}"`);
+          }
+          if (it.all.includes(" · sub ")) fail.push(`${scheme}/week: an Auto-subs / Late swap item repeats the sub's kickoff (" · sub "): "${it.all}"`);
+          if (it.kicks.length > 1) fail.push(`${scheme}/week: an Auto-subs / Late swap item has ${it.kicks.length} "Kicks off" lines: "${it.all}"`);
+          for (const k of it.kicks) {
+            const m = k.match(/Kicks off (\w+),?.*?\b(\d{1,2}:\d\d)\b/);
+            if (m && it.say.includes(`${m[1]} ${m[2]}`)) fail.push(`${scheme}/week: an Auto-subs / Late swap item states its deadline twice, a "Kicks off" line and "${m[1]} ${m[2]}" in its words (owner, 24 Dec 2026): "${it.all}"`);
+          }
+          if (!sayTimes.length && it.kicks.length !== 1) fail.push(`${scheme}/week: an Auto-subs / Late swap item whose words give no time has ${it.kicks.length} "Kicks off" lines, not 1: "${it.all}"`);
+        }
+      }
 
       // League carries no keepers (they moved to the Keepers view, owner, 4 Dec 2026).
       if (view === "league" && (await page.$("#league .kteams, #league #keep-cands, #league #keep-hero")))

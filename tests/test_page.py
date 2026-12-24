@@ -3,6 +3,7 @@
 Skips when Node or Playwright is missing, unless REQUIRE_BROWSER=1 (CI sets it,
 so a missing browser fails the deploy instead of passing quietly).
 """
+import copy
 import json
 import os
 import shutil
@@ -363,15 +364,37 @@ class Page(unittest.TestCase):
             self.assertEqual(out.returncode, 0, out.stderr or out.stdout)
 
     def test_good_stashes_render(self):
-        """Good stashes (owner, 16 Dec 2026): the fold renders from waivers.good_stashes, at most 5 rows."""
+        """Good stashes (owner, 16 Dec 2026): the fold renders from waivers.good_stashes, at most 5 rows. Owner, 24 Dec
+        2026 ("Good stashes spacing is wrong"): the Waivers row layout at 360x640 and 390x664 (padding inside the card,
+        the number on the name's line and stated once, 44px rows, a divider), the line "<Lead>'s backup, if he sits",
+        and a stash sharing his lead's surname reads the lead's fuller name. Breaks: the old line with the number, the
+        lead named by surname alone, the old flush markup."""
         b = build_board(fixtures.inputs())
-        b.setdefault("waivers", {})["good_stashes"] = [
-            {"id": str(900 + i), "name": f"Stash {i}", "pos": "RB", "team": "AAA", "behind": "Lead",
-             "if_starter": 12.0 - i, "reason": f"Lead's backup: {12.0 - i:.1f} a week if he sits"} for i in range(6)]
-        self.render(b, "good-stashes")
+        rows = [{"id": str(900 + i), "name": f"Stash Player{i}", "pos": "RB", "team": "AAA", "behind": f"Lead{i}",
+                 "if_starter": 12.0 - i, "reason": f"Lead{i}'s backup, if he sits"} for i in range(6)]
+        rows[1].update(name="Brian Robinson Jr.", behind="Bijan Robinson", reason="Bijan Robinson's backup, if he sits")
+        rows[2].update(name="Christopher Rodriguez-Washington III")      # a long name still keeps the number on his line
+        b.setdefault("waivers", {})["good_stashes"] = rows
+        self.render(b, "good-stashes", {"firstScreen": {}, "views": [["waivers", ["Good stashes"]]]})
         html = Path(ROOT / "index.html").read_text()
         self.assertIn("goodStashCard(w)", html)
         self.assertIn(".slice(0, 5)", html.split("function goodStashCard", 1)[1].split("}", 1)[0])
+        old = copy.deepcopy(b)                                   # the old line repeats the number
+        for r in old["waivers"]["good_stashes"]:
+            r["reason"] = f"{r['behind']}'s backup: {r['if_starter']:.1f} a week if he sits"
+        out = self.run_smoke(old, "good-stashes old words")
+        self.assertNotEqual(out.returncode, 0, "the number stated twice passed")
+        self.assertIn("states its number", out.stderr + out.stdout)
+        own = copy.deepcopy(b)                                   # "Robinson's backup" under Brian Robinson Jr.
+        own["waivers"]["good_stashes"][1].update(behind="Robinson", reason="Robinson's backup, if he sits")
+        out = self.run_smoke(own, "good-stashes own surname")
+        self.assertNotEqual(out.returncode, 0, "a stash named as his own lead passed")
+        self.assertIn("names himself as the lead", out.stderr + out.stdout)
+        out = self.run_smoke(b, "good-stashes flush rows", {"firstScreen": {}}, page=lambda h: h.replace(
+            '<div class="row static noslot" data-gstash="${esc(r.id)}"><span class="who"><span class="nm one">',
+            '<div class="row" data-gstash="${esc(r.id)}"><span class="who" style="display:block"><span class="nm one">'))
+        self.assertNotEqual(out.returncode, 0, "the flush rows passed")
+        self.assertIn("off the name's line", out.stderr + out.stdout)
 
     def test_stash_next_block(self):
         """Stash for next week (owner, 23 Dec 2026): after Best adds, one line a row (week, reason, gain, bid), the
@@ -565,13 +588,21 @@ class Page(unittest.TestCase):
             "text": {"#league #path": ["Aim for 3 of the 6", "80%", "head-to-head win and a win over the league median"],
                      "#keepers": ["Keepers for 2027", "Every team's keepers", "Smith-Njigba rd 6", "two 9ths",
                                   "Teams with keepers to spare", "Chuba Hubbard rd 8 +6 · your 12th: you +2.1, them +4.6",
-                                  "50% worth it", "option pts"]},
-            "notext": {"#league": ["must-win", "Keepers", "keeper"], "#keepers": ["Gamble on"]},
+                                  "50% worth it", "option pts"],
+                     "#about": ["After the season a trade is valued on next-season terms only."]},
+            "notext": {"#league": ["must-win", "Keepers", "keeper", "if you win or lose it"],
+                       "#keepers": ["Gamble on", "After the season a trade is valued on next-season terms only."]},
             "count": {"#week #matchup": 1, "#week .range": ranged, "#week .winbar": 1, "#week .chip": 7, "#league tr.me": 2,
                       "#keepers #keep-all table.keep tr.me": 2, "#keepers table.kteams tr.kt": 12, "#keepers #keep-cands details.row": 6,
                       "#keepers #keep-hero": 1,
                       "#league table.path tr": 8,
                       "#week #compare details.row .lrange": ranged}})
+        # Round 3 (24 Dec 2026): the keepers' method sentence (surplus_basis) drawn back in the view fails the smoke test.
+        out = self.run_smoke(b, "keepers basis in view", page=lambda h: h.replace(
+            'fold("Teams with keepers to spare", `${sellers.length}`, surplus,',
+            'fold("Teams with keepers to spare", `${sellers.length}`, `${surplus}<p class="meta">${esc(K.surplus_basis || "")}</p>`,'))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("a method sentence is here", out.stderr + out.stdout)
         # QBs are ranked by the matrix now; only K and DEF are kept as set in Sleeper.
         html = (ROOT / "index.html").read_text()
         self.assertNotIn("QB/K/DEF kept", html)
@@ -827,11 +858,11 @@ class Page(unittest.TestCase):
                         "gamble_open": True, "gamble_note": "A long-shot list, not advice to keep."}
         self.render(b, "keepers-gamble", {
             "views": [["keepers", ["Keep nobody", "Your candidates", "Gamble on"]]],
-            "text": {"#keepers section#keep-gamble": ["Caleb Douglas", "Free agent", "about 6% to beat a 10th-round pick",
-                                                      "A long-shot list"],
+            "text": {"#keepers section#keep-gamble": ["Caleb Douglas", "Free agent", "about 6% to beat a 10th-round pick"],
                      "#keepers #keep-hero": ["Keepers for 2027", "No possible keepers", "long shots below"]},
             "count": {"#keepers section#keep-gamble details.row": 2, "#keepers #keep-cands details.row": 2},
             "notext": {"#league": ["Keepers"], "#week": ["Gamble on"], "#keepers": ["Long shots (", "Get a pick in Trades"],
+                       "#keepers section#keep-gamble": ["A long-shot list"],    # what the list is lives behind ⓘ (24 Dec 2026)
                        "#keepers #keep-cands": [mine[0]["name"]]}})     # on the gamble list, so not a candidate too
         # 2+ possible keepers (a needs-a-pick one counts): still listed, folded as "Long shots (N)".
         b["keepers"]["gamble_open"] = False
@@ -1064,7 +1095,15 @@ class Page(unittest.TestCase):
             "count": {"#pick-hunt #ph-body details.row": len(six["teams"]), "#pick-hunt #ph-body .ph-mark": len(six["teams"]),
                       "#pick-hunt #ph-round option": 14},
             "text": {"#pick-hunt": ["2027 6th · a keeper needs it", "My RB1 as a 6th-round keeper", "Cheapest:",
-                                    "Skattle Ranch", "holds 2", "Spare", "Needs it for C RB", "FAAB", "You give", "You get", "2027 round 6"]}})
+                                    "Skattle Ranch", "holds 2", "Spare", "Needs it for C RB", "FAAB", "You give", "You get", "2027 round 6"],
+                     "#about": ["A pick swap must give them about chart value"]},
+            "notext": {"#trades": ["A pick swap must give them about chart value", "Why only these offers", "FAAB is worth about nothing"]}})
+        # Round 3 (24 Dec 2026): the method sentences are behind How this works; drawn back in the view, the smoke test fails.
+        self.assertIn("A pick swap must give them about chart value", " ".join(b["trades"]["pick_hunt"]["notes"]))
+        out = self.run_smoke(b, "pick hunt notes in view", page=lambda h: h.replace(
+            '<div id="ph-body">${pickHuntBody(H)}</div>', '<div id="ph-body">${pickHuntBody(H)}</div>${(H.notes || []).map(n => `<p class="meta">${esc(n)}</p>`).join("")}'))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("a method sentence is here", out.stderr + out.stdout)
 
     def test_sell_line_board(self):
         """Sell when out (owner, 23 Dec 2026: "Yes, under 10%"; trades.sell_block): a team under 10% for the
@@ -1207,11 +1246,44 @@ class Page(unittest.TestCase):
         # The words are for seasoned managers (owner, 1 Dec 2026): the action and the numbers, as the
         # board wrote them; nothing about how Sleeper works. smoke.mjs holds every item to the cap.
         self.assertRegex(a[0]["text"], r"^(Auto-sub \w|Move \w+ to \w+)")
-        # The line of kickoffs gives his sub's too (the deadline in the words is the earlier of the two).
-        self.render(b, "auto-subs", {"text": {"#late-swap": ["Auto-subs", a[0]["sub"]["name"], "1 of 2 used", a[0]["text"], " · sub "]},
+        # The deadline is stated once, in the words (owner, 24 Dec 2026: "Screenshot shows the auto sub time so
+        # repetitively. State it once only"): no "Kicks off" line and no " · sub " time beside them.
+        self.assertRegex(a[0]["text"], r"\b\d{1,2}:\d\d\b")
+        self.render(b, "auto-subs", {"text": {"#late-swap": ["Auto-subs", a[0]["sub"]["name"], "1 of 2 used", a[0]["text"]]},
                                      "count": {"#late-swap .item .say": len(b["late_swap"])},
+                                     "exact": {"#late-swap .item .meta": 0},
                                      "notext": {"#late-swap": ["Late swap", "swap in", "Sleeper", "mobile app", "inactive",
-                                                               "after the first lock"]}})
+                                                               "after the first lock", " · sub ", "Kicks off"]}})
+
+    def test_late_swap_deadline_once(self):
+        """Owner, 24 Dec 2026 ("State it once only"): a late-swap item keeps its one "Kicks off" line while its words
+        give no time, and drops it when its words already state that kickoff (a no-cover item: "by Sun 19:00")."""
+        inp = fixtures.inputs()
+        inp.league["settings"] = {**inp.league["settings"], "max_subs": 2}
+        inp.sleeper_players["6"].update(injury_status="Questionable", injury_body_part="Hamstring")
+        b = build_board(inp)
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        s = next(x for x in b["late_swap"] if x["kind"] == "auto_sub")
+        b["late_swap"] = [s]
+        # The page's short(kickoff_utc) in SAST: the fixture's 17:00 UTC Sunday kickoff reads "Sun 19:00".
+        self.assertEqual(s["kickoff_utc"], "2026-10-11T17:00:00Z")
+        last = s["name"].split()[-1]
+        s.update(kind="late_swap", sub=None, backup=None, auto_subs_used=None, auto_subs_allowed=None)
+        s["text"] = f"Close call: {last} or Hotel."
+        self.render(b, "late swap, no time in the words", {"week": ["Late swap"],
+            "text": {"#late-swap .item": ["Kicks off", "19:00 SAST", s["text"]]},
+            "exact": {"#late-swap .item .meta": 1}})
+        s["text"] = f"Auto-sub a free agent for {last} by Sun 19:00. No bench player can cover him."
+        s["no_cover"] = True
+        self.render(b, "no cover, kickoff in the words", {"week": ["Late swap"],
+            "text": {"#late-swap .item": [s["text"]]},
+            "exact": {"#late-swap .item .meta": 0},
+            "notext": {"#late-swap": ["Kicks off"]}})
+        # Its words give another player's time only: his own kickoff stays, once.
+        s["text"] = f"Close call: {last} or Hotel; decide by Sun 15:00."
+        self.render(b, "late swap, another time in the words", {"week": ["Late swap"],
+            "text": {"#late-swap .item": ["Kicks off", "19:00 SAST", s["text"]]},
+            "exact": {"#late-swap .item .meta": 1}})
 
     def run_smoke(self, board: dict, label: str, expect: dict | None = None, page=None, timeout: int = 120,
                   stamp: bool = True):
@@ -1278,6 +1350,17 @@ class Page(unittest.TestCase):
         self.assertNotEqual(out.returncode, 0, f"{name}: the smoke test passed a deliberately broken page")
         return out
 
+    def test_start_sit_note_stays_out(self):
+        """The note under the halves is gone (owner, 24 Dec 2026: "Remove the explanation below. The "week 16"
+        things. KISS"); its one sentence lives behind ⓘ. Putting it back fails the smoke test."""
+        b = self.ss_board()
+        self.render(b, "start/sit no note", {**ss_expect(b["week"]), "text": {"#about": ["is lit green"]},
+                                             "notext": {"#startsit": ["lit green", "Spread and total are our estimate"]}})
+        out = self.ss_breaks("note back", lambda h: h.replace(
+            '`<div class="ss-verdict" role="status" hidden></div>`}`;',
+            '`<div class="ss-verdict" role="status" hidden></div>`}<p class="meta">Week ${esc(S.week)}: the higher number is lit green. It\'s his chance to play times his healthy points.</p>`;'))
+        self.assertIn("the view explains itself", out.stderr + out.stdout)
+
     def test_start_sit_deliberate_breaks(self):
         """Each rule fails the smoke test when broken: a preselected player, the lower number lit, equal numbers lit,
         a ruled-out player not losing, the slot line gone, the word "slot", a Doubtful player lit to start, a player with no
@@ -1315,6 +1398,37 @@ class Page(unittest.TestCase):
         # The page writes the new name (review, 15 Dec 2026): writing the old #/coming fails.
         writes = self.ss_breaks("writes #/coming", lambda h: h.replace('const VIEW_HASH = { coming: "future-weeks" };', "const VIEW_HASH = {};", 1))
         self.assertIn("not #/future-weeks", writes.stderr)
+
+    def test_dec24_page_trims_breaks(self):
+        """Owner, 24 Dec 2026 ("Remove future weeks from bottom of this week tab ... State it once only"): a Future weeks
+        card back on This week, or the auto-sub's kickoff line back beside its words, fails the smoke test."""
+        html = (ROOT / "index.html").read_text()
+        tail = "+ ccAlert + swapCard;"
+        self.assertEqual(html.count(tail), 1)
+        card = ('+ ccAlert + swapCard + `<section class="card"><div class="ch"><h2>Future weeks</h2>'
+                '<a class="meta" href="#/future-weeks" data-goto="coming">Open ›</a></div></section>`;')
+        fw = self.ss_breaks("Future weeks card back", lambda h: h.replace(tail, card, 1))
+        self.assertIn("This week still has a Future weeks block", fw.stderr)
+        # A week with no game (a bye) has none either.
+        head = "noGameWeek(b) ? noGameCard(b)\n"
+        self.assertEqual(html.count(head), 1)
+        bye = self.run_smoke(self.playoff_board("bye"), "Future weeks card back on a bye", {},
+                             page=lambda h: h.replace(head, "noGameWeek(b) ? noGameCard(b) + " + card[len("+ ccAlert + swapCard + "):-1] + "\n", 1))
+        self.assertNotEqual(bye.returncode, 0)
+        self.assertIn("This week still has a Future weeks block", bye.stderr + bye.stdout)
+        kl = "      ${kickLine(s)}\n"
+        self.assertEqual(html.count(kl), 1)
+        old_meta = ('      <div class="meta">Kicks off ${when(s.kickoff_utc)} SAST${s.kind === "auto_sub" && s.sub && s.sub.kickoff_utc'
+                    ' && !s.locked_in ? ` · sub ${short(s.sub.kickoff_utc)}` : ""}</div>\n')
+        inp = fixtures.inputs()
+        inp.league["settings"] = {**inp.league["settings"], "max_subs": 2}
+        inp.sleeper_players["6"].update(injury_status="Questionable", injury_body_part="Hamstring")
+        b = build_board(inp)
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.assertTrue(any(s["kind"] == "auto_sub" for s in b["late_swap"]))
+        out = self.run_smoke(b, "auto-sub kickoff line back", page=lambda h: h.replace(kl, old_meta, 1))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("states its deadline", out.stderr + out.stdout)
 
     def test_start_sit_next_game_breaks(self):
         """Owner, 14 Dec 2026 ("These matchups have passed already ... This should never happen"): each break fails the
@@ -2016,7 +2130,7 @@ class Page(unittest.TestCase):
             p["kickoff_utc"] = iso(now + timedelta(hours=30))
             p.pop("game_state", None)
         b["clock"] = {**b["clock"], "built": iso(now), "kickoffs": {t: iso(now + timedelta(hours=30)) for t in b["clock"]["kickoffs"]}}
-        note = "New play caller (Shane Day, 1 game): roles can shift. Our number still counts the earlier games."
+        note = "New play caller (Shane Day, 1 game): roles can shift."
         hist = "After 26 changes since 2020, scoring and target shares didn't move on average."
         row = lambda team, mine, fa: {  # noqa: E731
             "team": team, "role": "play caller", "old": "Mike McDaniel", "new": "Shane Day", "games": 1, "first_week": 14,
@@ -2042,12 +2156,28 @@ class Page(unittest.TestCase):
                "exact": {"#week #caller-changes > .cc-rows > .cc-item": 1, "#week #caller-changes .cc-rest > .cc-item": 1},
                "text": {"#week #caller-changes": ["AAA: new play caller, Mike McDaniel → Shane Day", "1 game under him",
                                                   "Quentin Johnston", "12%", "32%", "Tre Harris (16% of targets before) missed Week 14",
-                                                  "Your players:", "After 26 changes since 2020", "Play-caller list as of",
+                                                  "Your players:", "Play-caller list as of",
                                                   "our numbers don't change", "1 other team",
                                                   "head coach Brian Daboll → Mike Kafka"],
-                        "#week #compare": ["New play caller", "roles can shift"], "#spikes": ["New play caller", "roles can shift"]},
-               "notext": {"#week #caller-changes": ["Sleeper"]}}
+                        "#week #compare": ["New play caller", "roles can shift"], "#spikes": ["New play caller", "roles can shift"],
+                        "#about": ["New play caller research: After 26 changes since 2020"]},
+               "notext": {"#week #caller-changes": ["Sleeper"], "#week": ["After 26 changes since 2020", "Our number still counts"],
+                          "#spikes": ["After 26 changes since 2020", "Our number still counts"]}}
         self.render(b, "caller alert", exp)
+        # Round 3 breaks (24 Dec 2026): the research line back in the card, or the old second sentence on the note, fails.
+        out = self.run_smoke(b, "caller history in view", exp, page=lambda h: h.replace(
+            '<div class="cc-body">${tbl}${out}${who}${fa}', '<div class="cc-body">${tbl}${out}${who}${fa}<div class="meta">${esc(c.history || "")}</div>'))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("a method sentence is here", out.stderr + out.stdout)
+        two = json.loads(json.dumps(b))
+        old_note = note + " Our number still counts the earlier games."
+        for p in two["players"]:
+            if p.get("caller_note"):
+                p["caller_note"] = old_note
+        two["waivers"]["spikes"][0]["caller_note"] = old_note
+        out = self.run_smoke(two, "caller note two sentences", exp)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("keeps its second sentence", out.stderr + out.stdout)
         # Kicked off: the team's alert and its rows' notes go (the lineup rows drop to "played").
         kicked = json.loads(json.dumps(b))
         for p in kicked["players"]:
@@ -2132,35 +2262,42 @@ class Page(unittest.TestCase):
         self.assertIn(f"board/{tab}: a suggestion's text is over the cap (144 characters)", out.stderr + out.stdout)
 
     def test_qb_changes_board(self):
-        """QB changes: a change reads "old → new" with who is out and his starts; a check (the same
-        starter, Sleeper lists another QB first) reads as its own line; no line repeats a name around
-        the arrow (owner, 1 Dec 2026). The rows are qb_changes.rows' own, plus the rows an older board
-        still holds (the same man as old and new). Only the teams that touch the roster are there (owner,
-        3 Dec 2026): my receiver's (AAA, CCC) and the one my defence faces (EEE, "Your defence: FFF faces
-        ..."); no free agents are listed; and with no such team there is no QB-changes section at all."""
+        """QB changes, effects only (owner, 24 Dec 2026: "QB changes block: remove all the explanations. Just list
+        what the projected affect is. I.e. better for defense, worse for wode receiver, etc. based on players
+        owned"): a change reads "TEAM: New for Old", then one "Better for / Worse for" line per owned player and
+        one for my DEF facing the team; a check (the same starter, Sleeper lists another QB first) reads "TEAM:
+        expect New" only; no reasons; never the same man on both sides (owner, 1 Dec 2026). The sign and colour are
+        the player's own "QB change" chip's (Alpha: +2%, orange) over the row's effect word (AAA's new QB is
+        worse: Bravo, with no chip, reads "Worse"; EEE's is better: worse for my DEF facing him). The rows are
+        qb_changes.rows' own, plus the rows an older board still holds. Only teams that touch the roster are
+        there (owner, 3 Dec 2026); with no such team there is no QB-changes section at all."""
         import qb_changes as QC
         b = build_board(fixtures.inputs())
         now = datetime.now(timezone.utc)
         b["generated_at"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         ko = (now + timedelta(hours=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
         qbc = {"AAA": {"starter": "Ben Backup Jr.", "prev_starter": "Sam Star", "source": "injury report", "starts_last6": 0,
-                       "skipped": [{"name": "Sam Star", "status": "Out"}]},
+                       "skipped": [{"name": "Sam Star", "status": "Out"}], "quality_delta": -0.2},
                "BBB": {"starter": "Bee Qb", "prev_starter": "Bee Qb", "source": "injury report", "starts_last6": 2,
                        "skipped": [{"name": "Hurt Starter", "status": "IR"}]},
-               "CCC": {"starter": "Cee Qb", "prev_starter": "Cee Qb", "source": "depth chart", "starts_last6": 6, "skipped": []},
+               "CCC": {"starter": "Cee Qb", "prev_starter": "Cee Qb", "source": "depth chart", "starts_last6": 6, "skipped": [],
+                       "quality_delta": -0.4},
                "DDD": {"starter": "Dee Qb", "prev_starter": "Dee Qb", "source": "injury report", "starts_last6": 1,
                        "skipped": [{"name": "Dee Starter", "status": "Out"}]},
-               # The chart's QB1 is back and last game's starter is listed Out: he is named (review, 2 Dec 2026).
+               # The chart's QB1 is back and last game's starter is listed Out (review, 2 Dec 2026); two Allens.
                "EEE": {"starter": "Eli Allen", "prev_starter": "Kyle Allen", "source": "depth chart", "starts_last6": 4,
-                       "skipped": [], "listed": [{"name": "Kyle Allen", "status": "Out"}]}}
-        roster = [{"id": "1", "name": "My Receiver", "pos": "WR", "team": "AAA"},
-                  {"id": "2", "name": "My Back", "pos": "RB", "team": "CCC"},
-                  {"id": "FFF", "name": "FFF Defense", "pos": "DEF", "team": "FFF"}]
+                       "skipped": [], "listed": [{"name": "Kyle Allen", "status": "Out"}], "quality_delta": 0.15}}
+        P = {p["id"]: p for p in b["players"]}
+        # Signal Kilo (QB) on AAA: an owned QB takes no receiver's sign, so without his own chip he has no line (round 3,
+        # 24 Dec 2026: a name without Better/Worse is noise).
+        roster = [{"id": i, "name": P[i]["name"], "pos": P[i]["pos"], "team": t} for i, t in (("1", "AAA"), ("2", "AAA"), ("11", "AAA"), ("7", "CCC"))]
+        roster.append({"id": "AAA", "name": "AAA Defense", "pos": "DEF", "team": "FFF"})
+        P["1"]["adjustments"] = [{"label": "QB change", "pct": 2, "tone": "meh", "detail": "new QB"}]
         rows = QC.rows(qbc, roster, opponents={"FFF": "EEE", "EEE": "FFF"},
                        sleeper_qb1={"AAA": "Sam Star", "BBB": "Hurt Starter", "CCC": "Rookie Arm", "DDD": "Dee Starter"},
                        kickoffs={t: ko for t in qbc}, now_iso=b["generated_at"])
-        self.assertEqual([(r["team"], r["kind"]) for r in rows],
-                         [("AAA", "first start"), ("EEE", "back as starter"), ("CCC", "check news")])
+        self.assertEqual([(r["team"], r["kind"], r["effect"]) for r in rows],
+                         [("AAA", "first start", "worse"), ("EEE", "back as starter", "better"), ("CCC", "check news", None)])
         old = [{"team": "LAC", "old": "DJ Uiagalelei", "new": "DJ Uiagalelei", "kind": "check news", "sleeper_qb1": "Justin Herbert",
                 "played": False, "kickoff_utc": ko, "mine": [{"name": "Old Row"}],
                 "text": "LAC: Sleeper's depth chart has Justin Herbert first, we expect DJ Uiagalelei"},
@@ -2171,15 +2308,43 @@ class Page(unittest.TestCase):
                                  kickoffs={t: ko for t in qbc}, now_iso=b["generated_at"]), [])
         b["qb_changes"] = []
         self.render(b, "no qb changes", {"notext": {"#week": ["QB changes", "Your defence:"]}})
-        b["qb_changes"] = rows + old
+        # A change whose owned players all lack a sign (no chip, no effect word): its head alone, no effect line.
+        head_only = {"team": "GGG", "old": "Gil Oldham", "new": "Gus Newman", "kind": "first start", "change": True, "effect": None,
+                     "played": False, "kickoff_utc": ko, "mine": [{"player_id": "7", "name": P["7"]["name"], "pos": P["7"]["pos"]}]}
+        b["qb_changes"] = rows + old + [head_only]
         self.render(b, "qb changes", {
-            "count": {"#week #qb-changes .item": 4},
-            "text": {"#week #qb-changes": ["AAA: Sam Star → Ben Backup Jr.", "Star Out; 0 starts in last 6", "Your players: My Receiver",
-                                           "EEE: Kyle Allen → Eli Allen", "Kyle Allen Out; 4 starts in last 6",
-                                           "CCC: Sleeper lists Arm first; we expect Qb (6 starts in last 6)", "Your players: My Back",
-                                           "Your defence: FFF faces Eli Allen (new QB)",
-                                           "LAC: Sleeper lists Herbert first; we expect Uiagalelei", "4 teams"]},
-            "notext": {"#week #qb-changes": ["Uiagalelei →", "→ DJ", "Mac Jones", "SF", "BBB", "DDD", "Cee Qb →", "On waivers"]}})
+            "count": {"#week #qb-changes .item": 5, "#week #qb-changes .qc-eff": 3, "#week #qb-changes .qc-eff .chip.warn": 1,
+                      "#week #qb-changes .qc-eff .chip.bad": 2, "#week #qb-changes .qc-eff .chip.good": 0},
+            "text": {"#week #qb-changes": ["AAA: Backup for Star", "Better for Alpha (WR)", "Worse for Bravo (WR)",
+                                           "EEE: Eli Allen for Kyle Allen", "Worse for your DEF (FFF)",
+                                           "CCC: expect Qb", "LAC: expect Uiagalelei", "GGG: Newman for Oldham", "5 teams"]},
+            "notext": {"#week #qb-changes": ["→", "Out", "starts in last", "depth chart", "Sleeper lists", "Your players",
+                                             "Your defence", "faces", "Golf", "Mac Jones", "SF", "BBB", "DDD", "On waivers",
+                                             "for Kilo", "Kilo", P["7"]["name"].split()[-1]]}})
+        self.qb_changes_board = b
+
+    def test_qb_changes_deliberate_breaks(self):
+        """Putting a reason line back, or the old "Your players" line, fails the smoke test; so does a better/worse
+        line that disagrees with the player's own QB change chip."""
+        self.test_qb_changes_board()
+        b = self.qb_changes_board
+        why = self.run_smoke(b, "qb reason back", page=lambda h: h.replace(
+            '<div class="qc-head">${qbHead(c)}</div>', '<div class="qc-head">${qbHead(c)}</div>${c.note ? `<div class="meta">${esc(c.note)}</div>` : ""}'))
+        self.assertNotEqual(why.returncode, 0)
+        self.assertIn("the QB-changes card explains itself", why.stderr + why.stdout)
+        yours = self.run_smoke(b, "qb your players back", page=lambda h: h.replace(
+            '${qbEffLines(c)}</div>`).join("")}', '${qbEffLines(c)}<div class="meta">Your players: ${(c.mine || []).map(m => esc(m.name)).join(", ")}</div></div>`).join("")}'))
+        self.assertNotEqual(yours.returncode, 0)
+        self.assertIn("Your players", yours.stderr + yours.stdout)
+        # A bare name (the round 2 line for a player with no sign) fails: every effect line has its Better/Worse.
+        bare = self.run_smoke(b, "qb bare name", page=lambda h: h.replace(
+            'return w ? `<div class="qc-eff"><span class="chip ${cls}">${w} for ${esc(label)}</span></div>` : "";',
+            'return `<div class="qc-eff">${w ? `<span class="chip ${cls}">${w} for ${esc(label)}</span>` : esc(label)}</div>`;'))
+        self.assertNotEqual(bare.returncode, 0)
+        self.assertIn("a QB effect line reads", bare.stderr + bare.stdout)
+        chip = self.run_smoke(b, "qb chip ignored", page=lambda h: h.replace("if (a) return Number(a.pct) > 0", "if (false) return Number(a.pct) > 0"))
+        self.assertNotEqual(chip.returncode, 0)
+        self.assertIn("his QB change chip", chip.stderr + chip.stdout)
 
     def test_auto_sub_slot_board(self):
         """The lineup rows judge close calls and the Starters total on a covered starter's slot worth
@@ -2655,7 +2820,7 @@ class Page(unittest.TestCase):
                                                     r"Future lineups Week \d+: .+'s row explains its asterisk as .null."),
         "the low-total word back": (("|low total\\b|high total\\b)/i", ")/i"), r"/week: says .low total."),
         "Future lineups without the Bench band": (('${bench.length ? band("fw-bench"', '${false ? band("fw-bench"'), r"Future lineups Week \d+ has bands \[.Starters.,.IR.\]"),
-        "the Week N lineup teaser back": (('const ahead = hasFuture ? ""', 'const ahead = hasFuture ? `<section class="card" id="next-week"><h2>Week 99 lineup</h2></section>`'),
+        "the Week N lineup teaser back": (("+ ccAlert + swapCard;", '+ ccAlert + swapCard + `<section class="card" id="next-week"><h2>Week 99 lineup</h2></section>`;'),
                                           r"/week: still has the .Week N lineup. teaser"),
     }
 
@@ -3167,7 +3332,7 @@ class Page(unittest.TestCase):
         broken("league hidden", "toilet", lambda h: h.replace("function renderLeague(L, b) {", "function renderLeague(L, b) {\n  if (L && L.bracket) L = null;", 1),
                None)      # the smoke test cannot even open the hidden view: it times out on the click
         broken("no bye card", "bye", lambda h: h.replace("function noGameCard(b) {", "function noGameCard(b) {\n  return \"\";", 1), "no card for a week with no game")
-        broken("lineup on a bye", "bye", lambda h: h.replace("noGameWeek(b) ? noGameCard(b) + (", "false ? noGameCard(b) + (", 1),
+        broken("lineup on a bye", "bye", lambda h: h.replace("noGameWeek(b) ? noGameCard(b)\n", "false ? noGameCard(b)\n", 1),
                "lineup or lineup advice shown on a week with no game")
         broken("no label", "toilet", lambda h: h.replace("const L = bracketLabel(n); return L ?", "const L = null; return L ?", 1), "no label saying which bracket")
         broken("playoff columns", "toilet", lambda h: h.replace("if (L.bracket) return bracketOdds(L, b);", "", 1), "columns shown once seeding is fixed")
@@ -3177,7 +3342,11 @@ class Page(unittest.TestCase):
         broken("league suggestion repeats the card", "toilet", lambda h: h.replace('league: ["#bracket-odds"', 'league: ["#nothing"', 1),
                "a suggestion repeats the card's odds")
         broken("no-game suggestion repeats the card", "bye", lambda h: h.replace('week: ["#no-game"', 'week: ["#nothing"', 1), "said twice")
-        broken("season over, Coming line repeats the card", "out", lambda h: h.replace('bracketNow(b).state === "out" ? "" : ahead', "ahead", 1), "said twice")
+        # This week has no Future weeks block (owner, 24 Dec 2026); one back on a season-over week that repeats the card fails.
+        broken("season over, Future weeks line repeats the card", "out", lambda h: h.replace(
+            "noGameWeek(b) ? noGameCard(b)\n",
+            'noGameWeek(b) ? noGameCard(b) + `<section class="card"><div class="ch"><h2>Future weeks</h2></div><div class="flag good">Your season is over.</div></section>`\n', 1),
+            "said twice")
         broken("fold repeats this week's line", "toilet", lambda h: h.replace("!(sentence && wk && x.week === wk.week)", "true", 1),
                "appear again under the card's week line")
         broken("bye wrap", "after_bye", lambda h: h.replace("if (wrapBye(w, b)) return", "if (false) return", 1), "doesn't say \"Bye week\"")
