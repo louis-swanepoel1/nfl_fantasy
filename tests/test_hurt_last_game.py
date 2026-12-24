@@ -27,6 +27,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 import coming as C  # noqa: E402
+import protocol as P  # noqa: E402
 import returns as R  # noqa: E402
 import waivers  # noqa: E402
 from test_returns import INJ, TEAM, USAGE, FakeCtx, TestFitAndCurve, _inj, _season, _zero_rows  # noqa: E402
@@ -359,20 +360,33 @@ class TestServedTable(unittest.TestCase):
         group takes every injury's verdict (this week) or none (later weeks)."""
         import returns_fit as RF
 
-        def week(n, gain, z_now=None):
+        def week(n, gain, z_now=None, past=None):
             return {"n": n, "played": 0.4, "said": 0.45, "today": {"brier": 0.4}, "family": {"brier": 0.4 - gain},
                     "vs_today": {"brier_gain": gain, "z": 3.0},
-                    "by_season": {RF.CURRENT: {"vs_today": {"z": z_now}}}}
+                    "by_season": {**{s: {"vs_today": {"z": z}} for s, z in (past or {}).items()},
+                                  RF.CURRENT: {"vs_today": {"z": z_now}}}}
         self.assertTrue(RF.week_verdict(week(100, 0.15)))
         self.assertFalse(RF.week_verdict(week(100, -0.01)))                 # no better than today's 0
-        self.assertFalse(RF.week_verdict(week(100, 0.15, z_now=-1.5)))      # worse on the season under way
+        # the season rule (owner, 24 Dec 2026; protocol.season_check): the season under way is one season
+        self.assertTrue(RF.week_verdict(week(100, 0.15, z_now=-1.5)))       # mildly worse now: no veto
+        self.assertTrue(RF.week_verdict(week(100, 0.15, z_now=-2.0)))       # exactly the cut does not block
+        self.assertFalse(RF.week_verdict(week(100, 0.15, z_now=-2.1)))      # clearly worse on the season under way
+        self.assertFalse(RF.week_verdict(week(100, 0.15, z_now=0.5, past={2023: -2.1})))   # or on a past season
+        self.assertTrue(RF.week_verdict(week(100, 0.15, z_now=0.5, past={2023: -1.9})))
         self.assertTrue(RF.week_verdict(week(100, 0.15, z_now=-0.9)))
         self.assertIsNone(RF.week_verdict(week(RF.SERVE_MIN_ROWS - 1, 0.15)))
-        later = lambda n, z, z_now=None: {"n": n, "z": z, "z_now": z_now, "mae_base": 3.0, "mae_new": 3.1, "pct": -1.0}  # noqa: E731
+        self.assertIsNone(RF.week_verdict(week(RF.SERVE_MIN_ROWS - 1, 0.15, z_now=-3.0)))
+        later = lambda n, z, z_now=None, zs=None: {"n": n, "z": z, "z_now": z_now, "mae_base": 3.0, "mae_new": 3.1,  # noqa: E731
+                                                    "pct": -1.0, **({"z_seasons": zs} if zs else {})}
         self.assertTrue(RF.later_verdict(later(80, -0.9)))
         self.assertFalse(RF.later_verdict(later(80, -1.1)))
-        self.assertFalse(RF.later_verdict(later(80, 0.5, z_now=-1.2)))
+        self.assertTrue(RF.later_verdict(later(80, 0.5, z_now=-1.2)))       # was a veto before 24 Dec 2026
+        self.assertTrue(RF.later_verdict(later(80, 0.5, z_now=-1.5)))
+        self.assertFalse(RF.later_verdict(later(80, 0.5, z_now=-2.1)))
+        self.assertFalse(RF.later_verdict(later(80, 0.5, z_now=0.3, zs={2022: -2.1, RF.CURRENT: 0.3})))
+        self.assertTrue(RF.later_verdict(later(80, 0.5, z_now=None, zs={2022: -1.4, 2024: None})))   # no current rows: no veto
         self.assertIsNone(RF.later_verdict(later(RF.SERVE_MIN_ROWS - 1, 2.0)))
+        self.assertIsNone(RF.later_verdict(later(RF.SERVE_MIN_ROWS - 1, 2.0, z_now=-3.0)))
         res = {"stand_in": "left_early", "every_injury": week(500, 0.2),
                "by_body": {"knee": week(100, 0.15), "foot": week(100, -0.02), "other": week(5, -0.3)},
                "by_pos": {"TE": week(100, 0.1), "QB": week(100, -0.05), "K": week(3, 0.3)},
@@ -405,12 +419,12 @@ class TestServedTable(unittest.TestCase):
                     self.assertEqual((r["served"], r.get("judged")),
                                      (week["other"] if group == "body" else False, "every injury"), k)
                     continue
-                want = r["brier_family"] < r["brier_today"] and (r["z_now"] is None or r["z_now"] >= -1)
+                want = r["brier_family"] < r["brier_today"] and not P.season_check(RF.season_zs(r))
                 self.assertEqual(r["served"], want, k)
         self.assertEqual(set(week["pos"]), set(RF.HURT_POS))
         later = t["later"]
         for k, r in later["table"].items():
-            want = r["n"] >= t["min_rows"] and r["z"] >= -1 and (r["z_now"] is None or r["z_now"] >= -1)
+            want = r["n"] >= t["min_rows"] and r["z"] >= -1 and not P.season_check(RF.season_zs(r))
             self.assertEqual(r["passes"], want, k)
         self.assertEqual(later["passes"], sorted(k for k, r in later["table"].items() if r["passes"]))
         self.assertTrue(set(later["body"]) <= set(later["passes"]))        # nothing served that fails the rule

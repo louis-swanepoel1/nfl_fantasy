@@ -396,6 +396,52 @@ class SeasonEqual(unittest.TestCase):
         finally:
             P.SEASON_BLOCK_Z = old
 
+    def test_11_every_verdict_reads_the_cut_from_protocol(self):
+        """protocol.verdict, own_model.switch_verdict and returns_fit's week and later verdicts read
+        one season check (protocol.season_check / SEASON_BLOCK_Z): moving the cut moves all four."""
+        import own_model as OM
+        import returns_fit as RF
+        per = {s: cmp(0.0, 0.02) for s in P.ADOPT_SEASONS}
+        per[2026] = cmp(-0.03, 0.02)                                 # z -1.5
+        sub = {"gain": 0.0, "se": 0.02, "z": 0.0, "n": 300}
+        week = {"n": 100, "vs_today": {"brier_gain": 0.1, "z": 3.0}, "by_season": {2026: {"vs_today": {"z": -1.5}}}}
+        later = {"n": 100, "z": 0.5, "z_now": -1.5, "z_seasons": {2025: 0.2, 2026: -1.5}}
+        def all_four():
+            return (P.verdict(per, subset=sub, sound="real")["adopt"], OM.switch_verdict(per)["switch"],
+                    RF.week_verdict(week), RF.later_verdict(later))
+        self.assertEqual(all_four(), (True, True, True, True))
+        old = P.SEASON_BLOCK_Z
+        try:
+            P.SEASON_BLOCK_Z = -1.0
+            self.assertEqual(all_four(), (False, False, False, False))
+        finally:
+            P.SEASON_BLOCK_Z = old
+        self.assertEqual(all_four(), (True, True, True, True))
+        import ast
+        import inspect                                               # no second copy of the cut
+        for fn in (OM.switch_verdict, RF.week_verdict, RF.later_verdict, RF.season_zs):
+            tree = ast.parse(inspect.getsource(fn).lstrip())
+            neg = [n for n in ast.walk(tree) if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.USub)
+                   and isinstance(n.operand, ast.Constant) and n.operand.value in (1, 2)]
+            self.assertEqual(neg, [], fn.__name__)                   # no literal -1 / -2 season bar
+        for fn in (OM.switch_verdict, RF.week_verdict, RF.later_verdict):
+            self.assertIn("P.season_check(", inspect.getsource(fn), fn.__name__)
+
+    def test_12_points_blocks_carry_every_season(self):
+        """returns_fit._pts_vs carries each scored season's z (z_seasons); z_now is the current one's."""
+        import returns_fit as RF
+        recs = []
+        for s in (2023, 2026):
+            for i in range(40):
+                a = float(i % 7)
+                recs.append({"season": s, "cluster": f"{s}-{i // 2}", "actual_later": a,
+                             "today_later": a + (1.0 if i % 3 else -0.5),
+                             "family_later": a + ((1.6 if i % 2 else 0.2) if s == 2026 else 0.3)})
+        b = RF._pts_vs(recs, "family", "today")
+        self.assertEqual(set(b["z_seasons"]), {2023, 2026})
+        self.assertEqual(b["z_now"], b["z_seasons"][2026])
+        self.assertEqual(RF.season_zs(b), b["z_seasons"])
+
     def test_8_guard_the_rule_is_not_reverted(self):
         self.assertEqual(P.SEASON_BLOCK_Z, -2.0)
         self.assertEqual(P.RULE, "season-equal-2026-12-24")

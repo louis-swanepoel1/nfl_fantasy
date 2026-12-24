@@ -34,6 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import protocol as P  # noqa: E402
 import returns as R  # noqa: E402
 from model import SKILL, Ctx, Data, Inputs, player_games, total_points  # noqa: E402
 from sources import CACHE, FIRST_SEASON, ROOT, Fetcher  # noqa: E402
@@ -1229,26 +1230,40 @@ def _prob_block(sub: list[dict], new: str = "family", seasons: bool = True) -> d
     return b
 
 
+def season_zs(block: dict) -> dict:
+    """{season: z} a group's block carries, for protocol.season_check: week blocks (by_season[s].vs_today.z,
+    or a table row's z_seasons / z_now), later-weeks points blocks (_pts_vs: z_seasons, else z_now for
+    the current season only, as blocks written before 24 Dec 2026 carry). A season without its own
+    rows has z None: no evidence from that season, never a failure."""
+    if block.get("by_season"):
+        return {s: ((b or {}).get("vs_today") or {}).get("z") for s, b in block["by_season"].items()}
+    if block.get("z_seasons"):
+        return dict(block["z_seasons"])
+    return {CURRENT: block.get("z_now")}
+
+
 def week_verdict(block: dict) -> bool:
     """THE rule for this week's chance (Dec 2026): a group reads the family's game 0 when, on its
     own rows, rolling origin by season 2021-26, the family's Brier score is lower than today's
-    reading (0) and it is not worse on the current season (z >= -1: the not-harmful bar of "How a
-    change is adopted"). A group with fewer than SERVE_MIN_ROWS rows has no verdict of its own
-    (None): hurt_served_table gives it its parent's (every injury)."""
+    reading (0) and no season it carries is clearly worse (protocol.season_check: z <
+    protocol.SEASON_BLOCK_Z; the current season is one season, owner 24 Dec 2026; until then this
+    read "current season z >= -1"). A group with fewer than SERVE_MIN_ROWS rows has no verdict of its
+    own (None): hurt_served_table gives it its parent's (every injury)."""
     if block.get("n", 0) < SERVE_MIN_ROWS:
         return None
-    z_now = ((block.get("by_season") or {}).get(CURRENT) or {}).get("vs_today", {}).get("z")
-    return block["vs_today"]["brier_gain"] > 0 and (z_now is None or z_now >= -1)
+    return block["vs_today"]["brier_gain"] > 0 and not P.season_check(season_zs(block))
 
 
 def later_verdict(block: dict) -> bool:
     """THE rule for later weeks (the points rule the concussion curve was adopted on, the
     sound-and-not-harmful path): on the group's own rows the family is not worse than today's
-    reading on rest-of-season points (z >= -1), nor on the current season (z >= -1). None under
-    SERVE_MIN_ROWS rows: no verdict (not served)."""
+    reading on rest-of-season points (pooled z >= protocol.SOUND_Z), and no season the block carries
+    is clearly worse (protocol.season_check; _pts_vs carries every season's z in z_seasons, an older
+    block only the current season's z_now; until 24 Dec 2026 this read "current season z >= -1").
+    None under SERVE_MIN_ROWS rows: no verdict (not served)."""
     if block.get("n", 0) < SERVE_MIN_ROWS:
         return None
-    return block["z"] is not None and block["z"] >= -1 and (block.get("z_now") is None or block["z_now"] >= -1)
+    return block["z"] is not None and block["z"] >= P.SOUND_Z and not P.season_check(season_zs(block))
 
 
 def _pts_vs(sub: list[dict], new, base, unit: str = "later") -> dict:
@@ -1262,12 +1277,16 @@ def _pts_vs(sub: list[dict], new, base, unit: str = "later") -> dict:
     nw = [pick(new, x) - x["actual_" + unit] for x in sub]
     cl = [x["cluster"] for x in sub]
     pd, ctl = paired_diff(old, nw, cl), paired_diff(old, old, cl)
+    zs = {}
+    for s in [y for y in ZERO_SEASONS if any(x["season"] == y for x in sub)]:   # each scored season's z (season_check)
+        ix = [i for i, x in enumerate(sub) if x["season"] == s]
+        ps = paired_diff([old[i] for i in ix], [nw[i] for i in ix], [cl[i] for i in ix]) if len(ix) >= 2 else None
+        zs[s] = ps and ps["z"] and round(ps["z"], 2)
     now = [i for i, x in enumerate(sub) if x["season"] == CURRENT]
-    pn = paired_diff([old[i] for i in now], [nw[i] for i in now], [cl[i] for i in now]) if len(now) >= 2 else None
     return {"n": len(sub), "mae_base": round(pd["loss_a"], 3), "mae_new": round(pd["loss_b"], 3),
             "gain": round(pd["mean"], 4), "se": pd["se"] and round(pd["se"], 4), "z": pd["z"] and round(pd["z"], 2),
             "pct": round(100 * pd["mean"] / pd["loss_a"], 1) if pd["loss_a"] else None,
-            "n_now": len(now), "z_now": pn and pn["z"] and round(pn["z"], 2), "control": ctl["mean"]}
+            "n_now": len(now), "z_now": zs.get(CURRENT), "z_seasons": zs, "control": ctl["mean"]}
 
 
 def hurt_by_week(rows: list[dict]) -> dict:
@@ -1396,25 +1415,28 @@ def hurt_served_table(res: dict, later_keep: tuple | list = R.HURT_SERVED, later
         if b.get("n", 0) >= 2:
             z_now = ((b.get("by_season") or {}).get(CURRENT) or {}).get("vs_today", {}).get("z")
             r.update({"played": b["played"], "said": b["said"], "brier_today": b["today"]["brier"],
-                      "brier_family": b["family"]["brier"], "z": b["vs_today"]["z"], "z_now": z_now})
+                      "brier_family": b["family"]["brier"], "z": b["vs_today"]["z"], "z_now": z_now,
+                      "z_seasons": season_zs(b)})
         r["served"] = parent if v is None else v
         if v is None:
             r["judged"] = "every injury"
         return r
 
     every = row(res["every_injury"])
-    week = {"rule": f"served when the family's Brier is under today's on the group's rows and z >= -1 on {CURRENT}; "
-                    f"under {SERVE_MIN_ROWS} rows: every injury's verdict",
+    week = {"rule": f"served when the family's Brier is under today's on the group's rows and no season is clearly "
+                    f"worse (z < {P.SEASON_BLOCK_Z:g}); under {SERVE_MIN_ROWS} rows: every injury's verdict",
             "every_injury": every, "other": every["served"],
             "body": {k: row(b, every["served"]) for k, b in res["by_body"].items()},
             "pos": {k: row(b, False) for k, b in res["by_pos"].items()}}
-    later = {"rule": f"passes when the family is not worse than today's curve on later-weeks points (z >= -1) "
-                     f"and on {CURRENT} (z >= -1), {SERVE_MIN_ROWS}+ rows",
+    later = {"rule": f"passes when the family is not worse than today's curve on later-weeks points "
+                     f"(z >= {P.SOUND_Z:g}) and no season is clearly worse (z < {P.SEASON_BLOCK_Z:g}), "
+                     f"{SERVE_MIN_ROWS}+ rows",
              "body": sorted(later_keep), "table": {}}
     for k, b in (res.get("points_later") or {}).get("by_body", {}).items():
         v = later_verdict(b)
         later["table"][k] = {"n": b.get("n", 0), **({"mae_today": b["mae_base"], "mae_family": b["mae_new"],
-                                                     "pct": b["pct"], "z": b["z"], "z_now": b["z_now"]}
+                                                     "pct": b["pct"], "z": b["z"], "z_now": b["z_now"],
+                                                     "z_seasons": season_zs(b)}
                                                     if b.get("n", 0) >= 2 else {}), "passes": bool(v)}
     later["passes"] = sorted(k for k, r in later["table"].items() if r["passes"])
     if later_by_rule:
