@@ -1,4 +1,19 @@
-# Mate-out gap, Stage 1: does the Blend's number miss a key teammate's absence?
+# Mate-out gap: does the Blend's WR/TE number miss a key teammate's absence?
+
+## Bottom line (project review, 24 Dec 2026; written by hand, a re-run of either `report` command drops it)
+
+**The Blend is under on stand-ins in the first game a key teammate is out, but the registered fix does not lower the miss. Nothing changes; the switch stays OFF.**
+
+- **Miss size, the registered primary (`mate_gap_lean / nested_w`, MAE on all served WR+TE rows):** gain -0.00005 a row (SE 0.00031, z -0.17, -0.001% of the error). By season, gain (z): 2021 0 (unchanged), 2022 -0.00015 (-0.16), 2023 -0.00063 (-1.15), 2024 +0.00061 (+0.54), 2025 +0.00008 (+0.10), 2026 -0.00024 (-0.42). Rows it moved: -0.0019 a row (z -0.16).
+- **Pick-right on close pairs (within 3.0):** 59.824% before, 59.826% after on the same pairs (+0.002 points, z +0.22). By season, after minus before: 0, +0.009, -0.019, -0.001, +0.042, -0.021 points.
+- **n:** 21,563 rows, 489,866 close pairs, 686 leaned rows (562 moved).
+- **`protocol.verdict` on the primary:** adopt on the sound path only (pooled z -0.17 and moved-row z -0.16 both at least -1, no season below z -2); 2-SE and small-win fail; expected realised gain 0. A pass by the letter with no gain: `scripts/derived_mategap.py` is wired with `ON` empty and the recommendation is to leave it so.
+- **Every variant, MAE gain (z):** nested_w -0.00005 (-0.17); w_0.1 +0.00008 (+0.23); w_0.25 -0.00054 (-0.64); w_0.5 -0.00291 (-1.75; pick-right -0.078 points, z -2.42); control exactly 0. Stage 1's five measurements are below.
+- **What Stage 1 found (the bias is real):** stand-in WR, 1st game without him: under by a net +0.95 a row (z 3.20, n 394); stand-in TE, 1st game: +0.54 (z 2.05, n 292, opens on 7 of 11 bootstrap seeds). Every stand-in, WR+TE: net +0.69 (z 3.71, n 829), by season +1.25, +0.57, +0.10, +0.69, +1.10, +0.07. The Blend is further under than own_model on the same rows (+0.54), and its mate trigger barely moves the number (mean factor 0.997 where it acts). From the 2nd game on nothing is measurable (net +0.22, z 0.5).
+- **Why the fix fails:** the miss is in the level, not the size of the error (MAE 3.44 on these rows against 3.40 with no teammate out). The vacated-usage number points the right way (4.46 against served 3.47, actual 5.33) but is noisier than the served number (MAE 3.92 against 3.45), so what the lean gains in level it loses in spread.
+- **Open:** the RB diagnostic (top-1 back's 1st game, net +2.52, z 3.0, n 97) is outside this registration; a lean below w 0.1 or the first-game term as a Blend input (owner's approval, FIELDS_VERSION bump, training rebuild) would each need a new registration; `tests.test_mategap` and `tests.test_derived_mategap` are not yet in `OFFLINE_TESTS` (`board.yml`).
+
+# Stage 1: the measurement
 
 Research only: nothing fitted, nothing live changed, no switch on. Pre-registration: `reports/registry/mate_gap.jsonl` (commit 94fecad3; definitions in `scripts/dev/mategap/reg.py`). Code: `scripts/dev/mategap/measure.py`, `lib.py`; tests `tests/test_mategap.py`. Every number: `reports/research_mate_gap.json`. This file is written by `measure.py report`.
 
