@@ -1283,7 +1283,7 @@ def use_published(p: dict, entry: dict | None) -> bool:
         p["pregame"]["range"] = p["range"] = e["range"]
     pp = e.get("p_play")
     p["flags"] = [f for f in p.get("flags") or [] if f.get("code") != "p_play"]
-    if pp is not None and 0 < pp < AV.in_doubt_p():
+    if pp is not None and 0 < pp < AV.in_doubt_p(p.get("pos")):
         p["flags"].append({"code": "p_play", "level": "medium",
                            "text": f"{to_play(pp)}, as published before kickoff: "
                                    f"{healthy_words(e.get('healthy_pts'))}"})
@@ -1305,7 +1305,7 @@ def player_in_doubt(p: dict) -> bool:
     """status.in_doubt on a board player (his listing, chance of playing and hurt_pending): the
     one rule the page's asterisk (players[].in_doubt), rule 5's auto-subs and late swaps and the
     "check news" suggestion read. A starter at 92% with no listing is in doubt everywhere."""
-    return AV.in_doubt((p.get("injury") or {}).get("status"), p.get("p_play"), hurt_pending(p))
+    return AV.in_doubt((p.get("injury") or {}).get("status"), p.get("p_play"), hurt_pending(p), p.get("pos"))
 
 
 _in_doubt = player_in_doubt     # the planner's name for it (rule 5)
@@ -1324,7 +1324,7 @@ def chance_recalibrated(p: dict) -> bool:
 
 def slight_doubt(p: dict) -> bool:
     """status.slight_doubt on a board player: unlisted and under the slight-miss cut to miss (the star only)."""
-    return AV.slight_doubt(_st(p), p.get("p_play"), hurt_pending(p), chance_recalibrated(p))
+    return AV.slight_doubt(_st(p), p.get("p_play"), hurt_pending(p), chance_recalibrated(p), p.get("pos"))
 
 
 def sub_sound(p: dict) -> bool:
@@ -1901,7 +1901,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["sleeper_pts"] = None if m.get("sleeper") is None else round(m["sleeper"], 1)
         p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)
-        if 0 < m["p_play"] < AV.in_doubt_p():
+        if 0 < m["p_play"] < AV.in_doubt_p(p["pos"]):
             # QBs: the chance he takes a snap from starter certainty (scripts/qb_avail.py), so a
             # healthy backup reads low too; others: status x final practice.
             # A chance from the hurt family says so: his status is left over from the game.
