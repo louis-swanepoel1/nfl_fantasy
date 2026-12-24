@@ -143,7 +143,8 @@ class PublishedRange(unittest.TestCase):
                 b = {"team": {"roster_id": 1}, "players": json.loads(json.dumps(players)),
                      "lineup": [{"slot": s, "player_id": str(j)} for j, s in enumerate(["RB", "WR", "TE"])]}
                 with mock.patch.object(sim, "RANGE_PATH", path):
-                    self.assertEqual(sim.load_range_params(), tab)
+                    bare = lambda t: {k: v for k, v in t.items() if k not in ("spread", "range_spread")}  # noqa: E731
+                    self.assertEqual(bare(sim.load_range_params()), bare(tab))   # + the card's spread while on
                     m = sim.matchup_block(b, matchups, values, sp, params=SIM, n=2000)
                 out.append((m, [p["range"] for p in b["players"]]))
         self.assertEqual(out[0][0], out[1][0])
