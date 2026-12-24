@@ -126,6 +126,7 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 ## 3. Research queue (run weekly)
 
 ### Page trims: This week (owner, 24 Dec 2026)
+- **PR 135 merged** (25 Dec, 00:16 SAST, merge b3eb101, CI green). First live board: check the QB changes card (JAX/PIT were head-only on saved boards).
 - **Round 3 passed; PR 135 up** (24 Dec): QB-change lines only with Better/Worse, four method sentences behind ⓘ, League fold summary and play-caller second sentence dropped. Merges when green.
 - **Round 2 reviewed by the chief of staff** (24 Dec, 941db49f; gate 3,808 OK, smoke 115 OK): QB changes effects only, Start/Sit note behind ⓘ, Good stashes rows fixed. Sent back as round 3: drop effect lines with no Better/Worse (9 of 38 were bare names, incl. owned QBs); move the Trades FAAB/pick-swap, play-caller finding and keeper-surplus method sentences behind ⓘ; drop "Our number still counts the earlier games." and the League fold summary; keep quips, waiver schedule, hit rates, empty states.
 - **Owner** (screenshot of the This week Auto-subs card: "Chase Brown · auto-sub Pat Bryant / Kicks off Sat, 26 Dec at 23:30 SAST · sub Fri 23:30 / Auto-sub Bryant for Brown by Fri 23:30."): "Remove future weeks from bottom of "this week" tab. Screenshot shows the auto sub time so repetitively. State it once only".
