@@ -846,8 +846,9 @@ The four conditions:
    differing leaves in 18 files. Scores exactly 0.
 4. **Gate and docs: pass.** `scripts/dev/gate.py --no-numpy`, full: 157 modules, "Ran 3890 tests in 558.450s ... OK
    (skipped=89)". `scripts/dev/docs_check.py --base origin/main`: "missing lines and tokens: 0" (CLAUDE.md rule
-   tokens 1361, 0 missing). Both on 9a55894d; this section's commit changes only this file and the registry file, and
-   both were run again on it (counts in the hand-off).
+   tokens 1361, 0 missing). Both on 9a55894d; this section's commit (a88b4dc4) changes only this file and the registry
+   file, and both were run again on it: the same 157 modules, "Ran 3890 tests in 527.620s ... OK (skipped=89)", and
+   "missing lines and tokens: 0".
 
 **Diagnostic `early_week_replay`: run, and it could not show the change.** `build_board.py --replay 14` (numpy
 hidden, network blocked, clock frozen, scratch copies with their own cache copy) built Week 14 on the head and on the
@@ -881,3 +882,30 @@ Registry: results recorded for all four variants in `reports/registry/qb_later_o
 and unadoptable, said for completeness: the scratch wrapper that read the dry run's block, and a first attempt at
 the boards with the clock at the snapshot's time (16:20 SAST), which stopped before any board because the cached
 schedule had expired by then; no number came from it.
+
+### Project manager's review of round 2, 24 Dec 2026
+
+Verdict on the registered primary `switch_on_rbwr_as_approved`: **passes, 4 of 4 conditions**, as a confirmation of
+the owner's decision on rows already seen; nothing here is fresh evidence. Miss size and pick-right, mean leg (the
+wired one), pooled 2021-26: rest-of-season sum MAE 9.424 -> 9.336, +0.88% (z 6.98; `protocol.verdict`: adopt, 2-SE
+path); weekly +0.45% (z 8.77); close pairs picked right +2.50 points (z 6.26), RB pairs +2.41 (z 4.29), WR +3.02,
+TE 0.00. Every season, rest-of-season sum: +0.95, +1.14, +1.32, +0.93, +0.75, +0.17%. I read these again from
+`reports/later_weeks_r1_flat_wr.json` (`round1_rbwr_rerun`); they match.
+
+Checked by me on the files: the only code change since ef7ae138 is `R1_FLAT_POS = ("RB", "WR")`
+(`DERIVED_R1_FLAT` True, share 0.30, `R1_FLAT_BASES` ("mean",) unchanged); `QB_IN_DOUBT_P` is in `derived_r6.ON`;
+no other switch moved; `data/` and `BACKLOG.md` untouched. `tests.test_r1_flat` + `tests.test_qb_in_doubt`, numpy
+hidden: 36 OK. The independent review passed with notes; I closed its three text notes (the `model.py` comment and
+the `On` class docstring in `tests/test_r1_flat.py` now say RB and WR, commit f1a44025; Verification item 4 above
+now carries the final-head counts). Its other two notes stand as disclosed: line 525's "wrong way in the latest
+season" is history of the earlier WR-only choice, and RB 2022 is stored as 2.025 (shown as +2.02 or +2.03).
+
+Gate on f1a44025 (the last commit that touches code or tests): `scripts/dev/gate.py --no-numpy`, 157 modules, "Ran
+3890 tests in 484.768s ... OK (skipped=89)". `scripts/dev/docs_check.py --base origin/main` on the final head:
+"missing lines and tokens: 0".
+
+What nobody has shown: an RB number moving on a built board. Week 16 has no week after next (12 boards: 0 differing
+leaves, expected), and the Week 14 replay fell back to the earlier model on both sides for want of a Blend export
+fitted for Week 14 or earlier. The wiring rests on the unit pins and three caught mutations. Separate from this
+change: the live build's WR input guard sent WR to the earlier model (2 of 1,737 inputs out of range); the chief of
+staff should look at it before the next live build.
