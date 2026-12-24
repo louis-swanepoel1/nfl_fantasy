@@ -122,5 +122,105 @@ class HitBarTest(unittest.TestCase):
         self.assertEqual({c["gsis"]: c["hit"] for c in cs}, {"c": 1, "d": 0})
 
 
+import score as S  # noqa: E402
+
+
+def srow(season, s, lift, week=1, team="A", pos="WR", g="x", hit=0.0, rank=1):
+    return {"season": season, "week": week, "team": team, "pos": pos, "gsis": g, "s": s, "bs": s, "our": 5.0,
+            "actual": 5.0 + lift, "lift": lift, "hit": hit, "rank": rank}
+
+
+def season_rows(season, hi, lo):
+    """A no-sign row (lift 0), an event at share 0.30 (lift hi) and one at 0.12 (lift lo)."""
+    return [srow(season, 0.0, 0.0, week=1), srow(season, 0.30, hi, week=2), srow(season, 0.12, lo, week=3)]
+
+
+class ScoreTest(unittest.TestCase):
+    def test_baseline_reads_only_no_sign_rows_of_the_named_seasons(self):
+        rs = [srow(2020, 0.0, 2.0), srow(2020, 0.05, 4.0), srow(2020, 0.10, 50.0), srow(2021, 0.0, 90.0)]
+        b = S.baseline(rs, [2020])
+        self.assertEqual(b["lift"], {"WR": 3.0})
+        self.assertEqual(b["n"], {"WR": 2})
+
+    def test_utility_is_net_of_the_baseline_and_counts_the_cut_itself(self):
+        rs = [srow(2021, 0.20, 3.0), srow(2021, 0.30, 5.0), srow(2021, 0.10, -4.0)]
+        b = {"lift": {"WR": 1.0}, "hit": {"WR": 0.0}}
+        self.assertEqual(S.utility(rs, 0.20, b), 6.0)
+        self.assertEqual(S.utility(rs, 0.225, b), 4.0)
+        self.assertEqual(S.utility(rs, 0.10, b), 1.0)
+
+    def test_control_against_itself_is_exactly_zero(self):
+        rs = [srow(y, s, l, week=w) for y in (2021, 2022) for w, (s, l) in enumerate([(0.1, 3.3), (0.2, -7.1), (0.4, 9.9)])]
+        b = {"lift": {"WR": 0.7}, "hit": {"WR": 0.1}}
+        per = S.paired(rs, 0.2, 0.2, b)
+        for d in per.values():
+            self.assertEqual((d["gain"], d["se"], d["z"], d["sum"], d["n_diff"]), (0.0, 0.0, 0.0, 0.0, 0))
+        self.assertEqual(S.P.pooled(per)["gain"], 0.0)
+
+    def test_paired_sign_a_lower_cut_adds_the_rows_between(self):
+        rs = [srow(2021, 0.15, 3.0, week=1), srow(2021, 0.30, 9.0, week=2), srow(2021, 0.0, 0.0, week=3)]
+        b = {"lift": {"WR": 1.0}, "hit": {"WR": 0.0}}
+        self.assertEqual(S.paired(rs, 0.2, 0.1, b)[2021]["sum"], 2.0)
+        self.assertEqual(S.paired(rs, 0.1, 0.2, b)[2021]["sum"], -2.0)
+        self.assertEqual(S.subset(rs, 0.2, 0.1, b, seasons=(2021,))["n"], 1)
+
+    def test_nested_pick_never_reads_the_scored_season(self):
+        base = season_rows(2020, 5.0, -5.0)                 # 2020: best cut anywhere over 0.12 up to 0.30
+        plant = season_rows(2021, -50.0, 100.0)             # 2021 alone would pick the floor
+        a = S.nested_pick(base + plant, seasons=(2021, 2022))
+        self.assertEqual(a[2021]["cut"], 0.2)               # ties 0.125..0.30: the lower middle
+        self.assertEqual(a[2021]["cut"], S.nested_pick(base, seasons=(2021,))[2021]["cut"])
+        self.assertEqual(a[2021]["b"], S.nested_pick(base, seasons=(2021,))[2021]["b"])
+        self.assertLess(a[2022]["cut"], 0.125)              # 2022 does read 2021
+        self.assertEqual(S.pick_from_curve(S.curve(plant, S.baseline(plant, [2021])))[0], 0.075)
+
+    def test_tie_rule_median_lower_of_two_middles(self):
+        self.assertEqual(S.tie_median([0.1, 0.2, 0.3, 0.4], [1, 1, 1, 1]), 0.2)
+        self.assertEqual(S.tie_median([0.1, 0.2, 0.3], [1, 1, 1]), 0.2)
+        self.assertEqual(S.tie_median([0.1, 0.2, 0.3], [0, 1, 0.5]), 0.2)
+
+    def test_grid_edge_is_extended_and_flagged(self):
+        u = {c: 0.0 for c in S.FULL}
+        u[0.10] = 1.0
+        self.assertEqual(S.pick_from_curve(u), (0.10, False))        # extended down, 0.10 still best: not an edge
+        u[0.05] = 2.0
+        self.assertEqual(S.pick_from_curve(u), (0.05, True))         # the extended edge: never an answer
+        u = {c: 0.0 for c in S.FULL}
+        u[0.50], u[0.60] = 1.0, 2.0
+        self.assertEqual(S.pick_from_curve(u), (0.60, False))
+        u[0.80] = 3.0
+        self.assertEqual(S.pick_from_curve(u), (0.80, True))
+        u[0.30] = 9.0                                                # an inside best never reads the extension
+        self.assertEqual(S.pick_from_curve(u), (0.30, False))
+
+    def test_merge_cells_merges_neighbours_under_30(self):
+        self.assertEqual(S.merge_cells([10, 10, 10, 40, 5, 5]), [(0, 2), (3, 5)])
+        self.assertEqual(S.merge_cells([30, 30]), [(0, 0), (1, 1)])
+        self.assertEqual(S.merge_cells([5, 5]), [(0, 1)])
+        self.assertEqual(S.merge_cells([29, 1, 0, 0]), [(0, 3)])
+        for a, z in S.merge_cells([3, 40, 7, 22, 2, 31, 4]):
+            self.assertGreaterEqual(sum([3, 40, 7, 22, 2, 31, 4][a:z + 1]), 30)
+
+    def test_view_keeps_only_free_agent_proxies_and_ranks_by_our_number(self):
+        def raw(g, our, seat, seat_any, s_known=0.3, s_any=0.3):
+            return {"group": "REC", "season": 2021, "week": 3, "team": "A", "pos": "WR", "gsis": g, "our": our,
+                    "actual": our + 1, "hit": 0, "share_rank": seat, "share_rank_any": seat_any, "s_known": s_known,
+                    "s_any": s_any, "absent": [{"cls": "out_row", "share": 0.3, "first": False}]}
+        rs = [raw("a", 4.0, 3, 2), raw("b", 9.0, 4, 3), raw("c", 6.0, 5, 4)]
+        self.assertEqual([(r["gsis"], r["rank"]) for r in S.view(rs, "REC")], [("b", 1), ("c", 2), ("a", 3)])
+        self.assertEqual([r["gsis"] for r in S.view(rs, "REC", absent="any")], ["b", "c"])
+        self.assertEqual([r["gsis"] for r in S.view(rs, "REC", below=3)], ["b", "c"])
+        self.assertEqual({r["s"] for r in S.view(rs, "REC", first=True)}, {0.0})
+
+    def test_decide_thin_or_edge_never_replaces(self):
+        v = {"proposed": 0.3, "today": 0.2, "pooled": {"gain": 1.0}, "blocks": [], "proposed_edge": False}
+        self.assertTrue(S.decide(v, {"adopt": True}, False)["replace"])
+        self.assertFalse(S.decide(v, {"adopt": True}, True)["replace"])
+        self.assertFalse(S.decide(dict(v, proposed_edge=True), {"adopt": True}, False)["replace"])
+        self.assertFalse(S.decide(dict(v, blocks=[{"season": 2026, "z": -2.4}]), {"adopt": True}, False)["replace"])
+        self.assertFalse(S.decide(dict(v, pooled={"gain": -0.1}), {"adopt": True}, False)["replace"])
+        self.assertFalse(S.decide(dict(v, proposed=0.2), {"adopt": True}, False)["replace"])
+
+
 if __name__ == "__main__":
     unittest.main()
