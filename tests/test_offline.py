@@ -338,16 +338,23 @@ class Rules(unittest.TestCase):
 
     def test_rule1_receiver_share_blends_the_whole_season(self):
         """A WR/TE target share is 75% his season so far, 25% the recent window
-        (reports/qb_change.md: better in all six seasons 2021-26)."""
+        (reports/qb_change.md: better in all six seasons 2021-26), from his third healthy game of the season; the
+        window alone before it (model.SHARE_SPLIT_TUNED, reports/research_share_games.md)."""
         ctx = Ctx(fixtures.inputs())
         sp = ctx.inp.sleeper_players["1"]
         blended = ctx.profile("1", sp)["role"]["share"]
-        with mock.patch.object(model, "SEASON_SHARE_BLEND", 0.0):
-            recent = Ctx(fixtures.inputs()).profile("1", sp)["role"]["share"]
+        with mock.patch.object(model, "SHARE_SPLIT_TUNED", False):       # the switch off: 75/25 from the first game
+            flat = Ctx(fixtures.inputs()).profile("1", sp)["role"]["share"]
+            with mock.patch.object(model, "SEASON_SHARE_BLEND", 0.0):
+                recent = Ctx(fixtures.inputs()).profile("1", sp)["role"]["share"]
         games = [g for g in ctx.profile("1", sp)["role"]["games"] if g["healthy"]]
         w = [model.NOISE_WEIGHT if g["noise"] else 1.0 for g in games]
         season = sum(x * g["share"] for x, g in zip(w, games)) / sum(w)
-        self.assertAlmostEqual(blended, 0.25 * recent + 0.75 * season, places=6)
+        self.assertAlmostEqual(flat, 0.25 * recent + 0.75 * season, places=6)
+        self.assertNotAlmostEqual(flat, recent, places=4)
+        # the shipped switch: one of the two, by his healthy games this season (tests/test_share_split.py pins which)
+        want = flat if model.season_share_blend("WR", len(games)) else recent
+        self.assertAlmostEqual(blended, want, places=9)
 
     def test_rule3_big_pass_game_down_weighted(self):
         """A 45+ pass game stays in the window at NOISE_WEIGHT of a normal game's weight."""

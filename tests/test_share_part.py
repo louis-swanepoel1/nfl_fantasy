@@ -56,7 +56,8 @@ class Part(unittest.TestCase):
         h = _hist()
         self.assertEqual(h.part("wr3", "T0", 2026, 9), 0.0)          # none of the team's last 4 games, never listed
         self.assertEqual(h.part("wr1", "T0", 2026, 9), 1.0)
-        on = _fields(h)
+        with mock.patch.object(OM, "DERIVED_R4", False):             # the 4-game window's arithmetic (a WR reads the
+            on = _fields(h)                                          # team's last 12 games with the derived priors on)
         self.assertAlmostEqual(on["wr1"]["om_tsh"], 8 / 18)
         self.assertAlmostEqual(on["wr2"]["om_tsh"], 6 / 18)
         self.assertAlmostEqual(on["te"]["om_tsh"], 4 / 18)
