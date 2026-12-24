@@ -158,6 +158,7 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
   - RB+WR later weeks are on for 2027: +0.88%, 6 of 6 seasons, pick-right +2.5.
   - PR 133 holds the QB cut and later weeks; the season-rule PR follows once 133 merges, because both edit CLAUDE.md, board.yml and index.html.
   - Open question for the owner: the concussed-QB seam (38% next week while the week is on, then 0 this week until the report rules).
+- **Owner** (option card, 24 Dec): QB seam → "Out curve both weeks (Recommended)". Season-rule round 4: QBs read the standard Out curve for next week too; kickers unchanged.
 
 ### How we work: project managers (owner, 24 Dec 2026)
 - **Owner:** "Opus task running over an hour? Check what's going on there. The structure of development needs to change. You are chief of staff. You must deploy project management agents. Project management agents should deploy agents to complete the most granular tasks. This is how we will work going forward. Also kick off the next tasks".
