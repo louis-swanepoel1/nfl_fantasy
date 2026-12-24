@@ -305,3 +305,15 @@ primary is unchanged and nothing was re-tuned. Round-2 facts are in `reports/qb_
 
 One small script change outside the report: `mkjson.py` now carries the hand-written `round2` block over, so a
 re-run of it still leaves this json unchanged.
+
+**Project manager's round-2 review (24 Dec 12:40 SAST), at ac0ae970.**
+- Re-ran `inputs.py` (six sha256 ok), `run.py` and `compare.py`: 0 differences in 3,117 numeric leaves, no path
+  string differs. Primary `qb_nested`: `protocol.verdict` adopt (sound path, z 3.15 / 0.0 / 11.06).
+- Recomputed from the frame, apart from the scorer: 5,255 QB rows, 3,073 scored; 2022-26 flags 1,861 (336 sat)
+  at 0.95 against 447 (287 sat) nested; starter-level 840 rows, 24 sits, 568 flags (22 sat) against 36 (18 sat);
+  stars lost by season 1, 1, 2, 0, 0. The cost line in §1 holds.
+- Switch: `QB_IN_DOUBT_P` 0.83 is not in `derived_r6.ON`; `status.in_doubt_cuts()` reads 0.95 / 0.95.
+- Full offline gate again on the head commit, numpy hidden: 151 modules, "Ran 3803 tests in 549.952s ... OK
+  (skipped=89)".
+- Still open: the before/after build of the 12 real boards for the page change (needs a cache with Sleeper's league
+  files); the browser tests ran in the worker's run (148 tests OK), not in this gate run.
