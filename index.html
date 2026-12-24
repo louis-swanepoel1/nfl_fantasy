@@ -1825,32 +1825,31 @@ function renderWeek(b) {
   // a pair "locked in" (his sub has kicked off, he hasn't) stays until he kicks off.
   // The words (.say) are for seasoned managers: the decision, then the numbers (none on an auto-sub, 5 Dec 2026), at most two
   // sentences and 140 characters (model.SAY_MAX; the smoke test holds every item to it).
-  // An auto-sub's line of kickoffs gives his sub's too: the deadline in the words is the earlier one.
+  // The deadline is stated once, in the words (owner, 24 Dec 2026: "State it once only"): an auto-sub whose sentence
+  // gives a clock time has no kickoff line; any other item keeps one "Kicks off" line unless its sentence names that kickoff.
   const ls = (b.late_swap || []).filter(s => !playedP(P[s.player_id] || { kickoff_utc: s.kickoff_utc })
     && !(s.backup && s.backup.player_id && playedP(P[s.backup.player_id]))
     && !(s.sub && s.sub.player_id && !s.locked_in && playedP(P[s.sub.player_id] || { kickoff_utc: s.sub.kickoff_utc })));
   const autoN = ls.filter(s => s.kind === "auto_sub").length;
+  const kickLine = s => {
+    const t = String(s.text || "");
+    const stated = s.kind === "auto_sub" ? /\b\d{1,2}:\d\d\b/.test(t) : !!(s.kickoff_utc && t.includes(short(s.kickoff_utc)));
+    return stated ? "" : `<div class="meta">Kicks off ${when(s.kickoff_utc)} SAST</div>`;
+  };
   const swaps = ls.length ? ls.map(s => `<div class="item"><b>${esc(s.name)}</b>${s.kind === "auto_sub" && s.sub ? ` · auto-sub <b>${esc(s.sub.name)}</b>` : ""}
-      <div class="meta">Kicks off ${when(s.kickoff_utc)} SAST${s.kind === "auto_sub" && s.sub && s.sub.kickoff_utc && !s.locked_in ? ` · sub ${short(s.sub.kickoff_utc)}` : ""}</div>
+      ${kickLine(s)}
       <div class="say">${esc(s.text)}</div></div>`).join("") : `<p class="empty">No starters in doubt still to play.</p>`;
   const subMeta = autoN ? (() => { const e = ls.find(s => s.kind === "auto_sub");
     return isNum(e.auto_subs_used) && isNum(e.auto_subs_allowed) ? `${e.auto_subs_used} of ${e.auto_subs_allowed} used` : `${autoN} set`; })() : "";
   const swapCard = ls.length ? `<section class="card" id="late-swap"><div class="ch"><h2>${autoN ? "Auto-subs" : "Late swap"}</h2><span class="meta">${autoN ? subMeta : `${ls.length} to watch`}</span></div>${swaps}</section>`
     : fold("Late swap", "None needed", swaps);
-  // No "Week N lineup" teaser (owner, 4 Dec 2026: "It has a tab so remove from bottom of lineup"): next week is
-  // Future lineups' first tab. Without a future block, Future weeks' one line still points there.
-  const C = b.coming;
-  const hasFuture = ((b.future && b.future.weeks) || []).length > 0;
-  const ahead = hasFuture ? ""
-    : C && C.summary ? `<section class="card"><div class="ch"><h2>Future weeks</h2><a class="meta" href="#/future-weeks" data-goto="coming">Open ›</a></div>
-      <div class="flag ${(C.weeks || []).some(w => w.short) ? "medium" : "good"}" style="margin-top:0">${esc(C.summary)}</div></section>` : "";
+  // This week has no Future weeks block (owner, 24 Dec 2026: "Remove future weeks from bottom of this week tab"); Future weeks is in More.
 
   // A week with no game (a bye, the season over: board.bracket.now) has no lineup to set: the card says why and what's next.
   // A game not set yet keeps the lineup, under a card that says so.
   const tbd = (bracketNow(b) || {}).state === "tbd" && !(b.matchup && b.matchup.win_prob != null) ? noGameCard(b) : "";
-  // The season over: the card says no game is left, so no Future weeks line says it again.
-  document.getElementById("week").innerHTML = noGameWeek(b) ? noGameCard(b) + (bracketNow(b).state === "out" ? "" : ahead)
-    : tbd + matchupHero(b.matchup, b.team, b.week, b) + compare + qbAlert + ccAlert + swapCard + ahead;
+  document.getElementById("week").innerHTML = noGameWeek(b) ? noGameCard(b)
+    : tbd + matchupHero(b.matchup, b.team, b.week, b) + compare + qbAlert + ccAlert + swapCard;
 }
 
 // The game line as one tile (owner, 4 Dec 2026: "plus and minus for over/under is confusing"): his team's implied
