@@ -650,3 +650,24 @@ The chief of staff's six points, in order.
 **Where this leaves the choice.** Round 1's primary does not pass. The WR-only mean-basis variant passes its own
 rule but was chosen after seeing round 1, so the only fresh evidence would be weeks graded after a switch-on, and
 there are none left in 2026. Nothing is switched on; a switch changes only on the owner's word.
+
+## Round 2: project manager's review (24 Dec 2026)
+
+Checked against the files, not the workers' summaries:
+
+- **Pre-registration order holds.** The three register lines of `reports/registry/later_weeks_r1_flat_wr.jsonl` are
+  stamped 09:19:56 UTC (11:19 SAST) and unchanged since commit `0be71c93`; the three result lines are stamped
+  09:24:36 UTC (11:24 SAST). The script's diff against `0be71c93` removes only the `run()` stub. Round 1's registry
+  file has no diff since `84a9ef06`.
+- **Numbers.** The report's round-2 tables match `reports/later_weeks_r1_flat_wr.json` (`decision`,
+  `reproduction_gates`, `exact_zero`): mean leg 9.424 → 9.367, +0.58% (z 5.16), 2-SE path, 6 of 6 seasons, 2026
+  +0.26% (z 0.87), WR starters +0.93% (z 2.33), pick-right z 6.08; median leg +0.21% (z 4.63), small-win by the rule
+  alone, refused by the registry as a diagnostic.
+- **Switches.** `DERIVED_R1_FLAT`, `DERIVED_BASE_CHEAP`, `DERIVED_BASE`, `DERIVED_NEXT` and `DERIVED_STACK` are all
+  `False`; `R1_FLAT_POS == ("RB", "WR")`. The six later-week suites re-run with numpy hidden: 90 tests, OK (1 skip).
+- **Week 16 boards.** Re-read independently: all 13 saved boards are Week 16 and every `ros.weekly` holds only
+  weeks 16 and 17, so no week after next exists and a switch-on moves nothing for the rest of 2026.
+- **Gate.** The saved log reads 154 modules, 3,845 tests, OK (89 skipped), exit 0; not re-run in this review.
+
+Still open: no replay build, so there is no real before/after of the owner's drop, waiver and trade order for a week
+where later weeks exist; "no change today" rests on no rest-of-season number moving, not on a re-rank.
