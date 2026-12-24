@@ -1759,27 +1759,47 @@ function renderWeek(b) {
   // roster (a player of mine on the team, or my DEF playing against it), games still to come,
   // my players' teams first. No such team: no section at all.
   // A team whose game has kicked off since the build is played too (no stale advice).
-  // A change (the expected starter isn't last game's) reads "old → new" with who is out and his
-  // starts in the last six; a check (same starter, Sleeper lists another QB first) reads as its
-  // own line. The same man is never on both sides of the arrow: such a row is a check or nothing.
+  // Effects only (owner, 24 Dec 2026: "QB changes block: remove all the explanations. Just list what the projected
+  // affect is. I.e. better for defense, worse for wode receiver, etc. based on players owned"): a change reads
+  // "TEAM: New for Old", then one "Better for / Worse for" line per owned player it touches and one for my DEF facing
+  // the team. The sign and colour are his own "QB change" effect chip's when he has one, else the row's effect word
+  // (the new QB's direction for his own offence: the DEF facing him reads the reverse); neither: his name alone.
+  // A check (same starter, Sleeper lists another QB first) reads "TEAM: expect New" only. No reasons. The same man is
+  // never on both sides: such a row is a check or nothing.
   const qbKey = n => String(n || "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "");
   const qbLast = n => String(n || "?").split(" ").filter(x => !/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(x)).pop() || "?";
-  const qbLine = c => {
-    const chg = (c.change ?? (c.kind !== "check news")) && c.old && c.new && qbKey(c.old) !== qbKey(c.new);
-    if (chg) return `${esc(c.old)} → <b>${esc(c.new)}</b>${c.note ? `<div class="meta">${esc(c.note)}</div>` : ""}`;
-    if (c.kind === "check news" && c.note) return esc(c.note);
-    return c.sleeper_qb1 && c.new && qbKey(c.sleeper_qb1) !== qbKey(c.new)
-      ? `Sleeper lists ${esc(qbLast(c.sleeper_qb1))} first; we expect ${esc(qbLast(c.new))}` : "";
+  const qbChg = c => (c.change ?? (c.kind !== "check news")) && c.old && c.new && qbKey(c.old) !== qbKey(c.new);
+  const qbNames = c => {   // the script's short names (two Allens: which one), else last names, else in full
+    let n = c.new_short || qbLast(c.new), o = c.old_short || qbLast(c.old);
+    if (qbKey(n) === qbKey(o)) { n = c.new; o = c.old; }
+    return [n, o];
   };
-  const qcs = (b.qb_changes || []).filter(c => c && !c.played && !playedP({ kickoff_utc: c.kickoff_utc }) && qbLine(c))
+  const qbHead = c => {
+    if (qbChg(c)) { const [n, o] = qbNames(c); return `<b>${esc(c.team)}</b>: ${esc(n)} for ${esc(o)}`; }
+    const chk = c.new && (c.kind === "check news" || (c.sleeper_qb1 && qbKey(c.sleeper_qb1) !== qbKey(c.new)));
+    return chk ? `<b>${esc(c.team)}</b>: expect ${esc(c.new_short || qbLast(c.new))}` : "";
+  };
+  const qbEff = (id, def, c) => {   // [word, tone class] for one owned player (or my DEF) on a change row
+    const p = players.find(x => id != null && String(x.id) === String(id));
+    const a = ((p && !playedP(p) && p.adjustments) || []).find(x => x && x.label === "QB change" && isNum(x.pct) && ADJ_TONE[x.tone]);
+    if (a) return Number(a.pct) > 0 ? ["Better", ADJ_TONE[a.tone]] : Number(a.pct) < 0 ? ["Worse", ADJ_TONE[a.tone]] : ["", ""];
+    const up = c.effect === "better" ? !def : c.effect === "worse" ? def : null;
+    return up === null ? ["", ""] : up ? ["Better", "good"] : ["Worse", "bad"];
+  };
+  const qbEffLines = c => {
+    if (!qbChg(c)) return "";
+    const mine = (c.mine || []).filter(m => m && m.name);
+    const lasts = mine.map(m => qbLast(m.name));
+    const who = mine.map((m, i) => [m.player_id, false, `${lasts.filter(x => x === lasts[i]).length > 1 ? m.name : lasts[i]}${m.pos ? ` (${m.pos})` : ""}`]);
+    const d = c.my_def || {}, dt = d.team || d.name;
+    if (dt) who.push([d.player_id, true, `your DEF (${dt})`]);
+    return who.map(([id, def, label]) => { const [w, cls] = qbEff(id, def, c);
+      return `<div class="qc-eff">${w ? `<span class="chip ${cls}">${w} for ${esc(label)}</span>` : esc(label)}</div>`; }).join("");
+  };
+  const qcs = (b.qb_changes || []).filter(c => c && !c.played && !playedP({ kickoff_utc: c.kickoff_utc }) && qbHead(c))
     .sort((x, y) => ((y.mine || []).length - (x.mine || []).length));
-  const qbDef = c => { const t = (c.my_def || {}).team || (c.my_def || {}).name; if (!t) return "";
-    const chg = (c.change ?? (c.kind !== "check news")) && c.old && c.new && qbKey(c.old) !== qbKey(c.new);
-    return `<div class="meta">Your defence: ${esc(t)} faces ${chg ? `${esc(c.my_def.faces || qbLast(c.new))} (new QB)` : esc(c.team)}</div>`; };
   const qbAlert = qcs.length ? `<section class="card" id="qb-changes"><div class="ch"><h2>QB changes</h2><span class="meta">${qcs.length} team${qcs.length > 1 ? "s" : ""}</span></div>
-    <div class="qc-rows">${qcs.map(c => `<div class="item"><b>${esc(c.team)}</b>: ${qbLine(c)}
-      ${(c.mine || []).length ? `<div class="meta">Your players: ${c.mine.map(m => esc(m.name)).join(", ")}</div>` : ""}
-      ${qbDef(c)}</div>`).join("")}</div></section>` : "";
+    <div class="qc-rows">${qcs.map(c => `<div class="item"><div class="qc-head">${qbHead(c)}</div>${qbEffLines(c)}</div>`).join("")}</div></section>` : "";
   // New play caller (board.caller_changes, scripts/caller_changes.py; owner, 14 Dec 2026: "Alert + dated record"):
   // display only, no number moves. Same rule as the QB alert: a team shows when one of this board's players or a
   // listed free agent is on it; the rest fold into one line. Once the team's game has kicked off (the clock, or a
@@ -3218,7 +3238,7 @@ function renderAbout(b) {
   if ((T.rules || []).length) note("Trades", "<ul>" + T.rules.map(r => `<li>${esc(r)}</li>`).join("") + "</ul>");
   if ((T.notes || []).length) note("Trades", (T.notes || []).map(esc).join(" "));
   if (T.engine) note("Trades", `Suggested trades are fair: both sides' gains (rest of season plus keeper value, in points over replacement) within the "even" band, so a close one may lean to you. Each would plausibly be accepted: the other team loses no more than ${esc(T.engine.tol_min)} points or ${Math.round((T.engine.tol_pct || 0) * 100)}% of what it gives, by its own needs and playoff odds.`);
-  const order = ["Lineup", "Matchup odds", "QB vs defense", "Defense", "Kickers", "Waivers", "Go for it", "Players to gamble on", "Good stashes", "Keeper stashes", "Future weeks", "Wrap", "League odds", "Keepers", "Trades"];
+  const order = ["Lineup", "Start/Sit", "Matchup odds", "QB vs defense", "Defense", "Kickers", "Waivers", "Go for it", "Players to gamble on", "Good stashes", "Keeper stashes", "Future weeks", "Wrap", "League odds", "Keepers", "Trades"];
   const topics = Object.keys(NOTES).sort((a, c) => (order.indexOf(a) + 99) % 99 - (order.indexOf(c) + 99) % 99);
   const notes = topics.map(t => `<details class="card fold about"><summary><h2>${esc(t)}</h2><span class="fsum"></span></summary><div class="fbody">${[...new Set(NOTES[t])].map(h => `<p>${h}</p>`).join("")}</div></details>`).join("");
   const src = Object.entries(b.sources || {}).map(([k, v]) => `<li>${esc(k)}: fetched ${when(v.fetched_at)}${v.source_updated_at ? `, published ${when(v.source_updated_at)}` : ""}</li>`).join("");
@@ -3378,8 +3398,7 @@ function ssDraw() {
   const half = (side, r) => ssHalf(side, r, v && r ? (v.win === null ? null : v.win === side) : null, max, plan);
   el.innerHTML = `<h2 class="sr">Start or sit, Week ${esc(S.week)}</h2>
     <div class="ss-grid">${half("a", A)}${half("b", B)}</div>
-    ${v && v.notes.length ? `<div class="ss-verdict" role="status">${v.notes.map(t => `<div>${esc(t)}</div>`).join("")}</div>` : `<div class="ss-verdict" role="status" hidden></div>`}
-    <p class="meta" style="margin-top:var(--s3)">${[a, b].some(r => r && ssNext(r)) ? "Each player's next game still to play" : `Week ${esc(S.week)}`}: the higher number is lit green. It's his chance to play times his healthy points.</p>${[a, b].some(r => r && (ssGame(r) || {}).px) ? `<p class="meta">Spread and total are our estimate until the lines are posted.</p>` : ""}`;
+    ${v && v.notes.length ? `<div class="ss-verdict" role="status">${v.notes.map(t => `<div>${esc(t)}</div>`).join("")}</div>` : `<div class="ss-verdict" role="status" hidden></div>`}`;
 }
 function ssOpen(side, opener) {
   SS.side = side; SS.opener = opener || null;
@@ -3424,6 +3443,8 @@ function renderStartSit(b) {
     el.innerHTML = `<section class="card"><h2>Start/Sit</h2><p class="empty">Start/Sit isn't available on this board yet.</p></section>`;
     return;
   }
+  // The method lives behind ⓘ, one sentence (owner, 24 Dec 2026: "Remove the explanation below ... KISS").
+  note("Start/Sit", "The higher number, his chance to play times his healthy points in his next game still to play, is lit green; spread and total are our estimate until the lines are posted.");
   SS.S = S; SS.by = {};
   SS.rows = S.rows.filter(r => r && r.id != null && r.n).map(r => { r._n = ssNorm(r.n); r._t = String(r.t || "").toLowerCase(); r._p = String(r.p || "").toLowerCase(); SS.by[r.id] = r; return r; });
   ssDraw();
