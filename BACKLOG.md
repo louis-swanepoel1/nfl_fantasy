@@ -140,6 +140,7 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 - **Owner** (screenshot of Waivers › Good stashes): "Good stashes spacing is wrong". Rows sit flush against the card edge, the number drops to its own line, the sentence repeats the number, and "Robinson's backup" under Brian Robinson Jr. reads as his own. Added to round 2: the standard row layout, the number once, and short-name rules for shared surnames.
 
 ### 2026 is one season, not the final call (owner, 24 Dec 2026)
+- **PR 134 merged** (24 Dec, 21:53 SAST, merge b15f23b, CI green): season rule (any one season blocks only below z −2), QB own-model override, QB off the hurt family this week and next (Out curve both weeks).
 - **Owner:** "You mention 2026 when stating whether or not something is successful. That view is too narrow. What happened previous season? 2026 should not be the final call every time".
 - **Today:** every adoption path requires "not worse on 2026" (sound path: 2026 z ≥ −1), so half a season can veto five good ones. Example: later-week RBs gained in each of 2021–25 (z 0.1–4.3) and lost only in 2026 (z −1.6, 1,455 rows).
 - **Owner** (option cards): "Equal season, veto only if clearly worse (Recommended)"; "Re-score, then ask me (Recommended)".
