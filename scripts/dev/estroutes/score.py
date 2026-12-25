@@ -351,7 +351,7 @@ def record(reg, variant, result):
     e = reg.entry(IDEA, variant)
     if e is None:
         raise KeyError(variant)
-    if e["result"] is None:
+    if e["result"] is None and not os.environ.get("I2_DRY"):      # I2_DRY=1: a look before the result lines
         reg.record(IDEA, variant, result)
 
 
