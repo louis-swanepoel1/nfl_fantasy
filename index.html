@@ -1024,9 +1024,11 @@ const localWhen = iso => {
 // (kickoffs by team, game_length_h, built) and the viewer's current time: Date.now() is read only in nowMs, so a
 // board read hours after its build (another team's board, a cron that was skipped) is timed by the viewer's clock.
 // A game is "to come" before its kickoff, "live" until game_length_h after it, "final" from then on; no game
-// (a bye, an unknown team): null.
+// (a bye, an unknown team): null. One exception (final follow-up R3, 25 Dec 2026): a team the build saw past 4 h
+// with Sleeper's feed still calling its game not complete (board.clock.unconfirmed) stays "live" until kickoff +
+// game_length_h + confirm_wait_h (7 h), then the clock rules. stateAt is the only place that test is written.
 let BUILT = NaN, BUILT_ISO = "";
-const CLOCK = { kick: {}, lenMs: 4 * 3600000 };
+const CLOCK = { kick: {}, lenMs: 4 * 3600000, waitMs: 0, unconf: new Set() };
 const nowMs = () => Date.now();
 function setClock(b) {
   BUILT = Date.parse(b.generated_at);
@@ -1035,23 +1037,33 @@ function setClock(b) {
   CLOCK.lenMs = isNum(c.game_length_h) && +c.game_length_h > 0 ? +c.game_length_h * 3600000 : 4 * 3600000;
   CLOCK.kick = {};
   for (const [t, ko] of Object.entries(c.kickoffs || {})) { const ms = Date.parse(ko); if (isFinite(ms)) CLOCK.kick[t] = ms; }
+  // An older board without these fields: no hold, the 4 h clock as before.
+  CLOCK.waitMs = isNum(c.confirm_wait_h) && +c.confirm_wait_h > 0 ? +c.confirm_wait_h * 3600000 : 0;
+  CLOCK.unconf = new Set(Array.isArray(c.unconfirmed) ? c.unconfirmed.map(String) : []);
 }
+// The hold applies to this week's game of an unconfirmed team only (its kickoff on board.clock), never to his next
+// week's game; a query by kickoff alone (no team) gets none: those callers only ask "has it kicked off".
+const holdMs = (ko, team) => team != null && CLOCK.unconf.has(String(team)) && CLOCK.kick[team] === ko ? CLOCK.waitMs : 0;
+// The one rule for "has this game started, is it over": ko in ms, t the time, team (optional) for the hold.
+const stateAt = (ko, t, team) => !isFinite(ko) ? null : t < ko ? "to come" : t < ko + CLOCK.lenMs + holdMs(ko, team) ? "live" : "final";
 // x: a kickoff (ISO string or ms), a team code (board.clock.kickoffs), or a row with kickoff_utc and/or team.
-const stateAt = (ko, t) => !isFinite(ko) ? null : t < ko ? "to come" : t < ko + CLOCK.lenMs ? "live" : "final";
 function koOf(x) {
   if (x && typeof x === "object") return x.kickoff_utc ? Date.parse(x.kickoff_utc) : x.team ? CLOCK.kick[x.team] : NaN;
   if (typeof x === "number") return x;
   if (typeof x === "string") return /^\d{4}-\d\d-\d\d/.test(x) ? Date.parse(x) : CLOCK.kick[x];
   return NaN;
 }
+const teamOf = x => x && typeof x === "object" ? x.team : typeof x === "string" && !/^\d{4}-\d\d-\d\d/.test(x) ? x : null;
 // The build is the authority on games that kicked off before it: a row it didn't flag (locked / game_state) was
-// still to come then. The clock takes over for games after the build, and for a flagged row to move live -> final.
+// still to come then, and a game it saw final is final. The clock (stateAt) takes over for games after the build,
+// and for a flagged row to move live -> final.
 function gameState(x) {
   const ko = koOf(x);
   if (!isFinite(ko)) return null;
   const flagged = !!x && typeof x === "object" && (!!x.locked || x.game_state === "live" || x.game_state === "final");
   if (isFinite(BUILT) && ko <= BUILT && !flagged) return "to come";
-  return stateAt(ko, nowMs());
+  if (x.game_state === "final") return "final";
+  return stateAt(ko, nowMs(), teamOf(x));
 }
 const kickedOff = x => { const s = gameState(x); return s === "live" || s === "final"; };
 // A player whose game has kicked off (live or final) gets no advice: no injury chip, close call, start/sit,
@@ -1597,7 +1609,7 @@ function settledAt(b, t) {
   for (const r of m.my_starters.concat(m.opponent_starters)) {
     const ko = CLOCK.kick[(r || {}).team];
     if (!isFinite(ko)) { open = true; continue; }
-    if (t < ko + CLOCK.lenMs) return false;
+    if (stateAt(ko, t, r.team) !== "final") return false;
   }
   return !(open && ks.some(k => t < k));
 }
@@ -1614,7 +1626,7 @@ function matchStates(b) {
   const t = nowMs(), after = ko => isFinite(ko) && isFinite(BUILT) && ko > BUILT && t >= ko;
   const ks = Object.values(CLOCK.kick), last = ks.length ? Math.max(...ks) : NaN;
   let now = built;
-  if (built !== "over" && isFinite(last) && last > BUILT && t >= last + CLOCK.lenMs) now = "over";
+  if (built !== "over" && isFinite(last) && last > BUILT && Object.entries(CLOCK.kick).every(([tm, ko]) => stateAt(ko, t, tm) === "final")) now = "over";
   else if (built !== "over" && built !== "settled" && settledAt(b, t)) now = "settled";
   else if (built === "projected" && (mine.some(p => after(koOf(p))) || (m.opponent_starters || []).some(r => after(CLOCK.kick[r.team])))) now = "live";
   return { built, now };
@@ -1844,7 +1856,7 @@ function renderWeek(b) {
   // player of its on this board flagged live/final) the alert goes.
   // The team's kickoff on the clock counts even when it was before the build: these rows carry no lock flag, so
   // gameState's "the build said it was still to come" rule would keep a free-agent-only team's alert all game.
-  const ccKicked = (ko, team) => { const s = stateAt(ko ? Date.parse(ko) : CLOCK.kick[team], nowMs()); return s === "live" || s === "final"; };
+  const ccKicked = (ko, team) => { const s = stateAt(ko ? Date.parse(ko) : CLOCK.kick[team], nowMs(), team); return s === "live" || s === "final"; };
   const ccDone = c => c.played || ccKicked(c.kickoff_utc, c.team) || players.some(x => x.team === c.team && playedP(x));
   const ccAll = (b.caller_changes || []).filter(c => c && c.team && c.text && !ccDone(c));
   const ccTouch = c => (c.mine || []).length || (c.free_agents || []).length;
@@ -2541,7 +2553,7 @@ function addsCard(w) {
 }
 
 // The New play caller note on a gamble row goes once his team's game has kicked off (by the clock, as the alert).
-const spikeCaller = x => { if (!x.caller_note) return false; const s = stateAt(x.kickoff_utc ? Date.parse(x.kickoff_utc) : CLOCK.kick[x.team], nowMs()); return s !== "live" && s !== "final"; };
+const spikeCaller = x => { if (!x.caller_note) return false; const s = stateAt(x.kickoff_utc ? Date.parse(x.kickoff_utc) : CLOCK.kick[x.team], nowMs(), x.team); return s !== "live" && s !== "final"; };
 const spikeRow = x => `
     <details class="row noslot" data-pid="${esc(x.player_id)}"><summary>
       <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${x.is_target ? chip("Top add", "acc") : ""}${retChip(x)}${keepChip(x.keeper)}${spikeCaller(x) ? chip("New play caller", "acc") : ""}</span>
@@ -3327,7 +3339,9 @@ const SS_PH = `<svg class="ss-ph" viewBox="0 0 100 100" role="img" aria-label="N
 const ssNext = r => r.wk != null && r.wk !== SS.S.week;     // a row whose matchup is a later week's game
 const ssGame = r => (ssNext(r) ? SS.S.gn : SS.S.g || {})?.[r.t] || null;
 const ssOpp = r => { const g = ssGame(r); const o = g && g.op ? (String(g.op).startsWith("@") ? g.op : "vs " + g.op) : ""; return o && ssNext(r) ? `Week ${r.wk} ${o}` : o; };
-const ssState = r => { const g = ssGame(r); return gameState({ kickoff_utc: g && g.ko, locked: !!r.lk, game_state: r.gs }) || (r.lk ? (r.gs || "live") : null); };
+// The row's game as gameState and scoreState read it (its team for the unconfirmed hold, only with a kickoff).
+const ssRowGame = r => { const g = ssGame(r); return { kickoff_utc: g && g.ko, team: g && g.ko ? r.t : null, locked: !!r.lk, game_state: r.gs }; };
+const ssState = r => gameState(ssRowGame(r)) || (r.lk ? (r.gs || "live") : null);
 // Has any of this week's games kicked off (the build's lk/wk, or this page's clock for one that kicked off since)?
 // A player on bye then has his next week's game too.
 const ssUnderWay = S => (S.rows || []).some(r => r && (r.lk || r.wk != null)) || Object.values(S.g || {}).some(g => kickedOff({ kickoff_utc: g && g.ko }));
@@ -3435,7 +3449,7 @@ function ssHalf(side, r, win, max, plan) {
   const wp = isNum(r.wp) ? `<div class="meta ss-wp">Week ${esc(SS.S.week)}: ${n1(r.wp)} pts${r.wpl ? " at the last update" : ""}</div>` : "";
   const inj = r.st ? ` · ${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}` : "";
   const chance = (k === "ok" || k === "doubt") && r.d && isNum(r.pp) ? `<div class="meta">${pct(r.pp)} to play${inj}</div>` : k === "ok" && r.st ? `<div class="meta">${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}</div>` : "";
-  const sst = played ? scoreState({ kickoff_utc: g && g.ko, locked: !!r.lk, game_state: r.gs }) : null;
+  const sst = played ? scoreState(ssRowGame(r)) : null;
   const scored = played ? `<div class="meta">${isNum(r.pts) ? `${n1(r.pts)} so far · ` : ""}${sst === "final" ? "Final" : sst === "asof" ? esc(asOfText()) : "Game on"}</div>` : "";
   const hasNum = k === "ok" || k === "doubt";
   const lines = k === "bye" || k === "none" ? {} : ssCtx(r);
