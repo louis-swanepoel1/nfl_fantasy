@@ -407,3 +407,159 @@ tests.test_season_guard_tell`, network blocked, numpy hidden):
   - It sees harms of about 0.05% of the error and up.
   - The remembered bad season (2025) is on A -> B, not on the pair that would be served (F -> G, where no season is
     below -2).
+
+## Review (independent)
+
+**Verdict: ready to integrate after the one fix made in this review (commit 72821f70).** Reviewed 25 Dec 2026,
+about 14:30 SAST, on `claude/season-guard-build` from efc30d7b to a072a75f. Everything below was re-run, not read
+from sections 1-5.
+
+### The primary, reproduced: `parity_FG_seed1` passes
+
+`python3 scripts/dev/seasonguard/parity.py run` (existing frames cache, not rebuilt), before and after the fix:
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2021-26 |
+|---|---|---|---|---|---|---|---|
+| Weeks compared | 17 of 17 | 17 of 17 | 17 of 17 | 17 of 17 | 17 of 17 | 14 of 14 | 99 of 99 |
+| Max z difference vs replay | 6.7e-16 | 4.4e-16 | 1.5e-16 | 2.2e-16 | 2.2e-16 | 4.4e-16 | 6.7e-16 |
+| Weeks with z on one side only | none | none | none | none | none | none | 0 |
+| Fire week | none | none | none | none | none | none | 0 of 6 |
+| Season-end z | -0.60 | -1.16 | -0.36 | -0.43 | -0.14 | +1.95 | |
+
+(a), (b) and (c) all hold; 2026 is one season of six. Served MAE and close-pair pick-right are unchanged by
+construction (a fire only tells; check 4 below).
+
+**Checked without parity.py's comparison code.** From the frames arrays I computed the season-to-date z by hand,
+twice: with `stats.paired_diff` on the rows with week <= w, and with my own cluster-robust formula in numpy
+(mean / (sqrt(G/(G-1) x sum of squared cluster sums of d - mean) / n)). Both agree with `replay.replay`'s path to
+1e-15:
+
+| Pair, season, after week | rows | team-games | points | z |
+|---|---|---|---|---|
+| F->G 2021, week 6 | 391 | 78 | -1.5 | -1.22 |
+| F->G 2021, week 9 | 615 | 120 | -2.7 | -1.75 (season_guard.md's figure) |
+| F->G 2021, week 18 | 1,370 | 256 | -1.5 | -0.60 |
+| F->G 2023, week 12 | 850 | 164 | +0.2 | +0.11 |
+| F->G 2026, week 15 | 1,069 | 208 | +2.7 | +1.95 |
+| A->B 2025, week 9 | 610 | 119 | -1.8 | -1.67 |
+| A->B 2025, week 10 | 692 | 133 | -2.4 | -2.03 (the fire) |
+| A->B 2025, week 11 | 774 | 148 | -2.7 | -2.19 |
+
+- Sign: d = |off error| - |on error|, so a negative z is the change missing by more. Confirmed on the rows.
+- Graded weeks are counted, not week numbers (the frames start at Week 2; the 6th graded week is Week 7).
+- Only rows with week <= w are read (mutations R11 and R12 below).
+- The cut is `protocol.clearly_worse` only: -2.0 exactly does not fire, -2.0000001 does, None does not.
+
+### Diagnostics
+
+- `parity_AB_seed1`: as expected. Fires 2025 after Week 10 and in no other season; path within 4.4e-16 of replay.
+- `control_off_equals_on`: z exactly 0 in all 99 weeks, never fires.
+- `tell_changes_no_number`: re-run with `tell_diag.py` on the saved 24 Dec boards (no build). Owner's board: 3
+  leaves differ, 0 numbers (one warnings line, the Wrap note's message and revisit). Roster 3's board: 0 leaves
+  differ.
+
+### Registry
+
+The four registrations are byte-identical to efc30d7b (the diff is five appended result lines only), all dated
+13:28 SAST, before the first result at 13:33 SAST. One primary. Every registered variant has a result;
+`tell_changes_no_number` has two, the second marked as superseding the first, with the same scored counts. No
+unregistered variant was scored. Section 1 leads with the primary.
+
+### No number changes
+
+- `git diff efc30d7b..HEAD --stat` is empty for model.py, own_model.py, blend_*.py, train_weekly.py, index.html,
+  .github/workflows, CLAUDE.md, BACKLOG.md, data/blend_switch.json, protocol.py and stats.py.
+- No `is_on`, no switch field, and nothing reads `owner` to change a number.
+- `data/season_guard.json` today (`"seasons": {}`): no page line, no Wrap note, `with_guard` returns the wrap
+  equal to what it was given, the scorecard block says "RB share rule: no graded week of 2026 yet; watching."
+- The fast-build and cached-wrap paths both go through `wrap.build` -> `with_guard` and `state_path()`; each call
+  site has its own try/except, and `load`/`load_merged` did not raise on any of the 13 malformed files below.
+
+### Tests and mutations (numpy hidden)
+
+`tests.test_season_guard tests.test_season_guard_tell tests.test_wrap tests.test_ledger`: 101 tests, OK, before
+the fix; with `tests.test_switch_views` after it: 142 tests, OK. The full gate was not re-run (section 2's one
+failure was the builder's own and is fixed; `test_switch_views` passes).
+
+My own 18 mutations through `scripts/dev/mutate.py --no-numpy`: 17 caught, 1 missed (not of the cut).
+
+| Mutation | Caught by |
+|---|---|
+| R1 fire a graded week late; R2 a week early | `test_graded_weeks_are_counted_not_week_numbers` |
+| R3 `<` to `<=` at the cut | `test_z_exactly_at_the_cut_does_not_fire` |
+| R4 `GUARD_MIN_WEEKS` 5 | `test_no_switch_in_this_module` |
+| R5 fire on positive z | `test_a_better_change_never_fires` |
+| R6 owner-only filter removed from `for_roster` | `test_for_roster_owner_keeps_others_drop` |
+| R7 an unreadable state read silently as the entries | `test_malformed_or_missing_state_is_not_evaluated_never_a_fire` |
+| R8 flag and path mismatch accepted | `test_flag_without_its_week_in_the_path` |
+| R9 unknown season state accepted | **missed** (non-blocking, N1) |
+| R10 Wrap note doubled; R17 `with_guard` writes into the wrap it was given | `test_with_guard_appends_keeps_and_never_doubles` |
+| R11 only this week's rows | `test_a_better_change_never_fires` |
+| R12 all rows, later weeks included; R16 off and on swapped | `test_fires_first_week_from_the_sixth_graded_week_below_the_cut` |
+| R13 `as_of` shows a later fire early | `test_the_wraps_week_bounds_what_it_shows` |
+| R14 `fired` ignores the flag week | `test_fired_needs_the_flag_state_and_its_week` |
+| R15 sign of the points flipped | `test_path_has_every_graded_week_and_continues_after_a_fire` |
+| R18 unreadable JSON raises | `test_missing_invalid_and_a_list` |
+
+### Words
+
+Worst case run (z -12.3, Week 18, a 93-character label, a recovered season, no z, not evaluated): every page
+line, Wrap message and Wrap second line is within 140 characters and 2 sentences, by the page's own sentence
+count too. No "slot", no "if he plays". A fire's Wrap line asks "Switch it off?" and nothing says anything was
+switched.
+
+### Odd inputs
+
+No rows (watch, empty path); 5 graded weeks far below the cut (no fire); 6 (fires after the 6th); one team-game
+a week (z None until 5 team-games, then a number); gappy week numbers (the 6th graded week counts); a state for
+another season (no line); a state holding a change the entries do not have (ignored); 13 malformed state files
+(garbage, empty, a list, no changes, a flag with an empty path, a text z, NaN, seasons as a list, non-record
+entries, a null-z row, z -1e300, a non-text label, a flag at a z of +1.5). None raised; another team's wrap
+carried no guard note in any case.
+
+### Blocking finding (fixed)
+
+- **B1. A forged or stale 'flag' read as a fire** (`scripts/season_guard.py`, `_season_problem`). A state with
+  `"state": "flag"`, `flag_after_week: 8` and a Week 8 z of +1.5 passed `load` and put "RB share rule has missed
+  by more this season (z +1.5 after Week 8): see the Wrap." on the owner's page, with "Switch it off?" on the
+  Wrap. The same held for a flag before the rule's graded week. A fire could be told that the rule never made.
+  **Fix (72821f70):** a flag is accepted only when its week is at least the rule's `min_weeks`-th row of the path
+  and that row's z passes `protocol.clearly_worse`; otherwise the entry reads "not evaluated" ("the season's flag
+  is not a fire by its path"). New test `test_a_flag_the_path_does_not_bear_out_is_never_a_fire` (z +1.5, 0, -1.9,
+  exactly -2, None; a flag at the 5th graded week; the entry's own `min_weeks` 7). It fails without the fix. The
+  registered parity and all three diagnostics are unchanged after it.
+
+### Non-blocking findings (written up, not fixed)
+
+- **N1.** `season_guard.py` `_season_problem`: dropping the "unknown season state" check fails no test (R9). An
+  unknown state can never read as a fire (`fired` needs "flag"), so it is a missing test, not a wrong result.
+- **N2.** The reverse of B1 is not checked: a state saying "watch" whose path holds a firing row reads as
+  watching. Only a hand-edited file can do this (`evaluate` and `as_of` never produce it). Round 2's CI re-check
+  of the state from the saved pairs would close it.
+- **N3. The remembered season's words.** `wrap.guard_notes` says "2025 was clearly worse the same way (z -2.1)".
+  That z is the A->B pair's; on the pair that would be served (F->G) 2025 ends at -0.14 (section 5 says so). The
+  owner's own words name 2025, so the line stays, but the chief of staff should decide whether it should say
+  "an earlier version of this rule".
+- **N4.** `season_guard._fz`: a z within 0.0005 of the cut prints "-2.000" on a fire, and -1.96 prints "-2.0" on
+  a watching line. Cosmetic.
+- **N5.** `grade_ledger.season_guard_lines`: the scorecard's "flagged after Week ..." line is not capped (195
+  characters with a 93-character label). It is in `reports/scorecard_*.md`, not on the page.
+- **N6.** On the Wrap a note's message and second line render in one block (`index.html` line 2988, unchanged,
+  as every Scorecard warning does): up to 182 characters and 4 sentences together on a fire. Each line is within
+  the cap on its own.
+- **N7.** The opening paragraph of this report still says the tell path is "the next worker's job"; sections 2-5
+  cover it.
+
+### The report (check 7)
+
+Section 4 names the weekly arm in `train_weekly.py` (`guard_arm`, `guard_eval`), its cost (about 45 Actions
+minutes a month, about 1,650 to 1,700 of 2,000), the three ways the owner is told plus the Tuesday memo reading
+the state file, and the exact `OFFLINE_TESTS` line. Nothing claims the guard is live: no state is written until
+round 2, and today's builds show no guard line.
+
+### Not checked
+
+- The full offline gate and the browser smoke test (`tests.test_page`) after the changes; index.html is untouched.
+- A live board build with a forced fire (the diagnostic runs the tell functions on saved boards).
+- `build_board.py`'s placement of the owner's warning beyond reading the diff and the builder's test.
+- The scratch arms themselves (the frames cache was taken as given, not rebuilt).
