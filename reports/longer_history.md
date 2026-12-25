@@ -411,7 +411,13 @@ Tests: `tests/test_longhist_rescore.py` (numpy; skips without it; in OFFLINE_TES
 pooling, the SE ratio and its bar, a pre-2021 block showing only in the diagnostic, the count with and without
 pre-2021 seasons.
 
-Commits (step 6): b7872ef5 and the report commit after it.
+Mutations, each caught: pooled SE added instead of root-sum-square (4 failures); the count ignored (1); the SE bar
+ignored (1); the blocking diagnostic given the pooled-only list (1).
+
+Deploy gate (`scripts/dev/gate.py --no-numpy`, network blocked, numpy hidden): 4,224 tests, OK, 102 skipped.
+`scripts/dev/docs_check.py`: 0 problems. `scripts/protocol.py` unmodified; no board was built.
+
+Commits (step 6): b7872ef5 (re-scores, registry), d1aace4e (this section), 82f3eb6c (test), and the closing note.
 
 Not done: the Questionable/Doubtful teammate mix on the wide window, the six-season re-walks of the later-weeks
 lean and the teammate mix, and the player-season view, each for the reason given above.
