@@ -87,3 +87,118 @@ default flipped in code (2 tests fail), in the JSON (1), Z without the max with 
 ignoring the switch (1), renorm ignored (1), fail-soft narrowed to OSError (2).
 Suites: numpy hidden, test_fit_seasons, test_protocol, test_offline, test_calibrate: 201 OK (18 skipped for
 numpy); with numpy, test_calibrate, test_bakeoff, test_own_model, test_fit_seasons: 158 OK.
+
+## 2. The wider adoption window
+
+Results first:
+- **The wide control scores exactly 0 everywhere.** Gain 0 and SE 0 in every scored season at every position (QB,
+  K, DEF 2013-2026; RB, WR, TE 2019-2026) and pooled. One wide control walk takes **65 seconds** (not the 5 minutes
+  estimated); 119,601 rows (54,946 today's + 64,655 wide).
+- **2021-26 inside the wide window equal the six-season harness to the bit.** Every walked prediction 2021-26 is
+  identical, for the control and for a second arm (every ridge penalty doubled, a comparison that moves every
+  position; no decision). The per-season tables (gain, SE, z, n, MAE) are identical at all six positions.
+- **The default path did not move.** HEAD's harness (0d6f97f9) and this one, run on the same rows: control,
+  ridge-x2 arm, `by_pos_season` tables and `own_model_exp.verdicts` all identical. The control also still equals
+  the season-weighting job's saved control (`.cache/seasonwt/pred_exp.npy`).
+- **Graded rows in the wide window** (control, per season): QB 448-505 a season 2013-20 (2021-25: 497-533), K
+  369-459, DEF 452-481; RB 1,167 / 1,265 in 2019 / 2020, WR 1,838 / 1,993, TE 785 / 946.
+- **Rows are reproducible:** one command rebuilds 2012-2020. The rebuilt 2012-2019 equal the season-weighting job's
+  hand-run files row for row (every field, same order; 56,700 rows).
+- **The stale packs barely matter:** Base on rows rebuilt with today's code against the committed packs is +0.003%
+  MAE pooled (4.7933 to 4.7931 on 30,921 common rows). Kept as a harness flag, not adopted.
+- **The no-Sleeper graded rule drops 2.0% of 2021-26 rows** (674 of 33,368; mostly WR 298 and TE 259), gains none.
+
+How to run it (exact commands, wall time on this machine):
+- Rows: `python scripts/dev/longhist/rows.py all` (2012-2020, first 2012; about 5.5 min) and
+  `python scripts/dev/longhist/rows.py rebuilt` (2020-25 on today's code, first 2020; about 5.5 min). Both fetch only
+  missing raw files. `rows.py compare` checks 2012-19 against `.cache/seasonwt`; `rows.py manifest` rewrites the
+  manifest from the per-season meta files.
+- Experiments: `python scripts/own_model_exp.py --window wide [--only FAMILY] --primary ...` adds a `wide` verdict
+  beside today's in every result. In code: `D, cols, rows = own_model_eval.window_data(Window("wide"))`, then
+  `walk_window(D, cols, names_fn, window)` and `by_pos_season(D, a, b, window=window)`;
+  `own_model_exp.wide_verdicts(...)` gives the wide verdict.
+- Checks: `python scripts/dev/longhist/wide_check.py default | control | stale | graded` (about 4, 2, 1.5 and 0.5
+  min). Results in `reports/longer_history_checks.json`.
+
+Row manifest (`reports/longer_history_rows.json`, copy of `.cache/longhist/manifest.json`):
+- `all`: 2012-2020, 64,655 rows, 327 s of builds. 2020 rebuilt with history from 2012 has 7,955 rows (the 2020
+  pack has 7,424; the extra rows come from a History that already knows 2012-19 players).
+- `rebuilt`: 2020-25 on today's code, 49,817 rows, 326 s.
+- Each season: rows, labelled share by position, sha256 of the rows JSON (decompressed; files now written with gzip
+  mtime 0), the row-code signature (modules loaded; seasons from 2018 load one module more, so two signatures),
+  build seconds; `row_code_files_sha` over every `scripts/*.py` and the builder at manifest time.
+
+The stale packs (diagnostic `rows_rebuilt_2020_25`):
+- **What differs** (2021, share of rows): `coach` 99.7%; QB quality `qb_good` 78%, `qb_good_pts` 54%, `qb_vol_pts`
+  47%, `qb_good_delta` 42%, `qb_up_pts` 35%, `qb_up` 23%; `p_play_roles` 86%; keys the packs lack (`rain_mm`,
+  `wind_src`, `om_opp_x_imp`, `snap_pending`); 2023-25 also `cov_edge` 80-89%. Field agreement 84-86% a season.
+- **Cause, `coach`:** the packs are older than the repository's history. The first commit that holds them
+  (41b02b58, 7 Dec 2026) imports the whole repo; later commits (15, 23, 25 Dec) repack only `rz`/`gl`, `vol` and RB
+  rows. `features.coach_lean` has not changed since 7 Dec, and the 23 Dec cache build agrees with today's code, so
+  the packs' `coach` comes from code or data before 7 Dec. That commit cannot be named from this history.
+- **Cause, QB quality:** `qb_context.DERIVED` turned on 23 Dec 2026 (ad82ebf2, owner's card), after the packs; the
+  qb_* fields were never repacked. The other keys were added later (rain: FIELDS_VERSION 18, 00aebb08, 19 Dec).
+- **Size** (Base control, MAE on the 30,921 rows both grade, + = rebuilt better): pooled QB +0.015%, RB +0.001%,
+  WR +0.013%, TE -0.012%, K -0.024%, DEF -0.014%, all +0.003%. Single seasons -0.18% to +0.27% (QB 2022, QB 2023).
+- **Done in the harness only:** `window_data(..., rows_source="rebuilt")` trains on the rebuilt 2020-25 rows. The
+  default stays the committed packs, so every 2021-26 number is unchanged. `data/training/` untouched. Replacing the
+  packs is its own change.
+
+The graded-row rule (diagnostic `graded_rule_no_sleeper`):
+- Before 2020 no Sleeper projection exists, so a row is graded when played, actual known and max(our base, recent)
+  is 3+. That is `calibrate.Data`'s own rule with the Sleeper term absent, so no code changed for it.
+- The same rule on 2021-26 loses 674 of 33,368 rows (2.0%) and gains none: QB 58, RB 30, WR 298 (2.5%), TE 259
+  (4.8%), K 0, DEF 29. Lost rows score low (mean actual 3.1-4.3 at RB/WR/TE). Base MAE on the kept rows changes by
+  -0.011 (QB) to +0.040 (TE) points. Each decision's gain on this population is left to the re-scores.
+
+The protocol patch (`reports/longer_history_protocol.patch`, cut against 0d6f97f9; `scripts/protocol.py`
+unmodified, `git apply --check` passes):
+- Adds `ADOPT_FROM` (QB/K/DEF 2013, RB/WR/TE 2019), `seasons_for(pos, wide)`, `POOLED_ONLY_BEFORE = 2021`,
+  `pooled_only_seasons()`.
+- `season_check(per_season, pooled_only=())`: a pooled-only season is never returned as a block, whatever its z.
+- `_conditions` keeps pooled-only seasons in the pooled gain and SE, but out of the wins-or-ties count. The count
+  needs two thirds of the 2021+ seasons.
+- `verdict(..., pooled_only=None)` threads it through and lists the pooled-only seasons with rows in
+  `"pooled_only"`. With none, the verdict is today's (plus `"pooled_only": []`).
+- Docstring and module rule text updated. `RULE` is unchanged, since verdicts with no pooled-only seasons are today's.
+- Apply after claude/adopt-and-guard merges: `git apply reports/longer_history_protocol.patch`. If it no longer
+  applies, re-cut it (edit a copy, `diff -u`, keep the header). Until then `scripts/dev/longhist/patched.load()`
+  applies it to a temp copy. It returns protocol itself once `verdict` takes `pooled_only`, and raises "regenerate
+  the patch" if it cannot apply.
+
+Tests and mutations:
+- `tests/test_history_window.py` (standard library, added to OFFLINE_TESTS): the six window is today; the wide
+  seasons, fit-from seasons, union and pooled-only lists match the registered frame. It checks the constants
+  against protocol's once the patch lands.
+- `tests/test_wide_window.py` (numpy, skips without it; in OFFLINE_TESTS beside `test_own_model`): on synthetic
+  rows, the control is 0 in every scored season and pooled; 2021+ predictions and tables equal the six-season
+  harness; today's 2020 rows are never scored and never train a pre-2021 fit; RB/WR/TE ignore rows before 2018; the
+  default path (window None or six) is unchanged; the lifted cut gives seasons seven and eight back weight and
+  restores the switch afterwards.
+- `tests/test_longer_history_protocol.py` (standard library, via `patched.load()`): a pre-2021 season at z -3 (and
+  -8) blocks no path (2-SE, small win, sound); the same season at 2022/2023/2024 blocks. A pre-2021 season moves the
+  pooled gain and SE. It is not in the count: 3 of 6 fails, though the other reading, 11 of 14, would pass. With
+  no pooled-only seasons the verdict equals `protocol.verdict` on 5 frames x 3 option sets. Per-position seasons
+  are checked, and a patch that cannot apply raises. **Not in OFFLINE_TESTS:** the chief of staff adds it with the
+  patch.
+- Runs: numpy hidden, 209 tests OK (11 skipped); with numpy, 195 OK (history_window, protocol patch, wide window,
+  own_model, protocol, fit_seasons; offline too).
+- Mutations, each caught: season-check skip removed from the patch (3 failures); count including pooled-only seasons
+  (1); 2021+ fits training on wide rows too (2); pre-2021 fits ignoring FIT_FROM (1). One equivalent mutant: the
+  six window routed through the wide scorer gives identical tables (nothing to catch).
+
+Limits:
+- 2012 is a warm-up and is never scored (no last season). 2012-13 are short of labels (the id map lacks players who
+  did not last): QB labelled 86% / 95%, RB 60% / 75%. 2013 is scored at QB/K/DEF, but on a thinner, survivor-leaning
+  sample.
+- RB/WR/TE cannot go before 2019 (the three PFR inputs start in 2018). The Blend, expert ranks and Sleeper's
+  projection cannot go before 2020/2021: such comparisons are re-scored on their Base-member analogue only.
+- Pre-2021 fits use `ramp_share(first = FIT_FROM)` with the cut lifted and renorm off (today's six-term normaliser;
+  a 2013 fit's past weights sum to well under 1, as today's 2021 fits do).
+- The existing backup-QB chance-of-playing leak (0.003-0.009) is in these rows as in today's.
+
+Commits: 0f615b89 (rows), 15fb09e8 (harness), a7a7da40 (patch), c3c083ed (tests), and this report.
+
+Not done: the four decision re-scores and `six_season_control` (next worker). Also not run: the wide-window
+diagnostics `wide_all_seasons_block`, `wide_pre2021_in_count` and `wide_decay_0.7`; they need the re-scores. The
+full deploy gate was not run here.
