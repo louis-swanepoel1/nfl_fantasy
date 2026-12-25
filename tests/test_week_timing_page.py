@@ -63,10 +63,26 @@ class WeekTiming(unittest.TestCase):
     def test_a_board_built_mid_slate_is_right_after_it(self):
         self.ok(self.live, self.after_build)
 
+    def test_a_board_built_mid_game_read_after_the_game(self):
+        """Stale final (owner, 25 Dec 2026: built mid PHI-HOU, Smith's 1.9 shown as "Final", real 7.4). The late row the
+        build saw live reads "As of <build time>" once its game is over by the clock, never "Final"; the early rows the
+        build saw final read "Final"; Wrap's "so far" counts only those as done."""
+        self.ok(TF.board("midgame"), TF.MIDGAME_MOMENTS)
+
     # Each rule broken on purpose fails the timing flow. (page, board, the moments it shows in, a word of the failure.)
     BREAKS = {
         "live chip by the build's word only": ("pre", "stale",
-            lambda h: h.replace('chip(finalP(p) ? "Final" : "Live", "good")', 'chip(p.game_state === "final" ? "Final" : "Live", "good")'), "Live"),
+            lambda h: h.replace('x.game_state === "final" ? "final" : gameState(x) === "final" ? "asof" : "live"',
+                                'x.game_state === "final" ? "final" : "live"'), "Live"),
+        # Stale final (owner, 25 Dec 2026): the label on a score reads the clock again, so a score the build saw live
+        # is called "Final" once the clock says the game is over (This week's chip, Start/Sit) ...
+        "final label reads the clock again": ("midgame", "m7",
+            lambda h: h.replace('x.game_state === "final" ? "final" : gameState(x) === "final" ? "asof"',
+                                'x.game_state === "final" || gameState(x) === "final" ? "final" : gameState(x) === "final" ? "asof"'), "stale Final"),
+        # ... and finalP alone (Wrap's "so far" table: its chips and the starters it counts as done).
+        "finalP reads the clock again": ("midgame", "m7",
+            lambda h: h.replace('const finalP = p => scoreState(p) === "final";',
+                                'const finalP = p => !!p && (p.game_state === "final" || gameState(p) === "final");'), "stale Final"),
         "a projection stands in for a score": ("pre", "stale",
             lambda h: h.replace('if (playedP(p)) return `<span class="v"><b>–</b></span>`;',
                                 'if (playedP(p)) return `<span class="v"><b>${n1(v)}</b></span>`;'), "dash"),
@@ -123,12 +139,14 @@ class WeekTiming(unittest.TestCase):
         for p in live["players"]:
             if p.get("locked"):
                 p["qb_matchup"] = {"opp": "XXX", "opp_factor": {}, "def_out": [{"name": "Cordale Flott", "pos": "CB", "status": "Out"}]}
+        midgame = TF.board("midgame")
         for name, (which, _, brk, word) in self.BREAKS.items():
             with self.subTest(name):
-                board = live if which == "live" else self.pre
-                moments = self.after_build if which == "live" else TF.MOMENTS
+                board = {"live": live, "midgame": midgame}.get(which, self.pre)
+                moments = {"live": self.after_build, "midgame": TF.MIDGAME_MOMENTS}.get(which, TF.MOMENTS)
                 out = run_timing(board, moments, page=brk)
                 self.assertNotEqual(out.returncode, 0, f"{name}: the break was not caught")
+                self.assertIn(word, out.stderr + out.stdout, f"{name}: failed, but not on its rule")
 
 
 if __name__ == "__main__":

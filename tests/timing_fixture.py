@@ -38,13 +38,35 @@ MOMENTS = [
     {"name": "m6_after_the_roll", "now": "2026-10-15T12:00:00Z", "hero": ["Week over"]},
 ]
 
+# Stale final (owner, 25 Dec 2026: a board built mid PHI-HOU showed Smith's 1.9 as "Final", real 7.4): `board("midgame")`
+# is built Sun Oct 11 21:10, after the early games went final (AAA rows: game_state "final") and while a late game
+# (BBB, moved to 20:25) was on (game_state "live", a score so far). It is read after that late game is over by the
+# clock: the late row says "As of <build time>", never "Final"; the early rows the build saw final say "Final".
+LATE = "2026-10-11T20:25:00Z"
+MIDGAME_BUILT = "2026-10-11T21:10:00Z"
+MIDGAME_MOMENTS = [{"name": "m7_built_midgame_read_after", "now": "2026-10-12T00:30:00Z"}] + \
+    [m for m in MOMENTS if m["now"] >= "2026-10-12T00:30:00Z"]
+
 
 def _items(*xs):
     return [x for x in xs]
 
 
 def board(kind: str = "pre") -> dict:
-    """kind: "pre" (built Fri Oct 9 12:00, nothing played) or "live" (built Sun Oct 11 19:00, my early games on)."""
+    """kind: "pre" (built Fri Oct 9 12:00, nothing played), "live" (built Sun Oct 11 19:00, my early games on) or
+    "midgame" (built Sun Oct 11 21:10: the early games final, BBB's late game on; no live wrap, so the Wrap view
+    shows its "so far" table)."""
+    if kind == "midgame":
+        b = board("live")
+        b["generated_at"] = b["clock"]["built"] = MIDGAME_BUILT
+        b["clock"]["kickoffs"]["BBB"] = LATE
+        for p in b["players"]:
+            if p.get("team") == "AAA":
+                p["game_state"] = "final"
+            elif p.get("team") == "BBB":
+                p["kickoff_utc"] = LATE
+        b["wrap"].pop("live", None)
+        return b
     b = build_board(fixtures.inputs())
     live = kind == "live"
     b["generated_at"] = "2026-10-11T19:00:00Z" if live else "2026-10-09T12:00:00Z"

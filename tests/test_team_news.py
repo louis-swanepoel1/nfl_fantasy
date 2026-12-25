@@ -176,11 +176,108 @@ class FinalWhistle(unittest.TestCase):
             self.assertTrue(ci_gate.decide_final([last], ts[0], [])[0], last)
 
     def test_final_crons_cost_little(self):
+        # Since 25 Dec 2026 every usual slot's final has crons (AnyGameFinal), not only the week's last
+        # game: 15 a week in Dec-Jan (was 8), 14 in Sep-Nov (was 11). About 5 of them build (~8.5 minutes
+        # each), the rest stop in the gate (~1): under ~55 minutes a week, ~240 a month with the old ~65.
         dec = _final_times(datetime(2026, 12, 14, tzinfo=UTC), datetime(2026, 12, 21, tzinfo=UTC))
         sep = _final_times(datetime(2026, 9, 14, tzinfo=UTC), datetime(2026, 9, 21, tzinfo=UTC))
-        self.assertLessEqual(len(dec), 8)
-        self.assertLessEqual(len(sep), 11)
+        self.assertLessEqual(len(dec), 15)
+        self.assertLessEqual(len(sep), 14)
+        for week in (dec, sep):
+            self.assertLessEqual(5 * 8.5 + (len(week) - 5) * 1, 55, week)
         self.assertEqual(_final_times(datetime(2026, 6, 1, tzinfo=UTC), datetime(2026, 6, 8, tzinfo=UTC)), [], "off-season")
+
+
+# Every usual slot's kickoffs (UTC): (label, kickoffs). EST weeks, EDT weeks (an hour earlier), and
+# the late-season Saturday nights.
+SLOTS = [
+    ("Thu night", [datetime(2026, 12, 25, 1, 15, tzinfo=UTC)]),           # HOU@PHI, the 25 Dec case
+    ("Sun early", [datetime(2026, 12, 6, 18, 0, tzinfo=UTC)]),
+    ("Sun late", [datetime(2026, 12, 6, 21, 5, tzinfo=UTC), datetime(2026, 12, 6, 21, 25, tzinfo=UTC)]),
+    ("Sun night", [datetime(2026, 12, 7, 1, 20, tzinfo=UTC)]),
+    ("Mon night", [datetime(2026, 12, 8, 1, 15, tzinfo=UTC)]),
+    ("Sat night", [datetime(2026, 12, 20, 1, 20, tzinfo=UTC)]),
+    ("Sat night", [datetime(2026, 12, 27, 1, 0, tzinfo=UTC)]),
+    ("EDT Thu night", [datetime(2026, 9, 18, 0, 15, tzinfo=UTC)]),
+    ("EDT Thu night", [datetime(2027, 11, 5, 0, 15, tzinfo=UTC)]),
+    ("EDT Sun early", [datetime(2026, 9, 20, 17, 0, tzinfo=UTC)]),
+    ("EDT Sun late", [datetime(2026, 9, 20, 20, 5, tzinfo=UTC), datetime(2026, 9, 20, 20, 25, tzinfo=UTC)]),
+    ("EDT Sun night", [datetime(2026, 9, 21, 0, 20, tzinfo=UTC)]),
+    ("EDT Mon night", [datetime(2026, 9, 22, 0, 15, tzinfo=UTC)]),
+]
+
+
+def _gated_times(start: datetime, end: datetime) -> list[datetime]:
+    """Gated crons that run decide_any (final-whistle and team-news; not regular, not new-ranks)."""
+    cr = [c for c in _crons(final=None) if not c.startswith("10 ") and c not in ci_gate.RANKS_CRONS]
+    out, t = [], start
+    while t <= end:
+        if any(_fires(c, t) for c in cr):
+            out.append(t)
+        t += timedelta(minutes=1)
+    return out
+
+
+class AnyGameFinal(unittest.TestCase):
+    """A post-game build after every game's final, not only the week's last (owner, 25 Dec 2026: "Smith's
+    'final' score is wrong ... It may not happen again"): the board built mid HOU@PHI kept its score for hours."""
+    EARLY = datetime(2026, 12, 20, 18, 0, tzinfo=UTC)          # Sunday early, Week 15
+    LAST = datetime(2026, 12, 22, 1, 15, tzinfo=UTC)           # the week's last game (Monday night)
+    F = EARLY + timedelta(hours=4)
+
+    def test_a_game_that_is_not_the_weeks_last_opens_the_window(self):
+        self.assertTrue(ci_gate.decide_final([self.EARLY], self.F + timedelta(minutes=8), [])[0])
+        build, why = ci_gate.decide_any([self.EARLY], [self.LAST], self.F + timedelta(minutes=8), [])
+        self.assertTrue(build, why)
+        self.assertIn("a game went final at 22:00", why)
+
+    def test_a_build_after_the_final_closes_it_and_one_before_does_not(self):
+        now = self.F + timedelta(minutes=40)
+        self.assertFalse(ci_gate.decide_any([self.EARLY], [self.LAST], now, [self.F + timedelta(minutes=5)])[0])
+        # 25 Dec: built at 03:40 UTC mid HOU@PHI (kickoff 01:15): that build doesn't close the window.
+        ko = datetime(2026, 12, 25, 1, 15, tzinfo=UTC)
+        mid = [datetime(2026, 12, 25, 3, 40, tzinfo=UTC)]
+        self.assertTrue(ci_gate.decide_any([ko], [], datetime(2026, 12, 25, 5, 23, tzinfo=UTC), mid)[0])
+        self.assertTrue(ci_gate.decide_final([self.EARLY], now, [self.F - timedelta(minutes=1)])[0])
+
+    def test_a_later_final_reopens_it(self):
+        a, b = datetime(2026, 12, 20, 21, 5, tzinfo=UTC), datetime(2026, 12, 20, 21, 25, tzinfo=UTC)
+        ran = [a + timedelta(hours=4, minutes=5)]                  # built after the 21:05 games, before 21:25's
+        self.assertTrue(ci_gate.decide_any([a, b], [self.LAST], b + timedelta(hours=4, minutes=8), ran)[0])
+        # ... and the Sunday early post-game build doesn't cover the late games.
+        early_built = [self.F + timedelta(minutes=23)]
+        self.assertTrue(ci_gate.decide_any([self.EARLY, a, b], [], b + timedelta(hours=4, minutes=8), early_built)[0])
+
+    def test_outside_the_window_or_still_live_no_build(self):
+        self.assertFalse(ci_gate.decide_any([self.EARLY], [], self.F + ci_gate.FINAL_WINDOW + timedelta(minutes=1), [])[0])
+        live = self.EARLY + timedelta(hours=3, minutes=59)          # on by the clock: nothing is final yet
+        self.assertFalse(ci_gate.decide_any([self.EARLY], [], live, [])[0])
+
+    def test_the_weeks_last_game_still_builds_and_says_so(self):
+        build, why = ci_gate.decide_any([], [self.LAST], self.LAST + timedelta(hours=4, minutes=8), [])
+        self.assertTrue(build)
+        self.assertIn("the week's last game", why)
+        build, why = ci_gate.decide_any([self.LAST], [self.LAST], self.LAST + timedelta(hours=4, minutes=8), [])
+        self.assertIn("the week's last game", why)
+
+    def test_main_passes_every_kickoff_whose_window_may_be_open(self):
+        now = datetime(2026, 12, 21, 0, 30, tzinfo=UTC)
+        games = [{"season": "2026", "week": "15", "k": self.EARLY},          # final 22:00, 2.5 h ago
+                 {"season": "2026", "week": "15", "k": datetime(2026, 12, 18, 1, 15, tzinfo=UTC)},
+                 {"season": "2026", "week": "15", "k": self.LAST}]
+        kos, lasts = ci_gate.gate_kickoffs(games, lambda g: g["k"], now)
+        self.assertIn(self.EARLY, kos)
+        self.assertNotIn(datetime(2026, 12, 18, 1, 15, tzinfo=UTC), kos)
+        self.assertEqual(lasts, [self.LAST])
+        self.assertTrue(ci_gate.decide_any(kos, lasts, now, [])[0])
+
+    def test_every_usual_slot_has_two_gated_crons_after_its_final(self):
+        for name, kos in SLOTS:
+            final = max(kos) + ci_gate.GAME_LENGTH
+            ts = _gated_times(final, final + ci_gate.FINAL_WINDOW)
+            self.assertGreaterEqual(len(ts), 2, f"{name} {final}: gated crons {ts}")
+            # ... and the first one builds (no week's last game named: any game's final is enough).
+            self.assertTrue(ci_gate.decide_any(kos, [], ts[0], [])[0], f"{name} {ts[0]}")
 
 
 class Gate(unittest.TestCase):
