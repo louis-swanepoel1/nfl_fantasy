@@ -184,6 +184,7 @@ next regular build.
   lines from e4d06f90 plus 2 result lines).
 - **Unchanged tests:** `tests/test_gameclock.py` and `tests/test_final_confirmed.py` (incl.
   `test_identity_confirmed_or_missing`) pass with numpy hidden. gameclock.state is unchanged.
+- **Full offline gate (`scripts/dev/gate.py --no-numpy`):** 165 modules, 4,102 tests, OK, 0 failed, 89 skipped.
 - **Targeted suites, numpy hidden:** `tests.test_ci_gate` 44 OK; `tests.test_team_news`, `tests.test_gameclock` and
   `tests.test_final_confirmed` OK (70 with team_news).
 
