@@ -170,6 +170,18 @@ class Helpers(unittest.TestCase):
         with self.assertRaises(ValueError):
             SG.mark_told(e, 2028, "wrap", 9)
 
+    def test_fired_needs_the_flag_state_and_its_week(self):
+        e = forced("RB share rule", -2.3, 8, -2.4, 9)
+        self.assertTrue(SG.fired(e, 2027))
+        watch = copy.deepcopy(e)
+        watch["seasons"]["2027"]["state"] = "watch"            # a week left over without the flag: no fire
+        self.assertFalse(SG.fired(watch, 2027))
+        self.assertIsNone(SG.page_line(watch, 2027))
+        no_week = copy.deepcopy(e)
+        no_week["seasons"]["2027"]["flag_after_week"] = None
+        self.assertFalse(SG.fired(no_week, 2027))
+        self.assertFalse(SG.fired(dict(e, state=SG.NOT_EVALUATED), 2027))
+
     def test_update_keeps_told_and_owner(self):
         e = entry(pairs=rows(range(1, 9), harm=lambda w: 3.0))
         e = SG.mark_told(e, 2027, "wrap", 8)
