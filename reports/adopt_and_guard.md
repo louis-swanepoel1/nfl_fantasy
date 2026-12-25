@@ -1,5 +1,9 @@
 # Adopt and guard (25 Dec 2026)
 
+**In short.** A change with exactly one clearly worse season is now adopted and that season is watched, not used as a veto. That rule flips exactly the four registered verdicts (section 1). On this branch the QB hurt-game chance is switched back on through the rule, by `returns_fit.py hurt-served` (section 3). It has no points rows, so it is judged on Brier, re-read from the newly written table: gain 0.0508 (0.2667 → 0.2158), z +1.37, 90 cases. By season 2021–2026: +0.82 / +0.50 / +1.26 / +1.88 / −2.57 / −0.24, with 2026 counted as one season of the six. 2025 is the one season remembered, and the guard `qb_hurt_this_week` watches for it, firing at 6+ cases with z < −2 (section 2). For changes with points rows, miss size and pick-right on close pairs come first in sections 1 and 2 (e.g. RB share split: pooled z −1.12, pick-right 54.31% → 54.28%; WR xtgt_l4: pooled z −1.00, 55.51% → 55.52%). **The owner confirms the switch-on by merging the PR.** This branch rests on the 25 Dec option card ("On, with a case-count guard (Recommended)") as the brief records it. Nothing was pushed or merged.
+
+The owner's separate request, "Future weeks should use the same model that is used for this week", is not part of this build. It needs its own project; `scripts/later_weeks.py` was not touched.
+
 ## 1. The rule
 
 One season clearly worse is now remembered, not a veto. The rule is `reports/one_season_blocks.md` section 2, word for word. Rule id `season-guard-r3-2026-12-25` (`protocol.RULE`). The owner's option, as the brief records it: "Adopt as written" (25 Dec 2026).
@@ -264,3 +268,80 @@ The z -1.9 case ("does not fire at z -1.9") is test_no_fire_at_z_minus_1_9.
    is the alternative if the owner prefers fewer early flags. Changing it would need a new registered idea.
 5. Not touched: `index.html`, `protocol.py`, `returns_fit.py`, `returns.py`, `matrix.py`, `returns_params.json`,
    `own_switch.json`, blend files, `later_weeks.py`, `BACKLOG.md`. The full gate was not run (task 3 runs it).
+
+
+## 3. QB hurt chance on (task T3, 25 Dec 2026)
+
+### 3.1 Through the rule, not by hand
+`python scripts/returns_fit.py hurt` rebuilt the points records, which were missing from the shared `.cache`. Then `python scripts/returns_fit.py hurt-served` rewrote `hurt_served` in `data/returns_params.json`. Diff against the committed file:
+- **Verdicts:** `week.pos.QB.served` false → **true**, plus `week.pos.QB.guard` = `{"season": 2025, "z": -2.57}`. Both rule texts now say "at most one season is clearly worse (z < −2; one is remembered in 'guard')". No other verdict moved: every `week.body` row and `week.other` stay served, RB/WR/TE stay served with no guard, `later.body` stays `["concussion"]`, `later.passes` stays `["concussion", "trunk"]`, and no later row gained a guard. Kickers have no week row.
+- **Not verdicts, flagged:** the later-weeks table's numbers moved slightly. Row counts are identical, but the points records were rebuilt from today's data and model. Examples: concussion MAE 3.491/3.517 → 3.469/3.510, z −0.15 → −0.23; foot z −2.12 → −1.92; ankle 2026 z −2.05 → −2.35. None of these changes a `passes` flag. Nothing was hand-edited to hide them.
+- QB's row re-read from the table: n 90, played 26.7%, said 39.8%, Brier 0.2667 (today, chance 0) → 0.2158 (family), z +1.37. About 15 cases a season (90 over 2021–26).
+
+### 3.2 A concussed QB's next week
+With QB served this week, `HurtServed.later("concussion", "QB")` is True, so a concussed QB follows the family's curve both weeks, the same as RB, WR and TE. On the fixture: 38% to play Week 13, then 56% / 69% / 83% for Weeks 15, 16 and 17, never falling. Before, the Out curve gave 0 / 24% / 50% / 66%. **Deviation from the brief, on purpose:** I did not delete `week_pos_off` (the 24 Dec "Out curve both weeks" rule). It is not a QB branch: it reads whichever position the table leaves unserved, and today it reads none. Removing it would let a future guard "off" make a QB's chance jump from 0 this week to the family's next week, which is exactly what the owner ruled out on 24 Dec. Comments now say "none today; QB from 24 to 25 Dec 2026". Words that rule it long-term (`status.ruled_long_term`: surgery, "weeks", IR, season-ending) still win: no hurt curve and never hurt-pending (tested).
+
+**Diagnostic `qb_concussion_next_week_family`** (registered, no bar, thin; `scripts/dev/adoptguard/qb_concussion.py`, `reports/adopt_and_guard_qb_concussion.json`, recorded with `Registry.record`). It compares later-weeks points, family against the Out curve, on concussion rows, with SEs clustered by team-game:
+
+| Pos | n | MAE Out curve | MAE family | z pooled | z by season 2021 / 22 / 23 / 24 / 25 / 26 |
+|---|---|---|---|---|---|
+| QB | 0 | – | – | – | no points rows: `hurt_ros` is fitted on RB/WR/TE only |
+| RB | 13 | 2.910 | 3.858 | −1.80 | too few per season (none computable) |
+| WR | 49 | 4.198 | 4.004 | +0.77 | +0.17 / −0.27 / +0.71 / +0.21 / +1.23 / – |
+| TE | 25 | 2.330 | 2.361 | −0.14 | – / −1.13 / – / – / +1.65 / – |
+| all | 87 | 3.469 | 3.510 | −0.23 | −0.14 / −1.04 / −0.82 / +0.62 / +1.90 / −0.21 |
+
+QB beside it, from the hurt family's survival rows: 38 QB concussion cases 2021–26 (5 / 12 / 10 / 3 / 5 / 3); 24 of them back by the next game. Points cannot settle this. The reading follows the owner's decision: both weeks follow the family once QB is served.
+
+### 3.3 A hurt-pending starting QB
+`matrix.hurt_this_week` now runs for QBs on the real table, with no code change. Tested on synthetic rows against the committed params: a starting QB who played his last game, is listed Out and is not yet ruled on is priced as the starter (`qb_start` 1, `qb_own` his full game) at the family's game 0, uncapped, `p_basis` "hurt". He is `model.hurt_pending` and `status.in_doubt`, and his words are "Listed Out (concussion)", never "is out". His fill-in's row is untouched and stays the expected starter, so his receivers read the fill-in. With QB unserved in a copy of the table, the hook moves nothing. The switch-on exposed nothing else to fix.
+
+### 3.4 Before / after text (synthetic: a starting QB who played Week 12, listed Out with a concussion, no team game status, more than 24 h to kickoff; test_cards_absence fixture)
+| | Before (QB off) | After (QB on) |
+|---|---|---|
+| Card note, later weeks | "Out, no timeline: 24% back by Week 15, 66% by Week 17." (54 ch, 1 sentence) | "Hurt in Week 12 (concussion), not ruled on yet: 38% to play Week 13. 56% back by Week 15." (89 ch, 2 sentences) |
+| This week, when his next game is this week's | "Out (Concussion)", chance 0, not in doubt | "Listed Out (concussion)", "38% to play", in doubt (asterisk, auto-sub) |
+| His receivers | the fill-in (expected starter) | the fill-in (unchanged) |
+| A receiver in the same spot | "Hurt in Week 12 (concussion), not ruled on yet: 49% to play Week 13. 70% back by Week 15." (89 ch) | the same |
+| Guard tell, page (fired) | – (QB was off: "switched off; not watched") | "QB hurt-game chance: 1 of 15 played, said 42%, worse than chance 0 (z -2.1 after 15 cases): see the Wrap." (105 ch) |
+| Guard tell, wrap (fired) | – | "QB hurt-game chance: 1 of 17 played, said 42%; season so far z -2.6 after 17 cases, worse than without it. Switch it off?" (121 ch) |
+| Guard, too few cases | – | wrap: "QB hurt-game chance: 1 of 4 played, said 42%; too few cases for a read; watching."; no page line |
+
+No live hurt-pending QB was on a saved board, so the case is synthetic. All texts are at most 2 sentences and 140 characters.
+
+### 3.5 Tests and mutants (numpy hidden)
+New and updated tests in `tests/test_hurt_last_game.py` and `tests/test_hurt_this_week.py`: the real table serves QB with its guard, and every verdict equals the rule's verdict including `guard`; a synthetic table writes the remembered season beside `served` (two bad seasons block, none means no guard); a concussed QB follows the family both weeks, never falling; a position the table leaves unserved reads the Out curve both weeks; a hurt-pending QB is priced at the real family's chance; long-term words win; kickers stay out. Also: `season_guard.applied(qb_hurt_this_week)` is **False** while QB is served (in `season_guard`, "applied" means the switch-off has landed: the brief had this backwards) and turns True when a temporary params file unserves QB. A fired guard leaves `returns_params.json` byte-identical.
+
+| Mutant | Killed by |
+|---|---|
+| QB served set false in returns_params.json | test_a_hurt_pending_starter_is_priced_at_the_real_familys_chance, test_a_concussed_qb_follows_the_family_both_weeks_never_falling, test_a_receiver_a_kicker_and_a_qb_read_the_family |
+| `HurtServed.later` never for QB | test_a_concussed_qb_follows_the_family_both_weeks_never_falling, test_hurt_spot_for_a_player_with_no_state |
+| `HurtServed.week` drops QB | test_a_hurt_pending_starter_is_priced_at_the_real_familys_chance, test_a_qb_keeps_his_starter_certainty_as_a_cap |
+| long-term words ignored in `hurt_curve` | test_long_term_words_still_win_and_kickers_stay_out |
+| `_hurt_served_applied` inverted | test_watched_while_served_applied_once_the_table_unserves_qb, test_a_fired_guard_leaves_returns_params_byte_identical |
+| table drops `guard` | test_the_table_writes_the_remembered_season_beside_served |
+| kicker served | test_a_kicker_and_a_file_with_no_table_are_unchanged, test_hurt_served_reads_the_table |
+| unserved position jumps to the family later | test_a_position_not_served_this_week_reads_the_out_curve_this_week_and_later, test_the_rule_follows_the_table |
+
+Suites: test_hurt_this_week, test_hurt_last_game, test_returns, test_plays_hurt, test_season_guard, test_season_guard_tell, test_guard_arm: 307 tests OK. **Gate** (`scripts/dev/gate.py --no-numpy`, once): 4,234 tests OK (89 skipped), exit 0; no failures, pre-existing or new. **docs_check**: exit 0, 0 missing.
+
+### 3.6 Docs
+CLAUDE.md (Model › Hurt in the game just played, two bullets) and rules_detail.md (the "QB left the served positions" bullet, replaced by "QB served again, with a season guard"; the "position not served" bullet now says none today). The old lines are archived word for word under "Superseded CLAUDE.md wording", "25 Dec 2026". CLAUDE.md is edited only where it said QB is off; the owner confirms it with the merge. Task 1's season-rule line for CLAUDE.md is still staged in rules_detail.md, not applied.
+
+### 3.7 Every registered variant (registry_table)
+| Idea | Variant | Role | Result |
+|---|---|---|---|
+| adopt_and_guard_build | rule_as_written_flips_four | primary | PASS: exactly 4 flip to adopt-with-guard, 0 the other way, 0 newly blocked |
+| hurt_case_guard_min_cases | nested_min_cases | primary | PASS: nested N 8/6/6/6 (held out 2023–26), 1 held-out false fire (bar ≤ 1); live N = 6 |
+| hurt_case_guard_min_cases | fixed_n_grid | diagnostic | false/true fires: N 6 2/1; 8–15 0/1; 20–30 0/0 |
+| hurt_case_guard_min_cases | cross_season_30_new_cases | diagnostic | never fires |
+| hurt_case_guard_min_cases | tally_no_z | diagnostic | e.g. QB 2021 "6 of 20 played, said 43%"; QB 2025 "1 of 17 played, said 42%" |
+| hurt_case_guard_min_cases | min_weeks_6_as_built | diagnostic | 0 false fires; fires only on QB 2025, at Week 17 |
+| adopt_and_guard_build | qb_concussion_next_week_family | diagnostic | QB n 0 (no points rows); all concussions 87 rows, MAE 3.469 → 3.510, z −0.23 (3.2) |
+| adopt_and_guard_build | guard_entries_ledger_replay | diagnostic | mix: MAE 5.2727 → 5.2618, pick-right 56.76% → 56.61% (2,013 pairs); QB own model 0 rows (off number missing); QB hurt 0 cases (QB was off) |
+
+### 3.8 What stays off, and the overrides
+- **Stays off:** WR xtgt_l4 (flips to adopt-with-guard under the rule, but the owner chose "Leave off, test more recent weight"); TE share window 2; WR weekly rank (expert ranks: RB and TE only).
+- **An owner override with a guard:** the QB own model ("Everything should use our own model. Always."): 2023 z −2.04 remembered, entry `qb_own_model`. Its off number still needs the one-line `matrix.live` change (section 2.6).
+- **Switched on here:** only the QB hurt chance (this week and, for concussions, later weeks). `own_switch.json`, `blend_switch.json`, blend files, `later_weeks.py`, `index.html`, `BACKLOG.md`, `protocol.py` and `season_guard.py` are untouched.
+- **Commit trailer:** this session's attribution reminder names Opus 5.5 and the computed brief named Fable 5.2. Task 3's commits use the Opus 5.5 trailer, because the session reminder outranks script-computed text.
