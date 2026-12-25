@@ -336,7 +336,7 @@ def score(pos, seasons=SEASONS):
         return [e["median"], e["mean"], e["recipe"], e["lean"], e.get("trig"), e.get("hi_line")]
 
     def recipe_only(e, kind):               # this_week's rank-free recipe, the layers `kind` gets today
-        o = model.from_members(e["_m"], e["_cm"], e["_x"], "this_week",
+        o = model.from_members(e["_m"], e["_cm"], e["_x"], "this_week", ranked_rule=lambda row: False,   # no ranks
                                implied=e["_x"].get(BM.LEAN_COL) if kind in BL.LEAN_KINDS else None)
         med, mean = o["median"], o["mean"]
         return None if med is None else [med, mean if mean is not None else med, f"{o['this_week']['series']}+s",
