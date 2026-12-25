@@ -140,7 +140,8 @@ class Targets(unittest.TestCase):
 
 class Registration(unittest.TestCase):
     def test_one_primary_registered_before_any_result(self):
-        es = [json.loads(x) for x in REG.PATH.read_text().splitlines() if x.strip()]
+        every = [json.loads(x) for x in REG.PATH.read_text().splitlines() if x.strip()]
+        es = [e for e in every if e["idea"] in (REG.SHIFT, REG.MEASURE)]      # round 1; round 2: RegistrationLive
         prim = [e for e in es if e["kind"] == "register" and e["primary"]]
         self.assertEqual([(e["idea"], e["variant"]) for e in prim], [(REG.SHIFT, "net_median_k20")])
         first_result = min((e["at"] for e in es if e["kind"] == "result"), default="9")
@@ -154,6 +155,32 @@ class Registration(unittest.TestCase):
         self.assertEqual((REG.CLOSE, REG.SEED), (1.0, 20261225))
         registered = {(e["idea"], e["variant"]) for e in es if e["kind"] == "register"}
         self.assertTrue({(REG.SHIFT, v) for _, v, _ in REG.DIAG if _ == REG.SHIFT} <= registered)
+
+
+class RegistrationLive(unittest.TestCase):
+    """Round 2 (scripts/dev/rbfirst/reg_live.py): the live rule's primary is its own idea, registered after round 1
+    and before any of its own results; round 1's primary is untouched."""
+
+    def test_live_primary_registered_before_its_results(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("rbfirst_reg_live", Path(REG.__file__).with_name("reg_live.py"))
+        RL = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(RL)
+        every = [json.loads(x) for x in REG.PATH.read_text().splitlines() if x.strip()]
+        es = [e for e in every if e["idea"] in (RL.LIVE, RL.LIVE_MEASURE)]
+        prim = [e for e in es if e["kind"] == "register" and e["primary"]]
+        self.assertEqual([(e["idea"], e["variant"]) for e in prim], [(RL.LIVE, "live_net_median_k20")])
+        first_result = min((e["at"] for e in es if e["kind"] == "result"), default="9")
+        self.assertLess(prim[0]["at"], first_result)
+        at = {(e["idea"], e["variant"]): e["at"] for e in es if e["kind"] == "register"}
+        for e in es:
+            if e["kind"] == "result":
+                self.assertLess(at[(e["idea"], e["variant"])], e["at"])
+        self.assertTrue({(i, v) for i, v, _ in RL.DIAG} <= set(at))
+        r1 = [e for e in every if e["kind"] == "register" and e["primary"] and e["idea"] == REG.SHIFT]
+        self.assertEqual([e["variant"] for e in r1], ["net_median_k20"])
+        self.assertLess(r1[0]["at"], prim[0]["at"])
+        self.assertEqual((RL.K, RL.CLOSE, RL.SEED), (REG.K, REG.CLOSE, REG.SEED))
 
 
 if __name__ == "__main__":
