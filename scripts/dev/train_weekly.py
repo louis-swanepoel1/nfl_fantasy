@@ -6,6 +6,8 @@
     python scripts/dev/train_weekly.py preflight DIR [--season S --week W] [--force]   # todo/season/week (stdlib)
     python scripts/dev/train_weekly.py restore-store DIR       # the data branch's stores -> .cache
     python scripts/dev/train_weekly.py save-store DIR          # .cache -> the data branch's stores (+ data/models)
+    python scripts/dev/train_weekly.py guard-eval [--id ID --season S --week W --on-wf F --off-wf F --out DIR]
+                                                               # the season guard's pairs and state (stdlib)
     python scripts/dev/train_weekly.py overlay DIR/models [--season S --week W]  # data/models <- the branch's
                                                                # exports where newer and accepted by the live loader
 
@@ -575,7 +577,10 @@ def run_child(name: str, season: int, week: int, force: bool) -> dict:
             "rc": p.returncode}
 
 
-def run(season=None, week=None, force=False, steps=STEPS, report=None) -> int:
+def run(season=None, week=None, force=False, steps=STEPS, report=None, guard="auto") -> int:
+    """The steps in order, each in a child process; after a successful full run (every step, verify included)
+    the season guard (guard_run) when guard="auto": a no-op with one log line without its one-off files, and
+    never a change to the exit code (a failed guard is recorded in the report, its files not saved)."""
     if report and Path(report).exists():
         Path(report).unlink()                 # never leave an earlier run's report for this one's commit
     if season is None or week is None:
@@ -610,6 +615,8 @@ def run(season=None, week=None, force=False, steps=STEPS, report=None) -> int:
     if report:
         Path(report).parent.mkdir(parents=True, exist_ok=True)
         Path(report).write_text(json.dumps(summary, indent=1) + "\n")
+    if ok and guard == "auto" and set(steps) == set(STEPS):
+        guard_run(season, week, report)
     return 0 if ok else 1
 
 
@@ -639,7 +646,7 @@ def restore_store(branch_dir: Path, cache: Path = CACHE) -> list[str]:
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
             got.append(str(dst))
-    return got
+    return got + restore_guard(branch_dir, cache)
 
 
 def save_store(branch_dir: Path, cache: Path = CACHE, models: Path = MODELS, summary: Path | None = None) -> list:
@@ -669,7 +676,7 @@ def save_store(branch_dir: Path, cache: Path = CACHE, models: Path = MODELS, sum
     if summary and Path(summary).exists():
         shutil.copy2(summary, b / "last_run.json")
         put.append(str(b / "last_run.json"))
-    return put
+    return put + save_guard(b, cache, summary)
 
 
 def check_export(path: Path, pos: str, build=None) -> list[str]:
@@ -749,6 +756,819 @@ def overlay(branch_models: Path, models: Path = MODELS, build=None) -> dict:
     return out
 
 
+
+# ---------------------------------------------------------------------------------------------- season guard
+# Watch and tell (owner, 25 Dec 2026; reports/season_guard.md 3.3-3.4, the contract in reports/season_guard_arm.md):
+# the off arm of a guarded change is a second walk-forward file; guard_eval pairs its graded rows with the on arm's
+# for one season and writes the season-to-date path and the state. Standard library only (CI re-checks it without
+# numpy). Nothing here changes what a build serves.
+GUARD = CACHE / "guard"
+GUARD_ID = "rb_share_split"
+GUARD_POS = "RB"
+GUARD_MIN_WEEKS = 6
+GUARD_VERSION = 1
+GUARD_ONE_OFF = ("wf/RB.json.gz", "bakeoff/champ.json.gz")     # + at least one rows_delta_<season>.json.gz
+GUARD_SHIFT_MIN = 300          # rainx.frame: a walk-forward median shift needs more than 300 earlier graded rows
+GUARD_ALT = "E3"               # RB's rank-free recipe (rainx.ALT)
+GUARD_LEAN_COLS = ("qb_good_delta", "q_swap", "om_newqb", "om_ret")
+
+
+def guard_dir(root: Path, change: str = GUARD_ID) -> Path:
+    """The change's folder: root/guard/<id> on a data branch checkout, root/<id> under .cache/guard."""
+    root = Path(root)
+    return root / "guard" / change if (root / "guard").is_dir() else root / change
+
+
+def guard_ready(branch_or_cache: Path, change: str = GUARD_ID) -> bool:
+    """True only when the change's one-off files (made once at switch-on) exist: the off arm's walk-forward file,
+    its champion numbers and at least one finished season's rows delta. Without them every guard step is a no-op."""
+    d = guard_dir(Path(branch_or_cache), change)
+    return all((d / f).is_file() for f in GUARD_ONE_OFF) and any(d.glob("rows_delta_*.json.gz"))
+
+
+def _npy(raw: bytes):
+    """(dtype, shape, flat values) of one .npy body, standard library: little-endian f8, f4, i8, i4, bool and
+    unicode only (the bake-off matrices' dtypes)."""
+    import ast
+    from array import array
+    if raw[:6] != b"\x93NUMPY":
+        raise SystemExit("not an .npy body")
+    hl, off = (int.from_bytes(raw[8:10], "little"), 10) if raw[6] == 1 else (int.from_bytes(raw[8:12], "little"), 12)
+    head = ast.literal_eval(raw[off:off + hl].decode("latin1"))
+    body = raw[off + hl:]
+    d, shape = head["descr"], tuple(head["shape"])
+    if head.get("fortran_order"):
+        raise SystemExit("fortran-ordered .npy not supported")
+    codes = {"<f8": "d", "<f4": "f", "<i8": "q", "<i4": "i"}
+    if d in codes:
+        a = array(codes[d])
+        a.frombytes(body)
+        return d, shape, a
+    if d in ("|b1", "?"):
+        return d, shape, [bool(b) for b in body]
+    if d.startswith("<U"):
+        n = int(d[2:]) * 4
+        return d, shape, [body[i:i + n].decode("utf-32-le").rstrip("\x00") for i in range(0, len(body), n)]
+    raise SystemExit(f"dtype {d} not supported")
+
+
+def guard_matrix(mat: Path, pos: str = GUARD_POS) -> dict:
+    """The few columns guard_served reads from a bake-off matrix (dev/bakeoff/data.Mat), standard library: season,
+    week, pid, team, game, y, played, champ, cluster, graded, and the lean's columns (from X or the legacy block)."""
+    import zipfile
+    f = Path(mat) / f"mat_{pos}.npz" if Path(mat).is_dir() else Path(mat)
+    if not f.exists():
+        raise SystemExit(f"{f}: no matrix")
+    with zipfile.ZipFile(f) as z:
+        get = lambda n: _npy(z.read(n + ".npy"))[2]  # noqa: E731
+        out = {k: list(get(k)) for k in ("season", "week", "pid", "team", "game", "y", "played", "champ")}
+        cols, legacy = list(get("cols")), list(get("legacy"))
+        want = ("implied",) + GUARD_LEAN_COLS
+        n = len(out["y"])
+        if any(c in cols for c in want):
+            _, shape, X = _npy(z.read("X.npy"))
+            k = shape[1]
+            for c in want:
+                if c in cols:
+                    j = cols.index(c)
+                    out[c] = [float(X[i * k + j]) for i in range(n)]
+        if any(c in legacy and c not in out for c in want):
+            _, shape, L = _npy(z.read("L.npy"))
+            k = shape[1]
+            for c in want:
+                if c in legacy and c not in out:
+                    j = legacy.index(c)
+                    out[c] = [float(L[i * k + j]) for i in range(n)]
+    nan = lambda v: v != v  # noqa: E731
+    out["season"] = [int(x) for x in out["season"]]
+    out["week"] = [int(x) for x in out["week"]]
+    out["graded"] = [p == 1 and not nan(y) for p, y in zip(out["played"], out["y"])]
+    out["cluster"] = [f"{s}-{w}-{g}" if g else f"{s}-{w}-{t}"
+                      for s, w, g, t in zip(out["season"], out["week"], out["game"], out["team"])]
+    out["n"] = n
+    return out
+
+
+def _median(v):
+    import statistics
+    return float(statistics.median(v))
+
+
+def guard_served(st: dict, M: dict, pos: str = GUARD_POS, seasons=None) -> dict:
+    """{(season, week, pid): (number, actual, team_game)}: each graded row's walk-forward served number, value if
+    he plays, rebuilt as dev/rainx/rainx.frame rebuilds it (the quantity section 2 back-tested): R3 where it differs
+    from the rank-free recipe, else the rank-free one, each plus its walk-forward median shift (earlier weeks of
+    every season, more than GUARD_SHIFT_MIN rows), floored at 0, leaned toward the champion by
+    blend_model.lean_weight_for. seasons: the seasons whose rows count (default rainx.TARGETS, 2021 on)."""
+    import blend_model as BM
+    seasons = set(seasons or range(2021, 2100))
+    S = st.get("series", {})
+    alt_s, r3_s, ch_s = S.get(GUARD_ALT, {}), S.get("R3", {}), S.get("champ", {})
+    nan = float("nan")
+    isn = lambda v: v is None or v != v  # noqa: E731
+    rows = []
+    for i in range(M["n"]):
+        s, w, p = M["season"][i], M["week"][i], M["pid"][i]
+        if not M["graded"][i] or s not in seasons:
+            continue
+        k = f"{s}|{w}|{p}"
+        alt = alt_s.get(k)
+        if isn(alt):
+            continue
+        r3 = r3_s.get(k)
+        ch = ch_s.get(k)
+        ch = M["champ"][i] if isn(ch) else ch
+        rows.append((s * 100 + w, i, k, float(alt), None if isn(r3) else float(r3), None if isn(ch) else float(ch)))
+    rows.sort()
+    out = {}
+    ya, yr = [], []                       # earlier weeks' (actual - number), rank-free and rank recipes
+    j = 0
+    while j < len(rows):
+        q = rows[j][0]
+        grp = []
+        while j < len(rows) and rows[j][0] == q:
+            grp.append(rows[j])
+            j += 1
+        sa = _median(ya) if len(ya) > GUARD_SHIFT_MIN else 0.0
+        sr = _median(yr) if len(yr) > GUARD_SHIFT_MIN else 0.0
+        for _, i, k, alt, r3, ch in grp:
+            y = float(M["y"][i])
+            use = r3 is not None and abs(r3 - alt) > 1e-12
+            raw = max(r3 + sr, 0.0) if use else max(alt + sa, 0.0)
+            row = {c: (None if isn(M[c][i]) else float(M[c][i])) for c in GUARD_LEAN_COLS if c in M}
+            imp = M.get("implied", [nan] * M["n"])[i]
+            lw = BM.lean_weight_for(None if isn(imp) else float(imp), pos, row)
+            num = raw if ch is None else max((1 - lw) * raw + lw * ch, 0.0)
+            out[(int(k.split("|")[0]), int(k.split("|")[1]), k.split("|")[2])] = (num, y, M["cluster"][i])
+        for _, i, k, alt, r3, ch in grp:
+            y = float(M["y"][i])
+            ya.append(y - alt)
+            yr.append(y - (alt if r3 is None else r3))
+    return out
+
+
+def _guard_wf(path: Path, pos: str = GUARD_POS) -> dict:
+    import gzip
+    f = Path(path)
+    if f.is_dir():
+        f = f / f"{pos}.json.gz"
+    if not f.exists():
+        raise SystemExit(f"{f}: no walk-forward file")
+    st = json.loads(gzip.decompress(f.read_bytes()))
+    if st.get("format") != 1 or st.get("pos") != pos:
+        raise SystemExit(f"{f}: format/position mismatch (want format 1, {pos})")
+    return st
+
+
+def guard_tag_problem(st: dict, arm: str, change: str) -> str | None:
+    """None when the file's arm tag is right: the off arm carries "guard_off": [change] at its top level (and any
+    week's inputs tag that records guard_off agrees), the on arm carries none."""
+    top = list(st.get("guard_off") or [])
+    weeks = [v.get("inputs", {}).get("guard_off") for v in st.get("weeks", {}).values()
+             if isinstance(v.get("inputs"), dict) and "guard_off" in v["inputs"]]
+    if arm == "off":
+        if change not in top:
+            return f"not tagged as the off arm of {change} (guard_off {top})"
+        if any(change not in list(x or []) for x in weeks):
+            return f"a week's inputs tag disagrees with the off arm of {change}"
+        return None
+    if top or any(weeks):
+        return f"the on arm's file carries guard_off {top or weeks}: it is an off arm"
+    return None
+
+
+def guard_pairs(on_st: dict, off_st: dict, on_M: dict, off_M: dict, season: int, through_week: int,
+                change: str = GUARD_ID, pos: str = GUARD_POS):
+    """(rows, keys, weeks): the season's graded rows in both arms with week <= through_week, sorted by (week,
+    team_game, player key). Raises SystemExit (the reason) on any disagreement between the arms."""
+    for arm, st in (("off", off_st), ("on", on_st)):
+        why = guard_tag_problem(st, arm, change)
+        if why:
+            raise SystemExit(f"{arm} arm: {why}")
+    s, W = int(season), int(through_week)
+    wk = lambda st: sorted(int(k.split("|")[1]) for k in st.get("weeks", {})  # noqa: E731
+                           if int(k.split("|")[0]) == s and int(k.split("|")[1]) <= W)
+    w_on, w_off = wk(on_st), wk(off_st)
+    if w_on != w_off:
+        raise SystemExit(f"{s}: the arms grade different weeks (on only {sorted(set(w_on) - set(w_off))}, off only "
+                         f"{sorted(set(w_off) - set(w_on))})")
+    if not w_on:
+        raise SystemExit(f"{s}: no graded week up to week {W} in either arm")
+    a = {k: v for k, v in guard_served(off_st, off_M, pos, seasons=None).items() if k[0] == s and k[1] <= W}
+    b = {k: v for k, v in guard_served(on_st, on_M, pos, seasons=None).items() if k[0] == s and k[1] <= W}
+    for w in w_on:
+        ka = {k for k in a if k[1] == w}
+        kb = {k for k in b if k[1] == w}
+        if ka != kb:
+            raise SystemExit(f"{s} week {w}: the arms grade different rows ({len(ka - kb)} off only, "
+                             f"{len(kb - ka)} on only)")
+        if not ka:
+            raise SystemExit(f"{s} week {w}: claimed by both files but no graded row")
+        for k in ka:
+            if abs(a[k][1] - b[k][1]) > 1e-9:
+                raise SystemExit(f"{s} week {w} {k[2]}: the arms' actual points differ ({a[k][1]} v {b[k][1]})")
+            if a[k][2] != b[k][2]:
+                raise SystemExit(f"{s} week {w} {k[2]}: the arms' team-games differ ({a[k][2]} v {b[k][2]})")
+    extra = sorted({k[1] for k in a} - set(w_on))
+    if extra:
+        raise SystemExit(f"{s}: rows of weeks {extra} that neither file records as graded")
+    order = sorted(a, key=lambda k: (k[1], a[k][2], k[2]))
+    rows = [[k[1], a[k][2], a[k][0], b[k][0], a[k][1]] for k in order]
+    return rows, [k[2] for k in order], w_on
+
+
+def guard_rule(min_weeks: int = GUARD_MIN_WEEKS) -> dict:
+    import protocol as P
+    return {"kind": "monitor", "min_weeks": int(min_weeks), "z": "protocol.SEASON_BLOCK_Z", "z_cut": P.SEASON_BLOCK_Z,
+            "rows": "all", "reversible": False}
+
+
+# FALLBACK, removed by the chief of staff at integration: season_guard.evaluate (branch claude/season-guard-build)
+# is THE evaluator. Same rule: stats.paired_diff per week on rows with week <= w, protocol.clearly_worse, at least
+# min_weeks graded weeks, not reversible.
+def _guard_evaluate_fallback(rows: list, rule: dict) -> dict:
+    import protocol as P
+    import stats
+    weeks = sorted({int(r[0]) for r in rows})
+    path, fire = [], None
+    for i, w in enumerate(weeks):
+        sub = [r for r in rows if int(r[0]) <= w]
+        ea = [r[2] - r[4] for r in sub]
+        eb = [r[3] - r[4] for r in sub]
+        res = stats.paired_diff(ea, eb, clusters=[r[1] for r in sub])
+        pts = math_fsum(abs(x) - abs(y) for x, y in zip(ea, eb))
+        path.append({"week": w, "rows": len(sub), "points": pts, "z": res["z"]})
+        if fire is None and i + 1 >= int(rule.get("min_weeks", GUARD_MIN_WEEKS)) and P.clearly_worse(res["z"]):
+            fire = w
+    return {"state": "off" if fire is not None else "on", "off_after_week": fire, "path": path}
+
+
+def math_fsum(it):
+    import math
+    return math.fsum(it)
+
+
+def guard_evaluate(rows: list, rule: dict) -> tuple[dict, str]:
+    """(state, evaluator): season_guard.evaluate when it is importable and returns this contract's shape, else the
+    fallback above."""
+    try:
+        import season_guard as SG
+        got = SG.evaluate(rows, rule)
+        if isinstance(got, dict) and "path" in got and got.get("state") in ("on", "off"):
+            return {"state": got["state"], "off_after_week": got.get("off_after_week"),
+                    "path": [{k: p[k] for k in ("week", "rows", "points", "z")} for p in got["path"]]}, \
+                "season_guard.evaluate"
+    except ImportError:
+        pass
+    return _guard_evaluate_fallback(rows, rule), "train_weekly fallback"
+
+
+def _sha(path: Path) -> str:
+    import hashlib
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def guard_eval(season: int, week: int, change: str = GUARD_ID, on_wf: Path | None = None,
+               off_wf: Path | None = None, on_mat: Path | None = None, off_mat: Path | None = None,
+               out: Path | None = None, pos: str = GUARD_POS, min_weeks: int = GUARD_MIN_WEEKS, now=None) -> dict:
+    """The weekly evaluation (contract: reports/season_guard_arm.md). Pairs the two arms' graded rows of the season
+    up to `week`, evaluates the season-to-date path and writes out/<id>/pairs_<season>.json.gz and
+    out/season_guard_state.json atomically (both written only after every check passed). Returns the change's
+    state entry."""
+    import datetime as dt
+    import gzip
+    import protocol as P
+    out = Path(out or GUARD)
+    gd = out / change
+    on_wf = Path(on_wf or WF / f"{pos}.json.gz")
+    off_wf = Path(off_wf or gd / "wf" / f"{pos}.json.gz")
+    on_mat = Path(on_mat or MAT)
+    off_mat = Path(off_mat or gd / "mat")
+    on_st, off_st = _guard_wf(on_wf, pos), _guard_wf(off_wf, pos)
+    rows, keys, weeks = guard_pairs(on_st, off_st, guard_matrix(on_mat, pos), guard_matrix(off_mat, pos),
+                                    season, week, change, pos)
+    rule = guard_rule(min_weeks)
+    res, how = guard_evaluate(rows, rule)
+    s = int(season)
+    sf = out / "season_guard_state.json"
+    old = json.loads(sf.read_text()) if sf.exists() else {}
+    prev = (old.get("changes", {}).get(change) or {}) if old.get("season") == s else {}
+    state, off_after = res["state"], res["off_after_week"]
+    if prev.get("state") == "off" and prev.get("off_after_week") is not None:     # not reversible in a season
+        if off_after is None or int(prev["off_after_week"]) < int(off_after):
+            state, off_after = "off", int(prev["off_after_week"])
+    body = gzip.compress(json.dumps({"version": GUARD_VERSION, "id": change, "pos": pos, "season": s,
+                                     "through_week": int(week), "rows": rows, "keys": keys},
+                                    separators=(",", ":")).encode(), 9, mtime=0)
+    import hashlib
+    rel = f"guard/{change}/pairs_{s}.json.gz"
+    entry = {"pos": pos, "through_week": int(week), "min_weeks": int(min_weeks), "z_cut": P.SEASON_BLOCK_Z,
+             "state": state, "off_after_week": off_after, "path": res["path"], "pairs": rel,
+             "pairs_sha256": hashlib.sha256(body).hexdigest(),
+             "arms": {"off": {"file": str(off_wf), "sha256": _sha(off_wf), "weeks": weeks},
+                      "on": {"file": str(on_wf), "sha256": _sha(on_wf), "weeks": weeks}},
+             "evaluator": how}
+    changes = dict(old.get("changes", {})) if old.get("season") == s else {}
+    changes[change] = entry
+    when = (now or dt.datetime.now(dt.timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    gd.mkdir(parents=True, exist_ok=True)
+    _atomic_write(gd / f"pairs_{s}.json.gz", body)
+    _atomic_write(sf, (json.dumps({"version": GUARD_VERSION, "season": s, "written": when, "changes": changes},
+                                  indent=1, sort_keys=True) + "\n").encode())
+    return entry
+
+
+
+# ---------------------------------------------------------------------------------------------- season guard: the arm
+# guard_arm (reports/season_guard_arm.md, "The arm"): the off arm of a guarded change, one graded week a run, kept
+# entirely under .cache/guard/<id>/. Each sub-step runs in a child process on an arm tree (`<gd>/tree`: a copy of the
+# code, the shared cache's raw files as read-only symlinks, the arm's own rows, packs, store, champion numbers,
+# matrix, walk-forward file and export as real files under <gd>), so every module-level path of the code (the row
+# cache, data/training, features_store.STORE, the champion file, train_blend's walk-forward folder, data/models)
+# lands under <gd> without editing a file. In the child, fences refuse any write outside <gd> (a write to a symlinked
+# raw file replaces the link, copy on write; the shared file is never touched) and any read of the on arm's rows.
+# The change itself is read as data and applied in memory in the rows child (share_split_pos: model.SHARE_SPLIT_POS
+# without the removed positions); scripts/model.py is never edited.
+GUARD_CONFIG = ROOT / "data" / "season_guard.json"
+# DEFAULT, for the chief of staff: data/season_guard.json (job 1's entries on main) replaces it when it exists.
+GUARD_DEFAULT = {GUARD_ID: {"id": GUARD_ID, "pos": "RB", "switch": {"kind": "share_split_pos", "remove": ["RB"]}}}
+GUARD_SUBSTEPS = ("packs", "tree", "fstore_seed", "rows", "store", "champ", "matrix", "extend", "current", "tag",
+                  "verify")
+GUARD_CHILD = ("rows", "store", "champ", "matrix", "extend", "current", "verify")   # in a fenced child process
+# Shared cache entries an arm tree never links: the on arm's rows and everything derived from them (rebuilt under
+# <gd>), the stores and the guard's own folder.
+GUARD_TREE_SKIP = ("blend", "fstore", "bakeoff", "guard", "venv", "boards", "own_model_rows.json.gz")
+
+
+class GuardFence(RuntimeError):
+    """A guard child tried to write outside its folder or to read the on arm's rows."""
+
+
+def guard_change(change: str = GUARD_ID, config: Path | None = None) -> dict:
+    """The guarded change as data: data/season_guard.json's entry when the file exists, else the built-in default
+    (only for GUARD_ID). Raises SystemExit for an unknown id or switch kind."""
+    f = Path(config or GUARD_CONFIG)
+    if f.exists():
+        d = json.loads(f.read_text())
+        ch = d.get("changes", d)
+        e = ch.get(change) if isinstance(ch, dict) else next((x for x in ch if x.get("id") == change), None)
+    else:
+        e = GUARD_DEFAULT.get(change)
+    if not e:
+        raise SystemExit(f"season guard: no entry for {change}")
+    e = {"id": change, **e}
+    if (e.get("switch") or {}).get("kind") != "share_split_pos" or e.get("pos") != GUARD_POS:
+        raise SystemExit(f"season guard {change}: switch {e.get('switch')} at {e.get('pos')} has no reader yet "
+                         f"(only share_split_pos at {GUARD_POS})")
+    return e
+
+
+def guard_outputs(gd: Path) -> dict:
+    """Every path an arm run writes, by name."""
+    gd = Path(gd)
+    return {"tree": gd / "tree", "packs": gd / "packs", "fstore": gd / "fstore", "bakeoff": gd / "bakeoff",
+            "champ": gd / "bakeoff" / "champ.json.gz", "mat": gd / "mat", "wf": gd / "wf", "models": gd / "models",
+            "times": gd / "arm_times.json"}
+
+
+def guard_assert_outputs(gd: Path, paths=None) -> None:
+    """Before any write: every output path is under <gd> (lexically and once resolved), and <gd> is
+    .cache/guard/<id> of some root (a folder named for the change, inside a folder named guard). Raises
+    GuardFence otherwise."""
+    gd = Path(gd)
+    if gd.parent.name != "guard":
+        raise GuardFence(f"{gd}: an arm folder must be <cache>/guard/<id>")
+    base_l, base_r = os.path.abspath(gd), os.path.realpath(gd)
+    for name, p in (paths or guard_outputs(gd)).items():
+        a = os.path.abspath(p)
+        if not a.startswith(base_l + os.sep):
+            raise GuardFence(f"guard output {name} {p} is outside {gd}")
+        r = os.path.realpath(os.path.dirname(a))
+        if not (r + os.sep).startswith(base_r + os.sep):
+            raise GuardFence(f"guard output {name} {p} resolves outside {gd} ({r})")
+
+
+def guard_on_patterns(root: Path = ROOT, cache: Path = CACHE) -> list[str]:
+    """The on arm's rows and what is made from them, as resolved glob patterns: the off arm never reads these
+    (the on row cache, the on packs without the delta, the on walk-forward files and matrices, the on champion
+    numbers, the champion's row cache)."""
+    c, r = os.path.realpath(cache), os.path.realpath(root)
+    return [os.path.join(c, "matrix_rows_*.json"), os.path.join(r, "data", "training", "rows_*.json.gz"),
+            os.path.join(c, "blend", "wf", "*"), os.path.join(c, "blend", "mat", "*"),
+            os.path.join(c, "bakeoff", "champ.json.gz"), os.path.join(c, "bakeoff", "mat_*.npz"),
+            os.path.join(c, "own_model_rows.json.gz"), os.path.join(r, "data", "models", "*")]
+
+
+_FENCE = {}
+
+
+def guard_fences(gd: Path, on_patterns) -> None:
+    """In a guard child: writes only under <gd> (a symlinked file is replaced, copy on write) and no read of the on
+    arm's rows. Patches open (builtins, io), os.replace/rename/remove/unlink/mkdir/rmdir and shutil.rmtree."""
+    import builtins
+    import fnmatch
+    import io
+    if _FENCE:
+        return
+    base = os.path.realpath(gd)
+    orig = {"open": builtins.open, "replace": os.replace, "rename": os.rename, "remove": os.remove,
+            "unlink": os.unlink, "mkdir": os.mkdir, "rmdir": os.rmdir, "rmtree": shutil.rmtree}
+    _FENCE.update(orig)
+    pats = list(on_patterns)
+
+    def inside(p) -> bool:
+        a = os.path.abspath(os.fspath(p))
+        d = os.path.realpath(os.path.dirname(a))
+        return (d + os.sep).startswith(base + os.sep) or d == base
+
+    def w(p, mode="w"):
+        if isinstance(p, int):
+            return
+        if not inside(p):
+            raise GuardFence(f"guard arm: write outside {gd}: {p}")
+        a = os.path.abspath(os.fspath(p))
+        if os.path.islink(a):                    # copy on write: the shared target is never written
+            keep = ("a" in mode or "+" in mode) and os.path.exists(a)
+            body = orig["open"](a, "rb").read() if keep else None
+            orig["unlink"](a)
+            if body is not None:
+                with orig["open"](a, "wb") as fh:
+                    fh.write(body)
+
+    def r(p):
+        if isinstance(p, int):
+            return
+        real = os.path.realpath(os.fspath(p))
+        if any(fnmatch.fnmatch(real, x) for x in pats):
+            raise GuardFence(f"guard arm: the off arm read the on arm's rows: {p}")
+
+    def fopen(file, mode="r", *a, **k):
+        if any(c in mode for c in "wax+"):
+            w(file, mode)
+        else:
+            r(file)
+        return orig["open"](file, mode, *a, **k)
+
+    def two(name):
+        def f(src, dst, *a, **k):
+            w(src)
+            w(dst)
+            return orig[name](src, dst, *a, **k)
+        return f
+
+    def one(name):
+        def f(p, *a, **k):
+            w(p)
+            return orig[name](p, *a, **k)
+        return f
+
+    builtins.open = io.open = fopen
+    os.replace, os.rename = two("replace"), two("rename")
+    os.remove, os.unlink, os.mkdir, os.rmdir = one("remove"), one("unlink"), one("mkdir"), one("rmdir")
+    shutil.rmtree = one("rmtree")
+
+
+def guard_unfence() -> None:
+    """Undo guard_fences (tests)."""
+    import builtins
+    import io
+    if not _FENCE:
+        return
+    builtins.open = io.open = _FENCE["open"]
+    for n in ("replace", "rename", "remove", "unlink", "mkdir", "rmdir"):
+        setattr(os, n, _FENCE[n])
+    shutil.rmtree = _FENCE["rmtree"]
+    _FENCE.clear()
+
+
+def _link_entries(src: Path, dst: Path, skip=()) -> None:
+    dst.mkdir(parents=True, exist_ok=True)
+    for e in sorted(Path(src).iterdir()) if Path(src).is_dir() else []:
+        if e.name in skip or any(e.match(x) for x in skip if "*" in x):
+            continue
+        t = dst / e.name
+        if not t.exists() and not t.is_symlink():
+            t.symlink_to(os.path.realpath(e))
+
+
+def guard_tree(gd: Path, code: Path = ROOT, cache: Path = CACHE) -> Path:
+    """The arm tree <gd>/tree: scripts/ copied from `code` (real files, so each module's own paths resolve into the
+    tree), its other top-level entries linked read-only, data/ linked entry by entry except data/training (-> <gd>/packs, the off packs)
+    and data/models (-> <gd>/models) and data/training's packs (-> <gd>/packs, made by the packs sub-step
+    first), .cache/ linked entry by entry to the shared cache except the rows and the
+    stores, with .cache/blend/{wf,mat}, .cache/fstore and .cache/bakeoff pointing into <gd>. Rebuilt each run
+    (the code copy is replaced)."""
+    out = guard_outputs(gd)
+    guard_assert_outputs(gd, out)
+    t = out["tree"]
+    if t.exists():
+        shutil.rmtree(t)
+    t.mkdir(parents=True)
+    shutil.copytree(Path(code) / "scripts", t / "scripts", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    # every other top-level entry (reports/registry, config.json, ...) linked read-only (a write replaces the link)
+    _link_entries(Path(code), t, skip=("scripts", "data", ".cache", ".git", ".github", ".claude", "scratch_guard",
+                                       "node_modules", "__pycache__"))
+    for k in ("packs", "fstore", "mat", "wf", "models"):
+        out[k].mkdir(parents=True, exist_ok=True)
+    (out["bakeoff"]).mkdir(parents=True, exist_ok=True)
+    _link_entries(Path(code) / "data", t / "data", skip=("training", "models"))
+    # data/training: its other files (rank history, ...) linked; the packs are the off arm's (<gd>/packs), never
+    # the on packs
+    _link_entries(Path(code) / "data" / "training", t / "data" / "training", skip=("rows_*.json.gz",))
+    for f in sorted(out["packs"].glob("rows_*.json.gz")):
+        (t / "data" / "training" / f.name).symlink_to(f.resolve())
+    (t / "data" / "models").symlink_to(out["models"])
+    _link_entries(cache, t / ".cache", skip=GUARD_TREE_SKIP + ("matrix_rows_*.json",))
+    (t / ".cache" / "blend").mkdir()
+    (t / ".cache" / "blend" / "wf").symlink_to(out["wf"])
+    (t / ".cache" / "blend" / "mat").symlink_to(out["mat"])
+    (t / ".cache" / "fstore").symlink_to(out["fstore"])
+    (t / ".cache" / "bakeoff").symlink_to(out["bakeoff"])
+    _link_entries(Path(cache) / "bakeoff", out["bakeoff"], skip=("champ.json.gz", "mat_*.npz", "*.tmp"))
+    return t
+
+
+def guard_packs(gd: Path, season: int, root: Path = ROOT) -> dict:
+    """The off arm's finished-season packs: the on packs (data/training) with the saved delta applied
+    (dev/guard_rows.apply), into <gd>/packs. Every finished season from FIRST needs its delta."""
+    import guard_rows as GR
+    out = guard_outputs(gd)
+    guard_assert_outputs(gd, out)
+    last = int(season) - 1
+    miss = [s for s in range(FIRST, last + 1) if not (Path(gd) / f"rows_delta_{s}.json.gz").exists()]
+    if miss:
+        raise SystemExit(f"season guard: no rows delta for {miss} under {gd} (one-off files, "
+                         f"reports/season_guard_arm.md)")
+    return GR.apply(Path(root) / "data" / "training", gd, out["packs"], first=FIRST, last=last)
+
+
+def guard_fstore_seed(gd: Path, cache: Path = CACHE) -> dict:
+    """Copies into <gd>/fstore the store parts it lacks from the on store (labels reused; a part whose inputs
+    differ in the off arm, the legacy rows' parts, is rebuilt by the store step: its hash names its inputs).
+    The arm's own parts are kept."""
+    out = guard_outputs(gd)
+    guard_assert_outputs(gd, out)
+    n = 0
+    src = Path(cache) / "fstore"
+    for f in sorted(src.glob("*")) if src.is_dir() else []:
+        if f.is_file() and not (out["fstore"] / f.name).exists():
+            shutil.copy2(f, out["fstore"] / f.name)
+            n += 1
+    return {"copied": n}
+
+
+def guard_tag_files(gd: Path, change: str, pos: str = GUARD_POS) -> dict:
+    """The arm tag on the off arm's own files: top-level "guard_off": [change] in the walk-forward file and in the
+    export's export.json (beside the usual input tag). Written by this tool only."""
+    import gzip
+    out = guard_outputs(gd)
+    guard_assert_outputs(gd, out)
+    f = out["wf"] / f"{pos}.json.gz"
+    st = json.loads(gzip.decompress(f.read_bytes()))
+    st["guard_off"] = sorted(set(st.get("guard_off") or []) | {change})
+    _atomic_write(f, gzip.compress(json.dumps(st, sort_keys=True, separators=(",", ":")).encode(), mtime=0))
+    e = out["models"] / f"blend_{pos}" / "export.json"
+    if e.exists():
+        d = json.loads(e.read_text())
+        d["guard_off"] = sorted(set(d.get("guard_off") or []) | {change})
+        _atomic_write(e, (json.dumps(d, indent=1, sort_keys=True) + "\n").encode())
+    return {"wf": st["guard_off"], "export": e.exists()}
+
+
+def guard_child_paths(tree: Path, gd: Path) -> None:
+    """In a guard child, before any model module is imported: the tree's scripts first on sys.path, and this
+    module's ROOT/SCRIPTS/CACHE/MAT/WF/MODELS pointed at the tree and <gd> (pin_last_week reads SCRIPTS)."""
+    global ROOT, SCRIPTS, CACHE, MAT, WF, MODELS
+    tree, out = Path(tree), guard_outputs(gd)
+    ROOT, SCRIPTS, CACHE = tree, tree / "scripts", tree / ".cache"
+    MAT, WF, MODELS = out["mat"], out["wf"], out["models"]
+    here = {str(Path(__file__).resolve().parents[1] / p) for p in ("", "dev", "dev/bakeoff", "dev/bakeoff/ranks")}
+    here |= {str(Path(__file__).resolve().parents[1])}
+    sys.path[:] = [p for p in sys.path if os.path.realpath(p).rstrip("/") not in
+                   {os.path.realpath(x).rstrip("/") for x in here}]
+    for p in (SCRIPTS / "dev" / "bakeoff" / "ranks", SCRIPTS / "dev" / "bakeoff", SCRIPTS / "dev", SCRIPTS):
+        sys.path.insert(0, str(p))
+
+
+def guard_sub(name: str, season: int, week: int, change: dict, gd: Path) -> dict:
+    """One fenced sub-step in this (child) process, on the arm tree. guard_child_paths and guard_fences first."""
+    s, w, pos = int(season), int(week), change["pos"]
+    pin_last_week(s, w)
+    if name == "rows":
+        import model
+        import matrix as MX
+        from sources import Fetcher
+        rm = set(change["switch"].get("remove") or ())
+        model.SHARE_SPLIT_POS = tuple(p for p in model.SHARE_SPLIT_POS if p not in rm)
+        cfg = json.loads((ROOT / "config.json").read_text())
+        f = Fetcher()
+        U = MX.Universe(f, s, f.sleeper(f"/league/{cfg['league_id']}"))
+        n = {}
+        for x in range(2, w + 1):
+            p = Path(f.cache_dir) / f"matrix_rows_{s}_{x:02d}.json"
+            if p.exists() or p.is_symlink():
+                p.unlink()
+            n[x] = len(MX.cached_rows(U, s, x))
+        return {"share_split_pos": list(model.SHARE_SPLIT_POS), "rows": n}
+    if name == "store":
+        import features_store as FS
+        rc = FS.main(["build", f"{FIRST}-{s}"])
+        if rc:
+            raise SystemExit(f"features_store build {FIRST}-{s}: exit {rc}")
+        return {"store": str(FS.STORE)}
+    if name == "champ":
+        import runpy
+        sys.argv = ["setup_champ.py"]
+        runpy.run_path(str(SCRIPTS / "dev" / "bakeoff" / "setup_champ.py"), run_name="__main__")
+        return {"champ": str(guard_outputs(gd)["champ"])}
+    if name == "matrix":
+        # Every position of the pooled member's pool, not RB alone: RB's H5 is fitted on the RB, WR and TE matrices
+        # together (train_blend.fit_h5, VS.POOL), so the off arm's RB fit needs the off arm's WR and TE matrices too.
+        import data as D
+        for p in POSITIONS:
+            D.build(p, out=MAT)
+        return {"mat": str(MAT), "positions": list(POSITIONS)}
+    if name == "extend":
+        import train_blend as T
+        weeks = todo_weeks(pos, s, w, WF)
+        I = T.Inputs(pos, MAT, WF)
+        for x in weeks:
+            T.extend(pos, s, x, root=MAT, wf_dir=WF, I=I)
+        return {"weeks": weeks}
+    if name == "current":
+        import train_blend as T
+        return {"sizes": T.current(s, w + 1, [pos], out=MODELS, root=MAT)}
+    if name == "verify":
+        import blend_live as BL
+        got = export_week(pos, MODELS)
+        if got != (s, w + 1):
+            raise SystemExit(f"guard {change['id']}: off export as of {got}, not ({s}, {w + 1})")
+        st = _wf_state(pos, WF)
+        why = guard_tag_problem(st, "off", change["id"])
+        if why:
+            raise SystemExit(f"guard {change['id']}: {why}")
+        if change["id"] not in json.loads((MODELS / f"blend_{pos}" / "export.json").read_text()).get("guard_off", []):
+            raise SystemExit(f"guard {change['id']}: the off export is not tagged")
+        rep = BL.Report()
+        models, why = BL.load_models([pos], s, w + 1, rep)
+        if why or pos not in models:
+            raise SystemExit(f"the live loader refuses the off export: {why}: " + "; ".join(rep.log))
+        return {"loaded": True, "log": rep.log}
+    raise SystemExit(f"unknown guard sub-step {name}")
+
+
+def guard_child(name: str, season: int, week: int, change: str, gd: Path, tree: Path,
+                on_root: Path, on_cache: Path) -> dict:
+    """The `_guard` child's body: paths, fences, the sub-step."""
+    ch = guard_change(change, Path(on_root) / "data" / "season_guard.json")
+    guard_assert_outputs(gd)
+    pats = guard_on_patterns(on_root, on_cache)
+    guard_child_paths(tree, gd)
+    guard_fences(gd, pats)
+    return guard_sub(name, season, week, ch, gd)
+
+
+def run_guard_child(name: str, season: int, week: int, change: str, gd: Path, tree: Path,
+                    cache: Path | None = None) -> dict:
+    """A fenced sub-step in a child process: (seconds, peak RSS in GB, exit code), as run_child."""
+    cmd = [sys.executable, str(Path(__file__).resolve()), "_guard", name, str(season), str(week), "--id", change,
+           "--gd", str(gd), "--tree", str(tree), "--on-root", str(ROOT), "--on-cache", str(cache or CACHE)]
+    t = time.time()
+    p = subprocess.Popen(cmd, cwd=str(tree))
+    _, status, ru = os.wait4(p.pid, 0)
+    return {"step": f"guard_{name}", "s": round(time.time() - t, 1),
+            "peak_gb": round(ru.ru_maxrss / 1024 / 1024, 2), "rc": os.waitstatus_to_exitcode(status)}
+
+
+def guard_arm(season: int, week: int, change: str = GUARD_ID, guard_root: Path | None = None, code: Path = ROOT,
+              substeps=GUARD_SUBSTEPS, cache: Path | None = None) -> dict:
+    """The off arm, one run: tree, packs, store seed, then the fenced children (rows, store, champ, matrix,
+    extend, current), the tag, verify. Stops at the first failure. Returns {"ok", "steps", "total_s", "peak_gb"}.
+    Needs the one-off files (guard_ready); never writes outside <guard_root>/<id>."""
+    gd = Path(guard_root or GUARD) / change
+    guard_change(change)
+    guard_assert_outputs(gd)
+    res, t0 = [], time.time()
+    tree = guard_outputs(gd)["tree"]
+    for name in substeps:
+        t = time.time()
+        if name in GUARD_CHILD:
+            r = run_guard_child(name, season, week, change, gd, tree, cache)
+        else:
+            try:
+                if name == "tree":
+                    guard_tree(gd, code, cache or CACHE)
+                elif name == "packs":
+                    guard_packs(gd, season)
+                elif name == "fstore_seed":
+                    guard_fstore_seed(gd, cache or CACHE)
+                elif name == "tag":
+                    guard_tag_files(gd, change)
+                rc = 0
+            except (Exception, SystemExit) as e:  # noqa: BLE001
+                log(f"guard {name}: {type(e).__name__}: {e}")
+                rc = 1
+            r = {"step": f"guard_{name}", "s": round(time.time() - t, 1), "peak_gb": 0.0, "rc": rc}
+        res.append(r)
+        log(f"guard {name}: {r['s']} s, peak {r['peak_gb']} GB, exit {r['rc']}")
+        if r["rc"]:
+            break
+    ok = len(res) == len(substeps) and all(r["rc"] == 0 for r in res)
+    return {"ok": ok, "steps": res, "total_s": round(time.time() - t0, 1),
+            "peak_gb": max((r["peak_gb"] for r in res), default=0.0)}
+
+
+def guard_run(season: int, week: int, report: Path | None = None, change: str = GUARD_ID,
+              guard_root: Path | None = None) -> dict:
+    """After `verify`: guard_arm then guard_eval when the one-off files exist (guard_ready), else one log line and
+    nothing else. Never raises and never fails the run: the result goes into the run report under "guard"
+    ({"ok": False, "why"} on a failure), and save_store copies the guard files only when it says ok, so a failed
+    guard keeps last week's guard files on the data branch while the exports still commit."""
+    root = Path(guard_root or GUARD)
+    if not guard_ready(root, change):
+        log(f"season guard {change}: no off arm's one-off files under {root}: nothing to do")
+        return {}
+    out = {"id": change, "ok": False}
+    try:
+        arm = guard_arm(season, week, change, root)
+        out["arm"] = arm
+        if not arm["ok"]:
+            bad = next(r for r in arm["steps"] if r["rc"])
+            out["why"] = f"{bad['step']} exit {bad['rc']}"
+        else:
+            t = time.time()
+            e = guard_eval(season, week, change, out=root)
+            out.update(ok=True, state=e["state"], off_after_week=e["off_after_week"],
+                       eval_s=round(time.time() - t, 1), evaluator=e["evaluator"])
+    except (Exception, SystemExit) as e:  # noqa: BLE001  (the guard never fails the exports' run)
+        out["why"] = f"{type(e).__name__}: {str(e)[:300]}"
+    log(f"season guard {change}: " + ("ok, " + out.get("state", "") if out["ok"] else f"FAILED ({out['why']}): "
+                                      "guard files not updated, exports unaffected"))
+    if report:
+        rp = Path(report)
+        d = json.loads(rp.read_text()) if rp.exists() else {}
+        d["guard"] = out
+        rp.parent.mkdir(parents=True, exist_ok=True)
+        _atomic_write(rp, (json.dumps(d, indent=1) + "\n").encode())   # a stopped guard never leaves half a report
+    return out
+
+
+def guard_stores(change: str = GUARD_ID, pos: str = GUARD_POS) -> tuple:
+    """GUARD_STORES for a change: (path under .cache, path on the branch, the files of a folder | None). Kept apart
+    from STORES: an absent guard file is skipped silently, never 'missing or empty'."""
+    g = f"guard/{change}"
+    return ((g, g, ("rows_delta_*.json.gz", "pairs_*.json.gz")),
+            (f"{g}/wf", f"{g}/wf", (f"{pos}.json.gz",)),
+            (f"{g}/fstore", f"{g}/fstore", ("bm_*.jsonl.gz",)),
+            (f"{g}/bakeoff/champ.json.gz", f"{g}/bakeoff/champ.json.gz", None),
+            (f"{g}/models/blend_{pos}", f"{g}/models/blend_{pos}", ("*",)),
+            ("guard/season_guard_state.json", "guard/season_guard_state.json", None))
+
+
+GUARD_STORES = guard_stores()
+
+
+def restore_guard(branch_dir: Path, cache: Path = CACHE, stores=None) -> list[str]:
+    """The data branch's guard files into .cache/guard (absent ones skipped silently)."""
+    got = []
+    for local, remote, patterns in stores or GUARD_STORES:
+        src, dst = Path(branch_dir) / remote, cache / local
+        if patterns:
+            for f in _store_files(src, patterns) if src.is_dir() else []:
+                dst.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(f, dst / f.name)
+                got.append(str(dst / f.name))
+        elif src.is_file():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+            got.append(str(dst))
+    return got
+
+
+def save_guard(branch_dir: Path, cache: Path = CACHE, summary: Path | None = None, stores=None) -> list[str]:
+    """.cache/guard -> the data branch, only when the run report says the guard ran ok this run ("guard": {"ok":
+    true}); otherwise nothing (last week's guard files stay). Absent files are skipped silently."""
+    try:
+        d = json.loads(Path(summary).read_text()) if summary and Path(summary).exists() else {}
+    except ValueError:                      # an unreadable report never stops the exports' save: no guard files
+        d = {}
+    if not isinstance(d, dict) or not (d.get("guard") or {}).get("ok"):
+        return []
+    put = []
+    for local, remote, patterns in stores or GUARD_STORES:
+        src, dst = cache / local, Path(branch_dir) / remote
+        if patterns:
+            for f in _store_files(src, patterns) if src.is_dir() else []:
+                dst.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(f, dst / f.name)
+                put.append(str(dst / f.name))
+        elif src.is_file():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+            put.append(str(dst))
+    return put
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -758,6 +1578,21 @@ def main(argv=None) -> int:
     r.add_argument("--force", action="store_true", help="re-extend week W and refit even when up to date")
     r.add_argument("--steps", default=",".join(STEPS))
     r.add_argument("--report", default=str(CACHE / "blend" / "train_weekly.json"))
+    r.add_argument("--guard", choices=("auto", "off"), default="auto",
+                   help="auto: the season guard after verify when its one-off files exist (the workflow runs it as "
+                        "its own step: off)")
+    gr = sub.add_parser("guard", help="the season guard after a run: guard_arm then guard_eval (no-op without the "
+                                      "one-off files; never fails: the result goes into the report)")
+    gr.add_argument("--id", default=GUARD_ID)
+    gr.add_argument("--season", type=int, required=True)
+    gr.add_argument("--week", type=int, required=True)
+    gr.add_argument("--report", default=str(CACHE / "blend" / "train_weekly.json"))
+    gc = sub.add_parser("_guard")
+    gc.add_argument("name")
+    gc.add_argument("season", type=int)
+    gc.add_argument("week", type=int)
+    for x in ("--id", "--gd", "--tree", "--on-root", "--on-cache"):
+        gc.add_argument(x, required=True)
     sub.add_parser("week")
     pf = sub.add_parser("preflight", help="what a run would do, from games.csv and the data branch only (stdlib)")
     pf.add_argument("branch")
@@ -770,6 +1605,16 @@ def main(argv=None) -> int:
     ov.add_argument("dir")
     ov.add_argument("--season", type=int)
     ov.add_argument("--week", type=int, help="the build's week (default: from the cached schedule, as the build)")
+    ge = sub.add_parser("guard-eval", help="the season guard's weekly evaluation (stdlib; no-op without the "
+                                           "change's one-off files)")
+    ge.add_argument("--id", default=GUARD_ID)
+    ge.add_argument("--season", type=int)
+    ge.add_argument("--week", type=int, help="the last graded week (default: from games.csv)")
+    ge.add_argument("--on-wf")
+    ge.add_argument("--off-wf")
+    ge.add_argument("--on-mat")
+    ge.add_argument("--off-mat")
+    ge.add_argument("--out", default=str(GUARD))
     k = sub.add_parser("_step")
     k.add_argument("name")
     k.add_argument("season", type=int)
@@ -781,7 +1626,20 @@ def main(argv=None) -> int:
         bad = [x for x in steps if x not in STEPS]
         if bad:
             raise SystemExit(f"unknown steps {bad}; steps are {', '.join(STEPS)}")
-        return run(a.season, a.week, a.force, steps, a.report)
+        return run(a.season, a.week, a.force, steps, a.report, a.guard)
+    if a.cmd == "guard":
+        rp = Path(a.report)
+        d = json.loads(rp.read_text()) if rp.exists() else {}
+        if not d.get("ok"):
+            log(f"season guard {a.id}: the run report {rp} does not say ok: nothing to do")
+            return 0
+        guard_run(a.season, a.week, rp, a.id)
+        return 0
+    if a.cmd == "_guard":
+        out = guard_child(a.name, a.season, a.week, a.id, Path(a.gd), Path(a.tree), Path(a.on_root),
+                          Path(a.on_cache))
+        log(f"guard {a.name}", json.dumps(out, default=str)[:2000])
+        return 0
     if a.cmd == "preflight":
         r = preflight(Path(a.branch), a.season, a.week, a.force)
         log(r["why"])
@@ -809,6 +1667,22 @@ def main(argv=None) -> int:
         log(f"build week {build}" if build else "build week unknown: the loader's other checks only")
         for p, how in overlay(Path(a.dir), models=MODELS, build=build).items():   # the module's folder now (tests patch it)
             log(f"blend_{p}: {how}")
+        return 0
+    if a.cmd == "guard-eval":
+        out = Path(a.out)
+        off = Path(a.off_wf) if a.off_wf else None
+        if (off is None and not guard_ready(out, a.id)) or (off is not None and not off.exists()):
+            log(f"season guard {a.id}: no off arm's one-off files under {out}: nothing to evaluate")
+            return 0
+        if a.season and a.week:
+            s, w = a.season, a.week
+        else:
+            s, w = graded_week(fresh_games())
+        e = guard_eval(s, w, a.id, a.on_wf, off, a.on_mat, a.off_mat, out)
+        last = e["path"][-1] if e["path"] else {}
+        log(f"season guard {a.id} {s} through week {w}: {e['state']}"
+            + (f" after week {e['off_after_week']}" if e["off_after_week"] is not None else "")
+            + f"; z {last.get('z')} over {len(e['path'])} weeks, {last.get('rows')} rows ({e['evaluator']})")
         return 0
     if a.cmd == "save-store":
         rep = CACHE / "blend" / "train_weekly.json"
