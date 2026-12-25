@@ -544,6 +544,16 @@ class SeasonGuard(unittest.TestCase):
             self.assertTrue(any("3 of 6 seasons (needs 4)" in r for r in v[key]), v[key])
         self.assertFalse(v["watch"])
 
+    def test_watch_still_needs_no_season_clearly_worse(self):
+        per = {s: cmp(0.014, 0.02) for s in P.ADOPT_SEASONS}        # pooled z about 1.7: the watch band
+        v = P.verdict(per)
+        self.assertEqual((v["adopt"], v["watch"]), (False, True))
+        per[2022] = cmp(-0.06, 0.02)                                # one season at z -3: no watch, as before the guard
+        per[2023] = per[2024] = cmp(0.05, 0.02)
+        v = P.verdict(per)
+        self.assertTrue(P.WATCH_Z <= v["pooled"]["z"] <= P.SE_BAR, v["pooled"]["z"])
+        self.assertEqual((v["adopt"], v["watch"]), (False, False))
+
     def test_exactly_the_cut_is_no_season(self):
         for path, (per, kw) in self.frames(2023).items():
             per = dict(per)
@@ -591,6 +601,9 @@ class SeasonGuard(unittest.TestCase):
                           RF.later_verdict_detail(dict(later, z_seasons=zs3), cause=self.CAUSE)["ok"]),
                          (False, False, False))
         self.assertEqual(OM.switch_verdict(per3)["guard"]["season"], 2025)
+        big = {**per, 2021: cmp(-0.5, 0.4), 2022: cmp(-0.5, 0.4)}                # pooled loss over 0.5%: no switch, no guard
+        sw = OM.switch_verdict(big)
+        self.assertEqual((sw["switch"], sw["guard"], sw["verdict"]), (False, None, "no switch"))
         # under the row minimum: no verdict at all
         self.assertIsNone(RF.week_verdict_detail({"n": 3}))
         self.assertIsNone(RF.later_verdict({"n": 3}))

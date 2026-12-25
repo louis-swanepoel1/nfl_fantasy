@@ -116,6 +116,16 @@ class Rescore(unittest.TestCase):
         self.assertEqual(R.rescore(entry([1.2, 0.8, 2.0, 0.5, 1.1, -1.6]), block_z=-1.5)["guard"], [2026, -1.6])
         self.assertEqual(R.rescore(entry([1.2, 0.8, 2.0, -1.55, 1.1, -1.6]), block_z=-1.5)["status"], "stays_failed")
 
+    def test_b2_one_season_per_clause_in_different_seasons_is_two_seasons(self):
+        e = entry([1.2, -2.1, 2.0, 0.5, 1.1, -1.6])
+        e["paths"][0]["conds"].append({"name": "2026 targeted z >= -1", "latest": True, "passed": False,
+                                       "info": {"seasons": seasons([1.0, 1.0, 1.0, -2.3, 1.0, -1.2])}})
+        r = R.rescore(e)
+        self.assertEqual((r["status"], r["new_pass"]), ("stays_failed", False))      # 2022 in one clause, 2024 in the other
+        e["paths"][0]["conds"][-1]["info"] = {"seasons": seasons([1.0, -2.3, 1.0, 1.0, 1.0, -1.2])}
+        r = R.rescore(e)
+        self.assertEqual((r["status"], r["guard"]), ("flip", [2022, -2.1]))           # the same season in both: one
+
     def test_c_another_failing_condition_is_not_a_candidate(self):
         r = R.rescore(entry([1.2, 0.8, 2.0, 0.5, 1.1, -1.6], extra=["starters z >= -1"]))
         self.assertEqual((r["status"], r["candidate"], r["latest_among"]), ("not_candidate", False, True))
