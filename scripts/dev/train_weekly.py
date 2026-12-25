@@ -6,6 +6,8 @@
     python scripts/dev/train_weekly.py preflight DIR [--season S --week W] [--force]   # todo/season/week (stdlib)
     python scripts/dev/train_weekly.py restore-store DIR       # the data branch's stores -> .cache
     python scripts/dev/train_weekly.py save-store DIR          # .cache -> the data branch's stores (+ data/models)
+    python scripts/dev/train_weekly.py guard-eval [--id ID --season S --week W --on-wf F --off-wf F --out DIR]
+                                                               # the season guard's pairs and state (stdlib)
     python scripts/dev/train_weekly.py overlay DIR/models [--season S --week W]  # data/models <- the branch's
                                                                # exports where newer and accepted by the live loader
 
@@ -749,6 +751,328 @@ def overlay(branch_models: Path, models: Path = MODELS, build=None) -> dict:
     return out
 
 
+
+# ---------------------------------------------------------------------------------------------- season guard
+# Watch and tell (owner, 25 Dec 2026; reports/season_guard.md 3.3-3.4, the contract in reports/season_guard_arm.md):
+# the off arm of a guarded change is a second walk-forward file; guard_eval pairs its graded rows with the on arm's
+# for one season and writes the season-to-date path and the state. Standard library only (CI re-checks it without
+# numpy). Nothing here changes what a build serves.
+GUARD = CACHE / "guard"
+GUARD_ID = "rb_share_split"
+GUARD_POS = "RB"
+GUARD_MIN_WEEKS = 6
+GUARD_VERSION = 1
+GUARD_ONE_OFF = ("wf/RB.json.gz", "bakeoff/champ.json.gz")     # + at least one rows_delta_<season>.json.gz
+GUARD_SHIFT_MIN = 300          # rainx.frame: a walk-forward median shift needs more than 300 earlier graded rows
+GUARD_ALT = "E3"               # RB's rank-free recipe (rainx.ALT)
+GUARD_LEAN_COLS = ("qb_good_delta", "q_swap", "om_newqb", "om_ret")
+
+
+def guard_dir(root: Path, change: str = GUARD_ID) -> Path:
+    """The change's folder: root/guard/<id> on a data branch checkout, root/<id> under .cache/guard."""
+    root = Path(root)
+    return root / "guard" / change if (root / "guard").is_dir() else root / change
+
+
+def guard_ready(branch_or_cache: Path, change: str = GUARD_ID) -> bool:
+    """True only when the change's one-off files (made once at switch-on) exist: the off arm's walk-forward file,
+    its champion numbers and at least one finished season's rows delta. Without them every guard step is a no-op."""
+    d = guard_dir(Path(branch_or_cache), change)
+    return all((d / f).is_file() for f in GUARD_ONE_OFF) and any(d.glob("rows_delta_*.json.gz"))
+
+
+def _npy(raw: bytes):
+    """(dtype, shape, flat values) of one .npy body, standard library: little-endian f8, f4, i8, i4, bool and
+    unicode only (the bake-off matrices' dtypes)."""
+    import ast
+    from array import array
+    if raw[:6] != b"\x93NUMPY":
+        raise SystemExit("not an .npy body")
+    hl, off = (int.from_bytes(raw[8:10], "little"), 10) if raw[6] == 1 else (int.from_bytes(raw[8:12], "little"), 12)
+    head = ast.literal_eval(raw[off:off + hl].decode("latin1"))
+    body = raw[off + hl:]
+    d, shape = head["descr"], tuple(head["shape"])
+    if head.get("fortran_order"):
+        raise SystemExit("fortran-ordered .npy not supported")
+    codes = {"<f8": "d", "<f4": "f", "<i8": "q", "<i4": "i"}
+    if d in codes:
+        a = array(codes[d])
+        a.frombytes(body)
+        return d, shape, a
+    if d in ("|b1", "?"):
+        return d, shape, [bool(b) for b in body]
+    if d.startswith("<U"):
+        n = int(d[2:]) * 4
+        return d, shape, [body[i:i + n].decode("utf-32-le").rstrip("\x00") for i in range(0, len(body), n)]
+    raise SystemExit(f"dtype {d} not supported")
+
+
+def guard_matrix(mat: Path, pos: str = GUARD_POS) -> dict:
+    """The few columns guard_served reads from a bake-off matrix (dev/bakeoff/data.Mat), standard library: season,
+    week, pid, team, game, y, played, champ, cluster, graded, and the lean's columns (from X or the legacy block)."""
+    import zipfile
+    f = Path(mat) / f"mat_{pos}.npz" if Path(mat).is_dir() else Path(mat)
+    if not f.exists():
+        raise SystemExit(f"{f}: no matrix")
+    with zipfile.ZipFile(f) as z:
+        get = lambda n: _npy(z.read(n + ".npy"))[2]  # noqa: E731
+        out = {k: list(get(k)) for k in ("season", "week", "pid", "team", "game", "y", "played", "champ")}
+        cols, legacy = list(get("cols")), list(get("legacy"))
+        want = ("implied",) + GUARD_LEAN_COLS
+        n = len(out["y"])
+        if any(c in cols for c in want):
+            _, shape, X = _npy(z.read("X.npy"))
+            k = shape[1]
+            for c in want:
+                if c in cols:
+                    j = cols.index(c)
+                    out[c] = [float(X[i * k + j]) for i in range(n)]
+        if any(c in legacy and c not in out for c in want):
+            _, shape, L = _npy(z.read("L.npy"))
+            k = shape[1]
+            for c in want:
+                if c in legacy and c not in out:
+                    j = legacy.index(c)
+                    out[c] = [float(L[i * k + j]) for i in range(n)]
+    nan = lambda v: v != v  # noqa: E731
+    out["season"] = [int(x) for x in out["season"]]
+    out["week"] = [int(x) for x in out["week"]]
+    out["graded"] = [p == 1 and not nan(y) for p, y in zip(out["played"], out["y"])]
+    out["cluster"] = [f"{s}-{w}-{g}" if g else f"{s}-{w}-{t}"
+                      for s, w, g, t in zip(out["season"], out["week"], out["game"], out["team"])]
+    out["n"] = n
+    return out
+
+
+def _median(v):
+    import statistics
+    return float(statistics.median(v))
+
+
+def guard_served(st: dict, M: dict, pos: str = GUARD_POS, seasons=None) -> dict:
+    """{(season, week, pid): (number, actual, team_game)}: each graded row's walk-forward served number, value if
+    he plays, rebuilt as dev/rainx/rainx.frame rebuilds it (the quantity section 2 back-tested): R3 where it differs
+    from the rank-free recipe, else the rank-free one, each plus its walk-forward median shift (earlier weeks of
+    every season, more than GUARD_SHIFT_MIN rows), floored at 0, leaned toward the champion by
+    blend_model.lean_weight_for. seasons: the seasons whose rows count (default rainx.TARGETS, 2021 on)."""
+    import blend_model as BM
+    seasons = set(seasons or range(2021, 2100))
+    S = st.get("series", {})
+    alt_s, r3_s, ch_s = S.get(GUARD_ALT, {}), S.get("R3", {}), S.get("champ", {})
+    nan = float("nan")
+    isn = lambda v: v is None or v != v  # noqa: E731
+    rows = []
+    for i in range(M["n"]):
+        s, w, p = M["season"][i], M["week"][i], M["pid"][i]
+        if not M["graded"][i] or s not in seasons:
+            continue
+        k = f"{s}|{w}|{p}"
+        alt = alt_s.get(k)
+        if isn(alt):
+            continue
+        r3 = r3_s.get(k)
+        ch = ch_s.get(k)
+        ch = M["champ"][i] if isn(ch) else ch
+        rows.append((s * 100 + w, i, k, float(alt), None if isn(r3) else float(r3), None if isn(ch) else float(ch)))
+    rows.sort()
+    out = {}
+    ya, yr = [], []                       # earlier weeks' (actual - number), rank-free and rank recipes
+    j = 0
+    while j < len(rows):
+        q = rows[j][0]
+        grp = []
+        while j < len(rows) and rows[j][0] == q:
+            grp.append(rows[j])
+            j += 1
+        sa = _median(ya) if len(ya) > GUARD_SHIFT_MIN else 0.0
+        sr = _median(yr) if len(yr) > GUARD_SHIFT_MIN else 0.0
+        for _, i, k, alt, r3, ch in grp:
+            y = float(M["y"][i])
+            use = r3 is not None and abs(r3 - alt) > 1e-12
+            raw = max(r3 + sr, 0.0) if use else max(alt + sa, 0.0)
+            row = {c: (None if isn(M[c][i]) else float(M[c][i])) for c in GUARD_LEAN_COLS if c in M}
+            imp = M.get("implied", [nan] * M["n"])[i]
+            lw = BM.lean_weight_for(None if isn(imp) else float(imp), pos, row)
+            num = raw if ch is None else max((1 - lw) * raw + lw * ch, 0.0)
+            out[(int(k.split("|")[0]), int(k.split("|")[1]), k.split("|")[2])] = (num, y, M["cluster"][i])
+        for _, i, k, alt, r3, ch in grp:
+            y = float(M["y"][i])
+            ya.append(y - alt)
+            yr.append(y - (alt if r3 is None else r3))
+    return out
+
+
+def _guard_wf(path: Path, pos: str = GUARD_POS) -> dict:
+    import gzip
+    f = Path(path)
+    if f.is_dir():
+        f = f / f"{pos}.json.gz"
+    if not f.exists():
+        raise SystemExit(f"{f}: no walk-forward file")
+    st = json.loads(gzip.decompress(f.read_bytes()))
+    if st.get("format") != 1 or st.get("pos") != pos:
+        raise SystemExit(f"{f}: format/position mismatch (want format 1, {pos})")
+    return st
+
+
+def guard_tag_problem(st: dict, arm: str, change: str) -> str | None:
+    """None when the file's arm tag is right: the off arm carries "guard_off": [change] at its top level (and any
+    week's inputs tag that records guard_off agrees), the on arm carries none."""
+    top = list(st.get("guard_off") or [])
+    weeks = [v.get("inputs", {}).get("guard_off") for v in st.get("weeks", {}).values()
+             if isinstance(v.get("inputs"), dict) and "guard_off" in v["inputs"]]
+    if arm == "off":
+        if change not in top:
+            return f"not tagged as the off arm of {change} (guard_off {top})"
+        if any(change not in list(x or []) for x in weeks):
+            return f"a week's inputs tag disagrees with the off arm of {change}"
+        return None
+    if top or any(weeks):
+        return f"the on arm's file carries guard_off {top or weeks}: it is an off arm"
+    return None
+
+
+def guard_pairs(on_st: dict, off_st: dict, on_M: dict, off_M: dict, season: int, through_week: int,
+                change: str = GUARD_ID, pos: str = GUARD_POS):
+    """(rows, keys, weeks): the season's graded rows in both arms with week <= through_week, sorted by (week,
+    team_game, player key). Raises SystemExit (the reason) on any disagreement between the arms."""
+    for arm, st in (("off", off_st), ("on", on_st)):
+        why = guard_tag_problem(st, arm, change)
+        if why:
+            raise SystemExit(f"{arm} arm: {why}")
+    s, W = int(season), int(through_week)
+    wk = lambda st: sorted(int(k.split("|")[1]) for k in st.get("weeks", {})  # noqa: E731
+                           if int(k.split("|")[0]) == s and int(k.split("|")[1]) <= W)
+    w_on, w_off = wk(on_st), wk(off_st)
+    if w_on != w_off:
+        raise SystemExit(f"{s}: the arms grade different weeks (on only {sorted(set(w_on) - set(w_off))}, off only "
+                         f"{sorted(set(w_off) - set(w_on))})")
+    if not w_on:
+        raise SystemExit(f"{s}: no graded week up to week {W} in either arm")
+    a = {k: v for k, v in guard_served(off_st, off_M, pos, seasons=None).items() if k[0] == s and k[1] <= W}
+    b = {k: v for k, v in guard_served(on_st, on_M, pos, seasons=None).items() if k[0] == s and k[1] <= W}
+    for w in w_on:
+        ka = {k for k in a if k[1] == w}
+        kb = {k for k in b if k[1] == w}
+        if ka != kb:
+            raise SystemExit(f"{s} week {w}: the arms grade different rows ({len(ka - kb)} off only, "
+                             f"{len(kb - ka)} on only)")
+        if not ka:
+            raise SystemExit(f"{s} week {w}: claimed by both files but no graded row")
+        for k in ka:
+            if abs(a[k][1] - b[k][1]) > 1e-9:
+                raise SystemExit(f"{s} week {w} {k[2]}: the arms' actual points differ ({a[k][1]} v {b[k][1]})")
+            if a[k][2] != b[k][2]:
+                raise SystemExit(f"{s} week {w} {k[2]}: the arms' team-games differ ({a[k][2]} v {b[k][2]})")
+    extra = sorted({k[1] for k in a} - set(w_on))
+    if extra:
+        raise SystemExit(f"{s}: rows of weeks {extra} that neither file records as graded")
+    order = sorted(a, key=lambda k: (k[1], a[k][2], k[2]))
+    rows = [[k[1], a[k][2], a[k][0], b[k][0], a[k][1]] for k in order]
+    return rows, [k[2] for k in order], w_on
+
+
+def guard_rule(min_weeks: int = GUARD_MIN_WEEKS) -> dict:
+    import protocol as P
+    return {"kind": "monitor", "min_weeks": int(min_weeks), "z": "protocol.SEASON_BLOCK_Z", "z_cut": P.SEASON_BLOCK_Z,
+            "rows": "all", "reversible": False}
+
+
+# FALLBACK, removed by the chief of staff at integration: season_guard.evaluate (branch claude/season-guard-build)
+# is THE evaluator. Same rule: stats.paired_diff per week on rows with week <= w, protocol.clearly_worse, at least
+# min_weeks graded weeks, not reversible.
+def _guard_evaluate_fallback(rows: list, rule: dict) -> dict:
+    import protocol as P
+    import stats
+    weeks = sorted({int(r[0]) for r in rows})
+    path, fire = [], None
+    for i, w in enumerate(weeks):
+        sub = [r for r in rows if int(r[0]) <= w]
+        ea = [r[2] - r[4] for r in sub]
+        eb = [r[3] - r[4] for r in sub]
+        res = stats.paired_diff(ea, eb, clusters=[r[1] for r in sub])
+        pts = math_fsum(abs(x) - abs(y) for x, y in zip(ea, eb))
+        path.append({"week": w, "rows": len(sub), "points": pts, "z": res["z"]})
+        if fire is None and i + 1 >= int(rule.get("min_weeks", GUARD_MIN_WEEKS)) and P.clearly_worse(res["z"]):
+            fire = w
+    return {"state": "off" if fire is not None else "on", "off_after_week": fire, "path": path}
+
+
+def math_fsum(it):
+    import math
+    return math.fsum(it)
+
+
+def guard_evaluate(rows: list, rule: dict) -> tuple[dict, str]:
+    """(state, evaluator): season_guard.evaluate when it is importable and returns this contract's shape, else the
+    fallback above."""
+    try:
+        import season_guard as SG
+        got = SG.evaluate(rows, rule)
+        if isinstance(got, dict) and "path" in got and got.get("state") in ("on", "off"):
+            return {"state": got["state"], "off_after_week": got.get("off_after_week"),
+                    "path": [{k: p[k] for k in ("week", "rows", "points", "z")} for p in got["path"]]}, \
+                "season_guard.evaluate"
+    except ImportError:
+        pass
+    return _guard_evaluate_fallback(rows, rule), "train_weekly fallback"
+
+
+def _sha(path: Path) -> str:
+    import hashlib
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def guard_eval(season: int, week: int, change: str = GUARD_ID, on_wf: Path | None = None,
+               off_wf: Path | None = None, on_mat: Path | None = None, off_mat: Path | None = None,
+               out: Path | None = None, pos: str = GUARD_POS, min_weeks: int = GUARD_MIN_WEEKS, now=None) -> dict:
+    """The weekly evaluation (contract: reports/season_guard_arm.md). Pairs the two arms' graded rows of the season
+    up to `week`, evaluates the season-to-date path and writes out/<id>/pairs_<season>.json.gz and
+    out/season_guard_state.json atomically (both written only after every check passed). Returns the change's
+    state entry."""
+    import datetime as dt
+    import gzip
+    import protocol as P
+    out = Path(out or GUARD)
+    gd = out / change
+    on_wf = Path(on_wf or WF / f"{pos}.json.gz")
+    off_wf = Path(off_wf or gd / "wf" / f"{pos}.json.gz")
+    on_mat = Path(on_mat or MAT)
+    off_mat = Path(off_mat or gd / "mat")
+    on_st, off_st = _guard_wf(on_wf, pos), _guard_wf(off_wf, pos)
+    rows, keys, weeks = guard_pairs(on_st, off_st, guard_matrix(on_mat, pos), guard_matrix(off_mat, pos),
+                                    season, week, change, pos)
+    rule = guard_rule(min_weeks)
+    res, how = guard_evaluate(rows, rule)
+    s = int(season)
+    sf = out / "season_guard_state.json"
+    old = json.loads(sf.read_text()) if sf.exists() else {}
+    prev = (old.get("changes", {}).get(change) or {}) if old.get("season") == s else {}
+    state, off_after = res["state"], res["off_after_week"]
+    if prev.get("state") == "off" and prev.get("off_after_week") is not None:     # not reversible in a season
+        if off_after is None or int(prev["off_after_week"]) < int(off_after):
+            state, off_after = "off", int(prev["off_after_week"])
+    body = gzip.compress(json.dumps({"version": GUARD_VERSION, "id": change, "pos": pos, "season": s,
+                                     "through_week": int(week), "rows": rows, "keys": keys},
+                                    separators=(",", ":")).encode(), 9, mtime=0)
+    import hashlib
+    rel = f"guard/{change}/pairs_{s}.json.gz"
+    entry = {"pos": pos, "through_week": int(week), "min_weeks": int(min_weeks), "z_cut": P.SEASON_BLOCK_Z,
+             "state": state, "off_after_week": off_after, "path": res["path"], "pairs": rel,
+             "pairs_sha256": hashlib.sha256(body).hexdigest(),
+             "arms": {"off": {"file": str(off_wf), "sha256": _sha(off_wf), "weeks": weeks},
+                      "on": {"file": str(on_wf), "sha256": _sha(on_wf), "weeks": weeks}},
+             "evaluator": how}
+    changes = dict(old.get("changes", {})) if old.get("season") == s else {}
+    changes[change] = entry
+    when = (now or dt.datetime.now(dt.timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    gd.mkdir(parents=True, exist_ok=True)
+    _atomic_write(gd / f"pairs_{s}.json.gz", body)
+    _atomic_write(sf, (json.dumps({"version": GUARD_VERSION, "season": s, "written": when, "changes": changes},
+                                  indent=1, sort_keys=True) + "\n").encode())
+    return entry
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -770,6 +1094,16 @@ def main(argv=None) -> int:
     ov.add_argument("dir")
     ov.add_argument("--season", type=int)
     ov.add_argument("--week", type=int, help="the build's week (default: from the cached schedule, as the build)")
+    ge = sub.add_parser("guard-eval", help="the season guard's weekly evaluation (stdlib; no-op without the "
+                                           "change's one-off files)")
+    ge.add_argument("--id", default=GUARD_ID)
+    ge.add_argument("--season", type=int)
+    ge.add_argument("--week", type=int, help="the last graded week (default: from games.csv)")
+    ge.add_argument("--on-wf")
+    ge.add_argument("--off-wf")
+    ge.add_argument("--on-mat")
+    ge.add_argument("--off-mat")
+    ge.add_argument("--out", default=str(GUARD))
     k = sub.add_parser("_step")
     k.add_argument("name")
     k.add_argument("season", type=int)
@@ -809,6 +1143,22 @@ def main(argv=None) -> int:
         log(f"build week {build}" if build else "build week unknown: the loader's other checks only")
         for p, how in overlay(Path(a.dir), models=MODELS, build=build).items():   # the module's folder now (tests patch it)
             log(f"blend_{p}: {how}")
+        return 0
+    if a.cmd == "guard-eval":
+        out = Path(a.out)
+        off = Path(a.off_wf) if a.off_wf else None
+        if (off is None and not guard_ready(out, a.id)) or (off is not None and not off.exists()):
+            log(f"season guard {a.id}: no off arm's one-off files under {out}: nothing to evaluate")
+            return 0
+        if a.season and a.week:
+            s, w = a.season, a.week
+        else:
+            s, w = graded_week(fresh_games())
+        e = guard_eval(s, w, a.id, a.on_wf, off, a.on_mat, a.off_mat, out)
+        last = e["path"][-1] if e["path"] else {}
+        log(f"season guard {a.id} {s} through week {w}: {e['state']}"
+            + (f" after week {e['off_after_week']}" if e["off_after_week"] is not None else "")
+            + f"; z {last.get('z')} over {len(e['path'])} weeks, {last.get('rows')} rows ({e['evaluator']})")
         return 0
     if a.cmd == "save-store":
         rep = CACHE / "blend" / "train_weekly.json"
