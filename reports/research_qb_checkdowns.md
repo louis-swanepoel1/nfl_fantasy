@@ -69,11 +69,11 @@ Share of results under the low end (p10) and over the high end (p90); new-QB row
 | Season | n new-QB / rest | Under p10, new QB | Under p10, rest | Difference | z | Over p90, new QB | Over p90, rest | Difference | z |
 |---|---|---|---|---|---|---|---|---|---|
 | 2021 | 134 / 1069 | 3.73% | 4.49% | -0.76 ± 1.69 | -0.45 | 9.70% | 10.85% | -1.15 ± 2.93 | -0.39 |
-| 2022 | 180 / 1166 | 4.44% | 4.54% | -0.10 ± 1.77 | -0.06 | 12.22% | 11.06% | +1.16 ± 2.58 | +0.45 |
-| 2023 | 154 / 1125 | 4.54% | 3.64% | +0.90 ± 1.70 | +0.53 | 13.64% | 10.76% | +2.88 ± 2.99 | +0.96 |
+| 2022 | 180 / 1166 | 4.44% | 4.55% | -0.10 ± 1.77 | -0.06 | 12.22% | 11.06% | +1.16 ± 2.58 | +0.45 |
+| 2023 | 154 / 1125 | 4.55% | 3.64% | +0.90 ± 1.70 | +0.53 | 13.64% | 10.76% | +2.88 ± 2.99 | +0.96 |
 | 2024 | 114 / 1142 | 3.51% | 5.69% | -2.18 ± 2.21 | -0.99 | 12.28% | 10.33% | +1.95 ± 3.05 | +0.64 |
 | 2025 | 164 / 1126 | 4.88% | 5.33% | -0.45 ± 1.68 | -0.27 | 12.80% | 11.81% | +0.99 ± 2.42 | +0.41 |
-| 2026 | 117 / 702 | 4.27% | 5.70% | -1.43 ± 1.98 | -0.72 | 12.82% | 11.40% | +1.43 ± 3.60 | +0.40 |
+| 2026 | 117 / 702 | 4.27% | 5.70% | -1.42 ± 1.98 | -0.72 | 12.82% | 11.40% | +1.42 ± 3.60 | +0.40 |
 
 - No season alone shows it; five of six lean the same way, none past z -1. 2026 is one season among six.
 - At a similar projection the gap is nil: by projection third, +0.08 (z +0.11), -0.31 (z -0.22), -1.19 (z -0.72) points.
@@ -138,11 +138,12 @@ Round 1 tested only the middle of the range (the median and the mean). The chief
 - **Rates and gate:** recomputed from the rows file with my own clustered-SE code: the pooled, every role and every season row of both tables match (counts 7,967 / 996; 7,193 / 863 with a range; 774 left out: 447 Week 18, 250 in 2026 Weeks 13-15, 76 in 2021 Week 2, 1 at chance 0). Gate in the registered order: z -0.76, -2.14, +0.53, +0.40 (81 rows); it passes in lead-and-pass only, with the 100-row rule read on new-QB rows. Clustering on the team-game instead of the game gives -0.75, -2.13, +0.53, +0.40: the same call.
 - **Score:** the raise is 0 for 2021-24 (0, 24, 45, 79 earlier rows) and 2.8 for 2025 and 2026 (111, 143), from earlier seasons only; 52 rows moved, 11 capped at p25, none outside the group, none below the old p10; p50 untouched. Season gains +0.0032 (z +1.40) and +0.0006 (z +0.16), row-pooled z +1.06, the group's 166 rows z +1.07, under p10 7 → 11. My per-season numbers through `protocol.verdict` with the registry entry: adopt True, path "sound", the same two failure reasons, season check empty, 2026 one season of six.
 - **Scope:** `git diff --stat 09b78700..HEAD` holds only the six `scripts/dev/checkdown/` and `reports/` files; nothing pushed (origin is still at 09b78700); `tests.test_protocol` and `tests.test_qb_context` pass with numpy hidden (58 tests, 4 skipped).
-- **Note 1, rounding:** four table cells are 0.01 off the counts: 2022 rest is 4.55% (53 of 1,166), 2023 new-QB 4.55% (7 of 154), and the 2026 differences are -1.42 and +1.42. No z or call changes.
+- **Note 1, rounding:** four season-table cells were 0.01 off the counts (2022 rest 53 of 1,166, 2023 new-QB 7 of 154, the two 2026 differences). The project review corrected them in the table; no z or call changes.
 - **Note 2, a thin group:** `reports/derivation_protocol.md` asks for about 300 rows before a group gets its own value. The lead-and-pass group has 166, and all new-QB backs together do not pass the gate. The registered rule (100 rows) was followed; by the protocol's own bar the group is thin.
 - **Note 3, the raise aims high:** 2.8 points is sized to put 10% of these backs under the low end, but the same kind of back without a QB change lands there 7.91% of the time. So the raise would leave them under more often than their peers, which fits 2026's 4 of 23.
 - **Note 4, the group by season** (results under p10, new-QB against rest): 2021 2 of 24 against 10 of 189; 2022 0 of 21 against 15 of 220; 2023 3 of 34 against 18 of 226; 2024 0 of 32 against 24 of 284; 2025 1 of 32 against 20 of 239; 2026 1 of 23 against 17 of 157. Lower in four seasons, higher in 2021 and 2023.
 - **Not verified:** the walk-forward projection file itself (the 23 Dec copy, not rebuilt) and the stored chance of playing were taken as given; the pick-right and miss-size claim rests on p50 being untouched, which I confirmed in the rows.
+- **Project review, 25 Dec 2026.** Rates and the gate recomputed a third time from the rows file (new-QB 4.29%, lead-and-pass 7 of 166 against 104 of 1,315, z -2.14; season counts match); the four rounding cells fixed; the diff since round 1 holds only the six research files, no switch or model file; `tests.test_protocol` and `tests.test_qb_context` pass with numpy hidden (58 tests). The pre-registration was written as conditional before any rate was measured, where the chief of staff had said to register only if the gate passed: stricter, and noted here. One decision is left for the owner (the section above); the project's own reading is to leave the card and re-score at season end.
 - **Answer as verified:** a higher floor under a new QB is not shown for backs in general (z -0.76); the lead-and-pass back gives a weak hint on 7 results; the card's range needs no change on this evidence.
 
 ## 2. The registered correction (shift_all): scored, no gain
