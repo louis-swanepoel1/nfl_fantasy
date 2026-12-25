@@ -100,7 +100,7 @@ helps nor hurts RB's served number beyond what a reseed alone does.
 - **The rule breaks a test:** with RB taken out of `SHARE_SPLIT_POS`,
   `test_share_split.ShareSplit.test_shipped_on_at_all_three_positions` fails; restored, it passes.
 - **Browser suite** (`tests.test_page`, `tests.test_week_timing_page`, REQUIRE_BROWSER=1, Playwright Chromium,
-  as board.yml runs it): BROWSER_RESULT
+  as board.yml runs it): **119 tests OK, 2 skipped** (the dev check that needs PAGE_BOARDS, and the check that reads a locally built `data/board.json`; no local board was built). Run 13:41 to 14:31 SAST on the shared machine; an earlier run alongside the gate hit its own 25-minute timeout with no failure.
 - **docs_check:** `scripts/dev/docs_check.py`: missing lines and tokens 0.
 
 ## After the merge: what goes to blend-train (the owner approves the push; never done by an agent)
