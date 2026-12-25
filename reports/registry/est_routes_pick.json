@@ -1,0 +1,47 @@
+{
+ "commit": "c0087fad9aa55c19fef4b695726e25ab96301287",
+ "e1_cols": [
+  "one",
+  "e0",
+  "pass_snaps",
+  "targets",
+  "carries",
+  "ps_x_passrate",
+  "ps_x_margin",
+  "snaps"
+ ],
+ "k": {
+  "2021": {
+   "RB": 160.0,
+   "TE": 320.0,
+   "WR": 640.0
+  },
+  "2022": {
+   "RB": 160.0,
+   "TE": 160.0,
+   "WR": 640.0
+  },
+  "2023": {
+   "RB": 160.0,
+   "TE": 160.0,
+   "WR": 640.0
+  },
+  "2024": {
+   "RB": 160.0,
+   "TE": 160.0,
+   "WR": 640.0
+  },
+  "2025": {
+   "RB": 160.0,
+   "TE": 160.0,
+   "WR": 640.0
+  }
+ },
+ "mae_route_share": {
+  "E0_trait_x_snaps": 0.054,
+  "E1_game_adjusted": 0.0505
+ },
+ "n": 21468,
+ "pick": "E1_game_adjusted",
+ "rule": "lower pooled walk-forward MAE of route share, WR+TE player-games, 2021-25; ties E0"
+}
