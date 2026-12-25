@@ -4,6 +4,7 @@
     replay.py selftest   # synthetic checks of the replay (no real data read)
     replay.py all        # every table of section 2, from the cache of frames.py (about a minute)
     replay.py record     # the same scores appended to the registry (Registry.record), primary first; run once
+    replay.py registry   # every registered variant with its result line
 
 The rule (reports/registry/season_guard_20261225.jsonl, fixed before any score): for season s and each graded week
 w in order, d = |off - y| - |on - y| on season s rows with week <= w; z = mean(d) / SE clustered by team-game (the
@@ -44,7 +45,8 @@ PAIRS = {"A->B seed 1": ("A", "B", "A", "B"), "F->G seed 1": ("F", "G", "F", "G"
          "F->G seed 2": ("Fs2", "Gs2", "F", "G"), "F->G seed 3": ("Fs3", "Gs3", "F", "G")}
 PLACEBO = ("F", "Fs2")
 KNOWN_BAD = ("A->B seed 1", 2025)
-POWER_PCT = (0.0, 0.1, 0.25, 0.5, 1.0, 2.0, 3.0)   # a true extra miss, % of the error, every week of the season
+POWER_PCT = (0.0, 0.1, 0.25, 0.5, 1.0, 2.0, 3.0)   # registered: a true extra miss, % of the error, every week
+POWER_FINE = (0.025, 0.05, 0.075)                  # added after the first run: every registered value above 0 was near 100%
 SOUND = ("an in-season guard: a change that is clearly worse so far this season (z below protocol.SEASON_BLOCK_Z) "
          "is switched off for the rest of that season")
 
@@ -320,7 +322,7 @@ def summarise(C, off, on, g, info):
     out["pooled"] = {"mae_off": float(np.abs(off - y).mean()), "mae_on": float(np.abs(on - y).mean()),
                      "mae_guarded": float(np.abs(g - y).mean()),
                      "g_vs_on_pts": float((np.abs(on - y) - np.abs(g - y)).sum()), "g_vs_on_z": pv["z"],
-                     "g_vs_on_pct": None if pv["pct"] is None else 100 * pv["pct"],
+                     "g_vs_on_pct": 100 * float((np.abs(on - y) - np.abs(g - y)).sum() / np.abs(on - y).sum()),
                      "g_vs_off_pts": float((np.abs(off - y) - np.abs(g - y)).sum()), "g_vs_off_z": pf["z"],
                      "on_vs_off_pts": float((np.abs(off - y) - np.abs(on - y)).sum()), "on_vs_off_z": po2["z"],
                      "pick_off": po[:2], "pick_on": pn[:2], "pick_guarded": pg[:2], "pairs": po[2], "close_pairs": po[3]}
@@ -355,7 +357,7 @@ def table(title, sm, note=""):
     row("Guarded v always on, points (z)", lambda r: f"{r['g_vs_on_pts']:+.1f} ({fz(r['g_vs_on_z'])})",
         f"{P['g_vs_on_pts']:+.1f} ({fz(P['g_vs_on_z'])})")
     row("Guarded v always on, % of the error", lambda r: f"{r['g_vs_on_pct']:+.3f}",
-        "n/a" if P["g_vs_on_pct"] is None else f"{P['g_vs_on_pct']:+.3f}")
+        f"{P['g_vs_on_pct']:+.4f}")
     row("Guarded v always off, points (z)", lambda r: f"{r['g_vs_off_pts']:+.1f} ({fz(r['g_vs_off_z'])})",
         f"{P['g_vs_off_pts']:+.1f} ({fz(P['g_vs_off_z'])})")
     for k, lab in ((0, "Pick-right, all pairs %"), (1, "Pick-right, close pairs %")):
@@ -370,11 +372,19 @@ def table(title, sm, note=""):
                                                              if i + 1 >= N0 and z is not None), key=lambda t: t[1])), "")
 
 
+def show(title, sm, full=None):
+    """A full table where the variant changes anything (or full=True), else its one line."""
+    if sm["fires"] if full is None else full:
+        table(title, sm, f"- {line(sm)}.")
+    else:
+        print(f"\n- {title}: {line(sm)}." + ("" if sm["fires"] else " Same as always on: no table."))
+
+
 def line(sm, extra=""):
     P = sm["pooled"]
     fires = ", ".join(f"{s} after week {w}" for s, w in sorted(sm["fires"].items())) or "no fire"
     return (f"fires: {fires}; guarded v always on {P['g_vs_on_pts']:+.1f} points "
-            f"({'n/a' if P['g_vs_on_pct'] is None else format(P['g_vs_on_pct'], '+.3f')}% of the error, z {fz(P['g_vs_on_z'])}); "
+            f"({P['g_vs_on_pct']:+.4f}% of the error, z {fz(P['g_vs_on_z'])}); "
             f"MAE off / on / guarded {P['mae_off']:.4f} / {P['mae_on']:.4f} / {P['mae_guarded']:.4f}; pick-right all "
             f"{P['pick_off'][0]:.2f} / {P['pick_on'][0]:.2f} / {P['pick_guarded'][0]:.2f}, close "
             f"{P['pick_off'][1]:.2f} / {P['pick_on'][1]:.2f} / {P['pick_guarded'][1]:.2f}" + (f"; {extra}" if extra else ""))
@@ -462,8 +472,7 @@ def diag_pairs(C, results):
         off, on, moved = arms(C, name)
         info, g, sm = run(C, off, on, zmask=moved)
         share = 100 * moved.mean()
-        table(f"`monitor_targeted_rows`: {name}, z on rows whose volume number moved 0.05+ ({share:.0f}% of rows)", sm,
-              f"- {line(sm)}.")
+        show(f"`monitor_targeted_rows`: {name}, z on rows whose volume number moved 0.05+ ({share:.0f}% of rows)", sm)
         lines.append(f"{name}: {line(sm)}")
     results["monitor_targeted_rows"] = {"summary": " // ".join(lines)}
 
@@ -472,7 +481,7 @@ def diag_pairs(C, results):
     for name in PAIRS:
         off, on, _ = arms(C, name)
         info, g, sm = run(C, off, on, reversible=True)
-        table(f"`monitor_reversible`: {name}, back on when season-to-date z is above -1", sm, f"- {line(sm)}.")
+        show(f"`monitor_reversible`: {name}, back on when season-to-date z is above -1", sm)
         lines.append(f"{name}: {line(sm)}")
     results["monitor_reversible"] = {"summary": " // ".join(lines)}
 
@@ -656,14 +665,18 @@ def power_curve(C, results):
     out_lines = []
     print("Sign-flip draws as above plus a true extra miss of X% of the error on every row of the season; share of "
           "seasons in which the N 6 / Z -2 monitor fires, mean of six seasons (median fire week).\n")
-    print("| Pair | season SE of the miss change, % of the error | " + " | ".join(f"{p:g}%" for p in POWER_PCT) + " |")
-    print("|---|---|" + "---|" * len(POWER_PCT))
+    grid_p = sorted(POWER_PCT + POWER_FINE)
+    print(f"The registered sizes are {', '.join(f'{p:g}' for p in POWER_PCT)}; {', '.join(f'{p:g}' for p in POWER_FINE)} "
+          "were added after the first run, because every registered size above 0 already fired in about nine seasons "
+          "of ten.\n")
+    print("| Pair | season SE of the miss change, % of the error | " + " | ".join(f"{p:g}%" for p in grid_p) + " |")
+    print("|---|---|" + "---|" * len(grid_p))
     for name in PAIRS:
         off, on, _ = arms(C, name)
         d = np.abs(off - y) - np.abs(on - y)
         ses = [100 * zstat(d[se == s], cl[se == s])[1] / float(np.abs(off - y)[se == s].mean()) for s in S]
         cellsout = []
-        for p in POWER_PCT:
+        for p in grid_p:
             rates, wks = [], []
             for s in S:
                 m = se == s
@@ -675,16 +688,26 @@ def power_curve(C, results):
             cellsout.append(f"{100 * np.mean(rates):.0f}%" + (f" ({int(np.median(wks))})" if wks else ""))
         print(f"| {name} | {np.mean(ses):.3f} | " + " | ".join(cellsout) + " |")
         out_lines.append(f"{name}: season SE {np.mean(ses):.3f}% of the error; fires "
-                         + ", ".join(f"{c} at {p:g}%" for p, c in zip(POWER_PCT, cellsout)))
+                         + ", ".join(f"{c} at {p:g}%" for p, c in zip(grid_p, cellsout)))
     results["monitor_power_curve"] = {"summary": " // ".join(out_lines)}
 
 
 def signals(C, results):
-    sig = json.loads(SIGNAL.read_text())
-    wk6 = int(sig["off_after_week"])
+    wk6 = 6
+    S = seasons_of(C)
+    rk = np.nan_to_num(C["om_rookie"], nan=0.0) > 0
+    R = {s: float(rk[(C["season"] == s) & (C["week"] <= wk6)].mean()) for s in S}
+    fixed_bar = max(R[s] for s in S if s <= 2024)
+    sig = {"fixed": {"fires": [s for s in S if s > 2024 and R[s] > fixed_bar]},
+           "walk": {"fires": [s for i, s in enumerate(S) if i and R[s] > max(R[t] for t in S[:i])]}}
+    if SIGNAL.exists():                       # worker 1's file, when it is still there: the same fire seasons
+        w1 = json.loads(SIGNAL.read_text())
+        assert all(sorted(w1["signal_rookie_share_w6_" + k]["fires"]) == sig[k]["fires"] for k in sig), (w1, sig)
     print("\n### The rookie-share signal (`signal_rookie_share_w6_fixed`, `signal_rookie_share_w6_walk`)\n")
     print("Found by looking at 2025, so 2025 is in-sample: these two cannot be read as a test of 2025. Off from the "
           f"week after week {wk6} in a season that fires; no performance is read.\n")
+    print("R(s, 6): " + ", ".join(f"{s} {R[s]:.3f}" for s in S) + f"; fixed bar {fixed_bar:.3f}; fires fixed "
+          f"{sig['fixed']['fires']}, walk-forward {sig['walk']['fires']}.\n")
     for var, key in (("signal_rookie_share_w6_fixed", "fixed"), ("signal_rookie_share_w6_walk", "walk")):
         fires = [int(s) for s in sig[key]["fires"]]
         lines = []
@@ -700,7 +723,7 @@ def signals(C, results):
                 info[s] = {"path": path, "fire": wk6 if s in fires else None, "fires": [wk6] if s in fires else [],
                            "back": [], "off_weeks": [w for w in weeks if w > wk6] if s in fires else [], "weeks": weeks}
             sm = summarise(C, off, on, g, info)
-            table(f"`{var}`: {name}", sm, f"- {line(sm)}.")
+            show(f"`{var}`: {name}", sm, full=name in ("A->B seed 1", "F->G seed 1"))
             lines.append(f"{name}: {line(sm)}")
         results[var] = {"summary": "IN-SAMPLE (found on 2025). " + " // ".join(lines)}
 
@@ -748,8 +771,11 @@ if __name__ == "__main__":
         everything()
     elif cmd == "record":
         record(everything())
-    elif cmd == "table":
+    elif cmd == "registry":
         import protocol as P
-        print(P.registry_table(REG))
+        print("| Variant | Role | Registered (UTC) | Result |\n|---|---|---|---|")
+        for e in P.Registry(REG).entries():
+            print(f"| `{e['variant']}` | {'PRIMARY' if e['primary'] else 'diagnostic'} | {e['registered_at'][:16]} | "
+                  f"{P._result_cell(e['result'])} |")
     else:
         sys.exit(__doc__)
