@@ -407,7 +407,7 @@ def check():
             e = reg.entry(idea, variant)
             r = e["result"]
             assert r is not None, (idea, variant, "no result line")
-            assert e["at"] < e["result_at"], (idea, variant)
+            assert e["registered_at"] < e["result_at"], (idea, variant)
             per = {int(s): dict(d, mae_a=r["season_mae"][s]["a"], mae_b=r["season_mae"][s]["b"])
                    for s, d in r["seasons"].items()}
             v = P.verdict(per, subset=r["targeted"], sound=TD.SOUND_MIX, registry_entry=dict(e, result=None, result_at=None))
