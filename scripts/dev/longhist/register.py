@@ -99,7 +99,7 @@ def main():
     reg = P.Registry(REG)
     for variant, primary, spec in VARIANTS:
         reg.register(IDEA, variant, spec, primary=primary)
-    print(P.registry_table(reg.entries()) if hasattr(P, "registry_table") else len(reg.entries()))
+    print(P.registry_table(REG))
 
 
 if __name__ == "__main__":
