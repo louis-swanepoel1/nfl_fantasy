@@ -410,6 +410,18 @@ class GuardArm(unittest.TestCase):
         self.assertEqual([s["step"] for s in d["steps"]], ["x"] * len(TW.STEPS))
         self.assertTrue(d["ok"])
 
+    def test_no_guard_after_a_failed_run(self):
+        cache = self.d / "cache"
+        _guard_fixture(cache)
+        rep = self.d / "r.json"
+        res = [{"step": n, "s": 0.0, "peak_gb": 0.0, "rc": int(n == "verify")} for n in TW.STEPS]
+        with mock.patch.object(TW, "GUARD", cache / "guard"), mock.patch.object(TW, "ready", return_value={}), \
+                mock.patch.object(TW, "check_champ_fields"), mock.patch.object(TW, "up_to_date", return_value=False), \
+                mock.patch.object(TW, "run_child", side_effect=res), \
+                mock.patch.object(TW, "guard_arm", side_effect=AssertionError("no guard after a failed run")):
+            self.assertEqual(TW.run(2026, 13, report=rep), 1)
+        self.assertNotIn("guard", json.loads(rep.read_text()))
+
     def test_failed_guard_keeps_the_exit_code_and_names_the_failure(self):
         cache = self.d / "cache"
         _guard_fixture(cache)
@@ -482,6 +494,9 @@ class GuardArm(unittest.TestCase):
         with self.assertRaises(TW.GuardFence):
             TW.guard_assert_outputs(gd, {**TW.guard_outputs(gd), "wf": self.d / "cache" / "blend" / "wf"})
         gd.mkdir(parents=True)
+        (self.d / "alias").symlink_to(gd)                       # lexically outside, resolves inside: refused too
+        with self.assertRaises(TW.GuardFence):
+            TW.guard_assert_outputs(gd, {"wf": self.d / "alias" / "wf"})
         (self.d / "elsewhere").mkdir()
         (gd / "mat").symlink_to(self.d / "elsewhere")
         with self.assertRaises(TW.GuardFence):
