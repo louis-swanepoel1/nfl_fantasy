@@ -62,6 +62,7 @@ class Rescore(unittest.TestCase):
         self.assertIsNone(r["wide"]["path"])
         d = r["diag"]["wide_pre2021_in_count"]
         self.assertEqual((d["wins_or_ties"], d["of"], d["needed"]), (5, 8, 6))
+        self.assertEqual((d["count_ok"], d["path"]), (False, None))            # 5 of 8 is short of two thirds
         z[2024] = 0.0
         d = RR.paths(table(z), "RB")["diag"]["wide_pre2021_in_count"]
         self.assertEqual((d["wins_or_ties"], d["count_ok"], d["path"]), (6, True, "small win"))
