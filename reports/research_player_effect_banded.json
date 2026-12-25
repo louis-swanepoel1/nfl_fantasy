@@ -78,12 +78,10 @@
     "path": null,
     "two_se": [
      "pooled gain not above 2 SE (z 0.68)",
-     "pooled gain under 0.5% of the error (0.04%)",
-     "worse on 2026 (-0.0095)"
+     "pooled gain under 0.5% of the error (0.04%)"
     ],
     "small_win": [
-     "pooled gain not above 2 SE (z 0.68)",
-     "worse on 2026 (-0.0095)"
+     "pooled gain not above 2 SE (z 0.68)"
     ],
     "watch": false,
     "wins_or_ties": 5,
@@ -130,7 +128,7 @@
      "pct": 0.0026,
      "z": 1.57,
      "mae_a": 3.0717,
-     "mae_b": 3.0637
+     "mae_b": 3.0638
     },
     "5-8": {
      "n": 2338,
@@ -237,12 +235,10 @@
     "path": null,
     "two_se": [
      "pooled gain not above 2 SE (z 1.12)",
-     "pooled gain under 0.5% of the error (0.05%)",
-     "worse on 2026 (-0.0052)"
+     "pooled gain under 0.5% of the error (0.05%)"
     ],
     "small_win": [
-     "pooled gain not above 2 SE (z 1.12)",
-     "worse on 2026 (-0.0052)"
+     "pooled gain not above 2 SE (z 1.12)"
     ],
     "watch": false,
     "wins_or_ties": 6,
@@ -289,7 +285,7 @@
      "pct": 0.0026,
      "z": 1.57,
      "mae_a": 3.0717,
-     "mae_b": 3.0637
+     "mae_b": 3.0638
     },
     "5-8": {
      "n": 2338,
@@ -397,13 +393,11 @@
     "two_se": [
      "pooled gain not above 2 SE (z -2.15)",
      "pooled gain under 0.5% of the error (-0.21%)",
-     "wins or ties in 3 of 6 seasons (needs 4)",
-     "worse on 2026 (-0.0190)"
+     "wins or ties in 3 of 6 seasons (needs 4)"
     ],
     "small_win": [
      "pooled gain not above 2 SE (z -2.15)",
-     "wins or ties in 3 of 6 seasons (needs 4)",
-     "worse on 2026 (-0.0190)"
+     "wins or ties in 3 of 6 seasons (needs 4)"
     ],
     "watch": false,
     "wins_or_ties": 3,
@@ -450,7 +444,7 @@
      "pct": 0.0026,
      "z": 1.57,
      "mae_a": 3.0717,
-     "mae_b": 3.0637
+     "mae_b": 3.0638
     },
     "5-8": {
      "n": 2338,
@@ -486,5 +480,5 @@
    "role": "reference: the unbanded pe30 already reported"
   }
  },
- "seconds": 111
+ "seconds": 90
 }

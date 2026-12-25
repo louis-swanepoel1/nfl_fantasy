@@ -58,38 +58,110 @@ helps nor hurts RB's served number beyond what a reseed alone does.
   scored 2.7), none 0.3+. Week 15 MAE 3.749 -> 3.738. Top 24: the same 24 backs; 4 of 24 ranks change hands.
 - WR and TE: every number unchanged.
 
-## What ships (branch claude/rb-split-on)
+## What changed (branch claude/rb-split-on), files
 
-- Code (T1, 4fccfc48): `model.SHARE_SPLIT_POS = ("WR", "TE", "RB")`, `own_model.FIELDS_VERSION = 20`.
+- **Code** (4fccfc48): `scripts/model.py` `SHARE_SPLIT_POS = ("WR", "TE", "RB")` with the owner's words;
+  `scripts/own_model.py` `FIELDS_VERSION = 20` with its comment. RB's values were already in `model.py` (targets
+  75% season from his 4th healthy game, carries 35% from his 6th); nothing tuned.
+- **Tests**: version pins 19 -> 20 in `tests/test_fs_champ.py`, `tests/test_own_model.py`, `tests/test_rain_switch.py`;
+  `tests/test_share_split.py` pins the shipped state `(True, ("WR", "TE", "RB"))` and RB's real behaviour (window
+  alone to three games, targets 75/25 from the 4th, carries waiting for the 6th). `tests/test_waiver_streams.py`
+  (T3): two `DropsUseTheNoTimelineRule` tests read one player's drop row off the top 3 drops; the split moved
+  another player's drop cost (5.6 v 6.6) ahead of his, so his row fell off the list. They now list every drop
+  (`_every_drop_listed`: order and start-weeks filter unchanged), so a fixture's other costs never decide whether
+  the row under test is there. No decision logic changed.
+- **Tools**: `scripts/dev/splitr4/rows.py`, `arm.sh` (PACK_POS, CODE), `score.py` (SPLITR4_REG, z by season,
+  ship rule); new `tests/test_splitr4_rows.py`.
 - **Exports** `data/models/blend_RB|WR|TE` "fitted on graded rows before 2026 week 16", fitted inside arm HRB
   (`train_weekly.py _step current 2026 15`, then `_step verify`: all three loaded, champion = today's
   own_model). RB's member files change; WR's and TE's member files are byte-identical to main's, only
-  `export.json` hashes move. In this worktree the live loader (`blend_live.load_models`, numpy hidden) loads all
-  three for Week 16 and Week 17 builds. `registry_changed` reads true (a build-log note, never a refusal): the
-  exports were fitted in the arm's copy of the code, as the hash differs between any two checkouts; the next
-  weekly training run refits from main.
+  `export.json` hashes move. The live loader (`blend_live.load_models`, numpy hidden) loads all three for Week 16
+  and Week 17 builds. `registry_changed` reads true (a build-log note, never a refusal; the next weekly fit from
+  main clears it).
 - **Packs** `data/training/rows_2020..2025.json.gz`: RB rows moved once (825 to 921 a season), every non-RB row
-  unchanged byte for byte against the committed packs; RB rows equal arm G's.
-- **Through Week 15 only:** the stores and walk-forward files end at 2026 Week 15 (the raw cache's last week).
+  unchanged byte for byte; RB rows equal arm G's.
+- **Player-effect pack** (T3) `data/training/player_effect.json.gz`, `reports/research_player_effect.json`,
+  `reports/research_player_effect_banded.json`: re-run at version 20 in arm HRB (`research_player_effect.py
+  main`, `banded`, `pack`), as after every version bump; the pack's tag and the shadow challengers' prior must
+  read today's version. The split does not touch these numbers: a pack re-run with RB taken out of the split
+  is identical to the one with it, on every residual. Against the 23 Dec pack, RB and TE residuals move about
+  0.03 points on average (WR and QB under 0.001): today's rows rebuilt from raw versus the 23 Dec cached rows,
+  not the split. The player effect stays off at every position (shadow challengers only).
+- **Docs**: `CLAUDE.md` rule 1 (RB on, owner's words, headline numbers, version 20); the replaced line archived
+  verbatim at the end of `reports/rules_detail.md`; a dated note under Rules > Volume before matchup there.
 
-## After the merge: what goes to blend-train (the owner approves the push)
+## Gate, browser, docs (numpy hidden, network blocked)
 
-`train_weekly.py save-store` from arm HRB onto a copy of blend-train's head (f70a1bd8, the training job's
-24 Dec run) changes 26 files (list in the scratch file `bt_files.txt`): `bakeoff/champ.json.gz`,
-`fstore/bm_2020..2026`, `models/blend_RB/{A4,H5,L2,L3,M1,champ,export}.json`,
-`models/blend_TE/{L2,M1,champ,export}.json`, `models/blend_WR/{L2,M1,champ,export}.json`, `wf/RB|TE|WR.json.gz`.
-That is the 23 Dec list less four files already equal on the head (`R3m.json` at each position,
-`fstore/lb_2026`). Pushing it replaces the job's own 24 Dec fit; then dispatch `train_blend.yml` with
-`force: true` once, as on 23 Dec.
+- **Offline gate** (`scripts/dev/gate.py --no-numpy`, 164 modules from board.yml's lists): first run (before the
+  T3 fixes, 12:56 SAST) 4,050 tests, 2 failures and 2 errors, all caused by this change: the player-effect pack's
+  version tag (`test_own_model.PlayerEffect.test_the_shipped_pack`), the shadow challengers' prior tagged version
+  19 (`test_challengers.Shadow.test_prior_evidence_is_fed_like_other_challengers`), and the two waiver drop-row
+  tests above. After the fixes (13:15 SAST): **4,050 tests OK, 89 skipped**.
+- **The rule breaks a test:** with RB taken out of `SHARE_SPLIT_POS`,
+  `test_share_split.ShareSplit.test_shipped_on_at_all_three_positions` fails; restored, it passes.
+- **Browser suite** (`tests.test_page`, `tests.test_week_timing_page`, REQUIRE_BROWSER=1, Playwright Chromium,
+  as board.yml runs it): BROWSER_RESULT
+- **docs_check:** `scripts/dev/docs_check.py`: missing lines and tokens 0.
 
-## Tests (numpy hidden)
+## After the merge: what goes to blend-train (the owner approves the push; never done by an agent)
 
-- 17 export, store and switch suites (blend live/model, fs_champ, derived_r4, blendrb_rebuild, train_workflow,
-  ci_gate, share_split, splitr4_rows, rain_switch, ...): 524 tests OK, 40 skipped.
-- 22 further suites (offline, start_sit, league_points, waiver_streams, own_model, ...): 632 tests, the same three
-  failures T1 left, none new: `test_own_model.PlayerEffect.test_the_shipped_pack` (player-effect pack needs a
-  repack at version 20) and two `test_waiver_streams.DropsUseTheNoTimelineRule` errors (KeyError '9': the
-  fixture's RB numbers move with the split, so the injured WR is no longer a drop candidate).
+1. **Merge first.** main's code must read version 20 before the stores arrive.
+2. From a checkout of this branch with arm HRB's stores (the scratch arm
+   `/tmp/claude-0/s/411218860976/scratchpad/splitrebuild/arms/HRB`, where it was dry-run):
+   `python3 scripts/dev/train_weekly.py save-store <a checkout of origin/blend-train>`, commit, push. Against
+   blend-train's head f70a1bd8 (the training job's 24 Dec run) it changes exactly these 26 files:
+
+```
+bakeoff/champ.json.gz
+fstore/bm_2020.jsonl.gz
+fstore/bm_2021.jsonl.gz
+fstore/bm_2022.jsonl.gz
+fstore/bm_2023.jsonl.gz
+fstore/bm_2024.jsonl.gz
+fstore/bm_2025.jsonl.gz
+fstore/bm_2026.jsonl.gz
+models/blend_RB/A4.json
+models/blend_RB/H5.json
+models/blend_RB/L2.json
+models/blend_RB/L3.json
+models/blend_RB/M1.json
+models/blend_RB/champ.json
+models/blend_RB/export.json
+models/blend_TE/L2.json
+models/blend_TE/M1.json
+models/blend_TE/champ.json
+models/blend_TE/export.json
+models/blend_WR/L2.json
+models/blend_WR/M1.json
+models/blend_WR/champ.json
+models/blend_WR/export.json
+wf/RB.json.gz
+wf/TE.json.gz
+wf/WR.json.gz
+```
+
+   That is the 23 Dec list of 30 (`reports/share_split_r4_rebuild.md`, "After the merge") less four files already
+   equal on the head: `models/blend_RB|TE|WR/R3m.json` and `fstore/lb_2026.jsonl.gz`. Pushing replaces the job's
+   own 24 Dec fit.
+3. **Then one dispatch of `train_blend.yml` with `force: true`** before the next Tuesday run (Tuesday 15:17
+   SAST): it brings the stores to the latest graded week (the arm ends at 2026 Week 15).
+4. **Until the push** the board serves main's `data/models`, i.e. this branch's version-20 exports once merged;
+   a build takes a blend-train export only when it is newer and passes the live loader.
+5. **From January the training job has no cron**, so the push can also wait for the off-season rebuild if the
+   owner prefers.
+
+## Not done here
+
+- The season guard (`reports/season_guard.md`): design only, not built.
+- No switch file changed (`data/blend_switch.json` and the rest untouched).
+- Nothing pushed or merged; blend-train untouched (the list above is a dry run on a copy).
+
+## Limits
+
+- Scored through 2026 Week 15 (the raw cache's last week); stores and walk-forward files end there.
+- RB's 2021-24 families keep three members, as published.
+- The split's effect on points is inside a reseed's noise (seed noise +0.009%, z +0.83); it ships on the sound
+  path for the share it predicts better, not for points. Re-check after 4 graded weeks as for every adopted change.
 
 ## Raw output (`score.py pair`, SPLITR4_REG = this run's registry)
 
