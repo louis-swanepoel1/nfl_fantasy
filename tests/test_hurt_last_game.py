@@ -370,8 +370,10 @@ class TestServedTable(unittest.TestCase):
         # the season rule (owner, 24 Dec 2026; protocol.season_check): the season under way is one season
         self.assertTrue(RF.week_verdict(week(100, 0.15, z_now=-1.5)))       # mildly worse now: no veto
         self.assertTrue(RF.week_verdict(week(100, 0.15, z_now=-2.0)))       # exactly the cut does not block
-        self.assertFalse(RF.week_verdict(week(100, 0.15, z_now=-2.1)))      # clearly worse on the season under way
-        self.assertFalse(RF.week_verdict(week(100, 0.15, z_now=0.5, past={2023: -2.1})))   # or on a past season
+        # one season clearly worse is remembered, not a veto (owner, 25 Dec 2026; protocol.season_guard); two block
+        self.assertTrue(RF.week_verdict(week(100, 0.15, z_now=-2.1)))       # clearly worse on the season under way
+        self.assertTrue(RF.week_verdict(week(100, 0.15, z_now=0.5, past={2023: -2.1})))    # or on a past season
+        self.assertFalse(RF.week_verdict(week(100, 0.15, z_now=-2.1, past={2023: -2.1})))  # both: blocked
         self.assertTrue(RF.week_verdict(week(100, 0.15, z_now=0.5, past={2023: -1.9})))
         self.assertTrue(RF.week_verdict(week(100, 0.15, z_now=-0.9)))
         self.assertIsNone(RF.week_verdict(week(RF.SERVE_MIN_ROWS - 1, 0.15)))
@@ -382,8 +384,9 @@ class TestServedTable(unittest.TestCase):
         self.assertFalse(RF.later_verdict(later(80, -1.1)))
         self.assertTrue(RF.later_verdict(later(80, 0.5, z_now=-1.2)))       # was a veto before 24 Dec 2026
         self.assertTrue(RF.later_verdict(later(80, 0.5, z_now=-1.5)))
-        self.assertFalse(RF.later_verdict(later(80, 0.5, z_now=-2.1)))
-        self.assertFalse(RF.later_verdict(later(80, 0.5, z_now=0.3, zs={2022: -2.1, RF.CURRENT: 0.3})))
+        self.assertTrue(RF.later_verdict(later(80, 0.5, z_now=-2.1)))        # one season: a guard (25 Dec 2026)
+        self.assertTrue(RF.later_verdict(later(80, 0.5, z_now=0.3, zs={2022: -2.1, RF.CURRENT: 0.3})))
+        self.assertFalse(RF.later_verdict(later(80, 0.5, z_now=-2.2, zs={2022: -2.1, RF.CURRENT: -2.2})))   # two
         self.assertTrue(RF.later_verdict(later(80, 0.5, z_now=None, zs={2022: -1.4, 2024: None})))   # no current rows: no veto
         self.assertIsNone(RF.later_verdict(later(RF.SERVE_MIN_ROWS - 1, 2.0)))
         self.assertIsNone(RF.later_verdict(later(RF.SERVE_MIN_ROWS - 1, 2.0, z_now=-3.0)))
@@ -452,8 +455,13 @@ class TestServedTable(unittest.TestCase):
         self.assertLess(min(z for z in qb["z_seasons"].values() if z is not None), P.SEASON_BLOCK_Z)
         block = {"n": 90, "vs_today": {"brier_gain": 0.0508, "z": 1.37},
                  "z_seasons": {"2021": 0.82, "2022": 0.5, "2023": 1.26, "2024": 1.88, "2025": -2.57, "2026": -0.24}}
-        self.assertIs(RF.week_verdict(block), False)
+        # The rule since 25 Dec 2026 (protocol.season_guard): 2025 alone is remembered, not a veto, so the
+        # verdict serves QB with a guard on 2025. The saved table above still has QB off until
+        # returns_fit.py hurt-served is re-run (the adopt-and-guard build's own step).
+        self.assertIs(RF.week_verdict(block), True)
+        self.assertEqual(RF.week_verdict_detail(block)["guard"], {"season": "2025", "z": -2.57})
         self.assertIs(RF.week_verdict({**block, "z_seasons": {**block["z_seasons"], "2025": -1.9}}), True)
+        self.assertIs(RF.week_verdict({**block, "z_seasons": {**block["z_seasons"], "2022": -2.1}}), False)   # two
         self.assertIsNone(RF.week_verdict({**block, "n": RF.SERVE_MIN_ROWS - 1}))     # too few rows: no verdict
 
     def test_writing_the_table_moves_nothing_else(self):

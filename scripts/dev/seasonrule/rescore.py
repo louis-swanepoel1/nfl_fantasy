@@ -37,8 +37,8 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 import protocol as _P  # noqa: E402  (standard library only: the rule's own constants, one definition)
 
-RULE = _P.RULE                    # "season-equal-r2-2026-12-24" since 24 Dec 2026 (round 2 wording); round 1's lines keep "season-equal-2026-12-24"
-ROUND = "r2 (sound path: season check only, no season count)"
+RULE = _P.RULE                    # "season-guard-r3-2026-12-25" since 25 Dec 2026 (round 3: one season remembered); round 2 "season-equal-r2-2026-12-24"
+ROUND = "r3 (one season clearly worse is a guard, two or more block; sound path: no season count)"
 TIE_Z = -_P.TIE_SE                # a season at z >= -1 is won or tied
 BLOCK_Z = _P.SEASON_BLOCK_Z       # -2.0: a season below this is clearly worse
 CURRENT = 2026
@@ -75,12 +75,27 @@ def _f(x):
 def season_clause(info: dict | None, block_z: float = BLOCK_Z, count: bool = True) -> dict:
     """The season clause on one set of rows. info is {"seasons": {season: {"z": z, "gain": g}}} (exact)
     or {"k": seasons at z >= -1, "n": seasons scored, "current_z": z} (what an old verdict kept).
-    count=True (2-SE and small-win paths): wins or ties in ceil(2n/3) seasons AND no season below block_z.
-    count=False (the sound path, round 2): no season below block_z only; the count is reported, not read.
-    Returns {"state": "pass" | "fail" | "unknown", "wins", "n", "need", "blocks": [[season, z]], "why", "count"}."""
+    count=True (2-SE and small-win paths): wins or ties in ceil(2n/3) seasons AND the season check.
+    count=False (the sound path, round 2): the season check only; the count is reported, not read.
+    The season check (round 3, protocol.season_guard): no season below block_z passes; exactly one is
+    "guard" (passes, the season remembered in "guard"); two or more fail, and so does exactly one that is
+    the latest complete season when info carries a measured cause (info["cause"], protocol.cause_measured).
+    Returns {"state": "pass" | "guard" | "fail" | "unknown", "wins", "n", "need", "blocks": [[season, z]],
+    "guard": [season, z] or None, "why", "count"}."""
     out = _season_clause(info, block_z, count)
     out["count"] = bool(count)
     return out
+
+
+def _one(out: dict, info: dict, count_ok: bool) -> dict:
+    """Exactly one season below the cut and nothing else failing: protocol.season_guard decides."""
+    (s, z), = out["blocks"]
+    g = _P.season_guard([{"season": int(s), "z": z}], CURRENT, info.get("cause"))
+    if g["state"] == "blocked":
+        return dict(out, state="fail", why="; ".join(g["fails"]))
+    if not count_ok:
+        return dict(out, state="fail", why=f"wins or ties in {out['wins']} of {out['n']} (needs {out['need']})")
+    return dict(out, state="guard", guard=[s, z], why=f"one season clearly worse, remembered: {s} (z {z})")
 
 
 def _season_clause(info, block_z, count) -> dict:
@@ -104,13 +119,13 @@ def _season_clause(info, block_z, count) -> dict:
             if z < block_z:
                 blocks.append([s, round(z, 3)])
         need = seasons_needed(n)
-        out = {"wins": wins, "n": n, "need": need, "blocks": blocks}
-        if blocks and not count:                          # a season clearly worse fails whatever else is missing
+        out = {"wins": wins, "n": n, "need": need, "blocks": blocks, "guard": None}
+        if len(blocks) >= 2:                              # two or more seasons clearly worse fail whatever else is missing
             return dict(out, state="fail", why="clearly worse in " + ", ".join(f"{s} (z {z})" for s, z in blocks))
         if missing:
             return dict(out, state="unknown", why=f"no z for {missing}")
         if blocks:
-            return dict(out, state="fail", why="clearly worse in " + ", ".join(f"{s} (z {z})" for s, z in blocks))
+            return _one(out, info, not count or wins >= need)
         if count and wins < need:
             return dict(out, state="fail", why=f"wins or ties in {wins} of {n} (needs {need})")
         if not count:
@@ -120,17 +135,19 @@ def _season_clause(info, block_z, count) -> dict:
     if k is None or not n:
         return {"state": "unknown", "why": "per-season z not saved"}
     need = seasons_needed(n)
-    out = {"wins": k, "n": n, "need": need, "blocks": []}
+    out = {"wins": k, "n": n, "need": need, "blocks": [], "guard": None}
     if count and k < need:
         return dict(out, state="fail", why=f"wins or ties in {k} of {n} (needs {need})")
     lost = n - k
-    if not count and cz is not None and cz < block_z:    # the current season itself is clearly worse
-        return dict(out, state="fail", blocks=[[CURRENT, round(cz, 3)]], why=f"{CURRENT} clearly worse (z {cz:.2f})")
     if lost == 0:
         return dict(out, state="pass", why=f"{k} of {n} seasons won or tied (so none below -1)")
+    if cz is not None and cz < block_z:                  # the current season itself is clearly worse
+        out["blocks"] = [[CURRENT, round(cz, 3)]]
+        if lost == 1:                                     # and it is the only season lost: exactly one
+            return _one(out, info, True)
+        return dict(out, state="unknown", why=f"{CURRENT} clearly worse (z {cz:.2f}) and {lost - 1} past season(s) "
+                                              f"below z -1 with no saved z: one season or two?")
     if lost == 1 and cz is not None and cz < TIE_Z:      # the one season lost is the current one, z known
-        if cz < block_z:
-            return dict(out, state="fail", blocks=[[CURRENT, round(cz, 3)]], why=f"{CURRENT} clearly worse (z {cz:.2f})")
         return dict(out, state="pass", why=f"{k} of {n} won or tied; the one lost is {CURRENT} at z {cz:.2f}")
     return dict(out, state="unknown", why=f"{lost} season(s) below z -1 with no saved z: cannot tell if any is below {block_z:g}")
 
@@ -157,14 +174,19 @@ def rescore(entry: dict, block_z: float = BLOCK_Z) -> dict:
         cl = [dict(season_clause(c.get("info"), block_z, count=c["count"] if "count" in c else not is_sound(p["name"])),
                    cond=c["name"], mode_from=c.get("count_from", "the recorded path's name")) for c in latest]
         states = [c["state"] for c in cl]
-        state = "fail" if "fail" in states else "unknown" if "unknown" in states else "pass"
+        guards = sorted({int(c["guard"][0]) for c in cl if c.get("guard")})
+        state = ("fail" if "fail" in states or len(guards) > 1 else "unknown" if "unknown" in states
+                 else "guard" if guards else "pass")       # two clauses each with a different season: two seasons
+        guard = next(([s, z] for c in cl for s, z in [c.get("guard") or (None, None)] if s is not None), None)
         evals.append({"path": p["name"], "other_fail": other_fail, "other_unknown": other_unknown,
                       "latest_fail": latest_fail, "latest_unknown": latest_unknown, "clauses": cl, "clause": state,
-                      "new_pass": (not other_fail and not other_unknown and state == "pass")})
+                      "guard": guard if state == "guard" else None,
+                      "new_pass": (not other_fail and not other_unknown and state in ("pass", "guard"))})
     out = {"old_pass": old, "paths": evals, "block_z": block_z, "new_pass": None, "path": None, "candidate": False}
-    passing = [e for e in evals if e["new_pass"]]
+    passing = sorted((e for e in evals if e["new_pass"]), key=lambda e: e["guard"] is not None)   # a clean path first
+    out["guard"] = None
     if passing:
-        out.update(new_pass=True, path=passing[0]["path"])
+        out.update(new_pass=True, path=passing[0]["path"], guard=passing[0]["guard"])
     if not entry.get("primary", True) or entry.get("post_hoc"):
         out.update(status="diagnostic", would_pass=bool(passing), new_pass=None)
         return out
