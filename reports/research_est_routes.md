@@ -25,6 +25,7 @@ Numbers: `reports/registry/est_routes.jsonl` (the pre-registration and every res
 | Any variant run without registration | None. The five walked variants and four slices in the i2 json, plus `served_layer`, are all registered. |
 | `protocol.verdict` recomputed from the i2 json's per-season numbers | Matches the note: WR adopt True, sound, watch no, 5 of 6 (4 needed), no season blocks, expected realised 0.00008. TE adopt True, small win, watch no, 6 of 6, no blocks, 0.00019. Same with and without the registry entry (rule `season-equal-r2-2026-12-24`). |
 | `tests/test_est_routes.py` | 12 pass; 12 pass with numpy hidden. |
+| Project review (25 Dec) | `protocol.verdict` run again from the i2 json for the primary: same result at both positions. Registry: 12 registrations, 12 results, one primary. `tests/test_est_routes.py` and `tests/test_protocol.py` pass with numpy hidden. The branch adds only research files (`scripts/dev/estroutes/`, `reports/`, one test); no live script or switch reads them, and no switch was created. |
 | Point-in-time, 5 random WR/TE player-weeks (2021-25) | Estimate: rebuilt with the participation of season S and later removed, each equals the packed value exactly (33.06, 13.24, 5.09, 11.93, 22.91 routes); the history used stops at S-1. Jump: the games read are all before the row's week (at most four, this season and last); overwriting the row's week and every later one leaves the jump unchanged. |
 
 One thing to know when tracing numbers: the E0 and E1 figures in part 1 are in the registry's result lines. The
