@@ -177,10 +177,32 @@ jobs:
           [[ "$SEASON" =~ ^[0-9]{4}$ && "$WEEK" =~ ^[0-9]{1,2}$ ]] || { echo "bad preflight output"; exit 1; }
           args="--season $SEASON --week $WEEK"
           if [ "$FORCE" = "true" ]; then args="$args --force"; fi
-          python scripts/dev/train_weekly.py run $args
+          python scripts/dev/train_weekly.py run $args --guard off
+
+      # The season guard (watch and tell; reports/season_guard_arm.md): the off arm of the guarded change, one graded
+      # week (guard_arm, everything under .cache/guard/<id>), then the season-to-date evaluation (guard_eval). A no-op
+      # until the one-off files are on blend-train. It never fails the job: a failure is written into the run report
+      # ("guard": {"ok": false}) and save-store then leaves the branch's guard files as they were; the exports still
+      # commit.
+      - name: Season guard (off arm and evaluation)
+        if: success() && steps.pre.outputs.todo == 'true'
+        continue-on-error: true
+        # Its own limit, well inside the job's 90 minutes: a slow or hung guard is stopped here (and, with
+        # continue-on-error, skipped), so it can never run the job out before the exports commit.
+        timeout-minutes: 30
+        env:
+          SEASON: ${{ steps.pre.outputs.season }}
+          WEEK: ${{ steps.pre.outputs.week }}
+          LEDGER_DIR: ../ledger
+        run: |
+          if [ -f ../blend-train/guard/rb_share_split/wf/RB.json.gz ]; then
+            python scripts/dev/train_weekly.py guard --season "$SEASON" --week "$WEEK"
+          else
+            echo "season guard: no off arm on blend-train (guard/rb_share_split/wf/RB.json.gz): nothing to do"
+          fi
 
       # Only a run that finished every step (verify included) commits, and only from main: a failed or partial
-      # run never publishes a half-written export.
+      # run never publishes a half-written export. The guard's files go with it only when the guard step said ok.
       - name: Commit the exports and stores to the training branch
         if: success() && github.ref == 'refs/heads/main' && steps.pre.outputs.todo == 'true'
         run: |

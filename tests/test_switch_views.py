@@ -404,7 +404,7 @@ class WrapBestLineup(unittest.TestCase):
         """L2: the wrap's slots are lineup.starting_slots of the league (no BN, IR or TAXI). The slot
         list is built inside wrap.build, which needs the live data, so this pins the call itself; a
         taxi slot can't seat any player, so no number would change."""
-        src = inspect.getsource(W.build)
+        src = inspect.getsource(W._build)   # the wrap's body (build adds only the season guard's notes)
         self.assertIn('slots = LU.starting_slots(U.league["roster_positions"])', src)
         self.assertNotRegex(inspect.getsource(W), r"not in \(\"BN\", \"IR\"\)")
 

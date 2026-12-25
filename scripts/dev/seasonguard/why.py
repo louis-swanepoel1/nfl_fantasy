@@ -326,7 +326,7 @@ def signal(C):
            "signal_rookie_share_w6_fixed": {"bar": fixed_bar, "fires": [s for s in (2025, 2026) if at[s] > fixed_bar]},
            "signal_rookie_share_w6_walk": {"bar": {str(s): walk_bar[s] for s in S},
                                            "fires": [s for s in S if walk_bar[s] is not None and at[s] > walk_bar[s]]},
-           "off_after_week": SIGNAL_WEEK}
+           "signal_after_week": SIGNAL_WEEK}
     SIGNAL_JSON.write_text(json.dumps(out, indent=1))
     head("Rookie share of RB rows through week")
     for w in (3, 4, 5, 6, 8, 10, 12, 15):
