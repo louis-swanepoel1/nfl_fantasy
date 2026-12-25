@@ -47,6 +47,14 @@ MIDGAME_BUILT = "2026-10-11T21:10:00Z"
 MIDGAME_MOMENTS = [{"name": "m7_built_midgame_read_after", "now": "2026-10-12T00:30:00Z"}] + \
     [m for m in MOMENTS if m["now"] >= "2026-10-12T00:30:00Z"]
 
+# Confirmed final (owner, 25 Dec 2026, a game longer than 4 h): `board("unconfirmed")` is built at BBB's kickoff + 4 h 08
+# (Oct 12 00:33) while Sleeper's feed still calls BBB's game not complete: its rows stay game_state "live" and
+# board.clock.unconfirmed names BBB. Read at kickoff + 4 h 20 and later, past the page's 4 h clock: "As of <build
+# time>", never "Final".
+UNCONFIRMED_BUILT = "2026-10-12T00:33:00Z"
+UNCONFIRMED_MOMENTS = [{"name": "m8_unconfirmed_long_game", "now": "2026-10-12T00:45:00Z"}] + \
+    [m for m in MOMENTS if m["now"] >= "2026-10-12T00:45:00Z"]
+
 
 def _items(*xs):
     return [x for x in xs]
@@ -56,6 +64,12 @@ def board(kind: str = "pre") -> dict:
     """kind: "pre" (built Fri Oct 9 12:00, nothing played), "live" (built Sun Oct 11 19:00, my early games on) or
     "midgame" (built Sun Oct 11 21:10: the early games final, BBB's late game on; no live wrap, so the Wrap view
     shows its "so far" table)."""
+    if kind == "unconfirmed":
+        b = board("midgame")
+        b["generated_at"] = b["clock"]["built"] = UNCONFIRMED_BUILT
+        b["clock"].update({"confirm_wait_h": 3.0, "feed": "sleeper", "confirmed": ["AAA"], "unconfirmed": ["BBB"],
+                           "clock_final": []})
+        return b
     if kind == "midgame":
         b = board("live")
         b["generated_at"] = b["clock"]["built"] = MIDGAME_BUILT

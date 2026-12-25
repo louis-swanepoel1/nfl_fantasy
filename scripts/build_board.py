@@ -65,6 +65,24 @@ def offseason(inputs: Inputs, f, league: dict, nxt: dict | None, schedule_all: l
         warnings.append(f"Off-season mode unavailable ({type(e).__name__}: {e})")
 
 
+def game_feed(f, season: int, schedule_all: list[dict]) -> dict | None:
+    """Sleeper's schedule feed for confirmed final (gameclock.sleeper_status), stamped on the season's
+    schedule rows (gameclock.stamp): {(week, home, away): status}, or None when the fetch fails or the
+    feed is unreadable (every game then on the clock rule; the board warns). Never raises."""
+    try:
+        status = gameclock.sleeper_status(
+            f.sleeper_root_cached(gameclock.SLEEPER_SCHEDULE.format(season=season), GAME_STATUS_MAX_AGE))
+    except Exception:  # noqa: BLE001  (no feed: the clock rule and the board's warning)
+        status = None
+    try:
+        gameclock.stamp(schedule_all, season, status)
+    except Exception:  # noqa: BLE001  (a schedule row we can't read: no feed at all, never a failed build)
+        gameclock.stamp([g for g in schedule_all if isinstance(g, dict) and "week" in g
+                         and "home_team" in g and "away_team" in g], season, None)
+        status = None
+    return status
+
+
 def wrap_week(schedule: list[dict], now: datetime) -> tuple[int | None, bool]:
     """The Wrap's week and whether it is under way (owner, 7 Dec 2026). From a week's first kickoff
     the Wrap is about that week, until the board moves on (its last game is final by gameclock, the
@@ -74,13 +92,15 @@ def wrap_week(schedule: list[dict], now: datetime) -> tuple[int | None, bool]:
         w, ko = int(g["week"]), kickoff_utc(g)
         first[w] = min(first.get(w, ko), ko)
         last[w] = max(last.get(w, ko), ko)
-    started = [w for w, ko in first.items() if gameclock.kicked_off(ko, now) and not gameclock.game_over(last[w], now)]
+    done = gameclock.week_done(schedule, now)     # every game final, confirmed (gameclock.state)
+    started = [w for w, ko in first.items() if gameclock.kicked_off(ko, now) and not done[w]]
     if started:
         return max(started), True
     return last_finished_week(schedule, now), False
 
 
 LIVE_LINES_AGE = 120   # seconds: Sleeper's stat lines for the week under way, refetched every build
+GAME_STATUS_MAX_AGE = 300   # seconds: Sleeper's schedule feed (confirmed final, gameclock): at most one call a build
 
 
 def live_lines(f: Fetcher, season: int, week: int) -> dict:
@@ -200,6 +220,10 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
     if not schedule:
         raise SystemExit(f"nflverse has no {season} schedule yet")
     now = datetime.now(timezone.utc)
+    # Confirmed final (gameclock.state): Sleeper's schedule feed, one small call a build (5-minute cache),
+    # stamped on the schedule rows before the week is picked. A failed or unreadable feed leaves every game
+    # on the clock rule; the board warns for any game it then calls final by the clock.
+    game_status = None if replay else game_feed(f, season, schedule_all)
 
     if replay:
         wk = replay
@@ -244,7 +268,7 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
         snaps=snaps, injuries=injuries, schedule=schedule_all,
         injury_source=injury_source, now=now, history=history, warnings=warnings,
         id_map=optional(f.id_map, warnings=warnings, label="player ID map") or {},
-        users=list(users.values()),
+        users=list(users.values()), game_status=game_status,
     )
     if not replay:
         try:

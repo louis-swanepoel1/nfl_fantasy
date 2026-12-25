@@ -302,9 +302,9 @@ def kicked_off(ctx: Ctx, team: str | None, wk: int, now: datetime) -> bool:
 
 
 def game_over(ctx: Ctx, team: str | None, wk: int, now: datetime) -> bool:
-    """Is this team's week-wk game final (gameclock.GAME_LENGTH after kickoff)? A bye: False."""
+    """Is this team's week-wk game final (gameclock: GAME_LENGTH after kickoff, confirmed)? A bye: False."""
     g = ctx.cur.games.get((team, wk)) if team else None
-    return gameclock.game_over(g.get("kickoff") if g else None, now)
+    return gameclock.game_over(g.get("kickoff") if g else None, now, g.get("confirmed") if g else None)
 
 
 def counting_from(ctx: Ctx, team: str | None, wk: int, now: datetime, weekly: dict | None) -> dict:
@@ -4027,7 +4027,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                                           inp.signals.get("trending", {}).get(pid), mates,
                                           q.get("starter") if q.get("new_qb") else None, pid in tids,
                                           availability(ctx, prof["team"], pid, tx, tm, now),
-                                          week=wk, kickoff=(ctx.cur.games.get((prof["team"], wk)) or {}).get("kickoff")))
+                                          week=wk, kickoff=(ctx.cur.games.get((prof["team"], wk)) or {}).get("kickoff"),
+                                          confirmed=(ctx.cur.games.get((prof["team"], wk)) or {}).get("confirmed")))
         spike_rows = spikes.rank(cands, now=now)
     except Exception as e:  # noqa: BLE001  (display only)
         inp.warnings.append(f"Could-spike list unavailable ({type(e).__name__}: {e})")

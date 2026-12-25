@@ -38,7 +38,7 @@ Hook (end of model.build_board, just before `return board`, after the Trades blo
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from itertools import combinations
 from zoneinfo import ZoneInfo
 
@@ -607,10 +607,13 @@ def _path(b: dict) -> str | None:
 
 
 def _week_over_at(b: dict) -> datetime | None:
-    """When the week's last game is final (gameclock), from board.clock; None without it."""
+    """When the week's last game is final (gameclock), from board.clock; None without it. A game the build
+    saw past the clock and not complete (clock.unconfirmed) may stay on until the confirmation wait ends."""
     kos = [_ts(v) for v in ((b.get("clock") or {}).get("kickoffs") or {}).values()]
     last = GC.last_kickoff([k for k in kos if k])
-    return last + GC.GAME_LENGTH if last else None
+    if not last:
+        return None
+    return last + GC.GAME_LENGTH + (GC.CONFIRM_WAIT if GC.open_teams(b.get("clock")) else timedelta(0))
 
 
 def settled(b: dict, now: datetime | None = None) -> bool:
@@ -627,11 +630,12 @@ def settled(b: dict, now: datetime | None = None) -> bool:
     if not now or not kos:
         return False
     open_spot = (m.get("my_empty") or 0) + (m.get("opponent_empty") or 0) > 0
+    still_on = GC.open_teams(b.get("clock"))   # past the clock, the feed says not complete
     for r in m["my_starters"] + m["opponent_starters"]:
         ko = kmap.get((r or {}).get("team"))
         if ko is None:
             open_spot = True
-        elif not GC.game_over(ko, now):
+        elif not GC.game_over(ko, now, still_on.get((r or {}).get("team"))):
             return False
     return not (open_spot and any(now < k for k in kos))
 
@@ -653,9 +657,9 @@ def matchup_state(b: dict, now: datetime | None = None) -> str:
     (league_odds's line). live: one of my starters' games has kicked off. projected: nothing has played."""
     now = now or _now(b)
     m = b.get("matchup") or {}
-    kos = [_ts(v) for v in ((b.get("clock") or {}).get("kickoffs") or {}).values()]
-    kos = [k for k in kos if k]
-    if now and kos and GC.week_over(kos, now):
+    kmap_ = {t: _ts(v) for t, v in ((b.get("clock") or {}).get("kickoffs") or {}).items()}
+    kmap_ = {t: k for t, k in kmap_.items() if k}
+    if now and kmap_ and GC.week_over(kmap_, now, GC.open_teams(b.get("clock"))):
         return "over"
     if settled(b, now):
         return "settled"
