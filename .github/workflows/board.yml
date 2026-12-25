@@ -39,16 +39,31 @@ on:
     # and ~1,180 in Sep-Nov), against ~1,900 for the old 44 builds, leaving ~800-900 for
     # pushes and pull requests (each also runs the numpy test job, ~3 minutes; the ~10-minute
     # live-data tests run only on pull requests and manual runs, no longer on pushes).
-    # Final-whistle build (owner, 16 Dec 2026: "wrap update needs to happen after the last game
-    # ended"): once the week's last game is final (last kickoff + 4 h, gameclock.GAME_LENGTH), the
-    # first gated cron within 3 h builds on the fast path and refreshes the Wrap's final scores,
-    # unless a build already started after that (scripts/ci_gate.py decide_final; the schedule says
-    # which game is last, so any gated cron also closes it). Crons follow the last game:
+    # Final-whistle builds (owner, 16 Dec 2026: "wrap update needs to happen after the last game
+    # ended"; 25 Dec 2026, after a mid-game score stayed up for hours: "It may not happen again"):
+    # once ANY game is final (kickoff + 4 h, gameclock.GAME_LENGTH), the first gated cron within 3 h
+    # builds on the fast path, unless a build already started after the latest such final
+    # (scripts/ci_gate.py decide_final; a build that started mid-game doesn't count; the week's last
+    # game also refreshes the Wrap's final scores). Any gated cron in a window closes it, so the
+    # team-news crons already there count. Crons follow each usual slot's final (EST, Sep-Jan; EDT
+    # copies an hour earlier, Sep-Nov; an EST-only slot runs Nov-Jan, as daylight time always ends
+    # in early Nov):
+    #   Thu night 01:15 Fri          final 05:15             crons 05:23, 06:08 Fri
+    #   EDT Thu night 00:15 Fri      final 04:15             crons 04:23 (+ 05:23) Fri
+    #   Sun early 18:00              final 22:00             cron 22:23 (+ team-news 23:58, 00:08 ...)
+    #   EDT Sun early 17:00          final 21:00             team-news 21:08, 22:58 ... (none added)
+    #   Sun late 21:05 and 21:25     finals 01:05, 01:25 Mon crons 01:33, 02:23 Mon
+    #   EDT Sun late 20:05 and 20:25 finals 00:05, 00:25 Mon team-news 00:08 ... 00:53 (none added)
+    #   Sun night 01:20 Mon          final 05:20             crons 05:38, 06:08 Mon
+    #   EDT Sun night 00:20 Mon      final 04:20             cron 04:28 (+ 05:38, 06:08) Mon
     #   Mon night 01:15 Tue          final 05:15             crons 05:23 ... 06:38 Tue
     #   EDT Mon night 00:15 Tue      final 04:15             crons 04:23, 04:38, 04:53 (Sep-Nov)
-    #   Sun night 01:20 Mon          final 05:20             crons 05:38, 06:08 Mon
-    # Sep-Jan only. A week: one ~8-minute fast build + ~7 gate stops (~1 each), ~15 minutes
-    # (~18 in Sep-Nov), ~65 a month.
+    #   Late-season Sat night ~01:00 Sun  final ~05:00       crons 05:23, 06:08 Sun (Dec-Jan)
+    # Left to the regular builds: Saturday afternoons (final ~01:30-02:00 Sun, the 04:10 build) and
+    # holiday or odd games (Wednesday openers, Thanksgiving, Black Friday, Christmas).
+    # Minutes if every cron ran (simulated on the 2026 schedule, ~1 per gate stop, ~8.5 per fast build):
+    # +117 Sep, +202 Oct, +190 Nov, +163 Dec, +70 Jan (~150 a month on average), most of it the ~5
+    # extra fast builds a week (a third on team-news crons that were already there).
     # New-ranks build (owner, 19 Dec 2026: "When do the expert ranks normally get included? Time the
     # build for then"): DynastyProcess scrapes the FantasyPros ranks on Fridays (our builds first saw
     # them Fri 11:16 and 14:29, Sat 08:22 UTC in Dec 2026); RB and WR use them only when at most 3 days
@@ -59,7 +74,8 @@ on:
     # build (~7-10), ~30 minutes, ~130 a month in season. The repo is public, so minutes are free.
     # Every league member's board (after the owner's, capped at 600 s) only on the 04:10 builds
     # and Wednesday's 16:10: 8 a week, at most ~10 more minutes each (~3.5 min locally for 11
-    # teams): up to ~345 a month, ~1,425 in all (~1,525 Sep-Nov), so the owner's builds never compete for minutes.
+    # teams): up to ~345 a month, ~1,425 in all (~1,525 Sep-Nov), so the owner's builds never compete for minutes;
+    # with the post-game builds (+~150 a month, +~200 in Oct and Nov) and training (~175), ~1,750 (~1,900 in Oct).
     - cron: "10 4 * * *"
     - cron: "10 16 * * 1,2,4,5,6"
     - cron: "10 16 * * 3"          # Wednesday's main waiver run: also every league member's board
@@ -94,8 +110,17 @@ on:
     - cron: "23,38,53 5 * 9-12,1 2"     # final whistle
     - cron: "8,23,38 6 * 9-12,1 2"      # final whistle
     - cron: "23,38,53 4 * 9-11 2"       # final whistle
-    - cron: "38 5 * 9-12,1 1"           # final whistle
-    - cron: "8 6 * 9-12,1 1"            # final whistle
+    - cron: "38 5 * 9-12,1 1"           # final whistle (Sun night)
+    - cron: "8 6 * 9-12,1 1"            # final whistle (Sun night)
+    - cron: "23 5 * 9-12,1 5"           # final whistle (Thu night)
+    - cron: "8 6 * 11,12,1 5"           # final whistle (Thu night)
+    - cron: "23 22 * 11,12,1 0"         # final whistle (Sun early)
+    - cron: "33 1 * 11,12,1 1"          # final whistle (Sun late)
+    - cron: "23 2 * 11,12,1 1"          # final whistle (Sun late)
+    - cron: "23 5 * 12,1 0"             # final whistle (late-season Sat night)
+    - cron: "8 6 * 12,1 0"              # final whistle (late-season Sat night)
+    - cron: "23 4 * 9-11 5"             # final whistle (EDT Thu night)
+    - cron: "28 4 * 9-11 1"             # final whistle (EDT Sun night)
     # New-ranks crons (see above; scripts/ci_gate.py RANKS_CRONS, written exactly the same).
     - cron: "20,50 9-15 * 9-12,1 5"     # new ranks
     - cron: "20,50 5-8 * 9-12,1 6"      # new ranks
