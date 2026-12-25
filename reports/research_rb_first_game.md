@@ -1,6 +1,6 @@
 # RB first game: a shift for the promoted back's first game without a key back
 
-Research only: nothing live changed and no switch turned on. After the scoring below, the shift was wired behind a switch that is OFF (section 'Wired, switch OFF'). Pre-registration: `reports/registry/rb_first_game.jsonl` (commit b6afa594; definitions in `scripts/dev/rbfirst/reg.py`). Code: `scripts/dev/rbfirst/measure.py`, `shift.py`, `score.py`, `split.py`, `report.py`; tests `tests/test_rbfirst.py`. Every number: `reports/research_rb_first_game.json`.
+Research only: nothing live changed and no switch turned on. After the scoring below, the shift was wired behind a switch that is OFF (section 'Wired, switch OFF'). Pre-registration: `reports/registry/rb_first_game.jsonl` (commit b6afa594; definitions in `scripts/dev/rbfirst/reg.py`). Code: `scripts/dev/rbfirst/measure.py`, `shift.py`, `score.py`, `split.py`, `report.py`; tests `tests/test_rbfirst.py`. Every number: `reports/research_rb_first_game.json`. Round 2 (the wired live rule's own rows): section 'Round 2: the live rule', `reports/research_rb_first_game_live.json`.
 
 ## Bottom line
 
@@ -14,7 +14,149 @@ Research only: nothing live changed and no switch turned on. After the scoring b
 - **Verdict (`protocol.verdict`):** adopt True, path sound. 2-SE fails, small win fails (pooled z 1.04, not above 2 SE). Sound path passes: pooled z 1.04 and targeted z +1.07 are both at least -1; no season is below z -2. Expected realised gain +0.005% of the RB error.
 - **Size in plain words:** about 14 rows a season are moved, by 1.0 to 1.5 points each. On the whole RB board that is 0.03% of the miss. The lead's +2.52 was a mean; the median miss on these rows is +1.72 (net +1.92), and a median number can only be moved by the median.
 - **The placebos behave:** the same recipe on stand-in backs and on the top-1 back's later games scores slightly negative (z -0.8 each); at WR +0.6, at TE -0.6. The RB top-1 first game is positive on every variant run.
+- **Round 2 (the wired live rule's own rows, 91 of them): no measurable gain.** All RB rows z +0.22, live rows z +0.28, close-pair pick-right +0.06 points (z +1.06). The switch stays OFF and the wiring stays. See 'Round 2: the live rule' below.
 - **In sample, the curve is flat:** one fixed shift of 0.5 to 3.0 all score above 0 on the targeted rows; best 1.75 (bootstrap 0.5 to 3.0), plateau centre 1.625. The nested 2027 value, 1.59, sits in the middle.
+
+## Round 2: the live rule
+
+Written by `scripts/dev/rbfirst/report_live.py` from `reports/research_rb_first_game_live.json` (scorer `score_live.py`) and `reports/research_rb_first_game_live_rows.json` (rows `live_rows.py`). Registered before any live-rule row was built or scored (commit ab633aec): idea `rb_first_game_live`, primary `live_net_median_k20`; binding definitions in `scripts/dev/rbfirst/reg_live.py`. Tests: `tests/test_rbfirst_live.py`. Research only: nothing live changed.
+
+**Plain verdict: the live rule has no measurable gain.** The reading was fixed before the result: no measurable gain if the verdict does not adopt or the pooled all-RB z is under 1. The pooled z is +0.22. **The switch stays OFF and the wiring stays** (nothing is deleted).
+
+- **Miss size, all RB rows (n 7967):** MAE 4.4456 before, 4.4453 after: gain +0.00032 a row (SE 0.00146, z +0.22, +0.007% of the error).
+- **Miss size, the live rule's rows (n 91; 68 moved, 2021's 23 are unchanged):** MAE 6.473 before, 6.439 after: gain +0.035 a row (SE 0.125, z +0.28). Mean miss (actual less ours) +3.57 before, +2.56 after; median +1.77 before, +0.75 after.
+- **Pick-right on close pairs (served numbers within 1.0, same pairs), all RB pairs (n 36204):** 54.36% before, 54.42% after: +0.061 points (z +1.06; weeks bootstrap).
+- **Pick-right, close pairs holding a live-rule row (n 650, few):** 52.23% before, 55.62% after: +3.38 points (z +1.08).
+- **The shift:** d by season 2021 +0.00, 2022 +0.95, 2023 +1.47, 2024 +0.86, 2025 +2.11, 2026 +1.71. The value all 91 rows give for 2027: +1.62 (the wired `SHIFT` is 1.5888, from round 1's 97 pack rows).
+- **`protocol.verdict`:** adopt True, path sound. The sound path asks only that nothing is clearly worse (pooled and targeted z at least -1, no season below -2). It passes at z +0.22 and +0.28. That is not a gain: 2-SE and small-win both fail, and the registered reading needed z 1.
+- **Size in plain words:** about 15 rows a season, moved by 0.9 to 2.1 points. On the whole RB board that is +0.007% of the miss, about a fifth of one SE. Round 1 on the pack's rows was +0.030% (z +1.03).
+
+### Miss size by season (served = before, shifted = after; + = the shift better)
+
+Paired on identical rows, SE clustered by team-game; pooled = seasons at equal weight. 2026 is one season among six.
+
+| Season | d | All RB rows n | MAE before | MAE after | Gain | z | Live rows n | MAE before | MAE after | Gain | z |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2021 | +0.00 | 1370 | 4.7575 | 4.7575 | +0.00000 | +0.00 | 23 | 7.242 | 7.242 | +0.000 | +0.00 |
+| 2022 | +0.95 | 1443 | 4.3409 | 4.3392 | +0.00165 | +0.72 | 13 | 6.339 | 6.156 | +0.183 | +0.70 |
+| 2023 | +1.47 | 1366 | 4.0989 | 4.1024 | -0.00353 | -0.85 | 16 | 5.787 | 6.088 | -0.301 | -0.84 |
+| 2024 | +0.86 | 1339 | 4.3373 | 4.3326 | +0.00468 | +1.76 | 18 | 7.244 | 6.896 | +0.348 | +1.88 |
+| 2025 | +2.11 | 1380 | 4.6666 | 4.6658 | +0.00081 | +0.17 | 11 | 7.235 | 7.134 | +0.102 | +0.16 |
+| 2026 | +1.71 | 1069 | 4.4725 | 4.4741 | -0.00167 | -0.35 | 10 | 3.752 | 3.931 | -0.179 | -0.33 |
+| pooled | | 7967 | 4.4456 | 4.4453 | +0.00032 | +0.22 | 91 | 6.473 | 6.439 | +0.035 | +0.28 |
+
+Better in 2022, 2024, 2025; worse in 2023, 2026; 2021 unchanged by construction (d 0). No season is below z -2. The live-rows pooled line is row-pooled (the registered subset).
+
+### Pick-right on close pairs by season (after less before, percentage points)
+
+Pairs of RB rows in the same season and week, served numbers within 1.0 before the shift; the same pairs read before and after. SE: 1,000 resamples of weeks, seed 20261225.
+
+| Season | All close pairs | Before | After | Diff | z | Pairs with a live row | Before | After | Diff | z |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2021 | 6325 | 54.22% | 54.22% | +0.000 | n/a | 155 | 51.61% | 51.61% | +0.00 | n/a |
+| 2022 | 7073 | 54.45% | 54.52% | +0.071 | +0.60 | 103 | 54.37% | 59.22% | +4.85 | +0.56 |
+| 2023 | 6347 | 53.79% | 53.79% | +0.000 | +0.00 | 125 | 47.20% | 47.20% | +0.00 | +0.00 |
+| 2024 | 6016 | 54.97% | 55.19% | +0.216 | +1.50 | 115 | 56.09% | 67.39% | +11.30 | +1.71 |
+| 2025 | 5990 | 54.66% | 54.69% | +0.033 | +0.18 | 79 | 48.10% | 50.63% | +2.53 | +0.17 |
+| 2026 | 4453 | 54.02% | 54.06% | +0.045 | +0.30 | 73 | 57.53% | 60.27% | +2.74 | +0.26 |
+| pooled | 36204 | 54.36% | 54.42% | +0.061 | +1.06 | 650 | 52.23% | 55.62% | +3.38 | +1.08 |
+
+No season orders fewer close pairs right; none is clear of noise. 2023 changes no pair.
+
+### The verdict in full (`protocol.verdict`, `protocol.season_check` inside)
+
+- adopt: **True**; path: **sound**; registry refusal: None (the primary, registered before its result).
+- 2-SE path failed: pooled gain not above 2 SE (z 0.22); pooled gain under 0.5% of the error (0.01%).
+- Small-win path failed: pooled gain not above 2 SE (z 0.22).
+- Sound path: passed, no reason against. Its bars: pooled z +0.22 and live-rows z +0.28, both at least -1. Stated reason: "a back promoted to lead when a 40%+ carry back goes out takes real carries his last four games have not shown".
+- Pooled: gain +0.00032 (SE 0.00146, z +0.22, +0.007% of the error), 7967 rows, 6 seasons.
+- Live-rule rows: gain +0.0346 (SE 0.1249, z +0.28, n 91).
+- Seasons won or tied: 6 of 6 by the protocol's count (needs 4; count met: True). Read plainly: 3 better, 1 unchanged by construction, 2 worse within one SE. The sound path does not read the count.
+- season_block: none (lowest season z -0.85).
+- 2026 (one season): gain -0.00167, z -0.35, n 1069.
+- watch: False; expected_realised: 2e-05 of the error (factor 0.16).
+- **The registered reading:** verdict adopts True, pooled all-RB z 0.221, under 1: **no measurable gain**.
+
+### Rows the live rule picks, and the overlap with round 1's 97 pack rows
+
+Point in time on every 2021-26 team-week with an earlier game that season: `model.rb_first_team` and `derived_rbfirst.applies` imported and called. A back is out when the injury report says Out or Doubtful (`status.expected_out`), or the weekly roster says reserve (RES), or he is gone (no roster row, or CUT, RET, TRD, TRC). Game-day inactives, snaps and the week's own stat lines are never read.
+
+| Season | Team-weeks | Picks | Live rows (served) | Sat | Unserved | Pack rows | Pack rows picked |
+|---|---|---|---|---|---|---|---|
+| 2021 | 480 | 23 | 23 | 0 | 0 | 25 | 22 |
+| 2022 | 478 | 14 | 13 | 0 | 1 | 14 | 12 |
+| 2023 | 480 | 18 | 16 | 1 | 1 | 18 | 16 |
+| 2024 | 480 | 18 | 18 | 0 | 0 | 20 | 18 |
+| 2025 | 480 | 11 | 11 | 0 | 0 | 11 | 11 |
+| 2026 | 326 | 10 | 10 | 0 | 0 | 9 | 8 |
+| all | 2724 | 94 | 91 | 1 | 2 | 97 | 87 |
+
+2026 is weeks 2 to 12, the served frame's span.
+- **By out source, all picks:** gone 3, report 55, report+reserve 10, reserve 26.
+- **Live to pack:** 87 of the 91 live rows are among the pack's 97. The other 4: 1 pack: different top-1; 1 pack: the live out back is absent but not known out (dnp_row); 2 pack: the live out back is not absent there (a row on this team: stale after a trade or cut).
+- **Pack to live:** the live rule picks 87 of the 97. It misses 10: 6 where the out back did not play the team's previous game, 2 ties for top back, 2 a different top back. None is missed because the out back is not out under the live statuses.
+- **Without the reserve list (`report_only`, the literal reading of the brief):** 64 live rows, 3 sat, 2 unserved; it picks 61 of the 97.
+
+### Picks where the promoted back then sat
+
+- **Count:** 1 of 94 picks (by season: 2021 0, 2022 0, 2023 1, 2024 0, 2025 0, 2026 0).
+- Zach Evans (LA, 2023 Week 7): actual 0, no stat line. No served number exists, so the loss is the shift itself: the shift adds 1.47 points of miss (d +1.47).
+- **With the sat pick in as a row:** all RB rows gain +0.00014 (z +0.10); live rows n 92, gain +0.018 (z +0.15). Still nothing.
+- Under `report_only` 3 picks sat (a back on the reserve list stays 'present' and can be named top back); their losses sum to 2.35 points.
+- The 2 unserved picks (played, no served number) cannot be scored and would not be shifted live (only entries the Blend served move).
+
+### Every variant
+
+Only the primary can adopt. All rows = the 7,967 RB rows; live rows = that variant's own targeted rows.
+
+| Variant | What | d 2022..2026 | All rows gain | z | Live rows n | Gain | z | Close pairs diff (pts) | z | Pairs with a live row | z |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| control | d 0; must be exactly 0 | +0.00 / +0.00 / +0.00 / +0.00 / +0.00 | +0.00000 | +0.00 | 91 | +0.0000 | +0.00 | +0.000 | n/a | +0.00 | n/a |
+| live_net_median_k20 | **primary**: walk-forward net median, K 20 | +0.95 / +1.47 / +0.86 / +2.11 / +1.71 | +0.00032 | +0.22 | 91 | +0.0346 | +0.28 | +0.061 | +1.06 | +3.38 | +1.08 |
+| report_only | out = report or gone, no reserve list; its own rows and d | -0.46 / +0.86 / +0.15 / +0.81 / +1.49 | -0.00029 | -0.39 | 64 | -0.0250 | -0.29 | +0.017 | +0.46 | +1.43 | +0.46 |
+| pack_d_on_live_rows | round 1's d (from the pack's rows) on the live rows | +0.98 / +1.24 / +1.09 / +1.48 / +1.52 | +0.00071 | +0.55 | 91 | +0.0681 | +0.62 | +0.052 | +0.87 | +2.92 | +0.88 |
+| wired_shift_fixed | in sample: 1.5888 every season, 2021 too | +1.59 / +1.59 / +1.59 / +1.59 / +1.59 | +0.00177 | +0.96 | 91 | +0.1637 | +1.01 | +0.102 | +1.44 | +5.69 | +1.49 |
+| with_sat | the primary with the sat pick added as a row | +0.95 / +1.47 / +0.86 / +2.11 / +1.71 | +0.00014 | +0.10 | 92 | +0.0182 | +0.15 | +0.055 | +0.97 | +3.03 | +0.98 |
+
+- **`split_overlap`** (the primary's d): live rows also in the pack's 97: n 87, gain +0.065 (z +0.51), mean miss before +3.62. Live rows not in the pack: n 4, gain -0.616 (z -0.94). Pack rows the live rule misses: n 10, mean miss before +4.15, median +0.78 (no shift is applied to them live).
+- **What is wired** is `wired_shift_fixed`'s number, 1.5888. On the live rows in sample it scores z +0.96 on all rows, and it was estimated on these same seasons. Out of sample, round 1's d on the live rows scores z +0.55 and the live rows' own d z +0.22.
+- **Why round 2 is weaker than round 1 (z +1.03):** two things, neither clear of noise. The d moved (2023 +1.47 for +1.24, 2025 +2.11 for +1.48), and 2023 is the season where these backs scored under the served number (median miss -1.27). And the row set moved: the 10 pack rows dropped had a mean miss of +4.15, and the 4 new rows lose +0.62 a row. All of these differences are inside one SE of each other.
+- **The reserve list matters to the row count, not to the result.** Without it the rule finds 64 rows and scores z -0.39; with it 91 and z +0.22. Neither is a gain.
+
+### Readings taken where the registration is silent
+
+- The live rows' actual and served numbers are the RB frame's (`y`, `ref`). The baseline rows keep round 1's pack numbers; none of the 2,050 baseline rows is a live row, so the baseline is round 1's unchanged.
+- The verdict's subset is all 91 live rows, the 23 unchanged 2021 rows included.
+- The sat pick has no served number. For `with_sat` he enters as a row with actual 0 and before number 0, so his after miss is d: the registered loss, exactly.
+- `pack_d_on_live_rows` and `wired_shift_fixed` report 1.5888 as their 2027 value (what is wired).
+- `report_only` builds its own baseline (round 1's less its own rows) and its own d; its 2022 d is negative (-0.46) and is applied as registered (not clipped).
+- One `score_live.py --record` run wrote every registry result of this round; the script refuses a second.
+- Step 1's readings (universe, statuses counted as present, ties, duplicates) are in `scripts/dev/rbfirst/live_rows.py` and its json.
+
+### What changed from round 1, and why
+
+- Round 1 scored the shift on the research pack's definition of the event. The wired rule (`model.rb_first_inputs`, `rb_first_team`) is a third definition; the pack and the matrix agree on only 58 of 97 rows. The chief of staff's point: a switch-on cannot be judged until the recipe is scored on the rows the live rule itself picks.
+- So the same recipe (walk-forward net median, K 20, on the served Blend median) was registered as a new primary and scored on the live rule's own rows, judged exactly as round 1.
+- Round 1's primary and its result are unchanged. The registry holds both.
+- One reading added at registration: the reserve list counts as out, because a live build reads Sleeper's IR as ruled out. The literal reading is the diagnostic `report_only`.
+- **Result:** the live rule finds almost the same rows (87 of 97), and the gain does not survive (z +1.03 to +0.22). Round 1's pass was inside noise, and so is this.
+
+### The Ctx cache key (checked, no change)
+
+`model.rb_first_game` caches under `shared(ctx, ("rb_first", wk), run)`. The key is per week and league-wide, and that is right: all 12 boards get the same objects.
+- `mv` and `pv` come from `shared(ctx, ("blend", wk))`: one pair of objects per build.
+- `rb_first_inputs` reads every team's RBs from `inp.sleeper_players` and stat lines from `ctx.cur`; `league_boards.team_inputs` shares both by reference and replaces only the roster fields. No roster id, roster players or starters are read.
+- `waivers.hurt_pending_ids(ctx)` reads `ctx.matrix_values`, league-wide values. `waivers.mates_out` is called with an empty player id and a fresh local cache; its report index is itself shared per week; `d.out_now` is set from league-wide statuses.
+- `shared` does not cache a failure, so a later board retries with the same inputs.
+- No runtime logic changed. Only the evidence paragraph of `scripts/derived_rbfirst.py`'s docstring was updated (comment only; `ON`, `SHIFT` and the code untouched).
+
+### What was not checked (round 2)
+
+- No live replay and no board build: the live rule ran on nflverse's weekly rosters and injury reports standing in for Sleeper's team and status. Sleeper's own history does not exist.
+- Hurt-pending backs: at the last build before kickoff the report has ruled, so none exists in this history. A midweek build would differ.
+- A traded or released back is read from the weekly roster; live it also needs `d.out_now`.
+- The 2 unserved picks and the mean, range and later weeks: not scored.
+- 2026 stops at Week 12, the served frame's span.
 
 ## Project review (25 Dec 2026)
 
@@ -22,7 +164,7 @@ Claims checked against the registry, the json and the code; the two suites re-ru
 
 - **The lead's z 2.98 is not the evidence.** It was one of six RB cells picked after the fact in `research_mate_gap.md`. This registered test is the honest follow-up and lands at z about 1.
 - **"6 of 6 seasons won or tied" is 4 better, 1 unchanged by construction (2021, d 0) and 1 worse within one SE (2023).** The sound path does not read the count.
-- **The wired live rule is unscored.** It is a third definition of the event; the pack's and the matrix's agree on 58 of 97 rows and the gain sits mostly on those 58 (+0.165 against +0.030 a row). Re-score the registered recipe on the live rule's rows before any switch-on.
+- **The wired live rule was unscored at this review; round 2 has since scored it: no measurable gain (section 'Round 2: the live rule').** At the review: it is a third definition of the event; the pack's and the matrix's agree on 58 of 97 rows and the gain sits mostly on those 58 (+0.165 against +0.030 a row). Re-score the registered recipe on the live rule's rows before any switch-on.
 - **Size:** about 14 rows a season, 0.03% of the RB miss, expected realised 0.005%. The sections 'Project review', 'Wired, switch OFF' and 'Independent review' are hand-written; re-running `report.py` drops them.
 
 ## Miss size by season (served = before, shifted = after; + = the shift better)
@@ -153,7 +295,7 @@ A first-game term as a Blend input (for example `a_mate_out_new_csh` crossed wit
 ## What was not checked
 
 - No live replay and no board build: the shift was scored on the walk-forward served frame at today's constants (`cuts.py`), not through `blend_live`.
-- The live rule's own row set. The pack's event and the matrix's columns agree on 58 of 97 rows; the wiring task has to choose one definition and re-score on it before any switch-on.
+- The live rule's own row set (scored since, in round 2: section 'Round 2: the live rule'). At the time: the pack's event and the matrix's columns agree on 58 of 97 rows; the wiring task has to choose one definition and re-score on it before any switch-on.
 - Played rows only: a back who was promoted and then did not play has no row.
 - The mean, the range on the card and the later weeks: the shift was scored on this week's median number only.
 - Interaction with the Blend's triggers, the high-line lift or the off back-out lift: not tested together.
@@ -233,7 +375,7 @@ The pair counts differ only by how a tied score is counted (the report's `pairwi
 
 ### Non-blocking findings
 
-- **The live rule has not been scored.** The wired rule is a third definition of the event (the pack's and the matrix's agree on 58 of 97 rows, and the gain sits mostly on those 58: +0.165 against +0.030 a row). Everything above measures the pack's definition. Re-score the registered recipe on the live rule's rows before any switch-on; the report already says this.
+- **The live rule has not been scored** (true at this review; round 2 has since scored it, section 'Round 2: the live rule': no measurable gain). The wired rule is a third definition of the event (the pack's and the matrix's agree on 58 of 97 rows, and the gain sits mostly on those 58: +0.165 against +0.030 a row). Everything above measures the pack's definition. Re-score the registered recipe on the live rule's rows before any switch-on; the report already says this.
 - **Multiple looks, not said in the body above.** The lead (net +2.52, z 2.98) was one of six RB seat-by-game cells of a diagnostic in `research_mate_gap.md`, picked after the fact. This test is the honest follow-up and it lands at z about 1, so the z 2.98 should not be quoted as the evidence for the shift.
 - **"6 of 6 seasons won or tied" reads stronger than it is.** Four seasons are positive, 2021 is unchanged by construction (d 0, a tie) and 2023 is negative within one SE (a tie by the rule). The sound path does not read the count.
 - **Size.** About 14 rows a season move, 0.03% of the RB miss, expected realised 0.005%. On the 72 moved rows the gain is about +0.15 a row. The mean miss on T is still +2.77 after the shift; the mean on the card is untouched.
