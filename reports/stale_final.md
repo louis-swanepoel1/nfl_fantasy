@@ -53,6 +53,7 @@ On any of these the page now says "As of", not "Final", until the next build.
 - The 3-hour window wasn't tuned: 113, 114 and 117 of the 122 slots are covered at 2, 3 and 4 h.
 
 ## Registered result (`reports/registry/stale_final.jsonl`)
+- **Verdict: the primary passes its registered bar.** `protocol.verdict` was not run: it scores a change in model error, and this build changes no model number, so the registration set the pass rule as V = 0 after, V > 0 before on the new moment, build-final rows still "Final", the clock mutation failing, and the suites green. All five hold. There is no switch in this change.
 - **Primary `build_final_only`** (registered before any code, commit 4e0ed5cd). The measure is V, the number of rendered "Final" labels on a score the build did not see final. Against origin/main's page, V on the timing boards fell from 80 to 0: 84 to 0 if you count the test's failure lines, which add 4 rows over by the clock with no "As of" chip. At the new moment (built mid-game, read after the game) V fell from 2 to 0. On the saved owner board it fell from 15 to 0. Every row the build saw final still shows "Final". The break "finalP reads the clock again" fails the page test.
 - **Miss size** on rows labelled Final: 5.5 before (|1.9 − 7.4|, the live case); after the fix no row is mislabelled.
 - **Model MAE and pick-right on close pairs:** unchanged by construction. No model or data file is in the diff.
@@ -67,3 +68,9 @@ On any of these the page now says "As of", not "Final", until the next build.
 - **The Start/Sit "As of" branch is not reached by any test.** Rows that are over by the clock usually move to next week's game.
 - **One timing board only:** the Wrap "so far" check runs on the mid-game board alone.
 - **The Wrap's live hero is unchanged.** On a board read after a window that was live at build, it still says "still live" with no "as of" line. A small follow-up.
+
+## Project manager's review (25 Dec 2026)
+- **Re-run on the branch head:** the offline gate without numpy ran 4,057 tests, 0 failed, 89 skipped. The gate suites (`tests.test_team_news`, `tests.test_ci_gate`) ran 55, 0 failed. `docs_check.py --base origin/main` prints 0 missing. In the browser, `tests.test_week_timing_page` ran 5, 0 failed (its break cases, the two clock mutations among them, all caught), and `tests.test_page` ran 115, 0 failed, 2 skipped.
+- **Every "Final" on the page was read against the rule.** The row chip, the Wrap "so far" tags and done count, and the Start/Sit meta go through `scoreState`. The matchup hero and the Wrap hero call a result only from the build's own state (`matchup_state`, `matchup.result`, the Wrap's kept block), so they needed no change. A Start/Sit row whose game ended after the build moves to next week and shows "Week 16: 1.9 pts at the last update", which is true as worded.
+- **Minutes are over the brief's aim in three months, not two:** +202 Oct, +190 Nov and +163 Dec against about +150. Since 7 Dec the repo is public and Actions minutes are free, so nothing is refused; the 2,000 figure is the old private-repo allowance.
+- **Not settled:** T1 saw two "two week labels" failures on drop candidates when it ran the saved owner board through the timing checks. The page diff touches no Waivers code (three call sites and the helper), so the change can't have caused them, but nobody ran the old page to confirm they were there before.
