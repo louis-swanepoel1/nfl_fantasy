@@ -25,7 +25,7 @@ By season (gain as % of the error, z, rows):
 | 2025 | +0.00% | +0.08 | 910 | -0.56 (272) |
 | 2026 | -0.02% | -0.88 | 612 | +0.97 (149) |
 
-- **What this covers.** The Base model's TE number only. The Blend's served TE number is not scored: it needs rebuilt stores (a FIELDS_VERSION bump). The share-denominator change that failed on the served number earlier is a different test.
+- **What this covers.** The Base model's TE number only. The Blend's served TE number is not scored: it needs rebuilt stores (a FIELDS_VERSION bump).
 - **Fields moved.** Only TE rows move: 15 fields, 4 of them Base inputs (`om_tsh`, `om_xpts_q`, `om_xpts_imp_q`, `om_xtgt_q`). No other position's field changes.
 - **Against the record** (`reports/redo_r4_base_priors.md`: 5,114 rows, pooled +0.00% to +0.01%, z +0.4, 2026 z -1.10, teammate-out z +1.0): today 5,106 rows, +0.006%, z +0.56, 2026 z -0.88, teammate-out z +1.31. Not an exact tie-back: the rows are today's store (FIELDS_VERSION 19, 2026 Week 15 graded) and A holds today's derived values at RB and WR, which do not reach TE rows.
 - **Deviations.** None from the registered spec. Today's DERIVED_R4 state was held in the walk, so the fallback to the original R4 control was not needed. No saved Stage 11 walks were found (`/tmp/r4` is gone); both sides were re-walked (about a minute).
