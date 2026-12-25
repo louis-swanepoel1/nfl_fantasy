@@ -213,6 +213,52 @@ class TestGuardEval(unittest.TestCase):
         self.assertEqual(e["state"], "on")                          # 5 graded weeks: never a fire
 
 
+class TestReviewClusters(unittest.TestCase):
+    """Review, 25 Dec 2026: the z is clustered by team-game (two rows a game here), and a team-game the arms
+    disagree on is refused."""
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._t.name)
+
+    def tearDown(self):
+        self._t.cleanup()
+
+    def case(self, on_game=None):
+        rows, off, on = [], {}, {}
+        for w in range(2, 9):
+            for g, d in (("A", 1.0), ("B", 3.0)):
+                for t in ("x", "y"):
+                    pid = f"p{g}{t}"
+                    rows.append((2027, w, pid, g + t, f"g{g}{w}", 10.0))
+                    off[(2027, w, pid)] = 10.0
+                    on[(2027, w, pid)] = 10.0 + d * (1 if t == "x" else -1)
+        write_matrix(self.tmp / "offm", rows)
+        write_matrix(self.tmp / "onm", [r[:4] + (on_game,) + r[5:] if on_game and r[1:3] == (5, "pAx") else r
+                                        for r in rows])
+        write_wf(self.tmp / "on.json.gz", on)
+        write_wf(self.tmp / "off.json.gz", off, off_tag=TW.GUARD_ID)
+        return TW.guard_eval(2027, 8, TW.GUARD_ID, self.tmp / "on.json.gz", self.tmp / "off.json.gz",
+                             self.tmp / "onm", self.tmp / "offm", self.tmp / "out")
+
+    def test_z_is_clustered_by_team_game(self):
+        e = self.case()
+        # Per week two games of two rows: game sums of |off miss| - |on miss| are -2 and -6, mean a row -2.
+        # n weeks: G = 2n clusters, each deviating by 2 from 2 x mean: se = sqrt(G / (G - 1) * 4G) / 4n, so
+        # z = -2 sqrt(2n - 1): the 6th graded week (week 7) gives -2 sqrt(11), not the row-level z (-2 sqrt(23)).
+        by = {p["week"]: p for p in e["path"]}
+        self.assertEqual((by[7]["rows"], by[7]["points"]), (24, -48.0))
+        self.assertAlmostEqual(by[7]["z"], -2 * math.sqrt(11), places=10)
+        self.assertAlmostEqual(by[8]["z"], -2 * math.sqrt(13), places=10)
+        self.assertIsNone(by[2]["z"])                              # two clusters: no z, so no fire either
+        self.assertEqual((e["state"], e["off_after_week"]), ("off", 7))
+
+    def test_a_different_team_game_is_refused_and_writes_nothing(self):
+        with self.assertRaises(SystemExit) as cm:
+            self.case(on_game="gZ5")
+        self.assertIn("team-games differ", str(cm.exception))
+        self.assertFalse((self.tmp / "out").exists())
+
+
 class TestRefusals(unittest.TestCase):
     def setUp(self):
         self._t = tempfile.TemporaryDirectory()
@@ -622,7 +668,86 @@ class GuardArm(unittest.TestCase):
         self.assertNotIn("guard", json.loads(rep.read_text()))
 
 
+class TestReviewArm(unittest.TestCase):
+    """Review, 25 Dec 2026: the rows child applies the change in memory; the CLI and save-store edge cases."""
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.d = Path(self._t.name)
+
+    def tearDown(self):
+        self._t.cleanup()
+
+    def test_rows_child_removes_the_position_in_memory_and_regenerates_every_week(self):
+        import types
+        seen = []
+        model = types.ModuleType("model")
+        model.SHARE_SPLIT_POS = ("RB", "WR", "TE")
+        matrix = types.ModuleType("matrix")
+        matrix.Universe = lambda f, s, league: ("U", s)
+
+        def cached_rows(U, s, x):
+            seen.append((x, tuple(model.SHARE_SPLIT_POS), (self.d / f"matrix_rows_{s}_{x:02d}.json").exists()))
+            return [0] * x
+        matrix.cached_rows = cached_rows
+        sources = types.ModuleType("sources")
+
+        class Fetcher:
+            cache_dir = str(self.d)
+
+            def sleeper(self, path):
+                return {}
+        sources.Fetcher = Fetcher
+        (self.d / "config.json").write_text('{"league_id": "1"}')
+        (self.d / "matrix_rows_2027_03.json").write_text("the on arm's rows")
+        ch = TW.guard_change(TW.GUARD_ID, self.d / "none.json")
+        with mock.patch.dict(sys.modules, {"model": model, "matrix": matrix, "sources": sources}), \
+                mock.patch.object(TW, "pin_last_week"), mock.patch.object(TW, "ROOT", self.d):
+            out = TW.guard_sub("rows", 2027, 4, ch, self.d / "guard" / TW.GUARD_ID)
+        self.assertEqual(seen, [(2, ("WR", "TE"), False), (3, ("WR", "TE"), False), (4, ("WR", "TE"), False)])
+        self.assertEqual(out, {"share_split_pos": ["WR", "TE"], "rows": {2: 2, 3: 3, 4: 4}})
+
+    def test_guard_cli_does_nothing_when_the_run_was_not_ok_even_with_the_files(self):
+        _guard_fixture(self.d)
+        rep = self.d / "r.json"
+        rep.write_text('{"ok": false}')
+        with mock.patch.object(TW, "GUARD", self.d / "guard"), mock.patch.object(TW, "guard_run") as gr:
+            self.assertTrue(TW.guard_ready(self.d / "guard"))
+            self.assertEqual(TW.main(["guard", "--season", "2026", "--week", "13", "--report", str(rep)]), 0)
+            gr.assert_not_called()
+            rep.write_text('{"ok": true}')
+            self.assertEqual(TW.main(["guard", "--season", "2026", "--week", "13", "--report", str(rep)]), 0)
+            gr.assert_called_once()
+
+    def test_an_unreadable_report_saves_no_guard_files_and_does_not_raise(self):
+        _guard_fixture(self.d)
+        rep = self.d / "r.json"
+        for body in ('{"ok": true, "guard": {"ok": tr', "[1]", ""):
+            rep.write_text(body)
+            self.assertEqual(TW.save_guard(self.d / "branch", self.d, rep), [])
+        self.assertFalse((self.d / "branch").exists())
+        rep.write_text('{"ok": true, "guard": {"ok": true}}')
+        self.assertTrue(TW.save_guard(self.d / "branch", self.d, rep))
+
+    def test_guard_run_writes_the_report_atomically(self):
+        _guard_fixture(self.d)
+        rep = self.d / "r.json"
+        rep.write_text('{"ok": true}')
+        with mock.patch.object(TW, "guard_arm", return_value={"ok": False, "steps": [{"step": "guard_rows", "rc": 1}]}), \
+                mock.patch.object(TW, "_atomic_write", wraps=TW._atomic_write) as aw:
+            out = TW.guard_run(2026, 13, rep, guard_root=self.d / "guard")
+        self.assertEqual((out["ok"], out["why"]), (False, "guard_rows exit 1"))
+        self.assertIn(rep, [c.args[0] for c in aw.call_args_list])
+        self.assertEqual(json.loads(rep.read_text())["guard"]["ok"], False)
+
+
 class GuardWorkflow(unittest.TestCase):
+    def test_guard_step_has_its_own_time_limit_inside_the_jobs(self):
+        _, g = self.ttw.step_named(self.wf, "train", "Season guard")
+        job = int(self.wf["jobs"]["train"]["timeout-minutes"])
+        own = int(g["timeout-minutes"])            # missing: KeyError (a hung guard would run the job out)
+        self.assertLessEqual(own + 40, job)        # the on arm's cold run (30-40 min) still fits before it
+        self.assertGreaterEqual(own, 30)           # the guard's own estimate: 18-24 warm
+
     def setUp(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location("ttw", ROOT / "tests" / "test_train_workflow.py")

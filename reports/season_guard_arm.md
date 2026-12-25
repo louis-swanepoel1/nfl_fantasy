@@ -3,8 +3,9 @@
 Owner, 25 Dec 2026: build the watch-and-tell season guard in full now. Design: `reports/season_guard.md` sections
 3.1-3.6 and 3.9 (option A, the second arm in the Tuesday job). Registry:
 `reports/registry/season_guard_arm_20261225.jsonl` (idea `season_guard_arm`, primary `eval_parity_FG`, committed
-in 18256fd2 before any score). **Watch and tell: nothing in this job changes what a build serves**, and nothing
-here is wired into the weekly job's STEPS or a workflow yet (job 2's second worker does that).
+in 18256fd2 before any score). **Watch and tell: nothing in this job changes what a build serves.** The Tuesday
+workflow runs the guard as its own step after Train (section "The arm"); it is a no-op until the one-off files are on
+`blend-train`. Independent review: section "Review" at the end.
 
 ## Contract
 
@@ -297,7 +298,7 @@ written; nothing the build serves changes.
   legacy parts are rebuilt from the rows), `guard/<id>/bakeoff/champ.json.gz`, `guard/<id>/models/blend_RB/*`,
   `guard/season_guard_state.json`. `restore-store` restores them when present (absent: skipped silently);
   `save-store` saves them only after an ok guard.
-- **Tests** (`tests/test_guard_arm.py`, 29 tests with worker 1's, numpy hidden; `tests/test_train_workflow.py` 55
+- **Tests** (`tests/test_guard_arm.py`, 29 tests with worker 1's, 36 after the review, numpy hidden; `tests/test_train_workflow.py` 55
   unchanged): the change as data; `run` without guard files unchanged (same steps, report without `guard`, exit 0);
   no guard after a failed run; a failed or raising guard keeps exit 0 and names the failure; save/restore with guard
   files leaves the `STORES` files identical, saves exactly the seven guard files, and a missing `STORES` file is still
@@ -405,6 +406,11 @@ Then `python3 scripts/dev/train_weekly.py restore-store <bt>` on a local checkou
 
 ## Integration steps (chief of staff)
 
+0. **Gate (review finding B1, not fixable on this branch):** `tests.test_guard_arm` is in no CI list today.
+   `.github/workflows/board.yml` (owned by the other branch) must add `tests.test_guard_arm` to its offline list
+   beside `tests.test_train_workflow`; it runs with numpy hidden in under 2 seconds. Until then the guard's rules are
+   tested only by hand.
+
 1. **Evaluator:** replace `guard_evaluate`'s fallback with `season_guard.evaluate` (branch `claude/season-guard-build`):
    delete `_guard_evaluate_fallback`, and make a result of the wrong shape an error (today it silently falls back).
 2. **`data/season_guard.json`:** job 1's entry for `rb_share_split` (`pos`, `switch`, `rule`, `remembers`); then delete
@@ -420,6 +426,12 @@ Then `python3 scripts/dev/train_weekly.py restore-store <bt>` on a local checkou
 
 ## Limits
 
+- **Watch and tell only.** Nothing here changes what a build serves: the state file reports, and no build reads it
+  to pick an arm in this job.
+- **The first six graded weeks of a season are unprotected:** no fire is possible before the 6th graded week
+  (`GUARD_MIN_WEEKS`), and no z at all under `stats.MIN_CLUSTERS` team-games.
+- **False alarms:** a harmless change still trips in about 1 season in 13 (`season_guard.md` 3.6). The seed placebo
+  here came within 0.01 of the cut in 2024 (z -1.99) on a tree-seed difference alone.
 - **Built, not run end to end.** The one-week run covered `tree`, `extend`, `current`, `tag`, `verify` on F's files;
   `packs`, `fstore_seed`, `rows`, `store`, `champ` and `matrix` ran only in tests (fixtures) and need the one-off files
   to run for real. Their first real run is the first Tuesday after the push; a failure there is recorded and harmless
@@ -433,3 +445,107 @@ Then `python3 scripts/dev/train_weekly.py restore-store <bt>` on a local checkou
   first weeks' paired difference carries a construction difference as well as the change.
 - **One guarded change.** Each further change costs the same minutes again; a switch kind other than
   `share_split_pos` needs its own reader in `guard_sub` (refused today).
+
+## Review (independent, 25 Dec 2026)
+
+**Verdict: ready for the chief of staff to integrate,** with integration step 0 (the CI list) done on the branch that
+owns `board.yml`. Nothing here adopts; no switch, export or served number changed; nothing was pushed.
+
+### Re-run and reproduced
+
+- **Registry:** one primary (`eval_parity_FG`), registered 11:30:14 UTC (13:30 SAST) in 18256fd2, its result recorded
+  11:38:58 UTC in 3881861c; all four diagnostics have a result; no adoption claim rests on a diagnostic.
+- **Primary re-run** (`arm_parity.py score`, a fresh scratch folder, arms read only under `splitrebuild/res`): PASS
+  again, every number of the tables above to the printed digit. Largest z gap 4.4e-16 (bar 1e-6), the same row
+  counts, no fire in any season in either reading.
+
+  | | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2021-26 |
+  |---|---|---|---|---|---|---|---|
+  | MAE off / on | 4.7621 / 4.7631 | 4.3245 / 4.3263 | 4.1142 / 4.1148 | 4.3472 / 4.3478 | 4.6625 / 4.6627 | 4.4823 / 4.4798 | 4.4472 / 4.4476 |
+  | z (negative = on misses by more) | -0.60 | -1.16 | -0.36 | -0.43 | -0.14 | +1.95 | -0.65 |
+  | Pick-right on close pairs, off / on % | 53.24 / 52.86 | 53.01 / 52.70 | 50.54 / 50.83 | 52.67 / 53.43 | 52.58 / 52.46 | 51.40 / 51.47 | 52.28 / 52.33 |
+
+  The report-table diagnostic (number gap 0, no fire decision differs) and the controls (off against itself exactly
+  0, placebo never fires, lowest z -1.99 in 2024, four broken pairings refused) reproduce too.
+- **Hand check** (my own case, numpy hidden): seven weeks, two games a week, two RBs a game, the on arm missing by 1
+  point in one game and 3 in the other. By hand the points are -8 a week and z = -2 sqrt(2n - 1) after n weeks;
+  `guard_eval` gives -48 points and z -6.0000 at the 6th graded week and fires there, not at the 5th. No z with two or
+  three clusters. Arms swapped: z +7.21, stays on. An untagged off file is refused and the output folder is not
+  created.
+- **Tests:** `tests.test_guard_arm` and `tests.test_train_workflow`, numpy hidden: 91 run, 2 skipped, OK (84 before
+  the review's 7).
+- **Full offline gate, once** (`scripts/dev/gate.py --no-numpy`, before the fixes): 164 modules, 4,050 tests, OK, 89
+  skipped, 452 s. After the fixes the two touched suites again through the gate tool: 91, OK.
+- **Don't-touch list:** the branch changes seven files (the workflow, the registry file, this report,
+  `guard_rows.py`, `arm_parity.py`, `train_weekly.py`, `test_guard_arm.py`); none of `model.py`, `own_model.py`,
+  `blend_*.py`, `splitr4/*`, `season_guard.py`, `grade_ledger.py`, `wrap.py`, `index.html`, `board.yml`, `CLAUDE.md`,
+  `BACKLOG.md`. No scratch, cache or large data committed.
+
+### Mutation pass (hand mutations, numpy hidden, on a copy of the tree)
+
+18 run. Caught at once: the paired sign flipped, min weeks 5, the fire one week late, the fire not kept, another
+season's state kept, an on file with the off tag accepted, the read fence off, the workflow's file condition dropped,
+`continue-on-error` dropped, `through_week` ignored, this week's rows in the median shift (a point-in-time leak),
+guard files saved without an ok. **Survived, now caught by a new test each:** the z computed without team-game
+clusters; a different team-game in the two arms not refused; the rows child not removing RB from
+`model.SHARE_SPLIT_POS` (the off arm would equal the on arm and the guard could never fire); the `guard` command
+running after a run that was not ok. One equivalent mutant (the delta check in `guard_packs`: `guard_rows.apply`
+refuses the same case).
+
+### Findings
+
+Blocking, fixed here (each with a test):
+
+- **B2. The guard step had no time limit** (`.github/workflows/train_blend.yml:192`). `continue-on-error` covers a
+  failure, not the job's 90-minute limit: a slow or hung guard would cancel the job before the commit and the
+  exports would be lost for the week. Now `timeout-minutes: 40` on the step (cold on arm 30-40 + 40 fits in 90).
+  Test: `test_guard_step_has_its_own_time_limit_inside_the_jobs`.
+- **B3. A half-written run report could stop the exports' commit** (`scripts/dev/train_weekly.py`, `guard_run` and
+  `save_guard`, about lines 1481 and 1548). `guard_run` rewrote the report in place and `save_guard` parsed it
+  without a guard, so a guard stopped mid-write would make `save-store` raise. The report is now written
+  atomically and an unreadable report saves no guard files without raising. Tests:
+  `test_guard_run_writes_the_report_atomically`, `test_an_unreadable_report_saves_no_guard_files_and_does_not_raise`.
+- **Tests added for the four survivors above** (`TestReviewClusters`, `TestReviewArm` in `tests/test_guard_arm.py`).
+
+Blocking for integration, not fixable on this branch:
+
+- **B1. `tests.test_guard_arm` runs in no CI job** (integration step 0).
+
+Not blocking:
+
+- N1. `guard_evaluate` (`train_weekly.py:1011`) falls back silently when `season_guard.evaluate` returns another
+  shape (integration step 1 makes it an error).
+- N2. `guard_eval` writes the pairs file, then the state file (`train_weekly.py:1075-1076`): each is atomic, the two
+  together are not. The state carries `pairs_sha256`, so a reader can tell; a failed run saves neither to the branch.
+- N3. The state's `arms.*.file` are the runner's absolute paths (`train_weekly.py:1068`), and `written` changes every
+  run, so the state file differs on every commit. Harmless; branch-relative paths would be cleaner.
+- N4. The write fence refuses a write under a linked cache subfolder (`inside`, `train_weekly.py:1179`):
+  `.cache/fs_role`, `.cache/fs_scheme`, `.cache/pbp_raw` are linked whole, not skipped (`GUARD_TREE_SKIP`, line
+  1100). Their caches are keyed by the source files, which the on arm's store step has just refreshed, so the off
+  arm should only read them; if it ever writes there the store sub-step fails (recorded, harmless, but the guard
+  does not run that week). The first real Tuesday run settles it.
+- N5. Six sub-steps (`packs`, `fstore_seed`, `rows`, `store`, `champ`, `matrix`) have run only on fixtures (Limits).
+  Review added the unit test of the rows child's in-memory switch; a real run still needs the one-off files.
+- N6. `GUARD_DEFAULT` (`train_weekly.py:1094`) stands in for `data/season_guard.json` (integration step 2).
+- N7. Minutes: only `tree`, `extend`, `current`, `tag`, `verify` were measured (398 s local); the other 466 s and the
+  runner ratio are estimates, and no runner has timed any of it. With the ratio used (1.25-1.65) the plan total is
+  1,727-1,752 of 2,000; at the warm runner figure of `foundation_training_job.md` taken whole (up to 2.0, setup
+  included) it would be up to 29 minutes a run, about 124 a month, about 1,775. Either way inside 2,000, and about
+  twice the design's 45 a month.
+- N8. The registered pooled z here (-0.65, all rows) and section 2.1's (-0.46, season-equal) are two poolings of the
+  same rows; both are stated above.
+
+### No-op and isolation, as read
+
+- Without guard files: `run` logs one line and returns the same exit code and report; `restore-store` and
+  `save-store` return the same `STORES` files (the guard lists are separate and skip silently); the workflow step
+  prints "nothing to do". Train passes `--guard off`, so the guard runs once, in its own step.
+- The commit step is unchanged: only after success, only from `main`, only to `blend-train`. `git add -A` there now
+  also adds `guard/`, which is intended: `save-store` copies guard files only when the run report says the guard was
+  ok, so a failed, skipped or timed-out guard leaves last week's guard files on the branch.
+- Every arm write is checked to be under `.cache/guard/<id>/`; the child's fences refuse other writes and any read of
+  the on arm's rows, walk-forward files, matrices, champion numbers, packs and exports; the change is applied in
+  memory in the rows child only. Each off number for week W comes from an export fitted through week W - 1 (`extend`
+  and `pin_last_week`, as the on arm), and the median shift reads earlier weeks only (a mutation that leaks the
+  current week fails two tests).
+

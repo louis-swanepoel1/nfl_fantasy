@@ -187,6 +187,9 @@ jobs:
       - name: Season guard (off arm and evaluation)
         if: success() && steps.pre.outputs.todo == 'true'
         continue-on-error: true
+        # Its own limit, well inside the job's 90 minutes: a slow or hung guard is stopped here (and, with
+        # continue-on-error, skipped), so it can never run the job out before the exports commit.
+        timeout-minutes: 40
         env:
           SEASON: ${{ steps.pre.outputs.season }}
           WEEK: ${{ steps.pre.outputs.week }}

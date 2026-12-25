@@ -1509,7 +1509,7 @@ def guard_run(season: int, week: int, report: Path | None = None, change: str = 
         d = json.loads(rp.read_text()) if rp.exists() else {}
         d["guard"] = out
         rp.parent.mkdir(parents=True, exist_ok=True)
-        rp.write_text(json.dumps(d, indent=1) + "\n")
+        _atomic_write(rp, (json.dumps(d, indent=1) + "\n").encode())   # a stopped guard never leaves half a report
     return out
 
 
@@ -1548,8 +1548,11 @@ def restore_guard(branch_dir: Path, cache: Path = CACHE, stores=None) -> list[st
 def save_guard(branch_dir: Path, cache: Path = CACHE, summary: Path | None = None, stores=None) -> list[str]:
     """.cache/guard -> the data branch, only when the run report says the guard ran ok this run ("guard": {"ok":
     true}); otherwise nothing (last week's guard files stay). Absent files are skipped silently."""
-    d = json.loads(Path(summary).read_text()) if summary and Path(summary).exists() else {}
-    if not (d.get("guard") or {}).get("ok"):
+    try:
+        d = json.loads(Path(summary).read_text()) if summary and Path(summary).exists() else {}
+    except ValueError:                      # an unreadable report never stops the exports' save: no guard files
+        d = {}
+    if not isinstance(d, dict) or not (d.get("guard") or {}).get("ok"):
         return []
     put = []
     for local, remote, patterns in stores or GUARD_STORES:
