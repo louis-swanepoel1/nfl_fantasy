@@ -164,6 +164,24 @@ team-game. Rows: WR player-weeks 2021-26, healthy in the next game.
 - games 3-5 (2726 rows): own optimum a 0.25 [0.1, 0.4]; b 20 [6, 20]; c 1 [0.6, 1]
 - games 6-9 (2634 rows): own optimum a 0.3 [0.1, 0.45]; b 4 [3, 12]; c 0.4 [0.1, 0.6]
 - games 10+ (1769 rows): own optimum a 0.5 [0.1, 0.55]; b 3 [3, 20]; c 0.6 [0.1, 0.6]
+
+**Review note (project manager, 25 Dec 2026; unregistered re-reads, choosing nothing).** The share search was re-run
+from the saved roles and reproduces every gate number (nested picks, +0.024%, z +0.38, F*). One table cell misleads:
+the **games 10+** column weights seasons equally and 2026 (stored rows end at Week 12) has 3 rows there, so one sixth
+of that cell is 3 player-weeks. On 2021-25 alone F* at games 10+ is -0.28% (z -1.9), worse in all five seasons, not
++0.42%; and the "own optimum a 0.5" for games 10+ is the same artefact: on 2021-25 the last-4 optimum late in the
+season is 0.25 to 0.30 (0.30 +0.01%, 0.40 -0.16%, 0.50 -0.62% z -1.7). The same 3-row caution applies to the TE
+games 10+ cell. Two more readings of more last-4 weight, both against the owner's belief:
+
+| Last-4 weight | From game 6, all six seasons (4,403 rows) | A week's top 36 WR (2,608 rows) |
+|---|---|---|
+| 0.30 | +0.01% (z +0.1) | -0.08% (z -1.6) |
+| 0.40 | -0.09% (z -0.7) | -0.34% (z -2.4) |
+| 0.50 | -0.37% (z -1.7) | -0.76% (z -3.3) |
+| 0.60 | -0.85% (z -2.8) | -1.33% (z -4.2) |
+
+From game 6 the seasons split at 0.40: 2021 +0.25%, 2022 -0.47%, 2023 -0.56% (z -2.0), 2024 +0.57% (z +1.9),
+2025 -0.22%, 2026 -0.12%. F* from game 6: -0.15% (z -2.0), five seasons of six behind.
 - segment rows: {'top': 2608, 'return': 1158, 'qb': 380, 'mate': 2145, 'team': 395, 'jump': 760, 'any': 3615}
 
 Role-change kinds: `qb` and `team` are the trigger's own tests on the row (no `q_swap` on a Base row); `return` (2+ week slots missed inside his last 4 games), `mate` (`om_mate_out` > 0) and `jump` (window share 1.25x his season share) are share-level proxies; `caller` is not computable at this level. Band optimums: (c) at games 3-5 sits at weight 1.0, which is the family's bound (see the follow-up above); the bands are diagnostics and choose nothing.
