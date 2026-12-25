@@ -354,6 +354,18 @@ class Words(unittest.TestCase):
         line = SG.wrap_line(forced("RB share rule", -2.3, 8, -1.4, 12), 2027)
         self.assertEqual(line, "RB share rule: flagged after Week 8 (z -2.3), now z -1.4 after Week 12. Switch it off?")
 
+    def test_applied_reads_the_live_constant(self):
+        import model
+        e = entry()
+        e["switch"] = {"kind": "share_split_pos", "remove": ["RB"]}
+        with mock.patch.object(model, "SHARE_SPLIT_POS", ("WR", "TE", "RB")):
+            self.assertFalse(SG.applied(e))
+        with mock.patch.object(model, "SHARE_SPLIT_POS", ("WR", "TE")):
+            self.assertTrue(SG.applied(e))
+            for sw in ({"kind": "unknown", "remove": ["RB"]}, {"kind": "share_split_pos", "remove": []}, None):
+                self.assertFalse(SG.applied(dict(e, switch=sw)), sw)    # unknown or empty: never "switched off"
+        self.assertFalse(SG.applied(None))
+
     def test_no_page_line_without_a_fire(self):
         self.assertIsNone(SG.page_line(entry(pairs=rows(range(1, 19), level=True)), 2027))
         self.assertIsNone(SG.page_line(entry(), 2027))

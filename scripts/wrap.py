@@ -715,12 +715,11 @@ def for_roster(wrap: dict | None, roster_id: int, owner_id: int) -> dict | None:
 # ---------------------------------------------------------------------------
 def guard_notes(doc: dict | None, season: int, week: int | None) -> list[dict]:
     """Pure: the season guard's lines for the Wrap's Scorecard fold, [{message, revisit, guard}], as the guard
-    stood after `week`. A line only where a change has a weekly path this season or its entry could not be read;
-    nothing for a change with no path yet (it would only raise the fold's warning count), and nothing at all when
-    the state file itself is missing or broken (with_guard prints a build-log note). On a fire the message asks
-    'Switch it off?' until the owner has answered. guard = the change's id, so for_roster can keep them on the
-    owner's wrap only."""
-    import protocol as P
+    stood after `week`. A line only on a flag, a recorded answer (off or keep) or an entry that could not be read:
+    a calm watch adds nothing (the page counts every note as a warning; the private scorecard keeps the watch line),
+    and nothing at all when the state file itself is missing or broken (with_guard prints a build-log note). On a
+    fire the message asks 'Switch it off?' until the owner has answered. guard = the change's id, so for_roster can
+    keep them on the owner's wrap only."""
     import season_guard as SG
     doc = doc if isinstance(doc, dict) else {"changes": [], "state": SG.NOT_EVALUATED}
     if doc.get("state") == SG.NOT_EVALUATED:
@@ -734,21 +733,20 @@ def guard_notes(doc: dict | None, season: int, week: int | None) -> list[dict]:
                         "guard": gid})
             continue
         e = SG.as_of(e, season, week)
-        msg = SG.wrap_line(e, season)
-        if not msg:
-            continue
         word = SG.answer_of(e, season)
-        if word == "off":
+        msg = SG.wrap_line(e, season)
+        if not msg or (word is None and not SG.fired(e, season)):    # a calm watch is not a warning
+            continue
+        if word == "off" and SG.applied(e):
+            revisit = SG._fit("The switch PR has landed; it no longer changes a number.")
+        elif word == "off":
             revisit = SG._fit("Your word is in; a normal switch PR turns it off. No number changes until then.")
         elif word == "keep":
             revisit = SG._fit("Kept on your word; still watched each week.")
-        elif SG.fired(e, season):
+        else:
             # KISS (chief of staff, 25 Dec 2026): no reminder of a past season measured on another build;
             # the line says only what the owner's word does.
             revisit = SG._fit("Nothing switches by itself: your word, then a normal switch PR, turns it off.")
-        else:
-            n = e.get("rule", {}).get("min_weeks", SG.GUARD_MIN_WEEKS)
-            revisit = SG._fit(f"Flag at z below {P.SEASON_BLOCK_Z:g} after {n} graded weeks.")
         out.append({"message": msg, "revisit": revisit, "guard": gid})
     return out
 

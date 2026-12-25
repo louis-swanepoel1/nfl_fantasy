@@ -28,7 +28,8 @@ A flag stays for the season (update, take): a season already flagged keeps its f
 later rows say, with the row it fired on as flag_row; a new season starts on watch. The owner's answer lives in
 data/season_guard.json's "answers" (the answer command); load_merged copies it into the season's "owner", so a
 weekly state that does not know it never drops it. An answer changes no switch: "off" is applied by the chief of
-staff as a normal switch PR.
+staff as a normal switch PR; applied() reads the live code (APPLIED, per switch kind), so the lines say "switch PR
+pending" only until that PR lands, then "switched off" (Wrap) and nothing on the page.
 
     python3 scripts/season_guard.py show [path]                       # each change's Wrap line, latest season
     python3 scripts/season_guard.py take <fetched state file>         # CI: copy a valid weekly state to .cache
@@ -416,12 +417,33 @@ def answer_of(entry, season) -> str | None:
     return w if w in ANSWERS else None
 
 
+def _share_split_applied(switch: dict) -> bool:
+    """share_split_pos: applied once none of switch['remove'] is in model.SHARE_SPLIT_POS (the live constant)."""
+    import model
+    rm = switch.get("remove") or []
+    return bool(rm) and not any(p in model.SHARE_SPLIT_POS for p in rm)
+
+
+# What "applied" means per switch kind, read from the live code (an unknown kind is never applied: still pending).
+APPLIED = {"share_split_pos": _share_split_applied}
+
+
+def applied(entry) -> bool:
+    """True once the entry's switch-off is in the code (the owner's 'off' has landed as a switch PR)."""
+    sw = entry.get("switch") if isinstance(entry, dict) else None
+    fn = APPLIED.get(sw.get("kind")) if isinstance(sw, dict) else None
+    try:
+        return bool(fn and fn(sw))
+    except Exception:  # noqa: BLE001  (unreadable: say pending, never "switched off")
+        return False
+
+
 def page_line(entry, season) -> str | None:
-    """The owner's page warning once this season has fired and he has not answered; after 'off', one line until
-    the switch PR lands; after 'keep', None."""
+    """The owner's page warning once this season has fired and he has not answered; after 'off', 'switch PR
+    pending' while the switch-off is not in the code (applied), then None; after 'keep', None."""
     word = answer_of(entry, season)
     if word == "off":
-        return _fit(f"{_label(entry)}: off on the owner's word, switch PR pending.")
+        return None if applied(entry) else _fit(f"{_label(entry)}: off on the owner's word, switch PR pending.")
     r = _fire_row(entry, season)
     if r is None or word == "keep":
         return None
@@ -440,6 +462,9 @@ def wrap_line(entry, season) -> str | None:
         return None
     z, w = last.get("z"), last["week"]
     word = answer_of(entry, season)
+    if word == "off" and applied(entry):
+        return _fit(f"{lab}: switched off on the owner's word (z {_fz(z)} after Week {w}).",
+                    f"{lab}: switched off on the owner's word.")
     if word == "off":
         return _fit(f"{lab}: off on the owner's word, switch PR pending (z {_fz(z)} after Week {w}).",
                     f"{lab}: off on the owner's word, switch PR pending.")

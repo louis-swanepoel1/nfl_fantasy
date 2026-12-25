@@ -36,7 +36,7 @@ workflow runs the guard as its own step after Train (section "The arm"); it is a
 2. Six sub-steps (packs, fstore_seed, rows, store, champ, matrix) have run only on fixtures; their first real run
    is the first Tuesday after the one-off files are pushed.
 3. Minutes are about twice the design's 45 a month, and mostly estimated.
-4. Time limits: the guard step may run 40 minutes inside the job's 90. A cold Train (30-40 on a runner, plus
+4. Time limits: the guard step may run 40 minutes inside the job's 90 (30 since the integrate fix round). A cold Train (30-40 on a runner, plus
    setup) followed by a guard that hangs to its limit leaves about 10 minutes for the commit; the first real runs
    should be read for this, and the guard limit lowered if Train runs long.
 5. The evaluator is the built-in fallback until `scripts/season_guard.py` is integrated (steps 1-2).

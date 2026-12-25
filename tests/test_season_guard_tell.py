@@ -203,10 +203,12 @@ class WrapNotes(Files):
     def test_no_state_no_note(self):
         self.assertEqual(self.notes("none"), [])
 
-    def test_watching(self):
-        (n,) = self.notes("path")
-        self.assertEqual(n["message"], "RB share rule: season so far z -0.6 after Week 9; watching.")
-        self.assertEqual(n["revisit"], "Flag at z below -2 after 6 graded weeks.")
+    def test_watching_is_no_warning(self):
+        # a calm watch adds nothing to the page's warning list (fix round: it read as an orange warning)
+        self.assertEqual(self.notes("path"), [])
+        doc, _ = self.merged("path")
+        self.assertEqual(wrap.with_guard(a_wrap([]), SEASON, 9, doc)["scorecard"]["warnings"], [])
+        (n,) = self.notes("fire")
         self.assertEqual(n["guard"], "rb_share_split")
 
     def test_a_fire_asks(self):
@@ -216,9 +218,7 @@ class WrapNotes(Files):
         self.assertEqual(n["revisit"], "Nothing switches by itself: your word, then a normal switch PR, turns it off.")
 
     def test_the_wraps_week_bounds_what_it_shows(self):
-        (n,) = self.notes("fire", week=7)
-        self.assertNotIn("Switch it off?", n["message"])
-        self.assertIn("after Week 7", n["message"])
+        self.assertEqual(self.notes("fire", week=7), [])                 # not fired yet as of Week 7: no note
 
     def test_malformed(self):
         self.assertEqual(self.notes("malformed"), [])                     # a broken state file: no Wrap line
@@ -269,8 +269,7 @@ class WrapNotes(Files):
         with mock.patch.object(SG, "DEFAULT", self.entries):
             with mock.patch.dict("os.environ", {"SEASON_GUARD_STATE": str(self.state("path"))}):
                 w = wrap.build(None, f, "L", 11, {}, {}, SEASON, 8, any_age=True)
-                self.assertEqual([n["message"] for n in w["scorecard"]["warnings"]],
-                                 ["RB share rule: season so far z -0.6 after Week 8; watching."])   # as of Week 8
+                self.assertEqual(w["scorecard"]["warnings"], [])            # a calm watch: no note
             with mock.patch.dict("os.environ", {"SEASON_GUARD_STATE": str(self.state("fire"))}):
                 w = wrap.build(None, f, "L", 11, {}, {}, SEASON, 8, any_age=True)
                 w = wrap.build(None, f, "L", 11, {}, {}, SEASON, 8, any_age=True)
@@ -490,6 +489,21 @@ class Answer(Files):
         (n,) = wrap.guard_notes(doc, SEASON, None)
         self.assertNotIn("Switch it off?", n["message"] + n["revisit"])
         check_words(self, n["revisit"])
+        # the switch PR has landed (RB out of the live constant): no longer "pending"
+        import model
+        self.assertFalse(SG.applied(e))
+        self.assertIn("switch PR pending", SG.page_line(e, SEASON))
+        with mock.patch.object(model, "SHARE_SPLIT_POS", ("WR", "TE")):
+            self.assertTrue(SG.applied(e))
+            self.assertIsNone(SG.page_line(e, SEASON))
+            line = SG.wrap_line(e, SEASON)
+            self.assertIn("switched off on the owner's word", line)
+            self.assertNotIn("pending", line)
+            check_words(self, line)
+            (n,) = wrap.guard_notes(doc, SEASON, None)
+            self.assertNotIn("pending", n["message"] + n["revisit"])
+            self.assertNotIn("turns it off", n["revisit"])
+            check_words(self, n["revisit"])
         SG.answer("rb_share_split", SEASON, "keep", path=self.data)
         doc, _ = SG.load_merged(state, entries=self.data)
         e = doc["changes"][0]

@@ -236,8 +236,9 @@ All with numpy hidden (`PYTHONPATH=/tmp/claude-0/s/411218860976/scratchpad/nonp`
   harmless: the exports still commit and the guard files are kept.
 - **The export** under `models/blend_RB` was not put through `blend_live.load_models`. Its member files equal arm H's
   verified export; the guard's own verify step checks it on the first run.
-- **Time limit:** the guard step may run 40 minutes inside the job's 90. A cold Train (30-40 minutes) plus a guard
-  that hangs to its limit leaves about 10 minutes for the commit. Read the first real runs for this.
+- **Time limit:** the guard step may run 30 minutes inside the job's 90 (40 before the fix round). A cold Train
+  (30-40 minutes) plus a guard that hangs to its limit leaves about 20 minutes for the commit. Read the first real
+  runs for this.
 - **The first six graded weeks of a season are unprotected.** No flag is possible before the 6th graded week, and
   no z under `stats.MIN_CLUSTERS` team-games.
 - **False alarms:** a harmless change still trips in about 1 season in 13 (`season_guard.md` 3.6).
@@ -279,3 +280,25 @@ brief asks for has not been run yet; it must follow this and precede the PR.
   `test_words` re-run after the wording fix: OK. `docs_check`: 0 missing. The full gate and the browser suite were
   not re-run after the one-line wording fix (the Wrap note text is not in the saved page fixtures' checks beyond
   the 140-character cap, which the new line meets at 77 characters).
+
+## Fix round (25 Dec 2026, after the independent review's "ship")
+
+Three non-blocking findings closed (owner rule: page text 100% accurate; KISS).
+
+1. **No stale "switch PR pending".** `season_guard.applied(entry)` reads the live code through `APPLIED`, one small
+   check per switch kind (`share_split_pos`: applied once none of `switch.remove` is in `model.SHARE_SPLIT_POS`; an
+   unknown kind or an unreadable check is never applied). After an "off" answer: page line "switch PR pending" only
+   while not applied, then no page line; Wrap line "switched off on the owner's word" once applied, with the revisit
+   "The switch PR has landed; it no longer changes a number." Today RB is still in `SHARE_SPLIT_POS`, so an "off"
+   would read pending, which is true.
+2. **A calm watch is not a Wrap warning.** `wrap.guard_notes` adds a note only on a flag, a recorded answer (off or
+   keep) or an entry that could not be read; a watch with no flag adds nothing, so the page's "N warnings" and its
+   "projections look calibrated" line are untouched. The private scorecard markdown (`grade_ledger`) still lists
+   the watch line. Data side only; `index.html` unchanged.
+3. **Guard step limit 30 minutes** (was 40) in `.github/workflows/train_blend.yml`; job limit 90.
+
+Tests: `test_season_guard.Helpers.test_applied_reads_the_live_constant`; in `test_season_guard_tell`,
+`test_watching_is_no_warning`, the week-bound and cached-wrap tests now expect no note for a watch, and
+`test_the_answer_survives_the_merge_and_stops_the_question` checks pending before the switch lands and "switched
+off", no "pending", once `SHARE_SPLIT_POS` drops RB. Restoring the old guard_notes or the unconditional "pending"
+fails them.
