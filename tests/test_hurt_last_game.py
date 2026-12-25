@@ -287,6 +287,11 @@ class TestState(unittest.TestCase):
         self.assertEqual(round(ob[6], 2), 0.0)                                     # Friday's Out: 0
 
 
+def _guard_int(g):
+    """A guard read back from the JSON table has string season keys; the table writes the season as a number."""
+    return None if g is None else {**g, "season": int(g["season"])}
+
+
 class TestServedTable(unittest.TestCase):
     """Who reads the family is the fit's table, each verdict by its rule, never a list in code."""
 
@@ -422,47 +427,73 @@ class TestServedTable(unittest.TestCase):
                     self.assertEqual((r["served"], r.get("judged")),
                                      (week["other"] if group == "body" else False, "every injury"), k)
                     continue
-                want = r["brier_family"] < r["brier_today"] and not P.season_check(RF.season_zs(r))
+                g = P.season_guard(P.season_check(RF.season_zs(r)))
+                want = r["brier_family"] < r["brier_today"] and g["state"] != "blocked"
                 self.assertEqual(r["served"], want, k)
+                self.assertEqual(r.get("guard"), _guard_int(g["guard"]) if want else None, k)   # one season remembered
         self.assertEqual(set(week["pos"]), set(RF.HURT_POS))
         later = t["later"]
         for k, r in later["table"].items():
-            want = r["n"] >= t["min_rows"] and r["z"] >= -1 and not P.season_check(RF.season_zs(r))
+            g = P.season_guard(P.season_check(RF.season_zs(r)))
+            want = r["n"] >= t["min_rows"] and r["z"] >= -1 and g["state"] != "blocked"
             self.assertEqual(r["passes"], want, k)
+            self.assertEqual(r.get("guard"), _guard_int(g["guard"]) if want else None, k)
         self.assertEqual(later["passes"], sorted(k for k, r in later["table"].items() if r["passes"]))
         self.assertTrue(set(later["body"]) <= set(later["passes"]))        # nothing served that fails the rule
         h = R.ReturnModel(R.load_params()).hurt
         self.assertEqual(h.later_body, set(later["body"]))
         self.assertEqual(h.week_pos, {k for k, r in week["pos"].items() if r["served"]})
 
-    def test_qb_left_the_served_positions_under_the_season_rule(self):
-        """Season rule (24 Dec 2026, owner: "Follow the rule"): this week's chance is served to RB, WR
-        and TE; QB fails on 2025 (z -2.57, clearly worse) and K was never fitted. One season under
-        protocol.SEASON_BLOCK_Z blocks a group whatever its pooled Brier gain; -1.9 does not."""
+    def test_qb_is_served_again_with_a_guard_on_2025(self):
+        """Adopt and guard (25 Dec 2026, owner: "On, with a case-count guard"): this week's chance is
+        served to QB, RB, WR and TE; QB with 2025 (z -2.57, its one clearly worse season) remembered
+        beside 'served', written by returns_fit.py hurt-served, not by hand. K was never fitted. Two
+        seasons under protocol.SEASON_BLOCK_Z still block; -1.9 is not one."""
         import returns_fit as RF
         t = R.load_params()["hurt_served"]
         h = R.HurtServed(t)
-        self.assertEqual(h.week_pos, {"RB", "WR", "TE"})
-        self.assertFalse(h.week("QB", "ankle"))
+        self.assertEqual(h.week_pos, {"QB", "RB", "WR", "TE"})
+        self.assertEqual(h.week_pos_off, set())
+        self.assertTrue(h.week("QB", "ankle") and h.week("QB", "concussion"))
         self.assertFalse(h.week("K", "ankle"))
         self.assertTrue(h.week("RB", "ankle") and h.week("WR", "concussion") and h.week("TE", "knee"))
-        self.assertIsNone(h.flags("QB", "ankle"))                       # neither this week nor later
-        # Not served this week, so not later either (owner, 24 Dec 2026: "Out curve both weeks"):
-        # a concussion too reads the Out curve both weeks (TestOutCurveBothWeeks).
-        self.assertIsNone(h.flags("QB", "concussion"))
-        self.assertEqual(h.week_pos_off, {"QB"})
+        # Both weeks follow the family for a QB as for a receiver: this week only for an ankle, this
+        # week and later for a concussion (the later-weeks set).
+        self.assertEqual(h.flags("QB", "ankle"), {"week": True, "later": False})
+        self.assertEqual(h.flags("QB", "concussion"), {"week": True, "later": True})
         qb = t["week"]["pos"]["QB"]
-        self.assertLess(min(z for z in qb["z_seasons"].values() if z is not None), P.SEASON_BLOCK_Z)
+        self.assertTrue(qb["served"])
+        self.assertEqual(qb["guard"], {"season": 2025, "z": -2.57})
+        self.assertEqual((qb["n"], qb["z"]), (90, 1.37))
+        self.assertEqual([z for z in qb["z_seasons"].values() if z is not None and z < P.SEASON_BLOCK_Z], [-2.57])
+        for pos in ("RB", "WR", "TE"):
+            self.assertNotIn("guard", t["week"]["pos"][pos], pos)        # no season clearly worse: no guard
         block = {"n": 90, "vs_today": {"brier_gain": 0.0508, "z": 1.37},
                  "z_seasons": {"2021": 0.82, "2022": 0.5, "2023": 1.26, "2024": 1.88, "2025": -2.57, "2026": -0.24}}
         # The rule since 25 Dec 2026 (protocol.season_guard): 2025 alone is remembered, not a veto, so the
-        # verdict serves QB with a guard on 2025. The saved table above still has QB off until
-        # returns_fit.py hurt-served is re-run (the adopt-and-guard build's own step).
+        # verdict serves QB with a guard on 2025, the table above as re-run by returns_fit.py hurt-served.
         self.assertIs(RF.week_verdict(block), True)
         self.assertEqual(RF.week_verdict_detail(block)["guard"], {"season": "2025", "z": -2.57})
         self.assertIs(RF.week_verdict({**block, "z_seasons": {**block["z_seasons"], "2025": -1.9}}), True)
         self.assertIs(RF.week_verdict({**block, "z_seasons": {**block["z_seasons"], "2022": -2.1}}), False)   # two
         self.assertIsNone(RF.week_verdict({**block, "n": RF.SERVE_MIN_ROWS - 1}))     # too few rows: no verdict
+
+    def test_the_table_writes_the_remembered_season_beside_served(self):
+        """hurt_served_table on synthetic blocks: one clearly worse season serves with 'guard' beside
+        'served'; two block (no guard); none serves without one."""
+        import returns_fit as RF
+
+        def blk(zs, gain=0.05):
+            return {"n": 90, "played": 0.27, "said": 0.40, "today": {"brier": 0.27}, "family": {"brier": 0.27 - gain},
+                    "vs_today": {"brier_gain": gain, "z": 1.37},
+                    "by_season": {s: {"vs_today": {"z": z}} for s, z in zs.items()}}
+        ok = {2021: 0.8, 2022: 0.5, 2023: 1.3, 2024: 1.9, 2025: 0.4, 2026: -0.2}
+        res = {"stand_in": "left_early", "every_injury": blk(ok), "by_body": {"knee": blk(ok)},
+               "by_pos": {"QB": blk({**ok, 2025: -2.57}), "RB": blk(ok), "WR": blk({**ok, 2022: -2.1, 2025: -2.3})}}
+        pos = RF.hurt_served_table(res)["week"]["pos"]
+        self.assertEqual((pos["QB"]["served"], pos["QB"].get("guard")), (True, {"season": 2025, "z": -2.57}))
+        self.assertEqual((pos["RB"]["served"], pos["RB"].get("guard")), (True, None))
+        self.assertEqual((pos["WR"]["served"], pos["WR"].get("guard")), (False, None))
 
     def test_writing_the_table_moves_nothing_else(self):
         import returns_fit as RF
@@ -809,21 +840,20 @@ class TestEveryView(unittest.TestCase):
         self.TCA._close(self, L(card["ros"]["weekly"]), L(bid), "card vs bid")
         self.TCA._close(self, L(card["ros"]["weekly"]), L(self.tw["1"]), "card vs trades")
 
-    def test_a_receiver_and_a_kicker_read_the_family_a_qb_the_out_curve(self):
-        """A receiver and a kicker read the family (a kicker by status alone, waivers' fallback); a
-        QB, whom the table does not serve this week, reads the Out curve this week and later (owner,
-        24 Dec 2026: "Out curve both weeks"; TestOutCurveBothWeeks)."""
-        for pid, pos in (("1", self.by["1"]["pos"]), ("10", "K")):
+    def test_a_receiver_a_kicker_and_a_qb_read_the_family(self):
+        """A receiver, a kicker and a QB read the family (a kicker and a QB by status alone, waivers'
+        fallback). QB is served again (25 Dec 2026, owner: "On, with a case-count guard"), so a
+        concussed QB follows the family's curve both weeks, as a receiver does."""
+        for pid, pos in (("1", self.by["1"]["pos"]), ("10", "K"), ("11", "QB")):
             ros = self.by[pid]["ros"]
             self.assertEqual(ros["p_back"][self.TCA.WK], 1.0, pid)               # he played this week
             self.assertEqual(ros["p_back"][13], round(self.curve(pos)[0], 2), pid)
             self.assertGreater(ros["p_back"][13], 0.1, pid)
             self.assertTrue(ros["absence_rule"].get("hurt"), pid)
             self.assertIn("Hurt in Week 12 (concussion)", ros["absence_rule"]["note"], pid)
-        qb, out = self.by["11"]["ros"], R.status_curve(self.model, "Out")
-        self.assertEqual(qb["absence_rule"]["source"], "status_curve")
-        self.assertNotIn("hurt", qb["absence_rule"])
-        self.assertEqual((qb["p_back"][13], qb["p_back"][15]), (round(out[0], 2), round(out[1], 2)))
+        qb, fam = self.by["11"]["ros"], self.curve("QB")
+        self.assertEqual([qb["p_back"][w] for w in self.TCA.LATER], [round(fam[j], 2) for j in range(4)])
+        self.assertGreater(qb["p_back"][13], R.status_curve(self.model, "Out")[0])     # not the Out curve
         self.TCA._close(self, self.TCA._later(self.by["11"]["ros"]["weekly"]), self.TCA._later(self.tw["11"]), "QB")
         self.TCA._close(self, self.TCA._later(self.by["10"]["ros"]["weekly"]), self.TCA._later(self.tw["10"]), "K")
 
@@ -846,21 +876,21 @@ class TestEveryView(unittest.TestCase):
 
     def test_any_injury_after_the_game_reads_the_family_for_the_next_game(self):
         """A knee, a hamstring, an ankle (the real table): the next game by the family's game 0, the
-        games after by today's curve, never under it; card and trades agree. A QB is not served this
-        week (the season rule, 24 Dec 2026) nor later for these groups: he reads today's Out curve,
-        no hurt state, through the fallback by status."""
+        games after by today's curve, never under it; card and trades agree. A QB reads the same
+        through the fallback by status (served this week since 25 Dec 2026; these groups are not in
+        the later-weeks set, so his later weeks are today's Out curve joined at the family's game 0)."""
         served = R.HurtServed(R.load_params()["hurt_served"])
         for body in ("Knee", "Hamstring", "Ankle"):
             b, ctx, by, tw, raw = self.TCA._board({"11": ("Out", body), "1": ("Out", body)},
                                                   qb_row=self.TCA._backup_qb, played=("11", "1"))
             group = R.body_group(body)
-            self.assertIsNone(served.flags("QB", group), body)
+            self.assertEqual(served.flags("QB", group), {"week": True, "later": False}, body)
             qb = by["11"]["ros"]
             out = R.status_curve(self.model, "Out")
-            self.assertNotIn("hurt", qb["absence_rule"], body)
-            self.assertEqual(qb["absence_rule"]["source"], "status_curve", body)
+            q0 = self.model.curve({"status": R.HURT, "missed": 0, "ir_served": 0, "pos": "QB", "body": group})[0]
+            self.assertTrue(qb["absence_rule"]["hurt"], body)
             self.assertEqual((qb["p_back"][13], qb["p_back"][15], qb["p_back"][16]),
-                             (round(out[0], 2), round(out[1], 2), round(out[2], 2)), body)
+                             (round(q0, 2), round(max(q0, out[1]), 2), round(max(q0, out[2]), 2)), body)
             for pid, pos in (("1", "WR"),):
                 ros = by[pid]["ros"]
                 state = {"status": R.HURT, "missed": 0, "ir_served": 0, "pos": pos, "body": group}
@@ -908,34 +938,38 @@ class TestOutCurveBothWeeks(unittest.TestCase):
     def family(self, pos, body="concussion"):
         return self.model.curve({"status": R.HURT, "missed": 0, "ir_served": 0, "pos": pos, "body": body})
 
-    def test_a_qb_reads_the_out_curve_this_week_and_later(self):
-        h = R.HurtServed(self.params["hurt_served"])
-        self.assertFalse(self.params["hurt_served"]["week"]["pos"]["QB"]["served"])     # the committed table
-        self.assertIn("concussion", self.params["hurt_served"]["later"]["body"])
+    def test_a_position_not_served_this_week_reads_the_out_curve_this_week_and_later(self):
+        """The rule is any position's (none is off today; QB was from 24 to 25 Dec 2026): a table that
+        does not serve a position this week gives it no family later either, so a guard's "off" can
+        never make its chance jump from 0 this week to the family's next week."""
+        t = json.loads(json.dumps(self.params["hurt_served"]))
+        t["week"]["pos"]["QB"]["served"] = False
+        h = R.HurtServed(t)
+        self.assertIn("concussion", t["later"]["body"])
         self.assertIsNone(h.flags("QB", "concussion"))
         self.assertFalse(h.later("concussion", "QB"))
-        self.assertIsNone(R.Returns(_ctx(), self.params, {}).hurt_curve("A", TEAM, "QB", "Concussion", status="Out"))
-        out, fam, L, wk = self.out, self.family("QB"), self.TCA.LATER, self.TCA.WK
-        games = {w: j for j, w in enumerate(L)}                       # Week 14 is AAA's bye
-        # Played this week's game, Out now: game 0 is Week 13.
+        off = {**self.params, "hurt_served": t}
+        self.assertIsNone(R.Returns(_ctx(), off, {}).hurt_curve("A", TEAM, "QB", "Concussion", status="Out"))
+
+    def test_a_concussed_qb_follows_the_family_both_weeks_never_falling(self):
+        """QB served again (25 Dec 2026): played this week's game, Out now, report not ruled: Week 13 is
+        the family's game 0 and every later week its next games, the same curve an RB, WR or TE reads;
+        never below this week's reading."""
+        h = R.HurtServed(self.params["hurt_served"])
+        self.assertEqual(h.flags("QB", "concussion"), {"week": True, "later": True})
+        self.assertEqual(R.Returns(_ctx(), self.params, {}).hurt_curve("A", TEAM, "QB", "Concussion", status="Out",
+                                                                      played_now=True) or self.family("QB"),
+                         self.family("QB"))
+        out, fam, L = self.out, self.family("QB"), self.TCA.LATER
         by = self.TCA._board({"11": ("Out", "Concussion")}, qb_row=self.TCA._backup_qb, played=("11",))[2]
         ros = by["11"]["ros"]
-        self.assertEqual(ros["absence_rule"]["source"], "status_curve")
-        self.assertNotIn("hurt", ros["absence_rule"])
-        for w, j in games.items():
-            self.assertEqual(ros["p_back"][w], round(out[j], 2), w)
-            self.assertNotEqual(ros["p_back"][w], round(fam[j], 2), w)
-        # Not played yet (his next game is this week's): this week is the Out curve's game 0, the
-        # later weeks its games 1, 2, ...
-        by = self.TCA._board({"11": ("Out", "Concussion")}, qb_row=self.TCA._backup_qb)[2]
-        ros = by["11"]["ros"]
-        self.assertNotIn("hurt", ros["absence_rule"])
-        self.assertEqual(ros["p_back"][wk], round(out[0], 2))
-        self.assertNotEqual(ros["p_back"][wk], round(fam[0], 2))
-        for w, j in games.items():
-            self.assertEqual(ros["p_back"][w], round(out[j + 1], 2), w)
-            self.assertNotEqual(ros["p_back"][w], round(fam[j + 1], 2), w)
-        back = [ros["p_back"][w] for w in sorted(ros["p_back"])]
+        self.assertTrue(ros["absence_rule"]["hurt"])
+        self.assertIn("not ruled on yet", ros["absence_rule"]["note"])
+        self.assertNotIn("is out", ros["absence_rule"]["note"].lower())
+        for j, w in enumerate(L):                                     # Week 14 is AAA's bye
+            self.assertEqual(ros["p_back"][w], round(fam[j], 2), w)
+            self.assertGreaterEqual(fam[j], out[j], w)
+        back = [ros["p_back"][w] for w in sorted(ros["p_back"]) if w > self.TCA.WK]
         self.assertEqual(back, sorted(back))                          # never falls from one game to the next
 
     def test_receivers_keep_the_family(self):
