@@ -144,7 +144,13 @@ class Registration(unittest.TestCase):
         prim = [e for e in es if e["kind"] == "register" and e["primary"]]
         self.assertEqual([(e["idea"], e["variant"]) for e in prim], [(REG.SHIFT, "net_median_k20")])
         first_result = min((e["at"] for e in es if e["kind"] == "result"), default="9")
-        self.assertTrue(all(e["at"] < first_result for e in es if e["kind"] == "register"))
+        self.assertLess(prim[0]["at"], first_result)             # the primary before any result at all
+        at = {(e["idea"], e["variant"]): e["at"] for e in es if e["kind"] == "register"}
+        for e in es:                                             # every variant before its own result
+            if e["kind"] == "result":
+                self.assertLess(at[(e["idea"], e["variant"])], e["at"])
+        late = sorted(v for (i, v), t in at.items() if t > first_result)
+        self.assertEqual(late, ["split_matrix_flag"])            # the one diagnostic added later; never a primary
         self.assertEqual((REG.CLOSE, REG.SEED), (1.0, 20261225))
         registered = {(e["idea"], e["variant"]) for e in es if e["kind"] == "register"}
         self.assertTrue({(REG.SHIFT, v) for _, v, _ in REG.DIAG if _ == REG.SHIFT} <= registered)
