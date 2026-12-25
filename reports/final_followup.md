@@ -241,3 +241,125 @@ Waivers is identical. At 03:05 SAST (7 h 05), every view is identical to the bas
 - No backlog note: the owner's words here are all taken into account.
 
 ## Independent review
+
+Reviewer: a separate agent, 25 Dec 2026, on HEAD af85957e against main at 5c185906. No code, test, workflow or doc
+was changed; this section is the only write. Own tools (not the builders' simulator): a cron parser over
+`board.yml` driving the real `ci_gate.decide_any`, `window_games`, `board_saw` and `gameclock.state` on **every 2026
+kickoff from the real schedule** (`.cache/games.csv`, 102 kickoffs), with the gate's 20-run and 4-hour run list, a
+9-minute fast build and a 15-minute regular build modelled. Times are UTC with SAST in brackets where a clock time is named.
+
+### Verdict: fix first (4 test gaps; no behaviour is wrong)
+Every registered bar holds on my own numbers, and I found no loop, no missed build, no wrong "over" and no cron at
+the wrong time on the 2026 schedule. But 4 of my 25 deliberate breaks pass every test I ran, and the brief counts a
+surviving break as blocking. All four fixes are tests only.
+
+| # | break that survives | where | why it matters | smallest fix |
+|---|---|---|---|---|
+| B1 | after 7 h, "pending" taken from every build since 4 h instead of since 7 h | `scripts/ci_gate.py:188-189` | a build started 6 h 35–7 h 00 would make the 7 h cron skip, and a feed that never says complete gets no build (R1's "since the 7 h mark") | one row in `tests/test_ci_gate.py::test_wait_out_decision_rows` (line 837): now = kickoff + 7 h 05, builds at 4 h 08 and 6 h 50 (the latter still running), status not complete, deployed board unconfirmed → "build" |
+| B2 | `settledAt` back on its own 4 h test | `index.html:1612` | with the held game the last one of both line-ups, the hero would call the matchup settled before 7 h | a timing moment on a copy of `board('unconfirmed')` with no starter on a later game, read at 4 h 20: hero not settled; settled at 7 h 00 |
+| B3 | the hold applied to any kickoff of an unconfirmed team (guard `CLOCK.kick[team] === ko` dropped) | `index.html:1046` | only on a board a week old: his next game would stay "Game on" 3 h too long | a Start/Sit check on `board('unconfirmed')` at next week's kickoff + 4 h 30: not "Game on" |
+| B4 | `gameState`'s "the build saw it final → final" line removed | `index.html:1065` | only when the viewer's clock is behind the build's; part of registered R3 and untested (the report says "no fixture moment changes") | a moment on `board('midgame')` read before an early game's kickoff + 4 h: Start/Sit has moved to his next game |
+
+B1 and B2 guard real behaviour; B3 and B4 are near-equivalent on any fresh board. The suites I ran them against:
+`tests.test_ci_gate` + `tests.test_team_news` (gate, crons), the timing harness on all five fixture boards, and
+`tests.test_page -k unconfirmed -k settled -k final` (3 tests). The full `tests.test_page` was not run against the
+page breaks.
+
+### Miss size and pick-right: 0 change, confirmed
+`git diff 5c185906..HEAD --stat` touches 15 files: `ci_gate.py`, comments only in `gameclock.py`, `board.yml`,
+`index.html`, tests, docs, the registry. No model, matrix, blend or builder code, no `data/*.json`, not `BACKLOG.md`.
+So MAE and pick-right on close pairs are unchanged by construction, pooled and in each of 2021–2026 (2026 one season
+among six). `protocol.season_check` on the zero comparison returns `[]`; `protocol.verdict` returns `adopt False`,
+`path None`, rule `season-equal-r2-2026-12-24`: exactly as the report quotes. `gameclock.state` matches the base file on
+3:59, 4:00, 4:08, 5:30, 6:59, 7:00 × confirmed True / False / None (18 of 18). `ci_gate.WAIT_OUT` = 7 h =
+`GAME_LENGTH + CONFIRM_WAIT`; `FINAL_WINDOW` 3 h 30.
+
+### Registration
+The register lines are in e4d06f90, the first commit after base and before any code (5be5fb33). One primary, three
+diagnostics, a result line for each, and the report's table states all four.
+
+### F0 to F3, recomputed
+| bar | report | mine |
+|---|---|---|
+| F0, normal week, delay 0 | 1 gate build per kickoff | same final-whistle builds as the base gate in all 18 weeks of 2026 (5–9 a week); no kickoff with 2 |
+| F0, 15-minute delay | not stated | same as base in 17 weeks; **week 12 has 1 more** (below) |
+| F1, feed never complete, 4 h 08 build saw it unconfirmed | 7 h 03–7 h 08, one build, the last | every night, Saturday-night and holiday kickoff of 2026: one build at 7 h 03–7 h 08, none after for that game; base: none, next regular build at 14 h 50–15 h 55 |
+| F1, 15- and 20-minute delay | 7 h 18–7 h 23 | 7 h 18–7 h 23 and 7 h 23–7 h 28: inside 7 h 30, but only 2 minutes to spare at 20 |
+| F1, feed complete at 6 h 50 | one build by 7 h 30 | 7 h 03–7 h 08 (6 h 50–7 h 00 on Sat 26 Dec's night game with a delay) |
+| F1, two earlier builds unconfirmed | one build | 7 h 03–7 h 08 in every night slot |
+| F1, deployed board unreadable | closed | no build after the 4 h 08 one, as registered |
+| F1, no feed at all | — | final at 4 h 03–4 h 08 by the clock, nothing at 7 h |
+| F2 EST 18:00 (20:00 SAST), 11 Sundays | 4 h 23 / 4 h 53 / 2 | 4 h 23 / 4 h 53 / 2 |
+| F2 EDT 17:00 (19:00 SAST), 7 Sundays | 4 h 08 / 4 h 53 / 2 | 4 h 08 / 4 h 53 / 2 |
+| F2 with a 15-minute delay | EST 4 h 38 / 5 h 08 | 4 h 38 / 5 h 08 (EST), 4 h 08 / 5 h 08 (EDT): (a) misses 4 h 30 in EST |
+| `pooled_status` | 4 h 53 / 4 h 53 / 1 | 4 h 53 / 4 h 53 / 1 |
+| F3 | 9 before, 0 after | not recounted on the base page; the timing suite passes on HEAD and the 7 h 00 and held moments fail when broken (below) |
+| new gate stops a month | 29, 29, 37, 40, 42 | 29, 29, 37, 40, 42 (14 new cron lines, counted minute by minute Sep–Jan) |
+
+The post-7 h builds my first count flagged as "second builds" are other kickoffs' own final-whistle builds (for
+example 01:33 Mon, 03:33 SAST, for the late games); none names the waited-out game. No timeline had two post-7 h
+builds for one game.
+
+### Crons
+All 14 new lines fire where their comments say, in EST and EDT (offsets recomputed: 7 h 03 to 7 h 13 for the
+wait-out lines, 4 h 53 and 5 h 23 for the Sunday lines). Sunday-night and Monday-night marks fall on Monday and Tuesday
+UTC and the weekday fields say so. None starts with `10 ` (the workflow's test for a regular build), none is a
+ranks cron, none fires in the same minute as a regular build. Changing any one I tried (8 of 8) fails a test.
+
+### Page (R3), read whole
+One rule: `stateAt` holds the only 4 h test (`lenMs` appears nowhere else). An older board has `waitMs` 0 and an
+empty list, so nothing is held. "Final" still comes only from the build's `game_state`. No new page text at all, so
+the 140-character, "slot" and "if he plays" rules are untouched. Odd cases by reading the code: a bye team has no
+kickoff and no state; a team missing from `clock.kickoffs` or a row with a kickoff but no team gets no hold; a
+board over 30 hours old is past every hold (a hold ends at most 3 h after its build). The `matchStates` "week
+over" rewrite is provably the same as before (it applies only when the last kickoff is after the build, and any
+held game ends at least an hour earlier), so it cannot be tested apart.
+
+### Breaks of my own (25; 21 caught, 4 survive, 1 of the 21 equivalent)
+- **Gate, 7 of 8 caught:** grace 10 minutes; wait-out 10 minutes late; "the rest seen, one still on" builds again;
+  a lone unfinished game builds; an unreadable board builds at 7 h; not complete read as no feed from 4 h; wait-out
+  at 6 h. Survivor: B1.
+- **Crons, 10 of 10 caught:** Thursday dropped from the EST line; EDT 20:25 dropped; EDT 5 h 23 dropped; Sunday
+  early wait-out at 01:08; Sat 2 Jan, EDT Sunday night, Christmas night and 21:25 lines dropped; the EST line an
+  hour late; a wait-out line written as a regular build.
+- **Page, 3 of 7 caught:** still live at exactly 7 h 00; a 2-hour hold; Start/Sit's score label without the team.
+  Survivors: B2, B3, B4. The seventh (week over by last kickoff + 4 h) is the equivalent one above.
+
+### Notes (not blocking)
+1. **A normal game can be rebuilt once at the 7 h cron** when a build that started less than 25 minutes before 7 h
+   has not deployed and no earlier build ran after the 4 h mark. On the 2026 schedule this happens once, with a
+   15-minute delay: the Thanksgiving 21:30 UTC (23:30 SAST) game, where the 04:10 regular build is followed by the
+   EDT Thursday line at 7 h 08. One fast build a year. It is the report's open point, seen here on a game that was
+   already final. Counting pre-7 h builds as pending would cure it but would break B1's case, so leave it.
+2. **A build between the two Sunday builds spends the one extra.** With a push or other build at 4 h 35, the long
+   game's final shows at 5 h 58 (the team-news build) or, in weeks without one, at 7 h 03, against 5 h 08–5 h 23 on
+   the base gate. A game complete only at 6 h 20 shows at 7 h 03–7 h 08, against 6 h 23 before. The 7 h build is the
+   backstop in both, as registered (`MAX_EXTRA` 1).
+3. **Two long games at one kickoff:** the first waits for the second (both final at 5 h 53–5 h 58 for 4 h 45 and
+   5 h 40); builds stay at 2.
+4. **Minutes if the feed is routinely slow.** With one game at every multi-game kickoff complete only at 4 h 30,
+   I count 2 more fast builds a week than a normal week (1 from per-game status on Sunday early, 1 that PR 139
+   already allows on Sunday late): about 8 in November, about +68 minutes, so about 2,014; per-game status alone
+   about +34, about 1,980. The report's 2,058 is the more cautious figure. Either way the registered bar (gate stops
+   at 1 minute; worst month 1,946) holds, and the 2,000 budget holds only if Sleeper marks games complete quickly,
+   which nobody has measured. I did not recompute the base monthly totals (1,890 + 19 for November).
+5. **2027:** `23 7 * 9,10 1,2` and `8,28 3 * 9,10 1` stop at October. In 2027 daylight time runs to 7 November, so
+   the Sunday 31 October late and night games and Monday 1 November's game get their wait-out cron an hour late,
+   outside the window. `9-11`, as the older EDT lines use, would cover it (about +9 stops in November, 1,955).
+6. **Cron delay.** The wait-out lines at 7 h 08 have 22 minutes before the window shuts; a GitHub delay over that
+   loses the build until the next regular one.
+7. **Team codes.** The gate reads nflverse's "LA" for the Rams while the board lists "LAR". The gate still decides
+   correctly through the opponent's code or its "unreadable → closed" rule; from PR 139, not this change.
+8. In my model the ranks crons went through the final-whistle gate; in the workflow they don't. It affects no number above.
+
+### Suites run
+- `python3 scripts/dev/gate.py --no-numpy`: 165 modules, 4,102 tests, OK, 89 skipped (480 s).
+- `tests.test_ci_gate tests.test_gameclock tests.test_final_confirmed`, numpy hidden: 82 tests, OK.
+- `REQUIRE_BROWSER=1 python3 -m unittest tests.test_week_timing_page`: 7 tests, OK (137 s).
+- `python3 scripts/dev/docs_check.py`: missing lines and tokens 0. Both replaced `CLAUDE.md` lines are verbatim under
+  "Replaced in CLAUDE.md, 25 Dec 2026" at the end of `reports/rules_detail.md`.
+
+### Not run
+- The full `tests.test_page` (46 minutes): the builder's run stands; I ran 3 of its tests, which pass.
+- The base-page count for F3 (9 statements) and the 200-text page identity were not repeated.
+- No board was built, nothing fetched from Sleeper, nothing pushed.
