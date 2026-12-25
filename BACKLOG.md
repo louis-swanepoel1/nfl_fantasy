@@ -158,6 +158,8 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
   - **Started** (25 Dec, PM round): `claude/adopt-and-guard` (the rule in `protocol.season_check`, CLAUDE.md and rules_detail; guard kinds for the QB hurt chance (case-count/Brier form), QB own model and the mix, with their entries; QB hurt chance back on).
   - **Later-weeks median: on hold** (not started) after the owner's next message: the 30% Base lean is a different model from this week's; `claude/future-same-model` decides whether it stays, goes or folds in.
 
+- **Confirmed-final follow-up merged** (25 Dec, PR 141, d98c603): night games get one build by kickoff + 7 h 30 when the feed never says complete; Sunday early games are final per game by 4 h 23 (a 00:08 SAST Monday cron covers a late run); the page calls no unconfirmed game over before 7 h; 2027 daylight-time crons cover early November; one team code in the gate (`sources.nflverse_team`). Test budget caps raised to match (minutes are free: public repo).
+
 ### Recent targets and older seasons (owner, 25 Dec 2026)
 - **Owner** (on the WR recent-targets input, `xtgt_l4`): "Only a fail in 2022? How did the other seasons look? I don't want a season that old to make a input get rejected. I believe recent targets matter."
 - **Answer given:** seasons z +0.8 / −3.0 / −0.5 / +0.6 / +0.5 / −0.7; without 2022 it is level and moves a top-36 WR about 0.01 points, because the share already reads the last 4 games (25%) and triggered recency.
