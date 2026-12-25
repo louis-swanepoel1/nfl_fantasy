@@ -367,7 +367,16 @@ def state_path(env=None) -> Path:
     return CACHE_STATE if CACHE_STATE.exists() else DEFAULT
 
 
-def load_merged(state=None, entries=DEFAULT) -> tuple[dict, list[str]]:
+def load_merged(state=None, entries=DEFAULT, ledger=None) -> tuple[dict, list[str]]:
+    """The arm kinds' seasons from `state`, then the ledger kinds' from `ledger` (default ledger_state_path())."""
+    doc, warnings = _load_merged_arm(state, entries)
+    if ledger is False:
+        return doc, warnings
+    doc, more = _merge_ledger(doc, ledger_state_path() if ledger is None else ledger)
+    return doc, warnings + more
+
+
+def _load_merged_arm(state=None, entries=DEFAULT) -> tuple[dict, list[str]]:
     """(doc, warnings): the guarded changes from `entries` with each one's seasons taken from the state file
     `state` (same format; matched by id). No state, or the entries file itself: the entries as they are. A state
     file that is missing or malformed makes the whole doc 'not evaluated' (one warning): never a fire. A change
@@ -591,6 +600,140 @@ def wrap_line(entry, season) -> str | None:
     if z is None:
         return _fit(f"{pre} too few games for a read after {at}; watching.", f"{lab}: watching.")
     return _fit(f"{pre} season so far z {_fz(z)} after {at}; watching.", f"{lab}: watching.")
+
+
+# ------------------------------------------------------------------ the ledger kinds (no second model)
+# Three switch kinds read their off and on numbers from the private ledger's graded rows (grade_ledger.entry_row),
+# so they cost no training minutes: the weekly job's state holds only the arm kinds (share_split_pos). Their
+# seasons live in LEDGER_STATE, written where grade_ledger grades (write_ledger_state) and merged by load_merged.
+LEDGER_KINDS = ("hurt_served_week_pos", "own_switch_pos", "mate_mix_pos")
+LEDGER_STATE = ROOT / ".cache" / "season_guard_ledger.json"
+LEDGER_ENV = "SEASON_GUARD_LEDGER"
+
+
+def ledger_state_path(env=None) -> Path:
+    env = os.environ if env is None else env
+    return Path(env[LEDGER_ENV]) if env.get(LEDGER_ENV) else LEDGER_STATE
+
+
+def _positions(entry) -> set:
+    return {p.strip() for p in str(entry.get("pos") or "").split(",") if p.strip()}
+
+
+def ledger_pairs(entry: dict, rows) -> tuple[list[dict], dict]:
+    """(pairs, missing): one guard row per graded ledger row of the entry's positions, and {week: rows without the
+    off number}, counted and never filled in.
+      hurt_served_week_pos  the case form: rows whose chance came from the hurt family (p_basis "hurt"); off = 0,
+                            on = the published chance (p_play), actual = 1 if he played, else 0.
+      own_switch_pos        played rows; off = the matrix design's number (bench_pts), on = own_pts.
+      mate_mix_pos          played rows; off = healthy_pts less the mate_doubt line, on = healthy_pts.
+    Every kind: cluster = the row's team-game (grade_ledger's)."""
+    kind = (entry.get("switch") or {}).get("kind")
+    if kind not in LEDGER_KINDS:
+        raise ValueError(f"{kind!r} is not a ledger kind")
+    pos = _positions(entry)
+    out, missing = [], {}
+
+    def miss(w):
+        missing[int(w)] = missing.get(int(w), 0) + 1
+
+    for r in rows:
+        if r.get("pos") not in pos or r.get("week") is None or r.get("cluster") is None:
+            continue
+        w = int(r["week"])
+        if kind == "hurt_served_week_pos":
+            if r.get("p_basis") != "hurt":
+                continue
+            if not _num(r.get("p_play")):
+                miss(w)
+                continue
+            out.append({"week": w, "cluster": r["cluster"], "off": 0.0, "on": float(r["p_play"]),
+                        "actual": 1.0 if r.get("played") else 0.0})
+            continue
+        if not r.get("played") or not _num(r.get("actual")):
+            continue
+        if kind == "own_switch_pos":
+            off, on = r.get("bench_pts"), r.get("own_pts")
+        else:
+            on = r.get("healthy_pts")
+            off = on - r["mate_doubt"] if _num(on) and _num(r.get("mate_doubt")) else None
+        if not (_num(off) and _num(on)):
+            miss(w)
+            continue
+        out.append({"week": w, "cluster": r["cluster"], "off": float(off), "on": float(on),
+                    "actual": float(r["actual"])})
+    return out, missing
+
+
+def ledger_update(entries_doc: dict, season, rows) -> dict:
+    """Pure: {version, season, changes} with each ledger-kind entry's season re-evaluated from the graded rows
+    (update: the one evaluator; a flag stays for the season), plus audit keys 'missing_off' ({week: rows}) and
+    'missing_weeks' (weeks with any row lacking the off number). Entries that are not ledger kinds are left out."""
+    changes = []
+    for e in (entries_doc or {}).get("changes") or []:
+        if not isinstance(e, dict) or e.get("state") == NOT_EVALUATED:
+            continue
+        if (e.get("switch") or {}).get("kind") not in LEDGER_KINDS:
+            continue
+        pairs, missing = ledger_pairs(e, rows)
+        new = update(e, season, pairs)
+        st = new["seasons"][str(int(season))]
+        st["missing_off"] = {str(w): n for w, n in sorted(missing.items())}
+        st["missing_weeks"] = sorted(missing)
+        changes.append(new)
+    return {"version": 1, "season": int(season), "changes": changes}
+
+
+def write_ledger_state(season, rows, entries=DEFAULT, path=None) -> tuple[bool, list[str]]:
+    """(written, notes): the ledger kinds' seasons from grade_ledger's graded rows into LEDGER_STATE, atomically, a
+    flag of the same season already there kept (keep_flag). Never raises; changes no switch."""
+    notes = []
+    try:
+        path = Path(path or ledger_state_path())
+        doc, warns = load(entries)
+        if doc.get("state") == NOT_EVALUATED:
+            return False, [f"season guard (ledger): entries not read ({doc.get('why')})"]
+        old = None
+        if path.exists():
+            od, ow = load(path)
+            old = od if od.get("state") != NOT_EVALUATED and not ow else None
+        held = {e.get("id"): e for e in (old or {}).get("changes") or []}
+        base = copy.deepcopy(doc)
+        for e in base["changes"]:      # the old seasons first, so update keeps what was told and the flag
+            if e.get("id") in held:
+                e["seasons"] = copy.deepcopy(held[e["id"]].get("seasons") or {})
+        out = ledger_update(base, season, rows)
+        _, w2 = _check(copy.deepcopy(out), path.name)
+        if w2:
+            return False, [f"season guard (ledger): not written ({w2[0]})"]
+        _atomic(path, _dump(out))
+        for e in out["changes"]:
+            st = e["seasons"][str(int(season))]
+            notes.append(f"season guard (ledger): {e['id']} {season}: {st['state']}, {len(st['path'])} weeks"
+                         + (f", off number missing in weeks {st['missing_weeks']}" if st["missing_weeks"] else ""))
+        return True, notes
+    except Exception as ex:  # noqa: BLE001  (never a failed grade)
+        return False, notes + [f"season guard (ledger): failed softly ({type(ex).__name__}: {ex})"]
+
+
+def _merge_ledger(doc: dict, ledger_path) -> tuple[dict, list[str]]:
+    """The ledger kinds' seasons from LEDGER_STATE into a merged doc (matched by id). Missing: nothing merged, no
+    warning (no season graded yet). Unreadable: those entries keep no season, one warning; never a fire."""
+    p = Path(ledger_path)
+    if not p.exists() or doc.get("state") == NOT_EVALUATED:
+        return doc, []
+    ldoc, lw = load(p)
+    if ldoc.get("state") == NOT_EVALUATED or lw:
+        return doc, [f"Season guard: ledger kinds not evaluated ({(lw or [ldoc.get('why')])[0]})."]
+    held = {e.get("id"): e for e in ldoc["changes"] if isinstance(e, dict)}
+    out = []
+    for e in doc["changes"]:
+        s = held.get(e.get("id")) if isinstance(e, dict) else None
+        if s is None or e.get("state") == NOT_EVALUATED or (e.get("switch") or {}).get("kind") not in LEDGER_KINDS:
+            out.append(e)
+        else:
+            out.append(with_answers(dict(e, seasons=copy.deepcopy(s.get("seasons") or {}))))
+    return dict(doc, changes=out), []
 
 
 # ------------------------------------------------------------------ CI: take the weekly state; the owner's answer
