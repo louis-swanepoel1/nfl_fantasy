@@ -274,7 +274,7 @@ def compare(mine: list[dict], ref: list[dict], skip=()) -> dict:
     shared = sorted(set(A) & set(B), key=str)
     n = eq = 0
     diff, ex = Counter(), {}
-    seen = Counter()
+    seen, bypos = Counter(), defaultdict(Counter)
     for k in shared:
         a, b = A[k], B[k]
         for f in sorted(set(a) | set(b)):
@@ -286,13 +286,14 @@ def compare(mine: list[dict], ref: list[dict], skip=()) -> dict:
                 eq += 1
             else:
                 diff[f] += 1
+                bypos[f][k[2]] += 1
                 ex.setdefault(f, [k[1], k[2], a.get("name") or b.get("name"), a.get(f), b.get(f)])
     return {"rows_mine": len(A), "rows_ref": len(B), "rows_shared": len(shared),
             "only_mine": len(set(A) - set(B)), "only_ref": len(set(B) - set(A)),
             "only_ref_by_pos": dict(Counter(k[2] for k in set(B) - set(A))),
             "only_mine_by_pos": dict(Counter(k[2] for k in set(A) - set(B))),
             "fields_compared": n, "fields_equal": eq, "share_equal": round(eq / n, 6) if n else None,
-            "differs": {f: {"rows": c, "of": seen[f], "example_week_pos_name_mine_ref": ex[f]}
+            "differs": {f: {"rows": c, "of": seen[f], "by_pos": dict(bypos[f]), "example_week_pos_name_mine_ref": ex[f]}
                         for f, c in diff.most_common()}}
 
 
@@ -320,7 +321,7 @@ def profile(rows: list[dict]) -> dict:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["fetch", "build", "parity", "leak", "profile"])
+    ap.add_argument("cmd", choices=["fetch", "build", "parity", "leak", "leakone", "profile"])
     ap.add_argument("what", nargs="*")
     ap.add_argument("--first", type=int, default=2012)
     ap.add_argument("--weeks", default="")
@@ -360,24 +361,44 @@ def main():
         ref = [r for r in load(ROOT / "data" / "training" / f"rows_{s}.json.gz") if r["week"] in weeks]
         res = {"season": s, "weeks": weeks, "universe": [2020, upto], "packed": compare(mine, ref, skip=set(__import__("own_model").NEW_FIELDS)
                                                               | {"om_fv", "wind_src", "om_opp_x_imp", "snap_pending"})}
+        # The shared cache's own build of the same weeks (matrix.cached_rows, `matrix.py build`), where it has them:
+        # the committed pack is older than the row code in some fields, the cache is the row code as it stands.
+        import matrix as M
+        fresh = []
+        for w in weeks:
+            cp = SHARED / f"matrix_rows_{s}_{w:02d}.json"
+            if cp.exists():
+                res.setdefault("cache_built", {})[str(w)] = time.strftime("%Y-%m-%d", time.gmtime(cp.stat().st_mtime))
+                fresh += [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items()
+                           if (k in M.PACK_KEYS or k == "gsis") and v is not None} for r in json.loads(cp.read_text())]
+        if fresh:
+            res["cached_build"] = compare(mine, fresh, skip=set(__import__("own_model").NEW_FIELDS)
+                                          | {"om_fv", "om_opp_x_imp", "snap_pending"})
         aug = SHARED / "own_model_rows.json.gz"
         if aug.exists():      # the harness's rows with the own-model fields (own_model_eval.augmented_rows)
             got = [r for r in load(aug)["rows"] if r["season"] == s and r["week"] in weeks]
             res["own_fields"] = compare(mine, got)
         Path(a.out or BASE / f"parity_{s}_upto{upto}.json").write_text(json.dumps(res, indent=1))
-        log(json.dumps(res, indent=1)[:6000])
+        log(json.dumps({k: ({x: y for x, y in v.items() if x != "differs"} if isinstance(v, dict) and "differs" in v else v) for k, v in res.items()}))
+    elif a.cmd == "leakone":            # one Universe per process: module caches keyed by id(U) must not be shared
+        s, w = (int(v) for v in a.what[0].split(":"))
+        first, cut = max(s - 1, 2012), a.what[1] == "cut"
+        W = workdir(f"leak{s}_{w}" if cut else f"leak{s}_full", range(first, s + 1), trunc=(s, w) if cut else None)
+        (BASE / f"leak_{s}_{w}_{a.what[1]}.json").write_text(json.dumps(Builder(W, first, s).week(s, w)))
     elif a.cmd == "leak":
+        # The week's rows twice: on the full files, and on files with everything from that week on removed (the
+        # week's own injury report and depth chart kept: both are published before kickoff; results blanked in the
+        # schedule). Any field that differs read something from the week itself or later.
+        import subprocess
         out = []
         for x in a.what:
             s, w = (int(v) for v in x.split(":"))
-            first = max(s - 1, 2012)
-            full = Builder(workdir(f"leak{s}_full", range(first, s + 1)), first, s).week(s, w)
-            for m in [m for m in sys.modules if m in ("qb_quality", "qb_context")]:
-                getattr(sys.modules[m], "_CACHE", {}).clear()
-            cut = Builder(workdir(f"leak{s}_{w}", range(first, s + 1), trunc=(s, w)), first, s).week(s, w)
+            for kind in ("full", "cut"):
+                subprocess.run([sys.executable, __file__, "leakone", x, kind], check=True, stdout=subprocess.DEVNULL)
+            cut, full = (json.loads((BASE / f"leak_{s}_{w}_{k}.json").read_text()) for k in ("cut", "full"))
             c = compare(cut, full, skip={"actual", "played"})
-            out.append({"season": s, "week": w, "universe_first": first, **c})
-            log(json.dumps(out[-1], indent=1)[:3000])
+            out.append({"season": s, "week": w, "universe_first": max(s - 1, 2012), **c})
+            log(json.dumps({k: v for k, v in out[-1].items() if k != "differs"}), list(c["differs"]))
         Path(a.out or BASE / "leak.json").write_text(json.dumps(out, indent=1))
     else:
         res = {}
