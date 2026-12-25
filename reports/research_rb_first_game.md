@@ -16,6 +16,15 @@ Research only: nothing live changed and no switch turned on. After the scoring b
 - **The placebos behave:** the same recipe on stand-in backs and on the top-1 back's later games scores slightly negative (z -0.8 each); at WR +0.6, at TE -0.6. The RB top-1 first game is positive on every variant run.
 - **In sample, the curve is flat:** one fixed shift of 0.5 to 3.0 all score above 0 on the targeted rows; best 1.75 (bootstrap 0.5 to 3.0), plateau centre 1.625. The nested 2027 value, 1.59, sits in the middle.
 
+## Project review (25 Dec 2026)
+
+Claims checked against the registry, the json and the code; the two suites re-run with numpy hidden (27 tests OK); `derived_rbfirst.ON` is empty; both suites are now in `board.yml`'s `OFFLINE_TESTS`. Read the bottom line with these four points:
+
+- **The lead's z 2.98 is not the evidence.** It was one of six RB cells picked after the fact in `research_mate_gap.md`. This registered test is the honest follow-up and lands at z about 1.
+- **"6 of 6 seasons won or tied" is 4 better, 1 unchanged by construction (2021, d 0) and 1 worse within one SE (2023).** The sound path does not read the count.
+- **The wired live rule is unscored.** It is a third definition of the event; the pack's and the matrix's agree on 58 of 97 rows and the gain sits mostly on those 58 (+0.165 against +0.030 a row). Re-score the registered recipe on the live rule's rows before any switch-on.
+- **Size:** about 14 rows a season, 0.03% of the RB miss, expected realised 0.005%. The sections 'Project review', 'Wired, switch OFF' and 'Independent review' are hand-written; re-running `report.py` drops them.
+
 ## Miss size by season (served = before, shifted = after; + = the shift better)
 
 Paired on identical rows, SE clustered by team-game; pooled = seasons at equal weight. 2026 is one season among six.
@@ -183,7 +192,7 @@ Written by hand after `report.py`'s output (task rbfirst-2-wire-off); a re-run o
 - **Boards with ON empty:** `rb_first_game` returns the same `mv` and `pv` objects and reads nothing (pinned by `test_off_wiring_returns_same_objects`), so every number and board is byte-identical by construction. No local board build was run (a full build needs the network and about 40 minutes); `data/trade_values_history.json` and `reports/challenger_log.json` untouched.
 - **Mutations (each made, the suite run, restored; all 17 caught):** switch on in the committed file; ignore the switch; any position; stand-in moves (top-1 not required); bar 0.39; `>` for `>=`; no floor at 0; wrong SHIFT (1.52); any out back (not new); in doubt counts as out; hurt-pending counts as out; top-1 over all backs (the out back included); unserved rows move; `value` not rescaled; model.py unhooked; no try/except; OFF returns copies, not the same objects.
 - **Gate:** `python3 scripts/dev/gate.py --no-numpy --extra tests.test_derived_rbfirst tests.test_rbfirst`: 160 modules, network blocked, numpy hidden, 3,963 tests OK (89 skipped). `tests.test_derived_rbfirst tests.test_rbfirst` numpy-free: 27 tests OK.
-- **To add to OFFLINE_TESTS by the chief of staff:** `tests.test_derived_rbfirst`, `tests.test_rbfirst` (`.github/` untouched here).
+- **OFFLINE_TESTS:** `tests.test_derived_rbfirst` and `tests.test_rbfirst` were added to `board.yml` at the project review.
 
 ## Independent review
 
