@@ -393,3 +393,189 @@ class StandardLibrary(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ------------------------------------------------------------------ the three new kinds (adopt and guard, 25 Dec 2026)
+CASES = {"kind": "monitor_cases", "min_cases": 6, "z": "protocol.SEASON_BLOCK_Z", "rows": "all"}
+
+
+def cases(n, played=0, chance=0.45, week0=1, per_game=1, spread=0.05):
+    """n hurt cases, one a week from week0 (per_game cases share a team-game), `played` of them played (the first
+    ones). on = the published chance (a little spread so the SE is not 0), off = 0."""
+    out = []
+    for i in range(n):
+        g = i // per_game
+        cl = ST.game_cluster(2027, week0 + g, TEAMS[(2 * g) % 32], TEAMS[(2 * g + 1) % 32])
+        out.append({"week": week0 + g, "cluster": cl, "off": 0.0,
+                    "on": chance + spread * ((i % 3) - 1), "actual": 1.0 if i < played else 0.0})
+    return out
+
+
+class CaseForm(unittest.TestCase):
+    def test_constant_is_the_derived_n(self):
+        rep = json.loads((ROOT / "reports" / "adopt_and_guard_min_cases.json").read_text())
+        self.assertTrue(rep["primary"]["bar_pass"])
+        self.assertEqual(SG.GUARD_MIN_CASES, rep["primary"]["live_N"])
+        self.assertEqual(SG.evaluate(cases(6), {"kind": "monitor_cases"})["state"], "flag")   # default = derived
+
+    def test_fires_at_n_cases_with_z_below_cut(self):
+        st = SG.evaluate(cases(8), CASES)
+        self.assertEqual(st["state"], "flag")
+        r = next(x for x in st["path"] if x["week"] == st["flag_after_week"])
+        self.assertEqual(r["rows"], 6)                      # not before the 6th case
+        self.assertTrue(P.clearly_worse(r["z"]))
+        self.assertEqual((r["played"], round(r["said"], 2)), (0, 0.45))
+
+    def test_no_fire_at_n_minus_one_cases(self):
+        self.assertEqual(SG.evaluate(cases(5), CASES)["state"], "watch")
+        self.assertEqual(SG.evaluate(cases(5), dict(CASES, min_cases=5))["state"], "flag")
+
+    def test_no_fire_at_z_minus_1_9(self):
+        pairs = cases(12, played=3)
+        z = SG.evaluate(pairs, CASES)["path"][-1]["z"]
+        with mock.patch.object(P, "SEASON_BLOCK_Z", z - 0.1):      # the same season read against a cut just below
+            self.assertEqual(SG.evaluate(pairs, CASES)["state"], "watch")
+        with mock.patch.object(ST, "paired_diff", lambda *a, **k: {"z": -1.9, "mean": -0.1, "se": 0.05}):
+            self.assertEqual(SG.evaluate(cases(12), CASES)["state"], "watch")
+
+    def test_case_form_is_squared_points_form_is_absolute(self):
+        seen = []
+        real = ST.paired_diff
+
+        def spy(*a, **k):
+            seen.append(k.get("squared"))
+            return real(*a, **k)
+        with mock.patch.object(ST, "paired_diff", spy):
+            SG.evaluate(cases(3), CASES)
+            SG.evaluate(rows(range(1, 3)), RULE)
+        self.assertEqual(seen, [True] * 3 + [False] * 2)
+        st = SG.evaluate(cases(2, played=1, spread=0.0), CASES)     # d = (0-y)^2 - (p-y)^2 summed
+        self.assertAlmostEqual(st["path"][-1]["points"], (1 - 0.55 ** 2) + (0 - 0.45 ** 2))
+
+    def test_clusters_by_team_game(self):
+        """Two cases from one game are one cluster: the same 12 cases read as 6 games, not 12."""
+        seen = []
+        real = ST.paired_diff
+
+        def spy(a, b, c, **k):
+            seen.append(len(set(c)))
+            return real(a, b, c, **k)
+        with mock.patch.object(ST, "paired_diff", spy):
+            SG.evaluate(cases(12, per_game=2), CASES)
+        self.assertEqual(seen[-1], 6)
+
+    def test_tally_never_flags_and_one_walk(self):
+        self.assertEqual(SG.evaluate(cases(20), {"kind": "tally"})["state"], "watch")
+        a = SG.evaluate(cases(9, played=1), CASES)
+        b = SG.walk(cases(9, played=1), min_weeks=1, min_cases=6, squared=True)
+        self.assertEqual(a["path"], b["path"])
+
+    def test_entry_and_state_checks(self):
+        e = {"id": "x", "pos": "QB", "rule": CASES, "switch": {"kind": "hurt_served_week_pos", "remove": ["QB"]}}
+        good = SG.update(e, 2027, cases(8))
+        self.assertIsNone(SG._entry_problem(good))
+        early = copy.deepcopy(good)                         # a flag before the 6th case is a bad file
+        st = early["seasons"]["2027"]
+        st["flag_after_week"] = st["path"][2]["week"]
+        self.assertIn("not a fire", SG._entry_problem(early))
+        tal = dict(good, rule={"kind": "tally"})
+        self.assertIn("not a fire", SG._entry_problem(tal))
+        self.assertIn("min_cases", SG._entry_problem(dict(e, rule=dict(CASES, min_cases=0))))
+
+
+class LedgerKinds(unittest.TestCase):
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+
+    def entry(self, kind, pos="QB", rule=RULE):
+        return {"id": kind, "label": kind, "pos": pos, "rule": rule, "switch": {"kind": kind, "remove": pos.split(",")}}
+
+    def test_applied_reads_each_live_switch(self):
+        rp, os_ = self.d / "returns_params.json", self.d / "own_switch.json"
+        rp.write_text(json.dumps({"hurt_served": {"week": {"pos": {"QB": {"served": False}, "RB": {"served": True}}}}}))
+        os_.write_text(json.dumps({"positions": {"QB": True, "RB": True}}))
+        hurt, own = self.entry("hurt_served_week_pos"), self.entry("own_switch_pos")
+        mix = self.entry("mate_mix_pos", "RB,WR,TE")
+        import with_without as WW
+        with mock.patch.object(SG, "RETURNS_PARAMS", rp), mock.patch.object(SG, "OWN_SWITCH", os_):
+            self.assertTrue(SG.applied(hurt))               # QB not served: the change is off -> 'switched off'
+            rp.write_text(json.dumps({"hurt_served": {"week": {"pos": {"QB": {"served": True}}}}}))
+            self.assertFalse(SG.applied(hurt))
+            self.assertFalse(SG.applied(own))
+            os_.write_text(json.dumps({"positions": {"QB": False}}))
+            self.assertTrue(SG.applied(own))
+            rp.write_text("{broken")
+            self.assertFalse(SG.applied(hurt))              # unreadable: pending, never 'switched off'
+        with mock.patch.object(WW, "MIX", True), mock.patch.object(WW, "MIX_POS", ("RB", "WR", "TE")):
+            self.assertFalse(SG.applied(mix))
+        with mock.patch.object(WW, "MIX", False):
+            self.assertTrue(SG.applied(mix))
+        with mock.patch.object(WW, "MIX", True), mock.patch.object(WW, "MIX_POS", ("RB",)):
+            self.assertFalse(SG.applied(mix))               # still on at RB
+        with mock.patch.object(WW, "MIX", True), mock.patch.object(WW, "MIX_POS", ()):
+            self.assertTrue(SG.applied(mix))
+
+    def test_live_entries_load_and_read(self):
+        doc, warns = SG.load(SG.DEFAULT)
+        self.assertEqual(warns, [])
+        ids = {e["id"]: e for e in doc["changes"]}
+        self.assertEqual(set(ids), {"rb_share_split", "qb_hurt_this_week", "qb_own_model", "mate_in_doubt_mix"})
+        h = ids["qb_hurt_this_week"]
+        self.assertEqual((h["rule"]["kind"], h["rule"]["min_cases"]), ("monitor_cases", SG.GUARD_MIN_CASES))
+        self.assertEqual(h["remembers"], {"season": 2025, "pair": "0->family", "z": -2.57})
+        self.assertEqual(ids["qb_own_model"]["remembers"]["season"], 2023)
+        self.assertEqual(ids["mate_in_doubt_mix"]["switch"]["remove"], ["RB", "WR", "TE"])
+        for e in ids.values():
+            self.assertIsNone(SG.page_line(e, 2027))        # nothing graded: no page line, nothing alarming
+
+    def test_ledger_pairs_each_kind_and_missing_counted(self):
+        cl = ST.game_cluster(2026, 3, "AA", "BB")
+        rows_ = [
+            {"week": 3, "pos": "QB", "cluster": cl, "p_basis": "hurt", "p_play": 0.4, "played": False, "actual": 0.0},
+            {"week": 3, "pos": "QB", "cluster": cl, "p_basis": None, "p_play": 0.9, "played": True, "actual": 20.0,
+             "own_pts": 18.0, "bench_pts": 16.0},
+            {"week": 4, "pos": "QB", "cluster": cl, "played": True, "actual": 20.0, "own_pts": 18.0, "bench_pts": None},
+            {"week": 4, "pos": "WR", "cluster": cl, "played": True, "actual": 9.0, "healthy_pts": 10.0, "mate_doubt": 1.5},
+            {"week": 5, "pos": "TE", "cluster": cl, "played": True, "actual": 9.0, "healthy_pts": 7.0, "mate_doubt": None},
+            {"week": 5, "pos": "RB", "cluster": cl, "played": False, "actual": 0.0, "healthy_pts": 7.0, "mate_doubt": 0.0}]
+        p, m = SG.ledger_pairs(self.entry("hurt_served_week_pos"), rows_)
+        self.assertEqual([(x["off"], x["on"], x["actual"]) for x in p], [(0.0, 0.4, 0.0)])
+        p, m = SG.ledger_pairs(self.entry("own_switch_pos"), rows_)
+        self.assertEqual([(x["off"], x["on"]) for x in p], [(16.0, 18.0)])
+        self.assertEqual(m, {4: 1})                         # counted, never filled in
+        p, m = SG.ledger_pairs(self.entry("mate_mix_pos", "RB,WR,TE"), rows_)
+        self.assertEqual([(x["off"], x["on"]) for x in p], [(8.5, 10.0)])
+        self.assertEqual(m, {5: 1})
+        doc = SG.ledger_update({"changes": [self.entry("own_switch_pos"), dict(self.entry("share_split_pos"), id="rb")]},
+                               2026, rows_)
+        self.assertEqual([e["id"] for e in doc["changes"]], ["own_switch_pos"])
+        self.assertEqual(doc["changes"][0]["seasons"]["2026"]["missing_weeks"], [4])
+
+    def test_flag_switches_nothing_off(self):
+        files = [ROOT / "data" / "returns_params.json", ROOT / "data" / "own_switch.json", ROOT / "scripts" / "with_without.py"]
+        before = [f.read_bytes() for f in files]
+        e = dict(self.entry("hurt_served_week_pos", rule=CASES), seasons={})
+        led = [{"week": w["week"], "pos": "QB", "cluster": w["cluster"], "p_basis": "hurt", "p_play": w["on"],
+                "played": False, "actual": 0.0} for w in cases(10)]
+        ent = self.d / "entries.json"
+        ent.write_text(json.dumps({"version": 1, "changes": [e]}))
+        ok, notes = SG.write_ledger_state(2027, led, entries=ent, path=self.d / "led.json")
+        self.assertTrue(ok, notes)
+        doc, warns = SG.load_merged(None, ent, ledger=self.d / "led.json")
+        self.assertEqual(warns, [])
+        self.assertTrue(SG.fired(doc["changes"][0], 2027))
+        SG.owner_warnings(2027, ent)
+        self.assertEqual([f.read_bytes() for f in files], before)
+        # a flag stays for the season when the ledger later reads level
+        led2 = led + [dict(x, week=x["week"] + 20, played=True, actual=1.0, cluster=f"z{i}") for i, x in enumerate(led * 3)]
+        SG.write_ledger_state(2027, led2, entries=ent, path=self.d / "led.json")
+        doc, _ = SG.load_merged(None, ent, ledger=self.d / "led.json")
+        self.assertTrue(SG.fired(doc["changes"][0], 2027))
+
+    def test_unreadable_ledger_state_is_never_a_fire(self):
+        ent = self.d / "entries.json"
+        ent.write_text(json.dumps({"version": 1, "changes": [dict(self.entry("own_switch_pos"), seasons={})]}))
+        (self.d / "led.json").write_text("{nope")
+        doc, warns = SG.load_merged(None, ent, ledger=self.d / "led.json")
+        self.assertEqual(len(warns), 1)
+        self.assertFalse(SG.fired(doc["changes"][0], 2027))

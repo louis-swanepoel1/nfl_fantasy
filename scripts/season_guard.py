@@ -597,6 +597,8 @@ def wrap_line(entry, season) -> str | None:
         return _fit(f"{pre} flagged after {_at(entry, f)} (z {_fz(f.get('z'))}), now z {_fz(z)} after {at}. "
                     f"Switch it off?",
                     f"{lab}: flagged after {_at(entry, f)} this season. Switch it off?")
+    if z is None and is_cases(entry):
+        return _fit(f"{pre} too few cases for a read; watching.", f"{lab}: watching.")
     if z is None:
         return _fit(f"{pre} too few games for a read after {at}; watching.", f"{lab}: watching.")
     return _fit(f"{pre} season so far z {_fz(z)} after {at}; watching.", f"{lab}: watching.")
