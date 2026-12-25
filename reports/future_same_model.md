@@ -441,8 +441,10 @@ registered primary (`same_model_own_game`) passed. **It passed nowhere, so nothi
 - **Diagnostics are never built on:** `same_model_flat` (the cheap build) is a diagnostic, and it fails its own checks
   at every position anyway.
 - **What stays:** today's later-week structure. Week after next and later are (next week + neutral game) / 2. The
-  held 30% Base lean stays on both bases at RB and WR, as already approved for 2027. On these rows it is +0.27% miss
-  size (z 6.2) and +1.20 points on close calls; the same model is 0.39% worse than it.
+  30% Base lean stays on the mean basis at RB and WR (live: `later_weeks.R1_FLAT_BASES = ("mean",)`), and its
+  median-basis extension, approved for 2027 and held for this project, is no longer blocked by it: it is not on yet
+  and is its own build. On these rows the extension is +0.27% miss size (z 6.2) and +1.20 points on close calls; the
+  same model is 0.39% worse than it.
 - **Asked of the owner** (his request was "Future weeks should use the same model that is used for 'this week'"; the
   measured answer is that it costs accuracy):
   1. The same model costs, per position: RB 0.57% of miss size (starting RBs 0.94%) and 1.57% on five-week sums; WR
@@ -455,3 +457,13 @@ registered primary (`same_model_own_game`) passed. **It passed nowhere, so nothi
      one?
   3. A better line estimate for weeks with no posted line is its own idea. A perfect line would be worth 0.39% to
      this design (RB 0.91%).
+
+## Review (project manager, 25 Dec 2026)
+
+- `score.py run --no-record` re-run from the stored frame: `reports/future_same_model.json` reproduced byte for byte
+  (10 s); the registry's 8 registration lines are unchanged since commit 8c1222af and each has one result line.
+- The branch changes only `reports/future_same_model.*`, the registry file and `scripts/dev/futuremodel/`; no live
+  script, switch, data file or test changed, and no switch exists.
+- With numpy hidden: `tests.test_protocol`, `test_later_weeks`, `test_future`, `test_blend_live` pass (183 tests).
+- Not checked by the review: the 73-minute frame build itself (Task 1's equality checks were read, not re-run), and
+  the build-time estimate, which is offline and not from the Actions runner.
