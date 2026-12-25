@@ -186,6 +186,9 @@ over" hero would wait), midgame m7 (BBB at 4 h 05). It confirms that holding onl
   `tests.test_week_timing_page...test_each_rule_broken_on_purpose_fails` (subtest "the page ignores
   clock.unconfirmed", failure word "over too early"), and `tests.test_page...test_start_sit_unconfirmed_game_stays_this_week`
   ("Game on" missing).
+- **Page, two more breaks run on a copy of the page, timing harness on the held moments:**
+  - Start/Sit without his team (`ssRowGame` team null): fails with 3 "over too early".
+  - `gameState` without the team: fails with 9 "over too early".
 
 ## The owner's board, before / after (page text)
 Board: the last good owner's board `.cache/boards/11.json` (Week 16, built Thu 24 Dec 17:28 SAST). It was edited on a
@@ -215,8 +218,11 @@ lines that changed:
 Waivers is identical. At 03:05 SAST (7 h 05), every view is identical to the base page: the clock rules.
 
 ## Suites
-- `REQUIRE_BROWSER=1 python3 -m unittest tests.test_page tests.test_week_timing_page -v`: see the result line below.
-- `python3 scripts/dev/gate.py --no-numpy`: see below.
+- `REQUIRE_BROWSER=1 python3 -m unittest tests.test_page tests.test_week_timing_page -v`: **123 tests, OK, 2
+  skipped**, in 46 min 08 s (on 4 shared CPUs).
+- `python3 scripts/dev/gate.py --no-numpy` (network blocked, numpy hidden): **165 modules, 4,102 tests, OK, 0 failed,
+  89 skipped**, in 7 min 53 s.
+- The timing suite alone on the held fixture: 7.9 s.
 - `python3 scripts/dev/docs_check.py`: missing lines and tokens 0.
 
 ## Not done, and open points
