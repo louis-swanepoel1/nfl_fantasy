@@ -93,6 +93,9 @@ class Inputs:
     refreshed: dict = field(default_factory=dict)
     now: datetime | None = None
     warnings: list = field(default_factory=list)   # non-fatal problems shown on the page
+    # Sleeper's schedule feed ({(week, home, away) nflverse codes: status}, gameclock.sleeper_status), read
+    # once a build; None when the fetch failed or wasn't made. The schedule rows carry it (gameclock.stamp).
+    game_status: dict | None = None
     id_map: dict = field(default_factory=dict)     # Sleeper id -> gsis id
     matrix: object | None = None                   # matrix.Universe: enables the decision matrix
     signals: dict = field(default_factory=dict)    # live-only: Sleeper trending adds, news; ranks for the ledger only
@@ -155,6 +158,7 @@ class Data:
                     "game_id": g["game_id"], "opp": opp, "home": home, "kickoff": ko,
                     "weekday_et": g["weekday"], "spread": team_spread, "total": total,
                     "dome": g.get("roof") in ("dome", "closed"),
+                    "confirmed": GC.confirmed_of(g),   # a feed says the game is over (gameclock.state)
                 }
                 if hs is not None and as_ is not None and wk < week:
                     self.score[(side, wk)] = (hs, as_) if home else (as_, hs)
@@ -1853,6 +1857,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             "flags": [], "exp_targets": None, "exp_carries": None, "exp_pts": None,
             "share_l4": None, "weighted_share": None, "recent_pts": None, "ros": None,
             "_ko": g["kickoff"] if g else None,
+            "_conf": g.get("confirmed") if g else None,
         }
         if g is None:
             p["flags"].append({"code": "bye", "level": "high", "text": f"Bye in Week {wk}"})
@@ -2258,6 +2263,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         wv.pop("_fa_gain", None)
     for p in players:
         p.pop("_ko", None)
+        p.pop("_conf", None)
     for sw in swaps:
         sw.pop("lineup", None)
         sw.pop("apply", None)
@@ -2315,7 +2321,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                                       **(getattr(ctx, "pregame_values", {}) or {})}, inp.sleeper_players,
                 team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk}, names=inp.team_names,
                 done_teams={t for (t, w), g in d.games.items() if w == wk
-                            and GC.game_over(g.get("kickoff"), now_)},
+                            and GC.game_over(g.get("kickoff"), now_, g.get("confirmed"))},
                 # Every team's kickoff, so a starter whose game is under way uses his points so far.
                 kickoffs={t: g["kickoff"] for (t, w), g in d.games.items() if w == wk and g.get("kickoff")},
                 now=now_,
@@ -2340,10 +2346,10 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                     week=wk, my_roster_id=inp.roster_id, rosters=inp.rosters, names=inp.team_names,
                     team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk},
                     played_teams={t for (t, w), g in d.games.items() if w == wk
-                                  and GC.game_over(g.get("kickoff"), now)},
+                                  and GC.game_over(g.get("kickoff"), now, g.get("confirmed"))},
                     # Games under way: points so far plus the share of the game left, by the clock.
                     started_teams={t: sim.game_left(g["kickoff"], now) for (t, w), g in d.games.items()
-                                   if w == wk and GC.state(g.get("kickoff"), now) == GC.LIVE},
+                                   if w == wk and GC.state(g.get("kickoff"), now, g.get("confirmed")) == GC.LIVE},
                     all_views=inp.all_teams,
                     # Playoff weeks: the brackets played out (bracket_odds.py).
                     brackets=inp.brackets)
@@ -2448,7 +2454,13 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     start_sit.attach(board, ctx, inp, now_)
     # The game clock (gameclock.board_clock: build time, week, every team's kickoff, game length, last
     # kickoff), the one place board.clock is written. Before the suggestions, which time each item by it.
-    board["clock"] = GC.board_clock(inp.schedule, inp.season, board.get("week", inp.week), now_)
+    board["clock"] = GC.board_clock(inp.schedule, inp.season, board.get("week", inp.week), now_,
+                                    feed="sleeper" if getattr(inp, "game_status", None) is not None else None)
+    # A game final by the clock alone (no feed spoke, or Sleeper's wait ran out): one warning.
+    fb_note = GC.fallback_warning(inp.schedule, inp.season, board.get("week", inp.week), now_,
+                                  getattr(inp, "game_status", None) is not None)
+    if fb_note and fb_note not in warnings:
+        warnings.append(fb_note)
     # Suggestions on each view (scripts/suggestions.py): at most three short calls per
     # view, each with its reason, read from the finished board.
     try:
@@ -3386,14 +3398,14 @@ def _chance(p: dict) -> float:
 
 def lock_played(players: list[dict], live_pts: dict, now: datetime) -> None:
     """Every row whose game has kicked off (gameclock): locked, "live" then "final" GC.GAME_LENGTH
-    after kickoff, with Sleeper's points so far. Pre-game matchup context (QB vs defense, the defense
+    after kickoff once a feed confirms it (the row's `_conf`, gameclock.state), with Sleeper's points so far. Pre-game matchup context (QB vs defense, the defense
     card: who is out, expected sacks and takeaways) describes a game now under way, so a played row
     doesn't publish it; nothing else reads it (week timing audit D10)."""
     for p in players:
         ko = p.get("_ko")
         if GC.kicked_off(ko, now):
             p["locked"] = True
-            p["game_state"] = GC.state(ko, now)
+            p["game_state"] = GC.state(ko, now, p.get("_conf"))
             p.pop("qb_matchup", None)
             p.pop("def_card", None)
             if p["id"] in live_pts:
