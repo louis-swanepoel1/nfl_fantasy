@@ -244,7 +244,9 @@ def section() -> str:
           "`d.out_now` is set from league-wide statuses.",
           "- `shared` does not cache a failure, so a later board retries with the same inputs.",
           "- No runtime logic changed. Only the evidence paragraph of `scripts/derived_rbfirst.py`'s docstring was "
-          "updated (comment only; `ON`, `SHIFT` and the code untouched)."]
+          "updated (comment only; `ON`, `SHIFT` and the code untouched).",
+          "- Gate after that docstring change: `python3 scripts/dev/gate.py --no-numpy`: 161 modules, network "
+          "blocked, numpy hidden, 3,981 tests OK (89 skipped)."]
     o += ["", "### What was not checked (round 2)", "",
           "- No live replay and no board build: the live rule ran on nflverse's weekly rosters and injury reports "
           "standing in for Sleeper's team and status. Sleeper's own history does not exist.",

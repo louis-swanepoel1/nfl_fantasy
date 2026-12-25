@@ -149,6 +149,7 @@ Only the primary can adopt. All rows = the 7,967 RB rows; live rows = that varia
 - `waivers.hurt_pending_ids(ctx)` reads `ctx.matrix_values`, league-wide values. `waivers.mates_out` is called with an empty player id and a fresh local cache; its report index is itself shared per week; `d.out_now` is set from league-wide statuses.
 - `shared` does not cache a failure, so a later board retries with the same inputs.
 - No runtime logic changed. Only the evidence paragraph of `scripts/derived_rbfirst.py`'s docstring was updated (comment only; `ON`, `SHIFT` and the code untouched).
+- Gate after that docstring change: `python3 scripts/dev/gate.py --no-numpy`: 161 modules, network blocked, numpy hidden, 3,981 tests OK (89 skipped).
 
 ### What was not checked (round 2)
 
