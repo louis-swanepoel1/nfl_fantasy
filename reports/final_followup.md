@@ -304,7 +304,7 @@ builds for one game.
 All 14 new lines fire where their comments say, in EST and EDT (offsets recomputed: 7 h 03 to 7 h 13 for the
 wait-out lines, 4 h 53 and 5 h 23 for the Sunday lines). Sunday-night and Monday-night marks fall on Monday and Tuesday
 UTC and the weekday fields say so. None starts with `10 ` (the workflow's test for a regular build), none is a
-ranks cron, none fires in the same minute as a regular build. Changing any one I tried (8 of 8) fails a test.
+ranks cron, none fires in the same minute as a regular build. Changing any one I tried (10 of 10) fails a test.
 
 ### Page (R3), read whole
 One rule: `stateAt` holds the only 4 h test (`lenMs` appears nowhere else). An older board has `waitMs` 0 and an
@@ -315,7 +315,7 @@ board over 30 hours old is past every hold (a hold ends at most 3 h after its bu
 over" rewrite is provably the same as before (it applies only when the last kickoff is after the build, and any
 held game ends at least an hour earlier), so it cannot be tested apart.
 
-### Breaks of my own (25; 21 caught, 4 survive, 1 of the 21 equivalent)
+### Breaks of my own (25: 20 caught, 4 survive, 1 equivalent and so uncatchable)
 - **Gate, 7 of 8 caught:** grace 10 minutes; wait-out 10 minutes late; "the rest seen, one still on" builds again;
   a lone unfinished game builds; an unreadable board builds at 7 h; not complete read as no feed from 4 h; wait-out
   at 6 h. Survivor: B1.
