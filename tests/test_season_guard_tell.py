@@ -161,6 +161,9 @@ class PageWarning(Files):
         self.assertNotIn("base_warnings", src[snap + 40:call])              # not re-taken in between
         self.assertEqual(src.count("season_guard.owner_warnings("), 1)
         self.assertNotIn("season_guard", (ROOT / "scripts" / "league_boards.py").read_text())
+        guard = src[call - 300:call + 300]
+        self.assertNotIn("inputs.warnings.append", guard)                 # a failure is a build-log note only
+        self.assertIn("season guard (build log only)", guard)
 
     def test_other_teams_inputs_never_hold_it(self):
         import league_boards as LB
@@ -343,6 +346,158 @@ class Scorecard(Files):
         self.assertEqual(b["lines"], ["Not evaluated (RuntimeError)."])
         self.assertEqual(G.season_guard_lines(None, SEASON), ["Not evaluated: no guarded change was read."])
 
+
+
+# ------------------------------------------------------------------ CI's take and the owner's answer
+class Take(Files):
+    def run_take(self, src, dst):
+        import contextlib
+        import io
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = SG.main(["take", str(src)] if src is not None else ["take"]) if dst is None else None
+        return rc, buf.getvalue()
+
+    def test_a_valid_state_is_copied(self):
+        dst = self.dir / "cache" / "season_guard.json"
+        ok, notes = SG.take(self.state("path"), dst)
+        self.assertTrue(ok, notes)
+        self.assertEqual(json.loads(dst.read_text()), STATES["path"])
+        self.assertEqual(SG.load(dst)[1], [])
+
+    def test_missing_truncated_or_wrong_shape_is_no_copy_a_note_and_exit_0(self):
+        import contextlib
+        import io
+        legacy = {"version": 1, "season": SEASON, "changes": {"rb_share_split": {"state": "off",
+                                                                                  "_".join(("off_after", "week")): 7}}}
+        good = json.dumps(STATES["path"])
+        for name, body in (("missing", None), ("truncated", good[: len(good) // 2]), ("legacy", json.dumps(legacy)),
+                           ("list", "[1, 2]"), ("bad_entry", json.dumps({"version": 1, "changes": [{"id": "x"}]}))):
+            dst = self.dir / f"dst_{name}.json"
+            src = self.dir / f"src_{name}.json"
+            if body is not None:
+                src.write_text(body)
+            ok, notes = SG.take(src, dst)
+            self.assertFalse(ok, name)
+            self.assertFalse(dst.exists(), name)
+            self.assertTrue(notes and notes[0].startswith("season guard:"), (name, notes))
+            buf = io.StringIO()
+            with mock.patch.object(SG, "CACHE_STATE", dst), contextlib.redirect_stdout(buf):
+                self.assertEqual(SG.main(["take", str(src)]), 0)
+            self.assertFalse(dst.exists(), name)
+            self.assertIn("season guard:", buf.getvalue())
+
+    def test_a_flag_once_read_is_kept_for_the_season(self):
+        dst = self.dir / "season_guard.json"
+        self.assertTrue(SG.take(self.state("fire"), dst)[0])
+        # an unreadable branch file, a missing one: the cache keeps its flag untouched
+        for src in (self.write("broken.json", MALFORMED), self.dir / "gone.json"):
+            ok, notes = SG.take(src, dst)
+            self.assertFalse(ok)
+            self.assertTrue(any("kept as it was" in n for n in notes), notes)
+            self.assertTrue(SG.fired(SG.load(dst)[0]["changes"][0], SEASON))
+        # the same season without the flag (a later week, the rows level again): the flag is merged in
+        later = copy.deepcopy(STATES["fire"])
+        later["changes"][0]["seasons"][str(SEASON)] = season(10)
+        ok, notes = SG.take(self.write("later.json", later), dst)
+        self.assertTrue(ok)
+        self.assertTrue(any("kept the flag" in n for n in notes), notes)
+        doc, warns = SG.load_merged(dst, entries=self.entries)
+        self.assertEqual(warns, [])
+        e = doc["changes"][0]
+        self.assertTrue(SG.fired(e, SEASON))
+        self.assertEqual(e["seasons"][str(SEASON)]["flag_after_week"], 8)
+        self.assertEqual(SG.latest(e, SEASON)["week"], 10)                     # the newer path is kept
+        self.assertEqual(SG._fire_row(e, SEASON)["z"], -2.3)                  # the row it fired on
+        # a new season in the new file starts on watch; last season's flag stays with last season
+        nxt = copy.deepcopy(later)
+        nxt["changes"][0]["seasons"] = {str(SEASON + 1): season(3)}
+        self.assertTrue(SG.take(self.write("next.json", nxt), dst)[0])
+        e = SG.load(dst)[0]["changes"][0]
+        self.assertTrue(SG.fired(e, SEASON))
+        self.assertFalse(SG.fired(e, SEASON + 1))
+
+    def test_update_keeps_a_flag_and_a_kept_flag_must_be_a_fire(self):
+        e = entry()
+        worse = [(w, f"g{w}{k}", 10.0 + (1 if k % 2 else -1) * 0.2 * k, 13.0 + 0.1 * k, 10.0)
+                 for w in range(1, 9) for k in range(8)]
+        e1 = SG.update(e, SEASON, worse)
+        self.assertTrue(SG.fired(e1, SEASON))
+        f = e1["seasons"][str(SEASON)]["flag_after_week"]
+        level = [(w, c, off, off, y) for (w, c, off, on, y) in worse]
+        e2 = SG.update(e1, SEASON, level)
+        st = e2["seasons"][str(SEASON)]
+        self.assertEqual((st["state"], st["flag_after_week"]), ("flag", f))
+        self.assertEqual(SG._entry_problem(e2), None)
+        bad = copy.deepcopy(e2)
+        bad["seasons"][str(SEASON)]["flag_row"]["z"] = 0.5                    # a kept flag that was never a fire
+        self.assertIsNotNone(SG._entry_problem(bad))
+        self.assertFalse(SG.fired(SG.update(e1, SEASON + 1, level), SEASON + 1))
+
+
+class Answer(Files):
+    def setUp(self):
+        super().setUp()
+        self.data = self.write("season_guard.json", json.loads((ROOT / "data" / "season_guard.json").read_text()))
+
+    def cli(self, *args):
+        import contextlib
+        import io
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(SG, "DEFAULT", self.data), contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(err):
+            rc = SG.main(["answer", *args])
+        return rc, out.getvalue() + err.getvalue()
+
+    def test_writes_the_word_and_a_utc_time_and_nothing_else(self):
+        others = {p: p.read_bytes() for p in (ROOT / "data" / "blend_switch.json", ROOT / "data" / "season_guard.json",
+                                              ROOT / "scripts" / "model.py")}
+        rc, out = self.cli("rb_share_split", "2027", "off")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("no switch changed", out)
+        a = json.loads(self.data.read_text())["changes"][0]["answers"]["2027"]
+        self.assertEqual(a["word"], "off")
+        self.assertRegex(a["at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual(SG.load(self.data)[1], [])
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["entries.json", "season_guard.json"])  # atomic
+        for p, b in others.items():
+            self.assertEqual(p.read_bytes(), b, p)                         # no switch, no model, no tracked file
+        self.assertEqual(self.cli("rb_share_split", "2027", "keep")[0], 0)  # a later word replaces it
+        self.assertEqual(json.loads(self.data.read_text())["changes"][0]["answers"]["2027"]["word"], "keep")
+
+    def test_refuses_and_leaves_the_file_unchanged(self):
+        before = self.data.read_bytes()
+        for args in (("other", "2027", "off"), ("rb_share_split", "27x", "off"), ("rb_share_split", "2027.5", "off"),
+                     ("rb_share_split", "2027", "Off"), ("rb_share_split", "2027", "switch it off"),
+                     ("rb_share_split", "2027")):
+            rc, out = self.cli(*args)
+            self.assertNotEqual(rc, 0, args)
+            self.assertEqual(self.data.read_bytes(), before, args)
+
+    def test_the_answer_survives_the_merge_and_stops_the_question(self):
+        state = self.state("fire")
+        before, _ = SG.load_merged(state, entries=self.data)
+        self.assertIn("Switch it off?", SG.wrap_line(before["changes"][0], SEASON))
+        SG.answer("rb_share_split", SEASON, "off", path=self.data)
+        doc, warns = SG.load_merged(state, entries=self.data)              # the weekly state does not know it
+        self.assertEqual(warns, [])
+        e = doc["changes"][0]
+        self.assertEqual(e["seasons"][str(SEASON)]["owner"]["word"], "off")
+        for line in (SG.wrap_line(e, SEASON), SG.page_line(e, SEASON)):
+            self.assertNotIn("Switch it off?", line)
+            self.assertIn("off on the owner's word", line)
+            check_words(self, line)
+        (n,) = wrap.guard_notes(doc, SEASON, None)
+        self.assertNotIn("Switch it off?", n["message"] + n["revisit"])
+        check_words(self, n["revisit"])
+        SG.answer("rb_share_split", SEASON, "keep", path=self.data)
+        doc, _ = SG.load_merged(state, entries=self.data)
+        e = doc["changes"][0]
+        self.assertIsNone(SG.page_line(e, SEASON))
+        line = SG.wrap_line(e, SEASON)
+        self.assertIn("kept on the owner's word", line)
+        self.assertNotIn("Switch it off?", line)
+        check_words(self, line)
 
 if __name__ == "__main__":
     unittest.main()

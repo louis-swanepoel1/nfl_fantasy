@@ -447,11 +447,13 @@ def main() -> None:
     base_warnings = list(inputs.warnings)
     # The season guard (owner, 25 Dec 2026, "Watch and tell"; scripts/season_guard.py): on a fire, one line
     # pointing to the Wrap, on the OWNER's board only: added after the other teams' snapshot above. It only tells.
+    # It reads season_guard.state_path() (.cache/season_guard.json in CI, taken from blend-train by board.yml);
+    # a missing or broken state is a build-log note, never a page line and never a failed build.
     try:
         import season_guard
         inputs.warnings.extend(season_guard.owner_warnings(inputs.season))
     except Exception as e:  # noqa: BLE001
-        inputs.warnings.append(f"Season guard not evaluated ({type(e).__name__})")
+        print(f"season guard (build log only): not evaluated ({type(e).__name__})")
     inputs.all_teams = others > 0
     ctx = Ctx(inputs)
     board = board_with_clock(inputs, ctx)

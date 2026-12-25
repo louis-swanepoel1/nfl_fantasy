@@ -220,6 +220,112 @@ class TestGuardEval(unittest.TestCase):
         self.assertEqual(e["state"], "watch")                       # 5 graded weeks: never a fire
 
 
+class TestOneVocabulary(unittest.TestCase):
+    """The weekly job writes exactly what the tell path reads (season_guard's format, watch/flag)."""
+
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._t.name)
+
+    def tearDown(self):
+        self._t.cleanup()
+
+    def test_fallback_and_default_are_gone(self):
+        for name in ("_".join(("_guard_evaluate", "fallback")), "guard_evaluate", "_".join(("GUARD", "DEFAULT")), "guard_rule",
+                     "GUARD_MIN_WEEKS"):
+            self.assertFalse(hasattr(TW, name), name)
+        src = (ROOT / "scripts" / "dev" / "train_weekly.py").read_text()
+        for word in ("_".join(("off_after", "week")), " ".join(("train_weekly", "fallback"))):
+            self.assertNotIn(word, src)
+
+    def test_a_wrong_shape_from_the_evaluator_raises_and_writes_nothing(self):
+        import season_guard as SG
+        A = Arms(self.tmp, season_rows())
+        legacy = lambda entry, season, pairs: dict(entry, seasons={str(season): {  # noqa: E731
+            "state": "off", "_".join(("off_after", "week")): 7, "path": []}})
+        for bad in (legacy, lambda e, s, p: None, lambda e, s, p: dict(e, seasons={})):
+            with mock.patch.object(SG, "update", side_effect=bad), self.assertRaises(RuntimeError):
+                A.run()
+        self.assertEqual(A.written(), [])
+
+    def test_the_rule_is_the_entrys_own(self):
+        import season_guard as SG
+        f = self.tmp / "sg.json"
+        doc = json.loads((ROOT / "data" / "season_guard.json").read_text())
+        doc["changes"][0]["rule"]["min_weeks"] = 9
+        f.write_text(json.dumps(doc))
+        e = Arms(self.tmp, season_rows()).run(config=f)
+        self.assertEqual((e["state"], e["flag_after_week"], e["min_weeks"]), ("flag", 10, 9))   # weeks 2..10: the 9th
+        doc["changes"][0]["rule"]["kind"] = "auto_off"
+        f.write_text(json.dumps(doc))
+        with self.assertRaises(SystemExit):
+            Arms(self.tmp / "b", season_rows()).run(config=f)
+        self.assertEqual(SG.GUARD_MIN_WEEKS, 6)
+
+    def _states(self, obj):
+        out = []
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if k == "state":
+                    out.append(v)
+                out += self._states(v)
+        elif isinstance(obj, list):
+            for v in obj:
+                out += self._states(v)
+        return out
+
+    def test_written_state_loads_through_load_merged_with_the_same_lines_as_update(self):
+        import season_guard as SG
+        for kind, rows in (("fire", season_rows()), ("quiet", [r[:6] + (r[5],) for r in season_rows()])):
+            A = Arms(self.tmp / kind, rows)
+            A.run()
+            sf = A.out / "season_guard_state.json"
+            text = sf.read_text()
+            for word in ("_".join(("off_after", "week")), '"on"', '"off"'):
+                self.assertNotIn(word, text)
+            raw = json.loads(text)
+            self.assertTrue(set(self._states(raw)) <= set(SG.STATES), self._states(raw))
+            doc, warns = SG.load(sf)
+            self.assertEqual(warns, [])
+            merged, warns = SG.load_merged(sf, SG.DEFAULT)
+            self.assertEqual(warns, [])
+            (e,) = merged["changes"]
+            pairs = json.loads(gzip.decompress((A.out / TW.GUARD_ID / "pairs_2027.json.gz").read_bytes()))["rows"]
+            entry = json.loads(SG.DEFAULT.read_text())["changes"][0]
+            direct = SG.update(entry, 2027, pairs)
+            self.assertEqual(SG.wrap_line(e, 2027), SG.wrap_line(direct, 2027))
+            self.assertEqual(SG.page_line(e, 2027), SG.page_line(direct, 2027))
+            self.assertEqual(e["seasons"]["2027"]["path"], direct["seasons"]["2027"]["path"])
+            self.assertEqual(SG.fired(e, 2027), kind == "fire")
+
+    def test_told_and_the_owners_answer_survive_a_weekly_re_evaluation(self):
+        import season_guard as SG
+        A = Arms(self.tmp, season_rows())
+        A.run(week=10)
+        sf = A.out / "season_guard_state.json"
+        doc = json.loads(sf.read_text())
+        doc["changes"][0] = SG.mark_told(doc["changes"][0], 2027, "wrap", 10)
+        sf.write_text(json.dumps(doc))
+        cfg = self.tmp / "sg.json"
+        cfg.write_text((ROOT / "data" / "season_guard.json").read_text())
+        SG.answer(TW.GUARD_ID, 2027, "keep", path=cfg)
+        e = A.run(week=18, config=cfg)
+        self.assertEqual(e["told"]["wrap"], 10)
+        self.assertEqual(e["owner"]["word"], "keep")
+        merged, warns = SG.load_merged(sf, cfg)
+        self.assertEqual(warns, [])
+        self.assertNotIn("Switch it off?", SG.wrap_line(merged["changes"][0], 2027))
+        self.assertIn("kept on the owner's word", SG.wrap_line(merged["changes"][0], 2027))
+
+    def test_a_broken_earlier_state_is_an_error_not_a_fresh_start(self):
+        A = Arms(self.tmp, season_rows())
+        A.out.mkdir(parents=True)
+        (A.out / "season_guard_state.json").write_text('{"version": 1, "season": 2027, "changes": {}}')
+        with self.assertRaises(SystemExit):
+            A.run()
+        self.assertEqual(A.written(), ["season_guard_state.json"])
+
+
 class TestReviewClusters(unittest.TestCase):
     """Review, 25 Dec 2026: the z is clustered by team-game (two rows a game here), and a team-game the arms
     disagree on is refused."""
@@ -434,7 +540,7 @@ class GuardArm(unittest.TestCase):
     def test_change_is_read_from_data_season_guard_json_only(self):
         e = TW.guard_change(TW.GUARD_ID)                                 # the tracked file, nothing built in
         self.assertEqual(e["switch"], {"kind": "share_split_pos", "remove": ["RB"]})
-        self.assertFalse(hasattr(TW, "GUARD_DEFAULT"))
+        self.assertFalse(hasattr(TW, "_".join(("GUARD", "DEFAULT"))))
         with self.assertRaises(SystemExit) as cm:
             TW.guard_change(TW.GUARD_ID, self.d / "none.json")          # a missing file names the reason
         self.assertIn("missing", str(cm.exception))
@@ -760,6 +866,27 @@ class TestReviewArm(unittest.TestCase):
 
 
 class GuardWorkflow(unittest.TestCase):
+    def test_the_deploy_gate_runs_the_guard_suites(self):
+        text = (ROOT / ".github" / "workflows" / "board.yml").read_text()
+        import re
+        m = re.search(r"^  OFFLINE_TESTS: >-\n((?:    .+\n)+)", text, re.M)
+        mods = m.group(1).split()
+        for suite in ("tests.test_season_guard", "tests.test_season_guard_tell", "tests.test_guard_arm"):
+            self.assertIn(suite, mods)
+
+    def test_the_build_takes_the_weekly_state_softly(self):
+        text = (ROOT / ".github" / "workflows" / "board.yml").read_text()
+        i = text.index("- name: Season guard state from the training branch")
+        block = text[i:text.index("- name:", i + 10)]
+        self.assertIn("continue-on-error: true", block)
+        self.assertNotIn("if:", block.split("run:")[0])                   # every build, blend on or off
+        self.assertIn("git cat-file -e FETCH_HEAD:guard/season_guard_state.json", block)
+        self.assertIn("python3 scripts/season_guard.py take ../guard-state/season_guard_state.json", block)
+        self.assertLess(text.index("- name: Restore data cache"), i)       # after .cache is restored
+        self.assertLess(i, text.index("- name: Build data/board.json"))
+        save = text.index("- name: Save data cache")
+        self.assertIn("path: .cache", text[save:save + 200])               # .cache/season_guard.json persists
+
     def test_guard_step_has_its_own_time_limit_inside_the_jobs(self):
         _, g = self.ttw.step_named(self.wf, "train", "Season guard")
         job = int(self.wf["jobs"]["train"]["timeout-minutes"])

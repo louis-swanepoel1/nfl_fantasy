@@ -7,7 +7,8 @@
     python scripts/dev/train_weekly.py restore-store DIR       # the data branch's stores -> .cache
     python scripts/dev/train_weekly.py save-store DIR          # .cache -> the data branch's stores (+ data/models)
     python scripts/dev/train_weekly.py guard-eval [--id ID --season S --week W --on-wf F --off-wf F --out DIR]
-                                                               # the season guard's pairs and state (stdlib)
+                                                               # the season guard's pairs and state (stdlib),
+                                                               # in season_guard's format (watch / flag)
     python scripts/dev/train_weekly.py overlay DIR/models [--season S --week W]  # data/models <- the branch's
                                                                # exports where newer and accepted by the live loader
 
@@ -760,8 +761,10 @@ def overlay(branch_models: Path, models: Path = MODELS, build=None) -> dict:
 # ---------------------------------------------------------------------------------------------- season guard
 # Watch and tell (owner, 25 Dec 2026; reports/season_guard.md 3.3-3.4, the contract in reports/season_guard_arm.md):
 # the off arm of a guarded change is a second walk-forward file; guard_eval pairs its graded rows with the on arm's
-# for one season and writes the season-to-date path and the state. Standard library only (CI re-checks it without
-# numpy). Nothing here changes what a build serves.
+# for one season and re-evaluates the season with season_guard.update (the one evaluator), writing the state in
+# season_guard's own format (watch / flag / flag_after_week), which board.yml takes into .cache/season_guard.json
+# for the tell path. A flag only tells: nothing switches off without the owner's word (a normal switch PR).
+# Standard library only (CI re-checks it without numpy). Nothing here changes what a build serves.
 GUARD = CACHE / "guard"
 GUARD_ID = "rb_share_split"
 GUARD_POS = "RB"

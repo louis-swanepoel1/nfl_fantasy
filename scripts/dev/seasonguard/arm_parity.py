@@ -30,6 +30,7 @@ for p in (SCRIPTS, SCRIPTS / "dev", HERE):
 
 import protocol as P  # noqa: E402
 import replay as RP  # noqa: E402
+import season_guard as SG  # noqa: E402
 import train_weekly as TW  # noqa: E402
 
 RES = Path(os.environ.get("SPLIT_RES", "/tmp/claude-0/s/411218860976/scratchpad/splitrebuild/res"))
@@ -83,13 +84,13 @@ def parity(got):
     per, ok = {}, True
     for s, (e, pairs) in got.items():
         wk, cl, off, on, y = arrays(pairs)
-        info, _ = RP.replay(y, off, on, np.full(len(y), s), wk, cl, N=TW.GUARD_MIN_WEEKS, Z=P.SEASON_BLOCK_Z)
+        info, _ = RP.replay(y, off, on, np.full(len(y), s), wk, cl, N=SG.GUARD_MIN_WEEKS, Z=P.SEASON_BLOCK_Z)
         rp = info[s]
         weeks = sorted(set(wk.tolist()))
         gaps, rows_ok = [], True
         for i, step in enumerate(e["path"]):
             w = step["week"]
-            if i + 1 < TW.GUARD_MIN_WEEKS:
+            if i + 1 < SG.GUARD_MIN_WEEKS:
                 continue
             m = wk <= w
             if int(m.sum()) != step["rows"]:
@@ -97,15 +98,15 @@ def parity(got):
             zr = rp["path"][w]
             ze = step["z"]
             gaps.append(abs(ze - zr) if (ze is not None and zr is not None) else (0.0 if ze == zr else math.inf))
-        fire_e = e["off_after_week"]
+        fire_e = e["flag_after_week"]
         same_fire = fire_e == rp["fire"]
         passed = rows_ok and same_fire and (max(gaps) if gaps else 0.0) <= TOL and weeks == [p["week"] for p in e["path"]]
         ok &= passed
-        zs = [p["z"] for i, p in enumerate(e["path"]) if i + 1 >= TW.GUARD_MIN_WEEKS and p["z"] is not None]
+        zs = [p["z"] for i, p in enumerate(e["path"]) if i + 1 >= SG.GUARD_MIN_WEEKS and p["z"] is not None]
         per[s] = {"rows": len(y), "weeks": len(weeks), "max_abs_z_gap": max(gaps) if gaps else None,
                   "rows_match": rows_ok, "fire_eval": fire_e, "fire_replay": rp["fire"], "same_fire": same_fire,
                   "z_end": e["path"][-1]["z"], "z_min_from_6th": min(zs) if zs else None,
-                  "points_end": e["path"][-1]["points"], "evaluator": e["evaluator"], "pass": passed}
+                  "points_end": e["path"][-1]["points"], "evaluator": "season_guard.evaluate", "pass": passed}
     return ok, per
 
 
@@ -166,7 +167,7 @@ def vs_report(got):
         m = C["season"] == s
         key = {f"{int(w)}|{p}": i for i, (w, p) in enumerate(zip(C["week"][m], C["pid"][m]))}
         offF, onG, yC, wkC, clC = (C["served_F"][m], C["served_G"][m], C["y"][m], C["week"][m], C["cluster"][m])
-        info, _ = RP.replay(yC, offF, onG, np.full(m.sum(), s), wkC, clC, N=TW.GUARD_MIN_WEEKS, Z=P.SEASON_BLOCK_Z)
+        info, _ = RP.replay(yC, offF, onG, np.full(m.sum(), s), wkC, clC, N=SG.GUARD_MIN_WEEKS, Z=P.SEASON_BLOCK_Z)
         rows = pairs["rows"]
         gap = 0.0
         shared = 0
@@ -180,8 +181,8 @@ def vs_report(got):
         zr = info[s]["path"][max(info[s]["path"])]
         ze = e["path"][-1]["z"]
         per[s] = {"rows_eval": len(rows), "rows_report": int(m.sum()), "shared": shared, "max_number_gap": gap,
-                  "z_end_eval": ze, "z_end_report": zr, "z_gap": abs(ze - zr), "fire_eval": e["off_after_week"],
-                  "fire_report": info[s]["fire"], "fire_differs": e["off_after_week"] != info[s]["fire"]}
+                  "z_end_eval": ze, "z_end_report": zr, "z_gap": abs(ze - zr), "fire_eval": e["flag_after_week"],
+                  "fire_report": info[s]["fire"], "fire_differs": e["flag_after_week"] != info[s]["fire"]}
     return {"seasons": per, "max_number_gap": big, "max_z_gap": max(v["z_gap"] for v in per.values()),
             "any_fire_differs": any(v["fire_differs"] for v in per.values())}
 
@@ -197,16 +198,16 @@ def controls():
         e = TW.guard_eval(s, LAST, on_wf=RES / "F" / "wf" / "RB.json.gz", off_wf=tagged("F"),
                           on_mat=RES / "F" / "mat", off_mat=RES / "F" / "mat", out=same)
         a[s] = {"points_max_abs": max(abs(p["points"]) for p in e["path"]),
-                "z_max_abs": max(abs(p["z"] or 0.0) for p in e["path"]), "fire": e["off_after_week"]}
+                "z_max_abs": max(abs(p["z"] or 0.0) for p in e["path"]), "fire": e["flag_after_week"]}
     out["self"] = {"seasons": a, "exactly_zero": all(v["points_max_abs"] == 0.0 and v["z_max_abs"] == 0.0
                                                     for v in a.values()),
                    "never_fires": all(v["fire"] is None for v in a.values())}
     plc = run_eval("G", "Gs2", "placebo")
     out["placebo_G_Gs2"] = {s: {"z_end": e["path"][-1]["z"],
                                 "z_min_from_6th": min((p["z"] for i, p in enumerate(e["path"])
-                                                       if i + 1 >= TW.GUARD_MIN_WEEKS and p["z"] is not None),
+                                                       if i + 1 >= SG.GUARD_MIN_WEEKS and p["z"] is not None),
                                                       default=None),
-                                "fire": e["off_after_week"]} for s, (e, _) in plc.items()}
+                                "fire": e["flag_after_week"]} for s, (e, _) in plc.items()}
     # (c) refusals, in memory
     on_st = TW._guard_wf(RES / "G" / "wf")
     off_st = TW._guard_wf(tagged("F"))
@@ -242,7 +243,7 @@ def _refused(fn):
 def score():
     got = run_eval("F", "G", "FG")
     ok, per = parity(got)
-    res = {"primary": {"pass": ok, "seasons": per, "tolerance": TOL, "min_weeks": TW.GUARD_MIN_WEEKS,
+    res = {"primary": {"pass": ok, "seasons": per, "tolerance": TOL, "min_weeks": SG.GUARD_MIN_WEEKS,
                        "z_cut": P.SEASON_BLOCK_Z, "fires_eval": {s: v["fire_eval"] for s, v in per.items()}},
            "miss": miss_and_pick(got), "vs_report": vs_report(got), "controls": controls()}
     return res
