@@ -133,7 +133,8 @@ def dump():
 
 # ---------------------------------------------------------------- primitives and candidates, vectorised
 def prims(roles, ids):
-    k = ("R4", "S", "R6", "n", "Q", "QS", "pq4", "pqs4", "pq8", "pqs8", "pbar", "m", "ctl", "same")
+    Ls = sorted(set(PL) | {x[3] for x in EXT if x[0] == "p"})
+    k = ["R4", "S", "R6", "n", "Q", "QS", "pbar", "m", "ctl", "same"] + [f"pq{L}" for L in Ls] + [f"pqs{L}" for L in Ls]
     c = {a: [] for a in k}
     nan = float("nan")
     for i in ids:
@@ -145,7 +146,7 @@ def prims(roles, ids):
         c["R4"].append(nan if R is None else R), c["S"].append(nan if S is None else S)
         c["R6"].append(nan if R6 is None else R6), c["n"].append(n)
         c["Q"].append(sum(q)), c["QS"].append(sum(a * g[0] for a, g in zip(q, e["sea"])))
-        for L in PL:
+        for L in Ls:
             c[f"pq{L}"].append(sum(g[1] for g in pv[:L])), c[f"pqs{L}"].append(sum(g[1] * g[0] for g in pv[:L]))
         pb = RC.wmean([g[0] for g in pv], [g[1] for g in pv]) if pv else None
         c["pbar"].append(nan if pb is None else pb), c["m"].append(len(pv))
