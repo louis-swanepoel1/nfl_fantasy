@@ -1495,6 +1495,35 @@ class Page(unittest.TestCase):
         bye = self.ss_breaks("bye named as a next game", lambda h: h.replace("if (wa !== wb && ra !== undefined && rb !== undefined)", 'if (wa !== wb && ssKind(a) !== "none" && ssKind(b) !== "none")'))
         self.assertIn('says "Different weeks"', bye.stderr)
 
+    def ss_unconfirmed_board(self) -> dict:
+        """ss_board plus Long Larry: locked, his game (JJJ) kicked off 4 h 20 ago, the build saw it past 4 h with
+        Sleeper's feed still calling it not complete (board.clock.unconfirmed, confirm_wait_h 3)."""
+        b = self.ss_board()
+        ko = (datetime.now(timezone.utc) - timedelta(hours=4, minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        S = b["start_sit"]
+        S["g"]["JJJ"] = {"op": "KKK", "ko": ko, "spr": 1.0, "tot": 44.0, "imp": 22.5}
+        S["rows"].append({"id": "18", "n": "Long Larry", "p": "WR", "t": "JJJ", "o": "fa", "v": 9.0, "lk": 1, "gs": "live", "pts": 7.4,
+                          "r": [2, 8, 16], "nx": {"v": 8.5, "h": 8.5, "pp": 1, "r": [2, 8, 15]}})
+        c = dict(b.get("clock") or {})
+        c.update(game_length_h=4.0, confirm_wait_h=3.0, kickoffs={**(c.get("kickoffs") or {}), "JJJ": ko}, unconfirmed=["JJJ"])
+        b["clock"] = c
+        return b
+
+    def test_start_sit_unconfirmed_game_stays_this_week(self):
+        """Final follow-up R3 (issue 7): a game the build saw unconfirmed is on for the page until kickoff + 7 h, so
+        at 4 h 20 Start/Sit keeps it as his matchup ("7.4 so far · Game on"), never "at the last update", his next
+        week, "Final" or "As of". The page ignoring board.clock.unconfirmed fails the smoke test."""
+        b = self.ss_unconfirmed_board()
+        nw = b["week"] + 1
+        pair = {"a": "18", "b": "1", "win": "b", "aText": ["7.4 so far", "Game on", "vs KKK"],
+                "aNotText": ["at the last update", f"Week {nw}", "Final", "As of"], "notNotes": ["Different weeks"]}
+        self.render(b, "start/sit, unconfirmed game", {"startSit": {"pairs": [pair]}})
+        out = self.run_smoke(b, "start/sit, unconfirmed ignored", {"startSit": {"pairs": [pair]}},
+                             page=lambda h: h.replace("CLOCK.unconf = new Set(Array.isArray(c.unconfirmed) ? c.unconfirmed.map(String) : []);",
+                                                      "CLOCK.unconf = new Set();"))
+        self.assertNotEqual(out.returncode, 0, "the page called an unconfirmed game over and the smoke test passed")
+        self.assertIn("Game on", out.stderr)
+
     # ---- Wrap during a week under way (board.wrap.live, owner, 7 Dec 2026) ----
     def live_wrap_board(self, prev: bool = True, mutate=None) -> dict:
         b = build_board(fixtures.inputs())
