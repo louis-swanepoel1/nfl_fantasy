@@ -3,6 +3,22 @@
 Pre-registered in `reports/registry/longer_history.jsonl` (a89f45eb, a3cbe03b) before any score. One primary,
 `wide_equal_pooled_only`; the rest are diagnostics. Sections below are added by each build step.
 
+## The answer in five lines
+
+- **The wider test window fails its own pre-registered bar, so it is not ready to adopt as built.** It works for QB,
+  K and DEF (2013-26: the test is about a quarter sharper, SE 0.77 of today's on the QB decision). It does not
+  work for RB, WR and TE (2019-26: the test got noisier, SE 1.14 of today's on the RB share split; bar 0.95).
+- **Why RB/WR/TE fail:** 2019 is fitted on one season, and 2020 is the first season with expert ranks, so Base's
+  rank model is fitted on only the few 2020 weeks already played and swings (a harmless ridge change moves 2020 25
+  to 100 times more than any other season).
+- **Only two of the four live decisions can be scored before 2021** (RB share split on Base alone; QB own model
+  against the matrix design without Sleeper). The later-weeks lean needs the Blend; the hurt-teammate mix needs
+  injury-return history that starts in 2020.
+- **Nothing about today's decisions changes on sound evidence.** QB: level on both windows. RB split: level on six
+  seasons (sound path), worse on the wide window (z -1.85, no path), but that reading rests on the unstable 2020.
+- **The mechanics are right:** control exactly 0 in every season and position, 2021-26 identical to today's harness,
+  a pre-2021 season never blocks alone. The ramp switch (section 1) stands on its own and still waits for the owner.
+
 ## 1. The fit-season ramp
 
 Results first:
@@ -202,3 +218,201 @@ Commits: 0f615b89 (rows), 15fb09e8 (harness), a7a7da40 (patch), c3c083ed (tests)
 Not done: the four decision re-scores and `six_season_control` (next worker). Also not run: the wide-window
 diagnostics `wide_all_seasons_block`, `wide_pre2021_in_count` and `wide_decay_0.7`; they need the re-scores. The
 full deploy gate was not run here.
+
+## 3. Four live decisions on the wider window
+
+Every number is "B against A, + = B better", on rows both arms grade, paired, SE clustered by team-game, seasons
+pooled with equal weights. Six seasons = 2021-26 (`protocol.verdict`). Wide = QB 2013-26, RB 2019-26, with
+pre-2021 seasons pooled only (the patched rule). Pick-right = `scripts/pairwise.py` on the 24 highest numbers of
+today's Base each week; close pairs are within 3 points. Script: `scripts/dev/longhist/rescore.py`
+(`rboff`, `rb`, `qb`, `diag`, `record`); numbers in `reports/longer_history_rescore.json`.
+
+Results first:
+- **Miss size.** RB share split on Base: six seasons -0.009% (z -0.56), wide -0.032% (z -1.85). QB own model
+  against the matrix design without Sleeper: six +0.050% (z +0.51), wide -0.041% (z -0.57). All inside noise
+  except the wide RB reading, which leans worse.
+- **Pick-right on close pairs.** RB split: 54.07% to 54.18% (six), 54.39% to 54.46% (wide). QB own model: 54.37%
+  to 54.60% (six), 54.24% to 54.38% (wide). Small moves, all in favour of today's choice.
+- **Precision.** QB: the wide SE is 0.77 of the six-season SE (bar 0.80, predicted 0.67): passes. RB: 1.14 (bar
+  0.95, predicted 0.87): fails. The earlier prediction scaled each old season's SE by its row count; it did not
+  allow for early seasons being fitted on far less history.
+- **Paths.** RB split: sound on six seasons, none on the wide window (pooled z -1.85 is under the sound path's
+  -1). QB own model: no adoption path on either window (level), and the switch rule says "stay on own model" on
+  both.
+
+| Decision | What was scored | Six seasons: gain, SE, z | Wide: gain, SE, z | SE ratio (bar, predicted) | Pick-right close pairs, A to B: six / wide | Path: six / wide |
+|---|---|---|---|---|---|---|
+| RB share split | Base alone, RB, split off to on, 2019-26 (the Blend cannot go before 2020) | -0.009%, 0.016, -0.56 (6,885 rows) | -0.032%, 0.017, -1.85 (9,315) | **1.14** (0.95, 0.87): fails | 54.07 to 54.18 / 54.39 to 54.46 | sound / **none** |
+| QB own model | Matrix "own" design (live factors without Sleeper's) to own_model, 2013-26; live design on six only | +0.050%, 0.098, +0.51 (2,953) | -0.041%, 0.072, -0.57 (6,756) | **0.77** (0.80, 0.67): passes | 54.37 to 54.60 / 54.24 to 54.38 | none / none (switch rule: stay on own model, both) |
+| Later-weeks lean (WR 0.30) | Not computable before 2021: it is a share between the Blend and Base | saved: +0.58%, z 5.2, 2-SE path (not re-walked) | none | none | not run | 2-SE (saved) / none |
+| Hurt-teammate mix | Not computable before 2021: the hurt family's chance starts with 2020 data | saved: +0.07%, z 2.72, targeted +1.15% (z 2.58), small win (not re-walked) | none | none | not run | small win (saved) / none |
+
+Pick-right on all pairs: RB 59.34% to 59.38% (six, 25,116 pairs), 60.00% to 59.98% (wide, 33,947). QB 60.92% to
+61.03% (six, 25,116), 60.21% to 60.29% (wide, 60,354).
+
+Season by season (gain as % of the miss, z in brackets; 2026 is one season among them; * = pooled only):
+
+| Season | RB share split (Base) | QB own model v matrix own |
+|---|---|---|
+| 2013* | | -0.05 (-0.26) |
+| 2014* | | -0.72 (-1.62) |
+| 2015* | | +0.28 (+1.80) |
+| 2016* | | +0.20 (+0.88) |
+| 2017* | | +0.09 (+0.36) |
+| 2018* | | -0.06 (-0.38) |
+| 2019* | -0.02 (-0.30) | -0.55 (-1.24) |
+| 2020* | **-0.17 (-2.35)** | +0.04 (+0.15) |
+| 2021 | +0.00 (+0.08) | -0.11 (-0.42) |
+| 2022 | -0.03 (-0.69) | +0.73 (+2.43) |
+| 2023 | -0.05 (-1.40) | -0.23 (-1.10) |
+| 2024 | +0.01 (+0.29) | +0.15 (+0.88) |
+| 2025 | +0.00 (+0.02) | -0.37 (-1.57) |
+| 2026 | +0.01 (+0.22) | +0.15 (+0.60) |
+| Won or tied, 2021 on | 5 of 6 | 4 of 6 |
+| Won or tied, all | 6 of 8 | 10 of 14 |
+
+### The primary's verdict: `wide_equal_pooled_only` fails
+
+| Condition, as registered | Result |
+|---|---|
+| 1. Control against itself exactly 0 in every scored season, every position | **Met.** Gain 0 and SE 0 at all six positions, every season, re-run here |
+| 2. 2021-26 inside the wide window equal the six-season harness exactly | **Met.** Tables identical for both decisions and for the ridge check at all six positions; Base's walk equals today's to the bit |
+| 3. SE ratio wide / six on the four decisions: 0.95 or less (RB/WR/TE), 0.80 or less (QB/K/DEF) | **Not met.** RB split 1.14. QB 0.77 (met). Two decisions cannot be scored before 2021 |
+| 4. A pre-2021 season at z under -2 never blocks alone; the same season from 2021 does | **Met.** Synthetic z -3 at 2019 or 2020: no block, path kept. At 2021, 2023 or 2026: blocks |
+
+All four had to hold. Condition 3 does not, so the primary fails. No switch was changed.
+
+### Why RB, WR and TE got noisier (traced)
+
+- **2020 swings.** Base at RB/WR/TE is two models: one with the expert-rank inputs (`ecr_*`, `om_rb_esh`), fitted
+  only on rows that have them and used when the rank is fresh, and one without. In the wide rows the rank inputs
+  are empty in 2018 (0% of RB rows), nearly empty in 2019 (8%) and filled in 2020 (99%). So in 2020 the rank model
+  is fitted on only the 2020 weeks already played. Today's 2021 fits have all of 2020 behind them.
+- **The size of it** (extra diagnostic `se_ratio_ridge_x2`, registered before reading: the harness check that
+  doubles every ridge penalty, which should barely move anything): SE of the change in 2020 is 0.104 points at RB
+  and 0.116 at WR, against 0.002 to 0.005 in every other season. Wide-to-six SE ratio: RB 9.1, WR 16.6, TE 1.5.
+  At QB, K and DEF it is 0.72, 0.45 and 0.49, all inside the bar.
+- **2019 is thin too.** It is fitted on 2018 alone. On the RB split its SE is 0.0033 points against 0.0012 to
+  0.0022 for 2021-26. Arithmetic on the table above, not a registered run: without 2020 the ratio would still be
+  about 1.07.
+- **What it means:** RB/WR/TE have no usable season before 2021 on today's Base. The three PFR inputs stop them at
+  2018, ranks at 2020. The six-season window stays the test for them.
+
+### Each decision
+
+**RB share split** (`rescore_rb_split`)
+- Scored: Base alone, because the recorded decision was on the Blend's served number and the Blend cannot be
+  scored before 2020. Off arm: every RB row from 2018 takes the five fields the split moves (`vol`, `vacated`,
+  `qb_good_pts`, `qb_vol_pts`, `qb_up_pts`). For 2020-26 they come from the 25 Dec run's off arm; for 2018-20
+  from a rebuild with the split off (`rescore.py rboff`). Checked on the rebuilds: only those five fields move,
+  only on RB rows, no `om_*` field. 8,559 of 16,480 RB rows moved; 2026 Week 16 has no off row and is left out.
+- Six seasons reproduce the record's reading: -0.009% (z -0.56) here against -0.006% (z -0.41) recorded for the
+  Base member. Not identical: the record used the Blend frame's rows (7,717, the training job's weekly Base);
+  this is the Base harness's graded rows (6,885). Single seasons differ (2026 z +1.91 there, +0.22 here).
+- Wide: -0.032% (z -1.85). First four games of a season -0.055% (z -2.12, 2,719 rows); rows whose volume moved
+  0.05+ -0.019% (z -0.64). Event subsets (wide): teammate out -0.08% (z -2.22), new team -0.12% (z -1.40),
+  returner +0.10% (z +1.38), QB change level.
+- **For the owner:** the path changes from sound to none on the wide window. That rests on 2020 (z -2.35), the
+  unstable season, so it is not grounds to turn the split off. The live decision was made on the Blend, where it
+  was level.
+
+**QB own model** (`rescore_qb_own`)
+- The live design reads Sleeper's projection (2021 and 2023-26), so it cannot be fitted before 2020. Scored
+  instead: the matrix "own" design (same factors, no Sleeper) against own_model, 2013-26. Pre-2021 matrix fits use
+  the wide rows from 2012 with the same season weights as Base's (cut lifted).
+- Six seasons, own design: +0.050% (z +0.51); the saved table says +0.06% (z 0.61). The saved file dates from
+  FIELDS_VERSION 15; rows and own_model have changed since (own_model's QB miss 7.897 then, 7.893 now).
+- Six seasons, live design (with Sleeper), re-run: own_model +0.05% (z +0.08), level. Pick-right close pairs
+  54.43% to 54.60%. **The switch rule now says no on this table:** 3 of 6 seasons won or tied (needs 4) and 2023
+  at z -2.04. The season-rule job already flagged 2023; the count dropped from 4 to 3 because 2026 moved from
+  z -0.79 to -1.13 with the newer rows. Reported for the owner. Nothing changes: the standing rule is own model
+  always, and Sleeper's number is a benchmark.
+- Wide, own design: -0.041% (z -0.57), 10 of 14 seasons won or tied, no season under -2. Returner rows -0.05%
+  (z -0.55, 631 rows); the other event flags do not exist on QB rows.
+
+**Later-weeks lean** (`rescore_later_lean`): not computable before 2021. The candidate is (1 - 0.30) x the
+Blend's later week + 0.30 x Base; with no Blend before 2021 there is nothing to lean from, and no Base-only
+analogue exists because the decision is the share between the two. Six seasons were not re-walked: the frame's
+inputs (`.cache/blend_recheck`) are not in this worktree. The saved per-season table through today's rule gives
+the same answer as recorded: +0.58%, z 5.1, 6 of 6, 2-SE path.
+
+**Hurt-teammate mix** (`rescore_mate_doubt`): not re-walked.
+- The adopted part needs the hurt family's chance that the teammate plays, fitted on earlier seasons of
+  injury-return data. That data starts in 2020, so the first chance is for 2021. 2019-20 cannot be scored without
+  extending `returns_fit` back, which this job may not touch.
+- The Questionable/Doubtful part (level, sound path) could go back to 2019, since `p_play` exists there. Not run:
+  it needs every week 2019-26 rebuilt with each key teammate forced out and in (no saved copy; about 20 minutes)
+  and a wide version of its walk. On RB/WR/TE it would meet the same 2019-20 problem.
+- Six seasons: the saved table through today's rule still gives small win (+0.07%, z 2.72, 6 of 6, no block).
+
+Player-season view (`own_views`): not run. It needs per-player item lists the wide harness does not build.
+
+### Diagnostics
+
+| Diagnostic | RB share split | QB own model |
+|---|---|---|
+| `six_season_control` | Base walk equals today's to the bit; -0.009% (z -0.56) against -0.006% (z -0.41) recorded | Base walk equal; own design +0.050% against +0.06% saved; live design +0.05% (z 0.08) against +0.10% (z 0.17) saved |
+| `wide_all_seasons_block` (pre-2021 may block, and counts) | 2020 blocks (z -2.35); 6 of 8, needs 6; no path | no block; 10 of 14, needs 10; no path |
+| `wide_pre2021_in_count` (counts, cannot block) | 6 of 8 (needs 6) against 5 of 6; no path either way | 10 of 14 (needs 10) against 4 of 6; no path either way |
+| `wide_decay_0.7` (0.7 a season back) | -0.011% (z -0.74); 5.1 effective seasons; SE 0.95 of six equal | -0.003% (z -0.03); 5.6 effective seasons; SE 1.03 of six equal |
+
+- **Pooled only against blocking:** on these two decisions the path is the same either way (none). The readings
+  differ only in what is reported: with blocking, RB's 2020 is named as a block.
+- **The count:** including pre-2021 seasons changes no path here.
+- **Decay 0.7 throws the window away,** as predicted: 14 seasons become 5.6 effective seasons and the QB SE is no
+  better than today's.
+
+### What could not go back, and why
+
+- RB/WR/TE before 2019: the three PFR inputs start in 2018.
+- RB/WR/TE 2019-20 as a fair test: 2019 has one training season; 2020 is the first season with expert ranks.
+- Anything on the Blend, ranks or Sleeper's projection: 2020 or 2021 at the earliest. Scored on the Base analogue
+  where one exists (RB split, QB), not at all where none does (later-weeks lean).
+- The hurt-teammate mix: return data from 2020.
+- 2013 at QB/K/DEF is scored on thinner labels (section 2).
+
+### What the chief of staff does next
+
+1. **Owner's call on the window.** As registered it fails. A defensible next step, to be registered as a new
+   idea before any score: QB, K and DEF on 2013-26, RB/WR/TE left at 2021-26.
+2. **Hold `reports/longer_history_protocol.patch`** until that call. Its mechanics are tested and correct. If the
+   QB/K/DEF version goes ahead: change `ADOPT_FROM` for RB/WR/TE to 2021 in the patch and in
+   `scripts/history_window.py`, apply it after claude/adopt-and-guard merges, add
+   `tests/test_longer_history_protocol.py` to OFFLINE_TESTS, and update CLAUDE.md's adoption line then.
+3. **The ramp switch** (`data/fit_seasons.json`, section 1) is separate: no effect before 2027, off until the
+   owner says so.
+4. **For the owner to see, no action taken:** the QB switch rule against the Sleeper-reading live design now
+   reads "no" (3 of 6; 2023 z -2.04). The standing rule (own model always) is unchanged by it.
+5. If a wider RB/WR/TE window is still wanted: score pre-2021 seasons on Base's rank-free model only, as its own
+   registered idea. 2019 would still be fitted on one season.
+
+### Tested and dropped / registry
+
+All in `reports/registry/longer_history.jsonl`. Nothing here is adoptable except through the primary, which failed.
+
+| Variant | Kind | Result |
+|---|---|---|
+| `wide_equal_pooled_only` | primary | **Fails.** Conditions 1, 2, 4 met; 3 not (RB 1.14 against 0.95; QB 0.77 against 0.80; two not computable) |
+| `six_season_control` | diagnostic | Base identical to today's; decisions reproduced with the differences traced above |
+| `wide_all_seasons_block` | diagnostic | RB: 2020 blocks. QB: no block. No path changes against pooled only |
+| `wide_pre2021_in_count` | diagnostic | RB 6 of 8, QB 10 of 14; no path changes |
+| `wide_decay_0.7` | diagnostic | SE 0.95 (RB) and 1.03 (QB) of six equal: no precision gained |
+| `graded_rule_no_sleeper` | diagnostic | 674 of 33,368 rows lost on 2021-26, none gained (section 2) |
+| `rows_rebuilt_2020_25` | diagnostic | +0.003% pooled; harness flag only (section 2) |
+| `ramp_no_cut` | diagnostic | Identical to today through 2026; behind a switch, off (section 1) |
+| `ramp_renorm` | diagnostic | Changes 2021-25 predictions; separate switch, off, not adopted (section 1) |
+| `rescore_rb_split` | diagnostic | Six -0.009% (z -0.56), sound; wide -0.032% (z -1.85), no path; SE ratio 1.14 |
+| `rescore_later_lean` | diagnostic | Not computable before 2021 (needs the Blend); saved six-season table: 2-SE |
+| `rescore_qb_own` | diagnostic | Six +0.050% (z +0.51); wide -0.041% (z -0.57); SE ratio 0.77; switch rule stays yes on the own design |
+| `rescore_mate_doubt` | diagnostic | Not re-walked (hurt family from 2020); saved six-season table: small win |
+| `se_ratio_ridge_x2` | diagnostic, added before reading | SE ratio QB 0.72, K 0.45, DEF 0.49, TE 1.5, RB 9.1, WR 16.6 |
+
+Tests: `tests/test_longhist_rescore.py` (numpy; skips without it; in OFFLINE_TESTS): equal-weight and decayed
+pooling, the SE ratio and its bar, a pre-2021 block showing only in the diagnostic, the count with and without
+pre-2021 seasons.
+
+Commits (step 6): b7872ef5 and the report commit after it.
+
+Not done: the Questionable/Doubtful teammate mix on the wide window, the six-season re-walks of the later-weeks
+lean and the teammate mix, and the player-season view, each for the reason given above.
+
