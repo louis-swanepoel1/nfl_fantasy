@@ -55,8 +55,9 @@ gain those adoptions made in the next season. The best d is the one whose adopti
 - **One line:** at the derived value a season 1, 2, 3, 4 years back counts 105%, 110%, 116%, 122% of the latest. At
   0.7 it would count 70%, 49%, 34%, 24%.
 - **The registered test for proposing a change fails.** The nested pick against equal weights over targets
-  2024-26: z -0.17 (it needed +2). By target: 2024 z -0.85, 2025 identical to equal,
-  2026 z +1.02. No target season clearly worse. **Not separable from equal on this pool.**
+  2024-26: z -0.17 (it needed +2; the pick is redone inside every resample). By target on the same reading:
+  2024 z -0.36, 2025 identical to equal, 2026 z +0.49. With the pick held fixed: overall z -0.44, 2024 z -0.85,
+  2026 z +1.02. No target season clearly worse on either reading. **Not separable from equal on this pool.**
 - The gap between 1.05 and 1.0 is a handful of adoptions out of 167 (1 SE). Read 1.05 as "equal", not as "older
   counts more".
 
