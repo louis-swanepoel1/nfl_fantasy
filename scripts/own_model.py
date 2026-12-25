@@ -1204,7 +1204,7 @@ NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREN
 # A row flag, not a field: his last played game's snap counts aren't out yet (History.snap_pending).
 # Not in NEW_FIELDS, FEATURES or any export column list; the blend's column guard reads it.
 SNAP_PENDING_ROW = "snap_pending"
-FIELDS_VERSION = 19  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026);
+FIELDS_VERSION = 20  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026);
 #                      14: points history on league scoring at RB/WR, om_ret (7 Dec 2026);
 #                      15: expert ranks back with their scrape age, ecr_wk_age (owner, 7 Dec 2026)
 #                      16: rz and gl count a played game without a red-zone touch as 0 at RB/WR/TE
@@ -1216,6 +1216,8 @@ FIELDS_VERSION = 19  # bump when a field's definition changes (offline caches ke
 #                      19: rule 1's share split by games played at WR and TE (model.SHARE_SPLIT_TUNED: vol, vacated)
 #                          and the derived Base priors (DERIVED_R4: om_* fields at RB, WR and TE; the store's
 #                          p_lvl_* and p_form_* through r4); owner, 23 Dec 2026, reports/share_split_r4_rebuild.md
+#                      20: the share split by games at RB too (targets 0.75 season from the 4th healthy game, carries
+#                          0.35 from the 6th: vol, share, carry_share at RB); owner, 25 Dec 2026, reports/rb_split_on.md
 # The FIELDS_VERSION a skill/QB row's om_* fields were made under (add_fields writes it): a row cached under another
 # version (e.g. matrix_rows_<season>_<week>.json written before a bump) is refilled by ensure_fields. Not a field.
 FIELDS_VERSION_ROW = "om_fv"
