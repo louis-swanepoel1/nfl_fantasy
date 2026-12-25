@@ -352,6 +352,59 @@ async function goodStashCheck(page, tag, B) {
     else if (m[1].trim() === gsLast(r.name)) fail.push(`${say} names himself as the lead ("${m[1].trim()}'s backup")`);
   });
 }
+// Teammate out (waivers.mate_out; owner, 24 Dec 2026): folded and closed, right after Players to gamble on, titled
+// "Teammate out (N)"; each row in the Good stashes layout (same classes, same computed padding and grid), the number
+// stated once on the name's line and none after his kickoff; no "start", "slot" or "if he plays"; each line within the
+// cap; 44px rows; nobody both here and in Players to gamble on; no card without rows. Run on the open page.
+async function mateOutCheck(page, tag, B) {
+  const MO = (((B || {}).waivers || {}).mate_out || []).filter(Boolean);
+  const got = await page.evaluate(() => {
+    const card = document.getElementById("mateout");
+    if (!card) return null;
+    const sib = card.previousElementSibling, open0 = card.open;
+    card.open = true; const cb = card.getBoundingClientRect();
+    const gs = [...document.querySelectorAll("#waivers details.fold")].find(d => /^Good stashes/.test((d.querySelector("summary") || {}).textContent || ""));
+    let gsRow = null;
+    if (gs) { const was = gs.open; gs.open = true; const r = gs.querySelector(".fbody .row"); if (r) { const cs = getComputedStyle(r);
+      gsRow = { cls: r.className, pad: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].join(" "), grid: cs.gridTemplateColumns.split(" ").length, disp: cs.display }; } gs.open = was; }
+    const rows = [...card.querySelectorAll(".fbody .row")].map(r => {
+      const b = r.getBoundingClientRect(), n = r.querySelector(".n"), num = r.querySelector(".pts b"), cs = getComputedStyle(r);
+      const nb = n ? n.getBoundingClientRect() : null, mb = num ? num.getBoundingClientRect() : null;
+      return { id: r.dataset.mateout, name: n ? n.textContent.trim() : "", num: num ? num.textContent.trim() : "",
+        line: (r.querySelector(".meta") || {}).textContent || "", text: r.textContent.replace(/\s+/g, " ").trim(), h: b.height,
+        cls: r.className, pad: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].join(" "), grid: cs.gridTemplateColumns.split(" ").length, disp: cs.display,
+        padL: nb ? nb.left - cb.left : 0, same: !mb || !!(nb && mb.top < nb.bottom && mb.bottom > nb.top) };
+    });
+    card.open = open0;
+    const spikes = [...document.querySelectorAll("#spikes [data-pid]")].map(e => e.dataset.pid);
+    return { open: open0, after: sib ? sib.id : "", title: (card.querySelector("summary h2") || {}).textContent || "", card: card.textContent, rows, gsRow, spikes };
+  });
+  if (!MO.length) { if (got) fail.push(`${tag}: a Teammate out card with no waivers.mate_out rows`); return; }
+  if (!got) { fail.push(`${tag}: no Teammate out card for ${MO.length} row(s)`); return; }
+  const say = `${tag}: Teammate out`;
+  if (got.open) fail.push(`${say} is open by default`);
+  if (got.after !== "spikes") fail.push(`${say} sits after #${got.after || "?"}, not Players to gamble on`);
+  if (got.title !== `Teammate out (${MO.length})`) fail.push(`${say} is titled "${got.title}"`);
+  if (/\bstart/i.test(got.card)) fail.push(`${say} says "start"`);
+  if (/\bslot\b/i.test(got.card) || /if he plays/i.test(got.card)) fail.push(`${say} says "slot" or "if he plays"`);
+  if (got.rows.length !== MO.length) fail.push(`${say} shows ${got.rows.length} rows for ${MO.length}`);
+  const both = got.rows.filter(r => got.spikes.includes(r.id));
+  if (both.length) fail.push(`${say}: ${both.map(r => r.name).join(", ")} also in Players to gamble on`);
+  got.rows.forEach((r, i) => {
+    const s2 = `${say} row ${r.name || i}`;
+    if (r.cls !== "row static noslot") fail.push(`${s2} has classes "${r.cls}", not the Good stashes row's`);
+    if (got.gsRow && (r.pad !== got.gsRow.pad || r.grid !== got.gsRow.grid || r.disp !== got.gsRow.disp)) fail.push(`${s2}: padding/grid ${r.pad} ${r.grid} differs from a Good stashes row's ${got.gsRow.pad} ${got.gsRow.grid}`);
+    if (r.h < 44) fail.push(`${s2} is ${Math.round(r.h)}px tall`);
+    if (r.padL < 8) fail.push(`${s2} sits against the card edge`);
+    if (!r.same) fail.push(`${s2}: the number sits off the name's line`);
+    const line = r.line.trim(), sents = line.split(/[.!?](\s|$)/).filter(x => x && x.trim()).length;
+    if (line.length > 140 || sents > 2) fail.push(`${s2}: line over the cap ("${line.slice(0, 90)}")`);
+    const x = MO.find(m => String(m.player_id) === String(r.id)) || {};
+    if (x.this_week_played === true && r.num) fail.push(`${s2} shows a number after his kickoff`);
+    if (x.this_week_played === false && !x.kickoff_utc && typeof x.this_week === "number" && !r.num) fail.push(`${s2} has no number`);
+    if (r.num) { const times = r.text.split(r.num).length - 1; if (times !== 1) fail.push(`${s2} states its number ${r.num} ${times} times`); }
+  });
+}
 // Your lineup starts on the first screen for every team's board and on a small phone, not only for the
 // owner's at iPhone width (review, 2 Dec 2026: five teams' boards had it 507px down, under three
 // suggestions). Each board is served as data/board.json, so an old one carries its age warning too.
@@ -377,6 +430,14 @@ async function firstScreen(F) {
           await page.evaluate(() => { location.hash = "#/waivers"; });
           await page.waitForTimeout(150);
           await goodStashCheck(page, tag, B);
+        }
+        if (B.waivers) {   // Teammate out (owner, 24 Dec 2026): rows or none; the view is put back for the checks below
+          const was = await page.evaluate(() => location.hash);
+          await page.evaluate(() => { location.hash = "#/waivers"; });
+          await page.waitForTimeout(150);
+          await mateOutCheck(page, tag, B);
+          await page.evaluate(h => { location.hash = h; }, was);
+          await page.waitForTimeout(150);
         }
       }
       // Lineup rows (owner, 4 Dec 2026): the opponent on the name's line, long names truncated; no chevron.

@@ -60,7 +60,7 @@ LEDGER_WIDE = "ledger_wide.json"
 FA = "fa"
 RANGE_KEYS = ("p10", "p25", "p50", "p75", "p90")
 # The free agents a board shows: waivers lists that carry a player id
-FA_LISTS = ("targets", "second_look", "spikes", "returns_demoted")
+FA_LISTS = ("targets", "second_look", "spikes", "mate_out", "returns_demoted")   # mate_out: Teammate out (display)
 # Role and status inputs the matrix row carries (matrix.live): status, final practice, depth-chart rank, committee
 ROLE_KEYS = ("status", "practice", "depth_rank", "committee")
 # Derivation logging ("derive", above); STAKE_KEYS: the order of a stake-table week's list

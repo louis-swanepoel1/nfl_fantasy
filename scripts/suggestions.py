@@ -267,10 +267,12 @@ def week_pts(p: dict) -> float | None:
     return sv if sv is not None else num(p.get("exp_pts"))
 
 
-def week_label(p: dict) -> str:
-    """"Smith 11.0 with Etienne as his auto-sub", or "Smith 8.7"."""
+def week_label(p: dict, gone=frozenset()) -> str:
+    """"Smith 11.0 with Etienne as his auto-sub", or "Smith 8.7". An auto-sub whose game has kicked off
+    (`gone`, _gone) isn't named: after kickoff nothing but his score mentions him (CLAUDE.md, After kickoff)."""
     sv = p.get("slot_value") or {}
-    tail = f" with {short(sv['sub_name'])} as his auto-sub" if sv.get("sub_name") and num(sv.get("pts")) is not None else ""
+    tail = (f" with {short(sv['sub_name'])} as his auto-sub"
+            if sv.get("sub_name") and num(sv.get("pts")) is not None and sv.get("sub_id") not in gone else "")
     return f"{short(p['name'])} {week_pts(p) or 0:.1f}{tail}"
 
 
@@ -407,7 +409,7 @@ def week_lineup(b: dict) -> list[dict]:
     # A starter with an auto-sub: his slot's worth, said so. A player hurt in the game just played
     # whose report hasn't ruled is in doubt, not out: his number comes with his chance, and the line
     # never calls him out beside a card that gives him one (review, 2 Dec 2026).
-    pts = lambda p: week_label(p) + (f" ({to_play(p['p_play'])})" if hurt_pending(p) else "")  # noqa: E731
+    pts = lambda p: week_label(p, gone) + (f" ({to_play(p['p_play'])})" if hurt_pending(p) else "")  # noqa: E731
     is_out = lambda q: (AV.expected_out((q.get("injury") or {}).get("status"))  # noqa: E731
                         and not hurt_pending(q))
     hurt = [short(q["name"]) for q in outs if is_out(q)]
@@ -548,7 +550,7 @@ def week_close_calls(b: dict) -> list[dict]:
             out.append((we - en, item(
                 LU.close_call_line(sl, short(w['name']), short(p['name']),
                                    sum(1 for x in players if free(x) and LU.can_start(x.get("pos"), sl))),
-                f"{week_label(w)} vs {short(p['name'])} {e:.1f} projected"
+                f"{week_label(w, gone)} vs {short(p['name'])} {e:.1f} projected"
                 + (f", {en:.1f} after the auto-sub cover he'd take away" if c >= 0.05 else "")
                 + f" ({(en / we - 1) * 100:+.0f}%)"
                 + (f"; {short(later['name'])} plays later ({sast(later['kickoff_utc'])}), so check news before then"

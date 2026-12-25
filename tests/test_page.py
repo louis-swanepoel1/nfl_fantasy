@@ -396,6 +396,56 @@ class Page(unittest.TestCase):
         self.assertNotEqual(out.returncode, 0, "the flush rows passed")
         self.assertIn("off the name's line", out.stderr + out.stdout)
 
+    def test_mate_out_card(self):
+        """Teammate out (owner, 24 Dec 2026): waivers.mate_out renders as a closed fold "Teammate out (N)" right after
+        Players to gamble on, each row in the Good stashes row layout (same classes, computed padding and grid), the
+        number once on the name's line and none after his kickoff, no "start"/"slot"/"if he plays", lines within the
+        cap, nobody also in Players to gamble on, at 360x640 and 390x664; no card when there are no rows. Breaks: the
+        card open, the number stated twice, a row repeated in the gamble list, a card with no rows."""
+        b = build_board(fixtures.inputs())
+        w = b.setdefault("waivers", {})
+        w["good_stashes"] = [{"id": "950", "name": "Stash Player", "pos": "RB", "team": "AAA", "behind": "Lead",
+                              "if_starter": 9.0, "reason": "Lead's backup, if he sits"}]
+        mk = lambda pid, name, pos, mate, tw, line, played=False: {  # noqa: E731
+            "player_id": pid, "name": name, "pos": pos, "team": "AAA", "this_week": None if played else tw,
+            "this_week_played": played, "kickoff_utc": None, "mate": {"name": mate, "share": 0.3, "status": "out"},
+            "since": 1, "rate": 0.6, "n": 354, "line": line, "likely": pos != "RB"}
+        w["mate_out"] = [
+            mk("960", "Malik Washington", "WR", "Parker Washington", 7.4, "Parker Washington out · beats our number 60% of the time"),
+            mk("961", "Christopher Rodriguez-Washin", "TE", "Lead Tight", 5.1, "Tight out · beats our number 54% of the time"),
+            mk("962", "Kicked Off", "RB", "Lead Back", 6.0, "Back out · beats our number 53% of the time", played=True)]
+        w["mate_out_likely"] = {"REC": True, "RB": False}
+        self.render(b, "teammate-out", {"firstScreen": {}, "views": [["waivers", ["Teammate out", "Good stashes"]]]})
+        html = Path(ROOT / "index.html").read_text()
+        self.assertIn("spikesCard(w) + mateOutCard(w)", html)
+        card = html.split("function mateOutCard", 1)[1].split("\n}\n", 1)[0]
+        self.assertNotRegex(card.lower(), r"\bstart")
+        self.assertIn('"vs our number"', card)                       # an RB row present: no "likely" in the sub-label
+        self.assertIn("R.every(r => r.likely === true)", card)      # every row's own cell must allow "likely"
+        empty = copy.deepcopy(b)                                     # no rows: no card (smoke: a card with no rows fails)
+        empty["waivers"]["mate_out"] = []
+        self.render(empty, "teammate-out none", {"firstScreen": {}})
+        out = self.run_smoke(b, "teammate-out open", {"firstScreen": {}}, page=lambda h: h.replace(
+            "false, ' id=\"mateout\"'", "true, ' id=\"mateout\"'"))
+        self.assertNotEqual(out.returncode, 0, "an open Teammate out card passed")
+        self.assertIn("open by default", out.stderr + out.stdout)
+        out = self.run_smoke(b, "teammate-out twice", {"firstScreen": {}}, page=lambda h: h.replace(
+            '${esc(r.team || "")} · ${esc(r.line || "")}</span></span><span class="pts">${num(r)}',
+            '${esc(r.team || "")} · ${esc(r.line || "")} ${num(r)}</span></span><span class="pts">${num(r)}'))
+        self.assertNotEqual(out.returncode, 0, "the number stated twice passed")
+        self.assertIn("states its number", out.stderr + out.stdout)
+        dup = copy.deepcopy(b)                                       # the same player in both lists
+        dup["waivers"]["spikes"] = [{"player_id": "960", "name": "Malik Washington", "pos": "WR", "team": "AAA",
+                                     "codes": ["mate_out"], "why": "Washington is out", "rate": 0.65, "reasons": ["x"],
+                                     "this_week": 7.4, "ros": 5.0, "key_mate_out": {"name": "Parker Washington", "share": 0.3}}]
+        out = self.run_smoke(dup, "teammate-out both", {"firstScreen": {}})
+        self.assertNotEqual(out.returncode, 0, "a player in both lists passed")
+        self.assertIn("also in Players to gamble on", out.stderr + out.stdout)
+        out = self.run_smoke(empty, "teammate-out empty card", {"firstScreen": {}}, page=lambda h: h.replace(
+            "if (!R.length) return \"\";\n  noteOnce(\"Teammate out\"", "noteOnce(\"Teammate out\""))
+        self.assertNotEqual(out.returncode, 0, "a card with no rows passed")
+        self.assertIn("with no waivers.mate_out rows", out.stderr + out.stdout)
+
     def test_stash_next_block(self):
         """Stash for next week (owner, 23 Dec 2026): after Best adds, one line a row (week, reason, gain, bid), the
         drop one tap away, at most 3; a stash row isn't repeated in Best adds; no block when the list is empty."""

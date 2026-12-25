@@ -4005,7 +4005,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         return out
 
     # ---- could spike: free agents whose role just changed (scripts/spikes.py) ----
-    spike_rows = []
+    spike_rows, mate_rows = [], []
     cands = []
     try:
         import spikes
@@ -4031,6 +4031,14 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         spike_rows = spikes.rank(cands, now=now)
     except Exception as e:  # noqa: BLE001  (display only)
         inp.warnings.append(f"Could-spike list unavailable ({type(e).__name__}: {e})")
+    # Teammate out (owner, 24 Dec 2026): the rows a key teammate out alone surfaced leave Players to gamble on
+    # for their own folded list (spikes.split_mate_out, mate_list). Display only: nothing below reads mate_out.
+    try:
+        spike_rows, mate_rows = spikes.split_mate_out(spike_rows)
+        mate_rows = spikes.mate_list(mate_rows)
+    except Exception as e:  # noqa: BLE001  (display only)
+        mate_rows = []
+        inp.warnings.append(f"Teammate out list unavailable ({type(e).__name__}: {e})")
 
     # Go for it (scripts/go_for_it.py; owner, 13 Dec 2026): a free agent we'd start, first time this season, with
     # this league's price to win; his Best adds bid may rise to it when he starts for me now. Before the plan
@@ -4048,6 +4056,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     out = {
         "timing": tm,
         "spikes": spike_rows,
+        "mate_out": mate_rows,                                   # display only (spikes.mate_list)
+        "mate_out_likely": spikes.mate_likely() if mate_rows else None,
         "go_for_it": go_rows,
         "_fa_pool": fa_pool,
         "_fa_gain": {str(r["player_id"]): r.get("gain") for r in rows if r.get("gain") is not None},  # fa_check reads, model pops
