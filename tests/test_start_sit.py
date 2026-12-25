@@ -477,7 +477,7 @@ class NextGame(unittest.TestCase):
 
     def test_deliberate_break_fails(self):
         """Reverting to this week for a final game (the owner's bug) fails the check above."""
-        with mock.patch.object(SS.GC, "game_over", lambda ko, now: False):
+        with mock.patch.object(SS.GC, "game_over", lambda ko, now, confirmed=None: False):
             with self.assertRaises(AssertionError):
                 self.test_final_game_moves_to_next_week()
 
