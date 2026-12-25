@@ -1151,7 +1151,7 @@ try {
         // Played players: just the score, and no injury chip, close call, start/sit or "check news".
         const bad = await page.$$eval("#compare details.row", (els, ids) => els.filter(e => ids.includes(e.dataset.pid)).map(e => {
           const s = e.querySelector(":scope > summary");
-          const chips = [...s.querySelectorAll(".chip")].map(c => c.textContent.trim()).filter(t => !/^(Final|Live)$/.test(t));
+          const chips = [...s.querySelectorAll(".chip")].map(c => c.textContent.trim()).filter(t => !/^(Final|Live|As of (?:[A-Z][a-z]{2} )?\d\d:\d\d)$/.test(t));
           return { name: e.querySelector(".n").textContent, chips, small: s.querySelectorAll(".pts small").length,
             closeCall: e.classList.contains("close-call") };
         }).filter(x => x.chips.length || x.small || x.closeCall), playedIds);

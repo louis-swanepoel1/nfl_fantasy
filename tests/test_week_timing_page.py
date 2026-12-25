@@ -63,6 +63,12 @@ class WeekTiming(unittest.TestCase):
     def test_a_board_built_mid_slate_is_right_after_it(self):
         self.ok(self.live, self.after_build)
 
+    def test_a_board_built_mid_game_read_after_the_game(self):
+        """Stale final (owner, 25 Dec 2026: built mid PHI-HOU, Smith's 1.9 shown as "Final", real 7.4). The late row the
+        build saw live reads "As of <build time>" once its game is over by the clock, never "Final"; the early rows the
+        build saw final read "Final"; Wrap's "so far" counts only those as done."""
+        self.ok(TF.board("midgame"), TF.MIDGAME_MOMENTS)
+
     # Each rule broken on purpose fails the timing flow. (page, board, the moments it shows in, a word of the failure.)
     BREAKS = {
         "live chip by the build's word only": ("pre", "stale",
