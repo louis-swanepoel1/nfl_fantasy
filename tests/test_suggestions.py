@@ -380,6 +380,20 @@ class Week(unittest.TestCase):
         out = SG.suggestions(b)["week"]
         self.assertFalse([x for x in out if x["kind"] == "lineup" and "Warren" in x["text"]], texts(out))
 
+    def test_kicked_off_auto_sub_not_named_in_lineup_why(self):
+        """Live, 25 Dec: "Projected: Brown 13.5 with Smith as his auto-sub" after Smith had played. After
+        kickoff nothing but his score mentions him: the slot's number stays, his name goes."""
+        b = board()
+        P = {p["id"]: p for p in b["players"]}
+        P["te"]["slot"], P["bn2"]["slot"] = "BN", "TE"
+        P["te"]["slot_value"] = {"pts": 9.1, "p_play": 0.8, "sub_id": "bn1", "sub_name": "Travis Etienne Jr."}
+        line = next(x for x in SG.suggestions(b)["week"] if x["kind"] == "lineup")
+        self.assertIn("with Etienne as his auto-sub", line["why"])           # not kicked off yet: named
+        P["bn1"].update({"locked": True, "game_state": "final"})
+        line = next(x for x in SG.suggestions(b)["week"] if x["kind"] == "lineup")
+        self.assertNotIn("Etienne", line["why"])
+        self.assertIn("Okonkwo 9.1", line["why"])
+
     def test_late_swap_gone_once_backup_kicked_off(self):
         b = board()
         P = {p["id"]: p for p in b["players"]}
