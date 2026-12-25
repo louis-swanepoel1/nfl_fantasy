@@ -476,7 +476,8 @@ class CaseForm(unittest.TestCase):
         self.assertIsNone(SG._entry_problem(good))
         early = copy.deepcopy(good)                         # a flag before the 6th case is a bad file
         st = early["seasons"]["2027"]
-        st["flag_after_week"] = st["path"][2]["week"]
+        st["flag_after_week"] = st["path"][4]["week"]          # 5 cases, z already below the cut
+        self.assertTrue(P.clearly_worse(st["path"][4]["z"]))
         self.assertIn("not a fire", SG._entry_problem(early))
         tal = dict(good, rule={"kind": "tally"})
         self.assertIn("not a fire", SG._entry_problem(tal))
@@ -567,7 +568,8 @@ class LedgerKinds(unittest.TestCase):
         SG.owner_warnings(2027, ent)
         self.assertEqual([f.read_bytes() for f in files], before)
         # a flag stays for the season when the ledger later reads level
-        led2 = led + [dict(x, week=x["week"] + 20, played=True, actual=1.0, cluster=f"z{i}") for i, x in enumerate(led * 3)]
+        led2 = [dict(x, played=True, actual=1.0) for x in led]   # the same weeks re-graded: no fire on their own
+        self.assertEqual(SG.evaluate(SG.ledger_pairs(e, led2)[0], CASES)["state"], "watch")
         SG.write_ledger_state(2027, led2, entries=ent, path=self.d / "led.json")
         doc, _ = SG.load_merged(None, ent, ledger=self.d / "led.json")
         self.assertTrue(SG.fired(doc["changes"][0], 2027))
