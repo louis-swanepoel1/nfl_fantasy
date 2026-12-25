@@ -26,14 +26,21 @@ other gated cron in the window (and every regular build) also closes it, if it s
 Confirmed final (owner, 25 Dec 2026, a game longer than 4 h: the 4 h 08 build saw it unfinished, closed the
 window and nothing rebuilt when it ended; registry reports/registry/final_confirmed.jsonl): the window of a game
 whose final window is open reads, at most once a run, Sleeper's schedule feed through gameclock's own parser
-(gameclock.sleeper_status, stamp, confirmed_of; the nflverse result confirms too):
-- not complete -> skip, "waiting: ... not confirmed final" (the window stays open to kickoff + 4 h +
-  gameclock.CONFIRM_WAIT = FINAL_WINDOW, when the build's clock rules it final anyway);
-- complete, or no feed for it -> no counted build since its 4 h mark builds (as before); a build since it that
-  hasn't deployed yet (running, or started under DEPLOY_LAG ago) skips; else the deployed board's clock
-  (board.json "clock": confirmed / unconfirmed / clock_final, built, week; one GET, only then) says what the
-  build saw: final (confirmed, or by the clock) or moved past the week -> closed; unconfirmed or built before
-  the 4 h mark -> build, at most MAX_EXTRA extra builds per window; unreadable -> closed (today's rule).
+(gameclock.sleeper_status, stamp, confirmed_of; the nflverse result confirms too), game by game (final follow-up,
+reports/registry/final_followup.jsonl, rule R2: a long game no longer holds back the others at its kickoff):
+- every game at the kickoff not complete -> skip, "waiting: ... not confirmed final" (the window stays open);
+- some game complete, or with no feed -> no counted build since its 4 h mark builds, even while another game at
+  that kickoff is still on; a build since it that hasn't deployed yet (running, or started under DEPLOY_LAG ago)
+  skips; else the deployed board's clock (board.json "clock": confirmed / unconfirmed / clock_final, built, week;
+  one GET, only then) says what the build saw: final (confirmed, or by the clock) or moved past the week ->
+  closed; unconfirmed or built before the 4 h mark -> skip while a game there is still not complete, else build,
+  at most MAX_EXTRA extra builds per window; unreadable -> closed (today's rule).
+Wait-out (rule R1, owner 25 Dec 2026: "It may not happen again"): from kickoff + WAIT_OUT (gameclock.GAME_LENGTH
++ CONFIRM_WAIT = 7 h, the instant gameclock.state rules the game final by the clock) "not complete" reads as no
+feed, and the window, open FINAL_GRACE longer (to kickoff + 7 h 30), is decided on the 7 h mark: closed if the
+deployed board saw the game final; else one build unless a counted build started since the 7 h mark (MAX_EXTRA
+does not count the builds before it); such a build still deploying skips; unreadable -> closed. Each night slot
+(and Sunday's) has a "# final whistle" cron at kickoff + 7 h 00-7 h 20 for it (board.yml).
 
 The new-ranks build (owner, 19 Dec 2026: "When do the expert ranks normally get included? Time the build
 for then"): DynastyProcess scrapes the FantasyPros ranks on Fridays and our builds first saw them between
@@ -76,8 +83,9 @@ MIN_WINDOW_CRONS = 3     # window crons each kickoff needs between inactives and
 BUILD_JOB = "build"      # job names in board.yml (the jobs API's "name"): keep them in step
 DEPLOY_JOB = "deploy"
 RECENT = timedelta(hours=4)
-FINAL_WINDOW = gameclock.CONFIRM_WAIT   # the final-whistle build: from a game's 4 h mark for this long (= the
-                                       # build's wait for confirmation, so gate and clock end together)
+WAIT_OUT = GAME_LENGTH + gameclock.CONFIRM_WAIT   # kickoff to the end of the wait: gameclock.state's clock final
+FINAL_GRACE = timedelta(minutes=30)   # the window stays open this long past WAIT_OUT, for the build that shows it
+FINAL_WINDOW = gameclock.CONFIRM_WAIT + FINAL_GRACE   # the final-whistle build: from a game's 4 h mark for this long
 DEPLOY_LAG = timedelta(minutes=25)  # a counted build that started this recently may not be on the site yet
 MAX_EXTRA = 1            # final-whistle builds beyond the first per window when builds saw it unconfirmed
 SITE_BOARD = "https://louis-swanepoel1.github.io/nfl_fantasy/data/board.json"   # what the deployed build saw
@@ -119,8 +127,8 @@ def decide_final(kickoffs: list[datetime], now: datetime, run_starts: list[datet
     within FINAL_WINDOW, and no counted build has started since the latest such final. kickoffs:
     every kickoff near now; last_kickoffs: the weeks' last ones (also counted; named in the reason,
     since that build refreshes the Wrap's final scores).
-    Confirmed final (all keywords None/empty: exactly the rule above): status {kickoff: True (a feed
-    confirms every game at it over) | False (one is not complete) | None (no feed)}; seen {kickoff: True |
+    Confirmed final (all keywords None/empty: exactly the rule above): status {kickoff: per-game values, or
+    one value for every game there: True (a feed confirms it over) | False (not complete) | None (no feed)}; seen {kickoff: True |
     False | None} or a callable kickoff -> that, what the deployed build saw (called only when needed);
     running: starts of counted builds still running. See final_windows."""
     lasts = set(last_kickoffs)
@@ -142,12 +150,19 @@ def decide_final(kickoffs: list[datetime], now: datetime, run_starts: list[datet
     return False, "; ".join(why for _, _, why in rows)
 
 
+def _per_game(st) -> tuple:
+    """One kickoff's feed values, game by game: feed_status's tuple, or one value standing for every game."""
+    return tuple(st) if isinstance(st, (list, tuple)) else (st,)
+
+
 def final_windows(kickoffs, now, run_starts, last_kickoffs=(), *, status=None, seen=None, running=()):
     """[(kickoff, verdict, reason)] per open final window, latest last. verdict: "build"; "waiting" (the feed
-    says not complete: open, no build); "pending" (a counted build since the 4 h mark isn't deployed yet: open);
-    "closed" (a build since the 4 h mark saw it final, or what it saw is unreadable: today's rule); "cap"
-    (MAX_EXTRA extra builds spent on it). The registered rule (final_confirmed.jsonl): only a build that saw
-    the game final closes its window."""
+    says a game is not complete: open, no build); "pending" (a counted build isn't deployed yet: open); "closed"
+    (a build saw it final, what it saw is unreadable, or the wait-out build ran); "cap" (MAX_EXTRA extra builds
+    spent on it). status {kickoff: per-game values (feed_status) or one value for all}. The registered rules
+    (final_confirmed.jsonl; final_followup.jsonl R1, R2): only a build that saw the game final closes its window
+    before the 7 h mark; status is per game; from the 7 h mark "not complete" is no feed and one more build
+    shows the clock's final."""
     lasts = set(last_kickoffs)
     look = seen.get if isinstance(seen, dict) else seen
     status = status or {}
@@ -157,19 +172,28 @@ def final_windows(kickoffs, now, run_starts, last_kickoffs=(), *, status=None, s
         if not fin <= now <= fin + FINAL_WINDOW:
             continue
         what = "the week's last game" if k in lasts else "a game"
-        st = status.get(k)
+        waited = now >= k + WAIT_OUT
+        raw = _per_game(status.get(k))
+        vals = tuple(None if waited and v is False else v for v in raw)
+        on, n = sum(v is False for v in vals), len(vals)
         done = sorted(t for t in run_starts if t >= fin)
-        if st is False:
+        if on == n:
             out.append((k, "waiting", f"waiting: {what} at {k:%H:%M} UTC not confirmed final"))
             continue
-        note = "" if st else " (no feed for it: the clock)"
+        note = (" (the wait ran out: the clock)" if waited and False in raw else
+                f" ({on} of {n} still on)" if on else "" if all(vals) else " (no feed for it: the clock)")
         if not done:
             out.append((k, "build", f"final-whistle build: {what} went final at {fin:%H:%M} UTC{note}"))
             continue
-        pending = [t for t in done if t in set(running) or now - t < DEPLOY_LAG]
+        late = [t for t in done if t >= k + WAIT_OUT] if waited else done     # MAX_EXTRA ignores builds before 7 h
+        pending = [t for t in late if t in set(running) or now - t < DEPLOY_LAG]
         if pending:
             out.append((k, "pending", f"a build started at {pending[-1]:%H:%M} UTC, after {what} went final at "
                                       f"{fin:%H:%M} UTC, isn't on the site yet"))
+            continue
+        if waited and late:
+            out.append((k, "closed", f"the build at {late[0]:%H:%M} UTC started after the wait for {what} at "
+                                     f"{k:%H:%M} UTC ran out"))
             continue
         saw = look(k) if look else None
         if saw is None:
@@ -177,7 +201,10 @@ def final_windows(kickoffs, now, run_starts, last_kickoffs=(), *, status=None, s
                                      f"{'' if look is None else ' (what it saw is unreadable)'}"))
         elif saw:
             out.append((k, "closed", f"the build at {done[-1]:%H:%M} UTC saw {what} at {k:%H:%M} UTC final"))
-        elif len(done) > MAX_EXTRA:
+        elif on:
+            out.append((k, "waiting", f"waiting: {on} of {n} games at {k:%H:%M} UTC not confirmed final; the build at "
+                                      f"{done[-1]:%H:%M} UTC saw the rest"))
+        elif not waited and len(done) > MAX_EXTRA:
             out.append((k, "cap", f"{len(done)} builds since {what} at {k:%H:%M} UTC went final; leaving it to the clock"))
         else:
             out.append((k, "build", f"final-whistle build: the build at {done[-1]:%H:%M} UTC saw {what} at "
@@ -203,9 +230,10 @@ def _all(vals: list) -> bool | None:
     return False if any(v is False for v in vals) else True if vals and all(v is True for v in vals) else None
 
 
-def feed_status(open_games: dict[datetime, list[dict]], fetch=None) -> dict[datetime, bool | None]:
-    """{kickoff: confirmed} from Sleeper's schedule feed (one GET a season) and the nflverse result, read
-    through gameclock (sleeper_status, stamp, confirmed_of). Never raises: no feed -> None for the game."""
+def feed_status(open_games: dict[datetime, list[dict]], fetch=None) -> dict[datetime, tuple]:
+    """{kickoff: (confirmed per game, in open_games' order)} from Sleeper's schedule feed (one GET a season)
+    and the nflverse result, read through gameclock (sleeper_status, stamp, confirmed_of). Never raises: no
+    feed -> None for the game."""
     fetch = fetch or (lambda url: json.loads(_get(url, "application/json")))
     games = [g for gs in open_games.values() for g in gs]
     seasons = sorted({str(g.get("season")) for g in games})
@@ -225,7 +253,7 @@ def feed_status(open_games: dict[datetime, list[dict]], fetch=None) -> dict[date
                 vals.append(gameclock.confirmed_of(g))
             except Exception:  # noqa: BLE001
                 vals.append(None)
-        out[k] = _all(vals)
+        out[k] = tuple(vals)
     return out
 
 

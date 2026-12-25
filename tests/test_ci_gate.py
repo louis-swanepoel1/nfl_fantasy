@@ -494,9 +494,14 @@ class ConfirmedFinalGate(unittest.TestCase):
                          (False, f"a build started at {after[0]:%H:%M} UTC, after a game went final at {CFIN:%H:%M} UTC"))
 
     def test_clock_constants_cannot_drift(self):
+        # The gate's wait-out instant is gameclock's clock final (kickoff + 7 h); its window stays open FINAL_GRACE
+        # (30 minutes) longer for the build that shows it (final follow-up, R1).
         import gameclock
-        self.assertEqual(ci_gate.FINAL_WINDOW, gameclock.CONFIRM_WAIT)
-        self.assertEqual(ci_gate.GAME_LENGTH + ci_gate.FINAL_WINDOW, timedelta(hours=7))
+        self.assertEqual(ci_gate.WAIT_OUT, gameclock.GAME_LENGTH + gameclock.CONFIRM_WAIT)
+        self.assertEqual(ci_gate.WAIT_OUT, timedelta(hours=7))
+        self.assertEqual(ci_gate.FINAL_GRACE, timedelta(minutes=30))
+        self.assertEqual(ci_gate.FINAL_WINDOW, gameclock.CONFIRM_WAIT + ci_gate.FINAL_GRACE)
+        self.assertEqual(ci_gate.GAME_LENGTH + ci_gate.FINAL_WINDOW, timedelta(hours=7, minutes=30))
 
     def test_board_saw_reads_the_deployed_clock(self):
         clock = {"built": _iso(CFIN + timedelta(minutes=8)), "week": 16, "confirmed": [], "unconfirmed": ["KC", "SF"],
@@ -514,18 +519,18 @@ class ConfirmedFinalGate(unittest.TestCase):
     def test_feed_status_through_gameclocks_parser(self):
         g = dict(GAME)
         ok = lambda url: [{"status": "in_game", "week": 16, "home": "KC", "away": "SF"}]   # noqa: E731
-        self.assertEqual(ci_gate.feed_status({CK: [g]}, ok), {CK: False})
+        self.assertEqual(ci_gate.feed_status({CK: [g]}, ok), {CK: (False,)})
         done = lambda url: [{"status": "complete", "week": 16, "home": "KC", "away": "SF"}]  # noqa: E731
-        self.assertEqual(ci_gate.feed_status({CK: [dict(GAME)]}, done), {CK: True})
+        self.assertEqual(ci_gate.feed_status({CK: [dict(GAME)]}, done), {CK: (True,)})
         unknown = lambda url: [{"status": "weird", "week": 16, "home": "KC", "away": "SF"}]  # noqa: E731
-        self.assertEqual(ci_gate.feed_status({CK: [dict(GAME)]}, unknown), {CK: None})
-        self.assertEqual(ci_gate.feed_status({CK: [dict(GAME, result="7")]}, ok), {CK: True}, "nflverse confirms")
+        self.assertEqual(ci_gate.feed_status({CK: [dict(GAME)]}, unknown), {CK: (None,)})
+        self.assertEqual(ci_gate.feed_status({CK: [dict(GAME, result="7")]}, ok), {CK: (True,)}, "nflverse confirms")
 
         def boom(url):
             raise OSError("down")
         for bad in (boom, lambda url: {"a": 1}, lambda url: "<html>", lambda url: None, lambda url: [1, "x", None]):
             with redirect_stdout(io.StringIO()):
-                self.assertEqual(ci_gate.feed_status({CK: [dict(GAME)]}, bad), {CK: None})
+                self.assertEqual(ci_gate.feed_status({CK: [dict(GAME)]}, bad), {CK: (None,)})
         with redirect_stdout(io.StringIO()):
             look = ci_gate.site_seen({CK: [GAME]}, boom)
             self.assertIsNone(look(CK))
@@ -547,8 +552,12 @@ class ConfirmedFinalGate(unittest.TestCase):
                     extra += 1
                     runs.append((t, t >= complete_at and not flap))
                 t += timedelta(minutes=15)
-            self.assertEqual(extra, 1, f"flap={flap}: {runs}")
-            self.assertTrue(runs[-1][0] >= complete_at)
+            # Before kickoff + 7 h one extra build; with flap (every build saw it unconfirmed) the wait-out build at
+            # 7 h too (final follow-up R1: MAX_EXTRA doesn't count builds before 7 h), and nothing after it.
+            late = [r for r in runs[1:] if r[0] >= CK + ci_gate.WAIT_OUT]
+            self.assertEqual(extra - len(late), 1, f"flap={flap}: {runs}")
+            self.assertEqual(len(late), 1 if flap else 0, f"flap={flap}: {runs}")
+            self.assertTrue(runs[1][0] >= complete_at)
 
     def test_main_never_raises_when_the_feeds_fail(self):
         import sources
@@ -572,6 +581,393 @@ class ConfirmedFinalGate(unittest.TestCase):
                 got = Path(fh.name).read_text()
             self.assertIn("build=true" if not builds else "build=false", got, out.getvalue())
             self.assertIn("unavailable", out.getvalue())
+
+
+
+
+# ---------------------------------------------------------------------------
+# Final follow-up (registry reports/registry/final_followup.jsonl, primary waitout_pergame_pageclock, rules R1 and R2):
+# a cron-timeline simulator. The real crons parsed from board.yml, expanded for a concrete week and walked in time
+# order through the real gate functions, exactly as main() calls them (gate_kickoffs, window_games, feed_status with
+# Sleeper's rows, site_seen on the deployed board, decide_any). Regular builds (minute 10) always build; every build
+# counts (build_start) and its board's clock is gameclock.board_clock at its start with the feed of that moment; it
+# runs RUN_FOR and is on the site DEPLOY after it starts.
+# ---------------------------------------------------------------------------
+import gameclock  # noqa: E402
+from sources import ET, kickoff_utc  # noqa: E402
+
+BASE = "5c185906"                       # main with PR 139: every "before"
+RUN_FOR, DEPLOY = timedelta(minutes=8), timedelta(minutes=10)
+H = lambda h, m=0: timedelta(hours=h, minutes=m)  # noqa: E731
+GL = gameclock.GAME_LENGTH
+
+
+def wf_crons(text: str | None = None) -> list[tuple[str, bool]]:
+    """(cron, gated) from board.yml: regular builds (minute 10) always build, new-ranks crons are left out (they
+    run decide_ranks only), every other cron runs the gate."""
+    rows = re.findall(r'^\s*- cron: "([^"]+)"', text if text is not None else WORKFLOW.read_text(), re.M)
+    return [(c, not c.startswith("10 ")) for c in rows if c not in ci_gate.RANKS_CRONS]
+
+
+def _cron_sets(cron: str):
+    def field(f, lo, hi):
+        out = set()
+        for part in f.split(","):
+            rng, step = (part.split("/") + ["1"])[:2]
+            a, b = (lo, hi) if rng == "*" else map(int, rng.split("-")) if "-" in rng else (int(rng), int(rng))
+            out |= set(range(a, b + 1, int(step)))
+        return out
+    mi, h, dom, mon, dow = cron.split()
+    assert dom == "*" or dow == "*", f"{cron}: day-of-month and day-of-week both set (cron ORs them)"
+    return field(mi, 0, 59), field(h, 0, 23), field(dom, 1, 31), field(mon, 1, 12), field(dow, 0, 6)
+
+
+def firings(cron: str, t0: datetime, t1: datetime) -> list[datetime]:
+    """UTC times the cron fires in [t0, t1)."""
+    mi, h, dom, mon, dow = _cron_sets(cron)
+    out, day = [], t0.replace(hour=0, minute=0, second=0, microsecond=0)
+    while day < t1:
+        if day.month in mon and day.day in dom and (day.weekday() + 1) % 7 in dow:
+            out += [t for t in (day.replace(hour=a, minute=b) for a in sorted(h) for b in sorted(mi)) if t0 <= t < t1]
+        day += timedelta(days=1)
+    return out
+
+
+TEAMS = ["KC", "SF", "BUF", "DEN", "SEA", "LA", "CIN", "IND", "WAS", "MIN", "JAX", "LAC", "GB", "CHI", "PHI", "DAL",
+         "NYG", "NYJ"]
+
+
+def sim_games(kickoffs: list[datetime], n_each: int = 1) -> list[dict]:
+    """Schedule rows (nflverse shape, kickoff as ET wall time) for n_each games at each kickoff."""
+    out, i = [], 0
+    for k in kickoffs:
+        for _ in range(n_each):
+            et = k.astimezone(ET)
+            out.append({"season": "2026", "week": "16", "home_team": TEAMS[i], "away_team": TEAMS[i + 1],
+                        "gameday": f"{et:%Y-%m-%d}", "gametime": f"{et:%H:%M}", "game_id": f"g{i}"})
+            i += 2
+    return out
+
+
+def simulate(gate, crons, games, complete_at, t0, t1, pre=(), delay=timedelta(0), pooled=False):
+    """[(start, kind, clock)] of every build from t0 to t1: kind "gate", "regular" or "pre" (a counted build given in
+    pre, e.g. the 4 h 08 build). complete_at {home team: when Sleeper's feed first says complete, or None (never)}.
+    delay: how late GitHub starts every cron. pooled: the diagnostic pooled_status (one value per kickoff)."""
+    builds = []
+
+    def feed(now):
+        return [{"status": "complete" if complete_at.get(g["home_team"]) and now >= complete_at[g["home_team"]]
+                 else "in_game", "week": int(g["week"]), "home": g["home_team"], "away": g["away_team"]} for g in games]
+
+    def clock_at(now):
+        rows = [dict(g) for g in games]
+        gameclock.stamp(rows, "2026", gameclock.sleeper_status(feed(now)))
+        return gameclock.board_clock(rows, "2026", 16, now, feed="sleeper")
+
+    events = sorted([(t + delay, gated) for c, gated in crons for t in firings(c, t0, t1)]
+                    + [(t, "pre") for t in pre], key=lambda e: e[0])
+    for now, gated in events:
+        if gated is True:
+            runs = [b[0] for b in builds if now - b[0] < ci_gate.RECENT]
+            running = [b[0] for b in builds if now < b[0] + RUN_FOR]
+            sched = [dict(g) for g in games]
+            kos, lasts = gate.gate_kickoffs(sched, kickoff_utc, now)
+            confirm, open_games = {}, gate.window_games(sched, kickoff_utc, now)
+            if open_games:
+                status = gate.feed_status(open_games, lambda url: feed(now))
+                if pooled:
+                    status = {k: ci_gate._all(list(v)) if isinstance(v, tuple) else v for k, v in status.items()}
+                deployed = [b for b in builds if b[0] + DEPLOY <= now]
+                board = {"clock": deployed[-1][2]} if deployed else {}
+                confirm = {"status": status, "seen": gate.site_seen(open_games, lambda url: board), "running": running}
+            with redirect_stdout(io.StringIO()):
+                build, _ = gate.decide_any(kos, lasts, now, runs, **confirm)
+            if not build:
+                continue
+        builds.append((now, "gate" if gated is True else "regular" if gated is False else "pre", clock_at(now)))
+    return builds
+
+
+def saw_final(clock, teams) -> bool:
+    return set(teams) <= set(clock["confirmed"]) | set(clock["clock_final"])
+
+
+def base_gate():
+    """The base's ci_gate (git show BASE) and its board.yml crons, or None when git can't show it."""
+    import importlib.util
+    try:
+        src = subprocess.run(["git", "show", f"{BASE}:scripts/ci_gate.py"], cwd=ROOT, capture_output=True, text=True,
+                             check=True).stdout
+        yml = subprocess.run(["git", "show", f"{BASE}:.github/workflows/board.yml"], cwd=ROOT, capture_output=True,
+                             text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    d = Path(tempfile.mkdtemp())
+    (d / "ci_gate_base.py").write_text(src)
+    spec = importlib.util.spec_from_file_location("ci_gate_base", d / "ci_gate_base.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod, wf_crons(yml)
+
+
+# Night, Saturday and holiday slots (registry F1), the 2026 kickoffs (UTC); Sunday early and late (the optional
+# wait-out crons) after them.
+NIGHT_SLOTS = [
+    ("Thu night", datetime(2026, 12, 4, 1, 15, tzinfo=UTC)),
+    ("Sun night", datetime(2026, 12, 7, 1, 20, tzinfo=UTC)),
+    ("Mon night", datetime(2026, 12, 8, 1, 15, tzinfo=UTC)),
+    ("EDT Thu night", datetime(2026, 9, 18, 0, 15, tzinfo=UTC)),
+    ("EDT Thu night 2027", datetime(2027, 11, 5, 0, 15, tzinfo=UTC)),
+    ("EDT Sun night", datetime(2026, 9, 21, 0, 20, tzinfo=UTC)),
+    ("EDT Mon night", datetime(2026, 9, 22, 0, 15, tzinfo=UTC)),
+    ("Sat night 01:20", datetime(2026, 12, 20, 1, 20, tzinfo=UTC)),
+    ("Sat night 01:00", datetime(2026, 12, 27, 1, 0, tzinfo=UTC)),
+    ("Sat night 3 Jan", datetime(2027, 1, 3, 1, 0, tzinfo=UTC)),
+    ("Christmas late 21:30", datetime(2026, 12, 25, 21, 30, tzinfo=UTC)),
+    ("Christmas night 01:15", datetime(2026, 12, 26, 1, 15, tzinfo=UTC)),
+    ("Sat 26 Dec late 21:30", datetime(2026, 12, 26, 21, 30, tzinfo=UTC)),
+    ("Sat 2 Jan late 21:30", datetime(2027, 1, 2, 21, 30, tzinfo=UTC)),
+]
+SUNDAY_SLOTS = [
+    ("Sun early", datetime(2026, 12, 6, 18, 0, tzinfo=UTC)),
+    ("Sun late 21:05", datetime(2026, 12, 6, 21, 5, tzinfo=UTC)),
+    ("Sun late 21:25", datetime(2026, 12, 6, 21, 25, tzinfo=UTC)),
+    ("EDT Sun early", datetime(2026, 9, 20, 17, 0, tzinfo=UTC)),
+    ("EDT Sun late 20:05", datetime(2026, 9, 20, 20, 5, tzinfo=UTC)),
+    ("EDT Sun late 20:25", datetime(2026, 9, 20, 20, 25, tzinfo=UTC)),
+]
+
+
+def f1(gate, crons, k, complete=None, pre=(H(4, 8),), delay=timedelta(0)):
+    """F1 on one slot: a long game at k; complete: offset at which the feed says complete (None: never); pre: counted
+    builds (offsets) that saw it unconfirmed. Returns (the first build that saw it final: (offset, kind) or None,
+    the gate builds as offsets)."""
+    games = sim_games([k])
+    b = simulate(gate, crons, games, {games[0]["home_team"]: k + complete if complete else None}, k + H(3, 30),
+                 k + H(8, 30), pre=[k + p for p in pre], delay=delay)
+    teams = [games[0]["home_team"], games[0]["away_team"]]
+    first = next(((t - k, kind) for t, kind, c in b if t >= k + GL and saw_final(c, teams)), None)
+    return first, [t - k for t, kind, _ in b if kind == "gate"]
+
+
+def next_regular(k, after=H(7)) -> timedelta:
+    regs = [c for c, gated in wf_crons() if not gated]
+    return min(t for c in regs for t in firings(c, k + after, k + timedelta(days=3))) - k
+
+
+def f2(gate, crons, k, pooled=False, delay=timedelta(0)):
+    """F2: 9 games at k, 8 complete in the feed by 3 h 30, one from 4 h 45. (a) first build that saw the 8 final,
+    (b) the build that saw the long game final, (c) gate builds in the window (offsets)."""
+    games = sim_games([k], 9)
+    done = {g["home_team"]: k + H(3, 30) for g in games[1:]}
+    done[games[0]["home_team"]] = k + H(4, 45)
+    b = simulate(gate, crons, games, done, k + H(3, 30), k + H(8), delay=delay, pooled=pooled)
+    eight = [t for g in games[1:] for t in (g["home_team"], g["away_team"])]
+    long_ = [games[0]["home_team"], games[0]["away_team"]]
+    a = next((t - k for t, _, c in b if saw_final(c, eight)), None)
+    bb = next((t - k for t, _, c in b if saw_final(c, long_)), None)
+    return a, bb, [t - k for t, kind, _ in b if kind == "gate"]
+
+
+def _hm(d) -> str:
+    if d is None:
+        return "none"
+    m = int(d.total_seconds() // 60)
+    return f"{m // 60} h {m % 60:02d}"
+
+
+# board.yml's monthly minutes before PR 139: ~1,425 (~1,525 Sep-Nov) + post-game builds (+117 Sep, +202 Oct, +190 Nov,
+# +163 Dec, +70 Jan) + weekly training ~175.
+BOARD_YML_MINUTES = {"Sep": 1817, "Oct": 1902, "Nov": 1890, "Dec": 1763, "Jan": 1670}
+
+
+def WF_ROWS():  # noqa: N802
+    """(cron, the rest of its line) for every cron in board.yml."""
+    return re.findall(r'^\s*- cron: "([^"]+)"(.*)$', WORKFLOW.read_text(), re.M)
+
+
+def month_stops(crons, gated_only=True) -> dict[str, int]:
+    """Gated cron firings per month of the 2026 season (Sep 2026 - Jan 2027): ~1 minute each when it stops in the gate."""
+    out = {}
+    for y, m in ((2026, 9), (2026, 10), (2026, 11), (2026, 12), (2027, 1)):
+        t0 = datetime(y, m, 1, tzinfo=UTC)
+        t1 = datetime(y + (m == 12), m % 12 + 1, 1, tzinfo=UTC)
+        out[f"{t0:%b}"] = sum(len(firings(c, t0, t1)) for c, gated in crons if gated or not gated_only)
+    return out
+
+
+class FinalFollowUp(unittest.TestCase):
+    """Final follow-up (owner, 25 Dec 2026: "If we found something that could improve or could be helpful, it should
+    be implemented regardless of when it's necessary"): R1 a build at kickoff + 7 h when the feed never says complete;
+    R2 status per game on a shared kickoff (registry reports/registry/final_followup.jsonl, primary
+    waitout_pergame_pageclock)."""
+    CRONS = None
+
+    @classmethod
+    def setUpClass(cls):
+        cls.CRONS = wf_crons()
+
+    # R1 -----------------------------------------------------------------
+    def test_f1_a_feed_that_never_says_complete_gets_one_build_by_7_h_30(self):
+        for name, k in NIGHT_SLOTS:
+            for delay in (timedelta(0), timedelta(minutes=15)):
+                for pre in ((H(4, 8),), (H(4, 8), H(4, 23))):      # two builds that saw it unconfirmed: the old cap
+                    first, gates = f1(ci_gate, self.CRONS, k, pre=pre, delay=delay)
+                    tag = f"{name} delay {delay} pre {[_hm(p) for p in pre]}"
+                    self.assertEqual(len(gates), 1, f"{tag}: gate builds {[_hm(g) for g in gates]}")
+                    self.assertTrue(H(7) <= gates[0] <= H(7, 30), f"{tag}: built at {_hm(gates[0])}")
+                    self.assertEqual(first, (gates[0], "gate"), tag)       # it shows the clock's final; nothing after
+
+    def test_f1_a_feed_that_turns_complete_at_6_h_50(self):
+        for name, k in NIGHT_SLOTS:
+            first, gates = f1(ci_gate, self.CRONS, k, complete=H(6, 50))
+            self.assertEqual(len(gates), 1, f"{name}: {[_hm(g) for g in gates]}")
+            self.assertIsNotNone(first, name)
+            self.assertLessEqual(first[0], H(7, 30), name)
+
+    def test_f1_sunday_slots_get_their_wait_out_build(self):
+        # Sunday early and late (added within the minutes): the first build that shows the clock's final is by
+        # 7 h 30; the 21:05 game's is the 04:10 regular build (7 h 05). At most one gate build.
+        for name, k in SUNDAY_SLOTS:
+            first, gates = f1(ci_gate, self.CRONS, k)
+            self.assertIsNotNone(first, name)
+            self.assertTrue(H(7) <= first[0] <= H(7, 30), f"{name}: {first}")
+            self.assertLessEqual(len(gates), 1, name)
+
+    def test_wait_out_decision_rows(self):
+        k = CK
+        fin, wo = k + ci_gate.GAME_LENGTH, k + ci_gate.WAIT_OUT
+        D = lambda now, runs, **kw: ci_gate.final_windows([k], now, runs, **kw)[-1][1]  # noqa: E731
+        early = [fin + H(0, 8)]
+        not_done = {k: (False,)}
+        self.assertEqual(D(wo - H(0, 1), early, status=not_done, seen={k: False}), "waiting")
+        self.assertEqual(D(wo, early, status=not_done, seen={k: False}), "build")       # 7 h: not complete = no feed
+        self.assertEqual(D(wo + H(0, 29), early, status=not_done, seen={k: False}), "build")
+        self.assertEqual(ci_gate.final_windows([k], wo + H(0, 31), early, status=not_done), [], "window shut at 7 h 30")
+        self.assertEqual(D(wo + H(0, 5), early, status=not_done, seen={k: True}), "closed")   # saw it final: F0
+        self.assertEqual(D(wo + H(0, 5), early, status={k: True}, seen={k: True}), "closed")
+        self.assertEqual(D(wo + H(0, 5), early, status=not_done, seen={k: None}), "closed")   # unreadable: today's rule
+        self.assertEqual(D(wo + H(0, 5), [], status=not_done), "build")
+        two = early + [fin + H(0, 23)]                    # the old cap: MAX_EXTRA ignores builds before 7 h
+        self.assertEqual(D(wo - H(0, 30), two, status={k: True}, seen={k: False}), "cap")
+        self.assertEqual(D(wo + H(0, 5), two, status={k: True}, seen={k: False}), "build")
+        late = early + [wo + H(0, 5)]
+        self.assertEqual(D(wo + H(0, 15), late, status=not_done, seen={k: False}), "pending")
+        self.assertEqual(D(wo + H(0, 20), late, status=not_done, seen={k: False}, running=[wo + H(0, 5)]), "pending")
+        self.assertEqual(D(wo + H(0, 29), [wo + H(0, 1)], status=not_done, seen={k: False}), "closed")  # never a loop
+        build, why = ci_gate.decide_final([k], wo + H(0, 5), early, status=not_done, seen={k: False})
+        self.assertTrue(build)
+        self.assertIn("the wait ran out", why)
+
+    def test_the_gates_wait_out_is_the_clocks_final(self):
+        k = CK
+        self.assertEqual(gameclock.state(k, k + H(6, 59), False), gameclock.LIVE)
+        self.assertEqual(gameclock.state(k, k + H(7), False), gameclock.FINAL)
+        self.assertEqual(ci_gate.WAIT_OUT, gameclock.GAME_LENGTH + gameclock.CONFIRM_WAIT)
+        games = sim_games([k])
+        rows = [dict(games[0], sleeper_status="in_game")]
+        self.assertEqual(gameclock.board_clock(rows, "2026", 16, k + ci_gate.WAIT_OUT)["clock_final"],
+                         sorted([games[0]["home_team"], games[0]["away_team"]]))
+        self.assertIn(games[0]["home_team"], gameclock.board_clock(rows, "2026", 16, k + H(6, 59))["unconfirmed"])
+        self.assertEqual(ci_gate.final_windows([k], k + ci_gate.WAIT_OUT - H(0, 1), [], status={k: False})[-1][1],
+                         "waiting")
+        self.assertEqual(ci_gate.final_windows([k], k + ci_gate.WAIT_OUT, [], status={k: False})[-1][1], "build")
+
+    # R2 -----------------------------------------------------------------
+    def test_f2_one_long_game_does_not_hold_back_the_other_early_games(self):
+        for k in (datetime(2026, 12, 6, 18, 0, tzinfo=UTC), datetime(2026, 9, 20, 17, 0, tzinfo=UTC)):
+            a, b, gates = f2(ci_gate, self.CRONS, k)
+            self.assertLessEqual(a, H(4, 30), f"{k}: the 8 games' build at {_hm(a)}")
+            self.assertLessEqual(b, H(5, 30), f"{k}: the long game's build at {_hm(b)}")
+            self.assertLessEqual(len(gates), 2, f"{k}: {[_hm(g) for g in gates]}")
+
+    def test_per_game_decision_rows(self):
+        k, fin = CK, CFIN
+        D = lambda now, runs, st, **kw: ci_gate.final_windows([k], now, runs, status={k: st}, **kw)[-1]  # noqa: E731
+        self.assertEqual(D(fin + H(0, 23), [], (True, False, True))[1], "build")       # one still on: the rest build
+        self.assertIn("1 of 3 still on", D(fin + H(0, 23), [], (True, False, True))[2])
+        self.assertEqual(D(fin + H(0, 23), [], (None, False))[1], "build")             # no feed for one: the clock
+        self.assertEqual(D(fin + H(0, 23), [], (False, False))[1], "waiting")          # every game still on
+        ran = [fin + H(0, 23)]
+        self.assertEqual(D(fin + H(0, 53), ran, (True, False, True), seen={k: False})[1], "waiting")
+        self.assertEqual(D(fin + H(0, 53), ran, (True, True, True), seen={k: False})[1], "build")   # the one extra
+        self.assertEqual(D(fin + H(0, 53), ran, (True, True, True), seen={k: True})[1], "closed")
+        self.assertEqual(D(fin + H(1, 23), ran + [fin + H(0, 53)], (True, True, True), seen={k: False})[1], "cap")
+        self.assertEqual(D(fin + H(0, 53), ran, (True, False), seen={k: None})[1], "closed")    # unreadable
+        self.assertEqual(D(fin + H(0, 33), ran, (True, False), seen={k: False})[1], "pending")
+        g2 = dict(GAME, home_team="BUF", away_team="DEN")
+        self.assertEqual(ci_gate.feed_status({k: [dict(GAME), g2]}, lambda url: [
+            {"status": "complete", "week": 16, "home": "KC", "away": "SF"},
+            {"status": "in_game", "week": 16, "home": "BUF", "away": "DEN"}]), {k: (True, False)})
+
+    # F0 -----------------------------------------------------------------
+    def test_f0_a_normal_week_builds_once_per_kickoff(self):
+        slots = NIGHT_SLOTS + SUNDAY_SLOTS + [("Sun late", None)]
+        for name, k in slots:
+            kos = [k] if k else [datetime(2026, 12, 6, 21, 5, tzinfo=UTC), datetime(2026, 12, 6, 21, 25, tzinfo=UTC)]
+            games = sim_games(kos, 3)
+            b = simulate(ci_gate, self.CRONS, games, {g["home_team"]: kickoff_utc(g) + H(3, 30) for g in games},
+                         kos[0] + H(3, 30), kos[-1] + H(8, 30))
+            gates = [(t, c) for t, kind, c in b if kind == "gate"]
+            self.assertEqual(len(gates), 1, f"{name}: {[(_hm(t - kos[0])) for t, _ in gates]}")
+            teams = [x for g in games for x in (g["home_team"], g["away_team"])]
+            self.assertTrue(saw_final(gates[0][1], teams), name)
+
+    # The workflow --------------------------------------------------------
+    def test_every_night_slot_has_a_wait_out_cron(self):
+        gated = [c for c, g in self.CRONS if g]
+        for name, k in NIGHT_SLOTS + SUNDAY_SLOTS:
+            if name == "Sun late 21:05":     # the 04:10 regular build is at 7 h 05
+                regs = [c for c, g in self.CRONS if not g]
+                self.assertTrue(any(firings(c, k + H(7), k + H(7, 21)) for c in regs), name)
+                continue
+            self.assertTrue(any(firings(c, k + H(7), k + H(7, 21)) for c in gated), f"{name}: no cron at 7 h 00-7 h 20")
+
+    def test_sunday_early_has_the_per_game_crons(self):
+        gated = [c for c, g in self.CRONS if g]
+        for k in (datetime(2026, 12, 6, 18, 0, tzinfo=UTC), datetime(2026, 9, 20, 17, 0, tzinfo=UTC)):
+            for lo, hi in ((H(4, 45), H(5)), (H(5, 15), H(5, 30))):
+                self.assertTrue(any(firings(c, k + lo, k + hi) for c in gated), f"{k}: no gated cron {lo}-{hi}")
+
+    def test_new_crons_fit_the_minutes(self):
+        # board.yml's estimate before PR 139 (regular + windows + post-game builds + training), its long-game crons
+        # ("long"), and this follow-up's ("wait-out", "per game"), at ~1 minute a gate stop: at most 1,975 a month.
+        stops = {tag: month_stops([(c, True) for c, rest in WF_ROWS() if tag in rest])
+                 for tag in ("long", "wait-out", "per game")}
+        total = {m: BOARD_YML_MINUTES[m] + sum(stops[t][m] for t in stops) for m in BOARD_YML_MINUTES}
+        print(f"\nGate stops per month: long-game (PR 139) {stops['long']}, wait-out {stops['wait-out']}, per game "
+              f"{stops['per game']}; total minutes {total}")
+        self.assertLessEqual(max(total.values()), 1975, total)
+        self.assertTrue(all(stops["wait-out"][m] + stops["per game"][m] <= 45 for m in total), stops)
+
+    def test_before_and_after_report(self):
+        """The same timelines on the base (git show 5c185906) and the diagnostics crons_only, pooled_status."""
+        base = base_gate()
+        if base is None:
+            self.skipTest(f"git can't show {BASE} here")
+        bmod, bcrons = base
+        lines = ["F1 (feed never complete, a 4 h 08 build saw it unconfirmed): first build that shows it final"]
+        for name, k in NIGHT_SLOTS + SUNDAY_SLOTS:
+            before, _ = f1(bmod, bcrons, k)
+            only, _ = f1(bmod, self.CRONS, k)
+            after, gates = f1(ci_gate, self.CRONS, k)
+            nxt = next_regular(k)
+            lines.append(f"  {name:22} before {_hm(before[0]) if before else 'no gate build'} (next regular "
+                         f"{_hm(nxt)}), crons_only {_hm(only[0]) if only else 'none'}, after {_hm(after[0])} "
+                         f"{after[1]} ({len(gates)} gate)")
+            if name in dict(NIGHT_SLOTS):
+                self.assertIsNone(only if only is None or only[0] >= nxt else only, f"crons_only {name}")
+                self.assertTrue(before is None or before[0] >= nxt, name)
+        for k in (datetime(2026, 12, 6, 18, 0, tzinfo=UTC), datetime(2026, 9, 20, 17, 0, tzinfo=UTC)):
+            for d in (timedelta(0), timedelta(minutes=15)):
+                b, p, a = f2(bmod, bcrons, k, delay=d), f2(ci_gate, self.CRONS, k, pooled=True, delay=d), \
+                    f2(ci_gate, self.CRONS, k, delay=d)
+                lines.append(f"F2 {k:%a %d %b %H:%M} delay {d}: before a {_hm(b[0])} b {_hm(b[1])} ({len(b[2])} gate); "
+                             f"pooled_status a {_hm(p[0])} b {_hm(p[1])} ({len(p[2])}); after a {_hm(a[0])} b "
+                             f"{_hm(a[1])} ({len(a[2])})")
+            self.assertGreater(f2(bmod, bcrons, k)[0], H(5, 30), "before: the 8 games wait for the long one")
+            self.assertGreater(f2(ci_gate, self.CRONS, k, pooled=True)[0], H(4, 30), "pooled_status: the same")
+        print("\n" + "\n".join(lines))
 
 
 if __name__ == "__main__":

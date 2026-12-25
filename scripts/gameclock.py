@@ -35,8 +35,9 @@ from sources import SLEEPER_TO_NFLVERSE_TEAM, iso, kickoff_utc
 GAME_LENGTH = timedelta(hours=4)
 
 # How long past GAME_LENGTH a game the feed calls not complete stays "live" before the clock rules it
-# final anyway (with a warning). The same 3 h as ci_gate.FINAL_WINDOW (the post-game build's window),
-# so the gate's window and the wait end together at kickoff + 7 h.
+# final anyway (with a warning). ci_gate.WAIT_OUT is this same instant (kickoff + 7 h): from it the gate
+# reads "not complete" as no feed, and its window (ci_gate.FINAL_WINDOW) stays open 30 minutes longer
+# for the one build that shows the clock's final.
 CONFIRM_WAIT = timedelta(hours=3)
 
 UPCOMING, LIVE, FINAL = "upcoming", "live", "final"

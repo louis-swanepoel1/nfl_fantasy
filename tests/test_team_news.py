@@ -183,10 +183,13 @@ class FinalWhistle(unittest.TestCase):
         sep = _final_times(datetime(2026, 9, 14, tzinfo=UTC), datetime(2026, 9, 21, tzinfo=UTC))
         # Confirmed final (25 Dec 2026) adds a long-game cron per slot: 19 in Dec-Jan, 16 in Sep-Oct; the builds
         # stay ~5 (the gate waits while a game isn't complete, so a long game's build moves later, not twice).
-        self.assertLessEqual(len(dec), 19)
-        self.assertLessEqual(len(sep), 16)
+        # The final follow-up (25 Dec 2026, R1 and R2) adds a wait-out cron at kickoff + 7 h per slot and Sunday early's
+        # 4 h 53 / 5 h 23 crons: 28 in Dec-Jan, 23 in Sep-Oct. Builds stay ~5 on a normal week (each later cron
+        # stops in the gate once a build saw the games final).
+        self.assertLessEqual(len(dec), 28)
+        self.assertLessEqual(len(sep), 23)
         for week in (dec, sep):
-            self.assertLessEqual(5 * 8.5 + (len(week) - 5) * 1, 57, week)
+            self.assertLessEqual(5 * 8.5 + (len(week) - 5) * 1, 66, week)
         self.assertEqual(_final_times(datetime(2026, 6, 1, tzinfo=UTC), datetime(2026, 6, 8, tzinfo=UTC)), [], "off-season")
 
 

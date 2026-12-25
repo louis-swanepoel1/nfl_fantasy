@@ -141,6 +141,25 @@ on:
     - cron: "38 6 26 12 *"              # final whistle (Christmas night game, long)
     - cron: "38 2 27 12 *"              # final whistle (Sat 26 Dec late game, long)
     - cron: "38 2 3 1 *"                # final whistle (Sat 2 Jan late game, long)
+    # Wait-out (final follow-up, 25 Dec 2026, registry final_followup.jsonl R1): one gated cron at kickoff + 7 h 00-7 h 20
+    # per slot, when the build's clock rules a game final whatever the feed says (gameclock.CONFIRM_WAIT); the gate
+    # builds once if the deployed board didn't see it final, else it stops in the gate (~1 minute).
+    - cron: "23 8 * 11,12,1 1,2,5"      # final whistle (wait-out: Thu night 7 h 08, Sun night 7 h 03, Mon night 7 h 08)
+    - cron: "23 7 * 9,10 1,2"           # final whistle (wait-out: EDT Sun night 7 h 03, EDT Mon night 7 h 08)
+    - cron: "23 7 * 9-11 5"             # final whistle (wait-out: EDT Thu night 7 h 08)
+    - cron: "8,23 8 * 12,1 0"           # final whistle (wait-out: late-season Sat night 01:00 7 h 08, 01:20 7 h 03)
+    - cron: "38 4 26,27 12 *"           # final whistle (wait-out: Christmas and Sat 26 Dec late games, 21:30, 7 h 08)
+    - cron: "38 4 3 1 *"                # final whistle (wait-out: Sat 2 Jan late game, 21:30, 7 h 08)
+    - cron: "23 8 26 12 *"              # final whistle (wait-out: Christmas night game, 01:15 Sat, 7 h 08)
+    - cron: "3 1 * 11,12,1 1"           # final whistle (wait-out: Sun early 18:00, 7 h 03, before 21:05's 4 h mark; EDT 17:00 has Mon 00:08)
+    - cron: "38 4 * 11,12,1 1"          # final whistle (wait-out: Sun late 21:25, 7 h 13; 21:05 has the 04:10 build)
+    - cron: "8,28 3 * 9,10 1"           # final whistle (wait-out: EDT Sun late 20:05 and 20:25, 7 h 03)
+    # Per game (R2): Sunday early had no gated cron between kickoff + 4 h 23 and 5 h 58; one long game no longer
+    # holds back the other early games' build, and it gets its own build once it is complete.
+    - cron: "53 22 * 11,12,1 0"         # final whistle (per game: Sun early 18:00, 4 h 53)
+    - cron: "23 23 * 11,12,1 0"         # final whistle (per game: Sun early 18:00, 5 h 23)
+    - cron: "53 21 * 9,10 0"            # final whistle (per game: EDT Sun early 17:00, 4 h 53)
+    - cron: "23 22 * 9,10 0"            # final whistle (per game: EDT Sun early 17:00, 5 h 23)
     # New-ranks crons (see above; scripts/ci_gate.py RANKS_CRONS, written exactly the same).
     - cron: "20,50 9-15 * 9-12,1 5"     # new ranks
     - cron: "20,50 5-8 * 9-12,1 6"      # new ranks
