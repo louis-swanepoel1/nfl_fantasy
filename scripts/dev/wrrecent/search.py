@@ -513,8 +513,8 @@ def ptable(rec=False):
         res["cells"][key(c)] = {"all": x, **sub, "pick": pk}
         tag = " = today" if c == CTL else (" = F*" if c == fstar else "")
         print(f"| {FAM[c[0]]} {c[1]:g}{tag} | {100 * pk['close']['delta']:+.2f} pts (SE {100 * pk['close']['se']:.2f}) | "
-              f"{100 * pk['all']['delta']:+.2f} (SE {100 * pk['all']['se']:.2f}) | {cz(x)} | {season_cells(x)} | "
-              f"{cz(sub['top'])} | {cz(sub['role'])} | {cz(sub['moved'])} |")
+              f"{100 * pk['all']['delta']:+.2f} (SE {100 * pk['all']['se']:.2f}) | {cz(x, 3)} | {season_cells(x)} | "
+              f"{cz(sub['top'], 3)} | {cz(sub['role'], 3)} | {cz(sub['moved'], 3)} |")
     print(f"control refit vs Base as served: max diff {res.get('control_max_diff')}")
     h0 = pick_delta(M, base, base, idx, rng)
     res["pick_today"] = h0
