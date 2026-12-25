@@ -1,0 +1,948 @@
+{
+ "counts_by_class": {
+  "a": 7,
+  "b": 11,
+  "c": 0,
+  "d": 8
+ },
+ "counts_primary_class": {
+  "a": 7,
+  "b": 11,
+  "c": 0,
+  "d": 2
+ },
+ "diagnostic": "inventory_one_season_only",
+ "items": [
+  {
+   "at": "2026-12-24T08:43:58.201171+00:00",
+   "blocking_season": "2026",
+   "blocking_z": -1.638,
+   "branch": "claude/later-r1-flat",
+   "build": "round 1 rows, 2021-26 (55,658 graded weeks); nothing fitted, no trees refit",
+   "class": "b",
+   "classes": [
+    "b",
+    "d"
+   ],
+   "detected_by": "rule",
+   "id": "later_r1_flat_rbwr",
+   "key": "later_weeks_r1_flat.jsonl | later_r1_flat | flat_030_rbwr | both legs",
+   "live": "PARTLY ON: later_weeks.DERIVED_R1_FLAT = True, R1_FLAT_POS = ('RB', 'WR'), R1_FLAT_BASES = ('mean',); the median basis (the leg that failed on RB 2026) is not wired",
+   "on_main": false,
+   "one_season_only": true,
+   "owner": "24 Dec 2026: RB joins WR (round 2 of the switch-on)",
+   "pick_right": "close pairs: mean leg +2.50 points (z 6.3), median leg +2.29 points (z 5.6)",
+   "pooled_gain_pct": 0.88,
+   "pooled_note": "mean leg (rest-of-season sums) +0.88% z 7.0; median leg (weekly) +0.32% z 6.0; RB median cell +0.42% z 4.3",
+   "pooled_z": 6.98,
+   "position": "RB+WR",
+   "reads": "served later-week number (Blend later value leaned to the Base)",
+   "reason": "failed only on the latest-season condition (the re-score's reading)",
+   "recorded_k": null,
+   "recorded_pass": false,
+   "rescore_status": "flip",
+   "source": "reports/registry/later_weeks_r1_flat.jsonl",
+   "source_more": [
+    "reports/later_weeks_r1_flat.md",
+    "reports/season_rule_rescore.md"
+   ],
+   "targeted_z": null,
+   "what": "Weeks after next: RB and WR lean 30% toward the Base model (failed on RB's 2026 cell of the median leg)",
+   "wins_or_ties": 5,
+   "z_by_season": {
+    "2021": 0.14,
+    "2022": 4.34,
+    "2023": 1.99,
+    "2024": 3.54,
+    "2025": 0.3,
+    "2026": -1.64
+   },
+   "z_by_season_note": "the cell that failed: RB, median leg; RB mean leg +2.03/+3.53/+1.63/+2.69/+1.32/-1.00"
+  },
+  {
+   "at": "2026-12-23T09:24:11.861923+00:00",
+   "blocking_season": "2026",
+   "blocking_z": -1.1,
+   "branch": "claude/derive-constants",
+   "build": "22-23 Dec line kept no per-season z; re-walked on today's rows 25 Dec (origin/claude/season-rescore-gaps): +0.006% z +0.56, z by season -0.33/+1.55/+2.90/-1.62/+0.08/-0.88, targeted +1.31: sound path, no season below -2",
+   "class": "b",
+   "classes": [
+    "b",
+    "d"
+   ],
+   "detected_by": "rule",
+   "id": "te_share_window_part_n2",
+   "key": "redo_r4_base_priors.jsonl | PART_N | PART_N: derived per position, by cell | by_position.TE",
+   "live": "OFF: own_model.R4_VALUES['PART_N'] has no TE (TE reads 4)",
+   "on_main": true,
+   "one_season_only": true,
+   "owner": "23 Dec 2026: TE's R4 values dropped",
+   "pick_right": "re-walk: close pairs 53.75% -> 53.81%",
+   "pooled_gain_pct": 0.01,
+   "pooled_z": 0.4,
+   "position": "by_position.TE",
+   "reads": "Base model number only (the served Blend number was not scored)",
+   "reason": "failed only on the latest-season condition (the re-score's reading)",
+   "recorded_k": null,
+   "recorded_pass": false,
+   "rescore_status": "undetermined",
+   "source": "reports/registry/redo_r4_base_priors.jsonl",
+   "targeted_z": 1.0,
+   "what": "TE share-denominator window 2 games against 4",
+   "wins_or_ties": null,
+   "z_by_season": {
+    "2021": null,
+    "2022": null,
+    "2023": null,
+    "2024": null,
+    "2025": null,
+    "2026": null
+   }
+  },
+  {
+   "at": "2026-12-23T18:34:45.178970+00:00",
+   "blocking_season": "2025",
+   "blocking_z": -2.098,
+   "branch": "claude/derive-constants",
+   "build": "23 Dec 2026 line, split alone on the build before R4, tree seed 1 (one seed)",
+   "caveat": "on the recorded line the pooled z is -1.12, 0.12 under the sound path's -1; the line was a recorded pass under its own rule ('sound (a z under -1)'), so the season is the only failure the re-score names",
+   "class": "a",
+   "classes": [
+    "a",
+    "d"
+   ],
+   "detected_by": "rule",
+   "id": "rb_share_split",
+   "key": "share_split_r4_rebuild_20261223.jsonl | Rule 1 share split by games played, served number | split | RB",
+   "live": "ON: model.SHARE_SPLIT_POS = ('WR', 'TE', 'RB') (PR 138, FIELDS_VERSION 20); season guard still open (PR 140, no data/season_guard.json on this branch)",
+   "on_main": true,
+   "one_season_only": true,
+   "owner": "25 Dec 2026: on, with a season guard watching",
+   "pick_right": "all pairs 59.22% -> 59.21%; close pairs 54.31% -> 54.28%",
+   "pooled_gain_pct": -0.014,
+   "pooled_z": -1.12,
+   "position": "RB",
+   "reads": "served Blend number",
+   "reason": "recorded pass; the season check is the only failure under today's rule",
+   "recorded_k": 2,
+   "recorded_pass": true,
+   "reread_already_done": "build + R4, three tree seeds (reports/rb_split_on.md, 25 Dec): pooled -0.008% / -0.007% / -0.002% (z -0.60 / -0.55 / -0.14); no season below -2 on any seed (2025 z -0.14 to -1.15)",
+   "rescore_status": "reverse_flip",
+   "source": "reports/registry/share_split_r4_rebuild_20261223.jsonl",
+   "source_more": [
+    "reports/share_split_r4_rebuild.md",
+    "reports/rb_split_on.md"
+   ],
+   "targeted_z": -0.24,
+   "what": "RB share split by games played (targets 0.75 season from the 4th healthy game, carries 0.35 from the 6th)",
+   "wins_or_ties": 5,
+   "z_by_season": {
+    "2021": -0.161,
+    "2022": -0.641,
+    "2023": -0.927,
+    "2024": 0.366,
+    "2025": -2.098,
+    "2026": 0.905
+   }
+  },
+  {
+   "at": "2026-12-16T20:21:05.458349+00:00",
+   "blocking_season": "2026",
+   "blocking_z": -1.1,
+   "branch": "claude/derive-constants",
+   "build": "16 Dec 2026; re-walked on today's rows 25 Dec (origin/claude/season-rescore-gaps): -0.009% z -0.40, z by season -0.54/-0.48/+1.13/-0.21/-0.08/-1.39",
+   "class": "b",
+   "classes": [
+    "b"
+   ],
+   "detected_by": "rule",
+   "id": "triggered_recency_te",
+   "key": "triggered_recency_20261216.jsonl | triggered_recency | grid pick 2021-25 per position | TE",
+   "live": "ON: blend_model.TRIGGER_RECENT_POS = ('RB', 'WR', 'TE')",
+   "on_main": true,
+   "one_season_only": true,
+   "owner": "on under the owner's rule (on unless clearly harmful)",
+   "pick_right": "not saved on the 16 Dec line; re-walk 56.16% -> 56.10% close pairs",
+   "pooled_gain_pct": -0.01,
+   "pooled_z": -0.28,
+   "position": "TE",
+   "reads": "served Blend number",
+   "reason": "failed only on the latest-season condition (the re-score's reading)",
+   "recorded_k": 5,
+   "recorded_pass": false,
+   "rescore_status": "flip",
+   "source": "reports/registry/triggered_recency_20261216.jsonl",
+   "targeted_z": -0.34,
+   "what": "Triggered recency at TE (weight 0.10 on moved rows)",
+   "wins_or_ties": 5,
+   "z_by_season": {
+    "2021": null,
+    "2022": null,
+    "2023": null,
+    "2024": null,
+    "2025": null,
+    "2026": null
+   }
+  },
+  {
+   "at": "2026-12-17T00:02:20.722787+00:00",
+   "blocking_season": "2022",
+   "blocking_z": -2.433,
+   "branch": "claude/derive-constants",
+   "build": "16 Dec 2026, WR median-regression member at the light penalty, walked forward, on the served number at the member's weight; no tree refit (deterministic member)",
+   "caveat": "pooled z is -1.0002, a hair under the sound path's -1, and the 16 Dec decision was 'level', not the season: 2022 became a block only when the 24 Dec rule was read back over it",
+   "class": "a",
+   "classes": [
+    "a"
+   ],
+   "detected_by": "rule",
+   "id": "wr_recent_targets_xtgt_l4",
+   "key": "wr_fix_20261216.json | wr_input_recent_targets | xtgt_l4 | all",
+   "live": "OFF: no xtgt_l4 field in scripts/ outside scripts/dev/wrfix (research)",
+   "on_main": true,
+   "one_season_only": true,
+   "owner": "none on this input; reports/wr_fix.md left it out as 'level: off (the member already reads the last-4 share)'",
+   "pick_right": "not saved",
+   "pooled_gain_pct": -0.0,
+   "pooled_z": -1.0,
+   "position": "all",
+   "reads": "served Blend number",
+   "reason": "recorded pass; the season check is the only failure under today's rule",
+   "recorded_k": 5,
+   "recorded_pass": true,
+   "rescore_status": "reverse_flip",
+   "source": "reports/registry/wr_fix_20261216.json",
+   "source_more": [
+    "reports/wr_fix.md"
+   ],
+   "targeted_z": 0.57,
+   "what": "WR input: last-4 target share x the team's expected targets (the McConkey case)",
+   "wins_or_ties": 5,
+   "z_by_season": {
+    "2021": 0.108,
+    "2022": -2.433,
+    "2023": -0.03,
+    "2024": -0.084,
+    "2025": 0.754,
+    "2026": 0.014
+   }
+  },
+  {
+   "at": "2026-12-17T00:15:50.656366+00:00",
+   "blocking_season": "2026",
+   "blocking_z": -1.335,
+   "branch": "claude/derive-constants",
+   "build": "16 Dec 2026, served WR number",
+   "class": "b",
+   "classes": [
+    "b"
+   ],
+   "detected_by": "rule",
+   "id": "share_denominator_part_n4",
+   "key": "wr_fix_20261216.json | share_denominator | part_n4 | all",
+   "live": "ON: own_model.PART_POS covers WR and TE since 16 Dec (a fact fix)",
+   "on_main": true,
+   "one_season_only": true,
+   "owner": "on as a fact fix, check after 4 graded weeks",
+   "pick_right": "not saved",
+   "pooled_gain_pct": -0.0,
+   "pooled_z": -0.21,
+   "position": "all",
+   "reads": "served Blend number",
+   "reason": "failed only on the latest-season condition (the re-score's reading)",
+   "recorded_k": 5,
+   "recorded_pass": false,
+   "rescore_status": "flip",
+   "source": "reports/registry/wr_fix_20261216.json",
+   "targeted_z": 0.33,
+   "what": "Share denominator counts the games he took part in (WR, TE)",
+   "wins_or_ties": 5,
+   "z_by_season": {
+    "2021": -0.807,
+    "2022": 0.206,
+    "2023": 1.001,
+    "2024": 0.486,
+    "2025": 0.473,
+    "2026": -1.335
+   }
+  },
+  {
+   "blocking_season": "2023",
+   "blocking_z": -2.04,
+   "branch": "main",
+   "build": "reports/own_model.json tables.own_model_vs_live, 2,953 rows, MAE 7.9053 -> 7.8971; deterministic (no trees)",
+   "caveat": "a fresh run on today's code (round 3, not committed) fails for two reasons: 3 of 6 won or tied and 2023 z -2.04 (pooled +0.05%, z 0.08, 2026 z -1.13)",
+   "class": "a",
+   "classes": [
+    "a",
+    "d"
+   ],
+   "detected_by": "hand",
+   "id": "qb_own_model_switch",
+   "live": "ON: data/own_switch.json positions.QB = true, by owner_overrides.QB",
+   "one_season_only": true,
+   "owner": "24 Dec 2026: stays on (standing rule, 30 Nov: 'Everything should use our own model. Always.')",
+   "pick_right": "not saved",
+   "pooled_gain_pct": 0.1,
+   "pooled_z": 0.17,
+   "position": "QB",
+   "reads": "Base model (own_model) against the matrix design",
+   "reason": "the switch rule's other conditions pass on the saved table (pooled loss under 0.5%, z >= -2, 4 of 6); 2023 is the only failure",
+   "source": "reports/season_rule_rescore.json",
+   "source_more": [
+    "reports/own_model.json",
+    "reports/season_rule_round3.md",
+    "data/own_switch.json"
+   ],
+   "source_part": "switch.flips",
+   "targeted_z": null,
+   "what": "QB on our own model against the live (matrix) design",
+   "wins_or_ties": 4,
+   "z_by_season": {
+    "2021": 1.1,
+    "2022": 2.43,
+    "2023": -2.04,
+    "2024": -1.09,
+    "2025": 1.02,
+    "2026": -0.79
+   }
+  },
+  {
+   "blocking_season": "2025",
+   "blocking_z": -2.57,
+   "branch": "main",
+   "build": "data/returns_params.json hurt_served.week.pos.QB (refit 24 Dec); deterministic; 90 rows over six seasons, thin",
+   "class": "a",
+   "classes": [
+    "a",
+    "d"
+   ],
+   "detected_by": "hand",
+   "id": "qb_hurt_family_this_week",
+   "live": "OFF: hurt_served.week.pos.QB.served = false; later weeks read the Out curve too (round 4)",
+   "one_season_only": true,
+   "owner": "24 Dec 2026: 'Follow the rule'; then 'Out curve both weeks'",
+   "pick_right": "not saved (0 QB points rows)",
+   "pooled_gain_pct": null,
+   "pooled_note": "Brier 0.2667 -> 0.2158, gain 0.0508, n 90",
+   "pooled_z": 1.37,
+   "position": "QB",
+   "reads": "calibration (Brier), the stated exception",
+   "reason": "Brier gain > 0 and 30+ rows hold; 2025 is the only failure",
+   "source": "reports/season_rule_rescore.json",
+   "source_more": [
+    "reports/season_rule_round3.md",
+    "reports/season_rule_round4.md",
+    "data/returns_params.json"
+   ],
+   "source_part": "returns.flips",
+   "targeted_z": null,
+   "what": "A QB hurt in the game just played reads the hurt family's chance this week",
+   "wins_or_ties": 5,
+   "z_by_season": {
+    "2021": 0.82,
+    "2022": 0.5,
+    "2023": 1.26,
+    "2024": 1.88,
+    "2025": -2.57,
+    "2026": -0.24
+   }
+  },
+  {
+   "blocking_season": "2022",
+   "blocking_z": -2.08,
+   "branch": "origin/claude/season-rescore-gaps",
+   "build": "7 Dec 2026 run's saved season table (reports/research_teammate_doubt.json), put through today's rule on 25 Dec; not re-walked; deterministic",
+   "class": "a",
+   "classes": [
+    "a"
+   ],
+   "detected_by": "hand",
+   "id": "mate_in_doubt_mix_rb",
+   "live": "ON: with_without.MIX = True, MIX_POS = ('RB', 'WR', 'TE')",
+   "one_season_only": true,
+   "owner": "none yet (asked in origin/claude/season-rescore-gaps:reports/season_rescore_gaps.md, question 1)",
+   "pick_right": "not saved by the run",
+   "pooled_gain_pct": -0.0,
+   "pooled_z": -0.07,
+   "position": "RB",
+   "reads": "Base model number on that day's rows (not the served Blend number)",
+   "reason": "recorded pass; pooled and targeted z above -1; 2022 is the only season below -2. It is still on: today's rule would block it, nobody switched it off",
+   "source": "origin/claude/season-rescore-gaps:reports/season_rescore_gaps.md",
+   "source_more": [
+    "reports/research_teammate_doubt.json",
+    "reports/registry/teammate_doubt.jsonl"
+   ],
+   "targeted_z": -0.5,
+   "what": "Teammate-in-doubt mix at RB (the row's number is the mix of teammate plays / sits)",
+   "wins_or_ties": 4,
+   "z_by_season": {
+    "2021": -1.16,
+    "2022": -2.08,
+    "2023": 0.5,
+    "2024": 0.62,
+    "2025": 0.13,
+    "2026": 2.05
+   }
+  },
+  {
+   "blocking_season": "2022",
+   "blocking_z": -2.32,
+   "branch": "origin/claude/season-rescore-gaps",
+   "build": "as mate_in_doubt_mix_rb",
+   "class": "a",
+   "classes": [
+    "a"
+   ],
+   "detected_by": "hand",
+   "id": "mate_in_doubt_mix_all",
+   "live": "ON: with_without.MIX = True",
+   "one_season_only": true,
+   "owner": "none yet",
+   "pick_right": "not saved by the run",
+   "pooled_gain_pct": -0.01,
+   "pooled_z": -0.36,
+   "position": "RB+WR+TE",
+   "reads": "Base model number on 7 Dec rows",
+   "reason": "recorded pass; pooled and targeted z above -1; 2022 the only season below -2 (WR alone passes: worst -1.26)",
+   "source": "origin/claude/season-rescore-gaps:reports/season_rescore_gaps.md",
+   "source_more": [
+    "reports/research_teammate_doubt.json"
+   ],
+   "targeted_z": -0.62,
+   "what": "Teammate-in-doubt mix, RB, WR and TE together",
+   "wins_or_ties": 4,
+   "z_by_season": {
+    "2021": -1.22,
+    "2022": -2.32,
+    "2023": 0.01,
+    "2024": 1.68,
+    "2025": -0.28,
+    "2026": 1.23
+   }
+  },
+  {
+   "blocking_season": "2023",
+   "blocking_z": -2.46,
+   "branch": "origin/claude/season-rescore-gaps",
+   "build": "re-walked on today's rows, 25 Dec (origin/claude/season-rescore-gaps)",
+   "class": "a",
+   "classes": [
+    "a"
+   ],
+   "detected_by": "hand",
+   "id": "wr_triggered_recency_flat010",
+   "live": "not served in this form since 23 Dec; the served form (0.5 on a QB change) is ON and passes: +0.008% z +0.26, worst season 2023 z -1.72",
+   "one_season_only": true,
+   "owner": "25 Dec 2026: asked for the re-score",
+   "pick_right": "close pairs 53.24% -> 53.20%",
+   "pooled_gain_pct": -0.009,
+   "pooled_z": -0.49,
+   "position": "WR",
+   "reads": "served Blend number",
+   "reason": "sound path otherwise met; nothing to recover: the form that is served passes",
+   "source": "origin/claude/season-rescore-gaps:reports/season_rescore_gaps.md",
+   "targeted_z": -0.18,
+   "what": "WR triggered recency in its 16 Dec form (flat 0.10 on every moved row); a diagnostic, not the served form",
+   "wins_or_ties": 3,
+   "z_by_season": {
+    "2021": -0.22,
+    "2022": -1.22,
+    "2023": -2.46,
+    "2024": 1.59,
+    "2025": -1.08,
+    "2026": 1.9
+   }
+  },
+  {
+   "blocking_season": "2026",
+   "blocking_z": -1.1,
+   "branch": "main",
+   "build": "5 Dec 2026 (blendfix2 round), registered primary r_age3; one tree seed",
+   "caveat": "the report itself notes the gain fades (loses 2025 and 2026 after +0.3 to +0.6% in 2021-24) and that a stale midweek rank costs far more than the gain; the owner's standing rule keeps ranks out of WR whatever the score",
+   "class": "b",
+   "classes": [
+    "b",
+    "d"
+   ],
+   "detected_by": "hand",
+   "gain_pct_by_season": {
+    "2021": 0.61,
+    "2022": 0.61,
+    "2023": 0.62,
+    "2024": 0.35,
+    "2025": -0.02,
+    "2026": -0.31
+   },
+   "id": "wr_weekly_rank_member",
+   "live": "OFF: no rank at WR (CLAUDE.md 'Expert ranks: one use only')",
+   "one_season_only": true,
+   "owner": "5 Dec 2026: 'Ranks at TE and RB' (no rank at WR)",
+   "pick_right": "not saved",
+   "pooled_gain_pct": 0.31,
+   "pooled_z": 3.8,
+   "position": "WR",
+   "reads": "served Blend number",
+   "reason": "pooled z 3.8 with 5 of 6 won or tied; the registered primary failed the 2026 bar only. Today's small-win path would not be stopped by 2026 (z -1.1)",
+   "source": "reports/blendfix2_round.md",
+   "source_more": [
+    "reports/research_ranks_back.md"
+   ],
+   "targeted_z": null,
+   "what": "Weekly expert rank as a quarter-weight WR member of the blend (scrape at most 3 days old)",
+   "wins_or_ties": 5,
+   "z_by_season": {
+    "2021": null,
+    "2022": null,
+    "2023": null,
+    "2024": null,
+    "2025": null,
+    "2026": null
+   },
+   "z_by_season_note": "only 2026's z was saved (-1.1); wins or ties 5 is read from the gains (2025 -0.02% counted a tie), not saved"
+  },
+  {
+   "blocking_season": "2026",
+   "blocking_z": -0.4,
+   "branch": "main",
+   "build": "22 Dec 2026, FIELDS_VERSION 18 walk-forward file, 13,331 rows, nothing refitted",
+   "class": "b",
+   "classes": [
+    "b"
+   ],
+   "detected_by": "hand",
+   "id": "wr_level_shift_table_off",
+   "live": "the blocked change is in effect: blend_model.LEVEL_SHIFT_POS = () (table off)",
+   "one_season_only": true,
+   "owner": "22 Dec 2026: off under the owner's rule (pooled z -2.52 for the table)",
+   "pick_right": "not saved",
+   "pooled_gain_pct": 0.065,
+   "pooled_z": 2.5,
+   "position": "WR",
+   "reads": "served Blend number",
+   "reason": "small-win path: pooled z 2.5, 6 of 6; stopped only by 'worse on 2026 (-0.0008)'. Moot: the owner's rule switched the table off the same day",
+   "source": "reports/level_shift_full_check.md",
+   "source_more": [
+    "reports/registry/level_shift_full_check.jsonl"
+   ],
+   "targeted_z": 0.4,
+   "what": "Switching WR's level-shift table off (back to the constant shift), as the change",
+   "wins_or_ties": 6,
+   "z_by_season": {
+    "2021": 1.9,
+    "2022": 1.4,
+    "2023": 0.7,
+    "2024": 1.2,
+    "2025": 0.5,
+    "2026": -0.4
+   },
+   "z_by_season_note": "the report's 'table against constant' z with the sign turned; targeted (top 24) likewise"
+  },
+  {
+   "blocking_season": "2026",
+   "blocking_z": -1.03,
+   "branch": "main",
+   "build": "1 Dec 2026, reports/research_later_weeks.json; deterministic",
+   "class": "b",
+   "classes": [
+    "b"
+   ],
+   "detected_by": "hand",
+   "id": "later_weeks_rb_1dec",
+   "live": "ON: shipped with WR and TE on the all-positions verdict (scripts/later_weeks.py)",
+   "one_season_only": true,
+   "owner": "none needed",
+   "pick_right": "not saved",
+   "pooled_gain_pct": 1.47,
+   "pooled_z": 5.1,
+   "position": "RB",
+   "reads": "later-week number (own_model)",
+   "reason": "'misses: 2026 worse (sound path needs z >= -1.0)' was RB's verdict alone; it shipped on the joint verdict, so nothing was lost",
+   "source": "reports/research_later_weeks.md",
+   "targeted_z": null,
+   "what": "RB later weeks from our own model (1 Dec test), read by position",
+   "wins_or_ties": 5,
+   "z_by_season": {
+    "2021": null,
+    "2022": null,
+    "2023": null,
+    "2024": null,
+    "2025": null,
+    "2026": null
+   },
+   "z_by_season_note": "only 2026 saved: -0.85% (z -1.03)"
+  },
+  {
+   "blocking_season": "2026",
+   "blocking_z": -1.8,
+   "branch": "main",
+   "build": "late Nov 2026, own_model Part A table; deterministic",
+   "class": "b",
+   "classes": [
+    "b"
+   ],
+   "detected_by": "hand",
+   "id": "te_conditional_shares",
+   "live": "not settled here: CLAUDE.md rule 3 names RB and WR; the code path was not traced in this task",
+   "one_season_only": true,
+   "owner": "none found",
+   "pick_right": "not saved",
+   "pooled_gain_pct": -0.07,
+   "pooled_z": -0.9,
+   "position": "TE",
+   "reads": "Base model number",
+   "reason": "sound path: pooled -0.9 and teammate-out rows -0.1 are above -1; 'TE fails 2026 (z -1.8)' was the only failure",
+   "source": "reports/own_model.md",
+   "targeted_z": -0.1,
+   "what": "Conditional shares (teammate out again) at TE",
+   "wins_or_ties": null,
+   "z_by_season": {
+    "2021": null,
+    "2022": null,
+    "2023": null,
+    "2024": null,
+    "2025": null,
+    "2026": null
+   },
+   "z_by_season_note": "only 2026 saved: z -1.8"
+  },
+  {
+   "blocking_season": "2026",
+   "blocking_z": -1.5,
+   "branch": "main",
+   "build": "redo R1 (blend leans), nested pick",
+   "class": "b",
+   "classes": [
+    "b"
+   ],
+   "detected_by": "hand",
+   "id": "trigger_recent_w_derived",
+   "live": "OFF: today's 0.10 stays (blend_model)",
+   "one_season_only": true,
+   "owner": "none",
+   "pick_right": "not saved",
+   "pooled_gain_pct": -0.001,
+   "pooled_z": 0.0,
+   "position": "RB+WR+TE",
+   "reads": "served Blend number",
+   "reason": "'fails: nested -0.001% (z 0.0), 2026 -0.058% (z -1.5)': level pooled, stopped on 2026 alone; no targeted rows saved. A level result, nothing to gain",
+   "source": "reports/redo_r1_blend_leans.md",
+   "targeted_z": null,
+   "what": "Pooled trigger weight derived as -0.025 against today's 0.10",
+   "wins_or_ties": null,
+   "z_by_season": {
+    "2021": null,
+    "2022": null,
+    "2023": null,
+    "2024": null,
+    "2025": null,
+    "2026": null
+   },
+   "z_by_season_note": "only 2026 saved: -0.058% (z -1.5)"
+  },
+  {
+   "blocking_season": "2026",
+   "blocking_z": null,
+   "branch": "main",
+   "build": "Dec 2026, league-points rebuild",
+   "class": "b",
+   "classes": [
+    "b"
+   ],
+   "detected_by": "hand",
+   "id": "wr_player_effect_pe30_lt8",
+   "live": "OFF: shadow challenger, never promoted",
+   "one_season_only": null,
+   "owner": "4 Dec 2026: 'Test first'",
+   "pick_right": "not saved",
+   "pooled_gain_pct": 0.13,
+   "pooled_z": 2.1,
+   "position": "WR",
+   "reads": "Base model number (challenger)",
+   "reason": "not settled: the line gives pooled +0.13% (z 2.1) 'but worse on 2026'; the season count and 2026's z were not read",
+   "source": "reports/league_points_build.md",
+   "source_more": [
+    "reports/research_player_effect.md"
+   ],
+   "targeted_z": null,
+   "what": "WR player effect on rows under 8 points (shadow challenger pe30_lt8), on the league-scored champion",
+   "wins_or_ties": null,
+   "z_by_season": {
+    "2021": null,
+    "2022": null,
+    "2023": null,
+    "2024": null,
+    "2025": null,
+    "2026": null
+   },
+   "z_by_season_note": "not saved in the line read; 'worse on 2026'"
+  },
+  {
+   "blocking_season": "latest seen (2023 or 2025)",
+   "blocking_z": -1.16,
+   "branch": "main",
+   "build": "saved pool of 873 one-change variants (scripts/dev/seasonrule/replay.py)",
+   "class": "b",
+   "classes": [
+    "b"
+   ],
+   "detected_by": "hand",
+   "id": "replay_nine_latest_season",
+   "live": "the ideas are in: a sibling variant of each idea passed anyway (replay: old and new adopt the same 18 ideas). TE interpolated shift: own_model.CALIB_MODE = 'interp' ON; RB rank: the blend's fresh-only rank member ON; the RB usage-spike variants themselves were not traced",
+   "one_season_only": true,
+   "owner": "24 Dec 2026: 'Equal season, veto only if clearly worse'",
+   "pick_right": "not in the pool",
+   "pooled_gain_pct": 0.63,
+   "pooled_note": "pooled z 2.0 to 2.9 each; next season +0.27% (SE 0.10), 8 of 9 positive, none clearly worse",
+   "pooled_z": null,
+   "position": "RB, TE",
+   "reads": "Base model number",
+   "reason": "each met the small-win bar on the seasons seen and failed only the latest-season veto",
+   "source": "reports/season_rule_replay.md",
+   "source_more": [
+    "reports/season_rule_replay.json"
+   ],
+   "targeted_z": null,
+   "what": "The forward replay's nine adoptions the old veto stopped: RB expert-rank inputs (4 variants), RB usage spikes (3), RB spikes last snaps, TE median shift interpolated",
+   "wins_or_ties": null,
+   "z_by_season": {
+    "2021": null,
+    "2022": null,
+    "2023": null,
+    "2024": null,
+    "2025": null,
+    "2026": null
+   },
+   "z_by_season_note": "latest seen season z -0.03 to -1.16"
+  },
+  {
+   "blocking_season": "2026",
+   "blocking_z": -1.8,
+   "branch": "main",
+   "build": "26 Nov 2026 own_model table; deterministic",
+   "class": "d",
+   "classes": [
+    "d"
+   ],
+   "detected_by": "hand",
+   "id": "te_own_model_switch_nov",
+   "live": "ON: data/own_switch.json positions.TE = true (override; TE passes the rule today, +2.73% z 5.59)",
+   "one_season_only": true,
+   "owner": "26 Nov 2026: owner's call, on",
+   "pick_right": "not saved",
+   "pooled_gain_pct": 0.35,
+   "pooled_z": 0.8,
+   "position": "TE",
+   "reads": "Base model against the matrix design",
+   "reason": "the owner overrode a one-season miss; it now passes on its own",
+   "source": "reports/own_model.md",
+   "source_more": [
+    "data/own_switch.json"
+   ],
+   "targeted_z": null,
+   "what": "TE on our own model (26 Nov): failed the switch rule only on 2026",
+   "wins_or_ties": 5,
+   "z_by_season": {
+    "2021": null,
+    "2022": null,
+    "2023": null,
+    "2024": null,
+    "2025": null,
+    "2026": null
+   },
+   "z_by_season_note": "only 2026 saved: -2.0% (z -1.8), later -1.3% (z -1.04)"
+  },
+  {
+   "blocking_season": "2026",
+   "blocking_z": -1.54,
+   "branch": "main",
+   "build": "5 Dec 2026, reports/research_def_gone.md; deterministic",
+   "class": "d",
+   "classes": [
+    "d"
+   ],
+   "detected_by": "hand",
+   "id": "def_gone_linemen",
+   "live": "ON: def_absences.GONE_IN_MODEL",
+   "one_season_only": true,
+   "owner": "5 Dec 2026: 'It's a fact/truth' (facts are modelled even when level or worse)",
+   "pick_right": "not saved",
+   "pooled_gain_pct": -0.001,
+   "pooled_z": -0.77,
+   "position": "DEF",
+   "reads": "DEF model number",
+   "reason": "sound path: the linemen part failed on 2026 alone; adopted on the owner's word",
+   "source": "reports/research_def_gone.md",
+   "targeted_z": -0.94,
+   "what": "Traded or released opposing linemen counted as gone (ol_out part of 'gone, not out')",
+   "wins_or_ties": 2,
+   "z_by_season": {
+    "2021": null,
+    "2022": null,
+    "2023": null,
+    "2024": null,
+    "2025": null,
+    "2026": null
+   },
+   "z_by_season_note": "only 2026 saved: -0.003% (z -1.54)"
+  }
+ ],
+ "not_only_the_season": [
+  {
+   "key": "level_shift_full_check.jsonl | level_shift_full_check | table_vs_constant | all",
+   "source": "reports/registry/level_shift_full_check.jsonl",
+   "what": "level_shift_full_check / table_vs_constant (all)",
+   "why": "pooled z -2.52 under -1; the count applies only to the 2-SE and small-win paths, and the pooled gain is not over 2 SE; 3 of 6 won or tied, none below -2"
+  },
+  {
+   "key": "research_rain_blend.jsonl | WR and TE rain input (median-regression member) | rain1_xtgt_lvl | TE",
+   "source": "reports/registry/research_rain_blend.jsonl",
+   "what": "WR and TE rain input (median-regression member) / rain1_xtgt_lvl (TE)",
+   "why": "not a rejection: a recorded pass on the sound path, which has no season count (recorded k 3; won or tied by z 6 of 6)"
+  },
+  {
+   "key": "share_split_r4_rebuild_20261223.jsonl | Rule 1 share split by games played, served number | split | WR",
+   "source": "reports/registry/share_split_r4_rebuild_20261223.jsonl",
+   "what": "Rule 1 share split by games played, served number / split (WR)",
+   "why": "pooled z -1.37 under -1; 2024 z -3.288"
+  },
+  {
+   "key": "share_split_r4_rebuild_20261223.jsonl | Derived Base priors (R4), served number | r4 | TE",
+   "source": "reports/registry/share_split_r4_rebuild_20261223.jsonl",
+   "what": "Derived Base priors (R4), served number / r4 (TE)",
+   "why": "pooled z -2.36 under -1; targeted rows z -1.68 under -1; the count applies only to the 2-SE and small-win paths, and the pooled gain is not over 2 SE; 3 of 6 won or tied, none below -2"
+  },
+  {
+   "key": "share_split_r4_rebuild_20261223.jsonl | Share split by games at RB on top of WR/TE split and R4, served number | rbsplit | RB",
+   "source": "reports/registry/share_split_r4_rebuild_20261223.jsonl",
+   "what": "Share split by games at RB on top of WR/TE split and R4, served number / rbsplit (RB)",
+   "why": "not a rejection: a recorded pass on the sound path, which has no season count (recorded k 3; won or tied by z 4 of 6)"
+  },
+  {
+   "key": "stage6_blend_cuts.jsonl | hi_line_implied | nested_pooled | all",
+   "source": "reports/registry/stage6_blend_cuts.jsonl",
+   "what": "hi_line_implied / nested_pooled (all)",
+   "why": "pooled z -1.09 under -1; targeted rows z -1.04 under -1; the count applies only to the 2-SE and small-win paths, and the pooled gain is not over 2 SE; 3 of 6 won or tied, none below -2"
+  },
+  {
+   "key": "triggered_recency_20261216.jsonl | triggered_recency | grid pick 2021-25 per position | WR",
+   "source": "reports/registry/triggered_recency_20261216.jsonl",
+   "what": "triggered_recency / grid pick 2021-25 per position (WR)",
+   "why": "not a rejection: a recorded pass on the sound path, which has no season count (recorded k 3; per-season z not saved)"
+  },
+  {
+   "key": "wr_fix_20261216.json | wr_input_end_zone | ez_x_imp | all",
+   "source": "reports/registry/wr_fix_20261216.json",
+   "what": "wr_input_end_zone / ez_x_imp (all)",
+   "why": "pooled z -2.02 under -1; 2024 z -2.487"
+  },
+  {
+   "source": "reports/research_rz_window.md",
+   "what": "Red-zone zero-fill at WR (rz_window zero_fill WR)",
+   "why": "2025 z -2.2 is the one season below -2, but the changed rows are also worse (z -1.3); pooled -0.03% z -0.94"
+  },
+  {
+   "source": "reports/research_healthy_share.md",
+   "what": "Healthy-share k2 at RB",
+   "why": "targeted rows z -1.4 and 2 of 6; 2026 level"
+  },
+  {
+   "source": "data/returns_params.json",
+   "what": "Hurt family, later weeks: soft tissue",
+   "why": "2021 z -3.63 is the one season below -2, but pooled z -1.65 fails too (-9.9%)"
+  },
+  {
+   "source": "data/returns_params.json",
+   "what": "Hurt family, later weeks: ankle, hamstring, knee",
+   "why": "two or three seasons below -2 and pooled z -2.93 / -1.96 / -4.18"
+  },
+  {
+   "source": "reports/research_blitz_share.md",
+   "what": "Blitz share at RB",
+   "why": "2026 z -2.39, with pooled z -1.44 and targeted z -1.74"
+  },
+  {
+   "source": "reports/research_median_fit.md",
+   "what": "RB median fit (3 Dec research table)",
+   "why": "worse on 2026 and under 2 SE (z 1.81); adopted later on the owner's word"
+  },
+  {
+   "source": "reports/season_rule_round3.md",
+   "what": "QB own-model switch on today's code (round 3 regen, not committed)",
+   "why": "3 of 6 won or tied as well as 2023 z -2.04"
+  },
+  {
+   "source": "reports/season_rule_rescore.md",
+   "what": "Diagnostics that fail only on the latest season (never adoptable): qc_dvol WR cell, qc_d, qc_qvol, l5_for_l4, served_045, window_only TE, rb_split10, te_x10, rb_keyf, nonstarters_only_mean, rb_rec_out, rb_level_shift",
+   "why": "not a registered primary; several also miss the count"
+  },
+  {
+   "source": "reports/registry/stage11_base_priors.json",
+   "what": "stage11 Base priors, 15 nested picks",
+   "why": "each fails first on the pooled bar (z -1.8 to +1.6), sound path closed"
+  },
+  {
+   "source": "reports/redo_r2_bars_rungs.md",
+   "what": "MIN_START_GAIN at the derived q",
+   "why": "the derived value is today's 0.3: nothing to decide"
+  }
+ ],
+ "not_settled": [
+  {
+   "what": "rz_vacated_RB rb_v10f (pooled z -0.15) and rz_window ALL (z 0.03)",
+   "why": "the registry line kept a pooled z only; per-season rows need the rz walk re-run (.cache/rz_window_side.json is gone)"
+  },
+  {
+   "what": "Five older own-model switch tables (K, QB, K, RB, K in research_k_2026_12.json and research_median_fit.json)",
+   "why": "only the verdict was saved; the table the switch is judged on (reports/own_model.json) has every season and only QB 2023 below -2"
+  },
+  {
+   "what": "wr_player_effect_pe30_lt8",
+   "why": "season count and 2026 z not read; a shadow challenger, never promoted"
+  },
+  {
+   "what": "te_conditional_shares live state",
+   "why": "code path not traced in this task"
+  },
+  {
+   "what": "Reports before the registry",
+   "why": "searched by words (latest-season, 2026, 3 of 6 with pooled z over 2), not table by table; 110 reports mention a season condition"
+  }
+ ],
+ "one_season_only": [
+  "later_r1_flat_rbwr",
+  "te_share_window_part_n2",
+  "rb_share_split",
+  "triggered_recency_te",
+  "wr_recent_targets_xtgt_l4",
+  "share_denominator_part_n4",
+  "qb_own_model_switch",
+  "qb_hurt_family_this_week",
+  "mate_in_doubt_mix_rb",
+  "mate_in_doubt_mix_all",
+  "wr_triggered_recency_flat010",
+  "wr_weekly_rank_member",
+  "wr_level_shift_table_off",
+  "later_weeks_rb_1dec",
+  "te_conditional_shares",
+  "trigger_recent_w_derived",
+  "replay_nine_latest_season",
+  "te_own_model_switch_nov",
+  "def_gone_linemen"
+ ],
+ "registry": "reports/registry/one_season_blocks.jsonl",
+ "rows_flagged_by_rule": 14,
+ "rows_read": 267,
+ "sign": "Checked against each source's own words: in the re-score rows used here (share split, wr_fix, level shift, hi-line, triggered recency) numbers.pooled_z and seasons[].z are gain z, + = the change misses by less. level_shift_full_check is 'table against constant' (negative = the table is worse); the blocked change there was the reverse, switching the table off.",
+ "source": "reports/season_rule_rescore.json",
+ "still_off_or_at_risk": [
+  "te_share_window_part_n2",
+  "wr_recent_targets_xtgt_l4",
+  "qb_hurt_family_this_week",
+  "mate_in_doubt_mix_rb",
+  "mate_in_doubt_mix_all",
+  "wr_weekly_rank_member",
+  "trigger_recent_w_derived",
+  "wr_player_effect_pe30_lt8"
+ ]
+}
