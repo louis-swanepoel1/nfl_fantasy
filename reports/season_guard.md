@@ -441,7 +441,532 @@ Registered **before** any guarded score exists, `primary=False`, in `season_guar
 
 ## 2. The trigger, back-tested
 
-(next worker)
+Every number below is printed by `python3 scripts/dev/seasonguard/replay.py all` (about 8 seconds from the cache;
+`selftest` runs first). Scores were recorded with `replay.py record`, the primary first. "Points" are fantasy
+points of miss summed over a season's RB rows (+ = less miss); a season has about 1,300 RB rows.
+
+**The registered primary (`monitor_z-2_N6_FG_seed1`): no fire on the candidate, no cost.** On F -> G, the pair that
+would be switched on, the monitor never fires in 2021-26, so the guarded number is the always-on number and the
+score is exactly 0. `protocol.verdict`: adopt False, no path (pooled gain 0, z 0; 6 of 6 seasons tied; no season
+block; no rows after a fire, so nothing for the sound path to read). There is nothing to adopt as an accuracy gain.
+
+The four plain answers:
+
+- **Would it have caught 2025 where 2025 was bad (A -> B, the split without R4)? Yes, after week 10, with 8 graded
+  weeks left.** It avoided 1.2 of that season's 3.6 points of extra miss (34%; 0.019% of the season's error; MAE
+  4.6616 -> 4.6608). Most of the loss (weeks 7-12) was already booked when it fired. Pick-right went the other way:
+  2025 close pairs 54.58% always on, 54.48% guarded (all pairs 59.93% -> 59.89%), because the split was picking
+  close pairs better that season. It is a narrow catch: 2025's lowest season-to-date z was -2.46, so a cut of -2.5
+  misses it.
+- **How often does it fire falsely?** In the replay: 0 of the other 23 season-pairs. But the same arm on another
+  tree seed (nothing changed at all) fired once in six seasons (2024, after week 12). By construction, a change
+  that is truly level is switched off in **7.5% of seasons** (about 1 in 13; 38% at least once in six seasons),
+  because up to 12 weekly looks multiply the 2.3% of one look.
+- **Season totals, 2021-26, guarded v always on v always off.** A -> B: MAE 4.4476 / 4.4478 / 4.4471; in points
+  against always off, -3.7 guarded and -5.0 always on. Pick-right all pairs 59.20 / 59.21 / 59.22%, close pairs
+  54.27 / 54.28 / 54.31%. F -> G: guarded is always on on all three seeds (seed 1 MAE 4.4476 / 4.4476 / 4.4472;
+  close pairs 54.52 / 54.52 / 54.37%).
+- **Does the candidate pair F -> G ever fire? No, on any of the three seeds.** The lowest season-to-date z from the
+  6th graded week on is -1.75 (2021, week 9, seed 1), -1.78 (2021, week 10, seed 2) and -1.67 (2025, week 13,
+  seed 3).
+
+### 2.0 The honest size
+
+- The split's pooled effect on RB is about -0.006% of the error (-0.002% to -0.014% by pair): at most 5 fantasy
+  points over 7,967 rows and six seasons.
+- The two arms are nearly the same number, so the paired SE is small: a season's SE of the miss change is about
+  0.03% of the error (0.0014 points a row, under 2 points a season).
+- **What the monitor can see** (`monitor_power_curve`, sign-flip draws plus a true constant harm): it fires in half
+  of seasons when the true harm is 0.05% of the error (about 3 points over the season), in 9 of 10 at 0.1%, and
+  always from 0.25%. At 0.025% it fires in 23% of seasons against 7.5% when nothing is wrong.
+- So it is a guard against a harm about ten times the split's pooled effect. Nothing that size has been measured on
+  the candidate. The one season it catches (A -> B 2025, -0.056% of the error) sits right at its limit: with that
+  season's own weekly effect as the truth it fires in 78% of bootstrap draws (median after week 9), and that
+  season was chosen because it read worst, so 78% is flattering.
+- The paired SE does not hold the refit noise. With nothing changed but the tree seed, season-to-date z ran from
+  -2.38 to +2.67. A real monitor would see fires from that alone, on top of the 7.5%.
+- The stakes are equally small both ways: a caught bad season saved 1.2 points, a false fire costs about as
+  little (the placebo's false fire moved the season by +0.4 points).
+
+### 2.0b What the diagnostics add
+
+- **Settings (`monitor_grid_N_Z`).** At Z -2, N makes no difference from 4 to 8. Z decides everything: -1.5 catches
+  2025 a week earlier (week 9) but at N 6 fires falsely in 4 of 23 other season-pairs and nets -1.4 points; -2.5 and -3 never
+  fire at all; -2 is the only cut that catches 2025 with no false fire. The best cell on net points (N 3, Z -2,
+  +2.4) is a grid edge and owes its lead to one fire after three graded weeks that happened to pay, so it is not an
+  answer. The nested walk-forward pick leaves the registered cell only where that changes nothing, and scores the
+  same as it (A -> B +1.2 points, z +0.97; F -> G 0 on all seeds).
+- **Moved rows only (`monitor_targeted_rows`).** Worse: half the rows, so a noisier z. A -> B 2025 fires only after
+  week 13 and saves 0.3 points.
+- **Reversible (`monitor_reversible`).** The same as the registered form: after the fire 2025's z never came back
+  above -1.
+- **The rookie-share signal (`signal_rookie_share_w6_*`), in-sample.** It was found by looking at 2025 and at the
+  season table, so 2025 (and 2022) are in-sample and this is not a test. On the replay it reads better than the
+  monitor because it switches off four weeks earlier: fixed bar, A -> B +3.1 points (z +2.02), F -> G +0.6 / +1.1 /
+  +2.0 on seeds 1 / 2 / 3; walk-forward bar (fires 2022 and 2025), +3.0 to +4.3 points on every pair (z +1.4 to
+  +2.0), close pairs up 0.03 to 0.08 points of a percent. Six seasons, a bar drawn through them after seeing
+  which two were worst: it cannot be read as evidence. If the owner wants it, it needs its own pre-registered
+  confirmation (the row rule of section 1.5 on a rebuild, or 2027 as the first unseen season).
+
+### 2.0c Recommendation
+
+**Monitor as registered (N 6, Z -2, all rows, not reversible), as insurance, not as an accuracy gain.**
+
+- It costs nothing on the candidate: no fire on F -> G on any seed, score exactly 0.
+- It does what the owner asked on the one known-bad case: 2025 on A -> B is switched off after week 10.
+- No other registered setting is better: Z -1.5 loses points to false fires, Z -2.5 never fires, N does not matter,
+  moved-rows and reversible add nothing.
+- Say it plainly on the page of record: `protocol.verdict` does not adopt it (it changed no number on the candidate),
+  a level change will be switched off in about 1 season in 13 by the weekly looks alone, and both a catch and a
+  false fire are worth 1 to 3 fantasy points over all RBs for a season. On the evidence the trigger neither helps
+  nor hurts at the sizes measured; it earns its place only against a harm of 0.05% of the error or more.
+- The rookie-share signal is not recommended now (in-sample).
+
+### 2.1 The tables
+
+### PRIMARY `monitor_z-2_N6_FG_seed1` (off F, on G, tree seed 1, Z -2.0, N 6)
+
+- **Result: no fire on the candidate, no cost.** fires: no fire; guarded v always on +0.0 points (+0.0000% of the error, z +0.00); MAE off / on / guarded 4.4472 / 4.4476 / 4.4476; pick-right all 59.38 / 59.46 / 59.46, close 54.37 / 54.52 / 54.52.
+- protocol.verdict (guarded v always on, season_check, 2026 one season of six): adopt False, path None; pooled gain 0.0 (z 0.0); wins or ties 6 of 6; season block none; rows after a fire 0 (z n/a); sound-path reasons: ['no rows in the subset it targets']; registry: the registered primary.
+
+#### Primary: F -> G seed 1, N 6, Z -2
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2021-26 |
+|---|---|---|---|---|---|---|---|
+| Fires after | none | none | none | none | none | none | 0 of 6 seasons |
+| Rows served by the off arm | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Miss size (MAE), always off | 4.7621 | 4.3245 | 4.1142 | 4.3472 | 4.6625 | 4.4823 | 4.4472 |
+| Miss size (MAE), always on | 4.7631 | 4.3263 | 4.1148 | 4.3478 | 4.6627 | 4.4798 | 4.4476 |
+| Miss size (MAE), guarded | 4.7631 | 4.3263 | 4.1148 | 4.3478 | 4.6627 | 4.4798 | 4.4476 |
+| Always on v always off, points (z) | -1.5 (-0.60) | -2.7 (-1.16) | -0.7 (-0.36) | -0.8 (-0.43) | -0.2 (-0.14) | +2.7 (+1.95) | -3.2 (-0.46) |
+| Guarded v always on, points (z) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) |
+| Guarded v always on, % of the error | +0.000 | +0.000 | +0.000 | +0.000 | +0.000 | +0.000 | +0.0000 |
+| Guarded v always off, points (z) | -1.5 (-0.60) | -2.7 (-1.16) | -0.7 (-0.36) | -0.8 (-0.43) | -0.2 (-0.14) | +2.7 (+1.95) | -3.2 (-0.46) |
+| Pick-right, all pairs % (off / on / guarded) | 60.20 / 60.20 / 60.20 | 58.68 / 58.58 / 58.58 | 55.69 / 55.86 / 55.86 | 58.23 / 58.57 / 58.57 | 59.89 / 59.87 / 59.87 | 64.49 / 64.62 / 64.62 | 59.38 / 59.46 / 59.46 |
+| Pick-right, close pairs % (off / on / guarded) | 56.67 / 56.82 / 56.82 | 54.69 / 54.41 / 54.41 | 51.99 / 52.25 / 52.25 | 53.62 / 54.18 / 54.18 | 54.48 / 54.40 / 54.40 | 55.74 / 56.02 / 56.02 | 54.37 / 54.52 / 54.52 |
+| Season-to-date z after week 7 | -1.13 | +0.20 | -0.40 | -0.42 | +0.12 | +0.27 |  |
+| Season-to-date z after week 9 | -1.75 | -0.44 | -0.30 | +0.54 | -0.22 | +0.81 |  |
+| Season-to-date z after week 11 | -0.65 | -0.79 | -0.18 | +0.05 | -0.68 | +1.11 |  |
+| Season-to-date z after week 13 | -0.66 | -0.75 | -0.12 | -0.57 | -0.75 | +1.04 |  |
+| Season-to-date z after week 15 | -0.51 | -1.11 | -0.02 | -0.15 | -0.58 | +1.95 |  |
+| Season-to-date z, season end | -0.60 | -1.16 | -0.36 | -0.43 | -0.14 | +1.95 |  |
+| Lowest z from the 6th graded week (week) | -1.75 (9) | -1.16 (18) | -0.51 (17) | -0.57 (13) | -0.75 (13) | +0.27 (7) |  |
+
+### Diagnostics (registered, never adoptable)
+
+#### `monitor_z-2_N6_AB_seed1`: A->B seed 1, N 6, Z -2
+
+- fires: 2025 after week 10; guarded v always on +1.2 points (+0.0034% of the error, z +0.97); MAE off / on / guarded 4.4471 / 4.4478 / 4.4476; pick-right all 59.22 / 59.21 / 59.20, close 54.31 / 54.28 / 54.27; 2025: fires after week 10, 8 graded weeks left; the season's loss with the split always on is 3.6 points, guarded 2.4, so +1.2 points (34% of it, +0.019% of the error) is avoided; false fires: none.
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2021-26 |
+|---|---|---|---|---|---|---|---|
+| Fires after | none | none | none | none | week 10 (8 weeks off) | none | 1 of 6 seasons |
+| Rows served by the off arm | 0 | 0 | 0 | 0 | 688 | 0 | 688 |
+| Miss size (MAE), always off | 4.7598 | 4.3240 | 4.1160 | 4.3513 | 4.6590 | 4.4823 | 4.4471 |
+| Miss size (MAE), always on | 4.7600 | 4.3247 | 4.1174 | 4.3507 | 4.6616 | 4.4811 | 4.4478 |
+| Miss size (MAE), guarded | 4.7600 | 4.3247 | 4.1174 | 4.3507 | 4.6608 | 4.4811 | 4.4476 |
+| Always on v always off, points (z) | -0.3 (-0.16) | -1.1 (-0.64) | -1.9 (-0.93) | +0.7 (+0.37) | -3.6 (-2.10) | +1.2 (+0.90) | -5.0 (-1.00) |
+| Guarded v always on, points (z) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +1.2 (+0.97) | +0.0 (+0.00) | +1.2 (+0.97) |
+| Guarded v always on, % of the error | +0.000 | +0.000 | +0.000 | +0.000 | +0.019 | +0.000 | +0.0034 |
+| Guarded v always off, points (z) | -0.3 (-0.16) | -1.1 (-0.64) | -1.9 (-0.93) | +0.7 (+0.37) | -2.4 (-2.01) | +1.2 (+0.90) | -3.7 (-0.76) |
+| Pick-right, all pairs % (off / on / guarded) | 59.60 / 59.75 / 59.75 | 58.66 / 58.45 / 58.45 | 55.46 / 55.56 / 55.56 | 58.12 / 58.16 / 58.16 | 60.02 / 59.93 / 59.89 | 64.40 / 64.30 / 64.30 | 59.22 / 59.21 / 59.20 |
+| Pick-right, close pairs % (off / on / guarded) | 55.97 / 56.26 / 56.26 | 54.76 / 54.32 / 54.32 | 52.09 / 52.25 / 52.25 | 53.73 / 53.64 / 53.64 | 54.46 / 54.58 / 54.48 | 55.78 / 55.52 / 55.52 | 54.31 / 54.28 / 54.27 |
+| Season-to-date z after week 7 | +0.42 | +0.12 | -0.06 | +0.11 | -1.16 | +0.43 |  |
+| Season-to-date z after week 9 | +0.30 | -0.79 | -0.66 | +1.43 | -1.67 | +0.96 |  |
+| Season-to-date z after week 11 | -0.17 | -0.52 | -0.88 | +0.84 | -2.19 | +1.21 |  |
+| Season-to-date z after week 13 | -0.17 | -0.43 | -1.13 | +0.16 | -2.46 | +1.22 |  |
+| Season-to-date z after week 15 | +0.18 | -0.56 | -0.99 | +0.52 | -2.11 | +0.90 |  |
+| Season-to-date z, season end | -0.16 | -0.64 | -0.93 | +0.37 | -2.10 | +0.90 |  |
+| Lowest z from the 6th graded week (week) | -0.21 (14) | -0.79 (9) | -1.41 (14) | +0.11 (7) | -2.46 (13) | +0.43 (7) |  |
+
+#### `monitor_z-2_N6_FG_seed2`: F->G seed 2, N 6, Z -2
+
+- fires: no fire; guarded v always on +0.0 points (+0.0000% of the error, z +0.00); MAE off / on / guarded 4.4468 / 4.4472 / 4.4472; pick-right all 59.32 / 59.31 / 59.31, close 54.50 / 54.44 / 54.44.
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2021-26 |
+|---|---|---|---|---|---|---|---|
+| Fires after | none | none | none | none | none | none | 0 of 6 seasons |
+| Rows served by the off arm | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Miss size (MAE), always off | 4.7624 | 4.3247 | 4.1135 | 4.3485 | 4.6606 | 4.4803 | 4.4468 |
+| Miss size (MAE), always on | 4.7626 | 4.3269 | 4.1135 | 4.3480 | 4.6614 | 4.4794 | 4.4472 |
+| Miss size (MAE), guarded | 4.7626 | 4.3269 | 4.1135 | 4.3480 | 4.6614 | 4.4794 | 4.4472 |
+| Always on v always off, points (z) | -0.2 (-0.09) | -3.1 (-1.72) | +0.0 (+0.02) | +0.7 (+0.34) | -1.1 (-0.63) | +1.0 (+0.72) | -2.8 (-0.51) |
+| Guarded v always on, points (z) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) |
+| Guarded v always on, % of the error | +0.000 | +0.000 | +0.000 | +0.000 | +0.000 | +0.000 | +0.0000 |
+| Guarded v always off, points (z) | -0.2 (-0.09) | -3.1 (-1.72) | +0.0 (+0.02) | +0.7 (+0.34) | -1.1 (-0.63) | +1.0 (+0.72) | -2.8 (-0.51) |
+| Pick-right, all pairs % (off / on / guarded) | 60.05 / 60.16 / 60.16 | 58.94 / 58.66 / 58.66 | 55.33 / 55.35 / 55.35 | 58.23 / 58.53 / 58.53 | 60.10 / 59.97 / 59.97 | 64.10 / 64.00 / 64.00 | 59.32 / 59.31 / 59.31 |
+| Pick-right, close pairs % (off / on / guarded) | 56.68 / 56.96 / 56.96 | 55.13 / 54.60 / 54.60 | 52.10 / 52.09 / 52.09 | 53.70 / 54.13 / 54.13 | 54.68 / 54.45 / 54.45 | 55.50 / 55.13 / 55.13 | 54.50 / 54.44 / 54.44 |
+| Season-to-date z after week 7 | -1.09 | -0.66 | +0.95 | -0.47 | -0.36 | +2.16 |  |
+| Season-to-date z after week 9 | -1.22 | -1.74 | +0.44 | +0.60 | -0.94 | +2.88 |  |
+| Season-to-date z after week 11 | -0.21 | -1.53 | +0.43 | +0.29 | -1.36 | +2.28 |  |
+| Season-to-date z after week 13 | -0.22 | -1.42 | +0.28 | -0.25 | -1.44 | +1.71 |  |
+| Season-to-date z after week 15 | +0.01 | -1.38 | +0.40 | +0.26 | -1.37 | +0.72 |  |
+| Season-to-date z, season end | -0.09 | -1.72 | +0.02 | +0.34 | -0.63 | +0.72 |  |
+| Lowest z from the 6th graded week (week) | -1.78 (10) | -1.74 (9) | -0.49 (17) | -0.47 (7) | -1.44 (13) | +0.72 (15) |  |
+
+#### `monitor_z-2_N6_FG_seed3`: F->G seed 3, N 6, Z -2
+
+- fires: no fire; guarded v always on +0.0 points (+0.0000% of the error, z +0.00); MAE off / on / guarded 4.4470 / 4.4471 / 4.4471; pick-right all 59.25 / 59.27 / 59.27, close 54.39 / 54.42 / 54.42.
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2021-26 |
+|---|---|---|---|---|---|---|---|
+| Fires after | none | none | none | none | none | none | 0 of 6 seasons |
+| Rows served by the off arm | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Miss size (MAE), always off | 4.7614 | 4.3249 | 4.1131 | 4.3484 | 4.6610 | 4.4827 | 4.4470 |
+| Miss size (MAE), always on | 4.7611 | 4.3263 | 4.1137 | 4.3482 | 4.6624 | 4.4795 | 4.4471 |
+| Miss size (MAE), guarded | 4.7611 | 4.3263 | 4.1137 | 4.3482 | 4.6624 | 4.4795 | 4.4471 |
+| Always on v always off, points (z) | +0.5 (+0.25) | -2.0 (-1.04) | -0.8 (-0.46) | +0.2 (+0.12) | -2.0 (-1.15) | +3.4 (+2.18) | -0.7 (+0.09) |
+| Guarded v always on, points (z) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) |
+| Guarded v always on, % of the error | +0.000 | +0.000 | +0.000 | +0.000 | +0.000 | +0.000 | +0.0000 |
+| Guarded v always off, points (z) | +0.5 (+0.25) | -2.0 (-1.04) | -0.8 (-0.46) | +0.2 (+0.12) | -2.0 (-1.15) | +3.4 (+2.18) | -0.7 (+0.09) |
+| Pick-right, all pairs % (off / on / guarded) | 59.74 / 59.72 / 59.72 | 58.81 / 58.62 / 58.62 | 55.03 / 55.14 / 55.14 | 58.18 / 58.48 / 58.48 | 60.04 / 59.95 / 59.95 | 64.67 / 64.67 / 64.67 | 59.25 / 59.27 / 59.27 |
+| Pick-right, close pairs % (off / on / guarded) | 56.52 / 56.56 / 56.56 | 54.79 / 54.40 / 54.40 | 51.86 / 52.00 / 52.00 | 53.69 / 54.09 / 54.09 | 54.43 / 54.46 / 54.46 | 56.07 / 56.02 / 56.02 | 54.39 / 54.42 / 54.42 |
+| Season-to-date z after week 7 | +0.21 | +0.18 | -0.01 | -0.91 | -0.42 | +1.83 |  |
+| Season-to-date z after week 9 | +0.24 | -0.90 | -0.33 | +0.35 | -0.84 | +2.51 |  |
+| Season-to-date z after week 11 | +0.46 | -0.97 | -0.09 | +0.24 | -1.55 | +2.43 |  |
+| Season-to-date z after week 13 | +0.05 | -0.97 | -0.34 | -0.43 | -1.67 | +1.86 |  |
+| Season-to-date z after week 15 | +0.41 | -1.00 | -0.45 | +0.15 | -1.37 | +2.18 |  |
+| Season-to-date z, season end | +0.25 | -1.04 | -0.46 | +0.12 | -1.15 | +2.18 |  |
+| Lowest z from the 6th graded week (week) | -0.14 (12) | -1.04 (18) | -0.82 (17) | -0.91 (7) | -1.67 (13) | +1.83 (7) |  |
+
+#### `monitor_targeted_rows`: A->B seed 1, z on rows whose volume number moved 0.05+ (50% of rows)
+
+- fires: 2025 after week 13; guarded v always on +0.3 points (+0.0008% of the error, z +0.26); MAE off / on / guarded 4.4471 / 4.4478 / 4.4477; pick-right all 59.22 / 59.21 / 59.20, close 54.31 / 54.28 / 54.26.
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2021-26 |
+|---|---|---|---|---|---|---|---|
+| Fires after | none | none | none | none | week 13 (5 weeks off) | none | 1 of 6 seasons |
+| Rows served by the off arm | 0 | 0 | 0 | 0 | 440 | 0 | 440 |
+| Miss size (MAE), always off | 4.7598 | 4.3240 | 4.1160 | 4.3513 | 4.6590 | 4.4823 | 4.4471 |
+| Miss size (MAE), always on | 4.7600 | 4.3247 | 4.1174 | 4.3507 | 4.6616 | 4.4811 | 4.4478 |
+| Miss size (MAE), guarded | 4.7600 | 4.3247 | 4.1174 | 4.3507 | 4.6614 | 4.4811 | 4.4477 |
+| Always on v always off, points (z) | -0.3 (-0.16) | -1.1 (-0.64) | -1.9 (-0.93) | +0.7 (+0.37) | -3.6 (-2.10) | +1.2 (+0.90) | -5.0 (-1.00) |
+| Guarded v always on, points (z) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.3 (+0.26) | +0.0 (+0.00) | +0.3 (+0.26) |
+| Guarded v always on, % of the error | +0.000 | +0.000 | +0.000 | +0.000 | +0.004 | +0.000 | +0.0008 |
+| Guarded v always off, points (z) | -0.3 (-0.16) | -1.1 (-0.64) | -1.9 (-0.93) | +0.7 (+0.37) | -3.3 (-2.44) | +1.2 (+0.90) | -4.7 (-0.96) |
+| Pick-right, all pairs % (off / on / guarded) | 59.60 / 59.75 / 59.75 | 58.66 / 58.45 / 58.45 | 55.46 / 55.56 / 55.56 | 58.12 / 58.16 / 58.16 | 60.02 / 59.93 / 59.87 | 64.40 / 64.30 / 64.30 | 59.22 / 59.21 / 59.20 |
+| Pick-right, close pairs % (off / on / guarded) | 55.97 / 56.26 / 56.26 | 54.76 / 54.32 / 54.32 | 52.09 / 52.25 / 52.25 | 53.73 / 53.64 / 53.64 | 54.46 / 54.58 / 54.44 | 55.78 / 55.52 / 55.52 | 54.31 / 54.28 / 54.26 |
+| Season-to-date z after week 7 | +1.48 | +0.44 | +1.23 | +0.79 | -1.05 | +1.82 |  |
+| Season-to-date z after week 9 | +0.20 | -0.67 | -0.20 | +1.99 | -1.07 | +1.89 |  |
+| Season-to-date z after week 11 | +0.13 | -0.65 | -0.36 | +1.13 | -1.92 | +0.89 |  |
+| Season-to-date z after week 13 | -0.12 | -0.77 | -0.44 | +0.39 | -2.25 | +0.96 |  |
+| Season-to-date z after week 15 | +0.47 | -0.90 | -0.42 | +0.82 | -1.74 | +0.70 |  |
+| Season-to-date z, season end | +0.20 | -0.66 | -0.33 | +0.66 | -1.22 | +0.70 |  |
+| Lowest z from the 6th graded week (week) | -0.12 (13) | -0.90 (15) | -0.96 (14) | +0.39 (13) | -2.25 (13) | +0.70 (15) |  |
+
+- `monitor_targeted_rows`: F->G seed 1, z on rows whose volume number moved 0.05+ (50% of rows): fires: no fire; guarded v always on +0.0 points (+0.0000% of the error, z +0.00); MAE off / on / guarded 4.4472 / 4.4476 / 4.4476; pick-right all 59.38 / 59.46 / 59.46, close 54.37 / 54.52 / 54.52. Same as always on: no table.
+
+- `monitor_targeted_rows`: F->G seed 2, z on rows whose volume number moved 0.05+ (50% of rows): fires: no fire; guarded v always on +0.0 points (+0.0000% of the error, z +0.00); MAE off / on / guarded 4.4468 / 4.4472 / 4.4472; pick-right all 59.32 / 59.31 / 59.31, close 54.50 / 54.44 / 54.44. Same as always on: no table.
+
+- `monitor_targeted_rows`: F->G seed 3, z on rows whose volume number moved 0.05+ (50% of rows): fires: no fire; guarded v always on +0.0 points (+0.0000% of the error, z +0.00); MAE off / on / guarded 4.4470 / 4.4471 / 4.4471; pick-right all 59.25 / 59.27 / 59.27, close 54.39 / 54.42 / 54.42. Same as always on: no table.
+
+#### `monitor_reversible`: A->B seed 1, back on when season-to-date z is above -1
+
+- fires: 2025 after week 10; guarded v always on +1.2 points (+0.0034% of the error, z +0.97); MAE off / on / guarded 4.4471 / 4.4478 / 4.4476; pick-right all 59.22 / 59.21 / 59.20, close 54.31 / 54.28 / 54.27.
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2021-26 |
+|---|---|---|---|---|---|---|---|
+| Fires after | none | none | none | none | week 10 (8 weeks off) | none | 1 of 6 seasons |
+| Rows served by the off arm | 0 | 0 | 0 | 0 | 688 | 0 | 688 |
+| Miss size (MAE), always off | 4.7598 | 4.3240 | 4.1160 | 4.3513 | 4.6590 | 4.4823 | 4.4471 |
+| Miss size (MAE), always on | 4.7600 | 4.3247 | 4.1174 | 4.3507 | 4.6616 | 4.4811 | 4.4478 |
+| Miss size (MAE), guarded | 4.7600 | 4.3247 | 4.1174 | 4.3507 | 4.6608 | 4.4811 | 4.4476 |
+| Always on v always off, points (z) | -0.3 (-0.16) | -1.1 (-0.64) | -1.9 (-0.93) | +0.7 (+0.37) | -3.6 (-2.10) | +1.2 (+0.90) | -5.0 (-1.00) |
+| Guarded v always on, points (z) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +1.2 (+0.97) | +0.0 (+0.00) | +1.2 (+0.97) |
+| Guarded v always on, % of the error | +0.000 | +0.000 | +0.000 | +0.000 | +0.019 | +0.000 | +0.0034 |
+| Guarded v always off, points (z) | -0.3 (-0.16) | -1.1 (-0.64) | -1.9 (-0.93) | +0.7 (+0.37) | -2.4 (-2.01) | +1.2 (+0.90) | -3.7 (-0.76) |
+| Pick-right, all pairs % (off / on / guarded) | 59.60 / 59.75 / 59.75 | 58.66 / 58.45 / 58.45 | 55.46 / 55.56 / 55.56 | 58.12 / 58.16 / 58.16 | 60.02 / 59.93 / 59.89 | 64.40 / 64.30 / 64.30 | 59.22 / 59.21 / 59.20 |
+| Pick-right, close pairs % (off / on / guarded) | 55.97 / 56.26 / 56.26 | 54.76 / 54.32 / 54.32 | 52.09 / 52.25 / 52.25 | 53.73 / 53.64 / 53.64 | 54.46 / 54.58 / 54.48 | 55.78 / 55.52 / 55.52 | 54.31 / 54.28 / 54.27 |
+| Season-to-date z after week 7 | +0.42 | +0.12 | -0.06 | +0.11 | -1.16 | +0.43 |  |
+| Season-to-date z after week 9 | +0.30 | -0.79 | -0.66 | +1.43 | -1.67 | +0.96 |  |
+| Season-to-date z after week 11 | -0.17 | -0.52 | -0.88 | +0.84 | -2.19 | +1.21 |  |
+| Season-to-date z after week 13 | -0.17 | -0.43 | -1.13 | +0.16 | -2.46 | +1.22 |  |
+| Season-to-date z after week 15 | +0.18 | -0.56 | -0.99 | +0.52 | -2.11 | +0.90 |  |
+| Season-to-date z, season end | -0.16 | -0.64 | -0.93 | +0.37 | -2.10 | +0.90 |  |
+| Lowest z from the 6th graded week (week) | -0.21 (14) | -0.79 (9) | -1.41 (14) | +0.11 (7) | -2.46 (13) | +0.43 (7) |  |
+
+- `monitor_reversible`: F->G seed 1, back on when season-to-date z is above -1: fires: no fire; guarded v always on +0.0 points (+0.0000% of the error, z +0.00); MAE off / on / guarded 4.4472 / 4.4476 / 4.4476; pick-right all 59.38 / 59.46 / 59.46, close 54.37 / 54.52 / 54.52. Same as always on: no table.
+
+- `monitor_reversible`: F->G seed 2, back on when season-to-date z is above -1: fires: no fire; guarded v always on +0.0 points (+0.0000% of the error, z +0.00); MAE off / on / guarded 4.4468 / 4.4472 / 4.4472; pick-right all 59.32 / 59.31 / 59.31, close 54.50 / 54.44 / 54.44. Same as always on: no table.
+
+- `monitor_reversible`: F->G seed 3, back on when season-to-date z is above -1: fires: no fire; guarded v always on +0.0 points (+0.0000% of the error, z +0.00); MAE off / on / guarded 4.4470 / 4.4471 / 4.4471; pick-right all 59.25 / 59.27 / 59.27, close 54.39 / 54.42 / 54.42. Same as always on: no table.
+
+#### `seed_noise_placebo`: F seed 1 v F seed 2 (no change at all), N 6, Z -2
+
+- Any fire here is false. fires: 2024 after week 12; guarded v always on +0.4 points (+0.0012% of the error, z +0.51); MAE off / on / guarded 4.4472 / 4.4468 / 4.4468; pick-right all 59.38 / 59.48 / 59.47, close 54.37 / 54.60 / 54.57.
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2021-26 |
+|---|---|---|---|---|---|---|---|
+| Fires after | none | none | none | week 12 (6 weeks off) | none | none | 1 of 6 seasons |
+| Rows served by the off arm | 0 | 0 | 0 | 509 | 0 | 0 | 509 |
+| Miss size (MAE), always off | 4.7621 | 4.3245 | 4.1142 | 4.3472 | 4.6625 | 4.4823 | 4.4472 |
+| Miss size (MAE), always on | 4.7624 | 4.3247 | 4.1135 | 4.3485 | 4.6606 | 4.4803 | 4.4468 |
+| Miss size (MAE), guarded | 4.7624 | 4.3247 | 4.1135 | 4.3482 | 4.6606 | 4.4803 | 4.4468 |
+| Always on v always off, points (z) | -0.5 (-0.21) | -0.4 (-0.23) | +1.0 (+0.68) | -1.8 (-1.73) | +2.6 (+2.35) | +2.2 (+1.77) | +3.1 (+0.96) |
+| Guarded v always on, points (z) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.4 (+0.51) | +0.0 (+0.00) | +0.0 (+0.00) | +0.4 (+0.51) |
+| Guarded v always on, % of the error | +0.000 | +0.000 | +0.000 | +0.007 | +0.000 | +0.000 | +0.0012 |
+| Guarded v always off, points (z) | -0.5 (-0.21) | -0.4 (-0.23) | +1.0 (+0.68) | -1.4 (-2.14) | +2.6 (+2.35) | +2.2 (+1.77) | +3.6 (+1.11) |
+| Pick-right, all pairs % (off / on / guarded) | 60.20 / 60.18 / 60.18 | 58.68 / 58.94 / 58.94 | 55.69 / 55.88 / 55.88 | 58.23 / 58.23 / 58.18 | 59.89 / 59.95 / 59.95 | 64.49 / 64.57 / 64.57 | 59.38 / 59.48 / 59.47 |
+| Pick-right, close pairs % (off / on / guarded) | 56.67 / 56.73 / 56.73 | 54.69 / 55.13 / 55.13 | 51.99 / 52.46 / 52.46 | 53.62 / 53.70 / 53.58 | 54.48 / 54.60 / 54.60 | 55.74 / 55.84 / 55.84 | 54.37 / 54.60 / 54.57 |
+| Season-to-date z after week 7 | -0.82 | +0.36 | +0.42 | -0.53 | +1.98 | -0.02 |  |
+| Season-to-date z after week 9 | -1.15 | +0.56 | +0.71 | -0.88 | +2.35 | -0.56 |  |
+| Season-to-date z after week 11 | +0.09 | +0.32 | +0.54 | -1.36 | +2.67 | -0.06 |  |
+| Season-to-date z after week 13 | +0.07 | +0.44 | +0.75 | -2.38 | +2.22 | +0.62 |  |
+| Season-to-date z after week 15 | -0.09 | -0.00 | +0.68 | -2.15 | +2.42 | +1.77 |  |
+| Season-to-date z, season end | -0.21 | -0.23 | +0.68 | -1.73 | +2.35 | +1.77 |  |
+| Lowest z from the 6th graded week (week) | -1.24 (8) | -0.23 (18) | +0.42 (7) | -2.38 (13) | +1.98 (7) | -0.92 (8) |  |
+- Season-to-date z from the 6th graded week ranges -2.38 (2024 week 13) to +2.67 (2025 week 11) with nothing changed but the tree seed.
+
+#### `monitor_grid_N_Z`: N x Z on the four pairs
+
+Each cell: fire seasons (week), then guarded v always on in points over 2021-26 (+ = less miss).
+
+**A->B seed 1**
+
+| N \ Z | -1.5 | -2 | -2.5 | -3 |
+|---|---|---|---|---|
+| 3 | 2025 (9): +1.7 | 2025 (10): +1.2 | none: +0.0 | none: +0.0 |
+| 4 | 2025 (9): +1.7 | 2025 (10): +1.2 | none: +0.0 | none: +0.0 |
+| 5 | 2025 (9): +1.7 | 2025 (10): +1.2 | none: +0.0 | none: +0.0 |
+| 6 | 2025 (9): +1.7 | 2025 (10): +1.2 | none: +0.0 | none: +0.0 |
+| 8 | 2025 (9): +1.7 | 2025 (10): +1.2 | none: +0.0 | none: +0.0 |
+| 10 | 2025 (11): +0.9 | 2025 (11): +0.9 | none: +0.0 | none: +0.0 |
+
+**F->G seed 1**
+
+| N \ Z | -1.5 | -2 | -2.5 | -3 |
+|---|---|---|---|---|
+| 3 | 2021 (9), 2022 (4), 2026 (5): -4.3 | none: +0.0 | none: +0.0 | none: +0.0 |
+| 4 | 2021 (9), 2026 (5): -5.0 | none: +0.0 | none: +0.0 | none: +0.0 |
+| 5 | 2021 (9): -1.3 | none: +0.0 | none: +0.0 | none: +0.0 |
+| 6 | 2021 (9): -1.3 | none: +0.0 | none: +0.0 | none: +0.0 |
+| 8 | 2021 (9): -1.3 | none: +0.0 | none: +0.0 | none: +0.0 |
+| 10 | none: +0.0 | none: +0.0 | none: +0.0 | none: +0.0 |
+
+**F->G seed 2**
+
+| N \ Z | -1.5 | -2 | -2.5 | -3 |
+|---|---|---|---|---|
+| 3 | 2021 (4), 2022 (4): -0.2 | 2022 (4): +1.2 | none: +0.0 | none: +0.0 |
+| 4 | 2021 (10), 2022 (5): -1.3 | none: +0.0 | none: +0.0 | none: +0.0 |
+| 5 | 2021 (10), 2022 (9): -1.9 | none: +0.0 | none: +0.0 | none: +0.0 |
+| 6 | 2021 (10), 2022 (9): -1.9 | none: +0.0 | none: +0.0 | none: +0.0 |
+| 8 | 2021 (10), 2022 (9): -1.9 | none: +0.0 | none: +0.0 | none: +0.0 |
+| 10 | 2022 (11): +0.9 | none: +0.0 | none: +0.0 | none: +0.0 |
+
+**F->G seed 3**
+
+| N \ Z | -1.5 | -2 | -2.5 | -3 |
+|---|---|---|---|---|
+| 3 | 2024 (4), 2025 (11): -1.0 | none: +0.0 | none: +0.0 | none: +0.0 |
+| 4 | 2025 (11): +0.0 | none: +0.0 | none: +0.0 | none: +0.0 |
+| 5 | 2025 (11): +0.0 | none: +0.0 | none: +0.0 | none: +0.0 |
+| 6 | 2025 (11): +0.0 | none: +0.0 | none: +0.0 | none: +0.0 |
+| 8 | 2025 (11): +0.0 | none: +0.0 | none: +0.0 | none: +0.0 |
+| 10 | 2025 (11): +0.0 | none: +0.0 | none: +0.0 | none: +0.0 |
+
+**Catches and false fires by cell** (catch = A->B 2025 fires; false = any other season-pair of the four pairs, 23 in all; net = points over the four pairs)
+
+| N \ Z | -1.5 | -2 | -2.5 | -3 |
+|---|---|---|---|---|
+| 3 | week 9; 7 false; -3.8 | week 10; 1 false; +2.4 | missed; 0 false; +0.0 | missed; 0 false; +0.0 |
+| 4 | week 9; 5 false; -4.6 | week 10; 0 false; +1.2 | missed; 0 false; +0.0 | missed; 0 false; +0.0 |
+| 5 | week 9; 4 false; -1.4 | week 10; 0 false; +1.2 | missed; 0 false; +0.0 | missed; 0 false; +0.0 |
+| 6 | week 9; 4 false; -1.4 | week 10; 0 false; +1.2 | missed; 0 false; +0.0 | missed; 0 false; +0.0 |
+| 8 | week 9; 4 false; -1.4 | week 10; 0 false; +1.2 | missed; 0 false; +0.0 | missed; 0 false; +0.0 |
+| 10 | week 11; 2 false; +1.8 | week 11; 0 false; +0.9 | missed; 0 false; +0.0 | missed; 0 false; +0.0 |
+
+- Best cell on net points: N 3, Z -2 (+2.4 points over four pairs and six seasons), a grid edge, so not an answer: the grid would have to be extended.
+
+**Nested walk-forward pick** (each season scored at the cell best on the seasons before it by mean season gain in MAE; 2021 and ties take the registered cell N 6 / Z -2, then the nearest cell to it)
+
+| Pair | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2021-26 points (z) |
+|---|---|---|---|---|---|---|---|
+| A->B seed 1 | N 6 Z -2: +0.0 | N 6 Z -2: +0.0 | N 6 Z -2: +0.0 | N 6 Z -2: +0.0 | N 6 Z -2: +1.2 | N 6 Z -1.5: +0.0 | +1.2 (+0.97) |
+| F->G seed 1 | N 6 Z -2: +0.0 | N 6 Z -2: +0.0 | N 6 Z -2: +0.0 | N 6 Z -2: +0.0 | N 6 Z -2: +0.0 | N 6 Z -2: +0.0 | +0.0 (+0.00) |
+| F->G seed 2 | N 6 Z -2: +0.0 | N 6 Z -2: +0.0 | N 3 Z -2: +0.0 | N 3 Z -2: +0.0 | N 3 Z -2: +0.0 | N 3 Z -2: +0.0 | +0.0 (+0.00) |
+| F->G seed 3 | N 6 Z -2: +0.0 | N 6 Z -2: +0.0 | N 6 Z -2: +0.0 | N 6 Z -2: +0.0 | N 6 Z -2: +0.0 | N 6 Z -1.5: +0.0 | +0.0 (+0.00) |
+
+#### `monitor_null_false_alarm`: the false-alarm rate the weekly looks carry by construction
+
+2000 draws per season-pair, each team-game's d sign-flipped at random (numpy seed 20261225): the change is level by construction. Share of draws in which the N 6 / Z -2 monitor switches it off that season, %.
+
+| Pair | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | mean |
+|---|---|---|---|---|---|---|---|
+| A->B seed 1 | 6.0 | 8.3 | 7.8 | 9.2 | 7.0 | 6.5 | 7.5 |
+| F->G seed 1 | 6.8 | 5.6 | 8.2 | 9.0 | 7.5 | 7.2 | 7.4 |
+| F->G seed 2 | 7.3 | 6.6 | 8.9 | 9.0 | 7.0 | 7.6 | 7.8 |
+| F->G seed 3 | 5.9 | 6.5 | 8.2 | 9.0 | 8.9 | 6.9 | 7.6 |
+
+- One look at the season's end at z < -2 is wrong 2.3% of the time on these draws (2.3% in theory). The weekly looks from the 6th graded week make it **7.5% a season**: a level change is switched off in about 1 season in 13, and in 38% of six-season stretches at least once.
+
+By grid cell, mean over the 24 season-pairs, % of level seasons switched off:
+
+| N \ Z | -1.5 | -2 | -2.5 | -3 |
+|---|---|---|---|---|
+| 3 | 22.5 | 9.7 | 3.4 | 1.0 |
+| 4 | 20.8 | 8.8 | 3.1 | 0.9 |
+| 5 | 19.4 | 8.1 | 2.8 | 0.8 |
+| 6 | 18.2 | 7.5 | 2.6 | 0.7 |
+| 8 | 15.7 | 6.3 | 2.1 | 0.6 |
+| 10 | 13.3 | 5.2 | 1.7 | 0.5 |
+
+**Power.** If 2025's A->B weekly effect is the truth (2000 draws, team-games resampled with replacement within each week): the N 6 / Z -2 monitor fires in **78%** of draws, median after week 9 (9 graded weeks left). The season-end z is below -2 in 56% of draws.
+
+| N \ Z | -1.5 | -2 | -2.5 | -3 |
+|---|---|---|---|---|
+| 3 | 92% (week 9) | 78% (week 9) | 60% (week 10) | 40% (week 11) |
+| 4 | 92% (week 9) | 78% (week 9) | 60% (week 10) | 40% (week 11) |
+| 5 | 92% (week 9) | 78% (week 9) | 60% (week 10) | 40% (week 11) |
+| 6 | 92% (week 9) | 78% (week 9) | 60% (week 10) | 40% (week 11) |
+| 8 | 91% (week 9) | 78% (week 10) | 60% (week 10) | 40% (week 11) |
+| 10 | 91% (week 11) | 77% (week 11) | 59% (week 11) | 39% (week 11) |
+
+#### `monitor_power_curve`: what size of harm the monitor can see
+
+Sign-flip draws as above plus a true extra miss of X% of the error on every row of the season; share of seasons in which the N 6 / Z -2 monitor fires, mean of six seasons (median fire week).
+
+The registered sizes are 0, 0.1, 0.25, 0.5, 1, 2, 3; 0.025, 0.05, 0.075 were added after the first run, because every registered size above 0 already fired in about nine seasons of ten.
+
+| Pair | season SE of the miss change, % of the error | 0% | 0.025% | 0.05% | 0.075% | 0.1% | 0.25% | 0.5% | 1% | 2% | 3% |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| A->B seed 1 | 0.030 | 8% (9) | 24% (10) | 51% (9) | 79% (8) | 94% (7) | 100% (7) | 100% (7) | 100% (7) | 100% (7) | 100% (7) |
+| F->G seed 1 | 0.033 | 8% (9) | 22% (9) | 45% (9) | 71% (9) | 88% (7) | 100% (7) | 100% (7) | 100% (7) | 100% (7) | 100% (7) |
+| F->G seed 2 | 0.030 | 7% (9) | 24% (9) | 52% (9) | 80% (8) | 94% (7) | 100% (7) | 100% (7) | 100% (7) | 100% (7) | 100% (7) |
+| F->G seed 3 | 0.031 | 8% (9) | 23% (10) | 52% (9) | 78% (8) | 94% (7) | 100% (7) | 100% (7) | 100% (7) | 100% (7) | 100% (7) |
+
+#### The rookie-share signal (`signal_rookie_share_w6_fixed`, `signal_rookie_share_w6_walk`)
+
+Found by looking at 2025, so 2025 is in-sample: these two cannot be read as a test of 2025. Off from the week after week 6 in a season that fires; no performance is read.
+
+R(s, 6): 2021 0.113, 2022 0.130, 2023 0.123, 2024 0.078, 2025 0.169, 2026 0.071; fixed bar 0.130; fires fixed [2025], walk-forward [2022, 2025].
+
+#### `signal_rookie_share_w6_fixed`: A->B seed 1
+
+- fires: 2025 after week 6; guarded v always on +3.1 points (+0.0086% of the error, z +2.02); MAE off / on / guarded 4.4471 / 4.4478 / 4.4474; pick-right all 59.22 / 59.21 / 59.23, close 54.31 / 54.28 / 54.29.
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2021-26 |
+|---|---|---|---|---|---|---|---|
+| Fires after | none | none | none | none | week 6 (12 weeks off) | none | 1 of 6 seasons |
+| Rows served by the off arm | 0 | 0 | 0 | 0 | 995 | 0 | 995 |
+| Miss size (MAE), always off | 4.7598 | 4.3240 | 4.1160 | 4.3513 | 4.6590 | 4.4823 | 4.4471 |
+| Miss size (MAE), always on | 4.7600 | 4.3247 | 4.1174 | 4.3507 | 4.6616 | 4.4811 | 4.4478 |
+| Miss size (MAE), guarded | 4.7600 | 4.3247 | 4.1174 | 4.3507 | 4.6594 | 4.4811 | 4.4474 |
+| Always on v always off, points (z) | -0.3 (-0.16) | -1.1 (-0.64) | -1.9 (-0.93) | +0.7 (+0.37) | -3.6 (-2.10) | +1.2 (+0.90) | -5.0 (-1.00) |
+| Guarded v always on, points (z) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +3.1 (+2.02) | +0.0 (+0.00) | +3.1 (+2.02) |
+| Guarded v always on, % of the error | +0.000 | +0.000 | +0.000 | +0.000 | +0.047 | +0.000 | +0.0086 |
+| Guarded v always off, points (z) | -0.3 (-0.16) | -1.1 (-0.64) | -1.9 (-0.93) | +0.7 (+0.37) | -0.5 (-0.66) | +1.2 (+0.90) | -1.9 (-0.35) |
+| Pick-right, all pairs % (off / on / guarded) | 59.60 / 59.75 / 59.75 | 58.66 / 58.45 / 58.45 | 55.46 / 55.56 / 55.56 | 58.12 / 58.16 / 58.16 | 60.02 / 59.93 / 60.04 | 64.40 / 64.30 / 64.30 | 59.22 / 59.21 / 59.23 |
+| Pick-right, close pairs % (off / on / guarded) | 55.97 / 56.26 / 56.26 | 54.76 / 54.32 / 54.32 | 52.09 / 52.25 / 52.25 | 53.73 / 53.64 / 53.64 | 54.46 / 54.58 / 54.64 | 55.78 / 55.52 / 55.52 | 54.31 / 54.28 / 54.29 |
+| Season-to-date z after week 7 | +0.42 | +0.12 | -0.06 | +0.11 | -1.16 | +0.43 |  |
+| Season-to-date z after week 9 | +0.30 | -0.79 | -0.66 | +1.43 | -1.67 | +0.96 |  |
+| Season-to-date z after week 11 | -0.17 | -0.52 | -0.88 | +0.84 | -2.19 | +1.21 |  |
+| Season-to-date z after week 13 | -0.17 | -0.43 | -1.13 | +0.16 | -2.46 | +1.22 |  |
+| Season-to-date z after week 15 | +0.18 | -0.56 | -0.99 | +0.52 | -2.11 | +0.90 |  |
+| Season-to-date z, season end | -0.16 | -0.64 | -0.93 | +0.37 | -2.10 | +0.90 |  |
+| Lowest z from the 6th graded week (week) | -0.21 (14) | -0.79 (9) | -1.41 (14) | +0.11 (7) | -2.46 (13) | +0.43 (7) |  |
+
+#### `signal_rookie_share_w6_fixed`: F->G seed 1
+
+- fires: 2025 after week 6; guarded v always on +0.6 points (+0.0016% of the error, z +0.38); MAE off / on / guarded 4.4472 / 4.4476 / 4.4475; pick-right all 59.38 / 59.46 / 59.47, close 54.37 / 54.52 / 54.52.
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2021-26 |
+|---|---|---|---|---|---|---|---|
+| Fires after | none | none | none | none | week 6 (12 weeks off) | none | 1 of 6 seasons |
+| Rows served by the off arm | 0 | 0 | 0 | 0 | 995 | 0 | 995 |
+| Miss size (MAE), always off | 4.7621 | 4.3245 | 4.1142 | 4.3472 | 4.6625 | 4.4823 | 4.4472 |
+| Miss size (MAE), always on | 4.7631 | 4.3263 | 4.1148 | 4.3478 | 4.6627 | 4.4798 | 4.4476 |
+| Miss size (MAE), guarded | 4.7631 | 4.3263 | 4.1148 | 4.3478 | 4.6623 | 4.4798 | 4.4475 |
+| Always on v always off, points (z) | -1.5 (-0.60) | -2.7 (-1.16) | -0.7 (-0.36) | -0.8 (-0.43) | -0.2 (-0.14) | +2.7 (+1.95) | -3.2 (-0.46) |
+| Guarded v always on, points (z) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.0 (+0.00) | +0.6 (+0.38) | +0.0 (+0.00) | +0.6 (+0.38) |
+| Guarded v always on, % of the error | +0.000 | +0.000 | +0.000 | +0.000 | +0.009 | +0.000 | +0.0016 |
+| Guarded v always off, points (z) | -1.5 (-0.60) | -2.7 (-1.16) | -0.7 (-0.36) | -0.8 (-0.43) | +0.3 (+0.36) | +2.7 (+1.95) | -2.6 (-0.36) |
+| Pick-right, all pairs % (off / on / guarded) | 60.20 / 60.20 / 60.20 | 58.68 / 58.58 / 58.58 | 55.69 / 55.86 / 55.86 | 58.23 / 58.57 / 58.57 | 59.89 / 59.87 / 59.89 | 64.49 / 64.62 / 64.62 | 59.38 / 59.46 / 59.47 |
+| Pick-right, close pairs % (off / on / guarded) | 56.67 / 56.82 / 56.82 | 54.69 / 54.41 / 54.41 | 51.99 / 52.25 / 52.25 | 53.62 / 54.18 / 54.18 | 54.48 / 54.40 / 54.42 | 55.74 / 56.02 / 56.02 | 54.37 / 54.52 / 54.52 |
+| Season-to-date z after week 7 | -1.13 | +0.20 | -0.40 | -0.42 | +0.12 | +0.27 |  |
+| Season-to-date z after week 9 | -1.75 | -0.44 | -0.30 | +0.54 | -0.22 | +0.81 |  |
+| Season-to-date z after week 11 | -0.65 | -0.79 | -0.18 | +0.05 | -0.68 | +1.11 |  |
+| Season-to-date z after week 13 | -0.66 | -0.75 | -0.12 | -0.57 | -0.75 | +1.04 |  |
+| Season-to-date z after week 15 | -0.51 | -1.11 | -0.02 | -0.15 | -0.58 | +1.95 |  |
+| Season-to-date z, season end | -0.60 | -1.16 | -0.36 | -0.43 | -0.14 | +1.95 |  |
+| Lowest z from the 6th graded week (week) | -1.75 (9) | -1.16 (18) | -0.51 (17) | -0.57 (13) | -0.75 (13) | +0.27 (7) |  |
+
+- `signal_rookie_share_w6_fixed`: F->G seed 2: fires: 2025 after week 6; guarded v always on +1.1 points (+0.0031% of the error, z +0.72); MAE off / on / guarded 4.4468 / 4.4472 / 4.4470; pick-right all 59.32 / 59.31 / 59.33, close 54.50 / 54.44 / 54.48.
+
+- `signal_rookie_share_w6_fixed`: F->G seed 3: fires: 2025 after week 6; guarded v always on +2.0 points (+0.0057% of the error, z +1.32); MAE off / on / guarded 4.4470 / 4.4471 / 4.4468; pick-right all 59.25 / 59.27 / 59.29, close 54.39 / 54.42 / 54.43.
+
+#### `signal_rookie_share_w6_walk`: A->B seed 1
+
+- fires: 2022 after week 6, 2025 after week 6; guarded v always on +4.2 points (+0.0119% of the error, z +2.01); MAE off / on / guarded 4.4471 / 4.4478 / 4.4472; pick-right all 59.22 / 59.21 / 59.26, close 54.31 / 54.28 / 54.35.
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2021-26 |
+|---|---|---|---|---|---|---|---|
+| Fires after | none | week 6 (12 weeks off) | none | none | week 6 (12 weeks off) | none | 2 of 6 seasons |
+| Rows served by the off arm | 0 | 1034 | 0 | 0 | 995 | 0 | 2029 |
+| Miss size (MAE), always off | 4.7598 | 4.3240 | 4.1160 | 4.3513 | 4.6590 | 4.4823 | 4.4471 |
+| Miss size (MAE), always on | 4.7600 | 4.3247 | 4.1174 | 4.3507 | 4.6616 | 4.4811 | 4.4478 |
+| Miss size (MAE), guarded | 4.7600 | 4.3240 | 4.1174 | 4.3507 | 4.6594 | 4.4811 | 4.4472 |
+| Always on v always off, points (z) | -0.3 (-0.16) | -1.1 (-0.64) | -1.9 (-0.93) | +0.7 (+0.37) | -3.6 (-2.10) | +1.2 (+0.90) | -5.0 (-1.00) |
+| Guarded v always on, points (z) | +0.0 (+0.00) | +1.1 (+0.78) | +0.0 (+0.00) | +0.0 (+0.00) | +3.1 (+2.02) | +0.0 (+0.00) | +4.2 (+2.01) |
+| Guarded v always on, % of the error | +0.000 | +0.018 | +0.000 | +0.000 | +0.047 | +0.000 | +0.0119 |
+| Guarded v always off, points (z) | -0.3 (-0.16) | +0.0 (+0.03) | -1.9 (-0.93) | +0.7 (+0.37) | -0.5 (-0.66) | +1.2 (+0.90) | -0.8 (-0.10) |
+| Pick-right, all pairs % (off / on / guarded) | 59.60 / 59.75 / 59.75 | 58.66 / 58.45 / 58.66 | 55.46 / 55.56 / 55.56 | 58.12 / 58.16 / 58.16 | 60.02 / 59.93 / 60.04 | 64.40 / 64.30 / 64.30 | 59.22 / 59.21 / 59.26 |
+| Pick-right, close pairs % (off / on / guarded) | 55.97 / 56.26 / 56.26 | 54.76 / 54.32 / 54.66 | 52.09 / 52.25 / 52.25 | 53.73 / 53.64 / 53.64 | 54.46 / 54.58 / 54.64 | 55.78 / 55.52 / 55.52 | 54.31 / 54.28 / 54.35 |
+| Season-to-date z after week 7 | +0.42 | +0.12 | -0.06 | +0.11 | -1.16 | +0.43 |  |
+| Season-to-date z after week 9 | +0.30 | -0.79 | -0.66 | +1.43 | -1.67 | +0.96 |  |
+| Season-to-date z after week 11 | -0.17 | -0.52 | -0.88 | +0.84 | -2.19 | +1.21 |  |
+| Season-to-date z after week 13 | -0.17 | -0.43 | -1.13 | +0.16 | -2.46 | +1.22 |  |
+| Season-to-date z after week 15 | +0.18 | -0.56 | -0.99 | +0.52 | -2.11 | +0.90 |  |
+| Season-to-date z, season end | -0.16 | -0.64 | -0.93 | +0.37 | -2.10 | +0.90 |  |
+| Lowest z from the 6th graded week (week) | -0.21 (14) | -0.79 (9) | -1.41 (14) | +0.11 (7) | -2.46 (13) | +0.43 (7) |  |
+
+#### `signal_rookie_share_w6_walk`: F->G seed 1
+
+- fires: 2022 after week 6, 2025 after week 6; guarded v always on +3.0 points (+0.0085% of the error, z +1.38); MAE off / on / guarded 4.4472 / 4.4476 / 4.4472; pick-right all 59.38 / 59.46 / 59.49, close 54.37 / 54.52 / 54.55.
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2021-26 |
+|---|---|---|---|---|---|---|---|
+| Fires after | none | week 6 (12 weeks off) | none | none | week 6 (12 weeks off) | none | 2 of 6 seasons |
+| Rows served by the off arm | 0 | 1034 | 0 | 0 | 995 | 0 | 2029 |
+| Miss size (MAE), always off | 4.7621 | 4.3245 | 4.1142 | 4.3472 | 4.6625 | 4.4823 | 4.4472 |
+| Miss size (MAE), always on | 4.7631 | 4.3263 | 4.1148 | 4.3478 | 4.6627 | 4.4798 | 4.4476 |
+| Miss size (MAE), guarded | 4.7631 | 4.3246 | 4.1148 | 4.3478 | 4.6623 | 4.4798 | 4.4472 |
+| Always on v always off, points (z) | -1.5 (-0.60) | -2.7 (-1.16) | -0.7 (-0.36) | -0.8 (-0.43) | -0.2 (-0.14) | +2.7 (+1.95) | -3.2 (-0.46) |
+| Guarded v always on, points (z) | +0.0 (+0.00) | +2.5 (+1.58) | +0.0 (+0.00) | +0.0 (+0.00) | +0.6 (+0.38) | +0.0 (+0.00) | +3.0 (+1.38) |
+| Guarded v always on, % of the error | +0.000 | +0.039 | +0.000 | +0.000 | +0.009 | +0.000 | +0.0085 |
+| Guarded v always off, points (z) | -1.5 (-0.60) | -0.2 (-0.12) | -0.7 (-0.36) | -0.8 (-0.43) | +0.3 (+0.36) | +2.7 (+1.95) | -0.1 (+0.14) |
+| Pick-right, all pairs % (off / on / guarded) | 60.20 / 60.20 / 60.20 | 58.68 / 58.58 / 58.68 | 55.69 / 55.86 / 55.86 | 58.23 / 58.57 / 58.57 | 59.89 / 59.87 / 59.89 | 64.49 / 64.62 / 64.62 | 59.38 / 59.46 / 59.49 |
+| Pick-right, close pairs % (off / on / guarded) | 56.67 / 56.82 / 56.82 | 54.69 / 54.41 / 54.57 | 51.99 / 52.25 / 52.25 | 53.62 / 54.18 / 54.18 | 54.48 / 54.40 / 54.42 | 55.74 / 56.02 / 56.02 | 54.37 / 54.52 / 54.55 |
+| Season-to-date z after week 7 | -1.13 | +0.20 | -0.40 | -0.42 | +0.12 | +0.27 |  |
+| Season-to-date z after week 9 | -1.75 | -0.44 | -0.30 | +0.54 | -0.22 | +0.81 |  |
+| Season-to-date z after week 11 | -0.65 | -0.79 | -0.18 | +0.05 | -0.68 | +1.11 |  |
+| Season-to-date z after week 13 | -0.66 | -0.75 | -0.12 | -0.57 | -0.75 | +1.04 |  |
+| Season-to-date z after week 15 | -0.51 | -1.11 | -0.02 | -0.15 | -0.58 | +1.95 |  |
+| Season-to-date z, season end | -0.60 | -1.16 | -0.36 | -0.43 | -0.14 | +1.95 |  |
+| Lowest z from the 6th graded week (week) | -1.75 (9) | -1.16 (18) | -0.51 (17) | -0.57 (13) | -0.75 (13) | +0.27 (7) |  |
+
+- `signal_rookie_share_w6_walk`: F->G seed 2: fires: 2022 after week 6, 2025 after week 6; guarded v always on +3.1 points (+0.0088% of the error, z +1.50); MAE off / on / guarded 4.4468 / 4.4472 / 4.4468; pick-right all 59.32 / 59.31 / 59.35, close 54.50 / 54.44 / 54.52.
+
+- `signal_rookie_share_w6_walk`: F->G seed 3: fires: 2022 after week 6, 2025 after week 6; guarded v always on +4.3 points (+0.0122% of the error, z +1.94); MAE off / on / guarded 4.4470 / 4.4471 / 4.4465; pick-right all 59.25 / 59.27 / 59.31, close 54.39 / 54.42 / 54.47.
+
+### 2.9 Registry: every registered variant and its result
+
+`reports/registry/season_guard_20261225.jsonl` (`replay.py registry`). No variant is without a result.
+
+| Variant | Role | Registered (UTC) | Result |
+|---|---|---|---|
+| `monitor_z-2_N6_FG_seed1` | PRIMARY | 2026-12-25T08:22 | no fire on the candidate, no cost; fires: no fire; guarded v always on +0.0 points (+0.0000% of the error, z +0.00); MAE off / on / guarded 4.4472 / 4.4476 / 4.4476; pick-right all 59.38 / 59.46 / 59.46, close 54.37 / 54.52 / 54.52; verdict adopt False path None (sound-path reasons: no rows in the subset it targets) |
+| `monitor_z-2_N6_AB_seed1` | diagnostic | 2026-12-25T08:22 | fires: 2025 after week 10; guarded v always on +1.2 points (+0.0034% of the error, z +0.97); MAE off / on / guarded 4.4471 / 4.4478 / 4.4476; pick-right all 59.22 / 59.21 / 59.20, close 54.31 / 54.28 / 54.27; 2025: fires after week 10, 8 graded weeks left; the season's loss with the split always on is 3.6 points, guarded 2.4, so +1.2 points (34% of it, +0.019% of the error) is avoided; false fires: none |
+| `monitor_z-2_N6_FG_seed2` | diagnostic | 2026-12-25T08:22 | fires: no fire; guarded v always on +0.0 points (+0.0000% of the error, z +0.00); MAE off / on / guarded 4.4468 / 4.4472 / 4.4472; pick-right all 59.32 / 59.31 / 59.31, close 54.50 / 54.44 / 54.44 |
+| `monitor_z-2_N6_FG_seed3` | diagnostic | 2026-12-25T08:22 | fires: no fire; guarded v always on +0.0 points (+0.0000% of the error, z +0.00); MAE off / on / guarded 4.4470 / 4.4471 / 4.4471; pick-right all 59.25 / 59.27 / 59.27, close 54.39 / 54.42 / 54.42 |
+| `monitor_grid_N_Z` | diagnostic | 2026-12-25T08:22 | best cell on net points N 3 Z -2 (+2.4 over four pairs, a grid edge); registered cell N 6 Z -2: A->B 2025 caught after week 10, 0 false of 23, net +1.2; nested walk-forward: A->B seed 1 +1.2 points (z +0.97), 2026 pick N 6 Z -1.5; F->G seed 1 +0.0 points (z +0.00), 2026 pick N 6 Z -2; F->G seed 2 +0.0 points (z +0.00), 2026 pick N 3 Z -2; F->G seed 3 +0.0 points (z +0.00), 2026 pick N 6 Z -1.5 |
+| `monitor_targeted_rows` | diagnostic | 2026-12-25T08:22 | A->B seed 1: fires: 2025 after week 13; guarded v always on +0.3 points (+0.0008% of the error, z +0.26); MAE off / on / guarded 4.4471 / 4.4478 / 4.4477; pick-right all 59.22 / 59.21 / 59.20, close 54.31 / 54.28 / 54.26 // F->G seed 1: fires: no fire; guarded v always on +0.0 points (+0.0000% of the error, z +0.00); MAE off / on / guarded 4.4472 / 4.4476 / 4.4476; pick-right all 59.38 / 59.46 / 59.46, close 54.37 / 54.52 / 54.52 // F->G seed 2: fires: no fire; guarded v always on +0.0 points (+0.0000% of the error, z +0.00); MAE off / on / guarded 4.4468 / 4.4472 / 4.4472; pick-right all 59.32 / 59.31 / 59.31, close 54.50 / 54.44 / 54.44 // F->G seed 3: fires: no fire; guarded v always on +0.0 points (+0.0000% of the error, z +0.00); MAE off / on / guarded 4.4470 / 4.4471 / 4.4471; pick-right all 59.25 / 59.27 / 59.27, close 54.39 / 54.42 / 54.42 |
+| `monitor_null_false_alarm` | diagnostic | 2026-12-25T08:22 | a level change is switched off in 7.5% of seasons at N 6 / Z -2 (one season-end look 2.3%); power when 2025's A->B weekly effect is the truth: fires in 78% of draws, median after week 9 |
+| `monitor_reversible` | diagnostic | 2026-12-25T08:22 | A->B seed 1: fires: 2025 after week 10; guarded v always on +1.2 points (+0.0034% of the error, z +0.97); MAE off / on / guarded 4.4471 / 4.4478 / 4.4476; pick-right all 59.22 / 59.21 / 59.20, close 54.31 / 54.28 / 54.27 // F->G seed 1: fires: no fire; guarded v always on +0.0 points (+0.0000% of the error, z +0.00); MAE off / on / guarded 4.4472 / 4.4476 / 4.4476; pick-right all 59.38 / 59.46 / 59.46, close 54.37 / 54.52 / 54.52 // F->G seed 2: fires: no fire; guarded v always on +0.0 points (+0.0000% of the error, z +0.00); MAE off / on / guarded 4.4468 / 4.4472 / 4.4472; pick-right all 59.32 / 59.31 / 59.31, close 54.50 / 54.44 / 54.44 // F->G seed 3: fires: no fire; guarded v always on +0.0 points (+0.0000% of the error, z +0.00); MAE off / on / guarded 4.4470 / 4.4471 / 4.4471; pick-right all 59.25 / 59.27 / 59.27, close 54.39 / 54.42 / 54.42 |
+| `seed_noise_placebo` | diagnostic | 2026-12-25T08:22 | 1 false fire(s) in 6 seasons; fires: 2024 after week 12; guarded v always on +0.4 points (+0.0012% of the error, z +0.51); MAE off / on / guarded 4.4472 / 4.4468 / 4.4468; pick-right all 59.38 / 59.48 / 59.47, close 54.37 / 54.60 / 54.57; season-to-date z from the 6th graded week ranges -2.38 to +2.67 |
+| `signal_rookie_share_w6_fixed` | diagnostic | 2026-12-25T08:33 | IN-SAMPLE (found on 2025). A->B seed 1: fires: 2025 after week 6; guarded v always on +3.1 points (+0.0086% of the error, z +2.02); MAE off / on / guarded 4.4471 / 4.4478 / 4.4474; pick-right all 59.22 / 59.21 / 59.23, close 54.31 / 54.28 / 54.29 // F->G seed 1: fires: 2025 after week 6; guarded v always on +0.6 points (+0.0016% of the error, z +0.38); MAE off / on / guarded 4.4472 / 4.4476 / 4.4475; pick-right all 59.38 / 59.46 / 59.47, close 54.37 / 54.52 / 54.52 // F->G seed 2: fires: 2025 after week 6; guarded v always on +1.1 points (+0.0031% of the error, z +0.72); MAE off / on / guarded 4.4468 / 4.4472 / 4.4470; pick-right all 59.32 / 59.31 / 59.33, close 54.50 / 54.44 / 54.48 // F->G seed 3: fires: 2025 after week 6; guarded v always on +2.0 points (+0.0057% of the error, z +1.32); MAE off / on / guarded 4.4470 / 4.4471 / 4.4468; pick-right all 59.25 / 59.27 / 59.29, close 54.39 / 54.42 / 54.43 |
+| `signal_rookie_share_w6_walk` | diagnostic | 2026-12-25T08:33 | IN-SAMPLE (found on 2025). A->B seed 1: fires: 2022 after week 6, 2025 after week 6; guarded v always on +4.2 points (+0.0119% of the error, z +2.01); MAE off / on / guarded 4.4471 / 4.4478 / 4.4472; pick-right all 59.22 / 59.21 / 59.26, close 54.31 / 54.28 / 54.35 // F->G seed 1: fires: 2022 after week 6, 2025 after week 6; guarded v always on +3.0 points (+0.0085% of the error, z +1.38); MAE off / on / guarded 4.4472 / 4.4476 / 4.4472; pick-right all 59.38 / 59.46 / 59.49, close 54.37 / 54.52 / 54.55 // F->G seed 2: fires: 2022 after week 6, 2025 after week 6; guarded v always on +3.1 points (+0.0088% of the error, z +1.50); MAE off / on / guarded 4.4468 / 4.4472 / 4.4468; pick-right all 59.32 / 59.31 / 59.35, close 54.50 / 54.44 / 54.52 // F->G seed 3: fires: 2022 after week 6, 2025 after week 6; guarded v always on +4.3 points (+0.0122% of the error, z +1.94); MAE off / on / guarded 4.4470 / 4.4471 / 4.4465; pick-right all 59.25 / 59.27 / 59.31, close 54.39 / 54.42 / 54.47 |
+| `monitor_power_curve` | diagnostic | 2026-12-25T08:38 | A->B seed 1: season SE 0.030% of the error; fires 8% (9) at 0%, 24% (10) at 0.025%, 51% (9) at 0.05%, 79% (8) at 0.075%, 94% (7) at 0.1%, 100% (7) at 0.25%, 100% (7) at 0.5%, 100% (7) at 1%, 100% (7) at 2%, 100% (7) at 3% // F->G seed 1: season SE 0.033% of the error; fires 8% (9) at 0%, 22% (9) at 0.025%, 45% (9) at 0.05%, 71% (9) at 0.075%, 88% (7) at 0.1%, 100% (7) at 0.25%, 100% (7) at 0.5%, 100% (7) at 1%, 100% (7) at 2%, 100% (7) at 3% // F->G seed 2: season SE 0.030% of the error; fires 7% (9) at 0%, 24% (9) at 0.025%, 52% (9) at 0.05%, 80% (8) at 0.075%, 94% (7) at 0.1%, 100% (7) at 0.25%, 100% (7) at 0.5%, 100% (7) at 1%, 100% (7) at 2%, 100% (7) at 3% // F->G seed 3: season SE 0.031% of the error; fires 8% (9) at 0%, 23% (10) at 0.025%, 52% (9) at 0.05%, 78% (8) at 0.075%, 94% (7) at 0.1%, 100% (7) at 0.25%, 100% (7) at 0.5%, 100% (7) at 1%, 100% (7) at 2%, 100% (7) at 3% |
 
 ## 3. The general mechanism
 
