@@ -9,7 +9,7 @@ WR/TE/RB; F the build (WR/TE split + R4, RB's split off); G = F + RB's split; s2
 served number is rebuilt by dev/rainx/rainx.frame. The cache holds the rows every arm grades (the same keys and the
 same actual points in every arm, asserted): season, week, pid, team, game, cluster, y, top (F's top 24 of the week),
 served_<ARM> for the eight arms, the share columns of A, B, F and G (<col>_<ARM> for vol, om_tsh_c, om_csh_c,
-om_xtgt_cq, om_xcar_cq) and the row features of FEATS and PARTS, read from A (the split does not touch them)."""
+om_xtgt_cq, om_xcar_cq; only `vol` reads the split, the own model's om_ columns are the same in every arm) and the row features of FEATS and PARTS, read from A (the split does not touch them)."""
 import os
 import sys
 from pathlib import Path

@@ -5,6 +5,8 @@ wrote; scores nothing new that could adopt (descriptive tables only). Offline, n
     why.py loss      # step 2: where the loss sits, season by season (week band, moved rows, direction, top 24,
                      #         the ten worst team-games, pick-right)
     why.py acts      # step 3: what the split acts on, season by season, and whether 2025 stands apart
+    why.py signal    # step 4: the registered diagnostic signal's weekly values and fire seasons (no score)
+    why.py rows      # step 3b: the readings that lined up with the season result, tested on the rows themselves
 """
 import math
 import sys
@@ -164,7 +166,7 @@ def apart(vals, fmt="{:.3f}"):
     for j in range(len(v)):
         oo = np.delete(v, j)
         zs.append((v[j] - oo.mean()) / oo.std(ddof=1) if oo.std(ddof=1) > 0 else float("nan"))
-    big = S[int(np.nanargmax(np.abs(zs)))]
+    big = S[int(np.nanargmax(np.abs(zs)))] if not np.all(np.isnan(zs)) else S[0]
     return [fmt.format(x) for x in v] + [f"{z:+.1f} SD, rank {rank} of 6" + (" **apart**" if abs(z) > 2 else ""),
                                          f"{big} ({zs[S.index(big)]:+.1f})"]
 
@@ -196,19 +198,23 @@ def acts(C):
     add("share of rows before his 6th game (carries: window alone)", sh("om_g", lambda x: x < 6))
     add("mean games played before the row", lambda m: float(g[m].mean()), "{:.2f}")
     add("games played, moved rows", lambda m: float(g[m & mvAB].mean()), "{:.2f}")
-    # the next game's volume: expected targets and carries against what he got, off v on
-    for col, act, nm in (("om_xtgt_cq", "y_tgt", "targets"), ("om_xcar_cq", "y_car", "carries")):
-        for a, b in (("A", "B"), ("F", "G")):
-            def gain(m, col=col, act=act, a=a, b=b):
-                k = m & ~np.isnan(C[f"{col}_{a}"]) & ~np.isnan(C[f"{col}_{b}"]) & ~np.isnan(C[act])
-                ea, eb = np.abs(C[f"{col}_{a}"][k] - C[act][k]), np.abs(C[f"{col}_{b}"][k] - C[act][k])
+    # the next game's volume. The own model's share columns (om_tsh_c, om_csh_c, om_xtgt_cq, om_xcar_cq) do not read
+    # the split (identical in every arm); the matrix's volume number `vol` does, and it is on the scale of his
+    # carries + targets, so that is the quantity scored: |vol - (carries + targets)|, off v on.
+    opp = C["y_car"] + C["y_tgt"]
+    for a, b in (("A", "B"),):
+        for nm, sub in (("all rows", np.ones(len(opp), bool)), ("rows the split moves", mvAB)):
+            def gain(m, a=a, b=b, sub=sub):
+                k = m & sub & ~np.isnan(opp)
+                ea, eb = np.abs(C["vol_" + a][k] - opp[k]), np.abs(C["vol_" + b][k] - opp[k])
                 return float(100 * (ea.mean() - eb.mean()) / ea.mean())
-            add(f"expected {nm} v actual: error gained by the split, % ({a}->{b})", gain, "{:+.2f}")
+            add(f"volume number v his actual carries + targets: error gained by the split, %, {nm}", gain, "{:+.2f}")
 
-            def gz(m, col=col, act=act, a=a, b=b):
-                k = m & ~np.isnan(C[f"{col}_{a}"]) & ~np.isnan(C[f"{col}_{b}"]) & ~np.isnan(C[act])
-                return zc(np.abs(C[f"{col}_{a}"][k] - C[act][k]) - np.abs(C[f"{col}_{b}"][k] - C[act][k]), C["cluster"][k])[1]
-            add(f"  its z ({a}->{b})", gz, "{:+.1f}")
+            def gz(m, a=a, b=b, sub=sub):
+                k = m & sub & ~np.isnan(opp)
+                return zc(np.abs(C["vol_" + a][k] - opp[k]) - np.abs(C["vol_" + b][k] - opp[k]), C["cluster"][k])[1]
+            add(f"  its z, {nm}", gz, "{:+.1f}")
+    add("volume error without the split (carries + targets a row)", lambda m: float(np.nanmean(np.abs(C["vol_A"] - opp)[m])), "{:.3f}")
     # how much a back's game moved from one game to his next (same player, same season, consecutive rows)
     o = np.lexsort((C["week"], C["pid"], C["season"]))
     same = (C["pid"][o][1:] == C["pid"][o][:-1]) & (C["season"][o][1:] == C["season"][o][:-1])
@@ -224,8 +230,6 @@ def acts(C):
         ss = C["season"][o][1:]
         add(f"week-to-week change in his {nm}", lambda m, ch=ch, ss=ss:
             float(np.nanmean(ch[same & (ss == C["season"][m][0])])), "{:.4f}")
-    add("mean |season-blend share - window share|, targets", lambda m: float(np.nanmean(np.abs(C["om_tsh_c_B"] - C["om_tsh_c_A"])[m])), "{:.4f}")
-    add("mean |season-blend share - window share|, carries", lambda m: float(np.nanmean(np.abs(C["om_csh_c_B"] - C["om_csh_c_A"])[m])), "{:.4f}")
     add("targets as a share of a back's touches + targets", lambda m: float(np.nansum(C["y_tgt"][m]) / (np.nansum(C["y_tgt"][m]) + np.nansum(C["y_car"][m]))))
     add("targets a row", lambda m: float(np.nanmean(C["y_tgt"][m])), "{:.2f}")
     add("carries a row", lambda m: float(np.nanmean(C["y_car"][m])), "{:.2f}")
@@ -265,6 +269,75 @@ def acts(C):
           f"{len(table)} readings are tried, so two or three will pass by chance.)")
 
 
+def rows(C):
+    """Step 3b: the season readings that lined up with the split's season result, tested where a real cause would
+    have to show: on the rows themselves (does the split lose on rookies' rows, and win on the others?)."""
+    print("## Step 3b: the readings that lined up, tested on rows (season total of the miss change in points, z, rows)")
+    g = np.nan_to_num(C["om_g"], nan=0.0)
+    on = g >= 4                                   # the split is only on from his 4th game
+    nz = lambda c: np.nan_to_num(C[c], nan=0.0) > 0  # noqa: E731
+    cuts = (("rookie, split on (4+ games)", nz("om_rookie") & on), ("not a rookie, split on", ~nz("om_rookie") & on),
+            ("rookie, any game", nz("om_rookie")), ("not a rookie, any game", ~nz("om_rookie")),
+            ("teammate out (vacated role), split on", nz("vacated") & on), ("nobody out, split on", ~nz("vacated") & on),
+            ("depth-chart starter, split on", nz("depth1") & on), ("not the starter, split on", ~nz("depth1") & on),
+            ("back from injury, split on", nz("a_ret_on") & on), ("not a returner, split on", ~nz("a_ret_on") & on),
+            ("committee team, split on", nz("committee") & on), ("no committee, split on", ~nz("committee") & on))
+    for a, b in FR.PAIRS:
+        d = dd(C, a, b)
+        print(f"\n### {a} -> {b}")
+        print("| Rows | Pooled 2021-26 | " + " | ".join(str(s) for s in S) + " |")
+        print("|---|---|" + "---|" * len(S))
+        for nm, m in cuts:
+            mu, z, n = zc(d[m], C["cluster"][m])
+            row(nm, [f"{d[m].sum():+.1f} (z {z:+.2f}, {n})"] + cut(C, d, m))
+    opp = C["y_car"] + C["y_tgt"]
+    dv = np.abs(C["vol_A"] - opp) - np.abs(C["vol_B"] - opp)
+    print("\n### The volume number itself (his carries + targets), error gained by the split: mean a row (z, rows)")
+    print("| Rows | Pooled 2021-26 | " + " | ".join(str(s) for s in S) + " |")
+    print("|---|---|" + "---|" * len(S))
+    for nm, m in cuts[:2]:
+        cells = []
+        for k in [m] + [m & (C["season"] == s) for s in S]:
+            mu, z, n = zc(dv[k], C["cluster"][k])
+            cells.append(f"{mu:+.4f} (z {z:+.2f}, {n})")
+        row(nm, cells)
+    print("\n### Rookie rows a season, as a live build would see them: share of graded RB rows through week w")
+    head("Through week")
+    for w in (4, 6, 8, 10, 12, 15, 18):
+        row(str(w), [f"{np.nan_to_num(C['om_rookie'])[(C['season'] == s) & (C['week'] <= w)].mean():.3f}" for s in S])
+
+
+SIGNAL_JSON = FR.CACHE.parent / "signal_rookie_share.json"
+SIGNAL_WEEK = 6
+
+
+def signal(C):
+    """The registered diagnostic signal's values (reports/registry/season_guard_20261225.jsonl,
+    signal_rookie_share_w6_fixed / _walk): R(s, w), the bars and the fire seasons. No guarded score here (worker 2)."""
+    import json
+    rk = np.nan_to_num(C["om_rookie"], nan=0.0) > 0
+    R = {s: {int(w): float(rk[(C["season"] == s) & (C["week"] <= w)].mean())
+             for w in sorted(set(C["week"][C["season"] == s].tolist()))} for s in S}
+    at = {s: R[s][SIGNAL_WEEK] for s in S}
+    fixed_bar = max(at[s] for s in (2021, 2022, 2023, 2024))
+    walk_bar = {s: (max(at[t] for t in S if t < s) if s > S[0] else None) for s in S}
+    out = {"reading": "share of the season's graded RB rows with week <= w whose back is a rookie (om_rookie > 0)",
+           "week": SIGNAL_WEEK, "R": {str(s): {str(w): v for w, v in R[s].items()} for s in S},
+           "signal_rookie_share_w6_fixed": {"bar": fixed_bar, "fires": [s for s in (2025, 2026) if at[s] > fixed_bar]},
+           "signal_rookie_share_w6_walk": {"bar": {str(s): walk_bar[s] for s in S},
+                                           "fires": [s for s in S if walk_bar[s] is not None and at[s] > walk_bar[s]]},
+           "off_after_week": SIGNAL_WEEK}
+    SIGNAL_JSON.write_text(json.dumps(out, indent=1))
+    head("Rookie share of RB rows through week")
+    for w in (3, 4, 5, 6, 8, 10, 12, 15):
+        row(str(w), [f"{R[s][w]:.3f}" for s in S])
+    row("bar, fixed from 2021-24", [f"{fixed_bar:.3f}"] * len(S))
+    row("fires (fixed bar; 2021-24 cannot)", ["-" if s < 2025 else ("FIRES" if at[s] > fixed_bar else "no") for s in S])
+    row("bar, walk-forward (largest earlier season)", ["-" if walk_bar[s] is None else f"{walk_bar[s]:.3f}" for s in S])
+    row("fires (walk-forward)", ["-" if walk_bar[s] is None else ("FIRES" if at[s] > walk_bar[s] else "no") for s in S])
+    print("\nwrote", SIGNAL_JSON)
+
+
 if __name__ == "__main__":
     C = FR.load()
-    {"loss": loss, "acts": acts}[sys.argv[1]](C)
+    {"loss": loss, "acts": acts, "rows": rows, "signal": signal}[sys.argv[1]](C)
