@@ -1,10 +1,10 @@
 # RB first game: a shift for the promoted back's first game without a key back
 
-Research only: nothing live changed, no switch touched, nothing wired. Pre-registration: `reports/registry/rb_first_game.jsonl` (commit b6afa594; definitions in `scripts/dev/rbfirst/reg.py`). Code: `scripts/dev/rbfirst/measure.py`, `shift.py`, `score.py`, `split.py`, `report.py`; tests `tests/test_rbfirst.py`. Every number: `reports/research_rb_first_game.json`.
+Research only: nothing live changed and no switch turned on. After the scoring below, the shift was wired behind a switch that is OFF (section 'Wired, switch OFF'). Pre-registration: `reports/registry/rb_first_game.jsonl` (commit b6afa594; definitions in `scripts/dev/rbfirst/reg.py`). Code: `scripts/dev/rbfirst/measure.py`, `shift.py`, `score.py`, `split.py`, `report.py`; tests `tests/test_rbfirst.py`. Every number: `reports/research_rb_first_game.json`.
 
 ## Bottom line
 
-**Primary `rb_first_game_shift / net_median_k20`: PASS on the sound path only.** The shift lowers the miss a little on the rows it moves and orders a few more close pairs right, but neither is clear of noise. It may be wired behind a switch that stays OFF; that wiring is the next task's job.
+**Primary `rb_first_game_shift / net_median_k20`: PASS on the sound path only.** The shift lowers the miss a little on the rows it moves and orders a few more close pairs right, but neither is clear of noise. It is wired behind a switch that stays OFF (section 'Wired, switch OFF').
 
 - **Miss size, all RB rows (n 7967):** MAE 4.4456 before, 4.4443 after: gain +0.00133 a row (SE 0.00129, z +1.03, +0.030% of the error).
 - **Miss size, the targeted rows (n 97; 72 moved, 2021's 25 are unchanged):** MAE 6.453 before, 6.342 after: gain +0.111 a row (SE 0.104, z +1.07). Mean miss (actual less ours) +3.67 before, +2.77 after; median +1.72 before, +0.93 after.
@@ -184,3 +184,51 @@ Written by hand after `report.py`'s output (task rbfirst-2-wire-off); a re-run o
 - **Mutations (each made, the suite run, restored; all 17 caught):** switch on in the committed file; ignore the switch; any position; stand-in moves (top-1 not required); bar 0.39; `>` for `>=`; no floor at 0; wrong SHIFT (1.52); any out back (not new); in doubt counts as out; hurt-pending counts as out; top-1 over all backs (the out back included); unserved rows move; `value` not rescaled; model.py unhooked; no try/except; OFF returns copies, not the same objects.
 - **Gate:** `python3 scripts/dev/gate.py --no-numpy --extra tests.test_derived_rbfirst tests.test_rbfirst`: 160 modules, network blocked, numpy hidden, 3,963 tests OK (89 skipped). `tests.test_derived_rbfirst tests.test_rbfirst` numpy-free: 27 tests OK.
 - **To add to OFFLINE_TESTS by the chief of staff:** `tests.test_derived_rbfirst`, `tests.test_rbfirst` (`.github/` untouched here).
+
+## Independent review
+
+Task rbfirst-3-review, 25 Dec 2026. The reviewer changed no code. Two sentences at the top of this report were corrected: they still said "nothing wired" after the wiring section was added. Own script: `/tmp/claude-0/s/411218860976/scratchpad/rbfirst_review/repro.py` (reads `join.json.gz` and `cuts_RB.npz` only; imports nothing from `scripts/dev/rbfirst` or `mategap`).
+
+**Blocking findings: none.**
+
+**Verdict the reviewer signs:** the primary passes on the sound path only, as reported. The gain is positive and inside noise (pooled z 1.03, targeted z 1.07). Wiring behind a switch that is OFF is what the registration allows. The switch should not go on until the recipe is re-scored on the live definition (first non-blocking finding).
+
+### Reproduced (own script against the json)
+
+| Quantity | Reviewer | Report |
+|---|---|---|
+| T rows; by season 2021-26 | 97; 25, 14, 18, 20, 11, 9 | same |
+| B rows | 2,050 | 2,050 |
+| d 2022, 2023, 2024, 2025, 2026 (2021 = 0) | 0.9840, 1.2400, 1.0868, 1.4805, 1.5200 | same |
+| d for 2027 | 1.5888 | 1.5888 |
+| Rows moved | 72 | 72 |
+| MAE, all 7,967 RB rows, seasons at equal weight | 4.4456 to 4.4443 | same |
+| Gain, all rows (SE, z, share of the error) | +0.00133 (0.00129, +1.035, 0.030%) | +0.00133 (0.00129, +1.03, 0.030%) |
+| Season gains 2022-26, all rows (z) | +0.00174 (+0.73), -0.00104 (-0.28), +0.00559 (+1.59), +0.00107 (+0.30), +0.00063 (+0.16) | same to rounding (2024: +0.00558) |
+| MAE, T rows | 6.453 to 6.342 | same |
+| Gain, T rows (SE, z) | +0.1107 (0.1036, +1.068) | +0.1107 (0.1036, +1.07) |
+| T mean miss; median miss | +3.67 to +2.77; +1.72 to +0.93 | same |
+| Pick-right, close pairs, all RB (tied scores left out) | 33,738 pairs, 54.68% to 54.76%, +0.077 points, z +1.17 | 36,204 pairs (ties count half), 54.36% to 54.43%, +0.072, z +1.20 |
+| Pick-right, pairs holding a T row | 678 pairs, 51.33% to 55.16%, +3.84, z +1.16 | 680 pairs, 51.32% to 55.15%, +3.82, z +1.21 |
+
+The pair counts differ only by how a tied score is counted (the report's `pairwise.hit` gives a tie half a hit; the reviewer drops it). Reading close as under 1.0 or at most 1.0 gives the same pairs.
+
+### Checks
+
+1. **Registry order: pass.** The primary's register line (00:54:15 UTC, line 1) precedes every result line (first 00:56:59) and the commits of `measure.py` (ebe0a869) and `score.py` (163728e2). Exactly one primary. All 14 registered variants have a result; none reported is unregistered. `git diff b6afa594 -- scripts/dev/rbfirst/reg.py` is empty; the registry file has 15 appended lines and no edited one. `split_matrix_flag` was registered after the primary was scored, as a diagnostic, before its own result; the report says so.
+2. **Reproduction: pass.** Table above; n, every d and every gain match the json to rounding.
+3. **Point in time: pass.** Adding 50 points to every actual of seasons Y and later leaves d_Y exactly unchanged, for each Y. T's membership reads before-kickoff classes, prior share and the team's earlier weeks only (`lib.since_table` walks back from the week). One conditioning: a T row exists only when the top-1 back played, and the baseline and the whole frame are conditioned the same way, so the comparison is like for like. The live rule shifts a back expected to play; if he is then inactive the shift is on a row that scores nothing. The research is silent on those rows.
+4. **Scoring: pass.** Clusters are (season, week, team). The control is exactly 0 (asserted in `score.py`, and 0 in the json). The verdict came from `protocol.verdict` with subset = T pooled (n 97) and the primary's registry entry. The season rule is read correctly: no season below z -2 (worst 2023, z -0.28). Pair counts are stated and the report calls the 680 T pairs "few".
+5. **Report: pass, with the two notes below.** It leads with miss size and pick-right on all RB rows and on T, then every season with 2026 as one of six. Every variant is listed with its number; `fixed_grid` is called in sample and chooses nothing. Ten numbers spot-checked against the json, all match.
+6. **Wiring: pass.** `derived_rbfirst.ON` is empty; with it empty the hook returns the same objects. `tests.test_derived_rbfirst` and `tests.test_rbfirst`: 27 tests OK, and OK with numpy hidden. SHIFT 1.5888 equals the json's 2027 value; the bar is pinned to `spikes.KEY_SHARE["RB"]` (0.40). Three mutations by the reviewer each failed a test and were restored (`git diff` empty): bar 0.30 (2 failures), top-1 condition dropped (2), the "played the previous game" condition dropped (1). Gate `--no-numpy` with both suites added: 160 modules, 3,963 tests OK, 89 skipped (log `/tmp/claude-0/s/411218860976/scratchpad/rbfirst_review/gate.log`). No change since b6afa594 to `data/`, `scripts/blend_model.py`, `scripts/blend_live.py`, `scripts/spikes.py`, `index.html`, `BACKLOG.md`, `CLAUDE.md` or `.github/`. The hook moves this week's RB number and its pre-kickoff copy only; a Questionable or hurt-pending teammate is not counted as out (Doubtful is, by the one status rule).
+
+### Non-blocking findings
+
+- **The live rule has not been scored.** The wired rule is a third definition of the event (the pack's and the matrix's agree on 58 of 97 rows, and the gain sits mostly on those 58: +0.165 against +0.030 a row). Everything above measures the pack's definition. Re-score the registered recipe on the live rule's rows before any switch-on; the report already says this.
+- **Multiple looks, not said in the body above.** The lead (net +2.52, z 2.98) was one of six RB seat-by-game cells of a diagnostic in `research_mate_gap.md`, picked after the fact. This test is the honest follow-up and it lands at z about 1, so the z 2.98 should not be quoted as the evidence for the shift.
+- **"6 of 6 seasons won or tied" reads stronger than it is.** Four seasons are positive, 2021 is unchanged by construction (d 0, a tie) and 2023 is negative within one SE (a tie by the rule). The sound path does not read the count.
+- **Size.** About 14 rows a season move, 0.03% of the RB miss, expected realised 0.005%. On the 72 moved rows the gain is about +0.15 a row. The mean miss on T is still +2.77 after the shift; the mean on the card is untouched.
+- **The baseline number.** The served frame is walk-forward, but at today's constants (`cuts.served`); the same number is on both sides of every comparison.
+- **Hand-written sections.** "Wired, switch OFF" and this review are not produced by `report.py`; a re-run would drop both.
+- **`OFFLINE_TESTS`.** `tests.test_derived_rbfirst` and `tests.test_rbfirst` are not yet in `board.yml` (left to the chief of staff).
+
