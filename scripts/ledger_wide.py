@@ -290,15 +290,16 @@ def league_adds(transactions, since_leg: int) -> list[list]:
 
 
 def final_points(matchups, games: dict, team_of, now: datetime) -> dict[str, float]:
-    """{player id: Sleeper's points} for rostered players whose game is final (kickoff + gameclock.GAME_LENGTH):
-    the realised side of a reshape, a cover or a drop. team_of(pid) -> his nflverse team."""
+    """{player id: Sleeper's points} for rostered players whose game is final (gameclock: kickoff + GAME_LENGTH,
+    confirmed by the game's `confirmed`): the realised side of a reshape, a cover or a drop. team_of(pid) -> his
+    nflverse team."""
     from gameclock import game_over
     out = {}
     for m in matchups or []:
         for pid, pts in (m.get("players_points") or {}).items():
             g = games.get(team_of(str(pid)))
             ko = _ts((g or {}).get("kickoff"))
-            if pts is not None and ko and game_over(ko, now):
+            if pts is not None and ko and game_over(ko, now, (g or {}).get("confirmed")):
                 out[str(pid)] = round(float(pts), 2)
     return dict(sorted(out.items()))
 

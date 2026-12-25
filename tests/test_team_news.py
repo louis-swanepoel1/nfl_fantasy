@@ -181,10 +181,12 @@ class FinalWhistle(unittest.TestCase):
         # each), the rest stop in the gate (~1): under ~55 minutes a week, ~240 a month with the old ~65.
         dec = _final_times(datetime(2026, 12, 14, tzinfo=UTC), datetime(2026, 12, 21, tzinfo=UTC))
         sep = _final_times(datetime(2026, 9, 14, tzinfo=UTC), datetime(2026, 9, 21, tzinfo=UTC))
-        self.assertLessEqual(len(dec), 15)
-        self.assertLessEqual(len(sep), 14)
+        # Confirmed final (25 Dec 2026) adds a long-game cron per slot: 19 in Dec-Jan, 16 in Sep-Oct; the builds
+        # stay ~5 (the gate waits while a game isn't complete, so a long game's build moves later, not twice).
+        self.assertLessEqual(len(dec), 19)
+        self.assertLessEqual(len(sep), 16)
         for week in (dec, sep):
-            self.assertLessEqual(5 * 8.5 + (len(week) - 5) * 1, 55, week)
+            self.assertLessEqual(5 * 8.5 + (len(week) - 5) * 1, 57, week)
         self.assertEqual(_final_times(datetime(2026, 6, 1, tzinfo=UTC), datetime(2026, 6, 8, tzinfo=UTC)), [], "off-season")
 
 
@@ -270,6 +272,14 @@ class AnyGameFinal(unittest.TestCase):
         self.assertNotIn(datetime(2026, 12, 18, 1, 15, tzinfo=UTC), kos)
         self.assertEqual(lasts, [self.LAST])
         self.assertTrue(ci_gate.decide_any(kos, lasts, now, [])[0])
+
+    def test_every_usual_slot_has_a_gated_cron_for_a_long_game(self):
+        # Confirmed final: a game that ends near kickoff + 4 h 30-5 h is caught by a gated cron from kickoff + 5 h 05
+        # to the window's end (kickoff + 7 h); the gate waits for it while the feed says it isn't complete.
+        for name, kos in SLOTS:
+            for k in kos:
+                ts = _gated_times(k + timedelta(hours=5, minutes=5), k + ci_gate.GAME_LENGTH + ci_gate.FINAL_WINDOW)
+                self.assertTrue(ts, f"{name} {k}: no gated cron after kickoff + 5 h 05")
 
     def test_every_usual_slot_has_two_gated_crons_after_its_final(self):
         for name, kos in SLOTS:

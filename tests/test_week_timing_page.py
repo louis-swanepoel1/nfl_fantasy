@@ -69,6 +69,15 @@ class WeekTiming(unittest.TestCase):
         build saw final read "Final"; Wrap's "so far" counts only those as done."""
         self.ok(TF.board("midgame"), TF.MIDGAME_MOMENTS)
 
+    def test_an_unconfirmed_long_game_never_reads_final(self):
+        """Confirmed final (owner, 25 Dec 2026): built at kickoff + 4 h 08 while Sleeper's feed still calls BBB's game
+        not complete, its rows stay "live"; read past the page's 4 h clock they say "As of <build time>", never
+        "Final", on This week, Start/Sit and the Wrap's "so far"."""
+        b = TF.board("unconfirmed")
+        self.assertEqual(b["clock"]["unconfirmed"], ["BBB"])
+        self.assertTrue(all(p.get("game_state") == "live" for p in b["players"] if p.get("team") == "BBB"))
+        self.ok(b, TF.UNCONFIRMED_MOMENTS)
+
     # Each rule broken on purpose fails the timing flow. (page, board, the moments it shows in, a word of the failure.)
     BREAKS = {
         "live chip by the build's word only": ("pre", "stale",

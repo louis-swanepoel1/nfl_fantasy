@@ -59,6 +59,10 @@ on:
     #   Mon night 01:15 Tue          final 05:15             crons 05:23 ... 06:38 Tue
     #   EDT Mon night 00:15 Tue      final 04:15             crons 04:23, 04:38, 04:53 (Sep-Nov)
     #   Late-season Sat night ~01:00 Sun  final ~05:00       crons 05:23, 06:08 Sun (Dec-Jan)
+    # Long games (confirmed final): the gate waits while Sleeper's schedule feed says a game isn't complete and
+    # a build that saw it unconfirmed doesn't close its window (to kickoff + 7 h); each slot also has a cron at
+    # kickoff + 5 h 05 or later (Thu 06:38, Sun late 02:53, Sun night 06:38, Sat night 06:38, EDT Sun late 01:38),
+    # ~4 more crons a week, ~1 minute each when they stop in the gate: ~+17 a month.
     # Left to the regular builds: Saturday afternoons (final ~01:30-02:00 Sun, the 04:10 build) and
     # holiday or odd games (Wednesday openers, Thanksgiving, Black Friday, Christmas).
     # Minutes if every cron ran (simulated on the 2026 schedule, ~1 per gate stop, ~8.5 per fast build):
@@ -126,6 +130,17 @@ on:
     - cron: "8 6 26 12 *"               # final whistle (Christmas night game)
     - cron: "38 1 27 12 *"              # final whistle (Sat 26 Dec late game)
     - cron: "38 1 3 1 *"                # final whistle (Sat 2 Jan late game)
+    # Long games (confirmed final, 25 Dec 2026): a gated cron at kickoff + 5 h 05 or later in every slot, for a game
+    # that ends near kickoff + 4 h 30-5 h (the gate waits while Sleeper's feed says it isn't complete).
+    - cron: "38 6 * 11,12,1 5"          # final whistle (Thu night, long game)
+    - cron: "53 2 * 11,12,1 1"          # final whistle (Sun late, long game)
+    - cron: "38 6 * 9-12,1 1"           # final whistle (Sun night, long game)
+    - cron: "38 6 * 12,1 0"             # final whistle (late-season Sat night, long game)
+    - cron: "38 1 * 9-11 1"             # final whistle (EDT Sun late, long game)
+    - cron: "38 2 26 12 *"              # final whistle (Christmas late game, long)
+    - cron: "38 6 26 12 *"              # final whistle (Christmas night game, long)
+    - cron: "38 2 27 12 *"              # final whistle (Sat 26 Dec late game, long)
+    - cron: "38 2 3 1 *"                # final whistle (Sat 2 Jan late game, long)
     # New-ranks crons (see above; scripts/ci_gate.py RANKS_CRONS, written exactly the same).
     - cron: "20,50 9-15 * 9-12,1 5"     # new ranks
     - cron: "20,50 5-8 * 9-12,1 6"      # new ranks
@@ -171,7 +186,7 @@ env:
     tests.test_team_news tests.test_future tests.test_def_rates tests.test_blitz tests.test_news tests.test_league_boards tests.test_team_usage
     tests.test_news_text tests.test_league_points tests.test_later_weeks tests.test_waiver_streams tests.test_lineup
     tests.test_status tests.test_switch_board tests.test_switch_inputs tests.test_switch_views
-    tests.test_cards_absence tests.test_auto_sub tests.test_words tests.test_hurt_last_game tests.test_ci_gate
+    tests.test_cards_absence tests.test_auto_sub tests.test_words tests.test_hurt_last_game tests.test_ci_gate tests.test_final_confirmed
     tests.test_fa_check tests.test_healthy_share tests.test_share_part tests.test_ret_note tests.test_qb_changes tests.test_caller_changes tests.test_sub_slot_value tests.test_hurt_this_week tests.test_ruled_long_term tests.test_with_without tests.test_dev_tools tests.test_sched_view
     tests.test_season_guard tests.test_season_guard_tell tests.test_guard_arm
     tests.test_delivery tests.test_drop_rank tests.test_playoff_week_first tests.test_waivers_qb tests.test_waivers_plays tests.test_stash_next tests.test_keeper_stash tests.test_gameclock tests.test_week_timing_j467 tests.test_timing_model tests.test_draft_board tests.test_bracket

@@ -95,12 +95,12 @@ def _ko(v) -> datetime | None:
 def clock(c: dict, now: datetime | None) -> dict:
     """What the clock says about this week's game for one candidate (week timing audit D7):
       played   his game has kicked off (live or final); None when `now` isn't known; False on a bye
-      over     his game is final (gameclock.game_over); False when unknown
+      over     his game is final (gameclock.game_over, confirmed by c["game_confirmed"]); False when unknown
     now is passed in, never read from the wall clock."""
     ko = _ko(c.get("kickoff_utc"))
     if now is None:
         return {"played": None, "over": False}
-    return {"played": GC.kicked_off(ko, now), "over": GC.game_over(ko, now)}
+    return {"played": GC.kicked_off(ko, now), "over": GC.game_over(ko, now, c.get("game_confirmed"))}
 
 
 def _from_week(c: dict, played: bool | None) -> tuple[int | None, float | None]:
@@ -529,13 +529,14 @@ def _doubt_words(st) -> str:
 
 def candidate(pid: str, name: str, prof: dict, ros: dict, this: dict | None, trending, mates: list[dict],
               new_qb: str | None, is_target: bool, availability: dict | None,
-              week: int | None = None, kickoff=None) -> dict:
+              week: int | None = None, kickoff=None, confirmed: bool | None = None) -> dict:
     """One candidate from waivers.build's free-agent pool (prof = Ctx.profile).
     week, kickoff: the board week and his game's kickoff that week (UTC datetime or ISO string; None on
     a bye). Without kickoff the claim week's kickoff in `availability` stands in (it is this week's
     game until this week's games are all under way)."""
     ko = kickoff if kickoff is not None else (availability or {}).get("kickoff_utc")
     return {"week": week, "kickoff_utc": ko if isinstance(ko, str) or ko is None else ko.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "game_confirmed": confirmed,      # gameclock confirmed final (a feed says his game is over)
             "weekly": {w: round(v, 2) for w, v in wk_items((ros or {}).get("weekly") or {}) if v is not None},
             "id": pid, "name": name, "pos": prof["pos"], "team": prof["team"],
             "games": [{k: g.get(k) for k in ("played", "healthy", "snap", "share", "carry_share")}
