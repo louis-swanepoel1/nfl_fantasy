@@ -193,6 +193,7 @@ Built offline with `scripts/dev/boards.py build --teams all` from the same snaps
 ## Tests and gate
 
 - `scripts/dev/gate.py --no-numpy` (164 modules, network blocked, numpy hidden): Ran 4047 tests, OK (skipped=89), before the T3 fix. After the fix: `tests.test_mate_out_list`, `tests.test_mate_out_rates` and `tests.test_public_board` together ran 48 tests, OK.
+- Browser suites as `board.yml` runs them (`tests.test_page tests.test_week_timing_page`, numpy hidden): Ran 119 tests, OK (skipped=2), started before the T3 fix (Python-only; no page code changed after).
 - `docs_check.py`: 0 missing lines and tokens.
 - Registry: 8 variants registered (one primary), and all 8 have results (`reports/registry/mate_out_list.jsonl`).
 
