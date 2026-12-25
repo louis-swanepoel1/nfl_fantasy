@@ -345,3 +345,32 @@ CLAUDE.md (Model › Hurt in the game just played, two bullets) and rules_detail
 - **An owner override with a guard:** the QB own model ("Everything should use our own model. Always."): 2023 z −2.04 remembered, entry `qb_own_model`. Its off number still needs the one-line `matrix.live` change (section 2.6).
 - **Switched on here:** only the QB hurt chance (this week and, for concussions, later weeks). `own_switch.json`, `blend_switch.json`, blend files, `later_weeks.py`, `index.html`, `BACKLOG.md`, `protocol.py` and `season_guard.py` are untouched.
 - **Commit trailer:** this session's attribution reminder names Opus 5.5 and the computed brief named Fable 5.2. Task 3's commits use the Opus 5.5 trailer, because the session reminder outranks script-computed text.
+
+## 4. Project review (25 Dec 2026)
+
+Checked against the files, not the workers' summaries.
+
+| Claim | Check | Result |
+|---|---|---|
+| The rule flips exactly four | `reports/season_rule_rescore.json` `changed_vs_r2`: 141 registry verdicts, 19 switch tables, 25 hurt-family rows | 4 to adopt-with-guard, 0 the other way, 0 newly blocked; found = registered. Pre-registered primary `rule_as_written_flips_four`: PASS |
+| The rule as written | `protocol.season_guard` called directly | one season below -2: guard; two: blocked; latest complete season with cause (-2.3, then -1.4 in 2026): blocked; same with a weak cause (-0.4) or an older season: guard |
+| Only QB week is switched on | `data/returns_params.json` against the branch base, key by key | verdicts changed: `week.pos.QB.served` false to true, with `guard {2025, -2.57}`; two rule texts. No other flag moved |
+| Later-weeks numbers | same diff | 86 numbers moved (the points records were rebuilt from today's data; e.g. ankle `z_now` -2.05 to -2.35). No pass or served flag changed |
+| Guard entries | `data/season_guard.json` loaded, `season_guard.applied` per entry | four entries (RB split, QB hurt 2025 -2.57 cases 6+, QB own model 2023 -2.04, mate mix 2022 -1.97); every `applied` False, so nothing is switched off |
+| Case minimum N | registry result `nested_min_cases` | bar passes: 1 held-out false fire (allowed 1); live N = 6 |
+| Don't-touch files | `git diff` from the branch base | `index.html`, `data/blend_switch.json`, blend files, `scripts/later_weeks.py`, `BACKLOG.md`, `data/own_switch.json`, `scripts/matrix.py`: unchanged |
+| Tests, numpy hidden | the 11 touched suites | 549 tests pass (12 skipped) |
+| Full offline gate | `scripts/dev/gate.py --no-numpy`, re-run on the final tree | 4,234 tests pass (89 skipped) |
+| Docs | `scripts/dev/docs_check.py` | 0 missing, exit 0 |
+
+Miss size and pick-right, as recorded: the QB hurt chance has no points rows, so its result is calibration only (Brier 0.2667 to 0.2158, z +1.37, 90 cases; seasons +0.82 / +0.50 / +1.26 / +1.88 / -2.57 / -0.24). The three guards' 2026 ledger replay has points for the mate mix only: miss 5.2727 to 5.2618, pick-right on close pairs 56.76% to 56.61% (2,013 pairs).
+
+**Open after review**
+
+1. **CLAUDE.md "How a change is adopted" still carries the 24 Dec season line.** The new line is staged in `reports/rules_detail.md` (Adoption, "As it would read in CLAUDE.md"). The reviewer did not edit CLAUDE.md either: it changes on the owner's word. The branch's one CLAUDE.md edit (the two "Hurt in the game just played" bullets, commit c63bb7d7) is likewise confirmed only by the merge.
+2. **The QB own-model guard cannot score yet, and the fix is not one line.** `matrix.live` does not compute the matrix design's number for a position our own model serves. `Models.predict` fits a design the first time it is asked, so adding the call fits one more model per switched position on every build. That needs a timed build and a review, so it was left out here. Until then the entry reads "watching" with every QB week counted as missing.
+3. **N = 6 fires early when the first cases all go one way** (z -185 for QB 2025 after 6 cases; false fires QB 2026 Week 9 and RB 2021 Week 5 on the fixed grid). From N = 8 the grid has none. The registered primary passed, so 6 stands; a different N is a new registered idea. A false fire only tells; nothing switches off.
+4. **No workflow runs `grade_ledger.py`,** so the three ledger guards update only when the scorecard is graded.
+5. **The challengers loop passes `guard` through but writes no `data/season_guard.json` entry;** a challenger adopted with a guard is not complete until one is added by hand.
+6. **Commit trailers differ** (Fable 5.2 on tasks 1 and 2, Opus 5.5 on task 3). History was not rewritten.
+7. "Future weeks should use the same model that is used for this week" is not in this build.
