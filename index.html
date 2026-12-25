@@ -1057,9 +1057,8 @@ const kickedOff = x => { const s = gameState(x); return s === "live" || s === "f
 // A player whose game has kicked off (live or final) gets no advice: no injury chip, close call, start/sit,
 // late swap or "check news". The build marks him `locked`; a game that kicked off after the build counts too.
 const playedP = p => !!p && (!!p.locked || p.game_state === "live" || p.game_state === "final" || kickedOff(p));
-// His game is over by the clock: the build said so, or the page's clock does (a game that ended after the build).
-// Navigation only (what to show, which week's game a row is about); never the label on his score: scoreState.
-const overP = p => !!p && (p.game_state === "final" || gameState(p) === "final");
+// "Is his game over" for navigation (which week's game a row is about, hiding advice) reads the clock: gameState,
+// playedP, ssState. The label on his score never does: scoreState.
 // The label on a played score, one rule for every view (stale final, owner 25 Dec 2026: a board built mid-game
 // showed Smith's 1.9 as "Final" hours later, real 7.4). "final" only when the build itself saw the game final
 // (game_state "final"); "asof" when the page's clock says it is over but the build saw it live, locked or to come:
