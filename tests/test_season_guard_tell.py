@@ -208,8 +208,7 @@ class WrapNotes(Files):
         (n,) = self.notes("fire")
         self.assertEqual(n["message"],
                          "RB share rule: season so far z -2.3 after Week 8, worse than without it. Switch it off?")
-        self.assertEqual(n["revisit"], "On an older build, 2025 was clearly worse the same way (z -2.1). "
-                                       "Your word switches it off at the next weekly fit.")
+        self.assertEqual(n["revisit"], "Your word switches it off at the next weekly fit.")
 
     def test_the_wraps_week_bounds_what_it_shows(self):
         (n,) = self.notes("fire", week=7)
