@@ -188,6 +188,7 @@ env:
     tests.test_status tests.test_switch_board tests.test_switch_inputs tests.test_switch_views
     tests.test_cards_absence tests.test_auto_sub tests.test_words tests.test_hurt_last_game tests.test_ci_gate tests.test_final_confirmed
     tests.test_fa_check tests.test_healthy_share tests.test_share_part tests.test_ret_note tests.test_qb_changes tests.test_caller_changes tests.test_sub_slot_value tests.test_hurt_this_week tests.test_ruled_long_term tests.test_with_without tests.test_dev_tools tests.test_sched_view
+    tests.test_season_guard tests.test_season_guard_tell tests.test_guard_arm
     tests.test_delivery tests.test_drop_rank tests.test_playoff_week_first tests.test_waivers_qb tests.test_waivers_plays tests.test_stash_next tests.test_keeper_stash tests.test_gameclock tests.test_week_timing_j467 tests.test_timing_model tests.test_draft_board tests.test_bracket
     tests.test_rules_volume tests.test_kdef_fetch tests.test_trade_rules tests.test_matrix_pit tests.test_waiver_rules tests.test_start_sit
     tests.test_public_board tests.test_display tests.test_game_wx tests.test_q_backup
@@ -336,6 +337,26 @@ jobs:
           else
             echo "no blend-train branch yet: data/models as checked out"
           fi
+
+      # The season guard's weekly state (watch and tell, owner 25 Dec 2026; scripts/season_guard.py): train_blend.yml
+      # writes guard/season_guard_state.json to "blend-train". Taken into .cache/season_guard.json (the data cache,
+      # restored above and saved at the end, so it persists between builds) only when season_guard.load reads it
+      # cleanly; a flag already in .cache stays for the season. build_board, wrap and grade_ledger read it through
+      # season_guard.state_path(). Missing or broken: a log line, no page line, never a failed build. It only tells.
+      - name: Season guard state from the training branch
+        continue-on-error: true
+        run: |
+          rm -rf ../guard-state && mkdir -p ../guard-state
+          if git fetch -q --depth 1 origin blend-train 2>/dev/null; then
+            if git cat-file -e FETCH_HEAD:guard/season_guard_state.json 2>/dev/null; then
+              git show FETCH_HEAD:guard/season_guard_state.json > ../guard-state/season_guard_state.json
+            else
+              echo "season guard: blend-train has no guard/season_guard_state.json yet"
+            fi
+          else
+            echo "season guard: no blend-train branch yet"
+          fi
+          python3 scripts/season_guard.py take ../guard-state/season_guard_state.json
 
       # The prediction ledger (branch "ledger"), checked out next to the repo: the
       # weekly wrap grades what was published and logs challenger decisions there.

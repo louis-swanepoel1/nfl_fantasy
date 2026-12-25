@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "changes": [
+    {
+      "id": "rb_share_split",
+      "label": "RB share rule",
+      "pos": "RB",
+      "adopted": "2026-12-25",
+      "owner": [
+        "Watch and tell (Recommended) (option chosen, 25 Dec 2026)",
+        "one season clearly worse must be added as a sort of trigger when throughout a season we can see that this season eg: 2027 is the same as 2025 for the rb split"
+      ],
+      "remembers": {"season": 2025, "pair": "A->B", "z": -2.10},
+      "rule": {"kind": "monitor", "min_weeks": 6, "z": "protocol.SEASON_BLOCK_Z", "rows": "all"},
+      "switch": {"kind": "share_split_pos", "remove": ["RB"]},
+      "seasons": {}
+    }
+  ]
+}
