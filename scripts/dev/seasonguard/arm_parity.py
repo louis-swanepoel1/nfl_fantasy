@@ -249,7 +249,7 @@ def score():
 
 
 def main(argv):
-    res = score()
+    res = json.loads(json.dumps(score(), default=str))    # season keys as text (the registry sorts keys)
     print(json.dumps(res, indent=1, default=str))
     if argv[:1] == ["record"]:
         R = P.Registry(REG)
