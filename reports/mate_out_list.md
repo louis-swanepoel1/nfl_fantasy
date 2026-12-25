@@ -197,10 +197,18 @@ Built offline with `scripts/dev/boards.py build --teams all` from the same snaps
 - `docs_check.py`: 0 missing lines and tokens.
 - Registry: 8 variants registered (one primary), and all 8 have results (`reports/registry/mate_out_list.jsonl`).
 
+## Project review (25 Dec 2026)
+
+- **Verdict of the registered primary** (`mate_out_beat_rate / served_top3`): a measured display rate, so `protocol.verdict` does not apply and nothing is adopted. Under the wording rule fixed before scoring, WR/TE earns "likely to beat" (59.3%, n 423, z +3.87, every season 56-65%) and RB does not (52.9%, n 136, z +0.74; 2022 at 32%, z -2.09). All 8 registered variants have a result in the registry and a table above.
+- **Re-run:** `measure.py run` reproduces `reports/mate_out_list.json` byte for byte; the six constants in `scripts/mate_out_rates.py` equal the json's rounded cells.
+- **Full offline gate re-run after the Doubtful fix** (164 modules, numpy hidden, network blocked): Ran 4048 tests, OK (skipped=89). Page tests for the Teammate out and Good stashes cards plus the two suggestion-folding tests: 4 of 4 OK. The whole browser suite (119, OK) was last run before the Python-only fix.
+- **Switches:** no file under `data/` differs from the merge commit 1769ea7a; `spikes.KEY_SHARE`, `MATE_SHARE` and `KEY_PER_MATE` are unchanged; `BACKLOG.md` untouched; the mate-gap lean stays OFF.
+- **One claim corrected:** the close-out said the history may not cover a Doubtful teammate. It does when he sat (see Not checked).
+
 ## Not checked
 
 - The card on a real board with a WR/TE row, where the label says "likely to beat our number". None was in this snapshot.
-- **The rate's population.** History's event is a teammate known out before kickoff (`out_row`, `no_row`, `res_roster`, `out_report`). Live, a Doubtful teammate also triggers it, because Doubtful counts as expected out. Williams's 51% is applied to a case (Irving Doubtful) that the measurement may not have covered.
+- **The rate's population** (corrected at project review, 25 Dec). History's event is a teammate who did not play and was known out before kickoff (`out_row`, `no_row`, `res_roster`, `out_report`), and `out_report` is a report status of Out **or Doubtful** (`scripts/dev/keyshare/rows.py` `known_out_r2`, `status.expected_out`). So a Doubtful teammate who sat is in the measurement; what it does not cover is a Doubtful teammate who then plays. Williams's 51% (Irving Doubtful) is the rate given that Irving sits.
 - Whether live `since` matches history's "listed known-out" counting beyond the synthetic cases. A teammate who played but has no stat line counts as missing that game.
 - Whether history's stand-ins behave like the free agents the list shows.
 - Whether the scratch join is byte-identical to a fresh `measure.py join` (only the pack sha was checked).
@@ -208,5 +216,5 @@ Built offline with `scripts/dev/boards.py build --teams all` from the same snaps
 ## Open items
 
 - WR/TE from the 2nd game on is 53.6% (z 0.53). The registered per-group rule still lets a WR/TE card say "likely" there. A per-cell wording rule would need a new registration.
-- Decide whether a Doubtful teammate belongs on this card, or whether the rate should be measured with Doubtful teammates included (a new registration).
+- A Doubtful teammate on this card: the rate already counts Doubtful teammates who sat (see Not checked); the rate over every Doubtful listing, the ones who played included, is not measured and would need a new registration. Small either way: Doubtful players rarely play.
 - `reports/rules_detail.md` Part 2 still carries the old key-teammate wording at Page › Waivers. This job archived only the replaced CLAUDE.md line.
