@@ -1,0 +1,822 @@
+{
+ "what": "Question 2a (idea pre2020_history): what history exists before 2020 and the Base training rows built from it. Research only; nothing scored here.",
+ "first_season": 2018,
+ "first_season_reason": "F is the earliest season in which every Base input, at every position, can be built by the row code from a source that exists. The target was 2012 (snap counts start there; 2011 answers 404). It is 2018 because three RB/WR/TE inputs, yac, broken and drops, come from PFR weekly advanced stats, and those files start in 2018 (2012-2017 answer 404). The row code has a fallback for a player with no PFR line (the field is left out and the fit reads 0), but in 2020+ rows that is 1-8% of rows (a player with no carry or target line); before 2018 it would be every row, which is a constant fill, and the registration rules that out. QB, K and DEF read none of the three: every one of their inputs builds from 2012 (first_season_by_position). Rows for 2012-2017 are built all the same for the registered diagnostics (fit_from_2016, adoption_window_power), with yac, broken and drops absent at RB/WR/TE and said so. Fixed on availability alone: the 2019 rows were built and profiled (counts and missing shares, no score) before this file was committed; no fit or score was read.",
+ "first_season_by_position": {
+  "QB": 2012,
+  "K": 2012,
+  "DEF": 2012,
+  "RB": 2018,
+  "WR": 2018,
+  "TE": 2018
+ },
+ "built_from": 2019,
+ "seasons_built": [
+  2019
+ ],
+ "rows_path": ".cache/seasonwt/rows_<Y>.json.gz (pack format + gsis + own-model fields; no Sleeper field)",
+ "sources": {
+  "player_stats": {
+   "file": "nflverse stats_player_week_<Y>.csv",
+   "first_season": 1999,
+   "last_404": null,
+   "checked": "HEAD 1999, 2011, 2012; downloaded 2012-2019"
+  },
+  "team_stats": {
+   "file": "nflverse stats_team_week_<Y>.csv",
+   "first_season": 1999,
+   "last_404": null,
+   "checked": "HEAD 1999, 2011, 2012; downloaded 2012-2019"
+  },
+  "pbp": {
+   "file": "nflverse play_by_play_<Y>.csv(.gz)",
+   "first_season": 1999,
+   "last_404": null,
+   "checked": "HEAD 1999, 2011, 2012; downloaded 2012-2019"
+  },
+  "schedule": {
+   "file": "nflverse games.csv (lines, roof, as-played temp and wind, coaches, rest)",
+   "first_season": 1999,
+   "last_404": null,
+   "checked": "one file, read: seasons 1999-2026"
+  },
+  "snaps": {
+   "file": "nflverse snap_counts_<Y>.csv",
+   "first_season": 2012,
+   "last_404": 2011,
+   "checked": "HEAD: 2011 is 404, 2012 is 200; downloaded 2012-2019"
+  },
+  "injuries": {
+   "file": "nflverse injuries_<Y>.csv",
+   "first_season": 2009,
+   "last_404": 2008,
+   "checked": "HEAD: 2008 is 404, 2009 is 200; downloaded 2012-2019"
+  },
+  "depth": {
+   "file": "nflverse depth_charts_<Y>.csv",
+   "first_season": 2001,
+   "last_404": 2000,
+   "checked": "HEAD: 2000 is 404, 2001 is 200; downloaded 2012-2019"
+  },
+  "rosters": {
+   "file": "nflverse roster_weekly_<Y>.csv",
+   "first_season": 2002,
+   "last_404": 2001,
+   "checked": "HEAD: 2001 is 404, 2002 is 200; downloaded 2012-2019"
+  },
+  "xfp": {
+   "file": "ffopportunity ep_weekly_<Y>.csv",
+   "first_season": 2006,
+   "last_404": 2005,
+   "checked": "HEAD: 2005 is 404, 2006 is 200; downloaded 2012-2019"
+  },
+  "pfr": {
+   "file": "nflverse pfr_advstats advstats_week_{rush,rec}_<Y>.csv",
+   "first_season": 2018,
+   "last_404": 2017,
+   "checked": "HEAD: 2017 is 404, 2018 is 200; fetch 2012-2017: 12 files, all 404"
+  },
+  "ids": {
+   "file": "DynastyProcess db_playerids.csv (Sleeper id, gsis id, draft year, round, pick)",
+   "first_season": null,
+   "last_404": null,
+   "checked": "one file; an old player without a Sleeper id gets no `actual` (see checks.per_season: no_sleeper_id)"
+  },
+  "sleeper_stats": {
+   "file": "Sleeper /stats/nfl/<Y>/<W> (the stat lines the points are scored on)",
+   "first_season": 2012,
+   "last_404": null,
+   "checked": "downloaded every week 2012-2019; earlier seasons not probed"
+  },
+  "sleeper_proj": {
+   "file": "Sleeper projections",
+   "first_season": 2020,
+   "last_404": null,
+   "checked": "not an input (own_model.clean_row); the files before 2020 hold draft positions only; never read here"
+  },
+  "ngs": {
+   "file": "nflverse nextgen_stats ngs_<kind>.csv.gz",
+   "first_season": 2016,
+   "last_404": null,
+   "checked": "one file per kind; first season in it is 2016"
+  },
+  "participation": {
+   "file": "nflverse pbp_participation_<Y>.csv",
+   "first_season": 2016,
+   "last_404": 2015,
+   "checked": "HEAD: 2015 is 404, 2016 is 200"
+  },
+  "ftn": {
+   "file": "nflverse ftn_charting_<Y>.csv",
+   "first_season": 2022,
+   "last_404": 2021,
+   "checked": "HEAD: 2021 is 404, 2022 is 200"
+  },
+  "open_meteo": {
+   "file": "Open-Meteo archive (as-played wind, temperature, rain)",
+   "first_season": 1940,
+   "last_404": null,
+   "checked": "NOT verified today: the daily request limit was already used (the API answered 'limit exceeded'). data/weather holds fills for 2020+ only"
+  },
+  "ecr": {
+   "file": "FantasyPros ranks, data/training/ecr_hist.json.gz",
+   "first_season": 2020,
+   "last_404": null,
+   "checked": "weekly scrapes from 2020-08-20 (one stray 2019-12-27), rest-of-season from 2020-09-10, preseason 2020-2026"
+  }
+ },
+ "inputs": [
+  {
+   "group": "lines",
+   "positions": "all",
+   "fields": "implied, opp_implied, li, spread, total",
+   "sources": [
+    "schedule"
+   ],
+   "first_buildable": 1999,
+   "point_in_time_before_2020": true,
+   "when_missing": "no line: total 44, spread 0 (matrix.week_rows common)",
+   "fallback_vs_2020_plus": "same code; lines exist for every game from 1999"
+  },
+  {
+   "group": "weather",
+   "positions": "all",
+   "fields": "wind, cold, dome",
+   "sources": [
+    "schedule",
+    "open_meteo"
+   ],
+   "first_buildable": 1999,
+   "point_in_time_before_2020": true,
+   "when_missing": "roof first; then the schedule's as-played wind and temperature; then the Open-Meteo fill in data/weather (2020+ only); else the flagged default 8 mph, 55F (features.game_weather, wind_src 'default')",
+   "fallback_vs_2020_plus": "same documented fallback; 2020+ rows 0% default, 2012-2019 rows 2-3% (checks.per_season wind_default)"
+  },
+  {
+   "group": "rest",
+   "positions": "QB RB WR TE",
+   "fields": "short_rest",
+   "sources": [
+    "schedule"
+   ],
+   "first_buildable": 1999,
+   "point_in_time_before_2020": true,
+   "when_missing": "none needed",
+   "fallback_vs_2020_plus": "same"
+  },
+  {
+   "group": "coach",
+   "positions": "QB RB WR TE",
+   "fields": "coach",
+   "sources": [
+    "pbp",
+    "schedule"
+   ],
+   "first_buildable": 2006,
+   "point_in_time_before_2020": true,
+   "when_missing": "the head coach's pass rate over expected from his earlier games in the loaded seasons; a coach with none: 0",
+   "fallback_vs_2020_plus": "same; season F starts cold exactly as 2020 does today"
+  },
+  {
+   "group": "recent_form",
+   "positions": "QB RB WR TE",
+   "fields": "recent, vol, vacated, committee, opp_allowed, rec_out",
+   "sources": [
+    "player_stats",
+    "injuries"
+   ],
+   "first_buildable": 2009,
+   "point_in_time_before_2020": true,
+   "when_missing": "a player with no game this season before the week gets no row",
+   "fallback_vs_2020_plus": "same"
+  },
+  {
+   "group": "usage_xfp",
+   "positions": "QB RB WR TE",
+   "fields": "xfp",
+   "sources": [
+    "xfp"
+   ],
+   "first_buildable": 2006,
+   "point_in_time_before_2020": true,
+   "when_missing": "absent for a player ffopportunity has no line for: fit reads 0",
+   "fallback_vs_2020_plus": "same; 1-6% of rows in 2021, 1-4% in 2019"
+  },
+  {
+   "group": "red_zone",
+   "positions": "RB WR TE",
+   "fields": "rz, gl",
+   "sources": [
+    "pbp"
+   ],
+   "first_buildable": 1999,
+   "point_in_time_before_2020": true,
+   "when_missing": "0 touches",
+   "fallback_vs_2020_plus": "same"
+  },
+  {
+   "group": "snaps",
+   "positions": "RB WR TE",
+   "fields": "snap4, snap_x_imp, opp_x_imp, om_b_snap_step, om_b_snap_jump",
+   "sources": [
+    "snaps"
+   ],
+   "first_buildable": 2012,
+   "point_in_time_before_2020": true,
+   "when_missing": "a name mismatch: 0.6 (matrix.SNAP_DEFAULT)",
+   "fallback_vs_2020_plus": "same; the source starts 2012, so nothing earlier can be built"
+  },
+  {
+   "group": "depth_chart",
+   "positions": "RB WR TE QB",
+   "fields": "depth1, depth3p, qb_start",
+   "sources": [
+    "depth"
+   ],
+   "first_buildable": 2001,
+   "point_in_time_before_2020": true,
+   "when_missing": "no chart row: not a starter, rank 2",
+   "fallback_vs_2020_plus": "same"
+  },
+  {
+   "group": "pfr_efficiency",
+   "positions": "RB WR TE",
+   "fields": "yac, broken, drops",
+   "sources": [
+    "pfr"
+   ],
+   "first_buildable": 2018,
+   "point_in_time_before_2020": true,
+   "when_missing": "no PFR line in his window: fields left out, the fit reads 0 (matrix._pfr_window)",
+   "fallback_vs_2020_plus": "NOT the same: 1-8% of 2020+ rows, 100% of rows before 2018. A constant fill. This input fixes F = 2018 for RB/WR/TE"
+  },
+  {
+   "group": "history",
+   "positions": "RB WR TE",
+   "fields": "om_ppg, om_g, om_ppg_prev, om_shr, om_l2, om_ntd, om_td, om_miss, om_back, om_lead, om_csh(_c), om_tsh(_c), om_xcar/xtgt/xpts(_q,_cq), om_b_*, om_t_*, om_ret",
+   "sources": [
+    "player_stats",
+    "snaps",
+    "schedule"
+   ],
+   "first_buildable": 2012,
+   "point_in_time_before_2020": true,
+   "when_missing": "first season of the History: no last season (om_ppg_prev absent), careers start at 0",
+   "fallback_vs_2020_plus": "same: the first season built is a warm-up, as 2020 is today"
+  },
+  {
+   "group": "draft",
+   "positions": "RB WR TE",
+   "fields": "om_rookie, om_pick, om_yrs",
+   "sources": [
+    "ids"
+   ],
+   "first_buildable": 2012,
+   "point_in_time_before_2020": true,
+   "when_missing": "a player not in the id map reads as undrafted, not a rookie (own_model.load_draft)",
+   "fallback_vs_2020_plus": "same code; more old players are missing from the map (checks.per_season)"
+  },
+  {
+   "group": "qb_quality",
+   "positions": "RB WR TE",
+   "fields": "qb_good, qb_good_delta, qb_up, om_qbdown, om_newqb, om_qvol, om_qcr",
+   "sources": [
+    "pbp",
+    "player_stats",
+    "depth"
+   ],
+   "first_buildable": 2006,
+   "point_in_time_before_2020": true,
+   "when_missing": "no QB history: 0",
+   "fallback_vs_2020_plus": "same; cold in the first season built, as 2020 today"
+  },
+  {
+   "group": "qb_own",
+   "positions": "QB",
+   "fields": "qb_own",
+   "sources": [
+    "pbp",
+    "player_stats",
+    "schedule"
+   ],
+   "first_buildable": 2006,
+   "point_in_time_before_2020": true,
+   "when_missing": "qb_proj's priors",
+   "fallback_vs_2020_plus": "same"
+  },
+  {
+   "group": "news",
+   "positions": "RB WR",
+   "fields": "nw_r_inj, nw_r_inj_shr",
+   "sources": [
+    "injuries",
+    "rosters"
+   ],
+   "first_buildable": 2009,
+   "point_in_time_before_2020": true,
+   "when_missing": "0 without dated news",
+   "fallback_vs_2020_plus": "same"
+  },
+  {
+   "group": "p_play",
+   "positions": "row weight and roles, not a FEATURES input",
+   "fields": "p_play, p_play_roles",
+   "sources": [
+    "injuries",
+    "snaps"
+   ],
+   "first_buildable": 2012,
+   "point_in_time_before_2020": true,
+   "when_missing": "learned from the loaded seasons before the row's (features.PlayProbability); none: its prior table",
+   "fallback_vs_2020_plus": "same: the first season built reads the prior, as 2020 does today"
+  },
+  {
+   "group": "kicker",
+   "positions": "K",
+   "fields": "model, om_k_ppa, om_k_imp2",
+   "sources": [
+    "player_stats",
+    "schedule"
+   ],
+   "first_buildable": 1999,
+   "point_in_time_before_2020": true,
+   "when_missing": "kdef's priors",
+   "fallback_vs_2020_plus": "same"
+  },
+  {
+   "group": "defense",
+   "positions": "DEF",
+   "fields": "model, def_nq_late, elim_late",
+   "sources": [
+    "team_stats",
+    "pbp",
+    "depth",
+    "ids",
+    "schedule"
+   ],
+   "first_buildable": 2006,
+   "point_in_time_before_2020": true,
+   "when_missing": "a QB with no counted starts is a new starter only with a late or no pick; team_state has no prior rating in the first season",
+   "fallback_vs_2020_plus": "same; opposing-QB career starts are left-censored at the first season built, as at 2020 today"
+  },
+  {
+   "group": "ranks",
+   "positions": "RB WR TE (NEEDS)",
+   "fields": "ecr_wk_*, ecr_ros_*, ecr_pre_*, om_rb_esh",
+   "sources": [
+    "ecr"
+   ],
+   "first_buildable": 2020,
+   "point_in_time_before_2020": false,
+   "when_missing": "a row without a dated scrape is fitted and served by the rank-free model (own_model.NEEDS)",
+   "fallback_vs_2020_plus": "same documented path; Base as used live is rank-free, so this does not move F. Ranks cannot be built before 2020"
+  },
+  {
+   "group": "points",
+   "positions": "label",
+   "fields": "actual, played",
+   "sources": [
+    "sleeper_stats"
+   ],
+   "first_buildable": 2012,
+   "point_in_time_before_2020": true,
+   "when_missing": "league scoring (the cached league file, as fs_facts.league_scoring) on Sleeper's stat lines, by Sleeper id; no id or no line: no label, the row is not fitted",
+   "fallback_vs_2020_plus": "same code; label share by season in checks.per_season"
+  }
+ ],
+ "not_base_inputs": "In the row, not read by Base: playoff_prob, late_cold, rookie_late, cov_edge (participation, neutral 0 before 2023), form_ratio, form_x_opp, tgt/snap/rz slopes, qb_good_pts, qb_vol_pts, qb_up_pts, qb_ps, qb_av, rain_mm (0 from the schedule before 2020: no archive read), sleeper (never built here).",
+ "blend_columns": [
+  {
+   "family": "row fields (Base inputs and om_*)",
+   "columns": {
+    "RB": 66,
+    "WR": 69,
+    "TE": 55
+   },
+   "first_buildable": "as Base: 2012, or 2018 with yac/broken/drops"
+  },
+  {
+   "family": "p_ep*",
+   "columns": {
+    "RB": 180,
+    "WR": 180,
+    "TE": 180
+   },
+   "first_buildable": "ffopportunity: 2006"
+  },
+  {
+   "family": "p_pfr*, p_brk*, p_drop*, p_yaco*, p_ybc*",
+   "columns": {
+    "RB": 108,
+    "WR": 108,
+    "TE": 108
+   },
+   "first_buildable": "PFR advanced: 2018"
+  },
+  {
+   "family": "p_ngs*",
+   "columns": {
+    "RB": 61,
+    "WR": 61,
+    "TE": 61
+   },
+   "first_buildable": "Next Gen Stats: 2016"
+  },
+  {
+   "family": "p_ftn*, t_ftn*, o_ftn*",
+   "columns": {
+    "RB": 46,
+    "WR": 46,
+    "TE": 46
+   },
+   "first_buildable": "FTN charting: 2022 (cannot go back)"
+  },
+  {
+   "family": "p_route*, o_cov*, o_man*, x_cov*, x_q_cov, x_sh_edge",
+   "columns": {
+    "RB": 28,
+    "WR": 28,
+    "TE": 28
+   },
+   "first_buildable": "participation: 2016-2023, FTN after"
+  },
+  {
+   "family": "p_snap*",
+   "columns": {
+    "RB": 33,
+    "WR": 32,
+    "TE": 32
+   },
+   "first_buildable": "snap counts: 2012"
+  },
+  {
+   "family": "t_qbr*, o_qbr*",
+   "columns": {
+    "RB": 17,
+    "WR": 17,
+    "TE": 17
+   },
+   "first_buildable": "ESPN QBR weekly file: 2006"
+  },
+  {
+   "family": "a_rep*, a_nw*, a_ret*, a_ros*, a_mate*, a_room*, a_hurt*, a_depth*, a_back",
+   "columns": {
+    "RB": 76,
+    "WR": 76,
+    "TE": 76
+   },
+   "first_buildable": "injury reports 2009, rosters 2002, depth 2001"
+  },
+  {
+   "family": "other p_* (stat lines, shares, form, levels, combine)",
+   "columns": {
+    "RB": 716,
+    "WR": 647,
+    "TE": 639
+   },
+   "first_buildable": "weekly stats and play-by-play: 1999"
+  },
+  {
+   "family": "other t_* (team volume, mix, pace, protection, state)",
+   "columns": {
+    "RB": 213,
+    "WR": 213,
+    "TE": 213
+   },
+   "first_buildable": "play-by-play and schedule: 1999 (PROE 2006)"
+  },
+  {
+   "family": "other o_* (opponent allowed, absences)",
+   "columns": {
+    "RB": 233,
+    "WR": 233,
+    "TE": 233
+   },
+   "first_buildable": "weekly stats 1999; absences need snap counts: 2012"
+  },
+  {
+   "family": "unclassed",
+   "columns": {
+    "RB": 28,
+    "WR": 28,
+    "TE": 28
+   },
+   "prefixes": {
+    "g": 66,
+    "q": 18
+   }
+  },
+  {
+   "family": "rank member (R3m: ecr_wk_l, ecr_wk_na; RB also om_rb_esh)",
+   "columns": {
+    "RB": 3,
+    "WR": 2,
+    "TE": 2
+   },
+   "first_buildable": "2020 (weekly scrapes in data/training/ecr_hist.json.gz start 2020-08-20); cannot be built earlier"
+  },
+  {
+   "note": "The feature store (scripts/fs_facts.py) starts at FIRST = 2019 (PFR_FIRST 2018). No Blend rows were built here. Counted by column-name family from the exports; a family's first season is its source's, not a per-column check."
+  }
+ ],
+ "checks": {
+  "parity": null,
+  "leakage": null,
+  "per_season": {
+   "2019": {
+    "DEF": {
+     "rows": 480,
+     "with_actual": 1.0,
+     "played": 1.0,
+     "mean_actual_played": 8.76,
+     "no_sleeper_id": 0.0,
+     "wind_default": 0.029,
+     "missing": {},
+     "zero": {
+      "wind": 0.246,
+      "model": 0.0
+     }
+    },
+    "K": {
+     "rows": 483,
+     "with_actual": 0.946,
+     "played": 0.936,
+     "mean_actual_played": 7.29,
+     "no_sleeper_id": 0.0,
+     "wind_default": 0.027,
+     "missing": {},
+     "zero": {
+      "wind": 0.253,
+      "model": 0.0
+     }
+    },
+    "QB": {
+     "rows": 785,
+     "with_actual": 0.91,
+     "played": 0.632,
+     "mean_actual_played": 16.28,
+     "no_sleeper_id": 0.0,
+     "wind_default": 0.022,
+     "missing": {},
+     "zero": {
+      "xfp": 0.0,
+      "wind": 0.246,
+      "coach": 0.006,
+      "qb_start": 0.411
+     }
+    },
+    "RB": {
+     "rows": 1565,
+     "with_actual": 0.897,
+     "played": 0.8,
+     "mean_actual_played": 8.75,
+     "no_sleeper_id": 0.0,
+     "wind_default": 0.027,
+     "missing": {
+      "om_ppg_prev": 0.169
+     },
+     "zero": {
+      "yac": 0.067,
+      "broken": 0.248,
+      "drops": 0.606,
+      "xfp": 0.0,
+      "snap4": 0.0,
+      "depth1": 0.618,
+      "wind": 0.253,
+      "coach": 0.005,
+      "om_ppg_prev": 0.017,
+      "om_pick": 0.0,
+      "nw_r_inj": 0.873
+     }
+    },
+    "TE": {
+     "rows": 1448,
+     "with_actual": 0.886,
+     "played": 0.785,
+     "mean_actual_played": 4.9,
+     "no_sleeper_id": 0.0,
+     "wind_default": 0.026,
+     "missing": {
+      "recent": 0.013,
+      "xfp": 0.044,
+      "yac": 0.044,
+      "broken": 0.044,
+      "drops": 0.044,
+      "om_ppg_prev": 0.184
+     },
+     "zero": {
+      "yac": 0.903,
+      "broken": 0.673,
+      "drops": 0.551,
+      "xfp": 0.0,
+      "snap4": 0.0,
+      "depth1": 0.584,
+      "wind": 0.241,
+      "coach": 0.004,
+      "om_ppg_prev": 0.024,
+      "om_pick": 0.0
+     }
+    },
+    "WR": {
+     "rows": 2561,
+     "with_actual": 0.871,
+     "played": 0.773,
+     "mean_actual_played": 8.27,
+     "no_sleeper_id": 0.0,
+     "wind_default": 0.027,
+     "missing": {
+      "recent": 0.004,
+      "xfp": 0.009,
+      "yac": 0.009,
+      "broken": 0.009,
+      "drops": 0.009,
+      "om_ppg_prev": 0.195
+     },
+     "zero": {
+      "yac": 0.788,
+      "broken": 0.6,
+      "drops": 0.483,
+      "xfp": 0.0,
+      "snap4": 0.0,
+      "depth1": 0.537,
+      "wind": 0.245,
+      "coach": 0.005,
+      "om_ppg_prev": 0.018,
+      "om_pick": 0.0,
+      "nw_r_inj": 0.846
+     }
+    }
+   },
+   "2021_packed_with_own_fields": {
+    "DEF": {
+     "rows": 512,
+     "with_actual": 1.0,
+     "played": 1.0,
+     "mean_actual_played": 7.72,
+     "no_sleeper_id": 0.0,
+     "wind_default": 0.0,
+     "missing": {},
+     "zero": {
+      "wind": 0.379,
+      "model": 0.0
+     }
+    },
+    "K": {
+     "rows": 555,
+     "with_actual": 0.948,
+     "played": 0.881,
+     "mean_actual_played": 7.56,
+     "no_sleeper_id": 0.0,
+     "wind_default": 0.0,
+     "missing": {},
+     "zero": {
+      "wind": 0.384,
+      "model": 0.0
+     }
+    },
+    "QB": {
+     "rows": 912,
+     "with_actual": 0.943,
+     "played": 0.634,
+     "mean_actual_played": 15.47,
+     "no_sleeper_id": 0.0,
+     "wind_default": 0.0,
+     "missing": {},
+     "zero": {
+      "xfp": 0.0,
+      "wind": 0.378,
+      "coach": 0.002,
+      "qb_start": 0.444
+     }
+    },
+    "RB": {
+     "rows": 1833,
+     "with_actual": 0.901,
+     "played": 0.747,
+     "mean_actual_played": 8.68,
+     "no_sleeper_id": 0.0,
+     "wind_default": 0.0,
+     "missing": {
+      "recent": 0.001,
+      "xfp": 0.011,
+      "yac": 0.011,
+      "broken": 0.011,
+      "drops": 0.011,
+      "om_ppg_prev": 0.165
+     },
+     "zero": {
+      "yac": 0.02,
+      "broken": 0.184,
+      "drops": 0.582,
+      "xfp": 0.0,
+      "snap4": 0.0,
+      "depth1": 0.621,
+      "wind": 0.376,
+      "coach": 0.002,
+      "om_ppg_prev": 0.0,
+      "om_pick": 0.0,
+      "nw_r_inj": 0.825
+     }
+    },
+    "TE": {
+     "rows": 1648,
+     "with_actual": 0.944,
+     "played": 0.811,
+     "mean_actual_played": 4.67,
+     "no_sleeper_id": 0.0,
+     "wind_default": 0.0,
+     "missing": {
+      "recent": 0.028,
+      "xfp": 0.057,
+      "yac": 0.057,
+      "broken": 0.057,
+      "drops": 0.057,
+      "om_ppg_prev": 0.179
+     },
+     "zero": {
+      "yac": 0.904,
+      "broken": 0.701,
+      "drops": 0.596,
+      "xfp": 0.0,
+      "snap4": 0.0,
+      "depth1": 0.571,
+      "wind": 0.378,
+      "coach": 0.001,
+      "om_ppg_prev": 0.039,
+      "om_pick": 0.0
+     }
+    },
+    "WR": {
+     "rows": 3147,
+     "with_actual": 0.916,
+     "played": 0.755,
+     "mean_actual_played": 7.81,
+     "no_sleeper_id": 0.0,
+     "wind_default": 0.0,
+     "missing": {
+      "recent": 0.003,
+      "xfp": 0.007,
+      "yac": 0.01,
+      "broken": 0.01,
+      "drops": 0.01,
+      "om_ppg_prev": 0.167
+     },
+     "zero": {
+      "yac": 0.755,
+      "broken": 0.637,
+      "drops": 0.502,
+      "xfp": 0.0,
+      "snap4": 0.0,
+      "depth1": 0.537,
+      "wind": 0.376,
+      "coach": 0.002,
+      "om_ppg_prev": 0.014,
+      "om_pick": 0.0,
+      "nw_r_inj": 0.821
+     }
+    }
+   }
+  }
+ },
+ "cost": {
+  "raw_2012": {
+   "download_mb": 59.464,
+   "download_min": 0.149
+  },
+  "raw_2013": {
+   "download_mb": 64.862,
+   "download_min": 0.153
+  },
+  "raw_2014": {
+   "download_mb": 67.359,
+   "download_min": 0.16
+  },
+  "raw_2015": {
+   "download_mb": 70.543,
+   "download_min": 0.165
+  },
+  "raw_2016": {
+   "download_mb": 70.81,
+   "download_min": 0.162
+  },
+  "raw_2017": {
+   "download_mb": 75.502,
+   "download_min": 0.173
+  },
+  "raw_2018": {
+   "download_mb": 57.83,
+   "download_min": 0.15
+  },
+  "raw_2019": {
+   "download_mb": 21.969,
+   "download_min": 0.096
+  },
+  "rows_2019": {
+   "build_min": 2.053,
+   "file_mb": 3.909,
+   "first": 2012,
+   "rows": 7322
+  }
+ },
+ "universe": null,
+ "report_md": ""
+}
