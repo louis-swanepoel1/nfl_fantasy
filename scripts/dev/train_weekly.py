@@ -1382,9 +1382,12 @@ def guard_sub(name: str, season: int, week: int, change: dict, gd: Path) -> dict
         runpy.run_path(str(SCRIPTS / "dev" / "bakeoff" / "setup_champ.py"), run_name="__main__")
         return {"champ": str(guard_outputs(gd)["champ"])}
     if name == "matrix":
+        # Every position of the pooled member's pool, not RB alone: RB's H5 is fitted on the RB, WR and TE matrices
+        # together (train_blend.fit_h5, VS.POOL), so the off arm's RB fit needs the off arm's WR and TE matrices too.
         import data as D
-        D.build(pos, out=MAT)
-        return {"mat": str(MAT)}
+        for p in POSITIONS:
+            D.build(p, out=MAT)
+        return {"mat": str(MAT), "positions": list(POSITIONS)}
     if name == "extend":
         import train_blend as T
         weeks = todo_weeks(pos, s, w, WF)
