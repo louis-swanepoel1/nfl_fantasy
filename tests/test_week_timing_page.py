@@ -158,6 +158,42 @@ class WeekTiming(unittest.TestCase):
         out = run_timing(b, moment, page=lambda h: h.replace("const built = m.matchup_state || ", "const built = "))
         self.assertNotEqual(out.returncode, 0, "the hero guessed and the test didn't notice")
 
+    def test_a_held_last_game_keeps_the_matchup_unsettled(self):
+        """Review B2 (final follow-up R3): with the unconfirmed game the last one on both line-ups, the hero doesn't
+        call the matchup settled at 4 h 20; it does at 7 h 00. settledAt back on its own 4 h test fails."""
+        said = "Every starter on both sides has played"
+        b = TF.board("unconfirmed")
+        b["matchup"]["my_starters"] = [{"id": "m1", "pos": "QB", "team": "AAA"}, {"id": "m2", "pos": "WR", "team": "BBB"}]
+        b["matchup"]["opponent_starters"] = [{"id": "o1", "pos": "QB", "team": "EEE"}, {"id": "o2", "pos": "WR", "team": "AAA"}]
+        moments = [{**TF.UNCONFIRMED_HELD[0], "name": "b2_held_not_settled", "noHero": [said]},
+                   {"name": "b2_7h00_settled", "now": TF.UNCONFIRMED_MOMENTS[len(TF.UNCONFIRMED_HELD)]["now"], "hero": [said]}]
+        self.ok(b, moments)
+        out = run_timing(b, moments, page=lambda h: h.replace(
+            'if (stateAt(ko, t, r.team) !== "final") return false;', 'if (stateAt(ko, t) !== "final") return false;'))
+        self.assertNotEqual(out.returncode, 0, "settled before the wait ran out, and the test didn't notice")
+        self.assertIn("b2_held_not_settled", out.stderr + out.stdout)
+
+    def test_a_game_the_build_saw_final_is_final_on_a_slow_clock(self):
+        """Review B4 (final follow-up R3): a game the build saw final is final even when the viewer's clock is
+        behind the build's (read at kickoff + 3 h 30 on a board built at + 4 h 10): Start/Sit is on his next game.
+        Dropping gameState's "the build saw it final" line fails."""
+        b = TF.board("midgame")
+        n = 0
+        for r in b["start_sit"]["rows"]:
+            p = next((x for x in b["players"] if str(x["id"]) == str(r["id"])), None)
+            if r.get("t") == "AAA" and p and p.get("game_state") == "final":
+                r.update(lk=1, gs="final", pts=p.get("actual_pts"), v=round(p.get("exp_pts") or 9.0, 1), x=0, pp=1,
+                         nx={"v": 8.8, "h": 8.8, "pp": 1, "r": [2.0, 8.0, 16.0]})
+                r.pop("why", None)
+                n += 1
+        self.assertGreater(n, 0)
+        moments = [{"name": "b4_viewer_clock_behind", "now": "2026-10-11T20:30:00Z"}] + TF.MIDGAME_MOMENTS[:1]
+        self.assertLess(moments[0]["now"], b["generated_at"])
+        self.ok(b, moments)
+        out = run_timing(b, moments, page=lambda h: h.replace('  if (x.game_state === "final") return "final";\n', ""))
+        self.assertNotEqual(out.returncode, 0, "the build's final was ignored, and the test didn't notice")
+        self.assertIn("Start/Sit keeps it as the matchup", out.stderr + out.stdout)
+
     def test_each_rule_broken_on_purpose_fails(self):
         # The "live" board's played rows carry pre-game context only when the page prints it; give them some.
         live = json.loads(json.dumps(self.live))

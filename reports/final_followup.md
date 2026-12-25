@@ -13,6 +13,8 @@ Registry: `reports/registry/final_followup.jsonl` (primary `waitout_pergame_page
 e4d06f90 before any code. Base for every "before": main at 5c185906 (PR 139 merged). Branch `claude/final-followup`.
 
 ## Verdict against the registered bar: every bar holds; adopt (a build project, no switch)
+The independent review said "fix first" on four test gaps; three are closed and one is left open (see "Close-out after the
+review" at the end).
 - **Miss size (MAE vs actual fantasy points) and pick-right on close pairs: unchanged by construction, 0.000** pooled
   and in each season 2021, 2022, 2023, 2024, 2025 and 2026 (2026 one season among six). Nothing in the model, the
   matrix, the blend or any board number is touched. Proofs:
@@ -363,3 +365,29 @@ held game ends at least an hour earlier), so it cannot be tested apart.
 - The full `tests.test_page` (46 minutes): the builder's run stands; I ran 3 of its tests, which pass.
 - The base-page count for F3 (9 statements) and the 200-text page identity were not repeated.
 - No board was built, nothing fetched from Sleeper, nothing pushed.
+
+## Close-out after the review (project manager, 25 Dec 2026)
+The review found no wrong behaviour, and four deliberate breaks that no test caught. Three now fail a named test; each
+break was run against the new test and seen to fail. No gate, cron or page code changed in this step: tests only.
+
+| # | break | now caught by |
+|---|---|---|
+| B1 | after 7 h, "pending" taken from every build since 4 h | `tests/test_ci_gate.py::test_wait_out_decision_rows`: at 7 h 05 with builds at 4 h 08 and 6 h 50 (running, or just not deployed) the verdict is "build" |
+| B2 | `settledAt` back on its own 4 h test | `tests/test_week_timing_page.py::test_a_held_last_game_keeps_the_matchup_unsettled`: the held game last on both line-ups; hero not settled at 4 h 20, settled at 7 h 00 |
+| B4 | `gameState`'s "the build saw it final" line removed | `tests/test_week_timing_page.py::test_a_game_the_build_saw_final_is_final_on_a_slow_clock`: read at kickoff + 3 h 30 on a board built at + 4 h 10, Start/Sit is on his next game. The timing harness (`tests/smoke_timing.mjs`) now takes the build's "final" on a Start/Sit row as final |
+| B3 | the hold applied to any kickoff of an unconfirmed team (`CLOCK.kick[team] === ko` dropped) | **still open.** On a board from one build the Start/Sit kickoff and `board.clock`'s are the same time, so no fixture moment separates them; the readers that pass another kickoff with a team only ask "has it kicked off". A defensive guard, not tested |
+
+Suites after these changes:
+- `tests.test_ci_gate` with numpy hidden: 44 tests OK.
+- `REQUIRE_BROWSER=1 python3 -m unittest tests.test_week_timing_page`: 9 tests OK (146 s).
+- `python3 scripts/dev/gate.py --no-numpy`: 165 modules, 4,102 tests OK, 89 skipped.
+- `python3 scripts/dev/docs_check.py`: missing lines and tokens 0.
+- The full `tests.test_page` (46 minutes) was not re-run after this step; the step changed no page code, and the
+  harness change is inside the timing flow only.
+
+Checked again here: the minutes table adds up row by row (worst month November, 1,946); no `data/*.json` switch, model,
+blend file or `BACKLOG.md` is in the diff; there is no switch in this project.
+
+One number to keep in view: if Sleeper's feed is routinely slow to say "complete", per-game status costs extra fast
+builds and November would pass 2,000 (the report's estimate is about 2,058, the reviewer's about 2,014). The feed's
+speed is unmeasured. The repo is public, so the minutes are free either way.

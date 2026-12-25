@@ -158,7 +158,7 @@ export async function timingFlow({ browser, devices, port, board, T, fail }) {
       if (!meta.startsWith(`${nDone} starter`)) fail.push(`${tag}: wrap so far: stale Final: "${meta}" counts starters done that the build didn't see final (want ${nDone})`);
     }
 
-    // ---- Start/Sit: a locked row is about this week's game until that game is over by the clock (R3: an unconfirmed
+    // ---- Start/Sit: a locked row is about this week's game until that game is over (the build saw it final, or by the clock; R3: an unconfirmed
     // game held to kickoff + 7 h), then about his next game; never "Final" or "As of" on a game still on ----
     const SSb = board.start_sit;
     const ssRows = SSb && SSb.week === board.week && SSb.ps ? (SSb.rows || []).filter(r => r && r.lk && r.t && r.n && (SSb.g || {})[r.t]) : [];
@@ -169,7 +169,7 @@ export async function timingFlow({ browser, devices, port, board, T, fail }) {
         await page.fill("#ssp-q", r.n);
         await page.click(`#ssp .ssp-r[data-id="${String(r.id)}"]`);
         const txt = await page.$eval('#startsit .ss-half[data-side="a"]', e => e.textContent.replace(/\s+/g, " "));
-        const g = SSb.g[r.t], st = stateAt(ms(g.ko), t, r.t), who = `start/sit: ${r.n} (${st})`;
+        const g = SSb.g[r.t], st = r.gs === "final" ? "final" : stateAt(ms(g.ko), t, r.t), who = `start/sit: ${r.n} (${st})`;
         const moved = /at the last update/.test(txt) || txt.includes(`Week ${SSb.wn} `);
         if (st === "final" && !moved) fail.push(`${tag}: ${who}: his game is over by the clock but Start/Sit keeps it as the matchup: "${txt.slice(0, 90)}"`);
         if (st !== "final") {

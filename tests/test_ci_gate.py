@@ -855,6 +855,11 @@ class FinalFollowUp(unittest.TestCase):
         self.assertEqual(D(wo + H(0, 15), late, status=not_done, seen={k: False}), "pending")
         self.assertEqual(D(wo + H(0, 20), late, status=not_done, seen={k: False}, running=[wo + H(0, 5)]), "pending")
         self.assertEqual(D(wo + H(0, 29), [wo + H(0, 1)], status=not_done, seen={k: False}), "closed")  # never a loop
+        # Review B1: "pending" counts only builds since the 7 h mark. One started at 6 h 50 and still running (or
+        # not yet deployed) must not make the 7 h cron skip, or a feed that never says complete gets no build.
+        before = early + [wo - H(0, 10)]
+        self.assertEqual(D(wo + H(0, 5), before, status=not_done, seen={k: False}, running=[wo - H(0, 10)]), "build")
+        self.assertEqual(D(wo + H(0, 5), before, status=not_done, seen={k: False}), "build")
         build, why = ci_gate.decide_final([k], wo + H(0, 5), early, status=not_done, seen={k: False})
         self.assertTrue(build)
         self.assertIn("the wait ran out", why)
