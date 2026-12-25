@@ -60,7 +60,11 @@ SKILL = ("RB", "WR", "TE")
 TARGETS = E.TARGETS
 
 
-def verdicts(D, a, b, positions=SKILL):
+def verdicts(D, a, b, positions=SKILL, window=None):
+    """Today's verdict per position (2021-26, protocol.adopt). window wide: beside it, "wide": the wide window's
+    verdict (each position's seasons from history_window.ADOPT_FROM, pooled with equal weights over all of them;
+    the season check and the two-thirds count over 2021 on only), through the patched protocol
+    (scripts/dev/longhist/patched.load) until reports/longer_history_protocol.patch lands."""
     tab = E.by_pos_season(D, a, b, positions=positions)
     out = {}
     for p in positions + ("ALL",):
@@ -68,6 +72,28 @@ def verdicts(D, a, b, positions=SKILL):
         out[p] = {"adopt": v["adopt"] and p != "ALL", "reasons": v["reasons"], "wins_or_ties": v["wins_or_ties"],
                   "pooled": tab[p]["pooled"],
                   "seasons": {Y: {"pct": d.get("pct"), "z": P._z(d)} for Y, d in tab[p]["seasons"].items()}}
+    if window is not None and window.wide:
+        for p, w in wide_verdicts(D, a, b, positions, window).items():
+            out[p]["wide"] = w
+    return out
+
+
+def wide_verdicts(D, a, b, positions, window, tab=None) -> dict:
+    """{pos: the wide window's verdict summary} (path, adopt, pooled, seasons, pooled_only, season_block)."""
+    sys.path.insert(0, str(ROOT / "scripts" / "dev" / "longhist"))
+    import patched
+    PP = patched.load()
+    tab = tab or E.by_pos_season(D, a, b, positions=positions, window=window)
+    out = {}
+    for p in positions + ("ALL",):
+        seas = window.all_seasons(positions) if p == "ALL" else window.seasons_for(p)
+        v = PP.verdict(tab[p]["seasons"], seasons=tuple(seas), pooled_only=window.pooled_only(seas))
+        out[p] = {"adopt": v["adopt"] and p != "ALL", "path": v["path"], "two_se": v["two_se"],
+                  "small_win": v["small_win"], "wins_or_ties": v["wins_or_ties"],
+                  "seasons_needed": v["seasons_needed"], "pooled": tab[p]["pooled"],
+                  "pooled_only": v["pooled_only"], "season_block": v["season_block"],
+                  "seasons": {Y: {"pct": d.get("pct"), "z": PP._z(d), "n": d.get("n")}
+                              for Y, d in tab[p]["seasons"].items()}}
     return out
 
 
@@ -96,18 +122,27 @@ def default_registry(kind="own_model_exp") -> Path:
 
 
 class Runner:
-    def __init__(self, log=print, registry=None, primaries=None):
+    def __init__(self, log=print, registry=None, primaries=None, window=None):
         self.registry = registry            # protocol.Registry or None (no pre-registration)
         self.primaries = dict(primaries or {})   # {family: variant name named before the run}
         self.idea = "control"
+        self.window = window                # history_window.Window("wide") or None (today's six seasons)
         t = time.time()
-        self.rows = E.augmented_rows(log)
-        self.D = C.Data(self.rows, C.opponents())
-        self.cols = E.Cols(self.D)
+        if window is not None and window.wide:
+            self.D, self.cols, self.rows = E.window_data(window, log=log)
+        else:
+            self.rows = E.augmented_rows(log)
+            self.D = C.Data(self.rows, C.opponents())
+            self.cols = E.Cols(self.D)
         self.log = log
-        self.base = E.walk(self.D, self.cols, lambda p: OM.FEATURES[p])
+        self.base = self._walk(self.cols, lambda p: OM.FEATURES[p])
         self.results = {}
         log(f"control walked ({time.time() - t:.0f}s)")
+
+    def _walk(self, cols, fn, positions=E.POSITIONS):
+        if self.window is not None and self.window.wide:
+            return E.walk_window(self.D, cols, fn, self.window, positions=positions)
+        return E.walk(self.D, cols, fn, positions=positions)
 
     def pre(self, name, spec, primary=None):
         """Register a variant before it runs; primary only when named for its family before the run."""
@@ -137,12 +172,12 @@ class Runner:
         spec += ["post-processing layer"] if post is not None else []
         self.pre(name, "; ".join(spec) or "own_model as is", primary=None if self.idea != "control" else False)
         pred = self.base.copy()
-        got = E.walk(self.D, cols, fn, positions=positions)
+        got = self._walk(cols, fn, positions=positions)
         k = np.isin(self.D.pos, positions) & ~np.isnan(got)
         pred[k] = got[k]
         if post is not None:
             pred = post(pred)
-        v = verdicts(self.D, self.base, pred, positions)
+        v = verdicts(self.D, self.base, pred, positions, window=self.window)
         self.results[name] = v
         self.post(name, v)
         self.log(line(name, v))
@@ -396,6 +431,8 @@ def main():
     ap.add_argument("--registry", default=None, help="pre-registration file (JSON lines); default one per run")
     ap.add_argument("--primary", nargs="*", default=[], metavar="FAMILY=VARIANT",
                     help="each family's primary variant, named before the run; the rest are diagnostics")
+    ap.add_argument("--window", choices=["six", "wide"], default="six",
+                    help="adoption window: six (today, 2021-26) or wide (longer history; adds each verdict's 'wide')")
     a = ap.parse_args()
     primaries = {}
     for x in a.primary:
@@ -407,7 +444,8 @@ def main():
         primaries[fam] = var
     reg = P.Registry(a.registry or default_registry())
     t = time.time()
-    R = Runner(registry=reg, primaries=primaries)
+    import history_window as HW
+    R = Runner(registry=reg, primaries=primaries, window=HW.Window(a.window) if a.window == "wide" else None)
     for name, fn in FAMILIES.items():
         if a.only and name not in a.only and name != "control":
             continue
