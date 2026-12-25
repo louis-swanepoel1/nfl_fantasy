@@ -1,20 +1,24 @@
 #!/bin/bash
 # arm.sh: one arm of the share-split + R4 rebuild (reports/share_split_r4_rebuild.md). Offline after the raw cache
 # is filled. Nothing is written outside ARMS/<name>.
-#   arm.sh make  NAME SPLIT_POS R4   # SPLIT_POS: none | WR,TE | WR,TE,RB ; R4: 0 | 1 ; code copy + cache copy + rows
+#   arm.sh make  NAME SPLIT_POS R4 [PACK_POS]   # SPLIT_POS: none | WR,TE | WR,TE,RB ; R4: 0 | 1 ; code copy + cache copy
+#                                               # + rows; PACK_POS (or env PACK_POS; default SPLIT_POS): the positions
+#                                               # still to move in PACKS (rows.py compose's 6th argument)
 #   arm.sh store NAME                # feature store (legacy, and the player group under R4), labels, champion walk, matrices
 #   arm.sh wf    NAME POS [SEED]     # the walk-forward file rebuilt week by week (WR, TE: train_blend.extend; RB: rebuild_rb)
-# PACKS: data/training packs from BEFORE the split (the move is applied once).
-# Env: BASE (the worktree with the raw cache and the venv), ARMS, OFF (cache of off rows), ON (cache of on rows),
+# PACKS: data/training packs in which PACK_POS have not been moved yet (the move is applied once per position).
+# Env: BASE (the worktree with the raw cache and the venv), CODE (default BASE: the checkout whose HEAD is the arm's
+# code), ARMS, OFF (cache of off rows), ON (cache of on rows),
 # OLDWF (the published walk-forward files: the frozen grid choices), SEASON, WEEK.
 set -euo pipefail
 export LEDGER_DIR=${LEDGER_DIR:?} OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONHASHSEED=0
 P=$BASE/.cache/venv/bin/python
+CODE=${CODE:-$BASE}
 cmd=$1; name=$2; A=$ARMS/$name
 case $cmd in
 make)
-  split=$3; r4=$4
-  mkdir -p "$A"; (cd "$BASE" && git archive HEAD) | tar -x -C "$A"
+  split=$3; r4=$4; pack_pos=${5:-${PACK_POS:-$split}}
+  mkdir -p "$A"; (cd "$CODE" && git archive HEAD) | tar -x -C "$A"
   if [ "$split" != none ]; then
     tup=$(echo "$split" | sed 's/[A-Z]*/"&"/g'); 
     sed -i "s/^SHARE_SPLIT_TUNED = .*/SHARE_SPLIT_TUNED = True/; s/^SHARE_SPLIT_POS = ([^)]*)/SHARE_SPLIT_POS = ($tup,)/" "$A/scripts/model.py"
@@ -26,7 +30,7 @@ make)
   grep -n "^SHARE_SPLIT_TUNED\|^SHARE_SPLIT_POS\|^DERIVED_R4" "$A/scripts/model.py" "$A/scripts/own_model.py"
   mkdir -p "$A/.cache"; tar -C "$BASE/.cache" --exclude=./venv --exclude='./matrix_rows_*' --exclude=./own_model_rows.json.gz --exclude=./blend/mat --exclude=./blend/ranks -cf - . | tar -x -C "$A/.cache"
   if [ "$split" != none ]; then
-    (cd "$A" && $P scripts/dev/splitr4/rows.py compose "$OFF" "$ON" "$A" "$split" "${PACKS:?the packs from before the split}")
+    (cd "$A" && $P scripts/dev/splitr4/rows.py compose "$OFF" "$ON" "$A" "$split" "${PACKS:?the packs in which PACK_POS have not been moved}" "$pack_pos")
   else
     cp "$OFF"/matrix_rows_${SEASON}_*.json "$A/.cache/"
   fi
