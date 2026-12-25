@@ -5,6 +5,48 @@ weight" in the WR target share itself, and said an old season (2022) must not si
 `reports/registry/wr_recent_weight.jsonl` (one primary, registered and committed before any score). Method:
 `reports/derivation_protocol.md`. Driver: `scripts/dev/wrrecent/search.py`. Nothing live changed.
 
+## In short (final, 25 Dec 2026)
+
+1. **More recent weight does not help.** Verdict: **not adopted; no form passes stage 1.** Nothing was wired and
+   nothing live changed. The served WR number (the Blend) was never rebuilt, because the registered gate failed first,
+   so the points below are from the Base model refitted every week.
+2. **Close calls and miss size do not move.** The best form found (F*): close-pair pick-right +0.01 points of a per
+   cent (SE 0.04; today 54.18% on 33,069 close pairs), miss size (MAE) 0.002% worse (z -0.6; today 4.7149 on 11,227 WR
+   rows). All 29 forms sit within 0.03% of today's MAE.
+3. **Share error:** the forms picked season by season beat today's target share by +0.024% (z +0.4); the gate needed
+   z 2. Today's 25% on the last 4 games is the data's own optimum; 40% is -0.09% (z -1.1), 50% -0.31% (z -2.2).
+4. **The form:** F* = 40% of a 6-game window + 60% season (today: 25% of a 4-game window + 75% season). Its small edge
+   comes from keeping last season's games longer in games 3 to 5, not from recency. As pure decay, a WR's target share
+   has a half-life of about 6 games (RB usage: about 2).
+5. **Recent targets already count**, and the test says they count at about the right weight. The one lead left is the
+   games 3 to 5 reading, which needs its own registered test.
+
+**Season by season, 2026 as one of six** (z; + = better than today):
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|
+| Season-by-season picks, share error | (no earlier season) | -1.7 | -0.1 | -2.1 | +2.4 | +2.1 |
+| F* in the Base model, miss size | +1.2 | -0.7 | -0.4 | +1.0 | -1.1 | -1.7 |
+| 40% on the last 4, share error | +0.8 | -1.9 | -1.8 | +1.7 | -0.8 | -0.9 |
+
+No old season sinks it: no season is below z -2 for more weight on the last 4 (2022 and 2023 are its two weakest,
+about equally), and without 2022 the answer is the same (30% +0.02%, z +0.6; 40% -0.03%, z -0.4). On the share error the picks are clearly worse in 2024 and clearly better in
+2025 and 2026, which nets to level. Seeds: not run (seeds belong to the Blend's trees; the Base refit has none), so
+"worse on more than one seed" cannot be read here.
+
+**Named WRs:** the Week 16 replay was not run (no Blend arm exists). On the latest week the stored rows hold, 2026
+Week 12, in expected targets for the top 36 WRs under F*: mean move 0.08 targets; 1 moves 0.3+ and none 0.5+. Largest:
+Lamb +0.42, Rice +0.21, Washington -0.21, D. Smith -0.19, Collins -0.16.
+
+**Switching on:** there is nothing to switch on. No switch exists in the tree, `FIELDS_VERSION` stays 20, no
+`tests/test_wr_recent.py` was written, no WR rebuild is needed and no season guard applies. Had a form passed, it would
+have needed: `FIELDS_VERSION` 20 to 21, the WR store and walk-forward rebuilt and pushed to `blend-train` on the
+owner's OK, and a test refusing the switch at version 20.
+
+**Not run, with the reason (stage-1 gate FAIL, no Blend arms):** seeds 2 and 3 and the seed-noise row; the triggered
+recency on/off check (the double-count question is moot with no form on; the 0.10 lean is unchanged); clean seasons;
+the Base member alone; the Week 16 replay. Everything that was run, losers included, is in the tables below.
+
 ## Stage 1 (Base level): result
 
 **Gate: FAIL. No form passes stage 1, so no Blend rebuild and nothing to wire.** The registered rule picks the form on
