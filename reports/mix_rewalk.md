@@ -158,3 +158,11 @@ Independent re-check (the report worker's own code, not the scoring tools'; scra
 - **Not confirmed:** nothing recorded failed the re-check. The WR share window rows were not re-walked here; T1's verdict was recomputed from its saved seasons only. Section 4's "without" numbers are estimates, as it says.
 - **Tests:** `tests.test_protocol`, `tests.test_share_part`, `tests.test_season_rescore` pass with numpy hidden (71 tests, 4 skipped). `docs_check.py` does not apply (it checks CLAUDE.md and BACKLOG.md moves; neither is touched).
 - **Nothing live changed:** `scripts/with_without.py`, `scripts/own_model.py`, `scripts/blend_model.py` and `data/` are identical to the merge base (4850f4d4). `MIX` True, `MIX_POS` RB, WR, TE, `R4_VALUES["PART_N"]` WR 12.
+
+Project manager's review (25 Dec 2026, a third set of code, from `mix_rows.npz` and the registry):
+- **The four mix primaries recompute.** Rows, moved rows, gain and z for every season at RB, WR, TE and together equal the table (together 2022 z -1.97 on 4,183 rows; moved rows 2022 z -2.03 on 508). B = max(0, A + delta) on every scored row; unmoved rows are untouched.
+- **Registry:** 31 registrations, 31 results, 6 primaries, each registered before its result. The five scored primaries carry `protocol.verdict`'s own output (sound path for the four mix lines; no path for WR's share window, "worse on the rows it targets (z -1.54, n 3263)"); the sixth is recorded as not scored.
+- **How narrow the pass together is.** 2022 sits 0.03 of a z inside the cut, 2022's moved rows alone are past it (-2.03), and 539 rows the mix moves live are not scored. Read "passes" for RB+WR+TE together as "not blocked", not as support. The per-position passes are not narrow at RB or WR (worst season -1.47, -0.86); TE's 2022 is -1.85.
+- **Switches:** unchanged and nothing new added. `with_without.MIX` True, `MIX_POS` RB, WR, TE, `R4_VALUES["PART_N"]` WR 12, as on the merge base; no file outside `reports/` and `scripts/dev/` differs.
+- **Tests:** `tests.test_protocol`, `test_share_part`, `test_season_rescore`, `test_with_without` pass with numpy hidden (98 tests, 4 skipped).
+- **Not re-run by the review:** the WR share window walks (T1's two walks equal the morning's saved walks on every row, by its own check) and pick-right (re-counted once, by the report worker).
