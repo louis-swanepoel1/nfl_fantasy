@@ -1548,12 +1548,102 @@ def blend_values(ctx: Ctx, inp: Inputs, wk: int, now: datetime, locked_teams: se
                                                                      "fallback": on})
         return plays_hurt_values(res, inp, wk, live)
     mv, pv, nv, notes, summary = shared(ctx, ("blend", wk), run)
+    mv, pv = rb_first_game(ctx, inp, wk, mv, pv, warnings)      # derived_rbfirst (OFF: the same objects back)
     ctx.matrix_values, ctx.pregame_values, ctx.next_values = mv, pv, nv
     ctx.blend_summary = summary
     warnings.extend(w for w in notes if w not in warnings)
     w = neutral_median_warning(mv)
     if w and w not in warnings:
         warnings.append(w)
+
+
+def rb_first_team(rbs: dict, out_backs: dict, car_share: dict, played_prev) -> dict:
+    """derived_rbfirst's live definition for one team: {Sleeper id: (top1_present, out_share_new)} for its backs.
+    rbs: {Sleeper id: gsis} of the team's RBs present (Sleeper's team, not ruled out); out_backs: {Sleeper id: gsis}
+    of its backs ruled out or gone (spikes.key_mate_out's rule: expected out by the one status rule, or traded or
+    released; never one only in doubt or hurt-pending); car_share: {gsis: carry share over the team's last four
+    games} (spikes.team_shares); played_prev: gsis with a stat line in the team's previous game this season.
+    The event is read on the largest-share back out (reg.py's games since == 1): his share when he played the
+    previous game, else 0. Top-1 present: the present back with the largest prior carry share (above 0)."""
+    outs = sorted(((car_share.get(g) or 0.0, pid, g) for pid, g in out_backs.items() if g), reverse=True)
+    new = outs[0][0] if outs and outs[0][2] in played_prev else 0.0
+    ranked = sorted(((car_share.get(g) or 0.0, pid) for pid, g in rbs.items() if g), reverse=True)
+    top = ranked[0][1] if ranked and ranked[0][0] > 0 and (len(ranked) == 1 or ranked[1][0] < ranked[0][0]) else None
+    return {pid: (pid == top, new) for pid in rbs}
+
+
+def rb_first_inputs(ctx: Ctx, inp: Inputs, wk: int) -> dict:
+    """{Sleeper id: (top1_present, out_share_new)} for this week's RBs, league-wide (rb_first_team per team).
+    Statuses by the one rule through waivers.mates_out (the more serious of the report and Sleeper's; hurt-pending
+    players are in doubt, not out; traded or released backs are out on live builds)."""
+    import spikes
+    import waivers
+    d, sp_all = ctx.cur, inp.sleeper_players or {}
+    teams = defaultdict(dict)
+    for pid, sp in sp_all.items():
+        if sp.get("position") == "RB" and sp.get("team"):
+            t = nflverse_team(sp["team"])
+            if t:
+                teams[t][pid] = d.gsis_for(sp)
+    pending, cache, out = waivers.hurt_pending_ids(ctx), {}, {}
+    for team, rbs in teams.items():
+        prev = next((w for w in range(wk - 1, 0, -1) if (team, w) in d.team), None)
+        if prev is None:
+            continue
+        waivers.mates_out(ctx, inp, team, "RB", wk, "", cache)     # fills cache[team]: its listed or gone players
+        outs = {m["pid"]: d.gsis_for(sp_all.get(m["pid"]) or {}) for m in cache.get(team) or []
+                if m.get("pos") == "RB" and m["pid"] not in pending
+                and (m.get("gone") is not None or AV.expected_out(m.get("status")))}
+        present = {pid: g for pid, g in rbs.items() if pid not in outs}
+        shares = {g: c for g, (_, c) in spikes.team_shares(d, team, wk).items()}
+        played = {r["player_id"] for r in d.by_team_week.get((team, prev), [])}
+        out.update(rb_first_team(present, outs, shares, played))
+    return out
+
+
+def rb_first_entries(values: dict | None, pos_of, inputs: dict) -> dict | None:
+    """A copy of this week's values with each targeted RB's served Blend number shifted (derived_rbfirst.shift on
+    `healthy`, `value` = that x his chance, the shift kept as derived_rbfirst.MARK). Only entries the Blend served
+    (a recipe); an entry already marked or frozen from the ledger's pre-kickoff number is left alone. OFF: the
+    same dict back."""
+    import derived_rbfirst as RF
+    if not RF.is_on() or not values:
+        return values
+    out = dict(values)
+    for sid, e in values.items():
+        if (not isinstance(e, dict) or not e.get("recipe") or RF.MARK in e or e.get("pregame_frozen")
+                or not isinstance(e.get("healthy"), (int, float)) or sid not in inputs):
+            continue
+        top1, new = inputs[sid]
+        h = RF.shift(float(e["healthy"]), pos_of(sid), top1, new)
+        if h != e["healthy"]:
+            out[sid] = dict(e, healthy=round(h, 2), value=round(h * float(e.get("p_play") or 0.0), 2),
+                            **{RF.MARK: round(h - float(e["healthy"]), 4)})
+    return out
+
+
+def rb_first_game(ctx: Ctx, inp: Inputs, wk: int, mv: dict, pv: dict, warnings: list) -> tuple:
+    """The RB first-game shift (scripts/derived_rbfirst.py, switch OFF) on this week's served RB numbers and their
+    pre-kickoff copies, never next week, later weeks or rest of season (the effect is one game). OFF, the same
+    objects come back and nothing is read; on any failure the values stay as served and a warning says so."""
+    import derived_rbfirst as RF
+    if not RF.is_on():
+        return mv, pv
+    try:
+        sp = inp.sleeper_players or {}
+
+        def pos_of(sid):
+            return (sp.get(sid) or {}).get("position")
+
+        def run():
+            ins = rb_first_inputs(ctx, inp, wk)
+            return rb_first_entries(mv, pos_of, ins), rb_first_entries(pv, pos_of, ins)
+        return shared(ctx, ("rb_first", wk), run)
+    except Exception as e:  # noqa: BLE001  (owner first: the served numbers stand)
+        msg = f"RB first-game shift not applied ({type(e).__name__}: {e})"
+        if msg not in warnings:
+            warnings.append(msg)
+        return mv, pv
 
 
 NO_NEUTRAL_MEDIAN = ("Future lineups: the saved blend copy has no neutral-game median, so RB/WR/TE weeks after next "
