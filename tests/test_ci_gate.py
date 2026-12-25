@@ -399,5 +399,180 @@ class RanksGate(unittest.TestCase):
         self.assertLess(text.index("rm -f .cache/db_fpecr_latest.csv"), text.index("python scripts/build_board.py"))
 
 
+
+# Confirmed final (registry reports/registry/final_confirmed.jsonl, primary confirmed_after_clock): a game longer
+# than 4 h. The grid the registry fixed: moments after kickoff x the feed now x what ran since.
+CK = datetime(2026, 12, 27, 21, 25, tzinfo=UTC)          # SF@KC, a Sunday late game
+CFIN = CK + ci_gate.GAME_LENGTH
+GAME = {"season": "2026", "week": "16", "home_team": "KC", "away_team": "SF", "k": CK}
+MOMENTS = [timedelta(hours=3, minutes=59), timedelta(hours=4), timedelta(hours=4, minutes=8),
+           timedelta(hours=5, minutes=30), timedelta(hours=6, minutes=59), timedelta(hours=7)]
+FEEDS = {"complete": True, "in_game": False, "feed missing": None}
+SCENARIOS = ("no run", "run before final", "run after final unconfirmed", "run after final confirmed")
+
+
+def _cell(moment, feed, scenario):
+    """(now, run_starts, status, seen) for one grid cell. A run after the final starts at the 4 h mark (the
+    4 h 08 cron in practice) and has finished; seen is what that deployed build saw of the game."""
+    now = CK + moment
+    runs = {"no run": [], "run before final": [CFIN - timedelta(minutes=30)]}.get(scenario, [CFIN])
+    seen = {"run after final unconfirmed": False, "run after final confirmed": True}.get(scenario, False)
+    return now, runs, {CK: FEEDS[feed]}, {CK: seen}
+
+
+def v2_grid(rule) -> tuple[int, int]:
+    """(V2, decisions): decisions where a build that saw the game unconfirmed closed its window. rule(now, runs,
+    status, seen) -> the window's verdict ("build", "waiting", "pending", "closed", "cap") or None (no window)."""
+    v2 = n = 0
+    for m in MOMENTS:
+        for feed in FEEDS:
+            for sc in SCENARIOS:
+                verdict = rule(*_cell(m, feed, sc))
+                if verdict is None:
+                    continue
+                n += 1
+                v2 += verdict in ("closed", "cap") and sc == "run after final unconfirmed"
+    return v2, n
+
+
+def _before(now, runs, status, seen):
+    """claude/stale-final's decide_final: any counted build since the 4 h mark closes the window."""
+    build, why = ci_gate.decide_final([CK], now, runs)
+    return None if why.startswith("no game") else "build" if build else "closed"
+
+
+def _after(now, runs, status, seen):
+    rows = ci_gate.final_windows([CK], now, runs, status=status, seen=seen)
+    return rows[-1][1] if rows else None
+
+
+def _gate_runs_only(now, runs, status, seen):
+    """Diagnostic gate_runs_only (registered, not built): skip while the feed says not complete, else today's rule."""
+    rows = ci_gate.final_windows([CK], now, runs, status=status)       # no seen: what the build saw is never read
+    return rows[-1][1] if rows else None
+
+
+class ConfirmedFinalGate(unittest.TestCase):
+    def test_v2_grid_before_and_after(self):
+        before, after, diag = v2_grid(_before), v2_grid(_after), v2_grid(_gate_runs_only)
+        print(f"\nV2 (decisions where an unconfirmed build closes the window): before {before[0]} of {before[1]}, "
+              f"after {after[0]} of {after[1]}, gate_runs_only {diag[0]} of {diag[1]}")
+        self.assertGreater(before[0], 0)
+        self.assertEqual(after[0], 0)
+        self.assertEqual((before[1], after[1]), (60, 60))     # 5 moments in the window x 3 feeds x 4 scenarios
+        self.assertGreater(diag[0], 0, "reading what the build saw is what closes the gap")
+
+    def test_the_408_build_that_saw_it_unconfirmed_does_not_close_the_window(self):
+        now = CFIN + timedelta(minutes=53)
+        b = [CFIN + timedelta(minutes=8)]
+        self.assertFalse(ci_gate.decide_final([CK], now, b)[0], "before: the 4 h 08 build closed it")
+        build, why = ci_gate.decide_final([CK], now, b, status={CK: True}, seen={CK: False})
+        self.assertTrue(build, why)
+        self.assertIn("unconfirmed", why)
+
+    def test_decision_table_row_by_row(self):
+        now, after = CFIN + timedelta(minutes=53), [CFIN + timedelta(minutes=8)]
+        D = lambda **kw: ci_gate.final_windows([CK], now, kw.pop("runs", after), **kw)[-1][1]  # noqa: E731
+        self.assertEqual(D(status={CK: None}, seen={CK: None}), "closed")             # no feed: today's rule
+        self.assertEqual(D(status={CK: None}, runs=[]), "build")
+        self.assertEqual(D(status={CK: False}, seen={CK: True}), "waiting")           # not complete: skip, open
+        self.assertEqual(D(status={CK: False}, runs=[]), "waiting")
+        self.assertEqual(D(status={CK: True}, runs=[]), "build")                      # complete, nothing since
+        self.assertEqual(D(status={CK: True}, seen={CK: True}), "closed")             # the build saw it final
+        self.assertEqual(D(status={CK: True}, seen={CK: False}), "build")             # saw it unconfirmed
+        self.assertEqual(D(status={CK: True}, seen={CK: False}, running=after), "pending")
+        self.assertEqual(D(status={CK: True}, seen={CK: False}, runs=[now - timedelta(minutes=20)]), "pending")
+        self.assertEqual(D(status={CK: True}, seen={CK: None}), "closed")             # unreadable: never loop
+        self.assertEqual(D(status={CK: True}, seen={CK: False}, runs=after + [CFIN + timedelta(minutes=23)]), "cap")
+        # Other games in their own windows are decided on their own: one waiting doesn't stop another's build.
+        k2 = CK - timedelta(minutes=20)
+        build, why = ci_gate.decide_final([CK, k2], now, [], status={CK: False, k2: True})
+        self.assertTrue(build, why)
+        self.assertFalse(ci_gate.decide_final([CK, k2], now, [], status={CK: False, k2: False})[0])
+        # No keywords: exactly the old rule and reasons.
+        self.assertEqual(ci_gate.decide_final([CK], now, after),
+                         (False, f"a build started at {after[0]:%H:%M} UTC, after a game went final at {CFIN:%H:%M} UTC"))
+
+    def test_clock_constants_cannot_drift(self):
+        import gameclock
+        self.assertEqual(ci_gate.FINAL_WINDOW, gameclock.CONFIRM_WAIT)
+        self.assertEqual(ci_gate.GAME_LENGTH + ci_gate.FINAL_WINDOW, timedelta(hours=7))
+
+    def test_board_saw_reads_the_deployed_clock(self):
+        clock = {"built": _iso(CFIN + timedelta(minutes=8)), "week": 16, "confirmed": [], "unconfirmed": ["KC", "SF"],
+                 "clock_final": [], "feed": "sleeper"}
+        self.assertIs(ci_gate.board_saw(clock, [GAME], CFIN), False)
+        self.assertIs(ci_gate.board_saw(dict(clock, unconfirmed=[], confirmed=["KC", "SF"]), [GAME], CFIN), True)
+        self.assertIs(ci_gate.board_saw(dict(clock, unconfirmed=[], clock_final=["KC", "SF"], feed="none"), [GAME], CFIN), True)
+        self.assertIs(ci_gate.board_saw(dict(clock, built=_iso(CFIN - timedelta(minutes=5)), unconfirmed=[]), [GAME], CFIN), False)
+        self.assertIs(ci_gate.board_saw(dict(clock, week=17, unconfirmed=[]), [GAME], CFIN), True)
+        old = {"built": clock["built"], "week": 16, "kickoffs": {}}                    # a board before this change
+        self.assertIsNone(ci_gate.board_saw(old, [GAME], CFIN))
+        for junk in (None, {}, {"built": "x", "week": 16}, "html", [1]):
+            self.assertIsNone(ci_gate.board_saw(junk, [GAME], CFIN))
+
+    def test_feed_status_through_gameclocks_parser(self):
+        g = dict(GAME)
+        ok = lambda url: [{"status": "in_game", "week": 16, "home": "KC", "away": "SF"}]   # noqa: E731
+        self.assertEqual(ci_gate.feed_status({CK: [g]}, ok), {CK: False})
+        done = lambda url: [{"status": "complete", "week": 16, "home": "KC", "away": "SF"}]  # noqa: E731
+        self.assertEqual(ci_gate.feed_status({CK: [dict(GAME)]}, done), {CK: True})
+        unknown = lambda url: [{"status": "weird", "week": 16, "home": "KC", "away": "SF"}]  # noqa: E731
+        self.assertEqual(ci_gate.feed_status({CK: [dict(GAME)]}, unknown), {CK: None})
+        self.assertEqual(ci_gate.feed_status({CK: [dict(GAME, result="7")]}, ok), {CK: True}, "nflverse confirms")
+
+        def boom(url):
+            raise OSError("down")
+        for bad in (boom, lambda url: {"a": 1}, lambda url: "<html>", lambda url: None, lambda url: [1, "x", None]):
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(ci_gate.feed_status({CK: [dict(GAME)]}, bad), {CK: None})
+        with redirect_stdout(io.StringIO()):
+            look = ci_gate.site_seen({CK: [GAME]}, boom)
+            self.assertIsNone(look(CK))
+
+    def test_at_most_one_extra_build_on_the_15_minute_grid(self):
+        """A 3 h window, a gated cron every 15 minutes from 4 h 08. A regular build at 4 h 10 saw the game
+        unconfirmed; the game ends at 4 h 40 and the feed says complete from 4 h 45. Each build deploys 10 minutes
+        after it starts and saw what the feed said when it started (flap: it always saw it unconfirmed)."""
+        for flap in (False, True):
+            complete_at = CFIN + timedelta(minutes=45)
+            runs = [(CFIN + timedelta(minutes=10), False)]       # (start, saw it confirmed)
+            extra = 0
+            t = CFIN + timedelta(minutes=8)
+            while t <= CFIN + ci_gate.FINAL_WINDOW:
+                deployed = [r for r in runs if r[0] + timedelta(minutes=10) <= t]
+                seen = {CK: deployed[-1][1]} if deployed else {CK: None}
+                build, why = ci_gate.decide_final([CK], t, [r[0] for r in runs], status={CK: t >= complete_at}, seen=seen)
+                if build:
+                    extra += 1
+                    runs.append((t, t >= complete_at and not flap))
+                t += timedelta(minutes=15)
+            self.assertEqual(extra, 1, f"flap={flap}: {runs}")
+            self.assertTrue(runs[-1][0] >= complete_at)
+
+    def test_main_never_raises_when_the_feeds_fail(self):
+        import sources
+        now = CFIN + timedelta(minutes=53)
+
+        def boom(*a, **k):
+            raise OSError("network")
+
+        class F:
+            def schedule_all(self):
+                return [dict(GAME)]
+        for builds in ([], [(CFIN + timedelta(minutes=8), False)]):
+            with tempfile.NamedTemporaryFile("r", suffix=".out") as fh, \
+                    mock.patch.dict(os.environ, {"GITHUB_OUTPUT": fh.name, "GATE_SCHEDULE": "38 2 * * 1"}), \
+                    mock.patch.object(ci_gate, "_get", boom), \
+                    mock.patch.object(ci_gate, "recent_builds", lambda now, recent=None: list(builds)), \
+                    mock.patch.object(sources, "Fetcher", F), mock.patch.object(sources, "kickoff_utc", lambda g: g["k"]), \
+                    mock.patch.object(ci_gate, "datetime", mock.Mock(now=lambda tz=None: now, fromisoformat=datetime.fromisoformat)), \
+                    redirect_stdout(io.StringIO()) as out:
+                ci_gate.main()
+                got = Path(fh.name).read_text()
+            self.assertIn("build=true" if not builds else "build=false", got, out.getvalue())
+            self.assertIn("unavailable", out.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
