@@ -391,3 +391,21 @@ blend file or `BACKLOG.md` is in the diff; there is no switch in this project.
 One number to keep in view: if Sleeper's feed is routinely slow to say "complete", per-game status costs extra fast
 builds and November would pass 2,000 (the report's estimate is about 2,058, the reviewer's about 2,014). The feed's
 speed is unmeasured. The repo is public, so the minutes are free either way.
+
+## Fix round (25 Dec 2026, after PR 140 merged into the branch)
+Owner, 25 Dec: "If we found something that could improve or could be helpful, it should be implemented regardless of
+when it's necessary". The repo is public, so Actions minutes are free. Closed in this round:
+
+| open point | change | test |
+|---|---|---|
+| Sunday early (a) under a 15-minute cron delay was 4 h 38 (bar 4 h 30) | `.github/workflows/board.yml`: gated `8 22 * 11,12,1 0` (22:08 UTC, 00:08 SAST Mon; EST months). Its EDT twin, 21:08 Sunday, is already there all year (`8 21 * * 0`, team-news). The gate stops it when no 18:00 game is in its final window or a build since the 4 h mark saw them final | `test_f2_sunday_early_meets_4_h_30_with_a_15_minute_cron_delay` (8 games' build at 4 h 23 in Nov, Dec, Jan; EDT 4 h 08), `test_the_2208_cron_is_a_no_op_when_nothing_is_due` |
+| Review note 5, 2027: daylight time runs to 7 Nov, so the Sun 31 Oct late and night games and Mon 1 Nov's game had no wait-out cron | `23 7 * 9,10 1,2` and `8,28 3 * 9,10 1` now `9-11` (the other EDT lines already ran Sep-Nov; Sunday-day EDT lines never fall in November, as the first Sunday of November is always EST). In EST November weeks the extra stops land at 6 h 03 in the window and stop in the gate | `test_2027_daylight_time_into_november_has_its_crons`: every 2027 slot from 31 Oct to 11 Nov (EDT and EST) has a gated cron at 4 h 00-4 h 30 and a cron at 7 h 00-7 h 21 |
+| Issue 11 (review note 7): the gate read nflverse's "LA" while the deployed board lists "LAR" | One code for comparisons, the existing `sources.nflverse_team` (already the model's; `SLEEPER_TO_NFLVERSE_TEAM`: LAR, WSH, JAC to LA, WAS, JAX). `ci_gate.board_saw` reads both the board's clock lists and the schedule's teams through it; `gameclock.sleeper_status` uses it too (same mapping as before). LV/OAK don't appear in the feeds the gate reads | `test_board_saw_reads_the_deployed_clock` (a Rams game: "LAR" unconfirmed reads False, "LAR"/"WSH" confirmed reads True) |
+
+Minutes: November's gate stops rise 37 to 61 (+24), the worst month 1,946 to 1,970, under the test's 1,975
+(`test_new_crons_fit_the_minutes`; the stop cap there 45 to 65; `tests/test_team_news.py` week cap 28 to 29 crons).
+Each change was broken on purpose and its test failed (the two `9-11` lines, the 22:08 line, the team-code mapping).
+
+Still open, as written above: B3; the 0-25-minute pre-7 h build that can be followed by one more; no wait-out cron
+for the odd games; the gate reads only the last 20 runs; the feed's speed is unmeasured; the page's held "Live" row.
+

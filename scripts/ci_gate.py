@@ -75,6 +75,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from gameclock import GAME_LENGTH  # noqa: E402  (the one game clock: a game is final this long after kickoff)
 import gameclock  # noqa: E402  (confirmed final: CONFIRM_WAIT, the Sleeper feed's parser)
+from sources import nflverse_team  # noqa: E402  (one team code: LAR/LA, WSH/WAS, JAC/JAX)
 
 INACTIVES_MIN = 90       # inactives published this long before kickoff
 SLACK_MIN = 5            # ... give or take a few minutes
@@ -268,12 +269,13 @@ def board_saw(clock, games: list[dict], fin: datetime) -> bool | None:
             return True
         if built < fin:
             return False
-        lists = {k: set(clock.get(k) or ()) for k in ("confirmed", "unconfirmed", "clock_final")}
+        # The deployed board shows page codes ("LAR"), the schedule nflverse's ("LA"): both read as nflverse's.
+        lists = {k: {nflverse_team(t) for t in clock.get(k) or ()} for k in ("confirmed", "unconfirmed", "clock_final")}
         if not any(k in clock for k in lists):
             return None
         vals = []
         for g in games:
-            teams = {g["home_team"], g["away_team"]}
+            teams = {nflverse_team(g["home_team"]), nflverse_team(g["away_team"])}
             vals.append(False if teams & lists["unconfirmed"] else
                         True if teams <= lists["confirmed"] | lists["clock_final"] else None)
         return _all(vals)

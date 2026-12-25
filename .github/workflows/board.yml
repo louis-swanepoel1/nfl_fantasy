@@ -50,7 +50,7 @@ on:
     # in early Nov):
     #   Thu night 01:15 Fri          final 05:15             crons 05:23, 06:08 Fri
     #   EDT Thu night 00:15 Fri      final 04:15             crons 04:23 (+ 05:23) Fri
-    #   Sun early 18:00              final 22:00             crons 22:23, 22:53, 23:23 (+ team-news 23:58 ...)
+    #   Sun early 18:00              final 22:00             crons 22:08, 22:23, 22:53, 23:23 (+ team-news 23:58 ...)
     #   EDT Sun early 17:00          final 21:00             team-news 21:08; 21:53, 22:23 (Sep-Oct); 22:58 ...
     #   Sun late 21:05 and 21:25     finals 01:05, 01:25 Mon crons 01:33, 02:23 Mon
     #   EDT Sun late 20:05 and 20:25 finals 00:05, 00:25 Mon team-news 00:08 ... 00:53 (none added)
@@ -69,13 +69,13 @@ on:
     # game final whatever the feed says; the gate's window runs 30 minutes past it (to kickoff + 7 h 30) and one
     # cron per slot at 7 h 00-7 h 20 builds once unless the deployed board already saw it final:
     #   Thu night 01:15 Fri, Sun night 01:20 Mon, Mon night 01:15 Tue   08:23 (7 h 08, 7 h 03, 7 h 08)
-    #   EDT copies 00:15 / 00:20                                         07:23 (Sep-Oct; Fridays Sep-Nov)
+    #   EDT copies 00:15 / 00:20                                         07:23 (Sep-Nov: US daylight time can run to 7 Nov)
     #   Late-season Sat night 01:00 / 01:20 Sun                          08:08, 08:23 (Dec-Jan)
     #   Sun early 18:00                                                  01:03 Mon (EDT 17:00: the 00:08 team-news cron)
     #   Sun late 21:05 / 21:25                                           the 04:10 build (7 h 05), 04:38 (7 h 13)
-    #   EDT Sun late 20:05 / 20:25                                       03:08, 03:28 Mon (Sep-Oct)
+    #   EDT Sun late 20:05 / 20:25                                       03:08, 03:28 Mon (Sep-Nov)
     #   Christmas 21:30, 01:15; Sat 26 Dec 21:30; Sat 2 Jan 21:30        04:38 26 and 27 Dec, 08:23 26 Dec, 04:38 3 Jan
-    # PR 139's long-game crons ~+8 to 19 gate stops a month; the follow-up's ~+29 (Sep, Oct) to ~+42 (Dec, Jan), ~1
+    # PR 139's long-game crons ~+8 to 19 gate stops a month; the follow-up's ~+29 (Sep, Oct) to ~+61 (Nov), ~1
     # minute each. A normal week adds no build; a long game whose feed never says complete adds at most one.
     # Left to the regular builds: Saturday afternoons (final ~01:30-02:00 Sun, the 04:10 build) and
     # odd games (Wednesday openers, Thanksgiving, Black Friday, the 00:35 Fri international game).
@@ -94,7 +94,7 @@ on:
     # and Wednesday's 16:10: 8 a week, at most ~10 more minutes each (~3.5 min locally for 11
     # teams): up to ~345 a month, ~1,425 in all (~1,525 Sep-Nov), so the owner's builds never compete for minutes;
     # with the post-game builds (+~150 a month, +~200 in Oct and Nov) and training (~175), ~1,750 (~1,900 in Oct);
-    # with the long-game and wait-out crons (gate stops) ~1,730-1,950 (worst Nov ~1,946; tests/test_ci_gate.py
+    # with the long-game and wait-out crons (gate stops) ~1,740-1,970 (worst Nov ~1,970; tests/test_ci_gate.py
     # test_new_crons_fit_the_minutes). R2 can add a fast build (~8.5) per kickoff whose feed lags past the first
     # post-4 h cron (unmeasured; ~0 if Sleeper marks games complete within minutes).
     - cron: "10 4 * * *"
@@ -162,7 +162,7 @@ on:
     # per slot, when the build's clock rules a game final whatever the feed says (gameclock.CONFIRM_WAIT); the gate
     # builds once if the deployed board didn't see it final, else it stops in the gate (~1 minute).
     - cron: "23 8 * 11,12,1 1,2,5"      # final whistle (wait-out: Thu night 7 h 08, Sun night 7 h 03, Mon night 7 h 08)
-    - cron: "23 7 * 9,10 1,2"           # final whistle (wait-out: EDT Sun night 7 h 03, EDT Mon night 7 h 08)
+    - cron: "23 7 * 9-11 1,2"           # final whistle (wait-out: EDT Sun night 7 h 03, EDT Mon night 7 h 08; Nov: daylight time can run to 7 Nov)
     - cron: "23 7 * 9-11 5"             # final whistle (wait-out: EDT Thu night 7 h 08)
     - cron: "8,23 8 * 12,1 0"           # final whistle (wait-out: late-season Sat night 01:00 7 h 08, 01:20 7 h 03)
     - cron: "38 4 26,27 12 *"           # final whistle (wait-out: Christmas and Sat 26 Dec late games, 21:30, 7 h 08)
@@ -170,9 +170,10 @@ on:
     - cron: "23 8 26 12 *"              # final whistle (wait-out: Christmas night game, 01:15 Sat, 7 h 08)
     - cron: "3 1 * 11,12,1 1"           # final whistle (wait-out: Sun early 18:00, 7 h 03, before 21:05's 4 h mark; EDT 17:00 has Mon 00:08)
     - cron: "38 4 * 11,12,1 1"          # final whistle (wait-out: Sun late 21:25, 7 h 13; 21:05 has the 04:10 build)
-    - cron: "8,28 3 * 9,10 1"           # final whistle (wait-out: EDT Sun late 20:05 and 20:25, 7 h 03)
+    - cron: "8,28 3 * 9-11 1"           # final whistle (wait-out: EDT Sun late 20:05 and 20:25, 7 h 03; Nov as above)
     # Per game (R2): Sunday early had no gated cron between kickoff + 4 h 23 and 5 h 58; one long game no longer
     # holds back the other early games' build, and it gets its own build once it is complete.
+    - cron: "8 22 * 11,12,1 0"          # final whistle (per game: Sun early 18:00, 4 h 08, 4 h 23 with a 15-minute delay; EDT 17:00 has 21:08)
     - cron: "53 22 * 11,12,1 0"         # final whistle (per game: Sun early 18:00, 4 h 53)
     - cron: "23 23 * 11,12,1 0"         # final whistle (per game: Sun early 18:00, 5 h 23)
     - cron: "53 21 * 9,10 0"            # final whistle (per game: EDT Sun early 17:00, 4 h 53)

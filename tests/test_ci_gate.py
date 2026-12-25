@@ -511,6 +511,15 @@ class ConfirmedFinalGate(unittest.TestCase):
         self.assertIs(ci_gate.board_saw(dict(clock, unconfirmed=[], clock_final=["KC", "SF"], feed="none"), [GAME], CFIN), True)
         self.assertIs(ci_gate.board_saw(dict(clock, built=_iso(CFIN - timedelta(minutes=5)), unconfirmed=[]), [GAME], CFIN), False)
         self.assertIs(ci_gate.board_saw(dict(clock, week=17, unconfirmed=[]), [GAME], CFIN), True)
+        # Issue 11: the deployed board shows page codes ("LAR", display.page_board), the schedule nflverse's ("LA").
+        rams = dict(GAME, home_team="LA", away_team="WAS")
+        self.assertIs(ci_gate.board_saw(dict(clock, unconfirmed=["LAR"]), [rams], CFIN), False)
+        self.assertIs(ci_gate.board_saw(dict(clock, unconfirmed=[], confirmed=["LAR", "WAS"]), [rams], CFIN), True)
+        self.assertIs(ci_gate.board_saw(dict(clock, unconfirmed=[], clock_final=["WSH", "LAR"]), [rams], CFIN), True)
+        self.assertIs(ci_gate.board_saw(dict(clock, unconfirmed=[], confirmed=["LA", "WAS"]), [rams], CFIN), True)
+        self.assertEqual([nflverse_team(t) for t in ("LAR", "WSH", "JAC", "LA", "KC", None)],
+                         ["LA", "WAS", "JAX", "LA", "KC", None])
+        self.assertEqual(nflverse_team(display.page_team("LA")), "LA")     # the page's code reads back the same
         old = {"built": clock["built"], "week": 16, "kickoffs": {}}                    # a board before this change
         self.assertIsNone(ci_gate.board_saw(old, [GAME], CFIN))
         for junk in (None, {}, {"built": "x", "week": 16}, "html", [1]):
@@ -594,7 +603,8 @@ class ConfirmedFinalGate(unittest.TestCase):
 # runs RUN_FOR and is on the site DEPLOY after it starts.
 # ---------------------------------------------------------------------------
 import gameclock  # noqa: E402
-from sources import ET, kickoff_utc  # noqa: E402
+from sources import ET, kickoff_utc, nflverse_team  # noqa: E402
+import display  # noqa: E402
 
 BASE = "5c185906"                       # main with PR 139: every "before"
 RUN_FOR, DEPLOY = timedelta(minutes=8), timedelta(minutes=10)
@@ -886,6 +896,28 @@ class FinalFollowUp(unittest.TestCase):
             self.assertLessEqual(b, H(5, 30), f"{k}: the long game's build at {_hm(b)}")
             self.assertLessEqual(len(gates), 2, f"{k}: {[_hm(g) for g in gates]}")
 
+    def test_f2_sunday_early_meets_4_h_30_with_a_15_minute_cron_delay(self):
+        # Fix round: the 22:08 cron (EST; EDT 17:00 has the all-year 21:08). Before it, 22:23 + 15 = 4 h 38.
+        for k in (datetime(2026, 12, 6, 18, 0, tzinfo=UTC), datetime(2026, 11, 8, 18, 0, tzinfo=UTC),
+                  datetime(2027, 1, 3, 18, 0, tzinfo=UTC), datetime(2026, 9, 20, 17, 0, tzinfo=UTC)):
+            a, b, gates = f2(ci_gate, self.CRONS, k, delay=timedelta(minutes=15))
+            self.assertIsNotNone(a, f"{k}")
+            self.assertLessEqual(a, H(4, 30), f"{k}: the 8 games' build at {_hm(a)}")
+            self.assertLessEqual(len(gates), 2, f"{k}: {[_hm(g) for g in gates]}")
+
+    def test_the_2208_cron_is_a_no_op_when_nothing_is_due(self):
+        # A Sunday 22:08 with no game at 18:00 (only later kickoffs, or none this week): no build, no fetch.
+        now = datetime(2026, 12, 6, 22, 8, tzinfo=UTC)
+        self.assertTrue(any(t == now for c, g in self.CRONS if g for t in firings(c, now, now + H(0, 1))))
+        later = [datetime(2026, 12, 6, 21, 5, tzinfo=UTC), datetime(2026, 12, 7, 1, 20, tzinfo=UTC)]
+        for kos in ([], later):
+            build, why = ci_gate.decide_any(kos, [], now, [])
+            self.assertFalse(build, why)
+        # ... and an 18:00 game already built after its 4 h mark closes the window.
+        k = datetime(2026, 12, 6, 18, 0, tzinfo=UTC)
+        build, why = ci_gate.decide_any([k], [], now, [k + H(4, 1)], status={k: (True,)}, seen={k: True})
+        self.assertFalse(build, why)
+
     def test_per_game_decision_rows(self):
         k, fin = CK, CFIN
         D = lambda now, runs, st, **kw: ci_gate.final_windows([k], now, runs, status={k: st}, **kw)[-1]  # noqa: E731
@@ -928,6 +960,26 @@ class FinalFollowUp(unittest.TestCase):
                 continue
             self.assertTrue(any(firings(c, k + H(7), k + H(7, 21)) for c in gated), f"{name}: no cron at 7 h 00-7 h 20")
 
+    def test_2027_daylight_time_into_november_has_its_crons(self):
+        # US daylight time ran to 7 Nov in 2027: the Sun 31 Oct games end on Mon 1 Nov UTC, the Mon 1 Nov game on
+        # Tue 2 Nov, all EDT; the Sun 7 Nov games are EST. Every slot needs a gated cron in its final window
+        # (kickoff + 4 h to 4 h 30) and a cron at its wait-out (7 h 00-7 h 21; Sun late 21:05 is the 04:10 build).
+        rows = [("2027-10-31", "13:00"), ("2027-10-31", "16:05"), ("2027-10-31", "16:25"), ("2027-10-31", "20:20"),
+                ("2027-11-01", "20:15"), ("2027-11-04", "20:15"),
+                ("2027-11-07", "13:00"), ("2027-11-07", "16:05"), ("2027-11-07", "16:25"), ("2027-11-07", "20:20"),
+                ("2027-11-08", "20:15"), ("2027-11-11", "20:15")]
+        gated = [c for c, g in self.CRONS if g]
+        every = [c for c, _ in self.CRONS]
+        for day, et in rows:
+            k = kickoff_utc({"gameday": day, "gametime": et})
+            tag = f"{day} {et} ET ({k:%a %d %b %H:%M} UTC)"
+            self.assertTrue(any(firings(c, k + H(4), k + H(4, 31)) for c in gated), f"{tag}: no gated cron at 4 h")
+            self.assertTrue(any(firings(c, k + H(7), k + H(7, 21)) for c in every), f"{tag}: no cron at 7 h")
+        self.assertEqual(kickoff_utc({"gameday": "2027-11-01", "gametime": "20:15"}),
+                         datetime(2027, 11, 2, 0, 15, tzinfo=UTC))           # EDT, as the test means
+        self.assertEqual(kickoff_utc({"gameday": "2027-11-07", "gametime": "13:00"}),
+                         datetime(2027, 11, 7, 18, 0, tzinfo=UTC))           # EST
+
     def test_sunday_early_has_the_per_game_crons(self):
         gated = [c for c, g in self.CRONS if g]
         for k in (datetime(2026, 12, 6, 18, 0, tzinfo=UTC), datetime(2026, 9, 20, 17, 0, tzinfo=UTC)):
@@ -943,7 +995,9 @@ class FinalFollowUp(unittest.TestCase):
         print(f"\nGate stops per month: long-game (PR 139) {stops['long']}, wait-out {stops['wait-out']}, per game "
               f"{stops['per game']}; total minutes {total}")
         self.assertLessEqual(max(total.values()), 1975, total)
-        self.assertTrue(all(stops["wait-out"][m] + stops["per game"][m] <= 45 for m in total), stops)
+        # Fix round (25 Dec 2026): the EDT wait-out lines run into November (2027's daylight time) and Sunday early
+        # gained 22:08 EST: Nov 37 -> 61 stops (total 1,946 -> 1,970). The repo is public, so the minutes are free; the 1,975 bar holds.
+        self.assertTrue(all(stops["wait-out"][m] + stops["per game"][m] <= 65 for m in total), stops)
 
     def test_before_and_after_report(self):
         """The same timelines on the base (git show 5c185906) and the diagnostics crons_only, pooled_status."""
