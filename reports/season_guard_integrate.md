@@ -243,9 +243,10 @@ All with numpy hidden (`PYTHONPATH=/tmp/claude-0/s/411218860976/scratchpad/nonp`
 - **False alarms:** a harmless change still trips in about 1 season in 13 (`season_guard.md` 3.6).
 - **Season rollover** needs the finished season's rows delta (`guard_rows.py delta --first S --last S`) before the
   next season's first run. Without it the guard step records the failure and keeps last season's files.
-- **Wording for the reviewer:** a flag's Wrap revisit says "Your word switches it off at the next weekly fit." (the
-  chief of staff's KISS wording), while after an "off" answer the revisit says "a normal switch PR turns it off".
-  The first could read as automatic. Not changed here.
+- **Wording, fixed in the project manager's check:** a flag's Wrap revisit said "Your word switches it off at the
+  next weekly fit.", which read as automatic and was wrong under watch and tell (no weekly fit switches anything).
+  It now says "Nothing switches by itself: your word, then a normal switch PR, turns it off." (`wrap.guard_notes`,
+  `tests/test_season_guard_tell.py`).
 - `blend_model.input_tag` does not know `guard_off`. That matters only if a build ever served the off arm, which
   nothing does (watch and tell). Not changed here (don't-touch file).
 - One guarded change only. Each further change costs the same minutes again.
@@ -260,4 +261,21 @@ this job's runs (sha256 checked before and after; no local board build was run).
 
 ## Review
 
-_Left empty for the independent reviewer._
+**Project manager's check (25 Dec 2026), not the independent review.** The independent review (40 calls) that the
+brief asks for has not been run yet; it must follow this and precede the PR.
+
+- **Primary re-run from scratch:** `integrate_eval.py primary` and `control` (numpy hidden) into a fresh folder,
+  then `integrate_parity.py`. Same result: PASS on (a) to (d); largest z gap 8.9e-16 (2026); rows and weeks match
+  in all six seasons; no flag on either side; season-end z -0.6039, -1.1580, -0.3604, -0.4303, -0.1355, +2.0831;
+  state words `watch` and `flag_after_week` only; no warning. Control 0.0 / 0.0. `off_arm_equals_H` 0.0 on 7,967
+  rows and every series, 99 weeks, tags only. `remembered_AB_2025` flags 2025 after Week 10 (z -2.027), kept.
+- **Miss size and pick-right** read from the scored log (`score_Goff_HRB.log`): MAE 4.44723 -> 4.44760 on 7,967
+  rows, pooled z -0.60; close pairs 53.78% -> 53.95% of 19,114; `protocol.verdict` sound, `season_check` empty.
+- **One-off files:** 23 files present under the scratch folder, matching the list above.
+- **Registry:** 9 registered lines (one primary), 9 results, registration committed (22c25d64) before any score.
+- **Switches:** `data/blend_switch.json` and every other don't-touch file unchanged against `origin/main`; the
+  guard switches nothing; no owner answer is recorded in `data/season_guard.json`.
+- **Tests, numpy hidden:** the three guard suites with `test_train_workflow`, `test_ci_gate`, `test_wrap`,
+  `test_words` re-run after the wording fix: OK. `docs_check`: 0 missing. The full gate and the browser suite were
+  not re-run after the one-line wording fix (the Wrap note text is not in the saved page fixtures' checks beyond
+  the 140-character cap, which the new line meets at 77 characters).

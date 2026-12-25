@@ -745,7 +745,7 @@ def guard_notes(doc: dict | None, season: int, week: int | None) -> list[dict]:
         elif SG.fired(e, season):
             # KISS (chief of staff, 25 Dec 2026): no reminder of a past season measured on another build;
             # the line says only what the owner's word does.
-            revisit = SG._fit("Your word switches it off at the next weekly fit.")
+            revisit = SG._fit("Nothing switches by itself: your word, then a normal switch PR, turns it off.")
         else:
             n = e.get("rule", {}).get("min_weeks", SG.GUARD_MIN_WEEKS)
             revisit = SG._fit(f"Flag at z below {P.SEASON_BLOCK_Z:g} after {n} graded weeks.")
