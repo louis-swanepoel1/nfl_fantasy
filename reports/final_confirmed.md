@@ -11,8 +11,22 @@ in every case, with a warning.
 
 Registry: `reports/registry/final_confirmed.jsonl` (primary `confirmed_after_clock`, three diagnostics; registered
 at afb543fb before any build; results recorded below). Commits on `claude/final-confirmed`: e0f18480, 04544c28,
-3aed27e0, e4162d9d, 5b6d174a (the rule and build-side callers), f21e0ed6 (gate, crons, timing fixture), and the docs
-commit after it.
+3aed27e0, e4162d9d, 5b6d174a (the rule and build-side callers), f21e0ed6 (gate, crons, timing fixture), dd1a3782
+(docs, this report, registry results).
+
+## Verdict (pre-registered primary `confirmed_after_clock`)
+**Passes its registered bar; there is no switch (the rule is the build's clock, live once merged).**
+- **Miss size (MAE): 0 change. Pick-right on close pairs: 0 change.** Pooled and in each season 2021 to 2026 (2026 as
+  one season among six), by the identical-board proof below (24 of 24 boards). Nothing was rescored.
+- **The registered bar:** V1 36 → 0, V2 15 → 0 of 60, V3 0; identical boards when every game is confirmed or the feed
+  is missing; at most one extra build per unconfirmed game; gate, page, timing suites and docs_check pass; each
+  offline rule has a test that fails when the rule is broken.
+- **`protocol.verdict`:** the registration says its score bars do not apply. Called on the zero comparison all the
+  same (gain 0 and SE 0 in each of the six seasons, with the stated reason "a game is final only when a feed says it
+  is over"), it returns path **"sound"**: pooled z 0.0, 6 of 6 seasons tied, no season blocked (`season_check` empty);
+  2-SE and small-win do not pass because there is no gain to measure. No targeted-rows comparison exists to pass in.
+- **Every variant:** `early_final`, `nflverse_only`, `gate_runs_only` were registered as diagnostics, not built, and
+  are reported under Diagnostics. None is adoptable here.
 
 ## The rule (one function, `scripts/gameclock.py`)
 `gameclock.state(kickoff, now, confirmed)` returns `final` iff now ≥ kickoff + 4 h and one of these holds:
@@ -259,3 +273,49 @@ window".**
 - **Page navigation:** the page's own clock (Start/Sit's next game, `ccKicked`, `spikeCaller`) still treats a game
   past 4 h as over. No score reads "Final" from it. Teaching the page `clock.unconfirmed` is a possible follow-up
   (page-only).
+
+## Independent review (final-3-review, 25 Dec 2026): ship, no blocking findings
+The reviewer changed nothing and recomputed the measures with its own scripts on the real functions.
+- **V1:** 48 → 0 on its wider grid (the report's 36 on the Sunday game plus the Monday game's 3 rows × 4 moments).
+  **V2:** 15 → 0 of 60. **V3:** 0.
+- **Identity:** 24 of 24 boards identical to `origin/claude/stale-final` apart from the five new clock fields, the
+  warning and `generated_at`.
+- **Mutations of its own:** 11, all caught.
+- **Live feed (about 17:02 SAST):** 272 of 272 games matched; 225 complete, 47 pre_game; Sleeper and the nflverse
+  result disagree on no game.
+- **Registration order:** register lines at 12:37 UTC (14:37 SAST), first code commit 12:43 UTC, results 13:32 UTC.
+
+**Notes, none blocking; none is fixed on this branch:**
+- **N1. A feed that never says complete gets no gate build.** The gate waits to kickoff + 7 h and its window shuts
+  there (as registered), so the clock's final at 7 h is shown only by the next regular build. Night slots have their
+  last gated cron at about + 5 h 18 to 5 h 23: a game that ends after that, or a feed still not complete then, leaves
+  a truthful but stale "As of HH:MM" for up to about 11 to 15 hours. It also bites a normal game if Sleeper is slow
+  to turn complete, which is unmeasured. Smallest fix: read "not complete" as no feed from kickoff + 7 h, widen the
+  gate window by about 30 minutes and add one cron near + 7 h 05 per night slot.
+- **N2. Sunday early has no gated cron between + 4 h 23 and + 5 h 58,** and the status is pooled per kickoff
+  (`ci_gate._all`). One early game not complete at + 4 h 24 delays "Final" for every early game to about + 6 h 11
+  (before: 4 h 36). Smallest fix: crons at about 22:53 and 23:23 UTC Sunday (00:53 and 01:23 SAST Monday), about
+  + 9 minutes a month.
+- **N3.** The cap is itself a closure after two builds that both saw the game unconfirmed: the price of "at most one
+  extra build", outside the registered grid.
+- **N4.** Reading the deployed board when the gate's feed is missing: the reviewer agrees with it.
+- **N5.** A Sleeper in-game word outside `pre_game`, `in_game`, `in_progress`, `halftime` falls to the clock rule
+  with the page warning, which is the behaviour before this branch. The real word has never been observed.
+- `grade_ledger.py:160` and `nerd_report.py:493` still read the clock alone (grading after the fact).
+- The reviewer's browser page run took 46 minutes on the shared CPUs (115 OK, 2 skipped).
+
+**What can still show a wrong "Final".** A game longer than 4 h (about 0.4% of games) and, at that same build, one
+of: Sleeper's feed unreachable or using a word we don't read (the clock decides, with the page warning); Sleeper
+marking it complete early; or the game still on 7 h after kickoff.
+
+## Project manager's check (25 Dec 2026)
+- Full offline gate, `python3 scripts/dev/gate.py --no-numpy`, re-run on dd1a3782: 4,090 tests, 0 failed, 89 skipped, 165 modules.
+- The rule recomputed directly from `gameclock.state` on the registered moments: live at 3:59 for every feed; from
+  4:00 to 6:59 final for complete and for no feed, live for not complete; final for all at 7:00. `confirmed_of`: a
+  result of 0 (a tie) confirms, an empty result or an unknown status is no feed.
+- Targeted suites with numpy hidden (`test_final_confirmed`, `test_gameclock`, `test_ci_gate`, `test_team_news`,
+  `test_timing_model`, `test_week_timing_j467`, `test_start_sit`): 178 tests OK; the V2 test prints before 15, after
+  0, `gate_runs_only` 6 of 60.
+- docs_check: 0 missing. The diff from `claude/stale-final` touches no `data/` file, no switch, no blend file, not
+  `BACKLOG.md` and not `index.html`.
+- Not re-run by me: the browser page suite and the page timing suite (worker and reviewer runs stand).
