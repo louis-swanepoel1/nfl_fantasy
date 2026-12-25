@@ -1,0 +1,2361 @@
+{
+ "as_served_check": {
+  "max_abs_p10_diff": 0.1,
+  "max_abs_p90_diff": 0.4,
+  "mean_abs_p10_diff": 0.0046,
+  "mean_abs_p90_diff": 0.0644,
+  "note": "rebuilt = sim.fit on own-source RB rows before the served file's cut-off; served = data/range_params.json as fitted (spread 1.0); both with data/sim_params.json for the median and the chance of sitting",
+  "rebuilt_rb_table_identical": false,
+  "rows_compared": 87,
+  "served_file_cutoff": "2026 W13",
+  "served_rows": 44236,
+  "week_compared": "2026 W12"
+ },
+ "choices": {
+  "has_range": "a row has a point-in-time range when (a) it matches a sim_fit.attach row by (season, week, sleeper id; gsis -> sleeper from nflverse weekly rosters), (b) its chance of playing is above 0 (as card_range_tune.rows_step), and (c) the own-rows fit before its week has an RB distribution. 2021 Week 2 has no earlier own rows; later 2021 weeks are fitted on 2021's earlier weeks alone (thin), so 2021 is shown as its own season and a 2022-26 pooled table is given beside the registered one.",
+  "no_pre_kickoff_row": "the own model's walk-forward rows (calibrate.load_rows, what sim_fit.own_means and data/range_params.json read) hold Weeks 2-17 and 2026 through Week 12. Round 1's rows also hold every Week 18 and 2026 Weeks 13-15: those have no own walk-forward mean, so no point-in-time range, and are counted under `no_range` and left out (not a sample choice: the served range table itself is fitted through 2026 Week 12).",
+  "p_play": "sim_fit.attach: the packed row's point-in-time chance of playing; 0 on a reserve list that week (sim_fit.reserve_status). The play-chance recalibration layer (PR 128, sim_tune.recalibrate) is NOT applied.",
+  "params": "sim.fit on sim_fit.attach rows (own from 2021, 'recent' for 2020) of weeks before (season, week), RB rows only (a position's distribution reads only its own rows: checked against the all-position fit).",
+  "projection": "our own (Base) model's walk-forward MEAN (sim_fit.pregame_projections, source 'own': own_model_eval.walk, no median shift, fitted on earlier weeks only). The live card hands the range mean_pts, which at RB is the Blend's mean while the Blend is on; no walk-forward Blend MEAN is stored per row (the walk-forward file holds the Blend's median = `served`), so the own model's mean stands in. It is also the projection data/range_params.json is fitted on.",
+  "range_params": "{'marginals': sim.fit on the own-source rows of weeks before (season, week)} as research_ranges.write_params builds data/range_params.json, cut off before the week; spread 1.0 (the table as fitted). THIS is the registered range and the gate's.",
+  "range_spread": "data/range_spread_switch.json is on today, so the live card lays data/range_spread.json's RB spread over the table. That spread was derived on all seasons (not point in time), so it is a labelled sensitivity (`spread_today`), never the gate.",
+  "role_cells": "the no-change side of a role cell is the no-change rows of the same role.",
+  "rows": "round 1's .cache/checkdown/rows.json.gz, unchanged (7,967 graded RB rows 2021-26, 996 targeted). Every row is a back who played with a known score (the Blend's graded matrix): nobody who sat is in it, so the zero the card's range mixes in for a chance of sitting is never the result here and the under-p10 rate of ALL rows is expected below 10% for that reason alone. The comparison is new-QB against no-change rows.",
+  "se": "cd_common.cl_stats on the 0/1 indicator, clustered on round 1's `cluster`; difference by cd_common.diff_stats (the registered measure and the gate's). Round 1's cluster is the GAME (both teams), so some clusters hold targeted and no-change rows; `joint` is the same difference with one clustered SE over both groups (a check, not the gate).",
+  "seasons": "each season 2021-26 alone and pooled over rows; 2026 is one season among them.",
+  "shown": "round 1's `served` (the walk-forward Blend number through the lean; own-model champion where the Blend has none): p50 = served clipped to [p25, p75] when the chance of playing is 0.9+.",
+  "under_over": "under = actual < p10, over = actual > p90, on the card's rounded numbers (one decimal, sim.published_range); ties are inside. A row in doubt (chance under 0.9) is read on the card's mixed keys (the zero included), not range.plays."
+ },
+ "counts": {
+  "attach_rb_rows": 10935,
+  "in_doubt_with_range": 444,
+  "no_range": {
+   "2021: chance of playing 0 (reserve list that week)": 1,
+   "2021: no earlier own rows": 76,
+   "2021: no pre-kickoff row": 90,
+   "2022: no pre-kickoff row": 97,
+   "2023: no pre-kickoff row": 87,
+   "2024: no pre-kickoff row": 83,
+   "2025: no pre-kickoff row": 90,
+   "2026: no pre-kickoff row": 250
+  },
+  "own_rb_rows": 9375,
+  "rows": 7967,
+  "targeted": 996,
+  "with_range": 7193,
+  "with_range_targeted": 863
+ },
+ "gate": {
+  "caution": "four cells are looked at, so a pass at z -2 is weak; the passing cell's count of results under p10 (`under_new_qb`) says how few events carry it",
+  "cell": "role both",
+  "cells": [
+   {
+    "cell": "all targeted",
+    "diff": -0.00563,
+    "joint_z": -0.76349,
+    "n": 863,
+    "n_no_change": 6330,
+    "passes": false,
+    "rate_new_qb": 0.04287,
+    "rate_no_change": 0.0485,
+    "se": 0.00741,
+    "under_new_qb": 37,
+    "under_no_change": 307,
+    "z": -0.75905
+   },
+   {
+    "cell": "role both",
+    "diff": -0.03692,
+    "joint_z": -2.14391,
+    "n": 166,
+    "n_no_change": 1315,
+    "passes": true,
+    "rate_new_qb": 0.04217,
+    "rate_no_change": 0.07909,
+    "se": 0.01726,
+    "under_new_qb": 7,
+    "under_no_change": 104,
+    "z": -2.13867
+   },
+   {
+    "cell": "role lead-only",
+    "diff": 0.01496,
+    "joint_z": 0.54093,
+    "n": 104,
+    "n_no_change": 581,
+    "passes": false,
+    "rate_new_qb": 0.07692,
+    "rate_no_change": 0.06196,
+    "se": 0.02817,
+    "under_new_qb": 8,
+    "under_no_change": 36,
+    "z": 0.53102
+   },
+   {
+    "cell": "role pass-only",
+    "diff": 0.01138,
+    "joint_z": 0.40123,
+    "n": 81,
+    "n_no_change": 576,
+    "passes": false,
+    "rate_new_qb": 0.06173,
+    "rate_no_change": 0.05035,
+    "se": 0.02847,
+    "under_new_qb": 5,
+    "under_no_change": 29,
+    "z": 0.39983
+   }
+  ],
+  "cells_looked_at": 4,
+  "passed": true,
+  "rule": "under-p10 rate, new-QB minus no-change, z <= -2.0 (cd_common.diff_stats) with n >= 100 targeted rows; first passing cell in the order ['all targeted', 'role both', 'role lead-only', 'role pass-only']"
+ },
+ "idea": "qb_checkdowns_floor",
+ "point_in_time_check": {
+  "passed": true,
+  "weeks_checked": [
+   "2021 W2",
+   "2021 W10",
+   "2021 W18",
+   "2022 W9",
+   "2022 W17",
+   "2023 W8",
+   "2023 W16",
+   "2024 W7",
+   "2024 W15",
+   "2025 W6",
+   "2025 W14",
+   "2026 W5",
+   "2026 W15"
+  ],
+  "what": "fits identical with rows at or after the week removed and with them poisoned; RB-only fit equals the all-position fit's RB distribution; each row's projection has source 'own' (walk-forward) and its chance of playing comes from sim_fit.attach's pre-kickoff view"
+ },
+ "projection_file": {
+  "built": "2026-12-23T18:48:32Z",
+  "md5": "7cea4d4f97066f531d8b8dad64d3d2b4",
+  "sources": {
+   "2020": {
+    "recent": 7375
+   },
+   "2021": {
+    "own": 7974
+   },
+   "2022": {
+    "own": 7975
+   },
+   "2023": {
+    "own": 7743
+   },
+   "2024": {
+    "own": 7703
+   },
+   "2025": {
+    "own": 7913
+   },
+   "2026": {
+    "own": 5163
+   }
+  }
+ },
+ "range_spread_today_rb": {
+  "hi": 0.975,
+  "lo": 0.975
+ },
+ "registered": {
+  "all_rb": {
+   "over_p90": {
+    "clusters": 1346,
+    "n": 7193,
+    "rate": 0.11164,
+    "se": 0.00386,
+    "z_vs_10pct": 3.01149
+   },
+   "under_p10": {
+    "clusters": 1346,
+    "n": 7193,
+    "rate": 0.04782,
+    "se": 0.00248,
+    "z_vs_10pct": -21.02056
+   }
+  },
+  "by_projection_third": {
+   "edges": [
+    5.13133,
+    10.77333
+   ],
+   "note": "thirds of the projection over all rows with a range: the two groups at a similar projection",
+   "thirds": [
+    {
+     "levels": {
+      "new_qb": {
+       "actual": 2.89993,
+       "actual_minus_p10": 2.89857,
+       "actual_minus_p10_q10": 0.0,
+       "actual_minus_p10_se": 0.25072,
+       "in_doubt_share": 0.07143,
+       "n": 294,
+       "p10": 0.00136,
+       "p10_over_proj": 0.0005,
+       "p90": 6.87177,
+       "p_play": 0.96317,
+       "proj": 2.74185,
+       "served": 1.76594,
+       "width": 6.87041,
+       "width_over_proj": 2.50575
+      },
+      "no_change": {
+       "actual": 2.8224,
+       "actual_minus_p10": 2.8203,
+       "actual_minus_p10_q10": 0.0,
+       "actual_minus_p10_se": 0.08723,
+       "in_doubt_share": 0.04325,
+       "n": 2104,
+       "p10": 0.00209,
+       "p10_over_proj": 0.00073,
+       "p90": 7.14948,
+       "p_play": 0.97484,
+       "proj": 2.85379,
+       "served": 1.73501,
+       "width": 7.14739,
+       "width_over_proj": 2.50453
+      }
+     },
+     "over_p90": {
+      "diff": 0.03607,
+      "joint": {
+       "diff": 0.03607,
+       "se": 0.02263,
+       "z": 1.59341
+      },
+      "new_qb": {
+       "clusters": 192,
+       "n": 294,
+       "rate": 0.14966,
+       "se": 0.0216,
+       "z_vs_10pct": 2.29887
+      },
+      "no_change": {
+       "clusters": 1099,
+       "n": 2104,
+       "rate": 0.11359,
+       "se": 0.00716,
+       "z_vs_10pct": 1.89802
+      },
+      "se": 0.02276,
+      "z": 1.58479
+     },
+     "third": "low",
+     "under_p10": {
+      "diff": 0.00077,
+      "joint": {
+       "diff": 0.00077,
+       "se": 0.00721,
+       "z": 0.10713
+      },
+      "new_qb": {
+       "clusters": 192,
+       "n": 294,
+       "rate": 0.01361,
+       "se": 0.00674,
+       "z_vs_10pct": -12.81026
+      },
+      "no_change": {
+       "clusters": 1099,
+       "n": 2104,
+       "rate": 0.01283,
+       "se": 0.0026,
+       "z_vs_10pct": -33.57112
+      },
+      "se": 0.00723,
+      "z": 0.10693
+     }
+    },
+    {
+     "levels": {
+      "new_qb": {
+       "actual": 8.02887,
+       "actual_minus_p10": 7.26515,
+       "actual_minus_p10_q10": 0.4,
+       "actual_minus_p10_se": 0.36091,
+       "in_doubt_share": 0.06098,
+       "n": 328,
+       "p10": 0.76372,
+       "p10_over_proj": 0.09894,
+       "p90": 15.56982,
+       "p_play": 0.97179,
+       "proj": 7.71895,
+       "served": 6.34724,
+       "width": 14.8061,
+       "width_over_proj": 1.91815
+      },
+      "no_change": {
+       "actual": 7.67881,
+       "actual_minus_p10": 6.92748,
+       "actual_minus_p10_q10": 0.53,
+       "actual_minus_p10_se": 0.13578,
+       "in_doubt_share": 0.05703,
+       "n": 2069,
+       "p10": 0.75133,
+       "p10_over_proj": 0.0974,
+       "p90": 15.55389,
+       "p_play": 0.96977,
+       "proj": 7.7136,
+       "served": 6.18818,
+       "width": 14.80256,
+       "width_over_proj": 1.91902
+      }
+     },
+     "over_p90": {
+      "diff": -0.00093,
+      "joint": {
+       "diff": -0.00093,
+       "se": 0.01812,
+       "z": -0.05107
+      },
+      "new_qb": {
+       "clusters": 224,
+       "n": 328,
+       "rate": 0.10976,
+       "se": 0.01704,
+       "z_vs_10pct": 0.57266
+      },
+      "no_change": {
+       "clusters": 1115,
+       "n": 2069,
+       "rate": 0.11068,
+       "se": 0.00689,
+       "z_vs_10pct": 1.54945
+      },
+      "se": 0.01838,
+      "z": -0.05035
+     },
+     "third": "middle",
+     "under_p10": {
+      "diff": -0.00312,
+      "joint": {
+       "diff": -0.00312,
+       "se": 0.01389,
+       "z": -0.22466
+      },
+      "new_qb": {
+       "clusters": 224,
+       "n": 328,
+       "rate": 0.05488,
+       "se": 0.01296,
+       "z_vs_10pct": -3.48089
+      },
+      "no_change": {
+       "clusters": 1115,
+       "n": 2069,
+       "rate": 0.058,
+       "se": 0.00505,
+       "z_vs_10pct": -8.31867
+      },
+      "se": 0.01391,
+      "z": -0.22435
+     }
+    },
+    {
+     "levels": {
+      "new_qb": {
+       "actual": 14.74465,
+       "actual_minus_p10": 10.94008,
+       "actual_minus_p10_q10": 1.4,
+       "actual_minus_p10_se": 0.55249,
+       "in_doubt_share": 0.10373,
+       "n": 241,
+       "p10": 3.80456,
+       "p10_over_proj": 0.26603,
+       "p90": 25.00373,
+       "p_play": 0.95007,
+       "proj": 14.30135,
+       "served": 12.94056,
+       "width": 21.19917,
+       "width_over_proj": 1.48232
+      },
+      "no_change": {
+       "actual": 15.25757,
+       "actual_minus_p10": 10.77973,
+       "actual_minus_p10_q10": 0.8,
+       "actual_minus_p10_se": 0.1862,
+       "in_doubt_share": 0.07835,
+       "n": 2157,
+       "p10": 4.47784,
+       "p10_over_proj": 0.29315,
+       "p90": 26.24159,
+       "p_play": 0.96137,
+       "proj": 15.27487,
+       "served": 13.66088,
+       "width": 21.76375,
+       "width_over_proj": 1.42481
+      }
+     },
+     "over_p90": {
+      "diff": 0.00172,
+      "joint": {
+       "diff": 0.00172,
+       "se": 0.02089,
+       "z": 0.08224
+      },
+      "new_qb": {
+       "clusters": 215,
+       "n": 241,
+       "rate": 0.10788,
+       "se": 0.01975,
+       "z_vs_10pct": 0.39916
+      },
+      "no_change": {
+       "clusters": 1257,
+       "n": 2157,
+       "rate": 0.10617,
+       "se": 0.00675,
+       "z_vs_10pct": 0.91408
+      },
+      "se": 0.02087,
+      "z": 0.08231
+     },
+     "third": "high",
+     "under_p10": {
+      "diff": -0.01194,
+      "joint": {
+       "diff": -0.01194,
+       "se": 0.01627,
+       "z": -0.73356
+      },
+      "new_qb": {
+       "clusters": 215,
+       "n": 241,
+       "rate": 0.06224,
+       "se": 0.01544,
+       "z_vs_10pct": -2.44523
+      },
+      "no_change": {
+       "clusters": 1257,
+       "n": 2157,
+       "rate": 0.07418,
+       "se": 0.00572,
+       "z_vs_10pct": -4.5134
+      },
+      "se": 0.01647,
+      "z": -0.72483
+     }
+    }
+   ]
+  },
+  "by_role": {
+   "role both": {
+    "over_p90": {
+     "diff": 0.01244,
+     "joint": {
+      "diff": 0.01244,
+      "se": 0.02721,
+      "z": 0.45702
+     },
+     "new_qb": {
+      "clusters": 161,
+      "n": 166,
+      "rate": 0.12651,
+      "se": 0.02564,
+      "z_vs_10pct": 1.03394
+     },
+     "no_change": {
+      "clusters": 970,
+      "n": 1315,
+      "rate": 0.11407,
+      "se": 0.00868,
+      "z_vs_10pct": 1.62127
+     },
+     "se": 0.02706,
+     "z": 0.45955
+    },
+    "under_p10": {
+     "diff": -0.03692,
+     "joint": {
+      "diff": -0.03692,
+      "se": 0.01722,
+      "z": -2.14391
+     },
+     "new_qb": {
+      "clusters": 161,
+      "n": 166,
+      "rate": 0.04217,
+      "se": 0.01557,
+      "z_vs_10pct": -3.71442
+     },
+     "no_change": {
+      "clusters": 970,
+      "n": 1315,
+      "rate": 0.07909,
+      "se": 0.00746,
+      "z_vs_10pct": -2.80491
+     },
+     "se": 0.01726,
+     "z": -2.13867
+    }
+   },
+   "role lead-only": {
+    "over_p90": {
+     "diff": 0.01657,
+     "joint": {
+      "diff": 0.01657,
+      "se": 0.03472,
+      "z": 0.47719
+     },
+     "new_qb": {
+      "clusters": 100,
+      "n": 104,
+      "rate": 0.125,
+      "se": 0.03241,
+      "z_vs_10pct": 0.77128
+     },
+     "no_change": {
+      "clusters": 508,
+      "n": 581,
+      "rate": 0.10843,
+      "se": 0.01299,
+      "z_vs_10pct": 0.64924
+     },
+     "se": 0.03492,
+     "z": 0.47441
+    },
+    "under_p10": {
+     "diff": 0.01496,
+     "joint": {
+      "diff": 0.01496,
+      "se": 0.02766,
+      "z": 0.54093
+     },
+     "new_qb": {
+      "clusters": 100,
+      "n": 104,
+      "rate": 0.07692,
+      "se": 0.02635,
+      "z_vs_10pct": -0.87595
+     },
+     "no_change": {
+      "clusters": 508,
+      "n": 581,
+      "rate": 0.06196,
+      "se": 0.00998,
+      "z_vs_10pct": -3.80963
+     },
+     "se": 0.02817,
+     "z": 0.53102
+    }
+   },
+   "role other": {
+    "over_p90": {
+     "diff": 0.02732,
+     "joint": {
+      "diff": 0.02732,
+      "se": 0.01578,
+      "z": 1.73153
+     },
+     "new_qb": {
+      "clusters": 275,
+      "n": 512,
+      "rate": 0.13281,
+      "se": 0.01506,
+      "z_vs_10pct": 2.17913
+     },
+     "no_change": {
+      "clusters": 1297,
+      "n": 3858,
+      "rate": 0.1055,
+      "se": 0.00515,
+      "z_vs_10pct": 1.06796
+     },
+     "se": 0.01591,
+     "z": 1.71673
+    },
+    "under_p10": {
+     "diff": -0.00257,
+     "joint": {
+      "diff": -0.00257,
+      "se": 0.00881,
+      "z": -0.2912
+     },
+     "new_qb": {
+      "clusters": 275,
+      "n": 512,
+      "rate": 0.0332,
+      "se": 0.00828,
+      "z_vs_10pct": -8.06847
+     },
+     "no_change": {
+      "clusters": 1297,
+      "n": 3858,
+      "rate": 0.03577,
+      "se": 0.00298,
+      "z_vs_10pct": -21.52753
+     },
+     "se": 0.0088,
+     "z": -0.29167
+    }
+   },
+   "role pass-only": {
+    "over_p90": {
+     "diff": -0.0843,
+     "joint": {
+      "diff": -0.0843,
+      "se": 0.02818,
+      "z": -2.99178
+     },
+     "new_qb": {
+      "clusters": 78,
+      "n": 81,
+      "rate": 0.04938,
+      "se": 0.02428,
+      "z_vs_10pct": -2.08504
+     },
+     "no_change": {
+      "clusters": 506,
+      "n": 576,
+      "rate": 0.13368,
+      "se": 0.01416,
+      "z_vs_10pct": 2.37849
+     },
+     "se": 0.0281,
+     "z": -2.99945
+    },
+    "under_p10": {
+     "diff": 0.01138,
+     "joint": {
+      "diff": 0.01138,
+      "se": 0.02837,
+      "z": 0.40123
+     },
+     "new_qb": {
+      "clusters": 78,
+      "n": 81,
+      "rate": 0.06173,
+      "se": 0.02698,
+      "z_vs_10pct": -1.41858
+     },
+     "no_change": {
+      "clusters": 506,
+      "n": 576,
+      "rate": 0.05035,
+      "se": 0.00908,
+      "z_vs_10pct": -5.46927
+     },
+     "se": 0.02847,
+     "z": 0.39983
+    }
+   }
+  },
+  "by_season": {
+   "2021": {
+    "over_p90": {
+     "diff": -0.0115,
+     "joint": {
+      "diff": -0.0115,
+      "se": 0.02945,
+      "z": -0.39036
+     },
+     "new_qb": {
+      "clusters": 46,
+      "n": 134,
+      "rate": 0.09701,
+      "se": 0.02766,
+      "z_vs_10pct": -0.10791
+     },
+     "no_change": {
+      "clusters": 222,
+      "n": 1069,
+      "rate": 0.10851,
+      "se": 0.00958,
+      "z_vs_10pct": 0.88854
+     },
+     "se": 0.02928,
+     "z": -0.39274
+    },
+    "under_p10": {
+     "diff": -0.00759,
+     "joint": {
+      "diff": -0.00759,
+      "se": 0.01705,
+      "z": -0.44519
+     },
+     "new_qb": {
+      "clusters": 46,
+      "n": 134,
+      "rate": 0.03731,
+      "se": 0.01555,
+      "z_vs_10pct": -4.03015
+     },
+     "no_change": {
+      "clusters": 222,
+      "n": 1069,
+      "rate": 0.0449,
+      "se": 0.00665,
+      "z_vs_10pct": -8.28048
+     },
+     "se": 0.01692,
+     "z": -0.44854
+    }
+   },
+   "2022": {
+    "over_p90": {
+     "diff": 0.01159,
+     "joint": {
+      "diff": 0.01159,
+      "se": 0.02563,
+      "z": 0.45207
+     },
+     "new_qb": {
+      "clusters": 58,
+      "n": 180,
+      "rate": 0.12222,
+      "se": 0.02352,
+      "z_vs_10pct": 0.94494
+     },
+     "no_change": {
+      "clusters": 232,
+      "n": 1166,
+      "rate": 0.11063,
+      "se": 0.01071,
+      "z_vs_10pct": 0.99307
+     },
+     "se": 0.02584,
+     "z": 0.44842
+    },
+    "under_p10": {
+     "diff": -0.00101,
+     "joint": {
+      "diff": -0.00101,
+      "se": 0.01749,
+      "z": -0.05775
+     },
+     "new_qb": {
+      "clusters": 58,
+      "n": 180,
+      "rate": 0.04444,
+      "se": 0.01676,
+      "z_vs_10pct": -3.31422
+     },
+     "no_change": {
+      "clusters": 232,
+      "n": 1166,
+      "rate": 0.04545,
+      "se": 0.00577,
+      "z_vs_10pct": -9.45613
+     },
+     "se": 0.01773,
+     "z": -0.05698
+    }
+   },
+   "2023": {
+    "over_p90": {
+     "diff": 0.02881,
+     "joint": {
+      "diff": 0.02881,
+      "se": 0.02938,
+      "z": 0.98059
+     },
+     "new_qb": {
+      "clusters": 53,
+      "n": 154,
+      "rate": 0.13636,
+      "se": 0.02827,
+      "z_vs_10pct": 1.28633
+     },
+     "no_change": {
+      "clusters": 235,
+      "n": 1125,
+      "rate": 0.10756,
+      "se": 0.00971,
+      "z_vs_10pct": 0.77775
+     },
+     "se": 0.02989,
+     "z": 0.96374
+    },
+    "under_p10": {
+     "diff": 0.00901,
+     "joint": {
+      "diff": 0.00901,
+      "se": 0.01711,
+      "z": 0.52646
+     },
+     "new_qb": {
+      "clusters": 53,
+      "n": 154,
+      "rate": 0.04545,
+      "se": 0.01615,
+      "z_vs_10pct": -3.37822
+     },
+     "no_change": {
+      "clusters": 235,
+      "n": 1125,
+      "rate": 0.03644,
+      "se": 0.00542,
+      "z_vs_10pct": -11.72409
+     },
+     "se": 0.01703,
+     "z": 0.52901
+    }
+   },
+   "2024": {
+    "over_p90": {
+     "diff": 0.01948,
+     "joint": {
+      "diff": 0.01948,
+      "se": 0.02967,
+      "z": 0.65655
+     },
+     "new_qb": {
+      "clusters": 43,
+      "n": 114,
+      "rate": 0.12281,
+      "se": 0.02911,
+      "z_vs_10pct": 0.7835
+     },
+     "no_change": {
+      "clusters": 238,
+      "n": 1142,
+      "rate": 0.10333,
+      "se": 0.00907,
+      "z_vs_10pct": 0.36692
+     },
+     "se": 0.03049,
+     "z": 0.6389
+    },
+    "under_p10": {
+     "diff": -0.02183,
+     "joint": {
+      "diff": -0.02183,
+      "se": 0.02191,
+      "z": -0.99615
+     },
+     "new_qb": {
+      "clusters": 43,
+      "n": 114,
+      "rate": 0.03509,
+      "se": 0.02105,
+      "z_vs_10pct": -3.08443
+     },
+     "no_change": {
+      "clusters": 238,
+      "n": 1142,
+      "rate": 0.05692,
+      "se": 0.00663,
+      "z_vs_10pct": -6.50243
+     },
+     "se": 0.02206,
+     "z": -0.98942
+    }
+   },
+   "2025": {
+    "over_p90": {
+     "diff": 0.00993,
+     "joint": {
+      "diff": 0.00993,
+      "se": 0.02387,
+      "z": 0.41609
+     },
+     "new_qb": {
+      "clusters": 57,
+      "n": 164,
+      "rate": 0.12805,
+      "se": 0.02227,
+      "z_vs_10pct": 1.25958
+     },
+     "no_change": {
+      "clusters": 237,
+      "n": 1126,
+      "rate": 0.11812,
+      "se": 0.00954,
+      "z_vs_10pct": 1.89847
+     },
+     "se": 0.02423,
+     "z": 0.40994
+    },
+    "under_p10": {
+     "diff": -0.00451,
+     "joint": {
+      "diff": -0.00451,
+      "se": 0.01667,
+      "z": -0.27025
+     },
+     "new_qb": {
+      "clusters": 57,
+      "n": 164,
+      "rate": 0.04878,
+      "se": 0.01545,
+      "z_vs_10pct": -3.31564
+     },
+     "no_change": {
+      "clusters": 237,
+      "n": 1126,
+      "rate": 0.05329,
+      "se": 0.00659,
+      "z_vs_10pct": -7.09118
+     },
+     "se": 0.01679,
+     "z": -0.26828
+    }
+   },
+   "2026": {
+    "over_p90": {
+     "diff": 0.01425,
+     "joint": {
+      "diff": 0.01425,
+      "se": 0.0353,
+      "z": 0.40357
+     },
+     "new_qb": {
+      "clusters": 40,
+      "n": 117,
+      "rate": 0.12821,
+      "se": 0.03388,
+      "z_vs_10pct": 0.83243
+     },
+     "no_change": {
+      "clusters": 158,
+      "n": 702,
+      "rate": 0.11396,
+      "se": 0.01217,
+      "z_vs_10pct": 1.14709
+     },
+     "se": 0.036,
+     "z": 0.39567
+    },
+    "under_p10": {
+     "diff": -0.01425,
+     "joint": {
+      "diff": -0.01425,
+      "se": 0.01832,
+      "z": -0.77738
+     },
+     "new_qb": {
+      "clusters": 40,
+      "n": 117,
+      "rate": 0.04274,
+      "se": 0.01797,
+      "z_vs_10pct": -3.18586
+     },
+     "no_change": {
+      "clusters": 158,
+      "n": 702,
+      "rate": 0.05698,
+      "se": 0.00837,
+      "z_vs_10pct": -5.14235
+     },
+     "se": 0.01983,
+     "z": -0.71849
+    }
+   }
+  },
+  "gate": {
+   "caution": "four cells are looked at, so a pass at z -2 is weak; the passing cell's count of results under p10 (`under_new_qb`) says how few events carry it",
+   "cell": "role both",
+   "cells": [
+    {
+     "cell": "all targeted",
+     "diff": -0.00563,
+     "joint_z": -0.76349,
+     "n": 863,
+     "n_no_change": 6330,
+     "passes": false,
+     "rate_new_qb": 0.04287,
+     "rate_no_change": 0.0485,
+     "se": 0.00741,
+     "under_new_qb": 37,
+     "under_no_change": 307,
+     "z": -0.75905
+    },
+    {
+     "cell": "role both",
+     "diff": -0.03692,
+     "joint_z": -2.14391,
+     "n": 166,
+     "n_no_change": 1315,
+     "passes": true,
+     "rate_new_qb": 0.04217,
+     "rate_no_change": 0.07909,
+     "se": 0.01726,
+     "under_new_qb": 7,
+     "under_no_change": 104,
+     "z": -2.13867
+    },
+    {
+     "cell": "role lead-only",
+     "diff": 0.01496,
+     "joint_z": 0.54093,
+     "n": 104,
+     "n_no_change": 581,
+     "passes": false,
+     "rate_new_qb": 0.07692,
+     "rate_no_change": 0.06196,
+     "se": 0.02817,
+     "under_new_qb": 8,
+     "under_no_change": 36,
+     "z": 0.53102
+    },
+    {
+     "cell": "role pass-only",
+     "diff": 0.01138,
+     "joint_z": 0.40123,
+     "n": 81,
+     "n_no_change": 576,
+     "passes": false,
+     "rate_new_qb": 0.06173,
+     "rate_no_change": 0.05035,
+     "se": 0.02847,
+     "under_new_qb": 5,
+     "under_no_change": 29,
+     "z": 0.39983
+    }
+   ],
+   "cells_looked_at": 4,
+   "passed": true,
+   "rule": "under-p10 rate, new-QB minus no-change, z <= -2.0 (cd_common.diff_stats) with n >= 100 targeted rows; first passing cell in the order ['all targeted', 'role both', 'role lead-only', 'role pass-only']"
+  },
+  "levels": {
+   "actual_minus_p10_diff": {
+    "diff": -0.07116,
+    "se": 0.23835,
+    "z": -0.29857
+   },
+   "new_qb": {
+    "actual": 8.15702,
+    "actual_minus_p10": 6.80384,
+    "actual_minus_p10_q10": 0.0,
+    "actual_minus_p10_se": 0.2236,
+    "in_doubt_share": 0.07648,
+    "n": 863,
+    "p10": 1.35319,
+    "p10_over_proj": 0.17213,
+    "p90": 15.24114,
+    "p_play": 0.96279,
+    "proj": 7.86158,
+    "served": 6.62776,
+    "width": 13.88795,
+    "width_over_proj": 1.76656
+   },
+   "no_change": {
+    "actual": 8.64713,
+    "actual_minus_p10": 6.875,
+    "actual_minus_p10_q10": 0.0,
+    "actual_minus_p10_se": 0.08254,
+    "in_doubt_share": 0.05972,
+    "n": 6330,
+    "p10": 1.77213,
+    "p10_over_proj": 0.20428,
+    "p90": 16.40231,
+    "p_play": 0.96859,
+    "proj": 8.67483,
+    "served": 7.25439,
+    "width": 14.63017,
+    "width_over_proj": 1.68651
+   }
+  },
+  "n_rows": 7193,
+  "pooled": {
+   "over_p90": {
+    "diff": 0.01272,
+    "joint": {
+     "diff": 0.01272,
+     "se": 0.01162,
+     "z": 1.09475
+    },
+    "new_qb": {
+     "clusters": 297,
+     "n": 863,
+     "rate": 0.12283,
+     "se": 0.01096,
+     "z_vs_10pct": 2.08269
+    },
+    "no_change": {
+     "clusters": 1322,
+     "n": 6330,
+     "rate": 0.11011,
+     "se": 0.0041,
+     "z_vs_10pct": 2.46518
+    },
+    "se": 0.0117,
+    "z": 1.08665
+   },
+   "under_p10": {
+    "diff": -0.00563,
+    "joint": {
+     "diff": -0.00563,
+     "se": 0.00737,
+     "z": -0.76349
+    },
+    "new_qb": {
+     "clusters": 297,
+     "n": 863,
+     "rate": 0.04287,
+     "se": 0.00692,
+     "z_vs_10pct": -8.25141
+    },
+    "no_change": {
+     "clusters": 1322,
+     "n": 6330,
+     "rate": 0.0485,
+     "se": 0.00265,
+     "z_vs_10pct": -19.47061
+    },
+    "se": 0.00741,
+    "z": -0.75905
+   }
+  }
+ },
+ "registry": "reports/registry/qb_checkdowns_floor.jsonl",
+ "sensitivity_2022_26": {
+  "all_rb": {
+   "over_p90": {
+    "clusters": 1122,
+    "n": 5990,
+    "rate": 0.11252,
+    "se": 0.00428,
+    "z_vs_10pct": 2.92453
+   },
+   "under_p10": {
+    "clusters": 1122,
+    "n": 5990,
+    "rate": 0.04858,
+    "se": 0.00272,
+    "z_vs_10pct": -18.90612
+   }
+  },
+  "by_projection_third": {
+   "edges": [
+    5.101,
+    10.77967
+   ],
+   "note": "thirds of the projection over all rows with a range: the two groups at a similar projection",
+   "thirds": [
+    {
+     "levels": {
+      "new_qb": {
+       "actual": 2.87753,
+       "actual_minus_p10": 2.87633,
+       "actual_minus_p10_q10": 0.0,
+       "actual_minus_p10_se": 0.25264,
+       "in_doubt_share": 0.06375,
+       "n": 251,
+       "p10": 0.0012,
+       "p10_over_proj": 0.00044,
+       "p90": 6.72032,
+       "p_play": 0.96593,
+       "proj": 2.73375,
+       "served": 1.7324,
+       "width": 6.71912,
+       "width_over_proj": 2.45784
+      },
+      "no_change": {
+       "actual": 2.74915,
+       "actual_minus_p10": 2.74697,
+       "actual_minus_p10_q10": 0.0,
+       "actual_minus_p10_se": 0.0911,
+       "in_doubt_share": 0.04415,
+       "n": 1744,
+       "p10": 0.00218,
+       "p10_over_proj": 0.00077,
+       "p90": 6.95356,
+       "p_play": 0.97465,
+       "proj": 2.83842,
+       "served": 1.71768,
+       "width": 6.95138,
+       "width_over_proj": 2.44903
+      }
+     },
+     "over_p90": {
+      "diff": 0.03786,
+      "joint": {
+       "diff": 0.03786,
+       "se": 0.02438,
+       "z": 1.55302
+      },
+      "new_qb": {
+       "clusters": 164,
+       "n": 251,
+       "rate": 0.15139,
+       "se": 0.02321,
+       "z_vs_10pct": 2.21472
+      },
+      "no_change": {
+       "clusters": 908,
+       "n": 1744,
+       "rate": 0.11353,
+       "se": 0.00788,
+       "z_vs_10pct": 1.71836
+      },
+      "se": 0.02451,
+      "z": 1.54505
+     },
+     "third": "low",
+     "under_p10": {
+      "diff": 0.00106,
+      "joint": {
+       "diff": 0.00106,
+       "se": 0.00728,
+       "z": 0.14527
+      },
+      "new_qb": {
+       "clusters": 164,
+       "n": 251,
+       "rate": 0.01195,
+       "se": 0.00683,
+       "z_vs_10pct": -12.88505
+      },
+      "no_change": {
+       "clusters": 908,
+       "n": 1744,
+       "rate": 0.01089,
+       "se": 0.00258,
+       "z_vs_10pct": -34.51482
+      },
+      "se": 0.0073,
+      "z": 0.1448
+     }
+    },
+    {
+     "levels": {
+      "new_qb": {
+       "actual": 8.07971,
+       "actual_minus_p10": 7.22769,
+       "actual_minus_p10_q10": 0.4,
+       "actual_minus_p10_se": 0.40445,
+       "in_doubt_share": 0.05495,
+       "n": 273,
+       "p10": 0.85201,
+       "p10_over_proj": 0.11038,
+       "p90": 15.46044,
+       "p_play": 0.97379,
+       "proj": 7.71863,
+       "served": 6.35441,
+       "width": 14.60842,
+       "width_over_proj": 1.89262
+      },
+      "no_change": {
+       "actual": 7.66654,
+       "actual_minus_p10": 6.83391,
+       "actual_minus_p10_q10": 0.512,
+       "actual_minus_p10_se": 0.14567,
+       "in_doubt_share": 0.05159,
+       "n": 1725,
+       "p10": 0.83264,
+       "p10_over_proj": 0.10859,
+       "p90": 15.32145,
+       "p_play": 0.97312,
+       "proj": 7.66776,
+       "served": 6.15502,
+       "width": 14.48881,
+       "width_over_proj": 1.88958
+      }
+     },
+     "over_p90": {
+      "diff": 0.00533,
+      "joint": {
+       "diff": 0.00533,
+       "se": 0.02015,
+       "z": 0.26458
+      },
+      "new_qb": {
+       "clusters": 188,
+       "n": 273,
+       "rate": 0.11722,
+       "se": 0.01906,
+       "z_vs_10pct": 0.90329
+      },
+      "no_change": {
+       "clusters": 942,
+       "n": 1725,
+       "rate": 0.11188,
+       "se": 0.0076,
+       "z_vs_10pct": 1.56381
+      },
+      "se": 0.02052,
+      "z": 0.25987
+     },
+     "third": "middle",
+     "under_p10": {
+      "diff": 0.00256,
+      "joint": {
+       "diff": 0.00256,
+       "se": 0.01604,
+       "z": 0.15969
+      },
+      "new_qb": {
+       "clusters": 188,
+       "n": 273,
+       "rate": 0.06227,
+       "se": 0.01508,
+       "z_vs_10pct": -2.50204
+      },
+      "no_change": {
+       "clusters": 942,
+       "n": 1725,
+       "rate": 0.05971,
+       "se": 0.00556,
+       "z_vs_10pct": -7.24212
+      },
+      "se": 0.01607,
+      "z": 0.15933
+     }
+    },
+    {
+     "levels": {
+      "new_qb": {
+       "actual": 14.90029,
+       "actual_minus_p10": 11.07639,
+       "actual_minus_p10_q10": 1.512,
+       "actual_minus_p10_se": 0.60337,
+       "in_doubt_share": 0.09756,
+       "n": 205,
+       "p10": 3.8239,
+       "p10_over_proj": 0.27083,
+       "p90": 24.85707,
+       "p_play": 0.95292,
+       "proj": 14.11917,
+       "served": 12.80947,
+       "width": 21.03317,
+       "width_over_proj": 1.48969
+      },
+      "no_change": {
+       "actual": 15.25256,
+       "actual_minus_p10": 10.45819,
+       "actual_minus_p10_q10": 0.7,
+       "actual_minus_p10_se": 0.20437,
+       "in_doubt_share": 0.06083,
+       "n": 1792,
+       "p10": 4.79436,
+       "p10_over_proj": 0.31493,
+       "p90": 26.15837,
+       "p_play": 0.96842,
+       "proj": 15.22375,
+       "served": 13.71535,
+       "width": 21.36401,
+       "width_over_proj": 1.40333
+      }
+     },
+     "over_p90": {
+      "diff": 0.00617,
+      "joint": {
+       "diff": 0.00617,
+       "se": 0.02293,
+       "z": 0.26901
+      },
+      "new_qb": {
+       "clusters": 186,
+       "n": 205,
+       "rate": 0.1122,
+       "se": 0.02178,
+       "z_vs_10pct": 0.55995
+      },
+      "no_change": {
+       "clusters": 1052,
+       "n": 1792,
+       "rate": 0.10603,
+       "se": 0.00737,
+       "z_vs_10pct": 0.81812
+      },
+      "se": 0.02299,
+      "z": 0.26829
+     },
+     "third": "high",
+     "under_p10": {
+      "diff": -0.01791,
+      "joint": {
+       "diff": -0.01791,
+       "se": 0.01732,
+       "z": -1.03428
+      },
+      "new_qb": {
+       "clusters": 186,
+       "n": 205,
+       "rate": 0.05854,
+       "se": 0.01637,
+       "z_vs_10pct": -2.5322
+      },
+      "no_change": {
+       "clusters": 1052,
+       "n": 1792,
+       "rate": 0.07645,
+       "se": 0.00635,
+       "z_vs_10pct": -3.70953
+      },
+      "se": 0.01756,
+      "z": -1.02006
+     }
+    }
+   ]
+  },
+  "by_role": {
+   "role both": {
+    "over_p90": {
+     "diff": 0.01657,
+     "joint": {
+      "diff": 0.01657,
+      "se": 0.03002,
+      "z": 0.55208
+     },
+     "new_qb": {
+      "clusters": 138,
+      "n": 142,
+      "rate": 0.1338,
+      "se": 0.02833,
+      "z_vs_10pct": 1.19319
+     },
+     "no_change": {
+      "clusters": 818,
+      "n": 1126,
+      "rate": 0.11723,
+      "se": 0.00949,
+      "z_vs_10pct": 1.81499
+     },
+     "se": 0.02988,
+     "z": 0.55472
+    },
+    "under_p10": {
+     "diff": -0.04827,
+     "joint": {
+      "diff": -0.04827,
+      "se": 0.01754,
+      "z": -2.75265
+     },
+     "new_qb": {
+      "clusters": 138,
+      "n": 142,
+      "rate": 0.03521,
+      "se": 0.01554,
+      "z_vs_10pct": -4.16928
+     },
+     "no_change": {
+      "clusters": 818,
+      "n": 1126,
+      "rate": 0.08348,
+      "se": 0.00826,
+      "z_vs_10pct": -1.99945
+     },
+     "se": 0.0176,
+     "z": -2.74275
+    }
+   },
+   "role lead-only": {
+    "over_p90": {
+     "diff": 0.03209,
+     "joint": {
+      "diff": 0.03209,
+      "se": 0.03794,
+      "z": 0.84573
+     },
+     "new_qb": {
+      "clusters": 87,
+      "n": 91,
+      "rate": 0.13187,
+      "se": 0.03546,
+      "z_vs_10pct": 0.89871
+     },
+     "no_change": {
+      "clusters": 405,
+      "n": 461,
+      "rate": 0.09978,
+      "se": 0.01413,
+      "z_vs_10pct": -0.01535
+     },
+     "se": 0.03817,
+     "z": 0.84054
+    },
+    "under_p10": {
+     "diff": 0.02067,
+     "joint": {
+      "diff": 0.02067,
+      "se": 0.03146,
+      "z": 0.65688
+     },
+     "new_qb": {
+      "clusters": 87,
+      "n": 91,
+      "rate": 0.08791,
+      "se": 0.02998,
+      "z_vs_10pct": -0.40317
+     },
+     "no_change": {
+      "clusters": 405,
+      "n": 461,
+      "rate": 0.06725,
+      "se": 0.01162,
+      "z_vs_10pct": -2.81932
+     },
+     "se": 0.03215,
+     "z": 0.64274
+    }
+   },
+   "role other": {
+    "over_p90": {
+     "diff": 0.0312,
+     "joint": {
+      "diff": 0.0312,
+      "se": 0.01754,
+      "z": 1.77889
+     },
+     "new_qb": {
+      "clusters": 229,
+      "n": 423,
+      "rate": 0.13712,
+      "se": 0.01678,
+      "z_vs_10pct": 2.21253
+     },
+     "no_change": {
+      "clusters": 1084,
+      "n": 3229,
+      "rate": 0.10592,
+      "se": 0.00561,
+      "z_vs_10pct": 1.05383
+     },
+     "se": 0.01769,
+     "z": 1.7638
+    },
+    "under_p10": {
+     "diff": -0.0019,
+     "joint": {
+      "diff": -0.0019,
+      "se": 0.00971,
+      "z": -0.1955
+     },
+     "new_qb": {
+      "clusters": 229,
+      "n": 423,
+      "rate": 0.0331,
+      "se": 0.00918,
+      "z_vs_10pct": -7.28876
+     },
+     "no_change": {
+      "clusters": 1084,
+      "n": 3229,
+      "rate": 0.035,
+      "se": 0.00317,
+      "z_vs_10pct": -20.51399
+     },
+     "se": 0.00971,
+     "z": -0.1955
+    }
+   },
+   "role pass-only": {
+    "over_p90": {
+     "diff": -0.08228,
+     "joint": {
+      "diff": -0.08228,
+      "se": 0.03162,
+      "z": -2.60242
+     },
+     "new_qb": {
+      "clusters": 70,
+      "n": 73,
+      "rate": 0.05479,
+      "se": 0.02689,
+      "z_vs_10pct": -1.68099
+     },
+     "no_change": {
+      "clusters": 397,
+      "n": 445,
+      "rate": 0.13708,
+      "se": 0.0164,
+      "z_vs_10pct": 2.26035
+     },
+     "se": 0.0315,
+     "z": -2.61215
+    },
+    "under_p10": {
+     "diff": 0.0213,
+     "joint": {
+      "diff": 0.0213,
+      "se": 0.0314,
+      "z": 0.67836
+     },
+     "new_qb": {
+      "clusters": 70,
+      "n": 73,
+      "rate": 0.06849,
+      "se": 0.02987,
+      "z_vs_10pct": -1.05491
+     },
+     "no_change": {
+      "clusters": 397,
+      "n": 445,
+      "rate": 0.04719,
+      "se": 0.01005,
+      "z_vs_10pct": -5.25608
+     },
+     "se": 0.03151,
+     "z": 0.67601
+    }
+   }
+  },
+  "by_season": {
+   "2022": {
+    "over_p90": {
+     "diff": 0.01159,
+     "joint": {
+      "diff": 0.01159,
+      "se": 0.02563,
+      "z": 0.45207
+     },
+     "new_qb": {
+      "clusters": 58,
+      "n": 180,
+      "rate": 0.12222,
+      "se": 0.02352,
+      "z_vs_10pct": 0.94494
+     },
+     "no_change": {
+      "clusters": 232,
+      "n": 1166,
+      "rate": 0.11063,
+      "se": 0.01071,
+      "z_vs_10pct": 0.99307
+     },
+     "se": 0.02584,
+     "z": 0.44842
+    },
+    "under_p10": {
+     "diff": -0.00101,
+     "joint": {
+      "diff": -0.00101,
+      "se": 0.01749,
+      "z": -0.05775
+     },
+     "new_qb": {
+      "clusters": 58,
+      "n": 180,
+      "rate": 0.04444,
+      "se": 0.01676,
+      "z_vs_10pct": -3.31422
+     },
+     "no_change": {
+      "clusters": 232,
+      "n": 1166,
+      "rate": 0.04545,
+      "se": 0.00577,
+      "z_vs_10pct": -9.45613
+     },
+     "se": 0.01773,
+     "z": -0.05698
+    }
+   },
+   "2023": {
+    "over_p90": {
+     "diff": 0.02881,
+     "joint": {
+      "diff": 0.02881,
+      "se": 0.02938,
+      "z": 0.98059
+     },
+     "new_qb": {
+      "clusters": 53,
+      "n": 154,
+      "rate": 0.13636,
+      "se": 0.02827,
+      "z_vs_10pct": 1.28633
+     },
+     "no_change": {
+      "clusters": 235,
+      "n": 1125,
+      "rate": 0.10756,
+      "se": 0.00971,
+      "z_vs_10pct": 0.77775
+     },
+     "se": 0.02989,
+     "z": 0.96374
+    },
+    "under_p10": {
+     "diff": 0.00901,
+     "joint": {
+      "diff": 0.00901,
+      "se": 0.01711,
+      "z": 0.52646
+     },
+     "new_qb": {
+      "clusters": 53,
+      "n": 154,
+      "rate": 0.04545,
+      "se": 0.01615,
+      "z_vs_10pct": -3.37822
+     },
+     "no_change": {
+      "clusters": 235,
+      "n": 1125,
+      "rate": 0.03644,
+      "se": 0.00542,
+      "z_vs_10pct": -11.72409
+     },
+     "se": 0.01703,
+     "z": 0.52901
+    }
+   },
+   "2024": {
+    "over_p90": {
+     "diff": 0.01948,
+     "joint": {
+      "diff": 0.01948,
+      "se": 0.02967,
+      "z": 0.65655
+     },
+     "new_qb": {
+      "clusters": 43,
+      "n": 114,
+      "rate": 0.12281,
+      "se": 0.02911,
+      "z_vs_10pct": 0.7835
+     },
+     "no_change": {
+      "clusters": 238,
+      "n": 1142,
+      "rate": 0.10333,
+      "se": 0.00907,
+      "z_vs_10pct": 0.36692
+     },
+     "se": 0.03049,
+     "z": 0.6389
+    },
+    "under_p10": {
+     "diff": -0.02183,
+     "joint": {
+      "diff": -0.02183,
+      "se": 0.02191,
+      "z": -0.99615
+     },
+     "new_qb": {
+      "clusters": 43,
+      "n": 114,
+      "rate": 0.03509,
+      "se": 0.02105,
+      "z_vs_10pct": -3.08443
+     },
+     "no_change": {
+      "clusters": 238,
+      "n": 1142,
+      "rate": 0.05692,
+      "se": 0.00663,
+      "z_vs_10pct": -6.50243
+     },
+     "se": 0.02206,
+     "z": -0.98942
+    }
+   },
+   "2025": {
+    "over_p90": {
+     "diff": 0.00993,
+     "joint": {
+      "diff": 0.00993,
+      "se": 0.02387,
+      "z": 0.41609
+     },
+     "new_qb": {
+      "clusters": 57,
+      "n": 164,
+      "rate": 0.12805,
+      "se": 0.02227,
+      "z_vs_10pct": 1.25958
+     },
+     "no_change": {
+      "clusters": 237,
+      "n": 1126,
+      "rate": 0.11812,
+      "se": 0.00954,
+      "z_vs_10pct": 1.89847
+     },
+     "se": 0.02423,
+     "z": 0.40994
+    },
+    "under_p10": {
+     "diff": -0.00451,
+     "joint": {
+      "diff": -0.00451,
+      "se": 0.01667,
+      "z": -0.27025
+     },
+     "new_qb": {
+      "clusters": 57,
+      "n": 164,
+      "rate": 0.04878,
+      "se": 0.01545,
+      "z_vs_10pct": -3.31564
+     },
+     "no_change": {
+      "clusters": 237,
+      "n": 1126,
+      "rate": 0.05329,
+      "se": 0.00659,
+      "z_vs_10pct": -7.09118
+     },
+     "se": 0.01679,
+     "z": -0.26828
+    }
+   },
+   "2026": {
+    "over_p90": {
+     "diff": 0.01425,
+     "joint": {
+      "diff": 0.01425,
+      "se": 0.0353,
+      "z": 0.40357
+     },
+     "new_qb": {
+      "clusters": 40,
+      "n": 117,
+      "rate": 0.12821,
+      "se": 0.03388,
+      "z_vs_10pct": 0.83243
+     },
+     "no_change": {
+      "clusters": 158,
+      "n": 702,
+      "rate": 0.11396,
+      "se": 0.01217,
+      "z_vs_10pct": 1.14709
+     },
+     "se": 0.036,
+     "z": 0.39567
+    },
+    "under_p10": {
+     "diff": -0.01425,
+     "joint": {
+      "diff": -0.01425,
+      "se": 0.01832,
+      "z": -0.77738
+     },
+     "new_qb": {
+      "clusters": 40,
+      "n": 117,
+      "rate": 0.04274,
+      "se": 0.01797,
+      "z_vs_10pct": -3.18586
+     },
+     "no_change": {
+      "clusters": 158,
+      "n": 702,
+      "rate": 0.05698,
+      "se": 0.00837,
+      "z_vs_10pct": -5.14235
+     },
+     "se": 0.01983,
+     "z": -0.71849
+    }
+   }
+  },
+  "gate_cells_not_the_gate": [
+   {
+    "cell": "all targeted",
+    "diff": -0.00533,
+    "joint_z": -0.65526,
+    "n": 729,
+    "n_no_change": 5261,
+    "passes": false,
+    "rate_new_qb": 0.0439,
+    "rate_no_change": 0.04923,
+    "se": 0.00822,
+    "under_new_qb": 32,
+    "under_no_change": 259,
+    "z": -0.64924
+   },
+   {
+    "cell": "role both",
+    "diff": -0.04827,
+    "joint_z": -2.75265,
+    "n": 142,
+    "n_no_change": 1126,
+    "passes": true,
+    "rate_new_qb": 0.03521,
+    "rate_no_change": 0.08348,
+    "se": 0.0176,
+    "under_new_qb": 5,
+    "under_no_change": 94,
+    "z": -2.74275
+   },
+   {
+    "cell": "role lead-only",
+    "diff": 0.02067,
+    "joint_z": 0.65688,
+    "n": 91,
+    "n_no_change": 461,
+    "passes": false,
+    "rate_new_qb": 0.08791,
+    "rate_no_change": 0.06725,
+    "se": 0.03215,
+    "under_new_qb": 8,
+    "under_no_change": 31,
+    "z": 0.64274
+   },
+   {
+    "cell": "role pass-only",
+    "diff": 0.0213,
+    "joint_z": 0.67836,
+    "n": 73,
+    "n_no_change": 445,
+    "passes": false,
+    "rate_new_qb": 0.06849,
+    "rate_no_change": 0.04719,
+    "se": 0.03151,
+    "under_new_qb": 5,
+    "under_no_change": 21,
+    "z": 0.67601
+   }
+  ],
+  "levels": {
+   "actual_minus_p10_diff": {
+    "diff": 0.09816,
+    "se": 0.25511,
+    "z": 0.38479
+   },
+   "new_qb": {
+    "actual": 8.20656,
+    "actual_minus_p10": 6.81177,
+    "actual_minus_p10_q10": 0.0,
+    "actual_minus_p10_se": 0.23888,
+    "in_doubt_share": 0.06996,
+    "n": 729,
+    "p10": 1.39479,
+    "p10_over_proj": 0.17877,
+    "p90": 15.09355,
+    "p_play": 0.96522,
+    "proj": 7.80218,
+    "served": 6.57822,
+    "width": 13.69877,
+    "width_over_proj": 1.75576
+   },
+   "no_change": {
+    "actual": 8.62039,
+    "actual_minus_p10": 6.71361,
+    "actual_minus_p10_q10": 0.0,
+    "actual_minus_p10_se": 0.08954,
+    "in_doubt_share": 0.05227,
+    "n": 5261,
+    "p10": 1.90679,
+    "p10_over_proj": 0.22068,
+    "p90": 16.23879,
+    "p_play": 0.97203,
+    "proj": 8.64057,
+    "served": 7.25926,
+    "width": 14.33201,
+    "width_over_proj": 1.65869
+   }
+  },
+  "n_rows": 5990,
+  "note": "2021 left out (its ranges are fitted on 2021's earlier weeks alone)",
+  "pooled": {
+   "over_p90": {
+    "diff": 0.01714,
+    "joint": {
+     "diff": 0.01714,
+     "se": 0.01262,
+     "z": 1.35758
+    },
+    "new_qb": {
+     "clusters": 251,
+     "n": 729,
+     "rate": 0.12757,
+     "se": 0.01194,
+     "z_vs_10pct": 2.30968
+    },
+    "no_change": {
+     "clusters": 1100,
+     "n": 5261,
+     "rate": 0.11044,
+     "se": 0.00454,
+     "z_vs_10pct": 2.30045
+    },
+    "se": 0.01277,
+    "z": 1.34191
+   },
+   "under_p10": {
+    "diff": -0.00533,
+    "joint": {
+     "diff": -0.00533,
+     "se": 0.00814,
+     "z": -0.65526
+    },
+    "new_qb": {
+     "clusters": 251,
+     "n": 729,
+     "rate": 0.0439,
+     "se": 0.00769,
+     "z_vs_10pct": -7.29172
+    },
+    "no_change": {
+     "clusters": 1100,
+     "n": 5261,
+     "rate": 0.04923,
+     "se": 0.00288,
+     "z_vs_10pct": -17.61373
+    },
+    "se": 0.00822,
+    "z": -0.64924
+   }
+  }
+ },
+ "sensitivity_spread_today": {
+  "all_rb": {
+   "over_p90": {
+    "clusters": 1346,
+    "n": 7193,
+    "rate": 0.11553,
+    "se": 0.00391,
+    "z_vs_10pct": 3.97463
+   },
+   "under_p10": {
+    "clusters": 1346,
+    "n": 7193,
+    "rate": 0.06187,
+    "se": 0.0028,
+    "z_vs_10pct": -13.63505
+   }
+  },
+  "by_role": {
+   "role both": {
+    "over_p90": {
+     "diff": 0.00787,
+     "joint": {
+      "diff": 0.00787,
+      "se": 0.0273,
+      "z": 0.28848
+     },
+     "new_qb": {
+      "clusters": 161,
+      "n": 166,
+      "rate": 0.12651,
+      "se": 0.02564,
+      "z_vs_10pct": 1.03394
+     },
+     "no_change": {
+      "clusters": 970,
+      "n": 1315,
+      "rate": 0.11863,
+      "se": 0.00881,
+      "z_vs_10pct": 2.1155
+     },
+     "se": 0.02711,
+     "z": 0.29051
+    },
+    "under_p10": {
+     "diff": -0.04224,
+     "joint": {
+      "diff": -0.04224,
+      "se": 0.0173,
+      "z": -2.44146
+     },
+     "new_qb": {
+      "clusters": 161,
+      "n": 166,
+      "rate": 0.04217,
+      "se": 0.01557,
+      "z_vs_10pct": -3.71442
+     },
+     "no_change": {
+      "clusters": 970,
+      "n": 1315,
+      "rate": 0.08441,
+      "se": 0.00765,
+      "z_vs_10pct": -2.03784
+     },
+     "se": 0.01735,
+     "z": -2.43508
+    }
+   },
+   "role lead-only": {
+    "over_p90": {
+     "diff": 0.01312,
+     "joint": {
+      "diff": 0.01312,
+      "se": 0.03478,
+      "z": 0.37733
+     },
+     "new_qb": {
+      "clusters": 100,
+      "n": 104,
+      "rate": 0.125,
+      "se": 0.03241,
+      "z_vs_10pct": 0.77128
+     },
+     "no_change": {
+      "clusters": 508,
+      "n": 581,
+      "rate": 0.11188,
+      "se": 0.01317,
+      "z_vs_10pct": 0.90184
+     },
+     "se": 0.03499,
+     "z": 0.37512
+    },
+    "under_p10": {
+     "diff": 0.0098,
+     "joint": {
+      "diff": 0.0098,
+      "se": 0.02779,
+      "z": 0.35261
+     },
+     "new_qb": {
+      "clusters": 100,
+      "n": 104,
+      "rate": 0.07692,
+      "se": 0.02635,
+      "z_vs_10pct": -0.87595
+     },
+     "no_change": {
+      "clusters": 508,
+      "n": 581,
+      "rate": 0.06713,
+      "se": 0.01031,
+      "z_vs_10pct": -3.18766
+     },
+     "se": 0.02829,
+     "z": 0.3463
+    }
+   },
+   "role other": {
+    "over_p90": {
+     "diff": 0.02734,
+     "joint": {
+      "diff": 0.02734,
+      "se": 0.01612,
+      "z": 1.69561
+     },
+     "new_qb": {
+      "clusters": 275,
+      "n": 512,
+      "rate": 0.13672,
+      "se": 0.01541,
+      "z_vs_10pct": 2.38354
+     },
+     "no_change": {
+      "clusters": 1297,
+      "n": 3858,
+      "rate": 0.10938,
+      "se": 0.0052,
+      "z_vs_10pct": 1.80534
+     },
+     "se": 0.01626,
+     "z": 1.68134
+    },
+    "under_p10": {
+     "diff": -0.00026,
+     "joint": {
+      "diff": -0.00026,
+      "se": 0.0108,
+      "z": -0.02438
+     },
+     "new_qb": {
+      "clusters": 275,
+      "n": 512,
+      "rate": 0.05469,
+      "se": 0.01018,
+      "z_vs_10pct": -4.45243
+     },
+     "no_change": {
+      "clusters": 1297,
+      "n": 3858,
+      "rate": 0.05495,
+      "se": 0.00363,
+      "z_vs_10pct": -12.398
+     },
+     "se": 0.01081,
+     "z": -0.02436
+    }
+   },
+   "role pass-only": {
+    "over_p90": {
+     "diff": -0.06134,
+     "joint": {
+      "diff": -0.06134,
+      "se": 0.03273,
+      "z": -1.87424
+     },
+     "new_qb": {
+      "clusters": 78,
+      "n": 81,
+      "rate": 0.07407,
+      "se": 0.02937,
+      "z_vs_10pct": -0.88261
+     },
+     "no_change": {
+      "clusters": 506,
+      "n": 576,
+      "rate": 0.13542,
+      "se": 0.01421,
+      "z_vs_10pct": 2.49242
+     },
+     "se": 0.03263,
+     "z": -1.87991
+    },
+    "under_p10": {
+     "diff": 0.01505,
+     "joint": {
+      "diff": 0.01505,
+      "se": 0.03085,
+      "z": 0.48777
+     },
+     "new_qb": {
+      "clusters": 78,
+      "n": 81,
+      "rate": 0.07407,
+      "se": 0.02937,
+      "z_vs_10pct": -0.88261
+     },
+     "no_change": {
+      "clusters": 506,
+      "n": 576,
+      "rate": 0.05903,
+      "se": 0.0098,
+      "z_vs_10pct": -4.1827
+     },
+     "se": 0.03096,
+     "z": 0.48592
+    }
+   }
+  },
+  "gate_cells_not_the_gate": [
+   {
+    "cell": "all targeted",
+    "diff": -0.00578,
+    "joint_z": -0.70623,
+    "n": 863,
+    "n_no_change": 6330,
+    "passes": false,
+    "rate_new_qb": 0.05678,
+    "rate_no_change": 0.06256,
+    "se": 0.00822,
+    "under_new_qb": 49,
+    "under_no_change": 396,
+    "z": -0.70298
+   },
+   {
+    "cell": "role both",
+    "diff": -0.04224,
+    "joint_z": -2.44146,
+    "n": 166,
+    "n_no_change": 1315,
+    "passes": true,
+    "rate_new_qb": 0.04217,
+    "rate_no_change": 0.08441,
+    "se": 0.01735,
+    "under_new_qb": 7,
+    "under_no_change": 111,
+    "z": -2.43508
+   },
+   {
+    "cell": "role lead-only",
+    "diff": 0.0098,
+    "joint_z": 0.35261,
+    "n": 104,
+    "n_no_change": 581,
+    "passes": false,
+    "rate_new_qb": 0.07692,
+    "rate_no_change": 0.06713,
+    "se": 0.02829,
+    "under_new_qb": 8,
+    "under_no_change": 39,
+    "z": 0.3463
+   },
+   {
+    "cell": "role pass-only",
+    "diff": 0.01505,
+    "joint_z": 0.48777,
+    "n": 81,
+    "n_no_change": 576,
+    "passes": false,
+    "rate_new_qb": 0.07407,
+    "rate_no_change": 0.05903,
+    "se": 0.03096,
+    "under_new_qb": 6,
+    "under_no_change": 34,
+    "z": 0.48592
+   }
+  ],
+  "levels": {
+   "actual_minus_p10_diff": {
+    "diff": -0.06128,
+    "se": 0.23761,
+    "z": -0.25791
+   },
+   "new_qb": {
+    "actual": 8.15702,
+    "actual_minus_p10": 6.69294,
+    "actual_minus_p10_q10": 0.0,
+    "actual_minus_p10_se": 0.22289,
+    "in_doubt_share": 0.07648,
+    "n": 863,
+    "p10": 1.46408,
+    "p10_over_proj": 0.18623,
+    "p90": 15.02445,
+    "p_play": 0.96279,
+    "proj": 7.86158,
+    "served": 6.62776,
+    "width": 13.56037,
+    "width_over_proj": 1.72489
+   },
+   "no_change": {
+    "actual": 8.64713,
+    "actual_minus_p10": 6.75423,
+    "actual_minus_p10_q10": 0.0,
+    "actual_minus_p10_se": 0.08235,
+    "in_doubt_share": 0.05972,
+    "n": 6330,
+    "p10": 1.89291,
+    "p10_over_proj": 0.21821,
+    "p90": 16.17483,
+    "p_play": 0.96859,
+    "proj": 8.67483,
+    "served": 7.25439,
+    "width": 14.28193,
+    "width_over_proj": 1.64636
+   }
+  },
+  "n_rows": 7193,
+  "note": "today's card spread for RB (data/range_spread.json, derived on all seasons: not point in time) laid over each week's table",
+  "pooled": {
+   "over_p90": {
+    "diff": 0.01356,
+    "joint": {
+     "diff": 0.01356,
+     "se": 0.01199,
+     "z": 1.13114
+    },
+    "new_qb": {
+     "clusters": 297,
+     "n": 863,
+     "rate": 0.12746,
+     "se": 0.01135,
+     "z_vs_10pct": 2.42006
+    },
+    "no_change": {
+     "clusters": 1322,
+     "n": 6330,
+     "rate": 0.1139,
+     "se": 0.00413,
+     "z_vs_10pct": 3.36433
+    },
+    "se": 0.01208,
+    "z": 1.12284
+   },
+   "under_p10": {
+    "diff": -0.00578,
+    "joint": {
+     "diff": -0.00578,
+     "se": 0.00819,
+     "z": -0.70623
+    },
+    "new_qb": {
+     "clusters": 297,
+     "n": 863,
+     "rate": 0.05678,
+     "se": 0.00766,
+     "z_vs_10pct": -5.64259
+    },
+    "no_change": {
+     "clusters": 1322,
+     "n": 6330,
+     "rate": 0.06256,
+     "se": 0.00299,
+     "z_vs_10pct": -12.5192
+    },
+    "se": 0.00822,
+    "z": -0.70298
+   }
+  }
+ },
+ "step": "floor-1-measure (measurement only: no correction fitted or scored)"
+}
