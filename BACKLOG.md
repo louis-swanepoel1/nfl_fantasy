@@ -125,6 +125,12 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Stale "Final" score (owner, 25 Dec 2026)
+- **Owner** (screenshot, This week bench: "DeVonta Smith vs HOU · Final · 1.9"): "Smith's "final" score is wrong. How did we make this mistake? It may not happen again".
+- **What happened:** real score 7.4 (Sleeper, league scoring). The last deployed board was built about 05:40 SAST, mid-game (Smith 1.9 so far). The page's clock turned Live into "Final" at kickoff + 4 h but kept the build-time score. No build ran after the game: the final-whistle build covers only the week's last game, and GitHub never started the 06:10 SAST regular build.
+- **Done now:** a full build dispatched on main (10:16 SAST) to correct the live page.
+- **Fix running** (PM project `claude/stale-final`): (1) the page says "Final" only when the build saw the game final, else "As of HH:MM"; one helper for every view; (2) a post-game fast build after every game slot, not just the week's last, with gated crons so a dropped scheduled run is covered; tests that fail if either rule breaks.
+
 ### Page trims: This week (owner, 24 Dec 2026)
 - **PR 135 merged** (25 Dec, 00:16 SAST, merge b3eb101, CI green). First live board: check the QB changes card (JAX/PIT were head-only on saved boards).
 - **Round 3 passed; PR 135 up** (24 Dec): QB-change lines only with Better/Worse, four method sentences behind ⓘ, League fold summary and play-caller second sentence dropped. Merges when green.
