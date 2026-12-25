@@ -5,8 +5,10 @@ when throughout a season we can see that this season eg: 2027 is the same as 202
 `reports/season_guard.md` section 3 (the smaller form at the end of 3.9). Each week after grading, an adopted change
 whose season so far is clearly worse (z below -2 after 6 graded weeks) is flagged to the owner. He says the word
 and the change is switched off. **Nothing switches off automatically: a fire never changes a number, it only
-tells.** This report covers job 1 of 3.9: the module, its data file and its tests. Wiring the "tell" path is the
-next worker's job.
+tells.** This report covers round 1 of the build: job 1 of 3.9 (the module, its data file and its tests, section
+1) and job 4 (the "tell" path, sections 2 and 3). Round 2 (the weekly arm, section 4) is not built, so the guard
+is not live yet: no state is written and today's builds show no guard line. The project manager's check is at
+the end.
 
 ## 1. The module
 
@@ -240,7 +242,7 @@ saved boards). No index.html change: the Wrap's existing Scorecard fold shows th
 |---|---|---|---|
 | No state | none | none | "RB share rule: no graded week of 2027 yet; watching." (52) |
 | Path, no fire (z -0.6 after Week 9) | none | "RB share rule: season so far z -0.6 after Week 9; watching." (59) / "Flag at z below -2 after 6 graded weeks." (40) | the Wrap message (59) |
-| Fire (Week 8, z -2.3) | "RB share rule has missed by more this season (z -2.3 after Week 8): see the Wrap." (81) | "RB share rule: season so far z -2.3 after Week 8, worse than without it. Switch it off?" (87) / "2025 was clearly worse the same way (z -2.1). Your word switches it off at the next weekly fit." (95) | the Wrap message (87), then "RB share rule: flagged after Week 8: z -2.3, 240 rows, -3.2 points season to date (negative = more miss with it)." (113) |
+| Fire (Week 8, z -2.3) | "RB share rule has missed by more this season (z -2.3 after Week 8): see the Wrap." (81) | "RB share rule: season so far z -2.3 after Week 8, worse than without it. Switch it off?" (87) / "On an older build, 2025 was clearly worse the same way (z -2.1). Your word switches it off at the next weekly fit." (114) | the Wrap message (87), then "RB share rule: flagged after Week 8: z -2.3, 240 rows, -3.2 points season to date (negative = more miss with it)." (113) |
 | Malformed state file | "Season guard not evaluated (state_malformed.json is unreadable: JSONDecodeError)." (81) | "Season guard: not evaluated this week." (38) / "The guard file could not be read; no number changes." (52) | "Not evaluated (state_malformed.json is unreadable: JSONDecodeError): no guarded change was read." (96) |
 
 - A fire that has since eased still asks: "RB share rule: flagged after Week 8 (z -2.3), now z -0.9 after Week 15.
@@ -563,3 +565,46 @@ round 2, and today's builds show no guard line.
 - A live board build with a forced fire (the diagnostic runs the tell functions on saved boards).
 - `build_board.py`'s placement of the owner's warning beyond reading the diff and the builder's test.
 - The scratch arms themselves (the frames cache was taken as given, not rebuilt).
+
+## Project manager's check (25 Dec 2026)
+
+**Result first.** Miss size (MAE against actual points) and pick-right on close pairs are unchanged, 2021-26 and
+in every season: this round changes no number on any board. A fire only tells.
+
+**The pre-registered primary, `parity_FG_seed1`: passes.** It is a pass/fail parity check, not an adoption test,
+so `protocol.verdict` has nothing to rule on this round: nothing is adopted, no switch exists in the guard and
+`data/blend_switch.json` is untouched. The cut the guard uses is `protocol.clearly_worse` (the same -2 that
+`protocol.season_check` blocks on); `GUARD_MIN_WEEKS = 6` is the only new constant.
+
+Re-run by me (`parity.py run`, no registry write), same figures as sections 1 and the review:
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2021-26 |
+|---|---|---|---|---|---|---|---|
+| Weeks matched to the back-test | 17 of 17 | 17 of 17 | 17 of 17 | 17 of 17 | 17 of 17 | 14 of 14 | 99 of 99 |
+| Largest z difference | 6.7e-16 | 4.4e-16 | 1.5e-16 | 2.2e-16 | 2.2e-16 | 4.4e-16 | 6.7e-16 |
+| Fire week | none | none | none | none | none | none | 0 of 6 |
+| Season-end z | -0.60 | -1.16 | -0.36 | -0.43 | -0.14 | +1.95 | |
+
+**Every registered variant:** `parity_AB_seed1` as expected (fires 2025 after Week 10, z -2.03, no other season;
+season ends -0.16, -0.64, -0.93, +0.37, -2.10, +0.90); `control_off_equals_on` z exactly 0 in 99 of 99 weeks,
+never fires; `tell_changes_no_number` as expected (owner's board 3 text leaves differ, 0 numbers; another team's
+board 0 leaves), recorded twice, the second record standing. The four registrations (13:28 SAST) predate every
+result (13:33 SAST on).
+
+**Checked against the files:** the diff since the pre-registration touches 12 files and none on the don't-touch
+list; no `is_on`, no switch field; today's `data/season_guard.json` has no season state, so no page line and no
+Wrap note.
+
+**One change made here (review finding N3).** The Wrap's second line on a fire said "2025 was clearly worse the
+same way (z -2.1)". That z is from the split measured alone on an older build (A->B); on the build that would be
+served (F->G) 2025 ends at -0.14. The line now reads "On an older build, 2025 was clearly worse the same way
+(z -2.1). Your word switches it off at the next weekly fit." (114 characters, 2 sentences). The opening
+paragraph (N7) is corrected. N1, N2, N4, N5 and N6 stay open for round 2; none can produce a false fire.
+
+**Tests after these edits, numpy hidden:** `tests.test_season_guard`, `tests.test_season_guard_tell`,
+`tests.test_wrap` and `tests.test_switch_views`: 121 tests, OK. The full offline gate (`scripts/dev/gate.py
+--no-numpy`, network blocked): 164 modules, 4,050 tests, OK, 89 skipped, 510 s. The gate reads board.yml's list,
+so the two new modules are not in it until the chief of staff adds the line in section 5; they ran in the 121.
+
+**Not done:** a live board build with a forced fire; the browser smoke test; the scratch arms were not rebuilt.
+The guard is not live until round 2 writes the weekly state.

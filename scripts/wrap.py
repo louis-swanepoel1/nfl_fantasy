@@ -740,7 +740,7 @@ def guard_notes(doc: dict | None, season: int, week: int | None) -> list[dict]:
         if SG.fired(e, season):
             rem = e.get("remembers") if isinstance(e.get("remembers"), dict) else {}
             tail = "Your word switches it off at the next weekly fit."
-            revisit = (SG._fit(f"{rem['season']} was clearly worse the same way (z {SG._fz(rem['z'])}). {tail}", tail)
+            revisit = (SG._fit(f"On an older build, {rem['season']} was clearly worse the same way (z {SG._fz(rem['z'])}). {tail}", tail)
                        if rem.get("season") and isinstance(rem.get("z"), (int, float)) else SG._fit(tail))
         else:
             n = e.get("rule", {}).get("min_weeks", SG.GUARD_MIN_WEEKS)
