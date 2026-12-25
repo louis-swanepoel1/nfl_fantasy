@@ -10,6 +10,7 @@
 - dev/guard_rows.py: delta/apply round trip and refusal on different rows.
 """
 import gzip
+import os
 import json
 import math
 import sys
@@ -323,3 +324,327 @@ class TestGuardRows(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------------------------------------- the arm (worker 2)
+def _gz(path: Path, obj):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(gzip.compress(json.dumps(obj).encode(), mtime=0))
+
+
+def _stores_fixture(cache: Path, models: Path):
+    """The STORES files save_store needs (as test_train_workflow's round trip)."""
+    for p in TW.POSITIONS:
+        _gz(cache / "blend" / "wf" / f"{p}.json.gz", {"format": 1, "pos": p, "weeks": {"2026|2": {}}})
+        (models / f"blend_{p}").mkdir(parents=True, exist_ok=True)
+        (models / f"blend_{p}" / "export.json").write_text(json.dumps({"season": 2026, "week": 13}))
+    (cache / "bakeoff" / "E3").mkdir(parents=True, exist_ok=True)
+    (cache / "bakeoff" / "champ.json.gz").write_bytes(b"c")
+    (cache / "bakeoff" / "E3" / "RB_2026_final.npz").write_bytes(b"e")
+    (cache / "fstore").mkdir(parents=True, exist_ok=True)
+    for n in ("lb_2025.jsonl.gz", "bm_2025.jsonl.gz"):
+        (cache / "fstore" / n).write_bytes(n.encode())
+    (cache / "defrates_pbp_2025.json").write_bytes(b"d")
+
+
+def _guard_fixture(cache: Path, change=TW.GUARD_ID):
+    """One-off and weekly guard files under cache/guard/<id> (contents are markers)."""
+    g = cache / "guard" / change
+    _gz(g / "wf" / "RB.json.gz", {"format": 1, "pos": "RB", "weeks": {}, "guard_off": [change]})
+    _gz(g / "bakeoff" / "champ.json.gz", {"off": 1})
+    _gz(g / "rows_delta_2025.json.gz", {"d": 1})
+    _gz(g / "pairs_2026.json.gz", {"p": 1})
+    (g / "fstore").mkdir(parents=True, exist_ok=True)
+    (g / "fstore" / "bm_2025.jsonl.gz").write_bytes(b"offbm")
+    (g / "fstore" / "pw_2025__legacy.jsonl.gz").write_bytes(b"rebuilt, not saved")
+    (g / "models" / "blend_RB").mkdir(parents=True, exist_ok=True)
+    (g / "models" / "blend_RB" / "export.json").write_text("{}")
+    (cache / "guard" / "season_guard_state.json").write_text('{"season": 2026}')
+    return g
+
+
+def _tree_files(root: Path):
+    return sorted((str(p.relative_to(root)), p.read_bytes()) for p in root.rglob("*") if p.is_file())
+
+
+class GuardArm(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = Path(self.tmp.name)
+
+    def tearDown(self):
+        TW.guard_unfence()
+        TW.unpin()
+        self.tmp.cleanup()
+
+    # ---- the change read as data
+    def test_change_default_and_config(self):
+        e = TW.guard_change(TW.GUARD_ID, self.d / "none.json")
+        self.assertEqual(e["switch"], {"kind": "share_split_pos", "remove": ["RB"]})
+        f = self.d / "season_guard.json"
+        f.write_text(json.dumps({"changes": {"rb_share_split": {"pos": "RB", "switch": {"kind": "share_split_pos",
+                                                                                          "remove": ["RB"]}}}}))
+        self.assertEqual(TW.guard_change("rb_share_split", f)["pos"], "RB")
+        with self.assertRaises(SystemExit):
+            TW.guard_change("other", f)
+        f.write_text(json.dumps({"changes": {"rb_share_split": {"pos": "RB", "switch": {"kind": "flag"}}}}))
+        with self.assertRaises(SystemExit):
+            TW.guard_change("rb_share_split", f)          # a switch kind with no reader is refused
+
+    # ---- run: no-op without the one-off files, never a changed exit code
+    def _run(self, guard_root, report, **patches):
+        ok = {"step": "x", "s": 0.0, "peak_gb": 0.0, "rc": 0}
+        with mock.patch.object(TW, "GUARD", guard_root), mock.patch.object(TW, "ready", return_value={}), \
+                mock.patch.object(TW, "check_champ_fields"), mock.patch.object(TW, "up_to_date", return_value=False), \
+                mock.patch.object(TW, "run_child", return_value=ok):
+            with mock.patch.multiple(TW, **patches) if patches else mock.patch.object(TW, "log"):
+                return TW.run(2026, 13, report=report)
+
+    def test_run_without_guard_files_is_unchanged(self):
+        rep = self.d / "r.json"
+        arm = mock.Mock(side_effect=AssertionError("guard_arm must not run"))
+        rc = self._run(self.d / "cache" / "guard", rep, guard_arm=arm, guard_eval=arm)
+        self.assertEqual(rc, 0)
+        d = json.loads(rep.read_text())
+        self.assertNotIn("guard", d)
+        self.assertEqual([s["step"] for s in d["steps"]], ["x"] * len(TW.STEPS))
+        self.assertTrue(d["ok"])
+
+    def test_failed_guard_keeps_the_exit_code_and_names_the_failure(self):
+        cache = self.d / "cache"
+        _guard_fixture(cache)
+        rep = self.d / "r.json"
+        bad = {"ok": False, "steps": [{"step": "guard_extend", "s": 1.0, "peak_gb": 1.0, "rc": 1}], "total_s": 1.0,
+               "peak_gb": 1.0}
+        rc = self._run(cache / "guard", rep, guard_arm=mock.Mock(return_value=bad),
+                       guard_eval=mock.Mock(side_effect=AssertionError("no eval after a failed arm")))
+        self.assertEqual(rc, 0)
+        g = json.loads(rep.read_text())["guard"]
+        self.assertFalse(g["ok"])
+        self.assertIn("guard_extend", g["why"])
+        rc = self._run(cache / "guard", rep, guard_arm=mock.Mock(side_effect=RuntimeError("boom")))
+        self.assertEqual(rc, 0)
+        self.assertIn("boom", json.loads(rep.read_text())["guard"]["why"])
+
+    # ---- stores: STORES untouched, guard files only after an ok guard
+    def test_save_restore_guard_files_leave_stores_identical(self):
+        cache, models = self.d / "cache", self.d / "models"
+        _stores_fixture(cache, models)
+        plain = self.d / "plain"
+        TW.save_store(plain, cache, models)                 # no guard files at all: today's behaviour
+        g = _guard_fixture(cache)
+        summary = self.d / "s.json"
+        summary.write_text(json.dumps({"ok": True, "guard": {"ok": True}}))
+        both = self.d / "both"
+        TW.save_store(both, cache, models, summary)
+        self.assertEqual([x for x in _tree_files(both) if not x[0].startswith(("guard", "last_run"))],
+                         _tree_files(plain))
+        names = sorted(str(p.relative_to(both / "guard")) for p in (both / "guard").rglob("*") if p.is_file())
+        self.assertEqual(names, sorted(["season_guard_state.json", "rb_share_split/rows_delta_2025.json.gz",
+                                        "rb_share_split/pairs_2026.json.gz", "rb_share_split/wf/RB.json.gz",
+                                        "rb_share_split/fstore/bm_2025.jsonl.gz",
+                                        "rb_share_split/bakeoff/champ.json.gz",
+                                        "rb_share_split/models/blend_RB/export.json"]))
+        # restore: the STORES part identical with or without guard files on the branch
+        f1, f2 = self.d / "f1", self.d / "f2"
+        got1, got2 = TW.restore_store(plain, f1), TW.restore_store(both, f2)
+        self.assertEqual(len(got2) - len(got1), 7)
+        self.assertEqual(_tree_files(f1), [x for x in _tree_files(f2) if not x[0].startswith("guard")])
+        self.assertTrue(TW.guard_ready(f2 / "guard"))
+        self.assertEqual((f2 / "guard" / "rb_share_split" / "fstore" / "bm_2025.jsonl.gz").read_bytes(), b"offbm")
+        # a missing STORES file is still refused, guard files or not
+        (cache / "bakeoff" / "champ.json.gz").unlink()
+        with self.assertRaises(SystemExit):
+            TW.save_store(self.d / "b3", cache, models, summary)
+        self.assertTrue(g.exists())
+
+    def test_guard_files_not_saved_unless_the_guard_said_ok(self):
+        cache, models = self.d / "cache", self.d / "models"
+        _stores_fixture(cache, models)
+        _guard_fixture(cache)
+        branch = self.d / "branch"
+        (branch / "guard").mkdir(parents=True)
+        (branch / "guard" / "season_guard_state.json").write_text("last week")
+        for body in ({"ok": True}, {"ok": True, "guard": {"ok": False, "why": "guard_extend exit 1"}}):
+            s = self.d / "s.json"
+            s.write_text(json.dumps(body))
+            TW.save_store(branch, cache, models, s)
+            self.assertEqual((branch / "guard" / "season_guard_state.json").read_text(), "last week")
+            self.assertFalse((branch / "guard" / "rb_share_split").exists())
+        self.assertEqual(TW.save_guard(branch, cache, None), [])
+
+    # ---- the output-path assertion and the fences
+    def test_output_paths_must_be_under_the_arm_folder(self):
+        gd = self.d / "cache" / "guard" / "rb_share_split"
+        TW.guard_assert_outputs(gd)
+        with self.assertRaises(TW.GuardFence):
+            TW.guard_assert_outputs(self.d / "cache" / "blend")                 # not <cache>/guard/<id>
+        with self.assertRaises(TW.GuardFence):
+            TW.guard_assert_outputs(gd, {**TW.guard_outputs(gd), "wf": self.d / "cache" / "blend" / "wf"})
+        gd.mkdir(parents=True)
+        (self.d / "elsewhere").mkdir()
+        (gd / "mat").symlink_to(self.d / "elsewhere")
+        with self.assertRaises(TW.GuardFence):
+            TW.guard_assert_outputs(gd, {"mat_file": gd / "mat" / "mat_RB.npz"})   # resolves outside
+
+    def test_fences_refuse_writes_outside_and_copy_on_write(self):
+        gd = self.d / "cache" / "guard" / "rb_share_split"
+        gd.mkdir(parents=True)
+        shared = self.d / "cache" / "games.csv"
+        shared.write_text("shared")
+        (gd / "games.csv").symlink_to(shared)
+        TW.guard_fences(gd, [])
+        try:
+            with self.assertRaises(TW.GuardFence):
+                (self.d / "cache" / "x.json").write_text("no")
+            with self.assertRaises(TW.GuardFence):
+                os.replace(gd / "games.csv", self.d / "cache" / "y")
+            (gd / "games.csv").write_text("arm")                  # the link is replaced, never written through
+            (gd / "sub").mkdir()
+            (gd / "sub" / "a.json").write_text("ok")
+        finally:
+            TW.guard_unfence()
+        self.assertEqual(shared.read_text(), "shared")
+        self.assertEqual((gd / "games.csv").read_text(), "arm")
+        self.assertFalse((gd / "games.csv").is_symlink())
+
+    def _on_tree(self):
+        """An on arm (root with packs, cache with rows, wf, mat, champion numbers and raw files) and its arm tree."""
+        on, code = self.d / "on", self.d / "code"
+        cache = on / ".cache"
+        _gz(on / "data" / "training" / "rows_2025.json.gz", [{"week": 2, "pos": "RB", "vol": 1.0}])
+        (on / "data" / "models" / "blend_RB").mkdir(parents=True)
+        (on / "data" / "other.json").write_text("{}")
+        cache.mkdir(parents=True)
+        (cache / "matrix_rows_2026_02.json").write_text("[]")
+        (cache / "own_model_rows.json.gz").write_bytes(b"x")
+        (cache / "games.csv").write_text("g")
+        (cache / "fs_role").mkdir()
+        _gz(cache / "blend" / "wf" / "RB.json.gz", {"on": 1})
+        (cache / "blend" / "mat").mkdir()
+        (cache / "blend" / "mat" / "mat_RB.npz").write_bytes(b"onmat")
+        (cache / "bakeoff" / "E3").mkdir(parents=True)
+        (cache / "bakeoff" / "champ.json.gz").write_bytes(b"onchamp")
+        (cache / "bakeoff" / "mat_RB.npz").write_bytes(b"bakeoffmat")
+        (cache / "bakeoff" / "E3" / "RB_2026_final.npz").write_bytes(b"picks")
+        (cache / "fstore").mkdir()
+        (cache / "fstore" / "lb_2025.jsonl.gz").write_bytes(b"labels")
+        (code / "scripts").mkdir(parents=True)
+        (code / "scripts" / "m.py").write_text("X = 1\n")
+        (code / "config.json").write_text("{}")
+        gd = cache / "guard" / "rb_share_split"
+        return on, cache, code, gd
+
+    def test_the_off_arm_never_reads_on_arm_rows(self):
+        on, cache, code, gd = self._on_tree()
+        tree = TW.guard_tree(gd, code, cache)
+        pats = TW.guard_on_patterns(on, cache)
+        import fnmatch
+        reach = [os.path.realpath(p) for p in tree.rglob("*") if p.is_file()]
+        self.assertTrue(any(r.endswith("games.csv") for r in reach))             # raw files are read through
+        self.assertEqual([r for r in reach if any(fnmatch.fnmatch(r, x) for x in pats)], [])
+        self.assertFalse((tree / ".cache" / "matrix_rows_2026_02.json").exists())
+        self.assertEqual(os.path.realpath(tree / "data" / "training"), os.path.realpath(gd / "packs"))
+        self.assertEqual(os.path.realpath(tree / ".cache" / "blend" / "wf"), os.path.realpath(gd / "wf"))
+        self.assertTrue((tree / ".cache" / "bakeoff" / "E3").exists())            # the frozen family picks
+        self.assertFalse((tree / ".cache" / "bakeoff" / "champ.json.gz").exists())
+        self.assertFalse((tree / ".cache" / "bakeoff" / "mat_RB.npz").exists())
+        # in a fenced child, any path to the on arm's rows raises when opened; the tree's own files open
+        TW.guard_fences(gd, pats)
+        try:
+            for p in (cache / "matrix_rows_2026_02.json", on / "data" / "training" / "rows_2025.json.gz",
+                      cache / "blend" / "wf" / "RB.json.gz", cache / "blend" / "mat" / "mat_RB.npz",
+                      cache / "bakeoff" / "champ.json.gz", cache / "own_model_rows.json.gz"):
+                with self.assertRaises(TW.GuardFence, msg=str(p)):
+                    open(p, "rb")
+                with self.assertRaises(TW.GuardFence, msg=str(p)):
+                    gzip.open(p).read()
+            self.assertEqual((tree / ".cache" / "games.csv").read_text(), "g")
+            (tree / ".cache" / "blend" / "wf" / "RB.json.gz").write_bytes(b"off")
+        finally:
+            TW.guard_unfence()
+        self.assertEqual((gd / "wf" / "RB.json.gz").read_bytes(), b"off")
+        self.assertEqual(gzip.decompress((cache / "blend" / "wf" / "RB.json.gz").read_bytes()), b'{"on": 1}')
+
+    def test_packs_and_store_seed(self):
+        on, cache, code, gd = self._on_tree()
+        TW.guard_tree(gd, code, cache)
+        with mock.patch.object(TW, "FIRST", 2025):
+            with self.assertRaises(SystemExit):
+                TW.guard_packs(gd, 2026, on)                    # no rows delta: refused
+            GR._write(gd / "rows_delta_2025.json.gz", {"version": GR.VERSION, "season": 2025, "rows": 1,
+                                                       "positions": ["RB"], "delta": []})
+            self.assertEqual(TW.guard_packs(gd, 2026, on), {2025: 1})
+        self.assertTrue((gd / "packs" / "rows_2025.json.gz").exists())
+        (gd / "fstore" / "lb_2025.jsonl.gz").write_bytes(b"arm's own")
+        TW.guard_fstore_seed(gd, cache)
+        self.assertEqual((gd / "fstore" / "lb_2025.jsonl.gz").read_bytes(), b"arm's own")   # the arm's kept
+
+    def test_tag_files_mark_the_off_arm(self):
+        gd = self.d / "cache" / "guard" / "rb_share_split"
+        _gz(gd / "wf" / "RB.json.gz", {"format": 1, "pos": "RB", "weeks": {"2026|2": {"inputs": {"fields": 19}}}})
+        (gd / "models" / "blend_RB").mkdir(parents=True)
+        (gd / "models" / "blend_RB" / "export.json").write_text('{"season": 2026, "week": 3}')
+        st = json.loads(gzip.decompress((gd / "wf" / "RB.json.gz").read_bytes()))
+        self.assertIsNotNone(TW.guard_tag_problem(st, "off", "rb_share_split"))
+        TW.guard_tag_files(gd, "rb_share_split")
+        st = json.loads(gzip.decompress((gd / "wf" / "RB.json.gz").read_bytes()))
+        self.assertIsNone(TW.guard_tag_problem(st, "off", "rb_share_split"))
+        self.assertEqual(json.loads((gd / "models" / "blend_RB" / "export.json").read_text())["guard_off"],
+                         ["rb_share_split"])
+        self.assertEqual(st["weeks"]["2026|2"]["inputs"], {"fields": 19})          # the input tag untouched
+
+    def test_guard_cli_is_a_no_op_without_an_ok_run_or_one_off_files(self):
+        rep = self.d / "r.json"
+        with mock.patch.object(TW, "guard_arm", side_effect=AssertionError("no arm")):
+            self.assertEqual(TW.main(["guard", "--season", "2026", "--week", "13", "--report", str(rep)]), 0)
+            rep.write_text('{"ok": true}')
+            with mock.patch.object(TW, "GUARD", self.d / "none" / "guard"):
+                self.assertEqual(TW.main(["guard", "--season", "2026", "--week", "13", "--report", str(rep)]), 0)
+        self.assertNotIn("guard", json.loads(rep.read_text()))
+
+
+class GuardWorkflow(unittest.TestCase):
+    def setUp(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("ttw", ROOT / "tests" / "test_train_workflow.py")
+        self.ttw = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.ttw)
+        self.wf = self.ttw.workflow(ROOT / ".github" / "workflows" / "train_blend.yml")
+
+    def test_guard_step_is_conditional_after_train_before_the_commit(self):
+        i_t, t = self.ttw.step_named(self.wf, "train", "Train")
+        i_g, g = self.ttw.step_named(self.wf, "train", "Season guard")
+        i_c, c = self.ttw.step_named(self.wf, "train", "Commit the exports")
+        self.assertLess(i_t, i_g)
+        self.assertLess(i_g, i_c)
+        self.assertIn("--guard off", t["run"])                    # the guard runs once, in its own step
+        self.assertIn("success()", g["if"])
+        self.assertIn("steps.pre.outputs.todo == 'true'", g["if"])
+        self.assertIn(g.get("continue-on-error"), (True, "true"))   # the subset loader keeps scalars as text
+        self.assertIn("if [ -f ../blend-train/guard/rb_share_split/wf/RB.json.gz ]", g["run"])
+        self.assertIn("train_weekly.py guard --season", g["run"])
+        # the commit rules unchanged: after success, only from main, only to blend-train, via save-store
+        self.assertIn("success()", c["if"])
+        self.assertIn("github.ref == 'refs/heads/main'", c["if"])
+        self.assertIn("save-store ../blend-train", c["run"])
+        self.assertIn("git push -q origin blend-train", c["run"])
+
+    def test_guard_step_shell_is_a_no_op_without_the_file(self):
+        import subprocess
+        _, g = self.ttw.step_named(self.wf, "train", "Season guard")
+        with tempfile.TemporaryDirectory() as tmp:
+            work, bt, bin_ = Path(tmp) / "repo", Path(tmp) / "blend-train", Path(tmp) / "bin"
+            for p in (work, bt, bin_):
+                p.mkdir()
+            (bin_ / "python").write_text(f"#!/bin/sh\necho \"$@\" >> {tmp}/calls\n")
+            (bin_ / "python").chmod(0o755)
+            env = {"PATH": f"{bin_}:/usr/bin:/bin", "SEASON": "2026", "WEEK": "13"}
+            r = subprocess.run(["bash", "-e", "-c", g["run"]], cwd=work, env=env, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("nothing to do", r.stdout)
+            self.assertFalse((Path(tmp) / "calls").exists())
+            _gz(bt / "guard" / "rb_share_split" / "wf" / "RB.json.gz", {})
+            r = subprocess.run(["bash", "-e", "-c", g["run"]], cwd=work, env=env, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("guard --season 2026 --week 13", (Path(tmp) / "calls").read_text())
