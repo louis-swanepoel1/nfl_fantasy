@@ -159,6 +159,30 @@ Only the primary can adopt. All rows = the 7,967 RB rows; live rows = that varia
 - The 2 unserved picks and the mean, range and later weeks: not scored.
 - 2026 stops at Week 12, the served frame's span.
 
+## Round 2 review (independent, 25 Dec 2026)
+
+A fresh reviewer, round 2 only (commits after ab633aec). No code or result changed. Its own section, so a re-run of `report_live.py` does not drop it.
+
+**Signed: the live rule has no measurable gain; the switch stays OFF; no blocking finding.**
+
+- **Numbers reproduced** with a separate script (reads only the rows json, the join and the RB frame; imports nothing from `scripts/dev/rbfirst` or `mategap`): d 0 / 0.947 / 1.471 / 0.861 / 2.113 / 1.706, 2027 1.616. All RB rows +0.00032 (SE 0.00146, z +0.22). Live rows +0.0346 (SE 0.1249, z +0.28, n 91). Every season's gain and z in both tables matches. Control exactly 0.
+- **Point in time:** adding 50 to every actual of season Y and later leaves d_Y unchanged, for every Y, on both row sets.
+- **Pick-right:** the reviewer's count leaves out pairs whose scores tied (the report counts them as half): 33,738 pairs, +0.065 points, z +1.08; 649 pairs with a live row, +3.39, z +1.10. Same reading.
+- **Sat rows:** 1 (Evans, LA, 2023 Week 7, loss 1.47); `report_only` 3, losses 0 + 0.86 + 1.49 = 2.35.
+- **Verdict:** `protocol.verdict` called on the reviewer's own per-season numbers gives adopt True, path sound, 6 of 6 won or tied, no season block, 2-SE and small-win failed. The plain sentence follows the registered reading (pooled z 0.22, under 1).
+- **Registration order:** the primary and all seven diagnostics registered 01:40:00 UTC (commit ab633aec, 01:40:05); first result 01:46:15. The registry diff is appends only; round 1's lines are untouched. Every registered variant has a result; nothing unregistered is offered as evidence.
+- **Rows:** `live_rows.py` imports and calls `model.rb_first_team` and `derived_rbfirst.applies`. Counts and both overlaps (87 of 91, 87 of 97) recomputed from the json. Six picks read by hand from the roster and injury csvs (LA 2023 W7, HOU 2021 W8, CAR 2022 W7, MIN 2021 W16, NYG 2023 W3, HOU 2022 W15) and the 10 missed pack rows: all as stated.
+- **Nothing live moved:** `ON` empty, `SHIFT` 1.5888, wiring in place; the only runtime diff is the docstring of `scripts/derived_rbfirst.py`. The cache key `("rb_first", wk)` is per week and league-wide: confirmed.
+- **Gate re-run by the reviewer** (`python3 scripts/dev/gate.py --no-numpy`): 161 modules, network blocked, numpy hidden, 3,981 tests OK (89 skipped).
+- **Tests:** 45 pass with numpy hidden. Three breaks in a scratch copy each failed (any report listing counts as out: 2 failures; INA counts as reserve: 2; `ON` not empty: 4).
+
+Not blocking, for the record:
+- **The reserve list is the game-day roster status.** 26 picks rest on it alone. A back moved to reserve on Saturday is known only to the last builds before kickoff. No out back from the report or the reserve list has a played row that week, so no result leaked in.
+- **The frame's team is stale for a back traded that week** (Ingram 2021 W8 and McCaffrey 2022 W7 carry their old team on the frame). It changes no pick; a traded top back would fall out as unserved.
+- **"Adopt True" is the sound path only.** It says nothing was clearly worse, not that anything was gained. The report says so; a reader of the json's `verdicts` alone could miss it.
+
+Not checked: a live replay or board build, Sleeper statuses (nflverse stands in), hurt-pending backs at midweek builds, `d.out_now`, `report_live.py` itself, the diagnostics' pick-right and `split_overlap` (read from the json, not recomputed; `report_only`'s MAE was recomputed and matches).
+
 ## Project review (25 Dec 2026)
 
 Claims checked against the registry, the json and the code; the two suites re-run with numpy hidden (27 tests OK); `derived_rbfirst.ON` is empty; both suites are now in `board.yml`'s `OFFLINE_TESTS`. Read the bottom line with these four points:
