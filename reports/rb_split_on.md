@@ -219,3 +219,22 @@ protocol.verdict: no path: not the pre-registered primary variant (diagnostic va
 | rb_split_on | first_four_games | diagnostic | Diagnostic. The primary on rows in the player's first four games of the season (om_g < 4), where the split acts. | 2026-12-25T08:52:11 | {"from":"H_to_HRB_seed1 run (/tmp/claude-0/s/411218860976/scratchpad/splitrebuild/res/H -> /tmp/claude-0/s/411218860976/scratchpad/splitrebuild/res/HRB)","mae":[3.905149248928422,3.906615507730887],"n":2285,"pct":-0.00037546805742882076,"seasons":{"2021":[-0.0006103778259742742,-0.8680143033447711,392],"2022":[-0.0011486795764185116,-1.3382953457607483,419],"2023":[-0.00043816351200770206,-0.6402384053695656,392],"2024":[-0.00021009060435287554,-0.5136404946702147,343],"2025":[0.0002940631838863156,0.5443307610182315,374],"2026":[-6.31143797690723e-05,-0.1326492670916378,365]},"z":-1.4261838843907637} |
 | rb_split_on | base_member_alone | diagnostic | Diagnostic. The Base (own_model) member alone, H against H+RB, same rows. | 2026-12-25T08:52:11 | {"from":"H_to_HRB_seed1 run (/tmp/claude-0/s/411218860976/scratchpad/splitrebuild/res/H -> /tmp/claude-0/s/411218860976/scratchpad/splitrebuild/res/HRB)","mae":[4.485682988468517,4.485974021876998],"n":7717,"pct":-6.488051189281889e-05,"seasons":{"2021":[-4.6977790235995084e-05,-0.11078963846097215,1370],"2022":[-0.00032686864840083624,-0.8690153651236766,1443],"2023":[-0.0003372039270440719,-0.8964998345084563,1366],"2024":[0.00011451631061315161,0.2670305494661832,1339],"2025":[-0.00017928928875445276,-0.5482944605012942,1380],"2026":[0.0006551445812700913,1.910318532329356,819]},"z":-0.40845709403309527} |
 | rb_split_on | replay_latest_week | diagnostic | Diagnostic. splitr4/replay.py on 2026 Week 15 (the last week both arms hold): each RB's number before and after, mean and largest move, top-24 order changes, MAE. | 2026-12-25T08:52:11 | RB moves are small (mean 0.034, largest 0.15, none 0.3+), Week 15 MAE 3.749 -> 3.738; WR/TE unchanged. |
+
+## Review (project manager, 25 Dec 2026)
+
+- **Primary re-scored** (`score.py pair RB res/H res/HRB H_to_HRB_seed1`, no `--record`): identical to the
+  registry on every number (MAE 4.44723 -> 4.44760, pooled z -0.595, z by season -0.60 -1.16 -0.36 -0.43 -0.14
+  +2.08, `protocol.verdict` sound, ship rule met). The registry's 10 variants all hold a result; the report's
+  tables match them.
+- **Tests, numpy hidden:** the nine suites this change touches or leans on (share_split, fs_champ, own_model,
+  rain_switch, derived_r4, splitr4_rows, waiver_streams, challengers, blend_live): 426 tests OK, 10 skipped. The
+  full gate and browser logs read 4,050 OK (89 skipped) and 119 OK (2 skipped), as reported; not re-run.
+- **Live loader, numpy hidden:** RB, WR and TE load for Week 16 and Week 17 with no refusal (`registry_changed`
+  true on all three: a log note until the next weekly fit).
+- **Don't-touch list:** `index.html`, `BACKLOG.md`, `scripts/ci_gate.py`, `board.yml` and
+  `data/blend_switch.json` are unchanged against main. docs_check 0.
+- **The waiver test change** (`_every_drop_listed`) is accepted: it widens the list only inside two tests that
+  price one player's drop row; the top-3 cut and the start-weeks filter keep their own tests.
+- **For the owner to weigh:** the split ships for the share it predicts better, not for points. The rows where it
+  acts most (a back's first four games) read -0.04% (z -1.4) on the primary, -0.8 and +0.6 on the other seeds;
+  the registered targeted subset (volume moved 0.05+) is level (z +0.2). The 2-SE and small-win paths fail.
