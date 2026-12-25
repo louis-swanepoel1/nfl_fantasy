@@ -1,0 +1,597 @@
+[
+ {
+  "file": "reports/registry/triggered_recency_20261216.jsonl",
+  "idea": "triggered_recency",
+  "variant": "grid pick 2021-25 per position",
+  "cell": "RB",
+  "state": "LIVE",
+  "evidence": "scripts/blend_model.py:1061 (trigger on at RB, WR, TE)",
+  "tool": "scripts/dev/rescoregaps/trig.py",
+  "inputs_present": {
+   "re-scored in T1": true
+  },
+  "objective": "served MAE and pick-right on close pairs",
+  "cost": "done",
+  "note": "Re-scored by season in T1 (reports/season_rescore_gaps_t1.md): no season below z -2 as served."
+ },
+ {
+  "file": "reports/registry/triggered_recency_20261216.jsonl",
+  "idea": "triggered_recency",
+  "variant": "grid pick 2021-25 per position",
+  "cell": "WR",
+  "state": "LIVE",
+  "evidence": "scripts/blend_model.py:1061 (trigger on at RB, WR, TE)",
+  "tool": "scripts/dev/rescoregaps/trig.py",
+  "inputs_present": {
+   "re-scored in T1": true
+  },
+  "objective": "served MAE and pick-right on close pairs",
+  "cost": "done",
+  "note": "Re-scored by season in T1 (reports/season_rescore_gaps_t1.md): no season below z -2 as served; the flat 0.10 form recorded on 16 Dec has 2023 at z -2.46."
+ },
+ {
+  "file": "reports/registry/card_range_spread.jsonl",
+  "idea": "card_range_spread_TE",
+  "variant": "derived_vs_1.0",
+  "cell": "all",
+  "state": "LIVE",
+  "evidence": "data/range_spread_switch.json \"on\": true; data/range_spread.json spread[pos]; scripts/sim.py:430 (served TE lo 1.0 hi 1.0)",
+  "tool": "scripts/card_range_tune.py (rows from scripts/sim_tune.py --pair)",
+  "inputs_present": {
+   ".cache/sim_proj.json": false,
+   ".cache/sim_rows*": false,
+   ".cache/sim_pair*": false
+  },
+  "objective": "pinball loss of the card's p10 and p90 (not MAE, no pick-right)",
+  "cost": "none",
+  "note": "The derived spread is 1.0 on both sides: the same as the control, nothing to re-score."
+ },
+ {
+  "file": "reports/registry/redo_r2_bars_rungs.jsonl",
+  "idea": "r2_rungs",
+  "variant": "ladder",
+  "cell": "MIN_START_GAIN",
+  "state": "LIVE",
+  "evidence": "scripts/bid_value.py:71 (derived 0.3 = today's 0.3)",
+  "tool": "scripts/dev/r2/seats_wide.py then bids.py (Stage 10 seats)",
+  "inputs_present": {
+   "/tmp/claude-0/s/411218860976/scratchpad/r2/seats.json": false
+  },
+  "objective": "realised surplus in dollars on the winners' seats",
+  "cost": "none",
+  "note": "The derived value is today's value: the comparison is the control, nothing to re-score."
+ },
+ {
+  "file": "reports/registry/redo_r4_base_priors.jsonl",
+  "idea": "PREV_W",
+  "variant": "PREV_W: derived per position, by cell",
+  "cell": "by_position.RB",
+  "state": "LIVE",
+  "evidence": "scripts/own_model.py:338; scripts/own_model.py:344 (RB reads 0.3125)",
+  "tool": "scripts/dev/rescoregaps/te_part_n.py (the Stage 11 walk with one R4_VALUES entry changed in memory; scripts/dev/r4/r4run.py, cells.py for the original)",
+  "inputs_present": {
+   ".cache/own_model_rows.json.gz": true
+  },
+  "objective": "Base MAE at the position, targeted cell r4run.BOUND",
+  "cost": "S",
+  "note": "Saved walks (/tmp/r4/s11) are gone; a re-walk takes about a minute a position (measured in part A). Today the value is on, so the re-score is that one value against today's constant with the other derived values held on; say so as a deviation from the recorded control (DERIVED_R4 off)."
+ },
+ {
+  "file": "reports/registry/redo_r4_base_priors.jsonl",
+  "idea": "COND_K",
+  "variant": "COND_K: derived per position, by cell",
+  "cell": "by_position.WR",
+  "state": "LIVE",
+  "evidence": "scripts/own_model.py:338; scripts/own_model.py:346 (WR reads 0.75)",
+  "tool": "scripts/dev/rescoregaps/te_part_n.py (the Stage 11 walk with one R4_VALUES entry changed in memory; scripts/dev/r4/r4run.py, cells.py for the original)",
+  "inputs_present": {
+   ".cache/own_model_rows.json.gz": true
+  },
+  "objective": "Base MAE at the position, targeted cell r4run.BOUND",
+  "cost": "S",
+  "note": "Saved walks (/tmp/r4/s11) are gone; a re-walk takes about a minute a position (measured in part A). Today the value is on, so the re-score is that one value against today's constant with the other derived values held on; say so as a deviation from the recorded control (DERIVED_R4 off)."
+ },
+ {
+  "file": "reports/registry/redo_r4_base_priors.jsonl",
+  "idea": "PART_N",
+  "variant": "PART_N: derived per position, by cell",
+  "cell": "by_position.WR",
+  "state": "LIVE",
+  "evidence": "scripts/own_model.py:338; scripts/own_model.py:348 (WR reads 12)",
+  "tool": "scripts/dev/rescoregaps/te_part_n.py (the Stage 11 walk with one R4_VALUES entry changed in memory; scripts/dev/r4/r4run.py, cells.py for the original)",
+  "inputs_present": {
+   ".cache/own_model_rows.json.gz": true
+  },
+  "objective": "Base MAE at the position, targeted cell r4run.BOUND",
+  "cost": "S",
+  "note": "Saved walks (/tmp/r4/s11) are gone; a re-walk takes about a minute a position (measured in part A). Today the value is on, so the re-score is that one value against today's constant with the other derived values held on; say so as a deviation from the recorded control (DERIVED_R4 off)."
+ },
+ {
+  "file": "reports/registry/redo_r4_base_priors.jsonl",
+  "idea": "PPC_PPT",
+  "variant": "PPC_PPT: derived per position, by cell",
+  "cell": "by_position.RB",
+  "state": "LIVE",
+  "evidence": "scripts/own_model.py:338; scripts/own_model.py:345 (RB reads x0.75)",
+  "tool": "scripts/dev/rescoregaps/te_part_n.py (the Stage 11 walk with one R4_VALUES entry changed in memory; scripts/dev/r4/r4run.py, cells.py for the original)",
+  "inputs_present": {
+   ".cache/own_model_rows.json.gz": true
+  },
+  "objective": "Base MAE at the position, targeted cell r4run.BOUND",
+  "cost": "S",
+  "note": "Saved walks (/tmp/r4/s11) are gone; a re-walk takes about a minute a position (measured in part A). Today the value is on, so the re-score is that one value against today's constant with the other derived values held on; say so as a deviation from the recorded control (DERIVED_R4 off)."
+ },
+ {
+  "file": "reports/registry/redo_r4_base_priors.jsonl",
+  "idea": "COND_CORE",
+  "variant": "COND_CORE: derived per position, by cell",
+  "cell": "by_position.WR",
+  "state": "LIVE",
+  "evidence": "scripts/own_model.py:338; scripts/own_model.py:347 (WR reads x1.25)",
+  "tool": "scripts/dev/rescoregaps/te_part_n.py (the Stage 11 walk with one R4_VALUES entry changed in memory; scripts/dev/r4/r4run.py, cells.py for the original)",
+  "inputs_present": {
+   ".cache/own_model_rows.json.gz": true
+  },
+  "objective": "Base MAE at the position, targeted cell r4run.BOUND",
+  "cost": "S",
+  "note": "Saved walks (/tmp/r4/s11) are gone; a re-walk takes about a minute a position (measured in part A). Today the value is on, so the re-score is that one value against today's constant with the other derived values held on; say so as a deviation from the recorded control (DERIVED_R4 off)."
+ },
+ {
+  "file": "reports/registry/card_range_spread.jsonl",
+  "idea": "card_range_spread_QB",
+  "variant": "derived_vs_1.0",
+  "cell": "all",
+  "state": "LIVE",
+  "evidence": "data/range_spread_switch.json \"on\": true; data/range_spread.json spread[pos]; scripts/sim.py:430 (served QB lo 0.9 hi 0.9)",
+  "tool": "scripts/card_range_tune.py (rows from scripts/sim_tune.py --pair)",
+  "inputs_present": {
+   ".cache/sim_proj.json": false,
+   ".cache/sim_rows*": false,
+   ".cache/sim_pair*": false
+  },
+  "objective": "pinball loss of the card's p10 and p90 (not MAE, no pick-right)",
+  "cost": "M",
+  "note": "One run of card_range_tune covers all six positions; it must be made to save the paired loss per season. The pair rows have to be rebuilt if not cached."
+ },
+ {
+  "file": "reports/registry/card_range_spread.jsonl",
+  "idea": "card_range_spread_RB",
+  "variant": "derived_vs_1.0",
+  "cell": "all",
+  "state": "LIVE",
+  "evidence": "data/range_spread_switch.json \"on\": true; data/range_spread.json spread[pos]; scripts/sim.py:430 (served RB lo 0.975 hi 0.975)",
+  "tool": "scripts/card_range_tune.py (rows from scripts/sim_tune.py --pair)",
+  "inputs_present": {
+   ".cache/sim_proj.json": false,
+   ".cache/sim_rows*": false,
+   ".cache/sim_pair*": false
+  },
+  "objective": "pinball loss of the card's p10 and p90 (not MAE, no pick-right)",
+  "cost": "M",
+  "note": "One run of card_range_tune covers all six positions; it must be made to save the paired loss per season. The pair rows have to be rebuilt if not cached."
+ },
+ {
+  "file": "reports/registry/card_range_spread.jsonl",
+  "idea": "card_range_spread_WR",
+  "variant": "derived_vs_1.0",
+  "cell": "all",
+  "state": "LIVE",
+  "evidence": "data/range_spread_switch.json \"on\": true; data/range_spread.json spread[pos]; scripts/sim.py:430 (served WR lo 0.975 hi 0.975)",
+  "tool": "scripts/card_range_tune.py (rows from scripts/sim_tune.py --pair)",
+  "inputs_present": {
+   ".cache/sim_proj.json": false,
+   ".cache/sim_rows*": false,
+   ".cache/sim_pair*": false
+  },
+  "objective": "pinball loss of the card's p10 and p90 (not MAE, no pick-right)",
+  "cost": "M",
+  "note": "One run of card_range_tune covers all six positions; it must be made to save the paired loss per season. The pair rows have to be rebuilt if not cached."
+ },
+ {
+  "file": "reports/registry/card_range_spread.jsonl",
+  "idea": "card_range_spread_K",
+  "variant": "derived_vs_1.0",
+  "cell": "all",
+  "state": "LIVE",
+  "evidence": "data/range_spread_switch.json \"on\": true; data/range_spread.json spread[pos]; scripts/sim.py:430 (served K lo 0.975 hi 0.975)",
+  "tool": "scripts/card_range_tune.py (rows from scripts/sim_tune.py --pair)",
+  "inputs_present": {
+   ".cache/sim_proj.json": false,
+   ".cache/sim_rows*": false,
+   ".cache/sim_pair*": false
+  },
+  "objective": "pinball loss of the card's p10 and p90 (not MAE, no pick-right)",
+  "cost": "M",
+  "note": "One run of card_range_tune covers all six positions; it must be made to save the paired loss per season. The pair rows have to be rebuilt if not cached."
+ },
+ {
+  "file": "reports/registry/card_range_spread.jsonl",
+  "idea": "card_range_spread_DEF",
+  "variant": "derived_vs_1.0",
+  "cell": "all",
+  "state": "LIVE",
+  "evidence": "data/range_spread_switch.json \"on\": true; data/range_spread.json spread[pos]; scripts/sim.py:430 (served DEF lo 0.975 hi 0.975)",
+  "tool": "scripts/card_range_tune.py (rows from scripts/sim_tune.py --pair)",
+  "inputs_present": {
+   ".cache/sim_proj.json": false,
+   ".cache/sim_rows*": false,
+   ".cache/sim_pair*": false
+  },
+  "objective": "pinball loss of the card's p10 and p90 (not MAE, no pick-right)",
+  "cost": "M",
+  "note": "One run of card_range_tune covers all six positions; it must be made to save the paired loss per season. The pair rows have to be rebuilt if not cached."
+ },
+ {
+  "file": "reports/registry/hurt_this_week.jsonl",
+  "idea": "hurt_this_week_concussion",
+  "variant": "family_game0_served_concussion",
+  "cell": "all",
+  "state": "LIVE",
+  "evidence": "data/returns_params.json hurt_served.week.body.concussion.served = True; scripts/returns.py:150",
+  "tool": "scripts/returns_fit.py hurt-now / hurt-served (hurt_ros for the points measure)",
+  "inputs_present": {
+   ".cache/returns_rows*": false,
+   ".cache/returns*": false
+  },
+  "objective": "net points on game 0 (registered), beside the Brier the adoption rests on",
+  "cost": "M",
+  "note": "The Brier is already saved by season in data/returns_params.json (concussion z_seasons {\"2021\": 0.73, \"2022\": -0.67, \"2023\": 1.92, \"2024\": 0.52, \"2025\": 1.7, \"2026\": 4.48}); only the points measure lacks per-season z."
+ },
+ {
+  "file": "reports/registry/qb_in_doubt_cut.jsonl",
+  "idea": "qb_in_doubt_cut",
+  "variant": "qb_nested",
+  "cell": "adoption",
+  "state": "LIVE",
+  "evidence": "scripts/derived_r6.py:70; scripts/derived_r6.py:95 (QB_IN_DOUBT_P named on); read at scripts/status.py:139",
+  "tool": "scripts/dev/qbkcalib/frame.py and run.py",
+  "inputs_present": {
+   ".cache/matrix_rows_2026_15.json": true
+  },
+  "objective": "the registered in-doubt measure on QB rows (reports/qb_in_doubt_cut.md); not MAE",
+  "cost": "M",
+  "note": "The frame is rebuilt from the shared .cache (matrix rows present); run.py must be made to save its measure per season."
+ },
+ {
+  "file": "reports/registry/redo_r2_bars_rungs.jsonl",
+  "idea": "r2_rungs",
+  "variant": "ladder",
+  "cell": "NO_RUSH",
+  "state": "LIVE",
+  "evidence": "scripts/bid_value.py:103; scripts/bid_value.py:104 (NO_RUSH named on, 1.0 served through bid_value.ladder())",
+  "tool": "scripts/dev/r2/seats_wide.py then bids.py (Stage 10 seats)",
+  "inputs_present": {
+   "/tmp/claude-0/s/411218860976/scratchpad/r2/seats.json": false
+  },
+  "objective": "realised surplus in dollars on the winners' seats (league claims 2023-26: four seasons, not six)",
+  "cost": "M",
+  "note": "69 'starts soon' seats over four seasons: per-season z will be thin. The seats file must be rebuilt (seats_wide.py) if the scratch copy is gone."
+ },
+ {
+  "file": "reports/registry/rz_window_20261215.json",
+  "idea": "rz_window",
+  "variant": "zero_fill",
+  "cell": "RB",
+  "state": "LIVE",
+  "evidence": "scripts/matrix.py:230 (RB listed; week_rows passes rz_zero_fill(pos))",
+  "tool": "scripts/dev/rz_window.py",
+  "inputs_present": {
+   ".cache/own_model_rows.json.gz": true,
+   ".cache/pbp*": true
+  },
+  "objective": "Base MAE at the position",
+  "cost": "M",
+  "note": "The off side needs rz and gl re-made with the old skip reading from the play-by-play aggregates, then a Base walk; one run covers RB and TE."
+ },
+ {
+  "file": "reports/registry/rz_window_20261215.json",
+  "idea": "rz_window",
+  "variant": "zero_fill",
+  "cell": "TE",
+  "state": "LIVE",
+  "evidence": "scripts/matrix.py:230 (TE listed; week_rows passes rz_zero_fill(pos))",
+  "tool": "scripts/dev/rz_window.py",
+  "inputs_present": {
+   ".cache/own_model_rows.json.gz": true,
+   ".cache/pbp*": true
+  },
+  "objective": "Base MAE at the position",
+  "cost": "M",
+  "note": "The off side needs rz and gl re-made with the old skip reading from the play-by-play aggregates, then a Base walk; one run covers RB and TE."
+ },
+ {
+  "file": "reports/registry/teammate_doubt.jsonl",
+  "idea": "mix",
+  "variant": "mix_p_play",
+  "cell": "ALL",
+  "state": "LIVE",
+  "evidence": "scripts/with_without.py:33; scripts/with_without.py:37; called at scripts/model.py:1923",
+  "tool": "scripts/research_teammate_doubt.py (TD_SCRATCH, TD_OUT, TD_REG for a run that writes nothing shared)",
+  "inputs_present": {
+   ".cache/research_teammate_doubt": false
+  },
+  "objective": "MAE on rows with a key teammate in doubt (2-SE path recorded)",
+  "cost": "M",
+  "note": "One run covers ALL, RB and WR; the recorded line kept a season count only (4 of 6, two seasons below z -1)."
+ },
+ {
+  "file": "reports/registry/teammate_doubt.jsonl",
+  "idea": "mix",
+  "variant": "mix_p_play",
+  "cell": "RB",
+  "state": "LIVE",
+  "evidence": "scripts/with_without.py:33; scripts/with_without.py:37; called at scripts/model.py:1923",
+  "tool": "scripts/research_teammate_doubt.py (TD_SCRATCH, TD_OUT, TD_REG for a run that writes nothing shared)",
+  "inputs_present": {
+   ".cache/research_teammate_doubt": false
+  },
+  "objective": "MAE on rows with a key teammate in doubt (2-SE path recorded)",
+  "cost": "M",
+  "note": "One run covers ALL, RB and WR; the recorded line kept a season count only (4 of 6, two seasons below z -1)."
+ },
+ {
+  "file": "reports/registry/teammate_doubt.jsonl",
+  "idea": "mix",
+  "variant": "mix_p_play",
+  "cell": "WR",
+  "state": "LIVE",
+  "evidence": "scripts/with_without.py:33; scripts/with_without.py:37; called at scripts/model.py:1923",
+  "tool": "scripts/research_teammate_doubt.py (TD_SCRATCH, TD_OUT, TD_REG for a run that writes nothing shared)",
+  "inputs_present": {
+   ".cache/research_teammate_doubt": false
+  },
+  "objective": "MAE on rows with a key teammate in doubt (2-SE path recorded)",
+  "cost": "M",
+  "note": "One run covers ALL, RB and WR; the recorded line kept a season count only (4 of 6, two seasons below z -1)."
+ },
+ {
+  "file": "reports/registry/hurt_this_week.jsonl",
+  "idea": "hurt_this_week_table",
+  "variant": "family_game0_as_served_table",
+  "cell": "all",
+  "state": "PARTLY",
+  "evidence": "data/returns_params.json hurt_served.week: every_injury served True, pos served {\"QB\": false, \"RB\": true, \"WR\": true, \"TE\": true}; read by returns.py (scripts/returns.py:150)",
+  "tool": "scripts/returns_fit.py hurt-now / hurt-served (hurt_ros for the points measure)",
+  "inputs_present": {
+   ".cache/returns_rows*": false,
+   ".cache/returns*": false
+  },
+  "objective": "net points on game 0 (registered), beside the Brier",
+  "cost": "M",
+  "note": "Live for every injury group at the positions marked served; QB is not served (pos.QB.served false; its saved Brier z by season is {\"2021\": 0.82, \"2022\": 0.5, \"2023\": 1.26, \"2024\": 1.88, \"2025\": -2.57, \"2026\": -0.24}). The table as recorded (QB included) is no longer what is served: re-score the table without QB."
+ },
+ {
+  "file": "reports/registry/blitz_share_20261204_results.jsonl",
+  "idea": "blitz_share",
+  "variant": "V1_position_blitz",
+  "cell": "WR",
+  "state": "OFF",
+  "evidence": "scripts/blitz.py:31 (BLITZ = False: no om_blitz input in own_model.FEATURES)",
+  "tool": null,
+  "inputs_present": null,
+  "objective": null,
+  "cost": null,
+  "note": ""
+ },
+ {
+  "file": "reports/registry/derive_next_weight.jsonl",
+  "idea": "next_weight_cells",
+  "variant": "cell_rule_nested",
+  "cell": "weekly",
+  "state": "OFF",
+  "evidence": "scripts/later_weeks.py:47 (NEXT_WEIGHT 0.5 served; the Blend re-check did not hold)",
+  "tool": null,
+  "inputs_present": null,
+  "objective": null,
+  "cost": null,
+  "note": ""
+ },
+ {
+  "file": "reports/registry/derive_qb_priors.jsonl",
+  "idea": "QB_PRIOR_STARTS",
+  "variant": "QB_PRIOR_STARTS: derived, by cell",
+  "cell": "all",
+  "state": "OFF",
+  "evidence": "scripts/own_model.py:381; scripts/own_model.py:372 (8 served; QB_VALUES lists only QB_K)",
+  "tool": null,
+  "inputs_present": null,
+  "objective": null,
+  "cost": null,
+  "note": ""
+ },
+ {
+  "file": "reports/registry/derive_qb_priors.jsonl",
+  "idea": "DERIVED_QB",
+  "variant": "DERIVED_QB joint",
+  "cell": "WR",
+  "state": "OFF",
+  "evidence": "scripts/own_model.py:381",
+  "tool": null,
+  "inputs_present": null,
+  "objective": null,
+  "cost": null,
+  "note": ""
+ },
+ {
+  "file": "reports/registry/keeper_last6.jsonl",
+  "idea": "keeper_last6",
+  "variant": "l6_for_l4",
+  "cell": "pooled",
+  "state": "OFF",
+  "evidence": "scripts/keepers.py:715 (the last 4 served; origin/claude/keeper-last6 holds a research report only, not merged; its registry file is not on main)",
+  "tool": null,
+  "inputs_present": null,
+  "objective": null,
+  "cost": null,
+  "note": ""
+ },
+ {
+  "file": "reports/registry/later_weeks_base_avg.jsonl",
+  "idea": "later_base_share",
+  "variant": "b_by_position_nested",
+  "cell": "weekly",
+  "state": "OFF",
+  "evidence": "scripts/later_weeks.py:78 (BASE_SHARE not read; the Base share that is served is R1's flat 0.30 at RB/WR, a different registered idea: scripts/later_weeks.py:115)",
+  "tool": null,
+  "inputs_present": null,
+  "objective": null,
+  "cost": null,
+  "note": ""
+ },
+ {
+  "file": "reports/registry/redo_r2_bars_rungs.jsonl",
+  "idea": "r2_rungs",
+  "variant": "ladder",
+  "cell": "LADDER_Q",
+  "state": "OFF",
+  "evidence": "scripts/bid_value.py:103; scripts/bid_value.py:104 (LADDER_Q is not in DERIVED_R2: the derived 0.10 is not served; 'starts now' bids LADDER_Q_HEDGE 0.35, a separate entry from reports/ladder_react.md)",
+  "tool": null,
+  "inputs_present": null,
+  "objective": null,
+  "cost": null,
+  "note": ""
+ },
+ {
+  "file": "reports/registry/redo_r2_bars_rungs.jsonl",
+  "idea": "r2_rungs",
+  "variant": "ladder",
+  "cell": "SOON_GAIN",
+  "state": "OFF",
+  "evidence": "scripts/bid_value.py:73 (today's 1.0 served; reports/redo_r2_bars_rungs.md: 2 bids change, thin, not wired)",
+  "tool": null,
+  "inputs_present": null,
+  "objective": null,
+  "cost": null,
+  "note": ""
+ },
+ {
+  "file": "reports/registry/redo_r2_bars_rungs.jsonl",
+  "idea": "r2_rungs",
+  "variant": "ladder",
+  "cell": "SOON_P",
+  "state": "OFF",
+  "evidence": "scripts/bid_value.py:72 (today's 0.5 served; reports/redo_r2_bars_rungs.md: 3 bids change, thin, not wired)",
+  "tool": null,
+  "inputs_present": null,
+  "objective": null,
+  "cost": null,
+  "note": ""
+ },
+ {
+  "file": "reports/registry/redo_r2_bars_rungs.jsonl",
+  "idea": "r2_rungs",
+  "variant": "ladder",
+  "cell": "SOON_P_at_derived_q",
+  "state": "OFF",
+  "evidence": "scripts/bid_value.py:72; scripts/bid_value.py:103; scripts/bid_value.py:104 (read at LADDER_Q 0.10, which is not served)",
+  "tool": null,
+  "inputs_present": null,
+  "objective": null,
+  "cost": null,
+  "note": ""
+ },
+ {
+  "file": "reports/registry/redo_r4_base_priors.jsonl",
+  "idea": "wr_starter_weight_cells",
+  "variant": "derived",
+  "cell": "all",
+  "state": "OFF",
+  "evidence": "scripts/blend_model.py:213 (no position weights its starters)",
+  "tool": null,
+  "inputs_present": null,
+  "objective": null,
+  "cost": null,
+  "note": ""
+ },
+ {
+  "file": "reports/registry/redo_r4_base_priors.jsonl",
+  "idea": "SHRINK_K",
+  "variant": "SHRINK_K: derived per position, by cell",
+  "cell": "by_position.TE",
+  "state": "OFF",
+  "evidence": "scripts/own_model.py:338; scripts/own_model.py:343 (TE not listed: dropped on the owner's word 23 Dec, TE reads 3)",
+  "tool": null,
+  "inputs_present": null,
+  "objective": null,
+  "cost": null,
+  "note": ""
+ },
+ {
+  "file": "reports/registry/redo_r4_base_priors.jsonl",
+  "idea": "PREV_W",
+  "variant": "PREV_W: derived per position, by cell",
+  "cell": "by_position.TE",
+  "state": "OFF",
+  "evidence": "scripts/own_model.py:338; scripts/own_model.py:344 (TE not listed: dropped on the owner's word 23 Dec, TE reads 0.5)",
+  "tool": null,
+  "inputs_present": null,
+  "objective": null,
+  "cost": null,
+  "note": ""
+ },
+ {
+  "file": "reports/registry/redo_r4_base_priors.jsonl",
+  "idea": "PREV_W",
+  "variant": "PREV_W: derived per position, by cell",
+  "cell": "by_position.WR",
+  "state": "OFF",
+  "evidence": "scripts/own_model.py:338; scripts/own_model.py:344 (WR not listed: never wired; rookies and returners got worse, reports/redo_r4_base_priors.md line 62)",
+  "tool": null,
+  "inputs_present": null,
+  "objective": null,
+  "cost": null,
+  "note": ""
+ },
+ {
+  "file": "reports/registry/redo_r4_base_priors.jsonl",
+  "idea": "PRIOR_PPG",
+  "variant": "PRIOR_PPG: derived per position, by cell",
+  "cell": "by_position.TE",
+  "state": "OFF",
+  "evidence": "scripts/own_model.py:338; scripts/own_model.py:339 (no PRIOR_PPG entry) (TE not listed: never wired; starters z -1.9, reports/redo_r4_base_priors.md line 64)",
+  "tool": null,
+  "inputs_present": null,
+  "objective": null,
+  "cost": null,
+  "note": ""
+ },
+ {
+  "file": "reports/registry/redo_r4_base_priors.jsonl",
+  "idea": "COND_CORE",
+  "variant": "COND_CORE: derived per position, by cell",
+  "cell": "by_position.RB",
+  "state": "OFF",
+  "evidence": "scripts/own_model.py:338; scripts/own_model.py:347 (RB not listed: never wired; new-team backs z -2.2, reports/redo_r4_base_priors.md line 63)",
+  "tool": null,
+  "inputs_present": null,
+  "objective": null,
+  "cost": null,
+  "note": ""
+ },
+ {
+  "file": "reports/registry/research_rz_weight.jsonl",
+  "idea": "rz_weight_RB",
+  "variant": "rb_csh10",
+  "cell": "all",
+  "state": "OFF",
+  "evidence": "scripts/own_model.py:153 (no position reads rz10)",
+  "tool": null,
+  "inputs_present": null,
+  "objective": null,
+  "cost": null,
+  "note": ""
+ },
+ {
+  "file": "reports/registry/research_rz_weight.jsonl",
+  "idea": "rz_weight_TE",
+  "variant": "te_tsh10",
+  "cell": "all",
+  "state": "OFF",
+  "evidence": "scripts/own_model.py:153 (no position reads rz10)",
+  "tool": null,
+  "inputs_present": null,
+  "objective": null,
+  "cost": null,
+  "note": ""
+ }
+]
