@@ -6,7 +6,22 @@
 
 Research only: nothing live changes, no switch is touched. Pre-registration:
 `reports/registry/season_guard_20261225.jsonl` (one primary, the performance monitor; everything else a diagnostic).
-Scripts: `scripts/dev/seasonguard/frames.py` (the cached paired rows), `scripts/dev/seasonguard/why.py`.
+Scripts: `scripts/dev/seasonguard/frames.py` (the cached paired rows), `why.py`, `replay.py`, `size.py`.
+
+## Summary (25 Dec 2026): what the owner needs
+
+- **Miss size, RB split on today's build, three tree seeds:** 4.4472 -> 4.4476, 4.4468 -> 4.4472, 4.4470 -> 4.4471 (-0.009 / -0.008 / -0.002% of the error); a reseed alone moves it +0.009%.
+- **Pick-right:** all pairs +0.08 / -0.01 / +0.02 points of a per cent; close pairs 54.37 -> 54.52, 54.50 -> 54.44, 54.39 -> 54.42%.
+- **2025 is not clearly worse on the version that would go on** (z -0.14 / -0.63 / -1.15; weakest season 2022). The z -2.10 was the split alone on an older build, one seed: 3.6 points over 1,380 rows, mostly refit noise. Today's rules do not block RB.
+- **The trigger** (season-to-date z below -2 after 6 graded weeks: off for the rest of that season) never fires on the candidate, so it costs 0. On the old bad pair it fires after 2025 Week 10 and saves 1.2 of 3.6 points; close pairs 54.58 -> 54.48% that season.
+- **Its limits:** it sees a harm of about 3 fantasy points a season or more (0.05% of the error); a level change is switched off by chance in 1 season in 13.
+- **RB on this week:** 91 RB rows move 0.035 points on average, largest 0.13, none 0.3+ (a reseed moves them as far).
+- **Switching RB on needs** one tuple, FIELDS_VERSION 20, a fresh rebuild (about an hour of machine time; arm G cannot be reused) and a blend-train push on the owner's OK.
+- **The guard as a build:** L in five small jobs; the paired numbers from a second RB arm in the Tuesday job, about 45 Actions minutes a month (estimate; 1,650 -> about 1,700 of 2,000).
+- **Decision 1, RB's split:** on now (not blocked) / on only once the guard is built / stay off.
+- **Decision 2, the guard:** automatic switch-off (L) / watch and tell, the owner says the word (M, section 3.9) / not now.
+- **Decision 3, the paired numbers:** A a second arm in the weekly job (recommended) / B both numbers frozen at every build (needs A too) / C Base model only (not the served number).
+- **Decision 4, the rule wording** "a season clearly worse blocks unless the change is under a season guard" (section 3.8): approve / leave the rule as it is (RB does not need it).
 
 ## 1. Why 2025 was different
 
@@ -970,8 +985,296 @@ R(s, 6): 2021 0.113, 2022 0.130, 2023 0.123, 2024 0.078, 2025 0.169, 2026 0.071;
 
 ## 3. The general mechanism
 
-(later worker)
+A design to build from. **Nothing here is built**; everything marked (new) does not exist yet. Sources for the
+minutes: `reports/foundation_training_job.md` sections 4 and 5 (step times; about 175 Actions minutes a month cold),
+CLAUDE.md "Weekly blend training" (about 1,650 of 2,000 used), and the rebuild's own logs in
+`/tmp/claude-0/s/411218860976/scratchpad/splitrebuild/logs/` (`rows_on.log`, `stage1_G.log`, `wf_G_RB_1.log`).
+
+### 3.1 Scope and a guard entry
+
+- **What goes under guard:** an adopted change that has a past season clearly worse (`protocol.season_check`, z
+  below `protocol.SEASON_BLOCK_Z`), or any change the owner puts under guard by name. Only changes with their own
+  switch can be guarded (the guard needs an off arm).
+- **One entry per change** in `data/season_guard.json` (new), under `"changes"`:
+  - `id` ("rb_share_split"), `pos` ("RB"), `adopted` (date), `owner` (his words).
+  - `switch`: what the guard turns off, as data: `{"kind": "share_split_pos", "remove": ["RB"]}`. The build asks
+    `season_guard.is_on(id, season, week)` (new) and `model.season_share_blend` reads the positions through one
+    function, `model.share_split_pos()` (new), which is `SHARE_SPLIT_POS` less the positions a fired guard removes.
+    No code edit when a guard fires. Each further kind of switch needs its own reader, written when the first
+    change of that kind goes under guard.
+  - `rule`: `{"kind": "monitor", "min_weeks": 6, "z": "protocol.SEASON_BLOCK_Z", "rows": "all", "reversible":
+    false}` (the registered primary), or `{"kind": "signal", ...}` for a pre-registered signal once one has passed
+    its own test (none has: the rookie signal is in-sample).
+  - `remembers`: the bad season and where it was measured (`{"season": 2025, "pair": "A->B", "z": -2.10}`).
+  - `seasons`: per season `{"state": "on" | "off", "off_after_week": w, "path": [{"week", "rows", "points", "z"}],
+    "told": {"page": time, "wrap": week, "scorecard": week}}`. `path` is the weekly season-to-date z, kept whether
+    or not it fires.
+
+### 3.2 Where it lives
+
+- **`scripts/season_guard.py` (new), standard library:**
+  - `evaluate(pairs, rule) -> state`: `pairs` are graded rows `(week, team-game, off number, on number, actual)`
+    for one season. For each week in order it takes `stats.paired_diff` (the existing clustered paired z, the one
+    `grade_ledger.blend_vs_own` uses) on rows with week <= w and fires through `protocol.clearly_worse(z)`. No
+    second z and no second cut. `GUARD_MIN_WEEKS = 6` is the only new constant.
+  - `is_on(change, season, week)`: False for every build week after `off_after_week` of that season; True
+    otherwise, a new season included. It answers for the build's week: after a fire the build serves the whole
+    off arm (every row, every week), which is what section 2 scored ("guarded = on arm until the fire, off arm
+    after").
+  - `load(path)`, `page_line(entry)`, `wrap_line(entry)`.
+- **`data/season_guard.json` (new):** the entries live on `main` (which changes are guarded is the owner's word, as
+  for `data/blend_switch.json`); the per-season state is written by the weekly training job to the `blend-train`
+  branch (`guard/season_guard.json`), beside the exports.
+- **How the build picks it up:** `board.yml` today runs `git archive FETCH_HEAD models` from `blend-train` and
+  `train_weekly.py overlay`. The guard adds `guard` to that archive and an overlay check (same season, a known
+  change id, state well-formed). A fire once read is copied to the board's data cache
+  (`.cache/season_guard.json`), so an unreadable branch never turns a fired change back on. A missing or broken
+  file with no cached fire reads "on" and writes a build-log line.
+
+### 3.3 The hard part: each row's number with and without the change
+
+The monitor needs, for every graded row, the number with the change and the number without, both made only from
+data before the game. Three ways:
+
+| | What it is | Cost | Is it the served number? |
+|---|---|---|---|
+| **A. A second arm in the Tuesday job** | `train_weekly.py` keeps a second RB walk-forward file with the change off (off rows, off store part, off champion numbers, RB matrix, `extend` one week, `current`), then compares the two files' graded rows | About 10 minutes a run, **about 45 a month** in September to December (estimate, below) | The walk-forward number: the export as of week W on week W's rows, value if he plays. `share_split_r4_rebuild.md` uses it as "what a Week 15 build served". It is made on Tuesday, not frozen before kickoff, but from data before the week by construction. Not the same: live statuses and the freshness of RB's weekly rank |
+| **B. Both numbers at every build, frozen in the ledger** | The build makes each row twice and the ledger keeps `guard_off_pts` (new) beside `healthy_pts`; `grade_ledger.py` compares them as `blend_vs_own` does | Every full build makes the off rows, their store part and a second score: roughly +20 to 40 s on about 113 build jobs, 40 to 75 minutes a month (not measured), plus a second saved state for fast builds. **And it still needs A's off export every week** | Yes for the on number. The off number is honest only with the off arm's export |
+| **C. Base model only** | `own_pts` with and without, same cached fit, no extra median fit | Seconds a build | No. It measures the Base member. The Base walk moved 4.4871 -> 4.4869 with the split; the 2025 loss was in the Blend |
+
+- **Why flipping the input alone is not the off arm.** The Blend's members are fitted on rows that carry the
+  change. Feeding the on export rows without it gives a number no arm ever trained. Section 1.3 speaks to it: on
+  A -> B in 2025 half of the loss (-1.8 of -3.6 points, z -1.95) sat on rows whose volume number hardly moved,
+  i.e. it came through the refit, which an input flip cannot see. Only 3,961 of 7,967 RB rows have a volume
+  number that moves at all. So the proxy would have seen about half of the one bad season: not acceptable.
+- **B's limits under CLAUDE.md.** Shadow fits are capped at 2 median fits per full build and none on team-news
+  builds. B needs no fit at build time only because A supplies the off export; without A it breaks the cap.
+- **Recommended: A.** It is the same quantity section 2 back-tested, so the measured false-alarm rate and
+  detectable size apply as they stand; it gives the off export the fire needs (3.5); it adds nothing to the 113
+  board builds. As a check that the walk-forward number is the page's, the grader adds one line (new,
+  `grade_ledger.guard_vs_ledger`): the on arm's number against the ledger's frozen `healthy_pts` on the same rows.
+- **Minutes (estimate, not timed on a runner).** From the logs: regenerating rows takes 2 s a week of rows
+  (`rows_on.log`); one RB week of `extend` took 47 to 94 s on a shared machine (`wf_G_RB_1.log`); the three
+  matrices take 158 to 173 s and RB's is 45% of the bytes; `current` 114 to 265 s for three positions; the
+  champion walk under a minute. One RB arm for one week: 5 to 7.5 minutes locally, about 10 on a runner. At 4.3
+  runs a month: **about 45 minutes, taking the plan from about 1,650 to about 1,700 of 2,000.** Each further
+  guarded change costs the same again.
+- **One-off, at switch-on:** the off arm's finished-season rows are the packs before the change. They are saved
+  once on `blend-train` as a small delta per season (`guard/<id>/rows_delta_<season>.json.gz`, new; written by a
+  generalised `scripts/dev/splitr4/rows.py compose`, which already moves a pack by on minus off), with the off
+  arm's store parts and walk-forward file.
+
+### 3.4 The weekly evaluation and the first fire
+
+- **When:** in the Tuesday job (15:17 SAST), after `verify`: new steps `guard_arm` (the off arm, one week) and
+  `guard_eval` (`season_guard.evaluate` on the two files' graded rows; writes `guard/season_guard.json` and
+  `guard/<id>/pairs_<season>.json.gz`, the paired rows, so CI can re-check the state without numpy). Committed
+  with the exports, only after every step passes.
+- **On the first fire:**
+  1. The state flips in the data file: `"state": "off", "off_after_week": w`. Builds from the next one serve the
+     off arm for RB.
+  2. A page warning through `inp.warnings` (the pattern of `blend_live.Report.warn`), one sentence, 104
+     characters: **"RB numbers use the earlier share rule for the rest of 2027: the new one has missed by more
+     since Week 2."** It stays for the rest of the season.
+  3. A note to the owner in the wrap's model-check fold (`wrap.py`, beside the scorecard) and in
+     `reports/scorecard_2026.md` (`grade_ledger.py`), 133 characters: **"Season guard: RB share rule off after
+     Week 10 (z -2.1 over 9 weeks, 0.8 pts more miss). Back in 2028; 1 season in 13 trips by chance."** Before any
+     fire the same fold shows one line a week: "Season guard, RB share rule: on; z -0.6 after 9 weeks."
+  4. The ledger records which arm served: each RB entry gets `guard_off: ["rb_share_split"]` (new, written in
+     `ledger.py` beside `own_model` and `recipe`) and the week's record the guard state, so `grade_ledger.py`
+     grades each row against the arm that made it.
+- **After the fire** the job keeps extending both arms, so the season's record shows what staying on would have
+  done. The state does not come back that season (the reversible form changed nothing in section 2).
+
+### 3.5 The Blend when a guard fires, and the reset
+
+- **Keep a second export; do not fall back to own_model.** The Blend is worth +1.46% at RB; the harm the guard
+  protects against is 0.05%. Falling back would cost about thirty times what the guard saves. Accepting the
+  mismatch (the on export on off rows) is the unmeasured input flip of 3.3.
+- **So option A's `current` step writes the off arm's export every week** to `guard/<id>/models/blend_RB/` on
+  `blend-train`. After a fire the build loads it through the usual loader (`blend_live.load_models`), with every
+  existing guard (age, `blend_model.MAX_MISSED_FITS`, drift, the output band); any doubt falls back to own_model
+  with the usual warning.
+- **The wrong arm must be refused.** `blend_model.input_tag` gains `"guard_off": [ids]`, recorded only when
+  non-empty (as `rank_extra` and `starter_w` are), and `blend_model.wf_input_problem` refuses a file whose tag
+  does not match the build's guard state. The same for the export and for `blend_live.FAST_STATE_VERSION`'s saved
+  state (a fast build must not re-score an on state after the fire).
+- **Rows.** After a fire the build's rows are the off arm's: this season's week files regenerated with the
+  switch read through the guard (2 s a week), finished seasons the packs with the saved delta applied at load.
+  The row cache `matrix_rows_<season>_<ww>.json` (`matrix.py`) needs the guard state in its stamp, as
+  `own_model.FIELDS_VERSION_ROW` stamps the field version today.
+- **Season reset:** `is_on` is True for a season with no state. The first weekly run of a season serves the on
+  arm again and starts a new z path; both arms run from Week 2; nothing carries over except `remembers`.
+
+### 3.6 Limits, from section 2
+
+- **Size it can see:** it fires in half of seasons at a true harm of 0.05% of the error (about 3 fantasy points
+  over all RBs for a season), 9 in 10 at 0.1%, 23% at 0.025%. The split's pooled effect is about -0.006%.
+- **False alarms:** a change that is truly level is switched off in 7.5% of seasons (1 in 13; 38% at least once in
+  six seasons), from the weekly looks alone. On top of that, the two arms are separate weekly refits: with nothing
+  changed but the tree seed, season-to-date z ran from -2.38 to +2.67 and fired once in six seasons.
+- **It is late:** nothing before the 6th graded week, and on the one bad season it fired after week 10 and saved
+  1.2 of 3.6 points (34%). The first weeks of any season are unprotected.
+- **It reads miss size only.** In 2025 on A -> B the guarded close-pair pick rate was lower (54.48% against
+  54.58%).
+- **It cannot protect against:** a harm under about 0.05%; a harm that only shows next to another change (the
+  2025 reading vanished once R4 was in); a bad first six weeks; a change with no switch; and a wrong off arm (the
+  tag check is the defence).
+- **The remembered bad season is not on the pair that would be served.** 2025 was A -> B; on F -> G no season is
+  below -2.
+
+### 3.7 Tests (offline, numpy hidden)
+
+`tests/test_season_guard.py` (new), on synthetic rows; each rule broken on purpose must fail one:
+
+- fires at the first week with z below the cut and at least 6 graded weeks; z exactly -2.0 does not fire; 5 weeks
+  do not fire; the cut is `protocol.SEASON_BLOCK_Z` (patching it moves the fire);
+- once off, off for every later week of that season whatever the z does; on again next season;
+- the control (off equals on) never fires and scores exactly 0;
+- `model.season_share_blend("RB", 9)` is the window alone under a fired guard and the derived weight otherwise;
+  WR and TE never move with RB's guard;
+- a walk-forward file, export or fast state from the other arm is refused, and the refusal falls back to
+  own_model with a page warning;
+- an unreadable state file keeps a cached fire; with no cached fire it reads "on";
+- both sentences fit `model.SAY_MAX` (2 sentences, 140 characters) and say no jargon;
+- the ledger entry carries `guard_off` and the grader splits on it;
+- workflow agreement (the numpy job's PyYAML test): `board.yml` archives `guard`, the training job commits it
+  only from `main` to `blend-train`.
+- Plus a replay: `build_board.py --replay` of one past week with a forced fire, boards before and after
+  (`scripts/dev/boards.py`), and a mutation run (`scripts/dev/mutate.py`) on `season_guard.py`.
+
+### 3.8 How it fits `protocol.verdict`: a proposal only
+
+Nothing is edited. Today (owner, 24 Dec): any single season, 2026 included, blocks below z -2 on every path.
+Proposed wording for the owner to approve or not:
+
+> **A season clearly worse blocks unless the change is under a season guard.** A change that passes its path
+> apart from one season below z -2 may be adopted on the owner's word with a guard entry: it is switched off for
+> the rest of any season in which its season-to-date z falls below -2 after 6 graded weeks, and on again the next
+> season. Two or more seasons clearly worse still block. The guard is insurance, not evidence: the verdict
+> reports the season and "guarded", never a gain from the guard.
+
+In code that would be one argument, `protocol.verdict(..., guarded=False)` (new): with True and exactly one
+blocked season the verdict returns the path it would otherwise have, with `guarded: [season]`; the default is
+today's rule. **RB's split does not need this change** (section 4: it is not blocked).
+
+### 3.9 Build estimate: L, in five small jobs
+
+| Job | Size | Files | Don't touch |
+|---|---|---|---|
+| 1. `season_guard.py`, the state file's shape, its tests | S | `scripts/season_guard.py`, `tests/test_season_guard.py`, `data/season_guard.json` (all new) | `model.py`, `blend_*.py`, workflows |
+| 2. The second arm in the weekly job | M | `scripts/dev/train_weekly.py` (`guard_arm`, `guard_eval`, `save-store` patterns), a rows-delta tool from `scripts/dev/splitr4/rows.py`, `tests/test_train_workflow.py` | `model.py`, `build_board.py`, `board.yml` |
+| 3. The build reads the guard (rows, tag, second export, fast state, warning) | M to L, the risky one; independent reviewer | `scripts/model.py`, `scripts/matrix.py`, `scripts/blend_model.py`, `scripts/blend_live.py`, `.github/workflows/board.yml`, `tests/test_share_split.py` | `train_weekly.py`, `grade_ledger.py`, `index.html` |
+| 4. Ledger, grader, wrap line, scorecard | S | `scripts/ledger.py`, `scripts/grade_ledger.py`, `scripts/wrap.py` | everything in job 3 |
+| 5. `protocol.verdict(guarded=)` and the rule text, only if the owner approves 3.8 | S | `scripts/protocol.py`, `tests/test_protocol.py`, CLAUDE.md, `reports/rules_detail.md` | all of the above |
+
+Jobs 1 and 4 can run side by side; 2 then 3 alone; a full check (rows rebuilt, a replayed fire) at the end.
+
+**A smaller form (M: jobs 1, 2 and 4 only): watch and tell.** The weekly job keeps the second arm and the z path,
+the wrap and scorecard show it, and a fire raises the page warning "RB share rule has missed by more since Week 2:
+check the wrap." The owner then says the word and the switch changes at the next weekly fit, with the off export
+already there. It leaves out job 3, the only part that changes what a build serves by itself. Against stakes of 1
+to 3 fantasy points a season, this is the proportionate build; the automatic form is what the owner's words ask for.
 
 ## 4. What switching RB on needs
 
-(later worker)
+Nothing below is done. The switch changes only on the owner's word.
+
+### 4.1 The honest read
+
+- **By today's rules RB's split is not blocked.** On the pair that would be switched on (F -> G), on three tree
+  seeds: miss size 4.4472 -> 4.4476, 4.4468 -> 4.4472, 4.4470 -> 4.4471 (-0.009%, -0.008%, -0.002% of the error;
+  mean -0.006%, about 0.0003 points a row). The same arm on another seed moves by +0.009%, so this is inside a
+  seed's noise.
+- **Pick-right:** all pairs +0.08, -0.01, +0.02 points of a per cent; close pairs 54.37 -> 54.52%, 54.50 ->
+  54.44%, 54.39 -> 54.42%.
+- **Seasons:** none clearly worse on any seed. 2025 reads z -0.14, -0.63, -1.15; the weakest season is 2022
+  (-1.16, -1.72, -1.04); 2026 is up on every seed (z +0.7 to +2.2). `protocol.verdict` with
+  `protocol.season_check` returns the sound path on all three seeds (pooled, 2026 and targeted-rows z all at or
+  above -1).
+- **What it buys:** the share itself is better (RB target share +2.79% of the share error, z 6.4; carries
+  +0.80%, z 3.4). Served points: nothing gained, nothing clearly lost.
+- **Does section 2 change that? No.** The monitor never fires on F -> G on any seed (lowest season-to-date z
+  -1.75, -1.78, -1.67), so with or without the guard the served numbers of 2021-26 are the same. The guard is
+  insurance against a season that has not happened on this build.
+- **One caution.** The evidence is on arm G, which sits on the seven-value build F. The live build is H (TE's two
+  R4 values dropped). RB on H differs from RB on F by 0.0005 points on average (largest 0.03), so the reading
+  should carry, but "H + RB" itself has not been scored. The rebuild below scores it before anything is pushed.
+
+### 4.2 The code change
+
+- **One tuple:** `scripts/model.py`, `SHARE_SPLIT_POS = ("WR", "TE", "RB")`. RB's values are already in place
+  (`SEASON_SHARE_BY_GAMES["RB"] = (0.75, 4)`, `SEASON_CARRY_BY_GAMES["RB"] = (0.35, 6)`).
+- **`own_model.FIELDS_VERSION` 19 -> 20. Yes, a bump is needed.** The code's own rule: "bump when a field's
+  definition changes", and `model.py` says the split "changes `vol`, `share`, `carry_share` and `exp_targets` on
+  RB, WR and TE rows: a FIELDS_VERSION bump and the Blend's stores rebuilt first". WR and TE went on at 19 the
+  same way. Without a bump, a version-19 RB walk-forward file made with the split off carries the same tag as
+  one made with it on, and `blend_model.wf_input_problem` (which reads the tag's `fields`),
+  `train_weekly.check_champ_fields` and the row stamp `own_model.FIELDS_VERSION_ROW` (which refills a cached
+  week's rows) could not tell them apart.
+- **Tests that cover it:** `tests/test_share_split.py` (5 tests, passing untouched today). Two of them pin the
+  shipped state and must change with the switch: `test_shipped_on_at_wr_and_te_only` (`LIVE == (True, ("WR",
+  "TE"))`, and "a back, four games: the window alone") becomes all three positions at version 20 or later;
+  `test_on_covers_only_the_named_positions` and the off/on arithmetic already exercise RB by patching. The
+  version pins move 19 -> 20: `tests/test_fs_champ.py`, `tests/test_own_model.py`, `tests/test_rain_switch.py`,
+  `tests/test_derived_r4.py`. `tests/test_offline.py` rule 1 covers the split by games.
+
+### 4.3 The training-data rebuild
+
+- **Arm G cannot be reused as it is.** Three reasons: it sits on F, not H (its pooled member H5 was fitted on TE
+  rows with TE's two dropped values); its files are tagged version 19, which the version-20 loader refuses; and
+  its packs and champion numbers come from the seven-value code. A and B on seeds 2 and 3 were never made, so
+  nothing there helps either. G stays the check: the new RB file should match it to about 0.0005 points.
+- **A fresh arm "H + RB" at version 20**, with the tools of `scripts/dev/splitr4/`:
+  1. `arm.sh make <name> WR,TE,RB 1` (a code copy with the tuple set, and `rows.py compose`: this season's RB
+     rows from the on regeneration; the committed packs' RB rows moved by on minus off). `rows.py` refuses the
+     tree's own packs, so `PACKS` must be a copy in which RB has not yet been moved: today's
+     `data/training/rows_2020..2025.json.gz` qualify for RB (they carry WR/TE's move only), composed for RB alone.
+     This is the mistake the last round caught (a second move); the tool needs a small change to take "positions
+     still to move".
+  2. `arm.sh store <name>` (store, labels, the champion walk `setup_champ.py`, the three matrices).
+  3. `arm.sh wf <name> RB|WR|TE` (`rebuild.py`: RB by `blendrb/rebuild_rb.py`, WR and TE by `train_blend.extend`).
+     All three, because every file's tag must read 20. WR and TE should come out equal to H's row for row, as WR
+     did between F and H (largest difference 0.00); that equality is the check that RB's switch touches no WR or
+     TE row. In the saved regenerations QB, K and DEF rows are identical off and on, and a row's fields read his
+     own shares only, so no WR/TE move is expected.
+  4. `score.py pair` for RB (H -> H + RB) through `protocol.verdict`, and `replay.py` for the latest week.
+  5. Exports with `train_blend current`, accepted by the live loader (`train_weekly.py _step verify`).
+- **How long last time** (the scratch logs, 4 shared cores): regenerating every season's rows 3 minutes 14
+  seconds; one arm's `make` + `store` 15 minutes 40 seconds; RB's walk-forward file 33 minutes 45 seconds; arm H
+  end to end (three positions in parallel) about 50 minutes. A cold feature store first costs 16 minutes more
+  (the report: the machine's cache was lost once). **About an hour of machine time for one seed**; the three-seed
+  check on H + RB adds two RB tree refits per arm (as `arm.sh wf ... 2` and `3`).
+- **Graded weeks.** The arms end at 2026 Week 15. A rebuild now runs through the latest graded week.
+
+### 4.4 The blend-train push (the owner's OK, each time; never done by an agent)
+
+Merge first (main's code must read version 20 before the stores arrive). Then
+`python3 scripts/dev/train_weekly.py save-store <a checkout of origin/blend-train>`, commit, push: the same 30
+files as on 23 Dec (`reports/share_split_r4_rebuild.md`, "After the merge"): the three walk-forward files
+(`wf/RB|WR|TE.json.gz`), the exports (`models/blend_RB|WR|TE/`), the champion's numbers
+(`bakeoff/champ.json.gz`) and the store parts (`fstore/bm_2020..2026`, `fstore/lb_2026`). Then one dispatch of
+`train_blend.yml` with `force: true` before Tuesday's run. Until the push the board serves main's `data/models`.
+From January the training job has no cron, so the push can wait for the off-season rebuild if the owner prefers.
+
+### 4.5 The board change this week
+
+- **No board build was run.** RB's number on the page is the Blend's, so an honest before and after needs RB's
+  rebuilt export; patching the tuple in a saved build would be the input flip of 3.3 (the on rows through an
+  export fitted without them). The saved boards in `/tmp/claude-0/s/411218860976/scratchpad/rangek/` were not
+  used.
+- **The size, from the two walk-forward files' own Week 15** (the export as of Week 15 on that week's rows, F
+  against G; `python3 scripts/dev/seasonguard/size.py`):
+
+| | Rows | Mean move, points | 90th percentile | Largest | Moved 0.3+ | MAE |
+|---|---|---|---|---|---|---|
+| RB, 2026 Week 15 | 91 | 0.035 | 0.074 | 0.13 | 0 | 3.749 -> 3.738 |
+| the week's top 24 | 24 | 0.030 | 0.057 | 0.10 | 0 | 5.705 -> 5.698 |
+| RB, all of 2026 | 1,069 | 0.032 | 0.069 | 0.45 | 1 | 4.482 -> 4.480 |
+| RB, 2021-26 | 7,967 | 0.038 | 0.085 | 0.49 | 14 (none 0.5+) | 4.447 -> 4.448 |
+| a reseed alone, Week 15 | 91 | 0.037 | 0.083 | 0.14 | 0 | 3.749 -> 3.739 |
+
+- **Expected on the page: nothing a manager would see.** A typical RB moves 0.03 to 0.04 points, the largest in
+  Week 15 0.13, no start/sit order among the top 24 is likely to change, and a reseed moves the same rows as far.
+  (The 0.046 quoted in `share_split_r4_rebuild.md` for RB Week 15 is the build against both switches off, i.e.
+  R4, not RB's split.) WR, TE, QB, K and DEF numbers do not move.
