@@ -1,0 +1,6786 @@
+{
+ "about": "RB first game round 2: the wired live rule's picks, point in time (reg_live.py). Counts and overlap only; no outcome-based number.",
+ "counts": {
+  "missing_roster_team_weeks": [],
+  "pack_T_rows": 97,
+  "primary": {
+   "T_live_in_pack_T": 87,
+   "T_live_not_in_pack_T": 4,
+   "T_live_not_pack_reasons": {
+    "pack: different top-1": 1,
+    "pack: the live out back is absent but not known out (dnp_row)": 1,
+    "pack: the live out back is not absent there (a row on this team: stale after a trade or cut)": 2
+   },
+   "by_class": {
+    "T_live": 91,
+    "sat": 1,
+    "unserved": 2
+   },
+   "by_out_source": {
+    "gone": 3,
+    "report": 55,
+    "report+reserve": 10,
+    "reserve": 26
+   },
+   "by_season_class": {
+    "2021": {
+     "T_live": 23,
+     "sat": 0,
+     "unserved": 0
+    },
+    "2022": {
+     "T_live": 13,
+     "sat": 0,
+     "unserved": 1
+    },
+    "2023": {
+     "T_live": 16,
+     "sat": 1,
+     "unserved": 1
+    },
+    "2024": {
+     "T_live": 18,
+     "sat": 0,
+     "unserved": 0
+    },
+    "2025": {
+     "T_live": 11,
+     "sat": 0,
+     "unserved": 0
+    },
+    "2026": {
+     "T_live": 10,
+     "sat": 0,
+     "unserved": 0
+    }
+   },
+   "by_season_out_source": {
+    "2021": {
+     "gone": 1,
+     "report": 11,
+     "report+reserve": 3,
+     "reserve": 8
+    },
+    "2022": {
+     "gone": 1,
+     "report": 7,
+     "report+reserve": 1,
+     "reserve": 5
+    },
+    "2023": {
+     "report": 14,
+     "report+reserve": 3,
+     "reserve": 1
+    },
+    "2024": {
+     "report": 13,
+     "report+reserve": 1,
+     "reserve": 4
+    },
+    "2025": {
+     "report": 5,
+     "report+reserve": 1,
+     "reserve": 5
+    },
+    "2026": {
+     "gone": 1,
+     "report": 5,
+     "report+reserve": 1,
+     "reserve": 3
+    }
+   },
+   "live_not_pack_reasons": {
+    "no served frame row": 2,
+    "pack: different top-1": 1,
+    "pack: the live out back is absent but not known out (dnp_row)": 1,
+    "pack: the live out back is not absent there (a row on this team: stale after a trade or cut)": 2,
+    "sat (no stat line: the pack's top-1 must play)": 1
+   },
+   "pack_T_by_season": {
+    "2021": {
+     "n": 25,
+     "picked": 22
+    },
+    "2022": {
+     "n": 14,
+     "picked": 12
+    },
+    "2023": {
+     "n": 18,
+     "picked": 16
+    },
+    "2024": {
+     "n": 20,
+     "picked": 18
+    },
+    "2025": {
+     "n": 11,
+     "picked": 11
+    },
+    "2026": {
+     "n": 9,
+     "picked": 8
+    }
+   },
+   "pack_T_missed_reasons": {
+    "different top-1": 2,
+    "out back did not play the previous game": 6,
+    "tie (or no present back with a share)": 2
+   },
+   "pack_T_picked": 87,
+   "picks": 94,
+   "picks_in_pack_T": 87
+  },
+  "report_only": {
+   "T_live_in_pack_T": 61,
+   "T_live_not_in_pack_T": 3,
+   "T_live_not_pack_reasons": {
+    "pack: the live out back is absent but not known out (dnp_row)": 1,
+    "pack: the live out back is not absent there (a row on this team: stale after a trade or cut)": 2
+   },
+   "by_class": {
+    "T_live": 64,
+    "sat": 3,
+    "unserved": 2
+   },
+   "by_out_source": {
+    "gone": 3,
+    "report": 66
+   },
+   "by_season_class": {
+    "2021": {
+     "T_live": 15,
+     "sat": 1,
+     "unserved": 0
+    },
+    "2022": {
+     "T_live": 8,
+     "sat": 0,
+     "unserved": 1
+    },
+    "2023": {
+     "T_live": 15,
+     "sat": 1,
+     "unserved": 1
+    },
+    "2024": {
+     "T_live": 14,
+     "sat": 0,
+     "unserved": 0
+    },
+    "2025": {
+     "T_live": 6,
+     "sat": 0,
+     "unserved": 0
+    },
+    "2026": {
+     "T_live": 6,
+     "sat": 1,
+     "unserved": 0
+    }
+   },
+   "by_season_out_source": {
+    "2021": {
+     "gone": 1,
+     "report": 15
+    },
+    "2022": {
+     "gone": 1,
+     "report": 8
+    },
+    "2023": {
+     "report": 17
+    },
+    "2024": {
+     "report": 14
+    },
+    "2025": {
+     "report": 6
+    },
+    "2026": {
+     "gone": 1,
+     "report": 6
+    }
+   },
+   "live_not_pack_reasons": {
+    "no served frame row": 2,
+    "pack: the live out back is absent but not known out (dnp_row)": 1,
+    "pack: the live out back is not absent there (a row on this team: stale after a trade or cut)": 2,
+    "sat (no stat line: the pack's top-1 must play)": 3
+   },
+   "pack_T_by_season": {
+    "2021": {
+     "n": 25,
+     "picked": 14
+    },
+    "2022": {
+     "n": 14,
+     "picked": 7
+    },
+    "2023": {
+     "n": 18,
+     "picked": 15
+    },
+    "2024": {
+     "n": 20,
+     "picked": 14
+    },
+    "2025": {
+     "n": 11,
+     "picked": 6
+    },
+    "2026": {
+     "n": 9,
+     "picked": 5
+    }
+   },
+   "pack_T_missed_reasons": {
+    "different top-1": 2,
+    "out back did not play the previous game": 5,
+    "out back not out under the live statuses": 28,
+    "tie (or no present back with a share)": 1
+   },
+   "pack_T_picked": 61,
+   "picks": 69,
+   "picks_in_pack_T": 61
+  },
+  "team_code_mismatch": [],
+  "team_weeks_by_season": {
+   "2021": 480,
+   "2022": 478,
+   "2023": 480,
+   "2024": 480,
+   "2025": 480,
+   "2026": 326
+  }
+ },
+ "pack_T_rows": [
+  {
+   "gsis": "00-0033118",
+   "live": {
+    "largest_out": "00-0035700",
+    "new": 0.4762,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2857,
+      "00-0033118",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0036523",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0035125",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0033118"
+   },
+   "pack_out": "00-0035700",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.4762,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2021,
+   "team": "LV",
+   "week": 2
+  },
+  {
+   "gsis": "00-0036555",
+   "live": {
+    "largest_out": "00-0033280",
+    "new": 0.5591,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2043,
+      "00-0036555",
+      "ACT"
+     ],
+     [
+      0.0538,
+      "00-0034838",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0036543",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0036555"
+   },
+   "pack_out": "00-0033280",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.5591,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2021,
+   "team": "CAR",
+   "week": 4
+  },
+  {
+   "gsis": "00-0030874",
+   "live": {
+    "largest_out": "00-0035685",
+    "new": 0.6161,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report",
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.1429,
+      "00-0030874",
+      "ACT"
+     ],
+     [
+      0.0268,
+      "00-0036906",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0036208",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0030874"
+   },
+   "pack_out": "00-0035685",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.6161,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2021,
+   "team": "CHI",
+   "week": 5
+  },
+  {
+   "gsis": "00-0032426",
+   "live": {
+    "largest_out": "00-0033594",
+    "new": 0.0,
+    "pack_out_live": {
+     "played_prev": false,
+     "src": [
+      "report",
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.3146,
+      "00-0032426",
+      "ACT"
+     ],
+     [
+      0.0449,
+      "00-0036425",
+      "ACT"
+     ],
+     [
+      0.0225,
+      "00-0035594",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0032426"
+   },
+   "pack_out": "00-0033594",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.427,
+   "primary": "out back did not play the previous game",
+   "report_only": "out back did not play the previous game",
+   "season": 2021,
+   "team": "SEA",
+   "week": 6
+  },
+  {
+   "gsis": "00-0032972",
+   "live": {
+    "largest_out": "00-0034844",
+    "new": 0.44,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.19,
+      "00-0032972",
+      "ACT"
+     ],
+     [
+      0.05,
+      "00-0032813",
+      "ACT"
+     ],
+     [
+      0.01,
+      "00-0036569",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0032972"
+   },
+   "pack_out": "00-0034844",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.44,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2021,
+   "team": "NYG",
+   "week": 6
+  },
+  {
+   "gsis": "00-0033923",
+   "live": {
+    "largest_out": "00-0034791",
+    "new": 0.5034,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.3289,
+      "00-0033923",
+      "ACT"
+     ],
+     [
+      0.0134,
+      "00-0035628",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0036654",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0033923"
+   },
+   "pack_out": "00-0034791",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.5034,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2021,
+   "team": "CLE",
+   "week": 6
+  },
+  {
+   "gsis": "00-0034301",
+   "live": {
+    "largest_out": "00-0036360",
+    "new": 0.4951,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.2427,
+      "00-0034301",
+      "ACT"
+     ],
+     [
+      0.0194,
+      "00-0031595",
+      "ACT"
+     ],
+     [
+      0.0097,
+      "00-0031376",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0034301"
+   },
+   "pack_out": "00-0036360",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.4951,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2021,
+   "team": "KC",
+   "week": 6
+  },
+  {
+   "gsis": "00-0033955",
+   "live": {
+    "largest_out": "00-0032764",
+    "new": 0.8548,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.0081,
+      "00-0033955",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0034253",
+      "DEV"
+     ],
+     [
+      0.0,
+      "00-0033925",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0033955"
+   },
+   "pack_out": "00-0032764",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.8548,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2021,
+   "team": "TEN",
+   "week": 9
+  },
+  {
+   "gsis": "00-0034109",
+   "live": {
+    "largest_out": "00-0027966",
+    "new": 0.0,
+    "pack_out_live": {
+     "played_prev": false,
+     "src": [
+      "gone"
+     ]
+    },
+    "pack_out_status": null,
+    "present_top": [
+     [
+      0.2073,
+      "00-0034109",
+      "ACT"
+     ],
+     [
+      0.1585,
+      "00-0032187",
+      "ACT"
+     ],
+     [
+      0.061,
+      "00-0036069",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0034109"
+   },
+   "pack_out": "00-0027966",
+   "pack_out_cls": "no_row",
+   "pack_out_share": 0.4878,
+   "primary": "out back did not play the previous game",
+   "report_only": "out back did not play the previous game",
+   "season": 2021,
+   "team": "HOU",
+   "week": 9
+  },
+  {
+   "gsis": "00-0027966",
+   "live": {
+    "largest_out": "00-0033906",
+    "new": 0.6126,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.1351,
+      "00-0027966",
+      "ACT"
+     ],
+     [
+      0.027,
+      "00-0033296",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0036727",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0027966"
+   },
+   "pack_out": "00-0033906",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.6126,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2021,
+   "team": "NO",
+   "week": 10
+  },
+  {
+   "gsis": "00-0034115",
+   "live": {
+    "largest_out": "00-0036567",
+    "new": 0.6762,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.0952,
+      "00-0034115",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0036984",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0035807",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0034115"
+   },
+   "pack_out": "00-0036567",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.6762,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2021,
+   "team": "SF",
+   "week": 11
+  },
+  {
+   "gsis": "00-0035537",
+   "live": {
+    "largest_out": "00-0036924",
+    "new": 0.6023,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report",
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.125,
+      "00-0035537",
+      "ACT"
+     ],
+     [
+      0.1023,
+      "00-0032058",
+      "ACT"
+     ],
+     [
+      0.0114,
+      "00-0036269",
+      "INA"
+     ]
+    ],
+    "top1": "00-0035537"
+   },
+   "pack_out": "00-0036924",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.6023,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2021,
+   "team": "NYJ",
+   "week": 12
+  },
+  {
+   "gsis": "00-0033948",
+   "live": {
+    "largest_out": "00-0036275",
+    "new": 0.6263,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2222,
+      "00-0033948",
+      "ACT"
+     ],
+     [
+      0.0606,
+      "00-0034614",
+      "ACT"
+     ],
+     [
+      0.0505,
+      "00-0036670",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0033948"
+   },
+   "pack_out": "00-0036275",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.6263,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2021,
+   "team": "DET",
+   "week": 13
+  },
+  {
+   "gsis": "00-0034972",
+   "live": {
+    "largest_out": "00-0033893",
+    "new": 0.7019,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.1731,
+      "00-0034972",
+      "ACT"
+     ],
+     [
+      0.0192,
+      "00-0036842",
+      "ACT"
+     ],
+     [
+      0.0096,
+      "00-0032918",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0034972"
+   },
+   "pack_out": "00-0033893",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.7019,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2021,
+   "team": "MIN",
+   "week": 13
+  },
+  {
+   "gsis": "00-0036997",
+   "live": {
+    "largest_out": "00-0032144",
+    "new": 0.5044,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.4248,
+      "00-0036997",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0035596",
+      "DEV"
+     ],
+     [
+      0.0,
+      "00-0035448",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0036997"
+   },
+   "pack_out": "00-0032144",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.5044,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2021,
+   "team": "DEN",
+   "week": 13
+  },
+  {
+   "gsis": "00-0034115",
+   "live": {
+    "largest_out": "00-0036567",
+    "new": 0.5067,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2067,
+      "00-0034115",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0035807",
+      "DEV"
+     ],
+     [
+      0.0,
+      "00-0035806",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0034115"
+   },
+   "pack_out": "00-0036567",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.5067,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2021,
+   "team": "SF",
+   "week": 14
+  },
+  {
+   "gsis": "00-0034845",
+   "live": {
+    "largest_out": "00-0035664",
+    "new": 0.0,
+    "pack_out_live": {
+     "played_prev": false,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.4872,
+      "00-0034845",
+      "ACT"
+     ],
+     [
+      0.0256,
+      "00-0036698",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0036827",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0034845"
+   },
+   "pack_out": "00-0035664",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.4103,
+   "primary": "out back did not play the previous game",
+   "report_only": "out back not out under the live statuses",
+   "season": 2021,
+   "team": "LA",
+   "week": 14
+  },
+  {
+   "gsis": "00-0035860",
+   "live": {
+    "largest_out": "00-0027966",
+    "new": 0.4255,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.2021,
+      "00-0035860",
+      "ACT"
+     ],
+     [
+      0.0319,
+      "00-0032450",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0036727",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0035860"
+   },
+   "pack_out": "00-0027966",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.4255,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2021,
+   "team": "NO",
+   "week": 14
+  },
+  {
+   "gsis": "00-0036555",
+   "live": {
+    "largest_out": "00-0033280",
+    "new": 0.4747,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.1414,
+      "00-0036555",
+      "ACT"
+     ],
+     [
+      0.1313,
+      "00-0032104",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0036543",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0036555"
+   },
+   "pack_out": "00-0033280",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.4747,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2021,
+   "team": "CAR",
+   "week": 14
+  },
+  {
+   "gsis": "00-0034440",
+   "live": {
+    "largest_out": "00-0033699",
+    "new": 0.4348,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.2435,
+      "00-0034440",
+      "ACT"
+     ],
+     [
+      0.1565,
+      "00-0036370",
+      "ACT"
+     ],
+     [
+      0.0087,
+      "00-0035908",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0034440"
+   },
+   "pack_out": "00-0033699",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.4348,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2021,
+   "team": "LAC",
+   "week": 16
+  },
+  {
+   "gsis": "00-0034816",
+   "live": {
+    "largest_out": "00-0033856",
+    "new": 0.617,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.2021,
+      "00-0034816",
+      "ACT"
+     ],
+     [
+      0.0319,
+      "00-0036450",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0035148",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0034816"
+   },
+   "pack_out": "00-0033856",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.617,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2021,
+   "team": "TB",
+   "week": 16
+  },
+  {
+   "gsis": "00-0034972",
+   "live": {
+    "largest_out": "00-0033893",
+    "new": 0.5702,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.307,
+      "00-0034972",
+      "ACT"
+     ],
+     [
+      0.0526,
+      "00-0036842",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0036819",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0034972"
+   },
+   "pack_out": "00-0033893",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.5702,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2021,
+   "team": "MIN",
+   "week": 16
+  },
+  {
+   "gsis": "00-0035657",
+   "live": {
+    "largest_out": "00-0036875",
+    "new": 0.4622,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report",
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.2605,
+      "00-0035657",
+      "ACT"
+     ],
+     [
+      0.0756,
+      "00-0029239",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0036096",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0035657"
+   },
+   "pack_out": "00-0036875",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.4622,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2021,
+   "team": "NE",
+   "week": 16
+  },
+  {
+   "gsis": "00-0034414",
+   "live": {
+    "largest_out": "00-0035243",
+    "new": 0.4,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.1862,
+      "00-0034414",
+      "ACT"
+     ],
+     [
+      0.1655,
+      "00-0032780",
+      "ACT"
+     ],
+     [
+      0.0828,
+      "00-0036919",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0034414"
+   },
+   "pack_out": "00-0035243",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.4,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2021,
+   "team": "PHI",
+   "week": 17
+  },
+  {
+   "gsis": "00-0036755",
+   "live": {
+    "largest_out": "00-0036328",
+    "new": 0.5745,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.1915,
+      "00-0036755",
+      "ACT"
+     ],
+     [
+      0.0851,
+      "00-0032975",
+      "ACT"
+     ],
+     [
+      0.0106,
+      "00-0032782",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0036755"
+   },
+   "pack_out": "00-0036328",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.5745,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2021,
+   "team": "WAS",
+   "week": 17
+  },
+  {
+   "gsis": "00-0032144",
+   "live": {
+    "largest_out": "00-0036997",
+    "new": 0.4519,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.3558,
+      "00-0032144",
+      "ACT"
+     ],
+     [
+      0.0288,
+      "00-0034208",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0035184",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0032144"
+   },
+   "pack_out": "00-0036997",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.4519,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2022,
+   "team": "DEN",
+   "week": 5
+  },
+  {
+   "gsis": "00-0034367",
+   "live": {
+    "largest_out": "00-0036223",
+    "new": 0.802,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.0792,
+      "00-0034367",
+      "ACT"
+     ],
+     [
+      0.0198,
+      "00-0036493",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0037400",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0034367"
+   },
+   "pack_out": "00-0036223",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.802,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2022,
+   "team": "IND",
+   "week": 5
+  },
+  {
+   "gsis": "00-0037263",
+   "live": {
+    "largest_out": "00-0030578",
+    "new": 0.4427,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.1985,
+      "00-0037263",
+      "ACT"
+     ],
+     [
+      0.084,
+      "00-0036829",
+      "ACT"
+     ],
+     [
+      0.0305,
+      "00-0036950",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0037263"
+   },
+   "pack_out": "00-0030578",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.4427,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2022,
+   "team": "ATL",
+   "week": 5
+  },
+  {
+   "gsis": "00-0035664",
+   "live": {
+    "largest_out": "00-0036414",
+    "new": 0.6076,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2658,
+      "00-0035664",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0037557",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0031806",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0035664"
+   },
+   "pack_out": "00-0036414",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.6076,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2022,
+   "team": "LA",
+   "week": 6
+  },
+  {
+   "gsis": "00-0038134",
+   "live": {
+    "largest_out": "00-0034750",
+    "new": 0.4945,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.2527,
+      "00-0038134",
+      "ACT"
+     ],
+     [
+      0.044,
+      "00-0036425",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0035860",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0038134"
+   },
+   "pack_out": "00-0034750",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.4945,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2022,
+   "team": "SEA",
+   "week": 6
+  },
+  {
+   "gsis": "00-0033925",
+   "live": {
+    "largest_out": "00-0033280",
+    "new": 0.0,
+    "pack_out_live": {
+     "played_prev": false,
+     "src": [
+      "gone"
+     ]
+    },
+    "pack_out_status": null,
+    "present_top": [
+     [
+      0.2949,
+      "00-0033925",
+      "ACT"
+     ],
+     [
+      0.0256,
+      "00-0037429",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0037234",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0033925"
+   },
+   "pack_out": "00-0033280",
+   "pack_out_cls": "no_row",
+   "pack_out_share": 0.4487,
+   "primary": "out back did not play the previous game",
+   "report_only": "out back did not play the previous game",
+   "season": 2022,
+   "team": "CAR",
+   "week": 8
+  },
+  {
+   "gsis": "00-0035261",
+   "live": {
+    "largest_out": "00-0033045",
+    "new": 0.5702,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.3223,
+      "00-0035261",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0037563",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0035273",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0035261"
+   },
+   "pack_out": "00-0033045",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.5702,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2022,
+   "team": "DAL",
+   "week": 8
+  },
+  {
+   "gsis": "00-0036924",
+   "live": {
+    "largest_out": "00-0038120",
+    "new": 0.4958,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.3193,
+      "00-0036924",
+      "ACT"
+     ],
+     [
+      0.0084,
+      "00-0035537",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0037157",
+      "INA"
+     ]
+    ],
+    "top1": "00-0036924"
+   },
+   "pack_out": "00-0038120",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.4958,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2022,
+   "team": "NYJ",
+   "week": 8
+  },
+  {
+   "gsis": "00-0033526",
+   "live": {
+    "largest_out": "00-0033897",
+    "new": 0.5745,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2021,
+      "00-0033526",
+      "ACT"
+     ],
+     [
+      0.0213,
+      "00-0035291",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0036857",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0033526"
+   },
+   "pack_out": "00-0033897",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.5745,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2022,
+   "team": "CIN",
+   "week": 12
+  },
+  {
+   "gsis": "00-0034115",
+   "live": {
+    "largest_out": "00-0031687",
+    "new": 0.4312,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2385,
+      "00-0034115",
+      "ACT"
+     ],
+     [
+      0.0367,
+      "00-0036020",
+      "ACT"
+     ],
+     [
+      0.0092,
+      "00-0035125",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0034115"
+   },
+   "pack_out": "00-0031687",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.4312,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2022,
+   "team": "MIA",
+   "week": 12
+  },
+  {
+   "gsis": "00-0037256",
+   "live": {
+    "largest_out": "00-0033856",
+    "new": 0.4211,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.4211,
+      "00-0037256",
+      "ACT"
+     ],
+     [
+      0.0421,
+      "00-0036450",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0035342",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0037256"
+   },
+   "pack_out": "00-0033856",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.4211,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2022,
+   "team": "TB",
+   "week": 12
+  },
+  {
+   "gsis": "00-0033854",
+   "live": {
+    "largest_out": "00-0037258",
+    "new": 0.618,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report",
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.0787,
+      "00-0033854",
+      "ACT"
+     ],
+     [
+      0.0225,
+      "00-0030288",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0037456",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0033854"
+   },
+   "pack_out": "00-0037258",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.618,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2022,
+   "team": "HOU",
+   "week": 15
+  },
+  {
+   "gsis": "00-0036251",
+   "live": {
+    "largest_out": "00-0036223",
+    "new": 0.5081,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.2419,
+      "00-0036251",
+      "ACT"
+     ],
+     [
+      0.129,
+      "00-0036493",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0037609",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0036251"
+   },
+   "pack_out": "00-0036223",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.5081,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2022,
+   "team": "IND",
+   "week": 16
+  },
+  {
+   "gsis": "00-0037617",
+   "live": {
+    "largest_out": "00-0032764",
+    "new": 0.7273,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.0505,
+      "00-0037594",
+      "ACT"
+     ],
+     [
+      0.0101,
+      "00-0037617",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0035924",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0037594"
+   },
+   "pack_out": "00-0032764",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.7273,
+   "primary": "different top-1",
+   "report_only": "different top-1",
+   "season": 2022,
+   "team": "TEN",
+   "week": 17
+  },
+  {
+   "gsis": "00-0036275",
+   "live": {
+    "largest_out": "00-0036919",
+    "new": 0.56,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.04,
+      "00-0036275",
+      "ACT"
+     ],
+     [
+      0.04,
+      "00-0034414",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0034750",
+      "ACT"
+     ]
+    ],
+    "top1": null
+   },
+   "pack_out": "00-0036919",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.56,
+   "primary": "tie (or no present back with a share)",
+   "report_only": "tie (or no present back with a share)",
+   "season": 2023,
+   "team": "PHI",
+   "week": 2
+  },
+  {
+   "gsis": "00-0036370",
+   "live": {
+    "largest_out": "00-0033699",
+    "new": 0.4,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.4,
+      "00-0036370",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0038862",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0038045",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0036370"
+   },
+   "pack_out": "00-0033699",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.4,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2023,
+   "team": "LAC",
+   "week": 2
+  },
+  {
+   "gsis": "00-0033308",
+   "live": {
+    "largest_out": "00-0034844",
+    "new": 0.5273,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.0545,
+      "00-0033308",
+      "ACT"
+     ],
+     [
+      0.0182,
+      "00-0036569",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0038396",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0033308"
+   },
+   "pack_out": "00-0034844",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.5273,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2023,
+   "team": "NYG",
+   "week": 3
+  },
+  {
+   "gsis": "00-0035860",
+   "live": {
+    "largest_out": "00-0033948",
+    "new": 0.45,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report",
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.2167,
+      "00-0035860",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0038678",
+      "DEV"
+     ],
+     [
+      0.0,
+      "00-0038551",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0035860"
+   },
+   "pack_out": "00-0033948",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.45,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2023,
+   "team": "NO",
+   "week": 3
+  },
+  {
+   "gsis": "00-0039139",
+   "live": {
+    "largest_out": "00-0035685",
+    "new": 0.6066,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2295,
+      "00-0039139",
+      "ACT"
+     ],
+     [
+      0.0492,
+      "00-0035567",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0037157",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0039139"
+   },
+   "pack_out": "00-0035685",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.6066,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2023,
+   "team": "DET",
+   "week": 3
+  },
+  {
+   "gsis": "00-0036555",
+   "live": {
+    "largest_out": "00-0035243",
+    "new": 0.4943,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2989,
+      "00-0036555",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0037429",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0037410",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0036555"
+   },
+   "pack_out": "00-0035243",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.4943,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2023,
+   "team": "CAR",
+   "week": 6
+  },
+  {
+   "gsis": "00-0038705",
+   "live": {
+    "largest_out": "00-0033553",
+    "new": 0.5094,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.1321,
+      "00-0038705",
+      "ACT"
+     ],
+     [
+      0.066,
+      "00-0037299",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0035860",
+      "INA"
+     ]
+    ],
+    "top1": "00-0038705"
+   },
+   "pack_out": "00-0033553",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.5094,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2023,
+   "team": "ARI",
+   "week": 6
+  },
+  {
+   "gsis": "00-0034838",
+   "live": {
+    "largest_out": "00-0037840",
+    "new": 0.7473,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report",
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.044,
+      "00-0039136",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0035664",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0035311",
+      "INA"
+     ]
+    ],
+    "top1": "00-0039136"
+   },
+   "pack_out": "00-0037840",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.7473,
+   "primary": "different top-1",
+   "report_only": "different top-1",
+   "season": 2023,
+   "team": "LA",
+   "week": 7
+  },
+  {
+   "gsis": "00-0039139",
+   "live": {
+    "largest_out": "00-0035685",
+    "new": 0.4524,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.1984,
+      "00-0039139",
+      "ACT"
+     ],
+     [
+      0.1667,
+      "00-0035567",
+      "ACT"
+     ],
+     [
+      0.0238,
+      "00-0035184",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0039139"
+   },
+   "pack_out": "00-0035685",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.4524,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2023,
+   "team": "DET",
+   "week": 7
+  },
+  {
+   "gsis": "00-0035250",
+   "live": {
+    "largest_out": "00-0037258",
+    "new": 0.5656,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2377,
+      "00-0035250",
+      "ACT"
+     ],
+     [
+      0.0246,
+      "00-0034208",
+      "ACT"
+     ],
+     [
+      0.0164,
+      "00-0034959",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0035250"
+   },
+   "pack_out": "00-0037258",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.5656,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2023,
+   "team": "HOU",
+   "week": 9
+  },
+  {
+   "gsis": "00-0037299",
+   "live": {
+    "largest_out": "00-0038705",
+    "new": 0.4128,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.1101,
+      "00-0037299",
+      "ACT"
+     ],
+     [
+      0.1009,
+      "00-0030874",
+      "DEV"
+     ],
+     [
+      0.0,
+      "00-0038714",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0037299"
+   },
+   "pack_out": "00-0038705",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.4128,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2023,
+   "team": "ARI",
+   "week": 9
+  },
+  {
+   "gsis": "00-0036265",
+   "live": {
+    "largest_out": "00-0033293",
+    "new": 0.4112,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.3551,
+      "00-0036265",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0038965",
+      "DEV"
+     ],
+     [
+      0.0,
+      "00-0035973",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0036265"
+   },
+   "pack_out": "00-0033293",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.4112,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2023,
+   "team": "GB",
+   "week": 12
+  },
+  {
+   "gsis": "00-0039021",
+   "live": {
+    "largest_out": "00-0033925",
+    "new": 0.4,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.1357,
+      "00-0039021",
+      "ACT"
+     ],
+     [
+      0.1143,
+      "00-0036906",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0038419",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0039021"
+   },
+   "pack_out": "00-0033925",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.4,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2023,
+   "team": "CHI",
+   "week": 12
+  },
+  {
+   "gsis": "00-0039165",
+   "live": {
+    "largest_out": "00-0038134",
+    "new": 0.5063,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.3797,
+      "00-0039165",
+      "ACT"
+     ],
+     [
+      0.0127,
+      "00-0036425",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0038636",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0039165"
+   },
+   "pack_out": "00-0038134",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.5063,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2023,
+   "team": "SEA",
+   "week": 12
+  },
+  {
+   "gsis": "00-0036251",
+   "live": {
+    "largest_out": "00-0036223",
+    "new": 0.6355,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2523,
+      "00-0036251",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0038440",
+      "DEV"
+     ],
+     [
+      0.0,
+      "00-0037120",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0036251"
+   },
+   "pack_out": "00-0036223",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.6355,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2023,
+   "team": "IND",
+   "week": 13
+  },
+  {
+   "gsis": "00-0033045",
+   "live": {
+    "largest_out": "00-0036875",
+    "new": 0.5,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.3814,
+      "00-0033045",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0037286",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0035806",
+      "INA"
+     ]
+    ],
+    "top1": "00-0033045"
+   },
+   "pack_out": "00-0036875",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.5,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2023,
+   "team": "NE",
+   "week": 14
+  },
+  {
+   "gsis": "00-0036360",
+   "live": {
+    "largest_out": "00-0037197",
+    "new": 0.6667,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.0686,
+      "00-0036360",
+      "ACT"
+     ],
+     [
+      0.0196,
+      "00-0031376",
+      "ACT"
+     ],
+     [
+      0.0098,
+      "00-0036269",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0036360"
+   },
+   "pack_out": "00-0037197",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.6667,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2023,
+   "team": "KC",
+   "week": 14
+  },
+  {
+   "gsis": "00-0036328",
+   "live": {
+    "largest_out": "00-0037746",
+    "new": 0.4845,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2062,
+      "00-0036328",
+      "ACT"
+     ],
+     [
+      0.1753,
+      "00-0038611",
+      "ACT"
+     ],
+     [
+      0.0206,
+      "00-0035715",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0036328"
+   },
+   "pack_out": "00-0037746",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.4845,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2023,
+   "team": "WAS",
+   "week": 15
+  },
+  {
+   "gsis": "00-0039165",
+   "live": {
+    "largest_out": "00-0038134",
+    "new": 0.6061,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2424,
+      "00-0039165",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0039299",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0038636",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0039165"
+   },
+   "pack_out": "00-0038134",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.6061,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2024,
+   "team": "SEA",
+   "week": 2
+  },
+  {
+   "gsis": "00-0036414",
+   "live": {
+    "largest_out": "00-0033897",
+    "new": 0.629,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.1129,
+      "00-0036414",
+      "ACT"
+     ],
+     [
+      0.0323,
+      "00-0033854",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0039603",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0036414"
+   },
+   "pack_out": "00-0033897",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.629,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2024,
+   "team": "HOU",
+   "week": 3
+  },
+  {
+   "gsis": "00-0039325",
+   "live": {
+    "largest_out": "00-0037197",
+    "new": 0.6538,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.1731,
+      "00-0039325",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0039311",
+      "DEV"
+     ],
+     [
+      0.0,
+      "00-0037299",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0039325"
+   },
+   "pack_out": "00-0037197",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.6538,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2024,
+   "team": "KC",
+   "week": 3
+  },
+  {
+   "gsis": "00-0034972",
+   "live": {
+    "largest_out": "00-0038040",
+    "new": 0.5833,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2024,
+      "00-0034972",
+      "ACT"
+     ],
+     [
+      0.0238,
+      "00-0037450",
+      "INA"
+     ],
+     [
+      0.0238,
+      "00-0032104",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0034972"
+   },
+   "pack_out": "00-0038040",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.5833,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2024,
+   "team": "LV",
+   "week": 5
+  },
+  {
+   "gsis": "00-0036984",
+   "live": {
+    "largest_out": "00-0036223",
+    "new": 0.6857,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.0857,
+      "00-0036984",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0039581",
+      "DEV"
+     ],
+     [
+      0.0,
+      "00-0038397",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0036984"
+   },
+   "pack_out": "00-0036223",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.6857,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2024,
+   "team": "IND",
+   "week": 5
+  },
+  {
+   "gsis": "00-0039384",
+   "live": {
+    "largest_out": "00-0035250",
+    "new": 0.5657,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.1212,
+      "00-0039384",
+      "ACT"
+     ],
+     [
+      0.0404,
+      "00-0038396",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0039230",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0039384"
+   },
+   "pack_out": "00-0035250",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.5657,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2024,
+   "team": "NYG",
+   "week": 5
+  },
+  {
+   "gsis": "00-0036328",
+   "live": {
+    "largest_out": "00-0036875",
+    "new": 0.5532,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2979,
+      "00-0036328",
+      "ACT"
+     ],
+     [
+      0.0532,
+      "00-0035806",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0039757",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0036328"
+   },
+   "pack_out": "00-0036875",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.5532,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2024,
+   "team": "NE",
+   "week": 6
+  },
+  {
+   "gsis": "00-0039361",
+   "live": {
+    "largest_out": "00-0037256",
+    "new": 0.4,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.3889,
+      "00-0039361",
+      "ACT"
+     ],
+     [
+      0.0222,
+      "00-0038951",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0039595",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0039361"
+   },
+   "pack_out": "00-0037256",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.4,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2024,
+   "team": "TB",
+   "week": 6
+  },
+  {
+   "gsis": "00-0036973",
+   "live": {
+    "largest_out": "00-0038555",
+    "new": 0.551,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.1429,
+      "00-0036973",
+      "ACT"
+     ],
+     [
+      0.1224,
+      "00-0035628",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0039228",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0036973"
+   },
+   "pack_out": "00-0038555",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.551,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2024,
+   "team": "JAX",
+   "week": 11
+  },
+  {
+   "gsis": "00-0032104",
+   "live": {
+    "largest_out": "00-0034972",
+    "new": 0.5862,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.069,
+      "00-0032104",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0039407",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0039244",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0032104"
+   },
+   "pack_out": "00-0034972",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.5862,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2024,
+   "team": "LV",
+   "week": 12
+  },
+  {
+   "gsis": "00-0034184",
+   "live": {
+    "largest_out": "00-0036158",
+    "new": 0.4299,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report",
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.2336,
+      "00-0034184",
+      "ACT"
+     ],
+     [
+      0.0467,
+      "00-0039391",
+      "ACT"
+     ],
+     [
+      0.0467,
+      "00-0037617",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0034184"
+   },
+   "pack_out": "00-0036158",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.4299,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2024,
+   "team": "LAC",
+   "week": 13
+  },
+  {
+   "gsis": "00-0039363",
+   "live": {
+    "largest_out": "00-0033280",
+    "new": 0.5435,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.0543,
+      "00-0039363",
+      "ACT"
+     ],
+     [
+      0.0109,
+      "00-0029892",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0038389",
+      "INA"
+     ]
+    ],
+    "top1": "00-0039363"
+   },
+   "pack_out": "00-0033280",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.5435,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2024,
+   "team": "SF",
+   "week": 14
+  },
+  {
+   "gsis": "00-0039794",
+   "live": {
+    "largest_out": "00-0038120",
+    "new": 0.6709,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2278,
+      "00-0039794",
+      "ACT"
+     ],
+     [
+      0.0127,
+      "00-0039798",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0037157",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0039794"
+   },
+   "pack_out": "00-0038120",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.6709,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2024,
+   "team": "NYJ",
+   "week": 14
+  },
+  {
+   "gsis": "00-0039165",
+   "live": {
+    "largest_out": "00-0038134",
+    "new": 0.0,
+    "pack_out_live": {
+     "played_prev": false,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.3529,
+      "00-0039165",
+      "ACT"
+     ],
+     [
+      0.0686,
+      "00-0038636",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0039299",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0039165"
+   },
+   "pack_out": "00-0038134",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.451,
+   "primary": "out back did not play the previous game",
+   "report_only": "out back did not play the previous game",
+   "season": 2024,
+   "team": "SEA",
+   "week": 15
+  },
+  {
+   "gsis": "00-0032104",
+   "live": {
+    "largest_out": "00-0037509",
+    "new": 0.4432,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.25,
+      "00-0032104",
+      "ACT"
+     ],
+     [
+      0.0795,
+      "00-0034972",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0039407",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0032104"
+   },
+   "pack_out": "00-0037509",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.4432,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2024,
+   "team": "LV",
+   "week": 16
+  },
+  {
+   "gsis": "00-0037267",
+   "live": {
+    "largest_out": "00-0034791",
+    "new": 0.5104,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.3125,
+      "00-0037267",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0039617",
+      "DEV"
+     ],
+     [
+      0.0,
+      "00-0038098",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0037267"
+   },
+   "pack_out": "00-0034791",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.5104,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2024,
+   "team": "CLE",
+   "week": 16
+  },
+  {
+   "gsis": "00-0038551",
+   "live": {
+    "largest_out": "00-0033906",
+    "new": 0.5648,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.1759,
+      "00-0038551",
+      "ACT"
+     ],
+     [
+      0.0278,
+      "00-0033948",
+      "ACT"
+     ],
+     [
+      0.0185,
+      "00-0038678",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0038551"
+   },
+   "pack_out": "00-0033906",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.5648,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2024,
+   "team": "NO",
+   "week": 16
+  },
+  {
+   "gsis": "00-0039139",
+   "live": {
+    "largest_out": "00-0035685",
+    "new": 0.4174,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.4609,
+      "00-0039139",
+      "ACT"
+     ],
+     [
+      0.0087,
+      "00-0035567",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0039364",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0039139"
+   },
+   "pack_out": "00-0035685",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.4174,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2024,
+   "team": "DET",
+   "week": 16
+  },
+  {
+   "gsis": "00-0034208",
+   "live": {
+    "largest_out": "00-0036555",
+    "new": 0.6822,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.028,
+      "00-0037429",
+      "ACT"
+     ],
+     [
+      0.028,
+      "00-0034208",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0039311",
+      "DEV"
+     ]
+    ],
+    "top1": null
+   },
+   "pack_out": "00-0036555",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.6822,
+   "primary": "tie (or no present back with a share)",
+   "report_only": "out back not out under the live statuses",
+   "season": 2024,
+   "team": "CAR",
+   "week": 17
+  },
+  {
+   "gsis": "00-0039391",
+   "live": {
+    "largest_out": "00-0034184",
+    "new": 0.475,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.25,
+      "00-0039391",
+      "ACT"
+     ],
+     [
+      0.0125,
+      "00-0037617",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0038614",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0039391"
+   },
+   "pack_out": "00-0034184",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.475,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2024,
+   "team": "LAC",
+   "week": 17
+  },
+  {
+   "gsis": "00-0038134",
+   "live": {
+    "largest_out": "00-0039165",
+    "new": 0.4909,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.4182,
+      "00-0038134",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0040649",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0040067",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0038134"
+   },
+   "pack_out": "00-0039165",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.4909,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2025,
+   "team": "SEA",
+   "week": 3
+  },
+  {
+   "gsis": "00-0039921",
+   "live": {
+    "largest_out": "00-0033553",
+    "new": 0.4156,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.2727,
+      "00-0039921",
+      "ACT"
+     ],
+     [
+      0.026,
+      "00-0038705",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0037157",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0039921"
+   },
+   "pack_out": "00-0033553",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.4156,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2025,
+   "team": "ARI",
+   "week": 4
+  },
+  {
+   "gsis": "00-0036139",
+   "live": {
+    "largest_out": "00-0036555",
+    "new": 0.5196,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2745,
+      "00-0036139",
+      "ACT"
+     ],
+     [
+      0.0784,
+      "00-0040644",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0040394",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0036139"
+   },
+   "pack_out": "00-0036555",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.5196,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2025,
+   "team": "CAR",
+   "week": 5
+  },
+  {
+   "gsis": "00-0037256",
+   "live": {
+    "largest_out": "00-0039361",
+    "new": 0.6283,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2035,
+      "00-0037256",
+      "ACT"
+     ],
+     [
+      0.0088,
+      "00-0038951",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0040429",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0037256"
+   },
+   "pack_out": "00-0039361",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.6283,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2025,
+   "team": "TB",
+   "week": 5
+  },
+  {
+   "gsis": "00-0037617",
+   "live": {
+    "largest_out": "00-0040666",
+    "new": 0.5426,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.0532,
+      "00-0037617",
+      "ACT"
+     ],
+     [
+      0.0426,
+      "00-0039391",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0040039",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0037617"
+   },
+   "pack_out": "00-0040666",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.5426,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2025,
+   "team": "LAC",
+   "week": 6
+  },
+  {
+   "gsis": "00-0039384",
+   "live": {
+    "largest_out": "00-0040715",
+    "new": 0.438,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.1901,
+      "00-0039384",
+      "ACT"
+     ],
+     [
+      0.1074,
+      "00-0035250",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0039230",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0039384"
+   },
+   "pack_out": "00-0040715",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.438,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2025,
+   "team": "NYG",
+   "week": 9
+  },
+  {
+   "gsis": "00-0040236",
+   "live": {
+    "largest_out": "00-0036275",
+    "new": 0.5,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.25,
+      "00-0040236",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0037329",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0035594",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0040236"
+   },
+   "pack_out": "00-0036275",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.5,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2025,
+   "team": "CHI",
+   "week": 9
+  },
+  {
+   "gsis": "00-0040734",
+   "live": {
+    "largest_out": "00-0036875",
+    "new": 0.4194,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2177,
+      "00-0040734",
+      "ACT"
+     ],
+     [
+      0.0565,
+      "00-0039757",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0040455",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0040734"
+   },
+   "pack_out": "00-0036875",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.4194,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2025,
+   "team": "NE",
+   "week": 9
+  },
+  {
+   "gsis": "00-0040730",
+   "live": {
+    "largest_out": "00-0036158",
+    "new": 0.6078,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report",
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.1667,
+      "00-0040730",
+      "ACT"
+     ],
+     [
+      0.0098,
+      "00-0037085",
+      "ACT"
+     ],
+     [
+      0.0098,
+      "00-0036727",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0040730"
+   },
+   "pack_out": "00-0036158",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.6078,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2025,
+   "team": "DEN",
+   "week": 11
+  },
+  {
+   "gsis": "00-0038397",
+   "live": {
+    "largest_out": "00-0040202",
+    "new": 0.4196,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.0893,
+      "00-0038397",
+      "ACT"
+     ],
+     [
+      0.0536,
+      "00-0039373",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0034367",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0038397"
+   },
+   "pack_out": "00-0040202",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.4196,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2025,
+   "team": "NO",
+   "week": 16
+  },
+  {
+   "gsis": "00-0040466",
+   "live": {
+    "largest_out": "00-0040784",
+    "new": 0.5816,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.1122,
+      "00-0040466",
+      "ACT"
+     ],
+     [
+      0.0612,
+      "00-0040162",
+      "ACT"
+     ],
+     [
+      0.0408,
+      "00-0035291",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0040466"
+   },
+   "pack_out": "00-0040784",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.5816,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2025,
+   "team": "CLE",
+   "week": 17
+  },
+  {
+   "gsis": "00-0033293",
+   "live": {
+    "largest_out": "00-0037525",
+    "new": 0.4412,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.3529,
+      "00-0033293",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0041104",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0041081",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0033293"
+   },
+   "pack_out": "00-0037525",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.4412,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2026,
+   "team": "MIN",
+   "week": 2
+  },
+  {
+   "gsis": "00-0039794",
+   "live": {
+    "largest_out": "00-0038120",
+    "new": 0.6,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2235,
+      "00-0039794",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0039798",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0036842",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0039794"
+   },
+   "pack_out": "00-0038120",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.6,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2026,
+   "team": "NYJ",
+   "week": 4
+  },
+  {
+   "gsis": "00-0040198",
+   "live": {
+    "largest_out": "00-0039040",
+    "new": 0.4359,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.2564,
+      "00-0040198",
+      "ACT"
+     ],
+     [
+      0.0385,
+      "00-0039874",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0041436",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0040198"
+   },
+   "pack_out": "00-0039040",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.4359,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2026,
+   "team": "MIA",
+   "week": 4
+  },
+  {
+   "gsis": "00-0037256",
+   "live": {
+    "largest_out": "00-0040242",
+    "new": 0.4397,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report",
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.1897,
+      "00-0037256",
+      "ACT"
+     ],
+     [
+      0.0603,
+      "00-0033699",
+      "ACT"
+     ],
+     [
+      0.0172,
+      "00-0035567",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0037256"
+   },
+   "pack_out": "00-0040242",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.4397,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2026,
+   "team": "WAS",
+   "week": 6
+  },
+  {
+   "gsis": "00-0037263",
+   "live": {
+    "largest_out": "00-0041027",
+    "new": 0.6364,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2045,
+      "00-0037263",
+      "ACT"
+     ],
+     [
+      0.0341,
+      "00-0037157",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0038397",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0037263"
+   },
+   "pack_out": "00-0041027",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.6364,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2026,
+   "team": "ARI",
+   "week": 6
+  },
+  {
+   "gsis": "00-0034844",
+   "live": {
+    "largest_out": "00-0037258",
+    "new": 0.4458,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "reserve"
+     ]
+    },
+    "pack_out_status": "RES",
+    "present_top": [
+     [
+      0.1084,
+      "00-0034844",
+      "ACT"
+     ],
+     [
+      0.0361,
+      "00-0036567",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0040586",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0034844"
+   },
+   "pack_out": "00-0037258",
+   "pack_out_cls": "res_roster",
+   "pack_out_share": 0.4458,
+   "primary": "picked",
+   "report_only": "out back not out under the live statuses",
+   "season": 2026,
+   "team": "PHI",
+   "week": 8
+  },
+  {
+   "gsis": "00-0038705",
+   "live": {
+    "largest_out": "00-0040583",
+    "new": 0.6275,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.1275,
+      "00-0038705",
+      "ACT"
+     ],
+     [
+      0.0588,
+      "00-0039405",
+      "DEV"
+     ],
+     [
+      0.0098,
+      "00-0033854",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0038705"
+   },
+   "pack_out": "00-0040583",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.6275,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2026,
+   "team": "HOU",
+   "week": 11
+  },
+  {
+   "gsis": "00-0041013",
+   "live": {
+    "largest_out": "00-0038134",
+    "new": 0.0,
+    "pack_out_live": {
+     "played_prev": false,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2929,
+      "00-0041013",
+      "ACT"
+     ],
+     [
+      0.0303,
+      "00-0040959",
+      "ACT"
+     ],
+     [
+      0.0202,
+      "00-0040547",
+      "ACT"
+     ]
+    ],
+    "top1": "00-0041013"
+   },
+   "pack_out": "00-0038134",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.5354,
+   "primary": "out back did not play the previous game",
+   "report_only": "out back did not play the previous game",
+   "season": 2026,
+   "team": "KC",
+   "week": 11
+  },
+  {
+   "gsis": "00-0038611",
+   "live": {
+    "largest_out": "00-0040719",
+    "new": 0.547,
+    "pack_out_live": {
+     "played_prev": true,
+     "src": [
+      "report"
+     ]
+    },
+    "pack_out_status": "INA",
+    "present_top": [
+     [
+      0.2051,
+      "00-0038611",
+      "ACT"
+     ],
+     [
+      0.1111,
+      "00-0032104",
+      "ACT"
+     ],
+     [
+      0.0,
+      "00-0041217",
+      "DEV"
+     ]
+    ],
+    "top1": "00-0038611"
+   },
+   "pack_out": "00-0040719",
+   "pack_out_cls": "out_row",
+   "pack_out_share": 0.547,
+   "primary": "picked",
+   "report_only": "picked",
+   "season": 2026,
+   "team": "JAX",
+   "week": 12
+  }
+ ],
+ "picks": [
+  {
+   "class": "T_live",
+   "gsis": "00-0033118",
+   "in_pack_T": true,
+   "name": "Kenyan Drake",
+   "new": 0.4762,
+   "out_gsis": "00-0035700",
+   "out_name": "Josh Jacobs",
+   "out_share": 0.4762,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "LV",
+   "week": 2
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036555",
+   "in_pack_T": true,
+   "name": "Chuba Hubbard",
+   "new": 0.5591,
+   "out_gsis": "00-0033280",
+   "out_name": "Christian McCaffrey",
+   "out_share": 0.5591,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "CAR",
+   "week": 4
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0030874",
+   "in_pack_T": true,
+   "name": "Damien Williams",
+   "new": 0.6161,
+   "out_gsis": "00-0035685",
+   "out_name": "David Montgomery",
+   "out_share": 0.6161,
+   "out_source": [
+    "report",
+    "reserve"
+   ],
+   "season": 2021,
+   "team": "CHI",
+   "week": 5
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0033923",
+   "in_pack_T": true,
+   "name": "Kareem Hunt",
+   "new": 0.5034,
+   "out_gsis": "00-0034791",
+   "out_name": "Nick Chubb",
+   "out_share": 0.5034,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "CLE",
+   "week": 6
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034301",
+   "in_pack_T": true,
+   "name": "Darrel Williams",
+   "new": 0.4951,
+   "out_gsis": "00-0036360",
+   "out_name": "Clyde Edwards-Helaire",
+   "out_share": 0.4951,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2021,
+   "team": "KC",
+   "week": 6
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0032972",
+   "in_pack_T": true,
+   "name": "Devontae Booker",
+   "new": 0.44,
+   "out_gsis": "00-0034844",
+   "out_name": "Saquon Barkley",
+   "out_share": 0.44,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "NYG",
+   "week": 6
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034109",
+   "in_pack_T": false,
+   "name": "Phillip Lindsay",
+   "new": 0.5349,
+   "out_gsis": "00-0027966",
+   "out_name": "Mark Ingram",
+   "out_share": 0.5349,
+   "out_source": [
+    "gone"
+   ],
+   "season": 2021,
+   "team": "HOU",
+   "week": 8,
+   "why_not_pack": "pack: the live out back is not absent there (a row on this team: stale after a trade or cut)"
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0033955",
+   "in_pack_T": true,
+   "name": "Jeremy McNichols",
+   "new": 0.8548,
+   "out_gsis": "00-0032764",
+   "out_name": "Derrick Henry",
+   "out_share": 0.8548,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2021,
+   "team": "TEN",
+   "week": 9
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0027966",
+   "in_pack_T": true,
+   "name": "Mark Ingram",
+   "new": 0.6126,
+   "out_gsis": "00-0033906",
+   "out_name": "Alvin Kamara",
+   "out_share": 0.6126,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "NO",
+   "week": 10
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034115",
+   "in_pack_T": true,
+   "name": "Jeff Wilson",
+   "new": 0.6762,
+   "out_gsis": "00-0036567",
+   "out_name": "Elijah Mitchell",
+   "out_share": 0.6762,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "SF",
+   "week": 11
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0035537",
+   "in_pack_T": true,
+   "name": "Ty Johnson",
+   "new": 0.6023,
+   "out_gsis": "00-0036924",
+   "out_name": "Michael Carter",
+   "out_share": 0.6023,
+   "out_source": [
+    "report",
+    "reserve"
+   ],
+   "season": 2021,
+   "team": "NYJ",
+   "week": 12
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036997",
+   "in_pack_T": true,
+   "name": "Javonte Williams",
+   "new": 0.5044,
+   "out_gsis": "00-0032144",
+   "out_name": "Melvin Gordon",
+   "out_share": 0.5044,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "DEN",
+   "week": 13
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0033948",
+   "in_pack_T": true,
+   "name": "Jamaal Williams",
+   "new": 0.6263,
+   "out_gsis": "00-0036275",
+   "out_name": "D'Andre Swift",
+   "out_share": 0.6263,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "DET",
+   "week": 13
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034972",
+   "in_pack_T": true,
+   "name": "Alexander Mattison",
+   "new": 0.7019,
+   "out_gsis": "00-0033893",
+   "out_name": "Dalvin Cook",
+   "out_share": 0.7019,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "MIN",
+   "week": 13
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036555",
+   "in_pack_T": true,
+   "name": "Chuba Hubbard",
+   "new": 0.4747,
+   "out_gsis": "00-0033280",
+   "out_name": "Christian McCaffrey",
+   "out_share": 0.4747,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2021,
+   "team": "CAR",
+   "week": 14
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0035860",
+   "in_pack_T": true,
+   "name": "Tony Jones",
+   "new": 0.4255,
+   "out_gsis": "00-0027966",
+   "out_name": "Mark Ingram",
+   "out_share": 0.4255,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2021,
+   "team": "NO",
+   "week": 14
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034115",
+   "in_pack_T": true,
+   "name": "Jeff Wilson",
+   "new": 0.5067,
+   "out_gsis": "00-0036567",
+   "out_name": "Elijah Mitchell",
+   "out_share": 0.5067,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "SF",
+   "week": 14
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034440",
+   "in_pack_T": true,
+   "name": "Justin Jackson",
+   "new": 0.4348,
+   "out_gsis": "00-0033699",
+   "out_name": "Austin Ekeler",
+   "out_share": 0.4348,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2021,
+   "team": "LAC",
+   "week": 16
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034972",
+   "in_pack_T": true,
+   "name": "Alexander Mattison",
+   "new": 0.5702,
+   "out_gsis": "00-0033893",
+   "out_name": "Dalvin Cook",
+   "out_share": 0.5702,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2021,
+   "team": "MIN",
+   "week": 16
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0035657",
+   "in_pack_T": true,
+   "name": "Damien Harris",
+   "new": 0.4622,
+   "out_gsis": "00-0036875",
+   "out_name": "Rhamondre Stevenson",
+   "out_share": 0.4622,
+   "out_source": [
+    "report",
+    "reserve"
+   ],
+   "season": 2021,
+   "team": "NE",
+   "week": 16
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034816",
+   "in_pack_T": true,
+   "name": "Ronald Jones",
+   "new": 0.617,
+   "out_gsis": "00-0033856",
+   "out_name": "Leonard Fournette",
+   "out_share": 0.617,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2021,
+   "team": "TB",
+   "week": 16
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034414",
+   "in_pack_T": true,
+   "name": "Boston Scott",
+   "new": 0.4,
+   "out_gsis": "00-0035243",
+   "out_name": "Miles Sanders",
+   "out_share": 0.4,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "PHI",
+   "week": 17
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036755",
+   "in_pack_T": true,
+   "name": "Jaret Patterson",
+   "new": 0.5745,
+   "out_gsis": "00-0036328",
+   "out_name": "Antonio Gibson",
+   "out_share": 0.5745,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2021,
+   "team": "WAS",
+   "week": 17
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0037263",
+   "in_pack_T": true,
+   "name": "Tyler Allgeier",
+   "new": 0.4427,
+   "out_gsis": "00-0030578",
+   "out_name": "Cordarrelle Patterson",
+   "out_share": 0.4427,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2022,
+   "team": "ATL",
+   "week": 5
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0032144",
+   "in_pack_T": true,
+   "name": "Melvin Gordon",
+   "new": 0.4519,
+   "out_gsis": "00-0036997",
+   "out_name": "Javonte Williams",
+   "out_share": 0.4519,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2022,
+   "team": "DEN",
+   "week": 5
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034367",
+   "in_pack_T": true,
+   "name": "Nyheim Hines",
+   "new": 0.802,
+   "out_gsis": "00-0036223",
+   "out_name": "Jonathan Taylor",
+   "out_share": 0.802,
+   "out_source": [
+    "report"
+   ],
+   "season": 2022,
+   "team": "IND",
+   "week": 5
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0035664",
+   "in_pack_T": true,
+   "name": "Darrell Henderson",
+   "new": 0.6076,
+   "out_gsis": "00-0036414",
+   "out_name": "Cam Akers",
+   "out_share": 0.6076,
+   "out_source": [
+    "report"
+   ],
+   "season": 2022,
+   "team": "LA",
+   "week": 6
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0038134",
+   "in_pack_T": true,
+   "name": "Kenneth Walker III",
+   "new": 0.4945,
+   "out_gsis": "00-0034750",
+   "out_name": "Rashaad Penny",
+   "out_share": 0.4945,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2022,
+   "team": "SEA",
+   "week": 6
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0033925",
+   "in_pack_T": false,
+   "name": "D'Onta Foreman",
+   "new": 0.7317,
+   "out_gsis": "00-0033280",
+   "out_name": "Christian McCaffrey",
+   "out_share": 0.7317,
+   "out_source": [
+    "gone"
+   ],
+   "season": 2022,
+   "team": "CAR",
+   "week": 7,
+   "why_not_pack": "pack: the live out back is not absent there (a row on this team: stale after a trade or cut)"
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0035261",
+   "in_pack_T": true,
+   "name": "Tony Pollard",
+   "new": 0.5702,
+   "out_gsis": "00-0033045",
+   "out_name": "Ezekiel Elliott",
+   "out_share": 0.5702,
+   "out_source": [
+    "report"
+   ],
+   "season": 2022,
+   "team": "DAL",
+   "week": 8
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036924",
+   "in_pack_T": true,
+   "name": "Michael Carter",
+   "new": 0.4958,
+   "out_gsis": "00-0038120",
+   "out_name": "Breece Hall",
+   "out_share": 0.4958,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2022,
+   "team": "NYJ",
+   "week": 8
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0033526",
+   "in_pack_T": true,
+   "name": "Samaje Perine",
+   "new": 0.5745,
+   "out_gsis": "00-0033897",
+   "out_name": "Joe Mixon",
+   "out_share": 0.5745,
+   "out_source": [
+    "report"
+   ],
+   "season": 2022,
+   "team": "CIN",
+   "week": 12
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034115",
+   "in_pack_T": true,
+   "name": "Jeff Wilson",
+   "new": 0.4312,
+   "out_gsis": "00-0031687",
+   "out_name": "Raheem Mostert",
+   "out_share": 0.4312,
+   "out_source": [
+    "report"
+   ],
+   "season": 2022,
+   "team": "MIA",
+   "week": 12
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0037256",
+   "in_pack_T": true,
+   "name": "Rachaad White",
+   "new": 0.4211,
+   "out_gsis": "00-0033856",
+   "out_name": "Leonard Fournette",
+   "out_share": 0.4211,
+   "out_source": [
+    "report"
+   ],
+   "season": 2022,
+   "team": "TB",
+   "week": 12
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0033854",
+   "in_pack_T": true,
+   "name": "Dare Ogunbowale",
+   "new": 0.618,
+   "out_gsis": "00-0037258",
+   "out_name": "Dameon Pierce",
+   "out_share": 0.618,
+   "out_source": [
+    "report",
+    "reserve"
+   ],
+   "season": 2022,
+   "team": "HOU",
+   "week": 15
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036251",
+   "in_pack_T": true,
+   "name": "Zack Moss",
+   "new": 0.5081,
+   "out_gsis": "00-0036223",
+   "out_name": "Jonathan Taylor",
+   "out_share": 0.5081,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2022,
+   "team": "IND",
+   "week": 16
+  },
+  {
+   "class": "unserved",
+   "gsis": "00-0037594",
+   "in_pack_T": false,
+   "name": "Julius Chestnut",
+   "new": 0.7273,
+   "out_gsis": "00-0032764",
+   "out_name": "Derrick Henry",
+   "out_share": 0.7273,
+   "out_source": [
+    "report"
+   ],
+   "season": 2022,
+   "team": "TEN",
+   "week": 17,
+   "why_not_pack": "no served frame row"
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036370",
+   "in_pack_T": true,
+   "name": "Joshua Kelley",
+   "new": 0.4,
+   "out_gsis": "00-0033699",
+   "out_name": "Austin Ekeler",
+   "out_share": 0.4,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "LAC",
+   "week": 2
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039139",
+   "in_pack_T": true,
+   "name": "Jahmyr Gibbs",
+   "new": 0.6066,
+   "out_gsis": "00-0035685",
+   "out_name": "David Montgomery",
+   "out_share": 0.6066,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "DET",
+   "week": 3
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0035860",
+   "in_pack_T": true,
+   "name": "Tony Jones",
+   "new": 0.45,
+   "out_gsis": "00-0033948",
+   "out_name": "Jamaal Williams",
+   "out_share": 0.45,
+   "out_source": [
+    "report",
+    "reserve"
+   ],
+   "season": 2023,
+   "team": "NO",
+   "week": 3
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0033308",
+   "in_pack_T": true,
+   "name": "Matt Breida",
+   "new": 0.5273,
+   "out_gsis": "00-0034844",
+   "out_name": "Saquon Barkley",
+   "out_share": 0.5273,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "NYG",
+   "week": 3
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0038705",
+   "in_pack_T": true,
+   "name": "Emari Demercado",
+   "new": 0.5094,
+   "out_gsis": "00-0033553",
+   "out_name": "James Conner",
+   "out_share": 0.5094,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2023,
+   "team": "ARI",
+   "week": 6
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036555",
+   "in_pack_T": true,
+   "name": "Chuba Hubbard",
+   "new": 0.4943,
+   "out_gsis": "00-0035243",
+   "out_name": "Miles Sanders",
+   "out_share": 0.4943,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "CAR",
+   "week": 6
+  },
+  {
+   "class": "unserved",
+   "gsis": "00-0035099",
+   "in_pack_T": false,
+   "name": "Khari Blasingame",
+   "new": 0.4,
+   "out_gsis": "00-0036906",
+   "out_name": "Khalil Herbert",
+   "out_share": 0.4,
+   "out_source": [
+    "report",
+    "reserve"
+   ],
+   "season": 2023,
+   "team": "CHI",
+   "week": 6,
+   "why_not_pack": "no served frame row"
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039139",
+   "in_pack_T": true,
+   "name": "Jahmyr Gibbs",
+   "new": 0.4524,
+   "out_gsis": "00-0035685",
+   "out_name": "David Montgomery",
+   "out_share": 0.4524,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "DET",
+   "week": 7
+  },
+  {
+   "class": "sat",
+   "gsis": "00-0039136",
+   "in_pack_T": false,
+   "name": "Zach Evans",
+   "new": 0.7473,
+   "out_gsis": "00-0037840",
+   "out_name": "Kyren Williams",
+   "out_share": 0.7473,
+   "out_source": [
+    "report",
+    "reserve"
+   ],
+   "season": 2023,
+   "team": "LA",
+   "week": 7,
+   "why_not_pack": "sat (no stat line: the pack's top-1 must play)"
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0037299",
+   "in_pack_T": true,
+   "name": "Keaontay Ingram",
+   "new": 0.4128,
+   "out_gsis": "00-0038705",
+   "out_name": "Emari Demercado",
+   "out_share": 0.4128,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "ARI",
+   "week": 9
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0035250",
+   "in_pack_T": true,
+   "name": "Devin Singletary",
+   "new": 0.5656,
+   "out_gsis": "00-0037258",
+   "out_name": "Dameon Pierce",
+   "out_share": 0.5656,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "HOU",
+   "week": 9
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039021",
+   "in_pack_T": true,
+   "name": "Roschon Johnson",
+   "new": 0.4,
+   "out_gsis": "00-0033925",
+   "out_name": "D'Onta Foreman",
+   "out_share": 0.4,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "CHI",
+   "week": 12
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036265",
+   "in_pack_T": true,
+   "name": "AJ Dillon",
+   "new": 0.4112,
+   "out_gsis": "00-0033293",
+   "out_name": "Aaron Jones",
+   "out_share": 0.4112,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "GB",
+   "week": 12
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039165",
+   "in_pack_T": true,
+   "name": "Zach Charbonnet",
+   "new": 0.5063,
+   "out_gsis": "00-0038134",
+   "out_name": "Kenneth Walker III",
+   "out_share": 0.5063,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "SEA",
+   "week": 12
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036251",
+   "in_pack_T": true,
+   "name": "Zack Moss",
+   "new": 0.6355,
+   "out_gsis": "00-0036223",
+   "out_name": "Jonathan Taylor",
+   "out_share": 0.6355,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "IND",
+   "week": 13
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036360",
+   "in_pack_T": true,
+   "name": "Clyde Edwards-Helaire",
+   "new": 0.6667,
+   "out_gsis": "00-0037197",
+   "out_name": "Isiah Pacheco",
+   "out_share": 0.6667,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "KC",
+   "week": 14
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0033045",
+   "in_pack_T": true,
+   "name": "Ezekiel Elliott",
+   "new": 0.5,
+   "out_gsis": "00-0036875",
+   "out_name": "Rhamondre Stevenson",
+   "out_share": 0.5,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "NE",
+   "week": 14
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036328",
+   "in_pack_T": true,
+   "name": "Antonio Gibson",
+   "new": 0.4845,
+   "out_gsis": "00-0037746",
+   "out_name": "Brian Robinson",
+   "out_share": 0.4845,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "WAS",
+   "week": 15
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039165",
+   "in_pack_T": true,
+   "name": "Zach Charbonnet",
+   "new": 0.6061,
+   "out_gsis": "00-0038134",
+   "out_name": "Kenneth Walker III",
+   "out_share": 0.6061,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "SEA",
+   "week": 2
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036414",
+   "in_pack_T": true,
+   "name": "Cam Akers",
+   "new": 0.629,
+   "out_gsis": "00-0033897",
+   "out_name": "Joe Mixon",
+   "out_share": 0.629,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "HOU",
+   "week": 3
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039325",
+   "in_pack_T": true,
+   "name": "Carson Steele",
+   "new": 0.6538,
+   "out_gsis": "00-0037197",
+   "out_name": "Isiah Pacheco",
+   "out_share": 0.6538,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2024,
+   "team": "KC",
+   "week": 3
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036984",
+   "in_pack_T": true,
+   "name": "Trey Sermon",
+   "new": 0.6857,
+   "out_gsis": "00-0036223",
+   "out_name": "Jonathan Taylor",
+   "out_share": 0.6857,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "IND",
+   "week": 5
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034972",
+   "in_pack_T": true,
+   "name": "Alexander Mattison",
+   "new": 0.5833,
+   "out_gsis": "00-0038040",
+   "out_name": "Zamir White",
+   "out_share": 0.5833,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "LV",
+   "week": 5
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039384",
+   "in_pack_T": true,
+   "name": "Tyrone Tracy Jr.",
+   "new": 0.5657,
+   "out_gsis": "00-0035250",
+   "out_name": "Devin Singletary",
+   "out_share": 0.5657,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "NYG",
+   "week": 5
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036328",
+   "in_pack_T": true,
+   "name": "Antonio Gibson",
+   "new": 0.5532,
+   "out_gsis": "00-0036875",
+   "out_name": "Rhamondre Stevenson",
+   "out_share": 0.5532,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "NE",
+   "week": 6
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039361",
+   "in_pack_T": true,
+   "name": "Bucky Irving",
+   "new": 0.4,
+   "out_gsis": "00-0037256",
+   "out_name": "Rachaad White",
+   "out_share": 0.4,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "TB",
+   "week": 6
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036973",
+   "in_pack_T": true,
+   "name": "Travis Etienne",
+   "new": 0.551,
+   "out_gsis": "00-0038555",
+   "out_name": "Tank Bigsby",
+   "out_share": 0.551,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "JAX",
+   "week": 11
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0032104",
+   "in_pack_T": true,
+   "name": "Ameer Abdullah",
+   "new": 0.5862,
+   "out_gsis": "00-0034972",
+   "out_name": "Alexander Mattison",
+   "out_share": 0.5862,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "LV",
+   "week": 12
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034184",
+   "in_pack_T": true,
+   "name": "Gus Edwards",
+   "new": 0.4299,
+   "out_gsis": "00-0036158",
+   "out_name": "J.K. Dobbins",
+   "out_share": 0.4299,
+   "out_source": [
+    "report",
+    "reserve"
+   ],
+   "season": 2024,
+   "team": "LAC",
+   "week": 13
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039794",
+   "in_pack_T": true,
+   "name": "Braelon Allen",
+   "new": 0.6709,
+   "out_gsis": "00-0038120",
+   "out_name": "Breece Hall",
+   "out_share": 0.6709,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "NYJ",
+   "week": 14
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039363",
+   "in_pack_T": true,
+   "name": "Isaac Guerendo",
+   "new": 0.5435,
+   "out_gsis": "00-0033280",
+   "out_name": "Christian McCaffrey",
+   "out_share": 0.5435,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2024,
+   "team": "SF",
+   "week": 14
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0037267",
+   "in_pack_T": true,
+   "name": "Jerome Ford",
+   "new": 0.5104,
+   "out_gsis": "00-0034791",
+   "out_name": "Nick Chubb",
+   "out_share": 0.5104,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2024,
+   "team": "CLE",
+   "week": 16
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039139",
+   "in_pack_T": true,
+   "name": "Jahmyr Gibbs",
+   "new": 0.4174,
+   "out_gsis": "00-0035685",
+   "out_name": "David Montgomery",
+   "out_share": 0.4174,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "DET",
+   "week": 16
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0032104",
+   "in_pack_T": true,
+   "name": "Ameer Abdullah",
+   "new": 0.4432,
+   "out_gsis": "00-0037509",
+   "out_name": "Sincere McCormick",
+   "out_share": 0.4432,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2024,
+   "team": "LV",
+   "week": 16
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0038551",
+   "in_pack_T": true,
+   "name": "Kendre Miller",
+   "new": 0.5648,
+   "out_gsis": "00-0033906",
+   "out_name": "Alvin Kamara",
+   "out_share": 0.5648,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "NO",
+   "week": 16
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039391",
+   "in_pack_T": true,
+   "name": "Kimani Vidal",
+   "new": 0.475,
+   "out_gsis": "00-0034184",
+   "out_name": "Gus Edwards",
+   "out_share": 0.475,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "LAC",
+   "week": 17
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0038134",
+   "in_pack_T": true,
+   "name": "Kenneth Walker III",
+   "new": 0.4909,
+   "out_gsis": "00-0039165",
+   "out_name": "Zach Charbonnet",
+   "out_share": 0.4909,
+   "out_source": [
+    "report"
+   ],
+   "season": 2025,
+   "team": "SEA",
+   "week": 3
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039921",
+   "in_pack_T": true,
+   "name": "Trey Benson",
+   "new": 0.4156,
+   "out_gsis": "00-0033553",
+   "out_name": "James Conner",
+   "out_share": 0.4156,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2025,
+   "team": "ARI",
+   "week": 4
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036139",
+   "in_pack_T": true,
+   "name": "Rico Dowdle",
+   "new": 0.5196,
+   "out_gsis": "00-0036555",
+   "out_name": "Chuba Hubbard",
+   "out_share": 0.5196,
+   "out_source": [
+    "report"
+   ],
+   "season": 2025,
+   "team": "CAR",
+   "week": 5
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0037256",
+   "in_pack_T": true,
+   "name": "Rachaad White",
+   "new": 0.6283,
+   "out_gsis": "00-0039361",
+   "out_name": "Bucky Irving",
+   "out_share": 0.6283,
+   "out_source": [
+    "report"
+   ],
+   "season": 2025,
+   "team": "TB",
+   "week": 5
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0037617",
+   "in_pack_T": true,
+   "name": "Hassan Haskins",
+   "new": 0.5426,
+   "out_gsis": "00-0040666",
+   "out_name": "Omarion Hampton",
+   "out_share": 0.5426,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2025,
+   "team": "LAC",
+   "week": 6
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0040236",
+   "in_pack_T": true,
+   "name": "Kyle Monangai",
+   "new": 0.5,
+   "out_gsis": "00-0036275",
+   "out_name": "D'Andre Swift",
+   "out_share": 0.5,
+   "out_source": [
+    "report"
+   ],
+   "season": 2025,
+   "team": "CHI",
+   "week": 9
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0040734",
+   "in_pack_T": true,
+   "name": "TreVeyon Henderson",
+   "new": 0.4194,
+   "out_gsis": "00-0036875",
+   "out_name": "Rhamondre Stevenson",
+   "out_share": 0.4194,
+   "out_source": [
+    "report"
+   ],
+   "season": 2025,
+   "team": "NE",
+   "week": 9
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039384",
+   "in_pack_T": true,
+   "name": "Tyrone Tracy Jr.",
+   "new": 0.438,
+   "out_gsis": "00-0040715",
+   "out_name": "Cam Skattebo",
+   "out_share": 0.438,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2025,
+   "team": "NYG",
+   "week": 9
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0040730",
+   "in_pack_T": true,
+   "name": "RJ Harvey",
+   "new": 0.6078,
+   "out_gsis": "00-0036158",
+   "out_name": "J.K. Dobbins",
+   "out_share": 0.6078,
+   "out_source": [
+    "report",
+    "reserve"
+   ],
+   "season": 2025,
+   "team": "DEN",
+   "week": 11
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0038397",
+   "in_pack_T": true,
+   "name": "Evan Hull",
+   "new": 0.4196,
+   "out_gsis": "00-0040202",
+   "out_name": "Devin Neal",
+   "out_share": 0.4196,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2025,
+   "team": "NO",
+   "week": 16
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0040466",
+   "in_pack_T": true,
+   "name": "Raheim Sanders",
+   "new": 0.5816,
+   "out_gsis": "00-0040784",
+   "out_name": "Quinshon Judkins",
+   "out_share": 0.5816,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2025,
+   "team": "CLE",
+   "week": 17
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0033293",
+   "in_pack_T": true,
+   "name": "Aaron Jones",
+   "new": 0.4412,
+   "out_gsis": "00-0037525",
+   "out_name": "Jordan Mason",
+   "out_share": 0.4412,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2026,
+   "team": "MIN",
+   "week": 2
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0040198",
+   "in_pack_T": true,
+   "name": "Ollie Gordon II",
+   "new": 0.4359,
+   "out_gsis": "00-0039040",
+   "out_name": "De'Von Achane",
+   "out_share": 0.4359,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2026,
+   "team": "MIA",
+   "week": 4
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039794",
+   "in_pack_T": true,
+   "name": "Braelon Allen",
+   "new": 0.6,
+   "out_gsis": "00-0038120",
+   "out_name": "Breece Hall",
+   "out_share": 0.6,
+   "out_source": [
+    "report"
+   ],
+   "season": 2026,
+   "team": "NYJ",
+   "week": 4
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0037263",
+   "in_pack_T": true,
+   "name": "Tyler Allgeier",
+   "new": 0.6364,
+   "out_gsis": "00-0041027",
+   "out_name": "Jeremiyah Love",
+   "out_share": 0.6364,
+   "out_source": [
+    "report"
+   ],
+   "season": 2026,
+   "team": "ARI",
+   "week": 6
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0037256",
+   "in_pack_T": true,
+   "name": "Rachaad White",
+   "new": 0.4397,
+   "out_gsis": "00-0040242",
+   "out_name": "Jacory Croskey-Merritt",
+   "out_share": 0.4397,
+   "out_source": [
+    "report",
+    "reserve"
+   ],
+   "season": 2026,
+   "team": "WAS",
+   "week": 6
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034844",
+   "in_pack_T": true,
+   "name": "Saquon Barkley",
+   "new": 0.4458,
+   "out_gsis": "00-0037258",
+   "out_name": "Dameon Pierce",
+   "out_share": 0.4458,
+   "out_source": [
+    "reserve"
+   ],
+   "season": 2026,
+   "team": "PHI",
+   "week": 8
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0033906",
+   "in_pack_T": false,
+   "name": "Alvin Kamara",
+   "new": 0.4835,
+   "out_gsis": "00-0038551",
+   "out_name": "Kendre Miller",
+   "out_share": 0.4835,
+   "out_source": [
+    "gone"
+   ],
+   "season": 2026,
+   "team": "NO",
+   "week": 9,
+   "why_not_pack": "pack: the live out back is absent but not known out (dnp_row)"
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0035250",
+   "in_pack_T": false,
+   "name": "Devin Singletary",
+   "new": 0.4364,
+   "out_gsis": "00-0040715",
+   "out_name": "Cam Skattebo",
+   "out_share": 0.4364,
+   "out_source": [
+    "report"
+   ],
+   "season": 2026,
+   "team": "NYG",
+   "week": 9,
+   "why_not_pack": "pack: different top-1"
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0038705",
+   "in_pack_T": true,
+   "name": "Emari Demercado",
+   "new": 0.6275,
+   "out_gsis": "00-0040583",
+   "out_name": "Woody Marks",
+   "out_share": 0.6275,
+   "out_source": [
+    "report"
+   ],
+   "season": 2026,
+   "team": "HOU",
+   "week": 11
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0038611",
+   "in_pack_T": true,
+   "name": "Chris Rodriguez Jr.",
+   "new": 0.547,
+   "out_gsis": "00-0040719",
+   "out_name": "Bhayshul Tuten",
+   "out_share": 0.547,
+   "out_source": [
+    "report"
+   ],
+   "season": 2026,
+   "team": "JAX",
+   "week": 12
+  }
+ ],
+ "report_only_picks": [
+  {
+   "class": "T_live",
+   "gsis": "00-0033118",
+   "in_pack_T": true,
+   "name": "Kenyan Drake",
+   "new": 0.4762,
+   "out_gsis": "00-0035700",
+   "out_name": "Josh Jacobs",
+   "out_share": 0.4762,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "LV",
+   "week": 2
+  },
+  {
+   "class": "sat",
+   "gsis": "00-0031687",
+   "in_pack_T": false,
+   "name": "Raheem Mostert",
+   "new": 0.5455,
+   "out_gsis": "00-0036567",
+   "out_name": "Elijah Mitchell",
+   "out_share": 0.5455,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "SF",
+   "week": 3,
+   "why_not_pack": "sat (no stat line: the pack's top-1 must play)"
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036555",
+   "in_pack_T": true,
+   "name": "Chuba Hubbard",
+   "new": 0.5591,
+   "out_gsis": "00-0033280",
+   "out_name": "Christian McCaffrey",
+   "out_share": 0.5591,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "CAR",
+   "week": 4
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0030874",
+   "in_pack_T": true,
+   "name": "Damien Williams",
+   "new": 0.6161,
+   "out_gsis": "00-0035685",
+   "out_name": "David Montgomery",
+   "out_share": 0.6161,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "CHI",
+   "week": 5
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0033923",
+   "in_pack_T": true,
+   "name": "Kareem Hunt",
+   "new": 0.5034,
+   "out_gsis": "00-0034791",
+   "out_name": "Nick Chubb",
+   "out_share": 0.5034,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "CLE",
+   "week": 6
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0032972",
+   "in_pack_T": true,
+   "name": "Devontae Booker",
+   "new": 0.44,
+   "out_gsis": "00-0034844",
+   "out_name": "Saquon Barkley",
+   "out_share": 0.44,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "NYG",
+   "week": 6
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034109",
+   "in_pack_T": false,
+   "name": "Phillip Lindsay",
+   "new": 0.5349,
+   "out_gsis": "00-0027966",
+   "out_name": "Mark Ingram",
+   "out_share": 0.5349,
+   "out_source": [
+    "gone"
+   ],
+   "season": 2021,
+   "team": "HOU",
+   "week": 8,
+   "why_not_pack": "pack: the live out back is not absent there (a row on this team: stale after a trade or cut)"
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0027966",
+   "in_pack_T": true,
+   "name": "Mark Ingram",
+   "new": 0.6126,
+   "out_gsis": "00-0033906",
+   "out_name": "Alvin Kamara",
+   "out_share": 0.6126,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "NO",
+   "week": 10
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034115",
+   "in_pack_T": true,
+   "name": "Jeff Wilson",
+   "new": 0.6762,
+   "out_gsis": "00-0036567",
+   "out_name": "Elijah Mitchell",
+   "out_share": 0.6762,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "SF",
+   "week": 11
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0035537",
+   "in_pack_T": true,
+   "name": "Ty Johnson",
+   "new": 0.6023,
+   "out_gsis": "00-0036924",
+   "out_name": "Michael Carter",
+   "out_share": 0.6023,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "NYJ",
+   "week": 12
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036997",
+   "in_pack_T": true,
+   "name": "Javonte Williams",
+   "new": 0.5044,
+   "out_gsis": "00-0032144",
+   "out_name": "Melvin Gordon",
+   "out_share": 0.5044,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "DEN",
+   "week": 13
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0033948",
+   "in_pack_T": true,
+   "name": "Jamaal Williams",
+   "new": 0.6263,
+   "out_gsis": "00-0036275",
+   "out_name": "D'Andre Swift",
+   "out_share": 0.6263,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "DET",
+   "week": 13
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034972",
+   "in_pack_T": true,
+   "name": "Alexander Mattison",
+   "new": 0.7019,
+   "out_gsis": "00-0033893",
+   "out_name": "Dalvin Cook",
+   "out_share": 0.7019,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "MIN",
+   "week": 13
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034115",
+   "in_pack_T": true,
+   "name": "Jeff Wilson",
+   "new": 0.5067,
+   "out_gsis": "00-0036567",
+   "out_name": "Elijah Mitchell",
+   "out_share": 0.5067,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "SF",
+   "week": 14
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0035657",
+   "in_pack_T": true,
+   "name": "Damien Harris",
+   "new": 0.4622,
+   "out_gsis": "00-0036875",
+   "out_name": "Rhamondre Stevenson",
+   "out_share": 0.4622,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "NE",
+   "week": 16
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034414",
+   "in_pack_T": true,
+   "name": "Boston Scott",
+   "new": 0.4,
+   "out_gsis": "00-0035243",
+   "out_name": "Miles Sanders",
+   "out_share": 0.4,
+   "out_source": [
+    "report"
+   ],
+   "season": 2021,
+   "team": "PHI",
+   "week": 17
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034367",
+   "in_pack_T": true,
+   "name": "Nyheim Hines",
+   "new": 0.802,
+   "out_gsis": "00-0036223",
+   "out_name": "Jonathan Taylor",
+   "out_share": 0.802,
+   "out_source": [
+    "report"
+   ],
+   "season": 2022,
+   "team": "IND",
+   "week": 5
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0035664",
+   "in_pack_T": true,
+   "name": "Darrell Henderson",
+   "new": 0.6076,
+   "out_gsis": "00-0036414",
+   "out_name": "Cam Akers",
+   "out_share": 0.6076,
+   "out_source": [
+    "report"
+   ],
+   "season": 2022,
+   "team": "LA",
+   "week": 6
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0033925",
+   "in_pack_T": false,
+   "name": "D'Onta Foreman",
+   "new": 0.7317,
+   "out_gsis": "00-0033280",
+   "out_name": "Christian McCaffrey",
+   "out_share": 0.7317,
+   "out_source": [
+    "gone"
+   ],
+   "season": 2022,
+   "team": "CAR",
+   "week": 7,
+   "why_not_pack": "pack: the live out back is not absent there (a row on this team: stale after a trade or cut)"
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0035261",
+   "in_pack_T": true,
+   "name": "Tony Pollard",
+   "new": 0.5702,
+   "out_gsis": "00-0033045",
+   "out_name": "Ezekiel Elliott",
+   "out_share": 0.5702,
+   "out_source": [
+    "report"
+   ],
+   "season": 2022,
+   "team": "DAL",
+   "week": 8
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0033526",
+   "in_pack_T": true,
+   "name": "Samaje Perine",
+   "new": 0.5745,
+   "out_gsis": "00-0033897",
+   "out_name": "Joe Mixon",
+   "out_share": 0.5745,
+   "out_source": [
+    "report"
+   ],
+   "season": 2022,
+   "team": "CIN",
+   "week": 12
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034115",
+   "in_pack_T": true,
+   "name": "Jeff Wilson",
+   "new": 0.4312,
+   "out_gsis": "00-0031687",
+   "out_name": "Raheem Mostert",
+   "out_share": 0.4312,
+   "out_source": [
+    "report"
+   ],
+   "season": 2022,
+   "team": "MIA",
+   "week": 12
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0037256",
+   "in_pack_T": true,
+   "name": "Rachaad White",
+   "new": 0.4211,
+   "out_gsis": "00-0033856",
+   "out_name": "Leonard Fournette",
+   "out_share": 0.4211,
+   "out_source": [
+    "report"
+   ],
+   "season": 2022,
+   "team": "TB",
+   "week": 12
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0033854",
+   "in_pack_T": true,
+   "name": "Dare Ogunbowale",
+   "new": 0.618,
+   "out_gsis": "00-0037258",
+   "out_name": "Dameon Pierce",
+   "out_share": 0.618,
+   "out_source": [
+    "report"
+   ],
+   "season": 2022,
+   "team": "HOU",
+   "week": 15
+  },
+  {
+   "class": "unserved",
+   "gsis": "00-0037594",
+   "in_pack_T": false,
+   "name": "Julius Chestnut",
+   "new": 0.7273,
+   "out_gsis": "00-0032764",
+   "out_name": "Derrick Henry",
+   "out_share": 0.7273,
+   "out_source": [
+    "report"
+   ],
+   "season": 2022,
+   "team": "TEN",
+   "week": 17,
+   "why_not_pack": "no served frame row"
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036370",
+   "in_pack_T": true,
+   "name": "Joshua Kelley",
+   "new": 0.4,
+   "out_gsis": "00-0033699",
+   "out_name": "Austin Ekeler",
+   "out_share": 0.4,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "LAC",
+   "week": 2
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039139",
+   "in_pack_T": true,
+   "name": "Jahmyr Gibbs",
+   "new": 0.6066,
+   "out_gsis": "00-0035685",
+   "out_name": "David Montgomery",
+   "out_share": 0.6066,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "DET",
+   "week": 3
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0035860",
+   "in_pack_T": true,
+   "name": "Tony Jones",
+   "new": 0.45,
+   "out_gsis": "00-0033948",
+   "out_name": "Jamaal Williams",
+   "out_share": 0.45,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "NO",
+   "week": 3
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0033308",
+   "in_pack_T": true,
+   "name": "Matt Breida",
+   "new": 0.5273,
+   "out_gsis": "00-0034844",
+   "out_name": "Saquon Barkley",
+   "out_share": 0.5273,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "NYG",
+   "week": 3
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036555",
+   "in_pack_T": true,
+   "name": "Chuba Hubbard",
+   "new": 0.4943,
+   "out_gsis": "00-0035243",
+   "out_name": "Miles Sanders",
+   "out_share": 0.4943,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "CAR",
+   "week": 6
+  },
+  {
+   "class": "unserved",
+   "gsis": "00-0035099",
+   "in_pack_T": false,
+   "name": "Khari Blasingame",
+   "new": 0.4,
+   "out_gsis": "00-0036906",
+   "out_name": "Khalil Herbert",
+   "out_share": 0.4,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "CHI",
+   "week": 6,
+   "why_not_pack": "no served frame row"
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039139",
+   "in_pack_T": true,
+   "name": "Jahmyr Gibbs",
+   "new": 0.4524,
+   "out_gsis": "00-0035685",
+   "out_name": "David Montgomery",
+   "out_share": 0.4524,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "DET",
+   "week": 7
+  },
+  {
+   "class": "sat",
+   "gsis": "00-0037557",
+   "in_pack_T": false,
+   "name": "Ronnie Rivers",
+   "new": 0.7473,
+   "out_gsis": "00-0037840",
+   "out_name": "Kyren Williams",
+   "out_share": 0.7473,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "LA",
+   "week": 7,
+   "why_not_pack": "sat (no stat line: the pack's top-1 must play)"
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0037299",
+   "in_pack_T": true,
+   "name": "Keaontay Ingram",
+   "new": 0.4128,
+   "out_gsis": "00-0038705",
+   "out_name": "Emari Demercado",
+   "out_share": 0.4128,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "ARI",
+   "week": 9
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0035250",
+   "in_pack_T": true,
+   "name": "Devin Singletary",
+   "new": 0.5656,
+   "out_gsis": "00-0037258",
+   "out_name": "Dameon Pierce",
+   "out_share": 0.5656,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "HOU",
+   "week": 9
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039021",
+   "in_pack_T": true,
+   "name": "Roschon Johnson",
+   "new": 0.4,
+   "out_gsis": "00-0033925",
+   "out_name": "D'Onta Foreman",
+   "out_share": 0.4,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "CHI",
+   "week": 12
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036265",
+   "in_pack_T": true,
+   "name": "AJ Dillon",
+   "new": 0.4112,
+   "out_gsis": "00-0033293",
+   "out_name": "Aaron Jones",
+   "out_share": 0.4112,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "GB",
+   "week": 12
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039165",
+   "in_pack_T": true,
+   "name": "Zach Charbonnet",
+   "new": 0.5063,
+   "out_gsis": "00-0038134",
+   "out_name": "Kenneth Walker III",
+   "out_share": 0.5063,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "SEA",
+   "week": 12
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036251",
+   "in_pack_T": true,
+   "name": "Zack Moss",
+   "new": 0.6355,
+   "out_gsis": "00-0036223",
+   "out_name": "Jonathan Taylor",
+   "out_share": 0.6355,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "IND",
+   "week": 13
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036360",
+   "in_pack_T": true,
+   "name": "Clyde Edwards-Helaire",
+   "new": 0.6667,
+   "out_gsis": "00-0037197",
+   "out_name": "Isiah Pacheco",
+   "out_share": 0.6667,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "KC",
+   "week": 14
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0033045",
+   "in_pack_T": true,
+   "name": "Ezekiel Elliott",
+   "new": 0.5,
+   "out_gsis": "00-0036875",
+   "out_name": "Rhamondre Stevenson",
+   "out_share": 0.5,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "NE",
+   "week": 14
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036328",
+   "in_pack_T": true,
+   "name": "Antonio Gibson",
+   "new": 0.4845,
+   "out_gsis": "00-0037746",
+   "out_name": "Brian Robinson",
+   "out_share": 0.4845,
+   "out_source": [
+    "report"
+   ],
+   "season": 2023,
+   "team": "WAS",
+   "week": 15
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039165",
+   "in_pack_T": true,
+   "name": "Zach Charbonnet",
+   "new": 0.6061,
+   "out_gsis": "00-0038134",
+   "out_name": "Kenneth Walker III",
+   "out_share": 0.6061,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "SEA",
+   "week": 2
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036414",
+   "in_pack_T": true,
+   "name": "Cam Akers",
+   "new": 0.629,
+   "out_gsis": "00-0033897",
+   "out_name": "Joe Mixon",
+   "out_share": 0.629,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "HOU",
+   "week": 3
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036984",
+   "in_pack_T": true,
+   "name": "Trey Sermon",
+   "new": 0.6857,
+   "out_gsis": "00-0036223",
+   "out_name": "Jonathan Taylor",
+   "out_share": 0.6857,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "IND",
+   "week": 5
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034972",
+   "in_pack_T": true,
+   "name": "Alexander Mattison",
+   "new": 0.5833,
+   "out_gsis": "00-0038040",
+   "out_name": "Zamir White",
+   "out_share": 0.5833,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "LV",
+   "week": 5
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039384",
+   "in_pack_T": true,
+   "name": "Tyrone Tracy Jr.",
+   "new": 0.5657,
+   "out_gsis": "00-0035250",
+   "out_name": "Devin Singletary",
+   "out_share": 0.5657,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "NYG",
+   "week": 5
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036328",
+   "in_pack_T": true,
+   "name": "Antonio Gibson",
+   "new": 0.5532,
+   "out_gsis": "00-0036875",
+   "out_name": "Rhamondre Stevenson",
+   "out_share": 0.5532,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "NE",
+   "week": 6
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039361",
+   "in_pack_T": true,
+   "name": "Bucky Irving",
+   "new": 0.4,
+   "out_gsis": "00-0037256",
+   "out_name": "Rachaad White",
+   "out_share": 0.4,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "TB",
+   "week": 6
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036973",
+   "in_pack_T": true,
+   "name": "Travis Etienne",
+   "new": 0.551,
+   "out_gsis": "00-0038555",
+   "out_name": "Tank Bigsby",
+   "out_share": 0.551,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "JAX",
+   "week": 11
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0032104",
+   "in_pack_T": true,
+   "name": "Ameer Abdullah",
+   "new": 0.5862,
+   "out_gsis": "00-0034972",
+   "out_name": "Alexander Mattison",
+   "out_share": 0.5862,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "LV",
+   "week": 12
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0034184",
+   "in_pack_T": true,
+   "name": "Gus Edwards",
+   "new": 0.4299,
+   "out_gsis": "00-0036158",
+   "out_name": "J.K. Dobbins",
+   "out_share": 0.4299,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "LAC",
+   "week": 13
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039794",
+   "in_pack_T": true,
+   "name": "Braelon Allen",
+   "new": 0.6709,
+   "out_gsis": "00-0038120",
+   "out_name": "Breece Hall",
+   "out_share": 0.6709,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "NYJ",
+   "week": 14
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039139",
+   "in_pack_T": true,
+   "name": "Jahmyr Gibbs",
+   "new": 0.4174,
+   "out_gsis": "00-0035685",
+   "out_name": "David Montgomery",
+   "out_share": 0.4174,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "DET",
+   "week": 16
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0038551",
+   "in_pack_T": true,
+   "name": "Kendre Miller",
+   "new": 0.5648,
+   "out_gsis": "00-0033906",
+   "out_name": "Alvin Kamara",
+   "out_share": 0.5648,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "NO",
+   "week": 16
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039391",
+   "in_pack_T": true,
+   "name": "Kimani Vidal",
+   "new": 0.475,
+   "out_gsis": "00-0034184",
+   "out_name": "Gus Edwards",
+   "out_share": 0.475,
+   "out_source": [
+    "report"
+   ],
+   "season": 2024,
+   "team": "LAC",
+   "week": 17
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0038134",
+   "in_pack_T": true,
+   "name": "Kenneth Walker III",
+   "new": 0.4909,
+   "out_gsis": "00-0039165",
+   "out_name": "Zach Charbonnet",
+   "out_share": 0.4909,
+   "out_source": [
+    "report"
+   ],
+   "season": 2025,
+   "team": "SEA",
+   "week": 3
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0036139",
+   "in_pack_T": true,
+   "name": "Rico Dowdle",
+   "new": 0.5196,
+   "out_gsis": "00-0036555",
+   "out_name": "Chuba Hubbard",
+   "out_share": 0.5196,
+   "out_source": [
+    "report"
+   ],
+   "season": 2025,
+   "team": "CAR",
+   "week": 5
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0037256",
+   "in_pack_T": true,
+   "name": "Rachaad White",
+   "new": 0.6283,
+   "out_gsis": "00-0039361",
+   "out_name": "Bucky Irving",
+   "out_share": 0.6283,
+   "out_source": [
+    "report"
+   ],
+   "season": 2025,
+   "team": "TB",
+   "week": 5
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0040236",
+   "in_pack_T": true,
+   "name": "Kyle Monangai",
+   "new": 0.5,
+   "out_gsis": "00-0036275",
+   "out_name": "D'Andre Swift",
+   "out_share": 0.5,
+   "out_source": [
+    "report"
+   ],
+   "season": 2025,
+   "team": "CHI",
+   "week": 9
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0040734",
+   "in_pack_T": true,
+   "name": "TreVeyon Henderson",
+   "new": 0.4194,
+   "out_gsis": "00-0036875",
+   "out_name": "Rhamondre Stevenson",
+   "out_share": 0.4194,
+   "out_source": [
+    "report"
+   ],
+   "season": 2025,
+   "team": "NE",
+   "week": 9
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0040730",
+   "in_pack_T": true,
+   "name": "RJ Harvey",
+   "new": 0.6078,
+   "out_gsis": "00-0036158",
+   "out_name": "J.K. Dobbins",
+   "out_share": 0.6078,
+   "out_source": [
+    "report"
+   ],
+   "season": 2025,
+   "team": "DEN",
+   "week": 11
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0039794",
+   "in_pack_T": true,
+   "name": "Braelon Allen",
+   "new": 0.6,
+   "out_gsis": "00-0038120",
+   "out_name": "Breece Hall",
+   "out_share": 0.6,
+   "out_source": [
+    "report"
+   ],
+   "season": 2026,
+   "team": "NYJ",
+   "week": 4
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0037263",
+   "in_pack_T": true,
+   "name": "Tyler Allgeier",
+   "new": 0.6364,
+   "out_gsis": "00-0041027",
+   "out_name": "Jeremiyah Love",
+   "out_share": 0.6364,
+   "out_source": [
+    "report"
+   ],
+   "season": 2026,
+   "team": "ARI",
+   "week": 6
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0037256",
+   "in_pack_T": true,
+   "name": "Rachaad White",
+   "new": 0.4397,
+   "out_gsis": "00-0040242",
+   "out_name": "Jacory Croskey-Merritt",
+   "out_share": 0.4397,
+   "out_source": [
+    "report"
+   ],
+   "season": 2026,
+   "team": "WAS",
+   "week": 6
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0033906",
+   "in_pack_T": false,
+   "name": "Alvin Kamara",
+   "new": 0.4835,
+   "out_gsis": "00-0038551",
+   "out_name": "Kendre Miller",
+   "out_share": 0.4835,
+   "out_source": [
+    "gone"
+   ],
+   "season": 2026,
+   "team": "NO",
+   "week": 9,
+   "why_not_pack": "pack: the live out back is absent but not known out (dnp_row)"
+  },
+  {
+   "class": "sat",
+   "gsis": "00-0039384",
+   "in_pack_T": false,
+   "name": "Tyrone Tracy Jr.",
+   "new": 0.4364,
+   "out_gsis": "00-0040715",
+   "out_name": "Cam Skattebo",
+   "out_share": 0.4364,
+   "out_source": [
+    "report"
+   ],
+   "season": 2026,
+   "team": "NYG",
+   "week": 9,
+   "why_not_pack": "sat (no stat line: the pack's top-1 must play)"
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0038705",
+   "in_pack_T": true,
+   "name": "Emari Demercado",
+   "new": 0.6275,
+   "out_gsis": "00-0040583",
+   "out_name": "Woody Marks",
+   "out_share": 0.6275,
+   "out_source": [
+    "report"
+   ],
+   "season": 2026,
+   "team": "HOU",
+   "week": 11
+  },
+  {
+   "class": "T_live",
+   "gsis": "00-0038611",
+   "in_pack_T": true,
+   "name": "Chris Rodriguez Jr.",
+   "new": 0.547,
+   "out_gsis": "00-0040719",
+   "out_name": "Bhayshul Tuten",
+   "out_share": 0.547,
+   "out_source": [
+    "report"
+   ],
+   "season": 2026,
+   "team": "JAX",
+   "week": 12
+  }
+ ]
+}
