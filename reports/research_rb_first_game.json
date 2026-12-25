@@ -7343,5 +7343,43 @@
   "plateau_centre": 1.625,
   "on_edge": false
  },
- "recorded": true
+ "recorded": true,
+ "split_matrix_flag": {
+  "matrix_flags": {
+   "n": 58,
+   "gain": 0.1651,
+   "se": 0.1395,
+   "z": 1.184,
+   "bias_before": 3.2338,
+   "median_before": 1.6561,
+   "mae_before": 6.4997,
+   "mae_after": 6.3346,
+   "by_season_n": {
+    "2021": 12,
+    "2022": 8,
+    "2023": 14,
+    "2024": 14,
+    "2025": 5,
+    "2026": 5
+   }
+  },
+  "matrix_does_not": {
+   "n": 39,
+   "gain": 0.0297,
+   "se": 0.1541,
+   "z": 0.193,
+   "bias_before": 4.3222,
+   "median_before": 1.7198,
+   "mae_before": 6.3837,
+   "mae_after": 6.354,
+   "by_season_n": {
+    "2021": 13,
+    "2022": 6,
+    "2023": 4,
+    "2024": 6,
+    "2025": 6,
+    "2026": 4
+   }
+  }
+ }
 }
