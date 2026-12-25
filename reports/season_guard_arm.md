@@ -7,6 +7,40 @@ in 18256fd2 before any score). **Watch and tell: nothing in this job changes wha
 workflow runs the guard as its own step after Train (section "The arm"); it is a no-op until the one-off files are on
 `blend-train`. Independent review: section "Review" at the end.
 
+## Summary and sign-off (project manager, 25 Dec 2026)
+
+**Build job: nothing adopts, no switch changed, no served number changed.** The RB share split is still off in
+`model.SHARE_SPLIT_POS` on this branch (`("WR", "TE")`); the guard is watch and tell and has no switch of its own.
+
+- **Miss size, F (off) -> G (on), 7,967 graded RB rows:** MAE 4.4472 off, 4.4476 on, difference -0.0004 points a
+  player-week (-3.2 points over six seasons; + = the on arm misses by less). By season, z clustered by team-game:
+  2021 -0.60, 2022 -1.16, 2023 -0.36, 2024 -0.43, 2025 -0.14, 2026 +1.95 (one season of six). No season is clearly
+  worse (none below -2).
+- **Pick-right on close pairs** (20,103 pairs, same-week RBs within 10% of each other's on number): 52.28% off,
+  52.33% on.
+- **`protocol.verdict` on these six seasons** (re-run at sign-off, no stated reason): path none, watch no; pooled
+  z -0.46 (season-equal), gain -0.01% of the error; wins or ties 5 of 6 (4 needed); `season_check` blocks nothing.
+  That is the reading the guard watches for, not an adoption: this job adopts nothing.
+- **Registered primary `eval_parity_FG`: PASS** (re-run at sign-off, every number reproduces): largest z gap
+  4.4e-16 against the 1e-6 bar, the same rows every week, the same first fire (none in any season).
+- **Every variant:** `eval_vs_report_table` number gap 0, z gap 3.3e-16, no fire decision differs;
+  `pairing_control` off against itself exactly 0, placebo G -> Gs2 never fires (lowest z -1.99, 2024), four broken
+  pairings refused; `off_arm_one_week` fitted members exact, champion series differ by up to 0.483 because F kept
+  the published champion numbers (the one-off off file must be built the way the on file is); `actions_minutes`
+  18-24 a run, 77-102 a month, total 1,727-1,752 of 2,000 (398 of 864 local seconds measured, no runner timing).
+- **Tests at sign-off:** `tests.test_guard_arm` + `tests.test_train_workflow`, numpy hidden: 91 run, OK, 2 skipped.
+  Full offline gate once before the review fixes: 164 modules, 4,050 tests, OK.
+
+**Open at sign-off:**
+1. `tests.test_guard_arm` is in no CI list (`board.yml` belongs to another branch; integration step 0).
+2. Six sub-steps (packs, fstore_seed, rows, store, champ, matrix) have run only on fixtures; their first real run
+   is the first Tuesday after the one-off files are pushed.
+3. Minutes are about twice the design's 45 a month, and mostly estimated.
+4. Time limits: the guard step may run 40 minutes inside the job's 90. A cold Train (30-40 on a runner, plus
+   setup) followed by a guard that hangs to its limit leaves about 10 minutes for the commit; the first real runs
+   should be read for this, and the guard limit lowered if Train runs long.
+5. The evaluator is the built-in fallback until `scripts/season_guard.py` is integrated (steps 1-2).
+
 ## Contract
 
 Fixed here first; `scripts/dev/train_weekly.py guard_eval` writes exactly this, and `scripts/season_guard.py`
