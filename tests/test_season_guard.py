@@ -290,7 +290,8 @@ class Load(unittest.TestCase):
         self.assertEqual(e["rule"]["z"], "protocol.SEASON_BLOCK_Z")
         self.assertEqual(e["remembers"]["season"], 2025)
         self.assertEqual(e["seasons"], {})
-        self.assertNotIn("switch", e)
+        self.assertEqual(e["switch"], {"kind": "share_split_pos", "remove": ["RB"]})   # what the weekly arm applies
+        self.assertNotIn("answers", e)                                                    # no answer shipped
         self.assertIsNone(SG.wrap_line(e, 2027))
         self.assertIsNone(SG.page_line(e, 2027))
 

@@ -13,15 +13,26 @@ numbers) with protocol.clearly_worse(z) is the fire. The cut is protocol.SEASON_
 protocol.clearly_worse only (exactly the cut does not fire; None never fires). The path is kept in full, before
 and after the fire.
 
-data/season_guard.json (tracked on main, not deployed to the site):
-    {"version": 1, "changes": [{"id", "label", "pos", "adopted", "owner", "remembers", "rule", "seasons": {
+One format, read and written by everything (data/season_guard.json, tracked on main and not deployed; the
+weekly job's state guard/season_guard_state.json on the blend-train branch; its CI copy .cache/season_guard.json):
+    {"version": 1, "changes": [{"id", "label", "pos", "adopted", "owner", "remembers", "rule", "switch",
+        "answers": {"2027": {"word": "off" | "keep", "at": iso}},          # the owner's answer (data/ only)
+        "seasons": {
         "2027": {"state": "watch" | "flag", "flag_after_week": w | None, "weeks_graded": n,
                  "path": [{"week", "rows", "points", "z"}, ...],
+                 "flag_row": {"week", "rows", "points", "z"},              # only on a flag kept for the season
                  "told": {"page": time | None, "wrap": week | None, "scorecard": week | None},
-                 "owner": None | {"word": str, "at": iso}}}}]}
-"owner" is the owner's answer; no code writes it in this round.
+                 "owner": None | {"word": str, "at": iso},
+                 ...audit keys of the weekly job (through_week, pairs, pairs_sha256, arms, z_cut, min_weeks)}}}]}
+A flag stays for the season (update, take): a season already flagged keeps its first flag_after_week whatever
+later rows say, with the row it fired on as flag_row; a new season starts on watch. The owner's answer lives in
+data/season_guard.json's "answers" (the answer command); load_merged copies it into the season's "owner", so a
+weekly state that does not know it never drops it. An answer changes no switch: "off" is applied by the chief of
+staff as a normal switch PR.
 
-    python3 scripts/season_guard.py show [path]   # each change's Wrap line for its latest season
+    python3 scripts/season_guard.py show [path]                       # each change's Wrap line, latest season
+    python3 scripts/season_guard.py take <fetched state file>         # CI: copy a valid weekly state to .cache
+    python3 scripts/season_guard.py answer <id> <season> off|keep     # the owner's answer into data/
 Standard library only.
 """
 from __future__ import annotations
@@ -47,6 +58,7 @@ STATE_ENV = "SEASON_GUARD_STATE"                         # an explicit state fil
 NOT_EVALUATED = "not evaluated"
 STATES = ("watch", "flag")
 CHANNELS = ("page", "wrap", "scorecard")
+ANSWERS = ("off", "keep")
 _RULE_KEYS = {"kind", "min_weeks", "z", "rows"}
 
 
@@ -109,7 +121,25 @@ def update(entry: dict, season, pairs) -> dict:
     if isinstance(old.get("told"), dict):
         st["told"] = {c: old["told"].get(c) for c in CHANNELS}
     st["owner"] = old.get("owner")
-    out.setdefault("seasons", {})[str(int(season))] = st
+    out.setdefault("seasons", {})[str(int(season))] = keep_flag(st, old) if old else st
+    return out
+
+
+def keep_flag(new: dict, old: dict | None) -> dict:
+    """Pure: a flag stays for the season. `new` and `old` are states of the SAME season; when `old` is flagged and
+    `new` is not (or flags later), `new` keeps old's flag_after_week, with the row it fired on as flag_row (new's
+    path may no longer bear it out). A flag week missing from new's path keeps `old` whole. Else `new`."""
+    if not isinstance(old, dict) or old.get("state") != "flag" or old.get("flag_after_week") is None:
+        return new
+    f = old["flag_after_week"]
+    if new.get("state") == "flag" and new.get("flag_after_week") is not None and new["flag_after_week"] <= f:
+        return new
+    row = old.get("flag_row") if isinstance(old.get("flag_row"), dict) else \
+        next((r for r in old.get("path") or [] if r.get("week") == f), None)
+    if f not in [r.get("week") for r in new.get("path") or []] or row is None:
+        return copy.deepcopy(old)
+    out = copy.deepcopy(new)
+    out.update(state="flag", flag_after_week=f, flag_row=copy.deepcopy(row))
     return out
 
 
@@ -137,6 +167,9 @@ def _fire_row(entry, season) -> dict | None:
     st = season_state(entry, season)
     if not fired(entry, season):
         return None
+    kept = st.get("flag_row")
+    if isinstance(kept, dict) and kept.get("week") == st["flag_after_week"]:
+        return kept
     return next((r for r in st["path"] if r.get("week") == st["flag_after_week"]), None)
 
 
@@ -180,8 +213,32 @@ def _season_problem(st, min_weeks: int = GUARD_MIN_WEEKS) -> str | None:
         return "the season's flag does not match its path"
     if f is not None:   # a flag the path does not bear out is a bad file, never a fire (the rule, as evaluate)
         i = weeks.index(f)
-        if i + 1 < min_weeks or not P.clearly_worse(path[i].get("z")):
+        kept = st.get("flag_row")
+        if kept is not None:   # a flag kept for the season (keep_flag): the row it fired on must be a fire
+            if not isinstance(kept, dict) or kept.get("week") != f or (kept.get("z") is not None
+                                                                         and not _num(kept.get("z"))):
+                return "the season's kept flag has no fire row"
+            z = kept.get("z")
+        else:
+            z = path[i].get("z")
+        if i + 1 < min_weeks or not P.clearly_worse(z):
             return "the season's flag is not a fire by its path"
+    o = st.get("owner")
+    if o is not None and not (isinstance(o, dict) and o.get("word") in ANSWERS):
+        return "the season's owner answer is unreadable"
+    return None
+
+
+def _answers_problem(a) -> str | None:
+    if a is None:
+        return None
+    if not isinstance(a, dict):
+        return "its answers are not a record"
+    for s, v in a.items():
+        if not str(s).isdigit():
+            return f"answer season {s!r} is not a year"
+        if not isinstance(v, dict) or v.get("word") not in ANSWERS or not isinstance(v.get("at"), str):
+            return f"the answer for {s} is unreadable"
     return None
 
 
@@ -195,6 +252,9 @@ def _entry_problem(e) -> str | None:
         min_weeks = _rule(e["rule"])
     except ValueError as ex:
         return str(ex)
+    why = _answers_problem(e.get("answers"))
+    if why:
+        return why
     seasons = e.get("seasons", {})
     if not isinstance(seasons, dict):
         return "its seasons are not a record"
@@ -279,9 +339,23 @@ def load_merged(state=None, entries=DEFAULT) -> tuple[dict, list[str]]:
         elif s.get("state") == NOT_EVALUATED:
             merged.append(dict(e, state=NOT_EVALUATED))
         else:
-            merged.append(dict(e, seasons=copy.deepcopy(s.get("seasons") or {})))
+            merged.append(with_answers(dict(e, seasons=copy.deepcopy(s.get("seasons") or {}))))
     out, more = _check(dict(doc, changes=merged), Path(state).name)
     return out, warnings + [w for w in swarn + more if w not in warnings]
+
+
+def with_answers(entry: dict) -> dict:
+    """Pure: the entry with each answered season's state carrying the owner's answer ("answers" -> "owner"); the
+    answer in "answers" (data/season_guard.json) wins over a state's copy. Seasons with no state are left alone."""
+    ans = entry.get("answers") if isinstance(entry, dict) else None
+    if not isinstance(ans, dict) or not isinstance(entry.get("seasons"), dict):
+        return entry
+    out = copy.deepcopy(entry)
+    for s, v in ans.items():
+        st = out["seasons"].get(str(s))
+        if isinstance(st, dict) and isinstance(v, dict):
+            st["owner"] = {"word": v.get("word"), "at": v.get("at")}
+    return out
 
 
 def as_of(entry, season, week) -> dict | None:
@@ -295,17 +369,18 @@ def as_of(entry, season, week) -> dict | None:
     f = st.get("flag_after_week")
     if f is not None and f > int(week):
         st["state"], st["flag_after_week"] = "watch", None
+        st.pop("flag_row", None)
     return out
 
 
 def owner_warnings(season, path=None) -> list[str]:
-    """The owner's page warnings: one page_line per guarded change that has fired this season, and at most one
-    soft 'not evaluated' line when the file could not be read. Append to the OWNER's warnings only, after the
+    """The owner's page warnings: one page_line per guarded change that has fired this season. A file that could
+    not be read adds NO page line, only a build-log note (printed). Append to the OWNER's warnings only, after the
     other teams' snapshot (build_board.py). Nothing else changes: a fire never changes a number."""
     doc, warnings = load_merged(state_path() if path is None else path)
     out = [x for x in (page_line(e, season) for e in doc.get("changes") or []) if x]
-    if warnings:
-        out.append(_fit(warnings[0], "Season guard not evaluated."))
+    for w in warnings:
+        print(f"season guard (build log only): {w}")
     return out
 
 
@@ -334,10 +409,21 @@ def _fit(*forms: str) -> str:
     return model.say_fit(*forms)
 
 
+def answer_of(entry, season) -> str | None:
+    """The owner's word for this season ('off' or 'keep'), or None."""
+    o = (season_state(entry, season) or {}).get("owner")
+    w = o.get("word") if isinstance(o, dict) else None
+    return w if w in ANSWERS else None
+
+
 def page_line(entry, season) -> str | None:
-    """The owner's page warning once this season has fired, else None."""
+    """The owner's page warning once this season has fired and he has not answered; after 'off', one line until
+    the switch PR lands; after 'keep', None."""
+    word = answer_of(entry, season)
+    if word == "off":
+        return _fit(f"{_label(entry)}: off on the owner's word, switch PR pending.")
     r = _fire_row(entry, season)
-    if r is None:
+    if r is None or word == "keep":
         return None
     lab, z, w = _label(entry), _fz(r.get("z")), r["week"]
     return _fit(f"{lab} has missed by more this season (z {z} after Week {w}): see the Wrap.",
@@ -353,6 +439,14 @@ def wrap_line(entry, season) -> str | None:
     if last is None:
         return None
     z, w = last.get("z"), last["week"]
+    word = answer_of(entry, season)
+    if word == "off":
+        return _fit(f"{lab}: off on the owner's word, switch PR pending (z {_fz(z)} after Week {w}).",
+                    f"{lab}: off on the owner's word, switch PR pending.")
+    if fired(entry, season) and word == "keep":
+        f = _fire_row(entry, season)
+        return _fit(f"{lab}: flagged after Week {f['week']}, kept on the owner's word; now z {_fz(z)} after Week {w}.",
+                    f"{lab}: flagged after Week {f['week']}, kept on the owner's word.")
     if fired(entry, season):
         f = _fire_row(entry, season)
         if P.clearly_worse(z):
@@ -366,9 +460,124 @@ def wrap_line(entry, season) -> str | None:
     return _fit(f"{lab}: season so far z {_fz(z)} after Week {w}; watching.", f"{lab}: watching.")
 
 
+# ------------------------------------------------------------------ CI: take the weekly state; the owner's answer
+def _atomic(path: Path, text: str) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp{os.getpid()}")
+    tmp.write_text(text)
+    os.replace(tmp, path)
+
+
+def _dump(doc) -> str:
+    return json.dumps(doc, indent=2) + "\n"
+
+
+def take(src, dst=None) -> tuple[bool, list[str]]:
+    """(written, notes): CI's copy of the weekly job's state (fetched from blend-train) to .cache/season_guard.json.
+    Copies only a file season_guard.load reads with no warning; missing or broken -> no copy, a note. A flag once
+    read is kept for the season: a flag the destination already holds stays when the new file is missing, broken,
+    or of the same season without it (merged in through keep_flag; a note says so). Never raises."""
+    dst = Path(CACHE_STATE if dst is None else dst)
+    notes = []
+    old = None
+    if dst.exists():
+        od, ow = load(dst)
+        old = od if od.get("state") != NOT_EVALUATED and not ow else None
+    new = None
+    if src is None or not Path(src).is_file():
+        notes.append(f"season guard: no weekly state at {src}: nothing copied")
+    else:
+        nd, nw = load(src)
+        if nd.get("state") == NOT_EVALUATED or nw:
+            notes.append(f"season guard: weekly state {Path(src).name} not taken ({(nw or ['unreadable'])[0]})")
+        else:
+            new = nd
+    if new is None:
+        if old is not None and any(fired(e, s) for e in old["changes"] for s in (e.get("seasons") or {})):
+            notes.append(f"season guard: {dst.name} kept as it was, with its flags")
+        return False, notes
+    out = copy.deepcopy(new)
+    held = {e.get("id"): e for e in out["changes"]}
+    for e in (old or {}).get("changes") or []:
+        for s, ost in (e.get("seasons") or {}).items():
+            if not fired(e, s):
+                continue
+            ne = held.get(e.get("id"))
+            if ne is None:
+                ne = copy.deepcopy(e)
+                out["changes"].append(ne)
+                held[e.get("id")] = ne
+                notes.append(f"season guard: kept the flag of {e.get('id')} {s} (absent from the new state)")
+                continue
+            nst = (ne.get("seasons") or {}).get(s)
+            kept = keep_flag(nst, ost) if isinstance(nst, dict) else copy.deepcopy(ost)
+            if kept is not nst:
+                ne.setdefault("seasons", {})[s] = kept
+                notes.append(f"season guard: kept the flag of {e.get('id')} {s} after Week {ost['flag_after_week']}")
+    chk, warns = _check(out, dst.name)
+    if warns or chk.get("state") == NOT_EVALUATED:      # a merge that would not read back: the new file alone
+        notes.append(f"season guard: kept flags not merged ({(warns or ['unreadable'])[0]})")
+        out = new
+    try:
+        _atomic(dst, _dump(out))
+    except OSError as ex:
+        notes.append(f"season guard: could not write {dst.name}: {type(ex).__name__}")
+        return False, notes
+    notes.append(f"season guard: weekly state taken into {dst}")
+    return True, notes
+
+
+def answer(change: str, season, word: str, path=None, now=None) -> dict:
+    """Writes the owner's answer (word, UTC time) for one change and season into data/season_guard.json's
+    "answers", atomically. Raises ValueError (file unchanged) for an unknown id, a season that is not a whole
+    number, a word other than off/keep, or a file that does not read cleanly. Changes no switch: 'off' is applied
+    by the chief of staff as a normal switch PR."""
+    import datetime as dt
+    path = Path(DEFAULT if path is None else path)
+    if word not in ANSWERS:
+        raise ValueError(f"the answer is one of {ANSWERS}, not {word!r}")
+    if isinstance(season, bool) or not (isinstance(season, int) or str(season).isdigit()):
+        raise ValueError(f"season must be a whole number, not {season!r}")
+    doc, warns = load(path)
+    if doc.get("state") == NOT_EVALUATED or warns:
+        raise ValueError(f"{path.name} does not read cleanly: {(warns or [doc.get('why')])[0]}")
+    raw = json.loads(path.read_text())
+    e = next((x for x in raw["changes"] if isinstance(x, dict) and x.get("id") == change), None)
+    if e is None:
+        raise ValueError(f"no guarded change {change!r} in {path.name}")
+    when = (now or dt.datetime.now(dt.timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    e.setdefault("answers", {})[str(int(season))] = {"word": word, "at": when}
+    chk, w2 = _check(copy.deepcopy(raw), path.name)
+    if w2:
+        raise ValueError(w2[0])
+    _atomic(path, _dump(raw))
+    return e["answers"][str(int(season))]
+
+
 # ------------------------------------------------------------------ CLI
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "take":
+        try:
+            _, notes = take(argv[1] if len(argv) > 1 else None)
+        except Exception as ex:  # noqa: BLE001  (never a failed build)
+            notes = [f"season guard: take failed softly ({type(ex).__name__})"]
+        for n in notes:
+            print(n)
+        return 0
+    if argv and argv[0] == "answer":
+        if len(argv) != 4:
+            print("usage: season_guard.py answer <id> <season> off|keep", file=sys.stderr)
+            return 2
+        try:
+            got = answer(argv[1], argv[2], argv[3])
+        except ValueError as ex:
+            print(f"refused: {ex}", file=sys.stderr)
+            return 1
+        print(f"{argv[1]} {argv[2]}: {got['word']} at {got['at']} (no switch changed"
+              + ("; the switch PR is the chief of staff's" if got["word"] == "off" else "") + ")")
+        return 0
     if not argv or argv[0] != "show":
         print(__doc__)
         return 2

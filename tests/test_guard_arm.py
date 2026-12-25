@@ -139,37 +139,39 @@ class TestGuardEval(unittest.TestCase):
         self.assertEqual((p["week"], p["rows"]), (2, 5))
         self.assertAlmostEqual(p["points"], 15.0, places=12)
         self.assertAlmostEqual(p["z"], 3 * math.sqrt(2), places=12)
-        self.assertEqual((e["state"], e["off_after_week"]), ("on", None))
+        self.assertEqual((e["state"], e["flag_after_week"]), ("watch", None))
         pairs = json.loads(gzip.decompress((A.out / TW.GUARD_ID / "pairs_2027.json.gz").read_bytes()))
         self.assertEqual({k: pairs[k] for k in ("version", "id", "pos", "season", "through_week")},
                          {"version": 1, "id": "rb_share_split", "pos": "RB", "season": 2027, "through_week": 18})
         self.assertEqual(pairs["rows"][0], [2, "2027-2-G0_TEAM", 11.0, 10.0, 10.0])
         self.assertEqual(pairs["keys"], ["p0", "p1", "p2", "p3", "p4"])
         st = json.loads((A.out / "season_guard_state.json").read_text())
-        self.assertEqual((st["version"], st["season"]), (1, 2027))
-        c = st["changes"]["rb_share_split"]
-        self.assertEqual((c["pos"], c["min_weeks"], c["z_cut"], c["pairs"]),
-                         ("RB", 6, -2.0, "guard/rb_share_split/pairs_2027.json.gz"))
+        self.assertEqual(st["version"], 1)
+        (ch,) = st["changes"]
+        self.assertEqual((ch["id"], ch["pos"]), ("rb_share_split", "RB"))
+        c = ch["seasons"]["2027"]
+        self.assertEqual((c["min_weeks"], c["z_cut"], c["pairs"], c["through_week"], c["weeks_graded"]),
+                         (6, -2.0, "guard/rb_share_split/pairs_2027.json.gz", 18, 1))
         import hashlib
         self.assertEqual(c["pairs_sha256"],
                          hashlib.sha256((A.out / TW.GUARD_ID / "pairs_2027.json.gz").read_bytes()).hexdigest())
-        self.assertEqual(c["arms"]["off"]["weeks"], [2])
+        self.assertEqual(c["arms"]["off_arm"]["weeks"], [2])
 
     def test_control_scores_exactly_zero_and_never_fires(self):
         rows = [r[:6] + (r[5],) for r in season_rows()]
         e = Arms(self.tmp, rows).run()
         self.assertTrue(all(p["points"] == 0.0 and p["z"] == 0.0 for p in e["path"]))
-        self.assertEqual((e["state"], e["off_after_week"]), ("on", None))
+        self.assertEqual((e["state"], e["flag_after_week"]), ("watch", None))
 
     def test_fires_at_the_sixth_graded_week_not_the_fifth(self):
         e = Arms(self.tmp, season_rows()).run()
         self.assertTrue(all(p["z"] < -2.0 for p in e["path"]))      # clearly worse from the first week
-        self.assertEqual((e["state"], e["off_after_week"]), ("off", 7))   # weeks 2..7: the sixth graded week
+        self.assertEqual((e["state"], e["flag_after_week"]), ("flag", 7))   # weeks 2..7: the sixth graded week
 
     def test_stays_off_when_the_z_recovers(self):
         e = Arms(self.tmp, season_rows(better_from=9)).run()
         self.assertGreater(e["path"][-1]["z"], 0.0)
-        self.assertEqual((e["state"], e["off_after_week"]), ("off", 7))
+        self.assertEqual((e["state"], e["flag_after_week"]), ("flag", 7))
 
     def test_exactly_the_cut_does_not_fire_and_the_cut_is_read_at_run_time(self):
         # level weeks 2..6, the on arm worse in week 7 only: z falls to its lowest at week 7 (about -2.6) and
@@ -179,38 +181,43 @@ class TestGuardEval(unittest.TestCase):
         z7 = next(p["z"] for p in e["path"] if p["week"] == 7)
         self.assertLess(z7, -2.0)
         self.assertTrue(all(p["z"] > z7 for p in e["path"] if p["week"] != 7))
-        self.assertEqual((e["state"], e["off_after_week"]), ("off", 7))
+        self.assertEqual((e["state"], e["flag_after_week"]), ("flag", 7))
         with mock.patch.object(P, "SEASON_BLOCK_Z", z7):           # z equal to the cut: strict, no fire
             self.assertEqual(Arms(self.tmp / "b", season_rows(worse_weeks=range(7, 8), worse=0.6)).run()["state"],
-                             "on")
+                             "watch")
         with mock.patch.object(P, "SEASON_BLOCK_Z", z7 + 1e-9):    # the cut just above: fires at week 7
             e2 = Arms(self.tmp / "c", season_rows(worse_weeks=range(7, 8), worse=0.6)).run()
-            self.assertEqual((e2["state"], e2["off_after_week"]), ("off", 7))
+            self.assertEqual((e2["state"], e2["flag_after_week"]), ("flag", 7))
             self.assertEqual(e2["z_cut"], z7 + 1e-9)
 
     def test_a_fire_is_kept_across_runs_in_the_season(self):
         A = Arms(self.tmp, season_rows())
-        self.assertEqual(A.run()["off_after_week"], 7)
+        self.assertEqual(A.run()["flag_after_week"], 7)
         B = Arms(self.tmp, [r[:6] + (r[5],) for r in season_rows()])     # same folder, the arms now level
         e = B.run()
-        self.assertEqual((e["state"], e["off_after_week"]), ("off", 7))
+        self.assertEqual((e["state"], e["flag_after_week"]), ("flag", 7))
         e = B.run(season=2027, week=18)
-        self.assertEqual(e["state"], "off")
+        self.assertEqual(e["state"], "flag")
+        self.assertEqual(e["flag_row"]["week"], 7)                     # the row it fired on, kept with the flag
+        self.assertLess(e["flag_row"]["z"], P.SEASON_BLOCK_Z)
+        self.assertGreaterEqual(min(p["z"] for p in e["path"]), 0.0)   # the path no longer bears it out
 
-    def test_a_new_season_starts_on(self):
+    def test_a_new_season_starts_on_watch(self):
         A = Arms(self.tmp, season_rows())
         A.run()
         rows = [(2028,) + r[1:6] + (r[5],) for r in season_rows()]
         B = Arms(self.tmp, [(2028, w, p, g.replace("2027", "2028"), y, o, n) for (_, w, p, g, y, o, n) in rows])
         e = B.run(season=2028)
-        self.assertEqual(e["state"], "on")
+        self.assertEqual((e["state"], e["flag_after_week"]), ("watch", None))
         st = json.loads((self.tmp / "out" / "season_guard_state.json").read_text())
-        self.assertEqual(st["season"], 2028)
+        seasons = st["changes"][0]["seasons"]
+        self.assertEqual(sorted(seasons), ["2027", "2028"])               # last season's flag stays with its season
+        self.assertEqual((seasons["2027"]["state"], seasons["2028"]["state"]), ("flag", "watch"))
 
     def test_through_week_limits_the_rows(self):
         e = Arms(self.tmp, season_rows()).run(week=6)
         self.assertEqual([p["week"] for p in e["path"]], [2, 3, 4, 5, 6])
-        self.assertEqual(e["state"], "on")                          # 5 graded weeks: never a fire
+        self.assertEqual(e["state"], "watch")                       # 5 graded weeks: never a fire
 
 
 class TestReviewClusters(unittest.TestCase):
@@ -250,7 +257,7 @@ class TestReviewClusters(unittest.TestCase):
         self.assertAlmostEqual(by[7]["z"], -2 * math.sqrt(11), places=10)
         self.assertAlmostEqual(by[8]["z"], -2 * math.sqrt(13), places=10)
         self.assertIsNone(by[2]["z"])                              # two clusters: no z, so no fire either
-        self.assertEqual((e["state"], e["off_after_week"]), ("off", 7))
+        self.assertEqual((e["state"], e["flag_after_week"]), ("flag", 7))
 
     def test_a_different_team_game_is_refused_and_writes_nothing(self):
         with self.assertRaises(SystemExit) as cm:
@@ -424,18 +431,30 @@ class GuardArm(unittest.TestCase):
         self.tmp.cleanup()
 
     # ---- the change read as data
-    def test_change_default_and_config(self):
-        e = TW.guard_change(TW.GUARD_ID, self.d / "none.json")
+    def test_change_is_read_from_data_season_guard_json_only(self):
+        e = TW.guard_change(TW.GUARD_ID)                                 # the tracked file, nothing built in
         self.assertEqual(e["switch"], {"kind": "share_split_pos", "remove": ["RB"]})
+        self.assertFalse(hasattr(TW, "GUARD_DEFAULT"))
+        with self.assertRaises(SystemExit) as cm:
+            TW.guard_change(TW.GUARD_ID, self.d / "none.json")          # a missing file names the reason
+        self.assertIn("missing", str(cm.exception))
         f = self.d / "season_guard.json"
-        f.write_text(json.dumps({"changes": {"rb_share_split": {"pos": "RB", "switch": {"kind": "share_split_pos",
-                                                                                          "remove": ["RB"]}}}}))
+        rule = {"kind": "monitor", "min_weeks": 6, "z": "protocol.SEASON_BLOCK_Z", "rows": "all"}
+        ent = {"id": "rb_share_split", "pos": "RB", "rule": rule, "seasons": {},
+               "switch": {"kind": "share_split_pos", "remove": ["RB"]}}
+        f.write_text(json.dumps({"version": 1, "changes": [ent]}))
         self.assertEqual(TW.guard_change("rb_share_split", f)["pos"], "RB")
         with self.assertRaises(SystemExit):
             TW.guard_change("other", f)
-        f.write_text(json.dumps({"changes": {"rb_share_split": {"pos": "RB", "switch": {"kind": "flag"}}}}))
+        f.write_text(json.dumps({"version": 1, "changes": [dict(ent, switch={"kind": "flag"})]}))
         with self.assertRaises(SystemExit):
             TW.guard_change("rb_share_split", f)          # a switch kind with no reader is refused
+        f.write_text(json.dumps({"version": 1, "changes": [dict(ent, rule=dict(rule, kind="auto_off"))]}))
+        with self.assertRaises(SystemExit):
+            TW.guard_change("rb_share_split", f)          # season_guard._rule refuses an unknown rule
+        f.write_text(json.dumps({"changes": {"rb_share_split": ent}}))
+        with self.assertRaises(SystemExit):
+            TW.guard_change("rb_share_split", f)          # the old dict shape is not season_guard's format
 
     # ---- run: no-op without the one-off files, never a changed exit code
     def _run(self, guard_root, report, **patches):
@@ -699,7 +718,7 @@ class TestReviewArm(unittest.TestCase):
         sources.Fetcher = Fetcher
         (self.d / "config.json").write_text('{"league_id": "1"}')
         (self.d / "matrix_rows_2027_03.json").write_text("the on arm's rows")
-        ch = TW.guard_change(TW.GUARD_ID, self.d / "none.json")
+        ch = TW.guard_change(TW.GUARD_ID)
         with mock.patch.dict(sys.modules, {"model": model, "matrix": matrix, "sources": sources}), \
                 mock.patch.object(TW, "pin_last_week"), mock.patch.object(TW, "ROOT", self.d):
             out = TW.guard_sub("rows", 2027, 4, ch, self.d / "guard" / TW.GUARD_ID)

@@ -715,16 +715,16 @@ def for_roster(wrap: dict | None, roster_id: int, owner_id: int) -> dict | None:
 # ---------------------------------------------------------------------------
 def guard_notes(doc: dict | None, season: int, week: int | None) -> list[dict]:
     """Pure: the season guard's lines for the Wrap's Scorecard fold, [{message, revisit, guard}], as the guard
-    stood after `week`. A line only where a change has a weekly path this season or could not be read; nothing
-    for a change with no path yet (it would only raise the fold's warning count). On a fire the message asks
-    'Switch it off?'. guard = the change's id, so for_roster can keep them on the owner's wrap only."""
+    stood after `week`. A line only where a change has a weekly path this season or its entry could not be read;
+    nothing for a change with no path yet (it would only raise the fold's warning count), and nothing at all when
+    the state file itself is missing or broken (with_guard prints a build-log note). On a fire the message asks
+    'Switch it off?' until the owner has answered. guard = the change's id, so for_roster can keep them on the
+    owner's wrap only."""
     import protocol as P
     import season_guard as SG
     doc = doc if isinstance(doc, dict) else {"changes": [], "state": SG.NOT_EVALUATED}
     if doc.get("state") == SG.NOT_EVALUATED:
-        return [{"message": SG._fit("Season guard: not evaluated this week."),
-                 "revisit": SG._fit("The guard file could not be read; no number changes.", "No number changes."),
-                 "guard": "season_guard"}]
+        return []
     out = []
     for e in doc.get("changes") or []:
         gid = str(e.get("id") or "season_guard") if isinstance(e, dict) else "season_guard"
@@ -737,7 +737,12 @@ def guard_notes(doc: dict | None, season: int, week: int | None) -> list[dict]:
         msg = SG.wrap_line(e, season)
         if not msg:
             continue
-        if SG.fired(e, season):
+        word = SG.answer_of(e, season)
+        if word == "off":
+            revisit = SG._fit("Your word is in; a normal switch PR turns it off. No number changes until then.")
+        elif word == "keep":
+            revisit = SG._fit("Kept on your word; still watched each week.")
+        elif SG.fired(e, season):
             # KISS (chief of staff, 25 Dec 2026): no reminder of a past season measured on another build;
             # the line says only what the owner's word does.
             revisit = SG._fit("Your word switches it off at the next weekly fit.")
@@ -758,7 +763,9 @@ def with_guard(wrap: dict | None, season: int, week: int | None, doc: dict | Non
     try:
         import season_guard as SG
         if doc is None:
-            doc, _ = SG.load_merged(SG.state_path())
+            doc, warns = SG.load_merged(SG.state_path())
+            for w in warns:
+                print(f"season guard (build log only): {w}")
         notes = guard_notes(doc, season, week)
     except Exception as e:  # noqa: BLE001  (the wrap stands without it)
         notes = [{"message": f"Season guard not evaluated ({type(e).__name__}).", "revisit": "No number changes.",

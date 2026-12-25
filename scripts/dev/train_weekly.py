@@ -765,7 +765,6 @@ def overlay(branch_models: Path, models: Path = MODELS, build=None) -> dict:
 GUARD = CACHE / "guard"
 GUARD_ID = "rb_share_split"
 GUARD_POS = "RB"
-GUARD_MIN_WEEKS = 6
 GUARD_VERSION = 1
 GUARD_ONE_OFF = ("wf/RB.json.gz", "bakeoff/champ.json.gz")     # + at least one rows_delta_<season>.json.gz
 GUARD_SHIFT_MIN = 300          # rainx.frame: a walk-forward median shift needs more than 300 earlier graded rows
@@ -977,69 +976,43 @@ def guard_pairs(on_st: dict, off_st: dict, on_M: dict, off_M: dict, season: int,
     return rows, [k[2] for k in order], w_on
 
 
-def guard_rule(min_weeks: int = GUARD_MIN_WEEKS) -> dict:
-    import protocol as P
-    return {"kind": "monitor", "min_weeks": int(min_weeks), "z": "protocol.SEASON_BLOCK_Z", "z_cut": P.SEASON_BLOCK_Z,
-            "rows": "all", "reversible": False}
-
-
-# FALLBACK, removed by the chief of staff at integration: season_guard.evaluate (branch claude/season-guard-build)
-# is THE evaluator. Same rule: stats.paired_diff per week on rows with week <= w, protocol.clearly_worse, at least
-# min_weeks graded weeks, not reversible.
-def _guard_evaluate_fallback(rows: list, rule: dict) -> dict:
-    import protocol as P
-    import stats
-    weeks = sorted({int(r[0]) for r in rows})
-    path, fire = [], None
-    for i, w in enumerate(weeks):
-        sub = [r for r in rows if int(r[0]) <= w]
-        ea = [r[2] - r[4] for r in sub]
-        eb = [r[3] - r[4] for r in sub]
-        res = stats.paired_diff(ea, eb, clusters=[r[1] for r in sub])
-        pts = math_fsum(abs(x) - abs(y) for x, y in zip(ea, eb))
-        path.append({"week": w, "rows": len(sub), "points": pts, "z": res["z"]})
-        if fire is None and i + 1 >= int(rule.get("min_weeks", GUARD_MIN_WEEKS)) and P.clearly_worse(res["z"]):
-            fire = w
-    return {"state": "off" if fire is not None else "on", "off_after_week": fire, "path": path}
-
-
-def math_fsum(it):
-    import math
-    return math.fsum(it)
-
-
-def guard_evaluate(rows: list, rule: dict) -> tuple[dict, str]:
-    """(state, evaluator): season_guard.evaluate when it is importable and returns this contract's shape, else the
-    fallback above."""
-    try:
-        import season_guard as SG
-        got = SG.evaluate(rows, rule)
-        if isinstance(got, dict) and "path" in got and got.get("state") in ("on", "off"):
-            return {"state": got["state"], "off_after_week": got.get("off_after_week"),
-                    "path": [{k: p[k] for k in ("week", "rows", "points", "z")} for p in got["path"]]}, \
-                "season_guard.evaluate"
-    except ImportError:
-        pass
-    return _guard_evaluate_fallback(rows, rule), "train_weekly fallback"
-
-
 def _sha(path: Path) -> str:
     import hashlib
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def _guard_load_state(sf: Path) -> dict:
+    """The weekly state file as season_guard reads it, or an empty doc when there is none. A file that does not
+    read cleanly is an error (SystemExit naming why): never silently started afresh, so a flag is never lost."""
+    import season_guard as SG
+    if not Path(sf).exists():
+        return {"version": GUARD_VERSION, "changes": []}
+    doc, warns = SG.load(sf)
+    if doc.get("state") == SG.NOT_EVALUATED or warns:
+        raise SystemExit(f"season guard: the state file {sf} does not read cleanly ({(warns or ['?'])[0]}); "
+                         "check it by hand before the next evaluation")
+    return json.loads(Path(sf).read_text())
+
+
 def guard_eval(season: int, week: int, change: str = GUARD_ID, on_wf: Path | None = None,
                off_wf: Path | None = None, on_mat: Path | None = None, off_mat: Path | None = None,
-               out: Path | None = None, pos: str = GUARD_POS, min_weeks: int = GUARD_MIN_WEEKS, now=None) -> dict:
+               out: Path | None = None, pos: str = GUARD_POS, config: Path | None = None, now=None) -> dict:
     """The weekly evaluation (contract: reports/season_guard_arm.md). Pairs the two arms' graded rows of the season
-    up to `week`, evaluates the season-to-date path and writes out/<id>/pairs_<season>.json.gz and
-    out/season_guard_state.json atomically (both written only after every check passed). Returns the change's
-    state entry."""
+    up to `week` and re-evaluates the change's season with season_guard.update (the one evaluator; the rule is the
+    entry's own, from data/season_guard.json). Writes out/<id>/pairs_<season>.json.gz and
+    out/season_guard_state.json atomically, in season_guard's own format (what the tell path reads), only after
+    every check passed. What was told, the owner's answer and a flag of the same season are kept (a flag stays for
+    the season); a new season starts on watch. Returns the season's state (with the arm's audit keys)."""
     import datetime as dt
     import gzip
+    import hashlib
+    import copy
     import protocol as P
+    import season_guard as SG
     out = Path(out or GUARD)
     gd = out / change
+    entry = guard_change(change, config)
+    min_weeks = SG._rule(entry["rule"])
     on_wf = Path(on_wf or WF / f"{pos}.json.gz")
     off_wf = Path(off_wf or gd / "wf" / f"{pos}.json.gz")
     on_mat = Path(on_mat or MAT)
@@ -1047,35 +1020,38 @@ def guard_eval(season: int, week: int, change: str = GUARD_ID, on_wf: Path | Non
     on_st, off_st = _guard_wf(on_wf, pos), _guard_wf(off_wf, pos)
     rows, keys, weeks = guard_pairs(on_st, off_st, guard_matrix(on_mat, pos), guard_matrix(off_mat, pos),
                                     season, week, change, pos)
-    rule = guard_rule(min_weeks)
-    res, how = guard_evaluate(rows, rule)
     s = int(season)
     sf = out / "season_guard_state.json"
-    old = json.loads(sf.read_text()) if sf.exists() else {}
-    prev = (old.get("changes", {}).get(change) or {}) if old.get("season") == s else {}
-    state, off_after = res["state"], res["off_after_week"]
-    if prev.get("state") == "off" and prev.get("off_after_week") is not None:     # not reversible in a season
-        if off_after is None or int(prev["off_after_week"]) < int(off_after):
-            state, off_after = "off", int(prev["off_after_week"])
+    old = _guard_load_state(sf)
+    prev = next((e for e in old.get("changes") or [] if isinstance(e, dict) and e.get("id") == change), None)
+    base = copy.deepcopy(entry)
+    base["seasons"] = copy.deepcopy((prev or {}).get("seasons") or {})
+    new = SG.update(SG.with_answers(base), s, rows)
+    st = new.get("seasons", {}).get(str(s)) if isinstance(new, dict) else None
+    if not isinstance(st, dict) or st.get("state") not in SG.STATES or not isinstance(st.get("path"), list) \
+            or "flag_after_week" not in st:
+        raise RuntimeError(f"season guard {change}: season_guard.update returned the wrong shape: {str(st)[:200]}")
     body = gzip.compress(json.dumps({"version": GUARD_VERSION, "id": change, "pos": pos, "season": s,
                                      "through_week": int(week), "rows": rows, "keys": keys},
                                     separators=(",", ":")).encode(), 9, mtime=0)
-    import hashlib
-    rel = f"guard/{change}/pairs_{s}.json.gz"
-    entry = {"pos": pos, "through_week": int(week), "min_weeks": int(min_weeks), "z_cut": P.SEASON_BLOCK_Z,
-             "state": state, "off_after_week": off_after, "path": res["path"], "pairs": rel,
-             "pairs_sha256": hashlib.sha256(body).hexdigest(),
-             "arms": {"off": {"file": str(off_wf), "sha256": _sha(off_wf), "weeks": weeks},
-                      "on": {"file": str(on_wf), "sha256": _sha(on_wf), "weeks": weeks}},
-             "evaluator": how}
-    changes = dict(old.get("changes", {})) if old.get("season") == s else {}
-    changes[change] = entry
+    st.update({"through_week": int(week), "min_weeks": int(min_weeks), "z_cut": P.SEASON_BLOCK_Z,
+               "pairs": f"guard/{change}/pairs_{s}.json.gz", "pairs_sha256": hashlib.sha256(body).hexdigest(),
+               "arms": {"off_arm": {"file": str(off_wf), "sha256": _sha(off_wf), "weeks": weeks},
+                        "on_arm": {"file": str(on_wf), "sha256": _sha(on_wf), "weeks": weeks}}})
+    why = SG._entry_problem(new)
+    if why:
+        raise RuntimeError(f"season guard {change}: the new state does not read back ({why})")
+    changes = [e for e in old.get("changes") or [] if not (isinstance(e, dict) and e.get("id") == change)]
+    changes.append(new)
     when = (now or dt.datetime.now(dt.timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    doc = {"version": GUARD_VERSION, "written": when, "changes": changes}
+    _, warns = SG._check(copy.deepcopy(doc), sf.name)
+    if warns:
+        raise RuntimeError(f"season guard {change}: the state file would not read back ({warns[0]})")
     gd.mkdir(parents=True, exist_ok=True)
     _atomic_write(gd / f"pairs_{s}.json.gz", body)
-    _atomic_write(sf, (json.dumps({"version": GUARD_VERSION, "season": s, "written": when, "changes": changes},
-                                  indent=1, sort_keys=True) + "\n").encode())
-    return entry
+    _atomic_write(sf, (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode())
+    return st
 
 
 
@@ -1089,9 +1065,7 @@ def guard_eval(season: int, week: int, change: str = GUARD_ID, on_wf: Path | Non
 # raw file replaces the link, copy on write; the shared file is never touched) and any read of the on arm's rows.
 # The change itself is read as data and applied in memory in the rows child (share_split_pos: model.SHARE_SPLIT_POS
 # without the removed positions); scripts/model.py is never edited.
-GUARD_CONFIG = ROOT / "data" / "season_guard.json"
-# DEFAULT, for the chief of staff: data/season_guard.json (job 1's entries on main) replaces it when it exists.
-GUARD_DEFAULT = {GUARD_ID: {"id": GUARD_ID, "pos": "RB", "switch": {"kind": "share_split_pos", "remove": ["RB"]}}}
+GUARD_CONFIG = ROOT / "data" / "season_guard.json"        # the guarded changes (season_guard's format)
 GUARD_SUBSTEPS = ("packs", "tree", "fstore_seed", "rows", "store", "champ", "matrix", "extend", "current", "tag",
                   "verify")
 GUARD_CHILD = ("rows", "store", "champ", "matrix", "extend", "current", "verify")   # in a fenced child process
@@ -1105,18 +1079,21 @@ class GuardFence(RuntimeError):
 
 
 def guard_change(change: str = GUARD_ID, config: Path | None = None) -> dict:
-    """The guarded change as data: data/season_guard.json's entry when the file exists, else the built-in default
-    (only for GUARD_ID). Raises SystemExit for an unknown id or switch kind."""
+    """The guarded change as data: its entry in data/season_guard.json (season_guard's format, read through
+    season_guard.load). Raises SystemExit naming the reason for a missing or unreadable file, an unknown id, a bad
+    entry or a switch kind with no reader."""
+    import season_guard as SG
     f = Path(config or GUARD_CONFIG)
-    if f.exists():
-        d = json.loads(f.read_text())
-        ch = d.get("changes", d)
-        e = ch.get(change) if isinstance(ch, dict) else next((x for x in ch if x.get("id") == change), None)
-    else:
-        e = GUARD_DEFAULT.get(change)
+    if not f.exists():
+        raise SystemExit(f"season guard: {f} is missing: no guarded change to read")
+    doc, warns = SG.load(f)
+    if doc.get("state") == SG.NOT_EVALUATED:
+        raise SystemExit(f"season guard: {f} does not read ({doc.get('why')})")
+    e = next((x for x in doc["changes"] if isinstance(x, dict) and x.get("id") == change), None)
     if not e:
-        raise SystemExit(f"season guard: no entry for {change}")
-    e = {"id": change, **e}
+        raise SystemExit(f"season guard: no entry for {change} in {f}")
+    if e.get("state") == SG.NOT_EVALUATED:
+        raise SystemExit(f"season guard {change}: its entry in {f} does not read ({e.get('why')})")
     if (e.get("switch") or {}).get("kind") != "share_split_pos" or e.get("pos") != GUARD_POS:
         raise SystemExit(f"season guard {change}: switch {e.get('switch')} at {e.get('pos')} has no reader yet "
                          f"(only share_split_pos at {GUARD_POS})")
@@ -1498,8 +1475,8 @@ def guard_run(season: int, week: int, report: Path | None = None, change: str = 
         else:
             t = time.time()
             e = guard_eval(season, week, change, out=root)
-            out.update(ok=True, state=e["state"], off_after_week=e["off_after_week"],
-                       eval_s=round(time.time() - t, 1), evaluator=e["evaluator"])
+            out.update(ok=True, state=e["state"], flag_after_week=e["flag_after_week"],
+                       eval_s=round(time.time() - t, 1))
     except (Exception, SystemExit) as e:  # noqa: BLE001  (the guard never fails the exports' run)
         out["why"] = f"{type(e).__name__}: {str(e)[:300]}"
     log(f"season guard {change}: " + ("ok, " + out.get("state", "") if out["ok"] else f"FAILED ({out['why']}): "
@@ -1681,8 +1658,9 @@ def main(argv=None) -> int:
         e = guard_eval(s, w, a.id, a.on_wf, off, a.on_mat, a.off_mat, out)
         last = e["path"][-1] if e["path"] else {}
         log(f"season guard {a.id} {s} through week {w}: {e['state']}"
-            + (f" after week {e['off_after_week']}" if e["off_after_week"] is not None else "")
-            + f"; z {last.get('z')} over {len(e['path'])} weeks, {last.get('rows')} rows ({e['evaluator']})")
+            + (f" after week {e['flag_after_week']}" if e["flag_after_week"] is not None else "")
+            + f"; z {last.get('z')} over {len(e['path'])} weeks, {last.get('rows')} rows (season_guard.evaluate)"
+            + (" (a flag only tells: nothing switches off without the owner's word)" if e["state"] == "flag" else ""))
         return 0
     if a.cmd == "save-store":
         rep = CACHE / "blend" / "train_weekly.json"

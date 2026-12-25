@@ -139,13 +139,15 @@ class PageWarning(Files):
             check_words(self, fire[0])
             self.assertEqual(SG.owner_warnings(SEASON + 1, self.state("fire")), [])   # another season: nothing
 
-    def test_malformed_state_one_soft_line_never_a_fire(self):
-        with mock.patch.object(SG, "DEFAULT", self.entries):
-            out = SG.owner_warnings(SEASON, self.state("malformed"))
-        self.assertEqual(len(out), 1)
-        self.assertTrue(out[0].startswith("Season guard not evaluated ("), out)
-        self.assertNotIn("missed by more", out[0])
-        check_words(self, out[0])
+    def test_malformed_or_missing_state_no_line_only_a_build_log_note(self):
+        import contextlib
+        import io
+        for p in (self.state("malformed"), self.dir / "missing.json"):
+            buf = io.StringIO()
+            with mock.patch.object(SG, "DEFAULT", self.entries), contextlib.redirect_stdout(buf):
+                out = SG.owner_warnings(SEASON, p)
+            self.assertEqual(out, [])                                     # never a page line, never a fire
+            self.assertIn("season guard (build log only): Season guard not evaluated (", buf.getvalue())
 
     def test_the_line_goes_after_the_other_teams_snapshot(self):
         """build_board.py: base_warnings (handed to every other team) is snapshotted BEFORE the guard's line."""
@@ -216,8 +218,15 @@ class WrapNotes(Files):
         self.assertIn("after Week 7", n["message"])
 
     def test_malformed(self):
-        (n,) = self.notes("malformed")
-        self.assertEqual(n["message"], "Season guard: not evaluated this week.")
+        self.assertEqual(self.notes("malformed"), [])                     # a broken state file: no Wrap line
+        import contextlib
+        import io
+        buf = io.StringIO()
+        with mock.patch.object(SG, "state_path", return_value=self.state("malformed")), \
+                mock.patch.object(SG, "DEFAULT", self.entries), contextlib.redirect_stdout(buf):
+            w = wrap.with_guard(a_wrap([]), SEASON, 8)
+        self.assertEqual(w["scorecard"]["warnings"], [])
+        self.assertIn("season guard (build log only)", buf.getvalue())
         bad = copy.deepcopy(STATES["fire"])
         bad["changes"][0]["rule"]["kind"] = "auto_off"
         doc, _ = SG.load_merged(self.write("bad.json", bad), entries=self.write("e2.json", bad))
@@ -306,9 +315,13 @@ class Scorecard(Files):
 
     def test_owners_word_is_shown(self):
         st = copy.deepcopy(STATES["fire"])
-        st["changes"][0]["seasons"][str(SEASON)]["owner"] = {"word": "switch it off", "at": "2027-11-02T08:00:00Z"}
-        doc, _ = SG.load_merged(self.write("w.json", st), entries=self.entries)
-        self.assertIn('owner\'s word "switch it off"', G.season_guard_lines(doc, SEASON)[-1])
+        st["changes"][0]["seasons"][str(SEASON)]["owner"] = {"word": "off", "at": "2027-11-02T08:00:00Z"}
+        doc, w = SG.load_merged(self.write("w.json", st), entries=self.entries)
+        self.assertEqual(w, [])
+        self.assertIn('owner\'s word "off"', G.season_guard_lines(doc, SEASON)[-1])
+        st["changes"][0]["seasons"][str(SEASON)]["owner"] = {"word": "switch it off", "at": "x"}
+        doc, w = SG.load_merged(self.write("w2.json", st), entries=self.entries)
+        self.assertEqual(len(w), 1)                                       # only off / keep are answers
 
     def test_block_and_the_rest_unchanged(self):
         plain = G.markdown(res())

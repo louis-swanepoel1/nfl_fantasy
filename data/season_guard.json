@@ -12,6 +12,7 @@
       ],
       "remembers": {"season": 2025, "pair": "A->B", "z": -2.10},
       "rule": {"kind": "monitor", "min_weeks": 6, "z": "protocol.SEASON_BLOCK_Z", "rows": "all"},
+      "switch": {"kind": "share_split_pos", "remove": ["RB"]},
       "seasons": {}
     }
   ]
