@@ -251,6 +251,28 @@ class Load(unittest.TestCase):
             return e
         self.bad_entry_reads_not_evaluated(m)
 
+    def test_a_flag_the_path_does_not_bear_out_is_never_a_fire(self):
+        """Review, 25 Dec 2026: a state that says 'flag' at a week whose z is not below the cut (level, better,
+        exactly the cut, no z), or before the rule's graded week, is a bad file: not evaluated, no fire line."""
+        for z in (1.5, 0.0, -1.9, P.SEASON_BLOCK_Z, None):
+            def m(e, z=z):
+                w = e["seasons"]["2027"]["flag_after_week"]
+                next(r for r in e["seasons"]["2027"]["path"] if r["week"] == w)["z"] = z
+                return e
+            self.bad_entry_reads_not_evaluated(m)
+
+        def early(e):                                   # the 5th graded week, z far below the cut
+            st = e["seasons"]["2027"]
+            st["flag_after_week"] = st["path"][4]["week"]
+            return e
+        self.bad_entry_reads_not_evaluated(early)
+        e = entry(pairs=rows(range(1, 10), harm=lambda w: 3.0))
+        e["rule"] = dict(e["rule"], min_weeks=7)        # the entry's own rule counts: its flag after 6 is too early
+        doc, warnings = SG.load(self.write({"version": 1, "changes": [e]}))
+        self.assertEqual(len(warnings), 1)
+        self.assertFalse(SG.fired(doc["changes"][0], 2027))
+        self.assertIsNone(SG.page_line(doc["changes"][0], 2027))
+
     def test_a_good_state_round_trips(self):
         e = entry(pairs=rows(range(1, 10), harm=lambda w: 3.0))
         doc, warnings = SG.load(self.write({"version": 1, "changes": [e]}))

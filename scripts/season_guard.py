@@ -159,7 +159,7 @@ def _num(x) -> bool:
     return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
 
 
-def _season_problem(st) -> str | None:
+def _season_problem(st, min_weeks: int = GUARD_MIN_WEEKS) -> str | None:
     if not isinstance(st, dict):
         return "a season state is not a record"
     if st.get("state") not in STATES:
@@ -178,6 +178,10 @@ def _season_problem(st) -> str | None:
     f = st.get("flag_after_week")
     if (st["state"] == "flag") != (f is not None) or (f is not None and f not in weeks):
         return "the season's flag does not match its path"
+    if f is not None:   # a flag the path does not bear out is a bad file, never a fire (the rule, as evaluate)
+        i = weeks.index(f)
+        if i + 1 < min_weeks or not P.clearly_worse(path[i].get("z")):
+            return "the season's flag is not a fire by its path"
     return None
 
 
@@ -188,7 +192,7 @@ def _entry_problem(e) -> str | None:
         if not e.get(k):
             return f"it has no {k}"
     try:
-        _rule(e["rule"])
+        min_weeks = _rule(e["rule"])
     except ValueError as ex:
         return str(ex)
     seasons = e.get("seasons", {})
@@ -197,7 +201,7 @@ def _entry_problem(e) -> str | None:
     for s, st in seasons.items():
         if not str(s).isdigit():
             return f"season {s!r} is not a year"
-        why = _season_problem(st)
+        why = _season_problem(st, min_weeks)
         if why:
             return f"season {s}: {why}"
     return None
