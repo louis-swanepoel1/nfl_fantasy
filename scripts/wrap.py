@@ -458,6 +458,19 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
           season: int, week: int, run_experiments: bool = True, ledger_dir=None,
           settled_after: float | None = None, any_age: bool = False, all_rosters: list | None = None,
           use_cache: bool = True) -> dict:
+    """The wrap (_build: cached as before), then the season guard's notes added to its scorecard warnings
+    (with_guard): after the cache is read and never into it, so a fire that came after the cache shows and a
+    note is never doubled."""
+    out = _build(U, f, league_id, roster_id, sleeper_players, scoring, season, week, run_experiments=run_experiments,
+                 ledger_dir=ledger_dir, settled_after=settled_after, any_age=any_age, all_rosters=all_rosters,
+                 use_cache=use_cache)
+    return with_guard(out, season, week)
+
+
+def _build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dict, scoring: dict,
+           season: int, week: int, run_experiments: bool = True, ledger_dir=None,
+           settled_after: float | None = None, any_age: bool = False, all_rosters: list | None = None,
+           use_cache: bool = True) -> dict:
     """Cached a day while stat corrections can still land; a wrap built after `settled_after`
     (epoch seconds: the week's last kickoff + SETTLED_DAYS) is kept for good. any_age: the fast
     path for team-news builds keeps whatever is cached (the wrap takes ~15-25 minutes on CI).
@@ -470,8 +483,8 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
         if not any_age and cached.get("version") != WRAP_VERSION:
             # Built by older rules: the matchup, lineups and player reviews are rebuilt; the slow
             # experiments are kept (the fast path keeps whatever is cached).
-            out = build(U, f, league_id, roster_id, sleeper_players, scoring, season, week, run_experiments=False,
-                        ledger_dir=ledger_dir, all_rosters=all_rosters, use_cache=False)
+            out = _build(U, f, league_id, roster_id, sleeper_players, scoring, season, week, run_experiments=False,
+                         ledger_dir=ledger_dir, all_rosters=all_rosters, use_cache=False)
             out.update({k: cached[k] for k in ("experiments", "control", "scorecard", "challengers") if k in cached})
             mtime = cache.stat().st_mtime   # keep the cache's age: it says when the week was graded
             cache.write_text(json.dumps(out))
@@ -482,8 +495,8 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
     if cached is not None:
         if any_age or all_rosters is None or "by_roster" in cached:
             return cached
-        extra = build(U, f, league_id, roster_id, sleeper_players, scoring, season, week, run_experiments=False,
-                      ledger_dir=ledger_dir, all_rosters=all_rosters, use_cache=False)
+        extra = _build(U, f, league_id, roster_id, sleeper_players, scoring, season, week, run_experiments=False,
+                       ledger_dir=ledger_dir, all_rosters=all_rosters, use_cache=False)
         cached["by_roster"] = extra.get("by_roster") or {}
         mtime = cache.stat().st_mtime   # keep the cache's age: it says when the week was graded
         cache.write_text(json.dumps(cached))
@@ -686,9 +699,69 @@ def for_roster(wrap: dict | None, roster_id: int, owner_id: int) -> dict | None:
     out = {k: v for k, v in wrap.items() if k != "by_roster"}
     if roster_id == owner_id:
         return out
+    sc = out.get("scorecard")
+    if isinstance(sc, dict) and isinstance(sc.get("warnings"), list):   # the season guard tells the owner only
+        out["scorecard"] = dict(sc, warnings=[w for w in sc["warnings"] if not (isinstance(w, dict) and w.get("guard"))])
     mine = (wrap.get("by_roster") or {}).get(str(roster_id))
     if mine:
         out.update(mine)
     else:
         out.update({"lineup": None, "players": [], "scenarios": []})
     return out
+
+
+# ---------------------------------------------------------------------------
+# The season guard's notes (owner, 25 Dec 2026, "Watch and tell"; scripts/season_guard.py)
+# ---------------------------------------------------------------------------
+def guard_notes(doc: dict | None, season: int, week: int | None) -> list[dict]:
+    """Pure: the season guard's lines for the Wrap's Scorecard fold, [{message, revisit, guard}], as the guard
+    stood after `week`. A line only where a change has a weekly path this season or could not be read; nothing
+    for a change with no path yet (it would only raise the fold's warning count). On a fire the message asks
+    'Switch it off?'. guard = the change's id, so for_roster can keep them on the owner's wrap only."""
+    import protocol as P
+    import season_guard as SG
+    doc = doc if isinstance(doc, dict) else {"changes": [], "state": SG.NOT_EVALUATED}
+    if doc.get("state") == SG.NOT_EVALUATED:
+        return [{"message": SG._fit("Season guard: not evaluated this week."),
+                 "revisit": SG._fit("The guard file could not be read; no number changes.", "No number changes."),
+                 "guard": "season_guard"}]
+    out = []
+    for e in doc.get("changes") or []:
+        gid = str(e.get("id") or "season_guard") if isinstance(e, dict) else "season_guard"
+        if isinstance(e, dict) and e.get("state") == SG.NOT_EVALUATED:
+            out.append({"message": SG.wrap_line(e, season),
+                        "revisit": SG._fit("Its entry could not be read; no number changes.", "No number changes."),
+                        "guard": gid})
+            continue
+        e = SG.as_of(e, season, week)
+        msg = SG.wrap_line(e, season)
+        if not msg:
+            continue
+        if SG.fired(e, season):
+            rem = e.get("remembers") if isinstance(e.get("remembers"), dict) else {}
+            tail = "Your word switches it off at the next weekly fit."
+            revisit = (SG._fit(f"{rem['season']} was clearly worse the same way (z {SG._fz(rem['z'])}). {tail}", tail)
+                       if rem.get("season") and isinstance(rem.get("z"), (int, float)) else SG._fit(tail))
+        else:
+            n = e.get("rule", {}).get("min_weeks", SG.GUARD_MIN_WEEKS)
+            revisit = SG._fit(f"Flag at z below {P.SEASON_BLOCK_Z:g} after {n} graded weeks.")
+        out.append({"message": msg, "revisit": revisit, "guard": gid})
+    return out
+
+
+def with_guard(wrap: dict | None, season: int, week: int | None, doc: dict | None = None) -> dict | None:
+    """The wrap with the guard's notes in scorecard['warnings'] (a fresh list; earlier guard notes replaced, so
+    never doubled). No scorecard: unchanged. Soft: any failure leaves the wrap as it was, plus one plain note."""
+    if not isinstance(wrap, dict) or not isinstance(wrap.get("scorecard"), dict):
+        return wrap
+    sc = wrap["scorecard"]
+    kept = [w for w in sc.get("warnings") or [] if not (isinstance(w, dict) and w.get("guard"))]
+    try:
+        import season_guard as SG
+        if doc is None:
+            doc, _ = SG.load_merged(SG.state_path())
+        notes = guard_notes(doc, season, week)
+    except Exception as e:  # noqa: BLE001  (the wrap stands without it)
+        notes = [{"message": f"Season guard not evaluated ({type(e).__name__}).", "revisit": "No number changes.",
+                  "guard": "season_guard"}]
+    return dict(wrap, scorecard=dict(sc, warnings=kept + notes))
