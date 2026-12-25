@@ -247,6 +247,15 @@ Results first:
 | Later-weeks lean (WR 0.30) | Not computable before 2021: it is a share between the Blend and Base | saved: +0.58%, z 5.2, 2-SE path (not re-walked) | none | none | not run | 2-SE (saved) / none |
 | Hurt-teammate mix | Not computable before 2021: the hurt family's chance starts with 2020 data | saved: +0.07%, z 2.72, targeted +1.15% (z 2.58), small win (not re-walked) | none | none | not run | small win (saved) / none |
 
+SE ratio basis (project manager's check, 26 Dec): the ratio is taken on the pooled SE in points (RB 0.00083 / 0.00073 =
+1.14; QB 0.00598 / 0.00777 = 0.77). The table's SE column is in % of the miss, where the ratios are 1.12 and 0.74.
+Same result against the bars on either basis.
+
+Project manager's re-check (26 Dec): weights re-computed (0 of 133 season-week sets differ through 2026; 2027 rows as
+in section 1), the patch still applies, `scripts/protocol.py` unmodified, `data/fit_seasons.json` ships `ramp_cut`
+true and `ramp_renorm` false, touched suites pass with numpy hidden (77, 17 skipped) and with numpy (35),
+docs_check 0. The figures above match `reports/longer_history_rescore.json`.
+
 Pick-right on all pairs: RB 59.34% to 59.38% (six, 25,116 pairs), 60.00% to 59.98% (wide, 33,947). QB 60.92% to
 61.03% (six, 25,116), 60.21% to 60.29% (wide, 60,354).
 
