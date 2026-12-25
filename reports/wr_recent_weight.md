@@ -270,3 +270,12 @@ Recorded in the registry under `wr_recent_weight`: `share_family_a_l4` (12 cells
 `base_points_cells` (every cell refitted), `base_points_nested`, `stage1_gate`, and the primary `served_nested_pick`
 with the result "no form passes stage 1". Unregistered looks, reported above and choosing nothing: the cells without
 2022; games 3-5 split by whether the 6-game window holds last season's games. Stage 2 was not run.
+
+## Stage 2 (served Blend): not run
+
+Stage 1's gate failed, so by the registered rule nothing was wired and no Blend arm was rebuilt: `model.py` is
+unchanged, there is no `WR_RECENT_FORM` switch, `FIELDS_VERSION` stays 20, and nothing live changed. The primary
+`served_nested_pick` is recorded as "no form passes stage 1". The seven stage-2 diagnostics (`served_seed2`,
+`served_seed3`, `served_noise_s1_s2`, `served_trigger_off`, `served_clean_seasons`, `served_base_member`,
+`week16_named`) are recorded in the registry as not run. The one lead left is the games 3-5 "keep last season's
+games longer" reading above. It needs its own registration and nested test before any Blend work.
