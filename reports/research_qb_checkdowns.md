@@ -47,6 +47,90 @@ Splits, net of the control (target share in points of share; receiving points a 
 - No split reaches 2 SE net of the control on target share or receiving points, in either direction. With the same backs on both sides (no other back with 25%+ of RB touches in or out) the net share change is -0.02 (z -0.1).
 - The lead-and-pass back loses share under a new QB (-1.57) and so does his no-change twin (-0.74); other backs gain (+0.92) as theirs do (+0.61). That is regression to the mean.
 
+## Round 2: the floor
+
+Owner's second half: "Higher floor maybe?" Measured 25 Dec 2026. Research only.
+
+- **Is a back's floor higher under a new QB? Not shown.** Results landed under the low end of his range (p10: the number he should beat nine times in ten) on 4.29% of new-QB rows and 4.85% of the rest: -0.56 ± 0.74 points, z -0.76 (863 new-QB rows, 6,330 others). One kind of back hints at it: the lead-and-pass back, 4.22% (7 of 166) against 7.91% (104 of 1,315), -3.69 ± 1.73, z -2.14. That rests on 7 results and was the second of four groups looked at, so it is weak.
+- **Does the card's range already show it? The card treats the two groups alike, and nothing is missing overall.** New-QB backs are projected lower (7.86 against 8.67 points), so their low end is lower (1.35 against 1.77) and their range is about as wide for the projection (1.77 against 1.69 times it). Results sit as far above the low end in both groups: 6.80 against 6.88 points (-0.07 ± 0.24, z -0.30). Under 10% land below it in both groups because every row here is a back who played, while the card's range leaves room for a back who sits.
+
+### How often the result fell outside the card's range
+
+Share of results under the low end (p10) and over the high end (p90); new-QB rows against rows with no QB change; the target is 10% each. Differences are in percentage points, ± one standard error (games as clusters).
+
+| Backs | n new-QB / rest | Under p10, new QB | Under p10, rest | Difference | z | Over p90, new QB | Over p90, rest | Difference | z |
+|---|---|---|---|---|---|---|---|---|---|
+| All backs | 863 / 6330 | 4.29% | 4.85% | -0.56 ± 0.74 | -0.76 | 12.28% | 11.01% | +1.27 ± 1.17 | +1.09 |
+| Lead only | 104 / 581 | 7.69% | 6.20% | +1.50 ± 2.82 | +0.53 | 12.50% | 10.84% | +1.66 ± 3.49 | +0.47 |
+| Pass-catching only | 81 / 576 | 6.17% | 5.04% | +1.14 ± 2.85 | +0.40 | 4.94% | 13.37% | -8.43 ± 2.81 | -3.00 |
+| Lead and pass (both) | 166 / 1315 | 4.22% | 7.91% | -3.69 ± 1.73 | -2.14 | 12.65% | 11.41% | +1.24 ± 2.71 | +0.46 |
+| Other backs | 512 / 3858 | 3.32% | 3.58% | -0.26 ± 0.88 | -0.29 | 13.28% | 10.55% | +2.73 ± 1.59 | +1.72 |
+
+| Season | n new-QB / rest | Under p10, new QB | Under p10, rest | Difference | z | Over p90, new QB | Over p90, rest | Difference | z |
+|---|---|---|---|---|---|---|---|---|---|
+| 2021 | 134 / 1069 | 3.73% | 4.49% | -0.76 ± 1.69 | -0.45 | 9.70% | 10.85% | -1.15 ± 2.93 | -0.39 |
+| 2022 | 180 / 1166 | 4.44% | 4.54% | -0.10 ± 1.77 | -0.06 | 12.22% | 11.06% | +1.16 ± 2.58 | +0.45 |
+| 2023 | 154 / 1125 | 4.54% | 3.64% | +0.90 ± 1.70 | +0.53 | 13.64% | 10.76% | +2.88 ± 2.99 | +0.96 |
+| 2024 | 114 / 1142 | 3.51% | 5.69% | -2.18 ± 2.21 | -0.99 | 12.28% | 10.33% | +1.95 ± 3.05 | +0.64 |
+| 2025 | 164 / 1126 | 4.88% | 5.33% | -0.45 ± 1.68 | -0.27 | 12.80% | 11.81% | +0.99 ± 2.42 | +0.41 |
+| 2026 | 117 / 702 | 4.27% | 5.70% | -1.43 ± 1.98 | -0.72 | 12.82% | 11.40% | +1.43 ± 3.60 | +0.40 |
+
+- No season alone shows it; five of six lean the same way, none past z -1. 2026 is one season among six.
+- At a similar projection the gap is nil: by projection third, +0.08 (z +0.11), -0.31 (z -0.22), -1.19 (z -0.72) points.
+- The pass-catching-only back under a new QB went over his high end less often (4.94% against 13.37%, z -3.00, 81 rows). Nobody asked that question beforehand, so it is a note, not a finding.
+
+### The gate, and what was registered when
+
+- One correction was written into `reports/registry/qb_checkdowns_floor.jsonl` (commit cef3f57a) **before any floor rate was measured**. It was conditional: scored only if new-QB rows land under p10 clearly less often (z -2 or beyond, 100+ rows) in the first passing group of a fixed order: all new-QB backs, lead-and-pass, lead only, pass-catching only. Had the gate failed, it would have been closed as not run.
+- **The gate passed, weakly, in the second group (lead-and-pass):** all new-QB backs z -0.76 (fails); lead-and-pass z -2.14 (passes); lead only z +0.53; pass-catching only z +0.40 with 81 rows. Four groups were looked at, so one pass at z -2 is weak evidence, and it stands on 7 results under p10: two or three more would fail it.
+
+### The registered correction (floor_shift): scored, no measured win
+
+The correction: for a lead-and-pass back under a new QB, raise the low end by a constant learned from earlier seasons only, never above p25. It needs 100 earlier rows, so it is 0 for 2021-24 and 2.8 points for 2025 and 2026 (52 rows moved). Scored on the usual loss for a p10 (pinball loss: the cost of a low end that is too low or too high).
+
+| Season | Rows | Raise (points) | Earlier rows | Gain in p10 loss | z | Lead-and-pass new-QB rows under p10, before → after |
+|---|---|---|---|---|---|---|
+| 2021 | 1203 | 0 | 0 | 0 | 0 | 2 → 2 of 24 |
+| 2022 | 1346 | 0 | 24 | 0 | 0 | 0 → 0 of 21 |
+| 2023 | 1279 | 0 | 45 | 0 | 0 | 3 → 3 of 34 |
+| 2024 | 1256 | 0 | 79 | 0 | 0 | 0 → 0 of 32 |
+| 2025 | 1290 | 2.8 | 111 | +0.0032 ± 0.0023 | +1.40 | 1 → 2 of 32 |
+| 2026 | 819 | 2.8 | 143 | +0.0006 ± 0.0040 | +0.16 | 1 → 4 of 23 |
+| Pooled (seasons equal) | 7193 | | | +0.0006 ± 0.0008 (0.09% of 0.7518) | +0.84 | 7 → 11 of 166 (4.22% → 6.63%) |
+
+- **On the rows it moves** (166): gain 0.0284 ± 0.0266, z +1.07, 2.2% of their p10 loss (1.271). On all 863 new-QB rows: under p10 4.29% → 4.75%.
+- **`protocol.verdict`: adopt True, path "sound"** (pooled z +0.84 and targeted z +1.07 are both above -1; no season clearly worse). It fails the 2-SE path ("pooled gain not above 2 SE (z 0.84)", "pooled gain under 0.5% of the error (0.09%)") and the small-win path (same first reason). Expected realised gain: 0.014% of the p10 loss. Not on the watch list.
+- **Read it for what it is.** The sound path passes anything with a stated reason that does no measured harm. This is not a measured win: under one standard error, two scored seasons, 55 rows, and the "6 of 6 seasons won or tied" is four seasons where nothing moved. In 2026 the raise overshot: 4 of 23 landed under the new low end (17%). The gate that lets it in is itself weak.
+- **Miss size and pick-right on close pairs are exactly unchanged**: only the low end moves, the number itself (p50) does not (asserted in the script).
+
+Every variant:
+
+| Variant | What it moves | Rows moved | Pooled gain (z) | Verdict |
+|---|---|---|---|---|
+| floor_shift (primary) | lead-and-pass new-QB rows | 52 | +0.0006 (+0.84) | adopt True, sound path |
+| floor_shift_role (diagnostic) | every new-QB row, one constant per role | 52 | +0.0006 (+0.84) | never adoptable; identical to the primary: lead only and pass-catching only never reach 100 earlier rows, and "other" derives 0 |
+| floor_shift_first_starts (diagnostic) | lead-and-pass rows whose new QB has under 16 career starts | 0 | 0 (0) | never adoptable; 94 rows in all, never 100 earlier ones, so it is the control |
+
+### What changed from round 1 and why
+
+Round 1 tested only the middle of the range (the median and the mean). The chief of staff asked for the floor half of the owner's question: measurement first, a correction only if the gate passed. It passed weakly, so the one registered correction was scored.
+
+### What was not checked
+
+- **774 of round 1's 7,967 rows have no point-in-time range** and are left out (133 of the 996 new-QB rows): every Week 18, 2026 Weeks 13-15 (the range table stops at 2026 Week 12), and 2021 Week 2. 2021's ranges are fitted on that season's earlier weeks alone.
+- **The projection under the range is our own model's walk-forward mean,** not the Blend's (no walk-forward Blend mean is stored per row). The chance of playing is the stored point-in-time one, without the later recalibration layer.
+- **Only backs who played are in the rows.** A back who sat scores no row here, so "under p10" runs below 10% for everyone (4.78% of all rows); the comparison between the two groups is the measure, not the level.
+- **Today's card spread** (a later, all-season setting) is a side check only: lead-and-pass z -2.44, all backs z -0.70. 2022-26 alone: lead-and-pass 3.52% against 8.35%, z -2.74.
+- The rebuilt range table at the served cut-off is close to, not identical with, `data/range_params.json` (largest p10 difference 0.1 on 87 rows of 2026 Week 12).
+- The lead-and-pass group by season was not tested for the gate (21-34 new-QB rows a season). `floor_shift_first_starts` was read literally (inside the gate group); the wider reading was not registered and not run.
+- 2026 is one season among six, and carries the correction's worst coverage.
+
+### Nothing is wired; a proposal for the owner, not a recommendation
+
+- No model file, switch, range file or page text changed.
+- `protocol.verdict` returns adopt on the sound path, so by the rules this is the owner's call: raise the low end by 2.8 points (capped at p25) for a lead-and-pass back in a new QB's first four starts.
+- The evidence for it is thin (above). The cheaper course is to leave the card as it is and re-score this at the end of the 2026 season with the same registration.
+
 ## 2. The registered correction (shift_all): scored, no gain
 
 The gate (a pre-declared cell with n ≥ 40 and |z| ≥ 2 on the mean residual) passed as written, 9 of 15 cells, so the primary was scored. The pass is mechanical (section 3). Rows: 7967 graded RB rows 2021-26, 996 targeted (new-QB) rows in 370 team-games (343 games as SE clusters). B = our number + c on targeted rows, A = our number as served; + means B is better.
@@ -147,7 +231,7 @@ Registered 2026-12-25T02:40:03 UTC (04:40 SAST, 25 Dec), result 2026-12-25T02:52
 ## 6. What was not checked
 
 - **Off-season QB changes and Week 1:** excluded by the registered event (it needs 2+ team games this season under another QB).
-- **Floors and ranges.** Only the median and the mean were tested. The owner's second question ("higher floor maybe?") is about the p10 on the card; whether a new-QB back's range is narrower or its floor higher was not measured. No usage change makes it unlikely, but it is not shown.
+- **Floors and ranges.** Round 1 tested only the median and the mean. The owner's second question ("higher floor maybe?") is answered in "Round 2: the floor" above: not shown for backs in general, a weak hint for the lead-and-pass back.
 - **Backs who changed role at the same time.** Only flagged (another back with 25%+ of RB touches in or out); not modelled.
 - **Expected against actual starter.** The expected starter did not start in 93 of 370 targeted team-games (25%), and 131 of 452 actual new-QB games were not flagged before kickoff. Residual where he did start: +1.62 (n 745); where he did not: +0.88 (n 251).
 - **True first starts are few before 2025.** Actual first starts flagged before kickoff, by season: 2021 3/25, 2022 6/33, 2023 9/33, 2024 4/29, 2025 16/32, 2026 21/29. Start-1 rows: 195 in all.
@@ -171,13 +255,16 @@ From the worktree root (numpy; `export OPENBLAS_NUM_THREADS=1`):
 ```
 python scripts/dev/checkdown/cd_measure.py   # about 30 s: usage, residual cells, gate; writes the measure JSON and .cache/checkdown/rows.json.gz
 python scripts/dev/checkdown/cd_score.py     # about 4 s: shift_all and the diagnostics from those rows; never re-appends a registry result
+python scripts/dev/checkdown/cd_floor.py        # round 2: the card's range rebuilt point in time, under-p10 and over-p90 rates, the gate; writes .cache/checkdown/floor_rows.json.gz
+python scripts/dev/checkdown/cd_floor_score.py  # round 2: floor_shift and its two diagnostics from those rows; never re-appends a registry result
 ```
 
 - `scripts/dev/checkdown/cd_common.py` (event, roles, loaders), `cd_measure.py`, `cd_score.py`
 - `reports/qb_checkdowns_measure.json`, `reports/qb_checkdowns_score.json`
 - `reports/registry/qb_checkdowns.jsonl` (registration and results)
+- Round 2: `scripts/dev/checkdown/cd_floor.py`, `cd_floor_score.py`; `reports/qb_checkdowns_floor.json`, `reports/qb_checkdowns_floor_score.json`; `reports/registry/qb_checkdowns_floor.jsonl`. `cd_floor.py` reads the own model's walk-forward means from `.cache/checkdown/sim_proj_pregame.json` (rebuilt there if missing).
 - Blend matrices and walk-forward files are read from the first of `.cache/blend`, `../basecheap/.cache/blend`, `../tridirect/.cache/blend` that loads (`CD_BLEND` overrides); this run used basecheap's.
 
 **Verification, 25 Dec 2026 (independent rerun).** Both scripts rerun: the two JSON files and the registry file are byte-identical. The self-check rebuilt 2973 team-games and 197 usage episodes from data cut off before their own week with the same event, role, expected starter and baseline; starters match `History.starter_of` on 3678 team-games (0 differ). The shift for season Y uses only seasons before Y (asserted, and recomputed by hand from the rows file: same constants and gains). Five targeted rows checked by hand against the nflverse weekly file (starters by week, start number, old QB, the back's role from carries and targets a game): all agree. Three of the five backs had a stat line that week and their targets match; two scored 0 with no line. Actual points are league scoring: one row is 9.67 points of kick-return yards over plain PPR, one is 1.0 over (not traced, consistent with a bonus). Control scores exactly 0.
 
-**Project review, 25 Dec 2026.** `cd_score.py` rerun again: score JSON, measure JSON and registry file byte-identical, no registry line appended. The branch's four commits change only `scripts/dev/checkdown/` and `reports/` (no `data/` file, switch, model file, page or backlog). `tests.test_protocol` and `tests.test_qb_context` pass with numpy hidden (58 tests, 4 skipped). No switch exists for this idea, so none is on. Verdict stands: `protocol.verdict` returns adopt True on the sound path only because nothing is harmed; the derived shift is 0, so nothing is adopted. Still open for the owner: the card's floor (p10) under a new QB was not measured.
+**Project review, 25 Dec 2026.** `cd_score.py` rerun again: score JSON, measure JSON and registry file byte-identical, no registry line appended. The branch's four commits change only `scripts/dev/checkdown/` and `reports/` (no `data/` file, switch, model file, page or backlog). `tests.test_protocol` and `tests.test_qb_context` pass with numpy hidden (58 tests, 4 skipped). No switch exists for this idea, so none is on. Verdict stands: `protocol.verdict` returns adopt True on the sound path only because nothing is harmed; the derived shift is 0, so nothing is adopted. The card's floor (p10) under a new QB, open at that review, is now measured: see "Round 2: the floor".
