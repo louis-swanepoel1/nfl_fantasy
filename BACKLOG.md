@@ -158,6 +158,12 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
   - **Started** (25 Dec, PM round): `claude/adopt-and-guard` (the rule in `protocol.season_check`, CLAUDE.md and rules_detail; guard kinds for the QB hurt chance (case-count/Brier form), QB own model and the mix, with their entries; QB hurt chance back on).
   - **Later-weeks median: on hold** (not started) after the owner's next message: the 30% Base lean is a different model from this week's; `claude/future-same-model` decides whether it stays, goes or folds in.
 
+### Recent targets and older seasons (owner, 25 Dec 2026)
+- **Owner** (on the WR recent-targets input, `xtgt_l4`): "Only a fail in 2022? How did the other seasons look? I don't want a season that old to make a input get rejected. I believe recent targets matter."
+- **Answer given:** seasons z +0.8 / −3.0 / −0.5 / +0.6 / +0.5 / −0.7; without 2022 it is level and moves a top-36 WR about 0.01 points, because the share already reads the last 4 games (25%) and triggered recency.
+- **Owner** (option card): "Leave off, test more recent weight (Recommended)"; on older seasons: "Yes, older seasons should count less. Research how much. Remember the Nfl is old, we've been looking only at a small portion".
+- **Started** (25 Dec, PM round): `claude/wr-recent-weight` (forms that weight recent targets more: last-4 weight 0.25–0.6, a decay half-life, last 6, combined with the step and triggered recency; served WR number, 2+ seeds; off switch if it passes) and `claude/season-weighting` (how much older seasons should count, derived by how well each weighting predicted a change's next-season effect; what nflverse history exists before 2020 and a Base-model test fitting from 2012; whether the adoption window can extend back).
+
 ### Future weeks use this week's model (owner, 25 Dec 2026)
 - **Owner:** "Future weeks should use the same model that is used for "this week""
 - **Today:** this week RB reads the full context stack plus the fresh weekly rank, WR the median regression + trees, TE the simple blend + rank; next week runs our model on that game (`ctx.next_values`); weeks after next = (next week + neutral game) / 2 (`later_weeks.py`), with a 30% Base lean at RB/WR switched on for 2027; RB rest of season reads the simple blend; QB `model.qb_ros`, K/DEF `waivers.kdef_ros_live`.
