@@ -1,0 +1,335 @@
+"""The season guard's tell path (owner, 25 Dec 2026, "Watch and tell"): the scorecard block (grade_ledger), the
+Wrap's Scorecard notes (wrap.guard_notes / with_guard / for_roster) and the owner-only page warning
+(season_guard.owner_warnings, called from build_board.py after the other teams' snapshot). A fire only tells.
+Every case runs with no state, a path and no fire, a fire, and a malformed state. Standard library only."""
+from __future__ import annotations
+
+import copy
+import json
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
+
+import grade_ledger as G  # noqa: E402
+import season_guard as SG  # noqa: E402
+import wrap  # noqa: E402
+
+RULE = {"kind": "monitor", "min_weeks": 6, "z": "protocol.SEASON_BLOCK_Z", "rows": "all"}
+SEASON = 2027
+
+
+def entry(seasons=None):
+    return {"id": "rb_share_split", "label": "RB share rule", "pos": "RB", "adopted": "2026-12-25",
+            "remembers": {"season": 2025, "pair": "A->B", "z": -2.10}, "rule": dict(RULE),
+            "seasons": seasons or {}}
+
+
+def season(last_week, fire_week=None, fire_z=-2.3, z=-0.6):
+    path = [{"week": w, "rows": 30 * w, "points": -0.4 * w, "z": z} for w in range(1, last_week + 1)]
+    if fire_week:
+        path[fire_week - 1]["z"] = fire_z
+    return {"state": "flag" if fire_week else "watch", "flag_after_week": fire_week, "weeks_graded": last_week,
+            "path": path, "told": {"page": None, "wrap": None, "scorecard": None}, "owner": None}
+
+
+STATES = {
+    "none": {"version": 1, "changes": [entry()]},
+    "path": {"version": 1, "changes": [entry({str(SEASON): season(9)})]},
+    "fire": {"version": 1, "changes": [entry({str(SEASON): season(8, fire_week=8)})]},
+}
+MALFORMED = "{not json"
+
+
+class Files(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.entries = self.write("entries.json", STATES["none"])
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, name, doc):
+        p = self.dir / name
+        p.write_text(doc if isinstance(doc, str) else json.dumps(doc))
+        return p
+
+    def state(self, kind):
+        return self.write(f"state_{kind}.json", MALFORMED if kind == "malformed" else STATES[kind])
+
+    def merged(self, kind):
+        return SG.load_merged(self.state(kind), entries=self.entries)
+
+
+def check_words(tc, text):
+    tc.assertIsInstance(text, str)
+    tc.assertLessEqual(len(text), 140, text)
+    tc.assertLessEqual(len([s for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s]), 2, text)
+    low = text.lower()
+    for bad in ("slot", "if he plays", "if active", "sleeper"):
+        tc.assertNotIn(bad, low, text)
+
+
+# ------------------------------------------------------------------ the state file and the merge
+class Merge(Files):
+    def test_state_path_env_then_cache_then_entries(self):
+        self.assertEqual(SG.state_path({"SEASON_GUARD_STATE": "/x/y.json"}), Path("/x/y.json"))
+        cache = self.write("cache.json", STATES["fire"])
+        with mock.patch.object(SG, "CACHE_STATE", cache):
+            self.assertEqual(SG.state_path({}), cache)
+        with mock.patch.object(SG, "CACHE_STATE", self.dir / "absent.json"):
+            self.assertEqual(SG.state_path({}), SG.DEFAULT)
+
+    def test_entries_take_their_seasons_from_the_state(self):
+        doc, warns = self.merged("fire")
+        self.assertEqual(warns, [])
+        self.assertTrue(SG.fired(doc["changes"][0], SEASON))
+        self.assertEqual(doc["changes"][0]["label"], "RB share rule")
+
+    def test_entries_alone_have_no_season(self):
+        doc, warns = SG.load_merged(self.entries, entries=self.entries)
+        self.assertEqual(warns, [])
+        self.assertIsNone(SG.latest(doc["changes"][0], SEASON))
+        doc2, _ = SG.load_merged(None, entries=self.entries)
+        self.assertEqual(doc, doc2)
+
+    def test_malformed_or_missing_state_is_not_evaluated_never_a_fire(self):
+        for p in (self.state("malformed"), self.dir / "missing.json", self.write("list.json", [1, 2])):
+            doc, warns = SG.load_merged(p, entries=self.entries)
+            self.assertEqual(doc["state"], SG.NOT_EVALUATED)
+            self.assertEqual(len(warns), 1)
+            self.assertTrue(warns[0].startswith("Season guard not evaluated ("), warns[0])
+            self.assertFalse(any(SG.fired(e, SEASON) for e in doc["changes"]))
+
+    def test_a_malformed_season_in_the_state_marks_that_entry_only(self):
+        bad = copy.deepcopy(STATES["fire"])
+        bad["changes"][0]["seasons"][str(SEASON)]["flag_after_week"] = 99     # not in its path
+        doc, warns = SG.load_merged(self.write("bad.json", bad), entries=self.entries)
+        self.assertEqual(doc["changes"][0]["state"], SG.NOT_EVALUATED)
+        self.assertEqual(len(warns), 1)
+        self.assertFalse(SG.fired(doc["changes"][0], SEASON))
+        self.assertIsNone(SG.page_line(doc["changes"][0], SEASON))
+
+    def test_as_of_hides_a_later_fire_and_cuts_the_path(self):
+        e = STATES["fire"]["changes"][0]
+        early = SG.as_of(e, SEASON, 7)
+        self.assertFalse(SG.fired(early, SEASON))
+        self.assertEqual(SG.latest(early, SEASON)["week"], 7)
+        self.assertTrue(SG.fired(SG.as_of(e, SEASON, 8), SEASON))
+        self.assertIs(SG.as_of(e, SEASON, None), e)
+        self.assertTrue(SG.fired(e, SEASON))                    # pure
+
+
+# ------------------------------------------------------------------ the owner's page warning
+class PageWarning(Files):
+    def test_exactly_one_line_on_a_fire_and_none_without(self):
+        with mock.patch.object(SG, "DEFAULT", self.entries):
+            self.assertEqual(SG.owner_warnings(SEASON, self.entries), [])
+            self.assertEqual(SG.owner_warnings(SEASON, self.state("none")), [])
+            self.assertEqual(SG.owner_warnings(SEASON, self.state("path")), [])
+            fire = SG.owner_warnings(SEASON, self.state("fire"))
+            self.assertEqual(fire, ["RB share rule has missed by more this season (z -2.3 after Week 8): see the Wrap."])
+            check_words(self, fire[0])
+            self.assertEqual(SG.owner_warnings(SEASON + 1, self.state("fire")), [])   # another season: nothing
+
+    def test_malformed_state_one_soft_line_never_a_fire(self):
+        with mock.patch.object(SG, "DEFAULT", self.entries):
+            out = SG.owner_warnings(SEASON, self.state("malformed"))
+        self.assertEqual(len(out), 1)
+        self.assertTrue(out[0].startswith("Season guard not evaluated ("), out)
+        self.assertNotIn("missed by more", out[0])
+        check_words(self, out[0])
+
+    def test_the_line_goes_after_the_other_teams_snapshot(self):
+        """build_board.py: base_warnings (handed to every other team) is snapshotted BEFORE the guard's line."""
+        src = (ROOT / "scripts" / "build_board.py").read_text()
+        snap = src.index("base_warnings = list(inputs.warnings)")
+        call = src.index("season_guard.owner_warnings(")
+        others = src.index("LB.build_others(")
+        self.assertLess(snap, call)
+        self.assertLess(call, others)
+        self.assertIn("base_warnings, others", src[others:others + 200])
+        self.assertNotIn("base_warnings", src[snap + 40:call])              # not re-taken in between
+        self.assertEqual(src.count("season_guard.owner_warnings("), 1)
+        self.assertNotIn("season_guard", (ROOT / "scripts" / "league_boards.py").read_text())
+
+    def test_other_teams_inputs_never_hold_it(self):
+        import league_boards as LB
+        with mock.patch.object(SG, "DEFAULT", self.entries):
+            owner = ["Next Gen Stats: late."]
+            base = list(owner)                                  # the order build_board.py keeps
+            owner.extend(SG.owner_warnings(SEASON, self.state("fire")))
+        self.assertEqual(len(owner), 2)
+        self.assertEqual(base, ["Next Gen Stats: late."])
+        # team_inputs copies base_warnings and nothing else into each other team's warnings
+        src = Path(LB.__file__).read_text()
+        self.assertIn("warnings=list(base_warnings)", src)
+        self.assertNotIn("inp.warnings", src)
+
+
+# ------------------------------------------------------------------ the Wrap's Scorecard notes
+def a_wrap(warnings=None):
+    sc = {"overall": {"n": 10}, "weeks_graded": 8}
+    if warnings is not None:
+        sc["warnings"] = warnings
+    return {"season": SEASON, "week": 8, "scorecard": sc, "players": [],
+            "by_roster": {"3": {"lineup": None, "players": [], "scenarios": []}}}
+
+
+class WrapNotes(Files):
+    def notes(self, kind, week=None):
+        doc, _ = self.merged(kind)
+        return wrap.guard_notes(doc, SEASON, week)
+
+    def test_shape_and_words_in_every_state(self):
+        for kind in ("none", "path", "fire", "malformed"):
+            for n in self.notes(kind):
+                self.assertEqual(set(n), {"message", "revisit", "guard"})
+                check_words(self, n["message"])
+                check_words(self, n["revisit"])
+
+    def test_no_state_no_note(self):
+        self.assertEqual(self.notes("none"), [])
+
+    def test_watching(self):
+        (n,) = self.notes("path")
+        self.assertEqual(n["message"], "RB share rule: season so far z -0.6 after Week 9; watching.")
+        self.assertEqual(n["revisit"], "Flag at z below -2 after 6 graded weeks.")
+        self.assertEqual(n["guard"], "rb_share_split")
+
+    def test_a_fire_asks(self):
+        (n,) = self.notes("fire")
+        self.assertEqual(n["message"],
+                         "RB share rule: season so far z -2.3 after Week 8, worse than without it. Switch it off?")
+        self.assertEqual(n["revisit"], "Your word switches it off at the next weekly fit.")
+
+    def test_the_wraps_week_bounds_what_it_shows(self):
+        (n,) = self.notes("fire", week=7)
+        self.assertNotIn("Switch it off?", n["message"])
+        self.assertIn("after Week 7", n["message"])
+
+    def test_malformed(self):
+        (n,) = self.notes("malformed")
+        self.assertEqual(n["message"], "Season guard: not evaluated this week.")
+        bad = copy.deepcopy(STATES["fire"])
+        bad["changes"][0]["rule"]["kind"] = "auto_off"
+        doc, _ = SG.load_merged(self.write("bad.json", bad), entries=self.write("e2.json", bad))
+        (n,) = wrap.guard_notes(doc, SEASON, None)
+        self.assertEqual(n["message"], "RB share rule: not evaluated this week.")
+        self.assertNotIn("Switch it off?", n["message"] + n["revisit"])
+
+    def test_with_guard_appends_keeps_and_never_doubles(self):
+        doc, _ = self.merged("fire")
+        w0 = a_wrap([{"message": "RB bias +1.2 ± 0.5.", "revisit": "Recheck after Week 9."}])
+        before = copy.deepcopy(w0)
+        w1 = wrap.with_guard(w0, SEASON, 8, doc)
+        w2 = wrap.with_guard(w1, SEASON, 8, doc)
+        self.assertEqual(w0, before)                                       # the input (the cache's copy) untouched
+        self.assertEqual(len(w1["scorecard"]["warnings"]), 2)
+        self.assertEqual(w1["scorecard"]["warnings"], w2["scorecard"]["warnings"])
+        self.assertEqual(w1["scorecard"]["warnings"][0]["message"], "RB bias +1.2 ± 0.5.")
+        self.assertNotIn("warnings", a_wrap()["scorecard"])
+        self.assertEqual(len(wrap.with_guard(a_wrap(), SEASON, 8, doc)["scorecard"]["warnings"]), 1)   # created
+
+    def test_no_scorecard_no_change(self):
+        doc, _ = self.merged("fire")
+        for w in (None, {"season": SEASON, "scorecard": None}, {"season": SEASON}):
+            self.assertEqual(wrap.with_guard(w, SEASON, 8, doc), w)
+
+    def test_a_failure_is_soft(self):
+        with mock.patch.object(wrap, "guard_notes", side_effect=RuntimeError("x")):
+            w = wrap.with_guard(a_wrap([]), SEASON, 8, {"changes": []})
+        (n,) = w["scorecard"]["warnings"]
+        self.assertEqual(n["message"], "Season guard not evaluated (RuntimeError).")
+
+    def test_cached_wrap_shows_a_later_fire_once_and_the_cache_stays_clean(self):
+        f = SimpleNamespace(cache_dir=self.dir)
+        cache = self.dir / f"wrap_{SEASON}_08.json"
+        cache.write_text(json.dumps(a_wrap([])))
+        raw = cache.read_text()
+        with mock.patch.object(SG, "DEFAULT", self.entries):
+            with mock.patch.dict("os.environ", {"SEASON_GUARD_STATE": str(self.state("path"))}):
+                w = wrap.build(None, f, "L", 11, {}, {}, SEASON, 8, any_age=True)
+                self.assertEqual([n["message"] for n in w["scorecard"]["warnings"]],
+                                 ["RB share rule: season so far z -0.6 after Week 8; watching."])   # as of Week 8
+            with mock.patch.dict("os.environ", {"SEASON_GUARD_STATE": str(self.state("fire"))}):
+                w = wrap.build(None, f, "L", 11, {}, {}, SEASON, 8, any_age=True)
+                w = wrap.build(None, f, "L", 11, {}, {}, SEASON, 8, any_age=True)
+        self.assertEqual(len(w["scorecard"]["warnings"]), 1)
+        self.assertIn("Switch it off?", w["scorecard"]["warnings"][0]["message"])
+        self.assertEqual(cache.read_text(), raw)                            # never into the cache
+
+    def test_for_roster_owner_keeps_others_drop(self):
+        doc, _ = self.merged("fire")
+        w = wrap.with_guard(a_wrap([{"message": "RB bias +1.2 ± 0.5.", "revisit": "Recheck."}]), SEASON, 8, doc)
+        mine = wrap.for_roster(w, 11, 11)
+        theirs = wrap.for_roster(w, 3, 11)
+        unknown = wrap.for_roster(w, 7, 11)
+        self.assertEqual(len(mine["scorecard"]["warnings"]), 2)
+        for other in (theirs, unknown):
+            self.assertEqual(other["scorecard"]["warnings"], [{"message": "RB bias +1.2 ± 0.5.", "revisit": "Recheck."}])
+            self.assertNotIn("Switch it off?", json.dumps(other))
+        self.assertEqual(len(w["scorecard"]["warnings"]), 2)                # the league's wrap untouched
+        self.assertIsNone(wrap.for_roster({"season": SEASON, "scorecard": None}, 3, 11)["scorecard"])
+
+
+# ------------------------------------------------------------------ the scorecard block (grade_ledger)
+def res(extra=None):
+    r = {"grade": G.grade([]), "season": SEASON, "built_at": "x", "ledger_source": "x", "evidence": [], "jumps": [],
+         "rows": [], "sleeper_note": "", "pending": [], "decisions": {}, "findings": []}
+    r.update(extra or {})
+    return r
+
+
+class Scorecard(Files):
+    def lines(self, kind):
+        doc, _ = self.merged(kind)
+        return G.season_guard_lines(doc, SEASON)
+
+    def test_lines_in_every_state(self):
+        self.assertEqual(self.lines("none"), ["RB share rule: no graded week of 2027 yet; watching."])
+        self.assertEqual(self.lines("path"), ["RB share rule: season so far z -0.6 after Week 9; watching."])
+        fire = self.lines("fire")
+        self.assertEqual(fire[0], "RB share rule: season so far z -2.3 after Week 8, worse than without it. "
+                                  "Switch it off?")
+        self.assertEqual(fire[1], "RB share rule: flagged after Week 8: z -2.3, 240 rows, -3.2 points season to "
+                                  "date (negative = more miss with it).")
+        (bad,) = self.lines("malformed")
+        self.assertTrue(bad.startswith("Not evaluated (state_malformed.json is unreadable: JSONDecodeError)"), bad)
+
+    def test_owners_word_is_shown(self):
+        st = copy.deepcopy(STATES["fire"])
+        st["changes"][0]["seasons"][str(SEASON)]["owner"] = {"word": "switch it off", "at": "2027-11-02T08:00:00Z"}
+        doc, _ = SG.load_merged(self.write("w.json", st), entries=self.entries)
+        self.assertIn('owner\'s word "switch it off"', G.season_guard_lines(doc, SEASON)[-1])
+
+    def test_block_and_the_rest_unchanged(self):
+        plain = G.markdown(res())
+        self.assertNotIn("Season guard", plain)
+        for kind in ("none", "path", "fire", "malformed"):
+            with mock.patch.object(SG, "DEFAULT", self.entries):
+                blk = G.season_guard_block(str(self.state(kind)), SEASON)
+            md = G.markdown(res({"season_guard": blk}))
+            self.assertIn("### Season guard", md)
+            for line in blk["lines"]:
+                self.assertIn(f"- {line}", md)
+            start = md.index("### Season guard")
+            end = md.index("## Players")
+            self.assertEqual(md[:start] + md[end:], plain)               # nothing else in the scorecard moved
+
+    def test_block_soft(self):
+        with mock.patch.object(G, "season_guard_lines", side_effect=RuntimeError("x")):
+            b = G.season_guard_block(None, SEASON)
+        self.assertEqual(b["lines"], ["Not evaluated (RuntimeError)."])
+        self.assertEqual(G.season_guard_lines(None, SEASON), ["Not evaluated: no guarded change was read."])
+
+
+if __name__ == "__main__":
+    unittest.main()

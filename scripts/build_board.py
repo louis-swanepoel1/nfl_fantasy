@@ -445,6 +445,13 @@ def main() -> None:
         if w:
             inputs.warnings.append(w)
     base_warnings = list(inputs.warnings)
+    # The season guard (owner, 25 Dec 2026, "Watch and tell"; scripts/season_guard.py): on a fire, one line
+    # pointing to the Wrap, on the OWNER's board only: added after the other teams' snapshot above. It only tells.
+    try:
+        import season_guard
+        inputs.warnings.extend(season_guard.owner_warnings(inputs.season))
+    except Exception as e:  # noqa: BLE001
+        inputs.warnings.append(f"Season guard not evaluated ({type(e).__name__})")
     inputs.all_teams = others > 0
     ctx = Ctx(inputs)
     board = board_with_clock(inputs, ctx)
