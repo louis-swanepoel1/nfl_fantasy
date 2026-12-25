@@ -166,29 +166,31 @@ def xtgt(out, mat, *wfs):
         if M is None:
             M = F["M"]
             lam = LW.lams(Path(wfs[0]) / "WR.json.gz")       # the frozen L2 penalty per season (seed-free)
-            ctrl = LW.walk(M, lam, *LW.VARIANTS["control"])
-            ctrl2 = LW.walk(M, lam, *LW.VARIANTS["control"])
-            new = LW.walk(M, lam, *LW.VARIANTS["xtgt_l4"])
-            assert np.allclose(ctrl, ctrl2, equal_nan=True)
+            keep = Path(out) / "xtgt_walks.npz"          # the three walks (about 4 CPU-minutes each), kept for a re-run
+            if keep.exists():
+                z = np.load(keep)
+                ctrl, ctrl2, new = z["ctrl"], z["ctrl2"], z["new"]
+            else:
+                ctrl = LW.walk(M, lam, *LW.VARIANTS["control"])
+                ctrl2 = LW.walk(M, lam, *LW.VARIANTS["control"])       # the control walked twice: must be the same number
+                new = LW.walk(M, lam, *LW.VARIANTS["xtgt_l4"])
+                Path(out).mkdir(parents=True, exist_ok=True)
+                np.savez(keep, ctrl=ctrl, ctrl2=ctrl2, new=new)
+            assert len(ctrl) == M.n and np.array_equal(np.nan_to_num(ctrl, nan=-9e9), np.nan_to_num(ctrl2, nan=-9e9))
         y, a = F["y"], F["served"]
         ok = F["ok"] & ~np.isnan(ctrl) & ~np.isnan(new) & ~np.isnan(a) & ~np.isnan(y)
         b = np.maximum(a + F["wt"] * (new - ctrl), 0.0)
-        c0 = np.maximum(a + F["wt"] * (ctrl - ctrl), 0.0)
+        c0 = np.maximum(a + F["wt"] * (ctrl2 - ctrl), 0.0)     # the control against itself, through the same path
         control = float((np.abs(a[ok] - y[ok]) - np.abs(c0[ok] - y[ok])).mean())
         assert control == 0.0, control
         ea, eb = np.abs(a - y), np.abs(b - y)
         t = table((ea - eb)[ok], F["season"][ok], F["cl"][ok], ea[ok])
         top = ok & F["top"]
         tt = table((ea - eb)[top], F["season"][top], F["cl"][top], ea[top])
-        rows = [{"season": int(F["season"][j]), "week": int(M.week[j]), "pid": str(M.pid[j]), "pos": "WR",
-                 "a": float(a[j]), "b": float(b[j]), "y": float(y[j])} for j in np.where(top)[0]]
-        pr = {}
-        for nm in ("a", "b"):
-            try:
-                h = PW.hit_rate([dict(r, pred=r[nm], actual=r["y"]) for r in rows])
-                pr[nm] = h
-            except Exception as e:      # the pairwise API differs: fall back to rainx's close calls
-                pr[nm] = {"error": str(e)[:80]}
+        pr = {}         # scripts/pairwise.py on each week's top 36 (the frame's own top rows), close pairs within 3 points
+        for nm, x in (("a", a), ("b", b)):
+            h = PW.hit_rate([(int(F["sw"][j]), float(x[j]), float(y[j])) for j in np.where(top)[0]])
+            pr[nm] = {k: h[k] for k in ("pairs", "hit", "close_pairs", "close_hit")}
         p0, n0 = R.pick_right(dict(F, ok=ok), a)
         p1, _ = R.pick_right(dict(F, ok=ok), b)
         picks.append({"close_calls_pct": [p0, p1], "pairs": n0, "pairwise": pr})
