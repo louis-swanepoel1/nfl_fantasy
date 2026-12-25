@@ -278,6 +278,18 @@ class Readers(unittest.TestCase):
         self.assertEqual(WL.frozen_week(sched, 2026, MON + M(4, 8)), 5)
 
 
+class LedgerRealised(unittest.TestCase):
+    def test_final_points_wait_for_confirmation(self):
+        import ledger_wide as LW
+        mus = [{"players_points": {"1": 7.4}}]
+        games = {"AAA": {"kickoff": SUN, "confirmed": False}}
+        self.assertEqual(LW.final_points(mus, games, lambda pid: "AAA", SUN + M(4, 8)), {})
+        games["AAA"]["confirmed"] = True
+        self.assertEqual(LW.final_points(mus, games, lambda pid: "AAA", SUN + M(4, 8)), {"1": 7.4})
+        games["AAA"]["confirmed"] = None
+        self.assertEqual(LW.final_points(mus, games, lambda pid: "AAA", SUN + M(4, 8)), {"1": 7.4})
+
+
 class WeekRoll(unittest.TestCase):
     def test_week_waits_for_its_last_game(self):
         import build_board as BB
