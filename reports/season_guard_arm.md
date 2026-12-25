@@ -168,7 +168,7 @@ file; job 3 makes `blend_model.wf_input_problem` refuse a file whose tag does no
 
 Registry `reports/registry/season_guard_arm_20261225.jsonl`: primary `eval_parity_FG` and four diagnostics
 registered in 18256fd2 before any score; three results recorded (`arm_parity.py record`). `off_arm_one_week` and
-`actions_minutes` need `guard_arm` (worker 2) and are not run here.
+`actions_minutes` were run by worker 2 (section "The arm" and "Minutes" below; both recorded).
 
 ### Miss size and pick-right, F (off) -> G (on), the guard's rows (every graded RB row both arms grade)
 
@@ -231,3 +231,205 @@ universe: the guard reads the quantity that was back-tested.
 - **Broken pairings refused**, nothing written: a week dropped from one arm ("2025: the arms grade different
   weeks"), one arm's week-9 rows moved to week 10's keys ("different rows"), one actual changed by 1 point
   ("actual points differ"), an untagged off arm ("not tagged as the off arm").
+
+## The arm (worker 2, 25 Dec 2026)
+
+`scripts/dev/train_weekly.py guard_arm` keeps the off arm of a guarded change, one graded week a run, **entirely under
+`.cache/guard/<id>/`** (`<gd>`). Nothing under `.cache/blend`, `.cache/fstore`, `data/models` or the on arm's packs is
+written; nothing the build serves changes.
+
+- **The change is data:** `guard_change(id)` reads `data/season_guard.json` (job 1's entries on `main`) when it exists,
+  else the built-in default `GUARD_DEFAULT` for `rb_share_split` only (`{"pos": "RB", "switch": {"kind":
+  "share_split_pos", "remove": ["RB"]}}`; marked for the chief of staff). Any other switch kind is refused: each kind
+  needs its own reader.
+- **The arm tree** `<gd>/tree` (rebuilt each run, about 0.2 s): `scripts/` copied (real files, so every module's own
+  `ROOT`/`CACHE`/`STORE`/`PACKED`/`OUT`/`WORK`/`MODELS`, all derived from `__file__`, land in the tree); every other
+  top-level entry (`reports/registry`, `config.json`, ...) and `data/` linked read-only, except `data/models` ->
+  `<gd>/models`, and `data/training`, whose non-pack files (rank history, ...) are linked and whose packs are the off
+  packs (`<gd>/packs`); `.cache/` linked entry by entry to the shared cache except the rows (`matrix_rows_*`), the
+  champion's row cache and the stores, with `.cache/blend/wf` -> `<gd>/wf`, `.cache/blend/mat` -> `<gd>/mat`,
+  `.cache/fstore` -> `<gd>/fstore`, `.cache/bakeoff` -> `<gd>/bakeoff` (the frozen RB family picks `E3/` linked; not
+  the on champion numbers or the bake-off matrices). This replaces patching module constants one by one: many modules
+  copy `CACHE` at import, which an in-memory patch misses.
+- **Sub-steps** (`GUARD_SUBSTEPS`, stop at the first failure; seconds and peak GB each, as `run_child`):
+  1. `packs` (parent): the finished seasons' off packs = the on packs + the saved delta (`guard_rows.apply`); every
+     season from 2020 needs its `rows_delta_<season>.json.gz`, else refused.
+  2. `tree` (parent), 3. `fstore_seed` (parent): the on store's parts `<gd>/fstore` lacks are copied in (labels
+     reused; a part whose inputs differ in the off arm, the legacy rows' parts, carries another hash and the store
+     step rebuilds it); the arm's own parts are kept.
+  4. `rows` (fenced child): this season's `matrix_rows_<S>_<ww>.json`, weeks 2..W, regenerated in the tree with
+     `model.SHARE_SPLIT_POS` minus the removed positions **in memory** (as `pin_last_week`: no file edited).
+  5. `store`: `features_store build 2020-S` on the tree (only stale parts). 6. `champ`: the champion walk
+     (`setup_champ.py`, as `splitr4/arm.sh store`) -> `<gd>/bakeoff/champ.json.gz` and the off benchmark parts.
+  7. `matrix`: `data.build` for **RB, WR and TE**: RB's pooled member H5 is fitted on the three matrices together
+     (`train_blend.fit_h5`, `VS.POOL`), found by the one-week run; the design's "RB matrix only" is not enough.
+  8. `extend`: `train_blend.extend('RB', S, w, root=<gd>/mat, wf_dir=<gd>/wf)` for each week the off file lacks
+     (`todo_weeks`: a missing off file stops here, as the on arm's preflight does).
+  9. `current`: `train_blend.current(S, W + 1, ['RB'], out=<gd>/models)`.
+  10. `tag` (parent): `"guard_off": [id]` at the top level of `<gd>/wf/RB.json.gz` and of the export's `export.json`,
+      written by this tool on its own files only (each week's `inputs` tag is left as `extend` wrote it, so
+      `blend_model.wf_input_problem` sees the usual tag); `guard_eval` refuses an untagged off file.
+  11. `verify`: the export as of (S, W + 1), the tag on both files, and the live loader itself
+      (`blend_live.load_models(['RB'], S, W + 1)` on the tree, whose `data/models` is `<gd>/models`).
+- **The fences** (`guard_fences`, every child): `guard_assert_outputs` before any write (every output path under
+  `<gd>` lexically and resolved; `<gd>` must be `<cache>/guard/<id>`); then `open` (builtins and `io`), `os.replace`,
+  `rename`, `remove`, `unlink`, `mkdir`, `rmdir` and `shutil.rmtree` refuse any path outside `<gd>` (`GuardFence`). A
+  write to a linked raw file replaces the link with a real file (copy on write), so the shared file is never written.
+  **Reads of the on arm's rows raise** (`guard_on_patterns`, resolved: the on row cache, `data/training/rows_*`, the
+  on walk-forward files and matrices, the on champion numbers and bake-off matrices, the champion's row cache, the on
+  exports). The packs step reads the on packs once, outside the fence, only to apply the delta. C-level writers (none
+  in these steps' outputs) are outside the fence; `guard_assert_outputs` covers the declared outputs.
+- **In `run` and the workflow.** `run(..., guard="auto")`: after a full successful run (verify included),
+  `guard_run` when `guard_ready(.cache/guard)`, else one log line; the exit code never changes. The workflow passes
+  `--guard off` to Train and runs `train_weekly.py guard --season S --week W` as its own step "Season guard (off arm
+  and evaluation)", after Train and before the commit, `if: success() && todo`, `continue-on-error: true`, and inside
+  `if [ -f ../blend-train/guard/rb_share_split/wf/RB.json.gz ]` (else "nothing to do"). `guard` also does nothing
+  when the run report does not say ok.
+- **A failed guard** (decided: **the exports still commit; the guard files are not updated; `last_run.json` names the
+  failure**). `guard_run` never raises: it writes `"guard": {"ok": false, "why": "guard_extend exit 1", "arm":
+  {...}}` into the run report (`.cache/blend/train_weekly.json`, copied as `last_run.json`), and `save_store` copies
+  the guard files only when the report says `"guard": {"ok": true}`. The branch keeps last week's guard state; the
+  next run extends the off file from its first missing week (restartable). A guard step never publishes a
+  half-written state.
+- **Stores:** `GUARD_STORES` (`guard_stores(id)`, apart from `STORES`, so today's "missing or empty: nothing saved"
+  rule is unchanged): `guard/<id>/{rows_delta_*.json.gz, pairs_*.json.gz}`, `guard/<id>/wf/RB.json.gz`,
+  `guard/<id>/fstore/bm_*.jsonl.gz` (the off benchmark tables: they carry the off champion; labels are the on arm's,
+  legacy parts are rebuilt from the rows), `guard/<id>/bakeoff/champ.json.gz`, `guard/<id>/models/blend_RB/*`,
+  `guard/season_guard_state.json`. `restore-store` restores them when present (absent: skipped silently);
+  `save-store` saves them only after an ok guard.
+- **Tests** (`tests/test_guard_arm.py`, 29 tests with worker 1's, numpy hidden; `tests/test_train_workflow.py` 55
+  unchanged): the change as data; `run` without guard files unchanged (same steps, report without `guard`, exit 0);
+  no guard after a failed run; a failed or raising guard keeps exit 0 and names the failure; save/restore with guard
+  files leaves the `STORES` files identical, saves exactly the seven guard files, and a missing `STORES` file is still
+  refused; guard files not saved without an ok guard; output-path assertion (wrong folder, a path outside, a path
+  lexically outside resolving inside, a symlinked output resolving outside); fences (write outside refused, copy on
+  write); **the off arm never reads on-arm rows** (no tree file resolves to an on pattern; with the fences on, opening
+  each on path raises, plain and gzip); packs refused without a delta and linked into the tree; store seed keeps the
+  arm's own parts; the tag; the `guard` CLI no-op; the workflow (step after Train, before the commit, conditional,
+  `continue-on-error`, Train passes `--guard off`, commit rules unchanged) and its shell run with and without the file
+  (a stub `python` on `PATH`).
+- **Mutation run** (12 + 2, numpy hidden): all caught. M1 no `guard_ready` check (2 tests), M2 save ignores ok, M3
+  no lexical output check (first missed: the resolved check covered the only case; a lexically-outside path that
+  resolves inside was added), M4 no read fence, M5 no copy on write, M6 the tree links on rows, M7 the workflow step
+  unconditional (2 tests), M8 guard errors propagate, M9 restore skips guard files, M10 tag not written, M11 guard
+  after a failed run (first missed; test added), M12 Train runs the guard too.
+
+### Diagnostic `off_arm_one_week` (registered; recorded)
+
+Run once in scratch (`scratch_guard/oneweek/`, git-excluded): code = arm F's tree (`FIELDS_VERSION` 19,
+`SHARE_SPLIT_POS` WR,TE: the off arm of the RB split), F's cache linked read-only as the shared cache, off file =
+`res/F/wf/RB.json.gz` truncated to end at 2026 Week 14 and tagged, matrices = `res/F/mat` (RB, WR, TE). Sub-steps
+`tree`, `extend` (Week 15), `current` (as of Week 16), `tag`, `verify`. **Not run:** `packs`, `fstore_seed`, `rows`,
+`store`, `champ`, `matrix` (they need the one-off rows delta, which exists only after the RB rebuild; on this branch
+`SHARE_SPLIT_POS` has no RB, so on and off RB rows are the same here, and F is the reference). Nothing under F's arm
+or results was modified (checked by mtime).
+
+| Sub-step | Seconds (local, 4 shared cores) | Peak GB | Exit |
+|---|---|---|---|
+| tree | 0.2 | 0.0 | 0 |
+| extend RB, Week 15 (fit 192.6 s, of which the drift guards 118.5 s) | 197.1 | 2.05 | 0 |
+| current RB, as of Week 16 | 199.5 | 2.04 | 0 |
+| tag | 0.9 | 0.0 | 0 |
+| verify (live loader accepted, empty log) | 0.4 | 0.05 | 0 |
+| **total** | **398** | **2.05** | ok |
+
+Week 15 against F's stored Week 15 (91 graded RB rows):
+
+| Series | Max abs diff | Share equal to 1e-6 |
+|---|---|---|
+| L2, M1, L3, A4, H5 (every fitted member) | 0 | 100% |
+| R3m | 1.2e-11 | 100% |
+| champ | 0.483 | 3.3% |
+| E3, E6, R3 (built on champ) | 0.328, 0.161, 0.289 | 3.3% |
+| all ten series | 0.483 | 61.3% |
+| **the served number** (`guard_served`, the guard's quantity) | **0.347 (mean 0.051)** | 3.3% |
+
+Week 15 MAE of the served number: F 3.749, the arm 3.742. **Read:** the arm refits every member exactly as F's rebuild
+did. The only difference is the champion series: F's rebuild kept the published file's champion numbers (its week
+entry says `"kept": ["R3m", "champ"]`), while `extend` writes the export's own champion. The weekly on arm is extended
+by `extend` too, so both arms use the same source from the first weekly run on; the one-off off file should be built
+the way the on arm's rebuilt file is (same tool, same `kept`), so that the two arms differ only by the change.
+H1 is in F's rebuild and not in `extend`'s output (not in today's recipe); it does not enter the served number.
+
+## Minutes
+
+Local seconds per run (one graded week), measured where the one-week run measured them, else from the named source:
+
+| Sub-step | Local s | Source |
+|---|---|---|
+| packs (`guard_rows.apply`, six seasons) | ~15 | estimate |
+| tree, tag, verify | 1.5 | measured |
+| fstore_seed | ~2 | estimate (about 100 MB copied once; then only new parts) |
+| rows (2 s a week, 16 weeks at most) | ~32 | `season_guard.md` 3.3 |
+| store (warm; legacy parts rebuild every week in both arms) | ~171 | `foundation_training_job.md` 4 |
+| champ walk | ~60 | `season_guard.md` 3.3 ("under a minute") |
+| matrices RB, WR, TE | ~173 | `foundation_training_job.md` 4 |
+| extend RB, one week | 197 | measured |
+| current RB | 200 | measured |
+| guard_eval | ~12 | worker 1: about 2 s a season |
+| **total** | **~864 (14.4 min)** | |
+
+| | Per run | Per month (4.3 runs, Sept-Dec) | Plan total of 2,000 |
+|---|---|---|---|
+| Design estimate (`season_guard.md` 3.3) | ~10 | ~45 | ~1,700 |
+| **This build, runner ratio 1.25-1.65** | **18-24** | **77-102** | **1,727-1,752** |
+
+- The runner ratio is `foundation_training_job.md` 4's (warm 9.8 min local against 15-20 on a runner, cold 24 against
+  30-40, setup taken out); the guard adds no setup (same job). January-August: 0.
+- **About twice the design estimate**, for two measured reasons: `extend` and `current` each take about 200 s, most of
+  it the drift guards' computation (118 s of the 193 s fit), and the matrix step must build three positions (H5).
+  Still within the 2,000 minutes, with about 250 to spare.
+- **Cold:** an evicted training cache leaves the arm's store cold too (about +10 minutes local). Job timeout 90
+  minutes: warm on-arm 15-20 + guard 18-24 is 33-44; cold about 60-70.
+- **Cheaper later (not done):** `current` could reuse `extend`'s fit of the same week when the export as of W + 1 and
+  the walk-forward fit as of W share the inputs (they do not today: different weeks); the off arm's store could keep
+  its own legacy parts between runs in the Actions cache (the path list change costs one cold run).
+
+## One-off files for blend-train
+
+**Owner's OK each time; never done by an agent.** Made once, after the RB rebuild at version 20
+(`season_guard.md` 4.3) and its merge, from a checkout with the rebuild's files; then copied under a checkout of
+`origin/blend-train` (`<bt>`) and pushed with the on arm's files (4.4). Until they exist every guard command is a no-op.
+
+| File on blend-train | Made by |
+|---|---|
+| `guard/rb_share_split/rows_delta_2020.json.gz` .. `_2025.json.gz` | `python3 scripts/dev/guard_rows.py delta <packs before the RB split, i.e. data/training of the commit before rb-split-on> <the rebuilt on packs, data/training after rb-split-on> <bt>/guard/rb_share_split RB --first 2020 --last 2025`, then `guard_rows.py check <off packs> <on packs> <bt>/guard/rb_share_split` (must say equal every season) |
+| `guard/rb_share_split/wf/RB.json.gz` | the off arm's walk-forward file through the latest graded week: the RB rebuild's off arm (4.3's tools: `arm.sh make <off> WR,TE 1`, `arm.sh store <off>`, `arm.sh wf <off> RB`), at version 20, then tagged: `python3 -c "import sys; sys.path[:0]=['scripts','scripts/dev']; import train_weekly as T; T.guard_tag_files(T.Path('<off arm>/.cache/guard/rb_share_split'), 'rb_share_split')"` on a `<gd>` holding it as `wf/RB.json.gz` (or copy to `.cache/guard/rb_share_split/wf/` and tag there). It must be built by the same tool and with the same `kept` series as the rebuilt on file (diagnostic above) |
+| `guard/rb_share_split/bakeoff/champ.json.gz` | the off arm's `.cache/bakeoff/champ.json.gz` (`arm.sh store <off>`: `setup_champ.py` on the off rows) |
+| `guard/rb_share_split/fstore/bm_2020.jsonl.gz` .. `bm_<S>.jsonl.gz` | the off arm's `.cache/fstore/bm_*.jsonl.gz` (written by the same champion walk) |
+| `guard/rb_share_split/models/blend_RB/*` | optional (the first run writes it): `train_blend.py current <S> <W+1> RB --root .cache/blend/mat` in the off arm (writes its data/models/blend_RB), then `guard_tag_files` |
+| `guard/season_guard_state.json` | none: the first `guard_eval` writes it |
+
+Then `python3 scripts/dev/train_weekly.py restore-store <bt>` on a local checkout must report the guard files, and
+`guard_ready(.cache/guard)` must be True. The next Tuesday run does the rest.
+
+## Integration steps (chief of staff)
+
+1. **Evaluator:** replace `guard_evaluate`'s fallback with `season_guard.evaluate` (branch `claude/season-guard-build`):
+   delete `_guard_evaluate_fallback`, and make a result of the wrong shape an error (today it silently falls back).
+2. **`data/season_guard.json`:** job 1's entry for `rb_share_split` (`pos`, `switch`, `rule`, `remembers`); then delete
+   `GUARD_DEFAULT` (`guard_change` reads the file when it exists; the default is marked for removal).
+3. **Board side (jobs 1 and 4, not here):** `board.yml` adds `guard` to its `git archive` of `blend-train`, the overlay
+   check and `.cache/season_guard.json`; `blend_model.input_tag`/`wf_input_problem` learn `guard_off` (job 3) so a build
+   after a fire refuses the wrong arm; the ledger's `guard_off` per RB entry.
+4. **`FIELDS_VERSION` 20 on rb-split-on** changes the input tag of both arms: the off file must be rebuilt at 20 (the
+   one-off files above come after the version-20 rebuild, never before).
+5. **Season rollover:** a finished season needs its rows delta before the next season's first run (the delta of the
+   season just ended: `guard_rows.py delta` on its off and on packs, `--first S --last S`); `guard_packs` refuses
+   without it, and the guard step then records the failure and keeps last season's files.
+
+## Limits
+
+- **Built, not run end to end.** The one-week run covered `tree`, `extend`, `current`, `tag`, `verify` on F's files;
+  `packs`, `fstore_seed`, `rows`, `store`, `champ` and `matrix` ran only in tests (fixtures) and need the one-off files
+  to run for real. Their first real run is the first Tuesday after the push; a failure there is recorded and harmless
+  (exports commit, guard files kept).
+- **`rows` needs the network as the board's rows do** (`matrix.cached_rows` through `Fetcher`): a missing source
+  fails the guard step, not the job.
+- **The fence is Python-level.** Writes from C code (LightGBM's own file writer, numpy's C paths) bypass it; none of
+  the arm's outputs are written that way today, and `guard_assert_outputs` checks every declared output path.
+- **Minutes are about twice the design estimate** (Minutes); still within the plan.
+- **The champion series source** (diagnostic): the one-off off file must match the on file's construction, or the
+  first weeks' paired difference carries a construction difference as well as the change.
+- **One guarded change.** Each further change costs the same minutes again; a switch kind other than
+  `share_split_pos` needs its own reader in `guard_sub` (refused today).
