@@ -10,12 +10,14 @@ OFF_PACKS and ON_PACKS hold rows_<season>.json.gz (matrix.pack's packs) built wi
 writes OUT_DIR/rows_delta_<season>.json.gz per season:
 
     {"version": 1, "season": s, "positions": [...], "rows": n, "changed": k,
-     "delta": [[index, key, {"sub": {field: on - off}, "set": {field: off value}, "del": [field]}], ...]}
+     "delta": [[index, key, {"sub": {field: on - off}, "set": {field: off value}, "del": [field],
+                              "order": [field, ...] only when the off row's field order differs}], ...]}
 
 for every row of the named positions whose packed fields differ: a number as on minus off rounded to 3 places (as
 matrix.pack rounds), used only where round(on - sub, 3) gives back the off value exactly; anything else (a field
 on one side only, a non-numeric or an integer difference) explicitly. The key is splitr4/rows.py's (week, sleeper
-id, position, name, team). `apply` gives back the off packs; `check` proves apply(on, delta) == off field for field.
+id, position, name, team). `apply` gives back the off packs; `check` proves apply(on, delta) == off field for field
+(the serialised row, so a signed zero and the field order count).
 Refuses (SystemExit, nothing written) when the two packs hold different rows (count, order or key) or a row of
 another position differs."""
 import argparse
@@ -51,12 +53,12 @@ def row_delta(off: dict, on: dict) -> dict:
             drop.append(k)
             continue
         vo, vn = off[k], on.get(k)
-        if k in on and type(vo) is type(vn) and vo == vn:
+        if k in on and type(vo) is type(vn) and repr(vo) == repr(vn):     # repr: -0.0 is not 0.0
             continue
         if k in on and isinstance(vo, float) and _num(vn):
             d = round(vn - vo, 3)
             back = round(vn - d, 3)
-            if back == vo and isinstance(back, float):
+            if repr(back) == repr(vo):
                 sub[k] = d
                 continue
         put[k] = vo
@@ -75,6 +77,8 @@ def season_delta(off_rows: list, on_rows: list, pos, s=None) -> list:
             continue
         if a.get("pos") not in pos:
             raise SystemExit(f"{s} row {i} {key(a)}: a {a.get('pos')} row differs, outside {sorted(pos)}")
+        if list(apply_rows([b], [[0, key(a), d]])[0]) != list(a):      # a field put back lands last: keep the order
+            d["order"] = list(a)
         out.append([i, key(a), d])
     return out
 
@@ -91,7 +95,13 @@ def apply_rows(on_rows: list, delta: list) -> list:
             r[f] = v
         for f in d.get("del", []):
             r.pop(f, None)
+        if "order" in d:
+            rows[i] = {f: r[f] for f in d["order"]}
     return rows
+
+
+def _text(r) -> str:
+    return json.dumps(r, separators=(",", ":"))
 
 
 def _write(path: Path, obj) -> None:
@@ -143,8 +153,7 @@ def check(off_packs, on_packs, delta_dir, first=2020, last=2025) -> dict:
         off, on = load(off_packs, s), load(on_packs, s)
         d = load_delta(delta_dir, s)
         back = apply_rows(on, d["delta"])
-        same = len(back) == len(off) and all(
-            set(x) == set(y) and all(type(x[k]) is type(y[k]) and x[k] == y[k] for k in x) for x, y in zip(back, off))
+        same = len(back) == len(off) and all(_text(x) == _text(y) for x, y in zip(back, off))   # field order too
         fields = sum(len(c.get("sub", {})) + len(c.get("set", {})) + len(c.get("del", [])) for _, _, c in d["delta"])
         rep[s] = {"rows": len(on), "rows_changed": len(d["delta"]), "fields_changed": fields, "equal": same}
         ok &= same
