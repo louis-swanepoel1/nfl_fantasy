@@ -559,7 +559,7 @@ class GuardArm(unittest.TestCase):
         self.assertTrue(any(r.endswith("games.csv") for r in reach))             # raw files are read through
         self.assertEqual([r for r in reach if any(fnmatch.fnmatch(r, x) for x in pats)], [])
         self.assertFalse((tree / ".cache" / "matrix_rows_2026_02.json").exists())
-        self.assertEqual(os.path.realpath(tree / "data" / "training"), os.path.realpath(gd / "packs"))
+        self.assertFalse((tree / "data" / "training" / "rows_2025.json.gz").exists())   # no off pack yet
         self.assertEqual(os.path.realpath(tree / ".cache" / "blend" / "wf"), os.path.realpath(gd / "wf"))
         self.assertTrue((tree / ".cache" / "bakeoff" / "E3").exists())            # the frozen family picks
         self.assertFalse((tree / ".cache" / "bakeoff" / "champ.json.gz").exists())
@@ -591,6 +591,9 @@ class GuardArm(unittest.TestCase):
                                                        "positions": ["RB"], "delta": []})
             self.assertEqual(TW.guard_packs(gd, 2026, on), {2025: 1})
         self.assertTrue((gd / "packs" / "rows_2025.json.gz").exists())
+        tree = TW.guard_tree(gd, code, cache)
+        self.assertEqual(os.path.realpath(tree / "data" / "training" / "rows_2025.json.gz"),
+                         os.path.realpath(gd / "packs" / "rows_2025.json.gz"))
         (gd / "fstore" / "lb_2025.jsonl.gz").write_bytes(b"arm's own")
         TW.guard_fstore_seed(gd, cache)
         self.assertEqual((gd / "fstore" / "lb_2025.jsonl.gz").read_bytes(), b"arm's own")   # the arm's kept

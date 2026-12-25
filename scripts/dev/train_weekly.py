@@ -1092,7 +1092,7 @@ def guard_eval(season: int, week: int, change: str = GUARD_ID, on_wf: Path | Non
 GUARD_CONFIG = ROOT / "data" / "season_guard.json"
 # DEFAULT, for the chief of staff: data/season_guard.json (job 1's entries on main) replaces it when it exists.
 GUARD_DEFAULT = {GUARD_ID: {"id": GUARD_ID, "pos": "RB", "switch": {"kind": "share_split_pos", "remove": ["RB"]}}}
-GUARD_SUBSTEPS = ("tree", "packs", "fstore_seed", "rows", "store", "champ", "matrix", "extend", "current", "tag",
+GUARD_SUBSTEPS = ("packs", "tree", "fstore_seed", "rows", "store", "champ", "matrix", "extend", "current", "tag",
                   "verify")
 GUARD_CHILD = ("rows", "store", "champ", "matrix", "extend", "current", "verify")   # in a fenced child process
 # Shared cache entries an arm tree never links: the on arm's rows and everything derived from them (rebuilt under
@@ -1252,9 +1252,10 @@ def _link_entries(src: Path, dst: Path, skip=()) -> None:
 
 
 def guard_tree(gd: Path, code: Path = ROOT, cache: Path = CACHE) -> Path:
-    """The arm tree <gd>/tree: scripts/ and the top-level files copied from `code` (real files, so each module's
-    own paths resolve into the tree), data/ linked entry by entry except data/training (-> <gd>/packs, the off packs)
-    and data/models (-> <gd>/models), .cache/ linked entry by entry to the shared cache except the rows and the
+    """The arm tree <gd>/tree: scripts/ copied from `code` (real files, so each module's own paths resolve into the
+    tree), its other top-level entries linked read-only, data/ linked entry by entry except data/training (-> <gd>/packs, the off packs)
+    and data/models (-> <gd>/models) and data/training's packs (-> <gd>/packs, made by the packs sub-step
+    first), .cache/ linked entry by entry to the shared cache except the rows and the
     stores, with .cache/blend/{wf,mat}, .cache/fstore and .cache/bakeoff pointing into <gd>. Rebuilt each run
     (the code copy is replaced)."""
     out = guard_outputs(gd)
@@ -1264,14 +1265,18 @@ def guard_tree(gd: Path, code: Path = ROOT, cache: Path = CACHE) -> Path:
         shutil.rmtree(t)
     t.mkdir(parents=True)
     shutil.copytree(Path(code) / "scripts", t / "scripts", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    for f in Path(code).iterdir():
-        if f.is_file() and f.suffix in (".json", ".txt", ".py", ".toml", ".cfg"):
-            shutil.copy2(f, t / f.name)
+    # every other top-level entry (reports/registry, config.json, ...) linked read-only (a write replaces the link)
+    _link_entries(Path(code), t, skip=("scripts", "data", ".cache", ".git", ".github", ".claude", "scratch_guard",
+                                       "node_modules", "__pycache__"))
     for k in ("packs", "fstore", "mat", "wf", "models"):
         out[k].mkdir(parents=True, exist_ok=True)
     (out["bakeoff"]).mkdir(parents=True, exist_ok=True)
     _link_entries(Path(code) / "data", t / "data", skip=("training", "models"))
-    (t / "data" / "training").symlink_to(out["packs"])
+    # data/training: its other files (rank history, ...) linked; the packs are the off arm's (<gd>/packs), never
+    # the on packs
+    _link_entries(Path(code) / "data" / "training", t / "data" / "training", skip=("rows_*.json.gz",))
+    for f in sorted(out["packs"].glob("rows_*.json.gz")):
+        (t / "data" / "training" / f.name).symlink_to(f.resolve())
     (t / "data" / "models").symlink_to(out["models"])
     _link_entries(cache, t / ".cache", skip=GUARD_TREE_SKIP + ("matrix_rows_*.json",))
     (t / ".cache" / "blend").mkdir()
@@ -1420,10 +1425,11 @@ def guard_child(name: str, season: int, week: int, change: str, gd: Path, tree: 
     return guard_sub(name, season, week, ch, gd)
 
 
-def run_guard_child(name: str, season: int, week: int, change: str, gd: Path, tree: Path) -> dict:
+def run_guard_child(name: str, season: int, week: int, change: str, gd: Path, tree: Path,
+                    cache: Path | None = None) -> dict:
     """A fenced sub-step in a child process: (seconds, peak RSS in GB, exit code), as run_child."""
     cmd = [sys.executable, str(Path(__file__).resolve()), "_guard", name, str(season), str(week), "--id", change,
-           "--gd", str(gd), "--tree", str(tree), "--on-root", str(ROOT), "--on-cache", str(CACHE)]
+           "--gd", str(gd), "--tree", str(tree), "--on-root", str(ROOT), "--on-cache", str(cache or CACHE)]
     t = time.time()
     p = subprocess.Popen(cmd, cwd=str(tree))
     _, status, ru = os.wait4(p.pid, 0)
@@ -1432,7 +1438,7 @@ def run_guard_child(name: str, season: int, week: int, change: str, gd: Path, tr
 
 
 def guard_arm(season: int, week: int, change: str = GUARD_ID, guard_root: Path | None = None, code: Path = ROOT,
-              substeps=GUARD_SUBSTEPS) -> dict:
+              substeps=GUARD_SUBSTEPS, cache: Path | None = None) -> dict:
     """The off arm, one run: tree, packs, store seed, then the fenced children (rows, store, champ, matrix,
     extend, current), the tag, verify. Stops at the first failure. Returns {"ok", "steps", "total_s", "peak_gb"}.
     Needs the one-off files (guard_ready); never writes outside <guard_root>/<id>."""
@@ -1444,15 +1450,15 @@ def guard_arm(season: int, week: int, change: str = GUARD_ID, guard_root: Path |
     for name in substeps:
         t = time.time()
         if name in GUARD_CHILD:
-            r = run_guard_child(name, season, week, change, gd, tree)
+            r = run_guard_child(name, season, week, change, gd, tree, cache)
         else:
             try:
                 if name == "tree":
-                    guard_tree(gd, code)
+                    guard_tree(gd, code, cache or CACHE)
                 elif name == "packs":
                     guard_packs(gd, season)
                 elif name == "fstore_seed":
-                    guard_fstore_seed(gd)
+                    guard_fstore_seed(gd, cache or CACHE)
                 elif name == "tag":
                     guard_tag_files(gd, change)
                 rc = 0
