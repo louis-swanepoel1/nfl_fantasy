@@ -53,7 +53,7 @@ On any of these the page now says "As of", not "Final", until the next build.
 - The 3-hour window wasn't tuned: 113, 114 and 117 of the 122 slots are covered at 2, 3 and 4 h.
 
 ## Registered result (`reports/registry/stale_final.jsonl`)
-- **Primary `build_final_only`** (registered before any code, commit 4e0ed5cd). The measure is V, the number of rendered "Final" labels on a score the build did not see final. On the timing boards V fell from 84 to 0, and from 15 to 0 on the saved owner board. Every row the build saw final still shows "Final". The break "finalP reads the clock again" fails the page test.
+- **Primary `build_final_only`** (registered before any code, commit 4e0ed5cd). The measure is V, the number of rendered "Final" labels on a score the build did not see final. Against origin/main's page, V on the timing boards fell from 80 to 0: 84 to 0 if you count the test's failure lines, which add 4 rows over by the clock with no "As of" chip. At the new moment (built mid-game, read after the game) V fell from 2 to 0. On the saved owner board it fell from 15 to 0. Every row the build saw final still shows "Final". The break "finalP reads the clock again" fails the page test.
 - **Miss size** on rows labelled Final: 5.5 before (|1.9 − 7.4|, the live case); after the fix no row is mislabelled.
 - **Model MAE and pick-right on close pairs:** unchanged by construction. No model or data file is in the diff.
 - **Diagnostics** (never adoptable): `gate_any_final` (the coverage and minutes above) and `final_window_alt` (the 2 h and 4 h windows).
