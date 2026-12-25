@@ -460,6 +460,10 @@ Every number below is printed by `python3 scripts/dev/seasonguard/replay.py all`
 `selftest` runs first). Scores were recorded with `replay.py record`, the primary first. "Points" are fantasy
 points of miss summed over a season's RB rows (+ = less miss); a season has about 1,300 RB rows.
 
+Two pooled z's appear in this report and both are right: section 1's tables pool the rows (F -> G seed 1: z -0.65),
+section 2's pool the seasons the way `protocol.pooled` does for the verdict (the same pair: z -0.46). The points and
+the MAE are the same either way.
+
 **The registered primary (`monitor_z-2_N6_FG_seed1`): no fire on the candidate, no cost.** On F -> G, the pair that
 would be switched on, the monitor never fires in 2021-26, so the guarded number is the always-on number and the
 score is exactly 0. `protocol.verdict`: adopt False, no path (pooled gain 0, z 0; 6 of 6 seasons tied; no season
