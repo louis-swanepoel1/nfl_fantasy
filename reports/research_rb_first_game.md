@@ -183,6 +183,18 @@ Not blocking, for the record:
 
 Not checked: a live replay or board build, Sleeper statuses (nflverse stands in), hurt-pending backs at midweek builds, `d.out_now`, `report_live.py` itself, the diagnostics' pick-right and `split_overlap` (read from the json, not recomputed; `report_only`'s MAE was recomputed and matches).
 
+## Round 2 project review (25 Dec 2026)
+
+Claims checked against the registry, the json and the code. Hand-written; `report_live.py` rewrites only 'Round 2: the live rule', and re-running round 1's `report.py` drops this section.
+
+- **Signed: the live rule has no measurable gain.** Miss size: all 7,967 RB rows +0.00032 a row (z +0.22, +0.007% of the error); the 91 live rows +0.035 (z +0.28). Pick-right on close pairs: +0.061 points (z +1.06); the 650 pairs holding a live row +3.38 points (z +1.08). The registry's primary line, the json and this report hold the same numbers.
+- **`protocol.verdict` says adopt True on the sound path, and that is not a gain.** The sound path asks only that nothing is clearly worse. 2-SE and small-win fail. The reading registered before the result needed pooled z 1; it is 0.22.
+- **Seasons, 2026 as one of six:** all-RB z 0.00, +0.72, -0.85, +1.76, +0.17, -0.35 (2021 to 2026). Three better, 2021 unchanged by construction, two worse within one SE; none near the -2 block.
+- **Order held.** The primary and its seven diagnostics were registered at 01:40:00 UTC (commit ab633aec); the first result is 01:46:15. Round 1's lines are untouched. Every registered variant has a result line and a row in 'Every variant'.
+- **Nothing live moved.** `derived_rbfirst.ON` is empty and `SHIFT` is 1.5888. The only runtime diff since round 1 is that file's docstring. `scripts/model.py`, `data/`, `spikes.py`, `index.html`, `BACKLOG.md` and `CLAUDE.md` are unchanged. The cache key `("rb_first", wk)` is per week and league-wide, no fix needed.
+- **Tests:** `tests.test_rbfirst_live`, `tests.test_rbfirst` and `tests.test_derived_rbfirst` re-run with numpy hidden, 45 OK; all three are in `board.yml`'s `OFFLINE_TESTS`. The gate was run by the worker and again by the reviewer (161 modules, 3,981 tests OK), not a third time here.
+- **Open, for any later round:** 26 of the 94 picks rest on the reserve list alone, read from nflverse's game-day roster, so a Saturday move is known only to the last builds; without the reserve list the rule scores z -0.39 on 64 rows. Sleeper's statuses, hurt-pending backs at midweek builds and a live replay were not checked. The wired 1.5888 is round 1's value; the live rows give 1.62.
+
 ## Project review (25 Dec 2026)
 
 Claims checked against the registry, the json and the code; the two suites re-run with numpy hidden (27 tests OK); `derived_rbfirst.ON` is empty; both suites are now in `board.yml`'s `OFFLINE_TESTS`. Read the bottom line with these four points:
