@@ -32,7 +32,7 @@ A = the served this-week number with the trigger off, B = the same with the trig
 - Miss size: level at every position (pooled z between −0.5 and +0.6; the largest effect is 0.02% of the error).
 - Pick-right on close pairs (same position and week, A's two numbers within 1.0): the trigger is level to slightly
   worse everywhere, 0.02 to 0.06 points of a percent. On the pairs it re-orders it is a coin: WR 49.7% right against
-  50.3% for no trigger, RB 50.0%, TE 45.8% (264 of 577; the only one that leans, about 2 SE of a coin on 577 pairs).
+  50.3% for no trigger, RB 50.0%, TE 45.8% (264 of 577; the only one that leans, about 2 SE of a coin if the pairs were independent, which they are not).
 - The control (A against A) is exactly 0 at every position and season, asserted in `compare` and recorded.
 - The verdict is `protocol.verdict` only (rule `season-equal-r2-2026-12-24`, `season_check`), with the registry entry.
   Every recorded result holds six seasons with gain, SE, z and n, the pooled reading, the moved rows (pooled and by
@@ -82,7 +82,7 @@ number. It reproduces the record to the rounding, so the missing z values can be
 
 - The WR line in `season_rule_rescore` can move from "not re-checkable" to a recorded pass on the live form, with
   the note that its flat form fails the season check in 2023. If `DERIVED_R1` were ever turned off, WR triggered
-  recency would go back to the flat form and its 2023 block; that dependency is not tested anywhere today.
+  recency would go back to the flat form and its 2023 block (I did not check whether a test covers that).
 - TE: 2026 is the weakest season (z −1.39), inside the rule. The trigger loses 49 of the 577 close pairs it
   re-orders; worth a look at season end, not a block.
 
