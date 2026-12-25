@@ -425,3 +425,33 @@ Read by Task 3.
   3. *The line for weeks nobody has posted:* a perfect line would be worth 0.39% to this design (RB 0.91%). A
      better estimate than "each side's last eight games" is its own idea; without it the own-game design cannot pass.
 - Not incurred: 2 to 5 minutes more per full build (up to +410 Actions minutes a month against 350 of headroom).
+
+## Not built (Task 3)
+
+Task 3 was to build this week's model for future weeks behind a switch that starts OFF, but only at positions where the
+registered primary (`same_model_own_game`) passed. **It passed nowhere, so nothing was built.** No switch was added (no
+`later_weeks.SAME_MODEL` constant, no data file), and no script, test, CI list or board changed.
+
+- **Why:** the registered four-check rule failed at every position (the verdict table above; registry result line,
+  `reports/registry/future_same_model.jsonl`):
+  - RB failed all four checks: miss size -0.57% (z -2.7), starters -0.94%, 2021 below z -2, close calls -0.71
+    points, five-week sums -1.57%.
+  - WR failed only on five-week sums: -2.06% (z -6.3), starters z -2.0. The weekly numbers are level to better.
+  - TE failed only on five-week sums, narrowly: -0.45% (z -1.62 against a bar of -1). Everything else passes.
+- **Diagnostics are never built on:** `same_model_flat` (the cheap build) is a diagnostic, and it fails its own checks
+  at every position anyway.
+- **What stays:** today's later-week structure. Week after next and later are (next week + neutral game) / 2. The
+  held 30% Base lean stays on both bases at RB and WR, as already approved for 2027. On these rows it is +0.27% miss
+  size (z 6.2) and +1.20 points on close calls; the same model is 0.39% worse than it.
+- **Asked of the owner** (his request was "Future weeks should use the same model that is used for 'this week'"; the
+  measured answer is that it costs accuracy):
+  1. The same model costs, per position: RB 0.57% of miss size (starting RBs 0.94%) and 1.57% on five-week sums; WR
+     nothing on the weekly numbers but 2.06% on five-week sums; TE nothing on the weekly numbers and 0.45% on
+     five-week sums. Does he want it anyway at any position (TE is the closest)? If yes, that position gets built
+     behind an OFF switch on his word, and the held 30% median lean comes off there, because the same model replaces
+     it.
+  2. Next week (+1) on this week's model read better: +0.13% miss size (z 1.8), close calls +0.55 points (z 2.0),
+     WR +0.34% (z 3.7). That is one cell of a failed test, so it needs its own registered test before any build. Run
+     one?
+  3. A better line estimate for weeks with no posted line is its own idea. A perfect line would be worth 0.39% to
+     this design (RB 0.91%).
