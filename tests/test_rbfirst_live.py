@@ -112,5 +112,130 @@ class LiveRows(unittest.TestCase):
         self.assertEqual(LR.out_sources("INA", "Questionable", True, AV.expected_out), [])
 
 
+# ---------------------------------------------------------------------------
+# Round 2, step 2: the scorer (scripts/dev/rbfirst/score_live.py)
+# ---------------------------------------------------------------------------
+import json  # noqa: E402
+
+import score_live as SL  # noqa: E402
+
+SEAS = (2021, 2022, 2023, 2024)
+
+
+def _rows(shift_from=None, add=0.0):
+    """Synthetic T_live and baseline rows, four seasons; `add` goes on every actual of season >= shift_from."""
+    T, B = [], []
+    for s in SEAS:
+        bump = add if shift_from is not None and s >= shift_from else 0.0
+        for i in range(6):
+            T.append({"season": s, "week": 2 + i, "gsis": f"t{s}{i}", "team": f"T{i}", "served": 8.0 + i,
+                      "actual": 8.0 + i + (s - 2020) + 0.5 * i + bump})
+        for i in range(16):
+            B.append({"season": s, "week": 2 + i % 6, "gsis": f"b{s}{i}", "team": f"B{i}", "served": 12.0,
+                      "actual": 12.0 + 0.1 * i - 0.5 + bump})
+    return T, B
+
+
+def _frame(T, B):
+    return [{"season": r["season"], "week": r["week"], "pid": r["gsis"], "team": r["team"], "y": r["actual"],
+             "served": r["served"]} for r in T + B]
+
+
+class LiveScore(unittest.TestCase):
+    def test_d_reads_only_earlier_seasons(self):
+        T, B = _rows()
+        base = SL.live_d(T, B, SEAS)
+        self.assertEqual(base[2021], 0.0)
+        self.assertTrue(all(base[y] != 0.0 for y in SEAS[1:]))
+        for y in SEAS:
+            T2, B2 = _rows(shift_from=y, add=50.0)
+            d2 = SL.live_d(T2, B2, SEAS)
+            for z in SEAS:
+                if z <= y:
+                    self.assertEqual(d2[z], base[z], (y, z))
+        # the T rows alone 50 higher from Y on: every later season's d moves, d_Y does not
+        T3 = [dict(r, actual=r["actual"] + (50.0 if r["season"] >= 2022 else 0.0)) for r in T]
+        d3 = SL.live_d(T3, B, SEAS)
+        self.assertEqual(d3[2022], base[2022])
+        self.assertNotEqual(d3[2023], base[2023])
+
+    def test_baseline_drops_live_rows(self):
+        T, B = _rows()
+        both = B + [dict(T[0])]
+        self.assertEqual(len(SL.baseline(both, T)), len(B))
+
+    def test_control_scores_exactly_zero_and_only_live_rows_move(self):
+        T, B = _rows()
+        frame = _frame(T, B)
+        keys, mask = SL.SC.tmask(frame, T)
+        import contextlib
+        import io
+        with contextlib.redirect_stdout(io.StringIO()):
+            res, c, sub = SL.SC.score_variant(frame, keys, mask, lambda r: 0.0)
+        self.assertEqual(res["moved"], 0)
+        self.assertEqual(c["gain"], 0.0)
+        self.assertTrue(all(x["gain"] == 0.0 for x in c["per"].values()))
+        self.assertEqual(sub["gain"], 0.0)
+        self.assertEqual(res["pick"]["pooled"]["diff_same"]["diff"], 0.0)
+        d = SL.live_d(T, B, SEAS)
+        after = SL.SH.after(frame, keys, lambda r: d[r["season"]])
+        for r, a, m in zip(frame, after, mask):
+            if not m or r["season"] == 2021:
+                self.assertEqual(a, r["served"])
+            else:
+                self.assertEqual(a, max(r["served"] + d[r["season"]], 0.0))
+
+    def test_sat_row_loss_is_abs_d(self):
+        self.assertEqual(SL.sat_loss(None, 1.47), 1.47)
+        self.assertEqual(SL.sat_loss(None, -0.4), 0.4)
+        self.assertAlmostEqual(SL.sat_loss(6.0, 1.47), 1.47)        # served 6, actual 0: |7.47| - |6|
+        self.assertAlmostEqual(SL.sat_loss(0.3, -1.0), -0.3)        # floored at 0: the miss can only fall by 0.3
+        self.assertEqual(SL.sat_loss(5.0, 0.0), 0.0)
+        picks = [{"class": "sat", "season": 2023, "week": 7, "gsis": "x", "team": "LA"},
+                 {"class": "T_live", "season": 2023, "week": 7, "gsis": "y", "team": "LA"}]
+        rows = SL.sat_rows(picks, [], {2023: 1.25})
+        self.assertEqual([(r["gsis"], r["served"], r["loss"]) for r in rows], [("x", None, 1.25)])
+        frame = SL.with_sat_frame([], rows)
+        self.assertEqual((frame[0]["y"], frame[0]["served"]), (0.0, 0.0))
+        self.assertEqual(abs(SL.SH.apply(frame[0]["served"], 1.25) - frame[0]["y"]), rows[0]["loss"])
+
+    def test_report_json_matches_the_registry(self):
+        """The committed result: headline numbers equal the registry's primary line; the control is 0; the
+        registered reading is applied; the switch is off."""
+        import derived_rbfirst as RF
+        import protocol as P
+        J = json.loads(SL.OUT_JSON.read_text())
+        rows = json.loads(SL.ROWS_JSON.read_text())
+        e = P.Registry(SL.RL.PATH).entry(SL.LIVE, SL.PRIMARY)
+        self.assertTrue(e["primary"])
+        self.assertIsNotNone(e["result"])
+        self.assertLess(e["registered_at"], e["result_at"])
+        v = J["variants"][SL.PRIMARY]
+        self.assertEqual(v["cmp"]["gain"], e["result"]["gain"])
+        self.assertEqual(v["cmp"]["z"], e["result"]["z"])
+        self.assertEqual(v["d"], e["result"]["d"])
+        self.assertEqual(v["subset_T"], e["result"]["subset_T"])
+        self.assertEqual(v["pick"]["pooled"]["diff_same"], e["result"]["pick_same"])
+        self.assertEqual(v["n_T"], rows["counts"]["primary"]["by_class"]["T_live"])
+        self.assertEqual(v["n_all"], 7967)
+        self.assertEqual(v["d"]["2021"], 0.0)
+        self.assertEqual({s: t["n"] for s, t in v["T"].items() if s != "pooled"},
+                         {s: c["T_live"] for s, c in rows["counts"]["primary"]["by_season_class"].items()})
+        c = J["variants"]["control"]
+        self.assertEqual((c["cmp"]["gain"], c["moved"]), (0.0, 0))
+        ws = J["variants"]["with_sat"]["sat"]
+        self.assertEqual(ws["n"], rows["counts"]["primary"]["by_class"]["sat"])
+        for r in ws["rows"]:
+            self.assertAlmostEqual(r["loss"], abs(r["d"]) if r["served"] is None else SL.sat_loss(r["served"], r["d"]),
+                                   places=4)
+        rd = J["reading"]
+        self.assertEqual(rd["no_measurable_gain"], (not J["verdicts"][SL.PRIMARY]["adopt"]) or v["cmp"]["z"] < 1.0)
+        for name, vd in J["verdicts"].items():
+            if name != SL.PRIMARY:
+                self.assertFalse(vd["adopt"], name)             # only the registered primary can adopt
+        self.assertEqual(RF.ON, frozenset())                    # the switch stays OFF whatever the result
+        self.assertEqual(SL.WIRED, RF.SHIFT)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -19,8 +19,12 @@ z -2). 2-SE and small-win both fail: the gain is inside noise.
 
 Live definition (model.rb_first_inputs): the research's event came from the pack's before-kickoff classes; the
 live rule reads the one status rule (ruled out, Doubtful, gone) and "played the team's previous game" from the stat
-lines. The pack and the matrix's a_mate_out_new_csh agree on 58 of 97 rows: re-score on the live definition before
-any switch-on.
+lines. The pack and the matrix's a_mate_out_new_csh agree on 58 of 97 rows, so round 2 scored the recipe on the rows
+the live rule itself picks, point in time, 2021-26 (idea rb_first_game_live, primary live_net_median_k20, registered
+before any row was built; reports/research_rb_first_game_live.json; the report's "Round 2: the live rule"): 91 rows,
+87 of them among the pack's 97. All RB rows MAE gain +0.00032 a row (z +0.22, +0.007% of the error); targeted rows
++0.035 (z +0.28); close-pair pick-right +0.06 points (z +1.06). By the reading fixed before the result (pooled z
+under 1): THE LIVE RULE HAS NO MEASURABLE GAIN. The switch stays OFF; the wiring stays.
 
 Switching on is a post-model shift on the served number (no FIELDS_VERSION bump, no blend-train rebuild). The
 first-game term as a Blend input would change Blend inputs: owner's approval and a training rebuild.
