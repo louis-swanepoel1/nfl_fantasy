@@ -109,4 +109,83 @@ were built for them in this task.
 
 ## The frame as built (Task 1)
 
-(numbers follow when the walks finish)
+`scripts/dev/futuremodel/frame.py`, run on the v19 tree `.claude/worktrees/basecheap` (own_model FIELDS_VERSION 19;
+main is 20, as registered). Output: `.cache/futuremodel/rows/fut_<season>_<w0>.json.gz` (78 files, 955 MB: week
++2..+5 rows on the estimated and the closing line) and `.cache/futuremodel/fm_<POS>_<season>.json` (18 files: every
+variant's [median, mean] per player-origin). Nothing was compared with actual points.
+
+### Feasibility checks
+
+| Check | Result |
+|---|---|
+| (i) Today's RB family can be fitted in every season | **Pass.** `train_blend.picks("RB", 2026)` = L3, A4, H5, M1, all in `train_blend.FITTERS`; fitted at all 78 RB origins. The stored families of 2021-24 cannot be (L5, A3, H3 have no fitter); 2025's (L3, A4, H1, M1) can. |
+| (ii) WR and TE: is this week's rank-free recipe the "later" recipe? | **Yes** (`train_blend.recipes` :920: WR both E4, TE both E6). In the values, `recipe_only` equals the control on all 12,424 WR and 6,938 TE next-week numbers and all 13,586 / 7,578 neutral numbers (0 differ by more than 1e-9), so it must score exactly 0 there. RB differs (E3 against E6). |
+| (iii) Cost of a future row | **Pass, no short cut by re-gaming.** Every week +2..+5 row was built by `fs_live.live_rows` itself. One week's store columns: 6 s players + 3 s teams; the whole step (both line versions, three positions, written) a median 19 s with four processes on 4 CPUs. All 78 origins: 73 minutes of wall time in two processes. |
+
+### Checks that passed
+
+- **The control reproduces.** Today's next-week and neutral numbers re-made here equal the existing frame's
+  (`.cache/blend_recheck/vals_*.json` in the v19 tree) on every one of the 29,160 shared player-origins: largest
+  difference 0.0, on the median and the mean. This holds at RB with today's family in place of the old
+  substitution: the "later" recipe never reads the family. The old numbers are copied into each entry (`old`).
+- **The two short cuts in the row build change nothing** (checked once a season, week 8, +2): against the plain
+  `live_rows` call with the champion's own rows, 0 of 1,664 to 1,740 store columns differ at any position in any of
+  the six seasons; computing the player table once for both line versions, 0 differ. (First try: one column, the
+  player's age, differed because the id rows lacked the kickoff time; fixed before the walk.)
+- **The line units are right.** Rebuilt from the schedule's closing line at +1, the champion's implied, spread,
+  total and log-implied match its own next-week rows exactly (largest difference 0.0, 78 origins); short rest
+  matches the store's on every row.
+- **The estimate never fell back to its default** (0 and 44): 0 of 8,162 team-weeks.
+
+### Rows
+
+Player-origins: RB 7,996, WR 13,586, TE 7,578 (origin weeks 3..15, six seasons).
+
+| Has a primary number at | RB | WR | TE |
+|---|---|---|---|
+| +1 | 7,299 | 12,424 | 6,938 |
+| +2 | 7,078 | 12,055 | 6,714 |
+| +3 | 6,397 | 10,924 | 6,085 |
+| +4 | 5,830 | 9,942 | 5,534 |
+| +5 | 5,267 | 8,966 | 4,985 |
+| lacking one, +1..+5 summed | 8,109 | 13,619 | 7,634 |
+
+A player-origin lacks a number for a week when that week is past Week 17, is his bye, he has no row in the store
+that week, or (2026) the week is not in the store yet (Weeks 16 and 17: 2026 has 975 / 1,733 / 978 numbers at +2
+against about 1,230 / 2,050 / 1,130 in other seasons). At +1 the primary exists exactly where today's next-week
+number does. How many graded rows are lost is Task 2's count. The closing-line diagnostic has a number on exactly
+the same rows. `rb_nested_family`: 2025 only (1,232 / 1,235 / 1,124 / 1,030 / 916); 2026's stored family is
+today's, so the primary is its own nested run there; 2021-24 cannot be fitted. own_model's own numbers (for the
+control's 0.30 share): 6,146 RB, 10,165 WR, 4,904 TE player-origins, those the earlier caches hold.
+
+### What a future row can and cannot feed this week's layers
+
+| Layer | On a future row |
+|---|---|
+| Recipe | Always the rank-free one: RB E3+s, WR E4+s, TE E6+s (every origin, every horizon). |
+| Base share / line lean | RB and WR: on every row (0.30 to 0.40). TE: 48% of +1 rows, 41% of +2..+5 rows have a lean above 0. |
+| High-line lift | Fires on 25% of RB rows at +1 and 22% at +2..+5; TE 24% and 20%. |
+| QB-change lean | Its three inputs are never empty. The QB's quality change and "new starter" are week w0's values carried forward; "last passer ruled out" is computed for the future week. |
+| Triggered recency | Fires on 16% of RB, 15% of WR and 13% of TE rows at +1; 15%, 13%, 11% at +2..+5. The "key teammate out" triggers cannot fire: their five inputs need a status report and are empty on every future row. The returner inputs are empty on about 60% of RB and WR rows and 45% of TE rows; the new-team ramp is empty at RB and TE (the store keeps it for WR only). |
+| Other inputs | 43 or 44 of the export's columns are empty on a future row (the report, practice and news columns), as on next week's rows today. The two win-probability columns are empty on estimated-line rows (no moneyline). |
+
+### Departures from the registration, said plainly
+
+1. **Player rows for a future week** come from the store's own rows of that week, not from a champion pass on the
+   full cache, and the champion's group is not computed (all 86 of its columns are then set from week w0's row).
+   Shown above to give the same store columns. It also means no champion value from after w0 can enter a row.
+2. **+1 rows, three kept columns.** The existing frame's next-week rows carry "new starter" (WR, TE) from a champion
+   row made after week w0's game. For the primary these take the store's week-w0 value instead (the QB-change lean
+   reads it). The control does not read them and is untouched.
+3. **Weather at +1** is the existing frame's (the champion's wind and cold flags for that game), shared by control
+   and primary; at +2 on wind and cold are 0 and rain is empty.
+4. **Opponent strength for a team idle at w0** uses its value one or two weeks earlier (9% of rows), else 1.0.
+5. **Only the target week's schedule record is added** to the facts cut at w0; rest days come from that record.
+6. **Not built:** `qb_k_def_same` (reported as not run). `lean_only_held` and `hold_this_week` need no new pass:
+   the values hold the old numbers, own_model's own numbers, and his own-row level (`L_this`, with the rank member
+   where the row has a rank; `this0`, rank-free with layers).
+
+### Cost seen offline (for the live estimate above)
+
+Fitting plus scoring all variants: RB 47 minutes, WR 36, TE 14 of process time for 78 origins each (the fit
+dominates; the live build does not fit). Row build: peak 5.0 GB with one season's facts loaded.
