@@ -384,6 +384,7 @@ def mate_list(rows: list[dict]) -> list[dict]:
                     "this_week_played": r.get("this_week_played"), "kickoff_utc": r.get("kickoff_utc"),
                     "mate": {"name": k.get("name"), "share": k.get("share"), "status": k.get("status")},
                     "since": since, "rate": rt.get("rate"), "n": rt.get("n"),
+                    "likely": MR.likely(r.get("pos"), since),        # the card's "likely" needs every row's
                     "line": say_cap(line)})
     out.sort(key=lambda x: (0 if MR.group(x["pos"]) == "REC" else 1, -(x["mate"]["share"] or 0.0),
                             -(x["this_week"] if x["this_week"] is not None else -1e9), x["name"] or ""))

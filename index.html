@@ -2614,13 +2614,12 @@ function spikesCard(w) {
 
 // Teammate out (waivers.mate_out, spikes.mate_list; owner, 24 Dec 2026): free agents whose key teammate is out, folded,
 // WR/TE first. The Good stashes row layout; the number is ours this week, once, none after his kickoff. "likely to beat
-// our number" only when every group shown may say it (waivers.mate_out_likely, scripts/mate_out_rates.py LIKELY).
+// our number" only when every row's own cell may say it (row.likely, scripts/mate_out_rates.py likely).
 function mateOutCard(w) {
   const R = (w.mate_out || []).filter(Boolean);
   if (!R.length) return "";
   noteOnce("Teammate out", "Free agents whose teammate with a key role (20%+ of the targets, 40%+ of the carries) is out; the percentage is how often players like him scored above our number in 2021–26, a check on our number and not a call to play him.");
-  const lk = w.mate_out_likely || {}, grp = p => p === "RB" ? "RB" : "REC";
-  const likely = R.every(r => lk[grp(r.pos)] === true);
+  const likely = R.every(r => r.likely === true);     // every row's own cell may say it (mate_out_rates.likely)
   const num = r => isNum(r.this_week) && !(r.this_week_played === true || koGone(r.kickoff_utc) || addGone(r.player_id)) ? `<b>${n1(r.this_week)}</b>` : "";
   return fold(`Teammate out (${R.length})`, likely ? "likely to beat our number" : "vs our number", `<div class="list">${R.map(r => `<div class="row static noslot" data-mateout="${esc(r.player_id)}"><span class="who"><span class="nm one"><span class="n">${esc(r.name)}</span>${posTag(r.pos)}</span>
       <span class="meta">${esc(r.team || "")} · ${esc(r.line || "")}</span></span><span class="pts">${num(r)}</span></div>`).join("")}</div>`, false, ' id="mateout"');

@@ -188,12 +188,23 @@ class Words(unittest.TestCase):
             for bad in ("start", "if he plays", "slot"):
                 self.assertNotIn(bad, ln.lower())
             self.assertEqual(set(r), {"player_id", "name", "pos", "team", "this_week", "this_week_played",
-                                      "kickoff_utc", "mate", "since", "rate", "n", "line"})
+                                      "kickoff_utc", "mate", "since", "rate", "n", "line", "likely"})
             self.assertEqual(set(r["mate"]), {"name", "share", "status"})
 
     def test_likely_flag(self):
         self.assertEqual(spikes.mate_likely(), {"REC": True, "RB": False})
         self.assertEqual(spikes.mate_likely(), MR.LIKELY)
+
+    def test_likely_per_row_needs_its_own_cell(self):
+        """A row may say "likely" only where its own cell clears z >= 2 too (a narrower claim than the group
+        rule): WR/TE in the first missed game yes, WR/TE from the 2nd game on (54%, z +0.5) no, RB never."""
+        for pos, go, want in (("WR", 0, True), ("TE", 0, True), ("WR", 1, False), ("TE", 3, False),
+                              ("WR", None, True), ("RB", 0, False), ("RB", 2, False), ("RB", None, False)):
+            r = spikes.mate_list([row("p", pos, 0.5, 6.0, games_out=go)])[0]
+            self.assertIs(r["likely"], want, (pos, go))
+        self.assertFalse(MR.likely("QB", 0))
+        # Breaking the cell rule (2nd+ allowed) must fail this test.
+        self.assertFalse(MR.LIKELY_CELL["REC"]["2nd+"])
 
 
 class Clock(unittest.TestCase):

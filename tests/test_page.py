@@ -409,7 +409,7 @@ class Page(unittest.TestCase):
         mk = lambda pid, name, pos, mate, tw, line, played=False: {  # noqa: E731
             "player_id": pid, "name": name, "pos": pos, "team": "AAA", "this_week": None if played else tw,
             "this_week_played": played, "kickoff_utc": None, "mate": {"name": mate, "share": 0.3, "status": "out"},
-            "since": 1, "rate": 0.6, "n": 354, "line": line}
+            "since": 1, "rate": 0.6, "n": 354, "line": line, "likely": pos != "RB"}
         w["mate_out"] = [
             mk("960", "Malik Washington", "WR", "Parker Washington", 7.4, "Parker Washington out · beats our number 60% of the time"),
             mk("961", "Christopher Rodriguez-Washin", "TE", "Lead Tight", 5.1, "Tight out · beats our number 54% of the time"),
@@ -421,6 +421,7 @@ class Page(unittest.TestCase):
         card = html.split("function mateOutCard", 1)[1].split("\n}\n", 1)[0]
         self.assertNotRegex(card.lower(), r"\bstart")
         self.assertIn('"vs our number"', card)                       # an RB row present: no "likely" in the sub-label
+        self.assertIn("R.every(r => r.likely === true)", card)      # every row's own cell must allow "likely"
         empty = copy.deepcopy(b)                                     # no rows: no card (smoke: a card with no rows fails)
         empty["waivers"]["mate_out"] = []
         self.render(empty, "teammate-out none", {"firstScreen": {}})
