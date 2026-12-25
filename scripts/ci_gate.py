@@ -13,11 +13,15 @@ lets the first one that runs in time build and skips the rest:
   window;
 - builds here take the fast path (FAST_BUILD=1: the weekly wrap comes from the cache).
 
-The final-whistle build (owner, 16 Dec 2026: "wrap update needs to happen after the last game ended"):
-once a week's last game is final (its last kickoff + gameclock.GAME_LENGTH), the first gated cron within
-FINAL_WINDOW builds on the fast path, unless a counted build already started after that time. That build
-rebuilds the Wrap's kept block from the final scores (wrap_live.refresh_frozen). Its crons follow Monday
-night's game; any other gated cron in the window (and every regular build) also closes it.
+The final-whistle build (owner, 16 Dec 2026: "wrap update needs to happen after the last game ended";
+25 Dec 2026, after a mid-game score stayed on the page for hours: "It may not happen again"): once ANY
+game is final (its kickoff + gameclock.GAME_LENGTH), the first gated cron within FINAL_WINDOW builds on
+the fast path, unless a counted build (build_start rules) already started after the LATEST such final; a
+build that started before it, mid-game, never closes it, and a later game's final re-opens it. The week's
+last game is the special case that also rebuilds the Wrap's kept block from the final scores
+(wrap_live.refresh_frozen runs in every build). Its crons follow each usual slot's final (Thursday,
+Sunday early, late and night, Monday, late-season Saturday nights; board.yml "# final whistle"); any
+other gated cron in the window (and every regular build) also closes it.
 
 The new-ranks build (owner, 19 Dec 2026: "When do the expert ranks normally get included? Time the build
 for then"): DynastyProcess scrapes the FantasyPros ranks on Fridays and our builds first saw them between
@@ -59,7 +63,8 @@ MIN_WINDOW_CRONS = 3     # window crons each kickoff needs between inactives and
 BUILD_JOB = "build"      # job names in board.yml (the jobs API's "name"): keep them in step
 DEPLOY_JOB = "deploy"
 RECENT = timedelta(hours=4)
-FINAL_WINDOW = timedelta(hours=3)   # the final-whistle build: from the last game's final for this long
+FINAL_WINDOW = timedelta(hours=3)   # the final-whistle build: from a game's final for this long
+NEAR = GAME_LENGTH + FINAL_WINDOW + timedelta(hours=1)   # kickoffs main() passes: any whose final window may be open
 
 # The new-ranks build: these crons (board.yml, written exactly the same) run decide_ranks only.
 RANKS_CRONS = ("20,50 9-15 * 9-12,1 5", "20,50 5-8 * 9-12,1 6")
@@ -89,26 +94,42 @@ def decide(kickoffs: list[datetime], now: datetime, run_starts: list[datetime]) 
     return True, "team-news build for kickoff " + ", ".join(f"{k:%H:%M}" for k in slots) + " UTC"
 
 
-def decide_final(last_kickoffs: list[datetime], now: datetime, run_starts: list[datetime]) -> tuple[bool, str]:
-    """(build?, reason) for the final-whistle build: a week's last game is final (last kickoff +
-    GAME_LENGTH) within FINAL_WINDOW, and no counted build has started since it went final."""
-    finals = sorted(k + GAME_LENGTH for k in last_kickoffs if k + GAME_LENGTH <= now <= k + GAME_LENGTH + FINAL_WINDOW)
+def decide_final(kickoffs: list[datetime], now: datetime, run_starts: list[datetime],
+                 last_kickoffs: list[datetime] = ()) -> tuple[bool, str]:
+    """(build?, reason) for the final-whistle build: some game is final (kickoff + GAME_LENGTH)
+    within FINAL_WINDOW, and no counted build has started since the latest such final. kickoffs:
+    every kickoff near now; last_kickoffs: the weeks' last ones (also counted; named in the reason,
+    since that build refreshes the Wrap's final scores)."""
+    lasts = set(last_kickoffs)
+    finals = sorted((k + GAME_LENGTH, k in lasts) for k in set(kickoffs) | lasts
+                    if k + GAME_LENGTH <= now <= k + GAME_LENGTH + FINAL_WINDOW)
     if not finals:
-        return False, "no week's last game went final in the last few hours"
-    done = [t for t in run_starts if t >= finals[-1]]
+        return False, "no game went final in the last few hours"
+    fin, last = finals[-1]          # the latest final (sorted: a last game's flag sorts after a tie)
+    what = "the week's last game" if last else "a game"
+    done = [t for t in run_starts if t >= fin]
     if done:
-        return False, f"a build started at {min(done):%H:%M} UTC, after the last game went final at {finals[-1]:%H:%M} UTC"
-    return True, f"final-whistle build: the week's last game went final at {finals[-1]:%H:%M} UTC"
+        return False, f"a build started at {min(done):%H:%M} UTC, after {what} went final at {fin:%H:%M} UTC"
+    return True, f"final-whistle build: {what} went final at {fin:%H:%M} UTC"
 
 
 def decide_any(kickoffs: list[datetime], last_kickoffs: list[datetime], now: datetime,
                run_starts: list[datetime]) -> tuple[bool, str]:
-    """The gate: a team-news build (decide) or the final-whistle build (decide_final)."""
+    """The gate: a team-news build (decide) first, else the final-whistle build (decide_final) for
+    any game near now, the weeks' last games included."""
     build, why = decide(kickoffs, now, run_starts)
     if build:
         return build, why
-    fb, fwhy = decide_final(last_kickoffs, now, run_starts)
+    fb, fwhy = decide_final(kickoffs, now, run_starts, last_kickoffs)
     return (True, fwhy) if fb else (False, f"{why}; {fwhy}")
+
+
+def gate_kickoffs(games: list[dict], kickoff, now: datetime) -> tuple[list[datetime], list[datetime]]:
+    """(every kickoff near now, the weeks' last kickoffs near now) from the schedule: near enough
+    for a team-news window (before kickoff) or a final-whistle window (up to NEAR after it)."""
+    kos = [k for k in (kickoff(g) for g in games) if -NEAR < k - now < timedelta(hours=6)]
+    lasts = [k for k in week_last_kickoffs(games, kickoff) if abs(k - now) < timedelta(days=2)]
+    return kos, lasts
 
 
 def decide_ranks(latest: str | None, used: str | None, landed: datetime | None,
@@ -294,8 +315,7 @@ def main() -> None:
         return
     from sources import Fetcher, kickoff_utc
     games = Fetcher().schedule_all()
-    kos = [k for k in (kickoff_utc(g) for g in games) if abs(k - now) < timedelta(hours=6)]
-    lasts = [k for k in week_last_kickoffs(games, kickoff_utc) if abs(k - now) < timedelta(days=2)]
+    kos, lasts = gate_kickoffs(games, kickoff_utc, now)
     try:
         runs = recent_runs(now)
     except Exception as e:  # noqa: BLE001  (can't see other runs: build rather than miss the window)

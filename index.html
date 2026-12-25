@@ -1025,11 +1025,12 @@ const localWhen = iso => {
 // board read hours after its build (another team's board, a cron that was skipped) is timed by the viewer's clock.
 // A game is "to come" before its kickoff, "live" until game_length_h after it, "final" from then on; no game
 // (a bye, an unknown team): null.
-let BUILT = NaN;
+let BUILT = NaN, BUILT_ISO = "";
 const CLOCK = { kick: {}, lenMs: 4 * 3600000 };
 const nowMs = () => Date.now();
 function setClock(b) {
   BUILT = Date.parse(b.generated_at);
+  BUILT_ISO = b.generated_at || "";
   const c = b && typeof b.clock === "object" && b.clock ? b.clock : {};
   CLOCK.lenMs = isNum(c.game_length_h) && +c.game_length_h > 0 ? +c.game_length_h * 3600000 : 4 * 3600000;
   CLOCK.kick = {};
@@ -1056,8 +1057,25 @@ const kickedOff = x => { const s = gameState(x); return s === "live" || s === "f
 // A player whose game has kicked off (live or final) gets no advice: no injury chip, close call, start/sit,
 // late swap or "check news". The build marks him `locked`; a game that kicked off after the build counts too.
 const playedP = p => !!p && (!!p.locked || p.game_state === "live" || p.game_state === "final" || kickedOff(p));
-// His game is over: the build said so, or the clock does (a game that ended after the build).
-const finalP = p => !!p && (p.game_state === "final" || gameState(p) === "final");
+// "Is his game over" for navigation (which week's game a row is about, hiding advice) reads the clock: gameState,
+// playedP, ssState. The label on his score never does: scoreState.
+// The label on a played score, one rule for every view (stale final, owner 25 Dec 2026: a board built mid-game
+// showed Smith's 1.9 as "Final" hours later, real 7.4). "final" only when the build itself saw the game final
+// (game_state "final"); "asof" when the page's clock says it is over but the build saw it live, locked or to come:
+// the number is the build's, so it says when ("As of 05:40"); else "live". x: a row (game_state, locked, kickoff_utc
+// or team), or any object gameState reads.
+const scoreState = x => !x ? null : x.game_state === "final" ? "final" : gameState(x) === "final" ? "asof" : "live";
+const finalP = p => scoreState(p) === "final";
+// "As of HH:MM": the build time in the viewer's zone, as the header's "Updated" writes it (localWhen); the weekday
+// stays when the build was on another local day than now.
+function asOfText() {
+  const w = localWhen(BUILT_ISO), n = localWhen(new Date(nowMs()).toISOString());
+  if (!w) return "As of the last update";
+  const [wd, d, mo, hm] = w.split(" "), [, nd, nmo] = n.split(" ");
+  return `As of ${d === nd && mo === nmo ? "" : wd + " "}${hm}`;
+}
+// The chip for a played score: "Final", "Live" or "As of HH:MM" (cls: the chip's tone).
+const scoreChip = (x, cls = "good") => { const s = scoreState(x); return chip(s === "final" ? "Final" : s === "asof" ? asOfText() : "Live", s === "asof" ? "" : cls); };
 
 // meta.other: another league member's board (meta.row = its teams.json row).
 function render(b, meta = {}) {
@@ -1729,7 +1747,7 @@ function renderWeek(b) {
     const t = target[p.id];
     const done = playedP(p);
     const chips = [statusChip(p), flagChips(p)];
-    if (done) chips.push(chip(finalP(p) ? "Final" : "Live", "good"));
+    if (done) chips.push(scoreChip(p));
     if (kind === "start" && !cur.has(p.id) && !done) chips.push(chip("Start: on your Sleeper bench", "acc"));
     if (kind === "bench" && cur.has(p.id) && !done) chips.push(chip("Sit: in your Sleeper lineup", "acc"));
     const sv = kind === "start" ? rowSlot(p) : null, sub = sv ? P[sv.sub_id] : null;
@@ -2793,7 +2811,7 @@ function weekSoFar(b) {
   const rows = ps.sort((x, y) => (started.has(y.id) - started.has(x.id)) || (y.actual_pts - x.actual_pts)).map(p => {
     const d = p.actual_pts - (+p.exp_pts || 0);
     // Only what isn't obvious: bench (starters are the default) and a game still under way.
-    const tags = [started.has(p.id) ? "" : chip("Bench"), finalP(p) ? "" : chip("Live", "good")].join("");
+    const tags = [started.has(p.id) ? "" : chip("Bench"), finalP(p) ? "" : scoreChip(p)].join("");
     return `<tr><td>${posTag(p.pos)} ${esc(p.name)}${tags ? " " + tags : ""}</td>
       <td class="num">${n1(p.exp_pts)}</td><td class="num"><b>${n1(p.actual_pts)}</b></td><td class="num">${d >= 0 ? "+" : ""}${n1(d)}</td></tr>`;
   }).join("");
@@ -3417,7 +3435,8 @@ function ssHalf(side, r, win, max, plan) {
   const wp = isNum(r.wp) ? `<div class="meta ss-wp">Week ${esc(SS.S.week)}: ${n1(r.wp)} pts${r.wpl ? " at the last update" : ""}</div>` : "";
   const inj = r.st ? ` · ${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}` : "";
   const chance = (k === "ok" || k === "doubt") && r.d && isNum(r.pp) ? `<div class="meta">${pct(r.pp)} to play${inj}</div>` : k === "ok" && r.st ? `<div class="meta">${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}</div>` : "";
-  const scored = played ? `<div class="meta">${isNum(r.pts) ? `${n1(r.pts)} so far · ` : ""}${st === "final" ? "Final" : "Game on"}</div>` : "";
+  const sst = played ? scoreState({ kickoff_utc: g && g.ko, locked: !!r.lk, game_state: r.gs }) : null;
+  const scored = played ? `<div class="meta">${isNum(r.pts) ? `${n1(r.pts)} so far · ` : ""}${sst === "final" ? "Final" : sst === "asof" ? esc(asOfText()) : "Game on"}</div>` : "";
   const hasNum = k === "ok" || k === "doubt";
   const lines = k === "bye" || k === "none" ? {} : ssCtx(r);
   const rows = plan.map(x => x.band ? `<div class="ss-band">${esc(x.band)}</div>`
