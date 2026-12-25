@@ -70,13 +70,23 @@ class WeekTiming(unittest.TestCase):
         self.ok(TF.board("midgame"), TF.MIDGAME_MOMENTS)
 
     def test_an_unconfirmed_long_game_never_reads_final(self):
-        """Confirmed final (owner, 25 Dec 2026): built at kickoff + 4 h 08 while Sleeper's feed still calls BBB's game
-        not complete, its rows stay "live"; read past the page's 4 h clock they say "As of <build time>", never
-        "Final", on This week, Start/Sit and the Wrap's "so far"."""
+        """Confirmed final (owner, 25 Dec 2026) and its follow-up R3 (issue 7): built at kickoff + 4 h 08 while
+        Sleeper's feed still calls BBB's game not complete, its rows stay "live" and board.clock.unconfirmed names
+        BBB. From 4 h 20 to 6 h 59 nothing on the page calls it over (F3: 0 "over too early"): "Live" on This week
+        and in the Wrap's "so far", Start/Sit on this week's game with "Game on". At 7 h 00 the clock rules: "As of
+        <build time>", never "Final", and Start/Sit moves to his next game."""
         b = TF.board("unconfirmed")
         self.assertEqual(b["clock"]["unconfirmed"], ["BBB"])
         self.assertTrue(all(p.get("game_state") == "live" for p in b["players"] if p.get("team") == "BBB"))
+        self.assertTrue(any(r.get("lk") and r.get("t") == "BBB" for r in b["start_sit"]["rows"]))
         self.ok(b, TF.UNCONFIRMED_MOMENTS)
+
+    def test_an_older_board_without_the_unconfirmed_list_reads_as_before(self):
+        """R3: a board from before the confirmed-final fields (no confirm_wait_h, no clock.unconfirmed) keeps the
+        page's 4 h clock: at 4 h 20 BBB's row says "As of <build time>" and Start/Sit is on his next game."""
+        b = TF.board("unconfirmed_old")
+        self.assertNotIn("unconfirmed", b["clock"])
+        self.ok(b, TF.UNCONFIRMED_MOMENTS[:1])
 
     # Each rule broken on purpose fails the timing flow. (page, board, the moments it shows in, a word of the failure.)
     BREAKS = {
@@ -130,6 +140,12 @@ class WeekTiming(unittest.TestCase):
             lambda h: h.replace('${done ? "" : adjLine(p) + qbMatchup(p.qb_matchup) + defCard(p.def_card)}', "${adjLine(p)}${qbMatchup(p.qb_matchup)}${defCard(p.def_card)}"), "pre-game context"),
     }
 
+    # Final follow-up R3: the page's clock ignores board.clock.unconfirmed, so a game the build saw unconfirmed is
+    # called over at kickoff + 4 h ("As of" on his row, Start/Sit on his next game).
+    BREAKS["the page ignores clock.unconfirmed"] = ("unconfirmed", "m8",
+        lambda h: h.replace("CLOCK.unconf = new Set(Array.isArray(c.unconfirmed) ? c.unconfirmed.map(String) : []);",
+                            "CLOCK.unconf = new Set();"), "over too early")
+
     def test_the_hero_reads_the_published_matchup_state(self):
         """Review L1: built after the opponent's early game kicked off (none of mine), with the matchup suggestion
         cut by the 3-item cap, the hero follows board.matchup.matchup_state ("live"), not a guess from my rows."""
@@ -148,11 +164,11 @@ class WeekTiming(unittest.TestCase):
         for p in live["players"]:
             if p.get("locked"):
                 p["qb_matchup"] = {"opp": "XXX", "opp_factor": {}, "def_out": [{"name": "Cordale Flott", "pos": "CB", "status": "Out"}]}
-        midgame = TF.board("midgame")
+        midgame, unconfirmed = TF.board("midgame"), TF.board("unconfirmed")
         for name, (which, _, brk, word) in self.BREAKS.items():
             with self.subTest(name):
-                board = {"live": live, "midgame": midgame}.get(which, self.pre)
-                moments = {"live": self.after_build, "midgame": TF.MIDGAME_MOMENTS}.get(which, TF.MOMENTS)
+                board = {"live": live, "midgame": midgame, "unconfirmed": unconfirmed}.get(which, self.pre)
+                moments = {"live": self.after_build, "midgame": TF.MIDGAME_MOMENTS, "unconfirmed": TF.UNCONFIRMED_HELD}.get(which, TF.MOMENTS)
                 out = run_timing(board, moments, page=brk)
                 self.assertNotEqual(out.returncode, 0, f"{name}: the break was not caught")
                 self.assertIn(word, out.stderr + out.stdout, f"{name}: failed, but not on its rule")
