@@ -115,7 +115,8 @@ class BoardClock(unittest.TestCase):
     def test_shape(self):
         now = KO + timedelta(hours=1)
         c = GC.board_clock(SCHED, 2026, 13, now)
-        self.assertEqual(set(c), {"built", "week", "game_length_h", "kickoffs", "last_kickoff"})
+        self.assertEqual(set(c), {"built", "week", "game_length_h", "kickoffs", "last_kickoff",
+                                  "confirm_wait_h", "feed", "confirmed", "unconfirmed", "clock_final"})
         self.assertEqual(c["built"], "2026-12-06T19:00:00Z")
         self.assertEqual(c["week"], 13)
         self.assertEqual(c["game_length_h"], 4.0)

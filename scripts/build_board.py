@@ -65,6 +65,24 @@ def offseason(inputs: Inputs, f, league: dict, nxt: dict | None, schedule_all: l
         warnings.append(f"Off-season mode unavailable ({type(e).__name__}: {e})")
 
 
+def game_feed(f, season: int, schedule_all: list[dict]) -> dict | None:
+    """Sleeper's schedule feed for confirmed final (gameclock.sleeper_status), stamped on the season's
+    schedule rows (gameclock.stamp): {(week, home, away): status}, or None when the fetch fails or the
+    feed is unreadable (every game then on the clock rule; the board warns). Never raises."""
+    try:
+        status = gameclock.sleeper_status(
+            f.sleeper_root_cached(gameclock.SLEEPER_SCHEDULE.format(season=season), GAME_STATUS_MAX_AGE))
+    except Exception:  # noqa: BLE001  (no feed: the clock rule and the board's warning)
+        status = None
+    try:
+        gameclock.stamp(schedule_all, season, status)
+    except Exception:  # noqa: BLE001  (a schedule row we can't read: no feed at all, never a failed build)
+        gameclock.stamp([g for g in schedule_all if isinstance(g, dict) and "week" in g
+                         and "home_team" in g and "away_team" in g], season, None)
+        status = None
+    return status
+
+
 def wrap_week(schedule: list[dict], now: datetime) -> tuple[int | None, bool]:
     """The Wrap's week and whether it is under way (owner, 7 Dec 2026). From a week's first kickoff
     the Wrap is about that week, until the board moves on (its last game is final by gameclock, the
@@ -205,14 +223,7 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
     # Confirmed final (gameclock.state): Sleeper's schedule feed, one small call a build (5-minute cache),
     # stamped on the schedule rows before the week is picked. A failed or unreadable feed leaves every game
     # on the clock rule; the board warns for any game it then calls final by the clock.
-    game_status = None
-    if not replay:
-        try:
-            game_status = gameclock.sleeper_status(
-                f.sleeper_root_cached(gameclock.SLEEPER_SCHEDULE.format(season=season), GAME_STATUS_MAX_AGE))
-        except Exception:  # noqa: BLE001  (no feed: the clock rule and the board's warning)
-            game_status = None
-        gameclock.stamp(schedule_all, season, game_status)
+    game_status = None if replay else game_feed(f, season, schedule_all)
 
     if replay:
         wk = replay

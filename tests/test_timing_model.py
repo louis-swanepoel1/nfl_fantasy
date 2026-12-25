@@ -194,7 +194,8 @@ class ClockBeforeSuggestions(unittest.TestCase):
         with mock.patch.object(suggestions, "suggestions", spy):
             b, _ = build(SUN + timedelta(hours=1))
         self.assertEqual(got["clock"], b["clock"])
-        self.assertEqual(set(got["clock"]), {"built", "week", "game_length_h", "kickoffs", "last_kickoff"})
+        self.assertEqual(set(got["clock"]), {"built", "week", "game_length_h", "kickoffs", "last_kickoff",
+                                  "confirm_wait_h", "feed", "confirmed", "unconfirmed", "clock_final"})
 
 
 class OpponentStarters(unittest.TestCase):

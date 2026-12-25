@@ -113,7 +113,7 @@ def stamp(schedule: Iterable[dict], season: int | str, status: dict | None) -> i
     for g in schedule:
         if str(g.get("season")) != str(season):
             continue
-        st = (status or {}).get((int(g["week"]), g["home_team"], g["away_team"]))
+        st = (status or {}).get((int(g["week"]), g.get("home_team"), g.get("away_team")))
         if st is None:
             g.pop(STATUS_KEY, None)
         else:
@@ -152,8 +152,9 @@ def team_confirmations(schedule: Iterable[dict], season: int | str, week: int) -
     out: dict[str, bool | None] = {}
     for g in week_games(schedule, season, week):
         c = confirmed_of(g)
-        out[g["home_team"]] = c
-        out[g["away_team"]] = c
+        for t in (g.get("home_team"), g.get("away_team")):
+            if t:
+                out[t] = c
     return out
 
 
