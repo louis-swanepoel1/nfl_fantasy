@@ -29,6 +29,7 @@ from __future__ import annotations
 import copy
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -39,7 +40,10 @@ import stats as ST  # noqa: E402
 
 GUARD_MIN_WEEKS = 6   # no fire before the 6th graded week of a season (the registered primary's N)
 
-DEFAULT = Path(__file__).resolve().parent.parent / "data" / "season_guard.json"
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT = ROOT / "data" / "season_guard.json"            # the guarded changes (entries); a state may sit in it too
+CACHE_STATE = ROOT / ".cache" / "season_guard.json"      # the weekly job's state, copied in by CI (round 2)
+STATE_ENV = "SEASON_GUARD_STATE"                         # an explicit state file wins
 NOT_EVALUATED = "not evaluated"
 STATES = ("watch", "flag")
 CHANNELS = ("page", "wrap", "scorecard")
@@ -200,8 +204,8 @@ def _entry_problem(e) -> str | None:
 
 
 def _doc_off(why: str) -> tuple[dict, list[str]]:
-    return ({"version": None, "changes": [], "state": NOT_EVALUATED},
-            [f"Season guard not evaluated: {why}."])
+    return ({"version": None, "changes": [], "state": NOT_EVALUATED, "why": why},
+            [f"Season guard not evaluated ({why})."])
 
 
 def load(path=DEFAULT) -> tuple[dict, list[str]]:
@@ -214,21 +218,91 @@ def load(path=DEFAULT) -> tuple[dict, list[str]]:
     except FileNotFoundError:
         return _doc_off(f"{p.name} is missing")
     except (OSError, ValueError) as ex:
-        return _doc_off(f"{p.name} is unreadable ({type(ex).__name__})")
+        return _doc_off(f"{p.name} is unreadable: {type(ex).__name__}")
+    return _check(doc, p.name)
+
+
+def _check(doc, name: str) -> tuple[dict, list[str]]:
+    """load()'s checks on a parsed doc (also used on a merged doc)."""
     if not isinstance(doc, dict) or not isinstance(doc.get("changes"), list):
-        return _doc_off(f"{p.name} has no list of changes")
+        return _doc_off(f"{name} has no list of changes")
     warnings, changes = [], []
     for e in doc["changes"]:
         why = _entry_problem(e)
         if why:
             name = e.get("label") or e.get("id") if isinstance(e, dict) else None
             bad = dict(e) if isinstance(e, dict) else {"raw": e}
-            bad["state"] = NOT_EVALUATED
+            bad["state"], bad["why"] = NOT_EVALUATED, why
             changes.append(bad)
             warnings.append(f"Season guard: {name or 'a change'} not evaluated, {why}.")
         else:
             changes.append(e)
     return dict(doc, changes=changes), warnings
+
+
+# ------------------------------------------------------------------ the state file and the merge
+def state_path(env=None) -> Path:
+    """Where a build reads the guard's state: $SEASON_GUARD_STATE, else .cache/season_guard.json when present
+    (CI copies the weekly job's state there, round 2), else data/season_guard.json (entries only today: no line).
+    Full, fast and team-news builds read the same file."""
+    env = os.environ if env is None else env
+    if env.get(STATE_ENV):
+        return Path(env[STATE_ENV])
+    return CACHE_STATE if CACHE_STATE.exists() else DEFAULT
+
+
+def load_merged(state=None, entries=DEFAULT) -> tuple[dict, list[str]]:
+    """(doc, warnings): the guarded changes from `entries` with each one's seasons taken from the state file
+    `state` (same format; matched by id). No state, or the entries file itself: the entries as they are. A state
+    file that is missing or malformed makes the whole doc 'not evaluated' (one warning): never a fire. A change
+    the state does not hold keeps its own seasons (none today). Never raises."""
+    doc, warnings = load(entries)
+    try:
+        same = state is None or Path(state).resolve() == Path(entries).resolve()
+    except (OSError, RuntimeError, TypeError) as ex:
+        return _doc_off(f"state path unusable: {type(ex).__name__}")
+    if same or doc.get("state") == NOT_EVALUATED:
+        return doc, warnings
+    sdoc, swarn = load(state)
+    if sdoc.get("state") == NOT_EVALUATED:
+        return sdoc, swarn
+    held = {e.get("id"): e for e in sdoc["changes"] if isinstance(e, dict) and e.get("id")}
+    merged = []
+    for e in doc["changes"]:
+        s = held.get(e.get("id")) if isinstance(e, dict) else None
+        if s is None or e.get("state") == NOT_EVALUATED:
+            merged.append(e)
+        elif s.get("state") == NOT_EVALUATED:
+            merged.append(dict(e, state=NOT_EVALUATED))
+        else:
+            merged.append(dict(e, seasons=copy.deepcopy(s.get("seasons") or {})))
+    out, more = _check(dict(doc, changes=merged), Path(state).name)
+    return out, warnings + [w for w in swarn + more if w not in warnings]
+
+
+def as_of(entry, season, week) -> dict | None:
+    """Pure: the entry as it stood after `week` of `season` (path rows to that week; a fire after it not yet
+    seen). Each path row is already season-to-date, so the cut is exact. week None: the entry as it is."""
+    if week is None or season_state(entry, season) is None:
+        return entry
+    out = copy.deepcopy(entry)
+    st = out["seasons"][str(int(season))]
+    st["path"] = [r for r in st.get("path") or [] if r.get("week") is not None and r["week"] <= int(week)]
+    f = st.get("flag_after_week")
+    if f is not None and f > int(week):
+        st["state"], st["flag_after_week"] = "watch", None
+    return out
+
+
+def owner_warnings(season, path=None) -> list[str]:
+    """The owner's page warnings: one page_line per guarded change that has fired this season, and at most one
+    soft 'not evaluated' line when the file could not be read. Append to the OWNER's warnings only, after the
+    other teams' snapshot (build_board.py). Nothing else changes: a fire never changes a number."""
+    doc, warnings = load_merged(state_path() if path is None else path)
+    out = [x for x in (page_line(e, season) for e in doc.get("changes") or []) if x]
+    if warnings:
+        out.append(_fit(warnings[0], "Season guard not evaluated."))
+    return out
 
 
 # ------------------------------------------------------------------ the words
