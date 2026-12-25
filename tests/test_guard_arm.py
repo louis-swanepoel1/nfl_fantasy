@@ -306,6 +306,11 @@ class TestGuardRows(unittest.TestCase):
         with self.assertRaises(SystemExit):
             GR.delta(self.packs("off", off), self.packs("on", on), self.tmp / "d1", ["RB", "WR"], 2025, 2025)
         self.assertFalse((self.tmp / "d1").exists())
+        on = json.loads(json.dumps(off))
+        on[0]["team"] = "BUF"                                       # a different RB row (the key), not a moved field
+        with self.assertRaises(SystemExit) as cm:
+            GR.delta(self.packs("off1", off), self.packs("on1", on), self.tmp / "d1", ["RB"], 2025, 2025)
+        self.assertIn("different rows", str(cm.exception))
         on = json.loads(json.dumps(off))[:2]
         with self.assertRaises(SystemExit):
             GR.delta(self.packs("off2", off), self.packs("on2", on), self.tmp / "d2", ["RB"], 2025, 2025)
