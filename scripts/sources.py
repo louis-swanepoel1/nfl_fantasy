@@ -251,6 +251,8 @@ def norm_name(name: str) -> str:
 
 
 def nflverse_team(team: str | None) -> str | None:
+    """One team code for every comparison: nflverse's. Sleeper's and the page's codes ("LAR", "WSH", "JAC") read
+    as nflverse's ("LA", "WAS", "JAX"); anything else unchanged (display.PAGE_TEAM maps the other way)."""
     return SLEEPER_TO_NFLVERSE_TEAM.get(team, team) if team else team
 
 
