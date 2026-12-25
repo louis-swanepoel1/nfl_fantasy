@@ -102,7 +102,7 @@
   {
    "at": "2026-12-23T18:34:45.178970+00:00",
    "blocking_season": "2025",
-   "blocking_z": -2.098,
+   "blocking_z": -2.0978,
    "branch": "claude/derive-constants",
    "build": "23 Dec 2026 line, split alone on the build before R4, tree seed 1 (one seed)",
    "caveat": "on the recorded line the pooled z is -1.12, 0.12 under the sound path's -1; the line was a recorded pass under its own rule ('sound (a z under -1)'), so the season is the only failure the re-score names",
@@ -137,12 +137,12 @@
    "what": "RB share split by games played (targets 0.75 season from the 4th healthy game, carries 0.35 from the 6th)",
    "wins_or_ties": 5,
    "z_by_season": {
-    "2021": -0.161,
-    "2022": -0.641,
-    "2023": -0.927,
-    "2024": 0.366,
-    "2025": -2.098,
-    "2026": 0.905
+    "2021": -0.1609,
+    "2022": -0.6405,
+    "2023": -0.9272,
+    "2024": 0.3661,
+    "2025": -2.0978,
+    "2026": 0.9046
    }
   },
   {
@@ -219,12 +219,12 @@
    "what": "WR input: last-4 target share x the team's expected targets (the McConkey case)",
    "wins_or_ties": 5,
    "z_by_season": {
-    "2021": 0.108,
+    "2021": 0.1084,
     "2022": -2.433,
     "2023": -0.03,
-    "2024": -0.084,
+    "2024": -0.0839,
     "2025": 0.754,
-    "2026": 0.014
+    "2026": 0.0144
    }
   },
   {
@@ -258,12 +258,12 @@
    "what": "Share denominator counts the games he took part in (WR, TE)",
    "wins_or_ties": 5,
    "z_by_season": {
-    "2021": -0.807,
-    "2022": 0.206,
-    "2023": 1.001,
+    "2021": -0.8073,
+    "2022": 0.2064,
+    "2023": 1.0007,
     "2024": 0.486,
-    "2025": 0.473,
-    "2026": -1.335
+    "2025": 0.4729,
+    "2026": -1.3354
    }
   },
   {
@@ -804,7 +804,7 @@
    "key": "share_split_r4_rebuild_20261223.jsonl | Rule 1 share split by games played, served number | split | WR",
    "source": "reports/registry/share_split_r4_rebuild_20261223.jsonl",
    "what": "Rule 1 share split by games played, served number / split (WR)",
-   "why": "pooled z -1.37 under -1; 2024 z -3.288"
+   "why": "pooled z -1.37 under -1; 2024 z -3.2878"
   },
   {
    "key": "share_split_r4_rebuild_20261223.jsonl | Derived Base priors (R4), served number | r4 | TE",
@@ -834,7 +834,7 @@
    "key": "wr_fix_20261216.json | wr_input_end_zone | ez_x_imp | all",
    "source": "reports/registry/wr_fix_20261216.json",
    "what": "wr_input_end_zone / ez_x_imp (all)",
-   "why": "pooled z -2.02 under -1; 2024 z -2.487"
+   "why": "pooled z -2.02 under -1; 2024 z -2.4875"
   },
   {
    "source": "reports/research_rz_window.md",

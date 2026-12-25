@@ -47,7 +47,7 @@ def zs(r: dict) -> dict:
     for y, v in s.items():
         z = v.get("z") if isinstance(v, dict) else v
         if z is not None:
-            out[str(y)] = round(float(z), 3)
+            out[str(y)] = round(float(z), 4)
     return out
 
 
