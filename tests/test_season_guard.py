@@ -320,6 +320,13 @@ class Words(unittest.TestCase):
             self.check(SG.wrap_line(quiet, 2027))
             self.check(SG.wrap_line(dict(quiet, state=SG.NOT_EVALUATED), 2027))
 
+    def test_a_z_just_past_the_cut_never_reads_as_the_cut(self):
+        self.assertEqual(SG.page_line(forced("RB share rule", -2.03, 10, -2.1, 18), 2027),
+                         "RB share rule has missed by more this season (z -2.03 after Week 10): see the Wrap.")
+        self.assertEqual(SG._fz(-1.96), "-2.0")              # not worse, and the cut itself does not fire
+        self.assertEqual(SG._fz(-0.04), "0.0")
+        self.assertEqual(SG._fz(1.95), "+1.9")
+
     def test_recovered_after_a_fire_still_asks(self):
         line = SG.wrap_line(forced("RB share rule", -2.3, 8, -1.4, 12), 2027)
         self.assertEqual(line, "RB share rule: flagged after Week 8 (z -2.3), now z -1.4 after Week 12. Switch it off?")

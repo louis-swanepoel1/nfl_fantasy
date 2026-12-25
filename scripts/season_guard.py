@@ -233,10 +233,16 @@ def load(path=DEFAULT) -> tuple[dict, list[str]]:
 
 # ------------------------------------------------------------------ the words
 def _fz(z) -> str:
+    """z to one decimal; more where one decimal would cross the cut (-2.03 reads -2.03, never -2.0)."""
     if z is None:
         return "n/a"
-    r = round(z, 1)
-    return f"+{r:.1f}" if r > 0 else ("0.0" if r == 0 else f"{r:.1f}")
+    for k in (1, 2, 3):
+        r = round(z, k)
+        if P.clearly_worse(r) == P.clearly_worse(z):
+            break
+    if r == 0:
+        return f"{0:.{k}f}"
+    return f"+{r:.{k}f}" if r > 0 else f"{r:.{k}f}"
 
 
 def _label(entry) -> str:
