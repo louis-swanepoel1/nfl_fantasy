@@ -1,5 +1,24 @@
 # Teammate-out list: how often a surfaced stand-in beats our number
 
+## Bottom line (T3 close-out, 24 Dec 2026; written by hand, `measure.py report` replaces only the Measurement section)
+
+**Miss size and pick-right on close pairs are unchanged: this job changes no number.** The card shows our existing number and a measured rate beside it; no projection, bid, drop, suggestion or odds moved (checked on all 12 boards below). Quoted unchanged from `reports/research_mate_gap.md`: every WR/TE stand-in with a key teammate out is under our number by a net +0.69 a row (z 3.71, n 829), yet its MAE is 3.44 against 3.40 with no teammate out; the registered lean changed MAE by -0.00005 a row (z -0.17) and pick-right on close pairs by +0.002 points (59.824% to 59.826%, z +0.22). It stays off.
+
+**How often a surfaced stand-in beats our number (actual > served, strictly), pooled 2021-26:**
+
+| Cell | Rate | n | z vs 50% |
+|---|---|---|---|
+| WR/TE, 1st game | 60.5% | 354 | +4.11 |
+| WR/TE, 2nd game on | 53.6% | 69 | +0.53 |
+| WR/TE, all games | 59.3% | 423 | +3.87 |
+| RB, 1st game | 53.7% | 95 | +0.73 |
+| RB, 2nd game on | 51.2% | 41 | +0.20 |
+| RB, all games | 52.9% | 136 | +0.74 |
+
+Each season, all games (2026 one season among six): WR/TE 65, 60, 56, 58, 59, 57% (2021-26; n 66, 78, 48, 99, 81, 51); RB 45, 32, 50, 77, 61, 60% (n 38, 19, 24, 22, 18, 15).
+
+**Wording verdict (the rule registered before scoring):** WR/TE earns "likely to beat our number" (59.3%, z 3.87, no season under 50%). RB does not (z 0.74; 2022 is 32% at z -2.09), so an RB line states its rate plainly and a card holding an RB row says "vs our number". The page's line is "<teammate> out · beats our number N% of the time" (N from `scripts/mate_out_rates.py` by group and games since he went out); a Doubtful teammate reads "<teammate> doubtful · ...".
+
 <!-- measurement:start -->
 ## Measurement
 
@@ -146,3 +165,47 @@ A season cell of a handful of rows has no usable z (a 3-row cell shows a huge on
 
 **Not checked here:** whether the live board can tell "games since the teammate went out" per row (the next task); whether history's stand-ins (every rostered or free player on the team) behave like the free agents the Waivers list actually shows; whether the scratchpad join is byte-identical to a fresh `measure.py join` (only the pack sha is checked, the served store's shas are carried in the json); the walk-forward served number is the Blend at today's constants, not what each past board published.
 <!-- measurement:end -->
+
+## What was built (T2, with one T3 fix)
+
+- **Board:** `board.waivers.mate_out[]` (player_id, name, pos, team, this_week, this_week_played, kickoff_utc, mate {name, share, status}, since, rate, n, line) and `board.waivers.mate_out_likely` ({"REC": true, "RB": false}, None with no rows). Both pass `display.public_board` unchanged.
+- **Scripts:** `spikes.split_mate_out` moves a row out of Players to gamble on only when its one sign beyond trending is the key teammate out; `spikes.mate_list` builds the rows (WR/TE first, then the larger role out, our number, name); `spikes.games_missed` gives the games since he went out; `waivers.build` writes both fields and fails softly ("Teammate out list unavailable"). `fa_check.listed_ids` and `ledger_wide.FA_LISTS` include `mate_out`. Nothing that decides reads it.
+- **Rates:** `scripts/mate_out_rates.py` (T1, from the Measurement section below).
+- **Page:** `index.html` `mateOutCard`, a closed fold "Teammate out (N)" right after Players to gamble on; the number once, none after his kickoff; "likely to beat our number" only when every group shown may say it, else "vs our number"; one How this works note (`noteOnce`).
+- **T3 review fix:** a Doubtful teammate is expected out, not ruled out, so the line names him "doubtful", never "out" (`spikes.mate_list`; test `DoubtfulMateWord`, which fails when the fix is removed).
+- **Deploy gate:** `board.yml` `OFFLINE_TESTS` gains `tests.test_keyshare tests.test_derived_keyshare tests.test_mategap tests.test_derived_mategap tests.test_mate_out_rates tests.test_mate_out_list` (111 tests with numpy hidden, none skipped, so none goes to `TRAIN_TESTS`).
+
+## All 12 boards before and after
+
+Built offline with `scripts/dev/boards.py build --teams all` from the same snapshot (`t3/snap`, clock 24 Dec 13:45 SAST, Week 16, same switches): before = the merge commit 1769ea7a, after = this branch (d4c086b0).
+
+| Team | Moved out of Players to gamble on | Rows in Teammate out | Line |
+|---|---|---|---|
+| 1-10, 12 (each) | 1 (Josh Williams, RB TB) | 1 | Josh Williams, 7.4: "Irving doubtful · beats our number 51% of the time" (since 2, RB 2nd game on, n 41) |
+| 11 (owner) | 0 | 0 (card absent) | none: Tank Bigsby also has the New QB sign, so he stays in Players to gamble on |
+
+- On each board Players to gamble on goes from 18 rows to 17; the rows left are the earlier list minus Williams, in the same order, unchanged except that `key_mate_out` gains `games_out`.
+- **Nothing else differed** on any board. With `waivers.spikes`, `mate_out` and `mate_out_likely` set aside, all 12 boards match the before boards key for key: no projection, bid, drop, suggestion, plan or odds changed. The How this works note is written by the page, not the board.
+- `boards.py texts`: 232 texts on 12 boards, 0 over 140 characters (Williams's line is 50 characters).
+- **Odd rosters:** a team with no rows (owner's board): no card, `mate_out_likely` None. Shared surnames, a 30-character name and a kicked-off row: not on these boards, covered by the tests (`tests/test_mate_out_list.py`, `tests/test_page.py` `test_mate_out_card`).
+- The card label on these boards reads "vs our number" because the only row is an RB.
+
+## Tests and gate
+
+- `scripts/dev/gate.py --no-numpy` (164 modules, network blocked, numpy hidden): Ran 4047 tests, OK (skipped=89), before the T3 fix. After the fix: `tests.test_mate_out_list`, `tests.test_mate_out_rates` and `tests.test_public_board` together ran 48 tests, OK.
+- `docs_check.py`: 0 missing lines and tokens.
+- Registry: 8 variants registered (one primary), and all 8 have results (`reports/registry/mate_out_list.jsonl`).
+
+## Not checked
+
+- The card on a real board with a WR/TE row, where the label says "likely to beat our number". None was in this snapshot.
+- **The rate's population.** History's event is a teammate known out before kickoff (`out_row`, `no_row`, `res_roster`, `out_report`). Live, a Doubtful teammate also triggers it, because Doubtful counts as expected out. Williams's 51% is applied to a case (Irving Doubtful) that the measurement may not have covered.
+- Whether live `since` matches history's "listed known-out" counting beyond the synthetic cases. A teammate who played but has no stat line counts as missing that game.
+- Whether history's stand-ins behave like the free agents the list shows.
+- Whether the scratch join is byte-identical to a fresh `measure.py join` (only the pack sha was checked).
+
+## Open items
+
+- WR/TE from the 2nd game on is 53.6% (z 0.53). The registered per-group rule still lets a WR/TE card say "likely" there. A per-cell wording rule would need a new registration.
+- Decide whether a Doubtful teammate belongs on this card, or whether the rate should be measured with Doubtful teammates included (a new registration).
+- `reports/rules_detail.md` Part 2 still carries the old key-teammate wording at Page › Waivers. This job archived only the replaced CLAUDE.md line.
