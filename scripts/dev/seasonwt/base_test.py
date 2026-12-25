@@ -437,7 +437,7 @@ def power(D_counts, walk_sec, inv, q1):
     ref_y = list(range(2021, 2027))
     out = {"method": ("each recorded change keeps its own six per-season SEs (2021-26, % of MAE). For a season before "
                       "2021 its SE is the change's median SE x sqrt(median rows 2021-26 / rows that season), rows = "
-                      "played, labelled, last-4-game average 3+ at the change's position (the same count on both "
+                      "played, labelled, last-4-game average 3+ (K and DEF: played and labelled) at the change's position (same count on both "
                       "sides; Sleeper's projection is not used). Pooled SE = sqrt(sum w^2 se^2) / sum w; effective "
                       "seasons = (sum w)^2 / sum w^2; w = d^age."),
            "rows": {p: {str(y): D_counts[p].get(y, 0) for y in range(2012, 2027)} for p in POS}}
@@ -612,11 +612,11 @@ def do_report(record):
     counts = {p: defaultdict(int) for p in POS}
     for y in range(2012, 2020):
         for r in json.loads(gzip.decompress((BASE / f"rows_{y}.json.gz").read_bytes())):
-            if r.get("played") and r.get("actual") is not None and (r.get("recent") or 0) >= 3 and r["pos"] in counts:
+            if r.get("played") and r.get("actual") is not None and r["pos"] in counts and ((r.get("recent") or 0) >= 3 or r["pos"] in ("K", "DEF")):
                 counts[r["pos"]][y] += 1
     for i in range(n0):
         r = D.rows[i]
-        if r.get("played") and r.get("actual") is not None and (r.get("recent") or 0) >= 3 and r["pos"] in counts:
+        if r.get("played") and r.get("actual") is not None and r["pos"] in counts and ((r.get("recent") or 0) >= 3 or r["pos"] in ("K", "DEF")):
             counts[r["pos"]][int(r["season"])] += 1
     tp = BASE / "walk_times.json"
     out["adoption_window_power"] = power(counts, json.loads(tp.read_text()) if tp.exists() else {}, inv, q1)
