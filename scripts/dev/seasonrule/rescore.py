@@ -43,6 +43,13 @@ TIE_Z = -_P.TIE_SE                # a season at z >= -1 is won or tied
 BLOCK_Z = _P.SEASON_BLOCK_Z       # -2.0: a season below this is clearly worse
 CURRENT = 2026
 ROUND1_COMMIT = "13d9bbde"        # round 1's saved rows (reports/season_rule_rescore.json), read for the what-changed table
+R2_COMMIT = "11de1c79"            # round 2's saved file as it stood before round 3 (adopt and guard, 25 Dec 2026)
+R3_REGISTRY = ROOT / "reports" / "registry" / "adopt_and_guard_20261225.jsonl"
+R3_IDEA, R3_PRIMARY = "adopt_and_guard_build", "rule_as_written_flips_four"
+R3_EXPECTED = {("registry", "Rule 1 share split by games played, served number / split (RB)"): [2025, -2.1],
+               ("registry", "wr_input_recent_targets / xtgt_l4 (all)"): [2022, -2.43],
+               ("switch", "reports/own_model.json tables.own_model_vs_live QB"): [2023, -2.04],
+               ("returns", "week pos QB"): [2025, -2.57]}
 R2_REGISTRY = ROOT / "reports" / "registry" / "season_rule_r2_20261224.jsonl"
 R2_IDEA, R2_PRIMARY = "season_rule_r2", "sound_block_only_one_season_check"
 LATEST_RE = re.compile(r"worse on (20\d\d)|(20\d\d) worse beyond noise|^no (20\d\d) rows$")
@@ -826,7 +833,8 @@ def markdown(out: dict) -> str:
     st = lambda name: [e for e in prim if e["new"]["status"] == name]
     L = []
     A = L.append
-    A("# Season rule: past verdicts re-scored (24 Dec 2026, round 2)\n")
+    A("# Season rule: past verdicts re-scored (24 Dec 2026, round 2; 25 Dec 2026, round 3)\n")
+    A(round3_text(out))
     A("Owner, 24 Dec 2026: \"2026 should not be the final call every time\"; \"Equal season, veto only if clearly worse\"; "
       "past verdicts: \"Re-score, then ask me\". This is the re-score. **Nothing is switched on or off, no data file is "
       "rewritten and no saved registry line is changed.** Rule `" + RULE + "`. Round 1 was registered in "
@@ -1057,6 +1065,89 @@ def _zrow(zs: dict | None) -> str:
     if not zs:
         return "not saved"
     return " / ".join("none" if zs[k] is None else f"{zs[k]:+.2f}" for k in sorted(zs))
+
+
+def changed_vs_r2(out: dict) -> dict:
+    """Every verdict whose answer moved from round 2's saved file (R2_COMMIT) to this run, on the same set:
+    registry decisions (status not no_decision / diagnostic), own-model switch tables, hurt-family rows."""
+    try:
+        old = json.loads(git("show", f"{R2_COMMIT}:reports/season_rule_rescore.json"))
+    except (subprocess.CalledProcessError, ValueError):
+        return {"read": False}
+    key = lambda e: (e["file"], e["idea"], e["variant"], e.get("cell"))  # noqa: E731
+    om = {key(e): e for e in old["rows"]}
+    dec = lambda e: e["new"]["status"] not in ("no_decision", "diagnostic")  # noqa: E731
+    same = [e for e in out["rows"] if key(e) in om and dec(om[key(e)])]
+    ch = []
+    for e in same:
+        a, b = om[key(e)]["new"], e["new"]
+        if (a.get("new_pass"), a.get("status")) != (b.get("new_pass"), b.get("status")) or b.get("guard"):
+            nm = e.get("numbers") or {}
+            ch.append({"kind": "registry", "row": f"{e['idea']} / {e['variant']} ({e.get('cell') or 'all'})",
+                       "before": a.get("status"), "after": b.get("status"), "passes_before": a.get("new_pass"),
+                       "passes_after": b.get("new_pass"), "guard": b.get("guard"), "pooled_z": nm.get("pooled_z"),
+                       "targeted_z": nm.get("targeted_z"),
+                       "seasons_z": {s: (v or {}).get("z") for s, v in sorted((nm.get("seasons") or {}).items())}})
+    osw = {(r["source"], r["table"], r["pos"]): r for r in old.get("switch", {}).get("rows", [])}
+    nsw = (out.get("switch") or {}).get("rows", [])
+    for r in nsw:
+        a = osw.get((r["source"], r["table"], r["pos"]))
+        if a is not None and (a["new"] != r["new"] or r.get("guard")):
+            ch.append({"kind": "switch", "row": f"{r['source']} {r['table']} {r['pos']}", "before": a["new"], "after": r["new"],
+                       "passes_before": a["new"], "passes_after": r["new"], "guard": r.get("guard") and [r["guard"]["season"], r["guard"]["z"]],
+                       "pooled_z": r.get("pooled_z"), "pooled_pct": r.get("pooled_pct"), "seasons_z": r.get("z_by_season")})
+    ret = out.get("returns") or {}
+    oret = old.get("returns") or {}
+    nret = 0
+    for part in ("week", "later"):
+        orow = {(r["group"], r["name"]): r for r in (oret.get(part) or [])}
+        for r in ret.get(part) or []:
+            a = orow.get((r["group"], r["name"]))
+            nret += a is not None
+            if a is not None and (a["new"] != r["new"] or r.get("guard")):
+                g = r.get("guard")
+                ch.append({"kind": "returns", "row": f"{part} {r['group']} {r['name']}", "before": a["new"], "after": r["new"],
+                           "passes_before": a["new"], "passes_after": r["new"], "guard": g and [int(g["season"]), g["z"]],
+                           "pooled_z": r.get("z"), "brier_gain": r.get("brier_gain"), "n": r.get("n"), "seasons_z": r.get("z_by_season")})
+    to_guard = [c for c in ch if c["passes_after"] and not c["passes_before"] and c["guard"]]
+    other_way = [c for c in ch if c["passes_before"] and not c["passes_after"]]
+    newly_blocked = [c for c in ch if c["passes_before"] is not False and c["passes_after"] is False]
+    found = {(c["kind"], c["row"]): [int(c["guard"][0]), round(c["guard"][1], 2)] for c in to_guard}
+    new_rows = [{"row": f"{e['idea']} / {e['variant']} ({e.get('cell') or 'all'})", "status": e["new"]["status"],
+                 "guard": e["new"].get("guard")} for e in out["rows"] if key(e) not in om and dec(e)]
+    return {"read": True, "commit": R2_COMMIT, "registry_decisions": len(same), "switch_tables": len(nsw),
+            "hurt_family_rows": nret, "changed": ch, "flips_to_guard": len(to_guard), "other_way": len(other_way),
+            "newly_blocked": len(newly_blocked), "found": {f"{k[0]}: {k[1]}": v for k, v in found.items()},
+            "expected": {f"{k[0]}: {k[1]}": v for k, v in R3_EXPECTED.items()},
+            "acceptance": found == {k: v for k, v in R3_EXPECTED.items()} and not other_way and not newly_blocked,
+            "rows_added_since_r2": len(new_rows), "rows_added_with_guard": [r for r in new_rows if r["guard"]]}
+
+
+def round3_text(out: dict) -> str:
+    c = out.get("changed_vs_r2") or {}
+    if not c.get("read"):
+        return "## Round 3: adopt with guard\n\nRound 2's saved file could not be read: no what-changed table.\n"
+    z = lambda x: "n/a" if x is None else f"{x:+.2f}"  # noqa: E731
+    L = ["## Round 3: adopt with guard (25 Dec 2026): every verdict that changed\n",
+         f"Rule `{RULE}` (`protocol.season_guard`; `reports/one_season_blocks.md` section 2): one season clearly worse "
+         "(z < -2) is remembered by a season guard, not a veto; two or more block, and so does the latest complete season "
+         "with a measured cause (no recorded verdict named a cause subset before scoring, so that clause blocks none here). "
+         f"Pre-registered in `reports/registry/adopt_and_guard_20261225.jsonl` (primary `{R3_PRIMARY}`). Compared with "
+         f"round 2's saved file (commit {c['commit']}) on the same set: {c['registry_decisions']} registry decisions, "
+         f"{c['switch_tables']} own-model switch tables, {c['hurt_family_rows']} hurt-family rows.\n",
+         f"**Acceptance: {'PASS' if c['acceptance'] else 'FAIL'}.** Flips to adopt-with-guard: {c['flips_to_guard']} "
+         f"(registered: 4); the other way: {c['other_way']}; newly blocked: {c['newly_blocked']}.\n",
+         "| Verdict | Kind | Before | After | Season remembered (z) | Miss size pooled z | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |",
+         "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for r in c["changed"]:
+        ss = {str(k): v for k, v in (r.get("seasons_z") or {}).items()}
+        g = r.get("guard")
+        L.append(f"| {r['row']} | {r['kind']} | {r['before']} | {r['after']} | {g and f'{g[0]} ({g[1]:+.2f})'} | "
+                 f"{z(r.get('pooled_z'))}{' (Brier)' if r['kind'] == 'returns' else ''} | "
+                 + " | ".join(z(ss.get(str(y))) for y in range(2021, 2027)) + " |")
+    L.append(f"\nRegistry rows added since round 2 (not in the registered set, reported only): {c['rows_added_since_r2']}; "
+             f"with a guard: {len(c['rows_added_with_guard'])}.\n")
+    return "\n".join(L) + "\n"
 
 
 def round2_text(out: dict, S: dict) -> str:
@@ -1298,6 +1389,7 @@ def main(argv):
     out = run()
     out["changed_vs_round1"] = changed_vs_round1(out)
     rows = out["rows"]
+    out["round"] = ROUND
     prim = {(e["file"], e["idea"], e["variant"]) for e in rows if e["primary"]}
     print(f"refs {out['refs']}  registry files {out['files']}  other-format files {len(out['other'])}  "
           f"primaries {len(prim)}  decision cells {sum(1 for e in rows if e['primary'] and e['cell'])}")
@@ -1319,6 +1411,8 @@ def main(argv):
         out["switch"] = others.switch_flips()
         out["returns"] = others.returns_flips(argv[argv.index("--ret-cache") + 1] if "--ret-cache" in argv else None)
         out["summary"] = summary(out)
+        out["changed_vs_r2"] = changed_vs_r2(out)
+        print("round 3 vs round 2:", json.dumps({k: v for k, v in out["changed_vs_r2"].items() if k != "changed"}))
         out["rows_not_primary"] = sum(1 for e in out["rows"] if not e["primary"])
         md, lines_out = markdown(out), None
         slim = dict(out, rows=[{k: v for k, v in e.items() if k != "paths"} for e in out["rows"] if e["primary"] or e["post_hoc"]])
