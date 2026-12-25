@@ -22,6 +22,9 @@ Nothing is adopted and nothing live changes.**
   2024 −1.37, 2025 −1.53, 2026 −0.48. No season blocks (none below z −2); one season of six is a gain.
 - **`protocol.verdict`: no path.** Not above 2 SE (it is below 0), so neither the 2-SE nor the small-win path; the
   sound path was closed before scoring because the target-share measure (G1) failed. Not on the watch list.
+  It is that registered rule, not the z bars, that shuts the sound path: pooled and new-QB-row z are both −0.8,
+  inside the −1 bar, so with G1 passed the same numbers would have read "sound". The path exists for something
+  real and measured; here the measured effect (target share, receiving points) is absent or negative.
 - **The fitted correction points the wrong way.** The walk-forward slope is negative in every fitted week (−0.19 at
   its lowest, −0.03 by the end of 2026): the data would take a little *off* backs under a new QB, and less with every
   season of rows.
@@ -192,7 +195,7 @@ is a least-absolute-error fit, so it reads the median miss (about 0 here), not t
   the week, for CHI 2021 Week 2, SEA 2021 Week 8 and LV 2025 Week 2: identical on all three.
 - **Spells and placebo (bookkeeping, not searched):** a QB's D weeks for a team join one spell when at most 8 team
   games apart; the spell's start 1 is his first 10+ pass game in the window, else its first D week. G1 needs 3+
-  baseline games. Placebo rows = the team's games 5-8 counting from start 1, same season, not themselves D (1,609
+  baseline games (a bookkeeping rule in `measure.py`, not in the registration; it drops 0 of 208 spells). Placebo rows = the team's games 5-8 counting from start 1, same season, not themselves D (1,609
   rows, 1,161 graded; mean served miss +1.21, pass-catching +1.88: described only, not scored).
 - **Served** = `rainx.frame('RB')` on scratch arm HRB (`FIELDS_VERSION` 20); Base = the frame's `champ`.
 - **Caveats:** the gate reads the same rows the slope is later fitted on (walk-forward scoring guards it; apply the
