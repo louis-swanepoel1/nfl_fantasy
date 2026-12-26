@@ -81,3 +81,61 @@ miss-size figure is +0.35% (z 6.24); it decides nothing.
   basis only" after the switch. This job does not edit `model.py`.
 
 ## Build
+**What changed (26 Dec 2026).** One constant in `scripts/later_weeks.py`: `R1_FLAT_BASES = ("mean",)` became
+`("mean", "median")`. `DERIVED_R1_FLAT` stays True, `R1_FLAT_POS` stays ("RB", "WR"), `R1_FLAT_SHARE` stays 0.30.
+No other switch changed; `model.py` needed nothing (it already passes own_model's own later value on both bases).
+The comment block above the constant now gives the owner's words (25 Dec "Apply to median too"; 26 Dec "Today's
+method + lean + 2 tests (Recommended)") and this report's evidence.
+
+**What it does.** On the median basis (the shown weeks), an RB's or WR's week after next and every week after it is
+0.70 x today's later value + 0.30 x own_model's own later value on the median (0.5 its next week + 0.5 its neutral
+game). TE, QB, K and DEF don't move on either basis. This week and next week never move. Without an own_model number
+the week keeps today's value. R1's share takes precedence over `CHEAP_SHARE` and `DERIVED_BASE` on the median basis:
+one Base share, never two.
+
+Synthetic example (start Week 5, `later_weeks.weekly`, median basis):
+
+| | next week | neutral game | own_model's own later value | Week 7 before | Week 7 after | Weeks 5, 6 |
+|---|---|---|---|---|---|---|
+| RB | 14.0 | 10.0 | 16.0 | 12.0 | 13.2 | unchanged |
+| WR | 9.0 | 11.0 | 8.0 | 10.0 | 9.4 | unchanged |
+
+**2026 boards are unchanged.** The current week is 16, so no week after next is left. Proof: the owner's board
+was built on the base commit (bc498a16, a separate `git worktree`) and on this branch from the same offline
+snapshot (clock frozen at 24 Dec 2026 11:45 UTC, 13:45 SAST; `scripts/dev/boards.py build --teams 11`). Then
+`boards.py diff --ignore generated_at` said: "11 | identical; 1 of 1 identical" (exit 0). Test (e) below also
+checks this: start Week 16 or 17, `weekly` and `skill_ros_live` give the same result with the switch on or off,
+on both bases.
+
+**First touch.** The median basis first changes a board from Week 1 of 2027, when weeks after next exist again.
+
+**Tests.** `tests/test_r1_flat.py`: the pins now read ("mean", "median"). The tests that used to say "median is not
+wired" now check that it is. With `R1_FLAT_BASES` patched back to ("mean",), the median basis is exactly today's.
+New class `MedianBasis`:
+- (a) RB and WR weeks after next = round(0.7 x today's + 0.3 x own_model's, 1). Unchanged with the switch off or
+  with the bases patched back.
+- (b) TE, QB, K and DEF never move, on either basis.
+- (c) This week and next week never move.
+- (d) One share, never two, on the median basis: R1's 0.30 wins over `CHEAP_SHARE` and `DERIVED_BASE`.
+- (e) 2026 is untouched at start Week 16 and 17, and Week 1 differs (weeks 3 to 17 move, weeks 1 and 2 don't).
+
+`tests/test_derived_base.py`, class `On`: these tests check `DERIVED_BASE`'s own mechanism on the median basis.
+Now that R1's share wins there, they patch `R1_FLAT_BASES` back to ("mean",). This keeps what they test; the first
+gate run flagged two of them.
+
+**Break-it check.** With the constant set back to ("mean",), `tests.test_r1_flat` fails 12 of 26 tests. Restored:
+26 of 26 pass.
+
+**Results.**
+- Touched suites with numpy hidden (test_r1_flat, test_derived_base, test_base_cheap, test_later_weeks,
+  test_future): OK.
+- `scripts/dev/gate.py --no-numpy`: 4,254 tests OK (89 skipped). The first run failed only the two
+  `test_derived_base` tests fixed above.
+- `scripts/dev/docs_check.py`: exit 0, nothing missing.
+- Docs: the Future lineups bullet in CLAUDE.md now says "mean and median". The replaced bullet is archived word for
+  word at the end of `reports/rules_detail.md`.
+
+**Open items.**
+- `scripts/model.py`'s comments near lines 951/957 (in `skill_ros_live`) and near line 1924 still say R1's flat
+  share is "mean basis only". `model.py` was off limits to this job, so the chief of staff should reword them.
+- Re-check after 4 graded weeks in 2027, as for any adopted change. Those weeks are the first fresh evidence.
