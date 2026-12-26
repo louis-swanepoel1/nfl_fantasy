@@ -1,0 +1,8 @@
+{
+ "id": "t3-wire-or-close",
+ "status": "done",
+ "summary": "CLOSED, nothing wired: t2-verdict.json reads ran false, adopt false (gate: diag_denominator z -0.14 under the registered bar +1.5; gap_remains false). No switch, no own_model.TDEN_CAP_POS, no tests/test_tden_cap.py, no board.yml change, gate not run (no runtime or test file changed). Baseline stands: starters' MAE QB top 12 8.63, RB top 24 6.65, WR top 36 6.75, TE top 12 5.61; close-pair pick-right QB 53.9%, RB 54.5%, WR 54.9%, TE 57.5%. No gap remains (WR top 24 z +1.4, WR top 36 z +1.4, bar +2.0; TE top 24 z +2.2, bar +2.6, z +1.0 with the live 25+ layer); the tilt is the median's level by position rank (WR top 36 minus rest z +2.6, TE top 24 z +4.1), not re-proposed by the owner's 22 Dec 'Switch off (Recommended)'; no input strong (rank member z +0.1, recency z -1.35, WR return points z -0.06, RB return points z +1.46 the one watch). Registry: primary wr_tden_cap_served_seedmean 'not run (gate)'; 8 diagnostics with results, 7 not run (gate); no variant added or re-recorded. Report reports/research_starter_bias.md now opens with 'What remains / what does not' and the full variant table; reports/runs/starter-bias/t3-done.json written. No owner decision conflicted (owner_decisions.jsonl worktree = origin/main, 79 lines). Nothing pushed, blend-train untouched. Worktree /home/user/nfl_fantasy/.claude/worktrees/starterbias, branch claude/starter-bias.",
+ "commits": [
+  "15853eed"
+ ]
+}
