@@ -355,6 +355,22 @@ SHARE_SPLIT_TUNED = True
 SHARE_SPLIT_POS = ("WR", "TE", "RB")    # the positions the switch covers (RB since FIELDS_VERSION 20)
 SEASON_SHARE_BY_GAMES = {"WR": (0.75, 3), "TE": (0.75, 3), "RB": (0.75, 4)}   # target share: (season weight, from game)
 SEASON_CARRY_BY_GAMES = {"RB": (0.35, 6)}                                    # carry share
+# Rule 1's carry-over (owner, 25 Dec 2026: "I believe recent targets matter"; reports/wr_carryover_share.md, registry
+# reports/registry/wr_carryover_share.jsonl): from a WR's 3rd healthy game, each of last season's healthy games (his
+# last team's, latest first, at most L, the games and noise weights the window's fill takes) sits inside this season's
+# target share at c of a game, fading as f = (k + 1 - n) / (k - 2) with n his healthy games this season:
+#   season share = (sum q_g s_g + f c sum_j q_j P_j) / (sum q_g + f c sum_j q_j),  share = 0.25 window + 0.75 that.
+# Measured at stage 1 (nested picks, rolling origin): next game's WR target share +1.40% of the share error on 2022-26
+# (z +4.0), every season positive; the Base WR number level (MAE +0.004%, z +0.4). A WR with no game last season,
+# n < 3 or n > k is unchanged; TE, RB and every carry share untouched. On changes `vol`, `share` and `exp_targets` on
+# WR rows: FIELDS_VERSION 20 -> 21 and the WR Blend store and walk-forward rebuilt first (tests/test_wr_carry.py
+# refuses on at version 20); the owner's word.
+# ON (owner, 26 Dec 2026 option card: "Switch on, push when ready (Recommended)"), FIELDS_VERSION 21, the WR store
+# and walk-forward rebuilt on blend-train 7ae4847d; switch-on check (registry wr_carry_on_20261226.jsonl): served WR
+# MAE 4.4590 -> 4.4588 (+0.005%, z +0.44), sound path, no season below z -2, close pairs level (reports/wr_carry_on.md).
+WR_CARRY_ON = True
+WR_CARRY_POS = ("WR",)
+WR_CARRY_FORM = {"from_game": 3, "c": 0.4, "k": 24, "last": 17}     # F* = (p) c 0.4, fade to game 24, last 17 games
 RANK_RATIO = 0.9          # only a teammate used at least about as much as him inflates his role
 RB_INFLATED_JUMP = 0.10   # carry share at least this much over his usual (and 1.5x) to count as inflated
 # Rule 3, conditional (Nov 2026): an inflated-role game is noise only while the absent
@@ -556,6 +572,24 @@ def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = N
     pos = next((g["row"].get("position") for g in games if g.get("row")), None)
     prev_hurt = (getattr(prev, "hurt", None) or {}).get(gsis, ()) if prev is not None else ()
 
+    def carry_share(season_share, season_games, sw, fully):
+        """WR_CARRY_FORM: last season's games inside this season's share, fading by n (unchanged outside 3..k or
+        with no game last season)."""
+        F, n = WR_CARRY_FORM, len(season_games)
+        if prev is None or not gsis or n < F["from_game"] or n > F["k"]:
+            return season_share
+        pteam = prev.last_team.get(gsis, team)
+        pg = player_games(prev, gsis, name, pteam)
+        _mark_noise(prev, pg, gsis, pteam, prev.week, set())   # last season's: always noise, as the fill
+        last = [g for g in pg if g["healthy"] and (NOISE_WEIGHT > 0 or not g["noise"])
+                and not (fully and g["week"] in prev_hurt)][:F["last"]]
+        q = [noise_weight(g, pos) for g in last]
+        if sum(q) <= 0:
+            return season_share
+        fc = F["c"] * (F["k"] + 1 - n) / (F["k"] - 2)
+        num = sum(w * g["share"] for w, g in zip(sw, season_games))
+        return (num + fc * sum(a * g["share"] for a, g in zip(q, last))) / (sum(sw) + fc * sum(q))
+
     def shares(healthy, fully=False):
         if NOISE_WEIGHT > 0:
             # Noisy games (45+ passes, an inflated role) stay in the window at a low
@@ -588,6 +622,8 @@ def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = N
         if season_games and blend > 0:
             sw = [noise_weight(g, pos) for g in season_games]
             season_share = sum(w * g["share"] for w, g in zip(sw, season_games)) / (sum(sw) or 1)
+            if WR_CARRY_ON and pos in WR_CARRY_POS:
+                season_share = carry_share(season_share, season_games, sw, fully)
             share = (1 - blend) * share + blend * season_share
         cblend = season_share_blend(pos, len(season_games), "carries")      # 0 unless SHARE_SPLIT_TUNED
         if season_games and cblend > 0:

@@ -1160,7 +1160,7 @@ class RankGate(unittest.TestCase):
         self.assertNotIn(OM.ECR_AGE, [n for v in OM.FEATURES.values() for n in v])   # the age gates, never an input
         self.assertEqual(OM.RANK_FRESH_DAYS, 3)
         self.assertEqual(set(OM.RANK_GATED_POS), {"RB", "WR"})
-        self.assertEqual(OM.FIELDS_VERSION, 20)
+        self.assertEqual(OM.FIELDS_VERSION, 21)
 
     def test_both_models_are_median_fits(self):
         om, _, test = self.models()

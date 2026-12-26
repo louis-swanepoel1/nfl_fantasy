@@ -336,6 +336,9 @@ class Rules(unittest.TestCase):
         self.assertIn("volume_risk", self.codes("3"))
         self.assertNotIn("volume_risk", self.codes("1"))
 
+    # The season blend's formula alone: the WR carry-over (on since 26 Dec 2026) adds last season's games inside the
+    # season share and has its own tests (tests/test_wr_carry.py).
+    @mock.patch.object(model, "WR_CARRY_ON", False)
     def test_rule1_receiver_share_blends_the_whole_season(self):
         """A WR/TE target share is 75% his season so far, 25% the recent window
         (reports/qb_change.md: better in all six seasons 2021-26), from his third healthy game of the season; the
