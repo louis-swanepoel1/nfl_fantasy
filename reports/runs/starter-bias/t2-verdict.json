@@ -1,0 +1,13 @@
+{
+ "ran": false,
+ "why": "gate: diag_denominator z -0.14 under the registered bar +1.5; gap_remains false; t1-gate.json primary_goes_ahead false",
+ "primary": "wr_tden_cap_served_seedmean",
+ "registry_result": "not run (gate)",
+ "path": null,
+ "pooled": null,
+ "per_season": null,
+ "seeds": null,
+ "subset": null,
+ "pick_right": null,
+ "adopt": false
+}

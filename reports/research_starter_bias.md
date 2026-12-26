@@ -48,6 +48,23 @@ recorded "not run (gate)". Nothing is adopted this round and nothing is proposed
 **For the next round:** nothing needs registering on this evidence. If one thing is watched it is RB return points
 (z +1.46), which would need its own registered idea and a new measurement before any fix is described.
 
+## Task 2: not run (26 Dec 2026)
+
+**The WR denominator cap was not built and not scored.** The rule fixed before any score says the primary
+`wr_tden_cap_served_seedmean` is built only if `diag_denominator` passes (z +1.5 or more). Task 1 measured z -0.14,
+and no cell is over its "gap remains" bar, so `reports/runs/starter-bias/t1-gate.json` reads
+`primary_goes_ahead: false`.
+
+- Checked: the registry (`reports/registry/starter_bias_20261226.jsonl`) holds one primary, registered once, with
+  the result "not run (gate)" (diag_denominator z -0.14 under the bar +1.5; gap_remains False).
+- No miss-size or pick-right number exists for the cap: the baseline stands (WR top 36 MAE 6.75, close pairs
+  54.9% picked right).
+- Not written: `own_model.TDEN_CAP_POS`, `scripts/dev/starterbias/extra.py`, the CAP arms, any score.py run,
+  the switch-on dry run. `scripts/own_model.py` is untouched, so main's numbers are unchanged.
+- Nothing adopted, nothing wired, no switch moved, nothing pushed. Verdict file:
+  `reports/runs/starter-bias/t2-verdict.json` (`ran: false`).
+- No owner decision conflicted with this.
+
 ## Acceptance checks on the frame (before any table)
 
 - **Version:** the three walk-forward files at `origin/blend-train` ca55a27d (26 Dec 18:25 SAST) carry
