@@ -1,0 +1,6 @@
+{
+  "id": "t3-wire-off",
+  "status": "done",
+  "summary": "Not built: gate closed. reports/runs/lead-backs/t2-verdict.json does not exist (T2 applied the registered stop), and reports/runs/lead-backs/t1-gate.json has \"open_cells\": [] on the version 21 served RB number (7,967 graded rows 2021-26, served MAE 4.4476; wind15 z -0.32, indoor z +0.63, wk5_12 z +1.21, wk13 z +0.21, none at |z| >= 2). The task's precondition ('only if t2-verdict.json exists and says \"adopt\": true') fails, so nothing changed: no LEAD_CELL_POS switch, no data/lead_cell_params.json, no params command, no tests/test_lead_cell.py, no board.yml or gate list edit, no 'What is wired' section; served MAE and close-pair pick-right unchanged (no variant exists). No owner decision conflicts (worktree and origin/main reports/owner_decisions.jsonl are identical and read). Only file written: this run record.",
+  "commits": []
+}
