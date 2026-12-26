@@ -1751,6 +1751,41 @@ def teammate_doubt_mix(ctx: Ctx, inp: Inputs, wk: int, locked_teams: set, warnin
         for pid, v in mv.items()})
 
 
+def indoor_mean_values(ctx: Ctx, inp: Inputs, d, wk: int, locked_teams: set, warnings: list) -> None:
+    """The indoor mean lift (scripts/indoor_mean.py; switch data/indoor_mean_switch.json, shipped OFF;
+    reports/research_indoor_mean.md): this week's "mean" of a target-set player whose game is at a fixed dome, times
+    (1 + g). The one place it is applied: ctx.matrix_values after the model blend and the teammate mix, so the blend's
+    mean and own_model's fallback mean both pass through it and every sum reads it. Never pregame_values (a kicked-off
+    player keeps his number before kickoff), next_values, later weeks or the median. Shared by every board on the Ctx,
+    so it is applied once. Off: nothing is read and the values are the same objects. Any doubt: no lift, said."""
+    import indoor_mean as IM
+    if not IM.switch_on() or not ctx.matrix_values:
+        return
+    prm, why = IM.load(inp.season, wk)
+    if prm is None:
+        line = IM.WARN.format(why=why)
+        if line not in warnings:
+            warnings.append(line)
+        return
+    mv = ctx.matrix_values
+
+    def run():
+        roof = {str(g.get("game_id")): (g.get("roof") or "") for g in (inp.schedule or ())
+                if str(g.get("season")) == str(inp.season) and str(g.get("week")) == str(wk)}
+        who = {}
+        for sid in mv:
+            sp = inp.sleeper_players.get(sid) or {}
+            team = nflverse_team(sp.get("team"))
+            g = d.games.get((team, wk)) if team else None
+            if g is not None:
+                who[sid] = (sp.get("position"), roof.get(str(g.get("game_id"))), team in locked_teams)
+        return IM.apply_values(mv, prm, who)[0]
+    try:
+        ctx.matrix_values = shared(ctx, ("indoor_mean", wk), run)
+    except Exception as e:  # noqa: BLE001  (never fails the board: the unlifted mean stays)
+        warnings.append(IM.WARN.format(why=type(e).__name__))
+
+
 NEXT_WW_FILE = "next_ww_{season}_{week:02d}.json"   # next week's what-ifs, kept beside next_values_*
 
 
@@ -2034,6 +2069,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                            if _LW.base_own_wanted() and inp.matrix is not None else {})
     blend_values(ctx, inp, wk, now_, locked_teams, warnings)
     teammate_doubt_mix(ctx, inp, wk, locked_teams, warnings)   # the row's number: once, on the shared Ctx
+    indoor_mean_values(ctx, inp, d, wk, locked_teams, warnings)   # the mean at a fixed dome (switch, shipped OFF)
     ctx.locked_teams = locked_teams   # Ctx.live_values: this week's entry is the pre-kickoff value
     # Return timelines (scripts/returns.py), league-wide, made once for every board on this Ctx
     # (after locked_teams: who has played this week's game reads them).
@@ -2113,6 +2149,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                 p["matrix"]["trig"] = m["trig"]
             if m.get("hi_line"):                  # the high-line lift after the lean (blend_model.HI_LINE_POS)
                 p["matrix"]["hi_line"] = m["hi_line"]
+        if m.get("indoor_mean") is not None:      # the indoor mean lift's g (indoor_mean.py), for the ledger
+            p["matrix"]["indoor_mean"] = m["indoor_mean"]
         p["sleeper_pts"] = None if m.get("sleeper") is None else round(m["sleeper"], 1)
         p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)

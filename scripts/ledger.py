@@ -162,6 +162,8 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dic
                 entry["trig"] = p["matrix"]["trig"]
             if (p.get("matrix") or {}).get("hi_line"):     # the high-line lift's g, applied after the lean
                 entry["hi_line"] = p["matrix"]["hi_line"]
+        if (p.get("matrix") or {}).get("indoor_mean") is not None:   # the indoor mean lift's g (indoor_mean.py), so
+            entry["indoor_mean"] = p["matrix"]["indoor_mean"]          # the grader can score the lifted mean apart
         entry["published_at"] = board.get("generated_at")
         if owner_rid is not None:
             entry["roster"] = owner_rid
