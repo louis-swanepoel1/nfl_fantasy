@@ -1031,7 +1031,7 @@ class Ctx:
             weekly[start] = round(mean(this), 1)
         next_1 = mean(nv) if nv else None           # next week's own number (what Future lineups shows)
         # Weeks after next read TODAY's next-week number: with next week on this week's recipe (blend_live,
-        # data/next_week_switch.json, off) the entry keeps it beside the new one (later_healthy / later_mean)
+        # data/next_week_switch.json, WR on, TE off) the entry keeps it beside the new one (later_healthy / later_mean)
         next_v = later_next_value(nv, basis) if nv else None
         neutral, level = (m.get("neutral_med" if basis == "median" else "neutral"), mean(m)) if m else (None, None)
         if weekly.get(start + 1) is not None:
@@ -2404,7 +2404,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         "warnings": warnings,
     }
     nr = (getattr(ctx, "blend_summary", None) or {}).get("next_recipe")
-    if nr:      # next week on this week's recipe (blend_live; off): for the ledger, stripped from published boards
+    if nr:      # next week on this week's recipe (blend_live; WR on): for the ledger, stripped from published boards
         board["next_week_recipe"] = dict(nr)
     # Playoff weeks: what each week left is for this team (scripts/bracket.py: game, bye, game not
     # set yet, or out; title, last place or a place game). Future lineups, Coming weeks and the

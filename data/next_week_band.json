@@ -1,0 +1,68 @@
+{
+ "_doc": "blend_live._next_this_guard's output band per position: next week's row on this week's recipe (median_raw) minus own_model's next-week number, each 2021-26 frame week's mean and mean absolute difference, mean +- 4 SD (scripts/dev/futurenext/next_band.py; reports/next_week_wr_on.md, 'Output guard band (26 Dec 2026)'). A position missing here reads the export's this_week band.",
+ "recipe": "this_week",
+ "WR": {
+  "mean_diff": [
+   -1.5006,
+   1.5768
+  ],
+  "mad": [
+   0.3188,
+   1.6096
+  ],
+  "mean_diff_range": [
+   -1.058,
+   0.7141
+  ],
+  "mad_range": [
+   0.7804,
+   1.4361
+  ],
+  "centre": [
+   0.0381,
+   0.9642
+  ],
+  "weeks": 78,
+  "seasons": [
+   2021,
+   2022,
+   2023,
+   2024,
+   2025,
+   2026
+  ],
+  "source": ".cache/futurenext/v21"
+ },
+ "TE": {
+  "mean_diff": [
+   -0.6041,
+   0.5962
+  ],
+  "mad": [
+   0.1397,
+   0.7214
+  ],
+  "mean_diff_range": [
+   -0.3828,
+   0.2946
+  ],
+  "mad_range": [
+   0.3219,
+   0.6993
+  ],
+  "centre": [
+   -0.004,
+   0.4306
+  ],
+  "weeks": 78,
+  "seasons": [
+   2021,
+   2022,
+   2023,
+   2024,
+   2025,
+   2026
+  ],
+  "source": ".cache/futurenext/v20mix"
+ }
+}
