@@ -3,7 +3,8 @@
 Idea `line_estimate_live`, primary `nested_pick_into_live_readers` (`reports/registry/line_estimate_live.jsonl`,
 registered in 267c8499 before any scoring; the contract is `scripts/dev/lineest/register.py`). Owner, 26 Dec 2026:
 "Test K/DEF/volume (Recommended)". Scored by `scripts/dev/lineest/score.py` (3 seconds on the saved frame; a re-run
-reproduces every number below). **Nothing live changed and no switch exists yet.**
+reproduces every number below). **Task 3 wired the estimate behind `data/line_estimate_switch.json`, every reader
+OFF; nothing live changed** (section "Wired, all switches off").
 
 ## Result
 
@@ -151,59 +152,88 @@ h = weeks ahead; w = build-week band. 2026 is a part season (K and DEF to Week 1
 - **`qb_later_weeks`: not run.** QB later weeks never read this estimate (`qb_proj.py:243`, `:409`: the posted
   line, else 0 / 44), so swapping it changes nothing. Making QB read an estimate would be a new reader.
 
-## What switching on would move
+## Wired, all switches off (task 3)
 
-From the frame (2026, the board's served numbers before -> after). Task 3 replaces this with a saved-board diff
-for the readers it wires.
+**Every switch is false** (`data/line_estimate_switch.json`: `{"K": false, "DEF": false, "volume": false}`; "a switch
+changes only on the owner's word"). A switch file that is missing or unreadable is off.
 
-**DEF, built Week 15 of 2026 (28 team-weeks, 26 move, mean move 0.83):**
+- **Readers wired: K, DEF and team volume (RB/WR/TE)**, the three that passed. Volume is wired because its recorded
+  result is PASS under the owner's rule in force (`reports/owner_decisions.jsonl` on main, 2026-12-25: "Adopt as
+  written (Recommended)": "one season clearly worse is remembered with a guard, not a veto"); the registered
+  reading on this branch's `protocol.py` is FAIL (2024 z -2.54). Wiring only allows a switch-on; **the
+  recommendation stands: switch on DEF (and K, harmless) and leave volume off** (+0.01% expected, close pairs
+  slightly worse, a 2024 guard).
+- **One method:** `scripts/line_estimate.py` `lines(d, team, week, reader, ctx)`, called at `kdef.py`
+  `KickerModel.project` (K), `DefenseModel.project` (DEF) and `model.py` `TeamModel.project` (volume). It returns
+  `model.Data.lines` unless that reader's switch is on **and** the week is after next **and** no line is posted.
+  `Data.lines` itself and every other caller (`matrix.py`, `qb_proj`, `trades.py` display, `start_sit`) are
+  unchanged; this week and next week never change.
+- **The estimate:** lines.py's nested pick for 2026 (R_mix: points rating lam 8, carry 0.55, shrink 0.9625; market
+  rating lam 0.707, carry 0.45, shrink 1.0125; picked on 2016-25 line error only), ridge solved in plain Python
+  (64 unknowns, twice) from this season's games and posted lines in `model.Data`. Last season's final ratings and
+  game sums come from `data/line_estimate_params.json`, exported by `scripts/dev/lineest/export.py` (re-run each
+  season after `lines.py run`). **It reproduces lines.py's numpy pick exactly on 2026 origins: max difference 0.0
+  over 1,346 team lines** (fixture `tests/data/line_estimate_2026.json`).
+- **Any doubt keeps today's line** and, with a switch on, adds a plain page warning: parameters missing, parameters
+  for another season (a new season needs the export), a solve that fails, a team with under 2 games this season.
+  The settings were picked on 2..5 weeks ahead; beyond 5 weeks the same formula is extrapolated (the frame graded
+  +2..+5 only).
+- **Tests** (`tests/test_line_estimate.py`, 16 tests, numpy hidden, in `OFFLINE_TESTS`): repo switch all off;
+  off, missing or unreadable = the fixture board byte for byte as `Data.lines` makes it; a hook that ignores the
+  switch fails that check (and two hand mutations, "estimate for next week too" and "switch ignored", each fail 4-5
+  tests); one reader on moves only its positions' weeks after next, never this week, next week or another
+  position; each doubt case; the solver; the fixture match. Offline gate with numpy hidden: 4,228 tests OK.
 
-| Player | Game | Before | After | Move |
+## What switching on would move (saved-board diff)
+
+A live board today (Week 16) holds no week after next, so switching on changes nothing on it. The diff is a
+**pre-kickoff replay of Week 12** (`build_board.py --replay 12`, owner's board) with the schedule's lines for Weeks
+14+ blanked, as on a live build, and waivers built from today's rosters (both scratch-only changes, applied to
+both sides). Before = the tree before the hook; off = this branch, switch off; on = every reader on.
+
+- **Off vs before: identical** (`scripts/dev/boards.py diff`, owner's board: "identical").
+- **On vs off, my roster:** only weeks 14-17 of the K and DEF move; this week and Week 13 do not; no RB/WR/TE moves
+  (every one has a model row, so none reads the line).
+
+| Player | Week | Before | After | Move |
 |---|---|---|---|---|
-| NO (DEF, NO) | built Week 15: Week 17 v ATL | 8.1 | 6.2 | -1.9 |
-| PIT (DEF, PIT) | built Week 15: Week 17 v TEN | 7.6 | 9.5 | +1.9 |
-| NE (DEF, NE) | built Week 15: Week 17 v DEN | 5.7 | 7.4 | +1.7 |
-| CIN (DEF, CIN) | built Week 15: Week 17 v BAL | 8.7 | 7.1 | -1.6 |
-| DAL (DEF, DAL) | built Week 15: Week 17 v NYG | 4.5 | 6.0 | +1.5 |
-| TEN (DEF, TEN) | built Week 15: Week 17 v PIT | 5.0 | 6.5 | +1.5 |
+| Buccaneers (DEF) | 14 | 9.5 | 7.4 | -2.1 |
+| Buccaneers (DEF) | 17 | 7.3 | 6.7 | -0.6 |
+| Buccaneers (DEF) | 16 | 8.3 | 7.9 | -0.4 |
+| Buccaneers (DEF) | 15 | 9.1 | 9.0 | -0.1 |
+| Jake Bates (K) | 16 | 7.43 | 7.77 | +0.34 |
+| Jake Bates (K) | 17 | 7.03 | 7.28 | +0.25 |
+| Jake Bates (K) | 14 | 8.33 | 8.51 | +0.18 |
 
-**K, built Week 15 of 2026 (30 kickers, 26 move, mean move 0.2):**
+- **Free agents:** the DEF rest-of-season switch list reorders: Bills 9.07 -> 8.22 a week, Steelers 8.32 -> 8.75,
+  so the top switch becomes the Steelers (Bills "starter now" -> "bench" on the importance line); kickers move by
+  0.0-0.2 (Zvada 8.07 -> 7.90) and their order holds.
+- **Decisions:** no plan step changes (neither side has one on this replay), the best adds and the drop list are
+  unchanged, and this week's K/DEF streams are unchanged (this week never moves). One suggestion's numbers move:
+  "Playoff schedule hurts Buccaneers (-14%)" -> "(-11%)". Future lineups change 17 fields (the K/DEF numbers above).
+  No new warning.
+- **Cost:** the estimate takes about 4 ms a build (plain-Python solve, measured on 2026 origins); the replay builds
+  ran 148 s (off) and 150 s (on), inside the noise.
 
-| Player | Game | Before | After | Move |
-|---|---|---|---|---|
-| Joey Slye (K, TEN) | built Week 15: Week 17 v PIT | 8.0 | 7.5 | -0.5 |
-| Cam Little (K, JAX) | built Week 15: Week 17 v WAS | 9.4 | 9.8 | +0.4 |
-| Chris Boswell (K, PIT) | built Week 15: Week 17 v TEN | 9.7 | 9.3 | -0.4 |
-| Jake Moody (K, ATL) | built Week 15: Week 17 v NO | 6.8 | 7.2 | +0.4 |
-| Riley Patterson (K, BAL) | built Week 15: Week 17 v CIN | 6.7 | 7.1 | +0.4 |
-| Wil Lutz (K, DEN) | built Week 15: Week 17 v NE | 8.3 | 7.9 | -0.4 |
-
-**RB/WR/TE that read the line, every 2026 build week 3..10 (201 player-weeks, 66 move, mean move 0.05; the latest origin alone has 2 rows and no move):**
-
-| Player | Game | Before | After | Move |
-|---|---|---|---|---|
-| Josh Jacobs (RB, GB) | built Week 3: Week 8 v CAR | 11.8 | 12.5 | +0.7 |
-| Josh Jacobs (RB, GB) | built Week 4: Week 8 v CAR | 12.5 | 12.0 | -0.5 |
-| Sean Tucker (RB, TB) | built Week 3: Week 7 v CAR | 11.4 | 11.8 | +0.4 |
-| Austin Ekeler (RB, WAS) | built Week 3: Week 6 v SF | 9.1 | 9.4 | +0.3 |
-| Josh Jacobs (RB, GB) | built Week 4: Week 9 v NE | 11.8 | 12.1 | +0.3 |
-| Kene Nwangwu (RB, NYJ) | built Week 3: Week 6 v NE | 6.6 | 6.3 | -0.3 |
+The frame's 2026 moves (task 2) are kept below for scale: built Week 15, DEF Week 17 numbers move up to 1.9
+(NO 8.1 -> 6.2, PIT 7.6 -> 9.5), K up to 0.5 (Slye 8.0 -> 7.5); RB/WR/TE rows that read the line, 2026 build weeks
+3..10, up to 0.7 (Jacobs, built Week 3, Week 8: 11.8 -> 12.5).
 
 ## Cost
 
 - **Scoring:** 3 seconds on the saved frame. The frame itself is about 90 seconds once plus 15 seconds a season.
-- **The estimate at build time (not timed here; task 3 measures it):** one ridge solve of 64 team ratings (attack
+- **The estimate at build time (task 3: about 4 ms a build in plain Python):** one ridge solve of 64 team ratings (attack
   and defence for 32 teams) per build, twice (scores, posted lines), from the nflverse schedule the build already
   caches (scores and posted lines this season before the build week, last season's final ratings as the prior). The
-  research code uses numpy; the runtime must be standard library, so task 3 needs either a small plain-Python
-  solver or the ratings exported as data. No new data source and no Sleeper input.
+  research code uses numpy; the runtime (`scripts/line_estimate.py`) solves it in plain Python. No new data source
+  and no Sleeper input.
 - **Settings:** the candidate and settings each season uses were picked on line error in earlier seasons only; none
-  was touched here. Live it would use the pick made on 2016-26.
+  was touched here. Live, 2026 uses the pick made on 2016-25 (`data/line_estimate_params.json`).
 
 ## What was not run
 
 - `qb_later_weeks` (reason above).
-- No saved-board diff: no saved board holds a week after next (task 1); the moves above come from the frame.
+- A saved-board diff on a live week after next: none exists this late in the season (task 3 used a Week 12 replay).
 - `waivers.usage_priced` (the second look's usage number) reads the estimate directly but is not a served card
   number and is not in the frame.
 - RB/WR/TE group A's level is the research stand-in (own_model mean fit), which sets only the top-24 rank and the
