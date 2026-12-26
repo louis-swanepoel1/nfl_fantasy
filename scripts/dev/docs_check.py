@@ -7,10 +7,11 @@ Usage: python3 scripts/dev/docs_check.py [--base GIT_REF]
 
 Checks, all whitespace-normalised:
  1. every non-blank line of the old CLAUDE.md and the old BACKLOG.md is a whole line of at least one of
-    the new CLAUDE.md, reports/rules_detail.md, BACKLOG.md, reports/backlog_archive.md
+    the new CLAUDE.md, .claude/rules/*.md (topic rules files, found at run time; since 26 Dec 2026),
+    reports/rules_detail.md, BACKLOG.md, reports/backlog_archive.md
     (a CLAUDE.md line rewritten shorter must have its full text in rules_detail.md);
  2. every rule-bearing token of the old CLAUDE.md (backticked names, numbers with units or thresholds,
-    quoted phrases) appears in the new CLAUDE.md or rules_detail.md;
+    quoted phrases) appears in the new CLAUDE.md, a .claude/rules/*.md file or rules_detail.md;
  3. every "[ ]" line of the old BACKLOG.md is still open in BACKLOG.md, or sits in the archive ticked with
     a citation: "[x] (built: <file function, report or CLAUDE.md line>)" (or "superseded ...");
  4. the archive holds no uncited "[ ]" line, except a parent line repeated for context that is also in BACKLOG.md.
@@ -24,7 +25,20 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-TARGETS = ["CLAUDE.md", "reports/rules_detail.md", "BACKLOG.md", "reports/backlog_archive.md"]
+BASE_TARGETS = ["CLAUDE.md", "reports/rules_detail.md", "BACKLOG.md", "reports/backlog_archive.md"]
+
+
+def rules_files(root=ROOT):
+    """The topic rules files (.claude/rules/*.md) present under root, sorted; none is fine."""
+    return sorted(p.relative_to(root).as_posix() for p in (Path(root) / ".claude" / "rules").glob("*.md"))
+
+
+def targets(root=ROOT):
+    """The new files whose lines make up the pool: BASE_TARGETS plus every rules file found at run time."""
+    return BASE_TARGETS[:1] + rules_files(root) + BASE_TARGETS[1:]
+
+
+TARGETS = targets()
 
 
 def norm(s):
@@ -75,7 +89,8 @@ def main():
         missing[f"line: {p}"] = miss
         rows.append((f"{p} lines", len(ol), len(miss)))
     old_c = git_show(base, "CLAUDE.md")
-    rule_text = norm(new["CLAUDE.md"] + "\n" + new["reports/rules_detail.md"])
+    rules = [p for p in TARGETS if p.startswith(".claude/rules/")]
+    rule_text = norm("\n".join([new["CLAUDE.md"]] + [new[p] for p in rules] + [new["reports/rules_detail.md"]]))
     toks = tokens(old_c)
     miss = sorted(t for t in toks if t not in rule_text)
     missing["token: CLAUDE.md"] = miss
@@ -84,6 +99,9 @@ def main():
     bt = {t for t in toks if t.startswith("`")}
     rows.append(("  backticked names not in new CLAUDE.md (in rules_detail; info)", len(bt),
                  sum(t not in only_claude for t in bt)))
+    rules_only = norm("\n".join(new[p] for p in rules))
+    rows.append(("  of which found in a .claude/rules file (info)", len(bt),
+                 sum(t not in only_claude and t in rules_only for t in bt)))
     old_b = git_show(base, "BACKLOG.md")
     open_items = [norm(l) for l in old_b.split("\n") if "[ ]" in l]
     nb = {norm(l) for l in new["BACKLOG.md"].split("\n")}

@@ -1,0 +1,8 @@
+{
+ "id": "t1-split",
+ "status": "done",
+ "summary": "t1-split done. CLAUDE.md 225 lines/120,039 B (~29,278 tok) -> 138 lines/52,184 B (~12,728 tok). Rules files (lines/bytes/~tok): page 85/26,810/6,539; waivers 42/14,748/3,597; blend 48/14,114/3,442; injuries 38/8,398/2,048; keepers 20/5,564/1,357; auto-subs 20/4,325/1,055. All 31 BASE boundary lines checked before slicing (all matched). Self-check: 0 missing, 0 duplicated (only the ## headings at 12/28/85/140 repeat), BASE order kept in all 7 files, exactly 7 new non-frontmatter lines (6 pointers + 1 Working agreement line after BASE line 210). Every brief path glob matched a tracked file: no glob changed. .claude/rules/*.md tracked (git ls-files lists 6), not ignored. Uncovered modules cited but not in paths: page: bid_value, go_for_it, good_stash, keepers, league_sim, line_estimate, mate_out_rates, matrix, model, own_model, research_stash_if_sits, season_guard, sim, stakes, waivers; keepers: research_ranks_back; blend: game_wx, model, own_model, research_starters_over; injuries: bid_value, coming, future, model, qb_context, research_noninjury_reasons, research_teammate_doubt, season_guard, spikes, waivers, week_value; auto-subs: none; waivers: model, research_rival_demand, suggestions. Files: /home/user/nfl_fantasy/.claude/worktrees/rulesplit/CLAUDE.md, .claude/rules/{page,keepers,blend,injuries,auto-subs,waivers}.md. Not done here (Task 2): docs_check.py TARGETS, new checker, tests, gate run.",
+ "commits": [
+  "89baa26d"
+ ]
+}
