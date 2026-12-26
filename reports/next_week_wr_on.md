@@ -258,3 +258,120 @@ all player-origins, not only graded rows).
   they produced are byte-identical to the shipped ones.
 - RB and TE values are not re-made (version 21 changed WR only); the scorer completes its frame with the stored
   ones.
+
+## Switch-on
+
+Task 2's result was PASS with no season guard (`reports/runs/next-week-wr-on/r1-task2.json`), so by the owner's word
+of 26 Dec 2026 ("Re-check, then on (Recommended)": WR only, in its own PR) the WR switch goes on.
+
+**What changed**
+- `data/next_week_switch.json`: `"WR": true`; RB and TE stay `false`. The note says WR is on by the owner's word of
+  26 Dec 2026 after the version-21 re-check (this report), TE passed level and stays off, RB failed and is not wired.
+- No `data/season_guard.json` entry: task 2 found no season below z -2 (state `none`), so the 25 Dec rule ("Adopt as
+  written (Recommended)") needs no guard.
+- `tests/test_next_week_switch.py`: the repo-file test now pins WR on and RB, TE off (WR false, RB true or TE true
+  each fail a test: checked by editing the file, 2, 1 and 2 failures); a new test checks that a build with no
+  `next_switch` argument reads the repo file and serves WR's next week from this week's recipe. The off test keeps
+  `OFF` and a missing file as "today's numbers"; every fallback, ledger and published-board test is kept.
+- `tests/test_blend_live.py` (`test_blended_values_carry_nothing_but_the_whitelist`): it read the repo file, so with
+  WR on next week's WR entries now carry `later_healthy`, `later_mean` and `next_recipe` (the switch's documented
+  fields); the whitelist allows exactly those three on next week's entries only. No other test assumed the file off.
+- Replay tools: `scripts/dev/futurenext/replay_run.py`, `replay_cmp.py` (the WR carry-over replay's harness, plus
+  next week's values, every WR/RB/TE rest of season on both bases, the ledger board's `next_week_recipe` and whether
+  the published board carries it).
+
+**Replay: 2026 Week 16 build (next week = 17).** Week 15 was not run: the replay is offline on the 38 recorded
+network responses of the WR carry-over replay, which cover Week 16 only. Before = this branch with the WR switch off,
+after = this branch (on); same code otherwise, same copy of the version-21 cache, network blocked.
+- **Served (every guard applied): no change.** The WR column guard trips in both arms on the same column as in
+  `reports/wr_carry_on.md` (`rn1_x`, rain, null share 0.75 against 0.238: no forecast in a network-blocked replay),
+  so WR falls back to own_model ("WR numbers use the earlier model this build ...") and the next-week switch, which
+  acts only where the Blend serves WR, changes nothing; the board carries no `next_week_recipe`.
+- **Blend level (input, column and event guards recorded, not applied): the next-week output guard also trips.**
+  With WR on, `_next_this_guard` keeps today's numbers with the page line "WR next-week numbers use the later-weeks
+  method this build: this week's method moved next week's numbers unusually far from the earlier model's." Its
+  detail: mean difference to own_model's next-week number +0.75 against the **this-week** band [-1.29, +0.65]
+  (mean absolute difference 0.998, band up to 1.64). The same pairs read +0.75 / 0.998 under the `later` guard
+  (`WR:next`), which passes ([-1.83, +1.09]): at WR the two recipes' pre-lean number (`median_raw`) is the same, so the
+  next-as-this guard judges next week's rows against this week's narrower band. This week's own WR difference in this
+  replay is +0.30, already high (the rain column), so the trip is at least partly the replay's; see "For the chief
+  of staff" below. Not forced in code.
+- **Blend level, all four guards recorded, not applied (the switch's numbers):** next week's WR number if he plays,
+  top 36 by the before number. 216 WR: mean move 0.30, **33 moved 0.5+** (15.3%; task 2 found 16.5% on the
+  history); top 36: mean move 0.33, **9 moved 0.5+**, largest Davante Adams -1.25 and Puka Nacua -1.17; Zachariah
+  Branch enters the top 36 (7.55 -> 10.64), DK Metcalf leaves (10.23 -> 10.29).
+
+| # | Player | Before | After | Move |
+|---|---|---|---|---|
+| 1 | Jaxon Smith-Njigba | 20.75 | 20.79 | +0.04 |
+| 2 | Ja'Marr Chase | 20.40 | 20.53 | +0.13 |
+| 3 | Puka Nacua | 19.49 | 18.32 | -1.17 |
+| 4 | CeeDee Lamb | 18.79 | 18.68 | -0.11 |
+| 5 | Amon-Ra St. Brown | 16.94 | 16.67 | -0.27 |
+| 6 | Justin Jefferson | 16.44 | 15.64 | -0.80 |
+| 7 | Chris Olave | 15.34 | 15.59 | +0.25 |
+| 8 | Drake London | 15.25 | 14.39 | -0.86 |
+| 9 | Zay Flowers | 14.80 | 14.81 | +0.01 |
+| 10 | George Pickens | 14.56 | 14.10 | -0.46 |
+| 11 | Tetairoa McMillan | 14.51 | 14.20 | -0.31 |
+| 12 | Christian Watson | 14.46 | 14.47 | +0.01 |
+| 13 | Malik Nabers | 13.91 | 14.36 | +0.45 |
+| 14 | Tee Higgins | 13.75 | 13.37 | -0.38 |
+| 15 | Jameson Williams | 13.60 | 13.27 | -0.33 |
+| 16 | Parker Washington | 13.56 | 13.67 | +0.11 |
+| 17 | Carnell Tate | 13.52 | 13.49 | -0.03 |
+| 18 | Matthew Golden | 13.37 | 12.77 | -0.60 |
+| 19 | Deebo Samuel Sr. | 13.28 | 13.49 | +0.21 |
+| 20 | Chimere Dike | 13.13 | 13.78 | +0.65 |
+| 21 | Khalil Shakir | 13.11 | 13.05 | -0.06 |
+| 22 | DeVonta Smith | 12.88 | 12.98 | +0.10 |
+| 23 | Rome Odunze | 12.50 | 12.62 | +0.12 |
+| 24 | Mike Evans | 12.07 | 12.09 | +0.02 |
+| 25 | Nico Collins | 12.05 | 11.71 | -0.34 |
+| 26 | Davante Adams | 11.78 | 10.53 | -1.25 |
+| 27 | Garrett Wilson | 11.52 | 11.87 | +0.35 |
+| 28 | Michael Wilson | 11.48 | 10.95 | -0.53 |
+| 29 | Luther Burden III | 11.11 | 10.96 | -0.15 |
+| 30 | DJ Moore | 10.84 | 10.86 | +0.02 |
+| 31 | KaVontae Turpin | 10.70 | 10.60 | -0.10 |
+| 32 | Rashee Rice | 10.63 | 10.53 | -0.10 |
+| 33 | KC Concepcion Jr. | 10.53 | 11.03 | +0.50 |
+| 34 | DK Metcalf | 10.23 | 10.29 | +0.06 |
+| 35 | Jakobi Meyers | 10.09 | 10.55 | +0.46 |
+| 36 | Pat Bryant | 9.94 | 10.50 | +0.56 |
+
+- **Unchanged (checked entry by entry):** this week's values (all WR/RB/TE entries: 0 differ), next week's RB (124)
+  and TE (125) entries (0 differ), every RB and TE rest of season on both bases (0 differ). Every WR next-week entry
+  keeps today's number beside the new one (`later_healthy` equals the before number on 216 of 216) and names the
+  recipe (`next_recipe: this_week`, 216). In a Week 16 build there is no week after next (17 is the last), so the
+  "weeks after next unchanged" check is the unit test `LaterWeeks.test_weeks_after_next_keep_todays_next_week_number`
+  (passes), not this replay; the replay's WR rest of season differs only in Week 17 (354 player-bases).
+- **Ledger and page:** the ledger board carries `next_week_recipe: {"WR": "this_week"}` when the new number serves
+  (the all-guards-bypassed run); `display.public_board` strips it (the published board does not carry it, both arms);
+  no page warning in that run.
+
+**Tests and gate**
+- Numpy hidden: `tests.test_next_week_switch` and `tests.test_blend_live`, 112 tests, OK.
+- `python3 scripts/dev/gate.py --no-numpy`: 175 modules, network blocked, numpy hidden, **4,329 tests OK** (103
+  skipped), 493 s.
+
+**Stale lines for the chief of staff (not edited)**
+- `scripts/blend_live.py` line 24 (don't-touch list): "Next week on this week's recipe (data/next_week_switch.json,
+  per position, every position OFF; ..." should say WR on (owner, 26 Dec 2026), RB and TE off.
+- `scripts/model.py` line 1034 ("data/next_week_switch.json, off") and line 2407 ("blend_live; off"): comments only;
+  left alone to keep this PR to the switch.
+- `CLAUDE.md` clause: as in "CLAUDE.md clause" above.
+
+**For the chief of staff: the next-as-this output guard's band.** `blend_live._next_this_guard` checks the new next-week
+numbers (`median_raw` of next week's row against own_model's next-week number) against the export's `this_week`
+output band. At WR those raw numbers equal the `later` recipe's, and own_model's next-week number sits further from the
+Blend than its this-week number, so the this-week band (centre about -0.32, SD about 0.24 from the band's ±4 SD) is
+narrower than the later band (centre about -0.37, SD about 0.37). A normal week should still pass (+0.65 is about 2.8
+later-SD above the later centre), but a week where next week's difference runs high, as this replay's does, falls back
+to today's numbers with a page line. The fallback is safe (today's next-week numbers, said on the page); the likely
+fix, judging next-as-this pairs against the `later` band, is a `blend_live.py` change (don't-touch here) and needs its
+own small job with a test.
+
+**Monitoring:** a full check after four graded weeks with the switch on, i.e. next season (the ledger records
+`next_week_recipe` on each build, so next-week WR numbers can be graded by recipe). Until then the switch stays as set and
+changes only on the owner's word.
