@@ -569,7 +569,7 @@ def add(facts, seasons, cache_dir=None, fetch=False, log=None, timings=None, cal
         facts.stamps[s] = f"{facts.stamps.get(s, '')}+scheme:{tag}"
     crec = None
     if callers:
-        files = FF.Files(cache_dir, fetch, log)
+        files = FF.Files(cache_dir, fetch, log, current=max(seasons))
         gh, gr = files.csv("games.csv", FF.GAMES_URL)
         ch, cr = files.csv("all_playcallers.csv", CALLERS_URL)
         crec = callers_rows(ch, cr, FF.Games(gh, gr)) if gh and ch else []
