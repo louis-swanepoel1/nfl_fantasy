@@ -58,14 +58,65 @@ def season_share(season: int, current: int) -> float:
 RAMP_MAX, RAMP_K, RAMP_DECAY = 0.6, 10, 0.7
 
 
-def ramp_share(season: int, current: int, weeks: int) -> float:
+# Which past seasons a fitted model keeps, and how their weight is normalised: data/fit_seasons.json, read through
+# fit_seasons() alone (one method). Defaults = today's rule (ramp_cut on, ramp_renorm off); an unreadable file
+# keeps them and returns a page warning (model.build_board appends it to inp.warnings).
+FIT_SEASONS_FILE = Path(__file__).resolve().parent.parent / "data" / "fit_seasons.json"
+FIT_SEASONS_DEFAULT = {"ramp_cut": True, "ramp_renorm": False}
+FIRST_FIT_SEASON = 2020    # = sources.FIRST_SEASON: the data policy's first fit season (a wide-window fit passes its own)
+_FIT_SEASONS: dict | None = None
+
+
+def fit_seasons(path: Path | str | None = None, reload: bool = False) -> dict:
+    """{"ramp_cut": bool, "ramp_renorm": bool, "warning": str | None}, read once a process (cached) from
+    data/fit_seasons.json or `path`. A missing or unreadable file, or a switch that isn't true/false, keeps today's
+    rule and sets "warning"."""
+    global _FIT_SEASONS
+    if _FIT_SEASONS is not None and not reload and path is None:
+        return _FIT_SEASONS
+    p = Path(path) if path is not None else FIT_SEASONS_FILE
+    out = dict(FIT_SEASONS_DEFAULT, warning=None)
+    try:
+        raw = json.loads(p.read_text())
+        for key in FIT_SEASONS_DEFAULT:
+            if key in raw:
+                if not isinstance(raw[key], bool):
+                    raise ValueError(f"{key} is not true or false")
+                out[key] = raw[key]
+    except Exception as e:  # noqa: BLE001  (fail soft: today's rule, said on the page)
+        out = dict(FIT_SEASONS_DEFAULT,
+                   warning=f"Fit seasons file unreadable ({type(e).__name__}); today's six-season weights kept")
+    _FIT_SEASONS = out
+    return out
+
+
+def ramp_share(season: int, current: int, weeks: int, first: int | None = None) -> float:
+    """A season's share of a fit's weight (the data policy's ramp). `first` = the fit's first season (default
+    FIRST_FIT_SEASON); it matters only with a switch on. data/fit_seasons.json:
+    - ramp_cut on (today): a season more than six back gets 0; ramp_cut off: it keeps 0.7 a season, unless it is
+      before `first`. Seasons up to six back are never touched by this switch.
+    - Z, the past seasons' normaliser, is the sum of RAMP_DECAY**k for k < n: n = 6 with the cut (today), else
+      max(6, current - first) (= 6, so identical, for every current season up to 2026 with first 2020; 7 in 2027).
+    - ramp_renorm on: n is capped at the past seasons that exist from `first` (current - first), so a 2021-25 fit's
+      weights sum to 1; seasons before `first` get 0. Off (today): six terms however few seasons exist."""
     back = current - season
-    if not 0 <= back < len(SEASON_SHARE):
+    if back < 0:
+        return 0.0
+    cfg = fit_seasons()
+    cut, renorm = cfg["ramp_cut"], cfg["ramp_renorm"]
+    first = FIRST_FIT_SEASON if first is None else int(first)
+    six = len(SEASON_SHARE) - 1
+    if back > six and (cut or season < first):
+        return 0.0
+    if renorm and season < first:
         return 0.0
     cur = RAMP_MAX * weeks / (weeks + RAMP_K)
     if back == 0:
         return cur
-    past = [RAMP_DECAY ** k for k in range(len(SEASON_SHARE) - 1)]
+    n = six if cut else max(six, current - first)
+    if renorm:
+        n = min(n, current - first)
+    past = [RAMP_DECAY ** k for k in range(n)]
     return (1 - cur) * past[back - 1] / sum(past)
 
 
@@ -959,7 +1010,7 @@ class Ctx:
         # The Base share (later_weeks.DERIVED_BASE, OFF: nothing is read): own_model's number for each later week's game.
         # The cheap Base share (later_weeks.DERIVED_BASE_CHEAP, OFF: nothing is read): own_model's own next-week /
         # neutral mix on this basis, the same for "median" (the shown weeks) and "mean" (the sums), each with its share.
-        # R1's flat share (later_weeks.DERIVED_R1_FLAT, ON for RB and WR on the mean basis only:
+        # R1's flat share (later_weeks.DERIVED_R1_FLAT, ON for RB and WR on the mean and median bases:
         # later_weeks.R1_FLAT_POS, R1_FLAT_BASES) reads the same number (later_weeks.base_own_wanted).
         weekly = LW.weekly(weekly, start, next_v=next_v, neutral_v=neutral, level_v=level, pos=prof.get("pos"),
                            season_avg=savg, base_weeks=self.base_later(pid, basis) if LW.DERIVED_BASE else None,
@@ -1795,6 +1846,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     # private copy here lost every one of them (code review 30 Nov 2026). Each team has its own Inputs
     # and its own list (league_boards.team_inputs), so nothing leaks between boards.
     warnings = inp.warnings = list(inp.warnings)
+    fs_warning = fit_seasons().get("warning")   # data/fit_seasons.json unreadable: today's weights, said
+    if fs_warning and fs_warning not in warnings:
+        warnings.append(fs_warning)
     # ---- decision matrix: every free signal, weighted by what has worked -------
     ctx.matrix_values = {}
     # Games already kicked off (point-in-time or nothing): their players keep the projection, chance
@@ -1937,7 +1991,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     if _LW.DERIVED_BASE and inp.matrix is not None and wk + 1 < LAST_REG_WEEK:
         ctx.base_later_values, notes = shared(ctx, ("base_later", wk), lambda: base_later_values(inp, wk, now_))
         warnings.extend(n for n in notes if n not in warnings)
-    # later_weeks.DERIVED_BASE_CHEAP (OFF) or DERIVED_R1_FLAT (ON, RB and WR mean basis; later_weeks.base_own_wanted: True):
+    # later_weeks.DERIVED_BASE_CHEAP (OFF) or DERIVED_R1_FLAT (ON, RB and WR, mean and median bases; later_weeks.base_own_wanted: True):
     # own_model's values before the blend replaces them, the two passes every build already made (this week's with its
     # neutral game, and next week's). No extra pass.
     ctx.base_raw_values = ({"live": _raw_values(ctx, ("live", wk)), "next": _raw_values(ctx, ("next", wk))}
@@ -2009,9 +2063,10 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["matrix"] = {"factors": OM.rank_safe(m["factors"]), "intercept": m["intercept"], "base": m["base"]}
         if m.get("fit"):
             p["matrix"]["fit"] = m["fit"]    # how our number was fitted (own_model.fit_label), for the ledger
-        for k in ("p_play_report", "plays_hurt", "p_play_served"):
+        for k in ("p_play_report", "plays_hurt", "p_play_served", "bench"):
             # the report's chance before play_calib recalibrated it (chance_recalibrated reads it) and the plays-hurt
-            # discount d: the ledger's, inside matrix so display.public_board strips them with it
+            # discount d: the ledger's, inside matrix so display.public_board strips them with it; "bench": the
+            # matrix design's number where our own model serves the position (the season guard's 'off', ledger)
             if isinstance(m.get(k), (int, float)):
                 p["matrix"][k] = m[k]
         if m.get("recipe"):
@@ -3135,8 +3190,9 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
     another starter to get his slot (both eligible for each other's slot, neither locked): the
     lineup's players and total stay exactly as they were. A sub in doubt himself is used only when
     no sound one fits.
-    A starter whose best sub has already kicked off is "locked in": once either of a pair kicks
-    off, Sleeper locks both, so the entry says so and never falls back to a manual swap.
+    A bench player whose game has kicked off is never anyone's auto-sub (owner, 26 Dec 2026:
+    "Already played players aren't allowed to be selected as auto subs"): the pool and every fit
+    read only players still to play (_sub_pool), and we never assume a pair was set.
     Starters left without one (nobody eligible, or no auto-subs left) and questionable bench
     players get the manual late-swap plan (_late_swaps), planned around the auto-subs.
     Returns (entries in roster order, final lineup)."""
@@ -3188,22 +3244,12 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
         out.sort(key=lambda o: o[0], reverse=True)
         return out
 
-    # Locked in: his best sub (sound first, then points before kickoff) has already kicked off.
-    # If he was set as the auto-sub, the pair is locked; the planner can't offer anything else.
+    # A bench player who has kicked off is never a sub (owner, 26 Dec 2026): the pool holds only
+    # players still to play, so a starter whose best bench player has played gets the next live one,
+    # else the manual plan or the no-cover card.
     pinned0 = set(fixed)
-    locked_in: dict[str, dict] = {}
-    gone_pool = [b for b in players if b["id"] not in in_lineup and b.get("locked") and b["_ko"]
-                 and _available(b) and (b.get("exp_pts") or 0) > 0]
-    claimed: set[str] = set()   # one sub covers one starter, kicked off or not
-    for q in cands:
-        gone = [b for _, j, _ in places(q, lineup, pinned0) for b in fits(q, slots[j], gone_pool)
-                if b["id"] not in claimed]
-        live = [b for _, j, _ in places(q, lineup, pinned0) for b in fits(q, slots[j], pool)]
-        if gone and len(locked_in) < allowed and (not live or max(map(bkey, gone)) > max(map(bkey, live))):
-            locked_in[q["id"]] = {"q": q, "b": max(gone, key=lambda b: (*bkey(b), -order[b["id"]]))}
-            claimed.add(locked_in[q["id"]]["b"]["id"])
-    free = [q for q in cands if q["id"] not in locked_in]
-    room = max(0, allowed - len(locked_in))
+    free = cands
+    room = allowed
 
     # Joint choice: a small depth-first search (rosters are tiny), best options first.
     best = {"score": None, "plan": {}}
@@ -3250,15 +3296,14 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
         else:   # who would fit, but covers another
             none[q["id"]] = [b for b in players if b["id"] in could and b["id"] in used]
     # Starters left over, and questionable bench players: the manual plan, around the auto-subs
-    # (each auto-subbed or locked-in starter keeps his slot, each sub stays on the bench and backs
-    # nobody else).
-    keep = set(subs) | set(locked_in)
+    # (each auto-subbed starter keeps his slot, each sub stays on the bench and backs nobody else).
+    keep = set(subs)
     started0 = {pid for _, pid in lineup if pid}      # for the words only: a backup benched to be held
     rest, lineup = _late_swaps(players, slots, lineup, starters, first_lock,
                                fixed={**fixed, **{i: pid for i, (_, pid) in enumerate(lineup) if pid in keep}},
                                exclude=set(exclude) | used, skip=keep,
                                worth={s["q"]["id"]: slot_value(s["q"], s["b"], now)["pts"] for s in subs.values()})
-    n_used = len(subs) + len(locked_in)
+    n_used = len(subs)
     nm = _names(players)
     named = ", ".join(nm(q["name"]) for q in cands if q["id"] in keep)
     for e in rest:
@@ -3317,7 +3362,7 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
             "auto_subs_allowed": allowed, "auto_subs_used": n_used, "sub_not_before_starter": not_first,
             "settings": {k: (settings or {}).get(k) for k in
                          ("max_subs", "sub_start_time_eligibility", "sub_lock_if_starter_active")},
-            "backup": None, "apply": False, "later_starter": None, "locked_in": False,
+            "backup": None, "apply": False, "later_starter": None,
         }
 
     def sub_card(b):
@@ -3348,27 +3393,6 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
                      "swap_with": {"player_id": r["id"], "name": r["name"], "pos": r["pos"]} if r is not None else None,
                      "sub": {**sub_card(b), "in_doubt": doubt},
                      "deadline_utc": iso(deadline), "deadline_sast": sast(deadline), "text": text}
-    # Locked in: say what holds if he set it; never a manual swap or "his spot locks empty".
-    slot_now = {pid: sl for sl, pid in lineup if pid}
-    left = room - len(subs)
-    for qid, s in locked_in.items():
-        q, b = s["q"], s["b"]
-        qs, bs = nm(q["name"]), nm(b["name"])
-        other = "if not set, no bench sub is left"
-        # If he didn't, a bench player still to play who fits his slot can still be set (if one is left).
-        alt = [x for x in fits(q, slot_now.get(qid) or "", pool) if x["id"] not in used] if left > 0 else []
-        if alt:
-            x = max(alt, key=lambda x: (*bkey(x), -order[x["id"]]))
-            used.add(x["id"])
-            left -= 1
-            dl = min(q["_ko"], x["_ko"])
-            other = f"if not set, auto-sub {nm(x['name'])} by {_when(dl)}"
-        # His sub has kicked off: whether he was set is the manager's, so the slot's worth is a
-        # condition too, said before the "if not set" alternative.
-        text = _say(f"Locked if set: {bs} covers {qs}", other)       # no numbers (owner, 5 Dec 2026)
-        auto[qid] = {**base(q), "locked_in": True, "slot": slot_now.get(qid), "from_slot": None, "swap_with": None,
-                     "sub": sub_card(b), "deadline_utc": iso(b["_ko"]), "deadline_sast": sast(b["_ko"]),
-                     "text": text}
     rest_by = {e["player_id"]: e for e in rest}
     out = [auto.get(p["id"]) or rest_by.get(p["id"]) for p in players]
     return [e for e in out if e], lineup

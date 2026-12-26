@@ -632,9 +632,13 @@ class Adoption(unittest.TestCase):
         self.assertFalse(OM.adopt_verdict(worse, sub, sound="x")["adopt"])
         late = {**{s: self.season(0.002, 0.01) for s in range(2021, 2026)}, 2026: self.season(-0.03, 0.02)}
         self.assertTrue(OM.adopt_verdict(late, sub, sound="x")["adopt"])   # 2026 z -1.5: one season, not a veto
-        late[2026] = self.season(-0.05, 0.02)
+        late = {**{s: self.season(0.01, 0.01) for s in range(2021, 2026)}, 2026: self.season(-0.05, 0.02)}
+        v = OM.adopt_verdict(late, sub, sound="x")                          # 2026 z -2.5: clearly worse, the only one:
+        self.assertEqual((v["adopt"], v["guard"]["season"]), (True, 2026), v["reasons"])   # a guard (owner, 25 Dec 2026)
+        late[2024] = self.season(-0.05, 0.02)
+        late[2022] = self.season(0.05, 0.02)                                # keeps pooled level
         v = OM.adopt_verdict(late, sub, sound="x")
-        self.assertFalse(v["adopt"])                                        # 2026 z -2.5: clearly worse
+        self.assertFalse(v["adopt"])                                        # two seasons clearly worse block
         self.assertTrue(any("2026 clearly worse" in r for r in v["reasons"]))
         level = {s: self.season(0.002, 0.01) for s in range(2021, 2027)}
         v = OM.adopt_verdict(level, {"n": 300, "gain": -0.05, "se": 0.03, "z": -1.67}, sound="x")
@@ -760,11 +764,16 @@ class Switch(unittest.TestCase):
         # the season rule (owner, 24 Dec 2026; protocol.season_check): the current season is one season
         late = {**small, 2026: season(-0.06, 0.04)}                # this season worse by 1.5 SE: no veto now
         self.assertTrue(OM.switch_verdict(late)["switch"], OM.switch_verdict(late)["reasons"])
-        for y in (2026, 2022):                                     # any one season at z -2.1 blocks
+        for y in (2026, 2022):                                     # one season at z -2.1: a guard (owner, 25 Dec 2026)
             v = OM.switch_verdict({**small, y: season(-0.084, 0.04)})
-            self.assertFalse(v["switch"])
-            self.assertEqual(v["reasons"], [f"{y} clearly worse (z -2.1, below -2)"])
+            self.assertEqual((v["switch"], v["verdict"], v["guard"]["season"]), (True, "switch with guard", y))
+            self.assertAlmostEqual(v["guard"]["z"], -2.1)
             self.assertEqual([b["season"] for b in v["season_block"]], [y])
+            v = OM.switch_verdict({**small, y: season(-0.084, 0.04), 2024: season(-0.084, 0.04)})   # two block
+            self.assertFalse(v["switch"])
+            self.assertLessEqual({f"{y} clearly worse (z -2.1, below -2)", "2024 clearly worse (z -2.1, below -2)"},
+                                 set(v["reasons"]))
+            self.assertIsNone(v["guard"])
         edge = {**small, 2026: {**season(-0.08, 0.04), "z": -2.0}}  # exactly -2.0 does not block
         self.assertTrue(OM.switch_verdict(edge)["switch"])
         gone = {s: d for s, d in small.items() if s != 2026}       # no current rows: a broken frame
@@ -815,7 +824,7 @@ class Switch(unittest.TestCase):
         def rows(zs):
             return {str(2021 + i): {"n": 400, "gain": z * 0.05, "se": 0.05, "z": z, "pct": z * 0.01,
                                     "mae_a": 5.0, "mae_b": 5.0 - z * 0.05} for i, z in enumerate(zs)}
-        rep = {"switch": {"QB": {"switch": True, "seasons": rows([1.1, 2.4, -2.04, -1.1, 1.0, -0.8])},
+        rep = {"switch": {"QB": {"switch": True, "seasons": rows([1.1, 2.4, -2.04, -2.1, 1.0, 1.0])},   # two seasons below -2
                           "TE": {"switch": False, "seasons": {"2021": {"n": 1, "gain": 0.1}}}},
                "tables": {"own_model_vs_live": {}}}
         passed = {p for p, ok in self.switch_passes(rep).items() if ok}

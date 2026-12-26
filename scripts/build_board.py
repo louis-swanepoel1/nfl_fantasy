@@ -465,7 +465,9 @@ def main() -> None:
     if not args.replay:     # team usage: one shared file, data/usage.json (scripts/team_usage.py); a failure only warns
         import team_usage
         out.parent.mkdir(parents=True, exist_ok=True)
-        w = team_usage.write(inputs, out.parent / "usage.json")
+        # Each team's own last game: Sleeper's stat lines (the cached weekly call) where nflverse lags (owner, 26 Dec)
+        w = team_usage.write(inputs, out.parent / "usage.json", fetch_rows=lambda wk: Fetcher().sleeper_root_cached(
+            f"/stats/nfl/{inputs.season}/{wk}?season_type=regular", LIVE_LINES_AGE))
         if w:
             inputs.warnings.append(w)
     base_warnings = list(inputs.warnings)

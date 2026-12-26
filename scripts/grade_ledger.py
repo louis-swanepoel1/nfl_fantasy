@@ -178,7 +178,21 @@ def entry_row(season: int, week: int, pid: str, e: dict, stats: dict, scoring: d
                    "blend": e.get("own_model") == "blend", "recipe": e.get("recipe"),
                    "lean": e.get("lean"), "median_raw": e.get("median_raw"),
                    "slot": e.get("slot"), "suggested": e.get("suggested"), "frozen": bool(e.get("frozen")),
-                   "cluster": ST.game_cluster(season, week, e.get("team"), e.get("opp"))}
+                   "cluster": ST.game_cluster(season, week, e.get("team"), e.get("opp")),
+                   # the season guard's ledger kinds (season_guard.ledger_pairs): the chance's basis, the matrix
+                   # design's number (own_switch_pos) and the mix's factor line (mate_mix_pos; None: no table kept)
+                   "p_basis": e.get("p_basis"), "bench_pts": e.get("bench_pts"), "mate_doubt": _mate_doubt(e)}
+
+
+def _mate_doubt(e: dict):
+    """The points of the frozen factor table's mate_doubt line (with_without.MIX_FACTOR); 0.0 when the table has no
+    such line (the mix moved nothing), None when the entry kept no table."""
+    fac = (e.get("matrix") or {}).get("factors")
+    if not isinstance(fac, list):
+        return None
+    import with_without as WW
+    return math.fsum(float(f.get("points") or 0.0) for f in fac
+                     if isinstance(f, dict) and f.get("factor") == WW.MIX_FACTOR)
 
 
 def player_rows(season: int, week: int, rec: dict, stats: dict, scoring: dict, now: datetime,
@@ -794,11 +808,27 @@ def main() -> None:
            "wide": {"grade": grade_wide(wide_all), "n": len(wide_all), "pending": len(wide_pend),
                     "weeks": sorted({r["week"] for r in wide_all})},
            "matchups": {"rows": game_rows, "calibration": matchup_calibration(game_rows)}}
+    # The season guard's ledger kinds (QB hurt chance, QB own model, teammate-in-doubt mix): their seasons are
+    # evaluated here from the graded rows, the owner's board and the wide rows (no second model, 0 training minutes).
+    try:
+        import season_guard as SG
+        _, sg_notes = SG.write_ledger_state(a.season, ledger_guard_rows(all_rows, wide_all))
+    except Exception as ex:  # noqa: BLE001  (never a failed grade)
+        sg_notes = [f"season guard (ledger): failed softly ({type(ex).__name__})"]
+    for n in sg_notes:
+        print(n)
     res["season_guard"] = season_guard_block(a.guard, a.season)
     out = Path(a.out.format(season=a.season))
     out.with_suffix(".json").write_text(json.dumps(res, indent=1, default=str))
     out.with_suffix(".md").write_text(markdown(res))
     print(markdown(res))
+
+
+def ledger_guard_rows(rows: list[dict], wide: list[dict]) -> list[dict]:
+    """Pure: one graded row per player-week for the season guard's ledger kinds: the owner's board row where both
+    hold him (the same entry), else the wide row."""
+    seen = {(r["week"], r["id"]) for r in rows}
+    return list(rows) + [r for r in wide if (r["week"], r["id"]) not in seen]
 
 
 def season_guard_block(path: str | None, season: int) -> dict:

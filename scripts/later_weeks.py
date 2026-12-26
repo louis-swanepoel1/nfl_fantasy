@@ -94,27 +94,34 @@ BASE_BASES = ("median",)
 DERIVED_BASE_CHEAP = False
 CHEAP_SHARE = {"median": {"RB": 0.45, "WR": 0.35, "TE": 0.15},
                "mean": {"RB": 0.60, "WR": 0.50, "TE": 0.225}}
-# R1's flat Base share, RB and WR, mean basis: ON by the owner's word, 24 Dec 2026 ("RB and WR for 2027
-# (Recommended)", which replaced the same day's "WR-only on for 2027"; a switch changes only on the owner's word;
-# reports/later_weeks_r1_flat.md, "Round 2 of the switch-on: RB and WR, 24 Dec 2026"). What it does: an RB's or a WR's
-# week after next (and every week after it) on the mean basis only (the sums: value, drop cost, waivers, trades) is
-# 0.70 x today's Blend later value + 0.30 x own_model's own later value (base_own_value: 0.5 its next week + 0.5 its
-# neutral game). TE, QB, K and DEF are unchanged, so are the shown median weeks (the median basis is not wired), and
-# this week and next week never move. Without an own_model number the week keeps today's value. The mechanism is the
+# R1's flat Base share, RB and WR, mean and median bases: ON by the owner's word, 24 Dec 2026 on the mean basis ("RB
+# and WR for 2027 (Recommended)", which replaced the same day's "WR-only on for 2027"; reports/later_weeks_r1_flat.md,
+# "Round 2 of the switch-on: RB and WR, 24 Dec 2026"), and on the median basis 26 Dec 2026 (25 Dec "Apply to median
+# too"; 26 Dec "Today's method + lean + 2 tests (Recommended)"; reports/later_median.md); a switch changes only on the
+# owner's word. What it does: an RB's or a WR's week after next (and every week after it), on the mean basis (the
+# sums: value, drop cost, waivers, trades) and on the median basis (the shown weeks), is 0.70 x today's Blend later
+# value + 0.30 x own_model's own later value on the same basis (base_own_value: 0.5 its next week + 0.5 its neutral
+# game). TE, QB, K and DEF are unchanged on both bases, and this week and next week never move. Without an own_model number the week keeps today's value. The mechanism is the
 # cheap Base share's (base_own_value, with_cheap_base) with nothing fitted: b = 0.30, R1's derived share of THIS
 # week's row (blend_model.R1_DERIVED["lean"][pos]["base"], pinned by tests/test_r1_flat.py).
 # Evidence, round 1's rows, every season 2021-26 (55,658 graded weeks, 20,228 player-origins;
 # reports/later_weeks_r1_flat_wr.json "round1_rbwr_rerun", mean leg): the rest-of-season sum's MAE 9.424 -> 9.336,
 # +0.88% pooled (z 6.98; 2-SE path), better in 6 of 6 seasons (2021 +0.95%, 2022 +1.14%, 2023 +1.32%, 2024 +0.93%,
 # 2025 +0.75%, 2026 +0.17%); pick-right on close pairs +2.50 points (z 6.3; RB pairs +2.41, WR +3.02).
-# Honesty: every figure was seen before the switch-on (round 1's rows, reports/later_weeks_r1_flat.md), so the only
-# fresh evidence is weeks graded after switch-on.
+# Median basis, the registered primary median_flat_030_rbwr (reports/later_median.md, same rows): weekly MAE
+# 4.780 -> 4.763, +0.32% (z 6.0; small-win path, 6 of 6 seasons won or tied; 2026 +0.05%, z 0.4); pick-right on close
+# pairs +2.29 points (z 5.6); RB 2026 cell z -1.64 (above protocol.season_check's -2 cut, so it no longer blocks), WR
+# lowest season z 1.28; its ROS sum +0.84% (z 6.2). The future-same-model frame's lean_only_held: +0.27% (z 6.2),
+# close calls +1.20 points (z 7.0).
+# Honesty: every figure was seen before the switch-on (round 1's rows, reports/later_weeks_r1_flat.md; the median leg
+# 24-26 Dec), so the only fresh evidence is weeks graded after switch-on. 2026 has no week after next left (Week 16
+# on), so the median basis first touches builds from Week 1 of 2027.
 # On its bases it takes precedence over the other two Base switches: a week here takes R1_FLAT_SHARE once, never
 # CHEAP_SHARE's table or DERIVED_BASE's per-week share as well (one Base share, never two). A basis not in
 # R1_FLAT_BASES keeps what the other switches say.
 DERIVED_R1_FLAT = True
 R1_FLAT_SHARE = {"RB": 0.30, "WR": 0.30}
-R1_FLAT_BASES = ("mean",)
+R1_FLAT_BASES = ("mean", "median")
 # The positions R1's flat share reaches while DERIVED_R1_FLAT is on: ("RB", "WR"), the owner's setting (24 Dec 2026,
 # round 2 of the switch-on; it was ("WR",) earlier that day). Read only while the switch is on. On a basis in
 # R1_FLAT_BASES a position outside this set (TE) gets no flat share, and neither CHEAP_SHARE's table nor

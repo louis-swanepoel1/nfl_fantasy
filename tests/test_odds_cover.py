@@ -3,7 +3,8 @@ healthy bench player (sim.attach_covers / sim.cover_plan, league_sim.covered_mom
 
 In the draws where a starter sits, 1 - lineup_dnp_factor of managers start his cover (the rest
 leave him in: 0); no cover, 0. A kicked-off starter is locked. One bench player covers one starter.
-A cover whose game kicks off first needs an AutoSub (max_subs, sub_start_time_eligibility).
+A cover whose game kicks off first needs an AutoSub (max_subs, sub_start_time_eligibility); a
+bench player whose game has kicked off never covers (rule 5; no AutoSub set earlier is assumed).
 With no bench cover, the best free agent who fits and can be added before his game, at fa_share."""
 import sys
 import unittest
@@ -96,14 +97,31 @@ class CoverPlan(unittest.TestCase):
         self.assertEqual(run({}, LATE), 2)                                     # manual swaps: no limit
         self.assertEqual(run({"max_subs": 2, "sub_start_time_eligibility": 1}, LATE), 2)
 
-    def test_kicked_off_bench_player_only_as_an_autosub(self):
+    def test_kicked_off_bench_player_never_covers(self):
+        """Rule 5 (owner, 26 Dec 2026): a bench player who has played can't be chosen as an auto-sub,
+        and subs set earlier in Sleeper can't be read, so none are assumed: whatever the league's
+        AutoSub settings, the draws where the starter sits score 0 rather than the played man's points."""
         b = row("r", "RB", 9.0, ko=EARLY, actual=11.0, left=0.0)
-        for settings, want in (({}, False), ({"max_subs": 2, "sub_start_time_eligibility": 1}, False),
-                               ({"max_subs": 2}, True)):
+        for settings in ({}, {"max_subs": 2, "sub_start_time_eligibility": 1}, {"max_subs": 2},
+                         {"max_subs": 2, "sub_start_time_eligibility": 0}):
             mine = sim.attach_covers([row("s", "RB", 15.0, p_play=0.0, slot="RB")], [dict(b)], P, settings)
-            self.assertEqual("sub" in mine[0], want, settings)
-        # A final cover scores what he scored.
-        self.assertAlmostEqual(my_mean(mine), (1 - F) * 11.0, delta=0.3)
+            self.assertNotIn("sub", mine[0], settings)
+        self.assertAlmostEqual(my_mean(mine), 0.0, delta=0.05)
+        # The review's probe: a locked sub whose game came first is no cover, even where subs may play first.
+        plan = sim.cover_plan([{"key": 0, "slot": "WR", "sit": 0.3, "ko": LATE, "locked": False}],
+                              [{"key": 0, "pos": "WR", "worth": 9.0, "ko": EARLY, "locked": True}],
+                              {"max_subs": 2, "sub_start_time_eligibility": 0})
+        self.assertEqual(plan, {})
+        # The same sub before his kickoff is a live AutoSub that may play first.
+        plan = sim.cover_plan([{"key": 0, "slot": "WR", "sit": 0.3, "ko": LATE, "locked": False}],
+                              [{"key": 0, "pos": "WR", "worth": 9.0, "ko": EARLY, "locked": False}],
+                              {"max_subs": 2, "sub_start_time_eligibility": 0})
+        self.assertEqual(plan, {0: 0})
+        # League odds (covered_moments, other teams' rows included) read the same rule.
+        st = [("RB", "RB", 15.0, 0.0, False)]
+        played = LS.covered_moments(st, [("RB", 9.0, 1.0, True)], P, {"max_subs": 2})
+        none = LS.covered_moments(st, [], P, {"max_subs": 2})
+        self.assertEqual(played, none)
 
     def test_existing_autosub_kept_at_full_share(self):
         z = row("z", "WR", 9.0)

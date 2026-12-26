@@ -62,12 +62,14 @@ class Adoption(unittest.TestCase):
         self.assertEqual(v["wins_or_ties"], 3)
         self.assertEqual(len(v["reasons"]), 1)
         self.assertIn("3 of 6", v["reasons"][0])
-        # 4. one season clearly worse (z -2.5) blocks, even with 5 of 6 won
+        # 4. one season clearly worse (z -2.5) with 5 of 6 won: adopted with a guard (owner, 25 Dec 2026);
+        #    two block
         v = P.adopt(seasons(y2023=cmp(-0.05, 0.02)))
+        self.assertTrue(v["adopt"])
+        self.assertEqual((v["wins_or_ties"], v["guard"]), (5, {"season": 2023, "z": -2.5}))
+        v = P.adopt(seasons(y2023=cmp(-0.05, 0.02), y2022=cmp(-0.05, 0.02)))
         self.assertFalse(v["adopt"])
-        self.assertEqual(v["wins_or_ties"], 5)
-        self.assertEqual(len(v["reasons"]), 1)
-        self.assertIn("2023 clearly worse", v["reasons"][0])
+        self.assertEqual(len([r for r in v["reasons"] if "clearly worse" in r]), 2, v["reasons"])
         # 5. the current season a little worse (a tie within 1 SE) no longer fails: one season, not a veto
         v = P.adopt(seasons(y2026=cmp(-0.01, 0.02)))
         self.assertTrue(v["adopt"], v["reasons"])
@@ -80,8 +82,10 @@ class Adoption(unittest.TestCase):
         lose = cmp(-0.03, 0.02)                               # z -1.5: a loss, not clearly worse
         self.assertTrue(P.adopt({**strong, 2022: lose, 2024: lose})["adopt"])               # 4 of 6
         self.assertFalse(P.adopt({**strong, 2022: lose, 2023: lose, 2024: lose})["adopt"])  # 3 of 6
-        clear = cmp(-0.05, 0.02)                              # z -2.5: one clear loss blocks
-        self.assertFalse(P.adopt({**strong, 2022: clear})["adopt"])
+        clear = cmp(-0.05, 0.02)                              # z -2.5: one clear loss is remembered (guard)
+        v = P.adopt({**strong, 2022: clear})
+        self.assertEqual((v["adopt"], v["guard"]), (True, {"season": 2022, "z": -2.5}))
+        self.assertFalse(P.adopt({**strong, 2022: clear, 2023: clear})["adopt"])           # two block
 
     # --- the whole rule (protocol.verdict): 2-SE, small win, sound; watch; booking; keep or remove ---
     @staticmethod
@@ -126,9 +130,13 @@ class Adoption(unittest.TestCase):
         self.assertEqual(P.verdict(worse)["path"], "small win")      # one season, not a veto
         clear = self.flat(0.01, 0.002, y2024=cmp(-0.0042, 0.002))    # a past season clearly worse (z -2.1)
         v = P.verdict(clear)
+        self.assertEqual((v["path"], v["verdict"], v["guard"]["season"]), ("small win", "adopt with guard", 2024))
+        self.assertAlmostEqual(v["guard"]["z"], -2.1)
+        two = self.flat(0.01, 0.002, y2024=cmp(-0.0042, 0.002), y2022=cmp(-0.0042, 0.002))
+        v = P.verdict(two)
         self.assertFalse(v["adopt"])
-        self.assertEqual(len(v["small_win"]), 1)
-        self.assertIn("2024 clearly worse", v["small_win"][0])
+        self.assertEqual(len(v["small_win"]), 2)
+        self.assertIn("2024 clearly worse", v["small_win"][1])
 
     def test_sound_path_needs_a_stated_reason(self):
         level = self.flat(0.0, 0.02)
@@ -248,30 +256,32 @@ class SeasonEqual(unittest.TestCase):
         self.assertEqual(v["rule"], P.RULE)
         self.assertTrue(P.adopt(per)["adopt"])
 
-    def test_2_one_clearly_worse_season_blocks_every_path(self):
+    def test_2_one_clearly_worse_season_is_a_guard_on_every_path(self):
+        """Round 3 (owner, 25 Dec 2026): one season clearly worse is remembered, not a veto."""
         for season in (2026, 2023):
             for small in (False, True):
                 per = self.clear(season, small)
                 v = P.verdict(per)
                 self.assertGreater(v["pooled"]["z"], P.SE_BAR)
-                self.assertFalse(v["adopt"], (season, small))
+                self.assertTrue(v["adopt"], (season, small))
+                self.assertEqual(v["path"], P.PATH_SMALL if small else P.PATH_STRICT)
+                self.assertEqual((v["verdict"], v["guard"]), ("adopt with guard", {"season": season, "z": -2.1}))
                 self.assertEqual([b["season"] for b in v["season_block"]], [season])
                 self.assertAlmostEqual(v["season_block"][0]["z"], -2.1)
-                for key in ("two_se", "small_win"):
-                    self.assertTrue(any(f"{season} clearly worse" in r for r in v[key]), (key, v[key]))
+                self.assertFalse(v["watch"])
             # sound path: pooled and targeted rows fine, a reason given, one season clearly worse
             level = {s: cmp(0.0, 0.02) for s in P.ADOPT_SEASONS}
             level[season] = cmp(-0.042, 0.02)
             v = P.verdict(level, subset={"gain": 0.0, "se": 0.02, "z": 0.0, "n": 300}, sound="models something real")
             self.assertGreaterEqual(v["pooled"]["z"], P.SOUND_Z)
-            self.assertFalse(v["adopt"])
-            self.assertTrue(any(f"{season} clearly worse" in r for r in v["reasons"]), v["reasons"])
+            self.assertEqual((v["adopt"], v["path"], v["guard"]), (True, P.PATH_SOUND, {"season": season, "z": -2.1}))
         # z exactly -2.0 does not block
         per = {s: cmp(0.06, 0.02) for s in P.ADOPT_SEASONS}
         per[2026] = {**cmp(-0.04, 0.02), "z": -2.0}
         v = P.verdict(per)
         self.assertEqual(v["season_block"], [])
         self.assertTrue(v["adopt"], v["small_win"])
+        self.assertEqual((v["verdict"], v["guard"]), ("adopt", None))
 
     def test_3_seasons_won_or_tied_scale_with_the_seasons_scored(self):
         self.assertEqual([P.seasons_needed(n) for n in (6, 5, 4, 3, 2, 1)], [4, 4, 3, 2, 2, 1])
@@ -323,8 +333,10 @@ class SeasonEqual(unittest.TestCase):
         per = {s: cmp(0.06, 0.02) for s in P.ADOPT_SEASONS}
         per[2024] = {"gain": -0.01, "se": 0, "z": None, "mae_a": 4.0, "mae_b": 4.01, "n": 500, "pct": -0.0025}
         v = P.verdict(per)
-        self.assertFalse(v["adopt"])
         self.assertEqual(v["season_block"], [{"season": 2024, "z": None, "gain": -0.01}])
+        self.assertEqual(v["guard"], {"season": 2024, "z": None})     # it counts as the one season clearly worse
+        per[2022] = dict(per[2024])
+        self.assertFalse(P.verdict(per)["adopt"])                     # and with another, two block
 
     OLD_VERDICT_KEYS = {"adopt", "path", "two_se", "small_win", "reasons", "pooled", "wins_or_ties", "subset",
                         "sound", "seasons", "registry", "watch", "realised_factor", "expected_realised"}
@@ -344,6 +356,7 @@ class SeasonEqual(unittest.TestCase):
     def test_7_still_holds_is_unchanged(self):
         per = {s: cmp(0.03, 0.01) for s in P.ADOPT_SEASONS}
         per[2026] = cmp(-0.03, 0.01)                                 # one season at z -3
+        per[2025] = cmp(-0.03, 0.01)                                 # and another
         self.assertGreaterEqual(P.pooled(per)["z"], P.HOLD_Z)
         self.assertTrue(P.still_holds(per))
         self.assertFalse(P.verdict(per)["adopt"])                    # it would not adopt anew, but it stays
@@ -366,14 +379,19 @@ class SeasonEqual(unittest.TestCase):
         for key in ("two_se", "small_win"):
             self.assertTrue(any("3 of 6 seasons (needs 4)" in r for r in v[key]), (key, v[key]))
         self.assertEqual(v["reasons"], ["no sound-path reason given"])
-        # one season at z -2.1 blocks the sound path; exactly -2.0 does not
+        # one season at z -2.1 is a guard on the sound path (round 3); two block; exactly -2.0 is nothing
         for season in (2022, 2026):
             bad = dict(per)
             bad[season] = cmp(-0.042, 0.02)                         # z -2.1
             v = P.verdict(bad, subset=sub, sound="models something real")
             self.assertGreaterEqual(v["pooled"]["z"], P.SOUND_Z)
+            self.assertEqual((v["adopt"], v["guard"]), (True, {"season": season, "z": -2.1}), season)
+            bad[2024 if season == 2022 else 2021] = cmp(-0.042, 0.02)
+            bad[2023] = cmp(0.08, 0.02)                             # keeps pooled z >= -1
+            v = P.verdict(bad, subset=sub, sound="models something real")
+            self.assertGreaterEqual(v["pooled"]["z"], P.SOUND_Z)
             self.assertFalse(v["adopt"], season)
-            self.assertEqual(v["reasons"], [f"{season} clearly worse (z -2.1, below -2)"])
+            self.assertEqual(len([r for r in v["reasons"] if "clearly worse (z -2.1, below -2)" in r]), 2)
             edge = dict(per)
             edge[season] = {**cmp(-0.04, 0.02), "z": -2.0}
             v = P.verdict(edge, subset=sub, sound="models something real")
@@ -407,11 +425,12 @@ class SeasonEqual(unittest.TestCase):
         one season check (protocol.season_check / SEASON_BLOCK_Z): moving the cut moves all four."""
         import own_model as OM
         import returns_fit as RF
-        per = {s: cmp(0.0, 0.02) for s in P.ADOPT_SEASONS}
-        per[2026] = cmp(-0.03, 0.02)                                 # z -1.5
+        per = {s: cmp(0.01, 0.02) for s in P.ADOPT_SEASONS}
+        per[2026] = per[2025] = cmp(-0.03, 0.02)                     # two seasons at z -1.5
         sub = {"gain": 0.0, "se": 0.02, "z": 0.0, "n": 300}
-        week = {"n": 100, "vs_today": {"brier_gain": 0.1, "z": 3.0}, "by_season": {2026: {"vs_today": {"z": -1.5}}}}
-        later = {"n": 100, "z": 0.5, "z_now": -1.5, "z_seasons": {2025: 0.2, 2026: -1.5}}
+        week = {"n": 100, "vs_today": {"brier_gain": 0.1, "z": 3.0},
+                "by_season": {2025: {"vs_today": {"z": -1.5}}, 2026: {"vs_today": {"z": -1.5}}}}
+        later = {"n": 100, "z": 0.5, "z_now": -1.5, "z_seasons": {2024: 0.2, 2025: -1.5, 2026: -1.5}}
         def all_four():
             return (P.verdict(per, subset=sub, sound="real")["adopt"], OM.switch_verdict(per)["switch"],
                     RF.week_verdict(week), RF.later_verdict(later))
@@ -430,8 +449,11 @@ class SeasonEqual(unittest.TestCase):
             neg = [n for n in ast.walk(tree) if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.USub)
                    and isinstance(n.operand, ast.Constant) and n.operand.value in (1, 2)]
             self.assertEqual(neg, [], fn.__name__)                   # no literal -1 / -2 season bar
-        for fn in (OM.switch_verdict, RF.week_verdict, RF.later_verdict):
+        for fn in (OM.switch_verdict, RF._guarded):
             self.assertIn("P.season_check(", inspect.getsource(fn), fn.__name__)
+            self.assertIn("P.season_guard(", inspect.getsource(fn), fn.__name__)
+        for fn in (RF.week_verdict_detail, RF.later_verdict_detail):
+            self.assertIn("_guarded(", inspect.getsource(fn), fn.__name__)
 
     def test_12_points_blocks_carry_every_season(self):
         """returns_fit._pts_vs carries each scored season's z (z_seasons); z_now is the current one's."""
@@ -452,11 +474,157 @@ class SeasonEqual(unittest.TestCase):
 
     def test_8_guard_the_rule_is_not_reverted(self):
         self.assertEqual(P.SEASON_BLOCK_Z, -2.0)
-        self.assertEqual(P.RULE, "season-equal-r2-2026-12-24")   # round 2 wording (owner, 24 Dec 2026)
+        self.assertEqual(P.RULE, "season-guard-r3-2026-12-25")   # round 3 wording (owner, 25 Dec 2026)
         self.assertTrue(P.verdict(self.mild_2026())["adopt"])
-        self.assertFalse(P.verdict(self.clear(2026))["adopt"])
-        self.assertFalse(P.verdict(self.clear(2023))["adopt"])
+        self.assertEqual(P.verdict(self.clear(2026))["verdict"], "adopt with guard")
+        self.assertEqual(P.verdict(self.clear(2023))["verdict"], "adopt with guard")
 
+
+
+class SeasonGuard(unittest.TestCase):
+    """Round 3 (owner, 25 Dec 2026; reports/one_season_blocks.md section 2; P.season_guard): one season
+    clearly worse is remembered, not a veto. Two or more block; so does exactly one that is the latest
+    complete season (current - 1) with a measured cause."""
+
+    SUB = {"gain": 0.0, "se": 0.02, "z": 0.0, "n": 300}
+    CAUSE = {2025: -2.4, 2026: -1.3}           # a pre-named subset: below -2 in 2025 and below -1 in 2026
+
+    @staticmethod
+    def frames(season):
+        """{path: (per_season, kwargs)}: every other condition met, `season` at z -2.1."""
+        strict = {s: cmp(0.06, 0.02) for s in P.ADOPT_SEASONS}
+        small = {s: cmp(0.012, 0.002) for s in P.ADOPT_SEASONS}
+        sound = {s: cmp(0.0, 0.02) for s in P.ADOPT_SEASONS}
+        strict[season], small[season], sound[season] = cmp(-0.042, 0.02), cmp(-0.0042, 0.002), cmp(-0.042, 0.02)
+        return {P.PATH_STRICT: (strict, {}), P.PATH_SMALL: (small, {}),
+                P.PATH_SOUND: (sound, {"subset": SeasonGuard.SUB, "sound": "models something real"})}
+
+    def test_one_season_adopts_with_guard_on_each_path(self):
+        for season in (2021, 2025, 2026):
+            for path, (per, kw) in self.frames(season).items():
+                v = P.verdict(per, **kw)
+                self.assertEqual((v["adopt"], v["path"], v["verdict"], v["season_guard"]),
+                                 (True, path, "adopt with guard", "guard"), (season, path, v["reasons"]))
+                self.assertEqual(v["guard"]["season"], season)
+                self.assertAlmostEqual(v["guard"]["z"], -2.1)
+
+    def test_two_seasons_block_each_path(self):
+        for path, (per, kw) in self.frames(2023).items():
+            per = dict(per)
+            per[2021] = per[2023]
+            v = P.verdict(per, **kw)
+            self.assertEqual((v["adopt"], v["guard"], v["season_guard"], v["verdict"]),
+                             (False, None, "blocked", "not adopted"), path)
+
+    def test_latest_complete_season_with_a_measured_cause_blocks(self):
+        for path, (per, kw) in self.frames(2025).items():
+            v = P.verdict(per, cause=self.CAUSE, **kw)
+            self.assertEqual((v["adopt"], v["guard"]), (False, None), path)
+            fails = v["reasons"] if path == P.PATH_SOUND else v["small_win"]
+            self.assertTrue(any("latest complete season, with a measured cause" in r for r in fails), (path, fails))
+            for cause in (None, {}, {2025: -2.4, 2026: -0.5}, {2025: -1.9, 2026: -1.3}, {2025: -2.4}):
+                v = P.verdict(per, cause=cause, **kw)          # no cause, current subset -0.5, season subset -1.9
+                self.assertEqual((v["adopt"], v["guard"]["season"]), (True, 2025), (path, cause))
+        for season in (2023, 2026):                            # not the latest complete season: a cause does not block
+            for path, (per, kw) in self.frames(season).items():
+                v = P.verdict(per, cause={season: -2.4, 2026: -1.3}, **kw)
+                self.assertEqual((v["adopt"], v["guard"]["season"]), (True, season), (season, path))
+        self.assertTrue(P.cause_measured({"2025": {"gain": -1, "z": -2.5, "n": 9}, "2026": -1.01}, 2025, 2026))
+        self.assertFalse(P.cause_measured({2025: -2.0, 2026: -3.0}, 2025, 2026))     # exactly -2: no
+        self.assertFalse(P.cause_measured({2025: -3.0, 2026: -1.0}, 2025, 2026))     # exactly -1: no
+
+    def test_the_count_is_not_loosened(self):
+        lose = cmp(-0.03, 0.02)                                # z -1.5: lost, not clearly worse
+        per = {s: cmp(0.2, 0.02) for s in P.ADOPT_SEASONS}
+        per[2022], per[2024], per[2023] = lose, lose, cmp(-0.042, 0.02)   # 3 of 6, one season at z -2.1
+        v = P.verdict(per)
+        self.assertGreater(v["pooled"]["z"], P.SE_BAR)
+        self.assertEqual((v["adopt"], v["wins_or_ties"], v["guard"]), (False, 3, None))
+        for key in ("two_se", "small_win"):
+            self.assertTrue(any("3 of 6 seasons (needs 4)" in r for r in v[key]), v[key])
+        self.assertFalse(v["watch"])
+
+    def test_watch_still_needs_no_season_clearly_worse(self):
+        per = {s: cmp(0.014, 0.02) for s in P.ADOPT_SEASONS}        # pooled z about 1.7: the watch band
+        v = P.verdict(per)
+        self.assertEqual((v["adopt"], v["watch"]), (False, True))
+        per[2022] = cmp(-0.06, 0.02)                                # one season at z -3: no watch, as before the guard
+        per[2023] = per[2024] = cmp(0.05, 0.02)
+        v = P.verdict(per)
+        self.assertTrue(P.WATCH_Z <= v["pooled"]["z"] <= P.SE_BAR, v["pooled"]["z"])
+        self.assertEqual((v["adopt"], v["watch"]), (False, False))
+
+    def test_exactly_the_cut_is_no_season(self):
+        for path, (per, kw) in self.frames(2023).items():
+            per = dict(per)
+            per[2023] = {**per[2023], "z": -2.0}
+            v = P.verdict(per, **kw)
+            self.assertEqual((v["adopt"], v["verdict"], v["guard"], v["season_block"]), (True, "adopt", None, []), path)
+
+    def test_season_guard_alone(self):
+        self.assertEqual(P.season_guard([]), {"state": "none", "guard": None, "fails": []})
+        g = P.season_guard([{"season": 2022, "z": -2.4, "gain": -0.1}])
+        self.assertEqual((g["state"], g["guard"]), ("guard", {"season": 2022, "z": -2.4}))
+        g = P.season_guard([{"season": 2022, "z": -2.4, "gain": None}, {"season": 2024, "z": -2.1, "gain": None}])
+        self.assertEqual((g["state"], len(g["fails"])), ("blocked", 2))
+        g = P.season_guard([{"season": 2025, "z": -2.4, "gain": None}], 2026, {2025: -2.2, 2026: -1.5})
+        self.assertEqual(g["state"], "blocked")
+
+    def test_switch_and_hurt_verdicts_return_the_same_season(self):
+        import own_model as OM
+        import returns_fit as RF
+        per = {s: cmp(0.0, 0.02) for s in P.ADOPT_SEASONS}
+        per[2023] = cmp(-0.042, 0.02)                          # z -2.1
+        zs = {s: P._z(d) for s, d in per.items()}
+        v = P.verdict(per, subset=self.SUB, sound="real")
+        sw = OM.switch_verdict(per)
+        week = {"n": 100, "vs_today": {"brier_gain": 0.1, "z": 1.0},
+                "by_season": {s: {"vs_today": {"z": z}} for s, z in zs.items()}}
+        later = {"n": 100, "z": 0.2, "z_now": zs[2026], "z_seasons": zs}
+        wd, ld = RF.week_verdict_detail(week), RF.later_verdict_detail(later)
+        self.assertEqual((sw["switch"], sw["verdict"]), (True, "switch with guard"))
+        self.assertEqual((wd["ok"], ld["ok"], RF.week_verdict(week), RF.later_verdict(later)), (True, True, True, True))
+        self.assertEqual(v["guard"], sw["guard"])
+        self.assertEqual(sw["guard"], wd["guard"])
+        self.assertEqual(wd["guard"], ld["guard"])
+        self.assertEqual(sw["guard"]["season"], 2023)
+        # two seasons: every one blocks; a cause on the latest complete season: every one blocks
+        per2 = {**per, 2021: cmp(-0.042, 0.02)}
+        zs2 = {**zs, 2021: -2.1}
+        wk2 = dict(week, by_season={s: {"vs_today": {"z": z}} for s, z in zs2.items()})
+        self.assertEqual((OM.switch_verdict(per2)["switch"], RF.week_verdict(wk2),
+                          RF.later_verdict(dict(later, z_seasons=zs2))), (False, False, False))
+        per3, zs3 = {**per, 2023: cmp(0.0, 0.02), 2025: cmp(-0.042, 0.02)}, {**zs, 2023: 0.0, 2025: -2.1}
+        wk3 = dict(week, by_season={s: {"vs_today": {"z": z}} for s, z in zs3.items()})
+        self.assertEqual((OM.switch_verdict(per3, cause=self.CAUSE)["switch"],
+                          RF.week_verdict_detail(wk3, cause=self.CAUSE)["ok"],
+                          RF.later_verdict_detail(dict(later, z_seasons=zs3), cause=self.CAUSE)["ok"]),
+                         (False, False, False))
+        self.assertEqual(OM.switch_verdict(per3)["guard"]["season"], 2025)
+        big = {**per, 2021: cmp(-0.5, 0.4), 2022: cmp(-0.5, 0.4)}                # pooled loss over 0.5%: no switch, no guard
+        sw = OM.switch_verdict(big)
+        self.assertEqual((sw["switch"], sw["guard"], sw["verdict"]), (False, None, "no switch"))
+        # under the row minimum: no verdict at all
+        self.assertIsNone(RF.week_verdict_detail({"n": 3}))
+        self.assertIsNone(RF.later_verdict({"n": 3}))
+
+    def test_hurt_served_table_writes_the_guard_beside_served(self):
+        import returns_fit as RF
+        def blk(zs, gain=0.05):
+            return {"n": 90, "played": 30, "said": 0.4, "today": {"brier": 0.3}, "family": {"brier": 0.25},
+                    "vs_today": {"brier_gain": gain, "z": 1.4}, "by_season": {s: {"vs_today": {"z": z}} for s, z in zs.items()}}
+        ok = {2021: 0.8, 2022: 0.5, 2023: 1.2, 2024: 1.9, 2025: 0.3, 2026: -0.2}
+        res = {"stand_in": "x", "every_injury": blk(ok), "by_body": {"knee": blk(ok)},
+               "by_pos": {"QB": blk({**ok, 2025: -2.57}), "RB": blk({**ok, 2025: -2.5, 2022: -2.2})},
+               "points_later": {"by_body": {"knee": {"n": 90, "mae_base": 3, "mae_new": 2.9, "pct": 1, "z": 0.5,
+                                                     "z_now": 0.1, "z_seasons": {**ok, 2023: -2.3}}}}}
+        t = RF.hurt_served_table(res)
+        qb, rb = t["week"]["pos"]["QB"], t["week"]["pos"]["RB"]
+        self.assertEqual((qb["served"], qb["guard"]), (True, {"season": 2025, "z": -2.57}))
+        self.assertEqual((rb["served"], "guard" in rb), (False, False))
+        self.assertNotIn("guard", t["week"]["body"]["knee"])
+        self.assertEqual((t["later"]["table"]["knee"]["passes"], t["later"]["table"]["knee"]["guard"]),
+                         (True, {"season": 2023, "z": -2.3}))
 
 CURRENT_LAST = P.CURRENT
 

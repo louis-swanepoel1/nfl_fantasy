@@ -1,0 +1,1224 @@
+{
+ "parity": {
+  "season": 2021,
+  "weeks": [
+   3,
+   9,
+   15
+  ],
+  "reading": "Row universe identical: 1,499 of 1,499 rows on both sides, none extra, none missing. Values, on the Universe the pack was built on (2020-2026): 90.1% of 74,781 fields equal the committed pack and 98.6% of 76,280 equal the shared cache's own `matrix.py build` of the same weeks (23 Dec 2026). The own-model fields equal the harness's rows (own_model_eval.augmented_rows) on every field but om_qbdown (205 rows, it reads qb_good). No difference comes from the wrapper: each is the pack or the cache being older than the row code.",
+  "differences": {
+   "coach (1,499 rows, every position)": "the pack holds an older value (3.246 where today's row code and the 23 Dec cache both give 4.568). The committed packs' coach input is stale against the code; cause not traced (not this job's to fix).",
+   "qb_good, qb_good_delta, qb_up and their _pts fields (283-939 of 1,153 RB/WR/TE rows), om_qbdown (205)": "same: the pack is older than today's QB index; the wrapper equals the 23 Dec cache on qb_good, qb_good_delta and qb_up.",
+   "rain_mm (1,474), p_play_roles (1,129), wind_src": "keys the row code writes today that the pack was written without (pack: no key). Not Base inputs; p_play_roles feeds teammates' shares (falls back to p_play in the pack rows).",
+   "vol (399 RB/WR/TE rows) and vacated, qb_good_pts, qb_vol_pts, qb_up_pts against the CACHE only": "the cache predates the share-split changes of 23 and 25 Dec; on vol the wrapper equals the pack.",
+   "vacated (6 rows), yac/broken/drops (2 rows, one player)": "pack older than the code / the id map gained a PFR id.",
+   "with the Universe ending at the row's own season (how the pre-2020 rows are built)": "87.4% of fields equal the pack. coach differs by design (features.coach_lean weights seasons by model.season_share(season, current), so its value depends on the build's current season; with one Universe ending 2019 a 2012 season would get weight 0). Expected-points fields (om_xpts*, om_xtgt*, om_xcar*) differ on 2-11% of RB/WR/TE rows by about 0.03% of the value (the chance-of-playing table is weighted by the same current season)."
+  },
+  "universe_ending_2026": {
+   "packed": {
+    "rows_mine": 1499,
+    "rows_ref": 1499,
+    "rows_shared": 1499,
+    "only_mine": 0,
+    "only_ref": 0,
+    "only_ref_by_pos": {},
+    "only_mine_by_pos": {},
+    "fields_compared": 74781,
+    "fields_equal": 67350,
+    "share_equal": 0.90063,
+    "differs": {
+     "coach": {
+      "rows": 1499,
+      "of": 1499,
+      "by_pos": {
+       "DEF": 92,
+       "K": 98,
+       "QB": 156,
+       "RB": 323,
+       "TE": 285,
+       "WR": 545
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "DEF",
+       "ARI DEF",
+       4.568,
+       3.246
+      ]
+     },
+     "rain_mm": {
+      "rows": 1474,
+      "of": 1474,
+      "by_pos": {
+       "DEF": 90,
+       "K": 96,
+       "QB": 154,
+       "RB": 317,
+       "TE": 281,
+       "WR": 536
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "DEF",
+       "ARI DEF",
+       0.0,
+       null
+      ]
+     },
+     "p_play_roles": {
+      "rows": 1129,
+      "of": 1309,
+      "by_pos": {
+       "QB": 156,
+       "RB": 279,
+       "TE": 234,
+       "WR": 460
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "QB",
+       "Ryan Tannehill",
+       0.94,
+       null
+      ]
+     },
+     "qb_good": {
+      "rows": 939,
+      "of": 1153,
+      "by_pos": {
+       "RB": 266,
+       "TE": 230,
+       "WR": 443
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Brandon Bolden",
+       0.002,
+       0.013
+      ]
+     },
+     "qb_good_pts": {
+      "rows": 629,
+      "of": 1153,
+      "by_pos": {
+       "RB": 163,
+       "TE": 134,
+       "WR": 332
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Rex Burkhead",
+       0.003,
+       0.03
+      ]
+     },
+     "qb_vol_pts": {
+      "rows": 551,
+      "of": 1153,
+      "by_pos": {
+       "RB": 146,
+       "TE": 112,
+       "WR": 293
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Rex Burkhead",
+       0.001,
+       0.012
+      ]
+     },
+     "qb_good_delta": {
+      "rows": 481,
+      "of": 1153,
+      "by_pos": {
+       "RB": 137,
+       "TE": 105,
+       "WR": 239
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Rex Burkhead",
+       0.001,
+       0.008
+      ]
+     },
+     "qb_up_pts": {
+      "rows": 434,
+      "of": 1153,
+      "by_pos": {
+       "RB": 108,
+       "TE": 93,
+       "WR": 233
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Brandon Bolden",
+       0.031,
+       0.033
+      ]
+     },
+     "qb_up": {
+      "rows": 283,
+      "of": 1153,
+      "by_pos": {
+       "RB": 83,
+       "TE": 60,
+       "WR": 140
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Rex Burkhead",
+       0.001,
+       0.008
+      ]
+     },
+     "vacated": {
+      "rows": 6,
+      "of": 1153,
+      "by_pos": {
+       "RB": 3,
+       "WR": 3
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Jeff Wilson",
+       4.381,
+       4.122
+      ]
+     },
+     "broken": {
+      "rows": 2,
+      "of": 1283,
+      "by_pos": {
+       "WR": 2
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "WR",
+       "Cody White",
+       0.0,
+       null
+      ]
+     },
+     "drops": {
+      "rows": 2,
+      "of": 1283,
+      "by_pos": {
+       "WR": 2
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "WR",
+       "Cody White",
+       1.0,
+       null
+      ]
+     },
+     "yac": {
+      "rows": 2,
+      "of": 1283,
+      "by_pos": {
+       "WR": 2
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "WR",
+       "Cody White",
+       0.0,
+       null
+      ]
+     }
+    }
+   },
+   "cached_build": {
+    "rows_mine": 1499,
+    "rows_ref": 1499,
+    "rows_shared": 1499,
+    "only_mine": 0,
+    "only_ref": 0,
+    "only_ref_by_pos": {},
+    "only_mine_by_pos": {},
+    "fields_compared": 76280,
+    "fields_equal": 75188,
+    "share_equal": 0.985684,
+    "differs": {
+     "vol": {
+      "rows": 399,
+      "of": 1153,
+      "by_pos": {
+       "RB": 135,
+       "TE": 88,
+       "WR": 176
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Brandon Bolden",
+       7.253,
+       6.903
+      ]
+     },
+     "qb_good_pts": {
+      "rows": 235,
+      "of": 1153,
+      "by_pos": {
+       "RB": 65,
+       "TE": 51,
+       "WR": 119
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Le'Veon Bell",
+       -0.076,
+       -0.053
+      ]
+     },
+     "qb_vol_pts": {
+      "rows": 194,
+      "of": 1153,
+      "by_pos": {
+       "RB": 46,
+       "TE": 45,
+       "WR": 103
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Le'Veon Bell",
+       -0.031,
+       -0.022
+      ]
+     },
+     "qb_up_pts": {
+      "rows": 161,
+      "of": 1153,
+      "by_pos": {
+       "RB": 53,
+       "TE": 30,
+       "WR": 78
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Jerick McKinnon",
+       0.057,
+       0.06
+      ]
+     },
+     "vacated": {
+      "rows": 103,
+      "of": 1153,
+      "by_pos": {
+       "RB": 42,
+       "WR": 42,
+       "TE": 19
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Damien Williams",
+       0.381,
+       0.385
+      ]
+     }
+    }
+   },
+   "own_fields": {
+    "rows_mine": 1499,
+    "rows_ref": 1499,
+    "rows_shared": 1499,
+    "only_mine": 0,
+    "only_ref": 0,
+    "only_ref_by_pos": {},
+    "only_mine_by_pos": {},
+    "fields_compared": 198083,
+    "fields_equal": 188948,
+    "share_equal": 0.953883,
+    "differs": {
+     "coach": {
+      "rows": 1499,
+      "of": 1499,
+      "by_pos": {
+       "DEF": 92,
+       "K": 98,
+       "QB": 156,
+       "RB": 323,
+       "TE": 285,
+       "WR": 545
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "DEF",
+       "ARI DEF",
+       4.568,
+       3.246
+      ]
+     },
+     "wind_src": {
+      "rows": 1499,
+      "of": 1499,
+      "by_pos": {
+       "DEF": 92,
+       "K": 98,
+       "QB": 156,
+       "RB": 323,
+       "TE": 285,
+       "WR": 545
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "DEF",
+       "ARI DEF",
+       "dome",
+       null
+      ]
+     },
+     "rain_mm": {
+      "rows": 1474,
+      "of": 1474,
+      "by_pos": {
+       "DEF": 90,
+       "K": 96,
+       "QB": 154,
+       "RB": 317,
+       "TE": 281,
+       "WR": 536
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "DEF",
+       "ARI DEF",
+       0.0,
+       null
+      ]
+     },
+     "p_play_roles": {
+      "rows": 1129,
+      "of": 1309,
+      "by_pos": {
+       "QB": 156,
+       "RB": 279,
+       "TE": 234,
+       "WR": 460
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "QB",
+       "Ryan Tannehill",
+       0.94,
+       null
+      ]
+     },
+     "qb_good": {
+      "rows": 939,
+      "of": 1153,
+      "by_pos": {
+       "RB": 266,
+       "TE": 230,
+       "WR": 443
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Brandon Bolden",
+       0.002,
+       0.013
+      ]
+     },
+     "qb_good_pts": {
+      "rows": 629,
+      "of": 1153,
+      "by_pos": {
+       "RB": 163,
+       "TE": 134,
+       "WR": 332
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Rex Burkhead",
+       0.003,
+       0.03
+      ]
+     },
+     "qb_vol_pts": {
+      "rows": 551,
+      "of": 1153,
+      "by_pos": {
+       "RB": 146,
+       "TE": 112,
+       "WR": 293
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Rex Burkhead",
+       0.001,
+       0.012
+      ]
+     },
+     "qb_good_delta": {
+      "rows": 481,
+      "of": 1153,
+      "by_pos": {
+       "RB": 137,
+       "TE": 105,
+       "WR": 239
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Rex Burkhead",
+       0.001,
+       0.008
+      ]
+     },
+     "qb_up_pts": {
+      "rows": 434,
+      "of": 1153,
+      "by_pos": {
+       "RB": 108,
+       "TE": 93,
+       "WR": 233
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Brandon Bolden",
+       0.031,
+       0.033
+      ]
+     },
+     "qb_up": {
+      "rows": 283,
+      "of": 1153,
+      "by_pos": {
+       "RB": 83,
+       "TE": 60,
+       "WR": 140
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Rex Burkhead",
+       0.001,
+       0.008
+      ]
+     },
+     "om_qbdown": {
+      "rows": 205,
+      "of": 1153,
+      "by_pos": {
+       "RB": 58,
+       "TE": 46,
+       "WR": 101
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Le'Veon Bell",
+       0.112,
+       0.122
+      ]
+     },
+     "vacated": {
+      "rows": 6,
+      "of": 1153,
+      "by_pos": {
+       "RB": 3,
+       "WR": 3
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Jeff Wilson",
+       4.381,
+       4.122
+      ]
+     },
+     "broken": {
+      "rows": 2,
+      "of": 1283,
+      "by_pos": {
+       "WR": 2
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "WR",
+       "Cody White",
+       0.0,
+       null
+      ]
+     },
+     "drops": {
+      "rows": 2,
+      "of": 1283,
+      "by_pos": {
+       "WR": 2
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "WR",
+       "Cody White",
+       1.0,
+       null
+      ]
+     },
+     "yac": {
+      "rows": 2,
+      "of": 1283,
+      "by_pos": {
+       "WR": 2
+      },
+      "example_week_pos_name_mine_ref": [
+       15,
+       "WR",
+       "Cody White",
+       0.0,
+       null
+      ]
+     }
+    }
+   }
+  },
+  "cache_built": {
+   "3": "2026-12-23",
+   "9": "2026-12-23",
+   "15": "2026-12-23"
+  },
+  "universe_ending_2021": {
+   "packed": {
+    "rows_mine": 1499,
+    "rows_ref": 1499,
+    "rows_shared": 1499,
+    "only_mine": 0,
+    "only_ref": 0,
+    "only_ref_by_pos": {},
+    "only_mine_by_pos": {},
+    "fields_compared": 77087,
+    "fields_equal": 67350,
+    "share_equal": 0.873688,
+    "differs": {
+     "coach": {
+      "rows": 1499,
+      "of": 1499,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "DEF",
+       "ARI DEF",
+       5.241,
+       3.246
+      ]
+     },
+     "rain_mm": {
+      "rows": 1474,
+      "of": 1474,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "DEF",
+       "ARI DEF",
+       0.0,
+       null
+      ]
+     },
+     "om_opp_x_imp": {
+      "rows": 1153,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Brandon Bolden",
+       2.11427183082321,
+       null
+      ]
+     },
+     "snap_pending": {
+      "rows": 1153,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Brandon Bolden",
+       false,
+       null
+      ]
+     },
+     "p_play_roles": {
+      "rows": 1129,
+      "of": 1309,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "QB",
+       "Ryan Tannehill",
+       0.94,
+       null
+      ]
+     },
+     "qb_good": {
+      "rows": 939,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Brandon Bolden",
+       0.002,
+       0.013
+      ]
+     },
+     "qb_good_pts": {
+      "rows": 629,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Rex Burkhead",
+       0.003,
+       0.03
+      ]
+     },
+     "qb_vol_pts": {
+      "rows": 551,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Rex Burkhead",
+       0.001,
+       0.012
+      ]
+     },
+     "qb_good_delta": {
+      "rows": 481,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Rex Burkhead",
+       0.001,
+       0.008
+      ]
+     },
+     "qb_up_pts": {
+      "rows": 434,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Brandon Bolden",
+       0.031,
+       0.033
+      ]
+     },
+     "qb_up": {
+      "rows": 283,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Rex Burkhead",
+       0.001,
+       0.008
+      ]
+     },
+     "vacated": {
+      "rows": 6,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Jeff Wilson",
+       4.381,
+       4.122
+      ]
+     },
+     "broken": {
+      "rows": 2,
+      "of": 1283,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "WR",
+       "Cody White",
+       0.0,
+       null
+      ]
+     },
+     "drops": {
+      "rows": 2,
+      "of": 1283,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "WR",
+       "Cody White",
+       1.0,
+       null
+      ]
+     },
+     "yac": {
+      "rows": 2,
+      "of": 1283,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "WR",
+       "Cody White",
+       0.0,
+       null
+      ]
+     }
+    }
+   },
+   "own_fields": {
+    "rows_mine": 1499,
+    "rows_ref": 1499,
+    "rows_shared": 1499,
+    "only_mine": 0,
+    "only_ref": 0,
+    "only_ref_by_pos": {},
+    "only_mine_by_pos": {},
+    "fields_compared": 198083,
+    "fields_equal": 187845,
+    "share_equal": 0.948315,
+    "differs": {
+     "coach": {
+      "rows": 1499,
+      "of": 1499,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "DEF",
+       "ARI DEF",
+       5.241,
+       3.246
+      ]
+     },
+     "wind_src": {
+      "rows": 1499,
+      "of": 1499,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "DEF",
+       "ARI DEF",
+       "dome",
+       null
+      ]
+     },
+     "rain_mm": {
+      "rows": 1474,
+      "of": 1474,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "DEF",
+       "ARI DEF",
+       0.0,
+       null
+      ]
+     },
+     "p_play_roles": {
+      "rows": 1129,
+      "of": 1309,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "QB",
+       "Ryan Tannehill",
+       0.94,
+       null
+      ]
+     },
+     "qb_good": {
+      "rows": 939,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Brandon Bolden",
+       0.002,
+       0.013
+      ]
+     },
+     "qb_good_pts": {
+      "rows": 629,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Rex Burkhead",
+       0.003,
+       0.03
+      ]
+     },
+     "qb_vol_pts": {
+      "rows": 551,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Rex Burkhead",
+       0.001,
+       0.012
+      ]
+     },
+     "qb_good_delta": {
+      "rows": 481,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Rex Burkhead",
+       0.001,
+       0.008
+      ]
+     },
+     "qb_up_pts": {
+      "rows": 434,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Brandon Bolden",
+       0.031,
+       0.033
+      ]
+     },
+     "qb_up": {
+      "rows": 283,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Rex Burkhead",
+       0.001,
+       0.008
+      ]
+     },
+     "om_qbdown": {
+      "rows": 205,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Le'Veon Bell",
+       0.112,
+       0.122
+      ]
+     },
+     "om_xpts": {
+      "rows": 123,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "James White",
+       5.954459657330724,
+       5.953012988029754
+      ]
+     },
+     "om_xpts_q": {
+      "rows": 122,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "James White",
+       6.206815686497642,
+       6.205340977702107
+      ]
+     },
+     "om_xpts_imp": {
+      "rows": 118,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Giovani Bernard",
+       6.016818219044234,
+       6.0156652254108955
+      ]
+     },
+     "om_xpts_imp_q": {
+      "rows": 116,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Giovani Bernard",
+       5.9314327992127485,
+       5.93029192647993
+      ]
+     },
+     "om_xpts_imp_cq": {
+      "rows": 80,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "James White",
+       6.630007665122481,
+       6.628432407999978
+      ]
+     },
+     "om_xpts_imp_c": {
+      "rows": 79,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "James White",
+       6.360445543057819,
+       6.358900237213601
+      ]
+     },
+     "om_xpts_c": {
+      "rows": 77,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "James White",
+       5.954459657330724,
+       5.953012988029754
+      ]
+     },
+     "om_xpts_cq": {
+      "rows": 77,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "James White",
+       6.206815686497642,
+       6.205340977702107
+      ]
+     },
+     "om_xtgt": {
+      "rows": 57,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Chase Edmonds",
+       4.104305252694467,
+       4.103137120094358
+      ]
+     },
+     "om_xtgt_q": {
+      "rows": 57,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Chase Edmonds",
+       4.063899329056159,
+       4.062742696447822
+      ]
+     },
+     "om_cond_dx": {
+      "rows": 30,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Melvin Gordon",
+       0.30725031479557785,
+       0.31205853184647125
+      ]
+     },
+     "om_xtgt_c": {
+      "rows": 30,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "TE",
+       "Maxx Williams",
+       3.9627816316407265,
+       3.9615743065146076
+      ]
+     },
+     "om_xtgt_cq": {
+      "rows": 30,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "TE",
+       "Maxx Williams",
+       3.9237689748949234,
+       3.922573535601814
+      ]
+     },
+     "om_opp_x_imp": {
+      "rows": 27,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Melvin Gordon",
+       7.704718276752148,
+       7.7010474633541515
+      ]
+     },
+     "om_xcar": {
+      "rows": 22,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Brandon Bolden",
+       2.51353823752423,
+       2.512376819065647
+      ]
+     },
+     "om_xcar_q": {
+      "rows": 22,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Brandon Bolden",
+       2.51353823752423,
+       2.512376819065647
+      ]
+     },
+     "om_xcar_c": {
+      "rows": 18,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "James White",
+       2.8672752503924794,
+       2.865799322200123
+      ]
+     },
+     "om_xcar_cq": {
+      "rows": 18,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "James White",
+       2.8672752503924794,
+       2.865799322200123
+      ]
+     },
+     "vacated": {
+      "rows": 6,
+      "of": 1153,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "RB",
+       "Jeff Wilson",
+       4.381,
+       4.122
+      ]
+     },
+     "broken": {
+      "rows": 2,
+      "of": 1283,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "WR",
+       "Cody White",
+       0.0,
+       null
+      ]
+     },
+     "drops": {
+      "rows": 2,
+      "of": 1283,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "WR",
+       "Cody White",
+       1.0,
+       null
+      ]
+     },
+     "yac": {
+      "rows": 2,
+      "of": 1283,
+      "by_pos": null,
+      "example_week_pos_name_mine_ref": [
+       15,
+       "WR",
+       "Cody White",
+       0.0,
+       null
+      ]
+     }
+    }
+   }
+  }
+ },
+ "universe": {
+  "rule": "Unchanged, and it never came from Sleeper: matrix.week_rows takes every QB, RB, WR and TE with an nflverse stat line earlier that season whose team plays that week, every kicker with a kick in the last three weeks, and the 32 defences. Weeks 2-17 (2-18 from 2021).",
+  "differs_from_2020_plus": "The rule is the same. The label is not everywhere: `actual` is the league's scoring on Sleeper's stat line, found by Sleeper id through the DynastyProcess id map. Players with no Sleeper id in the map get a row and no label: 21-33% of RB/WR/TE rows and 25% of K rows in 2012, 9-15% in 2013 (RB, WR, TE, K), 0-2% from 2014. So 2012 and 2013 are short of labels, and the missing ones are the players who did not last.",
+  "sleeper": "No Sleeper projection is fetched or written (features.sleeper_week_proj is switched off in the wrapper's process). Sleeper's stat lines are read for the label only, as for 2020+.",
+  "history": "One History and one Universe from 2012 for every season built, ending at the row's own season. The 2018 and 2019 rows therefore have careers and last seasons back to 2012 (longer than the 2020+ rows have today: their History starts 2020). 2012 is a warm-up (no last season: om_ppg_prev absent on every row).",
+  "extra_keys": "Rows keep gsis, and carry p_play_roles, wind_src and rain_mm (0.0) as the row code writes them today; the committed packs lack them."
+ },
+ "cost": {
+  "summary": {
+   "download_mb_2012_2018": 466.4,
+   "download_min_2012_2018": 1.1,
+   "download_note": "per season 58-76 MB (play-by-play .csv.gz 18 MB of it, weekly rosters, depth charts, stats, 16 Sleeper stat-line weeks); 2019 was mostly copied from the shared cache (22 MB fetched)",
+   "rows_build_min_2012_2019": 5.5,
+   "rows_build_note": "0.24-0.76 min a season on one core once the play-by-play summaries exist; the first run aggregated play-by-play for 2012-2019 (about 1.4 min, inside the 2019 figure)",
+   "disk": "raw/ 1.3 GB (includes copies of the shared cache's 2019-2026 raw files for the parity run), rows 3.0-3.9 MB a season as written; in the committed pack format (no own-model fields) about 0.7 MB a season",
+   "actions_estimate": "a one-off job: about 10 minutes cold for 2012-2019 (setup, 1-2 min downloads, 6 min rows), under 1% of the 2,000-minute month. Past seasons never change, so it runs once and the rows are packed; no weekly cost. Not measured without numpy (matrix.use_numpy was on, as in `matrix.py build`)."
+  }
+ },
+ "report_md": "### Question 2a: what history exists before 2020, and the training rows built from it\n\nNothing was scored in this step. It takes stock of the data, fixes the first season, and builds the rows the next step fits on.\n\n**What exists (checked on 25 Dec 2026 by request, not from memory)**\n\n| Source | Starts | Base inputs it feeds |\n|---|---|---|\n| Weekly player and team stats, play-by-play, schedule with lines | 1999 | recent form, volume, red zone, lines, kicker and defence models |\n| Depth charts | 2001 (2000 answers 404) | starter flags, expected QB |\n| Weekly rosters | 2002 | injury news |\n| Expected fantasy points (ffopportunity) | 2006 | xfp |\n| Injury reports | 2009 (2008 answers 404) | chance of playing, teammates out, injury news |\n| Snap counts | **2012** (2011 answers 404) | snap share and its products, RB backup signals |\n| Sleeper stat lines (the points we grade on) | 2012 downloaded; earlier not probed | the label |\n| PFR advanced stats | **2018** (2012-2017 answer 404) | yards after contact, broken tackles, drops at RB/WR/TE |\n| Expert ranks (our archive) | 2020 | none in Base as fitted without ranks |\n| Next Gen Stats 2016, participation 2016, FTN charting 2022 | | not Base inputs (Blend only) |\n| Open-Meteo weather archive | not verified today (daily request limit already used) | wind and cold where the schedule has no reading |\n\n**First season: F = 2018.** The registration says F is the earliest season every Base input exists, and that a missing input is never filled with a constant. Snap counts would allow 2012. Three RB/WR/TE inputs (yards after contact, broken tackles, drops) only exist from 2018. The row code does have a fallback for a player with no PFR line, but in today's rows that is 1-8% of players; before 2018 it would be every row, which is a constant fill. QB, K and DEF read none of the three, so their inputs all build from 2012 (`first_season_by_position`). F was fixed and committed (35c1fc61) on availability alone. One slip in order: the 2019 rows were built and counted before that commit; no fit or score was read.\n\n**Built: 2012 to 2019, all eight seasons** (`.cache/seasonwt/rows_<Y>.json.gz`, 56,700 rows). 2018-2019 are the registered primary's rows. 2012-2017 are for the registered diagnostics only (fit_from_2016, the adoption-window power): at RB/WR/TE they have no yac, broken or drops.\n\n| Season | Rows | QB rows / labelled | RB | WR | TE | K | DEF | RB rows without PFR inputs | RB rows without a last season | RB rows without a Sleeper id | Default wind |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n| 2012 | 7198 | 757 / 86% | 1646 / 60% | 2540 / 62% | 1324 / 67% | 451 / 73% | 480 / 100% | 100% | 100% | 33% | 1.8% |\n| 2013 | 6851 | 747 / 95% | 1511 / 75% | 2314 / 78% | 1360 / 77% | 439 / 85% | 480 / 100% | 100% | 14% | 14% | 0.9% |\n| 2014 | 6744 | 719 / 94% | 1484 / 90% | 2225 / 92% | 1375 / 88% | 461 / 97% | 480 / 100% | 100% | 20% | 1% | 1.0% |\n| 2015 | 6870 | 715 / 94% | 1600 / 86% | 2308 / 91% | 1301 / 90% | 466 / 95% | 480 / 100% | 100% | 18% | 0% | 1.8% |\n| 2016 | 6949 | 725 / 92% | 1575 / 88% | 2297 / 92% | 1403 / 89% | 469 / 96% | 480 / 100% | 100% | 13% | 0% | 0.4% |\n| 2017 | 7312 | 732 / 94% | 1575 / 88% | 2522 / 91% | 1509 / 90% | 492 / 91% | 482 / 100% | 100% | 19% | 0% | 1.7% |\n| 2018 | 7454 | 748 / 95% | 1561 / 87% | 2664 / 85% | 1509 / 86% | 492 / 94% | 480 / 100% | 15% | 20% | 0% | 2.2% |\n| 2019 | 7322 | 785 / 91% | 1565 / 90% | 2561 / 87% | 1448 / 89% | 483 / 95% | 480 / 100% | 0% | 17% | 0% | 2.7% |\n| 2021 | 8607 | 912 / 94% | 1833 / 90% | 3147 / 92% | 1648 / 94% | 555 / 95% | 512 / 100% | 1% | 16% | 0% | n/a |\n\n(2021 is today's training file, for comparison. \"Labelled\" = has the actual points.)\n\n- **2014-2019 look like 2021** in row counts, label share and every input except the PFR three before 2018.\n- **2012 and 2013 are short of labels**: a third of 2012 RB and WR rows and a seventh of 2013's have no Sleeper id in the id map, so no points. The missing players are the ones who did not last, so these two seasons are not a fair sample.\n- **2012 is a warm-up** (no last season for anyone), as 2020 is today.\n- **2018 leans on the PFR fallback more than later seasons** (10-15% of RB/WR/TE rows against 1-6%).\n- Wind is the flagged default on 0.4-2.9% of pre-2020 rows (no schedule reading and no archive fill).\n\n**Who gets a row.** The same rule as today, and it never came from Sleeper: anyone with an nflverse stat line earlier that season whose team plays, kickers with a recent kick, 32 defences. No Sleeper projection is fetched or written. Each season is built on data ending in that season, so the season weights inside the row code are the ones a build in that season would have used.\n\n**Parity (2021, Weeks 3, 9, 15, rebuilt with the wrapper).** Same 1,499 rows, none extra, none missing. 90.1% of fields equal the committed training file and 98.6% equal the shared cache's own build of 23 Dec. Every difference is the training file or the cache being older than the row code, not the wrapper:\n- `coach` differs on every row and the QB-quality inputs on 25-80% of RB/WR/TE rows: **the committed training files hold older values than the row code gives today** (the 23 Dec cache agrees with the wrapper). Worth its own check: these are Base inputs.\n- `rain_mm`, `p_play_roles`: keys the row code writes now that the files were packed without.\n- Against the cache only: `vol` and what follows from it, from the share-split changes of 23 and 25 Dec.\n- Built the way the pre-2020 rows are (data ending in the row's own season) `coach` differs by design, and the expected-points fields move by about 0.03% on 2-11% of rows.\n\n**Leakage (three samples: 2019 Week 9, 2016 Week 5, 2013 Week 14).** Each week was built twice: on the full files and on files with everything from that week on removed. 99.87-99.95% of fields identical, all 432, 375 and 500 rows. The only fields that differ are a backup QB's chance of playing and the two fields built from it (4-18 QBs a week, by 0.003-0.009): the learned QB-starter rates read something from the week itself or later. No Base input moves, and no other field. The same code builds the 2020+ history rows, so this is an existing small leak, not one the old seasons add.\n\n**Cost.** Downloads 58-76 MB a season (466 MB for 2012-2018, about a minute). Rows 0.2-0.8 minutes a season on one core; all eight seasons in 5.5 minutes including the play-by-play summaries. As a one-off Actions job about 10 minutes; past seasons never change, so nothing recurs. About 0.7 MB a season if packed like today's files.\n\n**What cannot go back**\n- Before 2012: snap counts do not exist, so no RB/WR/TE row with today's inputs. QB, K and DEF could go to 2009 (injury reports) with the snap-based parts of the chance of playing dropped; not attempted.\n- Before 2018: yards after contact, broken tackles, drops.\n- Before 2020: expert ranks (the Blend's rank member), Sleeper's projection (a benchmark only).\n- Blend columns: of about 1,700-1,800 per position, roughly 108 are PFR (2018), 61 Next Gen Stats (2016), 46 FTN (2022), 28 route and coverage (2016). The rest come from sources that reach 2012 or earlier. No Blend rows were built; its feature store starts in 2019.\n- Labels for 2012-2013 depend on an id map that lacks many players of those years.\n\n**For the next step**\n- The registered primary runs on 2018-2019 added (F = 2018). Anything on 2012-2017 is a diagnostic and must say the three PFR inputs are absent at RB/WR/TE.\n- The Base fit drops any season more than six back (model.ramp_share); lift that in the harness or the old rows do nothing.\n- The pre-2020 rows have `coach` on point-in-time season weights; the 2020-25 training files hold an older `coach`. `build_rows.py build 2020-2025 --first 2020` rebuilds those seasons the same way if a like-for-like control is wanted (about half a minute a season).\n"
+}

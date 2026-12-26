@@ -1,0 +1,440 @@
+{
+ "cells": {
+  "RB": {
+   "by_season": {
+    "2021": [
+     0.033,
+     0.14,
+     2917
+    ],
+    "2022": [
+     1.142,
+     4.34,
+     3067
+    ],
+    "2023": [
+     0.573,
+     1.99,
+     2994
+    ],
+    "2024": [
+     0.766,
+     3.54,
+     2971
+    ],
+    "2025": [
+     0.046,
+     0.3,
+     2976
+    ],
+    "2026": [
+     -0.337,
+     -1.64,
+     1455
+    ]
+   },
+   "pick_right": {
+    "gain_pts": 1.748,
+    "pairs": 17110,
+    "rate_base": 0.5286,
+    "z": 2.83
+   },
+   "pick_right_by_season": {
+    "2021": {
+     "gain_pts": 1.553,
+     "pairs": 3283,
+     "z": 1.35
+    },
+    "2022": {
+     "gain_pts": 4.712,
+     "pairs": 3141,
+     "z": 2.39
+    },
+    "2023": {
+     "gain_pts": 2.183,
+     "pairs": 3024,
+     "z": 1.06
+    },
+    "2024": {
+     "gain_pts": -0.307,
+     "pairs": 3259,
+     "z": -0.26
+    },
+    "2025": {
+     "gain_pts": 1.45,
+     "pairs": 2689,
+     "z": 1.44
+    },
+    "2026": {
+     "gain_pts": 0.292,
+     "pairs": 1714,
+     "z": 0.2
+    }
+   },
+   "pooled": [
+    0.417,
+    4.29117203574484,
+    16380
+   ],
+   "season_check": [],
+   "starters": [
+    0.16,
+    1.0199912195303766,
+    4995
+   ]
+  },
+  "WR": {
+   "by_season": {
+    "2021": [
+     0.546,
+     2.1,
+     5033
+    ],
+    "2022": [
+     0.379,
+     1.74,
+     4662
+    ],
+    "2023": [
+     0.573,
+     2.89,
+     5022
+    ],
+    "2024": [
+     0.423,
+     2.06,
+     4683
+    ],
+    "2025": [
+     0.282,
+     1.28,
+     4785
+    ],
+    "2026": [
+     0.337,
+     1.41,
+     2608
+    ]
+   },
+   "pick_right": {
+    "gain_pts": 2.925,
+    "pairs": 47318,
+    "rate_base": 0.5227,
+    "z": 5.67
+   },
+   "pick_right_by_season": {
+    "2021": {
+     "gain_pts": 2.522,
+     "pairs": 8882,
+     "z": 2.07
+    },
+    "2022": {
+     "gain_pts": 1.608,
+     "pairs": 7589,
+     "z": 1.6
+    },
+    "2023": {
+     "gain_pts": 3.568,
+     "pairs": 8156,
+     "z": 2.47
+    },
+    "2024": {
+     "gain_pts": 1.851,
+     "pairs": 7994,
+     "z": 1.83
+    },
+    "2025": {
+     "gain_pts": 4.905,
+     "pairs": 9012,
+     "z": 3.11
+    },
+    "2026": {
+     "gain_pts": 2.762,
+     "pairs": 5685,
+     "z": 2.05
+    }
+   },
+   "pooled": [
+    0.433,
+    4.68482948115671,
+    26793
+   ],
+   "season_check": [],
+   "starters": [
+    0.267,
+    1.6285454991724753,
+    5048
+   ]
+  }
+ },
+ "check4_detail": {
+  "pick_right_matches_saved": [
+   null,
+   null,
+   true
+  ],
+  "pick_right_pts": [
+   2.292,
+   2.29,
+   true
+  ],
+  "pooled_matches_saved": [
+   [
+    0.32,
+    5.95
+   ],
+   [
+    0.32,
+    5.95
+   ],
+   true
+  ],
+  "rows": [
+   55658,
+   55658,
+   true
+  ],
+  "seasons_match_saved": [
+   null,
+   null,
+   true
+  ],
+  "weekly_pct": [
+   0.32,
+   0.32,
+   true
+  ],
+  "weekly_z": [
+   5.95,
+   6.0,
+   true
+  ]
+ },
+ "checks": {
+  "1_verdict_passes_a_path_and_no_season_below_-2": true,
+  "2_no_RB_or_WR_season_below_-2": true,
+  "3_pick_right_pooled_z_at_least_-1": true,
+  "4_numbers_reproduce_the_recorded_ones": true
+ },
+ "decision": "switch on",
+ "frame": {
+  "player_origins": 20228,
+  "rows": 55658,
+  "seasons": "2021-26, origins weeks 3..15, graded w0+2..w0+5"
+ },
+ "future_same_lean_only_held": {
+  "five_week_sum_pct": 0.0,
+  "five_week_sum_z": 0.0,
+  "frame": "72,151 player-weeks 2021-26, weeks +1..+5 (a different frame from the primary's)",
+  "matches_branch_report": true,
+  "n": 72151,
+  "pick_right_pairs": 222759,
+  "pick_right_pts": 1.2,
+  "pick_right_z": 6.99,
+  "seasons": {
+   "2021": [
+    0.22,
+    1.78
+   ],
+   "2022": [
+    0.43,
+    4.21
+   ],
+   "2023": [
+    0.36,
+    3.47
+   ],
+   "2024": [
+    0.35,
+    3.53
+   ],
+   "2025": [
+    0.12,
+    1.33
+   ],
+   "2026": [
+    0.04,
+    0.4
+   ]
+  },
+  "source": "claude/future-same-model:reports/future_same_model.md, variant lean_only_held (read, not re-run)",
+  "starters": [
+   0.148,
+   2.1
+  ],
+  "weekly_pct": 0.269,
+  "weekly_z": 6.24
+ },
+ "honesty": "Not a fresh sample: every figure was seen on 24-26 Dec 2026 before the registration. The only fresh evidence is weeks graded after switch-on, first in 2027.",
+ "idea": "later_median",
+ "lead": {
+  "miss_size_weekly_mae": {
+   "by_season_pct_z_rows": {
+    "2021": [
+     0.284,
+     1.78,
+     10201
+    ],
+    "2022": [
+     0.56,
+     4.21,
+     10012
+    ],
+    "2023": [
+     0.466,
+     3.47,
+     10184
+    ],
+    "2024": [
+     0.446,
+     3.52,
+     9876
+    ],
+    "2025": [
+     0.149,
+     1.33,
+     10070
+    ],
+    "2026": [
+     0.051,
+     0.4,
+     5315
+    ]
+   },
+   "candidate": 4.7633,
+   "control": 4.7799,
+   "moved_starters_pct_z_rows": [
+    0.213,
+    1.88,
+    10043
+   ],
+   "pooled_is": "protocol.pooled: the six seasons weighted equally",
+   "pooled_pct": 0.32,
+   "pooled_z": 5.95,
+   "row_pooled_pct": 0.347,
+   "row_pooled_z": 6.24
+  },
+  "pick_right_close_pairs": {
+   "all": {
+    "gain_pts": 2.292,
+    "pairs": 73444,
+    "rate_base": 0.5237,
+    "z": 5.55
+   },
+   "by_season": {
+    "2021": {
+     "gain_pts": 1.989,
+     "pairs": 13828,
+     "z": 2.19
+    },
+    "2022": {
+     "gain_pts": 2.176,
+     "pairs": 12408,
+     "z": 2.05
+    },
+    "2023": {
+     "gain_pts": 2.856,
+     "pairs": 12501,
+     "z": 2.39
+    },
+    "2024": {
+     "gain_pts": 1.081,
+     "pairs": 12764,
+     "z": 1.31
+    },
+    "2025": {
+     "gain_pts": 3.531,
+     "pairs": 13621,
+     "z": 3.09
+    },
+    "2026": {
+     "gain_pts": 1.947,
+     "pairs": 8322,
+     "z": 1.8
+    }
+   },
+   "starter_pairs": {
+    "gain_pts": 1.027,
+    "pairs": 14604,
+    "rate_base": 0.5318,
+    "z": 2.16
+   }
+  }
+ },
+ "primary": "median_flat_030_rbwr",
+ "registry": "reports/registry/later_median.jsonl",
+ "ros_sum": {
+  "by_season_pct_z_rows": {
+   "2021": [
+    0.795,
+    1.74,
+    3785
+   ],
+   "2022": [
+    1.294,
+    4.45,
+    3625
+   ],
+   "2023": [
+    1.14,
+    4.31,
+    3619
+   ],
+   "2024": [
+    1.038,
+    2.88,
+    3471
+   ],
+   "2025": [
+    0.603,
+    1.94,
+    3625
+   ],
+   "2026": [
+    0.151,
+    0.6,
+    2103
+   ]
+  },
+  "moved_starters": [
+   1.122,
+   3.602269998179245,
+   3411
+  ],
+  "n": 20228,
+  "pooled_pct": 0.84,
+  "pooled_z": 6.22,
+  "season_check": []
+ },
+ "season_check": {
+  "RB": [],
+  "WR": [],
+  "pooled": []
+ },
+ "source": {
+  "note": "no model run; per-season gain, SE and rows recomputed from the saved frame rows and matched to the saved table",
+  "per_season_tables": "frame",
+  "re_walk": false,
+  "record": "reports/later_weeks_r1_flat.json"
+ },
+ "switch_turned_on": false,
+ "verdict": {
+  "adopt": true,
+  "expected_realised_pct": 0.048,
+  "guard": null,
+  "path": "small win",
+  "registry": null,
+  "rule": "season-guard-r3-2026-12-25",
+  "season_block": [],
+  "season_guard": "none",
+  "seasons_needed": 4,
+  "small_win": [],
+  "sound_reasons": [],
+  "sound_sentence": "own_model's next-week and neutral-game numbers are real, point-in-time numbers every build already holds; this week's served RB/WR number and the later weeks' mean basis already carry a flat 0.30 Base share; the same share on the later weeks' median basis is one rule for one quantity, with nothing fitted",
+  "two_se": [
+   "pooled gain under 0.5% of the error (0.32%)"
+  ],
+  "verdict": "adopt",
+  "wins_or_ties": 6
+ }
+}

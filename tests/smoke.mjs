@@ -483,11 +483,16 @@ const isNum0 = x => typeof x === "number" && isFinite(x);
 // Each row is the player's next game still to play (owner, 14 Dec 2026: "These matchups have passed already ... This
 // should never happen"). A row whose game this week is over (the build moved it: wk; or it ended after the build: a
 // kickoff after generated_at and 4 hours gone, or a kicked-off row 4 hours on) must never show that game as the matchup.
+// Final follow-up R3: a team in board.clock.unconfirmed is held confirm_wait_h more at this week's kickoff.
 const SS_GAME_MS = 4 * 3600e3;
+function ssHoldMs(R, ko) {
+  const c = board.clock || {}, k = (c.kickoffs || {})[R.t];
+  return (c.unconfirmed || []).map(String).includes(String(R.t)) && k && Date.parse(k) === ko && +c.confirm_wait_h > 0 ? +c.confirm_wait_h * 3600e3 : 0;
+}
 function ssOver(S, R) {
   if (R.wk != null) return R.wk !== S.week;
   const g = (S.g || {})[R.t], ko = g && Date.parse(g.ko), built = Date.parse(board.generated_at);
-  return !!g && isFinite(ko) && ko + SS_GAME_MS <= Date.now() && (!!R.lk || !(ko <= built));
+  return !!g && isFinite(ko) && ko + SS_GAME_MS + ssHoldMs(R, ko) <= Date.now() && (!!R.lk || !(ko <= built));
 }
 const ssMatch = op => !op ? "" : String(op).startsWith("@") ? String(op) : "vs " + op;
 const ssEffV = (S, R) => R.wk == null && ssOver(S, R) ? (R.nx ? R.nx.v : null) : R.v;
@@ -788,7 +793,7 @@ try {
     await page.waitForFunction(() => !document.getElementById("week").hidden, null, { timeout: 3000 }).catch(() => {});
     // Rule 5's card: "Auto-subs" while an auto-sub entry (Sleeper's AutoSubs) is still to play, else "Late swap".
     const autoSubs = (board.late_swap || []).filter(s => s.kind === "auto_sub" && s.sub && !played(PL[String(s.player_id)] || { kickoff_utc: s.kickoff_utc })
-      && (s.locked_in || !played(PL[String(s.sub.player_id)] || { kickoff_utc: s.sub.kickoff_utc })));
+      && !played(PL[String(s.sub.player_id)] || { kickoff_utc: s.sub.kickoff_utc }));
     const views = [["week", NOGAME ? [NOW.state === "bye" ? "Bye this week" : "Your season is over", ...(expect.week || [])] : ["Your lineup", autoSubs.length ? "Auto-subs" : "Late swap", ...(expect.week || [])]], ["waivers", []], ["wrap", []], ["coming", []], ["about", ["How this works"]]];
     if (hasLeague) views.push(["league", []]);
     if (hasKeepers) views.push(["keepers", ["Your candidates"]]);
@@ -1386,13 +1391,10 @@ try {
         }
         // Last names as whole words: "Smith" (DeVonta, played) mustn't match "Lambert-Smith" on waivers.
         const names = (board.players || []).filter(played).map(p => String(p.name || "").split(" ").filter(w => !/^(Jr\.?|Sr\.?|II|III|IV|V)$/.test(w)).pop()).filter(Boolean);
-        // The one exception is a locked-in pair's own item on the Auto-subs card: his sub has kicked off, he
-        // hasn't, and the card must still say who is set behind him (CLAUDE.md rule 5).
-        const lastOf = n => String(n || "").split(" ").filter(w => !/^(Jr\.?|Sr\.?|II|III|IV|V)$/.test(w)).pop();
-        const lockedSubs = Object.fromEntries((board.late_swap || []).filter(s => s.kind === "auto_sub" && s.locked_in && s.sub).map(s => [s.name, lastOf(s.sub.name)]));
+        // No exception: a player who has played is never anyone's auto-sub (owner, 26 Dec 2026).
         const advEls = await page.$$eval("#week #sugg-week details.sg, #week .item", els => els.map(e => ({ t: e.textContent.replace(/\s+/g, " "),
           head: e.closest("#late-swap") && e.querySelector("b") ? e.querySelector("b").textContent : "" })));
-        for (const { t, head } of advEls) for (const n of names) if (new RegExp(`(?<![\\w'-])${n}(?![\\w'-])`).test(t) && !/^Favoured|^Underdog|^Coin flip/.test(t.trim()) && lockedSubs[head] !== n)
+        for (const { t, head } of advEls) for (const n of names) if (new RegExp(`(?<![\\w'-])${n}(?![\\w'-])`).test(t) && !/^Favoured|^Underdog|^Coin flip/.test(t.trim()))
           fail.push(`${scheme}/week: advice names ${n}, who has played: "${t.trim().slice(0, 80)}"`);
       }
       // The review is last week's: its heading must say which week (owner, 28 Nov).
@@ -1551,7 +1553,7 @@ try {
           if (t.length > 140 || n > 2) fail.push(`${scheme}/week: an Auto-subs / Late swap item is over the cap (${t.length} characters, ${n} sentences): "${t}"`);
           if (/Sleeper puts|mobile app|locks at his kickoff/i.test(t)) fail.push(`${scheme}/week: an Auto-subs / Late swap item explains how Sleeper works: "${t}"`);
           // An auto-sub carries no numbers but its deadline (owner, 5 Dec 2026: "Just recommend an auto sub").
-          if (/^(Auto-sub|Move|Locked if set)\b/.test(t) && /\d/.test(t.replace(/\b\d{1,2}:\d\d\b/g, "").replace(/\b[a-z]+\d\b/g, "")))
+          if (/^(Auto-sub|Move)\b/.test(t) && /\d/.test(t.replace(/\b\d{1,2}:\d\d\b/g, "").replace(/\b[a-z]+\d\b/g, "")))
             fail.push(`${scheme}/week: an auto-sub item carries numbers: "${t}"`);
         }
       }

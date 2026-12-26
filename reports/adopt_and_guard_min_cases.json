@@ -1,0 +1,936 @@
+{
+ "registry": "reports/registry/adopt_and_guard_20261225.jsonl",
+ "idea": "hurt_case_guard_min_cases",
+ "grid": [
+  6,
+  8,
+  10,
+  12,
+  15,
+  20,
+  25,
+  30
+ ],
+ "cases": 1069,
+ "units": [
+  {
+   "pos": "QB",
+   "season": 2021,
+   "cases": 20,
+   "played": 6,
+   "said": 0.434,
+   "clusters": 19,
+   "full_z": 0.8235684880850428
+  },
+  {
+   "pos": "QB",
+   "season": 2022,
+   "cases": 11,
+   "played": 3,
+   "said": 0.399,
+   "clusters": 11,
+   "full_z": 0.5033742711573305
+  },
+  {
+   "pos": "QB",
+   "season": 2023,
+   "cases": 22,
+   "played": 7,
+   "said": 0.375,
+   "clusters": 21,
+   "full_z": 1.2568456907883856
+  },
+  {
+   "pos": "QB",
+   "season": 2024,
+   "cases": 13,
+   "played": 6,
+   "said": 0.381,
+   "clusters": 13,
+   "full_z": 1.8801571427377683
+  },
+  {
+   "pos": "QB",
+   "season": 2025,
+   "cases": 17,
+   "played": 1,
+   "said": 0.416,
+   "clusters": 16,
+   "full_z": -2.568707091889159
+  },
+  {
+   "pos": "QB",
+   "season": 2026,
+   "cases": 7,
+   "played": 1,
+   "said": 0.356,
+   "clusters": 6,
+   "full_z": -0.24060380447441745
+  },
+  {
+   "pos": "RB",
+   "season": 2021,
+   "cases": 62,
+   "played": 27,
+   "said": 0.461,
+   "clusters": 57,
+   "full_z": 3.1493120443768485
+  },
+  {
+   "pos": "RB",
+   "season": 2022,
+   "cases": 48,
+   "played": 20,
+   "said": 0.44,
+   "clusters": 45,
+   "full_z": 2.610596673602182
+  },
+  {
+   "pos": "RB",
+   "season": 2023,
+   "cases": 51,
+   "played": 24,
+   "said": 0.433,
+   "clusters": 48,
+   "full_z": 3.4314210400223293
+  },
+  {
+   "pos": "RB",
+   "season": 2024,
+   "cases": 54,
+   "played": 30,
+   "said": 0.446,
+   "clusters": 52,
+   "full_z": 5.204335343082983
+  },
+  {
+   "pos": "RB",
+   "season": 2025,
+   "cases": 54,
+   "played": 31,
+   "said": 0.487,
+   "clusters": 49,
+   "full_z": 4.98889010910281
+  },
+  {
+   "pos": "RB",
+   "season": 2026,
+   "cases": 25,
+   "played": 14,
+   "said": 0.512,
+   "clusters": 24,
+   "full_z": 2.9503525829463433
+  },
+  {
+   "pos": "TE",
+   "season": 2021,
+   "cases": 39,
+   "played": 23,
+   "said": 0.458,
+   "clusters": 36,
+   "full_z": 4.71802291808313
+  },
+  {
+   "pos": "TE",
+   "season": 2022,
+   "cases": 43,
+   "played": 14,
+   "said": 0.487,
+   "clusters": 40,
+   "full_z": 1.1967511615359137
+  },
+  {
+   "pos": "TE",
+   "season": 2023,
+   "cases": 29,
+   "played": 15,
+   "said": 0.426,
+   "clusters": 28,
+   "full_z": 3.3860605638621766
+  },
+  {
+   "pos": "TE",
+   "season": 2024,
+   "cases": 32,
+   "played": 15,
+   "said": 0.467,
+   "clusters": 29,
+   "full_z": 2.5822653750006075
+  },
+  {
+   "pos": "TE",
+   "season": 2025,
+   "cases": 41,
+   "played": 17,
+   "said": 0.467,
+   "clusters": 39,
+   "full_z": 2.3756069197683587
+  },
+  {
+   "pos": "TE",
+   "season": 2026,
+   "cases": 28,
+   "played": 15,
+   "said": 0.457,
+   "clusters": 24,
+   "full_z": 2.971539851563606
+  },
+  {
+   "pos": "WR",
+   "season": 2021,
+   "cases": 71,
+   "played": 26,
+   "said": 0.487,
+   "clusters": 58,
+   "full_z": 2.228996965492299
+  },
+  {
+   "pos": "WR",
+   "season": 2022,
+   "cases": 92,
+   "played": 45,
+   "said": 0.422,
+   "clusters": 80,
+   "full_z": 5.48039428259743
+  },
+  {
+   "pos": "WR",
+   "season": 2023,
+   "cases": 85,
+   "played": 43,
+   "said": 0.45,
+   "clusters": 72,
+   "full_z": 5.185421338589802
+  },
+  {
+   "pos": "WR",
+   "season": 2024,
+   "cases": 83,
+   "played": 41,
+   "said": 0.468,
+   "clusters": 70,
+   "full_z": 4.890010942786583
+  },
+  {
+   "pos": "WR",
+   "season": 2025,
+   "cases": 92,
+   "played": 48,
+   "said": 0.482,
+   "clusters": 79,
+   "full_z": 5.053958382601988
+  },
+  {
+   "pos": "WR",
+   "season": 2026,
+   "cases": 50,
+   "played": 22,
+   "said": 0.488,
+   "clusters": 43,
+   "full_z": 2.674910295836673
+  }
+ ],
+ "primary": {
+  "summary": "nested walk-forward N by held-out season [(2023, 8), (2024, 6), (2025, 6), (2026, 6)]; false fires in held-out eligible units 1 (bar <= 1): PASS; live N (all six seasons) 6",
+  "bar_pass": true,
+  "held_out_false_fires": 1,
+  "nested": [
+   {
+    "held_out": 2023,
+    "N": 8,
+    "units": [
+     {
+      "pos": "QB",
+      "season": 2023,
+      "cases": 22,
+      "full_z": 1.2568456907883856,
+      "fired": false,
+      "false_fire": false,
+      "fire_week": null,
+      "fire_cases": null,
+      "fire_z": null
+     },
+     {
+      "pos": "RB",
+      "season": 2023,
+      "cases": 51,
+      "full_z": 3.4314210400223293,
+      "fired": false,
+      "false_fire": false,
+      "fire_week": null,
+      "fire_cases": null,
+      "fire_z": null
+     },
+     {
+      "pos": "WR",
+      "season": 2023,
+      "cases": 85,
+      "full_z": 5.185421338589802,
+      "fired": false,
+      "false_fire": false,
+      "fire_week": null,
+      "fire_cases": null,
+      "fire_z": null
+     },
+     {
+      "pos": "TE",
+      "season": 2023,
+      "cases": 29,
+      "full_z": 3.3860605638621766,
+      "fired": false,
+      "false_fire": false,
+      "fire_week": null,
+      "fire_cases": null,
+      "fire_z": null
+     }
+    ]
+   },
+   {
+    "held_out": 2024,
+    "N": 6,
+    "units": [
+     {
+      "pos": "QB",
+      "season": 2024,
+      "cases": 13,
+      "full_z": 1.8801571427377683,
+      "fired": false,
+      "false_fire": false,
+      "fire_week": null,
+      "fire_cases": null,
+      "fire_z": null
+     },
+     {
+      "pos": "RB",
+      "season": 2024,
+      "cases": 54,
+      "full_z": 5.204335343082983,
+      "fired": false,
+      "false_fire": false,
+      "fire_week": null,
+      "fire_cases": null,
+      "fire_z": null
+     },
+     {
+      "pos": "WR",
+      "season": 2024,
+      "cases": 83,
+      "full_z": 4.890010942786583,
+      "fired": false,
+      "false_fire": false,
+      "fire_week": null,
+      "fire_cases": null,
+      "fire_z": null
+     },
+     {
+      "pos": "TE",
+      "season": 2024,
+      "cases": 32,
+      "full_z": 2.5822653750006075,
+      "fired": false,
+      "false_fire": false,
+      "fire_week": null,
+      "fire_cases": null,
+      "fire_z": null
+     }
+    ]
+   },
+   {
+    "held_out": 2025,
+    "N": 6,
+    "units": [
+     {
+      "pos": "QB",
+      "season": 2025,
+      "cases": 17,
+      "full_z": -2.568707091889159,
+      "fired": true,
+      "false_fire": false,
+      "fire_week": 11,
+      "fire_cases": 6,
+      "fire_z": -185.02670568689942
+     },
+     {
+      "pos": "RB",
+      "season": 2025,
+      "cases": 54,
+      "full_z": 4.98889010910281,
+      "fired": false,
+      "false_fire": false,
+      "fire_week": null,
+      "fire_cases": null,
+      "fire_z": null
+     },
+     {
+      "pos": "WR",
+      "season": 2025,
+      "cases": 92,
+      "full_z": 5.053958382601988,
+      "fired": false,
+      "false_fire": false,
+      "fire_week": null,
+      "fire_cases": null,
+      "fire_z": null
+     },
+     {
+      "pos": "TE",
+      "season": 2025,
+      "cases": 41,
+      "full_z": 2.3756069197683587,
+      "fired": false,
+      "false_fire": false,
+      "fire_week": null,
+      "fire_cases": null,
+      "fire_z": null
+     }
+    ]
+   },
+   {
+    "held_out": 2026,
+    "N": 6,
+    "units": [
+     {
+      "pos": "QB",
+      "season": 2026,
+      "cases": 7,
+      "full_z": -0.24060380447441745,
+      "fired": true,
+      "false_fire": true,
+      "fire_week": 9,
+      "fire_cases": 6,
+      "fire_z": -46.20185325443359
+     },
+     {
+      "pos": "RB",
+      "season": 2026,
+      "cases": 25,
+      "full_z": 2.9503525829463433,
+      "fired": false,
+      "false_fire": false,
+      "fire_week": null,
+      "fire_cases": null,
+      "fire_z": null
+     },
+     {
+      "pos": "WR",
+      "season": 2026,
+      "cases": 50,
+      "full_z": 2.674910295836673,
+      "fired": false,
+      "false_fire": false,
+      "fire_week": null,
+      "fire_cases": null,
+      "fire_z": null
+     },
+     {
+      "pos": "TE",
+      "season": 2026,
+      "cases": 28,
+      "full_z": 2.971539851563606,
+      "fired": false,
+      "false_fire": false,
+      "fire_week": null,
+      "fire_cases": null,
+      "fire_z": null
+     }
+    ]
+   }
+  ],
+  "live_N": 6,
+  "pick_all_six": 6,
+  "pooled_first_N_at_or_under_10pct": 6,
+  "plateau": [
+   8,
+   10,
+   12,
+   15,
+   20,
+   25,
+   30
+  ],
+  "plateau_centre": 15,
+  "own_pick_by_pos": {
+   "QB": 8,
+   "RB": 8,
+   "WR": 6,
+   "TE": 6
+  },
+  "qb_2025": {
+   "cases": 17,
+   "played": 1,
+   "said": 0.416,
+   "full_z": -2.568707091889159,
+   "by_N": {
+    "6": {
+     "fired": true,
+     "row": {
+      "week": 11,
+      "rows": 6,
+      "points": -1.05759882,
+      "z": -185.02670568689942,
+      "played": 0,
+      "said": 0.41983333333333334
+     }
+    },
+    "8": {
+     "fired": true,
+     "row": {
+      "week": 12,
+      "rows": 9,
+      "points": -1.58539283,
+      "z": -118.59511722737525,
+      "played": 0,
+      "said": 0.41967777777777776
+     }
+    },
+    "10": {
+     "fired": true,
+     "row": {
+      "week": 17,
+      "rows": 17,
+      "points": -2.12892869,
+      "z": -2.568707091889159,
+      "played": 1,
+      "said": 0.41620588235294115
+     }
+    },
+    "12": {
+     "fired": true,
+     "row": {
+      "week": 17,
+      "rows": 17,
+      "points": -2.12892869,
+      "z": -2.568707091889159,
+      "played": 1,
+      "said": 0.41620588235294115
+     }
+    },
+    "15": {
+     "fired": true,
+     "row": {
+      "week": 17,
+      "rows": 17,
+      "points": -2.12892869,
+      "z": -2.568707091889159,
+      "played": 1,
+      "said": 0.41620588235294115
+     }
+    },
+    "20": {
+     "fired": false,
+     "row": null
+    },
+    "25": {
+     "fired": false,
+     "row": null
+    },
+    "30": {
+     "fired": false,
+     "row": null
+    }
+   }
+  }
+ },
+ "pooled_curve": {
+  "6": {
+   "false_fires": 2,
+   "eligible": 23,
+   "rate": 0.08695652173913043,
+   "boot_se": 0.05575918137732396,
+   "lo90": 0.041666666666666664,
+   "hi90": 0.20833333333333334
+  },
+  "8": {
+   "false_fires": 0,
+   "eligible": 23,
+   "rate": 0.0,
+   "boot_se": 0.042759760879617484,
+   "lo90": 0.0,
+   "hi90": 0.13043478260869565
+  },
+  "10": {
+   "false_fires": 0,
+   "eligible": 23,
+   "rate": 0.0,
+   "boot_se": 0.031903776222094275,
+   "lo90": 0.0,
+   "hi90": 0.08695652173913043
+  },
+  "12": {
+   "false_fires": 0,
+   "eligible": 23,
+   "rate": 0.0,
+   "boot_se": 0.025061462382799916,
+   "lo90": 0.0,
+   "hi90": 0.047619047619047616
+  },
+  "15": {
+   "false_fires": 0,
+   "eligible": 23,
+   "rate": 0.0,
+   "boot_se": 0.018871340350278813,
+   "lo90": 0.0,
+   "hi90": 0.045454545454545456
+  },
+  "20": {
+   "false_fires": 0,
+   "eligible": 23,
+   "rate": 0.0,
+   "boot_se": 0.011583192019045374,
+   "lo90": 0.0,
+   "hi90": 0.043478260869565216
+  },
+  "25": {
+   "false_fires": 0,
+   "eligible": 23,
+   "rate": 0.0,
+   "boot_se": 0.008203836777271491,
+   "lo90": 0.0,
+   "hi90": 0.0
+  },
+  "30": {
+   "false_fires": 0,
+   "eligible": 23,
+   "rate": 0.0,
+   "boot_se": 0.005446232997040359,
+   "lo90": 0.0,
+   "hi90": 0.0
+  }
+ },
+ "fixed_n_grid": {
+  "6": {
+   "false_fires": 2,
+   "true_fires": 1,
+   "fires": [
+    [
+     "QB",
+     2025,
+     11
+    ],
+    [
+     "QB",
+     2026,
+     9
+    ],
+    [
+     "RB",
+     2021,
+     5
+    ]
+   ]
+  },
+  "8": {
+   "false_fires": 0,
+   "true_fires": 1,
+   "fires": [
+    [
+     "QB",
+     2025,
+     12
+    ]
+   ]
+  },
+  "10": {
+   "false_fires": 0,
+   "true_fires": 1,
+   "fires": [
+    [
+     "QB",
+     2025,
+     17
+    ]
+   ]
+  },
+  "12": {
+   "false_fires": 0,
+   "true_fires": 1,
+   "fires": [
+    [
+     "QB",
+     2025,
+     17
+    ]
+   ]
+  },
+  "15": {
+   "false_fires": 0,
+   "true_fires": 1,
+   "fires": [
+    [
+     "QB",
+     2025,
+     17
+    ]
+   ]
+  },
+  "20": {
+   "false_fires": 0,
+   "true_fires": 0,
+   "fires": []
+  },
+  "25": {
+   "false_fires": 0,
+   "true_fires": 0,
+   "fires": []
+  },
+  "30": {
+   "false_fires": 0,
+   "true_fires": 0,
+   "fires": []
+  }
+ },
+ "cross_season_30_new_cases": {
+  "QB|2021": {
+   "cases": 90,
+   "fire": null
+  },
+  "QB|2022": {
+   "cases": 70,
+   "fire": null
+  },
+  "QB|2023": {
+   "cases": 59,
+   "fire": null
+  },
+  "QB|2024": {
+   "cases": 37,
+   "fire": null
+  },
+  "QB|2025": {
+   "cases": 24,
+   "fire": null
+  },
+  "RB|2021": {
+   "cases": 294,
+   "fire": null
+  },
+  "RB|2022": {
+   "cases": 232,
+   "fire": null
+  },
+  "RB|2023": {
+   "cases": 184,
+   "fire": null
+  },
+  "RB|2024": {
+   "cases": 133,
+   "fire": null
+  },
+  "RB|2025": {
+   "cases": 79,
+   "fire": null
+  },
+  "WR|2021": {
+   "cases": 473,
+   "fire": null
+  },
+  "WR|2022": {
+   "cases": 402,
+   "fire": null
+  },
+  "WR|2023": {
+   "cases": 310,
+   "fire": null
+  },
+  "WR|2024": {
+   "cases": 225,
+   "fire": null
+  },
+  "WR|2025": {
+   "cases": 142,
+   "fire": null
+  },
+  "TE|2021": {
+   "cases": 212,
+   "fire": null
+  },
+  "TE|2022": {
+   "cases": 173,
+   "fire": null
+  },
+  "TE|2023": {
+   "cases": 130,
+   "fire": null
+  },
+  "TE|2024": {
+   "cases": 101,
+   "fire": null
+  },
+  "TE|2025": {
+   "cases": 69,
+   "fire": null
+  }
+ },
+ "tally_no_z": {
+  "QB|2021": "6 of 20 played, said 43%",
+  "QB|2022": "3 of 11 played, said 40%",
+  "QB|2023": "7 of 22 played, said 38%",
+  "QB|2024": "6 of 13 played, said 38%",
+  "QB|2025": "1 of 17 played, said 42%",
+  "QB|2026": "1 of 7 played, said 36%",
+  "RB|2021": "27 of 62 played, said 46%",
+  "RB|2022": "20 of 48 played, said 44%",
+  "RB|2023": "24 of 51 played, said 43%",
+  "RB|2024": "30 of 54 played, said 45%",
+  "RB|2025": "31 of 54 played, said 49%",
+  "RB|2026": "14 of 25 played, said 51%",
+  "TE|2021": "23 of 39 played, said 46%",
+  "TE|2022": "14 of 43 played, said 49%",
+  "TE|2023": "15 of 29 played, said 43%",
+  "TE|2024": "15 of 32 played, said 47%",
+  "TE|2025": "17 of 41 played, said 47%",
+  "TE|2026": "15 of 28 played, said 46%",
+  "WR|2021": "26 of 71 played, said 49%",
+  "WR|2022": "45 of 92 played, said 42%",
+  "WR|2023": "43 of 85 played, said 45%",
+  "WR|2024": "41 of 83 played, said 47%",
+  "WR|2025": "48 of 92 played, said 48%",
+  "WR|2026": "22 of 50 played, said 49%"
+ },
+ "min_weeks_6_as_built": {
+  "QB|2021": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 10,
+   "week": null
+  },
+  "QB|2022": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 7,
+   "week": null
+  },
+  "QB|2023": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 12,
+   "week": null
+  },
+  "QB|2024": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 9,
+   "week": null
+  },
+  "QB|2025": {
+   "fired": true,
+   "false": false,
+   "cases_at_week6": 10,
+   "week": 17
+  },
+  "QB|2026": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": null,
+   "week": null
+  },
+  "RB|2021": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 19,
+   "week": null
+  },
+  "RB|2022": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 16,
+   "week": null
+  },
+  "RB|2023": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 15,
+   "week": null
+  },
+  "RB|2024": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 18,
+   "week": null
+  },
+  "RB|2025": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 13,
+   "week": null
+  },
+  "RB|2026": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 19,
+   "week": null
+  },
+  "TE|2021": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 13,
+   "week": null
+  },
+  "TE|2022": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 22,
+   "week": null
+  },
+  "TE|2023": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 12,
+   "week": null
+  },
+  "TE|2024": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 13,
+   "week": null
+  },
+  "TE|2025": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 13,
+   "week": null
+  },
+  "TE|2026": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 12,
+   "week": null
+  },
+  "WR|2021": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 24,
+   "week": null
+  },
+  "WR|2022": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 32,
+   "week": null
+  },
+  "WR|2023": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 19,
+   "week": null
+  },
+  "WR|2024": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 31,
+   "week": null
+  },
+  "WR|2025": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 25,
+   "week": null
+  },
+  "WR|2026": {
+   "fired": false,
+   "false": false,
+   "cases_at_week6": 37,
+   "week": null
+  }
+ }
+}
