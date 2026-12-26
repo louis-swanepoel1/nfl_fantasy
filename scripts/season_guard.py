@@ -755,10 +755,11 @@ def _merge_ledger(doc: dict, ledger_path) -> tuple[dict, list[str]]:
 # ------------------------------------------------------------------ the frame kind (line_estimate_reader)
 # The later-week line estimate's off and on numbers are not in the ledger (a build serves one of them) nor in a
 # second walk-forward file: they come from the point-in-time frame scripts/dev/lineest/frame.py rebuilds from raw
-# (offline, numpy). frame_pairs turns its RB/WR/TE rows into guard rows; scripts/dev/lineest/guard_pairs.py writes
-# them as guard/<id>/pairs_<season>.json.gz (reports/season_guard_arm.md, "The pairs file") and evaluates a season
-# with update (the one evaluator). The weekly job does not run the frame yet (reports/line_estimate_live.md,
-# "Switched on (26 Dec 2026)"): until it does the entry has no season and its Wrap line is silent.
+# (offline; it needs the fitting libraries). frame_pairs turns its RB/WR/TE rows into guard rows;
+# scripts/dev/lineest/guard_pairs.py writes them as guard/<id>/pairs_<season>.json.gz (reports/season_guard_arm.md,
+# "The pairs file") and evaluates a season with update (the one evaluator). The weekly job does not run the frame
+# yet (reports/line_estimate_live.md, "Switched on (26 Dec 2026)"): until it does the entry has no season and its
+# Wrap line is silent.
 FRAME_KINDS = ("line_estimate_reader",)
 FRAME_ARMS = ("e0", "pick")        # off = today's estimate (last 8 games), on = lines.py's nested pick
 

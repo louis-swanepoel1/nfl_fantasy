@@ -1,8 +1,10 @@
-"""The later-week line estimate behind its switch (scripts/line_estimate.py; data/line_estimate_switch.json, every
-reader OFF; reports/line_estimate_live.md). Standard library only, no network: the synthetic league of
+"""The later-week line estimate behind its switch (scripts/line_estimate.py; data/line_estimate_switch.json, K, DEF
+and volume ON by the owner's word, 26 Dec 2026: "Def, k and volume on"; reports/line_estimate_live.md). Standard library only, no network: the synthetic league of
 tests/fixtures.py (Week 5 build, lines posted through Week 5, none after) and the exported 2026 fixture.
 
-Covers: the repo's switch is all off; off, missing or unreadable = the board byte for byte as Data.lines makes it;
+Covers: the repo's switch is all on, and the shipped switch moves only weeks after next with no posted line (this
+week, next week and posted lines never), falls back to today's line with a page warning on stale or missing
+parameters, and flipping any reader to false restores today's number exactly; off, missing or unreadable = the board byte for byte as Data.lines makes it;
 a hook that uses the estimate with the switch off fails that check; one reader on moves only its positions' weeks
 after next (ros.weekly from build week + 2, and sums on them), never this week, next week or another position; any
 doubt (params missing, another season, a solve that fails, a team under 2 games) gives today's line with a page
@@ -26,6 +28,8 @@ import line_estimate as LE  # noqa: E402
 import model  # noqa: E402
 
 OFF = {"K": False, "DEF": False, "volume": False}
+ON = {"K": True, "DEF": True, "volume": True}
+POSITIONS = {"K": ("K",), "DEF": ("DEF",), "volume": ("RB", "WR", "TE")}
 FIXTURE = ROOT / "tests" / "data" / "line_estimate_2026.json"
 SKILL = ("RB", "WR", "TE")
 # Synthetic settings for the four-team league (the real export's priors are NFL teams).
@@ -49,7 +53,8 @@ def dump(board: dict) -> str:
 class Builds(unittest.TestCase):
     """Boards built on the fixture with a switch file and params of the test's choosing."""
 
-    def build(self, readers=None, params=TEST_PARAMS, switch_text=None, hook=None):
+    def build(self, readers=None, params=TEST_PARAMS, switch_text=None, hook=None, shipped=False):
+        """shipped: the repo's own data/line_estimate_switch.json (SWITCH not patched)."""
         with tempfile.TemporaryDirectory() as tmp:
             sw = Path(tmp) / "switch.json"
             if switch_text is not None:
@@ -59,7 +64,9 @@ class Builds(unittest.TestCase):
             pp = Path(tmp) / "params.json"
             if params is not None:
                 pp.write_text(json.dumps(params))
-            patches = [mock.patch.object(LE, "SWITCH", sw), mock.patch.object(LE, "PARAMS", pp)]
+            patches = [mock.patch.object(LE, "PARAMS", pp)]
+            if not shipped:
+                patches.append(mock.patch.object(LE, "SWITCH", sw))
             if hook is not None:
                 patches.append(mock.patch.object(LE, "lines", hook))
             for p in patches:
@@ -78,13 +85,14 @@ class Builds(unittest.TestCase):
 
 
 class SwitchFile(unittest.TestCase):
-    def test_repo_file_has_every_reader_off(self):
-        self.assertEqual(LE.load_switch(), OFF)
+    def test_repo_file_has_every_reader_on(self):
+        self.assertEqual(LE.load_switch(), ON)
         doc = json.loads(LE.SWITCH.read_text())
         self.assertIn("reports/line_estimate_live.md", doc["note"])
-        self.assertIn("owner", doc["note"])
+        self.assertIn('"Def, k and volume on"', doc["note"])               # the owner's word
+        self.assertIn("season guard", doc["note"])
         self.assertEqual(set(doc["readers"]), set(LE.READERS))
-        self.assertTrue(all(v is False for v in doc["readers"].values()))
+        self.assertTrue(all(v is True for v in doc["readers"].values()))
 
     def test_missing_or_unreadable_is_off(self):
         with tempfile.TemporaryDirectory() as d:
@@ -168,6 +176,50 @@ class On(Builds):
 
     def test_volume_only(self):
         self.check_only("volume", SKILL)
+
+
+class Shipped(Builds):
+    """The repo's switch as shipped (all on): weeks after next with no posted line read the estimate."""
+
+    WEEK = fixtures.WEEK
+    weekly = On.weekly
+
+    def test_shipped_switch_moves_only_unposted_weeks_after_next(self):
+        off, on = self.baseline(), self.build(shipped=True)
+        a, b = self.weekly(off), self.weekly(on)
+        moved = {r: 0 for r in POSITIONS}
+        for key, wa in a.items():
+            wb = b[key]
+            for w in (self.WEEK, self.WEEK + 1):                 # this week and next never move
+                self.assertEqual(wa.get(w), wb.get(w), (key, w))
+            for r, pos in POSITIONS.items():
+                if key[1] in pos:
+                    moved[r] += any(wa.get(w) != wb.get(w) for w in wa if int(w) >= self.WEEK + 2)
+            if not any(key[1] in pos for pos in POSITIONS.values()):
+                self.assertEqual(wa, wb, key)                    # QB: reads no estimated line
+        self.assertTrue(all(moved.values()), moved)
+        for p0, p1 in zip(off["players"], on["players"]):
+            self.assertEqual(p0.get("exp_pts"), p1.get("exp_pts"))
+            self.assertEqual(p0.get("healthy_pts"), p1.get("healthy_pts"))
+            self.assertEqual(p0.get("range"), p1.get("range"))
+        self.assertEqual(on["warnings"], off["warnings"])        # no page warning when the estimate serves
+
+    def test_shipped_switch_falls_back_on_stale_or_missing_params(self):
+        for params, words in ((dict(TEST_PARAMS, season=fixtures.SEASON - 1), f"are for {fixtures.SEASON - 1}"),
+                              (None, "parameters are missing")):
+            board = self.build(shipped=True, params=params)
+            self.assertEqual(self.weekly(board), self.weekly(self.baseline()), words)
+            self.assertTrue(any(words in w and "today's estimate" in w for w in board["warnings"]),
+                            board["warnings"])
+
+    def test_flipping_a_reader_off_restores_todays_number(self):
+        ref = self.weekly(self.baseline())
+        for r, pos in POSITIONS.items():
+            got = self.weekly(self.build(readers=dict(ON, **{r: False})))
+            for key, wa in ref.items():
+                if key[1] in pos:
+                    self.assertEqual(got[key], wa, (r, key))
+        self.assertEqual(dump(self.build(readers=OFF)), dump(self.baseline()))
 
 
 class Doubt(Builds):
