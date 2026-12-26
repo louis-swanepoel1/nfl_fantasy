@@ -1,11 +1,18 @@
 # RB return points
 
 Idea `rb_return_points` (registry `reports/registry/rb_return_points_20261226.jsonl`, registered before any score:
-one primary, `r3m_ret_rb`, six diagnostics). Research only; nothing here changes a served number. This file is built
-up task by task: the verdict, section 1 (the frame and the gap as it stands today), section 2 (every registered variant
-scored, task 2), then the method.
+one primary, `r3m_ret_rb`, six diagnostics). Research only; nothing here changes a served number. Sections: the verdict,
+1 (the frame and the gap as it stands today, task 1), 2 (every registered variant scored, task 2), 3 (the Week 16
+replay on the saved board, task 3), 4 (wired state, what would reopen it, open points), then the method.
 
 ## Verdict
+
+**In plain words.** Giving RB's expert-rank member the backs' kick and punt return points makes the RB number a
+touch more accurate overall (+0.15% of the miss, every season won or tied), but not where it was meant to: the
+returners themselves barely move, the gain comes from non-returning backups being read a little lower, and the
+top 24, the backs that decide a lineup, get very slightly worse (z -1.08 against a registered floor of -1). So it
+is not adopted and **nothing is wired**: no file under `scripts/` outside `scripts/dev/rbret/` changes, no switch,
+export or walk-forward file is touched. On this week's board it would have changed nothing at all (section 3).
 
 **NOT ADOPTED. Nothing is wired and no switch was touched.** The registered primary, `r3m_ret_rb` (return points a
 game as one more input of RB's weekly-rank member, recipes refitted), passed three of its four registered bars and
@@ -619,6 +626,120 @@ Parity: `{"R3m": {"rows": 7947, "max_diff": 0.107897528835879, "mean_abs_diff": 
 | rb_return_points | served_add_ls_rb | diagnostic | Secondary. research_gap_hunt.py's rb_return_add as registered there: served + g x om_ret, g = the least-squares slope of the miss on om_ret over earlier rows (200+), clipped to [0, 1]; re-scored on this frame. | 2026-12-26T20:18:06 | n 7967; served MAE 4.4471 -> 4.4450; pooled +0.06% (z +0.7), won/tied 4/6; seasons % -0.09, -0.17, -0.13, -0.05, +0.33, +0.45; returners +0.04% (z +0.1) n 2001; pick-right all +0.16 pts (z +1.2) pairs 70958, top 24 +0.19 pts (z +0.8) pairs 10411; top-24 MAE +0.02% (z +0.3); rule alone: adopt (sound); verdict: not adopted |
 | rb_return_points | l2_ret_rb | diagnostic | Secondary (the median-regression route; run only if the call budget allows, else recorded as not run). om_ret as one more column of RB's L2 member at the light penalty 0.01 (scripts/dev/rainx/rainx.py walk), L2 refitted at Weeks 2, 6, 10, 14 of each season with its frozen penalties, A4 and the recipes refitted on it as scripts/dev/blendrb/rebuild_rb.py does; R3m unchanged. | 2026-12-26T20:18:06 | not run: call budget: needs a 4-weekly L2 control walk and an L2+om_ret walk (24 fits each on the full RB matrix), A4 and the recipes refitted on both; the primary and five diagnostics took the budget |
 | rb_return_points | r3m_ret_plus_add_rb | diagnostic | Diagnostic. The primary plus served_add_rb's fitted add on the primary's own unleaned number: is anything left after the member sees the returns? | 2026-12-26T20:18:06 | n 7967; served MAE 4.4471 -> 4.4402; pooled +0.16% (z +3.9), won/tied 6/6; seasons % +0.32, -0.00, +0.07, +0.02, +0.18, +0.36; returners +0.19% (z +1.0) n 2001; pick-right all +0.22 pts (z +2.6) pairs 70958, top 24 -0.09 pts (z -0.5) pairs 10411; top-24 MAE -0.04% (z -1.1); rule alone: adopt (small win); verdict: not adopted |
+
+## 3. Week 16 replay on the saved board (task 3)
+
+**In plain words.** On the board the owner has for Week 16 the primary moves **no number at all**: every RB is served
+by the rank-free recipe this week, and that recipe is the same with or without the primary. Even in a what-if where
+last week's expert rank is treated as fresh, the moves are a few tenths of a point and change no lineup, close call
+or waiver order.
+
+- **Board.** The owner's saved board (`.cache/boards/11.json`, built Thu 24 Dec 17:28 SAST) and that build's saved
+  blend state (`.cache/blend_live_2026_16.json`: each RB's member numbers and split and lean columns, export
+  `4e665094`). No network; no board was built, so nothing needed reverting. `scripts/dev/rbret/replay.py`; numbers in
+  `/tmp/claude-0/s/411218860976/scratchpad/rbret/replay.json`.
+- **Arms.** Control: blend-train's head RB export (`models/blend_RB/`, ca55a27d) as published. Primary: the same
+  export with R3m and the recipes replaced by Task 2's fit through 2026 Week 15 for Week 16 (om_ret +0.92 points a
+  return point a game before clipping, fill 0.395). Both scored through `blend_live.finish`, the live scorer. The
+  control reproduces the board's healthy number for the owner's starting RB (Etienne Jr. 13.38 v 13.4 on the board);
+  Chase Brown reads 17.46 v the board's 16.4 (the board's export is two days older and his number there carries the
+  build's in-doubt reading), so the table below compares the two arms with each other, never with the board.
+- **om_ret at Week 16.** Recomputed from own_model's history (games through Week 15 only, own_model's own rule); the
+  same code reproduces the Week 15 rows' om_ret exactly (127 rows, largest difference 0.0). 48 of the 126 RBs in the
+  build are returners (om_ret >= 0.5).
+- **Why nothing moves as served.** The latest weekly RB rank scrape is dated Fri 18 Dec; every Week 16 game is on
+  24 Dec or later, more than 3 days on, so `own_model.rank_fresh` counts it stale and all 126 RB rows take the
+  rank-free recipe E3 (0 ranked rows). The primary changes only R3m and the ranked recipe; its rank-free recipe is
+  identical to the published one, field by field (same stack weights, same shift -0.0948). Largest move as served: **0.00**.
+- **What-if: the Dec 18 scrape counted as fresh** (120 of 126 rows ranked; never served, shown only to size the
+  idea). Returners +0.004 on average, other backs -0.075; largest move 0.57 (Achane, no return points, down);
+  10 rows move 0.25+, 1 row 0.5+.
+
+Top RB returners by om_ret this week, and the owner's two RBs ("not mine" = not on the owner's roster; the saved
+board does not carry every team's roster, so rostered-elsewhere and free agent are not told apart, except a player on
+the board's trade chart, shown with his team):
+
+| RB | Team | om_ret | Who has him | Served today (E3) | With the primary | Move | Fresh-rank reading: today (R3) | With the primary | Move |
+|---|---|---|---|---|---|---|---|---|---|
+| Dylan Laube | LV | 5.02 | not mine | 4.51 | 4.51 | +0.00 | 4.34 | 4.50 | +0.16 |
+| Kene Nwangwu | NYJ | 4.51 | not mine | 3.45 | 3.45 | +0.00 | 3.29 | 3.47 | +0.18 |
+| Khalil Herbert | ATL | 4.48 | not mine | 5.76 | 5.76 | +0.00 | 5.42 | 5.66 | +0.24 |
+| Seth McGowan | IND | 4.34 | not mine | 7.74 | 7.74 | +0.00 | 7.26 | 7.40 | +0.14 |
+| Jaylen Wright | MIA | 4.01 | not mine | 6.98 | 6.98 | +0.00 | 6.90 | 7.23 | +0.33 |
+| Trevor Etienne | CAR | 4.00 | not mine | 4.72 | 4.72 | +0.00 | 4.53 | 4.51 | -0.01 |
+| Jaydon Blue | NO | 3.76 | not mine | 6.26 | 6.26 | +0.00 | 5.68 | 5.83 | +0.15 |
+| Ronnie Rivers | LAR | 3.66 | not mine | 3.47 | 3.47 | +0.00 | 3.47 (E3: no scrape) | 3.47 | +0.00 |
+| Ray Davis | BUF | 3.46 | not mine | 4.52 | 4.52 | +0.00 | 4.43 | 4.52 | +0.09 |
+| Ameer Abdullah | JAX | 3.27 | not mine | 5.46 | 5.46 | +0.00 | 5.32 | 5.36 | +0.04 |
+| Emmett Johnson | KC | 2.97 | team 3 | 9.25 | 9.25 | +0.00 | 8.95 | 9.05 | +0.10 |
+| Will Shipley | PHI | 2.90 | not mine | 6.97 | 6.97 | +0.00 | 6.70 | 6.74 | +0.03 |
+| Corey Kiner | NE | 2.81 | not mine | 5.26 | 5.26 | +0.00 | 5.16 | 5.20 | +0.04 |
+| Keaton Mitchell | LAC | 2.80 | not mine | 5.24 | 5.24 | +0.00 | 5.15 | 5.19 | +0.05 |
+| Travis Etienne Jr. | NO | 0.00 | mine (RB) | 13.38 | 13.38 | +0.00 | 13.21 | 13.08 | -0.13 |
+| Chase Brown | CIN | 0.00 | mine (bench) | 17.46 | 17.46 | +0.00 | 17.32 | 17.30 | -0.02 |
+
+Largest what-if moves:
+
+| RB | Team | om_ret | Who has him | Today (R3) | With the primary | Move |
+|---|---|---|---|---|---|---|
+| De'Von Achane | MIA | 0.00 | not mine | 7.78 | 7.21 | -0.57 |
+| Michael Carter | TEN | 0.33 | not mine | 3.90 | 3.51 | -0.39 |
+| Dameon Pierce | CHI | 1.08 | not mine | 12.49 | 12.14 | -0.35 |
+| Zonovan Knight | ARI | 0.39 | not mine | 5.10 | 4.77 | -0.33 |
+| Jaylen Wright | MIA | 4.01 | not mine | 6.90 | 7.23 | +0.33 |
+| Tyjae Spears | TEN | 0.00 | not mine | 4.01 | 3.73 | -0.28 |
+| TreVeyon Henderson | NE | 0.35 | not mine | 3.36 | 3.09 | -0.27 |
+| Chris Rodriguez Jr. | JAX | 0.00 | not mine | 3.51 | 3.24 | -0.27 |
+
+- **Owner's board.** Lineup: Etienne Jr. starts at RB (13.4), Chase Brown is on the bench (in doubt, 16.4*), FLEX
+  McConkey 10.9 and Bryant 9.0. As served nothing moves, so nothing changes. In the what-if Etienne Jr. drops 0.13
+  and Brown 0.02: the RB order, the FLEX choice and the close call are unchanged (Etienne Jr. stays 2+ points above
+  either FLEX). Waivers: FAAB left $0 and the plan has no steps, so there is no claim order to change; Khalil Herbert
+  (om_ret 4.48) is on the gamble list, which ranks on hit rates, not on this number (+0.24 in the what-if only).
+
+## 4. Wired state, what would reopen it, open points
+
+**Wired state: nothing is wired** (task 3 took the "did not pass" branch, as registered). `git diff origin/main` on
+this branch touches only `scripts/dev/rbret/` and `reports/`. `blend_model.RANK_RET_POS` stays `("WR",)` (the owner's
+16 Dec word for WR, untouched), `data/blend_switch.json` and `data/own_switch.json` are untouched, nothing was written
+to `blend-train`, and RB's walk-forward file and export on `blend-train` are exactly as published. Every served number
+is therefore main's (there is no switch to be off or on; the replay above shows the rank-free recipe identical too).
+
+**How it could be switched on: it cannot, from this result.** The registered primary failed bar (c), so no reading of
+these numbers adopts it. What would reopen it:
+
+1. **A fresh registration** of the same member change (it is cheap to restate: `scripts/dev/rbret/score.py` already
+   runs it), with its bars set before scoring, scored when new graded weeks exist (2027 Weeks 1-4 at the earliest, or
+   a season-end full check). If the owner wants the top-24 floor treated differently, that has to be said in the new
+   registration, not applied to this one.
+2. **The owner's word.** `protocol.verdict` alone says adopt (small win, expected realised +0.022%); bar (c) was this
+   registration's own extra floor, missed by 0.08 SE. The owner can choose to override it; nothing in
+   `reports/owner_decisions.jsonl` does so today, and a switch changes only on his word.
+3. **A diagnostic is not a route.** Several diagnostics read "adopt (sound)" under the rule alone (`served_add_rb`,
+   `served_add_ls_rb`, even the placebo `r3m_shuf_rb`), which is exactly why only a pre-registered primary can adopt:
+   any of them needs its own registration as a primary. `l2_ret_rb` (om_ret in the median-regression member) was
+   never run.
+
+If one of those passes, the wiring is the one section 2.4 lists: om_ret into RB's matrix where `fit_r3m` reads its
+extras and onto RB's live rows (today every RB row in the saved live state carries `om_ret: null`, because RB's
+export does not ask for it), the drift guard profiling it, `blend_model.RANK_RET_POS` gaining "RB" only on the owner's
+word, and an RB-only R3m and recipe rebuild pushed to `blend-train` (no FIELDS_VERSION bump: om_ret is already an
+own_model row field).
+
+**Open points.**
+
+- The returner gap as served stays: 53.5% of returner rows score above the number (z +3.2), a backup story, and the
+  rank member alone reads them low (59.2% above). Fixing it is still open; this route closed half of it on the
+  returners' share but did not lower their miss size (+0.15%, z +0.8).
+- The heaviest returners (40+ return yards a game, 254 rows) got worse under every variant with a return term
+  (-3.4%, z -2.1 for the primary): any later registration should name that band as a targeted row.
+- 2026 Week 12's Base number is held twice and differs (87 rows); the no-input rebuild differs from the published
+  R3m on 5 of those rows (largest 0.108). Not traced; it does not touch the verdict (the control is the published
+  series).
+- Late in a week the RB rank is often stale (the Week 16 board served no ranked RB row; in the frame 1,047 of 7,967
+  rows took E3), so any rank-member change reaches fewer live numbers than its backtest rows suggest.
+- The saved board does not carry every team's roster, so the replay cannot tell a free agent from a player rostered
+  elsewhere offline.
 
 ## Method
 
