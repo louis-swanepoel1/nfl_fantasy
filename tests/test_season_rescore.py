@@ -4,9 +4,17 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "dev" / "seasonrule"))
+import importlib.util  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "dev" / "seasonrule"))  # others.py
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-import rescore as R  # noqa: E402
+# loaded by path under its own name: scripts/dev/longhist has another rescore.py, and whichever test imports
+# "rescore" first would otherwise win in sys.modules
+_spec = importlib.util.spec_from_file_location(
+    "seasonrule_rescore", Path(__file__).resolve().parent.parent / "scripts" / "dev" / "seasonrule" / "rescore.py")
+R = importlib.util.module_from_spec(_spec)
+sys.modules["seasonrule_rescore"] = R
+_spec.loader.exec_module(R)
 
 
 def seasons(zs, start=2021):

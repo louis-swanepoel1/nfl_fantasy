@@ -175,14 +175,18 @@ def predict_gated(D, cols, pair, test, pos, names) -> np.ndarray:
     return out[test]
 
 
-def ramp_weights(D, idx, current):
+def ramp_weights(D, idx, current, first=None):
+    """model.ramp_share per row, split evenly within a season. first: the fit's first season (the wide window's
+    pre-2021 fits, fit option ramp_first); None = model.ramp_share's default, exactly as before."""
     from model import ramp_share
     seas, wk = D.season[idx], D.week[idx]
     cur_weeks = len(set(wk[seas == current].tolist()))
     w = np.zeros(len(seas))
     for s in np.unique(seas):
         k = seas == s
-        w[k] = ramp_share(int(s), current, cur_weeks) / k.sum()
+        share = ramp_share(int(s), current, cur_weeks) if first is None else ramp_share(int(s), current, cur_weeks,
+                                                                                        first=first)
+        w[k] = share / k.sum()
     return w
 
 
@@ -201,7 +205,7 @@ def fit_np(D, cols: Cols, train, pos, current, names, ridge=1.0, calib=True, opt
     column: offsets per projection bin and tier), calib_back (seasons of offset rows, default 1),
     calib_max (no offset at or above this projection), ridge_mult, calib_mode (own_model.CALIB_MODES;
     default own_model.CALIB_MODE; the monotone modes use own_model.CALIB_EDGES, and calib_tier
-    keeps the step offsets)."""
+    keeps the step offsets), ramp_first (the fit's first season for model.ramp_share: the wide window)."""
     opts = opts or {}
     ridge = ridge * opts.get("ridge_mult", 1.0)
     idx = train & D.trainable & (D.pos == pos)
@@ -210,7 +214,8 @@ def fit_np(D, cols: Cols, train, pos, current, names, ridge=1.0, calib=True, opt
         return None
     X = cols.X(names, idx)
     y = D.actual[idx]
-    w = ramp_weights(D, idx, current)
+    w = ramp_weights(D, idx, current) if opts.get("ramp_first") is None else \
+        ramp_weights(D, idx, current, first=opts["ramp_first"])
     tw = w.sum()
     mu = (w[:, None] * X).sum(0) / tw
     sd = np.sqrt((w[:, None] * (X - mu) ** 2).sum(0) / tw)
@@ -308,10 +313,132 @@ def walk(D, cols, names_fn, seasons=TARGETS, ridge=None, calib=True, positions=P
 
 
 # ---------------------------------------------------------------------------
+# The wide adoption window (longer history; opt in: window=history_window.Window("wide"))
+# ---------------------------------------------------------------------------
+LONGHIST = CACHE / "longhist"
+WIDE_ROW_SEASONS = tuple(range(2012, 2021))   # rows built by scripts/dev/longhist/rows.py (2020: history from 2012)
+REBUILT_SEASONS = tuple(range(2020, 2026))    # rows_rebuilt_2020_25: today's row code (diagnostic, flag only)
+
+
+def _load_gz(p: Path) -> list[dict]:
+    return json.loads(gzip.decompress(Path(p).read_bytes()))
+
+
+def wide_rows(rows_dir: Path | None = None) -> list[dict]:
+    """The wide window's pre-2021 rows (2012-2020), each marked "_wide" (never trained on for 2021+)."""
+    d = Path(rows_dir or LONGHIST)
+    out = []
+    for y in WIDE_ROW_SEASONS:
+        p = d / f"rows_{y}.json.gz"
+        if not p.exists():
+            raise FileNotFoundError(f"{p} missing: run python scripts/dev/longhist/rows.py all")
+        for r in _load_gz(p):
+            r["_wide"] = True
+            out.append(r)
+    return out
+
+
+def window_rows(window=None, rows_source: str = "packs", log=print) -> list[dict]:
+    """Today's rows (augmented_rows: the committed 2020-25 packs + this season), then the wide rows when the window
+    is wide. rows_source "rebuilt": 2020-25 from .cache/longhist/rebuilt (today's row code) instead of the packs
+    (diagnostic rows_rebuilt_2020_25; never the default). Today's rows come first and keep their order, so a fit on
+    them is the six-season harness's to the bit."""
+    rows = augmented_rows(log)
+    if rows_source == "rebuilt":
+        keep = [r for r in rows if r["season"] not in REBUILT_SEASONS]
+        rows = [r for y in REBUILT_SEASONS for r in _load_gz(LONGHIST / "rebuilt" / f"rows_{y}.json.gz")] + keep
+    elif rows_source != "packs":
+        raise ValueError(f"rows_source {rows_source!r}: packs or rebuilt")
+    if window is not None and window.wide:
+        rows = list(rows) + wide_rows()
+    return rows
+
+
+def window_data(window=None, rows_source: str = "packs", log=print):
+    """(Data, Cols, rows) for a window; Data.is_wide marks the wide rows."""
+    rows = window_rows(window, rows_source, log)
+    D = C.Data(rows, C.opponents())
+    D.is_wide = np.array([bool(r.get("_wide")) for r in rows])
+    return D, Cols(D), rows
+
+
+def scored_rows(D, window=None) -> np.ndarray:
+    """Rows a window scores: every row (six-season window, or a Data without wide rows); in the wide window the wide
+    rows before 2021 and today's rows from 2021 (today's 2020 pack rows train 2021+ only)."""
+    wide = getattr(D, "is_wide", None)
+    if window is None or not window.wide or wide is None:
+        return np.ones(D.n, bool)
+    return (wide & (D.season < window_first_scored())) | (~wide & (D.season >= window_first_scored()))
+
+
+def window_first_scored() -> int:
+    import history_window as HW
+    return HW.POOLED_ONLY_BEFORE
+
+
+class lifted_cut:
+    """model.ramp_share with the six-season cut lifted for the duration (the wide window's pre-2021 fits); the
+    renorm switch stays as the file has it."""
+
+    def __enter__(self):
+        import model
+        self.saved = model.fit_seasons()
+        model._FIT_SEASONS = dict(self.saved, ramp_cut=False, warning=None)
+        return self
+
+    def __exit__(self, *a):
+        import model
+        model._FIT_SEASONS = self.saved
+        return False
+
+
+def walk_window(D, cols, names_fn, window=None, ridge=None, calib=True, positions=POSITIONS, opts=None) -> np.ndarray:
+    """walk() over a window's scored seasons. window None or six: walk() itself. Wide: seasons from 2021 exactly as
+    walk() (training on today's rows only: the same rows in the same order, so the same fits to the bit); a season
+    before 2021 at each position from history_window.ADOPT_FROM, fitted on the wide rows from FIT_FROM with
+    model.ramp_share(first=FIT_FROM) and its six-season cut lifted, tested on the wide rows."""
+    if window is None or not window.wide:
+        return walk(D, cols, names_fn, ridge=ridge, calib=calib, positions=positions, opts=opts)
+    wide = D.is_wide
+    first_scored = window_first_scored()
+    out = np.full(D.n, np.nan)
+    seasons = window.all_seasons(positions)
+    for s in seasons:
+        early = s < first_scored
+        src = wide if early else ~wide
+        for w in C.proto_weeks(s):
+            test_all = D.graded & src & (D.season == s) & (D.week == w)
+            if not test_all.any():
+                continue
+            train = src & ((D.season < s) | ((D.season == s) & (D.week < w)))
+            for pos in positions:
+                if s not in window.seasons_for(pos):
+                    continue
+                test = test_all & (D.pos == pos)
+                names = names_fn(pos)
+                if not test.any() or not names:
+                    continue
+                r = (ridge or OM.RIDGE).get(pos, 1.0)
+                if early:
+                    f = window.fit_from(pos)
+                    with lifted_cut():
+                        pair = fit_gated(D, cols, train & (D.season >= f), pos, s, names, r, calib,
+                                         {**(opts or {}), "ramp_first": f})
+                        out[test] = predict_gated(D, cols, pair, test, pos, names)
+                else:
+                    pair = fit_gated(D, cols, train, pos, s, names, r, calib, opts)
+                    out[test] = predict_gated(D, cols, pair, test, pos, names)
+    return out
+
+
+# ---------------------------------------------------------------------------
 # Scoring
 # ---------------------------------------------------------------------------
-def by_pos_season(D, a, b, positions=POSITIONS, mask=None):
-    """gain of b over a (+ = b better), per position and pooled, each season and pooled."""
+def by_pos_season(D, a, b, positions=POSITIONS, mask=None, window=None):
+    """gain of b over a (+ = b better), per position and pooled, each season and pooled. window (wide): each
+    position's own scored seasons (history_window), pooled with equal weights over all of them; None: 2021-26."""
+    if window is not None and window.wide:
+        return _by_pos_season_window(D, a, b, positions, mask, window)
     out = {}
     for p in positions + ("ALL",):
         m = D.graded & np.isin(D.season, TARGETS) & ~np.isnan(a) & ~np.isnan(b)
@@ -320,6 +447,26 @@ def by_pos_season(D, a, b, positions=POSITIONS, mask=None):
             m &= mask
         per = C.by_season(D, a, b, m, TARGETS)
         out[p] = {"seasons": {Y: per[Y] for Y in TARGETS if per[Y].get("n")},
+                  "pooled": P.pooled({Y: d for Y, d in per.items() if d.get("n")})}
+    return out
+
+
+def _by_pos_season_window(D, a, b, positions, mask, window):
+    out = {}
+    use = D.graded & scored_rows(D, window) & ~np.isnan(a) & ~np.isnan(b)
+    if mask is not None:
+        use = use & mask
+    for p in positions + ("ALL",):
+        if p == "ALL":
+            seas = window.all_seasons(positions)
+            m = use & np.zeros(D.n, bool)
+            for q in positions:
+                m |= use & (D.pos == q) & np.isin(D.season, window.seasons_for(q))
+        else:
+            seas = window.seasons_for(p)
+            m = use & (D.pos == p) & np.isin(D.season, seas)
+        per = C.by_season(D, a, b, m, seas)
+        out[p] = {"seasons": {Y: per[Y] for Y in seas if per[Y].get("n")},
                   "pooled": P.pooled({Y: d for Y, d in per.items() if d.get("n")})}
     return out
 

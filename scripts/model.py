@@ -57,14 +57,65 @@ def season_share(season: int, current: int) -> float:
 RAMP_MAX, RAMP_K, RAMP_DECAY = 0.6, 10, 0.7
 
 
-def ramp_share(season: int, current: int, weeks: int) -> float:
+# Which past seasons a fitted model keeps, and how their weight is normalised: data/fit_seasons.json, read through
+# fit_seasons() alone (one method). Defaults = today's rule (ramp_cut on, ramp_renorm off); an unreadable file
+# keeps them and returns a page warning (model.build_board appends it to inp.warnings).
+FIT_SEASONS_FILE = Path(__file__).resolve().parent.parent / "data" / "fit_seasons.json"
+FIT_SEASONS_DEFAULT = {"ramp_cut": True, "ramp_renorm": False}
+FIRST_FIT_SEASON = 2020    # = sources.FIRST_SEASON: the data policy's first fit season (a wide-window fit passes its own)
+_FIT_SEASONS: dict | None = None
+
+
+def fit_seasons(path: Path | str | None = None, reload: bool = False) -> dict:
+    """{"ramp_cut": bool, "ramp_renorm": bool, "warning": str | None}, read once a process (cached) from
+    data/fit_seasons.json or `path`. A missing or unreadable file, or a switch that isn't true/false, keeps today's
+    rule and sets "warning"."""
+    global _FIT_SEASONS
+    if _FIT_SEASONS is not None and not reload and path is None:
+        return _FIT_SEASONS
+    p = Path(path) if path is not None else FIT_SEASONS_FILE
+    out = dict(FIT_SEASONS_DEFAULT, warning=None)
+    try:
+        raw = json.loads(p.read_text())
+        for key in FIT_SEASONS_DEFAULT:
+            if key in raw:
+                if not isinstance(raw[key], bool):
+                    raise ValueError(f"{key} is not true or false")
+                out[key] = raw[key]
+    except Exception as e:  # noqa: BLE001  (fail soft: today's rule, said on the page)
+        out = dict(FIT_SEASONS_DEFAULT,
+                   warning=f"Fit seasons file unreadable ({type(e).__name__}); today's six-season weights kept")
+    _FIT_SEASONS = out
+    return out
+
+
+def ramp_share(season: int, current: int, weeks: int, first: int | None = None) -> float:
+    """A season's share of a fit's weight (the data policy's ramp). `first` = the fit's first season (default
+    FIRST_FIT_SEASON); it matters only with a switch on. data/fit_seasons.json:
+    - ramp_cut on (today): a season more than six back gets 0; ramp_cut off: it keeps 0.7 a season, unless it is
+      before `first`. Seasons up to six back are never touched by this switch.
+    - Z, the past seasons' normaliser, is the sum of RAMP_DECAY**k for k < n: n = 6 with the cut (today), else
+      max(6, current - first) (= 6, so identical, for every current season up to 2026 with first 2020; 7 in 2027).
+    - ramp_renorm on: n is capped at the past seasons that exist from `first` (current - first), so a 2021-25 fit's
+      weights sum to 1; seasons before `first` get 0. Off (today): six terms however few seasons exist."""
     back = current - season
-    if not 0 <= back < len(SEASON_SHARE):
+    if back < 0:
+        return 0.0
+    cfg = fit_seasons()
+    cut, renorm = cfg["ramp_cut"], cfg["ramp_renorm"]
+    first = FIRST_FIT_SEASON if first is None else int(first)
+    six = len(SEASON_SHARE) - 1
+    if back > six and (cut or season < first):
+        return 0.0
+    if renorm and season < first:
         return 0.0
     cur = RAMP_MAX * weeks / (weeks + RAMP_K)
     if back == 0:
         return cur
-    past = [RAMP_DECAY ** k for k in range(len(SEASON_SHARE) - 1)]
+    n = six if cut else max(six, current - first)
+    if renorm:
+        n = min(n, current - first)
+    past = [RAMP_DECAY ** k for k in range(n)]
     return (1 - cur) * past[back - 1] / sum(past)
 
 
@@ -1779,6 +1830,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     # private copy here lost every one of them (code review 30 Nov 2026). Each team has its own Inputs
     # and its own list (league_boards.team_inputs), so nothing leaks between boards.
     warnings = inp.warnings = list(inp.warnings)
+    fs_warning = fit_seasons().get("warning")   # data/fit_seasons.json unreadable: today's weights, said
+    if fs_warning and fs_warning not in warnings:
+        warnings.append(fs_warning)
     # ---- decision matrix: every free signal, weighted by what has worked -------
     ctx.matrix_values = {}
     # Games already kicked off (point-in-time or nothing): their players keep the projection, chance
