@@ -113,7 +113,9 @@ class Base(unittest.TestCase):
         write_exports(self.root)
         self.patches = [mock.patch.object(BM, "MODELS", self.root),
                         mock.patch.object(fs_live, "registry_hash", lambda reg=None: "reg1"),
-                        mock.patch.object(BM, "champion_version", lambda pos, OM=None: "cv1")]
+                        mock.patch.object(BM, "champion_version", lambda pos, OM=None: "cv1"),
+                        # the synthetic exports' own bands judge next week too (the repo's band is real-data scale)
+                        mock.patch.object(BL, "NEXT_BAND", self.root / "next_week_band.json")]
         for p in self.patches:
             p.start()
 

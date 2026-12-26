@@ -180,6 +180,7 @@ class FallsBack(NextWeek):
 class NextBand(NextWeek):
     """The next-week guard's own band (data/next_week_band.json; reports/next_week_wr_on.md, "Output guard band"):
     next week's row on this week's recipe against own_model's next-week number, not the export's this-week band."""
+    REPO = ROOT / "data" / "next_week_band.json"          # Base points NEXT_BAND at the synthetic exports' folder
     EXPORT_BAND = {"mean_diff": [-1.29134, 0.65144], "mad": [-0.0247152, 1.63987]}    # the WR export's of 2026 Week 16
 
     @staticmethod
@@ -191,7 +192,7 @@ class NextBand(NextWeek):
         return SimpleNamespace(pos="WR", exp={"guards": {"output": {"this_week": dict(self.EXPORT_BAND)}}})
 
     def test_repo_file_has_a_wr_band_apart_from_the_export(self):
-        b = BL.next_band("WR")
+        b = BL.next_band("WR", self.REPO)
         self.assertIsNotNone(b)
         self.assertGreater(b["mean_diff"][1], 1.2)                   # 2021-26 weeks reach +0.71 (2025), 2026 +0.58
         self.assertLess(b["mean_diff"][1], 2.0)
@@ -202,13 +203,13 @@ class NextBand(NextWeek):
         """2026 Week 16's +0.75 (mad about 1): inside next week's band, outside the export's this-week band."""
         m, pr = self.model(), self.pairs(0.75, 0.25)
         self.assertFalse(BL.output_guard(m, pr, "this_week")[0])     # the old comparison: a page warning
-        ok, det = BL.output_guard(m, pr, "this_week", band=BL.next_band("WR"))
+        ok, det = BL.output_guard(m, pr, "this_week", band=BL.next_band("WR", self.REPO))
         self.assertTrue(ok, det)
         for shift in (-0.6, 0.0, 0.4, 0.71):                         # the frame's weekly range, 2021-26
-            self.assertTrue(BL.output_guard(m, self.pairs(shift, 0.5), "this_week", band=BL.next_band("WR"))[0])
+            self.assertTrue(BL.output_guard(m, self.pairs(shift, 0.5), "this_week", band=BL.next_band("WR", self.REPO))[0])
 
     def test_a_broken_export_still_trips(self):
-        m, b = self.model(), BL.next_band("WR")
+        m, b = self.model(), BL.next_band("WR", self.REPO)
         self.assertFalse(BL.output_guard(m, self.pairs(2.5, 0.25), "this_week", band=b)[0])     # every row +2.5
         self.assertFalse(BL.output_guard(m, self.pairs(-2.5, 0.25), "this_week", band=b)[0])
         self.assertFalse(BL.output_guard(m, self.pairs(0.0, 2.5), "this_week", band=b)[0])      # scattered 2.5 apart
@@ -239,7 +240,7 @@ class NextBand(NextWeek):
                 mv, pv, nv, warn, summ = self.run_next({"WR": True})
             self.assertEqual(summ["output_guard"]["WR:next_as_this"]["band"], "export_this_week")
             self.assertEqual(summ["next_recipe"], {"WR": "this_week"})
-        with mock.patch.object(BL, "GUARD_MIN_ROWS", 1):
+        with mock.patch.object(BL, "GUARD_MIN_ROWS", 1), mock.patch.object(BL, "NEXT_BAND", self.REPO):
             summ = self.run_next({"WR": True})[4]
         self.assertEqual(summ["output_guard"]["WR:next_as_this"]["band"], "next_week_band")
 
