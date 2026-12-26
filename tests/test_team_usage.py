@@ -151,5 +151,122 @@ class TeamUsage(unittest.TestCase):
         json.dumps(run(*make()))
 
 
+def sline(sid, team, opp, wk, first, last, pos, **stats):
+    return {"player_id": sid, "team": team, "opponent": opp, "week": wk, "stats": stats,
+            "player": {"first_name": first, "last_name": last, "position": pos}}
+
+
+def game(wk, home, away, day, time_="13:00", result=None):
+    return {"season": 2026, "game_type": "REG", "week": wk, "home_team": home, "away_team": away,
+            "gameday": day, "gametime": time_, "result": result}
+
+
+class LastGameEachTeam(unittest.TestCase):
+    """Owner, 26 Dec 2026: "The last game of each team should show even if it is different games": a team
+    whose latest finished game nflverse hasn't published reads Sleeper's stat lines for it."""
+    SCORING = {"rec": 1.0, "rec_yd": 0.1, "rush_yd": 0.1}
+
+    def data(self):
+        players, teams, snaps = make()                     # AAA: nflverse weeks 1-6
+        for p in players:
+            p["opponent_team"] = "ZZZ"
+        for w in range(1, 8):                              # BBB: nflverse weeks 1-7
+            teams.append(trow("BBB", w, 32, 20))
+            players.append(prow("b1", "Bea Bee", "BBB", w, tgt=7, rec=5, pts_=12) | {"opponent_team": "DDD"})
+            snaps.append(srow("Bea Bee", "BBB", w, 0.85))
+        rows7 = [sline("111", "AAA", "CCC", 7, "Ann", "One", "WR", rec_tgt=9.0, rec=6.0, rec_yd=80.0, off_snp=60.0,
+                       tm_off_snp=66.0, gp=1.0),
+                 sline("333", "AAA", "CCC", 7, "Cy", "Back", "RB", rush_att=15.0, rush_yd=70.0, rec_tgt=1.0, gp=1.0),
+                 sline("999", "AAA", "CCC", 7, "Dee", "Debut", "WR", rec_tgt=4.0, rec=3.0, rec_yd=30.0, gp=1.0),
+                 sline("QB1", "AAA", "CCC", 7, "Q", "Bee", "QB", rush_att=5.0, gp=1.0),
+                 sline("555", "AAA", "CCC", 7, "Sid", "Line", "TE", gms_active=1.0),        # active, never played
+                 sline("888", "AAA", "CCC", 7, "Bob", "Two Jr.", "WR", rec_tgt=2.0, gp=1.0),   # Bob, id unmapped
+                 sline("AAA", "AAA", "CCC", 7, "", "", "TEAM", rec_tgt=16.0, rush_att=21.0),  # Sleeper's team line
+                 sline("777", "BBB", "DDD", 7, "Bea", "Bee", "WR", rec_tgt=1.0, gp=1.0)]   # BBB has nflverse wk 7
+        return players, teams, snaps, {7: rows7}
+
+    def build(self, finished, rows, **kw):
+        players, teams, snaps, _ = self.data()
+        return TU.build(2026, players, teams, snaps, self.SCORING, points=pts,
+                        to_sleeper={"g1": "111", "g2": "222", "g3": "333", "b1": "777"},
+                        finished=finished, sleeper_rows=rows, **kw)
+
+    def test_sleeper_only_game_for_one_team_nflverse_for_the_other(self):
+        rows = self.data()[3]
+        out = self.build({"AAA": {"w": 7, "opp": "CCC"}, "BBB": {"w": 7, "opp": "DDD"}}, rows)
+        self.assertEqual(out["last_games"]["AAA"], {"w": 7, "opp": "CCC"})
+        self.assertEqual(out["last_games"]["BBB"], {"w": 7, "opp": "DDD"})
+        ann = next(p for p in out["teams"]["AAA"]["WR"] if p["id"] == "111")
+        self.assertEqual((ann["l"]["tg"], ann["l"]["rc"]), (9, 6))
+        self.assertAlmostEqual(ann["l"]["ts"], 9 / 16, 3)             # of the team line's 16 targets that game
+        self.assertAlmostEqual(ann["l"]["sn"], 60 / 66, 3)
+        self.assertIsNone(ann["l"]["rz"])                              # no play-by-play: a dash, never 0
+        self.assertEqual(ann["l"]["pp"], 14.0)                         # league scoring of Sleeper's line
+        self.assertEqual(ann["g4"], 4)                                 # the window stays nflverse's
+        rb = next(p for p in out["teams"]["AAA"]["RB"] if p["id"] == "333")
+        self.assertEqual(rb["l"]["ca"], 15)
+        self.assertAlmostEqual(rb["l"]["cs"], 15 / 21, 3)              # the team line's carries
+        self.assertEqual(sum(1 for p in out["teams"]["AAA"]["WR"] if p["n"] == "Bob Two"), 1)   # no double by name
+        g = TU.sleeper_last({}, {"AAA": {"w": 7, "opp": "CCC"}}, {7: [r for r in rows[7] if r["team"] == "AAA" and r["player"]["position"] != "TEAM"]})
+        self.assertEqual((g["AAA"]["tgt"], g["AAA"]["car"]), (16, 20))  # no team line: the players' sum, QB carries in
+        self.assertIsNone(rb["l"]["sn"])                               # no snaps from Sleeper yet: unknown
+        bob = next(p for p in out["teams"]["AAA"]["WR"] if p["id"] == "222")
+        self.assertNotIn("l", bob)                                     # not in Sleeper's game: no last game
+        dee = next(p for p in out["teams"]["AAA"]["WR"] if p["id"] == "999")
+        self.assertEqual((dee["n"], dee["g4"], dee["l"]["tg"]), ("Dee Debut", 0, 4))
+        self.assertNotIn("555", [p["id"] for p in out["teams"]["AAA"].get("TE", [])])
+        bea = out["teams"]["BBB"]["WR"][0]                             # BBB unchanged: nflverse's week 7
+        self.assertEqual((bea["l"]["tg"], bea["l"]["pp"]), (7, 12.0))
+        base = self.build({}, {})
+        self.assertEqual(base["teams"]["BBB"], out["teams"]["BBB"])
+        self.assertEqual(base["last_games"]["AAA"]["w"], 6)            # without Sleeper: today's behaviour
+
+    def test_unfinished_game_never_used(self):
+        rows = self.data()[3]
+        out = self.build({"AAA": {"w": 6, "opp": "ZZZ"}}, rows)        # week 7 isn't final: not in `finished`
+        self.assertEqual(out["last_games"]["AAA"]["w"], 6)
+        ann = next(p for p in out["teams"]["AAA"]["WR"] if p["id"] == "111")
+        self.assertEqual(ann["l"]["tg"], 6)
+        from datetime import datetime, timezone
+        sched = [game(7, "AAA", "CCC", "2026-12-25", "16:30"), game(7, "BBB", "DDD", "2026-12-20", result=3),
+                 game(6, "AAA", "ZZZ", "2026-12-18", result=7)]
+        live = datetime(2026, 12, 25, 23, 0, tzinfo=timezone.utc)      # 1 h 30 after kickoff (21:30 UTC)
+        self.assertEqual(TU.finished_games(sched, 2026, live)["AAA"], {"w": 6, "opp": "ZZZ"})
+        later = datetime(2026, 12, 26, 3, 0, tzinfo=timezone.utc)     # past GAME_LENGTH, no feed: the clock
+        fin = TU.finished_games(sched, 2026, later)
+        self.assertEqual((fin["AAA"], fin["CCC"], fin["BBB"]), ({"w": 7, "opp": "CCC"}, {"w": 7, "opp": "AAA"},
+                                                                {"w": 7, "opp": "DDD"}))
+        import gameclock
+        sched[0][gameclock.STATUS_KEY] = "pre_game"                    # Sleeper says not complete: still live
+        self.assertEqual(TU.finished_games(sched, 2026, later)["AAA"]["w"], 6)
+
+    def test_team_without_sleeper_lines_keeps_nflverse(self):
+        out = self.build({"AAA": {"w": 7, "opp": "CCC"}}, {7: [r for r in self.data()[3][7] if r["team"] != "AAA"]})
+        self.assertEqual(out["last_games"]["AAA"]["w"], 6)
+
+    def test_write_falls_back_when_the_fetch_fails(self):
+        class U:
+            pbp, scoring, to_sleeper = {}, {}, {}
+
+        class Inp:
+            season, now, schedule, sleeper_players, snaps, warnings = 2026, None, [], {}, [], []
+            matrix = U()
+
+        players, teams, snaps, _ = self.data()
+        Inp.player_weeks, Inp.team_weeks = players, teams
+        Inp.schedule = [game(7, "AAA", "CCC", "2026-12-01", result=3)]
+
+        def boom(w):
+            raise OSError("down")
+        import model
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(model, "total_points", pts):
+            w = TU.write(Inp(), Path(d) / "usage.json", fetch_rows=boom)
+            self.assertIn("Sleeper", w)
+            self.assertEqual(json.loads((Path(d) / "usage.json").read_text())["last_games"]["AAA"]["w"], 6)
+            self.assertIsNone(TU.write(Inp(), Path(d) / "usage.json", fetch_rows=lambda wk: self.data()[3][7]))
+            self.assertEqual(json.loads((Path(d) / "usage.json").read_text())["last_games"]["AAA"]["w"], 7)
+
+
 if __name__ == "__main__":
     unittest.main()
