@@ -266,24 +266,21 @@ class Lineup(unittest.TestCase):
         sv = next(p for p in players if p["id"] == "Smith")["slot_value"]
         self.assertEqual((sv["sub_id"], sv["subs_ok"]), ("Etienne", ["wr1"]))
 
-    def test_a_locked_in_pair_says_the_slot_as_a_condition(self):
-        """His sub has kicked off: the card can only say "if set", so the slot clause does too, before
-        the "if not set" alternative. The sub's game is under way, so the slot counts his points so
-        far (10.0) plus the unplayed share of his projection by the board's clock."""
+    def test_a_played_sub_never_sets_the_slot(self):
+        """His best sub has kicked off (owner, 26 Dec 2026: "Already played players aren't allowed to be
+        selected as auto subs"): the slot is worth his chance with the next live sub, bTE, never the
+        played player's points."""
         ko = SUN - timedelta(hours=1)
         players, starters = owner_today(Etienne={"locked": True, "_ko": ko, "kickoff_utc": ko.strftime("%Y-%m-%dT%H:%M:%SZ"),
                                                  "actual_pts": 10.0, "game_state": "live"})
         swaps, _ = plan(players, starters, now=SUN)
         e = next(e for e in swaps if e["player_id"] == "Smith")
-        self.assertTrue(e["locked_in"])
-        left = sim.game_left(ko, SUN)
-        self.assertTrue(0.5 < left < 0.9, left)
-        want = round(0.65 * 13.3 + 0.35 * (10.0 + left * 8.0), 1)
-        self.assertEqual(e["text"], f"Locked if set: Etienne covers Smith. If not set, auto-sub bTE by {model._when(SUN)}.")
+        self.assertNotIn("locked_in", e)
+        self.assertEqual((e["kind"], e["sub"]["player_id"]), ("auto_sub", "bTE"))
+        self.assertNotIn("Etienne", e["text"])
         self.assertLessEqual(len(e["text"]), model.SAY_MAX)
         model.attach_slot_values(players, swaps, SUN)
-        self.assertEqual(e["slot_pts"], want)             # the words and the number: one slot_value, one clock
-        self.assertNotIn("behind him", e["text"])
+        self.assertEqual(e["slot_pts"], round(0.65 * 13.3 + 0.35 * 3.0, 1))
 
     def test_no_clause_when_the_slot_is_his_own_number(self):
         players, starters = owner_today(Smith={"p_play": 1.0, "exp_pts": 13.3})

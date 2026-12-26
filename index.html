@@ -1894,15 +1894,15 @@ function renderWeek(b) {
     </div></section>`;
 
   // A late swap is only useful while both he and his backup are still to play.
-  // An auto-sub (Sleeper's AutoSubs, scripts/model._auto_subs) likewise, while he and his sub are;
-  // a pair "locked in" (his sub has kicked off, he hasn't) stays until he kicks off.
+  // An auto-sub (Sleeper's AutoSubs, scripts/model._auto_subs) likewise, while he and his sub are: a sub who has
+  // played since the build is no auto-sub (rule 5, owner, 26 Dec 2026), so the card goes.
   // The words (.say) are for seasoned managers: the decision, then the numbers (none on an auto-sub, 5 Dec 2026), at most two
   // sentences and 140 characters (model.SAY_MAX; the smoke test holds every item to it).
   // The deadline is stated once, in the words (owner, 24 Dec 2026: "State it once only"): an auto-sub whose sentence
   // gives a clock time has no kickoff line; any other item keeps one "Kicks off" line unless its sentence names that kickoff.
   const ls = (b.late_swap || []).filter(s => !playedP(P[s.player_id] || { kickoff_utc: s.kickoff_utc })
     && !(s.backup && s.backup.player_id && playedP(P[s.backup.player_id]))
-    && !(s.sub && s.sub.player_id && !s.locked_in && playedP(P[s.sub.player_id] || { kickoff_utc: s.sub.kickoff_utc })));
+    && !(s.sub && s.sub.player_id && playedP(P[s.sub.player_id] || { kickoff_utc: s.sub.kickoff_utc })));
   const autoN = ls.filter(s => s.kind === "auto_sub").length;
   const kickLine = s => {
     const t = String(s.text || "");
@@ -2096,7 +2096,9 @@ function teamState(t, team) {
   else if (t.eliminated) b.push(["medium", "eliminated, playing for pride"]);
   else if (t.playoff_prob != null) b.push(["info", `Playoff odds ${Math.round(t.playoff_prob * 100)}%`]);
   if (t.tank_signal != null && t.tank_signal >= 0.5) b.push(["medium", "tanking, officially denied"]);
-  if (t.bother) b.push(["medium", "season on life support"]);
+  // Only when the season really is in danger (owner, 26 Dec 2026: "Season on life support is not accurate for the
+  // bengals" at 96% playoff odds): a form slump alone is the form chip's fact, not this one.
+  if (t.bother && !t.clinched && !t.eliminated && isNum(t.playoff_prob) && t.playoff_prob < 0.10) b.push(["medium", "season on life support"]);
   if (typeof t.form === "number" && Math.abs(t.form) >= 3) b.push([t.form > 0 ? "good" : "medium", `form ${t.form > 0 ? "+" : "−"}${Math.abs(t.form).toFixed(1)} pts/game`]);
   return b.length ? `<div class="chips"><span class="meta">${esc(team || "Team")}:</span>${b.map(([lvl, txt]) =>
     `<span class="chip ${lvl === "good" ? "up" : lvl === "medium" ? "down" : ""}">${esc(txt)}</span>`).join("")}</div>` : "";
