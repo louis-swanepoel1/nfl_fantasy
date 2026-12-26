@@ -767,7 +767,8 @@ def frame_pairs(entry: dict, rows) -> list[dict]:
     """Guard rows from the line-estimate frame's SKILL rows (frame.py run <season>): the rows whose served RB/WR/TE
     later-week number reads the estimated line (group C, reads_line) and have an actual. off / on = the served
     number (round(vol, 1), as scripts/dev/lineest/score.py serves it) with today's estimate / the nested pick;
-    week = the target week (graded when it is played); cluster = the target game's team-game key."""
+    week = the target week (graded when it is played); cluster = the target game's team-game key; key = the
+    player's gsis id (audits only; evaluate never reads it)."""
     kind = (entry.get("switch") or {}).get("kind")
     if kind not in FRAME_KINDS:
         raise ValueError(f"{kind!r} is not a frame kind")
@@ -781,8 +782,8 @@ def frame_pairs(entry: dict, rows) -> list[dict]:
         if not (_num(r.get("actual")) and _num(vol.get(off_k)) and _num(vol.get(on_k))):
             continue
         out.append({"week": int(r["w"]), "cluster": r["cluster"], "off": round(float(vol[off_k]), 1),
-                    "on": round(float(vol[on_k]), 1), "actual": float(r["actual"])})
-    out.sort(key=lambda x: (x["week"], x["cluster"]))
+                    "on": round(float(vol[on_k]), 1), "actual": float(r["actual"]), "key": str(r.get("id") or "")})
+    out.sort(key=lambda x: (x["week"], x["cluster"], x["key"]))
     return out
 
 
