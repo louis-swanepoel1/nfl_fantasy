@@ -2078,6 +2078,18 @@ class Page(unittest.TestCase):
                     {"noLeague": True, "notext": {f"{w} .rowbody": ["Teammates out", "Parker Washington", "Injuries around him",
                                                                     "Game script", "Matchup", "Weather"]}})
 
+    def test_life_support_only_when_the_season_is_in_danger(self):
+        """Owner, 26 Dec 2026: "Season on life support is not accurate for the bengals" (96% playoff odds, a form
+        slump). The chip shows only under 10% playoff odds; a slump alone is the form chip's fact."""
+        for odds, shown in ((0.96, False), (0.34, False), (0.05, True)):
+            b = self.concise_board()
+            q = self.qb_row
+            qb = next(p for p in b["players"] if p["pos"] == "QB" and p.get("team_state"))
+            qb["team_state"] = {"playoff_prob": odds, "eliminated": False, "clinched": False, "form": -15.0, "bother": True}
+            want = {f"{q} .rowbody": ["season on life support"]}
+            self.render(b, f"life support at {odds:.0%}",
+                        {"text": want} if shown else {"notext": want, "text": {f"{q} .rowbody": ["form −15.0 pts/game"]}})
+
     def test_effect_chips_after_kickoff_fail_the_smoke_test(self):
         """Broken on purpose: chips on a played row must fail the smoke test's own check."""
         old = "const chips = (playedP(p) ? [] : (p.adjustments || []))"
