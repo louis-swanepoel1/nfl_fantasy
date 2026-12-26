@@ -257,7 +257,10 @@ def run(s: int):
     gid = {(g["week"], t): g["id"] for g in G[s] for t in (g["home"], g["away"])}
     cached = defaultdict(list)
     rows_file = ROWS if ROWS.exists() else RL.ROWS_CACHE
-    for r in json.loads(gzip.decompress(rows_file.read_bytes())):
+    # LINEEST_GROUP_C_ONLY=1 (the weekly season guard, train_weekly.le_child): no group-A rows file is read, so no
+    # group-A row is made; groups B and C (the guard's line-reading rows) come from the row store alone, unchanged.
+    c_only = os.environ.get("LINEEST_GROUP_C_ONLY") == "1"
+    for r in ([] if c_only else json.loads(gzip.decompress(rows_file.read_bytes()))):
         if r["s"] == s and r["h"] in HS and r["w0"] in W0S:
             cached[r["w0"]].append(r)
     chk = Counter(e0_max=0.0)
@@ -405,8 +408,10 @@ def run(s: int):
         r["rank_level"] = order.get((r["w0"], r["pos"]), {}).get(r["id"])
     meta = {"season": s, "variants": VARIANTS, "checks": {**chk, "skill_vol_e0_vs_rows_Vw_max": round(vw_max, 9),
                                              "skill_V0_vs_rows_V0_max": round(v0_max, 9)},
-            "skill_rows_file": str(rows_file.relative_to(ROOT)),
-            "skill_rows_made": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(rows_file.stat().st_mtime)),
+            "skill_rows_file": None if c_only else str(rows_file.relative_to(ROOT)),
+            "skill_rows_made": None if c_only else time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                                                                  time.gmtime(rows_file.stat().st_mtime)),
+            "group_c_only": c_only,
             "skill_groups": {f"{a}|h{h}": n for (a, h), n in sorted(groups.items())},
             "r1_lean": {"base_own_wanted": bool(own), "share": LW.R1_FLAT_SHARE, "bases": LW.R1_FLAT_BASES},
             "made": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "seconds": round(time.time() - t0)}

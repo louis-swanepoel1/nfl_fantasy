@@ -45,9 +45,14 @@ HERE = Path(__file__).resolve()
 ROOT = HERE.parents[3]
 CACHE = ROOT / ".cache"
 OUT = CACHE / "futurenext"
-FIRST, LAST = 2015, 2026                 # 2015 only seeds the prior; line error is scored 2016-26
+sys.path.insert(0, str(ROOT / "scripts"))
+import protocol as _P  # noqa: E402
+
+# 2015 only seeds the prior; line error is scored 2016..LAST. LAST follows protocol.CURRENT (2026 when this was
+# scored), so the weekly job's feed (train_weekly le_* steps) covers the season in play and its nested pick.
+FIRST, LAST = 2015, int(_P.CURRENT)
 SCORED = tuple(range(2016, LAST + 1))
-FRAME = (2021, 2022, 2023, 2024, 2025, 2026)
+FRAME = tuple(range(2021, LAST + 1))
 W0, W1, LAST_WEEK = 3, 15, 17
 HS = (2, 3, 4, 5)
 MOVED = {"OAK": "LV", "SD": "LAC", "STL": "LA"}
