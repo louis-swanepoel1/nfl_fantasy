@@ -566,13 +566,16 @@ def slot_range(starter: dict, sub: dict, params: dict | None = None) -> dict | N
 # managers leave him in (the learned share of ruled-out starters still started: 0 points) and the
 # rest start his cover, the best eligible healthy bench player (lineup.can_start on the league's
 # slots, status.sub_sound). One bench player covers one starter. A starter whose game has kicked
-# off is locked: no cover. A cover whose game kicks off before his starter's (or has kicked off)
-# can only come in as an AutoSub set in advance: only where the league lets the sub play first,
-# and within max_subs (rule 5's auto-subs count). No cover: the draws where he sits score 0.
+# off is locked: no cover. A bench player whose game has kicked off is never a cover (rule 5: a
+# played player can't be chosen as an auto-sub; AutoSubs set earlier in Sleeper can't be read, so
+# none are assumed, as the planner does). A cover whose game kicks off before his starter's can
+# only come in as an AutoSub: only where the league lets the sub play first, and within max_subs
+# (rule 5's auto-subs count). No cover: the draws where he sits score 0.
 def cover_plan(starters: list[dict], bench: list[dict], settings: dict | None = None,
                used: int = 0) -> dict:
     """{starter key: bench key}. starters: {key, slot, sit (his chance of sitting), ko, locked};
-    bench: sound candidates {key, pos, worth (his expected points as a sub), ko, locked}.
+    bench: sound candidates {key, pos, worth (his expected points as a sub), ko, locked}; a locked
+    one (his game has kicked off) is never taken.
     Pairs are taken best first on sit x worth (the points the cover wins back), each starter and
     each bench player once. settings: the league's "settings" (max_subs,
     sub_start_time_eligibility, read by model's one reading of them); used: AutoSubs already set."""
@@ -585,10 +588,10 @@ def cover_plan(starters: list[dict], bench: list[dict], settings: dict | None = 
             continue
         ko_s = _when(s.get("ko"))
         for b in bench:
-            if (b.get("worth") or 0) <= 0 or not LU.can_start(b.get("pos"), s["slot"]):
+            if b.get("locked") or (b.get("worth") or 0) <= 0 or not LU.can_start(b.get("pos"), s["slot"]):
                 continue
             ko_b = _when(b.get("ko"))
-            manual = not b.get("locked") and (ko_s is None or ko_b is None or ko_b >= ko_s)
+            manual = ko_s is None or ko_b is None or ko_b >= ko_s
             if manual or first_ok:
                 pairs.append((s["sit"] * b["worth"], manual, s["key"], b["key"]))
     pairs.sort(key=lambda x: (-x[0], not x[1], str(x[2]), str(x[3])))

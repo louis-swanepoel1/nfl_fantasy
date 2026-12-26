@@ -1469,7 +1469,7 @@ class Page(unittest.TestCase):
         kl = "      ${kickLine(s)}\n"
         self.assertEqual(html.count(kl), 1)
         old_meta = ('      <div class="meta">Kicks off ${when(s.kickoff_utc)} SAST${s.kind === "auto_sub" && s.sub && s.sub.kickoff_utc'
-                    ' && !s.locked_in ? ` · sub ${short(s.sub.kickoff_utc)}` : ""}</div>\n')
+                    ' ? ` · sub ${short(s.sub.kickoff_utc)}` : ""}</div>\n')
         inp = fixtures.inputs()
         inp.league["settings"] = {**inp.league["settings"], "max_subs": 2}
         inp.sleeper_players["6"].update(injury_status="Questionable", injury_body_part="Hamstring")
@@ -2508,18 +2508,16 @@ class Page(unittest.TestCase):
                              f"{srow} > summary": ["8.0", "Auto-sub for "]},
                     "count": {"#compare #grp-bench": 1},
                     "notext": {"#compare .chip": ["Jr."], f"{row} > summary": ["9.9"], "#compare": ["spot is worth"]}})
-        # His sub has kicked off (the pair is locked in): the slot still counts, the sub's row is his score.
+        # His sub has kicked off since the build (a board can't choose a played sub: owner, 26 Dec 2026,
+        # "Already played players aren't allowed to be selected as auto subs"): the card is gone, the sub's row is his score.
         now = datetime.now(timezone.utc)
         iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
         b, q, sub = self.slot_board("TE", "TE")
         sub.update(locked=True, game_state="final", actual_pts=6.4)
-        b["late_swap"][0].update(locked_in=True, text=f"{sub['name'].split()[1]} is locked in as {q['name'].split()[1]}'s auto-sub.")
         self.render(b, "rows add up (sub played)", {
-            "text": {f'#compare details.row[data-pid="{q["id"]}"] > summary': ["12.7*", "Auto-sub: "],
-                     f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["6.4", "Final"],
-                     "#late-swap": ["Auto-subs", "is locked in as"]},
+            "text": {f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["6.4", "Final"]},
             "notext": {f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["Auto-sub for"],
-                       f'#compare details.row[data-pid="{q["id"]}"] .slotline': ["(8.0)"]}})
+                       "#late-swap": [f"Auto-sub {sub['name'].split()[1]}"]}})
         # He has kicked off since the build with no score yet: a dash, and the total counts him 0 (week timing D2: never the projection).
         b, q, sub = self.slot_board("TE", "TE")
         b["generated_at"] = iso(now - timedelta(hours=2))

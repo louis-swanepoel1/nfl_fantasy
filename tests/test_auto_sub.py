@@ -295,13 +295,10 @@ class DirectGuards(unittest.TestCase):
             entries, final = model._auto_subs(players, SLOTS, list(lineup), starters, THU, ON)
             e = next(e for e in entries if e["player_id"] == "Smith")
             self.assertNotEqual((e.get("swap_with") or {}).get("player_id"), "McConkey", locked)
-            if locked == "Etienne":   # he has kicked off: only "locked in, if you set him", never a fresh sub
-                self.assertTrue(e["locked_in"])
-                self.assertEqual(e["sub"]["player_id"], "Etienne")
-                self.assertTrue(e["text"].startswith("Locked if set: Etienne covers Smith."), e["text"])
-                self.assertNotIn("Auto-sub Etienne", e["text"])
-            else:
-                self.assertFalse(e["locked_in"])
+            # He has kicked off: never his sub, even without the lock lists (owner, 26 Dec 2026).
+            self.assertNotEqual((e.get("sub") or {}).get("player_id"), "Etienne", locked)
+            self.assertNotIn("Etienne", e["text"])
+            self.assertNotIn("locked_in", e)
             self.assertIn(("FLEX", "McConkey"), final)
 
     def test_sound_first_across_slots_on_unnested_flexes(self):
@@ -323,91 +320,61 @@ class DirectGuards(unittest.TestCase):
         self.assertEqual(e["kind"], "late_swap")
 
 
-class LockedIn(unittest.TestCase):
-    """Review, 1 Dec 2026: once his sub has kicked off and he hasn't, Sleeper has locked the pair.
-    The entry says so; never the manual "Pickens already starts" or "his slot locks empty" text."""
+class PlayedNeverSub(unittest.TestCase):
+    """Owner, 26 Dec 2026: "Already played players aren't allowed to be selected as auto subs." A bench
+    player whose game has kicked off is never anyone's auto-sub, and we never assume a pair was set:
+    the starter gets the next live sub, else the manual plan or the no-cover card."""
     def shape(self, **over):
+        # Etienne, the best bench player for Smith's spot, played Sunday's early game; Smith plays late.
         return owner_shape(Etienne={"_ko": SUN, "locked": True}, Smith={"_ko": LATE},
                            McConkey={"_ko": MON}, **over)
 
-    def test_the_pair_is_locked_in(self):
+    def test_the_pool_holds_only_players_still_to_play(self):
+        players, starters = self.shape()
+        pool = model._sub_pool(players, set(starters), set(), set())
+        self.assertNotIn("Etienne", [b["id"] for b in pool])
+        self.assertIn("bWR", [b["id"] for b in pool])
+
+    def test_the_next_live_sub_is_chosen(self):
+        players, starters = self.shape()
+        _, entries, _ = plan(players, starters, first_lock=THU)
+        e = next(e for e in entries if e["player_id"] == "Smith")
+        self.assertEqual((e["kind"], e["sub"]["player_id"]), ("auto_sub", "bWR"))
+        self.assertNotIn("Etienne", e["text"])
+        self.assertEqual(e["auto_subs_used"], 1)
+        for x in entries:
+            self.assertNotIn("locked_in", x)
+            self.assertNotEqual((x.get("sub") or {}).get("player_id"), "Etienne")
+            self.assertNotEqual((x.get("backup") or {}).get("player_id"), "Etienne")
+
+    def test_without_a_live_sub_the_starter_has_no_cover(self):
         players, starters = self.shape(bWR={"injury": {"status": "Out"}}, bTE={"on_ir": True})
         before, entries, final = plan(players, starters, first_lock=THU)
         e = next(e for e in entries if e["player_id"] == "Smith")
-        self.assertEqual((e["kind"], e["locked_in"]), ("auto_sub", True))
-        self.assertEqual(e["sub"]["player_id"], "Etienne")
-        self.assertEqual(e["text"], "Locked if set: Etienne covers Smith. If not set, no bench sub is left.")
-        for bad in ("swap in", "already starts", "locks empty", "set by", "Sleeper"):
-            self.assertNotIn(bad, e["text"])
+        self.assertEqual((e["kind"], e["auto_sub"], e["backup"]), ("late_swap", "none_eligible", None))
+        self.assertEqual(e["no_cover"], "no bench player can cover him")
+        self.assertEqual(e["text"], f"Auto-sub a free agent for Smith by {model._when(LATE)}. No bench player can cover him.")
+        self.assertNotIn("Etienne", e["text"])
         self.assertEqual(ids(final), ids(before))
-        self.assertEqual(e["auto_subs_used"], 1)
-        # Nothing left to set, so no suggestion; the JSON round trip holds.
+        self.assertEqual(e["auto_subs_used"], 0)
+        # The suggestion never names the played player either; the JSON round trip holds.
         cards = [{k: v for k, v in p.items() if k != "_ko"} for p in players]
-        self.assertEqual(SG.week_late_swap({"players": cards, "late_swap": entries,
-                                            "generated_at": "2026-12-06T18:30:00Z"}), [])
+        for x in SG.week_late_swap({"players": cards, "late_swap": entries, "generated_at": "2026-12-06T18:30:00Z"}):
+            self.assertNotIn("Etienne", x["text"] + " " + x["why"])
         self.assertEqual(json.loads(json.dumps(entries)), entries)
 
-    def test_a_later_sub_is_offered_if_he_did_not_set_one(self):
-        players, starters = self.shape()
-        _, entries, _ = plan(players, starters, first_lock=THU)
-        e = next(e for e in entries if e["player_id"] == "Smith")
-        self.assertTrue(e["locked_in"])
-        self.assertEqual(e["text"], f"Locked if set: Etienne covers Smith. If not set, auto-sub bWR by {model._when(LATE)}.")
-
-    def test_a_better_live_sub_is_planned_as_usual(self):
-        players, starters = self.shape(bWR={"exp_pts": 10.0, "healthy_pts": 10.0})
-        _, entries, _ = plan(players, starters, first_lock=THU)
-        e = next(e for e in entries if e["player_id"] == "Smith")
-        self.assertFalse(e["locked_in"])
-        self.assertEqual(e["sub"]["player_id"], "bWR")
-
-    def test_a_locked_in_pair_uses_one_of_the_allowance(self):
-        players, starters = self.shape(wr2={"injury": {"status": "Questionable"}, "_ko": LATE})
-        _, entries, _ = plan(players, starters, first_lock=THU, settings={**ON, "max_subs": 1})
-        e = next(e for e in entries if e["player_id"] == "wr2")
-        self.assertEqual((e["kind"], e["auto_sub"]), ("late_swap", "none_left"))
-        self.assertTrue(e["text"].endswith("; auto-subs used on Smith."), e["text"])
-
-    def test_a_kicked_off_sub_is_locked_in_with_one_starter_only(self):
-        players, starters = self.shape(wr2={"injury": {"status": "Questionable"}, "_ko": LATE})
-        players = [p for p in players if p["id"] not in ("bWR", "bTE")]
-        _, entries, _ = plan(players, starters, first_lock=THU, settings={**ON, "max_subs": 3})
-        li = [e for e in entries if e.get("locked_in")]
-        self.assertEqual([e["player_id"] for e in li], ["Smith"])        # the higher value
-        w = next(e for e in entries if e["player_id"] == "wr2")
-        self.assertEqual((w["kind"], w["auto_sub"]), ("late_swap", "none_eligible"))
-        # No bench cover: said plainly, never "McConkey plays later but already starts".
-        self.assertEqual(w["text"], f"Auto-sub a free agent for wr2 by {model._when(LATE)}. No bench player can cover him.")
-        self.assertIsNone(w["later_starter"])
-        # Out of auto-subs: no promise of one.
-        _, entries, _ = plan(players, starters, first_lock=THU, settings={**ON, "max_subs": 1})
-        w = next(e for e in entries if e["player_id"] == "wr2")
-        self.assertEqual(w["auto_sub"], "none_eligible")
-        self.assertEqual(w["text"], "Add a later free agent to late-swap for wr2. No bench player can cover him.")
-        self.assertNotIn("already starts", w["text"])
-
-    def test_locked_in_pairs_never_exceed_the_allowance(self):
-        players, starters = self.shape(wr2={"injury": {"status": "Questionable"}, "_ko": LATE})
-        players.append(pl("bRB2", "RB", 9.0, SUN, locked=True))
-        _, entries, _ = plan(players, starters, first_lock=THU, settings={**ON, "max_subs": 1})
-        self.assertEqual([e["player_id"] for e in entries if e.get("locked_in")], ["Smith"])
-        self.assertTrue(all(e["auto_subs_used"] <= 1 for e in entries))
-
-    def test_the_fallback_never_names_another_starter_s_sub(self):
+    def test_a_played_bench_player_uses_none_of_the_allowance(self):
         players, starters = self.shape(wr2={"injury": {"status": "Questionable"}, "_ko": LATE})
         _, entries, _ = plan(players, starters, first_lock=THU, settings={**ON, "max_subs": 3})
-        w = next(e for e in entries if e["player_id"] == "wr2")
-        self.assertEqual(w["sub"]["player_id"], "bWR")
-        e = next(e for e in entries if e["player_id"] == "Smith")
-        self.assertTrue(e["locked_in"])
-        self.assertNotIn("bWR", e["text"])
+        subs = {e["player_id"]: e["sub"]["player_id"] for e in auto(entries)}
+        self.assertNotIn("Etienne", subs.values())
+        self.assertEqual(len(subs), 2)                       # bWR and bTE, both still to play
+        self.assertTrue(all(e["auto_subs_used"] == 2 for e in entries))
 
-    def test_never_with_the_game_time_rule(self):
-        # The sub may not play first: a kicked-off sub could never have been his.
-        players, starters = self.shape()
-        _, entries, _ = plan(players, starters, first_lock=THU, settings={**ON, "sub_start_time_eligibility": 1})
-        e = next(e for e in entries if e["player_id"] == "Smith")
-        self.assertFalse(e.get("locked_in"))
+    def test_a_played_starter_is_never_covered(self):
+        players, starters = owner_shape(Smith={"_ko": SUN, "locked": True}, Etienne={"_ko": LATE})
+        _, entries, _ = plan(players, starters, first_lock=THU)
+        self.assertEqual([e for e in entries if e["player_id"] == "Smith"], [])
 
 
 class Joint(unittest.TestCase):
@@ -804,16 +771,17 @@ class Words(unittest.TestCase):
         self.assertEqual(t, "Auto-sub a free agent for Pickens by Sun 20:00. Warren covers Smith.")
         within_cap(self, t)
 
-    def test_a_pair_already_locked_in(self):
+    def test_the_best_sub_has_already_played(self):
+        # Never "locked if set" (owner, 26 Dec 2026): the next live sub, else nobody.
         players, starters = named(Etienne={"_ko": SUN, "locked": True}, Smith={"_ko": LATE}, McConkey={"_ko": MON})
         _, entries, _ = plan(players, starters, first_lock=THU)
         t = text_of(entries, "Smith")
-        self.assertEqual(t, "Locked if set: Etienne covers Smith. If not set, auto-sub Warren by Sun 23:25.")
+        self.assertEqual(t, "Auto-sub Warren for Smith by Sun 23:25.")
         within_cap(self, t)
         players = [p for p in players if p["id"] not in ("bWR", "bTE")]
         _, entries, _ = plan(players, starters, first_lock=THU)
         t = text_of(entries, "Smith")
-        self.assertEqual(t, "Locked if set: Etienne covers Smith. If not set, no bench sub is left.")
+        self.assertEqual(t, "Auto-sub a free agent for Smith by Sun 23:25. No bench player can cover him.")
         within_cap(self, t)
 
     def test_beyond_the_allowance(self):
@@ -988,7 +956,8 @@ class Words(unittest.TestCase):
                         if who:
                             self.assertIn(nm(who), e["text"], e["text"])
                         self.assertIn(nm(e["name"]), e["text"], e["text"])
-                        seen.add((e["kind"], bool(e.get("locked_in")), e.get("auto_sub"), bool(e.get("from_slot")),
+                        self.assertNotIn("locked_in", e)
+                        seen.add((e["kind"], False, e.get("auto_sub"), bool(e.get("from_slot")),
                                   bool((e.get("sub") or {}).get("in_doubt")), bool(e.get("backup")),
                                   bool(e.get("later_starter")), e["in_suggested_lineup"]))
                     cards = [{k: v for k, v in p.items() if k != "_ko"} for p in players]
@@ -1002,8 +971,7 @@ class Words(unittest.TestCase):
         self.assertGreater(odd, 20)                                     # the unknown listing was among them
         kinds = {k[0] for k in seen}
         self.assertEqual(kinds, {"auto_sub", "late_swap"})
-        for want, where in (((lambda k: k[0] == "auto_sub" and k[1]), "locked in"),
-                            ((lambda k: k[0] == "auto_sub" and k[3]), "a slot trade"),
+        for want, where in (((lambda k: k[0] == "auto_sub" and k[3]), "a slot trade"),
                             ((lambda k: k[0] == "auto_sub" and not k[3] and not k[1]), "no move"),
                             ((lambda k: k[0] == "auto_sub" and k[4]), "a sub in doubt"),
                             ((lambda k: k[2] == "none_left" and k[5]), "beyond the allowance, a late swap"),
@@ -1126,11 +1094,11 @@ class SharedSurnames(unittest.TestCase):
         _, entries, _ = plan(players, starters)
         self.assertEqual(text_of(entries, "rb2"), "Auto-sub a free agent for Chase Brown by Sun 20:00. "
                                                   "Malik Washington covers Parker Washington.")
-        # A locked-in pair.
+        # His best sub has played: never named (owner, 26 Dec 2026), nobody else can cover him.
         players, starters = named(TWINS, Etienne={"_ko": SUN, "locked": True}, Smith={"_ko": LATE}, McConkey={"_ko": MON})
         _, entries, _ = plan([p for p in players if p["id"] not in ("bWR", "bTE")], starters)
-        self.assertEqual(text_of(entries, "Smith"), "Locked if set: Malik Washington covers Parker Washington. "
-                                                    "If not set, no bench sub is left.")
+        self.assertEqual(text_of(entries, "Smith"), "Auto-sub a free agent for Parker Washington by Sun 23:25. "
+                                                    "No bench player can cover him.")
         # The manual plan: the one later bench player is held for someone else.
         players, starters = named(TWINS, McConkey={**q, "_ko": SUN})
         entries = plan([p for p in players if p["id"] not in ("bWR", "bTE")], starters, settings={})[1]
@@ -1220,7 +1188,7 @@ class UnknownListing(unittest.TestCase):
 class NoNumbers(unittest.TestCase):
     """Owner, 5 Dec 2026: "How can you add two scores to determine the outcome? Two different players.
     Remove the numbers of the auto sub. Just recommend an auto sub." Every card a league with
-    auto-subs writes for an auto-sub (or a locked-in pair, or nobody to cover him) carries no digit
+    auto-subs writes for an auto-sub (or nobody to cover him) carries no digit
     but the deadline's time. The planner's choice is unchanged (Etienne, the owner's shape)."""
 
     def test_no_digits_but_the_time(self):
