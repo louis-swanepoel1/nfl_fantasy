@@ -149,9 +149,9 @@ class Apply(Base):
         seen = []
         real = BL.output_guard
 
-        def spy(model, pairs, recipe):
+        def spy(model, pairs, recipe, **kw):     # kw: next week's own band (blend_live.next_band)
             seen.append(pairs)
-            return real(model, pairs, recipe)
+            return real(model, pairs, recipe, **kw)
         plain = []
         with mock.patch.object(BL, "output_guard", spy):
             self.run_apply(rows=rows_for())
