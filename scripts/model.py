@@ -954,7 +954,7 @@ class Ctx:
         # The Base share (later_weeks.DERIVED_BASE, OFF: nothing is read): own_model's number for each later week's game.
         # The cheap Base share (later_weeks.DERIVED_BASE_CHEAP, OFF: nothing is read): own_model's own next-week /
         # neutral mix on this basis, the same for "median" (the shown weeks) and "mean" (the sums), each with its share.
-        # R1's flat share (later_weeks.DERIVED_R1_FLAT, ON for RB and WR on the mean basis only:
+        # R1's flat share (later_weeks.DERIVED_R1_FLAT, ON for RB and WR on the mean and median bases:
         # later_weeks.R1_FLAT_POS, R1_FLAT_BASES) reads the same number (later_weeks.base_own_wanted).
         weekly = LW.weekly(weekly, start, next_v=next_v, neutral_v=neutral, level_v=level, pos=prof.get("pos"),
                            season_avg=savg, base_weeks=self.base_later(pid, basis) if LW.DERIVED_BASE else None,
@@ -1921,7 +1921,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     if _LW.DERIVED_BASE and inp.matrix is not None and wk + 1 < LAST_REG_WEEK:
         ctx.base_later_values, notes = shared(ctx, ("base_later", wk), lambda: base_later_values(inp, wk, now_))
         warnings.extend(n for n in notes if n not in warnings)
-    # later_weeks.DERIVED_BASE_CHEAP (OFF) or DERIVED_R1_FLAT (ON, RB and WR mean basis; later_weeks.base_own_wanted: True):
+    # later_weeks.DERIVED_BASE_CHEAP (OFF) or DERIVED_R1_FLAT (ON, RB and WR, mean and median bases; later_weeks.base_own_wanted: True):
     # own_model's values before the blend replaces them, the two passes every build already made (this week's with its
     # neutral game, and next week's). No extra pass.
     ctx.base_raw_values = ({"live": _raw_values(ctx, ("live", wk)), "next": _raw_values(ctx, ("next", wk))}
