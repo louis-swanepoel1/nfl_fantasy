@@ -830,3 +830,99 @@ Gate with numpy hidden after the fix: 175 modules, **4,343 tests, OK, 103 skippe
   main's `reports/owner_decisions.jsonl`; it arrives with that branch's merge.
 - No step ran on Opus. Workers' commits carry mixed attribution trailers (task 1 the session's, task 2 the
   brief's); this commit carries the session's.
+
+## Weekly guard wiring (26 Dec 2026)
+
+The four items under "What the weekly job still needs" are now in the Tuesday job, so `line_estimate_volume` gets
+its pairs every week of 2027 and is evaluated by the same evaluator and state file as the RB arm. Nothing here
+changes what a build serves; no switch, `season_guard.json`, `protocol.py` or docs file was touched; nothing pushed.
+
+**What was added**
+
+- `scripts/dev/train_weekly.py`, section "season guard: line estimate":
+  - `guard_write`: the one state writer, taken out of `guard_eval` unchanged (season_guard.update on the entry's
+    own rule, keep_flag through the earlier seasons, read-back checks, atomic pairs + `season_guard_state.json`).
+    `guard_eval` (RB arm) now calls it; its tests pass unchanged.
+  - `le_state` (the frame kind's state writer): the frame's SKILL rows of target weeks <= W, `guard_pairs.pairs_doc`
+    (off e0, on pick; refuses no rows or arms that never differ), then `guard_write`. `guard_change` takes the kind
+    and positions (default still `share_split_pos` at RB, so the RB arm is unchanged).
+  - `le_setup`: a skip (one log line, never a failure) when the entry does not read, its volume reader is switched
+    off (`season_guard.applied`), `protocol.CURRENT` is not the season, there is no schedule, the params are not
+    this season's (the live reader then serves today's line, so there is nothing to compare) or no target week is
+    graded yet (the first is Week 5).
+  - `le_guard_run` (CLI `guard-line`, needs an ok run report): setup, then two child processes with
+    `calibrate.LAST_WEEK` pinned to {S: W}: the line feed (`futurenext/lines.py run`) and the season's frame
+    (`frame.py run S`), then `le_state`. Never raises; result in the run report under `guard_line_estimate`.
+  - Yearly params: `le_params` (CLI `line-params`): a no-op unless `protocol.CURRENT` is the season and neither
+    `data/line_estimate_params.json` nor the branch's copy is this season's; then the feed and
+    `export.py` (params only, no fixture) write it. `save_line_params` puts it on blend-train
+    (`line_estimate/line_estimate_params.json`) when it is a later season; `le_params_overlay` (CLI
+    `line-params-overlay`) takes the branch's copy over the checkout's only when it reads and is a later season.
+    The live fallback is unchanged and confirmed: params for another season give today's line with a page warning
+    (`line_estimate.py`, `int(params.get("season", 0)) != int(d.season)`; `tests.test_line_estimate`).
+  - Stores: `save_store` saves the guard files per report key (`guard` for the RB arm, `guard_line_estimate` here)
+    and the params; `restore_store` restores this guard's pairs (the shared state file once).
+- `scripts/dev/lineest/frame.py`: `LINEEST_GROUP_C_ONLY=1` (set by the weekly child) reads no group-A rows file
+  and makes no group-A row. The guard reads group C only, made from the row store alone, so the ~10-minute
+  `frame.py rows` step is not needed. Checked on 2026: the group-C rows match the committed frame field for field
+  except the diagnostic `rank` (it ranks within all SKILL rows), and the pairs are identical.
+- `scripts/dev/futurenext/lines.py`: `LAST` follows `protocol.CURRENT` (was 2026 hard-coded), so the feed and the
+  nested pick cover the season in play. With CURRENT 2026 the feed and the nested picks are byte-identical to the
+  cached ones (re-run into scratch: 92 s).
+- `scripts/dev/lineest/export.py`: `export(season, out=None, fixture=True)`; the weekly job passes
+  `fixture=False`.
+- `.github/workflows/train_blend.yml`: the overlay of the branch's params after the stores step; two new steps
+  after the RB guard, each `continue-on-error` with its own limit: "Line-estimate params (once a season)" (15 min)
+  and "Season guard (line estimate, volume)" (30 min). The job limit goes from 90 to 130 minutes so the training
+  plus every guard step's limit still fits before the commit step. This is a ceiling, not minutes used.
+- `.github/workflows/board.yml`: step "Line-estimate params from the training branch" (continue-on-error; no
+  file on the branch → the checkout's file stays); `tests.test_line_guard_wiring` added to the gate list.
+
+**Real-data checks (local, numpy hidden for the writer)**
+
+- `le_state` on the committed frames 2021..2026 through Week 17: pairs **byte-identical** to `guard_pairs.py
+  pairs` for every season; states: 2021 watch (z −1.75), 2022 watch (1.38), 2023 watch (2.00), **2024 flag after
+  Week 12 (z −2.54, 220 rows)**, 2025 watch (0.72), 2026 watch (−0.41). This matches the guard walk in the review.
+- `le_setup(2026, 16)`: ready. `le_setup(2027, 6)` today: skip ("protocol.CURRENT is 2026"). `line-params
+  --season 2026`: "up to date: params for 2026". `line-params-overlay data/line_estimate_params.json`: kept.
+- Group-C-only frame for 2026 written to scratch: 67 s locally, pairs identical (above).
+
+**Files a later blend-train push would hold** (written by the job itself from main; not pushed here):
+`guard/line_estimate_volume/pairs_<season>.json.gz`, the line-estimate entry inside
+`guard/season_guard_state.json`, and once a season `line_estimate/line_estimate_params.json`. No one-off seed file
+is needed: unlike the RB arm, both arms are rebuilt from raw each week.
+
+**Actions minutes:** locally the weekly step is about 2.7 minutes (feed 92 s, frame 67 s, pairs and state under a
+second). Allowing 1.5 to 2 times that on a runner gives about 4 to 5 minutes a run. About 4.3 Tuesday runs a month
+in season gives **about 20 minutes a month** (at most about 25), plus about 3 minutes once a season for the params.
+A skipped run costs seconds. The total goes from about 1,650 to about 1,675 of 2,000.
+
+**Tests:** `tests/test_line_guard_wiring.py` (22 tests, standard library, in the gate list). Touched modules (numpy hidden,
+`gate.py --only` test_line_guard_wiring, test_guard_arm, test_season_guard, test_season_guard_tell,
+test_train_workflow, test_line_estimate): 232 tests OK, 2 skipped. **Full gate, numpy hidden: 177 modules, 4,378
+tests, OK, 103 skipped** (455 s). The tests cover:
+- a synthetic 2027 where volume is clearly worse flags after its sixth graded week. The state reads back through
+  `season_guard.load`, `fired` is true and `take` accepts it.
+- five graded weeks stay on watch, and rows after the graded week never count.
+- level volume never flags, a flag stays for the season, and other entries in the state file are kept.
+- an empty frame, identical arms or a failed child: no flag, no file, no exception.
+- skips without running a child when CURRENT is another season, the params are another season's, there is no
+  schedule, no target week is graded or the reader is off. The CLI needs an ok run report.
+- save_guard copies only on its own ok key; the params re-export runs only when no copy is this season's, and the
+  overlay takes only a later, readable season.
+- the workflow steps are continue-on-error, have their own limits and come before the commit; the build's overlay
+  step; the feed follows CURRENT.
+
+Hand mutations, each reverted: arms swapped in `le_state` (1 failure); state file not written in `guard_write` (1
+failure, 1 error); no week cut (1 failure); setup ignores CURRENT (1 failure); earlier seasons dropped in
+`guard_write` (caught by `tests.test_guard_arm`, 3 failures, the shared writer).
+
+**Open**
+- Not run on a GitHub runner. The frame's inputs (the board's data cache with the row store, nflverse files) are
+  restored by the job's existing cache steps, but the first 2027 Tuesday is the first real run. A failure is
+  recorded in the run report and leaves the branch's guard files alone.
+- `lines.py run` keeps its research assertion that the pooled optimum is off the grid edge. If a new season's data
+  ever moves an optimum to the edge, the feed step fails, and that week has no pairs and no params (recorded, never
+  failing the job).
+- The first guard pairs come from the Tuesday after Week 5 is graded. The params arrive from graded Week 2, the
+  first week the job fits, which is before any team has the 2 games the estimate needs.
