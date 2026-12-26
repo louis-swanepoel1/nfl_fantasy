@@ -1062,9 +1062,8 @@ class Page(unittest.TestCase):
                  r"with no stud_heir"),
                 ("both rows", lambda h: h.replace('${studInBand.has(String(r.id)) ? "" : studLine(x.stud_heir)}',
                                                   "${studLine(x.stud_heir)}", 1), r"shown 2 times"),
-                ("record dropped", lambda h: h.replace('${s.record ? " · " + esc(s.record) : ""}', "", 1), r"lacks the label or record"),
-                ("over the cap", lambda h: h.replace('${s.record ? " · " + esc(s.record) : ""}',
-                                                     '${s.record ? " · " + esc(s.record) + ". " + esc(s.record) + ". " + esc(s.record) + "." : ""}', 1),
+                ("record dropped", lambda h: h.replace('${s.record ? ` · <span class="rec">${esc(s.record)}</span>` : ""}', "", 1), r"lacks the label or record"),
+                ("over the cap", lambda h: h.replace('${esc(s.label)}</b>', '${esc(s.label)}. ${esc(s.label)}. ${esc(s.label)}.</b>', 1),
                  r"over the cap"),
                 ("no all in", lambda h: h.replace('const allIn = a => a && a.record ?', 'const allIn = a => false ?', 1), r"no All in button")):
             out = self.run_smoke(b, f"stud heir ({label})", page=page)
