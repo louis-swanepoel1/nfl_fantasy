@@ -163,8 +163,8 @@ def preseason_prior(schedule: list[dict], season: int, keep: float = PRIOR_KEEP,
     else:
         prev = fit_ratings(season_games(schedule, season - 1), preseason_prior(schedule, season - 1, keep, **kw), **kw)
         out = {t: keep * v for t, v in prev.items()}
-    _PRIOR_CACHE[key] = out
-    return out
+    import obj_cache   # tied to the schedule's life: a reused id never reads a freed schedule's prior
+    return obj_cache.remember(_PRIOR_CACHE, schedule, out, key=key)
 
 
 # ---------------------------------------------------------------------------

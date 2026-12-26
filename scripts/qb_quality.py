@@ -545,8 +545,9 @@ def _draft_table(f) -> dict:
 
 
 def quality_for(U) -> QBQuality:
-    key = id(U)
-    if key not in _CACHE:
+    import obj_cache   # keyed by U's identity, dropped when U is freed (a reused id never reads it)
+
+    def make():
         from sources import FIRST_SEASON
         pbp = {}
         for s in range(FIRST_SEASON, U.current + 1):
@@ -554,8 +555,8 @@ def quality_for(U) -> QBQuality:
                 pbp[s] = pbp_games(U.f, s, U.current, U.scoring)
             except Exception:  # noqa: BLE001 - a missing season just means less history
                 continue
-        _CACHE[key] = QBQuality(games_from_pbp(pbp), _draft_table(U.f))
-    return _CACHE[key]
+        return QBQuality(games_from_pbp(pbp), _draft_table(U.f))
+    return obj_cache.get(_CACHE, U, make)
 
 
 def _starters(U, s: int, w: int) -> dict:

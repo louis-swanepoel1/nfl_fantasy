@@ -267,7 +267,9 @@ _CACHE: dict = {}
 
 
 def avail_for(U) -> Avail:
-    if id(U) not in _CACHE:
+    import obj_cache   # keyed by U's identity, dropped when U is freed (a reused id never reads it)
+
+    def make():
         import qb_context
         import qb_proj
         pbp = {}
@@ -276,10 +278,10 @@ def avail_for(U) -> Avail:
                 pbp[s] = qb_proj.pbp_games(U.f, s, U.current)   # the same cached aggregate qb_proj uses
             except Exception:  # noqa: BLE001 - a missing season has no history
                 continue
-        _CACHE[id(U)] = build(qb_context.context_for(U), games_from_qbproj(pbp),
-                              {s: U.raw[s]["injuries"] for s in U.raw}, U.schedule,
-                              getattr(U, "midweek_cleared", None))
-    return _CACHE[id(U)]
+        return build(qb_context.context_for(U), games_from_qbproj(pbp),
+                     {s: U.raw[s]["injuries"] for s in U.raw}, U.schedule,
+                     getattr(U, "midweek_cleared", None))
+    return obj_cache.get(_CACHE, U, make)
 
 
 def start_prob(U, season: int, week: int, gsis: str, team: str) -> dict:
