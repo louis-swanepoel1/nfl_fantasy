@@ -897,7 +897,10 @@ second). Allowing 1.5 to 2 times that on a runner gives about 4 to 5 minutes a r
 in season gives **about 20 minutes a month** (at most about 25), plus about 3 minutes once a season for the params.
 A skipped run costs seconds. The total goes from about 1,650 to about 1,675 of 2,000.
 
-**Tests:** `tests/test_line_guard_wiring.py` (22 tests, standard library, in the gate list):
+**Tests:** `tests/test_line_guard_wiring.py` (22 tests, standard library, in the gate list). Touched modules (numpy hidden,
+`gate.py --only` test_line_guard_wiring, test_guard_arm, test_season_guard, test_season_guard_tell,
+test_train_workflow, test_line_estimate): 232 tests OK, 2 skipped. **Full gate, numpy hidden: 177 modules, 4,378
+tests, OK, 103 skipped** (455 s). The tests cover:
 - a synthetic 2027 where volume is clearly worse flags after its sixth graded week. The state reads back through
   `season_guard.load`, `fired` is true and `take` accepts it.
 - five graded weeks stay on watch, and rows after the graded week never count.
