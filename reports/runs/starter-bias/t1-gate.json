@@ -1,0 +1,179 @@
+{
+ "gap_remains": false,
+ "cells": {
+  "QB top 12": {
+   "n": 1092,
+   "mae": 8.6326,
+   "median_miss": -0.2985,
+   "mean_miss": 0.1132,
+   "above": 0.4863,
+   "z": -0.8759,
+   "bar": 2.6,
+   "over": false
+  },
+  "QB top 24": {
+   "n": 2184,
+   "mae": 8.3186,
+   "median_miss": -0.2154,
+   "mean_miss": 0.2566,
+   "above": 0.4931,
+   "z": -0.6096,
+   "bar": 2.6,
+   "over": false
+  },
+  "RB top 12": {
+   "n": 1152,
+   "mae": 7.1986,
+   "median_miss": -0.0918,
+   "mean_miss": 1.0961,
+   "above": 0.4957,
+   "z": -0.2974,
+   "bar": 2.6,
+   "over": false
+  },
+  "RB top 24": {
+   "n": 2304,
+   "mae": 6.6461,
+   "median_miss": 0.1048,
+   "mean_miss": 1.4068,
+   "above": 0.5048,
+   "z": 0.4695,
+   "bar": 2.6,
+   "over": false
+  },
+  "RB top 36": {
+   "n": 3456,
+   "mae": 6.1937,
+   "median_miss": 0.0978,
+   "mean_miss": 1.5121,
+   "above": 0.5061,
+   "z": 0.727,
+   "bar": 2.6,
+   "over": false
+  },
+  "WR top 12": {
+   "n": 1152,
+   "mae": 7.6237,
+   "median_miss": 0.2742,
+   "mean_miss": 1.6401,
+   "above": 0.5069,
+   "z": 0.4625,
+   "bar": 2.6,
+   "over": false
+  },
+  "WR top 24": {
+   "n": 2304,
+   "mae": 7.0289,
+   "median_miss": 0.3631,
+   "mean_miss": 1.4518,
+   "above": 0.5148,
+   "z": 1.3793,
+   "bar": 2.0,
+   "over": false
+  },
+  "WR top 36": {
+   "n": 3456,
+   "mae": 6.7451,
+   "median_miss": 0.302,
+   "mean_miss": 1.5157,
+   "above": 0.5127,
+   "z": 1.4229,
+   "bar": 2.0,
+   "over": false
+  },
+  "TE top 12": {
+   "n": 1152,
+   "mae": 5.6061,
+   "median_miss": 0.3779,
+   "mean_miss": 1.3782,
+   "above": 0.5156,
+   "z": 1.0638,
+   "bar": 2.6,
+   "over": false
+  },
+  "TE top 24": {
+   "n": 2304,
+   "mae": 5.1275,
+   "median_miss": 0.3833,
+   "mean_miss": 1.4672,
+   "above": 0.523,
+   "z": 2.2125,
+   "bar": 2.6,
+   "over": false
+  }
+ },
+ "diag_denominator": {
+  "z": -0.143,
+  "pass": false
+ },
+ "diagnostic_z": {
+  "diag_denominator": -0.14296688578060862,
+  "diag_rank_member": -0.8681038657070891,
+  "diag_recency": -1.3500044548900816,
+  "diag_return_points": 1.459836224830139
+ },
+ "strongest_diagnostic": "diag_return_points",
+ "primary_goes_ahead": false,
+ "primary": "not run (gate)",
+ "top_minus_rest": {
+  "QB top 12": [
+   -0.0049,
+   -0.254
+  ],
+  "QB top 24": [
+   0.0146,
+   0.6715
+  ],
+  "RB top 12": [
+   0.0006,
+   0.0382
+  ],
+  "RB top 24": [
+   0.0141,
+   1.1086
+  ],
+  "RB top 36": [
+   0.0207,
+   1.732
+  ],
+  "WR top 12": [
+   0.0151,
+   0.9571
+  ],
+  "WR top 24": [
+   0.0265,
+   2.2371
+  ],
+  "WR top 36": [
+   0.0273,
+   2.5937
+  ],
+  "TE top 12": [
+   0.0309,
+   1.8753
+  ],
+  "TE top 24": [
+   0.0552,
+   4.0724
+  ]
+ },
+ "frame": {
+  "rows": {
+   "QB": 2953,
+   "RB": 7309,
+   "WR": 11976,
+   "TE": 5406
+  },
+  "last": {
+   "QB": 202612,
+   "RB": 202612,
+   "WR": 202612,
+   "TE": 202612
+  },
+  "fields": {
+   "RB": 21,
+   "WR": 21,
+   "TE": 21
+  }
+ }
+}

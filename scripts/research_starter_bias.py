@@ -580,6 +580,10 @@ def record(log=print):
                      bar=c["bar"], over=c["over"]) for k, c in g["cells"].items() if "bar" in c}
     gate = dict(gap_remains=g["gap_remains"], cells=cells, diag_denominator=dict(z=round(dd["z"], 3), **{"pass": dd["passed"]}),
                 diagnostic_z=h, strongest_diagnostic=strongest, primary_goes_ahead=bool(dd["passed"]),
+                primary="scored in a later task" if dd["passed"] else "not run (gate)",
+                # beside the rule, not part of it: above-rate of the top N minus the rest of the position
+                top_minus_rest={k: [c["top_minus_rest"]["diff"], c["top_minus_rest"]["z"]] for k, c in g["cells"].items()
+                                if "top_minus_rest" in c},
                 frame=dict(rows={p: R["frame"][f"{p}_rows"] for p in POS4}, last={p: R["frame"][f"{p}_last"] for p in POS4},
                            fields=R["frame"]["fields"]))
     for name in ("gate_starters_remeasure", "mean_vs_median", "diag_denominator", "diag_rank_member", "diag_recency",
