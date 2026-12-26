@@ -467,8 +467,6 @@ def week_late_swap(b: dict) -> list[dict]:
                 (bk.get("player_id") and played(P.get(bk["player_id"]), b)) or \
                 (sub.get("player_id") and played(P.get(sub["player_id"]) or {"kickoff_utc": sub.get("kickoff_utc")}, b)):
             continue
-        if s.get("locked_in"):   # his sub has kicked off: the pair is locked, nothing left to set
-            continue
         if s.get("kind") == "auto_sub" and sub.get("name"):
             # Sleeper's AutoSubs (scripts/model._auto_subs). The action, then the card's own two
             # sentences: seasoned managers, no explaining how it works (owner, 1 Dec 2026).
