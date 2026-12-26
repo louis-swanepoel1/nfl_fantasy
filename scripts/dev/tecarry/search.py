@@ -4,6 +4,7 @@ than today's? reports/te_carryover_share.md, registry reports/registry/te_carryo
 committed before any TE points score).
 
     RECENCY_OUT=<scratch> PY scripts/dev/tecarry/search.py parity         # control vs served TE share, the row set
+    RECENCY_OUT=<scratch> PY scripts/dev/tecarry/search.py modelcheck     # the vol move against model.role (W at TE)
     RECENCY_OUT=<scratch> PY scripts/dev/tecarry/search.py share [rec]    # next-game share error, 197 cells, nested, G
     RECENCY_OUT=<scratch> PY scripts/dev/tecarry/search.py points i n     # Base refits (TE), chunk i of n
     RECENCY_OUT=<scratch> PY scripts/dev/tecarry/search.py ptable [rec]   # Base MAE, pick-right, the gate, stage1.json
@@ -101,6 +102,46 @@ def parity():
     assert d <= 1e-5 and self0["gain"] == 0.0
     print(json.dumps(out, indent=1))
     (RC.WORK / "parity.json").write_text(json.dumps(out, indent=1))
+
+
+def modelcheck():
+    """The vol move against the model itself: model.role with its carry form pointed at TE (patched in this process
+    only; nothing is edited) on sample weeks, against this driver's W share and its vol formula."""
+    rows, roles = W.load_rows(), RC.load_roles()
+    import dump_roles as DR
+    import model
+    from unittest import mock
+    weeks = {(s, w) for s in (2022, 2025, 2026) for w in (5, 9, 12)}
+    DR.freeze()
+    U = DR.universe()
+    DR.Ctx = W.served_ctx()
+    DR.Ctx.U = U
+    base = {i: (prof["role"]["share"], x["exp_pts"]) for i, s, w, ctx, prof, x in DR.profiles(U, rows, weeks)}
+    U2 = DR.universe()
+    DR.Ctx.U = U2
+    out = {"rows": 0, "rows_changed": 0, "max_share_diff": 0.0, "max_points_diff": 0.0, "rows_over_0.01": 0,
+           "base_vs_dump_max_share_diff": 0.0, "non_te_rows": 0, "non_te_max_share_diff": 0.0}
+    with mock.patch.object(model, "WR_CARRY_ON", True), mock.patch.object(model, "WR_CARRY_POS", (POS,)):
+        for i, s, w, ctx, prof, x in DR.profiles(U2, rows, weeks):
+            if i not in base or i not in roles:
+                continue
+            if not W.is_wr(rows, roles, i, POS):
+                out["non_te_rows"] += 1
+                out["non_te_max_share_diff"] = max(out["non_te_max_share_diff"], abs(prof["role"]["share"] - base[i][0]))
+                continue
+            e = roles[i]
+            Pm = C.prims(roles, [i])
+            ts, ctl = float(C.cand(Pm, WFORM)[0]), float(Pm["ctl"][0])
+            pred = base[i][1] + (ts - ctl) * e["T"] * e["mf"] * e["ppt"]
+            out["rows"] += 1
+            out["rows_changed"] += abs(prof["role"]["share"] - base[i][0]) > 1e-9
+            out["base_vs_dump_max_share_diff"] = max(out["base_vs_dump_max_share_diff"], abs(base[i][0] - e["share"]))
+            out["max_share_diff"] = max(out["max_share_diff"], abs(ts - prof["role"]["share"]))
+            out["max_points_diff"] = max(out["max_points_diff"], abs(pred - x["exp_pts"]))
+            out["rows_over_0.01"] += abs(pred - x["exp_pts"]) > 0.01
+    out = {k: (int(v) if isinstance(v, (bool, np.integer)) or k.startswith("rows") or k == "non_te_rows" else float(v)) for k, v in out.items()}
+    print("model check (W at TE, 9 sample weeks):", json.dumps(out))
+    (RC.WORK / "modelcheck.json").write_text(json.dumps(out, indent=1))
 
 
 # ---------------------------------------------------------------- share level
@@ -445,6 +486,8 @@ if __name__ == "__main__":
     r = "rec" in sys.argv
     if a == "parity":
         parity()
+    elif a == "modelcheck":
+        modelcheck()
     elif a == "share":
         share(r)
     elif a == "points":
