@@ -45,9 +45,11 @@ anything.
 
 ## 5. Adoption
 - **The derived value replaces today's when it passes the sound path:** pooled and targeted-row z both ≥ −1 and
-  no season, 2026 included, clearly worse (z < −2; `protocol.season_check`), the same bar as any sound-path change
-  (season rule, 24 Dec 2026, round 2: no season count on this path; it read "pooled, 2026 and targeted-row z all
-  ≥ −1" before). It is wired behind a switch, OFF, with an offline test (numpy
+  the season check (`protocol.season_guard`, rule `season-guard-r3-2026-12-25`, owner 25 Dec 2026): no season, 2026
+  included, clearly worse (z < −2), or exactly one, which is remembered by a season guard, not a veto (adopted with a
+  `data/season_guard.json` entry naming that season and its z); two or more block, and so does the latest complete
+  season when a cause is measured. The same bar as any sound-path change; no season count on this path. Earlier
+  wording: `reports/rules_detail.md`, "Replaced 25 Dec 2026: the season check". It is wired behind a switch, OFF, with an offline test (numpy
   hidden) in `OFFLINE_TESTS`. The chief of staff batches the switch-ons for the owner.
 - **Anything that changes Blend inputs** says so, because it needs a `FIELDS_VERSION` bump and a `blend-train`
   rebuild, which the owner approves.

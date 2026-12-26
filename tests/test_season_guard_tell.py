@@ -515,3 +515,94 @@ class Answer(Files):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ------------------------------------------------------------------ the three new entries' words (25 Dec 2026)
+class NewKindsTell(unittest.TestCase):
+    def live(self):
+        doc, warns = SG.load(SG.DEFAULT)
+        self.assertEqual(warns, [])
+        return {e["id"]: e for e in doc["changes"]}
+
+    def case_rows(self, n, played=1):
+        import stats as ST
+        return [{"week": 2 + i, "cluster": ST.game_cluster(SEASON, 2 + i, "AA", f"B{i}"), "off": 0.0,
+                 "on": 0.42 + 0.02 * (i % 3 - 1), "actual": 1.0 if i < played else 0.0} for i in range(n)]
+
+    def test_case_form_words_say_cases_and_fit(self):
+        e = self.live()["qb_hurt_this_week"]
+        e = SG.update(e, SEASON, self.case_rows(17))
+        with mock.patch.object(SG, "applied", lambda _e: False):     # as once task 3 serves QB
+            self.assertTrue(SG.fired(e, SEASON))
+            page, wl = SG.page_line(e, SEASON), SG.wrap_line(e, SEASON)
+            for t in (page, wl):
+                check_words(self, t)
+                self.assertNotIn("Week", t)                 # cases, not weeks
+                self.assertIn("cases", t)
+            self.assertIn("1 of 17 played, said 42%", wl)
+            quiet = SG.update(self.live()["qb_hurt_this_week"], SEASON, self.case_rows(3, played=2))
+            check_words(self, SG.wrap_line(quiet, SEASON))
+            self.assertIn("2 of 3 played", SG.wrap_line(quiet, SEASON))
+            self.assertIsNone(SG.page_line(quiet, SEASON))
+        tal = SG.update(dict(self.live()["qb_hurt_this_week"], rule={"kind": "tally"}), SEASON, self.case_rows(17))
+        with mock.patch.object(SG, "applied", lambda _e: False):
+            self.assertEqual(SG.wrap_line(tal, SEASON), "QB hurt-game chance: 1 of 17 played, said 42%.")
+            self.assertIsNone(SG.page_line(tal, SEASON))
+
+    def test_position_already_off_reads_switched_off_and_no_page_line(self):
+        e = SG.update(self.live()["qb_hurt_this_week"], SEASON, self.case_rows(17))
+        with mock.patch.object(SG, "applied", lambda _e: True):
+            self.assertEqual(SG.wrap_line(e, SEASON), "QB hurt-game chance: switched off; not watched.")
+            self.assertIsNone(SG.page_line(e, SEASON))
+
+    def test_points_kinds_words_fit(self):
+        for gid in ("qb_own_model", "mate_in_doubt_mix"):
+            e = dict(self.live()[gid], seasons={str(SEASON): season(9, fire_week=7)})
+            with mock.patch.object(SG, "applied", lambda _e: False):
+                for t in (SG.page_line(e, SEASON), SG.wrap_line(e, SEASON)):
+                    check_words(self, t)
+                    self.assertIn("Week", t)
+
+    def test_public_board_never_carries_the_qb_benchmark(self):
+        import display
+        import ledger as L
+        p = {"id": "q1", "name": "A B", "pos": "QB", "team": "AA", "opp": "BB", "kickoff_utc": "2027-09-12T17:00:00Z",
+             "exp_pts": 18.0, "healthy_pts": 18.0, "p_play": 1.0, "own_pts": 18.0, "p_basis": "hurt",
+             "matrix": {"factors": [], "intercept": 1.0, "base": 1.0, "bench": 16.4}}
+        pub = json.dumps(display.public_board({"season": SEASON, "week": 1, "players": [p]}))
+        self.assertNotIn("bench", pub)
+        self.assertNotIn("16.4", pub)
+        with tempfile.TemporaryDirectory() as d:
+            rec = L.update({"season": SEASON, "week": 1, "players": [p], "generated_at": "2027-09-10T00:00:00Z"},
+                           Path(d), now=__import__("datetime").datetime(2027, 9, 10, tzinfo=__import__("datetime").timezone.utc))
+        e = rec["players"]["q1"]
+        self.assertEqual((e["bench_pts"], e["p_basis"]), (16.4, "hurt"))   # the private ledger keeps both
+        self.assertIn("bench_pts", L.FIRST_KEYS)
+
+    def test_grade_row_carries_the_guard_fields(self):
+        import datetime as dt
+        e = {"exp_pts": 10.0, "healthy_pts": 10.0, "pos": "WR", "team": "AA", "opp": "BB", "p_play": 1.0,
+             "kickoff_utc": "2026-10-04T17:00:00Z", "published_at": "2026-10-04T10:00:00Z", "bench_pts": 9.0,
+             "p_basis": "hurt", "matrix": {"factors": [{"factor": "mate_doubt", "points": 1.25},
+                                                       {"factor": "x", "points": 3.0}]}}
+        now = dt.datetime(2026, 10, 10, tzinfo=dt.timezone.utc)
+        kind, row = G.entry_row(2026, 5, "p", e, {"p": {"rec": 3, "off_snp": 30}}, {"rec": 1.0}, now)
+        self.assertEqual(kind, "row")
+        self.assertEqual((row["mate_doubt"], row["bench_pts"], row["p_basis"]), (1.25, 9.0, "hurt"))
+        self.assertIsNone(G._mate_doubt({"matrix": None}))
+        self.assertEqual(G._mate_doubt({"matrix": {"factors": []}}), 0.0)
+        merged = G.ledger_guard_rows([{"week": 5, "id": "p", "src": "own"}],
+                                     [{"week": 5, "id": "p", "src": "wide"}, {"week": 5, "id": "q", "src": "wide"}])
+        self.assertEqual([r["src"] for r in merged], ["own", "wide"])
+
+
+class CaseFormTooFew(unittest.TestCase):
+    def test_too_few_cases_says_cases(self):
+        e = {"id": "h", "label": "QB hurt-game chance", "pos": "QB", "rule": {"kind": "monitor_cases", "min_cases": 6},
+             "switch": {"kind": "hurt_served_week_pos", "remove": ["QB"]},
+             "seasons": {str(SEASON): {"state": "watch", "flag_after_week": None, "weeks_graded": 1,
+                                        "path": [{"week": 3, "rows": 1, "points": -0.2, "z": None, "played": 0,
+                                                  "said": 0.4}]}}}
+        with mock.patch.object(SG, "applied", lambda _e: False):
+            t = SG.wrap_line(e, SEASON)
+        self.assertEqual(t, "QB hurt-game chance: 0 of 1 played, said 40%; too few cases for a read; watching.")
