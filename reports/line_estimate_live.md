@@ -418,3 +418,158 @@ of them at the 0.1 the board shows, 253 startable. That is above the registered 
 it is 2.4% of served rows and under 300 on the startable subset the rule reads, so the scorer must say which count
 it applies before scoring. Cluster by `game`. Rank fields: `rank` (control), `rank_k` (K/DEF served control),
 `rank_level` (RB/WR/TE, this week's level among the origin's rows).
+
+## Full check (26 Dec 2026)
+
+**FULL CHECK: HOLDS.** K, DEF and RB/WR/TE team volume each hold on the registered rule, on a frame rebuilt from
+raw, with the guard set expected (none, none, {2024}). No switch was turned on in this task. Registered before any
+score: idea `line_estimate_on`, primary `full_check_nested_pick_into_live_readers`
+(`reports/registry/line_estimate_on.jsonl`, commit c142422e, 16:37 SAST); its one result line is in the same file.
+Decisions followed (`reports/owner_decisions.jsonl`): 26 Dec 2026 "Def, k and volume on" (switch on "after a full
+check; volume carries a season-guard entry for 2024"); 25 Dec 2026 "Adopt as written (Recommended)" (one season
+clearly worse is a guard, two block).
+
+### Miss size and pick-right (the registered primary, re-scored)
+
+`scripts/dev/lineest/score.py` unchanged, `scripts/protocol.py` of this branch (`protocol.RULE` =
+`season-guard-r3-2026-12-25`; branch and main now give the same reading). Control = today's estimate, scores exactly
+0 for every reader (`control_zero` true). Pooled = six seasons weighted equally; 2026 is one season among them.
+
+| Reader | Rows (served number changed) | Miss size, pooled | Startable, pooled | Close pairs, pooled | Path (`protocol.verdict`) | Guard | Expected realised | Holds |
+|---|---|---|---|---|---|---|---|---|
+| DEF | 7,938 (7,640) | **+2.37% (z 5.31)**, 5.171 -> 5.049 | +3.78% (z 6.0, n 3,229) | **51.6% -> 56.1% (+4.49 points, z 5.77, 29,705 pairs)** | 2-SE (6 of 6 seasons) | none | +1.635% | yes |
+| K | 7,099 (5,859) | **+0.16% (z 1.01)**, 3.730 -> 3.724 | +0.10% (z 0.47, n 2,829) | **51.7% -> 51.7% (+0.02, z 0.05, 54,170 pairs)** | sound | none | +0.026% | yes |
+| RB/WR/TE (SKILL) | 1,510 (531) | **+0.04% (z 0.32)**, 4.850 -> 4.848 | +0.01% (z 0.04, n 253: a thin cell) | **51.1% -> 50.6% (-0.50, z -0.89, 4,785 pairs)** | sound | 2024 (z -2.54) | +0.006% | yes |
+
+| Miss size by season (MAE gain; + = closer) | K | DEF | SKILL |
+|---|---|---|---|
+| 2021 | +0.25% (z 0.46, n 1,158) | +2.16% (z 2.59, n 1,358) | -0.60% (z -1.75, n 285) |
+| 2022 | +0.11% (z 0.32, n 1,250) | +2.90% (z 2.87, n 1,348) | +0.45% (z 1.38, n 290) |
+| 2023 | +0.24% (z 0.96, n 1,285) | +2.77% (z 2.93, n 1,366) | +0.82% (z 2.0, n 231) |
+| 2024 | +0.81% (z 2.08, n 1,187) | +1.33% (z 1.01, n 1,366) | **-0.60% (z -2.54, n 220)** |
+| 2025 | -0.33% (z -0.83, n 1,184) | +1.79% (z 1.63, n 1,362) | +0.16% (z 0.72, n 283) |
+| 2026 | -0.12% (z -0.38, n 1,035) | +3.41% (z 2.56, n 1,138) | -0.08% (z -0.41, n 201) |
+| Startable 2021 / 22 / 23 | 0.00 / -0.19 / +0.56% (z 0.0 / -0.41 / 1.67) | +2.07 / +5.50 / +3.43% (z 1.64 / 3.5 / 2.93) | -2.33 / +1.28 / +3.03% (z -3.31 / 1.49 / 2.31; n 24 / 48 / 44) |
+| Startable 2024 / 25 / 26 | +0.73 / -0.29 / -0.21% (z 1.29 / -0.46 / -0.4) | +4.00 / +3.52 / +4.36% (z 2.19 / 2.39 / 2.32) | -1.25 / +0.72 / +0.06% (z -2.26 / 1.13 / 0.12; n 45 / 70 / 22) |
+
+| Pick-right on close pairs by season (control -> candidate) | K | DEF | SKILL |
+|---|---|---|---|
+| 2021 | +0.08 (z 0.06, 6,673 pairs) | +6.94 (z 4.64, 5,151) | **-4.22 (z -3.11, 888)** |
+| 2022 | +0.27 (z 0.24, 10,024) | +4.36 (z 1.69, 6,358) | +1.16 (z 0.74, 773) |
+| 2023 | +0.13 (z 0.15, 12,645) | +5.89 (z 3.65, 5,965) | +3.56 (z 3.35, 688) |
+| 2024 | +0.43 (z 0.38, 9,427) | +1.92 (z 1.28, 4,483) | -3.20 (z -1.89, 531) |
+| 2025 | -0.27 (z -0.23, 7,735) | +4.04 (z 2.22, 4,081) | +0.80 (z 0.97, 1,182) |
+| 2026 | -0.50 (z -0.48, 7,666) | +3.80 (z 1.75, 3,667) | -1.11 (z -0.72, 723) |
+| Both startable, pooled | +0.07 (z 0.09, 11,987) | +3.88 (z 3.54, 9,782) | -0.46 (z -0.38, 1,238) |
+
+- **The registered rule, per reader.** (a) `protocol.verdict` adopts: DEF 2-SE, K sound, SKILL sound with one
+  season below z -2 (2024), which the owner's rule turns into a guard. (b) Close pairs pooled z >= -1: DEF 5.77,
+  K 0.05, SKILL -0.89. (c) Guard set as expected: none, none, {2024}. SKILL has 531 changed player-weeks (bar 300).
+  The control scores exactly 0. Every frame reader rebuilt. No adopting path changed from the first run.
+- **What the numbers say, plainly.** DEF is a clear win on both measures in every season. K is level (no measurable
+  gain, no harm). RB/WR/TE volume is level on miss size and slightly worse on close pairs, 0.11 inside the bar
+  (z -0.89 against -1); it buys nothing measurable (+0.006% expected) and carries the 2024 guard. Two things the
+  rule does not read, shown so they are not hidden: the SKILL close pairs of 2021 (z -3.11) and its startable rows
+  of 2021 (z -3.31 on 24 rows) and 2024 (z -2.26 on 45 rows); the season check reads all-row miss size by season,
+  where only 2024 is below -2.
+- **`score.py` also prints the first registration's diagnostics** (closing line, neutral line, each rating alone).
+  They are that scorer's fixed output, not new variants; none is recorded under `line_estimate_on` and none can
+  adopt.
+
+### Rebuilt from raw against the saved frame
+
+The saved files were moved aside first (`.cache/lineest/saved_r1/`, `.cache/futurenext/lines_b.saved_r1.json.gz`)
+and compared only after the score was written. Rebuild: `lines.py run`, `frame.py rows`, `frame.py run 2021 ... 2026`,
+`frame.py summary` (about 5 minutes in all; every check in the summary is 0.0: today's estimate against lines.py's
+e0 on every team-week, volume against the rows).
+
+| | First run (saved frame) | Checker's clean rebuild | This rebuild |
+|---|---|---|---|
+| DEF | +2.33% (z 5.2), 2-SE, 7,914 rows | +2.37% (z 5.31) | +2.37% (z 5.31), 2-SE, 7,938 rows (+24) |
+| K | +0.15% (z 0.97), sound, 7,071 rows | +0.16% (z 1.01) | +0.16% (z 1.01), sound, 7,099 rows (+28) |
+| SKILL | +0.04% (z 0.32), 2024 z -2.54, sound + guard, 1,510 rows | identical | identical: 1,510 rows, 531 changed |
+| Close pairs | DEF +4.49 (z 5.76); K 0.00 (z 0.01); SKILL -0.50 (z -0.89) | DEF +4.49 (z 5.77); K +0.02 (z 0.05) | DEF +4.49 (z 5.77); K +0.02 (z 0.05); SKILL -0.50 (z -0.89) |
+
+- **2021-25: every frame file identical** to the saved one (rows and lines, all four readers).
+- **2026 differs only by games played since the first run.** K and DEF: Week 16 rows are now graded (+28 K, +24 DEF
+  graded rows) and 16 new rows each for the Week 17 games already played; on rows both frames hold, the control
+  and the nested pick are unchanged (only the closing-line diagnostic moved, 53 K and 44 DEF values). 2026 moves
+  from z 2.33 to 2.56 at DEF and from -0.48 to -0.38 at K. SKILL: no line-reading value moved; 128 group A rows
+  (which read no line and enter no paired difference) show a different served number from today's refit.
+- This rebuild equals the checker's clean rebuild to the last digit shown.
+
+### Live replay, switch on against off (descriptive; decides nothing)
+
+Pre-kickoff replays of Weeks 12, 13 and 14 of 2026, owner's board, full builds, network blocked, each side on its
+own copy of the tree and of the cache. Same two scratch-only changes as the first diff, on both sides: posted
+lines for weeks after next blanked (as a live build sees them), waivers built from today's rosters. On = a scratch
+switch file with K, DEF and volume true; the repo's switch file is untouched. **No reader raised; no fallback
+warning** (the estimate was built each time, kind R_mix, 0 warnings from `line_estimate`; the page warnings are
+the same three on both sides: RB, WR and TE "use the earlier model this build", the replay's own, unrelated).
+The estimate answered 2,207 / 1,719 / 1,146 calls (K 100 / 75 / 50, DEF 78 / 60 / 42, volume 2,029 / 1,584 / 1,054).
+
+| | Week 12 (weeks 14-17 move) | Week 13 (15-17) | Week 14 (16-17) |
+|---|---|---|---|
+| Board fields changed (of ~28,000) | 1,236 | 1,159 | 1,470 |
+| This week and next week, any player | none | none | none |
+| My RB/WR/TE/QB rest of season | none | none | none |
+| My K (Bates) | W14 8.33 -> 8.51, W16 7.43 -> 7.77, W17 7.03 -> 7.28; value 7.95 -> 8.08 | W16 7.52 -> 7.70; value 7.85 -> 7.88 | W16 7.53 -> 7.71; value 7.83 -> 7.88 |
+| My DEF (Buccaneers) | W14 9.5 -> 7.4, W15 9.1 -> 9.0, W16 8.3 -> 7.9, W17 7.3 -> 6.7; value 8.88 -> 8.35 | W15 9.2 -> 9.1, W16 8.5 -> 7.9, W17 6.8 -> 6.6; value 8.44 -> 8.26 | W16 10.1 -> 8.2, W17 7.6 -> 7.2; value 8.72 -> 8.15 |
+| Free-agent K listed: rest of season moved | 6 of 7, mean 0.11 (Santos 7.21 -> 7.39) | 6 of 7, mean 0.05 (Zvada 8.10 -> 7.93) | 7 of 8, mean 0.12 (Slye 7.84 -> 7.58) |
+| Free-agent DEF listed: rest of season moved | 6 of 6, mean 0.61 (Patriots 6.87 -> 8.12, Bills 9.07 -> 8.22) | 5 of 5, mean 0.62 (Eagles 7.72 -> 8.72, Commanders 8.04 -> 7.24) | 6 of 6, mean 0.50 (Eagles 5.72 -> 6.70, Browns 9.57 -> 8.75) |
+| K/DEF streams (this week) | same order, same numbers | same | same |
+| K rest-of-season switch list | same order | Santos in, Boswell out | Dicker passes Zvada; Santos in, Slye out |
+| DEF rest-of-season switch list | Steelers pass Bills; Patriots, Eagles in | Eagles up to 2nd; Ravens in | **Steelers pass Browns**; Falcons, Patriots in |
+| Plan steps | none, both sides | none, both sides | none, both sides |
+| Plan, other lines | identical | on adds "Switch to Steelers not claimed ... Worth under $1" | considered switch **Browns (+2.2) -> Steelers (+0.8)**, both "Worth under $1 · no claim" |
+| K/DEF cards | same | DEF: "no free agent is clearly better" -> "switching to Steelers isn't worth a claim" | DEF: "switching to Browns ..." -> "switching to Steelers isn't worth a claim" |
+| Bids | same ($0) | none | none |
+| Best adds, drop list, held | same (Rodriguez; Strange, Etienne) | same (0 adds; 3 drops) | same (0 adds; 3 drops) |
+| Suggestions | "Playoff schedule hurts Buccaneers (-14%)" -> "(-11%)" | "Playoff schedule hurts Bates (-8%)" -> "hurts Buccaneers (-11%)" | same |
+| Future lineups | same starters; totals W14 110.9 -> 109.0, W17 111.9 -> 111.6 | same starters; W16 114.1 -> 113.7 | same starters; W16 119.5 -> 117.8 |
+
+- Week 12 reproduces the first diff number for number (Bates, Buccaneers, Bills 9.07 -> 8.22, Steelers 8.32 -> 8.75,
+  "-14%" -> "-11%").
+- **Why no plan step: my FAAB today is $0**, and the replay's waivers come from today's rosters, so every move is
+  "worth under $1 · no claim" on all three weeks, either side. On the method as written, **plan steps stay
+  untested.**
+- **One extra pair, a third scratch change (my FAAB put back to $250, both sides), Week 14.** Both sides then have
+  one plan step, and it differs: off **"Claim Browns for $2, drop Buccaneers"** ("Rest of season 9.6 a week vs
+  8.7"), on **"Claim Steelers for $2, drop Buccaneers"** ("9.3 vs 8.2"). Same bid, same drop, different defence.
+  So the switch does change a claim when one is affordable. One case proves nothing about which is right (Week 15,
+  the only graded week after next: Steelers 11, Browns 4); the frame's 29,705 DEF close pairs are the evidence.
+- The Week 12-14 moves are all K and DEF. No RB/WR/TE card moved because every rostered and listed one has a model
+  row (group A), which reads no line.
+
+### `waivers.usage_priced` (the second look's usage number; not in the frame)
+
+It prices `Ctx.skill_ros(prof, wk, 1.0)`, which reads team volume, for every free-agent RB/WR/TE target with a
+model row. Recorded on every call of the three replays:
+
+| | Week 12 | Week 13 | Week 14 |
+|---|---|---|---|
+| Free agents priced | 172 | 148 | 160 |
+| Value moved | 137 (WR 68, TE 42, RB 27) | 109 (WR 48, TE 41, RB 20) | 107 (WR 52, TE 31, RB 24) |
+| Mean move, movers (points a week) | 0.047 | 0.050 | 0.053 |
+| Largest move | -0.18 (Hollins 9.30 -> 9.12) | -0.19 (Lemon 8.33 -> 8.14) | -0.20 (Goedert 5.42 -> 5.22; Croskey-Merritt 13.11 -> 12.91) |
+| Largest single week | 0.43 (Douglas W17 8.98 -> 8.55) | 0.45 (Fields W15 9.50 -> 9.05) | 0.53 (K. Allen W17 11.64 -> 11.11) |
+| This week or next week moved | none | none | none |
+| Second-look rows, off / on | 0 / 0 | 0 / 0 | 0 / 0 |
+
+- **No second-look decision flips**: the list is empty on both sides of every replay (and of the FAAB pair), so
+  there was also none to flip. The moves are at most a fifth of a point a week, so only a free agent that close to
+  the second look's bar over the drop could cross it.
+
+### Not run
+
+- The live Week 16 board: it holds no week after next, so nothing moves on it.
+- Other teams' boards: the replays are the owner's board only.
+- A plan step on the method as written (FAAB $0 today); the one step seen needed the extra FAAB change.
+- A graded check of plan steps or streams (the replays describe what moves, not whether it was right).
+- `qb_later_weeks` (reads no estimate) and anything beyond +5 weeks (the frame grades +2..+5; the formula is
+  extrapolated further out, as before).
+- Nothing was tuned, and no variant other than the registered primary was scored for `line_estimate_on`.
+- The switch file, `data/season_guard.json`, tests, runtime scripts and `CLAUDE.md` are unchanged: the switch-on
+  (K, DEF, volume true, with the 2024 guard entry for volume) is the next task's, by the owner's decision above.
+- Reproduce: `python scripts/dev/lineest/score.py` on the rebuilt frame, then
+  `python scripts/dev/lineest/record_on.py` (prints the per-reader hold; `--record` appended the registry line).
