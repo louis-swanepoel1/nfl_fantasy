@@ -123,14 +123,21 @@ class WideWindow(unittest.TestCase):
         import model
         D = self.D
         idx = D.is_wide & (D.pos == "QB") & D.trainable & (D.season <= 2020)
-        w_cut = E.ramp_weights(D, idx, 2020, first=2012)
-        with E.lifted_cut():
-            w_free = E.ramp_weights(D, idx, 2020, first=2012)
-        old = D.season[idx] < 2014                  # seven and eight seasons back
-        self.assertEqual(float(w_cut[old].sum()), 0.0)
-        self.assertGreater(float(w_free[old].sum()), 0.0)
-        self.assertTrue(model.fit_seasons()["ramp_cut"])      # restored after the block
-        self.assertTrue(np.array_equal(E.ramp_weights(D, idx, 2020), E.ramp_weights(D, idx, 2020, first=None)))
+        saved = model._FIT_SEASONS
+        try:
+            # pin the cut ON here, whatever data/fit_seasons.json ships (the owner lifted it on 25 Dec)
+            model._FIT_SEASONS = {"ramp_cut": True, "ramp_renorm": False, "warning": None}
+            w_cut = E.ramp_weights(D, idx, 2020, first=2012)
+            with E.lifted_cut():
+                w_free = E.ramp_weights(D, idx, 2020, first=2012)
+            old = D.season[idx] < 2014                  # seven and eight seasons back
+            self.assertEqual(float(w_cut[old].sum()), 0.0)
+            self.assertGreater(float(w_free[old].sum()), 0.0)
+            self.assertTrue(model.fit_seasons()["ramp_cut"])      # restored after the block
+            self.assertTrue(np.array_equal(E.ramp_weights(D, idx, 2020),
+                                           E.ramp_weights(D, idx, 2020, first=None)))
+        finally:
+            model._FIT_SEASONS = saved
 
     def test_walk_window_lifts_the_cut_for_pre2021_fits_whatever_the_file_says(self):
         """walk_window fits every pre-2021 season with the six-season cut lifted (lifted_cut), seasons from 2021
