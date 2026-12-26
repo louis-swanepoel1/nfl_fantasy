@@ -33,6 +33,7 @@ Claude-Session: https://claude.ai/code/session_01JLYG4YP2hKJTYWyZYUPUpY
 - Adoption: protocol.verdict with protocol.season_check (owner, 24 Dec: 2026 is one season, not the final call): 2-SE and small-win need two thirds of seasons won or tied; sound path pooled and targeted z >= -1; any single season (2026 included) blocks only below z -2. Report results pooled and season by season, 2026 as one season among them. Pre-register the one primary with protocol.Registry BEFORE scoring; report every variant. Nested walk-forward for anything tuned. Read reports/derivation_protocol.md.
 - Judge on miss size (MAE vs actual fantasy points) AND pick-right on close pairs; lead with those.
 - Read only the rules_detail.md sections named.
+- Topic rules live in .claude/rules/<topic>.md and are part of the rules (owner, 26 Dec 2026: "Split it, rules unchanged (Recommended)"); one loads when you open a file its paths match. Before changing anything, read the rules files the brief names and any whose paths match the files you will change.
 - OWNER DECISIONS (owner, 26 Dec 2026: "Do all three (Recommended)"): before acting, read reports/owner_decisions.jsonl (one JSON line per owner answer: date, verbatim quote, decision, binds, supersedes). Read the worktree's copy and \`git show origin/main:reports/owner_decisions.jsonl\`; use every line either has. A later line overrides one it supersedes. These decisions bind over the brief and this prompt: where they conflict, follow the decision and say so in your report (quote the line).
 `
 

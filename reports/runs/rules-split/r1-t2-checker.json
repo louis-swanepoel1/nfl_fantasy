@@ -1,0 +1,11 @@
+{
+ "id": "t2-checker",
+ "status": "done",
+ "commits": [
+  "1b409553",
+  "2563b6d8",
+  "531bcf7f",
+  "f00b85ec"
+ ],
+ "summary": "PASS on all 9 criteria (a) to (i) of rules_split/verbatim_move_6_files. No MAE or pick-right exists for a docs-only move, so none is claimed. rules_split_check.py --base origin/main: 'rules split: 0 missing, 0 errors'; it compares bytes exactly against BASE's 212 non-blank lines and finds 7 lines beyond BASE in CLAUDE.md (6 pointers + the Working agreement line). docs_check.py --base origin/main, now reading .claude/rules/*.md: 'missing lines and tokens: 0'; all 470 backticked names absent from the new CLAUDE.md are in a rules file. Sizes: CLAUDE.md 120,039 B / 225 lines / 29,278 tok -> 52,184 B / 138 lines / 12,728 tok; page 26,810, waivers 14,748, blend 14,114, injuries 8,398, keepers 5,564, auto-subs 4,325 bytes. Mutation proof on waivers.md line 32: deleting it or changing one word makes both checkers exit 1; changing only the indent makes rules_split_check exit 1 (docs_check normalises whitespace). Each change was reverted. Gate: test_dev_tools 26 OK; full gate --no-numpy: 4397 tests OK (skipped=103), 177 modules. Readers: only docs_check.py opens CLAUDE.md. pm-round.js COMMON gains the rules-files line (node --check OK). The PM prompt has no rules_detail brief line, so nothing else changed there. rules_detail.md +1 line after line 329. No restores were needed in CLAUDE.md or the rules files. Open questions: board.yml paths-ignore lacks .claude/rules/** (a rules-only merge starts a build; not edited); cited modules outside paths (page: model, waivers, stakes, bid_value, matrix...; injuries: model, waivers, qb_context...; blend: model, own_model, game_wx; waivers: model, suggestions); path-scoped files load only on a matching open, so briefs must name them. Files: scripts/dev/docs_check.py, scripts/dev/rules_split_check.py, tests/test_dev_tools.py, .claude/workflows/pm-round.js, reports/rules_detail.md, reports/rules_split.md. As step 6 asked, a record line was appended to reports/registry/rules_split_20261226.jsonl; nothing was re-registered."
+}
