@@ -6,6 +6,7 @@ from __future__ import annotations
 import statistics
 from collections import defaultdict
 
+import line_estimate as LE
 from model import LAST_REG_WEEK, Ctx, season_share, season_weights, wls
 from sources import num
 
@@ -252,7 +253,7 @@ class KickerModel:
         g = d.games.get((team, week))
         if g is None:
             return None
-        spread, total, _ = d.lines(team, week)
+        spread, total, _ = LE.lines(d, team, week, "K", self.ctx)      # Data.lines unless its switch is on
         implied = (total or 44.0) / 2 + (spread or 0.0) / 2
         base = self.coef[0] + self.coef[1] * implied + self.coef[2] * (1.0 if g["dome"] else 0.0)
         return base + self.resid.get(self._gsis(sp), 0.0)
@@ -332,7 +333,7 @@ class DefenseModel:
             v = self.components(team, week)
             if v is not None:
                 return v
-        spread, total, _ = d.lines(team, week)
+        spread, total, _ = LE.lines(d, team, week, "DEF", self.ctx)    # Data.lines unless its switch is on
         opp_implied = (total or 44.0) / 2 - (spread or 0.0) / 2
         pressure = self._pressure(d, team, min(d.week, week))
         if pressure is None:

@@ -18,6 +18,7 @@ from urllib.parse import quote_plus
 
 import derived_r6
 import gameclock as GC
+import line_estimate as LE
 import lineup as LU
 import own_model as OM
 import playoff_weight
@@ -658,7 +659,7 @@ class TeamModel:
                "base_car": recent_team(d, team, before, "car")}
         if (team, week) not in d.games or out["base_att"] is None:
             return out
-        spread, total, proxy = d.lines(team, week)
+        spread, total, proxy = LE.lines(d, team, week, "volume", getattr(self, "ctx", None))   # Data.lines unless on
         out["proxy_lines"] = proxy
         for key, base in (("att", out["base_att"]), ("car", out["base_car"])):
             a, b, c, dd = self.coef[key]
@@ -788,6 +789,7 @@ class Ctx:
             d.id_map = inp.id_map
         self.prev = next((d for d in self.seasons if d.season == inp.season - 1), None)
         self.tm = TeamModel(self.seasons, inp.season)
+        self.tm.ctx = self          # line_estimate's page warnings (inp.warnings)
         self.matchups = Matchups(self.cur)
         self.prior = position_rates(self.seasons, self.s, inp.season)
         self._profiles = {}

@@ -1,0 +1,4 @@
+{
+ "note": "Later-week line estimate (scripts/line_estimate.py): for weeks after next with no posted line, the reader on reads lines.py's nested pick (ridge ratings on points and posted lines, settings picked on earlier seasons only) instead of model.Data.lines' last-8-games average. This week, next week and posted lines never change. K: kdef.KickerModel.project; DEF: kdef.DefenseModel.project; volume: model.TeamModel.project (RB/WR/TE later weeks on the volume path). Evidence reports/line_estimate_live.md (idea line_estimate_live): DEF passed on the 2-SE path, K on the sound path, volume on the sound path with a 2024 guard (owner's rule of 25 Dec 2026). All off; a switch changes only on the owner's word.",
+ "readers": {"K": false, "DEF": false, "volume": false}
+}
