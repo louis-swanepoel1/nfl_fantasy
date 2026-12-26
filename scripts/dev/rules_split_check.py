@@ -3,7 +3,7 @@
 Owner, 26 Dec 2026: "Split it, rules unchanged (Recommended)": the rules stay word for word, moved into topic
 files loaded by path; the chief of staff checks nothing is lost.
 
-Usage: python3 scripts/dev/rules_split_check.py [--base GIT_REF]   (GIT_REF defaults to origin/main)
+Usage: python3 scripts/dev/rules_split_check.py [--base GIT_REF]   (GIT_REF defaults to a4632db9, the registered BASE: main before the split)
 
 Checks, byte-exact (no whitespace normalising; blank lines are ignored):
  (a) every non-blank line of the base CLAUDE.md is a whole line of the new CLAUDE.md or of a rules file;
@@ -193,7 +193,7 @@ def git(*args, check=True):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--base", default="origin/main")
+    ap.add_argument("--base", default="a4632db9492a38fac17d90aec19330858ac3470c")  # the registered BASE; origin/main stops being it once the split merges
     a = ap.parse_args(argv)
     base_text = git("show", f"{a.base}:{CLAUDE}").stdout
     rules = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / RULES_DIR).glob("*.md"))

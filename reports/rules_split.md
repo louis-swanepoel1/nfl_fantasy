@@ -126,3 +126,20 @@ Offline tests (`tests/test_dev_tools.py`, classes `RulesSplit`): a clean split p
    Hub files such as `scripts/model.py` are left out of page.md on purpose (registration).
 3. A path-scoped file loads only when a matching file is opened, so a worker that never opens one (research, a new script) never sees those rules. Every brief must still name the rules files the job needs, as the new Working agreement line and the pm-round.js COMMON line say.
 4. docs_check stays whitespace-normalised, so it misses an indentation change. rules_split_check is the byte-exact proof and should run on any later edit of the rules files.
+
+## Project manager's review (26 Dec 2026)
+
+**Verdict: PASS on the pre-registered primary `verbatim_move_6_files`, criteria (a) to (i).** This is a docs-only move, so `protocol.verdict` has nothing to score: there is no miss size (MAE) and no pick-right, and none is claimed. The registered measure is pass/fail, and that is the verdict reported. One variant was registered and one was run (the primary); there are no others.
+
+- **Re-run by me at the last commit:** `rules_split_check.py --base origin/main` prints "rules split: 0 missing, 0 errors"; `docs_check.py --base origin/main` prints "missing lines and tokens: 0"; `gate.py --no-numpy --only tests.test_dev_tools` runs 26 tests OK; `node --check .claude/workflows/pm-round.js` passes. Sizes match the table above (CLAUDE.md 138 lines, 52,184 bytes). The six rules files are tracked and not ignored.
+- **Fresh checker:** no gaps. Its own byte-exact script placed 212 of 212 BASE lines, its mutation test failed both checkers, and its full gate with numpy hidden ran 4397 tests OK (skipped=103).
+- **Owner decision followed:** {"date": "2026-12-26", "quote": "Split it, rules unchanged (Recommended)"}. No conflict with the brief.
+- **Switches:** none touched. `data/own_switch.json`, `data/blend_switch.json` and every model constant are as on main; the diff has no file under `data/` and no script outside `scripts/dev/`.
+- **Steps that ran on Opus because Fable was limited:** none.
+- **One small fix by me (review finding N4):** `rules_split_check.py` defaulted to `--base origin/main`, which stops being the pre-split text once this merges (95 errors against `--base HEAD`). The default is now the registered BASE commit a4632db9, so the check keeps working after the merge.
+
+**Still open, not blocking (for the chief of staff):**
+1. Load gaps: a rules file loads only when a file in its `paths:` is opened. `scripts/model.py` loads auto-subs only, `scripts/waivers.py` waivers only and `scripts/own_model.py` nothing, though injuries, page and blend rules cite them. Until the paths are widened, every brief must name the rules files the job needs (the new Working agreement line says so).
+2. `.github/workflows/board.yml` `paths-ignore` lacks `.claude/rules/**`, so a rules-only merge starts a build. Not edited here (outside the brief).
+3. The checker counts 7 pointer-shaped lines but does not pin their wording, so a reworded pointer would pass.
+4. Four cross-references keep their words but now point into another file ("(below)", "(League, above)", "(Page)", "rule 8's start test").
