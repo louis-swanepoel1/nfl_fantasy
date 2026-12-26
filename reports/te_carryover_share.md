@@ -7,6 +7,10 @@ Research only: nothing live changed, no switch touched.
 
 ## In short
 
+**Call: not adopted.** The adopt rule was never reached: the stage-1 gate failed (test 4: the Base TE number's miss
+size, pooled z -1.2 and vol-moved rows z -1.1, against a bar of -1). The TE share improves (+1.36%, z +4.2), but the
+TE points do not follow. No switch, no code, no test was added; `TE_CARRY_ON` does not exist (see "Wiring: none").
+
 **Stage-1 gate: FAIL (test 4). Recorded as "no form passes stage 1". Nothing is wired; no Blend arm is built;
 stage 2 does not run.**
 
@@ -157,3 +161,54 @@ derived on WR rows and never chosen on TE.
 - Base rows stop at 2026 Week 12 (the rows the Base store holds); Weeks 13 on are not in this reading.
 - The changed-team lead (carry only for a TE on the same team) was not tested: it would be a new registered idea,
   and it was seen here first, so it carries hindsight.
+
+## Not adopted: why
+
+1. The registered order is share first, Base points second, served Blend third. The share passed (tests 1-3); the
+   Base TE number did not (test 4): pooled -0.035% (z -1.2) and rows whose vol moved 0.05+ -0.041% (z -1.1), both
+   under the sound-path bar of z -1. Close pairs were level (-0.05 points, SE 0.13), the top 12 were level (z -0.5).
+2. By the registered rule a stage-1 fail records the primary as "no form passes stage 1" and forbids the Blend arm,
+   so the primary's adopt rule (seed-mean MAE path, each seed z >= -1, top 12, rows G changes, close pairs, season
+   count) was never evaluated. There is no served TE number to report, pooled or by season.
+3. It is not a form problem: every other form scored on points (F_TE, the pooled-best (p), (q) and (w)) lands at
+   z -1.1 to -1.7 with 2023 below -2, so none would have passed either.
+4. Reading: a better share does not reach TE points here. Why is not measured; a guess, untested, is that the gain
+   sits at games 3-4 and on same-team TEs, where the Base model's other inputs already carry the information. The
+   WR switch (approved by the owner) is unaffected: this result is TE only.
+
+## Every registered variant and its result
+
+| Variant | Result |
+|---|---|
+| `served_seedmean_g` (PRIMARY) | no form passes stage 1 (gate FAIL, test 4); not adopted; no served arm |
+| `share_cells_all` | 197 cells on TE share; pooled optimum (p) 0.25/24/17 +1.43% (z +4.8); plateau 22 cells |
+| `extension_te_1` | k 44 / 60 / no fade all level with k 24-34 (+1.42% to +1.43% at c 0.25): the open edge closed |
+| `share_nested_all` | nested picks 2022-26 +1.36% (z +4.2); F_TE = (p) 0.25/60/12 |
+| `share_form_choice` | F_TE minus W +0.14% (z +1.1), under 2 SE: G = W = (p) 0.4/24/17 |
+| `share_bands` | gain at games 3-4, same team (+2.03%, z +4.5), top 12 (+3.07%, z +4.0); changed team W -1.43% (z -1.0) |
+| `base_points_g` | Base MAE -0.035% (z -1.2); moved 0.05+ z -1.1; top 12 z -0.5; close pairs -0.05 (SE 0.13); 2023 z -2.5 |
+| `base_points_others` | F_TE z -1.1, best (p) z -1.2, best (q) z -1.2, best (w) z -1.7: none would pass |
+| `stage1_gate` | FAIL (tests 1, 2, 3, 5 PASS; 4 FAIL) |
+| `served_seed1` | not run (stage-1 gate FAIL; no Blend arm built) |
+| `served_seed2` | not run (stage-1 gate FAIL; no Blend arm built) |
+| `served_noise_s1_s2` | not run (stage-1 gate FAIL; no Blend arm built) |
+| `served_changed_rows` | not run (stage-1 gate FAIL; no Blend arm built) |
+| `served_trigger_overlap` | not run (stage-1 gate FAIL; no Blend arm built) |
+| `served_wr_rb_untouched` | not run (stage-1 gate FAIL; no Blend arm built) |
+| `named_latest_week` | on the Base rows' latest week (2026 Week 12), top 12 TE: targets move 0.24 (max 1.02), points 0.06 (max 0.15) |
+
+## Wiring: none
+
+- `scripts/model.py`, `scripts/own_model.py` (FIELDS_VERSION 20), `tests/`, `.github/workflows/board.yml`: unchanged
+  on this branch. The WR carry-over lines (`WR_CARRY_ON`, `WR_CARRY_POS`, `WR_CARRY_FORM`) are untouched, so this
+  branch merges with `claude/wr-carryover-share` without conflict.
+- Nothing to switch on, so there is no switch-on cost. Should a later idea pass, the WR switch-on
+  (`reports/wr_carryover_share.md`, "What switching on needs") is the pattern: an OFF switch beside the WR lines, a
+  FIELDS_VERSION bump one above main's, TE stores and walk-forward rebuilt and saved to `blend-train` on the owner's
+  word.
+
+## For the chief of staff (BACKLOG.md note; this job edits neither BACKLOG.md nor CLAUDE.md)
+
+> TE carry-over share (owner, 25 Dec: "I believe recent targets matter"): tested 26 Dec, **not adopted** — TE share
+> +1.36% (z +4.2), but the Base TE number -0.035% (z -1.2), gate test 4 failed; no served arm, nothing wired.
+> Lead only (hindsight, unregistered): carry for same-team TEs only; `reports/te_carryover_share.md`.
