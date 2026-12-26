@@ -7,7 +7,9 @@ passes. Registered before any version-21 score: `reports/registry/next_week_wr_o
 idea `next_week_only_wr_v21`, primary `this_week_recipe_at_plus1_wr_v21`. It is a confirmation of the WR result in
 `reports/future_next_week.md` (test A), not a new idea.
 
-**Status: task 2 of 3 done. Scored. Result: PASS (no season guard needed). The switch is task 3's; nothing live changed.**
+**Status: all three tasks done and reviewed. Result: PASS (no season guard needed). On this branch
+`data/next_week_switch.json` has WR true, RB and TE false. One thing is open: the switch's wiring is not in main yet
+(it rides in open PR 151), so this branch is not a switch-only PR until that merges. See "PM review".**
 
 ## Result
 
@@ -36,7 +38,7 @@ Same 7,943 graded WR next-week games (2021-26), none lost or gained; the no-chan
 - The switch moves 16.5% of WR next-week numbers by half a point or more (21.4% for starters), 0.2% by two points.
 
 **What this allows.** Per the owner's line ("Re-check, then on (Recommended)", 26 Dec 2026): `data/next_week_switch.json`
-WR true in its own PR; RB and TE stay false. That is task 3; this task changed nothing live.
+WR true in its own PR; RB and TE stay false. Task 3 set it ("Switch-on" below).
 
 ## Season by season (2026 is one season among six)
 
@@ -375,3 +377,50 @@ own small job with a test.
 **Monitoring:** a full check after four graded weeks with the switch on, i.e. next season (the ledger records
 `next_week_recipe` on each build, so next-week WR numbers can be graded by recipe). Until then the switch stays as set and
 changes only on the owner's word.
+
+## PM review (26 Dec 2026)
+
+**The result stands; the branch is not yet a switch-only PR.**
+
+Re-run by the reviewer, on the committed version-21 inputs:
+- `python3 scripts/dev/futurenext/score_a21.py run`: RESULT PASS, guard state none. 7,943 rows; miss size +0.322%
+  (z 3.45); close pairs +0.801 points (z 2.08); five-week sum +0.208% (z 4.17); starters z 1.59.
+  `protocol.verdict`: adopt, small-win path, pooled +0.33% (z 3.53), 6 of 6 seasons won or tied (4 needed), rule
+  `season-guard-r3-2026-12-25`, expected realised +0.049%. Seasons, variants and the version-20 diagnostic match the
+  tables above; the working tree is clean afterwards (`reports/next_week_wr_on.json` unchanged).
+- Numpy hidden: `tests.test_next_week_switch`, `tests.test_blend_live`, `tests.test_public_board`,
+  `tests.test_ledger`: 149 tests OK. The fresh checker's `gate.py --no-numpy`: 175 modules, 4,329 tests OK.
+- This project's commits (83ca3157..HEAD) touch only `data/next_week_switch.json`, the two test files, `reports/` and
+  `scripts/dev/futurenext/`. Nothing on the don't-touch list; `data/season_guard.json` unchanged (no season below
+  z -2). No step ran on Opus in place of Fable.
+
+**The fresh checker's gap: "in its own PR" is not met yet. Open.** It is real:
+- `git show origin/main:data/next_week_switch.json` fails: the switch file and its wiring are not in main.
+- The wiring (6e69f05f: `scripts/blend_live.py`, `model.py`, `display.py`, `ledger.py`, `with_without.py`,
+  `board.yml`, `tests/test_next_week_switch.py`) and the checkpoint 5157de4f (two `scripts/dev/futurenext/` files) come
+  from `claude/future-next-week`, an ancestor of this branch with no PR of its own.
+- One correction to the checker: both commits are also ancestors of `claude/line-estimate-live`, **open PR 151**
+  (to main), where the switch file has every position false. So once PR 151 merges (a merge commit, as the repo
+  uses), a PR from this branch against main holds only this project's commits: the switch, two tests, reports, dev
+  scripts.
+- A reviewer cannot close it: it needs a merge, and agents neither push nor merge. Until PR 151 (or a wiring-only PR)
+  is in main, a PR from this branch would carry the wiring with the switch-on, which is not what the owner's line
+  says.
+
+**Two things the owner's line rests on that main does not hold yet**
+- The decision line itself ("Re-check, then on (Recommended)") is line 81 of `reports/owner_decisions.jsonl` at
+  22a50e9f on `origin/claude/derive-constants` only; main's and this branch's copies have 79 lines without it. It was
+  not copied here (an append on two branches would conflict); it should be in main before or with this PR.
+- "Future weeks should use the same model that is used for "this week"" (25 Dec) is in `BACKLOG.md` and
+  `reports/future_same_model.md`, not in the decisions file.
+
+**What the replay did and did not show** (see "Switch-on")
+- The before/after top-36 table is the switch's numbers with every drift guard bypassed. With the guards applied, the
+  Week 16 replay served no change at all: the WR column guard tripped (no forecast in an offline replay), and with
+  that set aside the next-week output guard tripped (+0.75 against a band ending at +0.65) and kept today's numbers
+  with a page warning.
+- So the first live builds are the first evidence of how often the switch's numbers are served. If
+  `_next_this_guard` trips on ordinary weeks, the owner sees a WR page warning on those builds and today's numbers.
+  Checking that guard's band (this-week band against the later-weeks band) is a `blend_live.py` job of its own.
+- Week 15 was not replayed (recorded responses cover Week 16 only), and a Week 16 build has no week after next; the
+  unit test covers that part.
