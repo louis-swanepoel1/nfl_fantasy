@@ -728,9 +728,8 @@ _CACHE: dict = {}
 
 
 def projector_for(U) -> QBProjector:
-    if id(U) not in _CACHE:
-        _CACHE[id(U)] = build(U)
-    return _CACHE[id(U)]
+    import obj_cache   # keyed by U's identity, dropped when U is freed (a reused id never reads it)
+    return obj_cache.get(_CACHE, U, lambda: build(U))
 
 
 def qb_value(U, season: int, week: int, gsis: str, team: str, as_starter: bool = False) -> dict | None:
