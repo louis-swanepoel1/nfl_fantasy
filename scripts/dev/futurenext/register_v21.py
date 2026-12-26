@@ -66,7 +66,7 @@ def main():
     for name, spec in DIAG.items():
         R.register(IDEA, name, "DIAGNOSTIC, never adoptable (frame, control and losses as the primary's): " + spec,
                    primary=False)
-    print(P.registry_table(R) if hasattr(P, "registry_table") else "registered")
+    print(P.registry_table(REG))
 
 
 if __name__ == "__main__":
