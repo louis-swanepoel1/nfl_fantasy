@@ -42,7 +42,21 @@ def load_old():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-OLD = load_old()
+try:
+    OLD = load_old()
+    OLD_ERROR = None
+except RuntimeError as e:          # protocol.py changed under the stored patch: the OLD comparisons fail, the rest run
+    OLD, OLD_ERROR = None, str(e)
+
+
+class NeedsOld:
+    def setUp(self):
+        if OLD is None and any(k in self._testMethodName for k in OLD_TESTS):
+            self.fail(OLD_ERROR)
+
+
+OLD_TESTS = ("equals_today", "default_unchanged", "rb_wr_te_wide_is_today", "season_check_direct",
+             "patched_is_protocol")
 
 
 def cmp(gain, se, n=500, mae=5.0):
@@ -64,7 +78,7 @@ WIDE_QB = tuple(range(2013, 2027))
 GOOD = {s: 3.0 for s in WIDE_QB}          # every season clearly better: 2-SE path
 
 
-class PooledOnly(unittest.TestCase):
+class PooledOnly(NeedsOld, unittest.TestCase):
     def wide(self, per, seasons=WIDE_QB, **kw):
         return PP.verdict(per, seasons=seasons, pooled_only=PP.pooled_only_seasons(seasons), **kw)
 
