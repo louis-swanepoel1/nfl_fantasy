@@ -2963,6 +2963,95 @@ def go_for_it_market(ctx: Ctx, inp, claims: list[dict], counts: dict) -> dict:
     return shared(ctx, ("go_for_it_market", inp.season, inp.week, json.dumps(counts, sort_keys=True)), work)
 
 
+def stud_backs(ctx: Ctx, inp, hist) -> dict[str, list[dict]]:
+    """{NFL team: go_for_it.stud_down's backs list} for this build's week, from the data the board has: this
+    season's stat lines (ctx.cur: go_for_it.backs_shares, spikes.games_missed), the RB rank on the game history
+    (go_for_it.rb_ranks), statuses by the one rule (spikes._status_now with this week's report; hurt-pending ids,
+    hurt_pending_ids), Sleeper's team now (a back who shared the team's last four games and is now elsewhere or
+    released is gone, live builds only, as spikes.mates_out) and, where the dated weekly rosters cover the
+    season (hist.news.ros), whether a lead was already ruled out long-term in an earlier week."""
+    import go_for_it
+    import spikes
+    d = ctx.cur
+    season, week = int(inp.season), int(inp.week)
+    G = go_for_it._Games(hist)
+    ranks = go_for_it.rb_ranks(G, season, week)
+    pending = hurt_pending_ids(ctx)
+    report = {k: r.get("report_status") for k, r in _report_index(ctx, inp).items()
+              if isinstance(k, str) and r.get("report_status")} if getattr(inp, "injuries", None) else {}
+    live = getattr(inp, "injury_source", None) == "sleeper"
+    news = getattr(hist, "news", None)
+    dated = news is not None and season in (getattr(news, "seasons_ros", None) or set())
+    teams = sorted({t for (t, _) in getattr(d, "team", {}) or {}})
+    shares = {t: go_for_it.backs_shares(d, t, week) for t in teams}
+
+    def earlier(g, team) -> bool:
+        if not dated or not g:
+            return False
+        import news as NW
+        tw = [w for w in hist.team_games.get((team, season), []) if hist.played(team, season, w)]
+        played = {k[1] for k, gm in G.at.get(g, {}).items() if k[0] == season}
+        return go_for_it.earlier_ruled(
+            tw, played, week, lambda w: ((news.ros.get((season, w, g)) or ("",))[0] or "") in NW.RESERVE,
+            lambda w: (news.report(season, w, g) or (None,))[0])
+
+    out = defaultdict(list)
+    for pid, sp in (inp.sleeper_players or {}).items():
+        if sp.get("position") != "RB":
+            continue
+        g = d.gsis_for(sp)
+        now = nflverse_team(sp.get("team")) if sp.get("team") else None
+        homes = [now] if now in shares else []
+        if live and g:
+            homes += [t for t in teams if t != now and g in shares[t]]
+        for team in homes:
+            st = spikes._status_now(sp, g, report, live)
+            gone = team != now
+            cat = AV.category(st)
+            sh = shares[team].get(g) or (0.0, 0.0)
+            rank = ranks.get(g) if g else None
+            out[team].append({
+                "id": pid, "name": sp.get("full_name") or pid, "rank": rank, "car": sh[0], "tgt": sh[1],
+                "long_term": AV.is_long_term(st) or (live and AV.player_category(sp) in (AV.LONG_TERM, AV.NOT_WITH_TEAM)),
+                "out": cat == AV.OUT, "doubtful": cat == AV.DOUBTFUL, "pending": pid in pending, "gone": gone,
+                "missed": spikes.games_missed(d, team, week, g),
+                "earlier": bool(rank is not None and rank <= go_for_it.STUD_RANK and earlier(g, team))})
+    return dict(out)
+
+
+def stud_heirs(ctx: Ctx, inp) -> dict[str, dict]:
+    """{heir's Sleeper id: go_for_it.stud_down info} league-wide, once per build on the shared Ctx (every board
+    reads the same). Display only: "Stud down, one heir" on the heir's rows; nothing decides on it. No game
+    history (no matrix) or a week after go_for_it.STUD_LAST_WEEK: nobody. Recomputed on fast builds too (cheap,
+    and the statuses are the build's own)."""
+    import go_for_it
+    from model import shared
+    U = getattr(inp, "matrix", None)
+    if U is None or int(inp.week) > go_for_it.STUD_LAST_WEEK:
+        return {}
+
+    def work():
+        import own_model
+        hist = own_model.history_for(U)
+        if hist is None:
+            return {}
+        out = {}
+        for team, backs in stud_backs(ctx, inp, hist).items():
+            hit = go_for_it.stud_down(backs, int(inp.week))
+            if hit:
+                out[str(hit["heir"])] = dict(hit, team=team)
+        return out
+    return shared(ctx, ("stud_heirs", inp.season, inp.week), work)
+
+
+def stud_heir_rows(triggered: dict, candidate_ids) -> dict[str, dict]:
+    """{player_id: go_for_it.stud_heir_text()} for the triggered heirs who are free agents in this league (a
+    waiver candidate); a rostered heir gets nothing."""
+    import go_for_it
+    ids = {str(c) for c in candidate_ids}
+    return {pid: go_for_it.stud_heir_text() for pid in triggered or {} if str(pid) in ids}
+
+
 def _rookie(ctx: Ctx, inp, pid: str) -> bool:
     """go_for_it.is_rookie on the build's player data: Sleeper's rookie year, else the ID map's draft year."""
     import go_for_it
@@ -3029,8 +3118,15 @@ def go_for_it_rows(ctx: Ctx, inp, cands: list[dict], rows: list[dict], my_left: 
             return None
         pending[pid] = None
         return int(imp.get("suggested") or 0)
+    # Stud down, one heir (display only; owner, 16 Dec 2026): the label reads nothing the bids wrote and nothing
+    # reads it. A failure labels nobody.
+    stud = {}
+    try:
+        stud = stud_heir_rows(stud_heirs(ctx, inp), [c["id"] for c in cands])
+    except Exception as e:  # noqa: BLE001
+        inp.warnings.append(f"Stud down, one heir unavailable ({type(e).__name__}: {e})")
     out = go_for_it.find(fas, vals, counts, earlier, inp.season, prices, my_left, by_id, bid_of,
-                         heir_max=market.get("heir_max"), all_in=market.get("all_in"))
+                         heir_max=market.get("heir_max"), all_in=market.get("all_in"), stud=stud)
     # Only now are the rows changed, so a failure inside find leaves every bid as it was (the warning's promise).
     # r["go_for_it"]: the band carries this row's bid, so Best adds shows "Go for it" in its place (one number once)
     for pid, new in pending.items():
@@ -3040,9 +3136,12 @@ def go_for_it_rows(ctx: Ctx, inp, cands: list[dict], rows: list[dict], my_left: 
             if r.get("bid") is not None:
                 r["bid"]["suggested"] = new["suggested"]
         r["go_for_it"] = True
-    for g in out:      # one tier a row: the band's (go_for_it or all_in) on his Best adds row too
+    for g in out:      # one tier a row: the band's (go_for_it) on his Best adds row too
         if g["player_id"] in by_id:
             by_id[g["player_id"]]["tier"] = g["tier"]
+    for pid, lab in stud.items():
+        if pid in by_id:
+            by_id[pid]["stud_heir"] = lab
     return out
 
 

@@ -32,7 +32,11 @@ nothing dated picks the rare season-long star, so there is no automatic $100+ ti
     "The league has paid up to $X for backs like this; 1 in 25 became a top-12 back": X the top winning bid on
     this league's past heir claims (heir_claim), the rate the research's (1 Go big outcome in 25 league-wide).
   - All in: the owner's own call, never an amount. The record of this league's claims over a quarter of the
-    FAAB budget (all_in_record: how many, how many became season-long starters) and his FAAB left.
+    FAAB budget (all_in_record: how many, how many became season-long starters) and his FAAB left. No tier is
+    set from a price (owner, 16 Dec 2026: "Name it, show the record (Recommended)").
+  - Stud down, one heir (stud_down; reports/research_all_in_heir.md section 4): a top-12 lead back with 40%+ of
+    his team's backs' carries ruled out long-term in Weeks 1-10 and one healthy heir: the heir's rows carry
+    the label and the research's record (13 since 2016, 1 kept the job). Display only; the bid stays as it is.
 
 Price to win: the winning bids on this league's past claims of the same class (position group: RB, or
 WR/TE), recomputed each build from the claim history the board already fetches (build_board.league_claims,
@@ -456,6 +460,128 @@ def all_in_text(rec: dict | None, faab_left: float, bid: int | None = None, show
 
 
 # ---------------------------------------------------------------------------
+# Stud down, one heir (owner, 16 Dec 2026: "Name it, show the record (Recommended)"). Display only: a label and
+# the research's record on the heir's rows; no bid, price, plan step or order reads it. The trigger is the live,
+# point-in-time form of reports/research_all_in_heir.md section 4's registered primary
+# (reports/registry/stud_down_heir_20261226.jsonl).
+# ---------------------------------------------------------------------------
+STUD_RANK = 12          # research_all_in_heir.md section 4: the lead ranks top 12 RB on points a game ...
+STUD_WINDOW = 4         # ... over his last 4 played games before the week (this season, then last season's)
+STUD_MIN_GAMES = 3      # ... with 3+ games in that window
+STUD_LAST_WEEK = 10     # section 4: the week he is ruled out long-term is Week 10 or earlier
+HEIR_OTHER_MAX = 0.15   # section 4: every other healthy back has under 15% of the backs' carries ...
+HEIR_OTHER_REL = 0.5    # ... and under half the heir's share
+STUD_LABEL = "Stud down, one heir"
+STUD_RECORD = {"n": 13, "m": 1, "since": 2016}   # section 1-3: 13 primary cases since 2016, 1 held a starting job
+
+
+def stud_heir_text() -> dict:
+    """The heir's label and the research's record line (no other number; within model.SAY_MAX)."""
+    r = STUD_RECORD
+    return {"label": STUD_LABEL, "record": f"{r['n']} since {r['since']}: {r['m']} kept the job"}
+
+
+def _healthy_back(b: dict) -> bool:
+    return not (b.get("long_term") or b.get("out") or b.get("doubtful") or b.get("gone"))
+
+
+def stud_down(backs: list[dict], week: int) -> dict | None:
+    """One NFL team's backs -> {"lead", "heir", "lead_share", "heir_share", "route"} or None (pure, no I/O).
+    backs: [{"id", "name", "rank" (points a game over his last STUD_WINDOW played games, rank among RBs; None
+    under STUD_MIN_GAMES), "car"/"tgt" (share of the team's backs' carries/targets over the team's last 4 games),
+    "long_term" (reserve list or not with the team), "out" (listed Out), "doubtful", "pending" (hurt-pending:
+    never ruled out), "gone" (traded or released), "missed" (straight team games missed, spikes.games_missed),
+    "earlier" (already ruled out long-term in an earlier week of this season)}.
+    Lead: week <= STUD_LAST_WEEK, rank <= STUD_RANK, car >= KEY_SHARE["RB"], ruled out long-term (on a reserve
+    list having played one of the team's last 3 games, or listed Out for a third straight game), not doubtful,
+    not hurt-pending, not gone, not earlier. Heir: the healthy back with the most carries (ties: targets, id),
+    every other healthy back under HEIR_OTHER_MAX and under HEIR_OTHER_REL x the heir's share."""
+    if week > STUD_LAST_WEEK:
+        return None
+    leads = []
+    for b in backs:
+        rank, missed = b.get("rank"), b.get("missed")
+        if rank is None or rank > STUD_RANK or (b.get("car") or 0.0) < KEY_SHARE["RB"]:
+            continue
+        if b.get("gone") or b.get("earlier") or b.get("doubtful") or b.get("pending") or missed is None:
+            continue
+        if b.get("long_term") and missed <= 2:
+            route = "reserve"
+        elif b.get("out") and missed == 2:
+            route = "out3"
+        else:
+            continue
+        leads.append((b, route))
+    if not leads:
+        return None
+    lead, route = max(leads, key=lambda x: (x[0].get("car") or 0.0, x[0].get("tgt") or 0.0, str(x[0].get("id"))))
+    healthy = [b for b in backs if b is not lead and _healthy_back(b)]
+    if not healthy:
+        return None
+    healthy.sort(key=lambda b: (-(b.get("car") or 0.0), -(b.get("tgt") or 0.0), str(b.get("id"))))
+    heir, hs = healthy[0], healthy[0].get("car") or 0.0
+    if hs <= 0:
+        return None
+    for b in healthy[1:]:
+        s = b.get("car") or 0.0
+        if s >= HEIR_OTHER_MAX or s >= HEIR_OTHER_REL * hs:
+            return None
+    return {"lead": lead.get("id"), "heir": heir.get("id"), "lead_share": lead.get("car"), "heir_share": hs,
+            "route": route}
+
+
+def backs_shares(d, team: str, week: int) -> dict:
+    """{gsis: (carry share, target share)} of the team's backs' (RB) carries and targets over the team's last 4
+    games before `week` (spikes.team_shares' window, backs only as the research counts them)."""
+    weeks = [w for w in range(week - 1, 0, -1) if (team, w) in d.team][:STUD_WINDOW]
+    car, tgt = defaultdict(float), defaultdict(float)
+    for w in weeks:
+        for r in d.by_team_week.get((team, w), []):
+            if r.get("position") == "RB":
+                car[r["player_id"]] += float(r.get("carries") or 0)
+                tgt[r["player_id"]] += float(r.get("targets") or 0)
+    tc, tt = sum(car.values()) or 1.0, sum(tgt.values()) or 1.0
+    return {g: (car[g] / tc, tgt[g] / tt) for g in set(car) | set(tgt)}
+
+
+def rb_ranks(G: _Games, season: int, week: int) -> dict[str, int]:
+    """{gsis: rank} among RBs on points a game over each one's last STUD_WINDOW played games before `week`
+    (this season, then last season's to LAST_WEEK; STUD_MIN_GAMES+ games), the same measure for every RB: the
+    pool is RBs with a game this season before the week, or (Weeks 1-4) last season."""
+    vals = []
+    for g, gs in G.at.items():
+        cur = sorted(((k, v) for k, v in gs.items() if k[0] == season and k[1] < week), reverse=True)
+        prev = sorted(((k, v) for k, v in gs.items() if k[0] == season - 1 and k[1] <= LAST_WEEK), reverse=True)
+        pool = cur if cur else (prev if week <= 4 else [])
+        if not pool or pool[0][1].get("pos") != "RB":
+            continue
+        last = [v for _, v in (cur + prev)[:STUD_WINDOW]]
+        if len(last) >= STUD_MIN_GAMES:
+            vals.append((-sum(float(v.get("pts") or 0.0) for v in last) / len(last), g))
+    vals.sort()
+    return {g: i + 1 for i, (_, g) in enumerate(vals)}
+
+
+def earlier_ruled(team_weeks: list[int], played: set, week: int, reserve, report) -> bool:
+    """Was he already ruled out long-term in an earlier week of this season (the research's first such week)?
+    team_weeks: the team's game weeks this season; played: the weeks he played for the team; reserve(w) / report(w):
+    his dated weekly-roster reserve flag and injury-report status for week w (None when not known)."""
+    tw = sorted(w for w in team_weeks if w < week)
+    for i, w in enumerate(tw):
+        if w < 2 or w in played:
+            continue
+        before = tw[:i]
+        if not any(x in played for x in before):
+            continue
+        if reserve(w) and any(x in played for x in before[-3:]):
+            return True
+        if (len(before) >= 2 and before[-1] not in played and before[-2] not in played and report(w) == "Out"
+                and (len(before) < 3 or before[-3] in played)):
+            return True
+    return False
+
+
+# ---------------------------------------------------------------------------
 # Words
 # ---------------------------------------------------------------------------
 def reason(pos: str, rank: int, games: list[dict] | None, mates: list[dict] | None,
@@ -493,18 +619,7 @@ def price_bid(pr: dict, rookie: bool = False) -> int:
     return max(pr["chase"], pr["bid"]) if rookie else pr["bid"]
 
 
-TIERS = ("best_add", "go_for_it", "all_in")
-
-
-def tier(all_in: dict | None, pr: dict | None, bid: int | None, rookie: bool = False) -> str:
-    """A Go for it row's tier (owner, 16 Dec 2026: "Triage it, best add, go for it, all in"): "all_in" when the
-    All in record applies to him: the record exists and winning him may take a claim of the record's size (the
-    price to win, or the "if others chase" figure, goes over its quarter-of-budget mark); else "go_for_it". Every
-    other Best adds row is "best_add" (waivers.go_for_it_rows)."""
-    if not all_in or pr is None or not all_in.get("over"):
-        return "go_for_it"
-    reach = max(price_bid(pr, rookie), int(pr.get("chase") or 0), int(bid or 0))
-    return "all_in" if reach > float(all_in["over"]) else "go_for_it"
+TIERS = ("best_add", "go_for_it")   # owner, 16 Dec 2026: the price-based all_in tier gave way to "Stud down, one heir"
 
 
 def bid_text(pr: dict | None, faab_left: float, bid: int | None, starts: bool, free: bool,
@@ -559,7 +674,7 @@ def basis_text(pr: dict | None, pos: str, shown: str = "", rookie: bool = False)
 def find(free_agents: list[dict], week_values: list[tuple], counts: dict[str, float],
          earlier: dict[tuple, int], season: int, prices: dict[str, dict | None], faab_left: float,
          targets: dict[str, dict] | None = None, bid_of=None, heir_max: float | None = None,
-         all_in: dict | None = None) -> list[dict]:
+         all_in: dict | None = None, stud: dict | None = None) -> list[dict]:
     """This week's Go for it rows: rookies first (the higher-ceiling mark), then RBs.
     free_agents: [{"player_id", "name", "pos", "team", "games", "mates", "spikes", "availability", "rookie"}]
     (RB/WR/TE free agents; anything else is ignored); week_values: [(pid, pos, value)] for every player this week
@@ -568,7 +683,9 @@ def find(free_agents: list[dict], week_values: list[tuple], counts: dict[str, fl
     bid_of(pid, price to win) -> his Best adds bid after the Go for it rule, or None (waivers.go_for_it_rows: it
     applies bid_value.go_for_it_bid to his row). Without bid_of, a starter-now row bids the capped price.
     A rookie's price to win is the 90th percentile (price_bid). heir_max: the top winning bid on this league's
-    past reserve-list heir claims (heir_bids), for an RB heir's line; all_in: all_in_record (the panel's facts)."""
+    past reserve-list heir claims (heir_bids), for an RB heir's line; all_in: all_in_record (the panel's facts);
+    stud: {player_id: stud_heir_text()} for this build's triggered heirs (display only: "stud_heir" on his row).
+    A row's tier is always "go_for_it" (never set from a price)."""
     rk = ranks(week_values, counts)
     out = []
     for fa in free_agents:
@@ -609,9 +726,11 @@ def find(free_agents: list[dict], week_values: list[tuple], counts: dict[str, fl
             "heir": heir, "all_in": all_in_text(all_in, faab_left, bid, shown),
             "drop": (row.get("drop") or {}).get("name"),
             "weeks_in_lineup": row.get("weeks_in_lineup"),
-            "tier": tier(all_in, pr, bid, rookie),
+            "tier": "go_for_it",
             "kickoff_utc": (fa.get("availability") or row.get("availability") or {}).get("kickoff_utc"),
         })
+        if pid in (stud or {}):
+            out[-1]["stud_heir"] = stud[pid]
     # Rookies first (the higher ceiling), then RBs (the class the league fights over), then how far inside his
     # position's cut he ranks
     out.sort(key=lambda r: (not r["rookie"], r["pos"] != "RB", r["rank"] / max(1.0, counts.get(r["pos"], 1.0))))
