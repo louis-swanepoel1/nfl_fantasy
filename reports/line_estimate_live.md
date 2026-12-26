@@ -573,3 +573,155 @@ model row. Recorded on every call of the three replays:
   (K, DEF, volume true, with the 2024 guard entry for volume) is the next task's, by the owner's decision above.
 - Reproduce: `python scripts/dev/lineest/score.py` on the rebuilt frame, then
   `python scripts/dev/lineest/record_on.py` (prints the per-reader hold; `--record` appended the registry line).
+
+## Switched on (26 Dec 2026)
+
+**K, DEF and RB/WR/TE team volume are ON** in `data/line_estimate_switch.json` (`{"K": true, "DEF": true,
+"volume": true}`), by the owner's word (`reports/owner_decisions.jsonl`, 2026-12-26: "Def, k and volume on"),
+after the full check above held for all three (precondition met: "FULL CHECK: HOLDS" and the primary's result line
+in `reports/registry/line_estimate_on.jsonl`). The evidence it rests on, miss size first: DEF +2.37% MAE (z 5.31,
+2-SE path, expected realised +1.635%), pick-right on close pairs +4.49 points (z 5.77); K +0.16% (z 1.01, sound
+path, expected realised +0.026%), close pairs +0.02 (z 0.05); volume +0.04% (z 0.32, sound path, expected realised
++0.006%), close pairs -0.50 points (z -0.89), with one season clearly worse, 2024 (z -2.54), so volume carries a
+season-guard entry (owner, 25 Dec 2026: "Adopt as written (Recommended)": one season clearly worse is adopted with a
+guard; two block). Nothing else in `data/` switches moved: `data/next_week_switch.json` (all false) and
+`data/blend_switch.json` are untouched by this task. The note in the switch file names the owner's word, the
+evidence, the guard and "a switch changes only on the owner's word".
+
+### The guard entry
+
+`data/season_guard.json`, fifth entry:
+
+```
+{"id": "line_estimate_volume", "label": "Later-week line estimate (RB/WR/TE)", "pos": "RB,WR,TE",
+ "adopted": "2026-12-26",
+ "owner": ["Def, k and volume on (owner's own answer, 26 Dec 2026)",
+           "Adopt as written (Recommended) (option chosen, 25 Dec 2026)"],
+ "remembers": {"season": 2024, "pair": "last-8 estimate->nested pick", "z": -2.54},
+ "rule": {"kind": "monitor", "min_weeks": 6, "z": "protocol.SEASON_BLOCK_Z", "rows": "all"},
+ "switch": {"kind": "line_estimate_reader", "remove": ["volume"]}, "seasons": {}}
+```
+
+`season_guard.load("data/season_guard.json")` returns five changes and no warning.
+
+**Why the standard monitor and not `monitor_cases`.** `monitor_cases` is the case form: a chance against what
+happened (1 played, 0 not), loss squared, with a case count (`GUARD_MIN_CASES` 6) derived by nested walk-forward on
+the hurt-family cases. The volume reader's rows are points against actual fantasy points, the points form the
+monitor reads (|off - actual| - |on - actual|), and a case count derived on hurt cases does not transfer; deriving a
+new one would mean tuning a threshold on these same rows, which the brief forbids. The SKILL rows are few (201-290 a
+season, 66-117 of them changed), but the monitor's own guards already cover thin data: no fire before the 6th
+graded week, and stats.paired_diff's z is None (never a fire) with too few team-games. So: the registered monitor
+(min_weeks 6, cut `protocol.SEASON_BLOCK_Z`), unchanged. Its measured false-alarm rate (7.5% a season, 3.6) was
+measured on RB rows, not these; the back-test below is descriptive only.
+
+**Applied (`season_guard.APPLIED["line_estimate_reader"]`).** True once none of `switch.remove` is on in
+`data/line_estimate_switch.json`, read through `line_estimate.load_switch` (the live reader), so true only after the
+owner's "off" has landed as a switch PR; false today (volume on). A reader the live code does not know (anything but
+K, DEF, volume) or an empty remove list reads pending, never "switched off". The guard only tells (page and Wrap
+lines); nothing in it flips the switch.
+
+### Where its pairs come from
+
+Neither existing route fits with a small change: the ledger route needs both numbers frozen at every build (a build
+serves only one), and the arm route is a second walk-forward model file (the blend). The off and on numbers already
+exist, point-in-time, in the frame this check rebuilt from raw (`scripts/dev/lineest/frame.py`). So:
+
+- `season_guard.frame_pairs(entry, frame_rows)` (standard library; kind in `season_guard.FRAME_KINDS`): one guard
+  row per RB/WR/TE frame row whose served later-week number reads the estimated line (group C, `reads_line`) and has
+  an actual. off = round(vol["e0"], 1) (today's estimate, each side's last 8 games), on = round(vol["pick"], 1)
+  (lines.py's nested pick), the served number exactly as `score.py` serves it; week = the target week (a row is
+  graded when that week is played); cluster = the target game's team-game key.
+- `scripts/dev/lineest/guard_pairs.py pairs [SEASON ...]` writes them in the guard's one pairs format
+  (`reports/season_guard_arm.md`, "The pairs file"; gzip, mtime 0) to `.cache/guard/line_estimate_volume/` (the
+  folder `train_weekly.guard_dir(.cache/guard, id)` names); `guard_pairs.py eval` runs `season_guard.update` (the
+  one evaluator) per season.
+
+**Back-test of the guard on the six seasons (descriptive; decides nothing).** Each season's final season-to-date z
+equals the full check's SKILL season z exactly (2021 -1.75, 2022 +1.38, 2023 +2.00, 2024 -2.54, 2025 +0.72, 2026
+-0.41), so the guard reads the same quantity the check scored. The monitor fires once: **2024, after Week 12** (the
+8th graded week, z -2.14; the season ended at -2.54, 6.4 points more miss over 220 rows). No fire in the other five
+seasons (lowest from the 6th graded week on: 2021 -1.75 at Week 17).
+
+| Season | Rows (changed) | Graded weeks | Final z | Points (+ = estimate closer) | Fire |
+|---|---|---|---|---|---|
+| 2021 | 285 (94) | 13 | -1.75 | -7.7 | none |
+| 2022 | 290 (95) | 13 | +1.38 | +5.6 | none |
+| 2023 | 231 (92) | 13 | +2.00 | +10.1 | none |
+| 2024 | 220 (67) | 13 | -2.54 | -6.4 | after Week 12 |
+| 2025 | 283 (117) | 13 | +0.72 | +2.4 | none |
+| 2026 | 201 (66) | 8 (to Week 12) | -0.41 | -0.8 | none |
+
+### Files a later blend-train push would need (not pushed; blend-train not touched)
+
+Written under `.cache/guard/line_estimate_volume/` from the frame rebuilt in the full check; on the data branch they
+go to `guard/line_estimate_volume/`:
+
+| Path on the data branch | Bytes | Holds |
+|---|---|---|
+| `guard/line_estimate_volume/pairs_2021.json.gz` | 2,025 | 285 guard rows of 2021 (week, team-game, off, on, actual) + player keys |
+| `guard/line_estimate_volume/pairs_2022.json.gz` | 2,172 | 290 rows of 2022 |
+| `guard/line_estimate_volume/pairs_2023.json.gz` | 1,938 | 231 rows of 2023 |
+| `guard/line_estimate_volume/pairs_2024.json.gz` | 1,694 | 220 rows of 2024, the remembered season (the comparison) |
+| `guard/line_estimate_volume/pairs_2025.json.gz` | 2,278 | 283 rows of 2025 |
+| `guard/line_estimate_volume/pairs_2026.json.gz` | 1,565 | 201 rows of 2026, target weeks 5-12 graded in the frame |
+
+Each file: `{"version": 1, "id": "line_estimate_volume", "pos": "RB,WR,TE", "season", "through_week", "arms": {"off":
+"e0", "on": "pick"}, "rows": [[week, team_game, off, on, actual], ...], "keys": [gsis id, ...]}`. Only
+`pairs_2024.json.gz` is needed to compare a new season with the remembered one; the others are the back-test above.
+None is read by a build today.
+
+### What the weekly job still needs (for the project manager's backlog; BACKLOG.md not edited)
+
+Until these land, the entry loads cleanly, has no season, and its Wrap and page lines are silent (no season graded
+yet): the guard watches nothing in 2027 yet.
+
+1. **A frame step in the Tuesday job** (`train_blend.yml`, the numpy job; `train_weekly.py`): for the current season,
+   `scripts/dev/futurenext/lines.py run` (the line feed), `scripts/dev/lineest/frame.py rows` and `run <season>`
+   (about 90 s plus 15 s a season, plus the line feed; a few minutes a run, not timed on a runner), then
+   `guard_pairs.py pairs <season>`, the pairs file committed to `guard/line_estimate_volume/` with the exports, only
+   from `main`, only after every step passes.
+2. **A state writer for the frame kind:** `train_weekly.guard_change` refuses every switch kind but
+   `share_split_pos` (only RB's arm is wired), so the frame kind needs its own branch that runs
+   `season_guard.update(entry, season, pairs)` and writes the season into the weekly state
+   (`guard/season_guard_state.json`, taken by CI into `.cache/season_guard.json`; `load_merged` already merges a
+   held id of any kind), keeping a flag for the season (`keep_flag`).
+3. **The frame's actuals for the new season:** `frame.py` grades against the row store (and nflverse for K/DEF);
+   the new season's rows must be in it by Tuesday (they are for the blend's training today).
+4. **Each new season:** `data/line_estimate_params.json` re-exported (`scripts/dev/lineest/export.py` after
+   `lines.py run`); without it every reader falls back to today's line with a page warning (the live reader, not the
+   guard).
+
+### Tests and mutations
+
+- `tests/test_line_estimate.py` (19 tests): the shipped switch reads true for all three readers and its note names
+  the owner's word and the guard; with the shipped switch, K, DEF and RB/WR/TE weeks after next with no posted line
+  read the estimate while this week, next week, this week's number and range, QBs and the page warnings never move;
+  stale (last season's) or missing `data/line_estimate_params.json` gives today's line exactly with a page warning;
+  flipping any one reader to false restores today's numbers exactly at its positions (and all off = the old board
+  byte for byte); posted lines never change (the Hook test).
+- `tests/test_season_guard.py` (50 tests; new class `LineEstimateGuard`): the live file loads five changes with no
+  warning; the entry's remembers, rule, switch and empty seasons; applied() false while volume is on, true once it is
+  false, false (pending) for an unknown reader, an empty remove list or an unknown switch kind; off reads "switched
+  off" in the Wrap and nothing on the page; an unknown rule kind is refused ("not evaluated", one warning);
+  `frame_pairs` keeps only graded line-reading RB/WR/TE rows, rounds as the board does, and refuses another kind.
+- **Numpy hidden** (`PYTHONPATH=.../nonp`): `tests.test_line_estimate tests.test_season_guard
+  tests.test_season_guard_tell tests.test_guard_arm`: 151 tests OK; with numpy: 151 OK. The full gate was not run
+  (task 3 runs it once).
+- **Hand mutations, each reverted:** (1) switch ignored (`line_estimate.lines` serves the estimate whatever the
+  switch): 6 failures (Off identity, K/DEF/volume only, a reader off restores today's number, Hook). (2a) the entry's
+  switch kind unknown (`line_estimate_switch`): 3 failures and 1 error (live entry, applied, off words, frame pairs).
+  (2b) the entry's rule kind unknown (`monitor_line`): 12 failures and 2 errors across the three guard suites (the
+  file no longer loads clean).
+
+### Local replay with the shipped switch
+
+`build_board.py --replay 14` (owner's board, numpy hidden, output to scratch), twice: as is (posted lines for every
+week, so the estimate is never needed: K 141, DEF 133, volume 2,134 calls, all today's line) and with lines after
+next week blanked as a live build sees them (scratch wrapper only): the shipped switch read `{"K": true, "DEF":
+true, "volume": true}`; the estimate served K 6, DEF 6 and volume 202 calls; **no line-estimate warning and no
+failed section**. The page warnings were the same three on both runs (RB, WR and TE "use the earlier model this
+build": the replay's blend exports are fitted after Week 14, unrelated). `data/trade_values_history.json` and
+`reports/challenger_log.json` reverted (unchanged).
+
+Not done here: CLAUDE.md and `reports/rules_detail.md` (task 3), the full gate (task 3), other teams' boards, the
+blend-train push and the weekly job's frame step (above).
