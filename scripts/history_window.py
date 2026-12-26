@@ -1,20 +1,23 @@
-"""The adoption window (standard library; longer history, owner 25 Dec 2026: "Widen; old seasons pooled only").
+"""The adoption window (standard library; longer history, owner 25 Dec 2026: "Widen; old seasons pooled only";
+26 Dec 2026: "QB, K, DEF only").
 
 Two windows: "six" (today: every position scored 2021-2026, every season in the season check and the count) and
-"wide" (the registered frame of idea `longer_history`, reports/registry/longer_history.jsonl): QB, K and DEF
-scored from 2013, RB, WR and TE from 2019; a season before POOLED_ONLY_BEFORE counts in the pooled gain and SE
-only. A pre-2021 season is fitted on built seasons from FIT_FROM (QB/K/DEF 2012: snap counts; RB/WR/TE 2018: the
-three PFR inputs, never filled with a constant) with model.ramp_share's six-season cut lifted.
+"wide" (idea `qkd_window`, reports/registry/longer_history.jsonl): QB, K and DEF scored from 2013, a season before
+POOLED_ONLY_BEFORE counting in the pooled gain and SE only; RB, WR and TE scored 2021-2026 exactly as today, so
+they have no pooled-only season (2019-20 rest on thin training data and made their verdicts noisier,
+reports/longer_history.md). A pre-2021 QB/K/DEF season is fitted on built seasons from FIT_FROM (2012: snap
+counts) with model.ramp_share's six-season cut lifted. FIT_FROM RB/WR/TE (2018: the three PFR inputs) is kept for
+the recorded longer_history re-score; the wide window no longer scores a pre-2021 RB/WR/TE season.
 
-The constants live here until reports/longer_history_protocol.patch lands in scripts/protocol.py (ADOPT_FROM,
-seasons_for there); tests/test_history_window.py checks both agree when it has. Nothing live reads this module.
+The constants mirror scripts/protocol.py (ADOPT_FROM, POOLED_ONLY_BEFORE, seasons_for there);
+tests/test_history_window.py checks both agree. Nothing live reads this module.
 """
 from __future__ import annotations
 
 FIRST_SCORED = 2021          # = protocol.FIRST_SCORED (today's first scored season)
 CURRENT = 2026               # = protocol.CURRENT
 POOLED_ONLY_BEFORE = 2021    # a season before this is pooled only (gain and SE; no season check, no count)
-ADOPT_FROM = {"QB": 2013, "K": 2013, "DEF": 2013, "RB": 2019, "WR": 2019, "TE": 2019}
+ADOPT_FROM = {"QB": 2013, "K": 2013, "DEF": 2013, "RB": 2021, "WR": 2021, "TE": 2021}
 FIT_FROM = {"QB": 2012, "K": 2012, "DEF": 2012, "RB": 2018, "WR": 2018, "TE": 2018}
 WINDOWS = ("six", "wide")
 
