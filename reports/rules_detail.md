@@ -1055,3 +1055,6 @@ CLAUDE.md "How a change is adopted", verbatim before the change (25 Dec 2026, ad
 ### Replaced in CLAUDE.md, 26 Dec 2026 (QB, K and DEF adoption window; Data policy wording; `reports/longer_history.md` section 4)
 Rolling origin, 2021–26 (each week predicted from data before it); identical rows compared row by row, paired SEs clustered by team-game; the no-change control scores exactly 0. (d: Adoption)
 - **Data policy:** fit on every season from 2020; current-season matrix weight 0.6·n/(n+10) after n weeks, past seasons 0.7 each. No six-season cut is built behind a switch, off until the owner turns it on (`data/fit_seasons.json` `ramp_cut` true keeps the cut; false: 2020 keeps 0.7⁶ in 2027; no effect before 2027; `model.fit_seasons`, `reports/longer_history.md`).
+
+CLAUDE.md "Data policy", verbatim before the change (26 Dec 2026, the six-season cut lifted on the owner's 25 Dec answer):
+- **Data policy:** fit on every season from 2020; current-season matrix weight 0.6·n/(n+10) after n weeks, past seasons 0.7 each. A switch can lift the six-season cut; it is off until the owner turns it on (`data/fit_seasons.json`: `ramp_cut` true keeps the cut; false keeps 2020 at 0.7⁶ in 2027; no effect before 2027; `model.fit_seasons`, `reports/longer_history.md`).

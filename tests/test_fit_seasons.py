@@ -38,9 +38,10 @@ class FitSeasons(unittest.TestCase):
         p.write_text(json.dumps(cfg))
         return M.fit_seasons(p, reload=True)
 
-    def test_shipped_default_is_today(self):
+    def test_shipped_is_the_owners_choice(self):
+        # owner, 25 Dec 2026: "Keep 2020, behind a switch" -> the cut is lifted; renorm stays off
         cfg = M.fit_seasons(reload=True)
-        self.assertEqual((cfg["ramp_cut"], cfg["ramp_renorm"], cfg["warning"]), (True, False, None))
+        self.assertEqual((cfg["ramp_cut"], cfg["ramp_renorm"], cfg["warning"]), (False, False, None))
         self.assertEqual(M.FIT_SEASONS_DEFAULT, {"ramp_cut": True, "ramp_renorm": False})
 
     def test_cut_on_seven_back_gets_nothing(self):
