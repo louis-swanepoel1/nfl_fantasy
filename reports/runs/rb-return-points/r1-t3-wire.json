@@ -1,0 +1,257 @@
+{
+ "branch_taken": "did not pass: wire nothing (registered bar (c) top-24 MAE z -1.08 < -1)",
+ "switch_state": "no switch added; blend_model.RANK_RET_POS = ('WR',) unchanged; data/blend_switch.json, data/own_switch.json untouched; nothing written to blend-train",
+ "files": [
+  "scripts/dev/rbret/replay.py",
+  "reports/rb_return_points.md",
+  "reports/runs/rb-return-points/r1-t3-wire.json",
+  "reports/runs/rb-return-points/r1-t3-wire-replay.json"
+ ],
+ "scripts_outside_dev_rbret_changed": [],
+ "tests": {
+  "only": "python scripts/dev/gate.py --no-numpy --only tests.test_ret_lean: Ran 18 tests ... OK (skipped=4) (no module outside scripts/dev/rbret touched; the return-points blend suite run as the nearest)",
+  "full": "python scripts/dev/gate.py --no-numpy --timeout 3000: 177 modules, Ran 4390 tests in 435.2s ... OK (skipped=103)"
+ },
+ "gate": "pass (both)",
+ "mutations": "not applicable: nothing wired, no new rule or test",
+ "push_list": [],
+ "replay": {
+  "board": ".cache/boards/11.json built 2026-12-24T15:28:16Z (Thu 24 Dec 17:28 SAST); state .cache/blend_live_2026_16.json (export 4e665094)",
+  "control": "blend-train head ca55a27d models/blend_RB as published",
+  "primary": "Task 2 fit through 2026 W15 for W16 (R3m + recipes)",
+  "rb_rows": 126,
+  "returners": 48,
+  "om_ret_parity_w15": {
+   "n": 127,
+   "max_abs": 0.0
+  },
+  "served": {
+   "ranked_rows": 0,
+   "reason": "latest RB rank scrape 2026-12-18, every W16 game 24 Dec or later: stale under own_model.rank_fresh (3 days); all rows E3, which the primary leaves identical",
+   "max_abs_move": 0.0
+  },
+  "whatif_fresh_rank": {
+   "ranked_rows": 120,
+   "returners_mean_move": 0.004,
+   "others_mean_move": -0.075,
+   "max_abs_move": 0.57,
+   "moved_0_25": 10,
+   "moved_0_5": 1
+  },
+  "owner_board_changes": "none: lineup, FLEX, close call unchanged in both readings; waivers FAAB $0, plan has no steps",
+  "rows": [
+   {
+    "name": "Dylan Laube",
+    "team": "LV",
+    "om_ret": 5.019,
+    "owner": "not mine",
+    "served_control": 4.51,
+    "served_primary": 4.51,
+    "served_move": 0.0,
+    "whatif_control": 4.34,
+    "whatif_primary": 4.5,
+    "whatif_move": 0.16,
+    "whatif_recipe": "R3+s"
+   },
+   {
+    "name": "Kene Nwangwu",
+    "team": "NYJ",
+    "om_ret": 4.513,
+    "owner": "not mine",
+    "served_control": 3.45,
+    "served_primary": 3.45,
+    "served_move": 0.0,
+    "whatif_control": 3.29,
+    "whatif_primary": 3.47,
+    "whatif_move": 0.18,
+    "whatif_recipe": "R3+s"
+   },
+   {
+    "name": "Khalil Herbert",
+    "team": "ATL",
+    "om_ret": 4.482,
+    "owner": "not mine",
+    "served_control": 5.76,
+    "served_primary": 5.76,
+    "served_move": 0.0,
+    "whatif_control": 5.42,
+    "whatif_primary": 5.66,
+    "whatif_move": 0.24,
+    "whatif_recipe": "R3+s"
+   },
+   {
+    "name": "Seth McGowan",
+    "team": "IND",
+    "om_ret": 4.344,
+    "owner": "not mine",
+    "served_control": 7.74,
+    "served_primary": 7.74,
+    "served_move": 0.0,
+    "whatif_control": 7.26,
+    "whatif_primary": 7.4,
+    "whatif_move": 0.14,
+    "whatif_recipe": "R3+s"
+   },
+   {
+    "name": "Jaylen Wright",
+    "team": "MIA",
+    "om_ret": 4.005,
+    "owner": "not mine",
+    "served_control": 6.98,
+    "served_primary": 6.98,
+    "served_move": 0.0,
+    "whatif_control": 6.9,
+    "whatif_primary": 7.23,
+    "whatif_move": 0.33,
+    "whatif_recipe": "R3+s"
+   },
+   {
+    "name": "Trevor Etienne",
+    "team": "CAR",
+    "om_ret": 4.001,
+    "owner": "not mine",
+    "served_control": 4.72,
+    "served_primary": 4.72,
+    "served_move": 0.0,
+    "whatif_control": 4.53,
+    "whatif_primary": 4.51,
+    "whatif_move": -0.01,
+    "whatif_recipe": "R3+s"
+   },
+   {
+    "name": "Jaydon Blue",
+    "team": "NO",
+    "om_ret": 3.757,
+    "owner": "not mine",
+    "served_control": 6.26,
+    "served_primary": 6.26,
+    "served_move": 0.0,
+    "whatif_control": 5.68,
+    "whatif_primary": 5.83,
+    "whatif_move": 0.15,
+    "whatif_recipe": "R3+s"
+   },
+   {
+    "name": "Ronnie Rivers",
+    "team": "LAR",
+    "om_ret": 3.663,
+    "owner": "not mine",
+    "served_control": 3.47,
+    "served_primary": 3.47,
+    "served_move": 0.0,
+    "whatif_control": 3.47,
+    "whatif_primary": 3.47,
+    "whatif_move": 0.0,
+    "whatif_recipe": "E3+s"
+   },
+   {
+    "name": "Ray Davis",
+    "team": "BUF",
+    "om_ret": 3.462,
+    "owner": "not mine",
+    "served_control": 4.52,
+    "served_primary": 4.52,
+    "served_move": 0.0,
+    "whatif_control": 4.43,
+    "whatif_primary": 4.52,
+    "whatif_move": 0.09,
+    "whatif_recipe": "R3+s"
+   },
+   {
+    "name": "Ameer Abdullah",
+    "team": "JAX",
+    "om_ret": 3.266,
+    "owner": "not mine",
+    "served_control": 5.46,
+    "served_primary": 5.46,
+    "served_move": 0.0,
+    "whatif_control": 5.32,
+    "whatif_primary": 5.36,
+    "whatif_move": 0.04,
+    "whatif_recipe": "R3+s"
+   },
+   {
+    "name": "Emmett Johnson",
+    "team": "KC",
+    "om_ret": 2.969,
+    "owner": "not mine",
+    "served_control": 9.25,
+    "served_primary": 9.25,
+    "served_move": 0.0,
+    "whatif_control": 8.95,
+    "whatif_primary": 9.05,
+    "whatif_move": 0.1,
+    "whatif_recipe": "R3+s"
+   },
+   {
+    "name": "Will Shipley",
+    "team": "PHI",
+    "om_ret": 2.896,
+    "owner": "not mine",
+    "served_control": 6.97,
+    "served_primary": 6.97,
+    "served_move": 0.0,
+    "whatif_control": 6.7,
+    "whatif_primary": 6.74,
+    "whatif_move": 0.03,
+    "whatif_recipe": "R3+s"
+   },
+   {
+    "name": "Corey Kiner",
+    "team": "NE",
+    "om_ret": 2.814,
+    "owner": "not mine",
+    "served_control": 5.26,
+    "served_primary": 5.26,
+    "served_move": 0.0,
+    "whatif_control": 5.16,
+    "whatif_primary": 5.2,
+    "whatif_move": 0.04,
+    "whatif_recipe": "R3+s"
+   },
+   {
+    "name": "Keaton Mitchell",
+    "team": "LAC",
+    "om_ret": 2.804,
+    "owner": "not mine",
+    "served_control": 5.24,
+    "served_primary": 5.24,
+    "served_move": 0.0,
+    "whatif_control": 5.15,
+    "whatif_primary": 5.19,
+    "whatif_move": 0.05,
+    "whatif_recipe": "R3+s"
+   },
+   {
+    "name": "Travis Etienne Jr.",
+    "team": "NO",
+    "om_ret": 0.0,
+    "owner": "mine",
+    "served_control": 13.38,
+    "served_primary": 13.38,
+    "served_move": 0.0,
+    "whatif_control": 13.21,
+    "whatif_primary": 13.08,
+    "whatif_move": -0.13,
+    "whatif_recipe": "R3+s"
+   },
+   {
+    "name": "Chase Brown",
+    "team": "CIN",
+    "om_ret": 0.0,
+    "owner": "mine",
+    "served_control": 17.46,
+    "served_primary": 17.46,
+    "served_move": 0.0,
+    "whatif_control": 17.32,
+    "whatif_primary": 17.3,
+    "whatif_move": -0.02,
+    "whatif_recipe": "R3+s"
+   }
+  ]
+ },
+ "commits": [
+  "74aa1ee1c635a7a255ba18b245facab0e201fca7",
+  "12ccea9a88f28eeea626fee8290501ca6be4fa37"
+ ]
+}
