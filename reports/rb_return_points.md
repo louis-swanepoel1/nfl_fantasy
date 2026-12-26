@@ -741,6 +741,30 @@ own_model row field).
 - The saved board does not carry every team's roster, so the replay cannot tell a free agent from a player rostered
   elsewhere offline.
 
+## Review (project manager, 26 Dec 2026)
+
+- **Verdict stands: NOT ADOPTED, nothing wired.** `protocol.verdict` on the registered primary `r3m_ret_rb` says adopt
+  on the small-win path (+0.15% pooled with seasons equal, z +3.8, 6 of 6, no guard season); the registered extra bar
+  (c), top-24 miss size z >= -1, reads -1.08, so the registered PASS is not met. All seven registered variants are
+  reported (six scored, `l2_ret_rb` recorded as not run for call budget).
+- **Fresh checker: no gaps.** An agent that saw none of the workers' reasoning rebuilt the frame and all four walks
+  into an empty folder and re-ran the scorer: walk outputs differ by 0.0, `score.json` byte-identical, every headline
+  number reproduced (n 7,967; returners 2,001; control MAE 4.4471; primary +0.0067 points, z +3.77; pick-right all RB
+  z +2.13, top 24 z -0.04; top-24 MAE z -1.08). Its one caveat: the RB matrix comes from the uncommitted version-21
+  feature store, so it cannot be rebuilt from committed files alone (the frame's sha256 and the 0.0 parity with the
+  published served series support it).
+- **Order of registration checked:** the seven register lines are stamped 20:18 UTC (22:18 SAST), the seven result
+  lines 20:59 UTC (22:59 SAST); register lines unchanged since their commit.
+- **Switches, as at this commit, all as on main:** `blend_model.RANK_RET_POS` = `("WR",)` (owner, 16 Dec 2026: "On,
+  push after merge", WR only; no line in `reports/owner_decisions.jsonl` switches RB on); `data/blend_switch.json`
+  RB/WR/TE true (owner, 6 Dec 2026: "Turn it on across the board"), not in the diff; `data/own_switch.json` not in the
+  diff; `own_model.FIELDS_VERSION` 21, unchanged. The branch changes only `reports/` and `scripts/dev/rbret/`;
+  blend-train untouched (push list empty).
+- **Tests:** `gate.py --no-numpy --only tests.test_ret_lean tests.test_protocol`: 69 tests OK (8 skipped), re-run at
+  review; full gate `--no-numpy --timeout 3000`: 177 modules, 4,390 tests OK (103 skipped), worker and checker.
+- **Steps that ran on Opus because Fable was limited:** none.
+- **No owner decision conflicted with the brief.**
+
 ## Method
 
 - **Frame.** `scripts/dev/rbret/frame.py build` -> `/tmp/claude-0/s/411218860976/scratchpad/rbret/frame_RB.npz`
