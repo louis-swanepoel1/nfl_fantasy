@@ -47,8 +47,10 @@ LEDGER_BOARD = "ledger_board.json"
 # Keys dropped wherever they appear: factor tables, coefficients and weights.
 STRIP_ANY = frozenset({"factors", "top_factors", "coef", "coefs", "coefficients", "intercept", "terms",
                        "importance_by_factor", "window_weights", "season_share", "pass_att_coef", "share_factor",
-                       "points_per_sd", "plan_n", "plan_boards", "derive_log", "derive_floor"})
-# plan_n: the wide ledger's plan count only; derive_log, derive_floor: the derivation logging's board tables
+                       "points_per_sd", "plan_n", "plan_boards", "derive_log", "derive_floor",
+                       "next_week_recipe"})
+# plan_n: the wide ledger's plan count only; derive_log, derive_floor: the derivation logging's board tables;
+# next_week_recipe: which recipe made next week's numbers (blend_live next_week_switch), for the ledger only
 # On a player row (a dict with "pos"): the factor table and the component models' internals.
 # "block", "block_net": a block move's points (scripts/block_value.py); the page shows only its mark and bid.
 STRIP_PLAYER = frozenset({"matrix", "vol_pts", "own_pts", "block", "block_net"})

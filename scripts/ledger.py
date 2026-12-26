@@ -113,7 +113,13 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dic
     if board.get("generated_at"):
         rec["builds"] = (rec.get("builds") or []) + [board["generated_at"]]
         rec["builds"] = sorted(set(rec["builds"]))[-MAX_BUILDS:]
-    # Which model published each position's number (data/own_switch.json as this build saw it).
+    # Next week on this week's recipe (blend_live, data/next_week_switch.json): {pos: recipe} for the positions whose
+    # next-week numbers it made in this build; absent while off (the full board only; published boards strip it).
+    if board.get("next_week_recipe"):
+        rec["next_week_recipe"] = dict(board["next_week_recipe"])
+    elif "next_week_recipe" in rec and board.get("generated_at"):
+        rec.pop("next_week_recipe")
+
     switch = ((board.get("model") or {}).get("matrix") or {}).get("own_switch") or {}
     for p in board.get("players", []):
         ko = _ts(p.get("kickoff_utc"))

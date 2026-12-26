@@ -942,10 +942,13 @@ class Ctx:
         weekly = dict(ros["weekly"])
         if this and weekly.get(start) is not None:
             weekly[start] = round(mean(this), 1)
-        next_v = mean(nv) if nv else None
+        next_1 = mean(nv) if nv else None           # next week's own number (what Future lineups shows)
+        # Weeks after next read TODAY's next-week number: with next week on this week's recipe (blend_live,
+        # data/next_week_switch.json, off) the entry keeps it beside the new one (later_healthy / later_mean)
+        next_v = later_next_value(nv, basis) if nv else None
         neutral, level = (m.get("neutral_med" if basis == "median" else "neutral"), mean(m)) if m else (None, None)
         if weekly.get(start + 1) is not None:
-            v1 = next_v if next_v is not None else LW.later_value(None, neutral, level, prof.get("pos"))
+            v1 = next_1 if next_1 is not None else LW.later_value(None, neutral, level, prof.get("pos"))
             weekly[start + 1] = round(v1, 1)
         # The rest-of-season stack (later_weeks.DERIVED_STACK, OFF: None): his season average joins the later weeks of
         # the mean basis only (the sums: value, drop cost, waivers, trades), never the median basis's shown weeks.
@@ -961,7 +964,7 @@ class Ctx:
                            basis=basis,
                            base_own=LW.base_own_value(*self.base_own(pid, basis)) if LW.base_own_wanted() else None)
         out = self.ros(weekly)
-        out.update(weekly=weekly, next_direct=next_v is not None, later="own_neutral",
+        out.update(weekly=weekly, next_direct=next_1 is not None, later="own_neutral",
                    k=round(k, 3))
         return out
 
@@ -1415,6 +1418,17 @@ def shared(ctx: Ctx, key, fn):
 
 
 NEXT_CACHE_STALE = timedelta(hours=30)   # full builds run at least daily: an older copy is said on the page
+
+
+def later_next_value(nv: dict, basis: str = "mean") -> float:
+    """The next-week number the weeks after next are made from (later_weeks.weekly's next_v): today's next-week
+    recipe's. With next week on this week's recipe (blend_live, data/next_week_switch.json) the entry carries
+    today's number as later_healthy / later_mean beside the new one; otherwise it is next week's own number."""
+    key, own = ("later_healthy", "healthy") if basis == "median" else ("later_mean", "mean")
+    v = nv.get(key)
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return float(v)
+    return nv["healthy"] if basis == "median" else nv.get("mean", nv["healthy"])
 
 
 def next_week_values(inp: Inputs, wk: int, now: datetime) -> tuple[dict, list[str]]:
@@ -2298,6 +2312,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         "wrap": inp.wrap,
         "warnings": warnings,
     }
+    nr = (getattr(ctx, "blend_summary", None) or {}).get("next_recipe")
+    if nr:      # next week on this week's recipe (blend_live; off): for the ledger, stripped from published boards
+        board["next_week_recipe"] = dict(nr)
     # Playoff weeks: what each week left is for this team (scripts/bracket.py: game, bye, game not
     # set yet, or out; title, last place or a place game). Future lineups, Coming weeks and the
     # waiver plan read it; the page can name the bracket and the stakes from it.

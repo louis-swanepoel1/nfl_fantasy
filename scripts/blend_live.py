@@ -21,6 +21,17 @@ ranges and the QB layers apply on top exactly as today. Only `healthy`, `mean`, 
 Switch: data/blend_switch.json, per position (RB, WR, TE); all off = nothing loaded, the values untouched.
 QB, K and DEF never pass through here.
 
+Next week on this week's recipe (data/next_week_switch.json, per position, every position OFF; changes only on the
+owner's word; reports/future_next_week.md, test A): for a blended position switched on, next week's value (next_values'
+healthy, mean and value: Future lineups' next week, Start/Sit's, the first term of every rest-of-season sum) is
+this week's served recipe on next week's own row, without ranks (finish(..., "this") on the next-week members:
+the QB-change lean and triggered recency apply, as blend_live.healthy kind "this" would score that row), in
+place of the "later" recipe. Weeks after next keep reading TODAY's next-week number (the registered candidate
+changed week +1 only): the entry carries it as "later_healthy" / "later_mean" and "next_recipe" names the recipe
+(Ctx.skill_ros_live reads them; with_without.mix moves them with the rest). Off, missing or unreadable: nothing
+changes. Where the new number can't be made for every player of the position, or it trips the output guard,
+the position keeps today's next-week numbers with a page warning (never a stale "later" number as the new one).
+
 Fail soft, owner first: any failure for a position (no, refused or out-of-date weekly file, facts or rows
 unavailable, the memory guard, too few rows blended, inputs or outputs outside their history) leaves that position
 on own_model and adds one plain-words line to the board's warnings (`Report`: the page gets plain words, the build
@@ -53,6 +64,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SWITCH = ROOT / "data" / "blend_switch.json"
+NEXT_SWITCH = ROOT / "data" / "next_week_switch.json"   # next week on this week's recipe (reports/future_next_week.md)
+NEXT_KIND = "this"                       # ... the kind whose recipe and layers next week's row is finished with
+NEXT_POSITIONS = ("WR", "TE")            # ... the positions that passed its registered rule (RB failed: never wired)
 POSITIONS = ("RB", "WR", "TE")
 KINDS = ("this", "next", "neutral")
 RECIPE = {"this": "this_week", "next": "later", "neutral": "later"}
@@ -202,6 +216,11 @@ def load_switch(path: Path | None = None) -> dict:
     except (OSError, ValueError, AttributeError):
         pos = {}
     return {p: pos.get(p) is True for p in POSITIONS}
+
+
+def load_next_switch(path: Path | None = None) -> dict:
+    """{pos: bool} for RB, WR and TE from data/next_week_switch.json; a missing or unreadable file is all off."""
+    return load_switch(path or NEXT_SWITCH)
 
 
 def _avail_gb() -> float | None:
@@ -853,7 +872,7 @@ def shifted(v: dict, d: float, healthy: bool) -> float:
 # ---------------------------------------------------------------------------------------------- the build
 def apply(U, season, wk, now, locked_teams, mv, pv, nv, sleeper_players=None, live=True, fast=False,
           cache_dir=None, schedule=None, switch=None, rows_fn=None, ecr_fn=None, positions=None, fast_fn=None,
-          published=None):
+          published=None, next_switch=None):
     """(matrix_values, pregame_values, next_values, page warnings, summary) with the blend's numbers for the
     positions switched on; the inputs themselves are never changed. With every position off the three dicts
     are returned as they came (the same objects) and nothing is loaded. positions: {Sleeper id: position}
@@ -863,7 +882,9 @@ def apply(U, season, wk, now, locked_teams, mv, pv, nv, sleeper_players=None, li
     published: {Sleeper id: prediction-ledger entry} (model.Inputs.published). A player whose game has kicked off
     keeps the number published before his kickoff in pregame_values (frozen_entry): the ledger's entry first, as
     model.use_published does for the page; without one, the re-run on pre-kickoff inputs (statuses left out,
-    ranks as of his kickoff: blend_model.rank_at)."""
+    ranks as of his kickoff: blend_model.rank_at).
+    next_switch: {pos: bool} (default data/next_week_switch.json): next week on this week's recipe, for a position
+    the blend serves (module docstring); summary["next_recipe"] = {pos: recipe kind} where it served."""
     switch = load_switch() if switch is None else switch
     on = [p for p in POSITIONS if switch.get(p)]
     if not on:
@@ -912,16 +933,21 @@ def apply(U, season, wk, now, locked_teams, mv, pv, nv, sleeper_players=None, li
             rep.warn(fallback_line([p], why_m.get(p) or kept.get("why", {}).get(p) or "no_rows"))
     summary["registry_changed"] = sorted(p for p, m in models.items() if getattr(m, "registry_changed", False))
     _output_guards(models, kept, mv, nv, positions, rep, summary)
+    nxt = load_next_switch() if next_switch is None else next_switch
+    as_this = _next_this_guard(models, kept, nv, positions, rep, summary,
+                               [p for p in on if nxt.get(p) and p in NEXT_POSITIONS])
     out = {}
     for name, vals, kind in (("mv", mv, "this"), ("pv", pv, "this"), ("nv", nv, "next")):
         out[name] = _merge_kind(vals, kept, kind, models, summary, rep, name, positions,
-                                published if name == "pv" else None)
+                                published if name == "pv" else None, as_this if name == "nv" else ())
     summary["seconds"] = round(time.time() - t0, 1)
     summary["peak_gb"] = _peak_gb()
     return out["mv"], out["pv"], out["nv"], rep.page, summary
 
 
-def _entry_blend(kept, kind, models, sid, e, p):
+def _entry_blend(kept, kind, models, sid, e, p, finish_as=None):
+    """The blend's numbers for one entry from the copy's members of `kind`, finished as `finish_as` (default the
+    same kind; next week's row finished as "this": next week on this week's recipe)."""
     k = kept[kind].get(sid)
     if not k or k.get("pos") != p or p not in models:
         return None
@@ -930,7 +956,51 @@ def _entry_blend(kept, kind, models, sid, e, p):
         return None
     mem = dict(k["m"])
     mem["champ"] = c[0]
-    return finish(models[p], mem, c[1], k["x"], kind)
+    return finish(models[p], mem, c[1], k["x"], finish_as or kind)
+
+
+NEXT_REASON = {"missing": "this week's method couldn't value every player for next week",
+               "output": "this week's method moved next week's numbers unusually far from the earlier model's"}
+
+
+def next_line(ps, code) -> str:
+    return (f"{_names(ps)} next-week numbers use the later-weeks method this build: "
+            f"{NEXT_REASON.get(code, NEXT_REASON['missing'])}.")
+
+
+def _next_this_guard(models, kept, nv, positions, rep, summary, wanted) -> set:
+    """The positions whose next week is served by this week's recipe: switched on (next_week_switch), still served by
+    the blend, every next-week entry the blend values valued that way too, and inside the export's this-week output
+    band. Any other switched position keeps today's next-week numbers with one page line."""
+    ok = set()
+    for p in wanted:
+        if p not in models:
+            continue            # the blend itself fell back: own_model's numbers, already said
+        pairs, miss = [], 0
+        for sid, e in (nv or {}).items():
+            if positions.get(sid) != p or not isinstance(e, dict) or champ_of(e) is None:
+                continue
+            if _entry_blend(kept, "next", models, sid, e, p) is None:
+                continue        # today's recipe can't value him either: own_model's number, as today
+            b = _entry_blend(kept, "next", models, sid, e, p, NEXT_KIND)
+            if b is None:
+                miss += 1
+            else:
+                pairs.append((b["median_raw"], champ_of(e)[0]))
+        if miss:
+            rep.note(f"{p} next week on this week's recipe: {miss} entries without a number")
+            rep.warn(next_line([p], "missing"))
+            continue
+        good, det = output_guard(models[p], pairs, RECIPE[NEXT_KIND])
+        summary.setdefault("output_guard", {})[f"{p}:next_as_this"] = det
+        if not good:
+            rep.note(f"{p} output guard (next week as this week): {det}")
+            rep.warn(next_line([p], "output"))
+            continue
+        ok.add(p)
+    if ok:
+        summary["next_recipe"] = {p: RECIPE[NEXT_KIND] for p in sorted(ok)}
+    return ok
 
 
 def _output_guards(models, kept, mv, nv, positions, rep, summary):
@@ -975,10 +1045,12 @@ def frozen_entry(e: dict | None) -> dict | None:
                       "hi_line": e.get("hi_line"), FROZEN: True, "plays_hurt": e.get("plays_hurt")}}
 
 
-def _merge_kind(vals, kept, kind, models, summary, rep, name, positions, published=None):
+def _merge_kind(vals, kept, kind, models, summary, rep, name, positions, published=None, as_this=()):
     """vals with the blend's numbers for each player whose position the blend serves; the copy's members are
     re-finished with the entry's own champion. A position covering under MIN_SHARE stays own_model. published
-    (pregame_values only): the ledger's entries; one published before kickoff stands (frozen_entry)."""
+    (pregame_values only): the ledger's entries; one published before kickoff stands (frozen_entry).
+    as_this (next_values only): positions whose next week is finished with this week's recipe (_next_this_guard);
+    today's next-week numbers stay beside it for the weeks after next (later_healthy, later_mean)."""
     if not vals:
         return vals
     neut = kept["neutral"] if kind == "this" else {}
@@ -998,7 +1070,11 @@ def _merge_kind(vals, kept, kind, models, summary, rep, name, positions, publish
             t[1] += 1
             t[2][b["recipe"]] = t[2].get(b["recipe"], 0) + 1
             nb = neut.get(sid)
-            new[sid] = (b, nb if nb and nb.get("pos") == p else None)
+            later = None
+            b2 = _entry_blend(kept, kind, models, sid, e, p, NEXT_KIND) if p in as_this else None
+            if b2:                      # next week on this week's recipe; today's number kept for later weeks
+                later, b = b, b2
+            new[sid] = (b, nb if nb and nb.get("pos") == p else None, later)
     out = dict(vals)
     for p, (n, hit, rec) in tally.items():
         summary["counts"][f"{name}:{p}"] = [hit, n]
@@ -1009,9 +1085,13 @@ def _merge_kind(vals, kept, kind, models, summary, rep, name, positions, publish
             continue
         if hit < n and name == "mv":
             rep.note(f"{p}: {n - hit} of {n} projections have no blend row and keep own_model's number")
-        for sid, (b, nb) in new.items():
+        for sid, (b, nb, later) in new.items():
             if positions.get(sid) == p:
                 out[sid] = merged(vals[sid], {k: b[k] for k in KEEP if k not in KEEP_OPTIONAL or k in b}, nb)
+                if later is not None:
+                    ref = merged(vals[sid], {k: later[k] for k in KEEP if k not in KEEP_OPTIONAL or k in later})
+                    out[sid]["later_healthy"], out[sid]["later_mean"] = ref["healthy"], ref["mean"]
+                    out[sid]["next_recipe"] = RECIPE[NEXT_KIND]
                 if b.get(FROZEN):
                     # the number the ledger froze before kickoff, already after any plays-hurt discount: marked so
                     # plays_hurt.apply never discounts it again (its d kept where the ledger recorded one)
