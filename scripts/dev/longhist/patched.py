@@ -2,8 +2,9 @@
 
     import patched; P = patched.load()
 
-load() returns scripts/protocol.py itself once its verdict() accepts `pooled_only` (the patch has landed);
-until then a copy of scripts/protocol.py with reports/longer_history_protocol.patch applied in a temp dir,
+load() returns scripts/protocol.py itself: its verdict() accepts `pooled_only` (the patch landed on
+claude/longer-history, idea qkd_window; tests/test_longer_history_protocol.py checks load() is protocol). Given
+another protocol_path without it, a copy with reports/longer_history_protocol.patch applied in a temp dir,
 imported as `protocol_longhist`. If the patch no longer applies (protocol.py changed under it) it raises
 RuntimeError("... regenerate the patch ..."). Never edits scripts/protocol.py.
 """

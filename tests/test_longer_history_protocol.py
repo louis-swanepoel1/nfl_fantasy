@@ -1,10 +1,16 @@
-"""The longer-history protocol patch (reports/longer_history_protocol.patch) through scripts/dev/longhist/patched.
+"""The wide window's pooled-only seasons in scripts/protocol.py (idea qkd_window: QB, K and DEF 2013-26 with every
+season before 2021 pooled only; RB, WR and TE 2021-26 as today). The change is recorded as
+reports/longer_history_protocol.patch and applied; scripts/dev/longhist/patched.load() returns protocol itself.
 
-Standard library. Not in OFFLINE_TESTS yet: it depends on a patch the chief of staff re-applies after
-claude/adopt-and-guard merges; once the patch is in scripts/protocol.py, patched.load() returns protocol itself.
+Standard library; in the offline suites (OFFLINE_TESTS). "Today's" protocol (OLD) is scripts/protocol.py with the
+stored patch reverse-applied in a temp dir, so the default-unchanged checks compare against the real old code.
 """
 import copy
+import importlib.util
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -16,6 +22,27 @@ import patched  # noqa: E402
 import protocol as P  # noqa: E402
 
 PP = patched.load()
+POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
+
+
+def load_old():
+    """scripts/protocol.py with the stored patch reverse-applied: the protocol before pooled-only seasons."""
+    tmp = Path(tempfile.mkdtemp(prefix="protocol_old_"))
+    try:
+        (tmp / "scripts").mkdir()
+        shutil.copy2(ROOT / "scripts" / "protocol.py", tmp / "scripts" / "protocol.py")
+        r = subprocess.run(["git", "apply", "-R", str(patched.PATCH)], cwd=tmp, capture_output=True, text=True)
+        if r.returncode != 0:
+            raise RuntimeError(f"the stored patch does not reverse-apply: re-cut it ({r.stderr.strip()[:200]})")
+        spec = importlib.util.spec_from_file_location("protocol_old", tmp / "scripts" / "protocol.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+OLD = load_old()
 
 
 def cmp(gain, se, n=500, mae=5.0):
@@ -42,18 +69,63 @@ class PooledOnly(unittest.TestCase):
         return PP.verdict(per, seasons=seasons, pooled_only=PP.pooled_only_seasons(seasons), **kw)
 
     def test_pre2021_bad_season_never_blocks(self):
-        for z in (-3.0, -8.0):
-            per = frame({**GOOD, 2015: z})
+        for bad in ({2015: -3.0}, {2015: -8.0}, {2014: -5.0, 2018: -4.0}):
+            per = frame({**GOOD, **bad})
             v = self.wide(per)
             self.assertTrue(v["adopt"], v)
-            self.assertEqual(v["season_block"], [])
-            self.assertIn(2015, v["pooled_only"])
+            self.assertEqual((v["verdict"], v["season_guard"], v["guard"]), ("adopt", "none", None))
+            self.assertEqual((v["season_block"], v["two_se"], v["small_win"], v["reasons"]), ([], [], [], []))
+            self.assertTrue(set(bad) <= set(v["pooled_only"]))
+            self.assertEqual(v["pooled_only"], list(range(2013, 2021)))
 
-    def test_same_season_at_2022_blocks(self):
-        per = frame({**GOOD, 2022: -3.0})
+    def test_one_pre2021_and_one_2021_on_is_the_guard_alone(self):
+        for late in (2021, 2022, 2026):
+            per = frame({**GOOD, 2016: -4.0, late: -3.0})
+            v = self.wide(per)
+            self.assertEqual([b["season"] for b in v["season_block"]], [late])
+            self.assertEqual((v["adopt"], v["verdict"], v["season_guard"]), (True, "adopt with guard", "guard"))
+            self.assertEqual(v["guard"], {"season": late, "z": -3.0})
+            self.assertEqual(v["two_se"], [])
+            # without pooled_only the same frame is a two-season block
+            self.assertEqual(PP.verdict(per, seasons=WIDE_QB)["season_guard"], "blocked")
+
+    def test_same_season_at_2021_on_behaves_as_today(self):
+        six = {s: 3.0 for s in P.ADOPT_SEASONS}
+        for bad in ({2022: -3.0}, {2025: -3.0}, {2022: -3.0, 2024: -2.5}, {2026: -3.0}):
+            for cause in (None, {2025: -3.0, 2026: -1.5}):
+                today = P.verdict(frame({**six, **bad}), cause=cause)
+                v = self.wide(frame({**GOOD, **bad}), cause=cause)
+                for key in ("adopt", "path", "verdict", "season_guard", "guard", "seasons_needed", "watch",
+                            "season_count_ok"):
+                    self.assertEqual(v[key], today[key], (bad, cause, key))
+                self.assertEqual(v["season_block"], today["season_block"], bad)
+
+    def test_pooled_only_season_is_never_a_guard_trigger(self):
+        # a cause measured on a pre-2021 season (and the current one) changes nothing
+        per = frame({**GOOD, 2020: -4.0})
+        v = self.wide(per, cause={2020: -3.0, 2026: -2.0})
+        self.assertEqual((v["verdict"], v["season_guard"]), ("adopt", "none"))
+        # the latest complete season with a measured cause still blocks, a pre-2021 season beside it or not
+        per = frame({**GOOD, 2020: -4.0, 2025: -3.0})
+        v = self.wide(per, cause={2025: -3.0, 2026: -1.5})
+        self.assertEqual((v["adopt"], v["season_guard"]), (False, "blocked"))
+        self.assertEqual([b["season"] for b in v["season_block"]], [2025])
+
+    def test_watch_list_ignores_pooled_only(self):
+        per = frame({**{s: 0.7 for s in WIDE_QB}, 2015: -2.5})
         v = self.wide(per)
-        self.assertFalse(v["adopt"])
-        self.assertEqual([b["season"] for b in v["season_block"]], [2022])
+        self.assertTrue(1.5 <= v["pooled"]["z"] <= 2.0, v["pooled"])
+        self.assertTrue(v["watch"])
+        self.assertFalse(PP.verdict(per, seasons=WIDE_QB)["watch"])      # 2015 in the check: off the watch list
+
+    def test_pooled_only_never_moves_seasons_needed(self):
+        for seasons in (WIDE_QB, tuple(range(2013, 2026)), tuple(range(2018, 2027))):
+            per = frame({s: 3.0 for s in seasons})
+            v = self.wide(per, seasons=seasons)
+            counted = [s for s in seasons if s >= 2021]
+            self.assertEqual(v["seasons_needed"], P.seasons_needed(len(counted)), seasons)
+            self.assertEqual(v["seasons_needed"], P.verdict(frame({s: 3.0 for s in counted}),
+                                                            seasons=tuple(counted))["seasons_needed"])
 
     def test_small_win_and_sound_paths(self):
         se = 0.02
@@ -61,21 +133,28 @@ class PooledOnly(unittest.TestCase):
         small = {s: cmp(2.6 * se, se, mae=200.0) for s in WIDE_QB}
         small[2016] = cmp(-3 * se, se, mae=200.0)
         v = self.wide(small)
-        self.assertEqual(v["path"], P.PATH_SMALL, v)
+        self.assertEqual((v["path"], v["verdict"]), (P.PATH_SMALL, "adopt"), v)
         moved = dict(small)
         moved[2023] = moved.pop(2016)
         moved[2016] = cmp(2.6 * se, se, mae=200.0)
-        self.assertFalse(self.wide(moved)["adopt"])
-        # sound: pooled about level, a pre-2021 season at z -3 does not block; at 2024 it does
+        v = self.wide(moved)                    # at 2023 it is a season like today's: the guard
+        self.assertEqual((v["path"], v["verdict"], v["guard"]["season"]), (P.PATH_SMALL, "adopt with guard", 2023))
+        # sound: pooled about level, a pre-2021 season at z -3 is no guard; at 2024 it is the guard
+        sub = {"gain": 0.0, "se": 1.0, "z": 0.0, "n": 50}
         level = {s: cmp(0.0, se) for s in WIDE_QB}
         level[2014] = cmp(-3 * se, se)
-        v = self.wide(level, sound="real", subset={"gain": 0.0, "se": 1.0, "z": 0.0, "n": 50})
-        self.assertEqual(v["path"], P.PATH_SOUND, v)
+        v = self.wide(level, sound="real", subset=sub)
+        self.assertEqual((v["path"], v["verdict"]), (P.PATH_SOUND, "adopt"), v)
         level2 = {s: cmp(0.0, se) for s in WIDE_QB}
         level2[2024] = cmp(-3 * se, se)
-        v2 = self.wide(level2, sound="real", subset={"gain": 0.0, "se": 1.0, "z": 0.0, "n": 50})
-        self.assertFalse(v2["adopt"])
-        self.assertTrue(any("2024" in r for r in v2["reasons"]))
+        v2 = self.wide(level2, sound="real", subset=sub)
+        self.assertEqual((v2["path"], v2["guard"]["season"]), (P.PATH_SOUND, 2024))
+        level2[2022] = cmp(-3 * se, se)
+        level2[2015] = cmp(-3 * se, se)
+        v3 = self.wide(level2, sound="real", subset=sub)
+        self.assertFalse(v3["adopt"])
+        self.assertTrue(any("2024" in r for r in v3["reasons"]) and any("2022" in r for r in v3["reasons"]))
+        self.assertFalse(any("2015" in r for r in v3["reasons"]))
 
     def test_pre2021_moves_pooled_gain_and_se(self):
         base = frame({s: 1.0 for s in WIDE_QB})
@@ -104,28 +183,67 @@ class PooledOnly(unittest.TestCase):
         per = frame({2015: -5.0, 2022: -5.0, 2023: 1.0})
         self.assertEqual([b["season"] for b in PP.season_check(per, pooled_only=(2015,))], [2022])
         self.assertEqual([b["season"] for b in PP.season_check(per)], [2015, 2022])
+        self.assertEqual(PP.season_check(per, pooled_only=()), OLD.season_check(per))
+        self.assertEqual(PP.season_check({2015: -5.0, 2022: -2.5}, pooled_only=[2015]),
+                         [{"season": 2022, "z": -2.5, "gain": None}])
 
     def test_no_pooled_only_equals_today(self):
         frames = [frame({s: 3.0 for s in P.ADOPT_SEASONS}),
                   frame({2021: 3, 2022: -2.5, 2023: 3, 2024: 3, 2025: 3, 2026: 3}),
+                  frame({2021: 3, 2022: -2.5, 2023: 3, 2024: -3, 2025: 3, 2026: 3}),
                   frame({2021: 0.5, 2022: 0.2, 2023: -0.3, 2024: 0.1, 2025: 0.4, 2026: -0.6}),
                   frame({2021: 2, 2022: 2, 2023: 2, 2024: 2, 2025: 2}),
+                  frame({**{s: 0.7 for s in WIDE_QB}, 2015: -2.5}),
+                  frame({**GOOD, 2016: -4.0, 2025: -3.0}),
                   {s: cmp(0.05, 0.02, mae=200.0) for s in P.ADOPT_SEASONS}]
+        kws = ({}, {"sound": "x", "subset": {"gain": 0, "se": 1, "z": 0, "n": 9}}, {"pooling": "policy"},
+               {"cause": {2025: -3.0, 2026: -1.5}}, {"registry_entry": None})
         for per in frames:
-            for kw in ({}, {"sound": "x", "subset": {"gain": 0, "se": 1, "z": 0, "n": 9}}, {"pooling": "policy"}):
-                today = P.verdict(per, **kw)
-                for po in (None, (), [2019]):         # 2019 not in the frame: nothing changes
-                    got = PP.verdict(per, pooled_only=po, **kw)
-                    self.assertEqual(strip(got), today)
-                    self.assertEqual(got["pooled_only"], [])
-                self.assertEqual(PP.season_check(per), P.season_check(per))
+            for kw in kws:
+                for seasons in {P.ADOPT_SEASONS, *(P.seasons_for(p, wide=True) for p in POSITIONS)}:
+                    today = OLD.verdict(per, seasons=seasons, **kw)
+                    for po in (None, (), [2012]):     # 2012 not in the frame: nothing changes
+                        got = PP.verdict(per, seasons=seasons, pooled_only=po, **kw)
+                        self.assertEqual(strip(got), today, (seasons[0], kw))
+                        self.assertEqual(got["pooled_only"], [])
+                    self.assertEqual(strip(PP.verdict(per, seasons=seasons, **kw)), today)
+                self.assertEqual(PP.season_check(per), OLD.season_check(per))
+
+    def test_default_unchanged_at_every_position(self):
+        # a caller that does not ask for the wide window gets today's verdict at every position
+        for pos in POSITIONS:
+            self.assertEqual(P.seasons_for(pos), P.ADOPT_SEASONS)
+            for per in (frame({**GOOD, 2022: -3.0}), frame({s: 0.4 for s in P.ADOPT_SEASONS})):
+                got = P.verdict(per, seasons=P.seasons_for(pos))
+                self.assertEqual(strip(got), OLD.verdict(per), pos)
+                self.assertEqual(got["pooled_only"], [])
+
+    def test_rb_wr_te_wide_is_today(self):
+        for pos in ("RB", "WR", "TE"):
+            seas = P.seasons_for(pos, wide=True)
+            self.assertEqual(seas, P.ADOPT_SEASONS)
+            self.assertEqual(P.pooled_only_seasons(seas), ())
+            for per in (frame({s: 3.0 for s in range(2019, 2027)}), frame({**GOOD, 2023: -3.0}),
+                        frame({2019: -5.0, 2020: -5.0, 2021: 1.0, 2022: 0.5, 2023: -2.5, 2024: 0.2, 2025: 1.1,
+                               2026: -0.3})):
+                got = P.verdict(per, seasons=seas, pooled_only=P.pooled_only_seasons(seas), sound="x")
+                self.assertEqual(strip(got), OLD.verdict(per, sound="x"), pos)
+                self.assertEqual(got["pooled_only"], [])
 
     def test_per_position_seasons(self):
         self.assertEqual(PP.seasons_for("QB", wide=True)[0], 2013)
+        self.assertEqual(PP.seasons_for("K", wide=True), tuple(range(2013, 2027)))
         self.assertEqual(PP.seasons_for("DEF", wide=True), tuple(range(2013, 2027)))
-        self.assertEqual(PP.seasons_for("RB", wide=True), tuple(range(2019, 2027)))
+        self.assertEqual(PP.pooled_only_seasons(PP.seasons_for("DEF", wide=True)), tuple(range(2013, 2021)))
+        self.assertEqual(PP.seasons_for("RB", wide=True), P.ADOPT_SEASONS)
+        self.assertEqual(PP.seasons_for("ALL", wide=True), tuple(range(2013, 2027)))
         self.assertEqual(PP.seasons_for("RB"), P.ADOPT_SEASONS)
-        self.assertEqual(PP.pooled_only_seasons(PP.seasons_for("RB", wide=True)), (2019, 2020))
+        self.assertEqual(PP.pooled_only_seasons(PP.seasons_for("RB", wide=True)), ())
+
+    def test_patched_is_protocol_itself(self):
+        self.assertIs(PP, P)
+        self.assertTrue(patched.has_pooled_only(P))
+        self.assertFalse(patched.has_pooled_only(OLD))
 
     def test_patch_missing_target_raises(self):
         bad = Path(__file__).resolve()      # not protocol.py: the patch cannot apply
