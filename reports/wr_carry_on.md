@@ -229,3 +229,26 @@ WR served, rows 13479 to 2026 W15; vol moved 0.05+ 7120; changed 7667; top-36 ro
   close pairs 2026: 57.10% -> 57.10%, +0.00 points (SE 0.14; 5101 pairs); all +0.03 (SE 0.07)
   SHIP RULE (season-guard-r3-2026-12-25): SHIP; path sound; season guard state none; guard None
 ```
+
+## Project manager's review (26 Dec 2026, about 15:30 SAST)
+
+Checked against the files, not the workers' words:
+
+- **Registry order:** 12 registrations (the primary at 08:20 SAST, merge parity at 13:04 SAST) precede the primary's
+  one result (13:10 SAST). `control_no_change` was registered at 13:09 SAST, after the merge-parity result and before
+  the primary's score; it is a check, not a score.
+- **State:** `model.WR_CARRY_ON` True, `own_model.FIELDS_VERSION` 21; the don't-touch files, `data/blend_switch.json`,
+  `data/trade_values_history.json` and `reports/challenger_log.json` are unchanged against ac3e7a1a; origin/blend-train
+  is still 7ae4847d.
+- **Re-run, numpy hidden:** test_wr_carry, test_share_split, test_own_model, test_fs_champ, test_rain_switch,
+  test_blend_live, test_blend_model: 351 tests OK (22 skipped); test_offline.Rules 16 OK; docs_check 0.
+- **Live loader, numpy hidden, re-run:** RB, WR and TE load for 2026 Week 16 and Week 17 with no refusal and no
+  warning.
+- **Step 4's claim, which the reviewer could not check, holds:** blend-train's version-20 WR export is refused by this
+  branch's loader (`ExportMismatch champion_version`), so builds keep main's exports until the push.
+- **The replay's WR guard trip, likely cause (read, not run):** `rn1_x` is the rain input (`rain_mm`), which a live
+  build takes from the Open-Meteo forecast (`features.py`). The replay ran with the network blocked and no weather
+  response among the recorded ones, so rain was null on most rows in both arms. A live build with a forecast should
+  not trip on it; the first live build after the merge still confirms this.
+- **Open, for the owner:** the RB export's H5 member was refitted (RB moves 0.05 at most in the replay, unrelated to
+  the carry-over). The alternative is main's H5 with a re-stamped export, which keeps the PR WR only.
