@@ -222,7 +222,7 @@ env:
     tests.test_def_components tests.test_trade_tools tests.test_stakes tests.test_playoff_weight tests.test_bid_ladder tests.test_base_priors tests.test_bid_bye_fixes tests.test_kdef_odds tests.test_block_value tests.test_own_model tests.test_go_for_it tests.test_waiver_tiers tests.test_share_split tests.test_wr_carry tests.test_derived_r4
     tests.test_team_news tests.test_future tests.test_def_rates tests.test_blitz tests.test_news tests.test_league_boards tests.test_team_usage
     tests.test_news_text tests.test_league_points tests.test_later_weeks tests.test_waiver_streams tests.test_lineup
-    tests.test_status tests.test_switch_board tests.test_switch_inputs tests.test_switch_views
+    tests.test_status tests.test_switch_board tests.test_switch_inputs tests.test_switch_views tests.test_line_estimate
     tests.test_cards_absence tests.test_auto_sub tests.test_words tests.test_hurt_last_game tests.test_ci_gate tests.test_final_confirmed
     tests.test_fa_check tests.test_healthy_share tests.test_share_part tests.test_ret_note tests.test_qb_changes tests.test_caller_changes tests.test_sub_slot_value tests.test_hurt_this_week tests.test_ruled_long_term tests.test_with_without tests.test_dev_tools tests.test_sched_view
     tests.test_season_guard tests.test_season_guard_tell tests.test_guard_arm

@@ -21,7 +21,14 @@ sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 
 import fixtures  # noqa: E402
 import waivers  # noqa: E402
+import line_estimate  # noqa: E402
 from model import Ctx, build_board, shared  # noqa: E402
+
+# The fixture league is fictional (AAA-DDD); with the later-week line estimate on (26 Dec 2026), its weeks
+# after next read the estimate's shrunk ratings from a few synthetic games, not each side's last 8 games. Tests that pin a later-week
+# ranking on those lines read the estimate off; tests.test_line_estimate covers it on.
+LINE_ESTIMATE_OFF = mock.patch.object(line_estimate, "load_switch",
+                                      lambda path=None: dict.fromkeys(line_estimate.READERS, False))
 
 UTC = timezone.utc
 
@@ -895,6 +902,7 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
             with mock.patch.object(returns, "load_params", lambda: None):     # no model file
                 self.assertEqual(REAL_CURVES.__wrapped__(), waivers.DEFAULT_STATUS_CURVES)
 
+    @LINE_ESTIMATE_OFF
     def test_build_values_my_out_player_on_his_own_return_curve(self):
         """Through waivers.build on the synthetic league: "9" (Out, knee, played Week 4, on my
         bench) has missed no game. Since Dec 2026 returns.py has a state for him, so he is on a
