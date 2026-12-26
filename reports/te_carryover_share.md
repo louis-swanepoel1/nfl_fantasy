@@ -39,7 +39,7 @@ G, the form tested on points, is **W = WR's wired form**: (p) c 0.4, fade to gam
 | G fixed, share error | +0.41% (+0.5) | +1.43% (+1.8) | +0.17% (+0.2) | +2.26% (+2.7) | +0.42% (+0.5) | +3.04% (+2.4) |
 | F_TE fixed, share error | +0.94% (+1.5) | +1.48% (+2.4) | +0.48% (+0.7) | +2.28% (+3.6) | +0.49% (+0.8) | +2.91% (+2.9) |
 
-Pooled, 2021-26: top 12 -0.026% (z -0.5; 1,092 rows), top 24 -0.038% (z -1.0), rows G changes -0.035% (z -0.9;
+Pooled, 2021-26: top 12 -0.026% (z -0.5; 1,092 rows), top 24 -0.038% (z -1.0; 2,184 rows), rows G changes -0.035% (z -0.9;
 3,441 rows). One season is below z -2 on the Base number (2023); 2025 is the best (+1.9), 2026 is -1.9.
 The Base number moves 0.048 points a row on average (largest 0.91).
 
@@ -121,7 +121,7 @@ his season share at c of a game, fading to zero at game k. The 4-game window and
 | best (q), kappa 3 | -0.12 (0.13) | -0.07 (0.07) | -0.029% (-1.2) | -0.019% (-0.4) | -0.026% (-0.8) | -0.029% (-0.8) (2,990) | -0.024% (-0.7) (3,276) | 2023 |
 | best (w), 1.0 R6 to game 6 | -0.28 (0.09) | -0.13 (0.05) | -0.024% (-1.7) | +0.000% (+0.0) | -0.024% (-1.3) | -0.074% (-2.1) (1,570) | -0.068% (-2.2) (1,779) | 2026 |
 
-Season z of the Base MAE: F_TE -0.1 fails nothing by season except 2023 (+0.1, -0.8, -2.5, +0.2, +2.1, -1.8);
+Season z of the Base MAE, 2021 to 2026: F_TE +0.1, -0.8, -2.5, +0.2, +2.1, -1.8;
 best (p) -0.1, -0.7, -2.4, +0.3, +2.0, -1.8; best (q) -0.1, -0.6, -2.4, +0.4, +1.8, -1.9; best (w) -0.3, -0.7,
 -1.2, -0.7, +0.6, -2.2. These are diagnostics: only G is read by the gate, and no other form would have passed it.
 
