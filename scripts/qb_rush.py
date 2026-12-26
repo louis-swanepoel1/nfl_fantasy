@@ -417,7 +417,9 @@ _CACHE: dict = {}
 
 
 def model_for(U) -> RushModel:
-    if id(U) not in _CACHE:
+    import obj_cache   # keyed by U's identity, dropped when U is freed (a reused id never reads it)
+
+    def make():
         import qb_context
         pbp = {}
         for s in U.raw:
@@ -426,8 +428,8 @@ def model_for(U) -> RushModel:
             except Exception:  # noqa: BLE001 - a missing season just has no history
                 continue
         ctx = qb_context.context_for(U)
-        _CACHE[id(U)] = RushModel(pbp, U.schedule, U.scoring, starter=lambda t, s, w: ctx.expected_starter(t, s, w)[0])
-    return _CACHE[id(U)]
+        return RushModel(pbp, U.schedule, U.scoring, starter=lambda t, s, w: ctx.expected_starter(t, s, w)[0])
+    return obj_cache.get(_CACHE, U, make)
 
 
 def rush_points(U, season: int, week: int, gsis: str, team: str, dropbacks: float | None = None) -> dict | None:

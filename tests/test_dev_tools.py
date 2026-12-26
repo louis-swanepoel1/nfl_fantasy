@@ -246,5 +246,103 @@ class Mutate(unittest.TestCase):
             M.load_spec('[{"id": "N2", "file": "x.py"}]')
 
 
+RS = load("rules_split_check")
+DC = load("docs_check")
+
+SPLIT_BASE = "# Title\n\n## League\n- keep rule one\n  - sub rule `keepers.x`\n\n## Page\n- page rule A\n- page rule B\n- tail rule\n"
+PTR = "- **Page rules:** `.claude/rules/page.md`, loaded by path."
+FM = '---\npaths:\n  - "scripts/*.py"\n  - "index.html"\n---\n'
+TRACKED = ["index.html", "scripts/display.py", "scripts/dev/gate.py", "CLAUDE.md"]
+
+
+def split_files(claude=None, page=None, extra=None):
+    files = {"CLAUDE.md": claude if claude is not None else
+             "# Title\n\n## League\n- keep rule one\n  - sub rule `keepers.x`\n\n## Page\n" + PTR + "\n- tail rule\n",
+             ".claude/rules/page.md": page if page is not None else FM + "\n## Page\n- page rule A\n- page rule B\n"}
+    files.update(extra or {})
+    return files
+
+
+class RulesSplit(unittest.TestCase):
+    """scripts/dev/rules_split_check.py on synthetic text (no git): a move is word for word or it fails."""
+
+    def bad(self, files, part):
+        r = RS.check_split(SPLIT_BASE, files, expected_pointers=1)
+        errs = r["errors"] + RS.check_paths(files, TRACKED)
+        self.assertTrue(r["missing"] or errs, "the split should fail")
+        self.assertTrue(any(e.startswith(part) for e in errs) or (part == "(a)" and r["missing"]), (r, errs))
+        return r, errs
+
+    def test_a_clean_split_passes(self):
+        files = split_files()
+        r = RS.check_split(SPLIT_BASE, files, expected_pointers=1)
+        self.assertEqual((r["missing"], r["errors"]), ([], []))
+        self.assertEqual([l for f, l in r["exceptions"] if f == "CLAUDE.md"], [PTR])
+        self.assertEqual(RS.check_paths(files, TRACKED), [])
+        self.assertEqual(RS.check_size(files["CLAUDE.md"]), [])
+
+    def test_a_dropped_line_fails(self):
+        r, _ = self.bad(split_files(page=FM + "## Page\n- page rule A\n"), "(a)")
+        self.assertEqual(r["missing"], ["- page rule B"])
+
+    def test_one_character_changed_fails(self):
+        r, errs = self.bad(split_files(page=FM + "## Page\n- page rule A\n- page rule C\n"), "(d)")
+        self.assertEqual(r["missing"], ["- page rule B"])
+
+    def test_indentation_changed_fails(self):
+        claude = "# Title\n## League\n- keep rule one\n    - sub rule `keepers.x`\n## Page\n" + PTR + "\n- tail rule\n"
+        r, _ = self.bad(split_files(claude=claude), "(d)")
+        self.assertEqual(r["missing"], ["  - sub rule `keepers.x`"])
+
+    def test_a_line_in_two_rules_files_fails(self):
+        other = '---\npaths:\n  - "index.html"\n---\n- page rule B\n'
+        self.bad(split_files(extra={".claude/rules/other.md": other}), "(b)")
+
+    def test_a_repeated_section_heading_is_allowed(self):
+        other = '---\npaths:\n  - "index.html"\n---\n## Page\n- page rule B\n'
+        page = FM + "## Page\n- page rule A\n"
+        r = RS.check_split(SPLIT_BASE, split_files(page=page, extra={".claude/rules/other.md": other}), expected_pointers=1)
+        self.assertEqual((r["missing"], r["errors"]), ([], []))
+
+    def test_two_lines_swapped_fail(self):
+        self.bad(split_files(page=FM + "## Page\n- page rule B\n- page rule A\n"), "(c)")
+
+    def test_an_extra_line_that_is_no_pointer_fails(self):
+        claude = split_files()["CLAUDE.md"] + "- a new rule nobody asked for\n"
+        self.bad(split_files(claude=claude), "(d)")
+        claude = split_files()["CLAUDE.md"] + "- **Other:** `.claude/rules/x.md`\n"
+        self.bad(split_files(claude=claude), "(d)")   # a pointer too many: the count is fixed
+
+    def test_a_rules_file_without_paths_fails(self):
+        self.bad(split_files(page="## Page\n- page rule A\n- page rule B\n"), "(e)")
+        self.bad(split_files(page="---\ndescription: x\n---\n## Page\n- page rule A\n- page rule B\n"), "(e)")
+
+    def test_a_glob_matching_no_file_fails(self):
+        page = '---\npaths:\n  - "scripts/nothing_*.py"\n---\n## Page\n- page rule A\n- page rule B\n'
+        _, errs = self.bad(split_files(page=page), "(e)")
+        self.assertIn("scripts/nothing_*.py", errs[0])
+
+    def test_globs(self):
+        self.assertTrue(RS.glob_re("scripts/**/*.py").match("scripts/dev/gate.py"))
+        self.assertTrue(RS.glob_re("scripts/**/*.py").match("scripts/x.py"))
+        self.assertFalse(RS.glob_re("scripts/*.py").match("scripts/dev/gate.py"))
+        self.assertTrue(RS.glob_re("tests/test_?ub.py").match("tests/test_sub.py"))
+
+    def test_size_limit(self):
+        self.assertEqual(len(RS.check_size("x\n" * 200)), 1)
+        self.assertEqual(RS.check_size("x\n" * 199), [])
+
+    def test_docs_check_reads_rules_files_from_the_root(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(DC.targets(Path(d))[0], "CLAUDE.md")
+            self.assertNotIn(".claude/rules/page.md", DC.targets(Path(d)))
+            (Path(d) / ".claude" / "rules").mkdir(parents=True)
+            (Path(d) / ".claude" / "rules" / "page.md").write_text("x\n")
+            (Path(d) / ".claude" / "rules" / "auto-subs.md").write_text("x\n")
+            t = DC.targets(Path(d))
+            self.assertEqual(t[:3], ["CLAUDE.md", ".claude/rules/auto-subs.md", ".claude/rules/page.md"])
+            self.assertIn("reports/rules_detail.md", t)
+
+
 if __name__ == "__main__":
     unittest.main()

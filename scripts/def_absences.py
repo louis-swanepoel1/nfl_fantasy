@@ -612,6 +612,7 @@ _CACHE: dict = {}
 
 
 def absences_for(U) -> Absences | None:
+    import obj_cache   # keyed by U's identity, dropped when U is freed (a reused id never reads it)
     if id(U) in _CACHE:
         return _CACHE[id(U)]
     try:
@@ -624,8 +625,7 @@ def absences_for(U) -> Absences | None:
         a = Absences(data, U.schedule) if data else None
     except Exception:  # noqa: BLE001
         a = None
-    _CACHE[id(U)] = a
-    return a
+    return obj_cache.remember(_CACHE, U, a)
 
 
 def _live_status(U, absn: Absences, team: str, s: int, w: int) -> dict | None:

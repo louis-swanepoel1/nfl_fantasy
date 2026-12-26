@@ -327,6 +327,7 @@ Larger work is split across specialist agents working in parallel in their own g
 # Part 2: CLAUDE.md in full (moved 4 Dec 2026)
 
 CLAUDE.md was cut to the rules on 4 Dec 2026 (owner: "You can, as long as you point agents at it for the relevant jobs/tasks"). Below is its full text as it stood, section by section, with every evidence number, tested-and-dropped list, owner quote and example. A pointer in CLAUDE.md such as "(d: Model › Injury news)" names a section here by the first word of its `##` heading (League, Model, Rules, Adoption, Data, Page, Build, Tests, Working agreement) and the bold lead of the bullet. Where the two differ, CLAUDE.md is the current rule.
+Since 26 Dec 2026 the current rules are CLAUDE.md together with `.claude/rules/*.md` (owner: "Split it, rules unchanged (Recommended)"); "CLAUDE.md" above means both.
 
 ## Intro (CLAUDE.md)
 
