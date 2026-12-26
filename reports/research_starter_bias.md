@@ -378,3 +378,33 @@ Robustness (every WR row (no served floor)): +0.19 points, z +0.17 (n 3421 v 493
   25+ layer is replayed only in `gate_with_hi_line`, from earlier rows, not from the export's own factor.
 - The walk-forward mean is a stand-in for the served mean, as on 16 Dec.
 - No fix was built, and nothing was wired.
+
+## Project manager's review (26 Dec 2026)
+
+**Verdict: the project fails to produce a fix, by its own gate; the baseline stands.** The pre-registered primary
+`wr_tden_cap_served_seedmean` has no `protocol.verdict` result: it was recorded "not run (gate)" because the
+control-only diagnostic `diag_denominator` read z -0.14 against the registered bar of +1.5, and no starter cell is
+over its bar. Nothing is adopted, wired or pushed.
+
+- **Miss size and pick-right (unchanged).** Starters' MAE: QB top 12 8.63, RB top 24 6.65, WR top 36 6.75, TE top
+  12 5.61. Close pairs picked right: QB 53.9%, RB 54.5%, WR 54.9%, TE 57.5%.
+- **Checked against the files.** `t1-gate.json`: `gap_remains` false, `primary_goes_ahead` false, ten cells with
+  their bars (WR top 24 z +1.38 and top 36 z +1.42 against +2.0; TE top 24 z +2.21 against +2.6). The registry has
+  16 registrations (one primary, written before any score) and 9 results; the table at the top of this report
+  lists every variant. The fresh checker re-ran frame, bias and diag from committed inputs and reproduced every
+  registered value (0 numeric differences); it reported no gaps.
+- **One reading note.** `t1-gate.json` `diagnostic_z.diag_rank_member` is -0.87: that is the largest contrast in the
+  rank-member result (TE top 12, high third minus low third), not the WR (z +0.12) or RB (z -0.53) served-v-rank-free
+  differences quoted above. All are under 2 SE; the conclusion does not change.
+- **Switches.** None touched. `scripts/blend_model.py`, `scripts/model.py`, `scripts/own_model.py`,
+  `scripts/protocol.py` and all of `data/` are identical to `origin/main`: `LEVEL_SHIFT_POS = ()` (owner, 22 Dec
+  2026: "Switch off (Recommended)"), `WR_CARRY_POS = ("WR",)` (owner, 26 Dec 2026: "Switch on, push when ready
+  (Recommended)"), `FIELDS_VERSION` 21, `data/blend_switch.json` and `data/own_switch.json` as on main. No
+  `TDEN_CAP_POS` exists.
+- **Tests.** With numpy hidden: `tests.test_research_starter_bias`, `tests.test_protocol`,
+  `tests.test_wr_fit_switches`, `tests.test_switch_inputs`: 132 tests OK (21 skipped). With numpy, `gate.py --only`
+  for the research test and `tests.test_protocol`: 66 OK. The checker's full numpy-hidden gate: 4,356 tests OK.
+- **Steps that ran on Opus because Fable was limited:** none.
+- **Open.** 2026 Weeks 13 to 15 are not in the tables (rows file ends at Week 12); the WR carry-over acceptance
+  check needs an uncommitted matrix and was not reproduced by the checker (it does not feed the gate); the level
+  tilt (WR top 36 minus the rest z +2.6, TE top 24 z +4.1) and RB return points (z +1.46) are noted, not acted on.
