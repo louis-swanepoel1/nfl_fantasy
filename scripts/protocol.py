@@ -88,6 +88,16 @@ def pooled_only_seasons(seasons) -> tuple:
     """The seasons of `seasons` that count in the pooled gain and SE only (before POOLED_ONLY_BEFORE)."""
     return tuple(s for s in seasons if s < POOLED_ONLY_BEFORE)
 
+
+def _pooled_only(pooled_only) -> tuple:
+    """pooled_only as a sorted tuple; a season from POOLED_ONLY_BEFORE on is refused (ValueError): only an
+    older season may sit outside the season check and the count, so no caller can hide a 2021+ season."""
+    po = tuple(sorted(set(pooled_only or ())))
+    late = [s for s in po if s >= POOLED_ONLY_BEFORE]
+    if late:
+        raise ValueError(f"pooled-only seasons must be before {POOLED_ONLY_BEFORE}: {late}")
+    return po
+
 SE_BAR = 2.0         # pooled gain must exceed this many standard errors (strict and small-win paths)
 MIN_PCT = 0.005      # the strict "2-SE" label also needs 0.5% of the error; the small-win path has no floor
 SOUND_Z = -1.0       # sound path: pooled and targeted-rows z at least this, and no season clearly worse (no count)
@@ -210,7 +220,7 @@ def season_check(per_season: dict, pooled_only=()) -> list[dict]:
     returns_fit.week_verdict / later_verdict all read this. pooled_only: seasons never returned, whatever
     their z (the wide window's seasons before POOLED_ONLY_BEFORE), so season_guard never sees them."""
     out = []
-    skip = set(pooled_only or ())
+    skip = set(_pooled_only(pooled_only))
     for s, d in sorted((per_season or {}).items(), key=lambda kv: kv[0]):
         if s in skip:
             continue
@@ -279,7 +289,7 @@ def _conditions(per_season: dict, current: int, seasons, pooling: str | None, ca
     season clearly worse (the watch list reads it, as before the guard). pooled_only: seasons in `have`
     and the pooled gain and SE only; removed before the season check and the count (never in blocks, the
     guard, block_fails, strict_fails, k or need)."""
-    po = set(pooled_only or ())
+    po = set(_pooled_only(pooled_only))
     have = {s: per_season.get(s) for s in seasons if per_season.get(s) and per_season[s].get("n")}
     p = pooled(have, season_weights(have, current + 1, pooling))
     z_fail = size_fail = None
@@ -337,11 +347,11 @@ def verdict(per_season: dict, subset: dict | None = None, sound: str | None = No
     registry_entry: optional, Registry.entry(idea, variant) (None there, an unregistered variant,
     refuses). pooled_only: seasons (of `seasons`) in the pooled gain and SE only, never in the season
     check, a guard, a guard trigger or the count (the wide window: pooled_only_seasons(seasons_for(pos,
-    wide=True))); None or empty = today's verdict exactly; "pooled_only" in the result lists the ones
+    wide=True))); a season from POOLED_ONLY_BEFORE on raises ValueError; None or empty = today's verdict exactly; "pooled_only" in the result lists the ones
     with rows. Given, the change adopts only when it is
     the idea's pre-registered primary variant, registered before its result (else adopt False, path
     None, "registry" says why). Absent: the rule above unchanged, "registry" None."""
-    po = tuple(sorted(set(pooled_only or ())))
+    po = _pooled_only(pooled_only)
     c = _conditions(per_season, current, seasons, pooling, cause, po)
     p = c["pooled"]
     small = [r for r in [c["z_fail"]] if r] + c["season_fails"]

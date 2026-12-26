@@ -203,6 +203,17 @@ class PooledOnly(NeedsOld, unittest.TestCase):
         self.assertEqual(PP.season_check({2015: -5.0, 2022: -2.5}, pooled_only=[2015]),
                          [{"season": 2022, "z": -2.5, "gain": None}])
 
+    def test_a_season_from_2021_on_can_never_be_pooled_only(self):
+        # only a season before POOLED_ONLY_BEFORE may sit outside the season check and the count: a caller
+        # naming a later one is refused, never silently obeyed (it would hide a clearly worse counted season)
+        per = frame({**GOOD, 2023: -5.0, 2024: -5.0})
+        for po in ((2023, 2024), (2015, 2021), [2026]):
+            with self.assertRaises(ValueError):
+                PP.verdict(per, seasons=WIDE_QB, pooled_only=po)
+            with self.assertRaises(ValueError):
+                PP.season_check(per, pooled_only=po)
+        self.assertEqual(PP.verdict(per, seasons=WIDE_QB, pooled_only=(2020,))["season_guard"], "blocked")
+
     def test_no_pooled_only_equals_today(self):
         frames = [frame({s: 3.0 for s in P.ADOPT_SEASONS}),
                   frame({2021: 3, 2022: -2.5, 2023: 3, 2024: 3, 2025: 3, 2026: 3}),

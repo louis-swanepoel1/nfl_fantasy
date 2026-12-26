@@ -522,3 +522,31 @@ Tests: the touched suites with numpy hidden (`test_protocol`, `test_longer_histo
 `test_season_rescore`, `test_longhist_rescore`, `test_fit_seasons`, `test_rules_volume`): 134 tests, OK, 10 skipped.
 Deploy gate (`scripts/dev/gate.py --no-numpy`, network blocked, numpy hidden): 4,292 tests, OK, 103 skipped.
 `scripts/dev/docs_check.py`: 0 missing. Build side-effect files reverted; no switch changed.
+
+### Review and what is still open (26 Dec 2026)
+
+Independent review (commit 20d15a75): numbers reproduced from the saved packs (`reports/qkd_window_score.json`
+byte-identical), 3,000 random frames against the protocol before the patch (0 differ on a default call), 3,000 with
+pooled-only seasons (the season check, guard, count and `seasons_needed` always equal the 2021-26 frame's; a
+verdict moves only through the pooled gain or SE), seven mutations, none survived. Two fixes after it:
+
+- **A season from 2021 on can never be pooled only.** `protocol._pooled_only` refuses it (ValueError) in `verdict`
+  and `season_check`; before, a caller naming 2023 and 2024 would have taken them out of the check and the count
+  without a word. Test: `test_a_season_from_2021_on_can_never_be_pooled_only` (removing the check fails it). The
+  stored patch was re-cut (round trip from 397be781 gives today's `protocol.py`); `qkd_score.py` re-run:
+  identical output. Suites that import protocol, numpy hidden: 764 tests OK, 12 skipped.
+- **CLAUDE.md says where the window applies.** Only `own_model_exp.py --window wide` judges QB, K and DEF on
+  2013-26 today. `own_model.adopt_verdict` and the weekly challengers loop still judge on 2021-26.
+
+Open:
+
+1. Move `own_model.adopt_verdict` and the challengers loop to the wide window at QB, K and DEF (they need the
+   pre-2021 predictions walked, which the weekly job does not build). Until then the 2013-26 window is used in
+   research runs only.
+2. `data/fit_seasons.json` `ramp_cut` is still true (the cut kept, 2020 drops out of training in 2027). The repo
+   records no owner word to turn it off; it is the owner's switch and his question.
+3. Pick-right is reported per window, not season by season (the registered spec asked for both windows only).
+4. `test_wide_window` (the `walk_window` lifted-cut test) skips with numpy hidden, so the deploy gate's
+   numpy-free run does not cover it; `board.yml`'s numpy job runs the same `OFFLINE_TESTS` list with numpy.
+5. `seasons_for("ALL", wide=True)` is 2013-26 while RB, WR and TE rows start in 2021 (documented; an ALL frame on
+   the wide window mixes the two).
