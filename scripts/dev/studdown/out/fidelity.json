@@ -2,6 +2,17 @@
  "hits": [
   {
    "season": 2021,
+   "week": 6,
+   "team": "CAR",
+   "lead": "Christian McCaffrey",
+   "heir": "Chuba Hubbard",
+   "route": "reserve",
+   "lead_share": 0.74,
+   "heir_share": 0.57,
+   "lead_rank": 3
+  },
+  {
+   "season": 2021,
    "week": 7,
    "team": "CLE",
    "lead": "Kareem Hunt",
@@ -23,13 +34,24 @@
    "lead_rank": 5
   },
   {
+   "season": 2021,
+   "week": 10,
+   "team": "CLE",
+   "lead": "Nick Chubb",
+   "heir": "D'Ernest Johnson",
+   "route": "reserve",
+   "lead_share": 0.65,
+   "heir_share": 0.41,
+   "lead_rank": 11
+  },
+  {
    "season": 2022,
    "week": 2,
    "team": "SF",
    "lead": "Elijah Mitchell",
    "heir": "Jeff Wilson",
    "route": "reserve",
-   "lead_share": 0.4,
+   "lead_share": 0.87,
    "heir_share": 0.6,
    "lead_rank": 6
   },
@@ -51,7 +73,7 @@
    "lead": "Isiah Pacheco",
    "heir": "Carson Steele",
    "route": "reserve",
-   "lead_share": 0.79,
+   "lead_share": 0.83,
    "heir_share": 0.21,
    "lead_rank": 9
   },
@@ -62,7 +84,7 @@
    "lead": "Jonathan Taylor",
    "heir": "Trey Sermon",
    "route": "out3",
-   "lead_share": 0.48,
+   "lead_share": 0.89,
    "heir_share": 0.38,
    "lead_rank": 8
   },
@@ -73,16 +95,27 @@
    "lead": "Bucky Irving",
    "heir": "Rachaad White",
    "route": "out3",
-   "lead_share": 0.44,
+   "lead_share": 0.75,
    "heir_share": 0.46,
    "lead_rank": 10
+  },
+  {
+   "season": 2026,
+   "week": 6,
+   "team": "NYJ",
+   "lead": "Breece Hall",
+   "heir": "Braelon Allen",
+   "route": "out3",
+   "lead_share": 0.68,
+   "heir_share": 0.6,
+   "lead_rank": 12
   }
  ],
  "table": [
   {
    "case": "2021 W6 Christian McCaffrey",
    "research": "Chuba Hubbard (reserve)",
-   "live": "-"
+   "live": "Chuba Hubbard (reserve, lead RB3 74%, heir 57%)"
   },
   {
    "case": "2021 W7 Kareem Hunt",
@@ -97,12 +130,12 @@
   {
    "case": "2021 W10 Nick Chubb",
    "research": "D'Ernest Johnson (reserve)",
-   "live": "-"
+   "live": "D'Ernest Johnson (reserve, lead RB11 65%, heir 41%)"
   },
   {
    "case": "2022 W2 Elijah Mitchell",
    "research": "Jeff Wilson (reserve)",
-   "live": "Jeff Wilson (reserve, lead RB6 40%, heir 60%)"
+   "live": "Jeff Wilson (reserve, lead RB6 87%, heir 60%)"
   },
   {
    "case": "2022 W8 Breece Hall",
@@ -112,22 +145,22 @@
   {
    "case": "2024 W3 Isiah Pacheco",
    "research": "Carson Steele (reserve)",
-   "live": "Carson Steele (reserve, lead RB9 79%, heir 21%)"
+   "live": "Carson Steele (reserve, lead RB9 83%, heir 21%)"
   },
   {
    "case": "2024 W7 Jonathan Taylor",
    "research": "Trey Sermon (out3)",
-   "live": "Trey Sermon (out3, lead RB8 48%, heir 38%)"
+   "live": "Trey Sermon (out3, lead RB8 89%, heir 38%)"
   },
   {
    "case": "2025 W7 Bucky Irving",
    "research": "Rachaad White (out3)",
-   "live": "Rachaad White (out3, lead RB10 44%, heir 46%)"
+   "live": "Rachaad White (out3, lead RB10 75%, heir 46%)"
   },
   {
    "case": "2026 W6 Breece Hall",
    "research": "Braelon Allen (out3)",
-   "live": "-"
+   "live": "Braelon Allen (out3, lead RB12 68%, heir 60%)"
   }
  ]
 }

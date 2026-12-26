@@ -1,6 +1,6 @@
 """Diagnostic history_fidelity (reports/registry/stud_down_heir_20261226.jsonl; never adoptable, report only).
 
-Runs the live trigger's pure functions (go_for_it.rb_ranks, backs_shares, earlier_ruled, stud_down;
+Runs the live trigger's pure functions (go_for_it.rb_ranks, lead_share, backs_shares, earlier_ruled, stud_down;
 spikes.games_missed) point-in-time on the game history for every Weeks 1-10 team-week of 2021-26 and compares
 the hits with the research's primary cases (reports/research_all_in_heir.md, 'only one' = yes, 2021 on).
 
@@ -122,9 +122,11 @@ def main():
                         lambda x, g=g: (news.report(s, x, g) or (None,))[0]))
                     sh = shares.get(g) or (0.0, 0.0)
                     backs.append({"id": g, "name": name.get(g, g), "rank": rank, "car": sh[0], "tgt": sh[1],
+                                  "lead_car": go_for_it.lead_share(G, g, s, w),
                                   "long_term": st in RESERVE, "out": rep == "Out", "doubtful": rep == "Doubtful",
                                   "pending": False, "gone": t_now is not None and t_now != team,
-                                  "missed": spikes.games_missed(d, team, w, g), "earlier": earlier})
+                                  "missed": spikes.games_missed(d, team, w, g),
+                                  "games": go_for_it.team_games(d, team, w), "earlier": earlier})
                 hit = go_for_it.stud_down(backs, w)
                 if hit:
                     hits.append({"season": s, "week": w, "team": team, "lead": name.get(hit["lead"]),

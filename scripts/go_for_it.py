@@ -488,11 +488,15 @@ def _healthy_back(b: dict) -> bool:
 def stud_down(backs: list[dict], week: int) -> dict | None:
     """One NFL team's backs -> {"lead", "heir", "lead_share", "heir_share", "route"} or None (pure, no I/O).
     backs: [{"id", "name", "rank" (points a game over his last STUD_WINDOW played games, rank among RBs; None
-    under STUD_MIN_GAMES), "car"/"tgt" (share of the team's backs' carries/targets over the team's last 4 games),
+    under STUD_MIN_GAMES), "lead_car" (his share of his team's backs' carries in his own last STUD_WINDOW played
+    games, lead_share: the lead's 40% test, as the research measures it), "car"/"tgt" (share of the team's backs'
+    carries/targets over the team's last 4 games: the heir's and the other backs' measure),
     "long_term" (reserve list or not with the team), "out" (listed Out), "doubtful", "pending" (hurt-pending:
     never ruled out), "gone" (traded or released), "missed" (straight team games missed, spikes.games_missed),
+    "games" (the team's games this season before the week: a lead who has played none of them, missed >= games,
+    was never the lead this season, as the research requires a game played before the week),
     "earlier" (already ruled out long-term in an earlier week of this season)}.
-    Lead: week <= STUD_LAST_WEEK, rank <= STUD_RANK, car >= KEY_SHARE["RB"], ruled out long-term (on a reserve
+    Lead: week <= STUD_LAST_WEEK, rank <= STUD_RANK, lead_car >= KEY_SHARE["RB"], ruled out long-term (on a reserve
     list having played one of the team's last 3 games, or listed Out for a third straight game), not doubtful,
     not hurt-pending, not gone, not earlier. Heir: the healthy back with the most carries (ties: targets, id),
     every other healthy back under HEIR_OTHER_MAX and under HEIR_OTHER_REL x the heir's share."""
@@ -501,9 +505,11 @@ def stud_down(backs: list[dict], week: int) -> dict | None:
     leads = []
     for b in backs:
         rank, missed = b.get("rank"), b.get("missed")
-        if rank is None or rank > STUD_RANK or (b.get("car") or 0.0) < KEY_SHARE["RB"]:
+        if rank is None or rank > STUD_RANK or (b.get("lead_car") or 0.0) < KEY_SHARE["RB"]:
             continue
         if b.get("gone") or b.get("earlier") or b.get("doubtful") or b.get("pending") or missed is None:
+            continue
+        if missed >= (b.get("games") or 0):
             continue
         if b.get("long_term") and missed <= 2:
             route = "reserve"
@@ -514,7 +520,7 @@ def stud_down(backs: list[dict], week: int) -> dict | None:
         leads.append((b, route))
     if not leads:
         return None
-    lead, route = max(leads, key=lambda x: (x[0].get("car") or 0.0, x[0].get("tgt") or 0.0, str(x[0].get("id"))))
+    lead, route = max(leads, key=lambda x: (x[0].get("lead_car") or 0.0, x[0].get("tgt") or 0.0, str(x[0].get("id"))))
     healthy = [b for b in backs if b is not lead and _healthy_back(b)]
     if not healthy:
         return None
@@ -526,7 +532,7 @@ def stud_down(backs: list[dict], week: int) -> dict | None:
         s = b.get("car") or 0.0
         if s >= HEIR_OTHER_MAX or s >= HEIR_OTHER_REL * hs:
             return None
-    return {"lead": lead.get("id"), "heir": heir.get("id"), "lead_share": lead.get("car"), "heir_share": hs,
+    return {"lead": lead.get("id"), "heir": heir.get("id"), "lead_share": lead.get("lead_car"), "heir_share": hs,
             "route": route}
 
 
@@ -542,6 +548,27 @@ def backs_shares(d, team: str, week: int) -> dict:
                 tgt[r["player_id"]] += float(r.get("targets") or 0)
     tc, tt = sum(car.values()) or 1.0, sum(tgt.values()) or 1.0
     return {g: (car[g] / tc, tgt[g] / tt) for g in set(car) | set(tgt)}
+
+
+def team_games(d, team: str, week: int) -> int:
+    """The team's games this season before `week` (spikes.games_missed's weeks)."""
+    return sum(1 for w in range(1, week) if (team, w) in (getattr(d, "team", None) or {}))
+
+
+def lead_share(G: _Games, g: str, season: int, week: int) -> float:
+    """His share of his team's backs' carries in his own last STUD_WINDOW played games before `week` (this
+    season, then last season's to LAST_WEEK: rb_ranks' games), as the research's primary measures the lead
+    (all_in_heir.py events). Not the team's last 4 games: a lead listed Out for a third straight game missed two
+    of those, which would halve his share."""
+    gs = G.at.get(g) or {}
+    cur = sorted((k for k in gs if k[0] == season and k[1] < week), reverse=True)
+    prev = sorted((k for k in gs if k[0] == season - 1 and k[1] <= LAST_WEEK), reverse=True)
+    tw = getattr(G.h, "team_week", None) or {}
+    num = den = 0.0
+    for k in (cur + prev)[:STUD_WINDOW]:
+        num += float(gs[k].get("car") or 0.0)
+        den += float((tw.get((gs[k].get("team"), k[0], k[1])) or {}).get("rb_car") or 0.0)
+    return num / den if den else 0.0
 
 
 def rb_ranks(G: _Games, season: int, week: int) -> dict[str, int]:

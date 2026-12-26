@@ -23,8 +23,9 @@ PRICES = {"RB": {"median": 20, "bid": 37, "chase": 50, "n": 40, "basis": "first"
 
 def back(i, car=0.0, tgt=0.0, rank=None, **kw):
     b = {"id": i, "name": i, "rank": rank, "car": car, "tgt": tgt, "long_term": False, "out": False,
-         "doubtful": False, "pending": False, "gone": False, "missed": 0, "earlier": False}
+         "doubtful": False, "pending": False, "gone": False, "missed": 0, "games": 5, "earlier": False}
     b.update(kw)
+    b.setdefault("lead_car", b["car"])
     return b
 
 
@@ -57,6 +58,18 @@ class Trigger(unittest.TestCase):
     def test_lead_under_forty_percent_of_carries_does_not_fire(self):
         self.assertIsNone(G.stud_down(team(lead={"car": 0.39}), 6))
         self.assertIsNotNone(G.stud_down(team(lead={"car": 0.40}), 6))
+
+    def test_a_lead_who_has_not_played_this_season_does_not_fire(self):
+        self.assertIsNone(G.stud_down(team(lead={"missed": 2, "games": 2}), 3))          # on a reserve list since August
+        self.assertIsNotNone(G.stud_down(team(lead={"missed": 1, "games": 2}), 3))
+        self.assertIsNone(G.stud_down(team(lead={"long_term": False, "out": True, "missed": 2, "games": 2}), 3))
+        self.assertIsNone(G.stud_down(team(lead={"missed": 0, "games": None}), 3))
+
+    def test_the_lead_is_measured_over_his_own_games_not_the_teams(self):
+        out3 = {"long_term": False, "out": True, "missed": 2}
+        got = G.stud_down(team(lead={**out3, "car": 0.31, "lead_car": 0.62}), 6)     # two of the team's 4 missed
+        self.assertEqual((got["heir"], got["route"], got["lead_share"]), ("H", "out3", 0.62))
+        self.assertIsNone(G.stud_down(team(lead={**out3, "car": 0.62, "lead_car": 0.39}), 6))
 
     def test_two_healthy_backups_do_not_fire(self):
         # the other at 15%+ (under half the heir's share)
@@ -116,6 +129,17 @@ class Inputs(unittest.TestCase):
         self.assertAlmostEqual(sh["gH"][1], 0.5)
         self.assertNotIn("gQ", sh)
 
+    def test_lead_share_reads_his_own_last_four_played_games_then_last_season(self):
+        games = {"a": [((2026, 17), {"team": "NYJ", "pos": "RB", "car": 30}),       # last season, another team
+                       ((2027, 1), {"team": "BUF", "pos": "RB", "car": 20}), ((2027, 2), {"team": "BUF", "pos": "RB", "car": 20}),
+                       ((2027, 3), {"team": "BUF", "pos": "RB", "car": 20}), ((2027, 6), {"team": "BUF", "pos": "RB", "car": 99})]}
+        tw = {("NYJ", 2026, 17): {"rb_car": 30}, ("BUF", 2027, 6): {"rb_car": 99},
+              **{("BUF", 2027, w): {"rb_car": 25 if w <= 3 else 40} for w in range(1, 6)}}
+        g = G._Games(SimpleNamespace(games=games, team_week=tw))
+        self.assertAlmostEqual(G.lead_share(g, "a", 2027, 6), 90 / 105)   # weeks 1-3 and 2026 W17; 4-5 missed
+        self.assertAlmostEqual(G.lead_share(g, "a", 2027, 2), 50 / 55)
+        self.assertEqual(G.lead_share(g, "zz", 2027, 6), 0.0)
+
     def test_rb_ranks_read_the_last_four_played_games_then_last_season(self):
         games = {"a": [((2026, 16), {"pos": "RB", "pts": 30.0}), ((2026, 17), {"pos": "RB", "pts": 30.0}),
                        ((2027, 1), {"pos": "RB", "pts": 10.0}), ((2027, 2), {"pos": "RB", "pts": 10.0})],
@@ -134,20 +158,23 @@ class Inputs(unittest.TestCase):
         self.assertFalse(G.earlier_ruled(tw, {1, 2}, 5, lambda w: False, lambda w: "Out" if w == 5 else None))
 
 
-def league(lead_status="IR", season=2027, week=6, extra_rbs=0, lead_team="BUF"):
+def league(lead_status="IR", season=2027, week=6, extra_rbs=0, lead_team="BUF", lead_missed=0):
     """A synthetic league-wide history: BUF's stud gL (25 a game, 20 carries), heir gH (8), third back gO (1)."""
-    rows, games, tg = {}, {}, {}
+    rows, games, tg, tw = {}, {}, {}, {}
     for w in range(1, week):
-        rows[("BUF", w)] = [{"player_id": "gL", "position": "RB", "carries": 20, "targets": 3},
-                            {"player_id": "gH", "position": "RB", "carries": 8, "targets": 2},
-                            {"player_id": "gO", "position": "RB", "carries": 1, "targets": 1}]
-        for g, pts in (("gL", 25.0), ("gH", 6.0), ("gO", 1.0)):
-            games.setdefault(g, []).append(((season, w), {"team": "BUF", "pos": "RB", "pts": pts}))
+        sat = w >= week - lead_missed                       # the lead sat this game: the heir carries more
+        line = [("gL", 20, 3, 25.0), ("gH", 8, 2, 6.0), ("gO", 1, 1, 1.0)]
+        if sat:
+            line = [("gH", 24, 4, 14.0), ("gO", 2, 1, 1.0)]
+        rows[("BUF", w)] = [{"player_id": g, "position": "RB", "carries": c, "targets": t} for g, c, t, _ in line]
+        tw[("BUF", season, w)] = {"rb_car": sum(c for _, c, _, _ in line), "played": True}
+        for g, c, _, pts in line:
+            games.setdefault(g, []).append(((season, w), {"team": "BUF", "pos": "RB", "pts": pts, "car": c}))
         for i in range(extra_rbs):
             games.setdefault(f"x{i}", []).append(((season, w), {"team": "MIA", "pos": "RB", "pts": 30.0 + i}))
     tg[("BUF", season)] = list(range(1, week))
     d = SimpleNamespace(team={k: {} for k in rows}, by_team_week=rows, gsis_for=lambda sp: sp.get("gsis_id"))
-    hist = SimpleNamespace(games=games, team_week={}, team_games=tg, played=lambda t, s, w: True, news=None)
+    hist = SimpleNamespace(games=games, team_week=tw, team_games=tg, played=lambda t, s, w: True, news=None)
     sps = {"L": {"position": "RB", "team": lead_team, "injury_status": lead_status, "gsis_id": "gL", "full_name": "L"},
            "H": {"position": "RB", "team": "BUF", "gsis_id": "gH", "full_name": "H"},
            "O": {"position": "RB", "team": "BUF", "gsis_id": "gO", "full_name": "O"}}
@@ -167,6 +194,27 @@ class Wiring(unittest.TestCase):
         got = self.heirs()
         self.assertEqual(list(got), ["H"])
         self.assertEqual((got["H"]["lead"], got["H"]["team"], got["H"]["route"]), ("L", "BUF", "reserve"))
+
+    def test_the_league_pass_finds_the_third_straight_out_on_his_own_games(self):
+        got = self.heirs(lead_status="Out", lead_missed=2)     # 40 of 110 (36%) of the team's last four games,
+        self.assertEqual(list(got), ["H"])                     # 20 of 29 in the three games he played
+        self.assertEqual(got["H"]["route"], "out3")
+        self.assertAlmostEqual(got["H"]["lead_share"], 20 / 29)
+        self.assertEqual(self.heirs(lead_status="Out", lead_missed=3), {})      # a fourth straight: not the first week
+
+    def test_the_league_pass_skips_a_lead_who_played_only_last_season(self):
+        ctx, inp, hist = league(week=3, lead_missed=2)          # gL sat both games; his games are last season's
+        last = [((2026, w), {"team": "BUF", "pos": "RB", "pts": 25.0, "car": 20}) for w in (15, 16, 17)]
+        tw = {("BUF", 2026, w): {"rb_car": 25, "played": True} for w in (15, 16, 17)}
+        hist.games["gL"] = list(last)
+        hist.team_week.update(tw)
+        with mock.patch.object(own_model, "history_for", return_value=hist):
+            self.assertEqual(waivers.stud_heirs(ctx, inp), {})
+        ctx, inp, hist2 = league(week=3, lead_missed=1)         # he played Week 1: the lead, now on a reserve list
+        hist2.games["gL"] = last + hist2.games["gL"]
+        hist2.team_week.update(tw)
+        with mock.patch.object(own_model, "history_for", return_value=hist2):
+            self.assertEqual(list(waivers.stud_heirs(ctx, inp)), ["H"])
 
     def test_the_league_pass_needs_the_stud_the_week_and_the_listing(self):
         self.assertEqual(self.heirs(extra_rbs=12), {})                    # the lead ranks 13th

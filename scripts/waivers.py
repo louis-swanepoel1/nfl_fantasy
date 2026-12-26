@@ -2965,8 +2965,8 @@ def go_for_it_market(ctx: Ctx, inp, claims: list[dict], counts: dict) -> dict:
 
 def stud_backs(ctx: Ctx, inp, hist) -> dict[str, list[dict]]:
     """{NFL team: go_for_it.stud_down's backs list} for this build's week, from the data the board has: this
-    season's stat lines (ctx.cur: go_for_it.backs_shares, spikes.games_missed), the RB rank on the game history
-    (go_for_it.rb_ranks), statuses by the one rule (spikes._status_now with this week's report; hurt-pending ids,
+    season's stat lines (ctx.cur: go_for_it.backs_shares, spikes.games_missed), the RB rank and the lead's own
+    carry share on the game history (go_for_it.rb_ranks, lead_share), statuses by the one rule (spikes._status_now with this week's report; hurt-pending ids,
     hurt_pending_ids), Sleeper's team now (a back who shared the team's last four games and is now elsewhere or
     released is gone, live builds only, as spikes.mates_out) and, where the dated weekly rosters cover the
     season (hist.news.ros), whether a lead was already ruled out long-term in an earlier week."""
@@ -3012,9 +3012,10 @@ def stud_backs(ctx: Ctx, inp, hist) -> dict[str, list[dict]]:
             rank = ranks.get(g) if g else None
             out[team].append({
                 "id": pid, "name": sp.get("full_name") or pid, "rank": rank, "car": sh[0], "tgt": sh[1],
+                "lead_car": go_for_it.lead_share(G, g, season, week) if g else 0.0,
                 "long_term": AV.is_long_term(st) or (live and AV.player_category(sp) in (AV.LONG_TERM, AV.NOT_WITH_TEAM)),
                 "out": cat == AV.OUT, "doubtful": cat == AV.DOUBTFUL, "pending": pid in pending, "gone": gone,
-                "missed": spikes.games_missed(d, team, week, g),
+                "missed": spikes.games_missed(d, team, week, g), "games": go_for_it.team_games(d, team, week),
                 "earlier": bool(rank is not None and rank <= go_for_it.STUD_RANK and earlier(g, team))})
     return dict(out)
 
