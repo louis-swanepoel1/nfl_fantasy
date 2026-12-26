@@ -127,6 +127,19 @@ class LineGuardState(unittest.TestCase):
         self.assertTrue(r["ok"], r)
         self.assertEqual(r["state"], "watch")
 
+    def test_a_flag_stays_for_the_season(self):
+        e = Env(self)
+        first = e.go(12, frame_rows(12))
+        self.assertEqual(first["state"], "flag")
+        better = [{"group": "C", "reads_line": True, "pos": "WR", "w": w, "cluster": f"{S}-{w}-g{j // 2}",
+                   "vol": {"e0": 6.0 + j % 5 + 10.0, "pick": 6.0 + j % 5}, "actual": 6.0 + j % 5, "id": f"b{j}"}
+                  for w in range(13, 17) for j in range(24)]
+        r = e.go(16, frame_rows(12) + better)                      # the pick far better after the flag
+        self.assertTrue(r["ok"], r)
+        st = SG.load(e.state_file())[0]["changes"][-1]["seasons"][str(S)]
+        self.assertGreater(st["path"][-1]["z"], P.SEASON_BLOCK_Z)  # no longer clearly worse to date ...
+        self.assertEqual((r["state"], r["flag_after_week"]), ("flag", first["flag_after_week"]))   # ... still flagged
+
     def test_other_entries_in_the_state_file_are_kept(self):
         e = Env(self)
         e.go(12, frame_rows(12))
