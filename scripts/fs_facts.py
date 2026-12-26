@@ -69,8 +69,12 @@ Decisions (where the design left a choice; the simplest reading):
     and the matrix's number are added by the bake-off through `write_benchmarks(extra=...)`.
 11. Stamps: per season, a hash of the source lines read for that season (and the pid each resolved to), so a new
     week or a stat correction rebuilds only its season. `LOADER_VERSION` is the code version.
-12. Cached files are read as they are (never refetched or rewritten); a missing file is fetched through
-    `sources.Fetcher` when `fetch` (Next Gen Stats, gzip, through `sources._get` into a new `.cache/ngs_*.csv.gz`).
+12. A missing file is fetched (`sources._get`, written whole) when `fetch`. A live file (`Files.live`: one named for
+    no season, e.g. Next Gen Stats, QBR, games, or for a season from `current` on) older than `LIVE_MAX_AGE` (20 h:
+    at most once a day, so each day's first build refreshes it) is fetched again when `fetch`; a failed refetch
+    keeps the old file and logs it (the stale-source warning then speaks). Past seasons' files are read as they
+    are. Before 26 Dec 2026 every cached file was read as it was, so the board's day-keyed cache of the blend's
+    source files kept Next Gen Stats and QBR at their first download (Week 13; reports/ngs_qbr_refresh.md).
 Standard library only."""
 from __future__ import annotations
 
@@ -103,6 +107,8 @@ GAMES_URL = "https://raw.githubusercontent.com/nflverse/nfldata/master/data/game
 XFP_URL = "https://github.com/ffverse/ffopportunity/releases/download/latest-data/ep_weekly_{season}.csv"
 IDMAP_URL = "https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_playerids.csv"
 NGS_URL = NFLVERSE + "/nextgen_stats/ngs_{kind}.csv.gz"
+LIVE_MAX_AGE = 20 * 3600   # decision 12: a live cached file is fetched again at most once a day
+_SEASON_NAME = re.compile(r"_((?:19|20)\d\d)\.")   # stats_player_week_2026.csv -> 2026
 TEAM_FIX = {"LAR": "LA", "JAC": "JAX", "WSH": "WAS"}
 PFR_TEAM = {"GNB": "GB", "KAN": "KC", "NOR": "NO", "NWE": "NE", "SFO": "SF", "TAM": "TB", "LVR": "LV", "SDG": "SD",
             "RAM": "LA", "RAI": "OAK", "PHO": "ARI"}   # draft_picks.csv (PFR) -> the store's (nflverse) codes
@@ -187,33 +193,57 @@ def add(facts: FS.Facts, source: str, cls: str, rows: list) -> FS.Facts:
 
 # ---------------------------------------------------------------------------------------------- files
 class Files:
-    """Cached files, read as they are. A missing one is fetched (sources.Fetcher) when `fetch`, else None.
-    `hashes[season]` accumulates what was read for each season (the stamps)."""
+    """Cached files. A missing one is fetched when `fetch`, else None; a live one (decision 12) older than
+    `max_age` seconds is fetched again when `fetch`, the old copy kept if that fails. `hashes[season]` accumulates
+    what was read for each season (the stamps)."""
 
-    def __init__(self, cache_dir=None, fetch=True, log=None):
+    def __init__(self, cache_dir=None, fetch=True, log=None, current=None, max_age=None):
         self.dir = Path(cache_dir or CACHE)
         self.fetch = fetch
         self.log = log
+        self.current = int(current) if current is not None else None
+        self.max_age = LIVE_MAX_AGE if max_age is None else float(max_age)
         self.missing: list = []
+        self.kept: list = []          # live files whose refetch failed (the old copy was read)
+        self.refetched: list = []
         self.hashes: dict = {}
+
+    def live(self, name: str) -> bool:
+        """Named for no season, or for a season from `current` on (any season when `current` is None)."""
+        m = _SEASON_NAME.search(name)
+        return m is None or self.current is None or int(m.group(1)) >= self.current
+
+    def _download(self, p: Path, url: str, gz: bool) -> None:
+        from sources import _get, _now, iso
+        body, headers = _get(url)
+        if not body:
+            raise ValueError("empty body")
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_bytes(body)
+        tmp.replace(p)
+        if not gz:   # as sources.Fetcher writes it
+            (self.dir / (p.name + ".meta.json")).write_text(
+                json.dumps({"fetched_at": iso(_now()), "last_modified": headers.get("Last-Modified")}))
 
     def path(self, name: str, url: str | None, gz=False) -> Path | None:
         p = self.dir / name
         if p.exists():
+            if (self.fetch and url and self.live(name)
+                    and time.time() - p.stat().st_mtime >= self.max_age):
+                try:
+                    self._download(p, url, gz)
+                    self.refetched.append(name)
+                except Exception as e:  # noqa: BLE001  (no network, a 5xx: the old copy is read, the warning speaks)
+                    if self.log:
+                        self.log(f"kept old {name}: refetch failed: {type(e).__name__}: {e}")
+                    self.kept.append(name)
             return p
         if not (self.fetch and url):
             self.missing.append(name)
             return None
         try:
-            if gz:
-                from sources import _get
-                body, _ = _get(url)
-                tmp = p.with_name(p.name + ".tmp")
-                tmp.write_bytes(body)
-                tmp.replace(p)
-            else:
-                from sources import Fetcher
-                Fetcher(self.dir)._csv(None, url, max_age=float("inf"))
+            self.dir.mkdir(parents=True, exist_ok=True)
+            self._download(p, url, gz)
         except Exception as e:  # noqa: BLE001  (404: not published; recorded, the source season is absent)
             if self.log:
                 self.log(f"missing {name}: {e}")
@@ -628,7 +658,7 @@ def load(seasons, sources=None, history=True, cache_dir=None, fetch=True, log=No
     unknown = set(want) - set(SOURCES)
     if unknown:
         raise ValueError(f"unknown sources: {sorted(unknown)}")
-    files = Files(cache_dir, fetch, log)
+    files = Files(cache_dir, fetch, log, current=max(int(x) for x in seasons))
     timings = timings if timings is not None else {}
     t0 = time.time()
     head, rows = files.csv("games.csv", GAMES_URL)

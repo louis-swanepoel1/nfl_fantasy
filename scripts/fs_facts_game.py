@@ -31,12 +31,12 @@ Decisions (the simplest reading where the design left a choice):
     from the facts' player_stats, and never written: this module adds no file to the cache.
  3. proe_team reads `.cache/pbp_agg_{s}.json` (2020 on; features.py writes it). No 2019 file exists and this
     module does not fetch play-by-play to make one: 2019 is absent (a 2020 row's last-season PROE window is null).
- 4. qbr reads `qbr_week_level.csv` (nflverse espn_data release) from the cache, fetched once into it with `fetch`
+ 4. qbr reads `qbr_week_level.csv` (nflverse espn_data release) from the cache, fetched into it with `fetch`
     (fs_facts.Files, as the other loaders). ESPN's `rank` column and ids, names and headshots are dropped. Team
     codes go through fs_facts.team (WSH -> WAS, LAR -> LA, ...). ESPN's `team_abb` is the passer's latest team,
     not his team in that game (a QB traded in Week 6 has his earlier games under his new team), so the game is
     found through `opp_abb` and the record's team is the other side of that game; a row whose opponent has no REG
-    game that week is dropped. As fs_facts decision 12, a cached file is read as it is: the live job refreshes it.
+    game that week is dropped. As fs_facts decision 12, it is a live file: fetched again when over a day old.
  5. Stamps: each season's stamp gains a short hash of what was read for it, so store parts rebuild when it changes.
  6. fixtures are games.csv's REG games as the file stands (a game moved to another week, as in 2020, sits in its
     final week; a cancelled one, 2022 BUF-CIN, is listed with no result). The pairings are published in May.
@@ -196,7 +196,7 @@ def _def_agg(facts, s, d: Path, cur, log):
 def add(facts, seasons, cache_dir=None, fetch=False, log=None, sources=SOURCES, timings=None) -> dict:
     """Add the sources for history 2019 .. max(seasons). Returns {source: [seasons with no data]}."""
     d = Path(cache_dir or FF.CACHE)
-    files = FF.Files(d, fetch=fetch, log=log)
+    files = FF.Files(d, fetch=fetch, log=log, current=max(int(x) for x in seasons))
     head, rows = files.csv("games.csv", FF.GAMES_URL)
     games = FF.Games(head, rows)
     span = list(range(min(FF.FIRST, min(seasons)), max(seasons) + 1))
