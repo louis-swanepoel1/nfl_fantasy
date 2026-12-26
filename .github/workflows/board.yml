@@ -375,6 +375,22 @@ jobs:
             echo "no blend-train branch yet: data/models as checked out"
           fi
 
+      # The later-week line estimate's params (scripts/line_estimate.py): train_blend.yml re-exports them once a
+      # season to "blend-train" (line_estimate/line_estimate_params.json; train_weekly.le_params). Taken over
+      # data/line_estimate_params.json only when it reads and is for a later season (le_params_overlay); otherwise
+      # the checked-out file stays (a past season's serves today's line, with a page warning). Never fails the build.
+      - name: Line-estimate params from the training branch
+        continue-on-error: true
+        run: |
+          mkdir -p ../line-params
+          if git fetch -q --depth 1 origin blend-train 2>/dev/null \
+              && git cat-file -e FETCH_HEAD:line_estimate/line_estimate_params.json 2>/dev/null; then
+            git show FETCH_HEAD:line_estimate/line_estimate_params.json > ../line-params/line_estimate_params.json
+            python3 scripts/dev/train_weekly.py line-params-overlay ../line-params/line_estimate_params.json
+          else
+            echo "line-estimate params: none on blend-train; data/line_estimate_params.json as checked out"
+          fi
+
       # The season guard's weekly state (watch and tell, owner 25 Dec 2026; scripts/season_guard.py): train_blend.yml
       # writes guard/season_guard_state.json to "blend-train". Taken into .cache/season_guard.json (the data cache,
       # restored above and saved at the end, so it persists between builds) only when season_guard.load reads it
