@@ -9,6 +9,10 @@
     python scripts/dev/train_weekly.py guard-eval [--id ID --season S --week W --on-wf F --off-wf F --out DIR]
                                                                # the season guard's pairs and state (stdlib),
                                                                # in season_guard's format (watch / flag)
+    python scripts/dev/train_weekly.py guard-line --season S --week W   # the line-estimate guard (frame kind):
+                                                               # feed, frame, pairs, state (numpy children)
+    python scripts/dev/train_weekly.py line-params --season S --week W [--branch DIR]   # yearly params re-export
+    python scripts/dev/train_weekly.py line-params-overlay FILE   # data/line_estimate_params.json <- a later season's
     python scripts/dev/train_weekly.py overlay DIR/models [--season S --week W]  # data/models <- the branch's
                                                                # exports where newer and accepted by the live loader
 
@@ -647,7 +651,7 @@ def restore_store(branch_dir: Path, cache: Path = CACHE) -> list[str]:
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
             got.append(str(dst))
-    return got + restore_guard(branch_dir, cache)
+    return got + restore_guard(branch_dir, cache) + restore_guard(branch_dir, cache, LE_STORES[:1])   # the state file once
 
 
 def save_store(branch_dir: Path, cache: Path = CACHE, models: Path = MODELS, summary: Path | None = None) -> list:
@@ -677,7 +681,8 @@ def save_store(branch_dir: Path, cache: Path = CACHE, models: Path = MODELS, sum
     if summary and Path(summary).exists():
         shutil.copy2(summary, b / "last_run.json")
         put.append(str(b / "last_run.json"))
-    return put + save_guard(b, cache, summary)
+    return (put + save_guard(b, cache, summary) + save_guard(b, cache, summary, LE_STORES, LE_REPORT_KEY)
+            + save_line_params(b))
 
 
 def check_export(path: Path, pos: str, build=None) -> list[str]:
@@ -1006,16 +1011,10 @@ def guard_eval(season: int, week: int, change: str = GUARD_ID, on_wf: Path | Non
     out/season_guard_state.json atomically, in season_guard's own format (what the tell path reads), only after
     every check passed. What was told, the owner's answer and a flag of the same season are kept (a flag stays for
     the season); a new season starts on watch. Returns the season's state (with the arm's audit keys)."""
-    import datetime as dt
     import gzip
-    import hashlib
-    import copy
-    import protocol as P
-    import season_guard as SG
     out = Path(out or GUARD)
     gd = out / change
     entry = guard_change(change, config)
-    min_weeks = SG._rule(entry["rule"])
     on_wf = Path(on_wf or WF / f"{pos}.json.gz")
     off_wf = Path(off_wf or gd / "wf" / f"{pos}.json.gz")
     on_mat = Path(on_mat or MAT)
@@ -1024,6 +1023,29 @@ def guard_eval(season: int, week: int, change: str = GUARD_ID, on_wf: Path | Non
     rows, keys, weeks = guard_pairs(on_st, off_st, guard_matrix(on_mat, pos), guard_matrix(off_mat, pos),
                                     season, week, change, pos)
     s = int(season)
+    body = gzip.compress(json.dumps({"version": GUARD_VERSION, "id": change, "pos": pos, "season": s,
+                                     "through_week": int(week), "rows": rows, "keys": keys},
+                                    separators=(",", ":")).encode(), 9, mtime=0)
+    arms = {"off_arm": {"file": str(off_wf), "sha256": _sha(off_wf), "weeks": weeks},
+            "on_arm": {"file": str(on_wf), "sha256": _sha(on_wf), "weeks": weeks}}
+    return guard_write(entry, change, s, week, rows, body, arms, out, now)
+
+
+def guard_write(entry: dict, change: str, season: int, week: int, rows, body: bytes, arms: dict, out: Path,
+                now=None) -> dict:
+    """The one state writer of every guard kind: re-evaluates the change's season with season_guard.update (the one
+    evaluator, the entry's own rule) on `rows` ([[week, team_game, off, on, actual], ...]), keeps what was told,
+    the owner's answer and a flag of the same season (keep_flag), and writes out/<id>/pairs_<season>.json.gz (`body`)
+    and out/season_guard_state.json atomically, only after the new state reads back. Returns the season's state."""
+    import datetime as dt
+    import hashlib
+    import copy
+    import protocol as P
+    import season_guard as SG
+    out = Path(out)
+    gd = out / change
+    s = int(season)
+    min_weeks = SG._rule(entry["rule"])
     sf = out / "season_guard_state.json"
     old = _guard_load_state(sf)
     prev = next((e for e in old.get("changes") or [] if isinstance(e, dict) and e.get("id") == change), None)
@@ -1034,13 +1056,9 @@ def guard_eval(season: int, week: int, change: str = GUARD_ID, on_wf: Path | Non
     if not isinstance(st, dict) or st.get("state") not in SG.STATES or not isinstance(st.get("path"), list) \
             or "flag_after_week" not in st:
         raise RuntimeError(f"season guard {change}: season_guard.update returned the wrong shape: {str(st)[:200]}")
-    body = gzip.compress(json.dumps({"version": GUARD_VERSION, "id": change, "pos": pos, "season": s,
-                                     "through_week": int(week), "rows": rows, "keys": keys},
-                                    separators=(",", ":")).encode(), 9, mtime=0)
     st.update({"through_week": int(week), "min_weeks": int(min_weeks), "z_cut": P.SEASON_BLOCK_Z,
                "pairs": f"guard/{change}/pairs_{s}.json.gz", "pairs_sha256": hashlib.sha256(body).hexdigest(),
-               "arms": {"off_arm": {"file": str(off_wf), "sha256": _sha(off_wf), "weeks": weeks},
-                        "on_arm": {"file": str(on_wf), "sha256": _sha(on_wf), "weeks": weeks}}})
+               "arms": arms})
     why = SG._entry_problem(new)
     if why:
         raise RuntimeError(f"season guard {change}: the new state does not read back ({why})")
@@ -1081,7 +1099,8 @@ class GuardFence(RuntimeError):
     """A guard child tried to write outside its folder or to read the on arm's rows."""
 
 
-def guard_change(change: str = GUARD_ID, config: Path | None = None) -> dict:
+def guard_change(change: str = GUARD_ID, config: Path | None = None, kind: str = "share_split_pos",
+                 pos: str = GUARD_POS) -> dict:
     """The guarded change as data: its entry in data/season_guard.json (season_guard's format, read through
     season_guard.load). Raises SystemExit naming the reason for a missing or unreadable file, an unknown id, a bad
     entry or a switch kind with no reader."""
@@ -1097,9 +1116,9 @@ def guard_change(change: str = GUARD_ID, config: Path | None = None) -> dict:
         raise SystemExit(f"season guard: no entry for {change} in {f}")
     if e.get("state") == SG.NOT_EVALUATED:
         raise SystemExit(f"season guard {change}: its entry in {f} does not read ({e.get('why')})")
-    if (e.get("switch") or {}).get("kind") != "share_split_pos" or e.get("pos") != GUARD_POS:
+    if (e.get("switch") or {}).get("kind") != kind or e.get("pos") != pos:
         raise SystemExit(f"season guard {change}: switch {e.get('switch')} at {e.get('pos')} has no reader yet "
-                         f"(only share_split_pos at {GUARD_POS})")
+                         f"(only {kind} at {pos})")
     return e
 
 
@@ -1525,14 +1544,16 @@ def restore_guard(branch_dir: Path, cache: Path = CACHE, stores=None) -> list[st
     return got
 
 
-def save_guard(branch_dir: Path, cache: Path = CACHE, summary: Path | None = None, stores=None) -> list[str]:
-    """.cache/guard -> the data branch, only when the run report says the guard ran ok this run ("guard": {"ok":
-    true}); otherwise nothing (last week's guard files stay). Absent files are skipped silently."""
+def save_guard(branch_dir: Path, cache: Path = CACHE, summary: Path | None = None, stores=None,
+               key: str = "guard") -> list[str]:
+    """.cache/guard -> the data branch, only when the run report says the guard ran ok this run (report[key]: {"ok":
+    true}; "guard" the RB arm, "guard_line_estimate" the line-estimate frame); otherwise nothing (last week's guard
+    files stay). Absent files are skipped silently."""
     try:
         d = json.loads(Path(summary).read_text()) if summary and Path(summary).exists() else {}
     except ValueError:                      # an unreadable report never stops the exports' save: no guard files
         d = {}
-    if not isinstance(d, dict) or not (d.get("guard") or {}).get("ok"):
+    if not isinstance(d, dict) or not (d.get(key) or {}).get("ok"):
         return []
     put = []
     for local, remote, patterns in stores or GUARD_STORES:
@@ -1547,6 +1568,241 @@ def save_guard(branch_dir: Path, cache: Path = CACHE, summary: Path | None = Non
             shutil.copy2(src, dst)
             put.append(str(dst))
     return put
+
+
+# ------------------------------------------------------------------------------- season guard: line estimate
+# The frame kind (reports/line_estimate_live.md, "What the weekly job still needs" and "Weekly guard wiring"): the
+# entry line_estimate_volume (switch kind line_estimate_reader, remove volume) has no second walk-forward arm. Its two
+# arms are columns of the line-estimate frame (scripts/dev/lineest/frame.py, control arm forced off by
+# control.force_off): off = today's estimate (e0, each side's last 8 games), on = the nested pick (pick), on the
+# RB/WR/TE later-week rows that read the estimated line (season_guard.frame_pairs). Each Tuesday, for the season in
+# play: the line feed (futurenext/lines.py run) and the season's frame (frame.py run S, LINEEST_GROUP_C_ONLY=1:
+# the guard's rows are group C, made from the row store alone; no group-A rows file), each in a child process
+# with calibrate.LAST_WEEK pinned to {S: W}; then guard_pairs.pairs_doc and guard_write (the one state writer).
+# Numpy in the children (the train job's libraries); the setup check, the pairs and the state writer are standard
+# library. Never fails the job: the result goes into the run report under
+# "guard_line_estimate"; save_store copies its files only when that says ok. Nothing here changes what a build serves.
+LE_ID = "line_estimate_volume"
+LE_KIND = "line_estimate_reader"
+LE_POS = "RB,WR,TE"
+LE_READER = "volume"
+LE_FIRST_TARGET = 5             # the frame's first target week: build week w0 >= 3, h >= 2
+LE_REPORT_KEY = "guard_line_estimate"
+LE_PARAMS = ROOT / "data" / "line_estimate_params.json"
+LE_PARAMS_BRANCH = "line_estimate/line_estimate_params.json"      # on the data branch (blend-train)
+LE_FRAME = CACHE / "lineest"
+LE_SCRIPTS = {"feed": (SCRIPTS / "dev" / "futurenext" / "lines.py", ["run"]),
+              "frame": (SCRIPTS / "dev" / "lineest" / "frame.py", ["run", "{season}"])}
+LE_STEPS = ("feed", "frame")
+LE_STORES = ((f"guard/{LE_ID}", f"guard/{LE_ID}", ("pairs_*.json.gz",)),
+             ("guard/season_guard_state.json", "guard/season_guard_state.json", None))
+
+
+def le_params_season(path: Path = LE_PARAMS) -> int | None:
+    """The season of a line-estimate params file (line_estimate.load_params), or None when it is missing or does
+    not read."""
+    import line_estimate as LE
+    p = LE.load_params(Path(path))
+    try:
+        return int(p["season"]) if isinstance(p, dict) and isinstance(p.get("ratings"), dict) else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def le_setup(season: int, week: int, config: Path | None = None, params: Path = LE_PARAMS,
+             games: Path | None = None) -> str | None:
+    """None when the line-estimate guard can run for (season, week); else why not (a skip, never a failure): the
+    entry does not read or is not this kind, its reader is switched off (season_guard.applied: nothing to watch),
+    the season isn't set up (protocol.CURRENT, the schedule, this season's params: without them the live reader
+    serves today's line, so there is nothing to compare), or no target week is graded yet."""
+    import protocol as P
+    import season_guard as SG
+    try:
+        e = guard_change(LE_ID, config, kind=LE_KIND, pos=LE_POS)
+    except SystemExit as x:
+        return str(x)
+    if LE_READER not in (e.get("switch") or {}).get("remove", []):
+        return f"season guard {LE_ID}: the entry does not guard the {LE_READER} reader"
+    if SG.applied(e):
+        return f"season guard {LE_ID}: the {LE_READER} reader is switched off: nothing to watch"
+    s, w = int(season), int(week)
+    if int(P.CURRENT) != s:
+        return f"season guard {LE_ID}: protocol.CURRENT is {P.CURRENT}, not {s}: the season isn't set up"
+    g = Path(games) if games else CACHE / "games.csv"
+    if not g.exists():
+        return f"season guard {LE_ID}: no schedule ({g})"
+    ps = le_params_season(params)
+    if ps != s:
+        return (f"season guard {LE_ID}: {Path(params).name} is for {ps}, not {s}: the live reader serves today's "
+                "line, nothing to watch")
+    if w < LE_FIRST_TARGET:
+        return f"season guard {LE_ID}: {s} week {w}: no target week graded yet (the first is week {LE_FIRST_TARGET})"
+    return None
+
+
+def le_child(name: str, season: int, week: int) -> None:
+    """One line-estimate step in this process (`_le`): calibrate.LAST_WEEK pinned to {season: week}, then the
+    research script as __main__ (its own argv)."""
+    import runpy
+    s, w = int(season), int(week)
+    pin_last_week(s, w)
+    if name == "params":
+        import importlib.util
+        f = SCRIPTS / "dev" / "lineest" / "export.py"         # params only, no test fixture
+        spec = importlib.util.spec_from_file_location("lineest_export", f)
+        EX = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(EX)
+        EX.export(s, out=LE_PARAMS, fixture=False)
+        return
+    script, args = LE_SCRIPTS[name]
+    if name == "frame":
+        os.environ["LINEEST_GROUP_C_ONLY"] = "1"      # the guard's rows are group C: no group-A rows file needed
+    sys.path[:0] = [str(SCRIPTS), str(script.parent)]
+    sys.argv = [str(script)] + [a.format(season=s) for a in args]
+    runpy.run_path(str(script), run_name="__main__")
+
+
+def run_le_child(name: str, season: int, week: int) -> dict:
+    """A line-estimate step in a child process: (seconds, peak RSS in GB, exit code)."""
+    cmd = [sys.executable, str(Path(__file__).resolve()), "_le", name, str(season), str(week)]
+    t = time.time()
+    p = subprocess.Popen(cmd, cwd=str(ROOT))
+    _, status, ru = os.wait4(p.pid, 0)
+    return {"step": f"le_{name}", "s": round(time.time() - t, 1), "peak_gb": round(ru.ru_maxrss / 1024 / 1024, 2),
+            "rc": os.waitstatus_to_exitcode(status)}
+
+
+def le_state(season: int, week: int, frame_rows, out: Path | None = None, config: Path | None = None,
+             frame_file: Path | None = None, now=None) -> dict:
+    """The frame kind's state writer: the season's guard pairs from the frame's SKILL rows of target weeks <= week
+    (guard_pairs.pairs_doc: graded line-reading RB/WR/TE rows, off e0, on pick; SystemExit when there is none or
+    the arms never differ), then guard_write. Returns the season's state."""
+    import gzip
+    sys.path.insert(0, str(SCRIPTS / "dev" / "lineest"))
+    import guard_pairs as GP
+    out = Path(out or GUARD)
+    s, w = int(season), int(week)
+    entry = guard_change(LE_ID, config, kind=LE_KIND, pos=LE_POS)
+    doc = GP.pairs_doc(entry, s, [r for r in frame_rows if int(r.get("w", 99)) <= w])
+    body = gzip.compress(json.dumps(doc, separators=(",", ":")).encode(), 9, mtime=0)
+    weeks = sorted({r[0] for r in doc["rows"]})
+    src = {"file": str(frame_file) if frame_file else None,
+           "sha256": _sha(frame_file) if frame_file and Path(frame_file).exists() else None, "weeks": weeks}
+    arms = {"off_arm": {**src, "variant": doc["arms"]["off"]}, "on_arm": {**src, "variant": doc["arms"]["on"]}}
+    return guard_write(entry, LE_ID, s, w, doc["rows"], body, arms, out, now)
+
+
+def _report_put(report: Path | None, key: str, value: dict) -> None:
+    if not report:
+        return
+    rp = Path(report)
+    try:
+        d = json.loads(rp.read_text()) if rp.exists() else {}
+    except ValueError:
+        d = {}
+    d[key] = value
+    rp.parent.mkdir(parents=True, exist_ok=True)
+    _atomic_write(rp, (json.dumps(d, indent=1) + "\n").encode())
+
+
+def le_guard_run(season: int, week: int, report: Path | None = None, out: Path | None = None,
+                 config: Path | None = None, params: Path = LE_PARAMS, games: Path | None = None,
+                 frame_dir: Path = LE_FRAME, runner=None, now=None) -> dict:
+    """The line-estimate guard's weekly step: le_setup (a skip is one log line, recorded as {"skipped": why}), the
+    feed and frame children (`runner`, default run_le_child), then le_state. Never raises and never fails the
+    run: the result goes into the run report under "guard_line_estimate" ({"ok": False, "why"} on a failure, no
+    file written), and save_store copies its files only when it says ok."""
+    runner = runner or run_le_child
+    s, w = int(season), int(week)
+    res = {"id": LE_ID, "ok": False}
+    try:
+        why = le_setup(s, w, config, params, games)
+        if why:
+            log(why)
+            res = {"id": LE_ID, "ok": False, "skipped": why}
+            _report_put(report, LE_REPORT_KEY, res)
+            return res
+        steps, t0 = [], time.time()
+        for name in LE_STEPS:
+            r = runner(name, s, w)
+            steps.append(r)
+            log(f"season guard {LE_ID} {name}: {r['s']} s, peak {r['peak_gb']} GB, exit {r['rc']}")
+            if r["rc"]:
+                break
+        res["steps"] = steps
+        bad = next((r for r in steps if r["rc"]), None)
+        if bad or len(steps) != len(LE_STEPS):
+            res["why"] = f"{bad['step']} exit {bad['rc']}" if bad else "steps incomplete"
+        else:
+            ff = Path(frame_dir) / f"frame_SKILL_{s}.json"
+            fr = json.loads(ff.read_text())["rows"]
+            st = le_state(s, w, fr, out, config, ff, now)
+            res.update(ok=True, state=st["state"], flag_after_week=st["flag_after_week"],
+                       rows=(st["path"][-1] if st["path"] else {}).get("rows"), total_s=round(time.time() - t0, 1))
+    except (Exception, SystemExit) as e:  # noqa: BLE001  (the guard never fails the exports' run)
+        res["why"] = f"{type(e).__name__}: {str(e)[:300]}"
+    log(f"season guard {LE_ID}: " + (f"ok, {res['state']}" if res["ok"] else
+                                     f"FAILED ({res['why']}): guard files not updated, exports unaffected"))
+    _report_put(report, LE_REPORT_KEY, res)
+    return res
+
+
+def le_params(season: int, week: int, branch_params: Path | None = None, params: Path = LE_PARAMS,
+              runner=None) -> dict:
+    """The yearly re-export of data/line_estimate_params.json: a no-op unless protocol.CURRENT is `season` and
+    neither the checked-out file nor the data branch's copy is this season's; then the feed and export.py (children,
+    `runner`) write it here, and save_store puts it on the data branch (line_estimate/line_estimate_params.json),
+    which the build takes (le_params_overlay). Never raises: {"ok", "why"|"season"}. Until it lands, every reader
+    falls back to today's line with a page warning (line_estimate.py: params for another season)."""
+    import protocol as P
+    runner = runner or run_le_child
+    s = int(season)
+    try:
+        have = [x for x in (le_params_season(params), le_params_season(branch_params) if branch_params else None)
+                if x is not None]
+        if int(P.CURRENT) != s:
+            return {"ok": True, "why": f"protocol.CURRENT is {P.CURRENT}, not {s}: the season isn't set up"}
+        if have and max(have) >= s:
+            return {"ok": True, "why": f"up to date: params for {max(have)}"}
+        for name in ("feed", "params"):
+            r = runner(name, s, int(week))
+            log(f"line-estimate params {name}: {r['s']} s, exit {r['rc']}")
+            if r["rc"]:
+                return {"ok": False, "why": f"{r['step']} exit {r['rc']}: today's line serves (page warning)"}
+        got = le_params_season(params)
+        if got != s:
+            return {"ok": False, "why": f"export wrote params for {got}, not {s}"}
+        return {"ok": True, "season": s, "why": f"re-exported for {s}"}
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        return {"ok": False, "why": f"{type(e).__name__}: {str(e)[:300]}"}
+
+
+def le_params_overlay(src: Path, dst: Path = LE_PARAMS) -> str:
+    """dst <- src when src reads (line_estimate.load_params, with ratings) and is for a later season than dst (or
+    dst is missing): the data branch's re-export reaches the build without a commit to main. Never raises."""
+    try:
+        a, b = le_params_season(src), le_params_season(dst)
+        if a is None:
+            return f"kept {b} ({src}: missing or unreadable)"
+        if b is not None and a <= b:
+            return f"kept {b} (branch {a})"
+        tmp = Path(dst).with_suffix(".json.new")
+        shutil.copy2(src, tmp)
+        os.replace(tmp, dst)
+        return f"branch {a}"
+    except Exception as e:  # noqa: BLE001
+        return f"kept ({type(e).__name__}: {e})"
+
+
+def save_line_params(branch_dir: Path, params: Path = LE_PARAMS) -> list[str]:
+    """data/line_estimate_params.json -> the data branch when it is for a later season than the branch's copy."""
+    dst = Path(branch_dir) / LE_PARAMS_BRANCH
+    a, b = le_params_season(params), le_params_season(dst)
+    if a is None or (b is not None and a <= b):
+        return []
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(params, dst)
+    return [str(dst)]
 
 
 def main(argv=None) -> int:
@@ -1595,6 +1851,23 @@ def main(argv=None) -> int:
     ge.add_argument("--on-mat")
     ge.add_argument("--off-mat")
     ge.add_argument("--out", default=str(GUARD))
+    gl = sub.add_parser("guard-line", help="the line-estimate guard (line_estimate_volume): feed, frame, "
+                                           "pairs and state (no-op when the season isn't set up; never fails)")
+    gl.add_argument("--season", type=int, required=True)
+    gl.add_argument("--week", type=int, required=True)
+    gl.add_argument("--report", default=str(CACHE / "blend" / "train_weekly.json"))
+    lp = sub.add_parser("line-params", help="re-export data/line_estimate_params.json once a season (no-op when "
+                                            "up to date; never fails)")
+    lp.add_argument("--season", type=int, required=True)
+    lp.add_argument("--week", type=int, required=True)
+    lp.add_argument("--branch", help="the data branch checkout (its line_estimate/ copy counts as up to date)")
+    lo = sub.add_parser("line-params-overlay", help="data/line_estimate_params.json <- the data branch's copy "
+                                                    "when it is for a later season")
+    lo.add_argument("src")
+    le = sub.add_parser("_le")
+    le.add_argument("name", choices=LE_STEPS + ("params",))
+    le.add_argument("season", type=int)
+    le.add_argument("week", type=int)
     k = sub.add_parser("_step")
     k.add_argument("name")
     k.add_argument("season", type=int)
@@ -1614,6 +1887,27 @@ def main(argv=None) -> int:
             log(f"season guard {a.id}: the run report {rp} does not say ok: nothing to do")
             return 0
         guard_run(a.season, a.week, rp, a.id)
+        return 0
+    if a.cmd == "guard-line":
+        rp = Path(a.report)
+        try:
+            d = json.loads(rp.read_text()) if rp.exists() else {}
+        except ValueError:
+            d = {}
+        if not d.get("ok"):
+            log(f"season guard {LE_ID}: the run report {rp} does not say ok: nothing to do")
+            return 0
+        le_guard_run(a.season, a.week, rp)
+        return 0
+    if a.cmd == "line-params":
+        r = le_params(a.season, a.week, Path(a.branch) / LE_PARAMS_BRANCH if a.branch else None)
+        log(f"line-estimate params: {'ok' if r['ok'] else 'FAILED'}: {r['why']}")
+        return 0
+    if a.cmd == "line-params-overlay":
+        log(f"line-estimate params: {le_params_overlay(Path(a.src))}")
+        return 0
+    if a.cmd == "_le":
+        le_child(a.name, a.season, a.week)
         return 0
     if a.cmd == "_guard":
         out = guard_child(a.name, a.season, a.week, a.id, Path(a.gd), Path(a.tree), Path(a.on_root),
