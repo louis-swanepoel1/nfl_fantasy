@@ -1,6 +1,54 @@
 # Indoor mean lift: task T1, the served mean by roof and role, and the gate
 
-Research only; nothing live changed. Script `scripts/research_indoor_mean.py measure` (`--ledger --record`), gate file `reports/runs/indoor-mean/t1-gate.json`, registry `reports/registry/indoor_mean.jsonl` (`mean_gate`). Pre-registration: commit ed0c51e9, before any measurement on the served mean.
+T1 and T2 are research only and changed nothing live; T3 wired the primary behind a new switch, OFF (section below). Script `scripts/research_indoor_mean.py measure` (`--ledger --record`), gate file `reports/runs/indoor-mean/t1-gate.json`, registry `reports/registry/indoor_mean.jsonl` (`mean_gate`). Pre-registration: commit ed0c51e9, before any measurement on the served mean.
+
+## Task T3: Wiring (26 Dec 2026), wired OFF
+
+T2's top line passed both conditions T3 needs (`protocol.verdict` adopt on the sound path, and the win-odds companion holds, z +0.95), so the registered primary is wired as a live layer on this week's mean, behind a new switch that is **OFF**. Switching on is the owner's (22 Dec 2026: "Yes, continue with the stages. Ask me only for decisions needed"). It is built now because of the owner's 25 Dec 2026 rule: "If we found something that could improve or could be helpful, it should be implemented regardless of when it's necessary." No owner decision conflicts with the brief.
+
+**Miss size and pick-right first.** With the switch off, nothing changes. Switched on, pick-right on close pairs stays exactly the same (0 changed picks: the ranking number is the median, and this layer never touches it). The mean's miss on lifted rows moves by about 0.000 squared points (T2: indoor RB RMSE 6.8031 to 6.8032). At the latest g, a 9-point back's mean rises 0.04 points.
+
+### What it does
+- **Factor** (`data/indoor_mean.json`, written by `python scripts/research_indoor_mean.py params`, offline, numpy): **g = +0.4269%** for the target set T = lead and other backs, which is every RB. g = n/(n+k) x (R_in/R_out - 1), clipped to ±15%. It is fitted on every graded T row in the frame (2021 to 2026 Week 15). n_in = 2,458 indoor rows and n_out = 5,509 outdoor rows; R_in 1.0161, R_out 1.0035, raw +1.26%, shrink 0.339. **k = 4,800** is the primary's nested choice for 2026 (lowest squared error on indoor T rows over 2021-25, ties to the larger k; the k table matches T2's). The minimums are 300 indoor and 600 outdoor rows. The fit serves `for_season` 2026, only for weeks after Week 15. A fit through Week 17 would serve the next season.
+- **Switch** (`data/indoor_mean_switch.json`): `{"on": false}`. Only JSON true counts as on.
+- **Layer** (`scripts/indoor_mean.py`, standard library: `switch_on`, `load`, `applies`, `lift`, `apply_values`). It is applied in one place, `model.indoor_mean_values`, which runs right after `blend_values` and `teammate_doubt_mix` on `ctx.matrix_values`. So the blend's mean and own_model's fallback mean both pass through it, and every sum reads the result: team totals, win odds, ranges, league odds, waivers and trades. It runs once per build on the shared Ctx (`shared(ctx, ("indoor_mean", wk))`, and a lifted value carries its g so it is never lifted twice).
+  - Only `"mean"` moves. `healthy` (healthy_pts), `value` (exp_pts), `p_play`, the factors, next week (`next_values`), later weeks and the neutral game never move.
+  - It applies only to a player at a T position and role whose game's schedule roof is in `live_roofs` = **dome** (a fixed dome). An outdoor, open, closed, blank or unknown roof gets no lift.
+  - A kicked-off player (his team in `locked_teams`) is never lifted. His pre-kickoff number stays, from `ctx.pregame_values` or the ledger's frozen `mean_pts`.
+  - **Any doubt means no lift:** the file is missing, unreadable or incomplete; g is outside the clip; the fit serves another season; or it was fitted on this week or later (point in time, so a replay of an earlier week is never lifted). While the switch is on, a plain line goes to `inp.warnings` ("Indoor mean lift off this build (...): team totals and win odds use the unlifted mean."). An exception leaves the unlifted values and says so.
+- **Ledger** (`scripts/ledger.py`): when the lift applies, `p["matrix"]["indoor_mean"]` = g, and the pre-kickoff entry records `indoor_mean: g` beside `mean_pts`, so the grader can score the lifted mean apart. `display.public_board` strips `matrix`, so g never reaches a published board, and no page text changes. Note: `mean_pts` itself is a published key (it is not in `MODEL_KEYS`' strip list; `index.html` does not read it). With the switch on, its value on the public JSON is the lifted mean, as it already is for every other mean change.
+
+### The roof known before kickoff (T2's warning, applied)
+nflverse fills a retractable roof's `closed` only as played (blank before kickoff), so the live layer lifts **fixed domes only**. That is the registered primary's g applied to the subset of its rows known before kickoff. It is not the `dome_only` diagnostic: that diagnostic also refits g on domes alone, which scored pooled z −1.89. On T2's own rows the primary restricted to dome rows scores gain −0.0046 squared points (SE 0.0129, z −0.36, 1,429 rows), inside the sound bar (z ≥ −1). The closed-roof rows the live layer gives up scored +0.0036 (z +0.23, 1,029 rows). This is a judgement for the owner's switch-on, not a re-scored variant: no new variant was registered or recorded.
+
+### Tests
+- `tests/test_indoor_mean_switch.py` (16 tests, numpy hidden, in `OFFLINE_TESTS` in `.github/workflows/board.yml`) checks:
+  - the repo's switch is off and the parameters are the registered primary (T from the gate file, clip, minimums, k on the grid, g reproduced from the stored counts);
+  - only JSON true counts as on;
+  - lift and clip;
+  - roles and roofs (outdoors, open, closed, blank, None and retractable never lifted; WR, TE, QB, K and DEF never lifted);
+  - a role-split T needs the lead flag;
+  - `load` refuses every doubt;
+  - switch off: the same values object, byte-identical, and no parameters read;
+  - switch on: only the indoor back's mean is multiplied (`healthy`, `value`, `p_play` unchanged), and the outdoor, closed, unknown-roof, WR and kicked-off players, `pregame_values` and `next_values` are untouched;
+  - no double lift;
+  - missing, broken or stale parameters fall back with one warning;
+  - a failure never fails the board;
+  - the public board has no new key;
+  - the ledger records g.
+- Mutation run (`scripts/dev/mutate.py`): **11 of 11 caught**: the lift applied to the median, an outdoor game lifted, the switch ignored, a kicked-off player lifted, the clip dropped, another season's fit served, a fit on this week served, the ledger dropping g, a WR lifted, next week lifted, a missing file serving with no warning.
+- **Gate:** `python scripts/dev/gate.py --no-numpy --timeout 3000` ran 178 modules and 4,394 tests: OK (103 skipped), with the network blocked and numpy hidden.
+- **Boards, switch off:** `scripts/dev/boards.py` built the owner's board on the 24 Dec snapshot (Week 16, clock 13:45 SAST) from the base commit 4c7a0ba3 and from this branch. Result: **1 of 1 identical** (`diff --ignore generated_at`), and `ledger_board.json` and `ledger_wide.json` are identical too. This is the only board path the layer touches with the switch off: it returns before reading anything.
+- **Board, switch on** (a scratch copy of the tree; the repo stays off): one rostered RB at a fixed dome carried `matrix.indoor_mean` 0.004269 in the private ledger board, and his `mean_pts` did not move at one decimal (+0.43% of his mean). `healthy_pts` and `exp_pts` did not move. The public `board.json` has no `indoor_mean` key, and no warning was raised (Week 16 is after the fit's Week 15). The other differences in that build came from the scratch copy leaving out `reports/` (the challengers' evidence and the stream record), not from the switch.
+
+### What switching on needs (the owner's switch-on PR)
+1. Set `data/indoor_mean_switch.json` `"on": true` and flip `Files.test_switch_in_the_repo_is_off` to on.
+2. Re-run `python scripts/research_indoor_mean.py params` after the weekly graded week so g and `fit.through_week` stay current. At the start of a new season the file serves nothing until a fit with `for_season` equal to that season is written (a fit through Week 17). Note that `params` reads the research frame (the v21 matrices and the walk-forward series in scratch), so a standing refresh needs those stores or a port to the weekly training job.
+3. Refit the simulator and the card ranges on the lifted mean: `python scripts/sim_fit.py params`, then `python scripts/research_ranges.py prep` and `params`. Both read the mean, and this task did not refit them, as the brief required.
+4. Add the grader's split on the ledger's `indoor_mean` field (lifted against unlifted rows) so the four-week full check can run.
+
+### Proposed CLAUDE.md wording (for the chief of staff; CLAUDE.md not edited)
+> **Indoor mean lift** (switch `data/indoor_mean_switch.json`, **off**; `scripts/indoor_mean.py`, `model.indoor_mean_values`, `reports/research_indoor_mean.md`): while on, this week's mean (`mean_pts`, every sum) of an RB at a fixed dome × (1 + g). g comes from `data/indoor_mean.json` (`research_indoor_mean.py params`; +0.43%, k 4,800, clip ±15%). The median, `healthy_pts`, `exp_pts`, later weeks and the page never move. Closed retractable roofs are not lifted (known only as played), and kicked-off players keep their pre-kickoff number. A missing or stale fit means no lift, with a warning. The ledger keeps `indoor_mean`. Adopted on the sound path with no measured gain (pooled z −0.04); the effect is in the role split (lead +4.8%, others −4.0%), which needs its own registration. Switching on also refits `sim_fit.py params` and `research_ranges.py`.
 
 ## Task T2: the registered multiplier scored (26 Dec 2026)
 
