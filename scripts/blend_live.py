@@ -21,8 +21,8 @@ ranges and the QB layers apply on top exactly as today. Only `healthy`, `mean`, 
 Switch: data/blend_switch.json, per position (RB, WR, TE); all off = nothing loaded, the values untouched.
 QB, K and DEF never pass through here.
 
-Next week on this week's recipe (data/next_week_switch.json, per position, every position OFF; changes only on the
-owner's word; reports/future_next_week.md, test A): for a blended position switched on, next week's value (next_values'
+Next week on this week's recipe (data/next_week_switch.json, per position: WR on (owner, 26 Dec 2026, after the
+re-check of reports/next_week_wr_on.md), TE off; changes only on the owner's word; reports/future_next_week.md, test A): for a blended position switched on, next week's value (next_values'
 healthy, mean and value: Future lineups' next week, Start/Sit's, the first term of every rest-of-season sum) is
 this week's served recipe on next week's own row, without ranks (finish(..., "this") on the next-week members:
 the QB-change lean and triggered recency apply, as blend_live.healthy kind "this" would score that row), in
@@ -31,6 +31,9 @@ changed week +1 only): the entry carries it as "later_healthy" / "later_mean" an
 (Ctx.skill_ros_live reads them; with_without.mix moves them with the rest). Off, missing or unreadable: nothing
 changes. Where the new number can't be made for every player of the position, or it trips the output guard,
 the position keeps today's next-week numbers with a page warning (never a stale "later" number as the new one).
+That output guard reads its own band, data/next_week_band.json (next week's row on this week's recipe against
+own_model's next-week number, 2021-26 frame weeks, mean +- 4 SD; scripts/dev/futurenext/next_band.py): the export's
+this-week band measures another comparison and its edge sat inside ordinary 2025-26 WR weeks.
 
 Fail soft, owner first: any failure for a position (no, refused or out-of-date weekly file, facts or rows
 unavailable, the memory guard, too few rows blended, inputs or outputs outside their history) leaves that position
@@ -65,6 +68,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SWITCH = ROOT / "data" / "blend_switch.json"
 NEXT_SWITCH = ROOT / "data" / "next_week_switch.json"   # next week on this week's recipe (reports/future_next_week.md)
+NEXT_BAND = ROOT / "data" / "next_week_band.json"    # ... its output guard band (scripts/dev/futurenext/next_band.py)
 NEXT_KIND = "this"                       # ... the kind whose recipe and layers next week's row is finished with
 NEXT_POSITIONS = ("WR", "TE")            # ... the positions that passed its registered rule (RB failed: never wired)
 POSITIONS = ("RB", "WR", "TE")
@@ -747,11 +751,12 @@ def event_guard(model, rows, week) -> tuple[bool, dict]:
     return not trips, det
 
 
-def output_guard(model, pairs, recipe) -> tuple[bool, dict]:
+def output_guard(model, pairs, recipe, band=None) -> tuple[bool, dict]:
     """(ok, detail): pairs [(blend median, own_model median)] of one position-week; the mean of blend - own and the
     mean absolute difference must sit inside the export's walk-forward band for the recipe (train_blend.output_band:
-    each history week's statistic, mean +- 4 SD). An export without a band passes."""
-    band = ((((getattr(model, "exp", None) or {}).get("guards") or {}).get("output") or {}).get(recipe)) or {}
+    each history week's statistic, mean +- 4 SD), or inside `band` where the caller gives one (next week on this
+    week's recipe: next_band). An export without a band passes."""
+    band = band or ((((getattr(model, "exp", None) or {}).get("guards") or {}).get("output") or {}).get(recipe)) or {}
     if not band or len(pairs) < GUARD_MIN_ROWS:
         return True, {"checked": False}
     d = [b - o for b, o in pairs]
@@ -968,10 +973,26 @@ def next_line(ps, code) -> str:
             f"{NEXT_REASON.get(code, NEXT_REASON['missing'])}.")
 
 
+def next_band(p, path=None) -> dict | None:
+    """The output band for position p's next week on this week's recipe (data/next_week_band.json: {"mean_diff":
+    [lo, hi], "mad": [lo, hi], ...}), or None (missing or unreadable file, position absent): the export's this_week
+    band then, as before. The export's band is this week's row against own_model's this-week number; next week's row
+    on that recipe against own_model's next-week number sits higher at WR (reports/next_week_wr_on.md)."""
+    try:
+        b = json.loads(Path(path or NEXT_BAND).read_text()).get(p)
+        lo1, hi1 = b["mean_diff"]
+        lo2, hi2 = b["mad"]
+        if all(_finite(x) for x in (lo1, hi1, lo2, hi2)) and lo1 < hi1:
+            return b
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
 def _next_this_guard(models, kept, nv, positions, rep, summary, wanted) -> set:
     """The positions whose next week is served by this week's recipe: switched on (next_week_switch), still served by
-    the blend, every next-week entry the blend values valued that way too, and inside the export's this-week output
-    band. Any other switched position keeps today's next-week numbers with one page line."""
+    the blend, every next-week entry the blend values valued that way too, and inside next week's own output band
+    (next_band; the export's this-week band where it has none). Any other switched position keeps today's next-week numbers with one page line."""
     ok = set()
     for p in wanted:
         if p not in models:
@@ -991,7 +1012,9 @@ def _next_this_guard(models, kept, nv, positions, rep, summary, wanted) -> set:
             rep.note(f"{p} next week on this week's recipe: {miss} entries without a number")
             rep.warn(next_line([p], "missing"))
             continue
-        good, det = output_guard(models[p], pairs, RECIPE[NEXT_KIND])
+        nb = next_band(p)
+        good, det = output_guard(models[p], pairs, RECIPE[NEXT_KIND], band=nb)
+        det["band"] = "next_week_band" if nb else "export_this_week"
         summary.setdefault("output_guard", {})[f"{p}:next_as_this"] = det
         if not good:
             rep.note(f"{p} output guard (next week as this week): {det}")

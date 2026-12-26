@@ -1,0 +1,19 @@
+{
+ "task": "t3-switch-on",
+ "input_result": "PASS",
+ "guard_entry": null,
+ "switch": {"RB": false, "WR": true, "TE": false},
+ "owner_decision": "2026-12-26 \"Re-check, then on (Recommended)\" (reports/owner_decisions.jsonl line 81 at 22a50e9f; absent from the worktree's and origin/main's 79-line copies)",
+ "tests": {"numpy_hidden": "tests.test_next_week_switch + tests.test_blend_live: 112 OK", "gate_no_numpy": "175 modules, 4329 tests OK (103 skipped), 493 s",
+           "mutation": {"WR false": "2 failures", "RB true": "1 failure", "TE true": "2 failures"}},
+ "replay": {"week_build": 16, "next_week": 17, "week15": "not run (recorded responses cover Week 16 only)",
+            "served": "no change: WR column guard (rn1_x rain null share 0.75 vs 0.238) falls back to own_model in both arms",
+            "blend_level_three_guards_bypassed": "next-as-this output guard trips: mean diff +0.75 vs this-week band [-1.29, 0.65]; later band passes; today's numbers kept with a page line",
+            "blend_level_all_guards_bypassed": {"wr_rows": 216, "mean_abs_move": 0.296, "moved_0.5+": 33, "top36_mean_abs_move": 0.331, "top36_moved_0.5+": 9,
+                                                "largest": [["Davante Adams", 11.78, 10.53], ["Puka Nacua", 19.49, 18.32]],
+                                                "enter": [["Zachariah Branch", 7.55, 10.64]], "leave": [["DK Metcalf", 10.23, 10.29]]},
+            "unchanged": {"this_week_entries": 0, "next_RB": 0, "next_TE": 0, "ros_RB_TE": 0},
+            "ledger_board_next_week_recipe": {"WR": "this_week"}, "published_board_carries_it": false},
+ "stale_lines": ["scripts/blend_live.py:24 'every position OFF' (don't-touch)", "scripts/model.py:1034 ', off)'", "scripts/model.py:2407 '(blend_live; off)'"],
+ "flag": "blend_live._next_this_guard judges next-week rows against the this_week output band; at WR median_raw equals the later recipe's, so the band is narrower than the later band and can trip on a high next-week difference (it did in the replay); fix belongs in blend_live.py (don't-touch)"
+}
