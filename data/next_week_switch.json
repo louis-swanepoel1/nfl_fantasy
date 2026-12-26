@@ -1,0 +1,8 @@
+{
+ "note": "Per position: true makes the board's NEXT-week value (Future lineups' next week, Start/Sit, the first week of every rest-of-season sum) this week's served blend recipe on next week's own game, without ranks, in place of the later-weeks recipe; weeks after next keep today's method and today's next-week number. Only WR and TE can take it (blend_live.NEXT_POSITIONS; RB failed and is not wired), and only where the blend serves the position (data/blend_switch.json). Evidence: reports/future_next_week.md (test A: WR passes on the small-win path, TE passes level, RB fails). Changes only on the owner's word; every position is off until he says so.",
+ "positions": {
+  "RB": false,
+  "WR": false,
+  "TE": false
+ }
+}

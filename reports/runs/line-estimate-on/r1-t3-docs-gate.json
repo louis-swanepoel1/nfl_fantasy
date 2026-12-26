@@ -1,0 +1,9 @@
+{
+ "id": "t3-docs-gate",
+ "status": "done",
+ "summary": "Documented the switch-on and passed the deploy gate. Evidence unchanged from the full check: miss size DEF +2.37% z 5.31 (2-SE), K +0.16% z 1.01 (sound), RB/WR/TE volume +0.04% z 0.32 (sound, guard 2024); close pairs DEF +4.49 pts z 5.77, K +0.02, volume -0.50 z -0.89. CLAUDE.md Page > Future lineups: one clause (weeks after next with no posted line: K, DEF, RB/WR/TE team volume read the estimated line; scripts/line_estimate.py, data/line_estimate_switch.json K/DEF/volume on, owner 26 Dec 'Def, k and volume on'; posted lines never change; params re-exported each season, stale -> today's line with page warning; volume under season guard 2024). Old line archived verbatim at the end of reports/rules_detail.md ('Replaced in CLAUDE.md, 26 Dec 2026 (Future lineups: before the line estimate was switched on ...)'). docs_check: 0 missing. Touched suites numpy hidden: 151 OK. gate --no-numpy first run: 4,339 tests, 3 failures, 103 skipped; all three caused by the switch on the fictional fixture league (AAA W7 line 10.0/44.0 -> estimate 6.7/46.4): test_waiver_streams ...on_his_own_return_curve ('9' later weeks 7.8 -> 7.1, enters drop list 3,2,8 -> 3,8,9), test_waivers_qb two QB-cut tests (RB/WR/TE targets 5 -> 3, 402/408 gain 0.51 -> under bar, so the 4-row cut no longer binds). Fixed in tests only: those three read the estimate off (LINE_ESTIMATE_OFF patch of line_estimate.load_switch), assertions unchanged; no runtime fault. Gate re-run: 4,339 tests OK, 103 skipped (gate run twice: once to find, once to confirm the fix). Files: CLAUDE.md, reports/rules_detail.md, reports/line_estimate_live.md ('## Docs and gate (26 Dec 2026)'), tests/test_waivers_qb.py, tests/test_waiver_streams.py. No owner decision conflicts with the brief.",
+ "commits": [
+  "fc9c9742",
+  "f8679051"
+ ]
+}

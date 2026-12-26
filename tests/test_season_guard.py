@@ -391,6 +391,99 @@ class StandardLibrary(unittest.TestCase):
             self.assertTrue(out.stdout.strip().endswith("False"), out.stdout)
 
 
+# ------------------------------------------------------------------ the line-estimate volume guard (26 Dec 2026)
+class LineEstimateGuard(unittest.TestCase):
+    """data/season_guard.json's line_estimate_volume (owner, 26 Dec 2026: "Def, k and volume on"; 2024 remembered):
+    loads cleanly, applied() reads data/line_estimate_switch.json through line_estimate.load_switch, its pairs come
+    from the line-estimate frame."""
+
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+
+    def live(self):
+        doc, warns = SG.load(SG.DEFAULT)
+        self.assertEqual(warns, [])
+        return next(e for e in doc["changes"] if e["id"] == "line_estimate_volume")
+
+    def test_live_entry(self):
+        doc, warns = SG.load(SG.DEFAULT)
+        self.assertEqual((len(doc["changes"]), warns), (5, []))
+        e = self.live()
+        self.assertNotIn("state", e)                        # evaluated, not refused
+        self.assertEqual(e["pos"], "RB,WR,TE")
+        self.assertEqual(e["remembers"], {"season": 2024, "pair": "last-8 estimate->nested pick", "z": -2.54})
+        self.assertEqual(e["rule"], RULE)                   # the standard monitor, the one cut
+        self.assertEqual(e["switch"], {"kind": "line_estimate_reader", "remove": ["volume"]})
+        self.assertIn("line_estimate_reader", SG.APPLIED)
+        self.assertIn("line_estimate_reader", SG.FRAME_KINDS)
+        self.assertEqual(e["seasons"], {})
+        self.assertIsNone(SG.page_line(e, 2027))
+        self.assertIsNone(SG.wrap_line(e, 2027))            # no season graded yet: silent
+
+    def switch(self, readers):
+        f = self.d / "line_estimate_switch.json"
+        f.write_text(json.dumps({"note": "test", "readers": readers}))
+        return f
+
+    def test_applied_false_while_on_true_once_off(self):
+        import line_estimate as LE
+        e = self.live()
+        self.assertFalse(SG.applied(e))                     # the shipped switch: volume on
+        cases = [({"K": True, "DEF": True, "volume": True}, False),
+                 ({"K": False, "DEF": False, "volume": True}, False),
+                 ({"K": True, "DEF": True, "volume": False}, True)]
+        for readers, want in cases:
+            with mock.patch.object(LE, "SWITCH", self.switch(readers)):
+                self.assertEqual(SG.applied(e), want, readers)
+        with mock.patch.object(LE, "SWITCH", self.switch({"K": True, "DEF": True, "volume": True})):
+            self.assertFalse(SG.applied(dict(e, switch={"kind": "line_estimate_reader", "remove": ["SKILL"]})))
+            self.assertFalse(SG.applied(dict(e, switch={"kind": "line_estimate_reader", "remove": []})))
+        with mock.patch.object(LE, "SWITCH", self.switch({"volume": False})):
+            self.assertFalse(SG.applied(dict(e, switch={"kind": "line_estimate_switch", "remove": ["volume"]})))
+            self.assertTrue(SG.applied(e))
+
+    def test_off_reads_switched_off(self):
+        import line_estimate as LE
+        e = dict(self.live(), seasons={"2027": SG.evaluate(rows(range(1, 10), level=True), RULE)})
+        with mock.patch.object(LE, "SWITCH", self.switch({"K": True, "DEF": True, "volume": False})):
+            self.assertIn("switched off", SG.wrap_line(e, 2027))
+            self.assertIsNone(SG.page_line(e, 2027))
+
+    def test_unknown_kind_is_refused(self):
+        raw = json.loads(SG.DEFAULT.read_text())
+        for ch in raw["changes"]:
+            if ch["id"] == "line_estimate_volume":
+                ch["rule"] = dict(ch["rule"], kind="auto_off")
+        f = self.d / "sg.json"
+        f.write_text(json.dumps(raw))
+        doc, warns = SG.load(f)
+        e = next(x for x in doc["changes"] if x["id"] == "line_estimate_volume")
+        self.assertEqual(e["state"], SG.NOT_EVALUATED)
+        self.assertEqual(len(warns), 1)
+        self.assertIn("unknown guard rule kind", warns[0])
+
+    def test_frame_pairs(self):
+        e = self.live()
+        cl = "2027-07-AA-BB"
+        fr = [{"s": 2027, "w0": 3, "h": 4, "w": 7, "pos": "WR", "id": "p1", "cluster": cl, "group": "C",
+               "reads_line": True, "actual": 9.0, "vol": {"e0": 4.04, "pick": 4.36}},
+              {"s": 2027, "w0": 3, "h": 2, "w": 5, "pos": "TE", "id": "p2", "cluster": cl, "group": "C",
+               "reads_line": True, "actual": 3.0, "vol": {"e0": 2.0, "pick": 2.0}},
+              {"s": 2027, "w0": 3, "h": 2, "w": 5, "pos": "RB", "id": "p3", "cluster": cl, "group": "A",
+               "reads_line": False, "actual": 3.0, "vol": {"e0": 2.0, "pick": 5.0}},           # reads no line
+              {"s": 2027, "w0": 3, "h": 2, "w": 5, "pos": "RB", "id": "p4", "cluster": cl, "group": "C",
+               "reads_line": True, "actual": None, "vol": {"e0": 2.0, "pick": 5.0}},           # not graded
+              {"s": 2027, "w0": 3, "h": 2, "w": 5, "pos": "QB", "id": "p5", "cluster": cl, "group": "C",
+               "reads_line": True, "actual": 3.0, "vol": {"e0": 2.0, "pick": 5.0}}]            # not guarded
+        got = SG.frame_pairs(e, fr)
+        self.assertEqual([(r["week"], r["off"], r["on"], r["actual"], r["key"]) for r in got],
+                         [(5, 2.0, 2.0, 3.0, "p2"), (7, 4.0, 4.4, 9.0, "p1")])
+        st = SG.evaluate(got, e["rule"])
+        self.assertEqual([r["week"] for r in st["path"]], [5, 7])
+        with self.assertRaises(ValueError):
+            SG.frame_pairs(dict(e, switch={"kind": "own_switch_pos", "remove": ["RB"]}), fr)
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -520,7 +613,8 @@ class LedgerKinds(unittest.TestCase):
         doc, warns = SG.load(SG.DEFAULT)
         self.assertEqual(warns, [])
         ids = {e["id"]: e for e in doc["changes"]}
-        self.assertEqual(set(ids), {"rb_share_split", "qb_hurt_this_week", "qb_own_model", "mate_in_doubt_mix"})
+        self.assertEqual(set(ids), {"rb_share_split", "qb_hurt_this_week", "qb_own_model", "mate_in_doubt_mix",
+                                    "line_estimate_volume"})
         h = ids["qb_hurt_this_week"]
         self.assertEqual((h["rule"]["kind"], h["rule"]["min_cases"]), ("monitor_cases", SG.GUARD_MIN_CASES))
         self.assertEqual(h["remembers"], {"season": 2025, "pair": "0->family", "z": -2.57})
