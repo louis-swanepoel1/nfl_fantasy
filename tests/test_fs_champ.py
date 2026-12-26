@@ -73,7 +73,7 @@ def build_store(facts, root, groups=("legacy",), universe_fn=None):
 
 class TestColumns(unittest.TestCase):
     def test_fields_version(self):
-        self.assertEqual(OM.FIELDS_VERSION, 20)   # 20: share split by games at RB too (19: WR, TE and the derived Base priors; reports/rb_split_on.md)
+        self.assertEqual(OM.FIELDS_VERSION, 21)   # 21: WR carry-over on (20: share split by games at RB too; reports/wr_carry_on.md)
 
     def test_no_rank_or_sleeper_field(self):
         banned = set(OM.RANK_FIELDS) | set(OM.SLEEPER_FIELDS)
