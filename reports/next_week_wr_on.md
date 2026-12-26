@@ -7,7 +7,147 @@ passes. Registered before any version-21 score: `reports/registry/next_week_wr_o
 idea `next_week_only_wr_v21`, primary `this_week_recipe_at_plus1_wr_v21`. It is a confirmation of the WR result in
 `reports/future_next_week.md` (test A), not a new idea.
 
-**Status: task 1 of 3 done. The version-21 values exist; nothing has been scored against actual points yet.**
+**Status: task 2 of 3 done. Scored. Result: PASS (no season guard needed). The switch is task 3's; nothing live changed.**
+
+## Result
+
+**PASS. On version 21, next week's WR number from this week's model still misses by less and still picks the right
+player more often than what the board serves today. The gain is a little smaller than on version 20 and clears all
+four registered bars; no season is clearly worse, so no season guard.**
+
+Same 7,943 graded WR next-week games (2021-26), none lost or gained; the no-change control scores exactly 0.
+
+| WR, next week | Version 21 (this run) | Version 20 (first run) |
+|---|---|---|
+| **Miss size** (MAE vs actual fantasy points, median basis) | **0.32% smaller** (z 3.45): 4.791 -> 4.775 points | 0.34% smaller (z 3.67): 4.794 -> 4.778 |
+| **Pick-right on close pairs** | **+0.80 points** (z 2.08): 51.75% -> 52.55% of 34,463 pairs | +0.99 points (z 2.51), 34,598 pairs |
+| Five-week sum (mean basis) | +0.21% (z 4.17) | +0.22% (z 4.32) |
+| Starters (top 24 on the control): miss size / close pairs / sum | +0.28% (z 1.59) / +0.54 pts (z 0.87) / +0.27% (z 3.10) | +0.32% (z 1.82) / +0.55 pts (z 0.79) / +0.27% (z 3.23) |
+| Seasons won or tied on miss size | 6 of 6 | 6 of 6 |
+| `protocol.verdict` | adopt, **small-win path** (pooled +0.33%, z 3.53, seasons equal) | adopt, small-win path (+0.35%, z 3.76) |
+| Expected realised gain (small win x 0.15) | about **+0.05%** of next week's miss size | about +0.05% |
+| Result | **PASS** | PASS |
+
+- **Miss size is better in all six seasons** (2026, one season among six: +0.44%, z 1.75).
+- **Close pairs are better in five of six seasons; 2026 is slightly worse** (-0.58 points, z -0.81, inside noise;
+  it was +0.50 on version 20). The pooled bar (c) reads the pooled z, 2.08, and passes.
+- The gain is small: the 2-SE path fails only on size (0.33% is under the 0.5% floor). It is a small win, kept
+  while pooled z stays at 1 or more.
+- The switch moves 16.5% of WR next-week numbers by half a point or more (21.4% for starters), 0.2% by two points.
+
+**What this allows.** Per the owner's line ("Re-check, then on (Recommended)", 26 Dec 2026): `data/next_week_switch.json`
+WR true in its own PR; RB and TE stay false. That is task 3; this task changed nothing live.
+
+## Season by season (2026 is one season among six)
+
+| Season | Rows | Miss size v21 | Miss size v20 | Close pairs v21 (pts) | Close pairs v20 | Five-week sum v21 | Five-week sum v20 |
+|---|---|---|---|---|---|---|---|
+| 2021 | 1,484 | +0.38% (z 1.4) | +0.39% (z 1.46) | +2.11 (z 2.3) | +1.89 (z 1.97) | +0.14% (z 1.07) | +0.14% (z 1.02) |
+| 2022 | 1,394 | +0.36% (z 1.77) | +0.44% (z 2.18) | +2.07 (z 2.0) | +2.26 (z 2.31) | +0.02% (z 0.23) | +0.04% (z 0.35) |
+| 2023 | 1,441 | +0.47% (z 2.41) | +0.44% (z 2.3) | +0.17 (z 0.17) | +0.89 (z 0.77) | +0.35% (z 2.88) | +0.33% (z 2.8) |
+| 2024 | 1,377 | +0.12% (z 0.58) | +0.12% (z 0.55) | +0.13 (z 0.16) | +0.26 (z 0.35) | +0.17% (z 1.62) | +0.18% (z 1.65) |
+| 2025 | 1,413 | +0.21% (z 0.92) | +0.22% (z 0.97) | +0.56 (z 0.61) | +0.17 (z 0.2) | +0.30% (z 2.42) | +0.31% (z 2.5) |
+| 2026 | 834 | +0.44% (z 1.75) | +0.51% (z 1.91) | -0.58 (z -0.81) | +0.50 (z 0.39) | +0.31% (z 2.01) | +0.39% (z 2.47) |
+| **Pooled** | 7,943 | **+0.32% (z 3.45)** | +0.34% (z 3.67) | **+0.80 (z 2.08)** | +0.99 (z 2.51) | +0.21% (z 4.17) | +0.22% (z 4.32) |
+
+Lowest season z on miss size: 0.58 (2024). No season is below z -2 on any of the three losses.
+
+By build week, version 21 (version 20 in brackets):
+
+| Build weeks | Rows | Miss size | Close pairs (pts) | Five-week sum |
+|---|---|---|---|---|
+| 3-6 | 2,652 | +0.29% (z 1.81) [+0.36%, z 2.27] | +0.30 (z 0.45) [+1.07, z 1.90] | +0.24% (z 3.42) |
+| 7-12 | 3,564 | +0.46% (z 3.23) [+0.45%, z 3.20] | +0.97 (z 1.73) [+0.93, z 1.40] | +0.21% (z 3.51) |
+| 13-15 | 1,727 | +0.10% (z 0.50) [+0.10%, z 0.48] | +1.27 (z 1.46) [+1.00, z 1.07] | +0.14% (z 1.20) |
+
+Other cuts on version 21: non-starters +0.34% (z 3.11, 6,557 rows); week +1 on the mean basis +0.56% (z 5.94; was
++0.59%, z 6.26); the five-week sum on player-builds that have a graded next week +0.25% (z 4.16, 7,943).
+
+## The four bars (registered rule, `protocol.RULE` season-guard-r3-2026-12-25)
+
+| Bar | Reading | Verdict |
+|---|---|---|
+| (a) `protocol.verdict` on miss size, starters as the subset | adopts, small-win path: pooled +0.33% (z 3.53), 6 of 6 seasons won or tied (4 needed), starters z 1.59; 2-SE fails on size only; registry: the pre-registered primary | pass |
+| (b) `protocol.season_guard` on miss size's seasons | state "none": no season below z -2, no guard entry needed | pass |
+| (b, `score_a.py`'s stricter reading: any season below z -2 blocks) | none | pass |
+| (c) close pairs pooled z >= -1 | z 2.08 | pass |
+| (d) five-week sum pooled and starters z >= -1 | z 4.17 and 3.10; own_model's own later-week numbers were re-made on version 21, so (d) is confirmed | pass |
+
+**PASS**: the verdict `protocol.verdict` and the registered bars give.
+
+## Rows, control and what moved
+
+- **Rows.** 72,151 frame rows in both runs, the same rows in the same order (player-build, week and actual points
+  identical); WR week +1 7,943 in both, 0 lost, 0 gained; WR player-builds 10,165. RB and TE values are the first
+  run's (largest difference 0.0); they only complete the frame.
+- **Control.** Scores exactly 0 on all three losses; the candidate's weeks +2 to +5 equal the control's exactly.
+  The control is built from the version-21 N, neutral game and level, never from the stored `old`; its weeks +2 to
+  +5 read the version-21 own_model numbers (61 player-builds gain one, 2 lose it: `2026|8` and `2026|9` for
+  00-0040646, 1 next-week row and 1 later row, which read today's value without the 0.30 share, as the frame does
+  for any player without one).
+- **Starters** are re-ranked on the version-21 control: 1,640 starting player-builds (1,639 before), 65 flags
+  changed, 57 of the 7,943 rows; 1,386 starter rows (1,385).
+- **Close pairs** are formed on the control, so the set moved: 34,463 pairs (34,598).
+
+## Every variant
+
+| Variant | Role | Result |
+|---|---|---|
+| `this_week_recipe_at_plus1_wr_v21` | primary | PASS, small-win path; the tables above |
+| `wr_v20_stored_reproduces` | diagnostic | Exact: the same code on the first run's frame gives 7,943 rows, miss size +0.344% (z 3.67), close pairs +0.994 (z 2.51), sum +0.216% (z 4.32). This file's build run on the stored version-20 values gives all 13,586 stored WR entries back, every field. A difference on version 21 is the version, not the scorer. |
+| `wr_v21_minus_v20_moves` | diagnostic | On the 7,943 graded rows (median basis): today's next-week number moved by 0.127 on average (90th percentile 0.31, largest 0.84; 63.7% by 0.05+, 1.7% by 0.5+); the candidate by 0.093 (0.22, 0.63; 57.5%, 0.2%). Starters: 0.159 and 0.117. Later weeks (mean basis) 0.087. Starter flags changed on 65 of 10,165 player-builds. The switch moves 16.5% of version-21 next-week numbers by 0.5+ (16.8% on version 20). Both arms got slightly better on version 21 (control 4.794 -> 4.791, candidate 4.778 -> 4.775), the control a little more, hence the smaller gap. |
+| `wr_v21_on_lean_base` | diagnostic | The three registered losses are identical by construction (at +1 the held lean and today's number are the same; the lean never touches the mean basis). Five-week sum on the median basis: +0.12% (z 2.60) on the lean base, +0.21% (z 4.47) on today's (version 20: +0.13%, z 2.76 and +0.21%, z 4.48). The result does not depend on which later-week method is live. |
+| level read as `L_later` | sensitivity, not registered, decides nothing | Identical on miss size, close pairs and sum (+0.322%, +0.801, +0.208%); starters z 1.74. See limits. |
+
+## Limits
+
+- **One departure from the task brief, on the evidence.** The brief said to rebuild the control's `old` "exactly as
+  `score_a.build_mix` does for RB", which takes the level from `L_later` up to 2024. At WR the stored control holds
+  `L_this` in every season (all 13,586 entries), so that rule would not reproduce the stored WR control. The scorer
+  uses `L_this`, proves it gives the stored entries back exactly, and reports the other reading as a sensitivity:
+  no registered number moves. The level is read only when next week's number is missing (his bye).
+- A confirmation on the same rows as the first run, not fresh data: the two results are not independent evidence.
+- Starters alone are positive but inside noise on miss size (z 1.59) and close pairs (z 0.87).
+- 2026 close pairs turned slightly negative (z -0.81) and build weeks 3-6 close pairs fell from +1.07 to +0.30;
+  both inside noise, neither is a bar.
+- Everything in "Version-21 inputs" item 8 still holds: graded rows and actual points come from the version-19
+  frame file; five champion-sourced next-week columns were shown version-free, not rebuilt; 2026's own_model
+  later-week numbers stop at build week 10 in both versions; the stored P[2..5] in the value files are version 19
+  and are never read by this test.
+- Not tested here: next week on the build's estimated line (`plus1_estimated_line` of the first run, never run).
+- Expected realised gain is about +0.05% of next week's WR miss size: a small, real step, not a visible jump.
+
+## Registry
+
+`reports/registry/next_week_wr_on_20261226.jsonl` (`protocol.registry_table`):
+
+| Idea | Variant | Role | Spec | Registered | Result |
+|---|---|---|---|---|---|
+| next_week_only_wr_v21 | this_week_recipe_at_plus1_wr_v21 | primary | CONFIRMATION, not a new idea: this re-scores the registered primary this_week_recipe_at_plus1 of idea next_week_only (reports/registry/future_next_week.jsonl, registered 2026-12-26T06:21Z, commit 90b7a182; WR result on version 20: miss size +0.344% z 3.67, close pairs +0.99 points z 2.51, five-week sum +0.216% z 4.32, 7,943 week +1 rows, PASS on the small-win path) at WR ONLY on own_model FIELDS_VERSION 21 (PR 148, the WR carry-over share, merged in main 1e7a2309; version-21 stores on blend-train 79b266bf). Owner, 26 Dec 2026: 'Re-check, then on (Recommended)'. FRAME, CONTROL, CANDIDATE, LOSSES: exactly that registration's (scripts/dev/futuremodel/frame.py and score.py, scripts/dev/futurenext/score_a.py `evaluate`, unedited): rolling origin 2021-26, build weeks 3..15, the WR Blend export refitted as of every (season, w0) by train_blend.fit in a version-21 tree and scored through blend_live.healthy; control = what the board serves today (week +1 = the Blend's next-week value, recipe `later`; weeks +2..+5 today's later-week method), scores exactly 0; candidate = week +1 ONLY replaced by this week's served recipe on next week's own game, no ranks (the frame's P[1]); losses (1) week +1 MAE on the median basis clustered by team-game, (2) pick-right on close pairs at week +1 (scripts/pairwise.py, control values within 10%), (3) the five-week sum on the mean basis with only week +1 changed, clustered by team-season; each pooled, season by season 2021..2026 (six seasons weighted equally, 2026 one season among them), by build-week band and for starters (top 24 WR on the version-21 control at the origin). ROWS: the same graded WR week +1 rows as the version-20 run (7,943); any row lost or gained on version 21 is counted and named, and control and candidate are always scored on identical rows. VERSION-21 INPUTS: every input that differs between version 20 and version 21 at WR is re-made in a version-21 tree (the Blend refits, the matrices' champion columns, N, the neutral game, this week's level, P[1], and own_model's own later-week numbers behind the control's 0.30 share in weeks +2..+5). A file made by the earlier run may be read only where it is shown identical on version 21 (checked column by column and recorded: the store columns and the game of a next-week row, actual points, schedules); no earlier scratch value stands in for a version-21 one. If own_model's own later-week WR numbers cannot be re-made on version 21, bar (d) is 'not confirmed' and the result is not a PASS. RULE (WR only; main's protocol.py as it stands, RULE season-guard-r3-2026-12-25): PASS needs all four: (a) protocol.verdict on loss 1 (per-season paired gains, subset = starters, the sound statement of the first registration) adopts by some path (2-SE and small-win need two thirds of seasons won or tied; sound path pooled and starters z >= -1); (b) the season check on loss 1 through protocol.season_guard: no season below z -2 passes; exactly one (2026 like any other) passes WITH a season-guard entry for it in data/season_guard.json (owner, 25 Dec 2026, 'Adopt as written (Recommended)': one season clearly worse is remembered with a guard, not a veto); two or more block. This replaces score_a.py's bars['b'] (any season blocks), which is stricter than the owner's rule; both readings are reported; (c) close pairs pooled z >= -1; (d) the five-week sum pooled and starters z >= -1. The path, the expected realised gain and every number of the version-20 result beside the version-21 one are reported. CONSEQUENCE: PASS -> data/next_week_switch.json WR true in its own PR (RB and TE stay false); FAIL or not confirmed -> the switch stays off. Nothing is tuned: no constant is chosen here. RB and TE are not re-judged (version 21 changed WR only); their stored values only complete the scorer's frame. | 2026-12-26T15:52:45 | PASS: WR on version 21, 7943 rows, miss size +0.322% (z 3.45), close pairs +0.801 pts (z 2.08), five-week sum +0.208% (z 4.17), starters z 1.59; path small win; season guard none; v20 was +0.344% (z 3.67) |
+| next_week_only_wr_v21 | wr_v20_stored_reproduces | diagnostic | DIAGNOSTIC, never adoptable (frame, control and losses as the primary's): the scorer run unchanged on the stored version-20 WR values must reproduce the recorded version-20 WR result to the last digit (7,943 rows, +0.344% z 3.67), so a difference on version 21 is the version, not the scorer. | 2026-12-26T15:52:45 | exact: 7943 rows, miss size +0.344% (z 3.67), close pairs +0.994 (z 2.51), sum +0.216% (z 4.32); build on stored values: 0 of 13586 entries differ |
+| next_week_only_wr_v21 | wr_v21_minus_v20_moves | diagnostic | DIAGNOSTIC, never adoptable (frame, control and losses as the primary's): how far version 21 moved the control's and the candidate's week +1 WR numbers (mean, p90, largest absolute move; share moved 0.05+; starter flags changed) and the share of version-21 next-week numbers the switch moves by half a point or more. | 2026-12-26T15:52:45 | control +1 moved mean 0.1268, p90 0.305, max 0.837 (63.7% by 0.05+); candidate mean 0.0925, p90 0.218, max 0.625 (57.5%); starter flags changed 65 of 10165 player-origins; the switch moves 16.5% of v21 next-week numbers by 0.5+ |
+| next_week_only_wr_v21 | wr_v21_on_lean_base | diagnostic | DIAGNOSTIC, never adoptable (frame, control and losses as the primary's): the same week +1 swap summed with the held median lean for weeks +2..+5 (score.py's lean_held): the five-week sum on the median basis, as plus1_on_lean_base did on v20. | 2026-12-26T15:52:45 | five-week sum, median basis: +0.123% (z 2.6) on the lean base, +0.211% (z 4.47) on today's; the three registered losses are identical by construction |
+
+## CLAUDE.md clause (for the chief of staff; not applied)
+
+Under Page > Future lineups, after "Next week runs our model on that game (`ctx.next_values`; ...)":
+
+> **Next week's WR number is this week's served model on next week's own game, without ranks**
+> (`data/next_week_switch.json`, WR on; owner, 26 Dec 2026: "Re-check, then on"; `reports/next_week_wr_on.md`:
+> version 21, 7,943 games, miss size +0.32%, z 3.45, close pairs +0.80 points, small-win path). RB and TE stay off
+> (RB failed; TE moves nothing). Weeks after next are unchanged and still read today's next-week number. A switch
+> changes only on the owner's word.
+
+`reports/rules_detail.md` (Page > Future lineups) would take the season table and the four bars from this report.
+Neither file was edited.
+
+## Files
+
+- `scripts/dev/futurenext/score_a21.py` (new; imports `score_a` and `score`, edits neither): `run`, `run --record`.
+- `reports/next_week_wr_on.json`: every number above.
+- `.cache/futurenext/v21mix/` (git-ignored): the version-21 frame's value files.
+- `reports/runs/next-week-wr-on/r1-task2.json`: the go/no-go task 3 reads.
+
 
 ## Version-21 inputs
 

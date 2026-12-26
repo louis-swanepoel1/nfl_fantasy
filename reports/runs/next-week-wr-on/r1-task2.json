@@ -1,0 +1,210 @@
+{
+ "task": "t2-v21-score",
+ "result": "PASS",
+ "guard": null,
+ "registry": "reports/registry/next_week_wr_on_20261226.jsonl",
+ "idea": "next_week_only_wr_v21",
+ "primary": "this_week_recipe_at_plus1_wr_v21",
+ "version": 21,
+ "rows_plus1": 7943,
+ "same_rows_as_v20": true,
+ "rows_lost": 0,
+ "rows_gained": 0,
+ "control_check": {
+  "weekly": [
+   0.0,
+   0.0
+  ],
+  "sum": [
+   0.0,
+   0.0
+  ],
+  "pick_right": 0.0,
+  "weeks_2_to_5_max_abs_diff": 0.0
+ },
+ "v21": {
+  "rows": 7943,
+  "mae_pct": 0.322,
+  "mae_z": 3.45,
+  "close_pts": 0.801,
+  "close_z": 2.08,
+  "sum_pct": 0.208,
+  "sum_z": 4.17,
+  "starters_z": 1.59,
+  "result": "PASS",
+  "path": "small win"
+ },
+ "v20": {
+  "rows": 7943,
+  "mae_pct": 0.344,
+  "mae_z": 3.67,
+  "close_pts": 0.994,
+  "close_z": 2.51,
+  "sum_pct": 0.216,
+  "sum_z": 4.32,
+  "starters_z": 1.82,
+  "result": "PASS",
+  "path": "small win"
+ },
+ "seasons_v21": {
+  "miss_size": {
+   "2021": [
+    0.376,
+    1.4,
+    1484
+   ],
+   "2022": [
+    0.365,
+    1.77,
+    1394
+   ],
+   "2023": [
+    0.466,
+    2.41,
+    1441
+   ],
+   "2024": [
+    0.121,
+    0.58,
+    1377
+   ],
+   "2025": [
+    0.21,
+    0.92,
+    1413
+   ],
+   "2026": [
+    0.441,
+    1.75,
+    834
+   ]
+  },
+  "close_pairs": {
+   "2021": [
+    2.109,
+    2.3,
+    6118
+   ],
+   "2022": [
+    2.071,
+    2.0,
+    5553
+   ],
+   "2023": [
+    0.175,
+    0.17,
+    6292
+   ],
+   "2024": [
+    0.132,
+    0.16,
+    6081
+   ],
+   "2025": [
+    0.555,
+    0.61,
+    6482
+   ],
+   "2026": [
+    -0.584,
+    -0.81,
+    3937
+   ]
+  },
+  "five_week_sum": {
+   "2021": [
+    0.143,
+    1.07,
+    1931
+   ],
+   "2022": [
+    0.024,
+    0.23,
+    1738
+   ],
+   "2023": [
+    0.352,
+    2.88,
+    1825
+   ],
+   "2024": [
+    0.172,
+    1.62,
+    1739
+   ],
+   "2025": [
+    0.296,
+    2.42,
+    1841
+   ],
+   "2026": [
+    0.306,
+    2.01,
+    1091
+   ]
+  }
+ },
+ "bars": {
+  "a": true,
+  "a_path": "small win",
+  "a_verdict": "adopt",
+  "a_registry": null,
+  "b_registered_season_guard": {
+   "state": "none",
+   "guard": null,
+   "fails": [],
+   "ok": true
+  },
+  "b_score_a_strict_any_season_blocks": {
+   "ok": true,
+   "seasons_below_minus2": []
+  },
+  "c": true,
+  "c_close_pairs_z": 2.08,
+  "d": true,
+  "d_sum_pooled_z": 4.17,
+  "d_sum_starters_z": 3.1,
+  "d_own_numbers_remade_on_v21": true,
+  "score_a_result": "PASS"
+ },
+ "verdict": {
+  "adopt": true,
+  "path": "small win",
+  "verdict": "adopt",
+  "pooled_pct": 0.33,
+  "pooled_z": 3.53,
+  "starters_z": 1.59,
+  "wins_or_ties": 6,
+  "seasons_needed": 4,
+  "expected_realised_pct": 0.049,
+  "season_guard": "none",
+  "guard": null,
+  "rule": "season-guard-r3-2026-12-25"
+ },
+ "v20_reproduces_exact": true,
+ "own_numbers_remade_on_v21": true,
+ "switch": {
+  "file": "data/next_week_switch.json",
+  "go": true,
+  "set": {
+   "WR": true
+  },
+  "keep": {
+   "RB": false,
+   "TE": false
+  },
+  "season_guard_entry_needed": false,
+  "owner": "26 Dec 2026: \"Re-check, then on (Recommended)\" (reports/owner_decisions.jsonl line 81 at commit 22a50e9f, origin/claude/derive-constants; not in main's copy yet)"
+ },
+ "notes": [
+  "control level at WR is L_this (reproduces the stored control exactly); the brief's RB rule (L_later to 2024) reported as a sensitivity, no registered number moves",
+  "2026 close pairs -0.58 points (z -0.81), inside noise; pooled bar (c) passes at z 2.08"
+ ],
+ "files": [
+  "scripts/dev/futurenext/score_a21.py",
+  "reports/next_week_wr_on.md",
+  "reports/next_week_wr_on.json",
+  "reports/registry/next_week_wr_on_20261226.jsonl",
+  "reports/runs/next-week-wr-on/r1-task2.json"
+ ]
+}
