@@ -1,0 +1,6 @@
+{
+ "id": "t2-score",
+ "status": "done",
+ "summary": "Gate closed, nothing scored. reports/runs/lead-backs/t1-gate.json has open_cells = [] on the version 21 served RB number (7,967 graded rows 2021-26, served MAE 4.4476, 2,809 lead rows): above-rate cell minus reference, pooled, clustered by team-game: wind15 z -0.32 (169 rows), indoor z +0.63 (871), wk5_12 z +1.21 (1,312), wk13 z +0.21 (930); none reaches |z| >= 2. Registered stop applied: no `score` command added, no primary or diagnostic scored, no registry record written, no t2-verdict.json, no 'Scoring' section, nothing wired, no switch created or changed. Pick-right and served MAE are therefore unchanged (no variant exists to compare). Only file written: this run record. No owner decision conflicts with the brief (read the worktree copy and origin/main's reports/owner_decisions.jsonl). Left for a new idea, not this registration: indoor mean-only gap +0.82 pts (z +2.3, a mean_pts question) and the top-24 week-band gap (wk5_12 z +2.8, wk13 z -2.0, carried by 2021-22).",
+ "commits": []
+}
