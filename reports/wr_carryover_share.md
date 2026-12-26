@@ -33,8 +33,10 @@ number is **level**: the change is inside what a reseed alone moves. What it buy
 | Seed 1 | +0.49 | +1.77 | +0.68 | -0.10 | -0.27 | +0.61 |
 | Seed 2 | -1.37 | -0.07 | +0.43 | -0.64 | -0.75 | +0.08 |
 | Seed noise (OFF s1 -> s2) | +2.58 | +1.18 | +0.05 | -0.26 | -0.16 | -0.18 |
+| Close-pair pick-right, seed mean: today's rate, change in points (SE) | 56.04%, -0.04 (0.09) | 55.33%, +0.06 (0.19) | 52.97%, +0.10 (0.15) | 54.38%, -0.09 (0.13) | 54.25%, -0.12 (0.17) | 57.14%, -0.02 (0.15) |
 
-Close-pair pick-right was read pooled over weeks (bootstrap SE), not season by season.
+The pick-right row is the reviewer's own count (26 Dec; ties left out, so 39,068 pairs against the driver's 39,241;
+pooled -0.02 points, SE 0.06, the same as the driver's). No season moves by as much as 1 SE.
 
 - **The verdict:** `protocol.verdict` with `protocol.season_check`, registered primary: **sound** (pooled z +0.37,
   rows whose vol moved 0.05+ z -0.60, no season below -2). The 2-SE and small-win paths fail (pooled z under 2).
@@ -46,9 +48,72 @@ Close-pair pick-right was read pooled over weeks (bootstrap SE), not season by s
   subset on the seed mean, z -0.60) and seed 2's 2021 (z -1.37).
 - **Named WRs, 2026 Week 15** (the last week both arms hold), the control's top 36: the served number moves 0.07
   points on average, none 0.3+; 4 of 36 ranks swap neighbours, nobody leaves the top 36. Expected targets move more
-  (0.19 on average, 4 move 0.5+): DJ Moore 9.08 -> 8.14, DeVonta Smith 9.74 -> 8.98, Deebo Samuel 5.63 -> 6.22,
+  (0.19 on average, 8 move 0.3+, 4 move 0.5+): DJ Moore 9.08 -> 8.14, DeVonta Smith 9.74 -> 8.98, Deebo Samuel 5.63 -> 6.22,
   McConkey 8.93 -> 8.38. The Blend absorbs most of the share move in the number.
-- **What switching on needs:** see "What switching on needs" at the end of Stage 2.
+- **Share error (stage 1, next game's actual target share, nested picks):** +1.40% on 2022-26 (z +4.0); by season
+  2022 +0.92% (z +1.3), 2023 +0.54% (+0.9), 2024 +0.85% (+1.2), 2025 +2.15% (+4.0), 2026 +2.47% (+2.2). Most of it
+  sits at games 3 and 4 (+3.3%, +3.2%); from game 9 it is +0.6% on 2021-25 (z +2.3; 2026 has 41 rows there).
+- **The derived form, in words:** from a WR's 3rd healthy game, each of last season's games (his last team's, up to
+  17) stays in his season share at 0.4 of a game, and that weight fades in a straight line to nothing at game 25, so
+  it never reaches zero inside a season (0.15 of a game at game 17). k = 24 is the nested pick; the curve is flat
+  from k 14 to 34, so "how long" is not pinned down beyond "all season". On the 99 cells registered first, the pick
+  was the pseudo-games form (kappa 3) in all five seasons, level with F\* on share and on Base.
+- **The lead's own fate:** the 6-game window alone at games 3 to 5 is real but small: +0.35% on all rows (z +3.5),
+  about a quarter of F\*'s gain, and its Base refit is level (z -0.5). It was not chosen.
+- **What switching on needs:** the owner's word; `model.WR_CARRY_ON = True`; FIELDS_VERSION 20 -> 21; the WR packs,
+  export and walk-forward from arm WRC, saved to blend-train on the owner's OK; no season guard. Steps in "What
+  switching on needs" at the end of Stage 2.
+- **Not run:** a third extension of k (flat from 14 up), TE wiring (its own idea), the version-21 packs in the tree,
+  one test for the healthy-share path's played-hurt filter (see the Review note).
+
+## Review note (26 Dec 2026, independent reviewer)
+
+Verdict **confirmed**: the primary returns the sound path and meets every line of the registered adopt rule; no
+season guard. No blocking finding. Re-run or re-derived by the reviewer:
+
+- **Registration order.** The registry's first 17 lines are byte for byte those of d1e529a0; the primary's text is
+  unchanged. Scratch file times agree with the commits: first 99 cells scored 01:09:39 SAST (26 Dec), extension_1
+  registered 01:09:50 and scored 01:10:22, extension_2 registered 01:10:37 and scored 01:10:53. All 17 variants and
+  both extensions (60 + 20 cells) hold a result; this review is recorded on the primary (`review`). No unregistered cell was scored.
+- **Share search, rebuilt apart from the driver** (the three formulas written again from the registered text, on
+  the dump's raw games): equal to the driver on all 179 cells and 7,129 rows to 1e-16; rows under 3 games identical
+  (6,791 WR rows, difference 0.0); control against itself 0; control against the served share 4.6e-06. Nested picks,
+  F\*, +1.40% (z +4.05) and the five season z's reproduce; so does the 99-cell pick (kappa 3, +1.46%, z +4.9).
+  Each season's pick reads earlier seasons only. Last season's games come from the prior season's data; the next
+  game's share is read from a later row and is in no input. The dump uses rule 3's served `out_now`
+  (`wrrecent.served_ctx`). Hand rows printed at n 3, 4, 6 and 9 behave as registered (outside 3..k = today's).
+- **Gate arithmetic** from `stage1.json`: (1) F\* is not the control; (2) +1.40%, z 4.05 >= 2; (3) no season below
+  -2 (lowest 2023, +0.9); (4) Base z +0.39, moved rows -0.47, top 36 +1.20, lowest season 2025 -1.22; (5) close
+  pairs +0.07 points against an SE of 0.07. PASS stands. Thin cells: games 9+ holds 41 rows of 2026, so read it on
+  2021-25 (+0.61%, z +2.3); games 3 to 8 hold 102 to 220 rows of 2026 each and read the same with or without 2026
+  (game 3 +2.9% on 2021-25, game 4 +3.5%, game 5 +0.7%, games 6-8 +1.2%).
+- **Stage 2, recomputed from the four arms' row-level numbers with the reviewer's own SE code:** seed mean +0.0041%
+  (z +0.37), seasons -0.61, +1.20, +0.74, -0.50, -0.67, +0.47; seed 1 z +1.31; seed 2 z -0.74; noise +0.025%
+  (z +1.42); vol-moved rows z -0.60; changed rows z -0.33; top 36 z +1.44; close pairs -0.02 points (SE 0.06);
+  `protocol.verdict` returns sound. OFF's WR walk-forward equals blend-train 119ce02f on all 79,107 entries
+  (difference 0.0). TE and RB matrices: every Blend input identical in both arms.
+- **Code and tests:** switch off, FIELDS_VERSION 20, the off path untouched, no player-specific code, no page text.
+  12 tests pass with numpy hidden. Mutations: from game 2 fails 1 test, TE added fails 1, fade dropped fails 3, k
+  bound dropped fails 2, switch on fails 2.
+
+Findings, none blocking:
+
+1. **OFF is blend-train 119ce02f, not its head.** The head differs on 2026 Week 15 only (146 WR rows, refitted by
+   the 25 Dec weekly run with one more label week). Both arms here use the same pre-refit state, so the comparison is
+   like for like; the switch-on rebuild must start from the head.
+2. **F\* is an extension cell and "how long" is not identified.** k is flat from 14 to 34 and the pooled best still
+   sits at the largest k scored. F\* and the registered grid's kappa 3 are level everywhere measured. The week-15
+   target moves (DJ Moore -0.94, D. Smith -0.76) fall in games 9+, where the share gain is smallest (+0.6%).
+3. **A test gap.** Dropping `carry_share`'s played-hurt filter (the healthy-share path) fails no test. The main
+   share path is covered by the store parity (19,591 rows). Add one test before switching on.
+4. **The benchmark column moves at TE and RB** (`matrix`, up to 1.1 and 1.3 points on a row), because matrix.py fits
+   on every position. Nothing served reads it; the accuracy benchmark in How this works will shift slightly.
+5. The sound path's registered wording says "after 3 to 5 games"; F\* acts to game 24. The measured gain at games
+   6+ is positive (z +2.5 and +2.3 on 2021-25), so the wording is narrow, not wrong.
+
+For the chief of staff (not edited here): BACKLOG.md §3, "WR carry-over share: built, OFF, owner's call (level on
+points, share +1.40%)"; "TE carry-over share: stage-1 diagnostic +1.37% (z +4.3), needs its own registration"; and
+the CLAUDE.md line in "What switching on needs", item 6, only if the owner switches it on.
 
 ## Stage 2 (the served WR number): result
 
@@ -125,7 +190,8 @@ number is in the registry (`served_seedmean_nested_fstar`, `served_seed1`, `serv
 
 ### Named WRs: 2026 Week 15, the control's top 36 (seed-mean served number; expected targets from the rows)
 
-Mean move 0.07 points, none 0.3+; expected targets 0.19 on average, 4 move 0.5+. Four rank swaps between neighbours
+Mean move 0.07 points, none 0.3+; expected targets 0.19 on average, 8 move 0.3+, 4 move 0.5+ (after the four
+named below: Golden 7.83 -> 7.40, Rice 5.58 -> 5.94, Jefferson 13.09 -> 12.75, Burden 7.49 -> 7.17). Four rank swaps between neighbours
 (8/9 McMillan and London, 13/14 Higgins and Deebo Samuel); nobody leaves the top 36. The week's top-36 MAE 7.234 ->
 7.266 (one week, 36 rows: no reading). Largest number moves: DeVonta Smith 11.85 -> 11.65 (targets 9.74 -> 8.98),
 Odunze 11.96 -> 12.12, Olave 14.57 -> 14.42, P. Washington 11.09 -> 11.24, Nabers 13.13 -> 13.00, Chase 21.08 ->
@@ -155,7 +221,9 @@ The owner's word, then, in one PR:
 
 ### Not done
 
-- Close-pair pick-right season by season (pooled with a week bootstrap, as stage 1).
+- Close-pair pick-right season by season was not read by the build; the reviewer read it (the table in "In short").
+  Stage 1's Base pick-right is still pooled only.
+- One test for the healthy-share path: removing `carry_share`'s played-hurt filter fails no test (Review note, 3).
 - The packs, the WR export and the player-effect pack at version 21 were not written into the tree: they belong to
   the switch-on PR (the arm holds what they need).
 - TE (stage 1's diagnostic gain +1.37%, z +4.3) is not wired; it would be its own registered idea.
