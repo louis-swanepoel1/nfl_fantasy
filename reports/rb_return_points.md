@@ -2,8 +2,39 @@
 
 Idea `rb_return_points` (registry `reports/registry/rb_return_points_20261226.jsonl`, registered before any score:
 one primary, `r3m_ret_rb`, six diagnostics). Research only; nothing here changes a served number. This file is built
-up task by task: section 1 is the frame and the gap as it stands today. **No variant has been scored yet and nothing
-has been recorded in the registry.**
+up task by task: the verdict, section 1 (the frame and the gap as it stands today), section 2 (every registered variant
+scored, task 2), then the method.
+
+## Verdict
+
+**NOT ADOPTED. Nothing is wired and no switch was touched.** The registered primary, `r3m_ret_rb` (return points a
+game as one more input of RB's weekly-rank member, recipes refitted), passed three of its four registered bars and
+missed the fourth by a hair:
+
+| Bar (registered before scoring) | Result | Pass |
+|---|---|---|
+| (a) `protocol.verdict` (rule season-guard-r3-2026-12-25; subset = returners) | **adopt, small-win path**: miss size +0.15% pooled with the six seasons equal (z +3.8; 0.0067 points, SE 0.0018), won or tied 6 of 6, no season clearly worse, so no guard season | yes |
+| (b) pick-right on close pairs, pooled z >= -1 in both views | all RB pairs +0.20 points of rate (z +2.1; 70,958 pairs, 57.3% to 57.5%); top 24 -0.01 (z -0.0; 10,411 pairs, 53.3%) | yes |
+| (c) top-24 miss size, pooled z >= -1 | **-0.04% (z -1.08)**: 0.0024 points worse (SE 0.0022) on 2,376 rows; five seasons of six below zero, none beyond z -1.3 | **no** |
+| (d) only if the sound path alone passes | not applicable (the small-win path passed). For the record: returners' gain +0.0062 points v the placebo's -0.0001; their share above the number 53.5% to 51.7% | n/a |
+
+- **Path and size.** Small win; expected realised gain +0.022% of RB's error (`protocol`: +0.15% x 0.15). No guard
+  season: the worst season is 2022 at -0.01% (z -0.1). 2026 is one season among the six: +0.25% (z +2.6).
+- **Why it is right that this did not pass.** The bar it missed is 0.08 of a standard error, so the miss itself is
+  noise-sized; I applied it as registered and did not move it. But the gain is also not where the idea said it would
+  be. The targeted returners gained +0.15% (z +0.8): inside noise. The gain sits on backups outside the top 24
+  (+0.30%, z +4.6), including rows with no return points at all (+0.10%, z +3.9): once the rank member can tell
+  returners apart, it also reads everyone else a little lower, which suits non-returning backups (they score above
+  the served number only 42.5% of the time). The heaviest returners got worse: 40+ return yards a game, 254 rows,
+  -3.4% (z -2.1), every variant with a return term shows the same. The top 24, the rows that decide a lineup, did not
+  gain on either loss.
+- **The returner gap half closes.** Returners' share above the number: 53.5% to 51.7% (1.33-2.67 band 56.3% to
+  53.2%; 2.67+ band 51.6% to 48.0%, now short the other way). The rank member alone goes from 59.2% to 49.4%.
+- **The owner's call, if he wants one.** The protocol's own rule says adopt (small win); my registered extra bar (c)
+  says no by 0.08 SE. Nothing in `reports/owner_decisions.jsonl` switches RB return points on, so this stays off and
+  unwired. If the owner wants the +0.15%, the honest framing is "a small backup-row gain from a better rank member,
+  not a returner fix", and it needs a new registration (bar (c) restated before a re-score on later weeks), not a
+  re-reading of this one.
 
 ## 1. The gap today
 
@@ -347,6 +378,247 @@ Returners' slope of the miss on om_ret (SE), each season:
 | Rank member R3m alone | +0.47 (0.13) | +0.68 (0.69) | -0.30 (0.40) | +0.35 (0.50) | -0.15 (0.35) | +0.64 (0.27) | +0.71 (0.19) |
 | Rank-free recipe E3 + shift | -0.15 (0.13) | +0.10 (0.70) | -0.55 (0.39) | -0.22 (0.48) | -0.97 (0.32) | +0.12 (0.26) | -0.06 (0.18) |
 | Ranked recipe R3 + shift | -0.03 (0.13) | +0.36 (0.69) | -0.47 (0.39) | -0.06 (0.48) | -0.74 (0.32) | +0.25 (0.26) | +0.03 (0.18) |
+
+## 2. Every registered variant, scored (task 2)
+
+`scripts/dev/rbret/score.py` (`walk base|ret|shuf|zero`, then `report --record`). Frame: section Method (n = 7,967,
+returners 2,001, head origin/blend-train ca55a27d5e0a, FIELDS_VERSION 21). The control is the number served today and
+scores exactly 0 against itself (asserted, both losses). Gains are against the control; + is better. Miss size = served
+MAE against the points scored, paired, SE by team-game, pooled with the six seasons equal (`protocol.pooled`).
+Pick-right = pairs of RBs of one week whose control numbers are within 2.0; the difference in the share picked right,
+SE by season-week. "Rule alone" is `protocol.verdict` without the registry's primary-only gate (diagnostics can never
+adopt). Nothing was tuned, so there is no nested selection.
+
+**The machinery reproduces the published series before anything is added.** The same walk without om_ret
+(`rebuilt_no_input`: train_blend.fit_r3m as on main each week, blend_model.score_rank, train_blend.recipes each week,
+blend_model.apply_spec) against blend-train's wf/RB.json.gz: R3m 7,947 rows, R3 and E3 7,967 rows. E3: largest
+difference 0. R3m and R3: under 1e-6 on every row except **5 rows of 2026 Week 12** (R3m up to 0.108, R3 up to 0.011;
+served number up to 0.007; MAE 4.44711 both ways); the cause is not traced (Week 12 is the week Task 1 found held
+twice). The recipes read the Base number as `train_blend.Inputs.wf("champ")` does (matrix first) and that reproduces
+the stored E3 and R3 on Weeks 13-15 exactly, which answers Task 1's open issue 1.
+
+**The deliberate break changes the result.** The primary's fit with om_ret zeroed on every row when the member is
+scored (`break_om_ret_zeroed`): 6,540 rows differ from the primary, the pooled gain falls from +0.0067 to +0.0011
+points and the returners' from +0.0062 to -0.0030.
+
+### 2.1 Numbers
+
+| Variant | Role | Served MAE | Miss size: pooled, seasons equal (z) | Won/tied | Pick-right, all RB close pairs (z) | Pick-right, top 24 (z) | Top-24 MAE (z) | Returners (z) | Rows moved 0.5+ | Largest move | Rule alone | Verdict |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| control | control | 4.4471 | +0.00% (z +0.0) | 6/6 | +0.00 pts (z +0.0) | +0.00 pts (z +0.0) | +0.00% (z +0.0) | +0.00% (z +0.0) | 0 | +0.00 / +0.00 | adopt (sound) | adopt |
+| rebuilt_no_input | check, not registered | 4.4471 | +0.00% (z +1.0) | 6/6 | +0.00 pts (z +0.0) | +0.00 pts (z +0.0) | +0.00% (z +1.0) | +0.00% (z +1.0) | 0 | +0.00 / -0.01 | adopt (sound) | adopt |
+| r3m_ret_rb | PRIMARY | 4.4406 | +0.15% (z +3.8) | 6/6 | +0.20 pts (z +2.1) | -0.01 pts (z -0.0) | -0.04% (z -1.1) | +0.15% (z +0.8) | 188 | +1.46 / -0.85 | adopt (small win) | adopt |
+| r3m_ret_w0_rb | diagnostic | 4.4432 | +0.09% (z +2.9) | 6/6 | +0.16 pts (z +2.0) | +0.19 pts (z +1.4) | -0.03% (z -1.0) | +0.11% (z +0.7) | 116 | +1.48 / -0.62 | adopt (small win) | not adopted |
+| r3m_ret_plus_add_rb | diagnostic | 4.4402 | +0.16% (z +3.9) | 6/6 | +0.22 pts (z +2.6) | -0.09 pts (z -0.5) | -0.04% (z -1.1) | +0.19% (z +1.0) | 201 | +1.50 / -0.85 | adopt (small win) | not adopted |
+| r3m_shuf_rb | diagnostic | 4.4473 | +0.00% (z -0.8) | 4/6 | -0.03 pts (z -1.6) | -0.11 pts (z -1.8) | -0.01% (z -0.9) | +0.00% (z -0.2) | 0 | +0.14 / -0.29 | adopt (sound) | not adopted |
+| break_om_ret_zeroed | check, not registered | 4.4459 | +0.02% (z +1.3) | 4/6 | +0.11 pts (z +1.7) | -0.03 pts (z -0.3) | +0.00% (z +0.1) | -0.07% (z -1.3) | 14 | +0.35 / -0.85 | not adopted (None) | not adopted |
+| served_add_rb | diagnostic | 4.4448 | +0.06% (z +1.6) | 5/6 | +0.11 pts (z +1.7) | +0.12 pts (z +1.0) | +0.01% (z +0.3) | +0.11% (z +0.8) | 176 | +1.12 / -0.00 | adopt (sound) | not adopted |
+| served_add_ls_rb | diagnostic | 4.4450 | +0.06% (z +0.7) | 4/6 | +0.16 pts (z +1.2) | +0.19 pts (z +0.8) | +0.02% (z +0.3) | +0.04% (z +0.1) | 851 | +3.44 / -0.01 | adopt (sound) | not adopted |
+| l2_ret_rb | diagnostic | not run | | | | | | | | | | not run |
+
+**Miss size (served MAE gain, % of the control's error; z), season by season**
+
+| Variant | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Pooled, seasons equal |
+|---|---|---|---|---|---|---|---|
+| rebuilt_no_input | +0.00% (z +1.8) | -0.00% (z -0.5) | +0.00% (z +1.1) | +0.00% (z +0.2) | +0.00% (z +0.6) | +0.00% (z +1.0) | +0.00% (z +1.0) |
+| r3m_ret_rb | +0.33% (z +2.6) | -0.01% (z -0.1) | +0.06% (z +0.8) | +0.03% (z +0.5) | +0.21% (z +2.9) | +0.25% (z +2.6) | +0.15% (z +3.8) |
+| r3m_ret_w0_rb | +0.14% (z +1.4) | +0.00% (z +0.0) | +0.01% (z +0.1) | +0.02% (z +0.4) | +0.15% (z +2.2) | +0.23% (z +3.0) | +0.09% (z +2.9) |
+| r3m_ret_plus_add_rb | +0.32% (z +2.4) | -0.00% (z -0.0) | +0.07% (z +1.3) | +0.02% (z +0.4) | +0.18% (z +2.9) | +0.36% (z +2.4) | +0.16% (z +3.9) |
+| r3m_shuf_rb | +0.01% (z +1.0) | -0.01% (z -0.3) | -0.01% (z -1.3) | -0.00% (z -0.5) | -0.01% (z -2.0) | -0.01% (z -0.9) | +0.00% (z -0.8) |
+| break_om_ret_zeroed | +0.22% (z +3.1) | -0.01% (z -0.2) | +0.02% (z +0.5) | +0.02% (z +0.5) | -0.07% (z -2.3) | -0.04% (z -1.5) | +0.02% (z +1.3) |
+| served_add_rb | -0.04% (z -1.0) | -0.09% (z -1.2) | -0.03% (z -0.6) | -0.00% (z -0.0) | +0.20% (z +2.3) | +0.32% (z +1.7) | +0.06% (z +1.6) |
+| served_add_ls_rb | -0.09% (z -0.3) | -0.17% (z -1.2) | -0.13% (z -1.0) | -0.05% (z -0.4) | +0.33% (z +1.7) | +0.45% (z +1.5) | +0.06% (z +0.7) |
+
+**Returners (om_ret >= 0.5): MAE gain (%; z), season by season**
+
+| Variant | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Pooled, seasons equal |
+|---|---|---|---|---|---|---|---|
+| rebuilt_no_input | -0.00% (z -0.5) | +0.00% (z +0.5) | +0.00% (z +0.3) | +0.00% (z +1.2) | +0.00% (z +0.3) | +0.00% (z +1.0) | +0.00% (z +1.0) |
+| r3m_ret_rb | +0.22% (z +0.3) | -0.37% (z -0.6) | +0.01% (z +0.0) | -0.14% (z -0.6) | +0.59% (z +2.9) | +0.56% (z +2.1) | +0.15% (z +0.8) |
+| r3m_ret_w0_rb | -0.05% (z -0.1) | -0.19% (z -0.4) | +0.03% (z +0.1) | -0.14% (z -0.7) | +0.45% (z +2.4) | +0.60% (z +2.7) | +0.11% (z +0.7) |
+| r3m_ret_plus_add_rb | +0.17% (z +0.3) | -0.39% (z -0.8) | +0.14% (z +0.5) | -0.16% (z -1.1) | +0.50% (z +2.9) | +0.88% (z +1.9) | +0.19% (z +1.0) |
+| r3m_shuf_rb | +0.01% (z +0.4) | -0.01% (z -0.2) | -0.01% (z -0.5) | -0.02% (z -2.2) | -0.01% (z -1.0) | +0.03% (z +1.1) | +0.00% (z -0.2) |
+| break_om_ret_zeroed | -0.11% (z -0.5) | -0.12% (z -0.9) | +0.04% (z +0.3) | +0.05% (z +0.6) | -0.18% (z -2.7) | -0.11% (z -1.5) | -0.07% (z -1.3) |
+| served_add_rb | -0.22% (z -1.0) | -0.42% (z -1.0) | -0.14% (z -0.4) | -0.02% (z -0.1) | +0.58% (z +2.2) | +0.95% (z +1.6) | +0.11% (z +0.8) |
+| served_add_ls_rb | -0.26% (z -0.2) | -0.75% (z -1.0) | -0.82% (z -0.9) | -0.23% (z -0.5) | +0.92% (z +1.6) | +1.33% (z +1.3) | +0.04% (z +0.1) |
+
+**Top 24: MAE gain (%; z), season by season**
+
+| Variant | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Pooled, seasons equal |
+|---|---|---|---|---|---|---|---|
+| rebuilt_no_input | +0.00% (z +1.2) | +0.00% (z +0.3) | +0.00% (z +0.4) | +0.00% (z +0.4) | +0.00% (z +0.8) | +0.00% (z +1.0) | +0.00% (z +1.0) |
+| r3m_ret_rb | -0.10% (z -0.6) | -0.12% (z -1.3) | -0.02% (z -0.4) | +0.04% (z +1.0) | -0.01% (z -0.2) | -0.01% (z -0.2) | -0.04% (z -1.1) |
+| r3m_ret_w0_rb | -0.16% (z -1.3) | -0.08% (z -1.1) | +0.02% (z +0.4) | +0.01% (z +0.4) | +0.00% (z +0.1) | +0.06% (z +1.7) | -0.03% (z -1.0) |
+| r3m_ret_plus_add_rb | -0.10% (z -0.7) | -0.11% (z -1.4) | -0.04% (z -0.9) | +0.03% (z +0.8) | -0.01% (z -0.2) | +0.02% (z +0.2) | -0.04% (z -1.1) |
+| r3m_shuf_rb | -0.01% (z -0.7) | +0.02% (z +0.6) | -0.00% (z -0.3) | -0.01% (z -0.6) | -0.01% (z -1.0) | -0.02% (z -1.7) | -0.01% (z -0.9) |
+| break_om_ret_zeroed | +0.08% (z +1.4) | -0.07% (z -1.2) | -0.04% (z -0.8) | +0.07% (z +2.0) | -0.02% (z -0.7) | -0.01% (z -0.3) | +0.00% (z +0.1) |
+| served_add_rb | -0.04% (z -1.1) | -0.07% (z -1.1) | +0.04% (z +1.2) | +0.02% (z +0.7) | +0.03% (z +0.5) | +0.07% (z +0.8) | +0.01% (z +0.3) |
+| served_add_ls_rb | -0.04% (z -0.1) | -0.12% (z -1.0) | +0.10% (z +1.3) | +0.04% (z +0.5) | +0.05% (z +0.5) | +0.09% (z +0.6) | +0.02% (z +0.3) |
+
+**Pick-right, all RB close pairs: points of rate against the control (z), season by season**
+
+| Variant | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Pooled, seasons equal |
+|---|---|---|---|---|---|---|---|
+| rebuilt_no_input | +0.00 pts (z +0.0) | +0.00 pts (z +0.0) | +0.00 pts (z +0.0) | +0.00 pts (z +0.0) | +0.00 pts (z +0.0) | +0.00 pts (z +0.0) | +0.00 pts (z +0.0) |
+| r3m_ret_rb | +0.53 pts (z +1.7) | +0.05 pts (z +0.2) | +0.13 pts (z +0.5) | -0.27 pts (z -1.4) | +0.43 pts (z +2.9) | +0.31 pts (z +1.5) | +0.20 pts (z +2.1) |
+| r3m_ret_w0_rb | +0.28 pts (z +1.4) | +0.15 pts (z +0.7) | +0.16 pts (z +0.6) | -0.19 pts (z -0.9) | +0.29 pts (z +2.5) | +0.28 pts (z +1.7) | +0.16 pts (z +2.0) |
+| r3m_ret_plus_add_rb | +0.51 pts (z +1.7) | +0.05 pts (z +0.3) | +0.07 pts (z +0.4) | -0.27 pts (z -1.3) | +0.40 pts (z +2.8) | +0.58 pts (z +2.9) | +0.22 pts (z +2.6) |
+| r3m_shuf_rb | -0.04 pts (z -0.9) | -0.05 pts (z -0.8) | -0.03 pts (z -0.6) | +0.06 pts (z +2.9) | -0.04 pts (z -1.1) | -0.10 pts (z -1.3) | -0.03 pts (z -1.6) |
+| break_om_ret_zeroed | +0.52 pts (z +1.9) | -0.01 pts (z -0.1) | +0.12 pts (z +1.1) | -0.12 pts (z -0.8) | -0.01 pts (z -0.1) | +0.16 pts (z +1.7) | +0.11 pts (z +1.7) |
+| served_add_rb | +0.07 pts (z +1.4) | -0.01 pts (z -0.1) | +0.20 pts (z +1.0) | -0.15 pts (z -0.8) | +0.26 pts (z +2.2) | +0.29 pts (z +1.5) | +0.11 pts (z +1.7) |
+| served_add_ls_rb | +0.14 pts (z +0.3) | +0.28 pts (z +1.0) | +0.16 pts (z +0.5) | -0.45 pts (z -1.6) | +0.69 pts (z +3.1) | +0.12 pts (z +0.3) | +0.16 pts (z +1.2) |
+
+**Pick-right, top-24 close pairs: points of rate against the control (z), season by season**
+
+| Variant | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Pooled, seasons equal |
+|---|---|---|---|---|---|---|---|
+| rebuilt_no_input | +0.00 pts (z +0.0) | +0.00 pts (z +0.0) | +0.00 pts (z +0.0) | +0.00 pts (z +0.0) | +0.00 pts (z +0.0) | +0.00 pts (z +0.0) | +0.00 pts (z +0.0) |
+| r3m_ret_rb | -1.18 pts (z -1.5) | +0.00 pts (z +0.0) | +0.24 pts (z +0.4) | -0.20 pts (z -0.8) | +0.37 pts (z +1.8) | +0.72 pts (z +2.0) | -0.01 pts (z -0.0) |
+| r3m_ret_w0_rb | -0.44 pts (z -0.9) | +0.21 pts (z +0.5) | +0.49 pts (z +1.1) | +0.05 pts (z +0.2) | +0.37 pts (z +1.6) | +0.48 pts (z +1.9) | +0.19 pts (z +1.4) |
+| r3m_ret_plus_add_rb | -1.31 pts (z -1.7) | -0.11 pts (z -0.2) | -0.05 pts (z -0.1) | -0.25 pts (z -1.1) | +0.43 pts (z +2.3) | +0.72 pts (z +2.0) | -0.09 pts (z -0.5) |
+| r3m_shuf_rb | -0.25 pts (z -1.7) | -0.05 pts (z -0.3) | -0.34 pts (z -1.9) | +0.15 pts (z +1.9) | +0.00 pts (z +0.0) | -0.16 pts (z -0.8) | -0.11 pts (z -1.8) |
+| break_om_ret_zeroed | -0.19 pts (z -1.0) | +0.21 pts (z +0.8) | -0.10 pts (z -0.4) | +0.00 pts (z +0.0) | +0.00 pts (z +0.0) | -0.08 pts (z -0.4) | -0.03 pts (z -0.3) |
+| served_add_rb | -0.12 pts (z -1.5) | -0.11 pts (z -0.3) | +0.39 pts (z +1.1) | +0.00 pts (z +0.0) | +0.25 pts (z +1.3) | +0.32 pts (z +0.7) | +0.12 pts (z +1.0) |
+| served_add_ls_rb | -1.25 pts (z -1.4) | +0.26 pts (z +0.5) | +1.22 pts (z +2.0) | +0.00 pts (z +0.0) | +0.74 pts (z +2.1) | +0.16 pts (z +0.2) | +0.19 pts (z +0.8) |
+
+**Control rates and rows**
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|
+| Rows | 1370 | 1443 | 1366 | 1339 | 1380 | 1069 |
+| Control MAE | 4.760 | 4.335 | 4.107 | 4.349 | 4.662 | 4.475 |
+| Close pairs, all RB (control pick-right) | 12297 (56.8%) | 13751 (57.3%) | 12435 (58.0%) | 11665 (57.7%) | 11985 (57.7%) | 8825 (56.5%) |
+| Close pairs, top 24 (control pick-right) | 1606 (55.0%) | 1895 (53.2%) | 2052 (52.3%) | 1991 (52.1%) | 1614 (53.4%) | 1253 (53.7%) |
+
+**Views: MAE gain against the number served today, pooled with the seasons equal (z)**
+
+| Rows | n | rebuilt_no_input | r3m_ret_rb | r3m_ret_w0_rb | r3m_ret_plus_add_rb | r3m_shuf_rb | break_om_ret_zeroed | served_add_rb | served_add_ls_rb |
+|---|---|---|---|---|---|---|---|---|---|
+| All RB rows | 7967 | +0.00% (z +1.0) | +0.15% (z +3.8) | +0.09% (z +2.9) | +0.16% (z +3.9) | +0.00% (z -0.8) | +0.02% (z +1.3) | +0.06% (z +1.6) | +0.06% (z +0.7) |
+| Returners (om_ret >= 0.5), the targeted rows | 2001 | +0.00% (z +1.0) | +0.15% (z +0.8) | +0.11% (z +0.7) | +0.19% (z +1.0) | +0.00% (z -0.2) | -0.07% (z -1.3) | +0.11% (z +0.8) | +0.04% (z +0.1) |
+| No return points (om_ret 0) | 4478 | +0.00% (z +1.0) | +0.10% (z +3.9) | +0.05% (z +3.3) | +0.10% (z +3.9) | +0.00% (z -0.2) | +0.04% (z +2.0) | +0.00% (z +0.9) | +0.00% (z +0.9) |
+| om_ret 0 to 0.5 | 1488 | +0.00% (z +1.0) | +0.19% (z +2.9) | +0.11% (z +3.3) | +0.21% (z +3.2) | -0.02% (z -1.7) | +0.11% (z +2.4) | +0.02% (z +0.6) | -0.03% (z -0.4) |
+| om_ret 0.5 to 1.33 | 1042 | +0.00% (z +1.4) | +0.11% (z +0.8) | +0.04% (z +0.4) | +0.05% (z +0.4) | +0.02% (z +1.1) | +0.06% (z +1.0) | +0.03% (z +0.3) | -0.14% (z -0.4) |
+| om_ret 1.33 to 2.67 | 705 | +0.00% (z -1.0) | +0.53% (z +1.5) | +0.51% (z +1.7) | +0.68% (z +2.1) | -0.02% (z -0.9) | -0.24% (z -2.2) | +0.51% (z +2.0) | +0.98% (z +1.2) |
+| om_ret 2.67+ (40+ return yards a game) | 254 | +0.00% (z +1.0) | -3.40% (z -2.1) | -3.05% (z -2.1) | -2.33% (z -1.6) | -0.01% (z -0.3) | +0.08% (z +0.3) | -2.03% (z -2.0) | -6.85% (z -2.0) |
+| Lead back | 2973 | +0.00% (z +1.0) | +0.00% (z +0.1) | -0.02% (z -0.7) | +0.00% (z +0.1) | +0.00% (z -0.8) | +0.01% (z +0.5) | +0.02% (z +0.7) | +0.05% (z +0.7) |
+| Backup | 4994 | +0.00% (z +1.0) | +0.32% (z +4.2) | +0.22% (z +3.6) | +0.35% (z +4.2) | +0.00% (z -0.3) | +0.04% (z +1.3) | +0.12% (z +1.5) | +0.08% (z +0.5) |
+| Returners, lead back | 321 | +0.00% (z +1.4) | -0.13% (z -0.4) | -0.08% (z -0.3) | -0.14% (z -0.4) | +0.00% (z +0.1) | -0.01% (z -0.1) | +0.05% (z +0.3) | +0.25% (z +0.3) |
+| Returners, backup | 1680 | +0.00% (z +1.0) | +0.23% (z +1.0) | +0.17% (z +0.9) | +0.29% (z +1.3) | +0.00% (z -0.4) | -0.10% (z -1.4) | +0.12% (z +0.7) | -0.08% (z -0.2) |
+| Top 24 | 2376 | +0.00% (z +1.0) | -0.04% (z -1.1) | -0.03% (z -1.0) | -0.04% (z -1.1) | -0.01% (z -0.9) | +0.00% (z +0.1) | +0.01% (z +0.3) | +0.02% (z +0.3) |
+| Top 24, returners | 241 | +0.00% (z +1.1) | -0.37% (z -1.3) | -0.27% (z -1.0) | -0.38% (z -1.3) | +0.02% (z +0.7) | +0.05% (z +0.9) | +0.00% (z +0.0) | +0.05% (z +0.1) |
+| Outside the top 24 | 5591 | +0.00% (z +1.0) | +0.30% (z +4.6) | +0.19% (z +3.6) | +0.32% (z +4.5) | +0.00% (z -0.2) | +0.04% (z +1.4) | +0.11% (z +1.6) | +0.10% (z +0.6) |
+| Fresh rank | 6920 | +0.00% (z +1.0) | +0.17% (z +3.8) | +0.11% (z +2.9) | +0.18% (z +3.9) | +0.00% (z -0.8) | +0.03% (z +1.3) | +0.08% (z +1.9) | +0.07% (z +0.8) |
+| No fresh rank | 1047 | +0.00% (z +0.0) | +0.00% (z +0.0) | +0.00% (z +0.0) | +0.01% (z +0.2) | +0.00% (z +0.0) | +0.00% (z +0.0) | -0.05% (z -0.4) | -0.06% (z -0.2) |
+| Fresh rank, returners | 1728 | +0.00% (z +1.0) | +0.17% (z +0.8) | +0.12% (z +0.7) | +0.20% (z +1.0) | +0.00% (z -0.2) | -0.09% (z -1.3) | +0.18% (z +1.2) | +0.07% (z +0.1) |
+| Event: QB change | 840 | +0.00% (z +1.1) | +0.47% (z +3.0) | +0.34% (z +2.9) | +0.44% (z +2.5) | +0.01% (z +0.4) | +0.13% (z +1.8) | +0.25% (z +1.6) | +0.65% (z +1.9) |
+| Event: teammate out | 2318 | +0.00% (z +0.7) | +0.18% (z +2.5) | +0.10% (z +1.8) | +0.25% (z +3.1) | +0.00% (z -0.5) | +0.06% (z +1.9) | +0.15% (z +2.1) | +0.21% (z +1.3) |
+| Event: back from an absence | 976 | +0.00% (z -1.0) | +0.15% (z +0.8) | +0.14% (z +0.9) | +0.38% (z +1.8) | -0.01% (z -0.4) | +0.24% (z +2.1) | +0.01% (z +0.1) | -0.66% (z -1.5) |
+| Event: new team | 415 | +0.00% (z -0.1) | +0.46% (z +2.2) | +0.47% (z +2.8) | +0.45% (z +2.2) | -0.01% (z -0.2) | +0.04% (z +0.4) | +0.22% (z +1.3) | +0.74% (z +1.9) |
+
+**Share of rows scoring above the number**
+
+| Rows | n | control | rebuilt_no_input | r3m_ret_rb | r3m_ret_w0_rb | r3m_ret_plus_add_rb | r3m_shuf_rb | break_om_ret_zeroed | served_add_rb | served_add_ls_rb |
+|---|---|---|---|---|---|---|---|---|---|---|
+| All RB rows | 7967 | 48.3% | 48.3% | 48.0% | 48.0% | 48.1% | 48.2% | 48.3% | 47.8% | 47.0% |
+| Returners (om_ret >= 0.5), the targeted rows | 2001 | 53.5% | 53.5% | 51.7% | 52.0% | 52.3% | 53.5% | 53.7% | 51.7% | 49.0% |
+| No return points (om_ret 0) | 4478 | 46.3% | 46.3% | 46.5% | 46.5% | 46.5% | 46.2% | 46.2% | 46.3% | 46.3% |
+| om_ret 0 to 0.5 | 1488 | 47.3% | 47.3% | 47.4% | 47.3% | 47.4% | 47.2% | 47.1% | 47.0% | 46.4% |
+| om_ret 0.5 to 1.33 | 1042 | 52.0% | 52.0% | 51.5% | 51.7% | 51.7% | 52.0% | 52.0% | 51.2% | 50.0% |
+| om_ret 1.33 to 2.67 | 705 | 56.3% | 56.3% | 53.2% | 53.3% | 54.2% | 56.3% | 56.7% | 54.3% | 50.2% |
+| om_ret 2.67+ (40+ return yards a game) | 254 | 51.6% | 51.6% | 48.0% | 49.2% | 49.2% | 51.6% | 52.4% | 46.5% | 41.7% |
+| Lead back | 2973 | 51.8% | 51.8% | 51.8% | 51.7% | 51.8% | 51.8% | 51.7% | 51.7% | 51.4% |
+| Backup | 4994 | 46.2% | 46.2% | 45.8% | 45.8% | 46.0% | 46.2% | 46.3% | 45.5% | 44.3% |
+| Returners, lead back | 321 | 53.6% | 53.6% | 52.3% | 52.6% | 53.3% | 53.6% | 53.6% | 53.0% | 50.8% |
+| Returners, backup | 1680 | 53.5% | 53.5% | 51.5% | 51.8% | 52.1% | 53.5% | 53.8% | 51.5% | 48.7% |
+| Top 24 | 2376 | 50.5% | 50.5% | 50.5% | 50.5% | 50.5% | 50.5% | 50.4% | 50.4% | 50.2% |
+| Top 24, returners | 241 | 51.0% | 51.0% | 50.2% | 50.6% | 50.6% | 51.0% | 51.0% | 50.2% | 48.5% |
+
+**Returners' share above the number, season by season**
+
+| Variant | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|
+| control | 54.4% | 51.5% | 48.3% | 54.4% | 55.0% | 54.3% |
+| rebuilt_no_input | 54.4% | 51.5% | 48.3% | 54.4% | 55.0% | 54.3% |
+| r3m_ret_rb | 51.2% | 48.1% | 46.9% | 53.5% | 52.7% | 54.3% |
+| r3m_ret_w0_rb | 51.6% | 48.8% | 47.4% | 53.5% | 53.1% | 54.3% |
+| r3m_ret_plus_add_rb | 51.2% | 50.5% | 47.9% | 54.1% | 53.5% | 53.5% |
+| r3m_shuf_rb | 54.4% | 51.5% | 48.3% | 54.4% | 55.0% | 54.3% |
+| break_om_ret_zeroed | 54.4% | 52.5% | 48.8% | 54.4% | 55.2% | 54.3% |
+| served_add_rb | 53.6% | 49.8% | 47.9% | 53.5% | 51.9% | 52.3% |
+| served_add_ls_rb | 47.2% | 46.1% | 46.9% | 52.0% | 49.8% | 50.0% |
+
+**The fitted om_ret coefficient in the rank member (points per return point a game; mean of the weekly fits) and the rank member's stack weight**
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | first fit | latest fit |
+|---|---|---|---|---|---|---|---|---|
+| om_ret coefficient, primary | +1.281 | +0.913 | +0.898 | +0.766 | +0.792 | +0.977 | +1.059 | +0.949 |
+| om_ret coefficient, placebo | -0.120 | -0.161 | +0.024 | +0.003 | +0.024 | +0.091 | +0.122 | -0.002 |
+| rank member's mean stack weight, today | 0.271 | 0.378 | 0.277 | 0.262 | 0.231 | 0.143 | | |
+| ... with om_ret in the member | 0.336 | 0.436 | 0.330 | 0.299 | 0.290 | 0.219 | | |
+| ... placebo | 0.275 | 0.386 | 0.279 | 0.263 | 0.231 | 0.138 | | |
+
+Rank member alone on the returners: base: 59.2% above, MAE 4.270 (all ranked rows 4.591); ret: 49.4% above, MAE 4.149 (all ranked rows 4.545); shuf: 59.2% above, MAE 4.270 (all ranked rows 4.593)
+
+Bars: `{"a_protocol_verdict": {"ok": true, "verdict": "adopt", "path": "small win", "guard": null}, "b_pick_right": {"ok": true, "z_all": 2.13, "z_top24": -0.04}, "c_top24_mae": {"ok": false, "z": -1.08}, "d_sound_only": {"ok": true, "applies": false, "share_control": 0.5347326336831584, "share_variant": 0.5167416291854073}, "pass": false}`
+
+Break (om_ret zeroed at scoring): `{"primary_pooled_gain": 0.0067, "break_pooled_gain": 0.0011, "primary_returners_gain": 0.0062, "break_returners_gain": -0.003, "rows_differ": 6540}`
+
+Parity: `{"R3m": {"rows": 7947, "max_diff": 0.107897528835879, "mean_abs_diff": 2.5992571218340977e-05, "rows_over_1e-6": 5, "one_side_only": 0, "weeks_over_1e-6": ["2026|12"]}, "R3": {"rows": 7967, "max_diff": 0.010526539012185143, "mean_abs_diff": 2.5126350636632163e-06, "rows_over_1e-6": 5, "one_side_only": 0, "weeks_over_1e-6": ["2026|12"]}, "E3": {"rows": 7967, "max_diff": 0.0, "mean_abs_diff": 0.0, "rows_over_1e-6": 0, "one_side_only": 0, "weeks_over_1e-6": []}, "served_rebuilt_v_control": {"max_diff": 0.007368577308529911, "rows_over_1e-6": 5, "mae_rebuilt": 4.4471103264385965, "mae_control": 4.4471104871786675}, "served_from_published_r3_v_control": 0.0, "w0_helper_on_base_member": 0.0}`
+
+### 2.2 Reading the diagnostics
+
+- **r3m_ret_w0_rb** (the new member at today's stack weights and shifts): +0.09% (z +2.9). The recipe refit adds the
+  rest (+0.15%): with om_ret inside it the stack trusts the rank member more (mean weight in 2026: 0.14 to 0.22).
+- **r3m_shuf_rb** (placebo): 0.00% (z -0.8), coefficient about 0, no row moved 0.5. The effect is om_ret's, not the
+  refit's.
+- **served_add_rb / served_add_ls_rb** (the cheap adds, registered twice before): +0.06% (z +1.6) and +0.06%
+  (z +0.7); both lose 2021-24 and win only 2025-26. The earlier readings (+0.09% z 1.8; +0.10% z 1.0) hold at
+  version 21: a level shift, not adoptable on its own.
+- **r3m_ret_plus_add_rb**: +0.16% (z +3.9), +0.01 over the primary: nothing material is left for an add once the
+  member sees the returns.
+- **l2_ret_rb**: not run (call budget; recorded as not run with the reason).
+- **The fitted coefficient** is stable: +0.69 to +1.44 points per return point a game across the 96 weekly fits,
+  +0.95 at the latest. A return point a game is worth about a point in the rank member; the served number moves
+  less (mean move on returners +0.18, 188 rows by 0.5+, 30 by 1+, largest +1.46 / -0.85).
+
+### 2.3 Tried and dropped
+
+| What | Result | Why dropped |
+|---|---|---|
+| r3m_ret_rb (primary) | +0.15% (z +3.8), 6/6; returners +0.15% (z +0.8); top-24 miss size z -1.08 | registered bar (c) failed; not adopted |
+| r3m_ret_w0_rb | +0.09% (z +2.9) | diagnostic; top-24 z -1.01 |
+| r3m_ret_plus_add_rb | +0.16% (z +3.9) | diagnostic; top-24 pick-right -0.09 points, top-24 miss size z -1.1 |
+| served_add_rb | +0.06% (z +1.6), 5/6 | diagnostic; loses 2021-23 |
+| served_add_ls_rb | +0.06% (z +0.7), 4/6 | diagnostic; moves 851 rows for no measurable gain |
+| r3m_shuf_rb | 0.00% | placebo |
+| l2_ret_rb | not run | call budget |
+
+### 2.4 What a pass would have cost (for a later registration)
+
+- **om_ret into the RB matrix's legacy block** (`dev/bakeoff/data.build`; it is own_model's row field already, so no
+  input's definition changes and **FIELDS_VERSION stays 21**), and `blend_model.RANK_RET_POS` gains "RB" (the switch;
+  the owner's word).
+- **An RB-only training rebuild**: R3m and the recipes (R3, both shifts) for all 96 weeks, about 11 minutes on one
+  core; no other member refits. The walk-forward file's input tag changes (`blend_model.input_tag` records the rank
+  member's extra), so it is a `blend-train` push the owner approves.
+- Kept for a later task, in scratch: the primary's per-row numbers
+  (`/tmp/claude-0/s/411218860976/scratchpad/rbret/primary_rows.npz`), its fit trained through 2026 Week 15 and the
+  recipes for Week 16 (`/tmp/claude-0/s/411218860976/scratchpad/rbret/primary_latest_fit.json`: om_ret +0.92 points
+  per return point a game, fill 0.395, 9,153 rows), the four walks (`walk_base|ret|shuf|zero.npz`) and every number above
+  (`score.json`), all under `/tmp/claude-0/s/411218860976/scratchpad/rbret/`.
+
+### 2.5 Registry
+
+| Idea | Variant | Role | Spec | Registered | Result |
+|---|---|---|---|---|---|
+| rb_return_points | r3m_ret_rb | primary | PRIMARY. The route WR took (reports/research_return_blend.md; blend_model.RANK_RET_POS, on at WR since 16 Dec): RB's rank member R3m gains ONE input, om_ret, fitted exactly as train_blend.fit_r3m fits it today (same LAD-ridge, lambda 3, same rows and ramp weights, RB's om_rb_esh term kept), refitted every week walk-forward; a row with no om_ret reads the training fill as fit_r3m's Prep does. Then RB's recipes are refitted every week on the rebuilt R3m history with train_blend.recipes (stack weights, both shifts), and the number is served as today (same leans). No other member is refitted (L2, L3, H1/H5, A4, M1 and the champion keep their published walk-forward numbers). Against the CONTROL. Chosen over the served add because the add was registered twice and is a level shift (+0.09% z 1.8 with returners +0.02%, reports/research_return_blend.md; +0.10% z 1.0, reports/research_gap_hunt.md) while the same input in WR's rank member gained +0.30% (z 5.0, 6 of 6, returners +1.11%); cost: an RB-only training rebuild (R3m and recipes) and om_ret added to the RB matrix. PASS needs all of: (a) protocol.verdict on loss 1 (per-season paired MAE, subset = the targeted returners, sound = the statement below) says adopt or adopt with guard; (b) pick-right on close pairs is not harmed: pooled z >= -1 in both views; (c) top-24 MAE pooled z >= -1; (d) if only the sound path passes, the gain on the targeted returners is above the placebo's (r3m_shuf_rb) and their share above the number moves toward 50%. Anything else: NOT ADOPTED, nothing wired. A pass comes back wired OFF; the switch is the owner's. SOUND: Kick and punt return yards score in this league (1 point per 15 yards) and no input of RB's Blend sees them: the weekly expert rank ignores returns and RB's Base model has no return input, so backs who return kicks score above our number 54.6% of the time (z 4.1, 1,883 rows). FRAME (every variant, identical rows): graded RB rows 2021-26 of the RB Blend matrix at own_model FIELDS_VERSION 21 (after the RB share split), through the latest graded 2026 week on origin/blend-train's head; the worker states n and the head. CONTROL = the RB number served today, rebuilt as blend_model serves it on main (the ranked recipe R3 where the weekly rank is fresh, else the rank-free E3, each with its walk-forward median shift, then every lean blend_model.lean_weight_for applies on main), from blend-train's published wf/RB.json.gz; it must reproduce the published series (largest difference reported) and scores exactly 0 against itself (asserted). om_ret = own_model's row field at RB (kick and punt return points a game on the league's scoring, earlier games only, point-in-time), joined by season/week/player; it is not an RB matrix or legacy column today. LOSSES, both led with: (1) miss size: served MAE against the fantasy points actually scored, paired row by row, SE clustered by team-game, each season 2021-26 and pooled with the six seasons equal (2026 one season among them); (2) pick-right on close RB pairs: two RBs of the same season-week whose CONTROL numbers are within 2.0 points; right = the one the variant ranks higher scored more (a tie in either counts half); two views: all graded RB rows, and both among the week's top 24 by the control number; paired difference against the control, SE clustered by season-week, each season and pooled. TARGETED ROWS (named before scoring): returners = om_ret >= 0.5 (the 1,883-row cell of reports/research_gap_hunt.md). Also reported, never a bar: bands of om_ret (0; 0-0.5; 0.5-1.33; 1.33-2.67; 2.67+ = 40+ return yards a game), role (lead = the highest control number among his team's RBs that week; backup = the rest), top 24, fresh rank against no fresh rank, own_views event subsets, the share of rows scoring above the number per band, rows moved by 0.5+ and the largest move. RULE: scripts/protocol.py on main, RULE season-guard-r3-2026-12-25 (owner 24-25 Dec 2026: 2026 is one season, a single season clearly worse, z < -2, adopts with a guard; two block). Nothing is tuned: no grid, so no nested selection; every constant below is fixed here. | 2026-12-26T20:18:06 | n 7967; served MAE 4.4471 -> 4.4406; pooled +0.15% (z +3.8), won/tied 6/6; seasons % +0.33, -0.01, +0.06, +0.03, +0.21, +0.25; returners +0.15% (z +0.8) n 2001; pick-right all +0.20 pts (z +2.1) pairs 70958, top 24 -0.01 pts (z -0.0) pairs 10411; top-24 MAE -0.04% (z -1.1); rule alone: adopt (small win); verdict: adopt; bars a/b/c/d True/True/False/True -> NOT ADOPTED |
+| rb_return_points | r3m_ret_w0_rb | diagnostic | Diagnostic. The primary's rebuilt R3m at TODAY's published stack weights and shifts (no recipe refit): the member change without the re-weighting. | 2026-12-26T20:18:06 | n 7967; served MAE 4.4471 -> 4.4432; pooled +0.09% (z +2.9), won/tied 6/6; seasons % +0.14, +0.00, +0.01, +0.02, +0.15, +0.23; returners +0.11% (z +0.7) n 2001; pick-right all +0.16 pts (z +2.0) pairs 70958, top 24 +0.19 pts (z +1.4) pairs 10411; top-24 MAE -0.03% (z -1.0); rule alone: adopt (small win); verdict: not adopted |
+| rb_return_points | r3m_shuf_rb | diagnostic | Diagnostic, placebo. The primary with om_ret shuffled across the RB rows of each season-week (numpy seed 0) before the fit and the scoring; recipes refitted the same way. A real return effect must beat it on the returners. | 2026-12-26T20:18:06 | n 7967; served MAE 4.4471 -> 4.4473; pooled +0.00% (z -0.8), won/tied 4/6; seasons % +0.01, -0.01, -0.01, -0.00, -0.01, -0.01; returners +0.00% (z -0.2) n 2001; pick-right all -0.03 pts (z -1.6) pairs 70958, top 24 -0.11 pts (z -1.8) pairs 10411; top-24 MAE -0.01% (z -0.9); rule alone: adopt (sound); verdict: not adopted |
+| rb_return_points | served_add_rb | diagnostic | Secondary (the cheap route, no training rebuild). Today's unleaned served number + b x om_ret, b = the walk-forward LAD slope of the number's miss on om_ret over earlier rows with a return history (0 until 400 such rows), then the leans as today: rb_ret_add of reports/registry/return_blend.jsonl re-scored at FIELDS_VERSION 21. | 2026-12-26T20:18:06 | n 7967; served MAE 4.4471 -> 4.4448; pooled +0.06% (z +1.6), won/tied 5/6; seasons % -0.04, -0.09, -0.03, -0.00, +0.20, +0.32; returners +0.11% (z +0.8) n 2001; pick-right all +0.11 pts (z +1.7) pairs 70958, top 24 +0.12 pts (z +1.0) pairs 10411; top-24 MAE +0.01% (z +0.3); rule alone: adopt (sound); verdict: not adopted |
+| rb_return_points | served_add_ls_rb | diagnostic | Secondary. research_gap_hunt.py's rb_return_add as registered there: served + g x om_ret, g = the least-squares slope of the miss on om_ret over earlier rows (200+), clipped to [0, 1]; re-scored on this frame. | 2026-12-26T20:18:06 | n 7967; served MAE 4.4471 -> 4.4450; pooled +0.06% (z +0.7), won/tied 4/6; seasons % -0.09, -0.17, -0.13, -0.05, +0.33, +0.45; returners +0.04% (z +0.1) n 2001; pick-right all +0.16 pts (z +1.2) pairs 70958, top 24 +0.19 pts (z +0.8) pairs 10411; top-24 MAE +0.02% (z +0.3); rule alone: adopt (sound); verdict: not adopted |
+| rb_return_points | l2_ret_rb | diagnostic | Secondary (the median-regression route; run only if the call budget allows, else recorded as not run). om_ret as one more column of RB's L2 member at the light penalty 0.01 (scripts/dev/rainx/rainx.py walk), L2 refitted at Weeks 2, 6, 10, 14 of each season with its frozen penalties, A4 and the recipes refitted on it as scripts/dev/blendrb/rebuild_rb.py does; R3m unchanged. | 2026-12-26T20:18:06 | not run: call budget: needs a 4-weekly L2 control walk and an L2+om_ret walk (24 fits each on the full RB matrix), A4 and the recipes refitted on both; the primary and five diagnostics took the budget |
+| rb_return_points | r3m_ret_plus_add_rb | diagnostic | Diagnostic. The primary plus served_add_rb's fitted add on the primary's own unleaned number: is anything left after the member sees the returns? | 2026-12-26T20:18:06 | n 7967; served MAE 4.4471 -> 4.4402; pooled +0.16% (z +3.9), won/tied 6/6; seasons % +0.32, -0.00, +0.07, +0.02, +0.18, +0.36; returners +0.19% (z +1.0) n 2001; pick-right all +0.22 pts (z +2.6) pairs 70958, top 24 -0.09 pts (z -0.5) pairs 10411; top-24 MAE -0.04% (z -1.1); rule alone: adopt (small win); verdict: not adopted |
 
 ## Method
 
