@@ -2,7 +2,144 @@
 
 Research only; nothing live changed. Script `scripts/research_indoor_mean.py measure` (`--ledger --record`), gate file `reports/runs/indoor-mean/t1-gate.json`, registry `reports/registry/indoor_mean.jsonl` (`mean_gate`). Pre-registration: commit ed0c51e9, before any measurement on the served mean.
 
-## Result
+## Task T2: the registered multiplier scored (26 Dec 2026)
+
+Research only; nothing live changed, nothing under `data/` touched. `scripts/research_indoor_mean.py score --record`, results `reports/runs/indoor-mean/t2-score.json`, registry `reports/registry/indoor_mean.jsonl` (ten results). Target set from the gate file: lead and other backs, which is every RB (2,458 indoor rows of 29,530 scored).
+
+**PASS by the registered rule, and the pass is empty.** `protocol.verdict` returns **adopt, sound path** (pooled z −0.04 and indoor-RB z −0.12, both above −1; no season below −2, so no guard), and the win-odds companion holds (z +0.95, bar −1). But the lift it passes is about nothing: the multiplier is +0.1% to +0.5% of an indoor back's mean (about 0.03 points on a 9-point mean), the pooled gain is −0.0001 squared points on an error of 36.1 (0.000%), and four of six seasons are slightly negative. It passes because it does no measurable harm, not because it helps.
+
+- **Why it is empty:** the gate opened on two cells with opposite signs. One multiplier for every RB averages them away, and the nested choice of the shrink took the largest grid value (4,800) in every season from 2022: the data asks for the lift to be shrunk to nothing.
+- **The signal is by role, and that form cannot adopt here:** lead backs' own optimum is +4.8% (interval +0.4% to +8.9%), other backs' −4.0% (−9.1% to +0.9%); they differ at z +2.6. The diagnostic `per_role` gains +0.0027 squared points (z +0.3) and `lead_only` +0.0089 (z +1.1): the right direction, not past noise. An adoptable role form is a new idea with its own registration.
+- **What can be wired before kickoff fails:** a retractable roof's `closed` is only known as played (the nine unplayed 2026 games at retractable stadiums have a blank roof in the schedule; `features.game_weather(game, live=True)` then reads the forecast, as for an outdoor game). Only fixed domes are known ahead, and `dome_only` is worse: pooled z −1.89, dome rows z −1.79, 2026 z −2.00. So T3 would be wiring a lift of under half a percent that, in the only form known before kickoff, scores below the sound bar.
+- **For the project manager:** the registered conditions for T3 are met as written. Before T3 runs, weigh that the pass carries no gain, that its as-played roof is not known live, and that the measured effect sits in the role split the primary does not have.
+
+### Miss size and pick-right (first, per the owner)
+
+| Rows | Mean MAE before | after | Mean RMSE before | after | Mean leftover before | after |
+|---|---|---|---|---|---|---|
+| Indoor RB rows (2,458) | 4.7342 | 4.7360 | 6.8031 | 6.8032 | +0.1376 | +0.1267 |
+| All RB/WR/TE rows (29,530) | 4.2364 | 4.2366 | 6.0083 | 6.0083 | -0.0009 | -0.0018 |
+
+- **Pick-right on close pairs is exactly unchanged: 0 changed picks.** The ranking number is the median, which no variant moves: 57.24% right on 433,430 close pairs (same week and position, medians within 2 points); 58.18% on the 36,605 pairs with an indoor back.
+- The mean's absolute miss is a hair worse on indoor backs (4.7342 to 4.7360): a lift raises the mean further above the median, and absolute error is the median's measure, not the mean's. The squared error, the mean's measure, is level (RMSE 6.8031 to 6.8032).
+
+### Verdict: the primary, season by season (2026 is one season among six, through Week 15)
+
+Gain = control squared error minus lifted squared error per row, on every RB/WR/TE row with a known roof (+ = the lift is better); SEs clustered by team-game.
+
+| Season | Rows | Gain (squared points) | SE | z | k used | g, first to last week |
+|---|---|---|---|---|---|---|
+| 2021 | 5082 | -0.00048 | 0.00052 | -0.91 | 600 | +0.00% to +0.09% |
+| 2022 | 5094 | -0.00125 | 0.00084 | -1.48 | 4800 | -0.13% to +0.22% |
+| 2023 | 5101 | -0.00098 | 0.00076 | -1.28 | 4800 | +0.23% to -0.21% |
+| 2024 | 5010 | -0.00097 | 0.00108 | -0.90 | 4800 | -0.18% to +0.25% |
+| 2025 | 5104 | +0.00152 | 0.00398 | +0.38 | 4800 | +0.34% to +0.25% |
+| 2026 | 4139 | +0.00194 | 0.00265 | +0.73 | 4800 | +0.21% to +0.45% |
+| Pooled (seasons equal) | 29530 | -0.0000 | 0.0008 | -0.04 | | |
+| Indoor RB rows (the subset) | 2458 | -0.00116 | 0.00999 | -0.12 | | |
+
+- **`protocol.verdict`: adopt, path sound.** 2-SE path: pooled gain not above 2 SE (z -0.04); pooled gain under 0.5% of the error (-0.0%). Small-win path: pooled gain not above 2 SE (z -0.04). Sound path: no failing condition. Season check: no season below z −2 (`season_guard` state `none`); 4 of 6 seasons won or tied. Registry: the pre-registered primary, registered before its result.
+- The lift starts in 2021 Week 17 (300 earlier indoor RB rows); 2021 used k 600 as registered.
+- The nested k sits on the top edge of the registered grid in every chosen season. The grid is frozen, so it was not extended; a larger k only moves g closer to 0.
+
+### Companion: weekly matchup win odds through the sim
+
+`sim_fit.brier`'s method (the league's lineups, `sim.fit` on rows before the week, the live spread and `lineup_dnp_factor`, `simulate_matchup` seed 7, 5,000 draws), control means against lifted means on the same draws and the same fitted parameters, paired by matchup. Lifted: every RB row whose team played under a dome or closed roof that week (2,499 rows).
+
+| Season | Matchups | Brier control | Brier lifted | Gain (×1e-6) | SE (×1e-6) | z | Matchups with a lifted starter |
+|---|---|---|---|---|---|---|---|
+| 2023 | 78 | 0.2288 | 0.2288 | +38 | 33 | +1.17 | 56 |
+| 2024 | 78 | 0.2111 | 0.2111 | +23 | 14 | +1.57 | 66 |
+| 2025 | 78 | 0.2418 | 0.2416 | +107 | 85 | +1.27 | 62 |
+| 2026 | 66 | 0.2299 | 0.2300 | -79 | 62 | -1.27 | 49 |
+| All | 300 | 0.2278 | 0.2278 | +26 | 28 | +0.95 | 233 |
+
+- **Holds: z +0.95 against the bar of −1.** The largest move in any matchup's win chance is 0.28 points; at 5,000 draws one draw is 0.02 points, so most moves are a handful of draws.
+- **Replayed:** the league's 2023, 2024 and 2025 Weeks 2-14 and 2026 Weeks 2-12 (300 matchups), from cached league matchups and the cached pre-kickoff projection file. **Not replayed:** 2021-22 (no league), Weeks 15-17 of 2023-25 (no cached matchups), 2026 Weeks 13-15 (the cached pre-kickoff file stops at Week 12).
+- **A limit:** the replay's means are the Base model's walk-forward means (source `own` in the pre-kickoff file), not the Blend's served mean, because no served mean is frozen for whole weeks. The multiplier is the one measured on the served mean, applied to the replay's RB means.
+- **Team-total check (the registered fallback, run as well):** 924 team-weeks with an indoor back, actual minus the sum of RB/WR/TE means +0.382 before, +0.353 after (toward 0); squared error z -0.15. Holds.
+
+### Every variant (diagnostics can never adopt; each is recorded)
+
+| Variant | Rows changed | Pooled gain | Pooled z | Target-rows z (rows) | Season z, 2021 to 2026 | Leftover on its rows, before to after | Team-total z | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| additive | 2131 | -0.0009 | -0.70 | -0.77 (2458) | -1.06 -1.51 -1.54 -0.72 +0.36 +0.43 | +0.138 to +0.111 | -0.53 | diagnostic, not adoptable |
+| all_skill | 8721 | +0.0012 | +0.26 | +0.21 (9095) | -0.01 -0.52 +0.89 +0.03 -0.12 +0.73 | +0.039 to -0.019 | -1.64 | diagnostic, not adoptable |
+| control | 0 | +0.0000 | +0.00 | +0.00 (2458) | +0.00 +0.00 +0.00 +0.00 +0.00 +0.00 | +0.138 to +0.138 | +0.00 | control: scores exactly 0 |
+| dome_only | 1119 | -0.0017 | -1.89 | -1.79 (1429) | +0.00 -0.22 -0.82 -1.07 -0.57 -2.00 | +0.086 to +0.069 | -2.21 | diagnostic, not adoptable |
+| flat_all_weeks | 2069 | -0.0010 | -0.44 | -0.53 (2458) | +0.00 -1.02 -0.47 -1.86 +0.32 +1.22 | +0.138 to +0.123 | +1.12 | diagnostic, not adoptable |
+| indoor_mean_mult (primary) | 2123 | -0.0000 | -0.04 | -0.12 (2458) | -0.91 -1.48 -1.28 -0.90 +0.38 +0.73 | +0.138 to +0.127 | -0.15 | adopt |
+| k0 | 2123 | -0.0023 | -0.71 | -0.79 (2458) | -0.93 -1.38 -1.34 -1.05 +0.34 +0.65 | +0.138 to +0.100 | -0.82 | diagnostic, not adoptable |
+| k600 | 2123 | -0.0008 | -0.36 | -0.43 (2458) | -0.91 -1.45 -1.31 -0.99 +0.35 +0.68 | +0.138 to +0.109 | -0.46 | diagnostic, not adoptable |
+| lead_only | 571 | +0.0089 | +1.15 | +1.13 (871) | +0.00 +0.00 +0.18 +1.58 +0.20 +0.78 | +0.747 to +0.507 | +0.22 | diagnostic, not adoptable |
+| per_role | 2123 | +0.0027 | +0.33 | +0.31 (2458) | -0.91 -1.45 -1.31 +0.58 +0.21 +0.31 | +0.138 to +0.127 | -1.37 | diagnostic, not adoptable |
+
+- **per_role:** the two roles' earlier gaps differed by 2 SE in 42 of 99 weeks (from late 2024); before that it is k600. By the end g is about +3.4% for lead backs and −3.7% for other backs. SEs by the delta method, the two roles taken as independent.
+- **dome_only:** closed-roof rows are not lifted and are in neither ratio. Its g changes sign between seasons (−0.4% to +1.0%): on fixed domes alone there is no steady all-RB gap. 2026 is at z −2.00002, a hair past the cut, so `season_check` lists it as clearly worse.
+- **all_skill:** a general +0.4% to +1.4% lift on every indoor RB, WR and TE: level (z +0.3). The lift is not general.
+- **k0, k600, additive, flat_all_weeks:** the same one-value lift with less shrink or another form: all slightly negative (z −0.4 to −0.7).
+
+### The three readings of the constant (derivation protocol, section 1)
+
+One constant g on the indoor rows of each cell, grid −10% to +15% in steps of 1% (no edge is the best). Pooled optimum = least squares on squared error; interval = 1,000 team-game resamples.
+
+| Cell | Indoor rows | Nested pick for 2026 (2021-25) | Nested picks by season | Nested gain z | Pooled optimum | 95% interval | Plateau (within 1 SE) | Plateau centre | Control (0) inside the interval |
+|---|---|---|---|---|---|---|---|---|---|
+| Every RB (T) | 2458 | +2% | +0 -4 +0 +0 +2 +2 | -0.48 | +2.7% | -1.0% to +6.3% | -1% to +6% | +2.5% | yes |
+| Lead backs | 871 | +4% | +0 -1 +3 +2 +5 +4 | +0.85 | +4.8% | +0.4% to +8.9% | +0% to +9% | +4.5% | no |
+| Other backs | 1587 | -5% | +0 -9 -6 -8 -6 -5 | -0.30 | -4.0% | -9.1% to +0.9% | -9% to +1% | -4.0% | yes |
+
+- **The cells differ:** lead minus other backs +8.8 points of g, SE 3.4, z +2.58 (over 2 SE), so by section 2 they would each keep their own value. The registered primary has one.
+- **The registered form's own value:** k 4,800 for 2026 and g +0.45% in the latest week. It is far below the constant readings (+2% to +3% for every RB) because the registered g is the indoor ratio against the outdoor ratio (outdoor backs also run 0.4% over their mean), shrunk by n/(n+k); the constant readings are against the mean itself.
+- Nested, the every-RB constant loses a little (z −0.5): its pick moves between −4% and +2% from season to season.
+
+### Subsets of the indoor RB rows (own_views' events where the frame has the columns)
+
+| Subset | Rows | Primary gain | z | Leftover before to after | per_role gain | z |
+|---|---|---|---|---|---|---|
+| QB change (q_swap or om_newqb) (thin) | 68 | +0.0938 | +1.88 | +0.531 to +0.517 | +1.0805 | +2.36 |
+| closed | 1029 | +0.0036 | +0.23 | +0.210 to +0.199 | +0.0859 | +0.57 |
+| dome | 1429 | -0.0046 | -0.36 | +0.086 to +0.074 | -0.0105 | -0.09 |
+| lead | 871 | +0.0054 | +0.20 | +0.747 to +0.728 | +0.1698 | +0.68 |
+| median 10+ | 769 | +0.0067 | +0.22 | +0.917 to +0.897 | +0.2466 | +0.88 |
+| median under 10 | 1689 | -0.0047 | -1.17 | -0.217 to -0.224 | -0.0688 | -1.40 |
+| other_rb | 1587 | -0.0048 | -1.10 | -0.197 to -0.203 | -0.0469 | -0.94 |
+| weeks 1-6 | 638 | +0.0091 | +0.50 | +0.350 to +0.340 | +0.1100 | +0.69 |
+| weeks 13+ | 890 | -0.0269 | -1.95 | -0.103 to -0.114 | -0.0151 | -0.12 |
+| weeks 7-12 | 930 | +0.0165 | +0.86 | +0.222 to +0.211 | +0.0179 | +0.10 |
+
+- The frame carries the QB-change and returner columns only; teammate-out and new-team are not in it. No indoor back is flagged a returner (`om_ret`), so that row is absent.
+- Weeks 13 on: the primary is worse at z −1.9 on 890 rows (the leftover there is already negative, −0.10, and a positive lift widens it).
+
+### Card range
+
+Share of indoor RB rows inside the card's p10-p90 (`sim.published_range` on the mean, the served median as the shown number, expected to play; `data/range_params.json` read only).
+
+| | Inside | Below p10 | Above p90 | Average width |
+|---|---|---|---|---|
+| Before | 81.57% | 8.30% | 10.13% | 13.94 |
+| Primary | 81.61% | 8.30% | 10.09% | 13.95 |
+| per_role (diagnostic) | 81.24% | 8.22% | 10.54% | 13.93 |
+
+No visible change: 81.57% to 81.61% inside.
+
+### Point in time: what the live build knows about the roof
+
+- **Fixed domes are known ahead** (the schedule lists `dome` for unplayed games: 8 of the 2026 games still to play). **A retractable roof is not:** the 9 unplayed 2026 games at retractable stadiums have a blank roof; history shows them closed in 207 of 250 games (83%) since 2021.
+- `features.game_weather(game, live=True)` returns source `dome` only when the roof field already says dome or closed; with a blank roof it takes the forecast, like an outdoor game. Read from the code and the cached schedule; no live call was made.
+- So the scored primary used the as-played roof for 1,029 of its 2,458 rows (closed). The form known before kickoff is `dome_only`, and it is the worst variant here (pooled z −1.89, 2026 z −2.00). Treating a retractable stadium as indoor by default is not a registered variant.
+
+### Owner decisions followed (T2)
+
+- 23 Dec 2026, "We want to be correct as frequently as possible": miss size and pick-right lead; pick-right is exactly unchanged.
+- 24 Dec 2026, "2026 should not be the final call every time" and "Equal season, veto only if clearly worse (Recommended)"; 25 Dec 2026, "Keep seasons equal (Recommended)" and "Adopt as written (Recommended)": `protocol.verdict` with the season check, seasons equal, 2026 one of six; no season is below −2 for the primary, so no guard entry.
+- 22 Dec 2026, "Yes, continue with the stages. Ask me only for decisions needed": no switch was created or touched; a switch-on is the owner's.
+- 25 Dec 2026, "If we found something that could improve or could be helpful, it should be implemented regardless of when it's necessary.": the rule's pass is reported as a pass; whether a lift with no measured gain counts as "could improve" is for the project manager and the owner.
+- No decision in `reports/owner_decisions.jsonl` (79 lines; the worktree copy and origin/main are identical) conflicts with the brief.
+
+---
+
+## T1 result
 
 **The gate is open: two role cells pass, with opposite signs. Not stopped at the gate.**
 
