@@ -1,0 +1,8 @@
+{
+ "id": "t1-measure",
+ "status": "done",
+ "summary": "GATE: no cell open; registered stop, nothing scored, nothing wired. Frame: FIELDS_VERSION 21 RB matrix + the shipped series (origin/blend-train ca55a27d wf/RB.json.gz, fields 21, covers every row): 7,967 graded rows 2021-26 (2026 through Week 15), served MAE 4.4476 (sanity 4.447), 2,809 lead rows (om_lead >= 0.5; MAE 6.37, 51.0% over the number, median leftover +0.18). Above-rate, cell minus reference, pooled, SEs clustered by team-game: wind15 49.1% v 50.4%, -1.2 pts of share, z -0.32 (169 rows, thin); indoor 51.7% v 50.4%, z +0.63 (871); wk5_12 52.2% v 50.0%, z +1.21 (1,312); wk13 51.3% v 50.9%, z +0.21 (930). No season holds a sign (wind15 2025 +18.5, z +2.5; 2023 -18.2, z -2.0; 2026 has 2 rows). Mean-only gap: indoor +0.82 pts given the number (z +2.3), a mean_pts question. Outside the gate (top 24 by the number, not the registered group): wk5_12 +5.6 pts of share (z +2.8), wk13 -4.3 (z -2.0), carried by 2021-22; would be a new idea. Wind 2026: 161 non-indoor games, 44 schedule, 79 fill, 38 neither (28 outdoor Weeks 13-16 + 10 open retractable; 181 frame rows, 58 lead); archive fill tried 26 Dec 20:08 SAST, Open-Meteo 429 daily limit, nothing filled, data/weather/game_wx.json untouched; 8 machine-local build fills copied to reports/runs/lead-backs/wind_fill_extra.json for a reproducible re-run. Re-run of measure reproduces t1-gate.json byte for byte. Files: scripts/research_lead_backs.py (measure, wind_extra; frozen constants unchanged), reports/research_lead_backs.md, reports/registry/lead_backs.jsonl (gap_gate result), reports/runs/lead-backs/t1-gate.json, wind_fill_extra.json. No owner decision conflicts with the brief.",
+ "commits": [
+  "ef4e38c9"
+ ]
+}
