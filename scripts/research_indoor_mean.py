@@ -986,6 +986,62 @@ def score() -> dict:
     return out
 
 
+# ---- task T3: the live layer's parameters (data/indoor_mean.json; scripts/indoor_mean.py reads them) ----
+PARAMS_FILE = ROOT / "data" / "indoor_mean.json"
+LIVE_ROOFS = ("dome",)          # T2: a retractable roof's "closed" is known only as played; live lifts fixed domes only
+LAST_WEEK = 17                  # the fantasy season's last week: a fit through it serves the next season
+
+
+def params() -> dict:
+    """The registered primary's g as data for the live layer: one g for the gate's target set T, fitted on every
+    graded T row in the frame (indoor = dome or closed, outdoor = outdoors or open, as scored), k = the nested pick
+    for the season the fit serves (the target seasons before it; ties to the larger k), clip and row minimums as
+    registered. The fit serves `for_season`: the latest graded season while it is under way (weeks after
+    `through_week` only), the next one once it is complete."""
+    import json
+    import numpy as np
+    gate = json.loads(GATE_FILE.read_text())
+    if not gate.get("open"):
+        raise SystemExit("gate shut: nothing to export")
+    T = tuple(gate["target_set"])
+    F = _t2_frame()
+    ind, outd = np.isin(F["roof"], INDOOR), np.isin(F["roof"], OUTDOOR)
+    tm = np.isin(F["role"], T)
+    hit = tm & ind
+    last_s = int(F["season"].max())
+    last_w = int(F["week"][F["season"] == last_s].max())
+    for_season = last_s + 1 if last_w >= LAST_WEEK else last_s
+    # k: the primary's nested choice for for_season (squared error of the mean on indoor T rows, earlier seasons)
+    before = [s for s in TARGETS if s < for_season]
+    byk = {k: _lift(F, tm, ind, outd, k)[0] for k in K_GRID}
+    tot = {k: float((((F["y"] - byk[k]) ** 2)[hit & np.isin(F["season"], before)]).sum()) for k in K_GRID}
+    lo = min(tot.values())
+    k = max(q for q in K_GRID if tot[q] <= lo + 1e-9) if before else K_FIXED
+    y, m = F["y"], F["mean"]
+    n_in, n_out = int(hit.sum()), int((tm & outd).sum())
+    r_in = float(y[hit].sum() / m[hit].sum())
+    r_out = float(y[tm & outd].sum() / m[tm & outd].sum())
+    raw = r_in / r_out - 1.0
+    g = float(np.clip(n_in / (n_in + k) * raw, -CLIP, CLIP)) if n_in >= MIN_IN and n_out >= MIN_OUT else 0.0
+    pos = sorted({"RB" if r in ("lead", "other_rb") else r.upper() for r in T})
+    out = {
+        "note": ("The indoor mean lift's parameters (reports/research_indoor_mean.md; registry reports/registry/"
+                 "indoor_mean.jsonl, primary indoor_mean_mult). Read by scripts/indoor_mean.py only while "
+                 "data/indoor_mean_switch.json says JSON true. Written by `python scripts/research_indoor_mean.py "
+                 "params` (offline, numpy)."),
+        "g": round(g, 6), "k": int(k), "clip": CLIP, "min_in": MIN_IN, "min_out": MIN_OUT,
+        "target_roles": list(T), "positions": pos, "lead_col": LEAD_COL, "lead_min": LEAD_MIN,
+        "live_roofs": list(LIVE_ROOFS),
+        "fit": {"season": last_s, "through_week": last_w, "for_season": for_season, "n_in": n_in, "n_out": n_out,
+                "r_in": round(r_in, 6), "r_out": round(r_out, 6), "raw": round(raw, 6),
+                "shrink": round(n_in / (n_in + k), 6),
+                "k_sq_err_vs_k0": {str(q): round(tot[q] - tot[K_GRID[0]], 4) for q in K_GRID}},
+    }
+    PARAMS_FILE.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
+    print(json.dumps(out, indent=1, sort_keys=True))
+    return out
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "register":
@@ -996,5 +1052,7 @@ if __name__ == "__main__":
         measure()
     elif cmd == "score":
         score()
+    elif cmd == "params":
+        params()
     else:
-        raise SystemExit("register | champ <POS> | measure | score")
+        raise SystemExit("register | champ <POS> | measure | score | params")

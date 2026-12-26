@@ -1,0 +1,40 @@
+{
+ "clip": 0.15,
+ "fit": {
+  "for_season": 2026,
+  "k_sq_err_vs_k0": {
+   "0": 0.0,
+   "1200": -66.8495,
+   "150": -20.1911,
+   "2400": -80.0057,
+   "300": -33.5009,
+   "4800": -88.3244,
+   "600": -50.153
+  },
+  "n_in": 2458,
+  "n_out": 5509,
+  "r_in": 1.016099,
+  "r_out": 1.003451,
+  "raw": 0.012605,
+  "season": 2026,
+  "shrink": 0.338661,
+  "through_week": 15
+ },
+ "g": 0.004269,
+ "k": 4800,
+ "lead_col": "om_lead",
+ "lead_min": 0.5,
+ "live_roofs": [
+  "dome"
+ ],
+ "min_in": 300,
+ "min_out": 600,
+ "note": "The indoor mean lift's parameters (reports/research_indoor_mean.md; registry reports/registry/indoor_mean.jsonl, primary indoor_mean_mult). Read by scripts/indoor_mean.py only while data/indoor_mean_switch.json says JSON true. Written by `python scripts/research_indoor_mean.py params` (offline, numpy).",
+ "positions": [
+  "RB"
+ ],
+ "target_roles": [
+  "lead",
+  "other_rb"
+ ]
+}

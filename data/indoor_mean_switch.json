@@ -1,0 +1,4 @@
+{
+ "note": "true raises this week's mean (mean_pts: team totals, win odds, ranges, league odds) of a player in the indoor target set (every RB) at a fixed dome by data/indoor_mean.json's g (scripts/indoor_mean.py, model.indoor_mean_values). Only JSON true is on. Off: every number exactly as before. The median, healthy_pts, exp_pts, later weeks and the page never move. The owner's decision; reports/research_indoor_mean.md. Switching on also needs sim_fit.py params and research_ranges.py prep/params re-run on the lifted mean.",
+ "on": false
+}
