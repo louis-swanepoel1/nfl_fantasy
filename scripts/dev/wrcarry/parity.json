@@ -1,0 +1,27 @@
+{
+ "WR": {
+  "rows": 19591,
+  "max_abs_diff_vs_formula": 5.0000000000050004e-06,
+  "rows_over_1e-5": 0,
+  "rows_changed_by_switch": 9083,
+  "changed_by_n": {
+   "n<3": 0,
+   "3-5": 3661,
+   "6-24": 5422,
+   "25+": 0
+  },
+  "formula_rows_changed_1e-5": 9075
+ },
+ "TE": {
+  "rows": 10917,
+  "max_abs_diff_vs_formula": 0.0,
+  "rows_over_1e-5": 0,
+  "rows_changed_by_switch": 0
+ },
+ "RB": {
+  "rows": 11624,
+  "max_abs_diff_vs_formula": 0.0,
+  "rows_over_1e-5": 0,
+  "rows_changed_by_switch": 0
+ }
+}
