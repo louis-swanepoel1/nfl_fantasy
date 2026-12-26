@@ -50,6 +50,9 @@ def pairs_doc(e: dict, season: int, frame_rows) -> dict:
     rows = SG.frame_pairs(e, frame_rows)
     if not rows:
         raise SystemExit(f"{season}: no graded line-reading RB/WR/TE row")
+    if all(r["off"] == r["on"] for r in rows):
+        raise SystemExit(f"{season}: off equals on on all {len(rows)} rows: the frame's control arm was built with "
+                         "the line-estimate reader on (frame.py must run with control.force_off); no pairs written")
     return {"version": VERSION, "id": GUARD_ID, "pos": e["pos"], "season": int(season),
             "through_week": max(r["week"] for r in rows), "arms": dict(zip(("off", "on"), SG.FRAME_ARMS)),
             "rows": [[r["week"], r["cluster"], r["off"], r["on"], r["actual"]] for r in rows],

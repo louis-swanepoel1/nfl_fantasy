@@ -326,5 +326,62 @@ class Hook(unittest.TestCase):
                 self.assertEqual(LE.lines(d, "A", 8, "DEF"), (0.0, 44.0, True))    # DEF off: today's
 
 
+class FrameControl(Hook):
+    """The research frame (scripts/dev/lineest/frame.py) and the season guard's pairs (guard_pairs.py) need the
+    control arm to be today's estimate with the shipped switch on: frame.py forces every reader off for its own
+    process (control.force_off), and guard_pairs refuses a season whose arms never differ."""
+
+    DEV = ROOT / "scripts" / "dev" / "lineest"
+
+    def setUp(self):
+        sys.path.insert(0, str(self.DEV))
+        self.addCleanup(sys.path.remove, str(self.DEV))
+
+    def test_force_off_makes_the_live_hook_read_todays_line(self):
+        import control
+        with tempfile.TemporaryDirectory() as tmp:
+            sw, pp = Path(tmp) / "s.json", Path(tmp) / "p.json"
+            sw.write_text(json.dumps({"readers": ON}))
+            pp.write_text(json.dumps(TEST_PARAMS))
+            with mock.patch.object(LE, "SWITCH", sw), mock.patch.object(LE, "PARAMS", pp):
+                self.assertNotEqual(LE.lines(self.data(), "A", 8, "volume"), (0.0, 44.0, True))   # on: the estimate
+                self.assertFalse(control.is_forced_off())
+                with mock.patch.object(LE, "load_switch", LE.load_switch):      # restores the real one after
+                    control.force_off()
+                    self.assertTrue(control.is_forced_off())
+                    self.assertEqual(LE.load_switch(), OFF)
+                    for reader in ON:
+                        self.assertEqual(LE.lines(self.data(), "A", 8, reader), (0.0, 44.0, True), reader)
+                self.assertFalse(control.is_forced_off())
+                self.assertEqual(LE.load_switch(), ON)
+
+    def test_frame_forces_off_before_any_model_code_and_checks_it(self):
+        import ast
+        src = (self.DEV / "frame.py").read_text()
+        body = ast.parse(src).body
+        names = [(i, n.names[0].name) for i, n in enumerate(body) if isinstance(n, ast.Import)]
+        forced = [i for i, n in enumerate(body) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call)
+                  and ast.unparse(n.value.func) == "control.force_off"]
+        self.assertEqual(len(forced), 1)
+        first_model = min(i for i, name in names if name in ("kdef", "model", "matrix", "own_model"))
+        self.assertLess(forced[0], first_model)
+        self.assertIn("assert control.is_forced_off()", src)                    # LineSwap: no swap with a reader on
+
+    def test_guard_pairs_refuse_a_season_whose_arms_never_differ(self):
+        import guard_pairs as GP
+        import season_guard as SG
+        doc, _ = SG.load(SG.DEFAULT)
+        e = next(x for x in doc["changes"] if x["id"] == GP.GUARD_ID)
+
+        def row(i, e0, pick):
+            return {"group": "C", "reads_line": True, "pos": "WR", "w": 9 + i, "cluster": f"g{i}", "id": f"p{i}",
+                    "actual": 7.0, "vol": {"e0": e0, "pick": pick}}
+        good = GP.pairs_doc(e, 2027, [row(0, 8.0, 8.0), row(1, 8.0, 8.4)])
+        self.assertEqual([r[2:4] for r in good["rows"]], [[8.0, 8.0], [8.0, 8.4]])
+        with self.assertRaises(SystemExit) as cm:
+            GP.pairs_doc(e, 2027, [row(0, 8.4, 8.4), row(1, 9.1, 9.1)])           # a frame built with the reader on
+        self.assertIn("off equals on", str(cm.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

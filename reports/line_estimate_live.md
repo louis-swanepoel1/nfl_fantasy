@@ -762,3 +762,71 @@ Fix, in the tests only: those three tests read the estimate off (`LINE_ESTIMATE_
 
 `git diff --stat` for this task: CLAUDE.md, `reports/rules_detail.md`, this report, `tests/test_waivers_qb.py`,
 `tests/test_waiver_streams.py`. Switch files, `data/season_guard.json` and runtime scripts untouched.
+
+## Review of the switch-on (project manager, 26 Dec 2026)
+
+**Passes.** The registered primary (`line_estimate_on` / `full_check_nested_pick_into_live_readers`) holds for all
+three readers under `protocol.verdict` (rule `season-guard-r3-2026-12-25`), and the numbers reproduce from this
+branch's last commit with the switch on.
+
+| Reader | Miss size (MAE), pooled | Startable | Pick-right, close pairs | Path (`protocol.verdict`) | Guard | Expected realised |
+|---|---|---|---|---|---|---|
+| DEF | +2.37%, z 5.31 (7,938 rows) | +3.78%, z 6.0 | +4.49 pts, z 5.77 (29,705 pairs) | 2-SE | none | +1.635% |
+| K | +0.16%, z 1.01 (7,099 rows) | +0.10%, z 0.47 | +0.02 pts, z 0.05 (54,170 pairs) | sound | none | +0.026% |
+| RB/WR/TE volume | +0.04%, z 0.32 (1,510 rows, 531 changed) | +0.01%, z 0.04 | −0.50 pts, z −0.89 (4,785 pairs) | sound | 2024 (z −2.54) | +0.006% |
+
+Season by season (z, 2021..2026, 2026 one season among them): DEF 2.59/2.87/2.93/1.01/1.63/2.56; K
+0.46/0.32/0.96/2.08/−0.83/−0.38; volume −1.75/1.38/2.0/−2.54/0.72/−0.41. One variant was registered and run; the
+other frame columns (closing line, neutral line, points-only, market-only, mix-only) are diagnostics in the scorer's
+output and cannot adopt. Volume's close pairs sit 0.11 inside the −1 bar, and its 2021 close pairs alone are z −3.11
+(the registered rule reads miss size by season, not close pairs): the volume reader is level, kept on the owner's
+word with the 2024 guard.
+
+### The fresh checker's two gaps, both closed (one cause, one fix)
+
+1. **The guard's pairs would be empty of any difference for the current season once the switch is on**, and
+2. **the scorer did not reproduce from the committed tree** (2026 scored exactly 0 for every reader).
+
+Cause: `frame.py` swaps `model.Data.lines` itself and runs the live K, DEF and team-volume code; since the switch
+went on that code reads `line_estimate.lines`, which, for the season of `data/line_estimate_params.json` (2026),
+replaced the control (each side's last 8 games) and every other variant with the nested pick. The committed
+verdict and pairs were right only because the frames were built before the switch commit.
+
+Fix: `scripts/dev/lineest/control.py` (`force_off`: every reader reads as off for the frame's own process; the
+switch file is not touched). `frame.py` calls it on import, before any model code, and `LineSwap` asserts it;
+`guard_pairs.py pairs` now refuses a season whose arms never differ instead of writing it. Tests
+(`tests/test_line_estimate.py`, `FrameControl`, numpy-free): with the switch on the forced-off hook returns today's
+line for every reader and the real switch is back afterwards; `frame.py` forces off before `kdef`/`matrix`/
+`own_model` are imported and checks it; a frame built with the reader on is refused by `guard_pairs`.
+
+Re-run from a clean copy of this tree (`git archive HEAD` plus the fix, switch on as shipped, fresh
+`.cache/lineest`; `later_rows` and the line feed as the full check built them; `frame.py run 2021..2026`,
+`summary`, `score.py`, `guard_pairs.py pairs` and `eval`):
+- first DEF 2026 row: e0 4.7173, pick 4.8765 (the checker's leak: both 4.8765); RB/WR/TE 2026 line-reading rows
+  201, off ≠ on 66 (the leak: 0);
+- all 18 frame files have the same rows as the full check's, and the score is the table above to every digit
+  (the only differences in `score.json` are the run time and the main-protocol cross-reading, which needs git);
+- all six pairs files are byte-identical to the committed run's; the guard walk flags only 2024, after Week 12.
+
+Gate with numpy hidden after the fix: 175 modules, **4,343 tests, OK, 103 skipped** (4 more than task 3's 4,339).
+
+### Switches at this commit
+
+- `data/line_estimate_switch.json`: K, DEF, volume **true** (owner, 26 Dec 2026: "Def, k and volume on"; the file is
+  not on main, where a missing file reads as all off).
+- `data/season_guard.json`: fifth entry `line_estimate_volume` (remembers 2024, z −2.54; standard monitor rule;
+  switch kind `line_estimate_reader`, remove volume), by the same decision and 25 Dec 2026 "Adopt as written
+  (Recommended)".
+- `data/next_week_switch.json`: all false (brief; new on this branch from an earlier project, reads as off on main).
+- `data/blend_switch.json`, `scripts/protocol.py`, `later_weeks.py`, `index.html`, `BACKLOG.md`: as on main.
+
+### Still open (not blockers for the switch)
+
+- The guard watches nothing in 2027 until the weekly job gets the four steps listed under "What the weekly job
+  still needs"; the frame step there is now safe with the switch on. Nothing was pushed; blend-train not touched.
+- Plan steps were not exercised by the replay as registered (my FAAB is $0); the one affordable-claim scratch pair
+  did change the claim (Browns to Steelers at Week 14).
+- The decision line "Def, k and volume on" is on `origin/claude/derive-constants`, not yet in this branch's or
+  main's `reports/owner_decisions.jsonl`; it arrives with that branch's merge.
+- No step ran on Opus. Workers' commits carry mixed attribution trailers (task 1 the session's, task 2 the
+  brief's); this commit carries the session's.

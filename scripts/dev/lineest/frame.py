@@ -62,6 +62,11 @@ HERE = Path(__file__).resolve()
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts" / "dev" / "futurenext"))
+sys.path.insert(0, str(HERE.parent))
+
+import control  # noqa: E402
+
+control.force_off()    # the control arm is today's estimate whatever data/line_estimate_switch.json says
 
 import calibrate as C  # noqa: E402
 import kdef  # noqa: E402
@@ -94,6 +99,7 @@ class LineSwap:
     the variant's (team spread, total) for a later week. Nothing else in Data is touched."""
 
     def __init__(self, d, w0: int, table: dict):
+        assert control.is_forced_off(), "the frame needs every line-estimate reader off (control.force_off)"
         self.orig, self.w0, self.table, self.variant = d.lines, w0, table, "e0"
         d.lines = self
 
