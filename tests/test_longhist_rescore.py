@@ -36,36 +36,46 @@ class Rescore(unittest.TestCase):
         self.assertAlmostEqual(p["se"], math.sqrt((0.7 * 0.005) ** 2 + 0.005 ** 2) / 1.7)
         self.assertLess(p["effective_seasons"], 2.0)
 
+    # The wide window is QB, K and DEF only since idea qkd_window (owner, 26 Dec 2026): RB/WR/TE are scored 2021-26
+    # as today, so the window diagnostics below run at QB (2013-26, every season before 2021 pooled only).
+    WIDE = tuple(range(2013, 2027))
+
     def test_se_ratio_and_bar(self):
-        z = {s: 0.5 for s in range(2019, 2027)}
-        r = RR.paths(table(z), "RB")
-        self.assertAlmostEqual(r["se_ratio"], math.sqrt(6 / 8))            # eight equal seasons against six
+        z = {s: 0.5 for s in self.WIDE}
+        r = RR.paths(table(z), "QB")
+        self.assertAlmostEqual(r["se_ratio"], math.sqrt(6 / 14))           # fourteen equal seasons against six
         self.assertTrue(r["se_ratio_ok"])
         noisy = table(z)
-        noisy[2019]["se"] = noisy[2020]["se"] = 0.03                         # thin early fits: the bar fails
-        self.assertFalse(RR.paths(noisy, "RB")["se_ratio_ok"])
+        for s in range(2013, 2021):
+            noisy[s]["se"] = 0.03                                            # thin early fits: the bar fails
+        self.assertFalse(RR.paths(noisy, "QB")["se_ratio_ok"])
+        rb = RR.paths(table({s: 0.5 for s in range(2019, 2027)}), "RB")      # RB: today's six seasons only
+        self.assertAlmostEqual(rb["se_ratio"], 1.0)
+        self.assertEqual(rb["wide"]["pooled_only"], [])
 
     def test_pre2021_season_blocks_only_in_the_diagnostic(self):
-        z = {s: 3.0 for s in range(2019, 2027)}
-        z[2020] = -3.0
-        r = RR.paths(table(z), "RB")
+        z = {s: 3.0 for s in self.WIDE}
+        z[2015] = z[2020] = -3.0
+        r = RR.paths(table(z), "QB")
         self.assertEqual(r["wide"]["season_block"], [])
         self.assertEqual(r["wide"]["path"], "small win")
-        self.assertEqual(r["diag"]["wide_all_seasons_block"]["blocks_pre2021"], [2020])
-        self.assertIsNone(r["diag"]["wide_all_seasons_block"]["path"])
+        self.assertEqual(r["diag"]["wide_all_seasons_block"]["blocks_pre2021"], [2015, 2020])
+        self.assertIsNone(r["diag"]["wide_all_seasons_block"]["path"])     # two seasons in the check: blocked
         self.assertEqual(r["six"]["path"], "small win")
 
     def test_count_with_and_without_pre2021(self):
-        z = {2019: 3.0, 2020: 3.0, 2021: 3.0, 2022: 3.0, 2023: 3.0, 2024: -1.5, 2025: -1.5, 2026: -1.5}
-        r = RR.paths(table(z, se=0.005), "RB")
+        z = {**{s: 3.0 for s in range(2013, 2021)}, 2021: 3.0, 2022: 3.0, 2023: 3.0, 2024: -1.5, 2025: -1.5,
+             2026: -1.5}
+        r = RR.paths(table(z, se=0.005), "QB")
         self.assertEqual(r["wide"]["wins_or_ties"], 3)                       # 3 of 6 from 2021: the count fails
         self.assertIsNone(r["wide"]["path"])
         d = r["diag"]["wide_pre2021_in_count"]
-        self.assertEqual((d["wins_or_ties"], d["of"], d["needed"]), (5, 8, 6))
-        self.assertEqual((d["count_ok"], d["path"]), (False, None))            # 5 of 8 is short of two thirds
-        z[2024] = 0.0
-        d = RR.paths(table(z), "RB")["diag"]["wide_pre2021_in_count"]
-        self.assertEqual((d["wins_or_ties"], d["count_ok"], d["path"]), (6, True, "small win"))
+        self.assertEqual((d["wins_or_ties"], d["of"], d["needed"]), (11, 14, 10))
+        self.assertEqual((d["count_ok"], d["path"]), (True, "small win"))      # the other reading would pass
+        for s in range(2013, 2018):
+            z[s] = -1.5
+        d = RR.paths(table(z), "QB")["diag"]["wide_pre2021_in_count"]
+        self.assertEqual((d["wins_or_ties"], d["count_ok"], d["path"]), (6, False, None))
 
     def test_split_fields_are_the_only_ones_moved(self):
         self.assertEqual(set(RR.SPLIT_FIELDS), {"vol", "vacated", "qb_good_pts", "qb_vol_pts", "qb_up_pts"})
