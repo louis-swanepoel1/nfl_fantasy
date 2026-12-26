@@ -1,6 +1,7 @@
 """The wide adoption window in the experiment harness (own_model_eval.walk_window / by_pos_season(window=)):
 the control scores exactly 0 in every scored season at every position, seasons from 2021 are the six-season
-harness's to the bit, and the default path is unchanged. Synthetic rows; numpy (skips without it)."""
+harness's to the bit, the default path is unchanged, and pre-2021 fits (QB, K, DEF only) lift the six-season cut
+whatever data/fit_seasons.json says. Synthetic rows; numpy (skips without it)."""
 import copy
 import sys
 import unittest
@@ -96,14 +97,17 @@ class WideWindow(unittest.TestCase):
         self.assertTrue(np.array_equal(got[early & D.is_wide], self.base[early & self.D.is_wide], equal_nan=True))
         self.assertFalse(np.array_equal(got[~D.is_wide], self.base[~self.D.is_wide], equal_nan=True))
 
-    def test_rb_fits_from_2018(self):
+    def test_rb_wr_te_not_scored_before_2021(self):
+        # QB, K and DEF only (idea qkd_window): RB/WR/TE wide rows are never scored or trained on
         rows = copy.deepcopy(self.today) + copy.deepcopy(self.wide)
         for r in rows[self.n:]:
-            if r["season"] < 2018 and r["pos"] in ("RB", "WR", "TE") and r.get("actual") is not None:
+            if r["pos"] in ("RB", "WR", "TE") and r.get("actual") is not None:
                 r["actual"] = r["actual"] * 9 + 50
         D, cols = data(rows)
         got = E.walk_window(D, cols, fn, W)
         self.assertTrue(np.array_equal(got, self.base, equal_nan=True))
+        skill = np.isin(D.pos, ["RB", "WR", "TE"])
+        self.assertFalse((~np.isnan(got) & skill & (D.season < 2021)).any())
 
     def test_default_path_unchanged(self):
         self.assertTrue(np.array_equal(E.walk_window(self.D6, self.cols6, fn, None), self.base6, equal_nan=True))
@@ -127,6 +131,37 @@ class WideWindow(unittest.TestCase):
         self.assertGreater(float(w_free[old].sum()), 0.0)
         self.assertTrue(model.fit_seasons()["ramp_cut"])      # restored after the block
         self.assertTrue(np.array_equal(E.ramp_weights(D, idx, 2020), E.ramp_weights(D, idx, 2020, first=None)))
+
+    def test_walk_window_lifts_the_cut_for_pre2021_fits_whatever_the_file_says(self):
+        """walk_window fits every pre-2021 season with the six-season cut lifted (lifted_cut), seasons from 2021
+        with the setting as loaded, and puts model._FIT_SEASONS back afterwards; under either file setting."""
+        import model
+        saved = model._FIT_SEASONS
+        real_fit, real_pred = E.fit_gated, E.predict_gated
+        try:
+            for ramp_cut in (True, False):
+                setting = {"ramp_cut": ramp_cut, "ramp_renorm": False, "warning": None}
+                model._FIT_SEASONS = setting
+                seen = []
+
+                def fit(D, cols, train, pos, s, names, r, calib, opts=None):
+                    seen.append((s, model.fit_seasons()["ramp_cut"], (opts or {}).get("ramp_first")))
+                    return None
+
+                E.fit_gated, E.predict_gated = fit, (lambda D, cols, pair, test, pos, names: 0.0)
+                E.walk_window(self.D, self.cols, fn, W)
+                E.fit_gated, E.predict_gated = real_fit, real_pred
+                self.assertIs(model._FIT_SEASONS, setting, ramp_cut)                    # restored
+                early = [x for x in seen if x[0] < 2021]
+                late = [x for x in seen if x[0] >= 2021]
+                self.assertTrue(early and late)
+                self.assertEqual({x[1] for x in early}, {False}, ramp_cut)               # cut lifted
+                self.assertEqual({x[2] for x in early}, {2012})                          # QB/K/DEF fit from 2012
+                self.assertEqual({x[1] for x in late}, {ramp_cut})                       # as the file has it
+                self.assertEqual({x[2] for x in late}, {None})
+        finally:
+            E.fit_gated, E.predict_gated = real_fit, real_pred
+            model._FIT_SEASONS = saved
 
 
 if __name__ == "__main__":
