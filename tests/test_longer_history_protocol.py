@@ -7,6 +7,8 @@ stored patch reverse-applied in a temp dir, so the default-unchanged checks comp
 """
 import copy
 import importlib.util
+import random
+import re
 import shutil
 import subprocess
 import sys
@@ -56,7 +58,7 @@ class NeedsOld:
 
 
 OLD_TESTS = ("equals_today", "default_unchanged", "rb_wr_te_wide_is_today", "season_check_direct",
-             "patched_is_protocol")
+             "patched_is_protocol", "random_default_unchanged")
 
 
 def cmp(gain, se, n=500, mae=5.0):
@@ -264,6 +266,77 @@ class PooledOnly(NeedsOld, unittest.TestCase):
         with self.assertRaises(RuntimeError) as cm:
             patched.load(protocol_path=bad)
         self.assertIn("regenerate the patch", str(cm.exception))
+
+
+def random_frame(rng, seasons):
+    """A random per-season frame: missing seasons, no-row seasons, se 0, z either side of the -2 cut."""
+    f = {}
+    for s in seasons:
+        if rng.random() < 0.08:
+            continue
+        z = rng.choice([-4, -2.5, -2.01, -2.0, -1, 0, 0, 0.5, 1, 2.5, 3, 5]) + rng.uniform(-0.3, 0.3)
+        se = rng.choice([0.01, 0.02, 0.05, 0])
+        f[s] = cmp(z * se if se else rng.choice([-0.01, 0, 0.02]), se, n=rng.choice([0, 200, 500, 900]))
+    return f
+
+
+class RandomFrames(NeedsOld, unittest.TestCase):
+    """Independent review (qkd-3): random frames, so the claims do not rest on hand-picked cases."""
+
+    def test_random_default_unchanged(self):
+        # 400 random frames (cause, sound, subset, policy pooling, missing 2026, two-season blocks): a call
+        # without pooled_only equals the protocol before the patch, key for key
+        rng = random.Random(20261226)
+        states = set()
+        for _ in range(400):
+            seasons = rng.choice([P.ADOPT_SEASONS, WIDE_QB, tuple(range(2019, 2027))])
+            per = random_frame(rng, seasons)
+            kw = {"seasons": seasons} if seasons != P.ADOPT_SEASONS or rng.random() < 0.3 else {}
+            if rng.random() < 0.3:
+                kw["sound"] = "real"
+            if rng.random() < 0.3:
+                kw["subset"] = cmp(rng.uniform(-0.05, 0.05), 0.02)
+            if rng.random() < 0.3:
+                kw["cause"] = rng.choice([{2025: -3.0, 2026: -1.5}, {2025: -3.0, 2026: 0.0}, {"2025": -2.5, "2026": -1.2}])
+            if rng.random() < 0.2:
+                kw["pooling"] = "policy"
+            today = OLD.verdict(copy.deepcopy(per), **kw)
+            got = P.verdict(copy.deepcopy(per), **kw)
+            self.assertEqual(got["pooled_only"], [])
+            self.assertEqual(strip(got), today, kw)
+            self.assertEqual(P.season_check(per), OLD.season_check(per))
+            self.assertEqual(P.season_blocks(per), OLD.season_blocks(per))
+            states.add((today["path"], today["season_guard"]))
+        # the draw reaches every guard state and an adopting path with and without a guard
+        self.assertTrue({"none", "guard", "blocked"} <= {g for _, g in states})
+        self.assertTrue(any(p and g == "guard" for p, g in states) and any(p and g == "none" for p, g in states))
+
+    def test_random_pooled_only_acts_through_the_pooled_gain_alone(self):
+        # QB window, random frames: the season check, the guard state, the count and seasons_needed are the
+        # six-season frame's; no pre-2021 season is ever named; a verdict differs from the six-season one only
+        # when the pooled gain does (the one route a pooled-only season has)
+        rng = random.Random(626)
+        po = P.pooled_only_seasons(WIDE_QB)
+        moved = 0
+        for _ in range(400):
+            per = random_frame(rng, WIDE_QB)
+            kw = {"sound": "real"} if rng.random() < 0.3 else {}
+            if rng.random() < 0.3:
+                kw["cause"] = {rng.choice([2019, 2020, 2025]): -3.0, 2026: -1.5}
+            v = P.verdict(copy.deepcopy(per), seasons=WIDE_QB, pooled_only=po, **kw)
+            six = P.verdict({s: d for s, d in copy.deepcopy(per).items() if s >= 2021}, **kw)
+            for key in ("season_block", "season_guard", "seasons_needed", "wins_or_ties", "current"):
+                self.assertEqual(v[key], six[key], key)
+            self.assertIsNone(re.search(r"20(1\d|20) clearly worse", repr(v)))
+            self.assertFalse(v["guard"] and v["guard"]["season"] in po)
+            self.assertEqual(v["pooled_only"], [s for s in po if s in per and per[s]["n"]])
+            self.assertEqual(sorted(v["seasons"]), sorted(s for s in per if per[s]["n"]))
+            if (v["adopt"], v["path"]) != (six["adopt"], six["path"]):
+                moved += 1
+                self.assertNotEqual((v["pooled"]["gain"], v["pooled"]["se"]), (six["pooled"]["gain"], six["pooled"]["se"]))
+            if any(s in v["seasons"] for s in po):
+                self.assertGreater(v["pooled"]["n"], six["pooled"]["n"] or 0)
+        self.assertGreater(moved, 0)        # the pooled route is real: old seasons do move verdicts through it
 
 
 if __name__ == "__main__":
