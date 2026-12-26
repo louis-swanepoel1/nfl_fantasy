@@ -225,7 +225,7 @@ env:
     tests.test_status tests.test_switch_board tests.test_switch_inputs tests.test_switch_views tests.test_line_estimate
     tests.test_cards_absence tests.test_auto_sub tests.test_words tests.test_hurt_last_game tests.test_ci_gate tests.test_final_confirmed
     tests.test_fa_check tests.test_healthy_share tests.test_share_part tests.test_ret_note tests.test_qb_changes tests.test_caller_changes tests.test_sub_slot_value tests.test_hurt_this_week tests.test_ruled_long_term tests.test_with_without tests.test_dev_tools tests.test_sched_view
-    tests.test_season_guard tests.test_season_guard_tell tests.test_guard_arm
+    tests.test_season_guard tests.test_season_guard_tell tests.test_guard_arm tests.test_line_guard_wiring
     tests.test_delivery tests.test_drop_rank tests.test_playoff_week_first tests.test_waivers_qb tests.test_waivers_plays tests.test_stash_next tests.test_keeper_stash tests.test_gameclock tests.test_week_timing_j467 tests.test_timing_model tests.test_draft_board tests.test_bracket
     tests.test_rules_volume tests.test_kdef_fetch tests.test_trade_rules tests.test_matrix_pit tests.test_waiver_rules tests.test_start_sit
     tests.test_public_board tests.test_display tests.test_game_wx tests.test_q_backup
@@ -373,6 +373,22 @@ jobs:
             python3 scripts/dev/train_weekly.py overlay ../blend-train/models
           else
             echo "no blend-train branch yet: data/models as checked out"
+          fi
+
+      # The later-week line estimate's params (scripts/line_estimate.py): train_blend.yml re-exports them once a
+      # season to "blend-train" (line_estimate/line_estimate_params.json; train_weekly.le_params). Taken over
+      # data/line_estimate_params.json only when it reads and is for a later season (le_params_overlay); otherwise
+      # the checked-out file stays (a past season's serves today's line, with a page warning). Never fails the build.
+      - name: Line-estimate params from the training branch
+        continue-on-error: true
+        run: |
+          mkdir -p ../line-params
+          if git fetch -q --depth 1 origin blend-train 2>/dev/null \
+              && git cat-file -e FETCH_HEAD:line_estimate/line_estimate_params.json 2>/dev/null; then
+            git show FETCH_HEAD:line_estimate/line_estimate_params.json > ../line-params/line_estimate_params.json
+            python3 scripts/dev/train_weekly.py line-params-overlay ../line-params/line_estimate_params.json
+          else
+            echo "line-estimate params: none on blend-train; data/line_estimate_params.json as checked out"
           fi
 
       # The season guard's weekly state (watch and tell, owner 25 Dec 2026; scripts/season_guard.py): train_blend.yml

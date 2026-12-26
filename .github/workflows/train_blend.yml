@@ -45,7 +45,9 @@ jobs:
     runs-on: ubuntu-latest
     # Measured locally: ~15 minutes with the caches, ~35 with none (store from scratch). A runner is slower and
     # downloads more on a cold cache; past this the job is killed and nothing is committed.
-    timeout-minutes: 90
+    # 130 since the line-estimate steps (26 Dec 2026): the training (~15-50) plus each guard step's own limit
+    # (RB arm 30, params 15, line-estimate guard 30) must fit before the commit step, or nothing commits.
+    timeout-minutes: 130
     env:
       # One thread everywhere: the exports were proven byte-identical across refits single-threaded.
       OMP_NUM_THREADS: "1"
@@ -149,6 +151,9 @@ jobs:
           if [ -d ../blend-train/models ]; then
             python scripts/dev/train_weekly.py overlay ../blend-train/models --season "$SEASON" --week "$((WEEK + 1))"
           fi
+          if [ -f ../blend-train/line_estimate/line_estimate_params.json ]; then
+            python scripts/dev/train_weekly.py line-params-overlay ../blend-train/line_estimate/line_estimate_params.json
+          fi
 
       # The prediction ledger's recorded expert-rank scrapes, read only (an archive of its signals files: no worktree,
       # nothing here can push to it). The rank member's training rows after the history pack's last scrape
@@ -200,6 +205,35 @@ jobs:
           else
             echo "season guard: no off arm on blend-train (guard/rb_share_split/wf/RB.json.gz): nothing to do"
           fi
+
+      # The later-week line estimate's params, once a season (train_weekly.le_params): a no-op in about a second
+      # unless protocol.CURRENT is the season and neither data/line_estimate_params.json nor the branch's copy is
+      # this season's; then the line feed and scripts/dev/lineest/export.py re-export it, and save-store puts it on
+      # the branch (line_estimate/line_estimate_params.json), which board.yml takes. Never fails the job; until it
+      # lands the live readers serve today's line with a page warning.
+      - name: Line-estimate params (once a season)
+        if: success() && steps.pre.outputs.todo == 'true'
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          SEASON: ${{ steps.pre.outputs.season }}
+          WEEK: ${{ steps.pre.outputs.week }}
+        run: python scripts/dev/train_weekly.py line-params --season "$SEASON" --week "$WEEK" --branch ../blend-train
+
+      # The season guard of the later-week line estimate's volume reader (line_estimate_volume, a frame kind;
+      # reports/line_estimate_live.md, "Weekly guard wiring"): the line feed and the season's frame (its group-C
+      # rows only), then its pairs (off today's estimate, on the nested pick) and the state, written with the
+      # RB arm's into guard/season_guard_state.json. Skips in seconds when the season isn't set up (protocol.CURRENT,
+      # this season's params, the reader on, a graded target week). Never fails the job: the result goes into the run
+      # report ("guard_line_estimate") and save-store copies its files only when that says ok.
+      - name: Season guard (line estimate, volume)
+        if: success() && steps.pre.outputs.todo == 'true'
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          SEASON: ${{ steps.pre.outputs.season }}
+          WEEK: ${{ steps.pre.outputs.week }}
+        run: python scripts/dev/train_weekly.py guard-line --season "$SEASON" --week "$WEEK"
 
       # Only a run that finished every step (verify included) commits, and only from main: a failed or partial
       # run never publishes a half-written export. The guard's files go with it only when the guard step said ok.

@@ -26,7 +26,9 @@ RESULT = ROOT / ".cache" / "futurenext" / "lines_b_result.json"
 FEED = ROOT / ".cache" / "futurenext" / "lines_b.json.gz"
 
 
-def export(season: int = 2026) -> dict:
+def export(season: int = 2026, out: Path | None = None, fixture: bool = True) -> dict:
+    """Writes the params to `out` (default data/line_estimate_params.json); the test fixture only when `fixture`
+    (the weekly job passes False: it only re-exports the params, train_weekly.le_params)."""
     res = json.loads(RESULT.read_text())
     nest = res["nested"][str(season)]
     G, _cols = LN.load()
@@ -58,14 +60,16 @@ def export(season: int = 2026) -> dict:
                  "run, 'nested'); prior = last season's final ratings at those settings; base = last season's "
                  "[home sum, home n, away sum, away n] of y. Re-export each season: scripts/dev/lineest/export.py."),
         "season": season, "picked": nest["picked"], "mae_before": nest["mae_before"], "ratings": ratings}
-    (ROOT / "data" / "line_estimate_params.json").write_text(json.dumps(params, indent=1, sort_keys=True) + "\n")
+    Path(out or ROOT / "data" / "line_estimate_params.json").write_text(json.dumps(params, indent=1, sort_keys=True)
+                                                                         + "\n")
     # fixture: this season's games and the feed's pick
     feed = json.loads(gzip.decompress(FEED.read_bytes())).get(str(season), {})
     games = [{k: g[k] for k in ("week", "home", "away", "hs", "as", "spread", "total")} for g in G[season]]
     expect = {w0: {h: {t: v["pick"] for t, v in d.items()} for h, d in hs.items()} for w0, hs in feed.items()}
     fix = {"season": season, "games": games, "pick": expect}
-    out = ROOT / "tests" / "data" / f"line_estimate_{season}.json"
-    out.write_text(json.dumps(fix, separators=(",", ":"), sort_keys=True) + "\n")
+    if fixture:
+        fx = ROOT / "tests" / "data" / f"line_estimate_{season}.json"
+        fx.write_text(json.dumps(fix, separators=(",", ":"), sort_keys=True) + "\n")
     worst, n = check(fix, params)
     print(json.dumps({"season": season, "picked": nest["picked"], "fixture_lines": n, "max_abs_diff": worst}))
     assert worst <= 0.1 + 1e-9, worst
