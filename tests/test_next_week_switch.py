@@ -1,4 +1,5 @@
-"""Next week on this week's recipe (blend_live next_week_switch; data/next_week_switch.json, every position OFF;
+"""Next week on this week's recipe (blend_live next_week_switch; data/next_week_switch.json: WR on by the owner's
+word of 26 Dec 2026 after the version-21 re-check, reports/next_week_wr_on.md; RB and TE off;
 reports/future_next_week.md, test A). Standard library only, no network: test_blend_live's synthetic exports and
 rows. Covers: off, missing or unreadable switch = next week's numbers exactly today's; on for one position = that
 position's next week from this week's recipe on next week's row (no ranks), other positions untouched, this week
@@ -59,11 +60,16 @@ class NextWeek(Base):
 
 
 class SwitchFile(unittest.TestCase):
-    def test_repo_file_has_every_position_off(self):
-        self.assertEqual(BL.load_next_switch(), OFF)
+    def test_repo_file_has_wr_on_and_rb_te_off(self):
+        # owner, 26 Dec 2026: "Re-check, then on (Recommended)": WR only, after the version-21 re-check passed
+        self.assertEqual(BL.load_next_switch(), {"RB": False, "WR": True, "TE": False})
         doc = json.loads(BL.NEXT_SWITCH.read_text())
-        self.assertIn("reports/future_next_week.md", doc["note"])
-        self.assertIn("owner", doc["note"])
+        self.assertIs(doc["positions"]["WR"], True)
+        self.assertIs(doc["positions"]["RB"], False)
+        self.assertIs(doc["positions"]["TE"], False)
+        self.assertEqual(set(doc["positions"]), {"RB", "WR", "TE"})
+        for ref in ("reports/future_next_week.md", "reports/next_week_wr_on.md", "owner", "26 Dec 2026"):
+            self.assertIn(ref, doc["note"])
 
     def test_missing_or_unreadable_is_off(self):
         with tempfile.TemporaryDirectory() as d:
@@ -78,9 +84,8 @@ class SwitchFile(unittest.TestCase):
 class Off(NextWeek):
     def test_off_missing_and_default_give_todays_numbers(self):
         base = self.run_next({})
-        for sw in (OFF, None):
-            out = self.run_next(sw)
-            self.assertEqual(out[:4], base[:4])
+        out = self.run_next(OFF)
+        self.assertEqual(out[:4], base[:4])
         with mock.patch.object(BL, "NEXT_SWITCH", self.root / "missing.json"):
             self.assertEqual(self.run_next(None)[:4], base[:4])
         mv, pv, nv, warn, summ = base
@@ -98,6 +103,11 @@ class Off(NextWeek):
 
 
 class On(NextWeek):
+    def test_default_reads_the_repo_file_wr_on(self):
+        """No next_switch argument: the repo file (WR on, RB and TE off) decides, exactly as {"WR": True}."""
+        self.assertEqual(self.run_next(None)[:4], self.run_next({"WR": True})[:4])
+        self.assertEqual(self.run_next(None)[4]["next_recipe"], {"WR": "this_week"})
+
     def test_on_for_wr_uses_this_weeks_recipe_on_next_weeks_row(self):
         off = self.run_next(OFF)
         mv, pv, nv, warn, summ = self.run_next({"WR": True})

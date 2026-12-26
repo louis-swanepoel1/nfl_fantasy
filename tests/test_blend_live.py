@@ -603,9 +603,12 @@ class Whitelist(Base):
 
     def test_blended_values_carry_nothing_but_the_whitelist(self):
         out_mv, out_pv, out_nv, *_ = self.run_apply(pv={"1": entry(4.0)})
-        for vals, src in ((out_mv, values()), (out_nv, values(h=8.0))):
+        # next week on this week's recipe (data/next_week_switch.json, WR on) adds only today's next-week number
+        # beside the new one and the recipe's name (blend_live module docstring), never a member or rank
+        nxt = {"next_recipe", "later_healthy", "later_mean"}
+        for vals, src, extra in ((out_mv, values(), set()), (out_nv, values(h=8.0), nxt)):
             for sid, e in vals.items():
-                self.assertLessEqual(set(e) - set(src[sid]), {"recipe", "lean", "median_raw"}, sid)
+                self.assertLessEqual(set(e) - set(src[sid]), {"recipe", "lean", "median_raw"} | extra, sid)
         self.assertEqual(leaks(out_mv), [])
 
     def test_the_scan_catches_a_deliberate_leak(self):
