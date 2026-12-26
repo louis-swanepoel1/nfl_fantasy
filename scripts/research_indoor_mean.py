@@ -232,7 +232,8 @@ def _frame(pos):
                 fields=(S.get("inputs") or {}).get("fields"), pid=M.pid[has], key=key[has],
                 y=M.y[has], median=fr["served"][has], mean=mean[has], cmean=cm[has], lw=lw[has], role=role[has],
                 roof=roof[has], season=M.season[has], week=M.week[has], tg=tg[has], game=M.cluster[has],
-                all_y=M.y[ok], all_median=fr["served"][ok])
+                all_y=M.y[ok], all_median=fr["served"][ok], team=np.array(M.team, dtype=object)[has],
+                ev={c: x[has] for c, x in cols.items()})
 
 
 def _lead_backs_sanity():
@@ -455,6 +456,536 @@ def measure() -> dict:
     return out
 
 
+# ---- task T2: the registered primary and diagnostics (functions only; every constant above is frozen) ----
+SCORE_FILE = RUNS / "t2-score.json"
+CLOSE_PTS = 2.0                                    # close pairs: medians within 2 points (dev/rainx.CLOSE)
+G_GRID = tuple(round(-0.10 + 0.01 * i, 2) for i in range(26))      # the constant-g curve: -0.10 .. +0.15
+ADD_CLIP = 1.5
+SIM_CACHE = SCRATCH / "rangespread"                # sim_matchups_<season>_<week>.json, 2023-26 (read only)
+PREGAME = ROOT / ".cache" / "checkdown" / "sim_proj_pregame.json"   # sim_fit.pregame_projections' file (read only)
+BRIER_N = 5000
+
+
+def _t2_frame():
+    import numpy as np
+    frames = [_frame(pos) for pos in POSITIONS]
+    F = _stack(frames)
+    F["pos"] = np.concatenate([np.full(len(f["y"]), f["pos"], dtype=object) for f in frames])
+    F["key"] = np.concatenate([f["key"] for f in frames])
+    F["team"] = np.concatenate([f["team"] for f in frames])
+    for c in ("qb_good_delta", "q_swap", "om_newqb", "om_ret"):
+        F["ev_" + c] = np.concatenate([f["ev"].get(c, np.full(len(f["y"]), np.nan)) for f in frames])
+    known = F["roof"] != ""
+    F = {k: v[known] for k, v in F.items()}
+    F["t"] = F["season"].astype(int) * 100 + F["week"].astype(int)
+    return F
+
+
+def _cse(d, cl):
+    """Mean of d and its SE with clusters cl (dev/rainx.paired's form)."""
+    import numpy as np
+    n = len(d)
+    if n == 0:
+        return 0.0, None
+    u, inv = np.unique(cl, return_inverse=True)
+    sums = np.bincount(inv, weights=d - d.mean())
+    se = float((sums ** 2).sum()) ** 0.5 / n * (len(u) / max(len(u) - 1, 1)) ** 0.5
+    return float(d.mean()), se
+
+
+def _pair(F, new, m):
+    """The paired comparison of the control mean and `new` on rows m, squared error, team-game clusters."""
+    y, a = F["y"][m], F["mean"][m]
+    ea, eb = (y - a) ** 2, (y - new[m]) ** 2
+    g, se = _cse(ea - eb, F["tg"][m])
+    n = int(m.sum())
+    return {"gain": g, "se": se, "z": (g / se if se else 0.0), "n": n, "gain_1e6": g * 1e6, "se_1e6": (se or 0.0) * 1e6,
+            "mae_a": float(ea.mean()) if n else None,
+            "mae_b": float(eb.mean()) if n else None, "pct": (g / float(ea.mean()) if n and ea.mean() else None)}
+
+
+def _paired(F, new):
+    import numpy as np
+    per = {int(s): _pair(F, new, F["season"] == s) for s in TARGETS}
+    return per, _pair(F, new, np.ones(len(F["y"]), bool))
+
+
+def _earlier(F, tm, a, b, vals):
+    """For every week t of the frame: sums over EARLIER rows (t' < t) of tm & a and tm & b. vals: {name: array}.
+    Returns (weeks, {name_in, name_out: array over weeks}), n_in and n_out included."""
+    import numpy as np
+    ts, inv = np.unique(F["t"], return_inverse=True)
+    out = {}
+    for tag, m in (("in", tm & a), ("out", tm & b)):
+        w = m.astype(float)
+        for name, v in {"n": np.ones(len(w)), **vals}.items():
+            tot = np.bincount(inv, weights=w * v, minlength=len(ts))
+            out[f"{name}_{tag}"] = np.concatenate([[0.0], np.cumsum(tot)[:-1]])     # exclusive: earlier weeks only
+    return ts, inv, out
+
+
+def _shrink(n, k):
+    import numpy as np
+    return np.where(n + k > 0, n / np.maximum(n + k, 1e-9), 0.0)
+
+
+def _g_series(F, tm, ind, outd, k, form="mult", flat=False):
+    """g (or the additive a) for every week of the frame, from earlier graded target rows only."""
+    import numpy as np
+    ts, inv, E = _earlier(F, tm, ind, outd, {"y": F["y"], "m": F["mean"]})
+    if flat:                                    # one value a season: the first week's (every earlier season, none of this one)
+        first = {}
+        for i, t in enumerate(ts):
+            first.setdefault(int(t) // 100, i)
+        idx = np.array([first[int(t) // 100] for t in ts])
+        E = {q: v[idx] for q, v in E.items()}
+    ready = (E["n_in"] >= MIN_IN) & (E["n_out"] >= MIN_OUT)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        if form == "mult":
+            raw = (E["y_in"] / E["m_in"]) / (E["y_out"] / E["m_out"]) - 1.0
+            g = np.clip(_shrink(E["n_in"], k) * raw, -CLIP, CLIP)
+        else:
+            raw = (E["y_in"] - E["m_in"]) / E["n_in"] - (E["y_out"] - E["m_out"]) / E["n_out"]
+            g = np.clip(_shrink(E["n_in"], k) * raw, -ADD_CLIP, ADD_CLIP)
+    g = np.where(ready & np.isfinite(g), g, 0.0)
+    return ts, inv, g, {"raw": np.where(ready & np.isfinite(raw), raw, np.nan), "n_in": E["n_in"], "n_out": E["n_out"]}
+
+
+def _lift(F, tm, ind, outd, k, form="mult", flat=False):
+    import numpy as np
+    ts, inv, g, info = _g_series(F, tm, ind, outd, k, form, flat)
+    gr = g[inv]
+    hit = tm & ind
+    new = np.where(hit, np.maximum(F["mean"] * (1 + gr) if form == "mult" else F["mean"] + gr, 0.0), F["mean"])
+    return new, {"ts": ts, "g": g, **info}
+
+
+def _ratio_se(F, m):
+    """R = sum(points)/sum(mean) on rows m and its delta-method SE, team-game clusters."""
+    import numpy as np
+    y, mu = F["y"][m], F["mean"][m]
+    R = y.sum() / mu.sum()
+    _, inv = np.unique(F["tg"][m], return_inverse=True)
+    s = np.bincount(inv, weights=y - R * mu)
+    return float(R), float((s ** 2).sum() ** 0.5 / mu.sum())
+
+
+def _per_role(F, roles, ind, outd, k):
+    """k600 with a separate g for each open role cell, kept separate only in weeks where the two roles' raw gaps
+    (earlier rows) differ by 2 SE of the difference (delta-method SEs, team-game clusters, the roles taken as
+    independent) and each role has its own 300 indoor / 600 outdoor earlier rows; else the one pooled g."""
+    import numpy as np
+    tm = np.isin(F["role"], roles)
+    ts, inv, gp, _ = _g_series(F, tm, ind, outd, k)
+    g_role = {r: gp.copy() for r in roles}
+    split = np.zeros(len(ts), bool)
+    if len(roles) == 2:
+        for i, t in enumerate(ts):
+            e = F["t"] < t
+            st = {}
+            for r in roles:
+                a, b = e & (F["role"] == r) & ind, e & (F["role"] == r) & outd
+                if a.sum() < MIN_IN or b.sum() < MIN_OUT:
+                    st = None
+                    break
+                (ri, si), (ro, so) = _ratio_se(F, a), _ratio_se(F, b)
+                q = ri / ro
+                st[r] = (q - 1.0, q * ((si / ri) ** 2 + (so / ro) ** 2) ** 0.5, int(a.sum()))
+            if not st:
+                continue
+            (r1, s1, _), (r2, s2, _) = st[roles[0]], st[roles[1]]
+            if abs(r1 - r2) >= 2.0 * (s1 ** 2 + s2 ** 2) ** 0.5:
+                split[i] = True
+                for r in roles:
+                    raw, _, n = st[r]
+                    g_role[r][i] = float(np.clip(n / (n + k) * raw, -CLIP, CLIP))
+    new = F["mean"].copy()
+    for r in roles:
+        hit = (F["role"] == r) & ind
+        new[hit] = np.maximum(F["mean"][hit] * (1 + g_role[r][inv][hit]), 0.0)
+    return new, {"ts": ts, "g_role": g_role, "split": split}
+
+
+def _g_by_season(ts, g):
+    import numpy as np
+    out = {}
+    for s in TARGETS:
+        m = (ts // 100) == s
+        if m.any():
+            x = g[m]
+            out[str(s)] = {"first": float(x[0]), "last": float(x[-1]), "mean": float(np.mean(x)), "min": float(np.min(x)),
+                           "max": float(np.max(x)), "weeks_lifted": int((x != 0).sum()), "weeks": int(m.sum())}
+    return out
+
+
+def _miss(F, new, m):
+    import numpy as np
+    out = {"rows": int(m.sum())}
+    for tag, mu in (("before", F["mean"]), ("after", new)):
+        r = F["y"][m] - mu[m]
+        out[tag] = {"mae": float(np.abs(r).mean()), "rmse": float((r ** 2).mean() ** 0.5), "leftover": float(r.mean()),
+                    "ratio": float(F["y"][m].sum() / mu[m].sum())}
+    return out
+
+
+def _pick_right(F, num, touch=None):
+    """Close pairs: same season, week and position, served medians within CLOSE_PTS; right = the one `num` ranks
+    higher scored more (a tie in either counts half). Returns (rate, pairs, the picks as an array)."""
+    import numpy as np
+    hit, tot, picks = 0.0, 0, []
+    grp = np.array([f"{t}|{p}" for t, p in zip(F["t"], F["pos"])], dtype=object)
+    order = np.argsort(grp, kind="stable")
+    bounds = np.flatnonzero(np.r_[True, grp[order][1:] != grp[order][:-1], True])
+    for a, b in zip(bounds[:-1], bounds[1:]):
+        m = order[a:b]
+        if len(m) < 2:
+            continue
+        i, j = np.triu_indices(len(m), 1)
+        i, j = m[i], m[j]
+        c = np.abs(F["median"][i] - F["median"][j]) <= CLOSE_PTS
+        if touch is not None:
+            c &= touch[i] | touch[j]
+        i, j = i[c], j[c]
+        dn, dy = np.sign(num[i] - num[j]), np.sign(F["y"][i] - F["y"][j])
+        hit += float(np.where((dn == 0) | (dy == 0), 0.5, (dn == dy).astype(float)).sum())
+        tot += len(i)
+        picks.append(dn)
+    return (hit / tot if tot else None), int(tot), (np.concatenate(picks) if picks else np.zeros(0))
+
+
+def _readings(F, hit, picked_k, g_now):
+    """derivation_protocol section 1 for one constant g on the rows `hit` (indoor target rows): the nested
+    walk-forward pick, the pooled optimum with a team-game bootstrap interval, the plateau centre."""
+    import numpy as np
+    y, mu, tg, se_ = F["y"][hit], F["mean"][hit], F["tg"][hit], F["season"][hit]
+    gains = np.array([((y - mu) ** 2 - (y - mu * (1 + g)) ** 2) for g in G_GRID])      # grid x rows
+    tot = gains.mean(axis=1)
+    best = int(np.argmax(tot))
+    within = []
+    for i, g in enumerate(G_GRID):
+        d, s = _cse(gains[best] - gains[i], tg)
+        if i == best or (s and d <= s):
+            within.append(g)
+    nested = {}
+    for s in TARGETS:
+        e = se_ < s
+        nested[str(s)] = 0.0 if not e.any() else float(G_GRID[int(np.argmax(gains[:, e].sum(axis=1)))])
+    nest_gain = np.concatenate([gains[G_GRID.index(round(nested[str(s)], 2))][se_ == s] if nested[str(s)] else
+                                np.zeros(int((se_ == s).sum())) for s in TARGETS])
+    nest_tg = np.concatenate([tg[se_ == s] for s in TARGETS])
+    ng, nse = _cse(nest_gain, nest_tg)
+    u, inv = np.unique(tg, return_inverse=True)
+    num, den = np.bincount(inv, weights=mu * (y - mu)), np.bincount(inv, weights=mu * mu)
+    opt = float(num.sum() / den.sum())
+    rng = np.random.default_rng(7)
+    idx = rng.integers(0, len(u), size=(1000, len(u)))
+    bs = num[idx].sum(axis=1) / den[idx].sum(axis=1)
+    return {"rows": int(hit.sum()), "grid": list(G_GRID), "curve_gain": [float(x) for x in tot],
+            "grid_best": float(G_GRID[best]), "grid_edge_is_best": bool(best in (0, len(G_GRID) - 1)),
+            "nested_pick_by_season": nested, "nested_pick_for_2026": nested["2026"],
+            "nested_gain": {"gain": ng, "se": nse, "z": (ng / nse if nse else 0.0)},
+            "pooled_optimum": opt, "bootstrap_95": [float(np.percentile(bs, 2.5)), float(np.percentile(bs, 97.5))],
+            "bootstrap_se": float(bs.std()), "bootstrap": bs,
+            "plateau": [float(min(within)), float(max(within))], "plateau_centre": float(np.median(within)),
+            "registered_form": {"k_for_2026": picked_k, "g_latest_week": g_now},
+            "control_zero_in_interval": bool(np.percentile(bs, 2.5) <= 0 <= np.percentile(bs, 97.5))}
+
+
+def _range_cover(F, new, hit):
+    """Share of rows inside the card's p10-p90 (sim.published_range on the mean, shown = the served median, expected
+    to play), before and after. Read only."""
+    import numpy as np
+    import sim
+    params, rp = sim._params(None), sim.load_range_params()
+    out = {}
+    for tag, mu in (("before", F["mean"]), ("after", new)):
+        ins = lo = hi = n = 0
+        wid = 0.0
+        for i in np.where(hit)[0]:
+            r = sim.published_range(str(F["pos"][i]), float(mu[i]), 1.0, params, rp, shown=float(F["median"][i]))
+            if not r:
+                continue
+            n += 1
+            ins += r["p10"] <= F["y"][i] <= r["p90"]
+            lo += F["y"][i] < r["p10"]
+            hi += F["y"][i] > r["p90"]
+            wid += r["p90"] - r["p10"]
+        out[tag] = {"rows": n, "inside": ins / max(n, 1), "below_p10": lo / max(n, 1), "above_p90": hi / max(n, 1),
+                    "avg_width": wid / max(n, 1)}
+    return out
+
+
+def _team_total(F, new, hit):
+    """The registered fallback (run beside the Brier companion too): team-weeks with an indoor target player,
+    actual minus the sum of means over the team's graded RB/WR/TE rows, before and after."""
+    import numpy as np
+    u, inv = np.unique(F["tg"], return_inverse=True)
+    has = np.bincount(inv, weights=hit.astype(float)) > 0
+    ya, a, b = (np.bincount(inv, weights=v)[has] for v in (F["y"], F["mean"], new))
+    d = (ya - a) ** 2 - (ya - b) ** 2
+    se = float(d.std(ddof=1) / len(d) ** 0.5)
+    return {"team_weeks": int(has.sum()), "bias_before": float((ya - a).mean()), "bias_after": float((ya - b).mean()),
+            "bias_se": float((ya - a).std(ddof=1) / len(d) ** 0.5),
+            "sq_err_before": float(((ya - a) ** 2).mean()), "sq_err_after": float(((ya - b) ** 2).mean()),
+            "gain": float(d.mean()), "se": se, "z": float(d.mean() / se) if se else 0.0,
+            "bias_toward_zero": bool(abs((ya - b).mean()) <= abs((ya - a).mean()))}
+
+
+def _brier_companion(g_of, target_pos, indoor_roofs):
+    """Weekly matchup win-odds Brier through sim.py, sim_fit.brier's method (lineups from the league's matchups,
+    sim.fit on rows before the week with the live spread and lineup_dnp_factor, simulate_matchup seed 7), the
+    control means against the lifted ones on the same draws and the same fitted parameters, paired by matchup.
+    The lift: every row of a target position whose team plays under an indoor roof that week, proj x (1 + g(week))."""
+    import csv
+    import json
+    import sim
+    import sim_fit as SF
+
+    def cached(path, name, max_age=None):                                   # no network: caches only
+        for d in (SIM_CACHE, ROOT / ".cache"):
+            f = d / f"sim_{name}.json"
+            if f.exists():
+                return json.loads(f.read_text())
+        raise FileNotFoundError(name)
+    SF.sleeper_json = cached
+    raw = SF.load_rows()
+    proj = json.loads(PREGAME.read_text())
+    SF.check_pregame(proj["proj"])
+    rows = SF.attach(raw, proj["proj"], SF.reserve_status())
+    roof = {}
+    with (ROOT / ".cache" / "games.csv").open(newline="") as fh:
+        for g in csv.DictReader(fh):
+            if g.get("game_type") == "REG":
+                for t in (g["home_team"], g["away_team"]):
+                    roof[(int(g["season"]), int(g["week"]), sim.nflverse_team(t))] = (g.get("roof") or "").strip().lower()
+    lifted, n_lift = [], 0
+    for r in rows:
+        g = g_of.get(r["season"] * 100 + r["week"], 0.0)
+        if g and r["pos"] in target_pos and roof.get((r["season"], r["week"], sim.nflverse_team(r["team"]))) in indoor_roofs:
+            lifted.append({**r, "proj": max(r["proj"] * (1 + g), 0.0)})
+            n_lift += 1
+        else:
+            lifted.append(r)
+    live = json.loads(sim.PARAMS_PATH.read_text())
+    opp, players, scoring = SF.opponents(), SF.sleeper_players(), SF.sim_scoring()
+    have = {(r["season"], r["week"]) for r in rows}
+    detail, skipped = [], []
+    for season in (2023, 2024, 2025, 2026):
+        for w in range(2, 18):
+            if (season, w) not in have:
+                continue
+            try:
+                games = SF.league_weeks(season, [w])[w]
+            except (FileNotFoundError, KeyError):
+                skipped.append([season, w, "no cached league matchups"])
+                continue
+            params = sim.fit(rows, season, w)
+            params["lineup_dnp_factor"] = live.get("lineup_dnp_factor", 1.0)
+            params["spread"] = live.get("spread")
+            fb = SF.sleeper_proj_points(season, w, scoring)
+            arms = []
+            for rr in (rows, lifted):
+                by_id = {r["sleeper_id"]: r for r in rr if r["season"] == season and r["week"] == w and r.get("sleeper_id")}
+                teams = {}
+                for m in games:
+                    lp, _ = SF.lineup_players(m, by_id, players, fb, opp, season, w)
+                    teams[m["roster_id"]] = ({**m, "points": SF.team_points(m, by_id)}, lp)
+                arms.append(teams)
+            by_match = {}
+            for rid, (m, _) in arms[0].items():
+                if m.get("matchup_id"):
+                    by_match.setdefault(m["matchup_id"], []).append(rid)
+            for mid, rids in sorted(by_match.items()):
+                if len(rids) != 2:
+                    continue
+                a, b = rids
+                ma, mb = arms[0][a][0], arms[0][b][0]
+                if not (ma.get("points") or mb.get("points")):
+                    continue
+                y = 1.0 if ma["points"] > mb["points"] else 0.0 if ma["points"] < mb["points"] else 0.5
+                ps = [sim.simulate_matchup(t[a][1], t[b][1], None, n=BRIER_N, seed=7, params=params)["win_prob"] for t in arms]
+                moved = sum(abs(x["proj"] - z["proj"]) > 1e-12 for q in (a, b) for x, z in zip(arms[0][q][1], arms[1][q][1]))
+                detail.append({"season": season, "week": w, "y": y, "p_control": ps[0], "p_lifted": ps[1], "starters_lifted": int(moved)})
+            print("brier", season, w, len(detail), flush=True)
+    return detail, {"rows_lifted": n_lift, "skipped": skipped, "sources": proj.get("sources"),
+                    "pregame_file": str(PREGAME), "matchups": str(SIM_CACHE), "sims": BRIER_N}
+
+
+def _brier_stats(detail):
+    import numpy as np
+    out = {}
+    for tag, sel in [("all", None)] + [(str(s), s) for s in (2023, 2024, 2025, 2026)]:
+        d = [x for x in detail if sel is None or x["season"] == sel]
+        if not d:
+            continue
+        y, a, b = (np.array([x[k] for x in d]) for k in ("y", "p_control", "p_lifted"))
+        diff = (a - y) ** 2 - (b - y) ** 2                      # + = the lifted odds are better
+        se = float(diff.std(ddof=1) / len(d) ** 0.5) if len(d) > 1 else 0.0
+        out[tag] = {"matchups": len(d), "brier_control": float(((a - y) ** 2).mean()), "brier_lifted": float(((b - y) ** 2).mean()),
+                    "gain": float(diff.mean()), "se": se, "z": (float(diff.mean() / se) if se else 0.0),
+                    "gain_1e6": float(diff.mean()) * 1e6, "se_1e6": se * 1e6,
+                    "matchups_moved": int(sum(1 for x in d if x["starters_lifted"])),
+                    "max_abs_odds_move": float(np.abs(a - b).max())}
+    return out
+
+
+def score() -> dict:
+    import json
+    import numpy as np
+    gate = json.loads(GATE_FILE.read_text())
+    if not gate.get("open"):
+        print("T2 not run: gate shut")
+        return {}
+    T = tuple(gate["target_set"])
+    reg = P.Registry(REG)
+    F = _t2_frame()
+    n = len(F["y"])
+    ind, outd, dome = np.isin(F["roof"], INDOOR), np.isin(F["roof"], OUTDOOR), F["roof"] == "dome"
+    tm = np.isin(F["role"], T)
+    hit = tm & ind
+    allrows = np.ones(n, bool)
+    print("rows", n, "indoor T", int(hit.sum()), "T", T, flush=True)
+
+    # ---- the primary: k nested by season ----
+    byk = {k: _lift(F, tm, ind, outd, k) for k in K_GRID}
+    sse = {k: {s: float((((F["y"] - byk[k][0]) ** 2)[hit & (F["season"] == s)]).sum()) for s in TARGETS} for k in K_GRID}
+    k_of, k_table = {}, {}
+    for s in TARGETS:
+        before = [q for q in TARGETS if q < s]
+        if not before:
+            k_of[s] = K_FIXED
+            continue
+        tot = {k: sum(sse[k][q] for q in before) for k in K_GRID}
+        lo = min(tot.values())
+        k_of[s] = max(k for k in K_GRID if tot[k] <= lo + 1e-9)             # ties: the larger k
+        k_table[str(s)] = {str(k): round(tot[k] - tot[K_GRID[0]], 4) for k in K_GRID}
+    prim = F["mean"].copy()
+    g_prim = np.zeros(len(byk[K_FIXED][1]["ts"]))
+    ts = byk[K_FIXED][1]["ts"]
+    for s in TARGETS:
+        m = F["season"] == s
+        prim[m] = byk[k_of[s]][0][m]
+        g_prim[(ts // 100) == s] = byk[k_of[s]][1]["g"][(ts // 100) == s]
+
+    variants = {"indoor_mean_mult": (prim, hit, {"k_by_season": {str(s): k_of[s] for s in TARGETS}, "g_by_season": _g_by_season(ts, g_prim),
+                                                 "k_choice_sq_err_vs_k0_on_earlier_seasons": k_table})}
+    variants["k600"] = (byk[600][0], hit, {"g_by_season": _g_by_season(ts, byk[600][1]["g"])})
+    variants["k0"] = (byk[0][0], hit, {"g_by_season": _g_by_season(ts, byk[0][1]["g"])})
+    roles_open = [r for r in gate["open"] if r in ROLES]
+    pr_new, pr_info = _per_role(F, roles_open, ind, outd, K_FIXED)
+    variants["per_role"] = (pr_new, hit, {"weeks_kept_separate": int(pr_info["split"].sum()), "weeks": int(len(pr_info["split"])),
+                                          "g_by_season": {r: _g_by_season(pr_info["ts"], g) for r, g in pr_info["g_role"].items()}})
+    tm_all = np.isin(F["role"], ROLES)
+    x, inf = _lift(F, tm_all, ind, outd, K_FIXED)
+    variants["all_skill"] = (x, tm_all & ind, {"g_by_season": _g_by_season(inf["ts"], inf["g"])})
+    tm_lead = F["role"] == "lead"
+    x, inf = _lift(F, tm_lead, ind, outd, K_FIXED)
+    variants["lead_only"] = (x, tm_lead & ind, {"g_by_season": _g_by_season(inf["ts"], inf["g"])})
+    x, inf = _lift(F, tm, dome, outd, K_FIXED)        # closed-roof rows: not lifted, and in neither ratio
+    variants["dome_only"] = (x, tm & dome, {"g_by_season": _g_by_season(inf["ts"], inf["g"]),
+                                           "note": "closed-roof rows are not lifted and are in neither ratio"})
+    x, inf = _lift(F, tm, ind, outd, K_FIXED, form="add")
+    variants["additive"] = (x, hit, {"a_points_by_season": _g_by_season(inf["ts"], inf["g"])})
+    x, inf = _lift(F, tm, ind, outd, K_FIXED, flat=True)
+    variants["flat_all_weeks"] = (x, hit, {"g_by_season": _g_by_season(inf["ts"], inf["g"])})
+    variants["control"] = (F["mean"].copy(), hit, {})
+
+    base_rate, pairs, base_picks = _pick_right(F, F["median"])
+    t_rate, t_pairs, _ = _pick_right(F, F["median"], touch=hit)
+    results = {}
+    for name, (new, sub, extra) in variants.items():
+        per, pooled = _paired(F, new)
+        subset = _pair(F, new, sub)
+        v = P.verdict(per, subset=subset, sound=SOUND, registry_entry=reg.entry(IDEA, name))
+        _, _, picks = _pick_right(F, F["median"])       # the ranking number is the median, which no variant moves
+        res = {"per_season": per, "pooled_rows": pooled, "subset": subset, "verdict": v,
+               "miss": {"indoor_target_rows": _miss(F, new, sub), "all_rows": _miss(F, new, allrows)},
+               "rows_changed": int((np.abs(new - F["mean"]) > 1e-12).sum()),
+               "median_changed_rows": 0, "pick_right_close_pairs": {"rate": base_rate, "pairs": pairs,
+                                                                   "changed_picks": int((picks != base_picks).sum())},
+               "team_total": _team_total(F, new, sub), **extra}
+        results[name] = res
+        print(f"{name:17s} pooled {v['pooled']['gain']:+.5f} z {v['pooled']['z']} pct {v['pooled']['pct']} | subset z {subset['z']:+.2f} "
+              f"n {subset['n']} | {v['verdict']} path {v['path']} | seasons z " + " ".join(f"{per[s]['z']:+.2f}" for s in TARGETS), flush=True)
+    assert results["control"]["pooled_rows"]["gain"] == 0.0 and all(results["control"]["per_season"][s]["gain"] == 0.0 for s in TARGETS)
+
+    # ---- the three readings (derivation_protocol section 1), and the roles apart (section 2) ----
+    read = {"T": _readings(F, hit, k_of[2026], float(g_prim[-1]))}
+    for r in roles_open:
+        read[r] = _readings(F, (F["role"] == r) & ind, None, None)
+    if len(roles_open) == 2:
+        # the same clusters cannot be resampled jointly across two row sets here: the two optima's bootstrap SEs, taken as independent
+        a, b = read[roles_open[0]], read[roles_open[1]]
+        sd = (a["bootstrap_se"] ** 2 + b["bootstrap_se"] ** 2) ** 0.5
+        read["interaction"] = {"cells": roles_open, "difference": a["pooled_optimum"] - b["pooled_optimum"], "se": sd,
+                               "z": (a["pooled_optimum"] - b["pooled_optimum"]) / sd,
+                               "differs_by_2se": bool(abs(a["pooled_optimum"] - b["pooled_optimum"]) >= 2 * sd)}
+    for v in read.values():
+        v.pop("bootstrap", None)
+
+    # ---- subsets (own_views' events where the frame has the columns) and the card range ----
+    wk = F["week"].astype(int)
+    qb = (np.nan_to_num(F["ev_q_swap"]) > 0) | (np.nan_to_num(F["ev_om_newqb"]) > 0)
+    subsets = {"lead": F["role"] == "lead", "other_rb": F["role"] == "other_rb", "dome": dome, "closed": F["roof"] == "closed",
+               "weeks 1-6": wk <= 6, "weeks 7-12": (wk >= 7) & (wk <= 12), "weeks 13+": wk >= 13,
+               "QB change (q_swap or om_newqb)": qb, "returner (om_ret)": np.nan_to_num(F["ev_om_ret"]) > 0,
+               "median 10+": F["median"] >= 10, "median under 10": F["median"] < 10}
+    views = {}
+    for nm in ("indoor_mean_mult", "per_role"):
+        views[nm] = {}
+        for lab, m in subsets.items():
+            mm = hit & m
+            if mm.sum() >= 20:
+                c = _pair(F, variants[nm][0], mm)
+                views[nm][lab] = {**{q: c[q] for q in ("gain", "se", "z", "n", "pct")}, "thin": bool(mm.sum() < THIN_ROWS),
+                                  "leftover_before": float((F["y"] - F["mean"])[mm].mean()),
+                                  "leftover_after": float((F["y"] - variants[nm][0])[mm].mean())}
+    cover = {nm: _range_cover(F, variants[nm][0], hit) for nm in ("indoor_mean_mult", "per_role")}
+    mean_rank = {"note": "never the ranking number: close pairs ranked on the MEAN instead, before and after (diagnostic)",
+                 "before": _pick_right(F, F["mean"], touch=hit)[0], "after": _pick_right(F, prim, touch=hit)[0], "pairs": t_pairs}
+
+    # ---- the companion: matchup win-odds Brier through the sim ----
+    comp = {}
+    if "--no-brier" not in sys.argv:
+        for nm, g, roofs in (("indoor_mean_mult", g_prim, INDOOR),):
+            detail, info = _brier_companion({int(t): float(x) for t, x in zip(ts, g)}, ("RB",) if set(T) <= {"lead", "other_rb"} else
+                                            tuple(p for p in POSITIONS), roofs)
+            comp[nm] = {**info, "stats": _brier_stats(detail), "detail": detail}
+    out = {"target_set": list(T), "rows": n, "indoor_target_rows": int(hit.sum()), "results": results, "readings": read,
+           "views": views, "card_range": cover, "pick_right": {"all_close_pairs": {"rate": base_rate, "pairs": pairs},
+                                                               "pairs_with_an_indoor_target_row": {"rate": t_rate, "pairs": t_pairs},
+                                                               "changed_picks": 0, "ranked_on_mean_instead": mean_rank},
+           "companion": comp, "close_pts": CLOSE_PTS}
+    b = (comp.get("indoor_mean_mult") or {}).get("stats", {}).get("all")
+    pv = results["indoor_mean_mult"]["verdict"]
+    comp_ok = bool(b and b["z"] >= BRIER_Z)
+    out["decision"] = {"verdict": pv["verdict"], "path": pv["path"], "adopt": pv["adopt"], "companion_z": b and b["z"],
+                       "companion_holds": comp_ok, "pass": bool(pv["adopt"] and comp_ok)}
+    out = _rnd(json.loads(json.dumps(out, default=float)))
+    for nm in comp:
+        out["companion"][nm]["detail"] = [{**d, "p_control": round(d["p_control"], 4), "p_lifted": round(d["p_lifted"], 4)}
+                                          for d in out["companion"][nm]["detail"]]
+    SCORE_FILE.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
+    print("decision", out["decision"])
+    if "--record" in sys.argv:
+        for name in variants:
+            r = out["results"][name]
+            v = r["verdict"]
+            rec = {"summary": f"{v['verdict']}" + (f" ({v['path']})" if v["path"] else "") + f": pooled {v['pooled']['gain']:+.4f} sq err "
+                   f"(z {v['pooled']['z']}), indoor target rows z {r['subset']['z']}",
+                   "per_season": r["per_season"], "pooled": v["pooled"], "pooled_rows": r["pooled_rows"], "subset": r["subset"],
+                   "verdict": v, "miss": r["miss"], "pick_right_close_pairs": r["pick_right_close_pairs"], "team_total": r["team_total"],
+                   **{q: r[q] for q in r if q.startswith(("g_by", "k_by", "a_points", "weeks", "note"))},
+                   "score_file": "reports/runs/indoor-mean/t2-score.json"}
+            if name == "indoor_mean_mult":
+                rec["companion"] = out["companion"].get(name, {}).get("stats")
+                rec["decision"] = out["decision"]
+                rec["readings"] = out["readings"]["T"]
+            P.Registry(REG).record(IDEA, name, rec)
+        print("recorded", ", ".join(variants))
+    return out
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "register":
@@ -463,5 +994,7 @@ if __name__ == "__main__":
         champ_mean(sys.argv[2])
     elif cmd == "measure":
         measure()
+    elif cmd == "score":
+        score()
     else:
-        raise SystemExit("score is written by task T2")
+        raise SystemExit("register | champ <POS> | measure | score")
