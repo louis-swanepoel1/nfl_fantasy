@@ -2096,7 +2096,9 @@ function teamState(t, team) {
   else if (t.eliminated) b.push(["medium", "eliminated, playing for pride"]);
   else if (t.playoff_prob != null) b.push(["info", `Playoff odds ${Math.round(t.playoff_prob * 100)}%`]);
   if (t.tank_signal != null && t.tank_signal >= 0.5) b.push(["medium", "tanking, officially denied"]);
-  if (t.bother) b.push(["medium", "season on life support"]);
+  // Only when the season really is in danger (owner, 26 Dec 2026: "Season on life support is not accurate for the
+  // bengals" at 96% playoff odds): a form slump alone is the form chip's fact, not this one.
+  if (t.bother && !t.clinched && !t.eliminated && isNum(t.playoff_prob) && t.playoff_prob < 0.10) b.push(["medium", "season on life support"]);
   if (typeof t.form === "number" && Math.abs(t.form) >= 3) b.push([t.form > 0 ? "good" : "medium", `form ${t.form > 0 ? "+" : "−"}${Math.abs(t.form).toFixed(1)} pts/game`]);
   return b.length ? `<div class="chips"><span class="meta">${esc(team || "Team")}:</span>${b.map(([lvl, txt]) =>
     `<span class="chip ${lvl === "good" ? "up" : lvl === "medium" ? "down" : ""}">${esc(txt)}</span>`).join("")}</div>` : "";
