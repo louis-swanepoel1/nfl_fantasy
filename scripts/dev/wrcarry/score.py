@@ -4,6 +4,7 @@ reports/registry/wr_carryover_share.jsonl; primary `served_seedmean_nested_fstar
 numpy.
 
     score.py run OFF1 OFF2 ON1 ON2 [--record]      # each DIR: <dir>/mat/mat_WR.npz and <dir>/wf/WR.json.gz
+    score.py control OFF1 OFF2                      # the no-change control: must score exactly 0
     score.py untouched OFF_MAT ON_MAT               # served_te_rb_untouched: TE and RB matrices, ON against OFF
     score.py named OFF1 OFF2 ON1 ON2 ROWS_OFF ROWS_ON [--record]   # named_latest_week (ROWS_*: matrix_rows caches)
 
@@ -12,9 +13,15 @@ lean to the Base model). PRIMARY = the seed mean: each row's absolute error agai
 1 and 2 within an arm, ON minus OFF, identical graded WR rows 2021 to the last week both arms hold; paired SEs
 clustered by team-game within a season, six seasons equal (protocol.pooled); protocol.verdict with protocol.season_check,
 subset = rows whose vol moved 0.05+. Then the registered adopt rule, line by line. Pick-right: scripts/pairwise.py on
-the control's top 36 WR a week (OFF's seed-mean number), close = within 3 points, SE by a bootstrap over weeks."""
+the control's top 36 WR a week (OFF's seed-mean number), close = within 3 points, SE by a bootstrap over weeks.
+
+Env (defaults = stage 2, unchanged): WRCARRY_REG (registry file), WRCARRY_IDEA, WRCARRY_PRIMARY. The switch-on check
+(reports/wr_carry_on.md) runs the same code with WRCARRY_REG=reports/registry/wr_carry_on_20261226.jsonl
+WRCARRY_IDEA=wr_carry_on WRCARRY_PRIMARY=served_seedmean_on_vs_today_bthead: it records under that idea's variant
+names, adds close pairs season by season and the registered ship rule (protocol.verdict's season_guard state)."""
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -28,11 +35,20 @@ import pairwise as PW  # noqa: E402
 import protocol as P  # noqa: E402
 import rainx as R  # noqa: E402
 
-REG = SCRIPTS.parent / "reports" / "registry" / "wr_carryover_share.jsonl"
-IDEA, PRIMARY = "wr_carryover_share", "served_seedmean_nested_fstar"
+REG = Path(os.environ.get("WRCARRY_REG") or SCRIPTS.parent / "reports" / "registry" / "wr_carryover_share.jsonl")
+IDEA = os.environ.get("WRCARRY_IDEA") or "wr_carryover_share"
+PRIMARY = os.environ.get("WRCARRY_PRIMARY") or "served_seedmean_nested_fstar"
+SWITCH_ON = IDEA == "wr_carry_on"          # the switch-on check on blend-train's head (registry wr_carry_on_20261226)
+NAMES = ({"seed1": "seed1_shipped_files", "seed2": "seed2", "noise": "seed_noise_off_s1_s2", "top36": "top36_rows",
+          "changed": "changed_rows", "pairs": "close_pairs_by_season", "untouched": "te_rb_untouched"} if SWITCH_ON else
+         {"seed1": "served_seed1", "seed2": "served_seed2", "noise": "served_noise_s1_s2",
+          "changed": "served_changed_rows", "untouched": "served_te_rb_untouched"})
 SOUND = ("a WR's target share has a long memory (half-life about 6 games, reports/wr_recent_weight.md); after 3 to 5 "
          "games this season the share that still reads last season's late games predicts his next game's share better "
          "(stage 1, nested)")          # the registered wording
+if SWITCH_ON:
+    SOUND = ("a WR's target share has a long memory; the share that still reads last season's games predicts his next "
+             "game's share better (+1.40% of the share error, z +4.0, nested; reports/wr_carryover_share.md)")
 TOPN, CLOSE, BOOT = 36, 3.0, 500
 
 
@@ -205,8 +221,30 @@ def run(off1, off2, on1, on2, record=False):
                moves={"mean_abs": float(np.nanmean(np.abs(nb - na)[ok])), "largest": float(np.nanmax(np.abs(nb - na)[ok])),
                       "rows_0.5": int((np.abs(nb - na)[ok] >= 0.5).sum()),
                       "mean_abs_changed": float(np.nanmean(np.abs(nb - na)[changed]))})
+    if SWITCH_ON:
+        by = {}
+        for s in R.TARGETS:
+            m = ok & top & (season == s)
+            if m.any():
+                by[str(int(s))] = pick_seeds(A1, m, ((A1["served"], B1["served"]), (A2["served"], B2["served"])), rng)
+        res["pick_by_season"] = by
+        res["ship"] = ship_rule(vd)
+        res["control"] = control(off1, off2)
     show(res)
-    if record:
+    if record and SWITCH_ON:
+        reg.record(IDEA, PRIMARY, {k: res[k] for k in ("rows", "last_week", "primary", "moved", "top36", "changed",
+                                                       "pick", "pick_seed_mean_number", "verdict", "ship", "control",
+                                                       "seasons_below_m2_one_seed", "moves")})
+        for s in ("1", "2"):
+            reg.record(IDEA, NAMES["seed" + s], seeds[s])
+        reg.record(IDEA, NAMES["noise"], noise)
+        reg.record(IDEA, NAMES["top36"], {"top_rows": res["top_rows"], "seed_mean": short(tp),
+                                          "seed1": seeds["1"]["top36"], "seed2": seeds["2"]["top36"]})
+        reg.record(IDEA, NAMES["changed"], {"changed_rows": res["changed_rows"], "seed_mean": short(ch),
+                                            "moved_rows": res["moved_rows"], "moved": short(sub),
+                                            "base_member": res["base_member"], "moves": res["moves"]})
+        reg.record(IDEA, NAMES["pairs"], {"pooled": pk, "by_season": by})
+    elif record:
         reg.record(IDEA, PRIMARY, {k: res[k] for k in ("rows", "last_week", "primary", "moved", "top36", "changed",
                                                        "pick", "pick_seed_mean_number", "verdict", "adopt_rule", "call",
                                                        "seasons_below_m2_one_seed")})
@@ -217,6 +255,39 @@ def run(off1, off2, on1, on2, record=False):
                                                  "top36": short(tp), "base_member": res["base_member"],
                                                  "moves": res["moves"]})
     return res
+
+
+def control(off1, off2):
+    """The no-change control: OFF's two seeds read again from their files as if they were the change, through the same
+    frame, seed mean and paired comparison. Must score exactly 0."""
+    Fs = [R.frame("WR", Path(d) / "mat", Path(d) / "wf") for d in (off1, off2, off1, off2)]
+    A1, A2, B1, B2 = Fs
+    ok = A1["ok"] & A2["ok"]
+    y = A1["y"]
+    ea = (np.abs(A1["served"] - y) + np.abs(A2["served"] - y)) / 2
+    eb = (np.abs(B1["served"] - y) + np.abs(B2["served"] - y)) / 2
+    c = paired_err(ea, eb, A1["season"], A1["cl"], ok)
+    out = {"gain": c["gain"], "se": c["se"], "rows": c["n"],
+           "largest_number_difference": float(np.nanmax(np.abs((B1["served"] + B2["served"]) - (A1["served"] + A2["served"]))[ok]) / 2),
+           "exactly_zero": bool(c["gain"] == 0.0 and c["se"] == 0.0)}
+    assert out["exactly_zero"] and out["largest_number_difference"] == 0.0, f"the control does not score 0: {out}"
+    return out
+
+
+def ship_rule(vd):
+    """The switch-on check's registered ship rule, read from protocol.verdict (its season_guard state, RULE
+    season-guard-r3-2026-12-25): a path and no season below z -2 = SHIP; a path with exactly one = SHIP WITH A GUARD
+    (verdict's guard); otherwise STOP."""
+    state = vd.get("season_guard")
+    if vd.get("path") and state == "none":
+        call = "SHIP"
+    elif vd.get("path") and state == "guard" and vd.get("guard"):
+        call = "SHIP WITH A GUARD"
+    else:
+        call = "STOP"
+    return {"call": call, "rule": P.RULE, "path": vd.get("path"), "verdict": vd.get("verdict"), "season_guard": state,
+            "guard": vd.get("guard"), "registry": vd.get("registry"),
+            "why_stop": None if call != "STOP" else (vd.get("registry") or "; ".join(vd.get("reasons") or []) or state)}
 
 
 def show(r):
@@ -238,6 +309,14 @@ def show(r):
         print(f"    [{'x' if b else ' '}] {a}: {x}")
     print(f"  CALL: {r['call']}; one-seed seasons below -2: {r['seasons_below_m2_one_seed'] or 'none'}")
     print(json.dumps({k: r[k] for k in ("base_member", "moves")}))
+    if "ship" in r:
+        print(f"  control (OFF v OFF): {json.dumps(r['control'])}")
+        for s, pk in r["pick_by_season"].items():
+            print(f"  close pairs {s}: {100 * pk['close']['control']:.2f}% -> {100 * pk['close']['change']:.2f}%, "
+                  f"{100 * pk['close']['delta']:+.2f} points (SE {100 * pk['close']['se']:.2f}; {pk['close']['pairs']} pairs); "
+                  f"all {100 * pk['all']['delta']:+.2f} (SE {100 * pk['all']['se']:.2f})")
+        print(f"  SHIP RULE ({r['ship']['rule']}): {r['ship']['call']}; path {r['ship']['path']}; season guard state "
+              f"{r['ship']['season_guard']}; guard {r['ship']['guard']}")
 
 
 def untouched(off_mat, on_mat, record=False):
@@ -274,7 +353,7 @@ def untouched(off_mat, on_mat, record=False):
     out["pass"] = all(out[p]["blend_inputs_identical"] for p in ("TE", "RB"))
     print(json.dumps(out, indent=1))
     if record:
-        P.Registry(REG).record(IDEA, "served_te_rb_untouched", out)
+        P.Registry(REG).record(IDEA, NAMES["untouched"], out)
     return out
 
 
@@ -318,7 +397,9 @@ def named(off1, off2, on1, on2, rows_off, rows_on, record=False):
 
 if __name__ == "__main__":
     a = [x for x in sys.argv[1:] if x != "--record"]
-    if a[0] == "run":
+    if a[0] == "control":
+        print(json.dumps(control(a[1], a[2])))
+    elif a[0] == "run":
         run(*a[1:5], record="--record" in sys.argv)
     elif a[0] == "untouched":
         untouched(a[1], a[2], record="--record" in sys.argv)
