@@ -212,3 +212,20 @@ derived on WR rows and never chosen on TE.
 > TE carry-over share (owner, 25 Dec: "I believe recent targets matter"): tested 26 Dec, **not adopted** — TE share
 > +1.36% (z +4.2), but the Base TE number -0.035% (z -1.2), gate test 4 failed; no served arm, nothing wired.
 > Lead only (hindsight, unregistered): carry for same-team TEs only; `reports/te_carryover_share.md`.
+
+## PM review (26 Dec 2026)
+
+- **Primary's verdict from `protocol.verdict`: none.** `served_seedmean_g` has no served score, so `protocol.verdict`
+  (with `protocol.season_check`) was never called on it; the registered stage-1 gate stopped the job first. The
+  registry's result line for the primary (line 25) reads "no form passes stage 1", call FAIL. Not adopted.
+- Re-run of the Base points table and the gate from the saved predictions (`search.py ptable`, no record): every
+  figure in this report reproduces, including the two that fail (pooled z -1.20, vol-moved rows z -1.07), the
+  control at exactly 0 and the control refit within 9.3e-07 of the Base number as served.
+- Registry: 32 lines; the 16 registration lines are byte-identical to 2b11c392; each of the 16 variants has one
+  result line. `stage1.json` and line 25 hold the same gate numbers.
+- Switches: `WR_CARRY_ON` False on this branch (unchanged from its base), no `TE_CARRY_ON`, `FIELDS_VERSION` 20;
+  `scripts/model.py`, `scripts/own_model.py`, `tests/`, `.github/` and `data/` have no diff since a63d00f9.
+- Tests with numpy hidden: `test_carry_games`, `test_wr_carry`, `test_protocol`: 64 run, OK (4 skipped).
+- Margin, said plainly: the fail is narrow (z -1.20 and -1.07 against a bar of -1) and close pairs are level, so
+  this reads "no measurable effect on TE points, leaning slightly worse", not "harmful". The bar was registered
+  before scoring and is kept.
