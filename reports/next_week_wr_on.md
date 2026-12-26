@@ -424,3 +424,119 @@ Re-run by the reviewer, on the committed version-21 inputs:
   Checking that guard's band (this-week band against the later-weeks band) is a `blend_live.py` job of its own.
 - Week 15 was not replayed (recorded responses cover Week 16 only), and a Week 16 build has no week after next; the
   unit test covers that part.
+
+## Output guard band (26 Dec 2026)
+
+**What the guard compares.** `blend_live._next_this_guard` takes every WR next-week entry, finishes next week's row
+with this week's recipe and reads the number before the line lean (`median_raw`), and pairs it with own_model's
+next-week number (`champ_of(entry)`, the champion member on that row). `output_guard` then checks that week's mean of
+(blend - own_model) and mean |blend - own_model| against a band. Until now that band was the export's `this_week`
+band (`train_blend.output_band`): the walk-forward weekly statistic of THIS week's blend against own_model's THIS-week
+number on this week's rows, mean +- 4 SD. That is another comparison. Next week's row on this week's recipe against
+own_model's next-week number sits higher at WR, so the band's edge (+0.65) sat inside ordinary weeks.
+
+**Why +0.75 happened.** Not a fault: the statistic itself runs higher than the band was built for, and more so in
+recent seasons. On the next-week frame (`.cache/futurenext/v21`, version 21, 78 graded weeks 3-15 of 2021-26; the
+champion member read from each row, `median_raw` recovered by undoing the hi-line lift, triggered recency and the
+lean), the weekly mean difference was, by season (min / mean / max):
+
+| Season | Min | Mean | Max |
+|---|---|---|---|
+| 2021 | -1.06 | -0.59 | -0.30 |
+| 2022 | -0.61 | -0.22 | +0.04 |
+| 2023 | -0.04 | +0.09 | +0.37 |
+| 2024 | +0.00 | +0.19 | +0.33 |
+| 2025 | +0.11 | +0.39 | +0.71 |
+| 2026 | +0.21 | +0.37 | +0.58 |
+
+All weeks: centre +0.04 (the this-week band's centre is -0.32), SD 0.385, 5th/50th/95th percentile -0.74 / +0.13 /
++0.58; mean absolute difference 0.96 (SD 0.16, max 1.44). The Week 16 replay's +0.75 (mad 1.00) is just above the
+frame's highest week (+0.71, 2025 Week 10) and in line with 2025-26.
+
+**Trip rate as written (the export's this-week band [-1.29, +0.65], mad up to 1.64):** 2 of 78 frame weeks (2.6%; 2025
+Weeks 10 and 12), all on the mean difference; but 2 of 26 (7.7%) in 2025-26, the regime the switch serves in, with
+2026's weeks at +0.20..+0.58 against the +0.65 edge, and the Week 16 replay tripped. TE (switch off) never trips
+(0 of 78; its frame centre -0.00, SD 0.15).
+
+**The fix (general, every position in `NEXT_POSITIONS`).** `scripts/dev/futurenext/next_band.py` measures this
+comparison on the frame and writes `data/next_week_band.json` at the export band's coverage (mean +- 4 SD of the
+weekly statistic, `train_blend.GUARD_SD`; mad read as an upper bound, as `output_guard` does):
+- **WR: mean difference [-1.50, +1.58], mad up to 1.61** (78 weeks, 2021-26). Trips on the frame: 0 of 78 (was 2).
+- TE: mean difference [-0.60, +0.60], mad up to 0.72 (`.cache/futurenext/v20mix`, 78 weeks; switch off, no live effect).
+- `blend_live.next_band(p)` reads it; `_next_this_guard` passes it to `output_guard(..., band=)` and records which band
+  judged (`"band": "next_week_band"` or `"export_this_week"` in the build summary). A missing or unreadable file, or a
+  position not in it, reads the export's this-week band as before. Nothing else reads the file; this week's and the
+  later guard keep the export's bands.
+- It still catches a real fault: every row +2.5 or -2.5 (mean difference outside), or rows scattered 2.5 apart (mad
+  2.5 against 1.61) trip it (tests below).
+- The chief of staff's suggestion (judge against the export's `later` band, [-1.83, +1.09]) would also pass Week 16;
+  the measured band is used because it is this comparison's own distribution (the `later` band is still this week's
+  rows) and it is centred where the statistic is (+0.04, not -0.37).
+- Open: the band is a fixed file from the frame, not refitted weekly with the export (`train_blend` has no next-week
+  rows). Re-run `next_band.py --write` whenever the next-week frame is rebuilt (a new own_model version, or season
+  end); 2027's first weeks should be watched against it, as the statistic has drifted up season by season.
+
+**Week 16 replay, every guard applied except one.** Same harness and 38 recorded responses as "Switch-on";
+`GUARD_DIAG=3` (`tools/run_band.py` in the scratch replay folder) wraps `column_guard` and passes it only when the
+position is WR and every tripped column is `rn1_x` (null share 0.75 against 0.238: no forecast offline); its true
+result is recorded. Input, event, column (for other columns and positions) and output guards are applied as live.
+- Before (switch off): no warning; WR this-week guard +0.30 (inside), `WR:next` (later band) +0.75 (inside).
+- Switch on, export's this-week band (the PM's arm): `WR:next_as_this` +0.75 / 0.998 against [-1.29, +0.65], tripped;
+  page line "WR next-week numbers use the later-weeks method this build ...", no `next_week_recipe`.
+- **Switch on, this fix: `WR:next_as_this` +0.75 / 0.998 against [-1.50, +1.58] / 1.61, passes; no warning; WR next
+  week served on this week's recipe (`next_week_recipe: {"WR": "this_week"}` on the ledger board, not on the
+  published board).** 216 WR entries, mean move 0.30, 33 moved 0.5+; this week's entries, next week's RB and TE and every
+  weeks-after-next number unchanged (0 differ); `later_healthy` kept on 216 of 216. The top 36 is the same as the
+  guards-bypassed table above:
+
+| # | Player | Before | After | Move |
+|---|---|---|---|---|
+| 1 | Jaxon Smith-Njigba | 20.75 | 20.79 | +0.04 |
+| 2 | Ja'Marr Chase | 20.40 | 20.53 | +0.13 |
+| 3 | Puka Nacua | 19.49 | 18.32 | -1.17 |
+| 4 | CeeDee Lamb | 18.79 | 18.68 | -0.11 |
+| 5 | Amon-Ra St. Brown | 16.94 | 16.67 | -0.27 |
+| 6 | Justin Jefferson | 16.44 | 15.64 | -0.80 |
+| 7 | Chris Olave | 15.34 | 15.59 | +0.25 |
+| 8 | Drake London | 15.25 | 14.39 | -0.86 |
+| 9 | Zay Flowers | 14.80 | 14.81 | +0.01 |
+| 10 | George Pickens | 14.56 | 14.10 | -0.46 |
+| 11 | Tetairoa McMillan | 14.51 | 14.20 | -0.31 |
+| 12 | Christian Watson | 14.46 | 14.47 | +0.01 |
+| 13 | Malik Nabers | 13.91 | 14.36 | +0.45 |
+| 14 | Tee Higgins | 13.75 | 13.37 | -0.38 |
+| 15 | Jameson Williams | 13.60 | 13.27 | -0.33 |
+| 16 | Parker Washington | 13.56 | 13.67 | +0.11 |
+| 17 | Carnell Tate | 13.52 | 13.49 | -0.03 |
+| 18 | Matthew Golden | 13.37 | 12.77 | -0.60 |
+| 19 | Deebo Samuel Sr. | 13.28 | 13.49 | +0.21 |
+| 20 | Chimere Dike | 13.13 | 13.78 | +0.65 |
+| 21 | Khalil Shakir | 13.11 | 13.05 | -0.06 |
+| 22 | DeVonta Smith | 12.88 | 12.98 | +0.10 |
+| 23 | Rome Odunze | 12.50 | 12.62 | +0.12 |
+| 24 | Mike Evans | 12.07 | 12.09 | +0.02 |
+| 25 | Nico Collins | 12.05 | 11.71 | -0.34 |
+| 26 | Davante Adams | 11.78 | 10.53 | -1.25 |
+| 27 | Garrett Wilson | 11.52 | 11.87 | +0.35 |
+| 28 | Michael Wilson | 11.48 | 10.95 | -0.53 |
+| 29 | Luther Burden III | 11.11 | 10.96 | -0.15 |
+| 30 | DJ Moore | 10.84 | 10.86 | +0.02 |
+| 31 | KaVontae Turpin | 10.70 | 10.60 | -0.10 |
+| 32 | Rashee Rice | 10.63 | 10.53 | -0.10 |
+| 33 | KC Concepcion Jr. | 10.53 | 11.03 | +0.50 |
+| 34 | DK Metcalf | 10.23 | 10.29 | +0.06 |
+| 35 | Jakobi Meyers | 10.09 | 10.55 | +0.46 |
+| 36 | Pat Bryant | 9.94 | 10.50 | +0.56 |
+
+**Tests (numpy hidden).** `tests/test_next_week_switch.py` class `NextBand`: the repo file has a WR band apart from
+the export's; an ordinary week (+0.75, and the frame's range -0.6..+0.71) passes it and trips the export's band; a
+broken export (+-2.5 every row, or rows 2.5 apart) still trips; a missing, unreadable, position-less or inverted file
+reads the export's band; the next-week guard reads the file (a band nothing passes gives the page line; the summary
+names the band). Reverting the wiring (no `band=`) fails 1 test; putting the export's band back in the file fails 2.
+`tests/test_blend_live.py`'s synthetic exports judge next week with their own band (`NEXT_BAND` points at their
+folder); `tests/test_blend_lean.py`'s spy passes the band through.
+- `tests.test_next_week_switch tests.test_blend_live tests.test_public_board tests.test_ledger`: 154 tests OK.
+- `python3 scripts/dev/gate.py --no-numpy --timeout 3000`: 175 modules, network blocked, numpy hidden, 4,334 tests
+  OK (103 skipped), 455 s.
+- Stale comments fixed: `scripts/blend_live.py` module docstring (WR on, TE off), `scripts/model.py` lines 1034 and
+  2407 (WR on).
