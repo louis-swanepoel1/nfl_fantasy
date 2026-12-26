@@ -1469,7 +1469,7 @@ class Page(unittest.TestCase):
         kl = "      ${kickLine(s)}\n"
         self.assertEqual(html.count(kl), 1)
         old_meta = ('      <div class="meta">Kicks off ${when(s.kickoff_utc)} SAST${s.kind === "auto_sub" && s.sub && s.sub.kickoff_utc'
-                    ' && !s.locked_in ? ` · sub ${short(s.sub.kickoff_utc)}` : ""}</div>\n')
+                    ' ? ` · sub ${short(s.sub.kickoff_utc)}` : ""}</div>\n')
         inp = fixtures.inputs()
         inp.league["settings"] = {**inp.league["settings"], "max_subs": 2}
         inp.sleeper_players["6"].update(injury_status="Questionable", injury_body_part="Hamstring")
