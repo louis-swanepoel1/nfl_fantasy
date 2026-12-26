@@ -1,11 +1,12 @@
 export const meta = {
   name: 'pm-round',
-  description: 'Projects run by project-manager agents: plan granular tasks, fresh workers, PM review; args.projects, each may carry chief-of-staff feedback for a redo round',
+  description: 'Projects run by project-manager agents: plan granular tasks, fresh workers, a fresh checker, PM review; args.projects, each may carry chief-of-staff feedback, owner decisions, or a saved plan/done to resume',
   whenToUse: 'Every project round, and every redo after the chief of staff reviews a PM report',
   phases: [
     { title: 'Plan', detail: 'PM agent per project splits it into up to 3 granular tasks' },
     { title: 'Work', detail: 'one fresh worker per task, in dependency order' },
-    { title: 'Review', detail: 'PM checks results, writes and commits the report' },
+    { title: 'Verify', detail: 'fresh checker per project: scorer from committed inputs, both gates, diff vs do-not-touch and switch states' },
+    { title: 'Review', detail: 'PM checks results, closes or rebuts each checker gap, writes and commits the report' },
   ],
 }
 
@@ -82,6 +83,36 @@ const WORK_SCHEMA = {
   required: ['id', 'status', 'summary', 'commits'],
 }
 
+const VERIFY_SCHEMA = {
+  type: 'object',
+  properties: {
+    gaps: {
+      type: 'array', description: 'only gaps that affect correctness (unreproduced or wrong number, failing test, touched do-not-touch file, switch with no decision behind it, missing report or registration); no style',
+      items: {
+        type: 'object',
+        properties: {
+          gap: { type: 'string' },
+          evidence: { type: 'string', description: 'the command run and the decisive part of its output' },
+        },
+        required: ['gap', 'evidence'],
+      },
+    },
+    scorer: { type: 'string', description: 'scorer command re-run from committed inputs and its headline numbers vs the claims, or "no registered scorer"' },
+    gate_no_numpy: { type: 'string', description: 'the "Ran N tests" line and OK/FAILED of the numpy-hidden gate' },
+    gate_numpy: { type: 'string', description: 'which CI numpy-list suites were run with numpy, the "Ran N tests" line and OK/FAILED' },
+    dont_touch: { type: 'string', description: 'files changed vs origin/main that the brief or the rules forbid, or "none"' },
+    switch_states: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { name: { type: 'string' }, branch: { type: 'string' }, main: { type: 'string' }, decision: { type: 'string', description: 'verbatim owner_decisions.jsonl quote with date, the brief line, or "none"' } },
+        required: ['name', 'branch', 'main', 'decision'],
+      },
+    },
+  },
+  required: ['gaps', 'scorer', 'gate_no_numpy', 'gate_numpy', 'dont_touch', 'switch_states'],
+}
+
 const REVIEW_SCHEMA = {
   type: 'object',
   properties: {
@@ -91,6 +122,18 @@ const REVIEW_SCHEMA = {
     report: { type: 'string' },
     last_commit: { type: 'string' },
     open_issues: { type: 'string' },
+    gaps_answered: {
+      type: 'array', description: "one entry per fresh-checker gap",
+      items: {
+        type: 'object',
+        properties: {
+          gap: { type: 'string' },
+          answer: { type: 'string', enum: ['closed', 'rebutted', 'open'] },
+          evidence: { type: 'string', description: 'closed: the fix commit and the re-run output; rebutted: the command and output that show the gap is not real' },
+        },
+        required: ['gap', 'answer', 'evidence'],
+      },
+    },
     switch_states: {
       type: 'array', description: 'every switch the project touched, as it stands at last_commit',
       items: {
@@ -104,7 +147,7 @@ const REVIEW_SCHEMA = {
       },
     },
   },
-  required: ['verdict', 'headline', 'owner_question', 'report', 'last_commit', 'open_issues', 'switch_states'],
+  required: ['verdict', 'headline', 'owner_question', 'report', 'last_commit', 'open_issues', 'gaps_answered', 'switch_states'],
 }
 
 // Fable fallback (owner, 26 Dec 2026, on the Fable limit: "Carry on on Opus (Recommended)"). A 'fable' call that
@@ -157,6 +200,25 @@ ${saved ? `A previous attempt at this task stopped (${saved.status}) and reporte
     }
     return { plan, done }
   },
+  // Fresh checker (reports/harness_review.md R2): sees the brief, the decisions, the registration and the branch,
+  // never the PM's reasoning or task plans. Worker summaries go in only as claims to test, not as evidence.
+  async (w, p) => {
+    const v = await agent(`You are a fresh CHECKER for one project. You did not plan or build it and you get none of the project manager's reasoning: only the brief, the owner decisions, the registered primary, the workers' claims (claims to test, never evidence) and the branch. Worktree ${p.worktree} (cd there; branch ${p.branch}). Change and commit nothing; if a command leaves tracked files changed, git checkout them. Budget: about 35 tool calls.
+${COMMON}${dec(p)}
+Checks, each with the command you ran and its output as evidence:
+1. Registered scorer: if the registration or the brief names a scorer, re-run it from committed inputs only (no scratchpad files or uncommitted caches) and compare the headline numbers (miss size, pick-right, z pooled and by season) with the claims to their stated precision. If the project has none, say "no registered scorer".
+2. numpy-hidden gate: PYTHONPATH=/tmp/claude-0/s/411218860976/scratchpad/nonp python3 scripts/dev/gate.py --no-numpy
+3. With numpy: the test modules the branch touches or that cover the files it changes, among CI's numpy list (.github/workflows/board.yml OFFLINE_TESTS + TRAIN_TESTS): python3 scripts/dev/gate.py --only <modules> (the full python3 scripts/dev/gate.py if scripts/ changed widely).
+4. git diff --stat origin/main...HEAD against the brief's do-not-touch list and the rules above (no blend-train, no .cache, no data/trade_values_history.json or reports/challenger_log.json from a local build).
+5. Switch states: every switch the diff touches, its value on the branch and on origin/main, and the owner_decisions.jsonl line (or brief line) that sets it. A switch changed with no decision behind it, or left contrary to a decision, is a gap.
+Return only gaps that affect correctness; skip style. An empty gaps list is a fine answer when everything reproduces.
+Project brief:
+${p.brief}${fb(p)}
+Pre-registration: ${w.plan.registration}
+Workers' claims (to test):
+${w.done.map(d => `- ${d.id} (${d.status}): ${d.summary} commits ${(d.commits || []).join(',')}`).join('\n')}`, { label: `Verify: ${p.key}${tag(p)}`, phase: 'Verify', schema: VERIFY_SCHEMA, model: 'opus' })
+    return { ...w, verify: v || { gaps: [{ gap: 'the fresh checker returned nothing: run both gates and re-run the scorer yourself', evidence: 'checker agent returned null' }], scorer: 'not run', gate_no_numpy: 'not run', gate_numpy: 'not run', dont_touch: 'not checked', switch_states: [] } }
+  },
   (w, p) => run(p.key, `You are the PROJECT MANAGER reviewing your project's finished tasks. Worktree ${p.worktree}, branch ${p.branch}. Check each worker's claims against the files and numbers (re-run anything cheap that looks off; fix small gaps yourself), make sure the report exists, states the pre-registered primary's verdict from protocol.verdict, every variant, miss size and pick-right, and that every switch the project touched stands as reports/owner_decisions.jsonl (or the brief) sets it, else as on main, with tests passing (run the relevant tests with the numpy-free PYTHONPATH); list them in switch_states. Commit. Budget: about 30 tool calls.
 ${COMMON}${dec(p)}
 Project brief:
@@ -165,6 +227,14 @@ Pre-registration: ${w.plan.registration}
 Owner decisions the plan relies on: ${(w.plan.binding_decisions || []).join(' | ') || '(none named)'}
 Steps that ran on Opus because Fable was limited (name them in your report): ${(onOpus[p.key] || []).join('; ') || 'none'}
 Worker results:
-${w.done.map(d => `- ${d.id} (${d.status}): ${d.summary} commits ${(d.commits || []).join(',')}`).join('\n')}`, { label: `PM review: ${p.key}${tag(p)}`, phase: 'Review', schema: REVIEW_SCHEMA, model: 'fable' }),
+${w.done.map(d => `- ${d.id} (${d.status}): ${d.summary} commits ${(d.commits || []).join(',')}`).join('\n')}
+FRESH CHECKER (an agent that saw none of your reasoning) found these gaps. Close or rebut each one in gaps_answered: closed = fixed, with the fix commit and the re-run output; rebutted = the command and output that show it is not real. While any gap is open, or the checker's gate or scorer failed and you have not fixed it, the verdict cannot be 'passes'. Say in the report how each was answered.
+${w.verify.gaps.length ? w.verify.gaps.map((g, i) => `${i + 1}. ${g.gap} [evidence: ${g.evidence}]`).join('\n') : '(no gaps)'}
+Checker's runs: scorer: ${w.verify.scorer} | gate --no-numpy: ${w.verify.gate_no_numpy} | numpy suites: ${w.verify.gate_numpy} | do-not-touch: ${w.verify.dont_touch}
+Checker's switch states: ${w.verify.switch_states.map(x => `${x.name} branch=${x.branch} main=${x.main} (${x.decision})`).join('; ') || 'none touched'}`, { label: `PM review: ${p.key}${tag(p)}`, phase: 'Review', schema: REVIEW_SCHEMA, model: 'fable' }),
 )
-return results.map((r, i) => r && { ...r, ran_on_opus: onOpus[PROJECTS[i].key] || [] })
+return results.map((r, i) => {
+  const key = PROJECTS[i].key
+  if (!r) return { key, verdict: 'inconclusive', stopped: 'the round stopped before the PM review (see the run log); resume it (RESUME at the top)', ran_on_opus: onOpus[key] || [] }
+  return { key, ...r, ran_on_opus: onOpus[key] || [] }
+})
