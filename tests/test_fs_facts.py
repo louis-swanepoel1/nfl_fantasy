@@ -380,5 +380,97 @@ class TestLabels(unittest.TestCase):
                 self.assertFalse(any(k.startswith(("y_", "bm_")) for k in r), s)
 
 
+class TestLiveRefresh(unittest.TestCase):
+    """Decision 12 (reports/ngs_qbr_refresh.md): a live cached file (no season in its name, or the current season's)
+    older than LIVE_MAX_AGE is fetched again; a failed refetch keeps the old copy and logs; a fresh file, a past
+    season's file, or fetch=False is read as it is."""
+
+    def setUp(self):
+        import os
+        import sources
+        self.os, self.sources = os, sources
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.calls = []
+        self.orig = sources._get
+        self.addCleanup(setattr, sources, "_get", self.orig)
+        self.addCleanup(self.tmp.cleanup)
+
+    def _serve(self, body=b"a,b\n2,2\n", fail=False):
+        def get(url, tries=4):
+            self.calls.append(url)
+            if fail:
+                raise ConnectionError("offline")
+            return body, {"Last-Modified": "Sat, 26 Dec 2026 07:01:00 GMT"}
+        self.sources._get = get
+
+    def _old(self, name, body, hours=30.0, gz=False):
+        p = self.dir / name
+        p.write_bytes(gzip.compress(body) if gz else body)
+        t = p.stat().st_mtime - hours * 3600
+        self.os.utime(p, (t, t))
+        return p
+
+    def test_stale_live_file_is_refetched(self):
+        self._old("qbr_week_level.csv", b"a,b\n1,1\n")
+        self._serve()
+        files = F.Files(self.dir, fetch=True, current=2026)
+        head, rows = files.csv("qbr_week_level.csv", "https://x/qbr_week_level.csv")
+        self.assertEqual(rows, [["2", "2"]])
+        self.assertEqual(self.calls, ["https://x/qbr_week_level.csv"])
+        self.assertEqual(files.refetched, ["qbr_week_level.csv"])
+        meta = json.loads((self.dir / "qbr_week_level.csv.meta.json").read_text())
+        self.assertIn("Dec 2026", meta["last_modified"])
+
+    def test_stale_gzip_and_current_season_files_are_refetched(self):
+        self._old("ngs_receiving.csv.gz", b"week\n13\n", gz=True)
+        self._old("snap_counts_2026.csv", b"week\n13\n")
+        self._serve(body=gzip.compress(b"week\n16\n"))
+        files = F.Files(self.dir, fetch=True, current=2026)
+        _, rows = files.csv("ngs_receiving.csv.gz", "https://x/ngs_receiving.csv.gz", gz=True)
+        self.assertEqual(rows, [["16"]])
+        files.path("snap_counts_2026.csv", "https://x/snap_counts_2026.csv")
+        self.assertEqual(len(self.calls), 2)
+
+    def test_failed_refetch_keeps_old_file_and_logs(self):
+        self._old("ngs_passing.csv.gz", b"week\n13\n", gz=True)
+        self._serve(fail=True)
+        said = []
+        files = F.Files(self.dir, fetch=True, log=said.append, current=2026)
+        _, rows = files.csv("ngs_passing.csv.gz", "https://x/ngs_passing.csv.gz", gz=True)
+        self.assertEqual(rows, [["13"]])
+        self.assertEqual(files.kept, ["ngs_passing.csv.gz"])
+        self.assertEqual(files.missing, [])
+        self.assertTrue(said and "kept old ngs_passing.csv.gz" in said[0], said)
+        self.assertFalse((self.dir / "ngs_passing.csv.gz.tmp").exists())
+
+    def test_fresh_past_season_and_no_fetch_are_read_as_they_are(self):
+        self._old("qbr_week_level.csv", b"a,b\n1,1\n", hours=2)
+        self._old("stats_player_week_2025.csv", b"a\n1\n", hours=24 * 90)
+        self._old("games.csv", b"a\n1\n", hours=48)
+        self._serve()
+        files = F.Files(self.dir, fetch=True, current=2026)
+        self.assertEqual(files.csv("qbr_week_level.csv", "https://x/q")[1], [["1", "1"]])
+        self.assertEqual(files.csv("stats_player_week_2025.csv", "https://x/s")[1], [["1"]])
+        self.assertEqual(F.Files(self.dir, fetch=False, current=2026).csv("games.csv", "https://x/g")[1], [["1"]])
+        self.assertEqual(self.calls, [])
+        self.assertTrue(F.LIVE_MAX_AGE <= 24 * 3600)
+
+    def test_live_rule(self):
+        files = F.Files(self.dir, fetch=False, current=2026)
+        self.assertTrue(files.live("ngs_rushing.csv.gz"))
+        self.assertTrue(files.live("advstats_week_pass_2026.csv"))
+        self.assertFalse(files.live("advstats_week_pass_2025.csv"))
+        self.assertFalse(files.live("play_by_play_2019.csv.gz"))
+
+    def test_loaders_pass_the_current_season(self):
+        import inspect
+        import fs_facts_game as FG
+        import fs_facts_scheme as FSC
+        for fn in (F.load, FG.add, FSC.add):
+            src = inspect.getsource(fn)
+            self.assertIn("current=max(", src, fn.__qualname__)
+
+
 if __name__ == "__main__":
     unittest.main()
