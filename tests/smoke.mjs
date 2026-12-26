@@ -1081,6 +1081,38 @@ try {
               }
             }
           }
+          // Stud down, one heir (owner, 16 Dec 2026: "Name it, show the record"): a row the board marks stud_heir shows
+          // its label and record once, on his Go for it row if he has one, else his Best adds row; no other row says
+          // "Stud down"; the line keeps the cap (2 sentences, 140 characters).
+          {
+            const want = {};
+            for (const r of (board.waivers.targets || []).concat(board.waivers.go_for_it || []))
+              if (r && r.stud_heir && r.stud_heir.label) want[String(r.player_id)] = r.stud_heir;
+            const lines = await page.$$eval("#adds .studheir", els => els.map(e => {
+              const row = e.closest("[data-pid]");
+              return { pid: row ? row.dataset.pid : "", t: e.textContent.replace(/\s+/g, " ").trim() };
+            }));
+            const rowsSaying = await page.$$eval("#adds [data-pid]", els => els.map(e => ({ pid: e.dataset.pid,
+              stud: /Stud down/.test(e.textContent) })));
+            const n = {};
+            for (const l of lines) {
+              n[l.pid] = (n[l.pid] || 0) + 1;
+              if (!want[l.pid]) fail.push(`${scheme}/waivers: row ${l.pid} says "${l.t}" with no stud_heir`);
+              if (l.t.length > 140 || (l.t.match(/[.!?](\s|$)/g) || []).length > 2) fail.push(`${scheme}/waivers: the Stud down line is over the cap: "${l.t}"`);
+            }
+            for (const r of rowsSaying) if (r.stud && !want[r.pid]) fail.push(`${scheme}/waivers: row ${r.pid} says "Stud down" with no stud_heir`);
+            const onPage = new Set(rowsSaying.map(r => r.pid));   // a stashed target has his own block, not a row here
+            for (const [pid, s] of Object.entries(want)) {
+              if (!onPage.has(pid)) continue;
+              const shown = lines.filter(l => l.pid === pid);
+              if (!shown.length) { fail.push(`${scheme}/waivers: ${pid}'s row has stud_heir but no "${s.label}" line`); continue; }
+              if (n[pid] > 1) fail.push(`${scheme}/waivers: the Stud down line is shown ${n[pid]} times for ${pid}`);
+              if (!shown.every(l => l.t.includes(s.label) && l.t.includes(s.record || ""))) fail.push(`${scheme}/waivers: ${pid}'s Stud down line lacks the label or record ("${shown[0].t}")`);
+              const inBand = (board.waivers.go_for_it || []).some(g => g && g.name && String(g.player_id) === pid);
+              const where = await page.$$eval(`#adds [data-pid="${pid}"] .studheir`, els => els.map(e => e.closest("#goforit") ? "band" : "adds"));
+              if (inBand && where.some(x => x !== "band")) fail.push(`${scheme}/waivers: ${pid} is in the Go for it band but his Stud down line is on his Best adds row`);
+            }
+          }
           // After kickoff (BACKLOG §6 P1): a free agent whose game has kicked off since the build is no
           // "free now" / "Free" / "Add now" anywhere on his row, a this-week-only move about him (a K/DEF
           // stream) is gone, and a waiver suggestion past its deadline shows its after-kickoff words or nothing.
