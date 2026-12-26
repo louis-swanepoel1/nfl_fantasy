@@ -165,16 +165,83 @@ class FallsBack(NextWeek):
         off = self.run_next(OFF)
         real = BL.output_guard
 
-        def trip_next(m, pairs, recipe):
+        def trip_next(m, pairs, recipe, **kw):
             if recipe == "this_week" and getattr(m, "pos", None) == "WR" and trip_next.calls.append(1) is None \
                     and len(trip_next.calls) > 1:                    # the first call is this week's own guard
                 return False, {"tripped": True}
-            return real(m, pairs, recipe)
+            return real(m, pairs, recipe, **kw)
         trip_next.calls = []
         with mock.patch.object(BL, "output_guard", trip_next):
             mv, pv, nv, warn, summ = self.run_next({"WR": True})
         self.assertEqual(nv, off[2])
         self.assertTrue(any("unusually far" in w and w.startswith("WR next-week") for w in warn), warn)
+
+
+class NextBand(NextWeek):
+    """The next-week guard's own band (data/next_week_band.json; reports/next_week_wr_on.md, "Output guard band"):
+    next week's row on this week's recipe against own_model's next-week number, not the export's this-week band."""
+    EXPORT_BAND = {"mean_diff": [-1.29134, 0.65144], "mad": [-0.0247152, 1.63987]}    # the WR export's of 2026 Week 16
+
+    @staticmethod
+    def pairs(shift, spread=1.0, n=60):
+        """n (blend, own) pairs whose mean difference is `shift` and mean absolute difference about spread."""
+        return [(10.0 + shift + (spread if i % 2 else -spread), 10.0) for i in range(n)]
+
+    def model(self):
+        return SimpleNamespace(pos="WR", exp={"guards": {"output": {"this_week": dict(self.EXPORT_BAND)}}})
+
+    def test_repo_file_has_a_wr_band_apart_from_the_export(self):
+        b = BL.next_band("WR")
+        self.assertIsNotNone(b)
+        self.assertGreater(b["mean_diff"][1], 1.2)                   # 2021-26 weeks reach +0.71 (2025), 2026 +0.58
+        self.assertLess(b["mean_diff"][1], 2.0)
+        self.assertLess(b["mad"][1], 2.0)
+        self.assertGreaterEqual(b["weeks"], 70)
+
+    def test_an_ordinary_week_passes_and_tripped_the_export_band(self):
+        """2026 Week 16's +0.75 (mad about 1): inside next week's band, outside the export's this-week band."""
+        m, pr = self.model(), self.pairs(0.75, 0.25)
+        self.assertFalse(BL.output_guard(m, pr, "this_week")[0])     # the old comparison: a page warning
+        ok, det = BL.output_guard(m, pr, "this_week", band=BL.next_band("WR"))
+        self.assertTrue(ok, det)
+        for shift in (-0.6, 0.0, 0.4, 0.71):                         # the frame's weekly range, 2021-26
+            self.assertTrue(BL.output_guard(m, self.pairs(shift, 0.5), "this_week", band=BL.next_band("WR"))[0])
+
+    def test_a_broken_export_still_trips(self):
+        m, b = self.model(), BL.next_band("WR")
+        self.assertFalse(BL.output_guard(m, self.pairs(2.5, 0.25), "this_week", band=b)[0])     # every row +2.5
+        self.assertFalse(BL.output_guard(m, self.pairs(-2.5, 0.25), "this_week", band=b)[0])
+        self.assertFalse(BL.output_guard(m, self.pairs(0.0, 2.5), "this_week", band=b)[0])      # scattered 2.5 apart
+
+    def test_missing_unreadable_or_absent_reads_the_export_band(self):
+        with tempfile.TemporaryDirectory() as d:
+            bad = Path(d) / "b.json"
+            self.assertIsNone(BL.next_band("WR", bad))
+            bad.write_text("{nope")
+            self.assertIsNone(BL.next_band("WR", bad))
+            bad.write_text(json.dumps({"TE": {"mean_diff": [-1, 1], "mad": [0, 1]}}))
+            self.assertIsNone(BL.next_band("WR", bad))
+            bad.write_text(json.dumps({"WR": {"mean_diff": [1, -1], "mad": [0, 1]}}))
+            self.assertIsNone(BL.next_band("WR", bad))
+
+    def test_the_next_week_guard_reads_its_own_band(self):
+        """Wiring: a band nothing can pass makes the next-week guard warn; a missing file falls back to the export's
+        band, as before; the summary names which band judged it."""
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(BL, "GUARD_MIN_ROWS", 1):   # few synthetic WRs
+            f = Path(d) / "band.json"
+            f.write_text(json.dumps({"WR": {"mean_diff": [100.0, 101.0], "mad": [0.0, 200.0]}}))
+            with mock.patch.object(BL, "NEXT_BAND", f):
+                mv, pv, nv, warn, summ = self.run_next({"WR": True})
+            self.assertTrue(any("unusually far" in w and w.startswith("WR next-week") for w in warn), warn)
+            self.assertEqual(summ["output_guard"]["WR:next_as_this"]["band"], "next_week_band")
+            self.assertEqual(summ["output_guard"]["WR:next_as_this"]["band_mean_diff"], [100.0, 101.0])
+            with mock.patch.object(BL, "NEXT_BAND", Path(d) / "missing.json"):
+                mv, pv, nv, warn, summ = self.run_next({"WR": True})
+            self.assertEqual(summ["output_guard"]["WR:next_as_this"]["band"], "export_this_week")
+            self.assertEqual(summ["next_recipe"], {"WR": "this_week"})
+        with mock.patch.object(BL, "GUARD_MIN_ROWS", 1):
+            summ = self.run_next({"WR": True})[4]
+        self.assertEqual(summ["output_guard"]["WR:next_as_this"]["band"], "next_week_band")
 
 
 class LaterWeeks(NextWeek):
