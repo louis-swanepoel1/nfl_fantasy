@@ -76,7 +76,7 @@ variant, actual points and its control rank within origin, week and position):
 |---|---|---|---|---|---|---|---|---|---|---|
 | K | 1,473 | 1,497 | 1,397 | 1,485 | 1,482 | 1,411 | 8,745 | 2,461 / 2,275 / 2,094 / 1,915 | 7,071 (kicked for that team) | 2,857 (top 12) |
 | DEF | 1,358 | 1,348 | 1,366 | 1,366 | 1,362 | 1,346 | 8,146 | 2,298 / 2,120 / 1,948 / 1,780 | 7,914 | 3,220 (top 12) |
-| RB/WR/TE, all | 10,486 | 10,297 | 10,427 | 10,096 | 10,353 | 5,516 | 57,175 | 15,455 / 13,924 / 12,558 / 11,238 | all | 18,432 (top 24) |
+| RB/WR/TE, all | 10,486 | 10,297 | 10,427 | 10,096 | 10,353 | 5,516 | 57,175 | 16,455 / 14,924 / 13,558 / 12,238 | all | 18,432 (top 24) |
 | of which served number reads the line (group C) | 285 | 290 | 231 | 220 | 283 | 201 | 1,510 | | all | 253 |
 
 - **K**: the kickers `kdef.team_kickers` counts at w0. Sleeper's roster of the day is not stored, so the candidates
@@ -112,7 +112,7 @@ variant, actual points and its control rank within origin, week and position):
   for week w0 equals the `model` column of the stored matrix rows (built by `matrix.week_rows` on its own inputs)
   to 0.0005, the rows' rounding.
 - *Variants differ only where the line differs*: a variant whose line equals e0's must return e0's value (asserted;
-  122 such cases). Group A's served number is identical under every variant by construction.
+  102 such cases). Group A's served number is identical under every variant by construction.
 
 **What is not point-in-time or not complete.**
 
