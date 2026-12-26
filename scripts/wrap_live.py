@@ -264,8 +264,8 @@ def driver(cks: list[dict], pts: float | None, pre: float | None, hurt: bool = F
 # ---------------------------------------------------------------------------
 # Windows and states
 # ---------------------------------------------------------------------------
-def state(ko: datetime | None, now: datetime) -> str | None:
-    st = GC.state(ko, now)      # the one game clock (week timing audit J8)
+def state(ko: datetime | None, now: datetime, confirmed: bool | None = None) -> str | None:
+    st = GC.state(ko, now, confirmed)      # the one game clock (week timing audit J8), confirmed final
     return "to come" if st == GC.UPCOMING else st
 
 
@@ -356,7 +356,7 @@ def _exp_of(v: dict | None) -> float | None:
 def build(*, week: int, season: int, now: datetime, slots: list[str], mine: dict, theirs: dict | None,
           players: list[dict], others: dict, lines: dict, prior_lines: dict, kickoffs: dict, scoring: dict,
           league: list[dict] | None = None, names: dict | None = None, pregame_matchup: dict | None = None,
-          live_matchup: dict | None = None) -> dict:
+          live_matchup: dict | None = None, confirm: dict | None = None) -> dict:
     """The live Wrap for one team.
 
     mine / theirs: {"roster_id", "name", "starters": [pid], "players": [pid], "points": {pid: pts}}
@@ -366,9 +366,11 @@ def build(*, week: int, season: int, now: datetime, slots: list[str], mine: dict
     others: {pid: {"name", "pos", "team", "mean_pts"/"mean", "p_play"}} for the opponent's starters.
     lines: {pid: Sleeper stat dict} this week; prior_lines: {pid: [Sleeper stat dicts, earlier weeks]}.
     kickoffs: {nflverse team: kickoff (UTC datetime)} this week.
+    confirm: {nflverse team: gameclock confirmation} (gameclock.team_confirmations); None: the clock.
     league: every roster's {"roster_id", "points", "starters"} (Sleeper matchups), for the median.
     """
     names = names or {}
+    confirm = confirm or {}
     ko_list = list(kickoffs.values())
     win_of = windows_of(ko_list)
 
@@ -384,7 +386,7 @@ def build(*, week: int, season: int, now: datetime, slots: list[str], mine: dict
     for p in players:
         pid = p["id"]
         ko = ko_of(p.get("team"))
-        st = "bye" if p.get("bye") or ko is None else state(ko, now)
+        st = "bye" if p.get("bye") or ko is None else state(ko, now, confirm.get(p.get("team")))
         states[pid], pos_of[pid], name_of[pid] = st, p.get("pos"), p.get("name")
         sugg[pid] = p.get("suggested_pre")
         raw = lines.get(pid)
@@ -426,7 +428,7 @@ def build(*, week: int, season: int, now: datetime, slots: list[str], mine: dict
         for pid in [p for p in theirs.get("starters") or [] if p and p != "0"]:
             o = others.get(pid) or {}
             ko = ko_of(o.get("team"))
-            st = "bye" if ko is None else state(ko, now)
+            st = "bye" if ko is None else state(ko, now, confirm.get(o.get("team")))
             pts = tp.get(pid)
             their_rows.append({"id": pid, "name": o.get("name") or names.get(pid) or pid, "pos": o.get("pos"),
                                "team": o.get("team"), "state": st, "window": win_key(ko), "kickoff_utc": _iso(ko),
@@ -530,7 +532,7 @@ def build(*, week: int, season: int, now: datetime, slots: list[str], mine: dict
                     "win_prob_before": (pregame_matchup or {}).get("win_prob"),
                     "win_prob_now": (live_matchup or {}).get("win_prob"),
                     "beat_median_now": (live_matchup or {}).get("beat_median_prob")},
-        "median": median_block(mine.get("roster_id"), league or [], kickoffs, now, names),
+        "median": median_block(mine.get("roster_id"), league or [], kickoffs, now, names, confirm),
         "windows": windows,
         "players": rows,
         "opponent_players": their_rows,
@@ -542,10 +544,17 @@ def build(*, week: int, season: int, now: datetime, slots: list[str], mine: dict
                                {k: (None if v is None else round(float(v), 2)) for k, v in pts_mine.items()},
                                states, name_of),
     }
+    # Games past the clock that the feed calls not complete (gameclock confirmed final): still live, so the
+    # block was read before the final whistle (has_finals). Only when there is one, so other blocks are as before.
+    still_on = sorted(t for t, c in confirm.items() if c is False and kickoffs.get(t)
+                      and now >= kickoffs[t] + GC.GAME_LENGTH and state(kickoffs[t], now, False) == "live")
+    if still_on:
+        out["unconfirmed"] = still_on
     return out
 
 
-def median_block(my_rid, league: list[dict], kickoffs: dict, now: datetime, names: dict | None = None) -> dict | None:
+def median_block(my_rid, league: list[dict], kickoffs: dict, now: datetime, names: dict | None = None,
+                 confirm: dict | None = None) -> dict | None:
     """Where I stand against the league median now: rank by points, the cut (top half beats the
     median), and every team's starters still to play. league rows: {"roster_id", "points",
     "starters", "starter_teams": [nflverse team]}."""
@@ -553,7 +562,8 @@ def median_block(my_rid, league: list[dict], kickoffs: dict, now: datetime, name
         return None
     teams = []
     for m in league:
-        left = sum(1 for t in m.get("starter_teams") or [] if t and kickoffs.get(t) and kickoffs[t] + GC.GAME_LENGTH > now)
+        left = sum(1 for t in m.get("starter_teams") or [] if t and kickoffs.get(t)
+                   and not GC.game_over(kickoffs[t], now, (confirm or {}).get(t)))
         teams.append({"roster_id": m["roster_id"], "name": (names or {}).get(m["roster_id"]),
                       "points": round(float(m.get("points") or 0.0), 2), "left": left})
     teams.sort(key=lambda t: -t["points"])
@@ -590,16 +600,14 @@ def frozen_week(schedule: list[dict], season, now: datetime) -> int | None:
     """The week whose live block is frozen as the Wrap's lead: the latest week finished (its last game
     + SETTLE) while no week is under way, i.e. until the next week's first kickoff. None before any
     week has finished, or while a week is under way (build_board.wrap_week's second answer)."""
-    first, last = {}, {}
-    for g in schedule or []:
-        if str(g.get("season")) != str(season):
-            continue
+    first, rows = {}, [g for g in schedule or [] if str(g.get("season")) == str(season)]
+    for g in rows:
         w, ko = int(g["week"]), kickoff_utc(g)
         first[w] = min(first.get(w, ko), ko)
-        last[w] = max(last.get(w, ko), ko)
-    if any(GC.kicked_off(first[w], now) and not GC.game_over(last[w], now) for w in first):
+    over = GC.week_done(rows, now)      # every game final, confirmed (gameclock)
+    if any(GC.kicked_off(first[w], now) and not over[w] for w in first):
         return None
-    done = [w for w in last if GC.game_over(last[w], now)]
+    done = [w for w in over if over[w]]
     return max(done) if done else None
 
 
@@ -655,7 +663,8 @@ def attach(board: dict, inp, values: dict, kickoffs: dict, now: datetime, first_
         try:
             state = frozen_inputs(board, inp, values)
             live = run(state, inp.matchups or [], getattr(inp, "live_lines", None) or {}, kickoffs, now,
-                       board.get("matchup"))
+                       board.get("matchup"),
+                       GC.team_confirmations(getattr(inp, "schedule", None) or [], board["season"], board["week"]))
             board["wrap"] = compose(inp.wrap, live, board["week"], board["season"])
             _freeze_write(cache_dir, board["season"], board["week"], rid, live, inp.wrap, state)
         except Exception as e:  # noqa: BLE001
@@ -681,7 +690,10 @@ def final_at(schedule: list[dict] | None, season, week: int) -> datetime | None:
 
 def has_finals(live: dict, done: datetime | None) -> bool:
     """The block's scores were read after the final whistle (owner, 16 Dec 2026: "It can't still say data
-    as of before last game ended"). Unknown end: the block's own word (`over`)."""
+    as of before last game ended"). Unknown end: the block's own word (`over`). A block that saw a game past
+    the clock still on (`unconfirmed`, gameclock confirmed final) was read before the final whistle."""
+    if live.get("unconfirmed"):
+        return False
     if done is None:
         return bool(live.get("over"))
     try:
@@ -719,7 +731,8 @@ def refresh_frozen(rec: dict, inp, now: datetime, warnings: list, cache_dir=None
             ids = {rid: mid for rid, mid in state["matchup_ids"]}
             matchups = [{**m, "matchup_id": ids.get(m.get("roster_id"))} for m in matchups or []]
         kos = GC.team_kickoffs(getattr(inp, "schedule", None) or [], season, week)
-        live = run(state, matchups, lines, kos, now, None)
+        live = run(state, matchups, lines, kos, now, None,
+                   GC.team_confirmations(getattr(inp, "schedule", None) or [], season, week))
     except Exception as e:  # noqa: BLE001  (display only: the kept block stands, marked not final)
         if getattr(inp, "primary", True):
             warnings.append(f"Week {week}'s final scores unavailable ({type(e).__name__}); the Wrap keeps its last scores")
@@ -737,7 +750,8 @@ def from_board(board: dict, inp, values: dict, kickoffs: dict, now: datetime) ->
     Sleeper matchups, Sleeper's stat lines (inp.live_lines, inp.prior_lines) and values for the
     opponent's players ({**matrix_values, **pregame_values})."""
     return run(frozen_inputs(board, inp, values), inp.matchups or [], getattr(inp, "live_lines", None) or {},
-               kickoffs, now, board.get("matchup"))
+               kickoffs, now, board.get("matchup"),
+               GC.team_confirmations(getattr(inp, "schedule", None) or [], board.get("season"), board.get("week")))
 
 
 def frozen_inputs(board: dict, inp, values: dict) -> dict:
@@ -797,7 +811,7 @@ def frozen_inputs(board: dict, inp, values: dict) -> dict:
 
 
 def run(state: dict, matchups: list[dict], lines: dict, kickoffs: dict, now: datetime,
-        live_matchup: dict | None) -> dict:
+        live_matchup: dict | None, confirm: dict | None = None) -> dict:
     """The live block from frozen_inputs and the scores (Sleeper's matchups and stat lines) at `now`."""
     names = {k: v for k, v in state.get("names") or []}
     rid = state["roster_id"]
@@ -827,4 +841,5 @@ def run(state: dict, matchups: list[dict], lines: dict, kickoffs: dict, now: dat
                  mine=side(me_m) or {"roster_id": rid, "starters": list(state.get("starters") or []), "points": {}},
                  theirs=side(opp_m), players=rows, others=state.get("others") or {}, lines=lines or {},
                  prior_lines=state.get("prior_lines") or {}, kickoffs=kickoffs, scoring=state.get("scoring") or {},
-                 league=league, names=names, pregame_matchup=state.get("pregame_matchup"), live_matchup=live_matchup)
+                 league=league, names=names, pregame_matchup=state.get("pregame_matchup"), live_matchup=live_matchup,
+                 confirm=confirm)

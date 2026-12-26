@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "changes": [
+    {
+      "id": "rb_share_split",
+      "label": "RB share rule",
+      "pos": "RB",
+      "adopted": "2026-12-25",
+      "owner": [
+        "Watch and tell (Recommended) (option chosen, 25 Dec 2026)",
+        "one season clearly worse must be added as a sort of trigger when throughout a season we can see that this season eg: 2027 is the same as 2025 for the rb split"
+      ],
+      "remembers": {
+        "season": 2025,
+        "pair": "A->B",
+        "z": -2.1
+      },
+      "rule": {
+        "kind": "monitor",
+        "min_weeks": 6,
+        "z": "protocol.SEASON_BLOCK_Z",
+        "rows": "all"
+      },
+      "switch": {
+        "kind": "share_split_pos",
+        "remove": [
+          "RB"
+        ]
+      },
+      "seasons": {}
+    },
+    {
+      "id": "qb_hurt_this_week",
+      "label": "QB hurt-game chance",
+      "pos": "QB",
+      "adopted": "2026-12-25",
+      "owner": [
+        "On, with a case-count guard (Recommended) (option chosen, 25 Dec 2026)",
+        "It should actually just be a trigger in future seasons if it could be the same, rather than throwing that specific set of data away"
+      ],
+      "remembers": {
+        "season": 2025,
+        "pair": "0->family",
+        "z": -2.57
+      },
+      "rule": {
+        "kind": "monitor_cases",
+        "min_cases": 6,
+        "z": "protocol.SEASON_BLOCK_Z",
+        "rows": "all"
+      },
+      "switch": {
+        "kind": "hurt_served_week_pos",
+        "remove": [
+          "QB"
+        ]
+      },
+      "seasons": {}
+    },
+    {
+      "id": "qb_own_model",
+      "label": "QB own model",
+      "pos": "QB",
+      "adopted": "2026-11-30",
+      "owner": [
+        "Everything should use our own model. Always.",
+        "It should actually just be a trigger in future seasons if it could be the same, rather than throwing that specific set of data away"
+      ],
+      "remembers": {
+        "season": 2023,
+        "pair": "live->own",
+        "z": -2.04
+      },
+      "rule": {
+        "kind": "monitor",
+        "min_weeks": 6,
+        "z": "protocol.SEASON_BLOCK_Z",
+        "rows": "all"
+      },
+      "switch": {
+        "kind": "own_switch_pos",
+        "remove": [
+          "QB"
+        ]
+      },
+      "seasons": {}
+    },
+    {
+      "id": "mate_in_doubt_mix",
+      "label": "Teammate-in-doubt mix",
+      "pos": "RB,WR,TE",
+      "adopted": "2026-12-07",
+      "owner": [
+        "It should actually just be a trigger in future seasons if it could be the same, rather than throwing that specific set of data away"
+      ],
+      "remembers": {
+        "season": 2022,
+        "pair": "off->mix",
+        "z": -1.97
+      },
+      "rule": {
+        "kind": "monitor",
+        "min_weeks": 6,
+        "z": "protocol.SEASON_BLOCK_Z",
+        "rows": "all"
+      },
+      "switch": {
+        "kind": "mate_mix_pos",
+        "remove": [
+          "RB",
+          "WR",
+          "TE"
+        ]
+      },
+      "seasons": {}
+    }
+  ]
+}

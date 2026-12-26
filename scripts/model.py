@@ -57,14 +57,65 @@ def season_share(season: int, current: int) -> float:
 RAMP_MAX, RAMP_K, RAMP_DECAY = 0.6, 10, 0.7
 
 
-def ramp_share(season: int, current: int, weeks: int) -> float:
+# Which past seasons a fitted model keeps, and how their weight is normalised: data/fit_seasons.json, read through
+# fit_seasons() alone (one method). Defaults = today's rule (ramp_cut on, ramp_renorm off); an unreadable file
+# keeps them and returns a page warning (model.build_board appends it to inp.warnings).
+FIT_SEASONS_FILE = Path(__file__).resolve().parent.parent / "data" / "fit_seasons.json"
+FIT_SEASONS_DEFAULT = {"ramp_cut": True, "ramp_renorm": False}
+FIRST_FIT_SEASON = 2020    # = sources.FIRST_SEASON: the data policy's first fit season (a wide-window fit passes its own)
+_FIT_SEASONS: dict | None = None
+
+
+def fit_seasons(path: Path | str | None = None, reload: bool = False) -> dict:
+    """{"ramp_cut": bool, "ramp_renorm": bool, "warning": str | None}, read once a process (cached) from
+    data/fit_seasons.json or `path`. A missing or unreadable file, or a switch that isn't true/false, keeps today's
+    rule and sets "warning"."""
+    global _FIT_SEASONS
+    if _FIT_SEASONS is not None and not reload and path is None:
+        return _FIT_SEASONS
+    p = Path(path) if path is not None else FIT_SEASONS_FILE
+    out = dict(FIT_SEASONS_DEFAULT, warning=None)
+    try:
+        raw = json.loads(p.read_text())
+        for key in FIT_SEASONS_DEFAULT:
+            if key in raw:
+                if not isinstance(raw[key], bool):
+                    raise ValueError(f"{key} is not true or false")
+                out[key] = raw[key]
+    except Exception as e:  # noqa: BLE001  (fail soft: today's rule, said on the page)
+        out = dict(FIT_SEASONS_DEFAULT,
+                   warning=f"Fit seasons file unreadable ({type(e).__name__}); today's six-season weights kept")
+    _FIT_SEASONS = out
+    return out
+
+
+def ramp_share(season: int, current: int, weeks: int, first: int | None = None) -> float:
+    """A season's share of a fit's weight (the data policy's ramp). `first` = the fit's first season (default
+    FIRST_FIT_SEASON); it matters only with a switch on. data/fit_seasons.json:
+    - ramp_cut on (today): a season more than six back gets 0; ramp_cut off: it keeps 0.7 a season, unless it is
+      before `first`. Seasons up to six back are never touched by this switch.
+    - Z, the past seasons' normaliser, is the sum of RAMP_DECAY**k for k < n: n = 6 with the cut (today), else
+      max(6, current - first) (= 6, so identical, for every current season up to 2026 with first 2020; 7 in 2027).
+    - ramp_renorm on: n is capped at the past seasons that exist from `first` (current - first), so a 2021-25 fit's
+      weights sum to 1; seasons before `first` get 0. Off (today): six terms however few seasons exist."""
     back = current - season
-    if not 0 <= back < len(SEASON_SHARE):
+    if back < 0:
+        return 0.0
+    cfg = fit_seasons()
+    cut, renorm = cfg["ramp_cut"], cfg["ramp_renorm"]
+    first = FIRST_FIT_SEASON if first is None else int(first)
+    six = len(SEASON_SHARE) - 1
+    if back > six and (cut or season < first):
+        return 0.0
+    if renorm and season < first:
         return 0.0
     cur = RAMP_MAX * weeks / (weeks + RAMP_K)
     if back == 0:
         return cur
-    past = [RAMP_DECAY ** k for k in range(len(SEASON_SHARE) - 1)]
+    n = six if cut else max(six, current - first)
+    if renorm:
+        n = min(n, current - first)
+    past = [RAMP_DECAY ** k for k in range(n)]
     return (1 - cur) * past[back - 1] / sum(past)
 
 
@@ -93,6 +144,9 @@ class Inputs:
     refreshed: dict = field(default_factory=dict)
     now: datetime | None = None
     warnings: list = field(default_factory=list)   # non-fatal problems shown on the page
+    # Sleeper's schedule feed ({(week, home, away) nflverse codes: status}, gameclock.sleeper_status), read
+    # once a build; None when the fetch failed or wasn't made. The schedule rows carry it (gameclock.stamp).
+    game_status: dict | None = None
     id_map: dict = field(default_factory=dict)     # Sleeper id -> gsis id
     matrix: object | None = None                   # matrix.Universe: enables the decision matrix
     signals: dict = field(default_factory=dict)    # live-only: Sleeper trending adds, news; ranks for the ledger only
@@ -155,6 +209,7 @@ class Data:
                     "game_id": g["game_id"], "opp": opp, "home": home, "kickoff": ko,
                     "weekday_et": g["weekday"], "spread": team_spread, "total": total,
                     "dome": g.get("roof") in ("dome", "closed"),
+                    "confirmed": GC.confirmed_of(g),   # a feed says the game is over (gameclock.state)
                 }
                 if hs is not None and as_ is not None and wk < week:
                     self.score[(side, wk)] = (hs, as_) if home else (as_, hs)
@@ -294,8 +349,10 @@ SEASON_SHARE_BLEND = 0.75  # WR/TE target share: this much season-to-date, the r
 # measured version); the owner's word.
 # ON at WR and TE (owner, 23 Dec 2026, option card: "WR/TE on, check RB"; FIELDS_VERSION 19, the Blend's stores rebuilt:
 # reports/share_split_r4_rebuild.md, which also holds RB's served check on three tree seeds).
+# ON at RB too (owner, 25 Dec 2026: "I believe the rb split must go on since only in one season it was different";
+# FIELDS_VERSION 20, the Blend's stores rebuilt: reports/rb_split_on.md, reports/season_guard.md section 4).
 SHARE_SPLIT_TUNED = True
-SHARE_SPLIT_POS = ("WR", "TE")          # the positions the switch covers; a back keeps the window alone (RB's values below wait for the owner)
+SHARE_SPLIT_POS = ("WR", "TE", "RB")    # the positions the switch covers (RB since FIELDS_VERSION 20)
 SEASON_SHARE_BY_GAMES = {"WR": (0.75, 3), "TE": (0.75, 3), "RB": (0.75, 4)}   # target share: (season weight, from game)
 SEASON_CARRY_BY_GAMES = {"RB": (0.35, 6)}                                    # carry share
 RANK_RATIO = 0.9          # only a teammate used at least about as much as him inflates his role
@@ -873,6 +930,36 @@ class Ctx:
         pre = get("pregame_values").get(pid) if locked else None
         return pre or now, now or pre, get("next_values").get(pid)
 
+    def base_later(self, pid: str, basis: str = "median") -> dict:
+        """{week: own_model's (the Base's) number for that week's own game} for the weeks after next, on `basis`
+        ("median": healthy; "mean"), from base_later_values. Empty while later_weeks.DERIVED_BASE is off (nothing
+        was run), on a fast build with no full build's copy, and for a week he has no row in (a bye)."""
+        i = 0 if basis == "median" else 1
+        out = {}
+        for w, vals in (getattr(self, "base_later_values", None) or {}).items():
+            e = vals.get(pid)
+            if e and e[i] is not None:
+                out[int(w)] = float(e[i])
+        return out
+
+    def base_own(self, pid: str, basis: str = "median") -> tuple:
+        """own_model's (the Base's) own (next week, neutral game, this week's level) for one player on `basis`, as
+        matrix.live gave them before the model blend (base_raw_values: this week's pass and next week's, the two
+        every build already holds; a fast build's next week is the full build's copy). What
+        later_weeks.base_own_value mixes. (None, None, None) while later_weeks.base_own_wanted() is false (the cheap
+        Base share and R1's flat share both off)."""
+        raw = getattr(self, "base_raw_values", None) or {}
+        m, nv = (raw.get("live") or {}).get(pid) or {}, (raw.get("next") or {}).get(pid) or {}
+        if basis == "median":
+            return nv.get("healthy"), m.get("neutral_med"), m.get("healthy")
+        return nv.get("mean", nv.get("healthy")), m.get("neutral"), m.get("mean", m.get("healthy"))
+
+    def season_points(self, prof: dict, before: int) -> list[float]:
+        """His league-scoring points in each game he played this season before week `before` (nflverse stat lines,
+        any team; a bye or a missed game has no line and is left out). What later_weeks.stack_member averages."""
+        rows = self.cur.rows.get(prof.get("gsis")) or {}
+        return [total_points(r, self.s, prof.get("pos")) for wk, r in sorted(rows.items()) if int(wk) < before]
+
     def skill_ros_live(self, prof: dict, pid: str, start: int, basis: str = "mean") -> dict:
         """An RB/WR/TE's rest of season as the board publishes it, the same for a rostered player, a
         free agent and a trade target, so a waiver target and the drop he'd replace (or two sides of a
@@ -909,9 +996,21 @@ class Ctx:
         next_v = mean(nv) if nv else None
         neutral, level = (m.get("neutral_med" if basis == "median" else "neutral"), mean(m)) if m else (None, None)
         if weekly.get(start + 1) is not None:
-            v1 = next_v if next_v is not None else LW.later_value(None, neutral, level)
+            v1 = next_v if next_v is not None else LW.later_value(None, neutral, level, prof.get("pos"))
             weekly[start + 1] = round(v1, 1)
-        weekly = LW.weekly(weekly, start, next_v=next_v, neutral_v=neutral, level_v=level)
+        # The rest-of-season stack (later_weeks.DERIVED_STACK, OFF: None): his season average joins the later weeks of
+        # the mean basis only (the sums: value, drop cost, waivers, trades), never the median basis's shown weeks.
+        savg = (LW.stack_member(self.season_points(prof, start), level)
+                if LW.DERIVED_STACK and basis == "mean" else None)
+        # The Base share (later_weeks.DERIVED_BASE, OFF: nothing is read): own_model's number for each later week's game.
+        # The cheap Base share (later_weeks.DERIVED_BASE_CHEAP, OFF: nothing is read): own_model's own next-week /
+        # neutral mix on this basis, the same for "median" (the shown weeks) and "mean" (the sums), each with its share.
+        # R1's flat share (later_weeks.DERIVED_R1_FLAT, ON for RB and WR on the mean and median bases:
+        # later_weeks.R1_FLAT_POS, R1_FLAT_BASES) reads the same number (later_weeks.base_own_wanted).
+        weekly = LW.weekly(weekly, start, next_v=next_v, neutral_v=neutral, level_v=level, pos=prof.get("pos"),
+                           season_avg=savg, base_weeks=self.base_later(pid, basis) if LW.DERIVED_BASE else None,
+                           basis=basis,
+                           base_own=LW.base_own_value(*self.base_own(pid, basis)) if LW.base_own_wanted() else None)
         out = self.ros(weekly)
         out.update(weekly=weekly, next_direct=next_v is not None, later="own_neutral",
                    k=round(k, 3))
@@ -1283,7 +1382,7 @@ def use_published(p: dict, entry: dict | None) -> bool:
         p["pregame"]["range"] = p["range"] = e["range"]
     pp = e.get("p_play")
     p["flags"] = [f for f in p.get("flags") or [] if f.get("code") != "p_play"]
-    if pp is not None and 0 < pp < AV.in_doubt_p():
+    if pp is not None and 0 < pp < AV.in_doubt_p(p.get("pos")):
         p["flags"].append({"code": "p_play", "level": "medium",
                            "text": f"{to_play(pp)}, as published before kickoff: "
                                    f"{healthy_words(e.get('healthy_pts'))}"})
@@ -1305,7 +1404,7 @@ def player_in_doubt(p: dict) -> bool:
     """status.in_doubt on a board player (his listing, chance of playing and hurt_pending): the
     one rule the page's asterisk (players[].in_doubt), rule 5's auto-subs and late swaps and the
     "check news" suggestion read. A starter at 92% with no listing is in doubt everywhere."""
-    return AV.in_doubt((p.get("injury") or {}).get("status"), p.get("p_play"), hurt_pending(p))
+    return AV.in_doubt((p.get("injury") or {}).get("status"), p.get("p_play"), hurt_pending(p), p.get("pos"))
 
 
 _in_doubt = player_in_doubt     # the planner's name for it (rule 5)
@@ -1324,7 +1423,7 @@ def chance_recalibrated(p: dict) -> bool:
 
 def slight_doubt(p: dict) -> bool:
     """status.slight_doubt on a board player: unlisted and under the slight-miss cut to miss (the star only)."""
-    return AV.slight_doubt(_st(p), p.get("p_play"), hurt_pending(p), chance_recalibrated(p))
+    return AV.slight_doubt(_st(p), p.get("p_play"), hurt_pending(p), chance_recalibrated(p), p.get("pos"))
 
 
 def sub_sound(p: dict) -> bool:
@@ -1411,6 +1510,55 @@ def next_week_values(inp: Inputs, wk: int, now: datetime) -> tuple[dict, list[st
     if why != "Fast build" or now - saved > NEXT_CACHE_STALE:
         notes.append(f"{why}: Week {wk + 1} projections are from the full build of {sast(saved)} SAST")
     return kept["values"], notes
+
+
+def base_later_values(inp: Inputs, wk: int, now: datetime) -> tuple[dict, list[str]]:
+    """own_model (the Base: matrix.live before the blend) on each week after next's own game, RB/WR/TE only:
+    {week: {Sleeper id: [median, mean]}} and the board warnings. Called only with later_weeks.DERIVED_BASE on
+    (reports/later_weeks_base_avg.md). Each week is a matrix.live pass on that week's game (lines estimated where
+    none are posted, as model.Data.lines does for every later week), so like next_week_values:
+      full build  runs weeks wk + 2 .. 17 and keeps a copy (base_later_<season>_<week>.json)
+      fast build  reads the last full build's copy
+      replay      nothing (a later week's inputs would hold games played after the replayed week)
+    A week that fails, or no copy, leaves those weeks on today's value (later_weeks.with_base), and says so."""
+    import later_weeks as LW
+    import matrix as M
+    live = inp.injury_source == "sleeper"
+    if not live:
+        return {}, []
+    cache_dir = getattr(getattr(inp.matrix, "f", None), "cache_dir", None)
+    path = Path(cache_dir) / f"base_later_{inp.season}_{wk:02d}.json" if cache_dir else None
+    notes = []
+    if os.environ.get("FAST_BUILD") != "1":
+        only = {sid for sid, sp in (inp.sleeper_players or {}).items() if (sp or {}).get("position") in LW.POSITIONS}
+        out, failed = {}, []
+        for w in range(wk + 2, LAST_REG_WEEK + 1):
+            try:
+                vals, _ = M.live(inp.matrix, inp.season, w, inp.sleeper_players, only=only)
+            except Exception as e:  # noqa: BLE001  (that week keeps today's later value)
+                failed.append(f"{w} ({type(e).__name__})")
+                continue
+            out[w] = {sid: [v.get("healthy"), v.get("mean", v.get("healthy"))] for sid, v in vals.items()
+                      if sid in only and isinstance(v, dict) and v.get("healthy") is not None}
+        if failed:
+            notes.append(f"Later weeks: no Base number for Week {', '.join(failed)}; those weeks keep today's value")
+        if path and out:
+            try:
+                tmp = path.with_suffix(".tmp")
+                tmp.write_text(json.dumps({"season": inp.season, "week": wk, "saved_at": iso(now), "values": out},
+                                          separators=(",", ":")))
+                os.replace(tmp, path)
+            except Exception as e:  # noqa: BLE001
+                notes.append(f"Later weeks' Base numbers not kept for the fast builds ({type(e).__name__})")
+        return out, notes
+    try:
+        kept = json.loads(path.read_text())
+        ok = (kept["season"], kept["week"]) == (inp.season, wk) and isinstance(kept["values"], dict)
+    except Exception:  # noqa: BLE001
+        ok = False
+    if not ok:
+        return {}, ["Fast build: no full build's later-week Base numbers to reuse, so weeks after next keep today's value"]
+    return {int(w): v for w, v in kept["values"].items()}, notes
 
 
 def plays_hurt_values(res: tuple, inp: Inputs, wk: int, live: bool) -> tuple:
@@ -1682,6 +1830,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     # private copy here lost every one of them (code review 30 Nov 2026). Each team has its own Inputs
     # and its own list (league_boards.team_inputs), so nothing leaks between boards.
     warnings = inp.warnings = list(inp.warnings)
+    fs_warning = fit_seasons().get("warning")   # data/fit_seasons.json unreadable: today's weights, said
+    if fs_warning and fs_warning not in warnings:
+        warnings.append(fs_warning)
     # ---- decision matrix: every free signal, weighted by what has worked -------
     ctx.matrix_values = {}
     # Games already kicked off (point-in-time or nothing): their players keep the projection, chance
@@ -1762,6 +1913,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             "flags": [], "exp_targets": None, "exp_carries": None, "exp_pts": None,
             "share_l4": None, "weighted_share": None, "recent_pts": None, "ros": None,
             "_ko": g["kickoff"] if g else None,
+            "_conf": g.get("confirmed") if g else None,
         }
         if g is None:
             p["flags"].append({"code": "bye", "level": "high", "text": f"Bye in Week {wk}"})
@@ -1818,6 +1970,16 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     if inp.matrix is not None and wk < LAST_REG_WEEK:
         ctx.next_values, notes = shared(ctx, ("next", wk), lambda: next_week_values(inp, wk, now_))
         warnings.extend(notes)
+    ctx.base_later_values = {}      # later_weeks.DERIVED_BASE (OFF: nothing runs): own_model on each later week's game
+    import later_weeks as _LW
+    if _LW.DERIVED_BASE and inp.matrix is not None and wk + 1 < LAST_REG_WEEK:
+        ctx.base_later_values, notes = shared(ctx, ("base_later", wk), lambda: base_later_values(inp, wk, now_))
+        warnings.extend(n for n in notes if n not in warnings)
+    # later_weeks.DERIVED_BASE_CHEAP (OFF) or DERIVED_R1_FLAT (ON, RB and WR, mean and median bases; later_weeks.base_own_wanted: True):
+    # own_model's values before the blend replaces them, the two passes every build already made (this week's with its
+    # neutral game, and next week's). No extra pass.
+    ctx.base_raw_values = ({"live": _raw_values(ctx, ("live", wk)), "next": _raw_values(ctx, ("next", wk))}
+                           if _LW.base_own_wanted() and inp.matrix is not None else {})
     blend_values(ctx, inp, wk, now_, locked_teams, warnings)
     teammate_doubt_mix(ctx, inp, wk, locked_teams, warnings)   # the row's number: once, on the shared Ctx
     ctx.locked_teams = locked_teams   # Ctx.live_values: this week's entry is the pre-kickoff value
@@ -1885,9 +2047,10 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["matrix"] = {"factors": OM.rank_safe(m["factors"]), "intercept": m["intercept"], "base": m["base"]}
         if m.get("fit"):
             p["matrix"]["fit"] = m["fit"]    # how our number was fitted (own_model.fit_label), for the ledger
-        for k in ("p_play_report", "plays_hurt"):
+        for k in ("p_play_report", "plays_hurt", "p_play_served", "bench"):
             # the report's chance before play_calib recalibrated it (chance_recalibrated reads it) and the plays-hurt
-            # discount d: the ledger's, inside matrix so display.public_board strips them with it
+            # discount d: the ledger's, inside matrix so display.public_board strips them with it; "bench": the
+            # matrix design's number where our own model serves the position (the season guard's 'off', ledger)
             if isinstance(m.get(k), (int, float)):
                 p["matrix"][k] = m[k]
         if m.get("recipe"):
@@ -1901,7 +2064,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["sleeper_pts"] = None if m.get("sleeper") is None else round(m["sleeper"], 1)
         p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)
-        if 0 < m["p_play"] < AV.in_doubt_p():
+        if 0 < m["p_play"] < AV.in_doubt_p(p["pos"]):
             # QBs: the chance he takes a snap from starter certainty (scripts/qb_avail.py), so a
             # healthy backup reads low too; others: status x final practice.
             # A chance from the hurt family says so: his status is left over from the game.
@@ -2157,6 +2320,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         wv.pop("_fa_gain", None)
     for p in players:
         p.pop("_ko", None)
+        p.pop("_conf", None)
     for sw in swaps:
         sw.pop("lineup", None)
         sw.pop("apply", None)
@@ -2205,13 +2369,16 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             tune_error = sim.load_params().get("tune_error")     # switch on, candidate file unusable: fitted values serve
             if tune_error and tune_error not in inp.warnings:
                 inp.warnings.append(tune_error)
+            range_error = sim.load_range_params().get("range_spread_error")   # same for the card range's spread
+            if range_error and range_error not in inp.warnings:
+                inp.warnings.append(range_error)
             # Every team's players in games under way: the numbers known before kickoff.
             board["matchup"] = sim.matchup_block(
                 board, inp.matchups, {**(getattr(ctx, "matrix_values", {}) or {}),
                                       **(getattr(ctx, "pregame_values", {}) or {})}, inp.sleeper_players,
                 team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk}, names=inp.team_names,
                 done_teams={t for (t, w), g in d.games.items() if w == wk
-                            and GC.game_over(g.get("kickoff"), now_)},
+                            and GC.game_over(g.get("kickoff"), now_, g.get("confirmed"))},
                 # Every team's kickoff, so a starter whose game is under way uses his points so far.
                 kickoffs={t: g["kickoff"] for (t, w), g in d.games.items() if w == wk and g.get("kickoff")},
                 now=now_,
@@ -2236,10 +2403,10 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                     week=wk, my_roster_id=inp.roster_id, rosters=inp.rosters, names=inp.team_names,
                     team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk},
                     played_teams={t for (t, w), g in d.games.items() if w == wk
-                                  and GC.game_over(g.get("kickoff"), now)},
+                                  and GC.game_over(g.get("kickoff"), now, g.get("confirmed"))},
                     # Games under way: points so far plus the share of the game left, by the clock.
                     started_teams={t: sim.game_left(g["kickoff"], now) for (t, w), g in d.games.items()
-                                   if w == wk and GC.state(g.get("kickoff"), now) == GC.LIVE},
+                                   if w == wk and GC.state(g.get("kickoff"), now, g.get("confirmed")) == GC.LIVE},
                     all_views=inp.all_teams,
                     # Playoff weeks: the brackets played out (bracket_odds.py).
                     brackets=inp.brackets)
@@ -2331,6 +2498,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         warnings.append(f"Future weeks unavailable ({type(e).__name__}: {e})")
     cap_flags(board.get("players"))      # the cap is a rule for every flag, whoever wrote its words
     stamp_in_doubt(board.get("players"))  # the page and the suggestions read the flag; the planner asks the same rule
+    board["in_doubt_p"] = AV.in_doubt_cuts()  # the cut by position, for the page's fallback on a row without the flag
     # Future weeks (scripts/future.py): the lineup I'd set each coming week and what to do about it.
     try:
         import future
@@ -2343,7 +2511,13 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     start_sit.attach(board, ctx, inp, now_)
     # The game clock (gameclock.board_clock: build time, week, every team's kickoff, game length, last
     # kickoff), the one place board.clock is written. Before the suggestions, which time each item by it.
-    board["clock"] = GC.board_clock(inp.schedule, inp.season, board.get("week", inp.week), now_)
+    board["clock"] = GC.board_clock(inp.schedule, inp.season, board.get("week", inp.week), now_,
+                                    feed="sleeper" if getattr(inp, "game_status", None) is not None else None)
+    # A game final by the clock alone (no feed spoke, or Sleeper's wait ran out): one warning.
+    fb_note = GC.fallback_warning(inp.schedule, inp.season, board.get("week", inp.week), now_,
+                                  getattr(inp, "game_status", None) is not None)
+    if fb_note and fb_note not in warnings:
+        warnings.append(fb_note)
     # Suggestions on each view (scripts/suggestions.py): at most three short calls per
     # view, each with its reason, read from the finished board.
     try:
@@ -3281,14 +3455,14 @@ def _chance(p: dict) -> float:
 
 def lock_played(players: list[dict], live_pts: dict, now: datetime) -> None:
     """Every row whose game has kicked off (gameclock): locked, "live" then "final" GC.GAME_LENGTH
-    after kickoff, with Sleeper's points so far. Pre-game matchup context (QB vs defense, the defense
+    after kickoff once a feed confirms it (the row's `_conf`, gameclock.state), with Sleeper's points so far. Pre-game matchup context (QB vs defense, the defense
     card: who is out, expected sacks and takeaways) describes a game now under way, so a played row
     doesn't publish it; nothing else reads it (week timing audit D10)."""
     for p in players:
         ko = p.get("_ko")
         if GC.kicked_off(ko, now):
             p["locked"] = True
-            p["game_state"] = GC.state(ko, now)
+            p["game_state"] = GC.state(ko, now, p.get("_conf"))
             p.pop("qb_matchup", None)
             p.pop("def_card", None)
             if p["id"] in live_pts:

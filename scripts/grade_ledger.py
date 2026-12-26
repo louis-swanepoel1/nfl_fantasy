@@ -178,7 +178,21 @@ def entry_row(season: int, week: int, pid: str, e: dict, stats: dict, scoring: d
                    "blend": e.get("own_model") == "blend", "recipe": e.get("recipe"),
                    "lean": e.get("lean"), "median_raw": e.get("median_raw"),
                    "slot": e.get("slot"), "suggested": e.get("suggested"), "frozen": bool(e.get("frozen")),
-                   "cluster": ST.game_cluster(season, week, e.get("team"), e.get("opp"))}
+                   "cluster": ST.game_cluster(season, week, e.get("team"), e.get("opp")),
+                   # the season guard's ledger kinds (season_guard.ledger_pairs): the chance's basis, the matrix
+                   # design's number (own_switch_pos) and the mix's factor line (mate_mix_pos; None: no table kept)
+                   "p_basis": e.get("p_basis"), "bench_pts": e.get("bench_pts"), "mate_doubt": _mate_doubt(e)}
+
+
+def _mate_doubt(e: dict):
+    """The points of the frozen factor table's mate_doubt line (with_without.MIX_FACTOR); 0.0 when the table has no
+    such line (the mix moved nothing), None when the entry kept no table."""
+    fac = (e.get("matrix") or {}).get("factors")
+    if not isinstance(fac, list):
+        return None
+    import with_without as WW
+    return math.fsum(float(f.get("points") or 0.0) for f in fac
+                     if isinstance(f, dict) and f.get("factor") == WW.MIX_FACTOR)
 
 
 def player_rows(season: int, week: int, rec: dict, stats: dict, scoring: dict, now: datetime,
@@ -613,6 +627,13 @@ def markdown(res: dict) -> str:
                 L.append(f"| {pos} | {b['n']} | {b['n_clusters']} | {_f(b['mae_leaned'], 2)} | {_f(b['mae_raw'], 2)} | "
                          f"{_f(b['diff'], 2, True)} | {_f(b['se'], 2)} | {_f(b['z'], 1)} |")
         L.append("")
+    if res.get("season_guard") is not None:
+        sg = res["season_guard"]
+        L += ["### Season guard", "",
+              "Each guarded change's season so far against the same rows without it (z clustered by team-game; "
+              "negative = it misses by more). It flags below z -2 after 6 graded weeks and only tells: no number "
+              f"changes until the owner says the word. State read from `{sg.get('source')}`.", ""]
+        L += [f"- {x}" for x in sg.get("lines") or []] + [""]
     if res.get("jumps"):
         L += ["### The switch's own level shift (same player, same week)", "",
               "Last number published before the switch reached main against the first after it, both before his kickoff "
@@ -705,6 +726,9 @@ def main() -> None:
     ap.add_argument("--ledger", default=None, help="a checked-out ledger directory")
     ap.add_argument("--git-ref", default=None, help="read the ledger from this git ref (e.g. origin/ledger)")
     ap.add_argument("--out", default=str(ROOT / "reports" / "scorecard_{season}"))
+    ap.add_argument("--guard", default=None,
+                    help="the season guard's state file (default: $SEASON_GUARD_STATE, else .cache/season_guard.json "
+                         "if present, else data/season_guard.json), merged with data/season_guard.json's entries")
     a = ap.parse_args()
     if not a.ledger and not a.git_ref:
         a.git_ref = "origin/ledger"
@@ -784,10 +808,69 @@ def main() -> None:
            "wide": {"grade": grade_wide(wide_all), "n": len(wide_all), "pending": len(wide_pend),
                     "weeks": sorted({r["week"] for r in wide_all})},
            "matchups": {"rows": game_rows, "calibration": matchup_calibration(game_rows)}}
+    # The season guard's ledger kinds (QB hurt chance, QB own model, teammate-in-doubt mix): their seasons are
+    # evaluated here from the graded rows, the owner's board and the wide rows (no second model, 0 training minutes).
+    try:
+        import season_guard as SG
+        _, sg_notes = SG.write_ledger_state(a.season, ledger_guard_rows(all_rows, wide_all))
+    except Exception as ex:  # noqa: BLE001  (never a failed grade)
+        sg_notes = [f"season guard (ledger): failed softly ({type(ex).__name__})"]
+    for n in sg_notes:
+        print(n)
+    res["season_guard"] = season_guard_block(a.guard, a.season)
     out = Path(a.out.format(season=a.season))
     out.with_suffix(".json").write_text(json.dumps(res, indent=1, default=str))
     out.with_suffix(".md").write_text(markdown(res))
     print(markdown(res))
+
+
+def ledger_guard_rows(rows: list[dict], wide: list[dict]) -> list[dict]:
+    """Pure: one graded row per player-week for the season guard's ledger kinds: the owner's board row where both
+    hold him (the same entry), else the wide row."""
+    seen = {(r["week"], r["id"]) for r in rows}
+    return list(rows) + [r for r in wide if (r["week"], r["id"]) not in seen]
+
+
+def season_guard_block(path: str | None, season: int) -> dict:
+    """{source, lines, warnings}: the guard's state (merged with data/season_guard.json) read softly."""
+    try:
+        import season_guard as SG
+        src = Path(path) if path else SG.state_path()
+        doc, warns = SG.load_merged(src)
+        return {"source": str(src.relative_to(ROOT) if src.is_absolute() and src.is_relative_to(ROOT) else src),
+                "lines": season_guard_lines(doc, season), "warnings": warns}
+    except Exception as e:  # noqa: BLE001  (the scorecard stands without it)
+        return {"source": str(path), "lines": [f"Not evaluated ({type(e).__name__})."], "warnings": []}
+
+
+def season_guard_lines(doc: dict | None, season: int) -> list[str]:
+    """Pure (no network): the scorecard's Season guard lines. One per guarded change (season_guard.wrap_line);
+    for a fire, the week, z, rows and points; for a change or file not evaluated, the reason."""
+    import season_guard as SG
+    if not isinstance(doc, dict) or doc.get("state") == SG.NOT_EVALUATED:
+        why = doc.get("why") if isinstance(doc, dict) else None
+        return [f"Not evaluated{f' ({why})' if why else ''}: no guarded change was read."]
+    out = []
+    for e in doc.get("changes") or []:
+        if not isinstance(e, dict):
+            continue
+        lab = SG._label(e)
+        if e.get("state") == SG.NOT_EVALUATED:
+            out.append(f"{lab}: not evaluated" + (f" ({e['why']})." if e.get("why") else "."))
+            continue
+        line = SG.wrap_line(e, season)
+        if not line:
+            out.append(f"{lab}: no graded week of {season} yet; watching.")
+            continue
+        out.append(line)
+        r = SG._fire_row(e, season)
+        if r is not None:
+            out.append(f"{lab}: flagged after Week {r['week']}: z {SG._fz(r.get('z'))}, {r.get('rows')} rows, "
+                       f"{_f(r.get('points'), 1, True)} points season to date (negative = more miss with it).")
+        st = SG.season_state(e, season) or {}
+        if isinstance(st.get("owner"), dict) and st["owner"].get("word"):
+            out.append(f"{lab}: owner's word \"{st['owner']['word']}\" ({st['owner'].get('at', '')}).")
+    return out or ["No guarded change."]
 
 
 def findings(g: dict, jumps: list[dict], decisions: dict) -> list[str]:

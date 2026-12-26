@@ -2,7 +2,10 @@
 // The page is read at a given moment (Date.now injected before any page script runs) and every view is held to
 // one rule per defect class, worked out here from the board's own data and the clock, never from the page's code:
 //   D2  a player whose game has started shows no start/sit, injury, "this week" or close-call wording, no "Live" once
-//       his game is over by the clock, and never a projection as his score (his score, or a dash);
+//       his game is over by the clock, and never a projection as his score (his score, or a dash). "Final" only on a
+//       score the build saw final (game_state "final"); a game over by the clock that the build saw live, locked or
+//       to come shows "As of <build time>" (stale final, owner 25 Dec 2026), on This week and in Wrap's "so far";
+//       every such "Final" is counted in the failures as "stale Final" (the project's measure V);
 //   D3  a matchup that is over by the clock has no forecast wording ("Favoured", "Underdog", a win chance, "projected")
 //       in the hero or its suggestion;
 //   D4  a suggestion with no expiry (expires_utc null) is never hidden, and one whose expiry has passed (with no
@@ -12,6 +15,10 @@
 //       "Wk <this week's number>" after his game;
 //   D5/D7  a drop candidate or a gamble whose game has been played has no "this wk" / "This week" number;
 //   D8  a hold ends with the game it waits for.
+//   R3  (final follow-up, 25 Dec 2026) a game whose team is in board.clock.unconfirmed is on until kickoff +
+//       game_length_h + confirm_wait_h, then the clock rules: before that nothing calls it over (no "As of" or
+//       "Final" on his row or in Wrap's "so far", Start/Sit still on this week's game: "Game on", never "at the
+//       last update"); each such statement is counted in the failures as "over too early" (the project's F3).
 // Called from smoke.mjs with expect.timing = { moments: [{name, now, shots?: [views]}], shots: dir }.
 import path from "path";
 
@@ -23,12 +30,27 @@ export async function timingFlow({ browser, devices, port, board, T, fail }) {
   const clock = board.clock || { kickoffs: {} };
   const lenMs = (clock.game_length_h || GAME_H) * 3600000;
   const kos = clock.kickoffs || {};
-  const stateAt = (ko, t) => ko === undefined || ko === null || !isFinite(ko) ? null : t < ko ? "to come" : t < ko + lenMs ? "live" : "final";
+  // R3: a team the build saw unconfirmed is held for confirm_wait_h more, at this week's kickoff only; an older board
+  // without the fields has no hold.
+  const unconf = new Set((clock.unconfirmed || []).map(String));
+  const waitMs = (+clock.confirm_wait_h > 0 ? +clock.confirm_wait_h : 0) * 3600000;
+  const holdOf = (ko, team) => team != null && unconf.has(String(team)) && kos[team] && ms(kos[team]) === ko ? waitMs : 0;
+  const stateAt = (ko, t, team) => ko === undefined || ko === null || !isFinite(ko) ? null : t < ko ? "to come" : t < ko + lenMs + holdOf(ko, team) ? "live" : "final";
   const koOfRow = r => r && r.kickoff_utc ? ms(r.kickoff_utc) : r && r.team && kos[r.team] ? ms(kos[r.team]) : NaN;
-  const stateOf = (r, t) => stateAt(koOfRow(r), t);
+  const stateOf = (r, t) => stateAt(koOfRow(r), t, r && r.team);
+  // Past the 4 h clock but held (R3): the statements that would call it over are "over too early".
+  const heldNow = (r, t) => { const ko = koOfRow(r); return isFinite(ko) && t >= ko + lenMs && stateOf(r, t) === "live"; };
   const PL = Object.fromEntries((board.players || []).map(p => [String(p.id), p]));
   const lastKo = Math.max(...Object.values(kos).map(ms));
   const n1 = v => (+v).toFixed(1);
+  // The build time as the page's chip writes it, in the viewer's zone: "HH:MM", with the weekday when the build was
+  // on another local day than now.
+  const hm = (iso, tz) => Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })
+    .formatToParts(new Date(iso)).map(x => [x.type, x.value]));
+  const asOfWant = t => { const b = hm(board.generated_at, "Africa/Johannesburg"), n = hm(new Date(t).toISOString(), "Africa/Johannesburg");
+    return `As of ${b.day === n.day && b.month === n.month ? "" : b.weekday + " "}${b.hour}:${b.minute}`; };
+  // The label a played score must carry: the build's "final", else the clock's "live", else "asof".
+  const labelOf = (p, t) => p.game_state === "final" ? "final" : stateOf(p, t) === "final" ? "asof" : "live";
 
   for (const mo of T.moments) {
     const t = ms(mo.now);
@@ -69,11 +91,15 @@ export async function timingFlow({ browser, devices, port, board, T, fail }) {
       const who = `${p.name} (${st || p.game_state})`;
       for (const c of r.chips) if (ADVICE.test(c) && c !== "Live" && c !== "Final") fail.push(`${tag}: ${who}: advice or injury chip "${c}" on a played row`);
       if (/in doubt|\* \d+% to play|Close call|starter to beat/.test(r.sum) || /in doubt|\d+% to play/.test(r.body)) fail.push(`${tag}: ${who}: injury or advice wording on a played row: "${r.sum.slice(0, 80)}"`);
-      const live = r.chips.includes("Live"), fin = r.chips.includes("Final");
+      const live = r.chips.includes("Live"), fin = r.chips.includes("Final"), asof = r.chips.filter(c => /^As of /.test(c));
       if (/\b(?:this week|this wk)\b/i.test(r.body)) fail.push(`${tag}: ${who}: "this week" in a played row's detail`);
       if (st === "final" && live) fail.push(`${tag}: ${who}: "Live" after his game is over`);
-      if (st === "live" && !live && p.game_state !== "final") fail.push(`${tag}: ${who}: his game is on but the row has no Live chip`);
-      if (st === "final" && !fin) fail.push(`${tag}: ${who}: his game is over but the row has no Final chip`);
+      const want = labelOf(p, t);
+      if (heldNow(p, t) && (fin || asof.length)) fail.push(`${tag}: ${who}: over too early: "${fin ? "Final" : asof[0]}" on a game the build saw unconfirmed, before kickoff + ${(lenMs + waitMs) / 3600000} h`);
+      if (want === "final" && (!fin || asof.length)) fail.push(`${tag}: ${who}: the build saw his game final but the row shows ${asof[0] || "no Final chip"}`);
+      if (want !== "final" && fin) fail.push(`${tag}: ${who}: stale Final: "Final" on a score the build saw ${p.game_state || (p.locked ? "locked" : "to come")}`);
+      if (want === "asof" && (asof.length !== 1 || asof[0] !== asOfWant(t))) fail.push(`${tag}: ${who}: his game is over but the build saw it ${p.game_state || "locked"}: chip "${asof[0] || ""}", want "${asOfWant(t)}"`);
+      if (want === "live" && st === "live" && !live) fail.push(`${tag}: ${who}: his game is on but the row has no Live chip`);
       const shown = r.pts.replace(/\s+/g, "");
       if (p.actual_pts !== undefined && p.actual_pts !== null) {
         if (!shown.includes(n1(p.actual_pts))) fail.push(`${tag}: ${who}: shows "${shown}", his score is ${n1(p.actual_pts)}`);
@@ -108,6 +134,50 @@ export async function timingFlow({ browser, devices, port, board, T, fail }) {
       if (view === "wrap" && wrapLive) for (const x of items.filter(x => ["wrap_bench", "wrap_lesson"].includes(x.kind))) if (showing.includes(x.text.slice(0, 40))) fail.push(`${tag}/wrap: last week's line over a week under way: "${x.text}"`);
       if (view === "week" && weekOver && FORECAST.test(showing)) fail.push(`${tag}/week: forecast wording in a suggestion on a finished matchup: "${showing.slice(0, 100)}"`);
       if (shots.includes(view) && T.shots) await page.screenshot({ path: path.join(T.shots, `${mo.name}_${view}.png`) });
+    }
+
+    // ---- Wrap "Week N so far" (no live wrap): the same label rule; "done" counts only starters the build saw final ----
+    await go("wrap");
+    const sofar = await page.$$eval("#wrap-sofar tr", els => els.slice(1).map(e => ({ txt: e.textContent.replace(/\s+/g, " "),
+      chips: [...e.querySelectorAll(".chip")].map(c => c.textContent.trim()) }))).catch(() => []);
+    if (sofar.length) {
+      for (const r of sofar) {
+        const p = (board.players || []).find(x => x.locked && r.txt.includes(x.name));
+        if (!p) continue;
+        const want = labelOf(p, t), who = `wrap so far: ${p.name}`;
+        if (heldNow(p, t) && (r.chips.includes("Final") || r.chips.some(c => /^As of /.test(c)))) fail.push(`${tag}: ${who}: over too early: a game the build saw unconfirmed is called over before kickoff + ${(lenMs + waitMs) / 3600000} h`);
+        if (r.chips.includes("Final") && want !== "final") fail.push(`${tag}: ${who}: stale Final: "Final" on a score the build saw ${p.game_state || "locked"}`);
+        if (want === "live" && !r.chips.includes("Live")) fail.push(`${tag}: ${who}: his game is on but no Live chip`);
+        if (want !== "live" && r.chips.includes("Live")) fail.push(`${tag}: ${who}: "Live" after his game is over`);
+        if (want === "asof" && !r.chips.includes(asOfWant(t))) fail.push(`${tag}: ${who}: stale Final: over by the clock, the build saw it ${p.game_state || "locked"}, but no "${asOfWant(t)}" chip`);
+        if (want === "final" && r.chips.some(c => /^As of /.test(c))) fail.push(`${tag}: ${who}: the build saw his game final but the row says "As of"`);
+      }
+      const startedIds = new Set((board.lineup || []).map(l => String(l.player_id)));
+      const nDone = (board.players || []).filter(p => p.locked && p.actual_pts !== null && p.actual_pts !== undefined && startedIds.has(String(p.id)) && p.game_state === "final").length;
+      const meta = await page.$eval("#wrap-sofar .ch .meta", e => e.textContent);
+      if (!meta.startsWith(`${nDone} starter`)) fail.push(`${tag}: wrap so far: stale Final: "${meta}" counts starters done that the build didn't see final (want ${nDone})`);
+    }
+
+    // ---- Start/Sit: a locked row is about this week's game until that game is over (the build saw it final, or by the clock; R3: an unconfirmed
+    // game held to kickoff + 7 h), then about his next game; never "Final" or "As of" on a game still on ----
+    const SSb = board.start_sit;
+    const ssRows = SSb && SSb.week === board.week && SSb.ps ? (SSb.rows || []).filter(r => r && r.lk && r.t && r.n && (SSb.g || {})[r.t]) : [];
+    if (ssRows.length) {
+      await go("startsit");
+      for (const r of ssRows) {
+        await page.click('#startsit [data-pick="a"]');
+        await page.fill("#ssp-q", r.n);
+        await page.click(`#ssp .ssp-r[data-id="${String(r.id)}"]`);
+        const txt = await page.$eval('#startsit .ss-half[data-side="a"]', e => e.textContent.replace(/\s+/g, " "));
+        const g = SSb.g[r.t], st = r.gs === "final" ? "final" : stateAt(ms(g.ko), t, r.t), who = `start/sit: ${r.n} (${st})`;
+        const moved = /at the last update/.test(txt) || txt.includes(`Week ${SSb.wn} `);
+        if (st === "final" && !moved) fail.push(`${tag}: ${who}: his game is over by the clock but Start/Sit keeps it as the matchup: "${txt.slice(0, 90)}"`);
+        if (st !== "final") {
+          if (moved) fail.push(`${tag}: ${who}: over too early: Start/Sit moved to his next game while his game is on: "${txt.slice(0, 90)}"`);
+          if (/\bFinal\b|As of /.test(txt)) fail.push(`${tag}: ${who}: over too early: "${(txt.match(/Final|As of \S+/) || [""])[0]}" on a game still on`);
+          if (!txt.includes("Game on")) fail.push(`${tag}: ${who}: his game is on but Start/Sit doesn't say "Game on": "${txt.slice(0, 90)}"`);
+        }
+      }
     }
 
     // ---- Waivers ----

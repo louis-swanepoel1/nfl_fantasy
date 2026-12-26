@@ -38,7 +38,7 @@ Hook (end of model.build_board, just before `return board`, after the Trades blo
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from itertools import combinations
 from zoneinfo import ZoneInfo
 
@@ -267,10 +267,12 @@ def week_pts(p: dict) -> float | None:
     return sv if sv is not None else num(p.get("exp_pts"))
 
 
-def week_label(p: dict) -> str:
-    """"Smith 11.0 with Etienne as his auto-sub", or "Smith 8.7"."""
+def week_label(p: dict, gone=frozenset()) -> str:
+    """"Smith 11.0 with Etienne as his auto-sub", or "Smith 8.7". An auto-sub whose game has kicked off
+    (`gone`, _gone) isn't named: after kickoff nothing but his score mentions him (CLAUDE.md, After kickoff)."""
     sv = p.get("slot_value") or {}
-    tail = f" with {short(sv['sub_name'])} as his auto-sub" if sv.get("sub_name") and num(sv.get("pts")) is not None else ""
+    tail = (f" with {short(sv['sub_name'])} as his auto-sub"
+            if sv.get("sub_name") and num(sv.get("pts")) is not None and sv.get("sub_id") not in gone else "")
     return f"{short(p['name'])} {week_pts(p) or 0:.1f}{tail}"
 
 
@@ -407,7 +409,7 @@ def week_lineup(b: dict) -> list[dict]:
     # A starter with an auto-sub: his slot's worth, said so. A player hurt in the game just played
     # whose report hasn't ruled is in doubt, not out: his number comes with his chance, and the line
     # never calls him out beside a card that gives him one (review, 2 Dec 2026).
-    pts = lambda p: week_label(p) + (f" ({to_play(p['p_play'])})" if hurt_pending(p) else "")  # noqa: E731
+    pts = lambda p: week_label(p, gone) + (f" ({to_play(p['p_play'])})" if hurt_pending(p) else "")  # noqa: E731
     is_out = lambda q: (AV.expected_out((q.get("injury") or {}).get("status"))  # noqa: E731
                         and not hurt_pending(q))
     hurt = [short(q["name"]) for q in outs if is_out(q)]
@@ -487,7 +489,8 @@ def week_late_swap(b: dict) -> list[dict]:
         st = ((P.get(s.get("player_id")) or {}).get("injury") or {}).get("status")
         odd = st if isinstance(st, str) and st.strip() and not AV.known(st) else None
         # So does a player hurt in the game just played (hurt_pending): listed Out, in doubt.
-        # And a starter in doubt on his chance alone, with no listing (status.in_doubt: under 95%).
+        # And a starter in doubt on his chance alone, with no listing (status.in_doubt: under in_doubt_p(pos),
+        # 95%; a QB 83%).
         vague = odd or hurt_pending(P.get(s.get("player_id")) or {}) or not AV.is_questionable(st)
         who = f"{nm(s.get('name'))} in doubt" if vague else f"Questionable {nm(s.get('name'))}"
         if bk.get("name") and s.get("apply", True):   # named only when the swap is adopted (model._swap_plan)
@@ -547,7 +550,7 @@ def week_close_calls(b: dict) -> list[dict]:
             out.append((we - en, item(
                 LU.close_call_line(sl, short(w['name']), short(p['name']),
                                    sum(1 for x in players if free(x) and LU.can_start(x.get("pos"), sl))),
-                f"{week_label(w)} vs {short(p['name'])} {e:.1f} projected"
+                f"{week_label(w, gone)} vs {short(p['name'])} {e:.1f} projected"
                 + (f", {en:.1f} after the auto-sub cover he'd take away" if c >= 0.05 else "")
                 + f" ({(en / we - 1) * 100:+.0f}%)"
                 + (f"; {short(later['name'])} plays later ({sast(later['kickoff_utc'])}), so check news before then"
@@ -582,7 +585,7 @@ def week_risks(b: dict) -> list[dict]:
             out.append(item(f"Watch {short(p['name'])}: {str(f.get('code', 'risk')).replace('_', ' ')}",
                             f.get("text") or "Flagged high on the board", 2, "risk", [p["id"]]))
         elif _doubt(p) and not AV.slight_doubt(st, pp, (p.get("p_basis") == "hurt" and (pp or 0) > 0),
-                                               chance_recalibrated(p)):
+                                               chance_recalibrated(p), p.get("pos")):
             # Listed, or 10%+ to miss: an unlisted 92% starter keeps only the star (review, 5 Dec 2026).
             out.append(item(f"Check news on {short(p['name'])} before his lock",
                             (f"{to_play(pp)}{f' ({st})' if st else ''}; " if pp is not None else f"{st or 'In doubt'}; ") +
@@ -604,10 +607,13 @@ def _path(b: dict) -> str | None:
 
 
 def _week_over_at(b: dict) -> datetime | None:
-    """When the week's last game is final (gameclock), from board.clock; None without it."""
+    """When the week's last game is final (gameclock), from board.clock; None without it. A game the build
+    saw past the clock and not complete (clock.unconfirmed) may stay on until the confirmation wait ends."""
     kos = [_ts(v) for v in ((b.get("clock") or {}).get("kickoffs") or {}).values()]
     last = GC.last_kickoff([k for k in kos if k])
-    return last + GC.GAME_LENGTH if last else None
+    if not last:
+        return None
+    return last + GC.GAME_LENGTH + (GC.CONFIRM_WAIT if GC.open_teams(b.get("clock")) else timedelta(0))
 
 
 def settled(b: dict, now: datetime | None = None) -> bool:
@@ -624,11 +630,12 @@ def settled(b: dict, now: datetime | None = None) -> bool:
     if not now or not kos:
         return False
     open_spot = (m.get("my_empty") or 0) + (m.get("opponent_empty") or 0) > 0
+    still_on = GC.open_teams(b.get("clock"))   # past the clock, the feed says not complete
     for r in m["my_starters"] + m["opponent_starters"]:
         ko = kmap.get((r or {}).get("team"))
         if ko is None:
             open_spot = True
-        elif not GC.game_over(ko, now):
+        elif not GC.game_over(ko, now, still_on.get((r or {}).get("team"))):
             return False
     return not (open_spot and any(now < k for k in kos))
 
@@ -650,9 +657,9 @@ def matchup_state(b: dict, now: datetime | None = None) -> str:
     (league_odds's line). live: one of my starters' games has kicked off. projected: nothing has played."""
     now = now or _now(b)
     m = b.get("matchup") or {}
-    kos = [_ts(v) for v in ((b.get("clock") or {}).get("kickoffs") or {}).values()]
-    kos = [k for k in kos if k]
-    if now and kos and GC.week_over(kos, now):
+    kmap_ = {t: _ts(v) for t, v in ((b.get("clock") or {}).get("kickoffs") or {}).items()}
+    kmap_ = {t: k for t, k in kmap_.items() if k}
+    if now and kmap_ and GC.week_over(kmap_, now, GC.open_teams(b.get("clock"))):
         return "over"
     if settled(b, now):
         return "settled"

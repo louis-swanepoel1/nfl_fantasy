@@ -276,7 +276,7 @@ def _next_fields(pid: str, sp: dict, pos: str, team, wn: int, has_game: bool, nv
             out["rp"] = plays
     if pp < coming.P_BACK_AVAILABLE or pid in reserve:
         out["x"] = 1                                      # the week's lineup wouldn't start him (coming.week_absence)
-    if AV.in_doubt(None, pp):
+    if AV.in_doubt(None, pp, pos=pos):
         out["d"] = 1
     if st and (AV.expected_out(st) or AV.is_long_term(st)):
         out["st"] = AV.norm(st)                           # the reason for his chance; a leftover Questionable isn't one
@@ -347,7 +347,8 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
             games_next[team] = {"op": gn.get("opp"), "ko": iso(kn) if kn else None,
                                 **_team_context(ctx, inp, wn, team, gn, sched_n, now)}
         # His game this week is over (or he's on bye and the week is under way): the matchup is next week's.
-        moved = GC.game_over(ko, now) if g else (under_way and bool(team))
+        conf = g.get("confirmed") if g else None         # a feed says it's over (gameclock confirmed final)
+        moved = GC.game_over(ko, now, conf) if g else (under_way and bool(team))
         lst = _listing(inp, pid, sp, team, report)
         st, body = (None, None) if locked and not moved else lst
         # Next week reads his listing even while this week's game is under way (as his card's weeks do:
@@ -392,7 +393,7 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
             if body:
                 row["bp"] = body
         if locked:
-            row["lk"], row["gs"] = 1, GC.state(ko, now)
+            row["lk"], row["gs"] = 1, GC.state(ko, now, conf)
             pts = sleeper_pts.get(pid)
             if pts is None and lines and scoring:
                 # Sleeper's lines for the week were fetched: no line for him is no stats, 0 so far
@@ -434,7 +435,7 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
                   "p_basis": basis, "p_play": pp}
         if not locked and not model._available(pseudo):
             row["x"] = 1                                  # the lineup won't start him this week
-        if not locked and AV.in_doubt(st, pp, hurt):
+        if not locked and AV.in_doubt(st, pp, hurt, pos):
             row["d"] = 1                                  # in doubt: the page's asterisk
         out.append(row)
     order = {p: i for i, p in enumerate(POSITIONS)}

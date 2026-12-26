@@ -1,0 +1,244 @@
+{
+ "wr_triggered_recency_flat010": {
+  "id": "wr_triggered_recency_flat010",
+  "what": "WR triggered recency in its 16 Dec form (flat 0.10 on every moved row)",
+  "basis": "recorded number, not walked again",
+  "reread": false,
+  "blocking_season": 2023,
+  "z_then": -2.46,
+  "z_now": -2.46,
+  "z_by_season_now": {
+   "2021": -0.22,
+   "2022": -1.22,
+   "2023": -2.46,
+   "2024": 1.59,
+   "2025": -1.08,
+   "2026": 1.9
+  },
+  "rows_in_season": null,
+  "pooled_now": {
+   "pct": -9e-05,
+   "z": -0.49
+  },
+  "label": "STILL BLOCKED",
+  "why_not_walked": "a diagnostic of a form that is not served since 23 Dec; one tree seed, so below -2 but not shown on every seed. The served form (0.5 on a QB change) was re-walked on 25 Dec and its worst season reads -1.72: nothing to switch on",
+  "served_form_worst_season_z": -1.72
+ },
+ "later_r1_flat_rbwr": {
+  "id": "later_r1_flat_rbwr",
+  "what": "Weeks after next: RB and WR lean 30% toward the Base model",
+  "basis": "recorded number, not walked again",
+  "reread": false,
+  "blocking_season": 2026,
+  "z_then": -1.638,
+  "z_now": -1.638,
+  "z_by_season_now": {
+   "2021": 0.14,
+   "2022": 4.34,
+   "2023": 1.99,
+   "2024": 3.54,
+   "2025": 0.3,
+   "2026": -1.64
+  },
+  "rows_in_season": null,
+  "pooled_now": {
+   "pct": 0.0088,
+   "z": 6.98
+  },
+  "label": "NOISE",
+  "why_not_walked": "the blocking cell (RB, median leg, 2026) reads -1.64 and -1.00, above -2: today's rule does not block on it; six seasons saved; on for the mean basis since 24 Dec",
+  "walk_command": "scripts/dev/r1flat/r1_flat.py on branch claude/later-r1-flat"
+ },
+ "triggered_recency_te": {
+  "id": "triggered_recency_te",
+  "what": "Triggered recency at TE (weight 0.10 on moved rows)",
+  "basis": "recorded number, not walked again",
+  "reread": false,
+  "blocking_season": 2026,
+  "z_then": -1.1,
+  "z_now": -1.1,
+  "z_by_season_now": null,
+  "rows_in_season": null,
+  "pooled_now": {
+   "pct": -0.0001,
+   "z": -0.28
+  },
+  "label": "NOISE",
+  "why_not_walked": "2026 reads -1.10, above -2; on; the 25 Dec re-walk kept it (close pairs 56.16% -> 56.10%)"
+ },
+ "share_denominator_part_n4": {
+  "id": "share_denominator_part_n4",
+  "what": "Share denominator counts the games he took part in (WR, TE)",
+  "basis": "recorded number, not walked again",
+  "reread": false,
+  "blocking_season": 2026,
+  "z_then": -1.335,
+  "z_now": -1.335,
+  "z_by_season_now": {
+   "2021": -0.81,
+   "2022": 0.21,
+   "2023": 1.0,
+   "2024": 0.49,
+   "2025": 0.47,
+   "2026": -1.34
+  },
+  "rows_in_season": null,
+  "pooled_now": {
+   "pct": -0.0,
+   "z": -0.21
+  },
+  "label": "NOISE",
+  "why_not_walked": "every season saved, the worst is 2026 at -1.34, above -2; on as a fact fix"
+ },
+ "wr_weekly_rank_member": {
+  "id": "wr_weekly_rank_member",
+  "what": "Weekly expert rank as a quarter-weight WR member of the blend",
+  "basis": "recorded number, not walked again",
+  "reread": false,
+  "blocking_season": 2026,
+  "z_then": -1.1,
+  "z_now": -1.1,
+  "z_by_season_now": null,
+  "rows_in_season": null,
+  "pooled_now": {
+   "pct": 0.0031,
+   "z": 3.8
+  },
+  "label": "NOISE",
+  "why_not_walked": "2026 reads -1.1, above -2, so the season no longer blocks it; it is off on the owner's ranks rule (5 Dec), not on a season. Walking it again needs the rank member refitted on WR's store"
+ },
+ "wr_level_shift_table_off": {
+  "id": "wr_level_shift_table_off",
+  "what": "Switching WR's level-shift table off",
+  "basis": "recorded number, not walked again",
+  "reread": false,
+  "blocking_season": 2026,
+  "z_then": -0.4,
+  "z_now": -0.4,
+  "z_by_season_now": {
+   "2021": 1.9,
+   "2022": 1.4,
+   "2023": 0.7,
+   "2024": 1.2,
+   "2025": 0.5,
+   "2026": -0.4
+  },
+  "rows_in_season": null,
+  "pooled_now": {
+   "pct": 0.00065,
+   "z": 2.5
+  },
+  "label": "NOISE",
+  "why_not_walked": "2026 reads -0.4; six seasons saved; the change is in effect"
+ },
+ "later_weeks_rb_1dec": {
+  "id": "later_weeks_rb_1dec",
+  "what": "RB later weeks from our own model (1 Dec test)",
+  "basis": "recorded number, not walked again",
+  "reread": false,
+  "blocking_season": 2026,
+  "z_then": -1.03,
+  "z_now": -1.03,
+  "z_by_season_now": null,
+  "rows_in_season": null,
+  "pooled_now": {
+   "pct": 0.0147,
+   "z": 5.1
+  },
+  "label": "NOISE",
+  "why_not_walked": "2026 reads -1.03, above -2; on; only 2026 was saved for the position"
+ },
+ "te_conditional_shares": {
+  "id": "te_conditional_shares",
+  "what": "Conditional shares (teammate out again) at TE",
+  "basis": "recorded number, not walked again",
+  "reread": false,
+  "blocking_season": 2026,
+  "z_then": -1.8,
+  "z_now": -1.8,
+  "z_by_season_now": null,
+  "rows_in_season": null,
+  "pooled_now": {
+   "pct": -0.0007,
+   "z": -0.9
+  },
+  "label": "NOISE",
+  "why_not_walked": "2026 reads -1.8, above -2; only 2026 was saved; live state at TE not traced (rule 3 names RB and WR)"
+ },
+ "trigger_recent_w_derived": {
+  "id": "trigger_recent_w_derived",
+  "what": "Pooled trigger weight derived as -0.025 against today's 0.10",
+  "basis": "recorded number, not walked again",
+  "reread": false,
+  "blocking_season": 2026,
+  "z_then": -1.5,
+  "z_now": -1.5,
+  "z_by_season_now": null,
+  "rows_in_season": null,
+  "pooled_now": {
+   "pct": -1e-05,
+   "z": 0.0
+  },
+  "label": "NOISE",
+  "why_not_walked": "2026 reads -1.5, above -2; pooled it is level (z 0.0), so there is nothing to gain by switching"
+ },
+ "replay_nine_latest_season": {
+  "id": "replay_nine_latest_season",
+  "what": "The forward replay's nine adoptions the old veto stopped",
+  "basis": "recorded number, not walked again",
+  "reread": false,
+  "blocking_season": null,
+  "z_then": -1.16,
+  "z_now": -1.16,
+  "z_by_season_now": null,
+  "rows_in_season": null,
+  "pooled_now": {
+   "pct": 0.0063,
+   "z": "2.0 to 2.9"
+  },
+  "label": "NOISE",
+  "why_not_walked": "their latest seen season read -0.03 to -1.16, above -2; a sibling variant of each idea is in"
+ },
+ "te_own_model_switch_nov": {
+  "id": "te_own_model_switch_nov",
+  "what": "TE on our own model (failed the switch rule on 2026 alone in November)",
+  "basis": "today's saved switch table (deterministic), read",
+  "reread": false,
+  "blocking_season": 2026,
+  "z_then": -1.8,
+  "z_now": 1.79,
+  "z_by_season_now": {
+   "2021": 1.07,
+   "2022": 3.44,
+   "2023": 5.08,
+   "2024": 1.56,
+   "2025": 0.88,
+   "2026": 1.79
+  },
+  "rows_in_season": 613,
+  "pooled_now": {
+   "pct": 0.0273,
+   "z": 5.59
+  },
+  "label": "NOISE",
+  "why_not_walked": "today's switch table (reports/own_model.json, the table the switch is judged on) has every season: 2026 reads +1.79 and no season is below 0"
+ },
+ "def_gone_linemen": {
+  "id": "def_gone_linemen",
+  "what": "Traded or released opposing linemen counted as gone",
+  "basis": "recorded number, not walked again",
+  "reread": false,
+  "blocking_season": 2026,
+  "z_then": -1.54,
+  "z_now": -1.54,
+  "z_by_season_now": null,
+  "rows_in_season": null,
+  "pooled_now": {
+   "pct": -1e-05,
+   "z": -0.77
+  },
+  "label": "NOISE",
+  "why_not_walked": "2026 reads -1.54, above -2; only 2026 was saved; the targeted rows are 6, so no season can say much; on by the owner's fact rule",
+  "walk_command": "the DEF eval's load(rebuild=True) with def_absences.GONE_IN_MODEL off and on (reports/research_def_gone.md)"
+ }
+}

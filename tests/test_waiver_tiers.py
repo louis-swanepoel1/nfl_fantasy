@@ -142,8 +142,30 @@ class Stashes(unittest.TestCase):
         r = rows[0]
         # the fallback reads the derived RB share, 0.99 (owner, 23 Dec 2026: "Switch on"): 0.99 x 31
         self.assertEqual((r["behind"], r["pos"], r["team"], r["if_starter"]), ("Back6", "RB", "T6", 30.7))
-        self.assertEqual(r["reason"], "Back6's backup: 30.7 a week if he sits")
+        self.assertEqual(r["reason"], "Back6's backup, if he sits")      # the number is the row's own (owner, 24 Dec)
         self.assertLessEqual(max(len(x["reason"]) for x in rows), 140)
+
+    def test_the_lead_is_named_by_short_names_and_the_number_stated_once(self):
+        """Good stashes' line (owner, 24 Dec 2026): "<Lead>'s backup, if he sits", the number only as the row's big
+        number; the lead named by suggestions.short_names over the card's names, so a stash who shares his lead's
+        surname never reads as his own backup, two leads sharing a surname are told apart, and a suffix ("Jr.")
+        is no surname. Synthetic rows; break: name the lead by last name alone and this fails."""
+        rows = S.name_leads([
+            {"name": "Brian Robinson Jr.", "_lead": "Bijan Robinson"},       # stash and lead share the surname
+            {"name": "Kenneth Walker III", "_lead": "Malik Washington"},     # two leads share a surname
+            {"name": "Tyler Allgeier", "_lead": "Parker Washington"},
+            {"name": "Zach Charbonnet", "_lead": "Travis Etienne Jr."},      # a suffix: "Etienne"
+            {"name": "Odd One", "_lead": None}])
+        self.assertEqual([r["behind"] for r in rows],
+                         ["Bijan Robinson", "Malik Washington", "Parker Washington", "Etienne", "the starter"])
+        self.assertEqual(rows[0]["reason"], "Bijan Robinson's backup, if he sits")
+        self.assertEqual(rows[3]["reason"], "Etienne's backup, if he sits")
+        for r in rows:
+            self.assertNotIn("_lead", r)
+            self.assertNotRegex(r["reason"], r"\d")                         # no number in the line
+            self.assertLessEqual(len(r["reason"]), S.SAY_MAX)
+        one = S.name_leads([{"name": "Zach Charbonnet", "_lead": "Kenneth Walker III"}])[0]
+        self.assertEqual(one["reason"], "Walker's backup, if he sits")
 
     def test_wr_and_te_read_their_own_derived_share(self):
         """The fallback 'if he sits' by position (derived_r6 INHERIT on: WR 0.64, TE 0.33; off: today's 0.7), and the

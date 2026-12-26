@@ -60,7 +60,7 @@ LEDGER_WIDE = "ledger_wide.json"
 FA = "fa"
 RANGE_KEYS = ("p10", "p25", "p50", "p75", "p90")
 # The free agents a board shows: waivers lists that carry a player id
-FA_LISTS = ("targets", "second_look", "spikes", "returns_demoted")
+FA_LISTS = ("targets", "second_look", "spikes", "mate_out", "returns_demoted")   # mate_out: Teammate out (display)
 # Role and status inputs the matrix row carries (matrix.live): status, final practice, depth-chart rank, committee
 ROLE_KEYS = ("status", "practice", "depth_rank", "committee")
 # Derivation logging ("derive", above); STAKE_KEYS: the order of a stake-table week's list
@@ -290,15 +290,16 @@ def league_adds(transactions, since_leg: int) -> list[list]:
 
 
 def final_points(matchups, games: dict, team_of, now: datetime) -> dict[str, float]:
-    """{player id: Sleeper's points} for rostered players whose game is final (kickoff + gameclock.GAME_LENGTH):
-    the realised side of a reshape, a cover or a drop. team_of(pid) -> his nflverse team."""
+    """{player id: Sleeper's points} for rostered players whose game is final (gameclock: kickoff + GAME_LENGTH,
+    confirmed by the game's `confirmed`): the realised side of a reshape, a cover or a drop. team_of(pid) -> his
+    nflverse team."""
     from gameclock import game_over
     out = {}
     for m in matchups or []:
         for pid, pts in (m.get("players_points") or {}).items():
             g = games.get(team_of(str(pid)))
             ko = _ts((g or {}).get("kickoff"))
-            if pts is not None and ko and game_over(ko, now):
+            if pts is not None and ko and game_over(ko, now, (g or {}).get("confirmed")):
                 out[str(pid)] = round(float(pts), 2)
     return dict(sorted(out.items()))
 
@@ -497,6 +498,8 @@ def value_entry(m: dict, *, name, pos, team, opp, kickoff_utc, roster, range_fn=
             e["hi_line"] = m["hi_line"]
     if m.get("p_basis"):
         e["p_basis"] = m["p_basis"]
+    if isinstance(m.get("bench"), (int, float)) and not isinstance(m.get("bench"), bool):
+        e["bench_pts"] = round(m["bench"], 1)   # the matrix design's number (season guard own_switch_pos, private)
     for k in ROLE_KEYS:                       # role and status inputs as the row saw them (before kickoff)
         if m.get(k) is not None:
             e[k] = m[k]

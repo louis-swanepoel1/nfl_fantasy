@@ -173,7 +173,9 @@ def week_state(board: dict, now: datetime | None) -> dict:
     kos = [_ts(p.get("kickoff_utc")) for p in players if p.get("slot") not in LU.BENCH_SLOTS and p.get("slot")]
     kos = [k for k in kos if k]
     played = sum(1 for k in kos if GC.kicked_off(k, now))
-    clock_ko = [k for k in (_ts(v) for v in ((board.get("clock") or {}).get("kickoffs") or {}).values()) if k]
+    clock = board.get("clock") or {}
+    clock_map = {t: k for t, k in ((t, _ts(v)) for t, v in (clock.get("kickoffs") or {}).items()) if k}
+    clock_ko = list(clock_map.values())
     week_kos = clock_ko or [k for k in (_ts(p.get("kickoff_utc")) for p in players) if k]
     # An empty starting spot, or a starter on bye, can still take a player from a game still to come
     # (review M2): the lineup isn't locked while one is open and a game of the week hasn't kicked off.
@@ -182,7 +184,9 @@ def week_state(board: dict, now: datetime | None) -> dict:
     open_spots = max(0, len(slots) - len(kos))
     to_come = any(not GC.kicked_off(k, now) for k in week_kos)
     fillable = open_spots if to_come else 0
-    return {"locked": bool(kos) and played == len(kos) and not fillable, "over": GC.week_over(week_kos, now),
+    # Over: every game final, confirmed (a game the build saw not complete is still on: gameclock.open_teams).
+    over = GC.week_over(clock_map, now, GC.open_teams(clock)) if clock_map else GC.week_over(week_kos, now)
+    return {"locked": bool(kos) and played == len(kos) and not fillable, "over": over,
             "played": played, "starters": len(kos), "open": fillable}
 
 

@@ -1204,7 +1204,7 @@ NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREN
 # A row flag, not a field: his last played game's snap counts aren't out yet (History.snap_pending).
 # Not in NEW_FIELDS, FEATURES or any export column list; the blend's column guard reads it.
 SNAP_PENDING_ROW = "snap_pending"
-FIELDS_VERSION = 19  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026);
+FIELDS_VERSION = 20  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026);
 #                      14: points history on league scoring at RB/WR, om_ret (7 Dec 2026);
 #                      15: expert ranks back with their scrape age, ecr_wk_age (owner, 7 Dec 2026)
 #                      16: rz and gl count a played game without a red-zone touch as 0 at RB/WR/TE
@@ -1216,6 +1216,8 @@ FIELDS_VERSION = 19  # bump when a field's definition changes (offline caches ke
 #                      19: rule 1's share split by games played at WR and TE (model.SHARE_SPLIT_TUNED: vol, vacated)
 #                          and the derived Base priors (DERIVED_R4: om_* fields at RB, WR and TE; the store's
 #                          p_lvl_* and p_form_* through r4); owner, 23 Dec 2026, reports/share_split_r4_rebuild.md
+#                      20: the share split by games at RB too (targets 0.75 season from the 4th healthy game, carries
+#                          0.35 from the 6th: vol, share, carry_share at RB); owner, 25 Dec 2026, reports/rb_split_on.md
 # The FIELDS_VERSION a skill/QB row's om_* fields were made under (add_fields writes it): a row cached under another
 # version (e.g. matrix_rows_<season>_<week>.json written before a bump) is refilled by ensure_fields. Not a field.
 FIELDS_VERSION_ROW = "om_fv"
@@ -2412,13 +2414,22 @@ def use_own(pos: str, switch: dict | None = None) -> bool:
 #   1. the pooled loss is under SWITCH_MAX_LOSS of the error (the adoption floor: a
 #      difference smaller than this is not worth acting on) and not significant (z >= SWITCH_Z);
 #   2. it wins or ties (within protocol.TIE_SE) in at least protocol.MIN_SEASONS of the 6 seasons;
-#   3. it is within protocol.TIE_SE of the live design on the current season.
+#   3. the season check (protocol.season_guard, owner 25 Dec 2026): no season, the current one
+#      included, clearly worse (z < protocol.SEASON_BLOCK_Z), or exactly one, remembered by a season
+#      guard (switch True with "guard": {season, z}); two or more block, and so does exactly one that
+#      is the latest complete season with a measured cause. The current season must be in the frame
+#      ("no <current> rows" is a broken frame). Until 24 Dec 2026 this read "within protocol.TIE_SE of
+#      the live design on the current season"; until 25 Dec any one season clearly worse blocked.
 SWITCH_MAX_LOSS = 0.005
 SWITCH_Z = -2.0
 
 
-def switch_verdict(per_season: dict, current: int | None = None) -> dict:
-    """per_season: {season: paired comparison, live design (A) vs own_model (B), gain + = own better}."""
+def switch_verdict(per_season: dict, current: int | None = None, cause: dict | None = None) -> dict:
+    """per_season: {season: paired comparison, live design (A) vs own_model (B), gain + = own better}.
+    cause: protocol.cause_measured's subset (None: no cause measured).
+    Returns {"switch", "reasons", "pooled", "wins_or_ties", "seasons", "season_block" (protocol.season_check:
+    every season clearly worse), "guard" ({season, z} when it switches with one season remembered, else None),
+    "verdict" ("switch", "switch with guard" or "no switch")}."""
     import protocol as P
     current = current or P.CURRENT
     have = {s: d for s, d in per_season.items() if d and d.get("n") and s in P.ADOPT_SEASONS}
@@ -2432,12 +2443,14 @@ def switch_verdict(per_season: dict, current: int | None = None) -> dict:
     k = sum(1 for d in have.values() if P.wins_or_ties(d))
     if k < P.MIN_SEASONS:
         reasons.append(f"wins or ties in {k} of {len(P.ADOPT_SEASONS)} seasons (needs {P.MIN_SEASONS})")
-    cur = have.get(current)
-    if not cur:
+    if not have.get(current):
         reasons.append(f"no {current} rows")
-    elif not P.wins_or_ties(cur):
-        reasons.append(f"worse on {current} by more than {P.TIE_SE:g} SE (z {P._z(cur)})")
-    return {"switch": not reasons, "reasons": reasons, "pooled": p, "wins_or_ties": k,
+    blocks = P.season_check(have)
+    g = P.season_guard(blocks, current, cause)
+    reasons += g["fails"]
+    guard = None if reasons else g["guard"]
+    return {"switch": not reasons, "reasons": reasons, "pooled": p, "wins_or_ties": k, "season_block": blocks,
+            "guard": guard, "verdict": ("switch with guard" if guard else "switch") if not reasons else "no switch",
             "seasons": {s: {"gain": d["gain"], "se": d.get("se"), "z": P._z(d), "pct": d.get("pct"), "n": d["n"]}
                         for s, d in sorted(have.items())}}
 
@@ -2446,14 +2459,18 @@ def switch_verdict(per_season: dict, current: int | None = None) -> dict:
 # Adopting a change to own_model (owner, 27 Nov and 3 Dec 2026)
 # ---------------------------------------------------------------------------
 # The rule itself lives in ONE place, protocol.verdict (CLAUDE.md "How a change is adopted"):
-#   "2-SE"       pooled gain > 2 SE and >= 0.5% of the error, wins or ties in 4 of 6 seasons, not
-#                worse on the current season;
-#   "small win"  the same with no size floor (owner, 3 Dec 2026, reports/research_small_wins.md);
+#   "2-SE"       pooled gain > 2 SE and >= 0.5% of the error;
+#   "small win"  pooled gain > 2 SE, no size floor (owner, 3 Dec 2026, reports/research_small_wins.md);
 #   "sound"      a change that models something real and measured (the caller names it: `sound`
-#                is the reason, with the measurement), not worse beyond noise: pooled, current
-#                season and targeted-rows z all >= SOUND_Z. "If our data makes sense but doesn't
+#                is the reason, with the measurement), not worse beyond noise: pooled and
+#                targeted-rows z both >= SOUND_Z. "If our data makes sense but doesn't
 #                approve our rating, it should still be included. It just means we are still
 #                missing things."
+#   Every path needs the season check (protocol.RULE, owner 25 Dec 2026; protocol.season_guard): no
+#   season, the current one included, clearly worse (z < protocol.SEASON_BLOCK_Z), or exactly one,
+#   remembered by a season guard ("adopt with guard"; two or more block), and the current season in
+#   the frame; the current season is one season, not a veto. The 2-SE and small-win paths
+#   also need wins or ties in 4 of 6 seasons; the sound path has no season count.
 import protocol as _P  # noqa: E402
 
 SOUND_Z = _P.SOUND_Z

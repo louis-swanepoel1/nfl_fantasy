@@ -47,19 +47,26 @@ class ShareSplit(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
 
-    def test_shipped_on_at_wr_and_te_only(self):
-        """Owner, 23 Dec 2026: "WR/TE on, check RB" (reports/share_split_r4_rebuild.md)."""
-        self.assertEqual(LIVE, (True, ("WR", "TE")))
-        self.assertGreaterEqual(OM.FIELDS_VERSION, 19)
+    def test_shipped_on_at_all_three_positions(self):
+        """Owner, 23 Dec 2026: "WR/TE on, check RB" (FIELDS_VERSION 19); 25 Dec 2026: "I believe the rb split must go
+        on since only in one season it was different" (FIELDS_VERSION 20, reports/rb_split_on.md)."""
+        self.assertEqual(LIVE, (True, ("WR", "TE", "RB")))
+        self.assertGreaterEqual(OM.FIELDS_VERSION, 20)
         with mock.patch.object(model, "SHARE_SPLIT_TUNED", LIVE[0]), mock.patch.object(model, "SHARE_SPLIT_POS", LIVE[1]):
             f = model.season_share_blend
             self.assertEqual([f("WR", g) for g in (1, 2, 3, 9)], [0.0, 0.0, 0.75, 0.75])
             self.assertEqual([f("TE", g) for g in (2, 3)], [0.0, 0.75])
-            self.assertEqual([f("RB", g) for g in (2, 4, 9)] + [f("RB", 9, "carries")], [0.0, 0.0, 0.0, 0.0])
+            self.assertEqual([f("RB", g) for g in (2, 3, 4, 9)], [0.0, 0.0, 0.75, 0.75])
+            self.assertEqual([f("RB", g, "carries") for g in (4, 5, 6, 9)], [0.0, 0.0, 0.35, 0.35])
             share, cshare, wt, wc, st, sc, n = parts("1", 3)       # a receiver with two games: the window alone
             self.assertEqual((n, share), (2, wt))
-            share, cshare, wt, wc, st, sc, n = parts("5", 5)       # a back, four games: the window alone still
-            self.assertEqual((share, cshare), (wt, wc))
+            share, cshare, wt, wc, st, sc, n = parts("5", 4)       # a back, three games: the window alone
+            self.assertEqual((n, share, cshare), (3, wt, wc))
+            share, cshare, wt, wc, st, sc, n = parts("5", 5)       # his fourth: targets 75/25, carries wait for the 6th
+            self.assertEqual(n, 4)
+            self.assertNotAlmostEqual(wt, st, places=3)
+            self.assertAlmostEqual(share, 0.25 * wt + 0.75 * st, places=9)
+            self.assertEqual(cshare, wc)
 
     def test_off_serves_today_s_split(self):
         self.assertIs(model.SHARE_SPLIT_TUNED, False)

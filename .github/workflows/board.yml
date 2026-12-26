@@ -39,16 +39,49 @@ on:
     # and ~1,180 in Sep-Nov), against ~1,900 for the old 44 builds, leaving ~800-900 for
     # pushes and pull requests (each also runs the numpy test job, ~3 minutes; the ~10-minute
     # live-data tests run only on pull requests and manual runs, no longer on pushes).
-    # Final-whistle build (owner, 16 Dec 2026: "wrap update needs to happen after the last game
-    # ended"): once the week's last game is final (last kickoff + 4 h, gameclock.GAME_LENGTH), the
-    # first gated cron within 3 h builds on the fast path and refreshes the Wrap's final scores,
-    # unless a build already started after that (scripts/ci_gate.py decide_final; the schedule says
-    # which game is last, so any gated cron also closes it). Crons follow the last game:
+    # Final-whistle builds (owner, 16 Dec 2026: "wrap update needs to happen after the last game
+    # ended"; 25 Dec 2026, after a mid-game score stayed up for hours: "It may not happen again"):
+    # once ANY game is final (kickoff + 4 h, gameclock.GAME_LENGTH), the first gated cron within 3 h 30
+    # builds on the fast path, unless a build already started after the latest such final
+    # (scripts/ci_gate.py decide_final; a build that started mid-game doesn't count; the week's last
+    # game also refreshes the Wrap's final scores). Any gated cron in a window closes it, so the
+    # team-news crons already there count. Crons follow each usual slot's final (EST, Sep-Jan; EDT
+    # copies an hour earlier, Sep-Nov; an EST-only slot runs Nov-Jan, as daylight time always ends
+    # in early Nov):
+    #   Thu night 01:15 Fri          final 05:15             crons 05:23, 06:08 Fri
+    #   EDT Thu night 00:15 Fri      final 04:15             crons 04:23 (+ 05:23) Fri
+    #   Sun early 18:00              final 22:00             crons 22:08, 22:23, 22:53, 23:23 (+ team-news 23:58 ...)
+    #   EDT Sun early 17:00          final 21:00             team-news 21:08; 21:53, 22:23 (Sep-Oct); 22:58 ...
+    #   Sun late 21:05 and 21:25     finals 01:05, 01:25 Mon crons 01:33, 02:23 Mon
+    #   EDT Sun late 20:05 and 20:25 finals 00:05, 00:25 Mon team-news 00:08 ... 00:53 (none added)
+    #   Sun night 01:20 Mon          final 05:20             crons 05:38, 06:08 Mon
+    #   EDT Sun night 00:20 Mon      final 04:20             cron 04:28 (+ 05:38, 06:08) Mon
     #   Mon night 01:15 Tue          final 05:15             crons 05:23 ... 06:38 Tue
     #   EDT Mon night 00:15 Tue      final 04:15             crons 04:23, 04:38, 04:53 (Sep-Nov)
-    #   Sun night 01:20 Mon          final 05:20             crons 05:38, 06:08 Mon
-    # Sep-Jan only. A week: one ~8-minute fast build + ~7 gate stops (~1 each), ~15 minutes
-    # (~18 in Sep-Nov), ~65 a month.
+    #   Late-season Sat night ~01:00 Sun  final ~05:00       crons 05:23, 06:08 Sun (Dec-Jan)
+    # Long games (confirmed final): the gate waits while Sleeper's schedule feed says EVERY game at a kickoff isn't
+    # complete, and a build that saw one unconfirmed doesn't close its window; status is per game, so the finished
+    # games at a kickoff build while one is still on, and that one gets its own build once complete (MAX_EXTRA = 1).
+    # Each slot also has a cron at kickoff + 5 h 05 or later (Thu 06:38, Sun late 02:53, Sun night 06:38, Sat night
+    # 06:38, EDT Sun late 01:38; Sun early 22:53 and 23:23, EDT 21:53 and 22:23, so a game that ends at 4 h 30-5 h
+    # no longer waits to 5 h 58).
+    # Wait-out (final follow-up, 25 Dec 2026): at kickoff + 7 h (gameclock.CONFIRM_WAIT) the build's clock rules a
+    # game final whatever the feed says; the gate's window runs 30 minutes past it (to kickoff + 7 h 30) and one
+    # cron per slot at 7 h 00-7 h 20 builds once unless the deployed board already saw it final:
+    #   Thu night 01:15 Fri, Sun night 01:20 Mon, Mon night 01:15 Tue   08:23 (7 h 08, 7 h 03, 7 h 08)
+    #   EDT copies 00:15 / 00:20                                         07:23 (Sep-Nov: US daylight time can run to 7 Nov)
+    #   Late-season Sat night 01:00 / 01:20 Sun                          08:08, 08:23 (Dec-Jan)
+    #   Sun early 18:00                                                  01:03 Mon (EDT 17:00: the 00:08 team-news cron)
+    #   Sun late 21:05 / 21:25                                           the 04:10 build (7 h 05), 04:38 (7 h 13)
+    #   EDT Sun late 20:05 / 20:25                                       03:08, 03:28 Mon (Sep-Nov)
+    #   Christmas 21:30, 01:15; Sat 26 Dec 21:30; Sat 2 Jan 21:30        04:38 26 and 27 Dec, 08:23 26 Dec, 04:38 3 Jan
+    # PR 139's long-game crons ~+8 to 19 gate stops a month; the follow-up's ~+29 (Sep, Oct) to ~+61 (Nov), ~1
+    # minute each. A normal week adds no build; a long game whose feed never says complete adds at most one.
+    # Left to the regular builds: Saturday afternoons (final ~01:30-02:00 Sun, the 04:10 build) and
+    # odd games (Wednesday openers, Thanksgiving, Black Friday, the 00:35 Fri international game).
+    # Minutes if every cron ran (simulated on the 2026 schedule, ~1 per gate stop, ~8.5 per fast build):
+    # +117 Sep, +202 Oct, +190 Nov, +163 Dec, +70 Jan (~150 a month on average), most of it the ~5
+    # extra fast builds a week (a third on team-news crons that were already there).
     # New-ranks build (owner, 19 Dec 2026: "When do the expert ranks normally get included? Time the
     # build for then"): DynastyProcess scrapes the FantasyPros ranks on Fridays (our builds first saw
     # them Fri 11:16 and 14:29, Sat 08:22 UTC in Dec 2026); RB and WR use them only when at most 3 days
@@ -59,7 +92,11 @@ on:
     # build (~7-10), ~30 minutes, ~130 a month in season. The repo is public, so minutes are free.
     # Every league member's board (after the owner's, capped at 600 s) only on the 04:10 builds
     # and Wednesday's 16:10: 8 a week, at most ~10 more minutes each (~3.5 min locally for 11
-    # teams): up to ~345 a month, ~1,425 in all (~1,525 Sep-Nov), so the owner's builds never compete for minutes.
+    # teams): up to ~345 a month, ~1,425 in all (~1,525 Sep-Nov), so the owner's builds never compete for minutes;
+    # with the post-game builds (+~150 a month, +~200 in Oct and Nov) and training (~175), ~1,750 (~1,900 in Oct);
+    # with the long-game and wait-out crons (gate stops) ~1,740-1,970 (worst Nov ~1,970; tests/test_ci_gate.py
+    # test_new_crons_fit_the_minutes). R2 can add a fast build (~8.5) per kickoff whose feed lags past the first
+    # post-4 h cron (unmeasured; ~0 if Sleeper marks games complete within minutes).
     - cron: "10 4 * * *"
     - cron: "10 16 * * 1,2,4,5,6"
     - cron: "10 16 * * 3"          # Wednesday's main waiver run: also every league member's board
@@ -94,8 +131,53 @@ on:
     - cron: "23,38,53 5 * 9-12,1 2"     # final whistle
     - cron: "8,23,38 6 * 9-12,1 2"      # final whistle
     - cron: "23,38,53 4 * 9-11 2"       # final whistle
-    - cron: "38 5 * 9-12,1 1"           # final whistle
-    - cron: "8 6 * 9-12,1 1"            # final whistle
+    - cron: "38 5 * 9-12,1 1"           # final whistle (Sun night)
+    - cron: "8 6 * 9-12,1 1"            # final whistle (Sun night)
+    - cron: "23 5 * 9-12,1 5"           # final whistle (Thu night)
+    - cron: "8 6 * 11,12,1 5"           # final whistle (Thu night)
+    - cron: "23 22 * 11,12,1 0"         # final whistle (Sun early)
+    - cron: "33 1 * 11,12,1 1"          # final whistle (Sun late)
+    - cron: "23 2 * 11,12,1 1"          # final whistle (Sun late)
+    - cron: "23 5 * 12,1 0"             # final whistle (late-season Sat night)
+    - cron: "8 6 * 12,1 0"              # final whistle (late-season Sat night)
+    - cron: "23 4 * 9-11 5"             # final whistle (EDT Thu night)
+    - cron: "28 4 * 9-11 1"             # final whistle (EDT Sun night)
+    - cron: "38 1 26 12 *"              # final whistle (Christmas late game, 21:30 kickoff)
+    - cron: "23,38 5 26 12 *"           # final whistle (Christmas night game, 01:15 Sat kickoff)
+    - cron: "8 6 26 12 *"               # final whistle (Christmas night game)
+    - cron: "38 1 27 12 *"              # final whistle (Sat 26 Dec late game)
+    - cron: "38 1 3 1 *"                # final whistle (Sat 2 Jan late game)
+    # Long games (confirmed final, 25 Dec 2026): a gated cron at kickoff + 5 h 05 or later in every slot, for a game
+    # that ends near kickoff + 4 h 30-5 h (the gate waits while Sleeper's feed says it isn't complete).
+    - cron: "38 6 * 11,12,1 5"          # final whistle (Thu night, long game)
+    - cron: "53 2 * 11,12,1 1"          # final whistle (Sun late, long game)
+    - cron: "38 6 * 9-12,1 1"           # final whistle (Sun night, long game)
+    - cron: "38 6 * 12,1 0"             # final whistle (late-season Sat night, long game)
+    - cron: "38 1 * 9-11 1"             # final whistle (EDT Sun late, long game)
+    - cron: "38 2 26 12 *"              # final whistle (Christmas late game, long)
+    - cron: "38 6 26 12 *"              # final whistle (Christmas night game, long)
+    - cron: "38 2 27 12 *"              # final whistle (Sat 26 Dec late game, long)
+    - cron: "38 2 3 1 *"                # final whistle (Sat 2 Jan late game, long)
+    # Wait-out (final follow-up, 25 Dec 2026, registry final_followup.jsonl R1): one gated cron at kickoff + 7 h 00-7 h 20
+    # per slot, when the build's clock rules a game final whatever the feed says (gameclock.CONFIRM_WAIT); the gate
+    # builds once if the deployed board didn't see it final, else it stops in the gate (~1 minute).
+    - cron: "23 8 * 11,12,1 1,2,5"      # final whistle (wait-out: Thu night 7 h 08, Sun night 7 h 03, Mon night 7 h 08)
+    - cron: "23 7 * 9-11 1,2"           # final whistle (wait-out: EDT Sun night 7 h 03, EDT Mon night 7 h 08; Nov: daylight time can run to 7 Nov)
+    - cron: "23 7 * 9-11 5"             # final whistle (wait-out: EDT Thu night 7 h 08)
+    - cron: "8,23 8 * 12,1 0"           # final whistle (wait-out: late-season Sat night 01:00 7 h 08, 01:20 7 h 03)
+    - cron: "38 4 26,27 12 *"           # final whistle (wait-out: Christmas and Sat 26 Dec late games, 21:30, 7 h 08)
+    - cron: "38 4 3 1 *"                # final whistle (wait-out: Sat 2 Jan late game, 21:30, 7 h 08)
+    - cron: "23 8 26 12 *"              # final whistle (wait-out: Christmas night game, 01:15 Sat, 7 h 08)
+    - cron: "3 1 * 11,12,1 1"           # final whistle (wait-out: Sun early 18:00, 7 h 03, before 21:05's 4 h mark; EDT 17:00 has Mon 00:08)
+    - cron: "38 4 * 11,12,1 1"          # final whistle (wait-out: Sun late 21:25, 7 h 13; 21:05 has the 04:10 build)
+    - cron: "8,28 3 * 9-11 1"           # final whistle (wait-out: EDT Sun late 20:05 and 20:25, 7 h 03; Nov as above)
+    # Per game (R2): Sunday early had no gated cron between kickoff + 4 h 23 and 5 h 58; one long game no longer
+    # holds back the other early games' build, and it gets its own build once it is complete.
+    - cron: "8 22 * 11,12,1 0"          # final whistle (per game: Sun early 18:00, 4 h 08, 4 h 23 with a 15-minute delay; EDT 17:00 has 21:08)
+    - cron: "53 22 * 11,12,1 0"         # final whistle (per game: Sun early 18:00, 4 h 53)
+    - cron: "23 23 * 11,12,1 0"         # final whistle (per game: Sun early 18:00, 5 h 23)
+    - cron: "53 21 * 9,10 0"            # final whistle (per game: EDT Sun early 17:00, 4 h 53)
+    - cron: "23 22 * 9,10 0"            # final whistle (per game: EDT Sun early 17:00, 5 h 23)
     # New-ranks crons (see above; scripts/ci_gate.py RANKS_CRONS, written exactly the same).
     - cron: "20,50 9-15 * 9-12,1 5"     # new ranks
     - cron: "20,50 5-8 * 9-12,1 6"      # new ranks
@@ -132,22 +214,24 @@ env:
   # The offline test modules, written once: the deploy gate (build job, no numpy) and the
   # numpy job run this same list.
   OFFLINE_TESTS: >-
-    tests.test_offline tests.test_win_lineup tests.test_practice_note tests.test_matrix tests.test_wrap tests.test_wrap_live tests.test_stats tests.test_kdef tests.test_new_kicker tests.test_derived_r2 tests.test_derived_r6 tests.test_derived_qb tests.test_availability_cuts tests.test_play_calib tests.test_plays_hurt
-    tests.test_script_adj tests.test_sim tests.test_sim_refit tests.test_ranges tests.test_qb_context tests.test_ledger tests.test_ledger_wide tests.test_team_state tests.test_sim_tune_switch
-    tests.test_nerd_report tests.test_league_sim tests.test_league_now_card tests.test_redo_r3 tests.test_keeper_proj_bias tests.test_carry_games tests.test_bracket_odds tests.test_odds_cover tests.test_qb_proj tests.test_returns tests.test_keepers tests.test_season_rollover tests.test_calibrate
-    tests.test_challengers tests.test_def_absences tests.test_qb_rush tests.test_protocol tests.test_wr_fit_switches tests.test_pairwise
+    tests.test_offline tests.test_win_lineup tests.test_practice_note tests.test_matrix tests.test_wrap tests.test_wrap_live tests.test_stats tests.test_kdef tests.test_new_kicker tests.test_derived_r2 tests.test_derived_r6 tests.test_derived_qb tests.test_availability_cuts tests.test_play_calib tests.test_plays_hurt tests.test_play_calib_qbk tests.test_qb_in_doubt tests.test_derived_next tests.test_derived_stack tests.test_derived_base tests.test_base_cheap tests.test_r1_flat
+    tests.test_script_adj tests.test_sim tests.test_sim_refit tests.test_ranges tests.test_qb_context tests.test_ledger tests.test_ledger_wide tests.test_team_state tests.test_sim_tune_switch tests.test_range_spread_switch
+    tests.test_nerd_report tests.test_league_sim tests.test_league_now_card tests.test_redo_r3 tests.test_keeper_proj_bias tests.test_carry_games tests.test_bracket_odds tests.test_odds_cover tests.test_qb_proj tests.test_returns tests.test_keepers tests.test_season_rollover tests.test_calibrate tests.test_fit_seasons tests.test_history_window tests.test_longer_history_protocol tests.test_wide_window tests.test_longhist_rescore
+    tests.test_challengers tests.test_def_absences tests.test_qb_rush tests.test_protocol tests.test_season_rescore tests.test_wr_fit_switches tests.test_pairwise
     tests.test_qb_quality tests.test_online tests.test_trades tests.test_sell_line tests.test_suggestions tests.test_matchup_settled
     tests.test_def_components tests.test_trade_tools tests.test_stakes tests.test_playoff_weight tests.test_bid_ladder tests.test_base_priors tests.test_bid_bye_fixes tests.test_kdef_odds tests.test_block_value tests.test_own_model tests.test_go_for_it tests.test_waiver_tiers tests.test_share_split tests.test_derived_r4
     tests.test_team_news tests.test_future tests.test_def_rates tests.test_blitz tests.test_news tests.test_league_boards tests.test_team_usage
     tests.test_news_text tests.test_league_points tests.test_later_weeks tests.test_waiver_streams tests.test_lineup
     tests.test_status tests.test_switch_board tests.test_switch_inputs tests.test_switch_views
-    tests.test_cards_absence tests.test_auto_sub tests.test_words tests.test_hurt_last_game tests.test_ci_gate
+    tests.test_cards_absence tests.test_auto_sub tests.test_words tests.test_hurt_last_game tests.test_ci_gate tests.test_final_confirmed
     tests.test_fa_check tests.test_healthy_share tests.test_share_part tests.test_ret_note tests.test_qb_changes tests.test_caller_changes tests.test_sub_slot_value tests.test_hurt_this_week tests.test_ruled_long_term tests.test_with_without tests.test_dev_tools tests.test_sched_view
+    tests.test_season_guard tests.test_season_guard_tell tests.test_guard_arm
     tests.test_delivery tests.test_drop_rank tests.test_playoff_week_first tests.test_waivers_qb tests.test_waivers_plays tests.test_stash_next tests.test_keeper_stash tests.test_gameclock tests.test_week_timing_j467 tests.test_timing_model tests.test_draft_board tests.test_bracket
     tests.test_rules_volume tests.test_kdef_fetch tests.test_trade_rules tests.test_matrix_pit tests.test_waiver_rules tests.test_start_sit
     tests.test_public_board tests.test_display tests.test_game_wx tests.test_q_backup
     tests.test_blend_model tests.test_blend_live tests.test_blend_rankdrift tests.test_blend_lean tests.test_redo_r1 tests.test_lean_params tests.test_blend_cuts tests.test_decision_bars tests.test_add_bar tests.test_team_weight tests.test_ret_lean tests.test_trigger_recent tests.test_blend_extra_train tests.test_blend_derived tests.test_blend_event_rate tests.test_blendrb_rebuild tests.test_features_store tests.test_fs_champ tests.test_fs_unpublished
     tests.test_fs_facts tests.test_fs_live tests.test_train_workflow tests.test_rank_ledger tests.test_wr_rank_member tests.test_hi_line
+    tests.test_keyshare tests.test_derived_keyshare tests.test_mategap tests.test_derived_mategap tests.test_mate_out_rates tests.test_mate_out_list
   # The feature store's slow suites (~57 s): training code, which the board reaches only through blend_live with
   # the blend switch on. Code changes arrive only by pull request or push, so they run there, in the numpy job,
   # never in the deploy gate of a scheduled build. The local gate (scripts/dev/gate.py) runs both lists.
@@ -290,6 +374,26 @@ jobs:
           else
             echo "no blend-train branch yet: data/models as checked out"
           fi
+
+      # The season guard's weekly state (watch and tell, owner 25 Dec 2026; scripts/season_guard.py): train_blend.yml
+      # writes guard/season_guard_state.json to "blend-train". Taken into .cache/season_guard.json (the data cache,
+      # restored above and saved at the end, so it persists between builds) only when season_guard.load reads it
+      # cleanly; a flag already in .cache stays for the season. build_board, wrap and grade_ledger read it through
+      # season_guard.state_path(). Missing or broken: a log line, no page line, never a failed build. It only tells.
+      - name: Season guard state from the training branch
+        continue-on-error: true
+        run: |
+          rm -rf ../guard-state && mkdir -p ../guard-state
+          if git fetch -q --depth 1 origin blend-train 2>/dev/null; then
+            if git cat-file -e FETCH_HEAD:guard/season_guard_state.json 2>/dev/null; then
+              git show FETCH_HEAD:guard/season_guard_state.json > ../guard-state/season_guard_state.json
+            else
+              echo "season guard: blend-train has no guard/season_guard_state.json yet"
+            fi
+          else
+            echo "season guard: no blend-train branch yet"
+          fi
+          python3 scripts/season_guard.py take ../guard-state/season_guard_state.json
 
       # The prediction ledger (branch "ledger"), checked out next to the repo: the
       # weekly wrap grades what was published and logs challenger decisions there.

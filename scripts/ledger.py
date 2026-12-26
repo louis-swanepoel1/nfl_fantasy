@@ -52,6 +52,9 @@ PLAYER_KEYS = ("name", "pos", "team", "opp", "kickoff_utc", "exp_pts", "healthy_
                # Benchmarks published beside ours (scorecard, 1 Dec 2026: Sleeper's projection file is
                # edited after kickoff, so the number shown before the game is kept here), and the mean.
                "sleeper_pts", "own_pts", "mean_pts",
+               # Where the chance comes from ("hurt": the hurt family, model.hurt_pending): the season guard's case
+               # form reads it (season_guard.ledger_pairs, qb_hurt_this_week; 25 Dec 2026).
+               "p_basis",
                # The "Why X pts" table (intercept + each factor's points = healthy_pts), frozen with the
                # number it explains: a later build may run another model (review, 30 Nov 2026).
                "matrix")
@@ -68,7 +71,7 @@ def path_for(ledger_dir: Path, season: int, week: int) -> Path:
 
 # The first pre-kickoff version kept beside the last (each entry's "first"): the numbers, not the tables.
 FIRST_KEYS = ("published_at", "exp_pts", "healthy_pts", "mean_pts", "own_pts", "p_play", "sleeper_pts", "range",
-              "roster", "own_model")
+              "roster", "own_model", "bench_pts")
 MATCHUP_KEYS = ("win_prob", "my_mean", "their_mean", "beat_median_prob", "their_beat_median_prob", "opponent",
                 "opponent_roster_id", "my_lineup", "league_games")
 MAX_BUILDS = 200     # build times kept a week (the grader's "last build before his kickoff")
@@ -131,9 +134,13 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dic
         entry["own_model"] = switch.get(p.get("pos")) if switch else None
         # The play-chance pair (private; display.public_board strips matrix): the report's chance before play_calib
         # and the plays-hurt discount d (blend_live.frozen_entry reads it back after kickoff).
-        for k in ("p_play_report", "plays_hurt"):
+        for k in ("p_play_report", "plays_hurt", "p_play_served"):
             if (p.get("matrix") or {}).get(k) is not None:
                 entry[k] = p["matrix"][k]
+        # The matrix design's number where our own model serves the position (private, inside matrix on the board, so
+        # display.public_board strips it): the 'off' number of the season guard's own_switch_pos (qb_own_model).
+        if isinstance((p.get("matrix") or {}).get("bench"), (int, float)):
+            entry["bench_pts"] = p["matrix"]["bench"]
         # The model blend (blend_live): "blend" and the recipe that made the number ("E4+s", "R3+s" ...).
         # Only the recipe's name: no member number or rank is kept here.
         recipe = (p.get("matrix") or {}).get("recipe")

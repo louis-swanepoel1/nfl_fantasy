@@ -302,9 +302,9 @@ def kicked_off(ctx: Ctx, team: str | None, wk: int, now: datetime) -> bool:
 
 
 def game_over(ctx: Ctx, team: str | None, wk: int, now: datetime) -> bool:
-    """Is this team's week-wk game final (gameclock.GAME_LENGTH after kickoff)? A bye: False."""
+    """Is this team's week-wk game final (gameclock: GAME_LENGTH after kickoff, confirmed)? A bye: False."""
     g = ctx.cur.games.get((team, wk)) if team else None
-    return gameclock.game_over(g.get("kickoff") if g else None, now)
+    return gameclock.game_over(g.get("kickoff") if g else None, now, g.get("confirmed") if g else None)
 
 
 def counting_from(ctx: Ctx, team: str | None, wk: int, now: datetime, weekly: dict | None) -> dict:
@@ -3779,7 +3779,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             # asterisk in words, "* 72% to play; 8.4 is his healthy number" (astWords).
             "this_week_p_play": None if (this or {}).get("p_play") is None else round(this["p_play"], 3),
             # Display only: in doubt this week by the shared rule (status.in_doubt), as the lineup's rows.
-            "in_doubt": AV.in_doubt(sp.get("injury_status"), (this or {}).get("p_play")),
+            "in_doubt": AV.in_doubt(sp.get("injury_status"), (this or {}).get("p_play"), pos=prof["pos"]),
             # His game this week has kicked off (gameclock): the page shows no This week number or
             # in-doubt words for him (week timing, the Best adds twin of D5-D7).
             "this_week_played": kicked_off(ctx, team, wk, now),
@@ -4005,7 +4005,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         return out
 
     # ---- could spike: free agents whose role just changed (scripts/spikes.py) ----
-    spike_rows = []
+    spike_rows, mate_rows = [], []
     cands = []
     try:
         import spikes
@@ -4027,10 +4027,19 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                                           inp.signals.get("trending", {}).get(pid), mates,
                                           q.get("starter") if q.get("new_qb") else None, pid in tids,
                                           availability(ctx, prof["team"], pid, tx, tm, now),
-                                          week=wk, kickoff=(ctx.cur.games.get((prof["team"], wk)) or {}).get("kickoff")))
+                                          week=wk, kickoff=(ctx.cur.games.get((prof["team"], wk)) or {}).get("kickoff"),
+                                          confirmed=(ctx.cur.games.get((prof["team"], wk)) or {}).get("confirmed")))
         spike_rows = spikes.rank(cands, now=now)
     except Exception as e:  # noqa: BLE001  (display only)
         inp.warnings.append(f"Could-spike list unavailable ({type(e).__name__}: {e})")
+    # Teammate out (owner, 24 Dec 2026): the rows a key teammate out alone surfaced leave Players to gamble on
+    # for their own folded list (spikes.split_mate_out, mate_list). Display only: nothing below reads mate_out.
+    try:
+        spike_rows, mate_rows = spikes.split_mate_out(spike_rows)
+        mate_rows = spikes.mate_list(mate_rows)
+    except Exception as e:  # noqa: BLE001  (display only)
+        mate_rows = []
+        inp.warnings.append(f"Teammate out list unavailable ({type(e).__name__}: {e})")
 
     # Go for it (scripts/go_for_it.py; owner, 13 Dec 2026): a free agent we'd start, first time this season, with
     # this league's price to win; his Best adds bid may rise to it when he starts for me now. Before the plan
@@ -4048,6 +4057,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     out = {
         "timing": tm,
         "spikes": spike_rows,
+        "mate_out": mate_rows,                                   # display only (spikes.mate_list)
+        "mate_out_likely": spikes.mate_likely() if mate_rows else None,
         "go_for_it": go_rows,
         "_fa_pool": fa_pool,
         "_fa_gain": {str(r["player_id"]): r.get("gain") for r in rows if r.get("gain") is not None},  # fa_check reads, model pops
@@ -4090,7 +4101,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                   for p in players if p["id"] in lineup_ids and p["id"] not in played_ids and not p.get("bye")
                   and _model.player_in_doubt(p)
                   and not AV.slight_doubt((p.get("injury") or {}).get("status"), p.get("p_play"), _model.hurt_pending(p),
-                                          _model.chance_recalibrated(p))]
+                                          _model.chance_recalibrated(p), p.get("pos"))]
         fas = [{"id": t[0], "name": player_name(t[0], t[1]), "pos": t[2]["pos"], "exp_pts": (t[4] or {}).get("exp_pts"),
                 "kickoff": (ctx.cur.games.get((t[2]["team"], wk)) or {}).get("kickoff")}
                for t in targets if not t[6] and t[0] not in dropped]

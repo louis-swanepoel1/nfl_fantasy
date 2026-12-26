@@ -1,0 +1,120 @@
+{
+ "season": 2026,
+ "ledger_ref": "origin/ledger",
+ "weeks": [
+  12,
+  13,
+  14,
+  15,
+  16
+ ],
+ "graded_rows": 377,
+ "owner_rows": 57,
+ "wide_rows": 377,
+ "changes": {
+  "qb_hurt_this_week": {
+   "positions": [
+    "QB"
+   ],
+   "eligible_rows": 39,
+   "rows": 0,
+   "missing_off": {},
+   "state": "watch",
+   "flag_after_week": null,
+   "path": [],
+   "applied_now": true
+  },
+  "qb_own_model": {
+   "positions": [
+    "QB"
+   ],
+   "eligible_rows": 39,
+   "rows": 0,
+   "missing_off": {
+    "12": 2,
+    "13": 2,
+    "14": 9,
+    "15": 24,
+    "16": 1
+   },
+   "state": "watch",
+   "flag_after_week": null,
+   "path": [],
+   "applied_now": false
+  },
+  "mate_in_doubt_mix": {
+   "positions": [
+    "RB",
+    "TE",
+    "WR"
+   ],
+   "eligible_rows": 263,
+   "rows": 230,
+   "missing_off": {
+    "12": 10
+   },
+   "state": "watch",
+   "flag_after_week": null,
+   "path": [
+    {
+     "week": 13,
+     "rows": 8,
+     "points": 0.0,
+     "z": 0.0
+    },
+    {
+     "week": 14,
+     "rows": 60,
+     "points": 0.0,
+     "z": 0.0
+    },
+    {
+     "week": 15,
+     "rows": 222,
+     "points": 2.51,
+     "z": 0.996
+    },
+    {
+     "week": 16,
+     "rows": 230,
+     "points": 2.51,
+     "z": 0.9961
+    }
+   ],
+   "applied_now": false,
+   "miss_off": 5.2727,
+   "miss_on": 5.2618,
+   "miss_kind": "MAE",
+   "by_week": {
+    "13": {
+     "rows": 8,
+     "miss_off": 7.0,
+     "miss_on": 7.0
+    },
+    "14": {
+     "rows": 52,
+     "miss_off": 5.1898,
+     "miss_on": 5.1898
+    },
+    "15": {
+     "rows": 162,
+     "miss_off": 5.2841,
+     "miss_on": 5.2686
+    },
+    "16": {
+     "rows": 8,
+     "miss_off": 3.8538,
+     "miss_on": 3.8538
+    }
+   },
+   "pick_right": {
+    "close_pairs": 2013,
+    "on": 0.5660705414803775,
+    "off": 0.5675608544461004,
+    "all_pairs": 5362,
+    "on_all": 0.6790376725102574,
+    "off_all": 0.6795971652368519
+   }
+  }
+ }
+}

@@ -13,6 +13,7 @@ SEs clustered by team-game (rainx.paired). Targeted rows: a share-split variant'
 carries most; both on: either. Pick-right: scripts/pairwise.py on A's top 24 RB / 36 WR / 12 TE of each week (the
 same rows for both numbers; close = A's and B's numbers within 3 points each), and rainx.pick_right's close calls."""
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -26,7 +27,17 @@ import pairwise as PW  # noqa: E402
 import rainx as R  # noqa: E402
 
 P = R.P
-REG = SCRIPTS.parent / "reports" / "registry" / "share_split_r4_rebuild_20261223.jsonl"
+# SPLITR4_REG: the registry file (default the 23 Dec rebuild's); the 25 Dec RB run is
+# SPLITR4_REG=reports/registry/rb_split_on_20261225.jsonl with the RBON variants below.
+REG = Path(os.environ.get("SPLITR4_REG") or SCRIPTS.parent / "reports" / "registry" / "share_split_r4_rebuild_20261223.jsonl")
+RB_SOUND = ("a back's target share has a long memory and his carry share a short one; the share itself is predicted "
+            "better (RB target share +2.79% of the share error, z 6.4; carries +0.80%, z 3.4; "
+            "reports/research_share_games.md)")
+# The 25 Dec RB split run (idea "rb_split_on", registered 2ccf1647): CLI variant = registry variant; targeted rows
+# = vol moved 0.05+ as for "rbsplit". The primary's run also records top24_rows, first_four_games and
+# base_member_alone from the same frame (each registered as its own diagnostic).
+RBON = ("H_to_HRB_seed1", "H_to_HRB_seed2", "H_to_HRB_seed3", "seed_noise_H_s1_s2")
+RBON_PRIMARY = "H_to_HRB_seed1"
 IDEAS = {
     "split": ("Rule 1 share split by games played, served number",
               "a share's season weight waits for the games a season share needs (window alone until game 3 at WR/TE, "
@@ -78,7 +89,7 @@ def pair(pos, da, db, variant, record=False):
     g = R.x_of(A["M"], "om_g")
     early = ok & (np.nan_to_num(g, nan=0.0) < 4)
     moved = ok & (dv >= 0.05)
-    tgt = {"split": moved, "rbsplit": moved, "r4": early, "both": moved | early}[variant]
+    tgt = moved if variant in RBON else {"split": moved, "rbsplit": moved, "r4": early, "both": moved | early}[variant]
     c = R.paired(y, a, b, A["season"], A["cl"], ok)
     t = R.paired(y, a, b, A["season"], A["cl"], tgt)
     tp = R.paired(y, a, b, A["season"], A["cl"], ok & A["top"])
@@ -86,9 +97,11 @@ def pair(pos, da, db, variant, record=False):
     tm = R.paired(y, a, b, A["season"], A["cl"], moved) if moved.sum() >= 20 else None
     ch = R.paired(y, np.where(np.isnan(A["M"].champ), np.nan, A["M"].champ), B["M"].champ, A["season"], A["cl"], ok)
     sub = None if t is None else {"gain": t["gain"], "se": t["se"], "z": t["z"], "n": t["n"]}
-    idea, sound = IDEAS[variant]
+    idea, sound = ("rb_split_on", RB_SOUND) if variant in RBON else IDEAS[variant]
     reg = P.Registry(REG)
     vd = P.verdict(c["per"], subset=sub, sound=sound, registry_entry=reg.entry(idea, variant))
+    vd_rule = P.verdict(c["per"], subset=sub, sound=sound)     # the rule alone, registration aside (diagnostics)
+    block = P.season_check(c["per"])
     p0, n0 = R.pick_right(F, a)
     p1, _ = R.pick_right(F, b)
     ha, hb = pairwise(F, a, b, pos)
@@ -106,6 +119,9 @@ def pair(pos, da, db, variant, record=False):
     print(f"moves: mean |move| {np.nanmean(np.abs(d[ok])):.4f}, largest {np.nanmax(np.abs(d[ok])):.2f}, rows moved 0.5+ {int((np.abs(d[ok]) >= 0.5).sum())}")
     why = vd["path"] or ("no path: " + ("; ".join(vd["reasons"]) or str(vd.get("registry"))))
     zs = [c["z"], s26["z"], t["z"] if t else 0.0]
+    print("z by season: " + " ".join(f"{s} {c['per'][s]['z']:+.2f}" for s in R.TARGETS if s in c["per"])
+          + f"; season_check (blocks below z {P.SEASON_BLOCK_Z}): {block or 'none'}")
+    print(f"the rule alone (registration aside): {vd_rule['path']}; registry: {vd.get('registry')}")
     print(f"protocol.verdict: {why}; sound-path z (pooled, 2026, targeted): {zs[0]:+.2f}, {zs[1]:+.2f}, {zs[2]:+.2f}; all >= -1: {min(zs) >= -1}")
     out = {"pos": pos, "variant": variant, "a": str(da), "b": str(db), "pooled": [c["pct"], c["z"], c["n"]],
            "mae": [c["mae_a"], c["mae_b"]], "won": c["won"],
@@ -117,9 +133,21 @@ def pair(pos, da, db, variant, record=False):
            "base": None if ch is None else [ch["pct"], ch["z"], ch["n"]],
            "pairwise": [ha["hit"], hb["hit"], ha["pairs"], ha["close_hit"], hb["close_hit"], ha["close_pairs"], hb["close_pairs"]],
            "close_calls": [p0, p1, n0], "path": vd["path"], "sound_z_ok": bool(min(zs) >= -1)}
+    if variant in RBON:
+        out.update(z_by_season={str(s): x["z"] for s, x in c["per"].items()}, season_check=block,
+                   path_rule_alone=vd_rule["path"], registry=vd.get("registry"), reasons=vd["reasons"],
+                   watch=vd["watch"],
+                   ship=bool(variant == RBON_PRIMARY and vd["path"] and not any(x["z"] < -2 for x in c["per"].values())))
+        print(f"SHIP RULE (path and no season below z -2): {out['ship']}" if variant == RBON_PRIMARY else "")
     print(json.dumps(out))
     if record:
         reg.record(idea, variant, out)
+        if variant == RBON_PRIMARY:
+            for v, x in (("top24_rows", tp), ("first_four_games", te), ("base_member_alone", ch)):
+                r = None if x is None else {"pct": x["pct"], "z": x["z"], "n": x["n"], "mae": [x["mae_a"], x["mae_b"]],
+                                            "seasons": {str(s): [y["pct"], y["z"], y["n"]] for s, y in x["per"].items()},
+                                            "from": f"{RBON_PRIMARY} run ({da} -> {db})"}
+                reg.record(idea, v, r)
     return out
 
 

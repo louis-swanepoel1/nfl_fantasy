@@ -115,7 +115,8 @@ class BoardClock(unittest.TestCase):
     def test_shape(self):
         now = KO + timedelta(hours=1)
         c = GC.board_clock(SCHED, 2026, 13, now)
-        self.assertEqual(set(c), {"built", "week", "game_length_h", "kickoffs", "last_kickoff"})
+        self.assertEqual(set(c), {"built", "week", "game_length_h", "kickoffs", "last_kickoff",
+                                  "confirm_wait_h", "feed", "confirmed", "unconfirmed", "clock_final"})
         self.assertEqual(c["built"], "2026-12-06T19:00:00Z")
         self.assertEqual(c["week"], 13)
         self.assertEqual(c["game_length_h"], 4.0)
@@ -180,6 +181,36 @@ class Survivors(unittest.TestCase):
         ctx = type("C", (), {})()
         ctx.cur = type("D", (), {"games": {("AAA", 13): {"kickoff": KO}, ("CCC", 13): {"kickoff": self.LAST}}})()
         self.assertEqual(datetime.fromisoformat(trades._deadline(ctx, 13)), self.LAST + GC.GAME_LENGTH)
+
+
+class ConfirmedFinal(unittest.TestCase):
+    """Confirmed final (reports/registry/final_confirmed.jsonl): the optional confirmation on every week reader;
+    no confirmation is the clock, as before. More in tests/test_final_confirmed.py."""
+
+    def test_no_confirmation_is_the_old_clock(self):
+        for dt in (S, GC.GAME_LENGTH - S, GC.GAME_LENGTH, GC.GAME_LENGTH + GC.CONFIRM_WAIT):
+            self.assertEqual(GC.state(KO, KO + dt), GC.state(KO, KO + dt, None))
+            self.assertEqual(GC.state(KO, KO + dt), GC.state(KO, KO + dt, True))
+
+    def test_week_over_by_team(self):
+        kos = {"DET": MNF - timedelta(days=4), "DAL": MNF - timedelta(days=4), "GB": MNF, "CHI": MNF}
+        now = MNF + GC.GAME_LENGTH + S
+        self.assertTrue(GC.week_over(kos, now))
+        self.assertTrue(GC.week_over(list(kos.values()), now))
+        self.assertFalse(GC.week_over(kos, now, {"GB": False, "CHI": False}))
+        self.assertTrue(GC.week_over(kos, MNF + GC.GAME_LENGTH + GC.CONFIRM_WAIT, {"GB": False}))
+        self.assertFalse(GC.week_over({}, now))
+
+    def test_roll_and_last_finished_wait_for_an_open_game(self):
+        sched = [dict(g) for g in SCHED]
+        last = sched[3]                                # Week 13's Monday night
+        now = kickoff_utc(last) + GC.GAME_LENGTH + S
+        base = (GC.roll_week(sched, now), GC.last_finished_week(sched, now))
+        self.assertEqual(base, (14, 13))
+        last["sleeper_status"] = "in_game"
+        self.assertEqual((GC.roll_week(sched, now), GC.last_finished_week(sched, now)), (13, None))
+        last["result"] = "3"                      # nflverse confirms: back to the clock's answer
+        self.assertEqual((GC.roll_week(sched, now), GC.last_finished_week(sched, now)), base)
 
 
 if __name__ == "__main__":

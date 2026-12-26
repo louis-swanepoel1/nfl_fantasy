@@ -1,0 +1,101 @@
+{
+ "note": "Candidate spread for the range on a card, derived per position and side on the clean pre-kickoff rows with the recalibrated chance of playing (scripts/card_range_tune.py; reports/card_range_spread.md; registry reports/registry/card_range_spread.jsonl). Read by sim.load_range_params only while data/range_spread_switch.json is on. lo scales the results under the if-plays median (p10, p25), hi those above it (p75, p90); the fitted distributions stay.",
+ "spread": {
+  "QB": {
+   "lo": 0.9,
+   "hi": 0.9
+  },
+  "RB": {
+   "lo": 0.975,
+   "hi": 0.975
+  },
+  "WR": {
+   "lo": 0.975,
+   "hi": 0.975
+  },
+  "TE": {
+   "lo": 1.0,
+   "hi": 1.0
+  },
+  "K": {
+   "lo": 0.975,
+   "hi": 0.975
+  },
+  "DEF": {
+   "lo": 0.975,
+   "hi": 0.975
+  }
+ },
+ "derived": {
+  "rows": "scripts/sim_tune.py --pair rows, 2021-26: 24,165 relevant rows with a chance to play",
+  "chance": "play_calib (recalibrated, walk-forward)",
+  "objective": "pinball loss of the card's p10 and p90",
+  "value": "plateau centre on 2021-25; one value for both sides unless a side's own pick beats it by over 2 paired SE (none did)",
+  "grid": [
+   0.6,
+   1.4
+  ],
+  "replaces": {
+   "lo": 1.0,
+   "hi": 1.0
+  },
+  "sound_path_z": {
+   "QB": {
+    "pooled": 1.92,
+    "latest": 0.42,
+    "targeted": 1.27
+   },
+   "RB": {
+    "pooled": 0.28,
+    "latest": -0.59,
+    "targeted": -0.5
+   },
+   "WR": {
+    "pooled": 0.03,
+    "latest": -0.54,
+    "targeted": 0.42
+   },
+   "TE": {
+    "pooled": -0.26,
+    "latest": 0.0,
+    "targeted": -0.55
+   },
+   "K": {
+    "pooled": 0.12,
+    "latest": 0.18,
+    "targeted": 1.76
+   },
+   "DEF": {
+    "pooled": -0.09,
+    "latest": 1.95,
+    "targeted": 0.77
+   }
+  },
+  "plateau": {
+   "QB": [
+    0.875,
+    0.925
+   ],
+   "RB": [
+    0.95,
+    0.975
+   ],
+   "WR": [
+    0.95,
+    0.975
+   ],
+   "TE": [
+    0.975,
+    1.0
+   ],
+   "K": [
+    0.925,
+    1.0
+   ],
+   "DEF": [
+    0.95,
+    1.0
+   ]
+  }
+ }
+}

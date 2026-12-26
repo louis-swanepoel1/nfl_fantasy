@@ -27,11 +27,13 @@ Kept apart (never inside the paired statistic)
 Promotion (CLAUDE.md "How a change is adopted", exactly)
     Rolling origin 2021-26 on identical rows. The rule is protocol.verdict, the one implementation
     (reached through own_model.adopt_verdict), first path that passes:
-      2-SE path: pooled gain over 2 SE and >= 0.5% of the error, a win or tie in 4 of 6
-                 seasons, not worse on the current season;
+      2-SE path: pooled gain over 2 SE and >= 0.5% of the error;
       small-win path: the same with no size floor (reports/research_small_wins.md);
       sound-and-not-harmful path: a change with a stated reason it models something real,
-                 pooled, current-season and targeted-rows z all >= -1.
+                 pooled and targeted-rows z both >= -1;
+      and on every path the season rule (protocol.RULE, owner 24 Dec 2026): a win or tie in 4 of
+                 6 seasons, and no season, the current one included, clearly worse (z < -2); the
+                 current season is one season, not a veto.
     Every verdict books the expected realised gain (measured x protocol.REALISED), and a
     promotion's text says it. Pooled z 1.5 to 2 with the seasons conditions met is "watch", never
     a promotion. A "remove a group" challenger re-checks an adopted change: it is promoted only
@@ -930,7 +932,8 @@ def verdict(ev: dict | None, current_season: dict | None, sound: str | None, sea
                     ["sound path: closed (no stated reason that it models something real)"])
     out = {"adopt": v["adopt"], "path": v["path"], "pooled": v["pooled"], "wins_or_ties": v["wins_or_ties"],
            "watch": v["watch"], "expected_realised": v["expected_realised"],
-           "realised_factor": v["realised_factor"], "reasons": reasons}
+           "realised_factor": v["realised_factor"], "reasons": reasons,
+           "guard": v.get("guard")}       # adopted with one season remembered (protocol.season_guard): needs its guard entry
     if kind == "drop":
         was = P.reverse(per)                       # the adopted change against the model without it
         out["holds"] = P.still_holds(was)
@@ -958,7 +961,7 @@ def decide(stats_by_challenger: dict, control: bool | None, evidence: dict | Non
             reasons.insert(0, "the no-change control did not score exactly 0: the comparison is broken")
         out.append({"id": cid, "eligible": not reasons, "reasons": reasons, "path": v["path"] if not reasons else None,
                     "pooled": v.get("pooled") or {}, "pooled_watch": bool(v.get("watch")) and control is not False,
-                    "expected_realised": v.get("expected_realised"),
+                    "expected_realised": v.get("expected_realised"), "guard": v.get("guard") if not reasons else None,
                     **{k: v[k] for k in ("holds", "adopted_z") if k in v}})
     ok = [v for v in out if v["eligible"]]
     best = max(ok, key=lambda v: v["pooled"].get("z") or 0.0)["id"] if ok else None
@@ -1119,6 +1122,7 @@ def run(U, season: int, through_week: int, ledger_dir=None, log: bool = True, ap
             "rule": {"se_threshold": SE_THRESHOLD, "watch_z": P.WATCH_Z, "hold_z": P.HOLD_Z, "ahead_se": AHEAD_SE,
                      "min_gain_pct": MIN_GAIN_PCT, "realised": P.REALISED,
                      "recent_weeks": RECENT_WEEKS, "min_seasons": P.MIN_SEASONS, "sound_z": P.SOUND_Z,
+                     "season_block_z": P.SEASON_BLOCK_Z, "season_rule": P.RULE,
                      "paths": "2-SE, small win or sound-and-not-harmful, rolling origin 2021-26 on identical rows (CLAUDE.md)"},
             "champions": {p: r["champion"] for p, r in result.items()},
             "served": {p: r.get("served") for p, r in result.items()},
