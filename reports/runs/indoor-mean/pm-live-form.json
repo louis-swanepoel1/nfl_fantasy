@@ -1,0 +1,247 @@
+{
+ "adoptable": false,
+ "bars_alone_if_it_had_been_the_primary": {
+  "adopt": true,
+  "guard": null,
+  "path": "sound",
+  "verdict": "adopt"
+ },
+ "closed_T_rows_given_up": {
+  "gain": 0.0036,
+  "gain_1e6": 3623.5592,
+  "mae_a": 47.6924,
+  "mae_b": 47.6888,
+  "n": 1029,
+  "pct": 0.0001,
+  "se": 0.0158,
+  "se_1e6": 15784.392,
+  "z": 0.2296
+ },
+ "median_changed_rows": 0,
+ "miss": {
+  "all_rows": {
+   "after": {
+    "leftover": -0.0014,
+    "mae": 4.2365,
+    "ratio": 0.9998,
+    "rmse": 6.0083
+   },
+   "before": {
+    "leftover": -0.0009,
+    "mae": 4.2364,
+    "ratio": 0.9999,
+    "rmse": 6.0083
+   },
+   "rows": 29530
+  },
+  "dome_T_rows": {
+   "after": {
+    "leftover": 0.0745,
+    "mae": 4.7852,
+    "ratio": 1.0086,
+    "rmse": 6.7284
+   },
+   "before": {
+    "leftover": 0.0855,
+    "mae": 4.7829,
+    "ratio": 1.0098,
+    "rmse": 6.728
+   },
+   "rows": 1429
+  }
+ },
+ "per_season": {
+  "2021": {
+   "gain": 0.0001,
+   "gain_1e6": 67.4468,
+   "mae_a": 38.7212,
+   "mae_b": 38.7211,
+   "n": 5082,
+   "pct": 0.0,
+   "se": 0.0003,
+   "se_1e6": 302.4715,
+   "z": 0.223
+  },
+  "2022": {
+   "gain": -0.0008,
+   "gain_1e6": -800.7102,
+   "mae_a": 36.0873,
+   "mae_b": 36.0881,
+   "n": 5094,
+   "pct": -0.0,
+   "se": 0.0007,
+   "se_1e6": 688.4383,
+   "z": -1.1631
+  },
+  "2023": {
+   "gain": -0.0006,
+   "gain_1e6": -569.6945,
+   "mae_a": 34.0462,
+   "mae_b": 34.0468,
+   "n": 5101,
+   "pct": -0.0,
+   "se": 0.0006,
+   "se_1e6": 602.4359,
+   "z": -0.9457
+  },
+  "2024": {
+   "gain": -0.0007,
+   "gain_1e6": -734.365,
+   "mae_a": 35.9151,
+   "mae_b": 35.9158,
+   "n": 5010,
+   "pct": -0.0,
+   "se": 0.0008,
+   "se_1e6": 824.8487,
+   "z": -0.8903
+  },
+  "2025": {
+   "gain": -0.0016,
+   "gain_1e6": -1617.2468,
+   "mae_a": 36.1365,
+   "mae_b": 36.1381,
+   "n": 5104,
+   "pct": -0.0,
+   "se": 0.0029,
+   "se_1e6": 2908.4248,
+   "z": -0.5561
+  },
+  "2026": {
+   "gain": 0.0029,
+   "gain_1e6": 2898.4228,
+   "mae_a": 35.6039,
+   "mae_b": 35.601,
+   "n": 4139,
+   "pct": 0.0001,
+   "se": 0.0021,
+   "se_1e6": 2126.3547,
+   "z": 1.3631
+  }
+ },
+ "pick_right_changed_picks": 0,
+ "pick_right_pairs": 433430,
+ "pooled_rows": {
+  "gain": -0.0002,
+  "gain_1e6": -222.7934,
+  "mae_a": 36.0995,
+  "mae_b": 36.0998,
+  "n": 29530,
+  "pct": -0.0,
+  "se": 0.0006,
+  "se_1e6": 623.4181,
+  "z": -0.3574
+ },
+ "post_hoc": true,
+ "rows_changed": 1226,
+ "spec": "POST-HOC diagnostic, registered by the project manager AFTER T2's results were seen; never adoptable. The form scripts/indoor_mean.py runs: the primary's own walk-forward g (nested k, R_in over dome and closed rows), applied to fixed-dome T rows only (a closed retractable roof is not known before kickoff). Scored as the primary is: squared error of the mean, paired, team-game clusters, protocol.verdict; subset = dome T rows.",
+ "subset_dome_T_rows": {
+  "gain": -0.0046,
+  "gain_1e6": -4603.9811,
+  "mae_a": 45.2661,
+  "mae_b": 45.2708,
+  "n": 1429,
+  "pct": -0.0001,
+  "se": 0.0129,
+  "se_1e6": 12890.819,
+  "z": -0.3572
+ },
+ "variant": "live_dome_rows",
+ "verdict": {
+  "adopt": false,
+  "current": {
+   "gain": 0.0029,
+   "n": 4139,
+   "pct": 0.0001,
+   "season": 2026,
+   "z": 1.3631
+  },
+  "expected_realised": -0.0,
+  "guard": null,
+  "path": null,
+  "pooled": {
+   "gain": -0.0001,
+   "mae_a": 36.085,
+   "mae_b": 36.0852,
+   "n": 29530,
+   "pct": -0.0,
+   "se": 0.0006,
+   "seasons": 6,
+   "z": -0.2
+  },
+  "pooled_only": [],
+  "realised_factor": 0.15,
+  "reasons": [],
+  "registry": "not the pre-registered primary variant (diagnostic variant)",
+  "rule": "season-guard-r3-2026-12-25",
+  "season_block": [],
+  "season_count_ok": true,
+  "season_guard": "none",
+  "seasons": {
+   "2021": {
+    "gain": 0.0001,
+    "n": 5082,
+    "pct": 0.0,
+    "se": 0.0003,
+    "z": 0.223
+   },
+   "2022": {
+    "gain": -0.0008,
+    "n": 5094,
+    "pct": -0.0,
+    "se": 0.0007,
+    "z": -1.1631
+   },
+   "2023": {
+    "gain": -0.0006,
+    "n": 5101,
+    "pct": -0.0,
+    "se": 0.0006,
+    "z": -0.9457
+   },
+   "2024": {
+    "gain": -0.0007,
+    "n": 5010,
+    "pct": -0.0,
+    "se": 0.0008,
+    "z": -0.8903
+   },
+   "2025": {
+    "gain": -0.0016,
+    "n": 5104,
+    "pct": -0.0,
+    "se": 0.0029,
+    "z": -0.5561
+   },
+   "2026": {
+    "gain": 0.0029,
+    "n": 4139,
+    "pct": 0.0001,
+    "se": 0.0021,
+    "z": 1.3631
+   }
+  },
+  "seasons_needed": 4,
+  "small_win": [
+   "pooled gain not above 2 SE (z -0.2)"
+  ],
+  "sound": "an indoor game has no wind, rain or cold and a fast surface; our RB/WR/TE mean has no roof input (own_model reads the roof only at K), so what the game line does not carry to the player is left in the leftover. The median is level indoors (reports/research_lead_backs.md: above-rate z +0.6), so the gap is in the upper tail, which only the mean carries; the mean feeds every sum (team totals, win odds, ranges, league odds).",
+  "subset": {
+   "gain": -0.0046,
+   "gain_1e6": -4603.9811,
+   "mae_a": 45.2661,
+   "mae_b": 45.2708,
+   "n": 1429,
+   "pct": -0.0001,
+   "se": 0.0129,
+   "se_1e6": 12890.819,
+   "z": -0.3572
+  },
+  "two_se": [
+   "pooled gain not above 2 SE (z -0.2)",
+   "pooled gain under 0.5% of the error (-0.0%)"
+  ],
+  "verdict": "not adopted",
+  "watch": false,
+  "wins_or_ties": 5
+ }
+}

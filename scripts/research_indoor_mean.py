@@ -110,9 +110,14 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNS = ROOT / "reports" / "runs" / "indoor-mean"
 GATE_FILE = RUNS / "t1-gate.json"
 SCRATCH = Path("/tmp/claude-0/s/411218860976/scratchpad")
-MAT_DIR = SCRATCH / "wrcarry_on" / "arms" / "WRC21" / ".cache" / "blend" / "mat"     # own_model FIELDS_VERSION 21
+# The version 21 matrices: the weekly training job's own (scripts/dev/train_weekly.py, `--root .cache/blend/mat`, on a
+# tree whose own_model.FIELDS_VERSION is 21). INDOOR_MEAN_MAT, INDOOR_MEAN_WORK and INDOOR_MEAN_SIM point the three
+# scratch inputs elsewhere; without the matrices the committed frame pack (FRAME_PACK, `pack`) is read instead.
+import os as _os
+MAT_DIR = Path(_os.environ.get("INDOOR_MEAN_MAT") or SCRATCH / "wrcarry_on" / "arms" / "WRC21" / ".cache" / "blend" / "mat")
+FRAME_PACK = RUNS / "frame_v21.npz"                # every array _frame returns, 2021-26, written by `pack`
 WF_REF = "ca55a27d"                                # origin/blend-train, "Blend exports as of 2026 week 16"
-WORK = SCRATCH / "indoormean"                      # the series and the champion-mean arrays (scratch only)
+WORK = Path(_os.environ.get("INDOOR_MEAN_WORK") or SCRATCH / "indoormean")                      # the series and the champion-mean arrays (scratch only)
 WF_DIR = WORK / "wf"
 ROOFS = ("dome", "closed", "open", "outdoors")
 RB_MAE_BAND = (4.40, 4.50)
@@ -190,7 +195,68 @@ def _roofs():
     return out
 
 
+_PACK_SCALARS = ("pos", "n_ok", "n_no_champ_mean", "fields")
+
+
+def pack() -> None:
+    """Write every array `_frame` returns to FRAME_PACK, so `score` and `params` re-run from committed inputs when
+    the scratch matrices and champion-mean arrays are gone. Text columns are stored as text, never pickled."""
+    import json
+    import numpy as np
+    out, meta = {}, {}
+    for pos in POSITIONS:
+        f = _frame_build(pos)
+        meta[pos] = {"scalars": {k: f[k] for k in _PACK_SCALARS}, "text": [], "ev": sorted(f["ev"])}
+        for k, v in list(f.items()) + [("ev/" + c, x) for c, x in f["ev"].items()]:
+            if k in _PACK_SCALARS or k == "ev":
+                continue
+            v = np.asarray(v)
+            if v.dtype == object:
+                assert all(isinstance(x, str) for x in v), (pos, k)
+                meta[pos]["text"].append(k)
+                v = v.astype(str)
+            out[f"{pos}/{k}"] = v
+    out["meta"] = np.array(json.dumps({"mat": "own_model FIELDS_VERSION 21 matrices", "wf": WF_REF, "pos": meta},
+                                      sort_keys=True))
+    np.savez_compressed(FRAME_PACK, **out)
+    for pos in POSITIONS:                                  # the pack must give back the built frame exactly
+        a, b = _frame_build(pos), _frame_pack(pos)
+        assert set(a) == set(b), pos
+        for k in a:
+            if k == "ev":
+                assert all(np.array_equal(a[k][c], b[k][c], equal_nan=True) for c in a[k]) and set(a[k]) == set(b[k])
+            elif k in _PACK_SCALARS:
+                assert a[k] == b[k], (pos, k)
+            elif np.asarray(a[k]).dtype == object:
+                assert b[k].dtype == object and list(a[k]) == list(b[k]), (pos, k)
+            else:
+                assert a[k].dtype == b[k].dtype and np.array_equal(a[k], b[k], equal_nan=a[k].dtype.kind == "f"), (pos, k)
+    print("pack", FRAME_PACK, FRAME_PACK.stat().st_size, "bytes; round trip exact")
+
+
+def _frame_pack(pos):
+    import json
+    import numpy as np
+    z = np.load(FRAME_PACK, allow_pickle=False)
+    m = json.loads(str(z["meta"]))["pos"][pos]
+    f = dict(m["scalars"])
+    f["ev"] = {c: z[f"{pos}/ev/{c}"] for c in m["ev"]}
+    for k in z.files:
+        if k.startswith(pos + "/") and not k.startswith(pos + "/ev/"):
+            n = k.split("/", 1)[1]
+            f[n] = z[k].astype(object) if n in m["text"] else z[k]
+    return f
+
+
 def _frame(pos):
+    """The built frame when the matrices are there (and INDOOR_MEAN_FRAME is not "pack"), else the committed pack."""
+    if _os.environ.get("INDOOR_MEAN_FRAME") != "pack" and (MAT_DIR / f"mat_{pos}.npz").exists():
+        return _frame_build(pos)
+    print("frame", pos, "from", FRAME_PACK, flush=True)
+    return _frame_pack(pos)
+
+
+def _frame_build(pos):
     """Graded rows of one position, 2021-26: y, the served median (rainx.frame: the lead-backs frame), the served mean
     rebuilt as blend_model.from_members makes it (the recipe's unshifted value + champion mean - champion median,
     floored, leaned to the champion mean by lean_weight_for), role, roof class, season, week, team-game cluster."""
@@ -461,7 +527,7 @@ SCORE_FILE = RUNS / "t2-score.json"
 CLOSE_PTS = 2.0                                    # close pairs: medians within 2 points (dev/rainx.CLOSE)
 G_GRID = tuple(round(-0.10 + 0.01 * i, 2) for i in range(26))      # the constant-g curve: -0.10 .. +0.15
 ADD_CLIP = 1.5
-SIM_CACHE = SCRATCH / "rangespread"                # sim_matchups_<season>_<week>.json, 2023-26 (read only)
+SIM_CACHE = Path(_os.environ.get("INDOOR_MEAN_SIM") or SCRATCH / "rangespread")                # sim_matchups_<season>_<week>.json, 2023-26 (read only)
 PREGAME = ROOT / ".cache" / "checkdown" / "sim_proj_pregame.json"   # sim_fit.pregame_projections' file (read only)
 BRIER_N = 5000
 
@@ -986,6 +1052,69 @@ def score() -> dict:
     return out
 
 
+# ---- review: the form the live layer runs, scored and recorded (post hoc, never adoptable) ----
+LIVE_FORM = "live_dome_rows"
+LIVE_FORM_SPEC = ("POST-HOC diagnostic, registered by the project manager AFTER T2's results were seen; never adoptable. "
+                  "The form scripts/indoor_mean.py runs: the primary's own walk-forward g (nested k, R_in over dome and "
+                  "closed rows), applied to fixed-dome T rows only (a closed retractable roof is not known before "
+                  "kickoff). Scored as the primary is: squared error of the mean, paired, team-game clusters, "
+                  "protocol.verdict; subset = dome T rows.")
+LIVE_FORM_FILE = RUNS / "pm-live-form.json"
+
+
+def live_form() -> dict:
+    import json
+    import numpy as np
+    gate = json.loads(GATE_FILE.read_text())
+    T = tuple(gate["target_set"])
+    F = _t2_frame()
+    ind, outd, dome = np.isin(F["roof"], INDOOR), np.isin(F["roof"], OUTDOOR), F["roof"] == "dome"
+    tm = np.isin(F["role"], T)
+    hit = tm & ind
+    byk = {k: _lift(F, tm, ind, outd, k) for k in K_GRID}                   # the primary, exactly as score() builds it
+    sse = {k: {s: float((((F["y"] - byk[k][0]) ** 2)[hit & (F["season"] == s)]).sum()) for s in TARGETS} for k in K_GRID}
+    prim = F["mean"].copy()
+    for s in TARGETS:
+        before = [q for q in TARGETS if q < s]
+        k = K_FIXED
+        if before:
+            tot = {k: sum(sse[k][q] for q in before) for k in K_GRID}
+            k = max(k for k in K_GRID if tot[k] <= min(tot.values()) + 1e-9)
+        prim[F["season"] == s] = byk[k][0][F["season"] == s]
+    t2 = json.loads(SCORE_FILE.read_text())["results"]["indoor_mean_mult"]
+    _, pooled = _paired(F, prim)
+    assert abs(pooled["gain"] - t2["pooled_rows"]["gain"]) < 1e-4, (pooled, t2["pooled_rows"])   # the same primary as T2's
+    sub = tm & dome
+    new = np.where(sub, prim, F["mean"])
+    reg = P.Registry(REG)
+    if reg.entry(IDEA, LIVE_FORM) is None:
+        reg.register(IDEA, LIVE_FORM, LIVE_FORM_SPEC, primary=False)
+    per, pooled = _paired(F, new)
+    subset = _pair(F, new, sub)
+    closed = _pair(F, prim, tm & (F["roof"] == "closed"))
+    v = P.verdict(per, subset=subset, sound=SOUND, registry_entry=reg.entry(IDEA, LIVE_FORM))
+    bars = P.verdict(per, subset=subset, sound=SOUND)                         # what the bars alone would say; not a verdict
+    _, _, base = _pick_right(F, F["median"])
+    out = _rnd(json.loads(json.dumps({
+        "variant": LIVE_FORM, "post_hoc": True, "adoptable": False, "spec": LIVE_FORM_SPEC, "per_season": per,
+        "pooled_rows": pooled, "subset_dome_T_rows": subset, "closed_T_rows_given_up": closed, "verdict": v,
+        "bars_alone_if_it_had_been_the_primary": {q: bars.get(q) for q in ("verdict", "path", "adopt", "guard")},
+        "miss": {"dome_T_rows": _miss(F, new, sub), "all_rows": _miss(F, new, np.ones(len(F["y"]), bool))},
+        "rows_changed": int((np.abs(new - F["mean"]) > 1e-12).sum()), "median_changed_rows": 0,
+        "pick_right_changed_picks": 0, "pick_right_pairs": int(len(base))}, default=float)))
+    LIVE_FORM_FILE.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
+    print(f"{LIVE_FORM}: pooled {v['pooled']['gain']:+.5f} z {v['pooled']['z']} | dome rows z {subset['z']:+.2f} n {subset['n']} | "
+          f"registry verdict {v['verdict']} (adopt {v['adopt']}) | bars alone {bars['verdict']} path {bars['path']} | seasons z "
+          + " ".join(f"{per[s]['z']:+.2f}" for s in TARGETS) + f" | closed rows given up z {closed['z']:+.2f} n {closed['n']}")
+    print("miss", out["miss"])
+    if "--record" in sys.argv:
+        reg.record(IDEA, LIVE_FORM, {"summary": f"post hoc, never adoptable: pooled {v['pooled']['gain']:+.4f} sq err (z {v['pooled']['z']}), "
+                                     f"dome T rows z {subset['z']}", "per_season": per, "pooled": v["pooled"], "subset": subset,
+                                     "verdict": v, "bars_alone": out["bars_alone_if_it_had_been_the_primary"],
+                                     "score_file": "reports/runs/indoor-mean/pm-live-form.json"})
+    return out
+
+
 # ---- task T3: the live layer's parameters (data/indoor_mean.json; scripts/indoor_mean.py reads them) ----
 PARAMS_FILE = ROOT / "data" / "indoor_mean.json"
 LIVE_ROOFS = ("dome",)          # T2: a retractable roof's "closed" is known only as played; live lifts fixed domes only
@@ -1054,5 +1183,9 @@ if __name__ == "__main__":
         score()
     elif cmd == "params":
         params()
+    elif cmd == "pack":
+        pack()
+    elif cmd == "live_form":
+        live_form()
     else:
-        raise SystemExit("register | champ <POS> | measure | score | params")
+        raise SystemExit("register | champ <POS> | measure | score | params | pack | live_form")
