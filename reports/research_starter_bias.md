@@ -1,10 +1,66 @@
-# Starter bias, task 1: do starters still score above our number? (26 Dec 2026)
+# Starter bias: do starters still score above our number? (26 Dec 2026, closed)
 
 Research only: nothing live changed, no switch moved, nothing pushed. Registry
 `reports/registry/starter_bias_20261226.jsonl`, idea `starter_bias` (pre-registered at 9a606e96, before any score).
 Gate file: `reports/runs/starter-bias/t1-gate.json`.
 
-## The answer
+## What remains / what does not (closed 26 Dec 2026, task 3)
+
+**Closed with no change.** The pre-registered fix was never built because its gate failed, so task 3 wires
+nothing: no new switch, no `own_model.TDEN_CAP_POS`, no change to `scripts/own_model.py`, no test module, no
+switch file touched, nothing pushed. Main's numbers stay exactly as they are (served WR number: version 21).
+
+- **Miss size and pick-right (today's numbers, the baseline that stands).** Starters' MAE v points scored: QB top 12
+  8.63, RB top 24 6.65, WR top 36 6.75, TE top 12 5.61. Close pairs (two starters within 3 points) picked right:
+  QB 53.9%, RB 54.5%, WR 54.9%, TE 57.5%. Nothing scored this round changes either number.
+- **Does a gap remain? No.** No cell is over its registered bar. WR top 24 51.5% of starters score above our number
+  (z +1.4, bar +2.0; it was z +2.6 when the idea was registered), WR top 36 51.3% (z +1.4). The nearest other cell,
+  TE top 24, is 52.3% (z +2.2, bar +2.6), and z +1.0 with the 25+ points layer that is already live. Season by
+  season (2026 one of six), no cell is 2 SE over in more than one season.
+- **Median or mean? The median's level.** Against a walk-forward mean, starters run over by the same amount as the
+  rest (RB top 24 +0.44 v +0.45, WR top 36 +0.56 v +0.44, TE top 12 +0.25 v +0.12): no extra starter gap in the
+  mean. The only pattern left is a tilt by level (top of a position a little low, bottom a little high: WR top 36
+  minus the rest z +2.6, TE top 24 z +4.1). That is what the WR level shift addressed, and the owner switched it off
+  on 22 Dec ("Switch off (Recommended)"), so it is not re-proposed. It does not change the order inside a position.
+- **Which input? None strong enough to act on.** The denominator (the gate) fails: z -0.14 against a bar of +1.5
+  (team targets drawn run only 2% to 5% over expected). Rank member z +0.1 (WR), recency z -1.35 (the wrong way),
+  WR return points z -0.06. RB return points is the strongest, z +1.46, under 2 SE: the one thing to watch, and
+  it would need its own registered idea and a fresh measurement before any fix.
+- **What was scored.** Control-only diagnostics on version-21 served numbers, graded rows 2021 Week 2 to 2026
+  Week 12 (QB 2,953, RB 7,309, WR 11,976, TE 5,406). The primary `wr_tden_cap_served_seedmean` was recorded
+  "not run (gate)": no arms built, no seed runs, no verdict (`reports/runs/starter-bias/t2-verdict.json`:
+  `ran: false`, `adopt: false`).
+- **Owner decisions.** Every line in `reports/owner_decisions.jsonl` (worktree and `origin/main` are identical,
+  79 lines) was read; none conflicted with closing. The 22 Dec "Switch off (Recommended)" is why the level tilt
+  is not offered as this round's fix.
+
+**Every registered variant** (from `protocol.registry_table`; results shortened, the full JSON is in the registry
+`reports/registry/starter_bias_20261226.jsonl`):
+
+| Variant | Role | Result |
+|---|---|---|
+| wr_tden_cap_served_seedmean | primary | not run (gate): diag_denominator z -0.14 under +1.5; gap_remains False |
+| gate_starters_remeasure | diagnostic | no cell over its bar; WR top 24 z +1.4, WR top 36 z +1.4, TE top 24 z +2.2 (bar +2.6) |
+| mean_vs_median | diagnostic | the tilt is the median's level; starters' mean miss the same as the rest |
+| diag_denominator | diagnostic | -0.21 points of above-rate, z -0.14: FAIL (the gate) |
+| diag_rank_member | diagnostic | WR +0.3 points (z +0.1), RB -1.6 (z -0.5) |
+| diag_recency | diagnostic | -5.3 points, z -1.35 (below the rest) |
+| diag_return_points | diagnostic | WR z -0.06; RB +3.7 points, z +1.46 |
+| base_only_wr_tden_cap | diagnostic | not run (gate) |
+| served_seed1 | diagnostic | not run (gate) |
+| served_seed2 | diagnostic | not run (gate) |
+| served_noise_s1_s2 | diagnostic | not run (gate) |
+| served_changed_rows | diagnostic | not run (gate) |
+| served_te_rb_untouched | diagnostic | not run (gate) |
+| top_rows | diagnostic | not run (gate) |
+| close_pairs_by_season | diagnostic | control only: close pairs picked right QB 53.9%, RB 54.5%, WR 54.9%, TE 57.5% |
+| gate_with_hi_line | diagnostic | added before it ran (primary=False): TE top 24 z +1.0, RB cells under 50% above |
+
+**Not done, and why:** the WR denominator cap (built, scored or wired), its seed runs and the switch-on dry run,
+all by the gate; 2026 Weeks 13 to 15 (the rows file ends at Week 12); the triggered recency replay. Nothing here
+goes to `BACKLOG.md` from this job (the chief of staff integrates); the RB return-points watch is the only note.
+
+## The answer (task 1)
 
 **Decision line: nothing remains. By the rule fixed before the run, no gap remains (no cell is over its bar) and
 the denominator diagnostic fails (z -0.14 against a bar of +1.5). The primary `wr_tden_cap_served_seedmean` is

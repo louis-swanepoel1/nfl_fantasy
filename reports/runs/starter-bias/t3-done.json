@@ -1,0 +1,8 @@
+{
+ "wired": false,
+ "switch": null,
+ "tests": null,
+ "gate": "not run: no runtime or test file changed (report and run files only)",
+ "why": "t2-verdict.json ran false, adopt false (gate: diag_denominator z -0.14 under +1.5; gap_remains false)",
+ "report": "reports/research_starter_bias.md section 'What remains / what does not'"
+}
