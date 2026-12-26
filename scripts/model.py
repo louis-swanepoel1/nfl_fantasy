@@ -365,7 +365,10 @@ SEASON_CARRY_BY_GAMES = {"RB": (0.35, 6)}                                    # c
 # n < 3 or n > k is unchanged; TE, RB and every carry share untouched. On changes `vol`, `share` and `exp_targets` on
 # WR rows: FIELDS_VERSION 20 -> 21 and the WR Blend store and walk-forward rebuilt first (tests/test_wr_carry.py
 # refuses on at version 20); the owner's word.
-WR_CARRY_ON = False
+# ON (owner, 26 Dec 2026 option card: "Switch on, push when ready (Recommended)"), FIELDS_VERSION 21, the WR store
+# and walk-forward rebuilt on blend-train 7ae4847d; switch-on check (registry wr_carry_on_20261226.jsonl): served WR
+# MAE 4.4590 -> 4.4588 (+0.005%, z +0.44), sound path, no season below z -2, close pairs level (reports/wr_carry_on.md).
+WR_CARRY_ON = True
 WR_CARRY_POS = ("WR",)
 WR_CARRY_FORM = {"from_game": 3, "c": 0.4, "k": 24, "last": 17}     # F* = (p) c 0.4, fade to game 24, last 17 games
 RANK_RATIO = 0.9          # only a teammate used at least about as much as him inflates his role

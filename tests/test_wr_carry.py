@@ -1,5 +1,5 @@
 """Rule 1's WR carry-over share (owner, 25 Dec 2026: "I believe recent targets matter"; reports/wr_carryover_share.md,
-registry reports/registry/wr_carryover_share.jsonl). Behind model.WR_CARRY_ON, OFF: from a WR's 3rd healthy game,
+registry reports/registry/wr_carryover_share.jsonl). Behind model.WR_CARRY_ON, ON since 26 Dec 2026 (owner; FIELDS_VERSION 21): from a WR's 3rd healthy game,
 last season's healthy games sit inside this season's target share at c of a game, fading to game k
 (model.WR_CARRY_FORM). Off is today's share exactly; on, the share follows F*'s formula, at WR only, and only at a new
 FIELDS_VERSION (the WR Blend store and walk-forward rebuilt), never silently. Standard library, no network.
@@ -114,9 +114,12 @@ class Base(unittest.TestCase):
 
 
 class Shipped(Base):
-    def test_committed_switch_is_off(self):
-        self.assertIs(LIVE[0], False)
+    def test_committed_switch_is_on_at_wr_only(self):
+        """Shipped ON (owner, 26 Dec 2026: "Switch on, push when ready (Recommended)"; reports/wr_carry_on.md), WR only,
+        at FIELDS_VERSION 21. Switching it back off (or widening it to TE/RB) without new stores fails here."""
+        self.assertIs(LIVE[0], True)
         self.assertEqual(LIVE[1], ("WR",))
+        self.assertEqual(OM.FIELDS_VERSION, MEASURED_AT + 1)
         self.assertEqual(LIVE[2], {"from_game": 3, "c": 0.4, "k": 24, "last": 17})
 
     def test_on_is_refused_at_the_measured_version(self):
