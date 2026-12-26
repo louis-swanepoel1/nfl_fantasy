@@ -145,6 +145,9 @@ def mix(today: dict | None, entries: list[dict] | None, chance=None, base: dict 
     for f in MIX_FIELDS:
         if _num(today.get(f)):
             out[f] = round(max(float(today[f]) + delta[f], 0.0), 2)
+    for f, d in (("later_healthy", "healthy"), ("later_mean", "mean")):     # today's next-week number beside a
+        if _num(today.get(f)):                     # new one (blend_live next_week_switch) moves with it
+            out[f] = round(max(float(today[f]) + delta[d], 0.0), 2)
     if _num(out.get("healthy")) and _num(today.get("p_play")):
         out["value"] = round(out["healthy"] * float(today["p_play"]), 2)
     out["mate_mix"] = used
