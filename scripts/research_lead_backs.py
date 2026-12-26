@@ -88,5 +88,233 @@ def register() -> None:
     print(P.registry_table(REG))
 
 
+
+# ---------------------------------------------------------------------------
+# Task T1: measure (the gate). Reads only; writes the gate file and the gap_gate record.
+# ---------------------------------------------------------------------------
+ROOT = Path(__file__).resolve().parents[1]
+RUNS = ROOT / "reports" / "runs" / "lead-backs"
+GATE_FILE = RUNS / "t1-gate.json"
+WIND_EXTRA = RUNS / "wind_fill_extra.json"     # builds' later archive fills (.cache/game_wx.json) not in the committed fill
+SCRATCH = Path("/tmp/claude-0/s/411218860976/scratchpad")
+MAT_DIR = SCRATCH / "wrcarry_on" / "arms" / "WRC21" / ".cache" / "blend" / "mat"     # own_model FIELDS_VERSION 21
+WF_REF = "ca55a27d"                            # origin/blend-train, "Blend exports as of 2026 week 16": the shipped series
+WF_DIR = SCRATCH / "leadbacks" / "wf_ship"
+MAE_BAND = (4.40, 4.50)                        # the frame's sanity band (reports/rb_split_on.md: 4.447)
+WIND_BANDS = ("0-10", "10-15", "15-20", "20+")
+WEEK_CELLS = {"wk1_4": (1, 4), "wk5_12": (5, 12), "wk13": (13, 99)}
+
+
+def wind_extra() -> None:
+    """Copy the builds' later fills (machine-local .cache/game_wx.json) that the committed fill lacks into the run
+    folder, so `measure` reads only committed files. Raw kickoff-hour values; data/weather/game_wx.json is not touched."""
+    import json
+    import game_wx as WX
+    have = WX.load((WX.FILL_PATH,))["games"]
+    extra = {k: v for k, v in WX.load((WX.CACHE_FILL,))["games"].items() if k not in have}
+    RUNS.mkdir(parents=True, exist_ok=True)
+    WIND_EXTRA.write_text(json.dumps({"games": extra, "source": ".cache/game_wx.json (builds' archive fills)"},
+                                     sort_keys=True, indent=0) + "\n")
+    print(len(extra), "games ->", WIND_EXTRA)
+
+
+def _ols_cl(X, y, cl):
+    """research_strong_wind.ols_cl: OLS with cluster-robust SEs."""
+    import numpy as np
+    b = np.linalg.lstsq(X, y, rcond=None)[0]
+    e = y - X @ b
+    _, inv = np.unique(cl, return_inverse=True)
+    G = inv.max() + 1
+    sc = np.zeros((G, X.shape[1]))
+    np.add.at(sc, inv, X * e[:, None])
+    B = np.linalg.pinv(X.T @ X)
+    V = B @ (sc.T @ sc) @ B * G / max(G - 1, 1)
+    return b, np.sqrt(np.maximum(np.diag(V), 0))
+
+
+def _top_n(served, key, sw, ok, n):
+    """research_strong_wind.top_n: each week's top n by the served number, ties on the stable key."""
+    import numpy as np
+    out = np.zeros(len(served), bool)
+    for o in np.unique(sw[ok]):
+        r = np.where(ok & (sw == o))[0]
+        r = r[np.lexsort((key[r], -served[r]))]
+        out[r[:n]] = True
+    return out
+
+
+def _frame():
+    """The served frame (rainx.frame) on the version 21 matrix and the shipped walk-forward series, with each row's
+    wind class from features.game_weather(game, live=False) on committed files only."""
+    import csv
+    import subprocess
+    import numpy as np
+    sys.path[:0] = [str(Path(__file__).resolve().parent / "dev" / "bakeoff"), str(Path(__file__).resolve().parent / "dev" / "rainx")]
+    import features as F
+    import game_wx as WX
+    import rainx as R
+    WF_DIR.mkdir(parents=True, exist_ok=True)
+    blob = subprocess.run(["git", "-C", str(ROOT), "show", f"{WF_REF}:wf/RB.json.gz"], check=True, capture_output=True).stdout
+    (WF_DIR / "RB.json.gz").write_bytes(blob)
+    fr = R.frame("RB", MAT_DIR, WF_DIR)
+    M = fr["M"]
+    inputs = R.wf_of(WF_DIR, "RB").get("inputs") or {}
+    WX._STORE = WX.load((WX.FILL_PATH, WIND_EXTRA))          # committed fill + the run folder's copy; never .cache
+    games = {}
+    with (WX.CACHE / "games.csv").open(newline="") as fh:
+        for g in csv.DictReader(fh):
+            if g["game_type"] == "REG":
+                games[g["game_id"]] = g
+    wx = {}
+    cov = {}
+    for gid, g in games.items():
+        s = int(g["season"])
+        if s not in TARGETS or g.get("home_score") in ("", None, "NA"):
+            continue
+        w = F.game_weather(g, False)
+        c = cov.setdefault(s, {"played": 0, "indoor": 0, "outdoor": 0, "schedule": 0, "fill": 0, "neither": 0,
+                               "neither_weeks": {}})
+        c["played"] += 1
+        if w["source"] == "dome":
+            wx[gid] = ("indoor", 0.0)
+            c["indoor"] += 1
+            continue
+        c["outdoor"] += 1          # every roof that is not a dome or closed: outdoors and open retractable roofs
+        if w.get("wind_missing"):
+            wx[gid] = ("unknown", float("nan"))
+            c["neither"] += 1
+            c["neither_weeks"][g["week"]] = c["neither_weeks"].get(g["week"], 0) + 1
+        else:
+            wx[gid] = ("outdoor", float(w["wind"]))
+            c["schedule" if w["source"] == "schedule" else "fill"] += 1
+    cls = np.array([wx.get(str(g), ("unknown", float("nan")))[0] for g in M.game], dtype=object)
+    wind = np.array([wx.get(str(g), ("unknown", float("nan")))[1] for g in M.game], float)
+    fr.update(cls=cls, wind=wind, lead=R.x_of(M, LEAD_COL) >= LEAD_MIN, week=M.week, cov=cov, fields=inputs.get("fields"))
+    return fr
+
+
+def measure() -> dict:
+    import json
+    import numpy as np
+    fr = _frame()
+    ok, y, p, cl, season, week = fr["ok"], fr["y"], fr["served"], fr["cl"], fr["season"], fr["week"]
+    res = y - p
+    over = (y > p).astype(float)
+    mae = float(np.abs(res[ok]).mean())
+    thru = int(week[ok & (season == 2026)].max())
+    frame = {"mat": str(MAT_DIR), "wf": f"origin/blend-train {WF_REF} wf/RB.json.gz", "fields_version": fr["fields"],
+             "rows": int(ok.sum()), "mae": round(mae, 4), "through_week": thru, "lead_rows": int((ok & fr["lead"]).sum())}
+    print("frame", frame)
+    if not (MAE_BAND[0] <= mae <= MAE_BAND[1]):
+        raise SystemExit(f"served MAE {mae:.4f} outside {MAE_BAND}: stop")
+    cls, wind = fr["cls"], fr["wind"]
+    known = cls == "outdoor"
+    wflag = {"wind15": known & (wind >= WIND_MPH), "indoor": cls == "indoor"}
+    wref = known & (wind < WIND_MPH)
+    band = {"0-10": known & (wind <= 10), "10-15": known & (wind > 10) & (wind < 15),
+            "15-20": known & (wind >= 15) & (wind < 20), "20+": known & (wind >= 20)}
+    wk = {n: (week >= a) & (week <= b) for n, (a, b) in WEEK_CELLS.items()}
+
+    def stat(m):
+        if not m.any():
+            return {"rows": 0}
+        return {"rows": int(m.sum()), "above_rate": float(over[m].mean()), "median_leftover": float(np.median(res[m])),
+                "mean_leftover": float(res[m].mean()), "mae": float(np.abs(res[m]).mean())}
+
+    def contrast(g, cell, ref, others=()):
+        """cell against ref within group g: the above-rate difference (the gate's statistic) and the mean leftover
+        given the number; both regressions carry `others` (the dimension's other cells) as flags, clustered SEs."""
+        k = g & (cell | ref | np.any(others, axis=0) if len(others) else g & (cell | ref))
+        c, r = stat(g & cell), stat(g & ref)
+        out = {**c, "ref_rows": r["rows"]}
+        if c["rows"] < 5 or r["rows"] < 5:
+            return {**out, "diff": None, "z": None}
+        fl = [cell[k].astype(float)] + [o[k].astype(float) for o in others]
+        b, se = _ols_cl(np.column_stack([np.ones(k.sum())] + fl), over[k], cl[k])
+        b2, se2 = _ols_cl(np.column_stack([np.ones(k.sum()), p[k]] + fl), y[k], cl[k])
+        out.update(ref_rate=r["above_rate"], diff=float(b[1]), se=float(se[1]), z=float(b[1] / se[1]) if se[1] > 0 else None,
+                   ref_median_leftover=r["median_leftover"], median_diff=c["median_leftover"] - r["median_leftover"],
+                   ref_mae=r["mae"], mean_given_number=float(b2[2]),
+                   mean_given_number_z=float(b2[2] / se2[2]) if se2[2] > 0 else None)
+        return out
+
+    def cells_of(g):
+        d = {"wind15": (wflag["wind15"], wref, [wflag["indoor"]]), "indoor": (wflag["indoor"], wref, [wflag["wind15"]]),
+             "wk5_12": (wk["wk5_12"], ~wk["wk5_12"], []), "wk13": (wk["wk13"], ~wk["wk13"], [])}
+        out = {}
+        for name in CELLS:
+            cell, ref, oth = d[name]
+            c = contrast(g, cell, ref, oth)
+            c["thin"] = c["rows"] < THIN_ROWS
+            c["by_season"] = {}
+            for s in TARGETS:
+                cs = contrast(g & (season == s), cell, ref, oth)
+                c["by_season"][str(s)] = {q: cs.get(q) for q in ("rows", "ref_rows", "above_rate", "ref_rate", "diff", "z",
+                                                                 "median_leftover", "median_diff", "mae", "mean_given_number",
+                                                                 "mean_given_number_z")}
+            out[name] = c
+        return out
+
+    def beside(g):
+        b0 = band["0-10"]
+        out = {"all": stat(g), "wind_ref": stat(g & wref), "unknown_wind": stat(g & (cls == "unknown")),
+               "bands": {}, "wk1_4": contrast(g, wk["wk1_4"], ~wk["wk1_4"]),
+               "by_season_all": {str(s): stat(g & (season == s)) for s in TARGETS}}
+        oth = [band[x] for x in WIND_BANDS[1:]] + [wflag["indoor"]]
+        for i, x in enumerate(WIND_BANDS):
+            if i == 0:
+                out["bands"][x] = stat(g & b0)
+            else:
+                out["bands"][x] = contrast(g, band[x], b0, [o for o in oth if o is not band[x]])
+            out["bands"][x]["thin"] = out["bands"][x]["rows"] < THIN_ROWS
+        return out
+
+    groups = {"lead": ok & fr["lead"], "top24": ok & _top_n(p, fr["key"], fr["sw"], ok, 24),
+              "top12": ok & _top_n(p, fr["key"], fr["sw"], ok, 12), "all_rb": ok}
+    cells = cells_of(groups["lead"])
+    open_cells = [c for c in CELLS if cells[c]["z"] is not None and abs(cells[c]["z"]) >= GATE_Z]
+    mean_only = [c for c in CELLS if c not in open_cells and cells[c].get("mean_given_number_z") is not None
+                 and abs(cells[c]["mean_given_number_z"]) >= GATE_Z]
+    cov = fr["cov"]
+    wind_cov = {str(s): cov[s] for s in sorted(cov)}
+    out = {"open_cells": open_cells, "mean_only_cells": mean_only, "gate_z": GATE_Z, "frame": frame, "cells": cells,
+           "lead": beside(groups["lead"]),
+           "other_groups": {g: {"cells": cells_of(groups[g]), **beside(groups[g])} for g in ("top24", "top12", "all_rb")},
+           "wind_2026": {**wind_cov["2026"], "frame_rows_unknown_wind": int((ok & (season == 2026) & (cls == "unknown")).sum()),
+                         "frame_lead_rows_unknown_wind": int((groups["lead"] & (season == 2026) & (cls == "unknown")).sum()),
+                         "archive_fill_attempt": "26 Dec 2026: Open-Meteo archive answered 429 (daily request limit); nothing new filled"},
+           "wind_coverage": wind_cov, "thin_rows": THIN_ROWS}
+    out = json.loads(json.dumps(out, default=float))
+
+    def rnd(o):
+        if isinstance(o, float):
+            return round(o, 4)
+        if isinstance(o, dict):
+            return {k: rnd(v) for k, v in o.items()}
+        return [rnd(v) for v in o] if isinstance(o, list) else o
+    out = rnd(out)
+    RUNS.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(out, indent=1, sort_keys=True) + "\n"
+    same = GATE_FILE.exists() and GATE_FILE.read_text() == text
+    GATE_FILE.write_text(text)
+    for c in CELLS:
+        v = out["cells"][c]
+        print(f"{c:8s} rows {v['rows']:5d} above {v['above_rate']:.3f} ref {v['ref_rate']:.3f} diff {v['diff']:+.4f} z {v['z']:+.2f}"
+              f" median {v['median_leftover']:+.2f} (ref {v['ref_median_leftover']:+.2f}) mean|number {v['mean_given_number']:+.2f}"
+              f" (z {v['mean_given_number_z']:+.2f}){' THIN' if v['thin'] else ''}")
+    print("open cells:", open_cells or "none", "| mean-only:", mean_only or "none", "| gate file", "unchanged" if same else "written")
+    if "--record" in sys.argv:
+        summary = {"summary": ("open: " + ", ".join(open_cells)) if open_cells else "no cell open (|z| < 2): stop",
+                   "open_cells": open_cells, "mean_only_cells": mean_only, "frame": out["frame"],
+                   "cells": {c: {q: out["cells"][c][q] for q in ("rows", "ref_rows", "above_rate", "ref_rate", "diff", "z",
+                                                                  "median_leftover", "ref_median_leftover",
+                                                                  "mean_given_number", "mean_given_number_z", "thin")}
+                             for c in CELLS},
+                   "gate_file": "reports/runs/lead-backs/t1-gate.json"}
+        P.Registry(REG).record(IDEA, "gap_gate", summary)
+        print("recorded gap_gate")
+    return out
+
+
 if __name__ == "__main__":
-    {"register": register}[sys.argv[1]]()
+    {"register": register, "measure": measure, "wind_extra": wind_extra}[sys.argv[1]]()

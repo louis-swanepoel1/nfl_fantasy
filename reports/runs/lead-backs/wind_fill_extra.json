@@ -1,0 +1,61 @@
+{
+"games": {
+"2026_13_BUF_NE": {
+"hour": "2026-12-06T21:00",
+"rain_mm": 0.0,
+"temp_f_raw": 40.6,
+"venue": "BOS00",
+"wind_raw": 5.1
+},
+"2026_13_CIN_CLE": {
+"hour": "2026-12-06T18:00",
+"rain_mm": 0.8,
+"temp_f_raw": 56.5,
+"venue": "CLE00",
+"wind_raw": 12.0
+},
+"2026_13_JAX_CHI": {
+"hour": "2026-12-06T18:00",
+"rain_mm": 3.5,
+"temp_f_raw": 49.8,
+"venue": "CHI98",
+"wind_raw": 7.9
+},
+"2026_14_ATL_CLE": {
+"hour": "2026-12-13T18:00",
+"rain_mm": 0.2,
+"temp_f_raw": 48.9,
+"venue": "CLE00",
+"wind_raw": 10.4
+},
+"2026_14_KC_CIN": {
+"hour": "2026-12-13T18:00",
+"rain_mm": 0.0,
+"temp_f_raw": 46.4,
+"venue": "CIN00",
+"wind_raw": 5.1
+},
+"2026_14_MIN_NE": {
+"hour": "2026-12-11T01:00",
+"rain_mm": 0.0,
+"temp_f_raw": 35.1,
+"venue": "BOS00",
+"wind_raw": 6.0
+},
+"2026_14_NO_CAR": {
+"hour": "2026-12-13T18:00",
+"rain_mm": 0.0,
+"temp_f_raw": 55.6,
+"venue": "CAR00",
+"wind_raw": 4.1
+},
+"2026_14_TB_BAL": {
+"hour": "2026-12-13T18:00",
+"rain_mm": 0.0,
+"temp_f_raw": 54.7,
+"venue": "BAL00",
+"wind_raw": 6.6
+}
+},
+"source": ".cache/game_wx.json (builds' archive fills)"
+}
