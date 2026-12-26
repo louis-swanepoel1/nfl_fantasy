@@ -113,6 +113,34 @@
         ]
       },
       "seasons": {}
+    },
+    {
+      "id": "line_estimate_volume",
+      "label": "Later-week line estimate (RB/WR/TE)",
+      "pos": "RB,WR,TE",
+      "adopted": "2026-12-26",
+      "owner": [
+        "Def, k and volume on (owner's own answer, 26 Dec 2026)",
+        "Adopt as written (Recommended) (option chosen, 25 Dec 2026)"
+      ],
+      "remembers": {
+        "season": 2024,
+        "pair": "last-8 estimate->nested pick",
+        "z": -2.54
+      },
+      "rule": {
+        "kind": "monitor",
+        "min_weeks": 6,
+        "z": "protocol.SEASON_BLOCK_Z",
+        "rows": "all"
+      },
+      "switch": {
+        "kind": "line_estimate_reader",
+        "remove": [
+          "volume"
+        ]
+      },
+      "seasons": {}
     }
   ]
 }
