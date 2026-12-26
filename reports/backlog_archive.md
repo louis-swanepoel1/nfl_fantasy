@@ -471,3 +471,7 @@ Superseded 14 Dec 2026 (renamed Go for it; owner):
 | O3 | Rain: catch rate and points by rain band, per position | Fable | Owner, 16 Dec | M | Off-season |
 | O4 | Time of season: late- vs early-season players | Fable | Owner, 16 Dec | M | Off-season |
 | O5 | Red-zone targets vs carries, inside 10 vs 20, by position | Fable | Owner, 15 Dec | M | Off-season |
+
+## Closed 26 Dec 2026 (starter-bias research, `reports/research_starter_bias.md`)
+- [x] (superseded: closed 26 Dec 2026, reports/research_starter_bias.md) **Pro-rata share denominator** (Fable, M): normalise to players who actually drew targets; needs a `FIELDS_VERSION` bump and store rebuild. The "input lags" group is only z +1.1.
+- [x] (superseded: closed 26 Dec 2026, reports/research_starter_bias.md) **Why 2024 and 2026 starters run 1.4–1.8 over us** (Fable, M).
