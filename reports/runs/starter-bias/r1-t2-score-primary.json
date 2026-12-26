@@ -1,0 +1,8 @@
+{
+ "id": "t2-score-primary",
+ "status": "done",
+ "summary": "NOT RUN (gate): 0 arms built, 0 scores. reports/runs/starter-bias/t1-gate.json reads primary_goes_ahead false (diag_denominator z -0.14 against the registered bar +1.5; gap_remains false, no cell over its bar). Checked the registry reports/registry/starter_bias_20261226.jsonl: one primary wr_tden_cap_served_seedmean, registered once, result 'not run (gate)'; no new result or variant recorded. Baseline stands: WR top 36 MAE 6.75, WR close-pair pick-right 54.9%, WR top 24 51.5% above (z +1.4), top 36 51.3% (z +1.4). Written: section 'Task 2: not run' in reports/research_starter_bias.md; reports/runs/starter-bias/t2-verdict.json (ran false, adopt false). Not written, by the gate: own_model.TDEN_CAP_POS (scripts/own_model.py untouched, main's numbers unchanged), scripts/dev/starterbias/extra.py, CAP arms, score.py runs, switch-on dry run. Nothing adopted, wired, switched or pushed; blend-train untouched. No owner decision conflicted. No tests run: only a report and a JSON file changed. Worktree /home/user/nfl_fantasy/.claude/worktrees/starterbias, branch claude/starter-bias.",
+ "commits": [
+  "ff825393"
+ ]
+}
