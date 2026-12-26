@@ -64,7 +64,25 @@ pooled -0.02 points, SE 0.06, the same as the driver's). No season moves by as m
   export and walk-forward from arm WRC, saved to blend-train on the owner's OK; no season guard. Steps in "What
   switching on needs" at the end of Stage 2.
 - **Not run:** a third extension of k (flat from 14 up), TE wiring (its own idea), the version-21 packs in the tree,
-  one test for the healthy-share path's played-hurt filter (see the Review note).
+  Stage 1's Base pick-right season by season (pooled only). The test for the healthy-share path's played-hurt filter
+  was added in the PM review below.
+
+## PM review (26 Dec 2026)
+
+- **Stage-2 score re-run from the four stored arms** (`score.py run OFF OFFs2 ON ONs2`, nothing recorded): every
+  number in "In short" reproduces (13,479 rows; seed mean +0.004%, z +0.37; seed 1 +1.31, seed 2 -0.74; noise +1.42;
+  moved rows z -0.60, changed rows z -0.33, top 36 z +1.44; close pairs 54.91% -> 54.90%, SE 0.06);
+  `protocol.verdict` returns **sound**, `protocol.season_check` returns nothing, all seven adopt-rule lines hold.
+- **Registry:** the 19 register lines come first for their cells; the 17 lines of d1e529a0 are unchanged (no line
+  removed since that commit); the primary and all 16 diagnostics hold results, as do both extensions.
+- **Switch:** `model.WR_CARRY_ON = False`, `own_model.FIELDS_VERSION = 20`; no `data/*.json` switch was touched.
+- **Review finding 3 closed:** `test_healthy_share_path_drops_last_seasons_played_hurt_games` added (13 tests).
+  Removing `carry_share`'s played-hurt filter now fails it (share 0.2265 against 0.2304); model.py restored.
+- **Tests:** `tests.test_wr_carry` 13 pass with numpy hidden; the offline gate (169 modules, network blocked, numpy
+  hidden) ran 4,211 tests OK, 89 skipped.
+- **Read with care:** the pass is on the sound path only. It claims no points gain (expected realised gain 0) and the
+  served number sits inside seed noise; the measured gain is in the target share. F\* is an extension cell, level
+  with the first grid's kappa 3, and "how long" is not identified beyond "all season".
 
 ## Review note (26 Dec 2026, independent reviewer)
 
@@ -105,7 +123,8 @@ Findings, none blocking:
    sits at the largest k scored. F\* and the registered grid's kappa 3 are level everywhere measured. The week-15
    target moves (DJ Moore -0.94, D. Smith -0.76) fall in games 9+, where the share gain is smallest (+0.6%).
 3. **A test gap.** Dropping `carry_share`'s played-hurt filter (the healthy-share path) fails no test. The main
-   share path is covered by the store parity (19,591 rows). Add one test before switching on.
+   share path is covered by the store parity (19,591 rows). Add one test before switching on. (Closed in the PM
+   review: the test is in.)
 4. **The benchmark column moves at TE and RB** (`matrix`, up to 1.1 and 1.3 points on a row), because matrix.py fits
    on every position. Nothing served reads it; the accuracy benchmark in How this works will shift slightly.
 5. The sound path's registered wording says "after 3 to 5 games"; F\* acts to game 24. The measured gain at games
@@ -134,7 +153,7 @@ number is in the registry (`served_seedmean_nested_fstar`, `served_seed1`, `serv
   (`search.cand`) on all 19,591 stored WR rows, max difference 5.0e-06 (the dump's rounding); 9,083 rows change, all
   at games 3 to 24; TE (10,917 rows) and RB (11,624) unchanged, difference 0.0 (`scripts/dev/wrcarry/parity.py`,
   `parity.json`).
-- **Tests** (`tests/test_wr_carry.py`, 12 tests, standard library, numpy hidden): off = today's share by a hand
+- **Tests** (`tests/test_wr_carry.py`, 12 tests at the build, 13 after the PM review, standard library, numpy hidden): off = today's share by a hand
   formula (n 1 to 25, with and without last season, noisy games); on = F\*'s formula by hand at n 1, 2, 3, 4, 5, 8,
   24, 25, 29 (outside 3..24 identical to off); last L games only; no last season unchanged; window and other outputs
   unchanged; TE and RB unchanged when on; a 20-row synthetic fixture against the driver's formula; the committed
@@ -223,7 +242,7 @@ The owner's word, then, in one PR:
 
 - Close-pair pick-right season by season was not read by the build; the reviewer read it (the table in "In short").
   Stage 1's Base pick-right is still pooled only.
-- One test for the healthy-share path: removing `carry_share`'s played-hurt filter fails no test (Review note, 3).
+- (Closed in the PM review: the healthy-share path's played-hurt filter now has its test.)
 - The packs, the WR export and the player-effect pack at version 21 were not written into the tree: they belong to
   the switch-on PR (the arm holds what they need).
 - TE (stage 1's diagnostic gain +1.37%, z +4.3) is not wired; it would be its own registered idea.

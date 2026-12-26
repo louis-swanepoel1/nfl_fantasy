@@ -191,6 +191,24 @@ class On(Base):
             self.assertEqual(on[key], off[key], key)
         self.assertEqual(set(on), set(off))
 
+    def test_healthy_share_path_drops_last_seasons_played_hurt_games(self):
+        """The fully-healthy share (healthy_share on, a played-hurt game this season) carries last season's games
+        without the weeks he played hurt, as its fill does: marking them hurt reads as if he never played them."""
+        cur, prev, d, p = self.case(6, 17, 41)
+        d.hurt, d.listed_now = {"G1": {2}}, set()
+        hurt_weeks = {15, 16, 17}                      # among the latest 17: dropping them changes the carry
+        p.hurt = {"G1": set(hurt_weeks)}
+        gone = data(2025, [g for g in prev if g[0] not in hurt_weeks], week=19)
+
+        def hs(prev_data):
+            with mock.patch.object(model, "_mark_noise", mark), mock.patch.object(model.HS, "on", lambda pos: True):
+                return model.role(d, "G1", "Some Receiver", "AAA", prev=prev_data)["healthy_share"]
+        a, b = hs(p), hs(gone)
+        self.assertIsNotNone(a)
+        self.assertAlmostEqual(a["share_healthy"], b["share_healthy"], places=12)
+        p.hurt = {}                                    # not marked hurt: those games count, so the share differs
+        self.assertNotAlmostEqual(hs(p)["share_healthy"], a["share_healthy"], places=5)
+
     def test_te_and_rb_unchanged(self):
         for pos in ("TE", "RB"):
             for n in (3, 5, 10):
