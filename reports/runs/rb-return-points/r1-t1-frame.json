@@ -1,0 +1,264 @@
+{
+ "frame_path": "/tmp/claude-0/s/411218860976/scratchpad/rbret/frame_RB.npz",
+ "n": 7967,
+ "head": "origin/blend-train ca55a27d5e0a8a89a007f66131c50fcbe9bd4dc9",
+ "fields_version": 21,
+ "control_max_diff": {
+  "against_itself": 0.0,
+  "published_convention_vs_train_weekly_guard_served": 0.0,
+  "unleaned_vs_train_blend_stored_numbers_ranked_rows": 0.0,
+  "registered_control_vs_published_convention": {
+   "rows_differ": 1013,
+   "max_diff": 4.67710568137289,
+   "ranked_not_fresh_rows": 1047
+  }
+ },
+ "control_mae": 4.4471104871786675,
+ "seasons": {
+  "2021": {
+   "n": 1370,
+   "returners": 252,
+   "weeks": 18
+  },
+  "2022": {
+   "n": 1443,
+   "returners": 295,
+   "weeks": 18
+  },
+  "2023": {
+   "n": 1366,
+   "returners": 211,
+   "weeks": 18
+  },
+  "2024": {
+   "n": 1339,
+   "returners": 331,
+   "weeks": 18
+  },
+  "2025": {
+   "n": 1380,
+   "returners": 516,
+   "weeks": 18
+  },
+  "2026": {
+   "n": 1069,
+   "returners": 396,
+   "weeks": 15
+  }
+ },
+ "returners_n": 2001,
+ "share_above": {
+  "pooled": {
+   "n": 2001,
+   "share_above": 0.5347326336831584,
+   "share_se": 0.010920482585181628,
+   "share_z": 3.18050355487845,
+   "median_miss": 0.4244563215211836,
+   "mae": 4.068323907352064
+  },
+  "2021": {
+   "n": 252,
+   "share_above": 0.5436507936507936,
+   "share_se": 0.031318846673368844,
+   "share_z": 1.3937548245641787,
+   "median_miss": 0.412767081917244,
+   "mae": 4.759826369290941
+  },
+  "2022": {
+   "n": 295,
+   "share_above": 0.5152542372881356,
+   "share_se": 0.029232932142788354,
+   "share_z": 0.5218168746681381,
+   "median_miss": 0.16736184079912286,
+   "mae": 3.976690522838539
+  },
+  "2023": {
+   "n": 211,
+   "share_above": 0.4834123222748815,
+   "share_se": 0.032762911881699885,
+   "share_z": -0.5062943667831836,
+   "median_miss": -0.14056326061764776,
+   "mae": 3.426417530922527
+  },
+  "2024": {
+   "n": 331,
+   "share_above": 0.5438066465256798,
+   "share_se": 0.02624100400811215,
+   "share_z": 1.6693967392458529,
+   "median_miss": 0.6234105072425202,
+   "mae": 4.132882444919209
+  },
+  "2025": {
+   "n": 516,
+   "share_above": 0.5503875968992248,
+   "share_se": 0.021863858448743688,
+   "share_z": 2.3046068020130313,
+   "median_miss": 0.535556020360156,
+   "mae": 4.227152692742421
+  },
+  "2026": {
+   "n": 396,
+   "share_above": 0.5429292929292929,
+   "share_se": 0.024023499344066054,
+   "share_z": 1.7869708452734934,
+   "median_miss": 0.7203303965137795,
+   "mae": 3.777644473648466
+  }
+ },
+ "share_above_by_series_pooled": {
+  "served today (control)": {
+   "n": 2001,
+   "share_above": 0.5347326336831584,
+   "share_z": 3.18050355487845,
+   "slope": -0.07844753038741066,
+   "slope_se": 0.12819084927946056
+  },
+  "Base model": {
+   "n": 2001,
+   "share_above": 0.5147426286856571,
+   "share_z": 1.3316602252461347,
+   "slope": -0.14258249165043316,
+   "slope_se": 0.12760373063595035
+  },
+  "rank member R3m alone": {
+   "n": 1996,
+   "share_above": 0.5916833667334669,
+   "share_z": 8.539553508905424,
+   "slope": 0.468683941531185,
+   "slope_se": 0.13240394832780672
+  },
+  "rank-free recipe E3 + shift": {
+   "n": 2001,
+   "share_above": 0.527736131934033,
+   "share_z": 2.538501942543227,
+   "slope": -0.1510502932439877,
+   "slope_se": 0.12905223728181253
+  },
+  "ranked recipe R3 + shift": {
+   "n": 2001,
+   "share_above": 0.5477261369315343,
+   "share_z": 4.366721348363634,
+   "slope": -0.032082630186831045,
+   "slope_se": 0.12874484102379374
+  },
+  "served, rank on every ranked row (the earlier frames' convention)": {
+   "n": 2001,
+   "share_above": 0.5367316341829086,
+   "share_z": 3.3656417827123004,
+   "slope": -0.06662925623395742,
+   "slope_se": 0.12808159893784588
+  }
+ },
+ "gap_hunt": {
+  "n": 1883,
+  "share_above": 0.546,
+  "z": 4.1
+ },
+ "om_ret": {
+  "joined": 7967,
+  "missing": 0,
+  "null_in_row": 0,
+  "with_history": 3489,
+  "returners": 2001
+ },
+ "spot": [
+  {
+   "key": "2025|8|00-0036906",
+   "name": "Khalil Herbert",
+   "om_ret": 0.7448275862068965,
+   "recomputed": 0.7448275862068965,
+   "games_this_season": 1,
+   "games_last_season": 11,
+   "latest_game_used": [
+    2025,
+    5
+   ],
+   "any_game_at_or_after_row": false,
+   "return_points_in_the_row_week": null
+  },
+  {
+   "key": "2025|12|00-0036555",
+   "name": "Chuba Hubbard",
+   "om_ret": 0.7080851063829787,
+   "recomputed": 0.7080851063829787,
+   "games_this_season": 9,
+   "games_last_season": 15,
+   "latest_game_used": [
+    2025,
+    11
+   ],
+   "any_game_at_or_after_row": false,
+   "return_points_in_the_row_week": 0.0
+  },
+  {
+   "key": "2021|12|00-0034367",
+   "name": "Nyheim Hines",
+   "om_ret": 0.9946078431372548,
+   "recomputed": 0.9946078431372548,
+   "games_this_season": 11,
+   "games_last_season": 16,
+   "latest_game_used": [
+    2021,
+    11
+   ],
+   "any_game_at_or_after_row": false,
+   "return_points_in_the_row_week": 1.4666666666666666
+  },
+  {
+   "key": "2024|8|00-0039325",
+   "name": "Carson Steele",
+   "om_ret": 1.0761904761904761,
+   "recomputed": 1.0761904761904761,
+   "games_this_season": 6,
+   "games_last_season": 0,
+   "latest_game_used": [
+    2024,
+    7
+   ],
+   "any_game_at_or_after_row": false,
+   "return_points_in_the_row_week": 0.0
+  },
+  {
+   "key": "2026|2|00-0038551",
+   "name": "Kendre Miller",
+   "om_ret": 2.2577114427860696,
+   "recomputed": 2.2577114427860696,
+   "games_this_season": 1,
+   "games_last_season": 7,
+   "latest_game_used": [
+    2026,
+    1
+   ],
+   "any_game_at_or_after_row": false,
+   "return_points_in_the_row_week": null
+  }
+ ],
+ "files": [
+  "scripts/dev/rbret/frame.py",
+  "scripts/dev/rbret/gap.py",
+  "reports/rb_return_points.md",
+  "reports/runs/rb-return-points/r1-t1-frame.json"
+ ],
+ "scratch": [
+  "/tmp/claude-0/s/411218860976/scratchpad/rbret/frame_RB.npz",
+  "/tmp/claude-0/s/411218860976/scratchpad/rbret/frame_meta.json",
+  "/tmp/claude-0/s/411218860976/scratchpad/rbret/gap.json",
+  "/tmp/claude-0/s/411218860976/scratchpad/rbret/gap.md",
+  "/tmp/claude-0/s/411218860976/scratchpad/rbret/om_rows_RB.json.gz",
+  "/tmp/claude-0/s/411218860976/scratchpad/rbret/tree (private tree: .cache/blend/mat/mat_RB.npz, .cache/blend/wf, .cache/blend/ranks)"
+ ],
+ "commits": [
+  "29b0b5a3",
+  "67ccfb26"
+ ],
+ "variants_scored": 0,
+ "registry_records": 0,
+ "open_issues": [
+  "Base number for 2026 Week 12 held twice (wf file's champ series v champ.json.gz): 87 rows, mean abs diff 0.71, max 1.84; frame reads the wf file first (guard_served, rainx.frame); train_blend.Inputs.wf('champ') reads the matrix first: task 2 must show its recipe rebuild reproduces stored E3/R3 on Weeks 12-15",
+  "Registered control gates the rank at 3 days (6,920 fresh rows); published served-series rebuilds serve R3 on every ranked row: 1,013 rows differ, max 4.68; frame carries both",
+  "20 rows with no usable scrape: stored R3 (filled) differs from E3; control serves E3",
+  "arm cache own_model_rows.json.gz stops at 2026 Week 12; om_ret taken from Champion.rows (all weeks)",
+  "head lb_2026 holds Week 16 labels, wf file ends at Week 15: Week 16 not in the frame",
+  "version-19 frame not rebuilt: the move from 54.6% to 53.5% is not split between the share split, om_ret's fields and the added week"
+ ]
+}
