@@ -2026,9 +2026,10 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["matrix"] = {"factors": OM.rank_safe(m["factors"]), "intercept": m["intercept"], "base": m["base"]}
         if m.get("fit"):
             p["matrix"]["fit"] = m["fit"]    # how our number was fitted (own_model.fit_label), for the ledger
-        for k in ("p_play_report", "plays_hurt", "p_play_served"):
+        for k in ("p_play_report", "plays_hurt", "p_play_served", "bench"):
             # the report's chance before play_calib recalibrated it (chance_recalibrated reads it) and the plays-hurt
-            # discount d: the ledger's, inside matrix so display.public_board strips them with it
+            # discount d: the ledger's, inside matrix so display.public_board strips them with it; "bench": the
+            # matrix design's number where our own model serves the position (the season guard's 'off', ledger)
             if isinstance(m.get(k), (int, float)):
                 p["matrix"][k] = m[k]
         if m.get("recipe"):

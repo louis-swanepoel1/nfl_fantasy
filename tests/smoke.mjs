@@ -483,11 +483,16 @@ const isNum0 = x => typeof x === "number" && isFinite(x);
 // Each row is the player's next game still to play (owner, 14 Dec 2026: "These matchups have passed already ... This
 // should never happen"). A row whose game this week is over (the build moved it: wk; or it ended after the build: a
 // kickoff after generated_at and 4 hours gone, or a kicked-off row 4 hours on) must never show that game as the matchup.
+// Final follow-up R3: a team in board.clock.unconfirmed is held confirm_wait_h more at this week's kickoff.
 const SS_GAME_MS = 4 * 3600e3;
+function ssHoldMs(R, ko) {
+  const c = board.clock || {}, k = (c.kickoffs || {})[R.t];
+  return (c.unconfirmed || []).map(String).includes(String(R.t)) && k && Date.parse(k) === ko && +c.confirm_wait_h > 0 ? +c.confirm_wait_h * 3600e3 : 0;
+}
 function ssOver(S, R) {
   if (R.wk != null) return R.wk !== S.week;
   const g = (S.g || {})[R.t], ko = g && Date.parse(g.ko), built = Date.parse(board.generated_at);
-  return !!g && isFinite(ko) && ko + SS_GAME_MS <= Date.now() && (!!R.lk || !(ko <= built));
+  return !!g && isFinite(ko) && ko + SS_GAME_MS + ssHoldMs(R, ko) <= Date.now() && (!!R.lk || !(ko <= built));
 }
 const ssMatch = op => !op ? "" : String(op).startsWith("@") ? String(op) : "vs " + op;
 const ssEffV = (S, R) => R.wk == null && ssOver(S, R) ? (R.nx ? R.nx.v : null) : R.v;
