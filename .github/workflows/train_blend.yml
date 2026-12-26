@@ -221,8 +221,8 @@ jobs:
         run: python scripts/dev/train_weekly.py line-params --season "$SEASON" --week "$WEEK" --branch ../blend-train
 
       # The season guard of the later-week line estimate's volume reader (line_estimate_volume, a frame kind;
-      # reports/line_estimate_live.md, "Weekly guard wiring"): the line feed, the frame's group-A rows and the
-      # season's frame, then its pairs (off today's estimate, on the nested pick) and the state, written with the
+      # reports/line_estimate_live.md, "Weekly guard wiring"): the line feed and the season's frame (its group-C
+      # rows only), then its pairs (off today's estimate, on the nested pick) and the state, written with the
       # RB arm's into guard/season_guard_state.json. Skips in seconds when the season isn't set up (protocol.CURRENT,
       # this season's params, the reader on, a graded target week). Never fails the job: the result goes into the run
       # report ("guard_line_estimate") and save-store copies its files only when that says ok.

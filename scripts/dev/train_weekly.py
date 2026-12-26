@@ -10,7 +10,7 @@
                                                                # the season guard's pairs and state (stdlib),
                                                                # in season_guard's format (watch / flag)
     python scripts/dev/train_weekly.py guard-line --season S --week W   # the line-estimate guard (frame kind):
-                                                               # feed, rows, frame, pairs, state (numpy children)
+                                                               # feed, frame, pairs, state (numpy children)
     python scripts/dev/train_weekly.py line-params --season S --week W [--branch DIR]   # yearly params re-export
     python scripts/dev/train_weekly.py line-params-overlay FILE   # data/line_estimate_params.json <- a later season's
     python scripts/dev/train_weekly.py overlay DIR/models [--season S --week W]  # data/models <- the branch's
@@ -1570,16 +1570,17 @@ def save_guard(branch_dir: Path, cache: Path = CACHE, summary: Path | None = Non
     return put
 
 
-# ---------------------------------------------------------------------------------------------- season guard: line estimate
+# ------------------------------------------------------------------------------- season guard: line estimate
 # The frame kind (reports/line_estimate_live.md, "What the weekly job still needs" and "Weekly guard wiring"): the
 # entry line_estimate_volume (switch kind line_estimate_reader, remove volume) has no second walk-forward arm. Its two
 # arms are columns of the line-estimate frame (scripts/dev/lineest/frame.py, control arm forced off by
 # control.force_off): off = today's estimate (e0, each side's last 8 games), on = the nested pick (pick), on the
 # RB/WR/TE later-week rows that read the estimated line (season_guard.frame_pairs). Each Tuesday, for the season in
-# play: the line feed (futurenext/lines.py run), the group-A rows (frame.py rows) and the season's frame
-# (frame.py run S), each in a child process with calibrate.LAST_WEEK pinned to {S: W}; then guard_pairs.pairs_doc
-# and guard_write (the one state writer). Numpy in the children (the train job's libraries); the setup check, the
-# pairs and the state writer are standard library. Never fails the job: the result goes into the run report under
+# play: the line feed (futurenext/lines.py run) and the season's frame (frame.py run S, LINEEST_GROUP_C_ONLY=1:
+# the guard's rows are group C, made from the row store alone; no group-A rows file), each in a child process
+# with calibrate.LAST_WEEK pinned to {S: W}; then guard_pairs.pairs_doc and guard_write (the one state writer).
+# Numpy in the children (the train job's libraries); the setup check, the pairs and the state writer are standard
+# library. Never fails the job: the result goes into the run report under
 # "guard_line_estimate"; save_store copies its files only when that says ok. Nothing here changes what a build serves.
 LE_ID = "line_estimate_volume"
 LE_KIND = "line_estimate_reader"
@@ -1591,9 +1592,8 @@ LE_PARAMS = ROOT / "data" / "line_estimate_params.json"
 LE_PARAMS_BRANCH = "line_estimate/line_estimate_params.json"      # on the data branch (blend-train)
 LE_FRAME = CACHE / "lineest"
 LE_SCRIPTS = {"feed": (SCRIPTS / "dev" / "futurenext" / "lines.py", ["run"]),
-              "rows": (SCRIPTS / "dev" / "lineest" / "frame.py", ["rows"]),
               "frame": (SCRIPTS / "dev" / "lineest" / "frame.py", ["run", "{season}"])}
-LE_STEPS = ("feed", "rows", "frame")
+LE_STEPS = ("feed", "frame")
 LE_STORES = ((f"guard/{LE_ID}", f"guard/{LE_ID}", ("pairs_*.json.gz",)),
              ("guard/season_guard_state.json", "guard/season_guard_state.json", None))
 
@@ -1655,6 +1655,8 @@ def le_child(name: str, season: int, week: int) -> None:
         EX.export(s, out=LE_PARAMS, fixture=False)
         return
     script, args = LE_SCRIPTS[name]
+    if name == "frame":
+        os.environ["LINEEST_GROUP_C_ONLY"] = "1"      # the guard's rows are group C: no group-A rows file needed
     sys.path[:0] = [str(SCRIPTS), str(script.parent)]
     sys.argv = [str(script)] + [a.format(season=s) for a in args]
     runpy.run_path(str(script), run_name="__main__")
@@ -1707,7 +1709,7 @@ def le_guard_run(season: int, week: int, report: Path | None = None, out: Path |
                  config: Path | None = None, params: Path = LE_PARAMS, games: Path | None = None,
                  frame_dir: Path = LE_FRAME, runner=None, now=None) -> dict:
     """The line-estimate guard's weekly step: le_setup (a skip is one log line, recorded as {"skipped": why}), the
-    feed, rows and frame children (`runner`, default run_le_child), then le_state. Never raises and never fails the
+    feed and frame children (`runner`, default run_le_child), then le_state. Never raises and never fails the
     run: the result goes into the run report under "guard_line_estimate" ({"ok": False, "why"} on a failure, no
     file written), and save_store copies its files only when it says ok."""
     runner = runner or run_le_child
@@ -1849,7 +1851,7 @@ def main(argv=None) -> int:
     ge.add_argument("--on-mat")
     ge.add_argument("--off-mat")
     ge.add_argument("--out", default=str(GUARD))
-    gl = sub.add_parser("guard-line", help="the line-estimate guard (line_estimate_volume): feed, rows, frame, "
+    gl = sub.add_parser("guard-line", help="the line-estimate guard (line_estimate_volume): feed, frame, "
                                            "pairs and state (no-op when the season isn't set up; never fails)")
     gl.add_argument("--season", type=int, required=True)
     gl.add_argument("--week", type=int, required=True)
