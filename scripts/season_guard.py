@@ -513,10 +513,24 @@ def _mate_mix_applied(switch: dict) -> bool:
     return (not WW.MIX) or not any(p in WW.MIX_POS for p in _remove(switch))
 
 
+def _line_estimate_applied(switch: dict) -> bool:
+    """line_estimate_reader: applied once none of switch['remove'] (readers of scripts/line_estimate.py: K, DEF,
+    volume) is on in data/line_estimate_switch.json, read through line_estimate.load_switch (the live reader). A
+    reader the live code does not know raises (pending, never "switched off")."""
+    import line_estimate as LE
+    rm = _remove(switch)
+    unknown = [r for r in rm if r not in LE.READERS]
+    if unknown:
+        raise ValueError(f"unknown line-estimate reader(s) {unknown}")
+    on = LE.load_switch()
+    return not any(on.get(r) for r in rm)
+
+
 # What "applied" means per switch kind, read from the live code or data (an unknown kind is never applied: still
 # pending). "Applied" = the change is off for every position the entry names; nothing here writes a switch.
 APPLIED = {"share_split_pos": _share_split_applied, "hurt_served_week_pos": _hurt_served_applied,
-           "own_switch_pos": _own_switch_applied, "mate_mix_pos": _mate_mix_applied}
+           "own_switch_pos": _own_switch_applied, "mate_mix_pos": _mate_mix_applied,
+           "line_estimate_reader": _line_estimate_applied}
 
 
 def applied(entry) -> bool:
@@ -736,6 +750,40 @@ def _merge_ledger(doc: dict, ledger_path) -> tuple[dict, list[str]]:
         else:
             out.append(with_answers(dict(e, seasons=copy.deepcopy(s.get("seasons") or {}))))
     return dict(doc, changes=out), []
+
+
+# ------------------------------------------------------------------ the frame kind (line_estimate_reader)
+# The later-week line estimate's off and on numbers are not in the ledger (a build serves one of them) nor in a
+# second walk-forward file: they come from the point-in-time frame scripts/dev/lineest/frame.py rebuilds from raw
+# (offline, numpy). frame_pairs turns its RB/WR/TE rows into guard rows; scripts/dev/lineest/guard_pairs.py writes
+# them as guard/<id>/pairs_<season>.json.gz (reports/season_guard_arm.md, "The pairs file") and evaluates a season
+# with update (the one evaluator). The weekly job does not run the frame yet (reports/line_estimate_live.md,
+# "Switched on (26 Dec 2026)"): until it does the entry has no season and its Wrap line is silent.
+FRAME_KINDS = ("line_estimate_reader",)
+FRAME_ARMS = ("e0", "pick")        # off = today's estimate (last 8 games), on = lines.py's nested pick
+
+
+def frame_pairs(entry: dict, rows) -> list[dict]:
+    """Guard rows from the line-estimate frame's SKILL rows (frame.py run <season>): the rows whose served RB/WR/TE
+    later-week number reads the estimated line (group C, reads_line) and have an actual. off / on = the served
+    number (round(vol, 1), as scripts/dev/lineest/score.py serves it) with today's estimate / the nested pick;
+    week = the target week (graded when it is played); cluster = the target game's team-game key."""
+    kind = (entry.get("switch") or {}).get("kind")
+    if kind not in FRAME_KINDS:
+        raise ValueError(f"{kind!r} is not a frame kind")
+    pos = _positions(entry)
+    off_k, on_k = FRAME_ARMS
+    out = []
+    for r in rows:
+        if r.get("group") != "C" or not r.get("reads_line") or r.get("pos") not in pos:
+            continue
+        vol = r.get("vol") or {}
+        if not (_num(r.get("actual")) and _num(vol.get(off_k)) and _num(vol.get(on_k))):
+            continue
+        out.append({"week": int(r["w"]), "cluster": r["cluster"], "off": round(float(vol[off_k]), 1),
+                    "on": round(float(vol[on_k]), 1), "actual": float(r["actual"])})
+    out.sort(key=lambda x: (x["week"], x["cluster"]))
+    return out
 
 
 # ------------------------------------------------------------------ CI: take the weekly state; the owner's answer
