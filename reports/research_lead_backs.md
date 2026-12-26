@@ -171,3 +171,25 @@ Needs the version 21 matrix at the scratch path in the script and `origin/blend-
 Owner decisions followed: 23 Dec "We want to be correct as frequently as possible" (miss size and above-rate lead);
 24 Dec "2026 should not be the final call every time" (pooled and each season, 2026 one of six); 16 Dec "Keep off
 (Recommended)" (the QB and DEF wind layer is untouched). None conflicts with the brief.
+
+## Verdict, variants and review (project manager, 26 Dec 2026)
+
+- **Primary `lead_cell_offset`: not scored, so `protocol.verdict` was never called and there is no adopt verdict.**
+  The registered gate stopped the project first (no cell at |z| >= 2). Read as: not adopted, nothing to wire.
+- **Miss size and pick-right:** served RB MAE stays 4.4476 on 7,967 graded rows (lead rows 6.37). Close-pair
+  pick-right is unchanged because no variant moves any number; it was not measured.
+- **Every registered variant:** `gap_gate` run once, result in the registry (no cell open). `lead_cell_offset`
+  (primary), `k300`, `k0`, `all_rb`, `top24`, `prop`, `only_wind15`, `only_indoor`, `only_wk5_12`, `only_wk13`,
+  `control`: registered at 18:04 UTC (20:04 SAST), none scored, per the stop rule.
+- **Tasks:** T1 measured the gate (ef4e38c9). T2 (score) and T3 (wire off) applied the registered stop and wrote
+  run records only. No step ran on Opus.
+- **Review re-run:** `measure` again prints MAE 4.4476, wind15 z -0.32, indoor z +0.63, wk5_12 z +1.21, wk13
+  z +0.21, "open cells: none | mean-only: ['indoor'] | gate file unchanged".
+- **Fresh checker:** no gaps. Its runs: the gate reproduced byte for byte; `gate.py --no-numpy` 4,356 tests OK
+  (103 skipped); `tests.test_protocol` 51 OK; nothing on the don't-touch list changed.
+- **Switches:** none touched or created. Every `data/*_switch.json` is identical to main.
+- **Caveats:** the version 21 RB matrix is a scratch file, not committed, so a re-run needs it rebuilt if the
+  scratchpad is cleared. 2026 strong wind has 2 lead rows (38 games without wind; Open-Meteo answered 429), so
+  the wind cell is a 2021-25 reading.
+- **Left as new ideas, for the chief of staff to rank:** the indoor mean-only gap (+0.82 points, z +2.3, a
+  `mean_pts` question) and the top-24 week bands (Weeks 5-12 z +2.8, Weeks 13+ z -2.0, carried by 2021-22).
