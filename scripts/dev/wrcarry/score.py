@@ -5,6 +5,7 @@ numpy.
 
     score.py run OFF1 OFF2 ON1 ON2 [--record]      # each DIR: <dir>/mat/mat_WR.npz and <dir>/wf/WR.json.gz
     score.py untouched OFF_MAT ON_MAT               # served_te_rb_untouched: TE and RB matrices, ON against OFF
+    score.py named OFF1 OFF2 ON1 ON2 ROWS_OFF ROWS_ON [--record]   # named_latest_week (ROWS_*: matrix_rows caches)
 
 The served WR number of each arm and seed is rebuilt as dev/rainx/rainx.frame does (recipe, walk-forward median shift,
 lean to the Base model). PRIMARY = the seed mean: each row's absolute error against actual points averaged over seeds
@@ -29,8 +30,9 @@ import rainx as R  # noqa: E402
 
 REG = SCRIPTS.parent / "reports" / "registry" / "wr_carryover_share.jsonl"
 IDEA, PRIMARY = "wr_carryover_share", "served_seedmean_nested_fstar"
-SOUND = ("a WR's target share has a long memory; after 3 to 5 games the share that still reads last season's late "
-         "games predicts his next share better (stage 1, nested)")
+SOUND = ("a WR's target share has a long memory (half-life about 6 games, reports/wr_recent_weight.md); after 3 to 5 "
+         "games this season the share that still reads last season's late games predicts his next game's share better "
+         "(stage 1, nested)")          # the registered wording
 TOPN, CLOSE, BOOT = 36, 3.0, 500
 
 
@@ -104,6 +106,30 @@ def pick(F, base, a, b, top, rng):
     return out
 
 
+def pick_seeds(F, top, pairs, rng):
+    """The registered reading: close-pair pick-right as the seed mean of the seeds' readings (each seed's B minus A on
+    the control's top 36), SE by one bootstrap over weeks shared by the seeds."""
+    weeks = np.unique(F["sw"][top])
+    per = []
+    for a, b in pairs:
+        A, B = [], []
+        for q in weeks:
+            m = np.where(top & (F["sw"] == q))[0]
+            for num, out in ((a, A), (b, B)):
+                h = PW.hit_rate([((0,), float(num[i]), float(F["y"][i])) for i in m], close=CLOSE)
+                out.append((h["pairs"], (h["hit"] or 0) * h["pairs"], h["close_pairs"], (h["close_hit"] or 0) * h["close_pairs"]))
+        per.append((np.array(A, float), np.array(B, float)))
+    rate = lambda X, k: X[:, k + 1].sum() / X[:, k].sum()  # noqa: E731
+    draws = rng.integers(0, len(weeks), size=(BOOT, len(weeks)))
+    out = {}
+    for name, k in (("all", 0), ("close", 2)):
+        d = float(np.mean([rate(B, k) - rate(A, k) for A, B in per]))
+        bs = [np.mean([rate(B[r], k) - rate(A[r], k) for A, B in per]) for r in draws]
+        out[name] = {"control": float(np.mean([rate(A, k) for A, B in per])), "change": float(np.mean([rate(B, k) for A, B in per])),
+                     "delta": d, "se": float(np.std(bs)), "pairs": int(np.mean([A[:, k].sum() for A, B in per]))}
+    return out
+
+
 def run(off1, off2, on1, on2, record=False):
     Fs = [R.frame("WR", Path(d) / "mat", Path(d) / "wf") for d in (off1, off2, on1, on2)]
     for F in Fs[1:]:
@@ -128,7 +154,8 @@ def run(off1, off2, on1, on2, record=False):
     sub = paired_err(ea, eb, season, cl, moved)
     tp = paired_err(ea, eb, season, cl, ok & top)
     ch = paired_err(ea, eb, season, cl, changed)
-    pk = pick(A1, na, na, nb, ok & top, rng)
+    pk = pick_seeds(A1, ok & top, ((A1["served"], B1["served"]), (A2["served"], B2["served"])), rng)
+    pk_mean_number = pick(A1, na, na, nb, ok & top, rng)
     reg = P.Registry(REG)
     subset = {"gain": sub["gain"], "se": sub["se"], "z": sub["z"], "n": sub["n"]}
     vd = P.verdict(c["per"], subset=subset, sound=SOUND, registry_entry=reg.entry(IDEA, PRIMARY))
@@ -171,7 +198,7 @@ def run(off1, off2, on1, on2, record=False):
                verdict={"path": vd["path"], "path_rule_alone": vd_rule["path"], "registry": vd.get("registry"),
                         "reasons": vd["reasons"], "two_se": vd["two_se"], "small_win": vd["small_win"],
                         "watch": vd["watch"], "season_check": block, "expected_realised": vd.get("expected_realised")},
-               adopt_rule=[[a, bool(b), x] for a, b, x in rule], call=call, seasons_below_m2_one_seed=one_seed_low,
+               pick_seed_mean_number=pk_mean_number, adopt_rule=[[a, bool(b), x] for a, b, x in rule], call=call, seasons_below_m2_one_seed=one_seed_low,
                seeds=seeds, noise=noise,
                base_member={"all": [base["pct"], base["z"], base["n"]],
                             "changed": None if base_ch is None else [base_ch["pct"], base_ch["z"], base_ch["n"]]},
@@ -181,7 +208,7 @@ def run(off1, off2, on1, on2, record=False):
     show(res)
     if record:
         reg.record(IDEA, PRIMARY, {k: res[k] for k in ("rows", "last_week", "primary", "moved", "top36", "changed",
-                                                       "pick", "verdict", "adopt_rule", "call",
+                                                       "pick", "pick_seed_mean_number", "verdict", "adopt_rule", "call",
                                                        "seasons_below_m2_one_seed")})
         for s in ("1", "2"):
             reg.record(IDEA, f"served_seed{s}", seeds[s])
@@ -201,8 +228,9 @@ def show(r):
     for nm in ("moved", "top36", "changed"):
         c = r[nm]
         print(f"  {nm}: {100 * c['pct']:+.3f}% (z {c['z']:+.2f}, n {c['n']})")
-    pk = r["pick"]
-    print(f"  pick-right (control's top 36): all {100 * pk['all']['control']:.2f}% -> {100 * pk['all']['change']:.2f}% "
+    for nm, pk in (("seed mean of the seeds' readings (registered)", r["pick"]), ("seed-mean number", r["pick_seed_mean_number"]),
+                   ("seed 1", r["seeds"]["1"]["pick"]), ("seed 2", r["seeds"]["2"]["pick"]), ("noise", r["noise"]["pick"])):
+        print(f"  pick-right {nm} (control's top 36): all {100 * pk['all']['control']:.2f}% -> {100 * pk['all']['change']:.2f}% "
           f"({pk['all']['pairs']} pairs, SE {100 * pk['all']['se']:.2f}); close {100 * pk['close']['control']:.2f}% -> "
           f"{100 * pk['close']['change']:.2f}% ({pk['close']['pairs']} pairs, SE {100 * pk['close']['se']:.2f})")
     print(f"  verdict: {r['verdict']['path']} (rule alone {r['verdict']['path_rule_alone']}); season_check {r['verdict']['season_check'] or 'none'}")
@@ -235,9 +263,57 @@ def untouched(off_mat, on_mat, record=False):
             elif not np.array_equal(x, z):
                 diff.append(f"{k} differs")
         d.update(max_abs_diff=mx, differing=diff)
+        d["blend_inputs_identical"] = all(np.array_equal(a[k], b[k], equal_nan=a[k].dtype.kind in "fc")
+                                          for k in ("X", "L", "legacy", "champ", "champ_4w", "bm_champ", "y"))
         out[pos] = d
+    out["note"] = ("TE and RB Blend inputs (X, L, legacy, the Base model's numbers, labels) are identical in ON and OFF, "
+                   "so their walk-forward refits are the same by construction and were not rerun in ON; only `matrix` "
+                   "(matrix.py's decision-matrix number, a benchmark the Blend does not read) moves, because matrix.py "
+                   "fits its weights on every position's rows. Rows: every TE/RB matrix row 2020-26 and pack row is "
+                   "OFF's (rows.py: rows_changed_outside_pack_pos 0 in every season).")
+    out["pass"] = all(out[p]["blend_inputs_identical"] for p in ("TE", "RB"))
     print(json.dumps(out, indent=1))
+    if record:
+        P.Registry(REG).record(IDEA, "served_te_rb_untouched", out)
     return out
+
+
+def named(off1, off2, on1, on2, rows_off, rows_on, record=False):
+    """named_latest_week: the last week both arms hold, the control's top 36 WR (seed-mean served number): served
+    number and expected targets (matrix rows' exp_targets), OFF against ON, and the order."""
+    Fs = [R.frame("WR", Path(d) / "mat", Path(d) / "wf") for d in (off1, off2, on1, on2)]
+    A1, A2, B1, B2 = Fs
+    ok = A1["ok"] & A2["ok"] & B1["ok"] & B2["ok"]
+    q = int(A1["sw"][ok].max())
+    s, w = q // 100, q % 100
+    na, nb = (A1["served"] + A2["served"]) / 2, (B1["served"] + B2["served"]) / 2
+    m = np.where(ok & (A1["sw"] == q))[0]
+    o = m[np.argsort(-na[m], kind="stable")][:TOPN]
+    ob = list(m[np.argsort(-nb[m], kind="stable")])
+    ro = {str(r.get("gsis")): r for r in json.load(open(Path(rows_off) / f"matrix_rows_{s}_{w:02d}.json")) if r.get("gsis")}
+    rn = {str(r.get("gsis")): r for r in json.load(open(Path(rows_on) / f"matrix_rows_{s}_{w:02d}.json")) if r.get("gsis")}
+    out = []
+    for rank, i in enumerate(o, 1):
+        g = str(A1["M"].pid[i])
+        a, b = ro.get(g, {}), rn.get(g, {})
+        out.append({"name": a.get("name", g), "team": a.get("team"), "rank_off": rank, "rank_on": ob.index(i) + 1,
+                    "off": round(float(na[i]), 2), "on": round(float(nb[i]), 2), "scored": round(float(A1["y"][i]), 1),
+                    "xt_off": a.get("exp_targets"), "xt_on": b.get("exp_targets")})
+    d = np.array([x["on"] - x["off"] for x in out])
+    dt = np.array([(x["xt_on"] or 0) - (x["xt_off"] or 0) for x in out])
+    summ = {"week": f"{s} W{w}", "mean_abs_move": float(np.abs(d).mean()), "moved_0.3": int((np.abs(d) >= 0.3).sum()),
+            "moved_0.5": int((np.abs(d) >= 0.5).sum()), "mean_abs_targets": float(np.abs(dt).mean()),
+            "targets_0.5": int((np.abs(dt) >= 0.5).sum()),
+            "rank_changes": sum(1 for x in out if x["rank_on"] != x["rank_off"]),
+            "left_top36": [x["name"] for x in out if x["rank_on"] > TOPN],
+            "mae_top36": [float(np.abs(na[o] - A1["y"][o]).mean()), float(np.abs(nb[o] - A1["y"][o]).mean())]}
+    print(json.dumps(summ))
+    for x in sorted(out, key=lambda x: -abs(x["on"] - x["off"])):
+        print(f"  {x['rank_off']:>2}->{x['rank_on']:<2} {x['name']} ({x['team']}): {x['off']:.2f} -> {x['on']:.2f} "
+              f"({x['on'] - x['off']:+.2f}); targets {x['xt_off']} -> {x['xt_on']}; scored {x['scored']}")
+    if record:
+        P.Registry(REG).record(IDEA, "named_latest_week", {"summary": summ, "rows": out})
+    return summ, out
 
 
 if __name__ == "__main__":
@@ -245,4 +321,6 @@ if __name__ == "__main__":
     if a[0] == "run":
         run(*a[1:5], record="--record" in sys.argv)
     elif a[0] == "untouched":
-        untouched(a[1], a[2])
+        untouched(a[1], a[2], record="--record" in sys.argv)
+    elif a[0] == "named":
+        named(*a[1:7], record="--record" in sys.argv)

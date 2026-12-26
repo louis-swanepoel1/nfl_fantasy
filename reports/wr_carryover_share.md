@@ -4,12 +4,165 @@ Owner, 25 Dec 2026: "I believe recent targets matter." The previous test (`repor
 at a WR's games 3 to 5 the 6-game window, which still holds last season's games, beat today's share. This job tests
 that lead under its own registration. Registry: `reports/registry/wr_carryover_share.jsonl` (one primary and 16
 diagnostics, committed in d1e529a0 before any score; two grid extensions, each committed before it was scored).
-Method: `reports/derivation_protocol.md`. Driver: `scripts/dev/wrcarry/search.py`. Nothing live changed.
+Method: `reports/derivation_protocol.md`. Drivers: `scripts/dev/wrcarry/search.py` (stage 1), `score.py` (stage 2).
+Nothing live changed: the switch is wired OFF.
+
+## In short (stage 2, 26 Dec 2026): passes the adopt rule on the sound path; level on points; switch wired OFF
+
+**Call: adopt behind the OFF switch (`model.WR_CARRY_ON = False`).** The registered primary
+(`served_seedmean_nested_fstar`) returns the **sound path** and meets every line of the adopt rule fixed before any
+score. No season guard is needed (no season below z -2 on the seed mean or on either seed). On points the served WR
+number is **level**: the change is inside what a reseed alone moves. What it buys is a better target share
+(stage 1: +1.40% of the share error, z +4.0), not a better WR number. Switching on is the owner's word.
+
+**Served WR number, arm ON (F\* in every season, FIELDS_VERSION 21) against arm OFF (today's), 13,479 graded WR rows,
+2021 to 2026 Week 15, six seasons equal:**
+
+| | Miss size (MAE) | z | Won/tied | Close-pair pick-right (control's top 36, within 3 pts) | All pairs |
+|---|---|---|---|---|---|
+| **Seed mean (primary)** | 4.4590 -> 4.4588, **+0.004%** | **+0.37** | 3 of 6 | 54.91% -> 54.90%, **-0.02 points** (SE 0.06; 39,241 pairs) | 59.04% -> 59.05% (SE 0.04) |
+| Seed 1 | 4.4595 -> 4.4587, +0.019% | +1.31 | 4 of 6 | 54.97% -> 54.87%, -0.10 (SE 0.09) | 59.07% -> 59.03% |
+| Seed 2 | 4.4584 -> 4.4589, -0.011% | -0.74 | 2 of 6 | 54.86% -> 54.93%, +0.07 (SE 0.08) | 59.01% -> 59.07% |
+| Seed noise: OFF seed 1 -> OFF seed 2 (no change at all) | 4.4595 -> 4.4584, +0.025% | +1.42 | 3 of 6 | 54.97% -> 54.86%, -0.11 (SE 0.10) | 59.07% -> 59.01% |
+
+**Season by season, z (2026 one season among six; a season blocks only below z -2):**
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 (to Week 15) |
+|---|---|---|---|---|---|---|
+| Seed mean (primary), MAE % | -0.012% (z -0.61) | +0.030% (+1.20) | +0.021% (+0.74) | -0.012% (-0.50) | -0.018% (-0.67) | +0.016% (+0.47) |
+| Seed 1 | +0.49 | +1.77 | +0.68 | -0.10 | -0.27 | +0.61 |
+| Seed 2 | -1.37 | -0.07 | +0.43 | -0.64 | -0.75 | +0.08 |
+| Seed noise (OFF s1 -> s2) | +2.58 | +1.18 | +0.05 | -0.26 | -0.16 | -0.18 |
+
+Close-pair pick-right was read pooled over weeks (bootstrap SE), not season by season.
+
+- **The verdict:** `protocol.verdict` with `protocol.season_check`, registered primary: **sound** (pooled z +0.37,
+  rows whose vol moved 0.05+ z -0.60, no season below -2). The 2-SE and small-win paths fail (pooled z under 2).
+  Expected realised gain: 0 (the sound path claims none).
+- **The adopt rule, line by line:** a path (sound) yes; seed 1 alone z +1.31 and seed 2 alone z -0.74, both >= -1;
+  a week's top 36 WR (seed mean) +0.026% (z +1.44); the rows F\* changes (7,667) -0.005% (z -0.33); close-pair
+  pick-right -0.02 points against an SE of 0.06; seasons below z -2: none on the seed mean, none on either seed.
+- **Closest to a line:** seed 2's rows whose vol moved 0.05+ (z -1.16; not a line of the rule, which reads that
+  subset on the seed mean, z -0.60) and seed 2's 2021 (z -1.37).
+- **Named WRs, 2026 Week 15** (the last week both arms hold), the control's top 36: the served number moves 0.07
+  points on average, none 0.3+; 4 of 36 ranks swap neighbours, nobody leaves the top 36. Expected targets move more
+  (0.19 on average, 4 move 0.5+): DJ Moore 9.08 -> 8.14, DeVonta Smith 9.74 -> 8.98, Deebo Samuel 5.63 -> 6.22,
+  McConkey 8.93 -> 8.38. The Blend absorbs most of the share move in the number.
+- **What switching on needs:** see "What switching on needs" at the end of Stage 2.
+
+## Stage 2 (the served WR number): result
+
+The headline is in "In short" above. This section holds the method, the checks and the rest of the readings. Every
+number is in the registry (`served_seedmean_nested_fstar`, `served_seed1`, `served_seed2`, `served_noise_s1_s2`,
+`served_changed_rows`, `served_te_rb_untouched`, `named_latest_week`).
+
+### The switch (wired OFF)
+
+- `scripts/model.py`: `WR_CARRY_ON = False`, `WR_CARRY_POS = ("WR",)`, `WR_CARRY_FORM = {"from_game": 3, "c": 0.4,
+  "k": 24, "last": 17}` beside the share split, with the owner's words and the measured numbers. `role()` applies F\*
+  inside the season share of the target share only (`carry_share`), for a position in `WR_CARRY_POS`, from the 3rd
+  healthy game to game k, when he has a healthy game last season (his last team's, the games and noise weights the
+  window's fill takes; the healthy-share path drops last season's played-hurt weeks, as its fill does). The window,
+  the carry share, every other output key and every other position are unchanged. No page text, no new output field.
+- **Off is today's code exactly** (`tests/test_wr_carry.py`, `Off`): the off path runs the same lines as before.
+- **Store against live:** with the switch patched on, `model.role`'s share equals the stage-1 driver's F\* share
+  (`search.cand`) on all 19,591 stored WR rows, max difference 5.0e-06 (the dump's rounding); 9,083 rows change, all
+  at games 3 to 24; TE (10,917 rows) and RB (11,624) unchanged, difference 0.0 (`scripts/dev/wrcarry/parity.py`,
+  `parity.json`).
+- **Tests** (`tests/test_wr_carry.py`, 12 tests, standard library, numpy hidden): off = today's share by a hand
+  formula (n 1 to 25, with and without last season, noisy games); on = F\*'s formula by hand at n 1, 2, 3, 4, 5, 8,
+  24, 25, 29 (outside 3..24 identical to off); last L games only; no last season unchanged; window and other outputs
+  unchanged; TE and RB unchanged when on; a 20-row synthetic fixture against the driver's formula; the committed
+  switch is off; on is refused at FIELDS_VERSION 20. In `OFFLINE_TESTS` beside `test_share_split`.
+- **Deliberate breaks fail:** the rule applied to TE fails `test_te_and_rb_unchanged`; applied from game 2 fails
+  `test_formula_at_each_game_count` (and `test_off_is_today_s_share`); a wrong fade (k - n) fails three tests.
+  Restored, all pass.
+- **Offline gate** (`scripts/dev/gate.py --no-numpy`, 169 modules from board.yml, network blocked): **4,210 tests
+  OK, 89 skipped**.
+
+### The arms
+
+- **OFF = today's code.** Arm HRB of the RB split (`/tmp/claude-0/s/411218860976/scratchpad/splitrebuild/arms/HRB`, code 438a9a21 at FIELDS_VERSION
+  20) reused for seed 1, after three checks: (1) WR matrix rows regenerated from today's HEAD (switch off) equal the
+  rows HRB was composed from on every non-champion field of every WR row 2020-26 (20,201 rows; the champion's `om_*`
+  fields are rebuilt by its store in any case); (2) no code since 438a9a21 touches `own_model.py`, `matrix.py` or
+  `features.py`, and `model.py`'s changes are the game clock's `confirmed` fields only; (3) HRB's WR walk-forward
+  equals the one pushed to blend-train in 119ce02f (today's, FIELDS_VERSION 20) on all 79,107 entries, max
+  difference 0.0. Blend-train's head e75f8b06 (the 25 Dec weekly run) differs from it only on 2026 Week 15's 146 rows,
+  refitted by that run with one more label week. OFF seed 2 was rebuilt here (`splitr4/rebuild.py`, seed 2, from
+  HRB's matrix; output in the scratch folder, HRB left as it was).
+- **ON:** a copy of HEAD with `WR_CARRY_ON = True` and `FIELDS_VERSION = 21` (`scripts/dev/wrcarry/arm.sh make`).
+  Rows: matrix rows 2020-26 regenerated from the same raw files with the switch on; 2026 week files take the on row at
+  WR; the finished seasons' packs move by (on - off) on WR rows only (1,587 to 1,700 rows a season; 2020 none: no
+  2019 season to carry); every non-WR row unchanged (`rows_changed_outside_pack_pos` 0). Fields that move on WR rows:
+  `share`, `exp_targets`, `vol`, `cov_edge`, `qb_good_pts`, `qb_vol_pts`, `qb_up_pts`, `vacated` (9,446 rows).
+  Then splitr4's `store` (feature store, labels, the champion walk, matrices) and WR walk-forwards, seeds 1 and 2.
+- **`served_te_rb_untouched`: PASS.** TE and RB Blend inputs (X, L, legacy, the Base model's numbers, labels) are
+  identical in ON and OFF; only `matrix` (matrix.py's decision-matrix number, a benchmark the Blend does not read)
+  moves, because matrix.py fits its weights on every position's rows. TE and RB walk-forwards were therefore not
+  rerun in ON (identical inputs, the same refits).
+- Paths: OFF `/tmp/claude-0/s/411218860976/scratchpad/wrcarry/stage2/res/OFF` (-> HRB), `res/OFFs2`; ON
+  `res/ON`, `res/ONs2` (-> `/tmp/claude-0/s/411218860976/scratchpad/wrcarry/stage2/arms/WRC/.cache/blend`). Logs in `/tmp/claude-0/s/411218860976/scratchpad/wrcarry/stage2/logs/`.
+
+### Every reading (seed mean unless named; z; + = ON better)
+
+| Rows | Seed mean | Seed 1 | Seed 2 | Noise (OFF s1 -> s2) |
+|---|---|---|---|---|
+| All 13,479 | +0.004% (+0.37) | +0.019% (+1.31) | -0.011% (-0.74) | +0.025% (+1.42) |
+| Vol moved 0.05+ (7,120; the verdict's subset) | -0.009% (-0.60) | +0.005% (+0.27) | -0.023% (-1.16) | |
+| Rows F\* changes (7,667) | -0.005% (-0.33) | +0.009% (+0.45) | -0.018% (-0.94) | |
+| A week's top 36 WR (3,564) | +0.026% (+1.44) | +0.028% (+1.22) | +0.023% (+0.93) | +0.013% (+0.46) |
+| The rule alone on that seed | sound | sound | none (vol-moved z -1.16) | |
+
+- Seasons, seed mean: vol-moved rows 2021 -1.02, 2022 +0.54, 2023 +0.69, 2024 -1.09, 2025 -0.73, 2026 -0.13; top 36
+  2021 -0.37, 2022 +1.69, 2023 +1.06, 2024 +0.24, 2025 -0.40, 2026 +0.89.
+- **The Base member alone** (the Base model's number in the two matrices): +0.012% (z +1.1) on every row, +0.013%
+  (z +0.8) on the rows F\* changes, matching stage 1's Base refit (+0.004%, z +0.4).
+- **Moves:** the seed-mean served number moves 0.039 points a row on average (0.044 on changed rows), largest 0.41,
+  none 0.5+. Seed noise moves rows more than F\* does.
+- **Pick-right on the seed-mean number** (a second reading, not the registered one): close 54.88% -> 54.91% (SE 0.06),
+  all 59.04% -> 59.07%.
+
+### Named WRs: 2026 Week 15, the control's top 36 (seed-mean served number; expected targets from the rows)
+
+Mean move 0.07 points, none 0.3+; expected targets 0.19 on average, 4 move 0.5+. Four rank swaps between neighbours
+(8/9 McMillan and London, 13/14 Higgins and Deebo Samuel); nobody leaves the top 36. The week's top-36 MAE 7.234 ->
+7.266 (one week, 36 rows: no reading). Largest number moves: DeVonta Smith 11.85 -> 11.65 (targets 9.74 -> 8.98),
+Odunze 11.96 -> 12.12, Olave 14.57 -> 14.42, P. Washington 11.09 -> 11.24, Nabers 13.13 -> 13.00, Chase 21.08 ->
+20.95. Largest target moves: DJ Moore 9.08 -> 8.14 (number -0.01), Deebo Samuel 5.63 -> 6.22 (+0.01), D. Smith,
+McConkey 8.93 -> 8.38 (+0.06). The full list is in the registry (`named_latest_week`).
+
+### What switching on needs
+
+The owner's word, then, in one PR:
+1. `scripts/model.py`: `WR_CARRY_ON = True`; `scripts/own_model.py`: `FIELDS_VERSION = 21` with its comment.
+2. `tests/test_wr_carry.py`: `test_committed_switch_is_off` becomes the shipped state (on, `("WR",)`), and
+   `test_on_is_refused_at_the_measured_version` keeps refusing at 20 only (`MEASURED_AT = 20`, on needs 21+); the
+   version pins other tests hold (`test_fs_champ`, `test_own_model`, `test_rain_switch`, the player-effect pack's tag
+   and the shadow challengers' prior, as in `reports/rb_split_on.md`) move 20 -> 21.
+3. Packs `data/training/rows_2020..2025.json.gz` from arm WRC (WR rows moved once; every other row byte for byte),
+   the WR export `data/models/blend_WR` fitted inside the arm (`train_weekly.py _step current 2026 15`, then
+   `_step verify`), the player-effect pack re-run at version 21.
+4. After the merge, on the owner's OK (never by an agent): from a checkout with arm WRC's stores,
+   `python3 scripts/dev/train_weekly.py save-store <a checkout of origin/blend-train>`, commit, push, as in
+   `reports/rb_split_on.md` "After the merge". The arm's TE and RB walk-forwards would be copied from HRB (identical
+   inputs) before `save-store`, so blend-train holds all three at version 21.
+5. No season guard (none named).
+6. A CLAUDE.md line for the chief of staff, under rule 1: "**Last season carries into a WR's target share** (owner,
+   25 Dec 2026: "I believe recent targets matter"; `model.WR_CARRY_ON`, `reports/wr_carryover_share.md`): from his
+   3rd healthy game each of last season's games (up to 17) counts 0.4 of a game in his season share, fading to game
+   24; share +1.40% (z +4.0), served number level (sound path); FIELDS_VERSION 21."
+
+### Not done
+
+- Close-pair pick-right season by season (pooled with a week bootstrap, as stage 1).
+- The packs, the WR export and the player-effect pack at version 21 were not written into the tree: they belong to
+  the switch-on PR (the arm holds what they need).
+- TE (stage 1's diagnostic gain +1.37%, z +4.3) is not wired; it would be its own registered idea.
 
 ## Stage 1 (share level and the Base model): result
 
-**Gate: PASS on all five registered tests. Task 2 should run stage 2** (the served WR number, arm ON against arm OFF,
-tree seeds 1 and 2). Nothing is wired and no switch exists yet; stage 1 adopts nothing.
+**Gate: PASS on all five registered tests; stage 2 ran (above).** Stage 1 adopts nothing on its own.
 
 **The honest size of it: the target share gets clearly better, the Base WR number does not move.** The gate asked
 the Base number only not to get worse, and it did not. Whether the served number improves is stage 2's question, and
