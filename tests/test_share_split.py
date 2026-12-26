@@ -42,7 +42,9 @@ LIVE = (model.SHARE_SPLIT_TUNED, model.SHARE_SPLIT_POS)      # the shipped switc
 
 class ShareSplit(unittest.TestCase):
     def setUp(self):          # each test starts from the research state (off, every position listed) and patches from there
-        for name, v in (("SHARE_SPLIT_TUNED", False), ("SHARE_SPLIT_POS", ("WR", "TE", "RB"))):
+        # WR_CARRY_ON off here: the split's formula alone (the WR carry-over, shipped on 26 Dec 2026, adds last season's
+        # games inside the season share and has its own tests, tests/test_wr_carry.py)
+        for name, v in (("SHARE_SPLIT_TUNED", False), ("SHARE_SPLIT_POS", ("WR", "TE", "RB")), ("WR_CARRY_ON", False)):
             p = mock.patch.object(model, name, v)
             p.start()
             self.addCleanup(p.stop)

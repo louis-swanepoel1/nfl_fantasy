@@ -341,10 +341,10 @@ class ArchiveFallback(unittest.TestCase):
 
 
 class Versions(unittest.TestCase):
-    def test_fields_version_is_20_and_the_tag_carries_it(self):
-        self.assertEqual(OM.FIELDS_VERSION, 20)
+    def test_fields_version_is_21_and_the_tag_carries_it(self):
+        self.assertEqual(OM.FIELDS_VERSION, 21)
         for p in ("RB", "WR", "TE"):
-            self.assertEqual(BM.input_tag(p)["fields"], 20)
+            self.assertEqual(BM.input_tag(p)["fields"], 21)
 
     def test_a_version_17_file_is_refused(self):
         for p in ("RB", "WR", "TE"):

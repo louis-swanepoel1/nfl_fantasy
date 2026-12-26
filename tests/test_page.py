@@ -2428,7 +2428,7 @@ class Page(unittest.TestCase):
     def test_auto_sub_slot_board(self):
         """The lineup rows judge close calls and the Starters total on a covered starter's slot worth
         (players[].slot_value, scripts/model.slot_value), as the lineup and the suggestions do: Foxtrot is
-        the weakest WR by his bare 9.0 but his slot is worth 13.0, so India's close call is with Bravo
+        the weakest WR by his bare 9.0 but his slot is worth 13.7, so India's close call is with Bravo
         (10.8), and his sub (Hotel Jr.) counts net of the cover he'd take away: all of it when nobody
         else could be Foxtrot's sub, none of it when the starter he'd replace could (slot_value.subs_ok,
         scripts/suggestions.cover_lost)."""
@@ -2440,23 +2440,25 @@ class Page(unittest.TestCase):
         P = {p["id"]: p for p in b["players"]}
         self.assertEqual(P["6"]["slot_value"]["sub_id"], "8")
         P["6"].update(exp_pts=9.0, healthy_pts=11.2)
-        P["6"]["slot_value"]["pts"] = 13.0
-        P["9"]["exp_pts"] = 9.8                  # close to the weakest slot, Bravo's 10.8 (not Foxtrot's 13.0)
+        P["6"]["slot_value"]["pts"] = 13.7
+        # 13.7, not a round number: the row must not show the slot worth, and a round 13.0 can collide with
+        # another figure on his row (his rest-of-season number read 13.0 once the WR carry-over went on).
+        P["9"]["exp_pts"] = 9.8                  # close to the weakest slot, Bravo's 10.8 (not Foxtrot's 13.7)
         P["8"]["exp_pts"] = 10.0                 # Foxtrot's sub: 10.0, but 6.0 net of the 4.0 cover he gives
         self.assertIn("2", P["6"]["slot_value"]["subs_ok"])     # the board says Bravo could be his sub too
         P["6"]["slot_value"]["subs_ok"] = []     # nobody else could cover Foxtrot: the whole cover goes
-        total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != "6") + 13.0
-        # He is in doubt: his row leads with his healthy 11.2* and his sub named (the 13.0 the total counts is
+        total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != "6") + 13.7
+        # He is in doubt: his row leads with his healthy 11.2* and his sub named (the 13.7 the total counts is
         # not shown: owner, 5 Dec 2026, "Remove the numbers of the auto sub"); the sub's bench row says who he covers (smoke.mjs adds up every
         # board's expected points against its total, which carries the mark).
         self.render(b, "auto-sub slot", {"text": {"#grp-start": [f"{total:.1f} pts*"],
                                                   '#compare details.row[data-pid="6"] > summary': ["11.2*", "Auto-sub: R. Hotel"],
                                                   '#compare details.row[data-pid="8"] > summary': ["10.0", "Auto-sub for Q. Foxtrot"],
                                                   "#compare .close-call": ["India", "Bravo"]},
-                                         # No auto-sub numbers on the row (owner, 5 Dec 2026): the 13.0 is counted, never shown.
+                                         # No auto-sub numbers on the row (owner, 5 Dec 2026): the 13.7 is counted, never shown.
                                          "count": {"#compare .slotline": 0},
                                          "notext": {"#compare .close-call": ["Foxtrot", "Hotel"], "#compare .chip": ["Jr."],
-                                                    '#compare details.row[data-pid="6"]': ["13.0", "with Hotel"]}})
+                                                    '#compare details.row[data-pid="6"]': ["13.7", "with Hotel"]}})
         # Bravo (10.8) could be Foxtrot's sub once he is benched: starting Hotel (10.0) for him costs
         # Foxtrot's slot nothing, so Hotel is a close call with Bravo on the plain numbers (-0.8).
         P["6"]["slot_value"]["subs_ok"] = ["2"]
