@@ -70,13 +70,23 @@ class WeekTiming(unittest.TestCase):
         self.ok(TF.board("midgame"), TF.MIDGAME_MOMENTS)
 
     def test_an_unconfirmed_long_game_never_reads_final(self):
-        """Confirmed final (owner, 25 Dec 2026): built at kickoff + 4 h 08 while Sleeper's feed still calls BBB's game
-        not complete, its rows stay "live"; read past the page's 4 h clock they say "As of <build time>", never
-        "Final", on This week, Start/Sit and the Wrap's "so far"."""
+        """Confirmed final (owner, 25 Dec 2026) and its follow-up R3 (issue 7): built at kickoff + 4 h 08 while
+        Sleeper's feed still calls BBB's game not complete, its rows stay "live" and board.clock.unconfirmed names
+        BBB. From 4 h 20 to 6 h 59 nothing on the page calls it over (F3: 0 "over too early"): "Live" on This week
+        and in the Wrap's "so far", Start/Sit on this week's game with "Game on". At 7 h 00 the clock rules: "As of
+        <build time>", never "Final", and Start/Sit moves to his next game."""
         b = TF.board("unconfirmed")
         self.assertEqual(b["clock"]["unconfirmed"], ["BBB"])
         self.assertTrue(all(p.get("game_state") == "live" for p in b["players"] if p.get("team") == "BBB"))
+        self.assertTrue(any(r.get("lk") and r.get("t") == "BBB" for r in b["start_sit"]["rows"]))
         self.ok(b, TF.UNCONFIRMED_MOMENTS)
+
+    def test_an_older_board_without_the_unconfirmed_list_reads_as_before(self):
+        """R3: a board from before the confirmed-final fields (no confirm_wait_h, no clock.unconfirmed) keeps the
+        page's 4 h clock: at 4 h 20 BBB's row says "As of <build time>" and Start/Sit is on his next game."""
+        b = TF.board("unconfirmed_old")
+        self.assertNotIn("unconfirmed", b["clock"])
+        self.ok(b, TF.UNCONFIRMED_MOMENTS[:1])
 
     # Each rule broken on purpose fails the timing flow. (page, board, the moments it shows in, a word of the failure.)
     BREAKS = {
@@ -130,6 +140,12 @@ class WeekTiming(unittest.TestCase):
             lambda h: h.replace('${done ? "" : adjLine(p) + qbMatchup(p.qb_matchup) + defCard(p.def_card)}', "${adjLine(p)}${qbMatchup(p.qb_matchup)}${defCard(p.def_card)}"), "pre-game context"),
     }
 
+    # Final follow-up R3: the page's clock ignores board.clock.unconfirmed, so a game the build saw unconfirmed is
+    # called over at kickoff + 4 h ("As of" on his row, Start/Sit on his next game).
+    BREAKS["the page ignores clock.unconfirmed"] = ("unconfirmed", "m8",
+        lambda h: h.replace("CLOCK.unconf = new Set(Array.isArray(c.unconfirmed) ? c.unconfirmed.map(String) : []);",
+                            "CLOCK.unconf = new Set();"), "over too early")
+
     def test_the_hero_reads_the_published_matchup_state(self):
         """Review L1: built after the opponent's early game kicked off (none of mine), with the matchup suggestion
         cut by the 3-item cap, the hero follows board.matchup.matchup_state ("live"), not a guess from my rows."""
@@ -142,17 +158,53 @@ class WeekTiming(unittest.TestCase):
         out = run_timing(b, moment, page=lambda h: h.replace("const built = m.matchup_state || ", "const built = "))
         self.assertNotEqual(out.returncode, 0, "the hero guessed and the test didn't notice")
 
+    def test_a_held_last_game_keeps_the_matchup_unsettled(self):
+        """Review B2 (final follow-up R3): with the unconfirmed game the last one on both line-ups, the hero doesn't
+        call the matchup settled at 4 h 20; it does at 7 h 00. settledAt back on its own 4 h test fails."""
+        said = "Every starter on both sides has played"
+        b = TF.board("unconfirmed")
+        b["matchup"]["my_starters"] = [{"id": "m1", "pos": "QB", "team": "AAA"}, {"id": "m2", "pos": "WR", "team": "BBB"}]
+        b["matchup"]["opponent_starters"] = [{"id": "o1", "pos": "QB", "team": "EEE"}, {"id": "o2", "pos": "WR", "team": "AAA"}]
+        moments = [{**TF.UNCONFIRMED_HELD[0], "name": "b2_held_not_settled", "noHero": [said]},
+                   {"name": "b2_7h00_settled", "now": TF.UNCONFIRMED_MOMENTS[len(TF.UNCONFIRMED_HELD)]["now"], "hero": [said]}]
+        self.ok(b, moments)
+        out = run_timing(b, moments, page=lambda h: h.replace(
+            'if (stateAt(ko, t, r.team) !== "final") return false;', 'if (stateAt(ko, t) !== "final") return false;'))
+        self.assertNotEqual(out.returncode, 0, "settled before the wait ran out, and the test didn't notice")
+        self.assertIn("b2_held_not_settled", out.stderr + out.stdout)
+
+    def test_a_game_the_build_saw_final_is_final_on_a_slow_clock(self):
+        """Review B4 (final follow-up R3): a game the build saw final is final even when the viewer's clock is
+        behind the build's (read at kickoff + 3 h 30 on a board built at + 4 h 10): Start/Sit is on his next game.
+        Dropping gameState's "the build saw it final" line fails."""
+        b = TF.board("midgame")
+        n = 0
+        for r in b["start_sit"]["rows"]:
+            p = next((x for x in b["players"] if str(x["id"]) == str(r["id"])), None)
+            if r.get("t") == "AAA" and p and p.get("game_state") == "final":
+                r.update(lk=1, gs="final", pts=p.get("actual_pts"), v=round(p.get("exp_pts") or 9.0, 1), x=0, pp=1,
+                         nx={"v": 8.8, "h": 8.8, "pp": 1, "r": [2.0, 8.0, 16.0]})
+                r.pop("why", None)
+                n += 1
+        self.assertGreater(n, 0)
+        moments = [{"name": "b4_viewer_clock_behind", "now": "2026-10-11T20:30:00Z"}] + TF.MIDGAME_MOMENTS[:1]
+        self.assertLess(moments[0]["now"], b["generated_at"])
+        self.ok(b, moments)
+        out = run_timing(b, moments, page=lambda h: h.replace('  if (x.game_state === "final") return "final";\n', ""))
+        self.assertNotEqual(out.returncode, 0, "the build's final was ignored, and the test didn't notice")
+        self.assertIn("Start/Sit keeps it as the matchup", out.stderr + out.stdout)
+
     def test_each_rule_broken_on_purpose_fails(self):
         # The "live" board's played rows carry pre-game context only when the page prints it; give them some.
         live = json.loads(json.dumps(self.live))
         for p in live["players"]:
             if p.get("locked"):
                 p["qb_matchup"] = {"opp": "XXX", "opp_factor": {}, "def_out": [{"name": "Cordale Flott", "pos": "CB", "status": "Out"}]}
-        midgame = TF.board("midgame")
+        midgame, unconfirmed = TF.board("midgame"), TF.board("unconfirmed")
         for name, (which, _, brk, word) in self.BREAKS.items():
             with self.subTest(name):
-                board = {"live": live, "midgame": midgame}.get(which, self.pre)
-                moments = {"live": self.after_build, "midgame": TF.MIDGAME_MOMENTS}.get(which, TF.MOMENTS)
+                board = {"live": live, "midgame": midgame, "unconfirmed": unconfirmed}.get(which, self.pre)
+                moments = {"live": self.after_build, "midgame": TF.MIDGAME_MOMENTS, "unconfirmed": TF.UNCONFIRMED_HELD}.get(which, TF.MOMENTS)
                 out = run_timing(board, moments, page=brk)
                 self.assertNotEqual(out.returncode, 0, f"{name}: the break was not caught")
                 self.assertIn(word, out.stderr + out.stdout, f"{name}: failed, but not on its rule")

@@ -289,9 +289,9 @@ class TestOneVocabulary(unittest.TestCase):
             self.assertEqual(warns, [])
             merged, warns = SG.load_merged(sf, SG.DEFAULT)
             self.assertEqual(warns, [])
-            (e,) = merged["changes"]
+            (e,) = [x for x in merged["changes"] if x.get("id") == TW.GUARD_ID]   # the arm kind's entry
             pairs = json.loads(gzip.decompress((A.out / TW.GUARD_ID / "pairs_2027.json.gz").read_bytes()))["rows"]
-            entry = json.loads(SG.DEFAULT.read_text())["changes"][0]
+            entry = next(x for x in json.loads(SG.DEFAULT.read_text())["changes"] if x["id"] == TW.GUARD_ID)
             direct = SG.update(entry, 2027, pairs)
             self.assertEqual(SG.wrap_line(e, 2027), SG.wrap_line(direct, 2027))
             self.assertEqual(SG.page_line(e, 2027), SG.page_line(direct, 2027))

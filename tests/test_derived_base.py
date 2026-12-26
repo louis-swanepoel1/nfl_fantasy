@@ -77,9 +77,13 @@ class Off(unittest.TestCase):
 
 class On(unittest.TestCase):
     def setUp(self):
-        p = mock.patch.object(LW, "DERIVED_BASE", True)
-        p.start()
-        self.addCleanup(p.stop)
+        # DERIVED_BASE's own mechanism on the median basis. Since 26 Dec 2026 R1's flat share also decides the median
+        # basis (later_weeks.R1_FLAT_BASES) and takes precedence there (one Base share, never two: tests/test_r1_flat.py),
+        # so the median basis is patched out of R1's for these checks.
+        for name, v in (("DERIVED_BASE", True), ("R1_FLAT_BASES", ("mean",))):
+            p = mock.patch.object(LW, name, v)
+            p.start()
+            self.addCleanup(p.stop)
 
     def test_the_derived_values(self):
         self.assertEqual(LW.BASE_SHARE, {"RB": 0.45, "WR": 0.325, "TE": 0.225})

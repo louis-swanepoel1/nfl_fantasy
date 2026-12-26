@@ -52,8 +52,14 @@ MIDGAME_MOMENTS = [{"name": "m7_built_midgame_read_after", "now": "2026-10-12T00
 # board.clock.unconfirmed names BBB. Read at kickoff + 4 h 20 and later, past the page's 4 h clock: "As of <build
 # time>", never "Final".
 UNCONFIRMED_BUILT = "2026-10-12T00:33:00Z"
-UNCONFIRMED_MOMENTS = [{"name": "m8_unconfirmed_long_game", "now": "2026-10-12T00:45:00Z"}] + \
-    [m for m in MOMENTS if m["now"] >= "2026-10-12T00:45:00Z"]
+# Final follow-up R3 (issue 7): the page's own clock holds BBB's game "live" until kickoff + game_length_h +
+# confirm_wait_h (7 h, Oct 12 03:25): Start/Sit stays on this week's game ("Game on", never "at the last update"),
+# the row says "Live", nothing reads it over; from 7 h 00 the clock rules ("As of <build time>", never "Final").
+UNCONFIRMED_HELD = [{"name": "m8_unconfirmed_long_game", "now": "2026-10-12T00:45:00Z"},     # 4 h 20
+                    {"name": "m8b_unconfirmed_5h30", "now": "2026-10-12T01:55:00Z"},
+                    {"name": "m8c_unconfirmed_6h59", "now": "2026-10-12T03:24:00Z"}]
+UNCONFIRMED_MOMENTS = UNCONFIRMED_HELD + [{"name": "m8d_unconfirmed_7h00_clock_rules", "now": "2026-10-12T03:25:00Z"}] + \
+    [m for m in MOMENTS if m["now"] >= "2026-10-12T03:25:00Z"]
 
 
 def _items(*xs):
@@ -69,6 +75,23 @@ def board(kind: str = "pre") -> dict:
         b["generated_at"] = b["clock"]["built"] = UNCONFIRMED_BUILT
         b["clock"].update({"confirm_wait_h": 3.0, "feed": "sleeper", "confirmed": ["AAA"], "unconfirmed": ["BBB"],
                            "clock_final": []})
+        # Start/Sit as the build writes it at 4 h 08 (scripts/start_sit.py): BBB's game at its late kickoff, his
+        # locked row live with points so far and a next-week number (nx) the page moves to once the game is over.
+        S = b["start_sit"]
+        S["g"]["BBB"] = {**S["g"]["BBB"], "ko": LATE}
+        for r in S["rows"]:
+            p = next((x for x in b["players"] if str(x["id"]) == str(r["id"])), None)
+            if r.get("t") == "BBB" and p and p.get("locked"):
+                r.update(lk=1, gs="live", pts=p.get("actual_pts"), v=round(p.get("exp_pts") or 9.0, 1), x=0, pp=1,
+                         nx={"v": 8.8, "h": 8.8, "pp": 1, "r": [2.0, 8.0, 16.0]})
+                r.pop("why", None)
+        return b
+    if kind == "unconfirmed_old":
+        # The same moment on a board from before the confirmed-final fields (no confirm_wait_h, no unconfirmed
+        # list): the page's 4 h clock, exactly as before ("As of" from 4 h, Start/Sit on his next game).
+        b = board("unconfirmed")
+        for k in ("confirm_wait_h", "feed", "confirmed", "unconfirmed", "clock_final"):
+            b["clock"].pop(k, None)
         return b
     if kind == "midgame":
         b = board("live")

@@ -25,17 +25,29 @@ Adoption (`adopt`, `verdict`): any change to what the board uses (a factor, a de
     role rule, a challenger) must, scored rolling-origin over ADOPT_SEASONS:
       1. win pooled by more than SE_BAR standard errors and by MIN_PCT of the error,
       2. win or tie (within TIE_SE) in at least seasons_needed(n) of the n seasons (4 of 6),
-      3. no single season, the current one included, clearly worse (z < SEASON_BLOCK_Z).
+      3. the season check (season_guard): no season clearly worse (z < SEASON_BLOCK_Z), or exactly
+         one, which is remembered, not a veto (owner, 25 Dec 2026; RULE): the change is adopted with
+         a season guard naming that season and its z ("adopt with guard"). Two or more seasons
+         clearly worse block; so does exactly one when it is the latest complete season (current - 1)
+         and a cause is measured (a targeted subset named before scoring below SEASON_BLOCK_Z in that
+         season and below -TIE_SE in the current season so far).
     The sound-and-not-harmful path (owner, 27 Nov) is looser: a stated reason, pooled and
     targeted-rows z >= SOUND_Z, and condition 3 only (no season count).
     The current season is one season, not a veto (owner, 24 Dec 2026: "2026 should not be the
-    final call every time"; RULE): it is reported in every verdict ("current") and blocks only
-    when clearly worse, like any other season. "no <current> rows" fails every path only when the
+    final call every time"; RULE): it is reported in every verdict ("current") and counts as
+    one season in the season check, like any other. "no <current> rows" fails every path only when the
     current season is entirely absent from the scored frame (a broken frame).
+    Pooled-only seasons (owner, 25 Dec 2026, longer history: "Widen; old seasons pooled only"; 26 Dec
+    2026: "QB, K, DEF only"): the wide window scores QB, K and DEF from ADOPT_FROM (2013;
+    seasons_for(pos, wide=True)) and RB, WR and TE on ADOPT_SEASONS exactly as today. A season before
+    POOLED_ONLY_BEFORE (2021) counts in the pooled gain and SE only: never in the season check (so never
+    a block, a season guard or a guard trigger, whatever its z) and never in the wins-or-ties count or
+    seasons_needed. verdict(pooled_only=...) names them; with none, verdicts are today's.
 
-The season check (`season_check`, `clearly_worse`): THE one test of "a season clearly worse"
-    (z < SEASON_BLOCK_Z). verdict(), own_model.switch_verdict and returns_fit's week_verdict and
-    later_verdict all read it; no other copy of the cut exists.
+The season check (`season_check`, `clearly_worse`, `season_guard`): THE one test of "a season
+    clearly worse" (z < SEASON_BLOCK_Z); season_check lists (counts) them and season_guard turns the
+    count into none / guard / blocked. verdict(), own_model.switch_verdict and returns_fit's
+    week_verdict_detail / later_verdict_detail all read season_guard; no other copy of the cut exists.
 
 The owner's rule: a design that is only Sleeper's number (raw_sleeper,
 sleeper) is scored as the benchmark but never chosen (SLEEPER_ONLY).
@@ -59,6 +71,32 @@ FIRST_SCORED = 2021
 CURRENT = 2026
 WARMUP = 2020
 ADOPT_SEASONS = tuple(range(FIRST_SCORED, CURRENT + 1))   # 2021-2026
+POOLED_ONLY_BEFORE = FIRST_SCORED   # wide window: a season before 2021 is pooled only (gain and SE; no check, no count)
+ADOPT_FROM = {"QB": 2013, "K": 2013, "DEF": 2013, "RB": 2021, "WR": 2021, "TE": 2021}   # wide window, first scored
+
+
+def seasons_for(pos: str | None = None, wide: bool = False) -> tuple:
+    """A position's adoption seasons: ADOPT_SEASONS (today), or with wide its ADOPT_FROM season to CURRENT
+    (QB, K, DEF 2013-26; RB, WR, TE 2021-26, today's; ALL / None / unknown: the earliest of ADOPT_FROM)."""
+    if not wide:
+        return ADOPT_SEASONS
+    first = ADOPT_FROM.get(pos, min(ADOPT_FROM.values()))
+    return tuple(range(first, CURRENT + 1))
+
+
+def pooled_only_seasons(seasons) -> tuple:
+    """The seasons of `seasons` that count in the pooled gain and SE only (before POOLED_ONLY_BEFORE)."""
+    return tuple(s for s in seasons if s < POOLED_ONLY_BEFORE)
+
+
+def _pooled_only(pooled_only) -> tuple:
+    """pooled_only as a sorted tuple; a season from POOLED_ONLY_BEFORE on is refused (ValueError): only an
+    older season may sit outside the season check and the count, so no caller can hide a 2021+ season."""
+    po = tuple(sorted(set(pooled_only or ())))
+    late = [s for s in po if s >= POOLED_ONLY_BEFORE]
+    if late:
+        raise ValueError(f"pooled-only seasons must be before {POOLED_ONLY_BEFORE}: {late}")
+    return po
 
 SE_BAR = 2.0         # pooled gain must exceed this many standard errors (strict and small-win paths)
 MIN_PCT = 0.005      # the strict "2-SE" label also needs 0.5% of the error; the small-win path has no floor
@@ -78,9 +116,12 @@ PROMOTION_CHARS = 140    # a promotion line, expected realised gain included, fi
 TIE_SE = 1.0         # within this many SE of zero counts as a tie
 MIN_SEASONS = 4      # wins or ties in at least 4 of the 6 seasons (seasons_needed(6))
 SEASON_SHARE = (2, 3)  # 2-SE and small-win paths: wins or ties in ceil(2n/3) of n seasons: 4/6, 4/5, 3/4, 2/3, 2/2, 1/1
-SEASON_BLOCK_Z = -2.0  # any one season, the current one included, below this z blocks every path ("clearly worse")
-RULE = "season-equal-r2-2026-12-24"   # the season rule verdict() applies: round 2 wording, the sound path
-# without the season count (owner, 24 Dec 2026); lines recorded before keep "season-equal-2026-12-24"
+SEASON_BLOCK_Z = -2.0  # a season below this z is "clearly worse" (the current one included): one is remembered
+# by a season guard, two or more block every path (season_guard)
+RULE = "season-guard-r3-2026-12-25"   # the season rule verdict() applies: one season clearly worse is remembered,
+# not a veto (owner, 25 Dec 2026, reports/one_season_blocks.md section 2). Lines recorded before keep their own
+# rule: "season-equal-r2-2026-12-24" (any one season blocked; sound path without the count, 24 Dec) and
+# "season-equal-2026-12-24"
 POOLING = "equal"    # "equal" (each season the same weight) or "policy" (each past season 0.7 of the next)
 POLICY_DECAY = 0.7
 
@@ -171,14 +212,18 @@ def clearly_worse(z) -> bool:
     return z is not None and z < SEASON_BLOCK_Z
 
 
-def season_check(per_season: dict) -> list[dict]:
+def season_check(per_season: dict, pooled_only=()) -> list[dict]:
     """THE season check (one method): the seasons clearly worse, [{season, z, gain}], sorted; [] when
     none. per_season: {season: paired comparison ({gain, se, z, n})} or {season: plain z (or None)}.
     A comparison with rows, a negative gain and no computable z (se 0) also blocks; a plain None, or a
     season without rows, is no evidence and never blocks. verdict(), own_model.switch_verdict and
-    returns_fit.week_verdict / later_verdict all read this."""
+    returns_fit.week_verdict / later_verdict all read this. pooled_only: seasons never returned, whatever
+    their z (the wide window's seasons before POOLED_ONLY_BEFORE), so season_guard never sees them."""
     out = []
+    skip = set(_pooled_only(pooled_only))
     for s, d in sorted((per_season or {}).items(), key=lambda kv: kv[0]):
+        if s in skip:
+            continue
         if isinstance(d, dict):
             if not d.get("n"):
                 continue
@@ -188,6 +233,37 @@ def season_check(per_season: dict) -> list[dict]:
         elif clearly_worse(d):
             out.append({"season": s, "z": d, "gain": None})
     return out
+
+
+def cause_measured(cause, season, current: int = CURRENT) -> bool:
+    """A cause is measured for a season clearly worse when a targeted subset NAMED BEFORE SCORING is
+    also below SEASON_BLOCK_Z in that season AND below -TIE_SE in the current season so far. cause:
+    that subset's {season: z or paired comparison}; None (no subset named) measures nothing."""
+    if not cause:
+        return False
+    get = lambda s: cause.get(s, cause.get(str(s)))  # noqa: E731
+    zs, zc = (_z(x) if isinstance(x, dict) else x for x in (get(season), get(current)))
+    return zs is not None and zs < SEASON_BLOCK_Z and zc is not None and zc < -TIE_SE
+
+
+def season_guard(blocks: list[dict], current: int = CURRENT, cause: dict | None = None) -> dict:
+    """THE season rule (RULE, owner 25 Dec 2026) on season_check's list: one season clearly worse is
+    remembered, not a veto. Returns {"state", "guard", "fails"}:
+      no season below the cut     state "none",    guard None,            fails []
+      exactly one                 state "guard",   guard {season, z},     fails []   (adopt with guard)
+      two or more                 state "blocked", guard None,            fails [one reason per season]
+      exactly one, the latest complete season (current - 1), with cause_measured: state "blocked".
+    The caller adopts with the guard only when every other condition of its path is met."""
+    blocks = list(blocks or [])
+    if not blocks:
+        return {"state": "none", "guard": None, "fails": []}
+    if len(blocks) >= 2:
+        return {"state": "blocked", "guard": None, "fails": [season_block_reason(b) for b in blocks]}
+    b = blocks[0]
+    if int(b["season"]) == current - 1 and cause_measured(cause, b["season"], current):
+        return {"state": "blocked", "guard": None,
+                "fails": [season_block_reason(b) + ", the latest complete season, with a measured cause"]}
+    return {"state": "guard", "guard": {"season": b["season"], "z": b["z"]}, "fails": []}
 
 
 def season_block_reason(b: dict) -> str:
@@ -203,11 +279,17 @@ def season_blocks(have: dict) -> list[dict]:
 _ABSENT = object()   # verdict() called without a registry entry: the rule unchanged
 
 
-def _conditions(per_season: dict, current: int, seasons, pooling: str | None) -> dict:
+def _conditions(per_season: dict, current: int, seasons, pooling: str | None, cause: dict | None = None,
+                pooled_only=()) -> dict:
     """The measured conditions the paths read: pooled gain; the season count (count_fails: 2-SE and
-    small-win paths only); the season check plus the current season's absence (block_fails: every path,
-    the sound one included). season_fails = count_fails + block_fails (kept for the old readers). The
-    current season counts as one season; only its absence from the frame fails on its own."""
+    small-win paths only); the season check (season_guard: one season clearly worse is a guard, not a
+    fail) plus the current season's absence (block_fails: every path, the sound one included).
+    season_fails = count_fails + block_fails (kept for the old readers). The current season counts as
+    one season; only its absence from the frame fails on its own. strict_fails: the count and every
+    season clearly worse (the watch list reads it, as before the guard). pooled_only: seasons in `have`
+    and the pooled gain and SE only; removed before the season check and the count (never in blocks, the
+    guard, block_fails, strict_fails, k or need)."""
+    po = set(_pooled_only(pooled_only))
     have = {s: per_season.get(s) for s in seasons if per_season.get(s) and per_season[s].get("n")}
     p = pooled(have, season_weights(have, current + 1, pooling))
     z_fail = size_fail = None
@@ -216,47 +298,61 @@ def _conditions(per_season: dict, current: int, seasons, pooling: str | None) ->
     if p["pct"] is None or p["pct"] < MIN_PCT:
         size_fail = (f"pooled gain under {100 * MIN_PCT:g}% of the error "
                      f"({None if p['pct'] is None else round(100 * p['pct'], 2)}%)")
-    k = sum(1 for s in have if wins_or_ties(have[s]))
-    need = seasons_needed(len(seasons))
-    count_fails = [f"wins or ties in {k} of {len(seasons)} seasons (needs {need})"] if k < need else []
-    blocks = season_check(have)
-    block_fails = [season_block_reason(b) for b in blocks]
+    counted = [s for s in seasons if s not in po]
+    k = sum(1 for s in have if s not in po and wins_or_ties(have[s]))
+    need = seasons_needed(len(counted))
+    count_fails = [f"wins or ties in {k} of {len(counted)} seasons (needs {need})"] if k < need else []
+    blocks = season_check(have, po)
+    guard = season_guard(blocks, current, cause)
+    block_fails = list(guard["fails"])
+    strict = count_fails + [season_block_reason(b) for b in blocks]
     cur = per_season.get(current)
     if not cur or not cur.get("n"):
         block_fails.append(f"no {current} rows")    # the current season absent from the frame: broken
+        strict.append(f"no {current} rows")
         cur_out = None
     else:
         cur_out = {"season": current, "gain": cur["gain"], "z": _z(cur), "pct": cur.get("pct"), "n": cur["n"]}
     return {"have": have, "pooled": p, "k": k, "z_fail": z_fail, "size_fail": size_fail,
             "count_fails": count_fails, "block_fails": block_fails, "season_fails": count_fails + block_fails,
-            "need": need, "blocks": blocks, "current": cur_out}
+            "need": need, "blocks": blocks, "current": cur_out, "guard": guard, "strict_fails": strict}
 
 
 def verdict(per_season: dict, subset: dict | None = None, sound: str | None = None, current: int = CURRENT,
-            seasons=ADOPT_SEASONS, pooling: str | None = None, registry_entry=_ABSENT) -> dict:
+            seasons=ADOPT_SEASONS, pooling: str | None = None, registry_entry=_ABSENT,
+            cause: dict | None = None, pooled_only=None) -> dict:
     """THE adoption rule (CLAUDE.md "How a change is adopted"): the one implementation. adopt(),
     own_model.adopt_verdict and the challengers loop all call it.
     per_season: {season: paired comparison of A and the change B on identical rows, gain + = B better}.
     subset: the same comparison pooled over the rows the change targets ({gain, se, z, n}).
     sound: the stated reason the change models something real (None or blank: the sound path is closed).
-    Paths, first that passes. Every path needs the season check (RULE, season_check): no season, the
-    current one included, at z < SEASON_BLOCK_Z, and the current season present in the frame (it
-    counts as one season, never a veto). The 2-SE and small-win paths also need the season count:
+    Paths, first that passes. Every path needs the season check (RULE, season_guard) and the current
+    season present in the frame (it counts as one season, never a veto): no season at z <
+    SEASON_BLOCK_Z, or exactly one, remembered by a guard (adopt True, verdict "adopt with guard",
+    guard {season, z}); two or more block, and so does exactly one that is the latest complete season
+    (current - 1) when `cause` is measured (cause_measured: cause = the per-season z of a targeted
+    subset named before scoring; None: no cause measured). The 2-SE and small-win paths also need the season count:
     wins or ties in seasons_needed(n) of the n seasons (4 of 6). The sound path has no count.
       "2-SE"       pooled gain over SE_BAR SE and MIN_PCT of the error, the count, the check;
       "small win"  pooled gain over SE_BAR SE, no size floor, the count, the check;
       "sound"      a stated reason, pooled and targeted-rows z both >= SOUND_Z, the check (no count).
-    "watch" (never an adoption) needs the count and the check, as the paths it waits on.
+    "watch" (never an adoption) needs the count and no season clearly worse at all (as before the guard).
     Returns {"adopt", "path", "two_se" (why the strict path failed), "small_win" (why the small-win
     path failed), "reasons" (why the sound path failed), "watch", "expected_realised",
     "realised_factor", "pooled", "wins_or_ties", "seasons", "subset", "sound", "season_block"
     (seasons that block: [{season, z, gain}]), "seasons_needed", "current" ({season, gain, z, pct,
-    n} or None), "rule" (RULE), "season_count_ok" (the count met; the sound path does not read it)}.
+    n} or None), "rule" (RULE), "season_count_ok" (the count met; the sound path does not read it),
+    "verdict" ("adopt", "adopt with guard" or "not adopted"), "guard" ({season, z} when adopted with a
+    guard, else None), "season_guard" (season_guard's state: "none", "guard" or "blocked")}.
     registry_entry: optional, Registry.entry(idea, variant) (None there, an unregistered variant,
-    refuses). Given, the change adopts only when it is
+    refuses). pooled_only: seasons (of `seasons`) in the pooled gain and SE only, never in the season
+    check, a guard, a guard trigger or the count (the wide window: pooled_only_seasons(seasons_for(pos,
+    wide=True))); a season from POOLED_ONLY_BEFORE on raises ValueError; None or empty = today's verdict exactly; "pooled_only" in the result lists the ones
+    with rows. Given, the change adopts only when it is
     the idea's pre-registered primary variant, registered before its result (else adopt False, path
     None, "registry" says why). Absent: the rule above unchanged, "registry" None."""
-    c = _conditions(per_season, current, seasons, pooling)
+    po = _pooled_only(pooled_only)
+    c = _conditions(per_season, current, seasons, pooling, cause, po)
     p = c["pooled"]
     small = [r for r in [c["z_fail"]] if r] + c["season_fails"]
     two = [r for r in (c["z_fail"], c["size_fail"]) if r] + c["season_fails"]
@@ -264,7 +360,8 @@ def verdict(per_season: dict, subset: dict | None = None, sound: str | None = No
            "pooled": p, "wins_or_ties": c["k"], "subset": subset, "sound": sound,
            "seasons": {s: {"gain": d["gain"], "se": d.get("se"), "z": _z(d), "pct": d.get("pct"), "n": d["n"]}
                        for s, d in sorted(c["have"].items())},
-           "season_block": c["blocks"], "seasons_needed": c["need"], "current": c["current"], "rule": RULE}
+           "season_block": c["blocks"], "seasons_needed": c["need"], "current": c["current"], "rule": RULE,
+           "pooled_only": [s for s in po if s in c["have"]]}
     if not two:
         out.update(adopt=True, path=PATH_STRICT)
     elif not small:
@@ -293,8 +390,12 @@ def verdict(per_season: dict, subset: dict | None = None, sound: str | None = No
         if why:
             out.update(adopt=False, path=None, registry=why)
     out["season_count_ok"] = not c["count_fails"]
-    # Watch list: the season count and check hold and the pooled gain is WATCH_Z to SE_BAR SE. Never an adoption.
-    out["watch"] = bool(not out["adopt"] and not c["season_fails"] and p["z"] is not None
+    out["season_guard"] = c["guard"]["state"]
+    out["guard"] = c["guard"]["guard"] if out["adopt"] else None
+    out["verdict"] = ("adopt with guard" if out["guard"] else "adopt") if out["adopt"] else "not adopted"
+    # Watch list: the season count and check hold (no season clearly worse) and the pooled gain is WATCH_Z
+    # to SE_BAR SE. Never an adoption.
+    out["watch"] = bool(not out["adopt"] and not c["strict_fails"] and p["z"] is not None
                         and WATCH_Z <= p["z"] <= SE_BAR)
     f = REALISED.get(out["path"], REALISED[PATH_SMALL])
     out["realised_factor"] = f
@@ -423,7 +524,7 @@ def adopt(per_season: dict, current: int = CURRENT, seasons=ADOPT_SEASONS, pooli
             "small_win": v["path"] == PATH_SMALL, "watch": v["watch"],
             "expected_realised": v["expected_realised"], "realised_factor": v["realised_factor"],
             "season_block": v["season_block"], "seasons_needed": v["seasons_needed"], "current": v["current"],
-            "rule": v["rule"]}
+            "rule": v["rule"], "guard": v["guard"] if v["path"] == PATH_STRICT else None}
 
 
 def reverse(per_season: dict) -> dict:

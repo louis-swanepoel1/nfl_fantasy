@@ -26,7 +26,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Iterable
 
-from sources import SLEEPER_TO_NFLVERSE_TEAM, iso, kickoff_utc
+from sources import iso, kickoff_utc, nflverse_team
 
 # Kickoff to final. Measured on nflverse play-by-play (time of the last play, 2024-25, 570 games incl.
 # playoffs): median 3 h 05, 90th percentile 3 h 22, 99th 3 h 47; 26 games (4.6%) were still on at
@@ -35,8 +35,9 @@ from sources import SLEEPER_TO_NFLVERSE_TEAM, iso, kickoff_utc
 GAME_LENGTH = timedelta(hours=4)
 
 # How long past GAME_LENGTH a game the feed calls not complete stays "live" before the clock rules it
-# final anyway (with a warning). The same 3 h as ci_gate.FINAL_WINDOW (the post-game build's window),
-# so the gate's window and the wait end together at kickoff + 7 h.
+# final anyway (with a warning). ci_gate.WAIT_OUT is this same instant (kickoff + 7 h): from it the gate
+# reads "not complete" as no feed, and its window (ci_gate.FINAL_WINDOW) stays open 30 minutes longer
+# for the one build that shows the clock's final.
 CONFIRM_WAIT = timedelta(hours=3)
 
 UPCOMING, LIVE, FINAL = "upcoming", "live", "final"
@@ -90,7 +91,7 @@ def confirmed_of(row: dict | None) -> bool | None:
 
 def sleeper_status(rows) -> dict[tuple[int, str, str], str]:
     """{(week, home, away): status} from Sleeper's schedule feed, team codes as nflverse writes them
-    (sources.SLEEPER_TO_NFLVERSE_TEAM). Rows that aren't readable are skipped; a feed that isn't a
+    (sources.nflverse_team). Rows that aren't readable are skipped; a feed that isn't a
     list raises ValueError (the build catches it: no feed)."""
     if not isinstance(rows, list):
         raise ValueError("Sleeper schedule feed is not a list")
@@ -102,7 +103,7 @@ def sleeper_status(rows) -> dict[tuple[int, str, str], str]:
             continue
         if not isinstance(st, str):
             continue
-        out[(wk, SLEEPER_TO_NFLVERSE_TEAM.get(home, home), SLEEPER_TO_NFLVERSE_TEAM.get(away, away))] = st
+        out[(wk, nflverse_team(home), nflverse_team(away))] = st
     return out
 
 

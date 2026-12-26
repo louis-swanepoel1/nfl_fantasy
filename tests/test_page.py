@@ -1469,7 +1469,7 @@ class Page(unittest.TestCase):
         kl = "      ${kickLine(s)}\n"
         self.assertEqual(html.count(kl), 1)
         old_meta = ('      <div class="meta">Kicks off ${when(s.kickoff_utc)} SAST${s.kind === "auto_sub" && s.sub && s.sub.kickoff_utc'
-                    ' && !s.locked_in ? ` · sub ${short(s.sub.kickoff_utc)}` : ""}</div>\n')
+                    ' ? ` · sub ${short(s.sub.kickoff_utc)}` : ""}</div>\n')
         inp = fixtures.inputs()
         inp.league["settings"] = {**inp.league["settings"], "max_subs": 2}
         inp.sleeper_players["6"].update(injury_status="Questionable", injury_body_part="Hamstring")
@@ -1494,6 +1494,35 @@ class Page(unittest.TestCase):
         # a bye named as a next game ("Bye Man's next game is Week N" beside "Bye Man is on bye in Week N")
         bye = self.ss_breaks("bye named as a next game", lambda h: h.replace("if (wa !== wb && ra !== undefined && rb !== undefined)", 'if (wa !== wb && ssKind(a) !== "none" && ssKind(b) !== "none")'))
         self.assertIn('says "Different weeks"', bye.stderr)
+
+    def ss_unconfirmed_board(self) -> dict:
+        """ss_board plus Long Larry: locked, his game (JJJ) kicked off 4 h 20 ago, the build saw it past 4 h with
+        Sleeper's feed still calling it not complete (board.clock.unconfirmed, confirm_wait_h 3)."""
+        b = self.ss_board()
+        ko = (datetime.now(timezone.utc) - timedelta(hours=4, minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        S = b["start_sit"]
+        S["g"]["JJJ"] = {"op": "KKK", "ko": ko, "spr": 1.0, "tot": 44.0, "imp": 22.5}
+        S["rows"].append({"id": "18", "n": "Long Larry", "p": "WR", "t": "JJJ", "o": "fa", "v": 9.0, "lk": 1, "gs": "live", "pts": 7.4,
+                          "r": [2, 8, 16], "nx": {"v": 8.5, "h": 8.5, "pp": 1, "r": [2, 8, 15]}})
+        c = dict(b.get("clock") or {})
+        c.update(game_length_h=4.0, confirm_wait_h=3.0, kickoffs={**(c.get("kickoffs") or {}), "JJJ": ko}, unconfirmed=["JJJ"])
+        b["clock"] = c
+        return b
+
+    def test_start_sit_unconfirmed_game_stays_this_week(self):
+        """Final follow-up R3 (issue 7): a game the build saw unconfirmed is on for the page until kickoff + 7 h, so
+        at 4 h 20 Start/Sit keeps it as his matchup ("7.4 so far · Game on"), never "at the last update", his next
+        week, "Final" or "As of". The page ignoring board.clock.unconfirmed fails the smoke test."""
+        b = self.ss_unconfirmed_board()
+        nw = b["week"] + 1
+        pair = {"a": "18", "b": "1", "win": "b", "aText": ["7.4 so far", "Game on", "vs KKK"],
+                "aNotText": ["at the last update", f"Week {nw}", "Final", "As of"], "notNotes": ["Different weeks"]}
+        self.render(b, "start/sit, unconfirmed game", {"startSit": {"pairs": [pair]}})
+        out = self.run_smoke(b, "start/sit, unconfirmed ignored", {"startSit": {"pairs": [pair]}},
+                             page=lambda h: h.replace("CLOCK.unconf = new Set(Array.isArray(c.unconfirmed) ? c.unconfirmed.map(String) : []);",
+                                                      "CLOCK.unconf = new Set();"))
+        self.assertNotEqual(out.returncode, 0, "the page called an unconfirmed game over and the smoke test passed")
+        self.assertIn("Game on", out.stderr)
 
     # ---- Wrap during a week under way (board.wrap.live, owner, 7 Dec 2026) ----
     def live_wrap_board(self, prev: bool = True, mutate=None) -> dict:
@@ -2049,6 +2078,18 @@ class Page(unittest.TestCase):
                     {"noLeague": True, "notext": {f"{w} .rowbody": ["Teammates out", "Parker Washington", "Injuries around him",
                                                                     "Game script", "Matchup", "Weather"]}})
 
+    def test_life_support_only_when_the_season_is_in_danger(self):
+        """Owner, 26 Dec 2026: "Season on life support is not accurate for the bengals" (96% playoff odds, a form
+        slump). The chip shows only under 10% playoff odds; a slump alone is the form chip's fact."""
+        for odds, shown in ((0.96, False), (0.34, False), (0.05, True)):
+            b = self.concise_board()
+            q = self.qb_row
+            qb = next(p for p in b["players"] if p["pos"] == "QB" and p.get("team_state"))
+            qb["team_state"] = {"playoff_prob": odds, "eliminated": False, "clinched": False, "form": -15.0, "bother": True}
+            want = {f"{q} .rowbody": ["season on life support"]}
+            self.render(b, f"life support at {odds:.0%}",
+                        {"text": want} if shown else {"notext": want, "text": {f"{q} .rowbody": ["form −15.0 pts/game"]}})
+
     def test_effect_chips_after_kickoff_fail_the_smoke_test(self):
         """Broken on purpose: chips on a played row must fail the smoke test's own check."""
         old = "const chips = (playedP(p) ? [] : (p.adjustments || []))"
@@ -2399,7 +2440,7 @@ class Page(unittest.TestCase):
     def test_auto_sub_slot_board(self):
         """The lineup rows judge close calls and the Starters total on a covered starter's slot worth
         (players[].slot_value, scripts/model.slot_value), as the lineup and the suggestions do: Foxtrot is
-        the weakest WR by his bare 9.0 but his slot is worth 13.0, so India's close call is with Bravo
+        the weakest WR by his bare 9.0 but his slot is worth 13.7, so India's close call is with Bravo
         (10.8), and his sub (Hotel Jr.) counts net of the cover he'd take away: all of it when nobody
         else could be Foxtrot's sub, none of it when the starter he'd replace could (slot_value.subs_ok,
         scripts/suggestions.cover_lost)."""
@@ -2411,23 +2452,25 @@ class Page(unittest.TestCase):
         P = {p["id"]: p for p in b["players"]}
         self.assertEqual(P["6"]["slot_value"]["sub_id"], "8")
         P["6"].update(exp_pts=9.0, healthy_pts=11.2)
-        P["6"]["slot_value"]["pts"] = 13.0
-        P["9"]["exp_pts"] = 9.8                  # close to the weakest slot, Bravo's 10.8 (not Foxtrot's 13.0)
+        P["6"]["slot_value"]["pts"] = 13.7
+        # 13.7, not a round number: the row must not show the slot worth, and a round 13.0 can collide with
+        # another figure on his row (his rest-of-season number read 13.0 once the WR carry-over went on).
+        P["9"]["exp_pts"] = 9.8                  # close to the weakest slot, Bravo's 10.8 (not Foxtrot's 13.7)
         P["8"]["exp_pts"] = 10.0                 # Foxtrot's sub: 10.0, but 6.0 net of the 4.0 cover he gives
         self.assertIn("2", P["6"]["slot_value"]["subs_ok"])     # the board says Bravo could be his sub too
         P["6"]["slot_value"]["subs_ok"] = []     # nobody else could cover Foxtrot: the whole cover goes
-        total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != "6") + 13.0
-        # He is in doubt: his row leads with his healthy 11.2* and his sub named (the 13.0 the total counts is
+        total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != "6") + 13.7
+        # He is in doubt: his row leads with his healthy 11.2* and his sub named (the 13.7 the total counts is
         # not shown: owner, 5 Dec 2026, "Remove the numbers of the auto sub"); the sub's bench row says who he covers (smoke.mjs adds up every
         # board's expected points against its total, which carries the mark).
         self.render(b, "auto-sub slot", {"text": {"#grp-start": [f"{total:.1f} pts*"],
                                                   '#compare details.row[data-pid="6"] > summary': ["11.2*", "Auto-sub: R. Hotel"],
                                                   '#compare details.row[data-pid="8"] > summary': ["10.0", "Auto-sub for Q. Foxtrot"],
                                                   "#compare .close-call": ["India", "Bravo"]},
-                                         # No auto-sub numbers on the row (owner, 5 Dec 2026): the 13.0 is counted, never shown.
+                                         # No auto-sub numbers on the row (owner, 5 Dec 2026): the 13.7 is counted, never shown.
                                          "count": {"#compare .slotline": 0},
                                          "notext": {"#compare .close-call": ["Foxtrot", "Hotel"], "#compare .chip": ["Jr."],
-                                                    '#compare details.row[data-pid="6"]': ["13.0", "with Hotel"]}})
+                                                    '#compare details.row[data-pid="6"]': ["13.7", "with Hotel"]}})
         # Bravo (10.8) could be Foxtrot's sub once he is benched: starting Hotel (10.0) for him costs
         # Foxtrot's slot nothing, so Hotel is a close call with Bravo on the plain numbers (-0.8).
         P["6"]["slot_value"]["subs_ok"] = ["2"]
@@ -2479,18 +2522,16 @@ class Page(unittest.TestCase):
                              f"{srow} > summary": ["8.0", "Auto-sub for "]},
                     "count": {"#compare #grp-bench": 1},
                     "notext": {"#compare .chip": ["Jr."], f"{row} > summary": ["9.9"], "#compare": ["spot is worth"]}})
-        # His sub has kicked off (the pair is locked in): the slot still counts, the sub's row is his score.
+        # His sub has kicked off since the build (a board can't choose a played sub: owner, 26 Dec 2026,
+        # "Already played players aren't allowed to be selected as auto subs"): the card is gone, the sub's row is his score.
         now = datetime.now(timezone.utc)
         iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
         b, q, sub = self.slot_board("TE", "TE")
         sub.update(locked=True, game_state="final", actual_pts=6.4)
-        b["late_swap"][0].update(locked_in=True, text=f"{sub['name'].split()[1]} is locked in as {q['name'].split()[1]}'s auto-sub.")
         self.render(b, "rows add up (sub played)", {
-            "text": {f'#compare details.row[data-pid="{q["id"]}"] > summary': ["12.7*", "Auto-sub: "],
-                     f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["6.4", "Final"],
-                     "#late-swap": ["Auto-subs", "is locked in as"]},
+            "text": {f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["6.4", "Final"]},
             "notext": {f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["Auto-sub for"],
-                       f'#compare details.row[data-pid="{q["id"]}"] .slotline': ["(8.0)"]}})
+                       "#late-swap": [f"Auto-sub {sub['name'].split()[1]}"]}})
         # He has kicked off since the build with no score yet: a dash, and the total counts him 0 (week timing D2: never the projection).
         b, q, sub = self.slot_board("TE", "TE")
         b["generated_at"] = iso(now - timedelta(hours=2))

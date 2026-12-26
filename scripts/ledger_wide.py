@@ -498,6 +498,8 @@ def value_entry(m: dict, *, name, pos, team, opp, kickoff_utc, roster, range_fn=
             e["hi_line"] = m["hi_line"]
     if m.get("p_basis"):
         e["p_basis"] = m["p_basis"]
+    if isinstance(m.get("bench"), (int, float)) and not isinstance(m.get("bench"), bool):
+        e["bench_pts"] = round(m["bench"], 1)   # the matrix design's number (season guard own_switch_pos, private)
     for k in ROLE_KEYS:                       # role and status inputs as the row saw them (before kickoff)
         if m.get(k) is not None:
             e[k] = m[k]

@@ -1,0 +1,246 @@
+{
+ "rule_today": "season-equal-r2-2026-12-24",
+ "block_z": -2.0,
+ "latest_complete": 2025,
+ "decision_rows": 141,
+ "switch_tables": 19,
+ "hurt_family_rows": 25,
+ "flips": [
+  {
+   "row": "Rule 1 share split by games played, served number / split (RB)",
+   "file": "reports/registry/share_split_r4_rebuild_20261223.jsonl",
+   "path": "small win or better",
+   "blocks": [
+    [
+     2025,
+     -2.098
+    ]
+   ],
+   "pooled_z": -1.123,
+   "targeted_z": -0.242,
+   "old_pass": true,
+   "seasons_z": {
+    "2021": -0.161,
+    "2022": -0.641,
+    "2023": -0.927,
+    "2024": 0.366,
+    "2025": -2.098,
+    "2026": 0.905
+   },
+   "item": "rb_share_split",
+   "season": 2025,
+   "z": -2.098,
+   "reread_label": "NOISE",
+   "under": {
+    "adopt_and_guard_single_season": "adopt and guard",
+    "variant_two_seasons_only": "adopt and guard",
+    "variant_latest_complete_always_blocks": "blocked: latest complete season",
+    "variant_floor_z3": "adopt and guard"
+   }
+  },
+  {
+   "row": "wr_input_recent_targets / xtgt_l4 (all)",
+   "file": "reports/registry/wr_fix_20261216.json",
+   "path": "small win or better",
+   "blocks": [
+    [
+     2022,
+     -2.433
+    ]
+   ],
+   "pooled_z": -1.0,
+   "targeted_z": 0.568,
+   "old_pass": true,
+   "seasons_z": {
+    "2021": 0.108,
+    "2022": -2.433,
+    "2023": -0.03,
+    "2024": -0.084,
+    "2025": 0.754,
+    "2026": 0.014
+   },
+   "item": "wr_recent_targets_xtgt_l4",
+   "season": 2022,
+   "z": -2.433,
+   "reread_label": "REAL",
+   "under": {
+    "adopt_and_guard_single_season": "adopt and guard",
+    "variant_two_seasons_only": "adopt and guard",
+    "variant_latest_complete_always_blocks": "adopt and guard",
+    "variant_floor_z3": "adopt and guard"
+   }
+  },
+  {
+   "row": "own-model switch, QB (tables.own_model_vs_live)",
+   "file": "reports/own_model.json",
+   "path": "switch rule",
+   "pooled_z": 0.17,
+   "pooled_pct": 0.001,
+   "wins_or_ties": 4,
+   "seasons_z": {
+    "2021": 1.1,
+    "2022": 2.43,
+    "2023": -2.04,
+    "2024": -1.09,
+    "2025": 1.02,
+    "2026": -0.79
+   },
+   "item": "qb_own_model_switch",
+   "season": 2023,
+   "z": -2.04,
+   "reread_label": "REAL",
+   "under": {
+    "adopt_and_guard_single_season": "adopt and guard",
+    "variant_two_seasons_only": "adopt and guard",
+    "variant_latest_complete_always_blocks": "adopt and guard",
+    "variant_floor_z3": "adopt and guard"
+   },
+   "old_pass": true
+  },
+  {
+   "row": "hurt-family chance, week, QB",
+   "file": "reports/season_rule_rescore.json (returns)",
+   "path": "Brier",
+   "pooled_z": 1.37,
+   "brier_gain": 0.0508,
+   "n": 90,
+   "seasons_z": {
+    "2021": 0.82,
+    "2022": 0.5,
+    "2023": 1.26,
+    "2024": 1.88,
+    "2025": -2.57,
+    "2026": -0.24
+   },
+   "item": "qb_hurt_family_this_week",
+   "season": 2025,
+   "z": -2.57,
+   "reread_label": "STILL BLOCKED",
+   "under": {
+    "adopt_and_guard_single_season": "adopt and guard",
+    "variant_two_seasons_only": "adopt and guard",
+    "variant_latest_complete_always_blocks": "blocked: latest complete season",
+    "variant_floor_z3": "adopt and guard"
+   },
+   "old_pass": true
+  }
+ ],
+ "adopt_and_guard_by_variant": {
+  "adopt_and_guard_single_season": 4,
+  "variant_two_seasons_only": 4,
+  "variant_latest_complete_always_blocks": 2,
+  "variant_floor_z3": 4
+ },
+ "other_way": [],
+ "other_way_note": "none possible: each wording only removes a block",
+ "two_or_more_seasons_still_block": [],
+ "one_season_but_also_fails_another_condition": [
+  {
+   "row": "play_calib_qb_k / platt_level (QB)",
+   "file": "reports/registry/play_calib_qb_k.jsonl",
+   "path": "registered checks",
+   "blocks": [
+    [
+     2021,
+     -7.199
+    ],
+    [
+     2022,
+     -6.559
+    ],
+    [
+     2023,
+     -9.355
+    ],
+    [
+     2024,
+     -10.367
+    ],
+    [
+     2025,
+     -11.454
+    ],
+    [
+     2026,
+     -8.27
+    ]
+   ],
+   "pooled_z": null,
+   "targeted_z": null,
+   "old_pass": false,
+   "seasons_z": {},
+   "also_fails": [
+    "points_pooled_z_ge_-1",
+    "points_targeted_z_ge_-1"
+   ]
+  },
+  {
+   "row": "Rule 1 share split by games played, served number / split (WR)",
+   "file": "reports/registry/share_split_r4_rebuild_20261223.jsonl",
+   "path": "small win or better",
+   "blocks": [
+    [
+     2024,
+     -3.288
+    ]
+   ],
+   "pooled_z": -1.374,
+   "targeted_z": -0.054,
+   "old_pass": false,
+   "seasons_z": {
+    "2021": 0.233,
+    "2022": -0.901,
+    "2023": 1.309,
+    "2024": -3.288,
+    "2025": -0.857,
+    "2026": -0.524
+   },
+   "also_fails": [
+    "pooled z > 2",
+    "wins or ties in 4 of 6"
+   ]
+  },
+  {
+   "row": "wr_input_end_zone / ez_x_imp (all)",
+   "file": "reports/registry/wr_fix_20261216.json",
+   "path": "small win or better",
+   "blocks": [
+    [
+     2024,
+     -2.487
+    ]
+   ],
+   "pooled_z": -2.017,
+   "targeted_z": -0.787,
+   "old_pass": false,
+   "seasons_z": {
+    "2021": -1.997,
+    "2022": -1.041,
+    "2023": 0.314,
+    "2024": -2.487,
+    "2025": -0.292,
+    "2026": -0.001
+   },
+   "also_fails": [
+    "pooled z > 2",
+    "wins or ties in 4 of 6",
+    "season count"
+   ]
+  }
+ ],
+ "expectation": {
+  "registered": [
+   "rb_share_split",
+   "wr_recent_targets_xtgt_l4",
+   "qb_own_model_switch",
+   "qb_hurt_family_this_week"
+  ],
+  "found": [
+   "rb_share_split",
+   "wr_recent_targets_xtgt_l4",
+   "qb_own_model_switch",
+   "qb_hurt_family_this_week"
+  ],
+  "confirmed": true
+ }
+}

@@ -1,0 +1,545 @@
+{
+ "rebuilt": {
+  "built_utc": "2026-12-25T23:22:17Z",
+  "seasons": [
+   {
+    "season": 2020,
+    "rows": 7424,
+    "file": ".cache/longhist/rebuilt/rows_2020.json.gz",
+    "sha256": "64429b2ffe5a6e733efcd92e25d4275093cea6f07c9408a58aa4affc6ee2ae83",
+    "by_position": {
+     "QB": {
+      "rows": 752,
+      "labelled_share": 0.826
+     },
+     "RB": {
+      "rows": 1567,
+      "labelled_share": 0.775
+     },
+     "WR": {
+      "rows": 2619,
+      "labelled_share": 0.781
+     },
+     "TE": {
+      "rows": 1490,
+      "labelled_share": 0.805
+     },
+     "K": {
+      "rows": 516,
+      "labelled_share": 0.89
+     },
+     "DEF": {
+      "rows": 480,
+      "labelled_share": 1.0
+     }
+    },
+    "first": 2020,
+    "build_seconds": 33.3,
+    "code_signature": "9b74beb2c238e31f"
+   },
+   {
+    "season": 2021,
+    "rows": 8607,
+    "file": ".cache/longhist/rebuilt/rows_2021.json.gz",
+    "sha256": "bb4aaf75fa7525ea105607a8fad2efb45a3f85f76cc3ff080ee842770dae39a3",
+    "by_position": {
+     "QB": {
+      "rows": 912,
+      "labelled_share": 0.943
+     },
+     "RB": {
+      "rows": 1833,
+      "labelled_share": 0.901
+     },
+     "WR": {
+      "rows": 3147,
+      "labelled_share": 0.916
+     },
+     "TE": {
+      "rows": 1648,
+      "labelled_share": 0.944
+     },
+     "K": {
+      "rows": 555,
+      "labelled_share": 0.948
+     },
+     "DEF": {
+      "rows": 512,
+      "labelled_share": 1.0
+     }
+    },
+    "first": 2020,
+    "build_seconds": 39.8,
+    "code_signature": "9b74beb2c238e31f"
+   },
+   {
+    "season": 2022,
+    "rows": 8599,
+    "file": ".cache/longhist/rebuilt/rows_2022.json.gz",
+    "sha256": "7d39c115e3e98009e744ab5f49a9da5048f0df7e0969fdfb90276f955df52b54",
+    "by_position": {
+     "QB": {
+      "rows": 875,
+      "labelled_share": 0.899
+     },
+     "RB": {
+      "rows": 1902,
+      "labelled_share": 0.886
+     },
+     "WR": {
+      "rows": 3044,
+      "labelled_share": 0.894
+     },
+     "TE": {
+      "rows": 1715,
+      "labelled_share": 0.906
+     },
+     "K": {
+      "rows": 553,
+      "labelled_share": 0.928
+     },
+     "DEF": {
+      "rows": 510,
+      "labelled_share": 1.0
+     }
+    },
+    "first": 2020,
+    "build_seconds": 42.3,
+    "code_signature": "9b74beb2c238e31f"
+   },
+   {
+    "season": 2023,
+    "rows": 8350,
+    "file": ".cache/longhist/rebuilt/rows_2023.json.gz",
+    "sha256": "59a810855011b8dd2a7e0c6ea72046798ff323a2fa9b872d28d51df040eb37ae",
+    "by_position": {
+     "QB": {
+      "rows": 924,
+      "labelled_share": 0.908
+     },
+     "RB": {
+      "rows": 1827,
+      "labelled_share": 0.891
+     },
+     "WR": {
+      "rows": 2939,
+      "labelled_share": 0.903
+     },
+     "TE": {
+      "rows": 1621,
+      "labelled_share": 0.918
+     },
+     "K": {
+      "rows": 527,
+      "labelled_share": 0.973
+     },
+     "DEF": {
+      "rows": 512,
+      "labelled_share": 1.0
+     }
+    },
+    "first": 2020,
+    "build_seconds": 58.8,
+    "code_signature": "9b74beb2c238e31f"
+   },
+   {
+    "season": 2024,
+    "rows": 8300,
+    "file": ".cache/longhist/rebuilt/rows_2024.json.gz",
+    "sha256": "1b458937722992415ea86ec6e4a840bb03ffc7ff9366a5f20822212cb98c7192",
+    "by_position": {
+     "QB": {
+      "rows": 925,
+      "labelled_share": 0.936
+     },
+     "RB": {
+      "rows": 1683,
+      "labelled_share": 0.903
+     },
+     "WR": {
+      "rows": 2980,
+      "labelled_share": 0.915
+     },
+     "TE": {
+      "rows": 1644,
+      "labelled_share": 0.934
+     },
+     "K": {
+      "rows": 556,
+      "labelled_share": 0.948
+     },
+     "DEF": {
+      "rows": 512,
+      "labelled_share": 1.0
+     }
+    },
+    "first": 2020,
+    "build_seconds": 74.4,
+    "code_signature": "8fa0e535868b0695"
+   },
+   {
+    "season": 2025,
+    "rows": 8537,
+    "file": ".cache/longhist/rebuilt/rows_2025.json.gz",
+    "sha256": "13fdfe5dcc950b8392b075b96bc950f5bd0cd31f268a6192b74f3d11bcaf4187",
+    "by_position": {
+     "QB": {
+      "rows": 904,
+      "labelled_share": 0.9
+     },
+     "RB": {
+      "rows": 1821,
+      "labelled_share": 0.914
+     },
+     "WR": {
+      "rows": 3001,
+      "labelled_share": 0.889
+     },
+     "TE": {
+      "rows": 1746,
+      "labelled_share": 0.919
+     },
+     "K": {
+      "rows": 553,
+      "labelled_share": 0.913
+     },
+     "DEF": {
+      "rows": 512,
+      "labelled_share": 1.0
+     }
+    },
+    "first": 2020,
+    "build_seconds": 77.8,
+    "code_signature": "8fa0e535868b0695"
+   }
+  ],
+  "command": "python scripts/dev/longhist/rows.py rebuilt",
+  "row_code_files_sha": "ce7623d3cb3e52a5",
+  "total_rows": 49817,
+  "build_seconds": 326.4
+ },
+ "all": {
+  "built_utc": "2026-12-25T23:22:16Z",
+  "seasons": [
+   {
+    "season": 2012,
+    "rows": 7198,
+    "file": ".cache/longhist/rows_2012.json.gz",
+    "sha256": "d84d9d86daa7fc49a3849575b7d9a92e1900657fee70f698d97d5f6bfc0971c7",
+    "by_position": {
+     "QB": {
+      "rows": 757,
+      "labelled_share": 0.863
+     },
+     "RB": {
+      "rows": 1646,
+      "labelled_share": 0.599
+     },
+     "WR": {
+      "rows": 2540,
+      "labelled_share": 0.622
+     },
+     "TE": {
+      "rows": 1324,
+      "labelled_share": 0.67
+     },
+     "K": {
+      "rows": 451,
+      "labelled_share": 0.734
+     },
+     "DEF": {
+      "rows": 480,
+      "labelled_share": 1.0
+     }
+    },
+    "first": 2012,
+    "build_seconds": 13.6,
+    "code_signature": "9b74beb2c238e31f"
+   },
+   {
+    "season": 2013,
+    "rows": 6851,
+    "file": ".cache/longhist/rows_2013.json.gz",
+    "sha256": "47536942534f2f331f6eadc086e5cc493e18477477964dbe25c76b1268f91946",
+    "by_position": {
+     "QB": {
+      "rows": 747,
+      "labelled_share": 0.953
+     },
+     "RB": {
+      "rows": 1511,
+      "labelled_share": 0.752
+     },
+     "WR": {
+      "rows": 2314,
+      "labelled_share": 0.782
+     },
+     "TE": {
+      "rows": 1360,
+      "labelled_share": 0.768
+     },
+     "K": {
+      "rows": 439,
+      "labelled_share": 0.85
+     },
+     "DEF": {
+      "rows": 480,
+      "labelled_share": 1.0
+     }
+    },
+    "first": 2012,
+    "build_seconds": 19.8,
+    "code_signature": "9b74beb2c238e31f"
+   },
+   {
+    "season": 2014,
+    "rows": 6744,
+    "file": ".cache/longhist/rows_2014.json.gz",
+    "sha256": "4d39a0293ce0f852de0f2192ac76ab398aa842f31cd4d074690177f2033ef38c",
+    "by_position": {
+     "QB": {
+      "rows": 719,
+      "labelled_share": 0.937
+     },
+     "RB": {
+      "rows": 1484,
+      "labelled_share": 0.902
+     },
+     "WR": {
+      "rows": 2225,
+      "labelled_share": 0.924
+     },
+     "TE": {
+      "rows": 1375,
+      "labelled_share": 0.878
+     },
+     "K": {
+      "rows": 461,
+      "labelled_share": 0.972
+     },
+     "DEF": {
+      "rows": 480,
+      "labelled_share": 1.0
+     }
+    },
+    "first": 2012,
+    "build_seconds": 25.9,
+    "code_signature": "9b74beb2c238e31f"
+   },
+   {
+    "season": 2015,
+    "rows": 6870,
+    "file": ".cache/longhist/rows_2015.json.gz",
+    "sha256": "1f1355e30bb235759220774e5bb4caa05f5442b51da131b990cf61e5fd3bc00a",
+    "by_position": {
+     "QB": {
+      "rows": 715,
+      "labelled_share": 0.94
+     },
+     "RB": {
+      "rows": 1600,
+      "labelled_share": 0.864
+     },
+     "WR": {
+      "rows": 2308,
+      "labelled_share": 0.914
+     },
+     "TE": {
+      "rows": 1301,
+      "labelled_share": 0.901
+     },
+     "K": {
+      "rows": 466,
+      "labelled_share": 0.948
+     },
+     "DEF": {
+      "rows": 480,
+      "labelled_share": 1.0
+     }
+    },
+    "first": 2012,
+    "build_seconds": 26.2,
+    "code_signature": "9b74beb2c238e31f"
+   },
+   {
+    "season": 2016,
+    "rows": 6949,
+    "file": ".cache/longhist/rows_2016.json.gz",
+    "sha256": "fa44eaf75275c005b50109f29a80994cbd7944fe46ea12684279263aa94be653",
+    "by_position": {
+     "QB": {
+      "rows": 725,
+      "labelled_share": 0.923
+     },
+     "RB": {
+      "rows": 1575,
+      "labelled_share": 0.882
+     },
+     "WR": {
+      "rows": 2297,
+      "labelled_share": 0.923
+     },
+     "TE": {
+      "rows": 1403,
+      "labelled_share": 0.887
+     },
+     "K": {
+      "rows": 469,
+      "labelled_share": 0.957
+     },
+     "DEF": {
+      "rows": 480,
+      "labelled_share": 1.0
+     }
+    },
+    "first": 2012,
+    "build_seconds": 30.9,
+    "code_signature": "9b74beb2c238e31f"
+   },
+   {
+    "season": 2017,
+    "rows": 7312,
+    "file": ".cache/longhist/rows_2017.json.gz",
+    "sha256": "930d6d0b498119dac43afc1e0f4890ec9d0cadad60b26445744faec36f8349c2",
+    "by_position": {
+     "QB": {
+      "rows": 732,
+      "labelled_share": 0.937
+     },
+     "RB": {
+      "rows": 1575,
+      "labelled_share": 0.883
+     },
+     "WR": {
+      "rows": 2522,
+      "labelled_share": 0.906
+     },
+     "TE": {
+      "rows": 1509,
+      "labelled_share": 0.901
+     },
+     "K": {
+      "rows": 492,
+      "labelled_share": 0.911
+     },
+     "DEF": {
+      "rows": 482,
+      "labelled_share": 1.0
+     }
+    },
+    "first": 2012,
+    "build_seconds": 35.4,
+    "code_signature": "9b74beb2c238e31f"
+   },
+   {
+    "season": 2018,
+    "rows": 7454,
+    "file": ".cache/longhist/rows_2018.json.gz",
+    "sha256": "d21eec7e5e2c746bae115ffdeb1dc5709242aa466ebd1ba693c258dc4914b86e",
+    "by_position": {
+     "QB": {
+      "rows": 748,
+      "labelled_share": 0.947
+     },
+     "RB": {
+      "rows": 1561,
+      "labelled_share": 0.874
+     },
+     "WR": {
+      "rows": 2664,
+      "labelled_share": 0.847
+     },
+     "TE": {
+      "rows": 1509,
+      "labelled_share": 0.859
+     },
+     "K": {
+      "rows": 492,
+      "labelled_share": 0.943
+     },
+     "DEF": {
+      "rows": 480,
+      "labelled_share": 1.0
+     }
+    },
+    "first": 2012,
+    "build_seconds": 54.7,
+    "code_signature": "8fa0e535868b0695"
+   },
+   {
+    "season": 2019,
+    "rows": 7322,
+    "file": ".cache/longhist/rows_2019.json.gz",
+    "sha256": "52c403b9879896258ac83f52e15ca8f5658557c89bf0165bb202408bc0d0fc9d",
+    "by_position": {
+     "QB": {
+      "rows": 785,
+      "labelled_share": 0.91
+     },
+     "RB": {
+      "rows": 1565,
+      "labelled_share": 0.897
+     },
+     "WR": {
+      "rows": 2561,
+      "labelled_share": 0.871
+     },
+     "TE": {
+      "rows": 1448,
+      "labelled_share": 0.886
+     },
+     "K": {
+      "rows": 483,
+      "labelled_share": 0.946
+     },
+     "DEF": {
+      "rows": 480,
+      "labelled_share": 1.0
+     }
+    },
+    "first": 2012,
+    "build_seconds": 48.6,
+    "code_signature": "8fa0e535868b0695"
+   },
+   {
+    "season": 2020,
+    "rows": 7955,
+    "file": ".cache/longhist/rows_2020.json.gz",
+    "sha256": "4dcd741703a8e2b95a9542b53d78acb520eba2bb4b74ac28ac25227c613aeb99",
+    "by_position": {
+     "QB": {
+      "rows": 798,
+      "labelled_share": 0.836
+     },
+     "RB": {
+      "rows": 1746,
+      "labelled_share": 0.763
+     },
+     "WR": {
+      "rows": 2819,
+      "labelled_share": 0.77
+     },
+     "TE": {
+      "rows": 1596,
+      "labelled_share": 0.805
+     },
+     "K": {
+      "rows": 516,
+      "labelled_share": 0.89
+     },
+     "DEF": {
+      "rows": 480,
+      "labelled_share": 1.0
+     }
+    },
+    "first": 2012,
+    "build_seconds": 71.9,
+    "code_signature": "8fa0e535868b0695"
+   }
+  ],
+  "command": "python scripts/dev/longhist/rows.py all",
+  "row_code_files_sha": "ce7623d3cb3e52a5",
+  "total_rows": 64655,
+  "build_seconds": 327.0
+ }
+}

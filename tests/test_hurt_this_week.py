@@ -957,3 +957,94 @@ class TestSumsReadTheChance(unittest.TestCase):
         row = self._row(None)
         self.assertFalse(model.hurt_pending(row))
         self.assertEqual(model.slot_value(row, None)["mean"], 0.0)
+
+
+import json  # noqa: E402
+import tempfile  # noqa: E402
+import status as AV  # noqa: E402
+
+
+class TestQBServedInTheRealTable(unittest.TestCase):
+    """QB hurt chance back on (adopt and guard, 25 Dec 2026; owner: "On, with a case-count guard"):
+    data/returns_params.json as returns_fit.py hurt-served wrote it, not the synthetic table above."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.real = R.load_params()
+
+    def test_a_hurt_pending_starter_is_priced_at_the_real_familys_chance(self):
+        T = TestQBInTheState()
+        qc, rows = T.context(), T.rows()
+        with mock.patch.object(R, "load_params", return_value=self.real), \
+                mock.patch.object(__import__("qb_context"), "context_for", return_value=qc), \
+                mock.patch.object(__import__("qb_proj"), "qb_value", side_effect=lambda *a, **k: {"pts": T.FULL}):
+            self.assertEqual(M.hurt_this_week(_ctx(), rows, T.players(), {"A": 0.2}, object()), 1)
+        game0 = R.ReturnModel(self.real).curve({"status": R.HURT, "missed": 0, "ir_served": 0, "pos": "QB", "body": "knee"})[0]
+        self.assertGreater(game0, 0.2)
+        self.assertEqual((rows[0]["p_play"], rows[0]["p_basis"]), (round(game0, 4), "hurt"))
+        self.assertEqual((rows[0]["qb_start"], rows[0]["qb_own"], rows[0]["status"]), (1.0, T.FULL, "Out"))
+        self.assertEqual(rows[1], T.rows()[1])                       # his receivers read the fill-in (expected starter B)
+        self.assertEqual(qc.expected_starter(TEAM, 2026, 6)[0], "B")
+        card = {"pos": "QB", "p_play": rows[0]["p_play"], "p_basis": "hurt",
+                "injury": {"status": "Out", "body_part": "Knee"}}
+        self.assertTrue(model.hurt_pending(card))                        # in doubt, not out
+        self.assertTrue(AV.in_doubt("Out", rows[0]["p_play"], hurt=True, pos="QB"))
+        self.assertNotIn("is out", model.injury_words(card).lower())
+
+    def test_off_in_the_table_moves_nothing(self):
+        """The same QB with QB unserved in a copy of the real table: the hook leaves him Out at 0."""
+        T = TestQBInTheState()
+        off = json.loads(json.dumps(self.real))
+        off["hurt_served"]["week"]["pos"]["QB"]["served"] = False
+        rows = T.rows()
+        with mock.patch.object(R, "load_params", return_value=off), \
+                mock.patch.object(__import__("qb_context"), "context_for", return_value=T.context()), \
+                mock.patch.object(__import__("qb_proj"), "qb_value", side_effect=lambda *a, **k: {"pts": T.FULL}):
+            self.assertEqual(M.hurt_this_week(_ctx(), rows, T.players(), {"A": 0.2}, object()), 0)
+        self.assertEqual(rows, T.rows())
+
+    def test_long_term_words_still_win_and_kickers_stay_out(self):
+        ret = R.Returns(_ctx(), self.real, {})
+        self.assertIsNotNone(ret.hurt_curve("A", TEAM, "QB", "Knee", status="Out", played_now=True)
+                             or ret.hurt_served("QB", "knee"))
+        for status, body, notes in (("Out", "Knee", "Will undergo surgery"), ("IR", "Knee", None),
+                                    ("Out", "Knee", "out several weeks"), ("Out", "Ankle", "season-ending")):
+            self.assertTrue(AV.ruled_long_term(status, body, notes), notes or status)
+            self.assertIsNone(ret.hurt_curve("A", TEAM, "QB", body, status=status, notes=notes, played_now=True),
+                              (status, notes))
+        self.assertNotIn("K", self.real["hurt_served"]["week"]["pos"])
+        self.assertFalse(R.HurtServed(self.real["hurt_served"]).week("K", "knee"))
+        self.assertIsNone(ret.this_week_hurt("A", TEAM, "K", "Out", "Knee"))
+
+
+class TestQBHurtGuard(unittest.TestCase):
+    """The guard entry qb_hurt_this_week (data/season_guard.json) watches the served flag; a fired guard
+    tells, it never switches anything off by itself."""
+
+    def entry(self):
+        import season_guard as SG
+        doc, warn = SG.load()
+        self.assertEqual(warn, [])
+        return SG, next(e for e in doc["changes"] if e["id"] == "qb_hurt_this_week")
+
+    def test_watched_while_served_applied_once_the_table_unserves_qb(self):
+        SG, e = self.entry()
+        self.assertFalse(SG.applied(e))                              # QB served: the switch-off has not landed
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        p = Path(d.name) / "returns_params.json"
+        t = json.loads(SG.RETURNS_PARAMS.read_text())
+        t["hurt_served"]["week"]["pos"]["QB"]["served"] = False
+        p.write_text(json.dumps(t))
+        with mock.patch.object(SG, "RETURNS_PARAMS", p):
+            self.assertTrue(SG.applied(e))
+
+    def test_a_fired_guard_leaves_returns_params_byte_identical(self):
+        SG, e = self.entry()
+        before = SG.RETURNS_PARAMS.read_bytes()
+        pairs = [{"week": w, "cluster": f"2027-{w:02d}-T", "off": 0.0, "on": 0.42, "actual": float(w == 3)}
+                 for w in range(1, 18)]                              # 1 of 17 played, said 42%: the family worse
+        e = SG.update(json.loads(json.dumps(e)), 2027, pairs)
+        self.assertTrue(SG.fired(e, 2027))
+        self.assertEqual(SG.RETURNS_PARAMS.read_bytes(), before)
+        self.assertFalse(SG.applied(e))

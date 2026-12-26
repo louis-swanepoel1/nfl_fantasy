@@ -398,11 +398,12 @@ class Rule(unittest.TestCase):
         best, v = CH.decide({"+form": {"current": comp(-0.01, 0.02)}}, True,
                             {"+form": evidence()["comparisons"]["WR|+form"]})
         self.assertEqual(best, "+form")
-        # This season's graded weeks clearly worse (z -2.5): not promoted.
+        # This season's graded weeks clearly worse (z -2.5), the only season: promoted with a guard that
+        # remembers it (owner, 25 Dec 2026; protocol.season_guard).
         best, v = CH.decide({"+form": {"current": comp(-0.05, 0.02)}}, True,
                             {"+form": evidence()["comparisons"]["WR|+form"]})
-        self.assertIsNone(best)
-        self.assertTrue(any(f"{P.CURRENT} clearly worse" in r for r in v[0]["reasons"]))
+        self.assertEqual((best, v[0]["guard"]["season"]), ("+form", P.CURRENT))
+        self.assertAlmostEqual(v[0]["guard"]["z"], -2.5)
         # Too noisy pooled: neither path (no stated reason, so the sound path is closed).
         best, v = CH.decide({"+form": {"current": comp(0.05, 0.05)}}, True,
                             {"+form": evidence(se=0.1)["comparisons"]["WR|+form"]})

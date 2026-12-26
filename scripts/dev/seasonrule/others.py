@@ -66,6 +66,7 @@ def from_full_table(per_season: dict) -> dict:
     new = OM.switch_verdict(per)
     old = old_switch(new)
     return {"old": old["switch"], "new": new["switch"], "old_reasons": old["reasons"], "new_reasons": new["reasons"],
+            "guard": new.get("guard"),
             "pooled_pct": new["pooled"]["pct"], "pooled_z": new["pooled"]["z"], "wins_or_ties": new["wins_or_ties"],
             "z_by_season": {str(s): d["z"] for s, d in new["seasons"].items()},
             "pct_by_season": {str(s): d.get("pct") for s, d in new["seasons"].items()},
@@ -95,11 +96,15 @@ def from_saved_verdict(d: dict, n: int = len(P.ADOPT_SEASONS)) -> dict:
     if rest:                                                # another condition fails: the season rule cannot change it
         return dict(out, new=False, new_reasons=rest, why="fails a pooled or count condition either way")
     if all(z is not None for z in zs.values()) and zs:
-        blocks = P.season_check({s: z for s, z in zs.items()})
-        return dict(out, new=not blocks, new_reasons=[P.season_block_reason(b) for b in blocks], why="every season's z saved")
-    if cur_z is not None and P.clearly_worse(cur_z):
-        return dict(out, new=False, new_reasons=[f"{P.CURRENT} clearly worse (z {cur_z})"], why="the current season's z is in the saved reason")
+        g = P.season_guard(P.season_check({int(s): z for s, z in zs.items()}))
+        return dict(out, new=g["state"] != "blocked", new_reasons=g["fails"], guard=g["guard"], why="every season's z saved")
     lost = None if k is None else n - k
+    if cur_z is not None and P.clearly_worse(cur_z):
+        if lost == 1:                                       # the one season under -1 is the current one: exactly one
+            return dict(out, new=True, new_reasons=[], guard={"season": P.CURRENT, "z": cur_z},
+                        why="the current season's z is in the saved reason; the count says it is the only one under z -1")
+        return dict(out, new=None, new_reasons=None, why=f"the current season clearly worse (z {cur_z}) and past season(s) "
+                                                         f"under z -1 whose z was not saved: one season or two?")
     if lost == 0 or (lost == 1 and cur_z is not None):      # no season under -1, or the one under -1 is the current one
         return dict(out, new=True, new_reasons=[], why="the count says no past season is under z -1")
     return dict(out, new=None, new_reasons=None,
@@ -150,7 +155,7 @@ def switch_flips() -> dict:
     live = [r for r in rows if r["source"].endswith("own_model.json")]
     over = sw.get("owner_overrides") or {}
     return {"old_rule": "pooled loss under 0.5% and pooled z >= -2, wins or ties in 4 of 6, current season z >= -1",
-            "amended_rule": f"the same, with 'no season at z < {P.SEASON_BLOCK_Z:g}' in place of the current-season condition",
+            "amended_rule": f"the same, with the season check (protocol.season_guard: at most one season at z < {P.SEASON_BLOCK_Z:g}, remembered as a guard) in place of the current-season condition",
             "tables_read": sorted({f"{r['source']} {r['table']}" for r in rows}),
             "rows": rows,
             "flips": [r for r in rows if r["differs"]],
@@ -199,12 +204,13 @@ def week_rows(res: dict) -> list[dict]:
     out = []
 
     def row(kind, name, b, parent_old, parent_new):
-        o, n = old_week(b, cur), RF.week_verdict(b)
+        o, d = old_week(b, cur), RF.week_verdict_detail(b)
+        n = None if d is None else d["ok"]
         own = o is not None
         r = {"group": kind, "name": name, "n": b.get("n", 0), "judged": "own rows" if own else "every injury" if kind == "body" else "none (not served)",
              "brier_gain": (b.get("vs_today") or {}).get("brier_gain"), "z": (b.get("vs_today") or {}).get("z"),
              "z_by_season": _zs(RF.season_zs(b)) if b.get("n", 0) >= 2 else {},
-             "old": o if own else parent_old, "new": n if own else parent_new}
+             "old": o if own else parent_old, "new": n if own else parent_new, "guard": d["guard"] if own and d else None}
         r["differs"] = r["old"] != r["new"]
         return r
 
@@ -224,8 +230,9 @@ def later_rows(res: dict) -> list[dict] | None:
     for k, b in sorted(pl["by_body"].items()):
         if "z_seasons" not in b and b.get("n", 0) >= RF.SERVE_MIN_ROWS:
             return None                                     # an older block: only the current season's z
-        o, n = old_later(b), RF.later_verdict(b)
-        out.append({"group": "later", "name": k, "n": b.get("n", 0), "pct": b.get("pct"), "z": b.get("z"), "mae": [b.get("mae_base"), b.get("mae_new")],
+        o, d = old_later(b), RF.later_verdict_detail(b)
+        n = None if d is None else d["ok"]
+        out.append({"guard": d["guard"] if d else None, "group": "later", "name": k, "n": b.get("n", 0), "pct": b.get("pct"), "z": b.get("z"), "mae": [b.get("mae_base"), b.get("mae_new")],
                     "z_by_season": _zs(b.get("z_seasons") or {}), "old": bool(o), "new": bool(n),
                     "judged": "own rows" if o is not None else "under the row minimum: no verdict, not served", "differs": bool(o) != bool(n)})
     return out
@@ -237,8 +244,9 @@ def returns_flips(ret_cache: str | None = None) -> dict:
     saved = ((R.load_params() or {}).get("hurt_served")) or {}
     rep = (_load("returns.json") or {}).get("hurt_this_week") or {}
     out = {"old_rule": "week: Brier gain > 0 and 2026 z >= -1; later: pooled z >= -1 and 2026 z >= -1; 30+ rows",
-           "amended_rule": f"week: Brier gain > 0 and no season at z < {P.SEASON_BLOCK_Z:g}; later: pooled z >= {P.SOUND_Z:g} and no "
-                           f"season at z < {P.SEASON_BLOCK_Z:g}; a season without the group's own rows gives no verdict",
+           "amended_rule": f"week: Brier gain > 0 and the season check (protocol.season_guard: at most one season at z < "
+                           f"{P.SEASON_BLOCK_Z:g}, remembered as a guard); later: pooled z >= {P.SOUND_Z:g} and the season check; "
+                           f"a season without the group's own rows gives no verdict",
            "saved_table": {"week_served": sorted(k for k, r in (saved.get("week") or {}).get("body", {}).items() if r.get("served")),
                            "week_pos_served": sorted(k for k, r in (saved.get("week") or {}).get("pos", {}).items() if r.get("served")),
                            "later_served": (saved.get("later") or {}).get("body"), "later_passes": (saved.get("later") or {}).get("passes")}}

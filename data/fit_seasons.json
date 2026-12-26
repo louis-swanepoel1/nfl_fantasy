@@ -1,0 +1,5 @@
+{
+ "note": "How fitted models weight past seasons (model.fit_seasons, read by model.ramp_share; one function, every caller). ramp_cut true = today's rule: a season more than six back gets weight 0 even when its rows load (2020 drops out in 2027). ramp_cut false = no cut: a past season b seasons back gets (1 - current share) x 0.7^(b-1) / Z, Z = sum of 0.7^k for k < max(6, current - first fit season); identical to today for every current season up to 2026 with first fit season 2020, and in 2027 2020 keeps 0.7^6 / Z. ramp_renorm true = Z counts only the past seasons that exist from the first fit season (no under-distribution in 2021-25 fits); false = today's six terms. Both are the owner's switches: turning either on changes live fits (ramp_cut only from 2027). Evidence: reports/longer_history.md section 1, reports/season_weighting.md stage 2. Owner, 25 Dec 2026 option card: \"Keep 2020, behind a switch (Recommended)\" (lift the six-season cut before 2027): ramp_cut false.",
+ "ramp_cut": false,
+ "ramp_renorm": false
+}
