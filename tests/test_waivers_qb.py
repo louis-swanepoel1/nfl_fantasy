@@ -18,7 +18,14 @@ sys.path.insert(0, os.path.dirname(__file__))
 import fixtures  # noqa: E402
 import model  # noqa: E402
 import waivers  # noqa: E402
+import line_estimate  # noqa: E402
 from model import LAST_REG_WEEK  # noqa: E402
+
+# The fixture league is fictional (AAA-DDD); with the later-week line estimate on (26 Dec 2026), its weeks
+# after next read the estimate's shrunk ratings from a few synthetic games, not each side's last 8 games. Tests that pin a later-week
+# ranking on those lines read the estimate off; tests.test_line_estimate covers it on.
+LINE_ESTIMATE_OFF = mock.patch.object(line_estimate, "load_switch",
+                                      lambda path=None: dict.fromkeys(line_estimate.READERS, False))
 
 FA_QB = "24"
 MY_QB = "11"
@@ -289,6 +296,7 @@ class QBJobsBeforeTheCut(unittest.TestCase):
     job, so ~25 of them take no place in the cut (QUICK_ROWS/IMPORTANCE_ROWS), the rows shown or
     plan_top: the RB/WR/TE rows and their full-simulation flags are those of a build without QBs."""
 
+    @LINE_ESTIMATE_OFF
     def test_many_waiver_qbs_leave_the_rb_wr_te_rows_alone(self):
         # 22 waiver QBs who can't start or cover (under 17 a week against my 20) and three close enough
         # to be simulated (18.5-19.5), whom qb_raises_lineup then drops ("bench").
@@ -575,6 +583,7 @@ class QBFilterInTheCut(unittest.TestCase):
     value worth more than most RB/WR/TE rows. The QB filter in the cut's ranking and before
     order/plan_top keeps them from taking a full simulation an RB/WR/TE row needs."""
 
+    @LINE_ESTIMATE_OFF
     def test_valuable_failing_qbs_take_no_place(self):
         close = {"350": 19.5, "351": 19.0, "352": 18.5}
         pool = {**POOL_QBS, **close}

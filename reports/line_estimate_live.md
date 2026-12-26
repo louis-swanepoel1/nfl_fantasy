@@ -725,3 +725,40 @@ build": the replay's blend exports are fitted after Week 14, unrelated). `data/t
 
 Not done here: CLAUDE.md and `reports/rules_detail.md` (task 3), the full gate (task 3), other teams' boards, the
 blend-train push and the weekly job's frame step (above).
+
+## Docs and gate (26 Dec 2026)
+
+**Clause added** to CLAUDE.md, Page › Future lineups, after "this week and next week never move.": weeks after
+next with no posted line, K, DEF and RB/WR/TE team volume read the estimated line, not each side's last 8 games
+(`scripts/line_estimate.py`, `data/line_estimate_switch.json`: K, DEF, volume on; owner, 26 Dec 2026: "Def, k and
+volume on"; this report); posted lines never change; `data/line_estimate_params.json` is re-exported each season
+(stale: today's line, page warning); volume is under season guard (2024, `data/season_guard.json`). No other rule
+changed. CLAUDE.md is not split in this worktree, so the edit is in CLAUDE.md itself.
+
+**Old line archived** verbatim at the end of `reports/rules_detail.md`, "Replaced in CLAUDE.md, 26 Dec 2026
+(Future lineups: before the line estimate was switched on ...)" (checked byte for byte against HEAD's line 170).
+
+**docs_check:** 0 missing lines and tokens (CLAUDE.md 212 lines, 1,488 rule tokens).
+
+**Tests.** The touched suites with numpy hidden (`test_line_estimate`, `test_season_guard`,
+`test_season_guard_tell`, `test_guard_arm`): 151 tests, OK. The deploy gate (`gate.py --no-numpy`, 175 modules,
+network blocked) first ran 4,339 tests with 3 failures, 103 skipped. All three pass with the switch read off
+and fail with it on, and every number that moved came through `line_estimate.lines`: the synthetic fixture league
+(fictional teams AAA–DDD) has proxy lines after next week, and the estimate replaces them (AAA Week 7: spread
+10.0, total 44.0 today → 6.7, 46.4 estimated; 83 of 521 calls moved in the streams fixture, 449 of 563 in the QB
+one; none with the switch off). No fault in the runtime code:
+- `test_waiver_streams.DropsUseTheNoTimelineRule.test_build_values_my_out_player_on_his_own_return_curve`: "9"'s
+  later weeks 7.8 → 7.1 a week from Week 7, so on the cost-ranked drop list he replaces "2" (drops `3, 2, 8` →
+  `3, 8, 9`; his row 5.44); the test asserts he is not listed.
+- `test_waivers_qb.QBJobsBeforeTheCut.test_many_waiver_qbs_leave_the_rb_wr_te_rows_alone` and
+  `QBFilterInTheCut.test_valuable_failing_qbs_take_no_place`: the RB/WR/TE free agents' gains move (402 and 408
+  0.51 → under the bar; 400 and 406 1.31 → 1.72; 20 3.17 → 3.64), so 3 rows are listed instead of 5 and the
+  4-row cut the tests need no longer binds.
+
+Fix, in the tests only: those three tests read the estimate off (`LINE_ESTIMATE_OFF`, a patch of
+`line_estimate.load_switch`), since they test the return curve and the QB cut, not the lines, and
+`tests.test_line_estimate` covers the switch on. Every assertion is unchanged. Gate re-run: **4,339 tests, OK,
+103 skipped** (26 Dec 2026, about 17:55 SAST).
+
+`git diff --stat` for this task: CLAUDE.md, `reports/rules_detail.md`, this report, `tests/test_waivers_qb.py`,
+`tests/test_waiver_streams.py`. Switch files, `data/season_guard.json` and runtime scripts untouched.
