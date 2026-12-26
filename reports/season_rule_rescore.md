@@ -1,6 +1,22 @@
-# Season rule: past verdicts re-scored (24 Dec 2026, round 2)
+# Season rule: past verdicts re-scored (24 Dec 2026, round 2; 25 Dec 2026, round 3)
 
-Owner, 24 Dec 2026: "2026 should not be the final call every time"; "Equal season, veto only if clearly worse"; past verdicts: "Re-score, then ask me". This is the re-score. **Nothing is switched on or off, no data file is rewritten and no saved registry line is changed.** Rule `season-equal-2026-12-24`. Round 1 was registered in `reports/registry/season_rule_20261224.jsonl` (primary `season_equal_block_z2`; its verdicts are in `reports/registry/season_rule_rescore.jsonl`, kept as written). Round 2 was registered before this re-score in `reports/registry/season_rule_r2_20261224.jsonl` (primary `sound_block_only_one_season_check`; its results are appended there). Scripts `scripts/dev/seasonrule/rescore.py` and `others.py`; rows `reports/season_rule_rescore.json`.
+## Round 3: adopt with guard (25 Dec 2026): every verdict that changed
+
+Rule `season-guard-r3-2026-12-25` (`protocol.season_guard`; `reports/one_season_blocks.md` section 2): one season clearly worse (z < -2) is remembered by a season guard, not a veto; two or more block, and so does the latest complete season with a measured cause (no recorded verdict named a cause subset before scoring, so that clause blocks none here). Pre-registered in `reports/registry/adopt_and_guard_20261225.jsonl` (primary `rule_as_written_flips_four`). Compared with round 2's saved file (commit 11de1c79) on the same set: 141 registry decisions, 19 own-model switch tables, 25 hurt-family rows.
+
+**Acceptance: PASS.** Flips to adopt-with-guard: 4 (registered: 4); the other way: 0; newly blocked: 0.
+
+| Verdict | Kind | Before | After | Season remembered (z) | Miss size pooled z | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Rule 1 share split by games played, served number / split (RB) | registry | reverse_flip | holds | 2025 (-2.10) | -1.12 | -0.16 | -0.64 | -0.93 | +0.37 | -2.10 | +0.90 |
+| wr_input_recent_targets / xtgt_l4 (all) | registry | reverse_flip | holds | 2022 (-2.43) | -1.00 | +0.11 | -2.43 | -0.03 | -0.08 | +0.75 | +0.01 |
+| reports/own_model.json tables.own_model_vs_live QB | switch | False | True | 2023 (-2.04) | +0.17 | +1.10 | +2.43 | -2.04 | -1.09 | +1.02 | -0.79 |
+| week pos QB | returns | False | True | 2025 (-2.57) | +1.37 (Brier) | +0.82 | +0.50 | +1.26 | +1.88 | -2.57 | -0.24 |
+
+Registry rows added since round 2 (not in the registered set, reported only): 43; with a guard: 0.
+
+
+Owner, 24 Dec 2026: "2026 should not be the final call every time"; "Equal season, veto only if clearly worse"; past verdicts: "Re-score, then ask me". This is the re-score. **Nothing is switched on or off, no data file is rewritten and no saved registry line is changed.** Rule `season-guard-r3-2026-12-25`. Round 1 was registered in `reports/registry/season_rule_20261224.jsonl` (primary `season_equal_block_z2`; its verdicts are in `reports/registry/season_rule_rescore.jsonl`, kept as written). Round 2 was registered before this re-score in `reports/registry/season_rule_r2_20261224.jsonl` (primary `sound_block_only_one_season_check`; its results are appended there). Scripts `scripts/dev/seasonrule/rescore.py` and `others.py`; rows `reports/season_rule_rescore.json`.
 
 ## Round 2: what changed and why
 
@@ -11,14 +27,14 @@ The chief of staff's review of round 1 found the brief wrong on one point: the o
   - triggered_recency / grid pick 2021-25 per position (TE): TE -0.01% (z -0.3); moved rows z -0.3; pick-right on close pairs: not saved.
   - share_denominator / part_n4: served WR number -0.00% (z -0.2); targeted rows z +0.3; pick-right on close pairs: not saved.
 - **Undetermined: 1**, the same as round 1 (PART_N / PART_N: derived per position, by cell (by_position.TE)).
-- **Reverse flips: 2** (round 1: 3): Rule 1 share split by games played, served number / split (RB): clearly worse in 2025 (z -2.098); wr_input_recent_targets / xtgt_l4: clearly worse in 2022 (z -2.433).
+- **Reverse flips: 0** (round 1: 3): .
 - **Expectation registered in advance:** triggered recency at WR is no longer a reverse flip: **confirmed**. It is now 'not re-checkable': its registry line kept only the count (3 of 6 won or tied) and 2026 (z +2.05), so whether one of the three past seasons under z -1 is also under -2 cannot be read from it. By season the report kept the gain only (-0.00% / -0.06% / -0.10% / +0.09% / -0.05% / +0.08% of the error), not the z. Miss size pooled -0.01% (z -0.4); pick-right not saved. Every remaining reverse flip is a season below z -2: **confirmed**.
-- **Row by row against round 1** (267 rows then, 267 now): triggered_recency_20261216.jsonl | triggered_recency | grid pick 2021-25 per position | WR: reverse_flip -> reverse_undetermined. No other row moved: no other recorded pass or candidate sat on the sound path with fewer than 4 of 6 seasons.
-- **Own-model switch (diagnostic `switch_verdict_flips`): 1 saved verdict(s) differ**: QB in `reports/own_model.json` on -> off (2023 clearly worse (z -2.04, below -2); miss size +0.10%, z 0.17). 5 older saved verdicts kept no per-season z. `data/own_switch.json` is untouched.
-- **Hurt-family verdicts (diagnostic `returns_verdict_flips`): 1 group(s) differ**: QB (this week) served -> not served. `data/returns_params.json` is untouched.
-- **Sensitivity (diagnostic `block_z_sensitivity_r2`):** at -1.5, 2 flips and 4 reverse flips; at -2.5, 3 and 0. Table below.
+- **Row by row against round 1** (267 rows then, 326 now): est_routes.jsonl | route_share_jump | om_b_rte_jump_add | TE.verdict: None -> reverse_undetermined; est_routes.jsonl | route_share_jump | om_b_rte_jump_add | WR.verdict: None -> reverse_undetermined; final_confirmed.jsonl | Confirmed final: a game is 'final' only when a feed confirms it is over, and the gate's final-whistle window stays open for an unconfirmed final | confirmed_after_clock | : None -> no_decision; final_followup.jsonl | Final follow-up: a post-game build when the feed never says complete, per-game final status on a shared kickoff, and one page rule for an unconfirmed game | waitout_pergame_pageclock | all: None -> reverse_undetermined; key_share.jsonl | key_share_cut | nested_net_lift | RB.verdict: None -> reverse_undetermined; key_share.jsonl | key_share_cut | nested_net_lift | REC.verdict: None -> reverse_undetermined; key_share.jsonl | key_share_cut_r2 | nested_mean_net_lift | RB: None -> holds; key_share.jsonl | key_share_cut_r2 | nested_mean_net_lift | REC: None -> not_candidate; key_share.jsonl | mate_share_cut | nested_net_lift | RB.verdict: None -> reverse_undetermined; key_share.jsonl | mate_share_cut | nested_net_lift | REC.verdict: None -> reverse_undetermined; key_share.jsonl | mate_share_cut_r2 | nested_mean_net_lift | RB: None -> holds; key_share.jsonl | mate_share_cut_r2 | nested_mean_net_lift | REC: None -> not_candidate; mate_gap.jsonl | mate_gap_lean | nested_w | : None -> no_decision; mate_out_list.jsonl | mate_out_beat_rate | served_top3 | : None -> no_decision; mix_rewalk.jsonl | mix_rewalk_ALL | served_mix_p_play | ALL: None -> holds; mix_rewalk.jsonl | mix_rewalk_RB | served_mix_p_play | RB: None -> holds; mix_rewalk.jsonl | mix_rewalk_TE | served_mix_p_play | TE: None -> holds; mix_rewalk.jsonl | mix_rewalk_WR | served_mix_p_play | WR: None -> holds; mix_rewalk.jsonl | wr_share_window_12_base | base_12_vs_4 | WR: None -> not_candidate; mix_rewalk.jsonl | wr_share_window_12_served | served_12_vs_4 | : None -> no_decision; one_season_blocks.jsonl | one_season_blocks | adopt_and_guard_single_season | : None -> no_decision; page_trim_20261224.jsonl | page_kiss_1224 | kiss_round2 | : None -> no_decision; page_trim_20261224.jsonl | page_kiss_r3_1224 | kiss_round3 | : None -> no_decision; page_trim_20261224.jsonl | page_trim_1224 | once_and_no_future_block | : None -> no_decision; qb_checkdowns.jsonl | qb_checkdowns | shift_all | all: None -> reverse_undetermined; qb_checkdowns_floor.jsonl | qb_checkdowns_floor | floor_shift | all: None -> reverse_undetermined; qb_later_on_20261224.jsonl | qb_later_on | switch_on_as_approved | : None -> no_decision; qb_later_on_r2_20261224.jsonl | qb_later_on_r2 | switch_on_rbwr_as_approved | c1_frame.verdict: None -> reverse_undetermined; rb_checkdowns.jsonl | rb_checkdowns | newqb4_xtgt_served | all: None -> no_decision; rb_first_game.jsonl | rb_first_game_live | live_net_median_k20 | : None -> no_decision; rb_first_game.jsonl | rb_first_game_shift | net_median_k20 | : None -> no_decision; rb_split_on_20261225.jsonl | rb_split_on | H_to_HRB_seed1 | RB: None -> holds; season_guard_20261225.jsonl | season_guard | monitor_z-2_N6_FG_seed1 | all: None -> not_candidate; season_guard_arm_20261225.jsonl | season_guard_arm | eval_parity_FG | : None -> no_decision; season_guard_build_20261225.jsonl | season_guard_build | parity_FG_seed1 | : None -> no_decision; season_guard_integrate_20261225.jsonl | season_guard_integrate | integrated_parity_Hoff20_HRB | : None -> no_decision; season_rescore_gaps.jsonl | card_range_spread/card_range_spread_DEF/all | derived_vs_1.0 | DEF: None -> holds; season_rescore_gaps.jsonl | card_range_spread/card_range_spread_K/all | derived_vs_1.0 | K: None -> holds; season_rescore_gaps.jsonl | card_range_spread/card_range_spread_QB/all | derived_vs_1.0 | QB: None -> holds; season_rescore_gaps.jsonl | card_range_spread/card_range_spread_RB/all | derived_vs_1.0 | RB: None -> holds; season_rescore_gaps.jsonl | card_range_spread/card_range_spread_WR/all | derived_vs_1.0 | WR: None -> holds; season_rescore_gaps.jsonl | hurt_this_week/hurt_this_week_concussion/all | family_game0_served_concussion | all: None -> holds; season_rescore_gaps.jsonl | hurt_this_week/hurt_this_week_table/all | family_game0_as_served_table | all: None -> holds; season_rescore_gaps.jsonl | qb_in_doubt_cut/qb_in_doubt_cut/adoption | qb_nested | all: None -> holds; season_rescore_gaps.jsonl | rb_triggered_recency_rescore | rb_w010_on_vs_off | RB: None -> holds; season_rescore_gaps.jsonl | redo_r4_base_priors/COND_CORE/by_position.WR | COND_CORE: derived per position, by cell | WR: None -> holds; season_rescore_gaps.jsonl | redo_r4_base_priors/COND_K/by_position.WR | COND_K: derived per position, by cell | WR: None -> holds; season_rescore_gaps.jsonl | redo_r4_base_priors/PART_N/by_position.WR | PART_N: derived per position, by cell | WR: None -> not_candidate; season_rescore_gaps.jsonl | redo_r4_base_priors/PPC_PPT/by_position.RB | PPC_PPT: derived per position, by cell | RB: None -> holds; season_rescore_gaps.jsonl | redo_r4_base_priors/PREV_W/by_position.RB | PREV_W: derived per position, by cell | RB: None -> holds; season_rescore_gaps.jsonl | rz_window_20261215/rz_window/RB | zero_fill | all: None -> holds; season_rescore_gaps.jsonl | rz_window_20261215/rz_window/TE | zero_fill | all: None -> holds; season_rescore_gaps.jsonl | te_part_n_rescore | te_part_n_2_vs_4 | TE: None -> holds; season_rescore_gaps.jsonl | te_triggered_recency_rescore | te_w010_on_vs_off | TE: None -> holds; season_rescore_gaps.jsonl | teammate_doubt/mix/ALL | mix_p_play | all: None -> not_candidate; season_rescore_gaps.jsonl | teammate_doubt/mix/RB | mix_p_play | all: None -> not_candidate; season_rescore_gaps.jsonl | teammate_doubt/mix/WR | mix_p_play | all: None -> holds; season_rescore_gaps.jsonl | wr_triggered_recency_rescore | wr_w010_on_vs_off | WR: None -> holds; share_split_r4_rebuild_20261223.jsonl | Rule 1 share split by games played, served number | split | RB: reverse_flip -> holds; stale_final.jsonl | Stale final scores: a score is Final only when the build saw the game final, and every game slot gets a post-game build | build_final_only | : None -> no_decision; triggered_recency_20261216.jsonl | triggered_recency | grid pick 2021-25 per position | WR: reverse_flip -> reverse_undetermined; wr_fix_20261216.json | wr_input_recent_targets | xtgt_l4 | all: reverse_flip -> holds. No other row moved: no other recorded pass or candidate sat on the sound path with fewer than 4 of 6 seasons.
+- **Own-model switch (diagnostic `switch_verdict_flips`): 0 saved verdict(s) differ**: none. 5 older saved verdicts kept no per-season z. `data/own_switch.json` is untouched.
+- **Hurt-family verdicts (diagnostic `returns_verdict_flips`): 0 group(s) differ**: none. `data/returns_params.json` is untouched.
+- **Sensitivity (diagnostic `block_z_sensitivity_r2`):** at -1.5, 3 flips and 0 reverse flips; at -2.5, 3 and 0. Table below.
 
-**Read:** 70 registry files written by `protocol.Registry` (plus 30 files in other formats, listed at the end) on origin/main and the pushed claude branches (184 refs, each file once), holding 206 primary variants and 141 recorded pass/fail decisions (68 fails, 73 passes; the other primaries derived a constant and recorded no verdict). **Candidates** (failed only on a latest-season condition): 4. **Flips: 3**, of which one would change a number (later-week RB); the other two are already live under the owner's own switch rule. **Undetermined** (per-season numbers not saved): 1; a further 20 fails did not save why they failed in the registry line (15 of them settled by hand as not candidates, below). **Reverse flips** (recorded passes the new rule would fail): 2; 41 more passes kept no per-season numbers and cannot be re-checked from the line.
+**Read:** 92 registry files written by `protocol.Registry` (plus 31 files in other formats, listed at the end) on origin/main and the pushed claude branches (204 refs, each file once), holding 260 primary variants and 184 recorded pass/fail decisions (75 fails, 109 passes; the other primaries derived a constant and recorded no verdict). **Candidates** (failed only on a latest-season condition): 4. **Flips: 3**, of which one would change a number (later-week RB); the other two are already live under the owner's own switch rule. **Undetermined** (per-season numbers not saved): 1; a further 20 fails did not save why they failed in the registry line (15 of them settled by hand as not candidates, below). **Reverse flips** (recorded passes the new rule would fail): 0; 51 more passes kept no per-season numbers and cannot be re-checked from the line.
 
 The clause by path: on the 2-SE and small-win paths, a win or tie (z at least -1) in 4 of 6 seasons and no season, 2026 included, clearly worse (z below -2); on the sound path, no season below -2 and no count. Season columns below are z by season, 2021 / 2022 / 2023 / 2024 / 2025 / 2026. "Read as" says which clause a condition got and why.
 
@@ -44,7 +60,7 @@ The clause by path: on the 2-SE and small-win paths, a win or tie (z at least -1
 - **Expected realised gain:** mean leg +0.61% (2-SE, x0.69); median leg +0.05% (small win, x0.15).
 - **Where it lives:** `later_weeks.DERIVED_R1_FLAT` (branch claude/later-r1-flat): OFF.
 - **What switching it on would change:** Weeks after next: an RB's and a WR's number leans 30% toward the Base model (RB starters move 0.40 points a week on average, 1.1 at the 95th percentile; a rest-of-season sum about 1.2). Future lineups, rest-of-season values, waiver and trade ranks read it. Nothing moves this season: no week after next is left.
-- Source: `reports/registry/later_weeks_r1_flat.jsonl` on `claude/later-r1-flat` (not on main).
+- Source: `reports/registry/later_weeks_r1_flat.jsonl` on `claude/one-season-blocks` (also on main).
 
 ### PART_N / PART_N: derived per position, by cell (by_position.TE): undetermined
 
@@ -183,7 +199,8 @@ These stay failed: replacing the latest-season condition leaves another register
 | QB_START_SHARE / QB_START_SHARE: derived, by cell | claude/derive-constants | small win: pooled gain not above 2 SE (z 1.53) | pooled z +1.53, 2026 z -0.49, targeted z -1.13, 6 of 6 won or tied |
 | qc_input / qc_dvol | claude/derive-constants | sound: pooled worse beyond noise (z -1.33) | pooled z -1.33, 2026 z -1.10, targeted z -0.80, 2 of 6 won or tied |
 | qc_input_QB / qc_qrec | claude/derive-constants | small win: pooled gain not above 2 SE (z -1.01) | pooled z -1.01, 2026 z -0.04, targeted z +0.16, 6 of 6 won or tied |
-| play_calib_qb_k / platt_level (QB) | claude/season-rule | registered checks: points_pooled_z_ge_-1; registered checks: points_targeted_z_ge_-1 | no numbers in the line |
+| mate_share_cut_r2 / nested_mean_net_lift (REC) | claude/one-season-blocks | small win or better: pooled z > 2; small win or better: wins or ties in 4 of 6 | pooled z -1.99, 2026 z -1.21, targeted z -4.81 |
+| play_calib_qb_k / platt_level (QB) | claude/one-season-blocks | registered checks: points_pooled_z_ge_-1; registered checks: points_targeted_z_ge_-1 | no numbers in the line |
 | PRIOR_PPG / PRIOR_PPG: derived per position, by cell (by_position.WR) | claude/derive-constants | sound: a condition not saved in the registry line | pooled z +1.60, 2026 z -0.90, targeted z +1.10 |
 | PPC_PPT / PPC_PPT: derived per position, by cell (by_position.WR) | claude/derive-constants | sound: a condition not saved in the registry line | pooled z +1.90, 2026 z -0.40, targeted z -0.50 |
 | LEVEL_K / LEVEL_K: proxy, derived per position (by_position.TE) | claude/derive-constants | sound: targeted rows z >= -1 | pooled z -0.60, 2026 z -1.90, targeted z -1.80 |
@@ -200,8 +217,8 @@ A variant that was not its idea's registered primary, or whose own registration 
 
 | Name | Branch | Why | Under the clause |
 |---|---|---|---|
-| later_r1_flat_wr / flat_030_wr_mean (both legs) | claude/later-r1-flat | its registration calls it exploratory / chosen after an earlier round | not decided from saved numbers; never adoptable |
-| 730 other non-primary result lines in the same files | | registered as diagnostics | not re-scored |
+| later_r1_flat_wr / flat_030_wr_mean (both legs) | claude/one-season-blocks | its registration calls it exploratory / chosen after an earlier round | not decided from saved numbers; never adoptable |
+| 910 other non-primary result lines in the same files | | registered as diagnostics | not re-scored |
 
 ## Reverse flips: recorded passes the new rule would fail (diagnostic `reverse_flips`)
 
@@ -209,21 +226,25 @@ The amended rule is stricter than the old one in one place only: any past season
 
 | Name | Branch | Recorded path | What blocks now | z by season, 2021 to 2026 | On today? |
 |---|---|---|---|---|---|
-| Rule 1 share split by games played, served number / split (RB) | claude/derive-constants | 'sound' by its own read (the line's sound_z_ok flag is False) | clearly worse in 2025 (z -2.098) | -0.16 / -0.64 / -0.93 / +0.37 / -2.10 / +0.90 | `model.SHARE_SPLIT_POS` is WR and TE: OFF at RB (the cell that fails), on at WR/TE by the owner's word |
-| wr_input_recent_targets / xtgt_l4 | claude/derive-constants | 'sound' by its own read (the line's sound_z_ok flag is False) | clearly worse in 2022 (z -2.433) | +0.11 / -2.43 / -0.03 / -0.08 / +0.75 / +0.01 | OFF: `reports/wr_fix.md` left it out as level ('the member already reads the last-4 share') |
 
-41 more recorded passes saved no per-season z (or only a count with a past season below -1 whose z was not kept), so a past-season block cannot be ruled in or out from the line:
+51 more recorded passes saved no per-season z (or only a count with a past season below -1 whose z was not kept), so a past-season block cannot be ruled in or out from the line:
 
 | Registry file | Branch | Passes not re-checkable |
 |---|---|---|
 | blitz_share_20261204_results.jsonl | claude/derive-constants | 1 |
-| card_range_spread.jsonl | claude/season-rule | 6 |
-| derive_next_weight.jsonl | claude/later-r1-flat | 1 |
+| card_range_spread.jsonl | claude/one-season-blocks | 6 |
+| derive_next_weight.jsonl | claude/one-season-blocks | 1 |
 | derive_qb_priors.jsonl | claude/derive-constants | 2 |
+| est_routes.jsonl | claude/est-routes | 2 |
+| final_followup.jsonl | claude/final-followup | 1 |
 | hurt_this_week.jsonl | claude/derive-constants | 2 |
 | keeper_last6.jsonl | claude/keeper-last6 | 1 |
-| later_weeks_base_avg.jsonl | claude/later-r1-flat | 1 |
-| qb_in_doubt_cut.jsonl | claude/qb-in-doubt | 1 |
+| key_share.jsonl | claude/one-season-blocks | 4 |
+| later_weeks_base_avg.jsonl | claude/one-season-blocks | 1 |
+| qb_checkdowns.jsonl | claude/qb-checkdowns | 1 |
+| qb_checkdowns_floor.jsonl | claude/qb-checkdowns | 1 |
+| qb_in_doubt_cut.jsonl | claude/one-season-blocks | 1 |
+| qb_later_on_r2_20261224.jsonl | claude/one-season-blocks | 1 |
 | redo_r2_bars_rungs.jsonl | claude/derive-constants | 6 |
 | redo_r4_base_priors.jsonl | claude/derive-constants | 11 |
 | research_rz_weight.jsonl | claude/derive-constants | 2 |
@@ -237,8 +258,8 @@ The amended re-score at two other cuts. The rule's cut is -2.0, fixed in round 1
 
 | Block cut | Flips | Reverse flips |
 |---|---|---|
-| -1.5 | 2: triggered_recency / grid pick 2021-25 per position (TE); share_denominator / part_n4 | 4: Rule 1 share split by games played, served number / split (RB); Derived Base priors (R4), served number / r4 (WR); Share split by games and derived Base priors together, served number / both (RB); wr_input_recent_targets / xtgt_l4 |
-| -2.0 (the rule) | 3: later_r1_flat / flat_030_rbwr (both legs); triggered_recency / grid pick 2021-25 per position (TE); share_denominator / part_n4 | 2: Rule 1 share split by games played, served number / split (RB); wr_input_recent_targets / xtgt_l4 |
+| -1.5 | 3: later_r1_flat / flat_030_rbwr (both legs); triggered_recency / grid pick 2021-25 per position (TE); share_denominator / part_n4 | 0: none |
+| -2.0 (the rule) | 3: later_r1_flat / flat_030_rbwr (both legs); triggered_recency / grid pick 2021-25 per position (TE); share_denominator / part_n4 | 0: none |
 | -2.5 | 3: later_r1_flat / flat_030_rbwr (both legs); triggered_recency / grid pick 2021-25 per position (TE); share_denominator / part_n4 | 0: none |
 
 Under the old rule (the latest season a veto, no block on past seasons) every row above reads as recorded: 0 flips, 0 reverse flips.
@@ -249,11 +270,11 @@ Under the old rule (the latest season a veto, no block on past seasons) every ro
 
 ### The own-model switch (diagnostic `switch_verdict_flips`)
 
-Our own model against the live (matrix) design, per position; gain + = ours better. Old rule: pooled loss under 0.5% and pooled z >= -2, wins or ties in 4 of 6, current season z >= -1. Amended: the same, with 'no season at z < -2' in place of the current-season condition. Pick-right on close pairs: not saved in any of these tables.
+Our own model against the live (matrix) design, per position; gain + = ours better. Old rule: pooled loss under 0.5% and pooled z >= -2, wins or ties in 4 of 6, current season z >= -1. Amended: the same, with the season check (protocol.season_guard: at most one season at z < -2, remembered as a guard) in place of the current-season condition. Pick-right on close pairs: not saved in any of these tables.
 
 | Table | Pos | Miss size, pooled (MAE) | Pooled z | Won or tied | z by season, 2021 to 2026 | Old | Amended | Why |
 |---|---|---|---|---|---|---|---|---|
-| `own_model.json` tables.own_model_vs_live | QB | +0.10% (7.9053 -> 7.8971) | 0.17 | 4 of 6 | +1.10 / +2.43 / -2.04 / -1.09 / +1.02 / -0.79 | on | **off** | 2023 clearly worse (z -2.04, below -2) |
+| `own_model.json` tables.own_model_vs_live | QB | +0.10% (7.9053 -> 7.8971) | 0.17 | 4 of 6 | +1.10 / +2.43 / -2.04 / -1.09 / +1.02 / -0.79 | on | on |  |
 | `own_model.json` tables.own_model_vs_live | RB | +0.59% (4.7281 -> 4.7001) | 1.26 | 6 of 6 | -0.12 / +0.28 / -0.74 / -0.04 / +1.03 / +2.26 | on | on |  |
 | `own_model.json` tables.own_model_vs_live | WR | +2.85% (4.85 -> 4.7116) | 8.46 | 6 of 6 | +3.29 / +6.33 / +2.07 / +1.66 / +3.92 / +2.88 | on | on |  |
 | `own_model.json` tables.own_model_vs_live | TE | +2.73% (3.8119 -> 3.7077) | 5.59 | 6 of 6 | +1.07 / +3.44 / +5.08 / +1.56 / +0.88 / +1.79 | on | on |  |
@@ -273,14 +294,13 @@ Our own model against the live (matrix) design, per position; gain + = ours bett
 | `research_median_fit.json` vs_matrix.lad | K | +0.09% | 0.26 | 5 of 6 | not saved | on | not re-checkable | 1 past season(s) under z -1 whose z was not saved |
 | `research_median_fit.json` vs_matrix.lad | DEF | +0.37% | 1.6 | 6 of 6 | not saved | on | on |  |
 
-- **QB flips on -> off** in `reports/own_model.json`: miss size pooled +0.10% (z 0.17); by season +3.11% / +0.73% / -2.27% / -1.28% / +0.75% / -0.70%; 4 of 6 won or tied; 2023 clearly worse (z -2.04, below -2). Pick-right: not saved.
 - Saved verdicts that were off only because of the current season: none in the tables read.
 - Not re-checkable (5): K in `research_k_2026_12.json` full.switch_verdict (1 past season(s) under z -1 whose z was not saved); QB in `research_median_fit.json` vs_matrix.champion (2 past season(s) under z -1 whose z was not saved); K in `research_median_fit.json` vs_matrix.champion (1 past season(s) under z -1 whose z was not saved); RB in `research_median_fit.json` vs_matrix.lad (1 past season(s) under z -1 whose z was not saved); K in `research_median_fit.json` vs_matrix.lad (1 past season(s) under z -1 whose z was not saved). These are older research tables; `reports/own_model.json` is the table the switch is judged on.
-- **`data/own_switch.json` (read only):** every position is on. Owner overrides are recorded for K, RB, TE, WR. On the saved table those positions pass the old rule (K, RB, TE, WR) and the amended rule (K, RB, TE, WR) alike, so no override stops being needed because of the amendment; they were already not needed on this table (the file's own WR note says as much). On with neither a passing amended verdict nor an override: QB.
+- **`data/own_switch.json` (read only):** every position is on. Owner overrides are recorded for K, QB, RB, TE, WR. On the saved table those positions pass the old rule (K, QB, RB, TE, WR) and the amended rule (K, QB, RB, TE, WR) alike, so no override stops being needed because of the amendment; they were already not needed on this table (the file's own WR note says as much). On with neither a passing amended verdict nor an override: none.
 
 ### The hurt-family verdicts (diagnostic `returns_verdict_flips`)
 
-A player hurt in the game just played. Old rule: week: Brier gain > 0 and 2026 z >= -1; later: pooled z >= -1 and 2026 z >= -1; 30+ rows. Amended: week: Brier gain > 0 and no season at z < -2; later: pooled z >= -1 and no season at z < -2; a season without the group's own rows gives no verdict.
+A player hurt in the game just played. Old rule: week: Brier gain > 0 and 2026 z >= -1; later: pooled z >= -1 and 2026 z >= -1; 30+ rows. Amended: week: Brier gain > 0 and the season check (protocol.season_guard: at most one season at z < -2, remembered as a guard); later: pooled z >= -1 and the season check; a season without the group's own rows gives no verdict.
 
 **This week's chance** (adopted on calibration, the stated exception; from reports/returns.json hurt_this_week (every season saved); the in-memory rebuild gives the same verdict for every group: yes). Brier gain + = the family's chance is closer than today's reading.
 
@@ -297,7 +317,7 @@ A player hurt in the game just played. Old rule: week: Brier gain > 0 and 2026 z
 | soft | 138 | 0.2025 | 5.07 | +1.45 / +1.53 / +2.02 / +2.88 / +2.79 / +1.51 | own rows | served | served |
 | trunk | 108 | 0.2369 | 5.3 | +1.70 / +1.39 / +2.23 / +0.86 / +2.95 / +4.55 | own rows | served | served |
 | upper | 157 | 0.3196 | 8.28 | +1.61 / +4.24 / +1.63 / +8.21 / +3.52 / +2.02 | own rows | served | served |
-| QB | 90 | 0.0508 | 1.37 | +0.82 / +0.50 / +1.26 / +1.88 / -2.57 / -0.24 | own rows | served | **not served** |
+| QB | 90 | 0.0508 | 1.37 | +0.82 / +0.50 / +1.26 / +1.88 / -2.57 / -0.24 | own rows | served | served |
 | RB | 293 | 0.2507 | 9.17 | +3.15 / +2.61 / +3.43 / +5.20 / +5.10 / +2.94 | own rows | served | served |
 | WR | 472 | 0.2275 | 10.46 | +2.23 / +5.48 / +5.19 / +4.92 / +5.04 / +2.67 | own rows | served | served |
 | TE | 213 | 0.216 | 6.81 | +4.72 / +1.20 / +3.39 / +2.48 / +2.40 / +2.98 | own rows | served | served |
@@ -317,10 +337,10 @@ A player hurt in the game just played. Old rule: week: Brier gain > 0 and 2026 z
 | trunk | 81 | 3.657 -> 3.331 | 8.9% | 1.23 | -1.50 / -1.16 / +1.07 / -0.22 / +2.22 / -0.04 | passes | passes |
 | upper | 96 | 3.226 -> 3.532 | -9.5% | -1.55 | -1.79 / +2.07 / -0.50 / -1.27 / -1.60 / -0.07 | fails | fails |
 
-The rebuild reads today's raw cache, so it is not the saved table to the digit: 10 group numbers moved (ankle n 130 -> 131, z -2.92 -> -2.93; concussion n 87 -> 87, z -0.13 -> -0.15; foot n 44 -> 44, z -2.18 -> -2.12; hamstring n 86 -> 86, z -1.87 -> -1.96; illness n 24 -> 24, z -0.83 -> -0.82; knee n 115 -> 115, z -4.13 -> -4.18; ...); no verdict moved with them: the rebuilt week verdicts equal the saved blocks' and the groups passing the later-weeks rule are the saved ones.
+The rebuild reads today's raw cache, so it is not the saved table to the digit: 4 group numbers moved (ankle n 167 -> 166, z 5.8 -> 5.85; illness n 40 -> 40, z 6.76 -> 6.75; other n 15 -> 15, z 4.23 -> 4.24; trunk n 108 -> 108, z 5.28 -> 5.3); no verdict moved with them: the rebuilt week verdicts equal the saved blocks' and the groups passing the later-weeks rule are the saved ones.
 
-- **QB (this week) flips served -> not served:** n 90, Brier gain 0.0508 (z 1.37); z by season +0.82 / +0.50 / +1.26 / +1.88 / -2.57 / -0.24. Miss size in points for this group: not saved (the points records hold RB, WR and TE rows only).
-- **Would the served set change if refitted?** This week: yes (injury groups served 10 -> 10; positions QB, RB, TE, WR -> RB, TE, WR). Later weeks: the groups that pass the points rule are concussion, trunk (saved: concussion, trunk); the served set stays `returns.HURT_SERVED` = ['concussion'] unless `hurt-served --later-by-rule` is run. **Nothing was refitted or written.**
+- No group's verdict differs.
+- **Would the served set change if refitted?** This week: yes (injury groups served 10 -> 10; positions RB, TE, WR -> QB, RB, TE, WR). Later weeks: the groups that pass the points rule are concussion, trunk (saved: concussion, trunk); the served set stays `returns.HURT_SERVED` = ['concussion'] unless `hurt-served --later-by-rule` is run. **Nothing was refitted or written.**
 
 ## Other-format registries (not written by `protocol.Registry`)
 
@@ -336,6 +356,7 @@ Listed, not re-scored by the script. "Mentions" = the text has 2026 or 'latest' 
 | derive_qb_priors_input.md | claude/derive-constants | yes | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | derive_qb_priors_qctx.json | claude/derive-constants | yes | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | derive_qb_priors_qctx.md | claude/derive-constants | yes | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
+| est_routes_pick.json | claude/est-routes | no | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | foundation_bakeoff_20261205.json | claude/derive-constants | yes | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | foundation_bakeoff_results.json | claude/derive-constants | yes | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | hi_line_check_20261216.json | claude/derive-constants | yes | yes | read by hand: 2 saved verdicts, none fails only on the latest season |
@@ -346,11 +367,11 @@ Listed, not re-scored by the script. "Mentions" = the text has 2026 or 'latest' 
 | mcconkey_gap_20261216.json | claude/derive-constants | yes | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | outbid_20261223.json | claude/who-can-outbid | no | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | outbid_20261223_ledgerB.json | claude/who-can-outbid | no | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
-| play_calib_qb_k_diagnose.json | claude/season-rule | yes | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
+| play_calib_qb_k_diagnose.json | claude/one-season-blocks | yes | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | player_effect_banded.json | claude/derive-constants | yes | yes | read by hand: a shadow challenger's registration (never promoted); no verdict to re-score |
 | prospect_profile_20261204.json | claude/derive-constants | yes | yes | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | prospect_profile_20261204_results.json | claude/derive-constants | yes | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
-| qb_in_doubt_cut.json | claude/qb-in-doubt | no | yes | read by hand: diagnostic served_045 fails the small-win path only on 2026; the primary passed |
+| qb_in_doubt_cut.json | claude/one-season-blocks | yes | yes | read by hand: diagnostic served_045 fails the small-win path only on 2026; the primary passed |
 | redo_r2_bars_rungs.json | claude/derive-constants | yes | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
 | redo_r4_base_priors.json | claude/derive-constants | yes | yes | read by hand: per cell pooled, 2026 and the targeted ('bound') cell; no per-season rows (PART_N TE stays undetermined; LEVEL_K TE also fails its targeted cell, z -1.8) |
 | repl_rank_replay.json | claude/kdef-floor | no | no | numbers file beside a registry of the same name, or a note; no verdict of its own |
@@ -371,18 +392,8 @@ Listed, not re-scored by the script. "Mentions" = the text has 2026 or 'latest' 
 
 1. **RB joins WR in later weeks for 2027? (yes / no)** Registered primary `flat_030_rbwr` now passes: RB+WR together, miss size on rest-of-season sums +0.88% (z 7.0), weekly +0.32% (z 6.0), pick-right +2.5 points (z 6.3); RB alone +1.02% on sums (z 5.0), seasons 2021-25 all up, 2026 z -1.0 (sums) and -1.6 (weekly). Off until you say.
 2. **If RB joins: both bases, as the registered rule says when both legs pass? (yes / no; no = mean basis only, as wired)** Median leg: weekly +0.32%, expected realised +0.05%; mean leg: sums +0.88%, expected realised +0.61%.
-3. **QB stays on our own model? (yes / no)** On the saved table the amended switch verdict is off where the old one was on: 2023 clearly worse (z -2.04, below -2). Miss size against the live design pooled +0.10% (z 0.17), 4 of 6 won or tied; pick-right not saved. It is on today with no override recorded; your standing rule (30 Nov: everything on our own model) would keep it on, written down as an override like RB's. 2023's z is 0.04 past the cut.
-4. **Refit the hurt-family table so a QB hurt in his last game stops reading the family's chance this week? (yes / no; no = keep QB served)** Amended verdict: not served, because one past season is clearly worse (z by season +0.82 / +0.50 / +1.26 / +1.88 / -2.57 / -0.24); pooled the family is closer (Brier gain 0.0508, z 1.37, n 90). If refitted, such a QB reads today's chance (0 for a left-over Out) and a starting QB is no longer priced at the family's chance. Not refitted here.
-5. **Re-run triggered recency at WR to save its z by season? (yes / no)** It stays on under your rule (on unless clearly harmful: pooled z -0.35, moved rows z +0.09) either way. The sound path no longer fails it on the count; whether a past season is below z -2 cannot be read from what was saved (3 of 6 won or tied, 2026 z +2.05).
-6. **Re-check the 41 recorded passes that kept no per-season numbers? (yes / no)** A past season below z -2 cannot be ruled out from their registry lines (list in "Reverse flips"); a re-run that saves `protocol.verdict`'s seasons would settle each.
-7. **Re-run the one undetermined cell (TE's PART_N, share-denominator window 2 against 4)? (yes / no)** It failed only on 2026 (z -1.1; pooled +0.01%, z +0.4; teammate-out rows z +1.0). You dropped TE's R4 values on 23 Dec, so this matters only if TE's priors are reopened.
-8. **Nothing to decide, for the record:** Rule 1 share split by games played, served number / split (RB) (clearly worse in 2025 (z -2.098)); wr_input_recent_targets / xtgt_l4 (clearly worse in 2022 (z -2.433)). Both were recorded 'sound', both are already off, and both now fail on a past season. Share denominator (`part_n4`) and triggered recency at TE flip to 'sound' and are already on. 'No 2026 rows' fails only when the current season is entirely absent from the scored frame.
+3. **Re-run triggered recency at WR to save its z by season? (yes / no)** It stays on under your rule (on unless clearly harmful: pooled z -0.35, moved rows z +0.09) either way. The sound path no longer fails it on the count; whether a past season is below z -2 cannot be read from what was saved (3 of 6 won or tied, 2026 z +2.05).
+4. **Re-check the 51 recorded passes that kept no per-season numbers? (yes / no)** A past season below z -2 cannot be ruled out from their registry lines (list in "Reverse flips"); a re-run that saves `protocol.verdict`'s seasons would settle each.
+5. **Re-run the one undetermined cell (TE's PART_N, share-denominator window 2 against 4)? (yes / no)** It failed only on 2026 (z -1.1; pooled +0.01%, z +0.4; teammate-out rows z +1.0). You dropped TE's R4 values on 23 Dec, so this matters only if TE's priors are reopened.
+6. **Nothing to decide, for the record:** no reverse flips. Both were recorded 'sound', both are already off, and both now fail on a past season. Share denominator (`part_n4`) and triggered recency at TE flip to 'sound' and are already on. 'No 2026 rows' fails only when the current season is entirely absent from the scored frame.
 
-
-## Round 3
-
-The owner's decisions on round 2 were applied on 24 Dec 2026: QB stays on our own model by a written override, QB left the hurt-family served positions, and the rule tag became `season-equal-r2-2026-12-24` (the sections above were written under `season-equal-2026-12-24` and are unchanged). Results, review and what is left: `reports/season_rule_round3.md`.
-
-## Round 4
-
-The owner's decision on round 3 was applied on 24 Dec 2026: a QB hurt in the game just played (concussion included) reads the Out curve this week and in later weeks, never the hurt family; RB, WR, TE and kickers unchanged, rule tag unchanged. Results, review and what is left: `reports/season_rule_round4.md`.

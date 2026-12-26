@@ -932,7 +932,8 @@ def verdict(ev: dict | None, current_season: dict | None, sound: str | None, sea
                     ["sound path: closed (no stated reason that it models something real)"])
     out = {"adopt": v["adopt"], "path": v["path"], "pooled": v["pooled"], "wins_or_ties": v["wins_or_ties"],
            "watch": v["watch"], "expected_realised": v["expected_realised"],
-           "realised_factor": v["realised_factor"], "reasons": reasons}
+           "realised_factor": v["realised_factor"], "reasons": reasons,
+           "guard": v.get("guard")}       # adopted with one season remembered (protocol.season_guard): needs its guard entry
     if kind == "drop":
         was = P.reverse(per)                       # the adopted change against the model without it
         out["holds"] = P.still_holds(was)
@@ -960,7 +961,7 @@ def decide(stats_by_challenger: dict, control: bool | None, evidence: dict | Non
             reasons.insert(0, "the no-change control did not score exactly 0: the comparison is broken")
         out.append({"id": cid, "eligible": not reasons, "reasons": reasons, "path": v["path"] if not reasons else None,
                     "pooled": v.get("pooled") or {}, "pooled_watch": bool(v.get("watch")) and control is not False,
-                    "expected_realised": v.get("expected_realised"),
+                    "expected_realised": v.get("expected_realised"), "guard": v.get("guard") if not reasons else None,
                     **{k: v[k] for k in ("holds", "adopted_z") if k in v}})
     ok = [v for v in out if v["eligible"]]
     best = max(ok, key=lambda v: v["pooled"].get("z") or 0.0)["id"] if ok else None
