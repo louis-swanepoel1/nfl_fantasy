@@ -51,6 +51,37 @@ reads the line; close pairs there are every pair with at least one such row. Mis
 team-game; close pairs (control numbers within 10%, same origin, position and target week) are clustered by target
 week. Nothing was tuned on these rows and no unregistered variant was run.
 
+## Review (project manager, 26 Dec 2026)
+
+- **Verdict: passes.** The registered primary `nested_pick_into_live_readers`, by `protocol.verdict`: DEF adopts on
+  the 2-SE path; K on the sound path; RB/WR/TE on the sound path with a 2024 guard under main's `protocol.py`
+  (`season-guard-r3-2026-12-25`), and not at all under this branch's older copy (`season-equal-r2-2026-12-24`).
+- **Which rule decides RB/WR/TE.** The registration says this branch's `protocol.verdict` decides (FAIL). The owner's
+  decisions bind over it: `reports/owner_decisions.jsonl` on main, 2026-12-24 "Equal season, veto only if clearly
+  worse (Recommended)", then 2026-12-25 **"Adopt as written (Recommended)": "one season clearly worse is remembered
+  with a guard, not a veto"**. The later line is the rule in force, so the recorded result is PASS (sound, 2024
+  guard); the registered reading stays beside it. The pass buys nothing measurable (+0.04%, z 0.32; close pairs
+  -0.50 points, z -0.89), so the recommendation is to leave `volume` off for good.
+- **Reproduced.** I re-ran `score.py` on the saved frame (3 s): every number in the tables above. A fresh checker
+  rebuilt lines, rows, frame and score from committed inputs in a clean clone: RB/WR/TE identical; 2021-25 identical
+  at K and DEF; 2026 gained 24 DEF and 28 K rows (Week 16 actuals that arrived after the scoring run), which moves
+  DEF to +2.37% (z 5.31; 2026 z 2.56; startable +3.78%, z 6.0; close pairs +4.49, z 5.77) and K to +0.16% (z 1.01;
+  2026 z -0.38; close pairs +0.02, z 0.05). Same verdict and path for every reader. The tables keep the registered
+  run's numbers.
+- **Checker's gaps: none.** Offline gate with numpy hidden: 4,228 tests OK (89 skipped); with numpy: 4,228 OK.
+  `tests.test_line_estimate` re-run here with numpy hidden: 16 OK. Two hand mutations (switch ignored; next week
+  let through) each fail it.
+- **Switches as they stand.** `data/line_estimate_switch.json`: K false, DEF false, volume false (new file; owner,
+  26 Dec 2026, "Test K/DEF/volume (Recommended)": "wire behind an OFF switch only on a pass"). Nothing else was
+  touched by this project: `data/next_week_switch.json` (all false) comes from the future-next-week commits this
+  branch is stacked on; `data/blend_switch.json`, `protocol.py`, `later_weeks.py`, `index.html`, `BACKLOG.md` and
+  `CLAUDE.md` have no change in this project's commits (267c8499..HEAD).
+- **Open before any switch-on:** a full check (not run); the Week 12 replay had no plan steps on either side, so
+  plan steps under the switch are untested; `waivers.usage_priced` reads team volume and would move with `volume`
+  on (not in the frame); `data/line_estimate_params.json` must be re-exported each season (a stale file falls back
+  to today's line with a page warning).
+- **Steps that ran on Opus because Fable was limited:** none.
+
 ## Miss size
 
 | Miss size (MAE gain; + = closer) | K | DEF | SKILL |
