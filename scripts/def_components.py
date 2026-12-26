@@ -854,6 +854,7 @@ _CACHE: dict = {}
 
 
 def history_for(U) -> History | None:
+    import obj_cache   # keyed by U's identity, dropped when U is freed (a reused id never reads it)
     if id(U) in _CACHE:
         return _CACHE[id(U)]
     try:
@@ -872,8 +873,7 @@ def history_for(U) -> History | None:
         h = History(pbp, {s: U.raw[s]["team_weeks"] for s in U.raw}, U.schedule, extra, pfr_map)
     except Exception:  # noqa: BLE001
         h = None
-    _CACHE[id(U)] = h
-    return h
+    return obj_cache.remember(_CACHE, U, h)
 
 
 class LiveOL(dict):
@@ -923,13 +923,14 @@ def board_cards(U, season: int, week: int, teams, sleeper_players: dict | None =
         starter = lambda t, s, w: qctx.expected_starter(t, s, w)[0]  # noqa: E731
         absn = def_absences.absences_for(U)
         dstate = (lambda t, s, w: absn.state(t, s, w)) if absn else None
-        key = (id(U), season, week)
-        if key not in _MODELS:
+        import obj_cache   # tied to U's life: a reused id never reads a freed U's models
+
+        def make():
             rows = training_rows(hist, set(range(season - len(DATA_POLICY) + 1, season + 1)), starter=starter,
                                  def_state=dstate)
-            _MODELS[key] = (DefComponents(rows, U.scoring, season, week),
-                            qb_pool(hist, season, week, hist.league(season, week)))
-        m, pool = _MODELS[key]
+            return (DefComponents(rows, U.scoring, season, week),
+                    qb_pool(hist, season, week, hist.league(season, week)))
+        m, pool = obj_cache.get(_MODELS, U, make, key=(id(U), season, week))
         live = season == U.current and week == max((w for (s, w, _) in hist.dg if s == season), default=0) + 1
         for team in teams:
             g = hist.games.get((season, week, team))

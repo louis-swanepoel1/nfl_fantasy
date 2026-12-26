@@ -662,6 +662,36 @@ class Board(Base):
                          json.dumps({k: v for k, v in ref.items() if k not in drop}, sort_keys=True, default=str))
         self.assertEqual(list(self.cache.glob("blend_live_*")), [])
 
+    def test_freed_matrices_qb_context_never_reaches_a_later_board(self):
+        """CI flake, 26 Dec 2026 (reports/board_test_determinism.md): qb_context's cache was keyed by
+        id(U) alone, so the board's stub matrix, given the id of a matrix an earlier test had freed,
+        read that matrix's QB context on one build and not the next. Freed matrices' contexts (built
+        the production way, through context_for) must reach neither build."""
+        import gc
+
+        import qb_context
+        inp = fixtures.inputs()
+        teams = sorted({p.get("team") for p in inp.sleeper_players.values() if p.get("team")} | {
+            t for g in getattr(inp, "schedule", []) or [] for t in (g.get("home"), g.get("away")) if t})
+
+        class Stale:   # what an earlier test's matrix left: a QB context for every team, every week
+            status, _starter = {}, {}
+            kickoffs = [(inp.season, w, t) for w in range(1, 19) for t in teams]
+
+            def team_week(self, team, season, week):
+                return {"starter": "stale", "new_qb": False, "starts_last6": 6, "qb_quality": 0.77, "source": "stale"}
+        with mock.patch.object(qb_context, "build", lambda *a, **k: Stale()):
+            for _ in range(500):                         # freed stubs shaped like the board's own matrix
+                qb_context.context_for(type("U", (), {"f": type("F", (), {"cache_dir": self.cache})(), "id_map": {},
+                                                      "raw": {}, "schedule": [], "scoring": {}, "current": 0})())
+        gc.collect()
+        boards = [self.board(False), self.board(False)]
+        for b in boards:
+            self.assertFalse([p["id"] for p in b["players"] if (p.get("qb") or {}).get("source") == "stale"])
+        drop = ("generated_at",)
+        self.assertEqual(*(json.dumps({k: v for k, v in b.items() if k not in drop}, sort_keys=True, default=str)
+                           for b in boards))
+
     def test_switch_on_numbers_reach_the_board_and_nothing_else_does(self):
         on, off = self.board(True), self.board(False)
         p_on = {p["id"]: p for p in on["players"]}

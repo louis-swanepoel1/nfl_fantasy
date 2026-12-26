@@ -483,10 +483,8 @@ _CACHE: dict = {}
 
 
 def context_for(U) -> QBContext:
-    key = id(U)
-    if key not in _CACHE:
-        _CACHE[key] = build(U.f, U.raw, U.schedule, U.scoring, U.current)
-    return _CACHE[key]
+    import obj_cache   # keyed by U's identity, dropped when U is freed (a reused id never reads it)
+    return obj_cache.get(_CACHE, U, lambda: build(U.f, U.raw, U.schedule, U.scoring, U.current))
 
 
 def apply_live_status(ctx: QBContext, season: int, week: int, statuses: dict[str, str | None]) -> list[dict]:
