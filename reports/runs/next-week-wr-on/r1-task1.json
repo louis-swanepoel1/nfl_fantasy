@@ -1,0 +1,1142 @@
+{
+ "task": "t1-v21-values",
+ "registry": "reports/registry/next_week_wr_on_20261226.jsonl",
+ "idea": "next_week_only_wr_v21",
+ "primary": "this_week_recipe_at_plus1_wr_v21",
+ "scored_against_actual_points": false,
+ "script": "scripts/dev/futurenext/wr_v21.py",
+ "out_dir": ".cache/futurenext/v21",
+ "trees": {
+  "v21": "/tmp/claude-0/s/411218860976/scratchpad/wrcarry_on/arms/WRC21",
+  "v20": "/tmp/claude-0/s/411218860976/scratchpad/wrcarry_on/arms/OFF20",
+  "v19": "/home/user/nfl_fantasy/.claude/worktrees/basecheap",
+  "blend_train": "79b266bff4c130667e19c694a1e6be7c161eaf40"
+ },
+ "arm_proof": {
+  "wf/WR.json.gz": {
+   "blend_train": "a01cf1e29e7a63b6",
+   "arm": "a01cf1e29e7a63b6",
+   "same": true
+  },
+  "bakeoff/champ.json.gz": {
+   "blend_train": "8923ff68c6fbf5b4",
+   "arm": "8923ff68c6fbf5b4",
+   "same": true
+  },
+  "fstore/bm_2020.jsonl.gz": {
+   "blend_train": "d8340343f0f6e4d9",
+   "arm": "d8340343f0f6e4d9",
+   "same": true
+  },
+  "fstore/bm_2021.jsonl.gz": {
+   "blend_train": "c9e9da284484fd0c",
+   "arm": "c9e9da284484fd0c",
+   "same": true
+  },
+  "fstore/bm_2022.jsonl.gz": {
+   "blend_train": "6dba6c9f138f7bc7",
+   "arm": "6dba6c9f138f7bc7",
+   "same": true
+  },
+  "fstore/bm_2023.jsonl.gz": {
+   "blend_train": "ef2b0556de79f742",
+   "arm": "ef2b0556de79f742",
+   "same": true
+  },
+  "fstore/bm_2024.jsonl.gz": {
+   "blend_train": "962c2e5347c3af5a",
+   "arm": "962c2e5347c3af5a",
+   "same": true
+  },
+  "fstore/bm_2025.jsonl.gz": {
+   "blend_train": "a2635c390dad5b94",
+   "arm": "a2635c390dad5b94",
+   "same": true
+  },
+  "fstore/bm_2026.jsonl.gz": {
+   "blend_train": "044f2ad6ae573503",
+   "arm": "044f2ad6ae573503",
+   "same": true
+  },
+  "models/blend_WR/export.json": {
+   "blend_train": "3563b2f0db682173",
+   "arm": "3563b2f0db682173",
+   "same": true
+  },
+  "models/blend_WR/champ.json": {
+   "blend_train": "65fd6abdcd3a791e",
+   "arm": "65fd6abdcd3a791e",
+   "same": true
+  },
+  "models/blend_WR/L2.json": {
+   "blend_train": "7c735647b1c50fcc",
+   "arm": "7c735647b1c50fcc",
+   "same": true
+  },
+  "models/blend_WR/M1.json": {
+   "blend_train": "d2ff62c33c4ae751",
+   "arm": "d2ff62c33c4ae751",
+   "same": true
+  },
+  "models/blend_WR/R3m.json": {
+   "blend_train": "faa61b293ce3bafe",
+   "arm": "faa61b293ce3bafe",
+   "same": true
+  }
+ },
+ "arm_proof_ok": true,
+ "code_same_as_worktree": {
+  "own_model.py": false,
+  "blend_live.py": false,
+  "blend_model.py": true,
+  "train_blend.py": true,
+  "fs_live.py": true,
+  "fs_build.py": true,
+  "features.py": true,
+  "matrix.py": true,
+  "model.py": false,
+  "later_weeks.py": false,
+  "research_later_weeks.py": true,
+  "own_model_eval.py": false,
+  "dev/bakeoff/review.py": true,
+  "dev/rosstack/mean_frame.py": true
+ },
+ "column_check": {
+  "v20_vs_v21": {
+   "rows": [
+    20237,
+    20237,
+    20237
+   ],
+   "same_cols": true,
+   "same_legacy": true,
+   "store_cols": 1744,
+   "legacy_cols": 57,
+   "differs": [
+    {
+     "array": "X",
+     "col": "vacated",
+     "group": "legacy",
+     "champion_col": true,
+     "rows": 3368,
+     "max_abs": 2.160999298095703
+    },
+    {
+     "array": "X",
+     "col": "vol",
+     "group": "legacy",
+     "champion_col": true,
+     "rows": 9438,
+     "max_abs": 6.16200065612793
+    },
+    {
+     "array": "L",
+     "col": "vol",
+     "group": "legacy",
+     "champion_col": true,
+     "rows": 9438,
+     "max_abs": 6.161999999999999
+    },
+    {
+     "array": "L",
+     "col": "vacated",
+     "group": "legacy",
+     "champion_col": true,
+     "rows": 3368,
+     "max_abs": 2.1609999999999996
+    }
+   ],
+   "numbers_differ": {
+    "parts": 0,
+    "flags": 0,
+    "champ": 12285,
+    "champ_4w": 12238,
+    "bm_champ": 12285,
+    "matrix": 10960,
+    "sleeper": 0,
+    "y": 0,
+    "played": 0
+   }
+  },
+  "v19_vs_v21": {
+   "rows": [
+    20237,
+    20237,
+    20237
+   ],
+   "same_cols": true,
+   "same_legacy": true,
+   "store_cols": 1744,
+   "legacy_cols": 57,
+   "differs": [
+    {
+     "array": "X",
+     "col": "vacated",
+     "group": "legacy",
+     "champion_col": true,
+     "rows": 3368,
+     "max_abs": 2.160999298095703
+    },
+    {
+     "array": "X",
+     "col": "vol",
+     "group": "legacy",
+     "champion_col": true,
+     "rows": 9438,
+     "max_abs": 6.16200065612793
+    },
+    {
+     "array": "L",
+     "col": "vol",
+     "group": "legacy",
+     "champion_col": true,
+     "rows": 9438,
+     "max_abs": 6.161999999999999
+    },
+    {
+     "array": "L",
+     "col": "vacated",
+     "group": "legacy",
+     "champion_col": true,
+     "rows": 3368,
+     "max_abs": 2.1609999999999996
+    }
+   ],
+   "numbers_differ": {
+    "parts": 0,
+    "flags": 0,
+    "champ": 12285,
+    "champ_4w": 12238,
+    "bm_champ": 12285,
+    "matrix": 11278,
+    "sleeper": 0,
+    "y": 0,
+    "played": 0
+   }
+  },
+  "fstore_files_vs_v21": {
+   "v19": {
+    "bm": {
+     "same": 0,
+     "differ": 7
+    },
+    "gm__game": {
+     "same": 7,
+     "differ": 0
+    },
+    "lb": {
+     "same": 6,
+     "differ": 1
+    },
+    "manifest": {
+     "same": 0,
+     "differ": 1
+    },
+    "pw__avail": {
+     "same": 7,
+     "differ": 0
+    },
+    "pw__cross": {
+     "same": 0,
+     "differ": 7
+    },
+    "pw__legacy": {
+     "same": 0,
+     "differ": 7
+    },
+    "pw__player": {
+     "same": 0,
+     "differ": 7
+    },
+    "pw__role": {
+     "same": 7,
+     "differ": 0
+    },
+    "pw__scheme_player": {
+     "same": 7,
+     "differ": 0
+    },
+    "pw__unplayed": {
+     "same": 7,
+     "differ": 0
+    },
+    "tw__game_team": {
+     "same": 7,
+     "differ": 0
+    },
+    "tw__role_team": {
+     "same": 7,
+     "differ": 0
+    },
+    "tw__scheme_def": {
+     "same": 7,
+     "differ": 0
+    },
+    "tw__scheme_off": {
+     "same": 7,
+     "differ": 0
+    },
+    "tw__scheme_oracle": {
+     "same": 7,
+     "differ": 0
+    },
+    "tw__team": {
+     "same": 7,
+     "differ": 0
+    },
+    "tw__team_def": {
+     "same": 7,
+     "differ": 0
+    }
+   },
+   "v20": {
+    "bm": {
+     "same": 1,
+     "differ": 6
+    },
+    "gm__game": {
+     "same": 7,
+     "differ": 0
+    },
+    "lb": {
+     "same": 7,
+     "differ": 0
+    },
+    "manifest": {
+     "same": 0,
+     "differ": 1
+    },
+    "pw__avail": {
+     "same": 7,
+     "differ": 0
+    },
+    "pw__cross": {
+     "same": 7,
+     "differ": 0
+    },
+    "pw__legacy": {
+     "same": 0,
+     "differ": 7
+    },
+    "pw__player": {
+     "same": 7,
+     "differ": 0
+    },
+    "pw__role": {
+     "same": 7,
+     "differ": 0
+    },
+    "pw__scheme_player": {
+     "same": 7,
+     "differ": 0
+    },
+    "pw__unplayed": {
+     "same": 7,
+     "differ": 0
+    },
+    "tw__game_team": {
+     "same": 7,
+     "differ": 0
+    },
+    "tw__role_team": {
+     "same": 7,
+     "differ": 0
+    },
+    "tw__scheme_def": {
+     "same": 7,
+     "differ": 0
+    },
+    "tw__scheme_off": {
+     "same": 7,
+     "differ": 0
+    },
+    "tw__scheme_oracle": {
+     "same": 7,
+     "differ": 0
+    },
+    "tw__team": {
+     "same": 7,
+     "differ": 0
+    },
+    "tw__team_def": {
+     "same": 7,
+     "differ": 0
+    }
+   }
+  },
+  "next_row": {
+   "keys": 1748,
+   "champion_cols_registry": 86,
+   "matrix_legacy": 57,
+   "row_keep_gap_cols": [
+    "om_newqb"
+   ],
+   "champion_keys_not_overwritten_by_regame": [
+    "om_newqb",
+    "om_qvol",
+    "qb_good",
+    "qbq_x_tsh",
+    "qbq_x_xtgt",
+    "rain_mm"
+   ],
+   "of_those_read_by_the_export": [
+    "om_newqb",
+    "om_qvol",
+    "qb_good",
+    "qbq_x_tsh",
+    "qbq_x_xtgt"
+   ],
+   "of_those_in_ROW_KEEP": [
+    "om_newqb"
+   ],
+   "legacy_keys_in_next_row": 57,
+   "export_columns": 1738,
+   "export_cols_not_in_row_or_legacy": [
+    "qbd_x",
+    "qd_x",
+    "qsw_x",
+    "rn1_x",
+    "rn1t_x",
+    "vet_x",
+    "w15_x"
+   ]
+  },
+  "next_row_unoverwritten_cols_vs_v21_matrix_row_of_week_plus1": {
+   "om_newqb": {
+    "pairs": 13710,
+    "equal": 13710,
+    "share_equal": 1.0,
+    "max_abs": 0.0
+   },
+   "om_qvol": {
+    "pairs": 13710,
+    "equal": 13710,
+    "share_equal": 1.0,
+    "max_abs": 0.0
+   },
+   "qb_good": {
+    "pairs": 13710,
+    "equal": 2276,
+    "share_equal": 0.166,
+    "max_abs": 0.0535
+   },
+   "qbq_x_tsh": {
+    "pairs": 13710,
+    "equal": 2735,
+    "share_equal": 0.1995,
+    "max_abs": 0.0161
+   },
+   "qbq_x_xtgt": {
+    "pairs": 13710,
+    "equal": 2733,
+    "share_equal": 0.1993,
+    "max_abs": 0.5472
+   }
+  }
+ },
+ "gap0_remade": {
+  "col": "om_newqb",
+  "origins": 78,
+  "values": 13586,
+  "differ_from_v19_file": 0
+ },
+ "own_remade": {
+  "files": [
+   ".cache/futurenext/v21/own/research_later_weeks_rows.json.gz",
+   ".cache/futurenext/v21/own/research_ros_stack_mean.json.gz"
+  ],
+  "rows": 78715,
+  "origins": 22830,
+  "te_reproduces_v19": {
+   "rows": 17558,
+   "max_abs": 0.0
+  },
+  "wr_h1_5_rows_v19_v21": [
+   37835,
+   38158
+  ],
+  "wr_lost_gained": [
+   47,
+   370
+  ],
+  "rowset": {
+   "h1": {
+    "frame_v19": 7954,
+    "own_rows_v21": 8023,
+    "frame_rows_without_v21_own_row": 9,
+    "v21_rows_not_in_frame": 78,
+    "lost_players": [
+     "00-0033114",
+     "00-0033589",
+     "00-0034052",
+     "00-0036387",
+     "00-0038640",
+     "00-0038938",
+     "00-0040646"
+    ],
+    "lost_by_season": {
+     "2021": 4,
+     "2022": 0,
+     "2023": 1,
+     "2024": 2,
+     "2025": 1,
+     "2026": 1
+    },
+    "lost_rows": [
+     "2021|7|00-0033114|1",
+     "2021|11|00-0033114|1",
+     "2021|11|00-0034052|1",
+     "2021|14|00-0033114|1",
+     "2023|12|00-0036387|1",
+     "2024|5|00-0033589|1",
+     "2024|11|00-0038640|1",
+     "2025|6|00-0038938|1",
+     "2026|9|00-0040646|1"
+    ]
+   },
+   "h1_5": {
+    "frame_v19": 34747,
+    "own_rows_v21": 35053,
+    "frame_rows_without_v21_own_row": 46,
+    "v21_rows_not_in_frame": 352,
+    "lost_players": [
+     "00-0033114",
+     "00-0033375",
+     "00-0033589",
+     "00-0034052",
+     "00-0036133",
+     "00-0036387",
+     "00-0038640",
+     "00-0038938",
+     "00-0040646"
+    ],
+    "lost_by_season": {
+     "2021": 22,
+     "2022": 4,
+     "2023": 4,
+     "2024": 7,
+     "2025": 1,
+     "2026": 8
+    }
+   },
+   "player_origins": {
+    "frame_v19": 10165,
+    "without_v21_own": 2,
+    "which": [
+     "2026|8|00-0040646",
+     "2026|9|00-0040646"
+    ]
+   },
+   "max_w0_by_season": {
+    "2021": 15,
+    "2022": 15,
+    "2023": 15,
+    "2024": 15,
+    "2025": 15,
+    "2026": 10
+   }
+  },
+  "last_origin_2026": 10
+ },
+ "selftest_v20_2021": {
+  "season": 2021,
+  "entries": [
+   2321,
+   2321
+  ],
+  "same_keys": true,
+  "fields": {
+   "RO": {
+    "values": 17977,
+    "differ": 0,
+    "max_abs": 0.0
+   },
+   "P1": {
+    "values": 12941,
+    "differ": 0,
+    "max_abs": 0.0
+   },
+   "own": {
+    "values": 11976,
+    "differ": 0,
+    "max_abs": 0.0
+   },
+   "L_later": {
+    "values": 4642,
+    "differ": 0,
+    "max_abs": 0.0
+   },
+   "old": {
+    "values": 27458,
+    "differ": 0,
+    "max_abs": 0.0
+   },
+   "NT": {
+    "values": 13926,
+    "differ": 0,
+    "max_abs": 0.0
+   },
+   "L_this": {
+    "values": 6963,
+    "differ": 0,
+    "max_abs": 0.0
+   },
+   "team1": {
+    "values": 2321,
+    "differ": 0,
+    "max_abs": 0.0
+   },
+   "neu": {
+    "values": 4642,
+    "differ": 0,
+    "max_abs": 0.0
+   },
+   "this0": {
+    "values": 13926,
+    "differ": 0,
+    "max_abs": 0.0
+   },
+   "N": {
+    "values": 6569,
+    "differ": 0,
+    "max_abs": 0.0
+   },
+   "team0": {
+    "values": 2321,
+    "differ": 0,
+    "max_abs": 0.0
+   }
+  }
+ },
+ "files_sha256": {
+  ".cache/futurenext/v21/fm_WR_2021.json": "17b94fc5dc53b53d085783a6611b9d8ec72e4a5e3fac6411f4a3aa1c50d42ff2",
+  ".cache/futurenext/v21/fm_WR_2022.json": "282ea0da22d2ffd4307feb14339d2fa2c8e4087aced022d0c3a7105e1bb42723",
+  ".cache/futurenext/v21/fm_WR_2023.json": "a7d6480a5c511b1194c45b5e9c8329fc43dbf90767867932811086281332f834",
+  ".cache/futurenext/v21/fm_WR_2024.json": "ff7fb49322da4022eca916aebbe7574e647f72f5f30a86a17125a9f1f5b8c8d7",
+  ".cache/futurenext/v21/fm_WR_2025.json": "ef55da9422917501a7b8b6c1ef0e2cd141dbd37fb21e4184ff17d8452b0ef5b6",
+  ".cache/futurenext/v21/fm_WR_2026.json": "aa484a20e51d15a5c1ea753f6ebb0877889ac436f2ec584d2b286d419905f7fb",
+  ".cache/futurenext/v21/own/research_later_weeks_rows.json.gz": "07f1285564c5e000d0559d7c5e0c02589ee3c4f304dc9e635ee5e78ef23ed664",
+  ".cache/futurenext/v21/own/research_ros_stack_mean.json.gz": "801166cd925723c77c4348fb261c075fe3345540c5d9be1133d79745d0f32e24"
+ },
+ "counts": {
+  "2021": {
+   "entries_stored": 2321,
+   "entries_v21": 2321,
+   "present_stored_v21_lost": {
+    "N": [
+     2124,
+     2124,
+     0
+    ],
+    "neu": [
+     2321,
+     2321,
+     0
+    ],
+    "P1": [
+     2124,
+     2124,
+     0
+    ],
+    "own": [
+     1931,
+     1936,
+     0
+    ],
+    "L_this": [
+     2321,
+     2321,
+     0
+    ],
+    "L_later": [
+     2321,
+     2321,
+     0
+    ],
+    "this0": [
+     2321,
+     2321,
+     0
+    ],
+    "NT": [
+     2321,
+     2321,
+     0
+    ]
+   }
+  },
+  "2022": {
+   "entries_stored": 2275,
+   "entries_v21": 2275,
+   "present_stored_v21_lost": {
+    "N": [
+     2083,
+     2083,
+     0
+    ],
+    "neu": [
+     2275,
+     2275,
+     0
+    ],
+    "P1": [
+     2083,
+     2083,
+     0
+    ],
+    "own": [
+     1738,
+     1746,
+     0
+    ],
+    "L_this": [
+     2275,
+     2275,
+     0
+    ],
+    "L_later": [
+     2275,
+     2275,
+     0
+    ],
+    "this0": [
+     2275,
+     2275,
+     0
+    ],
+    "NT": [
+     2275,
+     2275,
+     0
+    ]
+   }
+  },
+  "2023": {
+   "entries_stored": 2204,
+   "entries_v21": 2204,
+   "present_stored_v21_lost": {
+    "N": [
+     2007,
+     2007,
+     0
+    ],
+    "neu": [
+     2204,
+     2204,
+     0
+    ],
+    "P1": [
+     2007,
+     2007,
+     0
+    ],
+    "own": [
+     1825,
+     1854,
+     0
+    ],
+    "L_this": [
+     2204,
+     2204,
+     0
+    ],
+    "L_later": [
+     2204,
+     2204,
+     0
+    ],
+    "this0": [
+     2204,
+     2204,
+     0
+    ],
+    "NT": [
+     2204,
+     2204,
+     0
+    ]
+   }
+  },
+  "2024": {
+   "entries_stored": 2228,
+   "entries_v21": 2228,
+   "present_stored_v21_lost": {
+    "N": [
+     2030,
+     2030,
+     0
+    ],
+    "neu": [
+     2228,
+     2228,
+     0
+    ],
+    "P1": [
+     2030,
+     2030,
+     0
+    ],
+    "own": [
+     1739,
+     1753,
+     0
+    ],
+    "L_this": [
+     2228,
+     2228,
+     0
+    ],
+    "L_later": [
+     2228,
+     2228,
+     0
+    ],
+    "this0": [
+     2228,
+     2228,
+     0
+    ],
+    "NT": [
+     2228,
+     2228,
+     0
+    ]
+   }
+  },
+  "2025": {
+   "entries_stored": 2225,
+   "entries_v21": 2225,
+   "present_stored_v21_lost": {
+    "N": [
+     2040,
+     2040,
+     0
+    ],
+    "neu": [
+     2225,
+     2225,
+     0
+    ],
+    "P1": [
+     2040,
+     2040,
+     0
+    ],
+    "own": [
+     1841,
+     1843,
+     0
+    ],
+    "L_this": [
+     2225,
+     2225,
+     0
+    ],
+    "L_later": [
+     2225,
+     2225,
+     0
+    ],
+    "this0": [
+     2225,
+     2225,
+     0
+    ],
+    "NT": [
+     2225,
+     2225,
+     0
+    ]
+   }
+  },
+  "2026": {
+   "entries_stored": 2333,
+   "entries_v21": 2333,
+   "present_stored_v21_lost": {
+    "N": [
+     2140,
+     2140,
+     0
+    ],
+    "neu": [
+     2333,
+     2333,
+     0
+    ],
+    "P1": [
+     2140,
+     2140,
+     0
+    ],
+    "own": [
+     1091,
+     1092,
+     2
+    ],
+    "L_this": [
+     2333,
+     2333,
+     0
+    ],
+    "L_later": [
+     2333,
+     2333,
+     0
+    ],
+    "this0": [
+     2333,
+     2333,
+     0
+    ],
+    "NT": [
+     2333,
+     2333,
+     0
+    ]
+   }
+  }
+ },
+ "missing_player_origins": [],
+ "extra_player_origins": [],
+ "own_lost": [
+  "2026|8|00-0040646",
+  "2026|9|00-0040646"
+ ],
+ "moves_pooled": {
+  "N_med": {
+   "n": 12424,
+   "mean_abs": 0.1247,
+   "p90_abs": 0.3013,
+   "max_abs": 0.908,
+   "share_0.05+": 0.6353,
+   "share_0.5+": 0.0162
+  },
+  "N_mean": {
+   "n": 12424,
+   "mean_abs": 0.1361,
+   "p90_abs": 0.3173,
+   "max_abs": 1.0435,
+   "share_0.05+": 0.6778,
+   "share_0.5+": 0.0214
+  },
+  "neu_med": {
+   "n": 13586,
+   "mean_abs": 0.1065,
+   "p90_abs": 0.2594,
+   "max_abs": 0.833,
+   "share_0.05+": 0.5911,
+   "share_0.5+": 0.0094
+  },
+  "P1_med": {
+   "n": 12424,
+   "mean_abs": 0.0907,
+   "p90_abs": 0.2157,
+   "max_abs": 0.6545,
+   "share_0.05+": 0.5693,
+   "share_0.5+": 0.002
+  },
+  "P1_mean": {
+   "n": 12424,
+   "mean_abs": 0.1004,
+   "p90_abs": 0.2344,
+   "max_abs": 0.8057,
+   "share_0.05+": 0.6017,
+   "share_0.5+": 0.0043
+  },
+  "L_this_med": {
+   "n": 13586,
+   "mean_abs": 0.0658,
+   "p90_abs": 0.1627,
+   "max_abs": 0.8937,
+   "share_0.05+": 0.4543,
+   "share_0.5+": 0.0019
+  },
+  "own_L_med": {
+   "n": 10163,
+   "mean_abs": 0.0355,
+   "p90_abs": 0.0872,
+   "max_abs": 0.7881,
+   "share_0.05+": 0.222,
+   "share_0.5+": 0.0002
+  },
+  "own_N_med": {
+   "n": 9291,
+   "mean_abs": 0.0354,
+   "p90_abs": 0.0887,
+   "max_abs": 0.7931,
+   "share_0.05+": 0.2227,
+   "share_0.5+": 0.0001
+  },
+  "own_neu_med": {
+   "n": 10163,
+   "mean_abs": 0.036,
+   "p90_abs": 0.0893,
+   "max_abs": 0.7976,
+   "share_0.05+": 0.2244,
+   "share_0.5+": 0.0004
+  },
+  "own_N_mean": {
+   "n": 9291,
+   "mean_abs": 0.0528,
+   "p90_abs": 0.1211,
+   "max_abs": 1.0125,
+   "share_0.05+": 0.3588,
+   "share_0.5+": 0.0015
+  },
+  "switch_P1_minus_N_v21": {
+   "n": 12424,
+   "mean_abs": 0.273,
+   "p90_abs": 0.6051,
+   "max_abs": 3.6028,
+   "share_0.05+": 0.8293,
+   "share_0.5+": 0.1528
+  },
+  "switch_P1_minus_N_stored": {
+   "n": 12424,
+   "mean_abs": 0.2755,
+   "p90_abs": 0.6112,
+   "max_abs": 3.7092,
+   "share_0.05+": 0.8359,
+   "share_0.5+": 0.1572
+  }
+ },
+ "moves_by_season": {
+  "2021": {
+   "N_med": {
+    "n": 2124,
+    "mean_abs": 0.0242,
+    "p90_abs": 0.0771,
+    "max_abs": 0.6169,
+    "share_0.05+": 0.1361,
+    "share_0.5+": 0.0005
+   },
+   "P1_med": {
+    "n": 2124,
+    "mean_abs": 0.0257,
+    "p90_abs": 0.0672,
+    "max_abs": 0.5159,
+    "share_0.05+": 0.1384,
+    "share_0.5+": 0.0005
+   }
+  },
+  "2022": {
+   "N_med": {
+    "n": 2083,
+    "mean_abs": 0.103,
+    "p90_abs": 0.2528,
+    "max_abs": 0.7835,
+    "share_0.05+": 0.5905,
+    "share_0.5+": 0.011
+   },
+   "P1_med": {
+    "n": 2083,
+    "mean_abs": 0.0747,
+    "p90_abs": 0.1805,
+    "max_abs": 0.5291,
+    "share_0.05+": 0.5026,
+    "share_0.5+": 0.0014
+   }
+  },
+  "2023": {
+   "N_med": {
+    "n": 2007,
+    "mean_abs": 0.1408,
+    "p90_abs": 0.3064,
+    "max_abs": 0.8179,
+    "share_0.05+": 0.7394,
+    "share_0.5+": 0.0149
+   },
+   "P1_med": {
+    "n": 2007,
+    "mean_abs": 0.1014,
+    "p90_abs": 0.219,
+    "max_abs": 0.5741,
+    "share_0.05+": 0.6577,
+    "share_0.5+": 0.0015
+   }
+  },
+  "2024": {
+   "N_med": {
+    "n": 2030,
+    "mean_abs": 0.1337,
+    "p90_abs": 0.2864,
+    "max_abs": 0.6889,
+    "share_0.05+": 0.7409,
+    "share_0.5+": 0.0123
+   },
+   "P1_med": {
+    "n": 2030,
+    "mean_abs": 0.0942,
+    "p90_abs": 0.2046,
+    "max_abs": 0.47,
+    "share_0.05+": 0.6473,
+    "share_0.5+": 0.0
+   }
+  },
+  "2025": {
+   "N_med": {
+    "n": 2040,
+    "mean_abs": 0.1532,
+    "p90_abs": 0.3183,
+    "max_abs": 0.7875,
+    "share_0.05+": 0.775,
+    "share_0.5+": 0.0123
+   },
+   "P1_med": {
+    "n": 2040,
+    "mean_abs": 0.1102,
+    "p90_abs": 0.2299,
+    "max_abs": 0.5552,
+    "share_0.05+": 0.7093,
+    "share_0.5+": 0.0005
+   }
+  },
+  "2026": {
+   "N_med": {
+    "n": 2140,
+    "mean_abs": 0.1947,
+    "p90_abs": 0.3939,
+    "max_abs": 0.908,
+    "share_0.05+": 0.8435,
+    "share_0.5+": 0.0453
+   },
+   "P1_med": {
+    "n": 2140,
+    "mean_abs": 0.139,
+    "p90_abs": 0.2853,
+    "max_abs": 0.6545,
+    "share_0.05+": 0.7715,
+    "share_0.5+": 0.0079
+   }
+  }
+ },
+ "logs": [
+  ".cache/futurenext/log/wr_v21_own.log",
+  ".cache/futurenext/log/wr_v21_check.log",
+  ".cache/futurenext/log/wr_v21_score_2021,2022,2023.log",
+  ".cache/futurenext/log/wr_v21_score_2024,2025,2026.log",
+  ".cache/futurenext/log/wr_v21_selftest_2021.log"
+ ],
+ "process_minutes": {
+  "own": 2,
+  "score": 22,
+  "selftest": 2
+ },
+ "open_issues_for_task_2": [
+  "The scorer (score_a.py load/evaluate) reads fm files from .cache/futuremodel (FM19) and .cache/futurenext/v20 (FM20): it must be pointed at .cache/futurenext/v21/fm_WR_<season>.json for WR without editing score_a.py (don't-touch): a wrapper that sets its paths, as rb_v20.py does for frame.py.",
+  "Graded rows and actual points come from the v19 frame file basecheap/.cache/tridirect/frame/research_later_weeks_rows.json.gz (score.py ROWS). The own-model frame's graded row set is version-dependent: 9 of the frame's 7,954 WR week +1 rows (weeks 3-15) have no v21 own-model row, 78 v21 rows are not in the frame (.cache/futurenext/v21/own_rowset.json). The registration fixes the scored rows at the first run's 7,943: keep that set, count and name any difference.",
+  "Two player-origins lose `own` on v21 (2026|8|00-0040646, 2026|9|00-0040646): where the scorer needs own for the control's 0.30 share in weeks +2..+5, these rows fall back as score.py does for a missing own; count them.",
+  "`old` in the v21 files is the version-19 frame's number: the version-21 control must be built from N / neu / L_this / L_later (as score_a's v20 path does for RB), never from `old`.",
+  "2026 own values stop at build week 10 in both versions (own-model frame's last origin); unchanged from the first run.",
+  "Diagnostic wr_v20_stored_reproduces is the scorer's own (stored values -> +0.344% z 3.67); this task's self-test shows only that the value path reproduces the stored 2021 file exactly."
+ ],
+ "owner_decisions": {
+  "read": [
+   "worktree reports/owner_decisions.jsonl (79 lines)",
+   "origin/main (79 lines, identical)",
+   "origin/claude/derive-constants (84 lines; line 81 is the binding line)"
+  ],
+  "binding": "{\"date\": \"2026-12-26\", \"quote\": \"Re-check, then on (Recommended)\", ... \"binds\": [\"data/next_week_switch.json WR\"]}",
+  "conflict_with_brief": "none found"
+ }
+}
