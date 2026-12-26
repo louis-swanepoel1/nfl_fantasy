@@ -115,7 +115,15 @@ he plays. No accuracy claim: Week 16 is not graded in the stores.
 ## Gate, tests, docs (numpy hidden, network blocked)
 
 - **Touched suites** (T1): 13 suites, 465 tests, OK with numpy hidden and with numpy.
-- **Offline gate** (`scripts/dev/gate.py --no-numpy`): GATE_RESULT
+- **Offline gate** (`scripts/dev/gate.py --no-numpy`, 174 modules from board.yml's lists, run 14:27 to 14:34 SAST after
+  the docs change): **4,317 tests OK, 103 skipped** (415 s). T1's earlier run had one failure (test_offline's rule-1
+  formula test), fixed in b0450c34 as described above; this run includes the fix.
+- **Numpy suites this change touches** (venv python, as CI's numpy job; 14:34 to 14:36 SAST): test_wr_carry,
+  test_share_split, test_offline, test_own_model, test_fs_champ, test_rain_switch, test_blend_live, test_blend_model,
+  test_features_store, test_fs_live, test_train_workflow, test_challengers: **657 tests OK, 1 skipped**.
+- **The rule breaks a test:** setting `WR_CARRY_ON` back to False fails
+  `test_wr_carry.Shipped.test_committed_switch_is_on_at_wr_only` (T1).
+- **Browser suite:** not run (no page change).
 - **docs_check** (`scripts/dev/docs_check.py`): missing lines and tokens 0.
 
 ## After the merge: what goes to blend-train (the owner approves the push; never done by an agent)
