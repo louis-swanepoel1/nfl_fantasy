@@ -3,6 +3,7 @@ cache, no numpy."""
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import textwrap
@@ -342,6 +343,105 @@ class RulesSplit(unittest.TestCase):
             t = DC.targets(Path(d))
             self.assertEqual(t[:3], ["CLAUDE.md", ".claude/rules/auto-subs.md", ".claude/rules/page.md"])
             self.assertIn("reports/rules_detail.md", t)
+
+
+ARCH_CLAUDE = "# Title\n- keep rule `keep.x`\n- old rule `gone.y` at 3%\n"
+ARCH_RULES = '---\npaths:\n  - "scripts/x.py"\n---\n- rules line `r.z` at 4 days\n- second rules line\n'
+
+
+def archive_case(new_claude="# Title\n- keep rule `keep.x`\n", new_rules=ARCH_RULES, archive=None):
+    """New and old files (path -> text) for docs_check.check: the old CLAUDE.md and rules file above."""
+    new = {"CLAUDE.md": new_claude, ".claude/rules/page.md": new_rules, "reports/rules_detail.md": "# Detail\n",
+           "BACKLOG.md": "# Backlog\n", "reports/backlog_archive.md": "# Archive\n"}
+    new.update({f"reports/archive/{k}": v for k, v in (archive or {}).items()})
+    old = {"CLAUDE.md": ARCH_CLAUDE, "BACKLOG.md": "# Backlog\n", ".claude/rules/page.md": ARCH_RULES}
+    return new, old
+
+
+def total(new, old):
+    rows, missing = DC.check(new, old)
+    return sum(len(v) for v in missing.values()), missing
+
+
+class DocsArchive(unittest.TestCase):
+    """docs_check reads the per-branch archive files (reports/archive/*.md; owner, 27 Dec 2026: "Build both
+    (Recommended)") as well as rules_detail.md, for the line and the token check, CLAUDE.md and rules files."""
+
+    def test_a_claude_line_found_only_in_an_archive_file_passes(self):
+        new, old = archive_case(archive={"2026-12-27-x.md": "## From CLAUDE.md\n- old rule `gone.y` at 3%\n"})
+        self.assertEqual(total(new, old)[0], 0)
+
+    def test_a_claude_line_removed_and_found_nowhere_is_missing(self):
+        n, missing = total(*archive_case())
+        self.assertEqual(missing["line: CLAUDE.md"], ["- old rule `gone.y` at 3%"])
+        self.assertIn("`gone.y`", missing["token: CLAUDE.md"])
+        self.assertGreater(n, 0)
+
+    def test_a_rules_line_found_only_in_an_archive_file_passes(self):
+        cut = '---\npaths:\n  - "scripts/x.py"\n---\n- second rules line\n'
+        new, old = archive_case(new_rules=cut, archive={
+            "2026-12-27-x.md": "## From CLAUDE.md\n- old rule `gone.y` at 3%\n",
+            "2026-12-28-claude-y.md": "## From .claude/rules/page.md\n- rules line `r.z` at 4 days\n"})
+        self.assertEqual(total(new, old)[0], 0)
+
+    def test_a_rules_line_removed_and_found_nowhere_is_missing(self):
+        cut = '---\npaths:\n  - "scripts/x.py"\n---\n- second rules line\n'
+        new, old = archive_case(new_rules=cut, archive={"2026-12-27-x.md": "- old rule `gone.y` at 3%\n"})
+        n, missing = total(new, old)
+        self.assertEqual(missing["line: .claude/rules/*.md"], ["- rules line `r.z` at 4 days"])
+        self.assertEqual(missing["token: .claude/rules/*.md"], ["4 days", "`r.z`"])
+        self.assertEqual(n, 3)
+
+    def test_a_token_found_only_in_an_archive_file_passes(self):
+        # the line is reworded in CLAUDE.md (so the line itself sits in the archive); its token only there too
+        new, old = archive_case(new_claude="# Title\n- keep rule `keep.x`\n- new rule at 3%\n",
+                                archive={"2026-12-27-x.md": "- old rule `gone.y` at 3%\n"})
+        self.assertEqual(total(new, old)[0], 0)
+        new["reports/archive/2026-12-27-x.md"] = "- old rule at 3%\n- old rule `gone.y` at 3%x\n"
+        n, missing = total(new, old)
+        self.assertEqual(missing["token: CLAUDE.md"], [])     # `gone.y` is found in the archive file
+        self.assertEqual(missing["line: CLAUDE.md"], ["- old rule `gone.y` at 3%"])
+
+    def test_archive_files_are_found_at_run_time_and_none_is_fine(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for p, t in archive_case()[0].items():
+                (root / p).parent.mkdir(parents=True, exist_ok=True)
+                (root / p).write_text(t)
+            self.assertEqual(DC.archive_files(root), [])
+            self.assertEqual(set(DC.new_files(root)), set(archive_case()[0]))
+            self.assertEqual(total(DC.new_files(root), archive_case()[1])[1]["line: CLAUDE.md"],
+                             ["- old rule `gone.y` at 3%"])
+            (root / "reports" / "archive").mkdir()
+            (root / "reports" / "archive" / "README.md").write_text("What this folder is.\n")
+            self.assertEqual(DC.archive_files(root), [])
+            (root / "reports" / "archive" / "2026-12-28-b.md").write_text("- old rule `gone.y` at 3%\n")
+            (root / "reports" / "archive" / "2026-12-27-a.md").write_text("x\n")
+            self.assertEqual(DC.archive_files(root), ["reports/archive/2026-12-27-a.md",
+                                                      "reports/archive/2026-12-28-b.md"])
+            self.assertIn("reports/archive/2026-12-28-b.md", DC.targets(root))
+            self.assertEqual(total(DC.new_files(root), archive_case()[1])[0], 0)
+
+    def test_old_rules_files_are_read_at_the_base_ref(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            git = lambda *a: subprocess.run(["git", *a], cwd=root, capture_output=True, text=True, check=True)
+            git("init", "-q")
+            git("config", "user.email", "t@example.com")
+            git("config", "user.name", "t")
+            (root / "CLAUDE.md").write_text(ARCH_CLAUDE)
+            (root / "BACKLOG.md").write_text("# Backlog\n")
+            git("add", ".")
+            git("commit", "-qm", "no rules folder")
+            self.assertEqual(set(DC.old_files("HEAD", root)), {"CLAUDE.md", "BACKLOG.md"})
+            (root / ".claude" / "rules").mkdir(parents=True)
+            (root / ".claude" / "rules" / "page.md").write_text(ARCH_RULES)
+            (root / ".claude" / "rules" / "notes.txt").write_text("x\n")
+            git("add", ".")
+            git("commit", "-qm", "rules")
+            old = DC.old_files("HEAD", root)
+            self.assertEqual(sorted(old), [".claude/rules/page.md", "BACKLOG.md", "CLAUDE.md"])
+            self.assertEqual(old[".claude/rules/page.md"], ARCH_RULES)
 
 
 if __name__ == "__main__":
