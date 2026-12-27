@@ -1,6 +1,8 @@
-"""Offline tests for scripts/derived_calib.py: the calib-season derived values behind one switch.
+"""Offline tests for scripts/derived_calib.py: the calib-season derived values, each part behind its own switch.
 
-Off (the default): every wired number is byte-identical to before the wiring (own_model fit,
+Shipped: own_model.RIDGE on at QB and DEF only (owner, 27 Dec 2026; reports/calib_season_on.md Step 1),
+matrix.RIDGE on, own_model.RIDGE WR and sim.SEASON_SHARE off (today's very object).
+Off (every part off, as before the wiring): every wired number is byte-identical to before the wiring (own_model fit,
 median fit and predictions at QB/WR/DEF, matrix.fit at QB/K/DEF/WR, sim.fit), the accessor hands
 back today's objects, and the cache fingerprints are today's. On: each derived value is read,
 exactly (a fit on the switch equals a fit with the constant set to the derived value), and
@@ -74,9 +76,60 @@ def numbers() -> dict:
     return out
 
 
+OFF = {"own_model.RIDGE": False, "matrix.RIDGE": False, "sim.SEASON_SHARE": False}
+
+
+class Shipped(unittest.TestCase):
+    """The state on the branch: step 1 on (QB 1000, DEF 100; matrix.RIDGE), WR and the sim's season weights off."""
+
+    def test_shipped_switch_table(self):
+        self.assertEqual(DC.ON, {"own_model.RIDGE": ("QB", "DEF"), "matrix.RIDGE": True, "sim.SEASON_SHARE": False})
+
+    def test_qb_and_def_shrink_on_rest_today(self):
+        self.assertEqual(OM.ridge("QB"), 1000.0)
+        self.assertEqual(OM.ridge("DEF"), 100.0)
+        for p in ("RB", "WR", "TE", "K"):
+            self.assertEqual(OM.ridge(p), OM.RIDGE[p])
+        self.assertEqual(OM.RIDGE, {"QB": 1.0, "RB": 1.0, "WR": 1.0, "TE": 1.0, "K": 1.0, "DEF": 1.0})
+        self.assertEqual((M.ridge(("QB",)), M.ridge(("K",)), M.ridge(("DEF",))), (1000.0, 10.0, 3.0))
+        self.assertIs(M.ridge(("WR",)), M.RIDGE)
+
+    def test_off_parts_hand_back_todays_very_object(self):
+        today = object()
+        self.assertIs(DC.get("own_model.RIDGE", today, "WR"), today)
+        self.assertIs(DC.get("sim.SEASON_SHARE", today), today)
+        for back in range(-1, 9):
+            self.assertEqual(sim.fit_share(2025 - back, 2025), sim.season_share(2025 - back, 2025))
+
+    def test_wr_and_sim_numbers_byte_identical_to_before(self):
+        got = numbers()
+        for k in ("om_WR", "om_pred_WR", "om_median_WR", "mx_WR", "sim_fit"):
+            self.assertEqual(got[k], BEFORE[k], k)
+        for k in ("om_QB", "om_pred_QB", "om_DEF", "om_pred_DEF", "mx_QB", "mx_K", "mx_DEF"):
+            self.assertNotEqual(got[k], BEFORE[k], k)
+
+    def test_only_qb_and_def_cache_keys_move(self):
+        m = {"names": ["a"], "n": 10, "beta": [0.1, 0.2]}
+        on = {p: (OM.median_cfg(p), OM.pe_cfg(p), OM.median_key(m, p)) for p in OM.RIDGE}
+        with mock.patch.object(DC, "ON", OFF):
+            off = {p: (OM.median_cfg(p), OM.pe_cfg(p), OM.median_key(m, p)) for p in OM.RIDGE}
+        self.assertEqual(sorted(p for p in OM.RIDGE if on[p] != off[p]), ["DEF", "QB"])
+
+    def test_blend_export_spec_still_records_todays_ridge(self):
+        import blend_model as BM
+        before = {p: BM.champion_version(p) for p in ("RB", "WR", "TE")}
+        with mock.patch.object(DC, "ON", OFF):
+            self.assertEqual({p: BM.champion_version(p) for p in ("RB", "WR", "TE")}, before)
+
+
 class Off(unittest.TestCase):
+    def setUp(self):
+        p = mock.patch.object(DC, "ON", OFF)
+        p.start()
+        self.addCleanup(p.stop)
+
     def test_switch_is_off(self):
-        self.assertIs(DC.ON, False)
+        self.assertFalse(any(DC.on_for(n, k) for n in DC.DERIVED for k in (None, "QB", "WR", "DEF", "K")))
 
     def test_accessor_returns_todays_objects(self):
         for name, d in DC.DERIVED.items():
@@ -110,6 +163,10 @@ class Off(unittest.TestCase):
         self.assertNotEqual(got, BEFORE)
         self.assertNotEqual(OM.median_cfg("WR")[3], 3.0)       # restored after the patch
 
+    def test_a_bare_false_switch_is_off_too(self):
+        with mock.patch.object(DC, "ON", False):
+            self.assertEqual(numbers(), BEFORE)
+
 
 class On(unittest.TestCase):
     def setUp(self):
@@ -142,7 +199,7 @@ class On(unittest.TestCase):
         on = {p: OM.fit(rs, p, 2025)["beta"] for p in ("QB", "WR", "DEF")}
         on_mx = M.fit(rs, ("K",), 2025, ["vol", "recent", "implied"])["beta"]
         on_sim = sim.fit(sim_rows(), 2025, 8)
-        with mock.patch.object(DC, "ON", False), \
+        with mock.patch.object(DC, "ON", OFF), \
                 mock.patch.dict(OM.RIDGE, DC.DERIVED["own_model.RIDGE"]), \
                 mock.patch.object(M, "RIDGE", 10.0), \
                 mock.patch.object(sim, "SEASON_SHARE", DC.DERIVED["sim.SEASON_SHARE"]):
@@ -157,7 +214,7 @@ class On(unittest.TestCase):
         self.assertEqual(OM.pe_cfg("RB")[3], OM.RIDGE["RB"])
         m = {"names": ["a"], "n": 10, "beta": [0.1, 0.2]}
         key_on = OM.median_key(m, "WR")
-        with mock.patch.object(DC, "ON", False):
+        with mock.patch.object(DC, "ON", OFF):
             self.assertNotEqual(OM.median_key(m, "WR"), key_on)
 
     @unittest.skipIf(C is None, "numpy not installed")
@@ -180,8 +237,9 @@ class TestChallengersFollowTheSwitch(unittest.TestCase):
 
     def test_fingerprint_is_todays_when_off_and_moves_when_on(self):
         import challengers as CH
-        self.assertEqual(CH.model_config()["ridge"], dict(OM.RIDGE))
-        off = json.dumps(CH.model_config(), sort_keys=True, default=str)
+        with mock.patch.object(DC, "ON", OFF):
+            self.assertEqual(CH.model_config()["ridge"], dict(OM.RIDGE))
+            off = json.dumps(CH.model_config(), sort_keys=True, default=str)
         with mock.patch.object(DC, "ON", True):
             on = CH.model_config()
             self.assertEqual(on["ridge"]["QB"], 1000.0)
