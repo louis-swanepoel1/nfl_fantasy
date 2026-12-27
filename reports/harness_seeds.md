@@ -54,3 +54,26 @@ the suite passes. A later edit to protocol.py has the same trap.
 Files: `scripts/protocol.py`, `tests/test_protocol.py` (additions only), `CLAUDE.md` (one bullet),
 `reports/rules_detail.md` (one bullet under Adoption), `reports/derivation_protocol.md` (one line). Nothing
 under data/, no model, no board build, no switch.
+
+## Task 2: R5b, per-branch archive files and docs_check reading them
+
+What was built (standard library):
+- `reports/archive/README.md`: one line saying what the folder is (replaced CLAUDE.md and `.claude/rules`
+  wording, one new file per branch `<yyyy-mm-dd>-<branch>.md` with `/` written as `-`, lines verbatim under a
+  heading naming their source file, never edit another branch's file). No archive entry yet.
+- `scripts/dev/docs_check.py`: `archive_files(root)` (reports/archive/*.md, sorted, README.md left out, none is
+  fine) joins `targets()`, so the line pool reads them; the token text reads them too. The old
+  `.claude/rules/*.md` at the base ref (`old_rules_files`, `git ls-tree`; a ref without the folder gives none)
+  are now compared: their own line row and token row in the table. `check(new, old)` was split out of `main`
+  for offline tests (`new_files`, `old_files`); output format and the last line unchanged.
+- One pointer line at the top of rules_detail.md "Superseded CLAUDE.md wording"; one sub-bullet under
+  CLAUDE.md "When a rule changes"; a docs_check section in `scripts/dev/README.md`. Additions only.
+
+| Item | Result | Evidence (command: last line) |
+|---|---|---|
+| R5b archive folder with a README line | PASS | `reports/archive/README.md` (1 line) |
+| R5b docs_check reads reports/archive/*.md for the line and token checks; CLAUDE.md line in an archive file passes, nowhere fails; same pair for a rules line; token only in an archive passes; no folder works; old rules files read at the base ref (temp git repo) | PASS | `python3 -m unittest tests.test_dev_tools`: `Ran 33 tests ... OK` (new class `DocsArchive`, 7 tests); same with numpy hidden: `OK` |
+| R5b breaking the rule fails a test | PASS | `python3 scripts/dev/mutate.py <spec>`: `4 of 4 caught` (A1 targets without archive files, A2 line pool without them, A3 token text without them, A4 old rules not compared) |
+| R5b rules_detail.md: one pointer line, no existing text moved | PASS | `git diff --numstat origin/main -- reports/rules_detail.md`: `2 0` (task 1's Adoption line + this pointer; 0 deletions) |
+| docs check on this branch | PASS | `python3 scripts/dev/docs_check.py --base origin/main`: `missing lines and tokens: 0` (old rules: 247 lines, 1102 tokens, 0 missing) |
+| gate, numpy hidden | PASS | `python3 scripts/dev/gate.py --no-numpy`: `Ran 4465 tests in 461.819s ... OK (skipped=103)` |
