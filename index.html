@@ -491,6 +491,10 @@ details.allin > summary { display: inline-flex; align-items: center; justify-con
 details.allin > summary::-webkit-details-marker { display: none; }
 details.allin[open] > summary { background: var(--good); color: var(--surface); }
 details.allin .allbody p { margin: var(--s1) 0 0; }
+/* Stud down, one heir (waivers.stud_heirs; owner, 16 Dec 2026): the board's label and record, one line, display only. */
+.studheir { display: block; font-size: var(--fs-s); line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.studheir b { color: var(--ink); }
+.studheir .rec { white-space: nowrap; }
 /* Opened, the decision is the pill in the body: the small copy under the bid steps aside (one fact, one place). */
 details.row.rank[open] > summary .addbox small { visibility: hidden; }
 .decide { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 4px; }
@@ -2450,6 +2454,10 @@ function blockBand(w) {
       <span class="meta">${esc(x.mark)}. Bid ${money(x.bid)}, drop ${esc(lastOf(x.drop && x.drop.name || ""))}.</span></span></div>`;
   return `<div class="blocks" id="blocks"><h3>Block moves</h3>${B.map(row).join("")}</div>`;
 }
+// Stud down, one heir (scripts/go_for_it.py stud_down; owner, 16 Dec 2026: "Name it, show the record"): the row's
+// stud_heir label and record from the board, display only; never read from the tier. One place: his Go for it row if
+// he has one, else his Best adds row.
+const studLine = s => s && s.label ? `<span class="studheir"><b>${esc(s.label)}</b>${s.record ? ` · <span class="rec">${esc(s.record)}</span>` : ""}</span>` : "";
 function goForItBand(w) {
   const G = (w.go_for_it || []).filter(x => x && x.name);
   if (!G.length) return "";
@@ -2464,7 +2472,7 @@ function goForItBand(w) {
   const allIn = a => a && a.record ? `<details class="allin"><summary>All in?</summary><div class="allbody"><p>${esc(a.record)}</p><p>${esc(a.faab || "")}</p><p class="meta">${esc(a.call || "")}</p></div></details>` : "";
   const row = x => `<details class="gbrow${x.rookie ? " rookie" : ""}" data-pid="${esc(x.player_id)}"><summary>
       <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span> ${posTag(x.pos)}${x.mark ? chip(esc(x.mark), "good gbmark") : ""}</span>
-        <span class="gbwhy">${esc(goWhy(x))}</span><span class="gbid">${esc(bidWords(x))}</span>${weekStrip(impOf(x), x.free && !free(x))}</span>
+        <span class="gbwhy">${esc(goWhy(x))}</span>${studLine(x.stud_heir)}<span class="gbid">${esc(bidWords(x))}</span>${weekStrip(impOf(x), x.free && !free(x))}</span>
       <span class="pts"><span class="chev"></span></span></summary>
       <div class="gbody">${x.upside ? `<p class="upside"><b>${esc(x.mark || "")}:</b> ${esc(x.upside)}</p>` : ""}<p>${esc(x.rate || "")}</p><p>${esc(x.risk || "")}</p>${x.heir ? `<p class="heir">${esc(x.heir)}</p>` : ""}${x.basis ? `<p class="meta">${esc(x.basis)}</p>` : ""}${x.drop && isNum(x.bid) ? `<p class="meta">Pair it with dropping ${esc(x.drop)}.</p>` : ""}${allIn(x.all_in)}</div></details>`;
   const top = G.slice(0, GO_FOR_IT_SHOWN), rest = G.slice(GO_FOR_IT_SHOWN);
@@ -2506,6 +2514,7 @@ function addsCard(w) {
   // A Go for it row's bid is in the band above (one number, once): its Best adds box says "Go for it" instead.
   const goForIt = new Set((w.go_for_it || []).filter(g => g && isNum(g.bid)).map(g => String(g.player_id)));
   const goForItHere = x => !!x.go_for_it && goForIt.has(String(x.player_id));
+  const studInBand = new Set((w.go_for_it || []).filter(g => g && g.name && g.stud_heir && g.stud_heir.label).map(g => String(g.player_id)));
   const rowHtml = (r, i) => {
     const x = r.x, d = r.d;
     const drops = [];
@@ -2530,7 +2539,7 @@ function addsCard(w) {
     const tiles = [played ? ["–", "Kicked off"] : [n1(wkDoubt && isNum(x.this_week_healthy) ? x.this_week_healthy : x.this_week) + (wkDoubt ? AST : ""), "This week"], [n1(x.ros), "Rest of season/wk"]].concat(r.kdef ? [] : [[n1(x.playoff_avg), "Playoff avg"]].concat(x.pos === "QB" ? [] : [[pct(x.share_l4), "Target share L4"]]));
     return `<details class="row rank" data-pid="${esc(r.id)}"><summary><span class="rk">${i + 1}</span>
         <span class="who"><span class="nm"><span class="n">${esc(r.name)}</span>${x.injury ? chip(esc(x.injury), "warn") : ""}${x.replacement ? chip("Injury fill-in", "warn") : ""}${retChip(x)}${keepChip(x.keeper)}${x.block_mark ? chip("Block", "good") : ""}</span>
-          <span class="meta">${esc(r.pos)} ${esc(r.team || "")} · <b style="color:var(--good)">${plus(r.gain)}${r.unit}</b> · ${esc(r.run)}</span>${weekStrip(x.importance, r.gone)}</span>
+          <span class="meta">${esc(r.pos)} ${esc(r.team || "")} · <b style="color:var(--good)">${plus(r.gain)}${r.unit}</b> · ${esc(r.run)}</span>${studInBand.has(String(r.id)) ? "" : studLine(x.stud_heir)}${weekStrip(x.importance, r.gone)}</span>
         <span class="addbox"><b>${goForItHere(x) ? "Go for it" : r.run === "free now" && !(r.bid > 0) ? "Free" : money(r.bid ?? 0)}</b><small>${esc(d.label)}</small></span></summary>
       <div class="rowbody">
         ${tldr}

@@ -68,18 +68,21 @@ class Tiers(unittest.TestCase):
         self.assertEqual(by["RB4"]["bid"]["suggested"], 7)                # never raised for a later week
         self.assertEqual(by["RB4"]["tier"], "go_for_it")
 
-    def test_tiers_are_exclusive_and_all_in_needs_go_for_it(self):
+    def test_tiers_are_exclusive_and_no_tier_comes_from_a_price(self):
+        # Owner, 16 Dec 2026: "Name it, show the record (Recommended)": the price-based all_in tier is gone; a Go for
+        # it row whose price to win and "if others chase" pass the All in record's mark stays go_for_it.
         rec = {"n": 5, "m": 1, "since": 2023, "over": 40}
         rows = [{"player_id": "RB3", "importance": imp("bench", [(15, False)]), "bid": {"suggested": 1}},
                 {"player_id": "RB4", "importance": imp("starter now", [(15, True)]), "bid": {"suggested": 7}}]
         out, by = self.run_rows(rows, {"all_in": rec})
-        self.assertEqual(by["RB4"]["tier"], "all_in")                     # $50 if others chase goes over $40
-        self.assertEqual(out[0]["tier"], "all_in")
-        self.assertEqual(by["RB3"]["tier"], "best_add")                   # the record alone never makes all in
+        self.assertGreater(max(PRICES["RB"]["bid"], PRICES["RB"]["chase"]), rec["over"])
+        self.assertEqual(by["RB4"]["tier"], "go_for_it")
+        self.assertEqual(out[0]["tier"], "go_for_it")
+        self.assertIsNotNone(out[0]["all_in"])                            # the All in? record stays
+        self.assertEqual(by["RB3"]["tier"], "best_add")
+        self.assertEqual(G.TIERS, ("best_add", "go_for_it"))
         for r in by.values():
             self.assertIn(r["tier"], G.TIERS)
-        self.assertEqual(G.tier({**rec, "over": 63}, PRICES["RB"], 37), "go_for_it")
-        self.assertEqual(G.tier(None, PRICES["RB"], 37), "go_for_it")
 
     def test_weeks_in_lineup_is_rule_8s_test(self):
         i = imp("starter soon", [(16, True), (17, False)])

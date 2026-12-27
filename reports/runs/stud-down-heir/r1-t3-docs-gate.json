@@ -1,0 +1,11 @@
+{
+ "id": "t3-docs-gate",
+ "status": "done",
+ "summary": "Full offline gate: 178 modules, 4415 tests OK (3 skipped), network blocked. Targeted gate with numpy hidden (test_stud_heir, test_waiver_tiers, test_go_for_it): 89 tests OK. docs_check reports 0 missing. PASS (A)-(F) all true: (A) 12 boards identical, 0 data and 0 text diffs, trivially so (Week 16 snapshot); (B) test_stud_heir has 25 tests plus the page fixture and smoke checks; (C) bid and Go for it price deep-equal with the trigger on and off; (D) tier() deleted, TIERS=('best_add','go_for_it'); (E) SAY_MAX, smoke and full gate pass; (F) mutations caught: trigger 11/11, page 6/6. These results are recorded in reports/registry/stud_down_heir_20261226.jsonl. history_fidelity (scripts/dev/studdown/fidelity.py) ran the live functions over every Weeks 1-10 team-week of 2021-26. It matched 7 of the research's 10 primary cases (2021 on) with the same heir and route, and fired no extra case. It misses 2021 W6 McCaffrey (32%), 2021 W10 Chubb (35%) and 2026 W6 Hall -> Allen (37%), the brief's expected case. All three misses come from the registered share window (the team's last 4 games), where the research used the lead's own last 4 played games; no threshold was changed. week17_boards: no Week 17 snapshot builds offline, so the Week 16 snapshot stood in, with 0 text diffs. Docs: in CLAUDE.md rule 8, the tier sentence is replaced by 'Two tiers' plus the Stud down, one heir line, and the Page All in bullet gets one clause. Both old bullets are archived verbatim in reports/rules_detail.md. Report: reports/stud_down_heir_build.md. The owner-decision quotes are not lines in owner_decisions.jsonl, which was not edited.",
+ "commits": [
+  "ac826b79",
+  "51b98f26",
+  "079cbca8",
+  "3e0690d4"
+ ]
+}
