@@ -113,6 +113,7 @@ Rolling origin (each week predicted from data before it): 2021–26 at RB, WR an
 - The deploy gate runs every offline suite listed in `board.yml`, with no network, plus the browser smoke test.
 - CI has no numpy: test with numpy hidden (a `numpy.py` that raises `ImportError` on `PYTHONPATH`).
 - Every new rule or data source gets an offline test. Deliberately breaking a rule must fail a test.
+- **Before a PR** (owner, 27 Dec 2026: "Harness: Build both (Recommended)"): `python3 scripts/dev/pr_ready.py` runs the gate with numpy and numpy hidden, `docs_check.py` and a merge check against `origin/main`; paste its three lines in the PR body.
 - **Same answer every run** (7 Dec 2026, `reports/qb_seed_fix.md`): never let a tie fall to set or hash order; sort, then break ties on a stable key (the QB starter tie: first to drop back, then gsis id, `qb_avail.Avail.game_starter`). Locally, `scripts/dev/gate.py` never reads stale bytecode (`PYTHONPYCACHEPREFIX` to an empty folder).
 
 ## Working agreement
