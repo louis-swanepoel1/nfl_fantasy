@@ -50,6 +50,13 @@ def decay_table(d: float, n: int = len(TODAY)) -> list:
     return [float(d) ** b for b in range(n)]
 
 
+def ramp_share_fn(state: dict):
+    """The data policy's ramp as a season-share function for sim.fit: past seasons 0.7 each, the current
+    season by the weeks it has in the fit (state["week"] - 1)."""
+    import model as MD
+    return lambda s, cur: MD.ramp_share(s, cur, max(state["week"] - 1, 0))
+
+
 def normalised(t) -> list:
     s = sum(t)
     return [round(x / s, 4) for x in t]
@@ -264,13 +271,15 @@ def run_sim(schemes):
             "current_rows": True, "served_spread": served}
     (OUT / "sim_meta.json").write_text(json.dumps(meta))
     pos_of = {i: k for k, i in enumerate(idx)}
-    orig_share, orig_marg = sim.season_share, sim._marginal
+    orig_share, orig_fit_share, orig_marg = sim.season_share, sim.fit_share, sim._marginal
     for sc in schemes:
         t0 = time.time()
         res = {k: [0.0] * len(idx) for k in ("pin", "cover", "pin_sp", "cover_sp")}
         state = {"week": 1}
         if sc == "ramp":      # the current season by the weeks it has in the fit (week - 1), past seasons 0.7 each
-            sim.season_share = lambda s, cur: M.ramp_share(s, cur, max(state["week"] - 1, 0))
+            # sim.fit reads sim.fit_share since the derived_calib wiring (season_share before it): patch both,
+            # or the ramp silently scores today's table.
+            sim.season_share = sim.fit_share = ramp_share_fn(state)
             ctx = table(sim, "SEASON_SHARE", TODAY)
         else:
             ctx = table(sim, "SEASON_SHARE", scheme_table(sc))
@@ -292,7 +301,7 @@ def run_sim(schemes):
                             res["cover" + tag][pos_of[i]] = int(q[0] - 1e-9 <= r["actual"] <= q[4] + 1e-9)
                         sim._marginal = orig_marg
         finally:
-            sim.season_share, sim._marginal = orig_share, orig_marg
+            sim.season_share, sim.fit_share, sim._marginal = orig_share, orig_fit_share, orig_marg
         (OUT / f"sim_{sc}.json").write_text(json.dumps(res))
         print(sc, len(idx), round(sum(res["pin"]) / len(idx), 5), round(sum(res["cover"]) / len(idx), 4),
               f"{time.time() - t0:.0f}s", flush=True)

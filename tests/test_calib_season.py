@@ -276,5 +276,37 @@ class TestSideFits(unittest.TestCase):
         self.assertIn("qb_defense_eval.py", readers)
 
 
+class TestRampSchemeReachesSimFit(unittest.TestCase):
+    """The Part B scorer's ramp scheme must patch what sim.fit reads (sim.fit_share since the derived_calib
+    wiring); patching only sim.season_share silently scores today's table."""
+
+    def test_ramp_share_fn(self):
+        import side_fits as S
+        import model as MD
+        f = S.ramp_share_fn({"week": 9})
+        self.assertEqual(f(2024, 2025), MD.ramp_share(2024, 2025, 8))
+        self.assertEqual(f(2025, 2025), MD.ramp_share(2025, 2025, 8))
+
+    def test_sim_fit_reads_fit_share_not_season_share(self):
+        from unittest import mock
+        import side_fits as S
+        import sim
+        from test_derived_calib import sim_rows
+        rows = sim_rows()
+        today = sim.fit(rows, 2025, 8)
+        ramp = S.ramp_share_fn({"week": 8})
+        with mock.patch.object(sim, "season_share", ramp):
+            self.assertEqual(sim.fit(rows, 2025, 8), today)       # the old patch point no longer reaches fit()
+        with mock.patch.object(sim, "fit_share", ramp):
+            self.assertNotEqual(sim.fit(rows, 2025, 8), today)    # the one run_sim's ramp scheme must set
+
+    def test_run_sim_patches_fit_share(self):
+        import inspect
+        import side_fits as S
+        src = inspect.getsource(S.run_sim)
+        self.assertIn("sim.season_share = sim.fit_share = ramp_share_fn(state)", src)
+        self.assertIn("sim.season_share, sim.fit_share, sim._marginal = orig_share, orig_fit_share, orig_marg", src)
+
+
 if __name__ == "__main__":
     unittest.main()

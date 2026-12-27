@@ -174,5 +174,27 @@ class On(unittest.TestCase):
             np.testing.assert_allclose(got["beta"], ref["beta"], rtol=1e-9, atol=1e-9)
 
 
+class TestChallengersFollowTheSwitch(unittest.TestCase):
+    """challengers.py (weekly champions and challengers) reads own_model.ridge(pos): its model fingerprint, its
+    standard-library fit and its walks, so its caches and fits move with the champion's when the switch turns."""
+
+    def test_fingerprint_is_todays_when_off_and_moves_when_on(self):
+        import challengers as CH
+        self.assertEqual(CH.model_config()["ridge"], dict(OM.RIDGE))
+        off = json.dumps(CH.model_config(), sort_keys=True, default=str)
+        with mock.patch.object(DC, "ON", True):
+            on = CH.model_config()
+            self.assertEqual(on["ridge"]["QB"], 1000.0)
+            self.assertEqual(on["ridge"]["WR"], 3.0)
+            self.assertEqual(on["ridge"]["DEF"], 100.0)
+            self.assertEqual(on["ridge"]["RB"], OM.RIDGE["RB"])
+            self.assertNotEqual(json.dumps(on, sort_keys=True, default=str), off)
+
+    def test_no_reader_of_the_raw_table(self):
+        src = (ROOT / "scripts" / "challengers.py").read_text()
+        self.assertNotIn("OM.RIDGE.get", src)
+        self.assertNotIn('"ridge": OM.RIDGE,', src)
+
+
 if __name__ == "__main__":
     unittest.main()

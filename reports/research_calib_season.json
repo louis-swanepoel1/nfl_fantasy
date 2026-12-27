@@ -24144,5 +24144,29 @@
    "why": "",
    "z": null
   }
- ]
+ ],
+ "pm_review": {
+  "date": "2026-12-27",
+  "gaps": [
+   {
+    "gap": "challengers.py read OM.RIDGE directly (fingerprint, stdlib fit, walks)",
+    "answer": "closed",
+    "fix": "reads own_model.ridge(pos); model_config hash off unchanged 925733d233c9b136",
+    "tests": "tests.test_derived_calib.TestChallengersFollowTheSwitch"
+   },
+   {
+    "gap": "side_fits ramp scheme patched sim.season_share only; sim.fit reads sim.fit_share",
+    "answer": "closed",
+    "fix": "patches both (side_fits.ramp_share_fn)",
+    "rerun": {
+     "identical_to_worker_cache": true,
+     "identical_to_today": false,
+     "mean_pinball": 1.92477,
+     "today": 1.93004,
+     "n": 24177
+    },
+    "tests": "tests.test_calib_season.TestRampSchemeReachesSimFit"
+   }
+  ]
+ }
 }

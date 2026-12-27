@@ -546,3 +546,12 @@ Highest summed z: d = 0.7; each fit's own derived value: {'sim': 'd0.9', 'keeper
 | evaluators (`kdef_eval`, `qb_context_eval`, `qb_proj_eval`, `def_components_eval`, `prospect_eval`, `research_prospect_profile`) | their own refits | each follows the fit it evaluates |
 
 `protocol.SEASON_SHARE` (how seasons pool in scoring) is a different thing and was not touched.
+
+## Review: the fresh checker's gaps and how each was answered (27 Dec 2026)
+
+The checker re-scored the passing cells from committed code (own_model.RIDGE QB 1000, DEF 100, WR 3; sim d = 0.9): every number reproduced. Its offline gate with numpy hidden passed (4,458 tests). It found two gaps; neither changes a verdict, both are closed.
+
+1. **The switch's ON path missed `scripts/challengers.py`** (closed). Its model fingerprint (`model_config`), its standard-library fit and its walks read `OM.RIDGE` directly, so with the switch on the challengers would have kept caches and fits at ridge 1 while the champion moved. All three now read `own_model.ridge(pos)`. Off, `model_config()` hashes exactly as before the edit (925733d233c9b136 before and after). New tests (`tests/test_derived_calib.py`, `TestChallengersFollowTheSwitch`): off, the fingerprint's ridge is today's table; on, QB 1000, WR 3, DEF 100, RB unchanged and the fingerprint differs; no raw `OM.RIDGE` reader is left in the file.
+2. **The Part B scorer's ramp diagnostic no longer reproduced on HEAD** (closed). Since the wiring `sim.fit` reads `sim.fit_share`; `side_fits.run_sim`'s ramp scheme patched only `sim.season_share`, so a re-run silently scored today's table. It now patches both (`side_fits.ramp_share_fn`). Re-run on HEAD: the ramp arrays are identical to the worker's cache and differ from today's (mean pinball 1.92477 against today's 1.93004, n 24,177). New tests (`tests/test_calib_season.py`, `TestRampSchemeReachesSimFit`): `sim.fit` ignores a patched `season_share` and follows a patched `fit_share`.
+
+Left as they are, on purpose: `train_blend.py` and `blend_model.py` keep reading `own_model.RIDGE` (the Blend's Base member moves only with a FIELDS_VERSION bump and a blend-train rebuild, the owner's decision 2 above). Past research scripts (`research_*.py`, `scripts/dev/*`) also read `OM.RIDGE` directly: they replay recorded results at the value they were scored at; anyone re-running one with the switch on must pass `OM.ridge(pos)`.

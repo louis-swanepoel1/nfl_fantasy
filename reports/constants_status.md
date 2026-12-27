@@ -22,6 +22,8 @@ K and DEF priors, and the QB stat-line modules. Stale lines in the inventory: `K
 are `spread`, `lineup_dnp_factor` and `corr_scale`, not row 21's names; `own_model.DERIVED_QB` missed two
 `FIELDS_VERSION` bumps it was meant to ride.
 
+Note (27 Dec 2026, calib-season review): the counts above predate the calib-season job. Rows 14 and 16 left NOT-DONE (now DERIVED-OFF or MEASURED-STANDS per constant) and row 16b (the other season-share readers) was added as NOT-DONE; recount at the next status pass.
+
 ## 2. Full table
 
 Row = the inventory's stage row (1b = Stage 1b additions; R6 = the "Still CHOSEN" table or §8 only).
