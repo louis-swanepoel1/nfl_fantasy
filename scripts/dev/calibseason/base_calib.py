@@ -60,7 +60,12 @@ def step(const):
     def f(grid, side):
         lo, hi = grid[0], grid[-1]
         if const == "RIDGE" or const == "matrix.RIDGE":
-            return round(lo / (10 ** 0.5), 4) if side == "low" else round(hi * (10 ** 0.5), 1)
+            def lead3(x):      # the registered ladder alternates 1 and 3 (0.03, 0.1, 0.3, 1, 3, ...)
+                return f"{x:e}"[0] == "3"
+            if side == "low":
+                return float(f"{lo / 3 if not lead3(lo) else lo * 10 / 30:.0e}") if not lead3(lo) else float(
+                    f"{lo / 3:.0e}")
+            return int(round(hi * 10 / 3)) if lead3(hi) else int(round(hi * 3))
         if const == "LAD_EPS":
             return lo / 2 if side == "low" else hi * 2
         if const == "CALIB_MIN":
@@ -482,9 +487,10 @@ def score_cell(F: Frame, const, pos, grid, pool: Cell | None, curve_extra=None, 
             return {"value": r["pick"], "from": "own", "own": r}
         return cell_value(pool, own, S)
 
+    src0 = pool if (pool is not None and own.n < THIN) else own     # a thin cell reads the pooled cell's seasons
     nest, path = {}, F.control.copy()
     for i, y in enumerate(seasons):
-        S = [s for s in seasons[:i] if s in own.seasons] if curve_extra else seasons[:i]
+        S = [s for s in seasons[:i] if s in src0.seasons] if curve_extra else seasons[:i]
         if not S:
             nest[y] = {"value": today, "from": "first scored season: today's"}
             continue
@@ -496,10 +502,12 @@ def score_cell(F: Frame, const, pos, grid, pool: Cell | None, curve_extra=None, 
     F._pred[nk] = path
     allm = (poss, None)
     per = F.per_season(ck, nk, allm, seasons)
-    sub = P.pooled(F.per_season(ck, nk, (poss, subset_extra), seasons))
+    # a targeted season too small for a standard error (one team-game) is left out of the targeted pool
+    sub = P.pooled({s: d for s, d in F.per_season(ck, nk, (poss, subset_extra), seasons).items()
+                    if d.get("se") is not None})
     po = P.pooled_only_seasons(seasons)
     v = P.verdict(per, subset=sub, sound=SOUND, seasons=tuple(seasons), pooled_only=po)
-    full = value([s for s in seasons if s in own.seasons] if curve_extra else seasons)
+    full = value([s for s in seasons if s in src0.seasons] if curve_extra else seasons)
     derived = full["value"]
     rsel = full.get("own") if full["from"] == "own" else full.get("pooled")
     src = own if full["from"] == "own" else pool
@@ -512,7 +520,7 @@ def score_cell(F: Frame, const, pos, grid, pool: Cell | None, curve_extra=None, 
     bo = own.boot(own.seasons)
     gi = sorted(bo)
     views = {name: P.pooled(F.per_season(ck, dk, (poss, name), seasons))
-             for name in list(BANDS) + ["starters", "rest"]}
+             for name in list(BANDS) + ["starters", "rest"] + (["fired"] if subset_extra == "fired" else [])}
     ok, why = R.passes(adopt=bool(v["adopt"]), derived=derived, today=today, edge=edge, inert=rsel["inert"],
                        fixed_gain=fp["gain"], pick_right_z=(pr["pooled"] or {}).get("z"),
                        guards=len(v.get("season_block") or []))
@@ -620,7 +628,7 @@ def score():
                 assert d["gain"] == 0 and d["z"] == 0.0, d
         res, edges = score_base(F, grids)
         grew = False
-        if rnd < R.MAX_EXTEND:
+        if rnd < R.MAX_EXTEND and not os.environ.get("CALIB_NO_EXTEND"):   # a resumed run must not extend again
             for const, pos, val in edges:
                 for p in (readers(const) if CONSTS[const]["shared"] else (pos,)):
                     g2 = R.extend(grids[const][p], val, step(const))
@@ -667,23 +675,27 @@ def score():
         out["combined"][p] = {"passing_cells": [c["const"] for c in res.values() if c["pos"] == p and c["passes"]],
                               "rounds": hist, "kept": hist[-1]["set"] if hist and hist[-1]["ok"] else {}}
     # matrix.RIDGE on the matrix model's own MAE
-    mg = list(RGRID)
+    mg = json.loads((OUT / "matrix_grid.json").read_text()) if (OUT / "matrix_grid.json").exists() else list(RGRID)
     mres = {}
     for rnd in range(R.MAX_EXTEND + 1):
         MF = matrix_frame(mg)
         grew = False
+        nxt = list(mg)
         for p in POSITIONS:
             c = score_cell(MF, "matrix.RIDGE", p, mg, None)
             mres[p] = c
             b = c["derived"] if c["edge"] else (c["own_rule"]["best"] if not c["own_rule"]["inert"] else None)
-            g2 = R.extend(mg, b, step("matrix.RIDGE")) if b is not None and rnd < R.MAX_EXTEND else None
+            g2 = R.extend(nxt, b, step("matrix.RIDGE")) if b is not None and rnd < R.MAX_EXTEND and not \
+                os.environ.get("CALIB_NO_EXTEND") else None
             if g2:
-                mg, grew = g2, True
+                nxt, grew = g2, True
         if not grew:
             break
+        mg = sorted(nxt)
     for p, c in mres.items():
         print(f"matrix.RIDGE {p}: derived {c['derived']} ({c['rule']['kind']}) nested z {c['nested']['pooled']['z']} "
               f"-> {'PASSES' if c['passes'] else 'stands'}", flush=True)
+    (OUT / "matrix_grid.json").write_text(json.dumps(mg))
     out["matrix_ridge"] = {"cells": mres, "grid": mg, "design": "own", "window": "2021-2026, today's rows"}
     out["inventory"] = json.loads((OUT / "inventory.json").read_text())
     (OUT / "part_a.json").write_text(json.dumps(out, indent=1, default=str))
