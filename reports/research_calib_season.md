@@ -22,7 +22,7 @@ Registered in `reports/registry/calib_season_20261227.jsonl` (idea `base_calib`,
 - CALIB_EDGES and CALIB_MIN are read only where the fit is mean + shift and the position is in `CALIB_POS` (QB, RB, WR, TE, DEF): QB and DEF. RB, WR and TE fit the median directly (no shift) and K has no shift, so the constants are not read there (asserted: the probe moves no prediction).
 - LAD_EPS is read only by the median fit: RB, WR, TE.
 - SNAP_DEFAULT: `snap4` and `snap_x_imp` are inputs at RB, WR and TE only. Rows where it fired: stored snap4 exactly matrix.SNAP_DEFAULT (0.6) with snap_slope 0 (no snap in the window); own_model.DEFAULTS['snap4'] fires only where the field is absent. Graded rows where it fired, by season: RB 128 (2021: 20, 2022: 20, 2023: 15, 2024: 21, 2025: 33, 2026: 19); WR 111 (2021: 27, 2022: 25, 2023: 15, 2024: 18, 2025: 24, 2026: 2); TE 70 (2021: 3, 2022: 22, 2023: 15, 2024: 15, 2025: 15). Training rows where it fired (today's rows): RB 195, WR 192, TE 89. The twin `own_model.DEFAULTS['snap4']` fires only where the field is absent, which is no RB, WR or TE graded row (the row builder always writes the field); it was moved together with the matrix value.
-- matrix.RIDGE is read only by `matrix.fit`. Callers of `matrix.Models`: `matrix.py` (the live board's matrix number, a benchmark while every `data/own_switch.json` position is on, and the row cache), `wrap.py` (benchmark and checks), `challengers.py` (bench), `sim_fit.py` (the projection its spread is fitted around when its cache is rebuilt). No page number reads `matrix.fit` today. Whether `data/sim_params.json` as served was fitted around a `matrix.Models` projection was not traced and is not scored here.
+- matrix.RIDGE is read only by `matrix.fit`. Callers of `matrix.Models`: `matrix.py` (the live board's matrix number, a benchmark while every `data/own_switch.json` position is on, and the row cache), `wrap.py` (benchmark and checks), `challengers.py` (bench), `sim_fit.board_projections` (marked benchmark only, never a fit: `write_params` refuses its rows). No served number reads `matrix.fit` today, so matrix.RIDGE is scored on the matrix model's own miss only.
 - Blend: `train_blend.py` fits the Base member with `own_model.RIDGE` and `own_model.LAD_EPS`; `blend_model.py` records ridge, LAD settings, CALIB_MODE, CALIB_EDGES and CALIB_MIN in each export's spec. Per constant, below.
 
 ### One row per constant x position
@@ -221,8 +221,6 @@ QB pooled MAE 8.2301 against 8.2216 at 320). The grids were then fixed at two ex
 
 - No switch is wired for the three passing Base cells or the matrix cells: this task measures; wiring belongs to the
   later task.
-- `sim_fit.py` fits its spread around a `matrix.Models` projection when its projection cache is rebuilt. Whether
-  the served `data/sim_params.json` depends on matrix.RIDGE was not traced and not scored.
 - The protocol's half-step refinement around an optimum was not run (the registration lists the grids and the two
   extensions only).
 - The passing values were not re-scored through the Blend. Base only is measured.

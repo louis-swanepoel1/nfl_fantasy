@@ -148,10 +148,9 @@ def section(r):
           "graded row (the row builder always writes the field); it was moved together with the matrix value.",
           "- matrix.RIDGE is read only by `matrix.fit`. Callers of `matrix.Models`: `matrix.py` (the live board's "
           "matrix number, a benchmark while every `data/own_switch.json` position is on, and the row cache), "
-          "`wrap.py` (benchmark and checks), `challengers.py` (bench), `sim_fit.py` (the projection its spread is "
-          "fitted around when its cache is rebuilt). No page number reads `matrix.fit` today. Whether "
-          "`data/sim_params.json` as served was fitted around a `matrix.Models` projection was not traced and is "
-          "not scored here.",
+          "`wrap.py` (benchmark and checks), `challengers.py` (bench), `sim_fit.board_projections` (marked benchmark "
+          "only, never a fit: `write_params` refuses its rows). No served number reads `matrix.fit` today, so "
+          "matrix.RIDGE is scored on the matrix model's own miss only.",
           "- Blend: `train_blend.py` fits the Base member with `own_model.RIDGE` and `own_model.LAD_EPS`; "
           "`blend_model.py` records ridge, LAD settings, CALIB_MODE, CALIB_EDGES and CALIB_MIN in each export's "
           "spec. Per constant, below.", ""]

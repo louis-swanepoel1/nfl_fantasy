@@ -47,8 +47,6 @@ QB pooled MAE 8.2301 against 8.2216 at 320). The grids were then fixed at two ex
 
 - No switch is wired for the three passing Base cells or the matrix cells: this task measures; wiring belongs to the
   later task.
-- `sim_fit.py` fits its spread around a `matrix.Models` projection when its projection cache is rebuilt. Whether
-  the served `data/sim_params.json` depends on matrix.RIDGE was not traced and not scored.
 - The protocol's half-step refinement around an optimum was not run (the registration lists the grids and the two
   extensions only).
 - The passing values were not re-scored through the Blend. Base only is measured.
