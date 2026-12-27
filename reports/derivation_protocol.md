@@ -60,5 +60,6 @@ anything.
 
 ## 7. Hygiene
 - Pre-register with `protocol.Registry` before any score. The control scores 0; report every variant run.
+- A derivation that refits trees or boosted models registers 3 seeds (`Registry.register(..., refits=True)`, `protocol.DEFAULT_SEEDS`), merges them with `protocol.seed_merge` and reports the spread beside each season's z; a season blocks only below z −2 on every seed (owner, 27 Dec 2026: "Build both (Recommended)").
 - Research jobs don't edit `BACKLOG.md` or `reports/constants_inventory.md`; the chief of staff integrates. Commit
   after every step; never push.
