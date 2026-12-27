@@ -1,0 +1,138 @@
+{
+ "frame": {
+  "weeks_built": 107,
+  "weeks_expected": 107,
+  "secs_per_build": 1.7,
+  "builds_grid": 451,
+  "builds_with_edge": 636,
+  "cpu_hours_grid": 0.21,
+  "cpu_hours_with_edge": 0.3,
+  "cpu_hours_naive_8_cuts": 0.4,
+  "weeks_needing_class": {
+   "0.05": 104,
+   "0.1": 91,
+   "0.2": 74,
+   "0.3": 56,
+   "0.6": 16,
+   "0.7": 92,
+   "0.8": 75,
+   "0.9": 37,
+   "0.95": 91
+  },
+  "frame_by_season": {
+   "2021": {
+    "team_weeks": 234,
+    "teammates": 345,
+    "played": 286,
+    "weeks": 16
+   },
+   "2022": {
+    "team_weeks": 220,
+    "teammates": 307,
+    "played": 254,
+    "weeks": 16
+   },
+   "2023": {
+    "team_weeks": 193,
+    "teammates": 246,
+    "played": 190,
+    "weeks": 16
+   },
+   "2024": {
+    "team_weeks": 136,
+    "teammates": 166,
+    "played": 124,
+    "weeks": 16
+   },
+   "2025": {
+    "team_weeks": 128,
+    "teammates": 157,
+    "played": 121,
+    "weeks": 16
+   },
+   "2026": {
+    "team_weeks": 93,
+    "teammates": 110,
+    "played": 81,
+    "weeks": 11
+   }
+  },
+  "frame_by_bin": {
+   "0.2-0.3": {
+    "2021": 1,
+    "2022": 1,
+    "2023": 0,
+    "2024": 0,
+    "2025": 1,
+    "2026": 1,
+    "all": 4,
+    "played": 0
+   },
+   "0.3-0.4": {
+    "2021": 35,
+    "2022": 38,
+    "2023": 44,
+    "2024": 0,
+    "2025": 0,
+    "2026": 0,
+    "all": 117,
+    "played": 62
+   },
+   "0.4-0.5": {
+    "2021": 0,
+    "2022": 0,
+    "2023": 0,
+    "2024": 25,
+    "2025": 20,
+    "2026": 17,
+    "all": 62,
+    "played": 32
+   },
+   "0.5-0.6": {
+    "2021": 78,
+    "2022": 0,
+    "2023": 0,
+    "2024": 0,
+    "2025": 0,
+    "2026": 0,
+    "all": 78,
+    "played": 67
+   },
+   "0.6-0.7": {
+    "2021": 143,
+    "2022": 51,
+    "2023": 0,
+    "2024": 98,
+    "2025": 82,
+    "2026": 78,
+    "all": 452,
+    "played": 362
+   },
+   "0.7-0.8": {
+    "2021": 0,
+    "2022": 157,
+    "2023": 202,
+    "2024": 40,
+    "2025": 54,
+    "2026": 14,
+    "all": 467,
+    "played": 392
+   },
+   "0.8-0.9": {
+    "2021": 88,
+    "2022": 60,
+    "2023": 0,
+    "2024": 3,
+    "2025": 0,
+    "2026": 0,
+    "all": 151,
+    "played": 141
+   }
+  },
+  "frame_total": {
+   "team_weeks": 1004,
+   "teammates": 1331
+  },
+  "note": "chance = rule 3's role chance (p_roles, min with the off-report chance of being back), not the recalibrated own chance; frame teammates: RB/WR/TE, 10%+ of targets or carries (spikes.team_shares), chance in [0.1, 0.9), no ruling-out status; replays have no hurt-pending mates (live only)"
+ }
+}
