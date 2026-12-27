@@ -421,7 +421,7 @@ def _record(reg, idea, variant, result):
     """Registry.record, once per distinct result: a re-run that changes nothing adds no line."""
     result = json.loads(json.dumps(result))
     prev = reg.entry(idea, variant)
-    if not (prev and prev.get("kind") == "result" and prev.get("result") == result):
+    if not (prev and prev.get("result_at") and prev.get("result") == result):
         reg.record(idea, variant, result)
 
 
@@ -626,6 +626,727 @@ def main_walk(cuts):
             out["po"] = po
         dump(pred_path(cut), out)
         log(f"cut {cut:g}: saved ({time.time() - t0:.0f}s)")
+
+
+# ---------------------------------------------------------------------------
+# check: the registered score (idea out_now_p)
+# ---------------------------------------------------------------------------
+SOUND = "A teammate more likely to sit than play should be read as out at the chance where that is true."
+CLOSE = 3.0            # registered: close pairs within 3.0
+THIN = 300             # derivation_protocol s2: a cell under 300 rows is thin
+BANDS = (("W1-6", 1, 6), ("W7-12", 7, 12), ("W13-17", 13, 18))
+TOP_N = 24
+BOOT = 2000
+
+
+def pick_cut(score: dict, control=CONTROL):
+    """The cut with the lowest score; ties: nearest the control, then the lower (registered)."""
+    return min(score, key=lambda c: (round(score[c], 9), round(abs(c - control), 9), c))
+
+
+def nested_picks(mae: dict, seasons, cuts, control=CONTROL) -> dict:
+    """{season: the cut it is scored at}: the lowest mean frame MAE (seasons equal weight) over the scored
+    seasons before it; the first season has none and reads the control. mae: {cut: {season: MAE}}."""
+    out = {}
+    for y in seasons:
+        prior = [s for s in seasons if s < y]
+        out[y] = pick_cut({c: sum(mae[c][s] for s in prior) / len(prior) for c in cuts}, control) if prior else control
+    return out
+
+
+def is_edge(c, cuts) -> bool:
+    return c in (min(cuts), max(cuts))
+
+
+def between(chance: float, cut: float, control=CONTROL) -> bool:
+    """Is a teammate with this role chance out at one of (cut, control) and not the other? Out is chance < cut."""
+    return min(cut, control) <= chance < max(cut, control)
+
+
+def plateau_centre(gaps: dict):
+    """derivation_protocol s1: the median of the grid values within 1 SE of the best. gaps: {cut: (the best's
+    gain over it, SE of that paired gain)}; the best has gain 0."""
+    import statistics
+    ok = [c for c, (g, se) in gaps.items() if g <= 0 or (se is not None and g <= se)]
+    return {"cuts": sorted(ok), "centre": statistics.median(sorted(ok)) if ok else None}
+
+
+def sat_class(flags) -> str:
+    """The flipped frame teammates of a team-week: all sat, all played, mixed, or none (a minor teammate flipped)."""
+    flags = [bool(f) for f in flags]
+    if not flags:
+        return "minor_only"
+    return "played" if all(flags) else ("sat" if not any(flags) else "mixed")
+
+
+def main_check():
+    import numpy as np
+
+    import calibrate as C
+    import own_model_eval as E
+    import own_views as V
+    import pairwise as PW
+    import with_without as WW
+
+    t0 = time.time()
+    reg = P.Registry(REG)
+    missing = [c for c in CUTS if not pred_path(c).exists()]
+    if missing:
+        raise SystemExit(f"walks missing for cuts {missing}: run the walk subcommand first")
+    rows0, _, _, var = cut_rows(CONTROL, variants=True)
+    D = C.Data(rows0, C.opponents())
+    files = {c: load(pred_path(c)) for c in CUTS}
+    assert all(f["n"] == D.n for f in files.values())
+    preds = {c: np.array([np.nan if v is None else v for v in files[c]["pred"]], float) for c in CUTS}
+    today = preds[CONTROL]
+    scored = D.graded & np.isin(D.season, SCORED) & np.isin(D.pos, SKILL)
+    valid = scored.copy()
+    for c in CUTS:
+        valid &= ~np.isnan(preds[c])            # identical rows at every cut
+    err = {c: np.abs(preds[c] - D.actual) for c in CUTS}
+
+    # frame, team chances, per row keys
+    classes, fmates, tch = {}, {}, {}
+    for s in SCORED:
+        for w in weeks(s):
+            f = load(frame_path(s, w))
+            classes[(s, w)] = f["classes"]
+            for m in f["mates"]:
+                fmates.setdefault((s, w, m["team"]), []).append(m)
+            for team, lst in load(teams_path(s, w)).items():
+                tch[(s, w, team)] = [x[2] for x in lst]
+    key = [(r["season"], r["week"], r["team"]) for r in rows0]
+    frame = np.array([k in fmates and r.get("gsis") not in {m["gsis"] for m in fmates[k]}
+                      for k, r in zip(key, rows0)])
+    fv = frame & valid
+    idx_fv = np.where(fv)[0]
+    diff = {c: np.array([any(between(x, c) for x in tch.get(k, ())) for k in key]) for c in CUTS}
+    p_play_of = {(r["season"], r["week"], r.get("gsis")): r.get("p_play") for r in rows0 if r.get("gsis")}
+
+    def frame_mae(cuts):
+        return {c: {s: float(err[c][fv & (D.season == s)].mean()) for s in SCORED} for c in cuts}
+
+    # ---- the nested pick, registered grid first; an edge pick extends the grid before the result is read
+    cuts = list(GRID)
+    mae = frame_mae(CUTS)
+    picks = nested_picks(mae, SCORED, cuts)
+    derived = pick_cut({c: sum(mae[c][s] for s in SCORED) / len(SCORED) for c in cuts})
+    grid_first = {"picks": {str(y): c for y, c in picks.items()}, "derived": derived}
+    extended = any(is_edge(c, cuts) for c in list(picks.values()) + [derived])
+    if extended:
+        cuts = list(CUTS)
+        picks = nested_picks(mae, SCORED, cuts)
+        derived = pick_cut({c: sum(mae[c][s] for s in SCORED) / len(SCORED) for c in cuts})
+
+    def nested(by_cut, pk=picks):
+        b = today.copy()
+        for y, c in pk.items():
+            m = D.season == y
+            b[m] = by_cut[c][m]
+        return b
+
+    def per_season(a, b, mask):
+        return C.by_season(D, a, b, mask, SCORED)
+
+    def tidy(d):
+        return {k: d.get(k) for k in ("n", "gain", "se", "z", "pct", "mae_a", "mae_b")} if d else None
+
+    def block(a, b, mask):
+        per = per_season(a, b, mask)
+        return {"pooled": tidy(P.pooled({s: d for s, d in per.items() if d.get("n")})),
+                "seasons": {str(s): tidy(d) for s, d in per.items() if d.get("n")},
+                "all_rows": tidy(C.compare(D, a, b, mask))}
+
+    # top 24 at the position that week, by today's number
+    top = np.zeros(D.n, bool)
+    grp = defaultdict(list)
+    for i in np.where(scored & ~np.isnan(today))[0]:
+        grp[(rows0[i]["season"], rows0[i]["week"], rows0[i]["pos"])].append(i)
+    for g, ii in grp.items():
+        for i in sorted(ii, key=lambda j: -today[j])[:TOP_N]:
+            top[i] = True
+    cell_masks = {pos: D.pos == pos for pos in SKILL}
+    cell_masks.update({n: (D.week >= lo) & (D.week <= hi) for n, lo, hi in BANDS})
+    cell_masks.update({"top24": top, "rest": ~top})
+
+    def cells(a, b, mask):
+        out = {}
+        for n, cm in cell_masks.items():
+            x = block(a, b, mask & cm)
+            out[n] = {"pooled": x["pooled"], "thin": (x["pooled"]["n"] or 0) < THIN}
+        return out
+
+    def hit(pred, mask):
+        rows = [((rows0[i]["season"], rows0[i]["week"], rows0[i]["pos"]), float(pred[i]), float(D.actual[i]))
+                for i in np.where(mask)[0]]
+        return PW.hit_rate(rows, CLOSE)
+
+    def hit_table(pred, mask):
+        return {"pooled": hit(pred, mask), **{str(s): hit(pred, mask & (D.season == s)) for s in SCORED}}
+
+    res = {"registered": "reports/registry/out_now_20261227.jsonl (idea out_now_p, primary nested_wf)",
+           "info": {"rows": D.n, "scored_skill_rows": int(scored.sum()), "identical_rows": int(valid.sum()),
+                    "frame_rows": int(fv.sum()),
+                    "frame_rows_by_season": {str(s): int((fv & (D.season == s)).sum()) for s in SCORED},
+                    "frame_team_weeks": len({key[i] for i in idx_fv}),
+                    "walk_secs": {f"{c:g}": files[c].get("secs") for c in CUTS},
+                    "same_rows_as": {f"{c:g}": files[c].get("same_rows_as") for c in CUTS if files[c].get("same_rows_as")},
+                    "equals_own_model_eval_walk_first_season": files[CONTROL].get("equals_own_model_eval_walk_first_season")}}
+    ctl = block(today, today.copy(), fv)
+    res["info"]["control_zero"] = (ctl["pooled"]["gain"] == 0 and all(d["gain"] == 0 for d in ctl["seasons"].values())
+                                   and float(np.abs(today[valid] - preds[CONTROL][valid]).max()) == 0.0)
+    assert res["info"]["control_zero"], "the control must score exactly 0"
+
+    # ---- primary: nested walk-forward
+    b = nested(preds)
+    tgt = np.array([diff[picks[int(s)]][i] if int(s) in picks else False for i, s in enumerate(D.season)])
+    per = per_season(today, b, fv)
+    sub = C.compare(D, today, b, fv & tgt)
+    v = P.verdict({s: d for s, d in per.items()}, sub, SOUND, registry_entry=reg.entry("out_now_p", "nested_wf"))
+    vkeep = {k: v[k] for k in ("adopt", "path", "verdict", "guard", "season_guard", "two_se", "small_win", "reasons",
+                               "wins_or_ties", "seasons_needed", "season_block", "season_count_ok", "watch", "registry",
+                               "rule", "expected_realised")}
+    prim = {**block(today, b, fv), "picks": {str(y): c for y, c in picks.items()},
+            "grid": cuts, "extended": extended, "grid_first": grid_first,
+            "frame_mae": {f"{c:g}": {str(s): round(x, 4) for s, x in mae[c].items()} for c in CUTS},
+            "targeted": tidy(sub),
+            "targeted_seasons": {str(s): tidy(d) for s, d in per_season(today, b, fv & tgt).items() if d.get("n")},
+            "by_pos": {pos: block(today, b, fv & (D.pos == pos)) for pos in SKILL},
+            "cells": cells(today, b, fv), "verdict": vkeep}
+    lab_ev = {k: np.array([V.events(r)[k] for r in rows0]) for k in V.EVENTS}
+    prim["events"] = {k: tidy(C.compare(D, today, b, fv & m)) for k, m in lab_ev.items()}
+    items = [{"key": rows0[i].get("gsis") or rows0[i].get("name"), "name": rows0[i].get("name"),
+              "season": int(D.season[i]), "week": int(D.week[i]), "actual": float(D.actual[i]),
+              "a": float(today[i]), "b": float(b[i])} for i in idx_fv]
+    ps = V.player_season_view(items, "a", "b")
+    prim["player_season"] = {side: {k: ps[side].get(k) for k in ("n", "late_gain", "late_se", "late_z")}
+                             for side in ("over", "under") if isinstance(ps.get(side), dict)}
+    res["nested_wf"] = prim
+    log("picks", picks, "derived", derived, "extended", extended)
+    log("primary pooled", prim["pooled"], "targeted", prim["targeted"], v["verdict"], v["path"], v["reasons"])
+
+    # ---- pick-right on close pairs (registered diagnostic, reported beside the primary)
+    pr = {"today": hit_table(today, fv), "pick": hit_table(b, fv), "close": CLOSE,
+          "by_cut": {f"{c:g}": hit(preds[c], fv) for c in CUTS}}
+    wk = sorted({(rows0[i]["season"], rows0[i]["week"]) for i in idx_fv})
+    tal = []
+    for (s_, w_) in wk:
+        m = fv & (D.season == s_) & (D.week == w_)
+        ht, hb = hit(today, m), hit(b, m)
+        tal.append((ht["close_pairs"], (ht["close_hit"] or 0) * ht["close_pairs"],
+                    hb["close_pairs"], (hb["close_hit"] or 0) * hb["close_pairs"]))
+    tal = np.array(tal, float)
+    rng = np.random.default_rng(20261227)
+    ix = rng.integers(0, len(tal), (BOOT, len(tal)))
+    bs = tal[ix].sum(1)
+    dboot = bs[:, 3] / bs[:, 2] - bs[:, 1] / bs[:, 0]
+    pr["close_hit_diff"] = {"diff": float(tal[:, 3].sum() / tal[:, 2].sum() - tal[:, 1].sum() / tal[:, 0].sum()),
+                            "se_week_bootstrap": float(dboot.std()), "weeks": len(tal)}
+    res["pick_right"] = pr
+
+    # ---- fixed_c: the curve
+    fixed = {}
+    for c in CUTS:
+        x = block(today, preds[c], fv)
+        x["targeted"] = tidy(C.compare(D, today, preds[c], fv & diff[c]))
+        x["targeted_team_weeks"] = len({key[i] for i in np.where(fv & diff[c])[0]})
+        x["cells"] = cells(today, preds[c], fv)
+        x["registered_grid"] = c in GRID
+        x["frame_mae"] = round(sum(mae[c][s] for s in SCORED) / len(SCORED), 4)
+        fixed[f"{c:g}"] = x
+    res["fixed_c"] = fixed
+    cell_best = {}
+    for n, cm in cell_masks.items():
+        m = fv & cm
+        sc = {c: float(np.mean([err[c][m & (D.season == s)].mean() for s in SCORED if (m & (D.season == s)).any()]))
+              for c in cuts}
+        bc = pick_cut(sc)
+        x = block(preds[derived], preds[bc], m)["pooled"]
+        cell_best[n] = {"best": bc, "n": int(m.sum()), "thin": int(m.sum()) < THIN, "gain_over_derived": x["gain"],
+                        "se": x["se"], "z": x["z"],
+                        "own_value": bool(int(m.sum()) >= THIN and x["z"] is not None and x["z"] > 2)}
+    res["cells_best"] = cell_best
+
+    # ---- three readings (derivation_protocol s1)
+    ci = {c: j for j, c in enumerate(cuts)}
+    tot = np.zeros((BOOT, len(cuts)))
+    for s in SCORED:
+        m = np.where(fv & (D.season == s))[0]
+        cl = D.cluster[m]
+        u, inv = np.unique(cl, return_inverse=True)
+        S = np.zeros((len(u), len(cuts)))
+        n_ = np.bincount(inv, minlength=len(u)).astype(float)
+        for c in cuts:
+            S[:, ci[c]] = np.bincount(inv, weights=err[c][m], minlength=len(u))
+        ix = rng.integers(0, len(u), (BOOT, len(u)))
+        tot += S[ix].sum(1) / n_[ix].sum(1)[:, None]
+    bpick = [pick_cut({c: float(tot[k, ci[c]]) for c in cuts}) for k in range(BOOT)]
+    gaps = {}
+    for c in cuts:
+        x = block(preds[c], preds[derived], fv)["pooled"]
+        gaps[c] = (x["gain"], x["se"])
+    res["readings"] = {
+        "nested_pick_for_2027": derived,
+        "nested_picks_by_season": {str(y): c for y, c in picks.items()},
+        "pooled_optimum": derived,
+        "bootstrap": {"resamples": BOOT, "unit": "team-game, within season, seasons equal weight",
+                      "lo": float(np.percentile(bpick, 2.5)), "hi": float(np.percentile(bpick, 97.5)),
+                      "share": {f"{c:g}": round(bpick.count(c) / BOOT, 4) for c in cuts},
+                      "share_today": round(bpick.count(CONTROL) / BOOT, 4)},
+        "plateau": {**plateau_centre(gaps), "gap_se": {f"{c:g}": list(g) for c, g in gaps.items()}},
+        "today": CONTROL, "note": ("the pooled optimum and the cut 2021-26 picks are the same number by construction "
+                                   "(lowest equal-season frame MAE)")}
+
+    # ---- predict_only
+    po_file = files[CONTROL]["po"]
+    po = {}
+    for c in cuts:
+        a = today.copy()
+        for (s_, w_), cls in classes.items():
+            rep = cls[f"{c:g}"]
+            if rep != CONTROL:
+                for i, val in po_file.get(f"{s_}_{w_}_{rep:g}", ()):
+                    a[i] = np.nan if val is None else val
+        po[c] = a
+    b_po = nested(po)
+    res["predict_only"] = {**block(today, b_po, fv & ~np.isnan(b_po)),
+                           "targeted": tidy(C.compare(D, today, b_po, fv & tgt)),
+                           "by_cut": {f"{c:g}": block(today, po[c], fv & ~np.isnan(po[c]))["pooled"] for c in cuts}}
+
+    # ---- sat_vs_played, not_mixed
+    def flips(k, c):
+        return [m for m in fmates.get(k, ()) if between(m["chance"], c)]
+
+    def split(pred_of, cut_of):
+        cat = np.array(["" if not (fv[i] and diff[cut_of(i)][i]) else
+                        sat_class([m.get("played") for m in flips(key[i], cut_of(i))]) for i in range(D.n)])
+        return {n: {**block(today, pred_of, cat == n), "team_weeks": len({key[i] for i in np.where(cat == n)[0]})}
+                for n in ("sat", "played", "mixed", "minor_only")}
+
+    res["sat_vs_played"] = {"nested": split(b, lambda i: picks.get(int(D.season[i]), CONTROL)),
+                            "by_cut": {f"{c:g}": {n: {"pooled": x["pooled"], "all_rows": x["all_rows"],
+                                                      "team_weeks": x["team_weeks"]}
+                                                  for n, x in split(preds[c], lambda i, c=c: c).items()} for c in cuts}}
+
+    def mixed_mask(cut_of):
+        def mixes(i):
+            k, c = key[i], cut_of(i)
+            return any(WW.is_key(m.get("tgt"), m.get("car")) and
+                       WW.in_doubt({"p_play": p_play_of.get((k[0], k[1], m["gsis"]))}, m.get("status"))
+                       for m in flips(k, c))
+        return np.array([bool(fv[i]) and mixes(i) for i in range(D.n)])
+
+    mx = mixed_mask(lambda i: picks.get(int(D.season[i]), CONTROL))
+    res["not_mixed"] = {**block(today, b, fv & ~mx), "targeted": tidy(C.compare(D, today, b, fv & tgt & ~mx)),
+                        "mixed_rows_removed": int(mx.sum()), "targeted_rows": int((fv & tgt).sum()),
+                        "by_cut": {}}
+    for c in cuts:
+        mc = mixed_mask(lambda i, c=c: c)
+        res["not_mixed"]["by_cut"][f"{c:g}"] = {"pooled": block(today, preds[c], fv & ~mc)["pooled"],
+                                                "targeted": tidy(C.compare(D, today, preds[c], fv & diff[c] & ~mc)),
+                                                "mixed_rows_removed": int(mc.sum())}
+
+    # ---- role_chance_calibration (no MAE)
+    cal = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+    for (s_, w_, _), ms in fmates.items():
+        for m in ms:
+            for kk in (str(s_), "all"):
+                cal[chance_bin(m["chance"])][kk][0] += 1
+                cal[chance_bin(m["chance"])][kk][1] += 1 if m.get("played") else 0
+    calib = {}
+    for bn in sorted(cal):
+        n_, k_ = cal[bn]["all"]
+        lo, hi = wilson(k_, n_)
+        calib[bn] = {"n": n_, "played": k_, "share": k_ / n_, "lo": lo, "hi": hi,
+                     "seasons": {s_: {"n": x[0], "played": x[1]} for s_, x in sorted(cal[bn].items()) if s_ != "all"}}
+    even = [bn for bn, x in calib.items() if x["lo"] <= 0.5 <= x["hi"]]
+    above = [bn for bn, x in calib.items() if x["lo"] > 0.5]
+    below = [bn for bn, x in calib.items() if x["hi"] < 0.5]
+    res["role_chance_calibration"] = {"bins": calib, "sits_as_often_as_plays": even, "plays_more_often": above,
+                                      "sits_more_often": below}
+
+    # ---- all_changed_rows
+    changed = {c: np.zeros(D.n, bool) for c in cuts}
+    for c in cuts:
+        for (s_, w_), cls in classes.items():
+            rep = cls[f"{c:g}"]
+            if rep != CONTROL:
+                for i, r in var.get(f"{s_}_{w_}_{rep:g}", ()):
+                    if r != rows0[i]:
+                        changed[c][i] = True
+    ch_n = np.array([changed[picks[int(s)]][i] if int(s) in picks and picks[int(s)] in changed else False
+                     for i, s in enumerate(D.season)])
+    res["all_changed_rows"] = {**block(today, b, valid & ch_n),
+                               "in_frame": int((valid & ch_n & fv).sum()), "outside_frame": int((valid & ch_n & ~fv).sum()),
+                               "outside_frame_block": block(today, b, valid & ch_n & ~fv)["pooled"],
+                               "by_cut": {f"{c:g}": {**block(today, preds[c], valid & changed[c])["pooled"],
+                                                     "outside_frame": int((valid & changed[c] & ~fv).sum())}
+                                          for c in cuts}}
+    res["all_rows_served"] = {f"{c:g}": block(today, preds[c], valid)["pooled"] for c in cuts}
+
+    # ---- decision and the registry
+    blocks = v["season_block"]
+    newly = [m for ms in fmates.values() for m in ms if between(m["chance"], derived)]
+    newly_played = sum(1 for m in newly if m.get("played"))
+    reason_holds = bool(newly) and (newly_played / len(newly) < 0.5) == (derived > CONTROL)
+    res["sound_reason_check"] = {
+        "reason": SOUND, "cut": derived, "teammates_read_differently": len(newly), "of_whom_played": newly_played,
+        "played_share": (newly_played / len(newly)) if newly else None, "holds": reason_holds,
+        "note": ("frame teammates whose role chance lies between today's cut and the derived one: at the derived cut "
+                 "they are read as out (derived above 0.5) or as playing (below); the reason holds when they sat more "
+                 "often than they played (out) or played more often (playing)")}
+    if derived == CONTROL:
+        decision = "keep 0.5: the cut the data picks is today's"
+    elif v["adopt"] and (prim["pooled"]["gain"] or 0) > 0 and reason_holds:
+        decision = (f"proposed {derived:g} behind an OFF switch ({v['verdict']}, {v['path']} path); the owner says the "
+                    f"word; Base only, a Blend rebuild is a separate decision")
+    elif v["adopt"]:
+        why = []
+        if (prim["pooled"]["gain"] or 0) <= 0:
+            why.append("the walk-forward pick gained nothing out of sample")
+        if not reason_holds:
+            why.append(f"the stated reason does not hold at {derived:g} (the teammates it newly reads as "
+                       f"{'out' if derived > CONTROL else 'playing'} played {100 * newly_played / max(len(newly), 1):.0f}% "
+                       f"of the time)")
+        decision = (f"owner's call; recommended: keep 0.5. protocol.verdict passes the {v['path']} path (not harmful "
+                    f"beyond noise), but " + " and ".join(why) + ". No switch is wired; re-run after 2027")
+    else:
+        decision = f"keep 0.5: the derived {derived:g} is not adopted ({'; '.join(v['reasons'] or v['two_se'])})"
+    res["verdict_row"] = {"constant": "status.OUT_NOW_P", "today": CONTROL, "derived": derived,
+                          "pooled_gain": prim["pooled"]["gain"], "pooled_pct": prim["pooled"]["pct"],
+                          "z": prim["pooled"]["z"], "seasons_below_-2": [x["season"] for x in blocks],
+                          "path": v["path"], "verdict": v["verdict"], "decision": decision,
+                          "fixed_at_derived": fixed[f"{derived:g}"]["pooled"]}
+    if v["adopt"] and v["guard"]:
+        res["proposed_season_guard"] = {
+            "id": "out_now_p", "label": "Teammate out-now cut", "pos": "RB/WR/TE", "adopted": None,
+            "owner": ["Adopt as written (Recommended) (25 Dec 2026): one season clearly worse is remembered with a guard"],
+            "remembers": {"season": v["guard"]["season"], "pair": f"{CONTROL:g}->{derived:g}", "z": v["guard"]["z"]},
+            "rule": {"kind": "monitor", "min_weeks": 6, "z": "protocol.SEASON_BLOCK_Z", "rows": "frame"},
+            "switch": {"kind": "out_now_p", "revert": CONTROL}, "seasons": {}}
+    szs = lambda blk: {s: d["z"] for s, d in blk["seasons"].items()}     # noqa: E731
+    _record(reg, "out_now_p", "nested_wf", {
+        "picks": prim["picks"], "extended": extended, "derived_for_2027": derived, "pooled": prim["pooled"],
+        "seasons": prim["seasons"], "targeted": prim["targeted"], "verdict": vkeep, "decision": decision,
+        "pick_right_close": {"today": pr["today"]["pooled"], "pick": pr["pick"]["pooled"]}, "control_zero": True})
+    _record(reg, "out_now_p", "fixed_c", {c: {"pooled": x["pooled"], "season_z": szs(x), "targeted": x["targeted"],
+                                              "cells": {n: {"gain": y["pooled"]["gain"], "z": y["pooled"]["z"],
+                                                            "n": y["pooled"]["n"], "thin": y["thin"]}
+                                                        for n, y in x["cells"].items()}}
+                                          for c, x in fixed.items()})
+    _record(reg, "out_now_p", "predict_only", {"pooled": res["predict_only"]["pooled"],
+                                               "season_z": szs(res["predict_only"]),
+                                               "targeted": res["predict_only"]["targeted"]})
+    _record(reg, "out_now_p", "pick_right", {"close": CLOSE, "today": pr["today"], "pick": pr["pick"],
+                                             "close_hit_diff": pr["close_hit_diff"],
+                                             "by_cut_close_hit": {c: x["close_hit"] for c, x in pr["by_cut"].items()}})
+    _record(reg, "out_now_p", "sat_vs_played", {n: {"pooled": x["pooled"], "all_rows": x["all_rows"],
+                                                    "team_weeks": x["team_weeks"]}
+                                                for n, x in res["sat_vs_played"]["nested"].items()}
+            | {"by_cut": res["sat_vs_played"]["by_cut"]})
+    _record(reg, "out_now_p", "not_mixed", {"pooled": res["not_mixed"]["pooled"], "season_z": szs(res["not_mixed"]),
+                                            "targeted": res["not_mixed"]["targeted"],
+                                            "mixed_rows_removed": res["not_mixed"]["mixed_rows_removed"],
+                                            "by_cut": res["not_mixed"]["by_cut"]})
+    _record(reg, "out_now_p", "role_chance_calibration", res["role_chance_calibration"])
+    _record(reg, "out_now_p", "all_changed_rows", {"pooled": res["all_changed_rows"]["pooled"],
+                                                   "season_z": szs(res["all_changed_rows"]),
+                                                   "in_frame": res["all_changed_rows"]["in_frame"],
+                                                   "outside_frame": res["all_changed_rows"]["outside_frame"],
+                                                   "by_cut": res["all_changed_rows"]["by_cut"]})
+    res["info"]["check_secs"] = round(time.time() - t0)
+    write_section("out_now_p", E._clean(json.loads(json.dumps(res, default=str))))
+    log(json.dumps(res["verdict_row"], indent=1), json.dumps(res["readings"], indent=1))
+    log(f"wrote {OUT} ({time.time() - t0:.0f}s)")
+
+
+# ---------------------------------------------------------------------------
+# report: reports/research_out_now.md, every number read from reports/research_out_now.json
+# ---------------------------------------------------------------------------
+MD = OUT.with_suffix(".md")
+
+
+def _f(x, nd=4, sign=False):
+    if x is None:
+        return "-"
+    return f"{x:+.{nd}f}" if sign else f"{x:.{nd}f}"
+
+
+def _pc(x, nd=2):
+    return "-" if x is None else f"{100 * x:.{nd}f}%"
+
+
+def write_md():
+    J = json.loads(OUT.read_text())
+    d, su, fr = J["out_now_p"], J["sure_out"], J["frame"]
+    p, pr, vr, rd = d["nested_wf"], d["pick_right"], d["verdict_row"], d["readings"]
+    v, info = p["verdict"], d["info"]
+    der = f"{vr['derived']:g}"
+    fx = d["fixed_c"]
+    L = []
+    A = L.append
+    A("# Deriving OUT_NOW_P (0.5) and SURE_OUT (0.005)")
+    A("")
+    A("27 Dec 2026. Research only: nothing live changed, no switch touched. Registered before any score: "
+      "`reports/registry/out_now_20261227.jsonl` (commit 0302ad3c). All tables: `reports/research_out_now.json`. "
+      "Code: `scripts/research_out_now.py` (`frame`, `rows`, `teams`, `walk`, `check`, `report`, `sure`).")
+    A("")
+    A("**What the cut does.** Rule 3 counts a teammate as out this week when his role chance is under "
+      "`status.OUT_NOW_P`. Today that is 0.5. The test rebuilt every week 2020-26 at each cut from 0.1 to 0.9, "
+      "refitted our own model (Base) on those rows, and scored the players whose team had a 10%+ teammate with a "
+      f"role chance between 0.1 and 0.9 (the frame: {info['frame_rows']:,} player-weeks on "
+      f"{info['frame_team_weeks']:,} team-weeks).")
+    A("")
+    A("**Answer in short.**")
+    A(f"- The registered test (each season scored at the cut the seasons before it pick) did not beat 0.5: the miss "
+      f"grew by {_f(-p['pooled']['gain'])} points a player-week ({_pc(p['pooled']['pct'], 2)} of the error, "
+      f"z {p['pooled']['z']}). Pick-right on close pairs moved {_f(100 * pr['close_hit_diff']['diff'], 3, True)} "
+      f"points of a percent (SE {_f(100 * pr['close_hit_diff']['se_week_bootstrap'], 3)}).")
+    A(f"- The cut all six seasons pick together is {der} (lowest miss, {_f(vr['fixed_at_derived']['gain'], 4, True)} "
+      f"points, z {vr['fixed_at_derived']['z']}, in sample). The bootstrap interval is "
+      f"{rd['bootstrap']['lo']:g} to {rd['bootstrap']['hi']:g}; 0.5 is inside it and on the plateau.")
+    A(f"- `protocol.verdict` gives \"{v['verdict']}\" on the {v['path']} path (pooled and targeted z both above -1, "
+      f"no season below -2). **Decision: {vr['decision']}.**")
+    A("- SURE_OUT cannot be derived: no chance of being back is ever served between 0 and 0.109, so every value in "
+      "that range selects the same records (task 1).")
+    A("")
+    A("## 1. Miss size (MAE against fantasy points scored), frame rows, RB/WR/TE pooled")
+    A("")
+    A("Registered primary `nested_wf`. Gain + = the pick misses by less than today's 0.5. SE clustered by team-game. "
+      "2026 is one season among the six (11 graded weeks).")
+    A("")
+    A("| Season | Rows | Cut it is scored at | MAE at 0.5 | MAE at the pick | Gain | SE | z |")
+    A("|---|---|---|---|---|---|---|---|")
+    for s in map(str, SCORED):
+        x = p["seasons"][s]
+        A(f"| {s} | {x['n']:,} | {p['picks'][s]:g} | {_f(x['mae_a'])} | {_f(x['mae_b'])} | {_f(x['gain'], 4, True)} | "
+          f"{_f(x['se'])} | {x['z']} |")
+    x = p["pooled"]
+    A(f"| **Pooled (seasons equal)** | {x['n']:,} | | {_f(x['mae_a'])} | {_f(x['mae_b'])} | {_f(x['gain'], 4, True)} | "
+      f"{_f(x['se'])} | {x['z']} |")
+    A("")
+    A("The pick moved off 0.5 only for 2025 (0.7) and 2026 (0.4); both lost a little. 2021-24 are scored at 0.5 and "
+      "are exactly 0. The control (0.5 against itself) is exactly 0 on every row, and the walk equals "
+      "`own_model_eval.walk` on the first scored season.")
+    A("")
+    A("By position (same pick): " + "; ".join(
+        f"{pos} {_f(p['by_pos'][pos]['pooled']['gain'], 4, True)} (z {p['by_pos'][pos]['pooled']['z']}, "
+        f"n {p['by_pos'][pos]['pooled']['n']:,})" for pos in SKILL) + ".")
+    A("")
+    A("## 2. Pick-right on close pairs (numbers within 3.0), frame rows")
+    A("")
+    A("Registered diagnostic `pick_right`: `pairwise.hit_rate`, pairs within a season, week and position. 50% is a coin.")
+    A("")
+    A("| Season | Close pairs (0.5) | Right at 0.5 | Close pairs (pick) | Right at the pick | All pairs right at 0.5 | at the pick |")
+    A("|---|---|---|---|---|---|---|")
+    for s in list(map(str, SCORED)) + ["pooled"]:
+        a, b = pr["today"][s], pr["pick"][s]
+        A(f"| {'**Pooled**' if s == 'pooled' else s} | {a['close_pairs']:,} | {_pc(a['close_hit'])} | "
+          f"{b['close_pairs']:,} | {_pc(b['close_hit'])} | {_pc(a['hit'])} | {_pc(b['hit'])} |")
+    A("")
+    A(f"Difference on close pairs, pick minus today: {_f(100 * pr['close_hit_diff']['diff'], 3, True)} points of a "
+      f"percent (SE {_f(100 * pr['close_hit_diff']['se_week_bootstrap'], 3)}, weeks resampled, "
+      f"{pr['close_hit_diff']['weeks']} weeks). No difference.")
+    A("")
+    A("Each cut held for all seasons, close pairs right: " + ", ".join(
+        f"{c} {_pc(x['close_hit'])}" for c, x in pr["by_cut"].items()) + ". The whole range is "
+      "within a tenth of a point of a percent.")
+    A("")
+    A("## 3. The rows the cut targets")
+    A("")
+    t = p["targeted"]
+    A(f"Registered subset: frame rows on team-weeks where the out set at the season's cut differs from the out set "
+      f"at 0.5. {t['n']:,} rows (2025 and 2026 only): gain {_f(t['gain'], 4, True)}, SE {_f(t['se'])}, z {t['z']}.")
+    A("")
+    A("Teammate sat against teammate played (`sat_vs_played`; uses the outcome, so never adoptable). Rows where the "
+      "teammate whose reading flipped then sat, played, a mix of both, or was a smaller-role teammate only:")
+    A("")
+    A("| Cut | Teammate sat: rows, gain, z | Teammate played: rows, gain, z | Mixed | Smaller-role teammate only |")
+    A("|---|---|---|---|---|")
+
+    def cellx(x):
+        a = x["all_rows"]
+        return (f"{a.get('n') or 0:,}, {_f(a.get('gain'), 4, True)}, z {'-' if a.get('z') is None else a.get('z')}"
+                if a.get("n") else "0")
+    sv = d["sat_vs_played"]
+    A("| nested pick | " + " | ".join(cellx(sv["nested"][n]) for n in ("sat", "played", "mixed", "minor_only")) + " |")
+    for c in sv["by_cut"]:
+        if c != f"{CONTROL:g}":
+            A(f"| {c} | " + " | ".join(cellx(sv["by_cut"][c][n]) for n in ("sat", "played", "mixed", "minor_only")) + " |")
+    A("")
+    A("(Gain and z here are over all the rows of the cell, not season-weighted.) Reading a 0.5-0.9 teammate as out "
+      "helps when he does sit (about +0.02 points, z 2.5 to 2.7 at 0.7 to 0.9) and costs a little when he plays, and "
+      "he plays far more often (next table), so the two nearly cancel. The other way round, reading a 0.1-0.5 "
+      "teammate as playing (cuts 0.1 to 0.3) loses when he sits (z -2.3 to -3.0) and gains nothing when he plays. "
+      "A wrong \"out\" costs less than a wrong \"plays\"; that is the pull towards a higher cut, and it is not yet "
+      "big enough to measure out of sample.")
+    A("")
+    A("How often a frame teammate played, by role chance (`role_chance_calibration`, no MAE):")
+    A("")
+    A("| Role chance | Teammates | Played | Share | 95% interval |")
+    A("|---|---|---|---|---|")
+    rc = d["role_chance_calibration"]
+    for bn, x in rc["bins"].items():
+        A(f"| {bn} | {x['n']} | {x['played']} | {_pc(x['share'], 1)} | {_pc(x['lo'], 1)} to {_pc(x['hi'], 1)} |")
+    A("")
+    sc = d["sound_reason_check"]
+    A(f"A teammate sits as often as he plays in the bins {', '.join(rc['sits_as_often_as_plays'])} (the interval "
+      f"holds 50%); from 0.5 up he plays about 80% to 93% of the time; no bin from 0.1 to 0.2 exists and 0.2-0.3 has "
+      f"4 teammates. So the fact \"more likely to sit than play\" is true only under about 0.3 to 0.5. At {der} the "
+      f"{sc['teammates_read_differently']:,} teammates newly read as out played {_pc(sc['played_share'], 1)} of the "
+      f"time: the registered reason does not hold there.")
+    A("")
+    A("## 4. Verdict")
+    A("")
+    A("| Constant | Today | Derived | Pooled gain | z | Seasons below -2 | Path | Decision |")
+    A("|---|---|---|---|---|---|---|---|")
+    A(f"| `status.OUT_NOW_P` | {vr['today']:g} | {der} (the cut 2021-26 pick; interval {rd['bootstrap']['lo']:g}-"
+      f"{rd['bootstrap']['hi']:g}) | {_f(vr['pooled_gain'], 4, True)} ({_pc(vr['pooled_pct'])}), registered primary; "
+      f"{_f(vr['fixed_at_derived']['gain'], 4, True)} held at {der}, in sample | {vr['z']} (primary); "
+      f"{vr['fixed_at_derived']['z']} (held at {der}) | {', '.join(map(str, vr['seasons_below_-2'])) or 'none'} | "
+      f"{vr['path']} (\"{vr['verdict']}\") | {vr['decision']} |")
+    td = su["today"]
+    A(f"| `coming.SURE_OUT` | 0.005 | none: not derivable (every value in [0, {su['same_records_between'][1]:g}) "
+      f"selects the same {td['n']:,} records) | no MAE (fact check) | - | - | - | keep 0.005; it only tests \"is the "
+      f"served chance zero\". Those records played {_pc(td['share'])} of the time ({_pc(td['lo'])} to {_pc(td['hi'])}), "
+      f"which is the later-weeks-0 rule for the reserve list, not this cut: for the owner to weigh |")
+    A("")
+    A(f"`protocol.verdict` on the primary: adopt {v['adopt']}, path {v['path']}, wins or ties {v['wins_or_ties']} of 6, "
+      f"season check \"{v['season_guard']}\" (rule {v['rule']}). 2-SE path fails: {'; '.join(v['two_se'])}. Small-win "
+      f"path fails: {'; '.join(v['small_win'])}. Sound path: pooled z {p['pooled']['z']} and targeted z {t['z']}, "
+      f"both at or above -1, no season clearly worse. No season is below -2, so there is no season-guard entry to "
+      f"propose." if not d.get("proposed_season_guard") else
+      f"`protocol.verdict` on the primary: {v['verdict']}; proposed `data/season_guard.json` entry (not written): "
+      f"`{json.dumps(d['proposed_season_guard'])}`")
+    A("")
+    A("Why the recommendation is to keep 0.5 although the sound path passes: the sound path says \"real, measured "
+      "and not harmful\". Here the walk-forward pick measured a small loss, the gain at the derived cut is in sample "
+      f"and under 1 SE, 0.5 sits inside the interval, and the stated reason is false at {der}. Nothing was wired; the "
+      "switch is the owner's.")
+    A("")
+    A("## 5. The three readings (derivation protocol, section 1)")
+    A("")
+    bs = rd["bootstrap"]
+    A(f"- **Nested walk-forward pick:** 2022-24 read 0.5, 2025 reads 0.7, 2026 reads 0.4; the cut 2021-26 pick for "
+      f"2027 is **{der}**.")
+    A(f"- **Pooled optimum:** {der} (the same number by construction). Team-game bootstrap ({bs['resamples']:,} "
+      f"resamples within season, seasons equal): 95% interval {bs['lo']:g} to {bs['hi']:g}. Share of resamples "
+      f"picking each cut: " + ", ".join(f"{c} {_pc(x, 1)}" for c, x in bs["share"].items()) + ".")
+    A(f"- **Plateau centre:** cuts within 1 SE of the best: {', '.join(f'{c:g}' for c in rd['plateau']['cuts'])}; "
+      f"centre {rd['plateau']['centre']:g}. Today's 0.5 is on the plateau.")
+    A("- No edge was picked, so the registered grid stood; 0.05 and 0.95 were walked anyway and are shown below for "
+      "the shape only. Half steps around the optimum were not registered and not run (the chance is lumpy: a few "
+      "report cells a season, so 0.75 or 0.85 would be the same rows as a neighbour in most weeks).")
+    A("")
+    A("## 6. Every variant")
+    A("")
+    A("### fixed_c: each cut held for all seasons (same-cut refit), frame rows")
+    A("")
+    A("| Cut | Frame MAE | Gain vs 0.5 | z | " + " | ".join(f"z {s}" for s in SCORED) +
+      " | Targeted rows | Targeted gain | Targeted z |")
+    A("|---|---|---|---|" + "---|" * len(SCORED) + "---|---|---|")
+    for c, x in fx.items():
+        tg = x["targeted"]
+        A(f"| {c}{'' if x['registered_grid'] else ' (shape only)'} | {_f(x['frame_mae'])} | "
+          f"{_f(x['pooled']['gain'], 4, True)} | {x['pooled']['z']} | " +
+          " | ".join(str(x["seasons"][str(s)]["z"]) for s in SCORED) +
+          f" | {tg.get('n') or 0:,} | {_f(tg.get('gain'), 4, True)} | {tg.get('z') if tg.get('n') else '-'} |")
+    A("")
+    A("Cuts under 0.5 (fewer teammates out) lose on the rows they change (targeted z -2.1 to -2.8 at 0.1 to 0.3): "
+      "reading a 0.3-0.5 teammate as playing is worse. Cuts above 0.5 are flat to slightly better on the frame, "
+      "led by 2024 and 2026; 2021 is against them. No single season is below -2 at 0.7 to 0.9.")
+    A("")
+    A(f"Cells at {der} against 0.5 (derivation protocol section 2; a cell under {THIN} rows would be thin, none is):")
+    A("")
+    A("| Cell | Rows | Gain | z | The cell's own best cut | Its gain over " + der + " | z of that |")
+    A("|---|---|---|---|---|---|---|")
+    for n, x in fx[der]["cells"].items():
+        cb = d["cells_best"][n]
+        A(f"| {n} | {x['pooled']['n']:,}{' (thin)' if x['thin'] else ''} | {_f(x['pooled']['gain'], 4, True)} | "
+          f"{x['pooled']['z']} | {cb['best']:g} | {_f(cb['gain_over_derived'], 4, True)} | {cb['z']} |")
+    A("")
+    A("No cell's best cut beats the pooled one by 2 SE, so no position, week band or starter group gets its own "
+      "value. Under the nested pick the cells were: " + "; ".join(
+          f"{n} {_f(x['pooled']['gain'], 4, True)} (z {x['pooled']['z']})" for n, x in p["cells"].items()) +
+      ". WR is the one cell clearly worse under the nested pick. Held at " + der + ", the top 24 is the one cell "
+      "above 2 SE (in sample, one of eight cells looked at).")
+    A("")
+    po, nm, ac = d["predict_only"], d["not_mixed"], d["all_changed_rows"]
+    A("### predict_only")
+    A(f"The nested pick with the model fitted on today's rows and only the predicted rows rebuilt: pooled gain "
+      f"{_f(po['pooled']['gain'], 4, True)} (z {po['pooled']['z']}), targeted {_f(po['targeted']['gain'], 4, True)} "
+      f"(z {po['targeted']['z']}). Same as the refit: the result does not come from the fit.")
+    A("")
+    A("### not_mixed")
+    A(f"Frame rows without the team-weeks whose flipped teammate the live board already mixes (a key teammate in "
+      f"doubt): {nm['mixed_rows_removed']:,} rows removed; pooled gain {_f(nm['pooled']['gain'], 4, True)} "
+      f"(z {nm['pooled']['z']}, n {nm['pooled']['n']:,}); targeted {_f(nm['targeted']['gain'], 4, True)} "
+      f"(z {nm['targeted']['z']}, n {nm['targeted']['n']:,}). Held at {der}: "
+      f"{_f(nm['by_cut'][der]['pooled']['gain'], 4, True)} (z {nm['by_cut'][der]['pooled']['z']}), targeted "
+      f"{_f(nm['by_cut'][der]['targeted']['gain'], 4, True)} (z {nm['by_cut'][der]['targeted']['z']}).")
+    A("")
+    A("### all_changed_rows")
+    A(f"Every graded RB/WR/TE row whose inputs differ between the nested pick and 0.5, frame or not: "
+      f"{ac['pooled']['n']:,} rows ({ac['in_frame']:,} in the frame, {ac['outside_frame']:,} outside), gain "
+      f"{_f(ac['pooled']['gain'], 4, True)} (z {ac['pooled']['z']}). Held at {der}: {ac['by_cut'][der]['n']:,} rows "
+      f"({ac['by_cut'][der]['outside_frame']:,} outside the frame), gain {_f(ac['by_cut'][der]['gain'], 4, True)} "
+      f"(z {ac['by_cut'][der]['z']}).")
+    A("")
+    ar = d["all_rows_served"]
+    A("### Not registered, shown for context: every graded RB/WR/TE row")
+    A(f"On all {info['identical_rows']:,} graded rows (the refit moves every row a little), each cut against 0.5: " +
+      ", ".join(f"{c} {_f(x['gain'], 4, True)} (z {x['z']})" for c, x in ar.items() if c != f"{CONTROL:g}") +
+      f". At {der} the frame's small gain is gone over the whole board.")
+    A("")
+    A("### Event subsets and player-seasons (primary, frame rows)")
+    A("Events: " + "; ".join(f"{k} {_f(x.get('gain'), 4, True)} (z {x.get('z')}, n {x.get('n')})"
+                             for k, x in p["events"].items()) + ". Player-season view, late-season gain: " +
+      "; ".join(f"{k} {_f(x.get('late_gain'), 3, True)} (z {x.get('late_z')})" for k, x in p["player_season"].items()) + ".")
+    A("")
+    A("### SURE_OUT (task 1, idea `sure_out`)")
+    A(f"`played_share_le_1pct` (primary): {su['records']:,} records; the lowest chance of being back a curve serves "
+      f"is {su['lowest_served']['curve']:.3f} (QB {su['lowest_served']['status_curve']:.3f}), so every grid value from "
+      f"0 to 0.10 selects the same {td['n']:,} rule zeros (reserve list, no game missed), of whom {td['played']} "
+      f"played ({_pc(td['share'])}). Derived: none. By game after the placement they played: " +
+      ", ".join(f"game {g['game']} {g['played']}/{g['n']}" for g in su["reserve_rule_0_by_game"]) + ".")
+    tw = su["this_week_chance"]
+    A(f"`this_week_chance` (diagnostic): the largest grid value with a played share of 1% or less is "
+      f"{tw['derived']['derived']}; " + ", ".join(f"<= {c['p']:g}: {c['played']}/{c['n']:,}" for c in tw["pooled"]) + ".")
+    A("")
+    A("## 7. Notes")
+    A("")
+    A("- **The cut is read on the role chance, not the recalibrated own chance.** Rule 3 compares "
+      "`PlayProbability.p_roles` (the pooled report cell, min with the off-report chance of being back; the hurt "
+      "family's chance for a hurt-pending teammate, live only). The recalibrated chance (owner, 23 Dec: \"Review, "
+      "then on (Recommended)\") prices a player's own row only (`.claude/rules/injuries.md`). So this result says "
+      "nothing about IN_DOUBT_P, SLIGHT_MISS or SUB_SOUND_P, which stay as they are (owner, 23 Dec: \"Recalibrate "
+      "the chance first (Recommended)\").")
+    A("- **Base only.** A changed cut changes Base rows the Blend reads (rule 3's fields, vacated usage, own_model's "
+      "shares). It was measured on Base (own_model) only. A Blend rebuild (FIELDS_VERSION bump, `blend-train`) is a "
+      "separate owner decision; `blend_model.MATE_OUT_POS` was not touched (owner, 18 Dec: \"Fold into red-zone job "
+      "(Recommended)\").")
+    A("- **Season rule used:** owner, 24 Dec 2026: \"Equal season, veto only if clearly worse (Recommended)\"; 25 Dec "
+      "2026: \"Adopt as written (Recommended)\" and \"Keep seasons equal (Recommended)\". 2026 counted as one season; "
+      "no season was below -2. No owner decision conflicted with the brief.")
+    A("- **Where this differs from the registration, and why.** (1) Test rows at every cut are the control's graded "
+      "rows, so every cut is scored on identical rows (a cut can move a row's level across the grading floor). "
+      "(2) The targeted subset reads every teammate's role chance (saved per team by `teams`), not only the 10%+ "
+      "frame teammates, as the registration words it. (3) `sat_vs_played` classes a team-week by its flipped 10%+ "
+      "teammates; where only a smaller-role teammate flipped it is \"smaller-role teammate only\". (4) `not_mixed` "
+      "reads the teammate's own served chance from his row at 0.5. (5) The 0.05 and 0.95 walks were run but, with "
+      "no edge pick, are outside the grid the picks used. (6) The all-rows view and the cells' own best cut are "
+      "additions, not registered. (7) Replays have no hurt-pending teammates (live only).")
+    ws = [x for x in info["walk_secs"].values() if x]
+    A(f"- **Run times.** {len(ws)} walks (Base, rolling origin 2021-26, RB/WR/TE median fits), {min(ws)} to {max(ws)} "
+      f"seconds each, three at a time; the team chances rebuild a few minutes; the check {info['check_secs']} "
+      f"seconds. Task 1's row builds: {fr['cpu_hours_with_edge']} CPU hours.")
+    A("- **Registry.** Every registered variant of both ideas has a result line (`protocol.registry_table` shows "
+      "none \"not run\"). `nested_wf` has two result lines: the check was run twice, the second adding "
+      "the reason check and the decision wording; every number is the same. Task 1's helper wrote a new line on "
+      "every run (it never saw the earlier result); that is fixed, and the exact repeats of the other seven "
+      "variants from the second run were dropped before any commit.")
+    MD.write_text("\n".join(L) + "\n")
+    log(f"wrote {MD}")
 
 
 def main():

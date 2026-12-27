@@ -131,5 +131,58 @@ class Files(unittest.TestCase):
         self.assertTrue(R.diff_rows(a, b[:1])["full"])
 
 
+class NestedPick(unittest.TestCase):
+    def test_lowest_score_wins(self):
+        self.assertEqual(R.pick_cut({0.3: 4.2, 0.5: 4.1, 0.7: 4.0}), 0.7)
+
+    def test_tie_goes_nearest_the_control_then_lower(self):
+        self.assertEqual(R.pick_cut({0.2: 4.0, 0.4: 4.0, 0.9: 4.0}), 0.4)       # nearest 0.5
+        self.assertEqual(R.pick_cut({0.4: 4.0, 0.6: 4.0, 0.1: 4.5}), 0.4)       # equally near: the lower
+        self.assertEqual(R.pick_cut({0.4: 4.0, 0.5: 4.0, 0.6: 4.0}), 0.5)       # the control wins a tie
+        self.assertEqual(R.pick_cut({0.6: 4.0 + 1e-12, 0.4: 4.0}), 0.4)         # float dust is a tie
+
+    def test_first_season_reads_the_control_and_later_ones_only_the_past(self):
+        mae = {0.3: {2021: 5.0, 2022: 3.0, 2023: 9.0}, 0.5: {2021: 4.0, 2022: 4.0, 2023: 4.0},
+               0.7: {2021: 4.5, 2022: 1.0, 2023: 0.0}}
+        pk = R.nested_picks(mae, (2021, 2022, 2023), (0.3, 0.5, 0.7))
+        self.assertEqual(pk[2021], 0.5)            # no season before it
+        self.assertEqual(pk[2022], 0.5)            # 2021 alone: 0.5 is lowest; 2022's own score is not read
+        self.assertEqual(pk[2023], 0.7)            # 2021-22 mean: 0.7 2.75, 0.3 4.0, 0.5 4.0; 2023 not read
+
+    def test_seasons_weigh_equally(self):
+        # a mean of season MAEs, not of rows: one bad season cannot be outvoted by its size
+        mae = {0.5: {2021: 4.0, 2022: 4.0}, 0.7: {2021: 3.0, 2022: 4.9}}
+        self.assertEqual(R.nested_picks(mae, (2021, 2022, 2023), (0.5, 0.7))[2023], 0.7)
+
+    def test_edge(self):
+        self.assertTrue(R.is_edge(0.1, R.GRID) and R.is_edge(0.9, R.GRID))
+        self.assertFalse(R.is_edge(0.8, R.GRID))
+
+
+class Targeted(unittest.TestCase):
+    def test_between_is_out_at_one_cut_only(self):
+        # out is chance < cut: 0.62 is out at 0.7, not at 0.5
+        self.assertTrue(R.between(0.62, 0.7))
+        self.assertFalse(R.between(0.72, 0.7))
+        self.assertFalse(R.between(0.7, 0.7))          # exactly the cut: not out at it
+        self.assertTrue(R.between(0.5, 0.7))           # exactly 0.5: playing today, out at 0.7
+        self.assertTrue(R.between(0.4, 0.4))           # exactly 0.4: out today, playing at 0.4
+        self.assertFalse(R.between(0.5, 0.4))
+        self.assertFalse(R.between(0.3, 0.5))          # the control differs from itself nowhere
+
+    def test_sat_class(self):
+        self.assertEqual(R.sat_class([False, None]), "sat")
+        self.assertEqual(R.sat_class([True]), "played")
+        self.assertEqual(R.sat_class([True, False]), "mixed")
+        self.assertEqual(R.sat_class([]), "minor_only")
+
+    def test_plateau_centre_is_the_median_within_one_se(self):
+        got = R.plateau_centre({0.4: (0.003, 0.004), 0.5: (0.002, 0.002), 0.6: (0.005, 0.003),
+                                0.7: (0.001, 0.002), 0.8: (0.0, 0.0), 0.9: (0.004, 0.001)})
+        self.assertEqual(got["cuts"], [0.4, 0.5, 0.7, 0.8])
+        self.assertAlmostEqual(got["centre"], 0.6)
+        self.assertEqual(R.plateau_centre({0.5: (0.0, None), 0.6: (0.1, None)})["cuts"], [0.5])
+
+
 if __name__ == "__main__":
     unittest.main()
