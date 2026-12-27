@@ -835,5 +835,154 @@ class Harness(unittest.TestCase):
         self.assertEqual((d["gain"], d["se"], d["z"]), (0.0, 0.0, 0.0))
 
 
+
+def zcmp(z, se=0.02, mae=4.0, n=500):
+    """A paired comparison with exactly this z."""
+    return cmp(z * se, se, mae, n)
+
+
+class Seeds(unittest.TestCase):
+    """Three seeds by default for retrained arms (owner, 27 Dec 2026: "Build both (Recommended)";
+    reports/harness_review.md R4; registered in reports/registry/harness_seeds_20261227.jsonl)."""
+
+    def merged(self, zs, season=2023):
+        by_seed = {}
+        for i, z in enumerate(zs):
+            ps = {s: zcmp(2.5) for s in P.ADOPT_SEASONS}
+            ps[season] = zcmp(z)
+            by_seed[i] = ps
+        return P.seed_merge(by_seed)
+
+    def test_default_seeds_is_three(self):
+        self.assertEqual(P.DEFAULT_SEEDS, 3)
+
+    def test_one_seed_below_the_cut_does_not_block(self):
+        ps = self.merged((-2.3, -1.0, -1.0))
+        self.assertEqual(ps[2023]["seed_z"], [-2.3, -1.0, -1.0])
+        self.assertEqual(P.season_check(ps), [])
+        self.assertEqual(P.verdict(ps)["season_guard"], "none")
+
+    def test_every_seed_below_the_cut_blocks_and_carries_seed_z(self):
+        ps = self.merged((-2.3, -2.1, -2.6))
+        b = P.season_check(ps)
+        self.assertEqual(len(b), 1)
+        self.assertEqual(b[0]["season"], 2023)
+        self.assertEqual(b[0]["seed_z"], [-2.6, -2.3, -2.1])
+        self.assertAlmostEqual(b[0]["z"], -2.3)
+        v = P.verdict(ps)
+        self.assertEqual(v["season_guard"], "guard")
+        self.assertEqual(v["seasons"][2023]["seed_z"], [-2.6, -2.3, -2.1])
+        self.assertIn("seeds -2.6 to -2.1, 3", P.season_block_reason(b[0]))
+
+    def test_exactly_the_cut_on_one_seed_does_not_block(self):
+        self.assertEqual(P.season_check(self.merged((-2.0, -2.3, -2.6))), [])
+        self.assertEqual(P.season_check(self.merged((-2.0,))), [])
+
+    def test_two_seasons_on_every_seed_block(self):
+        by_seed = {}
+        for i, (a, b) in enumerate(((-2.3, -2.4), (-2.1, -2.2), (-2.6, -3.0))):
+            ps = {s: zcmp(2.5) for s in P.ADOPT_SEASONS}
+            ps[2022], ps[2024] = zcmp(a), zcmp(b)
+            by_seed[i] = ps
+        self.assertEqual(P.verdict(P.seed_merge(by_seed))["season_guard"], "blocked")
+
+    def test_seed_merge_picks_the_median_seed(self):
+        a, b, c = zcmp(-1.0, se=0.01), zcmp(-2.3, se=0.02), zcmp(0.5, se=0.03)
+        m = P.seed_merge({7: {2023: a}, 8: {2023: b}, 9: {2023: c}})
+        self.assertEqual(m[2023]["se"], 0.01)
+        self.assertEqual(m[2023]["seed_z"], [-2.3, -1.0, 0.5])
+        even = P.seed_merge({1: {2023: zcmp(-1.0)}, 2: {2023: zcmp(-2.0)}, 3: {2023: zcmp(1.0)},
+                             4: {2023: zcmp(2.0)}})
+        self.assertAlmostEqual(even[2023]["z"], -1.0)      # the lower middle of an even count
+        one = P.seed_merge({0: {2023: a, 2024: b}})
+        self.assertEqual(one[2023]["seed_z"], [-1.0])
+        self.assertEqual({k: v for k, v in one[2023].items() if k != "seed_z"}, a)
+        gap = P.seed_merge({0: {2023: a, 2024: b}, 1: {2023: c}, 2: {2023: a, 2024: {"n": 0}}})
+        self.assertEqual(gap[2024]["seed_z"], [-2.3])       # missing or empty seasons add no z
+        self.assertEqual(P.season_check(gap), [{"season": 2024, "z": -2.3, "gain": b["gain"]}])
+
+    def test_seed_spread_text(self):
+        self.assertEqual(P.seed_spread({"z": -1.0, "seed_z": [-2.3, -1.0, -1.0]}), "z -1.0 (seeds -2.3 to -1.0, 3)")
+        self.assertEqual(P.seed_spread({"z": -1.0}), "z -1.0")
+        self.assertEqual(P.seed_spread({"z": -1.0, "seed_z": [-1.0]}), "z -1.0")
+        lines = P.season_line(self.merged((-2.3, -1.0, -1.0)))
+        self.assertEqual(len(lines), len(P.ADOPT_SEASONS))
+        self.assertTrue(any(l.startswith("2023: ") and l.endswith("(seeds -2.3 to -1.0, 3)") for l in lines))
+
+    def test_register_stores_seeds_only_for_refitting_arms(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "run.jsonl"
+            old = {"at": "2026-12-01T00:00:00+00:00", "commit": None, "idea": "old", "kind": "register",
+                   "primary": True, "spec": "s", "variant": "v"}
+            path.write_text(json.dumps(old) + "\n")
+            reg = P.Registry(path)
+            self.assertIsNone(reg.entry("old", "v")["seeds"])          # an old file loads
+            self.assertEqual(reg.register("trees", "a", "s", refits=True)["seeds"], 3)
+            self.assertEqual(reg.register("trees5", "a", "s", seeds=5, refits=True)["seeds"], 5)
+            plain = reg.register("lin", "a", "s")
+            self.assertNotIn("seeds", plain)
+            with self.assertRaises(ValueError):
+                reg.register("bad", "a", "s", seeds=0)
+            lines = [json.loads(x) for x in path.read_text().splitlines()]
+            self.assertNotIn("seeds", lines[3])
+            self.assertEqual(sorted(lines[3]), sorted(old))             # a plain line is written as before
+            again = P.Registry(path)
+            self.assertEqual(again.entry("trees", "a")["seeds"], 3)
+            self.assertIsNone(again.entry("lin", "a")["seeds"])
+            tab = P.registry_table(path)
+            self.assertIn("| primary, 3 seeds |", tab)
+            self.assertIn("| lin | a | primary | s |", tab)
+
+    def test_fewer_seeds_than_registered_is_said_never_refused(self):
+        entry = {"idea": "i", "variant": "v", "primary": True, "registered_at": "2026-12-01", "seeds": 3,
+                 "result_at": None}
+        ps = {s: zcmp(2.5) for s in P.ADOPT_SEASONS}
+        v = P.verdict(ps, registry_entry=entry)
+        self.assertTrue(v["adopt"])
+        self.assertEqual(v["seeds"], {"registered": 3, "run": 1})
+        full = P.verdict(self.merged((2.5, 2.4, 2.6)), registry_entry=entry)
+        self.assertNotIn("seeds", full)
+
+    def test_single_seed_control_equals_origin_main(self):
+        import importlib.util
+        import subprocess
+        import tempfile
+        try:
+            r = subprocess.run(["git", "show", "origin/main:scripts/protocol.py"], cwd=ROOT,
+                               capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            self.skipTest("git unavailable")
+        if r.returncode != 0 or "def season_check" not in r.stdout:
+            self.skipTest("origin/main not available")
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "protocol_main.py"
+            f.write_text(r.stdout)
+            spec = importlib.util.spec_from_file_location("protocol_main", f)
+            M = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(M)
+        fixtures = [
+            seasons(), seasons(y2023=zcmp(-2.3)), seasons(y2023=zcmp(-2.3), y2025=zcmp(-2.1)),
+            seasons(y2026=zcmp(-2.0)), seasons(y2024=cmp(-0.01, 0.0)), seasons(y2022={"n": 0}),
+            seasons(y2025=zcmp(-2.4), y2026=zcmp(-1.5)),
+            {s: cmp(0.004, 0.0035) for s in P.ADOPT_SEASONS},
+        ]
+        plain = [{2021: -2.5, 2022: None, 2023: -2.0, 2024: 1.0}, {2025: -3.0}, {}]
+        cause = {2025: -2.5, 2026: -1.5}
+        for ps in fixtures + plain:
+            self.assertEqual(P.season_check(ps), M.season_check(ps))
+            self.assertEqual(P.season_guard(P.season_check(ps)), M.season_guard(M.season_check(ps)))
+            self.assertEqual(P.season_guard(P.season_check(ps), cause=cause),
+                             M.season_guard(M.season_check(ps), cause=cause))
+        for ps in fixtures:
+            reg = {"idea": "i", "variant": "v", "primary": True, "registered_at": "2026-12-01", "result_at": None}
+            for kw in ({}, {"sound": "real"}, {"subset": zcmp(-0.5), "sound": "real"}, {"cause": cause},
+                       {"registry_entry": reg}, {"registry_entry": dict(reg, primary=False)}):
+                a = P.verdict(copy.deepcopy(ps), **kw)
+                b = M.verdict(copy.deepcopy(ps), **kw)
+                self.assertEqual(json.dumps(a, sort_keys=True, default=str),
+                                 json.dumps(b, sort_keys=True, default=str))
+
+
 if __name__ == "__main__":
     unittest.main()
