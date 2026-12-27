@@ -144,3 +144,31 @@ Hand mutations of pr_ready.py (restored after each): `all` -> `any` in main's ex
 
 Registry: `reports/registry/harness_seeds_20261227.jsonl` holds the register line and one result line
 (summary PASS, items R4a-R4e, R5a-R5c, G).
+
+## PM review (27 Dec 2026)
+
+Verdict from the registration (pass/fail; `protocol.verdict` scores no model here, so no MAE or pick-right
+number exists and none is claimed): **PASS**, primary `all_seeds_block_and_pr_ready`, the only variant
+registered and the only one run. Every lettered item re-checked at d42d7e02:
+- `PYTHONPATH=<nonp> python3 -m unittest tests.test_protocol tests.test_dev_tools tests.test_longer_history_protocol`:
+  `Ran 124 tests ... OK (skipped=4)`.
+- `python3 scripts/dev/pr_ready.py --only tests.test_dev_tools tests.test_protocol tests.test_longer_history_protocol`, exit 0:
+  `gate: PASS | numpy: Ran 124 tests in 3.475s OK | no numpy: Ran 124 tests in 2.919s OK (skipped=4)` /
+  `docs: PASS | missing lines and tokens: 0` / `merge: PASS | no conflicts with origin/main`.
+  The full run (4476 tests, both modes) is task 3's at c90c0851 and the fresh checker's numpy-hidden gate
+  (`Ran 4476 ... OK (skipped=103)`); later commits touch only reports/.
+- Seed rule by hand through `seed_merge` + `season_check`: (-2.3, -1.0, -1.0) no block; (-2.3, -2.1, -2.6)
+  blocks with `seed_z [-2.6, -2.3, -2.1]`; (-2.0, -2.3, -2.6) no block; `season_line` prints
+  `z -1.0 (seeds -2.3 to -1.0, 3)`. `DEFAULT_SEEDS` 3, `SEASON_BLOCK_Z` -2.0 (unchanged).
+- `tests/test_protocol.py`: 149 insertions, 0 deletions. The diff touches none of own_model.py, sim*.py,
+  derived_calib.py, data/.
+
+Fresh checker: no gaps; its own mutations (all->any, DEFAULT_SEEDS 1, median seed -> lowest seed) each failed
+tests. Switches: none touched; every `data/*_switch.json` stands as on main. No step ran on Opus.
+
+Open, for the integrator: the 27 Dec owner line ("Harness: Build both (Recommended)") is in
+`reports/owner_decisions.jsonl` on `claude/derive-constants`, not on this branch or main; it was left there
+so the two branches do not both append the same line. `reports/registry/rival_demand_20261217.jsonl` does
+not load with `protocol.Registry` on main either (older format; not caused here). Edits near the end of
+`season_check`'s or `verdict`'s docstring break `reports/longer_history_protocol.patch`'s reverse-apply
+(`tests/test_longer_history_protocol.py`).
