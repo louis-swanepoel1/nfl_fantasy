@@ -50,6 +50,10 @@ if SWITCH_ON:
     SOUND = ("a WR's target share has a long memory; the share that still reads last season's games predicts his next "
              "game's share better (+1.40% of the share error, z +4.0, nested; reports/wr_carryover_share.md)")
 TOPN, CLOSE, BOOT = 36, 3.0, 500
+if IDEA == "ridge_wr_qbk_v22":   # calib-season step 3 (registry calib_season_on_20261227)
+    SOUND = ("the values are derived from the data (reports/research_calib_season.md: WR ridge 3 passed round 1's "
+             "registered rule; reports/derive_qb_priors.md: QB_K 6 is the plateau centre of a level curve) and the "
+             "owner switched them on (27 Dec 2026)")
 
 
 def paired_err(ea, eb, season, cl, mask):
@@ -395,6 +399,94 @@ def named(off1, off2, on1, on2, rows_off, rows_on, record=False):
     return summ, out
 
 
+TOP_BY_POS = {"WR": 36, "RB": 24, "TE": 12}
+
+
+def seeds_run(pos, offs, ons, variant=None, record=False, guard=False):
+    """Step 3 of the calib-season switch-on (reports/calib_season_on.md; registry calib_season_on_20261227, idea
+    ridge_wr_qbk_v22): any position, N seeds a side (owner, 27 Dec 2026: three seeds by default). offs, ons: one dir a
+    seed, each holding mat/ and wf/ (<pos>.json.gz). The seed mean of each row's absolute error, ON minus OFF, on
+    identical graded rows 2021 to the last week both arms hold (paired_err: SE by team-game, six seasons equal);
+    subset = rows whose Base member (champ) moved 0.05+; pick-right on the control's top N a week (WR 36, RB 24,
+    TE 12), close = within 3 points, the seed mean of the seeds' readings. The registered ship rule with the seed
+    clause: a season blocks only if below z -2 on the seed mean and on every seed alone."""
+    Fs = [R.frame(pos, Path(d) / "mat", Path(d) / "wf") for d in list(offs) + list(ons)]
+    for F in Fs[1:]:
+        assert list(F["key"]) == list(Fs[0]["key"]), "the frames hold different rows"
+        assert np.allclose(F["y"], Fs[0]["y"], equal_nan=True)
+    k = len(offs)
+    A, B = Fs[:k], Fs[k:]
+    ok = np.logical_and.reduce([F["ok"] for F in Fs])
+    y, season, cl = A[0]["y"], A[0]["season"], A[0]["cl"]
+    ea = np.mean([np.abs(F["served"] - y) for F in A], axis=0)
+    eb = np.mean([np.abs(F["served"] - y) for F in B], axis=0)
+    na, nb = np.mean([F["served"] for F in A], axis=0), np.mean([F["served"] for F in B], axis=0)
+    dch = np.nan_to_num(np.abs(B[0]["M"].champ - A[0]["M"].champ), nan=0.0)
+    moved, changed = ok & (dch >= 0.05), ok & (np.abs(nb - na) > 1e-9)
+    top_n = TOP_BY_POS[pos]
+    global TOPN
+    TOPN = top_n
+    top = top_mask(A[0], na, ok)
+    last = int((A[0]["sw"][ok]).max())
+    rng = np.random.default_rng(20261227)
+    c = paired_err(ea, eb, season, cl, ok)
+    sub = paired_err(ea, eb, season, cl, moved)
+    tp = paired_err(ea, eb, season, cl, ok & top)
+    pairs = [(a["served"], b["served"]) for a, b in zip(A, B)]
+    pk = pick_seeds(A[0], ok & top, pairs, rng)
+    by = {str(int(s)): pick_seeds(A[0], ok & top & (season == s), pairs, rng) for s in R.TARGETS if (ok & top & (season == s)).any()}
+    reg = P.Registry(REG)
+    subset = {"gain": sub["gain"], "se": sub["se"], "z": sub["z"], "n": sub["n"]} if sub else None
+    entry = reg.entry(IDEA, variant) if variant else None
+    vd = P.verdict(c["per"], subset=subset, sound=SOUND, registry_entry=entry)
+    block = P.season_check(c["per"])
+    seeds = {}
+    for i, (a, b) in enumerate(zip(A, B), 1):
+        cs = paired_err(np.abs(a["served"] - y), np.abs(b["served"] - y), season, cl, ok)
+        seeds[str(i)] = {"all": short(cs), "pick": pick(A[0], na, a["served"], b["served"], ok & top, rng)}
+    noise = {}
+    for i in range(1, k):
+        cn = paired_err(np.abs(A[0]["served"] - y), np.abs(A[i]["served"] - y), season, cl, ok)
+        noise[f"s1_s{i + 1}"] = {"all": short(cn), "pick": pick(A[0], na, A[0]["served"], A[i]["served"], ok & top, rng)}
+    base = R.paired(y, A[0]["M"].champ, B[0]["M"].champ, season, cl, ok)
+    low_mean = [int(s) for s in c["below_m2"]]
+    blocking = [s for s in low_mean if all(seeds[x]["all"]["seasons"].get(str(s), [0, 0])[1] < -2 for x in seeds)]
+    if not vd["path"]:
+        call = "STOP: no path"
+    elif pk["close"]["delta"] / max(pk["close"]["se"], 1e-12) < -2:
+        call = "STOP: pooled close-pair pick-right z below -2"
+    elif len(blocking) >= 2:
+        call = f"STOP: seasons {blocking} below z -2 on the seed mean and every seed"
+    elif len(blocking) == 1:
+        call = f"SHIP WITH A GUARD on {blocking[0]}"
+    else:
+        call = "SHIP"
+    res = {"pos": pos, "seeds_a_side": k, "rows": int(ok.sum()), "last_week": f"{last // 100} W{last % 100}",
+           "moved_rows": int(moved.sum()), "changed_rows": int(changed.sum()), "top_n": top_n, "top_rows": int((ok & top).sum()),
+           "primary": short(c), "moved": short(sub), "top": short(tp), "pick": pk, "pick_by_season": by,
+           "verdict": {"path": vd["path"], "registry": vd.get("registry"), "reasons": vd["reasons"], "two_se": vd["two_se"],
+                       "small_win": vd["small_win"], "watch": vd["watch"], "season_check": block,
+                       "season_guard": vd.get("season_guard"), "expected_realised": vd.get("expected_realised")},
+           "seasons_below_m2_seed_mean": low_mean, "seasons_blocking_all_seeds": blocking, "call": call,
+           "seeds": seeds, "noise": noise,
+           "base_member": None if base is None else [base["pct"], base["z"], base["n"]],
+           "moves": {"mean_abs": float(np.nanmean(np.abs(nb - na)[ok])), "largest": float(np.nanmax(np.abs(nb - na)[ok])),
+                     "rows_0.5": int((np.abs(nb - na)[ok] >= 0.5).sum())}}
+    print(f"{pos} served, {k} seeds a side, rows {res['rows']} to {res['last_week']}; Base moved 0.05+ {res['moved_rows']}; top-{top_n} rows {res['top_rows']}")
+    for nm, cc in [("SEED MEAN", res["primary"])] + [(f"seed {x}", seeds[x]["all"]) for x in seeds] + [(f"noise {x}", v["all"]) for x, v in noise.items()]:
+        print(f"  {nm}: MAE {cc['mae'][0]:.4f} -> {cc['mae'][1]:.4f}, {100 * cc['pct']:+.3f}% (z {cc['z']:+.2f}); won/tied {cc['won']}/6; "
+              + " ".join(f"{s} {100 * v[0]:+.3f}% (z {v[1]:+.2f})" for s, v in cc["seasons"].items()))
+    print(f"  Base moved: {cell(sub)}; top {top_n}: {cell(tp)}; Base member alone {None if base is None else f'{100 * base['pct']:+.3f}% (z {base['z']:+.2f})'}")
+    for nm, p in [("pooled", pk)] + list(by.items()):
+        print(f"  pick-right {nm}: close {100 * p['close']['control']:.2f}% -> {100 * p['close']['change']:.2f}% "
+              f"({100 * p['close']['delta']:+.2f} points, SE {100 * p['close']['se']:.2f}; {p['close']['pairs']} pairs); "
+              f"all {100 * p['all']['delta']:+.2f} (SE {100 * p['all']['se']:.2f})")
+    print(f"  verdict: {vd['path']}; season_check {block}; blocking on every seed: {blocking or 'none'}; CALL: {call}")
+    if record and variant:
+        reg.record(IDEA, variant, res)
+    return res
+
+
 if __name__ == "__main__":
     a = [x for x in sys.argv[1:] if x != "--record"]
     if a[0] == "control":
@@ -405,3 +497,6 @@ if __name__ == "__main__":
         untouched(a[1], a[2], record="--record" in sys.argv)
     elif a[0] == "named":
         named(*a[1:7], record="--record" in sys.argv)
+    elif a[0] == "seeds":    # seeds POS OFF1,OFF2,... ON1,ON2,... [VARIANT] [--record]
+        r = seeds_run(a[1], a[2].split(","), a[3].split(","), a[4] if len(a) > 4 else None, record="--record" in sys.argv)
+        print(json.dumps({k: r[k] for k in ("pos", "rows", "last_week", "call", "base_member", "moves")}))
