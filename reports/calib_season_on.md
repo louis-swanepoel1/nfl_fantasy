@@ -267,3 +267,107 @@ this branch with the part on and the three refit files in place (then restored).
 - No switch goes on, so no CLAUDE.md line changes. `reports/constants_status.md` row 16 updated; row 16b stays NOT-DONE.
 - Code: `scripts/dev/calibseason/sim_step2.py` (derive, rows, league, ranges, score), reusing round 1 Part B's harness
   and `scripts/sim_tune.py`; run record `reports/runs/calib-season/r2-calibon-t2-sim-season-refit.json`.
+
+## Step 3 checkpoint: WR shrink 3 and QB_K 6 at FIELDS_VERSION 22 (not scored yet; switch stays off)
+
+**State: not scored, nothing switched.** The branch still has WR shrink off (`derived_calib.ON` own_model.RIDGE =
+QB, DEF), `own_model.DERIVED_QB = False` and `FIELDS_VERSION = 21`. The arms are built and their walk-forward
+files were still being fitted when this agent's call budget ran out. That is the checkpoint rule: no part of step 5
+is committed, and no score has been recorded for `ridge_wr_qbk_v22` in the registry. Round 3 picks up from the arms
+below. It does not need to rebuild them.
+
+### What is built (scratch, `/tmp/claude-0/s/411218860976/scratchpad/calibon`; times SAST, 28 Dec 2026)
+
+- **Script:** `scripts/dev/calibseason/step3_arms.sh`, with its environment in `step3_env.sh`. The copy that ran is
+  `calibon/run.sh` and `calibon/env.sh`, started 01:17 SAST with nohup. Logs are in `calibon/logs/`. When the whole
+  build has finished it writes `calibon/ALLDONE`.
+- **Code trees** `calibon/code/{V21,V22,WR3,QBK6}`: each is this branch's HEAD at 1d720cdf, which has step 1 on.
+  - In all four, train_blend.py line 699, blend_model.py's export spec and setup_champ.py read `OM.ridge(pos)` in
+    place of `OM.RIDGE.get(pos, 1.0)`. This is a no-op wherever WR is off, and it is the code change step 5 needs.
+  - V22: WR in derived_calib's own_model.RIDGE, `DERIVED_QB = True`, `FIELDS_VERSION = 22`.
+  - WR3: WR 3 only, version 21.
+  - QBK6: DERIVED_QB only, version 22.
+- **Rows** `calibon/rows/{R21,R22}`: matrix rows for 2020 to 2026 Week 15, rebuilt from the raw files of arm WRC21
+  (raw cache to 2026 Week 15) with the network blocked.
+- **Packs:** composing V22 against V21 at RB, WR and TE (`splitr4/rows.py compose`) moves no packed field outside
+  `om_*` in any season from 2020 to 2025: 0 rows moved. So `data/training/rows_20*.json.gz` do not change with this
+  step. The champion's own `om_*` fields are rebuilt by champ.py.
+  - 2026: 5,265 RB, WR and TE rows are taken from V22, because their `om_*` fields differ.
+- **Arms** `calibon/arms/{V21,V22}`: WRC21's cache with these rows, then the store and labels steps. Labels are
+  blend-train head ca55a27d's `lb_2026` (as wr_carry_on did), followed by the champion walk and the matrices.
+  - The ledger is from `origin/ledger`, in `calibon/ledger`.
+  - The frozen grid choices (OLDWF) are blend-train head ca55a27d's `wf/`, in `calibon/bt_head`. The head is "Blend
+    exports as of 2026 week 16", 26 Dec 18:25 SAST, and was still the head at 01:17 SAST on 28 Dec.
+  - Both arms were ready at 01:32 SAST.
+- **Walk-forward fits:** WR, TE and RB, seeds 1, 2 and 3 per arm.
+  - Seed 1 is in `.cache/blend/wf_new/`. Seeds 2 and 3 are in `.cache/blend/wf_seed2/` and `wf_seed3/`; they refit
+    L2, A4 and M1 from the arm's own seed-1 file.
+  - Started 01:32 SAST, with about 15 to 20 minutes per seed per position.
+  - After that, `WR3` (from V21 after labels, WR 3 on) and `QBK6` (from V22 after labels, WR shrink off) each get
+    the champion walk, the matrices and seed 1 only: WR for WR3; WR, TE and RB for QBK6.
+  - `ALLDONE` is expected around 03:00 SAST.
+
+### Checks already read (no points involved)
+
+- **Inputs that move, V22 against V21** (`calibon/matdiff.py` on the matrices):
+  - RB: 5 L columns move (largest 0.43); the Base member moves on 8,467 rows (mean 0.008, largest 0.80; 108 rows
+    0.05+).
+  - WR: 3 L columns move (largest 0.44); the Base member moves on 14,418 rows (mean 0.13, median 0.06; 8,172 rows
+    0.05+, 173 rows 1+).
+    - The largest move is a single 2020 Week 3 row, 0.0 to 16.8. That is the walk's first weeks; 2020 is not
+      scored.
+  - TE: 3 L columns move (largest 0.31); the Base member moves by at most 0.05.
+  - The QB index fields carry DERIVED_QB to all three positions. The WR shrink moves the WR Base member only.
+- **A fairness caveat to check before scoring the RB guard:**
+  - V21's RB seed-1 rebuild refitted only 2026 Week 15 (87 s). It kept head ca55a27d's entries wherever the inputs
+    matched.
+  - V22's RB seed 1 is refitted week by week, because its inputs moved.
+  - wr_carry_on found that a scratch RB rebuild does not reproduce the published H5 member. So the RB comparison may
+    carry rebuild noise on the V22 side only.
+  - Round 3 should compare V21's RB `wf_new` with `bt_head/wf/RB.json.gz`. If they are equal apart from Week 15,
+    score RB with that caveat, or refit V21's RB from an empty file first.
+  - TE and WR were refitted in full in both arms.
+
+### Commands still to run (round 3), from the worktree, with `. scripts/dev/calibseason/step3_env.sh`
+
+1. Wait for `$C/ALLDONE`. Then check that `grep -ciE "traceback|error" $C/logs/wf_*.log $C/logs/arm_*.log` is 0
+   (the URLError lines are expected: the network is blocked).
+2. Views: one folder per arm and seed, holding `mat` (a link to the arm's `.cache/blend/mat`) and `wf` (seed 1:
+   `wf_new`; seed k: `wf_seedk`):
+   `for a in V21 V22; do for s in 1 2 3; do d=$C/views/${a}s$s; mkdir -p $d; ln -sfn $C/arms/$a/.cache/blend/mat $d/mat; w=wf_seed$s; [ $s = 1 ] && w=wf_new; ln -sfn $C/arms/$a/.cache/blend/$w $d/wf; done; done`
+   Do the same for `WR3s1` and `QBK6s1` from `wf_new`.
+3. Score. Use `S="WRCARRY_REG=reports/registry/calib_season_on_20261227.jsonl WRCARRY_IDEA=ridge_wr_qbk_v22"` and
+   the venv python `$P`:
+   - control (must print an exactly-zero result; not recorded): `score.py seeds WR $V21 $V21`
+   - primary: `score.py seeds WR $V21 $V22 served_wr_seedmean_v22_vs_v21 --record`
+   - guard (a failure stops the step): `score.py seeds RB $V21 $V22 served_rb_te_guard --record` and `... seeds TE ...`
+   - `seed_noise`: record each result's `noise` field, for WR, RB and TE.
+   - diagnostics, seed 1 only, and say so: `score.py seeds WR $C/views/V21s1 $C/views/WR3s1 wr3_alone --record`;
+     `qbk6_alone`: the same for WR, RB and TE against QBK6s1.
+   - Here `$V21 = $C/views/V21s1,$C/views/V21s2,$C/views/V21s3` and `$V22` is the same for V22.
+   - The `seeds` mode applies the registered ship rule with the seed clause: a season blocks only if it is below
+     z -2 on the seed mean and on each seed alone.
+   - Base QB for `qbk6_alone`: DERIVED_QB does not read QB rows (own_model.py: "QB rows read none"). Show that with
+     one Base QB walk, `own_model_eval.walk`, as Step 1 did.
+4. Only if the primary and the guard both say SHIP, take step 5 from arm V22:
+   - copy `wf_new/*.json.gz` into `.cache/blend/wf/`, then run `train_weekly.py _step current 2026 15` and
+     `_step verify` there;
+   - commit the code switch: the three `OM.ridge(pos)` lines, WR added to `derived_calib.ON["own_model.RIDGE"]`,
+     `DERIVED_QB = True` and `FIELDS_VERSION = 22` with its comment;
+   - commit the version pins 21 -> 22 (`grep -rn "FIELDS_VERSION.*21\|== 21" tests/`) and a test that pins the
+     shipped state;
+   - commit `data/models/blend_RB|WR|TE`. The row packs stay as they are (0 moved above);
+   - re-run the player-effect pack at version 22 (template: `wrcarry_on/run_pe.sh`);
+   - run the 2026 Week 16 replay (`replay_week16`, as wr_carry_on did);
+   - run the live loader with numpy hidden.
+5. Write the push list. On a copy of `$C/bt_head`, run `train_weekly.py save-store <copy>` from arm V22, then diff
+   the copy against `$C/bt_head` into `reports/calib_season_blend_train_push.txt`. Name the head commit and the time
+   checked. Then list the steps after the merge in wr_carry_on.md's order: merge first, save-store, commit, push
+   **only with the owner's OK**, one forced `train_blend.yml` dispatch.
+
+### What is recorded
+
+- No `ridge_wr_qbk_v22` result in `reports/registry/calib_season_on_20261227.jsonl`; only the six registrations
+  from c7498b23.
+- Tools committed in 1d720cdf: the `seeds` mode of `scripts/dev/wrcarry/score.py` and
+  `scripts/dev/calibseason/step3_arms.sh`.
