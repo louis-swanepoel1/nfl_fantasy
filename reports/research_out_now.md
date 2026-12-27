@@ -1,6 +1,6 @@
 # Deriving OUT_NOW_P (0.5) and SURE_OUT (0.005)
 
-27 Dec 2026. Research only: nothing live changed, no switch touched. Registered before any score: `reports/registry/out_now_20261227.jsonl` (commit 0302ad3c). All tables: `reports/research_out_now.json`. Code: `scripts/research_out_now.py` (`frame`, `rows`, `teams`, `walk`, `check`, `report`, `sure`).
+27 Dec 2026. Nothing live changed; the one new switch (`derived_out_now.ON`, section 8) is off, and no existing switch was touched. Registered before any score: `reports/registry/out_now_20261227.jsonl` (commit 0302ad3c). All tables: `reports/research_out_now.json`. Code: `scripts/research_out_now.py` (`frame`, `rows`, `teams`, `walk`, `check`, `report`, `sure`).
 
 **What the cut does.** Rule 3 counts a teammate as out this week when his role chance is under `status.OUT_NOW_P`. Today that is 0.5. The test rebuilt every week 2020-26 at each cut from 0.1 to 0.9, refitted our own model (Base) on those rows, and scored the players whose team had a 10%+ teammate with a role chance between 0.1 and 0.9 (the frame: 7,591 player-weeks on 1,004 team-weeks).
 
@@ -170,3 +170,10 @@ Events: qb_change -0.0025 (z -1.25, n 695); teammate_out -0.0007 (z -0.53, n 275
 - **What switching on would change:** rule 3's out set for teammates with a role chance in [0.5, 0.8): Base rows (own_model's conditional shares, leads, `om_mate_out`, vacated usage) and so the board's RB/WR/TE numbers. That needs a `FIELDS_VERSION` bump and a `blend-train` rebuild, both the owner's. No season was below z -2, so no season-guard entry is proposed.
 - **Tests:** `tests/test_derived_out_now.py` (in `OFFLINE_TESTS`): `SwitchOff` (accessors 0.5 / 0.005; byte-identical to the recorded expected; SURE_OUT not wired), `SwitchOn` (the cut moves to 0.8, teammates at 0.5, 0.6 and 0.79 change side, mates' `om_cond_n`, `om_mate_out`, `om_lead` follow, nothing outside the two cuts moves; on ignores the patched constant, off reads it), `EveryReaderAsks` (each reader calls `out_now_p()` and never the bare constant; no other function in status.py and no pipeline file reads it). Five mutations (a reader back on the bare constant in status, matrix or own_model; `value` always today's; the accessor skipping the switch) each fail the file.
 
+## 9. Review (project manager, after the fresh checker)
+
+- **Checker's re-run:** the registered scorer was run from scratch into an empty directory; every number in `reports/research_out_now.json` reproduced (only run timings differ). Gate with numpy hidden: 4,456 tests OK.
+- **Checker's one gap, closed:** the row caches were keyed on source files that do not include `derived_out_now.py`, so flipping the switch without a `FIELDS_VERSION` bump would have reused rows built at 0.5 (`own_model_eval.augmented_rows`, `features_store._src_hash`). Fix: `derived_out_now.cache_tag()` ("" while off, `|OUT_NOW_P=0.8` when on) joins both keys. Off, both keys are exactly today's, so no cache is rebuilt; on, rows are rebuilt. Tests: `tests.test_derived_out_now.RowCachesFollowTheSwitch` (4 tests). Research tooling only; nothing live reads these caches.
+- **Sections 8 and 9 are written by hand:** `research_out_now.py report` rewrites sections 1-7 and would drop them; re-add them after a re-run.
+- **Steps run on Opus because Fable was limited:** none.
+- **Switches as they stand:** `derived_out_now.ON = frozenset()` (off; new file, brief: "wire it behind a switch that is OFF"); `status.OUT_NOW_P` 0.5 and `coming.SURE_OUT` 0.005, both as on main; `own_model.FIELDS_VERSION`, `data/blend_switch.json`, `data/own_switch.json` and `blend_model.MATE_OUT_POS` untouched.

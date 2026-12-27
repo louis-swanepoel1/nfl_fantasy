@@ -408,6 +408,11 @@ def _src_hash(fn) -> str:
         h.update(Path(inspect.getsourcefile(fn)).read_bytes())
     except (OSError, TypeError):
         h.update(b"<no module file>")
+    try:    # a derived cut switched on changes rule-3 inputs with no source change ("" while off: hashes unchanged)
+        import derived_out_now
+        h.update(derived_out_now.cache_tag().encode())
+    except ImportError:
+        pass
     return h.hexdigest()[:16]
 
 

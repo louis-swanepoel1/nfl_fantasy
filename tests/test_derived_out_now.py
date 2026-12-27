@@ -201,5 +201,44 @@ def _in_docstring(hit: str) -> bool:
     return sum(ln.count('"""') for ln in lines[:-1]) % 2 == 1
 
 
+class RowCachesFollowTheSwitch(unittest.TestCase):
+    """A row cache keyed on source files alone would reuse rows built at the other cut when the switch flips
+    without a FIELDS_VERSION bump (checker's gap, 27 Dec 2026)."""
+
+    def test_tag_is_empty_while_off(self):
+        import derived_out_now as D
+        self.assertEqual(D.ON, frozenset())
+        self.assertEqual(D.cache_tag(), "")
+
+    def test_tag_names_the_value_when_on(self):
+        import derived_out_now as D
+        with mock.patch.object(D, "ON", frozenset({"OUT_NOW_P"})):
+            self.assertEqual(D.cache_tag(), "|OUT_NOW_P=0.8")
+            with mock.patch.dict(D.VALUES, {"OUT_NOW_P": 0.7}):
+                self.assertEqual(D.cache_tag(), "|OUT_NOW_P=0.7")
+
+    def test_feature_store_hash_is_todays_off_and_moves_on(self):
+        import hashlib
+        import derived_out_now as D
+        import features_store as FS
+
+        def fn():
+            return 1
+        before = hashlib.sha256(inspect.getsource(fn).encode())     # the hash as it was before the tag
+        before.update(Path(inspect.getsourcefile(fn)).read_bytes())
+        off = FS._src_hash(fn)
+        self.assertEqual(off, before.hexdigest()[:16])
+        with mock.patch.object(D, "ON", frozenset({"OUT_NOW_P"})):
+            self.assertNotEqual(FS._src_hash(fn), off)
+        self.assertEqual(FS._src_hash(fn), off)
+
+    def test_own_model_eval_row_key_carries_the_tag(self):
+        src = (ROOT / "scripts" / "own_model_eval.py").read_text()      # numpy module: read, not imported
+        body = src[src.index("def augmented_rows"):]
+        body = body[:body.index("\ndef ", 10)]
+        self.assertRegex(body, r"sig \+= derived_out_now\.cache_tag\(\)")
+        self.assertLess(body.index("cache_tag()"), body.index('got.get("sig") == sig'))
+
+
 if __name__ == "__main__":
     unittest.main()

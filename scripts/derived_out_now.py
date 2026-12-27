@@ -32,3 +32,11 @@ def named_on(name: str) -> bool:
 def value(name: str, today):
     """Today's value, or the derived one when `name` is switched on."""
     return VALUES.get(name, today) if named_on(name) else today
+
+
+def cache_tag() -> str:
+    """What a row cache adds to its key: "" while nothing is on (keys stay exactly today's), else the values
+    switched on. Rows built at one cut are never reused at another, with or without a FIELDS_VERSION bump
+    (own_model_eval.augmented_rows, features_store._src_hash)."""
+    on = sorted(n for n in VALUES if named_on(n))
+    return "".join(f"|{n}={VALUES[n]}" for n in on)
