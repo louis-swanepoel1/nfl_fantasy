@@ -1,0 +1,1 @@
+Replaced wording of CLAUDE.md and `.claude/rules/*.md` (from 27 Dec 2026; owner: "Build both (Recommended)"): one new file per branch, `<yyyy-mm-dd>-<branch>.md` (a `/` in the branch name written as `-`), the replaced lines verbatim under a heading naming the file they came from; never edit another branch's file. `scripts/dev/docs_check.py` reads every file here.

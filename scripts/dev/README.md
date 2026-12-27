@@ -38,3 +38,12 @@ SPEC is a JSON or Python-literal list of `{"id", "what", "file", "old", "new", "
 must occur exactly once in `file`; `tests` are the modules that should catch it. Each is applied to
 a scratch copy of the tree, tested and restored. Prints `id: caught|MISSED | what | first failing
 test`, then "N of M caught"; a test that already fails unmutated is not a catch. Exit 1 on a miss.
+
+## Docs moves: `docs_check.py`
+```
+python3 scripts/dev/docs_check.py --base origin/main
+```
+Every line and rule token of the old CLAUDE.md, `.claude/rules/*.md` and BACKLOG.md must still be in the new
+files, `reports/rules_detail.md` or `reports/archive/*.md`; ends "missing lines and tokens: N", exit 1 if N > 0.
+Replaced CLAUDE.md or rules wording goes verbatim to a new file per branch, `reports/archive/<yyyy-mm-dd>-<branch>.md`
+(`/` as `-`), under a heading naming its source file; never edit another branch's file (owner, 27 Dec 2026).

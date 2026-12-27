@@ -735,6 +735,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 
 
 ## Superseded CLAUDE.md wording
+From 27 Dec 2026 new entries go to `reports/archive/`, one file per branch (`<yyyy-mm-dd>-<branch>.md`); the text below stays (owner, 27 Dec 2026: "Build both (Recommended)").
 
 (7 Dec 2026, repo made public)
 - **Schedule** (UTC, `board.yml`): 19 regular builds a week at :10 (04:10 daily, 16:10 Mon–Sat, 01:10 Thu/Sat/Sun, 22:10 Thu/Fri/Sat). **Team-news builds** after inactives (kickoff − 90 min), a cron every 15 minutes per window, gated by `scripts/ci_gate.py`; fast path (`FAST_BUILD=1`). The wrap is rebuilt at most daily until 3 days after the week's last game. Budget ~1,080 of 2,000 Actions minutes a month, + ~345 for other teams. (d: Build › Schedule)
