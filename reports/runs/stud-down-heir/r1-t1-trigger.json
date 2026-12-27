@@ -1,0 +1,9 @@
+{
+ "id": "t1-trigger",
+ "status": "done",
+ "summary": "Mutations 11 of 11 caught (numpy hidden); acceptance gate (6 modules, 122 tests) OK; full offline gate 178 modules, 4415 tests OK (103 skipped). New tests/test_stud_heir.py has 25 tests and is added to OFFLINE_TESTS in board.yml. With the trigger forced on and off, bids, importance, tier, chase, bid_text, basis, price and row order are deep-equal; the label appears on the heir's rows only. No code path sets tier all_in; TIERS=('best_add','go_for_it'); the All in? record (all_in_record/all_in_text, row 'all_in' panel) is kept. Added to go_for_it.py: STUD_* and HEIR_OTHER_* constants, STUD_LABEL, STUD_RECORD, stud_heir_text(), stud_down(backs, week), backs_shares(d, team, week), rb_ranks(G, season, week), earlier_ruled(team_weeks, played, week, reserve, report); find(..., stud=None); tier() deleted. Added to waivers.py: stud_backs(ctx, inp, hist), stud_heirs(ctx, inp) (shared Ctx, recomputed on fast builds), stud_heir_rows(triggered, candidate_ids), and the go_for_it_rows wiring (own try/except plus warning; the label is written after find and the bid pass). Updated test_waiver_tiers to the no-price-tier rule. Mutation spec: scripts/dev/studdown/mutations.py. Limits: 'first such week' is checked only where dated weekly rosters cover the season (hist.news.ros); without them a reserve lead can label for up to 3 weeks (missed<=2). Lead carry share is taken over the team's last 4 games (per the registration), whereas the research used the lead's own last 4 games. Gone (traded or released) is read from Sleeper's team now, live builds only.",
+ "commits": [
+  "0e7d69f7",
+  "4f92cffa"
+ ]
+}

@@ -1,0 +1,9 @@
+{
+ "id": "t2-page",
+ "status": "done",
+ "summary": "Gate (numpy hidden; test_page, test_stud_heir, test_waiver_tiers, test_go_for_it): 209 tests OK (2 skipped), browser smoke included. 12 boards before/after from one snapshot (t3/snap, clock 2026-12-24T11:45Z, Week 16): 12 of 12 identical (data/boards/*.json, board.json, ledger_board.json, teams.json; 0 data diffs, 0 tier all_in->go_for_it diffs because no board had a Go for it row, 0 stud_heir keys since Week 16 > 10); boards.py texts 236 lines each, identical. index.html: studLine renders '<b>Stud down, one heir</b> \u00b7 13 since 2016: 1 kept the job' from the row's stud_heir (no page-hard-coded text, never reads tier), on the Go for it band row's summary if the player has one, else on his Best adds row's summary; All in? button unchanged. display.public_board keeps the key (no change; test added). smoke.mjs: fails when a stud_heir row lacks the label or record, a row without it says 'Stud down', the line shows twice for a player, the band player's line sits on his Best adds row, or the line breaks the 2-sentence/140-character cap; the existing All in check covers a missing button. test_page: fixture with one triggered band row and one triggered Best adds row outside the band; 6 mutations caught (no line, every row, both rows, record dropped, over the cap, no All in). 360x640 and 390x664: no sideways scroll, the line is 2 lines at 360 and 390 (record kept whole), no JS errors; long name, shared surname and a rookie-marked triggered row checked by eye. No change to go_for_it.py, waivers.py or display.py.",
+ "commits": [
+  "32e4b575",
+  "1cf46904"
+ ]
+}

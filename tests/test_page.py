@@ -1021,6 +1021,62 @@ class Page(unittest.TestCase):
              "drop": None, "kickoff_utc": None}]
         return b
 
+    # ---- Stud down, one heir (waivers.stud_heirs, go_for_it.stud_heir_text; owner, 16 Dec 2026) ----
+    STUD = {"label": "Stud down, one heir", "record": "13 since 2016: 1 kept the job"}
+
+    def stud_board(self) -> dict:
+        """The Go for it fixture with two triggered heirs, as the build writes them: the band's top add (stud_heir on his
+        band row and his Best adds row) and a Best adds row outside the band."""
+        b = self.go_for_it_board()
+        W = b["waivers"]
+        W["targets"][0]["stud_heir"] = dict(self.STUD)
+        W["targets"][1]["stud_heir"] = dict(self.STUD)
+        next(g for g in W["go_for_it"] if g["player_id"] == W["targets"][0]["player_id"])["stud_heir"] = dict(self.STUD)
+        return b
+
+    def test_stud_heir_line(self):
+        """One line, the board's label in bold then its record, once a player: on his Go for it row when he has one
+        (never also on his Best adds row), else on his Best adds row; no other row says it; the All in buttons stay.
+        Without stud_heir on any row, no "Stud down" anywhere."""
+        b = self.stud_board()
+        t0, t1 = (str(t["player_id"]) for t in b["waivers"]["targets"][:2])
+        line = "Stud down, one heir · 13 since 2016: 1 kept the job"
+        self.render(b, "stud heir", {
+            "count": {"#adds .studheir": 2, f'#goforit details.gbrow[data-pid="{t0}"] .studheir b': 1,
+                      f'#adds details.row[data-pid="{t0}"] .studheir': 0, f'#adds details.row[data-pid="{t1}"] .studheir': 1,
+                      "#goforit details.allin": 3},
+            "text": {f'#goforit details.gbrow[data-pid="{t0}"] > summary': [line],
+                     f'#adds details.row[data-pid="{t1}"] > summary': [line]}})
+        for x in b["waivers"]["targets"] + b["waivers"]["go_for_it"]:
+            x.pop("stud_heir", None)
+        self.render(b, "no stud heir", {"count": {"#adds .studheir": 0}, "notext": {"#waivers": ["Stud down"]}})
+
+    def test_the_stud_heir_rules_are_load_bearing(self):
+        """Breaks: the line gone; on every row; on both his rows; over the cap; the All in button gone."""
+        b = self.stud_board()
+        for label, page, want in (
+                ("no line", lambda h: h.replace("const studLine = s => s && s.label ?", "const studLine = s => false ?", 1),
+                 r"has stud_heir but no"),
+                ("every row", lambda h: h.replace("const studLine = s => s && s.label ?",
+                                                  'const studLine = s => (s = s || { label: "Stud down, one heir" }) ?', 1),
+                 r"with no stud_heir"),
+                ("both rows", lambda h: h.replace('${studInBand.has(String(r.id)) ? "" : studLine(x.stud_heir)}',
+                                                  "${studLine(x.stud_heir)}", 1), r"shown 2 times"),
+                ("record dropped", lambda h: h.replace('${s.record ? ` · <span class="rec">${esc(s.record)}</span>` : ""}', "", 1), r"lacks the label or record"),
+                ("over the cap", lambda h: h.replace('${esc(s.label)}</b>', '${esc(s.label)}. ${esc(s.label)}. ${esc(s.label)}.</b>', 1),
+                 r"over the cap"),
+                ("no all in", lambda h: h.replace('const allIn = a => a && a.record ?', 'const allIn = a => false ?', 1), r"no All in button")):
+            out = self.run_smoke(b, f"stud heir ({label})", page=page)
+            self.assertNotEqual(out.returncode, 0, label)
+            self.assertRegex(out.stderr + out.stdout, want, label)
+
+    def test_stud_heir_reaches_the_published_board(self):
+        """display.public_board keeps stud_heir on both rows (it holds no weights)."""
+        import display
+        b = display.public_board(self.stud_board())
+        self.assertEqual(b["waivers"]["targets"][1]["stud_heir"], self.STUD)
+        self.assertEqual(next(g for g in b["waivers"]["go_for_it"] if g.get("stud_heir"))["stud_heir"], self.STUD)
+
     def test_go_for_it_band(self):
         """The band shows its rows at the top of Best adds (smoke.mjs: only when there are rows, above the list, each
         figure once, the band's bid not said again in the Best adds box), with the rate and the risk one tap away;
