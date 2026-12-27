@@ -5,7 +5,39 @@ arms; a PR-ready check (gate both modes, docs_check, merge-tree) and per-branch 
 `reports/harness_review.md` R4 and R5. Registered before any code in
 `reports/registry/harness_seeds_20261227.jsonl` (commit 484ec04d), idea `harness_seeds_prready`, primary
 `all_seeds_block_and_pr_ready`, pass/fail: a harness change has no MAE or pick-right score and none is claimed.
-The registry result is recorded by task 3, not here.
+The registry result is recorded once, by task 3 (`Registry.record`, summary below).
+
+## Verdict: PASS (primary `all_seeds_block_and_pr_ready`, every lettered item met)
+
+No MAE or pick-right number exists for this change: it alters no model, decision rule, board field or switch,
+so none is claimed (fixed in the registration before any code).
+
+| Item | Verdict | Command: last line |
+|---|---|---|
+| R4a DEFAULT_SEEDS 3; register stores seeds (3 when refits, none for deterministic arms; old files load) | PASS | `python3 -m unittest tests.test_protocol`: `OK` (61 tests) |
+| R4b seed_merge median seed + seed_z; season_check blocks only on every seed ((-2.3,-1.0,-1.0) no, (-2.3,-2.1,-2.6) yes, -2.0 no) | PASS | same run (class `Seeds`) |
+| R4c control 0: single-seed season_check, season_guard, verdict identical to origin/main; 51 old tests unmodified | PASS | `test_single_seed_control_equals_origin_main`: OK; `git diff origin/main -- tests/test_protocol.py`: no removed line |
+| R4d seed_spread beside each season's z | PASS | `test_seed_spread_text`: OK |
+| R4e mutation all->any and DEFAULT_SEEDS fail a test | PASS | `python3 scripts/dev/mutate.py <spec>`: `2 of 2 caught` |
+| R5a pr_ready.py: gate both modes, docs_check, merge-tree, three lines, exit 1 on any failure; mocked tests | PASS | `python3 -m unittest tests.test_dev_tools.PrReady`: `Ran 11 tests ... OK` |
+| R5b reports/archive/ with README; docs_check reads it (tests both ways); one rules_detail pointer, nothing moved | PASS | `python3 -m unittest tests.test_dev_tools`: OK (class `DocsArchive`); `mutate.py`: `4 of 4 caught`; rules_detail `2 0` lines vs origin/main |
+| R5c pm-round.js COMMON test line and seed count; checker runs pr_ready.py; CLAUDE.md Tests one line | PASS | `node --check .claude/workflows/pm-round.js`: no output, exit 0; `git diff origin/main -- CLAUDE.md`: one added line under Tests |
+| G pr_ready.py three PASS lines on the finished branch; no own_model.py, sim*.py, derived_calib.py, data/ in the diff | PASS | lines below; `git diff --stat origin/main...HEAD` matches none of those paths |
+
+Final run, `python3 scripts/dev/pr_ready.py` (no flags) at c90c0851 (exit 0; the report and registry commits after it touch only reports/, re-checked with docs_check and merge-tree), verbatim:
+```
+gate: PASS | numpy: Ran 4476 tests in 470.958s OK (skipped=3) | no numpy: Ran 4476 tests in 466.852s OK (skipped=103)
+docs: PASS | missing lines and tokens: 0
+merge: PASS | no conflicts with origin/main
+```
+Both modules with numpy hidden (`PYTHONPATH=<nonp> python3 -m unittest tests.test_dev_tools tests.test_protocol`):
+`Ran 105 tests ... OK (skipped=4)`; with numpy: `OK`.
+
+Not done: no archive entry exists yet (no CLAUDE.md or rules line was replaced on this branch, so
+`reports/archive/2026-12-27-claude-harness-seeds-prready.md` was not created); no tree or boosted arm was
+re-run on three seeds (the rule applies to the next registration that refits); the weekly training job and
+Actions minutes are unchanged; the 27 Dec owner line reaches main with `claude/derive-constants`, not this
+branch; nothing pushed.
 
 ## Task 1: R4, three seeds by default (`scripts/protocol.py`, `tests/test_protocol.py`)
 
@@ -77,3 +109,38 @@ What was built (standard library):
 | R5b rules_detail.md: one pointer line, no existing text moved | PASS | `git diff --numstat origin/main -- reports/rules_detail.md`: `2 0` (task 1's Adoption line + this pointer; 0 deletions) |
 | docs check on this branch | PASS | `python3 scripts/dev/docs_check.py --base origin/main`: `missing lines and tokens: 0` (old rules: 247 lines, 1102 tokens, 0 missing) |
 | gate, numpy hidden | PASS | `python3 scripts/dev/gate.py --no-numpy`: `Ran 4465 tests in 461.819s ... OK (skipped=103)` |
+
+## Task 3: R5a and R5c, the PR-ready check, the workflow and CLAUDE.md lines
+
+What was built (standard library):
+- `scripts/dev/pr_ready.py` (executable, usage in the docstring): from the repo root it runs `gate.py`,
+  `gate.py --no-numpy`, `docs_check.py --base REF` and `git merge-tree --write-tree --name-only HEAD REF`
+  (git 2.43: exit 0 clean, 1 conflicts; conflicted names read up to the blank line before the messages).
+  `--base REF` (default origin/main), `--only tests.mod ...` passed to both gate runs, `--verbose` (each
+  tool's command and tail on stderr; stdout keeps the three lines). One function per check returning
+  (ok, line): `check_gate` (via `gate_mode`), `check_docs`, `check_merge`, then `main`. A gate run is a PASS
+  only with exit 0 and an `OK` verdict on its `Ran` line; no `Ran` line, `FAILED` with exit 0, `OK` with a
+  non-zero exit, a tool that cannot start (OSError) and a timeout (2400 s per gate run, 600 s otherwise) are
+  FAILs naming why, never a crash. Exit 0 only when all three pass.
+- `tests/test_dev_tools.py` class `PrReady` (11 tests, `subprocess.run` mocked, no real gate run): all pass
+  (three exact lines, exit 0, the four commands), each single failure (numpy gate, no-numpy gate, docs, merge
+  conflict naming the files) with the other two lines unchanged, a missing `Ran` line (exit 1 and exit 0),
+  FAILED with exit 0, OK with exit 2, OSError and timeout, `--only`/`--base` passed through, exactly three
+  stdout lines in every case. `tests.test_dev_tools` is already on board.yml's offline unittest line, so the
+  gate runs it; no workflow step added.
+- `.claude/workflows/pm-round.js`: COMMON gains the test line ("Tests: run scripts/dev/pr_ready.py ...; paste
+  its three lines") and, in its Adoption line, the seed count (3 seeds for any arm that refits trees or
+  boosted models, `protocol.DEFAULT_SEEDS`; a season blocks only below z -2 on every seed; name the seed
+  count in the acceptance test). The checker's check 2 now runs pr_ready.py and pastes its three lines
+  (`--only <modules>` for a narrow branch); check 3 keeps the numpy-free PYTHONPATH gate run. Nothing else
+  changed; `node --check`: exit 0.
+- CLAUDE.md "## Tests": one added line (before a PR, `python3 scripts/dev/pr_ready.py`; paste its three
+  lines). `scripts/dev/README.md`: a pr_ready section. BACKLOG.md: one added sub-bullet (harness R4 and R5
+  built, awaiting review). No line replaced or deleted, so no archive file.
+
+Hand mutations of pr_ready.py (restored after each): `all` -> `any` in main's exit code: 8 PrReady failures
+(caught); a gate PASS on exit code alone (verdict ignored): missed at first, so
+`test_failed_with_a_zero_exit_fails` was added, now caught (1 failure).
+
+Registry: `reports/registry/harness_seeds_20261227.jsonl` holds the register line and one result line
+(summary PASS, items R4a-R4e, R5a-R5c, G).
