@@ -479,9 +479,159 @@ def main_sure():
     log("by basis", res["by_basis"], "changed vs today", res["changed_vs_today"])
 
 
+# ---------------------------------------------------------------------------
+# teams: every team's role chances per week (the out set at any cut), for the targeted subset
+# ---------------------------------------------------------------------------
+def teams_path(s, w):
+    return SCRATCH / f"teams_{s}_{w:02d}.json"
+
+
+def main_teams(seasons):
+    """{team: [[gsis, pos, chance]]}: every player no status rules out whose role chance lies in [0.05, 0.95]
+    (the out set at cut c is the ruled-out players plus chance < c, so two cuts differ on a team exactly when
+    one of these lies between them)."""
+    U = universe()
+    for s in seasons:
+        if s < P.FIRST_SCORED:
+            continue
+        for w in weeks(s):
+            if teams_path(s, w).exists():
+                continue
+            _, entries = captured_build(U, s, w)
+            out = defaultdict(list)
+            for e in entries:
+                if not AV.is_out_now(e["status"]) and KEEP_LO <= e["chance"] <= KEEP_HI:
+                    out[e["team"]].append([e["gsis"], e["pos"], round(e["chance"], 6)])
+            dump(teams_path(s, w), out)
+            log(f"teams {s} W{w}: {sum(len(v) for v in out.values())} chances")
+
+
+# ---------------------------------------------------------------------------
+# walk: Base (own_model) rolling origin, fitted AND predicted on the rows at one cut
+# ---------------------------------------------------------------------------
+def pred_path(cut):
+    return SCRATCH / f"pred_c{int(round(cut * 100)):02d}.json.gz"
+
+
+def signature(cut) -> list:
+    """The class of `cut` in every week: two cuts with the same signature are the same rows (one walk)."""
+    return [load(frame_path(s, w))["classes"][f"{cut:g}"] for s in SEASONS for w in weeks(s)]
+
+
+def apply_class(base, x):
+    """(rows, control position of each row or -1) for a class file over the control rows of its week."""
+    if not x["full"]:
+        ch = {ident(r): r for r in x["rows"]}
+        return [ch.get(ident(r), r) for r in base], list(range(len(base)))
+    pos0 = {}
+    for i, r in enumerate(base):
+        pos0.setdefault(ident(r), i)
+    return x["rows"], [pos0.get(ident(r), -1) for r in x["rows"]]
+
+
+def cut_rows(cut, variants=False):
+    """(control rows, rows at the cut, control index of each cut row, variants). Unchanged rows are the same
+    dict objects. variants (the control's walk only): {"s_w_rep": [(control index, row)]} for every class file,
+    the rows the predict-only diagnostic scores with the control's fit."""
+    rows0, rowsc, cidx, var = [], [], [], {}
+    for s in SEASONS:
+        for w in weeks(s):
+            f = load(frame_path(s, w))
+            base = load(rows_path(s, w, CONTROL))["rows"]
+            off = len(rows0)
+            rows0.extend(base)
+            rep = f["classes"][f"{cut:g}"]
+            if rep == CONTROL:
+                rc, ci = base, list(range(len(base)))
+            else:
+                rc, ci = apply_class(base, load(rows_path(s, w, rep)))
+            rowsc.extend(rc)
+            cidx.extend(off + i if i >= 0 else -1 for i in ci)
+            if variants and s >= P.FIRST_SCORED:
+                for rp in f["needed_all"]:
+                    x = load(rows_path(s, w, rp))
+                    rr, ii = apply_class(base, x) if x["full"] else (x["rows"], None)
+                    if ii is None:
+                        pos0 = {ident(r): i for i, r in enumerate(base)}
+                        ii = [pos0[ident(r)] for r in rr]
+                    var[f"{s}_{w}_{rp:g}"] = [(off + i, r) for i, r in zip(ii, rr) if i >= 0]
+    return rows0, rowsc, cidx, var
+
+
+def main_walk(cuts):
+    import numpy as np
+
+    import calibrate as C
+    import own_model as OM
+    import own_model_eval as E
+    opp = C.opponents()
+    for cut in cuts:
+        if pred_path(cut).exists():
+            continue
+        t0 = time.time()
+        sig = signature(cut)
+        twin = next((p for p in sorted(SCRATCH.glob("pred_c*.json.gz")) if load(p)["sig"] == sig), None)
+        if twin is not None and cut != CONTROL:
+            x = load(twin)
+            dump(pred_path(cut), {**x, "cut": cut, "same_rows_as": x["cut"], "po": {}})
+            log(f"cut {cut:g}: same rows as {x['cut']:g}, walk shared")
+            continue
+        control = cut == CONTROL
+        rows0, rowsc, cidx, var = cut_rows(cut, variants=control)
+        D0 = C.Data(rows0, opp)
+        Dc = D0 if control else C.Data(rowsc, opp)
+        cidx = np.array(cidx)
+        test_c = np.zeros(Dc.n, bool)
+        test_c[cidx >= 0] = D0.graded[cidx[cidx >= 0]]      # identical rows at every cut: the control's graded rows
+        cols = E.Cols(Dc)
+        vkeys, vrows, vidx = [], [], []
+        for k, lst in var.items():
+            for i, r in lst:
+                if r["pos"] in SKILL and D0.graded[i]:
+                    vkeys.append(k), vrows.append(r), vidx.append(i)
+        DV = C.Data(vrows, opp) if vrows else None
+        colsV = E.Cols(DV) if vrows else None
+        pred = np.full(D0.n, np.nan)
+        vpred = np.full(len(vrows), np.nan)
+        log(f"cut {cut:g}: rows {Dc.n}, variant rows {len(vrows)} ({time.time() - t0:.0f}s)")
+        for s in E.TARGETS:
+            for w in C.proto_weeks(s):
+                test_all = test_c & (Dc.season == s) & (Dc.week == w)
+                if not test_all.any():
+                    continue
+                train = (Dc.season < s) | ((Dc.season == s) & (Dc.week < w))
+                for pos in SKILL:
+                    test = test_all & (Dc.pos == pos)
+                    names = OM.FEATURES[pos]
+                    if not test.any():
+                        continue
+                    pair = E.fit_gated(Dc, cols, train, pos, s, names, OM.RIDGE.get(pos, 1.0), True, None)
+                    pred[cidx[test]] = E.predict_gated(Dc, cols, pair, test, pos, names)
+                    if DV is not None:
+                        vt = (DV.season == s) & (DV.week == w) & (DV.pos == pos)
+                        if vt.any():
+                            vpred[vt] = E.predict_gated(DV, colsV, pair, vt, pos, names)
+            log(f"cut {cut:g}: {s} walked ({time.time() - t0:.0f}s)")
+        out = {"cut": cut, "sig": sig, "n": D0.n, "secs": round(time.time() - t0),
+               "pred": [None if np.isnan(v) else float(v) for v in pred], "po": {}}
+        if control:
+            ref = E.walk(D0, cols, lambda p: OM.FEATURES[p], seasons=[E.TARGETS[0]], positions=SKILL)
+            k = D0.season == E.TARGETS[0]
+            out["equals_own_model_eval_walk_first_season"] = bool(
+                np.array_equal(np.nan_to_num(ref[k], nan=-9e9), np.nan_to_num(pred[k], nan=-9e9)))
+            log("equals own_model_eval.walk (first scored season):", out["equals_own_model_eval_walk_first_season"])
+            po = defaultdict(list)
+            for k_, i, v in zip(vkeys, vidx, vpred):
+                po[k_].append([int(i), None if np.isnan(v) else float(v)])
+            out["po"] = po
+        dump(pred_path(cut), out)
+        log(f"cut {cut:g}: saved ({time.time() - t0:.0f}s)")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=("frame", "rows", "sure"))
+    ap.add_argument("cmd", choices=("frame", "rows", "sure", "teams", "walk", "check", "report"))
+    ap.add_argument("--cuts", type=float, nargs="*", default=list(CUTS))
     ap.add_argument("--seasons", type=int, nargs="*", default=list(SEASONS))
     ap.add_argument("--report", action="store_true")
     ap.add_argument("--check", action="store_true")
@@ -501,6 +651,14 @@ def main():
             log(json.dumps(rep, indent=1))
         else:
             main_rows(a.seasons, edge=not a.grid_only)
+    elif a.cmd == "teams":
+        main_teams(a.seasons)
+    elif a.cmd == "walk":
+        main_walk(a.cuts)
+    elif a.cmd == "check":
+        main_check()
+    elif a.cmd == "report":
+        write_md()
     else:
         main_sure()
 
