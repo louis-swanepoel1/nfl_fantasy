@@ -200,8 +200,32 @@ def _edges(opts):
     return np.array((opts or {}).get("calib_edges") or OM.CALIB_EDGES, float)
 
 
+def equal_count_edges(vals, n: int) -> tuple:
+    """Edges that cut `vals` into n bins of equal count (n - 1 edges, duplicates dropped; n = 1: no edge)."""
+    if n <= 1 or len(vals) == 0:
+        return ()
+    return tuple(sorted(set(float(x) for x in np.quantile(np.asarray(vals, float), [i / n for i in range(1, n)]))))
+
+
+class calib_edges_as:
+    """own_model.CALIB_EDGES replaced for the duration of one calibration fit (experiments only)."""
+
+    def __init__(self, edges):
+        self.edges = tuple(edges)
+
+    def __enter__(self):
+        self.saved = OM.CALIB_EDGES
+        OM.CALIB_EDGES = self.edges
+        return self
+
+    def __exit__(self, *a):
+        OM.CALIB_EDGES = self.saved
+        return False
+
+
 def fit_np(D, cols: Cols, train, pos, current, names, ridge=1.0, calib=True, opts=None, plain=False):
-    """opts (experiments only; None = own_model.fit exactly): calib_edges [..], calib_tier (a 0/1
+    """opts (experiments only; None = own_model.fit exactly): calib_bins n (the monotone modes: n equal-count
+    bins of the calibration rows' ridge values instead of own_model.CALIB_EDGES), calib_edges [..], calib_tier (a 0/1
     column: offsets per projection bin and tier), calib_back (seasons of offset rows, default 1),
     calib_max (no offset at or above this projection), ridge_mult, calib_mode (own_model.CALIB_MODES;
     default own_model.CALIB_MODE; the monotone modes use own_model.CALIB_EDGES, and calib_tier
@@ -238,7 +262,12 @@ def fit_np(D, cols: Cols, train, pos, current, names, ridge=1.0, calib=True, opt
     if calib and pos in OM.CALIB_POS and mode != "step" and not opts.get("calib_tier"):
         k = idx & (D.season >= current - opts.get("calib_back", 1))
         if k.any():   # own_model.calib_fit (the monotone modes): shared with the live fit
-            m["calib"] = OM.calib_fit(_ridge(cols, m, k).tolist(), D.actual[k].tolist(), mode)
+            rv = _ridge(cols, m, k)
+            if opts.get("calib_bins"):   # experiments: equal-count bins of these rows' ridge values (default: off)
+                with calib_edges_as(equal_count_edges(rv, int(opts["calib_bins"]))):
+                    m["calib"] = OM.calib_fit(rv.tolist(), D.actual[k].tolist(), mode)
+            else:
+                m["calib"] = OM.calib_fit(rv.tolist(), D.actual[k].tolist(), mode)
     elif calib and pos in OM.CALIB_POS:
         k = idx & (D.season >= current - opts.get("calib_back", 1))
         if k.any():
