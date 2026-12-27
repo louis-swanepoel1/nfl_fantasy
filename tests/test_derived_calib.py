@@ -1,0 +1,178 @@
+"""Offline tests for scripts/derived_calib.py: the calib-season derived values behind one switch.
+
+Off (the default): every wired number is byte-identical to before the wiring (own_model fit,
+median fit and predictions at QB/WR/DEF, matrix.fit at QB/K/DEF/WR, sim.fit), the accessor hands
+back today's objects, and the cache fingerprints are today's. On: each derived value is read,
+exactly (a fit on the switch equals a fit with the constant set to the derived value), and
+nothing else moves (RB/TE/K ridge, pooled matrix fits, corr_fit's season weights).
+
+The captured hashes (BEFORE) were taken on synthetic rows before the wiring. If a fit changes
+on purpose later, recapture them with the switch off.
+
+    python -m unittest tests.test_derived_calib -v
+"""
+import hashlib
+import json
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
+
+import derived_calib as DC  # noqa: E402
+import matrix as M  # noqa: E402
+import own_model as OM  # noqa: E402
+import sim  # noqa: E402
+from test_own_model import synth  # noqa: E402
+
+try:  # calibrate.py is offline analysis (numpy); the runtime stays stdlib
+    import numpy as np
+    import calibrate as C  # noqa: E402
+except ImportError:
+    np = C = None
+
+# Captured on synthetic rows with the code before the wiring (switch off).
+BEFORE = {"om_QB": "25ad4b9d6a5c7c4e", "om_pred_QB": "d86d598b3ae3a3eb", "om_WR": "92da99a289e0c4bc",
+          "om_pred_WR": "ef8882a58068c1b7", "om_median_WR": "3d2cb53d6ea75cac", "om_DEF": "798f45f233c70c0b",
+          "om_pred_DEF": "03b6e1c5874140ad", "mx_QB": "db82274a79543b95", "mx_K": "50399f8c3f52b12a",
+          "mx_DEF": "0be28a029f8611e6", "mx_WR": "2a3a44b74fc2f225", "sim_fit": "26fca0ccf813f214"}
+TODAY_SHARE = [0.50, 0.20, 0.12, 0.08, 0.05, 0.03, 0.02]
+
+_ROWS = None
+
+
+def rows():
+    global _ROWS
+    if _ROWS is None:
+        _ROWS = synth(seasons=(2024, 2025), weeks=range(2, 12))
+    return _ROWS
+
+
+def h(x):
+    return hashlib.sha1(json.dumps(x, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def sim_rows():
+    return [{"season": r["season"] - (1 if i % 3 == 0 else 0), "week": r["week"], "pos": r["pos"], "proj": r["vol"],
+             "p_play": 1.0, "played": r["played"], "actual": r["actual"] or 0.0} for i, r in enumerate(rows())]
+
+
+def numbers() -> dict:
+    """The wired numbers on the synthetic rows, hashed (as captured in BEFORE)."""
+    rs, out = rows(), {}
+    for pos in ("QB", "WR", "DEF"):
+        m = OM.fit(rs, pos, 2025)
+        out[f"om_{pos}"] = h([round(b, 9) for b in m["beta"]])
+        out[f"om_pred_{pos}"] = h([round(OM.predict(m, r)[0], 9) for r in rs if r["pos"] == pos][:60])
+        if pos == "WR":
+            out["om_median_WR"] = h([round(b, 9) for b in OM.fit_median(rs, "WR", 2025, m)])
+    for pos in ("QB", "K", "DEF", "WR"):
+        out[f"mx_{pos}"] = h([round(b, 9) for b in M.fit(rs, (pos,), 2025, ["vol", "recent", "implied"])["beta"]])
+    out["sim_fit"] = h(sim.fit(sim_rows(), 2025, 8))
+    return out
+
+
+class Off(unittest.TestCase):
+    def test_switch_is_off(self):
+        self.assertIs(DC.ON, False)
+
+    def test_accessor_returns_todays_objects(self):
+        for name, d in DC.DERIVED.items():
+            today = object()
+            self.assertIs(DC.get(name, today), today)
+            for k in (d if isinstance(d, dict) else ()):
+                self.assertIs(DC.get(name, today, k), today)
+        for p in OM.RIDGE:
+            self.assertEqual(OM.ridge(p), OM.RIDGE[p])
+        self.assertIs(M.ridge(("QB",)), M.RIDGE)
+        self.assertIs(M.ridge(("RB", "WR", "TE")), M.RIDGE)
+        for back in range(-1, 9):
+            self.assertEqual(sim.fit_share(2025 - back, 2025), sim.season_share(2025 - back, 2025))
+        self.assertEqual(list(sim.SEASON_SHARE), TODAY_SHARE)
+
+    def test_numbers_byte_identical_to_before(self):
+        self.assertEqual(numbers(), BEFORE)
+
+    def test_cache_fingerprints_are_todays(self):
+        for p in OM.RIDGE:
+            self.assertEqual(OM.median_cfg(p), [OM.FIELDS_VERSION, OM.LAD_EPS, OM.LAD_ITERS, OM.RIDGE.get(p, 1.0)])
+            self.assertEqual(OM.pe_cfg(p)[3], OM.RIDGE.get(p, 1.0))
+
+    def test_breaking_the_off_path_fails(self):
+        """An accessor that ignores the switch changes the captured numbers (this suite would fail)."""
+        def broken(name, today, key=None):
+            d = DC.DERIVED[name]
+            return d if key is None else d.get(key, today)
+        with mock.patch.object(DC, "get", broken):
+            got = numbers()
+        self.assertNotEqual(got, BEFORE)
+        self.assertNotEqual(OM.median_cfg("WR")[3], 3.0)       # restored after the patch
+
+
+class On(unittest.TestCase):
+    def setUp(self):
+        p = mock.patch.object(DC, "ON", True)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_derived_values_are_read(self):
+        self.assertEqual(OM.ridge("QB"), 1000.0)
+        self.assertEqual(OM.ridge("WR"), 3.0)
+        self.assertEqual(OM.ridge("DEF"), 100.0)
+        for p in ("RB", "TE", "K"):
+            self.assertEqual(OM.ridge(p), OM.RIDGE[p])
+        self.assertEqual(M.ridge(("QB",)), 1000.0)
+        self.assertEqual(M.ridge(("K",)), 10.0)
+        self.assertEqual(M.ridge(("DEF",)), 3.0)
+        self.assertIs(M.ridge(("WR",)), M.RIDGE)
+        self.assertIs(M.ridge(("QB", "K")), M.RIDGE)           # a pooled fit keeps today's
+        self.assertAlmostEqual(sim.fit_share(2023, 2025), 0.81)
+        self.assertEqual(sim.fit_share(2018, 2025), 0.0)
+        self.assertEqual(sim.season_share(2024, 2025), 0.20)    # corr_fit keeps today's table
+
+    def test_only_the_derived_numbers_move(self):
+        got = numbers()
+        moved = {k for k in BEFORE if got[k] != BEFORE[k]}
+        self.assertEqual(moved, set(BEFORE) - {"mx_WR"})
+
+    def test_on_equals_the_constant_set_to_the_derived_value(self):
+        rs = rows()
+        on = {p: OM.fit(rs, p, 2025)["beta"] for p in ("QB", "WR", "DEF")}
+        on_mx = M.fit(rs, ("K",), 2025, ["vol", "recent", "implied"])["beta"]
+        on_sim = sim.fit(sim_rows(), 2025, 8)
+        with mock.patch.object(DC, "ON", False), \
+                mock.patch.dict(OM.RIDGE, DC.DERIVED["own_model.RIDGE"]), \
+                mock.patch.object(M, "RIDGE", 10.0), \
+                mock.patch.object(sim, "SEASON_SHARE", DC.DERIVED["sim.SEASON_SHARE"]):
+            for p in ("QB", "WR", "DEF"):
+                self.assertEqual(OM.fit(rs, p, 2025)["beta"], on[p])
+            self.assertEqual(M.fit(rs, ("K",), 2025, ["vol", "recent", "implied"])["beta"], on_mx)
+            self.assertEqual(sim.fit(sim_rows(), 2025, 8), on_sim)
+
+    def test_cache_fingerprints_follow_the_switch(self):
+        self.assertEqual(OM.median_cfg("WR")[3], 3.0)
+        self.assertEqual(OM.pe_cfg("QB")[3], 1000.0)
+        self.assertEqual(OM.pe_cfg("RB")[3], OM.RIDGE["RB"])
+        m = {"names": ["a"], "n": 10, "beta": [0.1, 0.2]}
+        key_on = OM.median_key(m, "WR")
+        with mock.patch.object(DC, "ON", False):
+            self.assertNotEqual(OM.median_key(m, "WR"), key_on)
+
+    @unittest.skipIf(C is None, "numpy not installed")
+    def test_stdlib_matrix_fit_equals_its_numpy_twin(self):
+        from test_calibrate import synth as csynth
+        crows = csynth()
+        D = C.Data(crows)
+        train = (D.season < 2025) | ((D.season == 2025) & (D.week < 6))
+        trows = [r for r, k in zip(crows, train) if k]
+        for pos in ("QB", "K", "DEF"):
+            ref = M.fit(trows, (pos,), 2025, ["sleeper", "vol", "implied"])
+            got = C.fit_np(D, train, (pos,), 2025, ["sleeper", "vol", "implied"], C.DEFAULT,
+                           DC.DERIVED["matrix.RIDGE"][pos])
+            np.testing.assert_allclose(got["beta"], ref["beta"], rtol=1e-9, atol=1e-9)
+
+
+if __name__ == "__main__":
+    unittest.main()

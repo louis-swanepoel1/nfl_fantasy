@@ -336,7 +336,7 @@ def walk(D, cols, names_fn, seasons=TARGETS, ridge=None, calib=True, positions=P
                     continue
                 # own_model.OwnModels: the model with the NEEDS inputs (expert ranks) on rows that have them
                 # and a fresh scrape (uses_ranks), the model without them on the rest; both median fits
-                pair = fit_gated(D, cols, train, pos, s, names, (ridge or OM.RIDGE).get(pos, 1.0), calib, opts)
+                pair = fit_gated(D, cols, train, pos, s, names, (ridge.get(pos, 1.0) if ridge else OM.ridge(pos)), calib, opts)
                 out[test] = predict_gated(D, cols, pair, test, pos, names)
     return out
 
@@ -447,7 +447,7 @@ def walk_window(D, cols, names_fn, window=None, ridge=None, calib=True, position
                 names = names_fn(pos)
                 if not test.any() or not names:
                     continue
-                r = (ridge or OM.RIDGE).get(pos, 1.0)
+                r = (ridge.get(pos, 1.0) if ridge else OM.ridge(pos))
                 if early:
                     f = window.fit_from(pos)
                     with lifted_cut():
@@ -610,7 +610,7 @@ def main():
     out = {
         "protocol": ("rolling origin 2021-2026: each week predicted from a model fitted only on earlier weeks; "
                      "identical graded rows; paired SEs clustered by team-game; seasons pooled with equal weights"),
-        "model": {"features": OM.FEATURES, "ridge": OM.RIDGE, "calibrated": OM.CALIB_POS,
+        "model": {"features": OM.FEATURES, "ridge": {p: OM.ridge(p) for p in OM.RIDGE}, "calibrated": OM.CALIB_POS,
                   "calib_edges": OM.CALIB_EDGES, "never_reads": sorted(OM.SLEEPER_FIELDS)},
         "live_designs": base["rolling"], "mae": mae, "tables": tabs,
         "switch_rule": {"max_pooled_loss_pct": OM.SWITCH_MAX_LOSS, "min_pooled_z": OM.SWITCH_Z,
