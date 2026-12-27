@@ -403,8 +403,9 @@ def this_week_records() -> list:
             if not p.exists():
                 continue
             for r in load(p)["rows"]:
+                # played False rows have no actual: they are the records this check is about (keep them)
                 if r["pos"] in ("QB", "RB", "WR", "TE", "K") and r.get("p_play") is not None \
-                        and r.get("played") is not None and r.get("actual") is not None:
+                        and r.get("played") is not None:
                     recs.append({"season": s, "pos": r["pos"], "p": float(r["p_play"]), "played": bool(r["played"])})
     return recs
 
@@ -414,6 +415,14 @@ def sure_block(recs, key="p") -> dict:
     out["by_season"] = {str(s): sure_curve([r for r in recs if r["season"] == s], key=key) for s in SCORED}
     out["derived"] = derive_p(out["pooled"])
     return out
+
+
+def _record(reg, idea, variant, result):
+    """Registry.record, once per distinct result: a re-run that changes nothing adds no line."""
+    result = json.loads(json.dumps(result))
+    prev = reg.entry(idea, variant)
+    if not (prev and prev.get("kind") == "result" and prev.get("result") == result):
+        reg.record(idea, variant, result)
 
 
 def main_sure():
@@ -435,15 +444,30 @@ def main_sure():
            }
     d = served["derived"]["derived"]
     res["changed_vs_today"] = None if d is None else sum(1 for r in recs if 0.005 < r["p"] <= d)
-    reg.record("sure_out", "played_share_le_1pct", {k: res[k] for k in ("records", "spells", "by_basis", "today",
+    nonzero = sorted(r["p"] for r in recs if r["p"] > 0)
+    # Every cut in [0, the lowest non-zero chance served) selects the same records: the cut is not identified.
+    res["same_records_between"] = [0.0, nonzero[0] if nonzero else None]
+    res["lowest_served"] = {b: min(r["raw"] for r in recs if r["basis"] == b)
+                            for b in ("curve", "status_curve") if any(r["basis"] == b for r in recs)}
+    res["reserve_rule_0_by_game"] = []
+    for j in sorted({r["j"] for r in recs}):
+        sub = [r for r in recs if r["basis"] == "reserve_rule_0" and r["j"] == j]
+        k = sum(1 for r in sub if r["played"])
+        lo, hi = wilson(k, len(sub))
+        res["reserve_rule_0_by_game"].append({"game": j, "n": len(sub), "played": k, "share": k / len(sub) if sub else None,
+                                              "lo": lo, "hi": hi,
+                                              "fitted_curve": sum(r["curve"] for r in sub) / len(sub) if sub else None})
+    _record(reg, "sure_out", "played_share_le_1pct", {k: res[k] for k in ("records", "spells", "by_basis", "today",
                                                                          "changed_vs_today", "note")}
                | {"pooled": served["pooled"], "derived": served["derived"],
                   "curve_only_pooled": res["curve_only"]["pooled"], "curve_only_derived": res["curve_only"]["derived"],
-                  "reserve_rule_0_pooled": res["reserve_rule_0"]["pooled"][:1]})
+                  "reserve_rule_0_pooled": res["reserve_rule_0"]["pooled"][:1],
+                  "same_records_between": res["same_records_between"], "lowest_served": res["lowest_served"],
+                  "reserve_rule_0_by_game": res["reserve_rule_0_by_game"]})
     tw = this_week_records()
     diag = {"records": len(tw), **sure_block(tw),
             "by_pos": {pos: sure_curve([r for r in tw if r["pos"] == pos]) for pos in ("QB", "RB", "WR", "TE", "K")}}
-    reg.record("sure_out", "this_week_chance", {"records": len(tw), "pooled": diag["pooled"], "derived": diag["derived"]})
+    _record(reg, "sure_out", "this_week_chance", {"records": len(tw), "pooled": diag["pooled"], "derived": diag["derived"]})
     res["this_week_chance"] = diag
     write_section("sure_out", res)
     for name, blk in (("served (registered primary)", served), ("curve only", res["curve_only"]),
