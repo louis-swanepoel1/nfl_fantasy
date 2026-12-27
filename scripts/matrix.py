@@ -752,7 +752,7 @@ def midweek_lines(report: dict, inj_rows: list, week: int, kickoffs: dict, now) 
 def rows_out_now(recent_players: dict, report: dict, pplay, absent, hurt: dict | None = None) -> set:
     """Rule 3's "out this week" for the matrix rows: the gsis ids expected to miss this week.
     One definition (status.out_now): a status that rules him out, else a chance of playing under
-    AV.OUT_NOW_P (Doubtful, Questionable after no practice). A player off the report who is
+    rule 3's cut, AV.out_now_p() (Doubtful, Questionable after no practice). A player off the report who is
     missing games goes in with his chance of being back (`absent`: off_report_absences).
     recent_players: {gsis: his last stat row}; report: {gsis: (status, practice)};
     pplay: features.PlayProbability, read as teammates' roles read it (`p_roles`: the pooled cell, not
@@ -760,13 +760,14 @@ def rows_out_now(recent_players: dict, report: dict, pplay, absent, hurt: dict |
     hurt: {gsis: chance} for players hurt in the game just played (hurt_chances): their left-over status
     is not a ruling, so they count by that chance (status.likely_out(None, p))."""
     hurt = hurt or {}
+    cut = AV.out_now_p()
 
     def chance(g, last):
         if g in hurt:
             return g, None, hurt[g]
         st, pr = report.get(g, (None, None))
         p = pplay.p_roles(st, pr)
-        back = absent(g, last["team"]) if st is None and p >= AV.OUT_NOW_P else None
+        back = absent(g, last["team"]) if st is None and p >= cut else None
         return g, st, p if back is None else min(p, back)
     return AV.out_now(chance(g, last) for g, last in recent_players.items())
 
