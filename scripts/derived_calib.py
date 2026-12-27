@@ -24,7 +24,7 @@ from __future__ import annotations
 ON = {
     "own_model.RIDGE": ("QB", "DEF"),   # step 1 (27 Dec 2026): QB 1000, DEF 100 on; WR waits for FIELDS_VERSION
     "matrix.RIDGE": True,               # step 1: rides along (benchmark only; nothing served reads it)
-    "sim.SEASON_SHARE": False,          # step 2
+    "sim.SEASON_SHARE": False,          # step 2 (28 Dec): scored, set back off by the registered stop (win-odds Brier z -2.06); owner decides
 }
 
 # One table: constant -> derived value (per position where the constant is per position).

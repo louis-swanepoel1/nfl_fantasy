@@ -137,3 +137,133 @@ row compared: only QB and DEF rows move).
   sim on early, and a position-blind switch: 6 of 6 caught.
 - CLAUDE.md (Model › RB, WR and TE fit the median) names the QB and DEF shrink; the replaced line is at the end of
   `reports/rules_detail.md`. `reports/constants_status.md` row 14 updated.
+
+## Step 2: range season weights (sim.fit w = 0.9^b) with the spread re-derived
+
+**Result: set back off; a question for the owner.** The player range gets better, but the win odds get worse, and the
+registration made the win odds a stop (win-odds Brier z at least -1). Scored 00:58 SAST on 28 Dec 2026.
+
+- **The range wins.** The primary (mean pinball loss of p10 and p90; the on table under the nested spread against
+  today's table and today's served spread) improves 0.29% pooled, z +4.24, and 0.54% on the top-projected rows,
+  z +5.13. Won or tied in 5 of 6 seasons; no season below z -2 (2021 is the weakest, z -1.42). `protocol.verdict`:
+  adopt, small-win path.
+- **The win odds lose.** Matchup plus median-game Brier, this league 2023-26 (300 matchups, 600 median games): 0.45748
+  today against 0.45975 on, z **-2.06**, below the registered stop of -1. Matchup Brier alone z -1.48, median game
+  z -2.02, log loss z -1.06; 2023 is the worst season (z -2.92). The table alone under today's spread does the same
+  (z -2.09), so the new fit causes it, not the re-derived spread.
+- **Ship rule (registered before any score): set back off.** `scripts/derived_calib.py` keeps `sim.SEASON_SHARE`
+  False. `data/sim_params.json`, `data/range_params.json` and `data/sim_params_tuned.json` stay exactly as on main,
+  so no card, odds, trade or auto-sub number moves on any board.
+- **A range has no MAE and no pick-right.** The median and every projection are untouched by this step, so miss size
+  and close-pair pick-right do not change; the range's own losses lead instead.
+- **For the owner:** turn it on anyway (cards' p10-p90 about 0.3% truer; matchup and median-game odds about 0.5%
+  worse on Brier), or leave it off (what the registered rule says). If it goes on later, the card's own spread
+  (`data/range_spread.json`, derived under today's table) should be re-derived with it (`scripts/card_range_tune.py`).
+
+### The primary, season by season (2026 one season among them)
+
+| Seasons | Today (p10/p90 pinball) | On | Gain | % | z |
+|---|---|---|---|---|---|
+| 2021 | 1.2580 | 1.2605 | -0.0025 | -0.20% | -1.42 |
+| 2022 | 1.2230 | 1.2223 | +0.0007 | +0.05% | +0.40 |
+| 2023 | 1.2093 | 1.2088 | +0.0005 | +0.04% | +0.21 |
+| 2024 | 1.2239 | 1.2171 | +0.0068 | +0.55% | +3.52 |
+| 2025 | 1.2437 | 1.2379 | +0.0058 | +0.47% | +3.09 |
+| 2026 | 1.2154 | 1.2055 | +0.0099 | +0.81% | +3.79 |
+| **Pooled, seasons equal** | 1.2289 | 1.2254 | +0.0035 | +0.29% | +4.24 |
+| Targeted (top-projected rows, n 9,827) | 1.4082 | 1.4006 | +0.0076 | +0.54% | +5.13 |
+
+### Every arm (z against today; + = better)
+
+| Arm | Pooled z | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Targeted z | QB | RB | WR | TE | K | DEF |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **on, nested spread (primary)** | +4.24 | -1.42 | +0.40 | +0.21 | +3.52 | +3.09 | +3.79 | +5.13 | +0.83 | +2.48 | +1.75 | +3.10 | +0.36 | +2.46 |
+| on, the file's spread every season (diagnostic) | +4.68 | -1.06 | +0.61 | +0.62 | +3.37 | +3.26 | +3.79 | +5.28 | +1.36 | +2.11 | +2.23 | +3.28 | +0.93 | +2.95 |
+| on, today's spread (the table alone, diagnostic) | +4.06 | -1.42 | +0.25 | +0.37 | +3.21 | +2.75 | +3.88 | +5.00 | +1.36 | +2.11 | +1.23 | +2.89 | +0.93 | +2.95 |
+
+### Coverage and pinball, before and after (`coverage_crps`; the primary's rows, 2021-26)
+
+| Rows | Before: inside p10-p90 / below p10 / above p90 | After | Pinball p10+p90 before → after | Five-quantile pinball (CRPS proxy) before → after |
+|---|---|---|---|---|
+| pooled | 80.2% / 9.2% / 10.6% | 80.2% / 9.5% / 10.3% | 1.2298 → 1.2266 | 1.9288 → 1.9245 |
+| QB | 79.0% / 9.8% / 11.2% | 80.1% / 10.1% / 9.8% | 1.8588 → 1.8562 | 2.9500 → 2.9459 |
+| RB | 81.0% / 8.5% / 10.5% | 81.1% / 8.7% / 10.2% | 1.2530 → 1.2477 | 1.9483 → 1.9437 |
+| WR | 80.3% / 9.7% / 10.0% | 79.9% / 10.1% / 10.0% | 1.2300 → 1.2282 | 1.9253 → 1.9214 |
+| TE | 82.2% / 7.6% / 10.2% | 81.0% / 8.5% / 10.4% | 1.1042 → 1.0985 | 1.7298 → 1.7240 |
+| K | 79.0% / 8.9% / 12.1% | 79.6% / 8.4% / 12.1% | 0.8279 → 0.8275 | 1.3158 → 1.3128 |
+| DEF | 78.6% / 10.8% / 10.5% | 79.5% / 10.5% / 10.0% | 1.1034 → 1.0995 | 1.7261 → 1.7219 |
+| 2021 | 80.3% / 9.7% / 10.0% | 80.7% / 9.7% / 9.6% | 1.2580 → 1.2605 | 1.9776 → 1.9798 |
+| 2022 | 81.5% / 8.5% / 10.0% | 81.5% / 9.0% / 9.5% | 1.2230 → 1.2223 | 1.9052 → 1.9030 |
+| 2023 | 80.3% / 9.0% / 10.8% | 79.6% / 9.7% / 10.7% | 1.2093 → 1.2088 | 1.9081 → 1.9059 |
+| 2024 | 80.1% / 9.2% / 10.7% | 80.2% / 9.2% / 10.5% | 1.2239 → 1.2171 | 1.9253 → 1.9169 |
+| 2025 | 79.4% / 9.4% / 11.2% | 79.5% / 9.5% / 11.0% | 1.2437 → 1.2379 | 1.9413 → 1.9350 |
+| 2026 | 79.3% / 9.8% / 10.9% | 79.6% / 9.8% / 10.6% | 1.2154 → 1.2055 | 1.9069 → 1.8961 |
+
+Five-quantile pinball, on against today, seasons equal: +0.0046 (+0.24%), z +5.86.
+
+### Win odds (`win_odds_brier`; the registered stop)
+
+| Win odds (this league, 2023-26, 300 matchups) | Today | On | Pooled z | 2023 | 2024 | 2025 | 2026 | Table alone: pooled z |
+|---|---|---|---|---|---|---|---|---|
+| **Matchup + median-game Brier (the stop)** | 0.45748 | 0.45975 | -2.06 | -2.92 | -0.71 | -0.13 | -1.44 | -2.09 |
+| Matchup Brier | 0.22834 | 0.22939 | -1.48 | -3.15 | -0.96 | -0.06 | -0.49 | -1.68 |
+| Median-game Brier | 0.22914 | 0.23036 | -2.02 | -1.99 | +0.14 | -0.18 | -1.96 | -1.88 |
+| Matchup log loss | 0.64638 | 0.64814 | -1.06 | -3.20 | -0.88 | +0.18 | -0.20 | -1.30 |
+
+### The card's range (`published_range_score`)
+
+Walk-forward on research_ranges' own-model rows (`sim.fit` before each week, the card's spread from
+`data/range_spread.json` applied), today's table against the on table, 2022-26 (2021 has no earlier own rows).
+
+| Card range, walk-forward 2022-26 (own rows, card spread) | n | Before: inside / below / above | After | Pinball p10+p90 % | z | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| All | 31,754 | 81.3% / 8.0% / 10.7% | 82.0% / 7.4% / 10.6% | +0.31% | +3.88 | +1.12 | +0.68 | +2.10 | +1.27 | +3.51 |
+| Expected to play (0.9+) | 28,493 | 80.8% / 8.6% / 10.6% | 81.5% / 7.9% / 10.6% | +0.34% | +4.00 | +1.12 | +0.77 | +2.04 | +1.55 | +3.24 |
+| In doubt | 3,261 | 85.8% / 3.0% / 11.3% | 86.2% / 3.0% / 10.8% | +0.02% | +0.10 | +0.66 | +0.01 | +0.67 | -1.12 | +0.00 |
+
+
+### The spread, re-derived (as sim_tune_clean: grid 0.60-1.40 step 0.05 with the half steps, plateau centre)
+
+- Rows: `scripts/sim_tune.py players --pair` (the relevant rows with a chance to play, the recalibrated chance), run
+  once with the part off and once on. Today's table on these rows reproduces today's served spread exactly (QB 0.9,
+  RB 0.975, WR 0.975, TE 1.0, K 0.95, DEF 0.975), so the rows and the method match the sim-settings job.
+- On the new table, 2021-25 (the value the file would take): **QB 0.9, RB 0.975, WR 0.95, TE 0.975, K 0.95,
+  DEF 0.975**: WR and TE a half step narrower, the rest unchanged. No position's best is at a grid edge, so no
+  extension was needed. `lineup_dnp_factor` (0.23) and `corr_scale` (1.0) were not re-tuned.
+- Nested picks (seasons before each scored season; 2021 reads today's spread): 2022 QB 0.9, RB 0.95, WR 0.925,
+  TE 0.95, K 0.975, DEF 1.0; 2023 QB 0.85, RB 0.95, WR 0.925, TE 0.95, K 0.925, DEF 0.975; 2024 QB 0.875, RB 0.95,
+  WR 0.925, TE 0.975, K 0.95, DEF 0.975; 2025 QB 0.9, RB 0.95, WR 0.95, TE 0.975, K 0.95, DEF 0.975; 2026 as the file.
+
+### The refit (run offline, then restored)
+
+- Both refits run on cached data: `sim_fit.py params` (2026 through Week 12, as today's file) and `research_ranges.py
+  ownrows` then `params` (44,236 rows). Nothing was missing offline.
+- **A refit today carries more than the table.** With the part off, `sim.fit` on today's rows does not reproduce the
+  committed `data/sim_params.json`: the pre-kickoff projections file was rebuilt after 23 Dec (same row counts,
+  different values), and the correlations refit with it. `data/range_params.json` would also take step 1's QB and DEF
+  shrink (its own-model mean is walked with today's ridge). Both files stay as on main while the part is off.
+
+### Boards before and after, 12 teams (`boards_on_off_12_teams`; what turning it on would do)
+
+Built with `scripts/dev/boards.py` (fast build, network blocked) on the snapshot of the shared cache, the clock frozen
+at Sat 26 Dec 2026 00:00 SAST, Week 16, as in Step 1. "Before": commit 5ff0543a in its own `git worktree`; "after":
+this branch with the part on and the three refit files in place (then restored). 12 of 12 built on both sides.
+
+- **Only the start/sit ranges move; no projection moves** (every changed field is a range). This week's p10-p90:
+  7,592 values, mean move 0.24 points, from -1.5 to +2.3; next week's: 6,721 values, mean 0.26, -1.4 to +2.4. The
+  if-plays range of players in doubt moves more: 819 values, mean 1.6, up to +4.7 (next week 1,365, mean 1.1, up to
+  +6.6).
+- No lineup, late swap, claim, drop, plan step or suggestion changes on any board. Player cards and matchup and
+  league odds read the full build's saved state on a fast build, so this run cannot show how much they would move;
+  the win-odds scoring above is the measure for the odds.
+- Live, nothing moves: the part is off and the data files are as on main.
+
+### Switch, tests, docs
+
+- `scripts/derived_calib.py`: `sim.SEASON_SHARE` stays False (its comment names the result). `tests/test_derived_calib.py`
+  already pins it (`Shipped.test_shipped_switch_table`; off hands back today's very object and the sim numbers stay
+  byte-identical; `On` shows the derived table moves `sim.fit_share`). `scripts/dev/mutate.py`: switching the
+  part on is caught by `tests.test_derived_calib` (1 of 1). `scripts/dev/docs_check.py`: 0 missing. `scripts/dev/gate.py --no-numpy`: 4467 tests OK.
+- No switch goes on, so no CLAUDE.md line changes. `reports/constants_status.md` row 16 updated; row 16b stays NOT-DONE.
+- Code: `scripts/dev/calibseason/sim_step2.py` (derive, rows, league, ranges, score), reusing round 1 Part B's harness
+  and `scripts/sim_tune.py`; run record `reports/runs/calib-season/r2-calibon-t2-sim-season-refit.json`.
