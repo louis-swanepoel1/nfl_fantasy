@@ -111,8 +111,7 @@ IR_SLOT_SETTING = {"Out": "reserve_allow_out", "Doubtful": "reserve_allow_doubtf
                    "DNR": "reserve_allow_dnr"}
 IR_SLOT_ALWAYS = ("IR", "PUP", "NFI")
 
-# A teammate with a chance of playing under this is expected out this week (rule 3). Read it through
-# out_now_p(): a derived value waits behind scripts/derived_out_now.py's switch (off).
+# A teammate with a chance of playing under this is expected out this week (rule 3).
 OUT_NOW_P = 0.5
 # A player with a chance of playing under this, listed or not, is in doubt (in_doubt).
 IN_DOUBT_P = 0.95
@@ -428,13 +427,6 @@ def sub_sound(status=None, p_play: float | None = None, hurt: bool = False) -> b
 # ---------------------------------------------------------------------------
 # Rule 3: teammates expected out this week
 # ---------------------------------------------------------------------------
-def out_now_p() -> float:
-    """Rule 3's cut: OUT_NOW_P, or its derived value while scripts/derived_out_now.py names it on (off: today's
-    0.5, so a test that patches OUT_NOW_P still moves it)."""
-    import derived_out_now
-    return derived_out_now.value("OUT_NOW_P", OUT_NOW_P)
-
-
 def likely_out(status=None, p_play: float | None = None) -> bool:
     """Is he expected to miss this week? A status that rules him out always says yes, whatever
     chance of playing came with it (a caller that still gives NA or NFI the unknown listing's
@@ -444,7 +436,7 @@ def likely_out(status=None, p_play: float | None = None) -> bool:
     if is_out_now(status):
         return True
     if p_play is not None:
-        return p_play < out_now_p()
+        return p_play < OUT_NOW_P
     return expected_out(status)
 
 

@@ -101,10 +101,6 @@ def augmented_rows(log=print) -> list[dict]:
                                   for f in ("own_model.py", "news.py", "status.py"))).hexdigest()[:16]
     sig = (f"{len(rows)}|{sum(1 for r in rows if r.get('actual') is not None)}|{OM.NEW_FIELDS}|{OM.FIELDS_VERSION}"
            f"|{src}")
-    # A derived cut switched on (scripts/derived_out_now.py) changes the rule-3 fields without touching a hashed
-    # file: its tag joins the key ("" while off, so today's key is unchanged).
-    import derived_out_now
-    sig += derived_out_now.cache_tag()
     if path.exists():
         got = json.loads(gzip.decompress(path.read_bytes()))
         if got.get("sig") == sig:

@@ -1273,11 +1273,10 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
             pt = {id(m): hist.part(m["_g"], team, s, w, n) for m in mates}
             part_n[n] = (pt, sum(m["_f"]["_car"] * _p_roles(m) * pt[id(m)] for m in rb),
                          sum(m["_f"]["_tgt"] * _p_roles(m) * pt[id(m)] for m in mates))
-        out_p = AV.out_now_p()       # rule 3's cut (AV.OUT_NOW_P via derived_out_now's switch)
-        best_c = max((m["_f"]["_car"] for m in rb if _p_roles(m) >= out_p), default=0.0)
+        best_c = max((m["_f"]["_car"] for m in rb if _p_roles(m) >= AV.OUT_NOW_P), default=0.0)
         best_t = defaultdict(float)
         for m in mates:
-            if _p_roles(m) >= out_p:
+            if _p_roles(m) >= AV.OUT_NOW_P:
                 best_t[m["pos"]] = max(best_t[m["pos"]], m["_f"]["_tgt"])
         for m in mates:
             f = m["_f"]
@@ -1307,7 +1306,7 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
             # above by COND_K games (reports/own_model_study.json: a WR1 out moves +28% of
             # targets to the WR2 and +15% to the TE1, but slightly fewer to the RB1).
             core_x, COND_K = r4("COND_CORE", m["pos"]), r4("COND_K", m["pos"])   # this row's (today's unless DERIVED_R4)
-            out_now = {o["_g"] for o in mates if o is not m and o["_g"] and _p_roles(o) < out_p
+            out_now = {o["_g"] for o in mates if o is not m and o["_g"] and _p_roles(o) < AV.OUT_NOW_P
                        and (o["_f"]["_tgt"] >= COND_CORE_TGT * core_x * tv["tgt"]
                             or (o["pos"] == "RB" and o["_f"]["_car"] >= COND_CORE_CAR * core_x * tv["rb_car"]))}
             cu = hist.cond_usage(m["_g"], team, s, w, out_now, pos=m["pos"]) if (out_now and m["_g"]) else {"n": 0}
@@ -1346,7 +1345,7 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
             # Event flags (evaluation subsets, never inputs): a WR1/WR2/TE1/RB1 teammate expected
             # out, and a new team (a trade or signing: under 3 of his last 16 games for this team,
             # some for another).
-            m["om_mate_out"] = 1.0 if any(o is not None and o is not m and _p_roles(o) < out_p
+            m["om_mate_out"] = 1.0 if any(o is not None and o is not m and _p_roles(o) < AV.OUT_NOW_P
                                           for o in core.values()) else 0.0
             m["om_newteam"] = _new_team(hist, m["_g"], team, s, w)
     for r in rows:

@@ -1,6 +1,6 @@
 # Deriving OUT_NOW_P (0.5) and SURE_OUT (0.005)
 
-27 Dec 2026. Nothing live changed; the one new switch (`derived_out_now.ON`, section 8) is off, and no existing switch was touched. Registered before any score: `reports/registry/out_now_20261227.jsonl` (commit 0302ad3c). All tables: `reports/research_out_now.json`. Code: `scripts/research_out_now.py` (`frame`, `rows`, `teams`, `walk`, `check`, `report`, `sure`).
+27 Dec 2026. Nothing live changed and no switch was added: the chief of staff kept 0.5 and dropped the off switch built in section 8 (27 Dec), since the registered test found no gain (KISS). Registered before any score: `reports/registry/out_now_20261227.jsonl` (commit 0302ad3c). All tables: `reports/research_out_now.json`. Code: `scripts/research_out_now.py` (`frame`, `rows`, `teams`, `walk`, `check`, `report`, `sure`).
 
 **What the cut does.** Rule 3 counts a teammate as out this week when his role chance is under `status.OUT_NOW_P`. Today that is 0.5. The test rebuilt every week 2020-26 at each cut from 0.1 to 0.9, refitted our own model (Base) on those rows, and scored the players whose team had a 10%+ teammate with a role chance between 0.1 and 0.9 (the frame: 7,591 player-weeks on 1,004 team-weeks).
 
@@ -177,3 +177,8 @@ Events: qb_change -0.0025 (z -1.25, n 695); teammate_out -0.0007 (z -0.53, n 275
 - **Sections 8 and 9 are written by hand:** `research_out_now.py report` rewrites sections 1-7 and would drop them; re-add them after a re-run.
 - **Steps run on Opus because Fable was limited:** none.
 - **Switches as they stand:** `derived_out_now.ON = frozenset()` (off; new file, brief: "wire it behind a switch that is OFF"); `status.OUT_NOW_P` 0.5 and `coming.SURE_OUT` 0.005, both as on main; `own_model.FIELDS_VERSION`, `data/blend_switch.json`, `data/own_switch.json` and `blend_model.MATE_OUT_POS` untouched.
+
+
+## Chief of staff's decision (27 Dec 2026)
+
+`OUT_NOW_P` stays 0.5 (MEASURED, stands): the registered walk-forward pick lost slightly (z -0.88), pick-right didn't move, 0.8 is an in-sample pick and its newly-out teammates played 82% of the time. The off switch in section 8 (`scripts/derived_out_now.py` and its wiring) was removed before the PR, so no live code changes; the branch history keeps it (commit e3a4fb8b) if a 2027 re-test wants it. `SURE_OUT` 0.005 is MOOT: no chance between 0 and 0.109 is ever served, so any value there selects the same records.
