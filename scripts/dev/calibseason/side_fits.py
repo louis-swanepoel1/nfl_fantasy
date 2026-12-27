@@ -317,6 +317,11 @@ def keeper_data():
         print("set_window failed, using", cur, now_week, repr(e)[:80])
     last = {s: SS.regular_last_week(s) for s in KF.SEASONS}
     last[cur] = now_week
+    # Offline: Sleeper's week-1 stat lines of 2020-25 are not in the cache and the API is unreachable here, so
+    # every season is read from week 2 (the target is Weeks 2-14, the base season's games from week 2): the
+    # registered diagnostic keepers_offline_rows, not the registered rows.
+    orig_ws = KF.week_stats
+    KF.week_stats = lambda s, w: {} if w == 1 else orig_ws(s, w)
     full = {s: KF.season_table(s, last[s], scoring, players) for s in KF.SEASONS}
     crows = KF.pairs(full, players)
     ids = {}
@@ -331,13 +336,17 @@ def keeper_data():
     prows = KF.prospect_rows(tables, players, draft, KF.team_ppg(KF.CACHE / "games.csv"),
                              lambda pid, s: K.opportunity_share(hist, ids.get(pid), s),
                              KF.prospect_extra_inputs(hist, ids))
-    rounds = {}          # base season -> {pid: league draft round}; seasons without a league draft are absent
-    try:
-        for s, d in KF.drafts().items():
-            rounds[s] = {p["player_id"]: int(p["round"]) for p in d["picks"]}
-    except Exception as e:
-        print("league drafts unavailable:", repr(e)[:80])
-    return crows, prows, rounds, {"cur": cur, "week": now_week}
+    KF.week_stats = orig_ws
+    # The league's drafts are not in the offline cache either, so the keeper round is not known. Proxy (same
+    # diagnostic): a QB, RB, WR or TE outside the base season's top 84 by points (7 rounds x 12 teams).
+    rounds = {}
+    for s, tb in full.items():
+        sk = sorted(((x["pts14"], pid) for pid, x in tb.items() if x["pos"] in ("QB", "RB", "WR", "TE")), reverse=True)
+        early = {pid for _, pid in sk[:84]}
+        rounds[s] = {pid: 1 for pid in early}
+        rounds[s].update({pid: 1 for pid, x in tb.items() if x["pos"] in K.NO_KEEP})
+    return crows, prows, rounds, {"cur": cur, "week": now_week, "weeks": "2-14 every season (offline)",
+                                  "subset": "proxy: outside the base season's top 84 QB/RB/WR/TE by points"}
 
 
 def late_keeper(rounds, season, pid):

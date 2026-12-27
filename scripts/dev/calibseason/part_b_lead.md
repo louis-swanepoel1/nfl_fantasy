@@ -1,0 +1,28 @@
+Registered as idea `side_fit_season_share`, primary `nested_decay` (reports/registry/calib_season_20261227.jsonl); harness `scripts/dev/calibseason/side_fits.py`, scoring `report_b.py`, numbers in `research_calib_season.json` key `part_b`. Nothing live changed: no switch, no `data/` file, no served module.
+
+**Result in one line.** One cell passes as registered: **sim.fit, d = 0.9** (pinball 1.9287 → 1.9250, +0.19%, z +4.72 held; nested path +0.16%, z +6.74; no season below z −2; top-projected rows z +5.66; n 24,177). Its p10–p90 range gets wider, not better covered (0.831 → 0.841 as fitted, target 0.80). The keeper and DEF-absence cells **cannot be scored as registered** from this machine, are scored as named diagnostics instead, and stand.
+
+| side fit | scored on | n | today's loss | best d (gain, z) | ramp | nested path z | derived d | verdict |
+|---|---|---|---|---|---|---|---|---|
+| sim.fit (`sim.SEASON_SHARE`) | registered loss: pinball at p10/25/50/75/90, range as fitted | 24,177 | 1.9287 | 0.9 (+0.19%, +4.72) | +0.29%, z +6.43 | +6.74 | **0.9** | **PASSES** (coverage 0.831 → 0.841) |
+| same, served spread (diagnostic) | pinball under `sim_params` spread | 24,177 | 1.9274 | 1.0 (+0.22%, +4.63) | +0.31%, z +6.84 | +6.91 | 1.0, a grid edge | stands (diagnostic) |
+| keepers (`keepers.SEASON_SHARE`) | diagnostic rows: Weeks 2–14, proxy subset | 2,361 | 36.58 | 1.0 (+0.27%, +1.84) | = d 0.7: +0.10%, z +2.59 | +1.75 | 1.0, a grid edge | registered cell not scoreable offline; stands |
+| def_absences (`DATA_POLICY`), fit_effects_fe | diagnostic: points allowed | 2,982 | 7.2351 | 1.0 (+0.15%, +3.58) | = d 0.7: +0.05%, z +3.08 | +3.11 | 1.0, a grid edge | not read by the registered loss; stands |
+| def_absences, fit_effects (window) | diagnostic: points allowed | 2,982 | 7.2286 | 0.5 (+0.01%, +0.52) | = d 0.7: 0.00%, z −0.38 | 0 | today's (inert) | stands |
+
+Pick-right on close pairs: a range fit does not move a projection, so it has none at the sim; at keepers it is 62.86% → 62.97% on close pairs (d = 1.0 against today's, 41,000 pairs), level; the DEF-absence effects reach no ranked number.
+
+### What each fit is (step 1)
+
+- **sim.fit** (`scripts/sim.py`). Rows: 51,581 attached player-weeks 2020–26 with a pre-kickoff projection (`sim_fit.load_rows`, `pregame_projections`, `attach`; 2026 through Week 12, the weeks in the offline cache). Scored: 24,177 rows of 2021–26 with a chance above 0 and a fantasy-relevant projection (the rows of `sim_fit.coverage`), each from a fit on everything before its (season, week): 107 refits a scheme. The weights: each season's share ÷ the sum of the shares present ÷ the season's rows, so the fit **renormalises**, and it **has current-season rows** (the current season takes share 0 of the table however few weeks it has). With two seasons in the fit today's table is d = 0.4 exactly (0.20 / 0.50), which is why 2021 scores 0 there.
+- **sim_fit.corr_fit** reads the same table through `sim.season_share`. The registered loss is one player's range, which no correlation enters: **not read by this loss**. It would need the matchup win-odds Brier (`sim_fit.brier`) under each scheme; not scored.
+- **keepers** (`keepers_fit.fit_carryover`, `fit_prospect`). Rows: season s → s+1 pairs (carryover: 4+ games and a relevant points-a-game; prospect: first- and second-year RB, WR, TE). Weight: `K.season_share(target, latest + 1)` ÷ the target season's rows, so index 0 of the table is never read and the fit has **no current-season rows**; the ridge scales with the weight sum, so the fit is scale-free (renormalised in effect). Target seasons with a fit: 2022–26; 2022 is fitted on one season, so every scheme is identical there (4 informative seasons).
+- **def_absences** (`fit_effects`, `fit_effects_fe`). Rows: defense games of the seasons before the target; weight `_policy(target, season)` ÷ the season's rows (× dropbacks or attempts in the within-team fit), seasons back 1–6 only: **no current-season rows**, scale-free. Target seasons 2021–26; 2021 is fitted on 2020 alone.
+- For the two fits without current-season rows the data policy's ramp is d = 0.7 exactly (asserted in `tests/test_calib_season.py`), scored once.
+
+### Where the run departs from the registration (said before any score, each registered as a diagnostic)
+
+1. **def_absences: the registered loss does not read the constant.** DEF MAE on the evaluator behind `reports/research_def_gone.md` (`def_components_eval.py`) never calls `fit_effects`, `fit_effects_fe`, `load_effects` or `multipliers` (static probe, asserted in the harness and the tests; the only reader is `qb_defense_eval.py`). The fitted effects feed the QB card's opponent factors and `qb_proj.ABS_EXP`, which is 0. So the registered cell is **not read**, not inert. Diagnostic `defabs_outcome_loss` scores the effects on their own target (points allowed against the implied total × the fitted multiplier; other outcomes beside it). The DEF component model has its own copy, `def_components.DATA_POLICY`, which this registration did not name.
+2. **keepers: the registered rows and subset cannot be rebuilt offline.** Sleeper's week-1 stat lines of 2020–25 and the league's drafts are not in the cache, and the API answers 403 from here. Diagnostic `keepers_offline_rows` reads every season from week 2 (target Weeks 2–14) and uses a proxy for "keeper round 7 or later" (outside the base season's top 84 QB/RB/WR/TE by points). It never adopts; the registered cell needs one run with network access.
+3. **sim: "the fitted range" is read as sim.fit's own range**, without the tuned per-position spread, because that spread was tuned under today's table. Diagnostic `sim_served_spread` lays the served spread over the same refits.
+

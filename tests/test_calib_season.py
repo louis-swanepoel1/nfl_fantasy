@@ -136,5 +136,145 @@ class TestEqualCountEdges(unittest.TestCase):
         self.assertIn('opts.get("calib_bins")', src)                        # read only as an option
 
 
+class TestSideFits(unittest.TestCase):
+    """Part B harness helpers (scripts/dev/calibseason/side_fits.py), standard library."""
+
+    @classmethod
+    def setUpClass(cls):
+        import side_fits
+        cls.S = side_fits
+
+    def test_decay_tables(self):
+        S = self.S
+        self.assertEqual(S.decay_table(1.0), [1.0] * 7)
+        t = S.decay_table(0.5)
+        self.assertEqual(len(t), len(S.TODAY))
+        self.assertTrue(all(abs(t[b + 1] / t[b] - 0.5) < 1e-12 for b in range(6)))
+        self.assertAlmostEqual(sum(S.normalised(t)), 1.0, places=3)
+        # with two seasons in a fit today's table is d = 0.4 exactly (0.20 / 0.50): the 2021 sim rows score 0 there
+        self.assertAlmostEqual(S.TODAY[1] / S.TODAY[0], S.decay_table(0.4)[1])
+        self.assertEqual(S.scheme_table("today"), S.TODAY)
+        self.assertEqual(S.scheme_name(S.TABLE), "today")
+        self.assertEqual(S.scheme_table(S.scheme_name(0.7)), S.decay_table(0.7))
+
+    def test_each_fit_holds_todays_table_and_the_context_restores_it(self):
+        S = self.S
+        import keepers
+        import sim
+        import def_absences
+        import model
+        for mod, name in ((sim, "SEASON_SHARE"), (keepers, "SEASON_SHARE"), (def_absences, "DATA_POLICY")):
+            self.assertEqual(list(getattr(mod, name)), S.TODAY)
+            self.assertEqual(list(getattr(mod, name)), list(model.SEASON_SHARE))
+            kind = type(getattr(mod, name))
+            try:
+                with S.table(mod, name, S.decay_table(0.7)):
+                    self.assertEqual(list(getattr(mod, name)), S.decay_table(0.7))
+                    self.assertIs(type(getattr(mod, name)), kind)
+                    raise RuntimeError("inside")
+            except RuntimeError:
+                pass
+            self.assertEqual(list(getattr(mod, name)), S.TODAY)
+        with S.table(sim, "SEASON_SHARE", S.decay_table(0.5)):
+            self.assertAlmostEqual(sim.season_share(2024, 2026), 0.25)
+        with S.table(def_absences, "DATA_POLICY", S.decay_table(0.5)):
+            self.assertAlmostEqual(def_absences._policy(2026, 2024), 0.25)
+            self.assertEqual(def_absences._policy(2026, 2026), 0.0)       # never the target season's own rows
+
+    def test_ramp_without_current_rows_is_d07(self):
+        S = self.S
+        import model
+        d = S.decay_table(0.7)
+        k = S.ramp_past(1) / d[1]
+        for back in range(1, 7):
+            self.assertAlmostEqual(S.ramp_past(back), k * d[back])
+            self.assertAlmostEqual(model.ramp_share(2026 - back, 2026, 0), S.ramp_past(back))
+        self.assertEqual(S.ramp_past(0), 0.0)
+
+    def test_paired_sign_and_clustered_se(self):
+        S = self.S
+        p = S.paired([1.0, 1.0, 3.0, 3.0], ["a", "a", "b", "b"])
+        self.assertAlmostEqual(p["gain"], 2.0)
+        self.assertAlmostEqual(p["se"], 1.0)          # two clusters with sums 2 and 6: sqrt(2 * (4 + 4)) / 4
+        self.assertLess(p["se"], 2.0)
+        self.assertGreater(p["se"], S.paired([1.0, 1.0, 3.0, 3.0], ["a", "b", "c", "d"])["se"])
+        per = S.per_season([2.0, 2.0, 2.0, 2.0], [1.0, 1.5, 2.0, 2.5], [1, 1, 2, 2], ["a", "b", "c", "d"])
+        self.assertGreater(per[1]["gain"], 0)         # + = the change misses by less
+        self.assertLess(per[2]["gain"], 0)
+        same = S.per_season([1.0, 2.0], [1.0, 2.0], [1, 1], ["a", "b"])
+        self.assertEqual(same[1]["gain"], 0)
+        self.assertEqual(same[1]["z"], 0.0)
+        pooled = S.pool_equal(per)
+        self.assertAlmostEqual(pooled["gain"], (per[1]["gain"] + per[2]["gain"]) / 2)   # seasons equal
+
+    def test_pinball(self):
+        S = self.S
+        self.assertAlmostEqual(S.pinball(10.0, [10.0] * 5), 0.0)
+        self.assertAlmostEqual(S.pinball(12.0, [10.0], (0.9,)), 1.8)
+        self.assertAlmostEqual(S.pinball(8.0, [10.0], (0.9,)), 0.2)
+
+    def _cell(self, n_per=80, better=0.7, seasons=(2021, 2022, 2023, 2024, 2025, 2026)):
+        import random
+        S = self.S
+        rnd = random.Random(7)
+        meta = {"season": [], "cluster": [], "subset": []}
+        loss = {S.scheme_name(d): [] for d in [S.TABLE] + S.GRID}
+        for s in seasons:
+            for i in range(n_per):
+                base = 5.0 + rnd.random()
+                meta["season"].append(s); meta["cluster"].append(f"{s}-{i}"); meta["subset"].append(i % 2)
+                loss["today"].append(base)
+                for d in S.GRID:
+                    loss[S.scheme_name(d)].append(base - 0.2 + abs(d - better) + 0.01 * rnd.random())
+        return meta, loss
+
+    def test_score_cell_reads_the_curve(self):
+        S = self.S
+        meta, loss = self._cell()
+        c = S.score_cell("x", meta, loss, S.GRID)
+        self.assertEqual(c["derived"]["d"], 0.7)
+        self.assertEqual(c["nested"]["picks"][2021], S.TABLE)          # the first target season at today's table
+        self.assertEqual(c["nested"]["picks"][2026], 0.7)
+        self.assertTrue(c["verdict"]["adopt"])
+        self.assertTrue(c["passes"], c["why_stands"])
+        self.assertEqual(c["derived"]["table"], S.normalised(S.decay_table(0.7)))
+        self.assertIsNone(S.needs_extension(c))
+
+    def test_score_cell_edges_thin_cells_and_the_control(self):
+        S = self.S
+        meta, loss = self._cell(better=1.0)
+        c = S.score_cell("x", meta, loss, S.GRID)
+        self.assertEqual(c["derived"]["d"], 1.0)
+        self.assertFalse(c["passes"])                                   # a grid edge is not an answer
+        meta, loss = self._cell(better=0.4)
+        c = S.score_cell("x", meta, loss, S.GRID)
+        self.assertEqual(S.needs_extension(c), 0.3)                     # a pick at 0.4 extends to 0.3
+        meta, loss = self._cell(n_per=40)                               # 240 rows: under 300
+        c = S.score_cell("x", meta, loss, S.GRID)
+        self.assertTrue(c["thin"])
+        self.assertFalse(c["passes"])
+        meta, loss = self._cell(seasons=(2024, 2025, 2026), n_per=200)  # three target seasons: thin
+        self.assertTrue(S.score_cell("x", meta, loss, S.GRID)["thin"])
+        meta, loss = self._cell()
+        flat = {k: list(loss["today"]) for k in loss}                   # nothing moves: inert, today's stands
+        c = S.score_cell("x", meta, flat, S.GRID)
+        self.assertEqual(c["derived"]["d"], S.TABLE)
+        self.assertFalse(c["passes"])
+        self.assertTrue(all(v["gain"] == 0 for v in c["curve"].values()))
+
+    def test_late_keeper_proxy_and_the_def_evaluator_probe(self):
+        S = self.S
+        self.assertIsNone(S.late_keeper({}, 2024, "a"))
+        self.assertEqual(S.late_keeper({2024: {"a": 3}}, 2024, "a"), 0)   # drafted in round 3: keeps at 2
+        self.assertEqual(S.late_keeper({2024: {"a": 8}}, 2024, "a"), 1)   # round 8: keeps at 7
+        self.assertEqual(S.late_keeper({2024: {"a": 8}}, 2024, "b"), 1)   # undrafted: round 7
+        readers = S.defabs_readers()
+        # the DEF evaluator behind research_def_gone.md does not read def_absences' fitted effects, so
+        # def_absences.DATA_POLICY is "not read" by DEF MAE; if this fails the registered loss must be scored
+        self.assertNotIn("def_components_eval.py", readers)
+        self.assertNotIn("def_components.py", readers)
+        self.assertIn("qb_defense_eval.py", readers)
+
+
 if __name__ == "__main__":
     unittest.main()

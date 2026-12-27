@@ -226,3 +226,237 @@ QB pooled MAE 8.2301 against 8.2216 at 320). The grids were then fixed at two ex
 - The passing values were not re-scored through the Blend. Base only is measured.
 
 <!-- part-a:end -->
+
+## Part B: season weights in the sim, keeper and DEF-absence side fits
+
+Registered as idea `side_fit_season_share`, primary `nested_decay` (reports/registry/calib_season_20261227.jsonl); harness `scripts/dev/calibseason/side_fits.py`, scoring `report_b.py`, numbers in `research_calib_season.json` key `part_b`. Nothing live changed: no switch, no `data/` file, no served module.
+
+**Result in one line.** One cell passes as registered: **sim.fit, d = 0.9** (pinball 1.9287 → 1.9250, +0.19%, z +4.72 held; nested path +0.16%, z +6.74; no season below z −2; top-projected rows z +5.66; n 24,177). Its p10–p90 range gets wider, not better covered (0.831 → 0.841 as fitted, target 0.80). The keeper and DEF-absence cells **cannot be scored as registered** from this machine, are scored as named diagnostics instead, and stand.
+
+| side fit | scored on | n | today's loss | best d (gain, z) | ramp | nested path z | derived d | verdict |
+|---|---|---|---|---|---|---|---|---|
+| sim.fit (`sim.SEASON_SHARE`) | registered loss: pinball at p10/25/50/75/90, range as fitted | 24,177 | 1.9287 | 0.9 (+0.19%, +4.72) | +0.29%, z +6.43 | +6.74 | **0.9** | **PASSES** (coverage 0.831 → 0.841) |
+| same, served spread (diagnostic) | pinball under `sim_params` spread | 24,177 | 1.9274 | 1.0 (+0.22%, +4.63) | +0.31%, z +6.84 | +6.91 | 1.0, a grid edge | stands (diagnostic) |
+| keepers (`keepers.SEASON_SHARE`) | diagnostic rows: Weeks 2–14, proxy subset | 2,361 | 36.58 | 1.0 (+0.27%, +1.84) | = d 0.7: +0.10%, z +2.59 | +1.75 | 1.0, a grid edge | registered cell not scoreable offline; stands |
+| def_absences (`DATA_POLICY`), fit_effects_fe | diagnostic: points allowed | 2,982 | 7.2351 | 1.0 (+0.15%, +3.58) | = d 0.7: +0.05%, z +3.08 | +3.11 | 1.0, a grid edge | not read by the registered loss; stands |
+| def_absences, fit_effects (window) | diagnostic: points allowed | 2,982 | 7.2286 | 0.5 (+0.01%, +0.52) | = d 0.7: 0.00%, z −0.38 | 0 | today's (inert) | stands |
+
+Pick-right on close pairs: a range fit does not move a projection, so it has none at the sim; at keepers it is 62.86% → 62.97% on close pairs (d = 1.0 against today's, 41,000 pairs), level; the DEF-absence effects reach no ranked number.
+
+### What each fit is (step 1)
+
+- **sim.fit** (`scripts/sim.py`). Rows: 51,581 attached player-weeks 2020–26 with a pre-kickoff projection (`sim_fit.load_rows`, `pregame_projections`, `attach`; 2026 through Week 12, the weeks in the offline cache). Scored: 24,177 rows of 2021–26 with a chance above 0 and a fantasy-relevant projection (the rows of `sim_fit.coverage`), each from a fit on everything before its (season, week): 107 refits a scheme. The weights: each season's share ÷ the sum of the shares present ÷ the season's rows, so the fit **renormalises**, and it **has current-season rows** (the current season takes share 0 of the table however few weeks it has). With two seasons in the fit today's table is d = 0.4 exactly (0.20 / 0.50), which is why 2021 scores 0 there.
+- **sim_fit.corr_fit** reads the same table through `sim.season_share`. The registered loss is one player's range, which no correlation enters: **not read by this loss**. It would need the matchup win-odds Brier (`sim_fit.brier`) under each scheme; not scored.
+- **keepers** (`keepers_fit.fit_carryover`, `fit_prospect`). Rows: season s → s+1 pairs (carryover: 4+ games and a relevant points-a-game; prospect: first- and second-year RB, WR, TE). Weight: `K.season_share(target, latest + 1)` ÷ the target season's rows, so index 0 of the table is never read and the fit has **no current-season rows**; the ridge scales with the weight sum, so the fit is scale-free (renormalised in effect). Target seasons with a fit: 2022–26; 2022 is fitted on one season, so every scheme is identical there (4 informative seasons).
+- **def_absences** (`fit_effects`, `fit_effects_fe`). Rows: defense games of the seasons before the target; weight `_policy(target, season)` ÷ the season's rows (× dropbacks or attempts in the within-team fit), seasons back 1–6 only: **no current-season rows**, scale-free. Target seasons 2021–26; 2021 is fitted on 2020 alone.
+- For the two fits without current-season rows the data policy's ramp is d = 0.7 exactly (asserted in `tests/test_calib_season.py`), scored once.
+
+### Where the run departs from the registration (said before any score, each registered as a diagnostic)
+
+1. **def_absences: the registered loss does not read the constant.** DEF MAE on the evaluator behind `reports/research_def_gone.md` (`def_components_eval.py`) never calls `fit_effects`, `fit_effects_fe`, `load_effects` or `multipliers` (static probe, asserted in the harness and the tests; the only reader is `qb_defense_eval.py`). The fitted effects feed the QB card's opponent factors and `qb_proj.ABS_EXP`, which is 0. So the registered cell is **not read**, not inert. Diagnostic `defabs_outcome_loss` scores the effects on their own target (points allowed against the implied total × the fitted multiplier; other outcomes beside it). The DEF component model has its own copy, `def_components.DATA_POLICY`, which this registration did not name.
+2. **keepers: the registered rows and subset cannot be rebuilt offline.** Sleeper's week-1 stat lines of 2020–25 and the league's drafts are not in the cache, and the API answers 403 from here. Diagnostic `keepers_offline_rows` reads every season from week 2 (target Weeks 2–14) and uses a proxy for "keeper round 7 or later" (outside the base season's top 84 QB/RB/WR/TE by points). It never adopts; the registered cell needs one run with network access.
+3. **sim: "the fitted range" is read as sim.fit's own range**, without the tuned per-position spread, because that spread was tuned under today's table. Diagnostic `sim_served_spread` lays the served spread over the same refits.
+
+
+### B1. sim.fit (sim.SEASON_SHARE), the registered loss: the range as fitted
+
+- Loss: mean pinball loss at p10, p25, p50, p75, p90 (points); SE clustered by team-game; n 24,177 (2021: 4,343, 2022: 4,245, 2023: 4,175, 2024: 4,210, 2025: 4,260, 2026: 2,944). Today's table: 1.9287 pooled (2021 1.9787, 2022 1.9089, 2023 1.9086, 2024 1.9255, 2025 1.9422, 2026 1.9081).
+- Targeted rows: projected top 24 at RB, WR, TE and top 12 at QB, K, DEF in the position-week.
+
+| scheme | loss | gain vs today | % | z | z 2021 | z 2022 | z 2023 | z 2024 | z 2025 | z 2026 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| today's table (control) | 1.9287 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| d = 0.4 | 1.9306 | -0.0019 | -0.10% | -7.15 | +0.00 | -0.60 | -1.63 | -5.06 | -3.05 | -4.78 |
+| d = 0.5 | 1.9285 | +0.0002 | +0.01% | +1.28 | +0.05 | +2.36 | +0.46 | +1.04 | -0.89 | +0.26 |
+| d = 0.6 | 1.9268 | +0.0018 | +0.10% | +6.75 | -0.43 | +2.36 | +1.48 | +6.33 | +3.31 | +5.34 |
+| d = 0.7 | 1.9257 | +0.0030 | +0.15% | +6.63 | -0.77 | +1.62 | +1.26 | +5.54 | +3.38 | +5.13 |
+| d = 0.8 | 1.9251 | +0.0035 | +0.18% | +5.68 | -1.08 | +1.06 | +0.93 | +4.87 | +3.06 | +4.37 |
+| d = 0.9 | 1.9250 | +0.0036 | +0.19% | +4.72 | -1.33 | +0.48 | +0.47 | +4.36 | +2.70 | +3.88 |
+| d = 1.0 | 1.9252 | +0.0035 | +0.18% | +3.85 | -1.53 | +0.19 | +0.16 | +3.86 | +2.47 | +3.26 |
+| ramp (diagnostic) | - | +0.0056 | +0.29% | +6.43 | +0.41 | +3.04 | +1.02 | +4.97 | +3.35 | +3.79 |
+
+- Nested picks: 2021 table, 2022 0.5, 2023 0.6, 2024 0.6, 2025 0.8, 2026 0.8.
+- Nested path against today's: +0.0031 (+0.16%), z +6.74; by season z 2021 +0.00, 2022 +2.36, 2023 +1.48, 2024 +6.33, 2025 +3.06, 2026 +4.37; targeted rows z +5.66 (n 9,827). Seasons below z -2: none. protocol.verdict: adopt.
+- Derived, R(all target seasons): **d = 0.9** (lowest; lowest at 0.9, within 1 SE: [0.8, 0.9, 1.0]); seven-season table [0.1917, 0.1725, 0.1553, 0.1397, 0.1258, 0.1132, 0.1019]; held for every season +0.0036 (+0.19%), z +4.72.
+- **PASSES**.
+
+p10-p90 coverage (target 0.80), seasons equal:
+
+| scheme | cover | error | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|---|---|
+| today | 0.8307 | 0.0307 | 0.839 | 0.841 | 0.833 | 0.825 | 0.823 | 0.824 |
+| d0.4 | 0.8271 | 0.0271 | 0.839 | 0.838 | 0.825 | 0.822 | 0.820 | 0.819 |
+| d0.5 | 0.8302 | 0.0302 | 0.840 | 0.842 | 0.831 | 0.825 | 0.822 | 0.822 |
+| d0.6 | 0.8335 | 0.0335 | 0.841 | 0.845 | 0.834 | 0.828 | 0.825 | 0.827 |
+| d0.7 | 0.8357 | 0.0357 | 0.842 | 0.847 | 0.838 | 0.830 | 0.828 | 0.830 |
+| d0.8 | 0.8381 | 0.0381 | 0.842 | 0.850 | 0.841 | 0.835 | 0.830 | 0.831 |
+| d0.9 | 0.8405 | 0.0405 | 0.843 | 0.852 | 0.845 | 0.837 | 0.833 | 0.833 |
+| d1.0 | 0.8426 | 0.0426 | 0.843 | 0.854 | 0.847 | 0.841 | 0.836 | 0.835 |
+| ramp | 0.8386 | 0.0386 | 0.846 | 0.849 | 0.841 | 0.834 | 0.831 | 0.830 |
+
+By position (pooled gain in pinball points and z against today's table):
+
+| position | n | today | d0.4 | d0.5 | d0.6 | d0.7 | d0.8 | d0.9 | d1.0 | ramp |
+|---|---|---|---|---|---|---|---|---|---|---|
+| QB | 2,596 | 2.9555 | -0.0056 (z -3.4) | -0.0010 (z -1.2) | +0.0025 (z +1.7) | +0.0042 (z +1.8) | +0.0052 (z +1.5) | +0.0040 (z +0.9) | +0.0026 (z +0.5) | +0.0093 (z +2.0) |
+| RB | 5,139 | 1.9492 | -0.0016 (z -2.6) | +0.0004 (z +1.6) | +0.0021 (z +3.7) | +0.0031 (z +3.0) | +0.0037 (z +2.6) | +0.0037 (z +2.1) | +0.0034 (z +1.6) | +0.0051 (z +2.7) |
+| WR | 8,323 | 1.9264 | -0.0011 (z -3.5) | +0.0002 (z +1.1) | +0.0013 (z +3.4) | +0.0022 (z +3.5) | +0.0025 (z +3.0) | +0.0026 (z +2.5) | +0.0024 (z +2.0) | +0.0044 (z +3.8) |
+| TE | 2,744 | 1.7298 | -0.0020 (z -3.7) | +0.0005 (z +1.7) | +0.0025 (z +3.8) | +0.0040 (z +3.8) | +0.0046 (z +3.2) | +0.0050 (z +2.9) | +0.0057 (z +2.8) | +0.0076 (z +3.9) |
+| K | 2,651 | 1.3168 | -0.0018 (z -4.4) | +0.0004 (z +1.5) | +0.0016 (z +3.5) | +0.0024 (z +3.7) | +0.0031 (z +3.7) | +0.0036 (z +3.7) | +0.0038 (z +3.4) | +0.0045 (z +3.4) |
+| DEF | 2,724 | 1.7264 | -0.0014 (z -2.7) | +0.0004 (z +1.9) | +0.0020 (z +3.9) | +0.0035 (z +4.0) | +0.0041 (z +3.5) | +0.0047 (z +3.3) | +0.0051 (z +3.1) | +0.0051 (z +3.0) |
+
+### B1b. Diagnostic sim_served_spread: the same refits under the served spread
+
+- Loss: mean pinball loss at p10, p25, p50, p75, p90 (points); SE clustered by team-game; n 24,177 (2021: 4,343, 2022: 4,245, 2023: 4,175, 2024: 4,210, 2025: 4,260, 2026: 2,944). Today's table: 1.9274 pooled (2021 1.9776, 2022 1.9052, 2023 1.9081, 2024 1.9253, 2025 1.9413, 2026 1.9069).
+- Targeted rows: projected top 24 at RB, WR, TE and top 12 at QB, K, DEF in the position-week.
+
+| scheme | loss | gain vs today | % | z | z 2021 | z 2022 | z 2023 | z 2024 | z 2025 | z 2026 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| today's table (control) | 1.9274 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| d = 0.4 | 1.9296 | -0.0022 | -0.11% | -7.94 | +0.00 | -1.16 | -2.22 | -5.68 | -3.28 | -4.76 |
+| d = 0.5 | 1.9273 | +0.0001 | +0.01% | +0.86 | +0.06 | +2.67 | +0.35 | +0.32 | -1.37 | -0.19 |
+| d = 0.6 | 1.9254 | +0.0020 | +0.10% | +7.12 | -0.41 | +3.06 | +1.85 | +6.44 | +3.35 | +5.30 |
+| d = 0.7 | 1.9241 | +0.0033 | +0.17% | +7.12 | -0.74 | +2.27 | +1.79 | +5.76 | +3.60 | +5.03 |
+| d = 0.8 | 1.9233 | +0.0040 | +0.21% | +6.33 | -1.02 | +1.64 | +1.60 | +5.17 | +3.28 | +4.38 |
+| d = 0.9 | 1.9231 | +0.0043 | +0.22% | +5.44 | -1.21 | +1.01 | +1.16 | +4.72 | +2.95 | +3.93 |
+| d = 1.0 | 1.9231 | +0.0043 | +0.22% | +4.63 | -1.33 | +0.65 | +0.81 | +4.29 | +2.74 | +3.36 |
+| ramp (diagnostic) | - | +0.0060 | +0.31% | +6.84 | +0.62 | +3.37 | +1.36 | +5.14 | +3.49 | +3.69 |
+
+- Nested picks: 2021 table, 2022 0.5, 2023 0.6, 2024 0.7, 2025 0.8, 2026 0.9.
+- Nested path against today's: +0.0038 (+0.20%), z +6.91; by season z 2021 +0.00, 2022 +2.67, 2023 +1.85, 2024 +5.76, 2025 +3.28, 2026 +3.93; targeted rows z +5.60 (n 9,827). Seasons below z -2: none. protocol.verdict: adopt.
+- Derived, R(all target seasons): **d = 1.0** (lowest; lowest at 1.0, within 1 SE: [0.8, 0.9, 1.0]; a grid edge); seven-season table [0.1429, 0.1429, 0.1429, 0.1429, 0.1429, 0.1429, 0.1429]; held for every season +0.0043 (+0.22%), z +4.63.
+- **MEASURED-stands**: the derived value is a grid edge after the allowed extensions.
+
+Coverage under the served spread: today 0.8015, d0.4 0.7982, d0.5 0.8008, d0.6 0.8037, d0.7 0.8059, d0.8 0.8083, d0.9 0.8107, d1.0 0.8127, ramp 0.8081.
+
+### B2. Keepers (keepers.SEASON_SHARE), diagnostic keepers_offline_rows (the registered rows are not scoreable offline)
+
+- Loss: MAE of next-season points (Weeks 2-14, offline rows); SE clustered by player; n 2,361 (2022: 498, 2023: 471, 2024: 450, 2025: 472, 2026: 470). Today's table: 36.5826 pooled (2022 34.8812, 2023 36.1530, 2024 36.4823, 2025 38.5243, 2026 36.8724).
+- Targeted rows: proxy: outside the base season's top 84 QB/RB/WR/TE by points.
+
+| scheme | loss | gain vs today | % | z | z 2022 | z 2023 | z 2024 | z 2025 | z 2026 |
+|---|---|---|---|---|---|---|---|---|---|
+| today's table (control) | 36.5826 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| d = 0.4 | 36.7316 | -0.1489 | -0.41% | -3.27 | +0.00 | -0.61 | -1.01 | -1.90 | -2.46 |
+| d = 0.5 | 36.6546 | -0.0720 | -0.20% | -2.99 | +0.00 | -0.50 | -0.89 | -1.80 | -2.24 |
+| d = 0.6 | 36.5951 | -0.0125 | -0.03% | -2.53 | +0.00 | +0.00 | -0.90 | -1.79 | -1.61 |
+| d = 0.7 | 36.5480 | +0.0346 | +0.10% | +2.59 | +0.00 | +0.29 | +0.66 | +1.52 | +2.19 |
+| d = 0.8 | 36.5160 | +0.0666 | +0.18% | +2.34 | +0.00 | +0.22 | +0.57 | +1.40 | +1.95 |
+| d = 0.9 | 36.4965 | +0.0861 | +0.24% | +2.07 | +0.00 | +0.10 | +0.53 | +1.21 | +1.75 |
+| d = 1.0 | 36.4852 | +0.0975 | +0.27% | +1.84 | +0.00 | +0.02 | +0.50 | +1.04 | +1.59 |
+| ramp (diagnostic) | = d 0.7: d0.7 (the fits have no current-season rows) | +0.0346 | +0.10% | +2.59 | | | | | |
+
+- Nested picks: 2022 table, 2023 table, 2024 table, 2025 table, 2026 0.9.
+- Nested path against today's: +0.0493 (+0.14%), z +1.75; by season z 2022 +0.00, 2023 +0.00, 2024 +0.00, 2025 +0.00, 2026 +1.75; targeted rows z +1.53 (n 1,533). Seasons below z -2: none. protocol.verdict: adopt.
+- Derived, R(all target seasons): **d = 1.0** (lowest; lowest at 1.0, within 1 SE: [0.9, 1.0]; a grid edge); seven-season table [0.1429, 0.1429, 0.1429, 0.1429, 0.1429, 0.1429, 0.1429]; held for every season +0.0975 (+0.27%), z +1.84.
+- **MEASURED-stands**: the derived value is a grid edge after the allowed extensions.
+
+Pick-right within position and target season: today 72.63% of 70,802 pairs, close pairs (within 42 points) 62.86% of 41,048; d1.0 72.71%, close 62.97% of 41,092.
+
+- carryover: n 1,473, today's 43.26; d 0.4 -0.40% (z -2.8), d 0.5 -0.20% (z -2.6), d 0.6 -0.04% (z -2.4), d 0.7 +0.09% (z +2.2), d 0.8 +0.19% (z +2.1), d 0.9 +0.25% (z +1.9), d 1.0 +0.29% (z +1.7); R picks 1.0 (lowest); nested z +1.57.
+- prospect: n 888, today's 25.53; d 0.4 -0.43% (z -1.9), d 0.5 -0.21% (z -1.8), d 0.6 -0.03% (z -1.0), d 0.7 +0.11% (z +1.6), d 0.8 +0.18% (z +1.2), d 0.9 +0.22% (z +1.0), d 1.0 +0.23% (z +0.8); R picks 0.8 (plateau centre); nested z -1.06.
+
+### B3. def_absences (DATA_POLICY), diagnostic defabs_outcome_loss: fit_effects_fe, the fit load_effects serves
+
+- Loss: MAE of points allowed against the implied total x the fitted multiplier; SE clustered by game; n 2,982 (2021: 512, 2022: 510, 2023: 512, 2024: 512, 2025: 512, 2026: 424). Today's table: 7.2351 pooled (2021 7.6533, 2022 6.9577, 2023 7.3582, 2024 7.1070, 2025 7.2438, 2026 7.0908).
+- Targeted rows: games with a key defender out (d_rush >= 0.10 or d_cov >= 0.15).
+
+| scheme | loss | gain vs today | % | z | z 2021 | z 2022 | z 2023 | z 2024 | z 2025 | z 2026 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| today's table (control) | 7.2351 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| d = 0.4 | 7.2396 | -0.0045 | -0.06% | -2.04 | +0.00 | -2.19 | -1.41 | +0.03 | -2.73 | +0.00 |
+| d = 0.5 | 7.2374 | -0.0023 | -0.03% | -1.95 | +0.00 | -2.15 | -1.21 | +0.02 | -2.73 | +0.00 |
+| d = 0.6 | 7.2357 | -0.0005 | -0.01% | -2.09 | +0.00 | +0.00 | -1.08 | +0.00 | -2.73 | +0.00 |
+| d = 0.7 | 7.2314 | +0.0037 | +0.05% | +3.08 | +0.00 | +2.14 | +1.08 | +0.01 | +2.77 | +0.00 |
+| d = 0.8 | 7.2280 | +0.0071 | +0.10% | +2.99 | +0.00 | +2.11 | +1.09 | +0.03 | +2.75 | +0.00 |
+| d = 0.9 | 7.2263 | +0.0088 | +0.12% | +3.37 | +0.00 | +2.03 | +1.35 | +0.02 | +2.69 | +0.00 |
+| d = 1.0 | 7.2246 | +0.0106 | +0.15% | +3.58 | +0.00 | +1.95 | +1.84 | +0.01 | +2.64 | +0.37 |
+| ramp (diagnostic) | = d 0.7: d0.7 (the fits have no current-season rows) | +0.0037 | +0.05% | +3.08 | | | | | | |
+
+- Nested picks: 2021 table, 2022 table, 2023 1.0, 2024 1.0, 2025 1.0, 2026 1.0.
+- Nested path against today's: +0.0087 (+0.12%), z +3.11; by season z 2021 +0.00, 2022 +0.00, 2023 +1.84, 2024 +0.01, 2025 +2.64, 2026 +0.37; targeted rows z +3.03 (n 1,963). Seasons below z -2: none. protocol.verdict: adopt.
+- Derived, R(all target seasons): **d = 1.0** (lowest; lowest at 1.0, within 1 SE: [1.0]; a grid edge); seven-season table [0.1429, 0.1429, 0.1429, 0.1429, 0.1429, 0.1429, 0.1429]; held for every season +0.0106 (+0.15%), z +3.58.
+- **MEASURED-stands**: the derived value is a grid edge after the allowed extensions.
+
+Today's effects against no effects at all on these rows: -0.0062 (-0.09%), z -0.94; 2,943 of 2,982 games have any absence share. Other outcomes (pooled gain, z against today's):
+
+| outcome | n | today MAE | d0.4 | d0.5 | d0.6 | d0.7 | d0.8 | d0.9 | d1.0 |
+|---|---|---|---|---|---|---|---|---|---|
+| sack | 2,982 | 1.3022 | -0.0018 (z -1.8) | -0.0012 (z -1.6) | -0.0001 (z -0.9) | +0.0002 (z +0.6) | +0.0003 (z +0.5) | +0.0003 (z +0.3) | +0.0002 (z +0.2) |
+| prs | 2,982 | 3.0132 | -0.0004 (z -0.1) | +0.0006 (z +0.3) | +0.0002 (z +0.5) | -0.0011 (z -0.9) | -0.0009 (z -0.5) | -0.0006 (z -0.3) | -0.0009 (z -0.3) |
+| scr | 2,982 | 1.2155 | +0.0007 (z +1.9) | +0.0004 (z +2.2) | +0.0001 (z +1.4) | +0.0001 (z +0.8) | +0.0004 (z +1.3) | +0.0007 (z +1.8) | +0.0012 (z +2.2) |
+| yds | 2,982 | 44.8208 | -0.0150 (z -0.9) | -0.0107 (z -1.3) | -0.0036 (z -1.6) | +0.0063 (z +1.2) | +0.0165 (z +1.3) | +0.0222 (z +1.1) | +0.0222 (z +1.1) |
+| td | 2,982 | 0.9176 | -0.0015 (z -3.6) | -0.0008 (z -3.3) | -0.0001 (z -2.5) | +0.0005 (z +3.7) | +0.0011 (z +3.3) | +0.0016 (z +3.2) | +0.0022 (z +3.1) |
+| int | 2,982 | 0.7054 | -0.0003 (z -2.3) | -0.0001 (z -1.5) | -0.0000 (z -0.7) | +0.0001 (z +1.1) | +0.0002 (z +1.0) | +0.0002 (z +0.9) | +0.0002 (z +0.7) |
+| pts | 2,982 | 7.2396 | -0.0045 (z -2.0) | -0.0023 (z -2.0) | -0.0005 (z -2.1) | +0.0037 (z +3.1) | +0.0071 (z +3.0) | +0.0088 (z +3.4) | +0.0106 (z +3.6) |
+
+### B3. def_absences (DATA_POLICY), diagnostic defabs_outcome_loss: fit_effects, the window fit (report only)
+
+- Loss: MAE of points allowed against the implied total x the fitted multiplier; SE clustered by game; n 2,982 (2021: 512, 2022: 510, 2023: 512, 2024: 512, 2025: 512, 2026: 424). Today's table: 7.2286 pooled (2021 7.7176, 2022 6.9177, 2023 7.3467, 2024 7.1070, 2025 7.1987, 2026 7.0838).
+- Targeted rows: games with a key defender out (d_rush >= 0.10 or d_cov >= 0.15).
+
+| scheme | loss | gain vs today | % | z | z 2021 | z 2022 | z 2023 | z 2024 | z 2025 | z 2026 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| today's table (control) | 7.2286 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| d = 0.4 | 7.2281 | +0.0005 | +0.01% | +0.29 | +0.00 | +0.00 | +0.00 | -0.19 | +1.69 | +0.35 |
+| d = 0.5 | 7.2280 | +0.0005 | +0.01% | +0.52 | +0.00 | +0.00 | +0.00 | -0.13 | +1.74 | +0.34 |
+| d = 0.6 | 7.2283 | +0.0003 | +0.00% | +1.16 | +0.00 | +0.00 | +0.00 | +0.32 | +1.66 | +0.37 |
+| d = 0.7 | 7.2288 | -0.0003 | -0.00% | -0.38 | +0.00 | +0.00 | +0.00 | -0.11 | +1.42 | -0.47 |
+| d = 0.8 | 7.2295 | -0.0010 | -0.01% | -0.65 | +0.00 | +0.00 | +0.00 | -0.22 | -1.86 | -0.52 |
+| d = 0.9 | 7.2298 | -0.0013 | -0.02% | -0.82 | +0.00 | -0.55 | +0.00 | -0.25 | -1.87 | -0.54 |
+| d = 1.0 | 7.2304 | -0.0019 | -0.03% | -1.10 | +0.00 | -0.73 | +0.00 | -0.26 | -1.83 | -0.55 |
+| ramp (diagnostic) | = d 0.7: d0.7 (the fits have no current-season rows) | -0.0003 | -0.00% | -0.38 | | | | | | |
+
+- Nested picks: 2021 table, 2022 table, 2023 table, 2024 table, 2025 table, 2026 table.
+- Nested path against today's: +0.0000 (+0.00%), z +0.00; by season z 2021 +0.00, 2022 +0.00, 2023 +0.00, 2024 +0.00, 2025 +0.00, 2026 +0.00; targeted rows z +0.00 (n 1,963). Seasons below z -2: none. protocol.verdict: adopt.
+- Derived, R(all target seasons): **today's table stands** (inert; lowest loss at d = 0.5, within 1 SE: [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]).
+- **MEASURED-stands**: inert: the whole grid is within 1 SE of the best; the derived value is today's; the derived value held for every season is worse than today's.
+
+Today's effects against no effects at all on these rows: +0.0004 (+0.01%), z +0.04; 2,943 of 2,982 games have any absence share. Other outcomes (pooled gain, z against today's):
+
+| outcome | n | today MAE | d0.4 | d0.5 | d0.6 | d0.7 | d0.8 | d0.9 | d1.0 |
+|---|---|---|---|---|---|---|---|---|---|
+| sack | 2,982 | 1.3045 | -0.0012 (z -3.4) | -0.0009 (z -3.7) | -0.0002 (z -3.4) | +0.0004 (z +3.5) | +0.0008 (z +3.3) | +0.0012 (z +3.2) | +0.0015 (z +3.2) |
+| prs | 2,982 | 2.9969 | -0.0004 (z -0.4) | -0.0004 (z -0.7) | -0.0002 (z -1.0) | -0.0003 (z -0.6) | -0.0008 (z -0.9) | -0.0015 (z -1.3) | -0.0021 (z -1.5) |
+| scr | 2,982 | 1.2197 | +0.0005 (z +1.8) | +0.0002 (z +1.8) | +0.0000 (z +0.0) | +0.0000 (z +0.0) | +0.0000 (z +0.0) | -0.0000 (z -2.6) | -0.0001 (z -2.6) |
+| yds | 2,982 | 44.7652 | -0.0075 (z -0.9) | -0.0034 (z -0.7) | -0.0007 (z -0.7) | +0.0015 (z +0.5) | +0.0037 (z +0.5) | +0.0055 (z +0.5) | +0.0082 (z +0.5) |
+| td | 2,982 | 0.9129 | +0.0000 (z +0.0) | +0.0000 (z +0.0) | +0.0000 (z +0.0) | +0.0000 (z +0.0) | +0.0000 (z +0.0) | +0.0000 (z +0.0) | +0.0000 (z +0.0) |
+| int | 2,982 | 0.7061 | -0.0001 (z -0.8) | -0.0002 (z -1.9) | -0.0000 (z -1.7) | +0.0001 (z +1.6) | +0.0003 (z +2.3) | +0.0005 (z +2.4) | +0.0006 (z +2.4) |
+| pts | 2,982 | 7.2331 | +0.0005 (z +0.3) | +0.0005 (z +0.5) | +0.0003 (z +1.2) | -0.0003 (z -0.4) | -0.0010 (z -0.7) | -0.0013 (z -0.8) | -0.0019 (z -1.1) |
+
+### Diagnostic common_d: one d for all three
+
+| d | sim | keepers | defabs | sum_z |
+|---|---|---|---|---|
+| 0.4 | -7.15 | -3.27 | -2.04 | -12.46 |
+| 0.5 | +1.28 | -2.99 | -1.95 | -3.67 |
+| 0.6 | +6.75 | -2.53 | -2.09 | +2.12 |
+| 0.7 | +6.63 | +2.59 | +3.08 | +12.30 |
+| 0.8 | +5.68 | +2.34 | +2.99 | +11.01 |
+| 0.9 | +4.72 | +2.07 | +3.37 | +10.15 |
+| 1.0 | +3.85 | +1.84 | +3.58 | +9.26 |
+
+Highest summed z: d = 0.7; each fit's own derived value: {'sim': 'd0.9', 'keepers': 'd1.0', 'defabs': 'd1.0'}.
+
+### What a passing table would need beyond the constant (not done here)
+
+- **sim, d = 0.9.** The table [0.1917, 0.1725, 0.1553, 0.1397, 0.1258, 0.1132, 0.1019] in `sim.SEASON_SHARE` (behind a switch) is not enough: `data/sim_params.json` is a fit under today's table and must be refitted (`python scripts/sim_fit.py params`), then `data/range_params.json` (`research_ranges.py prep`, `params`), which is a live change to every card range, the odds, trades and the auto-sub range. The served settings (spread per position, `lineup_dnp_factor`, `corr_scale`; owner, 23 Dec "Switch on (Recommended)" and 24 Dec "Switch all five on (Recommended)": both files stay as on main) were tuned under today's table and would be re-tuned on the new fit. The same table moves `sim_fit.corr_fit`, which is unscored here (needs the win-odds Brier).
+- **Read before deciding.** (a) The gain is 0.004 pinball points (0.19%); it is consistent (five of six seasons positive, 2021 z −1.33), not large. (b) Coverage moves away from 0.80: 0.8307 → 0.8405 as fitted and 0.8015 → 0.8107 under the served spread, so the spread would need re-deriving with it. (c) The plateau is 0.8–1.0 and under the served spread R lands on the edge 1.0: the data say "flatter than today", not "0.9" sharply. (d) The ramp, a diagnostic that cannot adopt, beats every d (+0.29%, z +6.43): what the fit wants is a smaller share for a young current season and flatter past seasons, which a one-parameter decay only half gives. (e) 2026 is scored through Week 12.
+- **keepers, def_absences.** Nothing to wire. Keepers: rerun `side_fits.py keepers` where Sleeper is reachable (the registered rows and the league-draft subset), with d = 1.1 impossible, so an edge pick at 1.0 means "seasons equal" and stays a stands under the rule; the off-season refit is the natural place. def_absences: a served reader first (`qb_proj.ABS_EXP` above 0, or the QB card's factors graded), then that reader's loss.
+
+### Other readers of the season table, not scored here
+
+| reader | what it weights | the loss it would need |
+|---|---|---|
+| `kdef.py` (`season_share`, lines 164, 232) | kicker and defense rates by season | K and DEF MAE, rolling origin (`kdef_eval.py`), team-game SE |
+| `features.py` (lines 183, 386) | season-weighted player and team rates that feed the rows | Base MAE on rows rebuilt from raw (a full check: it changes inputs) |
+| `model.py` line 699 (wls weights) and 844 (points per touch) | the wls fits and points per touch | Base MAE on rebuilt rows, per position |
+| `bid_value.py` (own copy, lines 571–604) | league bid history by season | winning-bid error on held-out seasons' claims (log FAAB), clustered by player |
+| `fit_script_adj.py` line 138 | the game-script layer's rows | the layer's MAE gain, rolling origin |
+| `def_components.py` (`DATA_POLICY`, own copy, line 628) | the DEF component model's training rows | DEF component MAE (`def_components_eval.py`): the loss this registration attached to def_absences |
+| `matrix.py`, `calibrate.py` | the matrix fit (ramp) | out of scope: `reports/season_weighting.md` |
+| `returns.py` line 477, `returns_fit.py` line 242 | the return curves' and role-after-return rows by season | the return fits' own tests: chance-of-playing Brier and week / later-week MAE (`returns_fit.py` verdicts), clustered by player |
+| `waivers.py` line 478 | similar past pickups by season (closeness × season share) | error of the predicted pickup outcome on held-out seasons, clustered by player |
+| evaluators (`kdef_eval`, `qb_context_eval`, `qb_proj_eval`, `def_components_eval`, `prospect_eval`, `research_prospect_profile`) | their own refits | each follows the fit it evaluates |
+
+`protocol.SEASON_SHARE` (how seasons pool in scoring) is a different thing and was not touched.
