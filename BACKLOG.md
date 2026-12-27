@@ -14,7 +14,7 @@ Work this list top first; it ranks ahead of the 7 Dec plan below until it's done
 | P3 | Good stashes: depth fix, usage overrides the depth chart only at 2x and 6+ more (`good_stash.clearly_more`) | Opus | Owner's own claim (Williams, $9) | S | **Done** 16 Dec (`claude/stash-sits-all`) |
 | P4 | 29 Dec full check (adopted changes this month: median fit, rank member, return lean/return member, WR level shift, red-zone fix, playoff waivers) | Fable | Required after 4 graded weeks | M | Scheduled 29 Dec |
 | P5 | Projection-sort test: do we miss free agents Sleeper ranks high? | Fable | Needs Weeks 15–17 in the wide record | M | After Week 17 |
-| O1 | Season rollover and Get a pick reopening (build and test on synthetic data now; switch on when Sleeper renews the league) | Opus | Ready a month before the keeper deadline | L | Can start now |
+| O1 | Season rollover and Get a pick reopening (build and test on synthetic data now; switch on when Sleeper renews the league) | Opus | Ready a month before the keeper deadline | L | **Done**: built and merged (PR 122, `scripts/season_state.py`); switches on when Sleeper renews the league; owner still to give the keeper deadline and draft day |
 | O2 | Daily expert ranks (Thursday games get none today) | Opus | Blocked on the owner's FantasyPros key | S | Waiting on key |
 | O3 | Rain: catch rate and points by rain band, per position | Fable | Owner, 16 Dec | M | **Done**: on at WR/TE (PR 118, 19 Dec) |
 | O4 | Time of season: late- vs early-season players | Fable | Owner, 16 Dec | M | **Done**: DEF eliminated-team input on (PR 109); re-score January |
@@ -571,7 +571,7 @@ Today: built on `claude/matchup-settled` (settled state, outcome line, wording a
 - **What would incorporate it:** a trigger for a stud lead (top 12 at his position, KEY_SHARE of the work) ruled out long-term (reserve list or a multi-week return curve) early in the season, whose backup is a free agent and the only healthy one with a share (others out or gone). Measure its history 2016–26 (how often, what the heir scored, what was paid), then decide the bid. RB first; a WR heir like Higgins is usually rostered, so it fires rarely. Off-season build, ready for Week 1.
 ### All in: owner's choice (16 Dec 2026)
 - **Owner** (option card on the research result, `reports/research_all_in_heir.md`: 13 cases since 2016, none top-12 like, 1 kept the job): "Name it, show the record (Recommended)".
-- [ ] **Build (Opus, off-season, ready by Week 1):** when the stud-lead, one-heir trigger fires (the research's registered primary), label the row "Stud down, one heir" with the record from the research, display only; the bid stays at the Go for it price; the amount stays the owner's. Replaces today's price-based all_in tier label (`go_for_it.tier`); keep the All in? record button.
+- [x] (built: PR 158, go_for_it.stud_down, waivers.stud_heirs) **Build (Opus, off-season, ready by Week 1):** when the stud-lead, one-heir trigger fires (the research's registered primary), label the row "Stud down, one heir" with the record from the research, display only; the bid stays at the Go for it price; the amount stays the owner's. Replaces today's price-based all_in tier label (`go_for_it.tier`); keep the All in? record button.
 ### Rain: owner's choice (16 Dec 2026)
 - **Owner** (option card on `reports/research_rain.md`: catch rate −4.0 points in 1+ mm, z −3.8; no registered form gains accuracy; RB layer wired off): "Off-season Blend input (Recommended)".
 - [ ] **Off-season (Fable, then a store rebuild on the owner's OK):** finish the rain fill (`scripts/research_rain.py fill`, about 150 archive calls left; commit it under `data/weather/`), add rain 1+ mm × expected targets to the WR and TE median-regression member (`FIELDS_VERSION` 17 if Base rows carry it; RB's pooled member stays pinned), register and score; stores rebuilt and pushed to `blend-train` only after the code is on main. Today's numbers unchanged; `RAIN_LAYER_POS = ()` stays off.
@@ -1305,10 +1305,10 @@ Model tests (Fable where a subtle statistical mistake could be adopted, else Opu
 - **Return-yards label** on suggested waiver players: being built.
 - **WR rank gate:** 2 days tested and dropped; 3 days stays (`reports/research_rank_gate.md`, branch `claude/rank-gate`).
 - **Keepers audit** (`reports/keeper_audit.md`, review): cost rounds and 2027 picks right for all 12 teams. The two-in-a-row limit counts 2025+2026 (league history: every 2024+2025 keeper went back in 2026), barring 7 players for 2027 including Brown, McConkey and Daniels; confirm with the commissioner. Keepers already ran 2024–26, so "Keepers: two a team, from 2027" in CLAUDE.md needs the owner's wording.
-  - [ ] D1 season rollover (off-season mode reading the renewed league; config switch only once nflverse has 2027 data).
-  - [ ] D2 Get a pick reopens in the off-season, on next-season terms, no FAAB.
-  - [ ] D6 refit `keepers_fit` through 2026 (drop its hard-coded 2026/week 11).
-  - [ ] D5 off-season prospect inputs (`set_prospect_offseason` never called; dynasty-rank scrape timing after 10 Jan).
+  - [x] (built: PR 122, scripts/season_state.py, tests/test_season_rollover.py) D1 season rollover (off-season mode reading the renewed league; config switch only once nflverse has 2027 data).
+  - [x] (built: PR 122, scripts/season_state.py, tests/test_season_rollover.py) D2 Get a pick reopens in the off-season, on next-season terms, no FAAB.
+  - [x] (built: PR 122, scripts/season_state.py, tests/test_season_rollover.py) D6 refit `keepers_fit` through 2026 (drop its hard-coded 2026/week 11).
+  - [x] (built: PR 122, scripts/season_state.py, tests/test_season_rollover.py) D5 off-season prospect inputs (`set_prospect_offseason` never called; dynasty-rank scrape timing after 10 Jan).
   - Built, not merged (22 Dec 2026): D1, D2, D5, D6 on branch `claude/season-rollover` (`scripts/season_state.py`, `tests/test_season_rollover.py`, `reports/season_rollover_build.md`); tick each when merged. Still needed from the owner: keeper deadline and draft day.
   - [ ] Low: keeper inputs inside the matchups try in `build_board.gather`; picks 7–8 order and the 5th-place game (ask the commissioner); round middle after the order is known; `max_keepers` read live; `trades.my_keepers` naming; the renewal warning's length; the rare "no one else beats his pick" line with a tradeable round.
   - Keeper deadline: ask the owner (sets the D1/D2 timing).

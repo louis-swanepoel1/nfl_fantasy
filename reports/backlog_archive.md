@@ -475,3 +475,13 @@ Superseded 14 Dec 2026 (renamed Go for it; owner):
 ## Closed 26 Dec 2026 (starter-bias research, `reports/research_starter_bias.md`)
 - [x] (superseded: closed 26 Dec 2026, reports/research_starter_bias.md) **Pro-rata share denominator** (Fable, M): normalise to players who actually drew targets; needs a `FIELDS_VERSION` bump and store rebuild. The "input lags" group is only z +1.1.
 - [x] (superseded: closed 26 Dec 2026, reports/research_starter_bias.md) **Why 2024 and 2026 starters run 1.4–1.8 over us** (Fable, M).
+
+## Season rollover, closed 26 Dec 2026 (built and merged in PR 122)
+| O1 | Season rollover and Get a pick reopening (build and test on synthetic data now; switch on when Sleeper renews the league) | Opus | Ready a month before the keeper deadline | L | Can start now |
+  - [x] (built: PR 122, scripts/season_state.py) D1 season rollover (off-season mode reading the renewed league; config switch only once nflverse has 2027 data).
+  - [x] (built: PR 122, scripts/season_state.py) D2 Get a pick reopens in the off-season, on next-season terms, no FAAB.
+  - [x] (built: PR 122, scripts/season_state.py) D6 refit `keepers_fit` through 2026 (drop its hard-coded 2026/week 11).
+  - [x] (built: PR 122, scripts/season_state.py) D5 off-season prospect inputs (`set_prospect_offseason` never called; dynasty-rank scrape timing after 10 Jan).
+
+## Stud down, one heir, closed 27 Dec 2026 (PR 158)
+- [x] (built: PR 158, go_for_it.stud_down, waivers.stud_heirs) **Build (Opus, off-season, ready by Week 1):** when the stud-lead, one-heir trigger fires (the research's registered primary), label the row "Stud down, one heir" with the record from the research, display only; the bid stays at the Go for it price; the amount stays the owner's. Replaces today's price-based all_in tier label (`go_for_it.tier`); keep the All in? record button.
