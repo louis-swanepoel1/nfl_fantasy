@@ -533,6 +533,11 @@ class PrReady(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertTrue(lines[0].startswith("gate: FAIL (numpy)"), lines[0])
 
+    def test_failed_with_a_zero_exit_fails(self):
+        rc, lines = self.go(gate=(0, self.GATE_BAD.replace(", numpy hidden", "")))
+        self.assertEqual(rc, 1)
+        self.assertTrue(lines[0].startswith("gate: FAIL (numpy)"), lines[0])
+
     def test_ok_with_a_nonzero_exit_fails(self):
         rc, lines = self.go(gate=(2, self.GATE_OK))
         self.assertEqual(rc, 1)
