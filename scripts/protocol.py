@@ -226,10 +226,7 @@ def season_check(per_season: dict, pooled_only=()) -> list[dict]:
     A comparison with rows, a negative gain and no computable z (se 0) also blocks; a plain None, or a
     season without rows, is no evidence and never blocks. verdict(), own_model.switch_verdict and
     returns_fit.week_verdict / later_verdict all read this. pooled_only: seasons never returned, whatever
-    their z (the wide window's seasons before POOLED_ONLY_BEFORE), so season_guard never sees them.
-    Seeds (DEFAULT_SEEDS; seed_merge): a comparison carrying `seed_z` with 2+ values (every seed's z) is
-    clearly worse only when EVERY seed's z is below SEASON_BLOCK_Z; its row then also carries seed_z.
-    Without seed_z (or with one value) the check is exactly the single-seed one."""
+    their z (the wide window's seasons before POOLED_ONLY_BEFORE), so season_guard never sees them."""
     out = []
     skip = set(_pooled_only(pooled_only))
     for s, d in sorted((per_season or {}).items(), key=lambda kv: kv[0]):
@@ -239,8 +236,11 @@ def season_check(per_season: dict, pooled_only=()) -> list[dict]:
             if not d.get("n"):
                 continue
             z, gain = _z(d), d.get("gain")
+            # Seeds (DEFAULT_SEEDS, seed_merge): a comparison carrying `seed_z` with 2+ values (every seed's z)
+            # is clearly worse only when EVERY seed's z is below SEASON_BLOCK_Z; its row then carries seed_z.
+            # Without seed_z (or with one value) the check below is exactly the single-seed one.
             sz = d.get("seed_z")
-            if sz is not None and len(sz) >= 2:              # several seeds: every one must be clearly worse
+            if sz is not None and len(sz) >= 2:
                 if all(clearly_worse(x) for x in sz):
                     out.append({"season": s, "z": z, "gain": gain, "seed_z": list(sz)})
                 continue
@@ -383,14 +383,6 @@ def _conditions(per_season: dict, current: int, seasons, pooling: str | None, ca
             "need": need, "blocks": blocks, "current": cur_out, "guard": guard, "strict_fails": strict}
 
 
-def _season_out(d: dict) -> dict:
-    """A season in verdict()'s "seasons": gain, se, z, pct, n, plus seed_z when several seeds ran."""
-    o = {"gain": d["gain"], "se": d.get("se"), "z": _z(d), "pct": d.get("pct"), "n": d["n"]}
-    if d.get("seed_z") is not None and len(d["seed_z"]) >= 2:
-        o["seed_z"] = list(d["seed_z"])
-    return o
-
-
 def verdict(per_season: dict, subset: dict | None = None, sound: str | None = None, current: int = CURRENT,
             seasons=ADOPT_SEASONS, pooling: str | None = None, registry_entry=_ABSENT,
             cause: dict | None = None, pooled_only=None) -> dict:
@@ -423,10 +415,7 @@ def verdict(per_season: dict, subset: dict | None = None, sound: str | None = No
     wide=True))); a season from POOLED_ONLY_BEFORE on raises ValueError; None or empty = today's verdict exactly; "pooled_only" in the result lists the ones
     with rows. Given, the change adopts only when it is
     the idea's pre-registered primary variant, registered before its result (else adopt False, path
-    None, "registry" says why). Absent: the rule above unchanged, "registry" None. Seeds: per_season from
-    seed_merge (seed_z per season) blocks a season only on every seed (season_check); a registry_entry
-    with `seeds` N and a scored season with fewer than N seed z's adds "seeds": {registered, run}
-    (information only, never a refusal)."""
+    None, "registry" says why). Absent: the rule above unchanged, "registry" None."""
     po = _pooled_only(pooled_only)
     c = _conditions(per_season, current, seasons, pooling, cause, po)
     p = c["pooled"]
@@ -434,7 +423,8 @@ def verdict(per_season: dict, subset: dict | None = None, sound: str | None = No
     two = [r for r in (c["z_fail"], c["size_fail"]) if r] + c["season_fails"]
     out = {"adopt": False, "path": None, "two_se": two, "small_win": small, "reasons": [],
            "pooled": p, "wins_or_ties": c["k"], "subset": subset, "sound": sound,
-           "seasons": {s: _season_out(d) for s, d in sorted(c["have"].items())},
+           "seasons": {s: {"gain": d["gain"], "se": d.get("se"), "z": _z(d), "pct": d.get("pct"), "n": d["n"]}
+                       for s, d in sorted(c["have"].items())},
            "season_block": c["blocks"], "seasons_needed": c["need"], "current": c["current"], "rule": RULE,
            "pooled_only": [s for s in po if s in c["have"]]}
     if not two:
@@ -459,6 +449,12 @@ def verdict(per_season: dict, subset: dict | None = None, sound: str | None = No
         out["reasons"] = reasons
         if not reasons:
             out.update(adopt=True, path=PATH_SOUND)
+    # Seeds: per_season from seed_merge blocks a season only on every seed (season_check); "seasons" then
+    # carries each season's seed_z, and a registry_entry with `seeds` N and a scored season with fewer than
+    # N seed z's adds "seeds": {registered, run} (information only, never a refusal).
+    for s, d in c["have"].items():
+        if len(d.get("seed_z") or ()) >= 2:
+            out["seasons"][s]["seed_z"] = list(d["seed_z"])
     out["registry"] = None
     if registry_entry is not _ABSENT:
         why = registry_refusal(registry_entry)
