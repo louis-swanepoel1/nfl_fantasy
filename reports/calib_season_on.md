@@ -688,3 +688,77 @@ Steps that ran on Opus because Fable was limited: none.
 - Page words the K/DEF boards exposed, not fixed: "K and DEF and DEF hold: Little, Chiefs, Chiefs." and "no stream of
   Panthers, only -7.6 this week over yours".
 - The player-effect pack was re-stamped at 22, not re-run; QB's entry was already stale.
+
+## Round 4, task 1 (28 Dec 2026, 21:20-22:40 SAST): derived_qbstat on
+
+Owner, 28 Dec 2026: "Switch on all six". Registry `reports/registry/calib_season_r4_20261228.jsonl`, idea
+`calib_r4_v22_on` (registered at d4b4a360 before any score). Ridge and mean shift only: deterministic, one run, no seeds.
+
+**Primary `served_qb_joint_nested_on_branch`: passes (sound path).** Served QB number (Base QB, rolling origin) through
+this branch's Base QB at HEAD (`own_model.ridge("QB")` 1000, FIELDS_VERSION 22, derived_kdef on), the four `qb_proj`
+values at the frozen per-season nested picks (checked equal to the qb_statline registry) against today's.
+No-change control: exactly 0 (max prediction difference 0.0, 6,756 rows).
+- Miss size (MAE vs points scored): 8.2422 -> 8.2454, gain -0.0031 (-0.04%), SE 0.0071, **z -0.44**; targeted rows
+  (number moves 0.05+, 5,391) z -0.45. 2021-26 alone: +0.0059, z +0.40.
+- Close-pair pick-right (within 3.0 points, same season-week): 54.35% -> 54.33%, **z -0.16** (within 1.0: z -0.42).
+- Seasons (z; 2013-20 pooled only): 2014 -1.63, 2015 -1.07, 2016 -1.89, 2017 +0.31, 2018 +0.95, 2019 -0.44,
+  2020 +0.47 (2013 reads today's values: 0); **2021 +0.44, 2022 +0.57, 2023 +0.22, 2024 +0.34, 2025 -0.18,
+  2026 +0.03**. Pick-right by season 2021-26: +0.38, -0.54, +0.44, -0.06, -0.63, +0.89.
+- `protocol.verdict` + `season_check`: adopt, path sound, no season block, no guard entry, pick-right bar met.
+
+**`served_qb_fixed2027_as_shipped`** (in sample, never adoptable): MAE 8.2422 -> 8.2255, +0.20%, z +1.86; pick-right
+z +0.21; 2021-26 seasons z +1.20, +0.86, -0.06, -0.49, +0.78, +0.74; targeted (6,146 rows) z +1.90.
+
+**`qb_cells_on_branch`** (primary's change): new starters n 654 z -1.76 (the weakest, as in the research run);
+QB-change weeks n 121 z +0.26 (thin); weeks 1-6 n 2,109 z +0.46, 7-12 n 2,461 z -1.14, 13-17 n 2,186 z -0.12;
+top 12 n 2,628 z -0.31, the rest n 4,128 z -0.31.
+
+**Switch, caches, packs.** `scripts/derived_qbstat.py` `ON = True` (the six values); FIELDS_VERSION stays 22 (this
+branch's unmerged bump covers qb_own, said beside it). `data/training/rows_2020-25` repacked: only `QB.qb_own`
+moves (5,230 values of 5,292 QB rows); every pre-switch value equals the harness's today map (forced off = the old
+packs). The shared `.cache` (2026 weeks, the wide window's 2012-20 rows in `.cache/longhist`) is a symlink other
+worktrees read with the switch off, so it is not rewritten in place: `own_model_eval` reads the switched-on qb_own
+from `.cache/qbstat_own/<stamp>.json` (`derived_qbstat.overlay`, keyed on the switch; made by
+`scripts/dev/calibseason/r4_repack.py overlay` from the harness's 2027-value files), its row cache keys on the
+stamp, `matrix.cached_rows` re-makes a cached week whose QB rows carry another stamp, `own_model.pe_cfg` (QB) keys
+on it. `data/season_guard.json` entry `qb_rush_k_scr_db` (2026, z -2.11, rule season-guard-r3-2026-12-25; switch kind
+`derived_qbstat_value`).
+
+**`qb_base_refit_parity`.** No committed Base QB fit exists (QB is mean + shift, fitted at build time from the packs
+and this season's rows). On the rows own_model_eval now serves, qb_own equals the harness's 2027-value files on all
+12,545 QB rows (max difference 0.0) and the served Base QB walk equals the harness's joint_fixed arm (max 0.0).
+`wirecheck.py wide`: off identical on all 6,726 rows, on equals the harness (0.0). `wirecheck.py six`: 2026 (527
+rows) identical off and on (0.0); 2020-25 could not be re-checked: in today's shared cache the harness's Universe no
+longer reproduces the stored 2020-25 qb_own **with the switch off either** (5,230 rows differ, off and on alike), so
+it is an environment change, not the switch; the job-4 run passed on all 5,819 rows (that run's
+`.cache/qbstat/wirecheck_six.json` was overwritten by this re-check).
+
+**`boards_on_off_12_teams_qb`** (2026 Week 16, clock Fri 26 Dec 00:00 SAST, snapshot of 27 Dec; off = this branch
+with the switch off and the pre-switch packs). RB, WR and TE read own_model with the page warning in both arms until
+task 2's version-22 Blend exports land (expected; like with like).
+- QB (122 on the start/sit list): this week 33 move, -1.2 to +1.1, mean -0.17 (Mahomes -1.2, DeVito -1.2,
+  Richardson +1.1, a live check only); healthy number 55 move, -7.5 to +2.3 (Maye -7.5, Milton +2.3); on the 12
+  boards' rosters QB rest of season moves on 19 rows, this week 18.
+- Non-QB: **WR moves by 0.1 at most** (28 this week, 35 healthy, 29 rest of season): through the WR fallback's team
+  volume (own_model with the Blend off). RB, TE, K, DEF: 0. QB-vs-defense card (`players[].qb`): no change.
+- Lineup: board 9 (two lineup fields); no late swap changes; suggestions on boards 2, 4, 7, 9, 10, 12 (numbers in the
+  why, board 4's claims); claim plans on boards 4 and 12 (board 4: Richardson, QB, now worth $2, so Emanuel Wilson
+  is skipped and the Bills claim leads).
+
+**`range_sim_qb_buckets`: refit not committed (stop bar).** Refit on this branch's rows, switch off vs on: only QB
+moves: all six QB marginal buckets of `range_params.json` (C) and `sim_params.json` (bucket 0 centre 1.039 -> 1.084
+and 1.350 -> 1.461; buckets 1-5 by under 0.08) and the QB pairs of `sim_params` corr; non-QB identical. But a refit on
+today's shared cache differs from the committed files at non-QB leaves even with the switch off (range RB and WR
+bucket 1 tails; sim RB-DEF corr, RB and WR tails), which is the brief's stop bar, so neither file is changed and the
+re-score (pinball p10/p90, win-odds Brier) was not run. Odds keep today's season shares ("Ranges only").
+
+**Tests.** `tests/test_derived_qbstat.py` pins ON and the six values; the tree's switch moves every reader; each value
+alone moves its reader; overlay and `cached_rows` keyed on the state. Mutations run once: `qb_rush` reading
+`K_SCR_DB` directly fails `test_tree_moves_every_reader` and `test_each_value_moves_its_reader`; ON flipped back fails
+5 tests (`test_on_in_the_tree_with_the_six`, the two cache tests, both reader tests). `tests/test_season_guard.py`:
+the live-entry count and id set now include `qb_rush_k_scr_db` (new entry), plus a test of its switch kind.
+
+Not done here: the range/odds refit (above); `qb_change_through_blend_inputs` and the WR/RB/TE seed variants belong to
+task 2. Remaining commands for the refit, once the cache drift is settled:
+`$P scripts/dev/calibseason/range_r3.py files|ranges|league|score --work <W>` on rows made by
+`/tmp/.../r4t1/arm_rows.py <tree> <W>`.
