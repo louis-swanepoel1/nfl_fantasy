@@ -1,0 +1,124 @@
+"""derived_keyrole: the key-role constants' one switch (reports/research_key_role.md).
+
+Off (as in the tree): get() hands back today's very object and every wired reader gives the same output as the code
+before the switch (get replaced by the identity). On (patched here only): each wired value moves its reader on a
+synthetic case; removing a wrap fails `test_on_moves_each_wired_reader`. Standard library only (numpy hidden)."""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import derived_keyrole as DK  # noqa: E402
+import returns as R  # noqa: E402
+import spikes  # noqa: E402
+
+
+def _games(snaps, shares, key="share"):
+    return [{"played": True, "healthy": True, "snap": s, key: x} for s, x in zip(snaps, shares)]
+
+
+def _snap(pos="WR"):
+    """Last game's snap share 0.05 over the three before: under today's 0.15, over the derived cut."""
+    c = {"pos": pos, "games": _games([0.60, 0.55, 0.55, 0.55], [0.10] * 4, "carry_share" if pos == "RB" else "share")}
+    return [t["code"] for t in spikes.triggers(c)]
+
+
+def _usage(pos):
+    """Share of his last two games 0.05 over the earlier ones: under today's step at every position."""
+    c = {"pos": pos, "games": _games([0.45] + [0.5] * 5, [0.25, 0.25, 0.20, 0.20, 0.20, 0.20], "carry_share" if pos == "RB" else "share")}
+    return [t["code"] for t in spikes.triggers(c)]
+
+
+def _lead(pos):
+    """An absent player whose pre-absence share sits between the derived lead bar and today's."""
+    share = {"RB": 0.20, "WR": 0.12, "TE": 0.08}[pos]
+    k = R.opp(pos)
+    return R.is_first_choice(pos, {"games": 3, k: share}, {f"with_{k}": None})
+
+
+def _inflated(pos):
+    """A fill-in whose share rose by less than today's bar and more than the derived one."""
+    gain = {"RB": 0.05, "WR": 0.03, "TE": 0.03}[pos]
+    k = R.opp(pos)
+    return R.is_inflated(pos, {f"with_{k}": 0.10, f"during_{k}": 0.10 + gain})
+
+
+READERS = {   # wired name -> the synthetic readings its wrap decides
+    "spikes.SNAP_STEP": [lambda: _snap("WR"), lambda: _snap("RB"), lambda: _snap("TE")],
+    "spikes.SHARE_STEP": [lambda: _usage("RB"), lambda: _usage("WR"), lambda: _usage("TE")],
+    "returns.LEAD": [lambda: _lead("RB"), lambda: _lead("WR"), lambda: _lead("TE")],
+    "returns.INFLATED": [lambda: _inflated("RB"), lambda: _inflated("WR"), lambda: _inflated("TE")],
+}
+TODAY = {"spikes.SNAP_STEP": lambda: spikes.SNAP_STEP, "spikes.SHARE_STEP": lambda: spikes.SHARE_STEP,
+         "returns.LEAD": lambda: R.LEAD, "returns.INFLATED": lambda: R.INFLATED}
+
+
+def _read():
+    return {n: [f() for f in fs] for n, fs in READERS.items()}
+
+
+class Off(unittest.TestCase):
+    def test_switch_is_off_in_the_tree(self):
+        self.assertIs(DK.ON, False)
+        self.assertEqual(DK.state(), "")
+
+    def test_off_returns_the_very_object(self):
+        for name, today in TODAY.items():
+            self.assertIs(DK.get(name, today()), today())
+        marker = object()
+        self.assertIs(DK.get("no.such.name", marker), marker)
+
+    def test_off_is_identical_to_no_switch(self):
+        with mock.patch.object(DK, "get", lambda name, today: today):
+            plain = _read()
+        self.assertEqual(_read(), plain)
+        self.assertEqual(plain["spikes.SNAP_STEP"], [[], [], []])
+        self.assertEqual(plain["spikes.SHARE_STEP"], [[], [], []])
+        self.assertEqual(plain["returns.LEAD"], [False] * 3)
+        self.assertEqual(plain["returns.INFLATED"], [False] * 3)
+
+
+class On(unittest.TestCase):
+    def test_wired_names_are_derived_and_differ_from_today(self):
+        for name, today in TODAY.items():
+            self.assertIn(name, DK.DERIVED)
+            self.assertNotEqual(DK.DERIVED[name], today())
+        for name in DK.WIRED:
+            self.assertIn(name, READERS)
+        self.assertEqual(sorted(DK.WIRED), sorted(READERS))
+
+    def test_on_moves_each_wired_reader(self):
+        off = _read()
+        for name in READERS:
+            with mock.patch.object(DK, "ON", True), mock.patch.object(DK, "DERIVED", {name: DK.DERIVED[name]}):
+                on = _read()
+                self.assertNotEqual(DK.state(), "")
+            for other in READERS:
+                if other == name:
+                    for a, b in zip(off[name], on[name]):
+                        self.assertNotEqual(a, b, f"{name}: the wrap does not reach its reader")
+                else:
+                    self.assertEqual(off[other], on[other], f"{name} moved {other}")
+
+    def test_on_values(self):
+        with mock.patch.object(DK, "ON", True):
+            self.assertEqual(_snap("WR"), ["snap"])
+            self.assertEqual(_usage("RB"), ["usage"])
+            self.assertTrue(_lead("TE") and _inflated("WR"))
+            self.assertEqual(DK.get("returns.LEAD", R.LEAD), DK.DERIVED["returns.LEAD"])
+
+    def test_not_wired_names_have_no_reader(self):
+        for name in DK.DERIVED:
+            if name not in DK.WIRED:
+                self.assertTrue(name.startswith("own_model."), name)
+        for f in ("own_model.py", "blend_model.py"):
+            self.assertNotIn("derived_keyrole", (ROOT / "scripts" / f).read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

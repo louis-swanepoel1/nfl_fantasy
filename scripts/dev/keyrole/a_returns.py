@@ -238,5 +238,42 @@ def score(record=False):
             print("   seasons:", {Y: (d2.get("n"), d2.get("pct"), d2.get("z")) for Y, d2 in x["per_season"].items()})
 
 
+def joint(record=False):
+    """key_role.joint_A, the returns block: LEAD and INFLATED (every position passed) at each season's own nested
+    picks together, WINDOW at today's 4 (it did not pass); same rows, number and rule as the per-constant score."""
+    rs = json.loads(gzip.decompress(PACK.read_bytes()))
+    res = json.loads((A.OUT / "a_returns_result.json").read_text())
+    LT, IT = G["returns.LEAD"]["today"], G["returns.INFLATED"]["today"]
+    season = np.array([r["s"] for r in rs])
+    pos = np.array([r["pos"] for r in rs])
+    act = np.array([r["after_pts"] for r in rs])
+    cl = np.array([f"{r['s']}{r['team']}{r['w']}" for r in rs])
+    ctl = numbers(rs, LT, IT, 4)[0]
+    path = ctl.copy()
+    picks = {}
+    for Y in A.SEASONS:
+        lead = {p: res["LEAD"][p]["picks"][str(Y)] for p in POS3}
+        infl = {p: res["INFLATED"][p]["picks"][str(Y)] for p in POS3}
+        picks[Y] = {"LEAD": lead, "INFLATED": infl}
+        path[season == Y] = numbers(rs, lead, infl, 4)[0][season == Y]
+    out = {"block": "returns (later-weeks share factor)", "picks": picks, "cells": {}}
+    for c in POS3 + ("ALL",):
+        m = (season >= 2021) & ((pos == c) if c != "ALL" else True)
+        la, lb = np.abs(ctl - act), np.abs(path - act)
+        per = {Y: A.paired(la[m & (season == Y)], lb[m & (season == Y)], cl[m & (season == Y)]) for Y in A.SEASONS}
+        t = m & (np.abs(path - ctl) >= 0.05)
+        sub = A.paired(la[t], lb[t], cl[t])
+        v = A.P.verdict(per, subset=sub, sound="measured gates of a share change the card already prices")
+        pr = pick_right(None, season[m], pos[m], ctl[m], path[m], act[m])
+        ok = bool(v["adopt"] and (pr.get("z") is None or pr["z"] >= -1.0))
+        out["cells"][c] = {"per_season": per, "pooled": v.get("pooled"), "targeted": sub, "verdict": v.get("verdict"),
+                           "path": v.get("path"), "guard": v.get("guard"), "pick_right": pr, "passes": ok}
+        print(f"joint returns {c}: pooled pct {v['pooled'].get('pct')} z {v['pooled'].get('z')} | targeted n {sub.get('n')} z {sub.get('z')} "
+              f"| pick-right {pr['control']}->{pr['path']} z {pr['z']} | {v['verdict']} ({v['path']}) passes {ok}")
+        print("   seasons:", {Y: (d.get("pct"), d.get("z")) for Y, d in per.items()}, "pick-right seasons:", {Y: d["change"] for Y, d in pr["seasons"].items()})
+    A.save("a_joint_returns.json", out)
+    return out
+
+
 if __name__ == "__main__":
-    {"rows": rows, "counts": counts}.get(sys.argv[1], lambda: score("--record" in sys.argv))()
+    {"rows": rows, "counts": counts, "joint": joint}.get(sys.argv[1], lambda: score("--record" in sys.argv))()
