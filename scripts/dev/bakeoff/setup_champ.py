@@ -45,7 +45,7 @@ def walk(D, cols, seasons, refit=None):
                 test = test_all & (D.pos == pos)
                 if refit is None or w in refit or pos not in models:
                     # own_model.OwnModels: the rank model on rows with fresh ranks, the rank-free one elsewhere
-                    models[pos] = E.fit_gated(D, cols, train, pos, s, OM.FEATURES[pos], OM.RIDGE.get(pos, 1.0))
+                    models[pos] = E.fit_gated(D, cols, train, pos, s, OM.FEATURES[pos], OM.ridge(pos))
                 if test.any():
                     out[test] = E.predict_gated(D, cols, models[pos], test, pos, OM.FEATURES[pos])
     return out

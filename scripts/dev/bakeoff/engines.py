@@ -144,7 +144,7 @@ def champ_fs_fit(M, V, tr, s):
     sd = np.sqrt((w[:, None] * (X - mu) ** 2).sum(0) / tw)
     sd[sd == 0] = 1.0
     Z = np.hstack([np.ones((n, 1)), (X - mu) / sd])
-    lam = OM.RIDGE.get(pos, 1.0) * tw / n
+    lam = OM.ridge(pos) * tw / n
     Pm = np.eye(Z.shape[1]) * lam
     Pm[0, 0] = 0.0
     beta = np.linalg.solve(Z.T @ (w[:, None] * Z) + Pm, Z.T @ (w * y))

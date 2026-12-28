@@ -11,7 +11,7 @@ byte-identical to before. Turning a part on is the owner's word (reports/owner_d
 27 Dec 2026: "Range season weights (Recommended), DEF shrink 1 -> 100 (Recommended), QB shrink
 1 -> 1000, WR shrink 1 -> 3"), switched step by step (reports/calib_season_on.md), and needs first:
   - own_model.RIDGE at WR moves the Blend's Base member: a FIELDS_VERSION bump and a blend-train
-    rebuild (train_blend.py and blend_model.py's export spec keep today's own_model.RIDGE).
+    rebuild (train_blend.py, blend_model.py's export spec and setup_champ.py read own_model.ridge; WR on at 22).
   - the card range's season weights: research_ranges.py ownrows/prep then params (data/range_params.json)
     rerun; the odds (sim_fit.py params, data/sim_params.json) never read them (owner, 28 Dec 2026).
   - matrix.RIDGE: the matrix model is a benchmark only; nothing served moves.
@@ -22,7 +22,7 @@ from __future__ import annotations
 
 # owner's word only; see reports/research_calib_season.md "What the owner decides" and reports/calib_season_on.md
 ON = {
-    "own_model.RIDGE": ("QB", "DEF"),   # step 1 (27 Dec 2026): QB 1000, DEF 100 on; WR waits for FIELDS_VERSION
+    "own_model.RIDGE": ("QB", "WR", "DEF"),   # step 1 (27 Dec 2026): QB 1000, DEF 100 on; WR 3 on at FIELDS_VERSION 22 (r4 task 2)
     "matrix.RIDGE": True,               # step 1: rides along (benchmark only; nothing served reads it)
     # round 3 (owner, 28 Dec 2026: "Ranges only (Recommended)"): the card range's fit only (sim.fit(ranges=True):
     # data/range_params.json and its walk-forward scorers); the odds fit, corr_fit and everything else keep SEASON_SHARE
