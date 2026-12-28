@@ -85,12 +85,25 @@ def score(record=False):
                                                            round(float(hit[m][flag[v] & (D.season[m] == s)].mean()), 3) if (flag[v] & (D.season[m] == s)).any() else None]
                                                   for s in A.SEASONS}} for v in G["grid"]}
         r["candidate_hit_rate"] = round(float(hit[m].mean()), 4)
+        if cell != "ALL":      # does the position want its own cut? its optimum against the all-candidates pick, inside the cell
+            va, vo = out["ALL"]["value_2027"], r["pooled_optimum"]
+            t = A.paired(loss[va], loss[vo], D.cluster[m])
+            r["interaction"] = {"pooled_pick": va, "cell_optimum": vo, "gain": t.get("gain"), "z": t.get("z"),
+                                "own_value": bool(vo != va and (t.get("z") or 0) > 2.0),
+                                "note": "the cell's optimum is chosen on the same rows, so this z is biased upward"}
+            print("    interaction", r["interaction"])
         r["thin"] = bool(r["flag_table"][str(r["value_2027"])]["flagged"] < 300)
         out[cell] = {k: v for k, v in r.items() if k != "curve_seasons"}
         print(f"{cell} n {r['rows']} cand hit {r['candidate_hit_rate']}: picks {r['picks']} 2027 {r['value_2027']} | pooled {r['pooled']} | tgt {r['targeted'].get('n')} z {r['targeted'].get('z')}"
               f" | {r['verdict']} ({r['path']}) guard {r.get('guard')} | opt {r['pooled_optimum']} {r['optimum_interval_90']} plat {r['plateau_centre']} thin {r['thin']}")
         print("   ", {v: (t["flagged"], t["hit_rate"], t["excess_per_row"]) for v, t in r["flag_table"].items()})
         print("    seasons", {Y: (d.get("gain"), d.get("z")) for Y, d in r["per_season"].items()})
+    a = out["ALL"]
+    out["outcome"] = ("PASSES its own primary (DERIVED; a display sign, no joint)" if a["adopt"] and a["value_2027"] != G["today"] and not a["thin"]
+                      else "MEASURED-STANDS")
+    out["natural_bound_pick"] = bool(a["value_2027"] <= 1.0)
+    out["note"] = ("0 and 1 flag the same rows (no stored spread lies between), so the tie goes to 1, the value nearer today's; "
+                   "1 = any favourite, the natural bound. The flagged hit rate is within about a point of the candidates' own at every cut.")
     A.save("c_flag_result.json", out)
     if record:
         A.record("key_role.model.BIG_FAVOURITE", "nested_pick", out)
