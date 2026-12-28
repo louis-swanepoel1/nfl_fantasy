@@ -424,7 +424,7 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
                 rng = range_fn(pos, mean if mean is not None else h, pp if pp is not None else 1.0, v, h)
             except Exception:  # noqa: BLE001  (no range rather than no row)
                 rng = None
-        row.update(v=v, h=h, pp=None if pp is None else round(float(pp), 3))
+        row.update(v=v, h=h, pp=None if pp is None else round(float(pp), 4))   # players[].p_play's 4 decimals: one rounding
         r3 = _three(rng) if (v or pp) else None           # ruled out: no range to draw
         if r3:
             row["r"] = r3
