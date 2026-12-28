@@ -312,9 +312,13 @@ def compare(D, a, b, m) -> dict:
 
 
 def pool(per: dict) -> dict:
-    """Equal season weights over independent seasons (unrounded; protocol.pooled's formula)."""
-    ss = sorted(per)
+    """Equal season weights over independent seasons (unrounded; protocol.pooled's formula). A season whose SE
+    cannot be estimated (one team-game: a thin cell) is left out."""
+    ss = sorted(s for s in per if per[s].get("n") and per[s].get("se") is not None)
     n = len(ss)
+    if not n:
+        return {"gain": 0.0, "se": 0.0, "z": None, "pct": None, "pct_se": None, "mae_a": None, "mae_b": None, "n": 0,
+                "seasons": 0}
     gain = sum(per[s]["gain"] for s in ss) / n
     mae = sum(per[s]["mae_a"] for s in ss) / n
     se = math.sqrt(sum(per[s]["se"] ** 2 for s in ss)) / n

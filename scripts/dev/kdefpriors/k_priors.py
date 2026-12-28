@@ -325,3 +325,66 @@ if __name__ == "__main__":
             refine(L)
         elif cmd == "score":
             score(L, record="--no-record" not in sys.argv)
+
+
+# ---------------------------------------------------------------------- the K part of the job's joint arm
+JOINT = "kdef_priors.own_model.K_JOINT"
+
+
+def k_passers() -> dict:
+    """{constant: {"picks": {season: value}, "next": the 2027 value}} for the K_* constants whose primary passed."""
+    r = json.loads(RES.read_text())["k"]["constants"]
+    out = {}
+    for c, x in r.items():
+        if x["outcome"] == "DERIVED-OFF":
+            g = {lab_of(v): v for v in grid(c)}
+            out[c] = {"picks": {int(y): g[v] for y, v in x["picks_by_season"].items()}, "next": x["nested_pick_2027"]}
+    return out
+
+
+def joint_arm(lab, passers=None) -> np.ndarray:
+    """The served K number of the job's 'derived' arm: every K_* constant whose own primary passed at its nested
+    value for the season, the rest at today's (tasks 2-3 call this for the registered joint primary)."""
+    passers = passers or k_passers()
+    base = lab.control("K")
+    out = np.full(lab.D.n, np.nan)
+    for s in P.seasons_for("K", wide=True):
+        st = {}
+        for c, x in passers.items():
+            v = x["picks"].get(s, CONSTS[c]["today"])
+            if v != CONSTS[c]["today"]:
+                st.update(settings(c, v))
+        k = lab.D.season == s
+        out[k] = (lab.predict("K", st) if st else base)[k]
+    return out
+
+
+def joint(lab):
+    reg = P.Registry(REG)
+    ps = k_passers()
+    if reg.entry(JOINT, "k_part_nested") is None:
+        reg.register(JOINT, "k_part_nested", "Diagnostic, never adoptable: the K half of the job's primary arm as task "
+                     "1 leaves it (each K_* constant whose own primary passed at its nested value per season, together; "
+                     "the rest at today's), against today's, scored as the primary on K rows. The job's primary "
+                     "(kdef_priors / joint_nested_served) is scored by the last task, not here.", primary=False)
+        reg.register(JOINT, "k_part_fixed_2027", "Diagnostic, never adoptable: the values the switch would hold for "
+                     "2027 (scripts/derived_kdef.py's K_* entries) held for every season, together, against today's.",
+                     primary=False)
+    base = lab.control("K")
+    a = brief(KD.score(lab, "K", base, joint_arm(lab, ps)))
+    st = {}
+    for c, x in ps.items():
+        st.update(settings(c, x["next"]))
+    b = brief(KD.score(lab, "K", base, lab.predict("K", st)))
+    for n, r in (("k_part_nested", a), ("k_part_fixed_2027", b)):
+        reg.record(JOINT, n, {"constants": {c: lab_of(x["next"]) for c, x in ps.items()}, **r})
+        KD.log(n, "pooled", r["pooled"]["pct"], r["pooled"]["z"], "six", r["pooled_2021_26"]["pct"], r["pooled_2021_26"]["z"],
+               "pick-right", r["pick_right"]["diff"], r["pick_right"]["z"], r["verdict"]["verdict"],
+               {y: round(d["z"], 2) for y, d in r["seasons"].items()}, "targeted", r["targeted"].get("n"), r["targeted"].get("z"))
+    allres = json.loads(RES.read_text())
+    allres["k"]["joint_k_part"] = {"constants": {c: lab_of(x["next"]) for c, x in ps.items()}, "nested": a, "fixed_2027": b}
+    RES.write_text(json.dumps(allres, indent=1, sort_keys=True) + "\n")
+
+
+if __name__ == "__main__" and sys.argv[1] == "joint":
+    joint(KD.Lab())
