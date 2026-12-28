@@ -1437,19 +1437,14 @@ function accNote(pos, A) {
     ? ` (${Math.abs(g).toFixed(Math.abs(g) < 10 ? 1 : 0)}% ${g >= 0 ? "better" : "worse"})` : ""}`;
 }
 
-// What a starter counts in the Starters total (rowPts), always expected points: what he scored once his game
+// What a starter counts in the Starters total (scripts/team_score.row_pts, summed by the build into board.score;
+// the page sums nothing), always expected points: what he scored once his game
 // has kicked off; a starter with an auto-sub still to play, what his slot counts (rowSlot: players[].slot_value,
 // scripts/model.slot_value); otherwise our projection × his chance to play (exp_pts). A row shows that same
 // number, except a player in doubt, whose row shows his healthy number with an asterisk (shownPts); the total
 // then carries the mark too (AST_SUM) and a covered starter's small line gives what his slot counts. (Owner's board, 2 Dec 2026:
 // "Starters 105.6" stood over rows adding to 103.3, the slot's worth counted in the total and shown nowhere.)
 const rowSlot = p => (p && !playedP(p) && p.slot_value && isNum(p.slot_value.pts) ? p.slot_value : null);
-const rowPts = (p, starter) => {
-  if (!p) return 0;
-  const sv = starter ? rowSlot(p) : null;
-  const v = playedP(p) ? p.actual_pts : sv ? sv.pts : p.exp_pts;
-  return isNum(v) ? +n1(v) : 0;
-};
 
 // A player in doubt (owner, 2 Dec 2026: "Make it an asterisk or something if player is questionable"): his game is
 // still to come and the board says he is in doubt (players[].in_doubt, status.in_doubt: the one rule the auto-subs
@@ -1675,6 +1670,26 @@ function noGameCard(b) {
       <h2 class="score">${esc(head)}</h2><div class="meta">${esc(text.trim())}</div></div></section>`;
 }
 
+// The team score, one source (owner, 28 Dec 2026: "Same data displaying differently depending on location is
+// inexcusable ... Is should be pulled from one source, should it not?"): board.score, written once per build by
+// scripts/team_score.py (scored points once kicked off, a covered starter's worth while his auto-sub is to play,
+// else projection × chance). teamScore is its only reader: This week's hero and bars, the Starters band and the
+// Wrap print these strings and nothing else; the page sums nothing and the simulation's mean is never a total.
+// No board.score (a board built before it): null, and no view prints a total. Read after a kickoff the build had
+// to come, it stays the build's number under the views' "As of" marks.
+const leftMark = a => !a || !a.length ? "" : `${a.length <= 2 ? a.join(", ") : a.length} to play`;
+function teamScore(b) {
+  const s = b && b.score;
+  if (!s || !isNum(s.me)) return null;
+  return { me: n1(s.me), them: isNum(s.them) ? n1(s.them) : null, meV: +s.me, themV: isNum(s.them) ? +s.them : null,
+    left: (s.left_me || []).length, theirLeft: (s.left_them || []).length,
+    markMe: s.final ? "" : leftMark(s.left_me), markThem: s.final ? "" : leftMark(s.left_them) };
+}
+const tsNum = (T, side) => `<span class="tscore" data-side="${side}">${side === "me" ? T.me : T.them}</span>`;
+const tsMark = (T, side) => { const t = side === "me" ? T.markMe : T.markThem; return t ? `<span class="tmark" data-side="${side}">${esc(t)}</span>` : ""; };
+const tsMarks = T => { const a = [tsMark(T, "me"), T.them != null && T.markThem ? `Them: ${tsMark(T, "them")}` : ""].filter(Boolean); return a.length ? `<div class="meta tleft">${a.join(" · ")}</div>` : ""; };
+const tsLine = T => `${tsNum(T, "me")}${T.them != null ? ` <small>– ${tsNum(T, "them")}</small>` : ""}`;
+
 function matchupHero(m, team, week, b) {
   if (!m || m.win_prob == null) return "";
   const { built: builtS, now: nowS } = b ? matchStates(b) : { built: "projected", now: "projected" };
@@ -1683,7 +1698,7 @@ function matchupHero(m, team, week, b) {
     // The result is a fact only from the build's own points once it saw the matchup settled (matchup.result);
     // settled by the clock after the build, the page knows it's done but not the score (owner, 21 Dec 2026).
     const res = (builtS === "settled" || builtS === "over") && ["won", "lost", "tied"].includes(m.result) ? m.result : null;
-    const sc = res && isNum(m.my_points) && isNum(m.their_points) ? ` <small>${n1(m.my_points)} – ${n1(m.their_points)}</small>` : "";
+    const T = teamScore(b), sc = res && T && T.them != null ? ` <small>${tsLine(T)}</small>` : "";
     const head = res ? res[0].toUpperCase() + res.slice(1) : nowS === "over" ? "Week over" : "All played";
     const line = res && m.outcome_line ? `<div class="meta" id="outcome-line">${esc(m.outcome_line)}</div>` : "";
     return `<section class="card hero" id="matchup" data-state="${nowS}" aria-label="Matchup vs ${esc(m.opponent || "Opponent")}">
@@ -1698,16 +1713,19 @@ function matchupHero(m, team, week, b) {
   const x = v => Math.max(0, Math.min(100, ((v - axLo) / ((axHi - axLo) || 1)) * 100));
   const me = (team && team.name) || "You", them = m.opponent || "Opponent";
   const win = Math.round(m.win_prob * 100), C = 2 * Math.PI * 30;
-  const bar = (who, mean, lo, hi, cls) => `<div class="hbar ${cls}"><span class="who">${esc(who)}</span>
-      <div class="span" role="img" aria-label="${esc(who)}: ${n1(mean)} projected, ${n1(lo)} to ${n1(hi)}"><i style="left:${x(lo)}%;width:${Math.max(1, x(hi) - x(lo))}%"></i><b style="left:${x(mean)}%"></b></div>
-      <b class="num">${n1(mean)}</b></div>`;
-  note("Matchup odds", `Projected points with the 10th–90th percentile range as the bar (8 weeks in 10 land inside). From ${(m.n || 20000).toLocaleString()} simulated weeks of your suggested lineup against theirs as set; each player's spread is learned from 2020+ results at his projection level, and teammates and opponents in the same game move together. A starter who may sit is covered by your best bench player who can fill his spot, as often as managers really make that swap; with no bench cover, by the best free agent you could still add, about a third of the time.${m.unprojected && m.unprojected.length ? ` ${m.unprojected.length} of their starters had no projection and count as zero.` : ""}`);
+  // The bar is the simulation's 10th–90th; the number and the tick are the team score (teamScore), ticked inside the bar.
+  const T = teamScore(b);
+  const bar = (who, side, lo, hi, cls) => { const v = T && (side === "me" ? T.meV : T.themV);
+    return `<div class="hbar ${cls}"><span class="who">${esc(who)}</span>
+      <div class="span" role="img" aria-label="${esc(who)}: ${isNum(v) ? `${n1(v)} points, ` : ""}${n1(lo)} to ${n1(hi)}"><i style="left:${x(lo)}%;width:${Math.max(1, x(hi) - x(lo))}%"></i>${isNum(v) ? `<b style="left:${x(Math.max(lo, Math.min(hi, v)))}%"></b>` : ""}</div>
+      ${isNum(v) ? `<b class="num">${tsNum(T, side)}</b>` : ""}</div>`; };
+  note("Matchup odds", `The score is the one team score every view shows: what your starters have scored plus, for those still to play, our projection × their chance (a starter with an auto-sub to play counts his spot's worth). The bar is the 10th–90th percentile range (8 weeks in 10 land inside). From ${(m.n || 20000).toLocaleString()} simulated weeks of your suggested lineup against theirs as set; each player's spread is learned from 2020+ results at his projection level, and teammates and opponents in the same game move together. A starter who may sit is covered by your best bench player who can fill his spot, as often as managers really make that swap; with no bench cover, by the best free agent you could still add, about a third of the time.${m.unprojected && m.unprojected.length ? ` ${m.unprojected.length} of their starters had no projection and count as zero.` : ""}`);
   return `<section class="card hero" id="matchup" aria-label="Matchup vs ${esc(them)}">
       <div class="ring" role="img" aria-label="${win}% to win"><svg viewBox="0 0 76 76" aria-hidden="true"><circle class="bg" cx="38" cy="38" r="30"/><circle class="fg winbar" cx="38" cy="38" r="30" stroke-dasharray="${(C * win / 100).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${win}%</b></div>
       <div style="min-width:0">
-        <h2 class="score">${n1(m.my_mean)} <small>– ${n1(m.their_mean)}</small></h2>
-        ${bracketLine(bracketNow(b))}<div class="meta">${stale ? `As of ${esc(localWhen(b.generated_at))}` : nowS === "decided" ? (win >= 50 ? "As good as won" : "As good as lost") : nowS === "live" ? "Live" : win >= 50 ? "Favoured" : "Underdog"}${m.beat_median_prob != null ? ` · ${pct(m.beat_median_prob)} to top the median` : ""}</div></div>
-      <div class="hbars">${bar(me, m.my_mean, m.my_p10, m.my_p90, "")}${bar(them, m.their_mean, m.their_p10, m.their_p90, "them")}</div></section>`;
+        <h2 class="score">${T ? tsLine(T) : `vs ${esc(them)}`}</h2>
+        ${bracketLine(bracketNow(b))}<div class="meta">${stale ? `As of ${esc(localWhen(b.generated_at))}` : nowS === "decided" ? (win >= 50 ? "As good as won" : "As good as lost") : nowS === "live" ? "Live" : win >= 50 ? "Favoured" : "Underdog"}${m.beat_median_prob != null ? ` · ${pct(m.beat_median_prob)} to top the median` : ""}</div>${T ? tsMarks(T) : ""}</div>
+      <div class="hbars">${bar(me, "me", m.my_p10, m.my_p90, "")}${bar(them, "them", m.their_p10, m.their_p90, "them")}</div></section>`;
 }
 
 function renderWeek(b) {
@@ -1796,10 +1814,9 @@ function renderWeek(b) {
     .sort((a, c) => (POS_ORDER[a.pos] - POS_ORDER[c.pos]) || ((c.exp_pts ?? 0) - (a.exp_pts ?? 0)));
   const irPl = players.filter(p => !started.has(p.id) && (p.slot === "IR" || p.on_ir));
   const nClose = Object.values(target).filter(t => t.close).length;
-  // The total is the starters' expected points added up (rowPts): scored once his game has kicked off, the
-  // slot's worth for a starter with an auto-sub, our projection × his chance for the rest. A starter in doubt
-  // shows his healthy number on his row, so the total says with one mark that it counts him at his chance.
-  const sumStart = lineup.reduce((s, l) => s + rowPts(P[l.player_id], true), 0);   // an unscored played starter counts 0, never his projection
+  // The total is the team score (teamScore: board.score, the starters' rowPts added up by the build). A starter in
+  // doubt shows his healthy number on his row, so the total says with one mark that it counts him at his chance.
+  const TS = teamScore(b);
   const sumMark = lineup.some(l => inDoubt(P[l.player_id]) && isNum(P[l.player_id].exp_pts)) ? AST_SUM : "";
   note("Lineup", "Big number = our projection; once his game kicks off, what he scored (green), with no more advice or injury notes for him. <b>*</b> on a number = in doubt (" + doubtRule() + "): it is his healthy number, what we expect in a game he plays, his bar is that game's range, and his chance is one tap away. <b>*</b> on the Starters total = it counts each player in doubt at his chance to play (his number × his chance, or his spot's worth with an auto-sub), so it is less than the rows added up; the lineup is chosen on those expected points. A starter in doubt with an auto-sub has a chip naming his sub, and his sub's bench row says who he covers. <b>Listed Out</b> = hurt in his last game and not ruled on yet for this one: he is in doubt, with the chance shown. With nobody in doubt the Starters total is the rows above it added up. Beside the name is his opponent (@ away, vs home). Opened: his team's implied points and the game's total (O/U), and the situation around him (game script, matchup, injuries around him, weather) as plain facts; what each input weighs isn't shown. The badge on the left is his lineup spot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked. Darker = more likely: the bar runs from a 1-in-10 bad week to a 1-in-10 big week, darkest at the median, and a side that fades slowly is a long tail; on bench rows the dashed line is the weakest starter he could replace (a starter with an auto-sub counts at his spot's worth). For a bench player in doubt the dashed line is the score he'd need in a game he plays for his expected points (his number × his chance) to match that starter, and his close-call chip says “exp”: the gap in expected points. <b>Close call</b> = a bench player within 10% of that starter, on expected points. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
   note("Lineup", "“If Tuten sits … · plays …” in an opened row: when a teammate with 20%+ of the targets or 40%+ of the carries is in doubt, our model's number for this player with that teammate out and with him playing; display only, the row's number and the lineup stay as they are.");
@@ -1892,7 +1909,7 @@ function renderWeek(b) {
   const compare = `<section class="card" id="compare"><div class="ch"><h2>Your lineup</h2>
       <span class="meta">${nClose ? `${nClose} close call${nClose > 1 ? "s" : ""}` : ""}</span></div>
     <div class="list cmp">
-      <div class="grp" id="grp-start"><span>Starters</span>${sumStart ? `<span class="tn">${n1(sumStart)} pts${sumMark}</span>` : ""}</div>${startRows}
+      <div class="grp" id="grp-start"><span>Starters${TS && TS.markMe ? ` · ${tsMark(TS, "me")}` : ""}</span>${TS ? `<span class="tn">${tsNum(TS, "me")} pts${sumMark}</span>` : ""}</div>${startRows}
       ${benchPl.length ? `<div class="grp" id="grp-bench"><span>Bench</span><span>${benchPl.length}</span></div>${benchPl.map(p => row("BN", p, "bench")).join("")}` : ""}
       ${irPl.length ? `<div class="grp" id="grp-ir"><span>IR</span><span>${irPl.length}</span></div>${irPl.map(p => row("IR", p, "ir")).join("")}` : ""}
     </div></section>`;
@@ -2856,7 +2873,7 @@ const wvNum = (v, fmt) => !isNum(v) ? "–" : fmt === "pct" ? Math.round(v * 100
 const wvSeen = p => (p.state === "final" || p.state === "live") && p.pts != null;
 const wvGap = p => p.pre && isNum(p.pre.exp_pts) ? Math.abs(p.pts - p.pre.exp_pts) : -1;
 // The running score by kickoff window: you, them, and our number for you (dashed).
-function wvWorm(wins, M) {
+function wvWorm(wins, M, me, them) {
   const pts = [{ t: "", me: 0, them: 0, exp: 0 }];
   wins.forEach(w => pts.push({ t: String(w.name || w.label || "").split(" ")[0], me: w.state === "to come" ? null : w.cum_me, them: w.state === "to come" ? null : w.cum_them, exp: w.cum_me_exp }));
   const W = 360, H = 156, padL = 4, padR = 30, padT = 18, padB = 22;
@@ -2866,7 +2883,7 @@ function wvWorm(wins, M) {
   const line = k => pts.map((p, i) => p[k] == null ? null : [X(i), Y(p[k])]).filter(Boolean).map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join(" ");
   let lastI = 0; pts.forEach((p, i) => { if (p.me != null) lastI = i; });
   const last = pts[lastI], tail = lastI < pts.length - 1 ? pts[pts.length - 1].exp - last.exp : 0;
-  const label = `Running score: you ${n1(M.me)}${isNum(M.them) ? `, them ${n1(M.them)}` : ""}`;
+  const label = me == null ? "Running score" : `Running score: you ${me}${them != null ? `, them ${them}` : ""}`;
   return `<div class="wv-worm"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
     ${ticks.map(v => `<line x1="${padL}" x2="${W - padR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${W - padR + 4}" y="${Y(v) + 4}">${v}</text>`).join("")}
     <text x="${W - padR + 4}" y="${padT - 8}">pts</text>
@@ -2913,7 +2930,10 @@ function wrapLive(L, prev, b) {
   const mineBy = {}, theirsBy = {};
   ps.forEach(p => (mineBy[key(p)] = mineBy[key(p)] || []).push(p));
   (L.opponent_players || []).forEach(p => (theirsBy[key(p)] = theirsBy[key(p)] || []).push(p));
-  const prob = M.win_prob_now, left = (M.my_left || []).length, theirLeft = (M.their_left || []).length;
+  // This week's Wrap prints the team score (teamScore) and reads who is left from it; a kept block of an earlier
+  // week (frozen, board.week has moved on) is that week's final, shown only here, from its own points.
+  const T = L.week === (b && b.week) ? teamScore(b) : null, past = !!b && L.week !== b.week;
+  const prob = M.win_prob_now, left = T ? T.left : (M.my_left || []).length, theirLeft = T ? T.theirLeft : (M.their_left || []).length;
   // The week's games are over and the block is kept (L.frozen) or finished: it reads as a result, not as live.
   const over = !!L.frozen || (!left && !theirLeft && (M.state === "won" || M.state === "lost" || M.state === "tied"));
   // A kept block read before the last game's final (L.final_in false: no build ran after the final whistle yet;
@@ -2930,10 +2950,10 @@ function wrapLive(L, prev, b) {
   const medLine = med && isNum(med.margin) ? `Median: ${kOrd(med.rank)} of ${med.teams}, ${n1(Math.abs(med.margin))} ${med.above ? "clear of" : "short of"} the cut${med.my_left && !over ? `, ${med.my_left} to play` : ""}.` : "";
   const hero = `<section class="wv-lede"><div class="eyebrow">Week ${esc(L.week)}${M.opponent ? " · vs " + esc(M.opponent) : ""}${!cut && (over || (!(left + theirLeft) && ["won", "lost", "tied"].includes(M.state))) ? " · final" : ""}</div>
     <h2>${headline}</h2>
-    <div class="sc">${n1(M.me)}${isNum(M.them) ? ` <small>– ${n1(M.them)}</small>` : ""}</div>
+    ${T ? `<div class="sc">${tsLine(T)}</div>${tsMarks(T)}` : past ? `<div class="sc">${n1(M.me)}${isNum(M.them) ? ` <small>– ${n1(M.them)}</small>` : ""}</div>` : ""}
     ${odds ? `<div class="meta">${odds}</div>` : ""}${medLine ? `<div class="meta">${medLine}</div>` : ""}
     ${cut ? `<div class="meta">Final scores aren't in yet${L.final_next === false ? "." : "; they land after the next build."}</div>` : over || (!behind && b && b.generated_at && short(L.as_of) === short(b.generated_at)) ? "" : `<div class="meta">Scores as of ${esc(short(L.as_of))}.</div>`}
-    ${wins.length ? wvWorm(wins, M) : ""}</section>`;
+    ${wins.length ? wvWorm(wins, M, T ? T.me : past ? n1(M.me) : null, T ? T.them : past && isNum(M.them) ? n1(M.them) : null) : ""}</section>`;
   const misses = wvMisses(L);
   // Your calls: the starters I picked over what the Model suggested, what each was worth.
   const LU = L.lineup || {}, ch = (LU.changes || []).filter(c => c.started_name);

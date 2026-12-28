@@ -1239,7 +1239,10 @@ try {
         if (!SC && totalTxt) fail.push(`${scheme}/week: the Starters band prints "${totalTxt}" with no board.score`);
         if (SC && (parseFloat(totalTxt) || 0).toFixed(1) !== (+SC.me).toFixed(1))
           fail.push(`${scheme}/week: the Starters total says "${totalTxt || "nothing"}" but board.score.me is ${(+SC.me).toFixed(1)}`);
-        if (SC && sameClock && Math.abs(rowSum - SC.me) > 0.051)
+        // A scored row shows his points to 1 decimal while the total adds them exactly (a final score is Sleeper's):
+        // each scored starter may leave the rows 0.05 apart from the total, no more.
+        const nScored = startRows.filter(r => PL[r.id] && played(PL[r.id])).length;
+        if (SC && sameClock && Math.abs(rowSum - SC.me) > 0.051 + 0.05 * nScored)
           fail.push(`${scheme}/week: the starters' expected points add to ${rowSum.toFixed(1)} but the Starters total says "${totalTxt || "nothing"}" (${startRows.map(r => `${r.name} ${counts(r).toFixed(1)}`).join(", ")})`);
         const anyDoubt = startRows.some(r => doubtful(PL[r.id]));
         if (totalTxt && anyDoubt !== totalTxt.endsWith(SUM_MARK))
