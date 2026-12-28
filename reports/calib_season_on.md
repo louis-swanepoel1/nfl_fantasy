@@ -844,3 +844,51 @@ merge: PASS | no conflicts with origin/main
 ```
 
 origin/blend-train after the task: `ca55a27d5e0a8a89a007f66131c50fcbe9bd4dc9 refs/heads/blend-train` (git ls-remote, unchanged).
+
+## Round 4, task 3 (29 Dec 2026, 00:15-01:00 SAST): K/DEF page words
+
+Page wording only; no model, switch or data file touched, no number, lineup or claim plan moved. Registry:
+`calib_r4_v22_on` / `page_words_kdef_12_boards` (recorded 00:56 SAST). Boards built on the shared Week 16
+snapshot at Sat 26 Dec 00:00 SAST, fast build, network blocked, before = a3f9126f (task 2 head: derived_qbstat
+on, WR shrink 3, version-22 Blend exports; offline the Blend falls back to own_model in both arms), after = 7ff776f7.
+
+**Causes (general, no player or team code).**
+- Bug A, "K and DEF and DEF hold: Little, Chiefs, Chiefs.": `suggestions.waivers` joined every hold advice, and
+  a DEF card can hold twice (a refused stream and a refused switch, both "Keep Chiefs: ..."). Now one entry a
+  position, each label and name once ("K and DEF hold: Little, Chiefs."). The card (`waivers.kdef_advice_from_plan`)
+  also drops an identical repeated line; its two different hold lines stay (two reasons).
+- Bug B, "Keep Chiefs: no stream of Panthers, only -7.6 this week over yours": the card advised Panthers (11.2 vs
+  7.6, +3.6), but `claim_plan` leaves a stream worth under $1 to my lineup (`importance_stream`) out of its claims,
+  so `best_gain` read only the other rows (0 - 7.6). The plan was right (no stream); the words were wrong. The
+  reason now says "worth under $1 to your lineup"; a gain of 0 or less reads "no claim projects more this week
+  than X"; the switch is named only when its this-week number is the bar (`base_week`), else "yours".
+- Same pattern found by grep and fixed: `bid_value` marks for a K/DEF switch that starts only by dropping mine
+  ("Starts now · -0.6 over Saints" -> "0.6 under Saints", "+0.0 over" -> "level with"), and `waivers.spare_kdef`
+  ("Packers adds 0.0 a week over him" -> "adds nothing over him"). The class "Starts now" for such a switch is
+  bid logic, left as it is (noted, not changed).
+
+**12 boards, before -> after (108 text fields on 11 boards; board 8 identical; 0 non-text fields changed).**
+
+| Board | Where | Before | After |
+|---|---|---|---|
+| 1 | suggestion | ... K and DEF and DEF hold: Little, Chiefs, Chiefs. | ... K and DEF hold: Little, Chiefs. |
+| 10 | suggestion | ... K and DEF and DEF hold: Aubrey, Chargers, Chargers. | ... K and DEF hold: Aubrey, Chargers. |
+| 11 | suggestion | ... K and DEF and DEF hold: Bates, Buccaneers, Buccaneers. | ... K and DEF hold: Bates, Buccaneers. |
+| 1 | DEF card | Keep Chiefs: no stream of Panthers, only -7.6 this week over yours | Keep Chiefs: no stream of Panthers, worth under $1 to your lineup |
+| 7 | DEF card | Keep Rams: no stream of Panthers, only -7.5 this week over yours | Keep Rams: no stream of Panthers, worth under $1 to your lineup |
+| 10 | DEF card | Keep Chargers: no stream of Panthers, only -7.7 this week over yours | Keep Chargers: ..., worth under $1 to your lineup |
+| 11 | DEF card | Keep Buccaneers: no stream of Panthers, only -8.0 this week over yours | Keep Buccaneers: ..., worth under $1 to your lineup |
+| 2 | drop reason | spare DEF: Vikings is better; Packers adds 0.0 a week over him | ... Packers adds nothing over him |
+| 10 | drop reason | spare K: Brandon Aubrey is better; Matt Gay adds 0.0 a week over him | ... Matt Gay adds nothing over him |
+| 1, 7, 10, 11 | plan.stream_off, plan.skipped | only -7.x this week over yours | worth under $1 to your lineup |
+| 1-7, 9-12 | K/DEF row marks (91 fields) | Starts now · -0.6 over Saints · also W17. ... | Starts now · 0.6 under Saints · also W17. ... |
+
+Grep over every string of the 12 after-boards (107,821 strings): 0 negative or zero numbers before "over"
+(before: 105) and 0 hold lines with a repeated label or name (before: 3); regex in the registry entry. Every page
+text within 140 characters (`boards.py texts --over`: 180 texts, 0 over). Stream advice removed: none.
+
+**Tests** (offline, numpy hidden, in the gate's modules): `tests/test_suggestions.py` KdefHoldWords (3),
+`tests/test_waiver_streams.py` StreamOffWords (6) and StartWordsUnderMine (1), and the spare words in
+test_spare_kicker_is_the_absent_one. Reverting each fix fails: old suggestions.py 3 tests, old waivers.py 5,
+the under-$1 reason off 2, the card dedupe off 1, old bid_value.py 1, old spare words 1. Rule line added:
+`.claude/rules/waivers.md` "K/DEF words" (a new line, nothing replaced). No seeds (no model fit).
