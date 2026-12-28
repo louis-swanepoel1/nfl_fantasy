@@ -545,3 +545,17 @@ and both refitted files. 12 of 12 built on both sides.
 - Step 0: seeds 2 and 3 for WR3 (WR) and QBK6 (WR, TE, RB) run in the background, one fit at a time (`calibon/r3_seeds.sh`, log `calibon/logs/r3_seeds.log`, `calibon/R3SEEDS_DONE` at the end; about 19 minutes a fit).
 - For the owner: (1) `data/range_spread.json` WR 0.95 / TE 0.975 (registered rule says move; the card walk-forward
   says worse, z -3.61); (2) whether to re-tune `data/sim_params_tuned.json` on the refitted table (not run).
+
+## Round 3, task 2: K/DEF priors on, minus SIGMA and RECENT_WEEKS (28 Dec 2026)
+
+Owner, 28 Dec 2026: "On, minus the two shaky ones (Recommended)". Full write-up: `reports/research_kdef_priors.md`,
+"Switch-on, minus two (28 Dec 2026)"; registry `reports/registry/calib_season_r3_20261228.jsonl` (`kdef_on_minus_two`).
+- Primary (miss size, pooled 2013-26): K -0.003% (z -0.07), DEF +0.075% (z +1.85); close-pair pick-right level at both
+  (z -0.28, -0.08); no season below z -2. Ship rule: K on, DEF on, no season guard. `derived_kdef.ON = True`, ten entries.
+- `own_model.FIELDS_VERSION` 22. No `data/training` pack stores a field that moves (repack = committed packs).
+- **Blend at 22:** the live loader refuses RB, WR and TE exports on main (fitted at 21; `champion_version`), so they
+  serve own_model until task 3's exports at 22. Not mergeable alone.
+- Boards (12, Week 16, version held at 21 to isolate the switch): no QB/RB/WR/TE number moves; 20 kickers up to 0.4;
+  Panthers DEF 8.8 → 11.2, ten other defenses -0.1 to -0.2; no claim step added or removed.
+- Player-effect files re-stamped 21 → 22 (not re-run); task 3 re-runs them after the WR shrink.
+- Gate: 4,500 tests OK with numpy (3 skipped) and numpy hidden (104 skipped); mutations 6 of 6 caught; docs_check 0 missing.
