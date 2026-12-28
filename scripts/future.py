@@ -42,6 +42,14 @@ LAST_WEEK = 17
 CLOSE = 0.9          # a bench player within 10% of the starter he'd replace
 
 
+def week_total(lineup: list) -> float:
+    """A future week's Starters total: each starter's row number (proj: projection x chance, 0 on a bye or an
+    absence) to 1 decimal as the page shows it, added up, so the band equals its rows (This week's rule,
+    scripts/team_score.py)."""
+    from team_score import r1
+    return r1(sum(r1(l.get("proj") or 0.0) for l in lineup))
+
+
 def short(name: str | None) -> str:
     """A player's last name: the shared rule (suggestions.last_name), so "Amon-Ra St. Brown" is
     "St. Brown" here as on every other line."""
@@ -351,8 +359,9 @@ def future_block(board: dict) -> dict | None:
         mu = _matchup(board, w)
         bn, ir = split_ir(board, bench)
         weeks.append({"week": w, "playoff": bool(mu and mu.get("playoff")) or w >= 15,
-                      # the week's total sums the mean (CLAUDE.md "Median, not mean"); the rows show proj
-                      "total": round(sum(l.get("mean", l["proj"]) for l in lineup), 1), "lineup": lineup, "bench": bn, "ir": ir,
+                      # the Starters total is the rows' numbers added up, each as the page shows it (owner,
+                      # 28 Dec 2026: "Is should be pulled from one source"; team_score.r1), as This week's band
+                      "total": week_total(lineup), "lineup": lineup, "bench": bn, "ir": ir,
                       "matchup": mu,
                       "suggestions": suggestions(w, lineup, bench, now_ids, mu, targets)})
     if not weeks:

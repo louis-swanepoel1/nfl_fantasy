@@ -549,10 +549,13 @@ class SameBasisAsFuture(unittest.TestCase):
             self.assertEqual(l["mean"], s["m"])
             self.assertNotEqual(l["mean"], l["proj"])               # the fixture's mean is the median + 0.6
 
-    def test_total_sums_the_mean(self):
+    def test_total_sums_the_rows(self):
+        """The Starters total is its rows added up as shown (owner, 28 Dec 2026: "Same data displaying differently
+        depending on location is inexcusable"; future.week_total, This week's band rule). Summing the means (the
+        old total) fails: the fixture's mean is h + 0.6."""
         _, fw = self.check(self.board)
-        self.assertEqual(fw["total"], round(sum(l.get("mean", l["proj"]) for l in fw["lineup"]), 1))
-        self.assertNotEqual(fw["total"], round(sum(l["proj"] for l in fw["lineup"]), 1))   # the fixture's mean is h + 0.6
+        self.assertEqual(fw["total"], round(sum(round(l["proj"], 1) for l in fw["lineup"]), 1))
+        self.assertNotEqual(fw["total"], round(sum(l.get("mean", l["proj"]) for l in fw["lineup"]), 1))
         P = {p["id"]: p for p in self.board["players"]}
         import delivery as DL
         for l in fw["lineup"]:
