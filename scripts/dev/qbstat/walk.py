@@ -169,6 +169,42 @@ class Remaker:
         return out
 
 
+def make_cells(window: str) -> None:
+    """cells_<window>.json: {key: [new starter, QB change]} for the registered cells, from qb_context on the window's
+    Universe. new starter: he is the expected starter and has under 8 career starts (most dropbacks of his team's
+    game, 10+) before the week; the 2020-26 Universe adds his 2012-19 starts from starts_wide.json (run wide first),
+    so only starts before 2012 are unseen. QB change: the expected starter is not the man who started the team's
+    last game (qb_context.team_history / game_starter)."""
+    import qb_context
+    R = Remaker(window)
+    ctx = qb_context.context_for(R.U)
+    first = WINDOWS[window][1]
+    games = sorted((k for k in ctx.games if k[0] >= first), key=lambda k: (k[0], k[1]))
+    starts = defaultdict(list)                # gsis -> [(s, w)] he started
+    for (gs, gw, t) in games:
+        q = ctx.game_starter(gs, gw, t)
+        if q and ctx.games[(gs, gw, t)][q]["db"] >= 10:
+            starts[q].append((gs, gw))
+    OUT.mkdir(parents=True, exist_ok=True)
+    early = {}
+    if window == "wide":
+        (OUT / "starts_wide.json").write_text(json.dumps({q: sum(1 for x in v if x[0] <= 2019) for q, v in starts.items()}))
+    else:
+        early = json.loads((OUT / "starts_wide.json").read_text())
+    out = {}
+    for r in R.rows:
+        g, t, s_, w_ = gsis_of(r), r["team"], r["season"], r["week"]
+        if not g:
+            continue
+        exp = ctx.expected_starter(t, s_, w_)[0]
+        n = early.get(g, 0) + sum(1 for x in starts.get(g, ()) if x < (s_, w_))
+        hist = ctx.team_history(t, s_, w_, 1)
+        last = ctx.game_starter(hist[0][0], hist[0][1], t) if hist else None
+        out[key(r)] = [bool(exp == g and n < 8), bool(exp == g and last is not None and last != g)]
+    (OUT / f"cells_{window}.json").write_text(json.dumps(out))
+    log(window, "cells", len(out), "new", sum(v[0] for v in out.values()), "change", sum(v[1] for v in out.values()))
+
+
 def remake(overs: list[dict], window: str, force: bool = False) -> None:
     """Write own_<window>_<tag>.json for every override not on disk (the cache is the file)."""
     OUT.mkdir(parents=True, exist_ok=True)
@@ -342,20 +378,17 @@ def pick_right(F: Frame, a, b, mask, close=None) -> dict:
 
 
 def cell_masks(F: Frame, base) -> dict:
-    """The registered cells. new starter: expected starter (qb_start 1) with under 8 career starts (om_q_starts,
-    else qb_starts); QB change: om_qchg (the expected starter differs from the starter of the team's last game);
-    week bands; top 12 QBs of the week on today's served number."""
+    """The registered cells: new starters and QB-change weeks (make_cells' files; a Frame look-alike without them
+    has neither), week bands, top 12 QBs of the week on today's number against the rest."""
     import numpy as np
     D = F.D0
-    rows = D.rows
-    def f(r, *names):
-        for n in names:
-            if r.get(n) is not None:
-                return float(r[n])
-        return None
-    st = np.array([r.get("qb_start", 1.0) == 1.0 for r in rows])
-    starts = np.array([(lambda v: np.nan if v is None else v)(f(r, "om_q_starts", "qb_starts", "new_qb_starts")) for r in rows])
-    chg = np.array([bool(f(r, "om_qchg", "qb_chg") or 0.0) for r in rows])
+    new, chg = np.zeros(D.n, bool), np.zeros(D.n, bool)
+    if all((OUT / f"cells_{w}.json").exists() for w in WINDOWS) and D.rows and "pos" in D.rows[0]:
+        c = {w: json.loads((OUT / f"cells_{w}.json").read_text()) for w in WINDOWS}
+        for i, r in enumerate(D.rows):
+            v = c["wide" if r.get("_wide") else "six"].get(key(r))
+            if v:
+                new[i], chg[i] = v
     top = np.zeros(D.n, bool)
     g = defaultdict(list)
     for i in np.where(~np.isnan(base))[0]:
@@ -363,9 +396,8 @@ def cell_masks(F: Frame, base) -> dict:
     for ix in g.values():
         for i in sorted(ix, key=lambda i: -base[i])[:12]:
             top[i] = True
-    return {"new_starter": st & (starts < 8), "qb_change": st & chg, "weeks_1_6": D.week <= 6,
-            "weeks_7_12": (D.week >= 7) & (D.week <= 12), "weeks_13_17": D.week >= 13, "top12": top, "rest": ~top,
-            "_fields": {"starts_known": int((~np.isnan(starts)).sum())}}
+    return {"new_starter": new, "qb_change": chg, "weeks_1_6": D.week <= 6,
+            "weeks_7_12": (D.week >= 7) & (D.week <= 12), "weeks_13_17": D.week >= 13, "top12": top, "rest": ~top}
 
 
 def score(F: Frame, a, b, cells: bool = True, close1: bool = False) -> dict:
@@ -524,5 +556,7 @@ def control():
 if __name__ == "__main__":
     if sys.argv[1] == "remake":
         remake([json.loads(x) for x in sys.argv[3:]], sys.argv[2])
+    elif sys.argv[1] == "cells":
+        make_cells(sys.argv[2])
     elif sys.argv[1] == "control":
         control()

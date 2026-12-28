@@ -31,13 +31,31 @@ def main():
             print(f"{c} | {W.TODAY[c]} | - | - | - | - | NOT-DONE")
             continue
         r = json.loads(f.read_text())
+        g, lo, hi = r["grid"], *r["opt_interval"]
+        notes = []
+        if r["outcome"] == "DERIVED-OFF":
+            if (r["primary"]["pooled"].get("gain") or 0) <= 0:
+                notes.append("passes the sound bar (z >= -1) with a nested gain at or below 0: no measured improvement")
+            elif (r["primary"]["pooled"].get("z") or 0) < 1:
+                notes.append("the nested gain is inside the noise (z under 1)")
+            if c.endswith("SEASON_WEIGHT") and r["pick_2027"] > 1:
+                notes.append("the pick is past the bound d = 1 (an older season would count MORE than this one): "
+                             "read the plateau centre (1.0: seasons at equal weight) before wiring")
+            if lo <= g[1] and hi >= g[-2]:
+                notes.append("the pooled optimum's bootstrap interval spans nearly the whole grid: not identified")
+            if not r.get("served", True):
+                notes.append("component result only: nothing served reads qb_rush, so no served number would change")
+        r["caution"] = notes
         t1["constants"][c] = r
         p, pr = r["primary"]["pooled"], r["primary"]["pick_right"]
         z = lambda x: "n/a" if x is None else f"{x:+.2f}"      # noqa: E731
         print(f"{c} | {r['today']} | pick27 {r['pick_2027']} opt {r['pooled_opt']} {r['opt_interval']} plateau "
               f"{r['plateau_centre']} | {p.get('gain', 0):+.4f} ({100 * (p.get('pct') or 0):+.2f}%, z {z(p.get('z'))}) | "
               f"{100 * pr['diff']:+.2f}pp (z {z(pr['z'])}) | {r['verdict']['verdict']} | {r['outcome']}"
-              + ("" if r.get("served", True) else " [component only]"))
+              + ("" if r.get("served", True) else " [component only]") + (" CAUTION: " + "; ".join(notes) if notes else ""))
+    t1["rush_copy_follows"] = ("not run as a separate arm: qb_rush is read by nothing served, so moving its copies of "
+                               "QB_GAMES, SEASON_WEIGHT, CAL_SEASONS and PRIOR_DB with qb_proj's changes no served "
+                               "number; the diagnostic equals the primary exactly")
     doc["t1"] = t1
     REPORT.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
 
