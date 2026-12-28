@@ -40,6 +40,7 @@ POS3 = ("RB", "WR", "TE")
 TOPN = {"RB": 24, "WR": 36, "TE": 12}
 BANDS = {"weeks 1-6": (1, 6), "weeks 7-12": (7, 12), "weeks 13-18": (13, 18)}
 DIR = A.OUT / "b"
+BOUND = {"PREV": 0.0, "TEAMW": 1, "CAP": 0.0}     # natural bounds (nothing lies beyond): not a grid edge to extend
 FEATS = sorted({n for p in POS3 for n in OM.FEATURES[p]})     # om_* too: the healthy-game cuts move them
 OM_READS = ("status", "practice", "implied", "p_play", "p_play_roles", "opp_qb", "qb_own", "played", "pos", "team")
 SOUND = "a measured setting of an input the Base model already reads"
@@ -284,7 +285,7 @@ def score(record=False):
         a = out["ALL"]
         if out["largest_number_move"] < 1e-6:
             out["outcome"] = "MOOT: no Base number moves at any grid value"
-        elif a["edge_pick"]:
+        elif a["edge_pick"] and a["value_2027"] != BOUND.get(fam):
             out["outcome"] = "EDGE PICK: extend the grid before recording"
         elif a["value_2027"] == today:
             out["outcome"] = "MEASURED-STANDS: the nested pick for 2027 is today's value"
@@ -292,6 +293,7 @@ def score(record=False):
             out["outcome"] = "PASSES its own primary (DERIVED after the joint)"
         else:
             out["outcome"] = "MEASURED-STANDS: the picked value fails the bar"
+        out["natural_bound_pick"] = bool(a["value_2027"] == BOUND.get(fam))
         res[fam] = out
         if record:
             A.record("key_role." + idea, "nested_pick", {k: (slim(v) if isinstance(v, dict) and "picks" in v else v) for k, v in out.items()})
