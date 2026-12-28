@@ -7,8 +7,9 @@
     python3 scripts/dev/keyrole/b_score.py joint TAG [--record]
 
 A variant row = the stored training row with every field b_rows.py saw move shifted by (variant - reference); its
-Base inputs are read by own_model.clean_row / own_model.value as always. The om_*, ecr_* and nw_* inputs do not read
-a moved field (checked: `reads_om` in the stats must be empty) and stay as stored. Base is then refitted each week
+Base inputs are read by own_model.clean_row / own_model.value as always. week_rows writes the om_* fields too, so an
+om_* input a value moves (the healthy-game cuts do, through own_model's healthy usage) is shifted the same way; the
+few rows whose p_play moved are counted in the stats (`reads_om`). Base is then refitted each week
 on earlier weeks (own_model_eval.walk, Stage 11's machinery) and scored against the control walk on identical rows.
 """
 from __future__ import annotations
@@ -39,7 +40,7 @@ POS3 = ("RB", "WR", "TE")
 TOPN = {"RB": 24, "WR": 36, "TE": 12}
 BANDS = {"weeks 1-6": (1, 6), "weeks 7-12": (7, 12), "weeks 13-18": (13, 18)}
 DIR = A.OUT / "b"
-FEATS = sorted({n for p in POS3 for n in OM.FEATURES[p] if not n.startswith(("om_", "ecr_", "nw_"))})
+FEATS = sorted({n for p in POS3 for n in OM.FEATURES[p]})     # om_* too: the healthy-game cuts move them
 OM_READS = ("status", "practice", "implied", "p_play", "p_play_roles", "opp_qb", "qb_own", "played", "pos", "team")
 SOUND = "a measured setting of an input the Base model already reads"
 _R = None

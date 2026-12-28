@@ -1,6 +1,7 @@
 """Key role, group B: the matrix rows under a constant's value (research only; offline; nothing live changes).
 
     python3 scripts/dev/keyrole/b_rows.py build TAG [FAM ...]     # every week 2020-26, 3 seasons at a time
+    python3 scripts/dev/keyrole/b_rows.py ext TAG FAM=value ...      # a logged grid extension
     python3 scripts/dev/keyrole/b_rows.py joint TAG '{"2022": {"model.TEAM_WINDOW": 6, ...}, ...}'
 
 For every (season, week) of the training rows, matrix.week_rows is run once as it is (the reference) and once per
@@ -200,6 +201,14 @@ if __name__ == "__main__":
     cmd, tag = sys.argv[1], sys.argv[2]
     if cmd == "build":
         build(tag, variants(sys.argv[3:] or list(FAMS)))
+    elif cmd == "ext":       # named values only (a grid extension): FAM=value ...
+        V = {}
+        for a in sys.argv[3:]:
+            f, v = a.split("=")
+            v = float(v)
+            assert v in GRID[FAMS[f]]["grid"], a
+            V[vname(f, v)] = {FAMS[f]: v}
+        build(tag, V)
     elif cmd == "joint":
         cfg = json.loads(sys.argv[3])
         build(tag, {f"JOINT_{y}": st for y, st in cfg.items()})
