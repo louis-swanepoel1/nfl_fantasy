@@ -1,0 +1,72 @@
+Calib-season, step 3 (round 3, task r3-t3-wr3-qbk-step3): what blend-train needs after this branch merges
+Written 28 Dec 2026 (SAST). Nothing here has been run against blend-train; nothing is pushed. The owner approves each push.
+
+OUTCOME OF STEP 3: NOT SHIPPED. own_model.RIDGE WR stays 1 (derived_calib.ON own_model.RIDGE = QB, DEF) and
+own_model.DERIVED_QB stays False. The registered guard (served_rb_te_guard) failed at TE: pooled served TE miss
+-0.013% (z -1.21, under the sound bar of -1), top-12 rows z -1.87, close-pair pick-right -0.25 points (SE 0.14).
+The primary (served WR, seed mean of 3) passed on the sound path (z -0.10, rows whose Base member moved z +0.69).
+A guard failure stops the step (registration of 27 Dec 2026). Details: reports/calib_season_on.md, "Step 3".
+
+WHY BLEND-TRAIN STILL NEEDS A PUSH
+- This branch has own_model.FIELDS_VERSION 22 (task 2, K/DEF priors on minus two; owner, 28 Dec 2026: "On, minus the
+  two shaky ones (Recommended)"). blend_model.champion_version hashes FIELDS_VERSION, so every export fitted at 21 is
+  refused by the live loader at 22.
+- Checked 28 Dec 2026, about 13:50 SAST, live loader (train_weekly.check_export, build 2026 Week 16) with numpy hidden,
+  data/models as on main:
+    RB REFUSED  ExportMismatch champion_version: export '3c9551c1c2dd1b8f', now 'a7808ac297b444b9'
+    WR REFUSED  ExportMismatch champion_version: export '0e9e1d6ba509efc7', now '524e0c0a7fa8026e'
+    TE REFUSED  ExportMismatch champion_version: export '13bb99e16aca6b83', now '4c981f5df3ec0d4d'
+  blend-train head ca55a27d ("Blend exports as of 2026 week 16", 26 Dec 2026 18:25 SAST; still the head at 13:40 SAST
+  on 28 Dec, git ls-remote) holds the same three champion versions, so it is refused too.
+- So, IF THE PR MERGED AS IT IS, ALL THREE BLEND POSITIONS (RB, WR, TE) WOULD FALL BACK TO own_model, with the page
+  warning, until version-22 exports land. The Tuesday training job would also stop at preflight
+  (train_weekly: "the champion's walk-forward numbers were made under own_model FIELDS_VERSION 21, now 22").
+- No RB, WR or TE input moves between 21 and 22 with step 3 off: task 2 built the 12 boards with the version held at 21
+  and the K/DEF switch on and no QB/RB/WR/TE number moved; no Blend matrix (mat_RB/WR/TE.npz of the arms), store
+  or export names om_k_ppa, def_nq_late or def_nq_r1 (checked in this task). The rebuild is a re-key at today's
+  values, not a refit of new inputs.
+
+WHAT THE BLEND NEEDS: a rebuild at FIELDS_VERSION 22 with today's values (stores, walk-forward files, exports)
+Arm to start from: /tmp/claude-0/s/411218860976/scratchpad/calibon/arms/V21 (today's values at version 21, rows to
+2026 Week 15, head ca55a27d's walk-forward choices and 2026 labels). From the worktree:
+
+  . scripts/dev/calibseason/step3_env.sh
+  # 1. an arm with this branch's code (version 22, WR shrink off, DERIVED_QB off, K/DEF on)
+  A=$ARMS/V22b; rm -rf $A; cp -a $ARMS/V21 $A; (cd $TREE && git archive HEAD) | tar -x -C $A
+  sed -i 's/OM\.RIDGE\.get(pos, 1\.0)/OM.ridge(pos)/' $A/scripts/train_blend.py $A/scripts/blend_model.py \
+      $A/scripts/dev/bakeoff/setup_champ.py      # optional: a no-op while WR is off (OM.ridge(WR) = 1)
+  # 2. stores and the champion walk at 22, then the matrices (step3_arms.sh's store and champ functions)
+  cd $A && for s in store labels; do $P scripts/dev/train_weekly.py _step $s $SEASON $WEEK; done
+  cp $HEADLB .cache/fstore/lb_2026.jsonl.gz
+  # champion walk: step3_arms.sh champ() (setup_champ.py with train_weekly.pin_last_week 2026 15), then
+  $P scripts/dev/train_weekly.py _step matrices $SEASON $WEEK
+  # 3. check the matrices equal V21's at RB, WR and TE (calibon/matdiff.py V21 V22b: expect 0 moved columns)
+  # 4. walk-forward files: with 3 at 0, carry V21's numbers retagged 21 -> 22 (as wr_carry_on retagged 20 -> 21);
+  #    otherwise refit them (scripts/dev/splitr4/arm.sh wf V22b <POS> 1, about 20-50 minutes a position)
+  # 5. exports and the loader
+  $P scripts/dev/train_weekly.py _step current 2026 15
+  $P scripts/dev/train_weekly.py _step verify 2026 15
+  # then copy .cache/../data/models/blend_RB|WR|TE into the branch (the PR's data/models), and run the live loader
+  # with numpy hidden (PYTHONPATH=/tmp/claude-0/s/411218860976/scratchpad/nonp): RB, WR and TE must all load.
+  # 6. the push list proper: save-store on a copy of blend-train's files
+  B=$(mktemp -d); cp -a $C/bt_head/. $B/
+  $P scripts/dev/train_weekly.py save-store $B
+  diff -rq $C/bt_head $B      # the files that would change; write them below, with the head commit and SAST time
+
+AFTER THE MERGE (in wr_carry_on.md's order; never done by an agent)
+1. Merge first: main's code must read version 22 before the stores arrive (the PR carries the version-22 exports in
+   data/models from step 5, so the board does not fall back in between).
+2. From a checkout of the merged branch with arm V22b's stores:
+   python3 scripts/dev/train_weekly.py save-store <a checkout of origin/blend-train>
+   Check first that origin/blend-train is still ca55a27d (git ls-remote origin blend-train); if the weekly job moved
+   it, rebuild the arm from the new head before saving.
+3. Commit on blend-train; push ONLY WITH THE OWNER'S OK (owner, 27 Dec 2026: "... WR shrink 1 -> 3": the blend-train
+   push needs the owner's OK).
+4. Then one dispatch of train_blend.yml with force: true, before the next Tuesday run (Tuesday 15:17 SAST), to bring
+   the stores to the latest graded week (the arm ends at 2026 Week 15).
+
+STATE AT THIS COMMIT
+- blend-train untouched: origin/blend-train = ca55a27d5e0a8a89a007f66131c50fcbe9bd4dc9 (git ls-remote, 28 Dec 2026).
+- data/models as on main (version-21 exports); no store, walk-forward file or export rebuilt by this task.
+- The decision this needs from the owner: OK to run steps 1-6 above (an agent can do 1-5 and the dry-run diff), and
+  then OK to push.

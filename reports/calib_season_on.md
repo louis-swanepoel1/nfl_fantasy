@@ -559,3 +559,75 @@ Owner, 28 Dec 2026: "On, minus the two shaky ones (Recommended)". Full write-up:
   Panthers DEF 8.8 → 11.2, ten other defenses -0.1 to -0.2; no claim step added or removed.
 - Player-effect files re-stamped 21 → 22 (not re-run); task 3 re-runs them after the WR shrink.
 - Gate: 4,500 tests OK with numpy (3 skipped) and numpy hidden (104 skipped); mutations 6 of 6 caught; docs_check 0 missing.
+
+## Round 3, step 3: WR shrink 3 and QB_K 6, scored on three seeds (28 Dec 2026): NOT SHIPPED
+
+**Outcome.** The primary passes (sound path), but the registered guard fails at TE and at RB, and a guard failure
+stops the step (registration of 27 Dec 2026, unchanged). So `own_model.RIDGE` WR stays 1 (`derived_calib.ON`
+own_model.RIDGE = QB, DEF), `own_model.DERIVED_QB` stays False, and `FIELDS_VERSION` stays 22 (task 2's bump for the
+K/DEF priors). No code, data, export or store changed in this step. The failure comes from `DERIVED_QB` (QB_K 6)
+alone: `qbk6_alone` reproduces the guard's RB and TE numbers to the digit, and WR 3 alone is level.
+
+Rows: Blend-served number (this week's row) on identical graded rows 2021 to 2026 Week 15, the seed mean over tree
+seeds 1, 2 and 3 a side, SE clustered by team-game, seasons equal; close-pair pick-right among the control's top
+36 WR / 24 RB / 12 TE a week (pairs within 3 points). The no-change control scored exactly 0 at WR, RB and TE (not
+recorded). Scorer: `scripts/dev/wrcarry/score.py seeds`; views in `calibon/views/`, outputs in `calibon/r3score/`.
+
+### Miss size and pick-right (z against V21; + = better)
+
+| Variant | Pos | MAE before -> after | Pooled | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Targeted | Close-pair pick-right | Call |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **primary** `served_wr_seedmean_v22_vs_v21` | WR | 4.4590 -> 4.4590 | -0.001% (z -0.10) | -0.31 | +0.31 | -0.61 | +0.40 | +0.60 | -0.57 | Base moved (6,608 rows) +0.010% (z +0.69); top 36 z -1.28 | 54.86% -> 54.91% (+0.04, SE 0.05) | sound path: SHIP |
+| guard `served_rb_te_guard` | TE | 2.9368 -> 2.9372 | -0.013% (z **-1.21**) | +0.15 | +0.04 | +1.40 | **-4.35** | +0.18 | +0.12 | top 12 z -1.87 (Base member moves under 0.05 everywhere) | 57.43% -> 57.18% (-0.25, SE 0.14) | no path: **STOP** |
+| guard, against V21 RB refitted fresh | RB | 4.4486 -> 4.4486 | -0.000% (z -0.10) | +0.01 | +0.92 | -1.49 | +1.01 | +1.80 | -1.20 | Base moved (71 rows) -0.239% (z **-1.01**); top 24 z -1.27 | 54.61% -> 54.57% (-0.03, SE 0.05) | no path: **STOP** |
+| guard, against V21 RB as built (head-based) | RB | 4.4486 -> 4.4486 | +0.000% (z +0.06) | +0.01 | +0.92 | -1.49 | +1.01 | +1.80 | -0.90 | Base moved z -1.01; top 24 z -1.10 | -0.03 (SE 0.05) | no path |
+| `wr3_alone` (WR 3, version 21) | WR | 4.4590 -> 4.4590 | -0.001% (z -0.15) | +0.29 | -0.60 | -0.32 | +1.21 | +0.30 | -1.25 | Base moved (6,585) z -0.08; top 36 z -0.07 | +0.00 (SE 0.03) | diagnostic |
+| `qbk6_alone` (QB_K 6, version 22) | WR | 4.4590 -> 4.4590 | -0.000% (z -0.01) | -1.23 | +0.72 | -0.50 | +0.02 | +0.52 | -0.31 | top 36 z -1.43 | +0.05 (SE 0.05) | diagnostic |
+| `qbk6_alone` | TE | as the guard, to the digit | -0.013% (z -1.21) | +0.15 | +0.04 | +1.40 | -4.35 | +0.18 | +0.12 | top 12 z -1.87 | -0.25 (SE 0.14) | diagnostic |
+| `qbk6_alone` | RB | as the head-based guard, to the digit | +0.000% (z +0.06) | | | | | | | Base moved z -1.01 | -0.03 (SE 0.05) | diagnostic |
+
+- **Primary pick-right by season** (close pairs, points): 2021 -0.05, 2022 +0.11, 2023 -0.20, 2024 +0.18, 2025 +0.25,
+  2026 -0.09. Each seed alone: z -0.24, -0.10, +0.14. Expected realised gain 0.
+- **TE 2024 is below z -2 on the seed mean only** (seeds: -1.32, -3.90, -2.00), so by the seed clause it does not block;
+  TE fails on the pooled bar (z -1.21 against the sound path's -1), not on a season. TE pick-right by season: 2021
+  -0.24, 2022 -0.42, 2023 -0.34, 2024 -0.42, 2025 +0.18, 2026 -0.31 points.
+- **RB** fails on the rows it targets: the 71 rows whose Base member moved 0.05+ read -0.24% (z -1.01), just under the
+  sound path's -1. Pooled RB is level.
+- **`seed_noise`** (V21 seed 1 against seeds 2 and 3, no change): WR -0.005% (z -0.30) and -0.016% (z -0.92); RB +0.011%
+  (z +1.19) and +0.012% (z +1.32); TE +0.019% (z +0.80) and -0.004% (z -0.16). Every move above is inside a reseed's
+  noise except TE's 2024 on two seeds.
+- **Base QB:** `DERIVED_QB` moves no QB row. Shown on the code path rather than with a fresh walk (the step had
+  already stopped): `QB_VALUES` holds only `QB_K`, which `qbv` reads only in `History.qb_index`'s volume shrink; that
+  index is read for RB/WR/TE rows (`_team_qb`, `_cr_ratio`, the by-team skill loop) and, for DEF rows, only its
+  `starts` count, which `QB_K` does not touch; `own_model.FEATURES["QB"]` holds none of the `_QBV` fields.
+
+### `rb_v21_head_parity` (registered in round 3 before any score)
+
+V21's RB seed-1 file equals blend-train head ca55a27d's `wf/RB.json.gz` apart from 2026 Week 15 (99 weeks; every
+series' differing keys are 2026 Week 15 keys; A3, E4, H1, H3, L5, R3m and champ equal throughout). Because the RB
+guard then landed within 1 of a bar (targeted z -1.01), V21's RB was refitted from an empty file on all three seeds
+(`calibon/r3_v21rb_fresh.sh`, every week's source tag cleared so each week refits, the head's grid choices kept;
+13:42-14:49 SAST). The fresh refit reproduces 2021-2025 exactly and moves 2026 only; the guard reads the same
+(above). The caveat is closed: the RB result is not rebuild noise.
+
+### Arms still valid after task 2 (K/DEF on minus two, version 22)
+
+The arms were built with `derived_kdef` off. No Blend input reads the K/DEF fields that switch moves: the arms'
+matrices (`mat_RB/WR/TE.npz`) and `data/models/blend_RB|WR|TE` name none of `om_k_ppa`, `def_nq_late`, `def_nq_r1`;
+`blend_model.py`, `blend_live.py` and `train_weekly.py` read none of them (`fs_live.neutral` zeroes `def_nq_late` on a
+DEF row only); task 2 found no `data/training` pack stores them, and its boards with the version held at 21 moved no
+QB/RB/WR/TE number. K and DEF are not Blend positions.
+
+### What follows (switch states at this commit)
+
+- `derived_calib.ON["own_model.RIDGE"]` = ("QB", "DEF"); `own_model.DERIVED_QB = False`; `FIELDS_VERSION = 22`;
+  `derived_kdef.ON = True`; `sim.RANGE_SEASON_SHARE` on. Pinned by `tests/test_derived_calib.py` and
+  `tests/test_derived_qb.py` (both already pin the off state; nothing new to pin).
+- **At version 22 the Blend exports on main are refused.** Live loader with numpy hidden, `data/models` as on main,
+  build 2026 Week 16: RB, WR and TE all `ExportMismatch champion_version` (blend-train head ca55a27d holds the same
+  versions). If the PR merged as it is, all three positions would serve own_model, with the page warning, until
+  version-22 exports land, and the Tuesday job would stop at preflight. What the Blend needs (a rebuild at 22 with
+  today's values, the exact commands, push only with the owner's OK): `reports/calib_season_blend_train_push.txt`.
+- **For the owner:** WR shrink 3 is level on its own (z -0.15) and could go on by itself at the same rebuild; QB_K 6
+  costs TE (pooled z -1.21, pick-right -0.25 points) and stays off. Neither is switched without the owner's word.
+- `replay_week16` not run (nothing to replay); recorded with the reason.
