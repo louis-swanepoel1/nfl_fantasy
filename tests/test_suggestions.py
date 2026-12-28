@@ -523,7 +523,7 @@ class KdefHoldWords(unittest.TestCase):
     holds for two reasons (a refused stream and a refused switch, both "Keep Chiefs: ...") names DEF and
     Chiefs once; a best row with no gain over its drop is never "+0.0 a week over"."""
 
-    NEG_OVER = r"(?<![\w.])([-\u2212]\d+(\.\d+)?|[+]?0(\.0+)?)\s+(\w+\s+){0,3}over\b"
+    NEG_OVER = r"(?<![\w.$])([-\u2212]\d+(\.\d+)?|[+]?0(\.0+)?)\s+(\w+\s+){0,3}over\b"
 
     def board(self):
         b = board()

@@ -2894,7 +2894,8 @@ def spare_kdef(ctx: Ctx, players: list[dict], wk: int) -> list[dict]:
                         "flags": list(sp_.get("flags") or []) + [{
                             "code": "spare", "level": "info",
                             "text": f"spare {pos}: {kept['name']} is better; "
-                                    f"{sp_['name']} adds {r['value']:.1f} a week over him"
+                                    + (f"{sp_['name']} adds {r['value']:.1f} a week over him" if round(r["value"], 1) > 0
+                                       else f"{sp_['name']} adds nothing over him")   # never "0.0 ... over"
                                     + (f" (W{', W'.join(map(str, add_w))})" if add_w else "")}]})
     return out
 

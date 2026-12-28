@@ -1001,6 +1001,10 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
         fit = _card("k2", "K", 8.0, team="BBB", name="Fit Kicker")
         spares = waivers.spare_kdef(self.ctx, [waivers.as_drop(self.ctx, p, 12) for p in (hurt, fit)], 12)
         self.assertEqual([(x["id"], x["spare_of"], x["ros"]["value"]) for x in spares], [("k1", "Fit Kicker", 0.0)])
+        # Worth nothing: the words say so, never "adds 0.0 a week over him" (28 Dec 2026, Week 16 boards).
+        txt = next(f["text"] for f in spares[0]["flags"] if f["code"] == "spare")
+        self.assertIn("Hurt Kicker adds nothing over him", txt)
+        self.assertNotRegex(txt, StreamOffWords.NEG_OVER)
         raw = waivers.spare_kdef(self.ctx, [hurt, fit], 12)                   # without the rule
         self.assertEqual([x["id"] for x in raw], ["k2"])
 
@@ -1662,7 +1666,7 @@ class StreamOffWords(unittest.TestCase):
     reason, the plan's skipped line and the card name the plan's own reason, never a zero or negative
     'over'; the switch is named only when it is the number the stream had to beat this week."""
 
-    NEG_OVER = r"(?<![\w.])([-\u2212]\d+(\.\d+)?|[+]?0(\.0+)?)\s+(\w+\s+){0,3}over\b"
+    NEG_OVER = r"(?<![\w.$])([-\u2212]\d+(\.\d+)?|[+]?0(\.0+)?)\s+(\w+\s+){0,3}over\b"
     cheap = [{"player_id": "C", "name": "Cheap", "pos": "WR", "ros": 0.0, "starter": False, "cost": 0.0}]
     cand = staticmethod(StreamDrops.cand)
 
@@ -1738,6 +1742,23 @@ class StreamOffWords(unittest.TestCase):
         out = self.run_plan(out)
         txt = [a["text"] for a in out["defense"]["advice"]]
         self.assertEqual(len(txt), len(set(txt)), txt)
+
+
+class StartWordsUnderMine(unittest.TestCase):
+    """bid_value's marks for a start that projects under the man he replaces (a K/DEF switch drops mine,
+    so he starts at -0.6): "0.6 under Saints", "level with Saints", never "-0.6 over Saints"."""
+
+    def test_signed_words(self):
+        import re
+        import bid_value
+        slots = ["DEF"]
+        for theirs, want in ((7.4, "0.6 under Saints"), (8.0, "level with Saints"), (9.0, "+1.0 over Saints")):
+            roster = [{"id": "Saints", "pos": "DEF", "weekly": {16: 8.0, 17: 6.0}, "p_play": 1.0, "sd": 1.0}]
+            cand = {"id": "b", "pos": "DEF", "weekly": {16: theirs, 17: 9.0}, "p_play": 1.0, "sd": 1.0}
+            imp = bid_value.importance(roster, cand, drop_id="Saints", slots=slots, current=16, faab_left=100,
+                                       market={"likely": 1, "p25": 0, "p75": 2}, sims=0)
+            self.assertIn(want, imp["why"], imp["why"])
+            self.assertNotRegex(imp["why"], StreamOffWords.NEG_OVER)
 
 
 class StreamDropOverTheBestFreeAgent(unittest.TestCase):
