@@ -747,6 +747,12 @@ every RB/WR/TE number moves, by the fallback above. To isolate the switch, "afte
 never on the page) now reads "Opponent's new starter: no career start, a late pick"; CLAUDE.md's Adopted inputs line
 corrected (old line archived at the end of `reports/rules_detail.md`). No public board carries "career backup".
 
+**Player-effect files at 22.** `data/training/player_effect.json.gz` (WR, RB, TE cfg) and
+`reports/research_player_effect.json` (`champion.fields_version`) were re-stamped 21 → 22, not re-run: the switch moves
+no RB, WR or TE number (boards above), so their residuals are the version-21 ones. QB's pack cfg is stale since the
+QB ridge went on (step 1) and is left as it was. Task 3's WR shrink changes WR residuals: re-run
+`scripts/research_player_effect.py pack` (and its main and banded runs) then.
+
 ## Every variant
 
 `protocol.registry_table` of `reports/registry/kdef_priors_20261228.jsonl`: every registered variant and its result.
