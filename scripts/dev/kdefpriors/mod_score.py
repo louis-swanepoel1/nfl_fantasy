@@ -165,9 +165,13 @@ def derive(idea, L, today, season, week, cl, target, sound, cells=None, record=T
         ok &= ~np.isnan(x)
     seasons = sorted(int(s) for s in np.unique(season[ok]))
     npred, picks, nxt = nested(L, season, seasons, today, ok)
+    tdict = target if isinstance(target, dict) else {v: target for v in L}     # {value: its targeted rows}
+    target = np.zeros(len(season), bool)
+    for s, v in picks.items():
+        target |= tdict[v] & (season == s)
     prim = compare(L[today], npred, season, cl, seasons, ok, target, sound)
     rd = readings(L, season, cl, seasons, today, ok)
-    fixed = {lab_of(v): compare(L[today], L[v], season, cl, seasons, ok, target, sound) for v in sorted(L)}
+    fixed = {lab_of(v): compare(L[today], L[v], season, cl, seasons, ok, tdict[v], sound) for v in sorted(L)}
     cl_out = {}
     masks = {n: f(week) for n, f in BANDS.items()}
     masks.update(cells or {})
