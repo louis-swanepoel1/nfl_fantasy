@@ -29,7 +29,9 @@ RAW = ROOT / ".cache" / "seasonwt" / "raw"
 REG = ROOT / "reports" / "registry" / "kdef_priors_20261228.jsonl"
 RES = ROOT / "reports" / "research_kdef_priors.json"
 IDEA, TODAY = "kdef_priors.kdef.RECENT_WEEKS", 3
-GRID = [1, 2, 3, 4, 5, 6, 7, 8, 17]          # 17 = any earlier week of the season (the bound)
+GRID = [0, 1, 2, 3, 4, 5, 6, 7, 8, 17]       # 17 = any earlier week of the season (the bound)
+ROUND2 = [0]     # added after the first read put the pick on the edge (1): 0 = nobody counts as recent, the rule falls
+#                  to "the only candidate, else the latest to kick for the team" (the lower bound)
 SEASONS = list(P.seasons_for("K", wide=True))
 SPEC = (f"kdef.RECENT_WEEKS (a kicker who kicked for his team within this many weeks is its kicker), today {TODAY}. "
         f"Grid {GRID} (17 = any earlier week this season, the bound; integers: no half step). No served K number reads "
@@ -221,10 +223,15 @@ if __name__ == "__main__":
     reg = P.Registry(REG)
     if reg.primary(IDEA) is None:
         reg.register(IDEA, "nested_wf", SPEC, primary=True)
-        for k in GRID:
+        for k in [k for k in GRID if k not in ROUND2]:
             reg.register(IDEA, f"fixed {k}", f"Diagnostic (fixed_grid): k = {k} held for every season."
                          + (" Today's value: the control." if k == TODAY else ""), primary=False)
         for d in ("cells", "six_season_only"):
             reg.register(IDEA, d, f"Diagnostic of {IDEA}: {d} (as the primary's spec defines it).", primary=False)
+    for k in ROUND2:
+        if reg.entry(IDEA, f"fixed {k}") is None:
+            reg.register(IDEA, f"fixed {k}", f"Round 2 (the first read's pick, 1, is the grid's edge: extended): k = {k} "
+                         "held for every season; it joins the nested pick's grid. 0 = nobody counts as recent (the "
+                         "lower bound).", primary=False)
     if sys.argv[1:2] == ["score"]:
         score()
