@@ -850,7 +850,7 @@ class Parity(unittest.TestCase):
         train = (D.season < s) | ((D.season == s) & (D.week < w))
         om = OM.OwnModels([r for r, k in zip(rows, train) if k], s)
         for pos in OM.POSITIONS:
-            m = E.fit_np(D, cols, train, pos, s, OM.FEATURES[pos], OM.RIDGE[pos], True)
+            m = E.fit_np(D, cols, train, pos, s, OM.FEATURES[pos], OM.ridge(pos), True)
             test = D.trainable & (D.season == s) & (D.week == w) & (D.pos == pos)
             got = E.predict_np(D, cols, m, test, pos)
             want = [om.predict(rows[i])[0] for i in np.where(test)[0]]
@@ -1280,7 +1280,7 @@ class RankGate(unittest.TestCase):
         train = (D.season < s) | ((D.season == s) & (D.week < w))
         om = OM.OwnModels([r for r, k in zip(rows, train) if k], s)
         for pos in OM.SKILL:
-            pair = E.fit_gated(D, cols, train, pos, s, OM.FEATURES[pos], OM.RIDGE[pos])
+            pair = E.fit_gated(D, cols, train, pos, s, OM.FEATURES[pos], OM.ridge(pos))
             test = D.trainable & (D.season == s) & (D.week == w) & (D.pos == pos)
             got = E.predict_gated(D, cols, pair, test, pos, OM.FEATURES[pos])
             want = [om.predict(rows[i])[0] for i in np.where(test)[0]]
@@ -1618,8 +1618,8 @@ class Calibration(unittest.TestCase):
                 OM.CALIB_MODE = mode
                 om = OM.OwnModels([r for r, k in zip(rows, train) if k], s)
                 for pos in OM.CALIB_POS:
-                    m = E.fit_np(D, cols, train, pos, s, OM.FEATURES[pos], OM.RIDGE[pos], True)
-                    m2 = E.fit_np(D, cols, train, pos, s, OM.FEATURES[pos], OM.RIDGE[pos], True,
+                    m = E.fit_np(D, cols, train, pos, s, OM.FEATURES[pos], OM.ridge(pos), True)
+                    m2 = E.fit_np(D, cols, train, pos, s, OM.FEATURES[pos], OM.ridge(pos), True,
                                   opts={"calib_mode": mode})
                     test = D.trainable & (D.season == s) & (D.week == w) & (D.pos == pos)
                     want = [om.predict(rows[i])[0] for i in np.where(test)[0]]

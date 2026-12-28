@@ -305,6 +305,8 @@ below. It does not need to rebuild them.
   - Started 01:32 SAST, with about 15 to 20 minutes per seed per position.
   - After that, `WR3` (from V21 after labels, WR 3 on) and `QBK6` (from V22 after labels, WR shrink off) each get
     the champion walk, the matrices and seed 1 only: WR for WR3; WR, TE and RB for QBK6.
+    The scratch build stops at seed 1 for these two arms. Round 3 fits seeds 2 and 3 for both before reading them
+    (owner, 27 Dec 2026, "Harness: Build both (Recommended)": three seeds by default for retrained arms).
   - `ALLDONE` is expected around 03:00 SAST.
 
 ### Checks already read (no points involved)
@@ -335,15 +337,18 @@ below. It does not need to rebuild them.
 2. Views: one folder per arm and seed, holding `mat` (a link to the arm's `.cache/blend/mat`) and `wf` (seed 1:
    `wf_new`; seed k: `wf_seedk`):
    `for a in V21 V22; do for s in 1 2 3; do d=$C/views/${a}s$s; mkdir -p $d; ln -sfn $C/arms/$a/.cache/blend/mat $d/mat; w=wf_seed$s; [ $s = 1 ] && w=wf_new; ln -sfn $C/arms/$a/.cache/blend/$w $d/wf; done; done`
-   Do the same for `WR3s1` and `QBK6s1` from `wf_new`.
+   Do the same for `WR3` and `QBK6`, seeds 1 to 3, once their seeds 2 and 3 are fitted (step 3, diagnostics).
 3. Score. Use `S="WRCARRY_REG=reports/registry/calib_season_on_20261227.jsonl WRCARRY_IDEA=ridge_wr_qbk_v22"` and
    the venv python `$P`:
    - control (must print an exactly-zero result; not recorded): `score.py seeds WR $V21 $V21`
    - primary: `score.py seeds WR $V21 $V22 served_wr_seedmean_v22_vs_v21 --record`
    - guard (a failure stops the step): `score.py seeds RB $V21 $V22 served_rb_te_guard --record` and `... seeds TE ...`
    - `seed_noise`: record each result's `noise` field, for WR, RB and TE.
-   - diagnostics, seed 1 only, and say so: `score.py seeds WR $C/views/V21s1 $C/views/WR3s1 wr3_alone --record`;
-     `qbk6_alone`: the same for WR, RB and TE against QBK6s1.
+   - diagnostics, three seeds each (owner, 27 Dec 2026: three seeds by default for retrained arms). First fit seeds
+     2 and 3 for `WR3` (WR) and `QBK6` (WR, TE, RB) as `step3_arms.sh` does for V21 and V22, and make their views.
+     Then `score.py seeds WR $V21 $C/views/WR3s1,$C/views/WR3s2,$C/views/WR3s3 wr3_alone --record`; `qbk6_alone`:
+     the same for WR, RB and TE against the three QBK6 views. If a seed cannot be fitted, record the diagnostic on
+     the seeds there are and say why in the report.
    - Here `$V21 = $C/views/V21s1,$C/views/V21s2,$C/views/V21s3` and `$V22` is the same for V22.
    - The `seeds` mode applies the registered ship rule with the seed clause: a season blocks only if it is below
      z -2 on the seed mean and on each seed alone.
@@ -371,3 +376,35 @@ below. It does not need to rebuild them.
   from c7498b23.
 - Tools committed in 1d720cdf: the `seeds` mode of `scripts/dev/wrcarry/score.py` and
   `scripts/dev/calibseason/step3_arms.sh`.
+
+## Project manager's review (28 Dec 2026)
+
+Where the round stands: step 1 is on and passes; step 2 is scored and off, waiting for the owner; step 3 is a
+checkpoint with no score. The round as a whole is not finished.
+
+The fresh checker re-ran both scorers and got the workers' numbers exactly. It found four gaps:
+
+1. **Four numpy-only parity tests failed with step 1 on** (`test_own_model` Parity and Calibration, `test_calibrate`
+   Parity, two each). The numpy twins were handed `own_model.RIDGE[pos]` (1) while the live fit reads
+   `own_model.ridge(pos)` (QB 1000, DEF 100), and `calibrate.walk` defaulted to ridge 1 while `matrix.fit` reads
+   `matrix.ridge(positions)`. Closed: the tests pass `OM.ridge(pos)`, and `calibrate.walk` with no ridge given reads
+   `matrix.ridge(positions)` (with the part off that is 1.0, as before). No served number changes; the gate is
+   re-run in both modes: with numpy 4467 tests OK (3 skipped), numpy hidden 4467 tests OK (104 skipped).
+2. **The range season weights are off although the owner's 27 Dec answer turned them on.** Open. The answer was
+   given before the win-odds result existed (Brier z -2.06 against a registered bar of -1), and the registered rule
+   for that case is "set back off and put to the owner". Main's behaviour is unchanged while it is off. It needs the
+   owner's word either way; until then no decision line backs the off state.
+3. **`data/sim_params.json` and `data/range_params.json` were fitted with the QB and DEF shrink at 1.** Open. Step 1
+   left them for step 2's refit, and step 2 restored both when its switch went back off. The size is small (the QB
+   mean moves 0.24% and the DEF mean 0.09%, so the fitted spreads move by about that), but it is an estimate, not a
+   measurement. A refit today also takes in the pre-kickoff projections file rebuilt after 23 Dec, so it is not a
+   like-for-like refresh and must be scored first (card pinball and win-odds Brier, before and after). Round 3 does
+   one refit, with or without the new season weights as the owner answers, and scores it before committing.
+4. **The two single-change diagnostics were planned on one tree seed.** Closed in the plan above: round 3 fits seeds
+   2 and 3 for the WR3 and QBK6 arms and records both diagnostics on three seeds.
+
+Switches at this commit: `derived_calib.ON` `own_model.RIDGE` = QB and DEF (owner, 27 Dec); WR not on
+(FIELDS_VERSION still 21, as the decision's "at the next FIELDS_VERSION bump"); `matrix.RIDGE` on (benchmark only);
+`sim.SEASON_SHARE` off (gap 2); `own_model.DERIVED_QB` False and FIELDS_VERSION 21 as on main. No data file, export
+or blend-train change. No step ran on Opus because of a Fable limit.
+

@@ -206,7 +206,7 @@ def weeks_of(season: int) -> list[int]:
 GROUP_POS = {g: tuple(p for p, gg in M.GROUPS.items() if gg == g) for g in ("skill", "QB", "K", "DEF")}
 
 
-def walk(D: Data, season: int, models: dict, scheme: Scheme = DEFAULT, ridge: float = 1.0,
+def walk(D: Data, season: int, models: dict, scheme: Scheme = DEFAULT, ridge: float | None = None,
          weeks: list[int] | None = None) -> dict[str, np.ndarray]:
     """Walk-forward predictions for `season`. `models` maps a label to a function
     pos -> ("raw", field) or (positions, names[, ridge[, calibrate]]). Returns
@@ -232,7 +232,8 @@ def walk(D: Data, season: int, models: dict, scheme: Scheme = DEFAULT, ridge: fl
                     out[label][test] = D.raw(sp[1])[test]
                     continue
                 positions, names = sp[0], sp[1]
-                lam = sp[2] if len(sp) > 2 and sp[2] is not None else ridge
+                # no ridge given: the one matrix.fit reads (matrix.ridge: RIDGE, or derived_calib's per position)
+                lam = sp[2] if len(sp) > 2 and sp[2] is not None else (M.ridge(positions) if ridge is None else ridge)
                 key = (positions, tuple(names), lam)
                 if key not in cache:
                     cache[key] = fit_np(D, train, positions, season, list(names), scheme, lam)
