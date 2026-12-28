@@ -48,6 +48,7 @@ import statistics
 from collections import defaultdict
 from pathlib import Path
 
+import derived_calib as _DC
 import healthy_share as HS
 import status as AV
 
@@ -266,6 +267,12 @@ FALLBACK = {"xfp": ("vol", "recent", "om_shr"), "recent": ("vol", "om_shr"), "qb
             "opp_x_imp": ("om_opp_x_imp",)}
 
 RIDGE = {"QB": 1.0, "RB": 1.0, "WR": 1.0, "TE": 1.0, "K": 1.0, "DEF": 1.0}
+
+
+def ridge(pos: str) -> float:
+    """The ridge a position's fit reads: RIDGE[pos], or the derived value behind derived_calib's switch
+    (off: today's). Fits and every cache fingerprint read this, never RIDGE directly."""
+    return _DC.get("own_model.RIDGE", RIDGE.get(pos, 1.0), pos)
 # How each position's shown number is fitted (the mean, mean_pts, is the ridge fit in every mode):
 #   "mean_shift"  ridge on squared error, then the median shift (CALIB_MODE);
 #   "median"      a direct median fit: least absolute deviation on the same inputs with the same ridge
@@ -1960,7 +1967,7 @@ def fit_median(rows: list[dict], pos: str, current: int, m: dict, iters: int | N
     k = len(names)
     X = [[1.0] + [(x[i] - m["mu"][i]) / m["sd"][i] for i in range(k)] for x in xs]
     y = [float(r["actual"]) for r in data]
-    lam = RIDGE.get(pos, 1.0) * tw / len(data)
+    lam = ridge(pos) * tw / len(data)
     beta = list(m["beta"])
     for _ in range(LAD_ITERS if iters is None else iters):
         a = [w / max(abs(yy - sum(b * z for b, z in zip(beta, r))), LAD_EPS) for r, yy, w in zip(X, y, wts)]
@@ -2008,7 +2015,7 @@ def uses_ranks(r: dict, names=None) -> bool:
 
 def median_cfg(pos: str) -> list:
     """The constants a cached median fit was made under: a file made under others is never read."""
-    return [FIELDS_VERSION, LAD_EPS, LAD_ITERS, RIDGE.get(pos, 1.0)]
+    return [FIELDS_VERSION, LAD_EPS, LAD_ITERS, ridge(pos)]
 
 
 FIT_EARLIER = "median_earlier_fit"     # the label of a fast build serving an earlier week's median fit
@@ -2024,7 +2031,7 @@ def median_key(m: dict, pos: str) -> str:
     """Fingerprint of a median fit's training data and settings: the ridge solution (a function of
     every training row and weight), the inputs and the fit's constants."""
     import hashlib
-    blob = json.dumps([FIELDS_VERSION, pos, m["names"], m["n"], LAD_EPS, LAD_ITERS, RIDGE.get(pos, 1.0),
+    blob = json.dumps([FIELDS_VERSION, pos, m["names"], m["n"], LAD_EPS, LAD_ITERS, ridge(pos),
                        [round(b, 9) for b in m["beta"]]])
     return hashlib.sha1(blob.encode()).hexdigest()
 
@@ -2044,7 +2051,7 @@ def fit(rows: list[dict], pos: str, current: int, names: list[str] | None = None
     sd = [math.sqrt(sum(w * (x[i] - mu[i]) ** 2 for x, w in zip(xs, wts)) / tw) or 1.0 for i in range(k)]
     X = [[1.0] + [(x[i] - mu[i]) / sd[i] for i in range(k)] for x in xs]
     y = [float(r["actual"]) for r in data]
-    lam = RIDGE.get(pos, 1.0) * tw / len(data)
+    lam = ridge(pos) * tw / len(data)
     ww = list(wts)
     for i in range(k):
         row = [0.0] * (k + 1)
@@ -2129,7 +2136,7 @@ def predict(m: dict, r: dict) -> tuple[float | None, list[dict]]:
 def pe_cfg(pos: str) -> list:
     """What a position's residuals were made under: residuals of another model are never read."""
     names = hashlib.sha1(json.dumps(FEATURES.get(pos, [])).encode()).hexdigest()[:12]
-    return [FIELDS_VERSION, FIT_MODE.get(pos, "mean_shift"), CALIB_MODE, RIDGE.get(pos, 1.0), names]
+    return [FIELDS_VERSION, FIT_MODE.get(pos, "mean_shift"), CALIB_MODE, ridge(pos), names]
 
 
 class Residuals:

@@ -103,7 +103,7 @@ def model_config() -> dict:
     """own_model's feature configuration: everything besides its code that shapes a prediction."""
     import model as MD
     return {"features": OM.FEATURES, "needs": sorted(OM.NEEDS), "defaults": OM.DEFAULTS,
-            "fallback": OM.FALLBACK, "ridge": OM.RIDGE, "fit_mode": OM.FIT_MODE,
+            "fallback": OM.FALLBACK, "ridge": {p: OM.ridge(p) for p in OM.RIDGE}, "fit_mode": OM.FIT_MODE,
             "calib": [list(OM.CALIB_EDGES), list(OM.CALIB_POS), OM.CALIB_MIN, OM.CALIB_MODE,
                       OM.CALIB_ISO_BLOCK],
             "fields_version": OM.FIELDS_VERSION, "qb_layer_pos": list(OM.QB_LAYER_POS),
@@ -387,7 +387,7 @@ class Engine:
                 mean = [v / tw for v in sx]
                 mu = [s0 + v for s0, v in zip(sh, mean)]
                 sd = [math.sqrt(max(sxx[a][a] / tw - mean[a] ** 2, 0.0)) or 1.0 for a in range(k)]
-                lam = OM.RIDGE.get(pos, 1.0) * ridge * tw / n_all
+                lam = OM.ridge(pos) * ridge * tw / n_all
                 A = [[0.0] * (k + 1) for _ in range(k + 1)]
                 A[0][0] = tw
                 bvec = [sy] + [(sxy[a] - mean[a] * sy) / sd[a] for a in range(k)]
@@ -1166,7 +1166,7 @@ def build_evidence(log=print, positions=POSITIONS) -> dict:
         for c in reg[pos]["challengers"]:
             names = c["names"]
             pred = E.walk(D, cols, lambda p, ns=names: ns, positions=(pos,),
-                          ridge={pos: OM.RIDGE.get(pos, 1.0) * c["ridge"]}, calib=c["calib"])
+                          ridge={pos: OM.ridge(pos) * c["ridge"]}, calib=c["calib"])
             tab = E.by_pos_season(D, base, pred, positions=(pos,))[pos]
             if c["id"] == CONTROL:
                 ok = all(d.get("gain") == 0 and d.get("se") in (0, 0.0) for d in tab["seasons"].values()) \

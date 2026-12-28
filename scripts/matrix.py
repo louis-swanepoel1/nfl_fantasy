@@ -112,6 +112,13 @@ CALIBRATE_POS = ("QB", "RB", "WR", "TE")
 CALIB_EDGES = (3, 5, 7, 9, 12, 15, 20)
 SNAP_DEFAULT = 0.6  # no snap data for the window (name mismatch): a typical skill-player share
 RIDGE = 1.0
+
+
+def ridge(positions) -> float:
+    """The ridge a fit reads: RIDGE, or a single position's derived value behind derived_calib's switch
+    (off: today's RIDGE)."""
+    import derived_calib
+    return derived_calib.get("matrix.RIDGE", RIDGE, positions[0]) if len(positions) == 1 else RIDGE
 # Training switches the weekly wrap experiments with (see wrap.py). Off by default.
 RECENCY_HALF_LIFE: float | None = None   # weeks: within the current season, recent weeks count more
 SEASON_SHARE_OVERRIDE: list | None = None  # replaces model.SEASON_SHARE for fitting
@@ -1225,7 +1232,7 @@ def fit(rows: list[dict], positions: tuple, current: int, names: list[str]) -> d
     X = [[1.0] + [(x[i] - mu[i]) / sd[i] for i in range(len(names))] for _, x in data]
     y = [r["actual"] for r, _ in data]
     # Ridge: extra rows of sqrt(lambda) * I (no penalty on the intercept).
-    lam = RIDGE * tw / len(data)
+    lam = ridge(positions) * tw / len(data)
     for i in range(len(names)):
         row = [0.0] * (len(names) + 1)
         row[i + 1] = 1.0
