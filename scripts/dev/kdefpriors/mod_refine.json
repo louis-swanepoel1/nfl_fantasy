@@ -1,0 +1,22 @@
+{
+ "kdef_priors.def_absences.CLIP": [
+  0.075,
+  0.125
+ ],
+ "kdef_priors.def_absences.DEF_GAMES": [
+  9,
+  11
+ ],
+ "kdef_priors.def_absences.K_SHRINK.att": [
+  480.8,
+  961.7
+ ],
+ "kdef_priors.def_absences.K_SHRINK.db": [
+  282.8,
+  565.7
+ ],
+ "kdef_priors.def_absences.P_OFF_DEFAULT": [
+  0.4,
+  0.55
+ ]
+}
