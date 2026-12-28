@@ -1,5 +1,14 @@
 {
  "def": {
+  "after_wiring": {
+   "da_control_equals_saved": true,
+   "dc_TEAM_GAMES_20_equals_saved": true,
+   "dc_control_equals_saved": true,
+   "def_control_equals_six_season_and_wide": true,
+   "gate_no_numpy": "4472 tests OK (skipped 103)",
+   "mutations_caught": "12 of 12",
+   "nq_remade_equals_stored_at_16": true
+  },
   "def_absences": {
    "CLIP": {
     "cells": {
@@ -20161,6 +20170,28 @@
     "why": "the primary fails: no 2026 rows"
    }
   },
+  "joint_def_part": {
+   "constants": {
+    "own_model.NQ_VET_STARTS": {
+     "2013": "16",
+     "2014": "0",
+     "2015": "0",
+     "2016": "1",
+     "2017": "1",
+     "2018": "1",
+     "2019": "1",
+     "2020": "1",
+     "2021": "1",
+     "2022": "1",
+     "2023": "1",
+     "2024": "1",
+     "2025": "1",
+     "2026": "1"
+    }
+   },
+   "how": "def_priors.predict(lab, value) per season; task 3 scores the registered joint primary",
+   "next": 1
+  },
   "served": {
    "NQ_VET_STARTS": {
     "acceptance": {
@@ -23986,6 +24017,168 @@
       2026
      ]
     }
+   }
+  },
+  "summary": {
+   "def_absences.CLIP": {
+    "outcome": "DERIVED-OFF",
+    "pooled_pct": 0.000501,
+    "pooled_z": 0.911386,
+    "served": null,
+    "today": 0.25,
+    "walk_pick_2027": "0.075",
+    "wired": true
+   },
+   "def_absences.DEF_GAMES": {
+    "outcome": "MEASURED-STANDS",
+    "pooled_pct": -0.000297,
+    "pooled_z": -0.314736,
+    "served": null,
+    "today": 8,
+    "walk_pick_2027": "11",
+    "wired": false
+   },
+   "def_absences.K_SHRINK.att": {
+    "outcome": "DERIVED-OFF",
+    "pooled_pct": 0.000367,
+    "pooled_z": 0.610323,
+    "served": null,
+    "today": 340.0,
+    "walk_pick_2027": "680",
+    "wired": true
+   },
+   "def_absences.K_SHRINK.db": {
+    "outcome": "MEASURED-STANDS",
+    "pooled_pct": -7.1e-05,
+    "pooled_z": -0.353331,
+    "served": null,
+    "today": 400.0,
+    "walk_pick_2027": "400",
+    "wired": false
+   },
+   "def_absences.P_OFF_DEFAULT": {
+    "outcome": "NOT-DONE (edge)",
+    "pooled_pct": -2e-06,
+    "pooled_z": -0.65299,
+    "served": null,
+    "today": 0.85,
+    "walk_pick_2027": "0.4",
+    "wired": false
+   },
+   "def_components.K": {
+    "outcome": "DERIVED-OFF",
+    "pooled_pct": 0.000513,
+    "pooled_z": 0.802244,
+    "served": null,
+    "today": 1.0,
+    "walk_pick_2027": "5.657",
+    "wired": true
+   },
+   "def_components.OL_MIN_GAMES": {
+    "outcome": "MEASURED-STANDS",
+    "pooled_pct": -1e-05,
+    "pooled_z": -0.125212,
+    "served": null,
+    "today": 2,
+    "walk_pick_2027": "2",
+    "wired": false
+   },
+   "def_components.OL_MIN_PCT": {
+    "outcome": "DERIVED-OFF",
+    "pooled_pct": 5.6e-05,
+    "pooled_z": 0.948406,
+    "served": null,
+    "today": 0.5,
+    "walk_pick_2027": "0.9",
+    "wired": true
+   },
+   "def_components.OL_WINDOW": {
+    "outcome": "DERIVED-OFF",
+    "pooled_pct": 0.000136,
+    "pooled_z": 0.772882,
+    "served": null,
+    "today": 4,
+    "walk_pick_2027": "10",
+    "wired": true
+   },
+   "def_components.PA_BANDWIDTH": {
+    "outcome": "MEASURED-STANDS",
+    "pooled_pct": -0.00035,
+    "pooled_z": -2.603646,
+    "served": null,
+    "today": 2.5,
+    "walk_pick_2027": "2.092",
+    "wired": false
+   },
+   "def_components.P_OFF_DEFAULT": {
+    "outcome": "MEASURED-STANDS",
+    "pooled_pct": 1e-05,
+    "pooled_z": 0.798339,
+    "served": null,
+    "today": 0.8,
+    "walk_pick_2027": "1",
+    "wired": false
+   },
+   "def_components.QB_SEASON_W": {
+    "outcome": "MEASURED-STANDS",
+    "pooled_pct": -0.000832,
+    "pooled_z": -1.667766,
+    "served": null,
+    "today": 0.5,
+    "walk_pick_2027": "0.1875",
+    "wired": false
+   },
+   "def_components.RIDGE": {
+    "outcome": "DERIVED-OFF",
+    "pooled_pct": 0.000283,
+    "pooled_z": 0.417743,
+    "served": null,
+    "today": 2.0,
+    "walk_pick_2027": "22.63",
+    "wired": true
+   },
+   "def_components.TEAM_GAMES": {
+    "outcome": "DERIVED-OFF",
+    "pooled_pct": -0.000101,
+    "pooled_z": -0.296272,
+    "served": null,
+    "today": 8,
+    "walk_pick_2027": "20",
+    "wired": true
+   },
+   "def_components.TEAM_SEASON_W": {
+    "outcome": "MEASURED-STANDS",
+    "pooled_pct": -0.000434,
+    "pooled_z": -1.492948,
+    "served": null,
+    "today": 0.5,
+    "walk_pick_2027": "0.4375",
+    "wired": false
+   },
+   "def_rates.SEASON_WEIGHT": {
+    "outcome": "MEASURED-STANDS",
+    "pooled_pct": -2.1e-05,
+    "pooled_z": -0.362474,
+    "served": null,
+    "today": 0.5,
+    "walk_pick_2027": "0.4375",
+    "wired": false
+   },
+   "def_rates.SHRINK_K": {
+    "outcome": "MEASURED-STANDS (no 2026 rows)",
+    "pooled_pct": 0.012366,
+    "pooled_z": 12.130918,
+    "served": null,
+    "today": 3.0,
+    "walk_pick_2027": "32",
+    "wired": false
+   },
+   "own_model.NQ_VET_STARTS": {
+    "derived": 1,
+    "outcome": "DERIVED-OFF",
+    "served": "DEF",
+    "today": 16,
+    "wired": true
    }
   }
  },

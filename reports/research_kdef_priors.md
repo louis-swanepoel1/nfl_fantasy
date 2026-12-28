@@ -161,3 +161,240 @@ python scripts/dev/kdefpriors/k_priors.py register   # then: run, refine, score,
 python scripts/dev/kdefpriors/recent_weeks.py score
 python scripts/dev/gate.py --no-numpy
 ```
+
+## DEF priors and absences
+
+Task 2: the defense priors. One constant reaches a served number (`own_model.NQ_VET_STARTS`, through `def_nq_late`, a served DEF input); it is scored as the job's primary on the served DEF number (14 seasons 2013-26, 6,495 graded DEF rows, average miss 5.159 points; 2021-26 in the season check, 2013-20 pooled only). Every other constant here feeds no served K or DEF number, so by the registered rule it is scored on its own module's outcome, named in its registry spec before scoring: a plus sign means the module's own prediction misses by less. Pick-right on close pairs applies only to the served number. Nothing is switched on: `scripts/derived_kdef.py` is `ON = False`.
+
+| Constant | Today | Derived (2027 pick) | Miss size change | Pick-right change | Verdict |
+|---|---|---|---|---|---|
+| `own_model.NQ_VET_STARTS` | 16 | 1 | +0.039% (z +0.91) on the served DEF number | +0.036 pp (z +1.02) | DERIVED-OFF: the nested walk passes and picks a value other than today's |
+| `def_absences.CLIP` | 0.25 | (0.925, 1.075), half-width 0.075 | +0.050% (z +0.91) on its own outcome | does not apply (no ranked number) | DERIVED-OFF: the nested walk passes and picks a value other than today's |
+| `def_absences.DEF_GAMES` | 8 | 8 stands (walk picked 11) | -0.030% (z -0.31) on its own outcome | does not apply (no ranked number) | MEASURED-STANDS: the primary fails: worse on the rows it targets (z -2.177914662927654, n 1562) |
+| `def_absences.K_SHRINK.att` | 340.0 | 680 | +0.037% (z +0.61) on its own outcome | does not apply (no ranked number) | DERIVED-OFF: the nested walk passes and picks a value other than today's |
+| `def_absences.K_SHRINK.db` | 400.0 | 400.0 stands | -0.007% (z -0.35) on its own outcome | does not apply (no ranked number) | MEASURED-STANDS: the nested pick for 2027 is today's value |
+| `def_absences.P_OFF_DEFAULT` | 0.85 | 0.85 stands for now (walk picked 0.4, the lowest value tried) | -0.000% (z -0.65) on its own outcome | does not apply (no ranked number) | NOT-DONE (edge): the walk picks the grid's lower edge twice running (0.5, then the extension 0.4), and an edge is never the answer (derivation protocol 3); the whole curve from 0.4 to 1.0 spans 0.002% of the miss, so the prior barely matters. Not wired; extend the grid to 0 to finish |
+| `def_components.K` | 1.0 | today's table x 5.657 | +0.051% (z +0.80) on its own outcome | does not apply (no ranked number) | DERIVED-OFF: the nested walk passes and picks a value other than today's |
+| `def_components.OL_MIN_GAMES` | 2 | 2 stands | -0.001% (z -0.13) on its own outcome | does not apply (no ranked number) | MEASURED-STANDS: the nested pick for 2027 is today's value |
+| `def_components.OL_MIN_PCT` | 0.5 | 0.9 | +0.006% (z +0.95) on its own outcome | does not apply (no ranked number) | DERIVED-OFF: the nested walk passes and picks a value other than today's |
+| `def_components.OL_WINDOW` | 4 | 10 | +0.014% (z +0.77) on its own outcome | does not apply (no ranked number) | DERIVED-OFF: the nested walk passes and picks a value other than today's |
+| `def_components.PA_BANDWIDTH` | 2.5 | 2.5 stands (walk picked 2.092) | -0.035% (z -2.60) on its own outcome | does not apply (no ranked number) | MEASURED-STANDS: the primary fails: pooled worse beyond noise (z -2.6); worse on the rows it targets (z -2.699616259621411, n 1388); 2023 clearly worse (z -2.1139997157731454, below -2); 2025 clearly worse (z -2.333890545589243, below -2) |
+| `def_components.P_OFF_DEFAULT` | 0.8 | 0.8 stands (walk picked 1) | +0.001% (z +0.80) on its own outcome | does not apply (no ranked number) | MEASURED-STANDS: the primary fails: worse on the rows it targets (z None, n 4) |
+| `def_components.QB_SEASON_W` | 0.5 | 0.5 stands (walk picked 0.1875) | -0.083% (z -1.67) on its own outcome | does not apply (no ranked number) | MEASURED-STANDS: the primary fails: pooled worse beyond noise (z -1.67); worse on the rows it targets (z -1.7249840607149778, n 1877) |
+| `def_components.RIDGE` | 2.0 | 22.63 | +0.028% (z +0.42) on its own outcome | does not apply (no ranked number) | DERIVED-OFF: the nested walk passes and picks a value other than today's |
+| `def_components.TEAM_GAMES` | 8 | 20 | -0.010% (z -0.30) on its own outcome | does not apply (no ranked number) | DERIVED-OFF: the nested walk passes and picks a value other than today's |
+| `def_components.TEAM_SEASON_W` | 0.5 | 0.5 stands (walk picked 0.4375) | -0.043% (z -1.49) on its own outcome | does not apply (no ranked number) | MEASURED-STANDS: the primary fails: pooled worse beyond noise (z -1.49); worse on the rows it targets (z -1.1392909717621205, n 853) |
+| `def_rates.SEASON_WEIGHT` | 0.5 | 0.5 stands (walk picked 0.4375) | -0.002% (z -0.36) on its own outcome | does not apply (no ranked number) | MEASURED-STANDS: flat round today's value (-0.002%), and protocol.verdict refuses without 2026 rows; the module constant `SEASON_WEIGHT` itself is read by no code (the weight in use is `DefRates.window`'s default `prev_w`) |
+| `def_rates.SHRINK_K` | 3.0 | 3.0 stands (data reads 32) | +1.237% (z +12.13) on its own outcome | does not apply (no ranked number) | MEASURED-STANDS (no 2026 rows): protocol.verdict refuses without 2026 rows (the 2026 def_rates aggregate is not cached); the curve itself is clear: 32 games of league evidence miss 1.2% less than 3 in the nested walk (z +12.1), optimum 32 with 16 and 64 either side. No build reads it, so nothing is wired |
+| `def_absences.SEASON_WEIGHT` (1.0, 0.5), `MIN_BACK_GAMES` 2, `KEY_RUSH` / `KEY_COV` | as written | none | none | none | NOT-DONE: noted in the brief, not gridded in this task's budget |
+| `def_components.OL_STARTERS` 5, the 16 entries of `K` one by one | as written | none | none | none | NOT-DONE: `OL_STARTERS` is the size of a line (a fact, not a prior); the table was derived as one common factor, not entry by entry |
+
+**What this says.**
+
+- **`NQ_VET_STARTS` 16 to 1 is the one change that touches a served number.** Today a new starter with under 16 career starts and a late or no draft pick counts as a 'career backup'; the data says the lift for the defense is there only when he has never started a game. Nested: +0.039% (z +0.91), pick-right +0.036 pp (z +1.02); with the calib PR's DEF ridge of 100 it is +0.085% (z +2.02) and the 95% interval is 1 to 2. It is small and rests on few rows (47 scored rows face a 'late' starter today, 28 change at 1), and the plateau centre is 0 (the input off is inside the noise of 1), so it passes on the sound path, not on size.
+- **The rest feed display cards or nothing a build runs.** Seven pass the registered bar with a value other than today's and are wired off; none moves its module's miss by more than about 0.05%. Three of those pass only as 'not clearly worse' or on a small plus (`def_components.TEAM_GAMES` -0.010%, `RIDGE` +0.028%, `OL_MIN_PCT` +0.006%).
+- **The clearest reading is in a module no build reads:** def_rates' shrink of 3 games is far too light (32 is 1.2% better, z +12). It matters only to `research_matchup.py`.
+- **Correction to the brief:** a def_rates change would not move a Blend feature-store fact. `fs_facts_game.py` reads only `def_rates.GF` and `def_rates.aggregate` (raw per-game counts); no window, weight or shrink reaches the store. No `FIELDS_VERSION` bump and no blend-train rebuild would follow from def_rates.
+
+### Reader map
+
+| Module | Who reads it | A served number? |
+|---|---|---|
+| `own_model.NQ_VET_STARTS` | `own_model.qb_tier`, `def_fields`: the stored DEF row fields `def_nq_late` (in `OM.FEATURES['DEF']`) and `def_nq_r1` (stored, no input) | Yes: the served DEF number |
+| `def_absences` | `model.py` (about line 2190: the QB-vs-defense card, `qb_matchup`); `def_components` (`d_rush` as a count-model input, the gone list); `qb_proj.def_adjust` exists but `qb_proj.ABS_EXP = 0.0` (off); `FACTORS` `opp_rush_out` / `opp_cov_out` are read only by `qb_defense_eval.py` and `research_matchup.py` (research), by no `OM.FEATURES` position and no matrix design | No |
+| `def_absences.K_SHRINK` | only `_window_rate`, which only `fit_effects` calls (the windowed estimate; the estimate in use is `fit_effects_fe`, which reads none of the five constants) | No, and no build |
+| `def_components` | `model.py` (about 2207) and `waivers.py` (about 4083): `board_cards`, the DEF cards; `kdef.py` names it as a hook that was not adopted (`reports/def_components.md`) | No: display only |
+| `def_rates` | `fs_facts_game.py` reads `GF` and `aggregate` only (raw counts for the Blend store's `def_game` fact); `research_matchup.py` reads the windowed, shrunk rates | No; the constants reach no build |
+
+### Provenance
+
+`git log -S` cannot date any of these: this clone's history starts at one squashed commit (887e2c65, 8 Dec 2026) that already holds every constant at today's value. From the reports: `NQ_VET_STARTS` 16 came with the new-starter tiers (28 Nov 2026, `reports/def_newqb.json`, `reports/research_2026_11_28.md`), where 'veteran = 16+ starts' was stated, not gridded. `def_absences`' window, shrink, clip and prior came with the QB-vs-defense job (`reports/qb_defense.json`): `DEF_GAMES` and `SEASON_WEIGHT` were copied from `qb_proj`'s opponent window; no grid is recorded for any. `def_components` (`reports/def_components.md`, `def_components.json`): its only recorded trial is 'a stronger ridge (-0.21%)' on the DEF total against the board, tried after the main run; windows, weights, the pseudo-count table and the bandwidth were chosen at the start. `def_rates`: `research_matchup.py` passes its own `n` and `k` in places; the defaults (8 games, 0.5, 3.0) have no recorded derivation. `reports/kdef_qb.md` and `reports/research_def_gone.md` test the inputs, not these values. So every constant in this task was 'chosen at the start and continued with'.
+
+### The served DEF number: own_model.NQ_VET_STARTS
+
+`def_nq_late` is re-made for every DEF row under each value (`def_priors.py`: the rows keep `def_nq`, `def_nq_r1` and the starter's career starts; the pick is read from the same draft table for the opponent's expected starter). At today's 16 the re-made column equals the stored one on all 7,686 DEF rows (asserted). 117 rows have a new starter; for 9 the starter's QB row is not in the pack, none of them with 16+ starts, so no value is guessed. Only the starts cut is in scope: the 'pick 101+ or undrafted' part of 'late' and the 'first start in the opponent's last 6 games' part were not gridded. The grid runs from 0 (everyone a veteran: the input off, the lower bound) to 'none-vet' (nobody a veteran, the upper bound); round 2 added nothing because the optimum, 1, already has 0 and 2 either side (integers). A ridge refit has no seed: one run, not three. Disclosed in the registry: one harness timing probe walked the field zeroed and printed its pooled score before the registration; the grid and rule were fixed without reading any other value.
+
+| Value | Miss size change, 2013-26 | 2021-26 alone | Pick-right change | Rows whose def_nq_late flips (z on them) | With DEF ridge 100 |
+|---|---|---|---|---|---|
+| 0 | +0.043% (z +1.03) | +0.043% (z +0.63) | +0.015 pp (z +0.35) | 50 (+1.13) | +0.023% |
+| 1 | +0.073% (z +1.54) | +0.065% (z +0.76) | +0.060 pp (z +1.33) | 28 (+1.77) | +0.101% |
+| 2 | +0.036% (z +0.97) | +0.046% (z +0.63) | -0.035 pp (z -0.93) | 21 (+1.09) | +0.089% |
+| 4 | -0.021% (z -0.70) | -0.019% (z -0.38) | +0.012 pp (z +0.46) | 14 (+0.48) | +0.038% |
+| 8 | -0.019% (z -0.81) | -0.027% (z -0.92) | +0.008 pp (z +0.38) | 8 (-0.10) | -0.003% |
+| 12 | -0.010% (z -0.95) | -0.025% (z -0.95) | +0.020 pp (z +1.47) | 3 (none) | +0.003% |
+| 16 (today) | +0.000% (z +0.00) | +0.000% (z +0.00) | +0.000 pp (z +0.00) | 0 (none) | +0.000% |
+| 20 | +0.002% (z +0.12) | +0.004% (z +0.65) | -0.025 pp (z -0.94) | 2 (none) | +0.007% |
+| 24 | +0.003% (z +0.13) | +0.004% (z +0.65) | -0.031 pp (z -1.17) | 3 (none) | +0.012% |
+| 32 | -0.013% (z -0.47) | +0.030% (z +0.95) | -0.042 pp (z -1.25) | 5 (+0.77) | +0.013% |
+| 48 | -0.017% (z -0.63) | +0.020% (z +0.85) | -0.055 pp (z -1.55) | 6 (+0.50) | +0.005% |
+| none-vet | -0.022% (z -0.78) | +0.009% (z +0.36) | -0.057 pp (z -1.61) | 7 (+0.39) | +0.002% |
+
+- **Three readings.** Nested pick for 2027: 1. Pooled optimum: 1 (95% interval 0 to 16; today's 16 is the optimum in 1.3% of the bootstrap draws). Plateau centre: 0 (the values within 1 SE of the best: [0, 1]).
+- **Picks by season:** 2013: 16, 2014: 0, 2015: 0, 2016: 1, 2017: 1, 2018: 1, 2019: 1, 2020: 1, 2021: 1, 2022: 1, 2023: 1, 2024: 1, 2025: 1, 2026: 1.
+- **Primary (nested against today's):** +0.039% (z +0.91) over 6495 DEF rows, 2021-26 alone +0.065% (z +0.76); targeted rows (served number moves 0.05+) 1199, z +0.92; pick-right on close pairs +0.036 pp (z +1.02); verdict adopt on the sound path, no season below z -2.
+- **Per season (z):** 2013 +0.00, 2014 +0.48, 2015 +0.57, 2016 +1.43, 2017 +0.61, 2018 +0.37, 2019 +0.60, 2020 -0.98, 2021 +0.00, 2022 +0.96, 2023 +0.87, 2024 -0.73, 2025 +0.07, 2026 +0.66.
+- **six_season_only:** pick 1, +0.030% (z +0.47), pick-right z +2.23, adopt.
+- **predict_only:** pick 1, +0.011% (z +0.39), adopt.
+- **pick_right_close1:** -0.006 pp (z -0.07).
+- **def_ridge_100** (the calib PR's DEF ridge, both arms): pick 1, +0.085% (z +2.02), pick-right z -0.05, adopt; optimum 1 (95% interval 1 to 2).
+- **Cells:** facing a new late starter: 47 rows, optimum 1 (0 to 1), thin; the rest: 6448 rows, optimum 32 (0 to 48); weeks 1-6: 2112 rows, optimum 16 (0 to 24); weeks 13+: 2022 rows, optimum 1 (0 to 32); weeks 7-12: 2361 rows, optimum 1 (0 to 2). No cell keeps its own value.
+
+### def_absences: grids, readings, seasons, cells
+
+Outcome (registered): the module's own prediction of seven outcomes per defense game (sacks, pressures, scrambles per dropback; yards, TDs, INTs per attempt; points allowed), expectation x absence multiplier, each absolute error scaled by its MAE under today's constants; 2,982 defense games 2021-26 (2020 only trains: the cached inputs start there, so there is no pooled-only season); targeted rows = the 1,562 games where today's state names a key player out or gone. `K_SHRINK.db` stands (the walk's 2027 pick is today's 400). `K_SHRINK.att` 340 to 680: +0.037% (z +0.61). `CLIP` half-width 0.25 to 0.075: +0.050% (z +0.91); the absence multipliers are worth a little (no adjustment, 0, is +0.026% against today's wide clip; a narrow clip is best). `DEF_GAMES` stands: the walk's pick is worse on the targeted rows (z -2.18). `P_OFF_DEFAULT`: see the table (edge).
+
+| Constant | Grid, each value held for every season (change in the miss, + = better) | Nested pick 2027 | Pooled optimum (95% interval) | Plateau centre | Picks by season | Targeted rows (n, z) |
+|---|---|---|---|---|---|---|
+| `def_absences.CLIP` | 0: +0.026%, 0.05: +0.125%, 0.075: +0.142%, 0.1: +0.127%, 0.125: +0.098%, 0.15: +0.068%, 0.25: +0.000%, 0.35: -0.015%, 0.5: -0.015%, 1: -0.015% | 0.075 | 0.075 (0.05 to 0.1) | 0.05 | 2021: 0.25, 2022: 0, 2023: 0.075, 2024: 0.075, 2025: 0.075, 2026: 0.075 | 1562, +1.01 |
+| `def_absences.DEF_GAMES` | 4: -0.556%, 6: -0.175%, 8: +0.000%, 9: +0.141%, 10: +0.162%, 11: +0.166%, 12: +0.131%, 16: +0.062%, 24: +0.024% | 11 | 11 (9 to 24) | 10 | 2021: 8, 2022: 11, 2023: 11, 2024: 11, 2025: 24, 2026: 9 | 1562, -2.18 |
+| `def_absences.K_SHRINK.att` | 42.5: -2.005%, 85: -1.253%, 170: -0.491%, 340: +0.000%, 480.8: +0.096%, 680: +0.108%, 961.7: +0.071%, 1360: +0.010%, 2720: -0.134% | 680 | 680 (480.8 to 961.7) | 480.8 | 2021: 340, 2022: 961.7, 2023: 961.7, 2024: 961.7, 2025: 680, 2026: 680 | 1562, +0.93 |
+| `def_absences.K_SHRINK.db` | 50: -1.448%, 100: -0.742%, 200: -0.146%, 282.8: -0.012%, 400: +0.000%, 565.7: -0.102%, 800: -0.271%, 1600: -0.675%, 3200: -1.012% | 400 | 400 (282.8 to 400) | 282.8 | 2021: 400, 2022: 282.8, 2023: 282.8, 2024: 400, 2025: 400, 2026: 400 | 1562, +1.10 |
+| `def_absences.P_OFF_DEFAULT` | 0.4: +0.001%, 0.5: +0.001%, 0.55: +0.001%, 0.6: +0.001%, 0.7: +0.001%, 0.8: +0.000%, 0.85: +0.000%, 0.9: -0.000%, 0.95: -0.000%, 1: -0.000% | 0.4 | 0.4 (0.4 to 0.8) | 0.4 | 2021: 0.85, 2022: 0.4, 2023: 0.4, 2024: 0.4, 2025: 0.4, 2026: 0.4 | 1562, -0.55 |
+
+| Constant | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Pooled |
+|---|---|---|---|---|---|---|---|
+| `def_absences.CLIP` | +0.000% (z +0.00) | -0.292% (z -1.14) | +0.005% (z +0.07) | +0.230% (z +1.70) | +0.298% (z +2.18) | +0.051% (z +0.91) | +0.050% (z +0.91) |
+| `def_absences.DEF_GAMES` | +0.000% (z +0.00) | +0.242% (z +1.14) | +0.012% (z +0.06) | +0.048% (z +0.22) | -0.765% (z -1.86) | +0.296% (z +2.51) | -0.030% (z -0.31) |
+| `def_absences.K_SHRINK.att` | +0.000% (z +0.00) | +0.302% (z +1.91) | +0.044% (z +0.26) | -0.003% (z -0.01) | -0.033% (z -0.25) | -0.083% (z -0.57) | +0.037% (z +0.61) |
+| `def_absences.K_SHRINK.db` | +0.000% (z +0.00) | +0.045% (z +0.51) | -0.085% (z -1.01) | +0.000% (z +0.00) | +0.000% (z +0.00) | +0.000% (z +0.00) | -0.007% (z -0.35) |
+| `def_absences.P_OFF_DEFAULT` | +0.000% (z +0.00) | -0.002% (z -1.34) | -0.001% (z -1.39) | +0.000% (z +0.50) | +0.001% (z +1.74) | +0.000% (z +0.46) | -0.000% (z -0.65) |
+
+| Constant | Cell | Rows | Cell optimum (95% interval) | Thin | Own value |
+|---|---|---|---|---|---|
+| `def_absences.CLIP` | a key player out | 1562 | 0.075 (0.0 to 0.1) | no | no: borrows the pooled value |
+| `def_absences.CLIP` | no key player out | 1420 | 0.075 (0.0 to 0.15) | no | no: borrows the pooled value |
+| `def_absences.CLIP` | weeks 1-6 | 926 | 0.075 (0.0 to 0.1) | no | no: borrows the pooled value |
+| `def_absences.CLIP` | weeks 13+ | 1022 | 0.1 (0.05 to 0.5) | no | no: borrows the pooled value |
+| `def_absences.CLIP` | weeks 7-12 | 1034 | 0.0 (0.0 to 0.25) | no | no: borrows the pooled value |
+| `def_absences.DEF_GAMES` | a key player out | 1562 | 9 (8 to 24) | no | no: borrows the pooled value |
+| `def_absences.DEF_GAMES` | no key player out | 1420 | 11 (10 to 24) | no | no: borrows the pooled value |
+| `def_absences.DEF_GAMES` | weeks 1-6 | 926 | 11 (6 to 24) | no | no: borrows the pooled value |
+| `def_absences.DEF_GAMES` | weeks 13+ | 1022 | 24 (10 to 24) | no | no: borrows the pooled value |
+| `def_absences.DEF_GAMES` | weeks 7-12 | 1034 | 9 (6 to 11) | no | no: borrows the pooled value |
+| `def_absences.K_SHRINK.att` | a key player out | 1562 | 680.0 (480.8 to 961.7) | no | no: borrows the pooled value |
+| `def_absences.K_SHRINK.att` | no key player out | 1420 | 680.0 (480.8 to 1360.0) | no | no: borrows the pooled value |
+| `def_absences.K_SHRINK.att` | weeks 1-6 | 926 | 680.0 (480.8 to 961.7) | no | no: borrows the pooled value |
+| `def_absences.K_SHRINK.att` | weeks 13+ | 1022 | 680.0 (480.8 to 1360.0) | no | no: borrows the pooled value |
+| `def_absences.K_SHRINK.att` | weeks 7-12 | 1034 | 680.0 (340.0 to 1360.0) | no | no: borrows the pooled value |
+| `def_absences.K_SHRINK.db` | a key player out | 1562 | 282.8 (200.0 to 400.0) | no | no: borrows the pooled value |
+| `def_absences.K_SHRINK.db` | no key player out | 1420 | 400.0 (282.8 to 565.7) | no | no: borrows the pooled value |
+| `def_absences.K_SHRINK.db` | weeks 1-6 | 926 | 282.8 (200.0 to 400.0) | no | no: borrows the pooled value |
+| `def_absences.K_SHRINK.db` | weeks 13+ | 1022 | 400.0 (282.8 to 565.7) | no | no: borrows the pooled value |
+| `def_absences.K_SHRINK.db` | weeks 7-12 | 1034 | 400.0 (282.8 to 565.7) | no | no: borrows the pooled value |
+| `def_absences.P_OFF_DEFAULT` | a key player out | 1562 | 0.4 (0.4 to 1.0) | no | no: borrows the pooled value |
+| `def_absences.P_OFF_DEFAULT` | no key player out | 1420 | 0.4 (0.4 to 0.95) | no | no: borrows the pooled value |
+| `def_absences.P_OFF_DEFAULT` | weeks 1-6 | 926 | 0.4 (0.4 to 0.95) | no | no: borrows the pooled value |
+| `def_absences.P_OFF_DEFAULT` | weeks 13+ | 1022 | 0.4 (0.4 to 1.0) | no | no: borrows the pooled value |
+| `def_absences.P_OFF_DEFAULT` | weeks 7-12 | 1034 | 0.4 (0.4 to 1.0) | no | no: borrows the pooled value |
+
+### def_components: grids, readings, seasons, cells
+
+Outcome (registered): def_components' own walk-forward (`def_components_eval.walk_forward`'s loop, weekly refit on all earlier team-games), the mean of four scaled absolute errors: its DEF points, sacks, interceptions, fumble recoveries; 2,982 team-games 2021-26; targeted rows = its DEF number moves 0.05+ points. Feature-time constants re-make every feature; `RIDGE` and `PA_BANDWIDTH` re-fit on today's features. Both arms use the evaluation's numpy Poisson fit; after the wiring the control and one arm were re-walked and equal the saved ones to the bit. Wired off: `TEAM_GAMES` 20 (-0.010% (z -0.30)), `OL_WINDOW` 10 (+0.014% (z +0.77)), `OL_MIN_PCT` 0.9 (+0.006% (z +0.95)), the pseudo-count table x 5.657 (+0.051% (z +0.80)), `RIDGE` 22.63 (+0.028% (z +0.42)). Stand: `TEAM_SEASON_W` (z -1.49, 2024 z -2.29), `QB_SEASON_W` (z -1.67, 2025 z -3.09), `OL_MIN_GAMES` (pick is today's), `P_OFF_DEFAULT` (only 4 rows move 0.05 points: no targeted test; flat), `PA_BANDWIDTH` (z -2.60). `OL_MIN_GAMES` has four grid points, the whole range of an integer from 1 to the window of 4.
+
+| Constant | Grid, each value held for every season (change in the miss, + = better) | Nested pick 2027 | Pooled optimum (95% interval) | Plateau centre | Picks by season | Targeted rows (n, z) |
+|---|---|---|---|---|---|---|
+| `def_components.K` | 0.125: -0.045%, 0.25: -0.037%, 0.5: -0.025%, 1: +0.000%, 2: +0.042%, 4: +0.092%, 5.657: +0.103%, 8: +0.095%, 16: +0.018% | 5.657 | 5.657 (0.25 to 16) | 5.657 | 2021: 1, 2022: 16, 2023: 8, 2024: 8, 2025: 5.657, 2026: 5.657 | 1985, +0.95 |
+| `def_components.OL_MIN_GAMES` | 1: -0.005%, 2: +0.000%, 3: -0.032%, 4: -0.060% | 2 | 2 (1 to 4) | 1 | 2021: 2, 2022: 1, 2023: 1, 2024: 1, 2025: 1, 2026: 2 | 78, -0.37 |
+| `def_components.OL_MIN_PCT` | 0.2: +0.004%, 0.3: +0.005%, 0.4: +0.004%, 0.5: +0.000%, 0.6: -0.001%, 0.7: -0.002%, 0.8: +0.005%, 0.85: +0.006%, 0.9: +0.011%, 1: -0.010% | 0.9 | 0.9 (0.2 to 0.9) | 0.5 | 2021: 0.5, 2022: 0.2, 2023: 0.4, 2024: 0.2, 2025: 0.2, 2026: 0.9 | 36, +1.25 |
+| `def_components.OL_WINDOW` | 1: -0.043%, 2: -0.047%, 3: -0.018%, 4: +0.000%, 5: +0.006%, 6: +0.006%, 8: +0.020%, 9: +0.018%, 10: +0.021%, 12: +0.018% | 10 | 10 (4 to 12) | 9 | 2021: 4, 2022: 10, 2023: 10, 2024: 10, 2025: 10, 2026: 10 | 562, +0.32 |
+| `def_components.PA_BANDWIDTH` | 0.75: -0.066%, 1.25: -0.021%, 1.479: -0.009%, 1.75: +0.000%, 2.092: +0.001%, 2.5: +0.000%, 3.5: -0.015%, 5: -0.065%, 7: -0.139%, 10: -0.224% | 2.092 | 2.092 (1.479 to 3.5) | 2.092 | 2021: 2.5, 2022: 1.25, 2023: 1.479, 2024: 3.5, 2025: 3.5, 2026: 2.5 | 1388, -2.70 |
+| `def_components.P_OFF_DEFAULT` | 0.4: -0.006%, 0.5: -0.005%, 0.6: -0.003%, 0.7: -0.002%, 0.8: +0.000%, 0.9: +0.001%, 0.95: +0.002%, 0.975: +0.003%, 1: +0.003% | 1 | 1 (0.4 to 1) | 1 | 2021: 0.8, 2022: 1, 2023: 1, 2024: 1, 2025: 1, 2026: 1 | 4, none |
+| `def_components.QB_SEASON_W` | 0: +0.023%, 0.0625: +0.044%, 0.125: +0.054%, 0.1875: +0.054%, 0.25: +0.046%, 0.375: +0.022%, 0.5: +0.000%, 0.625: -0.020%, 0.75: -0.037%, 1: -0.063% | 0.1875 | 0.1875 (0 to 0.625) | 0.125 | 2021: 0.5, 2022: 0, 2023: 0, 2024: 1, 2025: 1, 2026: 0.125 | 1877, -1.72 |
+| `def_components.RIDGE` | 0.25: -0.063%, 0.5: -0.050%, 1: -0.030%, 2: +0.000%, 4: +0.040%, 8: +0.083%, 16: +0.115%, 22.63: +0.120%, 32: +0.117%, 64: +0.089% | 22.63 | 22.63 (8 to 64) | 22.63 | 2021: 2, 2022: 64, 2023: 64, 2024: 64, 2025: 22.63, 2026: 22.63 | 1966, +0.25 |
+| `def_components.TEAM_GAMES` | 4: -0.109%, 6: -0.082%, 8: +0.000%, 10: +0.039%, 12: +0.044%, 16: +0.020%, 20: +0.067%, 24: +0.046%, 32: +0.046% | 20 | 20 (8 to 32) | 12 | 2021: 8, 2022: 32, 2023: 8, 2024: 8, 2025: 8, 2026: 10 | 734, -0.37 |
+| `def_components.TEAM_SEASON_W` | 0: -0.007%, 0.125: -0.010%, 0.25: -0.005%, 0.3125: -0.001%, 0.375: +0.000%, 0.4375: +0.000%, 0.5: +0.000%, 0.625: -0.003%, 0.75: -0.010%, 1: -0.027% | 0.4375 | 0.4375 (0 to 1) | 0.375 | 2021: 0.5, 2022: 0.5, 2023: 0.625, 2024: 1, 2025: 0.3125, 2026: 0 | 853, -1.14 |
+
+| Constant | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Pooled |
+|---|---|---|---|---|---|---|---|
+| `def_components.K` | +0.000% (z +0.00) | +0.251% (z +1.08) | +0.127% (z +0.85) | -0.129% (z -0.73) | -0.025% (z -0.15) | +0.081% (z +0.70) | +0.051% (z +0.80) |
+| `def_components.OL_MIN_GAMES` | +0.000% (z +0.00) | +0.018% (z +0.95) | -0.017% (z -0.48) | +0.004% (z +0.65) | -0.010% (z -0.51) | +0.000% (z +0.00) | -0.001% (z -0.13) |
+| `def_components.OL_MIN_PCT` | +0.000% (z +0.00) | +0.010% (z +1.31) | +0.024% (z +1.13) | -0.001% (z -0.22) | -0.004% (z -0.53) | +0.003% (z +0.13) | +0.006% (z +0.95) |
+| `def_components.OL_WINDOW` | +0.000% (z +0.00) | +0.001% (z +0.03) | -0.028% (z -0.64) | +0.038% (z +1.19) | +0.029% (z +1.02) | +0.045% (z +0.60) | +0.014% (z +0.77) |
+| `def_components.PA_BANDWIDTH` | +0.000% (z +0.00) | -0.022% (z -0.56) | -0.117% (z -2.11) | +0.001% (z +0.02) | -0.067% (z -2.33) | +0.000% (z +0.00) | -0.035% (z -2.60) |
+| `def_components.P_OFF_DEFAULT` | +0.000% (z +0.00) | +0.001% (z +0.18) | -0.000% (z -0.15) | +0.003% (z +0.74) | +0.002% (z +2.21) | +0.001% (z +0.95) | +0.001% (z +0.80) |
+| `def_components.QB_SEASON_W` | +0.000% (z +0.00) | -0.011% (z -0.06) | -0.086% (z -0.58) | -0.050% (z -0.58) | -0.323% (z -3.09) | -0.032% (z -0.25) | -0.083% (z -1.67) |
+| `def_components.RIDGE` | +0.000% (z +0.00) | +0.198% (z +0.90) | +0.170% (z +0.91) | -0.334% (z -1.51) | +0.003% (z +0.02) | +0.126% (z +1.54) | +0.028% (z +0.42) |
+| `def_components.TEAM_GAMES` | +0.000% (z +0.00) | -0.227% (z -1.29) | +0.000% (z +0.00) | +0.000% (z +0.00) | +0.000% (z +0.00) | +0.169% (z +1.51) | -0.010% (z -0.30) |
+| `def_components.TEAM_SEASON_W` | +0.000% (z +0.00) | +0.000% (z +0.00) | +0.021% (z +0.81) | -0.176% (z -2.29) | +0.022% (z +0.41) | -0.133% (z -0.89) | -0.043% (z -1.49) |
+
+| Constant | Cell | Rows | Cell optimum (95% interval) | Thin | Own value |
+|---|---|---|---|---|---|
+| `def_components.K` | weeks 1-6 | 926 | 8.0 (0.125 to 16.0) | no | no: borrows the pooled value |
+| `def_components.K` | weeks 13+ | 1022 | 5.657 (0.125 to 16.0) | no | no: borrows the pooled value |
+| `def_components.K` | weeks 7-12 | 1034 | 1.0 (0.25 to 8.0) | no | no: borrows the pooled value |
+| `def_components.OL_MIN_GAMES` | weeks 1-6 | 926 | 2 (1 to 2) | no | no: borrows the pooled value |
+| `def_components.OL_MIN_GAMES` | weeks 13+ | 1022 | 4 (1 to 4) | no | yes |
+| `def_components.OL_MIN_GAMES` | weeks 7-12 | 1034 | 2 (1 to 4) | no | no: borrows the pooled value |
+| `def_components.OL_MIN_PCT` | weeks 1-6 | 926 | 0.3 (0.2 to 0.9) | no | no: borrows the pooled value |
+| `def_components.OL_MIN_PCT` | weeks 13+ | 1022 | 0.9 (0.2 to 1.0) | no | no: borrows the pooled value |
+| `def_components.OL_MIN_PCT` | weeks 7-12 | 1034 | 0.9 (0.4 to 1.0) | no | no: borrows the pooled value |
+| `def_components.OL_WINDOW` | weeks 1-6 | 926 | 12 (4 to 12) | no | no: borrows the pooled value |
+| `def_components.OL_WINDOW` | weeks 13+ | 1022 | 1 (1 to 9) | no | yes |
+| `def_components.OL_WINDOW` | weeks 7-12 | 1034 | 8 (1 to 12) | no | no: borrows the pooled value |
+| `def_components.PA_BANDWIDTH` | weeks 1-6 | 926 | 1.75 (0.75 to 3.5) | no | no: borrows the pooled value |
+| `def_components.PA_BANDWIDTH` | weeks 13+ | 1022 | 2.092 (0.75 to 5.0) | no | no: borrows the pooled value |
+| `def_components.PA_BANDWIDTH` | weeks 7-12 | 1034 | 3.5 (2.092 to 7.0) | no | no: borrows the pooled value |
+| `def_components.P_OFF_DEFAULT` | weeks 1-6 | 926 | 1.0 (0.4 to 1.0) | no | no: borrows the pooled value |
+| `def_components.P_OFF_DEFAULT` | weeks 13+ | 1022 | 1.0 (0.4 to 1.0) | no | no: borrows the pooled value |
+| `def_components.P_OFF_DEFAULT` | weeks 7-12 | 1034 | 1.0 (0.4 to 1.0) | no | no: borrows the pooled value |
+| `def_components.QB_SEASON_W` | weeks 1-6 | 926 | 0.125 (0.0 to 0.375) | no | no: borrows the pooled value |
+| `def_components.QB_SEASON_W` | weeks 13+ | 1022 | 1.0 (0.0 to 1.0) | no | no: borrows the pooled value |
+| `def_components.QB_SEASON_W` | weeks 7-12 | 1034 | 0.1875 (0.0 to 1.0) | no | no: borrows the pooled value |
+| `def_components.RIDGE` | weeks 1-6 | 926 | 64.0 (16.0 to 64.0) | no | no: borrows the pooled value |
+| `def_components.RIDGE` | weeks 13+ | 1022 | 22.63 (0.25 to 64.0) | no | no: borrows the pooled value |
+| `def_components.RIDGE` | weeks 7-12 | 1034 | 4.0 (0.25 to 22.63) | no | no: borrows the pooled value |
+| `def_components.TEAM_GAMES` | weeks 1-6 | 926 | 12 (4 to 24) | no | no: borrows the pooled value |
+| `def_components.TEAM_GAMES` | weeks 13+ | 1022 | 32 (4 to 32) | no | no: borrows the pooled value |
+| `def_components.TEAM_GAMES` | weeks 7-12 | 1034 | 20 (6 to 20) | no | no: borrows the pooled value |
+| `def_components.TEAM_SEASON_W` | weeks 1-6 | 926 | 0.5 (0.0 to 1.0) | no | no: borrows the pooled value |
+| `def_components.TEAM_SEASON_W` | weeks 13+ | 1022 | 1.0 (0.0 to 1.0) | no | no: borrows the pooled value |
+| `def_components.TEAM_SEASON_W` | weeks 7-12 | 1034 | 0.0 (0.0 to 1.0) | no | no: borrows the pooled value |
+
+### def_rates: grids, readings, seasons, cells
+
+Outcome (registered): the MAE of next-game allowed rates, each of the 37 `def_rates.RATES` predicted by the shrunk window rate before the game, scaled by its MAE under today's values; 2,558 defense games 2021-25 (aggregates are cached for 2020-25; 2026 is missing, which is why protocol.verdict answers 'no 2026 rows'). `SHRINK_K` needed a third grid round (the optimum sat on the extended edge, 32; 64, 128, 256 and the bound 1000 were registered and scored, and the curve turns: 16 +1.46%, 32 +1.53%, 64 +1.48%).
+
+| Constant | Grid, each value held for every season (change in the miss, + = better) | Nested pick 2027 | Pooled optimum (95% interval) | Plateau centre | Picks by season | Targeted rows (n, z) |
+|---|---|---|---|---|---|---|
+| `def_rates.SEASON_WEIGHT` | 0: -0.293%, 0.125: -0.115%, 0.25: -0.029%, 0.3125: -0.008%, 0.375: +0.002%, 0.4375: +0.004%, 0.5: +0.000%, 0.625: -0.019%, 0.75: -0.050%, 1: -0.133% | 0.4375 | 0.4375 (0.3125 to 0.5) | 0.4375 | 2021: 0.5, 2022: 0.375, 2023: 0.4375, 2024: 0.4375, 2025: 0.4375 | 1062, -0.38 |
+| `def_rates.SHRINK_K` | 0.5: -1.778%, 1: -1.266%, 2: -0.514%, 3: +0.000%, 4: +0.362%, 6: +0.827%, 8: +1.093%, 12: +1.354%, 13.86: +1.415%, 16: +1.461%, 32: +1.533%, 64: +1.476%, 128: +1.402%, 256: +1.350%, 1000: +1.304% | 32 | 32 (32 to 32) | 32 | 2021: 3, 2022: 16, 2023: 32, 2024: 32, 2025: 32 | 2558, +11.97 |
+
+| Constant | 2021 | 2022 | 2023 | 2024 | 2025 | Pooled |
+|---|---|---|---|---|---|---|
+| `def_rates.SEASON_WEIGHT` | +0.000% (z +0.00) | -0.027% (z -1.23) | -0.003% (z -0.32) | +0.011% (z +0.92) | +0.007% (z +0.62) | -0.002% (z -0.36) |
+| `def_rates.SHRINK_K` | +0.000% (z +0.00) | +1.494% (z +7.64) | +1.387% (z +5.21) | +1.589% (z +5.69) | +1.713% (z +6.36) | +1.237% (z +12.13) |
+
+| Constant | Cell | Rows | Cell optimum (95% interval) | Thin | Own value |
+|---|---|---|---|---|---|
+| `def_rates.SEASON_WEIGHT` | weeks 1-6 | 772 | 0.4375 (0.3125 to 0.5) | no | no: borrows the pooled value |
+| `def_rates.SEASON_WEIGHT` | weeks 13+ | 924 | 0.5 (0.0 to 0.0) | no | yes |
+| `def_rates.SEASON_WEIGHT` | weeks 7-12 | 862 | 0.5 (0.125 to 0.75) | no | no: borrows the pooled value |
+| `def_rates.SHRINK_K` | weeks 1-6 | 772 | 32.0 (16.0 to 32.0) | no | no: borrows the pooled value |
+| `def_rates.SHRINK_K` | weeks 13+ | 924 | 32.0 (16.0 to 64.0) | no | no: borrows the pooled value |
+| `def_rates.SHRINK_K` | weeks 7-12 | 862 | 32.0 (16.0 to 64.0) | no | no: borrows the pooled value |
+
+### The switch (task 2's entries)
+
+`scripts/derived_kdef.py` stays `ON = False`. Task 2 appended to `DERIVED`: `own_model.NQ_VET_STARTS` 1; `def_absences.CLIP` (0.925, 1.075); `def_absences.K_SHRINK` {db 400, att 680}; `def_components.TEAM_GAMES` 20, `OL_WINDOW` 10, `OL_MIN_PCT` 0.9, `RIDGE` 22.63, `K` (today's table x 5.657). Readers, one line at each point of use: `own_model.qb_tier`; `def_absences._window_rate`, `multipliers`; `def_components.History.team_window`, `ol_starters` (two), `_k` (every pseudo-count), `DefComponents.__init__` (the ridge passed to `poisson_fit`). Off, `get()` hands back today's very object. `tests/test_derived_kdef.py` (now 24 tests, numpy hidden, in `OFFLINE_TESTS`): off equals no switch at all on the DEF row fields, the absence multipliers and window rate, and def_components' projection (total, counts, features) for a synthetic league; on moves each as the constant itself would; 12 of 12 reader mutations caught. **Switching on would need:** the owner's word; for `NQ_VET_STARTS` a `FIELDS_VERSION` bump and a `data/training` repack (`def_nq_late` and `def_nq_r1` change), no blend-train rebuild (DEF is not a Blend position), and a re-score on top of the calib PR's DEF ridge 100 (the `def_ridge_100` diagnostic already agrees: pick 1); the card words 'a career backup' re-read. The def_absences and def_components entries change display cards only: no stored field. Offline row caches already key on `derived_kdef.state()`.
+
+### Not done, limits
+
+- Not done: `def_absences.P_OFF_DEFAULT` (edge, see table); `def_absences.SEASON_WEIGHT`, `MIN_BACK_GAMES`, `KEY_RUSH`/`KEY_COV`; the def_components pseudo-count table entry by entry (one common factor only); def_rates' window length `n` = 8 (not in the brief's list); the `predict_only` diagnostic for def_components (its walk re-fits weekly).
+- One refine round per constant, as registered (`SHRINK_K` had a third, registered before scoring); an optimum that landed on a round-2 point was not refined again.
+- The module outcomes are scored 2021-26 only (def_rates 2021-25): the cached PFR, snap and play-by-play aggregates start in 2020. PFR advanced stats exist from 2018, so two pooled-only seasons could be added by caching 2018-19 aggregates.
+- Logging that would help: cache `defrates_pbp_2026.json` (def_rates has no 2026 rows); nothing else here is 'not derivable'.
+- The joint primary (`kdef_priors` / `joint_nested_served`) is not scored here: task 3 scores it. The DEF half of the 'derived' arm is `NQ_VET_STARTS` alone (`def_priors.nq_col`, picks by season in the json); the def_absences, def_components and def_rates constants are not part of the joint served arm (registered).
+- No owner decision overrode the brief. One protocol rule overrode a mechanical pass: `def_absences.P_OFF_DEFAULT` passes the registered bar at 0.4 but sits on the grid edge, so it is not wired (derivation protocol 3: 'A grid edge is never the answer').
+
+### Reproduce (task 2)
+
+```
+export OPENBLAS_NUM_THREADS=1
+python scripts/dev/kdefpriors/def_priors.py register | refine | score     # NQ_VET_STARTS on the served DEF number
+python scripts/dev/kdefpriors/da_priors.py register | refine | score      # def_absences
+python scripts/dev/kdefpriors/dc_priors.py register | run | refine | run | score   # def_components (3 processes, about 12 minutes)
+python scripts/dev/kdefpriors/dr_priors.py register | refine | score      # def_rates
+python scripts/dev/kdefpriors/def_report.py                               # this section
+PYTHONPATH=<numpy-hidden dir> python -m unittest tests.test_derived_kdef
+```
+Shared scorer for the module outcomes: `scripts/dev/kdefpriors/mod_score.py`; round-2 grids: `def_refine.json`, `mod_refine.json`; notes for this section: `def_notes.json`.
