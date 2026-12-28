@@ -135,7 +135,9 @@ def brief(sc):
             "seasons_z": {s: (None if d.get("z") is None else round(d["z"], 2)) for s, d in sc["seasons"].items()}}
 
 
-def score_one(F, base, c, reg):
+def score_one(F, base, c, reg, serve=None, component=None):
+    """serve(c, v) -> predictions (default: the served QB number on rows re-made under v). component: a note for a
+    constant no served number reads (scored on its module's own error; raw_qb_own and predict_only do not apply)."""
     import numpy as np
     import protocol as P
     today = W.TODAY[c]
@@ -143,7 +145,7 @@ def score_one(F, base, c, reg):
     preds, curve = {today: base}, {}
     for v in g:
         if v != today:
-            preds[v] = F.served(F.arm_rows(W.load_own({c: v})))
+            preds[v] = serve(c, v) if serve else F.served(F.arm_rows(W.load_own({c: v})))
         s = W.score(F, base, preds[v], cells=False)
         curve[v] = brief(s)
     N = W.nested(F, g, preds, today)
@@ -168,7 +170,7 @@ def score_one(F, base, c, reg):
     else:
         outcome, why = "MEASURED-STANDS", "the derived value fails the bars: " + "; ".join(
             (vd.get("reasons") or []) + ([] if vd["pick_right_ok"] else ["close-pair pick-right z below -1"]))
-    own_opt = W.load_own({c: opt}) if opt != today else None
+    own_opt = W.load_own({c: opt}) if opt != today and not component else None
     diag = {
         "pooled_opt": {"value": opt, **(brief(W.score(F, base, preds[opt], cells=False)) if opt != today else {"gain": 0.0})},
         "cells": sc.pop("cells"),
@@ -179,7 +181,7 @@ def score_one(F, base, c, reg):
         "predict_only": ({"value": opt, **brief(W.score(F, base, F.predict_only(F.arm_rows(own_opt)), cells=False))}
                          if own_opt else {"value": opt, "gain": 0.0}),
     }
-    res = {"constant": c, "today": today, "origin": ORIGIN[c], "grid": g, "picks": N["picks"], "pick_2027": pick,
+    res = {"constant": c, "today": today, "origin": ORIGIN.get(c), "grid": g, "picks": N["picks"], "pick_2027": pick,
            "pooled_opt": opt, "opt_interval": N["opt_interval"], "opt_boot_share_today": N["opt_boot_share_today"],
            "plateau": N["plateau"], "plateau_centre": N["plateau_centre"], "edge": N["edge"],
            "pooled_mae": N["pooled_mae"], "curve_vs_today": curve,
@@ -187,6 +189,11 @@ def score_one(F, base, c, reg):
                        "pick_right": sc["pick_right"], "pick_right_seasons": sc["pick_right_seasons"]},
            "verdict": vd, "outcome": outcome, "why": why, "derived": pick if outcome == "DERIVED-OFF" else today,
            "diagnostics": diag}
+    if component:
+        res["served"] = False
+        res["objective"] = component
+        for d in ("raw_qb_own", "predict_only"):
+            diag[d] = {"not_applicable": "nothing served reads this constant: no qb_own, no fit"}
     res = clean(res)
     reg.record(idea(c), "nested_wf", {k: res[k] for k in ("today", "grid", "picks", "pick_2027", "pooled_opt",
                                                          "opt_interval", "plateau_centre", "outcome", "why")}
