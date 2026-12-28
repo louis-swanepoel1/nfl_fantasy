@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 
 import def_absences as DA  # noqa: E402
+import def_components as DC  # noqa: E402
 import derived_kdef as DK  # noqa: E402
 import kdef  # noqa: E402
 import own_model as OM  # noqa: E402
@@ -70,7 +71,8 @@ class Switch(unittest.TestCase):
     def test_every_derived_value_differs_from_todays(self):
         today = {"own_model.K_DECAY": OM.K_DECAY, "own_model.K_TEAM_GAMES": OM.K_TEAM_GAMES,
                  "kdef.RECENT_WEEKS": kdef.RECENT_WEEKS, "own_model.NQ_VET_STARTS": OM.NQ_VET_STARTS,
-                 "def_absences.CLIP": DA.CLIP, "def_absences.K_SHRINK": DA.K_SHRINK}
+                 "def_absences.CLIP": DA.CLIP, "def_absences.K_SHRINK": DA.K_SHRINK,
+                 **{"def_components." + c: getattr(DC, c) for c in DC_CONSTS}}
         self.assertEqual(set(today), set(DK.DERIVED))
         for name, v in DK.DERIVED.items():
             self.assertNotEqual(v, today[name], name)
@@ -206,6 +208,70 @@ class AbsenceMultipliers(unittest.TestCase):
             self.assertNotEqual(want, att)                                  # a missing reader leaves `att`: fails
             self.assertEqual(window_rate("db"), db)
         self.assertLess(abs(want - 7.0), abs(att - 7.0))                    # more league evidence: nearer the league
+
+
+DC_CONSTS = ("TEAM_GAMES", "OL_WINDOW", "OL_MIN_PCT", "RIDGE", "K")
+
+
+def comp_projection():
+    """def_components' own DEF number, counts and features for one synthetic team-game (the card's inputs)."""
+    import test_def_components as TDC
+    hist = TDC.history(TDC.league())
+    rows = DC.training_rows(hist, (2024, 2025))
+    team = sorted(t for (s, w, t) in hist.games if (s, w) == (2025, 8))[0]
+    return DC.DefComponents(rows, TDC.SCORING, 2025, 8).project(hist, team, 2025, 8)
+
+
+def line(hist_weeks=range(1, 13)):
+    """A bare History: one team's games and its line's snap shares. `a` always plays, `b` plays 60% of the snaps,
+    `c` started weeks 3-8 and has not played in the last four."""
+    h = DC.History.__new__(DC.History)
+    h.team_games = {"KC": [(2025, w) for w in range(1, 18)] + [(2026, w) for w in hist_weeks]}
+    h.ol_snaps = {(2026, w, "KC"): {"a": 0.95, "b": 0.6, **({"c": 1.0} if 3 <= w <= 8 else {})} for w in hist_weeks}
+    return h
+
+
+def starters():
+    return [n for n, _ in line().ol_starters("KC", 2026, 13)]
+
+
+class DefComponentsReaders(unittest.TestCase):
+    def test_off_the_card_inputs_are_todays(self):
+        with mock.patch.object(DK, "get", lambda name, today: today):      # no switch at all
+            want, st, win = comp_projection(), starters(), line().team_window("KC", 2026, 13)
+        self.assertEqual(comp_projection(), want)
+        self.assertEqual((starters(), line().team_window("KC", 2026, 13)), (st, win))
+        self.assertEqual((st, len(win)), (["a", "b"], DC.TEAM_GAMES))
+
+    def test_each_reader_moves_the_card_as_its_constant_does(self):
+        base = comp_projection()
+        for c in ("TEAM_GAMES", "RIDGE", "K"):
+            name = "def_components." + c
+            with mock.patch.object(DC, c, DK.DERIVED[name]):                # the constant itself moved, switch off
+                want = comp_projection()
+            self.assertNotEqual(want["total"], base["total"], c)
+            with mock.patch.object(DK, "ON", True), mock.patch.object(DK, "DERIVED", {name: DK.DERIVED[name]}):
+                self.assertEqual(comp_projection(), want, c)                # a missing reader leaves `base`: fails
+
+    def test_the_window_and_the_line_follow_the_switch(self):
+        h = line()
+        with mock.patch.object(DK, "ON", True):
+            self.assertEqual(len(h.team_window("KC", 2026, 13)), DK.DERIVED["def_components.TEAM_GAMES"])
+            self.assertEqual(len(h.team_window("KC", 2026, 13, 3)), 3)      # a caller's own n is kept
+            self.assertEqual(starters(), ["a", "c"])                        # 10 games back: c started six; b under 90%
+        with mock.patch.object(DK, "ON", True), mock.patch.object(DK, "DERIVED", {"def_components.OL_WINDOW": 10}):
+            self.assertEqual(sorted(starters()), ["a", "b", "c"])
+        with mock.patch.object(DK, "ON", True), mock.patch.object(DK, "DERIVED", {"def_components.OL_MIN_PCT": 0.9}):
+            self.assertEqual(starters(), ["a"])
+
+    def test_every_pseudo_count_goes_through_the_reader(self):
+        src = (ROOT / "scripts" / "def_components.py").read_text()
+        self.assertNotIn('K["', src)
+        self.assertEqual(set(DK.DERIVED["def_components.K"]), set(DC.K))
+        with mock.patch.object(DK, "ON", True):
+            for k, v in DC.K.items():
+                self.assertAlmostEqual(DC._k(k) / v, 5.657, places=3)
+        self.assertEqual(DC._k("qb_sack"), DC.K["qb_sack"])
 
 
 class RowCacheKey(unittest.TestCase):

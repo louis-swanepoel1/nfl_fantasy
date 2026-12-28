@@ -23,6 +23,8 @@ every field and number is identical to before. Switching on is the owner's word
   - def_absences.CLIP, def_absences.K_SHRINK: no stored field and no served number (qb_proj.ABS_EXP
     is 0). CLIP narrows the multipliers on the QB-vs-defense card; K_SHRINK is read only by
     def_absences.fit_effects' window expectation (research), no build.
+  - def_components.TEAM_GAMES, OL_WINDOW, OL_MIN_PCT, RIDGE, K: display only (the DEF cards of
+    model.py and waivers.py). No stored field, no served number, no Blend store.
 Offline row caches key on state() (own_model_eval.augmented_rows): "" while off.
 """
 from __future__ import annotations
@@ -37,6 +39,15 @@ DERIVED = {
     "own_model.NQ_VET_STARTS": 1,    # today 16: career starts from which an opposing new starter is a veteran
     "def_absences.CLIP": (0.925, 1.075),                  # today (0.75, 1.25): the absence multipliers' clip
     "def_absences.K_SHRINK": {"db": 400.0, "att": 680.0},  # today att 340: attempts of league evidence (db stands)
+    "def_components.TEAM_GAMES": 20,   # today 8: a team's games looked back on
+    "def_components.OL_WINDOW": 10,    # today 4: games that define the offensive line's starters
+    "def_components.OL_MIN_PCT": 0.9,  # today 0.5: snap share that makes a lineman a starter in a game
+    "def_components.RIDGE": 22.63,     # today 2.0: ridge (pseudo-games) on the count models' coefficients
+    "def_components.K": {              # today's table x 5.657: pseudo-counts of league-average evidence
+        "qb_sack": 1697.1, "qb_prs": 1697.1, "qb_p2s": 678.84, "qb_int": 3959.9,
+        "qb_bad": 1697.1, "off_sack": 1697.1, "off_prs": 1697.1, "off_int": 2828.5,
+        "off_fum": 33.942, "off_db": 16.971, "off_att": 16.971, "def_sack": 1697.1,
+        "def_prs": 1697.1, "def_int": 2828.5, "def_ff": 33.942, "def_fr": 33.942},
 }
 
 

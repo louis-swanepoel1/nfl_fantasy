@@ -98,7 +98,8 @@ def apply(c, v):
     dflt = DC.History.team_window.__defaults__
     if c == "TEAM_GAMES":
         DC.TEAM_GAMES = v
-        DC.History.team_window.__defaults__ = (v,)       # the window's default argument is bound at import
+        if dflt != (None,):                              # before the reader: the default argument was bound at import
+            DC.History.team_window.__defaults__ = (v,)
     elif c == "TEAM_SEASON_W":
         DC.TEAM_SEASON_W = (1.0, v)
     elif c == "QB_SEASON_W":
