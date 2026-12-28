@@ -475,7 +475,10 @@ def sigma_odds():
 
 def sigma_flips():
     reg = sigma_register()
-    out, got = flips({"SIGMA 10": {"SIGMA": 10.0}, "SIGMA 10.25": {"SIGMA": 10.25}})
+    x = json.loads(RES.read_text())["team_state"]["constants"]["SIGMA"]
+    vals = {10.0} | {float(v) for y, v in x["picks_by_season"].items() if int(y) >= 2021} \
+        | {float(v) for v in x["six_season_only"]["picks"].values()}        # the six-season walk's picks too
+    out, got = flips({f"SIGMA {v:g}": {"SIGMA": v} for v in sorted(vals - {TODAY["SIGMA"]})})
     (OUT / "ts").mkdir(parents=True, exist_ok=True)
     (OUT / "ts" / "elim.json").write_text(json.dumps(got))
     reg.record(idea("SIGMA"), SIG_FLIPS, out)
