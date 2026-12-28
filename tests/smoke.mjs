@@ -1231,7 +1231,15 @@ try {
         const rowSum = startRows.reduce((t, r) => t + counts(r), 0);
         const SUM_MARK = "* counts each player in doubt at his chance to play";
         if (totalTxt && !/^\d+\.\d pts(\*.*)?$/.test(totalTxt)) fail.push(`${scheme}/week: the Starters total reads "${totalTxt}"`);
-        if (Math.abs(rowSum - (parseFloat(totalTxt) || 0)) > 0.051)
+        // The total is board.score.me (scripts/team_score.py), the one team score every view prints; the rows add up
+        // to it whenever the page's clock and the build agree on who has kicked off (a board read after a kickoff it
+        // had to come keeps the build's total, marked "As of"). No board.score: no total at all.
+        const SC = board.score && typeof board.score.me === "number" ? board.score : null;
+        const sameClock = startRows.every(r => { const p = PL[r.id]; return !p || played(p) === !!(p.locked || p.game_state === "live" || p.game_state === "final"); });
+        if (!SC && totalTxt) fail.push(`${scheme}/week: the Starters band prints "${totalTxt}" with no board.score`);
+        if (SC && (parseFloat(totalTxt) || 0).toFixed(1) !== (+SC.me).toFixed(1))
+          fail.push(`${scheme}/week: the Starters total says "${totalTxt || "nothing"}" but board.score.me is ${(+SC.me).toFixed(1)}`);
+        if (SC && sameClock && Math.abs(rowSum - SC.me) > 0.051)
           fail.push(`${scheme}/week: the starters' expected points add to ${rowSum.toFixed(1)} but the Starters total says "${totalTxt || "nothing"}" (${startRows.map(r => `${r.name} ${counts(r).toFixed(1)}`).join(", ")})`);
         const anyDoubt = startRows.some(r => doubtful(PL[r.id]));
         if (totalTxt && anyDoubt !== totalTxt.endsWith(SUM_MARK))
@@ -1988,6 +1996,35 @@ try {
       for (const [name, s] of Object.entries(attrs)) {
         const got = await page.$$eval(sel, (els, n) => els.map(e => e.getAttribute(n) || ""), name);
         if (!got.length || got.some(v => !v.includes(s))) fail.push(`${scheme}: "${sel}" ${name} lacks "${s}" (${got.join(" | ") || "no match"})`);
+      }
+    }
+    // ---- One team score, every view (owner, 28 Dec 2026: "Same data displaying differently depending on location
+    // is inexcusable") ----
+    // teamScore: {me, them, markMe, markThem, where?} the texts every view must print (board.score through one helper),
+    // or {none: true}: a board without board.score prints no team total anywhere. Each view's total is a .tscore
+    // (data-side me/them) and each side's to-play mark a .tmark; all copies must read the same.
+    if (expect.teamScore) {
+      const T = expect.teamScore;
+      const where = T.where || [["week", "#matchup"], ["week", "#compare #grp-start"], ["wrap", "#wrap .wv-lede"]];
+      for (const [view, sel] of where) {
+        await go(view);
+        if (!(await page.$(sel))) { fail.push(`${scheme}/${view}: no "${sel}" to read the team score in`); continue; }
+        const got = await page.$$eval(`${sel} .tscore, ${sel} .tmark`, els => els.map(e => [e.classList.contains("tscore") ? "n" : "m", e.dataset.side, e.textContent.replace(/\s+/g, " ").trim()]));
+        const of = (k, side) => got.filter(g => g[0] === k && g[1] === side).map(g => g[2]);
+        if (T.none) {
+          if (got.length) fail.push(`${scheme}/${view}: "${sel}" prints a team total with no board.score (${got.map(g => g[2]).join(", ")})`);
+          const txt = await page.$eval(sel, e => e.matches("#matchup") ? (e.querySelector("h2.score") || { textContent: "" }).textContent : "");
+          if (/\d+\.\d/.test(txt)) fail.push(`${scheme}/${view}: the hero prints "${txt.trim()}" with no board.score`);
+          continue;
+        }
+        const sides = sel.includes("grp-start") ? [["me", T.me, T.markMe]] : [["me", T.me, T.markMe], ["them", T.them, T.markThem]];
+        for (const [side, num, mark] of sides) {
+          const ns = of("n", side), ms = of("m", side);
+          if (num == null) { if (ns.length) fail.push(`${scheme}/${view}: "${sel}" prints a ${side} total (${ns.join(", ")}) where there is none`); }
+          else if (!ns.length || ns.some(x => x !== num)) fail.push(`${scheme}/${view}: "${sel}" ${side} total reads ${ns.length ? ns.join(" / ") : "nothing"}, board.score says ${num}`);
+          if (mark) { if (!ms.length || ms.some(x => x !== mark)) fail.push(`${scheme}/${view}: "${sel}" ${side} mark reads "${ms.join(" / ") || "nothing"}", expected "${mark}"`); }
+          else if (ms.length) fail.push(`${scheme}/${view}: "${sel}" carries a ${side} to-play mark "${ms.join(" / ")}" with nobody left`);
+        }
       }
     }
     await startSitFlow(page, scheme, hasTrades);

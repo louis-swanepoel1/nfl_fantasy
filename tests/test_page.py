@@ -1599,6 +1599,66 @@ class Page(unittest.TestCase):
         "notext": {"#wrap .wv-lede": ["Sleeper", "Slp", "slot"], "#wrap": ["Game by game", "What hit", "Your changes beat ours", "Ours would"]},
         "count": {"#wrap > details.fold": 1, "#wrap .wv-worm svg": 1, "#wrap #wrap-misses": 1}}
 
+    # ---- One team score, every view (owner, 28 Dec 2026: "Wrap and this week give me different point totals.
+    # Fix it. ... Is should be pulled from one source, should it not?") ----
+    def team_score_board(self, final: bool = False) -> tuple[dict, dict]:
+        """A mid-week board (or a final one): my starters played but Late Golf (to play), the opponent with two
+        still to play, the simulation mean apart from the rows, and the Wrap on this week. Returns the board and
+        what every view must print (board.score, written out here from the rows, independently of the build)."""
+        b = build_board(fixtures.inputs())
+        now = datetime.now(timezone.utc)
+        z = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        b["generated_at"] = z(now)
+        by = {p["id"]: p for p in b["players"]}
+        total, left = 0.0, []
+        for i, l in enumerate(b["lineup"]):
+            p = by[l["player_id"]]
+            p.pop("slot_value", None)
+            p["in_doubt"] = False
+            if p["name"] == "Late Golf" and not final:
+                p.update(kickoff_utc=z(now + timedelta(days=1)), locked=False, game_state=None, actual_pts=None,
+                         exp_pts=11.04)
+                total += 11.0
+                left.append("Golf")
+            else:
+                pts = round(5.13 + 2.1 * i, 2)
+                p.update(kickoff_utc=z(now - timedelta(hours=5)), locked=True, game_state="final", actual_pts=pts)
+                total += round(pts, 1)
+        me = round(total, 1)
+        them, left_them = (101.3, []) if final else (104.2, ["Smith", "Jones"])
+        b["late_swap"], b["suggestions"] = [], {}
+        b["score"] = {"me": me, "them": them, "left_me": left, "left_them": left_them, "final": final}
+        b["matchup"] = {"opponent": "Rivals", "win_prob": 0.61, "my_mean": round(me + 3.3, 1), "their_mean": 99.9,
+                        "my_p10": 80.0, "my_p90": 150.0, "their_p10": 70.0, "their_p90": 140.0, "n": 20000,
+                        "my_points": round(total - (0 if final else 11.0), 2), "their_points": 77.7}
+        live = live_wrap_block(13)
+        live["week"] = b["week"]
+        live["matchup"].update({"me": round(total - (0 if final else 11.0), 2), "them": 77.7,
+                                "my_left": ["Late Golf"] if not final else [], "their_left": ["A Smith", "B Jones"] if not final else []})
+        b["wrap"] = {"season": 2026, "week": b["week"], "live": live, "prev": None}
+        f1 = lambda v: f"{v:.1f}"  # noqa: E731
+        expect = {"me": f1(me), "them": f1(them), "markMe": "" if final else "Golf to play",
+                  "markThem": "" if final else "Smith, Jones to play"}
+        return b, expect
+
+    def test_team_score_reads_the_same_in_every_view(self):
+        """The team score and the opponent's read the same in This week's hero (h2 and both bars), the Starters band
+        and the Wrap hero, with the same to-play mark; the simulation mean (3.3 more) is printed nowhere."""
+        b, t = self.team_score_board()
+        self.render(b, "team score, mid-week", {"teamScore": t, "notext": {"#matchup": [f"{b['matchup']['my_mean']:.1f}"]}})
+
+    def test_team_score_final_is_points_scored(self):
+        b, t = self.team_score_board(final=True)
+        self.assertEqual(t["me"], f"{b['score']['me']:.1f}")
+        self.render(b, "team score, final", {"teamScore": {**t, "where": [["week", "#compare #grp-start"], ["wrap", "#wrap .wv-lede"]]}})
+
+    def test_no_board_score_prints_no_total(self):
+        """A board built before board.score (another team's kept last-good board): no team total anywhere, no
+        second computation, no JS error."""
+        b, _ = self.team_score_board()
+        b.pop("score")
+        self.render(b, "team score, none", {"teamScore": {"none": True}}, stamp=False)
+
     def test_wrap_live(self):
         """From the first kickoff the Wrap is that week: running score, game by game in kickoff order (beats for
         players who played, one quiet line for those still to play, no projection), what hit, my calls; last week's
