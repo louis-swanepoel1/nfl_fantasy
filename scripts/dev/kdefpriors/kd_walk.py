@@ -149,7 +149,18 @@ class Lab:
     def __init__(self, positions=("K", "DEF")):
         OUT.mkdir(parents=True, exist_ok=True)
         t = time.time()
-        self.D, self.cols, self.rows = E.window_data(W, log=lambda *a: None)
+        import derived_kdef
+        if derived_kdef.ON:
+            raise RuntimeError("derived_kdef.ON: the harness measures against today's constants; switch it off")
+        os.environ.setdefault("STAGE11_OUT", str(OUT))
+        sys.path.insert(0, str(ROOT / "scripts" / "dev" / "stage11"))
+        import run as S11
+        real = E.augmented_rows            # Stage 11's rows_private: the shared row cache is read, never rewritten
+        E.augmented_rows = lambda log=print: S11.rows_private(log=lambda *a: None)
+        try:
+            self.D, self.cols, self.rows = E.window_data(W, log=lambda *a: None)
+        finally:
+            E.augmented_rows = real
         D = self.D
         self.n_today = int((~D.is_wide).sum())
         self.use = D.graded & E.scored_rows(D, W)

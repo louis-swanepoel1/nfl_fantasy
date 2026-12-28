@@ -101,6 +101,8 @@ def augmented_rows(log=print) -> list[dict]:
                                   for f in ("own_model.py", "news.py", "status.py"))).hexdigest()[:16]
     sig = (f"{len(rows)}|{sum(1 for r in rows if r.get('actual') is not None)}|{OM.NEW_FIELDS}|{OM.FIELDS_VERSION}"
            f"|{src}")
+    import derived_kdef
+    sig += derived_kdef.state() and f"|kdef:{derived_kdef.state()}"   # "" while off: today's key unchanged
     if path.exists():
         got = json.loads(gzip.decompress(path.read_bytes()))
         if got.get("sig") == sig:

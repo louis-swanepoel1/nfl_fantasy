@@ -48,6 +48,7 @@ import statistics
 from collections import defaultdict
 from pathlib import Path
 
+import derived_kdef as DK
 import healthy_share as HS
 import status as AV
 
@@ -1659,7 +1660,8 @@ class KickIndex:
         games = [x for x in self.team.get(team, []) if x[0][0] == s and x[0][1] < w][::-1]
         prev = [x for x in self.team.get(team, []) if x[0][0] == s - 1][::-1]
         n = [0.0, 0.0, 0.0]
-        for (ys, _), v in games[:K_TEAM_GAMES] + prev[:max(0, K_TEAM_GAMES - len(games))]:
+        n_games = DK.get("own_model.K_TEAM_GAMES", K_TEAM_GAMES)
+        for (ys, _), v in games[:n_games] + prev[:max(0, n_games - len(games))]:
             wt = 1.0 if ys == s else r4("PREV_W", "K")
             for i in range(3):
                 n[i] += wt * v[i]
@@ -1673,7 +1675,7 @@ class KickIndex:
         for (ys, yw), _, tries in self.kicker.get(gsis or "", []):
             if not ((ys == s and yw < w) or s - K_SEASONS <= ys < s):
                 continue
-            wt = K_DECAY ** (s - ys)
+            wt = DK.get("own_model.K_DECAY", K_DECAY) ** (s - ys)
             for d, m in tries:
                 p = k_make(a, b, d)
                 res += wt * (m - p)
