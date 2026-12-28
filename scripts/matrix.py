@@ -1096,9 +1096,18 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
 def cached_rows(U: Universe, s: int, w: int) -> list[dict]:
     path = U.f.cache_dir / f"matrix_rows_{s}_{w:02d}.json"
     age = 30 * 86400 if s < U.current else 6 * 3600
+    import derived_qbstat as _DQ
+    st = _DQ.stamp()
     if path.exists() and time.time() - path.stat().st_mtime < age:
-        return json.loads(path.read_text())
+        rows = json.loads(path.read_text())
+        # qb_own made under another derived_qbstat state is re-made (the cache keys on derived_qbstat.state())
+        if all(r.get(_DQ.QB_STAMP_FIELD, "") == st for r in rows if r.get("pos") == "QB"):
+            return rows
     rows = week_rows(U, s, w)
+    if st:
+        for r in rows:
+            if r.get("pos") == "QB":
+                r[_DQ.QB_STAMP_FIELD] = st
     path.write_text(json.dumps(rows))
     return rows
 

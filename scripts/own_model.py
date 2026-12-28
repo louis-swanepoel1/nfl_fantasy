@@ -1233,6 +1233,8 @@ FIELDS_VERSION = 22  # bump when a field's definition changes (offline caches ke
 #                          shaky ones"): om_k_ppa (K_DECAY 0.45, K_TEAM_GAMES 6), def_nq_late and def_nq_r1
 #                          (NQ_VET_STARTS 1); reports/research_kdef_priors.md. Task 3 of calib-season round 3 may
 #                          add the WR shrink and QB_K under the same number
+#                          and covers the QB row field qb_own under derived_qbstat on (owner, 28 Dec 2026: "Switch
+#                          on all six"; this branch's unmerged bump to 22; qb_own's caches key on derived_qbstat.state())
 # The FIELDS_VERSION a skill/QB row's om_* fields were made under (add_fields writes it): a row cached under another
 # version (e.g. matrix_rows_<season>_<week>.json written before a bump) is refilled by ensure_fields. Not a field.
 FIELDS_VERSION_ROW = "om_fv"
@@ -2142,7 +2144,9 @@ def predict(m: dict, r: dict) -> tuple[float | None, list[dict]]:
 def pe_cfg(pos: str) -> list:
     """What a position's residuals were made under: residuals of another model are never read."""
     names = hashlib.sha1(json.dumps(FEATURES.get(pos, [])).encode()).hexdigest()[:12]
-    return [FIELDS_VERSION, FIT_MODE.get(pos, "mean_shift"), CALIB_MODE, ridge(pos), names]
+    out = [FIELDS_VERSION, FIT_MODE.get(pos, "mean_shift"), CALIB_MODE, ridge(pos), names]
+    import derived_qbstat   # QB residuals made under another qb_own are never read ("" while off: key unchanged)
+    return out + [derived_qbstat.stamp()] if pos == "QB" and derived_qbstat.stamp() else out
 
 
 class Residuals:

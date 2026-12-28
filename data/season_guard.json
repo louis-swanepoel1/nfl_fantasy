@@ -141,6 +141,35 @@
         ]
       },
       "seasons": {}
+    },
+    {
+      "id": "qb_rush_k_scr_db",
+      "label": "QB scramble-rate prior (qb_rush)",
+      "pos": "QB",
+      "adopted": "2026-12-28",
+      "owner": [
+        "Switch on all six (option chosen, 28 Dec 2026)",
+        "It should actually just be a trigger in future seasons if it could be the same, rather than throwing that specific set of data away"
+      ],
+      "remembers": {
+        "season": 2026,
+        "pair": "K_SCR_DB 150->12",
+        "z": -2.11,
+        "registered": "season-guard-r3-2026-12-25"
+      },
+      "rule": {
+        "kind": "monitor",
+        "min_weeks": 6,
+        "z": "protocol.SEASON_BLOCK_Z",
+        "rows": "all"
+      },
+      "switch": {
+        "kind": "derived_qbstat_value",
+        "remove": [
+          "qb_rush.K_SCR_DB"
+        ]
+      },
+      "seasons": {}
     }
   ]
 }
