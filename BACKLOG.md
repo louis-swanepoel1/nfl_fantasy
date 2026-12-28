@@ -125,6 +125,11 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### One source for every number (owner, 28 Dec 2026)
+- **Owner** (28 Dec, verbatim): "Wrap and this week give me different point totals. Fix it. That's a horrible miss. Same data displaying differently depending on location is inexcusable. Check the entire site. Not allowed. Is should be pulled from one source, should it not? Keep it simple stupid".
+- **What we do today:** the live Week 16 board shows the owner's total three ways while Bates is still to play: This week hero 133.3 (the matchup simulation's mean), Starters band 133.6 (sum of the row numbers), Wrap hero 124.6 (points scored so far). Three fields, three computations.
+- **Fix in progress** (PM round, branch claude/one-source-totals): one board field per team, computed once (scored + each unplayed starter's row number, the Starters-total rule), read by every view; a site-wide audit of every number shown in two or more places on all 12 live boards (reports/one_source_audit.md), each mismatch made to read one field; a browser test that fails when two views disagree.
+
 ### Stale "Final" score (owner, 25 Dec 2026)
 - **Owner** (screenshot, This week bench: "DeVonta Smith vs HOU · Final · 1.9"): "Smith's "final" score is wrong. How did we make this mistake? It may not happen again".
 - **What happened:** real score 7.4 (Sleeper, league scoring). The last deployed board was built about 05:40 SAST, mid-game (Smith 1.9 so far). The page's clock turned Live into "Final" at kickoff + 4 h but kept the build-time score. No build ran after the game: the final-whistle build covers only the week's last game, and GitHub never started the 06:10 SAST regular build.
