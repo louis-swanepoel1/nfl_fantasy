@@ -1,0 +1,14 @@
+{
+ "id": "onesource-t3-rest-and-proof",
+ "status": "partial",
+ "commits": [
+  "746efcb1",
+  "ee58daad",
+  "1fc89d13",
+  "8b71b73e",
+  "8eca6f5e",
+  "a8e147d2",
+  "def19d25"
+ ],
+ "summary": "Display only: MAE and pick-right do not apply (no served player number moves). Team score: one value per side in hero, Starters band, Wrap and Wrap line on 13 of 13 re-rendered live-board pages (before 12 of 12 boards disagreed; owner 133.3/133.6/124.6 -> 133.6). Of 8 A rows, 6 fixed (team score both sides, Future total = rows via future.week_total, Start/Sit player in doubt healthy* + if-plays range, Trades Keep reads Keepers option), 2 open needing the owner's rule (row 6 reserve-list next week, row 7 if-plays vs delivered ROS; BACKLOG.md section 3). B: Wrap now N% reads matchup.win_prob, median line N to play reads board.score, FAAB tile reads waivers.faab_left, one chance wording toPlay (+ start_sit pp 4 dp), More odds use pOdds; copies tested; coming.py note open. Smoke 'same' cross-view check fails on the old page and on an ssShown mutation. pr_ready --only (6 suites): gate PASS 212 OK numpy/no numpy, docs PASS, merge PASS. Not done: 12-board build diff (disk: 7 GB snapshot + copy > 9 GB free); full tests.test_page run showed 2 failures still unidentified when budget ran out (log /tmp/claude-0/s/411218860976/scratchpad/onesource/t3_page.txt)."
+}
