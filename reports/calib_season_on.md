@@ -762,3 +762,75 @@ Not done here: the range/odds refit (above); `qb_change_through_blend_inputs` an
 task 2. Remaining commands for the refit, once the cache drift is settled:
 `$P scripts/dev/calibseason/range_r3.py files|ranges|league|score --work <W>` on rows made by
 `/tmp/.../r4t1/arm_rows.py <tree> <W>`.
+
+## Round 4, task 2 (28 Dec 2026, 22:30 SAST to 29 Dec 00:30 SAST): Blend rebuilt at FIELDS_VERSION 22, WR shrink 3 on
+
+Owner, 27 Dec 2026: "Job 2 (Base calibration and season weights): ... QB shrink 1 → 1000, WR shrink 1 → 3" (WR 3 at the
+next FIELDS_VERSION bump; the blend-train push needs the owner's OK). `own_model.DERIVED_QB` (QB_K 6) stays False: no
+owner line. Registry `reports/registry/calib_season_r4_20261228.jsonl`, idea `calib_r4_v22_on` (registered before any
+score); every result below is recorded there. Steps run on Opus (no Fable step in this task).
+
+**Miss size and pick-right, WR 3 against WR 1 (`served_wr3_alone_v22_seedmean`; 3 seeds a side, tree seeds 1, 2, 3).**
+Blend-served WR number, identical graded rows 2021 to 2026 Week 15 (13,479 rows), seed mean, SE by team-game:
+- Miss size (MAE) 4.4590 -> 4.4590, -0.001% (z -0.15); seasons 2021 +0.29, 2022 -0.60, 2023 -0.32, 2024 +1.21,
+  2025 +0.30, 2026 -1.25 (2026 one season among six); each seed alone z -0.15, -0.11, -0.19; seed_spread per season
+  within 0.2.
+- Close-pair pick-right (control's top 36 WR a week, pairs within 3 points; 39,245 pairs): 54.86% -> 54.87%
+  (+0.00 points, SE 0.03); by season -0.02, +0.10, -0.06, -0.01, +0.02, -0.02.
+- Targeted rows (Base member moved 0.05+, 6,585): -0.001% (z -0.08); top 36 rows z -0.07; Base member alone +0.007%
+  (z +0.25).
+- **Registered STOP bar not met** (pooled or targeted z < -1, or two seasons below z -2 on every seed): pooled -0.15,
+  targeted -0.08, no season below -2 on any seed. So WR stays at 3. WR 3 ships on the owner's word (27 Dec), not on this
+  registry: the variant is a confirmation with a STOP bar, never adoptable. The scorer's own line "CALL: STOP: no path"
+  is its generic ship rule (no gain to adopt), not the registered bar.
+- The numbers equal round 3's `wr3_alone` to the digit: the version-22 arms' matrices equal the version-21 arms'
+  (below), and the walk-forward numbers are carried.
+- No-change control (V22b against itself, 3 seeds): exactly 0.
+
+**`qb_change_through_blend_inputs`: 0 moved columns at RB, WR and TE.** Arm V21 (version 21, derived_qbstat and
+derived_kdef off) against V22b (HEAD 978cd089 code: version 22, derived_qbstat on, derived_kdef on, WR shrink forced off
+in the arm's copy): `calibon/matdiff.py` finds no column moved in `mat_RB`, `mat_WR` or `mat_TE`; WR3 against V22w
+(WR 3 on) also 0. Stores and labels re-made at HEAD, champion walk and matrices re-made (the arms need the qb_own overlay
+`.cache/qbstat_own/e338f79c78.json`, copied in). So no refit: each arm's walk-forward files (seeds 1, 2, 3) carried,
+`inputs.fields` retagged 21 -> 22 (`calibon/retag.py`), numbers unchanged.
+
+**`served_rb_te_guard_wr3_v22`: exactly 0 by construction.** V22b against V22w: `mat_RB` and `mat_TE` identical, and
+their walk-forward files are the same V21 files; only WR's `champ`, `champ_4w`, `bm_champ` move. The 3-seed scorer
+confirms: RB 4.4486 -> 4.4486 and TE 2.9368 -> 2.9368, z 0.00, every season and seed.
+
+**`seed_noise_v22`** (V22b WR seed 1 against 2 and 3): -0.005% (z -0.30) and -0.016% (z -0.92). WR 3's move is inside
+a reseed's noise.
+
+**Exports and the loader (`live_loader_v22`).** Arm V22w: `train_weekly.py _step current 2026 15`, `_step verify 2026 15`
+(RB, WR, TE loaded); `data/models/blend_RB|WR|TE` copied into the branch (changed against main: RB `A4.json`,
+`export.json`; WR `champ.json`, `export.json`; TE `export.json`; every other member file byte-identical). With numpy
+hidden, `train_weekly.check_export` (build 2026 Week 16) loads all three: RB a7808ac297b444b9, WR 05a54afed5d3f3a1,
+TE 4c981f5df3ec0d4d (each equal to `blend_model.champion_version` now; FIELDS_VERSION 22, ridge WR 3).
+
+**`replay_week16_v22`: the Blend could not be exercised offline.** Main's code and exports against this branch's, 12
+boards, clock Fri 26 Dec 00:00 SAST, snapshot of 27 Dec. In **both** arms the Blend falls back to own_model with the
+page warning: full builds fail inside the Blend build on a blocked fetch (`api.sleeper.app/stats/nfl/2026/17`), and
+fast builds find the snapshot's saved Blend copy made with other exports (`copy_changed`). Not the exports (the loader
+check above passes). With that caveat, the full builds (whole branch against main, not task 2 alone): this week RB 0
+and TE 0 moved; WR 41 of 211 moved, -0.4 to +0.2 (own_model's WR at ridge 3 plus derived_qbstat's team volume;
+Jefferson -0.4); QB 37 of 70, -1.2 to +1.1; K 21 of 31, -0.2 to +0.4; DEF 12 of 32, -0.2 to +2.4 (Panthers). Lineup
+changes on board 10; late swap on board 11; the claim plan differs on all 12 boards. The replay with the Blend serving
+needs a build with network (or a snapshot whose saved Blend copy matches the exports): run it after merge or in CI.
+
+**Player-effect pack re-run** (arm V22w, `research_player_effect.py` main, banded, pack; 23:47-23:53 SAST): WR's residuals
+were made under ridge 1, so `tests.test_own_model` `test_the_shipped_pack` failed with WR 3 on. The new
+`data/training/player_effect.json.gz`: WR at ridge 3; QB's stale entry (version 21, ridge 1) now version 22, ridge 1000,
+the qbstat stamp; RB and TE identical. Player effect is off at every position. (The brief's don't-touch "data/training
+packs" is read as the row packs `rows_20xx`, which are unchanged.)
+
+**`blend_train_push_list`** (dry run; `reports/calib_season_blend_train_push.txt`): head ca55a27d checked with
+`git ls-remote` at 23:15 SAST; 29 files change and 1 is added (`line_estimate/line_estimate_params.json`); nothing pushed.
+
+**Switch states at this commit.** `derived_calib.ON["own_model.RIDGE"]` = ("QB", "WR", "DEF"); `train_blend.py`,
+`blend_model.champion_spec`, `setup_champ.py` and `bakeoff/engines.py` read `own_model.ridge(pos)`
+(`tests/test_derived_calib.py`: WR flipped off fails 6 tests, a reader back on `OM.RIDGE.get` fails 3);
+`own_model.DERIVED_QB = False` (`tests/test_derived_qb.py`); FIELDS_VERSION 22; `derived_qbstat.ON = True`;
+`derived_kdef.ON = True`.
+
+**Built, for the push (scratch):** arms `calibon/arms/V22w` (shipped) and `V22b` (control); views `calibon/views/V22bs1-3`,
+`V22ws1-3`; scores `calibon/r3score/r4_*.txt`; push copy in `calibon/r4_pushdir.txt`; replay `r4t2/f_main`, `f_br`.
