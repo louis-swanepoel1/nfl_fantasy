@@ -11,16 +11,19 @@ Sources read: every derivation report on `main` since 22 Dec, `reports/registry/
 
 ## 1. Summary
 
-84 rows (a constant or one linked group, split where parts ended differently). **DERIVED-ON 21** (derived and live),
-**DERIVED-OFF 3** (derived, held off by the owner or awaiting a rebuild), **MEASURED-STANDS 17** (measured, today's
+90 rows (a constant or one linked group, split where parts ended differently). **DERIVED-ON 21** (derived and live),
+**DERIVED-OFF 7** (derived, held off by the owner or awaiting a rebuild), **MEASURED-STANDS 20** (measured, today's
 value is the data's), **OWNER 6** (the owner's recorded call), **NEEDS-LOGGING 7** (5 of them now have their logging,
-so they can be derived once rows accrue in 2027), **MOOT 4**, **NOT-DONE 26** rows (about 140 numbers) with no
+so they can be derived once rows accrue in 2027), **MOOT 4**, **NOT-DONE 25** rows (about 140 numbers) with no
 derivation found. 25 of the NOT-DONE rows fold into 9 jobs (§3); the display gates need only an owner card. The
 largest gaps: `OUT_NOW_P` (reaches model inputs), the Base model's calibration bins and side-fit season weights, the
 K and DEF priors, and the QB stat-line modules. Stale lines in the inventory: `KEY_SHARE` / `MATE_SHARE` are measured
 (`reports/research_key_share.md`); `REPL_RANK` stays 4 after its replay (rank 1 failed); the sim's derived settings
 are `spread`, `lineup_dnp_factor` and `corr_scale`, not row 21's names; `own_model.DERIVED_QB` missed two
 `FIELDS_VERSION` bumps it was meant to ride.
+
+28 Dec 2026: Job 3 (K and DEF priors, `team_state`) ran. Its two NOT-DONE rows are split into eight (four DERIVED-OFF,
+three MEASURED-STANDS, one NOT-DONE) and the counts above are updated; the sentence on jobs still counts Job 3.
 
 ## 2. Full table
 
@@ -68,8 +71,14 @@ Row = the inventory's stage row (1b = Stage 1b additions; R6 = the "Still CHOSEN
 | 13 | `SEASON_SHARE_BLEND` 0.75, `SHARE_WINDOW` 4 | `model.SHARE_SPLIT_TUNED = True`, `WR_CARRY_ON = True` | DERIVED-ON | `reports/research_share_split.md`, `research_share_games.md`, `wr_carryover_share.md`; OD 32, OD 74, OD 80 | |
 | 13 | `SHARE_WEIGHTS` 4-3-2-1, `HEALTHY_FLOOR` 0.20, `HEALTHY_REL` 0.60, `PREV_SEASON_FACTOR` 0.5, `TEAM_WINDOW` 5, `ALLOWED_WINDOW` 5, `ALLOWED_K` 3, ±10% cap | `model.py`, `matrix.py` | NOT-DONE | Held in both share jobs (`research_share_games.md` line 408) | Job 5 |
 | 14 | `CALIB_EDGES`, `CALIB_MIN` 30, `LAD_EPS` 0.25, `matrix.RIDGE` 1.0, `SNAP_DEFAULT` 0.6 | `own_model.py`, `matrix.py` | NOT-DONE | None since Stage 1 | Job 2 |
-| 15, 1b | K and DEF priors (`K_*`, `NQ_VET_STARTS`, `def_absences` `K_SHRINK`/`CLIP`/`P_OFF_DEFAULT`/`DEF_GAMES`, `kdef.RECENT_WEEKS`, `def_components`/`def_rates` windows and weights) | `own_model.py`, `def_*.py`, `kdef.py` | NOT-DONE | None | Job 3 |
-| 1b | `team_state` `HFA` 2.0, `SIGMA` 13, `LAMBDA` 1.5, `PRIOR_KEEP` 0.7, `MARGIN_CAP` 21, `TAU_EARLY` 4 | `team_state.py` | NOT-DONE | None (the input itself is on: OD 4) | Job 3 |
+| 15, 1b | `own_model` `K_DECAY` 0.7 → 0.45, `K_TEAM_GAMES` 16 → 6, `NQ_VET_STARTS` 16 → 1 | `scripts/derived_kdef.py` `ON = False` | DERIVED-OFF | `reports/research_kdef_priors.md` (joint primary: K -0.003%, z -0.07; DEF +0.088%, z +1.74; no season below z -2) | Switch-on is the owner's word; needs a `FIELDS_VERSION` bump and a `data/training` repack, no blend-train rebuild. Expected realised gain: K 0, DEF +0.014% |
+| 15 | `own_model` `K_SEASONS` 3, `K_SKILL_K` 20, `K_LONG_PRIOR` (2, 0.15), `K_TEAM_PRIOR` 8, `K_BUCKET_D` | `own_model.py` | MEASURED-STANDS | `reports/research_kdef_priors.md`, "K priors" | Flat curves: no value moves the served K number by more than about 0.03%. `K_PTS` is the league's setting, not a prior |
+| 1b | `kdef.RECENT_WEEKS` 3 → 0 | `scripts/derived_kdef.py` `ON = False` | DERIVED-OFF | `reports/research_kdef_priors.md`, "kdef.RECENT_WEEKS" | Thin: 10 team-weeks, all 2017-18. Recommended out of `DERIVED` before any switch-on; log Sleeper's kicker rows in the ledger |
+| 1b | `def_absences` `CLIP` → (0.925, 1.075), `K_SHRINK` att 340 → 680; `def_components` `TEAM_GAMES` 8 → 20, `OL_WINDOW` 4 → 10, `OL_MIN_PCT` 0.5 → 0.9, `RIDGE` 2 → 22.63, `K` × 5.657 | `scripts/derived_kdef.py` `ON = False` | DERIVED-OFF | `reports/research_kdef_priors.md`, "DEF priors and absences" | Cards only (or no build at all); none moves its module's miss by more than about 0.05% |
+| 1b | `def_absences` `DEF_GAMES` 8, `K_SHRINK` db 400; `def_components` `TEAM_SEASON_W`, `QB_SEASON_W`, `OL_MIN_GAMES`, `P_OFF_DEFAULT`, `PA_BANDWIDTH`; `def_rates` season weight 0.5, shrink 3 | `def_*.py` | MEASURED-STANDS | `reports/research_kdef_priors.md`, "DEF priors and absences" | `def_rates` shrink: the data reads 32 (z +12) but no build reads it and 2026 is not cached |
+| 1b | `def_absences` `P_OFF_DEFAULT` 0.85, `SEASON_WEIGHT`, `MIN_BACK_GAMES`, `KEY_RUSH` / `KEY_COV`; `def_components` `K` entry by entry | `def_absences.py`, `def_components.py` | NOT-DONE | `reports/research_kdef_priors.md`, "Not done, limits" (`P_OFF_DEFAULT`: the walk lands on the grid's edge twice) | Cards only; a small follow-up |
+| 1b | `team_state` `SIGMA` 13 → 10 | `scripts/derived_kdef.py` `ON = False` | DERIVED-OFF | `reports/research_kdef_priors.md`, "Team state" (win-probability log loss +0.37%, z +1.72) | Recommended out of `DERIVED` before any switch-on: the playoff odds it feeds are worse at 10 (z -1.28; Week 13 on z -2.04) and its DEF gain is 9 rows. Derive with `TAU` on the playoff odds |
+| 1b | `team_state` `HFA` 2.0, `LAMBDA` 1.5, `PRIOR_KEEP` 0.7, `MARGIN_CAP` 21, `TAU_EARLY` 4 | `team_state.py` | MEASURED-STANDS | `reports/research_kdef_priors.md`, "Team state" | Each nested pick fails the bar; they move no served number. Not in this row and never nested: `BLEND` 0.7 (fitted once on 2021-23, in sample), `TAU` 3.5 (no surviving fit) |
 | 16 | `SEASON_SHARE` [0.50, 0.20, ...] in side fits | `model.py`, `sim.py`, `keepers.py`, `def_absences.py` | NOT-DONE | `reports/season_weighting.md` measured the matrix ramp (0.7 inside 0.5-0.9), not this table | Job 2 |
 | — | Past-season weight 0.7 (data policy) | `model` ramp | MEASURED-STANDS | `reports/season_weighting.md`: about 0.75 at RB/WR, 0.7 inside | Not an inventory row; listed for completeness |
 | 17 | `TRIG_JUMP` 1.25, `TRIG_RATIO`, `TRIG_MIN_*` | `blend_model.py` | NOT-DONE | R6 called it moot (pooled weight about 0), but R1 switched the WR QB-change trigger weight to 0.5 (on), so the gates are read there | Job 8 |
@@ -122,7 +131,7 @@ NOT-DONE 26 (the display-gates row has no job; the rest fold into the 9 jobs bel
 |---|---|---|---|---|---|---|
 | 1 | Teammate-out cut | `OUT_NOW_P`, `SURE_OUT` | Who counts as out for a teammate's role (rule 3, vacated usage: Base inputs), coming-weeks needs | Yes: reports 2020+, walk-forward chances | MAE on teammates' rows by cut, Base refit; calibration of "out" for `SURE_OUT` | M |
 | 2 | Base calibration and side-fit seasons | `CALIB_EDGES`, `CALIB_MIN`, `LAD_EPS`, `RIDGE`, `SNAP_DEFAULT`; `SEASON_SHARE` | QB, K and DEF medians (the median shift); the sim, keeper and DEF side fits | Yes (R4-style walk) | MAE by grid and cell; for `SEASON_SHARE`, each side fit's own loss, compared with the 0.7 ramp | M |
-| 3 | K and DEF priors | Row 15, `def_components`, `def_rates`, `def_absences`, `team_state` | K and DEF numbers, so streams and their bids | Yes (R4-style) | MAE on K/DEF rows 2021-26, cells by weeks and new starters | M-L |
+| 3 | K and DEF priors | **Done 28 Dec 2026** (`reports/research_kdef_priors.md`): 36 constants measured, 12 wired off behind `scripts/derived_kdef.py`, the rest stand | K and DEF numbers, so streams and their bids | Done | Left: the owner's word on the switch (two entries recommended out first); `SIGMA` with `TAU` and `BLEND` on the playoff odds; the `def_absences` leftovers | S |
 | 4 | QB stat-line modules | `qb_proj`, `qb_rush`, `qb_quality`, `qb_avail`; fold `DERIVED_QB` (QB_K 6) into the next bump | QB projections, the starter's chance, a Blend input behind every receiver | Yes | QB MAE and Brier on starts; RB/WR/TE MAE through `qb_quality` | L |
 | 5 | Key-role remainder | `SHARE_STEP`, `SNAP_STEP`, `TREND_MIN`, `TREND`, `returns.LEAD`/`INFLATED`/`WINDOW`, `KAL_*` | Triggers, gambles, return curves | Yes (key-share frame exists) | Lift and MAE on the targeted rows, nested walk-forward | M |
 | 6 | Keeper stash bars | Row 8 rest, `CONTENDER_P`, `RELEVANT_PPG`, rookie and market values | Which stashes show; keeper verdicts in August 2027 (dated) | Partly: 3 keeper seasons | Realised keeper value against the bar on the keeper replay (`kprep`) | S |

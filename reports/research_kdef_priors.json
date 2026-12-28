@@ -26215,6 +26215,29 @@
    "rows": 1082,
    "today_equals_stored": 1082
   },
+  "owner": {
+   "def_part_without_sigma": {
+    "gain": 0.002024,
+    "mae_a": 5.159097,
+    "mae_b": 5.157074,
+    "n": 6495,
+    "pct": 0.000392,
+    "pct_se": 0.000429,
+    "se": 0.002215,
+    "seasons": 14,
+    "z": 0.913434
+   },
+   "expected_realised": {
+    "DEF": 0.00014,
+    "K": -0.0
+   },
+   "recommended_out_before_switch_on": [
+    "team_state.SIGMA",
+    "kdef.RECENT_WEEKS"
+   ],
+   "season_guard_proposed": null,
+   "switch": "scripts/derived_kdef.py ON (False)"
+  },
   "switch_end_to_end": {
    "new_starter_rows_checked": 108,
    "off_eliminated_equals_today": true,
@@ -62585,6 +62608,17 @@
     "why": "the primary fails: pooled worse beyond noise (z -1.02); worse on the rows it targets (z -1.0536725206835458, n 2627); no 2026 rows"
    }
   },
+  "not_in_scope": {
+   "BLEND": "0.7: fitted once by team_state_eval.tune() on 2021-23 future-game RMSE (448 combinations), in sample, never nested",
+   "TAU": "3.5: reports/team_state.md says chosen on 2021-2023 Brier; no grid code survives"
+  },
+  "provenance": {
+   "HFA, LAMBDA, PRIOR_KEEP": "team_state_eval.tune() on 2021-23, in sample",
+   "MARGIN_CAP": "chosen (not in the tune grid)",
+   "SIGMA": "chosen (13)",
+   "TAU_EARLY": "reported as chosen on 2021-23 Brier; no grid code survives",
+   "git": "one squashed commit: git log -S dates nothing"
+  },
   "sigma": {
    "elim_late_flips": {
     "SIGMA 10": {
@@ -63181,6 +63215,77 @@
      "verdict": "adopt"
     }
    }
+  },
+  "summary": {
+   "HFA": {
+    "outcome": "MEASURED-STANDS",
+    "pooled_pct": -0.001039,
+    "pooled_z": -1.269671,
+    "served": null,
+    "today": 2.0,
+    "walk_pick_2027": "1.625",
+    "wired": false
+   },
+   "LAMBDA": {
+    "outcome": "MEASURED-STANDS",
+    "pooled_pct": -0.00098,
+    "pooled_z": -1.492276,
+    "served": null,
+    "today": 1.5,
+    "walk_pick_2027": "1.262",
+    "wired": false
+   },
+   "MARGIN_CAP": {
+    "outcome": "MEASURED-STANDS",
+    "pooled_pct": -0.000512,
+    "pooled_z": -1.28439,
+    "served": null,
+    "today": 21.0,
+    "walk_pick_2027": "35",
+    "wired": false
+   },
+   "PRIOR_KEEP": {
+    "outcome": "MEASURED-STANDS",
+    "pooled_pct": -0.000764,
+    "pooled_z": -1.995215,
+    "served": null,
+    "today": 0.7,
+    "walk_pick_2027": "0.675",
+    "wired": false
+   },
+   "SIGMA": {
+    "outcome": "DERIVED-OFF",
+    "pooled_pct": 0.00367,
+    "pooled_z": 1.72057,
+    "recommendation": "not for switch-on: playoff-odds Brier worse at 10 (z -1.28; Week 13 on z -2.04); derive with TAU",
+    "served": "DEF via elim_late (9 rows, thin)",
+    "today": 13.0,
+    "walk_pick_2027": "10",
+    "wired": true
+   },
+   "TAU_EARLY": {
+    "outcome": "MEASURED-STANDS",
+    "pooled_pct": -0.003125,
+    "pooled_z": -1.016262,
+    "served": null,
+    "today": 4.0,
+    "walk_pick_2027": "3",
+    "wired": false
+   }
+  },
+  "switch": {
+   "ON": false,
+   "entry": {
+    "team_state.SIGMA": 10.0
+   },
+   "file": "scripts/derived_kdef.py",
+   "reader": "team_state.team_state(): sigma handed to simulate; _cache_key",
+   "switch_on_needs": [
+    "the owner's word",
+    "own_model.FIELDS_VERSION bump and data/training repack (elim_late, playoff_prob move)",
+    "no blend-train rebuild"
+   ],
+   "tests": "tests/test_derived_kdef.py: 26 tests, numpy hidden; 3 of 3 new mutations caught"
   }
  }
 }

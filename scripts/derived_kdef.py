@@ -48,7 +48,10 @@ DERIVED = {
     "def_components.OL_WINDOW": 10,    # today 4: games that define the offensive line's starters
     "def_components.OL_MIN_PCT": 0.9,  # today 0.5: snap share that makes a lineman a starter in a game
     "def_components.RIDGE": 22.63,     # today 2.0: ridge (pseudo-games) on the count models' coefficients
-    "team_state.SIGMA": 10.0,          # today 13.0: single-game margin sd in the season simulation
+    "team_state.SIGMA": 10.0,          # today 13.0: single-game margin sd in the season simulation. Passed on
+                                       # win-probability log loss, but the playoff odds it feeds are worse at 10
+                                       # (z -1.28; Week 13 on z -2.04): the report recommends taking it out
+                                       # before any switch-on (research_kdef_priors.md, "What the owner decides")
     "def_components.K": {              # today's table x 5.657: pseudo-counts of league-average evidence
         "qb_sack": 1697.1, "qb_prs": 1697.1, "qb_p2s": 678.84, "qb_int": 3959.9,
         "qb_bad": 1697.1, "off_sack": 1697.1, "off_prs": 1697.1, "off_int": 2828.5,
