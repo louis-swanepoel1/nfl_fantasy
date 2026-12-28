@@ -109,7 +109,12 @@
  "model.BIG_FAVOURITE": {
   "today": 7.0,
   "grid": [
+   0.0,
+   1.0,
+   2.0,
+   2.5,
    3.0,
+   3.5,
    4.0,
    5.0,
    6.0,
@@ -120,7 +125,10 @@
    12.0,
    14.0
   ],
-  "how": "F2: the cut applied to the stored spread of each candidate row; no row is rebuilt."
+  "how": "F2: the cut applied to the stored spread of each candidate row; no row is rebuilt.",
+  "bound": [
+   0.0
+  ]
  },
  "own_model.USAGE_HL": {
   "today": {
@@ -203,5 +211,17 @@
   ],
   "how": "F4: b_brk and b_yaco re-made under K and added to the RB Base inputs (Base + b_brk + b_yaco); RB only."
  },
- "extensions": []
+ "extensions": [
+  {
+   "constant": "model.BIG_FAVOURITE",
+   "added": [
+    0.0,
+    1.0,
+    2.0,
+    2.5,
+    3.5
+   ],
+   "why": "first unrecorded read: the 2027 pick (all candidates) sat on the lower edge 3.0; extended down by the step to 0 (0 = any favourite; below it the flag would mark underdogs, which is not rule 2) with a half-step either side of 3"
+  }
+ ]
 }

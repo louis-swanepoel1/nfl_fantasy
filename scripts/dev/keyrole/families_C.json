@@ -88,7 +88,70 @@
    "WR",
    "TE"
   ],
-  "objective": "F2 display trigger. Candidate rows: graded WR and TE rows 2021-26 with a stored spread who are the 3rd or later WR / 2nd or later TE of their team that week, ranked by stored vol (the weighted-share volume; a stand-in for model._depth_rank, which ranks the live role window and cannot be replayed row by row). Flag: spread >= the cut. Hit: the risk came true, actual league points below the control Base number (the module publishes no rate, so this is the definition, fixed here before any score). Excess hits per candidate row = flag x (hit - the position's candidate hit rate on earlier seasons), paired against today's cut, clustered by team-game; hit rate, lift and flagged count per season; under 300 flagged rows 2021-26 is thin: no value. Seasons 2021-26 (2020 only seeds the base rate)."
+  "objective": "F2 display trigger. Candidate rows: graded WR and TE rows 2021-26 with a stored spread who are the 3rd or later WR / 2nd or later TE of their team that week, ranked by stored vol (the weighted-share volume; a stand-in for model._depth_rank, which ranks the live role window and cannot be replayed row by row). Flag: spread >= the cut. Hit: the risk came true, actual league points below the control Base number (the module publishes no rate, so this is the definition, fixed here before any score). Excess hits per candidate row = flag x (hit - the position's candidate hit rate on earlier seasons), paired against today's cut, clustered by team-game; hit rate, lift and flagged count per season; under 300 flagged rows 2021-26 is thin: no value. Seasons 2021-26 (2020 only seeds the base rate).",
+  "rows": {
+   "spread_sign_check": "corr(stored spread, implied - opp_implied) = 1.000 (positive: a positive spread is a favourite)",
+   "candidates": {
+    "WR": {
+     "2021": 1292,
+     "2022": 1137,
+     "2023": 1169,
+     "2024": 1125,
+     "2025": 1168,
+     "2026": 789
+    },
+    "TE": {
+     "2021": 504,
+     "2022": 522,
+     "2023": 453,
+     "2024": 444,
+     "2025": 487,
+     "2026": 310
+    }
+   },
+   "flagged_at": {
+    "3.0": {
+     "WR": 2557,
+     "TE": 1032
+    },
+    "4.0": {
+     "WR": 1742,
+     "TE": 706
+    },
+    "5.0": {
+     "WR": 1468,
+     "TE": 588
+    },
+    "6.0": {
+     "WR": 1264,
+     "TE": 495
+    },
+    "7.0": {
+     "WR": 942,
+     "TE": 376
+    },
+    "8.0": {
+     "WR": 597,
+     "TE": 234
+    },
+    "9.0": {
+     "WR": 488,
+     "TE": 190
+    },
+    "10.0": {
+     "WR": 411,
+     "TE": 153
+    },
+    "12.0": {
+     "WR": 210,
+     "TE": 74
+    },
+    "14.0": {
+     "WR": 109,
+     "TE": 37
+    }
+   }
+  }
  },
  "own_model.USAGE_HL": {
   "family": "F1",
