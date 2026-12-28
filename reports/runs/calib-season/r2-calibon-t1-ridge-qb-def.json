@@ -1,0 +1,12 @@
+{
+ "id": "calibon-t1-ridge-qb-def",
+ "status": "done",
+ "summary": "QB and DEF shrink both stay ON (sound path, no scored season below z -2, pooled close-pair pick-right inside the bar). QB: miss 8.262 -> 8.242 pts (-0.24%, z +1.58), weekly top 12 -0.49% (z +2.79); close-pair pick-right 54.5% -> 54.3% (z -0.95); 2021-26 alone -0.09% (z +0.34), 4 of 6 seasons won or tied, pick-right z -1.56. DEF: miss 5.159 -> 5.155 (-0.09%, z +1.46), top 12 z +0.42; pick-right 56.5% -> 56.5% (z -0.19); 2021-26 -0.13% (z +1.24), 5 of 6; the one season below -2 (DEF 2017, z -2.26) is pre-2021, pooled only, so no season_guard entry. On arm identical row for row to round 1's walk; off arm vs itself 0. matrix.RIDGE benchmark (2021-26): QB 1000 -0.28% (z 1.00), K 10 -0.01% (z 0.56), DEF 3 -0.02% (z 0.80). Checks: only QB/DEF cache keys move; Blend champion_version for RB/WR/TE unchanged and blend_model.load accepts today's exports with numpy hidden (WR ridge recorded 1). Stale data named, not regenerated (brief keeps them for step 2's refit): data/sim_params.json, data/range_params.json. Boards (12 teams, snapshot, clock Sat 26 Dec 00:00 SAST, Week 16): 0 of 12 identical, but no lineup, late swap, claim, drop or plan-step change on any board and no RB/WR/TE/K number moves; 26 of 122 QBs move (mean -0.23, -2.1 to +0.8; Daniel Jones 11.1 -> 9.0, Burrow 25.9 -> 24.6), 14 of 32 DEF by 0.1-0.2; team 3 gains a $1 Ravens fallback claim, teams 2 and 4 one DEF row's verdict/class, teams 2 and 10 suggestion numbers only. Switch: derived_calib.ON is now a per-part table (own_model.RIDGE ('QB','DEF'), matrix.RIDGE True, sim.SEASON_SHARE False); off parts return today's very object. Tests: tests/test_derived_calib.py Shipped class pins the state, Off stays byte-identical; mutate.py 6 of 6 caught. Registry: all four variants recorded (refit_caches_rekey recorded twice, the second with the Blend loader check). Docs: CLAUDE.md median-fit line names the QB/DEF shrink with the owner's words (old line archived at the end of rules_detail.md); constants_status row 14; docs_check 0 missing. Gate --no-numpy: 4467 tests OK. Report: reports/calib_season_on.md (Step 1). Driver: scripts/dev/calibseason/switch_on.py.",
+ "commits": [
+  "1e9cae7f",
+  "e67c106a",
+  "0be279ff",
+  "498cae18",
+  "e0503c5b"
+ ]
+}

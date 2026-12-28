@@ -129,6 +129,15 @@ def season_share(season: int, current: int) -> float:
     return SEASON_SHARE[back] if 0 <= back < len(SEASON_SHARE) else 0.0
 
 
+def fit_share(season: int, current: int) -> float:
+    """fit()'s season weight: SEASON_SHARE, or the derived table behind derived_calib's switch (off:
+    today's). corr_fit keeps season_share."""
+    import derived_calib
+    t = derived_calib.get("sim.SEASON_SHARE", SEASON_SHARE)
+    back = current - season
+    return t[back] if 0 <= back < len(t) else 0.0
+
+
 def nflverse_team(team: str | None) -> str | None:
     return TEAM_FIX.get(team, team) if team else team
 
@@ -216,7 +225,7 @@ def fit(rows: list[dict], season: int, week: int) -> dict:
         count = defaultdict(int)
         for r in pr:
             count[r["season"]] += 1
-        share = {s: season_share(s, season) for s in count}
+        share = {s: fit_share(s, season) for s in count}
         tot = sum(share.values()) or 1.0
         wt = {s: share[s] / tot / count[s] for s in count}
         edges = EDGES[pos]
