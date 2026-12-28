@@ -226,7 +226,9 @@
    0.01,
    0.015,
    0.02,
+   0.025,
    0.03,
+   0.04,
    0.05,
    0.08,
    0.15
@@ -316,7 +318,9 @@
   "grid": [
    0.1,
    0.15,
+   0.175,
    0.2,
+   0.25,
    0.3,
    0.4,
    0.5,
@@ -450,6 +454,24 @@
     -0.0125,
     0.00625,
     0.01875
+   ],
+   "why": "first read picked an interior value; half-step refine around it"
+  },
+  {
+   "constant": "own_model.KAL_RATIOS",
+   "pos": null,
+   "added": [
+    0.025,
+    0.04
+   ],
+   "why": "first read picked an interior value; half-step refine around it"
+  },
+  {
+   "constant": "own_model.TREND.form",
+   "pos": null,
+   "added": [
+    0.175,
+    0.25
    ],
    "why": "first read picked an interior value; half-step refine around it"
   }
