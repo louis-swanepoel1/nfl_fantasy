@@ -765,6 +765,10 @@ const abbr = name => { const parts = String(name ?? "").split(" "); return parts
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const isNum = x => x != null && x !== "" && !isNaN(x);
 const pct = x => isNum(x) ? Math.round(x * 100) + "%" : "–";
+// One wording for a chance to play (model.to_play): every view says "46% to play" through this.
+const toPlay = c => `${pct(c)} to play`;
+// League odds in words, one formatter for the League tab and the More line: "<1%", ">99%".
+const pOdds = x => x == null ? "–" : x >= 0.995 && x < 1 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%";
 const n1 = x => isNum(x) ? (+x).toFixed(1) : "–";
 const n2 = x => isNum(x) ? (+x).toFixed(2) : "–";
 const plus = x => isNum(x) ? (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(+x).toFixed(1) : "–";
@@ -1456,7 +1460,7 @@ const doubtCut = pos => { const c = DOUBT_P || {}; return isNum(c[pos]) ? c[pos]
 // The in-doubt rule in words for How this works, from the same cuts as doubtCut (the QB clause only when his cut
 // differs from the default), so the page never states a cut of its own.
 const doubtRule = () => { const d = doubtCut("default"), q = doubtCut("QB");
-  return `a listing, or under ${pct(d)} to play${q !== d ? `; a QB under ${pct(q)}` : ""}`; };
+  return `a listing, or under ${toPlay(d)}${q !== d ? `; a QB under ${pct(q)}` : ""}`; };
 const inDoubt = p => {
   if (!p || playedP(p)) return false;
   if (p.in_doubt !== undefined) return p.in_doubt === true;
@@ -1468,7 +1472,7 @@ const AST = `<span class="ast" title="In doubt">*<span class="sr"> in doubt</spa
 // each player"): his own chance and his starred number, "* 92% to play; 10.7 is his healthy number". The chance is
 // the one the row prices (p_play, or a later week's chance of being back); without one, his listing stands in.
 // (Never "if he plays": a number for a game he plays is "healthy", owner, 2 Dec.)
-const astWords = (chance, pts) => `* ${isNum(chance) ? `${Math.round(chance * 100)}% to play` : esc(chance || "In doubt")}${isNum(pts) ? `; ${n1(pts)} is his healthy number` : ""}`;
+const astWords = (chance, pts) => `* ${isNum(chance) ? toPlay(chance) : esc(chance || "In doubt")}${isNum(pts) ? `; ${n1(pts)} is his healthy number` : ""}`;
 // The number a row shows (owner, 3 Dec 2026: "Show healthy number with asterisk"): a player in doubt shows
 // what he scores if he plays (healthy_pts), a score he can post, not value × chance (Strange "3.7*" at 50%).
 // His chance stays in the opened row's one line. Everyone else, and a board without healthy_pts: exp_pts.
@@ -1975,7 +1979,7 @@ function playerDetail(p) {
   // A starred row (inDoubt, with a number: projCell) leads with the asterisk in words (astWords).
   const starred = !done && inDoubt(p) && isNum(p.exp_pts);
   const chance = starred ? `<span class="astx">${astWords(p.p_play, shownPts(p))}</span>`
-    : !done && inDoubt(p) && isNum(p.p_play) ? `${Math.round(p.p_play * 100)}% to play` : "";
+    : !done && inDoubt(p) && isNum(p.p_play) ? toPlay(p.p_play) : "";
   const doubt = [chance, injTxt].filter(Boolean).join(" · ");
   // An unlisted player not in doubt: his practice note alone, neutral (class prac, not doubt).
   const head = done ? (isNum(p.actual_pts) && isNum(p.exp_pts) ? `<div class="meta">Projected ${n1(p.exp_pts)} before kickoff</div>` : "")
@@ -2729,7 +2733,7 @@ function planCard(P, w, b) {
         ${(r.alternatives || []).length ? `<div class="meta">Or instead: ${r.alternatives.map(x => `${esc(x.name)} ${esc(x.pos || "")} ${money(x.bid)} (drop ${esc(x.drop)})`).join(", ")}</div>` : ""}</div>`).join("")}</details>` : "";
   note("Waivers", "Daily waivers: every add is a claim at a daily run until the week's last game. On a player's game day, after that day's run, he's a free add until his kickoff. " + (P.notes || []).map(esc).join(" "));
   return `<section class="card" id="plan"><div class="ch"><h2>Your moves</h2><span class="meta">${steps.length ? `${steps.length} claim${steps.length > 1 ? "s" : ""} · ` : ""}run ${esc(runShort(P.run_sast || (w.timing && w.timing.next_run_sast) || "–"))}</span></div>
-    <div class="tiles t3"><div class="tile"><b>${money(P.faab_left ?? w.faab_left)}</b><span>FAAB now</span></div>
+    <div class="tiles t3"><div class="tile"><b>${money(w.faab_left)}</b><span>FAAB now</span></div>
       <div class="tile"><b>${money(P.spend)}</b><span>Bid in total</span></div>
       <div class="tile"><b>${money(P.left_after)}</b><span>Left if all win</span></div></div>
     ${decidedLine(P, w, b)}
@@ -2933,7 +2937,7 @@ function wrapLive(L, prev, b) {
   // This week's Wrap prints the team score (teamScore) and reads who is left from it; a kept block of an earlier
   // week (frozen, board.week has moved on) is that week's final, shown only here, from its own points.
   const T = L.week === (b && b.week) ? teamScore(b) : null, past = !!b && L.week !== b.week;
-  const prob = M.win_prob_now, left = T ? T.left : (M.my_left || []).length, theirLeft = T ? T.theirLeft : (M.their_left || []).length;
+  const prob = T ? (b.matchup || {}).win_prob : M.win_prob_now, left = T ? T.left : (M.my_left || []).length, theirLeft = T ? T.theirLeft : (M.their_left || []).length;
   // The week's games are over and the block is kept (L.frozen) or finished: it reads as a result, not as live.
   const over = !!L.frozen || (!left && !theirLeft && (M.state === "won" || M.state === "lost" || M.state === "tied"));
   // A kept block read before the last game's final (L.final_in false: no build ran after the final whistle yet;
@@ -2947,7 +2951,7 @@ function wrapLive(L, prev, b) {
     M.state === "leading" ? (isNum(prob) && prob >= 0.99 ? "As good as won." : "Ahead, and still live.") :
     M.state === "trailing" ? (isNum(prob) && prob <= 0.01 ? "As good as lost." : "Behind, and still live.") : M.state === "level" ? "Dead level." : "Week " + esc(L.week) + " under way.";
   const odds = isNum(M.win_prob_before) ? (over ? `Before kickoff we gave you ${pct(M.win_prob_before)}.` : isNum(prob) ? `Before kickoff we gave you ${pct(M.win_prob_before)}; now ${pct(prob)}.` : "") : "";
-  const medLine = med && isNum(med.margin) ? `Median: ${kOrd(med.rank)} of ${med.teams}, ${n1(Math.abs(med.margin))} ${med.above ? "clear of" : "short of"} the cut${med.my_left && !over ? `, ${med.my_left} to play` : ""}.` : "";
+  const medLine = med && isNum(med.margin) ? `Median: ${kOrd(med.rank)} of ${med.teams}, ${n1(Math.abs(med.margin))} ${med.above ? "clear of" : "short of"} the cut${left && !over ? `, ${left} to play` : ""}.` : "";
   const hero = `<section class="wv-lede"><div class="eyebrow">Week ${esc(L.week)}${M.opponent ? " · vs " + esc(M.opponent) : ""}${!cut && (over || (!(left + theirLeft) && ["won", "lost", "tied"].includes(M.state))) ? " · final" : ""}</div>
     <h2>${headline}</h2>
     ${T ? `<div class="sc">${tsLine(T)}</div>${tsMarks(T)}` : past ? `<div class="sc">${n1(M.me)}${isNum(M.them) ? ` <small>– ${n1(M.them)}</small>` : ""}</div>` : ""}
@@ -3110,7 +3114,7 @@ function renderLeague(L, b) {
   document.querySelector('[data-go="league"]').hidden = false;
   const me = L && (L.teams || []).find(x => x.me);
   if (me) document.getElementById("mi-league").textContent = L.bracket
-    ? (me.bracket === "winners" ? `title ${Math.round((me.title_prob || 0) * 100)}%` : me.bracket === "losers" ? `last place ${Math.round((me.last_prob || 0) * 100)}%` : "Season settled")
+    ? (me.bracket === "winners" ? `title ${pOdds(me.title_prob || 0)}` : me.bracket === "losers" ? `last place ${pOdds(me.last_prob || 0)}` : "Season settled")
     : `#${me.rank_now} · playoffs ${Math.round((me.playoff_prob || 0) * 100)}%`;
   el.innerHTML = odds;
 }
@@ -3248,7 +3252,7 @@ function bracketWeekLine(me, sw) {
   return `${win}; ${lose}.`;
 }
 function bracketOdds(L, b) {
-  const p0 = x => x == null ? "–" : x >= 0.995 && x < 1 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%";
+  const p0 = pOdds;
   const w1 = x => x == null ? "?" : x % 1 ? x.toFixed(1) : String(x);
   const me = L.teams.find(x => x.me);
   const wk = (L.playoff_swing || []).find(x => x.week === L.week) || (L.playoff_swing || [])[0];
@@ -3284,7 +3288,7 @@ const oddsUnder = st => st === "live" || st === "decided";
 const ODDS_UNDER = "Under way: odds at the last update · ";
 function leagueOdds(L, b) {
   if (L.bracket) return bracketOdds(L, b);
-  const p0 = x => x == null ? "–" : x >= 0.995 && x < 1 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%";
+  const p0 = pOdds;
   const w1 = x => x == null ? "?" : x % 1 ? x.toFixed(1) : String(x);
   const me = L.teams.find(x => x.me);
   const rows = L.teams.map(x => `<tr class="${x.me ? "me" : ""}"><td class="lt"><span class="rkn">${esc(x.rank_now)}</span> ${esc(x.team)}
@@ -3468,6 +3472,11 @@ function ssPlan(rs) {
   }
   return plan;
 }
+// A player in doubt reads as on his row (shownPts, rangeOf): his healthy number with the asterisk and his if-plays
+// range; the verdict still compares expected points (r.v), as the lineup does.
+const ssDoubt = r => !!r.d && isNum(r.h);
+const ssShown = r => ssDoubt(r) ? `${n1(r.h)}${AST}` : n1(r.v);
+const ssRange = r => ssDoubt(r) && r.rp && isNum(r.rp.p10) && isNum(r.rp.p50) && isNum(r.rp.p90) ? r.rp : r.r;
 function ssHalf(side, r, win, max, plan) {
   const num = side === "a" ? 1 : 2, n = 3 + plan.length;
   if (!r) return `<div class="ss-half" data-side="${side}" data-empty="1" style="--n:${n}">${SS_PH}<div class="ss-lbl">Player ${num}</div>
@@ -3479,15 +3488,15 @@ function ssHalf(side, r, win, max, plan) {
   // His points in this week's game, small; never the matchup (that is his next game).
   const wp = isNum(r.wp) ? `<div class="meta ss-wp">Week ${esc(SS.S.week)}: ${n1(r.wp)} pts${r.wpl ? " at the last update" : ""}</div>` : "";
   const inj = r.st ? ` · ${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}` : "";
-  const chance = (k === "ok" || k === "doubt") && r.d && isNum(r.pp) ? `<div class="meta">${pct(r.pp)} to play${inj}</div>` : k === "ok" && r.st ? `<div class="meta">${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}</div>` : "";
+  const chance = (k === "ok" || k === "doubt") && r.d && isNum(r.pp) ? `<div class="meta">${toPlay(r.pp)}${inj}</div>` : k === "ok" && r.st ? `<div class="meta">${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}</div>` : "";
   const sst = played ? scoreState(ssRowGame(r)) : null;
   const scored = played ? `<div class="meta">${isNum(r.pts) ? `${n1(r.pts)} so far · ` : ""}${sst === "final" ? "Final" : sst === "asof" ? esc(asOfText()) : "Game on"}</div>` : "";
   const hasNum = k === "ok" || k === "doubt";
   const lines = k === "bye" || k === "none" ? {} : ssCtx(r);
   const rows = plan.map(x => x.band ? `<div class="ss-band">${esc(x.band)}</div>`
     : `<div class="ss-row" data-k="${x.key}"><span class="lab">${esc(x.label)}</span><b class="val">${lines[x.key] ? esc(lines[x.key]) : "–"}</b></div>`).join("");
-  const big = hasNum ? `<div class="ss-pts">${n1(r.v)}</div>` : `<div class="meta">${esc(ssWhy(r))}</div>`;
-  const bar = hasNum ? spanMini(r.r, max) : "";
+  const big = hasNum ? `<div class="ss-pts">${ssShown(r)}</div>` : `<div class="meta">${esc(ssWhy(r))}</div>`;
+  const bar = hasNum ? spanMini(ssRange(r), max) : "";
   return `<div class="ss-half filled${win ? " win" : ""}" data-side="${side}" data-id="${esc(r.id)}"${win === null ? "" : ` data-verdict="${win ? "start" : "sit"}"`} style="--n:${n}">
     <div class="ss-head">${photo(r.id, r.p, r.t, r.n, 40)}<div class="ss-name">${esc(r.n)}</div><div class="meta">${esc(r.t || "–")} | ${esc(r.p || "")}</div><div class="meta">${esc(opp)}${game ? (opp ? " · " : "") + game : ""}</div></div>
     <div class="ss-top">${big}${bar}${chance}${scored}${wp}${tag}</div>${rows}
@@ -3611,6 +3620,15 @@ function pickHuntBody(H) {
 const favChip = f => f === "you" ? chip("Leans to you", "good") : f === "them" ? chip("Leans to them", "warn") : f === "even" ? chip("Fair") : "";
 const gcls = x => !isNum(x) ? "" : x > 0.05 ? "pos-g" : x < -0.05 ? "neg" : "";
 
+// A player's keeper worth: the Keepers tab's option (keepers.option_fields) wherever Keepers lists him, so the
+// Trades chart's Keep column and the Keepers row print one number; the chart's own value only for players Keepers
+// doesn't list.
+function keepVal(c, K) {
+  const id = String(c.id);
+  K = K || {};
+  for (const v of Object.values(K)) if (Array.isArray(v)) { const x = v.find(y => y && String(y.id) === id && isNum(y.option)); if (x) return x.option; }
+  return c.keeper_value;
+}
 function renderTrades(T, b) {
   const btn = document.querySelector('#sheet [data-go="trades"]');   // Trades sits in More (owner, 14 Dec 2026)
   const el = document.getElementById("trades");
@@ -3688,7 +3706,7 @@ function renderTrades(T, b) {
 
   if (chart.length) {
     const body = el.querySelector("#tc-body"), more = el.querySelector("#tc-more");
-    const KEY = { value: c => +c.value, ros: c => +c.ros_value, keeper: c => +c.keeper_value, trend: c => trendNum(c.trend) };
+    const KEY = { value: c => +c.value, ros: c => +c.ros_value, keeper: c => +keepVal(c, b && b.keepers), trend: c => trendNum(c.trend) };
     const draw = () => {
       const q = tradeChart.q.trim().toLowerCase();
       let rows = chart.filter(c => (tradeChart.pos === "ALL" || c.pos === tradeChart.pos) &&
@@ -3707,7 +3725,7 @@ function renderTrades(T, b) {
         const kr = c.keepable === false ? "not keepable" : isNum(c.keep_round) ? "keep rd " + c.keep_round : "";
         return `<tr class="pr${mine ? " me" : ""}"><td class="lt"><span class="n">${esc(c.name)}</span>
             <div class="meta">${esc(c.pos || "")}${c.team ? " " + esc(c.team) : ""} · ${esc(who)}${kr ? " · " + esc(kr) : ""}</div></td>
-          <td class="num"><b>${n1(c.value)}</b></td><td class="num">${n1(c.ros_value)}</td><td class="num">${n1(c.keeper_value)}</td><td class="num hs">${trendHtml(c.trend)}</td></tr>
+          <td class="num"><b>${n1(c.value)}</b></td><td class="num">${n1(c.ros_value)}</td><td class="num">${n1(keepVal(c, b && b.keepers))}</td><td class="num hs">${trendHtml(c.trend)}</td></tr>
 `;
       }).join("") || `<tr><td colspan="5" class="meta">No players match.</td></tr>`;
       more.innerHTML = total > cap ? (tradeChart.all ? `Showing all ${total}. <button type="button" class="btn" data-tm="less">Show top ${cap}</button>`
