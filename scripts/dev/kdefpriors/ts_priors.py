@@ -138,17 +138,19 @@ class Chain:
         self.live, self.wide, self.po = schedules()
         self.games = {s: TS.season_games(self.wide if s <= 2020 else self.live, s) for s in WIDE + LIVE}
 
-    def ratings(self, s, w, **kw):
+    def ratings(self, s, w, wide=None, **kw):
         keep = kw.pop("keep", TS.PRIOR_KEEP)
         kw = {"lam": TS.LAMBDA, "blend": TS.BLEND, "hfa": TS.HFA, "cap": TS.MARGIN_CAP, **kw}
+        wide = s <= 2020 if wide is None else wide
         first = TS.FIRST_SEASON
         try:
-            if s <= 2020:
+            if wide:
                 TS.FIRST_SEASON = 2012
-            prior = TS.preseason_prior(self.wide if s <= 2020 else self.live, s, keep, **kw)
+            prior = TS.preseason_prior(self.wide if wide else self.live, s, keep, **kw)
         finally:
             TS.FIRST_SEASON = first
-        return TS.fit_ratings([g for g in self.games[s] if g["week"] < w], prior, **kw)
+        games = self.games[s] if wide == (s <= 2020) else TS.season_games(self.wide if wide else self.live, s)
+        return TS.fit_ratings([g for g in games if g["week"] < w], prior, **kw)
 
     def game_rows(self):
         if not hasattr(self, "_g"):
@@ -350,11 +352,12 @@ def elim(ch, s, w, over: dict, sims=TS.SIMS):
     kw = {KW[c]: v for c, v in over.items() if c in KW}
     if "PRIOR_KEEP" in over:
         kw["keep"] = over["PRIOR_KEEP"]
-    r = ch.ratings(s, w, **kw)
+    r = ch.ratings(s, w, wide=False, **kw)
+    games = ch.games[s] if s > 2020 else TS.season_games(ch.live, s)
     saved = TS.TAU_EARLY
     try:
         TS.TAU_EARLY = over.get("TAU_EARLY", saved)
-        sim = TS.simulate(ch.games[s], w, r, sims=sims, seed=s * 100 + w, sigma=over.get("SIGMA", TS.SIGMA),
+        sim = TS.simulate(games, w, r, sims=sims, seed=s * 100 + w, sigma=over.get("SIGMA", TS.SIGMA),
                           hfa=over.get("HFA", TS.HFA))
     finally:
         TS.TAU_EARLY = saved
@@ -367,29 +370,119 @@ def _flip(job):
     return s, w, name, elim(_sim.ch, s, w, over)
 
 
+FLIP_SEASONS = [2020] + LIVE          # 2020 too: the walk fits on its rows
+
+
 def flips(arms: dict):
-    """Step 3: per arm {name: settings}, the DEF team-weeks (Week 13 on, 2021-26, the team plays) whose elim_late
-    differs from today's."""
+    """Step 3: per arm {name: settings}, the team-weeks (Week 13 on, 2020-26, the team plays) whose elim_late differs
+    from today's. Returns (summary, {(season, week, arm): {team: eliminated}})."""
     from multiprocessing import Pool
     ch = Chain()
+    live = {s: TS.season_games(ch.live, s) for s in FLIP_SEASONS}
     arms = {"today": {}, **arms}
-    jobs = [(s, w, n, o) for s in LIVE for w in sorted({g["week"] for g in ch.games[s] if g["week"] >= 13}) for n, o in arms.items()]
+    jobs = [(s, w, n, o) for s in FLIP_SEASONS for w in sorted({g["week"] for g in live[s] if g["week"] >= 13}) for n, o in arms.items()]
     with Pool(3, initializer=_init) as pool:
         got = {(s, w, n): e for s, w, n, e in pool.imap_unordered(_flip, jobs, chunksize=2)}
     out = {}
     for n in arms:
-        rows = []
-        for s in LIVE:
-            for g in ch.games[s]:
+        rows, tot = [], 0
+        for s in FLIP_SEASONS:
+            for g in live[s]:
                 w = g["week"]
                 if w >= 13:
                     for t in (g["home"], g["away"]):
                         a, b = got[(s, w, "today")][t], got[(s, w, n)][t]
+                        tot += a
                         if a != b:
                             rows.append([s, w, t, int(b)])
-        tot = sum(got[(s, w, "today")][t] for s in LIVE for g in ch.games[s] if g["week"] >= 13 for t in (g["home"], g["away"]))
-        out[n] = {"settings": arms[n], "flipped_team_weeks": len(rows), "rows": rows, "eliminated_team_weeks_today": int(tot)}
-    return out, got
+        out[n] = {"settings": arms[n], "flipped_team_weeks": len(rows), "flipped_2021_26": sum(r[0] >= 2021 for r in rows),
+                  "rows": rows, "eliminated_team_weeks_today": int(tot)}
+    return out, {f"{s}|{w}|{n}": e for (s, w, n), e in got.items()}
+
+
+SIG_FLIPS = "elim_late_flips"
+SIG_ODDS = "playoff_odds_brier"
+
+
+def _odds(job):
+    s, w, v, k = job
+    f = OUT / "ts" / f"sig_{s}_{w}_{v:g}_{k}.json"
+    if f.exists():
+        return
+    ch = _sim.ch
+    saved = TS.PLAYOFF_SPOTS
+    try:
+        TS.PLAYOFF_SPOTS = 6 if s < 2020 else 7
+        got = TS.simulate(ch.games[s], w, ch.ratings(s, w), sims=SIMS, seed=s * 100 + w + 1000 * k, sigma=v)["teams"]
+    finally:
+        TS.PLAYOFF_SPOTS = saved
+    f.write_text(json.dumps({t: got[t]["playoff_prob"] for t in TS.TEAMS}))
+
+
+def sigma_register():
+    reg = P.Registry(MS.REG)
+    if reg.entry(idea("SIGMA"), SIG_FLIPS) is None:
+        reg.register(idea("SIGMA"), SIG_FLIPS, "Step 3, the served reach (diagnostic): team-weeks, Week 13 on, 2020-26, whose "
+                     "elim_late (Week 13+ and team_state 'eliminated': mathematically out or playoff odds under 0.5% of "
+                     "2,000 simulations, seed season*100+week) differs between SIGMA 13 and each value the nested walk "
+                     "picked for 2021-27 (10, 10.25). If any 2021-26 DEF row flips, the served DEF number is scored through "
+                     "kd_walk's row patch (elim_late re-made on today's rows, 2020-26; the wide rows 2013-2020 keep the "
+                     "stored field), targeted rows = the flipped rows; under 300 flipped rows it is thin and cannot adopt "
+                     "on the served number alone. SIGMA then joins the DEF half of the joint arm at its nested value.",
+                     primary=False)
+        reg.register(idea("SIGMA"), SIG_ODDS, "Diagnostic, never adoptable: the simulated playoff odds (what SIGMA feeds) at "
+                     "SIGMA 10 (the 2027 pick, held for every season) against 13, every week from 1, seasons 2013-2025, "
+                     "1,000 simulations, three seeds averaged; Brier against making the playoffs, paired by team-week, SE "
+                     "clustered by team-season, per season and pooled at equal season weight; and how often a team called "
+                     "eliminated (odds under 0.5%) made the playoffs.", primary=False)
+    return reg
+
+
+def sigma_odds():
+    from multiprocessing import Pool
+    reg = sigma_register()
+    ch = Chain()
+    seasons = tau_seasons()
+    weeks = {s: sorted({g["week"] for g in ch.games[s]}) for s in seasons}
+    vals = (TODAY["SIGMA"], 10.0)
+    jobs = [(s, w, v, k) for s in seasons for w in weeks[s] for v in vals for k in SEEDS]
+    with Pool(3, initializer=_init) as pool:
+        list(pool.imap_unordered(_odds, jobs, chunksize=4))
+    keys = [(s, w, t) for s in seasons for w in weeks[s] for t in TS.TEAMS]
+    season = np.array([k[0] for k in keys])
+    week = np.array([k[1] for k in keys])
+    cl = np.array([f"{k[0]}-{k[2]}" for k in keys])
+    y = np.array([1.0 if k[2] in ch.po[k[0]] else 0.0 for k in keys])
+    pr = {}
+    for v in vals:
+        got = {(s, w, k): json.loads((OUT / "ts" / f"sig_{s}_{w}_{v:g}_{k}.json").read_text()) for s in seasons for w in weeks[s] for k in SEEDS}
+        pr[v] = np.mean([[got[(s, w, k)][t] for s, w, t in keys] for k in SEEDS], axis=0)
+    la, lb = (pr[vals[0]] - y) ** 2, (pr[vals[1]] - y) ** 2
+    ok = np.ones(len(y), bool)
+    res = MS.compare(la, lb, season, cl, seasons, ok, np.abs(pr[vals[0]] - pr[vals[1]]) >= 0.005, SOUND)
+    res["bands"] = {n: KD.pool({s: MS._cmp(la, lb, cl, f(week) & (season == s)) for s in seasons}) for n, f in MS.BANDS.items()}
+    res["eliminated_call"] = {MS.lab_of(v): {"team_weeks_under_0.5pct": int((pr[v] < 0.005).sum()),
+                                             "made_playoffs": int(((pr[v] < 0.005) & (y == 1)).sum())} for v in vals}
+    res["clinched_call"] = {MS.lab_of(v): {"team_weeks_over_99.5pct": int((pr[v] > 0.995).sum()),
+                                           "missed_playoffs": int(((pr[v] > 0.995) & (y == 0)).sum())} for v in vals}
+    res = KD.clean(res)
+    reg.record(idea("SIGMA"), SIG_ODDS, res)
+    allres = json.loads(RES.read_text())
+    allres["team_state"].setdefault("sigma", {})[SIG_ODDS] = res
+    RES.write_text(json.dumps(allres, indent=1, sort_keys=True) + "\n")
+    KD.log("sigma odds", res["pooled"], res["eliminated_call"], res["clinched_call"], {s: round(d["z"], 2) for s, d in res["seasons"].items()})
+
+
+def sigma_flips():
+    reg = sigma_register()
+    out, got = flips({"SIGMA 10": {"SIGMA": 10.0}, "SIGMA 10.25": {"SIGMA": 10.25}})
+    (OUT / "ts").mkdir(parents=True, exist_ok=True)
+    (OUT / "ts" / "elim.json").write_text(json.dumps(got))
+    reg.record(idea("SIGMA"), SIG_FLIPS, out)
+    allres = json.loads(RES.read_text())
+    allres["team_state"].setdefault("sigma", {})[SIG_FLIPS] = out
+    RES.write_text(json.dumps(allres, indent=1, sort_keys=True) + "\n")
+    KD.log({n: (x["flipped_team_weeks"], x["flipped_2021_26"], x["eliminated_team_weeks_today"]) for n, x in out.items()})
 
 
 if __name__ == "__main__":
@@ -403,3 +496,9 @@ if __name__ == "__main__":
         refine(Chain(), only)
     elif cmd == "score":
         score(Chain(), only)
+    elif cmd == "sigma-register":
+        sigma_register()
+    elif cmd == "sigma-odds":
+        sigma_odds()
+    elif cmd == "sigma-flips":
+        sigma_flips()
