@@ -1,0 +1,12 @@
+{
+ "id": "t3-prready",
+ "status": "done",
+ "commits": [
+  "bdeee399",
+  "2e8e4769",
+  "c71e21c5",
+  "c90c0851",
+  "dcf8bf2b"
+ ],
+ "summary": "Every registered item passes (R4a-R4e from task 1, R5a, R5b, R5c, G). This is a harness change, so it has no MAE or pick-right score and none is claimed. Final run of python3 scripts/dev/pr_ready.py with no flags at c90c0851, exit 0, verbatim: 'gate: PASS | numpy: Ran 4476 tests in 470.958s OK (skipped=3) | no numpy: Ran 4476 tests in 466.852s OK (skipped=103)' / 'docs: PASS | missing lines and tokens: 0' / 'merge: PASS | no conflicts with origin/main'. The commits after c90c0851 change only reports/; docs_check and merge-tree were re-run on them: 0 missing, merge-tree exit 0. Tests: python3 -m unittest tests.test_dev_tools tests.test_protocol gives Ran 105 OK; with numpy hidden (nonp PYTHONPATH) OK (skipped=4). PrReady has 11 tests with subprocess mocked. They cover: all pass; each single failure (numpy gate, no-numpy gate, docs, merge conflict naming the files); a missing Ran line; FAILED with exit 0; OK with exit 2; OSError and timeout; --only and --base passed through; exactly three stdout lines. Hand mutations: changing all to any in the exit code was caught (8 failures). Judging the gate on its exit code alone was missed at first; a test was added and now catches it. git diff --stat origin/main...HEAD touches none of own_model.py, sim*.py, derived_calib.py or data/. node --check pm-round.js: OK. Files: scripts/dev/pr_ready.py (new, executable), tests/test_dev_tools.py (class PrReady), .claude/workflows/pm-round.js (COMMON test line; seed count in the Adoption line; checker check 2 runs pr_ready.py and check 3 is the numpy-free PYTHONPATH gate), CLAUDE.md (one Tests line), scripts/dev/README.md (pr_ready section), BACKLOG.md (one sub-bullet: harness R4 and R5 built, awaiting review), reports/harness_seeds.md (verdict table first, Task 3 section). Registry reports/registry/harness_seeds_20261227.jsonl: one register line and one result line, summary PASS with the items. No CLAUDE.md or rules line was replaced, so no archive file was created. Tasks 1 and 2 were not edited. Nothing pushed; no switch, board build or model run."
+}
