@@ -18,7 +18,7 @@ NAMES = {"LEN": "`model.SHARE_WEIGHTS` length (`SHARE_WINDOW`)", "SHAPE": "`mode
          "CAP": "rule 1's matchup cap (`model.Matchups.factor`)"}
 
 
-def pct(x, d=3):
+def pct(x, d=2):
     return "n/a" if x is None else f"{100 * x:+.{d}f}%"
 
 

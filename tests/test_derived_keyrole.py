@@ -8,14 +8,43 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+sys.path.insert(0, str(ROOT / "tests"))
+
 import derived_keyrole as DK  # noqa: E402
+import fixtures  # noqa: E402
+import model  # noqa: E402
 import returns as R  # noqa: E402
 import spikes  # noqa: E402
+
+_CTX = []
+
+
+def _weights():
+    """The role window's weights of a four-game receiver (group B: model.SHARE_WEIGHTS)."""
+    if not _CTX:
+        _CTX.append(model.Ctx(fixtures.inputs()))
+    r = model.role(_CTX[0].cur, fixtures.GSIS["1"], "Ace Alpha", "AAA")
+    return [r["weights"], round(r["share"], 9)]
+
+
+def _team_base():
+    """A team's recent carries, six games played (group B: model.TEAM_WINDOW)."""
+    d = SimpleNamespace(team={("A", w): {"car": 10.0 * w, "att": 30.0 + w} for w in range(1, 7)})
+    return [model.recent_team(d, "A", 7, "car"), model.recent_team(d, "A", 7, "att")]
+
+
+def _nudge():
+    """A soft defence, one game played: the nudge over today's cap (group B: rule 1's matchup cap)."""
+    m = model.Matchups.__new__(model.Matchups)
+    m.allowed = {("OPP", "WR"): {1: 20.0}, ("AVG", "WR"): {1: 10.0}}
+    m.played, m._avg = {"OPP": {1}, "AVG": {1}}, {}
+    return m.factor("OPP", "WR")
 
 
 def _games(snaps, shares, key="share"):
@@ -53,9 +82,14 @@ READERS = {   # wired name -> the synthetic readings its wrap decides
     "spikes.SHARE_STEP": [lambda: _usage("RB"), lambda: _usage("WR"), lambda: _usage("TE")],
     "returns.LEAD": [lambda: _lead("RB"), lambda: _lead("WR"), lambda: _lead("TE")],
     "returns.INFLATED": [lambda: _inflated("RB"), lambda: _inflated("WR"), lambda: _inflated("TE")],
+    "model.SHARE_WEIGHTS": [_weights],
+    "model.TEAM_WINDOW": [_team_base],
+    "rule1.MATCHUP_CAP": [_nudge],
 }
 TODAY = {"spikes.SNAP_STEP": lambda: spikes.SNAP_STEP, "spikes.SHARE_STEP": lambda: spikes.SHARE_STEP,
-         "returns.LEAD": lambda: R.LEAD, "returns.INFLATED": lambda: R.INFLATED}
+         "returns.LEAD": lambda: R.LEAD, "returns.INFLATED": lambda: R.INFLATED,
+         "model.SHARE_WEIGHTS": lambda: model.SHARE_WEIGHTS, "model.TEAM_WINDOW": lambda: model.TEAM_WINDOW,
+         "rule1.MATCHUP_CAP": lambda: model.MATCHUP_CAP}
 
 
 def _read():
@@ -81,6 +115,20 @@ class Off(unittest.TestCase):
         self.assertEqual(plain["spikes.SHARE_STEP"], [[], [], []])
         self.assertEqual(plain["returns.LEAD"], [False] * 3)
         self.assertEqual(plain["returns.INFLATED"], [False] * 3)
+        self.assertEqual(plain["model.SHARE_WEIGHTS"][0][0], [4, 3 * model.NOISE_WEIGHT, 2, 1])
+        self.assertEqual(plain["model.TEAM_WINDOW"], [[40.0, 34.0]])
+        self.assertEqual(plain["rule1.MATCHUP_CAP"], [1.1])
+
+    def test_todays_cap_is_the_old_literal_to_the_bit(self):
+        self.assertEqual((1 - model.MATCHUP_CAP, 1 + model.MATCHUP_CAP), (0.9, 1.1))
+        self.assertIs(model.share_weights(), model.SHARE_WEIGHTS)
+        self.assertEqual((model.team_window(), model.matchup_cap()), (5, 0.10))
+
+    def test_no_bare_reader_is_left_in_model(self):
+        src = (ROOT / "scripts" / "model.py").read_text()
+        for bare in ("[:TEAM_WINDOW]", "zip(SHARE_WEIGHTS", "max(0.9, min(1.1"):
+            self.assertNotIn(bare, src, f"{bare}: a reader that skips the switch")
+        self.assertEqual(src.count("[:team_window()]"), 3)
 
 
 class On(unittest.TestCase):
@@ -111,6 +159,9 @@ class On(unittest.TestCase):
             self.assertEqual(_usage("RB"), ["usage"])
             self.assertTrue(_lead("TE") and _inflated("WR"))
             self.assertEqual(DK.get("returns.LEAD", R.LEAD), DK.DERIVED["returns.LEAD"])
+            self.assertEqual(_weights()[0], [1.0, 1.2 * model.NOISE_WEIGHT, 1.2 ** 2, 1.2 ** 3])
+            self.assertEqual(_team_base(), [60.0, 36.0])
+            self.assertEqual(_nudge(), 1.0)
 
     def test_not_wired_names_have_no_reader(self):
         for name in DK.DERIVED:

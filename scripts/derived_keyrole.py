@@ -26,6 +26,16 @@ GROUP A
   - own_model.* (not wired: integration): a value recorded here moves a Base input, so a switch-on needs the
     reader wired in scripts/own_model.py by the integrator, own_model.FIELDS_VERSION bumped, data/training
     repacked, Base refitted, and a Blend rebuild (the Blend reads the Base number and the om_* fields).
+
+GROUP B (the three passed together, key_role.joint_B, on the sound bar only: no measured gain, +0.01% miss size, z 0.45)
+  - model.SHARE_WEIGHTS (the role window's weights, model.role), model.TEAM_WINDOW (model.recent_team, the team
+    model's fit and targets per attempt, Matchups.factor's window) and rule1.MATCHUP_CAP (Matchups.factor's cap; 0 =
+    no matchup nudge): each moves the matrix fields vol and exp_targets and what is built on them (vacated,
+    qb_good, qb_up, cov_edge), which the Base model and the Blend read. A switch-on needs own_model.FIELDS_VERSION
+    bumped, data/training repacked with the switch on, Base refitted, and a Blend rebuild on blend-train (the Blend
+    store reads the same fields; the served Blend number was NOT scored here). The same constants are read live by
+    every board number built on model.role and the team projection (expected targets, later weeks, waivers,
+    trades), so they move with it. No season guard: no season fell below z -2.
 """
 from __future__ import annotations
 
@@ -40,9 +50,15 @@ DERIVED = {
     # not wired: integration (scripts/own_model.py is the integrator's; see the docstring)
     "own_model.KAL_RATIOS": 0.04,     # today 0.02: the ratio behind om_b_kal (RB); KAL_RATIOS[0] and the "b_kal0.02" key
     "own_model.TREND.form": 0.20,     # today 0.30: TREND["form"], the share of his level behind om_t_form_hot (WR)
+    # group B (scripts/model.py: share_weights(), team_window(), matchup_cap())
+    "model.SHARE_WEIGHTS": [1.2 ** i for i in range(4)],   # today [4, 3, 2, 1]: geometric, r = 1.2 (1, 1.2, 1.44, 1.728)
+    "model.TEAM_WINDOW": 1,                                # today 5 games
+    "rule1.MATCHUP_CAP": 0.0,                              # today 0.10 (model.MATCHUP_CAP): 0 = no matchup nudge
 }
-# the names a reader asks for (scripts/spikes.py, scripts/returns.py); every other name in DERIVED is recorded only
-WIRED = ("spikes.SNAP_STEP", "spikes.SHARE_STEP", "returns.LEAD", "returns.INFLATED")
+# the names a reader asks for (scripts/spikes.py, scripts/returns.py, scripts/model.py); every other name in DERIVED
+# is recorded only
+WIRED = ("spikes.SNAP_STEP", "spikes.SHARE_STEP", "returns.LEAD", "returns.INFLATED",
+         "model.SHARE_WEIGHTS", "model.TEAM_WINDOW", "rule1.MATCHUP_CAP")
 
 
 def get(name: str, today):

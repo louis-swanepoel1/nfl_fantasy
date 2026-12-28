@@ -25,6 +25,7 @@ import playoff_weight
 import team_weight
 import status as AV
 import healthy_share as HS
+import derived_keyrole as _DKR
 from sources import iso, kickoff_utc, nflverse_team, norm_name, num, sast
 
 HEALTHY_FLOOR = 0.20       # a game is healthy at 20%+ snaps and 60%+ of his usual share
@@ -33,6 +34,22 @@ SHARE_WINDOW = 4           # rule 1: last four healthy games
 SHARE_WEIGHTS = [4, 3, 2, 1]  # most recent first
 PREV_SEASON_FACTOR = 0.5   # last season's games, used only to fill a thin window
 TEAM_WINDOW = 5            # rule 1: last five games for team/matchup context
+MATCHUP_CAP = 0.10         # rule 1: the matchup nudge is capped at +/-10%
+
+
+def share_weights() -> list:
+    """The role window's weights, most recent first (derived value behind derived_keyrole, off)."""
+    return _DKR.get("model.SHARE_WEIGHTS", SHARE_WEIGHTS)
+
+
+def team_window() -> int:
+    """Games of team and matchup context (derived value behind derived_keyrole, off)."""
+    return _DKR.get("model.TEAM_WINDOW", TEAM_WINDOW)
+
+
+def matchup_cap() -> float:
+    """The cap on rule 1's matchup nudge (derived value behind derived_keyrole, off)."""
+    return _DKR.get("rule1.MATCHUP_CAP", MATCHUP_CAP)
 BIG_PASS_GAME = 45         # rule 3
 BIG_FAVOURITE = 7.0        # rule 2
 INACTIVES_BEFORE = timedelta(minutes=90)
@@ -611,7 +628,7 @@ def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = N
                     and not (fully and g["week"] in prev_hurt)][:SHARE_WINDOW - len(window)]
             window = window + fill
             factors += [PREV_SEASON_FACTOR * noise_weight(g, pos) for g in fill]
-        weights = [w * f for w, f in zip(SHARE_WEIGHTS, factors)]
+        weights = [w * f for w, f in zip(share_weights(), factors)]
         wsum = sum(weights) or 1
         share = sum(w * g["share"] for w, g in zip(weights, window)) / wsum
         cshare = sum(w * g["carry_share"] for w, g in zip(weights, window)) / wsum
@@ -707,7 +724,7 @@ def recent_team(d: Data, team: str, before: int, key: str) -> float | None:
     if key == "att":
         clean = [v for v in vals if v < BIG_PASS_GAME]
         vals = clean if len(clean) >= 3 else vals
-    vals = vals[:TEAM_WINDOW]
+    vals = vals[:team_window()]
     return statistics.mean(vals) if vals else None
 
 
@@ -751,7 +768,7 @@ class TeamModel:
         for key, base in (("att", out["base_att"]), ("car", out["base_car"])):
             a, b, c, dd = self.coef[key]
             out[key] = max(15.0, a + b * base + c * (spread or 0.0) + dd * ((total or 44.0) - 44.0))
-        recent = [d.team[(team, w)] for w in range(before - 1, 0, -1) if (team, w) in d.team][:TEAM_WINDOW]
+        recent = [d.team[(team, w)] for w in range(before - 1, 0, -1) if (team, w) in d.team][:team_window()]
         ratio = (sum(t["tgt"] for t in recent) / sum(t["att"] for t in recent)) if recent else 0.95
         out["tgt"] = out["att"] * ratio
         return out
@@ -778,11 +795,12 @@ class Matchups:
             vals = [self.allowed[(t, pos)][w] for t in self.played for w in self.played[t]]
             self._avg[pos] = statistics.mean(vals) if vals else 0.0
         avg = self._avg[pos]
-        weeks = sorted(self.played.get(opp, []), reverse=True)[:TEAM_WINDOW]
+        weeks = sorted(self.played.get(opp, []), reverse=True)[:team_window()]
         if not weeks or not avg:
             return 1.0
         ratio = statistics.mean([self.allowed[(opp, pos)][w] for w in weeks]) / avg
-        return max(0.9, min(1.1, 1 + 0.5 * (ratio - 1)))
+        cap = matchup_cap()      # 1 - 0.10 == 0.9 and 1 + 0.10 == 1.1 exactly: today's cap, to the bit
+        return max(1 - cap, min(1 + cap, 1 + 0.5 * (ratio - 1)))
 
 
 # ---------------------------------------------------------------------------

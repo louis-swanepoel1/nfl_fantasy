@@ -21,6 +21,16 @@ Research only: nothing live changed. `scripts/derived_keyrole.py` is **off** (`O
 | A · `own_model.TREND.pass_rate` | 0.05 | 0.03 picked, fails | WR −0.01% (z −0.4; 2026 z −3.4) | WR −0.1 pts (z −1.7, under the −1 bar) | MEASURED-STANDS |
 | A · `own_model.TREND.form` | 0.30 | 0.20 | WR +0.02% (z 1.6) | WR +0.03 pts (z 0.4) | **DERIVED**, off, not wired |
 | A · `key_role.joint_A` | | the set above together | returns block +4.01% (z 6.5), every season ahead; Base block +0.01% (z 0.8) | returns +1.6 pts (z 3.3); Base RB +0.04, WR +0.03 pts | passes: the set stays |
+| B · `model.SHARE_WEIGHTS` length (`SHARE_WINDOW`) | 4 games | stands (the pick is 4) | chasing each season's best length: −0.05% (z −2.2) | +0.03 pts (z 0.3) | MEASURED-STANDS |
+| B · `model.SHARE_WEIGHTS` shape | 4-3-2-1 | geometric r = 1.2 (1, 1.2, 1.44, 1.73: older games weigh a little more) | +0.01% (z 0.4): flat | −0.03 pts (z −0.5) | **DERIVED**, off (sound bar, no measured gain; the optimum sits at the grid's upper edge 1.3) |
+| B · `model.HEALTHY_FLOOR` | 0.20 | stands (the pick is 0.20) | chasing each season's best: −0.13% (z −3.6) | −0.16 pts (z −2.0) | MEASURED-STANDS |
+| B · `model.HEALTHY_REL` | 0.60 | 0.70 picked, fails | −0.02% (z −0.8) | −0.15 pts (z −1.8, under the −1 bar) | MEASURED-STANDS |
+| B · `model.PREV_SEASON_FACTOR` | 0.5 | 0.0 picked, fails | +0.00% (z 0.3) | −0.09 pts (z −2.1, under the −1 bar) | MEASURED-STANDS |
+| B · `model.TEAM_WINDOW` | 5 games | 1 game | +0.01% (z 1.1) | 0.00 pts (z 0.1) | **DERIVED**, off (sound bar, no measured gain) |
+| B · `matrix.ALLOWED_WINDOW` | 5 games | stands (the pick is 5) | chasing each season's best: −0.01% (z −1.8) | −0.05 pts (z −1.3) | MEASURED-STANDS |
+| B · `matrix.ALLOWED_K` | 3 games | 50 picked, fails (rows it moves: z −1.4) | −0.01% (z −1.2) | +0.02 pts (z 0.7) | MEASURED-STANDS |
+| B · rule 1's matchup cap (`model.py`, a literal until now) | ±10% | 0 (no matchup nudge) | −0.00% (z −0.7): flat | +0.01 pts (z 0.4) | **DERIVED**, off (sound bar, no measured gain) |
+| B · `key_role.joint_B` | | shape 1.2, team window 1, cap 0 together | +0.01% (z 0.45); rows moved 9,968, z 0.6; no season below z −1.3 | 54.34% → 54.31% (z −0.3); TE alone 55.9% → 55.5% (z −1.2) | passes: the set stays |
 
 ## Group A: spike triggers, the returns gates, Kalman and trend cuts
 
@@ -338,3 +348,412 @@ Targeted rows (the number moves 0.05+): 89 rows, +0.50% (z +0.30). Curve, each v
 
 MOOT: no Base number moves at any grid value (largest move 3.3e-12 points; fields differ by rounding only). om_* fields moved at each scale (any position): {"0.25": {"RB": 0, "TE": 0, "WR": 0}, "0.5": {"RB": 0, "TE": 0, "WR": 0}, "0.75": {"RB": 1, "TE": 1, "WR": 1}, "1.0": {"RB": 0, "TE": 0, "WR": 0}, "1.5": {"RB": 1, "TE": 1, "WR": 1}, "2.0": {"RB": 0, "TE": 0, "WR": 0}, "4.0": {"RB": 0, "TE": 0, "WR": 0}}.
 
+## Group B: share window, healthy-game cuts, team and opponent windows, matchup cap
+
+**In one line: nothing in this group has a measurable effect on the number.** Every curve is flat (the largest pooled change at any grid value is 0.06% of the miss, most are 0.01%). Three values pass the registered bar because the sound bar only asks "not harmful": the weights' shape, the team window and the matchup cap. They are in `scripts/derived_keyrole.py`, off. Six stand.
+
+### What was done, and where it departs from the brief
+- **Seasons.** Verdicts use 2021–26 only, seasons equal, 2026 one among them (owner, 26 Dec 2026: "QB, K, DEF only (Recommended)", which narrows the wide window to those positions and overrides the project brief's "plus pooled-only 2013–2020" at RB, WR and TE). **The registered 2013–20 diagnostic (`pooled_with_2013_20`) was not run** for any group B constant: each grid value would need `matrix.week_rows` re-run on the wide universe (nine seasons, one process each, 81 values) and the Base walk refitted on the wide rows. It is recorded as NOT RUN with that reason; no verdict reads it.
+- **Seeds.** 0 refit arms: every arm is the Base model's ridge/median refit, which is deterministic; no trees or boosted models, so no 3-seed run applies.
+- **Family.** All nine are F1 (a served-number input), scored on the Base number: `own_model` refitted each week on earlier weeks, rolling origin, 23,298 graded RB/WR/TE rows 2021–26 (RB 6,888, WR 11,304, TE 5,106) that every grid value could score. The constants are one number for all three positions, so the verdict is on the three together; position, week-band and top-24/36/12 cells are reported and no cell earned its own value (none past 2 SE of the difference).
+- **How a value was applied.** `matrix.week_rows` was run for every week 2020–26 as it stands (the reference) and again with the constant set in memory (`scripts/dev/keyrole/b_rows.py`; `model.py` and `matrix.py` were not edited for the measurement). A variant row is the stored training row plus (variant − reference) on every field that moved, the `om_*` fields included (the healthy-game cuts move them); Base is then refitted and walked (`b_score.py`, Stage 11's machinery). The reference was re-run after the variants each week and had to match (no state leaks). 99.9% of moved rows joined to a stored row.
+- **Control.** Today's value was run through the same path for all nine constants and reproduced the control walk exactly (difference 0.0); the joint's 2021 setting (all three at today's value) also matched to 0.0.
+- **Grid extensions** (logged in `grid_B.json` before the recorded score; the first read is not in the registry): shape extended past 1.0 to 1.3 with half-steps; team window to 1; `ALLOWED_K` to 30, 50, 100 and 1000; half-step refines for `HEALTHY_REL`, the cap and `PREV_SEASON_FACTOR`. Picks at 0 (cap, `PREV_SEASON_FACTOR`) and 1 (team window) are natural bounds, stated in the grid file before scoring, not edges to extend. **The shape's pooled optimum is still at the grid's upper edge (1.3)**; the nested pick (1.2) is inside the grid, and the curve is level from 0.8 to 1.3 (+0.01%), so a further extension would not change the reading, but it was not run.
+- **The Blend number was not scored.** No Blend store is rebuilt in this project. Every value here moves Blend inputs (`vol`, `exp_targets`, `opp_allowed` and the fields built on them), so each passer **needs a Blend rebuild** and a `FIELDS_VERSION` bump (21 → 22, with a repack) before a switch-on.
+- **Commit trailer.** As in group A: the session's attribution line (Claude Fable 5.2), not the brief's.
+
+### Where each constant came from
+| Constant | Source found |
+|---|---|
+| `SHARE_WINDOW` 4, `SHARE_WEIGHTS` 4-3-2-1 | Rule 1 as first written ("his last four healthy games, weighted to recent", `reports/rules_detail.md`, Rules › Volume before matchup). Hand-set. `reports/research_share_games.md` §6 held them ("a 6-game window better on the share in games 1-3 ... should be re-read, as its own job"): this is that re-read. |
+| `HEALTHY_FLOOR` 0.20, `HEALTHY_REL` 0.60 | Hand-set with the first role model (`model.player_games`); no report derives them (`reports/constants_status.md` row 13: NOT-DONE). |
+| `PREV_SEASON_FACTOR` 0.5 | Hand-set ("at half weight", `model.role`'s docstring); held in `research_share_games.md` §6. |
+| `TEAM_WINDOW` 5, `ALLOWED_WINDOW` 5 | Rule 1: "the opponent's last five games, never season-long numbers" (owner's rule, not fitted). |
+| `ALLOWED_K` 3 | Hand-set shrinkage in `matrix.allowed_ratio`; no report. |
+| Matchup cap ±10% | Rule 1: "Matchup only nudges ... capped ±10%". In code it was the literal `max(0.9, min(1.1, ...))` in `model.Matchups.factor` (no named constant; `grep -n '0\.9, min(1\.1' scripts/*.py` found that line only). `reports/research_matchup.md` does not exist; CLAUDE.md records that matchups are priced by the lines. |
+
+### Outcomes
+- **MEASURED-STANDS (6).** Window length 4, `HEALTHY_FLOOR` 0.20 and `ALLOWED_WINDOW` 5: the nested pick for 2027 is today's value; chasing each season's best value on the seasons before it loses (−0.05%, −0.13%, −0.01%), which is what a flat curve with season-to-season noise looks like. `HEALTHY_REL` (0.70 picked) and `PREV_SEASON_FACTOR` (0.0 picked) pass on miss size but lose close-pair pick-right past the −1 bar (z −1.8 and −2.1). `ALLOWED_K` (50 picked) fails on the rows it moves (z −1.4).
+- **DERIVED, off (3), together (`key_role.joint_B` passes).** Shape r = 1.2, team window 1, cap 0. Each passes the sound bar only: pooled gains +0.01%, +0.01% and −0.00%, none past 2 SE; together +0.01% (z 0.45), pick-right 54.34% → 54.31% (z −0.3), no season below z −1.3. At TE alone the joint's pick-right falls 55.9% → 55.5% (z −1.2), inside the all-rows bar that the registration set.
+- **No cell gets its own value.** RB's best length is 7 and WR's 3, RB's best floor 0.35 and WR's 0, but none is past 2 SE of the difference (largest z 1.55, and that z is biased upward because the cell's optimum is chosen on the same rows).
+
+### What the owner should know before a switch-on
+1. **These three values are "not harmful", not "better".** The data cannot tell a one-game team window from a five-game one, older-heavy weights from recent-heavy ones, or a ±10% matchup nudge from none: the Base model's own fit absorbs the difference. The derived values read oddly (older games weighing more; one game of team context) because the curve is flat, not because the game works that way. My recommendation is to leave group B off unless the owner wants the constants to be "the data's pick" on principle.
+2. **The cap at 0 agrees with what is already on record:** matchups are priced by the lines and opponent inputs add nothing on top. Of the three it is the one with a reason behind it.
+3. **A switch-on changes live board numbers beyond the Base model:** `model.role` and the team projection feed expected targets, later weeks, waivers and trades. It needs `FIELDS_VERSION` 21 → 22, a repack with the switch on, a Base refit and a Blend rebuild on `blend-train`; the served Blend number has not been scored for any of them.
+4. **Rule text.** If the cap or the windows go on, rule 1's wording ("opponent's last 5, capped ±10%") and `ALLOWED_WINDOW`'s label change with them (CLAUDE.md is the chief of staff's to edit).
+5. **For the joint_all task:** group B's three move the same matrix fields as group C's rule-3 constants (`vol` through the role window), so the all-groups joint should rebuild rows with B and C set together, not add the two paths.
+
+### Tables
+Miss size change is against today's value on identical rows (+ = smaller miss). Pick-right is on the control's top 24 RB / 36 WR / 12 TE each week, pairs with both numbers within 3 points. "Own value?" is the cell's best value against the pooled pick inside the cell.
+
+#### `matrix.ALLOWED_K`: today 3.0
+
+Outcome: **MEASURED-STANDS: the picked value fails the bar**. Control difference 0.0; largest move of a number on the grid 10.37 points; Base inputs moved: opp_allowed.
+
+Three readings (all rows): nested pick for 2027 **50.0** (picks by season [3.0, 0.0, 0.0, 50.0, 50.0, 50.0]); pooled optimum 50.0, 90% bootstrap interval [0.0, 100.0]; plateau centre 6.5.
+
+| Cell | Rows | Pick 2027 | Pick-right, close pairs | Pick-right z | Miss size change | z | Rows moved 0.05+ | their z | Verdict | Pooled optimum (90%) | Own value? |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ALL | 23,298 | 50.0 | 54.3% → 54.4% | 0.74 | -0.01% | -1.18 | 2,773 | -1.36 | not adopted (None) | 50.0 (0–100) | — |
+| RB | 6,888 | 30.0 | 54.2% → 54.3% | 1.14 | -0.03% | -1.31 | 2,267 | -1.29 | not adopted (None) | 30.0 (0–1000) | no (z 0.16) |
+| WR | 11,304 | 50.0 | 54.2% → 54.2% | -0.70 | -0.01% | -0.59 | 916 | -0.42 | adopt (sound) | 50.0 (0–1000) | no (z 0.00) |
+| TE | 5,106 | 0.0 | 55.9% → 55.9% | 0.00 | +0.00% | 0.10 | 268 | 0.33 | adopt (sound) | 0.0 (0–1000) | no (z 0.18) |
+| weeks 1-6 | 7,584 | 20.0 | n/a | n/a | -0.01% | -0.77 | 767 | -0.97 | adopt (sound) | 20.0 (0–1000) | no (z 0.10) |
+| weeks 7-12 | 8,986 | 0.0 | n/a | n/a | +0.00% | 0.47 | 735 | 0.19 | adopt (sound) | 0.0 (0–1000) | no (z 0.83) |
+| weeks 13-18 | 6,728 | 30.0 | n/a | n/a | -0.00% | -0.15 | 878 | -0.09 | not adopted (None) | 30.0 (0–100) | no (z 0.08) |
+| top 24/36/12 | 6,552 | 1000.0 | n/a | n/a | +0.04% | 1.48 | 2,121 | 1.22 | adopt (sound) | 1000.0 (0–1000) | no (z 1.10) |
+| the rest | 16,746 | 2.0 | n/a | n/a | -0.01% | -1.36 | 1,113 | -1.31 | not adopted (None) | 2.0 (0–50) | no (z 0.47) |
+
+Season by season (all rows; each season scored at the value picked on the seasons before it):
+
+| Season | Value used | Pick-right, close pairs | Miss size change | z |
+|---|---|---|---|---|
+| 2021 | 3.0 | 53.9% → 53.9% | +0.00% | 0.00 |
+| 2022 | 0.0 | 55.4% → 55.4% | -0.01% | -0.50 |
+| 2023 | 0.0 | 53.4% → 53.3% | -0.02% | -0.82 |
+| 2024 | 50.0 | 53.8% → 53.9% | -0.02% | -1.72 |
+| 2025 | 50.0 | 54.5% → 54.6% | -0.01% | -0.44 |
+| 2026 | 50.0 | 55.2% → 55.3% | +0.01% | 0.85 |
+| 2021–26 | | 54.3% → 54.4% (z 0.74) | -0.01% | -1.18 |
+
+The curve (each value against today's, whole history at that value; miss size change, + = smaller miss):
+
+| Value | 0.0 | 1.0 | 100.0 | 1000.0 | 12.0 | 2.0 | 20.0 | 3.0 | 30.0 | 5.0 | 50.0 | 8.0 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| ALL | -0.00% (z -0.39) | -0.00% (z -0.04) | -0.00% (z -0.22) | -0.03% (z -1.33) | +0.00% (z 0.24) | +0.00% (z 0.16) | +0.00% (z 0.38) | +0.00% (z 0.00) | +0.00% (z 0.47) | +0.00% (z 0.03) | +0.00% (z 0.45) | +0.00% (z 0.15) |
+| RB | -0.01% (z -0.37) | -0.00% (z -0.07) | -0.01% (z -0.34) | -0.06% (z -1.06) | +0.00% (z 0.15) | +0.00% (z 0.12) | +0.00% (z 0.20) | +0.00% (z 0.00) | +0.00% (z 0.25) | +0.00% (z 0.01) | +0.00% (z 0.15) | +0.00% (z 0.09) |
+| WR | -0.00% (z -0.45) | -0.00% (z -0.19) | +0.00% (z 0.12) | -0.01% (z -0.92) | +0.00% (z 0.34) | -0.00% (z -0.06) | +0.00% (z 0.51) | +0.00% (z 0.00) | +0.00% (z 0.57) | +0.00% (z 0.15) | +0.00% (z 0.69) | +0.00% (z 0.24) |
+| TE | +0.00% (z 0.23) | +0.00% (z 0.21) | +0.00% (z 0.08) | -0.00% (z -0.08) | +0.00% (z 0.02) | +0.00% (z 0.18) | +0.00% (z 0.05) | +0.00% (z 0.00) | +0.00% (z 0.06) | -0.00% (z -0.11) | +0.00% (z 0.08) | -0.00% (z -0.01) |
+
+#### `matrix.ALLOWED_WINDOW`: today 5
+
+Outcome: **MEASURED-STANDS: the nested pick for 2027 is today's value**. Control difference 0.0; largest move of a number on the grid 1.31 points; Base inputs moved: opp_allowed.
+
+Three readings (all rows): nested pick for 2027 **5** (picks by season [5, 4, 4, 4, 5, 6]); pooled optimum 5, 90% bootstrap interval [3.0, 8.0]; plateau centre 5.0.
+
+| Cell | Rows | Pick 2027 | Pick-right, close pairs | Pick-right z | Miss size change | z | Rows moved 0.05+ | their z | Verdict | Pooled optimum (90%) | Own value? |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ALL | 23,298 | 5 | 54.3% → 54.3% | -1.31 | -0.01% | -1.75 | 2,690 | -1.44 | not adopted (None) | 5 (3–8) | — |
+| RB | 6,888 | 4 | 54.2% → 54.1% | -0.41 | -0.03% | -1.55 | 2,513 | -1.18 | not adopted (None) | 4 (3–8) | no (z 0.36) |
+| WR | 11,304 | 5 | 54.2% → 54.2% | -0.36 | -0.00% | -1.42 | 274 | -0.55 | not adopted (None) | 5 (2–8) | no (z 0.00) |
+| TE | 5,106 | 5 | 55.9% → 55.9% | 0.00 | +0.00% | 0.00 | 0 | n/a | adopt (sound) | 5 (4–8) | no (z 0.00) |
+| weeks 1-6 | 7,584 | 3 | n/a | n/a | -0.01% | -1.06 | 847 | -1.50 | not adopted (None) | 3 (2–6) | no (z 0.43) |
+| weeks 7-12 | 8,986 | 3 | n/a | n/a | -0.02% | -1.12 | 1,496 | -1.13 | not adopted (None) | 3 (2–6) | no (z 0.35) |
+| weeks 13-18 | 6,728 | 5 | n/a | n/a | -0.02% | -1.23 | 831 | -1.12 | not adopted (None) | 5 (5–8) | no (z 0.00) |
+| top 24/36/12 | 6,552 | 3 | n/a | n/a | -0.00% | -0.07 | 1,671 | 0.08 | adopt (sound) | 3 (2–8) | no (z 1.30) |
+| the rest | 16,746 | 5 | n/a | n/a | -0.01% | -1.62 | 2,098 | -1.57 | not adopted (None) | 5 (4–6) | no (z 0.00) |
+
+Season by season (all rows; each season scored at the value picked on the seasons before it):
+
+| Season | Value used | Pick-right, close pairs | Miss size change | z |
+|---|---|---|---|---|
+| 2021 | 5 | 53.9% → 53.9% | +0.00% | 0.00 |
+| 2022 | 4 | 55.4% → 55.4% | -0.01% | -0.20 |
+| 2023 | 4 | 53.4% → 53.3% | -0.01% | -0.41 |
+| 2024 | 4 | 53.8% → 53.8% | -0.03% | -1.92 |
+| 2025 | 5 | 54.5% → 54.5% | +0.00% | 0.00 |
+| 2026 | 6 | 55.2% → 55.2% | -0.02% | -1.97 |
+| 2021–26 | | 54.3% → 54.3% (z -1.31) | -0.01% | -1.75 |
+
+The curve (each value against today's, whole history at that value; miss size change, + = smaller miss):
+
+| Value | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|
+| ALL | -0.02% (z -1.49) | -0.01% (z -0.58) | -0.00% (z -0.15) | +0.00% (z 0.00) | -0.00% (z -0.30) | -0.01% (z -1.21) | -0.01% (z -0.76) |
+| RB | -0.04% (z -0.84) | -0.00% (z -0.05) | +0.01% (z 0.36) | +0.00% (z 0.00) | +0.00% (z 0.25) | -0.02% (z -0.85) | -0.01% (z -0.25) |
+| WR | -0.01% (z -0.92) | -0.00% (z -0.11) | -0.00% (z -0.71) | +0.00% (z 0.00) | -0.00% (z -0.78) | -0.00% (z -0.45) | -0.00% (z -0.55) |
+| TE | -0.03% (z -1.74) | -0.03% (z -2.09) | -0.01% (z -1.23) | +0.00% (z 0.00) | -0.01% (z -1.03) | -0.01% (z -1.19) | -0.02% (z -1.31) |
+
+#### rule 1's matchup cap (`model.Matchups.factor`): today 0.1
+
+Outcome: **PASSES its own primary (DERIVED after the joint)**. Control difference 0.0; largest move of a number on the grid 0.96 points; Base inputs moved: recent, vacated, vol, xfp.
+
+Three readings (all rows): nested pick for 2027 **0.0** (picks by season [0.1, 0.0, 0.3, 0.5, 0.3, 0.0]); pooled optimum 0.0, 90% bootstrap interval [0.0, 0.5]; plateau centre 0.1.
+
+| Cell | Rows | Pick 2027 | Pick-right, close pairs | Pick-right z | Miss size change | z | Rows moved 0.05+ | their z | Verdict | Pooled optimum (90%) | Own value? |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ALL | 23,298 | 0.0 | 54.3% → 54.4% | 0.44 | -0.00% | -0.66 | 2,754 | -0.26 | adopt (sound) | 0.0 (0–0.5) | — |
+| RB | 6,888 | 0.5 | 54.2% → 54.2% | -0.24 | +0.00% | 0.24 | 1,238 | 0.32 | adopt (sound) | 0.5 (0–0.5) | no (z 0.55) |
+| WR | 11,304 | 0.0 | 54.2% → 54.2% | 0.66 | +0.01% | 1.45 | 930 | 0.76 | adopt (sound) | 0.0 (0–0.05) | no (z 0.00) |
+| TE | 5,106 | 0.025 | 55.9% → 55.9% | -0.12 | -0.01% | -0.72 | 1,021 | -0.81 | adopt (sound) | 0.025 (0–0.5) | no (z 0.21) |
+| weeks 1-6 | 7,584 | 0.0 | n/a | n/a | +0.00% | 0.32 | 1,436 | 0.08 | adopt (sound) | 0.0 (0–0.3) | no (z 0.00) |
+| weeks 7-12 | 8,986 | 0.025 | n/a | n/a | -0.01% | -0.77 | 1,294 | -0.39 | adopt (sound) | 0.025 (0–0.5) | no (z 0.50) |
+| weeks 13-18 | 6,728 | 0.5 | n/a | n/a | -0.00% | -0.45 | 447 | -0.88 | not adopted (None) | 0.5 (0–0.5) | no (z 0.97) |
+| top 24/36/12 | 6,552 | 0.5 | n/a | n/a | -0.01% | -0.68 | 1,125 | -0.20 | adopt with guard (sound), guard 2026 (z -2.19) | 0.5 (0–0.5) | no (z 0.63) |
+| the rest | 16,746 | 0.0 | n/a | n/a | +0.00% | 0.72 | 1,925 | 1.06 | adopt (sound) | 0.0 (0–0.2) | no (z 0.00) |
+
+Season by season (all rows; each season scored at the value picked on the seasons before it):
+
+| Season | Value used | Pick-right, close pairs | Miss size change | z |
+|---|---|---|---|---|
+| 2021 | 0.1 | 53.9% → 53.9% | +0.00% | 0.00 |
+| 2022 | 0.0 | 55.4% → 55.4% | -0.01% | -0.62 |
+| 2023 | 0.3 | 53.4% → 53.3% | +0.00% | 0.12 |
+| 2024 | 0.5 | 53.8% → 53.8% | -0.01% | -0.43 |
+| 2025 | 0.3 | 54.5% → 54.7% | -0.02% | -1.64 |
+| 2026 | 0.0 | 55.2% → 55.4% | +0.01% | 0.95 |
+| 2021–26 | | 54.3% → 54.4% (z 0.44) | -0.00% | -0.66 |
+
+The curve (each value against today's, whole history at that value; miss size change, + = smaller miss):
+
+| Value | 0.0 | 0.0125 | 0.025 | 0.05 | 0.1 | 0.15 | 0.2 | 0.3 | 0.5 |
+|---|---|---|---|---|---|---|---|---|---|
+| ALL | +0.01% (z 0.93) | +0.01% (z 1.02) | +0.01% (z 1.10) | +0.00% (z 1.10) | +0.00% (z 0.00) | -0.00% (z -0.37) | -0.00% (z -0.27) | -0.00% (z -0.20) | -0.00% (z -0.33) |
+| RB | -0.00% (z -0.12) | -0.00% (z -0.16) | -0.00% (z -0.23) | -0.00% (z -0.19) | +0.00% (z 0.00) | +0.00% (z 0.70) | +0.01% (z 0.77) | +0.01% (z 0.86) | +0.01% (z 0.77) |
+| WR | +0.01% (z 1.55) | +0.01% (z 1.74) | +0.01% (z 1.89) | +0.01% (z 1.90) | +0.00% (z 0.00) | -0.00% (z -1.44) | -0.01% (z -1.62) | -0.01% (z -1.54) | -0.01% (z -1.53) |
+| TE | +0.01% (z 0.24) | +0.01% (z 0.30) | +0.01% (z 0.37) | +0.01% (z 0.41) | +0.00% (z 0.00) | -0.00% (z -0.22) | +0.00% (z 0.03) | +0.00% (z 0.04) | -0.00% (z -0.06) |
+
+#### `model.HEALTHY_FLOOR`: today 0.2
+
+Outcome: **MEASURED-STANDS: the nested pick for 2027 is today's value**. Control difference 0.0; largest move of a number on the grid 23.70 points; Base inputs moved: broken, drops, gl, nw_r_inj, nw_r_inj_shr, om_csh_c, om_lead, om_newqb, om_qbdown, om_qcr, om_qvol, om_rb_esh, om_tsh, om_tsh_c, om_xcar_cq, om_xpts_cq, om_xpts_imp_cq, om_xpts_imp_q, om_xpts_q, om_xtgt_cq, om_xtgt_q, opp_x_imp, qb_good_delta, qb_up, recent, rz, snap4, snap_x_imp, vacated, vol, xfp, yac.
+
+Three readings (all rows): nested pick for 2027 **0.2** (picks by season [0.2, 0.3, 0.0, 0.0, 0.2, 0.0]); pooled optimum 0.2, 90% bootstrap interval [0.0, 0.35]; plateau centre 0.2.
+
+| Cell | Rows | Pick 2027 | Pick-right, close pairs | Pick-right z | Miss size change | z | Rows moved 0.05+ | their z | Verdict | Pooled optimum (90%) | Own value? |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ALL | 23,298 | 0.2 | 54.3% → 54.2% | -2.03 | -0.13% | -3.56 | 11,504 | -3.32 | not adopted (None) | 0.2 (0–0.35) | — |
+| RB | 6,888 | 0.35 | 54.2% → 54.5% | 1.19 | -0.12% | -1.36 | 3,765 | -1.53 | not adopted (None) | 0.35 (0.15–0.35) | no (z 0.12) |
+| WR | 11,304 | 0.0 | 54.2% → 54.1% | -0.44 | +0.01% | 0.27 | 6,889 | 0.48 | adopt (sound) | 0.0 (0–0.3) | no (z 1.15) |
+| TE | 5,106 | 0.0 | 55.9% → 55.6% | -0.86 | -0.11% | -1.61 | 2,892 | -1.46 | not adopted (None) | 0.0 (0–0.35) | no (z 0.39) |
+| weeks 1-6 | 7,584 | 0.3 | n/a | n/a | -0.12% | -1.90 | 4,839 | -1.86 | not adopted (None) | 0.3 (0–0.35) | no (z 1.38) |
+| weeks 7-12 | 8,986 | 0.2 | n/a | n/a | +0.00% | 0.00 | 0 | n/a | adopt (sound) | 0.2 (0–0.35) | no (z 0.00) |
+| weeks 13-18 | 6,728 | 0.2 | n/a | n/a | -0.11% | -2.25 | 2,957 | -2.26 | not adopted (None) | 0.05 (0–0.35) | no (z 0.04) |
+| top 24/36/12 | 6,552 | 0.35 | n/a | n/a | +0.05% | 0.83 | 4,311 | 0.77 | adopt (sound) | 0.35 (0.2–0.35) | no (z 1.55) |
+| the rest | 16,746 | 0.0 | n/a | n/a | -0.12% | -2.05 | 10,040 | -1.92 | not adopted (None) | 0.0 (0–0.2) | no (z 0.51) |
+
+Season by season (all rows; each season scored at the value picked on the seasons before it):
+
+| Season | Value used | Pick-right, close pairs | Miss size change | z |
+|---|---|---|---|---|
+| 2021 | 0.2 | 53.9% → 53.9% | +0.00% | 0.00 |
+| 2022 | 0.3 | 55.4% → 55.4% | -0.20% | -1.19 |
+| 2023 | 0.0 | 53.4% → 53.1% | -0.09% | -0.90 |
+| 2024 | 0.0 | 53.8% → 53.4% | -0.28% | -3.54 |
+| 2025 | 0.2 | 54.5% → 54.5% | +0.00% | 0.00 |
+| 2026 | 0.0 | 55.2% → 55.1% | -0.23% | -2.56 |
+| 2021–26 | | 54.3% → 54.2% (z -2.03) | -0.13% | -3.56 |
+
+The curve (each value against today's, whole history at that value; miss size change, + = smaller miss):
+
+| Value | 0.0 | 0.05 | 0.1 | 0.15 | 0.2 | 0.25 | 0.3 | 0.35 |
+|---|---|---|---|---|---|---|---|---|
+| ALL | -0.03% (z -0.63) | -0.05% (z -1.10) | -0.06% (z -1.61) | -0.04% (z -1.57) | +0.00% (z 0.00) | -0.04% (z -1.23) | -0.04% (z -0.86) | -0.03% (z -0.69) |
+| RB | -0.19% (z -1.80) | -0.23% (z -2.19) | -0.16% (z -1.90) | -0.10% (z -1.57) | +0.00% (z 0.00) | -0.03% (z -0.43) | -0.08% (z -0.84) | +0.01% (z 0.12) |
+| WR | +0.05% (z 0.96) | +0.04% (z 0.79) | -0.02% (z -0.40) | -0.02% (z -0.79) | +0.00% (z 0.00) | -0.06% (z -1.11) | -0.03% (z -0.47) | -0.06% (z -1.00) |
+| TE | +0.02% (z 0.23) | +0.01% (z 0.14) | +0.00% (z 0.03) | +0.02% (z 0.42) | +0.00% (z 0.00) | -0.03% (z -0.57) | +0.00% (z 0.05) | -0.03% (z -0.34) |
+
+#### `model.SHARE_WEIGHTS` length (`SHARE_WINDOW`): today 4
+
+Outcome: **MEASURED-STANDS: the nested pick for 2027 is today's value**. Control difference 0.0; largest move of a number on the grid 5.32 points; Base inputs moved: broken, drops, gl, om_qbdown, opp_x_imp, qb_good_delta, qb_up, recent, rz, snap4, snap_x_imp, vacated, vol, xfp, yac.
+
+Three readings (all rows): nested pick for 2027 **4** (picks by season [4, 5, 5, 5, 7, 4]); pooled optimum 4, 90% bootstrap interval [2.0, 7.0]; plateau centre 5.0.
+
+| Cell | Rows | Pick 2027 | Pick-right, close pairs | Pick-right z | Miss size change | z | Rows moved 0.05+ | their z | Verdict | Pooled optimum (90%) | Own value? |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ALL | 23,298 | 4 | 54.3% → 54.4% | 0.34 | -0.05% | -2.18 | 11,896 | -2.16 | not adopted (None) | 4 (2–7) | — |
+| RB | 6,888 | 7 | 54.2% → 54.3% | 0.46 | +0.01% | 0.16 | 4,543 | -0.13 | adopt (sound) | 7 (3–8) | no (z 0.99) |
+| WR | 11,304 | 3 | 54.2% → 54.1% | -0.41 | +0.01% | 0.18 | 6,903 | -0.22 | adopt (sound) | 3 (2–5) | no (z 0.76) |
+| TE | 5,106 | 5 | 55.9% → 55.4% | -1.73 | +0.00% | 0.04 | 2,631 | 0.25 | adopt (sound) | 5 (2–7) | no (z 0.69) |
+| weeks 1-6 | 7,584 | 7 | n/a | n/a | -0.12% | -2.11 | 4,850 | -2.16 | not adopted (None) | 7 (2–8) | no (z 0.57) |
+| weeks 7-12 | 8,986 | 3 | n/a | n/a | -0.05% | -1.62 | 2,273 | -1.56 | not adopted (None) | 3 (2–7) | no (z 0.27) |
+| weeks 13-18 | 6,728 | 7 | n/a | n/a | -0.03% | -0.65 | 3,794 | -0.57 | not adopted (None) | 7 (3–8) | no (z 0.18) |
+| top 24/36/12 | 6,552 | 3 | n/a | n/a | -0.04% | -0.73 | 4,473 | -0.76 | adopt (sound) | 3 (2–7) | no (z 0.92) |
+| the rest | 16,746 | 4 | n/a | n/a | -0.03% | -1.21 | 5,935 | -1.17 | not adopted (None) | 5 (2–8) | no (z 0.00) |
+
+Season by season (all rows; each season scored at the value picked on the seasons before it):
+
+| Season | Value used | Pick-right, close pairs | Miss size change | z |
+|---|---|---|---|---|
+| 2021 | 4 | 53.9% → 53.9% | +0.00% | 0.00 |
+| 2022 | 5 | 55.4% → 55.1% | -0.03% | -0.36 |
+| 2023 | 5 | 53.4% → 53.4% | -0.09% | -1.49 |
+| 2024 | 5 | 53.8% → 54.0% | -0.08% | -1.52 |
+| 2025 | 7 | 54.5% → 54.9% | -0.10% | -1.22 |
+| 2026 | 4 | 55.2% → 55.2% | +0.00% | 0.00 |
+| 2021–26 | | 54.3% → 54.4% (z 0.34) | -0.05% | -2.18 |
+
+The curve (each value against today's, whole history at that value; miss size change, + = smaller miss):
+
+| Value | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|
+| ALL | -0.01% (z -0.31) | -0.01% (z -0.18) | +0.00% (z 0.00) | -0.02% (z -0.61) | -0.02% (z -0.66) | -0.00% (z -0.10) | -0.02% (z -0.46) |
+| RB | -0.09% (z -0.91) | -0.06% (z -0.87) | +0.00% (z 0.00) | -0.04% (z -0.81) | +0.00% (z 0.06) | +0.09% (z 1.08) | +0.07% (z 0.70) |
+| WR | +0.04% (z 0.69) | +0.04% (z 1.06) | +0.00% (z 0.00) | -0.02% (z -0.50) | -0.04% (z -0.86) | -0.06% (z -1.04) | -0.05% (z -0.91) |
+| TE | -0.04% (z -0.35) | -0.05% (z -0.56) | +0.00% (z 0.00) | +0.04% (z 0.56) | -0.02% (z -0.16) | -0.01% (z -0.09) | -0.07% (z -0.64) |
+
+#### `model.PREV_SEASON_FACTOR`: today 0.5
+
+Outcome: **MEASURED-STANDS: the picked value fails the bar**. Control difference 0.0; largest move of a number on the grid 4.20 points; Base inputs moved: vacated, vol.
+
+Three readings (all rows): nested pick for 2027 **0.0** (picks by season [0.5, 1.0, 1.0, 1.0, 1.0, 0.0]); pooled optimum 0.0, 90% bootstrap interval [0.0, 1.0]; plateau centre 0.3125.
+
+| Cell | Rows | Pick 2027 | Pick-right, close pairs | Pick-right z | Miss size change | z | Rows moved 0.05+ | their z | Verdict | Pooled optimum (90%) | Own value? |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ALL | 23,298 | 0.0 | 54.3% → 54.2% | -2.06 | +0.00% | 0.31 | 2,818 | 0.38 | adopt (sound) | 0.0 (0–1) | — |
+| RB | 6,888 | 1.0 | 54.2% → 54.2% | -0.24 | +0.00% | 0.02 | 418 | 0.14 | adopt (sound) | 1.0 (0–1) | no (z 0.80) |
+| WR | 11,304 | 0.0 | 54.2% → 54.1% | -1.24 | +0.03% | 1.37 | 4,761 | 1.36 | adopt (sound) | 0.0 (0–1) | no (z 0.00) |
+| TE | 5,106 | 1.0 | 55.9% → 55.7% | -1.48 | -0.07% | -2.36 | 912 | -2.48 | not adopted (None) | 1.0 (0–1) | no (z 0.21) |
+| weeks 1-6 | 7,584 | 0.0 | n/a | n/a | +0.02% | 0.81 | 1,433 | 0.73 | adopt (sound) | 0.0 (0–1) | no (z 0.00) |
+| weeks 7-12 | 8,986 | 1.0 | n/a | n/a | +0.00% | 0.32 | 426 | 0.15 | adopt (sound) | 1.0 (0–1) | no (z 1.04) |
+| weeks 13-18 | 6,728 | 0.0 | n/a | n/a | +0.01% | 0.25 | 3,180 | 0.10 | not adopted (None) | 0.0 (0–0.375) | no (z 0.00) |
+| top 24/36/12 | 6,552 | 0.0 | n/a | n/a | +0.04% | 1.53 | 3,195 | 1.60 | adopt (sound) | 0.0 (0–0) | no (z 0.00) |
+| the rest | 16,746 | 1.0 | n/a | n/a | +0.01% | 1.46 | 805 | 1.25 | adopt (sound) | 1.0 (0–1) | no (z 1.20) |
+
+Season by season (all rows; each season scored at the value picked on the seasons before it):
+
+| Season | Value used | Pick-right, close pairs | Miss size change | z |
+|---|---|---|---|---|
+| 2021 | 0.5 | 53.9% → 53.9% | +0.00% | 0.00 |
+| 2022 | 1.0 | 55.4% → 55.2% | +0.01% | 0.91 |
+| 2023 | 1.0 | 53.4% → 53.3% | +0.00% | 0.41 |
+| 2024 | 1.0 | 53.8% → 53.8% | -0.01% | -1.17 |
+| 2025 | 1.0 | 54.5% → 54.5% | -0.01% | -0.86 |
+| 2026 | 0.0 | 55.2% → 55.0% | +0.02% | 0.36 |
+| 2021–26 | | 54.3% → 54.2% (z -2.06) | +0.00% | 0.31 |
+
+The curve (each value against today's, whole history at that value; miss size change, + = smaller miss):
+
+| Value | 0.0 | 0.0625 | 0.125 | 0.25 | 0.375 | 0.5 | 0.75 | 1.0 |
+|---|---|---|---|---|---|---|---|---|
+| ALL | +0.01% (z 0.47) | -0.01% (z -0.79) | -0.01% (z -0.85) | -0.00% (z -0.84) | -0.00% (z -0.68) | +0.00% (z 0.00) | +0.00% (z 0.64) | +0.00% (z 0.61) |
+| RB | -0.03% (z -0.54) | -0.01% (z -0.33) | -0.01% (z -0.39) | -0.00% (z -0.40) | -0.00% (z -0.24) | +0.00% (z 0.00) | +0.00% (z 0.20) | +0.00% (z 0.14) |
+| WR | +0.05% (z 1.37) | -0.00% (z -0.10) | -0.00% (z -0.19) | -0.00% (z -0.33) | -0.00% (z -0.45) | +0.00% (z 0.00) | +0.00% (z 0.57) | +0.00% (z 0.70) |
+| TE | -0.02% (z -0.32) | -0.02% (z -1.16) | -0.02% (z -1.04) | -0.01% (z -0.82) | -0.00% (z -0.59) | +0.00% (z 0.00) | +0.00% (z 0.42) | +0.00% (z 0.24) |
+
+#### `model.HEALTHY_REL`: today 0.6
+
+Outcome: **MEASURED-STANDS: the picked value fails the bar**. Control difference 0.0; largest move of a number on the grid 25.08 points; Base inputs moved: broken, drops, gl, nw_r_inj, nw_r_inj_shr, om_csh_c, om_lead, om_qbdown, om_tsh, om_tsh_c, om_xcar_cq, om_xpts_cq, om_xpts_imp_cq, om_xpts_imp_q, om_xpts_q, om_xtgt_cq, om_xtgt_q, opp_x_imp, qb_good_delta, qb_up, recent, rz, snap4, snap_x_imp, vacated, vol, xfp, yac.
+
+Three readings (all rows): nested pick for 2027 **0.7** (picks by season [0.6, 0.9, 0.9, 0.65, 0.65, 0.65]); pooled optimum 0.65, 90% bootstrap interval [0.6, 0.9]; plateau centre 0.675.
+
+| Cell | Rows | Pick 2027 | Pick-right, close pairs | Pick-right z | Miss size change | z | Rows moved 0.05+ | their z | Verdict | Pooled optimum (90%) | Own value? |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ALL | 23,298 | 0.7 | 54.3% → 54.2% | -1.80 | -0.02% | -0.76 | 8,535 | -0.82 | adopt (sound) | 0.65 (0.6–0.9) | — |
+| RB | 6,888 | 0.9 | 54.2% → 54.0% | -1.04 | -0.01% | -0.25 | 3,430 | -0.43 | adopt (sound) | 0.9 (0.495–0.9) | no (z 0.32) |
+| WR | 11,304 | 0.6 | 54.2% → 54.1% | -0.52 | -0.04% | -1.61 | 3,897 | -1.73 | not adopted (None) | 0.6 (0.3–0.9) | no (z 0.25) |
+| TE | 5,106 | 0.65 | 55.9% → 55.5% | -2.62 | +0.02% | 0.68 | 756 | 0.54 | adopt (sound) | 0.65 (0.6–0.9) | no (z 0.73) |
+| weeks 1-6 | 7,584 | 0.7 | n/a | n/a | -0.04% | -1.01 | 2,735 | -1.06 | not adopted (None) | 0.7 (0.3–0.9) | no (z 0.00) |
+| weeks 7-12 | 8,986 | 0.6 | n/a | n/a | -0.05% | -1.23 | 3,304 | -1.16 | not adopted (None) | 0.6 (0.3–0.9) | no (z 0.10) |
+| weeks 13-18 | 6,728 | 0.75 | n/a | n/a | -0.03% | -0.57 | 3,403 | -0.67 | not adopted (None) | 0.75 (0.3–0.9) | no (z 1.29) |
+| top 24/36/12 | 6,552 | 0.7 | n/a | n/a | -0.00% | -0.24 | 2,067 | -0.27 | adopt (sound) | 0.7 (0.3–0.9) | no (z 0.00) |
+| the rest | 16,746 | 0.9 | n/a | n/a | -0.01% | -0.36 | 8,351 | -0.37 | adopt (sound) | 0.9 (0.495–0.9) | no (z 0.63) |
+
+Season by season (all rows; each season scored at the value picked on the seasons before it):
+
+| Season | Value used | Pick-right, close pairs | Miss size change | z |
+|---|---|---|---|---|
+| 2021 | 0.6 | 53.9% → 53.9% | +0.00% | 0.00 |
+| 2022 | 0.9 | 55.4% → 54.9% | +0.03% | 0.28 |
+| 2023 | 0.9 | 53.4% → 53.0% | -0.14% | -1.56 |
+| 2024 | 0.65 | 53.8% → 53.7% | -0.02% | -0.99 |
+| 2025 | 0.65 | 54.5% → 54.5% | +0.02% | 0.77 |
+| 2026 | 0.65 | 55.2% → 55.5% | +0.00% | 0.14 |
+| 2021–26 | | 54.3% → 54.2% (z -1.80) | -0.02% | -0.76 |
+
+The curve (each value against today's, whole history at that value; miss size change, + = smaller miss):
+
+| Value | 0.3 | 0.4 | 0.5 | 0.6 | 0.65 | 0.7 | 0.75 | 0.8 | 0.9 |
+|---|---|---|---|---|---|---|---|---|---|
+| ALL | -0.03% (z -1.19) | -0.02% (z -1.42) | -0.02% (z -1.31) | +0.00% (z 0.00) | +0.01% (z 0.46) | +0.01% (z 0.41) | -0.01% (z -0.54) | -0.02% (z -0.83) | -0.00% (z -0.06) |
+| RB | -0.02% (z -0.62) | -0.03% (z -0.95) | -0.01% (z -0.29) | +0.00% (z 0.00) | +0.00% (z 0.00) | +0.02% (z 0.47) | +0.02% (z 0.45) | -0.00% (z -0.02) | +0.04% (z 0.49) |
+| WR | -0.05% (z -0.88) | -0.02% (z -0.89) | -0.02% (z -1.32) | +0.00% (z 0.00) | -0.00% (z -0.35) | -0.01% (z -0.25) | -0.02% (z -0.58) | -0.01% (z -0.38) | -0.01% (z -0.18) |
+| TE | -0.02% (z -0.57) | -0.02% (z -0.48) | -0.02% (z -0.48) | +0.00% (z 0.00) | +0.05% (z 1.10) | +0.03% (z 0.57) | -0.06% (z -0.90) | -0.09% (z -1.20) | -0.05% (z -0.53) |
+
+#### `model.SHARE_WEIGHTS` shape (geometric r): today 0.657
+
+Outcome: **PASSES its own primary (DERIVED after the joint)**. Control difference 0.0; largest move of a number on the grid 1.40 points; Base inputs moved: vacated, vol.
+
+Three readings (all rows): nested pick for 2027 **1.2** (picks by season [0.657, 1.2, 1.3, 1.3, 1.3, 1.3]); pooled optimum 1.3, 90% bootstrap interval [0.4, 1.3]; plateau centre 0.975.
+
+| Cell | Rows | Pick 2027 | Pick-right, close pairs | Pick-right z | Miss size change | z | Rows moved 0.05+ | their z | Verdict | Pooled optimum (90%) | Own value? |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ALL | 23,298 | 1.2 | 54.3% → 54.3% | -0.50 | +0.01% | 0.41 | 5,960 | 0.58 | adopt (sound) | 1.3 (0.4–1.3) | — |
+| RB | 6,888 | 1.2 | 54.2% → 54.2% | -0.16 | +0.02% | 0.50 | 3,382 | 0.46 | adopt (sound) | 1.3 (0.4–1.3) | no (z 0.07) |
+| WR | 11,304 | 0.4 | 54.2% → 54.2% | -0.06 | -0.00% | -0.13 | 1,599 | -0.35 | adopt with guard (sound), guard 2023 (z -2.24) | 1.3 (0.4–1.3) | no (z 0.30) |
+| TE | 5,106 | 0.9 | 55.9% → 55.7% | -1.76 | -0.01% | -0.82 | 400 | 0.08 | adopt (sound) | 0.95 (0.4–1.3) | no (z 0.15) |
+| weeks 1-6 | 7,584 | 1.3 | n/a | n/a | +0.01% | 0.55 | 2,036 | 0.77 | adopt (sound) | 1.3 (0.4–1.3) | no (z 0.19) |
+| weeks 7-12 | 8,986 | 1.2 | n/a | n/a | -0.01% | -0.29 | 2,181 | -0.47 | adopt (sound) | 1.2 (0.4–1.3) | no (z 0.00) |
+| weeks 13-18 | 6,728 | 1.3 | n/a | n/a | +0.01% | 0.26 | 1,438 | 0.29 | not adopted (None) | 1.3 (0.4–1.3) | no (z 0.32) |
+| top 24/36/12 | 6,552 | 1.0 | n/a | n/a | -0.01% | -0.43 | 1,701 | -0.12 | adopt (sound) | 1.0 (0.4–1.3) | no (z 0.36) |
+| the rest | 16,746 | 1.3 | n/a | n/a | +0.02% | 1.04 | 3,912 | 0.86 | adopt (sound) | 1.3 (0.4–1.3) | no (z 0.70) |
+
+Season by season (all rows; each season scored at the value picked on the seasons before it):
+
+| Season | Value used | Pick-right, close pairs | Miss size change | z |
+|---|---|---|---|---|
+| 2021 | 0.657 | 53.9% → 53.9% | +0.00% | 0.00 |
+| 2022 | 1.2 | 55.4% → 55.3% | +0.05% | 1.54 |
+| 2023 | 1.3 | 53.4% → 53.3% | -0.00% | -0.15 |
+| 2024 | 1.3 | 53.8% → 53.9% | +0.02% | 0.55 |
+| 2025 | 1.3 | 54.5% → 54.5% | -0.01% | -0.34 |
+| 2026 | 1.3 | 55.2% → 55.2% | -0.02% | -0.53 |
+| 2021–26 | | 54.3% → 54.3% (z -0.50) | +0.01% | 0.41 |
+
+The curve (each value against today's, whole history at that value; miss size change, + = smaller miss):
+
+| Value | 0.4 | 0.5 | 0.6 | 0.657 | 0.7 | 0.8 | 0.9 | 0.95 | 1.0 | 1.05 | 1.1 | 1.2 | 1.3 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| ALL | -0.01% (z -0.70) | -0.00% (z -0.75) | -0.00% (z -0.74) | +0.00% (z 0.00) | +0.00% (z 1.24) | +0.01% (z 1.54) | +0.01% (z 1.35) | +0.01% (z 1.28) | +0.01% (z 1.20) | +0.01% (z 1.12) | +0.01% (z 1.08) | +0.01% (z 0.98) | +0.01% (z 0.85) |
+| RB | -0.02% (z -0.91) | -0.02% (z -1.07) | -0.01% (z -1.43) | +0.00% (z 0.00) | +0.00% (z 0.85) | +0.02% (z 1.48) | +0.02% (z 1.30) | +0.03% (z 1.24) | +0.03% (z 1.16) | +0.03% (z 1.11) | +0.03% (z 1.09) | +0.04% (z 1.02) | +0.04% (z 0.89) |
+| WR | +0.01% (z 0.69) | +0.00% (z 0.78) | +0.00% (z 1.00) | +0.00% (z 0.00) | +0.00% (z 1.79) | +0.00% (z 0.80) | +0.00% (z 0.60) | +0.00% (z 0.58) | +0.00% (z 0.58) | +0.00% (z 0.56) | +0.00% (z 0.54) | +0.01% (z 0.51) | +0.01% (z 0.48) |
+| TE | -0.02% (z -0.95) | -0.01% (z -0.85) | -0.00% (z -0.64) | +0.00% (z 0.00) | -0.00% (z -0.41) | +0.00% (z 0.10) | +0.00% (z 0.14) | +0.00% (z 0.12) | +0.00% (z 0.07) | +0.00% (z 0.03) | -0.00% (z -0.01) | -0.00% (z -0.07) | -0.00% (z -0.10) |
+
+#### `model.TEAM_WINDOW`: today 5
+
+Outcome: **PASSES its own primary (DERIVED after the joint)**. Control difference 0.0; largest move of a number on the grid 1.00 points; Base inputs moved: recent, vacated, vol, xfp.
+
+Three readings (all rows): nested pick for 2027 **1** (picks by season [5, 1, 1, 1, 1, 1]); pooled optimum 1, 90% bootstrap interval [1.0, 5.0499999999999545]; plateau centre 1.0.
+
+| Cell | Rows | Pick 2027 | Pick-right, close pairs | Pick-right z | Miss size change | z | Rows moved 0.05+ | their z | Verdict | Pooled optimum (90%) | Own value? |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ALL | 23,298 | 1 | 54.3% → 54.3% | 0.08 | +0.01% | 1.10 | 5,285 | 0.65 | adopt (sound) | 1 (1–5.05) | — |
+| RB | 6,888 | 7 | 54.2% → 54.1% | -0.46 | +0.00% | 0.08 | 244 | -0.96 | adopt (sound) | 7 (1–7) | no (z 0.65) |
+| WR | 11,304 | 1 | 54.2% → 54.3% | 1.01 | +0.02% | 1.58 | 2,457 | 1.12 | adopt (sound) | 1 (1–3) | no (z 0.00) |
+| TE | 5,106 | 2 | 55.9% → 55.7% | -1.12 | +0.02% | 0.61 | 1,469 | 0.39 | adopt with guard (sound), guard 2025 (z -2.11) | 2 (1–5) | no (z 0.46) |
+| weeks 1-6 | 7,584 | 1 | n/a | n/a | +0.00% | 0.21 | 1,670 | 0.37 | adopt (sound) | 1 (1–7) | no (z 0.00) |
+| weeks 7-12 | 8,986 | 1 | n/a | n/a | +0.01% | 0.45 | 2,142 | 0.18 | adopt (sound) | 1 (1–6) | no (z 0.00) |
+| weeks 13-18 | 6,728 | 3 | n/a | n/a | +0.02% | 1.98 | 746 | 1.98 | not adopted (None) | 3 (1–3) | no (z 0.50) |
+| top 24/36/12 | 6,552 | 2 | n/a | n/a | -0.00% | -0.65 | 681 | -1.00 | adopt (sound) | 3 (1–8) | no (z 0.05) |
+| the rest | 16,746 | 1 | n/a | n/a | +0.01% | 0.84 | 2,981 | 0.38 | adopt (sound) | 1 (1–2) | no (z 0.00) |
+
+Season by season (all rows; each season scored at the value picked on the seasons before it):
+
+| Season | Value used | Pick-right, close pairs | Miss size change | z |
+|---|---|---|---|---|
+| 2021 | 5 | 53.9% → 53.9% | +0.00% | 0.00 |
+| 2022 | 1 | 55.4% → 55.4% | +0.00% | 0.00 |
+| 2023 | 1 | 53.4% → 53.1% | +0.03% | 1.27 |
+| 2024 | 1 | 53.8% → 54.1% | +0.04% | 1.52 |
+| 2025 | 1 | 54.5% → 54.7% | -0.03% | -1.10 |
+| 2026 | 1 | 55.2% → 55.1% | +0.02% | 0.79 |
+| 2021–26 | | 54.3% → 54.3% (z 0.08) | +0.01% | 1.10 |
+
+The curve (each value against today's, whole history at that value; miss size change, + = smaller miss):
+
+| Value | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| ALL | +0.02% (z 1.66) | +0.01% (z 1.19) | +0.01% (z 1.28) | -0.00% (z -0.13) | +0.00% (z 0.00) | +0.00% (z 0.18) | +0.00% (z 0.49) | -0.00% (z -0.22) |
+| RB | -0.00% (z -0.10) | -0.00% (z -0.36) | +0.00% (z 0.54) | -0.00% (z -0.08) | +0.00% (z 0.00) | +0.01% (z 1.52) | +0.01% (z 1.45) | +0.01% (z 0.94) |
+| WR | +0.03% (z 1.98) | +0.01% (z 0.70) | +0.00% (z 0.30) | +0.00% (z 0.08) | +0.00% (z 0.00) | -0.00% (z -0.63) | -0.00% (z -0.03) | +0.00% (z 0.19) |
+| TE | +0.03% (z 0.73) | +0.04% (z 1.45) | +0.03% (z 1.26) | -0.00% (z -0.26) | +0.00% (z 0.00) | -0.00% (z -0.13) | -0.01% (z -0.46) | -0.02% (z -1.26) |
+
+#### key_role.joint_B (b_joint_j1.json)
+
+Settings by season: `{"JOINT_2021": {"model.SHARE_WEIGHTS.shape": 0.657, "model.TEAM_WINDOW": 5, "rule1.MATCHUP_CAP": 0.1}, "JOINT_2022": {"model.SHARE_WEIGHTS.shape": 1.2, "model.TEAM_WINDOW": 1, "rule1.MATCHUP_CAP": 0.0}, "JOINT_2023": {"model.SHARE_WEIGHTS.shape": 1.3, "model.TEAM_WINDOW": 1, "rule1.MATCHUP_CAP": 0.3}, "JOINT_2024": {"model.SHARE_WEIGHTS.shape": 1.3, "model.TEAM_WINDOW": 1, "rule1.MATCHUP_CAP": 0.5}, "JOINT_2025": {"model.SHARE_WEIGHTS.shape": 1.3, "model.TEAM_WINDOW": 1, "rule1.MATCHUP_CAP": 0.3}, "JOINT_2026": {"model.SHARE_WEIGHTS.shape": 1.3, "model.TEAM_WINDOW": 1, "rule1.MATCHUP_CAP": 0.0}}`
+
+| Cell | Pick-right, close pairs | z | Miss size change | z | Rows moved 0.05+ | their z | Verdict | Passes |
+|---|---|---|---|---|---|---|---|---|
+| ALL | 54.3% → 54.3% | -0.30 | +0.01% | 0.45 | 9,968 | 0.63 | adopt (sound) | True |
+| RB | 54.2% → 54.3% | 0.47 | +0.01% | 0.15 | 3,589 | 0.16 | adopt (sound) | True |
+| WR | 54.2% → 54.2% | -0.10 | +0.01% | 0.60 | 3,968 | 0.79 | adopt (sound) | True |
+| TE | 55.9% → 55.5% | -1.19 | +0.01% | 0.12 | 2,411 | 0.17 | adopt (sound) | False |
+
+| Season | Pick-right | Miss size change | z |
+|---|---|---|---|
+| 2021 | 53.9% → 53.9% | +0.00% | 0.00 |
+| 2022 | 55.4% → 55.4% | +0.03% | 0.73 |
+| 2023 | 53.4% → 53.2% | +0.02% | 0.40 |
+| 2024 | 53.8% → 53.9% | +0.07% | 1.32 |
+| 2025 | 54.5% → 54.5% | -0.07% | -1.28 |
+| 2026 | 55.2% → 55.3% | +0.00% | 0.06 |
