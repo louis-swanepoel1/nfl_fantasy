@@ -22,7 +22,7 @@ percentage points. The served QB number misses by 8.24 points a row today (6,756
 | `qb_proj.DEF_EXP` | 0.5 | (0.0) | -0.0032 (z -1.17) | +0.02pp | MEASURED-STANDS |
 | `qb_proj.TD_IMPLIED_EXP` | 1.0 | (2.0) | -0.0048 (z -2.02) | +0.04pp | MEASURED-STANDS |
 | `qb_proj.PRIOR_DB` | 60 | (1600) | -0.0057 (z -1.21) | -0.04pp | MEASURED-STANDS |
-| `qb_rush.K_SCR_DB` | 150 | 12 | own rushing error -0.83% (z +8.3); no served number | n/a | DERIVED-OFF (in the switch; 2026 guard) |
+| `qb_rush.K_SCR_DB` | 150 | 12 | own rushing error 0.83% smaller (z +8.3); no served number | n/a | DERIVED-OFF (in the switch; 2026 guard) |
 | `qb_rush.K_RUN_GAMES` | 4 | (0.25) | own error: fails | n/a | MEASURED-STANDS |
 | `qb_rush.K_YPC` | 20 | (2.5) | own error: fails | n/a | MEASURED-STANDS |
 | `qb_rush.K_GL_SHARE` | 6 | (2) | own error: fails | n/a | MEASURED-STANDS |
@@ -176,3 +176,14 @@ stand, **no FIELDS_VERSION bump or blend-train rebuild is asked for**. `PPT_EFFE
   with `SEASON_WEIGHT` at its plateau centre 1.0; `rush_copy_follows` as a separate run; the cause of the qb_quality
   pack drift. None is NOT-DERIVABLE.
 - Constants-status counts (section 2 total line) were not re-counted here: the chief of staff updates them.
+
+## PM review and fresh checker (28 Dec 2026)
+- PM review: registry order checked (24 primaries, each registered before its first result); the joint primary's
+  recorded `protocol.verdict` is adopt on the sound path, no guard, no season blocked; the switch is `ON = False`
+  with `state() == ""`; the five QB suites pass with numpy hidden (71 tests). One wording fix in the table
+  (`K_SCR_DB`: the rushing error is 0.83% smaller, not "-0.83%").
+- Fresh checker: no gaps. It re-ran the joint scorer from committed inputs (every headline number matched), the gate
+  with numpy hidden (4,474 tests OK) and the don't-touch diff (empty).
+- Steps that ran on Opus because Fable was limited: none.
+- Switch states: `derived_qbstat.ON` False (new; absent on main; a switch-on is the owner's word, 24 Dec 2026
+  "Re-score, then ask me (Recommended)"); `derived_calib` untouched, as on main (27 Dec 2026, "QB shrink 1 -> 1000").
