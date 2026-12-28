@@ -1,0 +1,44 @@
+{
+ "qb_proj.CAL_SEASONS": [
+  10,
+  12
+ ],
+ "qb_proj.DEF_EXP": [
+  -0.25,
+  -0.125,
+  0.0625
+ ],
+ "qb_proj.K_ATT": [
+  12.5,
+  25,
+  75
+ ],
+ "qb_proj.K_DEF": [
+  6400,
+  12800,
+  1000000
+ ],
+ "qb_proj.K_GAMES": [
+  2.5,
+  3.5
+ ],
+ "qb_proj.PRIOR_DB": [
+  150,
+  300,
+  800,
+  1600
+ ],
+ "qb_proj.QB_GAMES": [
+  14,
+  18
+ ],
+ "qb_proj.SEASON_WEIGHT": [
+  1.125,
+  1.5,
+  2.0
+ ],
+ "qb_proj.TD_IMPLIED_EXP": [
+  1.75,
+  2.25
+ ]
+}
