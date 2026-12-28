@@ -166,6 +166,22 @@ class Frame:
         return out
 
 
+READERS = {
+    "reaches": "QBQuality.index (SEASON_DECAY also def_allowed's last-season weight; OPP_SHRINK the defense-allowed "
+               "shrink; MIN_DB which of his games count)",
+    "stored_row_fields": ["qb_good", "qb_good_delta", "qb_good_pts", "qb_vol_pts", "qb_up", "qb_up_pts"],
+    "own_model_base": "RB only: qb_good, qb_good_delta, qb_up and om_qbdown (own_model._QB_IN; om_qbdown = "
+                      "max(-qb_good_delta, 0)); WR and TE have no Base feature that moves",
+    "layer": "qb_quality.qb_upgrade_adj reads qb_good_delta at RB, WR and TE (the down side is applied at all three, "
+             "threshold 0.08): the Base and Blend numbers of rows near or past the threshold move",
+    "blend": "qb_good, qbq_x_tsh, qbq_x_xtgt (_QB_EXTRA), qbd_x (qb_good_delta), rqbdc_x, rqbdt_x, the QB-lean "
+             "columns (QB_LEAN_COLS) and the layer inside blend_model: a changed value needs a FIELDS_VERSION bump "
+             "and a blend-train rebuild",
+    "not_reached": "QB rows' Base (FEATURES['QB'] = qb_own, qb_start); K and DEF",
+    "display": "players[].qb (qb_quality.describe: quality, good_pct, pts_effect, stripped by display.STRIP_QB)",
+}
+
+
 def pick_right3(F, a, b, mask, close=None):
     """walk.pick_right with the registered group (season, week, position); bootstrap over season-weeks."""
     import numpy as np
@@ -293,6 +309,11 @@ def score(consts):
         res["blend_flag"] = ("moves the Blend fields qb_good, qb_good_delta, qbq_x_tsh, qbq_x_xtgt, qbd_x, rqbdc_x, "
                              "rqbdt_x and the QB-lean columns: needs a FIELDS_VERSION bump and a blend-train rebuild, "
                              "the owner approves; served verdict open")
+        io_p = W.OUT / "t2_index_own.json"
+        res["diagnostics"]["own_outcome"] = (json.loads(io_p.read_text()).get(c) if io_p.exists() else None) or {"not_run": True}
+        res["diagnostics"]["reader_map"] = READERS
+        for d in T.EXTRA["qb_quality"]:
+            reg.record(T.idea(c), d, res["diagnostics"][d])
         (W.OUT / f"res_t2_{c}.json").write_text(json.dumps(res, indent=1))
 
 
