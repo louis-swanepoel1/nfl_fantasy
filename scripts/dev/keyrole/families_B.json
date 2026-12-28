@@ -82,5 +82,21 @@
   "rule": "the passers with a value different from today's, each at its season's nested pick, rebuilt together (one week_rows rebuild per distinct per-season setting) and walked"
  },
  "seeds": "0 refit arms: every arm is the ridge/median Base refit (deterministic); no trees or boosted models",
- "diagnostic_2013_20": "decided before any score: see the report; recorded per idea"
+ "diagnostic_2013_20": "decided before any score: see the report; recorded per idea",
+ "rows": {
+  "graded Base rows 2021-26": {
+   "RB": 7309,
+   "WR": 11976,
+   "TE": 5406
+  },
+  "by season": {
+   "2021": 4502,
+   "2022": 4479,
+   "2023": 4370,
+   "2024": 4236,
+   "2025": 4389,
+   "2026": 2715
+  },
+  "training rows from 2020": 42164
+ }
 }
