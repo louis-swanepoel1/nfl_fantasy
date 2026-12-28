@@ -631,3 +631,60 @@ QB/RB/WR/TE number. K and DEF are not Blend positions.
 - **For the owner:** WR shrink 3 is level on its own (z -0.15) and could go on by itself at the same rebuild; QB_K 6
   costs TE (pooled z -1.21, pick-right -0.25 points) and stays off. Neither is switched without the owner's word.
 - `replay_week16` not run (nothing to replay); recorded with the reason.
+
+## Round 3, PM review (28 Dec 2026)
+
+Steps that ran on Opus because Fable was limited: none.
+
+**Verdicts (registered primaries, `protocol.verdict` + `protocol.season_check`).**
+- `range_only_refit` / `card_range_pinball_ranges_only`: adopt, sound path, no season below z -2: **on**. A range has
+  no miss size (MAE) and no close-pair pick-right; no projection moves (12 boards).
+- `kdef_on_minus_two` / `joint_nested_served_minus_two`: sound path at K and DEF, no season below -2: **on**.
+  K miss size 3.6650 -> 3.6651 (-0.003%, z -0.07), close-pair pick-right 55.63% -> 55.61% (z -0.28);
+  DEF miss size 5.1546 -> 5.1507 (+0.075%, z +1.85), pick-right 56.46% -> 56.46% (z -0.08). The fresh checker re-ran
+  the scorer and every figure reproduced.
+- `ridge_wr_qbk_v22` / `served_wr_seedmean_v22_vs_v21` (27 Dec registration): primary sound (WR miss size level,
+  z -0.10; pick-right +0.04 points), **guard `served_rb_te_guard` fails** (TE z -1.21, RB moved rows z -1.01): **off**.
+  Not re-run in review (three-seed tree fits).
+
+**What the review changed.**
+1. *Card range and odds tables refitted at the rows this branch serves.* The round's tables were fitted before
+   `derived_kdef` went on, so their K and DEF buckets were built on K/DEF numbers the branch no longer serves (the
+   fresh checker: 4,951 rows differ, K marginals up to 13.0 apart). Both files were refitted once more on rows made at
+   HEAD (own rows by the checker's HEAD run, pregame rows re-made here) and re-scored with the same scorer
+   (`range_r3.py files`, `ranges`, `league`, `score`; scratch `pmr3`):
+   - Card range, C against A, p10/p90 pinball: 0.9655 -> 0.9634, +0.21%, z +1.85; top-projected +0.63%, z +3.83;
+     seasons 2022 -0.24, 2023 -0.84, 2024 +1.68, 2025 +1.44, 2026 +4.06. Sound path, on (the registered run: z +1.81).
+     C against B z +2.45; B against A z +0.09.
+   - As shipped (the new table with today's `data/range_spread.json`, `Cserved_vs_A`): +0.32%, z +2.86; top-projected
+     z +4.25; seasons 2022 -0.24, 2023 +0.55, 2024 +2.19, 2025 +1.81, 2026 +4.58.
+   - Win odds (matchup plus median game, Brier, this league 2023-26), refit against main's file: 0.4613 -> 0.4602,
+     z +1.98; seasons 2023 +4.15, 2024 +0.35, 2025 -0.91, 2026 +1.83: the commit bar (z >= -1, no season below -2)
+     holds. Walk-forward shrink alone z +0.50. `sim_params.json` fitted with the range part on equals off, byte for byte.
+   - `data/range_params.json` (arm C) and `data/sim_params.json` are these HEAD refits. They differ from the round's
+     files in K and DEF (and a few RB/WR bucket edges) only. The registry keeps the registered run's results (the
+     scorer refuses a second primary result); the 12-board comparison was made on the round's files.
+2. *The scorer re-runs from committed inputs where it can.* `range_r3.py` reads step 2's plateau picks from
+   `reports/research_range_r3_spread.json` when the work folder has no `spread.json`; the win-odds arm compares with
+   main's `sim_params.json` (`git show origin/main:`), so it still measures the refit after the refit is committed, and
+   takes the league's matchup files from `R3_TUNE_SRC` (about 28 MB of fetched Sleeper matchups, not committed; without
+   them the win-odds arm cannot run, and it says so).
+3. *Registry.* `boards_on_off_12_teams` now has a result for both round-3 ideas (the workers' board runs).
+
+**Open, for the owner.**
+- *This branch cannot merge yet.* `FIELDS_VERSION` is 22 and `data/models` holds version-21 Blend files: merged as
+  it is, RB, WR and TE fall back to our own model with the page warning and Tuesday's training stops at preflight. It
+  needs a Blend rebuild at 22 (`reports/calib_season_blend_train_push.txt`) and the owner's OK for the push.
+- *WR shrink 3.* The owner's 27 Dec line ("... WR shrink 1 → 3": "WR 3 at the next FIELDS_VERSION bump") stands, and
+  the bump happened with WR 3 off, because it was registered together with QB_K 6 and that pair failed its guard. The
+  failure is QB_K 6's alone (`qbk6_alone` reproduces the guard to the digit); WR 3 alone is level (`wr3_alone`
+  z -0.15, pick-right +0.00). `own_model.DERIVED_QB` (QB_K 6) has no owner line and stays off. Whether the rebuild at
+  22 carries WR 3 is the owner's call.
+- *Card spread file.* The registered `range_spread_rederived` rule (WR 0.975 -> 0.95, TE 1.0 -> 0.975) was not
+  applied: on the card's own walk-forward it scores z -3.61 against today's spread, every season negative.
+  `data/range_spread.json` stays as on main; what ships is the `Cserved` arm, not the registered arm C. No owner line
+  covers this.
+- `data/sim_params_tuned.json` was not re-tuned on the refitted table (about 35 minutes).
+- Page words the K/DEF boards exposed, not fixed: "K and DEF and DEF hold: Little, Chiefs, Chiefs." and "no stream of
+  Panthers, only -7.6 this week over yours".
+- The player-effect pack was re-stamped at 22, not re-run; QB's entry was already stale.

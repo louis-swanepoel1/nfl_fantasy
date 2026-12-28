@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import os
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -63,6 +64,16 @@ def nested_card(sp: dict, season: int) -> dict:
     return card_of(sp["on"]["nested"][str(season)])
 
 
+SPREAD_IN = ROOT / "reports" / "research_range_r3_spread.json"
+
+
+def spread_in(work: Path) -> dict:
+    """Step 2's plateau picks (sim_step2.py derive): W/spread.json when the work folder has one, else the committed
+    copy the registered run read, so the card arms re-run from committed inputs."""
+    f = work / "spread.json"
+    return json.loads((f if f.exists() else SPREAD_IN).read_text())
+
+
 def own(work: Path, a: str) -> list:
     return json.loads(gzip.decompress((work / f"rows{a}" / "ownrows.json.gz").read_bytes()))
 
@@ -70,7 +81,7 @@ def own(work: Path, a: str) -> list:
 # ---------------------------------------------------------------------------
 def ranges_cmd(work: Path):
     import sim
-    sp = json.loads((work / "spread.json").read_text())
+    sp = spread_in(work)
     served = served_card()
     file_card = card_of({p: v for p, v in sp["on"]["file"].items()})    # the re-derived file values
     file_card = {"spread": {p: (served["spread"][p] if sp["on"]["file"][p] == sp["off"]["file"][p] else file_card["spread"][p])
@@ -136,12 +147,20 @@ def league_cmd(work: Path, only=None):
     import sim_tune as T
     tuned = json.loads((ROOT / "data" / "sim_params_tuned.json").read_text())
     cfg = {"x": {"spread": tuned["spread"], "corr": float(tuned["corr_scale"]), "dnp": float(tuned["lineup_dnp_factor"])}}
-    src = Path("/tmp/claude-0/s/411218860976/scratchpad/calibon2/tune_off")
+    # this league's matchup and league files as sim_tune fetched them (step 2's tune run; about 28 MB, not committed):
+    # R3_TUNE_SRC names the folder, else the step-2 scratch folder the registered run read
+    src = Path(os.environ.get("R3_TUNE_SRC") or "/tmp/claude-0/s/411218860976/scratchpad/calibon2/tune_off")
+    if not any(src.glob("sim_matchups_*.json")):
+        raise SystemExit(f"league: no sim_matchups_*.json in {src}; set R3_TUNE_SRC to a sim_tune work folder")
     T.PAIR = True
     T.patch()
     res = {}
     orig_fit, orig_corr = sim.fit, SF.corr_fit
-    fixed = {"fixA": json.loads((ROOT / "data" / "sim_params.json").read_text()),
+    import subprocess
+    # fixA is main's file (the tree's own copy is the refit once it is committed), so a re-run still compares with main
+    main_file = subprocess.run(["git", "-C", str(ROOT), "show", os.environ.get("R3_BASE", "origin/main") + ":data/sim_params.json"],
+                               capture_output=True, text=True, check=True).stdout
+    fixed = {"fixA": json.loads(main_file),
              "fixB": json.loads((work / "files" / "sim_params_off.json").read_text()),
              "fixA0": json.loads((work / "files" / "sim_params_A.json").read_text())}   # refit at shrink 1 (pgA)
     old = json.loads((work / "league.json").read_text()) if (work / "league.json").exists() else {}
@@ -249,7 +268,7 @@ def score(work: Path, record: bool):
                            "walk_forward_shrink": S2.brier_tables(L["wfA"], L["wfB"])}
         if "fixA0" in L:     # the refit at shrink 1 against the committed file: the data since 23 Dec alone
             res["win_odds"]["rebuild_only"] = S2.brier_tables(L["fixA"], L["fixA0"])
-    sp = json.loads((work / "spread.json").read_text())
+    sp = spread_in(work)
     res["spread"] = {"served_card": served_card()["spread"], "on_file": sp["on"]["file"], "off_file": sp["off"]["file"],
                      "nested": sp["on"]["nested"], "plateau_on": sp["on"]["plateau"], "edge": sp["on"]["edge"]}
     files = work / "files"
