@@ -215,6 +215,9 @@ def main():
     if cmd == "register":
         return register()
     if cmd == "round2":
+        if args[0].startswith("qb_rush."):
+            import rush
+            GRIDS.update(rush.GRIDS)
         return round2(args[0], [json.loads(x) for x in args[1:]])
     if cmd == "remake":
         return W.remake(overs(args[1:] or list(GRIDS)), args[0])
