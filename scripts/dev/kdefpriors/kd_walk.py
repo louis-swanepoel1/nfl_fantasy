@@ -439,17 +439,17 @@ def nested(lab: Lab, pos: str, preds: dict, today, seasons=None, order=None, mas
 def readings(lab: Lab, pos: str, preds: dict, today, seasons=None, order=None, mask=None, boot=BOOT,
              seed=SEED) -> dict:
     """The pooled optimum with a team-game bootstrap interval and the plateau centre (the median grid value whose
-    pooled miss is within 1 SE, paired, of the best), seasons at equal weight. Also the bootstrap draws of the
-    optimum's grid index (for the cells' interaction test)."""
+    pooled miss is within 1 SE, paired, of the best), seasons at equal weight. `draws` = the bootstrap optimum's
+    grid index; team-games are resampled from the position's full frame whatever `mask` (a cell) is, so a cell's
+    draws and the pooled draws are joint (the cells' interaction test)."""
     D = lab.D
     seasons = list(seasons or P.seasons_for(pos, wide=True))
     order = order or {v: v for v in preds}
     vals = sorted(preds, key=lambda v: order[v])
-    m = lab.mask(pos, seasons)
-    if mask is not None:
-        m = m & mask
+    frame = lab.mask(pos, seasons)
     for p in preds.values():
-        m = m & ~np.isnan(p)
+        frame = frame & ~np.isnan(p)
+    m = frame if mask is None else frame & mask
     seas = [s for s in seasons if (m & (D.season == s)).any()]
     if not seas:
         return {"n": 0}
@@ -462,24 +462,31 @@ def readings(lab: Lab, pos: str, preds: dict, today, seasons=None, order=None, m
         g = pool(per)
         if v == best or g["se"] == 0 or g["gain"] <= g["se"]:
             plateau.append(v)
-    centre = plateau[(len(plateau) - 1) // 2] if len(plateau) % 2 else plateau[len(plateau) // 2 - 1: len(plateau) // 2 + 1]
+    centre = plateau[(len(plateau) - 1) // 2]        # the median; the lower of the two middle values when even
     rng = np.random.default_rng(seed)
-    tot = np.zeros((boot, len(vals)))
-    for s in seas:
+    tot, cnt = np.zeros((boot, len(vals))), np.zeros(boot)
+    for s in [x for x in seasons if (frame & (D.season == x)).any()]:
+        kf = frame & (D.season == s)
+        cl, inv_f = np.unique(D.cluster[kf], return_inverse=True)
+        idx = rng.integers(0, len(cl), size=(boot, len(cl)))      # drawn for every season of the frame: joint
         k = np.where(m & (D.season == s))[0]
-        cl, inv = np.unique(D.cluster[k], return_inverse=True)
+        if not len(k):
+            continue
+        inv = np.searchsorted(cl, D.cluster[k])
         loss = np.stack([np.abs(preds[v][k] - D.actual[k]) for v in vals], 1)
         cs, cn = np.zeros((len(cl), len(vals))), np.bincount(inv, minlength=len(cl)).astype(float)
         np.add.at(cs, inv, loss)
-        idx = rng.integers(0, len(cl), size=(boot, len(cl)))
-        tot += cs[idx].sum(1) / cn[idx].sum(1)[:, None]
-    draws = tot.argmin(1)
-    pos_of = np.array([order[v] for v in vals], float)
-    lo, hi = np.percentile(pos_of[draws], [2.5, 97.5])
-    return {"n": int(m.sum()), "seasons": seas, "values": vals, "pooled_mae": {str(v): sum(mae[v].values()) / len(seas) for v in vals},
-            "optimum": best, "interval95": [float(lo), float(hi)], "plateau": plateau, "plateau_centre": centre,
-            "draws": pos_of[draws], "share_at_today": float((np.array(vals, dtype=object)[draws] == today).mean())
-            if not isinstance(today, (tuple, list)) else None}
+        n = cn[idx].sum(1)
+        ok = n > 0
+        tot[ok] += cs[idx].sum(1)[ok] / n[ok][:, None]
+        cnt += ok
+    draws = (tot / np.maximum(cnt, 1)[:, None]).argmin(1)
+    lo, hi = np.percentile(draws, [2.5, 97.5])
+    return {"n": int(m.sum()), "seasons": seas, "values": vals,
+            "pooled_mae": {str(v): sum(mae[v].values()) / len(seas) for v in vals},
+            "optimum": best, "interval95": [vals[int(math.floor(lo))], vals[int(math.ceil(hi))]], "plateau": plateau,
+            "plateau_centre": centre, "draws": draws.astype(float),
+            "share_at_today": float((draws == vals.index(today)).mean())}
 
 
 def cell_test(pooled_r: dict, cell_r: dict, min_rows=300) -> dict:
@@ -492,7 +499,7 @@ def cell_test(pooled_r: dict, cell_r: dict, min_rows=300) -> dict:
     d = float(np.median(cell_r["draws"]) - np.median(pooled_r["draws"]))
     thin = cell_r["n"] < min_rows
     return {"n": cell_r["n"], "optimum": cell_r["optimum"], "interval95": cell_r["interval95"], "thin": thin,
-            "diff_from_pooled": d, "se_diff": se, "own_value": (not thin) and se > 0 and abs(d) > 2 * se}
+            "diff_from_pooled_grid_steps": d, "se_diff_grid_steps": se, "own_value": (not thin) and se > 0 and abs(d) > 2 * se}
 
 
 def clean(o):
