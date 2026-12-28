@@ -7,6 +7,7 @@ joint_nested_served (reports/research_kdef_priors.md, "The joint primary").
     python scripts/dev/kdefpriors/joint.py switch       # derived_kdef.ON patched on: the rows it makes = the arm's
     KDP_OUT=<scratch> python scripts/dev/kdefpriors/joint.py minus-two   # calib-season round 3: the switch as it
         ships (owner, 28 Dec 2026: "On, minus the two shaky ones"), idea kdef_on_minus_two
+    KDP_OUT=<scratch> python scripts/dev/kdefpriors/joint.py minus-two-switch   # its switch_end_to_end diagnostic
 
 Research only (numpy offline); no build loads this. The walk is kd_walk's (own_model_eval.walk_window).
 
@@ -394,10 +395,92 @@ def minus_two(lab):
                                                             sort_keys=True, default=str) + "\n")
 
 
+def minus_two_switch(lab):
+    """switch_end_to_end (registered diagnostic): with the shipped switch on, the code's own om_k_ppa and def_nq_late
+    are the held-2027 arm's; SIGMA and RECENT_WEEKS readers hand back today's very object; today's rows 2020-26 made
+    by own_model.add_fields on (FIELDS_VERSION 22) against the version-21 rows made off: only om_k_ppa on K rows,
+    def_nq_late and def_nq_r1 on DEF rows and the row version field differ; elim_late and playoff_prob are the stored
+    fields; the data/training packs carry none of the fields that move (a repack is the committed packs, byte for byte)."""
+    import copy
+    import gzip as gz
+    import derived_kdef as DK
+    import kdef
+    import own_model as OM
+    import team_state as TSm
+    sys.path.insert(0, str(KD.ROOT / "scripts" / "dev" / "stage11"))
+    import calibrate as C
+    kp = KP.k_passers()
+    st = {}
+    for c, x in kp.items():
+        st.update(KP.settings(c, x["next"]))
+    want_k = lab.k_col(st)
+    f = DP._facts(lab)
+    saved = OM.NQ_VET_STARTS
+    try:
+        OM.NQ_VET_STARTS = 1
+        want_nq = [OM.qb_tier(pick, starts) == "late" for _, starts, pick, found, _, _ in f if found]
+    finally:
+        OM.NQ_VET_STARTS = saved
+    before = json.loads(gz.decompress((Path(KD.OUT) / "rows_v21_off.json.gz").read_bytes()))
+    assert f"|{21}|" in before["sig"], before["sig"][:80]
+    rows0 = C.load_rows()
+    hist, ids = KD.E.history_from_cache(), KD.E.sleeper_to_gsis()
+
+    def made(on):
+        rows, by = copy.deepcopy(rows0), {}
+        for r in rows:
+            by.setdefault((r["season"], r["week"]), []).append(r)
+        DK.ON = on
+        try:
+            for _, rs in sorted(by.items()):
+                OM.add_fields(rs, hist, lambda r: r.get("gsis") or ids.get(r.get("sleeper_id") or ""))
+        finally:
+            DK.ON = False
+        return rows
+    DK.ON = True
+    try:
+        on_k = lab.k_col({})
+        on_nq = [OM.qb_tier(pick, starts) == "late" for _, starts, pick, found, _, _ in f if found]
+        readers = {"team_state.SIGMA": DK.get("team_state.SIGMA", TSm.SIGMA) is TSm.SIGMA,
+                   "kdef.RECENT_WEEKS": DK.get("kdef.RECENT_WEEKS", kdef.RECENT_WEEKS) is kdef.RECENT_WEEKS}
+    finally:
+        DK.ON = False
+    on, off = made(True), made(False)
+    old = before["rows"]
+    assert len(on) == len(off) == len(old)
+    diff_on_off, diff_on_v21, moved = {}, {}, {}
+    for a, b, o in zip(on, off, old):
+        assert (a["season"], a["week"], a.get("pos"), a.get("name")) == (o["season"], o["week"], o.get("pos"), o.get("name"))
+        for k in set(a) | set(b):
+            if a.get(k) != b.get(k):
+                diff_on_off[f"{a.get('pos')}:{k}"] = diff_on_off.get(f"{a.get('pos')}:{k}", 0) + 1
+        for k in set(a) | set(o):
+            if a.get(k) != o.get(k):
+                diff_on_v21[f"{a.get('pos')}:{k}"] = diff_on_v21.get(f"{a.get('pos')}:{k}", 0) + 1
+    for r in on:
+        if r.get("pos") in ("K", "DEF"):
+            moved.setdefault(r.get("pos"), {"rows": 0})["rows"] += 1
+    packs = {}
+    for s in range(2020, 2026):
+        pk = json.loads(gz.decompress((KD.ROOT / "data" / "training" / f"rows_{s}.json.gz").read_bytes()))
+        keys = set().union(*[set(r) for r in pk])
+        packs[s] = {"rows": len(pk), "carries": sorted(keys & {"om_k_ppa", "def_nq_late", "def_nq_r1", OM.FIELDS_VERSION_ROW})}
+    elim = {k: sum(1 for a, o in zip(on, old) if a.get(k) != o.get(k)) for k in ("elim_late", "playoff_prob")}
+    out = {"on_om_k_ppa_equals_held_2027_arm": bool(np.array_equal(on_k, want_k, equal_nan=True)),
+           "on_def_nq_late_equals_arm": on_nq == want_nq, "new_starter_rows_checked": len(want_nq),
+           "readers_hand_back_todays_object": readers, "fields_version": OM.FIELDS_VERSION,
+           "rows_on_vs_off_fields_differing": diff_on_off, "rows_on_v22_vs_v21_off_fields_differing": diff_on_v21,
+           "elim_late_playoff_prob_rows_differing_from_stored": elim, "kdef_rows": moved,
+           "packs_carry_moving_fields": packs, "switch_is_off_after": DK.ON is False}
+    KD.log("minus-two switch", out)
+    P.Registry(R3).record(R3_IDEA, "switch_end_to_end", KD.clean(out))
+    (Path(KD.OUT) / "minus_two_switch.json").write_text(json.dumps(out, indent=1, sort_keys=True, default=str) + "\n")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "register":
         register()
     else:
         L = KD.Lab()
-        {"sigma": sigma, "joint": joint, "switch": switch, "minus-two": minus_two}[cmd](L)
+        {"sigma": sigma, "joint": joint, "switch": switch, "minus-two": minus_two, "minus-two-switch": minus_two_switch}[cmd](L)

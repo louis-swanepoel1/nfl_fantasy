@@ -1212,7 +1212,7 @@ NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREN
 # A row flag, not a field: his last played game's snap counts aren't out yet (History.snap_pending).
 # Not in NEW_FIELDS, FEATURES or any export column list; the blend's column guard reads it.
 SNAP_PENDING_ROW = "snap_pending"
-FIELDS_VERSION = 21  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026);
+FIELDS_VERSION = 22  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026);
 #                      14: points history on league scoring at RB/WR, om_ret (7 Dec 2026);
 #                      15: expert ranks back with their scrape age, ecr_wk_age (owner, 7 Dec 2026)
 #                      16: rz and gl count a played game without a red-zone touch as 0 at RB/WR/TE
@@ -1229,6 +1229,10 @@ FIELDS_VERSION = 21  # bump when a field's definition changes (offline caches ke
 #                      21: rule 1's carry-over at WR (model.WR_CARRY_ON: last season's games inside a WR's season
 #                          target share from his 3rd healthy game: vol, share, exp_targets at WR); owner, 26 Dec 2026,
 #                          reports/wr_carry_on.md
+#                      22: job 3's derived K/DEF priors on (derived_kdef.ON; owner, 28 Dec 2026: "On, minus the two
+#                          shaky ones"): om_k_ppa (K_DECAY 0.45, K_TEAM_GAMES 6), def_nq_late and def_nq_r1
+#                          (NQ_VET_STARTS 1); reports/research_kdef_priors.md. Task 3 of calib-season round 3 may
+#                          add the WR shrink and QB_K under the same number
 # The FIELDS_VERSION a skill/QB row's om_* fields were made under (add_fields writes it): a row cached under another
 # version (e.g. matrix_rows_<season>_<week>.json written before a bump) is refilled by ensure_fields. Not a field.
 FIELDS_VERSION_ROW = "om_fv"

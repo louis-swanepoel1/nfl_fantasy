@@ -1,6 +1,8 @@
-"""scripts/derived_kdef.py: the K/DEF priors' one switch (reports/research_kdef_priors.md). Off, every reader
-gets today's very object and the numbers it feeds are unchanged; on, the value moves; a reader that is removed
-fails here. Offline, synthetic, standard library.
+"""scripts/derived_kdef.py: the K/DEF priors' one switch (reports/research_kdef_priors.md). Shipped ON with ten
+entries (owner, 28 Dec 2026: "On, minus the two shaky ones (Recommended)"): team_state.SIGMA and kdef.RECENT_WEEKS
+stand at today's value (Shipped). The reader classes run relative to the switch off (OffByDefault): off, every
+reader gets today's very object and the numbers it feeds are unchanged; on, the value moves; a reader that is
+removed fails here. Offline, synthetic, standard library.
     python -m unittest tests.test_derived_kdef -v
 """
 import sys
@@ -51,15 +53,57 @@ def counted(week=6):
     return kdef.team_kickers(players, week, kicks, lambda p: "g-" + p["player_id"])
 
 
-class Switch(unittest.TestCase):
-    def test_the_switch_is_off(self):
-        self.assertIs(DK.ON, False)
-        self.assertEqual(DK.state(), "")
+class OffByDefault(unittest.TestCase):
+    """The switch held off inside each test (a test that wants it on patches ON True itself)."""
 
+    def setUp(self):
+        p = mock.patch.object(DK, "ON", False)
+        p.start()
+        self.addCleanup(p.stop)
+
+
+SHIPPED = ("own_model.K_DECAY", "own_model.K_TEAM_GAMES", "own_model.NQ_VET_STARTS", "def_absences.CLIP",
+           "def_absences.K_SHRINK", "def_components.TEAM_GAMES", "def_components.OL_WINDOW",
+           "def_components.OL_MIN_PCT", "def_components.RIDGE", "def_components.K")
+
+
+class Shipped(unittest.TestCase):
+    """The committed state (owner, 28 Dec 2026): on, ten entries, SIGMA 13.0 and RECENT_WEEKS 3 as today."""
+
+    def test_the_switch_is_on_with_ten_entries(self):
+        self.assertIs(DK.ON, True)
+        self.assertEqual(sorted(DK.DERIVED), sorted(SHIPPED))
+        self.assertNotEqual(DK.state(), "")
+
+    def test_sigma_and_recent_weeks_stand_at_todays_value(self):
+        self.assertNotIn("team_state.SIGMA", DK.DERIVED)
+        self.assertNotIn("kdef.RECENT_WEEKS", DK.DERIVED)
+        self.assertEqual((TS.SIGMA, kdef.RECENT_WEEKS), (13.0, 3))
+        self.assertIs(DK.get("team_state.SIGMA", TS.SIGMA), TS.SIGMA)
+        self.assertIs(DK.get("kdef.RECENT_WEEKS", kdef.RECENT_WEEKS), kdef.RECENT_WEEKS)
+
+    def test_shipped_odds_kickers_and_cache_key_are_todays(self):
+        on = (odds(), counted(), TS._cache_key(2000))
+        with mock.patch.object(DK, "ON", False):
+            off = (odds(), counted(), TS._cache_key(2000))
+        self.assertEqual(on, off)                                   # SIGMA back in DERIVED moves the odds and the key
+        self.assertEqual(on[1], {"a": "KC", "b": "KC"})
+
+    def test_shipped_moves_om_k_ppa_and_def_nq_late(self):
+        on_k, on_d = ppa(), def_row(5)
+        with mock.patch.object(DK, "ON", False):
+            off_k, off_d = ppa(), def_row(5)
+        self.assertNotEqual(on_k, off_k)
+        self.assertEqual((off_d["def_nq_late"], on_d["def_nq_late"]), (1.0, 0.0))
+
+
+class Switch(unittest.TestCase):
     def test_off_hands_back_the_very_object(self):
-        for name in list(DK.DERIVED) + ["not.a.constant"]:
-            today = object()
-            self.assertIs(DK.get(name, today), today)
+        with mock.patch.object(DK, "ON", False):
+            self.assertEqual(DK.state(), "")
+            for name in list(DK.DERIVED) + ["team_state.SIGMA", "kdef.RECENT_WEEKS", "not.a.constant"]:
+                today = object()
+                self.assertIs(DK.get(name, today), today)
 
     def test_on_hands_back_the_derived_value_and_keeps_an_unknown_name(self):
         today = object()
@@ -71,16 +115,15 @@ class Switch(unittest.TestCase):
 
     def test_every_derived_value_differs_from_todays(self):
         today = {"own_model.K_DECAY": OM.K_DECAY, "own_model.K_TEAM_GAMES": OM.K_TEAM_GAMES,
-                 "kdef.RECENT_WEEKS": kdef.RECENT_WEEKS, "own_model.NQ_VET_STARTS": OM.NQ_VET_STARTS,
+                 "own_model.NQ_VET_STARTS": OM.NQ_VET_STARTS,
                  "def_absences.CLIP": DA.CLIP, "def_absences.K_SHRINK": DA.K_SHRINK,
-                 "team_state.SIGMA": TS.SIGMA,
                  **{"def_components." + c: getattr(DC, c) for c in DC_CONSTS}}
         self.assertEqual(set(today), set(DK.DERIVED))
         for name, v in DK.DERIVED.items():
             self.assertNotEqual(v, today[name], name)
 
 
-class KickerField(unittest.TestCase):
+class KickerField(OffByDefault):
     def test_off_the_field_is_todays(self):
         with mock.patch.object(DK, "get", lambda name, today: today):      # no switch at all
             want = ppa()
@@ -105,13 +148,13 @@ class KickerField(unittest.TestCase):
         self.assertNotEqual(ppa(), want)
 
 
-class RecentWeeks(unittest.TestCase):
+class RecentWeeks(OffByDefault):
     def test_off_both_recent_kickers_count(self):
         self.assertEqual(counted(), {"a": "KC", "b": "KC"})
         self.assertTrue(kdef.recent_for({"g-a": {3: "KC"}}, "g-a", "KC", 6))
 
     def test_on_only_the_latest_to_kick_counts(self):
-        with mock.patch.object(DK, "ON", True):
+        with mock.patch.object(DK, "ON", True), mock.patch.object(DK, "DERIVED", {"kdef.RECENT_WEEKS": 0}):
             self.assertEqual(counted(), {"b": "KC"})
             self.assertFalse(kdef.recent_for({"g-a": {5: "KC"}}, "g-a", "KC", 6))
 
@@ -143,7 +186,7 @@ def def_row(starts, pick=180, new=True):
     return OM.def_fields(_Hist(starts, pick, new), "KC", 2026, 5, "q")
 
 
-class NewStarterTier(unittest.TestCase):
+class NewStarterTier(OffByDefault):
     CASES = [(0, 180), (0, None), (1, 180), (5, 180), (15, 180), (16, 180), (40, 250), (0, 20), (3, 20), (3, 80)]
 
     def test_off_the_def_fields_are_todays(self):
@@ -185,7 +228,7 @@ def window_rate(den="att"):
     return DA._window_rate(outc, idx, "KC", 2025, 9, "def", "yds" if den == "att" else "sack", den, 7.0 if den == "att" else 0.065)
 
 
-class AbsenceMultipliers(unittest.TestCase):
+class AbsenceMultipliers(OffByDefault):
     def test_off_the_card_numbers_are_todays(self):
         with mock.patch.object(DK, "get", lambda name, today: today):
             want = (DA.multipliers(STATE, EFFECTS), window_rate("att"), window_rate("db"))
@@ -237,7 +280,7 @@ def starters():
     return [n for n, _ in line().ol_starters("KC", 2026, 13)]
 
 
-class DefComponentsReaders(unittest.TestCase):
+class DefComponentsReaders(OffByDefault):
     def test_off_the_card_inputs_are_todays(self):
         with mock.patch.object(DK, "get", lambda name, today: today):      # no switch at all
             want, st, win = comp_projection(), starters(), line().team_window("KC", 2026, 13)
@@ -300,16 +343,16 @@ def odds():
     return [got[t]["playoff_prob"] for t in TS.TEAMS]
 
 
-class TeamState(unittest.TestCase):
+class TeamState(OffByDefault):
     def test_off_the_simulation_reads_todays_sigma(self):
         seen = []
         real = TS.simulate
         with mock.patch.object(TS, "simulate", lambda *a, **k: seen.append(k.get("sigma")) or real(*a, **k)):
             off = odds()
-            with mock.patch.object(DK, "ON", True):
+            with mock.patch.object(DK, "ON", True), mock.patch.object(DK, "DERIVED", {"team_state.SIGMA": 10.0}):
                 on = odds()
         self.assertIs(seen[0], TS.SIGMA)                      # the very object
-        self.assertEqual(seen[1], DK.DERIVED["team_state.SIGMA"])
+        self.assertEqual(seen[1], 10.0)
         games = TS.season_games(_U.schedule, 2025)
         r = TS.fit_ratings([g for g in games if g["week"] < 7], TS.preseason_prior(_U.schedule, 2025))
         plain = real(games, 7, r, sims=80, seed=2025 * 100 + 7)["teams"]
@@ -320,9 +363,9 @@ class TeamState(unittest.TestCase):
         off = TS._cache_key(2000)
         self.assertEqual(off, "-".join(str(x) for x in (2000, TS.HFA, TS.SIGMA, TS.LAMBDA, TS.PRIOR_KEEP, TS.BLEND,
                                                          TS.MARGIN_CAP, TS.TAU, TS.TAU_EARLY, 2)))
-        with mock.patch.object(DK, "ON", True):
+        with mock.patch.object(DK, "ON", True), mock.patch.object(DK, "DERIVED", {"team_state.SIGMA": 10.0}):
             self.assertNotEqual(TS._cache_key(2000), off)
-            self.assertIn(str(DK.DERIVED["team_state.SIGMA"]), TS._cache_key(2000))
+            self.assertIn("10.0", TS._cache_key(2000))
 
 
 class RowCacheKey(unittest.TestCase):

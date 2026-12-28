@@ -424,7 +424,8 @@ def tank_signal(playoff_prob: float, top5: float, week: int) -> float:
 def _cache_key(sims: int) -> str:
     """Cached states are only reused under the same settings."""
     key = "-".join(str(x) for x in (sims, HFA, SIGMA, LAMBDA, PRIOR_KEEP, BLEND, MARGIN_CAP, TAU, TAU_EARLY, 2))
-    return key + (DK.state() and f"-kdef:{DK.get('team_state.SIGMA', SIGMA)}")   # "" while off: today's key
+    sigma = DK.get("team_state.SIGMA", SIGMA)          # today's very object unless SIGMA is in DERIVED with ON
+    return key + ("" if sigma is SIGMA else f"-kdef:{sigma}")   # today's key while SIGMA stands (owner, 28 Dec 2026)
 
 
 # ---------------------------------------------------------------------------

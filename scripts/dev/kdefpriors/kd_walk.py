@@ -150,8 +150,9 @@ class Lab:
         OUT.mkdir(parents=True, exist_ok=True)
         t = time.time()
         import derived_kdef
-        if derived_kdef.ON:
-            raise RuntimeError("derived_kdef.ON: the harness measures against today's constants; switch it off")
+        if derived_kdef.ON:      # shipped on since 28 Dec 2026: the harness measures against today's constants
+            derived_kdef.ON = False
+            log("derived_kdef.ON held off in this process (the harness measures against today's constants)")
         os.environ.setdefault("STAGE11_OUT", str(OUT))
         sys.path.insert(0, str(ROOT / "scripts" / "dev" / "stage11"))
         import run as S11
