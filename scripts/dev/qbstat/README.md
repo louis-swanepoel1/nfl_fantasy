@@ -30,3 +30,10 @@ week, actual, cluster`; `seasons`; `scored`).
 - `report.py`: merges `res_*.json` into `reports/research_qb_statline.json` key `t1` and prints the table.
 
 Timing (4 shared CPUs): Universe 10-30 s, one remake 8 s (six) / 16 s (wide), one served walk about 8 s.
+
+## joint.py, wirecheck.py (task 3)
+- `joint.py register | remake <window> | score`: the registered joint primary (`qb_statline` / `joint_nested_served`):
+  the four DERIVED-OFF `qb_proj` constants at their nested picks season by season, together; diagnostics
+  `joint_minus_<part>` and `joint_fixed`. Result `QBSTAT_OUT/res_joint.json`, merged into the report json key `t3`.
+- `wirecheck.py six|wide`: `scripts/derived_qbstat.py` off re-makes `qb_own` identically; on equals the harness's
+  2027-value files.
