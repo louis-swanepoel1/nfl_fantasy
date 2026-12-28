@@ -47,6 +47,7 @@ import json
 import math
 from collections import defaultdict
 
+import derived_kdef as DK
 import status as AV
 from sources import NFLVERSE, ROOT, norm_name, num
 
@@ -406,7 +407,7 @@ def _window_rate(outc: dict, idx: dict, team: str, s: int, w: int, side: str, nu
         o = outc[g[2]]
         k = _w(g[0], s)
         n += k * o[num_k]; d += k * o[den_k]
-    kk = K_SHRINK.get(den_k, 400.0)
+    kk = DK.get("def_absences.K_SHRINK", K_SHRINK).get(den_k, 400.0)
     return (n + kk * lg) / (d + kk)
 
 
@@ -601,7 +602,8 @@ def multipliers(state: dict | None, effects: dict | None) -> dict:
         if not e:
             continue
         m = 1 + e["rush"] * state["d_rush"] + e["cov"] * state["d_cov"]
-        out[k] = round(min(max(m, CLIP[0]), CLIP[1]), 4)
+        lo, hi = DK.get("def_absences.CLIP", CLIP)
+        out[k] = round(min(max(m, lo), hi), 4)
     return out
 
 

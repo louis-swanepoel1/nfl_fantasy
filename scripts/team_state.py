@@ -43,6 +43,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from sources import FIRST_SEASON, NFLVERSE, UA, num  # noqa: E402
+import derived_kdef as DK  # noqa: E402
 
 # Conference and division of every nflverse team code (stable since 2002;
 # LV/LA/LAC are the current codes, which nflverse uses for all of 2020+).
@@ -422,7 +423,8 @@ def tank_signal(playoff_prob: float, top5: float, week: int) -> float:
 
 def _cache_key(sims: int) -> str:
     """Cached states are only reused under the same settings."""
-    return "-".join(str(x) for x in (sims, HFA, SIGMA, LAMBDA, PRIOR_KEEP, BLEND, MARGIN_CAP, TAU, TAU_EARLY, 2))
+    key = "-".join(str(x) for x in (sims, HFA, SIGMA, LAMBDA, PRIOR_KEEP, BLEND, MARGIN_CAP, TAU, TAU_EARLY, 2))
+    return key + (DK.state() and f"-kdef:{DK.get('team_state.SIGMA', SIGMA)}")   # "" while off: today's key
 
 
 # ---------------------------------------------------------------------------
@@ -446,7 +448,7 @@ def team_state(U, season: int, week: int, sims: int = SIMS, cache: bool = True, 
     prior = preseason_prior(U.schedule, season)
     played = [g for g in games if g["week"] < week]
     ratings = fit_ratings(played, prior)
-    sim = simulate(games, week, ratings, sims=sims, seed=season * 100 + week)
+    sim = simulate(games, week, ratings, sims=sims, seed=season * 100 + week, sigma=DK.get("team_state.SIGMA", SIGMA))
     flags = math_flags(sim["base"], sim["remaining"])
     table = epa if isinstance(epa, dict) else None
     if table is None and epa is True and f is not None:

@@ -3691,7 +3691,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             team = nflverse_team(sp.get("team") if pos == "K" else pid)
             if pos == "K":
                 gsis = km._gsis(sp)
-                recent = gsis and any(w_ >= wk - kdef.RECENT_WEEKS for w_ in ctx.cur.rows.get(gsis, {}))
+                recent = gsis and any(w_ >= wk - kdef.DK.get("kdef.RECENT_WEEKS", kdef.RECENT_WEEKS) for w_ in ctx.cur.rows.get(gsis, {}))
                 if not recent and str(pid) not in team_k:
                     continue
                 this = km.project(pid, sp, team, wk)
