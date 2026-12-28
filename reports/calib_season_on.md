@@ -408,3 +408,138 @@ Switches at this commit: `derived_calib.ON` `own_model.RIDGE` = QB and DEF (owne
 `sim.SEASON_SHARE` off (gap 2); `own_model.DERIVED_QB` False and FIELDS_VERSION 21 as on main. No data file, export
 or blend-train change. No step ran on Opus because of a Fable limit.
 
+## Round 3, step 2b: ranges only (owner, 28 Dec 2026: "Ranges only (Recommended)")
+
+**Result: on for the card range; both simulation files refitted once at today's QB and DEF shrink.** Scored about
+12:50 SAST on 28 Dec 2026, as registered (`reports/registry/calib_season_r3_20261228.jsonl`, idea `range_only_refit`,
+primary `card_range_pinball_ranges_only`, registered at bf8a6860 before any score). This answer supersedes the 27 Dec
+"Range season weights (Recommended)" (on for both): the odds keep today's table.
+
+- **The switch.** `sim.fit(rows, season, week, ranges=False)`: `ranges=True` (the card range's fit:
+  `research_ranges.py` `write_params` and its replay, `card_range_tune.py`) reads `sim.range_share`, the 0.9 a season
+  table behind `derived_calib` `sim.RANGE_SEASON_SHARE` (on); everything else (`sim_fit.py params`, `sim_tune`,
+  `league_sim`, `league_backtest`, `corr_fit`) reads `sim.fit_share` = `SEASON_SHARE`, with no switch. The old
+  whole-table part `sim.SEASON_SHARE` is gone, so nothing can move the odds' table.
+- **Arms** (`scripts/dev/calibseason/range_r3.py`; rows in scratch `calibr3/`): A = today's committed files as made
+  (own rows re-made at shrink 1: QB and DEF ridge off; today's shares; served `data/range_spread.json`); B = the same
+  walk at today's shrink (QB 1000, DEF 100), today's shares, served spread; C = B's rows, the range weights on, the
+  card spread nested (2022 reads today's spread; 2023-26 the plateau picks on the seasons before, from step 2's
+  `sim_step2.py derive` on the 0.9 table, which is the card's table with this part on). Identical rows in every arm
+  (31,754 own-model rows 2022-26 with a chance to play); A and B differ only at QB (2,694 of 4,697 rows moved, mean
+  0.38 points) and DEF (all 2,724, mean 0.09); RB, WR, TE and K rows are identical. Own rows carry no team, so SE is
+  clustered by league week (as step 2's card score). Control (A against A) scored exactly 0.
+- **A range has no MAE and no pick-right:** no projection or median moves (checked on the boards below).
+
+### The primary, season by season (C against A; mean pinball of p10 and p90, lower is better)
+
+| Seasons | A (today) | C (on) | Gain | z |
+|---|---|---|---|---|
+| 2022 | 0.9791 | 0.9800 | -0.09% | -0.22 |
+| 2023 | 0.9409 | 0.9427 | -0.19% | -0.95 |
+| 2024 | 0.9687 | 0.9652 | +0.36% | +1.63 |
+| 2025 | 0.9558 | 0.9534 | +0.25% | +1.36 |
+| 2026 | 0.9832 | 0.9764 | +0.69% | +4.12 |
+| **Pooled, seasons equal** | 0.9655 | 0.9635 | **+0.21%** | **+1.81** |
+| Targeted (top-projected rows, n 8,100) | 1.4038 | 1.3952 | +0.61% | +3.74 |
+
+`protocol.verdict`: adopt, **sound path** (pooled and targeted z >= -1), 5 of 5 seasons won or tied, expected
+realised gain 0.00034 points a row; `protocol.season_check`: no season below -2. **Ship rule: on.** By position (z):
+QB -0.19, RB +2.72, WR +1.71, TE +0.91, K -0.46, DEF +2.43. Expected to play +0.22% (z +1.79); in doubt +0.03% (z +0.11).
+
+### Every comparison (pinball p10/p90; five-quantile pinball beside it)
+
+| Comparison | Pooled | z | Targeted z | 2022 | 2023 | 2024 | 2025 | 2026 | Five-quantile z |
+|---|---|---|---|---|---|---|---|---|---|
+| **C against A (primary)** | +0.21% | +1.81 | +3.74 | -0.22 | -0.95 | +1.63 | +1.36 | +4.12 | +3.16 |
+| C against B (`season_weights_at_todays_shrink`) | +0.20% | +2.41 | +3.40 | +1.12 | -0.84 | +1.48 | +0.89 | +2.81 | +4.40 |
+| B against A (`refit_at_todays_shrink`, card) | +0.00% | +0.05 | +2.03 | -1.26 | -0.58 | +1.27 | +1.65 | +2.20 | -0.66 |
+| On table, served spread, against A (diagnostic) | +0.32% | +2.83 | +4.19 | -0.22 | +0.44 | +2.14 | +1.73 | +4.62 | - |
+| Re-derived file spread against served, both on the on table (diagnostic) | -0.06% | **-3.61** | +0.32 | -1.68 | -1.94 | -1.44 | -0.74 | -2.17 | - |
+
+### Coverage (`coverage_crps`): inside p10-p90 / below p10 / above p90, pinball p10+p90, five-quantile pinball
+
+| Rows | A | B | C |
+|---|---|---|---|
+| pooled | 81.3 / 8.0 / 10.7, 0.9642, 1.4752 | 81.3 / 8.0 / 10.7, 0.9643, 1.4757 | 79.0 / 10.1 / 10.9, 0.9626, 1.4724 |
+| QB | 80.0 / 8.2 / 11.9, 1.4099 | 80.0 / 8.1 / 11.9, 1.4106 | 80.0 / 8.2 / 11.9, 1.4125 |
+| RB | 81.9 / 7.3 / 10.9, 0.9766 | same as A | 82.5 / 6.4 / 11.1, 0.9727 |
+| WR | 79.1 / 10.4 / 10.5, 0.9876 | same as A | 79.3 / 9.9 / 10.8, 0.9858 |
+| TE | 86.3 / 3.7 / 9.9, 0.6682 | same as A | 74.0 / 15.6 / 10.4, 0.6673 |
+| K | 79.7 / 8.4 / 11.9, 0.8345 | same as A | 79.2 / 8.3 / 12.5, 0.8356 |
+| DEF | 79.3 / 10.4 / 10.2, 1.0958 | 79.4 / 10.4 / 10.2, 1.0965 | 79.8 / 10.5 / 9.8, 1.0907 |
+| expected to play | 80.8 / 8.6 / 10.6 | 80.8 / 8.6 / 10.6 | 78.2 / 10.9 / 10.9 |
+| in doubt | 85.8 / 3.0 / 11.2 | 85.8 / 3.0 / 11.3 | 86.0 / 3.0 / 11.0 |
+
+C's TE p10 sits on a cluster of low results: the nested TE spread (0.95-0.975 against today's 1.0) lifts p10 into it,
+so 15.6% fall below (3.7% before) while the pinball still improves. The shipped table with today's served spread keeps
+TE at 86.2 / 3.7 / 10.1 (pooled 82.0 / 7.4 / 10.6).
+
+### The spread (`range_spread_rederived`)
+
+- Step 2's derivation on the on table (2021-25, the file's value): QB 0.9, RB 0.975, **WR 0.95, TE 0.975**, K 0.95,
+  DEF 0.975, against QB 0.9, RB 0.975, WR 0.975, TE 1.0, K 0.95, DEF 0.975 on today's table: WR and TE half a step
+  narrower. Nested picks: 2023 QB 0.85, RB 0.95, WR 0.925, TE 0.95, K 0.925, DEF 0.975; 2024 QB 0.875, RB 0.95, WR
+  0.925, TE 0.975, K 0.95, DEF 0.975; 2025 QB 0.9, RB 0.95, WR 0.95, TE 0.975, K 0.95, DEF 0.975; 2026 as the file.
+- **Not committed; for the owner.** The registered ship rule says the file moves where the centre moved (WR, TE).
+  On the card's own walk-forward the move scores worse than today's served spread, both on the on table: pooled
+  z -3.61 (WR -2.82, TE -2.58), every season negative, targeted +0.32. The derivation ran on the pair rows by the
+  odds' method (symmetric p10+p90, which puts K at 0.95 where the card's own method, `card_range_tune.py`, put it at
+  0.975), not by the card's method. So `data/range_spread.json` stays as on main (QB 0.9, RB/WR/K/DEF 0.975, TE 1.0)
+  until the owner says, or `card_range_tune.py rows`/`analyse` is re-run with this part on (about 35 minutes).
+
+### The refit (`refit_at_todays_shrink`)
+
+- `data/range_params.json` = arm C's table (`research_ranges.py` `write_params` on own rows at today's shrink, part
+  on): 2026 through W12, 44,236 rows. Its build stamp is frozen at 28 Dec 2026 00:00 UTC (02:00 SAST) so the on/off
+  files compare byte for byte.
+- `data/sim_params.json` refit once (`sim_fit.py params` on the pregame rows rebuilt at today's shrink, today's
+  shares; spread, `lineup_dnp_factor` 0.08 and corr scale 1.0 carried from the committed file, as `sim_results.json`
+  would; live, `data/sim_params_tuned.json` overrides those three). **Extra stop: the refit with the range part on
+  equals the refit with it off, byte for byte** (True).
+- **Win odds** (matchup plus median game, this league 2023-26, 300 matchups, served odds settings; each week reads
+  one fixed file, both fitted through 2026 W12, so both are in sample alike):
+
+| Win odds, refit against the committed file | Committed | Refit | Pooled z | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|---|
+| **Matchup + median-game Brier (the stop)** | 0.46176 | 0.46068 | **+2.04** | +4.36 | +0.33 | -1.05 | +2.12 |
+| Matchup Brier | 0.23096 | 0.23035 | +1.77 | +3.36 | +0.11 | -1.51 | +2.11 |
+| Median-game Brier | 0.23080 | 0.23033 | +1.85 | +4.29 | +0.54 | -0.30 | +1.60 |
+| Matchup log loss | 0.65115 | 0.64985 | +1.77 | +3.38 | +0.20 | -1.50 | +2.24 |
+
+  z >= -1 and no season below -2: **committed.**
+- **How much is the pregame file rebuilt after 23 Dec, how much the shrink.** The refit at shrink 1 (today's rows)
+  against the committed file, same scoring: both-Brier 0.46176 -> 0.46105, z +1.91 (the data since 23 Dec alone).
+  Walk-forward (`sim.fit` and `corr_fit` before each week) on the pregame rows at shrink 1 against today's shrink:
+  0.45747 -> 0.45717, z +0.47 (2023 +0.13, 2024 -0.34, 2025 -1.03, 2026 +2.47). So nearly all of the refit's gain is
+  the rebuilt rows; the shrink adds little. For the card range, B against A is the shrink alone (own rows are walked
+  directly, not read from the pregame file): pooled +0.00% (z +0.05), targeted z +2.03. Today's committed
+  `range_params.json` also differs from A re-made today (marginals at QB, RB, WR, TE): rows walked since 23 Dec.
+- `data/sim_params_tuned.json` not re-tuned. Whether today's tuned spread is still the plateau centre on the refitted
+  table is **not checked** (one `sim_tune.py players --pair` run, about 35 minutes): flagged.
+
+### Boards before and after, 12 teams (`boards_on_off_12_teams`)
+
+`scripts/dev/boards.py` (fast build, network blocked) on the snapshot of the shared cache, clock frozen at Sat 26 Dec
+2026 00:00 SAST, Week 16, as Step 2. Before: 251e6e6e in its own `git worktree`; after: this branch with the part on
+and both refitted files. 12 of 12 built on both sides.
+
+- **Only range fields move.** Every board differs in `start_sit` only (1,222 fields each): this week's p10-p90 (`r`):
+  7,840 values, mean -0.03, from -1.5 to +2.3; next week's (`nx.r`): 6,916, mean -0.01, -1.4 to +2.4; the if-plays
+  range of players in doubt (`rp`): 882, mean +1.40, -0.5 to +4.7 (next week 1,470, mean +0.87, -0.8 to +6.6). The
+  private ledger's range keys move with them (485 values; p50 twice, where the clip into [p25, p75] moves).
+- No projection, lineup, late swap, claim, drop, plan step or suggestion moves on any board. Matchup and league odds
+  read the full build's saved state on a fast build, so this run cannot show them; the win-odds scoring above is the
+  measure (refit z +2.04). `data/trade_values_history.json` and `reports/challenger_log.json` reverted after the builds.
+
+### Switch, tests, docs
+
+- `scripts/derived_calib.py`: `sim.RANGE_SEASON_SHARE` True (the old `sim.SEASON_SHARE` part removed);
+  `own_model.RIDGE` QB and DEF, `matrix.RIDGE` as before; FIELDS_VERSION 21.
+- `tests/test_derived_calib.py` `RangesOnly`: shipped on and the range table moves; off, the range fit equals today's
+  shares byte for byte (and the captured hash); the odds fit and `corr_fit` identical on and off; the writers pick the
+  right table. `scripts/dev/mutate.py`: 5 of 5 caught (the odds reading the 0.9 table, `fit_share` reading the derived
+  table, the range fit ignoring its switch, `range_params` written with the odds table, the part switched off).
+- CLAUDE.md "The range on a card": one clause; the replaced line archived at the end of `reports/rules_detail.md`.
+  `reports/constants_status.md` row 16 updated.
+- For the owner: (1) `data/range_spread.json` WR 0.95 / TE 0.975 (registered rule says move; the card walk-forward
+  says worse, z -3.61); (2) whether to re-tune `data/sim_params_tuned.json` on the refitted table (not run).
