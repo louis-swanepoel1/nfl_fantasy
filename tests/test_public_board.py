@@ -107,6 +107,13 @@ class PublicBoard(unittest.TestCase):
         self.assertNotIn("note", self.out["waivers"]["second_look"][0])
         self.assertNotIn("Sleeper", self.text)
 
+    def test_team_score_is_published(self):
+        """board.score (scripts/team_score.py) is the one team total every view prints: it reaches every
+        published board unchanged (owner, 28 Dec 2026: "Is should be pulled from one source")."""
+        score = {"me": 133.6, "them": 98.5, "left_me": ["Bates"], "left_them": [], "final": False}
+        out = display.public_board({**self.b, "score": score})
+        self.assertEqual(out["score"], score)
+
     def test_team_codes_still_shown_as_page(self):
         self.assertEqual(self.out["players"][0]["team"], "LAR")
 

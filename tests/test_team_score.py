@@ -2,9 +2,9 @@
 
 Owner, 28 Dec 2026: "Wrap and this week give me different point totals. Fix it. ... Is should be pulled
 from one source, should it not? Keep it simple stupid". Every view that prints a team total reads
-board.score; it is the starters' row numbers added up, each rounded to 1 decimal as the page's rowPts
-rounds it: points scored once kicked off (0 before any are in, never his projection), his slot's worth
-with an auto-sub still to play, otherwise projection x chance (exp_pts). Standard library only.
+board.score; it is the starters' numbers added up and rounded to 1 decimal: points scored once kicked
+off, exact (0 before any are in, never his projection), so a final score is Sleeper's; his slot's worth
+with an auto-sub still to play, otherwise projection x chance (exp_pts), each as its row shows it (1 dp). Standard library only.
 """
 import sys
 import unittest
@@ -42,7 +42,8 @@ def rows_sum(b):
         if not p:
             continue
         if p.get("locked") or p.get("game_state") in ("live", "final"):
-            v = p.get("actual_pts")
+            t += p.get("actual_pts") or 0.0
+            continue
         elif p.get("slot_value") and p["slot_value"].get("pts") is not None:
             v = p["slot_value"]["pts"]
         else:
@@ -65,7 +66,7 @@ class TeamScore(unittest.TestCase):
     def test_some_played(self):
         b = board([pl("1", "Ace Alpha", 12.3, played=True, actual=21.14), pl("2", "Jake Bates", 9.04)])
         s = TS.board_score(b)
-        self.assertEqual(s["me"], 30.1)            # 21.1 scored + 9.0 to come
+        self.assertEqual(s["me"], 30.1)            # 21.14 scored + 9.0 to come = 30.14
         self.assertEqual(s["me"], rows_sum(b))
         self.assertEqual(s["left_me"], ["Bates"])
         self.assertFalse(s["final"])

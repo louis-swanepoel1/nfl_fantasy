@@ -2588,6 +2588,22 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             board["matchup"]["outcome_line"] = suggestions.outcome_line(board, st)
     except Exception as e:  # noqa: BLE001
         warnings.append(f"Suggestions unavailable ({type(e).__name__}: {e})")
+    # The team score (scripts/team_score.py; owner, 28 Dec 2026: "Is should be pulled from one source"): the one
+    # total every view prints, mine from the board's lineup rows, the opponent's from his Sleeper starters with
+    # the values the matchup simulation was given. The simulation's mean feeds only win %, odds and bars.
+    try:
+        import team_score
+        me_m = next((m for m in inp.matchups or [] if m.get("roster_id") == inp.roster_id), None)
+        opp_m = next((m for m in inp.matchups or [] if me_m and me_m.get("matchup_id") is not None
+                      and m.get("matchup_id") == me_m["matchup_id"] and m.get("roster_id") != inp.roster_id), None)
+        them = team_score.opponent_side(
+            opp_m.get("starters"), opp_m.get("players_points"),
+            {**(getattr(ctx, "matrix_values", {}) or {}), **(getattr(ctx, "pregame_values", {}) or {})},
+            inp.sleeper_players, {t: g["kickoff"] for (t, w), g in d.games.items() if w == wk and g.get("kickoff")},
+            now_) if opp_m else None
+        board["score"] = team_score.board_score(board, them)
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"Team score unavailable ({type(e).__name__}: {e})")
     # The schedule on the cards and the waiver rows (sched_view.annotate): added last, and it only
     # adds keys, so no number, plan or suggestion above can read it.
     try:

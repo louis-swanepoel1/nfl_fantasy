@@ -339,10 +339,17 @@ class Page(unittest.TestCase):
     def as_built(board: dict, stamp: bool = True) -> dict:
         """The build's last word on each player (model.stamp_in_doubt: players[].in_doubt from
         status.in_doubt), so a fixture edited after build_board (a new p_play or listing) carries the
-        flag the build would write. stamp=False keeps the fixture's own flags (the page must read them)."""
+        flag the build would write. stamp=False keeps the fixture's own flags (the page must read them).
+        board.score likewise: my side recomputed from the edited rows by the build's own function
+        (team_score.board_score), the opponent's kept."""
         if stamp and isinstance(board, dict):
             from model import stamp_in_doubt
             stamp_in_doubt(board.get("players"))
+            sc = board.get("score")
+            if isinstance(sc, dict):
+                import team_score
+                board["score"] = team_score.board_score(
+                    board, (sc["them"], sc.get("left_them") or []) if sc.get("them") is not None else None)
         return board
 
     def render(self, board: dict, label: str, expect: dict | None = None, extra: dict | None = None,
@@ -1623,8 +1630,8 @@ class Page(unittest.TestCase):
             else:
                 pts = round(5.13 + 2.1 * i, 2)
                 p.update(kickoff_utc=z(now - timedelta(hours=5)), locked=True, game_state="final", actual_pts=pts)
-                total += round(pts, 1)
-        me = round(total, 1)
+                total += pts
+        me = float(f"{total:.1f}")
         them, left_them = (101.3, []) if final else (104.2, ["Smith", "Jones"])
         b["late_swap"], b["suggestions"] = [], {}
         b["score"] = {"me": me, "them": them, "left_me": left, "left_them": left_them, "final": final}
