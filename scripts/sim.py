@@ -130,10 +130,18 @@ def season_share(season: int, current: int) -> float:
 
 
 def fit_share(season: int, current: int) -> float:
-    """fit()'s season weight: SEASON_SHARE, or the derived table behind derived_calib's switch (off:
-    today's). corr_fit keeps season_share."""
+    """fit()'s season weight for the odds table (data/sim_params.json): SEASON_SHARE, always (owner, 28 Dec
+    2026: "Ranges only (Recommended)"). corr_fit keeps season_share."""
+    back = current - season
+    return SEASON_SHARE[back] if 0 <= back < len(SEASON_SHARE) else 0.0
+
+
+def range_share(season: int, current: int) -> float:
+    """fit(ranges=True)'s season weight, the card range's table (data/range_params.json and every walk-forward
+    scorer of the card range): the derived 0.9 a season behind derived_calib's "sim.RANGE_SEASON_SHARE" part,
+    else SEASON_SHARE (off: byte-identical to fit_share)."""
     import derived_calib
-    t = derived_calib.get("sim.SEASON_SHARE", SEASON_SHARE)
+    t = derived_calib.get("sim.RANGE_SEASON_SHARE", SEASON_SHARE)
     back = current - season
     return t[back] if 0 <= back < len(t) else 0.0
 
@@ -208,13 +216,14 @@ def weighted_quantiles(pairs: list[tuple[float, float]], probs: list[float]) -> 
     return out
 
 
-def fit(rows: list[dict], season: int, week: int) -> dict:
+def fit(rows: list[dict], season: int, week: int, ranges: bool = False) -> dict:
     """Distributions known before (season, week): every earlier season plus this
     season's earlier weeks, each season getting its data-policy share (the
     current season 50% however few weeks it has; shares renormalise when a
     season has no rows yet).
 
-    rows: {season, week, pos, proj (if he plays), p_play, played, actual}."""
+    rows: {season, week, pos, proj (if he plays), p_play, played, actual}. ranges: the card range's fit
+    (data/range_params.json), season weights from range_share; else the odds' fit_share."""
     use = [r for r in rows if r.get("proj") is not None and r["pos"] in POSITIONS
            and (r["season"] < season or (r["season"] == season and r["week"] < week))]
     out = {"version": 1, "season": season, "week": week, "marginals": {}, "spread": {}, "corr": {}}
@@ -225,7 +234,7 @@ def fit(rows: list[dict], season: int, week: int) -> dict:
         count = defaultdict(int)
         for r in pr:
             count[r["season"]] += 1
-        share = {s: fit_share(s, season) for s in count}
+        share = {s: (range_share if ranges else fit_share)(s, season) for s in count}
         tot = sum(share.values()) or 1.0
         wt = {s: share[s] / tot / count[s] for s in count}
         edges = EDGES[pos]

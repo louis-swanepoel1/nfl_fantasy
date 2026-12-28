@@ -1,7 +1,8 @@
 """Offline tests for scripts/derived_calib.py: the calib-season derived values, each part behind its own switch.
 
 Shipped: own_model.RIDGE on at QB and DEF only (owner, 27 Dec 2026; reports/calib_season_on.md Step 1),
-matrix.RIDGE on, own_model.RIDGE WR and sim.SEASON_SHARE off (today's very object).
+matrix.RIDGE on, own_model.RIDGE WR off (today's very object); the card range's season weights on (owner, 28 Dec 2026:
+"Ranges only (Recommended)": sim.fit(ranges=True) reads 0.9 a season; the odds fit and corr_fit never do).
 Off (every part off, as before the wiring): every wired number is byte-identical to before the wiring (own_model fit,
 median fit and predictions at QB/WR/DEF, matrix.fit at QB/K/DEF/WR, sim.fit), the accessor hands
 back today's objects, and the cache fingerprints are today's. On: each derived value is read,
@@ -76,14 +77,14 @@ def numbers() -> dict:
     return out
 
 
-OFF = {"own_model.RIDGE": False, "matrix.RIDGE": False, "sim.SEASON_SHARE": False}
+OFF = {"own_model.RIDGE": False, "matrix.RIDGE": False, "sim.RANGE_SEASON_SHARE": False}
 
 
 class Shipped(unittest.TestCase):
     """The state on the branch: step 1 on (QB 1000, DEF 100; matrix.RIDGE), WR and the sim's season weights off."""
 
     def test_shipped_switch_table(self):
-        self.assertEqual(DC.ON, {"own_model.RIDGE": ("QB", "DEF"), "matrix.RIDGE": True, "sim.SEASON_SHARE": False})
+        self.assertEqual(DC.ON, {"own_model.RIDGE": ("QB", "DEF"), "matrix.RIDGE": True, "sim.RANGE_SEASON_SHARE": True})
 
     def test_qb_and_def_shrink_on_rest_today(self):
         self.assertEqual(OM.ridge("QB"), 1000.0)
@@ -97,7 +98,6 @@ class Shipped(unittest.TestCase):
     def test_off_parts_hand_back_todays_very_object(self):
         today = object()
         self.assertIs(DC.get("own_model.RIDGE", today, "WR"), today)
-        self.assertIs(DC.get("sim.SEASON_SHARE", today), today)
         for back in range(-1, 9):
             self.assertEqual(sim.fit_share(2025 - back, 2025), sim.season_share(2025 - back, 2025))
 
@@ -185,28 +185,29 @@ class On(unittest.TestCase):
         self.assertEqual(M.ridge(("DEF",)), 3.0)
         self.assertIs(M.ridge(("WR",)), M.RIDGE)
         self.assertIs(M.ridge(("QB", "K")), M.RIDGE)           # a pooled fit keeps today's
-        self.assertAlmostEqual(sim.fit_share(2023, 2025), 0.81)
-        self.assertEqual(sim.fit_share(2018, 2025), 0.0)
+        self.assertAlmostEqual(sim.range_share(2023, 2025), 0.81)
+        self.assertEqual(sim.range_share(2018, 2025), 0.0)
+        self.assertEqual(sim.fit_share(2023, 2025), 0.12)       # the odds keep today's table (owner, 28 Dec 2026)
         self.assertEqual(sim.season_share(2024, 2025), 0.20)    # corr_fit keeps today's table
 
     def test_only_the_derived_numbers_move(self):
         got = numbers()
         moved = {k for k in BEFORE if got[k] != BEFORE[k]}
-        self.assertEqual(moved, set(BEFORE) - {"mx_WR"})
+        self.assertEqual(moved, set(BEFORE) - {"mx_WR", "sim_fit"})   # sim_fit is the odds fit: never moves
 
     def test_on_equals_the_constant_set_to_the_derived_value(self):
         rs = rows()
         on = {p: OM.fit(rs, p, 2025)["beta"] for p in ("QB", "WR", "DEF")}
         on_mx = M.fit(rs, ("K",), 2025, ["vol", "recent", "implied"])["beta"]
-        on_sim = sim.fit(sim_rows(), 2025, 8)
+        on_sim = sim.fit(sim_rows(), 2025, 8, ranges=True)
         with mock.patch.object(DC, "ON", OFF), \
                 mock.patch.dict(OM.RIDGE, DC.DERIVED["own_model.RIDGE"]), \
                 mock.patch.object(M, "RIDGE", 10.0), \
-                mock.patch.object(sim, "SEASON_SHARE", DC.DERIVED["sim.SEASON_SHARE"]):
+                mock.patch.object(sim, "SEASON_SHARE", DC.DERIVED["sim.RANGE_SEASON_SHARE"]):
             for p in ("QB", "WR", "DEF"):
                 self.assertEqual(OM.fit(rs, p, 2025)["beta"], on[p])
             self.assertEqual(M.fit(rs, ("K",), 2025, ["vol", "recent", "implied"])["beta"], on_mx)
-            self.assertEqual(sim.fit(sim_rows(), 2025, 8), on_sim)
+            self.assertEqual(sim.fit(sim_rows(), 2025, 8, ranges=True), on_sim)
 
     def test_cache_fingerprints_follow_the_switch(self):
         self.assertEqual(OM.median_cfg("WR")[3], 3.0)
@@ -256,3 +257,42 @@ class TestChallengersFollowTheSwitch(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RangesOnly(unittest.TestCase):
+    """Owner, 28 Dec 2026: "Ranges only (Recommended)". The card range's fit (sim.fit(ranges=True): data/range_params.json
+    and its walk-forward scorers) reads 0.9 a season behind "sim.RANGE_SEASON_SHARE"; the odds fit (sim_fit.py params,
+    data/sim_params.json), corr_fit and everything else keep SEASON_SHARE, switch on or off."""
+
+    def test_shipped_on_and_the_range_table_moves(self):
+        self.assertTrue(DC.on_for("sim.RANGE_SEASON_SHARE"))
+        self.assertNotEqual(sim.fit(sim_rows(), 2025, 8, ranges=True), sim.fit(sim_rows(), 2025, 8))
+        self.assertAlmostEqual(sim.range_share(2023, 2025), 0.81)
+
+    def test_off_the_range_fit_equals_todays_shares_byte_for_byte(self):
+        with mock.patch.object(DC, "ON", OFF):
+            got = json.dumps(sim.fit(sim_rows(), 2025, 8, ranges=True), sort_keys=True)
+            self.assertEqual(got, json.dumps(sim.fit(sim_rows(), 2025, 8), sort_keys=True))
+            self.assertEqual(h(sim.fit(sim_rows(), 2025, 8, ranges=True)), BEFORE["sim_fit"])
+            for back in range(-1, 9):
+                self.assertEqual(sim.range_share(2025 - back, 2025), sim.season_share(2025 - back, 2025))
+
+    def test_odds_fit_and_corr_fit_identical_on_and_off(self):
+        import sim_fit as SF
+        pr = {"opp:QB-DEF": [(s, w, 0.1 * w - 0.3, 0.05 * s - 101.2) for s in (2023, 2024, 2025) for w in range(2, 12)]}
+        odds_on, corr_on = sim.fit(sim_rows(), 2025, 8), SF.corr_fit(pr, 2025, 8)
+        with mock.patch.object(DC, "ON", OFF):
+            self.assertEqual(json.dumps(sim.fit(sim_rows(), 2025, 8), sort_keys=True), json.dumps(odds_on, sort_keys=True))
+            self.assertEqual(SF.corr_fit(pr, 2025, 8), corr_on)
+        self.assertEqual(h(odds_on), BEFORE["sim_fit"])                      # the odds read today's table
+        for back in range(-1, 9):
+            self.assertEqual(sim.fit_share(2025 - back, 2025), sim.season_share(2025 - back, 2025))
+
+    def test_writers_pick_the_right_table(self):
+        """research_ranges and card_range_tune fit the card range (ranges=True); sim_fit.py params and sim_tune never do."""
+        import re
+        src = lambda name: (ROOT / "scripts" / name).read_text()   # noqa: E731
+        self.assertIn("sim.fit(ownrows, season, last + 1, ranges=True)", src("research_ranges.py"))
+        self.assertIn("sim.fit(rows, s, w, ranges=True)", src("card_range_tune.py"))
+        for name in ("sim_fit.py", "sim_tune.py", "league_sim.py", "league_backtest.py"):
+            self.assertIsNone(re.search(r"ranges\s*=\s*True", src(name)), name)
