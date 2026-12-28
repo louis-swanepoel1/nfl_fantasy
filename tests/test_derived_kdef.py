@@ -11,6 +11,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 
+import def_absences as DA  # noqa: E402
 import derived_kdef as DK  # noqa: E402
 import kdef  # noqa: E402
 import own_model as OM  # noqa: E402
@@ -68,7 +69,8 @@ class Switch(unittest.TestCase):
 
     def test_every_derived_value_differs_from_todays(self):
         today = {"own_model.K_DECAY": OM.K_DECAY, "own_model.K_TEAM_GAMES": OM.K_TEAM_GAMES,
-                 "kdef.RECENT_WEEKS": kdef.RECENT_WEEKS}
+                 "kdef.RECENT_WEEKS": kdef.RECENT_WEEKS, "own_model.NQ_VET_STARTS": OM.NQ_VET_STARTS,
+                 "def_absences.CLIP": DA.CLIP, "def_absences.K_SHRINK": DA.K_SHRINK}
         self.assertEqual(set(today), set(DK.DERIVED))
         for name, v in DK.DERIVED.items():
             self.assertNotEqual(v, today[name], name)
@@ -118,6 +120,92 @@ class RecentWeeks(unittest.TestCase):
         src = (ROOT / "scripts" / "waivers.py").read_text()
         self.assertEqual(src.count('kdef.DK.get("kdef.RECENT_WEEKS", kdef.RECENT_WEEKS)'), 1)
         self.assertNotIn("wk - kdef.RECENT_WEEKS", src)
+
+
+class _Hist:
+    """The least own_model.def_fields reads: the opponent, the starter's career starts, new or not, his pick."""
+
+    def __init__(self, starts, pick, new=True):
+        self.opp, self.draft, self._s, self._new = {("KC", 2026, 5): "DEN"}, {"q": (2020, pick)}, starts, new
+
+    def qb_index(self, qb, s, w):
+        return {"starts": self._s}
+
+    def new_starter(self, qb, team, s, w):
+        return self._new
+
+
+def def_row(starts, pick=180, new=True):
+    return OM.def_fields(_Hist(starts, pick, new), "KC", 2026, 5, "q")
+
+
+class NewStarterTier(unittest.TestCase):
+    CASES = [(0, 180), (0, None), (1, 180), (5, 180), (15, 180), (16, 180), (40, 250), (0, 20), (3, 20), (3, 80)]
+
+    def test_off_the_def_fields_are_todays(self):
+        with mock.patch.object(DK, "get", lambda name, today: today):      # no switch at all
+            want = [def_row(s, p) for s, p in self.CASES]
+        self.assertEqual([def_row(s, p) for s, p in self.CASES], want)
+        self.assertEqual(def_row(5)["def_nq_late"], 1.0)                    # under 16 starts, a late pick: late today
+        self.assertEqual(def_row(16)["def_nq_late"], 0.0)
+
+    def test_on_only_a_starter_with_no_career_start_is_late(self):
+        with mock.patch.object(DK, "ON", True):
+            self.assertEqual(def_row(0)["def_nq_late"], 1.0)
+            self.assertEqual(def_row(0, None)["def_nq_late"], 1.0)
+            self.assertEqual(def_row(1)["def_nq_late"], 0.0)
+            self.assertEqual(def_row(5)["def_nq_late"], 0.0)
+            self.assertEqual(def_row(0, 20), {**def_row(0, 20), "def_nq_late": 0.0, "def_nq_r1": 1.0})
+            self.assertEqual(def_row(3, 20)["def_nq_r1"], 0.0)              # a first-rounder with a start is a veteran
+
+    def test_the_reader_follows_the_switch_value_as_the_constant_does(self):
+        for v in (1, 4, 24):
+            with mock.patch.object(OM, "NQ_VET_STARTS", v):                 # the constant itself moved, switch off
+                want = [def_row(s, p) for s, p in self.CASES]
+            with mock.patch.object(DK, "ON", True), mock.patch.object(DK, "DERIVED", {"own_model.NQ_VET_STARTS": v}):
+                self.assertEqual([def_row(s, p) for s, p in self.CASES], want, v)
+        self.assertNotEqual(want, [def_row(s, p) for s, p in self.CASES])  # 24 is not today's: a missing reader fails
+
+    def test_not_new_is_never_late(self):
+        with mock.patch.object(DK, "ON", True):
+            self.assertEqual(def_row(0, new=False)["def_nq_late"], 0.0)
+
+
+EFFECTS = {"effects": {k: {"rush": -0.8, "cov": 0.9} for k in DA.OUTCOMES}}
+STATE = {"d_rush": 0.2, "d_cov": 0.0}          # 1 - 0.8 x 0.2 = 0.84: inside today's clip, outside the derived one
+
+
+def window_rate(den="att"):
+    outc = {(2025, w, "KC"): {"opp": "DEN", "yds": 250.0, "att": 30.0, "sack": 4.0, "db": 34.0} for w in range(1, 9)}
+    idx = {"def": {"KC": [(2025, w, (2025, w, "KC")) for w in range(1, 9)]}, "off": {}}
+    return DA._window_rate(outc, idx, "KC", 2025, 9, "def", "yds" if den == "att" else "sack", den, 7.0 if den == "att" else 0.065)
+
+
+class AbsenceMultipliers(unittest.TestCase):
+    def test_off_the_card_numbers_are_todays(self):
+        with mock.patch.object(DK, "get", lambda name, today: today):
+            want = (DA.multipliers(STATE, EFFECTS), window_rate("att"), window_rate("db"))
+        self.assertEqual((DA.multipliers(STATE, EFFECTS), window_rate("att"), window_rate("db")), want)
+        self.assertEqual(DA.multipliers(STATE, EFFECTS)["sack"], 0.84)
+        self.assertEqual(DA.multipliers(None, EFFECTS), {k: 1.0 for k in DA.OUTCOMES})
+
+    def test_on_the_clip_narrows(self):
+        with mock.patch.object(DK, "ON", True):
+            m = DA.multipliers(STATE, EFFECTS)
+            self.assertEqual(set(m.values()), {DK.DERIVED["def_absences.CLIP"][0]})
+            self.assertEqual(DA.multipliers({"d_rush": 0.0, "d_cov": 0.5}, EFFECTS)["td"], DK.DERIVED["def_absences.CLIP"][1])
+        with mock.patch.object(DA, "CLIP", DK.DERIVED["def_absences.CLIP"]):   # as the constant itself would
+            self.assertEqual(DA.multipliers(STATE, EFFECTS), m)
+
+    def test_on_the_attempt_shrink_moves_and_the_dropback_one_stands(self):
+        att, db = window_rate("att"), window_rate("db")
+        with mock.patch.object(DA, "K_SHRINK", DK.DERIVED["def_absences.K_SHRINK"]):
+            want = window_rate("att")
+        with mock.patch.object(DK, "ON", True):
+            self.assertEqual(window_rate("att"), want)
+            self.assertNotEqual(want, att)                                  # a missing reader leaves `att`: fails
+            self.assertEqual(window_rate("db"), db)
+        self.assertLess(abs(want - 7.0), abs(att - 7.0))                    # more league evidence: nearer the league
 
 
 class RowCacheKey(unittest.TestCase):

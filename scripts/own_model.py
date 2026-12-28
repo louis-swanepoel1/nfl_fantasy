@@ -1470,7 +1470,7 @@ NQ_VET_STARTS = 16      # career starts (any team) of a veteran
 
 def qb_tier(pick: int | None, starts: int) -> str:
     """vet (16+ career starts), r1 (pick 1-32), mid (33-100), late (101+ or undrafted)."""
-    if starts >= NQ_VET_STARTS:
+    if starts >= DK.get("own_model.NQ_VET_STARTS", NQ_VET_STARTS):
         return "vet"
     if pick is not None and pick <= 32:
         return "r1"
