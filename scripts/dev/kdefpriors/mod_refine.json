@@ -19,6 +19,42 @@
   0.4,
   0.55
  ],
+ "kdef_priors.def_components.K": [
+  5.657,
+  16.0
+ ],
+ "kdef_priors.def_components.OL_MIN_GAMES": [],
+ "kdef_priors.def_components.OL_MIN_PCT": [
+  0.85,
+  1.0
+ ],
+ "kdef_priors.def_components.OL_WINDOW": [
+  9,
+  12
+ ],
+ "kdef_priors.def_components.PA_BANDWIDTH": [
+  1.479,
+  2.092
+ ],
+ "kdef_priors.def_components.P_OFF_DEFAULT": [
+  0.975
+ ],
+ "kdef_priors.def_components.QB_SEASON_W": [
+  0.0625,
+  0.1875
+ ],
+ "kdef_priors.def_components.RIDGE": [
+  22.63,
+  64.0
+ ],
+ "kdef_priors.def_components.TEAM_GAMES": [
+  20,
+  32
+ ],
+ "kdef_priors.def_components.TEAM_SEASON_W": [
+  0.3125,
+  0.4375
+ ],
  "kdef_priors.def_rates.SEASON_WEIGHT": [
   0.3125,
   0.4375
