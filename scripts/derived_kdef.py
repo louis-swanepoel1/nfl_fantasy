@@ -25,6 +25,11 @@ every field and number is identical to before. Switching on is the owner's word
     def_absences.fit_effects' window expectation (research), no build.
   - def_components.TEAM_GAMES, OL_WINDOW, OL_MIN_PCT, RIDGE, K: display only (the DEF cards of
     model.py and waivers.py). No stored field, no served number, no Blend store.
+  - team_state.SIGMA (task 3, "Team state"): the simulation's single-game sd behind every playoff, division
+    and draft odd. It moves matrix.py's stored row fields playoff_prob and elim_late (Week 13+ and
+    "eliminated"; elim_late is a served DEF input, own_model.ELIM_LATE_POS), so own_model.FIELDS_VERSION is
+    bumped and data/training repacked; cached team states re-make themselves (team_state._cache_key holds the
+    value while on). DEF is not a Blend position, and no Blend store reads elim_late: no blend-train rebuild.
 Offline row caches key on state() (own_model_eval.augmented_rows): "" while off.
 """
 from __future__ import annotations
@@ -43,6 +48,7 @@ DERIVED = {
     "def_components.OL_WINDOW": 10,    # today 4: games that define the offensive line's starters
     "def_components.OL_MIN_PCT": 0.9,  # today 0.5: snap share that makes a lineman a starter in a game
     "def_components.RIDGE": 22.63,     # today 2.0: ridge (pseudo-games) on the count models' coefficients
+    "team_state.SIGMA": 10.0,          # today 13.0: single-game margin sd in the season simulation
     "def_components.K": {              # today's table x 5.657: pseudo-counts of league-average evidence
         "qb_sack": 1697.1, "qb_prs": 1697.1, "qb_p2s": 678.84, "qb_int": 3959.9,
         "qb_bad": 1697.1, "off_sack": 1697.1, "off_prs": 1697.1, "off_int": 2828.5,

@@ -16,6 +16,7 @@ import def_components as DC  # noqa: E402
 import derived_kdef as DK  # noqa: E402
 import kdef  # noqa: E402
 import own_model as OM  # noqa: E402
+import team_state as TS  # noqa: E402
 
 
 def kick_rows():
@@ -72,6 +73,7 @@ class Switch(unittest.TestCase):
         today = {"own_model.K_DECAY": OM.K_DECAY, "own_model.K_TEAM_GAMES": OM.K_TEAM_GAMES,
                  "kdef.RECENT_WEEKS": kdef.RECENT_WEEKS, "own_model.NQ_VET_STARTS": OM.NQ_VET_STARTS,
                  "def_absences.CLIP": DA.CLIP, "def_absences.K_SHRINK": DA.K_SHRINK,
+                 "team_state.SIGMA": TS.SIGMA,
                  **{"def_components." + c: getattr(DC, c) for c in DC_CONSTS}}
         self.assertEqual(set(today), set(DK.DERIVED))
         for name, v in DK.DERIVED.items():
@@ -272,6 +274,55 @@ class DefComponentsReaders(unittest.TestCase):
             for k, v in DC.K.items():
                 self.assertAlmostEqual(DC._k(k) / v, 5.657, places=3)
         self.assertEqual(DC._k("qb_sack"), DC.K["qb_sack"])
+
+
+def season_rows(season=2025, weeks=10, played=6):
+    """A synthetic season: 32 teams, a rotating schedule, the first `played` weeks scored."""
+    rows, t = [], TS.TEAMS
+    for w in range(1, weeks + 1):
+        order = t[:1] + t[1 + w % 31:] + t[1:1 + w % 31]
+        for i in range(16):
+            h, a = order[i], order[31 - i]
+            done = w <= played
+            rows.append({"season": str(season), "game_type": "REG", "week": str(w), "home_team": h, "away_team": a,
+                         "home_score": str(17 + (i * 7 + w * 3) % 21) if done else "",
+                         "away_score": str(13 + (i * 5 + w * 11) % 24) if done else "",
+                         "spread_line": str(((i * 3 + w) % 13) - 6)})
+    return rows
+
+
+class _U:
+    schedule = season_rows()
+
+
+def odds():
+    got = TS.team_state(_U, 2025, 7, sims=80, cache=False, epa=False)
+    return [got[t]["playoff_prob"] for t in TS.TEAMS]
+
+
+class TeamState(unittest.TestCase):
+    def test_off_the_simulation_reads_todays_sigma(self):
+        seen = []
+        real = TS.simulate
+        with mock.patch.object(TS, "simulate", lambda *a, **k: seen.append(k.get("sigma")) or real(*a, **k)):
+            off = odds()
+            with mock.patch.object(DK, "ON", True):
+                on = odds()
+        self.assertIs(seen[0], TS.SIGMA)                      # the very object
+        self.assertEqual(seen[1], DK.DERIVED["team_state.SIGMA"])
+        games = TS.season_games(_U.schedule, 2025)
+        r = TS.fit_ratings([g for g in games if g["week"] < 7], TS.preseason_prior(_U.schedule, 2025))
+        plain = real(games, 7, r, sims=80, seed=2025 * 100 + 7)["teams"]
+        self.assertEqual(off, [round(plain[t]["playoff_prob"], 4) for t in TS.TEAMS])   # off: as before the switch
+        self.assertNotEqual(on, off)                          # on: the odds move
+
+    def test_cached_states_key_on_the_switch(self):
+        off = TS._cache_key(2000)
+        self.assertEqual(off, "-".join(str(x) for x in (2000, TS.HFA, TS.SIGMA, TS.LAMBDA, TS.PRIOR_KEEP, TS.BLEND,
+                                                         TS.MARGIN_CAP, TS.TAU, TS.TAU_EARLY, 2)))
+        with mock.patch.object(DK, "ON", True):
+            self.assertNotEqual(TS._cache_key(2000), off)
+            self.assertIn(str(DK.DERIVED["team_state.SIGMA"]), TS._cache_key(2000))
 
 
 class RowCacheKey(unittest.TestCase):
