@@ -1,8 +1,10 @@
 """derived_qbstat: the derived QB stat-line constants' one switch (reports/research_qb_statline.md).
 
-Off (as in the tree): get() hands back today's very object and every wired reader gives the same output as the
-code before the switch (get replaced by the identity). On (patched here only): each derived value moves its
-reader's output on a synthetic league. Standard library only (runs with numpy hidden)."""
+ON in the tree (owner, 28 Dec 2026: "Switch on all six"; reports/calib_season_on.md "Round 4, task 1"): the six
+values are pinned, and the tree's switch moves every reader's output on a synthetic league (flip ON back, or break
+a reader so it stops reading get(), and test_tree_moves_every_reader fails). Off (patched here only): get() hands
+back today's very object and every wired reader gives the same output as the code before the switch (get replaced
+by the identity). The qb_own caches key on the state (overlay, matrix.cached_rows). Standard library only."""
 from __future__ import annotations
 
 import importlib
@@ -63,16 +65,27 @@ def _identity(name, today):
     return today
 
 
+SIX = {"qb_proj.K_GAMES": 3, "qb_proj.K_DEF": 12800, "qb_proj.CAL_SEASONS": 8,
+       "qb_proj.SEASON_WEIGHT": (1.0, 3.0, 9.0), "qb_rush.K_SCR_DB": 12, "qb_quality.PPT_EFFECT": 1.0}
+
+
 class Switch(unittest.TestCase):
-    def test_off_in_the_tree(self):
-        self.assertIs(DQ.ON, False)
-        self.assertEqual(DQ.state(), "")
+    def test_on_in_the_tree_with_the_six(self):
+        self.assertIs(DQ.ON, True)                      # owner, 28 Dec 2026: "Switch on all six"
+        self.assertEqual(DQ.DERIVED, SIX)
+        self.assertIn("qb_proj.K_GAMES", DQ.state())
+        self.assertEqual(len(DQ.stamp()), 10)
+        for name, v in SIX.items():
+            mod, attr = name.split(".")
+            self.assertEqual(DQ.get(name, getattr(importlib.import_module(mod), attr)), v, name)
 
     def test_off_returns_the_very_object(self):
-        for name in DQ.DERIVED:
-            mod, attr = name.split(".")
-            today = getattr(importlib.import_module(mod), attr)
-            self.assertIs(DQ.get(name, today), today, name)
+        with mock.patch.object(DQ, "ON", False):
+            self.assertEqual((DQ.state(), DQ.stamp()), ("", ""))
+            for name in DQ.DERIVED:
+                mod, attr = name.split(".")
+                today = getattr(importlib.import_module(mod), attr)
+                self.assertIs(DQ.get(name, today), today, name)
         obj = object()
         self.assertIs(DQ.get("no.such", obj), obj)
 
@@ -86,10 +99,50 @@ class Switch(unittest.TestCase):
             self.assertNotEqual(v, today, name)
             self.assertEqual(type(v), type(today), name)
 
-    def test_on_state_names_the_values(self):
-        with mock.patch.object(DQ, "ON", True):
-            self.assertIn("qb_proj.K_GAMES", DQ.state())
-            self.assertEqual(DQ.get("qb_proj.K_GAMES", 6), DQ.DERIVED["qb_proj.K_GAMES"])
+
+class Caches(unittest.TestCase):
+    """Offline row caches holding qb_own key on the switch: the overlay (own_model_eval) and matrix.cached_rows."""
+
+    def _rows(self):
+        return [{"season": 2026, "week": 3, "gsis": "G1", "team": "AAA", "pos": "QB", "qb_own": 10.0},
+                {"season": 2015, "week": 3, "gsis": "G1", "team": "AAA", "pos": "QB", "qb_own": 9.0, "_wide": True},
+                {"season": 2026, "week": 3, "gsis": "G2", "team": "AAA", "pos": "WR", "qb_own": 10.0}]
+
+    def test_overlay(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            rows = self._rows()
+            with self.assertRaises(FileNotFoundError):
+                DQ.overlay(rows, d, lambda r: r["gsis"])
+            p = DQ.overlay_path(d)
+            p.parent.mkdir(parents=True)
+            p.write_text(json.dumps({"six": {"2026|3|G1|AAA": 12.5}, "wide": {"2015|3|G1|AAA": 7.5}}))
+            self.assertEqual(DQ.overlay(rows, d, lambda r: r["gsis"]), 2)
+            self.assertEqual([r["qb_own"] for r in rows], [12.5, 7.5, 10.0])     # QB rows only
+            with mock.patch.object(DQ, "ON", False):
+                rows = self._rows()
+                self.assertEqual(DQ.overlay(rows, d, lambda r: r["gsis"]), 0)
+                self.assertEqual([r["qb_own"] for r in rows], [10.0, 9.0, 10.0])
+            with mock.patch.object(DQ, "DERIVED", {**SIX, "qb_rush.K_SCR_DB": 150}):
+                self.assertNotEqual(DQ.overlay_path(d), p)                       # another state, another file
+
+    def test_cached_rows_remade_under_another_state(self):
+        import tempfile
+        import types
+        import matrix as M
+        with tempfile.TemporaryDirectory() as d:
+            U = types.SimpleNamespace(f=types.SimpleNamespace(cache_dir=Path(d)), current=2026)
+            (Path(d) / "matrix_rows_2026_03.json").write_text(json.dumps([{"pos": "QB", "qb_own": 1.0}]))
+            fresh = [{"pos": "QB", "qb_own": 2.0}, {"pos": "WR"}]
+            with mock.patch.object(M, "week_rows", lambda U, s, w: [dict(r) for r in fresh]):
+                got = M.cached_rows(U, 2026, 3)                 # made while off: re-made on
+                self.assertEqual([r.get("qb_own") for r in got], [2.0, None])
+                self.assertEqual(got[0][DQ.QB_STAMP_FIELD], DQ.stamp())
+                self.assertNotIn(DQ.QB_STAMP_FIELD, got[1])
+                (Path(d) / "matrix_rows_2026_03.json").write_text(json.dumps([dict(got[0], qb_own=3.0)]))
+                self.assertEqual(M.cached_rows(U, 2026, 3)[0]["qb_own"], 3.0)   # same stamp: read
+                with mock.patch.object(DQ, "ON", False):
+                    self.assertNotIn(DQ.QB_STAMP_FIELD, M.cached_rows(U, 2026, 3)[0])   # stamped, read off: re-made
 
 
 class Readers(unittest.TestCase):
@@ -97,7 +150,9 @@ class Readers(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.off = {f: f() for f in set(READER.values())}
+        cls.tree = {f: f() for f in set(READER.values())}
+        with mock.patch.object(DQ, "ON", False):
+            cls.off = {f: f() for f in set(READER.values())}
         with mock.patch.object(DQ, "get", _identity):
             cls.plain = {f: f() for f in set(READER.values())}
 
@@ -105,9 +160,13 @@ class Readers(unittest.TestCase):
         for f in self.off:
             self.assertEqual(self.off[f], self.plain[f], f.__name__)
 
+    def test_tree_moves_every_reader(self):
+        for f in self.tree:
+            self.assertNotEqual(self.tree[f], self.off[f], f"{f.__name__}: the switch in the tree does not move it")
+
     def test_each_value_moves_its_reader(self):
         for name, v in DQ.DERIVED.items():
-            with mock.patch.object(DQ, "ON", True), mock.patch.object(DQ, "DERIVED", {name: v}):
+            with mock.patch.object(DQ, "DERIVED", {name: v}):
                 got = READER[name]()
             self.assertNotEqual(got, self.off[READER[name]], f"{name} on does not move its reader")
 
