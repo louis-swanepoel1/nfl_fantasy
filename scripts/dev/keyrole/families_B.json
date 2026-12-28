@@ -1,0 +1,86 @@
+{
+ "_note": "Committed before any score. Readers by grep (scripts/, outside scripts/dev). Counts are rows only, no scores; filled by b_score.py counts.",
+ "model.SHARE_WEIGHTS.length": {
+  "family": "F1",
+  "readers": [
+   "scripts/model.py:598-611 (SHARE_WINDOW: the role window and last season's fill)",
+   "scripts/model.py:614 (SHARE_WEIGHTS)"
+  ],
+  "moves": "role window -> vol, exp_targets, xfp, rz, gl, snap4, snap_x_imp, opp_x_imp, recent, vacated (teammates' roles)",
+  "objective": "F1 served-number input: scored on the Base number (own_model refitted each week on earlier weeks, rolling origin 2021-26), RB+WR+TE rows together because the constant is one number for all three; per-position, week-band and top-N cells reported. Matrix fields are rebuilt by matrix.week_rows under the value (in memory) and a variant column = stored + (variant - reference rebuild). Needs a Blend rebuild if it passes (the Blend store reads the same matrix fields)."
+ },
+ "model.SHARE_WEIGHTS.shape": {
+  "family": "F1",
+  "readers": [
+   "scripts/model.py:614"
+  ],
+  "moves": "served shares -> vol, exp_targets, vacated",
+  "objective": "F1 served-number input: scored on the Base number (own_model refitted each week on earlier weeks, rolling origin 2021-26), RB+WR+TE rows together because the constant is one number for all three; per-position, week-band and top-N cells reported. Matrix fields are rebuilt by matrix.week_rows under the value (in memory) and a variant column = stored + (variant - reference rebuild). Needs a Blend rebuild if it passes (the Blend store reads the same matrix fields)."
+ },
+ "model.HEALTHY_FLOOR": {
+  "family": "F1",
+  "readers": [
+   "scripts/model.py:320 (player_games: cut = max(FLOOR, REL x median snap share))"
+  ],
+  "moves": "which games are healthy -> every role-window field",
+  "objective": "F1 served-number input: scored on the Base number (own_model refitted each week on earlier weeks, rolling origin 2021-26), RB+WR+TE rows together because the constant is one number for all three; per-position, week-band and top-N cells reported. Matrix fields are rebuilt by matrix.week_rows under the value (in memory) and a variant column = stored + (variant - reference rebuild). Needs a Blend rebuild if it passes (the Blend store reads the same matrix fields)."
+ },
+ "model.HEALTHY_REL": {
+  "family": "F1",
+  "readers": [
+   "scripts/model.py:320"
+  ],
+  "moves": "as HEALTHY_FLOOR",
+  "objective": "F1 served-number input: scored on the Base number (own_model refitted each week on earlier weeks, rolling origin 2021-26), RB+WR+TE rows together because the constant is one number for all three; per-position, week-band and top-N cells reported. Matrix fields are rebuilt by matrix.week_rows under the value (in memory) and a variant column = stored + (variant - reference rebuild). Needs a Blend rebuild if it passes (the Blend store reads the same matrix fields)."
+ },
+ "model.PREV_SEASON_FACTOR": {
+  "family": "F1",
+  "readers": [
+   "scripts/model.py:613"
+  ],
+  "moves": "the weight of last season's games in a thin window -> vol, exp_targets (early weeks, returners)",
+  "objective": "F1 served-number input: scored on the Base number (own_model refitted each week on earlier weeks, rolling origin 2021-26), RB+WR+TE rows together because the constant is one number for all three; per-position, week-band and top-N cells reported. Matrix fields are rebuilt by matrix.week_rows under the value (in memory) and a variant column = stored + (variant - reference rebuild). Needs a Blend rebuild if it passes (the Blend store reads the same matrix fields)."
+ },
+ "model.TEAM_WINDOW": {
+  "family": "F1",
+  "readers": [
+   "scripts/model.py:710 (recent_team: base pass attempts and carries, and the TeamModel fit on them)",
+   "scripts/model.py:754 (targets per attempt)",
+   "scripts/model.py:781 (Matchups.factor window)"
+  ],
+  "moves": "vol, exp_targets and what is built on them",
+  "objective": "F1 served-number input: scored on the Base number (own_model refitted each week on earlier weeks, rolling origin 2021-26), RB+WR+TE rows together because the constant is one number for all three; per-position, week-band and top-N cells reported. Matrix fields are rebuilt by matrix.week_rows under the value (in memory) and a variant column = stored + (variant - reference rebuild). Needs a Blend rebuild if it passes (the Blend store reads the same matrix fields)."
+ },
+ "matrix.ALLOWED_WINDOW": {
+  "family": "F1",
+  "readers": [
+   "scripts/matrix.py:354 (allowed_recent)",
+   "scripts/sched_view.py:76 (display rank and its label; display only, not scored, not a wrap target)"
+  ],
+  "moves": "opp_allowed (a Base input at RB, WR, TE)",
+  "objective": "F1 served-number input: scored on the Base number (own_model refitted each week on earlier weeks, rolling origin 2021-26), RB+WR+TE rows together because the constant is one number for all three; per-position, week-band and top-N cells reported. Matrix fields are rebuilt by matrix.week_rows under the value (in memory) and a variant column = stored + (variant - reference rebuild). Needs a Blend rebuild if it passes (the Blend store reads the same matrix fields)."
+ },
+ "matrix.ALLOWED_K": {
+  "family": "F1",
+  "readers": [
+   "scripts/matrix.py:358 (allowed_ratio default)",
+   "scripts/matrix.py:364 (opp_allowed default; week_rows calls it without k)"
+  ],
+  "moves": "opp_allowed",
+  "objective": "F1 served-number input: scored on the Base number (own_model refitted each week on earlier weeks, rolling origin 2021-26), RB+WR+TE rows together because the constant is one number for all three; per-position, week-band and top-N cells reported. Matrix fields are rebuilt by matrix.week_rows under the value (in memory) and a variant column = stored + (variant - reference rebuild). Needs a Blend rebuild if it passes (the Blend store reads the same matrix fields)."
+ },
+ "rule1.MATCHUP_CAP": {
+  "family": "F1",
+  "readers": [
+   "scripts/model.py:785 (Matchups.factor: return max(0.9, min(1.1, 1 + 0.5 * (ratio - 1)))); no named constant; applied at model.py:926 (skill_week: mf) -> exp_targets -> vol"
+  ],
+  "grep": "grep -n '0\\.9, min(1\\.1' scripts/*.py -> model.py:785 only; scripts/research_matchup.py studies the nudge, applies none",
+  "moves": "vol through the matchup factor",
+  "objective": "F1 served-number input: scored on the Base number (own_model refitted each week on earlier weeks, rolling origin 2021-26), RB+WR+TE rows together because the constant is one number for all three; per-position, week-band and top-N cells reported. Matrix fields are rebuilt by matrix.week_rows under the value (in memory) and a variant column = stored + (variant - reference rebuild). Needs a Blend rebuild if it passes (the Blend store reads the same matrix fields)."
+ },
+ "key_role.joint_B": {
+  "rule": "the passers with a value different from today's, each at its season's nested pick, rebuilt together (one week_rows rebuild per distinct per-season setting) and walked"
+ },
+ "seeds": "0 refit arms: every arm is the ridge/median Base refit (deterministic); no trees or boosted models",
+ "diagnostic_2013_20": "decided before any score: see the report; recorded per idea"
+}

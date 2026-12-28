@@ -1,0 +1,121 @@
+{
+ "_note": "Committed before any score (registry key_role_20261228). Today's value is in every grid and is the control (scores exactly 0). An edge pick extends by the same step until the curve falls, then a half-step refine; each extension is logged in 'extensions'.",
+ "model.SHARE_WEIGHTS.length": {
+  "today": 4,
+  "grid": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "how": "model.SHARE_WINDOW = n and model.SHARE_WEIGHTS = [n..1], set together in memory"
+ },
+ "model.SHARE_WEIGHTS.shape": {
+  "today": 0.657,
+  "grid": [
+   0.4,
+   0.5,
+   0.6,
+   0.657,
+   0.7,
+   0.8,
+   0.9,
+   1.0
+  ],
+  "how": "SHARE_WEIGHTS = [1, r, r^2, r^3] at length 4. Today's 4-3-2-1 is not geometric: it is the control and is placed at r = 0.657 (the r with the same mean game age, 1.0 games back) only so that the tie rule 'nearer today's' has a place for it; the 0.657 run IS [4,3,2,1], unchanged."
+ },
+ "model.HEALTHY_FLOOR": {
+  "today": 0.2,
+  "grid": [
+   0.0,
+   0.05,
+   0.1,
+   0.15,
+   0.2,
+   0.25,
+   0.3,
+   0.35
+  ]
+ },
+ "model.HEALTHY_REL": {
+  "today": 0.6,
+  "grid": [
+   0.3,
+   0.4,
+   0.5,
+   0.6,
+   0.7,
+   0.8,
+   0.9
+  ]
+ },
+ "model.PREV_SEASON_FACTOR": {
+  "today": 0.5,
+  "grid": [
+   0.0,
+   0.125,
+   0.25,
+   0.375,
+   0.5,
+   0.75,
+   1.0
+  ],
+  "note": "0 is a natural bound (the fill gets no weight); above 1.0 extends by 0.25"
+ },
+ "model.TEAM_WINDOW": {
+  "today": 5,
+  "grid": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ]
+ },
+ "matrix.ALLOWED_WINDOW": {
+  "today": 5,
+  "grid": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ]
+ },
+ "matrix.ALLOWED_K": {
+  "today": 3.0,
+  "grid": [
+   0.0,
+   1.0,
+   2.0,
+   3.0,
+   5.0,
+   8.0,
+   12.0,
+   20.0
+  ],
+  "how": "the k default of matrix.opp_allowed (week_rows calls it without k), passed in memory"
+ },
+ "rule1.MATCHUP_CAP": {
+  "today": 0.1,
+  "grid": [
+   0.0,
+   0.025,
+   0.05,
+   0.1,
+   0.15,
+   0.2,
+   0.3,
+   0.5
+  ],
+  "how": "model.Matchups.factor returns max(1-c, min(1+c, 1 + 0.5*(ratio-1))); the literal 0.9 / 1.1 at scripts/model.py:785 is today's c = 0.10; 0 = no matchup nudge, 0.5 = in effect uncapped"
+ },
+ "extensions": []
+}
