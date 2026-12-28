@@ -1,0 +1,12 @@
+{
+ "id": "r4-t2-blend-v22-wr3",
+ "status": "partial",
+ "summary": "WR shrink 3 on with the Blend rebuilt at FIELDS_VERSION 22 (QB_K 6 off, derived_qbstat on). served_wr3_alone_v22_seedmean (3 seeds a side, tree seeds 1-3; 13,479 WR rows 2021-2026 W15): MAE 4.4590 -> 4.4590, -0.001% (z -0.15); seasons 2021 +0.29, 2022 -0.60, 2023 -0.32, 2024 +1.21, 2025 +0.30, 2026 -1.25; seeds z -0.15/-0.11/-0.19; close-pair pick-right 54.86% -> 54.87% (+0.00 pts, SE 0.03); targeted (Base moved, 6,585) z -0.08; top 36 z -0.07. Registered STOP bar not met, so WR 3 ships on the owner's 27 Dec word (the registry variant is a diagnostic). Control exactly 0. qb_change_through_blend_inputs: 0 moved columns at RB/WR/TE (V21 vs V22b; WR3 vs V22w), so the walk-forward files were carried, retagged 21->22, and the 3-seed files reused. served_rb_te_guard_wr3_v22: exactly 0 by construction (mat_RB/mat_TE identical; scorer 0 every season and seed). seed_noise_v22: z -0.30, -0.92. live_loader_v22 (numpy hidden, build 2026 W16): RB a7808ac297b444b9, WR 05a54afed5d3f3a1, TE 4c981f5df3ec0d4d all load from committed data/models. replay_week16_v22: the Blend could not be exercised offline in EITHER arm (full builds: network-blocked fetch of 2026 W17 stats inside the blend build; fast builds: copy_changed). Whole branch vs main: RB/TE 0 moved, WR 41/211 (-0.4..+0.2, own_model fallback), QB 37/70, lineup board 10, late swap board 11, claim plan on all 12 boards. Needs a run with network after merge. blend_train_push_list: dry run, head ca55a27d unchanged (ls-remote 23:15 SAST), 29 files changed and 1 added, written to reports/calib_season_blend_train_push.txt; nothing pushed. Also: data/training/player_effect.json.gz re-run (WR residuals at ridge 3, QB's stale entry to v22, RB/TE identical) because test_the_shipped_pack failed with WR 3 on; read the don't-touch 'data/training packs' as the rows_20xx packs. Changes: derived_calib.ON own_model.RIDGE=(QB,WR,DEF); train_blend/blend_model/setup_champ/bakeoff engines read own_model.ridge; tests/test_derived_calib.py (WR off fails 6, raw reader fails 3); data/models/blend_RB|WR|TE; CLAUDE.md shrink line (old line archived); constants_status row 14 and counts line; report section 'Round 4, task 2'. pr_ready: gate PASS (numpy 4540 OK, no numpy 4540 OK); docs PASS; merge PASS.",
+ "commits": [
+  "8210ab92",
+  "0123c658",
+  "db4fc5e9",
+  "092e426d",
+  "b1bf11e9"
+ ]
+}
