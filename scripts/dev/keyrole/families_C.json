@@ -1,0 +1,144 @@
+{
+ "_note": "Committed before any score. Readers by grep (scripts/, outside scripts/dev and research_*). Counts are rows only, no scores; filled by c_score.py counts.",
+ "model.NOISE_WEIGHT": {
+  "family": "F1",
+  "origin": "reports/research_noise_by_usage.md (a case study before Stage 1) and scripts/role_eval.py section 0 (0 against 0.5 only); 0.5 = 'counts half', rule 3's wording, never a grid",
+  "readers": [
+   "scripts/model.py:565 noise_weight()",
+   "scripts/model.py:602,612,627 (role window, last season's fill)",
+   "scripts/model.py:2014 (comment)"
+  ],
+  "positions": [
+   "RB",
+   "WR",
+   "TE"
+  ],
+  "objective": "F1 served-number input: scored on the Base number (own_model refitted each week on earlier weeks, rolling origin 2021-26), RB+WR+TE rows together where the constant is one number for all three, per position where it is per position or reads one position only; cells: position, week band, the control's top 24/36/12 against the rest, and the event rows (a teammate out: stored vacated > 0; a 45+ pass game in the window: the rows the BIG_PASS_GAME=999 run moves). Matrix fields are rebuilt by matrix.week_rows under the value (in memory; b_rows.py's machinery) and a variant column = stored + (variant - reference rebuild). Miss size = MAE against actual league points on identical rows, paired, SE clustered by team-game; beside it close-pair pick-right (control's top 24 RB / 36 WR / 12 TE, both numbers within 3). A passer moves Blend inputs (vol and what is built on it): needs a Blend rebuild."
+ },
+ "model.BIG_PASS_GAME": {
+  "family": "F1",
+  "origin": "rule 3's wording ('a 45+ pass game'); no derivation found in reports/",
+  "readers": [
+   "scripts/model.py:520 (_mark_noise: the game is noise)",
+   "scripts/model.py:725 (recent_team: the team's pass-attempt mean leaves such games out when 3+ others)"
+  ],
+  "positions": [
+   "RB",
+   "WR",
+   "TE"
+  ],
+  "objective": "F1 served-number input: scored on the Base number (own_model refitted each week on earlier weeks, rolling origin 2021-26), RB+WR+TE rows together where the constant is one number for all three, per position where it is per position or reads one position only; cells: position, week band, the control's top 24/36/12 against the rest, and the event rows (a teammate out: stored vacated > 0; a 45+ pass game in the window: the rows the BIG_PASS_GAME=999 run moves). Matrix fields are rebuilt by matrix.week_rows under the value (in memory; b_rows.py's machinery) and a variant column = stored + (variant - reference rebuild). Miss size = MAE against actual league points on identical rows, paired, SE clustered by team-game; beside it close-pair pick-right (control's top 24 RB / 36 WR / 12 TE, both numbers within 3). A passer moves Blend inputs (vol and what is built on it): needs a Blend rebuild."
+ },
+ "model.RB_CORE_SHARE": {
+  "family": "F1",
+  "origin": "set with the RB carry-share noise change; no grid in reports/",
+  "readers": [
+   "scripts/model.py:555 core_backs()"
+  ],
+  "positions": [
+   "RB"
+  ],
+  "objective": "F1 served-number input: scored on the Base number (own_model refitted each week on earlier weeks, rolling origin 2021-26), RB+WR+TE rows together where the constant is one number for all three, per position where it is per position or reads one position only; cells: position, week band, the control's top 24/36/12 against the rest, and the event rows (a teammate out: stored vacated > 0; a 45+ pass game in the window: the rows the BIG_PASS_GAME=999 run moves). Matrix fields are rebuilt by matrix.week_rows under the value (in memory; b_rows.py's machinery) and a variant column = stored + (variant - reference rebuild). Miss size = MAE against actual league points on identical rows, paired, SE clustered by team-game; beside it close-pair pick-right (control's top 24 RB / 36 WR / 12 TE, both numbers within 3). A passer moves Blend inputs (vol and what is built on it): needs a Blend rebuild. Judged on RB rows (only a back's noise mark reads it); WR/TE rows move only through teammates' vacated roles and are reported as a cell."
+ },
+ "model.RANK_RATIO": {
+  "family": "F1",
+  "origin": "scripts/role_eval.py section 0 (0 against 0.9 only), reports/research_noise_by_usage.md",
+  "readers": [
+   "scripts/model.py:513 _mark_noise()"
+  ],
+  "positions": [
+   "RB",
+   "WR",
+   "TE"
+  ],
+  "objective": "F1 served-number input: scored on the Base number (own_model refitted each week on earlier weeks, rolling origin 2021-26), RB+WR+TE rows together where the constant is one number for all three, per position where it is per position or reads one position only; cells: position, week band, the control's top 24/36/12 against the rest, and the event rows (a teammate out: stored vacated > 0; a 45+ pass game in the window: the rows the BIG_PASS_GAME=999 run moves). Matrix fields are rebuilt by matrix.week_rows under the value (in memory; b_rows.py's machinery) and a variant column = stored + (variant - reference rebuild). Miss size = MAE against actual league points on identical rows, paired, SE clustered by team-game; beside it close-pair pick-right (control's top 24 RB / 36 WR / 12 TE, both numbers within 3). A passer moves Blend inputs (vol and what is built on it): needs a Blend rebuild."
+ },
+ "model.RB_INFLATED_JUMP": {
+  "family": "F1",
+  "origin": "set with the RB carry-share noise change; no grid in reports/",
+  "readers": [
+   "scripts/model.py:507 _mark_noise() (RB; receivers use a literal 0.06, not registered)"
+  ],
+  "positions": [
+   "RB"
+  ],
+  "objective": "F1 served-number input: scored on the Base number (own_model refitted each week on earlier weeks, rolling origin 2021-26), RB+WR+TE rows together where the constant is one number for all three, per position where it is per position or reads one position only; cells: position, week band, the control's top 24/36/12 against the rest, and the event rows (a teammate out: stored vacated > 0; a 45+ pass game in the window: the rows the BIG_PASS_GAME=999 run moves). Matrix fields are rebuilt by matrix.week_rows under the value (in memory; b_rows.py's machinery) and a variant column = stored + (variant - reference rebuild). Miss size = MAE against actual league points on identical rows, paired, SE clustered by team-game; beside it close-pair pick-right (control's top 24 RB / 36 WR / 12 TE, both numbers within 3). A passer moves Blend inputs (vol and what is built on it): needs a Blend rebuild. Judged on RB rows."
+ },
+ "model.CORE_MIN_GAMES": {
+  "family": "F1",
+  "origin": "no derivation found in reports/",
+  "readers": [
+   "scripts/model.py:466 core_receivers()",
+   "scripts/model.py:555 core_backs()"
+  ],
+  "positions": [
+   "RB",
+   "WR",
+   "TE"
+  ],
+  "objective": "F1 served-number input: scored on the Base number (own_model refitted each week on earlier weeks, rolling origin 2021-26), RB+WR+TE rows together where the constant is one number for all three, per position where it is per position or reads one position only; cells: position, week band, the control's top 24/36/12 against the rest, and the event rows (a teammate out: stored vacated > 0; a 45+ pass game in the window: the rows the BIG_PASS_GAME=999 run moves). Matrix fields are rebuilt by matrix.week_rows under the value (in memory; b_rows.py's machinery) and a variant column = stored + (variant - reference rebuild). Miss size = MAE against actual league points on identical rows, paired, SE clustered by team-game; beside it close-pair pick-right (control's top 24 RB / 36 WR / 12 TE, both numbers within 3). A passer moves Blend inputs (vol and what is built on it): needs a Blend rebuild."
+ },
+ "model.BIG_FAVOURITE": {
+  "family": "F2",
+  "origin": "rule 2's wording ('favoured by 7+'); no derivation found in reports/",
+  "readers": [
+   "scripts/model.py:2253 (the volume_risk flag; no number reads it: scripts/waivers.py:3438 only copies the flag's text)"
+  ],
+  "positions": [
+   "WR",
+   "TE"
+  ],
+  "objective": "F2 display trigger. Candidate rows: graded WR and TE rows 2021-26 with a stored spread who are the 3rd or later WR / 2nd or later TE of their team that week, ranked by stored vol (the weighted-share volume; a stand-in for model._depth_rank, which ranks the live role window and cannot be replayed row by row). Flag: spread >= the cut. Hit: the risk came true, actual league points below the control Base number (the module publishes no rate, so this is the definition, fixed here before any score). Excess hits per candidate row = flag x (hit - the position's candidate hit rate on earlier seasons), paired against today's cut, clustered by team-game; hit rate, lift and flagged count per season; under 300 flagged rows 2021-26 is thin: no value. Seasons 2021-26 (2020 only seeds the base rate)."
+ },
+ "own_model.USAGE_HL": {
+  "family": "F1",
+  "origin": "adopted 27 Nov 2026 on the sound path (own_model.py:398 comment); reports/redo_r4_base_priors.md left it out of its grids",
+  "readers": [
+   "scripts/own_model.py:593 (History.usage_hl override)",
+   "scripts/own_model.py:911 (the availability-adjusted shares)"
+  ],
+  "positions": [
+   "RB",
+   "TE"
+  ],
+  "objective": "F1 on the Base number per position (a variant = own_model with USAGE_HL changed in memory, every om_* field re-made, Base refitted weekly; Stage 11's machinery). Not wired here: scripts/own_model.py is the integrator's. A passer needs a FIELDS_VERSION bump, repack, Base refit and a Blend rebuild."
+ },
+ "own_model.LEVEL_PPO_PRIOR": {
+  "family": "F4",
+  "origin": "reports/research_2026_11_28.md (level fields: 'computed, not inputs (none passed)')",
+  "readers": [
+   "scripts/own_model.py:965 (om_ppo; om_hiue reads om_ppo; neither is in own_model.FEATURES or the Blend's field lists)"
+  ],
+  "positions": [
+   "RB",
+   "WR",
+   "TE"
+  ],
+  "objective": "F4: no served model reads the field (own_model.FEATURES has none of them for any position; grep below). Scored as an added Base input: Base + the field re-made under each grid value, nested pick against today's value as control, and the added input at today's value against plain Base. Ends MOOT or MEASURED-STANDS; never in the switch."
+ },
+ "own_model.LEVEL_TOP": {
+  "family": "F4",
+  "origin": "reports/research_2026_11_28.md; P80 of om_shr on graded rows 2021-26 (a measured percentile, but of a field nothing reads)",
+  "readers": [
+   "scripts/own_model.py:974 (om_top; not in own_model.FEATURES)"
+  ],
+  "positions": [
+   "RB",
+   "WR",
+   "TE"
+  ],
+  "objective": "F4: no served model reads the field (own_model.FEATURES has none of them for any position; grep below). Scored as an added Base input: Base + the field re-made under each grid value, nested pick against today's value as control, and the added input at today's value against plain Base. Ends MOOT or MEASURED-STANDS; never in the switch."
+ },
+ "own_model.BRK_K": {
+  "family": "F4",
+  "origin": "own_model.py:991 comment 'tested, not an input' (reports/own_model_breakout.json)",
+  "readers": [
+   "scripts/own_model.py:1074,1076 (b_brk, b_yaco: not kept as om_* fields)",
+   "scripts/own_model_breakout.py:99 (research copy)"
+  ],
+  "positions": [
+   "RB"
+  ],
+  "objective": "F4: no served model reads the field (own_model.FEATURES has none of them for any position; grep below). Scored as an added Base input: Base + the field re-made under each grid value, nested pick against today's value as control, and the added input at today's value against plain Base. Ends MOOT or MEASURED-STANDS; never in the switch."
+ }
+}
