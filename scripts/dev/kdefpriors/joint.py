@@ -5,6 +5,8 @@ joint_nested_served (reports/research_kdef_priors.md, "The joint primary").
     python scripts/dev/kdefpriors/joint.py sigma        # elim_late re-made, the served DEF number scored
     python scripts/dev/kdefpriors/joint.py joint        # the primary and its registered diagnostics, K and DEF
     python scripts/dev/kdefpriors/joint.py switch       # derived_kdef.ON patched on: the rows it makes = the arm's
+    KDP_OUT=<scratch> python scripts/dev/kdefpriors/joint.py minus-two   # calib-season round 3: the switch as it
+        ships (owner, 28 Dec 2026: "On, minus the two shaky ones"), idea kdef_on_minus_two
 
 Research only (numpy offline); no build loads this. The walk is kd_walk's (own_model_eval.walk_window).
 
@@ -320,10 +322,82 @@ def switch(lab):
     RES.write_text(json.dumps(allres, indent=1, sort_keys=True) + "\n")
 
 
+# ---------------------------------------------------------------------- calib-season round 3: on, minus two
+R3 = KD.ROOT / "reports" / "registry" / "calib_season_r3_20261228.jsonl"
+R3_IDEA = "kdef_on_minus_two"
+
+
+def nq_def(lab, nq, **k):
+    """The served DEF number at NQ_VET_STARTS = nq, elim_late as stored (team_state.SIGMA stays out)."""
+    return DP.predict(lab, nq, **k)
+
+
+def minus_two(lab):
+    """The registered primary joint_nested_served_minus_two and its diagnostics: K arm K_DECAY and K_TEAM_GAMES,
+    DEF arm NQ_VET_STARTS alone (elim_late as stored), each at its nested value for the season (already derived,
+    nothing tuned again); own_model.ridge as on this branch (QB 1000, DEF 100) in both arms (ridge=None reads it).
+    Run with KDP_OUT on a fresh folder: the shared .cache/kdefpriors control was fitted at DEF ridge 1."""
+    import own_model as OM
+    reg = P.Registry(R3)
+    D, r = lab.D, res()
+    srv = r["def"]["served"]["NQ_VET_STARTS"]
+    nq = {int(y): int(v) for y, v in srv["picks_by_season"].items()}
+    nq6 = {int(y): int(v) for y, v in srv["six_season_only"]["picks"].items()}
+    kp = KP.k_passers()
+    base = {"K": lab.control("K"), "DEF": lab.control("DEF")}
+
+    def d_arm(picks):
+        return splice(lab, "DEF", {s: picks.get(s, DP.TODAY) for s in P.seasons_for("DEF", wide=True)},
+                      lambda v: nq_def(lab, v))
+    arm = {"K": k_arm(lab, kp), "DEF": d_arm(nq)}
+    out = {"ridge": {p: OM.ridge(p) for p in ("K", "DEF", "QB")},
+           "arms": {"K": {c: {"picks": {y: KP.lab_of(v) for y, v in x["picks"].items()}, "2027": KP.lab_of(x["next"])}
+                          for c, x in kp.items()},
+                    "DEF": {"own_model.NQ_VET_STARTS": {"picks": nq, "2027": 1},
+                            "elim_late": "the stored field (team_state.SIGMA out)"}}}
+    for p in ("K", "DEF"):
+        ctl = KD.score(lab, p, base[p], base[p], boot=0)["pooled"]
+        if ctl["gain"] != 0:
+            raise AssertionError(f"control {p} scored {ctl['gain']}, not exactly 0")
+        x = full(lab, p, base[p], arm[p])
+        x["control"] = {"gain": ctl["gain"], "exactly_zero": True}
+        pr = x.get("pick_right") or {}
+        x["pick_right_stop"] = bool(pr.get("z") is not None and pr["z"] < -2)
+        below = sorted(y for y, d in x["seasons"].items()
+                       if int(y) >= P.POOLED_ONLY_BEFORE and d.get("z") is not None and d["z"] < -2)
+        path = (x.get("verdict") or {}).get("path")
+        x["seasons_below_minus_2"] = below
+        x["ship"] = ("off: to the owner" if (not path or len(below) >= 2 or x["pick_right_stop"]) else
+                     "on with a season guard" if below else "on")
+        out[p] = x
+        KD.log("MINUS-TWO", p, "pooled", x["pooled"]["pct"], x["pooled"]["z"], "six", x["pooled_2021_26"]["pct"],
+               x["pooled_2021_26"]["z"], "pick-right", pr.get("diff"), pr.get("z"), "targeted", x["targeted"].get("n"),
+               x["targeted"].get("z"), path, below, x["ship"])
+    st27 = {}
+    for c, x in kp.items():
+        st27.update(KP.settings(c, x["next"]))
+    diag = {"held_2027_values": {"K": brief(KD.score(lab, "K", base["K"], lab.predict("K", st27))),
+                                 "DEF": brief(KD.score(lab, "DEF", base["DEF"], nq_def(lab, 1)))},
+            "six_season_only": {"K": brief(KD.score(lab, "K", base["K"], k_arm(lab, k_six()), seasons=KD.SIX)),
+                                "DEF": brief(KD.score(lab, "DEF", base["DEF"], d_arm(nq6), seasons=KD.SIX))},
+            "pick_right_close1": {p: KD.clean(KD.pick_right(D, base[p], arm[p], lab.mask(p), close=1.0))
+                                  for p in ("K", "DEF")}}
+    out, diag = KD.clean(out), KD.clean(diag)
+    reg.record(R3_IDEA, "joint_nested_served_minus_two", out)
+    for d, x in diag.items():
+        reg.record(R3_IDEA, d, x)
+        for p in ("K", "DEF"):
+            y = x.get(p) or {}
+            KD.log(d, p, (y.get("pooled") or {}).get("pct"), (y.get("pooled") or {}).get("z"), y.get("diff"), y.get("z"),
+                   (y.get("pick_right") or {}).get("diff"), (y.get("pick_right") or {}).get("z"))
+    (Path(KD.OUT) / "minus_two.json").write_text(json.dumps({"primary": out, "diagnostics": diag}, indent=1,
+                                                            sort_keys=True, default=str) + "\n")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "register":
         register()
     else:
         L = KD.Lab()
-        {"sigma": sigma, "joint": joint, "switch": switch}[cmd](L)
+        {"sigma": sigma, "joint": joint, "switch": switch, "minus-two": minus_two}[cmd](L)
