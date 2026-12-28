@@ -22,6 +22,10 @@
  "model.BIG_PASS_GAME": {
   "today": 45,
   "grid": [
+   20,
+   24,
+   27,
+   30,
    33,
    36,
    39,
@@ -41,6 +45,8 @@
  "model.RB_CORE_SHARE": {
   "today": 0.3,
   "grid": [
+   0.0,
+   0.05,
    0.1,
    0.15,
    0.2,
@@ -51,14 +57,19 @@
    0.5,
    0.6
   ],
-  "how": "model.RB_CORE_SHARE set in memory (core_backs)."
+  "how": "model.RB_CORE_SHARE set in memory (core_backs).",
+  "bound": [
+   0.0
+  ]
  },
  "model.RANK_RATIO": {
   "today": 0.9,
   "grid": [
    0.0,
    0.3,
+   0.4,
    0.5,
+   0.6,
    0.7,
    0.8,
    0.9,
@@ -83,10 +94,14 @@
    0.125,
    0.15,
    0.2,
-   0.3
+   0.3,
+   0.4,
+   0.5,
+   1.0
   ],
   "bound": [
-   0.0
+   0.0,
+   1.0
   ],
   "how": "model.RB_INFLATED_JUMP set in memory (_mark_noise, RB only). 0 = only the 1.5x test is left."
  },
@@ -145,7 +160,10 @@
     8,
     10,
     12,
-    16
+    16,
+    24,
+    32,
+    48
    ],
    "TE": [
     2,
@@ -156,7 +174,10 @@
     8,
     10,
     12,
-    16
+    16,
+    24,
+    32,
+    48
    ]
   },
   "how": "own_model.USAGE_HL set in memory, every om_* field re-made, Base refitted weekly. Walk i sets each position to its i-th value (Base is one model per position, so the positions do not touch); judged per position. WR has no entry (it reads the last-6 mean) and is not walked."
@@ -222,6 +243,50 @@
     3.5
    ],
    "why": "first unrecorded read: the 2027 pick (all candidates) sat on the lower edge 3.0; extended down by the step to 0 (0 = any favourite; below it the flag would mark underdogs, which is not rule 2) with a half-step either side of 3"
+  },
+  {
+   "constant": "model.BIG_PASS_GAME",
+   "added": [
+    20,
+    24,
+    27,
+    30
+   ],
+   "why": "first unrecorded read (c_score_r1.txt): the 2027 pick sat on the lower edge 33; extended down by the step to 20 (at 20 nearly every game is a 'big pass game', so every game is weighted alike and the team mean falls back to all games)"
+  },
+  {
+   "constant": "model.RB_CORE_SHARE",
+   "added": [
+    0.0,
+    0.05
+   ],
+   "why": "first unrecorded read (c_score_r1.txt): the 2027 pick (RB rows) sat on the lower edge 0.10; extended to 0 (0 = every back with 3 games is core; nothing lies below)"
+  },
+  {
+   "constant": "model.RB_INFLATED_JUMP",
+   "added": [
+    0.4,
+    0.5,
+    1.0
+   ],
+   "why": "first unrecorded read (c_score_r1.txt): the 2027 pick sat on the upper edge 0.30; extended up; 1.0 = no carry-share jump can reach it, the RB inflated-role mark off (nothing lies beyond)"
+  },
+  {
+   "constant": "model.RANK_RATIO",
+   "added": [
+    0.4,
+    0.6
+   ],
+   "why": "first unrecorded read (c_score_r1.txt): the 2027 pick 0.5 is inside the grid: half-step refine either side"
+  },
+  {
+   "constant": "own_model.USAGE_HL",
+   "added": [
+    24,
+    32,
+    48
+   ],
+   "why": "first unrecorded read (c_score_r1.txt): RB's 2027 pick sat on the upper edge 16; extended up (TE walked at the same values)"
   }
  ]
 }
