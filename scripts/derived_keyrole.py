@@ -37,6 +37,9 @@ DERIVED = {
     "spikes.SHARE_STEP": {"WR": 0.025, "TE": 0.025, "RB": 0.03},    # today WR 0.07, TE 0.07, RB 0.12
     "returns.LEAD": {"RB": 0.10, "WR": 0.10, "TE": 0.04},           # today RB 0.30, WR 0.15, TE 0.12
     "returns.INFLATED": {"RB": 0.0125, "WR": 0.00625, "TE": 0.0125},  # today RB 0.10, WR 0.05, TE 0.05
+    # not wired: integration (scripts/own_model.py is the integrator's; see the docstring)
+    "own_model.KAL_RATIOS": 0.04,     # today 0.02: the ratio behind om_b_kal (RB); KAL_RATIOS[0] and the "b_kal0.02" key
+    "own_model.TREND.form": 0.20,     # today 0.30: TREND["form"], the share of his level behind om_t_form_hot (WR)
 }
 # the names a reader asks for (scripts/spikes.py, scripts/returns.py); every other name in DERIVED is recorded only
 WIRED = ("spikes.SNAP_STEP", "spikes.SHARE_STEP", "returns.LEAD", "returns.INFLATED")

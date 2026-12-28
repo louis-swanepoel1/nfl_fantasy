@@ -123,8 +123,10 @@ def score(record=False):
         ctl_diff = float(np.nanmax(np.abs(preds[today] - base)))
         res[fam] = {"idea": idea, "control_max_abs_diff": ctl_diff,
                     "moved_inputs": {str(v): {p: moved[v][p]["inputs"] for p in POS3} for v in vs}}
-        if not any(moved[v][p]["inputs"] for v in vs for p in POS3):
-            res[fam]["outcome"] = "MOOT: no om_* field any position's Base reads moves at any grid value"
+        res[fam]["largest_number_move"] = float(max(np.nanmax(np.abs(preds[v] - base)) for v in vs))
+        if res[fam]["largest_number_move"] < 1e-6:
+            res[fam]["outcome"] = ("MOOT: no Base number moves at any grid value (largest move "
+                                   f"{res[fam]['largest_number_move']:.1e} points; fields differ by rounding only)")
             res[fam]["fields_moved"] = {str(v): {p: moved[v][p]["fields"] for p in POS3} for v in vs}
             if record:
                 A.record(idea, "nested_pick", res[fam])
@@ -191,6 +193,40 @@ def _slim(x):
     return {k: v for k, v in x.items() if k != "curve_seasons"}
 
 
+def joint(record=False):
+    """key_role.joint_A, the Base block: the own_model constants whose own primary passed with a new value (KALR at
+    RB, TFORM at WR), each at its season's nested pick, together. Base is one model per position and each constant
+    moves one position's inputs only, so the joint walk is the two paths side by side (no refit needed)."""
+    S._R = R = S.Ctx()
+    D, base = R.D, np.load(S.OUT / "base.npy")
+    res = json.loads((A.OUT / "a_walk_result.json").read_text())
+    pred = base.copy()
+    for fam, pos in (("KALR", "RB"), ("TFORM", "WR")):
+        for Y, v in res[fam][pos]["picks"].items():
+            k = (D.season == int(Y)) & (D.pos == pos)
+            pred[k] = np.load(S.OUT / f"pred_{S.fname(FAMS[fam][2][float(v)][0])}.npy")[k]
+    m = D.graded & np.isin(D.pos, ("RB", "WR")) & np.isin(D.season, A.SEASONS) & ~np.isnan(base) & ~np.isnan(pred)
+    la, lb = np.abs(base - D.actual), np.abs(pred - D.actual)
+    per = {Y: A.paired(la[m & (D.season == Y)], lb[m & (D.season == Y)], D.cluster[m & (D.season == Y)]) for Y in A.SEASONS}
+    t = m & (np.abs(pred - base) >= 0.05)
+    sub = A.paired(la[t], lb[t], D.cluster[t])
+    v = A.P.verdict(per, subset=sub, sound="measured settings of inputs the Base model already reads")
+    pr = {p: pick_right(D, base, pred, p, m) for p in ("RB", "WR")}
+    ok = bool(v["adopt"] and all((pr[p].get("z") is None or pr[p]["z"] >= -1.0) for p in pr))
+    out = {"block": "Base number (RB: KAL ratio; WR: TREND.form)", "per_season": per, "pooled": v.get("pooled"), "targeted": sub,
+           "verdict": v.get("verdict"), "path": v.get("path"), "guard": v.get("guard"), "pick_right": pr, "passes": ok}
+    A.save("a_joint_base.json", out)
+    print("joint base:", v.get("pooled"), "targeted", sub.get("n"), sub.get("z"), v.get("verdict"), v.get("path"),
+          {p: (pr[p]["control"], pr[p]["path"], pr[p]["z"]) for p in pr}, "passes", ok)
+    print("  seasons", {Y: (d.get("pct"), d.get("z")) for Y, d in per.items()})
+    if record:
+        rj = json.loads((A.OUT / "a_joint_returns.json").read_text())
+        A.record("key_role.joint_A", "joint_nested_served", {"base_block": out, "returns_block": rj,
+                 "passes": bool(ok and rj["cells"]["ALL"]["passes"]),
+                 "note": "two blocks on two numbers: returns.LEAD/INFLATED move only the later-weeks share factor, the own_model "
+                         "constants only the Base number; no row is in both"})
+
+
 if __name__ == "__main__":
     S.OUT.mkdir(parents=True, exist_ok=True)
     cmd = sys.argv[1]
@@ -200,5 +236,7 @@ if __name__ == "__main__":
         print("control walked")
     elif cmd == "vars":
         vars_(sys.argv[2:] or list(FAMS) + ["TU"])
+    elif cmd == "joint":
+        joint("--record" in sys.argv)
     else:
         score("--record" in sys.argv)
