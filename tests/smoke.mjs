@@ -2030,6 +2030,20 @@ try {
         }
       }
     }
+    // ---- One source per number, every view (owner, 28 Dec 2026: "Check the entire site. Not allowed") ----
+    // same: [{q, value, not?, where: [[view, selector] | ["js", expression]]}]: every view of one quantity prints
+    // `value` (the one field's text) and none prints a `not` value (what a second source would say). A "js" entry
+    // is a page expression returning text (Start/Sit's half, drawn with the page's own ssHalf).
+    for (const Q of expect.same || []) {
+      for (const [view, sel] of Q.where) {
+        let txt = "";
+        if (view === "js") txt = await page.evaluate(sel).catch(e => `JS error: ${e.message}`);
+        else { await go(view); txt = await page.$$eval(sel, els => els.map(e => e.textContent.replace(/\s+/g, " ").trim()).join(" | ")).catch(() => ""); }
+        if (!txt) { fail.push(`${scheme}: ${Q.q}: nothing at "${sel}" (${view})`); continue; }
+        if (!txt.includes(Q.value)) fail.push(`${scheme}: ${Q.q}: ${view} "${sel}" reads "${txt.slice(0, 160)}", the one field says "${Q.value}"`);
+        for (const x of Q.not || []) if (txt.includes(x)) fail.push(`${scheme}: ${Q.q}: ${view} "${sel}" prints "${x}", a number shown in two views that differs`);
+      }
+    }
     await startSitFlow(page, scheme, hasTrades);
     await ctx.close();
     if (expect.multi) await multiFlow(scheme, expect.multi);

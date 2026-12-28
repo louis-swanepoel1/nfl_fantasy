@@ -1659,6 +1659,35 @@ class Page(unittest.TestCase):
         self.assertEqual(t["me"], f"{b['score']['me']:.1f}")
         self.render(b, "team score, final", {"teamScore": {**t, "where": [["week", "#compare #grp-start"], ["wrap", "#wrap .wv-lede"]]}})
 
+    def test_one_source_every_view(self):
+        """Each number the audit found in two views (reports/one_source_audit.md) reads one field everywhere, on a
+        board whose second copies disagree on purpose: Wrap's "now N%" is the hero ring's matchup.win_prob (its own
+        copy says 55%); the median line's "N to play" is board.score's (its own count says 5); the FAAB tile is
+        waivers.faab_left (the plan's copy says $7); a player in doubt reads "13.8*" (his healthy number) on his row
+        and in Start/Sit, never value x chance (11.3)."""
+        b, _ = self.team_score_board()
+        live = b["wrap"]["live"]
+        live["matchup"]["win_prob_now"] = 0.55
+        live["median"] = {"rank": 4, "teams": 12, "margin": 3.2, "above": True, "my_left": 5}
+        b["waivers"]["plan"]["faab_left"] = 7.0
+        faab = f"${round(b['waivers']['faab_left'])}FAAB now"
+        golf = next(p for p in b["players"] if p["name"] == "Late Golf")
+        golf.update(in_doubt=True, healthy_pts=13.8, exp_pts=11.3, p_play=0.82,
+                    injury={**(golf.get("injury") or {}), "status": "Questionable"})
+        row = next(r for r in b["start_sit"]["rows"] if r["id"] == golf["id"])
+        row.update(v=11.3, h=13.8, d=1, pp=0.82, r={"p10": 0.0, "p50": 10.0, "p90": 25.0},
+                   rp={"p10": 5.0, "p50": 13.8, "p90": 27.0})
+        row.pop("x", None)
+        half = (f'(d => {{ d.innerHTML = ssHalf("a", {json.dumps(row)}, null, 40, []); return d.textContent.replace(/\\s+/g, " "); }})'
+                '(document.createElement("div"))')
+        same = [{"q": "win % this week", "value": "now 61%", "not": ["now 55%"], "where": [["wrap", "#wrap .wv-lede"]]},
+                {"q": "win % this week, ring", "value": "61", "where": [["week", "#matchup"]]},
+                {"q": "left to play, median line", "value": ", 1 to play", "not": [", 5 to play"], "where": [["wrap", "#wrap"]]},
+                {"q": "FAAB", "value": faab, "not": ["$7FAAB now"], "where": [["waivers", "#waivers .tile"]]},
+                {"q": "a player in doubt, this week", "value": "13.8*", "not": ["11.3"],
+                 "where": [["week", f'#compare [data-pid="{golf["id"]}"] summary'], ["js", half]]}]
+        self.render(b, "one source, every view", {"same": same})
+
     def test_no_board_score_prints_no_total(self):
         """A board built before board.score (another team's kept last-good board): no team total anywhere, no
         second computation, no JS error."""
