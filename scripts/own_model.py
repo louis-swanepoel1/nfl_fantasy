@@ -214,7 +214,7 @@ LABELS = {
     "om_xpts_imp": "Component points x team implied", "om_lead": "Lead back/receiver among those expected to play",
     "player_effect": "His own results against our number so far",
     "calib": "Median calibration", "qb_backup": "Not the expected starter: backup share",
-    "def_nq_late": "Opponent's new starter is a career backup",
+    "def_nq_late": "Opponent's new starter: no career start, a late pick",
     "ecr_wk_l": "Expert rank this week (log)", "ecr_wk_l2": "Expert rank this week (log, squared)",
     "ecr_wk_inv": "Expert rank this week (1/rank)", "ecr_wk_na": "Not in this week's expert ranks",
     "ecr_ros_l": "Expert rest-of-season rank (log)", "ecr_ros_l2": "Expert rest-of-season rank (log, squared)",

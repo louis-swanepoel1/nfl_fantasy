@@ -662,6 +662,91 @@ Brier of the playoff odds in weeks 1-9: 0.1639 at today's 4, 0.1638 at the optim
 - `DERIVED["team_state.SIGMA"] = 10.0`; reader: one line in `team_state.team_state()` (the `sigma=` handed to `simulate`); cached team states key on it while on (`_cache_key`). `tests/test_derived_kdef.py`: 26 tests, numpy hidden; 3 of 3 new mutations caught.
 - `export OPENBLAS_NUM_THREADS=1`; `ts_priors.py register | sims | refine | sims | score | sigma-register | sigma-flips | sigma-odds`; `joint.py register | sigma | joint | switch`; `t3_report.py`. About 15 minutes on 3 processes.
 
+
+## Switch-on, minus two (28 Dec 2026)
+
+Owner, 28 Dec 2026 (reports/owner_decisions.jsonl): "On, minus the two shaky ones (Recommended)": switch on job 3's
+derived K/DEF priors except `team_state.SIGMA` 10 and `kdef.RECENT_WEEKS` 0, which stay as today (13.0 and 3).
+Re-scored before switching on, as registered in `reports/registry/calib_season_r3_20261228.jsonl` (idea
+`kdef_on_minus_two`, primary `joint_nested_served_minus_two`, registered 10:26 UTC (12:26 SAST) at 2aceaeaf, before
+any score): the job's joint primary with the DEF arm `NQ_VET_STARTS` alone (`elim_late` the stored field) and
+`own_model.ridge` as on this branch (QB 1000, DEF 100) in both arms; K arm `K_DECAY` and `K_TEAM_GAMES`; each at
+its already-derived nested value for the season. `scripts/dev/kdefpriors/joint.py minus-two` (fresh `KDP_OUT`: the
+shared control was fitted at DEF ridge 1); result `reports/research_kdef_on_minus_two.json`. Controls scored exactly 0.
+
+**Miss size (MAE against fantasy points scored) and close-pair pick-right (within 3.0), pooled 2013-26 (seasons
+equal; 2013-20 pooled only):**
+
+| | MAE today → on | gain | z | 2021-26 alone | targeted rows (move 0.05+) | pick-right close 3.0 | verdict | ship rule |
+|---|---|---|---|---|---|---|---|---|
+| K | 3.6650 → 3.6651 | -0.003% | -0.07 | -0.004% (z -0.05) | 3,175 rows, -0.001% (z -0.02) | 55.63% → 55.61% (z -0.28) | sound | on |
+| DEF | 5.1546 → 5.1507 | +0.075% | +1.85 | +0.099% (z +1.29) | 1,119 rows, +0.42% (z +1.84) | 56.46% → 56.46% (z -0.08) | sound | on |
+
+**Every season (gain %, z):**
+
+| season | K | DEF |
+|---|---|---|
+| 2013* | 0.00 (0.00) | 0.00 (0.00) |
+| 2014* | -0.07 (-0.68) | -0.04 (-1.01) |
+| 2015* | -0.06 (-0.39) | +0.07 (+1.97) |
+| 2016* | +0.06 (+0.47) | +0.16 (+1.38) |
+| 2017* | -0.03 (-0.25) | +0.14 (+0.95) |
+| 2018* | +0.07 (+0.40) | +0.00 (+0.06) |
+| 2019* | +0.06 (+1.01) | +0.14 (+0.96) |
+| 2020* | -0.04 (-0.46) | -0.00 (-0.01) |
+| 2021 | +0.27 (+1.74) | 0.00 (0.00) |
+| 2022 | -0.23 (-1.43) | +0.13 (+0.88) |
+| 2023 | -0.10 (-0.84) | +0.05 (+0.78) |
+| 2024 | +0.11 (+0.62) | -0.01 (-0.25) |
+| 2025 | +0.04 (+0.20) | +0.12 (+0.43) |
+| 2026 | -0.12 (-0.36) | +0.33 (+0.94) |
+
+\* pooled only (owner, 25 Dec 2026: "Widen; old seasons pooled only"). No season below z -2 at either position; no
+season guard. Expected realised gain (× 0.15): K 0, DEF +0.011%.
+
+**Diagnostics:** held 2027 values for every season (what the switch serves): K +0.036% (z +1.19), DEF +0.10%
+(z +2.20); six seasons only (picks from 2021-26 alone): K -0.04% (z -0.70), DEF +0.015% (z +0.24); pick-right within
+1.0: K +0.01 pt (z +0.11), DEF -0.03 pt (z -0.31). `switch_end_to_end` (`joint.py minus-two-switch`): with ON the
+code's own `om_k_ppa` equals the held-2027 arm on every K row and `def_nq_late` the arm on all 108 new-starter rows;
+the SIGMA and RECENT_WEEKS readers hand back today's very object; today's rows 2020-26 made on (version 22) against
+the version-21 rows made off differ only in `om_k_ppa` (3,395 K rows), `def_nq_late` (16 DEF rows), `def_nq_r1`
+(7) and the skill rows' version field `om_fv`; `elim_late` and `playoff_prob` equal the stored fields on every row.
+
+**Ship rule, per position:** K on, DEF on (a path, no season below z -2, pooled pick-right z above -2). The seven
+card-only entries (`def_absences.CLIP`, `K_SHRINK`, five `def_components` settings; the spec's "eight, six" is a
+miscount) go on with them. `derived_kdef.ON = True`, ten entries.
+
+**Fields version and packs.** `own_model.FIELDS_VERSION` 21 → 22. No `data/training` pack stores `om_k_ppa`,
+`def_nq_late`, `def_nq_r1` or a version field (they are made by `own_model.add_fields` when rows load), so the
+repack is the committed packs byte for byte: nothing to commit. Offline row caches re-key on the version.
+
+**The live Blend loader at 22 (numpy hidden), data/models as on main (fitted at 21):** RB, WR and TE are all
+refused (`file_mismatch`: `champion_version` hashes `FIELDS_VERSION`) and fall back to own_model with the page
+warning. At 21 all three load. So this commit alone serves own_model at RB/WR/TE until task 3 rebuilds the exports
+at 22 (a blend-train push needs the owner's OK). Do not merge it without task 3's exports.
+
+**Boards, 12 teams, Week 16** (`scripts/dev/boards.py`, snapshot of the shared cache, network blocked, clock frozen
+Sat 26 Dec 2026 00:00 SAST; before = 139f3a8a; only scratch folders written). With the shipped tree (version 22)
+every RB/WR/TE number moves, by the fallback above. To isolate the switch, "after" is this tree with
+`FIELDS_VERSION` held at 21 (the switch on): **no QB, RB, WR or TE number moves** on any board.
+- **K:** 20 of the start/sit kickers move this week by up to 0.4 (Bass 9.0 → 9.4, McPherson 9.3 → 9.6, Moody
+  6.3 → 6.6); the K stream lists reorder (Slye and Dicker swap, Fitzgerald replaces Sauls); no K claim or bid changes.
+- **DEF:** 11 defenses move. Panthers 8.8 → 11.2 (their Week 16 opponent starts a quarterback with no career start,
+  a late pick); the rest -0.1 to -0.2 (Seahawks 8.8 → 8.6, Vikings 8.5 → 8.3).
+- **Streams, bids, plan steps:** the Panthers become the best DEF stream. Teams 2, 3, 4, 5, 9: "No move needed:
+  +2.6 to +6.9 pts, this week only: 0% to win either way" (a not-needed line; team 2's Panthers row "bid to win $1",
+  worth $19). Teams 1 and 7: "Stream Panthers not claimed" (plan skipped). Team 6: a playoffs number 7.2 → 7.3.
+  Team 8: a $25 go-for-it alternative's margin -0.7 → +0.7, same bid. No claim step is added or removed on any board;
+  no lineup, late swap or auto-sub changes.
+- **For the PM (page words, pre-existing logic, not fixed here):** team 1's waiver suggestion reads "K and DEF and DEF
+  hold: Little, Chiefs, Chiefs." (two DEF hold advices joined); teams 1 and 7 read "Keep Chiefs: no stream of
+  Panthers, only -7.6 this week over yours" (a negative gain shown as "only"). Both appear whenever a skipped DEF
+  stream and a hold advice coexist.
+
+**Words.** With `NQ_VET_STARTS` 1 a "late" new starter has no career start at all. The factor label (ledger only,
+never on the page) now reads "Opponent's new starter: no career start, a late pick"; CLAUDE.md's Adopted inputs line
+corrected (old line archived at the end of `reports/rules_detail.md`). No public board carries "career backup".
+
 ## Every variant
 
 `protocol.registry_table` of `reports/registry/kdef_priors_20261228.jsonl`: every registered variant and its result.
