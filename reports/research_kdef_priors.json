@@ -21529,6 +21529,72 @@
     }
    }
   },
+  "provenance": {
+   "K_BUCKET_D_measured": {
+    "mean try distance per bucket over the three seasons before": {
+     "2015": [
+      29.8,
+      44.4,
+      52.9
+     ],
+     "2018": [
+      30.0,
+      44.6,
+      53.0
+     ],
+     "2021": [
+      30.2,
+      44.5,
+      53.4
+     ],
+     "2024": [
+      30.3,
+      44.5,
+      53.6
+     ],
+     "2027": [
+      30.6,
+      44.5,
+      54.3
+     ]
+    },
+    "today": [
+     32.0,
+     44.5,
+     53.0
+    ]
+   },
+   "K_PTS": {
+    "class": "league setting, not a prior (no grid)",
+    "evidence": "own_model.k_fields: sc = {**K_PTS, **{k: v for k, v in (scoring or {}).items() if k in K_PTS}}; History.k_scoring is the live league's scoring_settings (own_model.py history_for, h.k_scoring = U.scoring). The league's values (fgm_30_39 3, fgm_40_49 4, fgm_50p 5, fgmiss -1) replace every entry; K_PTS is only the fallback when a history has no league.",
+    "outcome": "LEAGUE-SETTING"
+   },
+   "RECENT_WEEKS": "reports/new_kicker_fix.md (owner, 15 Dec 2026): 'he counts if he kicked for that team in the last RECENT_WEEKS (3) weeks'; chosen by hand.",
+   "all_K_constants": "Introduced together with om_k_ppa (the kicker inputs, reports/research_k_2026_12.md): chosen by hand, never gridded. None of research_k_2026_12.md, new_kicker_fix.md, new_kicker_review.md, kdef_odds_build.md, stage5_kdef_bars.md, stage11_base_priors.md names a K_* constant; Stage 11 walked K rows but varied no K_* constant. git log -S on this shallow clone cannot date the first commit.",
+   "league_50_plus_share_of_tries": {
+    "2015": 0.149,
+    "2018": 0.153,
+    "2021": 0.161,
+    "2024": 0.202,
+    "2027": 0.248,
+    "today_K_LONG_PRIOR_share": 0.15
+   }
+  },
+  "switch": {
+   "DERIVED": {
+    "kdef.RECENT_WEEKS": 0,
+    "own_model.K_DECAY": 0.45,
+    "own_model.K_TEAM_GAMES": 6
+   },
+   "ON": false,
+   "after_wiring": "kd_walk.py K DEF re-run on rows re-made by the edited own_model: control equals the six-season walk and the saved wide control to the bit",
+   "file": "scripts/derived_kdef.py",
+   "switch_on_needs": [
+    "own_model.FIELDS_VERSION bump and data/training repack (om_k_ppa on K rows moves)",
+    "no blend-train rebuild (no Blend store reads om_k_ppa)",
+    "the owner's word"
+   ]
+  },
   "window": {
    "cells": {
     "20+ career tries": 5577,
