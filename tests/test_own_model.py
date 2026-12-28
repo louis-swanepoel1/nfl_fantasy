@@ -323,11 +323,14 @@ class DefenseNewQB(unittest.TestCase):
 
     def test_input_and_tiers(self):
         self.assertIn("def_nq_late", OM.FEATURES["DEF"])
-        self.assertEqual(OM.qb_tier(None, 0), "late")
-        self.assertEqual(OM.qb_tier(150, 3), "late")
-        self.assertEqual(OM.qb_tier(80, 3), "mid")
-        self.assertEqual(OM.qb_tier(4, 0), "r1")            # a high-pick rookie isn't a career backup
-        self.assertEqual(OM.qb_tier(250, 40), "vet")        # nor is a veteran with 16+ starts
+        with mock.patch.object(OM.DK, "ON", False):        # today's NQ_VET_STARTS 16
+            self.assertEqual(OM.qb_tier(None, 0), "late")
+            self.assertEqual(OM.qb_tier(150, 3), "late")
+            self.assertEqual(OM.qb_tier(80, 3), "mid")
+            self.assertEqual(OM.qb_tier(4, 0), "r1")            # a high-pick rookie isn't a career backup
+            self.assertEqual(OM.qb_tier(250, 40), "vet")        # nor is a veteran with 16+ starts
+        # shipped (derived_kdef on, owner 28 Dec 2026): NQ_VET_STARTS 1, one career start makes a veteran
+        self.assertEqual((OM.qb_tier(None, 0), OM.qb_tier(150, 3), OM.qb_tier(4, 0)), ("late", "vet", "r1"))
 
     def test_career_backup_first_start(self):
         d = OM.add_fields(self._rows("qb2"), self._hist())[-1]
