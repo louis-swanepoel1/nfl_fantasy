@@ -1,0 +1,42 @@
+{
+ "qb_avail.BLOWOUT": [
+  5.5,
+  6.0,
+  7.0
+ ],
+ "qb_avail.K_CELL": [
+  3.75,
+  7.5,
+  15.0
+ ],
+ "qb_avail.K_STATUS": [
+  1.25,
+  3.75,
+  7.5,
+  15.0
+ ],
+ "qb_quality.MIN_DB": [
+  2,
+  4,
+  6
+ ],
+ "qb_quality.OPP_SHRINK": [
+  300,
+  600
+ ],
+ "qb_quality.PPT_EFFECT": [
+  0.7,
+  0.9,
+  1.1
+ ],
+ "qb_quality.SEASON_DECAY": [
+  0.15,
+  0.25,
+  0.35
+ ],
+ "qb_quality.TEAM_TGT_SLOPE": [
+  12.5,
+  15.5,
+  18.5
+ ]
+}
