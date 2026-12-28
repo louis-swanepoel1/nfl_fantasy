@@ -3,6 +3,13 @@
  "spikes.SNAP_STEP": {
   "today": 0.15,
   "grid": [
+   -0.1,
+   -0.05,
+   -0.025,
+   0.0,
+   0.0125,
+   0.025,
+   0.0375,
    0.05,
    0.075,
    0.1,
@@ -22,6 +29,13 @@
   },
   "grid": {
    "RB": [
+    -0.04,
+    -0.02,
+    -0.01,
+    0.0,
+    0.01,
+    0.02,
+    0.03,
     0.04,
     0.06,
     0.08,
@@ -33,6 +47,16 @@
     0.26
    ],
    "WR": [
+    -0.03,
+    -0.02,
+    -0.01,
+    -0.005,
+    0.0,
+    0.005,
+    0.01,
+    0.015,
+    0.02,
+    0.025,
     0.03,
     0.04,
     0.05,
@@ -44,6 +68,16 @@
     0.15
    ],
    "TE": [
+    -0.03,
+    -0.02,
+    -0.01,
+    -0.005,
+    0.0,
+    0.005,
+    0.01,
+    0.015,
+    0.02,
+    0.025,
     0.03,
     0.04,
     0.05,
@@ -264,5 +298,68 @@
    0.7
   ]
  },
- "extensions": []
+ "extensions": [
+  {
+   "constant": "spikes.SNAP_STEP",
+   "pos": null,
+   "added": [
+    -0.1,
+    -0.05,
+    -0.025,
+    0.0,
+    0.0125,
+    0.025,
+    0.0375
+   ],
+   "why": "first read picked the lower edge at every position; extended below it by the grid step until the curve can fall, half-steps added in the same pass"
+  },
+  {
+   "constant": "spikes.SHARE_STEP",
+   "pos": "RB",
+   "added": [
+    -0.04,
+    -0.02,
+    -0.01,
+    0.0,
+    0.01,
+    0.02,
+    0.03
+   ],
+   "why": "first read picked the lower edge at every position; extended below it by the grid step until the curve can fall, half-steps added in the same pass"
+  },
+  {
+   "constant": "spikes.SHARE_STEP",
+   "pos": "WR",
+   "added": [
+    -0.03,
+    -0.02,
+    -0.01,
+    -0.005,
+    0.0,
+    0.005,
+    0.01,
+    0.015,
+    0.02,
+    0.025
+   ],
+   "why": "first read picked the lower edge at every position; extended below it by the grid step until the curve can fall, half-steps added in the same pass"
+  },
+  {
+   "constant": "spikes.SHARE_STEP",
+   "pos": "TE",
+   "added": [
+    -0.03,
+    -0.02,
+    -0.01,
+    -0.005,
+    0.0,
+    0.005,
+    0.01,
+    0.015,
+    0.02,
+    0.025
+   ],
+   "why": "first read picked the lower edge at every position; extended below it by the grid step until the curve can fall, half-steps added in the same pass"
+  }
+ ]
 }
