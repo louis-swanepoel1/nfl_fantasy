@@ -47,6 +47,11 @@ def _nudge():
     return m.factor("OPP", "WR")
 
 
+def _depth_flag():
+    """A 3.5-point favourite: under today's 7, over the derived cut (group C: rule 2's depth flag)."""
+    return model.volume_risk_spread(3.5)
+
+
 def _games(snaps, shares, key="share"):
     return [{"played": True, "healthy": True, "snap": s, key: x} for s, x in zip(snaps, shares)]
 
@@ -85,11 +90,12 @@ READERS = {   # wired name -> the synthetic readings its wrap decides
     "model.SHARE_WEIGHTS": [_weights],
     "model.TEAM_WINDOW": [_team_base],
     "rule1.MATCHUP_CAP": [_nudge],
+    "model.BIG_FAVOURITE": [_depth_flag],
 }
 TODAY = {"spikes.SNAP_STEP": lambda: spikes.SNAP_STEP, "spikes.SHARE_STEP": lambda: spikes.SHARE_STEP,
          "returns.LEAD": lambda: R.LEAD, "returns.INFLATED": lambda: R.INFLATED,
          "model.SHARE_WEIGHTS": lambda: model.SHARE_WEIGHTS, "model.TEAM_WINDOW": lambda: model.TEAM_WINDOW,
-         "rule1.MATCHUP_CAP": lambda: model.MATCHUP_CAP}
+         "rule1.MATCHUP_CAP": lambda: model.MATCHUP_CAP, "model.BIG_FAVOURITE": lambda: model.BIG_FAVOURITE}
 
 
 def _read():
@@ -118,6 +124,12 @@ class Off(unittest.TestCase):
         self.assertEqual(plain["model.SHARE_WEIGHTS"][0][0], [4, 3 * model.NOISE_WEIGHT, 2, 1])
         self.assertEqual(plain["model.TEAM_WINDOW"], [[40.0, 34.0]])
         self.assertEqual(plain["rule1.MATCHUP_CAP"], [1.1])
+        self.assertEqual(plain["model.BIG_FAVOURITE"], [False])
+
+    def test_todays_depth_flag_cut_is_the_old_comparison(self):
+        # the old line: spread is None or spread < BIG_FAVOURITE -> no flag
+        for spread in (None, -3.0, 0.0, 6.5, 7.0, 7.5, 14.0):
+            self.assertIs(model.volume_risk_spread(spread), not (spread is None or spread < model.BIG_FAVOURITE))
 
     def test_todays_cap_is_the_old_literal_to_the_bit(self):
         self.assertEqual((1 - model.MATCHUP_CAP, 1 + model.MATCHUP_CAP), (0.9, 1.1))
@@ -126,7 +138,7 @@ class Off(unittest.TestCase):
 
     def test_no_bare_reader_is_left_in_model(self):
         src = (ROOT / "scripts" / "model.py").read_text()
-        for bare in ("[:TEAM_WINDOW]", "zip(SHARE_WEIGHTS", "max(0.9, min(1.1"):
+        for bare in ("[:TEAM_WINDOW]", "zip(SHARE_WEIGHTS", "max(0.9, min(1.1", "< BIG_FAVOURITE"):
             self.assertNotIn(bare, src, f"{bare}: a reader that skips the switch")
         self.assertEqual(src.count("[:team_window()]"), 3)
 
@@ -162,6 +174,8 @@ class On(unittest.TestCase):
             self.assertEqual(_weights()[0], [1.0, 1.2 * model.NOISE_WEIGHT, 1.2 ** 2, 1.2 ** 3])
             self.assertEqual(_team_base(), [60.0, 36.0])
             self.assertEqual(_nudge(), 1.0)
+            self.assertIs(_depth_flag(), True)
+            self.assertIs(model.volume_risk_spread(0.5), False)
 
     def test_not_wired_names_have_no_reader(self):
         for name in DK.DERIVED:

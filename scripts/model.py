@@ -52,6 +52,13 @@ def matchup_cap() -> float:
     return _DKR.get("rule1.MATCHUP_CAP", MATCHUP_CAP)
 BIG_PASS_GAME = 45         # rule 3
 BIG_FAVOURITE = 7.0        # rule 2
+
+
+def volume_risk_spread(spread) -> bool:
+    """Rule 2: is his team favoured by enough for the depth flag? (derived cut behind derived_keyrole, off)"""
+    return spread is not None and not spread < _DKR.get("model.BIG_FAVOURITE", BIG_FAVOURITE)
+
+
 INACTIVES_BEFORE = timedelta(minutes=90)
 LAST_REG_WEEK = 17         # fantasy season ends with Week 17
 PLAYOFF_WEEKS = (15, 16, 17)
@@ -2250,7 +2257,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
 
     # ---- rule 2: depth on a big favourite -----------------------------------
     for p in players:
-        if p["pos"] not in ("WR", "TE") or p["spread"] is None or p["spread"] < BIG_FAVOURITE:
+        if p["pos"] not in ("WR", "TE") or not volume_risk_spread(p["spread"]):
             continue
         rank, ahead = _depth_rank(inp, ctx, p, role_cache)
         p["depth_rank"] = rank

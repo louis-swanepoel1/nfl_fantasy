@@ -54,11 +54,13 @@ DERIVED = {
     "model.SHARE_WEIGHTS": [1.2 ** i for i in range(4)],   # today [4, 3, 2, 1]: geometric, r = 1.2 (1, 1.2, 1.44, 1.728)
     "model.TEAM_WINDOW": 1,                                # today 5 games
     "rule1.MATCHUP_CAP": 0.0,                              # today 0.10 (model.MATCHUP_CAP): 0 = no matchup nudge
+    # group C (scripts/model.py: volume_risk_spread())
+    "model.BIG_FAVOURITE": 1.0,                            # today 7.0 points: rule 2's depth flag on any favourite
 }
 # the names a reader asks for (scripts/spikes.py, scripts/returns.py, scripts/model.py); every other name in DERIVED
 # is recorded only
 WIRED = ("spikes.SNAP_STEP", "spikes.SHARE_STEP", "returns.LEAD", "returns.INFLATED",
-         "model.SHARE_WEIGHTS", "model.TEAM_WINDOW", "rule1.MATCHUP_CAP")
+         "model.SHARE_WEIGHTS", "model.TEAM_WINDOW", "rule1.MATCHUP_CAP", "model.BIG_FAVOURITE")
 
 
 def get(name: str, today):
