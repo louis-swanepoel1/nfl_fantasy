@@ -3,6 +3,7 @@ cache, no numpy."""
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import textwrap
@@ -342,6 +343,236 @@ class RulesSplit(unittest.TestCase):
             t = DC.targets(Path(d))
             self.assertEqual(t[:3], ["CLAUDE.md", ".claude/rules/auto-subs.md", ".claude/rules/page.md"])
             self.assertIn("reports/rules_detail.md", t)
+
+
+ARCH_CLAUDE = "# Title\n- keep rule `keep.x`\n- old rule `gone.y` at 3%\n"
+ARCH_RULES = '---\npaths:\n  - "scripts/x.py"\n---\n- rules line `r.z` at 4 days\n- second rules line\n'
+
+
+def archive_case(new_claude="# Title\n- keep rule `keep.x`\n", new_rules=ARCH_RULES, archive=None):
+    """New and old files (path -> text) for docs_check.check: the old CLAUDE.md and rules file above."""
+    new = {"CLAUDE.md": new_claude, ".claude/rules/page.md": new_rules, "reports/rules_detail.md": "# Detail\n",
+           "BACKLOG.md": "# Backlog\n", "reports/backlog_archive.md": "# Archive\n"}
+    new.update({f"reports/archive/{k}": v for k, v in (archive or {}).items()})
+    old = {"CLAUDE.md": ARCH_CLAUDE, "BACKLOG.md": "# Backlog\n", ".claude/rules/page.md": ARCH_RULES}
+    return new, old
+
+
+def total(new, old):
+    rows, missing = DC.check(new, old)
+    return sum(len(v) for v in missing.values()), missing
+
+
+class DocsArchive(unittest.TestCase):
+    """docs_check reads the per-branch archive files (reports/archive/*.md; owner, 27 Dec 2026: "Build both
+    (Recommended)") as well as rules_detail.md, for the line and the token check, CLAUDE.md and rules files."""
+
+    def test_a_claude_line_found_only_in_an_archive_file_passes(self):
+        new, old = archive_case(archive={"2026-12-27-x.md": "## From CLAUDE.md\n- old rule `gone.y` at 3%\n"})
+        self.assertEqual(total(new, old)[0], 0)
+
+    def test_a_claude_line_removed_and_found_nowhere_is_missing(self):
+        n, missing = total(*archive_case())
+        self.assertEqual(missing["line: CLAUDE.md"], ["- old rule `gone.y` at 3%"])
+        self.assertIn("`gone.y`", missing["token: CLAUDE.md"])
+        self.assertGreater(n, 0)
+
+    def test_a_rules_line_found_only_in_an_archive_file_passes(self):
+        cut = '---\npaths:\n  - "scripts/x.py"\n---\n- second rules line\n'
+        new, old = archive_case(new_rules=cut, archive={
+            "2026-12-27-x.md": "## From CLAUDE.md\n- old rule `gone.y` at 3%\n",
+            "2026-12-28-claude-y.md": "## From .claude/rules/page.md\n- rules line `r.z` at 4 days\n"})
+        self.assertEqual(total(new, old)[0], 0)
+
+    def test_a_rules_line_removed_and_found_nowhere_is_missing(self):
+        cut = '---\npaths:\n  - "scripts/x.py"\n---\n- second rules line\n'
+        new, old = archive_case(new_rules=cut, archive={"2026-12-27-x.md": "- old rule `gone.y` at 3%\n"})
+        n, missing = total(new, old)
+        self.assertEqual(missing["line: .claude/rules/*.md"], ["- rules line `r.z` at 4 days"])
+        self.assertEqual(missing["token: .claude/rules/*.md"], ["4 days", "`r.z`"])
+        self.assertEqual(n, 3)
+
+    def test_a_token_found_only_in_an_archive_file_passes(self):
+        # the line is reworded in CLAUDE.md (so the line itself sits in the archive); its token only there too
+        new, old = archive_case(new_claude="# Title\n- keep rule `keep.x`\n- new rule at 3%\n",
+                                archive={"2026-12-27-x.md": "- old rule `gone.y` at 3%\n"})
+        self.assertEqual(total(new, old)[0], 0)
+        new["reports/archive/2026-12-27-x.md"] = "- old rule at 3%\n- old rule `gone.y` at 3%x\n"
+        n, missing = total(new, old)
+        self.assertEqual(missing["token: CLAUDE.md"], [])     # `gone.y` is found in the archive file
+        self.assertEqual(missing["line: CLAUDE.md"], ["- old rule `gone.y` at 3%"])
+
+    def test_archive_files_are_found_at_run_time_and_none_is_fine(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for p, t in archive_case()[0].items():
+                (root / p).parent.mkdir(parents=True, exist_ok=True)
+                (root / p).write_text(t)
+            self.assertEqual(DC.archive_files(root), [])
+            self.assertEqual(set(DC.new_files(root)), set(archive_case()[0]))
+            self.assertEqual(total(DC.new_files(root), archive_case()[1])[1]["line: CLAUDE.md"],
+                             ["- old rule `gone.y` at 3%"])
+            (root / "reports" / "archive").mkdir()
+            (root / "reports" / "archive" / "README.md").write_text("What this folder is.\n")
+            self.assertEqual(DC.archive_files(root), [])
+            (root / "reports" / "archive" / "2026-12-28-b.md").write_text("- old rule `gone.y` at 3%\n")
+            (root / "reports" / "archive" / "2026-12-27-a.md").write_text("x\n")
+            self.assertEqual(DC.archive_files(root), ["reports/archive/2026-12-27-a.md",
+                                                      "reports/archive/2026-12-28-b.md"])
+            self.assertIn("reports/archive/2026-12-28-b.md", DC.targets(root))
+            self.assertEqual(total(DC.new_files(root), archive_case()[1])[0], 0)
+
+    def test_old_rules_files_are_read_at_the_base_ref(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            git = lambda *a: subprocess.run(["git", *a], cwd=root, capture_output=True, text=True, check=True)
+            git("init", "-q")
+            git("config", "user.email", "t@example.com")
+            git("config", "user.name", "t")
+            (root / "CLAUDE.md").write_text(ARCH_CLAUDE)
+            (root / "BACKLOG.md").write_text("# Backlog\n")
+            git("add", ".")
+            git("commit", "-qm", "no rules folder")
+            self.assertEqual(set(DC.old_files("HEAD", root)), {"CLAUDE.md", "BACKLOG.md"})
+            (root / ".claude" / "rules").mkdir(parents=True)
+            (root / ".claude" / "rules" / "page.md").write_text(ARCH_RULES)
+            (root / ".claude" / "rules" / "notes.txt").write_text("x\n")
+            git("add", ".")
+            git("commit", "-qm", "rules")
+            old = DC.old_files("HEAD", root)
+            self.assertEqual(sorted(old), [".claude/rules/page.md", "BACKLOG.md", "CLAUDE.md"])
+            self.assertEqual(old[".claude/rules/page.md"], ARCH_RULES)
+
+
+class PrReady(unittest.TestCase):
+    """scripts/dev/pr_ready.py (reports/harness_review.md R5; owner, 27 Dec 2026: "Harness: Build both
+    (Recommended)"): the gate in both modes, the docs check and git merge-tree, three lines, exit 1 on any
+    failure. subprocess.run is mocked: no real gate run here."""
+    GATE_OK = "gate: 300 modules in /x, network blocked\nRan 4465 tests in 250.1s ... OK (skipped=103)\n"
+    GATE_BAD = ("gate: 300 modules in /x, network blocked, numpy hidden\nRan 4465 tests in 249.0s ... FAILED "
+                "(failures=1)\nFAIL tests.test_x.T.test_y | AssertionError\n")
+    DOCS_OK = "base abc\ncheck items missing\nmissing lines and tokens: 0\n"
+    DOCS_BAD = "base abc\nMISSING CLAUDE.md lines: - a rule\nmissing lines and tokens: 2\n"
+    MERGE_BAD = "5968c177\nCLAUDE.md\nreports/rules_detail.md\n\nAuto-merging CLAUDE.md\nCONFLICT (content): ...\n"
+
+    def setUp(self):
+        self.P = load("pr_ready")
+
+    def fake(self, gate=(0, GATE_OK), nonp=None, docs=(0, DOCS_OK), merge=(0, "5968c177\n")):
+        """A subprocess.run stand-in answering each tool by its command line; an exception instance is raised."""
+        nonp = nonp if nonp is not None else (0, self.GATE_OK.replace("blocked", "blocked, numpy hidden"))
+        self.calls = []
+
+        def run(cmd, **kw):
+            self.calls.append(list(cmd))
+            line = " ".join(map(str, cmd))
+            pick = (merge if "merge-tree" in line else docs if "docs_check.py" in line
+                    else nonp if "--no-numpy" in line else gate)
+            if isinstance(pick, BaseException):
+                raise pick
+            return subprocess.CompletedProcess(cmd, pick[0], stdout=pick[1], stderr="")
+        return run
+
+    def go(self, argv=(), **answers):
+        import contextlib
+        import io
+        from unittest import mock
+        buf = io.StringIO()
+        with mock.patch.object(self.P.subprocess, "run", side_effect=self.fake(**answers)), \
+                contextlib.redirect_stdout(buf):
+            rc = self.P.main(list(argv))
+        return rc, buf.getvalue().splitlines()
+
+    ALL_PASS = ["gate: PASS | numpy: Ran 4465 tests in 250.1s OK (skipped=103) | no numpy: Ran 4465 tests in "
+                "250.1s OK (skipped=103)",
+                "docs: PASS | missing lines and tokens: 0",
+                "merge: PASS | no conflicts with origin/main"]
+
+    def test_all_pass_three_pass_lines_exit_0(self):
+        rc, lines = self.go()
+        self.assertEqual(rc, 0)
+        self.assertEqual(lines, self.ALL_PASS)
+        self.assertEqual(len(self.calls), 4)
+        joined = [" ".join(c) for c in self.calls]
+        self.assertTrue(joined[0].endswith("gate.py") and joined[1].endswith("gate.py --no-numpy"), joined)
+        self.assertIn("docs_check.py --base origin/main", joined[2])
+        self.assertEqual(self.calls[3], ["git", "merge-tree", "--write-tree", "--name-only", "HEAD", "origin/main"])
+
+    def test_numpy_gate_failure(self):
+        rc, lines = self.go(gate=(1, self.GATE_BAD.replace(", numpy hidden", "")))
+        self.assertEqual(rc, 1)
+        self.assertEqual(len(lines), 3)
+        self.assertTrue(lines[0].startswith("gate: FAIL (numpy) | numpy: Ran 4465 tests in 249.0s FAILED"), lines[0])
+        self.assertTrue(lines[0].endswith("| no numpy: Ran 4465 tests in 250.1s OK (skipped=103)"), lines[0])
+        self.assertEqual(lines[1:], self.ALL_PASS[1:])
+
+    def test_no_numpy_gate_failure(self):
+        rc, lines = self.go(nonp=(1, self.GATE_BAD))
+        self.assertEqual(rc, 1)
+        self.assertTrue(lines[0].startswith("gate: FAIL (no numpy) | numpy: Ran 4465 tests in 250.1s OK"), lines[0])
+        self.assertIn("| no numpy: Ran 4465 tests in 249.0s FAILED (failures=1)", lines[0])
+        self.assertEqual(lines[1:], self.ALL_PASS[1:])
+
+    def test_docs_failure(self):
+        rc, lines = self.go(docs=(1, self.DOCS_BAD))
+        self.assertEqual(rc, 1)
+        self.assertEqual(lines, [self.ALL_PASS[0], "docs: FAIL | missing lines and tokens: 2", self.ALL_PASS[2]])
+
+    def test_merge_conflict_names_the_files(self):
+        rc, lines = self.go(merge=(1, self.MERGE_BAD))
+        self.assertEqual(rc, 1)
+        self.assertEqual(lines[:2], self.ALL_PASS[:2])
+        self.assertEqual(lines[2], "merge: FAIL | conflicts with origin/main: CLAUDE.md, reports/rules_detail.md")
+
+    def test_a_gate_run_without_a_ran_line_fails(self):
+        rc, lines = self.go(nonp=(1, "gate: 300 modules\n  ImportError: no module named x\n"))
+        self.assertEqual(rc, 1)
+        self.assertTrue(lines[0].startswith("gate: FAIL (no numpy)"), lines[0])
+        self.assertIn("no numpy: no 'Ran' line (exit 1", lines[0])
+        rc, lines = self.go(gate=(0, "gate: 300 modules\n"))       # even with exit 0
+        self.assertEqual(rc, 1)
+        self.assertTrue(lines[0].startswith("gate: FAIL (numpy)"), lines[0])
+
+    def test_failed_with_a_zero_exit_fails(self):
+        rc, lines = self.go(gate=(0, self.GATE_BAD.replace(", numpy hidden", "")))
+        self.assertEqual(rc, 1)
+        self.assertTrue(lines[0].startswith("gate: FAIL (numpy)"), lines[0])
+
+    def test_ok_with_a_nonzero_exit_fails(self):
+        rc, lines = self.go(gate=(2, self.GATE_OK))
+        self.assertEqual(rc, 1)
+        self.assertIn("FAIL (numpy)", lines[0])
+        self.assertIn("(exit 2)", lines[0])
+
+    def test_a_tool_that_cannot_start_or_times_out_fails_without_a_crash(self):
+        rc, lines = self.go(docs=FileNotFoundError(2, "No such file", "python3"))
+        self.assertEqual(rc, 1)
+        self.assertEqual(len(lines), 3)
+        self.assertTrue(lines[1].startswith("docs: FAIL | could not start"), lines[1])
+        rc, lines = self.go(nonp=subprocess.TimeoutExpired(["gate.py"], 2400))
+        self.assertEqual(rc, 1)
+        self.assertEqual(lines[0].split(" | ")[0], "gate: FAIL (no numpy)")
+        self.assertIn("no numpy: timed out after 2400s", lines[0])
+        rc, lines = self.go(merge=OSError("git missing"))
+        self.assertEqual(rc, 1)
+        self.assertTrue(lines[2].startswith("merge: FAIL"), lines[2])
+        self.assertEqual(lines[:2], self.ALL_PASS[:2])
+
+    def test_only_and_base_are_passed_through(self):
+        rc, lines = self.go(["--only", "tests.test_dev_tools", "tests.test_protocol", "--base", "origin/x"])
+        self.assertEqual(rc, 0)
+        for c in self.calls[:2]:
+            self.assertEqual(c[c.index("--only") + 1:][:2], ["tests.test_dev_tools", "tests.test_protocol"])
+        self.assertEqual(self.calls[2][-2:], ["--base", "origin/x"])
+        self.assertEqual(self.calls[3][-1], "origin/x")
+        self.assertEqual(lines[2], "merge: PASS | no conflicts with origin/x")
+
+    def test_exactly_three_stdout_lines_in_every_case(self):
+        for kw in ({}, {"gate": (1, "")}, {"docs": (1, "")}, {"merge": (128, "fatal: bad ref\n")}):
+            rc, lines = self.go(**kw)
+            self.assertEqual(len(lines), 3, (kw, lines))
+            self.assertEqual([l.split(":")[0] for l in lines], ["gate", "docs", "merge"])
+            self.assertEqual(rc, 0 if not kw else 1)
 
 
 if __name__ == "__main__":
