@@ -18,5 +18,13 @@
  "kdef_priors.def_absences.P_OFF_DEFAULT": [
   0.4,
   0.55
+ ],
+ "kdef_priors.def_rates.SEASON_WEIGHT": [
+  0.3125,
+  0.4375
+ ],
+ "kdef_priors.def_rates.SHRINK_K": [
+  13.86,
+  32.0
  ]
 }
