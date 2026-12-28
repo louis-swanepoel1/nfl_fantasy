@@ -541,5 +541,7 @@ and both refitted files. 12 of 12 built on both sides.
   table, the range fit ignoring its switch, `range_params` written with the odds table, the part switched off).
 - CLAUDE.md "The range on a card": one clause; the replaced line archived at the end of `reports/rules_detail.md`.
   `reports/constants_status.md` row 16 updated.
+- `scripts/dev/gate.py`: with numpy 4497 tests OK (4 skipped); numpy hidden 4497 OK (104 skipped). `scripts/dev/docs_check.py`: 0 missing.
+- Step 0: seeds 2 and 3 for WR3 (WR) and QBK6 (WR, TE, RB) run in the background, one fit at a time (`calibon/r3_seeds.sh`, log `calibon/logs/r3_seeds.log`, `calibon/R3SEEDS_DONE` at the end; about 19 minutes a fit).
 - For the owner: (1) `data/range_spread.json` WR 0.95 / TE 0.975 (registered rule says move; the card walk-forward
   says worse, z -3.61); (2) whether to re-tune `data/sim_params_tuned.json` on the refitted table (not run).
