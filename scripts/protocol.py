@@ -49,6 +49,11 @@ The season check (`season_check`, `clearly_worse`, `season_guard`): THE one test
     count into none / guard / blocked. verdict(), own_model.switch_verdict and returns_fit's
     week_verdict_detail / later_verdict_detail all read season_guard; no other copy of the cut exists.
 
+Seeds (`DEFAULT_SEEDS`, `seed_merge`, `seed_spread`; owner, 27 Dec 2026: "Build both (Recommended)"): an arm
+    that refits trees or boosted models registers 3 seeds (Registry.register(refits=True)); seed_merge folds
+    the seeds into one per_season (the median-z seed plus every seed's z, `seed_z`), and a season blocks only
+    when its z is below SEASON_BLOCK_Z on every seed. Single-seed input reads exactly as before.
+
 The owner's rule: a design that is only Sleeper's number (raw_sleeper,
 sleeper) is scored as the benchmark but never chosen (SLEEPER_ONLY).
 
@@ -118,6 +123,9 @@ MIN_SEASONS = 4      # wins or ties in at least 4 of the 6 seasons (seasons_need
 SEASON_SHARE = (2, 3)  # 2-SE and small-win paths: wins or ties in ceil(2n/3) of n seasons: 4/6, 4/5, 3/4, 2/3, 2/2, 1/1
 SEASON_BLOCK_Z = -2.0  # a season below this z is "clearly worse" (the current one included): one is remembered
 # by a season guard, two or more block every path (season_guard)
+DEFAULT_SEEDS = 3      # an arm that refits trees or boosted models runs this many seeds (owner, 27 Dec 2026:
+# "Build both (Recommended)"; reports/harness_review.md R4): a season blocks only when EVERY seed's z is below
+# SEASON_BLOCK_Z (seed_merge, season_check); deterministic arms (Base, linear) run one and register none
 RULE = "season-guard-r3-2026-12-25"   # the season rule verdict() applies: one season clearly worse is remembered,
 # not a veto (owner, 25 Dec 2026, reports/one_season_blocks.md section 2). Lines recorded before keep their own
 # rule: "season-equal-r2-2026-12-24" (any one season blocked; sound path without the count, 24 Dec) and
@@ -228,6 +236,14 @@ def season_check(per_season: dict, pooled_only=()) -> list[dict]:
             if not d.get("n"):
                 continue
             z, gain = _z(d), d.get("gain")
+            # Seeds (DEFAULT_SEEDS, seed_merge): a comparison carrying `seed_z` with 2+ values (every seed's z)
+            # is clearly worse only when EVERY seed's z is below SEASON_BLOCK_Z; its row then carries seed_z.
+            # Without seed_z (or with one value) the check below is exactly the single-seed one.
+            sz = d.get("seed_z")
+            if sz is not None and len(sz) >= 2:
+                if all(clearly_worse(x) for x in sz):
+                    out.append({"season": s, "z": z, "gain": gain, "seed_z": list(sz)})
+                continue
             if clearly_worse(z) or (z is None and gain is not None and gain < 0):
                 out.append({"season": s, "z": z, "gain": gain})
         elif clearly_worse(d):
@@ -268,7 +284,56 @@ def season_guard(blocks: list[dict], current: int = CURRENT, cause: dict | None 
 
 def season_block_reason(b: dict) -> str:
     """The words for one season the check blocks."""
-    return f"{b['season']} clearly worse (z {b['z']}, below {SEASON_BLOCK_Z:g})"
+    return f"{b['season']} clearly worse ({seed_spread(b)}, below {SEASON_BLOCK_Z:g})"
+
+
+def seed_merge(by_seed: dict) -> dict:
+    """Several seeds of one retrained comparison as one per_season: {seed: per_season} -> per_season.
+    Each season is the comparison of the median-z seed (the middle of the sorted z; the lower middle for
+    an even count) plus `seed_z`, every seed's z, sorted. A season missing from a seed, without rows or
+    without a computable z contributes no z. pooled(), wins_or_ties(), season_check() and verdict() read
+    the result as an ordinary per_season; season_check blocks such a season only on every seed."""
+    seasons = sorted({s for ps in (by_seed or {}).values() for s in (ps or {})})
+    out = {}
+    for s in seasons:
+        have = [(sd, (ps or {}).get(s)) for sd, ps in (by_seed or {}).items()]
+        have = [(sd, d) for sd, d in have if isinstance(d, dict) and d.get("n")]
+        if not have:
+            continue
+        scored = sorted(((_z(d), d) for _, d in have if _z(d) is not None), key=lambda t: t[0])
+        if scored:
+            mid = scored[(len(scored) - 1) // 2][1]
+        else:
+            mid = have[0][1]
+        out[s] = dict(mid, seed_z=[z for z, _ in scored])
+    return out
+
+
+def _fmt_z(x) -> str:
+    return str(round(x, 2)) if isinstance(x, (int, float)) else str(x)
+
+
+def seed_spread(d: dict) -> str:
+    """A season's z with its seed spread: 'z -1.0 (seeds -2.3 to -1.0, 3)' with 2+ seed z's, 'z -1.0'
+    without (the single-seed text, unchanged)."""
+    z = d.get("z") if d.get("z") is not None or not d.get("n") else _z(d)
+    sz = d.get("seed_z") or []
+    if len(sz) < 2:
+        return f"z {z}"
+    return f"z {z} (seeds {_fmt_z(min(sz))} to {_fmt_z(max(sz))}, {len(sz)})"
+
+
+def season_line(per_season: dict) -> list[str]:
+    """One line per season with rows, oldest first: '2025: gain +0.012, z -1.0 (seeds -2.3 to -1.0, 3)'.
+    The report helper for a season-by-season table; the seed spread sits beside each z (seed_spread)."""
+    out = []
+    for s, d in sorted((per_season or {}).items(), key=lambda kv: kv[0]):
+        if not isinstance(d, dict) or not d.get("n"):
+            continue
+        g = d.get("gain")
+        gtxt = "gain None" if g is None else f"gain {g:+.4f}"
+        out.append(f"{s}: {gtxt}, {seed_spread(d)}")
+    return out
 
 
 def season_blocks(have: dict) -> list[dict]:
@@ -384,11 +449,22 @@ def verdict(per_season: dict, subset: dict | None = None, sound: str | None = No
         out["reasons"] = reasons
         if not reasons:
             out.update(adopt=True, path=PATH_SOUND)
+    # Seeds: per_season from seed_merge blocks a season only on every seed (season_check); "seasons" then
+    # carries each season's seed_z, and a registry_entry with `seeds` N and a scored season with fewer than
+    # N seed z's adds "seeds": {registered, run} (information only, never a refusal).
+    for s, d in c["have"].items():
+        if len(d.get("seed_z") or ()) >= 2:
+            out["seasons"][s]["seed_z"] = list(d["seed_z"])
     out["registry"] = None
     if registry_entry is not _ABSENT:
         why = registry_refusal(registry_entry)
         if why:
             out.update(adopt=False, path=None, registry=why)
+        want = registry_entry.get("seeds") if isinstance(registry_entry, dict) else None
+        if want:
+            ran = [len(d.get("seed_z") or ()) or 1 for d in c["have"].values()]
+            if ran and min(ran) < int(want):     # informational: fewer seeds ran than registered; never refuses
+                out["seeds"] = {"registered": int(want), "run": min(ran)}
     out["season_count_ok"] = not c["count_fails"]
     out["season_guard"] = c["guard"]["state"]
     out["guard"] = c["guard"]["guard"] if out["adopt"] else None
@@ -457,8 +533,18 @@ class Registry:
     def primary(self, idea: str) -> str | None:
         return next((v for (i, v), e in self._reg.items() if i == idea and e["primary"]), None)
 
-    def register(self, idea: str, variant: str, spec: str, primary: bool = True) -> dict:
+    def register(self, idea: str, variant: str, spec: str, primary: bool = True, seeds: int | None = None,
+                 refits: bool = False) -> dict:
+        """refits=True: the arm refits trees or boosted models, so it runs DEFAULT_SEEDS seeds unless
+        `seeds` says otherwise. `seeds` is written on the line only when set; a deterministic arm
+        (refits False, seeds None) writes the line exactly as before. seeds < 1 raises."""
         idea, variant = str(idea), str(variant)
+        if seeds is None and refits:
+            seeds = DEFAULT_SEEDS
+        if seeds is not None:
+            if isinstance(seeds, bool) or int(seeds) != seeds or int(seeds) < 1:
+                raise ValueError(f"seeds must be a whole number of at least 1, not {seeds!r}")
+            seeds = int(seeds)
         if (idea, variant) in self._reg:
             raise ValueError(f"{idea!r} / {variant!r} is already registered")
         if primary and self.primary(idea) is not None:
@@ -466,6 +552,8 @@ class Registry:
                              f"register {variant!r} with primary=False (a diagnostic, never adopted)")
         e = {"kind": "register", "idea": idea, "variant": variant, "spec": str(spec), "primary": bool(primary),
              "at": _now(), "commit": _commit()}
+        if seeds is not None:
+            e["seeds"] = seeds
         self._append(e)
         self._reg[(idea, variant)] = e
         return e
@@ -487,7 +575,7 @@ class Registry:
             return None
         res = self._res.get((str(idea), str(variant)))
         return {"idea": r["idea"], "variant": r["variant"], "spec": r["spec"], "primary": r["primary"],
-                "registered_at": r["at"], "commit": r.get("commit"),
+                "registered_at": r["at"], "commit": r.get("commit"), "seeds": r.get("seeds"),
                 "result": None if res is None else res["result"], "result_at": None if res is None else res["at"]}
 
     def entries(self) -> list[dict]:
@@ -509,7 +597,8 @@ def registry_table(path) -> str:
     out = ["| Idea | Variant | Role | Spec | Registered | Result |", "|---|---|---|---|---|---|"]
     for e in rows:
         out.append("| " + " | ".join(str(x).replace("|", "/") for x in (
-            e["idea"], e["variant"], "primary" if e["primary"] else "diagnostic", e["spec"],
+            e["idea"], e["variant"], ("primary" if e["primary"] else "diagnostic")
+            + (f", {e['seeds']} seeds" if e.get("seeds") else ""), e["spec"],
             e["registered_at"][:19], _result_cell(e["result"]))) + " |")
     return "\n".join(out)
 
