@@ -1,0 +1,10 @@
+{
+ "id": "t2-archive",
+ "status": "done",
+ "summary": "R5b PASS. tests.test_dev_tools: 33 tests OK with numpy and with numpy hidden (new class DocsArchive, 7 tests). Mutation run 4 of 4 caught (archive files dropped from targets, from the line pool, from the token text; old rules not compared). docs_check --base origin/main: missing lines and tokens: 0 (new rows: .claude/rules/*.md lines 247/0, tokens 1102/0). gate.py --no-numpy (numpy hidden): Ran 4465 tests ... OK (skipped=103). rules_detail.md vs origin/main: 2 insertions, 0 deletions (task 1 line + one pointer). Built: reports/archive/README.md (one line); scripts/dev/docs_check.py archive_files/old_rules_files/old_files/new_files/check (archive files in line pool and token text; old .claude/rules at base compared with own rows; output format kept); pointer line atop rules_detail.md 'Superseded CLAUDE.md wording'; one sub-bullet under CLAUDE.md 'When a rule changes'; docs_check section in scripts/dev/README.md; section appended to reports/harness_seeds.md. No registry result recorded; protocol.py, own_model.py, sim*.py, derived_calib.py, data/ untouched; nothing pushed.",
+ "commits": [
+  "29ece5f0",
+  "23c22e8e",
+  "df28d489"
+ ]
+}

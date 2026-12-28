@@ -1,0 +1,11 @@
+{
+  "id": "t1-seeds",
+  "status": "done",
+  "summary": "R4 built, R4a-R4e all PASS. tests.test_protocol: 61 tests OK (51 old untouched, 0 removed lines; 10 new in class Seeds), numpy hidden OK (skipped=4). gate.py --no-numpy: Ran 4458 tests ... OK (skipped=103). docs_check --base origin/main: missing lines and tokens: 0. Mutation (mutate.py): 2 of 2 caught (all->any: Seeds.test_exactly_the_cut_on_one_seed_does_not_block; DEFAULT_SEEDS 1: Seeds.test_default_seeds_is_three). Built in scripts/protocol.py: DEFAULT_SEEDS=3; Registry.register(seeds=, refits=) (3 for refits, stored only when set, seeds<1 raises, entry() returns seeds, registry_table 'primary, 3 seeds'); seed_merge (median-z seed + sorted seed_z); season_check blocks a multi-seed season only when every seed z < -2 (row carries seed_z); seed_spread used by season_block_reason, new season_line helper (protocol had no per-season printer); verdict adds seed_z to seasons and informational seeds:{registered,run}. Control test compares against origin/main's protocol (JSON-equal). Trap found: tests/test_longer_history_protocol reverse-applies reports/longer_history_protocol.patch, so edits inside its context lines broke 5 tests; seed notes moved to comments, patch reverse-applies again. Docs additions only: CLAUDE.md adoption bullet, rules_detail Part 2 Adoption bullet, derivation_protocol section 7 line. Report reports/harness_seeds.md started. No registry result recorded (task 3).",
+  "commits": [
+    "ead2b479",
+    "8055f89d",
+    "c9f5c959",
+    "a0a0d554"
+  ]
+}

@@ -38,3 +38,23 @@ SPEC is a JSON or Python-literal list of `{"id", "what", "file", "old", "new", "
 must occur exactly once in `file`; `tests` are the modules that should catch it. Each is applied to
 a scratch copy of the tree, tested and restored. Prints `id: caught|MISSED | what | first failing
 test`, then "N of M caught"; a test that already fails unmutated is not a catch. Exit 1 on a miss.
+
+## Docs moves: `docs_check.py`
+```
+python3 scripts/dev/docs_check.py --base origin/main
+```
+Every line and rule token of the old CLAUDE.md, `.claude/rules/*.md` and BACKLOG.md must still be in the new
+files, `reports/rules_detail.md` or `reports/archive/*.md`; ends "missing lines and tokens: N", exit 1 if N > 0.
+Replaced CLAUDE.md or rules wording goes verbatim to a new file per branch, `reports/archive/<yyyy-mm-dd>-<branch>.md`
+(`/` as `-`), under a heading naming its source file; never edit another branch's file (owner, 27 Dec 2026).
+
+## PR-ready: `pr_ready.py`
+```
+python3 scripts/dev/pr_ready.py                      # before every PR (about 5 minutes)
+python3 scripts/dev/pr_ready.py --only tests.mod ... # narrow branch: these modules in both gate runs
+```
+Runs `gate.py` with numpy and with `--no-numpy`, `docs_check.py --base origin/main` and
+`git merge-tree --write-tree HEAD origin/main` (`--base REF` for another branch), and prints exactly three lines,
+`gate: PASS | numpy: Ran N tests ... | no numpy: Ran N tests ...`, `docs: PASS | missing lines and tokens: 0`,
+`merge: PASS | no conflicts with origin/main` (FAIL with the failing mode, the missing count or the conflicted
+files). Exit 1 if any fails; `--verbose` adds each tool's tail on stderr. Paste the three lines in the PR body.
