@@ -96,5 +96,9 @@
   9.5,
   10.25,
   10.5
+ ],
+ "kdef_priors.team_state.TAU_EARLY": [
+  2.5,
+  3.5
  ]
 }
