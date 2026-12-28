@@ -892,3 +892,10 @@ text within 140 characters (`boards.py texts --over`: 180 texts, 0 over). Stream
 test_spare_kicker_is_the_absent_one. Reverting each fix fails: old suggestions.py 3 tests, old waivers.py 5,
 the under-$1 reason off 2, the card dedupe off 1, old bid_value.py 1, old spare words 1. Rule line added:
 `.claude/rules/waivers.md` "K/DEF words" (a new line, nothing replaced). No seeds (no model fit).
+
+pr_ready (01:11 SAST, tree at 7ff776f7 plus this report):
+```
+gate: PASS | numpy: Ran 4550 tests in 653.392s OK (skipped=3) | no numpy: Ran 4550 tests in 570.860s OK (skipped=104)
+docs: PASS | missing lines and tokens: 0
+merge: PASS | no conflicts with origin/main
+```
