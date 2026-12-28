@@ -834,3 +834,13 @@ packs" is read as the row packs `rows_20xx`, which are unchanged.)
 
 **Built, for the push (scratch):** arms `calibon/arms/V22w` (shipped) and `V22b` (control); views `calibon/views/V22bs1-3`,
 `V22ws1-3`; scores `calibon/r3score/r4_*.txt`; push copy in `calibon/r4_pushdir.txt`; replay `r4t2/f_main`, `f_br`.
+
+**pr_ready** (at db4fc5e9; later commits are report and registry only):
+
+```
+gate: PASS | numpy: Ran 4540 tests in 485.460s OK (skipped=3) | no numpy: Ran 4540 tests in 473.928s OK (skipped=104)
+docs: PASS | missing lines and tokens: 0
+merge: PASS | no conflicts with origin/main
+```
+
+origin/blend-train after the task: `ca55a27d5e0a8a89a007f66131c50fcbe9bd4dc9 refs/heads/blend-train` (git ls-remote, unchanged).
