@@ -32,6 +32,7 @@ import statistics
 import time
 from collections import defaultdict
 
+import derived_qbstat as _DQ
 from sources import NFLVERSE, _get, num
 
 QB_GAMES = 16
@@ -312,7 +313,8 @@ class RushModel:
         # designed runs a game
         runs = (h[IV["run"]] + K_RUN_GAMES * lo[IV["run"]] / lo_n) / (n + K_RUN_GAMES)
         # scrambles per dropback
-        scr_rate = (h[IV["scr"]] + K_SCR_DB * lo[IV["scr"]] / max(lo[IV["db"]], 1)) / (h[IV["db"]] + K_SCR_DB)
+        ks = _DQ.get("qb_rush.K_SCR_DB", K_SCR_DB)
+        scr_rate = (h[IV["scr"]] + ks * lo[IV["scr"]] / max(lo[IV["db"]], 1)) / (h[IV["db"]] + ks)
         if dropbacks is None:
             dropbacks = (h[IV["db"]] + 3 * lo[IV["db"]] / lo_n) / (n + 3)
         scr = dropbacks * scr_rate
