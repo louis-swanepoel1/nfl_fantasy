@@ -6,12 +6,14 @@ This round changes no code, data, workflow, page or switch.
 
 ## Summary
 
-_Placeholder: five lines, written when sections 2 to 7 are in (task 3)._
-1. ...
-2. ...
-3. ...
-4. ...
-5. ...
+1. **Ties found: 96.** 82 classed (already read from Sleeper 11, `config.json` 9, hard-coded or fitted 28, words only 18, infrastructure 16) plus 14 differences between the owner's board and another team's. The completeness greps leave 0 hits uncovered (1b).
+2. **What already works in another league:** scoring of live points, lineup slots (superflex included), team count in lineups and league odds, no median game, no AutoSubs, a first build with no `ledger` or `blend-train` branch (section 3, 10 of 11 cases probed).
+3. **Recommended setup path:** a separate, clean, public template repo copied with "Use this template" (a fork is rejected: it carries this league's history and branches); one `config.json` where only `league_id` is required; ledger off by default; every copy starts a season on the base model until its own training runs (section 2). The guide has 15 steps, 8 work today (section 4).
+4. **The three biggest jobs:** (a) scoring inside the fitted models, full PPR only (items 21, 22: model runs, L); (b) keepers, house rules with no off switch (items 11, 19: M then L); (c) playoff weeks and the league's shape, fixed in five copies with about 30 readers (item 3: M, wide).
+5. **Round 2 should be items 1 to 3:** a made-up second league as shared test fixtures with a whole-board offline build, one config loader, one module that reads the league's shape from Sleeper. No number on this league's boards may change.
+6. **Same look, same schedule for the other teams** is item 9 (M): about 1,800 to 2,850 Actions minutes a month for 12 boards against about 1,740 to 1,970 today (estimate; team-news builds for 11 more boards never timed). The repo is public, so the minutes are not billed (assumed).
+7. **Biggest risk:** a league of another shape gets confident advice that is wrong with nothing on the page saying so: PPR-fitted numbers in a half-PPR league, "never a drop" keeper rules in a redraft league, every claim skipped in a league without FAAB (section 6).
+8. No MAE or pick-right was scored: nothing in the model changed. Five questions for the owner are in section 7.
 
 ## 1. Inventory: every tie to this league and this owner
 
@@ -438,3 +440,129 @@ Not added to section 1's tables, so its counts stand; task 3 should carry them i
 2. **Who comes first in a copy?** Recommended: whoever sets `roster_id` stays first, as you are here; all teams are rebuilt on every regular build; team-news builds for all teams only after the 12-board fast path is timed.
 3. **Leagues that are not full PPR.** Recommended: next year they get the PPR-fitted models with a plain warning, and we test whether half PPR and standard need their own fit.
 4. **Keepers in the template.** Recommended: off unless Sleeper says it is a keeper league; then your rules are the default and a config block changes them.
+
+## 4. Setup guide (draft)
+
+For a stranger with a GitHub account and a Sleeper league. "Item N" is a row of section 5. Evidence: **read** = the row or `file:line` named; **assumed** = GitHub's or Sleeper's menus and rules as known, not fetched this round. No step was run in a second league: none exists yet (item 1).
+
+| # | Step | State |
+|---|---|---|
+| 1 | Check the league fits: QB, RB, WR, TE, K and DEF slots only (no IDP), one-week playoff rounds. Full PPR with FAAB and a toilet bowl is what the numbers were fitted on; section 3 says what is off for other shapes. | Needs work (items 11 to 20) for any other shape |
+| 2 | On the template repo press "Use this template" and make the copy **public**. Public is what keeps Actions minutes and Pages free (assumed). | Needs work (item 8): no template repo exists |
+| 3 | Find the league id: it is the long number in the league's Sleeper web address. | Works today |
+| 4 | Find your roster id: run the roster helper, which lists each team name with its id. | Needs work (item 2). Today: read `https://api.sleeper.app/v1/league/<id>/rosters` and `/users` by hand |
+| 5 | Edit `config.json`: set `league_id` and `roster_id`; leave `goals` unless last place matters more or less to you. | Works today for these three (rows L1, O1, G1); the optional fields of 2.1 are item 2 |
+| 6 | In the repo's Settings: Actions, General, "Read and write permissions" for workflows; Pages, Source "GitHub Actions". | Works today (row I1; menu names assumed) |
+| 7 | Seed no branch. The first build makes `ledger` itself, and without `blend-train` it uses the models that came with the copy. | Works today (rows I2, I3, read). `ledger: off` as the default is item 7 |
+| 8 | Run the first build by hand: Actions, "Build board and deploy Pages", Run workflow, tick "others", leave "fast" and "fallback" off. Allow about 8 to 18 minutes (4 to 7.5 for the build job, 3.5 to 10 for the other teams). | Works today in this league. Never run in another: item 1 |
+| 9 | Open `https://<your user>.github.io/<repo name>/`. It opens on your team; add `?pick` to choose another, and each league mate uses `?team=<roster id>`. | Works today (rows D12, OW6) |
+| 10 | Read the warnings at the top. "export fitted for season ..." means that position runs on the base model until training has run; a named section was left out and the rest stands; "This board is N days old" means a build was missed, so check Sleeper before you lock. | Works today (2.3; CLAUDE.md Build and deploy) |
+| 11 | Leave weekly training off. To turn it on, run the seeding job once; it then runs Tuesdays 15:17 SAST, September to December. | Needs work (item 7): seeding is a manual step on the owner's machine today |
+| 12 | Minutes: a public copy is not billed (assumed). A private copy must set `schedule: owner_first` (about 1,650 of 2,000 a month) and has no free Pages (assumed). | Needs work (items 6, 9): the field does not exist; today's schedule is `owner_first` |
+| 13 | Each August: push any commit (a public repo's crons stop after 60 idle days, assumed), then run the schedule generator for the new NFL season. | Needs work (item 6): the 2026 one-off crons are written by hand (row Z5) |
+| 14 | Season roll-over needs one edit a year. When Sleeper marks the league complete the board goes to off-season mode by itself; when the page says "set config.json's league_id to <new id>", make that edit. | Works today (read: `scripts/season_state.py:30`, `:42`; `scripts/build_board.py:62`). The new league is found through `previous_league_id` among the `roster_id` owner's leagues (`scripts/keepers.py:1091`) |
+| 15 | Updates: add the template repo as a second remote, merge its `main`, keep your own `config.json`. The tests run before every deploy, so a bad merge does not reach the page. | Needs work (item 8): no documented update step; a template copy has no "Sync" button |
+
+Works today: 8 of 15 (steps 3, 5, 6, 7, 8, 9, 10, 14); step 8 is proven only in this league. Needs work: 7 (steps 1, 2, 4, 11, 12, 13, 15).
+
+## 5. Order of work for the off-season
+
+**Round 2 should be items 1 to 3:** the shared second-league fixtures with a whole-board offline build, one config loader, and one module that reads the league's shape from Sleeper. That is the smallest slice that makes a second league build at all and shows, by test, every place it is still wrong. It changes no number on this league's boards (the acceptance test is a text diff of all 12 boards: 0 lines).
+
+**One shared fixture set** (item 1, used by every later test): `tests/fixtures/league_b/`, a made-up 10-team, half-PPR, superflex, no-keeper (`type` 0), weekly-waiver, no-median league, playoffs top 4 from Week 14. Small switches on the same set: no FAAB (`waiver_budget` 0, rolling type), no K slot, no DEF slot, 14 teams, AutoSubs off, two-week rounds. Offline, synthetic players only; this league's fixtures stay as the control.
+
+Size: S hours, M about a day, L days. Reviewer follows CLAUDE.md: a page-only change is reviewed by the chief of staff; decision logic and model get an independent reviewer. "Rows" are section 1's; "3.1-n" is a case of section 3.1; "3.2" its extra ties. How common a league shape is, in group C, is my judgment: no usage data was read.
+
+### A. What every copy needs
+
+| # | What | Rows closed | Size | Kind | Reviewer | Test that proves it |
+|---|---|---|---|---|---|---|
+| 1 | Fixture set `league_b` and an offline whole-board build on it. The build must end with a board, or name the failing section; every failure found becomes a line in this table | N4, P7; the gap "no whole board for a made-up league" (3.1) | M | build/CI (tests) | Independent (it becomes the gate for all decision logic below) | `league_b` builds offline with numpy hidden; deliberately breaking the fixture's scoring fails a test; this league's 12 boards unchanged |
+| 2 | One config loader used by all 13 readers; example `config.json` with only `league_id` required; `roster_id` optional (picker first); default goals for other teams; a roster-id helper | L1 to L3, O1, G1 to G3, D9 | M | config, decision logic (other teams' stakes move off the owner's goals) | Independent | A config with only `league_id` builds `league_b`; another team's stakes read the defaults, not the owner's; grep finds one `open("config.json")` |
+| 3 | One `league_shape` module read live from Sleeper: playoff weeks and teams, last week, round type, waiver type, day and hour, league type, consolation or toilet, which slots exist. The five `PLAYOFF_WEEKS`, the twelve "17"s and the sixteen bare defaults read it | P1 to P5, W3, B2, 3.2 (waiver day, hour 0, league type) | M | decision logic | Independent | `league_b` (Week 14, top 4): bid weights put 1.5x on Weeks 14 and 15 and nothing after; this league: boards unchanged; grep finds one definition of the playoff weeks |
+| 4 | Owner strings out of code: Pages URL from `GITHUB_REPOSITORY`, team name from Sleeper, past league ids by walking `previous_league_id` | U1, O3, L4 | S | build/CI | Chief of staff | The completeness greps of 1b return 0 hits outside `config.json` |
+| 5 | Time zone: one `timezone` field; page times in the viewer's zone; board fields lose `_sast` | Z1, Z2, Z8 | M | page, words | Chief of staff (words and display only) | `league_b` with `timezone` unset: 0 hits for "SAST" in the board and page; this league: same words as today |
+| 6 | Schedule: a yearly generator writes the dated crons from the NFL schedule; regular builds follow the league's waiver run; a `schedule` field (`all_teams` or `owner_first`); the season constants | Z3, Z5, X2, A1, A2 | M | build/CI | Independent (a wrong cron misses a kickoff) | Generator on the 2026 schedule reproduces today's `board.yml` crons; `tests/test_ci_gate.py` holds each profile inside its minutes |
+| 7 | Ledger and training in a copy: `ledger` off, branch or private repo; a seeding job that runs in Actions; the yearly "start on the base model" state said plainly | I2, I4, I5, 3.2 (exports refused in a new season) | M | build/CI | Independent (privacy) | With `ledger: off` no push step runs and the rank member is off; the seeding job on an empty repo ends with a `blend-train` the live loader accepts |
+| 8 | Cut the template repo: a script that writes the clean tree (the "never in the template" list of 2.5), a README that is section 4, the update step | X1, U2, I1 | M | build/CI | Independent (privacy: nothing of this league may leak) | The cut tree has 0 hits for this league's id, team name, repo name and owner quotes; its tests pass with `league_b` as the only league |
+
+### B. Same look, same schedule for the other teams (owner, 29 Dec 2026)
+
+| # | What | Rows closed | Size | Kind | Reviewer | Test that proves it |
+|---|---|---|---|---|---|---|
+| 9 | Other teams on every regular build, owner still first; same 25 s trade search; a full wrap for every roster; one old-board notice; the two "updated once a day" lines go | OW1, OW7, D1, D3, D4, D7, D8, D10, D11 | M | build/CI, page | Independent for the build order and budget; chief of staff for the page words | Every regular cron string builds all rosters; an owner-board failure still fails the build and another team's does not; smoke test: one stale threshold, no "after the owner's" text; minutes test within the 2.2 estimate |
+| 10 | Time the fast path for 12 boards on a real team-news window, then team-news and final-whistle builds for all teams if it ends before kickoff | D2 | S to measure, M to build | build/CI | Independent | Measured minutes for 12 boards in the report; a slow team keeps its last good board and the owner's is on time |
+
+### C. League shapes, most common first
+
+| # | What | Rows closed | Size | Kind | Reviewer | Test that proves it |
+|---|---|---|---|---|---|---|
+| 11 | Keepers off: no keeper value, view or mark unless Sleeper's league `type` says keeper | K2, K3, K5, 3.1-3 | M | decision logic, page | Independent | `league_b`: no `keepers` key on the board, drop costs carry 0 keeper loss, no Keepers link; this league unchanged |
+| 12 | No FAAB: read the waiver type; hide bids, rank adds by points over the drop, say the priority order | W3, 3.1-6 | M | decision logic, page | Independent | `league_b` with the no-FAAB switch: Best adds lists claims with no "$", none skipped for "worth under $1" |
+| 13 | Words and readers that follow item 3: playoff weeks, toilet bowl or consolation, median note, draft-order line, waiver words | P6, B3, B4, M2 (read: `index.html:3280` writes "median games included" with no condition), W5 | S | page, words | Chief of staff | `league_b`: 0 hits for "Week 17", "toilet bowl", "median games" and "$250" on the page |
+| 14 | Weekly waivers: run day and hour from Sleeper; the regular build after the run | W2, Z3, 3.1-7 | S | decision logic | Independent | `waivers.timing` on a Thursday league with no claims reads Thursday; hour 0 reads 0 |
+| 15 | Scoring, day one: a page warning when the league's scoring differs from the fitted one; ADP and rank lists picked by the reception value; the wrap reads the setting | S5, S6, 3.1-1 (wrap default) | S | page, build | Chief of staff | `league_b` shows the warning once; this league shows none |
+| 16 | Superflex readers: the QB pickup rule and the free-agent check count SUPER_FLEX | 3.1-2 (non-fitted part) | M | decision logic | Independent | `league_b`: a second QB is a pickup target and a starter; this league unchanged |
+| 17 | No K or no DEF slot: the Waivers tab and the plan skip a position with no slot | 3.1-10 | S | decision logic | Independent | `league_b` with the no-K switch: no kicker block, no kicker step in the plan |
+| 18 | Team count outside the fits: keeper round from the real team count, other-team time limit scaled, "12 teams" words | N3, OW1, the non-fitted part of N2 | S | decision logic, words | Independent | 10- and 14-team fixtures: pick 11 is round 2 of 10; this league unchanged |
+| 19 | Keeper rules as a config block (count, cost, undrafted round, seasons in a row, first-round bar, start season) | K1 | L | decision logic | Independent | A fixture with 3 keepers at draft-round cost passes; this league's block reproduces today's Keepers view exactly |
+| 20 | Two-week playoff rounds: say "not supported" on the page (recommended), or build them | P5 | S (words) or M | page, or decision logic | Chief of staff, or independent | The two-week switch on `league_b` shows the line and no bracket odds |
+
+### D. Model work: each its own pre-registered run
+
+Every item below changes numbers. Each needs **its own registration with `protocol.Registry` before scoring, one primary**, judged with `protocol.verdict` and `protocol.season_check` (owner, 2026-12-25, `reports/owner_decisions.jsonl`: "Adopt as written (Recommended)", one season clearly worse is a guard, not a veto; 2026-12-24: "Equal season, veto only if clearly worse (Recommended)"). Lead with miss size (MAE against actual fantasy points) and pick-right on close pairs, pooled and season by season. Any arm that refits trees or boosted models registers 3 seeds (`protocol.DEFAULT_SEEDS`). Reviewer: independent, always. On this league's full-PPR rows the no-change control must score exactly 0.
+
+| # | What | Rows closed | Size | Test that proves it |
+|---|---|---|---|---|
+| 21 | Points history on the league's own scoring at every position (TE reads nflverse PPR today); the two feature formulas read the reception value | S2, S4 | M | This league: paired run, primary = TE history on league points. `league_b`: `own_model._game` reads 13.5, not 19.5, for the 6-catch game under standard |
+| 22 | Re-scored 2021-26 rows under half PPR and standard; PPR fit against a refit on each (the test of 2.4). A gain over 2 SE and 0.5% of the error gives that scoring its own pack and exports | S3, 2.3 packs | L | The run's table, pooled and by season, 3 seeds for the blend arms; the repack job reproduces today's full-PPR packs byte for byte |
+| 23 | Team-count and lineup frames inside fitted tables: starter pools, replacement ranks, the chance-of-playing frames | N2 | M | Paired run on this league (control 0); 10- and 14-team frames derived, not fitted, and said so |
+| 24 | Superflex QB values, bid ladders and trade values | L6, 3.1-2 (fitted part) | L | No superflex history is held today: the run must first name its data. Until then the page says QB values assume one QB |
+| 25 | Tables fitted on this league's history (odds spreads, bid ladders, pick curve, 1.5x playoff weight): ship as defaults, refit in a copy with 2+ seasons | L6, K4 | L | A refit on this league reproduces today's tables; a copy with no history reads the defaults and the page says so |
+
+## 6. Risks
+
+Likelihood and impact are judgments (High, Medium, Low); nothing here was measured this round unless a section is named.
+
+| # | Risk | Likelihood | Impact | Cheapest mitigation |
+|---|---|---|---|---|
+| 1 | **The models are fitted on full PPR only.** A half-PPR or standard league gets confident numbers that lean towards catch-heavy players (3.1-1; size not measured) | High: many leagues are not full PPR | High: wrong start/sit calls with nothing on the page saying so | Item 15 (S): a plain page warning on day one. Then item 22 decides by test whether a refit is worth it |
+| 2 | **Keepers are this league's house rules**, wired into drops, bids and trades with no off switch (3.1-3) | High: most leagues keep nobody | High: a redraft league is told a player "is never a drop" | Item 11 (M) before any copy is offered; item 19 (L) can wait |
+| 3 | **A copy's ledger is public** when the copy is, and so is this repo's today (2.5, ran). It holds weights and factor tables | Certain for a public copy | Medium for a stranger (his own predictions); High against the owner's 5 Dec rule for this league | `ledger: off` by default (item 7); owner question 1 for this repo |
+| 4 | **Actions minutes per copy.** The full schedule for 12 boards is about 1,800 to 2,850 minutes a month (2.2, estimate) | High for a private copy; none for a public one if public minutes stay free (assumed) | Medium: builds stop mid-month, boards go stale | `schedule: owner_first` for private copies (item 6); the minutes test (row A2) per profile |
+| 5 | **Expert-rank terms.** The RB and TE rank member reads FantasyPros ranks (through DynastyProcess's archive, row I7). Many copies pulling them is not what one league doing so is; the sites' terms were not read this round | Medium | Medium: a blocked source, or a breach of "never scrape sites whose terms bar it" | The template ships with the rank member off (the rank-free blend and the base model need no scrape); read the terms before anyone turns it on |
+| 6 | **Sleeper rate limits with many copies.** Every copy fires on the same cron minutes from GitHub's shared runner addresses; a build makes up to 200 news calls at 4 a second plus the league calls. Sleeper asks clients to stay under about 1,000 calls a minute (assumed, not fetched) | Low at a handful of copies, rising with each | High: every copy's team-news build fails at once | The schedule generator (item 6) offsets each copy's minute from its repo name; the players list stays once a day; a blocked call keeps the last good board |
+| 7 | A team-news build with 12 boards ends after kickoff (never timed, 2.2) | Medium | High on game day | Item 10: time it first; owner's board first until then |
+| 8 | A copy's crons stop after 60 idle days, so the first build of a season never fires (assumed) | High | Medium: caught only when the page is stale | Guide step 13; the old-board notice already says so |
+| 9 | A stranger's league has a shape nobody tested (IDP, two-week rounds, odd bonuses) and gets advice with no warning | Medium | High | Item 1's whole-board build plus a "this league's shape is not supported: ..." line from `league_shape` (item 3) |
+| 10 | Template work moves this league's own numbers by accident | Medium: items 2, 3, 9, 11 touch shared code | High | The 12-board text diff (0 lines) is in every item's acceptance test |
+| 11 | Copies drift from upstream and keep an old model, or a merge breaks them | High over a season | Low to Medium | Item 8's update step; the gate runs before each deploy |
+
+## 7. Questions for the owner
+
+Already answered and not asked again: any Sleeper league; same look, same schedule; each copy pays its own minutes.
+
+1. **Your repo is public, so anyone can read the ledger with the model's weights today, and a public template shows the code and the fitted models too.** Recommended: accept it for the template (public is what makes it free), and move your own ledger to a private repo.
+2. **Who comes first in a copy?** Recommended: whoever sets his roster id stays first, as you are here; every team is rebuilt on every regular build; game-day team-news builds for all teams only after we have timed 12 boards.
+3. **Leagues that are not full PPR.** Recommended: next year they get the PPR-fitted numbers with a plain warning, and we test whether half PPR and standard need their own fit.
+4. **Keepers in the template.** Recommended: off unless Sleeper says it is a keeper league; then your rules are the default and a config block changes them.
+5. **Expert ranks in other people's copies.** Recommended: off in the template; a copy's owner turns them on himself after reading the source's terms.
+
+## For the chief of staff
+
+**Suggested `BACKLOG.md` row** (not written by this task):
+
+| # | Work | Model | Why | Size | State |
+|---|---|---|---|---|---|
+| T1 | League template (owner, 29 Dec 2026: "Other teams' boars should look the same as mine. Work it as a template. I want anyone to be able to use it next year"; "Any Sleeper league"; "Same look, same schedule (Recommended)"). Round 1 done: `reports/league_template_plan.md` (96 ties, design, 11 what-breaks cases, guide, 25 work items). Round 2: items 1 to 3 (second-league fixtures and a whole-board offline build, one config loader, league shape read from Sleeper); then item 9 (same look, same schedule) | Session model | Owner asked; ready before August 2027 | L (off-season; round 2 is M + M + M) | Round 1 researched; 5 owner questions open (section 7) |
+
+**Owner answers of 29 Dec 2026 that still need lines in `reports/owner_decisions.jsonl`** (neither the worktree's copy nor `origin/main`'s, 93 lines each and identical, holds them; no existing line conflicts with this round):
+
+| Quote (verbatim) | Decision | Binds | Source |
+|---|---|---|---|
+| "Other teams' boars should look the same as mine. Work it as a template. I want anyone to be able to use it next year" | Other teams' boards get the owner's look; the project becomes a template others can copy for next season | `scripts/league_boards.py`, `index.html` (rows D1 to D14), the template repo | Project brief, 29 Dec |
+| "Any Sleeper league" | "Anyone" is any Sleeper league: its own copy, its own league id, settings read from Sleeper, its own Actions minutes | `config.json`, every row of section 1 | Option card, 29 Dec |
+| "Same look, same schedule (Recommended)" | Other teams' boards are rebuilt as often as the owner's | `.github/workflows/board.yml`, `scripts/league_boards.py` (`OTHER_TEAMS_BUDGET`); CLAUDE.md "rebuilt only at 04:10, Wednesday's 16:10 and every merge to main" changes when item 9 lands | Option card, coordinator session, 29 Dec |
+
+**Carried from section 3.2 into the work list:** waiver day and hour 0 (items 3, 14), league `type` as the keepers switch (items 3, 11), the repo's visibility (question 1, item 7), exports refused in a new season (item 7).
+**Not done in round 1:** no whole board for a second league; no step of the guide run outside this league; GitHub's and Sleeper's rules marked "assumed" were not fetched; the sizes of the PPR lean and of the 12-board fast path are unmeasured.
