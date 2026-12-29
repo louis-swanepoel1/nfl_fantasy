@@ -1,0 +1,59 @@
+# One-off branch cleanup (owner, 29 Dec 2026: "Let's do this", on deleting the work branches already fully in main;
+# option card the same day: "Delete the 176 merged (Recommended)"). Started by hand only, from the Actions tab.
+#
+# Deletes a branch only when all three hold: its name starts with "claude/", every commit on it is already in main
+# (git merge-base --is-ancestor), and no open pull request uses it. main, blend-train and every other branch are never
+# touched. With "dry_run" ticked it only lists what it would delete. The log lists every branch it deletes, so any
+# one can be restored from its last commit (shown beside it) if ever needed.
+name: Clean up merged branches
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only list the branches it would delete"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write        # delete branches
+  pull-requests: read    # skip branches with an open pull request
+
+concurrency:
+  group: cleanup-branches
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Delete claude/ branches fully in main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          git fetch -q origin '+refs/heads/*:refs/remotes/origin/*'
+          open=$(gh api "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" --jq '.[].head.ref' | sort -u)
+          deleted=0; kept=0
+          for ref in $(git for-each-ref --format='%(refname:strip=3)' 'refs/remotes/origin/claude/'); do
+            sha=$(git rev-parse --short "origin/$ref")
+            if printf '%s\n' "$open" | grep -qxF "$ref"; then
+              echo "keep   $ref $sha (open pull request)"; kept=$((kept+1)); continue
+            fi
+            if ! git merge-base --is-ancestor "origin/$ref" origin/main; then
+              echo "keep   $ref $sha (not fully in main)"; kept=$((kept+1)); continue
+            fi
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "would delete $ref $sha"
+            else
+              git push -q origin --delete "$ref"
+              echo "deleted $ref $sha"
+            fi
+            deleted=$((deleted+1))
+          done
+          echo "::notice::claude/ branches fully in main: $deleted $([ "$DRY_RUN" = "true" ] && echo 'listed' || echo 'deleted'); kept: $kept"

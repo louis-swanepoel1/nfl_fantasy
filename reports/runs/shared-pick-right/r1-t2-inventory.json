@@ -1,0 +1,8 @@
+{
+ "id": "t2-inventory",
+ "status": "done",
+ "summary": "23 adopted/switched-on changes since 1 Dec 2026 carry a pick-right figure: class A (per-arm close sets) 10, B 0, C (control's set) 9, D (no arm comparison on a close band) 4; roles: 1 decisive (SWAP_CLOSE 0.9, class D, unaffected), 22 supporting. Class A re-scorable now (inputs on disk, seconds-minutes): delivery_table_job7, derived_calib_ridge (QB 1000/DEF 100/WR 3; WR 3's only measured gain is pick-right z +2.58), kdef_priors_job3 (pick-right is a gate there), qb_statline_job4, longer_history_window. Class A skipped (all supporting, outcome follows the miss-size verdict): wr_carry_over, share_split_wr_te, rb_split (blend arm dirs per seed not on disk, training-store rebuild), derived_r4_base (/tmp/r4/s11 gone, Base refit), qb_context_rating (/tmp/qbpriors gone, refit). Also listed in the md (outside the primary): values held off on per-arm pick-right - K_SEASONS, K_LONG_PRIOR, K_BUCKET_D, CALIB_EDGES QB (z -2.08), returns.WINDOW, TREND.pass_rate. All 99 owner_decisions.jsonl lines (worktree = origin/main copy) appear in the md coverage table. Files: scripts/dev/pickright/inventory.json, reports/pick_right_recheck.md. pr_ready: gate PASS (numpy 4610 OK skipped=3; no numpy 4610 OK skipped=104); docs FAIL 13 (main's .claude/rules/page.md build-status line after the branch cut; 0 missing against the merge-base); merge PASS. Ran on Opus (owner 26 Dec: \"Carry on on Opus (Recommended)\").",
+ "commits": [
+  "dbf57246"
+ ]
+}
