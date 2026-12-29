@@ -532,7 +532,10 @@ def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[
     lead = LABELS[cls]
     detail = []
     if this and this["starts"]:
-        detail.append(f"{this['gain']:+.1f} over {', '.join(this['replaces']) or 'your lineup'}")
+        # True words for a start that projects under the man it replaces (a K/DEF switch drops mine, so
+        # he starts at -0.6): "0.6 under Saints", never "-0.6 over Saints" (28 Dec 2026, Week 16 boards).
+        g, who = round(this["gain"], 1), ", ".join(this["replaces"]) or "your lineup"
+        detail.append(f"{g:+.1f} over {who}" if g > 0 else f"{-g:.1f} under {who}" if g < 0 else f"level with {who}")
         if this.get("sub"):   # a pickup in doubt: the slot counts his auto-sub, so it beats his own number
             detail.append(f"with {this['sub']['name']} as auto-sub {this['sub']['slot']:.1f}")
     later = [x["week"] for x in live if x["week"] > current and (x["starts"] or x["p_start"] >= SOON_P)]

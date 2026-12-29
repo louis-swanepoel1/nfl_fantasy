@@ -456,7 +456,7 @@ def champion_version(pos, OM=None) -> str:
     the QB-upgrade parameters. A change to any of them makes the champion member (and the stacks) stale."""
     if OM is None:
         import own_model as OM
-    spec = {"fields": OM.FIELDS_VERSION, "features": list(OM.FEATURES[pos]), "ridge": OM.RIDGE.get(pos, 1.0),
+    spec = {"fields": OM.FIELDS_VERSION, "features": list(OM.FEATURES[pos]), "ridge": OM.ridge(pos),
             "mode": OM.FIT_MODE.get(pos), "lad": [OM.LAD_ITERS, OM.LAD_EPS], "calib": [OM.CALIB_MODE, list(OM.CALIB_EDGES),
                                                                                     OM.CALIB_MIN, pos in OM.CALIB_POS],
             "layer": pos in OM.QB_LAYER_POS, "params": OM.layer_params() if pos in OM.QB_LAYER_POS else None}

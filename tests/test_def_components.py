@@ -20,6 +20,20 @@ sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 import def_absences as DA  # noqa: E402
 import def_components as DC  # noqa: E402
 
+
+# derived_kdef ships on (owner, 28 Dec 2026): this module tests its logic at today's constants; the derived values
+# and their readers are tested in tests/test_derived_kdef.py.
+import derived_kdef as _DK  # noqa: E402
+_DK_ON = _DK.ON
+
+
+def setUpModule():
+    _DK.ON = False
+
+
+def tearDownModule():
+    _DK.ON = _DK_ON
+
 TEAMS = ("AAA", "BBB", "CCC", "DDD")
 SCORING = {"sack": 1.0, "int": 2.0, "fum_rec": 2.0, "ff": 1.0, "def_td": 6.0, "def_st_td": 6.0, "st_td": 6.0,
            "safe": 2.0, "blk_kick": 3.0, "pts_allow_0": 10.0, "pts_allow_1_6": 8.0, "pts_allow_7_13": 6.0,

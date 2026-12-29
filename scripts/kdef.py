@@ -6,6 +6,7 @@ from __future__ import annotations
 import statistics
 from collections import defaultdict
 
+import derived_kdef as DK
 import line_estimate as LE
 from model import LAST_REG_WEEK, Ctx, season_share, season_weights, wls
 from sources import num
@@ -99,7 +100,7 @@ def team_kickers(sleeper_players: dict, week: int, kicks: dict, gsis_of) -> dict
         by_team[team].append((str(sid), sp.get("depth_chart_order") == 1, last))
     out = {}
     for team, cands in by_team.items():
-        recent = [c for c in cands if c[2] is not None and c[2] >= week - RECENT_WEEKS]
+        recent = [c for c in cands if c[2] is not None and c[2] >= week - DK.get("kdef.RECENT_WEEKS", RECENT_WEEKS)]
         keep = recent + [c for c in cands if c[1]]
         if not recent:
             keep.append(min(cands, key=lambda c: (not c[1], -(c[2] or 0), c[0])))
@@ -110,7 +111,7 @@ def team_kickers(sleeper_players: dict, week: int, kicks: dict, gsis_of) -> dict
 
 def recent_for(kicks: dict, gsis: str | None, team: str, week: int) -> bool:
     """Did he kick for `team` in the RECENT_WEEKS weeks before `week`?"""
-    return bool(gsis) and any(t == team and w >= week - RECENT_WEEKS for w, t in (kicks.get(gsis) or {}).items())
+    return bool(gsis) and any(t == team and w >= week - DK.get("kdef.RECENT_WEEKS", RECENT_WEEKS) for w, t in (kicks.get(gsis) or {}).items())
 
 
 def gone_from(sp: dict | None, team: str) -> bool:

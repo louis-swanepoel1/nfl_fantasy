@@ -46,6 +46,7 @@ import json
 import time
 from collections import defaultdict
 
+import derived_qbstat as _DQ
 from sources import NFLVERSE, _get, num
 
 # Per QB per team-game (from dropbacks he made)
@@ -482,7 +483,7 @@ def starter_average(qq: QBQuality, s: int, w: int, starters: list[str]) -> float
 def pts_effect(idx: float, avg: float, exp_targets: float, ppt: float, share: float | None = None) -> float:
     """Points a game vs an average starter: efficiency on his expected targets, plus the
     team-volume change shared out by his target share."""
-    eff = exp_targets * ppt * (idx / avg - 1.0) * PPT_EFFECT
+    eff = exp_targets * ppt * (idx / avg - 1.0) * _DQ.get("qb_quality.PPT_EFFECT", PPT_EFFECT)
     vol = (share or 0.0) * TEAM_TGT_SLOPE * (idx - avg) * ppt
     return eff + vol
 

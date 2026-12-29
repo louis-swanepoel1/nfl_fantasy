@@ -518,6 +518,53 @@ class Waivers(unittest.TestCase):
                 self.assertEqual(out[0]["text"], "Nothing worth claiming this week")
 
 
+class KdefHoldWords(unittest.TestCase):
+    """Week 16 of 2026 (K/DEF priors on): "K and DEF and DEF hold: Little, Chiefs, Chiefs." A DEF card that
+    holds for two reasons (a refused stream and a refused switch, both "Keep Chiefs: ...") names DEF and
+    Chiefs once; a best row with no gain over its drop is never "+0.0 a week over"."""
+
+    NEG_OVER = r"(?<![\w.$])([-\u2212]\d+(\.\d+)?|[+]?0(\.0+)?)\s+(\w+\s+){0,3}over\b"
+
+    def board(self):
+        b = board()
+        b["waivers"]["kicker"]["advice"] = [{"kind": "hold", "text": "Keep Cam Little: no free agent is clearly better"}]
+        b["waivers"]["defense"]["advice"] = [
+            {"kind": "hold", "streamed": "CAR", "text": "Keep Chiefs: no stream of Panthers, worth under $1 to your lineup"},
+            {"kind": "hold", "switched": "BUF", "text": "Keep Chiefs: switching to Bills isn't worth a claim. Worth under $1."}]
+        b["waivers"]["plan"]["best_unclaimed"] = {"name": "Emanuel Wilson", "gain": 2.9, "drop": "Jets",
+                                                  "short_of": "worth under $1 to your lineup"}
+        return b
+
+    def test_each_label_and_name_once(self):
+        import re
+        none = next(x for x in SG.suggestions(self.board())["waivers"] if x["kind"] == "waivers_none")
+        self.assertTrue(none["why"].endswith(". K and DEF hold: Little, Chiefs."), none["why"])
+        self.assertNotIn("DEF and DEF", none["why"])
+        hold = none["why"].rsplit(". ", 1)[-1]
+        labels = re.match(r"(.*) holds?: (.*)\.$", hold)
+        for part in (labels.group(1).split(" and "), labels.group(2).split(", ")):
+            self.assertEqual(len(part), len(set(part)), hold)
+        Waivers.held(self, none)
+
+    def test_one_position_reads_holds(self):
+        b = self.board()
+        b["waivers"]["kicker"]["advice"] = [{"kind": "stream", "player_id": "X1", "text": "Stream X", "drop": "Spare"}]
+        b["waivers"]["kicker"]["stream"] = [{"player_id": "X1", "name": "X"}]
+        none = next(x for x in SG.suggestions(b)["waivers"] if x["kind"] == "waivers_none")
+        self.assertTrue(none["why"].endswith(". DEF holds: Chiefs."), none["why"])
+
+    def test_no_zero_or_negative_over(self):
+        import re
+        for g in (0.0, -1.2, None):
+            b = self.board()
+            b["waivers"]["plan"]["best_unclaimed"]["gain"] = g
+            none = next(x for x in SG.suggestions(b)["waivers"] if x["kind"] == "waivers_none")
+            self.assertNotRegex(none["why"], self.NEG_OVER, g)
+            self.assertTrue(none["why"].startswith("No free agent adds 0.5+ points a week"), none["why"])
+            for x in SG.suggestions(b)["waivers"]:
+                self.assertNotRegex(x["text"] + " " + (x.get("why") or ""), self.NEG_OVER)
+
+
 class WaiversAfterKickoff(unittest.TestCase):
     """BACKLOG §6 P1: a waiver suggestion names its players and its deadline, so a board read after the
     add's kickoff never says "Add now" or "Stream"; a board built after it applies the rule itself."""

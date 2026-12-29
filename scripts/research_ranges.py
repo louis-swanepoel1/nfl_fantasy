@@ -165,7 +165,7 @@ def prep(work: Path, log=print, proj_dir: Path | None = None):
     for (s, w), idx in sorted(by_sw.items()):
         params = sim.fit(simrows, s, w)
         params["spread"] = spread
-        pe = sim.fit(ownrows, s, w) if s >= 2022 else None
+        pe = sim.fit(ownrows, s, w, ranges=True) if s >= 2022 else None
         for i in idx:
             r = sim.player_quantiles(D.pos[i], float(mean[i]), float(pp_row[i]), params, TAUS)
             if r is None:
@@ -663,7 +663,7 @@ def write_params(work: Path, log=print) -> dict:
     season = max(r["season"] for r in ownrows)
     last = max(r["week"] for r in ownrows if r["season"] == season)
     SF.require_pregame(ownrows)          # rows written before the reserve-list fix carry no source: refused
-    p = sim.fit(ownrows, season, last + 1)
+    p = sim.fit(ownrows, season, last + 1, ranges=True)   # the card range's season weights
     out = {"version": 1, "season": season, "week": last + 1, "marginals": p["marginals"],
            "fitted": {"season": season, "through_week": last, "rows": len(ownrows), "from_season": min(r["season"] for r in ownrows),
                       "projection": "own_model mean, rolling origin (scripts/research_ranges.py prep or ownrows)",

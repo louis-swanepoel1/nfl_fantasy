@@ -323,11 +323,14 @@ class DefenseNewQB(unittest.TestCase):
 
     def test_input_and_tiers(self):
         self.assertIn("def_nq_late", OM.FEATURES["DEF"])
-        self.assertEqual(OM.qb_tier(None, 0), "late")
-        self.assertEqual(OM.qb_tier(150, 3), "late")
-        self.assertEqual(OM.qb_tier(80, 3), "mid")
-        self.assertEqual(OM.qb_tier(4, 0), "r1")            # a high-pick rookie isn't a career backup
-        self.assertEqual(OM.qb_tier(250, 40), "vet")        # nor is a veteran with 16+ starts
+        with mock.patch.object(OM.DK, "ON", False):        # today's NQ_VET_STARTS 16
+            self.assertEqual(OM.qb_tier(None, 0), "late")
+            self.assertEqual(OM.qb_tier(150, 3), "late")
+            self.assertEqual(OM.qb_tier(80, 3), "mid")
+            self.assertEqual(OM.qb_tier(4, 0), "r1")            # a high-pick rookie isn't a career backup
+            self.assertEqual(OM.qb_tier(250, 40), "vet")        # nor is a veteran with 16+ starts
+        # shipped (derived_kdef on, owner 28 Dec 2026): NQ_VET_STARTS 1, one career start makes a veteran
+        self.assertEqual((OM.qb_tier(None, 0), OM.qb_tier(150, 3), OM.qb_tier(4, 0)), ("late", "vet", "r1"))
 
     def test_career_backup_first_start(self):
         d = OM.add_fields(self._rows("qb2"), self._hist())[-1]
@@ -1160,7 +1163,7 @@ class RankGate(unittest.TestCase):
         self.assertNotIn(OM.ECR_AGE, [n for v in OM.FEATURES.values() for n in v])   # the age gates, never an input
         self.assertEqual(OM.RANK_FRESH_DAYS, 3)
         self.assertEqual(set(OM.RANK_GATED_POS), {"RB", "WR"})
-        self.assertEqual(OM.FIELDS_VERSION, 21)
+        self.assertEqual(OM.FIELDS_VERSION, 22)
 
     def test_both_models_are_median_fits(self):
         om, _, test = self.models()
