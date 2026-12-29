@@ -2249,7 +2249,7 @@ class Page(unittest.TestCase):
         for what, page, words in (
                 ("on another view", lambda h: h.replace('<div id="coming" class="view" hidden></div>',
                  '<div id="coming" class="view" hidden><details id="fa-check"><summary>Free agents Sleeper projects highest at FLEX this week</summary></details></div>', 1)
-                 .replace('el.innerHTML = `<section class="card about"><h2>How this works', 'document.getElementById("coming").insertAdjacentHTML("beforeend", "<p>Free agents Sleeper projects highest at FLEX this week</p>"); el.innerHTML = `<section class="card about"><h2>How this works', 1),
+                 .replace('el.innerHTML = buildStatus(b) + `<section class="card about"><h2>How this works', 'document.getElementById("coming").insertAdjacentHTML("beforeend", "<p>Free agents Sleeper projects highest at FLEX this week</p>"); el.innerHTML = buildStatus(b) + `<section class="card about"><h2>How this works', 1),
                  r"shows the free-agent check outside How this works"),
                 ("missing from How this works", lambda h: h.replace("+ model + bench + faCheck + notes", "+ model + bench + notes"),
                  r"the free-agent check has 0 of 3 rows"),
@@ -3471,6 +3471,87 @@ class Page(unittest.TestCase):
             "text": {"#stale": ["This board is 3 days old", "didn't finish", "Check Sleeper before you lock"],
                      "#subtitle": ["3 days ago"]},
             "notext": {"#alerts": ["update may have failed"]}}, files)
+
+    # ---- Build status (owner, 28 Dec 2026; scripts/build_due.py, board.build_due_utc) ----
+    LONGEST_GEN, LONGEST_SAST = "2026-09-16T21:59:00Z", "Wed, 16 Sept, 23:59 SAST"
+
+    def status_board(self, due_h: float | None, age_h: float = 2.0, raw=None, raw_gen=None) -> dict:
+        """The fixture board built age_h hours ago, its next scheduled build due_h hours ago (None: field left out;
+        raw: the field's literal value; raw_gen: generated_at's literal value)."""
+        now = datetime.now(timezone.utc)
+        iso = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = iso(now - timedelta(hours=age_h))
+        if raw_gen is not None:
+            b["generated_at"] = raw_gen
+        b.pop("build_due_utc", None)
+        if raw is not None:
+            b["build_due_utc"] = raw
+        elif due_h is not None:
+            b["build_due_utc"] = iso(now - timedelta(hours=due_h))
+        return b
+
+    def test_build_status(self):
+        """Owner, 28 Dec 2026: "Remove the warning from the main page and add it in the info tab at the top ... green
+        ... Orange for a little behind and red for faaar behind". No main view shows the old "update may have failed" /
+        "Build time unknown" for a board 2 h or 40 h old; How this works starts with one status line read from
+        board.build_due_utc: green to due + 1 h, orange to due + 6 h, red beyond, red when the field is missing or
+        garbage, green when due is still ahead even on a 20 h old board; words carry the state, 4.5:1 words and 3:1
+        dot, light and dark (smoke.mjs buildStatusCheck). One line at 360x640 and 390x664 (chief of staff, 29 Dec 2026:
+        the round-1 orange words wrapped at 390 px), the longest time the page prints ("Wed, 16 Sept, 23:59") included.
+        SHOTS_DIR saves status-<colour>-<theme>-<width>.png."""
+        shots = os.environ.get("SHOTS_DIR") or None
+        cases = [("green", "good", self.status_board(0.5, 2.0), "Up to date"),
+                 ("orange", "warn", self.status_board(3.0, 5.0), "A little behind · "),
+                 ("red", "bad", self.status_board(8.0, 40.0), "Far behind · "),
+                 # either side of each cut-off, so a one-hour move of BUILD_OK_H or BUILD_FAR_H fails
+                 ("orange 1.5 h", "warn", self.status_board(1.5, 3.0), "A little behind · "),
+                 ("orange 5.5 h", "warn", self.status_board(5.5, 7.0), "A little behind · "),
+                 ("red 6.5 h", "bad", self.status_board(6.5, 8.0), "Far behind · "),
+                 ("missing", "bad", self.status_board(None, 2.0), "Far behind · "),
+                 ("garbage", "bad", self.status_board(None, 2.0, raw="soon"), "Far behind"),
+                 ("ahead", "good", self.status_board(-3.0, 20.0), "Up to date"),
+                 # the longest time when() prints (a Wednesday in September, 23:59 SAST), orange and red
+                 ("orange longest", "warn", self.status_board(3.0, raw_gen=self.LONGEST_GEN), f"A little behind · {self.LONGEST_SAST}"),
+                 ("red longest", "bad", self.status_board(8.0, raw_gen=self.LONGEST_GEN), f"Far behind · {self.LONGEST_SAST}")]
+        for colour, want, b, words in cases:
+            with self.subTest(colour):
+                self.render(b, f"build status {colour}", {
+                    "buildStatus": {"want": want, "colour": colour, "shots": shots if colour in ("green", "orange", "red") else None},
+                    "buildStatusOnly": True, "text": {"#about #build-status": [words]}})
+        no_time = self.status_board(None, 2.0)
+        no_time["generated_at"] = "not a time"
+        self.render(no_time, "build status no time", {"buildStatus": {"want": "bad"}, "buildStatusOnly": True,
+                                                       "text": {"#about #build-status": ["Far behind · build time unknown"]}})
+
+    def test_build_status_breaks(self):
+        """Each colour boundary moved once, and the old warning put back, fails the smoke test."""
+        breaks = [("ok cut-off 0.25 h", self.status_board(0.5), "good", lambda h: h.replace("const BUILD_OK_H = 1,", "const BUILD_OK_H = 0.25,")),
+                  ("ok cut-off 4 h", self.status_board(3.0, 5.0), "warn", lambda h: h.replace("const BUILD_OK_H = 1,", "const BUILD_OK_H = 4,")),
+                  ("far cut-off 2 h", self.status_board(3.0, 5.0), "warn", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 2;")),
+                  ("far cut-off 10 h", self.status_board(8.0, 40.0), "bad", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 10;")),
+                  ("ok cut-off 2 h", self.status_board(1.5, 3.0), "warn", lambda h: h.replace("const BUILD_OK_H = 1,", "const BUILD_OK_H = 2,")),
+                  ("far cut-off 5 h", self.status_board(5.5, 7.0), "warn", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 5;")),
+                  ("far cut-off 7 h", self.status_board(6.5, 8.0), "bad", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 7;")),
+                  ("missing reads green", self.status_board(None), "bad", lambda h: h.replace('!isFinite(late) ? "bad"', '!isFinite(late) ? "good"')),
+                  ("old warning back", self.status_board(0.5, 40.0), "good", lambda h: h.replace(
+                      "  }   // the build's own status is the first line of How this works",
+                      '  } else if (!(ageH <= 8)) alerts.unshift(`<div class="flag high">Built ${Math.round(ageH)}h ago: the update may have failed.</div>`);\n  //'))]
+        for name, b, want, page in breaks:
+            with self.subTest(name):
+                out = self.run_smoke(b, f"build status break: {name}", {"buildStatus": {"want": want}, "buildStatusOnly": True}, page=page)
+                self.assertNotEqual(out.returncode, 0, f"{name} passed")
+        # Bar W: the round-1 words back (they wrapped at 390 px) fail on the one-line check itself, the smoke's words
+        # pattern widened to accept them so only the height can catch it.
+        round1 = lambda h: h.replace(  # noqa: E731
+            '`${tone === "warn" ? "A little behind" : "Far behind"} · ${gen ? `${gen} SAST` : "build time unknown"}`',
+            '`${tone === "warn" ? "A little behind" : "Far behind"}: ${gen ? `last update ${gen} SAST` : "build time unknown"}`')
+        for colour, want, due in (("orange", "warn", 3.0), ("red", "bad", 8.0)):
+            with self.subTest(f"round-1 words {colour}"):
+                out = self.run_smoke(self.status_board(due, raw_gen=self.LONGEST_GEN), f"build status break: round-1 words {colour}",
+                                     {"buildStatus": {"want": want}, "buildStatusOnly": True, "bsWordsAny": True}, page=round1)
+                self.assertNotEqual(out.returncode, 0, f"round-1 {colour} words passed")
+                self.assertIn("taller than one line", out.stdout + out.stderr)
 
     # ---- Playoff weeks 15-17 (board.bracket, league_odds.bracket; reports/playoff_page.md) ----
     # Synthetic boards in the shapes the build writes (scripts/bracket.py, bracket_odds.py): the fixture board
