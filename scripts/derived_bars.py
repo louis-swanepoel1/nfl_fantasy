@@ -7,8 +7,8 @@ the registered rule: a nested walk-forward pick, the sound path with protocol.se
 registered primary passed is in DERIVED; every other one stands at today's value with no reader here (no unused
 switch).
 
-OFF (ON = False) until the owner says otherwise: get() hands every reader today's value, the very object passed, so
-every board number and word is as before. What each entry moves when on:
+ON since 29 Dec 2026 (owner, reports/owner_decisions.jsonl: "Switch on (Recommended)"). With ON False, get() hands
+every reader today's value, the very object passed. What each entry moves when on:
   - waivers.NEIGHBOURS 12 -> 36 (idea claim_shape, primary neighbours_nested): the nearest past league claims
     waivers.BidModel.comparables reads a bid from. It moves the likely winning bid, its range and p90, so the
     suggested bid and the claim/wait/skip marks that read it. 36 against 12: +2.31 +/- 0.47 points a team-season
@@ -22,7 +22,7 @@ Offline caches that key on the switch read state(): "" while off.
 """
 from __future__ import annotations
 
-ON = False      # the owner's word only; job 8 never sets it True
+ON = True       # the owner's word only (29 Dec 2026: "Switch on (Recommended)")
 
 # constant -> the derived value (today's value in the comment)
 DERIVED = {

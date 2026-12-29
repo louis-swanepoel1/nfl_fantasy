@@ -39,14 +39,22 @@ def bid_model(n=50, pos="K", season=2026):
 
 
 class Shipped(unittest.TestCase):
-    """(a) The committed state: off, and get() hands back the very object passed for every name."""
+    """(a) The committed state (owner, 29 Dec 2026: "Switch on (Recommended)"): on, NEIGHBOURS 36 only."""
 
-    def test_switch_is_off(self):
-        self.assertIs(DB.ON, False)
-        self.assertEqual(DB.state(), "")
-        self.assertEqual(DB.served(), {})
+    def test_switch_is_on_with_neighbours_only(self):
+        self.assertIs(DB.ON, True)
+        self.assertEqual(DB.served(), {"waivers.NEIGHBOURS": 36})
+        self.assertNotEqual(DB.state(), "")
+
+    def test_held_names_read_todays_value_while_on(self):
+        for name in DB.HELD:
+            today = object()
+            self.assertIs(DB.get(name, today), today, name)
 
     def test_get_returns_the_very_object_while_off(self):
+        p = mock.patch.object(DB, "ON", False)
+        p.start()
+        self.addCleanup(p.stop)
         for name in list(DB.DERIVED) + list(DB.HELD):
             today = object()
             self.assertIs(DB.get(name, today), today, name)
