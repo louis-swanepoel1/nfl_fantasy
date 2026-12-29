@@ -30,6 +30,12 @@ at the value the seasons before it picked. z is paired, seasons equal; pick-righ
 | `DYN_MAX_AGE` (WR) | 45 days | 365 (registered grid edge); 730 with the grid extended | 2024: 365, 2025: 365, 2026: 365 | 365 (365 to 365); 730 extended | 365 | +3.15 | +0.96 (170) | 2024 +3.26, 2025 +0.74, 2026 +1.47 | 31.17 -> 30.12 | 52.7% -> 51.9% (675 pairs) | +2.34% | DERIVED differs: a stale rank beats the fill at every age tested, to 730 days. 45 is not supported. See the section for which number to wire |
 | `RELEVANT_PPG` (multiplier of the bars) | 1.0 | 0.875 | 2023-26: 1.25 each | 0.875 (0.625 to 1.5) | 0.9375 | -0.08 | -0.11 (88) | 2023 +1.29, 2024 -1.32, 2025 +1.16, 2026 -1.31 | 49.36 -> 49.37 | 52.8% -> 52.8% (4,961 pairs) | 0.00% | DERIVED differs (0.875: QB 8.75, RB 5.25, WR 5.25, TE 4.375); passes the sound path; flat curve, today's inside the plateau |
 | `MARKET_MIN_TRADES`, `MARKET_BOUNDS` | 2, (0.75, 1.5) | - | - | - | - | - | - | - | - | - | - | NOT DERIVABLE: 3 pick-only trades in four league seasons (registered floor 30) |
+| `STASH_MIN_ADD` with `CONTENDER_P` (which stashes the list shows) | 0.5, 0.25 | 4, 0.15 | 2025: 3, 0.25; 2026: 4, 0.15 (2024 leave-one-out: 8, 0.60) | 4, 0.15 (`STASH_MIN_ADD` 2 to 10; `CONTENDER_P` 0 to 0.60) | 1.5, 0.30 | -1.27 (24 team-seasons: thin) | -1.39 (21 team-weeks) | 2025 +2.24, 2026 -1.32 (2024 leave-one-out -3.38) | net points a team-season 1.58 -> 0.61 on the scored seasons; said-v-realised add 12.08 -> 12.79 | 14.1% -> 15.8% of shown rows worth taking (717 -> 639 rows) | -0.6% of the control's size | DERIVED differs (4, 0.15) but fails the sound path (pooled and targeted z under -1): today's pair stands, inside the plateau. Thin: 36 team-seasons |
+| `STASH_SUGGEST_ADD` (the one suggested stash) | 3.0 | 30 or more: no suggestion is made (35 by the half-step tie rule) | 2025: 35; 2026: 35 (2024 leave-one-out: 3) | 35 (10 to 40) | 50 | +0.97 (24 team-seasons: thin) | +0.99 (66 team-weeks) | 2025 -1.61, 2026 +1.11 | net points a team-season -1.78 -> 0.00 on the scored seasons | 4.0% of 99 suggestions paid -> none made | +11.7% of the control's size | DERIVED differs: no bar under 30 pays, and 0 to 4 are the same rule. Passes the sound path as registered, on a thin cell and two stated approximations; a bar of 30 switches the suggestion off, which is the owner's call. Not wired |
+| `STASH_GAIN_1`, `STASH_GAIN_2` (`waivers`) | 3.0, 6.0 | - | - | - | - | - | - | - | - | - | - | DERIVED earlier and approved (`reports/research_stash_next_week.md`; owner, 23 Dec 2026: "Build with 3.0 / 6.0 (Recommended)"). Not redone |
+| `FA_ROUND`, `MINUS`, `MAX_CONSECUTIVE` | 7, 1, 2 | - | - | - | - | - | - | - | - | - | - | OWNER/LEAGUE: the league's keeper rule, not a model value |
+| `STASH_MAX`, `GAMBLE_MAX` and other list lengths | 5, 8 | - | - | - | - | - | - | - | - | - | - | OWNER: "Display gates: Keep as shown (Recommended)" (27 Dec 2026). Skipped |
+| `POSSIBLE_P` | 0.35 | - | - | - | - | - | - | - | - | - | - | OWNER: "On, cut 35% (Recommended)" (23 Dec 2026); measured in `reports/research_keeper_cut_recheck.md` |
 
 Cells: WR first- and second-year rows 321 (78, 80, 84, 79 for targets 2023-26); WR + TE 484; carryover held-out rows
 1,253 (targets 2022-26). Thin (under 300 player-seasons): every targeted subset, the TE cell (163) and the RB
@@ -264,7 +270,133 @@ priced trades exist. Proposed as a logging job.
 
 ## Stash bars
 
-(task 2)
+Task 2. Harness: `scripts/dev/keeperbars/stash.py` (`prep`, `score --record`; numpy; never imported at runtime).
+Result lines: `stash_list/nested_net_points`, `stash_list/league_keepers_bound`,
+`stash_list/contender_calibration_cut`, `stash_suggest/nested_net_points`. Seed count 1 (a replay; no tree refit).
+The stash rows in the results table above use that table's columns, with net points a team-season in the miss-size
+column: this is a decision bar, so the registered objective is realised net points and the share of rows worth
+taking, not an MAE. The model's own miss (the add it says against the add realised) is beside it.
+
+**What was replayed.** This league's 12 rosters before Weeks 5, 8, 11 and 14 of 2023, 2024 and 2025 (144 team-weeks,
+36 team-seasons; keeper outcomes 2024, 2025, 2026), and every QB/RB/WR/TE on no roster then (416 a team-week, 59,868
+`stash_odds` calls). Keeper rows are point in time: projections refitted on earlier seasons only
+(`scripts/dev/kproj/kproj_prep.py`), the games fix refitted before each origin (`carry_score.fit`), then the live
+functions with the live switches (`keepers.kproj`, `option_fields` with the in-season spread, `possible` at 0.35;
+`KEEPER_L6_POS` off). `keepers.stash_odds` and `keepers.stash_list` run unchanged; the bars are passed by setting
+the module constants for the call. Realised side as registered: S = max(next-season Weeks 1-14 points - that
+season's replacement, 0) - pick value; the realised add is the roster's best two (S above 0) less the drop plus the
+free agent, minus the roster's best two. A claim costs 0.39 points.
+
+**Approximations (stated, as the spec asks).**
+- The drop. Live: the cheapest drop candidate in `DropCost`'s order. Replay: the RB/WR/TE who did not start the week
+  before, not a possible keeper, with the lowest projected loss to the six skill spots over Weeks W-17 (walk-forward
+  projections, Weeks 15-17 at 1.5x) plus `keepers.keeper_losses`. No free-agent floor; QB, K and DEF are never the
+  drop. 6 of 144 team-weeks have no drop; none has an open spot.
+- The suggestion's cost gate. Live: the drop costs under half a point of playoff odds. Replay: the drop's projected
+  lineup loss over Weeks W-17 is under 0.5 points (league odds are not replayed). It blocks 39 team-weeks.
+- Picks held next season are not checked. Free agents are not filtered on having an NFL team (Sleeper's team is
+  today's).
+- The 2023-25 leagues' weekly matchups and Week 1 stat lines are not in the shared cache; they were fetched from
+  Sleeper's public API into the scratch folder (the shared cache is untouched).
+
+### The list: `STASH_MIN_ADD` 0.5 with `CONTENDER_P` 0.25
+
+| Reading | `STASH_MIN_ADD` | `CONTENDER_P` | Note |
+|---|---:|---:|---|
+| Today (control, scores 0) | 0.5 | 0.25 | 5.34 net points a team-season (2024: 12.86, 2025: 4.89, 2026: -1.72) |
+| Nested pick for 2025 (from 2024) | 3 | 0.25 | z +2.24 on 2025 (12 team-seasons) |
+| Nested pick for 2026 (from 2024-25) | 4 | 0.15 | z -1.32 on 2026 |
+| Pick of all three seasons = pooled optimum | 4 | 0.15 | +0.98 a team-season in sample (z 0.65); by season +0.38, +4.56, -2.00 |
+| 95% bootstrap interval (2000 draws of team-seasons) | 2 to 10 | 0 to 0.60 | 68%: 3 to 8, 0.05 to 0.60; today's pair is never the bootstrap pick |
+| Plateau centre (cells within 1 SE of the best: 125 of 164) | 1.5 | 0.30 | today's pair is inside the plateau |
+| 2024 leave-one-out pick (diagnostic) | 8 | 0.60 | z -3.38 on 2024 |
+
+- **Verdict (`protocol.verdict`, sound path, seasons equal): not adopted.** Nested, pooled z -1.27 (-0.98 points a
+  team-season, 24 team-seasons), targeted z -1.39 (the 21 team-weeks whose list changed), 2025 z +2.24, 2026 z -1.32;
+  no season below -2, so the season check is not what fails. Expected realised -0.6% of the control's size.
+- **Pick-right:** 14.1% of the 717 rows today's bars show were worth taking (13.3%, 18.3%, 10.5% by outcome season);
+  15.8% of 639 at (4, 0.15). Of the 864 free-agent rows worth taking, either pair shows 11.7%.
+- **Miss size:** a shown row is said to add 9.1 points and realised 1.5 (mean absolute miss 12.1; 12.8 at the
+  derived pair). The said add is the full-SD option, an upper bound, as the keeper rules say.
+- **Where today's value sits:** `STASH_MIN_ADD` 0.5 is below the 95% interval (2 to 10) and `CONTENDER_P` 0.25 is
+  inside its interval; the pair is inside the 1-SE plateau. The curve in `STASH_MIN_ADD` (at `CONTENDER_P` 0.25):
+  5.26 at 0, 5.34 at 0.5, 5.56 at 2, 5.82 at 3, 6.16 at 4, 3.90 at 6, 4.95 at 8, 2.04 at 10, -0.68 at 15. It is not
+  smooth above 4. `CONTENDER_P` hardly moves the list: 6.32 at 0 to 0.15, 6.16 from 0.25 up (at `STASH_MIN_ADD` 4),
+  because the cheap rule (a round-7 keep) shows most rows whatever the contender test says (444 of 717 rows today).
+- **Grid:** registered 9 x 9, extended to `STASH_MIN_ADD` 8, 10, 15 and `CONTENDER_P` 0, 0.60, 0.80, none, and
+  refined at half steps around the optimum (3.5, 5; 0.125, 0.175). The optimum is interior on both axes. 0 is the
+  floor for `STASH_MIN_ADD`: below it a row lowers the keepers.
+- **Segments:** weeks 5 and 8 against weeks 11 and 14. The optimum is (4, 0.25) early and (3, 0.15) late; the pooled
+  optimum's gain differs by -4.56 a team-season late minus early (z -1.55), under 2 SE, so one pooled pair.
+- **Size of the cell: thin.** Every team-week has a list (36 team-seasons with a decision), but the list changes in
+  only 59 team-weeks across 28 team-seasons at the derived pair, and the nested test scores 24 team-seasons. The
+  protocol's floor is 30.
+
+`p_in` calibration (every free agent priced, 59,868 rows; the same free agent appears once for each team):
+
+| `p_in` said | Rows | Mean said | Realised in the best two | Said add | Realised add |
+|---|---:|---:|---:|---:|---:|
+| 0-2% | 49,582 | 0.5% | 0.7% | -0.91 | -1.81 |
+| 2-5% | 5,658 | 3.1% | 2.4% | -0.20 | -1.31 |
+| 5-10% | 2,646 | 7.0% | 6.5% | 0.99 | -0.33 |
+| 10-15% | 969 | 12.1% | 11.4% | 3.02 | 0.99 |
+| 15-20% | 488 | 17.2% | 16.0% | 5.05 | 2.02 |
+| 20-25% | 241 | 21.9% | 11.2% | 7.43 | 1.20 |
+| 25-30% | 134 | 27.3% | 7.5% | 10.06 | 0.86 |
+| 30-40% | 111 | 34.0% | 16.2% | 14.44 | 1.79 |
+| 40-50% | 25 | 43.7% | 16.0% | 20.24 | -2.09 |
+| 50%+ | 14 | 55.8% | 0.0% | 25.36 | 0.00 |
+
+`p_in` is right up to 20% and too high above it (slope of realised on said 0.61): the rows the contender test picks
+out at 0.25 and above came in at 8% to 16%. The said add is too high in every bin.
+
+Diagnostics (never adopted):
+- `contender_calibration_cut`: on the 6,612 rows adding 0.5 or more, the `p_in` cut that maximises realised add less
+  the claim is 0.08 (68% 0.02 to 0.22, 95% 0.02 to 0.63); the realised add first passes 0.39 in the 10-15% bin.
+  Today's 0.25 is outside the 68% interval and inside the 95% one.
+- `league_keepers_bound`: counting a realised keeper only if the league kept him the next season (6 free agents
+  were), the optimum is (10, 0.80), 95% 4 to 15 and 0.20 to 0.80; nested picks (15, 0.25) and (10, 0.80), pooled z
+  -0.30. A lower bound, as registered: nobody stashed these players, so few could be kept.
+
+### The suggestion: `STASH_SUGGEST_ADD` 3.0
+
+Scored at the list values the same nested step picked, as registered: (3, 0.25) for 2025, (4, 0.15) for 2026 and
+for the pooled readings, (8, 0.60) for the 2024 leave-one-out.
+
+| Reading | Value | Note |
+|---|---:|---|
+| Today (control, scores 0) | 3.0 | -1.59 net points a team-season (2024: -1.17, 2025: +0.50, 2026: -4.10) |
+| Nested pick for 2025 and for 2026 | 35 | the lowest tested bar at which nothing is suggested (30 leaves one suggestion) |
+| Pooled optimum, 95% bootstrap | 35 (10 to 40) | 68%: 30 to 40; today's 3.0 is never the bootstrap pick |
+| Plateau centre | 50 | every bar from 30 up: no suggestion, net 0 |
+| 2024 leave-one-out pick | 3 | at (8, 0.60) the list holds no suggestion in 2024, so every bar ties |
+
+- **The curve has no interior optimum.** Net points a team-season: -1.59 at every bar from 0 to 4 (the same 99
+  suggestions: the first contender row always adds more than 4), -1.59 at 5, -1.56 at 8, -1.34 at 10, -0.86 at 15,
+  -0.07 at 20, 0.00 from 30 up. Raising the bar only removes suggestions; none of the removed sets paid. The grid
+  was extended to 0, 0.25 and to 15, 20, 30, 40, 60 and "never".
+- **Pick-right:** 4 of the 99 suggestions (4.0%) paid at today's bar, in 34 team-seasons. A suggestion realised an
+  add of -1.80 points (the drop turned out a keeper more often than the stash did), cost 0.39 and 0.13 of lineup,
+  net -2.32. At today's list values: 80 suggestions in 33 team-seasons, 5.0% paid, net -2.64.
+- **Verdict (`protocol.verdict`): passes the sound path as registered.** Nested (bar 35 against 3.0): pooled z +0.97
+  (+1.78 points a team-season, 24 team-seasons), targeted z +0.99 (66 team-weeks), 2025 z -1.61, 2026 z +1.11; no
+  season below -2. The same at today's list values (z +0.95). Expected realised +11.7% of the control's size.
+- **What that means.** The derived reading is "do not suggest a keeper stash": 3.0 is not a bar that separates
+  good stashes from bad, and no value under 30 is. A bar of 30 is the suggestion switched off, which removes a
+  page feature the owner asked for (7 Dec 2026), so it goes to the owner as a decision; it is not wired here.
+- **Caveats.** Thin (24 scored team-seasons, 36 in all). The result leans on the two approximations above: the
+  replayed drop and the 0.5-point lineup gate standing in for playoff odds. The realised side is a perfect-foresight
+  August choice, which favours the stash, so the loss is not the foresight's doing.
+
+### Proposed logging (so the next derivation needs no approximation)
+
+Keep each build's `waivers.keeper_stash` in the private ledger: the rows shown (id, `adds`, `p_in`, kind, round),
+the drop and its `playoff_cost`, `title_cost` and `last_cost`, the `suggest` flag, and whether the row was claimed.
+The 2026 origin joins next August (48 team-seasons), with the live drop and the live gate in place of the two
+replayed ones. A job for the chief of staff to schedule; nothing was added to `BACKLOG.md` here.
+
+Rebuild: `python3 scripts/dev/keeperbars/stash.py prep <scratch>` (about 6 minutes, 3 processes; needs
+`<scratch>/lg`, `<scratch>/stats`, `<scratch>/cuts`), then `score <scratch>` (5 seconds).
 
 ## Job 6
 
