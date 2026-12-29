@@ -27,6 +27,8 @@ const [root, label = "board", expectJson = "{}"] = process.argv.slice(2);
 //   "views": [["league", [headings]]], "noLeague": true (League stays out of the menu),
 //   "exact": {"css selector": exact number of matches},
 //   "text": {"css selector": ["substring", ...]}, "notext": {"css selector": ["substring", ...]},
+//   "buildStatus": {"want": "good"|"warn"|"bad", "shots": dir, "colour": "green"} (the build status flow; with
+//   "buildStatusOnly": true the full view loop is skipped),
 //   "shots": "dir" (save a full-page phone screenshot of each view, light and dark),
 //   "url": "?team=4" (open the page with this query; default the plain page),
 //   "board": "boards/4.json" (the board the checks read, under data/; default board.json),
@@ -319,6 +321,81 @@ async function multiFlow(scheme, M) {
 // himself as the lead ("Robinson's backup" under Brian Robinson Jr. behind Bijan Robinson). Run on the open page.
 const GS_SUFFIX = new Set(["jr", "sr", "ii", "iii", "iv", "v"]);
 const gsLast = n => { const w = String(n || "").split(/\s+/).filter(x => x && !GS_SUFFIX.has(x.replace(/\./g, "").toLowerCase())); return w.length ? w[w.length - 1] : ""; };
+// ---- Build status (owner, 28 Dec 2026: "Remove the warning from the main page and add it in the info tab at the top
+// ... green ... Orange for a little behind and red for faaar behind"). The smoke's own twin of the page's rule, so a
+// moved cut-off fails: board.build_due_utc (scripts/build_due.py) is when the schedule makes the next build; green
+// while now <= due + 1 h, orange to due + 6 h, red beyond or when the field is missing or unreadable. The line is the
+// first thing in How this works (role=status, a dot plus words, never colour alone), within the cap, its words at
+// 4.5:1 and its dot at 3:1 against its own background; no view of the main page carries the old warning.
+const BS_OK_H = 1, BS_FAR_H = 6;
+const OLD_WARN = /update may have failed|Build time unknown/;
+const bsWant = (b, now) => {
+  const due = b && typeof b.build_due_utc === "string" ? Date.parse(b.build_due_utc) : NaN;
+  const late = (now - due) / 3600000;
+  return !isFinite(late) ? "bad" : late <= BS_OK_H ? "good" : late <= BS_FAR_H ? "warn" : "bad";
+};
+const BS_WORDS = { good: /^Up to date$/, warn: /^A little behind: (last update \S.* SAST|build time unknown)$/, bad: /^Far behind: (last update \S.* SAST|build time unknown)$/ };
+const lum = rgb => { const c = rgb.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+async function buildStatusCheck(page, tag, b, want) {
+  const got = await page.evaluate(() => {
+    const el = document.querySelector("#about > :first-child");
+    if (!el) return null;
+    const rgb = s => (s.match(/[\d.]+/g) || []).slice(0, 4).map(Number);
+    let bgEl = el, bg = rgb(getComputedStyle(el).backgroundColor);
+    while (bgEl && (bg.length === 4 && bg[3] === 0)) { bgEl = bgEl.parentElement; bg = bgEl ? rgb(getComputedStyle(bgEl).backgroundColor) : [255, 255, 255]; }
+    const dot = el.querySelector(".bdot");
+    return { id: el.id, role: el.getAttribute("role"), cls: el.className, text: el.textContent.replace(/\s+/g, " ").trim(),
+      color: rgb(getComputedStyle(el).color), bg: bg.slice(0, 3), dot: dot ? rgb(getComputedStyle(dot).backgroundColor).slice(0, 3) : null,
+      dotHidden: dot ? dot.getAttribute("aria-hidden") : null, h: el.getBoundingClientRect().height, w: el.getBoundingClientRect().width };
+  });
+  if (!got || got.id !== "build-status") { fail.push(`${tag}: How this works doesn't start with the build status line (${got ? got.id || got.cls : "empty"})`); return; }
+  const exp = want || bsWant(b, Date.now());
+  const state = ["good", "warn", "bad"].find(s => got.cls.split(/\s+/).includes(s));
+  if (state !== exp) fail.push(`${tag}: build status is "${state}" ("${got.text}"), expected "${exp}" (due ${b && b.build_due_utc})`);
+  if (!BS_WORDS[exp].test(got.text)) fail.push(`${tag}: build status words "${got.text}" don't say "${exp}"`);
+  if (got.role !== "status") fail.push(`${tag}: the build status line has no role=status`);
+  if (!got.dot || got.dotHidden !== "true") fail.push(`${tag}: the build status line has no aria-hidden dot`);
+  if (got.text.length > 140 || (got.text.match(/[.!?](\s|$)/g) || []).length > 2) fail.push(`${tag}: the build status line is over the cap: "${got.text}"`);
+  const tr = ratio(got.color.slice(0, 3), got.bg), dr = got.dot ? ratio(got.dot, got.bg) : 0;
+  if (tr < 4.5) fail.push(`${tag}: build status words at ${tr.toFixed(2)}:1, under 4.5:1`);
+  if (dr < 3) fail.push(`${tag}: build status dot at ${dr.toFixed(2)}:1, under 3:1`);
+  return { state, text: got.text, text_ratio: +tr.toFixed(2), dot_ratio: +dr.toFixed(2) };
+}
+// The main page's views (This week, Waivers, Start/Sit, Wrap, League, Trades) never carry the old warning.
+async function noOldWarning(page, tag) {
+  const t = await page.evaluate(() => document.querySelector("main").innerText.replace(/\s+/g, " "));
+  if (OLD_WARN.test(t)) fail.push(`${tag}: the main page still shows "${t.match(OLD_WARN)[0]}"`);
+}
+// expect.buildStatus = {want: "good"|"warn"|"bad", shots: dir, colour: name}: a quick flow, both themes: every main
+// view without the old warning, then How this works' first line (screenshot status-<colour>-<theme>.png).
+async function buildStatusFlow(B) {
+  for (const scheme of ["light", "dark"]) {
+    const ctx = await browser.newContext({ ...devices["iPhone 13"], colorScheme: scheme, timezoneId: "Africa/Johannesburg" });
+    const page = await ctx.newPage();
+    const tag = `${scheme}/build-status`;
+    page.on("pageerror", e => fail.push(`${tag}: JS error: ${e.message}`));
+    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.waitForFunction(() => !document.getElementById("subtitle").textContent.startsWith("Loading"));
+    for (const v of ["week", "waivers", "startsit", "wrap", "league", "trades"]) {
+      if (await page.isVisible(`nav [data-view="${v}"]`)) await page.click(`nav [data-view="${v}"]`);
+      else if (await page.$(`#sheet [data-go="${v}"]:not([hidden])`)) { await page.click("#morebtn"); await page.click(`#sheet [data-go="${v}"]`); }
+      else continue;
+      await page.waitForFunction(id => !document.getElementById(id).hidden, v, { timeout: 3000 }).catch(() => {});
+      await noOldWarning(page, `${tag}/${v}`);
+    }
+    await page.click("#infobtn");
+    await page.waitForFunction(() => !document.getElementById("about").hidden);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const r = await buildStatusCheck(page, tag, board, B.want);
+    const o = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (o > 1) fail.push(`${tag}: page scrolls sideways by ${o}px`);
+    if (r) console.log(`build-status ${scheme}: ${JSON.stringify(r)}`);
+    if (B.shots) await page.screenshot({ path: path.join(B.shots, `status-${B.colour || r.state}-${scheme}.png`) });
+    await ctx.close();
+  }
+}
+
 async function goodStashCheck(page, tag, B) {
   const GS = (((B || {}).waivers || {}).good_stashes || []).filter(Boolean).slice(0, 5);
   const rows = await page.evaluate(() => {
@@ -678,7 +755,8 @@ try {
   // The week-timing flow (tests/smoke_timing.mjs): the page read at given moments with a fake clock, nothing else.
   if (expect.timing) await timingFlow({ browser, devices, port, board, T: expect.timing, fail });
   if (expect.extra) await extraFlow({ browser, devices, port, board, X: expect.extra, fail });
-  for (const scheme of expect.firstScreenOnly || expect.timing ? [] : ["light", "dark"]) {
+  if (expect.buildStatus) await buildStatusFlow(expect.buildStatus);
+  for (const scheme of expect.firstScreenOnly || expect.timing || expect.buildStatusOnly ? [] : ["light", "dark"]) {
     const ctx = await browser.newContext({ ...devices["iPhone 13"], colorScheme: scheme, timezoneId: "Africa/Johannesburg" });
     const page = await ctx.newPage();
     page.on("pageerror", e => fail.push(`${scheme}: JS error: ${e.message}`));
@@ -923,6 +1001,8 @@ try {
       if (view !== "draft" && /\bADP\b|average (?:draft )?pick/i.test(txt)) fail.push(`${scheme}/${view}: shows the ADP outside the draft board`);
       // The free-agent check is the benchmark's neighbour: it exists once, inside How this works, and nowhere else.
       if (view !== "about" && (await page.$(`#${view} #fa-check`) || /Free agents Sleeper projects highest/.test(txt))) fail.push(`${scheme}/${view}: shows the free-agent check outside How this works`);
+      if (view !== "about") await noOldWarning(page, `${scheme}/${view}`);
+      else await buildStatusCheck(page, `${scheme}/about`, board, expect.buildStatus && expect.buildStatus.want);
       if (view === "about") {
         const faN = (board.waivers && board.waivers.fa_check || []).length;
         const inAbout = await page.$$eval("#about #fa-check li", e => e.length);

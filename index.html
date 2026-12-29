@@ -257,6 +257,13 @@ a.klink { display: inline-flex; align-items: center; min-height: 44px; color: va
 .flag.info { background: var(--info-bg); color: var(--info); }
 .flag.good { background: var(--good-bg); color: var(--good); }
 #alerts .flag { margin: 0 0 var(--s2); }
+/* Build status atop How this works (buildStatus): a dot plus words on the tone's own background (4.5:1+ both themes). */
+.bstatus { display: flex; align-items: center; gap: var(--s2); margin: 0 0 var(--s3); padding: 8px 12px; border-radius: var(--r-sm);
+  font-size: var(--fs-s); line-height: 1.4; font-weight: 650; overflow-wrap: anywhere; }
+.bstatus .bdot { flex: none; width: 10px; height: 10px; border-radius: 5px; background: currentColor; }
+.bstatus.good { background: var(--good-bg); color: var(--good); }
+.bstatus.warn { background: var(--warn-bg); color: var(--warn); }
+.bstatus.bad { background: var(--bad-bg); color: var(--bad); }
 #alerts details.flag > summary, details.flag.dl > summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; }
 #alerts details.flag > div { padding: 2px 0 4px; font-size: var(--fs-xs); }
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: var(--s3) 0; }
@@ -1116,7 +1123,7 @@ function render(b, meta = {}) {
       if (age) HEAD.sub += ` · ${age} ago`;
       HEAD.stale = true;
     }
-  } else if (!(ageH <= 8)) alerts.unshift(`<div class="flag high">${isFinite(ageH) ? `Built ${Math.round(ageH)}h ago` : "Build time unknown"}: the update may have failed.</div>`);
+  }   // the build's own status is the first line of How this works (buildStatus; owner, 28 Dec 2026)
   setHead();
 
   const OFF = offSeason(b);   // season over (board.season_state): no games, Keepers and Trades lead
@@ -3297,6 +3304,21 @@ function leagueOdds(L, b) {
 }
 
 // ---- How this works (one place for every explanation; Sleeper's numbers only here, as the benchmark) ----
+// Build status, the first line of How this works (owner, 28 Dec 2026: "Remove the warning from the main page and add it
+// in the info tab at the top ... green ... Orange for a little behind and red for faaar behind"). board.build_due_utc
+// (scripts/build_due.py) is when the schedule makes the next build (on another member's board, the next build of other
+// teams), so a quiet day with no build needed stays green. The two cut-offs were chosen by the chief of staff on
+// 28 Dec 2026, not derived: display gates are the owner's call. A missing or unreadable field reads red.
+const BUILD_OK_H = 1, BUILD_FAR_H = 6;
+function buildStatus(b) {
+  const due = b && typeof b.build_due_utc === "string" ? Date.parse(b.build_due_utc) : NaN;
+  const late = (nowMs() - due) / 3600000;
+  const tone = !isFinite(late) ? "bad" : late <= BUILD_OK_H ? "good" : late <= BUILD_FAR_H ? "warn" : "bad";
+  const gen = b && typeof b.generated_at === "string" && isFinite(Date.parse(b.generated_at)) ? when(b.generated_at) : "";
+  const last = gen ? `last update ${gen} SAST` : "build time unknown";
+  const words = tone === "good" ? "Up to date" : `${tone === "warn" ? "A little behind" : "Far behind"}: ${last}`;
+  return `<p class="bstatus ${tone}" id="build-status" role="status"><span class="bdot" aria-hidden="true"></span>${esc(words)}</p>`;
+}
 const pctCell = x => isNum(x) ? (x > 0 ? "+" : "") + x.toFixed(1) + "%" : "–";
 function renderAbout(b) {
   const el = document.getElementById("about");
@@ -3325,10 +3347,10 @@ function renderAbout(b) {
   const topics = Object.keys(NOTES).sort((a, c) => (order.indexOf(a) + 99) % 99 - (order.indexOf(c) + 99) % 99);
   const notes = topics.map(t => `<details class="card fold about"><summary><h2>${esc(t)}</h2><span class="fsum"></span></summary><div class="fbody">${[...new Set(NOTES[t])].map(h => `<p>${h}</p>`).join("")}</div></details>`).join("");
   const src = Object.entries(b.sources || {}).map(([k, v]) => `<li>${esc(k)}: fetched ${when(v.fetched_at)}${v.source_updated_at ? `, published ${when(v.source_updated_at)}` : ""}</li>`).join("");
-  el.innerHTML = `<section class="card about"><h2>How this works</h2><p>Every number on the page is our projection, built from free data and fitted on what has actually scored. Each view leads with the decision; details open in place. News is outside the app: check it before each lock.</p><p>Later weeks count 92% next week falling to 85% five weeks out, because players miss games (2021–26). A defence counts in full. A player already priced for an absence keeps his return curve.</p><p>Under a player, game script, matchup, injuries around him, weather and a QB change each show their effect on this week's number in percent: green helps by 3% or more, red costs 3% or more, orange is smaller either way. Injuries around him names the teammates out.</p></section>`
+  el.innerHTML = buildStatus(b) + `<section class="card about"><h2>How this works</h2><p>Every number on the page is our projection, built from free data and fitted on what has actually scored. Each view leads with the decision; details open in place. News is outside the app: check it before each lock.</p><p>Later weeks count 92% next week falling to 85% five weeks out, because players miss games (2021–26). A defence counts in full. A player already priced for an absence keeps his return curve.</p><p>Under a player, game script, matchup, injuries around him, weather and a QB change each show their effect on this week's number in percent: green helps by 3% or more, red costs 3% or more, orange is smaller either way. Injuries around him names the teammates out.</p></section>`
     + model + bench + faCheck + notes
     + ((b.warnings || []).length ? `<section class="card about" id="build-warnings"><h2>Parts of this build with a problem</h2><ul class="sources">${b.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul></section>` : "")
-    + `<section class="card about" id="sources"><h2>Data last refreshed</h2>${src ? `<ul class="sources">${src}</ul>` : `<p class="empty">No source times in this build.</p>`}<p class="legend">Built ${when(b.generated_at) || "–"} SAST.</p></section>`;
+    + `<section class="card about" id="sources"><h2>Data last refreshed</h2>${src ? `<ul class="sources">${src}</ul>` : `<p class="empty">No source times in this build.</p>`}<p class="legend">Built ${isFinite(Date.parse(b.generated_at)) ? when(b.generated_at) : "–"} SAST.</p></section>`;
 }
 
 // ---- Start/Sit (board.start_sit, scripts/start_sit.py; owner, 14 Dec 2026) -----------------------------------

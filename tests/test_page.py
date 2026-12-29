@@ -3271,6 +3271,60 @@ class Page(unittest.TestCase):
                      "#subtitle": ["3 days ago"]},
             "notext": {"#alerts": ["update may have failed"]}}, files)
 
+    # ---- Build status (owner, 28 Dec 2026; scripts/build_due.py, board.build_due_utc) ----
+    def status_board(self, due_h: float | None, age_h: float = 2.0, raw=None) -> dict:
+        """The fixture board built age_h hours ago, its next scheduled build due_h hours ago (None: field left out;
+        raw: the field's literal value)."""
+        now = datetime.now(timezone.utc)
+        iso = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = iso(now - timedelta(hours=age_h))
+        b.pop("build_due_utc", None)
+        if raw is not None:
+            b["build_due_utc"] = raw
+        elif due_h is not None:
+            b["build_due_utc"] = iso(now - timedelta(hours=due_h))
+        return b
+
+    def test_build_status(self):
+        """Owner, 28 Dec 2026: "Remove the warning from the main page and add it in the info tab at the top ... green
+        ... Orange for a little behind and red for faaar behind". No main view shows the old "update may have failed" /
+        "Build time unknown" for a board 2 h or 40 h old; How this works starts with one status line read from
+        board.build_due_utc: green to due + 1 h, orange to due + 6 h, red beyond, red when the field is missing or
+        garbage, green when due is still ahead even on a 20 h old board; words carry the state, 4.5:1 words and 3:1
+        dot, light and dark (smoke.mjs buildStatusCheck). SHOTS_DIR saves status-<colour>-<theme>.png."""
+        shots = os.environ.get("SHOTS_DIR") or None
+        cases = [("green", "good", self.status_board(0.5, 2.0), "Up to date"),
+                 ("orange", "warn", self.status_board(3.0, 5.0), "A little behind: last update"),
+                 ("red", "bad", self.status_board(8.0, 40.0), "Far behind: last update"),
+                 ("missing", "bad", self.status_board(None, 2.0), "Far behind: last update"),
+                 ("garbage", "bad", self.status_board(None, 2.0, raw="soon"), "Far behind"),
+                 ("ahead", "good", self.status_board(-3.0, 20.0), "Up to date")]
+        for colour, want, b, words in cases:
+            with self.subTest(colour):
+                self.render(b, f"build status {colour}", {
+                    "buildStatus": {"want": want, "colour": colour, "shots": shots if colour in ("green", "orange", "red") else None},
+                    "buildStatusOnly": True, "text": {"#about #build-status": [words]}})
+        no_time = self.status_board(None, 2.0)
+        no_time["generated_at"] = "not a time"
+        self.render(no_time, "build status no time", {"buildStatus": {"want": "bad"}, "buildStatusOnly": True,
+                                                       "text": {"#about #build-status": ["Far behind: build time unknown"]}})
+
+    def test_build_status_breaks(self):
+        """Each colour boundary moved once, and the old warning put back, fails the smoke test."""
+        breaks = [("ok cut-off 0.25 h", self.status_board(0.5), "good", lambda h: h.replace("const BUILD_OK_H = 1,", "const BUILD_OK_H = 0.25,")),
+                  ("ok cut-off 4 h", self.status_board(3.0, 5.0), "warn", lambda h: h.replace("const BUILD_OK_H = 1,", "const BUILD_OK_H = 4,")),
+                  ("far cut-off 2 h", self.status_board(3.0, 5.0), "warn", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 2;")),
+                  ("far cut-off 10 h", self.status_board(8.0, 40.0), "bad", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 10;")),
+                  ("missing reads green", self.status_board(None), "bad", lambda h: h.replace('!isFinite(late) ? "bad"', '!isFinite(late) ? "good"')),
+                  ("old warning back", self.status_board(0.5, 40.0), "good", lambda h: h.replace(
+                      "  }   // the build's own status is the first line of How this works",
+                      '  } else if (!(ageH <= 8)) alerts.unshift(`<div class="flag high">Built ${Math.round(ageH)}h ago: the update may have failed.</div>`);\n  //'))]
+        for name, b, want, page in breaks:
+            with self.subTest(name):
+                out = self.run_smoke(b, f"build status break: {name}", {"buildStatus": {"want": want}, "buildStatusOnly": True}, page=page)
+                self.assertNotEqual(out.returncode, 0, f"{name} passed")
+
     # ---- Playoff weeks 15-17 (board.bracket, league_odds.bracket; reports/playoff_page.md) ----
     # Synthetic boards in the shapes the build writes (scripts/bracket.py, bracket_odds.py): the fixture board
     # moved to Week 15 with a bracket state for roster 11.
