@@ -1,0 +1,13 @@
+{
+ "id": "smallbars-t2-trades-sims-spikes-stash",
+ "status": "partial",
+ "summary": "Ran on Opus because the Fable call failed (owner, 26 Dec 2026: 'Carry on on Opus (Recommended)'). trade_bars: NOT DERIVABLE (31 league trades 2023-26, 33 of 48 team-seasons made one, but the bars act on our offers and 0 offers are logged; PLAYOFF_NOTE/KEEPER_NOTE choose which trades show, so they are not display); MIN_CAL_TRADES as registered on 30 valued trades: implied rate never beats DEFAULT_DELTA (imbalance -0.015, z -1.37), nested 20/6/6/20 -0.001 (z -0.63), pooled optimum 20 (z 1.37), boot95 3 to never: 10 stays as control, not derived; logging redo_r6_sweep.md s9 Trades row. sim_budget: 36 team-weeks (2026 Wk 11-13 x 12 boards), reference self-flips 0, 3-seed noise floor 0, every arm (IR 10-60, QS 10-150, QR 30-120, corner 10/10/30) 0 flips; draws 11,092 all-rows vs 10,967 today vs 10,432 corner; cheapest is a grid corner, so not derived; extension below NOT DONE (budget). spikes_gates: 5 of 6 sign cells pass 2 SE over the no-sign base (snap RB z 8.18, WR 4.50; usage RB 7.70, WR 8.71, TE 3.88); snap TE FAILS (z 1.66); no season below z -2; table rates sit 0.02-0.12 above realised 2021-26; DOUBT_RATE not above base (z -0.51/-1.09, already unscored); trending gates need logging (ledger 2026 wks 12-17 only); mate_out/new_qb NOT DONE (budget). stash_shape: NOT DONE (budget), recorded (needs free agents' weekly status + walk-forward returns curve; derivable, a build of its own). Step 5 (AUTO_SUB_SEARCH etc.) NOT DONE (budget). Control exactly 0 everywhere scored; seeds 0 model, 3 simulation (sim_budget); no pick-right pairs (no value ranks two candidates); registry appended only (18 lines since e2d517c8, 0 removed). Files: reports/derived_bars.md sections 7-10, reports/runs/derive-small-bars/r1-verdicts.json, reports/registry/derive_small_bars_20261229.jsonl, scripts/dev/smallbars/{trade_bars,sim_budget,spikes_gates}.py. pr_ready --only tests.test_protocol: gate PASS (61 OK numpy, 61 OK no numpy skipped 4), docs PASS, merge PASS. data/trade_values_history.json and reports/challenger_log.json unchanged vs origin/main.",
+ "commits": [
+  "6105eba9",
+  "c2be5adc",
+  "bf82202f",
+  "794a840d",
+  "866bc0f7",
+  "648bb03a"
+ ]
+}
