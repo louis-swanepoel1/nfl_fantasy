@@ -1,8 +1,61 @@
 # The small decision bars: derivation job 8 (29 Dec 2026)
 
-Research only; nothing live changes. Registration: `reports/registry/derive_small_bars_20261229.jsonl` (commit
+Nothing live changes. The one value that derived differently and passed, `waivers.NEIGHBOURS` 36, is wired behind
+`scripts/derived_bars.py`, switched off (`ON = False`, the owner's word only); test `tests/test_derived_bars.py`
+(in the deploy gate's offline list). Registration: `reports/registry/derive_small_bars_20261229.jsonl` (commit
 e2d517c8, before any score). Method: `reports/derivation_protocol.md`. No arm refits trees or boosted models: model
-seed count 0. Scripts: `scripts/dev/smallbars/`.
+seed count 0 (sim_budget: 3 simulation seeds). Scripts: `scripts/dev/smallbars/`. Verdicts:
+`reports/runs/derive-small-bars/r1-verdicts.json`.
+
+## 0. Summary
+
+Gains are points a team-season over this league's 48 team-seasons (2023-26), seasons counted equally, today's value
+the control at exactly 0. Pick-right on close pairs does not apply to any value here: none ranks two candidates (pair
+count 0 for both arms).
+
+| Value | Today | Derived | Evidence | Verdict |
+|---|---|---|---|---|
+| `waivers.NEIGHBOURS` | 12 | 36 (nested pick; pooled optimum "all", bootstrap 95% 36 to all; plateau centre "all") | +2.31 +/- 0.47 (z 4.91); seasons 2023 +0.23 (z 0.48), 2024 +6.18 (z 5.51), 2025 +2.34 (z 2.20), 2026 +0.49 (z 0.51); targeted 316 claims z 4.05; expected realised 0.69 x 2.31 = 1.59; protocol.verdict adopt, 2-SE path, no season below z -2 | derived, wired off |
+| `stakes.MIN_HELP` | 0.005 | primary: "never" (nested 0.3, optimum 0.2); live drop rule: 0.03 | primary +1.48 (z 3.96) on a frozen-roster drop cost, would switch every stream off; live drop rule "never" -1.16 (z -2.57), 0.03 +0.18 (z 2.24) on 20 moves in 17 team-seasons | owner card (keep 0.005; log mid-week boards) |
+| the 3-point swing (`stakes.decided`) | 3.0 | p90 of the best move's gain 5.9 | 0 of 622 team-weeks decided before the week at any swing 1-8 | the data can't derive it: log mid-week boards |
+| `stakes.LATER_MIN`, `LATER_ROS_MIN` | 0.5, 0.05 | nested 1.0 (optimum 0.25, plateau centre 1.0) | 1.0 vs 0.5 +1.19 +/- 1.18 (z 1.01); 3 decisions in 3 team-seasons change; primary as written not computable as a policy | the data can't derive it: log plan steps |
+| `waivers.STREAM_CHAIN` | 3 | 1-2 (diagnostic) | 1st claim +2.62 (z 7.7), 2nd +0.02 (z 0.27), 3rd -0.28 (z -8.2) | owner card |
+| `waivers.CONTEST_FALLBACK` | 0.25 | none | no cost side: second choice gains K +1.85 (z 2.88), DEF +0.82 (z 1.90) at any rate | owner card |
+| `bid_value.MIN_START_GAIN`, `SOON_P`, `SOON_GAIN` | 0.3, 0.5, 1.0 | as today | measured in R2 (`reports/redo_r2_bars_rungs.md`) | stands as the derived value |
+| `stakes.HOT_ADDS`, the 0.6 branch | 100,000, 0.6 | none | no idea registered; needs dated adds | the data can't derive it: log league adds per run |
+| `trades.SELL_KEEP_MAX`, `trade_tools.PLAYOFF_NOTE`, `KEEPER_NOTE`, row-30 fairness bars | 0.5, 3.0, 3.0, chosen | none | 31 league trades in 33 team-seasons, but the bars act on our offers and none is logged (0 team-seasons) | the data can't derive it: log offers |
+| `trades.MIN_CAL_TRADES` | 10 | not placed (optimum 20, nested 20/6/6/20) | optimum +0.0029 imbalance (z 1.37, 9 trades); nested -0.001 (z -0.63); bootstrap 3 to never | the data can't derive it (30 trades); today's 10 stays the control |
+| `spikes.RATE` as a gate | table | 5 of 6 cells pass 2 SE | snap TE fails (+0.032 +/- 0.019, z 1.66); table rates 0.02-0.12 above realised | proposal to the chief of staff (re-measure RATE, TE snap sign behind a switch) |
+| `spikes.DOUBT_RATE` | 0.17 / 0.14 | not above base 0.18 | z -0.51, -1.09; already unscored | stands (adds nothing) |
+| `spikes` 3 x `TREND_MIN`, trend bonus 0.05 | 3,000, 0.05 | none | 12 team-seasons of dated trending adds | the data can't derive it: log trending snapshots a season |
+| `spikes` mate_out / new_qb rates | table | none | not in the row pack | not done |
+| `waivers.IMPORTANCE_ROWS`, `QUICK_SIMS`, `QUICK_ROWS` | 20, 50, 60 | none: no budget flips a decision | 36 team-weeks, 0 flips at every arm, seed noise 0; cheapest arm a grid corner | not derived (nothing moves; below-grid not done) |
+| `waivers.STASH_MIN_PLAYOFF`, `RISING`, `block_value.MIN_NET` | 0.3, 1.15, 0.5 | none | needs free agents' weekly status and a walk-forward returns curve | not done |
+| `model.AUTO_SUB_SEARCH`, `bid_value.PTS_PER_START` | 20,000, 6.0 | none | no idea registered (a compute budget; a unit measured as FAAB_POINT) | not done |
+
+### Switch-on list for the owner
+
+- `waivers.NEIGHBOURS` 12 -> 36 (`scripts/derived_bars.py`, `ON = True`): bids read the 36 nearest past league
+  claims, not 12. +2.31 points a team-season (z 4.91), expected realised 1.59; no season clearly worse, so no
+  season-guard entry. Moves the likely winning bid, its range and p90, so suggested bids; no Blend input.
+
+### Proposed logging jobs
+
+1. Mid-week boards: each build's `matchup.win_prob`, `beat_median_prob`, `plan.steps`, `plan.not_needed` once games
+   are under way (MIN_HELP, the 3-point swing).
+2. Every board's plan steps with `gain_ros` and weekly gains, each build (LATER_MIN, LATER_ROS_MIN).
+3. League adds per waiver run and dated trending snapshots for a full season, with the adds' later points
+   (HOT_ADDS, the 0.6 branch, the spikes trend gates).
+4. Trade offers: every offer shown as fair and every league trade with our value on both sides, plus each build's
+   calibration (`reports/redo_r6_sweep.md` section 9, Trades row) (SELL_KEEP_MAX, PLAYOFF_NOTE, KEEPER_NOTE, row-30
+   bars, MIN_CAL_TRADES).
+
+### Not done
+
+- `stash_shape` (STASH_MIN_PLAYOFF, RISING, MIN_NET), spikes mate_out / new_qb, sim_budget below the grid corner
+  (IR 5, QS 5, QR 15), AUTO_SUB_SEARCH and PTS_PER_START: budget.
+- Out of this job's file scope, for the chief of staff: `go_for_it.MIN_LEFT` / `WORKLOAD_SNAP`, `blend_model`
+  `TRIG_*`.
 
 ## 1. Audit: every module-level threshold in the decision files
 
