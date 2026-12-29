@@ -12,6 +12,9 @@ misses by more). The first week that is at least the GUARD_MIN_WEEKS-th graded w
 numbers) with protocol.clearly_worse(z) is the fire. The cut is protocol.SEASON_BLOCK_Z, read through
 protocol.clearly_worse only (exactly the cut does not fire; None never fires). The path is kept in full, before
 and after the fire.
+A monitor may instead watch rest-of-season totals (rule.measure "ros_sum"; owner, 29 Dec 2026: "Rest-of-season
+totals (Recommended)", later_delivery): at each graded week the rows so far are summed per (player, origin week)
+and d is on those totals, clustered by team-season (reports/season_guard.md "Rest-of-season totals").
 
 One format, read and written by everything (data/season_guard.json, tracked on main and not deployed; the
 weekly job's state guard/season_guard_state.json on the blend-train branch; its CI copy .cache/season_guard.json):
@@ -70,6 +73,17 @@ ANSWERS = ("off", "keep")
 GUARD_MIN_CASES = 6      # nested pick 8/6/6/6 (2023-26), 1 held-out false fire (bar <= 1: pass); all six seasons: 6
 
 KINDS = ("monitor", "monitor_cases", "tally")
+# What a monitor's rows are scored on (rule key "measure"; owner, 29 Dec 2026: "Rest-of-season totals (Recommended)"
+# for later_delivery, reports/season_guard.md "Rest-of-season totals (29 Dec 2026)"):
+#   weekly   each row on its own (the default; every entry before 29 Dec 2026)
+#   ros_sum  rest-of-season totals: rows grouped by (key, origin week), each group's off, on and actual summed over
+#            its target weeks graded so far, one paired row per group, clustered by its team-season (team_season)
+MEASURES = ("weekly", "ros_sum")
+
+
+def team_season(season, team) -> str:
+    """The team-season cluster key of a ros_sum row ('2026:KC')."""
+    return f"{int(season)}:{team}"
 
 
 def _rule_read(rule) -> dict:
@@ -88,11 +102,19 @@ def _rule_read(rule) -> dict:
         raise ValueError("the guard's cut is protocol.SEASON_BLOCK_Z; no second cut")
     if rule.get("rows", "all") != "all":
         raise ValueError(f"unknown guard rows {rule.get('rows')!r}")
+    measure = rule.get("measure", "weekly")
+    if measure not in MEASURES:
+        raise ValueError(f"unknown guard measure {measure!r}")
+    if measure != "weekly" and kind != "monitor":
+        raise ValueError(f"the {measure!r} measure is for kind 'monitor' only, not {kind!r}")
     if kind == "monitor":
         n = rule.get("min_weeks", GUARD_MIN_WEEKS)
         if isinstance(n, bool) or not isinstance(n, int) or n < 1:
             raise ValueError(f"min_weeks must be a positive whole number, not {n!r}")
-        return {"min_weeks": n, "min_cases": 1, "squared": False, "flags": True}
+        out = {"min_weeks": n, "min_cases": 1, "squared": False, "flags": True}
+        if measure != "weekly":
+            out["measure"] = measure
+        return out
     if kind == "tally":
         return {"min_weeks": 1, "min_cases": 1, "squared": True, "flags": False}
     n = rule.get("min_cases", GUARD_MIN_CASES)
@@ -104,6 +126,12 @@ def _rule_read(rule) -> dict:
 def _rule(rule) -> int:
     """The rule's min_weeks (1 for the case kinds), after checking it is a rule this module knows."""
     return _rule_read(rule)["min_weeks"]
+
+
+def is_ros_sum(entry_or_rule) -> bool:
+    """True for a monitor on rest-of-season totals (rule.measure "ros_sum"): the words say so."""
+    r = entry_or_rule.get("rule", entry_or_rule) if isinstance(entry_or_rule, dict) else None
+    return isinstance(r, dict) and r.get("measure") == "ros_sum"
 
 
 def is_cases(entry_or_rule) -> bool:
@@ -120,18 +148,45 @@ def _row(r):
     return int(w), c, float(off), float(on), float(y)
 
 
+def _ros_row(r):
+    """A ros_sum row: (week, cluster, off, on, actual, (key, origin)); week = the target week (graded when it is
+    played), origin = the week the values were published, key = the player."""
+    if isinstance(r, dict):
+        w, o, k, c, off, on, y = r["week"], r["origin"], r["key"], r["cluster"], r["off"], r["on"], r["actual"]
+    else:
+        w, o, k, c, off, on, y = r
+    return int(w), c, float(off), float(on), float(y), (str(k), int(o))
+
+
+def _totals(sub) -> list:
+    """ros_sum: the rows so far grouped by (key, origin), off, on and actual summed per group (math.fsum), one
+    (week, cluster, off, on, actual) row per group, clustered by the group's first row's cluster (its team-season)."""
+    groups = {}
+    for t in sub:
+        groups.setdefault(t[5], []).append(t)
+    return [(g[0][0], g[0][1], math.fsum(t[2] for t in g), math.fsum(t[3] for t in g), math.fsum(t[4] for t in g))
+            for _, g in sorted(groups.items())]
+
+
 def walk(rows, min_weeks: int = GUARD_MIN_WEEKS, min_cases: int = 1, squared: bool = False,
-         flags: bool = True) -> dict:
+         flags: bool = True, measure: str = "weekly") -> dict:
     """The one walk behind every rule (evaluate) and every derivation (scripts/dev/adoptguard/min_cases.py).
     rows: (week, cluster, off, on, actual). For each graded week w in order, d on the rows with week <= w through
     stats.paired_diff clustered by team-game (squared: the case form). The fire is the first week that is at
-    least the min_weeks-th graded week, with at least min_cases rows so far and protocol.clearly_worse(z)."""
-    rows = sorted((_row(r) for r in rows), key=lambda t: t[0])
+    least the min_weeks-th graded week, with at least min_cases rows so far and protocol.clearly_worse(z).
+    measure "ros_sum": rows (week, origin, key, cluster, off, on, actual) are first summed per (key, origin) over
+    the weeks <= w (_totals), so d is on rest-of-season totals so far, clustered by team-season; rows = groups."""
+    if measure not in MEASURES:
+        raise ValueError(f"unknown guard measure {measure!r}")
+    ros = measure == "ros_sum"
+    rows = sorted((_ros_row(r) if ros else _row(r) for r in rows), key=lambda t: t[0])
     weeks = sorted({t[0] for t in rows})
     loss = (lambda e: e * e) if squared else abs
     path, flag = [], None
     for i, w in enumerate(weeks):
         sub = [t for t in rows if t[0] <= w]
+        if ros:
+            sub = _totals(sub)
         d = ST.paired_diff([t[2] - t[4] for t in sub], [t[3] - t[4] for t in sub], [t[1] for t in sub],
                            squared=squared)
         points = math.fsum(loss(t[2] - t[4]) - loss(t[3] - t[4]) for t in sub)
@@ -152,7 +207,9 @@ def evaluate(pairs, rule) -> dict:
     owner}; path has one row per graded week, {week, rows, points, z}: points = the season-to-date sum of
     loss(off err) - loss(on err) (negative = more miss with the change; loss |e|, or e^2 for the case kinds, whose
     rows also carry played and said), z = stats.paired_diff's (None when too few team-games). An unknown rule
-    kind raises ValueError. One code path for every kind (walk)."""
+    kind raises ValueError. One code path for every kind (walk). rule.measure "ros_sum" (kind monitor only): the
+    rows are dicts {week (target week), origin, key, cluster (team_season), off, on, actual}, scored on each
+    (key, origin)'s rest-of-season total so far; path rows count groups."""
     st = walk(pairs, **_rule_read(rule))
     st.update(told=_told(), owner=None)
     return st
@@ -579,6 +636,11 @@ def applied(entry) -> bool:
         return False
 
 
+def _lab_at(entry) -> str:
+    """The label with what is watched: 'Later-week delivery settings, rest-of-season totals' for a ros_sum entry."""
+    return f"{_label(entry)}, rest-of-season totals" if is_ros_sum(entry) else _label(entry)
+
+
 def _at(entry, row) -> str:
     """Where a path row stands: 'Week 9' (points form) or '17 cases' (case form: cases, not weeks)."""
     if is_cases(entry):
@@ -600,15 +662,20 @@ def page_line(entry, season) -> str | None:
     already off (applied, no answer) has nothing to warn about: None."""
     word = answer_of(entry, season)
     if word == "off":
-        return None if applied(entry) else _fit(f"{_label(entry)}: off on the owner's word, switch PR pending.")
+        return None if applied(entry) else _fit(f"{_lab_at(entry)}: off on the owner's word, switch PR pending.")
     r = _fire_row(entry, season)
     if r is None or word == "keep" or applied(entry):
         return None
-    lab, z = _label(entry), _fz(r.get("z"))
+    lab, z = _lab_at(entry), _fz(r.get("z"))
     if is_cases(entry):
         return _fit(f"{lab}: {_tally(r)}, worse than chance 0 (z {z} after {_at(entry, r)}): see the Wrap.",
                     f"{lab}: {_tally(r)}, worse than chance 0: see the Wrap.",
                     f"{lab} has missed by more this season: see the Wrap.")
+    if is_ros_sum(entry):
+        lab = _label(entry)
+        return _fit(f"{lab}: rest-of-season totals have missed by more this season (z {z} after {_at(entry, r)}): "
+                    f"see the Wrap.",
+                    f"{lab}: rest-of-season totals have missed by more this season: see the Wrap.")
     return _fit(f"{lab} has missed by more this season (z {z} after {_at(entry, r)}): see the Wrap.",
                 f"{lab} has missed by more this season: see the Wrap.")
 
@@ -616,7 +683,7 @@ def page_line(entry, season) -> str | None:
 def wrap_line(entry, season) -> str | None:
     """One line a week once the season has a path; 'not evaluated' for an entry that could not be read. The case
     form says cases, not weeks, with the running tally ('1 of 17 played, said 42%')."""
-    lab = _label(entry)
+    lab = _lab_at(entry)
     if isinstance(entry, dict) and entry.get("state") == NOT_EVALUATED:
         return _fit(f"{lab}: not evaluated this week.")
     last = latest(entry, season)
