@@ -2604,6 +2604,12 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         board["score"] = team_score.board_score(board, them)
     except Exception as e:  # noqa: BLE001
         warnings.append(f"Team score unavailable ({type(e).__name__}: {e})")
+    # Coming weeks' "N of your M starters have played" reads that score's count (one count, coming.score_note).
+    try:
+        import coming
+        coming.score_note(board)
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"Future weeks unavailable ({type(e).__name__}: {e})")
     # The schedule on the cards and the waiver rows (sched_view.annotate): added last, and it only
     # adds keys, so no number, plan or suggestion above can read it.
     try:

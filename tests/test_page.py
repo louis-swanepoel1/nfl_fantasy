@@ -349,7 +349,7 @@ class Page(unittest.TestCase):
             sc = board.get("score")
             if isinstance(sc, dict):
                 import team_score
-                mine = team_score.board_score(board)
+                mine = {k: v for k, v in team_score.board_score(board).items() if not k.endswith("_them") and k != "them"}
                 theirs = {k: sc[k] for k in ("them", "left_them", "rows_them", "played_them") if k in sc}
                 board["score"] = {**mine, **theirs, "final": not mine["left_me"] and not sc.get("left_them")}
         return board

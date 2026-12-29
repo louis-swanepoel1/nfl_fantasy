@@ -1684,22 +1684,23 @@ function noGameCard(b) {
 // counted for him (team_score.row_pts: his spot's worth or exp_pts, 1 decimal) comes off and he leaves the
 // to-play mark, here, once, so every view still prints one number that the Starters rows add up to.
 const leftMark = a => !a || !a.length ? "" : `${a.length <= 2 ? a.join(", ") : a.length} to play`;
+// One side of the team score at the page's clock: the build's total less each starter still to play at the build
+// (board.score.rows_me / rows_them: name, kickoff, the row number counted) whose game has kicked off since
+// (week timing D2: never his projection), and the names still to play. The same code for both sides; a board
+// without rows (an older saved board) shows the build's total and names.
+function scoreSide(total, rows, names) {
+  if (!Array.isArray(rows)) return { v: +total, left: names || [] };
+  let v = +total; const left = [];
+  for (const r of rows) { if (kickedOff({ kickoff_utc: r.kickoff })) { if (isNum(r.pts)) v -= +r.pts; } else left.push(r.name); }
+  return { v: Math.max(0, Math.round(v * 10) / 10), left };
+}
 function teamScore(b) {
   const s = b && b.score;
   if (!s || !isNum(s.me)) return null;
-  const P = Object.fromEntries((b.players || []).map(p => [p.id, p]));
-  let me = +s.me, i = 0;
-  const leftMe = [];     // board.score.left_me is the starters still to play at the build, in lineup order (team_score.my_side)
-  for (const l of b.lineup || []) { const p = P[l.player_id];
-    if (!p || p.locked || p.game_state === "live" || p.game_state === "final") continue;
-    const name = p.bye ? null : (s.left_me || [])[i++];
-    if (!kickedOff(p)) { if (name != null) leftMe.push(name); continue; }
-    const v = p.slot_value && isNum(p.slot_value.pts) ? p.slot_value.pts : p.exp_pts;
-    if (isNum(v)) me -= +n1(v); }
-  me = Math.max(0, Math.round(me * 10) / 10);
-  return { me: n1(me), them: isNum(s.them) ? n1(s.them) : null, meV: me, themV: isNum(s.them) ? +s.them : null,
-    left: leftMe.length, theirLeft: (s.left_them || []).length,
-    markMe: s.final ? "" : leftMark(leftMe), markThem: s.final ? "" : leftMark(s.left_them) };
+  const M = scoreSide(s.me, s.rows_me, s.left_me), O = isNum(s.them) ? scoreSide(s.them, s.rows_them, s.left_them) : null;
+  return { me: n1(M.v), them: O ? n1(O.v) : null, meV: M.v, themV: O ? O.v : null,
+    left: M.left.length, theirLeft: O ? O.left.length : (s.left_them || []).length,
+    markMe: s.final ? "" : leftMark(M.left), markThem: s.final || !O ? "" : leftMark(O.left) };
 }
 const tsNum = (T, side) => `<span class="tscore" data-side="${side}">${side === "me" ? T.me : T.them}</span>`;
 const tsMark = (T, side) => { const t = side === "me" ? T.markMe : T.markThem; return t ? `<span class="tmark" data-side="${side}">${esc(t)}</span>` : ""; };
