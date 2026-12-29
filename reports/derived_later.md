@@ -56,6 +56,7 @@ The frame: 167,439 later player-weeks, 23,347 origin rows, 56,156 starter weeks 
 
 - Scored / delivered moves from 0.999 (today) to 1.087 (arm): the arm's factor sits about 9% under what players score in the sums.
 - `protocol.verdict`: **adopt with guard**, 2-SE path, 5 of 6 seasons won or tied, one season clearly worse (2022, z −2.24). Expected realised gain +0.44% (× 0.69).
+- **Pick-right, read with care (PM review, fresh check).** The +0.25 points is each arm's hit rate on *its own* close pairs (`research_derived_later.pick_right` defines "close" from the arm's numbers): 2,124,639 close pairs under today's numbers, 2,234,670 under the arm's, because the smaller factors pull numbers together. It is not a comparison on identical pairs. On all 4,557,609 pairs the hit rate falls slightly, 62.380% → 62.348% (−0.03 points). So pick-right does not support the arm: the honest reading is "no gain shown". The same definition applies to the QB-clip and neutral-game close-pair figures below (both already negative, neither adopted). A like-for-like count (close under today's numbers, both arms) is not registered and was not run.
 - **Objective conflict.** The registered measure (weekly MAE with zeros) rewards a factor under the mean, because missed weeks are zeros. But the factor is a factor on the mean, and sums read it: value, drop cost, bids, trades. On the sum the same arm is worse beyond noise in two seasons (2022, 2023).
 
 **Diagnostics** (registered before their own scores, never adoptable):
@@ -206,7 +207,7 @@ Frame: 34,076 rows (research_ranges prep, 2021–26), 27,944 scored 2022–26 (2
 
 ## What the owner is asked
 
-1. **Delivery settings: which measure decides?** (a) Keep them off and re-register the delivery settings on the rest-of-season sum (or on both, weekly and sum, as a joint bar) before any switch-on (Recommended). (b) Switch on the three research-cell names only (no page number moves). (c) Switch on all six with a 15-horizon table refit: weekly miss size +0.63% and pick-right +0.25 points, but rest-of-season sums −2.69% (value, drops, bids, trades read the sum).
+1. **Delivery settings: which measure decides?** (a) Keep them off and re-register the delivery settings on the rest-of-season sum (or on both, weekly and sum, as a joint bar) before any switch-on (Recommended). (b) Switch on the three research-cell names only (no page number moves). (c) Switch on all six with a 15-horizon table refit: weekly miss size +0.63% (pick-right no gain shown: −0.03 points on all pairs, +0.25 on each arm's own close pairs), but rest-of-season sums −2.69% (value, drops, bids, trades read the sum).
 2. **Practice-day window and final-report lead:** start logging each build's current-week injury rows with the file's refresh time in the ledger (Recommended), so 2026–27 rows exist to adopt them.
 3. **Neutral game:** register the Blend reader with `refits=True` (3 seeds) before deciding the 45.07 total (Recommended), or keep 44.
 4. **Odds settings:** build the 2021–26 walk-forward win-odds frame as its own job (Recommended), or leave them as today's values.
@@ -271,6 +272,14 @@ Every registered variant was recorded; no variant was run that is not in the reg
 - `range_knobs/ledger_coverage_by_params_version`: its reader lives on `claude/full-check-4wk`.
 - `clocks_final_lead`: the Brier leg on flipped player-hours, and 2026 Sleeper status times.
 - Both clocks on 2020, 2025, 2026: not checkable (no usable `date_modified`).
+
+## PM review and the fresh check (29 Dec 2026)
+
+- **Verdicts as `protocol.verdict` returned them** (season rule `season-guard-r3-2026-12-25`): `later_delivery` adopt with guard (2-SE path, guard 2022), wired OFF and not recommended; `later_qb_clip`, `later_neutral` (own_model's reader), `range_knobs`, `returns_horizon` not adopted; `clocks_practice_day`, `clocks_final_lead` not adopted (no 2025-26 rows); `coming_cut` and `odds_knobs` not scored. All 21 registered variants are listed under "Every variant run".
+- **Scorer re-run by the fresh checker** from committed code and raw data, fresh bytecode cache: the `later_delivery` block matched `reports/derived_later_t1.json` with 0 differing leaves. The clocks, ranges, QB clip and neutral game were not re-scored (none is adopted or wired).
+- **Gap 1, stale bytecode in this worktree (closed; local only, nothing to commit).** `scripts/__pycache__/derived_later.cpython-313.pyc` had been compiled while `ON = True` was set by hand for the flip test and the source was restored in the same second at the same size, so a plain `import derived_later` here read ON True (PRIOR 100000, STARTER_SNAP 0.35/0.85/0.45, RETURN_GAMES 16). The file is deleted; a plain import now reads `ON False 3000.0 {'RB': 0.5, 'WR': 0.65, 'TE': 0.6} 3 3.0 0.5 (1, 2, 3, 4, 5)`. The gate and CI were never affected (fresh cache prefix), and the committed numbers were produced before the flip (the checker's clean re-run reproduces them). **For anyone repeating the flip test:** run it with `PYTHONDONTWRITEBYTECODE=1` or delete `scripts/__pycache__/derived_later*.pyc` afterwards.
+- **Checker's note on pick-right** (hit rate on all pairs falls slightly; close-pair sets differ by arm): confirmed from the JSON and the code, and written into the delivery section and the owner's question above. It strengthens the "keep off" recommendation.
+- Steps that ran on Opus because Fable was limited: none.
 
 ## Checks
 
