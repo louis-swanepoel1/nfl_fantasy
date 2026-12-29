@@ -1450,3 +1450,102 @@ The project brief asked for 2013–2020 rows as well. The owner's later decision
 | key_role.joint_all | leave_out_group_A | diagnostic | passes |
 | key_role.joint_all | leave_out_group_B | diagnostic | passes |
 | key_role.joint_all | leave_out_group_C | diagnostic | passes |
+
+
+## Round 2: the two returns gates switched on
+
+**State of the tree: the switch is still off.** Round 2's task 1 stopped at its proof gate (run record `reports/runs/key-role/r2-key-role-r2-1-switch.json`), so `derived_keyrole.ON` is `False`, `data/returns_params.json` is origin/main's and no guard entry is written. This section is the registered re-score, which does not depend on the tree, plus a **preview** of the refit table and of the boards built from a scratch copy with the two gates on. Nothing live changed. Scorer `scripts/dev/keyrole/r2_score.py`, result `scripts/dev/keyrole/r2_result.json`, idea `key_role.switch_on_returns` (registered at f3404fbe before any score). Seeds: 0 refit arms (no trees or boosted models; lam is a closed-form ratio), deterministic, 1 run.
+
+Number: the fill-in's league points per game over the 4 team games after the first choice returns, on the same 2,685 (return, teammate) rows 2021-26 (RB 494, WR 1,729, TE 462), identical rows both arms. Arm: `returns.LEAD` RB 0.10, WR 0.10, TE 0.04 and `returns.INFLATED` RB 0.0125, WR 0.00625, TE 0.0125 in every season, lam from earlier seasons only. Control: today's gates, same lam method; it scores exactly 0 against itself (asserted). Miss size + = smaller miss; each season cell is change (z); SE clustered by team-game. Pick-right SE is across the 6 seasons (coarse).
+
+| PRIMARY `final_gates_walk_lam` | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | pooled (seasons equal) | rows moved 0.05+ | verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| ALL miss size (2685 rows; counted as a share change 523 → 1054) | +1.97% (z +1.28) | +7.61% (z +3.69) | +3.89% (z +3.32) | +5.62% (z +3.17) | +3.58% (z +2.95) | +5.33% (z +2.75) | +4.64% (z +6.89) | 891 rows, z +6.81 | adopt (2-SE), no season clearly worse; passes |
+| ALL pick-right, close pairs (95,999) | 57.3% → 59.2% | 57.4% → 59.4% | 60.5% → 61.1% | 56.3% → 59.0% | 57.0% → 57.8% | 55.3% → 60.4% | 57.69% → 59.36% (z +4.00) | | pick-right bar (z ≥ −1): met |
+| RB miss size (494 rows; counted as a share change 160 → 258) | -4.70% (z -1.31) | +8.76% (z +2.46) | +4.56% (z +1.34) | +8.77% (z +1.49) | +9.32% (z +1.83) | -4.97% (z -1.41) | +3.61% (z +2.09) | 162 rows, z +2.04 | adopt (2-SE), no season clearly worse; passes |
+| RB pick-right, close pairs (7,472) | 58.9% → 58.2% | 58.8% → 63.0% | 60.4% → 60.3% | 56.1% → 59.4% | 60.9% → 65.5% | 60.5% → 62.0% | 59.02% → 60.52% (z +1.35) | | pick-right bar (z ≥ −1): met |
+| WR miss size (1729 rows; counted as a share change 323 → 646) | +3.70% (z +1.94) | +4.96% (z +1.98) | +1.84% (z +1.90) | +4.31% (z +2.24) | +2.03% (z +1.64) | +6.19% (z +3.83) | +3.81% (z +5.30) | 599 rows, z +4.86 | adopt (2-SE), no season clearly worse; passes |
+| WR pick-right, close pairs (81,093) | 56.6% → 58.9% | 57.2% → 59.0% | 60.2% → 60.8% | 55.8% → 58.5% | 56.7% → 57.2% | 55.0% → 60.4% | 57.34% → 58.96% (z +3.41) | | pick-right bar (z ≥ −1): met |
+| TE miss size (462 rows; counted as a share change 40 → 150) | +3.72% (z +1.36) | +17.84% (z +2.62) | +16.49% (z +2.13) | +8.66% (z +1.65) | +6.26% (z +1.43) | +21.13% (z +1.65) | +12.36% (z +4.03) | 130 rows, z +4.78 | adopt (2-SE), no season clearly worse; passes |
+| TE pick-right, close pairs (7,434) | 60.9% → 63.5% | 57.5% → 60.2% | 66.1% → 67.4% | 61.5% → 64.2% | 58.2% → 60.5% | 52.1% → 55.6% | 60.18% → 62.58% (z +10.67) | | pick-right bar (z ≥ −1): met |
+
+**Verdict (the ALL cell decides): PASS.** adopt on the 2-SE path: miss size +4.64% pooled (z +6.89; 3.896 → 3.716 points), every season 2021-26 ahead, 2026 one among them (+5.33%, z +2.75); the 891 rows whose number moves 0.05+ points improve by 14.1% (z +6.81); close-pair pick-right 57.69% → 59.36% (z +4.00). No season is clearly worse (below z −2) in any cell, so **this test names no guard season**. RB, WR and TE each pass by the same rule. The weakest cells are RB 2021 (−4.70%, z −1.31) and RB 2026 (−4.97%, z −1.41): behind, not clearly worse. The RB 2021 guard known from round 1 (`returns.LEAD` at RB alone, z −2.12) is not reproduced with both gates on together; whether to keep that guard entry is the chief of staff's call.
+
+Harness check (`r1_joint_reproduced`): round 1's joint_A returns block re-run unchanged gives +4.01% (z 6.54), pick-right 0.5769 → 0.5927: reproduced exactly.
+
+### The number as served: not scored yet (preview only)
+
+`final_gates_shipped_lam` is recorded **NOT RUN**: no refitted table is written. The preview below (`final_gates_candidate_lam_preview`, a diagnostic registered after the primary, never adoptable) uses the table the refit would write: `returns_fit.fit_lam` on the returns rows task 1 rebuilt in scratch with the gates on (current 2026, before Week 12), in-sample, against today's gates with origin/main's table.
+
+| PREVIEW `final_gates_candidate_lam_preview` | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | pooled (seasons equal) | rows moved 0.05+ | verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| ALL miss size (2685 rows; counted as a share change 523 → 1054) | +2.78% (z +1.99) | +7.31% (z +3.34) | +3.69% (z +3.09) | +4.90% (z +2.78) | +3.43% (z +2.94) | +6.29% (z +3.36) | +4.70% (z +7.06) | 844 rows, z +6.90 | adopt (2-SE), no season clearly worse; passes |
+| ALL pick-right, close pairs (96,389) | 57.8% → 59.5% | 57.5% → 59.4% | 60.4% → 60.8% | 56.3% → 59.2% | 57.4% → 58.4% | 55.6% → 60.8% | 57.90% → 59.54% (z +3.84) | | pick-right bar (z ≥ −1): met |
+| RB miss size (494 rows; counted as a share change 160 → 258) | +1.08% (z +0.47) | +7.14% (z +2.09) | +4.44% (z +1.31) | +6.59% (z +1.08) | +8.11% (z +2.10) | -1.10% (z -0.43) | +4.33% (z +2.78) | 131 rows, z +2.96 | adopt (2-SE), no season clearly worse; passes |
+| RB pick-right, close pairs (7,241) | 58.3% → 58.7% | 58.0% → 60.7% | 60.1% → 59.6% | 56.2% → 56.9% | 60.5% → 65.2% | 62.3% → 64.4% | 58.68% → 59.90% (z +1.74) | | pick-right bar (z ≥ −1): met |
+| WR miss size (1729 rows; counted as a share change 323 → 646) | +3.03% (z +1.59) | +5.05% (z +1.93) | +1.86% (z +1.70) | +3.82% (z +1.99) | +2.16% (z +1.73) | +6.12% (z +3.69) | +3.64% (z +4.94) | 607 rows, z +4.52 | adopt (2-SE), no season clearly worse; passes |
+| WR pick-right, close pairs (81,721) | 57.4% → 59.2% | 57.4% → 59.2% | 60.1% → 60.6% | 55.8% → 58.8% | 57.1% → 57.9% | 55.1% → 60.5% | 57.62% → 59.22% (z +3.49) | | pick-right bar (z ≥ −1): met |
+| TE miss size (462 rows; counted as a share change 40 → 150) | +4.37% (z +1.35) | +17.77% (z +2.28) | +14.63% (z +1.97) | +8.81% (z +1.64) | +5.60% (z +1.33) | +23.15% (z +1.81) | +12.38% (z +4.00) | 106 rows, z +4.61 | adopt (2-SE), no season clearly worse; passes |
+| TE pick-right, close pairs (7,427) | 60.6% → 63.8% | 57.4% → 60.6% | 65.8% → 66.0% | 61.6% → 64.8% | 58.8% → 60.6% | 52.5% → 60.9% | 60.22% → 62.75% (z +4.90) | | pick-right bar (z ≥ −1): met |
+
+Old against new lam (the share of an inflated role that stays after the return; `ratio` is used when the teammate has no games with the first choice):
+
+| cell | origin/main lam | origin/main ratio | refit lam (not written) | refit ratio |
+|---|---|---|---|---|
+| RB|carry_share | 0.148 (n 153) | 0.666 (n 40) | 0.147 (n 220) | 0.832 (n 77) |
+| RB|share | 0.062 (n 153) | 0.638 (n 40) | 0.058 (n 220) | 0.641 (n 77) |
+| TE|share | 0.136 (n 41) | 0.19 (n 6) | 0.137 (n 155) | 0.17 (n 18) |
+| WR|share | 0.19 (n 312) | 0.483 (n 52) | 0.257 (n 596) | 0.503 (n 111) |
+
+The origin/main table is the 24 Nov fit and can no longer be reproduced from today's data (task 1's finding: RB share 0.062 in the file, 0.009 from today's rows at today's gates). One more variant was run and is reported here, not recorded: the same preview with the table fitted on this report's row pack instead of task 1's rebuild (RB carry 0.19, RB share 0.13, WR 0.257, TE 0.137; the pack is the 28 Dec cache, which differs in two 2026 ARI RB events) gives ALL +4.60% (z 6.94), RB +3.79% (z 2.48), WR +3.65% (z 4.96), TE +12.38% (z 4.00), pick-right ALL 57.90% → 59.56% (z 3.88). The RB lam moves a lot on two events; the score barely does.
+
+### Board replay (preview: scratch copy with the two gates on, all 12 teams)
+
+Not the registered replay of HEAD (HEAD is still off, so HEAD against origin/main moves nothing by construction: `derived_keyrole.get` hands back today's object). BEFORE = origin/main (3694f317). AFTER = this branch with, in a scratch copy only, `ON = True`, every `DERIVED` name except the two gates in `HELD`, and the refit lam above in `data/returns_params.json`. Same cache snapshot (`scratchpad/snap`, from 27 Dec), `boards.py build --teams all --now 2026-12-26T14:00:00Z` (the snapshot's own clock finds its schedule file stale; at this clock both builds run), Week 16, later weeks = Week 17 only. Both builds are the degraded offline kind (no live statuses, the decision matrix off, the earlier RB/WR/TE model), the same in both arms; a full live build was not replayed.
+
+12 of 12 boards built both times; 0 of 12 identical. 295,877 fields compared, 293,731 unchanged, 2,146 changed: waivers 2,056 (mostly list rows shifting), `players[].ros` 66, `players[].flags` 10, `future` 10, `suggestions.waivers` 4. Unchanged on every board: lineup, start/sit, late swaps and auto-subs, every this-week projection, chance and range, QB changes, Coming weeks, League odds, the wrap, warnings, K and DEF cards. No Trades section is built at this clock.
+
+**Leak check of the held names: clean.** "Players to gamble on" has the same rows, signs, rates and order on every board (only a row's later-weeks number and its target mark move); no volume-risk flag, expected-targets or this-week projection field moves.
+
+**One thing outside the brief's expectation:** `ros.weekly` for the week under way (Week 16) moves for 4 rostered players (below). It is the same share factor, already applied to that field on origin/main for a counted fill-in; the page's this-week number does not read it and did not move. Named for the chief of staff, not a held value.
+
+Rostered players whose numbers move (before → after):
+
+| team | player | what changed | Week 16 `ros.weekly` | Week 17 `ros.weekly` (if plays) | `value` | `playoff_avg` |
+|---|---|---|---|---|---|---|
+| 2 | Mike Gesicki TE | newly counted ("Role inflated: All on IR ... 8% → ~7%"), new flag and note | same | 6.34 → 6.16 (6.9 → 6.7) | 5.62 → 5.53 | 5.6 → 5.5 |
+| 5 | Josh Downs WR | newly counted ("Thornton on IR ... 16% → ~8%"), new flag, new drop reason | 9.4 → 9.0 | 7.81 → 6.89 (8.5 → 7.5) | 8.61 → 7.95 | 8.6 → 7.9 |
+| 7 | Sean Tucker RB | a second absent teammate now counts ("Irving out ..., and 1 more") | same | 11.03 → 7.72 (12.0 → 8.4) | 12.66 → 11.01 | 12.7 → 11.0 |
+| 10 | Konata Mumpfield WR | counted before; new lam only (21% → ~10% becomes ~11%) | 6.8 → 6.9 | 6.71 → 6.98 (7.3 → 7.6) | 6.75 → 6.94 | 6.8 → 6.9 |
+| 11 | Quentin Johnston WR | counted before; new lam only (27% → ~13% becomes ~14%) | 7.1 → 7.3 | 5.33 → 5.51 (5.8 → 6.0) | 6.21 → 6.40 | 6.2 → 6.4 |
+| 12 | Harrison Wallace III WR | two more absent teammates count ("Wilson on IR ..., and 2 more"; ~5% becomes ~7%) | 13.1 → 12.4 | 8.82 → 7.72 (9.6 → 8.4) | 10.96 → 10.06 | 11.0 → 10.1 |
+
+Future lineups (Week 17 tab): team 2 total 123.5 → 123.3; team 5 121.2 → 120.2; team 7 127.2 → 123.6; team 12 91.5 → 90.3; teams 10 and 11 a bench row only (Mumpfield 7.3 → 7.6, Johnston 5.8 → 6.0). No lineup changes hands.
+
+Free agents (every board): replacement TE in the bid model 8.2 → 7.9 (7.8 on team 5). On the gamble list Tommy Tremble's later-weeks number 8.2 → 5.9, Reggie Virgil 7.9 → 7.2, Max Klare 2.7 → 1.8. Free agents on some board's "Role inflated" list after and on none before (the list shows 5 rows): Reggie Virgil, Makai Lemon, Tutu Atwell, Elijah Moore, Max Klare, Xavier Smith, Ja'Tavion Sanders, Josh Williams, Tyler Higbee, Cyrus Allen, Tommy Tremble; on one before and none after: CJ Daniels, Chris Bell, Derius Davis, Kaytron Allen, Kevin Coleman Jr., Romeo Doubs, Simi Fehoko; Jawhar Jordan's note reads 43% → ~36% (was ~29%).
+
+Waivers and suggestions, team by team:
+
+| team | what moves |
+|---|---|
+| 1, 4 | "Role inflated" list (5 rows): Reggie Virgil and Makai Lemon in; Colby Parkinson out, and Kevin Coleman Jr. (1) or Romeo Doubs (4) out. No target, drop, plan or suggestion changes. |
+| 2 | Targets 4 → 6: Tommy Tremble (worth $25, bid $2, "+3.9 over Gesicki") and Eli Raridon (bid $3) join; Cade Otton moves from 4th to 6th. |
+| 3, 8 | Only the replacement TE level. |
+| 5 | Drop candidates: Josh Downs 8.61 → 7.95 with the new reason. "Role inflated" list 2 → 5 (Tutu Atwell, Elijah Moore, Max Klare in). |
+| 6 | "Role inflated" list 2 → 5 (Xavier Smith, Tutu Atwell, Elijah Moore in). |
+| 7 | Suggestion: "Best is Marks, +1.2 a week over Dell ..." → "+1.4 a week"; the plan's skipped line the same. Drop candidates: Jordan Addison in, Josh Cameron out. "Role inflated" list 3 → 5 (Elijah Moore, Max Klare, Ja'Tavion Sanders in; CJ Daniels out). |
+| 9 | "Role inflated" list: Josh Williams, Tyler Higbee, Cyrus Allen in; Simi Fehoko, Derius Davis, Kaytron Allen out. |
+| 10 | **The largest move.** Mumpfield 6.75 → 6.94 passes Justin Herbert (6.8) in the drop order, so the cheapest drop is no longer Mumpfield. Targets 5 → 0 (Anthony Gould, Xavier Restrepo, Keenan Allen, Adonai Mitchell, Justice Hill, each "over Mumpfield" before); "Role inflated" list 5 → 0; suggestion "Best is Gould, +1.8 a week over Mumpfield, but worth under $1 to your lineup" → "No free agent adds 0.5+ points a week to your lineup". No claim was suggested before or after (each was worth under $1). The cascade from one rank flip was not traced further. |
+| 11 (owner) | Drop candidates: Johnston 6.21 → 6.40, order unchanged. "Role inflated" list: Jaylen Wright, Raheim Sanders, Tommy Tremble, Tyler Higbee in; Simi Fehoko, Derius Davis, Kaytron Allen, Eli Stowers out. No target, plan or suggestion changes. |
+| 12 | Targets 2 → 3 (Rashid Shaheed joins). Plan step 1 (Justice Hill over Denzel Boston): rest-of-season gain 0.92 → 1.38 a week, worth $22 → $25, bid $4 unchanged; Emanuel Wilson gain 1.6 → 2.0, worth $9.8 → $12.6. Suggestion "+0.9 a week rest of season" → "+1.4 a week". Drop order changes (Wallace 10.96 → 10.06). |
+
+Mechanism on the row pack, current season: of the 218 rows of 2026, the gates count 52 today and 96 at the final values (RB 18 → 24, WR 32 → 62, TE 2 → 10); 2021-26, 523 → 1,054.
+
+### Round 2 variants
+
+| idea | variant | kind | outcome |
+|---|---|---|---|
+| key_role.switch_on_returns | r1_joint_reproduced | diagnostic | reproduced |
+| key_role.switch_on_returns | final_gates_walk_lam | primary | passes (2-SE), no guard season |
+| key_role.switch_on_returns | final_gates_shipped_lam | diagnostic | NOT RUN (no table written) |
+| key_role.switch_on_returns | final_gates_candidate_lam_preview | diagnostic (added after the primary) | ALL +4.70% (z 7.06), pick-right z +3.84 |
