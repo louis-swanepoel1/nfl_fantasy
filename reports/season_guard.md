@@ -1321,6 +1321,12 @@ both fitted point-in-time on the seasons before; TODAY's population, target week
 scored, 2020 trains only. 0 seeds (no arm refits trees or boosted models); no tuning (min_weeks 6 and the cut are
 fixed by protocol), so no nested step.
 
+**Verdict.** `protocol.verdict` does not apply to the primary: it is a guard measure that changes no projection, and
+its registered expectation was not a gate. The switch it guards was put on by the owner's word ("Switch on anyway",
+29 Dec 2026); that switch's own `protocol.verdict` on the served arm is in `reports/derived_later.md` "What the served
+switch scores". The primary met its registered expectation (fires 2023 and 2024 only); the team-game diagnostic did not
+(see below). PM check, 29 Dec 2026 (ran on Opus, the Fable call failed; owner 26 Dec: "Carry on on Opus (Recommended)").
+
 **Miss size first.** Seasons equal: rest-of-season sum MAE 24.584 → 24.950 (−1.49%), weekly MAE 6.0644 → 6.0002
 (+1.06%). **Pick-right: 0 by construction** (one pooled factor per position, origin and horizon rescales both players
 of a pair; `delivery_on.json`: 0.000 points pooled and in every season).

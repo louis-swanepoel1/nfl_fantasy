@@ -1,0 +1,16 @@
+{
+ "id": "r2-pm-check",
+ "status": "done",
+ "model": "Opus (Fable call failed: usage limit or terminal API error; owner 26 Dec 2026: \"Carry on on Opus (Recommended)\"). PM plan (delivery-on r2) also ran on Opus.",
+ "merged": "origin/main 679236ce (PRs 169-171) into claude/delivery-on as b1248e4e; one conflict in .github/workflows/board.yml test list, resolved keeping both tests.test_cleanup_branches (main) and tests.test_derived_later (branch)",
+ "checker_gaps": {
+  "1 owner_decisions line for 'Rest-of-season totals (Recommended)'": "open: not written by the PM; reports/owner_decisions.jsonl records owner answers and is the chief of staff's to append (with supersedes covering the 'Switch on anyway' line's '2022 season-guard entry' wording)",
+  "2 docs FAIL against today's origin/main": "closed: origin/main merged (b1248e4e); pr_ready docs PASS, missing 0"
+ },
+ "report_added": "reports/season_guard.md back-test: Verdict paragraph (protocol.verdict does not apply to a guard measure; switch on by owner word; primary met its registered expectation, the team-game diagnostic did not)",
+ "pr_ready": [
+  "gate: PASS | numpy: Ran 4686 tests in 530.931s OK (skipped=3) | no numpy: Ran 4686 tests in 599.038s OK (skipped=104)",
+  "docs: PASS | missing lines and tokens: 0",
+  "merge: PASS | no conflicts with origin/main"
+ ]
+}
