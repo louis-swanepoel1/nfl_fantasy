@@ -178,3 +178,44 @@ Rule (registered): the largest on-time lag rounded up to 0.25 h = **1.0 h**, wit
 Diagnostics (reported, never adoptable): `build_status_r2_p95` = 9.75 h (95th percentile of lag over all 35 regular runs); `build_status_r2_keep_1h` = 0 of 2 on-time runs read orange at 1 h.
 
 What it means: GitHub starts this repo's scheduled regular runs a median 5 h 13 after their cron time (the run's own `created_at`, so the delay is GitHub's scheduler, not the build). Once started, a board is live 43 minutes later (p50; p90 62). Under the owner's 29 Dec rule (a late regular build counts as behind), the line is orange after most regular cron times and red after about half of them (18 of 35 reached the page more than 6 h after their cron time). A larger grace cannot fix that without hiding real lateness; the numbers go to the PM. The comment's last sentence in index.html ("A missing or unreadable field reads red") already agrees with the code.
+
+### W: one-line words (task r2-t2)
+
+What changed since round 1, and why (chief of staff, 29 Dec 2026, and the owner's answer the same day):
+
+- Owner, 29 Dec 2026 ("Yes, count it (Recommended)"): a late regular build counts as behind; the logic is kept as built.
+- 1, words wrap: the orange line wrapped to two lines at 390 px. The words are now "<state> · <build time> SAST"; every state fits one line at 360 and 390 px (below).
+- 2, `REGULAR_PREFIX` repeated board.yml: gone, read from board.yml's gate condition (part R above).
+- 3, the grace: measured (part G above). Only 2 of 35 regular runs were on time, under the registered 10, so the guard keeps `BUILD_OK_H` at 1 h. That is the value on the page; the owner can overrule it (display gates are his call, 27 Dec 2026). `BUILD_FAR_H` stays 6 h.
+- 4, the full `tests.test_page` re-run in both modes after the last code commit (below).
+- 5, origin/main merged: already in the branch (3694f317, "Already up to date"). `git diff origin/main -- index.html` shows only the build-status lines (the `.bstatus` CSS, the removed 8-hour warning, `buildStatus`, its call in `renderAbout`). The totals and score code is untouched.
+
+The words, before (round 1) and after. The time is what `when()` prints in SAST; the longest is a Wednesday in September:
+
+| state | before | after |
+|---|---|---|
+| green | Up to date | Up to date |
+| orange | A little behind: last update Wed, 16 Sept, 23:59 SAST | A little behind · Wed, 16 Sept, 23:59 SAST |
+| red | Far behind: last update Wed, 16 Sept, 23:59 SAST | Far behind · Wed, 16 Sept, 23:59 SAST |
+| red, no build time | Far behind: build time unknown | Far behind · build time unknown |
+
+Proof of one line, from the smoke test's own measurements: font 13px, light and dark, one line box at both widths. Space left over at 360 px: orange longest 23 px, red longest 43 px, red with no time 84 px, green 221 px. At 390 px each has 30 px more. The round-1 orange and red words measure 2 lines (52.4 px against one line's 34.2 px) at both 360 and 390 px.
+
+The check: `buildStatusCheck` in `tests/smoke.mjs` counts the text's line boxes and compares the box's height with line-height plus padding. It also checks the 13px font. `buildStatusFlow` runs the check at 360x640 and 390x664 in both themes. `test_build_status` adds the longest time for orange and red. The no-time red case was already there. `test_build_status_breaks` puts the round-1 words back with the words pattern switched off (`bsWordsAny`), so only the one-line check can catch it. It fails with "taller than one line" for both orange and red.
+
+### F: finish
+
+Full `tests.test_page` after the last code commit (d7cc068c): with numpy, Ran 122 tests in 2378 s, OK (skipped=2). With numpy hidden, Ran 122 tests in 2519 s, OK (skipped=2). `test_build_status` and `test_build_status_breaks` also pass on their own in both modes.
+
+Result, recorded in `reports/registry/build_status.jsonl`:
+
+| bar | result |
+|---|---|
+| R | pass |
+| W | pass |
+| F | pass |
+| G | not met as registered: the guard held, so `BUILD_OK_H` stays 1 h |
+
+MAE and pick-right on close pairs are unchanged by construction, pooled and in each season 2021-2026 (2026 one among them). This is proved by identity, not scored. `protocol.verdict` with `protocol.season_check` on the zero comparison gives path sound, adopt, season_block []. Nothing refits, so there are no seeds.
+
+Open for the owner: the green grace stays 1 h, and `BUILD_FAR_H` stays 6 h. Both are his to overrule. GitHub starts regular crons a median 5 h 13 min late, so under his 29 Dec rule the line will often read orange or red after a regular cron time (part G).
