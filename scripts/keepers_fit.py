@@ -29,6 +29,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import derived_keeper  # noqa: E402
 import keepers as K  # noqa: E402
 import season_state as SS  # noqa: E402
 import sim_fit as SF  # noqa: E402
@@ -182,14 +183,16 @@ def replacement(table: dict) -> dict:
 
 
 def pairs(tables: dict, players: dict) -> list[dict]:
-    """(season s -> s+1) rows for fantasy-relevant players in s."""
+    """(season s -> s+1) rows for fantasy-relevant players in s (keepers.RELEVANT_PPG, or the derived bars
+    while scripts/derived_keeper.py is on: a refit then changes data/keepers_params.json)."""
+    bars = derived_keeper.get("keepers.RELEVANT_PPG", K.RELEVANT_PPG)
     out = []
     for s in SEASONS[:-1]:
         nxt = tables.get(s + 1)
         if not nxt:
             continue
         for pid, x in tables[s].items():
-            if x["games"] < 4 or x["ppg"] < K.RELEVANT_PPG.get(x["pos"], 0):
+            if x["games"] < 4 or x["ppg"] < bars.get(x["pos"], 0):
                 continue
             y = nxt.get(pid, {})
             age = age_at(players, pid, s + 1)
@@ -619,8 +622,9 @@ def pack_dynasty(archive: Path, versions: Path | None = None, dest: Path = DYN_P
                 last[int(r["season"])] = max(last.get(int(r["season"]), ""), r["gameday"])
     out = {}
     dates = sorted(by_date)
+    max_age = derived_keeper.get("keepers.DYN_MAX_AGE", K.DYN_MAX_AGE)
     for s, end in sorted(last.items()):
-        ok = [d for d in dates if d <= end and (date.fromisoformat(end) - date.fromisoformat(d)).days <= K.DYN_MAX_AGE]
+        ok = [d for d in dates if d <= end and (date.fromisoformat(end) - date.fromisoformat(d)).days <= max_age]
         if ok:
             d = K.dynasty_ranks(by_date[ok[-1]], fp2sl)
             out[str(s)] = {"date": ok[-1], "end": end, "ranks": d["ranks"]}

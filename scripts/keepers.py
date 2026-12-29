@@ -36,6 +36,8 @@ import math
 from datetime import date
 from pathlib import Path
 
+import derived_keeper
+
 ROOT = Path(__file__).resolve().parent.parent
 PARAMS_PATH = ROOT / "data" / "keepers_params.json"
 POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
@@ -642,7 +644,7 @@ def load_dynasty(cache_dir: Path | None = None, today: date | None = None) -> di
     # each position page on its own: a page missing, undated or over DYN_MAX_AGE days old is unknown
     # (the fill) for that position, never "not ranked" for all its players
     d["ranks"] = {pos: r for pos, r in d["ranks"].items() if r and d["dates"].get(pos)
-                  and (today - date.fromisoformat(d["dates"][pos][:10])).days <= DYN_MAX_AGE}
+                  and (today - date.fromisoformat(d["dates"][pos][:10])).days <= derived_keeper.get("keepers.DYN_MAX_AGE", DYN_MAX_AGE)}
     if not d["ranks"]:
         return None
     d["date"] = max(d["dates"][pos] for pos in d["ranks"])

@@ -1709,6 +1709,7 @@ def price_stashes(board: dict) -> None:
     (and title) odds lost, and `suggest` on the top row when he clearly beats the drop on keeper
     value (adds STASH_SUGGEST_ADD or more net of the drop, could beat my 2nd keeper) at no cost to
     my playoff odds (under half a point) and the last waiver run is still ahead."""
+    import derived_keeper
     import keepers
     import stakes
     ks = (board.get("waivers") or {}).get("keeper_stash")
@@ -1737,7 +1738,7 @@ def price_stashes(board: dict) -> None:
     # The first row (best option first) that passes every gate; a carryover projection on fewer than
     # CARRY_MIN_GAMES games is outside the fit (keepers.CARRY_MIN_GAMES) and is never suggested.
     for r in ks.get("rows") or []:
-        if (r.get("kind") == "contender" and (r.get("adds") or 0.0) >= keepers.STASH_SUGGEST_ADD
+        if (r.get("kind") == "contender" and (r.get("adds") or 0.0) >= derived_keeper.get("keepers.STASH_SUGGEST_ADD", keepers.STASH_SUGGEST_ADD)
                 and (r.get("basis") or (r.get("games") or 0) >= keepers.CARRY_MIN_GAMES)
                 and (ks.get("open_spots") or (r.get("drop") and cheap(r["drop"])))):
             r["suggest"] = True
