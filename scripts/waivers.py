@@ -24,6 +24,21 @@ import status as AV
 from model import (LAST_REG_WEEK, PLAYOFF_WEEKS, PLAYOFF_WEIGHT, SKILL, Ctx, back_by, pct, player_name, recent_team, role,
                    season_share)
 from delivery import shown as shown_ros   # a row's shown rest of season: the card's if-plays, else its own
+
+
+def shown_wk(row: dict | None, key: str = "ros", default=None):
+    """The per-week number a line of words prints for a row: the field his tile reads (the page's rosOf:
+    <key>_if_plays, else <key>), so one player reads one number on a view (owner, 28 Dec 2026: "Is should
+    be pulled from one source"). Display only: gains, bids and bars keep reading the delivered key."""
+    v = (row or {}).get(key + "_if_plays")
+    v = (row or {}).get(key) if v is None else v
+    return default if v is None else v
+
+
+def vs_words(his, mine, who: str) -> str:
+    """"11.7 a week vs 10.1 for <who>" from the two shown numbers; where they don't show the gain the
+    decision found on the weeks it compared (a from-week or playoff-weighted gain), the numbers give way."""
+    return f"{his:.1f} a week vs {mine:.1f} for {who}" if his > mine else f"more a week than {who}"
 from sources import iso, nflverse_team, sast
 from weekkeys import wk_get, wk_items
 
@@ -2154,9 +2169,9 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                       "gain_ros": round(pivot["ros"] - my_piv, 2), "fallback_of": None,
                       "from_week": frm, "this_week_only": False,
                       "run_utc": wait and wait["run_utc"], "run_sast": wait and wait["run_sast"],
-                      "why": (f"In the games that count {pivot['ros']:.1f} a week vs {my_piv:.1f} for {mine.get('name')}"
-                              if kd.get("goal_weeks") else
-                              f"Rest of season {pivot['ros']:.1f} a week vs {my_piv:.1f} for {mine.get('name')}")
+                      # The words print the tiles' numbers (shown_wk); gain_ros stays on the delivered weeks.
+                      "why": ("In the games that count " if kd.get("goal_weeks") else "Rest of season ")
+                             + vs_words(shown_wk(pivot, default=0.0), shown_wk(mine, default=my_piv), mine.get("name"))
                              + (f" from Week {frm}" if later and frm else "")
                              + ("" if kd.get("goal_weeks") else
                                 f" (playoffs {pivot['playoff_avg']} vs {mine.get('playoff_avg')})") + ". "
@@ -2238,7 +2253,7 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                       "gain_week": round(fa["this_week"] - base_week, 1), "gain_ros": None,
                       "fallback_of": None, "drop_cost": cost,
                       "why": f"Free agent now: no bid, no bidding war. This week {fa['this_week']} vs {fa['opp']} "
-                             f"(best claim {best_claim}); rest of season {fa['ros']:.1f} a week, playoffs {fa['playoff_avg']}"
+                             f"(best claim {best_claim}); rest of season {shown_wk(fa):.1f} a week, playoffs {shown_wk(fa, 'playoff_avg')}"
                              + (f", so with {pivot['name']} you can start the better of the two each week" if pivot else ""),
                       "if": None})
         used_drops.add(stream_drop["player_id"])
@@ -2326,7 +2341,7 @@ def second_choice(kd: dict, pos: str, pivot: dict | None, piv_step: dict | None,
                 "gain_week": 0.0 if kd.get("no_game_now") else round((c["this_week"] or 0) - (mine.get("this_week") or 0), 1),
                 "gain_ros": round(c["ros"] - my_ros, 2), "fallback_of": piv_step.get("order") or 1,
                 "from_week": c.get("ros_from_week"), "this_week_only": False, "second_choice": True,
-                "why": f"Second choice: {c['ros']:.1f} a week vs {my_ros:.1f} for {mine.get('name')}. "
+                "why": f"Second choice: {vs_words(shown_wk(c, default=0.0), shown_wk(mine, default=my_ros), mine.get('name'))}. "
                        f"Costs nothing unless the {pivot['name']} claim loses.",
                 "importance": imp or None,
                 "if": f"Only if the {pivot['name']} claim loses" + (": add him after the run" if free else "")}
@@ -3858,7 +3873,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                            "bid": bids.suggest(prof["pos"], volume_value(ctx, ctx.cur, sp, prof["pos"], wk),
                                                usage - d0_w, my_left, avg_left_now, lefts),
                            "note": ("Back from injury. " if back else "")      # no Sleeper number (page rule)
-                                   + f"Usage model {usage:.1f}/wk · blended {ros['value']:.1f}/wk."})
+                                   + f"Usage model {shown_ros(usage_ros[pid]):.1f}/wk · blended {shown_ros(ros):.1f}/wk."})
             use_w = {**(usage_ros[pid].get("weekly") or {}),
                      **({wk: (this or {}).get("exp_pts") or 0.0} if first == wk else {})}
             second_jobs.append((second[-1], pid, sp, prof, ros, this, first, use_w))
@@ -4080,8 +4095,9 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             c = pivot[0]
             frm = f" from Week {c['ros_from_week']}" if c["ros_from_week"] > wk else ""
             out["advice"].append({"kind": "pivot", "player_id": c["player_id"],
-                                  "text": f"Switch to {c['name']}: {c['ros']:.1f} vs {c['my_ros']:.1f} a week "
-                                          + ("in the games that count" if goal_weeks else "rest of season") + frm})
+                                  "text": f"Switch to {c['name']}: "
+                                          + vs_words(shown_wk(c), shown_wk(out["mine"], default=c["my_ros"]), "yours")
+                                          + (" in the games that count" if goal_weeks else " rest of season") + frm})
         if not out["advice"]:
             out["advice"].append({"kind": "hold", "text": f"Keep {mine_p['name'] if mine_p else 'yours'}: "
                                                           f"no free agent is clearly better"})

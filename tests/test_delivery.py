@@ -1,6 +1,7 @@
 """scripts/delivery.py: the delivery factor's table and its rules (offline, stdlib; the research
 script's own checks run only where numpy is installed). Not wired into the board."""
 import os
+import re
 import sys
 import unittest
 from unittest import mock
@@ -422,7 +423,12 @@ def _strip_new(o):
                 if k not in NEW_KEYS and not (row and k == "playoff_avg_if_plays")}
     if isinstance(o, list):
         return [_strip_new(v) for v in o]
+    if isinstance(o, str) and _WORDS.search(o):
+        return re.sub(r"\d+\.\d", "#", o)   # words that print a shown per-week number (waivers.shown_wk)
     return o
+
+
+_WORDS = re.compile(r"a week|/wk")
 
 
 class FreeAgentRows(unittest.TestCase):
@@ -500,6 +506,53 @@ class FreeAgentRows(unittest.TestCase):
         # ... and every key that existed before the change is the same either way (no decision moves).
         self.assertEqual(json.dumps(_strip_new(b), sort_keys=True, default=str),
                          json.dumps(_strip_new(self.b), sort_keys=True, default=str))
+
+    # ---- the words beside the tiles (K/DEF switch, second choice, free add, second look) ----
+    MAIN = "2026-12-16T15:06:00Z"
+    TM = {"daily": True, "runs_utc": [MAIN], "next_run_utc": MAIN, "next_main_run_utc": MAIN}
+    MARKET = {"uncontested": {"n": 5, "median": 2, "max": 5}, "contested": {"n": 5, "median": 8, "p75": 11, "max": 29}}
+
+    @staticmethod
+    def cand(pid, name, ros, shown, suggested=3):
+        return {"player_id": pid, "name": name, "team": pid, "this_week": 11.0, "ros": ros, "my_ros": 8.0,
+                "ros_if_plays": shown, "playoff_avg": ros, "playoff_avg_if_plays": shown,
+                "availability": {"status": "waivers"}, "ros_from_week": 14,
+                "importance_pivot": {"value_dollars": 3.0, "suggested": suggested, "why": "x"}}
+
+    def plan_whys(self):
+        kd = {"mine": {"id": "TB", "name": "Buccaneers", "this_week": 7.0, "ros": 8.0, "ros_if_plays": 8.6,
+                       "playoff_avg": 8.0}, "stream": [],
+              "pivot": [self.cand("KC", "Chiefs", 10.5, 11.4, 4), self.cand("HOU", "Texans", 9.5, 10.3)],
+              "advice": [{"kind": "pivot", "player_id": "KC"}]}
+        p = WV.claim_plan(kd, "DEF", self.MARKET, 100, [], set(), [], "Wed", faab=100, tm=self.TM)
+        self.assertEqual(len(p["steps"]), 2)
+        return p["steps"]
+
+    def test_words_print_the_tiles_number(self):
+        """A K/DEF switch's why and its second choice print the number his tile shows, mine likewise
+        (owner, 28 Dec 2026: "Same data displaying differently depending on location is inexcusable");
+        the gain keeps reading the delivered weeks."""
+        first, second = self.plan_whys()
+        self.assertIn("Rest of season 11.4 a week vs 8.6 for Buccaneers", first["why"])
+        self.assertIn("Second choice: 10.3 a week vs 8.6 for Buccaneers.", second["why"])
+        self.assertEqual((first["gain_ros"], second["gain_ros"]), (2.5, 1.5))
+        self.assertEqual(WV.shown_wk({"ros": 4.0, "ros_if_plays": 5.0}), 5.0)
+        self.assertEqual(WV.shown_wk({"ros": 4.0}), 4.0)                    # an older row: its own number
+        self.assertEqual(WV.shown_wk(None, default=1.0), 1.0)
+        self.assertEqual(WV.vs_words(11.72, 10.1, "Tucker"), "11.7 a week vs 10.1 for Tucker")
+        self.assertEqual(WV.vs_words(9.0, 9.4, "Tucker"), "more a week than Tucker")   # numbers give way
+        # No line of words formats a delivered per-week field directly.
+        src = (pathlib.Path(__file__).resolve().parent.parent / "scripts" / "waivers.py").read_text()
+        for old in ("{pivot['ros']:.1f} a week", "{fa['ros']:.1f} a week", "{c['ros']:.1f} a week",
+                    "{c['ros']:.1f} vs", "blended {ros['value']:.1f}/wk", "Usage model {usage:.1f}/wk"):
+            self.assertNotIn(old, src)
+
+    def test_break_the_words_read_the_delivered_number(self):
+        with mock.patch.object(WV, "shown_wk", lambda r, key="ros", default=None: (r or {}).get(key, default)):
+            first, second = self.plan_whys()
+        self.assertIn("10.5 a week vs 8.0", first["why"])
+        with self.assertRaises(AssertionError):
+            self.assertIn("11.4 a week vs 8.6", first["why"])
 
     def test_the_helper_is_the_pages_rule(self):
         self.assertIsNone(DL.shown(None))
