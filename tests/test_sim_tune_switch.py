@@ -14,9 +14,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import sim  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import load_or_none, needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
 
 RAW = json.loads(sim.PARAMS_PATH.read_text()) if sim.PARAMS_PATH.exists() else None
-TUNED = json.loads(sim.TUNED_PATH.read_text())
+TUNED = load_or_none(sim.TUNED_PATH)
 
 
 def lineups():
@@ -31,6 +33,7 @@ def lineups():
     return a, b
 
 
+@needs_assets("data/sim_params_tuned.json", "data/sim_params.json", "data/range_params.json")
 class Files(unittest.TestCase):
     def test_switch_in_the_repo_is_on(self):
         """Shipped state (owner, 23 Dec 2026, "Switch on"): the live read serves the candidate's three settings."""
@@ -71,6 +74,7 @@ class Files(unittest.TestCase):
 
 
 @unittest.skipIf(RAW is None, "data/sim_params.json not built")
+@needs_assets("data/sim_params_tuned.json", "data/sim_params.json", "data/range_params.json")
 class Switch(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()

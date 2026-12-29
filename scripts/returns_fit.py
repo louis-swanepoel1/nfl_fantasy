@@ -1487,6 +1487,8 @@ def write_hurt_served(table: dict, path: Path | None = None) -> dict:
     if "hurt_served" not in old and base != text:
         raise SystemExit(f"{path} is not in this script's format: refusing to rewrite it")
     path.write_text(out)      # base without its closing brace, then the table: nothing before it moves
+    import assets
+    assets.note_written(path)
     return new
 
 
@@ -1574,6 +1576,8 @@ def write_params(rows: list[dict], events: list[dict], add_families: bool = Fals
         if hurt:
             p["fitted"].update({"hurt_rows": n_hurt, "hurt_definition": HURT_DEF})
     path.write_text(json.dumps(p, separators=(",", ":")))
+    import assets
+    assets.note_written(path)
     return p
 
 

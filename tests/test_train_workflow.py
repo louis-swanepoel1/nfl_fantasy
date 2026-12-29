@@ -31,6 +31,9 @@ sys.path.insert(0, str(ROOT / "scripts" / "dev"))
 import train_weekly as TW  # noqa: E402
 
 BOARD = ROOT / ".github" / "workflows" / "board.yml"
+# The training job's one push: blend-train to the PRIVATE repo with the LEDGER_TOKEN secret (reports/private_assets.md).
+PRIVATE_BT_PUSH = ('git -c http.https://github.com/.extraheader= push -q '
+                   '"https://x-access-token:${LEDGER_TOKEN}@github.com/${LEDGER_REPO}.git" blend-train:blend-train 2>/dev/null \\')
 TRAIN = ROOT / ".github" / "workflows" / "train_blend.yml"
 
 
@@ -471,17 +474,22 @@ class Train(unittest.TestCase):
         self.assertLess(i_run, i_c)
         self.assertIn("success()", c["if"])
         self.assertIn("github.ref == 'refs/heads/main'", c["if"])
-        self.assertIn("git push -q origin blend-train", c["run"])
+        # blend-train lives in the private repo (owner, 29 Dec 2026; reports/private_assets.md): pushed there with
+        # LEDGER_TOKEN, never to this public repo's origin
+        push = PRIVATE_BT_PUSH
+        self.assertIn(push, c["run"])
         # any push, however written (git -C dir push, HEAD:main, --force, a refspec): exactly one, to blend-train
         pushes = re.findall(r"git\b[^\n]*\bpush\b[^\n]*", self.text)
-        self.assertEqual(pushes, ["git push -q origin blend-train"])
-        self.assertEqual(re.findall(r"refs/heads/\S*", self.text), ["refs/heads/main'"], "a ref other than the check")
+        self.assertEqual(pushes, [push])
+        self.assertNotIn("origin", self.text.replace("refs/heads/main", ""))
+        # the main check, on the commit and on the assets push (scripts/assets.py push), and no other ref
+        self.assertEqual(re.findall(r"refs/heads/\S*", self.text), ["refs/heads/main'"] * 2, "a ref other than the check")
         self.assertNotIn("HEAD:", self.text)
         self.assertNotRegex(self.text, r"git\b[^\n]*\b(?:update-ref|send-pack)\b")
         self.assertIn("train_weekly.py run", run["run"])
         self.assertNotIn("${{ inputs", run["run"])     # inputs reach the shell through env, never inline
         # exactly the write it needs, nothing wider (no actions, pages, id-token, packages ...), and no job widens it
-        self.assertEqual(self.wf["permissions"], {"contents": "write"})
+        self.assertEqual(self.wf["permissions"], {"contents": "read"})    # nothing is pushed to this public repo
         self.assertNotIn("permissions", self.job)
         # the ref check exactly as written: success on main and a preflight that found work (no `|| true`, no always)
         self.assertEqual(c["if"], "success() && github.ref == 'refs/heads/main' && steps.pre.outputs.todo == 'true'")

@@ -80,6 +80,9 @@ def main(argv: list[str]) -> int:
         print("lam matches the pack" if ok else f"lam differs from the fit on the pack: {json.dumps(lam)}")
         return 0 if ok else 1
     PARAMS.write_text(replaced(text, lam))
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import assets
+    assets.note_written(PARAMS)
     print(json.dumps(lam))
     return 0
 

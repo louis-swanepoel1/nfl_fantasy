@@ -547,7 +547,10 @@ def step(name: str, season: int, week: int, force: bool = False) -> dict:
         return {"weeks": done}
     if name == "current":
         import train_blend as T
-        return {"sizes": T.current(s, w + 1, list(POSITIONS), root=MAT)}
+        import assets
+        sizes = T.current(s, w + 1, list(POSITIONS), root=MAT)
+        assets.note_written(MODELS)
+        return {"sizes": sizes}
     if name == "verify":
         # The live loader itself (blend_live.load_models, as a week W + 1 build calls it: position, format, members,
         # the build week, champion_version): an export the board would refuse is never committed.

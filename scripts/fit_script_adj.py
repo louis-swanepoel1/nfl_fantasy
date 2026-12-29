@@ -222,6 +222,8 @@ def main():
                 "coef": {k: round(v, 4) for k, v in prod.get("coef", {}).items()},
                 "holdout": res[pick]["holdout"], "confirm": res[pick]["confirm"]}
     (ROOT / "data" / "script_adj.json").write_text(json.dumps(table, indent=1))
+    import assets
+    assets.note_written(ROOT / "data" / "script_adj.json")
     (ROOT / "reports" / "script_adj_results.json").write_text(json.dumps(results, indent=1))
     if args.show_week:
         show(U, table, args.show_week, choice, helped)

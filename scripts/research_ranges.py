@@ -671,6 +671,8 @@ def write_params(work: Path, log=print) -> dict:
                       "built": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}}
     sim.RANGE_PATH.write_text(json.dumps(out, separators=(",", ":")))
     log(f"wrote {sim.RANGE_PATH} ({season} through W{last}, {len(ownrows)} rows)")
+    import assets
+    assets.note_written(sim.RANGE_PATH)
     return out
 
 

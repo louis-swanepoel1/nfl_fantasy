@@ -19,6 +19,10 @@ S = 2026
 ELITE, BAD, ROOKIE, VET = "00-ELITE", "00-BAD", "00-ROOK", "00-VET"
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def qb_line(db=35, ppt=1.9, epa=0.0, tgt=None, sacks=2):
     """One QB's game: `db` dropbacks, receivers' points per target `ppt`, EPA per dropback `epa`."""
     tgt = tgt if tgt is not None else db - sacks - 1
@@ -191,6 +195,7 @@ class TestUpgradeLayer(unittest.TestCase):
         m, _ = Q.qb_upgrade_adj("RB", 10.0, {"qb_good_delta": -0.9}, self.P)
         self.assertEqual(m, 0.85)
 
+    @needs_assets("data/qb_upgrade_params.json")
     def test_live_params_file(self):
         p = json.loads(Q.UPGRADE_PARAMS.read_text())
         self.assertIn("threshold", p)

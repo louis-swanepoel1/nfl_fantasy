@@ -17,10 +17,12 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import sim  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import load_or_none, needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
 
 RANGE = json.loads(sim.RANGE_PATH.read_text()) if sim.RANGE_PATH.exists() else None
 SIM = json.loads(sim.PARAMS_PATH.read_text()) if sim.PARAMS_PATH.exists() else None
-CAND = json.loads(sim.RANGE_SPREAD_PATH.read_text())
+CAND = load_or_none(sim.RANGE_SPREAD_PATH)
 KEYS = ("p10", "p25", "p50", "p75", "p90")
 CASES = [(pos, proj, pp) for pos in sim.POSITIONS for proj in (0.5, 4, 9, 15.5, 24)
          for pp in (None, 1.0, 0.95, 0.9, 0.6, 0.2, 0.05, 0.0)]
@@ -32,6 +34,7 @@ def card(pos, proj, pp, rp, params=None):
                                shown=round(proj * c, 1), healthy=proj)
 
 
+@needs_assets("data/range_spread.json", "data/range_params.json", "data/sim_params.json")
 class Files(unittest.TestCase):
     def test_switch_in_the_repo_is_on(self):
         """Shipped state (owner, 24 Dec 2026, "Switch all five on"): the live range table carries the candidate's
@@ -65,6 +68,7 @@ class Files(unittest.TestCase):
 
 
 @unittest.skipIf(RANGE is None or SIM is None, "range or simulator parameters not built")
+@needs_assets("data/range_spread.json", "data/range_params.json", "data/sim_params.json")
 class Switch(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()

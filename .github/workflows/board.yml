@@ -246,6 +246,7 @@ env:
     tests.test_blend_model tests.test_blend_live tests.test_next_week_switch tests.test_blend_rankdrift tests.test_blend_lean tests.test_redo_r1 tests.test_lean_params tests.test_blend_cuts tests.test_decision_bars tests.test_add_bar tests.test_team_weight tests.test_ret_lean tests.test_trigger_recent tests.test_blend_extra_train tests.test_blend_derived tests.test_blend_event_rate tests.test_blendrb_rebuild tests.test_features_store tests.test_fs_champ tests.test_fs_unpublished
     tests.test_fs_facts tests.test_fs_live tests.test_train_workflow tests.test_cleanup_branches tests.test_rank_ledger tests.test_wr_rank_member tests.test_hi_line
     tests.test_keyshare tests.test_derived_keyshare tests.test_mategap tests.test_derived_mategap tests.test_derived_keyrole tests.test_mate_out_rates tests.test_mate_out_list tests.test_on_time_builds
+    tests.test_assets tests.test_assets_missing tests.test_private_assets_ci
   # The feature store's slow suites (~57 s): training code, which the board reaches only through blend_live with
   # the blend switch on. Code changes arrive only by pull request or push, so they run there, in the numpy job,
   # never in the deploy gate of a scheduled build. The local gate (scripts/dev/gate.py) runs both lists.
@@ -322,6 +323,15 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v4
+      # Private assets (owner, 29 Dec 2026: "move what we want to keep private/proprietary to the private repository";
+      # reports/private_assets.md): the fitted models (data/models), fitted settings files and the rank history are
+      # not in this public repo; scripts/assets.py fetches its MANIFEST files from the private $LEDGER_REPO's
+      # `assets` branch with LEDGER_TOKEN, before anything reads them. No token or unreachable: a warning, the build
+      # goes on (the Blend falls back to own_model, missing files are named in How this works); never a public copy.
+      - name: Fetch private assets
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
+        run: python3 scripts/assets.py fetch
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -405,37 +415,52 @@ jobs:
         run: |
           if ls .blend_facts/blend_facts_*.pkl >/dev/null 2>&1; then mv .blend_facts/blend_facts_*.pkl .cache/; fi
 
-      # The blend's weekly exports: train_blend.yml commits them to the "blend-train" branch (as the ledger, not
-      # main, so no extra deploys). A position takes the branch's export when it is as of a later week than the
-      # checkout's data/models (a tie keeps main's), not after this build's week (from the cached schedule, as the
+      # The training branch "blend-train" lives in the PRIVATE repo $LEDGER_REPO (with the assets; the weekly training
+      # job reads and pushes it there with LEDGER_TOKEN), fetched once here into refs/private/blend-train for the
+      # three steps below. No token, or no branch: each says "no blend-train branch" and the build goes on with what
+      # scripts/assets.py fetched. Never this public repo's branch.
+      - name: Training branch from the private repo
+        continue-on-error: true
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
+        run: |
+          if [ -z "$LEDGER_TOKEN" ]; then echo "no LEDGER_TOKEN: no blend-train branch this build"; exit 0; fi
+          git -c http.https://github.com/.extraheader= fetch -q --depth 1 "https://x-access-token:${LEDGER_TOKEN}@github.com/${LEDGER_REPO}.git" +blend-train:refs/private/blend-train 2>/dev/null \
+            || echo "no blend-train branch in the private repo"
+
+      # The blend's weekly exports: train_blend.yml commits them to the private "blend-train" branch (and pushes them
+      # to the private assets). A position takes the branch's export when it is as of a later week than the
+      # fetched data/models (a tie keeps the assets'), not after this build's week (from the cached schedule, as the
       # build picks it), and the live loader accepts it (blend_model.load: hashes, members, champion_version);
-      # otherwise main's stays and the log says why. Blend on only; a failure keeps data/models as checked out.
+      # otherwise the fetched one stays and the log says why. Blend on only; a failure keeps data/models as fetched.
       - name: Blend exports from the training branch (blend on)
         if: steps.blend.outputs.on == 'true'
         continue-on-error: true
         run: |
-          if git fetch -q --depth 1 origin blend-train; then
+          BT=refs/private/blend-train
+          if git rev-parse -q --verify "$BT" >/dev/null; then
             rm -rf ../blend-train && mkdir -p ../blend-train
-            git archive FETCH_HEAD models | tar -x -C ../blend-train
+            git archive "$BT" models | tar -x -C ../blend-train
             python3 scripts/dev/train_weekly.py overlay ../blend-train/models
           else
-            echo "no blend-train branch yet: data/models as checked out"
+            echo "no blend-train branch yet: data/models as fetched"
           fi
 
       # The later-week line estimate's params (scripts/line_estimate.py): train_blend.yml re-exports them once a
       # season to "blend-train" (line_estimate/line_estimate_params.json; train_weekly.le_params). Taken over
       # data/line_estimate_params.json only when it reads and is for a later season (le_params_overlay); otherwise
-      # the checked-out file stays (a past season's serves today's line, with a page warning). Never fails the build.
+      # the fetched file stays (a past season's serves today's line, with a page warning). Never fails the build.
       - name: Line-estimate params from the training branch
         continue-on-error: true
         run: |
           mkdir -p ../line-params
-          if git fetch -q --depth 1 origin blend-train 2>/dev/null \
-              && git cat-file -e FETCH_HEAD:line_estimate/line_estimate_params.json 2>/dev/null; then
-            git show FETCH_HEAD:line_estimate/line_estimate_params.json > ../line-params/line_estimate_params.json
+          BT=refs/private/blend-train
+          if git rev-parse -q --verify "$BT" >/dev/null \
+              && git cat-file -e "$BT:line_estimate/line_estimate_params.json" 2>/dev/null; then
+            git show "$BT:line_estimate/line_estimate_params.json" > ../line-params/line_estimate_params.json
             python3 scripts/dev/train_weekly.py line-params-overlay ../line-params/line_estimate_params.json
           else
-            echo "line-estimate params: none on blend-train; data/line_estimate_params.json as checked out"
+            echo "line-estimate params: none on blend-train; data/line_estimate_params.json as fetched"
           fi
 
       # The season guard's weekly state (watch and tell, owner 25 Dec 2026; scripts/season_guard.py): train_blend.yml
@@ -447,9 +472,10 @@ jobs:
         continue-on-error: true
         run: |
           rm -rf ../guard-state && mkdir -p ../guard-state
-          if git fetch -q --depth 1 origin blend-train 2>/dev/null; then
-            if git cat-file -e FETCH_HEAD:guard/season_guard_state.json 2>/dev/null; then
-              git show FETCH_HEAD:guard/season_guard_state.json > ../guard-state/season_guard_state.json
+          BT=refs/private/blend-train
+          if git rev-parse -q --verify "$BT" >/dev/null; then
+            if git cat-file -e "$BT:guard/season_guard_state.json" 2>/dev/null; then
+              git show "$BT:guard/season_guard_state.json" > ../guard-state/season_guard_state.json
             else
               echo "season guard: blend-train has no guard/season_guard_state.json yet"
             fi
@@ -615,6 +641,15 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      # Private assets (owner, 29 Dec 2026: "move what we want to keep private/proprietary to the private repository";
+      # reports/private_assets.md): the fitted models (data/models), fitted settings files and the rank history are
+      # not in this public repo; scripts/assets.py fetches its MANIFEST files from the private $LEDGER_REPO's
+      # `assets` branch with LEDGER_TOKEN, before anything reads them. No token or unreachable: a warning, the build
+      # goes on (the Blend falls back to own_model, missing files are named in How this works); never a public copy.
+      - name: Fetch private assets
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
+        run: python3 scripts/assets.py fetch
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -639,6 +674,15 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      # Private assets (owner, 29 Dec 2026: "move what we want to keep private/proprietary to the private repository";
+      # reports/private_assets.md): the fitted models (data/models), fitted settings files and the rank history are
+      # not in this public repo; scripts/assets.py fetches its MANIFEST files from the private $LEDGER_REPO's
+      # `assets` branch with LEDGER_TOKEN, before anything reads them. No token or unreachable: a warning, the build
+      # goes on (the Blend falls back to own_model, missing files are named in How this works); never a public copy.
+      - name: Fetch private assets
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
+        run: python3 scripts/assets.py fetch
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

@@ -1,0 +1,10 @@
+{
+ "id": "t1-assets-tool",
+ "status": "done",
+ "summary": "Bars met: P3 (scripts/assets.py fetch/push/check, shallow fetch of the private 'assets' branch, MANIFEST-only copy, LEDGER_TOKEN URL with extraheader cleared as board.yml's ledger step, token and URL redacted from all git output, soft ::warning:: exit 0 / --strict exit 1, tested on a local bare repo) and P6 (14 fit tools print 'wrote <path>: run scripts/assets.py push to keep it' via assets.note_written, print only). tests/test_assets.py 16 tests OK with and without numpy; mutations: filter off -> 2 fail, a fixed path dropped from MANIFEST -> 2 fail, no redaction -> 1 fails. Inventory: MANIFEST = data/models/** + 11 fixed files + 6 candidates moved (play_calib, play_calib_qbk, plays_hurt, next_week_band, range_spread, script_adj), 34 files 2.79 MB; switches, season_guard, fit_seasons, experiments, league_backtest, trade_values_history, weather, training rows stay (reports/private_assets.md, verdict per file). Diagnostic private_assets_fetch_seconds: median 0.3 s over 3 local bare-repo fetches of the real files (1.8 MB packed), byte-identical; GitHub latency to be measured in CI by task 3. pr_ready (--only tests.test_assets + 10 suites of touched fit tools): gate: PASS | numpy: Ran 346 tests OK | no numpy: Ran 346 tests OK (skipped=6); docs: PASS 0; merge: PASS. Open for tasks 2/3: loaders use assets.missing_reason in inp.warnings; git rm --cached + .gitignore MANIFEST; fetch step in board.yml/train_blend.yml and push in train_blend.yml; add tests.test_assets to OFFLINE_TESTS; CLAUDE.md, deploy order (push the assets branch before merge), history caveat. Ran on Opus (owner 26 Dec: 'Carry on on Opus (Recommended)').",
+ "commits": [
+  "b1e97cff",
+  "efc0591b",
+  "1e1a60eb"
+ ]
+}
