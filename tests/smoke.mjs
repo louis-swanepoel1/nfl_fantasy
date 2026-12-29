@@ -2038,6 +2038,32 @@ try {
     // same: [{q, value, not?, where: [[view, selector] | ["js", expression]]}]: every view of one quantity prints
     // `value` (the one field's text) and none prints a `not` value (what a second source would say). A "js" entry
     // is a page expression returning text (Start/Sit's half, drawn with the page's own ssHalf).
+    // Rest of season per week, one basis (audit row 7; "The page shows if-plays per week"): my K/DEF's "Yours ... ROS"
+    // and "Playoffs" and every Best adds "Drop" line read the lineup row's number (players[].ros.value_if_plays ??
+    // value); a spare K/DEF's weekly gain never prints as a value with "/wk".
+    {
+      const W = board.waivers || {}, ifp = (r, k) => r && (r[k + "_if_plays"] ?? r[k]);
+      const wv = (W.kicker || W.defense || (W.targets || []).length || (W.drop_candidates || []).length) ? await (async () => { await go("waivers"); return true; })() : false;
+      for (const k of wv ? ["kicker", "defense"] : []) {
+        const m = (W[k] || {}).mine, P = m && PL[String(m.id)], r = P && P.ros;
+        if (!r || ifp(r, "value") == null) continue;
+        const txt = await page.$$eval("#waivers .meta", els => els.map(e => e.textContent.replace(/\s+/g, " ")).filter(t => t.startsWith("Yours:")).join(" | "));
+        const want = `ROS ${one(ifp(r, "value"))}` + (ifp(r, "playoff_avg") != null ? ` · Playoffs ${one(ifp(r, "playoff_avg"))}` : "");
+        if (txt && !txt.includes(want)) fail.push(`${scheme}/waivers: ${k} "${txt.slice(0, 120)}" lacks "${want}" (the lineup row's rest of season)`);
+      }
+      const byName = Object.fromEntries((board.players || []).map(p => [String(p.name), p]));
+      const drops = wv ? await page.$$eval("#adds li[data-drop]", els => els.map(e => [e.getAttribute("data-drop"), e.textContent.replace(/\s+/g, " ")])) : [];
+      const spare = new Set((W.drop_candidates || []).filter(d => d && d.spare).map(d => String(d.name)));
+      for (const [nm, txt] of drops) {
+        const m = txt.match(/(\d+\.\d)\/wk/), r = (byName[nm] || {}).ros;
+        if (spare.has(nm)) { if (m) fail.push(`${scheme}/waivers: spare ${nm}'s drop line prints a gain as a value "${m[0]}"`); continue; }
+        if (m && r && ifp(r, "value") != null && m[1] !== one(ifp(r, "value"))) fail.push(`${scheme}/waivers: drop ${nm} reads ${m[0]}, his row's rest of season is ${one(ifp(r, "value"))}/wk`);
+      }
+      if (wv) {
+        const items = await page.$$eval("#waivers .item[data-drop]", els => els.map(e => [e.getAttribute("data-drop"), e.textContent.replace(/\s+/g, " ")]));
+        for (const [nm, txt] of items) if (spare.has(nm) && /\d+\.\d\/wk(?! from)/.test(txt)) fail.push(`${scheme}/waivers: spare ${nm} reads its gain as a value: "${txt.slice(0, 100)}"`);
+      }
+    }
     for (const Q of expect.same || []) {
       for (const [view, sel] of Q.where) {
         let txt = "";

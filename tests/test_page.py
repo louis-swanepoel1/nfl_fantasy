@@ -1690,6 +1690,48 @@ class Page(unittest.TestCase):
                  "where": [["week", f'#compare [data-pid="{golf["id"]}"] summary'], ["js", half]]}]
         self.render(b, "one source, every view", {"same": same})
 
+    def ros_board(self) -> tuple[dict, dict]:
+        """The fixture board (kicker Kick Juliet: rest of season 10.6 delivered, 12.1 if he plays; drop Trey Charlie
+        4.3 / 5.0) plus a spare DEF among the drop candidates whose rest of season is its gain over the kept one
+        (0.0). Returns the board and the texts each view must print."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        P = {p["id"]: p for p in b["players"]}
+        w = b["waivers"]
+        k, d = P[w["kicker"]["mine"]["id"]], next(p for p in b["players"] if p["name"] == "Trey Charlie")
+        f1 = lambda v: f"{v:.1f}"  # noqa: E731
+        t = {"k": f1(k["ros"]["value_if_plays"]), "k_po": f1(k["ros"]["playoff_avg_if_plays"]),
+             "k_old": f1(w["kicker"]["mine"]["ros"]), "d": f1(d["ros"]["value_if_plays"]), "d_old": f1(d["ros"]["value"]),
+             "k_id": k["id"], "d_id": d["id"]}
+        assert t["k"] != t["k_old"] and t["d"] != t["d_old"], "the fixture's delivered and if-plays weeks must differ"
+        w["drop_candidates"].append({"player_id": "GB", "name": "Packers", "pos": "DEF", "ros": 0.0, "spare": True,
+                                     "this_week": None, "this_week_played": False, "byes": [], "starter": False,
+                                     "reason": "spare DEF: Defense is better; Packers adds 0.0 a week over him"})
+        return b, t
+
+    def test_rest_of_season_one_basis(self):
+        """Audit row 7 ("The page shows if-plays per week"; owner, 28 Dec 2026: "Is should be pulled from one
+        source"): my kicker's rest of season reads the lineup row's if-plays week on This week and on Waivers ("Yours
+        ... ROS", "Playoffs"), never the delivered 10.6; a drop line reads the dropped player's row number, never the
+        delivered 4.3; a spare DEF's weekly gain (0.0) never prints as a value with "/wk"."""
+        b, t = self.ros_board()
+        same = [{"q": "kicker rest of season", "value": f"ROS {t['k']} · Playoffs {t['k_po']}", "not": [f"ROS {t['k_old']}"],
+                 "where": [["waivers", "#waivers .meta"]]},
+                {"q": "kicker rest of season, row", "value": t["k"], "where": [["week", f'#compare [data-pid="{t["k_id"]}"]']]},
+                {"q": "drop line", "value": f"{t['d']}/wk", "not": [f"{t['d_old']}/wk"],
+                 "where": [["waivers", '#adds li[data-drop="Trey Charlie"]']]},
+                {"q": "drop's row", "value": f"Rest of season {t['d']}/wk", "where": [["week", f'#compare [data-pid="{t["d_id"]}"]']]},
+                {"q": "spare DEF", "value": "Packers", "not": ["0.0/wk"], "where": [["waivers", '#waivers [data-drop="Packers"]']]}]
+        self.render(b, "rest of season, one basis", {"same": same})
+
+    def test_rest_of_season_one_basis_break(self):
+        """Deliberate break: Waivers' "Yours" line back on the K/DEF card's own delivered number fails the smoke test."""
+        b, _ = self.ros_board()
+        out = self.run_smoke(b, "rest of season, Yours delivered", page=lambda h: h.replace(
+            "ROS ${n1(rosWk(k.mine.id, k.mine.ros))}", "ROS ${n1(k.mine.ros)}"))
+        self.assertNotEqual(out.returncode, 0, "Waivers showed the delivered rest of season and the smoke test passed")
+        self.assertIn("the lineup row's rest of season", out.stderr)
+
     def test_opponent_kicked_off_since_the_build_comes_off_his_total(self):
         """One rule for both sides (week timing D2): an opponent starter still to play at the build whose game has
         kicked off since comes off his total (his row number, never kept as projection) and leaves the "Them:" mark,
