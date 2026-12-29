@@ -52,6 +52,50 @@ def _depth_flag():
     return model.volume_risk_spread(3.5)
 
 
+def _team(backs, weeks, receivers=()):
+    """A synthetic season: backs {gsis: (name, {week: carries of 20})}, receivers {gsis: (name, {week: targets of 30})}."""
+    d = SimpleNamespace(team={("A", w): {"car": 20.0, "tgt": 30.0} for w in weeks}, by_team_week={}, rows={}, snap={},
+                        _core={}, week=max(weeks) + 1)
+    for kind, pos, group in (("carries", "RB", backs), ("targets", "WR", dict(receivers))):
+        for g, (name, per) in group.items():
+            for w, n in per.items():
+                row = {"player_id": g, "player_display_name": name, "position": pos, "team": "A", "carries": 0, "targets": 0, kind: n}
+                d.by_team_week.setdefault(("A", w), []).append(row)
+                d.rows.setdefault(g, {})[w] = row
+    return d
+
+
+def _noise(star_carries, shares):
+    """Rule 3 for a back whose team-mate 'Star' played Weeks 1-4 and missed Week 5: which of his games are noise."""
+    d = _team({"st": ("Star", {w: star_carries for w in range(1, 5)}), "me": ("Me", {w: 20 * x for w, x in zip(range(1, 6), shares)})}, range(1, 6))
+    games = [{"row": {"position": "RB"}, "healthy": True, "team_att": 30.0, "team": "A", "week": w, "carry_share": x}
+             for w, x in zip(range(1, 6), shares)]
+    model._mark_noise(d, games, "me", "A", 6, set())
+    return [bool(g["noise"]) for g in games]
+
+
+def _jump():
+    """His carry share rose 0.15 with the lead back out: over today's 0.10, under the derived jump."""
+    return _noise(10, [0.20, 0.20, 0.20, 0.20, 0.35])
+
+
+def _rank():
+    """The absent back's usual share (0.30) is 0.75 of his own (0.40): under today's 0.9, over the derived ratio."""
+    return _noise(6, [0.40, 0.40, 0.40, 0.40, 0.75])
+
+
+def _core_backs():
+    """Two backs with four games each, one at half the carries, one at a fifth (group C: model.RB_CORE_SHARE)."""
+    d = _team({"y": ("Y", {w: 10 for w in range(1, 5)}), "x": ("X", {w: 4 for w in range(1, 5)})}, range(1, 5))
+    return sorted(model.core_backs(d, "A", 5).values())
+
+
+def _core_receivers():
+    """A receiver with a fifth of the targets in exactly three games (group C: model.CORE_MIN_GAMES)."""
+    d = _team({}, range(1, 4), receivers={"r": ("R", {w: 6 for w in range(1, 4)})})
+    return sorted(model.core_receivers(d, "A", 4).values())
+
+
 def _games(snaps, shares, key="share"):
     return [{"played": True, "healthy": True, "snap": s, key: x} for s, x in zip(snaps, shares)]
 
@@ -91,11 +135,17 @@ READERS = {   # wired name -> the synthetic readings its wrap decides
     "model.TEAM_WINDOW": [_team_base],
     "rule1.MATCHUP_CAP": [_nudge],
     "model.BIG_FAVOURITE": [_depth_flag],
+    "model.RB_CORE_SHARE": [_core_backs],
+    "model.CORE_MIN_GAMES": [_core_receivers],
+    "model.RANK_RATIO": [_rank],
+    "model.RB_INFLATED_JUMP": [_jump],
 }
 TODAY = {"spikes.SNAP_STEP": lambda: spikes.SNAP_STEP, "spikes.SHARE_STEP": lambda: spikes.SHARE_STEP,
          "returns.LEAD": lambda: R.LEAD, "returns.INFLATED": lambda: R.INFLATED,
          "model.SHARE_WEIGHTS": lambda: model.SHARE_WEIGHTS, "model.TEAM_WINDOW": lambda: model.TEAM_WINDOW,
-         "rule1.MATCHUP_CAP": lambda: model.MATCHUP_CAP, "model.BIG_FAVOURITE": lambda: model.BIG_FAVOURITE}
+         "rule1.MATCHUP_CAP": lambda: model.MATCHUP_CAP, "model.BIG_FAVOURITE": lambda: model.BIG_FAVOURITE,
+         "model.RB_CORE_SHARE": lambda: model.RB_CORE_SHARE, "model.CORE_MIN_GAMES": lambda: model.CORE_MIN_GAMES,
+         "model.RANK_RATIO": lambda: model.RANK_RATIO, "model.RB_INFLATED_JUMP": lambda: model.RB_INFLATED_JUMP}
 
 
 def _read():
@@ -125,6 +175,10 @@ class Off(unittest.TestCase):
         self.assertEqual(plain["model.TEAM_WINDOW"], [[40.0, 34.0]])
         self.assertEqual(plain["rule1.MATCHUP_CAP"], [1.1])
         self.assertEqual(plain["model.BIG_FAVOURITE"], [False])
+        self.assertEqual(plain["model.RB_CORE_SHARE"], [["Y"]])
+        self.assertEqual(plain["model.CORE_MIN_GAMES"], [["R"]])
+        self.assertEqual(plain["model.RANK_RATIO"], [[False] * 5])
+        self.assertEqual(plain["model.RB_INFLATED_JUMP"], [[False] * 4 + [True]])
 
     def test_todays_depth_flag_cut_is_the_old_comparison(self):
         # the old line: spread is None or spread < BIG_FAVOURITE -> no flag
@@ -138,7 +192,8 @@ class Off(unittest.TestCase):
 
     def test_no_bare_reader_is_left_in_model(self):
         src = (ROOT / "scripts" / "model.py").read_text()
-        for bare in ("[:TEAM_WINDOW]", "zip(SHARE_WEIGHTS", "max(0.9, min(1.1", "< BIG_FAVOURITE"):
+        for bare in ("[:TEAM_WINDOW]", "zip(SHARE_WEIGHTS", "max(0.9, min(1.1", "< BIG_FAVOURITE",
+                     ">= CORE_MIN_GAMES", ">= RB_CORE_SHARE", "RANK_RATIO * mine", '"carry_share", RB_INFLATED_JUMP'):
             self.assertNotIn(bare, src, f"{bare}: a reader that skips the switch")
         self.assertEqual(src.count("[:team_window()]"), 3)
 
@@ -176,6 +231,10 @@ class On(unittest.TestCase):
             self.assertEqual(_nudge(), 1.0)
             self.assertIs(_depth_flag(), True)
             self.assertIs(model.volume_risk_spread(0.5), False)
+            self.assertEqual(_core_backs(), ["X", "Y"])
+            self.assertEqual(_core_receivers(), [])
+            self.assertEqual(_rank(), [False] * 4 + [True])
+            self.assertEqual(_jump(), [False] * 5)
 
     def test_not_wired_names_have_no_reader(self):
         for name in DK.DERIVED:

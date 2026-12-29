@@ -56,11 +56,16 @@ DERIVED = {
     "rule1.MATCHUP_CAP": 0.0,                              # today 0.10 (model.MATCHUP_CAP): 0 = no matchup nudge
     # group C (scripts/model.py: volume_risk_spread())
     "model.BIG_FAVOURITE": 1.0,                            # today 7.0 points: rule 2's depth flag on any favourite
+    "model.RB_CORE_SHARE": 0.05,                           # today 0.30 median carry share: nearly every back is core
+    "model.RANK_RATIO": 0.5,                               # today 0.9 of the player's own usual share
+    "model.RB_INFLATED_JUMP": 0.30,                        # today 0.10 carry share over his usual
+    "model.CORE_MIN_GAMES": 4,                             # today 3 games with the team
 }
 # the names a reader asks for (scripts/spikes.py, scripts/returns.py, scripts/model.py); every other name in DERIVED
 # is recorded only
 WIRED = ("spikes.SNAP_STEP", "spikes.SHARE_STEP", "returns.LEAD", "returns.INFLATED",
-         "model.SHARE_WEIGHTS", "model.TEAM_WINDOW", "rule1.MATCHUP_CAP", "model.BIG_FAVOURITE")
+         "model.SHARE_WEIGHTS", "model.TEAM_WINDOW", "rule1.MATCHUP_CAP", "model.BIG_FAVOURITE",
+         "model.RB_CORE_SHARE", "model.RANK_RATIO", "model.RB_INFLATED_JUMP", "model.CORE_MIN_GAMES")
 
 
 def get(name: str, today):

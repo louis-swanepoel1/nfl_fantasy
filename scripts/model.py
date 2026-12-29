@@ -398,6 +398,26 @@ WR_CARRY_POS = ("WR",)
 WR_CARRY_FORM = {"from_game": 3, "c": 0.4, "k": 24, "last": 17}     # F* = (p) c 0.4, fade to game 24, last 17 games
 RANK_RATIO = 0.9          # only a teammate used at least about as much as him inflates his role
 RB_INFLATED_JUMP = 0.10   # carry share at least this much over his usual (and 1.5x) to count as inflated
+
+
+def rb_core_share() -> float:
+    """A core back's median carry share (derived value behind derived_keyrole, off)."""
+    return _DKR.get("model.RB_CORE_SHARE", RB_CORE_SHARE)
+
+
+def core_min_games() -> int:
+    """Games with the team before a teammate counts as core (derived value behind derived_keyrole, off)."""
+    return _DKR.get("model.CORE_MIN_GAMES", CORE_MIN_GAMES)
+
+
+def rank_ratio() -> float:
+    """The absent teammate's usual share against the player's (derived value behind derived_keyrole, off)."""
+    return _DKR.get("model.RANK_RATIO", RANK_RATIO)
+
+
+def rb_inflated_jump() -> float:
+    """A back's carry-share jump that counts as inflated (derived value behind derived_keyrole, off)."""
+    return _DKR.get("model.RB_INFLATED_JUMP", RB_INFLATED_JUMP)
 # Rule 3, conditional (Nov 2026): an inflated-role game is noise only while the absent
 # teammate is expected back this week. When he is out again (his gsis is in `out_now`,
 # or d.out_now set by the caller), that game is the current role and counts fully.
@@ -470,7 +490,7 @@ def core_receivers(d: Data, team: str, before: int | None = None) -> dict[str, s
             if num(r["targets"]) > 0:
                 per[r["player_id"]].append(num(r["targets"]) / tt["tgt"])
                 names[r["player_id"]] = r["player_display_name"]
-    out = {g: names[g] for g, s in per.items() if len(s) >= CORE_MIN_GAMES and statistics.mean(s) >= 0.15}
+    out = {g: names[g] for g, s in per.items() if len(s) >= core_min_games() and statistics.mean(s) >= 0.15}
     usual_share(d)[("tgt", team, before)] = {g: statistics.mean(per[g]) for g in out}
     d._core[(team, before)] = out
     return out
@@ -511,13 +531,13 @@ def _mark_noise(d: Data, games: list[dict], gsis: str | None, team: str, before:
     pos = next((g["row"].get("position") for g in games if g.get("row")), None)
     rb = pos == "RB"
     core = core_backs(d, team, before) if rb else core_receivers(d, team, before)
-    key, jump = ("carry_share", RB_INFLATED_JUMP) if rb else ("share", 0.06)
+    key, jump = ("carry_share", rb_inflated_jump()) if rb else ("share", 0.06)
     healthy = [g for g in games if g["healthy"]]
     # Only a teammate ranked at or above him counts: a WR1 out makes the WR2's week
     # (Lamb out, Pickens soars); a WR2 or WR3 out barely moves the WR1.
     usual = usual_share(d).get(("car" if rb else "tgt", team, before), {})
     mine = statistics.median([h[key] for h in healthy]) if healthy else 0.0
-    core = {g: n for g, n in core.items() if usual.get(g, 0.0) >= RANK_RATIO * mine}
+    core = {g: n for g, n in core.items() if usual.get(g, 0.0) >= rank_ratio() * mine}
     if out_now is None:
         out_now = getattr(d, "out_now", None)
     out_now = set(out_now or ()) if (NOISE_IF_BACK_ONLY and pos in NOISE_IF_BACK_ONLY_POS) else set()
@@ -559,7 +579,7 @@ def core_backs(d: Data, team: str, before: int | None = None) -> dict[str, str]:
             if r.get("position") == "RB" and num(r["carries"]) > 0:
                 per[r["player_id"]].append(num(r["carries"]) / tt["car"])
                 names[r["player_id"]] = r["player_display_name"]
-    out = {g: names[g] for g, v in per.items() if len(v) >= CORE_MIN_GAMES and statistics.median(v) >= RB_CORE_SHARE}
+    out = {g: names[g] for g, v in per.items() if len(v) >= core_min_games() and statistics.median(v) >= rb_core_share()}
     usual_share(d)[("car", team, before)] = {g: statistics.median(per[g]) for g in out}
     return out
 
