@@ -7,8 +7,8 @@ week's data is pulled into our calcs, but add a future view."
 For every week after the current one, to the end of the fantasy season:
 - each rostered player's projection that week on This week's basis (owner, 14 Dec 2026): the median if he
   plays x his chance that week (players[].weeks_shown, week_value.card_weeks), the number Start/Sit shows for
-  the same player and week; the lineup is picked on it. Each week's total sums the mean (the card's weeks
-  below, CLAUDE.md "Median, not mean"). Without a shown week, his rest-of-season weekly value (board players[].ros.weekly:
+  the same player and week; the lineup is picked on it. Each week's total adds its starters' rows
+  (week_total; owner, 28 Dec 2026, CLAUDE.md "Median, not mean"). Without a shown week, his rest-of-season weekly value (board players[].ros.weekly:
   the volume, K and DEF models, and for QBs model.qb_ros: his level now x how the QB component model rates
   that week's opponent and game), else the trade model's weekly value (trades.engine), 0 on a bye or a long
   absence (IR, PUP, suspended). A week his card prices for a chance of being back (ros.p_back, already in

@@ -393,8 +393,11 @@ class Display(unittest.TestCase):
         self.assertEqual(p["ros"]["value_if_plays"], ros_of(w)["value"])
         self.assertLess(p["ros"]["playoff_avg"], p["ros"]["playoff_avg_if_plays"])
         html = (pathlib.Path(__file__).resolve().parent.parent / "index.html").read_text()
-        self.assertIn('n1(p.ros?.value_if_plays ?? p.ros?.value), "Rest of season/wk"', html)
-        self.assertIn('n1(p.ros?.playoff_avg_if_plays ?? p.ros?.playoff_avg), "Playoff avg"', html)
+        # One helper reads the if-plays number for every shown rest-of-season number (rosOf; one source,
+        # owner 28 Dec 2026); the tiles call it.
+        self.assertIn('const rosOf = (r, k = "value") => r ? (r[k + "_if_plays"] ?? r[k]) : undefined;', html)
+        self.assertIn('n1(rosOf(p.ros)), "Rest of season/wk"', html)
+        self.assertIn('n1(rosOf(p.ros, "playoff_avg")), "Playoff avg"', html)
         self.assertNotIn("counting missed games", html)   # dropped from the card (owner, 4 Dec 2026)
 
     def test_the_page_says_so_once(self):
