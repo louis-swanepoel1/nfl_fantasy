@@ -163,7 +163,9 @@
     16,
     24,
     32,
-    48
+    48,
+    96,
+    1000
    ],
    "TE": [
     2,
@@ -177,10 +179,15 @@
     16,
     24,
     32,
-    48
+    48,
+    96,
+    1000
    ]
   },
-  "how": "own_model.USAGE_HL set in memory, every om_* field re-made, Base refitted weekly. Walk i sets each position to its i-th value (Base is one model per position, so the positions do not touch); judged per position. WR has no entry (it reads the last-6 mean) and is not walked."
+  "how": "own_model.USAGE_HL set in memory, every om_* field re-made, Base refitted weekly. Walk i sets each position to its i-th value (Base is one model per position, so the positions do not touch); judged per position. WR has no entry (it reads the last-6 mean) and is not walked.",
+  "bound": [
+   1000
+  ]
  },
  "own_model.LEVEL_PPO_PRIOR": {
   "today": {
@@ -287,6 +294,14 @@
     48
    ],
    "why": "first unrecorded read (c_score_r1.txt): RB's 2027 pick sat on the upper edge 16; extended up (TE walked at the same values)"
+  },
+  {
+   "constant": "own_model.USAGE_HL",
+   "added": [
+    96,
+    1000
+   ],
+   "why": "second unrecorded read (c_score_r2.txt): RB's 2027 pick sat on the extended edge 48; extended to 96 and to 1000 (no decay inside the usage window: the natural bound, nothing lies beyond)"
   }
  ]
 }
