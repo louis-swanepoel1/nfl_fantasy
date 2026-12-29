@@ -1915,6 +1915,38 @@ def with_without_rows(ctx: Ctx, inp: Inputs, wk: int, players: list[dict], locke
             p["with_without"] = rows
 
 
+def private_asset_paths() -> list[Path]:
+    """The private asset files (scripts/assets.py MANIFEST) this build reads, at the path each reader reads them
+    from (read at call time, so a reader's constant is the one checked). The blend exports (data/models) are not
+    here: blend_live's own fallback line names them ("wasn't fetched from the private assets"). A switch-gated
+    candidate (sim_params_tuned.json, range_spread.json) counts only while its switch is on."""
+    import blend_live
+    import ecr_hist
+    import keepers
+    import play_calib
+    import plays_hurt
+    import qb_quality
+    import returns
+    import script_adj
+    import sim
+    out = [sim.PARAMS_PATH, sim.RANGE_PATH, returns.PARAMS_PATH, LE.PARAMS, keepers.PARAMS_PATH,
+           keepers.CARRY_PARAMS_PATH, qb_quality.UPGRADE_PARAMS, play_calib.PARAMS_PATH, play_calib.QBK_PARAMS_PATH,
+           plays_hurt.PARAMS_PATH, script_adj.TABLE, blend_live.NEXT_BAND, ecr_hist.TRAINING]
+    if sim.tune_on():
+        out.append(sim.TUNED_PATH)
+    if sim.range_spread_on():
+        out.append(sim.RANGE_SPREAD_PATH)
+    return [Path(p) for p in out]
+
+
+def private_asset_warnings() -> list[str]:
+    """One line per private asset file this build reads that isn't there ('<file> missing: private assets not
+    fetched (scripts/assets.py fetch)'). Each reader already serves its own default when its file is absent
+    (an empty table, the report's chance, no ranks): nothing here changes a number. Never a public copy."""
+    import assets
+    return list(dict.fromkeys(assets.missing_reason(p) for p in private_asset_paths() if not p.is_file()))
+
+
 def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     import kdef
     import waivers
@@ -1930,6 +1962,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     fs_warning = fit_seasons().get("warning")   # data/fit_seasons.json unreadable: today's weights, said
     if fs_warning and fs_warning not in warnings:
         warnings.append(fs_warning)
+    # Private assets not fetched (scripts/assets.py): one line per missing file, once per board.
+    warnings.extend(w for w in private_asset_warnings() if w not in warnings)
     # ---- decision matrix: every free signal, weighted by what has worked -------
     ctx.matrix_values = {}
     # Games already kicked off (point-in-time or nothing): their players keep the projection, chance
