@@ -961,3 +961,115 @@ gate: PASS | numpy: Ran 4551 tests in 657.714s OK (skipped=3) | no numpy: Ran 45
 docs: PASS | missing lines and tokens: 0
 merge: PASS | no conflicts with origin/main
 ```
+
+## Round 5, task 1 (29 Dec 2026, SAST times): table noise and the cache drift
+
+**Verdict: the registered test PASSES by its letter (worst centre 1.58 SD, bar 2), but its input is not valid, so it
+does not answer the question; the committed tables were not changed.** Round 4's "switch off" rows were not off: they
+carried the switched-on QB rows of 2021-25 (all 4,179 QB rows of 2021-25 equal the switch-on arm's; only 50 equal
+round 3's). Round 4's on-minus-off shift (+0.045, +0.111) is therefore only the 518 QB rows of 2026. The whole move
+of the switch, round 4's on table against the committed table (not registered, added after the finding), is far
+outside fit noise in bucket 0 of both files and inside it in the other ten centres: range bucket 0 1.679 -> 1.084
+(9.1 SD), odds bucket 0 1.831 -> 1.461 (4.8 SD). Miss size and pick-right do not move in this task (no served
+projection changes; nothing live changed).
+
+**TASK 2 SHOULD: refit QB buckets only**, but on the chief of staff's word, because the registered primary did not
+FAIL and the registered refit recipe needs a correction first. Reason: the committed tables are right for switch-off
+rows and the branch now serves switch-on rows (owner, 28 Dec 2026: "Switch on all six"); bucket 0 (QBs projected
+lowest, the backups) sits 9.1 and 4.8 fit-noise SDs from where the switch-on rows put it. The recipe as registered
+(`qb_buckets_refit_r3_state`: round 3's row plus round 4's on minus off, row by row) would add exactly 0 in 2021-25;
+the switch-on QB rows at round 3's state are round 4's on rows themselves
+(`/tmp/claude-0/s/411218860976/scratchpad/r4t1/w_on/rowsB/ownrows.json.gz` and `w_on/pgB`; against round 3 they differ
+at QB, and at 6 RB and 6 WR rows of 2026 by under 0.11). Not "refit both tables at HEAD": the committed tables are
+not wrong for the rows they were fitted on, and non-QB rows of 2026 have drifted in the shared cache since (below).
+If the chief of staff holds to the letter of the registration, the answer is "keep the committed tables", with QB
+bucket 0 knowingly off.
+
+**The registered primary** (`qb_switch_shift_inside_fit_noise`; 200 cluster-bootstrap refits a file, clusters =
+season-week, one RNG seed 20261229, 1 run, 0 seed arms: no tree or boosted model is refitted; two runs gave the same
+bytes). Each refit calls `sim.fit` on the resampled QB rows, the call both file writers make, not the whole writer
+(a position's table reads only its own rows; the unresampled fit is asserted equal to the committed centres first).
+All 200 refits a file kept six buckets. Source: `reports/registry/calib_season_r5_noise.json` (made by
+`scripts/dev/calibseason/r5_noise.py --work /tmp/claude-0/s/411218860976/scratchpad/r5/w487`).
+
+| File | Bucket | Committed centre | Round 4 shift (on − off) | Bootstrap SD | Shift ÷ SD | Leave-one-season-out min – max (SD) | Whole move (r4 on − committed) | ÷ SD |
+|---|---:|---:|---:|---:|---:|---|---:|---:|
+| range_params | 0 | 1.679 | +0.045 | 0.0654 | 0.69 | 1.490 – 1.924 (0.1615) | −0.595 | **9.10** |
+| range_params | 1 | 10.756 | +0.034 | 0.0676 | 0.50 | 10.709 – 10.873 (0.0591) | +0.070 | 1.04 |
+| range_params | 2 | 13.695 | +0.029 | 0.0376 | 0.77 | 13.680 – 13.720 (0.0154) | +0.031 | 0.82 |
+| range_params | 3 | 16.494 | +0.032 | 0.0290 | 1.10 | 16.471 – 16.515 (0.0158) | +0.004 | 0.14 |
+| range_params | 4 | 19.410 | +0.003 | 0.0345 | 0.09 | 19.395 – 19.427 (0.0122) | −0.027 | 0.78 |
+| range_params | 5 | 22.985 | −0.011 | 0.0794 | 0.14 | 22.909 – 23.039 (0.0512) | −0.105 | 1.32 |
+| sim_params | 0 | 1.831 | +0.111 | 0.0776 | 1.43 | 1.729 – 2.100 (0.1351) | −0.370 | **4.77** |
+| sim_params | 1 | 10.681 | +0.067 | 0.1270 | 0.53 | 10.594 – 10.773 (0.0556) | +0.086 | 0.68 |
+| sim_params | 2 | 13.650 | +0.064 | 0.0450 | 1.42 | 13.639 – 13.691 (0.0178) | +0.064 | 1.42 |
+| sim_params | 3 | 16.497 | +0.073 | 0.0461 | 1.58 | 16.474 – 16.511 (0.0117) | +0.055 | 1.19 |
+| sim_params | 4 | 19.424 | +0.006 | 0.0534 | 0.11 | 19.385 – 19.437 (0.0171) | −0.034 | 0.64 |
+| sim_params | 5 | 23.005 | −0.026 | 0.1237 | 0.21 | 22.851 – 23.065 (0.0677) | −0.136 | 1.10 |
+
+Season spread (`qb_bucket_season_spread`): six seasons left out in turn for the range table (2021-26), seven for the
+odds table (2020-26). Bucket 0's whole move is also outside every leave-one-season-out value in both files. The last
+two columns are not registered and are stored under `not_registered_committed_vs_r4_on` in the same file; they also
+carry the small 2026 QB cache drift between round 3 and round 4 (317 of 518 rows, largest 0.26).
+
+**On the card** (`qb_range_points_moved`, a QB sure to play, `sim.published_range`): round 4's off against on moves
+p10/p50/p90 by at most 0.4 points (p10 at a projection of 10). The committed table against round 4's on table (not
+registered) moves p90 by +7.5 at a projection of 5 (34.0 -> 41.5) and +2.0 at 10 (26.7 -> 28.7), and at most 0.4
+from 15 up; p50 does not move. Starters' cards barely move; the low-projection QB's ceiling does.
+
+**Reproduce** (`committed_tables_reproduce_from_r3_rows`): `range_r3.py files` at a tree of 487e68bf on a copy of
+the PM's round-3 folder (`/tmp/claude-0/s/411218860976/scratchpad/pmr3` rowsA, rowsB, pgA, pgB ->
+`/tmp/claude-0/s/411218860976/scratchpad/r5/w487`). range_params: **True**, sha1
+3f5cd46306bda3cb426e86253f28b601430c5214 (files/range_params_C.json = HEAD:data/range_params.json). sim_params:
+**True**, sha1 d1d4de97e9576c41160484d14f1cb0a06b039bac (files/sim_params_off.json = HEAD:data/sim_params.json). The
+committed tables are reproducible from a known state: those row files.
+
+**The drift** (`cache_drift_attribution`). It is neither new Week 16 rows nor the merged code.
+- Re-walking the own rows on today's cache at trees of 487e68bf (round 3), 9d8c2a11 (main merged) and b5969f28 (job 4
+  merged, switch off) gives round 3's rows exactly: 0 of 44,236 rows moved in each
+  (`/tmp/claude-0/s/411218860976/scratchpad/r5/diff_r3_vs_t487today.json`, `diff_r3_vs_9d8c2a11.json`,
+  `diff_r3_vs_b5969f28.json`). These three read `.cache/own_model_rows.json.gz` as written 01:18 SAST 29 Dec (a key
+  match, no rebuild), so they show what that file held, not a fresh rebuild.
+- Round 4's own off tree (3b595b01 with the switch off, `/tmp/claude-0/s/411218860976/scratchpad/r4t1/off`) rebuilt
+  today (33 s, no cache hit) gives **every QB row equal to round 3's, 2021-26**; 1,476 WR and 6 RB rows of 2026 move
+  (largest 0.43; `diff_r3_vs_3b59off_today.json`). So the switch-off QB number this branch's code serves is round
+  3's; today's switch-off refit in the round 4 review (QB bucket 0 1.039 and 1.350) is not it.
+- Round 4's off rows against its on rows differ only at the 518 QB rows of 2026 (`diff_r4off_vs_r4on.json`). The
+  off walk (21:42 SAST 28 Dec) logged no rebuild (`r4t1/rows_off.log`): it read `.cache/own_model_rows.json.gz`, one
+  file for every state, under the switch-off key. The 2020-25 packs in the working tree had been repacked with the
+  switch on at 21:32 SAST (`.cache/qbstat/res_r4_repack.json`, 5,230 QB `qb_own` values; committed 21:47 as
+  92bf69b6), and `scripts/dev/qbstat/wirecheck.py` ran with the switch set off in-process on that tree between 21:34
+  and 21:40 (`.cache/qbstat/r4_wire_six.log`, `wirecheck_six.json`). A switch-off key over switched-on packs is the
+  one state that yields what round 4's off arm holds: switched-on QB rows in 2021-25, switch-off in 2026. The
+  wirecheck's "off not identical" is the same thing. Which process wrote that file is not proven: it was overwritten
+  at 21:44 SAST (round 4's on walk), at 01:18 SAST 29 Dec and by this task (below). The PM's dd0e0166 guard (packs
+  refuse the other switch state) closes this path.
+- Shared-cache contents did change later, for 2026 only: 134 top-level files since 15:09 SAST 28 Dec
+  (`/tmp/claude-0/s/411218860976/scratchpad/r5/cache_changed.txt`), a raw refresh between 00:00 and 02:00 SAST 29 Dec
+  (injuries, depth charts, rosters, Sleeper stat lines of Weeks 10-16) and `matrix_rows_2026_02..15.json` re-made
+  01:46-01:47 SAST. That is the 2026 WR/RB movement above; which job ran it was not traced. No Week 16 row enters
+  the tables (both are fitted through Week 12 of 2026 in every run).
+- **Which is right:** the committed tables, for switch-off rows. Today's switch-off refit in the round 4 review was
+  fitted on rows that were switched on in 2021-25. Neither is fitted on what the branch serves now (switch on).
+
+**This task wrote one shared-cache file**, through the code's own cache path, not by hand: the rebuild from round
+4's off tree replaced `.cache/own_model_rows.json.gz` at 02:18 SAST 29 Dec with switch-off rows under the switch-off
+key of that tree's own_model.py. A reader on other code or the other switch state rebuilds as usual (about 35 s).
+
+**Not checked.** The whole move was read from round 4's on table, not refitted here (task 2's refit); a fresh
+switch-on walk at HEAD was not run (the three extra walks were used on the bisect). The card's p90 of 34 to 41 for a
+QB projected 5 looks wide in both tables; it was not looked into. The table effect of the 2026 WR/RB cache drift
+was not measured. Card pinball and win-odds Brier were not re-scored (no refit was run). The same origin/main walk as
+a tie-breaker was not needed: 9d8c2a11 is main merged and gives round 3's rows.
+
+**Recorded:** `reports/registry/calib_season_r5_20261229.jsonl`: the primary and four variants
+(committed_tables_reproduce_from_r3_rows, cache_drift_attribution, qb_bucket_season_spread, qb_range_points_moved).
+Owner lines this rests on: 28 Dec 2026 "Ranges only (Recommended)" (the odds table fitted at today's shares, the
+range table with the range weights on), 28 Dec 2026 "Switch on all six" (not changed here).
+
+PR-ready (`scripts/dev/pr_ready.py --only tests.test_protocol tests.test_dev_tools`):
+```
+gate: PASS | numpy: Ran 105 tests in 3.323s OK | no numpy: Ran 105 tests in 2.553s OK (skipped=4)
+docs: PASS | missing lines and tokens: 0
+merge: PASS | no conflicts with origin/main
+```
