@@ -1679,4 +1679,59 @@ remembered with a guard) remembers only a season below z −2. The shipped-lam d
 
 ## Round 3: 12-board replay
 
-(Placeholder for task 2: 12 boards, HEAD against origin/main; every moved number and suggestion; the two traces.)
+Registered diagnostic `board_replay_12` (never adoptable; 0 refit arms, 1 deterministic run). Recorded 29 Dec 2026.
+
+**Builds.** BEFORE = origin/main (c9c39aa9). AFTER = this branch (ON True, the refit lam, and the WeekMoves fix below). Same snapshot (`scratchpad/snap`), `boards.py build --teams all --now 2026-12-26T14:00:00Z`. Both sides: 12 of 12 boards, Week 16. Both are the degraded offline kind: no decision matrix, no live statuses, no pre-kickoff projections, the earlier RB/WR/TE model. Warnings are the same on both sides.
+
+**What moved.** 0 of 12 boards identical. 2,170 fields changed: waivers 2,080, players 76, future 10, suggestions 4. This is the same set as round 2's preview, row for row. The fix changes nothing on AFTER (12 of 12 identical with and without it).
+
+Rostered players whose numbers move (before → after):
+
+| team | player | W16 `ros.weekly` | W17 `ros.weekly` | `value` | `playoff_avg` |
+|---|---|---|---|---|---|
+| 2 | Mike Gesicki TE (newly counted) | 4.9 (same) | 6.34 → 6.16 | 5.62 → 5.53 | 5.6 → 5.5 |
+| 5 | Josh Downs WR (newly counted) | 9.4 → 9.0 | 7.81 → 6.89 | 8.61 → 7.95 | 8.6 → 7.9 |
+| 7 | Sean Tucker RB (one more absent teammate counts) | 14.3 (same) | 11.03 → 7.72 | 12.66 → 11.01 | 12.7 → 11.0 |
+| 10 | Konata Mumpfield WR (new lam; kicked off, final) | 6.8 → 6.9 | 6.71 → 6.98 | 6.75 → 6.94 | 6.8 → 6.9 |
+| 11 | Quentin Johnston WR (new lam) | 7.1 → 7.3 | 5.33 → 5.51 | 6.21 → 6.40 | 6.2 → 6.4 |
+| 12 | Harrison Wallace III WR (two more count) | 13.1 → 12.4 | 8.82 → 7.72 | 10.96 → 10.06 | 11.0 → 10.1 |
+
+Waivers, suggestions and Future lineups move as in the preview table above:
+- Targets: team 2 goes 4 → 6 (Tremble, Raridon join). Team 12 goes 2 → 3 (Shaheed joins; Hill +1.75 → +2.0, Wilson +1.6 → +2.0). Team 10 goes 5 → 0 (trace B).
+- Team 7: Marks goes +1.2 → +1.4.
+- Drop orders change for teams 5, 7, 10, 11 and 12. The "Role inflated" lists change on 9 boards.
+- Suggestions, each quoted before → after:
+  - team 7: "Best is Marks, +1.2 a week over Dell, but worth under $1 to your lineup." → "+1.4 a week".
+  - team 10: "Best is Gould, +1.8 a week over Mumpfield, but worth under $1 to your lineup." → "No free agent adds 0.5+ points a week to your lineup".
+  - team 12: "+0.9 a week rest of season" → "+1.4 a week".
+- Future lineups, Week 17 totals: team 2 123.5 → 123.3, team 5 121.2 → 120.2, team 7 127.2 → 123.6, team 12 91.5 → 90.3.
+
+**Must not move: holds.**
+- This-week projection, chance and range: 0 fields moved on 12 boards.
+- "Players to gamble on": same names, signs, rates and order on all 12 boards.
+- Volume-risk flag: 0 moved.
+- A kicked-off player's number for the week under way: one moved on this offline build only (Mumpfield, trace A). It cannot move on a live build.
+
+**Trace A: Week 16 `ros.weekly` for 4 players. Verdict: correct consequence (offline build only).**
+- Numbers: Downs 9.4 → 9.0, Johnston 7.1 → 7.3 and Wallace 13.1 → 12.4 (none of them kicked off). Mumpfield 6.8 → 6.9 (kicked off, game final).
+- Code path: `Returns.adjust` scales every week from this one by the share factor. `waivers.absence_ros` then sets `ros.weekly[this week] = mean(this) × p_play`. Here `this` comes from `Ctx.live_values`, which is `pregame_values` once his team is locked, so on a live build the entry is the frozen pre-kickoff number and the share factor never reaches it.
+- Why it moved here: offline the decision matrix is unavailable, so `this` is None and the factor stays in the entry.
+- Readers checked:
+  - `DropCost` reads this week from `this_vals` (lineup_entry), never `ros.weekly`.
+  - The page's this-week number reads the row's own projection, and 0 of those moved.
+  - `ros.value` and `playoff_avg` include the entry, so they are frozen with it on a live build.
+- Origin/main already applies the same factor to a counted fill-in. The switch only counts more fill-ins.
+- Residue for the chief of staff: a live build whose decision matrix fails has the same gap (every this-week number is then the volume model, already flagged by a warning).
+
+**Trace B: team 10's targets 5 → 0. Verdict: bug, fixed generally** (commit f9a59359; test `tests.test_sub_slot_value.WeekMovesLockedDrop`, fails without the fix).
+- The tie: `DropCost.key` gives Mumpfield and Herbert the same loss for every one of the 5 adds. For Gould it is −1.10 for both. Herbert has no Week 16 number offline, and Mumpfield's Week 16 points are banked (locked).
+- The tie-break is rest of season. Before, Mumpfield 6.75 < Herbert 6.8, so the drop was Mumpfield. After, Mumpfield 6.94 > 6.8, so the drop is Herbert.
+- The bug: `WeekMoves` took the kicked-off Mumpfield out of this week's plan, so each add "replaced" his banked 7.7 points:
+  - Gould +3.5, Restrepo +3.2, Allen +2.5, Mitchell and Hill also "over Mumpfield";
+  - row gains 1.75, 1.6, 1.25, 1.2 and 1.05 a week.
+  - `DropCost` already banks a kicked-off drop, so the two methods disagreed.
+- Over Herbert the honest gains are 0.2, 0.05, 0.0, 0.0 and 0.55 a week. The first four miss the 0.5 bar. Hill reaches it only in a later run's alternatives.
+- Fix: `WeekMoves.gone` keeps a kicked-off drop in this week's plan, as `DropCost` does.
+- Proof: origin/main with only the fix also has 0 targets for team 10 (724 waiver fields and 1 suggestion change; every other board identical). The 5 rows came from the bug, not the switch.
+- New warnings: none on either side.
+
