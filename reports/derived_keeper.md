@@ -400,4 +400,70 @@ Rebuild: `python3 scripts/dev/keeperbars/stash.py prep <scratch>` (about 6 minut
 
 ## Job 6
 
-(task 3)
+Task 3: the values that derived differently and passed are wired behind one switch, **off**:
+`scripts/derived_keeper.py` (`ON = False`, `DERIVED`, `SERVED`, `HELD`, `get(name, today)`, `state()`; the
+`derived_kdef` pattern). Off, every reader gets today's very object, so nothing live changes. Tests:
+`tests/test_derived_keeper.py` (20 tests; 2 skip without numpy, the `keepers_fit` readers), in `board.yml`
+`OFFLINE_TESTS`. This section is the inventory update for these values (`reports/constants_inventory.md` is the log
+branch's and was not edited).
+
+**`DERIVED` as wired** (only constants whose own registered primary passed `protocol.verdict` and whose nested value
+differs from today's; every one reads `derived_keeper.get('<name>', TODAY)` at use time):
+
+| Key | Today | Derived | Verdict (nested) | Reader | Moves |
+|---|---|---|---|---|---|
+| `keepers.DYN_MAX_AGE` | 45 | 365 | adopt, 2-SE, z +3.15, no season below -2 | `keepers.load_dynasty`; `keepers_fit.pack_dynasty` | SERVED: the live WR prospect input, only after a 45+ day scrape outage. The pack's season-end ranks are all 2 days old, so a repack is identical (no refit) |
+| `keepers.STASH_SUGGEST_ADD` | 3.0 | 35.0 | adopt, sound, z +0.97, 2025 -1.61, 2026 +1.11 | `waivers.price_stashes` | SERVED: the one suggested keeper stash (display; no bid, drop or verdict). At 35 the replay suggests nothing |
+| `keepers.RELEVANT_PPG` | QB 10, RB 6, WR 6, TE 5 (K 5, DEF 4) | QB 8.75, RB 5.25, WR 5.25, TE 4.375 (K, DEF today's: not scored) | adopt, sound, z -0.08, seasons +1.29, -1.32, +1.16, -1.31 | `keepers_fit.pairs` | HELD: the carryover training filter behind `data/keepers_params.json`. Applied only by a refit with the switch on: `python scripts/keepers_fit.py && python scripts/keepers_fit.py prospect` |
+
+Two calls made here, said plainly:
+- **`DYN_MAX_AGE` is wired at 365, the registered rule's nested pick** (every nested season, the pooled optimum, the
+  plateau centre and the result line's `proposed`), not the 330 that task 1 proposed from the diagnostic
+  `all_unranked_reference` (a variant, never adoptable). Both bind only after an outage of 11 months; the choice
+  between them costs nothing measurable. If the owner prefers 330 (the last age at which the rank beats an
+  "unranked" reading too), it is one number in `DERIVED`.
+- **`STASH_SUGGEST_ADD` is wired, off,** although task 2 wrote "not wired": the brief's rule (passed primary, nested
+  value differs) puts it in `DERIVED`, and the switch is off. Switching it on removes the stash suggestion the owner
+  asked for (7 Dec 2026), so the switch-on question for this key is that, not a number.
+
+**Season guard.** No wired entry has a season below z -2 on its nested verdict: no `data/season_guard.json` entry is
+proposed. (`RELEVANT_PPG` held fixed at 0.875 in sample has 2023 at z -2.48; the registered verdict is the nested
+one, which has none. Were the owner to want it guarded anyway, the entry would read
+`{"constant": "keepers.RELEVANT_PPG", "season": 2023, "z": -2.48, "basis": "fixed_in_sample"}`, report only.)
+
+**Tests** (`tests/test_derived_keeper.py`): committed off (fails if `ON` is committed true); off, every reader returns
+today's very object and `load_dynasty`, the WR prospect projection, `price_stashes`, `stash_list`,
+`rookie_competition`, `pairs` and `pack_dynasty` give today's output on synthetic cases; on (in the test only), each
+derived value is the one read (a 60-day-old page is read, a 6-point stash is no longer suggested, the bars admit
+QB 9, RB 5.5 and TE 4.5 but not K 4.8, a 76-day-old scrape enters the pack); `stash_list` and
+`rookie_competition` are unchanged by the switch (no entry); every key has an AST-found reader in `scripts/` and
+every reader a key; no key outside the registry's passed primaries, each at its result's `proposed` value
+(`RELEVANT_PPG` as 0.875 x the four scored bars); failed or equal primaries have no entry. **Mutation, by hand and
+reverted:** each of the four reader lines made to read the bare constant fails the suite (waivers 3 failures;
+keepers 3 failures and 1 error; each keepers_fit line 2 failures, with numpy).
+
+Registry: one result line appended with `Registry.record()` for `recorded / not_rederived` (the values recorded, not
+scored, and why); no registered line touched; no new variant.
+
+**The inventory, one row per value in scope** (statuses: DERIVED wired off / DERIVED equals today's / NOT DERIVABLE /
+OWNER-LEAGUE / approved 23 Dec; "fails" = derived differently but failed the sound path, today's stands):
+
+| Value | What it decides | Where read | What a wrong value costs | Today | Derived | Status | Registry idea | Owner decision the switch-on needs |
+|---|---|---|---|---|---|---|---|---|
+| `STASH_MIN_ADD` | Keeper points a free agent must add, net of the drop, to be listed as a stash | `keepers.stash_list` (`keepers.py:1445`, `:1448`) | Today's list nets 5.34 points a team-season; 14.1% of shown rows were worth a claim | 0.5 | 4 (with `CONTENDER_P` 0.15) | Fails (pooled z -1.27, targeted -1.39): today's stands | `stash_list / nested_net_points` | None: no entry |
+| `CONTENDER_P` | Share of draws in which a stash beats my second keeper to count as a contender | `keepers.stash_list` (`keepers.py:1450`) | As above (one group); the p_in it compares is too high above 20% (slope 0.61) | 0.25 | 0.15 (with `STASH_MIN_ADD` 4) | Fails (same verdict as the pair): today's stands | `stash_list / nested_net_points` | None: no entry |
+| `STASH_SUGGEST_ADD` | Keeper points the one suggested stash must add | `waivers.price_stashes` | 4.0% of 99 replayed suggestions paid; net -1.59 points a team-season | 3.0 | 35 (no suggestion) | DERIVED wired off (SERVED) | `stash_suggest / nested_net_points` | "Stop suggesting a keeper stash?" (bar 35 = no suggestion; you asked for it 7 Dec) |
+| `ROOKIE_COMP_PICK` | Which drafted rookies count as a young WR's competition | `keepers.rookie_competition`; `season_state.py:183` | At most 0.16 MAE points in 27.9 (0.6%) | 100 | 230 | Fails (pooled z -1.06): today's stands | `rookie_comp_pick / nested_mae` | None: no entry |
+| `UNDRAFTED_PICK` | Draft slot an undrafted WR/TE's capital reads | `keepers.prospect_features` (`keepers.py:589`) | At most 0.04 MAE points in 24.6 (0.16%) | 260 | 170 | Fails (undrafted rows z -3.81): today's stands | `undrafted_pick / nested_mae` | None: no entry |
+| `MARKET_BOUNDS` | How far the league's pick trades may move the chart's pick price | `keepers.pick_market` (`keepers.py:348`) | Nothing measurable: measured ratio 0.996 | (0.75, 1.5) | - | NOT DERIVABLE (3 pick-only trades, floor 30); logging proposed | `pick_market / walk_forward_ratio_error` | None now; approve logging of every pick-bearing trade (chief of staff to schedule) |
+| `MARKET_MIN_TRADES` | Pick-only trades needed before the league's price replaces the chart's | `keepers.pick_market`, `:437`; `trades.py:1506` | As above | 2 | - | NOT DERIVABLE; logging proposed | `pick_market / walk_forward_ratio_error` | As above |
+| `RELEVANT_PPG` | Points a game a season needs to be a carryover training pair | `keepers_fit.pairs` (offline fit) | 0.89 MAE points (1.8%) with no bar; 6.3 (12.7%) at twice the bar | QB 10, RB 6, WR 6, TE 5 | x 0.875: 8.75, 5.25, 5.25, 4.375 | DERIVED wired off (HELD: needs a refit) | `relevant_ppg / nested_fit_filter` | "Switch on and refit keepers_params.json?" (flat on raw points, z -0.08; better above replacement, z +2.6) |
+| `DYN_CAP` | Cap inside the WR log dynasty rank; what an unranked WR reads | `keepers.dynasty_features` (`keepers.py:598-600`) | Up to 0.27 MAE points in 27.9 (1.0%) at 60 | WR 140 (RB 100, TE 50 unread) | WR 140 | DERIVED equals today's | `dyn_cap / nested_mae_wr` | None |
+| `DYN_MAX_AGE` | Days a dynasty page stays usable before WRs read the fill | `keepers.load_dynasty`; `keepers_fit.pack_dynasty` | 2.9 MAE points in 28.2 (10%) on young WRs while a scrape outage runs past 45 days | 45 | 365 (330 the diagnostic reading) | DERIVED wired off (SERVED) | `dyn_max_age / nested_stale_vs_fill` | "Switch on: a dynasty page up to a year old beats the fill?" (z +3.15; only bites in an outage) |
+| `STASH_GAIN_1`, `STASH_GAIN_2` | Lineup points a pickup must add next week / in two weeks to be a "stash for next week" | `waivers.py:2497` | Measured in `reports/research_stash_next_week.md` | 3.0, 6.0 | 3.0, 6.0 | Approved 23 Dec ("Build with 3.0 / 6.0 (Recommended)"); not redone | `recorded / not_rederived` | None |
+| Undrafted round 7 (`FA_ROUND`) | The pick an undrafted pickup costs to keep | `keepers.keeper_cost` (`keepers.py:87`), rule text | Not a model value: the league's rule | 7 | - | OWNER-LEAGUE | `recorded / not_rederived` | None |
+
+What switch-on would need, in one place: the owner's word on the switch (all three keys flip together), his answer
+on the stash suggestion (on removes it), and, for `RELEVANT_PPG`, a refit of `data/keepers_params.json` after the
+switch (it is HELD; flipping `ON` alone changes no served number). If the owner wants only some keys, the others come
+out of `DERIVED` (the `derived_kdef` precedent, 28 Dec 2026).
