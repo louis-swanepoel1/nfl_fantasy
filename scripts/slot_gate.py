@@ -11,11 +11,12 @@ A slot is the exact text of a regular cron: a board.yml '- cron:' line starting 
 
 decide(slot, event, now, runs, me) -> (build, reason). F = the slot cron's latest firing at or before
 now + TOLERANCE (a timer a little early still counts for today's firing). Skip when another board.yml run on main
-(not this run, not a pull request), created at or after F - TOLERANCE, carries the same slot in its slot job's
-name (SLOT_JOB_NAME) and counts as a build by ci_gate.build_start (build job succeeded or still running, deploy
-not failed). Build otherwise: none found, that run failed or was cancelled, another slot, one created before the
-firing (yesterday's), and whenever a read fails (fail-open, a ::warning::). The same rule stops a second dispatch
-of the same slot (a timer retry) and a dispatch after GitHub's cron already built it.
+(not this run, not a pull request), created at or after F - TOLERANCE, carries the same slot in its slot step's
+name (SLOT_STEP_NAME: board.yml's slot job keeps no job name, ci_gate.BUILD_JOB / DEPLOY_JOB read job names) and
+counts as a build by ci_gate.build_start (build job succeeded or still running, deploy not failed). Build
+otherwise: none found, that run failed or was cancelled, another slot, one created before the firing (yesterday's),
+and whenever a read fails (fail-open, a ::warning::). The same rule stops a second dispatch of the same slot (a
+timer retry) and a dispatch after GitHub's cron already built it.
 
 main(): SLOT_EVENT (github.event_name), SLOT (github.event.schedule or inputs.slot), SLOT_EXTRA (any other
 dispatch input set), GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID; writes build=true|false to $GITHUB_OUTPUT.
@@ -40,7 +41,7 @@ import ci_gate  # noqa: E402  (build_start: what counts as a build; _api: the Ac
 
 TOLERANCE = timedelta(minutes=2)      # a dispatch this early still stands for the firing
 LOOKBACK = timedelta(hours=48)        # every regular cron fires at least once in this span
-SLOT_JOB_NAME = "Slot {}"             # board.yml's slot job `name:` (keep in step: tests.test_on_time_builds)
+SLOT_STEP_NAME = "Slot {}"            # board.yml's slot step `name:` (keep in step: tests.test_on_time_builds)
 RUNS_PATH = "actions/workflows/board.yml/runs?branch=main&per_page=100"
 JOBS_PATH = "actions/runs/{}/jobs?filter=latest&per_page=100"
 MAX_RUNS = 60                         # job reads at most per decision (newest first)
@@ -78,7 +79,7 @@ def decide(slot: str, event: str, now: datetime, runs: list[dict], me, jobs=None
         f = firing(slot, now)
         if f is None:
             return True, f"no firing of {slot!r} in the last {LOOKBACK}: build"
-        name, since = SLOT_JOB_NAME.format(slot), f - TOLERANCE
+        name, since = SLOT_STEP_NAME.format(slot), f - TOLERANCE
         seen = 0
         for r in runs:
             if str(r.get("id")) == str(me) or r.get("event") == "pull_request":
@@ -90,7 +91,7 @@ def decide(slot: str, event: str, now: datetime, runs: list[dict], me, jobs=None
             if seen > MAX_RUNS:
                 break
             js = jobs(r)
-            if not any(j.get("name") == name for j in js):
+            if not any(s.get("name") == name for j in js for s in (j.get("steps") or ())):
                 continue
             if ci_gate.build_start(js) is not None:
                 return False, (f"skip: run {r.get('id')} ({r.get('event')}) already built slot {slot!r} "
