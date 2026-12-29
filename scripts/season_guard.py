@@ -537,11 +537,24 @@ def _derived_qbstat_applied(switch: dict) -> bool:
     return not DQ.ON
 
 
+def _derived_keyrole_applied(switch: dict) -> bool:
+    """derived_keyrole_value: applied once derived_keyrole is off or none of switch['remove'] (constant names such
+    as "returns.LEAD") is served (scripts/derived_keyrole.py: ON, SERVED). A name it has no derived value for
+    raises (pending, never "switched off")."""
+    import derived_keyrole as DK
+    rm = _remove(switch)
+    unknown = [r for r in rm if r not in DK.DERIVED]
+    if unknown:
+        raise ValueError(f"unknown derived_keyrole constant(s) {unknown}")
+    return (not DK.ON) or not any(r in DK.SERVED for r in rm)
+
+
 # What "applied" means per switch kind, read from the live code or data (an unknown kind is never applied: still
 # pending). "Applied" = the change is off for every position the entry names; nothing here writes a switch.
 APPLIED = {"share_split_pos": _share_split_applied, "hurt_served_week_pos": _hurt_served_applied,
            "own_switch_pos": _own_switch_applied, "mate_mix_pos": _mate_mix_applied,
-           "line_estimate_reader": _line_estimate_applied, "derived_qbstat_value": _derived_qbstat_applied}
+           "line_estimate_reader": _line_estimate_applied, "derived_qbstat_value": _derived_qbstat_applied,
+           "derived_keyrole_value": _derived_keyrole_applied}
 
 
 def applied(entry) -> bool:

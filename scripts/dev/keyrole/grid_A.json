@@ -1,0 +1,479 @@
+{
+ "_note": "Committed before any score (registry key_role_20261228). Today's value is in every grid and is the control. An edge pick extends by the same step until the curve falls, then a half-step refine; each extension is logged in 'extensions'.",
+ "spikes.SNAP_STEP": {
+  "today": 0.15,
+  "grid": [
+   -0.1,
+   -0.05,
+   -0.025,
+   0.0,
+   0.0125,
+   0.025,
+   0.0375,
+   0.05,
+   0.075,
+   0.1,
+   0.125,
+   0.15,
+   0.175,
+   0.2,
+   0.25,
+   0.3
+  ]
+ },
+ "spikes.SHARE_STEP": {
+  "today": {
+   "RB": 0.12,
+   "WR": 0.07,
+   "TE": 0.07
+  },
+  "grid": {
+   "RB": [
+    -0.04,
+    -0.02,
+    -0.01,
+    0.0,
+    0.01,
+    0.02,
+    0.03,
+    0.04,
+    0.06,
+    0.08,
+    0.1,
+    0.12,
+    0.15,
+    0.18,
+    0.22,
+    0.26
+   ],
+   "WR": [
+    -0.03,
+    -0.02,
+    -0.01,
+    -0.005,
+    0.0,
+    0.005,
+    0.01,
+    0.015,
+    0.02,
+    0.025,
+    0.03,
+    0.04,
+    0.05,
+    0.06,
+    0.07,
+    0.08,
+    0.1,
+    0.12,
+    0.15
+   ],
+   "TE": [
+    -0.03,
+    -0.02,
+    -0.01,
+    -0.005,
+    0.0,
+    0.005,
+    0.01,
+    0.015,
+    0.02,
+    0.025,
+    0.03,
+    0.04,
+    0.05,
+    0.06,
+    0.07,
+    0.08,
+    0.1,
+    0.12,
+    0.15
+   ]
+  }
+ },
+ "spikes.TREND_MIN": {
+  "today": 1000,
+  "grid": [
+   250,
+   500,
+   750,
+   1000,
+   1500,
+   2000,
+   3000,
+   5000
+  ],
+  "note": "scored only if enough dated weeks exist"
+ },
+ "returns.LEAD": {
+  "today": {
+   "RB": 0.3,
+   "WR": 0.15,
+   "TE": 0.12
+  },
+  "grid": {
+   "RB": [
+    0.0,
+    0.05,
+    0.1,
+    0.125,
+    0.15,
+    0.175,
+    0.2,
+    0.25,
+    0.3,
+    0.35,
+    0.4,
+    0.45,
+    0.5
+   ],
+   "WR": [
+    0.08,
+    0.09,
+    0.1,
+    0.11,
+    0.12,
+    0.15,
+    0.18,
+    0.2,
+    0.22,
+    0.25
+   ],
+   "TE": [
+    0.0,
+    0.02,
+    0.04,
+    0.05,
+    0.06,
+    0.07,
+    0.08,
+    0.1,
+    0.12,
+    0.14,
+    0.16,
+    0.18,
+    0.2
+   ]
+  }
+ },
+ "returns.INFLATED": {
+  "today": {
+   "RB": 0.1,
+   "WR": 0.05,
+   "TE": 0.05
+  },
+  "grid": {
+   "RB": [
+    -0.1,
+    -0.05,
+    -0.025,
+    -0.0125,
+    0.0,
+    0.0125,
+    0.025,
+    0.05,
+    0.075,
+    0.1,
+    0.125,
+    0.15,
+    0.2
+   ],
+   "WR": [
+    -0.0125,
+    0.0,
+    0.00625,
+    0.0125,
+    0.01875,
+    0.025,
+    0.0375,
+    0.05,
+    0.0625,
+    0.075,
+    0.1
+   ],
+   "TE": [
+    -0.05,
+    -0.025,
+    -0.0125,
+    -0.00625,
+    0.0,
+    0.00625,
+    0.0125,
+    0.025,
+    0.0375,
+    0.05,
+    0.0625,
+    0.075,
+    0.1
+   ]
+  }
+ },
+ "returns.WINDOW": {
+  "today": 4,
+  "grid": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   8
+  ]
+ },
+ "own_model.KAL_RATIOS": {
+  "today": 0.02,
+  "grid": [
+   0.005,
+   0.01,
+   0.015,
+   0.02,
+   0.025,
+   0.03,
+   0.04,
+   0.05,
+   0.08,
+   0.15
+  ],
+  "note": "the one ratio behind om_b_kal (RB Base input); 0.05 and 0.15 feed no om_* field"
+ },
+ "own_model.KAL_SEASON": {
+  "today": 4.0,
+  "grid": [
+   0.0,
+   1.0,
+   2.0,
+   4.0,
+   6.0,
+   8.0,
+   12.0,
+   16.0
+  ]
+ },
+ "own_model.OBS_VAR": {
+  "today": {
+   "RB": 45.0,
+   "WR": 45.0,
+   "TE": 25.0
+  },
+  "grid_scale": [
+   0.25,
+   0.5,
+   0.75,
+   1.0,
+   1.5,
+   2.0,
+   4.0
+  ],
+  "note": "a scale on each position's value"
+ },
+ "own_model.TREND.usage": {
+  "today": {
+   "RB": 0.15,
+   "WR": 0.07,
+   "TE": 0.07
+  },
+  "grid": {
+   "RB": [
+    0.05,
+    0.08,
+    0.1,
+    0.12,
+    0.15,
+    0.18,
+    0.22
+   ],
+   "WR": [
+    0.03,
+    0.04,
+    0.05,
+    0.07,
+    0.09,
+    0.11,
+    0.14
+   ],
+   "TE": [
+    0.03,
+    0.04,
+    0.05,
+    0.07,
+    0.09,
+    0.11,
+    0.14
+   ]
+  }
+ },
+ "own_model.TREND.pass_rate": {
+  "today": 0.05,
+  "grid": [
+   0.02,
+   0.03,
+   0.04,
+   0.05,
+   0.06,
+   0.08,
+   0.1
+  ]
+ },
+ "own_model.TREND.form": {
+  "today": 0.3,
+  "grid": [
+   0.1,
+   0.15,
+   0.175,
+   0.2,
+   0.25,
+   0.3,
+   0.4,
+   0.5,
+   0.7
+  ]
+ },
+ "extensions": [
+  {
+   "constant": "spikes.SNAP_STEP",
+   "pos": null,
+   "added": [
+    -0.1,
+    -0.05,
+    -0.025,
+    0.0,
+    0.0125,
+    0.025,
+    0.0375
+   ],
+   "why": "first read picked the lower edge at every position; extended below it by the grid step until the curve can fall, half-steps added in the same pass"
+  },
+  {
+   "constant": "spikes.SHARE_STEP",
+   "pos": "RB",
+   "added": [
+    -0.04,
+    -0.02,
+    -0.01,
+    0.0,
+    0.01,
+    0.02,
+    0.03
+   ],
+   "why": "first read picked the lower edge at every position; extended below it by the grid step until the curve can fall, half-steps added in the same pass"
+  },
+  {
+   "constant": "spikes.SHARE_STEP",
+   "pos": "WR",
+   "added": [
+    -0.03,
+    -0.02,
+    -0.01,
+    -0.005,
+    0.0,
+    0.005,
+    0.01,
+    0.015,
+    0.02,
+    0.025
+   ],
+   "why": "first read picked the lower edge at every position; extended below it by the grid step until the curve can fall, half-steps added in the same pass"
+  },
+  {
+   "constant": "spikes.SHARE_STEP",
+   "pos": "TE",
+   "added": [
+    -0.03,
+    -0.02,
+    -0.01,
+    -0.005,
+    0.0,
+    0.005,
+    0.01,
+    0.015,
+    0.02,
+    0.025
+   ],
+   "why": "first read picked the lower edge at every position; extended below it by the grid step until the curve can fall, half-steps added in the same pass"
+  },
+  {
+   "constant": "returns.LEAD",
+   "pos": "RB",
+   "added": [
+    0.0,
+    0.05,
+    0.1,
+    0.125,
+    0.175
+   ],
+   "why": "first read picked the lower edge; extended below it by the grid step until the curve can fall, half-steps in the same pass"
+  },
+  {
+   "constant": "returns.LEAD",
+   "pos": "TE",
+   "added": [
+    0.0,
+    0.02,
+    0.04,
+    0.05,
+    0.07
+   ],
+   "why": "first read picked the lower edge; extended below it by the grid step until the curve can fall, half-steps in the same pass"
+  },
+  {
+   "constant": "returns.LEAD",
+   "pos": "WR",
+   "added": [
+    0.09,
+    0.11
+   ],
+   "why": "first read picked an interior value; half-step refine around it"
+  },
+  {
+   "constant": "returns.INFLATED",
+   "pos": "RB",
+   "added": [
+    -0.1,
+    -0.05,
+    -0.025,
+    -0.0125,
+    0.0125
+   ],
+   "why": "first read picked the lower edge; extended below it by the grid step until the curve can fall, half-steps in the same pass"
+  },
+  {
+   "constant": "returns.INFLATED",
+   "pos": "TE",
+   "added": [
+    -0.05,
+    -0.025,
+    -0.0125,
+    -0.00625,
+    0.00625
+   ],
+   "why": "first read picked the lower edge; extended below it by the grid step until the curve can fall, half-steps in the same pass"
+  },
+  {
+   "constant": "returns.INFLATED",
+   "pos": "WR",
+   "added": [
+    -0.0125,
+    0.00625,
+    0.01875
+   ],
+   "why": "first read picked an interior value; half-step refine around it"
+  },
+  {
+   "constant": "own_model.KAL_RATIOS",
+   "pos": null,
+   "added": [
+    0.025,
+    0.04
+   ],
+   "why": "first read picked an interior value; half-step refine around it"
+  },
+  {
+   "constant": "own_model.TREND.form",
+   "pos": null,
+   "added": [
+    0.175,
+    0.25
+   ],
+   "why": "first read picked an interior value; half-step refine around it"
+  }
+ ]
+}

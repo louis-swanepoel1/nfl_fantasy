@@ -1,0 +1,15 @@
+{
+ "id": "key-role-A",
+ "status": "done",
+ "summary": "Group A, 12 constants, verdict seasons 2021-26, 0 refit arms (deterministic, no seeds), control exactly 0 in every cell. DERIVED behind scripts/derived_keyrole.py (ON=False): returns.INFLATED RB 0.0125 / WR 0.00625 / TE 0.0125 (miss size +2.18% z 3.2, +1.77% z 4.5, +2.59% z 2.5; close-pair pick-right +2.4, +0.9, +1.2 pts); returns.LEAD RB 0.10 / WR 0.10 / TE 0.04 (+0.98% z 0.7 with a 2021 guard, +1.54% z 2.7, +3.31% z 2.4; pick-right -0.1, +0.6, -0.1 pts); spikes.SNAP_STEP 0.0 (display sign: +0.0130 extra hits per row z 7.8; flagged 3,768 -> 11,641, hit rate 52.4% -> 51.3%); spikes.SHARE_STEP RB 0.03 / WR 0.025 / TE 0.025 (RB +0.0116 z 4.5; WR +0.0013 z 1.5 and TE -0.0008 z -0.3 on the sound bar, each with a 2023 guard); recorded, not wired: own_model Kalman ratio 0.04 (RB -0.01% z -0.35, flat) and TREND.form 0.20 (WR +0.02% z 1.6). MEASURED-STANDS: returns.WINDOW (5 picked, pick-right z -1.84), own_model.KAL_SEASON (RB z -1.2, 2024 z -2.7), TREND.pass_rate (pick-right z -1.67, 2026 z -3.4). MOOT: own_model.OBS_VAR (no number moves, 3e-12), TREND.usage (no served reader; proxy flat), Kalman ratios 0.05 and 0.15. NEEDS-LOGGING: spikes.TREND_MIN (5 dated weeks, no row under the cut). key_role.joint_A passes: returns block +4.01% z 6.5, pick-right 57.7% -> 59.3% z 3.3, every season ahead; Base block +0.01% z 0.8. Caveats: the returns gates are scored on the fill-in's later-weeks number (2,685 return-teammate rows), not Base rows, because no Base input reads them; the spike cuts need spikes.RATE re-measured before any switch-on (the derived cuts flag 2-3x the rows at a lower hit rate); the 2013-20 pooled diagnostic was NOT RUN for any group A constant (recorded with the reason; verdicts do not read it; owner 26 Dec 'QB, K, DEF only (Recommended)' keeps it out of the verdict); commits carry the session's Fable 5.2 trailer, not the brief's Opus 5.5. Files: scripts/derived_keyrole.py, tests/test_derived_keyrole.py (in OFFLINE_TESTS), wraps in scripts/spikes.py and scripts/returns.py, scripts/dev/keyrole/a_*.py, grid_A.json, families_A.json, counts_A_*.json, reports/research_key_role.md, reports/constants_status.md row 25, registry key_role_20261228.jsonl. pr_ready (932 tests): gate PASS both modes, docs PASS, merge PASS.",
+ "commits": [
+  "2db92f55",
+  "659469ba",
+  "93f639a0",
+  "d1c8ea51",
+  "02369733",
+  "df11d4e7",
+  "e1813d5f",
+  "29b8eca6"
+ ]
+}

@@ -1,0 +1,10 @@
+{
+ "id": "key-role-r2-3-docs",
+ "status": "partial",
+ "summary": "Docs written to the committed tree, which has the switch OFF: task 1 never ran (derived_keyrole.ON False, HELD = group B only, lam not refitted, no returns_lead_rb guard), although task 2's primary PASSED (+4.64% miss size, z 6.89, every season ahead; pick-right 57.69% -> 59.36%, z 4.00). So no doc says the gates are on: they read 'chosen for switch-on 29 Dec, re-score passes, not yet on (lam refit and guard pending)'; the rest of job 5 reads 'held off'. Changed: research_key_role.md summary Verdict cells (2 gates + 13 held rows); constants_status.md section 3 row 5 done, rows 25 and 28; .claude/rules/injuries.md one added line (nothing replaced, so no archive file). Top-of-file counts unchanged (no class changed). Mutations on tests.test_derived_keyrole: ON True -> 6 failures incl. test_switch_is_off_in_the_tree; SHARE_WEIGHTS dropped from HELD -> test_held_names_keep_todays_value_when_on; HELD empty -> same. The brief's mutations (ON False; drop spikes.SHARE_STEP / model.RB_CORE_SHARE from HELD) do not apply to this tree (already False; names not in HELD); no test added. pr_ready: gate PASS (4506 tests numpy OK, no numpy OK); docs PASS (0 missing); merge PASS. Chief of staff: run task 1, then update these doc lines to 'on'; add the 29 Dec 'Just these two (Recommended)' line (and 28 Dec 'Keep it simple stupid') to owner_decisions.jsonl; update BACKLOG job 5 row.",
+ "commits": [
+  "7753ecaa",
+  "ae0f1a8e",
+  "6756c2fc"
+ ]
+}
