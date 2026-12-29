@@ -1,0 +1,22 @@
+{
+  "id": "onesource3-t1-fa-if-plays",
+  "task": "Free agents' rest of season shows if-plays from one field (Python field, page readers, tests, smoke)",
+  "status": "done",
+  "commits": ["27ce1026", "3c1dcfe7"],
+  "owner_sees": "A free agent's Rest of season/wk and Playoff avg on Best adds, the K/DEF table and plan cards, Yours, demoted and second-look rows read the same if-plays basis as my own players' rows (fixture: Free Lima WR 12.9 -> 14.8, free-agent K 10.2 -> 11.7; DEF unchanged). Gains (+N, gain/wk), bids and drops unchanged.",
+  "pass_items": {
+    "1_offline": "tests.test_delivery.FreeAgentRows (3 tests: every row type has ros_if_plays = delivery.shown on his card; break helper->delivered fails; helper = page rule) fail on origin/main (AttributeError: waivers has no shown_ros) and pass on HEAD with and without numpy",
+    "1_page": "tests.test_page.Page.test_free_agent_rest_of_season_reads_if_plays (+ _break: tile back on x.ros fails with \"his row's if-plays number\") pass on HEAD; fails on origin/main",
+    "2_fixture": "fixture boards (plain build_board(fixtures.inputs()) and test_waivers_qb.board(full=True)) built at origin/main and HEAD: equal after removing only the new keys (ros_if_plays, playoff_avg_if_plays beside it, usage_ros_if_plays, blended_ros_if_plays). Live 12-board compare: Task 2",
+    "3_smoke": "tests/smoke.mjs: free-agent rows (targets, K/DEF pivot+stream, spikes, plan steps) carry one ros_if_plays per player and every Waivers 'Rest of season/wk' tile for a free agent equals it; one number per free agent across tiles",
+    "6_gate": "pr_ready --only tests.test_delivery tests.test_public_board tests.test_trades tests.test_display tests.test_waivers_qb tests.test_waivers_plays tests.test_stash_next: gate PASS (numpy 179 OK; no numpy 179 OK skipped=1), docs PASS, merge PASS"
+  },
+  "diagnostics_fixture": {
+    "rows_with_twin": 11, "shown_change_over_1": 6, "if_plays_lower_than_shown": 0,
+    "WR": "4 rows, +0.68..+1.91 (mean +1.29)", "K": "+1.52 (pivot/stream), Yours +1.58", "DEF": "0.0 (no twin, full)",
+    "no_twin": "DEF rows; absence-priced cards keep their priced number (none on the fixture)"
+  },
+  "different_quantities": "trades chart ros_value (trade value, not a per-week ROS; ros_pw is stripped from the published chart); keepers rows print no per-week ROS",
+  "files": ["scripts/delivery.py", "scripts/waivers.py", "scripts/spikes.py", "index.html", "tests/test_delivery.py", "tests/test_page.py", "tests/smoke.mjs"],
+  "left": "Task 2: drop-cost wording (cost_wk), label table in reports/one_source_audit.md, live 12-board before/after compare (PASS 2, 4), docs; full tests.test_waivers run not finished in this task"
+}
