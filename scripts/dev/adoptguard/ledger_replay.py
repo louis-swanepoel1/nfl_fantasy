@@ -33,6 +33,7 @@ IDS = ("qb_hurt_this_week", "qb_own_model", "mate_in_doubt_mix")
 
 def main() -> int:
     ap = argparse.ArgumentParser()
+    # NOTE: the ledger moved to the private repo louis-swanepoel1/nfl_fantasy_ledger (29 Dec 2026): fetch it as ledger/ledger (scripts/ledger.py fetch_command) and pass that ref for origin/ledger
     ap.add_argument("--git-ref", default="origin/ledger")
     ap.add_argument("--season", type=int, default=2026)
     a = ap.parse_args()
