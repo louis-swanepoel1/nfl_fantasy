@@ -174,5 +174,51 @@
   "verdict": "not derived (control stays)",
   "season_guard": null,
   "evidence": "as registered on 30 valued trades: walk-forward implied rate never beats DEFAULT_DELTA 0.25 (imbalance worse 0.015, z -1.37); nested -0.001 (z -0.63); pooled optimum 20 +0.0029 (z 1.37, 9 trades change); bootstrap 3 to never. Seeds 0."
+ },
+ "spikes.RATE (gate)": {
+  "today": "table",
+  "derived": {
+   "fails": [
+    "snap TE z 1.66"
+   ],
+   "passes": [
+    "snap RB 8.18",
+    "snap WR 4.50",
+    "usage RB 7.70",
+    "usage WR 8.71",
+    "usage TE 3.88"
+   ]
+  },
+  "verdict": "snap TE fails the 2-SE gate; table rates above realised",
+  "season_guard": null,
+  "evidence": "job 5's pack, 2021-26 seasons equal, clustered SE; no season below z -2; table rates 0.02-0.12 above realised. Seeds 0. Nothing wired (display)."
+ },
+ "spikes.DOUBT_RATE (gate)": {
+  "today": "0.17/0.14 vs base 0.18",
+  "derived": null,
+  "verdict": "not above base; already unscored",
+  "season_guard": null,
+  "evidence": "q_backup counts n 381/110, z -0.51/-1.09"
+ },
+ "spikes 3 x TREND_MIN row gate": {
+  "today": 3000,
+  "derived": null,
+  "verdict": "needs logging",
+  "season_guard": null,
+  "evidence": "ledger 2026 weeks 12-17 only, 12 team-seasons"
+ },
+ "spikes trend bonus 0.05": {
+  "today": 0.05,
+  "derived": null,
+  "verdict": "needs logging",
+  "season_guard": null,
+  "evidence": "as the row gate"
+ },
+ "spikes mate_out / new_qb rates": {
+  "today": "table",
+  "derived": null,
+  "verdict": "NOT DONE (budget)",
+  "season_guard": null,
+  "evidence": "not in job 5's pack"
  }
 }

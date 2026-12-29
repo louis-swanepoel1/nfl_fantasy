@@ -254,3 +254,39 @@ stays as the control).** Script `scripts/dev/smallbars/trade_bars.py`; registry 
 - **Logging that would derive them (proposed job):** `reports/redo_r6_sweep.md` section 9, Trades row: every offer
   shown as fair with our value on both sides and its tags, every league trade with our value on both sides, and
   each build's calibration (`usable`, `implied_delta`, the simulation rate it falls back to). A season of it.
+
+## 8. `spikes_gates`: the RATE / DOUBT_RATE tables as gates, the 3 x `TREND_MIN` row gate, the 0.05 trend bonus
+
+**Verdict: 5 of 6 replayable sign cells pass; `snap` at TE fails the registered 2-SE gate; the trending gates need
+logging.** Script `scripts/dev/smallbars/spikes_gates.py`; registry `spikes_gates / trend_gate_audit`. Skipped as job
+5's (`scripts/derived_keyrole.py`, `reports/research_key_role.md`): `SNAP_STEP`, `SHARE_STEP`, `TREND_MIN`,
+`KEY_SHARE`, `MATE_SHARE`. List lengths are display (owner, 27 Dec: "Keep as shown").
+
+Rows: job 5's pack (`.cache/research/keyrole/a_spike_rows.json.gz`, 27,092 RB/WR/TE player-weeks, the signs by
+`spikes.triggers`' own formulas at today's cuts). Hit = beat his prior level over his next 4 graded games (the
+table's own definition). Lift = the sign's hit rate minus the no-sign base (same position and season, neither sign
+fires), seasons 2021-26 equal, SE clustered by team-game. The control (the table against itself) scores exactly 0.
+No pick-right (the gate does not rank two candidates of one team-week); seeds 0.
+
+| Sign | Table rate | Realised 2021-26 | Lift over base | z | n | Seasons z (21 22 23 24 25 26) | Gate |
+|---|---|---|---|---|---|---|---|
+| snap RB | 0.70 | 0.613 | +0.135 +/- 0.016 | 8.18 | 1,062 | +3.5 +3.9 +5.4 +2.1 +6.0 +0.2 | passes |
+| snap WR | 0.55 | 0.495 | +0.056 +/- 0.013 | 4.50 | 1,916 | +3.5 +3.1 +3.1 +0.4 +0.3 +1.0 | passes |
+| snap TE | 0.59 | 0.472 | +0.032 +/- 0.019 | 1.66 | 790 | +0.7 +0.2 +1.5 +0.7 +2.4 -0.9 | **fails** |
+| usage RB | 0.65 | 0.594 | +0.114 +/- 0.015 | 7.70 | 1,339 | +2.2 +5.1 +5.2 +2.2 +4.3 +0.5 | passes |
+| usage WR | 0.58 | 0.560 | +0.121 +/- 0.014 | 8.71 | 1,451 | +4.3 +3.7 +4.8 +4.1 +2.7 +2.2 | passes |
+| usage TE | 0.64 | 0.532 | +0.092 +/- 0.024 | 3.88 | 474 | +0.0 +2.5 +3.6 +2.3 +2.3 -0.7 | passes |
+
+- No season is below z -2 in any cell (protocol.season_check empty everywhere).
+- **The shown rates are high.** Every table rate sits above what the sign realised 2021-26 (by 0.02 to 0.12; TE
+  most). The page's "hit N%" should read the realised rate (walk-forward per season, in the result); job 5 already
+  noted the rates must be re-measured with its cuts. Proposed for the chief of staff: re-measure `RATE` from this
+  pack and drop the TE snap sign (or keep it shown at its measured 0.47 with no step-up claim), wired off behind
+  a switch; spikes is a display list, so no decision number moves.
+- **In-doubt sign:** `DOUBT_RATE` usable 0.17 (n 381) and 0.14 (n 110) against `DOUBT_BASE` 0.18 (z -0.51,
+  -1.09): not above the base, as `reports/q_backup.md` says; it is already `UNSCORED` (adds nothing to `score`)
+  and surfaces by the key-teammate rule, so no gate to move.
+- **`mate_out`, `new_qb`:** not in the pack; NOT DONE (budget).
+- **Trending (`3 x TREND_MIN` row gate, 0.05 bonus): needs logging.** Dated adds exist only in the ledger
+  (`2026/signals_week_12..17.json`, 6 weeks of one season, 12 team-seasons, under 30). Logging: a full season of
+  trending snapshots (already written each build) joined to the adds' next-4-week points.
