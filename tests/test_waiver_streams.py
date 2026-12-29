@@ -35,6 +35,10 @@ UTC = timezone.utc
 # These suites test the board's rules on synthetic inputs, offline. The model blend has its own suites
 # (tests.test_blend_live, tests.test_blend_model); with its switch on, a board built here would go and load the
 # blend's real source files (on a runner: downloads, minutes a test). So the switch is off for this module.
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def setUpModule():
     import tempfile
     import blend_live
@@ -875,6 +879,7 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
             card, d = self.drop(status="Out", p_play=0.0)
             self.assertEqual(d["ros"]["weekly"][13], card["ros"]["weekly"][13])
 
+    @needs_assets("data/returns_params.json")
     def test_the_curves_are_the_fitted_models(self):
         """absent_share reads the fitted model (data/returns_params.json): the status cells with no
         game missed; a reserve list counts 0 though its curve is fitted (returns.served_curve). The
@@ -903,6 +908,7 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
                 self.assertEqual(REAL_CURVES.__wrapped__(), waivers.DEFAULT_STATUS_CURVES)
 
     @LINE_ESTIMATE_OFF
+    @needs_assets("data/returns_params.json")
     def test_build_values_my_out_player_on_his_own_return_curve(self):
         """Through waivers.build on the synthetic league: "9" (Out, knee, played Week 4, on my
         bench) has missed no game. Since Dec 2026 returns.py has a state for him, so he is on a
@@ -950,6 +956,7 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
         half = ctx.ros({w: (None if v is None else (0.0 if w == inp.week else v * 0.5)) for w, v in raw.items()})["value"]
         self.assertGreater(abs(card["ros"]["value"] - half), 0.3)
 
+    @needs_assets("data/returns_params.json")
     def test_the_no_timeline_rule_only_when_no_state_can_be_built(self):
         """The fallback is for a player returns.py can build no state for. Here: no model file
         (returns_context None), and no state for him (returns.ruled_out_state broken)."""
@@ -1050,6 +1057,7 @@ class TargetsUseTheDropsRule(unittest.TestCase):
         """A real start week for the healthy free-agent back "21" (fixtures.rb21_starts_once)."""
         return fixtures.rb21_starts_once(cls.WK)
 
+    @needs_assets("data/returns_params.json")
     def test_a_ruled_out_free_agent_is_on_the_curve_my_out_player_is_on(self):
         """Same position, status and body part as my "9" (WR, Out, knee, no game missed): the same
         chance of being back by each game, applied once to his own weeks."""
@@ -1080,6 +1088,7 @@ class TargetsUseTheDropsRule(unittest.TestCase):
         self.assertIsNone(healthy["ros_before_returns"])
         self.assertFalse(healthy["stash"])
 
+    @needs_assets("data/returns_params.json")
     def test_a_stash_must_be_likely_back_by_week_15(self):
         """An injured free agent is a stash only when he is at least STASH_MIN_PLAYOFF likely to
         be back by the first playoff week; below it he is not a target at all."""
@@ -1092,6 +1101,7 @@ class TargetsUseTheDropsRule(unittest.TestCase):
             self.assertIsNotNone(self.board("Out")[3])
         self.assertEqual(waivers.STASH_MIN_PLAYOFF, 0.3)
 
+    @needs_assets("data/returns_params.json")
     def test_this_week_is_not_scaled_twice(self):
         """A Doubtful free agent's number this week is our value x his chance of playing (the
         matrix's value: 16 x 0.25). The curve prices the weeks after it, not this one again (its

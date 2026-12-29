@@ -16,6 +16,10 @@ from model import player_name  # noqa: E402
 TB = {"player_id": "TB", "position": "DEF", "first_name": "Tampa Bay", "last_name": "Buccaneers", "team": "TB"}
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def bare_la(obj, path=""):
     """Every place a board shows bare "LA" as a team code (keys, values, "@LA", "vs LA", "LA's")."""
     out = []
@@ -45,6 +49,7 @@ class DefName(unittest.TestCase):
         sp = {"position": "WR", "full_name": "Mike Evans", "first_name": "Mike", "last_name": "Evans"}
         self.assertEqual(player_name("2133", sp), "Mike Evans")
 
+    @needs_assets("data/keepers_params.json")
     def test_keepers_row_uses_nickname(self):
         params = json.loads((Path(__file__).resolve().parent.parent / "data" / "keepers_params.json").read_text())
         row = keepers.player_row("TB", 11, TB, [], [], {}, 2026, 12, params)

@@ -23,6 +23,10 @@ POS = {"wr_q": "WR", "wr_ok": "WR", "rb_d": "RB", "te_full": "TE", "qb": "QB", "
        "out": "WR", "sure": "WR"}
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def on(*names):
     return mock.patch.object(R6, "ON", frozenset(names))
 
@@ -52,6 +56,7 @@ class Default(unittest.TestCase):
         with on():
             self.assertFalse(PH.is_on())
 
+    @needs_assets("data/plays_hurt.json")
     def test_the_live_table_is_dated(self):
         f = PH.load(PH.PARAMS_PATH)["fitted"]
         self.assertIsInstance(f["season"], int)
@@ -69,6 +74,7 @@ class Default(unittest.TestCase):
         with on("PLAY_CALIB", "PLAYS_HURT"):
             self.assertTrue(PH.is_on())
 
+    @needs_assets("data/plays_hurt.json")
     def test_live_table(self):
         p = PH.load(PH.PARAMS_PATH)
         self.assertIsNotNone(p)

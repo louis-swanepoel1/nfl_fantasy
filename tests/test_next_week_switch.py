@@ -33,6 +33,10 @@ WRS = [s for s, p in POS_OF.items() if p == "WR"]
 RBS = [s for s, p in POS_OF.items() if p == "RB"]
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def wr_export_distinct():
     """The synthetic WR export with this week's recipe apart from the later one (a different shift), so a switch
     that is on shows in WR's next-week number."""
@@ -191,6 +195,7 @@ class NextBand(NextWeek):
     def model(self):
         return SimpleNamespace(pos="WR", exp={"guards": {"output": {"this_week": dict(self.EXPORT_BAND)}}})
 
+    @needs_assets("data/next_week_band.json", "data/models/blend_RB", "data/models/blend_TE", "data/models/blend_WR")
     def test_repo_file_has_a_wr_band_apart_from_the_export(self):
         b = BL.next_band("WR", self.REPO)
         self.assertIsNotNone(b)
@@ -199,6 +204,7 @@ class NextBand(NextWeek):
         self.assertLess(b["mad"][1], 2.0)
         self.assertGreaterEqual(b["weeks"], 70)
 
+    @needs_assets("data/next_week_band.json", "data/models/blend_RB", "data/models/blend_TE", "data/models/blend_WR")
     def test_an_ordinary_week_passes_and_tripped_the_export_band(self):
         """2026 Week 16's +0.75 (mad about 1): inside next week's band, outside the export's this-week band."""
         m, pr = self.model(), self.pairs(0.75, 0.25)
@@ -225,6 +231,7 @@ class NextBand(NextWeek):
             bad.write_text(json.dumps({"WR": {"mean_diff": [1, -1], "mad": [0, 1]}}))
             self.assertIsNone(BL.next_band("WR", bad))
 
+    @needs_assets("data/next_week_band.json", "data/models/blend_RB", "data/models/blend_TE", "data/models/blend_WR")
     def test_the_next_week_guard_reads_its_own_band(self):
         """Wiring: a band nothing can pass makes the next-week guard warn; a missing file falls back to the export's
         band, as before; the summary names which band judged it."""

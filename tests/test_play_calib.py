@@ -22,6 +22,10 @@ COEF = {"b0": -0.2, "b1": 1.2, "active": 0.25, "starter": 0.85, "unlisted": 0.45
 PARAMS = {"version": 1, "coef": COEF, "fitted": {"season": 2026, "through_week": 11}}
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def on(*names):
     return mock.patch.object(R6, "ON", frozenset(names))
 
@@ -52,6 +56,7 @@ class Default(unittest.TestCase):
             self.assertFalse(PC.is_on())
             self.assertEqual((AV.in_doubt_p(), AV.slight_miss(), AV.sub_sound_p()), (0.95, 0.10, 0.5))
 
+    @needs_assets("data/play_calib.json")
     def test_the_shipped_layer_is_dated_before_this_week(self):
         d = PC.load(PC.PARAMS_PATH)
         f = d["fitted"]
@@ -64,6 +69,7 @@ class Default(unittest.TestCase):
         self.assertEqual(src.count("PC.apply("), 1)
         self.assertIn("if live and PC.is_on():\n", src)
 
+    @needs_assets("data/play_calib.json")
     def test_the_shipped_layer_loads_and_rises(self):
         d = PC.load(PC.PARAMS_PATH)
         self.assertIsNotNone(d)

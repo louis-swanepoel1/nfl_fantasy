@@ -31,6 +31,10 @@ TX = [{"status": "complete", "type": "waiver", "leg": 1, "drops": {"d": 11}, "ad
       {"status": "failed", "type": "waiver", "leg": 9, "adds": {"a": 11}}]
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 class CostRule(unittest.TestCase):
     def test_drafted_costs_round_before(self):
         self.assertEqual(K.keeper_cost("a", 11, PICKS, TX)[0], 5)
@@ -534,6 +538,7 @@ class Block(unittest.TestCase):
         finally:
             K._PROSPECT.pop("dynasty", None)
 
+    @needs_assets("data/training/dyn_ranks.json.gz")
     def test_dynasty_inputs_wr_only(self):
         """The dynasty rank is a WR prospect input only; RB and TE are unchanged (research Dec 2026)."""
         self.assertEqual(K.PROSPECT_EXTRA, {"WR": ["dyn_l", "dyn_na", "vac", "comp", "moved"]})
@@ -549,6 +554,7 @@ class Block(unittest.TestCase):
         self.assertIn("dyn_l", wr["fill"])
         self.assertIn("dyn_na", wr["fill"])
 
+    @needs_assets("data/training/dyn_ranks.json.gz")
     def test_dynasty_training_pack(self):
         """data/training/dyn_ranks.json.gz: per season, the latest scrape on or before the season's last
         regular-season game and at most DYN_MAX_AGE days older (point-in-time)."""

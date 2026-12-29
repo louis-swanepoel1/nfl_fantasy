@@ -28,6 +28,10 @@ import spikes  # noqa: E402
 _CTX = []
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def _weights():
     """The role window's weights of a four-game receiver (group B: model.SHARE_WEIGHTS)."""
     if not _CTX:
@@ -166,6 +170,7 @@ class Tree(unittest.TestCase):
 
 
 class Lam(unittest.TestCase):
+    @needs_assets("data/returns_params.json")
     def test_file_lam_is_the_fit_on_the_committed_pack(self):
         """data/returns_params.json 'lam' = returns_fit.fit_lam on the events the two gates choose (write_lam.py), at
         the file's own current season and before week: a stale file or pack fails here."""
