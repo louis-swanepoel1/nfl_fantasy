@@ -17,6 +17,7 @@ reports/registry/on_time_builds.jsonl, primary on_time_builds (bars S1-S4 here; 
 """
 import contextlib
 import io
+import json
 import os
 import re
 import sys
@@ -565,6 +566,30 @@ class TrainDecide(unittest.TestCase):
             trained[f] = trained.get(f, 0) + bool(go)
         self.assertEqual(len(trained), 10)
         self.assertEqual(set(trained.values()), {1})
+
+
+
+class TimerDoc(unittest.TestCase):
+    """S6/S5: docs/timer_setup.md has one exact body per slot of both workflows, the URLs, and no token."""
+
+    DOC = (ROOT / "docs" / "timer_setup.md").read_text()
+
+    def test_one_body_per_slot(self):
+        bodies = re.findall(r'`(\{"ref":"main","inputs":\{"slot":"([^"]+)"\}\})`', self.DOC)
+        self.assertEqual([b[1] for b in bodies], SG.regular_slots(WF) + SG.train_slots(TRAIN_WF))
+        for body, _ in bodies:
+            self.assertEqual(set(json.loads(body)), {"ref", "inputs"})
+
+    def test_urls_headers_and_no_secret(self):
+        for wfname in ("board.yml", "train_blend.yml"):
+            self.assertIn(f"https://api.github.com/repos/louis-swanepoel1/nfl_fantasy/actions/workflows/{wfname}/dispatches",
+                          self.DOC)
+        for h in ("application/vnd.github+json", "X-GitHub-Api-Version", "2022-11-28", "Content-Type", "POST", "204",
+                  "Time zone: UTC", "Only select repositories", "Read and write"):
+            self.assertIn(h, self.DOC)
+        for m in re.findall(r"Bearer (\S+)", self.DOC):
+            self.assertTrue(m.startswith("<token>"), m)
+        self.assertIsNone(re.search(r"gh[pousr]_[A-Za-z0-9]{10,}|github_pat_", self.DOC))
 
 
 if __name__ == "__main__":
