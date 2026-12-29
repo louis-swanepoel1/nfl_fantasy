@@ -188,6 +188,21 @@ class TeamScore(unittest.TestCase):
         finally:
             TS.side = orig
 
+    def test_shared_surnames_read_first_and_last_name(self):
+        """Odd roster (proof r2): two starters on one side sharing a surname are named by first and last name in
+        the to-play list (suggestions.short_names, the one rule for words about one roster), mine and the
+        opponent's alike; a surname shared only across the two sides stays a last name."""
+        b = board([pl("1", "Ace Smith", 15.0), pl("2", "Bo Smith", 8.0), pl("3", "Cy Golf", 5.0)])
+        sp = {"10": {"full_name": "Ka Jones", "team": "DET", "position": "WR"},
+              "11": {"full_name": "Le Jones", "team": "ATL", "position": "WR"},
+              "12": {"full_name": "Mo Golf", "team": "ATL", "position": "RB"}}
+        kos = {"DET": NOW + timedelta(hours=1), "ATL": NOW + timedelta(hours=3)}
+        them = TS.opponent_side(["10", "11", "12"], {}, {k: {"value": 5.0} for k in sp}, sp, kos, NOW)
+        s = TS.board_score(b, them)
+        self.assertEqual(s["left_me"], ["Ace Smith", "Bo Smith", "Golf"])
+        self.assertEqual(s["left_them"], ["Ka Jones", "Le Jones", "Golf"])
+        self.assertEqual([r["name"] for r in s["rows_me"]], s["left_me"])
+
     def test_breaking_the_rule_fails(self):
         """Deliberately breaking the rule (the projection for a kicked-off starter, or no rounding per row)
         changes the field: the tests above would fail."""

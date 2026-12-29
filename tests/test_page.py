@@ -129,7 +129,7 @@ def draft_block(n: int = 60) -> dict:
     players[6].pop("ours")
     for i in (6, 15, 40):                                         # no expert rank: after every ranked player
         players[i].pop("xr"); players[i].pop("xr_pos")
-    players[12]["name"] = "Christopher Longname-Hyphenated The Third Jr."
+    players[12]["name"] = "Christopher Rodriguez-Washington III"
     keep = lambda rid, team, rnd, pick, me=False: {  # noqa: E731
         "roster_id": rid, "team": team, "round": rnd, "cost_round": rnd, "pick": pick, "me": me,
         "label": f"Your keeper · rd {rnd}" if me else f"Likely keeper · {team} · rd {rnd}"}
@@ -1745,6 +1745,53 @@ class Page(unittest.TestCase):
         t = {**t, "them": f"{b['score']['them'] - 12.3:.1f}", "markThem": "Jones to play",
              "where": [["week", "#matchup"], ["wrap", "#wrap .wv-lede"]]}
         self.render(b, "team score, opponent kicked off since the build", {"teamScore": t})
+
+    def test_team_score_odd_rosters(self):
+        """Odd rosters (proof r2): shared surnames to play on both sides (first and last name, the build's
+        short_names), a long name, no opponent (score.them null), an unknown listing string and a starter in doubt
+        with no cover each render with no JS error and print one team score per side in the hero, the Starters band
+        and the Wrap."""
+        now = datetime.now(timezone.utc)
+        later = (now + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        def to_play(b, name, exp, **kw):
+            p = next(p for p in b["players"] if p["id"] == b["lineup"][0]["player_id"])
+            p.update(name=name, kickoff_utc=later, locked=False, game_state=None, actual_pts=None, exp_pts=exp, **kw)
+            return p
+
+        def shared(b):
+            to_play(b, "Ace Golf", 9.0)
+            next(p for p in b["players"] if p["name"] == "Late Golf")["name"] = "Bo Golf"
+            b["score"].update(left_them=["Ka Smith", "Le Smith"], rows_them=[{"name": "Ka Smith", "kickoff": later, "pts": 50.0},
+                                                                             {"name": "Le Smith", "kickoff": later, "pts": 54.2}])
+            return "Ace Golf, Bo Golf to play", "Ka Smith, Le Smith to play"
+
+        def long_name(b):
+            next(p for p in b["players"] if p["name"] == "Late Golf")["name"] = "Christopher Rodriguez-Washington III"
+            return "Rodriguez-Washington to play", "Smith, Jones to play"
+
+        def no_opponent(b):
+            b["score"].update(them=None, left_them=[], rows_them=[])
+            b["matchup"].update(opponent=None, their_mean=None)
+            return "Golf to play", None
+
+        def listing(status, cover):
+            def f(b):
+                g = next(p for p in b["players"] if p["name"] == "Late Golf")
+                g.update(p_play=0.8, healthy_pts=13.8, exp_pts=11.04, injury={**(g.get("injury") or {}), "status": status})
+                b["late_swap"] = [] if cover else b["late_swap"]
+                return "Golf to play", "Smith, Jones to play"
+            return f
+
+        for label, edit in (("shared surnames", shared), ("long name", long_name), ("no opponent", no_opponent),
+                            ("unknown listing", listing("Day-To-Day?", True)), ("in doubt, no cover", listing("Questionable", False))):
+            with self.subTest(label):
+                b, _ = self.team_score_board()
+                mark_me, mark_them = edit(b)
+                self.as_built(b)
+                f1 = lambda v: None if v is None else f"{v:.1f}"  # noqa: E731
+                self.render(b, f"team score, {label}", {"teamScore": {"me": f1(b["score"]["me"]), "them": f1(b["score"]["them"]),
+                                                                      "markMe": mark_me, "markThem": mark_them or ""}})
 
     def test_no_board_score_prints_no_total(self):
         """A board built before board.score (another team's kept last-good board): no team total anywhere, no

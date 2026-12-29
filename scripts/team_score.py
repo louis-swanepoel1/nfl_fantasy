@@ -55,11 +55,6 @@ def row_pts(p: dict) -> float:
     return r1(v) if _num(v) else 0.0
 
 
-def _last(name) -> str:
-    import suggestions     # the one last-name rule
-    return suggestions.last_name(name)
-
-
 def _iso(ko) -> str | None:
     if ko is None or isinstance(ko, str):
         return ko or None
@@ -68,14 +63,19 @@ def _iso(ko) -> str | None:
 
 def entry(*, played: bool, pts, kickoff=None, name=None, bye: bool = False) -> dict:
     """One starter, normalised: played (kicked off at the build), pts (scored points if played, else the number
-    his row counts), kickoff (UTC ISO or datetime), last name, bye (no game this week: never to play)."""
+    his row counts), kickoff (UTC ISO or datetime), full name (side() shortens it), bye (no game this week: never
+    to play)."""
     return {"played": bool(played), "pts": pts, "kickoff": _iso(kickoff), "name": name, "bye": bool(bye)}
 
 
 def side(entries) -> dict:
     """THE side score, for me and for the opponent alike: {"score", "rows", "played"}. A played starter counts his
     points exact, any other his number rounded as its row shows it; rows = the starters still to play (not on
-    bye) with name, kickoff and the row number counted; played = how many have kicked off."""
+    bye) with name, kickoff and the row number counted; played = how many have kicked off. Names: the last name,
+    first and last where two of this side's starters share it (suggestions.short_names, one roster's words)."""
+    import suggestions
+    entries = list(entries)
+    nm = suggestions.short_names([e.get("name") for e in entries])
     total, rows, n = 0.0, [], 0
     for e in entries:
         v = e.get("pts")
@@ -86,7 +86,7 @@ def side(entries) -> dict:
         pts = r1(v) if _num(v) else 0.0
         total += pts
         if not e.get("bye"):
-            rows.append({"name": e.get("name"), "kickoff": e.get("kickoff"), "pts": pts})
+            rows.append({"name": nm(e.get("name")) if e.get("name") else e.get("name"), "kickoff": e.get("kickoff"), "pts": pts})
     return {"score": r1(total), "rows": rows, "played": n}
 
 
@@ -101,7 +101,7 @@ def my_side(board: dict) -> dict:
         if not p:
             continue
         out.append(entry(played=played(p), pts=row_pts(p), kickoff=p.get("kickoff_utc") or clock.get(p.get("team")),
-                         name=_last(p.get("name")), bye=bool(p.get("bye"))))
+                         name=p.get("name"), bye=bool(p.get("bye"))))
     return side(out)
 
 
@@ -129,7 +129,7 @@ def opponent_side(starters, points, values, sleeper_players, kickoffs, now) -> d
         if not _num(v) and _num(x.get("healthy")):
             v = x["healthy"] * (x.get("p_play") if _num(x.get("p_play")) else 1.0)
         name = sp.get("full_name") or " ".join(s for s in (sp.get("first_name"), sp.get("last_name")) if s) or pid
-        out.append(entry(played=False, pts=v, kickoff=ko, name=_last(name)))
+        out.append(entry(played=False, pts=v, kickoff=ko, name=name))
     return side(out)
 
 
