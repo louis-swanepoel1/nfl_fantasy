@@ -289,3 +289,40 @@ settings and ranks move; old copies stay). What is private from now on is every 
 3. After the first green build: confirm the log's `assets: fetched 34 files, X MB, Y s` (Y well under 30) and no
    "no blend-train branch" line; after the next Tuesday training, confirm `assets: pushed ...`. Delete origin's
    public `blend-train` branch only on the owner's word (this PR doesn't).
+
+## PM review (round 1)
+
+The PM review ran on Opus because its Fable call failed (owner, 26 Dec 2026: "Carry on on Opus (Recommended)"); so did
+the PM plan (private-assets r1) and tasks t1-t3.
+
+- **Primary `private_assets` (registry commit 83f192d9): proved by identity, not scored.** With the assets fetched
+  from a local bare `assets` branch the offline fixture board is byte-identical to the base (sha256 6671683f with
+  waivers, 20579183 without; the fresh checker reproduced both), so miss size (MAE vs actual points) and pick-right on
+  close pairs are unchanged by construction, pooled and in each season 2021-2026 (2026 one season among them).
+  `protocol.verdict` re-run here on the zero comparison (gain 0 in every season): "not adopted", path none, 6 of 6
+  seasons tied, no season guard: a build adopted on the owner's word (29 Dec), not on a score. No refits, no seeds.
+  Variants: none; the two registered diagnostics are reported above (`private_assets_fetch_seconds` 0.3 s local;
+  `private_assets_missing_board`: no crash, 16-18 warnings, own_model fallback).
+- **Switches:** none touched. `git diff origin/main...HEAD -- data/` is only the 34 MANIFEST files deleted (all
+  ignored, none tracked); no `*switch*.json`, `season_guard.json`, `index.html`, `trade_values_history.json` or
+  `challenger_log.json` change.
+- **Independent workflow check.** board.yml: the fetch is the first step after checkout in build, live-tests and
+  numpy-tests, before setup-python and the offline gate; the gate and slot jobs read no asset; the three overlay steps
+  read `refs/private/blend-train` fetched once from `$LEDGER_REPO` (no `origin blend-train` left); Pages copies only
+  index.html, board.json, boards/, teams.json and usage.json into `_site`; `.cache`, `.blend_src` and `.blend_facts`
+  go only to actions/cache (readable by workflows only), never upload-artifact. train_blend.yml: fetch first,
+  blend-train fetched from and pushed to the private repo with the token URL and cleared extraheader (stderr to
+  /dev/null), `assets.py push` only on main after a successful run, the one upload-artifact is
+  `.cache/blend/train_weekly.json` (step timings), permissions `contents: read`. No new secret. The narrow suites
+  (test_assets, test_assets_missing, test_private_assets_ci, test_train_workflow, test_on_time_builds, test_guard_arm,
+  test_blend_live) pass with numpy hidden: 301 tests OK (skipped 2).
+- **Merged tree (gap 1).** In a throwaway worktree (deleted afterwards; this branch is not merged, as the rules say):
+  origin/main 679236ce merged into c1dc06bf, the one conflict resolved by keeping both OFFLINE_TESTS additions
+  (main's `tests.test_cleanup_branches` and this branch's `tests.test_on_time_builds tests.test_assets
+  tests.test_assets_missing tests.test_private_assets_ci`), the assets copied in. `pr_ready --base origin/main`:
+  gate: PASS | numpy: Ran 4748 tests in 590.172s OK (skipped=3) | no numpy: Ran 4748 tests in 530.951s OK (skipped=104)
+  docs: PASS | missing lines and tokens: 0
+  merge: PASS | no conflicts with origin/main
+  On this branch alone docs and merge still fail until that merge is made at integration (deploy order step 2).
+- **Fetch time over GitHub (gap 2):** open until the private `assets` branch exists (deploy order step 1) and a CI
+  build logs `assets: fetched 34 files, X MB, Y s`. Local: 0.3 s; 1.8 MB packed, `--depth 1`.
