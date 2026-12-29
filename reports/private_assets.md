@@ -5,8 +5,8 @@ does not hinder the board builds or go's over action minutes"; option card the s
 (Recommended)". Pre-registration: `reports/registry/private_assets.jsonl` (primary `private_assets`, bars P1-P8,
 commit 83f192d9). This round ran on Opus (owner, 26 Dec 2026: "Carry on on Opus (Recommended)").
 
-Status: part 1 of 3 (task t1: the tool, the inventory, the fit-tool notes). Tasks 2 (loaders, graceful when missing)
-and 3 (workflows, `.gitignore`, removing the tracked copies, CLAUDE.md, the deploy order and the history caveat)
+Status: parts 1 and 2 of 3 (task t1: the tool, the inventory, the fit-tool notes; task t2: graceful when missing,
+asset tests skip). Task 3 (workflows, `.gitignore`, removing the tracked copies, CLAUDE.md, the deploy order and the history caveat)
 finish this report.
 
 ## The tool: `scripts/assets.py`
@@ -101,9 +101,72 @@ build) is measured in CI by task 3.
 
 ## Open (tasks 2 and 3)
 
-- Task 2: loaders read `assets.missing_reason` for `inp.warnings`; the Blend falls back to own_model with its warning;
-  ranks -> rank-free; asset tests skip with a reason when a file is missing.
+- Task 2: done (section below).
 - Task 3: `git rm --cached` the MANIFEST paths, `.gitignore` them, add `scripts/assets.py fetch` before every reader in
   board.yml and train_blend.yml, `push` in train_blend.yml and blend-train in the private repo, add `tests.test_assets`
   to OFFLINE_TESTS, CLAUDE.md, the deploy order (push the assets branch before merging) and the history caveat (old
   copies stay readable in the public history; not rewritten).
+
+## Graceful when missing (bar P4; task t2)
+
+Task t2 ran on Opus (owner, 26 Dec 2026: "Carry on on Opus (Recommended)"). File-path plumbing and warnings only: no
+number, switch or model logic changed.
+
+**Today's behaviour, reader by reader** (read from the code, then a replay of Week 16 on a copy of the tree with every
+MANIFEST file removed): every runtime reader already served a default without its file, so the build never crashed;
+what was missing was saying so. `sim.load_params`/`load_range_params` -> `{}` (no ranges, odds on the simulator's
+defaults); `returns.load_params` -> None (status-only curves); `line_estimate.load_params` -> None (today's
+last-8-games lines); `keepers.load_params` -> `{}`, `carry_derived` -> None; `qb_quality._upgrade_params` -> `{}`
+(no QB-upgrade layer); `play_calib.load`/`load_qbk` -> None (the report's chance); `plays_hurt.load` -> None (no
+discount); `script_adj.load` -> `{}` (multiplier 1); `blend_live.next_band` -> None (the export's own band);
+`ecr_hist.provider` -> the local pack in `.cache`, else None (rank-free RB/TE, as under 30% coverage);
+`season_guard._hurt_served_applied` raises, caught as "pending"; the blend exports -> `file_missing`, own_model with
+its page line. `data/training/dyn_ranks.json.gz` has no runtime reader (only `keepers_fit.py`, offline).
+
+**What changed:**
+- `model.private_asset_paths()` / `private_asset_warnings()`: the files this build reads, at each reader's own path
+  constant (read at call time), and one line per missing file, `<file> missing: private assets not fetched
+  (scripts/assets.py fetch)` (`assets.missing_reason`), added once per board at the top of `build_board` (so on the
+  page, under the failing-section rule). A file read only behind a switch (sim_params_tuned, range_spread,
+  line_estimate_params, play_calib, play_calib_qbk, plays_hurt, next_week_band) counts only while that switch is on.
+- `blend_live`: a new REASON `assets_missing` ("the new model's weekly file wasn't fetched from the private assets")
+  when a position's export folder is absent or empty (`export_present`), on the full path (`load_models`) and the fast
+  path (`_read_copy`, instead of "changed since the last full build"). Same fallback as before: that position on
+  own_model with its plain page line.
+- `returns.load_params` and `script_adj.load` read their path constant at call time (the default was bound at
+  import), so the warning and the reader always look at the same file.
+- Never a public copy: no reader downloads anything; ECR's only other source is the local pack.
+
+**Tests** (`tests/test_assets_missing.py`, 21, offline, numpy hidden): per settings file (13 readers, plus the two
+switch-gated candidates and an off-switch case): the reader's path at a missing temp path -> no exception, its
+default, and the line in `private_asset_warnings`, once. Ranks: provider None, `_ecr` None (rank-free), line present.
+Blend: `load_models` -> `assets_missing` for each position, the fallback line names the private assets, an empty folder
+counts as absent, the fast copy reads `assets_missing`. Integration: the offline fixture board (with waivers) with every
+asset path redirected builds, has players, and lists each read file's line exactly once; with the assets present it
+lists none. Mutations (each restored): `plays_hurt` dropped from `private_asset_paths` -> 2 fail; the `build_board`
+append removed -> 1 fails; the blend's `assets_missing` code removed -> 1 fails.
+
+**Asset tests skip with the reason** (`tests/assets_skip.py`: `needs_assets(*paths)`, `load_or_none`): applied to the
+29 test files' classes or methods that read a real asset (found by running every suite on a tree without the assets),
+skip message `private assets not fetched: run scripts/assets.py fetch (<missing paths>)`. One assertion changed:
+`test_blend_live.Fallbacks.test_missing_export` now expects the `assets_missing` line (an absent export folder is the
+private assets not fetched). With the assets present the counts are unchanged (the 30 touched suites: 641 tests,
+6 skipped, before and after; plus 21 new).
+
+**Diagnostic `private_assets_missing_board`** (replay of Week 16 on a tree with every MANIFEST file removed, new code):
+the board builds; no section drops (same top-level sections as with the assets; this replay has no matchup block
+either way); 18 new warnings: the 15 file lines (sim_params, range_params, returns_params, line_estimate_params,
+keepers_params, keepers_carry_params, qb_upgrade_params, play_calib, play_calib_qbk, plays_hurt, script_adj,
+next_week_band, ecr_hist, and, with their switches on, sim_params_tuned and range_spread) and "RB/WR/TE numbers use
+the earlier model this build: the new model's weekly file wasn't fetched from the private assets." The full offline gate
+on that tree, numpy hidden: Ran 4667 tests, OK (skipped=233; the first run, before the indirect suites were marked, had 19 failures in 9 suites, now skipped with the reason).
+
+**P1 identity, presence case** (all assets in place, this branch vs its base b5e58fdd):
+- Offline fixture board (tests/fixtures.inputs, with and without waivers): byte-identical JSON (sha256 60cea586...).
+- `build_board.py --replay 16`, run twice per tree: every this-week player row (all fields but the later-week ones),
+  the lineup, the warnings and the waivers block are identical. The other differences (115 and 418 paths) sit only in
+  next week, weather and later weeks, and are noise of the replay itself: two replays of the unchanged base differ in
+  907 such paths (it fetches live weather and next-week inputs). So the replay is not hermetic; task 3's P1 check (assets
+  fetched from a local bare repo) needs a frozen build: `scripts/dev/boards.py build` with a fresh snapshot (the one in
+  the scratchpad, clock 27 Dec 21:30, holds a games.csv older than its 3-hour freshness, so its build stops at the
+  schedule fetch).
