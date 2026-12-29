@@ -327,7 +327,7 @@ jobs:
       # reports/private_assets.md): the fitted models (data/models), fitted settings files and the rank history are
       # not in this public repo; scripts/assets.py fetches its MANIFEST files from the private $LEDGER_REPO's
       # `assets` branch with LEDGER_TOKEN, before anything reads them. No token or unreachable: a warning, the build
-      # goes on (the Blend falls back to own_model, missing files are named at the top of the page); never a public copy.
+      # goes on (the Blend falls back to own_model, missing files are named in How this works); never a public copy.
       - name: Fetch private assets
         env:
           LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
@@ -645,7 +645,7 @@ jobs:
       # reports/private_assets.md): the fitted models (data/models), fitted settings files and the rank history are
       # not in this public repo; scripts/assets.py fetches its MANIFEST files from the private $LEDGER_REPO's
       # `assets` branch with LEDGER_TOKEN, before anything reads them. No token or unreachable: a warning, the build
-      # goes on (the Blend falls back to own_model, missing files are named at the top of the page); never a public copy.
+      # goes on (the Blend falls back to own_model, missing files are named in How this works); never a public copy.
       - name: Fetch private assets
         env:
           LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
@@ -678,7 +678,7 @@ jobs:
       # reports/private_assets.md): the fitted models (data/models), fitted settings files and the rank history are
       # not in this public repo; scripts/assets.py fetches its MANIFEST files from the private $LEDGER_REPO's
       # `assets` branch with LEDGER_TOKEN, before anything reads them. No token or unreachable: a warning, the build
-      # goes on (the Blend falls back to own_model, missing files are named at the top of the page); never a public copy.
+      # goes on (the Blend falls back to own_model, missing files are named in How this works); never a public copy.
       - name: Fetch private assets
         env:
           LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
