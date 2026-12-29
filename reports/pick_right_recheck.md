@@ -1,4 +1,11 @@
-# Pick-right re-check: verdicts that leaned on close pairs (first draft)
+# Pick-right re-check: verdicts that leaned on close pairs
+
+**No flips. 23 adopted or switched-on changes since 1 Dec 2026 carry a pick-right figure; 10 scored each version on its own close pairs (class A; none built one set from the arm's numbers, class B); 5 were re-scored on identical pairs (9 comparisons) and 5 skipped (inputs not on disk; listed below).** Every re-scored change still holds on miss size alone. One loses its support: **WR shrinkage `own_model.RIDGE` WR 3**, whose only measured gain was close-pair pick-right z +2.56; on identical pairs it is +0.02 points, z +0.37 (SUPPORT LOST; miss size passes the sound path, z +0.22). **Job 7's delivery table** (switched on 29 Dec, "Switch on anyway") read +0.25 points, z 7.39 on per-arm close pairs; on identical pairs it is -0.02 points, z -0.72: the gain was the per-arm artefact, and the switch stands on weekly miss size (+0.63%, z 6.0, 2-SE path, adopt with guard on 2022). Nothing live changed; both go to the owner as questions below. This round ran on Opus because the Fable call hit its usage limit (owner, 26 Dec: "Carry on on Opus (Recommended)").
+
+Flips (the adoption case needed pick-right and neither miss size nor identical-pair pick-right passes): none.
+
+## First draft (task 2's inventory)
+
 
 **23 adopted or switched-on changes since 1 Dec 2026 carry a pick-right figure; 10 were scored on per-arm close sets (class A, none class B), and 5 of those can be re-scored now on identical pairs.** The other 5 class A figures need a training-store rebuild or a model refit and are skipped; pick-right only supported each of them, so their outcome follows from the existing miss-size verdict. The other 13 already score both versions on one pair set (class C), or don't compare two versions on a close band (class D). Only one change was decided on pick-right (`SWAP_CLOSE` 0.9, class D, unaffected). Inventory: `scripts/dev/pickright/inventory.json`. Nothing live changes.
 
@@ -156,5 +163,39 @@ Every line of `reports/owner_decisions.jsonl` (the worktree's and origin/main's 
 
 ## Re-scored on identical pairs
 
-(Task 3: each re-scorable entry with `protocol.pick_right`, control close band 3.0 points unless the original registered another, team-game clustered SE, seasons 2021-26 at equal weight; outcome HOLDS / SUPPORT LOST / FLIP; flips go to the owner, no switch changes.)
+Script: `scripts/dev/pickright/rescore.py <id>` (each original scorer's loaders and inputs imported, never edited) and `rescore.py record` (registry). Results: `scripts/dev/pickright/results/<id>.json`. Primary (`identical_pairs_control_close`, pre-registered 5b27df26): `protocol.pick_right`, close pairs set once from the CONTROL's numbers within 3.0 points (every original used `pairwise.CLOSE` 3.0), the original scorer's pair group, both versions on that one set, gain = arm hit - control hit in points of hit rate (+ = arm better), team-game clustered bootstrap (200 draws, seed 20261229), seasons 2021-26 at equal weight with 2026 one season among them. QB/K/DEF wide seasons 2013-20 are shown pooled only beside it ("Widen; old seasons pooled only (Recommended)", 25 Dec), never in the primary z. Diagnostics: `per_arm_close_sets` (each original's own function, re-run, to check the old figure is reproduced) and `all_pairs` (identical pairs, no band). No re-scored arm refits trees or boosted models (ridge walks and a fitted table), so each has one prediction and no seed merge (0 seeds). Miss-size verdicts: `protocol.verdict` with the season check, re-run on the per-season MAE comparisons (recomputed from the same inputs where the original's function allows, else the registry's recorded seasons), nothing refitted.
 
+### Per change
+
+| Change | Old figure (per-arm close sets, as reported) | Reproduced? | Identical pairs: control hit, arm hit, gain, pairs, pooled z | All pairs: gain, z | Season z 2021 / 22 / 23 / 24 / 25 / 26 | Miss size (pooled, z, path) | Holds on miss size alone? | Outcome |
+|---|---|---|---|---|---|---|---|---|
+| `delivery_table_job7` (job 7 delivery table; group season, origin week, position, target week) | +0.25 pts, z 7.39 (54.62% on 2,124,639 vs 54.87% on 2,234,670) | yes, exactly | 54.62%, 54.58%, **-0.02 pts**, 2,124,639, **z -0.72** | -0.03, z -1.49 (4,557,609) | 0.00 / -1.50 / -0.75 / -0.08 / -0.59 / +1.42 | weekly MAE +0.63%, z 5.97, 2-SE, adopt with guard (2022 z -2.24), 5 of 6 won or tied (re-run, identical to the record) | yes | HOLDS (miss size); its close-pair gain was the per-arm artefact |
+| `derived_calib_ridge` QB 1000 (group season, week, QB) | -0.25 pts, z -0.95 (54.52% -> 54.27%, 32,444 pairs, 2013-26) | yes, exactly | 54.67%, 54.98%, +0.30 pts, 13,901, z +0.61 (wide pooled only: +0.40, z +1.28) | +0.08, z +0.53 | +1.25 / +0.07 / -0.57 / -0.17 / +0.94 / -0.10 | -0.24% miss, z +1.58, sound (re-run) | yes | HOLDS (pick-right was a caution, now level-to-better) |
+| `derived_calib_ridge` DEF 100 | -0.02 pts, z -0.19 (56.48% -> 56.46%, 63,853 pairs) | yes, exactly | 56.90%, 56.85%, -0.08 pts, 27,596, z -0.67 (wide: -0.04, z -0.61) | -0.05, z -0.62 | -0.34 / -0.10 / +0.57 / -0.18 / -0.41 / -1.28 | z +1.46, sound (re-run) | yes | HOLDS |
+| `derived_calib_ridge` WR 3 | +0.09 pts, z +2.56 (58.08% -> 58.17%, 243,558 pairs; recorded +2.58) | yes, within 0.02 z | 58.07%, 58.09%, **+0.02 pts**, 243,558, **z +0.37** | +0.01, z +0.39 (699,993) | -0.29 / -0.40 / +0.66 / +1.46 / +0.18 / -0.19 | +0.01% miss, z +0.22, sound (re-run) | yes (sound path) | **SUPPORT LOST** |
+| `kdef_priors_job3` K (minus-two arm; group season, week, K) | -0.03 pts, z -0.28 (55.63% on 81,131 vs 55.61% on 81,193, 2013-26) | yes, exactly | 55.08%, 55.19%, +0.06 pts, 35,284, z +0.23 (wide: -0.04, z -0.28) | +0.06, z +0.22 | +0.57 / 0.00 / -0.67 / +1.19 / +0.56 / -0.62 | -0.003%, z -0.07, sound (re-run on the recorded seasons) | yes | HOLDS; the pick-right stop (z < -2) still does not fire |
+| `kdef_priors_job3` DEF (NQ_VET_STARTS alone) | -0.003 pts, z -0.08 (minus-two record, 64,664 vs 64,725) | **no** (re-run reads -0.03, z -0.36 on 63,853 vs 64,584: this worktree's cached DEF control was fitted at ridge 1, the minus-two record at ridge 100) | 56.90%, 56.97%, +0.06 pts, 27,596, z +0.45 (wide: +0.04, z +0.55) | +0.04, z +0.40 | -0.34 / +0.09 / +0.87 / -0.25 / +0.88 / -0.37 | +0.07%, z +1.85, sound (re-run on the recorded seasons) | yes | HOLDS (pick-right unverified; the stop does not fire on either reading) |
+| `qb_statline_job4` (joint arm; group season, week, QB) | -0.02 pts, z -0.16 (54.35% on 31,430 vs 54.33% on 31,634) | **no** (re-run reads -0.06, z -0.36 on 31,578 vs 31,592: today's served base differs from the 28 Dec one, e.g. QB ridge 1000 now on) | 54.23%, 54.08%, -0.14 pts, 13,297, z -0.57 (wide: -0.17, z -0.73) | -0.04, z -0.61 | +0.23 / -0.99 / -0.93 / -0.78 / +0.06 / +0.91 | recorded: -0.04%, z -0.44, sound, adopt | yes | HOLDS (pick-right unverified, not claimed) |
+| `longer_history_window`: QB own model (matrix 'own' A -> own_model B; rows = B's top 24 a week) | +0.23 pts (54.37% on 10,792 vs 54.60% on 10,718); wide +0.13 | yes, exactly | 54.37%, 54.61%, +0.25 pts, 10,792, z +1.07 (wide: +0.19, z +1.27) | +0.09, z +0.99 | +1.86 / +0.06 / +0.15 / -0.73 / 0.00 / -0.78 | a frame change: chosen on SE ratio and verdict concordance (0 of 546 RB/WR/TE verdicts differ), not pick-right | yes | HOLDS |
+| `longer_history_window`: RB split, Base alone (off A -> on B) | +0.11 pts (54.07% on 13,060 vs 54.18% on 13,055) | yes, exactly | 54.07%, 54.15%, +0.06 pts, 13,060, z +0.29 | +0.04, z +0.35 | -0.39 / +0.48 / +0.43 / +0.21 / 0.00 / +0.13 | as above | yes | HOLDS |
+
+Notes. 2021 reads 0.00 for job 7 (the first scored season uses today's table, as in its miss-size table) and 2022 reads 0.00 for K (the nested pick equals today's there). In the long-history rows 2025 reads 0.00: both arms rank the top 24 in the same order in every 2025 week at QB (0 discordant pairs), and at RB the 28 discordant pairs split evenly. Job 7's original SE was over origin weeks; the primary clusters by team-game (the weekly MAE's cluster).
+
+### Skipped (5)
+
+| Change | Why skipped | Outcome |
+|---|---|---|
+| `wr_carry_over` | the paired off/on blend matrices per seed are not on disk; a training-store rebuild is outside this job | HOLDS on its miss-size verdict (share error +1.40%, z 4.0; served top 36 z +1.44, sound); pick-right only supporting |
+| `share_split_wr_te` | as above (the both-off rebuild is not on disk) | HOLDS on its sound-path miss-size verdict |
+| `rb_split` | as above. Partial stand-in: the Base member alone (long-history arrays) reads +0.06 pts, z +0.29 on identical pairs | HOLDS on its sound-path verdict (served MAE z -0.60, level) |
+| `derived_r4_base` | inputs gone (/tmp/r4/s11); recreating them is a Base refit per constant | HOLDS on the nested miss-size table; the WR 5x weight chosen on pick-right stays off |
+| `qb_context_rating` | inputs gone (/tmp/qbpriors); needs a refit | HOLDS on nested miss size; pick-right was rates only |
+
+## For the owner (questions; nothing applied)
+
+1. **WR shrinkage `own_model.RIDGE` WR 3** (on since the FIELDS_VERSION 22 rebuild; owner 27 Dec "WR shrink 1 -> 3"). Its case was close-pair pick-right z +2.56 with miss size level (z +0.22). On identical pairs: +0.02 points, z +0.37, level in every season. It still passes the sound path on miss size. Recommended option: keep WR 3 (sound, not harmful) and record that pick-right no longer supports it; the alternative is back to WR 1 at the next rebuild.
+2. **Job 7's later-weeks delivery table** (switched on 29 Dec: "Switch on anyway"). Identical pairs: 54.62% -> 54.58%, -0.02 points, z -0.72 (2,124,639 pairs); all pairs -0.03, z -1.49. The +0.25 was the per-arm artefact; the case rests on weekly miss size (+0.63%, z 6.0) against rest-of-season sums (-2.7%, z -5.6). Recommended option: leave it on (the decision was on miss size) and note the corrected pick-right figure beside it.
+
+The held-off values listed in the inventory (K_SEASONS, K_LONG_PRIOR, K_BUCKET_D, CALIB_EDGES QB, returns.WINDOW, TREND.pass_rate) stand on pick-right but sit outside this re-check (adoptions only); re-scoring them is a follow-up.
+
+This round ran on Opus because the Fable call hit its usage limit (owner, 26 Dec 2026: "Carry on on Opus (Recommended)").
