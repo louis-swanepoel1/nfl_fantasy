@@ -1,0 +1,10 @@
+{
+ "id": "smallbars-t3-wire-off-report",
+ "status": "done",
+ "summary": "1 value wired off: waivers.NEIGHBOURS 12 -> 36 in scripts/derived_bars.py (ON = False; DERIVED 1 entry, HELD 6: stakes.MIN_HELP, LATER_MIN, LATER_ROS_MIN, waivers.STREAM_CHAIN, CONTEST_FALLBACK, trades.MIN_CAL_TRADES). Evidence: claim_shape primary +2.31 +/- 0.47 points a team-season (z 4.91), seasons z 0.48/5.51/2.20/0.51, targeted z 4.05, protocol.verdict adopt 2-SE, no season below z -2 (no guard), expected realised 1.59. One reader: waivers.BidModel.comparables. tests/test_derived_bars.py: 12 tests, OK with and without numpy; 6 deliberate breaks fail it (ON True, owner card into DERIVED, LATER_MIN into DERIVED, wrong value, owner-kept bar, reader removed). Added to OFFLINE_TESTS in board.yml. Proof off: comparables+suggest byte-identical on 200 random pools; 427 offline waiver/bid/stakes tests identical before/after; no board build (snapshot needs ~23 GB, 16 GB free). reports/derived_bars.md section 0: summary table, switch-on list, 4 logging jobs, not-done list. pr_ready: gate PASS (389 tests numpy and no numpy), merge PASS; docs FAIL 13 against origin/main, all from main's build-status page.md lines added after the branch base (0 missing against the merge-base; the branch touches no docs; fixing needs a merge, which the brief forbids). Seeds 0; pick-right not applicable (pair count 0). Nothing pushed.",
+ "commits": [
+  "8ec349a1",
+  "2e5701ba",
+  "57b2f377"
+ ]
+}

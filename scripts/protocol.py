@@ -696,3 +696,167 @@ def keep_factor(helps_by_season: dict, seasons, Y: int | None = None, pooling: s
     hurt = sum(1 for s in seasons if helps_by_season[s] < 0)
     return {"keep": h >= TOL and hurt <= len(seasons) / 2, "helps_by": round(h, 4), "seasons_hurt": hurt,
             "seasons": seasons}
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Pick-right on close pairs: ONE shared scorer (owner, 29 Dec 2026: "One version + re-check (Recommended)").
+# The close pairs are set once, from the CONTROL's numbers, and every arm is scored on that identical set.
+# A figure from per-arm close sets (each arm's own numbers choosing its pairs) is not evidence: an arm that
+# squeezes its numbers together pulls easy pairs into its own close set and shows a gain it did not make
+# (reports/derivation_protocol.md section 7).
+PICK_RIGHT_BOOT = 200
+PICK_RIGHT_SEED = 20261229
+
+
+def _pick_group(r):
+    return (r.get("season"), r["week"], r["pos"])
+
+
+def _pick_cluster(r):
+    if r.get("team") is not None:
+        return (r.get("season"), r["week"], r["team"])
+    return (r.get("season"), r["game"])
+
+
+def _pairs(rows, field, close):
+    """The pairs of one group: every (i, j) of row indices whose `field` numbers differ and lie within `close`
+    (|a - b| <= close, exactly as pairwise.hit_rate; None: no band), the lower number first.
+    pick_right calls it ONCE per group, with the CONTROL's field ("c"), for every arm."""
+    import bisect
+    order = sorted(range(len(rows)), key=lambda i: rows[i][field])
+    v = [rows[i][field] for i in order]
+    n = len(v)
+    out = []
+    for i in range(n):
+        c = v[i]
+        lo = bisect.bisect_right(v, c, i + 1)
+        if close is None:
+            hi = n
+        else:
+            hi = bisect.bisect_right(v, c + close, lo)
+            while hi < n and v[hi] - c <= close:
+                hi += 1
+            while hi > lo and v[hi - 1] - c > close:
+                hi -= 1
+        oi = order[i]
+        out.extend((oi, order[j]) for j in range(lo, hi))
+    return out
+
+
+def pick_right(rows, control: str, arms, close=_ABSENT, by: str | None = "season",
+               boot: int = PICK_RIGHT_BOOT, seed: int = PICK_RIGHT_SEED, group=None, cluster=None,
+               pts: str = "pts") -> dict:
+    """THE pick-right ("close calls right") comparison: the one implementation (owner, 29 Dec 2026).
+
+    rows: iterable of mappings with "season", "week", "pos", "pts" (actual fantasy points), a team-game
+        ("team", read as the team-game (season, week, team); without "team", "game" read as (season, game))
+        and one number per name in [control] + arms. `group(row)` overrides the pair group (default
+        (season, week, pos); e.g. a FLEX pool); `cluster(row)` overrides the team-game.
+    Rows missing the control number, any arm's number or pts are dropped for every arm alike (identical rows).
+    Pairs: every pair of rows in one group whose CONTROL numbers differ and lie within `close` points
+        (close left out: pairwise.CLOSE, 3.0; close=None: every pair whose control numbers differ). The set is built
+        ONCE (`_pairs` on the control's field) and the control and every arm are scored on it with
+        pairwise.hit. A pair whose two arm numbers are equal scores 0.5 for that arm (a coin), so the set
+        never shrinks per arm: every arm's n equals the control's pair count. Rows are sorted on a stable
+        key first, so input order never changes the answer.
+    by: the field whose values are the seasons (default "season"; None: all rows as one block, key "all").
+    SE: team-game clustered bootstrap within each block: the block's team-games are resampled with
+        replacement and a pair weighs the product of its two rows' team-game multiplicities (pairs are first
+        summed into (team-game, team-game) cells, then the cells are reweighted per draw). The draws are
+        seeded (random.Random(seed)), shared by every arm, deterministic. boot=0: se and z None.
+    Returns {"pairs": total pairs, "control_hit": the control's hit rate, "close": the band,
+             "arms": {arm: {"pooled": pooled(seasons), "pairs": total pairs,
+                            "seasons": {season: {"gain": arm hit - control hit (+ = arm better), "se", "z",
+                                                 "n": pairs, "hit_a": control hit rate, "hit_b": arm hit
+                                                 rate, "mae_a": 1 - hit_a, "mae_b": 1 - hit_b}}}}}
+    so each arm's "seasons" feeds pooled() and verdict() directly (pooled rounds gain to 4 decimals; its z
+    is computed before rounding)."""
+    import operator
+    import random
+    import statistics
+    import pairwise
+    if close is _ABSENT:
+        close = pairwise.CLOSE
+    arms = list(arms)
+    names = [control] + arms
+    group = group or _pick_group
+    cluster = cluster or _pick_cluster
+    blocks: dict = {}
+    for r in rows:
+        vals = [r.get(f) for f in names]
+        p = r.get(pts)
+        if p is None or any(x is None for x in vals):
+            continue
+        b = r.get(by) if by else "all"
+        rec = {"c": float(vals[0]), "p": float(p), "a": tuple(float(x) for x in vals[1:]), "k": cluster(r)}
+        rec.update(("a%d" % k, x) for k, x in enumerate(rec["a"]))
+        blocks.setdefault(b, {}).setdefault(group(r), []).append(rec)
+    hit = pairwise.hit
+    out_arms = {a: {"seasons": {}, "pairs": 0} for a in arms}
+    tot_pairs, tot_hits = 0, 0.0
+    rng = random.Random(seed)
+    na = len(arms)
+    for b in sorted(blocks, key=repr):
+        cl_index: dict = {}
+        cells: dict = {}
+        n_b, hc_b = 0, 0.0
+        for g in sorted(blocks[b], key=repr):
+            rs = sorted(blocks[b][g], key=lambda x: (x["c"], x["p"], x["a"], repr(x["k"])))
+            ks = [cl_index.setdefault(x["k"], len(cl_index)) for x in rs]
+            P = [x["p"] for x in rs]
+            C = [x["c"] for x in rs]
+            A = [[x["a"][k] for x in rs] for k in range(na)]
+            for i, j in _pairs(rs, "c", close):
+                pi, pj = P[i], P[j]
+                hc = hit(C[i], C[j], pi, pj)
+                ki, kj = ks[i], ks[j]
+                key = (ki, kj) if ki <= kj else (kj, ki)
+                cell = cells.get(key)
+                if cell is None:
+                    cell = cells[key] = [0] + [0.0] * na
+                cell[0] += 1
+                hc_b += hc
+                for k in range(na):
+                    ak = A[k]
+                    h = hit(ak[i], ak[j], pi, pj)
+                    cell[k + 1] += (0.5 if h is None else h) - hc
+        n_b = sum(c[0] for c in cells.values())
+        tot_pairs += n_b
+        tot_hits += hc_b
+        keys = sorted(cells)
+        ia = [k[0] for k in keys]
+        ib = [k[1] for k in keys]
+        cnt = [cells[k][0] for k in keys]
+        dif = [[cells[k][a + 1] for k in keys] for a in range(na)]
+        draws = [[] for _ in range(na)]
+        ncl = len(cl_index)
+        for _ in range(boot if n_b else 0):
+            m = [0] * ncl
+            for _ in range(ncl):
+                m[rng.randrange(ncl)] += 1
+            w = [m[x] * m[y] for x, y in zip(ia, ib)]
+            wn = sum(map(operator.mul, w, cnt))
+            if not wn:
+                continue
+            for a in range(na):
+                draws[a].append(sum(map(operator.mul, w, dif[a])) / wn)
+        if not n_b:
+            continue
+        hit_a = hc_b / n_b
+        for a, name in enumerate(arms):
+            gain = sum(dif[a]) / n_b
+            se = statistics.stdev(draws[a]) if len(draws[a]) > 1 else None
+            if se is None:
+                z = None
+            elif se == 0:
+                z = 0.0 if gain == 0 else None
+            else:
+                z = gain / se
+            hit_b = hit_a + gain
+            out_arms[name]["seasons"][b] = {"gain": gain, "se": se, "z": z, "n": n_b, "hit_a": hit_a,
+                                            "hit_b": hit_b, "mae_a": 1 - hit_a, "mae_b": 1 - hit_b}
+            out_arms[name]["pairs"] += n_b
+    for name in arms:
+        out_arms[name]["pooled"] = pooled(out_arms[name]["seasons"])
+    return {"pairs": tot_pairs, "control_hit": (tot_hits / tot_pairs) if tot_pairs else None,
+            "close": close, "arms": out_arms}

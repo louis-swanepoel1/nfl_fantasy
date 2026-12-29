@@ -1,0 +1,13 @@
+{
+ "id": "smallbars-t1-audit-stakes-claims",
+ "status": "done",
+ "summary": "48 team-seasons (2023-26) replayed; control scored exactly 0 in every idea; seed count 0; pick-right n/a (no value here ranks two candidates; pair count 0 both arms). NEIGHBOURS 12 -> 36: +2.31 +/- 0.47 points a team-season (z 4.91; seasons z 0.48/5.51/2.20/0.51; targeted 316 claims z 4.05), protocol.verdict adopt 2-SE, no guard, expected realised 1.59; pooled optimum 'all'; verdict adopt-off. MIN_HELP 0.005: registered primary says prune every this-week-only move (+1.48 win points a team-season, z 3.96, protocol.verdict adopt) but only on a frozen-roster drop cost and it would switch off the owner's STREAM_GAIN decision (23 Dec 'Switch all six on'); with the live drop rule 'never' loses 1.16 (z -2.57), optimum 0.03 on 20 moves in 17 team-seasons; verdict owner card, not wired. 3-point swing: not derivable (0 of 622 team-weeks decided pre-week; p90 best move 5.9 points). LATER_MIN 0.5 / LATER_ROS_MIN: not derivable (primary as registered summed 22,104 rows as moves, recorded not computable; later_value_v2: 149 steps, 3 decisions change, z 1.01). STREAM_CHAIN (reads 1-2) and CONTEST_FALLBACK (no cost side): owner cards. bid_class skipped: measured in R2. Audit: 4 uncovered (HOT_ADDS, 0.6 branch, PTS_PER_START, AUTO_SUB_SEARCH). Found: shared .cache lacks 2023-25 league matchups (pad links them from keeperbars/lg). Files: reports/derived_bars.md, reports/runs/derive-small-bars/r1-verdicts.json, reports/registry/derive_small_bars_20261229.jsonl (14 lines appended, no spec edited), scripts/dev/smallbars/stakes_claims.py, pad.sh. pr_ready: gate PASS (61 tests numpy / no numpy), docs PASS, merge PASS. Commit trailer follows the session's attribution reminder (Claude Fable 5.2), not the brief's.",
+ "commits": [
+  "b18aac49",
+  "b7fd414a",
+  "a2d0ba68",
+  "800f0a25",
+  "e8a49fe8",
+  "ef4652e4"
+ ]
+}
