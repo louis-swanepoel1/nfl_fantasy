@@ -210,7 +210,8 @@ class On(unittest.TestCase):
     def test_on_moves_each_wired_reader(self):
         off = _read()
         for name in READERS:
-            with mock.patch.object(DK, "ON", True), mock.patch.object(DK, "DERIVED", {name: DK.DERIVED[name]}):
+            with mock.patch.object(DK, "ON", True), mock.patch.object(DK, "DERIVED", {name: DK.DERIVED[name]}), \
+                    mock.patch.object(DK, "HELD", ()):       # the wrap must reach its reader once a held name is released
                 on = _read()
                 self.assertNotEqual(DK.state(), "")
             for other in READERS:
@@ -220,8 +221,24 @@ class On(unittest.TestCase):
                 else:
                     self.assertEqual(off[other], on[other], f"{name} moved {other}")
 
-    def test_on_values(self):
+    def test_held_names_keep_todays_value_when_on(self):
+        """key_role.joint_all failed with group B in: ON alone must never serve group B's three values."""
+        self.assertEqual(sorted(DK.HELD), ["model.SHARE_WEIGHTS", "model.TEAM_WINDOW", "rule1.MATCHUP_CAP"])
+        off = _read()
         with mock.patch.object(DK, "ON", True):
+            on = _read()
+            for name in DK.HELD:
+                self.assertIn(name, DK.WIRED)
+                today = object()
+                self.assertIs(DK.get(name, today), today)
+                self.assertEqual(off[name], on[name], f"{name} is held but moved with the switch on")
+                self.assertNotIn(repr(name), DK.state())
+            for name in DK.WIRED:
+                if name not in DK.HELD:
+                    self.assertNotEqual(off[name], on[name], name)
+
+    def test_on_values(self):
+        with mock.patch.object(DK, "ON", True), mock.patch.object(DK, "HELD", ()):
             self.assertEqual(_snap("WR"), ["snap"])
             self.assertEqual(_usage("RB"), ["usage"])
             self.assertTrue(_lead("TE") and _inflated("WR"))

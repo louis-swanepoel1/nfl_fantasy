@@ -52,9 +52,10 @@ gain, -0.00% miss size, z -0.52, with 2024 clearly worse (z -2.15): a season-gua
 THE WHOLE SWITCH (key_role.joint_all, run once): every served-number value of groups A, B and C together, each season
 at its own nested picks, on the Base rows. Miss size +0.01% (z 0.42) but close-pair pick-right 54.34% -> 54.23%
 (z -1.19, under the -1 bar): the set did NOT pass together. Leaving any one group out passes; leaving group B out
-recovers the most (pick-right z +0.13), so group B is the one to leave out of a switch-on. Before ON is set, remove
-group B's three names (or more) from DERIVED. The returns gates (group A) are the only values here with a measured
-gain and were scored on their own rows (key_role.joint_A).
+recovers the most (pick-right z +0.13), so group B is the one to leave out of a switch-on. That is HELD below: a held
+name keeps today's value even with ON set, so the switch can never serve the set that failed its registered test.
+Releasing a held name needs its own registered pass with the rest on (and the owner's word). The returns gates
+(group A) are the only values here with a measured gain and were scored on their own rows (key_role.joint_A).
 """
 from __future__ import annotations
 
@@ -88,14 +89,19 @@ WIRED = ("spikes.SNAP_STEP", "spikes.SHARE_STEP", "returns.LEAD", "returns.INFLA
          "model.RB_CORE_SHARE", "model.RANK_RATIO", "model.RB_INFLATED_JUMP", "model.CORE_MIN_GAMES")
 
 
+# held back even when ON: key_role.joint_all (the whole switch) failed with group B in, and leaving group B out is the
+# registered leave-one-out run that recovers most (reports/research_key_role.md, "The whole switch")
+HELD = ("model.SHARE_WEIGHTS", "model.TEAM_WINDOW", "rule1.MATCHUP_CAP")
+
+
 def get(name: str, today):
-    """Today's value (the very object passed) while the switch is off; else the derived value.
+    """Today's value (the very object passed) while the switch is off or the name is held; else the derived value.
     A name with no derived value keeps today's."""
-    if not ON:
+    if not ON or name in HELD:
         return today
     return DERIVED.get(name, today)
 
 
 def state() -> str:
-    """The cache key of the switch: "" while off (today's keys unchanged), else the values on."""
-    return repr(sorted(DERIVED.items())) if ON else ""
+    """The cache key of the switch: "" while off (today's keys unchanged), else the values on (held names left out)."""
+    return repr(sorted((n, v) for n, v in DERIVED.items() if n not in HELD)) if ON else ""
