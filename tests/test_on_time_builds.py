@@ -12,6 +12,8 @@ reports/registry/on_time_builds.jsonl, primary on_time_builds (bars S1-S4 here; 
 - S3: decide on synthetic run lists; a synthetic week with the timer on time and GitHub 5 h 13 min late gives one
   counted build per firing (diagnostic on_time_builds_double_count).
 - S4: the slot job, the build job's dependence on it and the skip itself are each held by a test here.
+- train_blend.yml (TrainSlots, TrainDecide): the same for the weekly training; its slots are all its schedule crons,
+  and an earlier same-slot run counts when its train job succeeded or is still running (slot_gate.train_done).
 """
 import contextlib
 import io
@@ -362,6 +364,207 @@ class Replay(unittest.TestCase):
               f"(timer on time, GitHub {LATE} late)")
         self.assertEqual(per, 1.0)
         self.assertEqual({BD.firings(c, week0, week1) != [] for c in TODAY_REGULAR}, {True})
+
+
+
+# ------------------------------------------------------------------------------------------ train_blend.yml
+TRAIN = ROOT / ".github" / "workflows" / "train_blend.yml"
+TRAIN_WF = TRAIN.read_text()
+TRAIN_SLOTS = ["17 13 * 9-12 2", "17 13 * 9-12 3"]     # Tuesday's training and Wednesday's catch-up
+TUE = T(15, 13, 17)                                    # Tuesday 15 Dec 2026 13:17 UTC (15:17 SAST)
+
+
+def train_run(rid, event, created, slot=None, train="success", status="completed"):
+    """A train_blend.yml run dict with its jobs (slot job's step carries the slot; the train job's id is 'train')."""
+    jobs = []
+    if slot is not None:
+        jobs.append({"name": "slot", "status": "completed", "conclusion": "success",
+                     "steps": [{"name": "Set up job"}, {"name": SG.SLOT_STEP_NAME.format(slot)}]})
+    if train is not None:
+        jobs.append({"name": SG.TRAIN_JOB, "status": status, "conclusion": train if status == "completed" else None})
+    return {"id": rid, "event": event, "created_at": created.strftime("%Y-%m-%dT%H:%M:%SZ"), "jobs": jobs}
+
+
+class TrainSlots(unittest.TestCase):
+    """S1 for train_blend.yml: its slot input accepts exactly its own schedule crons; S4: the dedupe is wired."""
+
+    def setUp(self):
+        self.wf = load_yaml(TRAIN_WF)
+        self.jobs = self.wf["jobs"]
+
+    def test_slots_are_exactly_the_files_crons(self):
+        crons = [c["cron"] for c in self.wf["on"]["schedule"]]
+        self.assertEqual(SG.train_slots(TRAIN_WF), crons)
+        self.assertEqual(crons, TRAIN_SLOTS)
+        self.assertEqual(SG.WORKFLOWS["train_blend.yml"][0], TRAIN)
+        for c in crons:
+            SG.check(c, TRAIN_WF, "train_blend.yml")
+        for bad in ["17 13 * 9-12 4", "", "17 13 * * 2", "17 13 * 9-12 2 ", *TODAY_REGULAR]:
+            with self.assertRaises(ValueError, msg=bad):
+                SG.check(bad, TRAIN_WF, "train_blend.yml")
+        for c in crons:                                    # and board.yml never takes a training slot
+            with self.assertRaises(ValueError):
+                SG.check(c, WF)
+
+    def test_dispatch_has_a_slot_input_and_the_old_ones_unchanged(self):
+        inputs = self.wf["on"]["workflow_dispatch"]["inputs"]
+        self.assertEqual((inputs["slot"]["type"], inputs["slot"]["default"]), ("string", ""))
+        self.assertEqual(set(inputs), {"season", "week", "force", "slot"})
+        self.assertEqual((inputs["force"]["type"], inputs["force"]["default"]), ("boolean", "false"))
+
+    def test_the_slot_job(self):
+        job = self.jobs["slot"]
+        self.assertNotIn("name", job)
+        self.assertEqual(job["permissions"], {"actions": "read", "contents": "read"})
+        self.assertEqual(self.wf["permissions"], {"contents": "write"})     # the train job's push, unchanged
+        cond = job["if"]
+        for c in TRAIN_SLOTS:
+            self.assertTrue(ev(cond, schedule_ctx(c)), c)
+            self.assertTrue(ev(cond, slot_ctx(c)), c)
+        self.assertTrue(ev(cond, slot_ctx("17 13 * 9-12 4")))       # reaches the job, which fails it
+        self.assertFalse(ev(cond, slot_ctx("")))                     # an ordinary manual run: no slot job
+        step = next(s for s in job["steps"] if s.get("id") == "slot")
+        self.assertEqual(step["name"], SG.SLOT_STEP_NAME.format(SLOT_EXPR))
+        self.assertEqual(step["env"]["SLOT"], SLOT_EXPR)
+        self.assertEqual(step["env"]["SLOT_EVENT"], "${{ github.event_name }}")
+        self.assertEqual(step["env"]["GITHUB_TOKEN"], "${{ github.token }}")
+        self.assertEqual(step["run"], "python3 scripts/slot_gate.py --workflow train_blend.yml")
+        self.assertEqual(job["outputs"]["build"], "${{ steps.slot.outputs.build }}")
+        extra = step["env"]["SLOT_EXTRA"]
+        blank = {"inputs.season": "", "inputs.week": "", "inputs.force": False}
+        self.assertFalse(ev(extra, slot_ctx(TRAIN_SLOTS[0], **blank)))
+        for k, v in (("inputs.season", "2026"), ("inputs.week", "14"), ("inputs.force", True)):
+            self.assertTrue(ev(extra, slot_ctx(TRAIN_SLOTS[0], **{**blank, k: v})), k)
+
+    def test_the_train_job_waits_for_the_slot_decision(self):
+        t = self.jobs["train"]
+        self.assertEqual(t["needs"], "slot")
+        cond = t["if"]
+        self.assertEqual(cond, "${{ !cancelled() && (needs.slot.result == 'skipped' || needs.slot.outputs.build == 'true') }}")
+        cases = [
+            ({"needs.slot.result": "success", "needs.slot.outputs.build": "true"}, True),
+            ({"needs.slot.result": "success", "needs.slot.outputs.build": "false"}, False),
+            ({"needs.slot.result": "skipped"}, True),               # a manual run without a slot
+            ({"needs.slot.result": "failure"}, False),              # unknown slot: no training
+        ]
+        for ctx, want in cases:
+            self.assertEqual(bool(ev(cond, ctx)), want, ctx)
+
+    def test_a_slot_dispatch_trains_like_the_schedule_run(self):
+        # nothing in the train job reads the event: a slot dispatch with blank inputs takes the schedule's path
+        train_text = TRAIN_WF[TRAIN_WF.index("\n  train:\n"):]
+        self.assertNotIn("github.event_name", train_text)
+        self.assertNotIn("github.event.schedule", train_text)
+        self.assertNotIn("inputs.slot", train_text)
+
+    def test_the_concurrency_group_is_kept(self):
+        self.assertEqual(self.wf["concurrency"], {"group": "train-blend", "cancel-in-progress": "false"})
+
+
+class TrainDecide(unittest.TestCase):
+    """S3 for train_blend.yml: the late Tuesday cron after a same-slot dispatch trains nothing."""
+
+    SLOT = TRAIN_SLOTS[0]
+
+    def d(self, runs, now=TUE + LATE, event="schedule", me=999, **kw):
+        return SG.decide(self.SLOT, event, now, runs, me, done=SG.train_done, **kw)
+
+    def test_firing(self):
+        self.assertEqual(SG.firing(self.SLOT, TUE + LATE), TUE)
+        self.assertIsNone(SG.firing(self.SLOT, T(5, 13, 17, month=1, year=2027)))   # January: no firing
+
+    def test_skips_the_late_cron_after_a_same_slot_dispatch(self):
+        for status in ("completed", "in_progress"):
+            build, why = self.d([train_run(5, "workflow_dispatch", TUE + timedelta(seconds=4), self.SLOT,
+                                           status=status)])
+            self.assertFalse(build, f"{status}: {why}")
+
+    def test_trains_when_nothing_covers_it(self):
+        cases = {
+            "none": [],
+            "failed": [train_run(5, "workflow_dispatch", TUE + timedelta(seconds=4), self.SLOT, train="failure")],
+            "cancelled": [train_run(5, "workflow_dispatch", TUE + timedelta(seconds=4), self.SLOT, train="cancelled")],
+            "slot said no": [train_run(5, "workflow_dispatch", TUE + timedelta(seconds=4), self.SLOT, train="skipped")],
+            "Wednesday's slot": [train_run(5, "workflow_dispatch", TUE + timedelta(seconds=4), TRAIN_SLOTS[1])],
+            "last week's": [train_run(5, "workflow_dispatch", TUE - timedelta(days=7) + timedelta(seconds=4), self.SLOT)],
+            "a manual run": [train_run(5, "workflow_dispatch", TUE + timedelta(minutes=30))],
+        }
+        for name, runs in cases.items():
+            build, why = self.d(runs)
+            self.assertTrue(build, f"{name}: {why}")
+
+    def test_wednesday_catch_up_is_its_own_slot(self):
+        tue = train_run(5, "workflow_dispatch", TUE + timedelta(seconds=4), self.SLOT)
+        wed = SG.decide(TRAIN_SLOTS[1], "workflow_dispatch", TUE + timedelta(days=1, seconds=5), [tue], 6,
+                        done=SG.train_done)
+        self.assertTrue(wed[0], wed[1])
+
+    def test_fail_open_when_the_reader_raises(self):
+        def boom(_):
+            raise OSError("HTTP 502")
+        build, why = self.d([train_run(5, "workflow_dispatch", TUE + timedelta(seconds=4), self.SLOT)], jobs=boom)
+        self.assertTrue(build)
+        self.assertIn("fail-open", why)
+
+    def test_the_board_rule_is_not_the_train_rule(self):
+        # a successful train run has no build/deploy jobs: board_done would never count it
+        self.assertFalse(SG.board_done(train_run(5, "x", TUE, self.SLOT)["jobs"]))
+        self.assertTrue(SG.train_done(train_run(5, "x", TUE, self.SLOT)["jobs"]))
+
+    def _main(self, env, api, argv=("--workflow", "train_blend.yml"), now=TUE + LATE):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "out"
+            env = {"GITHUB_OUTPUT": str(out), "GITHUB_RUN_ID": "999", **env}
+            buf = io.StringIO()
+            with mock.patch.dict(os.environ, env, clear=False), contextlib.redirect_stdout(buf):
+                rc = SG.main(now=now, workflow_text=TRAIN_WF, api=api, argv=list(argv))
+            return rc, (out.read_text() if out.exists() else ""), buf.getvalue()
+
+    def test_main_reads_the_train_runs_and_skips(self):
+        runs = [train_run(5, "workflow_dispatch", TUE + timedelta(seconds=4), self.SLOT)]
+        paths = []
+
+        def api(p):
+            paths.append(p)
+            return {"workflow_runs": runs} if p == SG.TRAIN_RUNS_PATH else {"jobs": runs[0]["jobs"]}
+        rc, out, said = self._main({"SLOT_EVENT": "schedule", "SLOT": self.SLOT, "SLOT_EXTRA": ""}, api)
+        self.assertEqual((rc, out.strip()), (0, "build=false"), said)
+        self.assertEqual(paths[0], SG.TRAIN_RUNS_PATH)
+        self.assertEqual(SG.TRAIN_RUNS_PATH, "actions/workflows/train_blend.yml/runs?branch=main&per_page=100")
+
+    def test_main_trains_with_none_and_fails_open(self):
+        rc, out, _ = self._main({"SLOT_EVENT": "workflow_dispatch", "SLOT": self.SLOT, "SLOT_EXTRA": "false"},
+                                mock.Mock(return_value={"workflow_runs": []}), now=TUE + timedelta(seconds=5))
+        self.assertEqual((rc, out.strip()), (0, "build=true"))
+        rc, out, said = self._main({"SLOT_EVENT": "schedule", "SLOT": self.SLOT, "SLOT_EXTRA": ""},
+                                   mock.Mock(side_effect=OSError("HTTP 502")))
+        self.assertEqual((rc, out.strip()), (0, "build=true"))
+        self.assertIn("::warning::", said)
+
+    def test_main_refuses_an_unknown_slot_or_extra_inputs(self):
+        no_read = mock.Mock(side_effect=AssertionError("no API read expected"))
+        for env in ({"SLOT": "17 13 * 9-12 4", "SLOT_EXTRA": "false"}, {"SLOT": "10 4 * * *", "SLOT_EXTRA": "false"},
+                    {"SLOT": self.SLOT, "SLOT_EXTRA": "true"}):
+            rc, out, said = self._main({"SLOT_EVENT": "workflow_dispatch", **env}, no_read)
+            self.assertEqual((rc, out), (1, ""), env)
+            self.assertIn("::error::", said)
+        rc, _, said = self._main({"SLOT_EVENT": "schedule", "SLOT": self.SLOT}, no_read, argv=["--workflow", "x.yml"])
+        self.assertEqual(rc, 1)
+
+    def test_one_training_per_firing_over_the_season_end(self):
+        start, end = T(1, 0), T(1, 0, month=1, year=2027)         # December 2026: 5 Tuesdays, 5 Wednesdays
+        events = []
+        for c in TRAIN_SLOTS:
+            for f in BD.firings(c, start, end):
+                events += [(f + timedelta(seconds=5), "workflow_dispatch", c, f), (f + LATE, "schedule", c, f)]
+        runs, trained, rid = [], {}, 0
+        for t, event, c, f in sorted(events):
+            rid += 1
+            go, _ = SG.decide(c, event, t, list(reversed(runs)), rid, done=SG.train_done)
+            runs.append(train_run(rid, event, t, c, train="success" if go else "skipped"))
+            trained[f] = trained.get(f, 0) + bool(go)
+        self.assertEqual(len(trained), 10)
+        self.assertEqual(set(trained.values()), {1})
 
 
 if __name__ == "__main__":
