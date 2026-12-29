@@ -502,6 +502,8 @@ def write_params(kscratch: Path, lam_late: float, lam_early: float):
                                       "form": {"games": "share of his team's games", "ridge_games": lam_late, "ridge_games_early": lam_early, "floor": 4},
                                       "fitted": {"targets_before": 2026, "pairs": sum(x["n"] for x in late.values()),
                                                  "by": "scripts/dev/carrygames/carry_score.py params"}}, separators=(",", ":")))
+    import assets
+    assets.note_written(OUT_PARAMS)
 
 
 if __name__ == "__main__":

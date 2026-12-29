@@ -225,6 +225,8 @@ def main():
                          "of variance b_raw^2; an estimate at 1 SE keeps half, at 2 SE 80%, at 3 SE 90%")
     live["form"] = "mult = 1 + b x delta when |delta| >= threshold (b_up for upgrades, b_down for downgrades), capped"
     PARAMS.write_text(json.dumps(live, indent=1))
+    import assets
+    assets.note_written(PARAMS)
     rep["live_params"] = live
     OUT.write_text(json.dumps(rep, indent=1))
     for k, v in tab.items():

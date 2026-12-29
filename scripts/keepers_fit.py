@@ -325,6 +325,8 @@ def main():
               "fitted": {"built": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "pairs": len(rows),
                          "picks": len(pr)}}
     K.PARAMS_PATH.write_text(json.dumps(params, separators=(",", ":")))
+    import assets
+    assets.note_written(K.PARAMS_PATH)
     write_report(params, rule, held, repl, pr)
     print(json.dumps({k: v for k, v in params.items() if k != "pick_curve"}, indent=1))
 
@@ -625,6 +627,8 @@ def pack_dynasty(archive: Path, versions: Path | None = None, dest: Path = DYN_P
             d = K.dynasty_ranks(by_date[ok[-1]], fp2sl)
             out[str(s)] = {"date": ok[-1], "end": end, "ranks": d["ranks"]}
     dest.write_bytes(gzip.compress(json.dumps(out, separators=(",", ":")).encode()))
+    import assets
+    assets.note_written(dest)
     return out
 
 
@@ -707,6 +711,8 @@ def prospect_main():
                                            "rows": len(prows), "held_out": held, "features": K.PROSPECT_FEATURES,
                                            "extra": K.PROSPECT_EXTRA}}
     K.PARAMS_PATH.write_text(json.dumps(params, separators=(",", ":")))
+    import assets
+    assets.note_written(K.PARAMS_PATH)
     L = ["# Keepers: prospects (rookies and second-year players)\n",
          f"Built by `python scripts/keepers_fit.py prospect` ({time.strftime('%Y-%m-%d', time.gmtime())}). "
          "Why: the carryover model is fitted on players with 4+ games and fantasy-relevant points, so a rookie "

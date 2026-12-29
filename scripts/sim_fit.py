@@ -899,6 +899,8 @@ def write_params(rows: list[dict], pr: dict, t: dict) -> dict:
                         "built": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     sim.PARAMS_PATH.write_text(json.dumps(params, separators=(",", ":")))
     print(f"wrote {sim.PARAMS_PATH.relative_to(ROOT)} (through {s} W{w - 1})")
+    import assets
+    assets.note_written(sim.PARAMS_PATH)
     return {"through_week": w - 1, "corr": params["corr"]}
 
 

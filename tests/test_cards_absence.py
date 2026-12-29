@@ -38,6 +38,10 @@ LATER = (13, 15, 16, 17)
 S = fixtures.GSIS["11"]
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def _values(qb_row):
     def values(pid, pos, wk):
         if pid == "11":
@@ -173,6 +177,7 @@ class EveryCardIsPricedOnce(unittest.TestCase):
             self.assertFalse(any(f["code"] in ("absent", "returns") for f in by[pid]["flags"]), pid)
         self.assertEqual(_later(by["11"]["ros"]["weekly"]), _later(tw["11"]))
 
+    @needs_assets("data/returns_params.json")
     def test_an_absent_receiver_with_a_return_state_is_scaled_once(self):
         b, ctx, by, tw, raw = _board(with_waivers=True)                    # "9": WR, Out, knee (fixture)
         card = by["9"]
@@ -189,6 +194,7 @@ class EveryCardIsPricedOnce(unittest.TestCase):
         if "9" in rows:
             self.assertEqual(rows["9"]["ros"], card["ros"]["value"])
 
+    @needs_assets("data/returns_params.json")
     def test_no_return_state_gets_the_status_curve_once(self):
         """An RB/WR/TE returns.py can build no state for (no id match): the curve by status once the
         week's report has ruled him out; before it rules, the hurt reading by status (this game by
@@ -221,6 +227,7 @@ class EveryCardIsPricedOnce(unittest.TestCase):
                 self.assertAlmostEqual(k["ros"]["weekly"][w], raw["10"][w] * waivers.absent_share("Out", j), delta=0.011)
         _close(self, _later(k["ros"]["weekly"]), _later(tw["10"]), "K card vs trades")
 
+    @needs_assets("data/returns_params.json")
     def test_a_status_after_his_game_is_about_the_next_one(self):
         """He played this week's game and is ruled out now: his team's next game is game 0, as
         returns.py reads it (so a QB and a receiver in the same spot get the same Week 13)."""
@@ -437,6 +444,7 @@ def _unavailable(b):
 
 class FutureAndComingReadTheCard(unittest.TestCase):
 
+    @needs_assets("data/returns_params.json")
     def test_future_does_not_start_a_qb_his_card_prices_at_0(self):
         """Ruled out of Week 13 by its report after playing Week 12: priced at 0 and not started."""
         b, ctx, by, tw, raw = _board({"11": ("Out", "Knee")}, qb_row=_backup_qb, played=("11",), ruled={"11": 13})
@@ -462,6 +470,7 @@ class FutureAndComingReadTheCard(unittest.TestCase):
         coming13 = next(x for x in b["coming"]["weeks"] if x["week"] == 13)
         self.assertEqual(next(x for x in coming13["positions"] if x["pos"] == "QB")["have"], 0)
 
+    @needs_assets("data/returns_params.json")
     def test_a_qb_likelier_out_than_in_competes_on_his_priced_number(self):
         """The same QB before the Week 13 report rules (hurt in Week 12's game, any injury): his
         Week 13 is priced by his chance (value x chance, not 0, not priced twice). He competes for the
@@ -527,6 +536,7 @@ class FutureAndComingReadTheCard(unittest.TestCase):
         self.assertAlmostEqual(q["proj"], round(nine["ros"]["weekly"][first], 1), delta=0.051)
         self.assertGreater(q["proj"], 0.0)
 
+    @needs_assets("data/returns_params.json")
     def test_they_agree_when_a_starter_is_ruled_out_after_playing(self):
         _qb_served(self)                    # QB is not served by the real table (season rule, 24 Dec 2026)
         b, ctx, by, tw, raw = _board({"11": ("Out", "Knee"), "1": ("Out", "Concussion")}, qb_row=_backup_qb,

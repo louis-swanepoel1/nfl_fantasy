@@ -417,7 +417,7 @@ class TrainSlots(unittest.TestCase):
         job = self.jobs["slot"]
         self.assertNotIn("name", job)
         self.assertEqual(job["permissions"], {"actions": "read", "contents": "read"})
-        self.assertEqual(self.wf["permissions"], {"contents": "write"})     # the train job's push, unchanged
+        self.assertEqual(self.wf["permissions"], {"contents": "read"})      # blend-train is pushed to the private repo
         cond = job["if"]
         for c in TRAIN_SLOTS:
             self.assertTrue(ev(cond, schedule_ctx(c)), c)

@@ -667,9 +667,9 @@ def post_share(params: dict, pos: str, dim: str, split: dict) -> float | None:
 # ---------------------------------------------------------------------------
 # Runtime: everything for one player at one week
 # ---------------------------------------------------------------------------
-def load_params(path: Path = PARAMS_PATH) -> dict | None:
-    try:
-        return json.loads(path.read_text())
+def load_params(path: Path | None = None) -> dict | None:
+    try:        # PARAMS_PATH read at call time (a private asset: scripts/assets.py; missing reads as None)
+        return json.loads(Path(path or PARAMS_PATH).read_text())
     except (OSError, ValueError):
         return None
 

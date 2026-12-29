@@ -25,4 +25,7 @@ if __name__ == "__main__":
            "fitted": {"season": s, "through_week": w, "rows": len(rows), "from_season": min(r["s"] for r in rows)},
            "note": "scripts/dev/pcalib/params.py; reports/play_chance_calib.md"}
     (ROOT / "data" / "play_calib.json").write_text(json.dumps(out, indent=1) + "\n")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import assets
+    assets.note_written(ROOT / "data" / "play_calib.json")
     print(out)

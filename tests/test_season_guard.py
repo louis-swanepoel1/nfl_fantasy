@@ -25,6 +25,10 @@ RULE = {"kind": "monitor", "min_weeks": 6, "z": "protocol.SEASON_BLOCK_Z", "rows
 TEAMS = [f"T{i:02d}" for i in range(32)]
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def rows(weeks, harm=lambda w: 0.0, seed=1, games=8, per=3, sd=4.0, level=False, mirror=False):
     """Graded rows (week, cluster, off, on, actual): `games` team-games a week, `per` rows each. on = off pushed
     away from the actual by harm(w) (+ a little noise), so harm > 0 = the change misses by more. level: on == off.
@@ -648,6 +652,7 @@ class LedgerKinds(unittest.TestCase):
         self.assertEqual([e["id"] for e in doc["changes"]], ["own_switch_pos"])
         self.assertEqual(doc["changes"][0]["seasons"]["2026"]["missing_weeks"], [4])
 
+    @needs_assets("data/returns_params.json")
     def test_flag_switches_nothing_off(self):
         files = [ROOT / "data" / "returns_params.json", ROOT / "data" / "own_switch.json", ROOT / "scripts" / "with_without.py"]
         before = [f.read_bytes() for f in files]

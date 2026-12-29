@@ -24,6 +24,10 @@ PARAMS = {
 }
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def rec(pid, adp, pos="WR", first="A", last="B", **extra):
     """One Sleeper season-projection record, with projected points beside the ADP (as Sleeper serves it)."""
     stats = {"adp_ppr": adp, "adp_half_ppr": adp + 1, "adp_std": 999.0, "pts_ppr": 250.0, "pts_half_ppr": 220.0,
@@ -352,6 +356,7 @@ class Build(unittest.TestCase):
     def tearDown(self):
         DB._download = self._dl
 
+    @needs_assets()
     def test_end_to_end_offline(self):
         files = {"RB": [rec("p2", 2.0, pos="RB")], "WR": [rec("p1", 30.0), rec("p3", 50.0)]}
         DB._download = lambda url: files.get(url.split("position%5B%5D=")[1].split("&")[0], [])
