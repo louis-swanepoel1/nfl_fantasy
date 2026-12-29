@@ -3315,8 +3315,8 @@ function buildStatus(b) {
   const late = (nowMs() - due) / 3600000;
   const tone = !isFinite(late) ? "bad" : late <= BUILD_OK_H ? "good" : late <= BUILD_FAR_H ? "warn" : "bad";
   const gen = b && typeof b.generated_at === "string" && isFinite(Date.parse(b.generated_at)) ? when(b.generated_at) : "";
-  const last = gen ? `last update ${gen} SAST` : "build time unknown";
-  const words = tone === "good" ? "Up to date" : `${tone === "warn" ? "A little behind" : "Far behind"}: ${last}`;
+  // one line at 360 px with the longest time when() prints ("Wed, 16 Sept, 23:59"): the state, then the build time
+  const words = tone === "good" ? "Up to date" : `${tone === "warn" ? "A little behind" : "Far behind"} · ${gen ? `${gen} SAST` : "build time unknown"}`;
   return `<p class="bstatus ${tone}" id="build-status" role="status"><span class="bdot" aria-hidden="true"></span>${esc(words)}</p>`;
 }
 const pctCell = x => isNum(x) ? (x > 0 ? "+" : "") + x.toFixed(1) + "%" : "–";

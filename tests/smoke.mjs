@@ -28,7 +28,7 @@ const [root, label = "board", expectJson = "{}"] = process.argv.slice(2);
 //   "exact": {"css selector": exact number of matches},
 //   "text": {"css selector": ["substring", ...]}, "notext": {"css selector": ["substring", ...]},
 //   "buildStatus": {"want": "good"|"warn"|"bad", "shots": dir, "colour": "green"} (the build status flow; with
-//   "buildStatusOnly": true the full view loop is skipped),
+//   "buildStatusOnly": true the full view loop is skipped; "bsWordsAny": true skips the words pattern),
 //   "shots": "dir" (save a full-page phone screenshot of each view, light and dark),
 //   "url": "?team=4" (open the page with this query; default the plain page),
 //   "board": "boards/4.json" (the board the checks read, under data/; default board.json),
@@ -334,7 +334,8 @@ const bsWant = (b, now) => {
   const late = (now - due) / 3600000;
   return !isFinite(late) ? "bad" : late <= BS_OK_H ? "good" : late <= BS_FAR_H ? "warn" : "bad";
 };
-const BS_WORDS = { good: /^Up to date$/, warn: /^A little behind: (last update \S.* SAST|build time unknown)$/, bad: /^Far behind: (last update \S.* SAST|build time unknown)$/ };
+// The words carry the state without colour: the owner's "a little behind" / "far behind", then the build time in SAST.
+const BS_WORDS = { good: /^Up to date$/, warn: /^A little behind · (\S.* SAST|build time unknown)$/, bad: /^Far behind · (\S.* SAST|build time unknown)$/ };
 const lum = rgb => { const c = rgb.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 async function buildStatusCheck(page, tag, b, want) {
@@ -347,20 +348,35 @@ async function buildStatusCheck(page, tag, b, want) {
     const dot = el.querySelector(".bdot");
     return { id: el.id, role: el.getAttribute("role"), cls: el.className, text: el.textContent.replace(/\s+/g, " ").trim(),
       color: rgb(getComputedStyle(el).color), bg: bg.slice(0, 3), dot: dot ? rgb(getComputedStyle(dot).backgroundColor).slice(0, 3) : null,
-      dotHidden: dot ? dot.getAttribute("aria-hidden") : null, h: el.getBoundingClientRect().height, w: el.getBoundingClientRect().width };
+      dotHidden: dot ? dot.getAttribute("aria-hidden") : null, h: el.getBoundingClientRect().height, w: el.getBoundingClientRect().width,
+      ...(() => {   // one line: the text's line boxes (distinct tops of a range over it) and the box's height vs one line
+        const cs = getComputedStyle(el), texts = [...el.childNodes].filter(n => n.nodeType === 3);
+        const rects = texts.flatMap(n => { const r = document.createRange(); r.selectNodeContents(n); return [...r.getClientRects()]; }).filter(r => r.width > 0 && r.height > 0);
+        const lines = new Set(rects.map(r => Math.round(r.top))).size;
+        const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+        const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4;
+        const textW = texts.reduce((w, n) => { const r = document.createRange(); r.selectNodeContents(n); return w + r.getBoundingClientRect().width; }, 0);
+        const inner = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        const used = textW + (dot ? dot.getBoundingClientRect().width + (parseFloat(cs.columnGap) || 0) : 0);
+        return { lines, oneLineH: lh + pad, fontPx: parseFloat(cs.fontSize), spare: Math.round(inner - used), vw: window.innerWidth };
+      })() };
   });
   if (!got || got.id !== "build-status") { fail.push(`${tag}: How this works doesn't start with the build status line (${got ? got.id || got.cls : "empty"})`); return; }
   const exp = want || bsWant(b, Date.now());
   const state = ["good", "warn", "bad"].find(s => got.cls.split(/\s+/).includes(s));
   if (state !== exp) fail.push(`${tag}: build status is "${state}" ("${got.text}"), expected "${exp}" (due ${b && b.build_due_utc})`);
-  if (!BS_WORDS[exp].test(got.text)) fail.push(`${tag}: build status words "${got.text}" don't say "${exp}"`);
+  // expect.bsWordsAny (test_build_status_breaks only): skip the words pattern so the one-line check alone must catch a break
+  if (!expect.bsWordsAny && !BS_WORDS[exp].test(got.text)) fail.push(`${tag}: build status words "${got.text}" don't say "${exp}"`);
   if (got.role !== "status") fail.push(`${tag}: the build status line has no role=status`);
   if (!got.dot || got.dotHidden !== "true") fail.push(`${tag}: the build status line has no aria-hidden dot`);
+  // one line at every width (360 and 390 px): taller than line-height plus padding, or two line boxes, fails
+  if (got.lines > 1 || got.h > got.oneLineH + 1) fail.push(`${tag}: the build status line is taller than one line at ${got.vw}px (${got.lines} lines, ${got.h.toFixed(1)}px vs ${got.oneLineH.toFixed(1)}px): "${got.text}"`);
+  if (got.fontPx !== 13) fail.push(`${tag}: the build status line is ${got.fontPx}px, not 13px`);
   if (got.text.length > 140 || (got.text.match(/[.!?](\s|$)/g) || []).length > 2) fail.push(`${tag}: the build status line is over the cap: "${got.text}"`);
   const tr = ratio(got.color.slice(0, 3), got.bg), dr = got.dot ? ratio(got.dot, got.bg) : 0;
   if (tr < 4.5) fail.push(`${tag}: build status words at ${tr.toFixed(2)}:1, under 4.5:1`);
   if (dr < 3) fail.push(`${tag}: build status dot at ${dr.toFixed(2)}:1, under 3:1`);
-  return { state, text: got.text, text_ratio: +tr.toFixed(2), dot_ratio: +dr.toFixed(2) };
+  return { state, text: got.text, text_ratio: +tr.toFixed(2), dot_ratio: +dr.toFixed(2), width: got.vw, lines: got.lines, spare_px: got.spare };
 }
 // The main page's views (This week, Waivers, Start/Sit, Wrap, League, Trades) never carry the old warning.
 async function noOldWarning(page, tag) {
@@ -368,12 +384,13 @@ async function noOldWarning(page, tag) {
   if (OLD_WARN.test(t)) fail.push(`${tag}: the main page still shows "${t.match(OLD_WARN)[0]}"`);
 }
 // expect.buildStatus = {want: "good"|"warn"|"bad", shots: dir, colour: name}: a quick flow, both themes: every main
-// view without the old warning, then How this works' first line (screenshot status-<colour>-<theme>.png).
+// view without the old warning, then How this works' first line (screenshot status-<colour>-<theme>-<width>.png).
+// Both phone widths (360x640, 390x664), both themes; the line must stay one line at each.
 async function buildStatusFlow(B) {
-  for (const scheme of ["light", "dark"]) {
-    const ctx = await browser.newContext({ ...devices["iPhone 13"], colorScheme: scheme, timezoneId: "Africa/Johannesburg" });
+  for (const [vw, vh] of [[360, 640], [390, 664]]) for (const scheme of ["light", "dark"]) {
+    const ctx = await browser.newContext({ ...devices["iPhone 13"], viewport: { width: vw, height: vh }, colorScheme: scheme, timezoneId: "Africa/Johannesburg" });
     const page = await ctx.newPage();
-    const tag = `${scheme}/build-status`;
+    const tag = `${scheme}/${vw}/build-status`;
     page.on("pageerror", e => fail.push(`${tag}: JS error: ${e.message}`));
     await page.goto(`http://127.0.0.1:${port}/`);
     await page.waitForFunction(() => !document.getElementById("subtitle").textContent.startsWith("Loading"));
@@ -390,8 +407,8 @@ async function buildStatusFlow(B) {
     const r = await buildStatusCheck(page, tag, board, B.want);
     const o = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (o > 1) fail.push(`${tag}: page scrolls sideways by ${o}px`);
-    if (r) console.log(`build-status ${scheme}: ${JSON.stringify(r)}`);
-    if (B.shots) await page.screenshot({ path: path.join(B.shots, `status-${B.colour || r.state}-${scheme}.png`) });
+    if (r) console.log(`build-status ${scheme} ${vw}: ${JSON.stringify(r)}`);
+    if (B.shots) await page.screenshot({ path: path.join(B.shots, `status-${B.colour || (r && r.state)}-${scheme}-${vw}.png`) });
     await ctx.close();
   }
 }

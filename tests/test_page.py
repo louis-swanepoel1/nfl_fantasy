@@ -3272,13 +3272,17 @@ class Page(unittest.TestCase):
             "notext": {"#alerts": ["update may have failed"]}}, files)
 
     # ---- Build status (owner, 28 Dec 2026; scripts/build_due.py, board.build_due_utc) ----
-    def status_board(self, due_h: float | None, age_h: float = 2.0, raw=None) -> dict:
+    LONGEST_GEN, LONGEST_SAST = "2026-09-16T21:59:00Z", "Wed, 16 Sept, 23:59 SAST"
+
+    def status_board(self, due_h: float | None, age_h: float = 2.0, raw=None, raw_gen=None) -> dict:
         """The fixture board built age_h hours ago, its next scheduled build due_h hours ago (None: field left out;
-        raw: the field's literal value)."""
+        raw: the field's literal value; raw_gen: generated_at's literal value)."""
         now = datetime.now(timezone.utc)
         iso = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
         b = build_board(fixtures.inputs())
         b["generated_at"] = iso(now - timedelta(hours=age_h))
+        if raw_gen is not None:
+            b["generated_at"] = raw_gen
         b.pop("build_due_utc", None)
         if raw is not None:
             b["build_due_utc"] = raw
@@ -3292,18 +3296,23 @@ class Page(unittest.TestCase):
         "Build time unknown" for a board 2 h or 40 h old; How this works starts with one status line read from
         board.build_due_utc: green to due + 1 h, orange to due + 6 h, red beyond, red when the field is missing or
         garbage, green when due is still ahead even on a 20 h old board; words carry the state, 4.5:1 words and 3:1
-        dot, light and dark (smoke.mjs buildStatusCheck). SHOTS_DIR saves status-<colour>-<theme>.png."""
+        dot, light and dark (smoke.mjs buildStatusCheck). One line at 360x640 and 390x664 (chief of staff, 29 Dec 2026:
+        the round-1 orange words wrapped at 390 px), the longest time the page prints ("Wed, 16 Sept, 23:59") included.
+        SHOTS_DIR saves status-<colour>-<theme>-<width>.png."""
         shots = os.environ.get("SHOTS_DIR") or None
         cases = [("green", "good", self.status_board(0.5, 2.0), "Up to date"),
-                 ("orange", "warn", self.status_board(3.0, 5.0), "A little behind: last update"),
-                 ("red", "bad", self.status_board(8.0, 40.0), "Far behind: last update"),
+                 ("orange", "warn", self.status_board(3.0, 5.0), "A little behind · "),
+                 ("red", "bad", self.status_board(8.0, 40.0), "Far behind · "),
                  # either side of each cut-off, so a one-hour move of BUILD_OK_H or BUILD_FAR_H fails
-                 ("orange 1.5 h", "warn", self.status_board(1.5, 3.0), "A little behind: last update"),
-                 ("orange 5.5 h", "warn", self.status_board(5.5, 7.0), "A little behind: last update"),
-                 ("red 6.5 h", "bad", self.status_board(6.5, 8.0), "Far behind: last update"),
-                 ("missing", "bad", self.status_board(None, 2.0), "Far behind: last update"),
+                 ("orange 1.5 h", "warn", self.status_board(1.5, 3.0), "A little behind · "),
+                 ("orange 5.5 h", "warn", self.status_board(5.5, 7.0), "A little behind · "),
+                 ("red 6.5 h", "bad", self.status_board(6.5, 8.0), "Far behind · "),
+                 ("missing", "bad", self.status_board(None, 2.0), "Far behind · "),
                  ("garbage", "bad", self.status_board(None, 2.0, raw="soon"), "Far behind"),
-                 ("ahead", "good", self.status_board(-3.0, 20.0), "Up to date")]
+                 ("ahead", "good", self.status_board(-3.0, 20.0), "Up to date"),
+                 # the longest time when() prints (a Wednesday in September, 23:59 SAST), orange and red
+                 ("orange longest", "warn", self.status_board(3.0, raw_gen=self.LONGEST_GEN), f"A little behind · {self.LONGEST_SAST}"),
+                 ("red longest", "bad", self.status_board(8.0, raw_gen=self.LONGEST_GEN), f"Far behind · {self.LONGEST_SAST}")]
         for colour, want, b, words in cases:
             with self.subTest(colour):
                 self.render(b, f"build status {colour}", {
@@ -3312,7 +3321,7 @@ class Page(unittest.TestCase):
         no_time = self.status_board(None, 2.0)
         no_time["generated_at"] = "not a time"
         self.render(no_time, "build status no time", {"buildStatus": {"want": "bad"}, "buildStatusOnly": True,
-                                                       "text": {"#about #build-status": ["Far behind: build time unknown"]}})
+                                                       "text": {"#about #build-status": ["Far behind · build time unknown"]}})
 
     def test_build_status_breaks(self):
         """Each colour boundary moved once, and the old warning put back, fails the smoke test."""
@@ -3331,6 +3340,17 @@ class Page(unittest.TestCase):
             with self.subTest(name):
                 out = self.run_smoke(b, f"build status break: {name}", {"buildStatus": {"want": want}, "buildStatusOnly": True}, page=page)
                 self.assertNotEqual(out.returncode, 0, f"{name} passed")
+        # Bar W: the round-1 words back (they wrapped at 390 px) fail on the one-line check itself, the smoke's words
+        # pattern widened to accept them so only the height can catch it.
+        round1 = lambda h: h.replace(  # noqa: E731
+            '`${tone === "warn" ? "A little behind" : "Far behind"} · ${gen ? `${gen} SAST` : "build time unknown"}`',
+            '`${tone === "warn" ? "A little behind" : "Far behind"}: ${gen ? `last update ${gen} SAST` : "build time unknown"}`')
+        for colour, want, due in (("orange", "warn", 3.0), ("red", "bad", 8.0)):
+            with self.subTest(f"round-1 words {colour}"):
+                out = self.run_smoke(self.status_board(due, raw_gen=self.LONGEST_GEN), f"build status break: round-1 words {colour}",
+                                     {"buildStatus": {"want": want}, "buildStatusOnly": True, "bsWordsAny": True}, page=round1)
+                self.assertNotEqual(out.returncode, 0, f"round-1 {colour} words passed")
+                self.assertIn("taller than one line", out.stdout + out.stderr)
 
     # ---- Playoff weeks 15-17 (board.bracket, league_odds.bracket; reports/playoff_page.md) ----
     # Synthetic boards in the shapes the build writes (scripts/bracket.py, bracket_odds.py): the fixture board
