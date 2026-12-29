@@ -61,9 +61,11 @@ P_BINS = [(0, .02), (.02, .05), (.05, .10), (.10, .15), (.15, .20), (.20, .25), 
 APPROX = {
     "drop": ("live: the cheapest drop candidate in DropCost's order (rest-of-season lineup loss over the free-agent floor "
              "plus keeper loss; a possible keeper is never a drop; none with an open spot). Replay: the roster's RB/WR/TE "
-             "who did not start the week before W, not a possible keeper (keepers.possible on his replayed row), lowest "
-             "walk-forward projection for week W, then lowest option; QB, K and DEF are never the drop; an open spot = "
-             "fewer players than the league's roster_positions. No free-agent floor and no weekly DropCost."),
+             "who did not start the week before W, not a possible keeper (keepers.possible on his replayed row), with the "
+             "lowest cost = his projected loss to the six skill spots over weeks W-17 (walk-forward projections, Weeks "
+             "15-17 at 1.5x, each week's own roster) + keepers.keeper_losses on the replayed rows, then lowest option; "
+             "QB, K and DEF are never the drop; an open spot = fewer players than the league's roster_positions. No "
+             "free-agent floor under the spots, no QB/K/DEF spots."),
     "cheap_gate": (f"live: a suggestion needs the drop to cost under half a point of playoff odds (stakes.week_values). "
                    f"Replay: the drop's projected six-spot lineup loss over weeks W-17 under {CHEAP_PTS} points (league "
                    "odds are not replayed)."),
@@ -89,6 +91,31 @@ def _patch(scratch: Path):
         SF.sleeper_json = cached
         urllib.request.urlopen = no_net
     SC._offline = offline
+    # Week 1 of 2020-25 is not in the shared cache: this job's own copies (scratch/stats), as task 1 read them.
+    ws, rr = KF.week_stats, KF._raw_rows
+
+    def own(season, week):
+        f = scratch / "stats" / f"sim_stats_{season}_{week}.json"
+        shared = KF.CACHE / f"sleeper_root_stats_nfl_{season}_{week}_season_type_regular.json"
+        return json.loads(f.read_text()) if (not shared.exists() and f.exists()) else None
+
+    def week_stats(season, week):
+        rows = own(season, week)
+        return ws(season, week) if rows is None else {r["player_id"]: r.get("stats") or {} for r in rows if r.get("player_id")}
+
+    def raw_rows(season, week):
+        rows = own(season, week)
+        return rr(season, week) if rows is None else rows
+    KF.week_stats, KF._raw_rows = week_stats, raw_rows
+
+    def drafts():                                   # keepers_fit.drafts from the shared cache's draft files
+        out = {}
+        c = R.Cache(ROOT / ".cache")
+        for f in sorted((ROOT / ".cache").glob("sleeper_draft_*_picks.json")):
+            d, pk = c._read(f.name.replace("_picks", "")), c._read(f.name)
+            out[int(d["season"])] = {"draft": d, "picks": pk}
+        return out
+    KF.drafts = drafts
     read0 = R.Cache._read
 
     def read(self, name):
@@ -197,22 +224,29 @@ def prep(scratch: Path):
                     mine = [x for x in (krow(p, rid) for p in sorted(rosters[rid]) if p in pj) if x is not None]
                     byid = {x["id"]: x for x in mine}
                     open_spot = len(rosters[rid]) < size
-                    cand = sorted((pool[p][0] if p in pool else 0.0, (byid.get(p) or {}).get("option") or 0.0, p)
+                    kl = K.keeper_losses(mine)
+
+                    def spot(d):
+                        """(DropCost-weighted projected loss, projected loss, realised loss) of the six skill
+                        spots without d, weeks W-17, each week's own roster while he was still on it."""
+                        wl = pl = rl = 0.0
+                        for w in range(W, 18):
+                            pw, m = skill.get((s, w)), {x["roster_id"]: x for x in (mu.get(w) or [])}.get(rid)
+                            if not pw or not m or d not in (m.get("players") or []):
+                                continue
+                            mr = B.rows_of(m["players"], pw)
+                            V1, A1, _, _ = B.lineup(mr)
+                            V0, A0, _, _ = B.lineup([p for p in mr if p[3] != d])
+                            rl += A1 - A0
+                            pl += V1 - V0
+                            wl += (V1 - V0) * (1.5 if w >= 15 else 1.0)
+                        return wl, pl, rl
+                    cand = sorted((spot(p)[0] + kl.get(p, 0.0), (byid.get(p) or {}).get("option") or 0.0, p)
                                   for p in rosters[rid] if p not in starters[rid]
                                   and (players.get(p) or {}).get("position") in ("RB", "WR", "TE")
                                   and not (byid.get(p) or {}).get("possible"))
                     drop = None if open_spot or not cand else cand[0][2]
-                    real = projl = 0.0
-                    if drop is not None:
-                        for w in range(W, 18):
-                            pw, m = skill.get((s, w)), {x["roster_id"]: x for x in (mu.get(w) or [])}.get(rid)
-                            if not pw or not m or drop not in (m.get("players") or []):
-                                continue
-                            mr = B.rows_of(m["players"], pw)
-                            V1, A1, _, _ = B.lineup(mr)
-                            V0, A0, _, _ = B.lineup([p for p in mr if p[3] != drop])
-                            real += A1 - A0
-                            projl += V1 - V0
+                    _, projl, real = spot(drop) if drop is not None else (0.0, 0.0, 0.0)
                     out.append({"s": s, "W": W, "rid": rid, "mine": mine, "drop": drop, "open": open_spot,
                                 "no_drop": drop is None and not open_spot, "drop_real": max(real, 0.0),
                                 "drop_proj": projl, "n_fa": len(fas)})
@@ -319,7 +353,7 @@ def lab(v):
     return "never" if v >= 1e8 else v
 
 
-def analyse(RP: Replay, name, grid, ext, ctl, obj, shown, dist, week_obj):
+def analyse(RP: Replay, name, grid, ext, ctl, obj, shown, dist, week_obj, steps=None, loo=None):
     """The three readings and the verdict for one value (or pair). obj(v) -> per team-season objective;
     shown(v) -> per team-week frozenset of what the page shows; week_obj(v) -> per team-week objective."""
     seas, ts = RP.seas, RP.ts
@@ -327,9 +361,10 @@ def analyse(RP: Replay, name, grid, ext, ctl, obj, shown, dist, week_obj):
     O = {v: obj(v) for v in allv}
     base = O[ctl]
 
-    def pick(train, cands):
+    def pick(train, cands, O_=None):
+        O_ = O if O_ is None else O_
         m = np.isin(seas, train)
-        return max(cands, key=lambda v: (round(float(O[v][m].mean()), 9), -dist(v, ctl), [-x for x in (v if isinstance(v, tuple) else (v,))]))
+        return max(cands, key=lambda v: (round(float(O_[v][m].mean()), 9), -dist(v, ctl), [-x for x in (v if isinstance(v, tuple) else (v,))]))
     out = {"control": ctl, "control_scores": float(np.abs(O[ctl] - base).max()), "grid": [lab(v) if not isinstance(v, tuple) else v for v in grid],
            "extended": [lab(v) if not isinstance(v, tuple) else v for v in ext if v not in grid], "team_seasons": len(ts),
            "control_points_a_team_season": {"pooled": rd(base.mean()), **{str(s + 1): rd(base[seas == s].mean()) for s in ORIGINS}}}
@@ -355,25 +390,32 @@ def analyse(RP: Replay, name, grid, ext, ctl, obj, shown, dist, week_obj):
     out["plateau_centre"] = [lab(float(np.median([comp(v, k) for v in within]))) for k in range(len(ctl) if isinstance(ctl, tuple) else 1)]
     out["control_in_plateau"] = ctl in within
     # nested walk-forward
-    picks = {2024: pick([2023], allv), 2025: pick([2023, 2024], allv)}
+    # each step's own objective (the suggestion bar is scored at the list values that step picked); default: obj
+    train_of = {2024: [2023], 2025: [2023, 2024]}
+    fn = {s: (steps or {}).get(s, (obj, shown, week_obj)) for s in train_of}
+    Os = {s: (O if s not in (steps or {}) else {v: fn[s][0](v) for v in allv}) for s in train_of}
+    picks = {s: pick(train_of[s], allv, Os[s]) for s in train_of}
     out["nested_picks"] = {str(s + 1): picks[s] for s in picks}
     out["proposed"] = opt                                         # the value 2023-25 pick
-    out["loo_2023"] = pick([2024, 2025], allv)
+    Ol = O if loo is None else {v: loo[0](v) for v in allv}
+    out["loo_2023"] = pick([2024, 2025], allv, Ol)
     d = np.zeros(len(ts))
     for s, v in picks.items():
-        d[seas == s] = (O[v] - base)[seas == s]
+        d[seas == s] = (Os[s][v] - Os[s][ctl])[seas == s]
     nm = np.isin(seas, list(picks))
     ps = {s + 1: RP.stat(d, seas == s) for s in picks}
+    for s in picks:      # protocol.pooled reads an error scale: the control's mean absolute net points (a scale only)
+        sc = float(np.abs(Os[s][ctl][seas == s]).mean()) or 1.0
+        ps[s + 1].update(mae_a=round(sc, 4), mae_b=round(sc - ps[s + 1]["gain"], 4), pct=round(ps[s + 1]["gain"] / sc, 4))
+    out["nested_control_points"] = {str(s + 1): rd(Os[s][ctl][seas == s].mean()) for s in picks}
     out["nested"] = {"pooled": RP.stat(d, nm), "per_season": {str(k): v for k, v in ps.items()},
                      "team_seasons": int(nm.sum()), "thin": bool(nm.sum() < THIN)}
-    dl = O[out["loo_2023"]] - base
+    dl = Ol[out["loo_2023"]] - Ol[ctl]
     out["nested"]["loo_2023"] = RP.stat(dl, seas == 2023)
     # targeted rows: the team-weeks whose shown set differs from the control's
-    sh0 = shown(ctl)
-    w0 = week_obj(ctl)
     dw, cl = [], []
     for s, v in picks.items():
-        sh, w1 = shown(v), week_obj(v)
+        sh, w1, sh0, w0 = fn[s][1](v), fn[s][2](v), fn[s][1](ctl), fn[s][2](ctl)
         for i, t in enumerate(RP.T):
             if t["s"] == s and sh[i] != sh0[i]:
                 dw.append(w1[i] - w0[i]); cl.append(RP.tix[(t["s"], t["rid"])])
@@ -391,6 +433,7 @@ def analyse(RP: Replay, name, grid, ext, ctl, obj, shown, dist, week_obj):
     df = O[opt] - base
     out["fixed_proposed"] = {"pooled": RP.stat(df), "per_season": {str(s + 1): RP.stat(df, seas == s) for s in ORIGINS}}
     ch_ts = set()
+    sh0 = shown(ctl)
     shp = shown(opt)
     out["changed_team_weeks_proposed"] = int(sum(shp[i] != sh0[i] for i in range(len(RP.T))))
     for i, t in enumerate(RP.T):
@@ -461,6 +504,20 @@ def score(scratch: Path, record: bool):
                 "kinds": {k: sum(r["kind"] == k for rs in rows_ for r in rs) for k in ("contender", "cheap")}, "by_season": by}
     L["facts"] = {"control": facts(CTL), "proposed": facts(L["pooled_optimum"]),
                   **{f"nested_{s}": facts(tuple(v)) for s, v in L["nested_picks"].items()}}
+    bands = {}
+    wk = {v: np.array(week_l("radd")(v)) for v in grid + [L["pooled_optimum"]]}
+    Wt = np.array([t["W"] for t in T]); tcl = np.array([RP.tix[(t["s"], t["rid"])] for t in T])
+    for nm_, ws in (("weeks 5, 8", (5, 8)), ("weeks 11, 14", (11, 14))):
+        m = np.isin(Wt, ws)
+        agg = lambda x: np.bincount(tcl[m], x[m], minlength=len(RP.ts)) / 2.0      # noqa: E731
+        bo = max(grid, key=lambda v: (round(float(agg(wk[v]).mean()), 9), -dist(v, CTL)))
+        bands[nm_] = {"control": rd(agg(wk[CTL]).mean()), "optimum": bo, "optimum_vs_control": RP.stat(agg(wk[bo]) - agg(wk[CTL])),
+                      "pooled_optimum_vs_control": RP.stat(agg(wk[L["pooled_optimum"]]) - agg(wk[CTL]))}
+    e, l = (np.isin(Wt, ws) for ws in ((5, 8), (11, 14)))
+    po = L["pooled_optimum"]
+    dd = (np.bincount(tcl[l], (wk[po] - wk[CTL])[l], minlength=len(RP.ts)) - np.bincount(tcl[e], (wk[po] - wk[CTL])[e], minlength=len(RP.ts))) / 2.0
+    bands["interaction_late_minus_early"] = RP.stat(dd)
+    L["week_bands"] = bands
     L["team_weeks"] = len(T)
     L["free_agents_a_team_week"] = rd(np.mean([len(t["fas"]) for t in T]), 1)
     L["open_spot_team_weeks"] = sum(t["open"] for t in T)
@@ -509,34 +566,34 @@ def score(scratch: Path, record: bool):
                               registry_entry=reg.entry("stash_list", "league_keepers_bound"))
     # ---------------------------------------------------------------- the suggestion bar
     np_ = {int(s) - 1: tuple(v) for s, v in L["nested_picks"].items()}
-    cell_nested = lambda s: np_.get(s, L["loo_2023"]) if s != 2023 else L["loo_2023"]     # noqa: E731
     cell_prop = lambda s: L["pooled_optimum"]                                              # noqa: E731
     cell_today = lambda s: CTL                                                             # noqa: E731
 
-    def sug(cell_of, tag):
-        sg = SUG_GRID
+    def fns(cell_of):
         cache = {}
 
         def run(v):
             if v not in cache:
                 cache[v] = RP.sug_obj(cell_of, lambda s: v)
             return cache[v]
-        obj = lambda v: run(v)[0]                                                          # noqa: E731
-        shown = lambda v: run(v)[1]                                                        # noqa: E731
 
         def week(v):
             return [0.0 if sid is None else t["radd"][sid] - CLAIM - (0.0 if t["open"] else t["drop_real"]) for t, sid in zip(T, run(v)[1])]
+        return (lambda v: run(v)[0]), (lambda v: run(v)[1]), week, run
+
+    def sug(cell_of, tag, steps=None, loo=None):
+        sg = SUG_GRID
+        obj, shown, week, run = fns(cell_of)
         d1 = lambda v, c: abs(math.log1p(min(v, 50)) - math.log1p(c))                      # noqa: E731
-        A1, _, _ = analyse(RP, tag, sg, SUG_EXT, CTL_S, obj, shown, d1, week)
+        A1, _, _ = analyse(RP, tag, sg, SUG_EXT, CTL_S, obj, shown, d1, week, steps, loo)
         allv = sorted(set(sg + SUG_EXT))
         o = A1["pooled_optimum"]
         i = allv.index(o)
         half_s = [round((allv[j] + o) / 2, 3) for j in (i - 1, i + 1) if 0 <= j < len(allv) and allv[j] < 1e8 and o < 1e8]
         half_s = [h for h in half_s if h not in allv]
-        A, ps_, sub_ = analyse(RP, tag, sg, SUG_EXT + half_s, CTL_S, obj, shown, d1, week)
+        A, ps_, sub_ = analyse(RP, tag, sg, SUG_EXT + half_s, CTL_S, obj, shown, d1, week, steps, loo)
         A["half_step"] = half_s
         A["edge"] = A["pooled_optimum"] in (0.0,)
-        ids = {str(lab(v)): run(v)[1] for v in sorted(set([CTL_S, A["pooled_optimum"]] + [x for x in A["nested_picks"].values()]))}
 
         def facts_s(v):
             sid = run(v)[1]
@@ -551,19 +608,18 @@ def score(scratch: Path, record: bool):
                                                       if not t["open"] and not t["no_drop"] and t["drop_proj"] >= CHEAP_PTS
                                                       and any(r["kind"] == "contender" for r in rows))),
                       "contender_rows_shown": int(sum(r["kind"] == "contender" for i, t in enumerate(T) for r in RP.lists(cell_of(t["s"]))[i]))}
-        del ids
         return A, ps_, sub_
-    S, pss, subs = sug(cell_nested, "stash_suggest")
-    S["list_values"] = {"2024 (loo)": L["loo_2023"], **{k: v for k, v in L["nested_picks"].items()}}
+    const = lambda c: (lambda s: c)                                                        # noqa: E731
+    S, pss, subs = sug(cell_prop, "stash_suggest", steps={s: fns(const(np_[s]))[:3] for s in np_}, loo=fns(const(L["loo_2023"]))[:3])
+    S["list_values"] = {"pooled readings (the 2023-25 pick)": L["pooled_optimum"], "2024 (loo)": L["loo_2023"],
+                        **{k: v for k, v in L["nested_picks"].items()}}
     S["verdict"] = P.verdict(pss, subs, sound=SOUND["stash_suggest"], current=2026, seasons=tuple(sorted(pss)), pooling="equal",
                              registry_entry=reg.entry("stash_suggest", "nested_net_points"))
     St, pst, subt = sug(cell_today, "stash_suggest_today_list")
     St["verdict"] = P.verdict(pst, subt, sound=SOUND["stash_suggest"], current=2026, seasons=tuple(sorted(pst)), pooling="equal")
-    Sp, _, _ = sug(cell_prop, "stash_suggest_proposed_list")
     S["at_todays_list_values"] = {k: St[k] for k in ("pooled_optimum", "interval95", "plateau_centre", "nested_picks", "nested", "facts",
                                                      "curve", "control_scores", "gates", "bootstrap_share_control", "control_in_plateau")}
     S["at_todays_list_values"]["verdict"] = St["verdict"]
-    S["at_proposed_list_values"] = {k: Sp[k] for k in ("pooled_optimum", "interval95", "plateau_centre", "facts", "curve", "gates")}
     for r in (L, Lk, S, St):
         assert r["control_scores"] == 0.0, r["control_scores"]
     out.update({"stash_list/nested_net_points": L, "stash_list/league_keepers_bound": Lk,
@@ -577,7 +633,7 @@ def score(scratch: Path, record: bool):
         reg.record("stash_list", "nested_net_points", slim(L))
         reg.record("stash_list", "league_keepers_bound", slim(Lk))
         reg.record("stash_list", "contender_calibration_cut", slim(Cc))
-        reg.record("stash_suggest", "nested_net_points", slim({k: v for k, v in S.items() if k != "at_proposed_list_values"}))
+        reg.record("stash_suggest", "nested_net_points", slim(S))
     show(out)
 
 
@@ -600,7 +656,8 @@ def show(out):
     print("cut", json.dumps(out["stash_list/contender_calibration_cut"]))
     s = out["stash_suggest/nested_net_points"]
     print("suggest gates", s["gates"], "today-list", json.dumps({k: s["at_todays_list_values"][k] for k in ("pooled_optimum", "interval95", "plateau_centre", "nested_picks", "nested", "facts", "gates")}))
-    print("suggest at proposed list", json.dumps({k: s["at_proposed_list_values"][k] for k in ("pooled_optimum", "interval95", "plateau_centre", "facts", "gates")}))
+    print("suggest curve", json.dumps(s["curve"]))
+    print("week bands", json.dumps(r["week_bands"]))
 
 
 if __name__ == "__main__":
