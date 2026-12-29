@@ -1,0 +1,135 @@
+{
+ "stakes.MIN_HELP": {
+  "today": 0.005,
+  "derived": {
+   "primary_frozen_roster_cost": {
+    "nested": 0.3,
+    "pooled_optimum": 0.2,
+    "plateau_centre": 0.2,
+    "plateau": "0.1 to never"
+   },
+   "diagnostic_live_drop_rule": {
+    "nested": 0.03,
+    "pooled_optimum": 0.03,
+    "plateau_centre": 0.03
+   }
+  },
+  "verdict": "owner card",
+  "season_guard": null,
+  "evidence": "primary as registered: prune every this-week-only move +1.48 win points a team-season, z 3.96 (protocol.verdict adopt, 2-SE; seasons z 2.03/2.15/2.07/1.68), but only on a frozen-roster drop cost and it would switch off the owner's STREAM_GAIN decision (23 Dec 'Switch all six on'); with the drop over the 4th-best free agent 'never' loses 1.16 (z -2.57) and the optimum is 0.03 on 20 moves in 17 team-seasons (thin); today's 0.005 equals 0 to 0.01 before a week starts. Recommended: keep 0.005, do not wire, log mid-week boards. Seeds 0."
+ },
+ "stakes.decided 3-point swing": {
+  "today": 3.0,
+  "derived": {
+   "p90_best_move_projected_gain": 5.9,
+   "walk_forward": [
+    6.0,
+    5.3,
+    5.3,
+    5.9
+   ],
+   "median": 3.0
+  },
+  "verdict": "not derivable",
+  "season_guard": null,
+  "evidence": "0 of 622 team-weeks are decided before the week at any swing 1 to 8 with MIN_HELP 0.005; needs logged mid-week boards (matchup.win_prob, beat_median_prob, plan.steps, plan.not_needed each build, a season). Diagnostic, no adoption."
+ },
+ "stakes.LATER_MIN": {
+  "today": 0.5,
+  "derived": {
+   "nested": 1.0,
+   "pooled_optimum": 0.25,
+   "plateau_centre": 1.0,
+   "plateau": "0.25 to 6.0"
+  },
+  "verdict": "not derivable",
+  "season_guard": null,
+  "evidence": "later_value_v2: 149 plan steps in 47 team-seasons, 3 decisions in 3 team-seasons change between 0.5 and 1.0 (+1.19 +/- 1.18 points a team-season, z 1.01; protocol.verdict adopt sound as scored, not used: under 30 team-seasons); never keeping loses 26.9 (z -2.56). The primary as registered summed 22,104 rows as moves: recorded not computable as a policy. Logging: every board's plan steps with gain_ros and weekly gains each build."
+ },
+ "stakes.LATER_ROS_MIN": {
+  "today": 0.05,
+  "derived": "the twin of LATER_MIN (a tenth of it)",
+  "verdict": "not derivable",
+  "season_guard": null,
+  "evidence": "scored with LATER_MIN in the same ratio; same result"
+ },
+ "waivers.NEIGHBOURS": {
+  "today": 12,
+  "derived": {
+   "nested": 36,
+   "pooled_optimum": "all",
+   "plateau_centre": "all",
+   "boot95": "36 to all"
+  },
+  "verdict": "adopt-off",
+  "season_guard": null,
+  "evidence": "36 against 12: +2.31 +/- 0.47 points a team-season (z 4.91), seasons +0.23 (z 0.48) / +6.18 (z 5.51) / +2.34 (z 2.20) / +0.49 (z 0.51), targeted 316 claims z 4.05; protocol.verdict adopt, 2-SE path, no guard; expected realised 1.59 points a team-season; 1,048 won claims, 48 team-seasons; bid error $8.50 -> $8.33. Wire 36 (None = all is the pooled reading). Seeds 0."
+ },
+ "waivers.STREAM_CHAIN": {
+  "today": 3,
+  "derived": {
+   "last_k_above_0_by_1_se": 1,
+   "second_claim": "+0.02 points, z 0.27",
+   "third_claim": "-0.28, z -8.2 (the held-back dollar)"
+  },
+  "verdict": "owner card",
+  "season_guard": null,
+  "evidence": "diagnostic, no adoption: 1st claim +2.62 points (z 7.7), 2nd +0.02 (z 0.27), 3rd -0.28 (z -8.2) when a dollar is held back per extra claim; without that cost every k gains"
+ },
+ "waivers.CONTEST_FALLBACK": {
+  "today": 0.25,
+  "derived": null,
+  "verdict": "owner card",
+  "season_guard": null,
+  "evidence": "diagnostic: no cost side, so points set no rate; the second choice gains K +1.85 (z 2.88), DEF +0.82 (z 1.90) over the incumbent at any contest rate (0 would always name one)"
+ },
+ "bid_value.MIN_START_GAIN": {
+  "today": 0.3,
+  "derived": null,
+  "verdict": "stands",
+  "season_guard": null,
+  "evidence": "skipped: measured in reports/redo_r2_bars_rungs.md (constants_status row 10)"
+ },
+ "bid_value.SOON_P": {
+  "today": 0.5,
+  "derived": null,
+  "verdict": "stands",
+  "season_guard": null,
+  "evidence": "skipped: measured in R2 (thin: 2-6 bids change)"
+ },
+ "bid_value.SOON_GAIN": {
+  "today": 1.0,
+  "derived": null,
+  "verdict": "stands",
+  "season_guard": null,
+  "evidence": "skipped: measured in R2 (thin: 2-6 bids change)"
+ },
+ "stakes.HOT_ADDS": {
+  "today": 100000,
+  "derived": null,
+  "verdict": "not derivable",
+  "season_guard": null,
+  "evidence": "uncovered by a registered idea: needs a season of dated trending adds (ledger, from December 2026)"
+ },
+ "stakes 0.6 branch": {
+  "today": 0.6,
+  "derived": null,
+  "verdict": "not derivable",
+  "season_guard": null,
+  "evidence": "uncovered: needs league adds per run logged (ledger, from December 2026)"
+ },
+ "model.AUTO_SUB_SEARCH": {
+  "today": 20000,
+  "derived": null,
+  "verdict": "not done",
+  "season_guard": null,
+  "evidence": "uncovered compute budget: no idea registered; derivable as sim_budget is (plan flips against an uncut search)"
+ },
+ "bid_value.PTS_PER_START": {
+  "today": 6.0,
+  "derived": null,
+  "verdict": "not done",
+  "season_guard": null,
+  "evidence": "uncovered: a unit ($ a point), the quantity FAAB_POINT 0.39 measures; reported to the chief of staff"
+ }
+}

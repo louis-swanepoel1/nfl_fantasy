@@ -71,3 +71,160 @@ Out of this job's file scope, for the chief of staff: `go_for_it.MIN_LEFT` 3 / `
 Uncovered CHOSEN bars: `HOT_ADDS` and the 0.6 branch (not derivable: need a season of dated trending adds and
 league adds per run, which the ledger has logged since December 2026), `PTS_PER_START` (a unit, measured as
 `FAAB_POINT`), `AUTO_SUB_SEARCH` (a compute budget with no idea registered).
+
+## 2. The replay inputs
+
+`scripts/dev/smallbars/pad.sh` builds the pad; `scripts/dev/smallbars/stakes_claims.py world` checks it: **48
+team-seasons** (2023-26, 12 teams), 744 team-weeks, 716 with a matchup, Stage 6's served frames, R2's wide seats
+rebuilt over all four seasons (1,374 seats, 1,463 claim rows), Stage 5's K/DEF rows (6,153).
+
+- **The shared `.cache` holds only the 2026 league's matchups.** The 2023-25 files are in the keeper-bars scratch
+  (`keeperbars/lg`); the pad links both into one cache directory. Without them the add-bar world loads 12
+  team-seasons, not 48, and says nothing. For the chief of staff: the earlier seasons' matchups belong in the
+  shared cache.
+- A team-week's projected total = its skill lineup's projection (Stage 6) + the team's own non-skill points so far
+  that season, shrunk to the earlier seasons' mean (3 weeks of prior; a replay device). Margin SD 35.2 to 40.0 points
+  and team SD 26.5 to 27.6, each fitted on the seasons before (2023 on the other three, leave one season out).
+- Pick-right on close pairs does not apply in this task: every value scored here keeps or skips one move, or sizes
+  one bid; none changes which of two candidates ranks first. Pair count 0 for both arms in every idea.
+- Seed count 0 everywhere (nothing is refitted; the replay is deterministic).
+
+## 3. `prune_week`: `stakes.MIN_HELP` 0.005 and the 3-point swing
+
+**Verdict: owner card; not wired. The registered test says "make no this-week-only move at all" (+1.48 win
+points a team-season, z 3.96), but only because it prices the drop on a frozen roster; under the live drop rule the
+same test says the opposite (dropping them all loses 1.16, z −2.57). Today's 0.005 never acts before a week
+starts. Recommended: keep 0.005 and log mid-week boards.**
+
+Frame: 357 regular-season team-weeks with at least one this-week-only move (393 moves: 323 DEF streams, 22 K
+streams at the live 1.875 bar, 48 skill adds with under 0.5 later points), all 48 team-seasons. Outcome: win
+points (matchup + median game) from the scored gain, less the move's cost in points × that season's earlier-weeks
+win points a point (mean 0.0228). Control 0.005 scores exactly 0.
+
+| | Primary as registered (drop's later points, frozen roster) | Diagnostic: drop over the 4th-best free agent | Diagnostic: bid only |
+|---|---|---|---|
+| Nested picks 2023 / 24 / 25 / 26 | 0.2 / 0.2 / 0.2 / 0.3 | 0.03 / 0.015 / 0.03 / 0.03 | 0.03 / 0.15 / 0.03 / 0.03 |
+| Nested walk-forward, win points a team-season | +1.483 (z 4.05) | +0.124 (z 1.70) | −0.188 (z −1.52) |
+| Pooled optimum (bootstrap 95%) | 0.2 (0.1 to 0.2) | 0.03 (0.03 to 0.05) | 0.03 (0.03 to 0.05) |
+| Plateau centre (range) | 0.2 (0.1 to "never": open at the top) | 0.03 | 0.03 (0.03 to 0.05) |
+| Proposed value against 0.005, pooled | 0.3: +1.483 ± 0.375, z 3.96 | 0.03: +0.181 ± 0.081, z 2.24 | 0.03: +0.078 ± 0.033, z 2.38 |
+| 2023 / 2024 / 2025 / 2026 (z) | +1.77 (2.03) / +1.58 (2.15) / +1.69 (2.07) / +0.88 (1.68) | +0.21 (0.82) / +0.23 (1.83) / +0.12 (1.32) / +0.17 (1.26) | +0.10 (1.07) / +0.13 (1.40) / +0.03 (2.30) / +0.06 (2.69) |
+| Targeted rows | 357 team-weeks, 48 team-seasons, z 4.05 | 20 team-weeks, 17 team-seasons, z 2.53 | 20 team-weeks, 17 team-seasons, z 2.70 |
+| "Never" (no this-week-only move) against 0.005 | +1.483 (z 4.05) | −1.163 (z −2.57) | −0.543 (z −2.85) |
+| `protocol.verdict` | adopt, 2-SE path; no season below z −2; no guard; expected realised 0.69 × 1.48 = 1.02 | not adopted (a diagnostic can't adopt); would be a small win | not adopted (diagnostic) |
+| Mean cost of a move, points (K / DEF / skill) | 10.5 / 12.6 / 9.0 | −0.2 / −3.8 / 9.0 | 0.4 / 0.8 / 4.6 |
+
+Curve of the primary (win points a team-season against 0.005; moves kept of 393): 0 to 0.01: 0 (393 kept, the same
+decisions as today's); 0.015: +0.015 (389); 0.02: +0.013 (386); 0.03: +0.181 (373); 0.05: +0.299 (320); 0.075: +0.865
+(201); 0.1: +1.303 (107); 0.15: +1.439 (23); 0.2, 0.3, never: +1.483 (0 kept). The grid was extended to the end of
+the range; the plateau is open at the top because nothing is left to prune.
+
+Why the primary is not put forward, although `protocol.verdict` adopts it:
+- **Its answer is the end of the range: no stream, ever.** That undoes a switched-on owner decision (23 Dec 2026:
+  "Switch all six on (Recommended)", `STREAM_GAIN` 1.875), which R2 derived with the bid as the stream's cost. A
+  decision binds over the brief, so the bar may not be used to switch streams off.
+- **The gain is the cost convention, not the bar.** A move costs about 12 points in the primary because the dropped
+  bench player's later lineup points are counted on a roster that is never refilled. The live rule floors a drop at
+  the 4th-best free agent (`waivers.DropCost`); on that rule the cheapest drop is worth less than his replacement
+  (DEF moves: −3.8 points) and dropping every stream loses. The two diagnostics were registered after the primary's
+  score and before their own (`min_help_repl_drop`, `min_help_bid_only`); neither can adopt.
+- **Before a week starts, today's bar decides nothing.** The smallest slope of 622 team-weeks is 0.0101 win points a
+  point (10th percentile 0.0197, median 0.0233), so 0.005 prunes only gains under 0.49 points, which the claim bar
+  (0.5) already removes: 0 to 0.01 make the same 393 decisions. The bar acts only once games are under way
+  (owner, 28 Nov: "I'm 100% likely to win: why claim the Patriots?"), a state this replay does not hold.
+- The interior reading both diagnostics agree on, **0.03**, rests on 20 pruned moves in 17 team-seasons: under 30,
+  so the data can't derive it yet.
+
+Calibration (scored flips per projected help): 40.0 flips scored against 32.5 projected over the 393 moves (ratio
+1.23; 0.83 ± 0.20 scored against 0.68 projected a team-season): the slope is not overstated. By decile of projected
+help the scored flips are noisy (0.08, 0.13, 0.08, 0.15, 0.08, 0.10, 0.03, −0.03, 0.28, 0.13 against 0.03 to 0.16
+projected); projected gain 3.69 points a move, scored 3.60.
+
+**The 3-point swing (`stakes.decided`), diagnostic: the data can't derive it.** At today's 0.005 no team-week of 622
+is "decided" before it starts at any swing from 1 to 8 points (a 3-point swing moves the result by at least 0.03);
+at the primary's value every week is, and 14.3% of them had a best move that flipped the matchup or the median
+(the base rate). The registered reading, the 90th percentile of the best available move's projected gain: 5.9
+points pooled (walk-forward 6.0, 5.3, 5.3, 5.9; median 3.0, 99th percentile 8.5), so 3 points is the typical best
+move, not a large one. Logging that would derive both: each build's `matchup.win_prob`, `beat_median_prob`,
+`plan.steps` and `plan.not_needed` once games are under way (the ledger's full board holds them; a season of
+mid-week builds, with the week's final result).
+
+## 4. `later_value`: `stakes.LATER_MIN` 0.5, `LATER_ROS_MIN` 0.05
+
+**Verdict: the data can't derive it. Three decisions in three team-seasons change between 0.5 and the walk-forward
+pick 1.0; any bar from 0.25 to 6 scores within 1 SE. What the data does say: a later-value move is worth keeping
+(never keeping one loses 26.9 points a team-season, z −2.56).**
+
+- **The primary as registered was scored and is not used** (`later_value / later_min_nested`): it counts every
+  candidate row of a team-week as its own move (22,104 moves over 48 team-seasons; a team makes one RB/WR/TE step a
+  week), so its sum (+3,284 points a team-season for "12", z 2.56) is no policy's result. Recorded "not computable as
+  a policy". Per row it shows rows under 6 projected later points lose 5 to 15 points net of the add-bar world's bid.
+- **`later_value_v2 / later_min_plan_step`** (registered before its score, after the row table above was seen): the
+  plan's one step, the add-bar world's top row, in the frame when this week does not keep it. 547 team-weeks, 149
+  such steps in 47 team-seasons; only 16 have under 2.0 projected later points. Control 0.5 scores exactly 0.
+
+| | `LATER_MIN` (twin `LATER_ROS_MIN` at a tenth) |
+|---|---|
+| Today | 0.5 (0.05) |
+| Nested picks 2023 / 24 / 25 / 26 | 1.5 / 1.5 / 0.5 / 1.0; walk-forward −0.49 ± 0.54 points a team-season (z −0.90) |
+| Pooled optimum (bootstrap 95%) | 0.25 (0.25 to 6.0) |
+| Plateau centre (range) | 1.0 (0.25 to 6.0) |
+| Proposed 1.0 against 0.5, pooled | +1.19 ± 1.18 points a team-season, z 1.01 |
+| 2023 / 2024 / 2025 / 2026 | +0.03 (z 1.0) / 0 / +4.71 (z 1.0) / 0 |
+| Targeted rows | 3 steps in 3 team-seasons, z 1.01 |
+| `protocol.verdict` as scored | adopt, sound path (expected realised 0.16 × 1.19 = 0.19 points); **not used: under 30 team-seasons with a changed decision** |
+| With a $1 bid (diagnostic `later_min_plan_step_bid1`) | pick 0.75, +0.008 (z 1.0), 2 steps change; never: −24.5 (z −2.36) |
+
+Curve (points a team-season against 0.5; steps kept of 149): 0: +0.74 (149); 0.25: +1.25 (147); 0.75: +0.01 (143);
+1.0: +1.19 (142); 1.5: +0.70 (137); 2: +0.10 (133); 3: −1.81 (125); 4: −2.30 (120); 6: +0.35 (112); 8: −3.02 (98);
+12: −14.3 (50); 16: −20.2 (33); 24: −21.0 (27); never: −26.9 (2). Logging that would derive it: every board's plan
+steps with `gain_ros`, the weekly gains and `this_week_only` each build (all 12 boards), a season of them, or the
+same replay on leagues beyond this one.
+
+## 5. `claim_shape`: `waivers.NEIGHBOURS` 12, `STREAM_CHAIN` 3, `CONTEST_FALLBACK` 0.25
+
+**`NEIGHBOURS`, verdict: adopt, wired off: 36. Reading a bid from more past claims wins the same seats for less:
++2.31 points a team-season (about $6 of FAAB), z 4.91, ahead in each of four seasons; the bid's error falls from
+$8.50 to $8.33.**
+
+Frame: this league's 1,048 won waiver claims 2023-26 in date order (48 team-seasons), each bid read from the
+earlier claims exactly as `BidModel.comparables` does (closeness × season share; value = Stage 6's projection of
+that week, 0 at K, DEF and QB). The bid is the live starts-now rung ($1 over the 35th percentile of the comparables'
+share of FAAB left); it wins when it beats the best losing bid on that player in that run. A seat is valued at what
+its winner paid for it; net = 0.39 × (that − our bid) when won. Control 12 scores exactly 0.
+
+| | `NEIGHBOURS` |
+|---|---|
+| Today | 12 |
+| Nested picks 2023 / 24 / 25 / 26 | 36 / 50 / 75 / 36; walk-forward +2.15 ± 0.62 points a team-season (z 3.50) |
+| Pooled optimum (bootstrap 95%) | all past claims at the position (36 to all); 12 is outside the interval |
+| Plateau centre | all (the end of the range: the pool itself) |
+| Proposed 36 against 12, pooled | +2.31 ± 0.47 points a team-season, z 4.91 |
+| 2023 / 2024 / 2025 / 2026 | +0.23 (z 0.48) / +6.18 (z 5.51) / +2.34 (z 2.20) / +0.49 (z 0.51) |
+| Targeted rows (the bid differs) | 316 claims in 47 team-seasons, z 4.05 |
+| `protocol.verdict` | adopt, 2-SE path; no season below z −2; no guard; expected realised 0.69 × 2.31 = 1.59 points a team-season |
+| Seats won / FAAB over the least winning bid / error of the likely bid | 12: 840, $2,795, $8.50; 36: 838, $2,481, $8.33; all: 836, $2,410, $8.24 |
+
+Curve (points a team-season against 12): 1: −29.6; 2: −6.4; 3: −13.3; 5: −1.0; 8: −0.5; 16: +1.5 (z 4.2); 24: +1.9;
+36: +2.3; 50: +2.5; 75: +2.5; 100: +2.7; all: +2.8 (z 4.4). The curve still rises at the end of the range and the
+walk-forward pick grew with the pool (36, 50, 75), so "every past claim, weighted" is the pooled reading; 36 is
+the value the seasons before 2026 pick, and the one tested. Limits: the seat's value is the winner's own bid, and
+the replay's value is Stage 6's projection, not the live `volume_value`.
+
+**`STREAM_CHAIN`, diagnostic: owner's call; the data reads 1 to 2.** The k-th stacked claim's marginal points
+(chance the claims above all lost × chance it lands × its scored gain over the incumbent, less a dollar held back
+from the second claim on), 48 team-seasons: 1st +2.62 a claim (z 7.7, 345 claims); 2nd +0.02 (z 0.27, 248); 3rd
+−0.28 (z −8.2, 204); 4th to 6th −0.33 to −0.39. The loss from the third on is the held-back dollar (0.39 points):
+a third claim is reached about 7% of the time at DEF and gains 2.3 points when it lands. Where the dollar is not
+needed elsewhere, a longer chain costs nothing.
+
+**`CONTEST_FALLBACK`, diagnostic: owner's call; points can't set it.** Naming a second choice costs nothing in the
+replay, so it gains at every contest rate where the second choice beats the incumbent: K +1.85 points (z 2.88, 108
+second choices over the switch bar, 37 team-seasons), DEF +0.82 (z 1.90, 345, 48). At a 25% contest rate that is
+0.34 points (K) and 0.18 (DEF) a claim; at 10%, 0.14 and 0.07. With no cost side there is no rate from which it
+starts to pay; 0 would name one always.
+
+## 6. `bid_class`: `MIN_START_GAIN` 0.3, `SOON_P` 0.5, `SOON_GAIN` 1.0
+
+**Skipped as registered: measured in R2** (`reports/redo_r2_bars_rungs.md`; `reports/constants_status.md` row 10,
+MEASURED-STANDS; `SOON_*` thin, 2 to 6 bids change). Nothing scored; recorded in the registry.
