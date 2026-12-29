@@ -66,6 +66,25 @@ count 0 for both arms).
 - Out of this job's file scope, for the chief of staff: `go_for_it.MIN_LEFT` / `WORKLOAD_SNAP`, `blend_model`
   `TRIG_*`.
 
+### PM review (29 Dec 2026)
+
+- **Inputs, named and hashed.** `scripts/dev/smallbars/inputs.py manifest` writes
+  `reports/runs/derive-small-bars/inputs_manifest.json`: sha256 of all 73 files the registered scorers read (Stage 6's
+  three frames, 67 league matchup files of 2023-26, R2's wide seats, Stage 5's K/DEF rows, job 5's spikes row pack),
+  each input with its rebuild command. `inputs.py fetch` rebuilds the matchups from the Sleeper API (config league id
+  and its `previous_league_id` chain); a pad built from that fetch passes `inputs.py check` (the 2023-25 files are
+  byte-identical; the 2026 files equal as parsed JSON, since the shared cache re-serialises them). The Stage 6 frames
+  (7.2 MB) are not committed: `scripts/dev/stage6/cuts.py frame` rebuilds them from the blend-train matrices, which
+  this container no longer holds, so they are checkable against the manifest only where those matrices are present.
+- **Primaries recorded as adopt but not used** now carry a registry disposition line each
+  (`<variant>:disposition`, kind `disposition`, appended after the results; `Registry.entry()` still returns each
+  result unchanged): `prune_week / min_help_nested` (the drop-cost reason above, judged post hoc from diagnostics
+  registered after the primary's score), `later_value / later_min_nested` (not computable as a policy) and
+  `later_value_v2 / later_min_plan_step` (3 decisions in 3 team-seasons, under 30).
+- **pr_ready's docs line** fails against origin/main only because main moved ahead (13 build-status lines in
+  `.claude/rules/page.md`, merged to main after this branch's base 55a97130); against the merge-base it reports 0
+  missing, and the branch touches no docs file. It clears at integration.
+
 ## 1. Audit: every module-level threshold in the decision files
 
 Classes: DERIVED / MEASURED / OWNER (skipped, source named), DISPLAY (owner, 27 Dec 2026: "Display gates: Keep as
@@ -182,9 +201,10 @@ decisions as today's); 0.015: +0.015 (389); 0.02: +0.013 (386); 0.03: +0.181 (37
 the range; the plateau is open at the top because nothing is left to prune.
 
 Why the primary is not put forward, although `protocol.verdict` adopts it:
-- **Its answer is the end of the range: no stream, ever.** That undoes a switched-on owner decision (23 Dec 2026:
-  "Switch all six on (Recommended)", `STREAM_GAIN` 1.875), which R2 derived with the bid as the stream's cost. A
-  decision binds over the brief, so the bar may not be used to switch streams off.
+- **Its answer is the end of the range: no stream, ever.** That would undo, once switched on, a switched-on owner
+  decision (23 Dec 2026: "Switch all six on (Recommended)", `STREAM_GAIN` 1.875), which R2 derived with the bid as the
+  stream's cost. (PM review: that decision binds the live values, and an entry behind an off switch would not breach
+  it; the reason the value is not wired is the next point.)
 - **The gain is the cost convention, not the bar.** A move costs about 12 points in the primary because the dropped
   bench player's later lineup points are counted on a roster that is never refilled. The live rule floors a drop at
   the 4th-best free agent (`waivers.DropCost`); on that rule the cheapest drop is worth less than his replacement

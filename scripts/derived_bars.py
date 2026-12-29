@@ -36,10 +36,10 @@ IDEA = {
 
 # constant -> why its derived reading is not served (reports/derived_bars.md)
 HELD = {
-    "stakes.MIN_HELP": "owner card: the primary's 'never' (+1.48, z 3.96) rests on a frozen-roster drop cost and "
-                       "would switch off every stream against the owner's 23 Dec 'Switch all six on'; with the live "
-                       "drop rule the optimum is 0.03 on 20 moves in 17 team-seasons (under 30); today's 0.005 decides "
-                       "as 0 to 0.01 before a week starts",
+    "stakes.MIN_HELP": "owner card: the primary's 'never' (+1.48, z 3.96) rests on a frozen-roster drop cost, not the "
+                       "live DropCost floor, and would switch off every stream; with the live drop rule 'never' loses "
+                       "1.16 (z -2.57) and the optimum 0.03 rests on 20 moves in 17 team-seasons (under 30); today's "
+                       "0.005 decides as 0 to 0.01 before a week starts (registry disposition line, post hoc)",
     "stakes.LATER_MIN": "the data can't derive it: nested pick 1.0 (later_value_v2, z 1.01) changes 3 decisions in "
                         "3 team-seasons, under 30; log each board's plan steps with gain_ros and weekly gains",
     "stakes.LATER_ROS_MIN": "the twin of LATER_MIN (a tenth of it): same verdict",
