@@ -219,3 +219,9 @@ Result, recorded in `reports/registry/build_status.jsonl`:
 MAE and pick-right on close pairs are unchanged by construction, pooled and in each season 2021-2026 (2026 one among them). This is proved by identity, not scored. `protocol.verdict` with `protocol.season_check` on the zero comparison gives path sound, adopt, season_block []. Nothing refits, so there are no seeds.
 
 Open for the owner: the green grace stays 1 h, and `BUILD_FAR_H` stays 6 h. Both are his to overrule. GitHub starts regular crons a median 5 h 13 min late, so under his 29 Dec rule the line will often read orange or red after a regular cron time (part G).
+
+`scripts/dev/pr_ready.py` at 9357b109, the last commit before this paragraph and the run record:
+
+    gate: PASS | numpy: Ran 4601 tests in 663.915s OK (skipped=3) | no numpy: Ran 4601 tests in 571.824s OK (skipped=104)
+    docs: PASS | missing lines and tokens: 0
+    merge: PASS | no conflicts with origin/main
