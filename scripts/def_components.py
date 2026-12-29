@@ -38,6 +38,7 @@ import math
 from collections import defaultdict
 
 import def_absences as DA
+import derived_kdef as DK
 import status as AV
 from sources import NFLVERSE, norm_name, num
 
@@ -54,6 +55,13 @@ P_OFF_DEFAULT = 0.8             # missed the last game, not on this week's repor
 K = {"qb_sack": 300.0, "qb_prs": 300.0, "qb_p2s": 120.0, "qb_int": 700.0, "qb_bad": 300.0,
      "off_sack": 300.0, "off_prs": 300.0, "off_int": 500.0, "off_fum": 6.0, "off_db": 3.0, "off_att": 3.0,
      "def_sack": 300.0, "def_prs": 300.0, "def_int": 500.0, "def_ff": 6.0, "def_fr": 6.0}
+
+
+def _k(name: str) -> float:
+    """A rate's pseudo-count (the derived table when scripts/derived_kdef.py is on)."""
+    return DK.get("def_components.K", K)[name]
+
+
 CALIBRATE = True                # final a + b x components, fitted on the same earlier games
 RIDGE = 2.0                     # ridge (in pseudo-games) on every non-intercept coefficient
 PA_BANDWIDTH = 2.5              # points of implied total: the kernel for the PA-tier chances
@@ -288,8 +296,9 @@ class History:
         self._lg, self._off = {}, {}
 
     # ---- windows ---------------------------------------------------------------
-    def team_window(self, team: str, s: int, w: int, n: int = TEAM_GAMES) -> list[tuple[int, int, float]]:
-        """(season, week, weight) of the team's last n games before (s, w), newest first."""
+    def team_window(self, team: str, s: int, w: int, n: int | None = None) -> list[tuple[int, int, float]]:
+        """(season, week, weight) of the team's last n games (TEAM_GAMES unless given) before (s, w), newest first."""
+        n = DK.get("def_components.TEAM_GAMES", TEAM_GAMES) if n is None else n
         gs = self.team_games.get(team, [])
         i = bisect.bisect_left(gs, (s, w))
         out = []
@@ -342,12 +351,12 @@ class History:
             for f in ("db", "att", "sack", "int", "prs", "prs_db", "fum"):
                 a[f] += k * o[f]
         return {"games": len(win),
-                "db": (a["db"] + K["off_db"] * lg["db"]) / (a["g"] + K["off_db"]),
-                "att": (a["att"] + K["off_att"] * lg["att"]) / (a["g"] + K["off_att"]),
-                "sack": (a["sack"] + K["off_sack"] * lg["sack"]) / (a["db"] + K["off_sack"]),
-                "prs": (a["prs"] + K["off_prs"] * lg["prs"]) / (a["prs_db"] + K["off_prs"]),
-                "int": (a["int"] + K["off_int"] * lg["int"]) / (a["att"] + K["off_int"]),
-                "fum": (a["fum"] + K["off_fum"] * lg["fum"]) / (a["g"] + K["off_fum"])}
+                "db": (a["db"] + _k("off_db") * lg["db"]) / (a["g"] + _k("off_db")),
+                "att": (a["att"] + _k("off_att") * lg["att"]) / (a["g"] + _k("off_att")),
+                "sack": (a["sack"] + _k("off_sack") * lg["sack"]) / (a["db"] + _k("off_sack")),
+                "prs": (a["prs"] + _k("off_prs") * lg["prs"]) / (a["prs_db"] + _k("off_prs")),
+                "int": (a["int"] + _k("off_int") * lg["int"]) / (a["att"] + _k("off_int")),
+                "fum": (a["fum"] + _k("off_fum") * lg["fum"]) / (a["g"] + _k("off_fum"))}
 
     def defense(self, team: str, s: int, w: int, lg: dict) -> dict:
         win = self.team_window(team, s, w)
@@ -360,11 +369,11 @@ class History:
             for f in ("db", "att", "sack", "int", "prs", "prs_db", "ff", "fum_rec"):
                 a[f] += k * d[f]
         return {"games": len(win),
-                "sack": (a["sack"] + K["def_sack"] * lg["sack"]) / (a["db"] + K["def_sack"]),
-                "prs": (a["prs"] + K["def_prs"] * lg["prs"]) / (a["prs_db"] + K["def_prs"]),
-                "int": (a["int"] + K["def_int"] * lg["int"]) / (a["att"] + K["def_int"]),
-                "ff": (a["ff"] + K["def_ff"] * lg["ff"]) / (a["g"] + K["def_ff"]),
-                "fr": (a["fum_rec"] + K["def_fr"] * lg["fum"]) / (a["g"] + K["def_fr"]),
+                "sack": (a["sack"] + _k("def_sack") * lg["sack"]) / (a["db"] + _k("def_sack")),
+                "prs": (a["prs"] + _k("def_prs") * lg["prs"]) / (a["prs_db"] + _k("def_prs")),
+                "int": (a["int"] + _k("def_int") * lg["int"]) / (a["att"] + _k("def_int")),
+                "ff": (a["ff"] + _k("def_ff") * lg["ff"]) / (a["g"] + _k("def_ff")),
+                "fr": (a["fum_rec"] + _k("def_fr") * lg["fum"]) / (a["g"] + _k("def_fr")),
                 "raw_sack_pg": a["sack"] / a["g"] if a["g"] else None,
                 "raw_prs_rate": a["prs"] / a["prs_db"] if a["prs_db"] else None}
 
@@ -384,11 +393,11 @@ class History:
                 a["prs"] += k * prs; a["bad"] += k * bad; a["prs_db"] += k * db; a["bad_att"] += k * att
                 a["sack_p"] += k * sk
         return {"db": a["db"], "att": a["att"],
-                "sack": (a["sack"] + K["qb_sack"] * lg["sack"]) / (a["db"] + K["qb_sack"]),
-                "prs": (a["prs"] + K["qb_prs"] * lg["prs"]) / (a["prs_db"] + K["qb_prs"]),
-                "p2s": (a["sack_p"] + K["qb_p2s"] * lg["p2s"]) / (a["prs"] + K["qb_p2s"]),
-                "int": (a["int"] + K["qb_int"] * lg["int"]) / (a["att"] + K["qb_int"]),
-                "bad": (a["bad"] + K["qb_bad"] * lg["bad"]) / (a["bad_att"] + K["qb_bad"]),
+                "sack": (a["sack"] + _k("qb_sack") * lg["sack"]) / (a["db"] + _k("qb_sack")),
+                "prs": (a["prs"] + _k("qb_prs") * lg["prs"]) / (a["prs_db"] + _k("qb_prs")),
+                "p2s": (a["sack_p"] + _k("qb_p2s") * lg["p2s"]) / (a["prs"] + _k("qb_p2s")),
+                "int": (a["int"] + _k("qb_int") * lg["int"]) / (a["att"] + _k("qb_int")),
+                "bad": (a["bad"] + _k("qb_bad") * lg["bad"]) / (a["bad_att"] + _k("qb_bad")),
                 "raw_sack": a["sack"] / a["db"] if a["db"] else None,
                 "raw_int": a["int"] / a["att"] if a["att"] else None}
 
@@ -404,7 +413,7 @@ class History:
     def ol_starters(self, team: str, s: int, w: int) -> list[tuple[str, float]]:
         """(norm name, average offense share) of the line's starters over the team's last
         OL_WINDOW games this season (last season's when it has none yet)."""
-        win = [g for g in self.team_window(team, s, w, OL_WINDOW)]
+        win = [g for g in self.team_window(team, s, w, DK.get("def_components.OL_WINDOW", OL_WINDOW))]
         cur = [g for g in win if g[0] == s] or win
         if not cur:
             return []
@@ -412,7 +421,7 @@ class History:
         for gs, gw, _ in cur:
             for nm, pct in self.ol_snaps.get((gs, gw, team), {}).items():
                 tot[nm] += pct
-                if pct >= OL_MIN_PCT:
+                if pct >= DK.get("def_components.OL_MIN_PCT", OL_MIN_PCT):
                     cnt[nm] += 1
         need = min(OL_MIN_GAMES, len(cur))
         ranked = sorted((n for n in tot if cnt[n] >= need), key=lambda n: -tot[n])[:OL_STARTERS]
@@ -635,7 +644,7 @@ class DefComponents:
         for comp, names in self.spec.items():
             X = [[1.0] + [f["x"][n] for n in names] for f, _ in train]
             y = [o[comp] for _, o in train]
-            self.coef[comp] = poisson_fit(X, y, wts) if train else None
+            self.coef[comp] = poisson_fit(X, y, wts, DK.get("def_components.RIDGE", RIDGE)) if train else None
         # TDs per expected takeaway; return TDs, blocks and safeties a game.
         take = tdn = 0.0
         rate = defaultdict(float)

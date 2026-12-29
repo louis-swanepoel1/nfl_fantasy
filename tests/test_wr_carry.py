@@ -119,7 +119,7 @@ class Shipped(Base):
         at FIELDS_VERSION 21. Switching it back off (or widening it to TE/RB) without new stores fails here."""
         self.assertIs(LIVE[0], True)
         self.assertEqual(LIVE[1], ("WR",))
-        self.assertEqual(OM.FIELDS_VERSION, MEASURED_AT + 1)
+        self.assertGreaterEqual(OM.FIELDS_VERSION, MEASURED_AT + 1)   # 21 built it; 22: K/DEF priors (no WR store change)
         self.assertEqual(LIVE[2], {"from_game": 3, "c": 0.4, "k": 24, "last": 17})
 
     def test_on_is_refused_at_the_measured_version(self):

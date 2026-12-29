@@ -407,7 +407,7 @@ class LineEstimateGuard(unittest.TestCase):
 
     def test_live_entry(self):
         doc, warns = SG.load(SG.DEFAULT)
-        self.assertEqual((len(doc["changes"]), warns), (5, []))
+        self.assertEqual((len(doc["changes"]), warns), (6, []))   # 6: qb_rush_k_scr_db added (owner, 28 Dec 2026: "Switch on all six")
         e = self.live()
         self.assertNotIn("state", e)                        # evaluated, not refused
         self.assertEqual(e["pos"], "RB,WR,TE")
@@ -614,7 +614,7 @@ class LedgerKinds(unittest.TestCase):
         self.assertEqual(warns, [])
         ids = {e["id"]: e for e in doc["changes"]}
         self.assertEqual(set(ids), {"rb_share_split", "qb_hurt_this_week", "qb_own_model", "mate_in_doubt_mix",
-                                    "line_estimate_volume"})
+                                    "line_estimate_volume", "qb_rush_k_scr_db"})   # + qb_rush.K_SCR_DB (owner, 28 Dec)
         h = ids["qb_hurt_this_week"]
         self.assertEqual((h["rule"]["kind"], h["rule"]["min_cases"]), ("monitor_cases", SG.GUARD_MIN_CASES))
         self.assertEqual(h["remembers"], {"season": 2025, "pair": "0->family", "z": -2.57})
@@ -675,3 +675,22 @@ class LedgerKinds(unittest.TestCase):
         doc, warns = SG.load_merged(None, ent, ledger=self.d / "led.json")
         self.assertEqual(len(warns), 1)
         self.assertFalse(SG.fired(doc["changes"][0], 2027))
+
+
+class QbRushGuard(unittest.TestCase):
+    """data/season_guard.json's qb_rush_k_scr_db (owner, 28 Dec 2026: "Switch on all six"; K_SCR_DB 150 -> 12 adopted
+    with 2026 one season below z -2, z -2.11, rule season-guard-r3-2026-12-25)."""
+
+    def test_entry_and_applied(self):
+        import derived_qbstat as DQ
+        doc, warns = SG.load(SG.DEFAULT)
+        self.assertEqual(warns, [])
+        e = next(x for x in doc["changes"] if x["id"] == "qb_rush_k_scr_db")
+        self.assertEqual((e["pos"], e["remembers"]["season"], e["remembers"]["z"]), ("QB", 2026, -2.11))
+        self.assertEqual(e["switch"], {"kind": "derived_qbstat_value", "remove": ["qb_rush.K_SCR_DB"]})
+        self.assertIn("Switch on all six", e["owner"][0])
+        with mock.patch.object(DQ, "ON", True):
+            self.assertFalse(SG.applied(e))             # on: the switch-off has not landed
+        with mock.patch.object(DQ, "ON", False):
+            self.assertTrue(SG.applied(e))
+        self.assertFalse(SG.applied(dict(e, switch={"kind": "derived_qbstat_value", "remove": ["qb_rush.NOPE"]})))

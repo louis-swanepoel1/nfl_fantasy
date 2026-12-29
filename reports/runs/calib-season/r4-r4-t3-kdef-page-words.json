@@ -1,0 +1,11 @@
+{
+ "id": "r4-t3-kdef-page-words",
+ "status": "done",
+ "summary": "Page words only, 12 Week 16 boards (snapshot, Sat 26 Dec 00:00 SAST, before a3f9126f, after 7ff776f7): 108 text fields changed on 11 boards (board 8 identical), 0 non-text fields, 0 numbers/lineups/claim plans, no stream advice removed. Bug A: suggestions.waivers joined every hold advice and a DEF card holds twice (refused stream + refused switch), so 'K and DEF and DEF hold: Little, Chiefs, Chiefs.'; now one entry a position -> 'K and DEF hold: Little, Chiefs.' (boards 1, 10, 11); the K/DEF card drops an identical repeated line. Bug B: the card's stream (Panthers 11.2 vs 7.6) was left out of claim_plan's claims as worth under $1 (importance_stream), so best_gain read only the other rows (0 - 7.6); plan right, words wrong. Reason now 'worth under $1 to your lineup' (boards 1, 7, 10, 11: card, stream_off, skipped); gain <= 0 reads 'no claim projects more this week than X'; the switch named only when it is the this-week bar. Same pattern fixed: bid_value K/DEF marks 'Starts now \u00b7 -0.6 over Saints' -> '0.6 under Saints', '+0.0 over' -> 'level with' (91 fields); spare_kdef 'adds 0.0 a week over him' -> 'adds nothing over him' (boards 2, 10). Grep of all 107,821 strings on the after-boards: 0 zero/negative numbers before 'over' (before 105), 0 repeated hold labels or names (before 3); 180 page texts, 0 over 140 characters. Tests: KdefHoldWords (3), StreamOffWords (6), StartWordsUnderMine (1), spare words; reverting each fix fails a test. Recorded calib_r4_v22_on/page_words_kdef_12_boards. Rule line added to .claude/rules/waivers.md (K/DEF words). Report: reports/calib_season_on.md 'Round 4, task 3'. pr_ready: gate PASS (numpy 4550 OK skipped=3; no numpy 4550 OK skipped=104) | docs PASS (0 missing) | merge PASS. Noted, not changed: bid_value classes a K/DEF switch that starts only by dropping mine as 'Starts now' (bid logic). No seeds (no model fit); nothing pushed.",
+ "commits": [
+  "68317471",
+  "7ff776f7",
+  "f1bc148a",
+  "452cf652"
+ ]
+}

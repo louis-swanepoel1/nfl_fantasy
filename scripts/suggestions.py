@@ -997,11 +997,18 @@ def waivers_plan(b: dict) -> list[dict]:
         # Only the positions that hold are named, and "nothing worth claiming" is never said beside
         # a K/DEF stream or switch the page advises (waivers_kdef): then it is about QB/RB/WR/TE alone.
         best = plan.get("best_unclaimed") or {}
-        hold = [(lab, short(a["text"].split(":")[0].replace("Keep ", "")))
-                for k, lab in (("kicker", "K"), ("defense", "DEF")) for a in ((w.get(k) or {}).get("advice") or [])
-                if a.get("kind") == "hold" and a.get("text")]
-        why = (f"Best is {short(best.get('name'))}, {best['gain']:+.1f} a week over {short(best.get('drop'))}, but "
-               f"{best.get('short_of') or 'not worth a claim'}" if num(best.get("gain")) is not None else
+        # One entry a position (a card can hold for two reasons: a refused stream and a refused switch,
+        # both "Keep Chiefs: ..."), so each label and each kept name is said once: "K and DEF hold:
+        # Little, Chiefs", never "K and DEF and DEF hold: Little, Chiefs, Chiefs" (Week 16 of 2026).
+        hold = []
+        for k, lab in (("kicker", "K"), ("defense", "DEF")):
+            kept = [short(a["text"].split(":")[0].replace("Keep ", "")) for a in (w.get(k) or {}).get("advice") or []
+                    if a.get("kind") == "hold" and str(a.get("text") or "").startswith("Keep ")]
+            if kept:
+                hold.append((lab, kept[0]))
+        g = num(best.get("gain"))
+        why = (f"Best is {short(best.get('name'))}, {g:+.1f} a week over {short(best.get('drop'))}, but "
+               f"{best.get('short_of') or 'not worth a claim'}" if g is not None and g > 0 else
                "No free agent adds 0.5+ points a week to your lineup")
         if hold:
             why += (f". {' and '.join(lab for lab, _ in hold)} hold{'s' if len(hold) == 1 else ''}: "

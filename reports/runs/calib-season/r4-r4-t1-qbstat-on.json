@@ -1,0 +1,13 @@
+{
+ "id": "r4-t1-qbstat-on",
+ "status": "partial",
+ "summary": "PRIMARY served_qb_joint_nested_on_branch PASSES (protocol.verdict sound path + season_check: adopt, no season block, no guard): miss size MAE 8.2422 -> 8.2454 (gain -0.0031, -0.04%, z -0.44, 6,756 QB rows 2013-26), targeted z -0.45 (5,391 rows), close-pair pick-right 54.35% -> 54.33% z -0.16; 2021-26 z +0.44 +0.57 +0.22 +0.34 -0.18 +0.03; control exactly 0; Base QB at HEAD (ridge QB 1000, v22); one run, no seeds (ridge only). fixed2027_as_shipped MAE +0.20% z +1.86, pick z +0.21. cells: new starters n 654 z -1.76, QB-change n 121 thin z +0.26. SWITCH: scripts/derived_qbstat.py ON = True (six values, owner 28 Dec 'Switch on all six'); FIELDS_VERSION stays 22; data/season_guard.json entry qb_rush_k_scr_db (2026, z -2.11; switch kind derived_qbstat_value in season_guard.py). PACKS: data/training rows_2020-25 repacked, only QB.qb_own moves (5,230 of 5,292); shared .cache (2026 weeks, longhist 2012-20) not rewritten in place: own_model_eval reads switched-on qb_own via derived_qbstat.overlay keyed on the switch (.cache/qbstat_own/<stamp>.json); matrix.cached_rows re-makes weeks stamped otherwise; pe_cfg QB keys on it. PARITY: served walk on the new rows = harness joint_fixed (max 0.0), qb_own = harness on 12,545 rows; wirecheck wide pass (6,726 rows, 0.0); wirecheck six 2026 pass, 2020-25 not reproducible in today's shared cache even with the switch off (environment drift; job-4 run passed). No committed Base QB fit exists (fitted at build time). BOARDS (W16, 12 teams, off vs on, Blend fallback both arms as expected): QB this week 33 of 122 move (-1.2..+1.1, mean -0.17), healthy 55; WR move by 0.1 at most (28) through the fallback's team volume; RB/TE/K/DEF 0; QB-vs-defense card no change; lineup board 9, suggestions 6 boards, claim plans boards 4 and 12. RANGE/SIM: QB buckets move (all six QB marginal buckets of range_params C and sim_params, QB corr pairs; non-QB identical off vs on) but a refit on today's cache differs from the committed files at non-QB leaves even with the switch off: stop bar, files NOT changed, re-score not run. TESTS: test_derived_qbstat pins ON and six values (mutation: qb_rush reading K_SCR_DB directly fails 2 tests; ON back fails 5); test_season_guard id set + new entry test; test_qb_proj leaky-defense bar read at today's K_DEF. pr_ready: gate: PASS | numpy: Ran 4538 tests OK (skipped=3) | no numpy: Ran 4538 tests OK (skipped=104); docs: PASS | missing lines and tokens: 0; merge: PASS | no conflicts with origin/main. Report: reports/calib_season_on.md 'Round 4, task 1'.",
+ "commits": [
+  "e80cc9f4",
+  "3b595b01",
+  "92bf69b6",
+  "6bdea08a",
+  "59b99a33",
+  "4e7dc47a"
+ ]
+}

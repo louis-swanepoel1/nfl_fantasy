@@ -104,7 +104,7 @@ def rows_step():
     out, t0 = [], time.time()
     taus = (0.10, 0.90)
     for (s, w) in sorted(by):
-        base = sim.fit(rows, s, w)
+        base = sim.fit(rows, s, w, ranges=True)     # the card range's season weights (sim.range_share)
         ps = [{**base, "spread": {p: k for p in sim.POSITIONS}} for k in GRID]
         ns = {pos: [sim._no_sit(p, pos) for p in ps] for pos in sim.POSITIONS}
         for r in by[(s, w)]:
