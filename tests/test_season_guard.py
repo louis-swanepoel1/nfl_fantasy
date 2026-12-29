@@ -407,7 +407,7 @@ class LineEstimateGuard(unittest.TestCase):
 
     def test_live_entry(self):
         doc, warns = SG.load(SG.DEFAULT)
-        self.assertEqual((len(doc["changes"]), warns), (7, []))   # 7: + qb_rush_k_scr_db (owner, 28 Dec 2026: "Switch on all six"), returns_lead_rb (29 Dec: "Just these two")
+        self.assertEqual((len(doc["changes"]), warns), (8, []))   # 8: + qb_rush_k_scr_db (owner, 28 Dec 2026: "Switch on all six"), returns_lead_rb (29 Dec: "Just these two"), later_delivery (29 Dec: "Switch on anyway")
         e = self.live()
         self.assertNotIn("state", e)                        # evaluated, not refused
         self.assertEqual(e["pos"], "RB,WR,TE")
@@ -615,7 +615,8 @@ class LedgerKinds(unittest.TestCase):
         ids = {e["id"]: e for e in doc["changes"]}
         self.assertEqual(set(ids), {"rb_share_split", "qb_hurt_this_week", "qb_own_model", "mate_in_doubt_mix",
                                     "line_estimate_volume", "qb_rush_k_scr_db",   # + qb_rush.K_SCR_DB (owner, 28 Dec)
-                                    "returns_lead_rb"})                           # + returns.LEAD RB (owner, 29 Dec)
+                                    "returns_lead_rb",                            # + returns.LEAD RB (owner, 29 Dec)
+                                    "later_delivery"})                            # + delivery settings (owner, 29 Dec)
         h = ids["qb_hurt_this_week"]
         self.assertEqual((h["rule"]["kind"], h["rule"]["min_cases"]), ("monitor_cases", SG.GUARD_MIN_CASES))
         self.assertEqual(h["remembers"], {"season": 2025, "pair": "0->family", "z": -2.57})
@@ -703,6 +704,40 @@ class ReturnsLeadGuard(unittest.TestCase):
             self.assertTrue(SG.applied(e))              # no longer served: the switch-off has landed
         self.assertFalse(SG.applied(dict(e, switch={"kind": "derived_keyrole_value", "remove": ["returns.NOPE"]})))
         self.assertFalse(SG.applied(dict(e, switch={"kind": "derived_keyrole_value", "remove": []})))
+
+
+class LaterDeliveryGuard(unittest.TestCase):
+    """data/season_guard.json's later_delivery (owner, 29 Dec 2026, option card job 7: "Switch on anyway" = the six
+    derived delivery settings served, with delivery.TABLE refitted to 15 horizons). It remembers 2022, z -2.24
+    (joint_nested_delivered's one season clearly worse, reports/derived_later.md)."""
+
+    SIX = ["delivery.PRIOR", "delivery.STARTER_SNAP", "delivery.RETURN_GAMES", "delivery.MIN_LEVEL",
+           "delivery.MIN_P_PLAY", "delivery.HORIZONS"]
+
+    def test_entry_and_applied(self):
+        import derived_later as DLR
+        doc, warns = SG.load(SG.DEFAULT)
+        self.assertEqual(warns, [])
+        e = next(x for x in doc["changes"] if x["id"] == "later_delivery")
+        self.assertNotIn("state", e)                    # evaluated, not refused
+        self.assertEqual((e["pos"], e["adopted"], e["remembers"]), ("all", "2026-12-29", {"season": 2022, "z": -2.24}))
+        self.assertEqual(e["rule"], {"kind": "monitor", "min_weeks": SG.GUARD_MIN_WEEKS,
+                                     "z": "protocol.SEASON_BLOCK_Z", "rows": "all"})
+        self.assertEqual(e["switch"], {"kind": "derived_later_value", "remove": self.SIX})
+        self.assertIn("Switch on anyway", e["owner"][0])
+        self.assertIn("derived_later_value", SG.APPLIED)
+        self.assertFalse(SG.applied(e))                 # live: ON True and all six served, so not switched off
+        with mock.patch.object(DLR, "ON", False):
+            self.assertTrue(SG.applied(e))
+        with mock.patch.object(DLR, "ON", True), mock.patch.object(DLR, "SERVED", ("delivery.PRIOR",)):
+            self.assertFalse(SG.applied(e))             # one still served: not off
+        with mock.patch.object(DLR, "ON", True), mock.patch.object(DLR, "SERVED", ()):
+            self.assertTrue(SG.applied(e))              # none served: the switch-off has landed
+        self.assertFalse(SG.applied(dict(e, switch={"kind": "derived_later_value", "remove": ["delivery.NOPE"]})))
+        with self.assertRaises(ValueError):
+            SG._derived_later_applied({"kind": "derived_later_value", "remove": ["returns.LEAD"]})
+        self.assertFalse(SG.applied(dict(e, switch={"kind": "derived_later_value", "remove": []})))
+        self.assertIsNone(SG.page_line(e, 2027))       # nothing graded: no page line
 
 
 class QbRushGuard(unittest.TestCase):

@@ -200,6 +200,37 @@
         ]
       },
       "seasons": {}
+    },
+    {
+      "id": "later_delivery",
+      "label": "Later-week delivery settings",
+      "pos": "all",
+      "adopted": "2026-12-29",
+      "owner": [
+        "Switch on anyway (option chosen, 29 Dec 2026)"
+      ],
+      "remembers": {
+        "season": 2022,
+        "z": -2.24
+      },
+      "rule": {
+        "kind": "monitor",
+        "min_weeks": 6,
+        "z": "protocol.SEASON_BLOCK_Z",
+        "rows": "all"
+      },
+      "switch": {
+        "kind": "derived_later_value",
+        "remove": [
+          "delivery.PRIOR",
+          "delivery.STARTER_SNAP",
+          "delivery.RETURN_GAMES",
+          "delivery.MIN_LEVEL",
+          "delivery.MIN_P_PLAY",
+          "delivery.HORIZONS"
+        ]
+      },
+      "seasons": {}
     }
   ]
 }

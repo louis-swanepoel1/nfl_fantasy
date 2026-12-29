@@ -1,7 +1,8 @@
 """scripts/derived_later.py: job 7's switch (reports/derived_later.md, registry
-reports/registry/derive_later_clocks_20261229.jsonl). Shipped OFF: every wired reader in delivery.py reads today's
-exact value and state() is ''. Flipped on in a fresh process, each SERVED name reads its derived value and each HELD
-one (the objective conflict) stays today's. DERIVED holds only names whose registered primary passed. ON True without
+reports/registry/derive_later_clocks_20261229.jsonl). Shipped ON (owner, 29 Dec 2026: "Switch on anyway"): every
+wired reader in delivery.py reads the derived value exactly (value and type), all six served, none held, and
+delivery.TABLE is the refit to 15 horizons (its 3-dp pooled values pinned). Flipped off in a fresh process, every
+name reads today's value. DERIVED holds only the six delivery names, whose registered primary passed. ON True without
 the owner's line naming derived_later fails. Offline, standard library (numpy hidden works).
     python -m unittest tests.test_derived_later -v
 """
@@ -65,10 +66,19 @@ def jsonish(v):
     return json.loads(json.dumps(v))
 
 
+# the refit's pooled factor (python scripts/research_delivery.py params with derived_later on, 29 Dec 2026), 3 dp
+POOLED_REFIT = {1: 0.94, 2: 0.91, 3: 0.883, 4: 0.856, 5: 0.848, 6: 0.829, 7: 0.822, 8: 0.803, 9: 0.801, 10: 0.791,
+                11: 0.79, 12: 0.79, 13: 0.778, 14: 0.766, 15: 0.715}
+NAMES = ("delivery.PRIOR", "delivery.STARTER_SNAP", "delivery.RETURN_GAMES", "delivery.MIN_LEVEL",
+         "delivery.MIN_P_PLAY", "delivery.HORIZONS")
+
+
 class Shipped(unittest.TestCase):
-    def test_switch_is_off(self):
-        self.assertIs(DLR.ON, False)
-        self.assertEqual(DLR.state(), "")
+    def test_switch_is_on_serving_all_six(self):
+        self.assertIs(DLR.ON, True)
+        self.assertEqual(set(DLR.SERVED), set(NAMES))
+        self.assertEqual(DLR.HELD, ())
+        self.assertNotEqual(DLR.state(), "")
 
     def test_on_needs_the_owners_line(self):
         """ON is the owner's word only: a line in reports/owner_decisions.jsonl naming derived_later."""
@@ -77,17 +87,38 @@ class Shipped(unittest.TestCase):
         lines = [json.loads(x) for x in DECISIONS.read_text().splitlines() if x.strip()]
         named = [d for d in lines if "derived_later" in (str(d.get("binds", "")) + str(d.get("decision", "")))]
         self.assertTrue(named, "derived_later.ON is True without an owner decision naming derived_later")
+        self.assertTrue(any(d.get("quote") == "Switch on anyway" for d in named), "the 29 Dec 2026 switch-on line")
 
-    def test_wired_constants_are_todays_exact_values(self):
-        for name, today in TODAY.items():
-            got = getattr(DL, name.split(".", 1)[1])
-            self.assertEqual(got, today, name)
-            self.assertEqual(type(got), type(today), name)
+    def test_wired_constants_are_the_derived_exact_values(self):
+        for name in NAMES:
+            got, want = getattr(DL, name.split(".", 1)[1]), DLR.DERIVED[name]
+            self.assertEqual(got, want, name)
+            self.assertEqual(type(got), type(want), name)
+        self.assertEqual(DL.HORIZONS, tuple(range(1, 16)))
 
-    def test_todays_table_and_served_factor_are_unchanged(self):
-        self.assertEqual(DL.TABLE["pooled"], {1: 0.919, 2: 0.896, 3: 0.875, 4: 0.854, 5: 0.847})
-        self.assertEqual([DL.delivery("WR", h) for h in (0, 1, 5, 9)], [1.0, 0.919, 0.847, 0.847])
-        self.assertTrue(DL.starter("RB", 0.5) and not DL.starter("RB", 0.49) and not DL.starter("WR", 0.64))
+    def test_the_table_is_the_refit_to_15_horizons(self):
+        self.assertEqual(DL.TABLE["pooled"], POOLED_REFIT)
+        for pos in DL.POSITIONS:
+            self.assertEqual(sorted(DL.TABLE[pos]), list(range(1, 16)), pos)
+            for h in DL.HORIZONS:
+                self.assertEqual(set(DL.TABLE[pos][h]), {"all", *DL.STATES}, (pos, h))
+
+    def test_the_served_factor_is_the_pooled_horizon(self):
+        for pos in ("QB", "RB", "WR", "TE", "K"):
+            for h in range(1, 21):
+                self.assertEqual(DL.delivery(pos, h), DL.TABLE["pooled"][min(h, 15)], (pos, h))
+            self.assertEqual(DL.delivery(pos, 0), 1.0)
+        for h in range(0, 18):
+            self.assertEqual(DL.delivery("DEF", h), 1.0)
+        ros = {"weekly": {12: 10.0, 13: 10.0, 28: 10.0}, "value": 30.0}
+        self.assertIs(DL.deliver(ros, "DEF", 12, lambda w: {}), ros, "a DEF counts in full")
+        got = DL.deliver(ros, "WR", 12, lambda w: {})["weekly"]
+        self.assertEqual(got, {12: 10.0, 13: round(10.0 * POOLED_REFIT[1], 2), 28: round(10.0 * POOLED_REFIT[15], 2)})
+
+    def test_starter_reads_the_derived_snap(self):
+        self.assertTrue(DL.starter("RB", 0.35) and not DL.starter("RB", 0.34))
+        self.assertTrue(DL.starter("WR", 0.85) and not DL.starter("WR", 0.84))
+        self.assertTrue(DL.starter("TE", 0.45) and not DL.starter("TE", 0.44))
 
 
 class Switch(unittest.TestCase):
@@ -105,15 +136,15 @@ class Switch(unittest.TestCase):
                 self.assertEqual(DLR.get(name, today), DLR.DERIVED[name])
             for name in DLR.HELD:
                 self.assertIs(DLR.get(name, today), today)
-            self.assertIs(DLR.get("not.a.constant", today), today)
-            for name in DLR.HELD:
-                self.assertNotIn(name, DLR.state())
+            for name in ("not.a.constant", "returns.LEAD", "model.QB_CLIP", "delivery.SERVED", "delivery.TABLE"):
+                self.assertIs(DLR.get(name, today), today, name)
 
-    def test_served_and_held_split_derived(self):
+    def test_derived_is_exactly_the_six_delivery_names(self):
+        """Any non-delivery value added to DERIVED (or served) fails."""
+        self.assertEqual(set(DLR.DERIVED), set(NAMES))
         self.assertEqual(sorted(DLR.SERVED + DLR.HELD), sorted(DLR.DERIVED))
         self.assertFalse(set(DLR.SERVED) & set(DLR.HELD))
-        # the three that reach the served pooled factor carry the objective conflict: held
-        self.assertEqual(set(DLR.HELD), {"delivery.MIN_LEVEL", "delivery.MIN_P_PLAY", "delivery.HORIZONS"})
+        self.assertTrue(all(n.startswith("delivery.") for n in DLR.SERVED))
 
     def test_every_derived_value_differs_from_todays(self):
         self.assertEqual(sorted(DLR.DERIVED), sorted(TODAY))
@@ -129,12 +160,10 @@ class Switch(unittest.TestCase):
     def test_off_process_reads_today(self):
         self.assertEqual(read_in_process(False), jsonish(TODAY))
 
-    def test_on_process_serves_served_and_holds_held(self):
+    def test_on_process_serves_every_derived_value(self):
         got = read_in_process(True)
-        for name in DLR.SERVED:
+        for name in DLR.DERIVED:
             self.assertEqual(got[name], jsonish(DLR.DERIVED[name]), name)
-        for name in DLR.HELD:
-            self.assertEqual(got[name], jsonish(TODAY[name]), name)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
 # Derived later-week, range and clock constants (job 7 of 9)
 
+**Update, 29 Dec 2026: switched ON** (owner: "Switch on anyway"): all six delivery values served, `delivery.TABLE` refitted to 15 horizons, 2022 season guard; see "Switched on (29 Dec 2026)". The text below is the job's report as written, when it was wired off.
+
 **Result:** of nine registered ideas, one passed: the delivery settings (adopt with a 2022 guard, weekly miss size +0.63%, z 5.97), wired OFF in `scripts/derived_later.py` and not recommended for a switch-on, because the same values make the rest-of-season sum worse (−2.69%, z −5.64); every other constant keeps today's value (failed, not adoptable yet, derived equal, or not run).
 
 - Registry: `reports/registry/derive_later_clocks_20261229.jsonl` (committed c10b31e3 before any score). Season rule `season-guard-r3-2026-12-25`. **0 seeds**: no arm refits trees or boosted models.
@@ -8,21 +10,21 @@
 - Nothing live changed. `ON = False`. No `data/*params.json`, `delivery.TABLE`, switch file, `own_model.py` or `blend_*.py` was edited.
 - Seasons are equal; 2026 is one season among 2021–26. Season 2021 scores 0 for every nested arm by construction (it has no earlier season to pick from, so it plays today's value).
 
-## The switch: `scripts/derived_later.py` (OFF)
+## The switch: `scripts/derived_later.py` (ON since 29 Dec 2026)
 
-| Name | Today | Derived (nested pick for 2027) | When ON | Why |
+| Name | Today (off) | Derived (nested pick for 2027) | ON | Reaches |
 |---|---|---|---|---|
 | `delivery.PRIOR` | 3000 | 100000 | SERVED | research cells only |
 | `delivery.STARTER_SNAP` | RB 0.50, WR 0.65, TE 0.60 | RB 0.35, WR 0.85, TE 0.45 | SERVED | research cells only |
 | `delivery.RETURN_GAMES` | 3 | 16 | SERVED | research cells only |
-| `delivery.MIN_LEVEL` | 3.0 | 12.0 | HELD | objective conflict |
-| `delivery.MIN_P_PLAY` | 0.5 | 0.0 | HELD | objective conflict |
-| `delivery.HORIZONS` (flatten) | 1–5 | 1–15 | HELD | objective conflict; needs a 15-horizon table |
+| `delivery.MIN_LEVEL` | 3.0 | 12.0 | SERVED | the served pooled factor (objective conflict) |
+| `delivery.MIN_P_PLAY` | 0.5 | 0.0 | SERVED | the served pooled factor (objective conflict) |
+| `delivery.HORIZONS` (flatten) | 1–5 | 1–15 | SERVED | the served pooled factor (objective conflict); table refitted to 15 horizons |
 
-- Readers: one line each at the top of `scripts/delivery.py`, nowhere else. Off, `get()` hands back the very literal passed, so every number is as before (`tests/test_derived_later.py`, in `OFFLINE_TESTS`).
-- **SERVED** names move nothing a page shows. `delivery.delivery()` serves `TABLE["pooled"]` only. These three shape the position and state cells (`delivery.cell`, research) and `delivery.starter()`.
-- **HELD** names keep today's value even with `ON` set. They are the only three that reach the served pooled factor, and they carry the objective conflict below. `HORIZONS` also cannot go on alone: `delivery()` reads `TABLE["pooled"][min(h, HORIZONS[-1])]`, and today's table stops at 5.
-- A wrong flip fails a test: setting `ON = True` by hand fails 4 tests (switch off, the owner's line, today's exact values, today's table). Moving a held name into SERVED fails `test_served_and_held_split_derived`. Flipped back; committed `ON = False`.
+- **ON, all six served, none held** (owner, 29 Dec 2026, option card: "Switch on anyway", chosen over "keep off, re-test (Recommended)"; `reports/owner_decisions.jsonl`). The verdict below is reported, not a gate. Details: "Switched on (29 Dec 2026)" below.
+- Readers: one line each at the top of `scripts/delivery.py`, nowhere else. Off, `get()` hands back the very literal passed, so every number is as before (`tests/test_derived_later.py`, in `OFFLINE_TESTS`). A name with no derived value keeps today's.
+- `PRIOR`, `STARTER_SNAP`, `RETURN_GAMES` move nothing a page shows: `delivery.delivery()` serves `TABLE["pooled"]` only; they shape the position and state cells (`delivery.cell`, research) and `delivery.starter()`.
+- `MIN_LEVEL`, `MIN_P_PLAY`, `HORIZONS` reach the served pooled factor, through the refitted `delivery.TABLE`.
 - No name is a Base or Blend input: no `FIELDS_VERSION` bump, no `data/training` repack, no `blend-train` rebuild.
 
 ## Later weeks
@@ -214,14 +216,14 @@ Frame: 34,076 rows (research_ranges prep, 2021–26), 27,944 scored 2022–26 (2
 
 ## Needs a refit or rebuild on switch-on
 
-- `delivery.MIN_LEVEL`, `MIN_P_PLAY`, `HORIZONS`: `delivery.TABLE` refitted (`python scripts/research_delivery.py params`) with the derived population, and with 15 horizons; no Blend rebuild.
-- `delivery.PRIOR`, `STARTER_SNAP`, `RETURN_GAMES`: the same refit for the stored position and state cells to move (research only).
+- `delivery.MIN_LEVEL`, `MIN_P_PLAY`, `HORIZONS`: `delivery.TABLE` refitted (`python scripts/research_delivery.py params`) with the derived population, and with 15 horizons; no Blend rebuild. **Done 29 Dec 2026** (see "Switched on").
+- `delivery.PRIOR`, `STARTER_SNAP`, `RETURN_GAMES`: the same refit for the stored position and state cells to move (research only). **Done 29 Dec 2026**, the same refit.
 - Neutral total (not wired): `later_weeks.neutral_row` and `fs_live.neutral` code changes, `FIELDS_VERSION` bump, `blend-train` rebuild.
 - Final-report lead (not wired): a per-game-day lead in `returns.report_pending` (code), and its Brier leg first.
 
 ## Proposed CLAUDE.md line (for the chief of staff)
 
-Under "Later weeks are counted at what players deliver": "**Derived delivery settings, OFF** (`derived_later.get`, `reports/derived_later.md`): job 7's nested picks (PRIOR 100000, STARTER_SNAP RB 0.35 / WR 0.85 / TE 0.45, RETURN_GAMES 16; MIN_LEVEL 12, MIN_P_PLAY 0, flatten 15 held) pass on weekly miss size (+0.63%, z 6.0; 2022 guard) but make the rest-of-season sum worse (−2.69%, z −5.6); off until the owner says which measure decides."
+Superseded 29 Dec 2026 by the switch-on (the bullet now in `.claude/rules/injuries.md`). Was: under "Later weeks are counted at what players deliver": "**Derived delivery settings, OFF** (`derived_later.get`, `reports/derived_later.md`): job 7's nested picks (PRIOR 100000, STARTER_SNAP RB 0.35 / WR 0.85 / TE 0.45, RETURN_GAMES 16; MIN_LEVEL 12, MIN_P_PLAY 0, flatten 15 held) pass on weekly miss size (+0.63%, z 6.0; 2022 guard) but make the rest-of-season sum worse (−2.69%, z −5.6); off until the owner says which measure decides."
 
 ## Decisions relied on
 
@@ -280,6 +282,35 @@ Every registered variant was recorded; no variant was run that is not in the reg
 - **Gap 1, stale bytecode in this worktree (closed; local only, nothing to commit).** `scripts/__pycache__/derived_later.cpython-313.pyc` had been compiled while `ON = True` was set by hand for the flip test and the source was restored in the same second at the same size, so a plain `import derived_later` here read ON True (PRIOR 100000, STARTER_SNAP 0.35/0.85/0.45, RETURN_GAMES 16). The file is deleted; a plain import now reads `ON False 3000.0 {'RB': 0.5, 'WR': 0.65, 'TE': 0.6} 3 3.0 0.5 (1, 2, 3, 4, 5)`. The gate and CI were never affected (fresh cache prefix), and the committed numbers were produced before the flip (the checker's clean re-run reproduces them). **For anyone repeating the flip test:** run it with `PYTHONDONTWRITEBYTECODE=1` or delete `scripts/__pycache__/derived_later*.pyc` afterwards.
 - **Checker's note on pick-right** (hit rate on all pairs falls slightly; close-pair sets differ by arm): confirmed from the JSON and the code, and written into the delivery section and the owner's question above. It strengthens the "keep off" recommendation.
 - Steps that ran on Opus because Fable was limited: none.
+
+## Switched on (29 Dec 2026)
+
+Owner, 29 Dec 2026 (option card): **"Switch on anyway"**. Done on branch `claude/delivery-on` (task t1; ran on Opus, Fable limit hit; owner 26 Dec 2026: "Carry on on Opus (Recommended)").
+
+- `derived_later.ON = True`, `SERVED` = all six, `HELD = ()`. `derived_later.state()` has no caller, so no cache key changes; no other cache keys on the delivery values (the good-stash miss rate, `waivers.py` `1 - delivery(p, 1)`, is recomputed every build).
+- `delivery.TABLE` refitted: `DELIVERY_CACHE=<rows> python scripts/research_delivery.py params` on the job's rows, with the derived population (level 12+, any chance of playing, not absence-priced), PRIOR 100000, the derived starter and returner states, horizons 1–15. `research_delivery.Cells` stopped at 5 weeks out (`if h > 5`); it now stops at `DL.HORIZONS[-1]` (5 off, 15 on), the only reader that assumed five horizons.
+- Season guard: `data/season_guard.json` `later_delivery` (pos `all`, remembers 2022 z −2.24, monitor after 6 graded weeks, `protocol.SEASON_BLOCK_Z`); switch kind `derived_later_value` (`season_guard._derived_later_applied`: applied once derived_later is off or none of the six is served; an unknown name raises, so the entry reads pending). Owner 25 Dec 2026: "Watch and tell (Recommended)": no automatic switch-off.
+
+The refit (3 dp; the served factor is the pooled row, QB/RB/WR/TE/K; a DEF counts in full; 15 weeks out stands beyond):
+
+| Weeks out | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| pooled (served) | 0.940 | 0.910 | 0.883 | 0.856 | 0.848 | 0.829 | 0.822 | 0.803 | 0.801 | 0.791 | 0.790 | 0.790 | 0.778 | 0.766 | 0.715 |
+| QB all (research) | 0.925 | 0.896 | 0.871 | 0.844 | 0.835 | 0.817 | 0.809 | 0.790 | 0.789 | 0.780 | 0.780 | 0.783 | 0.772 | 0.761 | 0.713 |
+| RB all (research) | 0.948 | 0.918 | 0.892 | 0.861 | 0.854 | 0.837 | 0.828 | 0.809 | 0.808 | 0.798 | 0.795 | 0.794 | 0.783 | 0.769 | 0.716 |
+| WR all (research) | 0.950 | 0.918 | 0.889 | 0.863 | 0.855 | 0.836 | 0.830 | 0.811 | 0.806 | 0.797 | 0.793 | 0.792 | 0.780 | 0.767 | 0.716 |
+| TE all (research) | 0.940 | 0.911 | 0.883 | 0.857 | 0.849 | 0.829 | 0.822 | 0.803 | 0.801 | 0.791 | 0.790 | 0.790 | 0.779 | 0.765 | 0.716 |
+| K all (research) | 0.940 | 0.910 | 0.883 | 0.856 | 0.848 | 0.829 | 0.822 | 0.803 | 0.801 | 0.791 | 0.790 | 0.790 | 0.778 | 0.766 | 0.715 |
+| DEF all (research) | 0.939 | 0.910 | 0.882 | 0.856 | 0.848 | 0.829 | 0.821 | 0.803 | 0.801 | 0.791 | 0.790 | 0.790 | 0.778 | 0.766 | 0.715 |
+
+Before (off): pooled 0.919, 0.896, 0.875, 0.854, 0.847 (1–5, the 5th standing beyond). The 15th horizon is fitted only on origins in Weeks 1–2, and the board reaches it only from Week 2.
+
+**Readers** (none but the research script assumed five horizons): `delivery.delivery` (pooled, `min(h, HORIZONS[-1])`) → `delivery.deliver` (`waivers.delivered`, `waivers.priced_ros`), `bid_value._hazard` (importance sims), `future.py` (divides the engine's delivered weeks back to if-plays), `waivers.py` good-stash miss rate (`delivery(p, 1)`), `good_stash.py` (docstring); `waivers.sim_weeks` reads the if-plays weeks, no table; `delivery.cell`, `delivery.starter`, `delivery.fit` research only (`research_delivery.py`, `research_derived_later.py`, `research_hurt_later_rerun.py`). Tests that pinned 0.919 … 0.847: `tests/test_delivery.py`, `tests/test_derived_later.py`, `tests/test_cards_absence.py` (now read `delivery.delivery` or the pinned refit), `tests/test_trades.py` (comment).
+
+**Acceptance 2.**
+- (a) Identity: `research_derived_later.Frame(rows).fit(derived settings, FLATTEN 15, before=10**4)` equals the new `TABLE` to 3 dp: 465 values (15 pooled, 90 position, 360 state cells), 0 mismatches.
+- (b) The scorer's `delivery` block re-run from committed code (an export of `f3fe86c7`, before this switch, fresh bytecode cache, the job's rows): `joint_nested_delivered` weekly MAE 6.068 → 6.0297 (+0.63%, z 5.97), starters 7.3009 → 7.2468 (+0.74%, z 4.27), rest-of-season sum 24.4846 → 25.1425 (−2.69%, z −5.64), verdict "adopt with guard (2-SE)". Matches the section above.
+- (c) **Cell versus pooled.** 6.030 and 25.14 are the nested **cell-table** arm (position × horizon × state, settings picked per season). `delivery.delivery()` serves the **pooled** factor; its own measured arm is `served_pooled_factor`: weekly +0.71% (6.0644 → 6.0212, z 6.68), rest-of-season sum −2.02% (24.584 → 25.082, z −3.85). A full-sample table cannot score 6.030 itself: it is fitted on every season, so it is not point-in-time. The registered primary (`reports/registry/delivery_on_20261229.jsonl`, `served_switch_on_walkforward`) scores the served arm in task t2.
 
 ## Checks
 
