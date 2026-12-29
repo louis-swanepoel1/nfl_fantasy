@@ -1728,7 +1728,7 @@ class Page(unittest.TestCase):
         """Deliberate break: Waivers' "Yours" line back on the K/DEF card's own delivered number fails the smoke test."""
         b, _ = self.ros_board()
         out = self.run_smoke(b, "rest of season, Yours delivered", page=lambda h: h.replace(
-            "ROS ${n1(rosWk(k.mine.id, k.mine.ros))}", "ROS ${n1(k.mine.ros)}"))
+            "ROS ${n1(rosWk(k.mine.id, rosOf(k.mine, \"ros\")))}", "ROS ${n1(k.mine.ros)}"))
         self.assertNotEqual(out.returncode, 0, "Waivers showed the delivered rest of season and the smoke test passed")
         self.assertIn("the lineup row's rest of season", out.stderr)
 

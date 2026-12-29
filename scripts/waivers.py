@@ -23,6 +23,7 @@ import lineup as LU
 import status as AV
 from model import (LAST_REG_WEEK, PLAYOFF_WEEKS, PLAYOFF_WEIGHT, SKILL, Ctx, back_by, pct, player_name, recent_team, role,
                    season_share)
+from delivery import shown as shown_ros   # a row's shown rest of season: the card's if-plays, else its own
 from sources import iso, nflverse_team, sast
 from weekkeys import wk_get, wk_items
 
@@ -2146,7 +2147,7 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                       "drop": {"id": mine.get("id"), "name": mine.get("name"), "pos": pos},
                       "bid": bid if pivot["availability"]["status"] != "free_agent" else None,
                       "likely": uncont, "contested": cont.get("p75"),
-                      "this_week": pivot["this_week"], "ros": pivot["ros"],
+                      "this_week": pivot["this_week"], "ros": pivot["ros"], "ros_if_plays": pivot.get("ros_if_plays"),
                       # Mine still plays this week when the switch can't (the claim waits for his game).
                       "gain_week": 0.0 if later or no_game else
                       round((pivot["this_week"] or 0) - (mine.get("this_week") or 0), 1),
@@ -2233,7 +2234,7 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
         # bidding war); the claim stack becomes the alternative.
         steps.append({"kind": "now", "add": {"id": fa["player_id"], "name": fa["name"], "pos": pos, "team": fa["team"]},
                       "drop": {"id": stream_drop["player_id"], "name": stream_drop["name"], "pos": stream_drop["pos"]},
-                      "bid": None, "likely": None, "contested": None, "this_week": fa["this_week"], "ros": fa["ros"],
+                      "bid": None, "likely": None, "contested": None, "this_week": fa["this_week"], "ros": fa["ros"], "ros_if_plays": fa.get("ros_if_plays"),
                       "gain_week": round(fa["this_week"] - base_week, 1), "gain_ros": None,
                       "fallback_of": None, "drop_cost": cost,
                       "why": f"Free agent now: no bid, no bidding war. This week {fa['this_week']} vs {fa['opp']} "
@@ -2242,7 +2243,7 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                       "if": None})
         used_drops.add(stream_drop["player_id"])
         alternatives = [{"add": c["name"], "drop": stream_drop["name"], "bid": max(1, int(min(uncont + 2, left)) - i),
-                         "this_week": c["this_week"], "ros": c["ros"]} for i, c in enumerate(streams[:STREAM_CHAIN])]
+                         "this_week": c["this_week"], "ros": c["ros"], "ros_if_plays": c.get("ros_if_plays")} for i, c in enumerate(streams[:STREAM_CHAIN])]
         streams = []
     if st and stream_drop and streams:
         first = len(steps) + 1
@@ -2259,7 +2260,7 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
             steps.append({"kind": "claim", "add": {"id": c["player_id"], "name": c["name"], "pos": pos, "team": c["team"]},
                           "drop": {"id": stream_drop["player_id"], "name": stream_drop["name"], "pos": stream_drop["pos"]},
                           "bid": bid, "likely": uncont, "contested": cont.get("p75"),
-                          "this_week": c["this_week"], "ros": c["ros"],
+                          "this_week": c["this_week"], "ros": c["ros"], "ros_if_plays": c.get("ros_if_plays"),
                           "gain_week": gw, "drop_cost": cost,
                           "gain_ros": None, "fallback_of": None if i == 0 else first + i - 1,
                           "this_week_only": True,
@@ -2271,7 +2272,7 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
         if len(steps) > n0 and fa and fa["this_week"] and fa["this_week"] - base_week > max(cost, 0.0):
             steps.append({"kind": "now", "add": {"id": fa["player_id"], "name": fa["name"], "pos": pos, "team": fa["team"]},
                           "drop": {"id": stream_drop["player_id"], "name": stream_drop["name"], "pos": stream_drop["pos"]},
-                          "bid": None, "likely": None, "contested": None, "this_week": fa["this_week"], "ros": fa["ros"],
+                          "bid": None, "likely": None, "contested": None, "this_week": fa["this_week"], "ros": fa["ros"], "ros_if_plays": fa.get("ros_if_plays"),
                           "gain_week": round(fa["this_week"] - base_week, 1), "gain_ros": None,
                           "fallback_of": first, "drop_cost": cost,
                           "why": f"Free agent: no bid, no waiting. This week {fa['this_week']} vs {fa['opp']}; "
@@ -2321,7 +2322,7 @@ def second_choice(kd: dict, pos: str, pivot: dict | None, piv_step: dict | None,
         return {"kind": "now" if free else "claim",
                 "add": {"id": c["player_id"], "name": c["name"], "pos": pos, "team": c["team"]},
                 "drop": {"id": mine.get("id"), "name": mine.get("name"), "pos": pos},
-                "bid": bid, "likely": None, "contested": None, "this_week": c["this_week"], "ros": c["ros"],
+                "bid": bid, "likely": None, "contested": None, "this_week": c["this_week"], "ros": c["ros"], "ros_if_plays": c.get("ros_if_plays"),
                 "gain_week": 0.0 if kd.get("no_game_now") else round((c["this_week"] or 0) - (mine.get("this_week") or 0), 1),
                 "gain_ros": round(c["ros"] - my_ros, 2), "fallback_of": piv_step.get("order") or 1,
                 "from_week": c.get("ros_from_week"), "this_week_only": False, "second_choice": True,
@@ -2607,7 +2608,7 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
                       "bid": b, "likely": top["bid"]["likely"], "contested": None,
                       # R6: this week's planner gain apart from the later weeks' (a weighted week),
                       # so stakes.prune_plan reads a this-week-only move as one (rule 8).
-                      "this_week": top["this_week"], "ros": top["ros"], "gain_week": top.get("gain_week"),
+                      "this_week": top["this_week"], "ros": top["ros"], "ros_if_plays": top.get("ros_if_plays"), "gain_week": top.get("gain_week"),
                       "gain_ros": top.get("gain_ros", top["gain"]),
                       "from_week": top.get("ros_from_week"), "this_week_only": bool(top.get("this_week_only")),
                       # The step already shows the gain a week and the drop: the why is the importance's marks.
@@ -3449,6 +3450,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         return {"this_week": None if cf["this_week_played"] else p["exp_pts"], **cf}
 
     drop_all = [{"player_id": p["id"], "name": p["name"], "pos": p["pos"], "ros": p["ros"]["value"],
+                 "ros_if_plays": shown_ros(p["ros"]),        # the lineup row's shown number (the page reads it by id)
                  **_drop_week(ctx, p, wk, now),
                  "byes": p["ros"]["byes"], "starter": p["id"] in lineup_ids,
                  **({"auto_sub_for": sub_for[p["id"]]} if p["id"] in sub_for else {}),
@@ -3520,7 +3522,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         targets.append((pid, sp, prof, ros, this, rnote, bool(own), m, usage))
     # The whole free-agent pool, compact, for the league-wide QB-change alert (model pops it).
     fa_pool = [{"player_id": t[0], "name": player_name(t[0], t[1]), "pos": t[2]["pos"], "team": t[2]["team"],
-                "ros": round(t[3]["value"], 1), "stash": t[6]} for t in targets]
+                "ros": round(t[3]["value"], 1), "ros_if_plays": round(shown_ros(t[3]), 1), "stash": t[6]}
+               for t in targets]
 
     # ---- importance: would he start for me, and what is that worth -------------
     byes_by_team = team_byes(ctx, wk)
@@ -3738,6 +3741,9 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                           "my_ros": from_week(mine_ros, first) if (mine_ros and has_weeks) else 0.0,
                           "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
                           "playoff_avg": ros["playoff_avg"], "bye": ros["byes"][0] if ros["byes"] else None,
+                          # what the row shows (shown_ros, the page's rosOf): the card's if-plays twins
+                          "ros_if_plays": shown_ros(ros) if has_weeks else 0.0,
+                          "playoff_avg_if_plays": shown_ros(ros, "playoff_avg"),
                           "opp": game.get("opp"), "home": game.get("home"),   # home: the page writes "@ TEN" away
                           "opp_week": first,                                  # the week opp/home/def_card are for
                           "availability": avail, "_weekly": sim_weeks(ros), "_ros_weekly": ros.get("weekly") or {},
@@ -3841,6 +3847,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             back = next((i for i, x in enumerate(g) if not x["played"]), None) == 1 and any(x["played"] for x in g[2:])
             second.append({"player_id": pid, "name": player_name(pid, sp), "pos": prof["pos"], "team": prof["team"],
                            "usage_ros": round(usage, 1), "blended_ros": round(ros["value"], 1),
+                           "usage_ros_if_plays": round(shown_ros(usage_ros[pid]), 1),
+                           "blended_ros_if_plays": round(shown_ros(ros), 1),
                            "this_week": this and round(this["exp_pts"], 1),
                            "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
                            "carry_share": round(prof["role"]["carry_share"], 2), "share_l4": round(prof["role"]["share_l4"], 3),
@@ -3862,7 +3870,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             d0 = next((p for p in drops if before is not None and drop_worth(p, wk, prof["pos"]) < before), None)
             if rnote and d0 and before - drop_worth(d0, wk, prof["pos"]) >= MIN_GAIN:
                 demoted.append({"player_id": pid, "name": player_name(pid, sp), "pos": prof["pos"],
-                                "team": prof["team"], "ros": ros["value"], "ros_before_returns": before,
+                                "team": prof["team"], "ros": ros["value"], "ros_if_plays": shown_ros(ros),
+                                "ros_before_returns": before,
                                 "drop": d0["name"], "note": rnote})
         if drop is None:
             continue
@@ -3903,10 +3912,12 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             "this_week_played": kicked_off(ctx, team, wk, now),
             "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
             "ros": round(tv, 2), "ros_from_week": first, "playoff_avg": ros["playoff_avg"], "bye": bye,
+            "ros_if_plays": shown_ros(ros), "playoff_avg_if_plays": shown_ros(ros, "playoff_avg"),
             "ros_before_returns": ros.get("before_returns"), "stash": stash,
             "playoff_opps": [{"week": w_, "opp": None if g is None else (g["opp"] if g["home"] else "@" + g["opp"])}
                              for w_, g in po],
-            "drop": {"player_id": drop["id"], "name": drop["name"], "ros": round(from_week(drop["ros"], first), 2)},
+            "drop": {"player_id": drop["id"], "name": drop["name"], "ros": round(from_week(drop["ros"], first), 2),
+                     "ros_if_plays": shown_ros(drop["ros"])},
             "gain": round(gain, 1), "notes": notes,
             "availability": avail,
             "bid": bids.suggest(prof["pos"], value_now, gain, my_left, avg_left_now, lefts),
@@ -4051,6 +4062,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                  if mine_p and mine_p.get("team") else None)
         out = {"mine": mine_p and {"id": mine_p["id"], "name": mine_p["name"], "this_week": my_this, "ros": my_ros,
                                    "playoff_avg": (mine_ros or {}).get("playoff_avg"),
+                                   "ros_if_plays": shown_ros(mine_ros),
+                                   "playoff_avg_if_plays": shown_ros(mine_ros, "playoff_avg"),
                                    "bye": mine_p["bye"], "locked": locked,
                                    **counting_from(ctx, mine_p.get("team"), wk, now, (mine_ros or {}).get("weekly")),
                                    "game_utc": iso(my_ko) if my_ko else None,

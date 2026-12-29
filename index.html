@@ -2406,6 +2406,7 @@ const fromWk = x => isNum(x && x.value_from) && isNum(x.value_from_week) ? `Wk $
 // pulled from one source"): the lineup row's players[].ros.value_if_plays ?? value, looked up by id; a player not on
 // the board keeps the row's own number (fb). Gains and costs stay the build's (delivered).
 let ROS_P = {};
+// A free-agent row reads its own twin the same way: rosOf(x, "ros") is x.ros_if_plays ?? x.ros (waivers shown_ros).
 const rosOf = (r, k = "value") => r ? (r[k + "_if_plays"] ?? r[k]) : undefined;
 const rosWk = (id, fb, k = "value") => { const v = rosOf((ROS_P[String(id)] || {}).ros, k); return isNum(v) ? +v : fb; };
 const spareIds = w => new Set(((w && w.drop_candidates) || []).filter(d => d && d.spare).map(d => String(d.player_id)));
@@ -2539,7 +2540,7 @@ function addsCard(w) {
     if (!["K", "DEF"].includes(a.pos) || stepStale(s)) continue;
     const gone = addGone(a.id);
     rows.push({ gone, id: a.id, name: a.name, pos: a.pos, team: a.team, gain: isNum(s.gain_ros) && s.gain_ros > 0.05 ? s.gain_ros : s.gain_week,
-      unit: isNum(s.gain_ros) && s.gain_ros > 0.05 ? "/wk" : " this wk", bid: s.kind === "now" ? 0 : s.bid, run: s.kind === "now" && !gone ? "free now" : runShort(w.plan.run_sast || ""), x: { drop: s.drop ? { name: s.drop.name, sched_sum: s.drop.sched_sum } : null, sched_sum: a.sched_sum, this_week: s.this_week, ros: s.ros, importance: s.importance }, step: s, kdef: true });
+      unit: isNum(s.gain_ros) && s.gain_ros > 0.05 ? "/wk" : " this wk", bid: s.kind === "now" ? 0 : s.bid, run: s.kind === "now" && !gone ? "free now" : runShort(w.plan.run_sast || ""), x: { drop: s.drop ? { name: s.drop.name, sched_sum: s.drop.sched_sum } : null, sched_sum: a.sched_sum, this_week: s.this_week, ros: s.ros, ros_if_plays: s.ros_if_plays, importance: s.importance }, step: s, kdef: true });
   }
   note("Waivers", "Best adds list players worth a point or more a week to your lineup (the plan's own claim from half a point), ranked by what each is worth to your lineup (points over the player he'd push out of it; in the regular season every week counts the same, in the playoffs this week first), then by rest-of-season gain over the drop. Drop candidates are ranked by what dropping each costs from next week on (a claim can’t cover this week, plus keeper value), shown a week, so a player on bye this week isn’t cheaper for it. Bids come from this league's winning claims since 2023, scaled to how much FAAB the league has left now, and are capped at what he's worth to you. A bench player is a $1 flyer at most.");
   // Claimable adds first (ranked); those not worth a claim now fold away underneath.
@@ -2578,7 +2579,7 @@ function addsCard(w) {
     const bidTxt = goForItHere(x) ? "Go for it" : r.run === "free now" && !(r.bid > 0) ? "Free" : `Bid ${money(r.bid ?? 0)}`;
     const tldr = `<p class="tldr">${esc([over ? "Over " + over : (imp && IMP_LABEL[imp.class] ? IMP_LABEL[imp.class][0] : ""), sws.length ? "starts W" + sws.join(", W") : "", bidTxt].filter(Boolean).join(" · "))}</p>`;
     const whyIsMarks = !!(imp && d.why && d.why === imp.why);
-    const tiles = [played ? ["–", "Kicked off"] : [n1(wkDoubt && isNum(x.this_week_healthy) ? x.this_week_healthy : x.this_week) + (wkDoubt ? AST : ""), "This week"], [n1(x.ros), "Rest of season/wk"]].concat(r.kdef ? [] : [[n1(x.playoff_avg), "Playoff avg"]].concat(x.pos === "QB" ? [] : [[pct(x.share_l4), "Target share L4"]]));
+    const tiles = [played ? ["–", "Kicked off"] : [n1(wkDoubt && isNum(x.this_week_healthy) ? x.this_week_healthy : x.this_week) + (wkDoubt ? AST : ""), "This week"], [n1(rosOf(x, "ros")), "Rest of season/wk"]].concat(r.kdef ? [] : [[n1(rosOf(x, "playoff_avg")), "Playoff avg"]].concat(x.pos === "QB" ? [] : [[pct(x.share_l4), "Target share L4"]]));
     return `<details class="row rank" data-pid="${esc(r.id)}"><summary><span class="rk">${i + 1}</span>
         <span class="who"><span class="nm"><span class="n">${esc(r.name)}</span>${x.injury ? chip(esc(x.injury), "warn") : ""}${x.replacement ? chip("Injury fill-in", "warn") : ""}${retChip(x)}${keepChip(x.keeper)}${x.block_mark ? chip("Block", "good") : ""}</span>
           <span class="meta">${esc(r.pos)} ${esc(r.team || "")} · <b style="color:var(--good)">${plus(r.gain)}${r.unit}</b> · ${esc(r.run)}</span>${studInBand.has(String(r.id)) ? "" : studLine(x.stud_heir)}${weekStrip(x.importance, r.gone)}</span>
@@ -2619,7 +2620,7 @@ const spikeRow = x => `
         ${retLine(x)}
         ${keepLine(x.keeper)}
         ${(() => { const played = hasPlayed(x, x.player_id), fw = played && isNum(x.value_from) && isNum(x.value_from_week); const first = played ? (fw ? `<div class="tile"><b>${n1(x.value_from)}</b><span>From Week ${esc(x.value_from_week)}</span></div>` : "") : `<div class="tile"><b>${n1(x.this_week)}</b><span>This week</span></div>`;
-          return `<div class="tiles ${first ? "t3" : "t2"}">${first}`; })()}<div class="tile"><b>${n1(x.ros)}</b><span>Rest of season/wk</span></div>
+          return `<div class="tiles ${first ? "t3" : "t2"}">${first}`; })()}<div class="tile"><b>${n1(rosOf(x, "ros"))}</b><span>Rest of season/wk</span></div>
           <div class="tile"><b>${x.availability && x.availability.status === "free_agent" && !koGone(x.availability.kickoff_utc) ? "Free" : esc(runShort((x.availability || {}).clears_sast || (koGone((x.availability || {}).kickoff_utc) ? "next run" : "–")))}</b><span>Claimable</span></div></div></div></details>`;
 // Stash for next week (waivers.stash_next; owner, 23 Dec 2026): free agents who don't start for you this week but
 // do next week by 3+ points (or in two weeks by 6+), one a spot, at most 3. One line each; tap for the drop.
@@ -2788,7 +2789,7 @@ function renderWaivers(w, b) {
 
   const dem = w.returns_demoted || [];
   const demoted = dem.length ? fold("Pushed down by returns", `${dem.length} player${dem.length > 1 ? "s" : ""}`, dem.map(d =>
-    `<div class="item"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} ${esc(d.team)} · ${n1(d.ros)}/wk, ${n1(d.ros_before_returns)} before returns</span>
+    `<div class="item"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} ${esc(d.team)} · ${n1(rosOf(d, "ros"))}/wk, ${n1(d.ros_before_returns)} before returns</span>
       <div class="meta">${esc(d.note || "")}</div></div>`).join("")) : "";
 
   const dc = w.drop_candidates || [];
@@ -2805,7 +2806,7 @@ function renderWaivers(w, b) {
     // Marks, in the tables' own column words (Wk · ROS · Playoffs).
     const mp = k.mine && (k.mine.this_week_played === true || koGone(SLOT_KO[pos]) || koGone(k.mine.game_utc));
     const mwk = !k.mine ? "" : mp ? fromWk(k.mine) : `Wk ${n1(k.mine.this_week)}`;
-    const mine = k.mine ? `<div class="meta">Yours: <b>${esc(k.mine.name)}</b>${mwk ? " · " + mwk : ""} · ROS ${n1(rosWk(k.mine.id, k.mine.ros))} · Playoffs ${n1(rosWk(k.mine.id, k.mine.playoff_avg, "playoff_avg"))}${k.mine.bye ? " · <b>on bye</b>" : ""}</div>` : "";
+    const mine = k.mine ? `<div class="meta">Yours: <b>${esc(k.mine.name)}</b>${mwk ? " · " + mwk : ""} · ROS ${n1(rosWk(k.mine.id, rosOf(k.mine, "ros")))} · Playoffs ${n1(rosWk(k.mine.id, rosOf(k.mine, "playoff_avg"), "playoff_avg"))}${k.mine.bye ? " · <b>on bye</b>" : ""}</div>` : "";
     const live = (k.advice || []).filter(a => !streamStale(a, pos));
     const advice = live.filter(a => noSleeper(a.text)).map(a => `<div class="flag ${a.kind === "hold" ? "info" : "medium"}">${esc(a.text)}</div>`).join("");
     // The matchup a row names is the week his numbers count from (opp_week): this week's only while his game is to
@@ -2822,7 +2823,7 @@ function renderWaivers(w, b) {
     const pivWk = piv.length && piv.every(c => oppLater(c) && oppWk(c) === oppWk(piv[0])) ? oppWk(piv[0]) : null;
     const comp = c => c.def_card && c.def_card.components && !oppPlayed(c) && (!isNum(c.def_card_week) || c.def_card_week === oppWk(c)) ? `<div class="meta">${n1(c.def_card.components.sacks)} sacks · ${n1(c.def_card.components.int)} INT${c.def_card.opp_qb && c.def_card.opp_qb.name ? " vs " + esc(c.def_card.opp_qb.name) : ""}</div>` : "";
     const row = (c, key, shared) => `<tr><td>${esc(c.name)}<div class="meta">${oppTxt(c, shared) ? oppTxt(c, shared) + " · " : ""}${c.availability?.status === "free_agent" && !koGone(c.availability.kickoff_utc) ? "FA now" : "waivers"}</div>${comp(c)}</td>
-      <td class="num">${n1(c[key])}</td><td class="num">${key === "this_week" ? n1(c.ros) : n1(c.playoff_avg)}</td><td class="num">${c.bid ? money(c.bid.suggested) : "–"}</td></tr>`;
+      <td class="num">${n1(c[key])}</td><td class="num">${key === "this_week" ? n1(rosOf(c, "ros")) : n1(rosOf(c, "playoff_avg"))}</td><td class="num">${c.bid ? money(c.bid.suggested) : "–"}</td></tr>`;
     const rec = k.stream_record ? `<div class="flag ${k.stream_record.weak ? "medium" : "info"}">${esc(k.stream_record.text)}</div>` : "";
     const act = live.find(a => a.kind !== "hold");
     const sum = act ? (act.kind === "stream" ? "Stream" : act.kind === "pivot" ? "Switch" : esc(act.kind)) + (act.player_id ? " " + esc(act.player_id) : "") : k.mine ? "Hold " + esc(abbr(k.mine.name)) : "";
@@ -2851,7 +2852,7 @@ function renderWaivers(w, b) {
   const sl = w.second_look || [];
   const second = sl.length ? fold("Second look", `${sl.length} the models disagree on`, sl.map(x =>
     `<div class="item"><b>${esc(x.name)}</b> <span class="meta">${esc(x.pos)} ${esc(x.team)}</span>${x.returned ? ' <span class="chip">back from injury</span>' : ""}${retChip(x)}
-      <div class="meta">Usage model <b>${n1(x.usage_ros)}</b>/wk · blended ${n1(x.blended_ros)}/wk${isNum(x.carry_share) && x.carry_share > 0.05 ? ` · ${Math.round(x.carry_share * 100)}% of carries` : ""}</div>
+      <div class="meta">Usage model <b>${n1(rosOf(x, "usage_ros"))}</b>/wk · blended ${n1(rosOf(x, "blended_ros"))}/wk${isNum(x.carry_share) && x.carry_share > 0.05 ? ` · ${Math.round(x.carry_share * 100)}% of carries` : ""}</div>
       <div class="meta">On usage: ${x.usage_gain > 0 ? "+" : ""}${n1(x.usage_gain)}/wk over ${esc(x.drop)}${x.bid ? ` · bid ${money(x.bid.suggested)}` : ""}</div>${keepLine(x.keeper)}</div>`).join("")) : "";
   note("Waivers", "Second look: players our usage model (his role over his last four healthy games × team volume) rates above your weakest bench player while the full blend doesn't. In testing, the blend under-projects players back from an absence by about 1.3 points.");
   // My starters in doubt, one line at the end of Waivers (waivers.questionable_line; owner, 11 Dec 2026):

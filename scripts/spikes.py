@@ -39,6 +39,7 @@ from __future__ import annotations
 import math
 from datetime import datetime
 
+import delivery as DL
 import gameclock as GC
 import status as AV
 from weekkeys import wk_items
@@ -257,7 +258,8 @@ def rank(cands: list[dict], n: int = MAX_ROWS, now: datetime | None = None) -> l
                         else f"Players with this sign beat their level over the next 4 games {round(lead['rate'] * 100)}% of the time"
                         if lead.get("rate") else "No history to test market interest alone"),
             "rate": lead.get("rate"), "rate_label": RATE_LABEL if lead["code"] == "mate_doubt" else None,
-            "ros": c.get("ros"), "this_week": None if played else c.get("this_week"),
+            "ros": c.get("ros"), "ros_if_plays": c.get("ros_if_plays", c.get("ros")),
+            "this_week": None if played else c.get("this_week"),
             "this_week_played": played, "value_from_week": vfw, "value_from": vf,
             "kickoff_utc": c.get("kickoff_utc"), "trending": c.get("trending"),
             "is_target": bool(c.get("is_target")), "availability": c.get("availability"),
@@ -543,5 +545,6 @@ def candidate(pid: str, name: str, prof: dict, ros: dict, this: dict | None, tre
                       for g in (prof.get("role") or {}).get("games") or []],
             "mates_out": mates, "new_qb": new_qb, "trending": trending,
             "ros": round((ros or {}).get("value") or 0.0, 1),
+            "ros_if_plays": round(DL.shown(ros) or 0.0, 1),     # what a row shows (the page's rosOf)
             "this_week": None if not this else round(this.get("exp_pts") or 0.0, 1),
             "is_target": is_target, "availability": availability}

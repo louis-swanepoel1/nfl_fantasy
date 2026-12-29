@@ -403,3 +403,113 @@ class Display(unittest.TestCase):
     def test_the_page_says_so_once(self):
         html = (pathlib.Path(__file__).resolve().parent.parent / "index.html").read_text()
         self.assertEqual(html.count("Later weeks count 92% next week falling to 85% five weeks out"), 1)
+
+
+# ---- Free agents' rest of season shows if-plays, from one field (one_source_followup, W1) --------------------
+# Owner, 28 Dec 2026: "Is should be pulled from one source, should it not? Keep it simple stupid". Every free-agent
+# row with a per-week rest of season carries ros_if_plays (playoff_avg_if_plays where it prints one), made by ONE
+# helper (delivery.shown, waivers.shown_ros) on the same card waivers.priced_ros / delivered returned for him: the
+# card's value_if_plays, else its value, the page's rosOf rule. Delivered fields and every decision stay as they were.
+
+NEW_KEYS = ("ros_if_plays", "usage_ros_if_plays", "blended_ros_if_plays")
+
+
+def _strip_new(o):
+    """The board without this change's keys (playoff_avg_if_plays only beside a row's ros_if_plays)."""
+    if isinstance(o, dict):
+        row = "ros_if_plays" in o
+        return {k: _strip_new(v) for k, v in o.items()
+                if k not in NEW_KEYS and not (row and k == "playoff_avg_if_plays")}
+    if isinstance(o, list):
+        return [_strip_new(v) for v in o]
+    return o
+
+
+class FreeAgentRows(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from tests import test_waivers_qb as Q
+        cls.Q = Q
+        Q.setUpModule()
+        cls.calls = []
+        real = WV.shown_ros
+
+        def spy(card, key="value"):
+            v = real(card, key)
+            cls.calls.append((card, key, v))
+            return v
+        with mock.patch.object(WV, "shown_ros", spy):
+            cls.b = Q.board(full=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        td = getattr(cls.Q, "tearDownModule", None)
+        if td:
+            td()
+
+    def rows(self, b):
+        """{row type: [rows]} for every free-agent row the fixture board prints a rest of season on."""
+        w = b["waivers"]
+        out = {"target": w["targets"], "target drop": [t["drop"] for t in w["targets"]],
+               "K pivot": w["kicker"]["pivot"], "DEF pivot": w["defense"]["pivot"],
+               "K stream": w["kicker"]["stream"], "DEF stream": w["defense"]["stream"],
+               "K yours": [w["kicker"]["mine"]], "DEF yours": [w["defense"]["mine"]],
+               "gamble": w["spikes"], "plan step": [s for s in w["plan"]["steps"] if "ros" in s],
+               "drop candidate": w["drop_candidates"]}
+        return out
+
+    def check(self, b):
+        rows = self.rows(b)
+        for kind, rs in rows.items():
+            self.assertTrue(rs, f"the fixture has no {kind} row")
+            for r in rs:
+                self.assertIn("ros_if_plays", r, f"{kind} {r.get('name')} has no if-plays twin")
+        # The kicker's twin is his card's if-plays (above the delivered card value); DEF has no twin.
+        k, d = rows["K pivot"][0], rows["DEF pivot"][0]
+        self.assertGreater(k["ros_if_plays"], k["ros"], "a free-agent kicker shows his delivered number")
+        self.assertGreater(k["playoff_avg_if_plays"], k["playoff_avg"])
+        self.assertEqual((d["ros_if_plays"], d["playoff_avg_if_plays"]), (d["ros"], d["playoff_avg"]))
+        t = rows["target"][0]
+        self.assertGreater(t["ros_if_plays"], t["ros"], "a healthy free-agent WR shows his delivered number")
+        self.assertGreater(rows["gamble"][0]["ros_if_plays"], rows["gamble"][0]["ros"])
+        my = rows["K yours"][0]
+        self.assertGreater(my["ros_if_plays"], my["ros"])
+        # Plan steps carry their row's twin; Yours equals the lineup row's players[].ros.value_if_plays.
+        by = {p["id"]: p for p in b["players"]}
+        self.assertEqual(my["ros_if_plays"], by[my["id"]]["ros"]["value_if_plays"])
+        for dc in rows["drop candidate"]:
+            self.assertEqual(dc["ros_if_plays"], DL.shown(by[dc["player_id"]]["ros"]))
+
+    def test_every_free_agent_row_type_carries_the_twin_from_his_card(self):
+        self.check(self.b)
+        # Each twin is the helper on a delivered (or priced) card: value_if_plays where the card has one.
+        delivered = [(c, k, v) for c, k, v in self.calls if c and "delivery" in c]
+        self.assertTrue(delivered)
+        for c, k, v in delivered:
+            self.assertEqual(v, c[k + "_if_plays"])
+        t = self.b["waivers"]["targets"][0]
+        self.assertIn(t["ros_if_plays"], [v for c, k, v in delivered if k == "value"])
+        self.assertIn(t["playoff_avg_if_plays"], [v for c, k, v in delivered if k == "playoff_avg"])
+
+    def test_break_the_helper_returns_the_delivered_value(self):
+        """Deliberate break: the helper reading the delivered key fails the row check."""
+        with mock.patch.object(WV, "shown_ros", lambda c, k="value": c and c.get(k)):
+            b = self.Q.board(full=True)
+        with self.assertRaises(AssertionError):
+            self.check(b)
+        # ... and every key that existed before the change is the same either way (no decision moves).
+        self.assertEqual(json.dumps(_strip_new(b), sort_keys=True, default=str),
+                         json.dumps(_strip_new(self.b), sort_keys=True, default=str))
+
+    def test_the_helper_is_the_pages_rule(self):
+        self.assertIsNone(DL.shown(None))
+        self.assertEqual(DL.shown({"value": 4.0, "value_if_plays": 5.0}), 5.0)
+        self.assertEqual(DL.shown({"value": 4.0, "value_if_plays": None}), 4.0)    # rosOf's ??: null falls back
+        self.assertEqual(DL.shown({"playoff_avg": 3.0}, "playoff_avg"), 3.0)        # priced or DEF: own number
+        self.assertIs(WV.shown_ros, DL.shown)
+        html = (pathlib.Path(__file__).resolve().parent.parent / "index.html").read_text()
+        for call in ('[n1(rosOf(x, "ros")), "Rest of season/wk"]', '[n1(rosOf(x, "playoff_avg")), "Playoff avg"]',
+                     '<b>${n1(rosOf(x, "ros"))}</b><span>Rest of season/wk</span>',
+                     'n1(rosOf(c, "ros")) : n1(rosOf(c, "playoff_avg"))', 'n1(rosOf(x, "usage_ros"))',
+                     'n1(rosOf(x, "blended_ros"))', 'n1(rosOf(d, "ros"))}/wk, ', 'ros_if_plays: s.ros_if_plays'):
+            self.assertIn(call, html)

@@ -113,6 +113,17 @@ def if_plays(ros: dict | None) -> dict:
     return w if w is not None else (ros.get("weekly") or {})
 
 
+def shown(card: dict | None, key: str = "value"):
+    """The rest of season a row SHOWS for one key (audit row 7, "The page shows if-plays per week"; owner,
+    28 Dec 2026: "Is should be pulled from one source"): the card's <key>_if_plays, else its <key>, the
+    page's rosOf rule on players[].ros. A card an absence rule priced (no delivery, no twin) and DEF keep
+    their own number. Display only: totals, gains, bids and drops read the delivered key."""
+    if not card:
+        return None
+    v = card.get(key + "_if_plays")
+    return v if v is not None else card.get(key)
+
+
 def deliver(ros: dict | None, position: str, wk: int, summary) -> dict | None:
     """ros (a HEALTHY player's rest of season: the caller keeps absence-priced cards away) with its
     later weeks counted at delivery(). Returns a NEW dict:
