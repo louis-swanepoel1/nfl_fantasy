@@ -7,8 +7,8 @@ week's data is pulled into our calcs, but add a future view."
 For every week after the current one, to the end of the fantasy season:
 - each rostered player's projection that week on This week's basis (owner, 14 Dec 2026): the median if he
   plays x his chance that week (players[].weeks_shown, week_value.card_weeks), the number Start/Sit shows for
-  the same player and week; the lineup is picked on it. Each week's total sums the mean (the card's weeks
-  below, CLAUDE.md "Median, not mean"). Without a shown week, his rest-of-season weekly value (board players[].ros.weekly:
+  the same player and week; the lineup is picked on it. Each week's total adds its starters' rows
+  (week_total; owner, 28 Dec 2026, CLAUDE.md "Median, not mean"). Without a shown week, his rest-of-season weekly value (board players[].ros.weekly:
   the volume, K and DEF models, and for QBs model.qb_ros: his level now x how the QB component model rates
   that week's opponent and game), else the trade model's weekly value (trades.engine), 0 on a bye or a long
   absence (IR, PUP, suspended). A week his card prices for a chance of being back (ros.p_back, already in
@@ -33,6 +33,7 @@ import bracket as BR
 import delivery as DL
 import lineup as LU
 import status as AV
+import week_value as WV
 from coming import is_chance, week_absence
 from sched_view import cell as sched_cell   # that week's opponent and its rank against his position
 from model import say_cap, say_fit        # the one cap for a suggestion's line and its why
@@ -40,6 +41,14 @@ from weekkeys import wk_get, wk_has, wk_in, wk_items
 
 LAST_WEEK = 17
 CLOSE = 0.9          # a bench player within 10% of the starter he'd replace
+
+
+def week_total(lineup: list) -> float:
+    """A future week's Starters total: each starter's row number (proj: projection x chance, 0 on a bye or an
+    absence) to 1 decimal as the page shows it, added up, so the band equals its rows (This week's rule,
+    scripts/team_score.py)."""
+    from team_score import r1
+    return r1(sum(r1(l.get("proj") or 0.0) for l in lineup))
 
 
 def short(name: str | None) -> str:
@@ -91,9 +100,9 @@ def week_projection(p: dict, w: int, engine: dict, bye: bool = False) -> tuple[f
 
 def _no_game(p: dict, w: int, bye: bool) -> str | None:
     """Why he has no game for me in week w whatever his number: a reserve list, my IR slot, a bye."""
-    st = (p.get("injury") or {}).get("status")
-    if AV.is_long_term(st) or p.get("slot") == "IR" or p.get("on_ir"):
-        return AV.reason(st) if AV.is_long_term(st) else "IR"
+    no = WV.no_game((p.get("injury") or {}).get("status"), p.get("slot") == "IR" or bool(p.get("on_ir")))
+    if no:
+        return no                                           # Start/Sit's next week reads the same rule
     if wk_in((p.get("ros") or {}).get("byes"), w) or bye:
         return "bye"
     return None
@@ -351,8 +360,9 @@ def future_block(board: dict) -> dict | None:
         mu = _matchup(board, w)
         bn, ir = split_ir(board, bench)
         weeks.append({"week": w, "playoff": bool(mu and mu.get("playoff")) or w >= 15,
-                      # the week's total sums the mean (CLAUDE.md "Median, not mean"); the rows show proj
-                      "total": round(sum(l.get("mean", l["proj"]) for l in lineup), 1), "lineup": lineup, "bench": bn, "ir": ir,
+                      # the Starters total is the rows' numbers added up, each as the page shows it (owner,
+                      # 28 Dec 2026: "Is should be pulled from one source"; team_score.r1), as This week's band
+                      "total": week_total(lineup), "lineup": lineup, "bench": bn, "ir": ir,
                       "matchup": mu,
                       "suggestions": suggestions(w, lineup, bench, now_ids, mu, targets)})
     if not weeks:
