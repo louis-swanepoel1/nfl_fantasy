@@ -26,7 +26,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 RES = HERE / "results"
-JOB7 = Path("/home/user/nfl_fantasy/.claude/worktrees/job7")
+JOB7 = Path(os.environ.get("JOB7_WORKTREE", "/home/user/nfl_fantasy/.claude/worktrees/job7"))   # branch
+# origin/claude/derive-later-clocks (d1a4327f): research_derived_later.py and reports/derived_later_t1.json
+JOB7_FROZEN = HERE / "inputs_job7_rows.json.gz"   # committed: the F.T rows' control/arm/actual (job7_frozen)
 JOB7_CACHE = Path(os.environ.get("DERIVED_LATER_CACHE", "/tmp/claude-0/s/411218860976/scratchpad/job7chk"))
 SIX = tuple(range(2021, 2027))
 CLOSE = 3.0
@@ -278,7 +280,63 @@ def longer_history_window():
     save("longer_history_window", out)
 
 
-RUNS = {f.__name__: f for f in (delivery_table_job7, derived_calib_ridge, kdef_priors_job3, qb_statline_job4,
+# ----------------------------------------------------------------------------- 1b. job 7 from committed inputs
+def job7_frozen():
+    """Re-run job 7's primary and all-pairs readings from the committed frozen rows (inputs_job7_rows.json.gz,
+    written once from the scratchpad rows file through the job 7 Frame; full float precision) and check them
+    against the committed results/delivery_table_job7.json. Needs neither the scratchpad nor the job 7 worktree.
+    Exits 1 on any mismatch."""
+    import gzip
+    sys.path.insert(0, str(ROOT / "scripts"))     # protocol.pick_right imports pairwise (this branch's copy)
+    P = branch_protocol()
+    c = json.loads(gzip.decompress(JOB7_FROZEN.read_bytes()))["cols"]
+    s, w0, pos, w = c["season"], c["w0"], c["pos"], c["w"]
+    grp = [((s[i] * 100 + w0[i]) * 10 + pos[i]) * 100 + w[i] for i in range(len(s))]
+    rows = build_rows(s, w, [str(x) for x in pos], grp, c["cl"], c["act"], c["control"], c["arm"])
+    got = shared(P, rows)
+    want = json.loads((RES / "delivery_table_job7.json").read_text())
+    bad = [k for k in ("primary", "all_pairs") if json.dumps(_clean(got[k]), sort_keys=True)
+           != json.dumps(_clean(want[k]), sort_keys=True)]
+    log("job7_frozen rows", len(rows), "primary", got["primary"]["pairs"], got["primary"]["pooled"],
+        "all_pairs", got["all_pairs"]["pooled"], "MISMATCH " + ",".join(bad) if bad else "identical to committed")
+    if bad:
+        sys.exit(1)
+
+
+# ----------------------------------------------------------------------------- 3b. K priors held off on pick-right
+def kdef_held_off():  # noqa: C901
+    """PM addition (checker gap 1): the kicker priors that job 3 held at today's value because per-arm close-pair
+    pick-right was 'clearly worse' (K_SEASONS, K_LONG_PRIOR; K_BUCKET_D had other blockers too). The arm is the
+    constant's nested-walk prediction (k_priors.score's primary, nest["pred"]), the control lab.control("K");
+    pairs from the control within the band, (season, week) groups, as group_hits. Diagnostic for the owner:
+    outside the registered primary (which covers adoptions), never adoptable from here."""
+    import numpy as np
+    P = branch_protocol()
+    sys.path.insert(0, str(ROOT / "scripts" / "dev" / "kdefpriors"))
+    import kd_walk as KD
+    import k_priors as KP
+    lab = KD.Lab()
+    D = lab.D
+    base = lab.control("K")
+    out = {"id": "kdef_held_off", "arm": "nested walk over the registered grid (k_priors.score primary)",
+           "group": "(season, week) within K, as group_hits", "cluster": "team-game (Data.cluster)", "values": {}}
+    for c in ("K_SEASONS", "K_LONG_PRIOR", "K_BUCKET_D"):
+        today = KP.CONSTS[c]["today"]
+        order = {v: KP.order_of(c, v) for v in KP.grid(c)}
+        nest = KD.nested(lab, "K", KP.preds(lab, c), today, order=order)
+        arm = nest["pred"]
+        m = lab.mask("K") & ~np.isnan(arm) & ~np.isnan(base)
+        old = KD.pick_right(D, base, arm, m)
+        miss = KD.score(lab, "K", base, arm)
+        rows = build_rows(D.season, D.week, D.pos, (D.season * 100 + D.week).tolist(), D.cluster.tolist(),
+                          D.actual.tolist(), base.tolist(), arm.tolist(), keep=m)
+        out["values"][c] = {"today": today, "picks": {str(k): v for k, v in nest["picks"].items()},
+                            "per_arm_close_sets": old, "miss_size": KP.brief(miss), **shared(P, rows)}
+        log("held_off", c, out["values"][c]["primary"]["pooled"])
+    save("kdef_held_off", out)
+
+
+RUNS = {f.__name__: f for f in (delivery_table_job7, job7_frozen, kdef_held_off, derived_calib_ridge, kdef_priors_job3, qb_statline_job4,
                                 longer_history_window)}
 
 
@@ -286,7 +344,8 @@ def record():
     """One registry result per variant (the registry keys on idea/variant), every re-scored change inside it."""
     P = branch_protocol()
     reg = P.Registry(str(REGISTRY))
-    got = {p.stem: json.loads(p.read_text()) for p in sorted(RES.glob("*.json"))}
+    got = {p.stem: json.loads(p.read_text()) for p in sorted(RES.glob("*.json"))
+           if p.stem != "kdef_held_off"}     # PM diagnostic outside the registered primary (adoptions only)
 
     def units(d):
         if "values" in d:
