@@ -5,9 +5,9 @@ does not hinder the board builds or go's over action minutes"; option card the s
 (Recommended)". Pre-registration: `reports/registry/private_assets.jsonl` (primary `private_assets`, bars P1-P8,
 commit 83f192d9). This round ran on Opus (owner, 26 Dec 2026: "Carry on on Opus (Recommended)").
 
-Status: parts 1 and 2 of 3 (task t1: the tool, the inventory, the fit-tool notes; task t2: graceful when missing,
-asset tests skip). Task 3 (workflows, `.gitignore`, removing the tracked copies, CLAUDE.md, the deploy order and the history caveat)
-finish this report.
+Status: complete, three parts (task t1: the tool, the inventory, the fit-tool notes; task t2: graceful when missing,
+asset tests skip; task t3: workflows, `.gitignore`, the tracked copies removed, CLAUDE.md, the history caveat and the
+deploy order, at the end).
 
 ## The tool: `scripts/assets.py`
 
@@ -102,7 +102,7 @@ build) is measured in CI by task 3.
 ## Open (tasks 2 and 3)
 
 - Task 2: done (section below).
-- Task 3: `git rm --cached` the MANIFEST paths, `.gitignore` them, add `scripts/assets.py fetch` before every reader in
+- Task 3: done (part 3 below). It was: `git rm --cached` the MANIFEST paths, `.gitignore` them, add `scripts/assets.py fetch` before every reader in
   board.yml and train_blend.yml, `push` in train_blend.yml and blend-train in the private repo, add `tests.test_assets`
   to OFFLINE_TESTS, CLAUDE.md, the deploy order (push the assets branch before merging) and the history caveat (old
   copies stay readable in the public history; not rewritten).
@@ -170,3 +170,122 @@ on that tree, numpy hidden: Ran 4667 tests, OK (skipped=233; the first run, befo
   fetched from a local bare repo) needs a frozen build: `scripts/dev/boards.py build` with a fresh snapshot (the one in
   the scratchpad, clock 27 Dec 21:30, holds a games.csv older than its 3-hour freshness, so its build stops at the
   schedule fetch).
+
+
+## Part 3: workflows, the public side closed, deploy (task t3)
+
+Task t3 ran on Opus (owner, 26 Dec 2026: "Carry on on Opus (Recommended)"). Workflows, `.gitignore`, the git index,
+tests and docs only: no runtime code, number, switch or page changed; `scripts/assets.py` needed no change.
+
+### What moved (the final MANIFEST, 34 files, 2.79 MB)
+
+| Path | Writer |
+|---|---|
+| `data/models/**` (blend_RB 8 files, blend_TE 5, blend_WR 5) | `train_blend.py current`, `scripts/dev/train_weekly.py` (weekly job) |
+| `data/keepers_carry_params.json` | `scripts/dev/carrygames/carry_score.py` |
+| `data/keepers_params.json` | `keepers_fit.py` |
+| `data/line_estimate_params.json` | `scripts/dev/lineest/export.py`, `train_weekly.py line-params` |
+| `data/qb_upgrade_params.json` | `qb_upgrade_fit.py` |
+| `data/range_params.json` | `research_ranges.py params` |
+| `data/returns_params.json` | `returns_fit.py params` / `hurt-served`, `scripts/dev/keyrole/write_lam.py` |
+| `data/sim_params.json` | `sim_fit.py params` |
+| `data/sim_params_tuned.json` | `sim_tune.py` output, assembled by hand |
+| `data/training/ecr_hist.json.gz` | `ecr_hist.py` (FantasyPros weekly rank history) |
+| `data/training/dyn_ranks.json.gz` | `keepers_fit.py` (dynasty rank history; no runtime reader) |
+| `data/play_calib.json` | `scripts/dev/pcalib/params.py` |
+| `data/play_calib_qbk.json` | `scripts/dev/qbkcalib/run.py --params` |
+| `data/plays_hurt.json` | `scripts/dev/playshurt/params.py` |
+| `data/next_week_band.json` | `scripts/dev/futurenext/next_band.py` |
+| `data/range_spread.json` | `card_range_tune.py` output, assembled by hand |
+| `data/script_adj.json` | `fit_script_adj.py` |
+
+All 34 left the index (`git rm -r --cached`; the files stay on disk where they are) and are git-ignored under one
+comment, `# private assets: scripts/assets.py fetch`. The private repo also holds `blend-train` (walk-forward files,
+labels, tuning choices, the exports' history, the guard state), now read and pushed only there.
+
+### What stays public, and why
+
+Switches (`data/*_switch.json`, `blend_switch.json`: the owner's decisions, read by tests and the page's rules),
+`season_guard.json`, `fit_seasons.json`, experiments and backtest summaries, `trade_values_history.json`, weather,
+and the training rows and packs other than the two rank histories (raw public data, rebuilt from nflverse). None holds
+a fitted weight. The page and published boards were already stripped of weights (`display.public_board`, owner 5 Dec).
+
+### Workflows (bar P5)
+
+- `board.yml`: `Fetch private assets` (`python3 scripts/assets.py fetch`, env `LEDGER_TOKEN`) right after checkout in
+  `build` (before the gate tests, the blend switch, the overlays, the build and the smoke test), `live-tests` and
+  `numpy-tests`. `gate` and `slot` check out `scripts` only and read no asset. A new step, `Training branch from the
+  private repo`, fetches blend-train once (`+blend-train:refs/private/blend-train`, the ledger's extraheader-cleared
+  token URL); the three overlay steps read `refs/private/blend-train`. No token or no branch: "no blend-train branch",
+  and the build goes on with what the fetch brought.
+- `train_blend.yml`: fetch after checkout; blend-train fetched from and pushed to the private repo with the token URL
+  (no token or no branch: the job stops, as before for a missing branch); after a full run on main, the new step
+  `Push the fitted assets to the private repo` runs `scripts/assets.py push` (changed MANIFEST files only, names
+  printed). The run report uploads `.cache/blend/train_weekly.json` only (it carried `data/models`). Workflow
+  permissions drop to `contents: read`: nothing is pushed to this repo.
+- Actions caches may hold assets (only this repo's workflows read them). No `upload-artifact` path covers one; the
+  Pages site copies only `index.html`, `data/board.json`, `data/boards/`, `data/teams.json`, `data/usage.json`.
+- No new secret: `LEDGER_TOKEN` is the only secret either workflow names.
+
+### Tests (bars P2 and P5): `tests/test_private_assets_ci.py`, 17 offline tests
+
+(a) no MANIFEST path tracked, every pattern ignored (`git check-ignore`), no tracked file ignored; (b) the site copies
+exactly the five public paths, none a MANIFEST path; (c) every upload path disjoint from MANIFEST; (d) in every job
+with a full checkout that runs Python, the fetch step follows checkout at once, soft (no `--strict`), with the token,
+and the named readers come after it; (e) no `origin ... blend-train`; exactly three blend-train git lines, each through
+`${LEDGER_REPO}` with `${LEDGER_TOKEN}`; the no-token branch step passes and says so; (f) no `cat`/`head`/`jq`/... of an
+asset; `git show` always to a file. Added to `OFFLINE_TESTS` with `tests.test_assets` and `tests.test_assets_missing`.
+Three existing workflow tests follow the private push (`test_train_workflow`, `test_guard_arm`, `test_on_time_builds`:
+the push line, the guard step's `"$BT:..."` read, `contents: read`).
+
+Mutation run (each restored): delete the build's fetch step: 2 tests fail; move it after the gate: 2 fail; re-add
+`git fetch -q --depth 1 origin blend-train`: 3 fail; add `data/models` to the run report upload: 1 fails; re-track
+`data/sim_params.json`: 2 fail.
+
+### P1 identity (final)
+
+`git archive HEAD` (no assets) plus `scripts/assets.py fetch` from a local bare repo holding the `assets` branch,
+against `git archive 335d37db` (the base, tracked copies): `diff -r data/` empty and `index.html` identical; the 34
+fetched files are byte-identical to origin/main's tracked copies too (origin/main at 38 commits past the base has the
+same asset bytes). The offline fixture board, numpy hidden: identical sha256 with waivers (6671683f...) and without
+(20579183...), 0 warnings each. The same export with no assets builds too, with 16 warnings (P4). So MAE vs actual points
+and pick-right on close pairs are unchanged by construction, pooled and in every season 2021-2026 (2026 one season
+among them); nothing refits, no seeds. `protocol.verdict` on the zero comparison: "not adopted", path none,
+`season_check` [] (no season blocks): a build adopted on the owner's word, not on a score. The scripts/dev/boards.py
+replay could not run: its snapshot copies the 8.1 GB `.cache` and the disk has 8.4 GB free.
+
+### Fetch time (bar P7; diagnostic `private_assets_fetch_seconds`)
+
+0.3 s for each of 3 fetches from the local bare repo (34 files, 2.8 MB; task t1 measured the same median). Over GitHub
+expect a few seconds (1.8 MB packed, `--depth 1`), well under 30 s, in 3-4 jobs a run; confirm from the first green
+build's log line `assets: fetched 34 files, ...`. blend-train's fetch was already in every build (now from the private
+repo instead of origin), so the minutes do not change.
+
+### Failure modes
+
+- No `LEDGER_TOKEN` (a fork's pull request, a lost secret): `::warning::assets not fetched (LEDGER_TOKEN secret
+  missing)`, exit 0; the gate's asset tests skip with the reason; the build runs on own_model for RB/WR/TE with the
+  page's plain line and names each missing params file in How this works; the ledger isn't recorded either. Training
+  stops at the training branch (it could never commit).
+- Private repo unreachable or no `assets` branch: the same warning with the reason. Never a public copy.
+- `assets` behind `blend-train`: the build's overlay takes the newer export from the private blend-train, as before.
+- A fit tool's output not pushed: the next CI build serves the previous file; the tool prints the reminder.
+
+### HISTORY CAVEAT
+
+Old copies of every moved file stay readable in this public repo's git history (every commit before this PR) and in
+origin's public `blend-train` branch until it is deleted. History is not rewritten (owner's option card: models,
+settings and ranks move; old copies stay). What is private from now on is every newer fit.
+
+### DEPLOY ORDER (the chief of staff alone pushes)
+
+1. Before merging: from a checkout that still has the files (any current main or this worktree), run
+   `python3 scripts/assets.py push` with the private repo's credentials; it starts the private `assets` branch.
+   Check `python3 scripts/assets.py fetch --root <scratch>` brings 34 files. Check the private `blend-train` is still
+   identical to origin's (both 3776b85a on 29 Dec): `git ls-remote` both; if origin moved (PR 164's version-22 push,
+   a Tuesday training run), copy origin's blend-train to the private repo again. If main's asset files change before
+   the merge (PR 164 or any fit), push them again after that merge. CI on this PR needs step 1 first.
+2. Then merge this PR.
+3. After the first green build: confirm the log's `assets: fetched 34 files, X MB, Y s` (Y well under 30) and no
+   "no blend-train branch" line; after the next Tuesday training, confirm `assets: pushed ...`. Delete origin's
+   public `blend-train` branch only on the owner's word (this PR doesn't).
