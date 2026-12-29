@@ -134,7 +134,7 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 ### Fable re-checks owed (owner, 29 Dec 2026)
 - **Owner:** "For the work completed on opus, if a fable check can ensure accuracy on what opus did, I want it to run when the limit resets".
 - **Rule from now on:** any PM-round step that ran on Opus only because Fable was limited (its result's `ran_on_opus`) gets a fresh Fable checker after the reset: re-run its scorer or tests from committed code, confirm or correct the report's numbers and verdict. Overturned live work comes back to the owner as a card. Scheduled: Sat 2 Jan 13:05 SAST (trigger trig_01F1ERfSEr1cMqVraZsS7z7v), before the held research.
-- **Owed so far:** job 8 derive-small-bars (t2 trades/sims/spikes/stash; PM review; NEIGHBOURS 36 live via PR 169); on-time-builds (PM plan, checker, PM review); delivery-on (r1: PM plan, t2 score-board, t3 check, PM review; r2 guard: PM plan, PM review; PR 173); shared-pick-right (PM plan, t1 shared scorer, t2 inventory, t3 rescore, PM review).
+- **Owed so far:** job 8 derive-small-bars (t2 trades/sims/spikes/stash; PM review; NEIGHBOURS 36 live via PR 169); on-time-builds (PM plan, checker, PM review); delivery-on (r1: PM plan, t2 score-board, t3 check, PM review; r2 guard: PM plan, PM review; PR 173); shared-pick-right (PM plan, t1 shared scorer, t2 inventory, t3 rescore, PM review); private-assets (PM plan, t1-t3, PM review).
 
 ### nflverse: what we don't use yet (owner, 29 Dec 2026)
 - **Owner:** "Nflverse.com was mentioned in a post. Saying it contains a multitude of data. Ensure we have a connection to it. In the offseason I want a review on what we're not using and where we could incorporate it to add value".
