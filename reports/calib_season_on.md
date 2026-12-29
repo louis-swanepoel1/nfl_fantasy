@@ -1176,3 +1176,57 @@ gate: PASS | numpy: Ran 4551 tests in 537.454s OK (skipped=3) | no numpy: Ran 45
 docs: PASS | missing lines and tokens: 0
 merge: PASS | no conflicts with origin/main
 ```
+
+## Round 5, PM review (29 Dec 2026, SAST)
+
+**Miss size and pick-right first: neither moves in round 5.** No served projection, range table, odds table or switch
+changed (round 5's diff, `dd0e0166..HEAD`, holds this report, the registry, run records and two `scripts/dev` scorers;
+nothing in `data/`). The project's result stands as accepted in round 4: QB miss size (MAE) 8.2422 -> 8.2454 (−0.04%,
+z −0.44), close-pair pick-right 54.35% -> 54.33% (z −0.16), sound path, no season below z −2 (2026 one season among
+six); WR shrink 3 level (MAE 4.4590 -> 4.4590, pick-right 54.86% -> 54.87%).
+
+**The registered primary** `qb_switch_shift_inside_fit_noise` is a noise test (shift against 2 bootstrap SD), not a
+projection score, so `protocol.verdict` does not apply to it; it has no MAE. It **passes by its letter** (worst
+1.58 SD; 200 cluster-bootstrap refits a file, RNG seed 20261229, 1 run, 0 seed arms: nothing with trees is refitted)
+**and I do not rest the call on it**, because task 1 showed its input measured only 2026's QB rows. The call rests on
+the scored refit instead (`qb_buckets_refit_r3_state`, on the corrected switch-on rows): card pinball walk-forward
+0.9629 -> 0.9634 (z −1.91; QB rows z −1.82; 2024 z −2.84 / −2.91), win-odds Brier 0.4601 -> 0.4601 (z +0.08). It fails
+its stop, so **round 3's committed tables stay**, which is also what the primary's PASS prescribes. Every variant (8)
+has its result in the registry table above.
+
+**The chief of staff's three points.** 1: answered with numbers; no refit kept. 2: the drift was round 4's switch-off
+walk reading a stale one-file row cache over switch-on packs, not Week 16 rows, merged code or another job's raw
+files; the committed tables reproduce byte for byte from pmr3's rows (sha1 3f5cd463..., d1d4de97...: the committed files carry those sums at this
+review) and are right for switch-off rows. 3: the pack is **not** reverted, because
+`tests.test_own_model.PlayerEffect.test_the_shipped_pack` refuses main's copy on this branch (`Residuals.usable`,
+WR ridge 3 at FIELDS_VERSION 22); no points involved.
+
+**What stays true and should be known.** The committed QB buckets were fitted on switch-off QB rows and the branch
+serves switch-on rows; the whole move at bucket 0 is outside noise (range 9.1 SD, odds 4.8 SD), but refitting to it
+scores worse on the card and level on the odds, so the scored tables are the better tables. Only low-projected QBs
+(backups, about 5 points) are affected, in the upper tail of their range.
+
+**Fresh checker (29 Dec):** no gaps. It re-ran `r5_noise.py` (byte-identical to the committed JSON) and
+`r5_refit.py score` (equal to the worker's figures), and the full gate in both modes.
+
+**Deviations from the prompt, said plainly.** The "Keep it simple stupid" line listed as binding is in neither copy of
+`reports/owner_decisions.jsonl`; it was followed as the chief of staff's instruction. Task 1 rewrote one shared-cache
+file through the code's own cache path (`.cache/own_model_rows.json.gz`, 02:18 SAST 29 Dec). Commits carry the
+trailer of the model that ran (Fable 5.2). Steps on Opus: none.
+
+**Switches at this commit (checked by import at this review; none moved in round 5).** `derived_qbstat.ON` True and
+`PACKS_ON` True (owner, 28 Dec 2026: "Switch on all six"; `qb_rush_k_scr_db` in `data/season_guard.json`);
+`derived_kdef.ON` True with `team_state.SIGMA` 13.0 and `kdef.RECENT_WEEKS` 3 as on main (owner, 28 Dec 2026: "On,
+minus the two shaky ones (Recommended)"); `derived_calib.ON["own_model.RIDGE"]` ("QB", "WR", "DEF") and
+`["matrix.RIDGE"]` True (owner, 27 Dec 2026: "... DEF shrink 1 → 100 (Recommended), QB shrink 1 → 1000, WR shrink
+1 → 3"); `derived_calib.ON["sim.RANGE_SEASON_SHARE"]` True, card range only, `sim.SEASON_SHARE` as on main (owner,
+28 Dec 2026: "Ranges only (Recommended)"); `own_model.DERIVED_QB` False (no owner line); `own_model.PLAYER_EFFECT`
+all False, `data/blend_switch.json` and `data/own_switch.json` as on main; `own_model.FIELDS_VERSION` 22 (main 21).
+
+**Open after round 5:** the five items under "Open items for a later job" above; the blend-train push needs the
+owner's OK. pr_ready on the round 5 tree is in the summary above; the checker's re-run on the same tree:
+```
+gate: PASS | numpy: Ran 4551 tests in 511.747s OK (skipped=3) | no numpy: Ran 4551 tests in 477.489s OK (skipped=104)
+docs: PASS | missing lines and tokens: 0
+merge: PASS | no conflicts with origin/main
+```
