@@ -4084,5 +4084,2952 @@
    "status": "not owed",
    "reason": "H derives the same as today's"
   }
+ },
+ "range_knobs": {
+  "seeds": 0,
+  "today": {
+   "MIN_BUCKET": 60,
+   "PROJ_FLOOR": 1.0,
+   "MIN_SURE_ROWS": 30,
+   "MIN_SURE_SEASONS": 2,
+   "SURE_SEASON_ROWS": 5,
+   "EXPECTED_P": 0.9
+  },
+  "rows": 34076,
+  "rows_scored": 27944,
+  "frame": "research_ranges.py prep rows on this branch (every row a board would publish, 2021-26); the card's quantiles rebuilt per week by sim._five from sim.fit on weeks before (simulator table with the tuned spread; range table with the 0.9-a-season weights and the card spread, both as switched on here); 2021 has no range table of our own (0 by construction)",
+  "settings_in_force": {
+   "range_spread_on": true,
+   "sim_spread": {
+    "QB": 0.9,
+    "RB": 0.975,
+    "WR": 0.975,
+    "TE": 1.0,
+    "K": 0.95,
+    "DEF": 0.975
+   },
+   "range_share": [
+    1.0,
+    0.9,
+    0.81,
+    0.729
+   ]
+  },
+  "control": {
+   "2021": {
+    "gain": 0.0,
+    "z": 0.0
+   },
+   "2022": {
+    "gain": 0.0,
+    "z": 0.0
+   },
+   "2023": {
+    "gain": 0.0,
+    "z": 0.0
+   },
+   "2024": {
+    "gain": 0.0,
+    "z": 0.0
+   },
+   "2025": {
+    "gain": 0.0,
+    "z": 0.0
+   },
+   "2026": {
+    "gain": 0.0,
+    "z": 0.0
+   }
+  },
+  "rows_without_distribution_under_a_setting": {},
+  "note_shared": "MIN_BUCKET, PROJ_FLOOR and MIN_SURE_* are read by both fits (the odds table too): a derived value different from today's would also move data/sim_params.json and needs the odds check",
+  "constants": {
+   "MIN_BUCKET": {
+    "today": 60,
+    "grid": [
+     10,
+     20,
+     30,
+     45,
+     60,
+     90,
+     120,
+     180,
+     250,
+     400
+    ],
+    "pooled_loss": [
+     1.73806,
+     1.73783,
+     1.73846,
+     1.73986,
+     1.74098,
+     1.74174,
+     1.74482,
+     1.75934,
+     1.7673,
+     1.76514
+    ],
+    "per_season_loss": {
+     "2021": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "2022": [
+      2.09117,
+      2.09357,
+      2.09759,
+      2.10676,
+      2.11071,
+      2.10709,
+      2.12082,
+      2.18896,
+      2.21112,
+      2.1046
+     ],
+     "2023": [
+      2.03984,
+      2.03935,
+      2.03935,
+      2.03935,
+      2.04206,
+      2.05054,
+      2.05488,
+      2.0583,
+      2.08168,
+      2.13159
+     ],
+     "2024": [
+      2.11858,
+      2.1153,
+      2.11509,
+      2.11496,
+      2.11496,
+      2.11496,
+      2.11618,
+      2.1257,
+      2.12503,
+      2.15596
+     ],
+     "2025": [
+      2.07012,
+      2.07012,
+      2.07012,
+      2.06948,
+      2.06954,
+      2.06924,
+      2.06924,
+      2.07511,
+      2.07365,
+      2.08384
+     ],
+     "2026": [
+      2.10862,
+      2.10862,
+      2.10862,
+      2.10862,
+      2.10862,
+      2.1086,
+      2.10781,
+      2.10796,
+      2.11234,
+      2.11486
+     ]
+    },
+    "nested_picks": {
+     "2021": 60,
+     "2022": 60,
+     "2023": 10,
+     "2024": 10,
+     "2025": 20,
+     "2026": 20,
+     "next": 20
+    },
+    "nested_pick": 20,
+    "pooled_optimum": 20,
+    "boot_share_today": 0.0,
+    "plateau": [
+     10,
+     20
+    ],
+    "optimum_over_today": {
+     "pct": 0.18,
+     "z": 6.29
+    },
+    "edge": false,
+    "interval": [
+     10.0,
+     20.0
+    ],
+    "plateau_centre": 15.0,
+    "cells": {
+     "QB": {
+      "n": 3204,
+      "optimum": 10,
+      "z_over_pooled_optimum": 0.87,
+      "split": false
+     },
+     "RB": {
+      "n": 6145,
+      "optimum": 250,
+      "z_over_pooled_optimum": 1.23,
+      "split": false
+     },
+     "WR": {
+      "n": 9780,
+      "optimum": 400,
+      "z_over_pooled_optimum": 1.9,
+      "split": false
+     },
+     "TE": {
+      "n": 4391,
+      "optimum": 180,
+      "z_over_pooled_optimum": 0.53,
+      "split": false
+     },
+     "K": {
+      "n": 2186,
+      "optimum": 120,
+      "z_over_pooled_optimum": 1.83,
+      "split": false
+     },
+     "DEF": {
+      "n": 2238,
+      "optimum": 120,
+      "z_over_pooled_optimum": 0.85,
+      "split": false
+     }
+    },
+    "cells_split": []
+   },
+   "PROJ_FLOOR": {
+    "today": 1.0,
+    "grid": [
+     0.1,
+     0.25,
+     0.5,
+     0.75,
+     1.0,
+     1.5,
+     2.0,
+     3.0,
+     4.0
+    ],
+    "pooled_loss": [
+     1.75222,
+     1.75194,
+     1.74918,
+     1.74389,
+     1.74098,
+     1.73915,
+     1.73991,
+     1.74205,
+     1.74122
+    ],
+    "per_season_loss": {
+     "2021": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "2022": [
+      2.15144,
+      2.15089,
+      2.14127,
+      2.12162,
+      2.11071,
+      2.10198,
+      2.09785,
+      2.09619,
+      2.09304
+     ],
+     "2023": [
+      2.05693,
+      2.05637,
+      2.05263,
+      2.0457,
+      2.04206,
+      2.03875,
+      2.03804,
+      2.03976,
+      2.03996
+     ],
+     "2024": [
+      2.12064,
+      2.12024,
+      2.11862,
+      2.11657,
+      2.11496,
+      2.11388,
+      2.11579,
+      2.11897,
+      2.11813
+     ],
+     "2025": [
+      2.07597,
+      2.07598,
+      2.07495,
+      2.07189,
+      2.06954,
+      2.06954,
+      2.07336,
+      2.07877,
+      2.07969
+     ],
+     "2026": [
+      2.10835,
+      2.10813,
+      2.10764,
+      2.10754,
+      2.10862,
+      2.11073,
+      2.11442,
+      2.11864,
+      2.11648
+     ]
+    },
+    "nested_picks": {
+     "2021": 1.0,
+     "2022": 1.0,
+     "2023": 4.0,
+     "2024": 4.0,
+     "2025": 4.0,
+     "2026": 1.5,
+     "next": 1.5
+    },
+    "nested_pick": 1.5,
+    "pooled_optimum": 1.5,
+    "boot_share_today": 0.0,
+    "plateau": [
+     1.5
+    ],
+    "optimum_over_today": {
+     "pct": 0.11,
+     "z": 3.42
+    },
+    "edge": false,
+    "interval": [
+     1.5,
+     2.0
+    ],
+    "plateau_centre": 1.5,
+    "cells": {
+     "QB": {
+      "n": 3204,
+      "optimum": 3.0,
+      "z_over_pooled_optimum": 2.41,
+      "split": true
+     },
+     "RB": {
+      "n": 6145,
+      "optimum": 0.5,
+      "z_over_pooled_optimum": 1.58,
+      "split": false
+     },
+     "WR": {
+      "n": 9780,
+      "optimum": 1.0,
+      "z_over_pooled_optimum": 0.9,
+      "split": false
+     },
+     "TE": {
+      "n": 4391,
+      "optimum": 0.5,
+      "z_over_pooled_optimum": 1.27,
+      "split": false
+     },
+     "K": {
+      "n": 2186,
+      "optimum": 1.0,
+      "z_over_pooled_optimum": 0.0,
+      "split": false
+     },
+     "DEF": {
+      "n": 2238,
+      "optimum": 1.0,
+      "z_over_pooled_optimum": 0.0,
+      "split": false
+     }
+    },
+    "cells_split": [
+     "QB"
+    ]
+   },
+   "MIN_SURE_ROWS": {
+    "today": 30,
+    "grid": [
+     0,
+     10,
+     20,
+     30,
+     45,
+     60,
+     100,
+     200,
+     400
+    ],
+    "pooled_loss": [
+     1.74098,
+     1.74098,
+     1.74098,
+     1.74098,
+     1.74098,
+     1.74101,
+     1.74106,
+     1.74146,
+     1.74346
+    ],
+    "per_season_loss": {
+     "2021": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "2022": [
+      2.11071,
+      2.11071,
+      2.11071,
+      2.11071,
+      2.11071,
+      2.11089,
+      2.11125,
+      2.11132,
+      2.11447
+     ],
+     "2023": [
+      2.04206,
+      2.04206,
+      2.04206,
+      2.04206,
+      2.04206,
+      2.04206,
+      2.042,
+      2.04344,
+      2.05027
+     ],
+     "2024": [
+      2.11496,
+      2.11496,
+      2.11496,
+      2.11496,
+      2.11496,
+      2.11496,
+      2.11496,
+      2.11592,
+      2.11791
+     ],
+     "2025": [
+      2.06954,
+      2.06954,
+      2.06954,
+      2.06954,
+      2.06954,
+      2.06954,
+      2.06954,
+      2.06969,
+      2.06953
+     ],
+     "2026": [
+      2.10862,
+      2.10862,
+      2.10862,
+      2.10862,
+      2.10862,
+      2.10862,
+      2.10862,
+      2.10842,
+      2.10857
+     ]
+    },
+    "nested_picks": {
+     "2021": 30,
+     "2022": 30,
+     "2023": 30,
+     "2024": 30,
+     "2025": 30,
+     "2026": 30,
+     "next": 30
+    },
+    "nested_pick": 30,
+    "pooled_optimum": 30,
+    "boot_share_today": 0.0,
+    "plateau": [
+     0,
+     10,
+     20,
+     30,
+     45,
+     60,
+     100
+    ],
+    "optimum_over_today": {
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "edge": false,
+    "interval": [
+     0.0,
+     200.0
+    ],
+    "plateau_centre": 30.0,
+    "cells": {
+     "QB": {
+      "n": 3204,
+      "optimum": 30,
+      "z_over_pooled_optimum": 0.0,
+      "split": false
+     },
+     "RB": {
+      "n": 6145,
+      "optimum": 30,
+      "z_over_pooled_optimum": 0.0,
+      "split": false
+     },
+     "WR": {
+      "n": 9780,
+      "optimum": 30,
+      "z_over_pooled_optimum": 0.0,
+      "split": false
+     },
+     "TE": {
+      "n": 4391,
+      "optimum": 30,
+      "z_over_pooled_optimum": 0.0,
+      "split": false
+     },
+     "K": {
+      "n": 2186,
+      "optimum": 30,
+      "z_over_pooled_optimum": 0.0,
+      "split": false
+     },
+     "DEF": {
+      "n": 2238,
+      "optimum": 30,
+      "z_over_pooled_optimum": 0.0,
+      "split": false
+     }
+    },
+    "cells_split": []
+   },
+   "MIN_SURE_SEASONS": {
+    "today": 2,
+    "grid": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "pooled_loss": [
+     1.74096,
+     1.74098,
+     1.74102,
+     1.74158,
+     1.74174
+    ],
+    "per_season_loss": {
+     "2021": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "2022": [
+      2.11056,
+      2.11071,
+      2.11091,
+      2.11419,
+      2.11419
+     ],
+     "2023": [
+      2.04206,
+      2.04206,
+      2.04206,
+      2.04215,
+      2.04333
+     ],
+     "2024": [
+      2.11499,
+      2.11496,
+      2.11496,
+      2.11496,
+      2.11478
+     ],
+     "2025": [
+      2.06944,
+      2.06954,
+      2.06954,
+      2.06954,
+      2.06954
+     ],
+     "2026": [
+      2.10869,
+      2.10862,
+      2.10862,
+      2.10862,
+      2.10862
+     ]
+    },
+    "nested_picks": {
+     "2021": 2,
+     "2022": 2,
+     "2023": 1,
+     "2024": 1,
+     "2025": 1,
+     "2026": 1,
+     "next": 1
+    },
+    "nested_pick": 1,
+    "pooled_optimum": 1,
+    "boot_share_today": 0.14,
+    "plateau": [
+     1,
+     2
+    ],
+    "optimum_over_today": {
+     "pct": 0.0,
+     "z": 0.87
+    },
+    "edge": false,
+    "interval": [
+     1.0,
+     3.0
+    ],
+    "plateau_centre": 1.5,
+    "cells": {
+     "QB": {
+      "n": 3204,
+      "optimum": 1,
+      "z_over_pooled_optimum": 0.0,
+      "split": false
+     },
+     "RB": {
+      "n": 6145,
+      "optimum": 2,
+      "z_over_pooled_optimum": 0.0,
+      "split": false
+     },
+     "WR": {
+      "n": 9780,
+      "optimum": 3,
+      "z_over_pooled_optimum": 0.71,
+      "split": false
+     },
+     "TE": {
+      "n": 4391,
+      "optimum": 2,
+      "z_over_pooled_optimum": 0.0,
+      "split": false
+     },
+     "K": {
+      "n": 2186,
+      "optimum": 2,
+      "z_over_pooled_optimum": 0.89,
+      "split": false
+     },
+     "DEF": {
+      "n": 2238,
+      "optimum": 2,
+      "z_over_pooled_optimum": 0.0,
+      "split": false
+     }
+    },
+    "cells_split": []
+   },
+   "SURE_SEASON_ROWS": {
+    "today": 5,
+    "grid": [
+     1,
+     3,
+     5,
+     8,
+     12,
+     20,
+     30
+    ],
+    "pooled_loss": [
+     1.74094,
+     1.74094,
+     1.74098,
+     1.74098,
+     1.74098,
+     1.74102,
+     1.74126
+    ],
+    "per_season_loss": {
+     "2021": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "2022": [
+      2.11056,
+      2.11056,
+      2.11071,
+      2.11071,
+      2.11071,
+      2.11095,
+      2.11108
+     ],
+     "2023": [
+      2.04206,
+      2.04206,
+      2.04206,
+      2.04206,
+      2.04206,
+      2.04206,
+      2.04284
+     ],
+     "2024": [
+      2.11499,
+      2.11499,
+      2.11496,
+      2.11496,
+      2.11496,
+      2.11496,
+      2.11597
+     ],
+     "2025": [
+      2.06944,
+      2.06944,
+      2.06954,
+      2.06954,
+      2.06954,
+      2.06954,
+      2.06906
+     ],
+     "2026": [
+      2.10862,
+      2.10862,
+      2.10862,
+      2.10862,
+      2.10862,
+      2.10862,
+      2.10862
+     ]
+    },
+    "nested_picks": {
+     "2021": 5,
+     "2022": 5,
+     "2023": 3,
+     "2024": 3,
+     "2025": 3,
+     "2026": 3,
+     "next": 3
+    },
+    "nested_pick": 3,
+    "pooled_optimum": 3,
+    "boot_share_today": 0.08,
+    "plateau": [
+     1,
+     3,
+     5,
+     8,
+     12
+    ],
+    "optimum_over_today": {
+     "pct": 0.0,
+     "z": 1.34
+    },
+    "edge": false,
+    "interval": [
+     1.0,
+     30.0
+    ],
+    "plateau_centre": 5.0,
+    "cells": {
+     "QB": {
+      "n": 3204,
+      "optimum": 3,
+      "z_over_pooled_optimum": 0.0,
+      "split": false
+     },
+     "RB": {
+      "n": 6145,
+      "optimum": 5,
+      "z_over_pooled_optimum": 0.0,
+      "split": false
+     },
+     "WR": {
+      "n": 9780,
+      "optimum": 5,
+      "z_over_pooled_optimum": 0.0,
+      "split": false
+     },
+     "TE": {
+      "n": 4391,
+      "optimum": 5,
+      "z_over_pooled_optimum": 0.0,
+      "split": false
+     },
+     "K": {
+      "n": 2186,
+      "optimum": 5,
+      "z_over_pooled_optimum": 0.0,
+      "split": false
+     },
+     "DEF": {
+      "n": 2238,
+      "optimum": 5,
+      "z_over_pooled_optimum": 0.0,
+      "split": false
+     }
+    },
+    "cells_split": []
+   },
+   "EXPECTED_P": {
+    "today": 0.9,
+    "grid": [
+     0.0,
+     0.3,
+     0.5,
+     0.6,
+     0.7,
+     0.8,
+     0.85,
+     0.9,
+     0.95,
+     0.99,
+     1.01
+    ],
+    "pooled_loss": [
+     3.63804,
+     3.63802,
+     3.63822,
+     3.63796,
+     3.63844,
+     3.63856,
+     3.63859,
+     3.63866,
+     3.64057,
+     3.64287,
+     3.64754
+    ],
+    "per_season_loss": {
+     "2021": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "2022": [
+      4.33149,
+      4.33135,
+      4.33165,
+      4.33171,
+      4.33199,
+      4.33214,
+      4.33235,
+      4.33315,
+      4.33711,
+      4.33957,
+      4.34041
+     ],
+     "2023": [
+      4.27513,
+      4.27512,
+      4.27689,
+      4.27615,
+      4.27619,
+      4.27616,
+      4.27616,
+      4.27622,
+      4.27455,
+      4.27455,
+      4.28389
+     ],
+     "2024": [
+      4.42192,
+      4.42192,
+      4.42225,
+      4.42149,
+      4.42015,
+      4.42016,
+      4.42016,
+      4.41975,
+      4.42617,
+      4.42967,
+      4.43529
+     ],
+     "2025": [
+      4.35401,
+      4.35401,
+      4.35555,
+      4.35539,
+      4.35577,
+      4.35538,
+      4.35538,
+      4.35538,
+      4.35874,
+      4.36156,
+      4.36346
+     ],
+     "2026": [
+      4.4457,
+      4.4457,
+      4.44299,
+      4.44303,
+      4.44658,
+      4.44749,
+      4.44749,
+      4.44749,
+      4.44682,
+      4.45187,
+      4.46218
+     ]
+    },
+    "nested_picks": {
+     "2021": 0.9,
+     "2022": 0.9,
+     "2023": 0.3,
+     "2024": 0.3,
+     "2025": 0.7,
+     "2026": 0.3,
+     "next": 0.6
+    },
+    "nested_pick": 0.6,
+    "pooled_optimum": 0.6,
+    "boot_share_today": 0.017,
+    "plateau": [
+     0.0,
+     0.3,
+     0.6,
+     0.8,
+     0.85
+    ],
+    "optimum_over_today": {
+     "pct": 0.02,
+     "z": 1.16
+    },
+    "edge": false,
+    "interval": [
+     0.0,
+     0.9
+    ],
+    "plateau_centre": 0.6,
+    "rows_between_0.5_and_0.99": 8074
+   }
+  },
+  "nested_picks": {
+   "MIN_BUCKET": {
+    "2021": 60,
+    "2022": 60,
+    "2023": 10,
+    "2024": 10,
+    "2025": 20,
+    "2026": 20,
+    "next": 20
+   },
+   "PROJ_FLOOR": {
+    "2021": 1.0,
+    "2022": 1.0,
+    "2023": 4.0,
+    "2024": 4.0,
+    "2025": 4.0,
+    "2026": 1.5,
+    "next": 1.5
+   },
+   "MIN_SURE_ROWS": {
+    "2021": 30,
+    "2022": 30,
+    "2023": 30,
+    "2024": 30,
+    "2025": 30,
+    "2026": 30,
+    "next": 30
+   },
+   "MIN_SURE_SEASONS": {
+    "2021": 2,
+    "2022": 2,
+    "2023": 1,
+    "2024": 1,
+    "2025": 1,
+    "2026": 1,
+    "next": 1
+   },
+   "SURE_SEASON_ROWS": {
+    "2021": 5,
+    "2022": 5,
+    "2023": 3,
+    "2024": 3,
+    "2025": 3,
+    "2026": 3,
+    "next": 3
+   },
+   "EXPECTED_P": {
+    "2021": 0.9,
+    "2022": 0.9,
+    "2023": 0.3,
+    "2024": 0.3,
+    "2025": 0.7,
+    "2026": 0.3,
+    "next": 0.6
+   }
+  },
+  "joint_settings_by_season": {
+   "2021": {},
+   "2022": {},
+   "2023": {
+    "MIN_BUCKET": 10,
+    "PROJ_FLOOR": 4.0,
+    "MIN_SURE_SEASONS": 1,
+    "SURE_SEASON_ROWS": 3
+   },
+   "2024": {
+    "MIN_BUCKET": 10,
+    "PROJ_FLOOR": 4.0,
+    "MIN_SURE_SEASONS": 1,
+    "SURE_SEASON_ROWS": 3
+   },
+   "2025": {
+    "MIN_BUCKET": 20,
+    "PROJ_FLOOR": 4.0,
+    "MIN_SURE_SEASONS": 1,
+    "SURE_SEASON_ROWS": 3
+   },
+   "2026": {
+    "MIN_BUCKET": 20,
+    "PROJ_FLOOR": 1.5,
+    "MIN_SURE_SEASONS": 1,
+    "SURE_SEASON_ROWS": 3
+   }
+  },
+  "derived": {
+   "MIN_BUCKET": 20,
+   "PROJ_FLOOR": 1.5,
+   "MIN_SURE_ROWS": 30,
+   "MIN_SURE_SEASONS": 1,
+   "SURE_SEASON_ROWS": 3,
+   "EXPECTED_P": 0.6
+  },
+  "arm_nested": {
+   "pooled": {
+    "pct": -0.09,
+    "z": -2.31,
+    "gain": -0.0033,
+    "se": 0.0014,
+    "n": 34076,
+    "pinball_today": 3.6387,
+    "pinball_arm": 3.642
+   },
+   "seasons": {
+    "2021": {
+     "pct": null,
+     "z": 0.0,
+     "n": 6132,
+     "pinball_today": 0.0,
+     "pinball_arm": 0.0
+    },
+    "2022": {
+     "pct": 0.0,
+     "z": 0.0,
+     "n": 6114,
+     "pinball_today": 4.33315,
+     "pinball_arm": 4.33315
+    },
+    "2023": {
+     "pct": 0.049,
+     "z": 0.53519,
+     "n": 6018,
+     "pinball_today": 4.27622,
+     "pinball_arm": 4.27411
+    },
+    "2024": {
+     "pct": -0.237,
+     "z": -2.37958,
+     "n": 5896,
+     "pinball_today": 4.41975,
+     "pinball_arm": 4.43022
+    },
+    "2025": {
+     "pct": -0.255,
+     "z": -2.5733,
+     "n": 6029,
+     "pinball_today": 4.35538,
+     "pinball_arm": 4.36648
+    },
+    "2026": {
+     "pct": -0.007,
+     "z": -0.07351,
+     "n": 3887,
+     "pinball_today": 4.44749,
+     "pinball_arm": 4.44782
+    }
+   }
+  },
+  "targeted_rb_k": {
+   "pooled": {
+    "pct": -0.22,
+    "z": -3.51,
+    "gain": -0.0074,
+    "se": 0.0021,
+    "n": 10148,
+    "pinball_today": 3.4198,
+    "pinball_arm": 3.4272
+   },
+   "seasons": {
+    "2021": {
+     "pct": null,
+     "z": 0.0,
+     "n": 1817,
+     "pinball_today": 0.0,
+     "pinball_arm": 0.0
+    },
+    "2022": {
+     "pct": 0.0,
+     "z": 0.0,
+     "n": 1919,
+     "pinball_today": 3.94347,
+     "pinball_arm": 3.94347
+    },
+    "2023": {
+     "pct": -0.282,
+     "z": -1.85613,
+     "n": 1796,
+     "pinball_today": 3.81411,
+     "pinball_arm": 3.82487
+    },
+    "2024": {
+     "pct": -0.696,
+     "z": -3.47289,
+     "n": 1726,
+     "pinball_today": 4.04574,
+     "pinball_arm": 4.07392
+    },
+    "2025": {
+     "pct": -0.132,
+     "z": -1.34498,
+     "n": 1789,
+     "pinball_today": 4.3145,
+     "pinball_arm": 4.3202
+    },
+    "2026": {
+     "pct": 0.004,
+     "z": 0.0256,
+     "n": 1101,
+     "pinball_today": 4.40112,
+     "pinball_arm": 4.40095
+    }
+   }
+  },
+  "by_position": {
+   "QB": {
+    "pct": -0.03,
+    "z": -0.23,
+    "gain": -0.0018,
+    "se": 0.0077,
+    "n": 3893,
+    "pinball_today": 5.1092,
+    "pinball_arm": 5.111
+   },
+   "RB": {
+    "pct": -0.15,
+    "z": -2.18,
+    "gain": -0.0054,
+    "se": 0.0025,
+    "n": 7497,
+    "pinball_today": 3.5846,
+    "pinball_arm": 3.59
+   },
+   "WR": {
+    "pct": -0.0,
+    "z": -0.03,
+    "gain": -0.0001,
+    "se": 0.0023,
+    "n": 11979,
+    "pinball_today": 3.6528,
+    "pinball_arm": 3.6529
+   },
+   "TE": {
+    "pct": -0.19,
+    "z": -2.03,
+    "gain": -0.0053,
+    "se": 0.0026,
+    "n": 5340,
+    "pinball_today": 2.8628,
+    "pinball_arm": 2.8681
+   },
+   "K": {
+    "pct": -0.43,
+    "z": -2.96,
+    "gain": -0.0128,
+    "se": 0.0043,
+    "n": 2651,
+    "pinball_today": 2.9578,
+    "pinball_arm": 2.9706
+   },
+   "DEF": {
+    "pct": -0.01,
+    "z": -0.4,
+    "gain": -0.0005,
+    "se": 0.0013,
+    "n": 2716,
+    "pinball_today": 3.8366,
+    "pinball_arm": 3.8371
+   }
+  },
+  "coverage_arm": {
+   "today": {
+    "n": 27944,
+    "inside_10_90": 0.806,
+    "inside_25_75": 0.5237,
+    "below_p10": 0.0842,
+    "above_p90": 0.1098,
+    "pin10": 0.7622,
+    "pin90": 1.3255,
+    "width": 14.34
+   },
+   "arm": {
+    "n": 27944,
+    "inside_10_90": 0.8036,
+    "inside_25_75": 0.5219,
+    "below_p10": 0.0841,
+    "above_p90": 0.1123,
+    "pin10": 0.7627,
+    "pin90": 1.3288,
+    "width": 14.23
+   },
+   "RB": {
+    "today": {
+     "n": 6145,
+     "inside_10_90": 0.8171,
+     "inside_25_75": 0.4806,
+     "below_p10": 0.0714,
+     "above_p90": 0.1115,
+     "pin10": 0.7126,
+     "pin90": 1.322,
+     "width": 13.95
+    },
+    "arm": {
+     "n": 6145,
+     "inside_10_90": 0.8163,
+     "inside_25_75": 0.4807,
+     "below_p10": 0.0713,
+     "above_p90": 0.1124,
+     "pin10": 0.7126,
+     "pin90": 1.3276,
+     "width": 13.9
+    }
+   },
+   "K": {
+    "today": {
+     "n": 2186,
+     "inside_10_90": 0.7996,
+     "inside_25_75": 0.5064,
+     "below_p10": 0.0796,
+     "above_p90": 0.1208,
+     "pin10": 0.7449,
+     "pin90": 0.9225,
+     "width": 12.43
+    },
+    "arm": {
+     "n": 2186,
+     "inside_10_90": 0.7983,
+     "inside_25_75": 0.4918,
+     "below_p10": 0.0791,
+     "above_p90": 0.1226,
+     "pin10": 0.7527,
+     "pin90": 0.9276,
+     "width": 12.45
+    }
+   }
+  },
+  "proposed_refit_coverage": {
+   "what": "coverage and pinball by position on the scored rows (2022-26), today's settings against the 2027 proposal applied in every season (look-ahead: a description, not the scored arm)",
+   "proposal": {
+    "MIN_BUCKET": 20,
+    "PROJ_FLOOR": 1.5,
+    "MIN_SURE_ROWS": 30,
+    "MIN_SURE_SEASONS": 1,
+    "SURE_SEASON_ROWS": 3,
+    "EXPECTED_P": 0.6
+   },
+   "by_position": {
+    "QB": {
+     "today": {
+      "n": 3204,
+      "inside_10_90": 0.7931,
+      "inside_25_75": 0.5659,
+      "below_p10": 0.0808,
+      "above_p90": 0.1261,
+      "pin10": 1.183,
+      "pin90": 1.8509,
+      "width": 18.92
+     },
+     "proposed": {
+      "n": 3204,
+      "inside_10_90": 0.7887,
+      "inside_25_75": 0.5634,
+      "below_p10": 0.0808,
+      "above_p90": 0.1305,
+      "pin10": 1.1824,
+      "pin90": 1.8013,
+      "width": 18.26
+     }
+    },
+    "RB": {
+     "today": {
+      "n": 6145,
+      "inside_10_90": 0.8171,
+      "inside_25_75": 0.4806,
+      "below_p10": 0.0714,
+      "above_p90": 0.1115,
+      "pin10": 0.7126,
+      "pin90": 1.322,
+      "width": 13.95
+     },
+     "proposed": {
+      "n": 6145,
+      "inside_10_90": 0.8169,
+      "inside_25_75": 0.4788,
+      "below_p10": 0.0714,
+      "above_p90": 0.1116,
+      "pin10": 0.7126,
+      "pin90": 1.3239,
+      "width": 13.89
+     }
+    },
+    "WR": {
+     "today": {
+      "n": 9780,
+      "inside_10_90": 0.79,
+      "inside_25_75": 0.5071,
+      "below_p10": 0.105,
+      "above_p90": 0.105,
+      "pin10": 0.7253,
+      "pin90": 1.3655,
+      "width": 14.49
+     },
+     "proposed": {
+      "n": 9780,
+      "inside_10_90": 0.7889,
+      "inside_25_75": 0.5058,
+      "below_p10": 0.1052,
+      "above_p90": 0.1059,
+      "pin10": 0.7254,
+      "pin90": 1.3649,
+      "width": 14.45
+     }
+    },
+    "TE": {
+     "today": {
+      "n": 4391,
+      "inside_10_90": 0.8422,
+      "inside_25_75": 0.616,
+      "below_p10": 0.0503,
+      "above_p90": 0.1075,
+      "pin10": 0.5435,
+      "pin90": 1.0823,
+      "width": 11.31
+     },
+     "proposed": {
+      "n": 4391,
+      "inside_10_90": 0.8417,
+      "inside_25_75": 0.6142,
+      "below_p10": 0.0503,
+      "above_p90": 0.1079,
+      "pin10": 0.5435,
+      "pin90": 1.0844,
+      "width": 11.24
+     }
+    },
+    "K": {
+     "today": {
+      "n": 2186,
+      "inside_10_90": 0.7996,
+      "inside_25_75": 0.5064,
+      "below_p10": 0.0796,
+      "above_p90": 0.1208,
+      "pin10": 0.7449,
+      "pin90": 0.9225,
+      "width": 12.43
+     },
+     "proposed": {
+      "n": 2186,
+      "inside_10_90": 0.8001,
+      "inside_25_75": 0.4977,
+      "below_p10": 0.0791,
+      "above_p90": 0.1208,
+      "pin10": 0.7456,
+      "pin90": 0.9244,
+      "width": 12.45
+     }
+    },
+    "DEF": {
+     "today": {
+      "n": 2238,
+      "inside_10_90": 0.7994,
+      "inside_25_75": 0.4906,
+      "below_p10": 0.1041,
+      "above_p90": 0.0965,
+      "pin10": 0.903,
+      "pin90": 1.2788,
+      "width": 15.99
+     },
+     "proposed": {
+      "n": 2238,
+      "inside_10_90": 0.7994,
+      "inside_25_75": 0.4906,
+      "below_p10": 0.1041,
+      "above_p90": 0.0965,
+      "pin10": 0.903,
+      "pin90": 1.2788,
+      "width": 15.99
+     }
+    }
+   },
+   "all": {
+    "today": {
+     "n": 27944,
+     "inside_10_90": 0.806,
+     "inside_25_75": 0.5237,
+     "below_p10": 0.0842,
+     "above_p90": 0.1098,
+     "pin10": 0.7622,
+     "pin90": 1.3255,
+     "width": 14.34
+    },
+    "proposed": {
+     "n": 27944,
+     "inside_10_90": 0.805,
+     "inside_25_75": 0.5217,
+     "below_p10": 0.0842,
+     "above_p90": 0.1107,
+     "pin10": 0.7622,
+     "pin90": 1.3205,
+     "width": 14.23
+    }
+   },
+   "by_season_today": {
+    "2022": {
+     "n": 6114,
+     "inside_10_90": 0.8113,
+     "inside_25_75": 0.5312,
+     "below_p10": 0.0828,
+     "above_p90": 0.106,
+     "pin10": 0.7426,
+     "pin90": 1.3681,
+     "width": 14.44
+    },
+    "2023": {
+     "n": 6018,
+     "inside_10_90": 0.8051,
+     "inside_25_75": 0.5216,
+     "below_p10": 0.0834,
+     "above_p90": 0.1115,
+     "pin10": 0.7462,
+     "pin90": 1.2959,
+     "width": 13.97
+    },
+    "2024": {
+     "n": 5896,
+     "inside_10_90": 0.8077,
+     "inside_25_75": 0.5226,
+     "below_p10": 0.0816,
+     "above_p90": 0.1108,
+     "pin10": 0.7765,
+     "pin90": 1.3384,
+     "width": 14.3
+    },
+    "2025": {
+     "n": 6029,
+     "inside_10_90": 0.8068,
+     "inside_25_75": 0.5197,
+     "below_p10": 0.0826,
+     "above_p90": 0.1106,
+     "pin10": 0.7653,
+     "pin90": 1.3042,
+     "width": 14.27
+    },
+    "2026": {
+     "n": 3887,
+     "inside_10_90": 0.7955,
+     "inside_25_75": 0.5233,
+     "below_p10": 0.0942,
+     "above_p90": 0.1104,
+     "pin10": 0.7911,
+     "pin90": 1.3176,
+     "width": 14.92
+    }
+   },
+   "rb_k_2026_today": {
+    "RB": {
+     "n": 809,
+     "inside_10_90": 0.7948,
+     "inside_25_75": 0.4796,
+     "below_p10": 0.0816,
+     "above_p90": 0.1236,
+     "pin10": 0.809,
+     "pin90": 1.4641,
+     "width": 14.89
+    },
+    "K": {
+     "n": 292,
+     "inside_10_90": 0.7979,
+     "inside_25_75": 0.5103,
+     "below_p10": 0.0753,
+     "above_p90": 0.1267,
+     "pin10": 0.7691,
+     "pin90": 0.8934,
+     "width": 12.87
+    }
+   }
+  },
+  "proposed_refit_file": "/tmp/claude-0/s/411218860976/scratchpad/t2/ranges/proposed_refit_coverage.json",
+  "projection_check": {
+   "max_abs_change_in_exp_pts": 0.0,
+   "own_model_reads_a_setting": [],
+   "note": "exp_pts (median x chance of playing) comes from prep before any setting is set; own_model.py names none of the settings: MAE and pick-right unchanged by construction"
+  },
+  "verdict": {
+   "adopt": false,
+   "path": null,
+   "verdict": "not adopted",
+   "reasons": [
+    "pooled worse beyond noise (z -2.31)",
+    "worse on the rows it targets (z -3.51, n 10148)",
+    "2024 clearly worse (z -2.3795798456452673, below -2)",
+    "2025 clearly worse (z -2.5732968841423514, below -2)"
+   ],
+   "season_block": [
+    {
+     "season": 2024,
+     "z": -2.37958,
+     "gain": -0.01047
+    },
+    {
+     "season": 2025,
+     "z": -2.5733,
+     "gain": -0.0111
+    }
+   ],
+   "guard": null,
+   "expected_realised": -0.00014,
+   "rule": "season-guard-r3-2026-12-25",
+   "registry": null
+  },
+  "each_setting_alone": {
+   "MIN_BUCKET": {
+    "nested_picks": {
+     "2021": 60,
+     "2022": 60,
+     "2023": 10,
+     "2024": 10,
+     "2025": 20,
+     "2026": 20,
+     "next": 20
+    },
+    "arm": {
+     "pooled": {
+      "pct": -0.02,
+      "z": -1.0,
+      "gain": -0.0003,
+      "se": 0.0003,
+      "n": 34076,
+      "pinball_today": 1.741,
+      "pinball_arm": 1.7413
+     },
+     "seasons": {
+      "2021": {
+       "pct": null,
+       "z": 0.0,
+       "n": 6132,
+       "pinball_today": 0.0,
+       "pinball_arm": 0.0
+      },
+      "2022": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 6114,
+       "pinball_today": 2.11071,
+       "pinball_arm": 2.11071
+      },
+      "2023": {
+       "pct": 0.109,
+       "z": 1.80879,
+       "n": 6018,
+       "pinball_today": 2.04206,
+       "pinball_arm": 2.03984
+      },
+      "2024": {
+       "pct": -0.171,
+       "z": -2.64786,
+       "n": 5896,
+       "pinball_today": 2.11496,
+       "pinball_arm": 2.11858
+      },
+      "2025": {
+       "pct": -0.028,
+       "z": -0.77218,
+       "n": 6029,
+       "pinball_today": 2.06954,
+       "pinball_arm": 2.07012
+      },
+      "2026": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 3887,
+       "pinball_today": 2.10862,
+       "pinball_arm": 2.10862
+      }
+     }
+    },
+    "targeted_rb_k": {
+     "pooled": {
+      "pct": -0.16,
+      "z": -2.86,
+      "gain": -0.0027,
+      "se": 0.0009,
+      "n": 10148,
+      "pinball_today": 1.6267,
+      "pinball_arm": 1.6294
+     },
+     "seasons": {
+      "2021": {
+       "pct": null,
+       "z": 0.0,
+       "n": 1817,
+       "pinball_today": 0.0,
+       "pinball_arm": 0.0
+      },
+      "2022": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 1919,
+       "pinball_today": 1.88947,
+       "pinball_arm": 1.88947
+      },
+      "2023": {
+       "pct": -0.092,
+       "z": -0.94153,
+       "n": 1796,
+       "pinball_today": 1.79874,
+       "pinball_arm": 1.80038
+      },
+      "2024": {
+       "pct": -0.649,
+       "z": -2.64994,
+       "n": 1726,
+       "pinball_today": 1.90417,
+       "pinball_arm": 1.91653
+      },
+      "2025": {
+       "pct": -0.096,
+       "z": -0.772,
+       "n": 1789,
+       "pinball_today": 2.05686,
+       "pinball_arm": 2.05883
+      },
+      "2026": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 1101,
+       "pinball_today": 2.11109,
+       "pinball_arm": 2.11109
+      }
+     }
+    },
+    "rule_alone": {
+     "adopt": false,
+     "path": null,
+     "reasons": [
+      "worse on the rows it targets (z -2.86, n 10148)"
+     ],
+     "season_block": [
+      {
+       "season": 2024,
+       "z": -2.64786,
+       "gain": -0.00362
+      }
+     ],
+     "guard": null,
+     "verdict": "not adopted"
+    }
+   },
+   "PROJ_FLOOR": {
+    "nested_picks": {
+     "2021": 1.0,
+     "2022": 1.0,
+     "2023": 4.0,
+     "2024": 4.0,
+     "2025": 4.0,
+     "2026": 1.5,
+     "next": 1.5
+    },
+    "arm": {
+     "pooled": {
+      "pct": -0.13,
+      "z": -2.17,
+      "gain": -0.0022,
+      "se": 0.001,
+      "n": 34076,
+      "pinball_today": 1.741,
+      "pinball_arm": 1.7432
+     },
+     "seasons": {
+      "2021": {
+       "pct": null,
+       "z": 0.0,
+       "n": 6132,
+       "pinball_today": 0.0,
+       "pinball_arm": 0.0
+      },
+      "2022": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 6114,
+       "pinball_today": 2.11071,
+       "pinball_arm": 2.11071
+      },
+      "2023": {
+       "pct": 0.103,
+       "z": 0.73387,
+       "n": 6018,
+       "pinball_today": 2.04206,
+       "pinball_arm": 2.03996
+      },
+      "2024": {
+       "pct": -0.15,
+       "z": -1.03887,
+       "n": 5896,
+       "pinball_today": 2.11496,
+       "pinball_arm": 2.11813
+      },
+      "2025": {
+       "pct": -0.49,
+       "z": -2.41005,
+       "n": 6029,
+       "pinball_today": 2.06954,
+       "pinball_arm": 2.07969
+      },
+      "2026": {
+       "pct": -0.1,
+       "z": -1.35704,
+       "n": 3887,
+       "pinball_today": 2.10862,
+       "pinball_arm": 2.11073
+      }
+     }
+    },
+    "targeted_rb_k": {
+     "pooled": {
+      "pct": -0.21,
+      "z": -3.2,
+      "gain": -0.0035,
+      "se": 0.0011,
+      "n": 10148,
+      "pinball_today": 1.6267,
+      "pinball_arm": 1.6302
+     },
+     "seasons": {
+      "2021": {
+       "pct": null,
+       "z": 0.0,
+       "n": 1817,
+       "pinball_today": 0.0,
+       "pinball_arm": 0.0
+      },
+      "2022": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 1919,
+       "pinball_today": 1.88947,
+       "pinball_arm": 1.88947
+      },
+      "2023": {
+       "pct": -0.479,
+       "z": -2.28367,
+       "n": 1796,
+       "pinball_today": 1.79874,
+       "pinball_arm": 1.80736
+      },
+      "2024": {
+       "pct": -0.29,
+       "z": -1.48739,
+       "n": 1726,
+       "pinball_today": 1.90417,
+       "pinball_arm": 1.90969
+      },
+      "2025": {
+       "pct": -0.155,
+       "z": -0.951,
+       "n": 1789,
+       "pinball_today": 2.05686,
+       "pinball_arm": 2.06005
+      },
+      "2026": {
+       "pct": -0.169,
+       "z": -1.92183,
+       "n": 1101,
+       "pinball_today": 2.11109,
+       "pinball_arm": 2.11465
+      }
+     }
+    },
+    "rule_alone": {
+     "adopt": false,
+     "path": null,
+     "reasons": [
+      "pooled worse beyond noise (z -2.17)",
+      "worse on the rows it targets (z -3.2, n 10148)"
+     ],
+     "season_block": [
+      {
+       "season": 2025,
+       "z": -2.41005,
+       "gain": -0.01015
+      }
+     ],
+     "guard": null,
+     "verdict": "not adopted"
+    }
+   },
+   "MIN_SURE_ROWS": {
+    "nested_picks": {
+     "2021": 30,
+     "2022": 30,
+     "2023": 30,
+     "2024": 30,
+     "2025": 30,
+     "2026": 30,
+     "next": 30
+    },
+    "arm": {
+     "pooled": {
+      "pct": 0.0,
+      "z": 0.0,
+      "gain": 0.0,
+      "se": 0.0,
+      "n": 34076,
+      "pinball_today": 1.741,
+      "pinball_arm": 1.741
+     },
+     "seasons": {
+      "2021": {
+       "pct": null,
+       "z": 0.0,
+       "n": 6132,
+       "pinball_today": 0.0,
+       "pinball_arm": 0.0
+      },
+      "2022": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 6114,
+       "pinball_today": 2.11071,
+       "pinball_arm": 2.11071
+      },
+      "2023": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 6018,
+       "pinball_today": 2.04206,
+       "pinball_arm": 2.04206
+      },
+      "2024": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 5896,
+       "pinball_today": 2.11496,
+       "pinball_arm": 2.11496
+      },
+      "2025": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 6029,
+       "pinball_today": 2.06954,
+       "pinball_arm": 2.06954
+      },
+      "2026": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 3887,
+       "pinball_today": 2.10862,
+       "pinball_arm": 2.10862
+      }
+     }
+    },
+    "targeted_rb_k": {
+     "pooled": {
+      "pct": 0.0,
+      "z": 0.0,
+      "gain": 0.0,
+      "se": 0.0,
+      "n": 10148,
+      "pinball_today": 1.6267,
+      "pinball_arm": 1.6267
+     },
+     "seasons": {
+      "2021": {
+       "pct": null,
+       "z": 0.0,
+       "n": 1817,
+       "pinball_today": 0.0,
+       "pinball_arm": 0.0
+      },
+      "2022": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 1919,
+       "pinball_today": 1.88947,
+       "pinball_arm": 1.88947
+      },
+      "2023": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 1796,
+       "pinball_today": 1.79874,
+       "pinball_arm": 1.79874
+      },
+      "2024": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 1726,
+       "pinball_today": 1.90417,
+       "pinball_arm": 1.90417
+      },
+      "2025": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 1789,
+       "pinball_today": 2.05686,
+       "pinball_arm": 2.05686
+      },
+      "2026": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 1101,
+       "pinball_today": 2.11109,
+       "pinball_arm": 2.11109
+      }
+     }
+    },
+    "rule_alone": {
+     "adopt": true,
+     "path": "sound",
+     "reasons": [],
+     "season_block": [],
+     "guard": null,
+     "verdict": "adopt"
+    }
+   },
+   "MIN_SURE_SEASONS": {
+    "nested_picks": {
+     "2021": 2,
+     "2022": 2,
+     "2023": 1,
+     "2024": 1,
+     "2025": 1,
+     "2026": 1,
+     "next": 1
+    },
+    "arm": {
+     "pooled": {
+      "pct": 0.0,
+      "z": 0.06,
+      "gain": 0.0,
+      "se": 0.0,
+      "n": 34076,
+      "pinball_today": 1.741,
+      "pinball_arm": 1.741
+     },
+     "seasons": {
+      "2021": {
+       "pct": null,
+       "z": 0.0,
+       "n": 6132,
+       "pinball_today": 0.0,
+       "pinball_arm": 0.0
+      },
+      "2022": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 6114,
+       "pinball_today": 2.11071,
+       "pinball_arm": 2.11071
+      },
+      "2023": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 6018,
+       "pinball_today": 2.04206,
+       "pinball_arm": 2.04206
+      },
+      "2024": {
+       "pct": -0.001,
+       "z": -1.608,
+       "n": 5896,
+       "pinball_today": 2.11496,
+       "pinball_arm": 2.11499
+      },
+      "2025": {
+       "pct": 0.005,
+       "z": 0.93954,
+       "n": 6029,
+       "pinball_today": 2.06954,
+       "pinball_arm": 2.06944
+      },
+      "2026": {
+       "pct": -0.003,
+       "z": -0.8866,
+       "n": 3887,
+       "pinball_today": 2.10862,
+       "pinball_arm": 2.10869
+      }
+     }
+    },
+    "targeted_rb_k": {
+     "pooled": {
+      "pct": -0.0,
+      "z": -0.89,
+      "gain": -0.0,
+      "se": 0.0,
+      "n": 10148,
+      "pinball_today": 1.6267,
+      "pinball_arm": 1.6268
+     },
+     "seasons": {
+      "2021": {
+       "pct": null,
+       "z": 0.0,
+       "n": 1817,
+       "pinball_today": 0.0,
+       "pinball_arm": 0.0
+      },
+      "2022": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 1919,
+       "pinball_today": 1.88947,
+       "pinball_arm": 1.88947
+      },
+      "2023": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 1796,
+       "pinball_today": 1.79874,
+       "pinball_arm": 1.79874
+      },
+      "2024": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 1726,
+       "pinball_today": 1.90417,
+       "pinball_arm": 1.90417
+      },
+      "2025": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 1789,
+       "pinball_today": 2.05686,
+       "pinball_arm": 2.05686
+      },
+      "2026": {
+       "pct": -0.011,
+       "z": -0.88696,
+       "n": 1101,
+       "pinball_today": 2.11109,
+       "pinball_arm": 2.11132
+      }
+     }
+    },
+    "rule_alone": {
+     "adopt": true,
+     "path": "sound",
+     "reasons": [],
+     "season_block": [],
+     "guard": null,
+     "verdict": "adopt"
+    }
+   },
+   "SURE_SEASON_ROWS": {
+    "nested_picks": {
+     "2021": 5,
+     "2022": 5,
+     "2023": 3,
+     "2024": 3,
+     "2025": 3,
+     "2026": 3,
+     "next": 3
+    },
+    "arm": {
+     "pooled": {
+      "pct": 0.0,
+      "z": 0.67,
+      "gain": 0.0,
+      "se": 0.0,
+      "n": 34076,
+      "pinball_today": 1.741,
+      "pinball_arm": 1.741
+     },
+     "seasons": {
+      "2021": {
+       "pct": null,
+       "z": 0.0,
+       "n": 6132,
+       "pinball_today": 0.0,
+       "pinball_arm": 0.0
+      },
+      "2022": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 6114,
+       "pinball_today": 2.11071,
+       "pinball_arm": 2.11071
+      },
+      "2023": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 6018,
+       "pinball_today": 2.04206,
+       "pinball_arm": 2.04206
+      },
+      "2024": {
+       "pct": -0.001,
+       "z": -1.608,
+       "n": 5896,
+       "pinball_today": 2.11496,
+       "pinball_arm": 2.11499
+      },
+      "2025": {
+       "pct": 0.005,
+       "z": 0.93954,
+       "n": 6029,
+       "pinball_today": 2.06954,
+       "pinball_arm": 2.06944
+      },
+      "2026": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 3887,
+       "pinball_today": 2.10862,
+       "pinball_arm": 2.10862
+      }
+     }
+    },
+    "targeted_rb_k": {
+     "pooled": {
+      "pct": 0.0,
+      "z": 0.0,
+      "gain": 0.0,
+      "se": 0.0,
+      "n": 10148,
+      "pinball_today": 1.6267,
+      "pinball_arm": 1.6267
+     },
+     "seasons": {
+      "2021": {
+       "pct": null,
+       "z": 0.0,
+       "n": 1817,
+       "pinball_today": 0.0,
+       "pinball_arm": 0.0
+      },
+      "2022": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 1919,
+       "pinball_today": 1.88947,
+       "pinball_arm": 1.88947
+      },
+      "2023": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 1796,
+       "pinball_today": 1.79874,
+       "pinball_arm": 1.79874
+      },
+      "2024": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 1726,
+       "pinball_today": 1.90417,
+       "pinball_arm": 1.90417
+      },
+      "2025": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 1789,
+       "pinball_today": 2.05686,
+       "pinball_arm": 2.05686
+      },
+      "2026": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 1101,
+       "pinball_today": 2.11109,
+       "pinball_arm": 2.11109
+      }
+     }
+    },
+    "rule_alone": {
+     "adopt": true,
+     "path": "sound",
+     "reasons": [],
+     "season_block": [],
+     "guard": null,
+     "verdict": "adopt"
+    }
+   },
+   "EXPECTED_P": {
+    "nested_picks": {
+     "2021": 0.9,
+     "2022": 0.9,
+     "2023": 0.3,
+     "2024": 0.3,
+     "2025": 0.7,
+     "2026": 0.3,
+     "next": 0.6
+    },
+    "arm": {
+     "pooled": {
+      "pct": 0.0,
+      "z": 0.06,
+      "gain": 0.0001,
+      "se": 0.0009,
+      "n": 34076,
+      "pinball_today": 3.6387,
+      "pinball_arm": 3.6386
+     },
+     "seasons": {
+      "2021": {
+       "pct": null,
+       "z": 0.0,
+       "n": 6132,
+       "pinball_today": 0.0,
+       "pinball_arm": 0.0
+      },
+      "2022": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 6114,
+       "pinball_today": 4.33315,
+       "pinball_arm": 4.33315
+      },
+      "2023": {
+       "pct": 0.026,
+       "z": 0.41219,
+       "n": 6018,
+       "pinball_today": 4.27622,
+       "pinball_arm": 4.27512
+      },
+      "2024": {
+       "pct": -0.049,
+       "z": -0.82971,
+       "n": 5896,
+       "pinball_today": 4.41975,
+       "pinball_arm": 4.42193
+      },
+      "2025": {
+       "pct": -0.009,
+       "z": -0.7931,
+       "n": 6029,
+       "pinball_today": 4.35538,
+       "pinball_arm": 4.35577
+      },
+      "2026": {
+       "pct": 0.04,
+       "z": 0.42798,
+       "n": 3887,
+       "pinball_today": 4.44749,
+       "pinball_arm": 4.4457
+      }
+     }
+    },
+    "targeted_rb_k": {
+     "pooled": {
+      "pct": -0.01,
+      "z": -0.31,
+      "gain": -0.0005,
+      "se": 0.0015,
+      "n": 10148,
+      "pinball_today": 3.4198,
+      "pinball_arm": 3.4203
+     },
+     "seasons": {
+      "2021": {
+       "pct": null,
+       "z": 0.0,
+       "n": 1817,
+       "pinball_today": 0.0,
+       "pinball_arm": 0.0
+      },
+      "2022": {
+       "pct": 0.0,
+       "z": 0.0,
+       "n": 1919,
+       "pinball_today": 3.94347,
+       "pinball_arm": 3.94347
+      },
+      "2023": {
+       "pct": -0.018,
+       "z": -0.14033,
+       "n": 1796,
+       "pinball_today": 3.81411,
+       "pinball_arm": 3.81479
+      },
+      "2024": {
+       "pct": -0.142,
+       "z": -1.35999,
+       "n": 1726,
+       "pinball_today": 4.04574,
+       "pinball_arm": 4.05148
+      },
+      "2025": {
+       "pct": -0.007,
+       "z": -0.40724,
+       "n": 1789,
+       "pinball_today": 4.3145,
+       "pinball_arm": 4.31479
+      },
+      "2026": {
+       "pct": 0.09,
+       "z": 0.63878,
+       "n": 1101,
+       "pinball_today": 4.40112,
+       "pinball_arm": 4.39715
+      }
+     }
+    }
+   }
+  },
+  "shrink_n": "research_ranges.SHRINK_N 400 is read only by the factor-table candidates A-D (best_k), not by the adopted candidate E (sim.fit on our own rows): not live, not derived",
+  "expected_realised": -0.00014,
+  "ledger_coverage_by_params_version": {
+   "status": "NOT-RUN",
+   "reason": "needs a reader of the ledger's frozen cards (origin/ledger week_13..16) joined to points scored and to the range-params version in force at each build; the full check's reader lives on claude/full-check-4wk, not on this branch. The walk-forward frame answers the question it was for: with the 24 Dec spread and the 0.9-a-season weights, p10-p90 holds 81.7% at RB and 80.0% at K (2022-26), 79.5% and 79.8% in 2026"
+  }
+ },
+ "odds_knobs": {
+  "today": {
+   "CORR_SHRINK_N": 100
+  },
+  "status": "NOT-DONE",
+  "seeds": 0,
+  "reason": "lowest priority of the project and not reached inside this task's budget. Not a quick add either: sim_fit.brier replays this league's matchups only for 2025 (selection) and 2026 (confirmation), because sim_fit.league_weeks reads those two league seasons; the registered 2021-26 walk-forward frame of weekly win odds does not exist yet and each grid value is a full Monte-Carlo replay",
+  "corr_shrink_nested_brier": {
+   "status": "NOT-DONE",
+   "reason": "lowest priority of the project and not reached inside this task's budget. Not a quick add either: sim_fit.brier replays this league's matchups only for 2025 (selection) and 2026 (confirmation), because sim_fit.league_weeks reads those two league seasons; the registered 2021-26 walk-forward frame of weekly win odds does not exist yet and each grid value is a full Monte-Carlo replay"
+  },
+  "sim_guards_measured": {
+   "status": "NOT-DONE",
+   "reason": "N_SIMS, SETTLED, MAX_UNPROJECTED, FA_POOL_PER_POS: not measured here (same budget); no value moved"
+  }
+ },
+ "summary": {
+  "constants": [
+   {
+    "constant": "model.REPORT_WINDOW_ET",
+    "today": [
+     15,
+     21
+    ],
+    "nested_pick": [
+     16,
+     16
+    ],
+    "pooled_optimum": [
+     16,
+     16
+    ],
+    "interval": {
+     "lo": [
+      16.0,
+      16.0
+     ],
+     "hi": [
+      16.0,
+      16.0
+     ]
+    },
+    "plateau_centre": [
+     16.0,
+     16.0
+    ],
+    "derived": [
+     16,
+     16
+    ],
+    "served": false,
+    "status": "DERIVED on 2021-24 (no window: the day turns at 16:00 ET), NOT ADOPTABLE yet: no 2025-26 posting times (nflverse dropped date_modified): protocol.verdict cannot adopt without 2026 rows. At the file's real refresh hour (07:00 UTC) today's and the derived window name the same day on every row"
+   },
+   {
+    "constant": "model.PRACTICE_LINE_LAG (hours)",
+    "today": 16.0,
+    "nested_pick": 16.0,
+    "pooled_optimum": 16.0,
+    "interval": [
+     16.0,
+     16.0
+    ],
+    "plateau_centre": 16.0,
+    "derived": 16.0,
+    "served": false,
+    "status": "DERIVED = today's 16 h (follows from the window): confirmed from the posting times"
+   },
+   {
+    "constant": "returns.FINAL_REPORT_LEAD (hours), Thu games",
+    "today": 24,
+    "nested_pick": 28,
+    "pooled_optimum": 28,
+    "interval": [
+     28.0,
+     29.0
+    ],
+    "plateau_centre": 28.0,
+    "derived": 28,
+    "served": true,
+    "status": "DERIVED on 2021-24 by game day (the cell rule splits), NOT ADOPTABLE yet: no 2025-26 posting times (nflverse dropped date_modified): protocol.verdict cannot adopt without 2026 rows; the Brier leg on flipped player-hours is NOT-RUN (no mid-week lines in history)"
+   },
+   {
+    "constant": "returns.FINAL_REPORT_LEAD (hours), Mon games",
+    "today": 24,
+    "nested_pick": 53,
+    "pooled_optimum": 53,
+    "interval": [
+     52.0,
+     53.0
+    ],
+    "plateau_centre": 52.5,
+    "derived": 53,
+    "served": true,
+    "status": "DERIVED on 2021-24 by game day (the cell rule splits), NOT ADOPTABLE yet: no 2025-26 posting times (nflverse dropped date_modified): protocol.verdict cannot adopt without 2026 rows; the Brier leg on flipped player-hours is NOT-RUN (no mid-week lines in history)"
+   },
+   {
+    "constant": "returns.FINAL_REPORT_LEAD (hours), Sat games",
+    "today": 24,
+    "nested_pick": 49,
+    "pooled_optimum": 49,
+    "interval": [
+     48.0,
+     51.0
+    ],
+    "plateau_centre": 49.5,
+    "derived": 49,
+    "served": true,
+    "status": "DERIVED on 2021-24 by game day (the cell rule splits), NOT ADOPTABLE yet: no 2025-26 posting times (nflverse dropped date_modified): protocol.verdict cannot adopt without 2026 rows; the Brier leg on flipped player-hours is NOT-RUN (no mid-week lines in history)"
+   },
+   {
+    "constant": "returns.FINAL_REPORT_LEAD (hours), rest (Sunday and others) games",
+    "today": 24,
+    "nested_pick": 46,
+    "pooled_optimum": 46,
+    "interval": [
+     46.0,
+     47.0
+    ],
+    "plateau_centre": 46.0,
+    "derived": 46,
+    "served": true,
+    "status": "DERIVED on 2021-24 by game day (the cell rule splits), NOT ADOPTABLE yet: no 2025-26 posting times (nflverse dropped date_modified): protocol.verdict cannot adopt without 2026 rows; the Brier leg on flipped player-hours is NOT-RUN (no mid-week lines in history)"
+   },
+   {
+    "constant": "returns.HORIZON",
+    "today": 8,
+    "nested_pick": 8,
+    "pooled_optimum": 8,
+    "interval": [
+     6.0,
+     10.0
+    ],
+    "plateau_centre": 7.0,
+    "derived": 8,
+    "served": true,
+    "status": "DERIVED = today's 8 (the 2021-26 pick and the pooled optimum): stands; the walk-forward arm (5-6 in earlier seasons) is worse, so nothing to wire"
+   },
+   {
+    "constant": "sim.MIN_BUCKET",
+    "today": 60,
+    "nested_pick": 20,
+    "pooled_optimum": 20,
+    "interval": [
+     10.0,
+     20.0
+    ],
+    "plateau_centre": 15.0,
+    "derived": 20,
+    "served": true,
+    "cells_split": [],
+    "status": "DERIVED reading only: the joint walk-forward arm is NOT ADOPTED (pooled worse beyond noise (z -2.31); worse on the rows it targets (z -3.51, n 10148); 2024 clearly worse (z -2.3795798456452673, below -2); 2025 clearly worse (); today's stays"
+   },
+   {
+    "constant": "sim.PROJ_FLOOR",
+    "today": 1.0,
+    "nested_pick": 1.5,
+    "pooled_optimum": 1.5,
+    "interval": [
+     1.5,
+     2.0
+    ],
+    "plateau_centre": 1.5,
+    "derived": 1.5,
+    "served": true,
+    "cells_split": [
+     "QB"
+    ],
+    "status": "DERIVED reading only: the joint walk-forward arm is NOT ADOPTED (pooled worse beyond noise (z -2.31); worse on the rows it targets (z -3.51, n 10148); 2024 clearly worse (z -2.3795798456452673, below -2); 2025 clearly worse (); today's stays"
+   },
+   {
+    "constant": "sim.MIN_SURE_ROWS",
+    "today": 30,
+    "nested_pick": 30,
+    "pooled_optimum": 30,
+    "interval": [
+     0.0,
+     200.0
+    ],
+    "plateau_centre": 30.0,
+    "derived": 30,
+    "served": true,
+    "cells_split": [],
+    "status": "DERIVED reading only: the joint walk-forward arm is NOT ADOPTED (pooled worse beyond noise (z -2.31); worse on the rows it targets (z -3.51, n 10148); 2024 clearly worse (z -2.3795798456452673, below -2); 2025 clearly worse (); today's stays"
+   },
+   {
+    "constant": "sim.MIN_SURE_SEASONS",
+    "today": 2,
+    "nested_pick": 1,
+    "pooled_optimum": 1,
+    "interval": [
+     1.0,
+     3.0
+    ],
+    "plateau_centre": 1.5,
+    "derived": 1,
+    "served": true,
+    "cells_split": [],
+    "status": "DERIVED reading only: the joint walk-forward arm is NOT ADOPTED (pooled worse beyond noise (z -2.31); worse on the rows it targets (z -3.51, n 10148); 2024 clearly worse (z -2.3795798456452673, below -2); 2025 clearly worse (); today's stays"
+   },
+   {
+    "constant": "sim.SURE_SEASON_ROWS",
+    "today": 5,
+    "nested_pick": 3,
+    "pooled_optimum": 3,
+    "interval": [
+     1.0,
+     30.0
+    ],
+    "plateau_centre": 5.0,
+    "derived": 3,
+    "served": true,
+    "cells_split": [],
+    "status": "DERIVED reading only: the joint walk-forward arm is NOT ADOPTED (pooled worse beyond noise (z -2.31); worse on the rows it targets (z -3.51, n 10148); 2024 clearly worse (z -2.3795798456452673, below -2); 2025 clearly worse (); today's stays"
+   },
+   {
+    "constant": "sim.EXPECTED_P",
+    "today": 0.9,
+    "nested_pick": 0.6,
+    "pooled_optimum": 0.6,
+    "interval": [
+     0.0,
+     0.9
+    ],
+    "plateau_centre": 0.6,
+    "derived": 0.6,
+    "served": true,
+    "cells_split": null,
+    "status": "DERIVED reading only: the joint walk-forward arm is NOT ADOPTED (pooled worse beyond noise (z -2.31); worse on the rows it targets (z -3.51, n 10148); 2024 clearly worse (z -2.3795798456452673, below -2); 2025 clearly worse (); today's stays"
+   },
+   {
+    "constant": "sim.CORR_SHRINK_N",
+    "today": 100,
+    "derived": null,
+    "served": true,
+    "status": "NOT-DONE (odds_knobs, lowest priority)"
+   }
+  ],
+  "clocks_practice_day": {
+   "pooled": {
+    "pct": 52.31,
+    "z": 92.23,
+    "gain": 0.0667,
+    "se": 0.0007,
+    "n": 72048,
+    "loss_today": 0.1275,
+    "loss_arm": 0.0608
+   },
+   "seasons": {
+    "2021": {
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "2022": {
+     "pct": 69.546,
+     "z": 46.59348
+    },
+    "2023": {
+     "pct": 70.274,
+     "z": 48.80238
+    },
+    "2024": {
+     "pct": 68.06,
+     "z": 71.04817
+    }
+   },
+   "verdict": "not adopted",
+   "reasons": [
+    "no 2026 rows"
+   ],
+   "guard": null,
+   "expected_realised": 0.07846,
+   "targeted": {
+    "pct": 57.2,
+    "z": 38.64,
+    "gain": 0.0831,
+    "se": 0.0022,
+    "n": 24888,
+    "loss_today": 0.1452,
+    "loss_arm": 0.0622
+   },
+   "rates_today": {
+    "wrong_day": 0.00851,
+    "none_named": 0.23723,
+    "right": 0.75426
+   },
+   "rates_proposed": {
+    "wrong_day": 0.03906,
+    "none_named": 0.0,
+    "right": 0.96094
+   },
+   "at_file_refresh_hour_rows_that_differ": 0,
+   "weights_shown": {
+    "0.5": {
+     "nested_pick": [
+      16,
+      16
+     ],
+     "pooled_optimum": [
+      16,
+      16
+     ],
+     "plateau_centre": [
+      16.0,
+      16.0
+     ]
+    },
+    "0.25": {
+     "nested_pick": [
+      15,
+      17
+     ],
+     "pooled_optimum": [
+      15,
+      17
+     ],
+     "plateau_centre": [
+      15.0,
+      17.0
+     ]
+    },
+    "1.0": {
+     "nested_pick": [
+      16,
+      16
+     ],
+     "pooled_optimum": [
+      16,
+      16
+     ],
+     "plateau_centre": [
+      16.0,
+      16.0
+     ]
+    }
+   },
+   "mae_pick_right": "not applicable: a display line, no served number moves"
+  },
+  "clocks_final_lead": {
+   "pooled": {
+    "pct": 59.98,
+    "z": 80.68,
+    "gain": 0.1021,
+    "se": 0.0013,
+    "n": 126231,
+    "wrong_today": 0.1703,
+    "wrong_arm": 0.0681
+   },
+   "seasons": {
+    "2021": {
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "2022": {
+     "pct": 81.903,
+     "z": 60.98802
+    },
+    "2023": {
+     "pct": 82.283,
+     "z": 54.63504
+    },
+    "2024": {
+     "pct": 78.473,
+     "z": 34.19907
+    }
+   },
+   "verdict": "not adopted",
+   "reasons": [
+    "no 2026 rows"
+   ],
+   "guard": null,
+   "expected_realised": 0.08997,
+   "targeted": {
+    "pct": 61.96,
+    "z": 19.36,
+    "gain": 0.0741,
+    "se": 0.0038,
+    "n": 19304,
+    "wrong_today": 0.1196,
+    "wrong_arm": 0.0455
+   },
+   "derived": {
+    "Thu": 28,
+    "Mon": 53,
+    "Sat": 49,
+    "rest (Sunday and others)": 46
+   },
+   "single_lead": 46,
+   "single_lead_verdict": [
+    "worse on the rows it targets (z -6.92, n 19304)",
+    "no 2026 rows"
+   ],
+   "final_report_day_rule_share": 0.9901,
+   "brier_leg": "NOT-RUN",
+   "mae_pick_right": "only through the Brier leg (NOT-RUN): no projection is refitted"
+  },
+  "returns_horizon": {
+   "pooled": {
+    "pct": -0.57,
+    "z": -1.29,
+    "gain": -0.0008,
+    "se": 0.0007,
+    "n": 27850,
+    "brier_today": 0.1501,
+    "brier_arm": 0.1509
+   },
+   "seasons": {
+    "2021": {
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "2022": {
+     "pct": 2.773,
+     "z": 1.78997
+    },
+    "2023": {
+     "pct": -2.608,
+     "z": -1.64467
+    },
+    "2024": {
+     "pct": -0.392,
+     "z": -0.44712
+    },
+    "2025": {
+     "pct": -0.814,
+     "z": -1.26227
+    },
+    "2026": {
+     "pct": -4.367,
+     "z": -4.89614
+    }
+   },
+   "verdict": "not adopted",
+   "reasons": [
+    "pooled worse beyond noise (z -1.29)"
+   ],
+   "guard": null,
+   "expected_realised": -0.00085,
+   "targeted": {
+    "pct": -0.93,
+    "z": -0.87,
+    "gain": -0.0019,
+    "se": 0.0022,
+    "n": 7561,
+    "brier_today": 0.2046,
+    "brier_arm": 0.2065
+   },
+   "derived": 8,
+   "measure_2": "not owed",
+   "mae_pick_right": "not owed: H derives the same, no served number moves"
+  },
+  "range_knobs": {
+   "pooled": {
+    "pct": -0.09,
+    "z": -2.31,
+    "gain": -0.0033,
+    "se": 0.0014,
+    "n": 34076,
+    "pinball_today": 3.6387,
+    "pinball_arm": 3.642
+   },
+   "seasons": {
+    "2021": {
+     "pct": null,
+     "z": 0.0
+    },
+    "2022": {
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "2023": {
+     "pct": 0.049,
+     "z": 0.53519
+    },
+    "2024": {
+     "pct": -0.237,
+     "z": -2.37958
+    },
+    "2025": {
+     "pct": -0.255,
+     "z": -2.5733
+    },
+    "2026": {
+     "pct": -0.007,
+     "z": -0.07351
+    }
+   },
+   "verdict": "not adopted",
+   "reasons": [
+    "pooled worse beyond noise (z -2.31)",
+    "worse on the rows it targets (z -3.51, n 10148)",
+    "2024 clearly worse (z -2.3795798456452673, below -2)",
+    "2025 clearly worse (z -2.5732968841423514, below -2)"
+   ],
+   "guard": null,
+   "expected_realised": -0.00014,
+   "targeted": {
+    "pct": -0.22,
+    "z": -3.51,
+    "gain": -0.0074,
+    "se": 0.0021,
+    "n": 10148,
+    "pinball_today": 3.4198,
+    "pinball_arm": 3.4272
+   },
+   "derived": {
+    "MIN_BUCKET": 20,
+    "PROJ_FLOOR": 1.5,
+    "MIN_SURE_ROWS": 30,
+    "MIN_SURE_SEASONS": 1,
+    "SURE_SEASON_ROWS": 3,
+    "EXPECTED_P": 0.6
+   },
+   "coverage_today": {
+    "n": 27944,
+    "inside_10_90": 0.806,
+    "inside_25_75": 0.5237,
+    "below_p10": 0.0842,
+    "above_p90": 0.1098,
+    "pin10": 0.7622,
+    "pin90": 1.3255,
+    "width": 14.34
+   },
+   "coverage_rb_today": {
+    "n": 6145,
+    "inside_10_90": 0.8171,
+    "inside_25_75": 0.4806,
+    "below_p10": 0.0714,
+    "above_p90": 0.1115,
+    "pin10": 0.7126,
+    "pin90": 1.322,
+    "width": 13.95
+   },
+   "coverage_k_today": {
+    "n": 2186,
+    "inside_10_90": 0.7996,
+    "inside_25_75": 0.5064,
+    "below_p10": 0.0796,
+    "above_p90": 0.1208,
+    "pin10": 0.7449,
+    "pin90": 0.9225,
+    "width": 12.43
+   },
+   "projection_check_max_abs_change_in_exp_pts": 0.0,
+   "mae_pick_right": "unchanged by construction (max |change in exp_pts| = 0)"
+  },
+  "odds_knobs": {
+   "status": "NOT-DONE",
+   "reason": "lowest priority of the project and not reached inside this task's budget. Not a quick add either: sim_fit.brier replays this league's matchups only for 2025 (selection) and 2026 (confirmation), because sim_fit.league_weeks reads those two league seasons; the registered 2021-26 walk-forward frame of weekly win odds does not exist yet and each grid value is a full Monte-Carlo replay"
+  },
+  "not_run": [
+   {
+    "what": "odds_knobs / corr_shrink_nested_brier and sim_guards_measured",
+    "status": "NOT-DONE",
+    "reason": "lowest priority of the project and not reached inside this task's budget. Not a quick add either: sim_fit.brier replays this league's matchups only for 2025 (selection) and 2026 (confirmation), because sim_fit.league_weeks reads those two league seasons; the registered 2021-26 walk-forward frame of weekly win odds does not exist yet and each grid value is a full Monte-Carlo replay"
+   },
+   {
+    "what": "range_knobs / ledger_coverage_by_params_version",
+    "status": "NOT-RUN",
+    "reason": "needs a reader of the ledger's frozen cards (origin/ledger week_13..16) joined to points scored and to the range-params version in force at each build; the full check's reader lives on claude/full-check-4wk, not on this branch. The walk-forward frame answers the question it was for: with the 24 Dec spread and the 0.9-a-season weights, p10-p90 holds 81.7% at RB and 80.0% at K (2022-26), 79.5% and 79.8% in 2026"
+   },
+   {
+    "what": "clocks_final_lead: Brier of the chance to play on flipped player-hours",
+    "status": "NOT-RUN",
+    "reason": "the registered second measure replays matrix.midweek_lines hour by hour, which needs each hour's practice lines; nflverse's history keeps one line a player-week (the final one), so mid-week lines cannot be replayed",
+    "logging_needed": "keep each build's copy of the current-week injury rows (gsis, practice line, reason, status, file refresh time) in the ledger's signals file"
+   },
+   {
+    "what": "clocks_final_lead: 2026 Sleeper status times from the ledger",
+    "status": "NOT-RUN",
+    "reason": "the ledger's Sleeper status times cover only the 2026 weeks it recorded and are stamped at build times (hours apart), not posting times; not read here"
+   },
+   {
+    "what": "both clocks on 2020, 2025 and 2026",
+    "status": "NOT CHECKABLE",
+    "reason": {
+     "2020": "date_modified is filled but about 8 hours early (median 07:53 ET): not a posting time",
+     "2025": "nflverse's file has no date_modified column this season",
+     "2026": "nflverse's file has no date_modified column this season"
+    }
+   },
+   {
+    "what": "returns_horizon measure 2 (priced ROS MAE, pick-right)",
+    "status": "not owed",
+    "reason": "H derives the same as today's"
+   }
+  ],
+  "variants_run": [
+   "clocks_practice_day/nested_window_day_named (primary)",
+   "clocks_practice_day/posting_hour_facts",
+   "clocks_final_lead/nested_lead_ruled (primary; single lead and game-day cells)",
+   "clocks_final_lead/final_report_day_rule",
+   "returns_horizon/nested_horizon_brier (primary)",
+   "range_knobs/joint_nested_pinball (primary)",
+   "range_knobs/each_setting_alone"
+  ],
+  "seeds": 0,
+  "controls": "today's against today's scores exactly 0 (gain 0.0, z 0.0) in every scored season, every idea",
+  "nothing_live_changed": "no model module, switch or data/*params.json edited; the proposed range refit's coverage is in the scratch folder named under range_knobs.proposed_refit_file"
  }
 }

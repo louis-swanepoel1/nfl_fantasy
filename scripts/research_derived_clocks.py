@@ -730,6 +730,351 @@ def run_horizon(args):
     log(json.dumps(clean({k: rd[k] for k in ("grid", "pooled_loss", "nested_pick", "pooled_optimum", "interval", "plateau",
                                              "plateau_centre", "edge", "optimum_over_today", "boot_share_today")})))
 
+# ---- card-range settings ----------------------------------------------------
+KNOB_GRIDS = {"MIN_BUCKET": [10, 20, 30, 45, 60, 90, 120, 180, 250, 400],
+              "PROJ_FLOOR": [0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0],
+              "MIN_SURE_ROWS": [0, 10, 20, 30, 45, 60, 100, 200, 400],
+              "MIN_SURE_SEASONS": [1, 2, 3, 4, 5],
+              "SURE_SEASON_ROWS": [1, 3, 5, 8, 12, 20, 30]}
+KNOB_BOUNDS = {"MIN_BUCKET": (), "PROJ_FLOOR": (), "MIN_SURE_ROWS": (0,), "MIN_SURE_SEASONS": (1, 5), "SURE_SEASON_ROWS": (1,)}
+EP_GRID = [0.0, 0.3, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95, 0.99, 1.01]     # 0: every card's p50 is its row number; 1.01: none
+RANGE_SEASONS = tuple(range(P.FIRST_SCORED, P.CURRENT + 1))
+RANGE_FROM = 2022                     # our own walk-forward projections start in 2021: 2021 scores 0 by construction
+_RG: dict = {}
+
+
+def _knob_key(kn: dict) -> str:
+    return "_".join(f"{k}-{kn[k]}" for k in sorted(kn)) or "today"
+
+
+def range_quantiles(job) -> np.ndarray:
+    """The card's five quantiles (sim._five: the range table's floor and ceiling side with the card spread, the
+    simulator's median and chance of sitting) for the rows of `seasons`, with sim's fit settings set to `kn` in this
+    process only. Rows of other seasons, and rows the fit gives no distribution, stay NaN."""
+    kn, seasons = job
+    import sim
+    G = _RG
+    cache = G["dir"] / f"{_knob_key(kn)}__{'-'.join(map(str, seasons))}.npy"
+    if cache.exists():
+        return np.load(cache)
+    keep = {k: getattr(sim, k) for k in kn}
+    Q = np.full((G["n"], 5), np.nan)
+    try:
+        for k, v in kn.items():
+            setattr(sim, k, v)
+        for (s, w), idx in G["by_sw"].items():
+            if s not in seasons or s < RANGE_FROM:
+                continue
+            params = sim.fit(G["simrows"], s, w)
+            params["spread"] = G["spread"]
+            pe = sim.fit(G["ownrows"], s, w, ranges=True)
+            rp = sim.apply_range_spread(pe, G["cand"]) if G["cand"] else pe
+            for i in idx:
+                q = sim._five(G["pos"][i], float(G["mean"][i]), float(G["p_play"][i]), params, rp)
+                if q is not None:
+                    Q[i] = q
+    finally:
+        for k, v in keep.items():
+            setattr(sim, k, v)
+    np.save(cache, Q)
+    return Q
+
+
+def pinball(y, q, tau):
+    d = y - q
+    return np.where(d >= 0, tau * d, (tau - 1) * d)
+
+
+def coverage(y, Q, m) -> dict:
+    if not m.any():
+        return {"n": 0}
+    yy, q = y[m], Q[m]
+    return {"n": int(m.sum()), "inside_10_90": round(float(((yy >= q[:, 0] - 1e-9) & (yy <= q[:, 4] + 1e-9)).mean()), 4),
+            "inside_25_75": round(float(((yy >= q[:, 1] - 1e-9) & (yy <= q[:, 3] + 1e-9)).mean()), 4),
+            "below_p10": round(float((yy < q[:, 0] - 1e-9).mean()), 4), "above_p90": round(float((yy > q[:, 4] + 1e-9).mean()), 4),
+            "pin10": round(float(pinball(yy, q[:, 0], 0.1).mean()), 4), "pin90": round(float(pinball(yy, q[:, 4], 0.9).mean()), 4),
+            "width": round(float((q[:, 4] - q[:, 0]).mean()), 2)}
+
+
+def run_ranges(args):
+    import gzip
+    from multiprocessing import Pool
+    import research_ranges as RR
+    import sim
+    import sim_fit as SF
+    work = Path(args.work) / "ranges"
+    z = np.load(work / "ranges_prep.npz", allow_pickle=False)
+    n = len(z["actual"])
+    s, cl, y, pos = z["season"], z["cluster"], z["actual"], z["pos"]
+    rows = RR.E.augmented_rows(log)
+    G = _RG
+    G.update(n=n, pos=pos, mean=z["mean"], p_play=z["p_play"], dir=work / "knob_cache",
+             ownrows=json.loads(gzip.decompress((work / "ownrows.json.gz").read_bytes())),
+             simrows=SF.attach(rows, SF.pregame_projections(rows, CACHE)["proj"], SF.reserve_status()),
+             spread=sim.load_params().get("spread", {}),
+             cand=json.loads(sim.RANGE_SPREAD_PATH.read_text()) if sim.range_spread_on() else None)
+    G["dir"].mkdir(parents=True, exist_ok=True)
+    by = defaultdict(list)
+    for i in range(n):
+        by[(int(s[i]), int(z["week"][i]))].append(i)
+    G["by_sw"] = dict(sorted(by.items()))
+    today = {k: getattr(sim, k) for k in KNOB_GRIDS}
+    exp_before = z["med"] * z["p_play"]
+    allS = RANGE_SEASONS
+    jobs = [({}, allS)] + [({k: v}, allS) for k, g in KNOB_GRIDS.items() for v in g if v != today[k]]
+    with Pool(3) as pool:
+        res = pool.map(range_quantiles, jobs, chunksize=1)
+    Q0 = res[0]
+    scored = ~np.isnan(Q0[:, 0])                     # 2022+ rows with a distribution today; the rest score 0 for every arm
+    log(f"rows {n}, scored (2022+, a distribution today) {int(scored.sum())}")
+    Qof = {_knob_key(j[0]): np.where(np.isnan(q), Q0, q) for j, q in zip(jobs, res)}
+    no_dist = {_knob_key(j[0]): int((np.isnan(q[:, 0]) & scored).sum()) for j, q in zip(jobs, res)}
+
+    def loss(Q):
+        return np.where(scored, pinball(y, Q[:, 0], 0.1) + pinball(y, Q[:, 4], 0.9), 0.0)
+    l0 = loss(Q0)
+    targ = np.isin(pos, ("RB", "K"))
+    out = {"seeds": 0, "today": dict(today, EXPECTED_P=sim.EXPECTED_P), "rows": int(n), "rows_scored": int(scored.sum()),
+           "frame": "research_ranges.py prep rows on this branch (every row a board would publish, 2021-26); the card's "
+                    "quantiles rebuilt per week by sim._five from sim.fit on weeks before (simulator table with the "
+                    "tuned spread; range table with the 0.9-a-season weights and the card spread, both as switched on "
+                    "here); 2021 has no range table of our own (0 by construction)",
+           "settings_in_force": {"range_spread_on": bool(G["cand"]), "sim_spread": G["spread"],
+                                 "range_share": [sim.range_share(P.CURRENT - b, P.CURRENT) for b in range(4)]},
+           "control": control("ranges", l0, cl, s, allS), "rows_without_distribution_under_a_setting": {k: v for k, v in no_dist.items() if v},
+           "note_shared": "MIN_BUCKET, PROJ_FLOOR and MIN_SURE_* are read by both fits (the odds table too): a derived "
+                          "value different from today's would also move data/sim_params.json and needs the odds check"}
+    picks, const, alone = {}, {}, {}
+    for k, g in KNOB_GRIDS.items():
+        LL = [loss(Qof["today" if v == today[k] else _knob_key({k: v})]) for v in g]
+        ti = g.index(today[k])
+        key = lambda i, g=g, ti=ti: (abs(g[i] - g[ti]), g[i])     # noqa: E731
+        rd, pk = readings(LL, cl, s, allS, g, ti, key, bounds=KNOB_BOUNDS[k])
+        bv = np.array([g[i] for i in rd.pop("_boot")])
+        rd["interval"] = [float(np.percentile(bv, 2.5)), float(np.percentile(bv, 97.5))]
+        rd["plateau_centre"] = float(statistics.median(rd["plateau"]))
+        picks[k] = {yv: g[i] for yv, i in pk.items()}
+        arm = np.zeros(n)
+        for yv in allS:
+            arm[s == yv] = LL[pk[yv]][s == yv]
+        per = per_season(l0, arm, cl, s, allS)
+        cells = {}
+        for p_ in ("QB", "RB", "WR", "TE", "K", "DEF"):
+            m = pos == p_
+            cm = np.array([np.mean([LL[i][m & (s == yv)].mean() for yv in allS if yv >= RANGE_FROM]) for i in range(len(g))])
+            cb = min([i for i in range(len(g)) if cm[i] <= cm.min() + 1e-12], key=key)
+            best = g.index(rd["pooled_optimum"])
+            pl = P.pooled(per_season(LL[best], LL[cb], cl, s, allS, m))
+            cells[p_] = {"n": int((m & scored).sum()), "optimum": g[cb], "z_over_pooled_optimum": pl["z"],
+                         "split": bool(cb != best and pl["z"] is not None and pl["z"] > 2.0)}
+        const[k] = {**rd, "cells": cells, "cells_split": [c for c, v in cells.items() if v["split"]]}
+        alone[k] = {"nested_picks": picks[k], "arm": brief(per, "pinball"),
+                    "targeted_rb_k": brief(per_season(l0, arm, cl, s, allS, targ), "pinball"),
+                    "rule_alone": {kk: vv for kk, vv in P.verdict(per, subset(per_season(l0, arm, cl, s, allS, targ)),
+                                                                 SOUND["range_knobs"]).items()
+                                   if kk in ("adopt", "path", "verdict", "reasons", "season_block", "guard")}}
+        log(k, "nested", picks[k], "pooled opt", rd["pooled_optimum"], "interval", rd["interval"], "plateau", rd["plateau"],
+            "arm", alone[k]["arm"]["pooled"])
+    # EXPECTED_P: only the p50 key moves (a card at or over it shows its row number, clipped into p25-p75)
+    shown = z["med"] * z["p_play"]
+    pp = np.clip(z["p_play"], 0.0, 1.0)
+
+    def p50_loss(ep):
+        p50 = np.where(pp >= ep, np.clip(shown, Q0[:, 1], Q0[:, 3]), Q0[:, 2])
+        return np.where(scored, pinball(y, p50, 0.5), 0.0)
+    LE = [l0 + p50_loss(e) for e in EP_GRID]
+    ti = EP_GRID.index(sim.EXPECTED_P)
+    keye = lambda i: (abs(EP_GRID[i] - EP_GRID[ti]), EP_GRID[i])     # noqa: E731
+    rd, pk = readings(LE, cl, s, allS, EP_GRID, ti, keye, bounds=(0.0, 1.01))
+    bv = np.array([EP_GRID[i] for i in rd.pop("_boot")])
+    rd["interval"] = [float(np.percentile(bv, 2.5)), float(np.percentile(bv, 97.5))]
+    rd["plateau_centre"] = float(statistics.median(rd["plateau"]))
+    rd["rows_between_0.5_and_0.99"] = int((scored & (pp >= 0.5) & (pp < 0.99)).sum())
+    picks["EXPECTED_P"] = {yv: EP_GRID[i] for yv, i in pk.items()}
+    const["EXPECTED_P"] = rd
+    arm_e = np.zeros(n)
+    for yv in allS:
+        arm_e[s == yv] = LE[pk[yv]][s == yv]
+    per_e = per_season(LE[ti], arm_e, cl, s, allS)
+    alone["EXPECTED_P"] = {"nested_picks": picks["EXPECTED_P"], "arm": brief(per_e, "pinball"),
+                           "targeted_rb_k": brief(per_season(LE[ti], arm_e, cl, s, allS, targ), "pinball")}
+    log("EXPECTED_P nested", picks["EXPECTED_P"], "pooled opt", rd["pooled_optimum"], rd["interval"], "plateau", rd["plateau"],
+        alone["EXPECTED_P"]["arm"]["pooled"])
+    # the joint arm: every season at its own nested combination; then the 2027 proposal on every season
+    combos = {yv: {k: picks[k][yv] for k in KNOB_GRIDS if picks[k][yv] != today[k]} for yv in allS}
+    prop = {k: picks[k]["next"] for k in KNOB_GRIDS if picks[k]["next"] != today[k]}
+    with Pool(3) as pool:
+        jr = pool.map(range_quantiles, [(combos[yv], (yv,)) for yv in allS] + [(prop, allS)], chunksize=1)
+    QJ = Q0.copy()
+    for yv, q in zip(allS, jr):
+        k = (s == yv) & ~np.isnan(q[:, 0])
+        QJ[k] = q[k]
+    QP = np.where(np.isnan(jr[-1]), Q0, jr[-1])
+    ep_arm = np.array([picks["EXPECTED_P"][int(v)] for v in s])
+    lj = loss(QJ) + np.where(scored, pinball(y, np.where(pp >= ep_arm, np.clip(shown, QJ[:, 1], QJ[:, 3]), QJ[:, 2]), 0.5), 0.0)
+    lt = LE[ti]
+    per = per_season(lt, lj, cl, s, allS)
+    per_t = per_season(lt, lj, cl, s, allS, targ)
+    cov = {"what": "coverage and pinball by position on the scored rows (2022-26), today's settings against the 2027 "
+                   "proposal applied in every season (look-ahead: a description, not the scored arm)",
+           "proposal": dict(today, **prop, EXPECTED_P=picks["EXPECTED_P"]["next"]),
+           "by_position": {p_: {"today": coverage(y, Q0, scored & (pos == p_)), "proposed": coverage(y, QP, scored & (pos == p_))}
+                           for p_ in ("QB", "RB", "WR", "TE", "K", "DEF")},
+           "all": {"today": coverage(y, Q0, scored), "proposed": coverage(y, QP, scored)},
+           "by_season_today": {yv: coverage(y, Q0, scored & (s == yv)) for yv in allS if yv >= RANGE_FROM},
+           "rb_k_2026_today": {p_: coverage(y, Q0, scored & (pos == p_) & (s == P.CURRENT)) for p_ in ("RB", "K")}}
+    (work / "proposed_refit_coverage.json").write_text(json.dumps(clean(cov), indent=1) + "\n")
+    exp_after = z["med"] * z["p_play"]
+    import own_model as OM
+    src = Path(OM.__file__).read_text()
+    out.update({
+        "constants": const, "nested_picks": picks, "joint_settings_by_season": combos,
+        "derived": dict(today, **prop, EXPECTED_P=picks["EXPECTED_P"]["next"]),
+        "arm_nested": brief(per, "pinball"), "targeted_rb_k": brief(per_t, "pinball"),
+        "by_position": {p_: brief(per_season(lt, lj, cl, s, allS, pos == p_), "pinball")["pooled"] for p_ in ("QB", "RB", "WR", "TE", "K", "DEF")},
+        "coverage_arm": {"today": coverage(y, Q0, scored), "arm": coverage(y, QJ, scored),
+                         "RB": {"today": coverage(y, Q0, scored & (pos == "RB")), "arm": coverage(y, QJ, scored & (pos == "RB"))},
+                         "K": {"today": coverage(y, Q0, scored & (pos == "K")), "arm": coverage(y, QJ, scored & (pos == "K"))}},
+        "proposed_refit_coverage": cov, "proposed_refit_file": str(work / "proposed_refit_coverage.json"),
+        "projection_check": {"max_abs_change_in_exp_pts": float(np.max(np.abs(exp_after - exp_before))),
+                             "own_model_reads_a_setting": [k for k in list(KNOB_GRIDS) + ["EXPECTED_P"] if k in src],
+                             "note": "exp_pts (median x chance of playing) comes from prep before any setting is set; "
+                                     "own_model.py names none of the settings: MAE and pick-right unchanged by construction"},
+        "verdict": verdict("range_knobs", "joint_nested_pinball", per, per_t),
+        "each_setting_alone": alone,
+        "shrink_n": "research_ranges.SHRINK_N 400 is read only by the factor-table candidates A-D (best_k), not by the "
+                    "adopted candidate E (sim.fit on our own rows): not live, not derived",
+    })
+    out["expected_realised"] = out["verdict"].get("expected_realised")
+    save("range_knobs", out)
+    record(args, "range_knobs", "joint_nested_pinball",
+           {k: out[k] for k in ("today", "derived", "nested_picks", "joint_settings_by_season", "arm_nested", "targeted_rb_k",
+                                "by_position", "coverage_arm", "projection_check", "verdict")}
+           | {"readings": {k: {kk: v[kk] for kk in ("nested_pick", "pooled_optimum", "interval", "plateau", "plateau_centre", "edge")}
+                           for k, v in const.items()}})
+    record(args, "range_knobs", "each_setting_alone", alone)
+    log(json.dumps(clean({k: out[k] for k in ("derived", "joint_settings_by_season", "arm_nested", "targeted_rb_k", "by_position",
+                                              "coverage_arm", "projection_check", "verdict")})))
+    log(json.dumps(clean({k: {kk: v[kk] for kk in ("grid", "pooled_loss", "nested_pick", "pooled_optimum", "interval", "plateau_centre",
+                                                   "edge", "optimum_over_today")} | {"split": v.get("cells_split")}
+                          for k, v in const.items()})))
+    log(json.dumps(clean(cov["by_position"])))
+
+# ---- odds settings and the summary -------------------------------------------
+def run_odds(args):
+    reason = ("lowest priority of the project and not reached inside this task's budget. Not a quick add either: "
+              "sim_fit.brier replays this league's matchups only for 2025 (selection) and 2026 (confirmation), "
+              "because sim_fit.league_weeks reads those two league seasons; the registered 2021-26 walk-forward frame "
+              "of weekly win odds does not exist yet and each grid value is a full Monte-Carlo replay")
+    out = {"today": {"CORR_SHRINK_N": __import__("sim").CORR_SHRINK_N}, "status": "NOT-DONE", "seeds": 0, "reason": reason,
+           "corr_shrink_nested_brier": {"status": "NOT-DONE", "reason": reason},
+           "sim_guards_measured": {"status": "NOT-DONE", "reason": "N_SIMS, SETTLED, MAX_UNPROJECTED, FA_POOL_PER_POS: "
+                                   "not measured here (same budget); no value moved"}}
+    save("odds_knobs", out)
+    record(args, "odds_knobs", "corr_shrink_nested_brier", out["corr_shrink_nested_brier"])
+    record(args, "odds_knobs", "sim_guards_measured", out["sim_guards_measured"])
+    led = {"status": "NOT-RUN", "reason": "needs a reader of the ledger's frozen cards (origin/ledger week_13..16) joined "
+           "to points scored and to the range-params version in force at each build; the full check's reader lives on "
+           "claude/full-check-4wk, not on this branch. The walk-forward frame answers the question it was for: with "
+           "the 24 Dec spread and the 0.9-a-season weights, p10-p90 holds 81.7% at RB and 80.0% at K (2022-26), 79.5% "
+           "and 79.8% in 2026"}
+    old = json.loads(OUT.read_text())
+    old.setdefault("range_knobs", {})["ledger_coverage_by_params_version"] = led
+    OUT.write_text(json.dumps(old, indent=1) + "\n")
+    record(args, "range_knobs", "ledger_coverage_by_params_version", led)
+
+
+def run_summary(args):
+    d = json.loads(OUT.read_text())
+    pr, fl, hz, rg = d["clocks_practice_day"], d["clocks_final_lead"], d["returns_horizon"], d["range_knobs"]
+    rows = []
+    r = pr["readings"]
+    no26 = "no 2025-26 posting times (nflverse dropped date_modified): protocol.verdict cannot adopt without 2026 rows"
+    rows.append({"constant": "model.REPORT_WINDOW_ET", "today": pr["today"]["REPORT_WINDOW_ET"], "nested_pick": r["nested_pick"],
+                 "pooled_optimum": r["pooled_optimum"], "interval": r["interval"], "plateau_centre": r["plateau_centre"],
+                 "derived": pr["derived"]["REPORT_WINDOW_ET"], "served": False,
+                 "status": "DERIVED on 2021-24 (no window: the day turns at 16:00 ET), NOT ADOPTABLE yet: " + no26 +
+                           ". At the file's real refresh hour (07:00 UTC) today's and the derived window name the same "
+                           "day on every row"})
+    rows.append({"constant": "model.PRACTICE_LINE_LAG (hours)", "today": pr["today"]["PRACTICE_LINE_LAG"],
+                 "nested_pick": pr["derived"]["PRACTICE_LINE_LAG"], "pooled_optimum": pr["derived"]["PRACTICE_LINE_LAG"],
+                 "interval": [r["interval"]["lo"][0], r["interval"]["hi"][1]], "plateau_centre": pr["derived"]["PRACTICE_LINE_LAG"],
+                 "derived": pr["derived"]["PRACTICE_LINE_LAG"], "served": False,
+                 "status": "DERIVED = today's 16 h (follows from the window): confirmed from the posting times"})
+    for cell, v in fl["cell_readings"].items():
+        rows.append({"constant": f"returns.FINAL_REPORT_LEAD (hours), {cell} games", "today": fl["today"],
+                     "nested_pick": v["nested_pick"], "pooled_optimum": v["pooled_optimum"], "interval": v["interval"],
+                     "plateau_centre": v["plateau_centre"], "derived": v["nested_pick"], "served": True,
+                     "status": "DERIVED on 2021-24 by game day (the cell rule splits), NOT ADOPTABLE yet: " + no26 +
+                               "; the Brier leg on flipped player-hours is NOT-RUN (no mid-week lines in history)"})
+    r = hz["readings"]
+    rows.append({"constant": "returns.HORIZON", "today": hz["today"], "nested_pick": r["nested_pick"],
+                 "pooled_optimum": r["pooled_optimum"], "interval": r["interval"], "plateau_centre": r["plateau_centre"],
+                 "derived": hz["derived"], "served": True,
+                 "status": "DERIVED = today's 8 (the 2021-26 pick and the pooled optimum): stands; the walk-forward arm "
+                           "(5-6 in earlier seasons) is worse, so nothing to wire"})
+    for k, v in rg["constants"].items():
+        rows.append({"constant": "sim." + k, "today": v["today"], "nested_pick": v["nested_pick"],
+                     "pooled_optimum": v["pooled_optimum"], "interval": v["interval"], "plateau_centre": v["plateau_centre"],
+                     "derived": v["nested_pick"], "served": True, "cells_split": v.get("cells_split"),
+                     "status": "DERIVED reading only: the joint walk-forward arm is NOT ADOPTED (" +
+                               "; ".join(rg["verdict"]["reasons"])[:160] + "); today's stays"})
+    rows.append({"constant": "sim.CORR_SHRINK_N", "today": d["odds_knobs"]["today"]["CORR_SHRINK_N"], "derived": None,
+                 "served": True, "status": "NOT-DONE (odds_knobs, lowest priority)"})
+
+    def line(b, per="arm_nested", targ=None):
+        o = {"pooled": b[per]["pooled"], "seasons": {y: {"pct": v["pct"], "z": v["z"]} for y, v in b[per]["seasons"].items()},
+             "verdict": b["verdict"]["verdict"], "reasons": b["verdict"]["reasons"], "guard": b["verdict"].get("guard"),
+             "expected_realised": b.get("expected_realised")}
+        if targ:
+            o["targeted"] = b[targ]["pooled"]
+        return o
+    summ = {
+        "constants": rows,
+        "clocks_practice_day": line(pr, targ="targeted_build_hours_or_west") | {
+            "rates_today": pr["rates_today"]["all"], "rates_proposed": pr["rates_proposed_all_seasons"]["all"],
+            "at_file_refresh_hour_rows_that_differ": pr["at_file_refresh_hour"]["rows_that_differ"],
+            "weights_shown": pr["weights_shown"], "mae_pick_right": "not applicable: a display line, no served number moves"},
+        "clocks_final_lead": line(fl, targ="targeted_thu_mon") | {
+            "derived": fl["derived"], "single_lead": fl["derived_single"],
+            "single_lead_verdict": fl["single_lead_reading"]["verdict"]["reasons"],
+            "final_report_day_rule_share": fl["final_report_day_rule"]["all"], "brier_leg": fl["brier_leg"]["status"],
+            "mae_pick_right": "only through the Brier leg (NOT-RUN): no projection is refitted"},
+        "returns_horizon": line(hz, targ="targeted_reserve_list") | {
+            "derived": hz["derived"], "measure_2": hz["measure_2"]["status"],
+            "mae_pick_right": "not owed: H derives the same, no served number moves"},
+        "range_knobs": line(rg, targ="targeted_rb_k") | {
+            "derived": rg["derived"], "coverage_today": rg["coverage_arm"]["today"],
+            "coverage_rb_today": rg["coverage_arm"]["RB"]["today"], "coverage_k_today": rg["coverage_arm"]["K"]["today"],
+            "projection_check_max_abs_change_in_exp_pts": rg["projection_check"]["max_abs_change_in_exp_pts"],
+            "mae_pick_right": "unchanged by construction (max |change in exp_pts| = 0)"},
+        "odds_knobs": {"status": "NOT-DONE", "reason": d["odds_knobs"]["reason"]},
+        "not_run": [
+            {"what": "odds_knobs / corr_shrink_nested_brier and sim_guards_measured", "status": "NOT-DONE",
+             "reason": d["odds_knobs"]["reason"]},
+            {"what": "range_knobs / ledger_coverage_by_params_version", "status": "NOT-RUN",
+             "reason": rg["ledger_coverage_by_params_version"]["reason"]},
+            {"what": "clocks_final_lead: Brier of the chance to play on flipped player-hours", "status": "NOT-RUN",
+             "reason": fl["brier_leg"]["reason"], "logging_needed": fl["brier_leg"]["logging_needed"]},
+            {"what": "clocks_final_lead: 2026 Sleeper status times from the ledger", "status": "NOT-RUN",
+             "reason": fl["sleeper_2026"]["reason"]},
+            {"what": "both clocks on 2020, 2025 and 2026", "status": "NOT CHECKABLE", "reason": pr["not_checkable"]},
+            {"what": "returns_horizon measure 2 (priced ROS MAE, pick-right)", "status": "not owed",
+             "reason": "H derives the same as today's"}],
+        "variants_run": ["clocks_practice_day/nested_window_day_named (primary)", "clocks_practice_day/posting_hour_facts",
+                         "clocks_final_lead/nested_lead_ruled (primary; single lead and game-day cells)",
+                         "clocks_final_lead/final_report_day_rule", "returns_horizon/nested_horizon_brier (primary)",
+                         "range_knobs/joint_nested_pinball (primary)", "range_knobs/each_setting_alone"],
+        "seeds": 0,
+        "controls": "today's against today's scores exactly 0 (gain 0.0, z 0.0) in every scored season, every idea",
+        "nothing_live_changed": "no model module, switch or data/*params.json edited; the proposed range refit's coverage "
+                                "is in the scratch folder named under range_knobs.proposed_refit_file",
+    }
+    save("summary", summ)
+    for r_ in rows:
+        log(f"{r_['constant']}: today {r_['today']} | nested {r_.get('nested_pick')} | pooled opt {r_.get('pooled_optimum')} "
+            f"{r_.get('interval')} | plateau {r_.get('plateau_centre')} | {r_['status'][:110]}")
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -737,7 +1082,7 @@ def main():
     ap.add_argument("--record", action="store_true")
     ap.add_argument("--work")
     args = ap.parse_args()
-    {"practice": run_practice, "final": run_final, "horizon": run_horizon}[args.cmd](args)
+    {"practice": run_practice, "final": run_final, "horizon": run_horizon, "ranges": run_ranges, "odds": run_odds, "summary": run_summary}[args.cmd](args)
 
 
 if __name__ == "__main__":
