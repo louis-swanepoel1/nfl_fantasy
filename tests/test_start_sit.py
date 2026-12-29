@@ -572,6 +572,72 @@ class SameBasisAsFuture(unittest.TestCase):
             self.check(b)
 
 
+class ReserveNextWeek(unittest.TestCase):
+    """Audit row 6 (owner, 28 Dec 2026: "Is should be pulled from one source, should it not?"; CLAUDE.md "Later weeks
+    read the card's priced number"; reserve list: later 0): a player in a reserve (IR) spot reads 0 and out next week in
+    Start/Sit as in Future lineups, whatever his chance of being back (one rule, week_value.no_game). And for every
+    rostered player of the board's team, Start/Sit's next-week v, h and pp are the Future lineups row's proj, healthy
+    and chance; an out row reads 0 with chance 0 in both."""
+
+    def test_reserve_spot_reads_zero_in_both(self):
+        import future
+        reserve = ["out"]
+        rosters = [{"roster_id": 1, "players": ["q", "w", "r", "out", "byeguy"], "reserve": reserve},
+                   {"roster_id": 2, "players": ["t", "k", "DDD", "hurt"], "reserve": []}]
+        o = by_id(next_section(pback=lambda pid, sp: 0.21 if pid == "out" else None, rosters=rosters,
+                               reserve=reserve))["out"]
+        self.assertEqual((o["wk"], o["v"], o["pp"], o["x"]), (WK + 1, 0.0, 0.0, 1))
+        self.assertNotIn("d", o)                                  # out, not in doubt: no asterisk
+        p = {"id": "out", "pos": "RB", "slot": "IR", "injury": {"status": "Out"},
+             "ros": {"weekly": {WK + 1: 2.1}, "p_back": {WK + 1: 0.21}},
+             "weeks_shown": {WK + 1: {"v": 2.1, "h": 10.0, "pp": 0.21}}}
+        self.assertEqual(future.week_projection(p, WK + 1, {}), (0.0, "IR"))
+
+    def check_board(self, b):
+        ss, wn = b["start_sit"], b["start_sit"]["wn"]
+        rows = {r["id"]: r for r in ss["rows"]}
+        fw = next(w for w in b["future"]["weeks"] if w["week"] == wn)
+        mine = {p["id"] for p in b["players"]}
+        seen = 0
+        for q in fw["lineup"] + fw["bench"] + fw["ir"]:
+            if not q["id"] or q["id"] not in mine:
+                continue
+            r = rows[q["id"]]
+            n = r if r.get("wk") == wn else r.get("nx") or {}
+            if q["out"] == "bye":
+                self.assertIsNone(n.get("v"), q["name"])
+                continue
+            self.assertEqual(n.get("v"), q["proj"], q["name"])
+            if q["out"]:
+                self.assertEqual((n.get("pp"), n.get("x")), (0.0, 1), q["name"])
+            if q.get("healthy") is not None:
+                self.assertEqual(n["h"], q["healthy"], q["name"])
+                self.assertEqual(round(n["pp"], 2), q["chance"], q["name"])
+            seen += 1
+        return seen
+
+    def test_every_rostered_player_reads_the_future_row(self):
+        inp = fixtures.inputs()
+        inp.reserve = ["9"]
+        inp.waiver["rosters"][0]["reserve"] = ["9"]
+        b = build(inp)
+        self.assertGreaterEqual(self.check_board(b), 10)
+        P = {p["id"]: p for p in b["players"]}
+        self.assertTrue(P["9"].get("slot") == "IR" or P["9"].get("on_ir"))
+        self.assertEqual(by_id(b["start_sit"])["9"].get("nx", {}).get("v"), 0.0)   # Out, in the IR spot: 0 next week
+
+    def test_deliberate_break_fails(self):
+        """Start/Sit blind to the reserve spot (its own reading of the player-week) fails the board check."""
+        inp = fixtures.inputs()
+        inp.reserve = ["9"]
+        inp.waiver["rosters"][0]["reserve"] = ["9"]
+        real = SS._rostered
+        with mock.patch.object(SS, "_rostered", lambda i: (real(i)[0], set())):
+            b = build(inp)
+        with self.assertRaises(AssertionError):
+            self.check_board(b)
+
+
 class WeekValue(unittest.TestCase):
     """week_value: the one per-week number (median x chance) and its chance rule."""
 
