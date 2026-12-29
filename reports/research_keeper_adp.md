@@ -505,3 +505,22 @@ One agent for steps 2–4, a second for step 5 after it. About 60 calls each.
 
 One row added to "Next up" (O10): keeper-row ADP line, round 2, blocked on the FantasyPros key
 and on job 6 merging.
+
+## PM review (29 Dec 2026)
+
+- **Verdict stands: inconclusive.** The pre-registered primary `adp_round_linear` is not scorable
+  (`protocol.Registry` result: "not adopted"), so no miss size or pick-right exists for ADP. The
+  rank diagnostics (`ecr_pre_round`, `ecr_pre_only`) can never adopt.
+- **Independent re-run.** A fresh checker rebuilt the rows from raw season data (not the saved
+  rows) and re-ran `scripts/research_keeper_adp.py`; every key of `t2_results.json` matched except
+  `recorded`. It raised no gaps, so there was nothing to close or rebut.
+- **Switches: none touched.** `data/blend_switch.json` and `data/own_switch.json` are identical to
+  `origin/main`; `scripts/keepers.py`, `index.html`, `CLAUDE.md` and `.claude/rules/` are not in the
+  diff; no keeper-ADP switch was built. `data/training/adp/adp_hist.json.gz` holds `scorable:
+  false`, no seasons and no player rows.
+- **Tests** (`pr_ready.py --only tests.test_adp tests.test_research_keeper_adp tests.test_protocol
+  tests.test_keepers`): gate PASS (154 tests with numpy, 154 without, 14 skipped); docs PASS;
+  merge PASS. The checker's full numpy-free gate: 4,576 tests OK.
+- **Steps that ran on Opus because Fable was limited:** none.
+- **Left for the coordinator:** the three 29 Dec owner answers are written out in section 1 but
+  not appended to `reports/owner_decisions.jsonl`.
