@@ -1335,7 +1335,7 @@ Leave one group out (registered diagnostics, run because the primary failed):
 
 **Reading.** The miss size is level (+0.01%), but the three flat sets together cost close-pair pick-right 0.10 points (z −1.19), under the −1 bar, so the set did not pass together. Each leave-one-group-out run passes. Leaving **group B** out recovers the most (pick-right back to 54.34%, z +0.13), so group B (the weight shape, team window 1 and matchup cap 0) is the group to leave out. TE is the weak spot in every run that holds group B (55.9% → 55.4%). The final 2027 values on every season pass, but that run is in-sample and is not the verdict.
 
-**The switch stays OFF either way** (`ON = False`); a switch-on is the owner's word.
+**The switch stays OFF either way** (`ON = False`); a switch-on is the owner's word. Group B's three names are in `derived_keyrole.HELD`, so they keep today's value even if `ON` is set (added in review).
 
 ## What a switch-on needs (all groups)
 - **`FIELDS_VERSION` bump, `data/training` repack, Base refit, Blend rebuild on `blend-train`:** `model.SHARE_WEIGHTS`, `model.TEAM_WINDOW`, the matchup cap (group B); `model.RB_CORE_SHARE`, `model.RANK_RATIO`, `model.RB_INFLATED_JUMP`, `model.CORE_MIN_GAMES` (group C). They move `vol`, `exp_targets` and the fields built on them, which Base and the Blend both read. The served Blend number was not scored in this project.
@@ -1344,7 +1344,31 @@ Leave one group out (registered diagnostics, run because the primary failed):
 - **No stored field, no rebuild:** `spikes.SNAP_STEP`, `spikes.SHARE_STEP` (but `spikes.RATE` re-measured first), `model.BIG_FAVOURITE`.
 - **Season guards proposed, not written to `data/season_guard.json`:** `returns.LEAD` RB 2021 (z −2.12); `spikes.SHARE_STEP` WR 2023 and TE 2023; group C's set (`joint_C`) 2024 (z −2.15, from the RB half-life).
 - **Rule wording.** Rule 1 ("capped ±10%", "opponent's last 5"), rule 2 ("favoured by 7+") and rule 3 in `CLAUDE.md` would change with a switch-on; nothing was edited.
-- **One bare switch.** `ON` turns every wired value on at once. To switch on a part (the returns gates are the only values with a measured gain: +4.01%, z 6.5), remove the other names from `DERIVED` first.
+- **One switch, group B held.** `ON` turns on every wired value except the three in `derived_keyrole.HELD` (group B: the whole-switch test failed with them in). To switch on a smaller part (the returns gates are the only values with a measured gain: +4.01%, z 6.5), add the other names to `HELD` first.
+
+## Review (project manager) and the fresh checker's gap
+
+**What the review checked.** The registry (72 registrations, 36 primaries, every one with a result, none unregistered; the registration commit 354d4b41 is dated 28 Dec 19:25 UTC (21:25 SAST) and the first walk file 19:35 UTC); the verdict code (`a_common.nested` calls `protocol.verdict` with `protocol.selection_seasons`); the switch (`ON = False`; no line in `reports/owner_decisions.jsonl` on the worktree, `origin/main` or `origin/claude/derive-constants` names this job, so off is right); the don't-touch list (clean); the tests with numpy hidden.
+
+**The checker's one gap: the group B and C Base walks were not reproduced.** Answered in three parts, all without `--record` (the registry is unchanged):
+
+1. *The three joints, rebuilt from raw into a scratch folder* (`matrix.week_rows` re-run for every week 2020-26 under each season's settings, columns, one Base walk per season, the registered score; the worker's stored walks were not read, only the control walk and its row file, which the checker had already reproduced fresh: identical on every RB, TE and 2021-25 WR row, 2026 WR differing by up to 0.36 points on 1,019 rows because three 2026 rows arrived after the worker's run):
+
+| Run | Recorded | Re-run from raw |
+|---|---|---|
+| `joint_all` (whole switch) | +0.01% (z 0.42); rows moved 10,800 (z 0.58); seasons z 0, 1.13, 0.84, 0.33, −1.49, 0.26; pick-right 54.34% → 54.23% (z −1.19): fails | the same in every figure: fails |
+| `joint_C` | −0.00% (z −0.52); rows moved 2,540 (z −0.34); 2024 z −2.15; pick-right z −0.24: passes with a 2024 guard | the same in every figure |
+| `joint_B` | +0.01% (z 0.45); rows moved 9,968 (z 0.63); seasons z 0, 0.73, 0.40, 1.32, −1.28, 0.06; pick-right z −0.3; TE alone z −1.2: passes | the same in every figure |
+
+2. *Twelve single values re-walked from raw and compared with the worker's stored walk, row by row:* the three group B passers (shape 1.2, team window 1, cap 0), three group B picks that failed (`HEALTHY_REL` 0.7, `PREV_SEASON_FACTOR` 0, `ALLOWED_K` 50), the four rule 3 passers (core share 0.05, rank ratio 0.5, jump 0.30, core games 4) and two rule 3 picks that failed (`NOISE_WEIGHT` 1.0, `BIG_PASS_GAME` 24). Eleven are identical to the stored walk on all 23,298 rows (largest difference 0.0), as are all 18 joint walks of part 1. **One differs: `HEALTHY_REL` 0.7, on 702 RB rows of 2026 only (up to 0.31 points);** the 2020-25 row changes are identical and the 2026 ones are not. Cause not pinned down in review: most likely the 2026 raw files moved after the worker's run (as the control walk's 2026 WR rows did), but that was not shown. It changes that value's fixed-value miss size from +0.005% (z 0.24) to +0.004% (z 0.20) and no verdict: `HEALTHY_REL` stands at 0.60 either way.
+
+3. *Every per-constant score re-run from the stored walks:* `b_score.py score` and `c_score.py score` write result files identical to the worker's (`b_result.json`, `c_result.json`: equal as parsed JSON), so the nine group B verdicts, the six rule 3 verdicts, `USAGE_HL`, the two level priors and `BRK_K` follow from the walks as recorded.
+
+Not re-walked from raw: the other grid values of the single-constant curves (about 100 walks) and the leave-one-group-out runs. They share the row builder, the column step and the walker with the runs above; nothing live rests on them.
+
+**One change made in review: group B is held back in code.** The whole-switch test failed with group B in, and the file as delivered relied on a note ("remove group B's names before ON is set"). `scripts/derived_keyrole.py` now has `HELD` (the weight shape, team window 1, matchup cap 0): a held name keeps today's value even with `ON` set, and `state()` leaves it out. So setting `ON` can never serve the set that failed. The wraps stay in place and are tested with the hold lifted; emptying `HELD` fails a test. Off is unchanged: every reader gets the very object it passed.
+
+**Late registrations, stated.** The four whole-switch diagnostics (leave one group out, final 2027 values) were registered on 29 Dec 00:23 UTC (02:23 SAST), after the group results but before their own runs (commit 00ef28b7); none is a primary and none sets a verdict.
 
 ## The wide window
 The project brief asked for 2013–2020 rows as well. The owner's later decisions bind: 25 Dec 2026 "Widen; old seasons pooled only (Recommended)", narrowed on 26 Dec 2026 by "QB, K, DEF only (Recommended)". So every verdict here is 2021–26 at RB, WR and TE, and `pooled_with_2013_20` is a registered diagnostic that no verdict reads. It was not run for any of the 32 constants; each is recorded as NOT RUN with its reason.
