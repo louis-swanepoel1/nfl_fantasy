@@ -215,21 +215,39 @@ week". JS errors 0; "slot" or "if he plays" 0; costs printed "N/wk from WN" 0 (1
 characters or 2 sentences 0. The live boards were built by main and carry no `ros_if_plays`: 0 free-agent numbers
 changed on them (the fallback reads today's number).
 
-**Built boards (5): PASS 2 not passing yet.** One snapshot of the shared cache (29 Dec 09:00 UTC, 11:00 SAST; the
-research, seasonwt and futuremodel folders left out for disk, both sides alike), the owner's board only (`boards.py
-build --teams` takes all or the owner; 8.5 GB free after the snapshot, under the 16 GB bar), built at origin/main and
-at HEAD. Teams 1-10 and 12 are kept boards, identical. The owner's board differs beyond the new keys: 3,779 old-key
-values (start_sit 3,855 fields, waivers 154, players 68, e.g. Odunze `exp_pts` 12.8 at main, 13.7 at HEAD). Each side
-is deterministic (main built twice: identical; HEAD built twice and from a clean checkout: identical). The two sides
-take different blend paths: main's fast rebuild fails ("the registry changed since the previous result",
-`registry_changed` RB, TE, WR) and re-finishes members; HEAD reuses the fast rows (`registry_changed` RB) and its WR
-and TE drift guards fall back to own_model. The branch's code diff (`delivery.py`, `waivers.py`, `spikes.py` display
-fields, `index.html`, tests) does not reach `blend_live.py`; the cause (which export or registry stamp each tree
-loads) is not pinned, so "no decision moves" is not shown on a built board. Task 1's fixture boards (plain and
-`test_waivers_qb.board(full=True)`) are identical in every older key. New keys on the HEAD board: `ros_if_plays` on
-18 gamble rows, 5 + 5 K pivot/stream, 5 + 5 DEF pivot/stream, 3 drop candidates, 1 target (`playoff_avg_if_plays`
-beside the K/DEF and target ones). The HEAD board renders with no JS error and passes `tests/smoke.mjs` (cross-view
-free-agent check included).
+**Built boards (5): PASS 2 passes (re-run by the project manager).** The first run's 3,779 differing values were a
+snapshot artifact, not a moved decision. The feature store's registry hash folds in the source of `matrix.py`,
+`own_model.py` and every `scripts/` module they import (`scripts/fsg/champ.py`, note 7), `delivery.py` and `waivers.py`
+among them, so the hash differs by tree (`fs_live.registry_hash()`: origin/main `3dd859125fe444d7`, this branch
+`6baf43a36ec8143e`). That snapshot's saved fast-build state (`blend_facts_2026_17.pkl`) had been written by a branch
+build, so main's fast rebuild refused it ("the registry changed since the previous result") while HEAD reused it: the
+two sides scored different blend rows. Re-run: a fresh snapshot (clock 29 Dec 10:05 UTC, 12:05 SAST; research, seasonwt
+and futuremodel left out, both sides alike) with that saved state removed, so both sides take the same path (build
+log on both: "fast rebuild failed, members re-finished: Unavailable: blend_facts_2026_17.pkl missing",
+`registry_changed` RB, TE, WR). Owner's board (`boards.py build --teams 11`; disk allowed one team) at origin/main
+(27f92b9b) and at this branch (338e905e): `boards.py diff --ignore generated_at` shows team 11 `waivers 68` fields,
+all new keys (45 `ros_if_plays`, 23 `playoff_avg_if_plays` / `usage_ros_if_plays` / `blended_ros_if_plays`); with the
+four new keys ignored, **12 of 12 identical**: every key that exists on main is equal, the reworded K/DEF words
+included (Week 17: if-plays equals delivered). New keys on the HEAD board: `ros_if_plays` on 18 gamble rows, 5 + 5 K
+pivot/stream, 5 + 5 DEF pivot/stream, 3 drop candidates, 1 target. Task 1's fixture boards are identical in every
+older key.
+
+**After the merge (existing behaviour, not new):** because the registry hash covers `delivery.py` and `waivers.py`,
+the first team-news (fast) build after this merges refuses the saved blend rows and keeps the full build's members
+re-finished, with the page line, until the next full build writes new state. Every merge to main triggers a full
+build, so this lasts at most until that build lands. Any change to a module `matrix.py` or `own_model.py` imports does
+the same; a display-only edit changing the model's registry hash is worth a backlog note (hash only what features read).
+
+**The words beside the tiles (W2, closed by the project manager).** The K/DEF switch line, the plan's switch and
+second-choice whys, the free-add why and the second look's note printed the delivered number beside a tile that now
+prints if-plays, so one free agent read two per-week numbers on Waivers. The owner's 28 Dec decision ("Same data
+displaying differently depending on location is inexcusable ... Is should be pulled from one source") binds over the
+registration's "every key that exists on main is equal" for these words. They now print the tile's field through one
+helper, `waivers.shown_wk` (`<key>_if_plays`, else `<key>`: the page's `rosOf`), for the free agent and for mine
+(`kd.mine.ros_if_plays`, the "Yours" tile); `waivers.vs_words` drops the two numbers ("more a week than Bass") where
+the shown pair would not show the gain the decision found on its own weeks. `gain_ros`, bids and every bar still read
+the delivered weeks. Tests: `tests.test_delivery.FreeAgentRows.test_words_print_the_tiles_number` (fails on main and
+on the branch before 338e905e) and its break (`shown_wk` reading the delivered key).
 
 **Diagnostics.** Week 17 is the season's last week, so delivery does not apply (this week never) and every free-agent
 row's if-plays equals its delivered number on these boards: 45 rows with a twin, shown change 0.0 at every position,
@@ -260,7 +278,7 @@ before this branch). On the test fixture (Task 1): WR +0.68 to +1.91 (mean +1.29
 | `scripts/waivers.py:117`, `:120` weak stream note | stream gain over the defense replaced | "(+0.12/wk)" | clear: sign, "beat the defense replaced" |
 | `scripts/waivers.py:2616`, `:2635`, `:2644`, `:2790` | gain over the drop | "+1.2/wk over Smith", "(+1.2 a week over Smith …)" | clear: sign, "over" |
 | `scripts/waivers.py:2898` | gain over him | "Smith adds 1.2 a week over him" | clear: "adds … over" |
-| `scripts/waivers.py:2157`, `:2159`, `:2241`, `:2329`, `:3861`, `:4083` K/DEF and usage whys | values (his and mine) | "Rest of season 10.2 a week vs 9.8 for Bass", "Switch to X: 10.2 vs 9.8 a week" | label clear (values); **left**: they print the delivered number where the tile beside them now prints if-plays; rewording moves an existing key, which the registered PASS 2 forbids |
+| `scripts/waivers.py` K/DEF switch line, switch and second-choice whys, free-add why, second look's note | values (his and mine) | "Rest of season 10.2 a week vs 9.8 for Bass", "Switch to X: 10.2 vs 9.8 a week" (delivered) | **changed**: the tile's number, `waivers.shown_wk` ("Rest of season 11.7 a week vs 10.4 for Bass"); label clear (values) |
 | `scripts/trades.py:1083` | trade card points a week (a value) | "8.1 pts a week" | clear: a value |
 | `scripts/stakes.py` marks | none print a per-week gain or cost | – | nothing to change |
 
@@ -271,7 +289,8 @@ before this branch). On the test fixture (Task 1): WR +0.68 to +1.91 (mean +1.29
    one field says "costs 1.2 a week from Week 6""). Breaks: helper returns the delivered value (Task 1), the page reads
    `x.ros` (Task 1, `…_break`), the old cost label (`test_drop_cost_reads_as_a_cost_break`: "prints his cost as a
    value"). `tests/smoke_timing.mjs`'s one-week-label check now also counts "Week N".
-2. No decision moves: **not passing yet** on the built owner's board (see Built boards); fixture boards pass.
+2. No decision moves: **pass** on the built owner's board (see Built boards: 12 of 12 identical once the new keys are
+   ignored; one cache snapshot, saved fast-build state removed for both sides); fixture boards pass. Owner's board only.
 3. Smoke cross-view check on free-agent rows (Task 1, `tests/smoke.mjs`) plus a drop-row check failing on
    `/\d\/wk from W\d/`; on the built board see above.
 4. Live boards: above (10 changed texts, all drop costs; 0 over the caps, 0 "slot", 0 "if he plays", 0 old cost labels,
