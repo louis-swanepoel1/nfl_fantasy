@@ -1,6 +1,6 @@
 {
  "control_vs_itself": 0.0,
- "final_gates_candidate_lam_preview": {
+ "final_gates_shipped_lam": {
   "ALL": {
    "adopt": true,
    "gated_arm": 1054,
@@ -711,7 +711,7 @@
     "ratio_no_with": 0.503
    }
   },
-  "lam_new_source": "returns_fit.fit_lam on returns rows rebuilt with the two gates on (round 2 task 1's scratch rebuild, current 2026, before 12); not written to data/",
+  "lam_new_source": "data/returns_params.json",
   "lam_old": {
    "RB|carry_share": {
     "lam": 0.148,
@@ -738,10 +738,6 @@
     "ratio_no_with": 0.483
    }
   }
- },
- "final_gates_shipped_lam": {
-  "outcome": "NOT RUN",
-  "reason": "data/returns_params.json 'lam' equals origin/main's and derived_keyrole.ON is False in this tree (round 2 task 1 stopped at its proof gate): no refitted table is written, so there is no shipped table to score. The preview variant final_gates_candidate_lam_preview scores the table the refit would write."
  },
  "final_gates_walk_lam": {
   "ALL": {
@@ -1453,11 +1449,24 @@
  "seeds": "0 refit arms (deterministic, 1 run)",
  "tree_state": {
   "HELD": [
+   "spikes.SNAP_STEP",
+   "spikes.SHARE_STEP",
+   "own_model.KAL_RATIOS",
+   "own_model.TREND.form",
+   "own_model.USAGE_HL",
    "model.SHARE_WEIGHTS",
    "model.TEAM_WINDOW",
-   "rule1.MATCHUP_CAP"
+   "rule1.MATCHUP_CAP",
+   "model.BIG_FAVOURITE",
+   "model.RB_CORE_SHARE",
+   "model.RANK_RATIO",
+   "model.RB_INFLATED_JUMP",
+   "model.CORE_MIN_GAMES"
   ],
-  "ON": false,
-  "served": []
+  "ON": true,
+  "served": [
+   "returns.INFLATED",
+   "returns.LEAD"
+  ]
  }
 }

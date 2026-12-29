@@ -54,7 +54,7 @@ def tree_state():
     assert DK.DERIVED["returns.LEAD"] == LF and DK.DERIVED["returns.INFLATED"] == IF
     assert LT == {"RB": 0.30, "WR": 0.15, "TE": 0.12} and IT == {"RB": 0.10, "WR": 0.05, "TE": 0.05}
     if served:
-        assert served == list(GATES), served
+        assert served == sorted(GATES), served   # both gates on together (sorted: the order of DERIVED is not the point)
     return {"ON": bool(DK.ON), "HELD": list(DK.HELD), "served": served}
 
 
@@ -124,6 +124,10 @@ def show(name, res):
 
 def main(record=False, candidate=None):
     state = tree_state()
+    # the harness sets each arm's gates itself (a_returns.gated writes R.LEAD / R.INFLATED); with the tree's switch on,
+    # derived_keyrole.get would hand every arm, the control included, the derived gates. Score with the switch off:
+    # the arms are exactly the values named (control today's, path the final values), whatever the tree says.
+    DK.ON = False
     rs = json.loads(gzip.decompress(AR.PACK.read_bytes()))
     n = {p: sum(1 for r in rs if r["s"] >= 2021 and r["pos"] == p) for p in POS3}
     assert n == {"RB": 494, "WR": 1729, "TE": 462}, n
