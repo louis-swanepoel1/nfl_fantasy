@@ -95,7 +95,7 @@ Training: the same, under **Actions** > **Train the model blend (weekly)**, step
 | 401 | Token expired, wrong or not "Bearer <token>" | Make a new token (step 1), paste it into each job's Authorization header |
 | 403 | Token lacks Actions: Read and write | Edit the token's permissions on GitHub |
 | 404 | Wrong URL, or the token doesn't cover nfl_fantasy | Check the URL against the table; check the token's repository access |
-| 422 | The body is wrong (typo in the slot, or `ref` not `main`) | Copy the body again from the table |
+| 422 | The body is malformed (an input name other than `slot`, broken JSON, or `ref` not `main`) | Copy the body again from the table |
 | 204, but the GitHub run fails at the Slot step | The slot text isn't one of the times above | Copy the body again; the run's log names the valid slots |
 
 Whatever fails, GitHub's own late builds keep running, so the site is at worst as late as before.
