@@ -35,6 +35,7 @@ FAMS = {"NOISE": ("model.NOISE_WEIGHT", POS3), "BIGPASS": ("model.BIG_PASS_GAME"
         "RANK": ("model.RANK_RATIO", POS3), "JUMP": ("model.RB_INFLATED_JUMP", ("RB",)), "COREG": ("model.CORE_MIN_GAMES", POS3)}
 SOUND = BS.SOUND
 fn, vname = BS.fn, BS.vname
+ONLY = os.environ.get("ONLY", "")      # re-record one family only (a corrected outcome line), not the others again
 
 
 def events(R):
@@ -148,7 +149,7 @@ def score(record=False):
         out["moved_inputs"] = {str(v): json.loads((CDIR / f"moved_{fn(vname(fam, v))}.json").read_text()) for v in grid}
         res[fam] = out
         show(fam, out)
-        if record:
+        if record and ONLY in ("", fam):
             A.record("key_role." + idea, "nested_pick", rec(out))
     # USAGE_HL, per position
     uh = [v for v in c_om.UHL if (S.OUT / f"pred_{S.fname(f'UHL={v:g}')}.npy").exists()]
@@ -156,11 +157,11 @@ def score(record=False):
         preds = {v: np.load(S.OUT / f"pred_{S.fname(f'UHL={v:g}')}.npy") for v in uh}
         res["UHL"] = {"idea": "key_role.own_model.USAGE_HL", "moved_inputs": {str(v): {p: json.loads((S.OUT / f"moved_{S.fname(f'UHL={v:g}')}.json").read_text())[p]["inputs"] for p in ("RB", "TE")} for v in uh}}
         for pos in ("RB", "TE"):
-            o = f1(R, "own_model.USAGE_HL", 6, uh, preds, (pos,), base, top, ev)
+            o = f1(R, "own_model.USAGE_HL", 6, uh, preds, (pos,), base, top, ev, bound=tuple(GRID["own_model.USAGE_HL"].get("bound", ())))
             del o["other positions"]
             res["UHL"][pos] = o
             show("UHL " + pos, o)
-        if record:
+        if record and ONLY in ("", "UHL"):
             A.record("key_role.own_model.USAGE_HL", "nested_pick", {"moved_inputs": res["UHL"]["moved_inputs"], **{p: rec(res["UHL"][p]) for p in ("RB", "TE")}})
     # the F4 three: the field as an added Base input
     for kind, (idea, attr, fields, positions) in c_om.F4.items():
@@ -193,9 +194,9 @@ def score(record=False):
                         if earns else "MOOT: nothing served reads the field, and added to the Base inputs it earns no place at any grid value")
         res[kind] = o
         print("  ", o["outcome"])
-        if record:
+        if record and ONLY in ("", kind):
             A.record("key_role." + idea, "nested_pick", o)
-    if record:
+    if record and not ONLY:
         why = ("NOT RUN. The verdict seasons are 2021-26 at RB, WR and TE (owner, 26 Dec 2026: 'QB, K, DEF only (Recommended)'); this pooled-only "
                "diagnostic would need matrix.week_rows re-run on the 2013-20 universe under every grid value (rule 3 reads each player's game-by-game "
                "role window, which .cache/longhist rows do not hold) and, for the own_model constants, om_* fields re-made on rows the Stage 11 store "
