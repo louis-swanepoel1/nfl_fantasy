@@ -163,3 +163,34 @@ a delivered rest of season (no if-plays value exists for them): 121 on the 28 De
 row 6 −2.6 and −5.4 (two players); row 7 +0.3 to +0.5 per line, Wallace +2.0 (from-week basis to his row's week).
 Left, not in the registered list: a drop candidate with a cost reads "1.2/wk from W16" (`cost_wk`, what my lineup
 loses a week), next to his row's "Rest of season 8.1/wk": a different quantity with a value-like label (not changed).
+
+## Project manager's review, round 2 (29 Dec 2026): the fresh checker's three gaps
+
+Verdict for `one_source_totals_r2 / close_open_rows`: **not passing yet (inconclusive)**. PASS items 1 to 5 hold.
+Item 6 fails on this branch as it stands and passes once origin/main is merged in, which this job may not do.
+
+1. **Deploy-gate test `tests.test_delivery.Display.test_the_tiles_are_if_he_plays_and_equal_the_weeks_shown`
+   failed: closed (e90f2d08).** The workers' `--only` lists left `test_delivery` out. The page is right (the tiles
+   call the one helper `rosOf`, which reads `<key>_if_plays ?? <key>`); the test looked for the old inline text. It
+   now checks the helper's definition and both tile calls. `tests.test_delivery tests.test_future`, numpy hidden:
+   "Ran 52 tests ... OK (skipped=1)".
+2. **pr_ready docs and merge fail against origin/main c9c39aa9 (PR #164 landed after the base 3694f317): open on
+   the branch, shown to close with a plain merge.** A trial merge of origin/main into e90f2d08 on a scratch,
+   detached worktree (commit 8da81ba9, on no branch, worktree deleted) conflicts in two places only:
+   `CLAUDE.md` (the "Median, not mean" bullet: keep this branch's line; its sub-bullet "RB, WR and TE fit the
+   median directly": take main's) and `reports/owner_decisions.jsonl` (keep all three 28 Dec lines, main's
+   "Switch on all six" first; 95 lines, each parses). Full `scripts/dev/pr_ready.py` on that trial merge:
+   - gate: PASS | numpy: Ran 4576 tests in 504.291s OK (skipped=104) | no numpy: Ran 4576 tests in 485.439s OK (skipped=104)
+   - docs: PASS | missing lines and tokens: 0
+   - merge: PASS | no conflicts with origin/main
+
+   On the trial merge every switch, params and model file equals origin/main. The branch itself still prints docs
+   FAIL (35) and merge FAIL until the chief of staff makes that merge.
+3. **CLAUDE.md contradicted itself ("a team total on the page adds its rows" but "each week's total keeps the
+   mean"): closed (e90f2d08).** The tail now reads "each week's total adds those rows"; `scripts/future.py`'s
+   module note says the same (`week_total`). The replaced line was already in this branch's archive file;
+   `docs_check.py --base 3694f317`: "missing lines and tokens: 0".
+
+Not re-run by this review: the 12-board build diff and the 13 renders (t3 deleted its snapshot); the full
+`tests.test_page` browser suite after e90f2d08 (it last ran before the odd-roster test and the surname fix; the 8
+team-score and one-source page cases were re-run after them).
