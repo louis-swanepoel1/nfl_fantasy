@@ -1324,10 +1324,6 @@ class SwapNotAdoptedIsNotNamed(unittest.TestCase):
         self.assertIn("is your late swap", SG.week_late_swap({"players": ps, "late_swap": [{**old, "apply": True}]})[0]["text"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class WeekMovesLockedDrop(unittest.TestCase):
     """A drop whose game has kicked off keeps his banked points and his spot this week (waivers.WeekMoves.gone),
     as DropCost counts him: the pickup's this-week gain never comes from replacing him (key-role r3 replay, team 10:
@@ -1356,3 +1352,7 @@ class WeekMovesLockedDrop(unittest.TestCase):
         m = waivers.WeekMoves(self.plan, mine).move(cand, "a")
         self.assertAlmostEqual(m["gain"], 3.5)
         self.assertTrue(m["starts"])
+
+
+if __name__ == "__main__":
+    unittest.main()
